@@ -7,8 +7,6 @@
 # 이번 전환의 SYNCING = 아래 셋 중 가장 이른 것
 #  (가) 시작 뒤에 본 SYNCING, (나) 시작 lead_s(5초) 안쪽에 본 SYNCING(새 모드를 받기 직전 central이 먼저 움직인 경우),
 #  (다) 시작 때 이미 SYNCING이던 것(시작 직전 마지막 바뀜).
-# (나)는 앞 전환이 고른 SYNCING보다 뒤의 것만 센다: 5초 안에 두 번 바뀌면 앞 전환의 SYNCING → RUNNING → 주문판이
-# 새 전환의 판정에 들어가지 않게(설계 5-6 4번 "이전 전환의 응답은 쓰지 않음", 최종 리뷰 M8). (가) · (다)는 그대로.
 # central은 1초마다 같은 상태를 다시 내므로 직전과 다른 값만 "바뀜"으로 센다. 순번은 central 바뀜 · 주문판 · 시작이
 # 함께 쓰는 카운터라 "앞 · 뒤"는 받은 순서로 가린다.
 from __future__ import annotations
@@ -38,7 +36,6 @@ class ModeSwitch:
         self._start_seq = 0
         self._start_now = 0.0
         self._start_syncing = False  # 시작 때 central이 이미 SYNCING
-        self._lead_after = 0         # 앞 전환이 고른 SYNCING 순번. (나)는 이보다 뒤만 센다
         self._timer_at = 0.0         # 30초를 세는 시작 시각 (멈춤이 풀리면 그때부터)
         self._notified = False
         self._recovered = False
@@ -75,10 +72,6 @@ class ModeSwitch:
 
     def start(self, mode: str, now: float, queue_idle: bool) -> EventOut | None:
         """이번 전환 값을 모두 새로 둔다(앞 전환은 버림). 보고 대기열이 안 비었으면 멈추고 경고 하나."""
-        if self._start_seq:  # 앞 전환이 있었음(끝났어도): 그 전환이 고른 SYNCING을 (나)의 하한으로 둔다
-            chosen = self._syncing_seq()
-            if chosen is not None:
-                self._lead_after = max(self._lead_after, chosen)
         self._seq += 1
         self._active, self._mode = True, mode
         self._start_seq, self._start_now, self._timer_at = self._seq, now, now
@@ -106,22 +99,18 @@ class ModeSwitch:
         """이번 전환의 SYNCING 뒤 RUNNING이 있고, 그 뒤 주문판이 있다."""
         if not self._active:
             return False
-        syncing_seq = self._syncing_seq()
+        syncing_seq = None
+        for seq, at, state in self._states:
+            if state != _SYNCING:
+                continue
+            if (seq > self._start_seq or at >= self._start_now - self._lead_s
+                    or (self._start_syncing and seq == self._last_before_start())):
+                syncing_seq = seq
+                break
         if syncing_seq is None:
             return False
         running_seq = next((s for s, _, st in self._states if s > syncing_seq and st == _RUNNING), None)
         return running_seq is not None and self._board is not None and self._board[0] > running_seq
-
-    def _syncing_seq(self) -> int | None:
-        """이번 전환의 SYNCING 순번((가) · (나) · (다) 가운데 가장 이른 것), 없으면 None."""
-        for seq, at, state in self._states:
-            if state != _SYNCING:
-                continue
-            if (seq > self._start_seq
-                    or (at >= self._start_now - self._lead_s and seq > self._lead_after)
-                    or (self._start_syncing and seq == self._last_before_start())):
-                return seq
-        return None
 
     def _last_before_start(self) -> int:
         return max((s for s, _, _ in self._states if s < self._start_seq), default=-1)
