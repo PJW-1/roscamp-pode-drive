@@ -8,6 +8,7 @@
 - 바퀴는 움직이지 않았다: ComputePathToPose만 불렀고 Nav2 goal · 관제는 없었다. 다리 25개 × 20회 = 갈래마다 500회(`tools/real_pode/plan_time.py`, 시작점을 직접 줌).
 - 갈래 순서: `navfn` → `lattice_noae_pad0` → `lattice_r005_noae_pad0`. 한 갈래씩 띄우고 내렸다. 측정 함수는 [lat_fn.sh](lat_fn.sh)(실행서 1.2절 함수 뒤에 source).
 - 갈래마다 로봇 쪽 bag(`~/nav2fleet_real/bags/lat_<갈래>_*`, PC 사본 `~/real_1210/bags/`)과 CPU 기록(`cpu_lat_<갈래>.csv`)을 남겼다.
+- bag과 CPU 기록은 `start.sh` 뒤에 켰다(실행서 `pode_ps`는 녹화기가 돌면 띄우기를 거부한다). 그래서 4절의 순서(기록 먼저)와 달리 시작 직후 몇 초의 bag · CPU · 온도 · 쓰로틀 표본이 없고, 아래 표의 CPU · 온도 최대는 기록을 켠 뒤부터 갈래를 내릴 때까지의 값이다.
 
 ## 결과
 
