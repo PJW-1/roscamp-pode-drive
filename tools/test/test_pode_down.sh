@@ -18,6 +18,8 @@ case "$SCEN:$mode" in
   ok:stop) clean ;;
   run1:stop) echo "판정: 스택 돎"; exit 1 ;; run1:check) clean ;;
   sshfail:*) exit 255 ;;
+  lineFail:stop) echo "!!! pid 파일: 2887 그룹이 살아 있는데 우리 launch가 아니다"; exit 255 ;;
+  slow:stop) left ;; slow:check) [ $n -ge 9 ] && { sleep 60; clean; } || left ;;
 esac
 echo "unexpected $SCEN:$mode"; exit 9
 FAKE
@@ -36,5 +38,7 @@ t team 3 0 0 0 1        # 팀원 프로세스만(우리 그룹 아님): 기다�
 t sshfail 255 0 0 0 1   # ssh 실패: 기다리지 않는다
 t run1 0 1 1 2 5        # 스택 돎(끝 코드 1) 뒤 정리됨
 t late 0 3 3 8 12       # 12-10 실물: pid 파일 그룹에 joint_state_publisher가 늦게 남았다가 끝남
-t stuck 3 9 11 29 41    # 30 s 넘게 남음: 그 끝 코드로 실패
+t lineFail 255 0 0 0 1  # 줄을 찍은 뒤 ssh 실패(255): 기다리지 않는다
+t stuck 3 9 9 29 32     # 30 s 넘게 남음: 그 끝 코드로 실패(마지막 조회는 27 s 무렵)
+t slow 124 9 9 29 33    # 마지막 조회가 응답 없음: 30 s 무렵 시간 제한으로 실패(늦은 0을 받지 않는다)
 exit $fail

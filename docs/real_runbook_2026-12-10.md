@@ -73,13 +73,15 @@ declare -A LOG=()   # 로봇마다 이번 launch 기록 경로(pode_start가 채
 
 # 스택 보기 · 내리기: pid 파일이 아니라 ps로 찾는다(0.1절 1번). 끝 코드 0 스택 없음, 1 돎, 3 그 밖의 ROS 프로세스만 있음, 그 밖은 확인 못 함
 pode_ps()   { timeout -k 2 20 ssh -o ConnectTimeout=5 "$1" bash -s check < $RB/tools/real_pode/stack_check.sh; }
-# pode_down: stop.sh · bag_record.sh stop 뒤 확인. 우리 그룹이 남았다고 나오면(끝 코드 1, 또는 pid 파일 그룹이 살아 있음) 신호는 더 보내지 않고
-# 3 s마다 pode_ps로 최대 30 s 더 본다. 그래도 남으면 그 끝 코드로 실패한다(마지막 조회 한 번이 응답 없이 최대 20 s 더 걸릴 수 있다)
+# pode_down: stop.sh · bag_record.sh stop 뒤 확인. 우리 그룹이 남았다고 나오면(끝 코드 1, 또는 끝 코드 3에 pid 파일 그룹이 살아 있음) 신호는 더 보내지
+# 않고 3 s마다 다시 본다. 다시 보는 조회는 남은 시간 안에서만 기다리므로 모두 30 s(+ 끊기 2 s) 안에 끝난다. 그래도 남으면 그 끝 코드로 실패한다
 pode_down() {
-  local f rc t0 n=0; f=$(mktemp) || return 2
+  local f rc t0 left n=0; f=$(mktemp) || return 2
   timeout -k 5 90 ssh -o ConnectTimeout=5 "$1" bash -s stop < $RB/tools/real_pode/stack_check.sh | tee "$f"; rc=${PIPESTATUS[0]}; t0=$SECONDS
-  while [ $rc != 0 ] && { [ $rc = 1 ] || grep -q '그룹이 살아 있는데' "$f"; } && [ $((SECONDS - t0)) -lt 30 ]; do
-    sleep 3; pode_ps "$1" > "$f"; rc=$?; n=$((n + 1)); echo "-- 우리 그룹이 남아 다시 봄 $n ($((SECONDS - t0)) s): $(tail -1 "$f")"
+  while [ $rc = 1 ] || { [ $rc = 3 ] && grep -q '그룹이 살아 있는데' "$f"; }; do
+    sleep 3; left=$((30 - (SECONDS - t0))); [ $left -ge 1 ] || break
+    timeout -k 2 $left ssh -o ConnectTimeout=5 "$1" bash -s check < $RB/tools/real_pode/stack_check.sh > "$f"; rc=$?; n=$((n + 1))
+    echo "-- 우리 그룹이 남아 다시 봄 $n ($((SECONDS - t0)) s): $(tail -1 "$f")"
   done
   [ $rc = 0 ] || [ $n = 0 ] || cat "$f"
   rm -f "$f"; return $rc
@@ -502,7 +504,7 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
   - 같은 회차를 다시 돌 때(12-10 01:26): 1회차 전부 합격 뒤 다시 돈 시도에서 pode2가 IDLE 시간 초과(판정 줄은 합격)로 서면 `judge_sum`이 pode2 칸 `IDLE=1`, 나머지 두 칸 `없음`으로 끝 코드 1(앞 시도의 합격을 세지 않음). 다시 전부 합격하면 `모두 합격`. 자리 바꿈 판을 다시 돌다 기록 가져오기가 실패하면 `JUDGE=2`로 끝 코드 1.
   - (12-10 01:28) `START` 없이 `CELL` 줄만 있는 기록은 `없음`으로 끝 코드 1. `judge.log`를 쓸 수 없게 하면(같은 이름의 폴더) `round5` · `swap1`이 `!!! judge.log에 쓰지 못했다`로 서고 로봇을 띄우지 않았다.
 - 로봇에서는 돌리지 않았다. 실물 `ps` 출력과 실물 launch 기록 줄은 내일 첫 `pode_ps` · 첫 판정에서 처음 확인된다.
-- `tools/test/test_pode_down.sh`(6개, 12-10 오후): 1.2절 `pode_ps` · `pode_down`을 이 문서에서 그대로 뽑아 가짜 `ssh`로 본다. 바로 스택 없음 · 팀원 프로세스만 · ssh 실패는 다시 보지 않고 그 끝 코드, 스택 돎 뒤 정리됨 · pid 파일 그룹이 9 s 뒤 끝남은 끝 코드 0, 30 s 넘게 남음은 30 s 뒤 끝 코드 3. 고치기 전 함수에서는 새 셋이 실패했다.
+- `tools/test/test_pode_down.sh`(8개, 12-10 오후): 1.2절 `pode_ps` · `pode_down`을 이 문서에서 그대로 뽑아 가짜 `ssh`로 본다. 바로 스택 없음 · 팀원 프로세스만 · ssh 실패 · 그룹 줄을 찍은 뒤 ssh 실패는 다시 보지 않고 그 끝 코드, 스택 돎 뒤 정리됨 · pid 파일 그룹이 9 s 뒤 끝남은 끝 코드 0, 30 s 넘게 남음은 약 30 s 뒤 끝 코드 3, 마지막 조회가 응답 없음은 30 s 무렵 끝 코드 124(늦은 0을 받지 않음). 고치기 전 함수에서는 새 경우가 모두 실패했다.
 
 ## 11. 바뀐 기록
 
@@ -523,3 +525,4 @@ EXTRA_PKGS=pode/pode_follow_wall $RB/tools/real_pode/kit_check.sh $P2 $WT/rw-mai
   - 실행서: 시도마다 `== START`, 로봇마다 `== CELL ... IDLE=<끝 코드> JUDGE=<끝 코드>`를 남기고, `judge_sum`은 마지막 시도의 칸만 IDLE · 판정 둘 다 0일 때 합격으로 센다(IDLE 시간 초과와 앞 시도의 합격을 합격으로 세던 것). 3.1절 표의 G11 기준도 판정 스크립트대로 "믿음 줄 모두"로 맞췄다.
 - 2026-12-10 새벽(Codex 2차 재검토 뒤, 지적 2건 모두 확인): `judge_sum`은 그 이름의 `START` 줄이 있어야 칸을 센다. `round5` · `swap1`은 `judge.log`에 `START` · `CELL`을 쓰지 못하면 멈춘다(`jlog`).
 - 2026-12-10 오후(학원, 사용자 지시): `pode_down`이 `stop.sh` · `bag_record.sh stop` 뒤 우리 그룹이 남았다고 나오면(끝 코드 1, 또는 pid 파일 그룹이 살아 있음) 신호를 더 보내지 않고 3 s마다 `pode_ps`로 최대 30 s 더 본 뒤, 그래도 남으면 실패한다. 4절 자리 바꿈 세 판 모두 pid 파일 그룹의 `joint_state_publisher`가 로봇 `stop.sh`의 20 s 대기를 넘겨 남았다가 곧 스스로 끝나, 내리기 확인이 실패로 서던 것이다. 로봇의 `stop.sh`는 바꾸지 않았다.
+- 2026-12-10 오후(Codex 검토 뒤, 지적 3건 중 2건 고침): 그룹 줄은 끝 코드 3일 때만 본다(줄을 찍은 뒤 ssh가 끊겨도 기다리던 것). 다시 보는 조회는 남은 시간을 시간 제한으로 써서 모두 30 s 안에 끝낸다(마지막 조회가 최대 20 s 더 걸려 늦은 0을 받을 수 있던 것). 옛 pid 번호를 다른 프로세스가 다시 쓴 경우에도 기다리지만, 0은 다시 본 조회가 `스택 없음`일 때만 나오므로 고치지 않았다.
