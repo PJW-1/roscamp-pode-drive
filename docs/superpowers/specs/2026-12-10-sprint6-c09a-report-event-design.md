@@ -102,7 +102,10 @@ fleet 사건이 관리자 화면에 오지 않습니다. fleet은 사건을 `/ce
 
 ## 6. 고칠 문서 (같은 PR)
 
-- contract는 고치지 않습니다(사용자 12-10, 커밋 전 검토). `reason_codes.event` 주석의 "기존 fleet 사건 코드는 C-09a"에 해당하는 7개(`SWAP_FAILED` · `FILL_FAILED` · `ROBOT_ISOLATED` · `ARM_STATE_LOST` · `COMM_LOST` · `ARM_ERROR` · `ROBOT_MODE_MISMATCH`)는 다음에 contract 판을 올릴 때 함께 넣고 주석을 고칩니다. 그때까지 목록의 기준은 명세 2.2와 브리지 `ALERT_CODES`입니다.
+- contract는 고치지 않습니다(사용자 12-10, 커밋 전 검토). `reason_codes.event` 주석의 "기존 fleet 사건 코드는 C-09a"에 해당하는 7개(`SWAP_FAILED` · `FILL_FAILED` · `ROBOT_ISOLATED` · `ARM_STATE_LOST` · `COMM_LOST` · `ARM_ERROR` · `ROBOT_MODE_MISMATCH`)는 다음에 contract 판을 올릴 때 함께 넣고 주석을 고칩니다. 그때까지 목록의 기준은 명세 2.2와 브리지 `ALERT_CODES`입니다. 다음 판에서 고칠 것(예상, 칸 · 타입 그대로라 다시 빌드 없음):
+  - `reason_codes.event`에 위 7개를 더하고, 주석을 "알림으로 띄우는 코드: 이 7개와 `RECOGNITION_SHORT` · `MODE_SWITCH_INCOMPLETE`(브리지 `ALERT_CODES`)"로 바꿈.
+  - `ReportEvent.srv` 주석: 머리("fleet은 WARN 이상을 모두 보내고, 알림 줄은 브리지가 정한 코드만"), `trip_id`(주문을 아는 사건만, 모르는 건이면 브리지가 비우고 `detail.fleet_trip_id`에 남김), `detail`(보통 글, `RECOGNITION_SHORT`만 JSON), `accepted`(false는 DB 오류뿐, 같은 `event_id`로 다시 보냄). 명세 4장 블록도 같게.
+  - 바꾸지 않음: `FleetEvent.msg`에 `trip_id` 칸을 더하지 않음, `report_event`의 `not_in_fake: true` 그대로(가짜 실행은 브리지 대역 `board_trips_stub.py`가 받음).
 
 - 통신 규칙: IR-40 표에 `ReportEvent` 줄(`ReportTrip` 값을 따름, Hello 뒤에만, 동시 한도는 따로, 상한 200, 포기하지 않음). IR-73의 "`ReportEvent` → 알림 줄 처리는 아직 없음"을 고침. 판 올림.
 - 인터페이스 명세: 사건 코드 표에 알림으로 띄우는 9개와 `RECOGNITION_SHORT` detail 꼴(JSON). 판 올림.
@@ -121,6 +124,8 @@ fleet 사건이 관리자 화면에 오지 않습니다. fleet은 사건을 `/ce
 | `words.test.js` | 문구 |
 
 시험 결과(12-10, 2판 반영 뒤, 기준 `ab63030`): fleet_core 2220(xfail 5) · fleet_manager 386 · service_bridge 560 · 웹 141 모두 통과.
+
+시험 결과(12-10, `dev` `d5016dd`(#62 C-01 ①까지) 병합 뒤): fleet_core 2303(xfail 5) · fleet_manager 407 · service_bridge 638(대역 `report_event` 시험 포함) · 웹 147 모두 통과. 대역(`board_trips_stub.py`)에 `report_event`(늘 accepted)를 더함. 없으면 대역으로 돌릴 때 fleet 사건이 상한 200까지 쌓였다가 버린다는 WARN만 남음.
 
 ## 8. 알려진 위험
 
