@@ -63,8 +63,8 @@ class Arena:
     keepout_mask: str
 
 
-# 배치별 기본 갈래(v7은 2.5 cm 지도)
-DEFAULT_NAV_VARIANT = {"v7": "a"}
+# 배치별 기본 갈래(v7은 좁은 틈 costmap의 1 cm 지도, 실물 키트 기본 arena_v7_a1과 같다. 옛 2.5 cm는 a)
+DEFAULT_NAV_VARIANT = {"v7": "a1"}
 BASE_NAV_VARIANT = "base"  # 갈래 없는 5 cm 지도(비교용)
 
 
