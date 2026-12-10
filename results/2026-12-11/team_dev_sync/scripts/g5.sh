@@ -16,12 +16,12 @@ cap=$(awk -v t="${tmo:-900}" -v s="${spd:-1}" 'BEGIN{printf "%d", t/s + 180}')
 FLEET_DOMAIN_ID=$DOM FLEET_LOCAL=1 source tools/net/net_ds.sh >/dev/null 2>&1 || exit 9
 source install/setup.bash
 { date -Is; echo "case=$CASE dom=$DOM run=$RUN cap=$cap head=$(git rev-parse HEAD)"; } > "$d/env.txt"
-setsid timeout -k 5 $((cap + 30)) python3 -m service_bridge.tools.board_trips_stub > "$d/stub.log" 2>&1 &
+setsid nice -n 10 timeout -k 5 $((cap + 30)) python3 -m service_bridge.tools.board_trips_stub > "$d/stub.log" 2>&1 &
 stub=$!
-setsid timeout -k 5 $((cap + 30)) python3 "$R/scripts/manual_ship_driver.py" --case "$CASE" --delay 1.0 \
+setsid nice -n 10 timeout -k 5 $((cap + 30)) python3 "$R/scripts/manual_ship_driver.py" --case "$CASE" --delay 1.0 \
   --log "$d/driver.jsonl" > "$d/driver.log" 2>&1 &
 drv=$!
-setsid timeout -k 10 "$cap" ros2 launch iponic_bringup pc.launch.py use_fake:=true bridge_stub:=false \
+setsid nice -n 10 timeout -k 10 "$cap" ros2 launch iponic_bringup pc.launch.py use_fake:=true bridge_stub:=false \
   scenario:="$SC" result_dir:="$d/result" > "$d/launch.log" 2>&1 &
 launch=$!
 wait "$launch"

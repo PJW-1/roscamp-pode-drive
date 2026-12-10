@@ -7,7 +7,7 @@ OUT=$HOME/gg_build/s1211/scen_$NAME
 rm -rf "${OUT:?}"; mkdir -p "$OUT"
 cd "$SRC" || exit 3
 { date -Is; free -m | head -2; } > "$OUT/env.txt"
-bash tools/sim/run_scenarios.sh -j 3 -d 100 "$OUT/runs" > "$OUT/run.log" 2>&1
+nice -n 10 bash tools/sim/run_scenarios.sh -j 3 -d 100 "$OUT/runs" > "$OUT/run.log" 2>&1
 rc=$?
 echo "rc=$rc" >> "$OUT/env.txt"
 date -Is >> "$OUT/env.txt"
