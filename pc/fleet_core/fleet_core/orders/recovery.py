@@ -73,7 +73,7 @@ class OrderRecovery:
                 self._out.append(EventOut(
                     "WARN", "INPUT_REJECTED",
                     f"recover: {tid} {t.status} skipped, its {old.pending} report waits for an answer",
-                    t.robot_id))
+                    t.robot_id, tid))
                 continue
             if t.status == HELD:
                 self._detached[tid] = _DetachedHold(t.robot_id, t.reason, dict(t.items),
@@ -90,7 +90,7 @@ class OrderRecovery:
                 self._out.append(EventOut(
                     "WARN", "INPUT_REJECTED",
                     f"recover: {tid} {t.status} skipped, the bridge should have changed it",
-                    t.robot_id))
+                    t.robot_id, tid))
         # F-1: 판정용 주문판에 있고 목록에 없으면 이미 끝난 건. 주문판에 없던 id는 새 주문이라 두지 않음
         self._final |= set(board_ids) - {t.trip_id for t in trips}
         self._match_calls()

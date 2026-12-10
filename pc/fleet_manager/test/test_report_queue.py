@@ -621,3 +621,13 @@ def test_a_held_report_answered_late_still_goes_to_central():
     q.answer(t.key, 1.0, True, reason="LATE_REPORT")
     [o] = q.due(1.1, READY)
     assert o.kind == ORDER
+
+
+def test_accepted_events_are_not_handed_out():
+    """받아 준 사건(ReportEvent)은 take_applied로 넘기지 않는다: 끝 보고(order_id, result)만 나온다 (C-09a)."""
+    q = ready_queue()
+    q.add_event(ev("E-1", "WARN"))
+    q.add(ReportOrderCmd("T-1", "pode1", SHIPPED, {"A": 1}, {}, ""))
+    for s in q.due(1.0, READY_ALL):
+        q.answer(s.key, 1.0, True, reason="APPLIED")
+    assert q.take_applied() == [("T-1", "APPLIED")]

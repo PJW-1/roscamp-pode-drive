@@ -606,7 +606,7 @@ class OrderOrchestrator(OrderRecovery):
         self._out.append(EventOut(
             "WARN", "ARM_LATE_RESULT",
             f"{robot}: late {report.kind} result of goal {report.goal_id} counted for {order_id}",
-            robot))
+            robot, order_id))  # C-09a: 운반 건 번호(order_id)를 채움
         self._judge_isolated(robot)
 
     def _judge_isolated(self, robot) -> None:
@@ -642,7 +642,7 @@ class OrderOrchestrator(OrderRecovery):
                     f"robot isolated: {rec.isolated}", HOLD_ROBOT_FAULT))
             else:
                 self._out.append(EventOut("INFO", "ORDER_REQUEUED",
-                                          f"{oid}: {robot} was isolated ({rec.isolated})", robot))
+                                          f"{oid}: {robot} was isolated ({rec.isolated})", robot, oid))
                 if b.missing:
                     self._carry_missing[oid] = dict(b.missing)
                 self._report_received(oid, b.missing)

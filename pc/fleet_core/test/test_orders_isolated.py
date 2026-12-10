@@ -51,7 +51,7 @@ def test_isolation_with_nothing_placed_requeues():
     o = bound(make(), A2)  # 첫 step 전: asked 없음
     o.on_robot_isolated("r1", "NAV_ABORTED")
     out = o.take_output()
-    assert EventOut("INFO", "ORDER_REQUEUED", "T-1: r1 was isolated (NAV_ABORTED)", "r1") in out
+    assert EventOut("INFO", "ORDER_REQUEUED", "T-1: r1 was isolated (NAV_ABORTED)", "r1", "T-1") in out
     assert ReportTripCmd("T-1", "", TRIP_RECEIVED, {}, {}) in out
     assert any(isinstance(c, DispatchCmd) and c.robot_id == "" for c in out)  # 새 WORK 호출
     assert o.order_of("r1") == "" and "T-1" not in o._detached
@@ -113,6 +113,8 @@ def test_a_lost_fill_is_waited_for_then_its_late_result_is_counted():
     o.on_arm_report(ArmLate(9, "fill", placed={"A": 1}))
     out = o.take_output()
     assert "ARM_LATE_RESULT" in codes(out)
+    # C-09a: 운반 건을 아는 사건은 trip_id를 채운다
+    assert [e.trip_id for e in out if isinstance(e, EventOut) and e.code == "ARM_LATE_RESULT"] == ["T-1"]
     assert ReportOrderCmd("T-1", "r1", HELD, {"A": 1}, {"A": 1}, "robot isolated: NAV_ABORTED",
                           "ROBOT_FAULT") in out
     assert o._lost == {}

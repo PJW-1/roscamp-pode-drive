@@ -142,10 +142,11 @@ def test_other_statuses_are_skipped_with_a_warning():
                                       trip("T-2", "FILLING_PAUSE", robot="r2")))
     out = o.take_output()
     assert EventOut("WARN", "INPUT_REJECTED",
-                    "recover: T-1 FILLING skipped, the bridge should have changed it", "r1") in out
+                    "recover: T-1 FILLING skipped, the bridge should have changed it", "r1",
+                    "T-1") in out
     assert EventOut("WARN", "INPUT_REJECTED",
                     "recover: T-2 FILLING_PAUSE skipped, the bridge should have changed it",
-                    "r2") in out
+                    "r2", "T-2") in out
     assert not o._detached and not o._parked and not o._revived and not o._carry_missing
     assert not o._final
 
@@ -194,6 +195,7 @@ def test_recover_keeps_a_pending_detached_hold():
     out = o.take_output()
     assert o._detached["T-1"] is h and h.pending == PARTIAL and h.placed == {"A": 1}
     assert [e.code for e in out if isinstance(e, EventOut)] == ["INPUT_REJECTED"]
+    assert [e.trip_id for e in out if isinstance(e, EventOut)] == ["T-1"]
     o.on_report_applied("T-1", "APPLIED")
     assert "T-1" not in o._detached and "T-1" in o._final
 

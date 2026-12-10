@@ -161,7 +161,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
     - 그 id가 이미 로봇에서 떨어진 보류(`_detached`, 답을 기다리는 버튼 보고 포함)면 보고를 다시 내지 않는다.
     - 이미 로봇에 묶인 보류(`_holds`, `ARM_FAULT`)면 담은 수와 상관없이 사유만 바꾼다: `_holds`에서 빼 떨어진 보류(`ROBOT_FAULT`)로 옮기고 HELD(`ROBOT_FAULT`, "robot isolated: 이유", missing = 주문 − 담음) 보고.
     - 아니고 담은 것 + `uncertain`이 있으면 같은 HELD 보고와 떨어진 보류. 되돌리지 않는다.
-    - 아니면 `EventOut(INFO, ORDER_REQUEUED, "id: robot was isolated (이유)", robot)`, 확정된 뺀 수가 있으면 `_carry_missing`에 두고 로봇 없는 `ReportTrip(RECEIVED, 뺀 수)`. 대기 주문으로 돌아간다.
+    - 아니면 `EventOut(INFO, ORDER_REQUEUED, "id: robot was isolated (이유)", robot, trip_id=id)`, 확정된 뺀 수가 있으면 `_carry_missing`에 두고 로봇 없는 `ReportTrip(RECEIVED, 뺀 수)`. 대기 주문으로 돌아간다.
     - 로봇의 주문을 비운다.
   - 주문 유무와 상관없이 held를 지우고 basket `NONE`, stage `""`, OUTBOUND 기록을 지우고 열린 호출을 다시 맞춘다.
   - 격리된 로봇은 묶을 자격이 없고(`_can_bind`) 빈 바구니를 받으러 가지도 않는다(1단계). 묶인 보류의 `on_force_ship`도 `NOT_HELD`이고, `on_trip_command`(판단을 기다리는 동안 묶인 건) · `on_manual_ship`은 `ORDER_STATE`로 거절한다(복구 중 `NOT_READY` 검사가 먼저). [다시 투입]으로 풀린다. 다만 판단을 기다리며 주문이 묶여 있는 동안은 [다시 투입]도 `ORDER_STATE`로 거절되므로 [치움]으로 먼저 판단한다(최종 리뷰 I2).
@@ -224,7 +224,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   2. ArmLate(goal id, 종류)가 오면 그 잃은 작업을 한 번만 꺼낸다. 없으면 무시한다.
   3. 로봇이 격리되지 않았으면 꺼내기만 하고 무시한다(수량 반영 없음, F-22 범위 밖).
   4. 격리됐고 주문 id와 bound가 지금도 같으면 채우기는 placed · uncertain에 더한다. 교환은 took_full이고 basket이 `FULL`일 때 7단계 끝 보고를 하고 basket을 `EMPTY`(빈 바구니도 놓음) 또는 `NONE`으로 둔다.
-     그다음 `EventOut(WARN, ARM_LATE_RESULT, ...)`을 내고 "격리 뒤 판단"의 조건을 따진다. 주문 id나 bound가 다르면 무시한다.
+     그다음 `EventOut(WARN, ARM_LATE_RESULT, ..., trip_id=주문 id)`을 내고 "격리 뒤 판단"의 조건을 따진다. 주문 id나 bound가 다르면 무시한다.
   5. 늦은 결과로는 `ReleaseCmd`를 내지 않는다.
 
 ## 6. 재시작 · 모드 전환 복구
@@ -233,11 +233,11 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
 
 - 배정 열림 `on_dispatch_gate(reasons)`(`DispatchGate`): 이유(`mode` · `recovery` · `mode_switch`)가 하나라도 있으면 열린 WORK 호출을 거두고 새로 열지 않는다. 복구 중(`recovery` · `mode_switch`)에는 관리자 버튼이 `NOT_READY`. 비면 한 번 다시 맞춘다.
 - 되살리기 `on_recover(board_ids, trips)`(`RecoverTrips`, `trips`는 브리지 열린 운반 건 목록 `OpenTripIn`):
-  - 버튼 보고의 답을 기다리는 떨어진 보류(`_detached`에 있고 `pending`이 있음)와 같은 id면 덮어쓰지 않고 `EventOut(WARN, INPUT_REJECTED, ...)`만 낸다(답이 와야 풀림).
+  - 버튼 보고의 답을 기다리는 떨어진 보류(`_detached`에 있고 `pending`이 있음)와 같은 id면 덮어쓰지 않고 `EventOut(WARN, INPUT_REJECTED, ..., trip_id=id)`만 낸다(답이 와야 풀림).
   - `HELD`: 사유와 상관없이 되살린 보류. `_detached[id] = (원래 로봇, 사유, 주문 · 담은 · 뺀 수)`, `_revived`에 넣는다. Pode 기록(`rec.order`)에는 묶지 않는다(원래 로봇은 보고와 [다시 투입] 검사에만 씀).
   - `FILLING_PAUSE`이고 로봇이 없음: 재배정 대기로 되살린다. `_parked[id] = _Bound(id, 주문, 담은, 뺀 수)`, `_revived`에 넣는다.
   - `RECEIVED`: 뺀 수가 있으면 `_carry_missing[id]`에 두어 다음 배정 보고(`_bind`)에 이어 간다. 없으면 아무것도 안 한다(주문판으로 다시 묶임).
-  - 그 밖(로봇 있는 `FILLING_PAUSE` 포함): `EventOut(WARN, INPUT_REJECTED, "recover: id 상태 skipped, ...")`만 낸다. 브리지 Hello가 이미 바꿔 놓았어야 하는 상태다.
+  - 그 밖(로봇 있는 `FILLING_PAUSE` 포함): `EventOut(WARN, INPUT_REJECTED, "recover: id 상태 skipped, ...", trip_id=id)`만 낸다. 브리지 Hello가 이미 바꿔 놓았어야 하는 상태다.
   - F-1 판정: `board_ids`(판정용 주문판의 id)에 있고 `trips`에 없는 id는 이미 끝난 것으로 보고 최종 집합에 넣는다. `board_ids`에 없는 id는 아무것도 하지 않는다(판정 뒤 처음 보이면 새 주문).
   - 끝에 호출을 다시 맞춘다.
 - 되살린 보류 · 재배정 대기의 수명: `on_order_board`의 주문판 정리와 뗀다. 주문판이 늦거나 한 번 비어 와도 `_revived`에 있는 id는 `_detached` · `_parked`에서 지우지 않는다(지우면 다시 들어올 때 새 주문으로 다른 Pode에 묶임). 푸는 때는 5장 "떨어진 보류의 버튼"의 풀리는 때(`APPLIED` · `DUPLICATE`만, `LATE_REPORT`면 유지)와, 재배정 대기를 꺼내는 `resume_fill` · `abort_trip`이다. 꺼낼 때 `_revived`에서도 뺀다.
