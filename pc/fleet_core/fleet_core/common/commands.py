@@ -184,6 +184,7 @@ class EventOut:
     code: str
     detail: str
     robot: str = ""
+    trip_id: str = ""  # 운반 건을 아는 사건만 채움. ReportEvent.trip_id로 나감 (C-09a)
 
 
 @dataclass(frozen=True)
