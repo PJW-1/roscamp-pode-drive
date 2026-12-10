@@ -36,7 +36,7 @@ ROBOT=pode1
 # ---- 칸 목록(차례 · 판 수 · launch 인자는 person_cells.py 한 곳) ----
 mapfile -t CELLS < <(python3 "$HERE/person_cells.py" --mppi-overrides "$OVR" --only "${ONLY[@]}")
 [ ${#CELLS[@]} -gt 0 ] || { echo "no cells" >&2; exit 2; }
-case $TRIALS in "") ;; *[!0-9]*|0) echo "--trials must be a positive number" >&2; exit 2 ;; *)
+case $TRIALS in "") ;; 0*|*[!0-9]*) echo "--trials must be a positive number" >&2; exit 2 ;; *)
   for i in "${!CELLS[@]}"; do read -r c _ rest <<< "${CELLS[$i]}"; CELLS[$i]="$c $TRIALS $rest"; done ;; esac
 if [ $DRY = 1 ]; then
   echo "dry run: domain $DOMAIN out $OUT mppi-overrides $OVR"

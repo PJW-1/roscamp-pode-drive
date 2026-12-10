@@ -78,13 +78,13 @@ say "4a 확인 판(p_leave_rpp · v_cut_rpp 2판씩) -> $SMOKE"
 bash "$HERE/run_person_gz.sh" --domain "$GD" --out "$SMOKE" --trials 2 --only p_leave_rpp v_cut_rpp
 rc=$?
 bad=$(PYTHONPATH=$HERE:${PYTHONPATH:-} python3 -c '
-import json, sys
+import sys
 from pathlib import Path
 import person_judge as pj
-recs = [json.loads(f.read_text()) for f in sorted(Path(sys.argv[1]).glob("*/trial_*.json"))]
-gone = [m for r in recs for m in [pj.missing(r)] if m]
-print(f"{len(recs)} trials, G0 {len(gone)} {gone[:2]}" if (gone or len(recs) < 4) else "")
-' "$SMOKE")
+print("; ".join(pj.smoke_problems(Path(sys.argv[1]), ["p_leave_rpp", "v_cut_rpp"], 2)))
+' "$SMOKE" 2>&1) || bad="check error: $bad"
+# 판정 실패(1)는 판 수가 모자라 늘 나온다. 그 밖의 끝 코드(2 · 4 · 5 · 6)는 확인 판 실패
+case $rc in 0|1) ;; *) bad="rc $rc ${bad}" ;; esac
 [ -z "$bad" ] || finish "확인 판 실패(rc $rc): $bad, $SMOKE" 10
 say "확인 판 통과(rc $rc, G0 0)"
 

@@ -202,11 +202,14 @@ def _runner_class():
             contract = load_contract(get_package_share_directory("fleet_interfaces")
                                      + "/contract.yaml")
             ns = self.robot
+            # 장면 gz 호출(최대 2 s) 동안 spin이 멈춰도 상태가 버려지지 않게 큐를 넉넉히
+            state_qos = to_ros_qos(contract.qos("robot_state"))
+            state_qos.depth = max(state_qos.depth, 100)
             self.create_subscription(RobotState, contract.name("robot_state", pode=ns),
-                                     self._on_state, to_ros_qos(contract.qos("robot_state")))
+                                     self._on_state, state_qos)
             self.create_subscription(Odometry, f"/{ns}/sim/truth", self._on_odom_truth,
                                      qos_profile_sensor_data)
-            self.create_subscription(Twist, f"/{ns}/cmd_vel", self._on_cmd, 50)
+            self.create_subscription(Twist, f"/{ns}/cmd_vel", self._on_cmd, 200)
             self.create_subscription(NavPath, f"/{ns}/plan", lambda m: self._on_plan(m, "plans"),
                                      10)
             self.create_subscription(NavPath, f"/{ns}/plan_kept",
