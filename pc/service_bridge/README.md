@@ -1,6 +1,6 @@
 # service_bridge
 
-주문 흐름의 서비스 브리지. fleet의 `Hello` · `ReportTrip` · `ReportCommand` 서버(보고를 DB 주문 상태에, 관리 명령 결과를 `admin_action`에 반영)이고, central이 켜질 때 주문판을 다시 세우는 `/bridge/list_board_trips`(`ListOpenTrips`) 서버입니다. 네 서버는 DB 첫 연결이 된 뒤에 열립니다. `/system/mode`를 발행하고, `/central/state`(central 단계 · `boot_id`)를 구독합니다. central이 `RUNNING`이고 그 값을 3초 안에 받았을 때만 운반 건을 보냅니다. `/fleet/robots`(관리자 화면 로봇 상태)도 구독합니다. 2단계부터 같은 프로세스에서 주문 접수 웹(`POST /api/orders`, `GET /api/snapshot`, `/ws/customer` · `/ws/admin`)을 열고, 접수한 운반 건을 브리지가 직접 central에 `SubmitTrip`으로 넘깁니다.
+주문 흐름의 서비스 브리지. fleet의 `Hello` · `ReportTrip` · `ReportCommand` 서버(보고를 DB 주문 상태에, 관리 명령 결과를 `admin_action`에 반영)이고, central이 켜질 때 주문판을 다시 세우는 `/bridge/list_board_trips`(`ListOpenTrips`)와 fleet이 `Hello` 뒤 끝나지 않은 운반 건을 받는 `/bridge/list_open_trips`(`ListOpenTrips`, 세대 번호 확인) 서버입니다. 다섯 서버는 DB 첫 연결이 된 뒤에 열립니다. `/system/mode`를 발행하고, `/central/state`(central 단계 · `boot_id`)를 구독합니다. central이 `RUNNING`이고 그 값을 3초 안에 받았을 때만 운반 건을 보냅니다. `/fleet/robots`(관리자 화면 로봇 상태)도 구독합니다. 2단계부터 같은 프로세스에서 주문 접수 웹(`POST /api/orders`, `GET /api/snapshot`, `/ws/customer` · `/ws/admin`)을 열고, 접수한 운반 건을 브리지가 직접 central에 `SubmitTrip`으로 넘깁니다.
 
 - `service_bridge/core/`: ROS 없는 판단 코드(DB 트랜잭션, 상태 전이, 재시도). `pytest`만으로 시험합니다.
 - `service_bridge/ros/`: rclpy 노드와 어댑터.
@@ -37,6 +37,29 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 웹 주소는 환경 변수 `IPONIC_WEB_HOST`(기본 `0.0.0.0`) · `IPONIC_WEB_PORT`(기본 `8000`), DB는 `IPONIC_DB_DSN`(기본값 없음. 처음 한 번 `tools/db/setup_db_secrets.sh`를 돌린 뒤 `export IPONIC_DB_DSN=service=ifp_test`). 끌 때는 Ctrl+C 한 번(uvicorn이 신호를 받고, 웹을 닫은 뒤 노드 · 풀을 차례로 닫음).
 
 손으로 한 바퀴: 브리지(`mode:=NORMAL`) · `central` · `fake_fleet`을 켜고, `ws_watch --account <tester id>`를 켠 뒤 `order --account <tester id> --items <mentos의 product_id>:2`를 부릅니다. `ws_watch`에 `접수됨` → `준비 중` → `출고 중` → `출고 완료`가 보이면 됩니다. id는 `setup_db`가 출력합니다.
+
+## `list_open_trips` (fleet용)와 세대 막기
+
+- `/bridge/list_open_trips`는 fleet이 `Hello`로 받은 `epoch`를 실어 부릅니다. 지금 세대(`bridge_session`)와 다르거나(번호 0 포함) 세션이 없으면 `accepted=false`, `reason="INVALID_REQUEST"`, 빈 목록으로 답하고 WARN 한 줄을 남깁니다: `list_open_trips 거절: 받은 epoch N, 지금 epoch M (INVALID_REQUEST)`(세션이 없으면 M 자리에 "없음"). 읽는 동안 세션 줄을 `FOR SHARE`로 잡고(REPEATABLE READ), 직렬화 실패(40001)는 한 번 다시 합니다.
+- `Hello`가 세션 줄을 잠근 채 0.5초(`lock_timeout`)를 넘기면 목록이 `DB_ERROR`로 답할 수 있습니다. 옛 세대에 목록을 주지는 않으며, fleet은 `DB_ERROR`를 다시 부르기로 처리합니다.
+- 보고(`ReportTrip`)도 맨 앞에서 같은 줄을 `FOR SHARE`로 읽습니다. 보고의 `epoch`가 지금 세대와 다르거나 세션이 없으면 아무것도 바꾸지 않고 `accepted=true`, `result=LATE_REPORT`, 사유 `STALE_EPOCH`로 답하고 알림을 남깁니다(`event_id` = `LATE:<trip>:<epoch>:<n>`, DB에 없는 건이면 `trip_id`는 비움). 판정 순서는 세대 막기 → 번호 비교 → 값 검사 → 전이 검사입니다.
+- fleet 재시작 `Hello`: 배정됨은 접수됨으로 되돌리고(`robot_id` 비움, 이력 사유 `FLEET_RESTART`), 로봇 없는 담기 일시 중지는 그대로 두며, 담는 중 · 로봇 있는 일시 중지 · 운반 중은 `HELD`로 씁니다. 번호는 `(새 epoch, 0)`입니다.
+
+### 대역(`board_trips_stub`)의 `list_open_trips` 옵션
+
+대역은 `/bridge/list_open_trips`에도 답합니다(`Hello` 전에는 늘 `INVALID_REQUEST`). 대역의 `ReportTrip`에는 세대 막기가 없습니다.
+
+| 옵션 | 뜻 | 예 |
+|---|---|---|
+| `--open-trips FILE` | 목록으로 돌려줄 운반 건 JSON(없으면 `--trips` 목록) | `--open-trips open.json` |
+| `--list-delay SEC` | 목록 답을 이 초만큼 늦춤 | `--list-delay 3` |
+| `--list-reject N` | 처음 N번을 `DB_ERROR`로 거절(fleet의 다시 부르기 시험) | `--list-reject 2` |
+| `--list-no-reply` | 목록 요청에 답하지 않음(다른 서버는 그대로 답함) | `--list-no-reply` |
+| `--list-wrong-epoch` | 늘 `INVALID_REQUEST`(번호 불일치)로 답함 | `--list-wrong-epoch` |
+
+```
+python -m service_bridge.tools.board_trips_stub --open-trips open.json --list-reject 2 --list-delay 1
+```
 
 ## 관제 fleet과 붙일 때
 
