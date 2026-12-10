@@ -1,4 +1,4 @@
-"""G5 판정: 수동 출고 헤드리스 판 하나의 결과 폴더를 읽고 0.5절의 G5-a ~ G5-f를 본다.
+"""G5 판정: 수동 출고 헤드리스 판 하나의 결과 폴더를 읽고 0.5절의 G5-a ~ G5-f(b2 포함)를 본다.
 
     python3 g5_check.py <결과 폴더(g5/<경우>-<판>)> <경우>
 판정 표를 stdout에 JSON으로 쓰고, 모두 지키면 종료 코드 0.
@@ -55,8 +55,26 @@ def main(folder: str, case: str) -> int:
     out["checks"]["b_done_once"] = {
         "ok": len(done) == 1 and done[0]["source"] == target and done[0]["detail"] in want,
         "value": [(e["time_s"], e["source"], e["detail"]) for e in done], "expected": sorted(want)}
-    # G5-c 붙잡힌 동안 제자리: 실패 사건(경우 1 · 3은 SWAP_FAILED, 경우 2는 첫 SWAP_RETRY나 출고 DOCKED)부터
-    # MANUAL_SHIP_DONE까지 그 Pode의 보고 위치
+    # G5-b2 경우 확인: 실패 이유와 출고 사건의 순서
+    failed = [e for e in events if e["code"] == "SWAP_FAILED" and e["source"] == target]
+    t_fail = float(failed[0]["time_s"]) if failed else math.nan
+    order = bound[0] if bound else ""
+    shipped = [float(e["time_s"]) for e in events if e["code"] == "ORDER_SHIPPED"
+               and e["detail"].split()[:1] == [order]]
+    if case == "lock":
+        unlock = [r for r in driver if r["what"] == "set_lock_answer"]
+        ok_b2 = len(unlock) == 1 and unlock[0]["accepted"] is True
+        b2_value = unlock
+    else:
+        reason = {"take_full": "PICK_FAILED", "put_empty": "RECOGNITION_ERROR"}[case]
+        before = shipped and failed and shipped[0] < t_fail
+        ok_b2 = (len(failed) == 1 and reason in failed[0]["detail"] and len(shipped) == 1
+                 and (bool(before) if case == "put_empty" else not before))
+        b2_value = {"swap_failed": [(e["time_s"], e["detail"]) for e in failed],
+                    "order": order, "order_shipped_s": shipped}
+    out["checks"]["b2_case"] = {"ok": bool(ok_b2), "value": b2_value}
+    # G5-c 붙잡힌 동안 제자리: 기준은 실패 사건(경우 1 · 3은 SWAP_FAILED, 경우 2는 첫 SWAP_RETRY나
+    # 출고 DOCKED) 시각이나 그 앞의 마지막 보고 위치. 그때부터 MANUAL_SHIP_DONE까지(기준 포함 두 개 이상)
     first_code = {"take_full": ("SWAP_FAILED",), "put_empty": ("SWAP_FAILED",),
                   "lock": ("SWAP_RETRY", "DOCKED")}[case]
     starts = [float(e["time_s"]) for e in events if e["source"] == target
@@ -66,13 +84,14 @@ def main(folder: str, case: str) -> int:
     t1 = float(done[0]["time_s"]) if done else math.nan
     mine = [(float(p["time_s"]), float(p["x"]), float(p["y"])) for p in poses
             if p["robot"] == target]
-    held = [p for p in mine if t0 <= p[0] <= t1]
+    ref = [p for p in mine if p[0] <= t0]
+    held = ([ref[-1]] if ref else []) + [p for p in mine if t0 < p[0] <= t1]
     if held:
         x0, y0 = held[0][1], held[0][2]
         moved = max(math.hypot(x - x0, y - y0) for _, x, y in held)
     else:
         x0 = y0 = moved = math.nan
-    out["checks"]["c_held_in_place"] = {"ok": bool(held) and moved <= HOLD_TOL_M,
+    out["checks"]["c_held_in_place"] = {"ok": len(held) >= 2 and moved <= HOLD_TOL_M,
                                         "value_m": moved, "window_s": [t0, t1],
                                         "samples": len(held)}
     # G5-d 풀린 뒤 자리를 뜬다

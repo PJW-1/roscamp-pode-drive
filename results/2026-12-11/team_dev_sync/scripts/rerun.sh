@@ -6,7 +6,7 @@ T=$1 L=$2 ID=$3 N=$4
 case $T in main) DOM=31 ;; team) DOM=32 ;; merged) DOM=33 ;; *) echo "bad tree"; exit 2 ;; esac
 case $L in
   central) C=pc/central; K=$HOME/.fleet_manager_tests.lock; K2=$HOME/.s1211_pinned.lock ;; fleet_core) C=pc/fleet_core ;; fleet_manager) C=pc/fleet_manager; K=$HOME/.fleet_manager_tests.lock ;;
-  service_bridge) C=pc/service_bridge; K=$HOME/.s1211_pinned.lock ;;
+  service_bridge) C=pc/service_bridge; K=$HOME/.fleet_manager_tests.lock; K2=$HOME/.s1211_pinned.lock ;;  # fleet_manager 57 ~ 59와 겹침
   pode_avoidance|pode_compute_bench|pode_fsm|pode_nav_config|pode_peer_obstacles|pode_plan_keep|pode_scan_filter) C=pode/$L ;;
   fake_robots) C=sim/fake_robots ;; fleet_gz_sim) C=sim/fleet_gz_sim; K=$HOME/.s1211_pinned.lock ;;
   tools_test|fpcr_bench) C=tools; [ "$L" = tools_test ] && K=$HOME/.s1211_pinned.lock ;;

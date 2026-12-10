@@ -21,7 +21,7 @@
 
 - **G1 빌드:** 세 트리 사본 전체 `colcon build`가 종료 코드 0이고 실패 패키지 0.
 - **G2 전체 시험:** 합친 트리에서만 실패하는 시험 0. 시험 범위 · 이름 맞추기 · 다시 돌기(실패한 시험만 합친 트리와 바탕을 번갈아 3판씩) · 실패율 비교 · `shared_lane_failure` 번갈아 3판은 12-08 0.3절 · 12-10 0.2절과 같다. 판정은 `compare.py`. 12-11에 더한 묶음: `pc/log_ingest` · `pc/log_recorder` · `design/db/tests` · `design/logdb/tests` · `tools/ci`(팀 #57 · #59 · #51). 바탕에 없는 묶음의 실패는 "합친 트리에서만"으로 센다(바탕 team에 있으면 team과 견줌).
-- **G3 팀 시나리오(헤드리스):** 합친 트리 빌드에서 팀 `tools/sim/run_scenarios.sh -j 3 -d 100 <결과>` 한 번. `real_*`를 뺀 시나리오 전부가 `scenario PASS`이면 지킴. #61의 `dock_front_orders` · `dock_front_fail_retry`도 포함되며 실제 개수는 결과에 적는다. 실패한 시나리오는 같은 방식으로 두 번까지 다시 돈다. 같은 실패가 두 번이면 멈추고 원인과 함께 보고한다.
+- **G3 팀 시나리오(헤드리스):** 합친 트리 빌드에서 팀 `tools/sim/run_scenarios.sh -j 3 -d 100 <결과>` 한 번. `real_*`를 뺀 시나리오 전부가 `scenario PASS`이면 지킴. #61의 `dock_front_orders` · `dock_front_fail_retry`도 포함되며 실제 개수는 결과에 적는다. 판정은 첫 판으로만 한다(12-08 0.4절과 같음). 실패한 시나리오는 원인을 가르려고 같은 방식으로 한 번 더 돌려 기록만 한다. 두 번째에 통과해도 합격으로 세지 않고 "간헐 실패"로 보고하며, 같은 실패가 두 번이면 멈추고 원인과 함께 보고한다.
 - **G5 수동 출고(헤드리스, 관제 판단이라 헤드리스):** C-05 설계(`docs/superpowers/specs/2026-12-09-sprint6-c05-manual-ship-design.md`) 1장의 붙잡히는 세 경우(찬 바구니 못 뺌 `swap_fail=TAKE_FULL`, 출고 팔 ERROR, 빈 바구니 못 놓음 `swap_fail=PUT_EMPTY`)를 각 1판. 지금 헤드리스 시나리오에는 `/fleet/manual_ship`을 부르는 방법이 없으므로, 가짜 시나리오 실행기에 운영자 입력 하나를 더하는 시험 도구를 만든 뒤 돈다. 칸마다의 합격 조건(받음 · 붙잡는 동안 도크로 가지 않음 · 승인 뒤 풀림 · 운반 건 결과)은 그 도구와 함께, **G5를 돌기 전에** 이 절 아래 0.5에 커밋한다.
 - **G4 Gazebo(잠금 순서 3번):** 좁은 틈 costmap이 개인 main에 들어간 뒤, 그 main을 이 브랜치에 합친 트리로 돈다. 장면은 운반 왕복 · 도크(`dock_front`) · H4 장면, 각 1 ~ 3판. 장면 명령과 합격 조건은 **G4를 돌기 전에** 0.6에 커밋한다(창 3의 costmap 회귀 장면과 맞춘다).
 - **그 뒤:** 결과와 원인을 보고한다. 개인 main 병합은 하지 않는다(사용자가 말할 때).
@@ -50,7 +50,8 @@
 - **판정(한 판마다, 모두 지켜야 그 칸 합격):**
   - G5-a: `manual_ship` 답이 한 번이고 `accepted=true`.
   - G5-b: `MANUAL_SHIP_DONE`이 정확히 한 번이고, 출처가 그 Pode이며, 설명이 `<그 Pode가 묶은 건> SHIPPED`이다. 경우 3은 `no order`도 맞는 것으로 본다(건이 앞서 끝 보고된 뒤라서).
-  - G5-c 붙잡기: 실패 사건(경우 1 · 3은 `SWAP_FAILED`, 경우 2는 첫 `SWAP_RETRY`나 출고 `DOCKED`)부터 `MANUAL_SHIP_DONE`까지, 그 Pode의 보고 위치가 처음 위치에서 0.03 m 넘게 움직이지 않는다.
+  - G5-b2 경우 확인: 경우 1은 `SWAP_FAILED` 설명에 `PICK_FAILED`(강제 TAKE_FULL의 이유)가 있고 그 Pode가 묶은 건의 `ORDER_SHIPPED`가 `SWAP_FAILED` 뒤에 난다. 경우 3은 `SWAP_FAILED` 설명에 `RECOGNITION_ERROR`(강제 PUT_EMPTY의 이유)가 있고 그 건의 `ORDER_SHIPPED`가 `SWAP_FAILED`보다 먼저 난다. 경우 2는 `set_lock` 답이 `accepted=true`이다.
+  - G5-c 붙잡기: 기준 위치는 실패 사건(경우 1 · 3은 `SWAP_FAILED`, 경우 2는 첫 `SWAP_RETRY`나 출고 `DOCKED`) 시각이나 그 앞의 마지막 보고 위치다. 그때부터 `MANUAL_SHIP_DONE`까지의 보고 위치(2 Hz, 기준 포함 두 개 이상)가 기준에서 0.03 m 넘게 움직이지 않는다.
   - G5-d 풀기: `MANUAL_SHIP_DONE` 뒤 60 s(시뮬) 안에 그 Pode가 붙잡힌 자리에서 0.10 m 넘게 떠난다.
   - G5-e 건 결과: 시나리오 판정의 `order_results`(모든 건 SHIPPED)와 `all_orders_finished`가 ok이고, `timed_out`이 false(모든 로봇 주차)이다.
   - G5-f 안전: `zone_holder_max` · `released_without_position_check` · `unheld_zone_pose` · `robots_isolated`(0)가 ok.
