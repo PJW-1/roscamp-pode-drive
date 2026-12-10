@@ -212,7 +212,10 @@ class FleetManagerNode(Node):
         self._open_trips = ListCaller(params.report_retry_s, params.report_retry_max_s,
                                       REPORT_REPLY_LIMIT_S)
         self._list_pending = None  # (ListAsk, future): 답을 기다리는 목록 요청
+        self._recovery_found = None  # (Recovered, epoch): 받은 목록을 들고 첫 위치를 기다림 (Ruling F12)
+        self._recovery_rejected = False  # 주문 코어가 되살리기를 거절해 배정을 닫아 둠 (Ruling F11)
         self._recovery_wait_logged_at: float | None = None
+        self._recovery_wait_kind = ""
         self._first_pose: dict[str, tuple[float, float]] = {}  # 운반 Pode마다 첫 비 LOCALIZING 위치 (F-18)
         self._not_ready_logged = set()  # central가 NOT_READY로 답한 ReportOrder의 order_id (INFO는 처음 한 번만)
         self._reached = set()
@@ -227,7 +230,8 @@ class FleetManagerNode(Node):
         self._arm_states = {}
         self._arm_fed = {}
         self._arm_lost = set()  # 상태가 끊겨 코어에 알린 팔
-        self._started_at = time.monotonic()  # 한 번도 상태가 없는 팔은 이때부터 센다
+        # 켜진 시각: 한 번도 상태가 없는 팔, 재시작 복구의 첫 위치 기다림(Ruling F12)이 이때부터 센다
+        self._started_at = time.monotonic()
         self._setup_admin(robots)
         # IR-30: 코어 그룹만 코어와 노드 상태를 바꾸고, 받은 편지함 그룹은 큐에 넣기만 한다
         self._core_group = MutuallyExclusiveCallbackGroup()
@@ -569,8 +573,10 @@ class FleetManagerNode(Node):
         return robot in self._reached
 
     def _on_order_board(self, msg: OrderBoard) -> None:
-        self.core.on_order_board(adapters.order_board_mode(msg), adapters.order_board_orders(msg))
-        self._open_trips.on_board(adapters.board_ids(msg))  # 판정용 주문판 (F-1)
+        # 판정용 주문판(F-1)은 주문 코어가 받아들인 것만. 거절된 주문판으로 끝난 건을 가르지 않는다
+        if self.core.on_order_board(adapters.order_board_mode(msg),
+                                    adapters.order_board_orders(msg)):
+            self._open_trips.on_board(adapters.board_ids(msg))
 
     @_core_callback
     def _on_confirm_clear(self, request, response):
@@ -1030,14 +1036,42 @@ class FleetManagerNode(Node):
             else:
                 self._list_pending = (ask, future)
                 future.add_done_callback(partial(self._post, self._list_answered, ask))
-        waiting = caller.waiting(now)
-        if not waiting:
-            self._recovery_wait_logged_at = None
-        elif (self._recovery_wait_logged_at is None
+        if self._recovery_found is not None:
+            self._try_finish_recovery(now)
+        wait = self._recovery_wait(now)
+        if wait is None:
+            self._recovery_wait_logged_at, self._recovery_wait_kind = None, ""
+        elif (self._recovery_wait_logged_at is None or wait[1] != self._recovery_wait_kind
               or now - self._recovery_wait_logged_at >= RECOVERY_WAIT_LOG_S):
-            self._recovery_wait_logged_at = now
-            self.get_logger().info(
-                f"RECOVERY_WAIT {waiting}: dispatch closed until the open trips are back (RQ-F1)")
+            level, kind, line = wait
+            self._recovery_wait_logged_at, self._recovery_wait_kind = now, kind
+            getattr(self.get_logger(), level)(f"RECOVERY_WAIT {kind}: {line}")
+
+    def _recovery_wait(self, now: float):
+        """(로그 등급, 무엇을 기다리나, 글) 또는 None. 기다림이 바뀌면 바로 한 줄, 그 뒤 5초마다."""
+        closed = "dispatch closed until the open trips are back (RQ-F1)"
+        if self._recovery_rejected:
+            return ("error", "rejected", "open trips were refused, dispatch stays closed; "
+                    "check the order data and restart fleet (RQ-F1)")
+        if self._recovery_found is not None:
+            return "info", "pose", f"waiting for first pose of {self._pose_missing()}, {closed}"
+        waiting = self._open_trips.waiting(now)
+        if waiting:
+            return "info", waiting, closed
+        if GATE_RECOVERY in self._gate:  # 아직 Hello 답(첫 epoch)이 없어 목록 요청을 시작하지 못함 (Ruling F9)
+            return "info", "hello", f"no bridge epoch yet, {closed}"
+        return None
+
+    def _pose_missing(self) -> list[str]:
+        return [robot for robot in self._transports if robot not in self._first_pose]
+
+    def _try_finish_recovery(self, now: float) -> None:
+        # 첫 위치가 없는 운반 Pode가 있으면 켜진 지 startup_wait_s까지 기다린다. 지나면 위치 없음 = 확인 대기
+        found, epoch = self._recovery_found
+        if self._pose_missing() and now - self._started_at < self.core.params.startup_wait_s:
+            return
+        self._recovery_found = None
+        self._finish_recovery(found, epoch)
 
     def _list_answered(self, ask, future) -> None:
         # _post로 코어 그룹에서 돈다. 시간을 넘겨 버린 요청의 늦은 답은 ListCaller가 번호로 버린다
@@ -1063,12 +1097,16 @@ class FleetManagerNode(Node):
                     f"list_open_trips epoch={ask.epoch} refused {reason}, will ask again")
         found = self._open_trips.answer(ask.number, now, accepted, trips if accepted else ())
         if found is not None:
-            self._finish_recovery(found, ask.epoch)
+            self._recovery_found = (found, ask.epoch)
+            self._try_finish_recovery(now)
 
     def _finish_recovery(self, found: Recovered, epoch: int | None = None) -> None:
-        """되살리기 입력 → 바구니 확인 대기 표시 → 배정 열기 순서. recovery는 앞 둘을 넣은 뒤에만 지운다."""
+        """되살리기 입력 → 바구니 확인 대기 표시 → 배정 열기 순서. recovery는 앞 둘을 넣은 뒤에만 지운다.
+        주문 코어가 되살리기를 거절하면 표시도 걸지 않고 배정을 닫아 둔다(목록도 다시 부르지 않음, Ruling F11)."""
         trips = adapters.open_trips_in(found.trips)
-        self.core.recover_trips(found.board_ids, trips)
+        if not self.core.recover_trips(found.board_ids, trips):
+            self._recovery_rejected = True
+            return
         # 확인 대기(F-18): 되살린 HELD 건의 Pode, 첫 위치가 대기 · 충전 자리 밖이거나 없는 운반 Pode
         check = set()
         for t in trips:
@@ -1076,7 +1114,7 @@ class FleetManagerNode(Node):
                 continue
             if t.robot_id in self._transports:
                 check.add(t.robot_id)
-            else:
+            elif t.robot_id:  # 로봇에서 떨어진 보류(robot_id 빈 값)는 정상이라 조용히 건너뜀
                 self.get_logger().warning(
                     f"recovered HELD trip {t.trip_id} names {t.robot_id!r}, not a transport Pode "
                     "here; no basket check for it")

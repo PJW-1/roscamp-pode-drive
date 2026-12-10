@@ -1,6 +1,5 @@
 # 목록 부르기 상태 ListCaller · 자리 판정 시험 (ROS 없이 돎, C-01 RQ-F1)
 import pytest
-
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
 from fleet_manager.open_trips import ListAsk, ListCaller, Recovered, outside_rest_spot
@@ -18,9 +17,11 @@ def started(rand=lambda: 0.5, epoch=4):
 
 
 def test_no_request_before_a_board_and_each_request_takes_the_board_it_was_sent_with():
-    c = caller(); c.start(4, 0.0)
+    c = caller()
+    c.start(4, 0.0)
     assert c.due(0.0, True) is None and c.waiting(0.0) == "board"
-    c.on_board(frozenset({"A"})); a1 = c.due(0.0, True)
+    c.on_board(frozenset({"A"}))
+    a1 = c.due(0.0, True)
     assert a1 == ListAsk(1, 4)
     c.on_board(frozenset({"A", "B"}))
     assert c.answer(1, 0.5, False) is None            # 실패 -> 1 s 뒤
@@ -139,7 +140,9 @@ def test_stop_forgets_the_step():
     for t in (0.0, 1.0):
         a = c.due(t, True)
         c.answer(a.number, t, False)
-    c.stop(); c.start(8, 10.0); c.on_board(frozenset())
+    c.stop()
+    c.start(8, 10.0)
+    c.on_board(frozenset())
     a = c.due(10.0, True)
     c.answer(a.number, 10.0, False)
     assert c.due(10.9, True) is None and c.due(11.0, True) is not None   # 1 s로 되돌아옴
@@ -164,5 +167,6 @@ def test_waiting_says_list_after_a_board():
     ((0.12 - 0.16, 0.103), True),   # 가장 가까운 노드는 P-1이나 0.16 m (허용 0.15 밖)
 ])
 def test_outside_rest_spot_on_v7(xy, outside):
-    site = load_fleet_map("v7"); tol = load_params().arrival_tolerance_m
+    site = load_fleet_map("v7")
+    tol = load_params().arrival_tolerance_m
     assert outside_rest_spot(site, *xy, tol) is outside

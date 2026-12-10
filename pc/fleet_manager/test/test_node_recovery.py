@@ -10,13 +10,14 @@ import time
 from functools import partial
 
 import pytest
+import yaml
 
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
 from fleet_core.common.commands import OpenTripIn  # noqa: E402
 from fleet_core.common.contract import to_ros_qos  # noqa: E402
-from fleet_core.common.params import REPORT_REPLY_LIMIT_S  # noqa: E402
+from fleet_core.common.params import DEFAULT_PARAMS, REPORT_REPLY_LIMIT_S  # noqa: E402
 from fleet_interfaces.action import Dock, MoveTo  # noqa: E402
 from fleet_interfaces.msg import (  # noqa: E402
     FleetEvent,
@@ -68,6 +69,7 @@ class Bridge(Node):
         self.reject_n = 0  # 처음 이만큼은 DB_ERROR로 거절
         self.no_reply_n = 0  # 처음 이만큼은 LATE_S 뒤에야 답(그 사이 노드는 답 없음으로 침)
         self.wrong_epoch = False  # 늘 INVALID_REQUEST (다른 fleet가 Hello를 한 경우)
+        self.hello_refused = False  # Hello를 늘 거절(epoch를 주지 않음)
         self.hellos = []
         self.list_asked = []  # (받은 시각, epoch)
         self.events = []
@@ -89,13 +91,16 @@ class Bridge(Node):
     def send_mode(self, mode):
         self._mode.publish(SystemMode(mode=mode))
 
-    def board(self, order_ids):
+    def board(self, order_ids, run_mode="RUN"):
         orders = [Order(order_id=o, items=items({"A": 1})) for o in order_ids]
-        self._board.publish(OrderBoard(run_mode="RUN", orders=orders))
+        self._board.publish(OrderBoard(run_mode=run_mode, orders=orders))
 
     def _on_hello(self, _request, response):
         self.hellos.append(time.monotonic())
-        response.accepted, response.epoch = True, EPOCH
+        if self.hello_refused:
+            response.accepted, response.reason = False, "DB_ERROR"
+        else:
+            response.accepted, response.epoch = True, EPOCH
         return response
 
     @staticmethod
@@ -126,6 +131,7 @@ class Pode(Node):
         self.pose = dict(poses)
         self.state = {r: states.get(r, RobotState.STATE_IDLE) for r in ROBOTS}
         self.mode = {r: "UNKNOWN" for r in ROBOTS}
+        self.silent = set()  # 이 로봇들은 상태를 내지 않는다(첫 위치가 늦는 Pode)
         self._pubs = {r: self.create_publisher(RobotState, name("robot_state", pode=r),
                                                to_ros_qos(contract.qos("robot_state")))
                       for r in ROBOTS}
@@ -143,6 +149,8 @@ class Pode(Node):
 
     def _publish(self):
         for r in ROBOTS:
+            if r in self.silent:
+                continue
             msg = RobotState(robot_id=r, state=self.state[r], mode=self.mode[r], boot_id=f"b-{r}")
             msg.pose.x, msg.pose.y = self.pose[r]
             self._pubs[r].publish(msg)
@@ -174,11 +182,17 @@ def _keep(logged, level, text, *_args, **_kwargs):
 
 
 @pytest.fixture
-def graph(request):
-    # indirect param {"at": {로봇: (노드, dx, dy)}, "states": {로봇: state}}
+def graph(request, tmp_path):
+    # indirect param {"at": {로봇: (노드, dx, dy)}, "states": {로봇: state},
+    #                 "silent": {상태를 내지 않을 로봇}, "params": {파라미터: 값}, "hello_refused": bool}
     opts = getattr(request, "param", {})
-    rclpy.init(args=["--ros-args", "-p", f"robots:=[{', '.join(ROBOTS)}]",
-                     "-p", "tick_hz:=50.0"])
+    args = ["--ros-args", "-p", f"robots:=[{', '.join(ROBOTS)}]", "-p", "tick_hz:=50.0"]
+    if opts.get("params"):
+        data = yaml.safe_load(DEFAULT_PARAMS.read_text(encoding="utf-8"))
+        path = tmp_path / "params.yaml"
+        path.write_text(yaml.safe_dump({**data, **opts["params"]}), encoding="utf-8")
+        args += ["-p", f"params_file:={path}"]
+    rclpy.init(args=args)
     fms = FleetManagerNode()
     gate_at_start = fms.core.dispatch_gate
     params = fms.core.params
@@ -197,7 +211,9 @@ def graph(request):
         x, y = fms.site.node_pose(node)
         poses[robot] = (x + dx, y + dy)
     bridge = Bridge(fms.contract)
+    bridge.hello_refused = opts.get("hello_refused", False)
     pode = Pode(fms.contract, poses, opts.get("states", {}))
+    pode.silent = set(opts.get("silent", ()))
     executors = [MultiThreadedExecutor(num_threads=4), MultiThreadedExecutor(num_threads=8)]
     executors[0].add_node(fms)
     executors[1].add_node(bridge)
@@ -238,7 +254,13 @@ def texts(world, level):
 
 
 def gaps(times):
-    return [b - a for a, b in zip(times, times[1:])]
+    return [b - a for a, b in zip(times, times[1:], strict=False)]
+
+
+def placed_all(world):
+    """두 Pode의 첫 위치를 받을 때까지 기다린다(확인 대기 판정이 첫 위치에 기대므로)."""
+    assert wait_for(lambda: set(ROBOTS) <= world.fms._first_pose.keys(), 10.0), (
+        world.fms._first_pose)
 
 
 # ---- 켜질 때 닫기와 목록 흐름 ----
@@ -248,6 +270,7 @@ def test_dispatch_starts_closed_by_mode_and_recovery(graph):
 
 def test_the_list_is_asked_after_hello_and_a_board_then_dispatch_opens(graph):
     graph.bridge.trips = [trip("O-1")]
+    placed_all(graph)
     graph.bridge.board(["O-1"])
     assert wait_for(lambda: graph.fms.core.dispatch_gate == frozenset()), (
         graph.fms.core.dispatch_gate, graph.bridge.list_asked)
@@ -312,6 +335,7 @@ def test_invalid_request_logs_an_error_and_keeps_asking_without_a_new_hello(grap
 
 
 def test_an_empty_list_opens_dispatch(graph):
+    placed_all(graph)
     graph.bridge.board([])
     assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
     assert graph.recovered == [(frozenset(), ())]
@@ -334,6 +358,7 @@ def test_recovery_input_goes_in_once(graph):
 @pytest.mark.parametrize("graph", [{"at": {"pode2": ("P-2", 0.0, 0.3)}}], indirect=True)
 def test_basket_check_goes_on_the_held_pode_and_podes_off_their_spot(graph):
     graph.bridge.trips = [trip("T-9", status="HELD", robot="pode1")]
+    placed_all(graph)
     graph.bridge.board(["T-9"])
     assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
     assert graph.checks == [("pode1", True), ("pode2", True)]
@@ -348,8 +373,8 @@ def test_basket_check_goes_on_the_held_pode_and_podes_off_their_spot(graph):
                for t in texts(graph, "info")), graph.logged
 
 
-@pytest.mark.parametrize("graph", [{"states": {"pode2": RobotState.STATE_LOCALIZING}}],
-                         indirect=True)
+@pytest.mark.parametrize("graph", [{"states": {"pode2": RobotState.STATE_LOCALIZING},
+                                    "params": {"startup_wait_s": 3.0}}], indirect=True)
 def test_a_pode_that_never_left_localizing_waits_for_a_basket_check(graph):
     graph.bridge.board([])
     assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
@@ -370,3 +395,78 @@ def test_a_pode_on_its_spot_after_localizing_is_free(graph):
     assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
     assert graph.checks == []
     assert graph.fms._first_pose["pode2"] == pytest.approx(graph.site.node_pose("P-2"))
+
+
+# ---- Hello 답 전 대기 로그 (Ruling F9) ----
+@pytest.mark.parametrize("graph", [{"hello_refused": True}], indirect=True)
+def test_the_hello_wait_is_logged_until_the_first_epoch(graph):
+    graph.bridge.board(["O-1"])
+    assert wait_for(lambda: graph.bridge.hellos, 10.0)
+    line = "RECOVERY_WAIT hello: no bridge epoch yet, dispatch closed until the open trips are back (RQ-F1)"
+    assert wait_for(lambda: line in texts(graph, "info"), 5.0), graph.logged
+    assert graph.bridge.list_asked == [] and recovering(graph)
+    assert not [e for e in graph.bridge.events if "RECOVERY_WAIT" in e.detail]
+
+
+# ---- 되살리기 입력이 거절되면 닫아 둔다 (Ruling F11) ----
+def test_refused_open_trips_keep_dispatch_closed_with_an_error_log(graph):
+    graph.bridge.trips = [trip("O-1"), trip("O-1")]  # 같은 건 두 번: 주문 코어가 거절한다
+    placed_all(graph)
+    graph.bridge.board(["O-1"])
+    assert wait_for(lambda: graph.recovered, 10.0), graph.bridge.list_asked
+    line = ("RECOVERY_WAIT rejected: open trips were refused, dispatch stays closed; "
+            "check the order data and restart fleet (RQ-F1)")
+    # 바로 한 번, 그 뒤 5초마다
+    assert wait_for(lambda: texts(graph, "error").count(line) >= 2, 8.0), graph.logged
+    assert recovering(graph)
+    assert graph.checks == []
+    assert len(graph.recovered) == 1 and len(graph.bridge.list_asked) == 1  # 다시 부르지 않는다
+    assert not [e for e in graph.bridge.events if "RECOVERY_WAIT" in e.detail]
+
+
+def test_a_refused_board_is_not_used_to_judge_the_list(graph):
+    assert wait_for(lambda: graph.bridge.hellos, 10.0)
+    graph.bridge.board(["O-1", "O-1"])  # 같은 주문 두 번: 주문 코어가 주문을 거절한다
+    graph.bridge.board(["O-1"], run_mode="NOPE")  # 모르는 run_mode: 주문판째 버린다
+    time.sleep(2.0)
+    assert graph.bridge.list_asked == [] and recovering(graph)
+    graph.bridge.trips = [trip("O-2")]
+    graph.bridge.board(["O-2"])
+    assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
+    assert [ids for ids, _ in graph.recovered] == [frozenset({"O-2"})]
+
+
+# ---- 첫 위치가 늦는 Pode (Ruling F12) ----
+@pytest.mark.parametrize("graph", [{"silent": {"pode2"}, "params": {"startup_wait_s": 8.0}}],
+                         indirect=True)
+def test_a_late_first_pose_is_waited_for_before_the_basket_check(graph):
+    graph.bridge.board([])
+    line = ("RECOVERY_WAIT pose: waiting for first pose of ['pode2'], "
+            "dispatch closed until the open trips are back (RQ-F1)")
+    assert wait_for(lambda: line in texts(graph, "info"), 10.0), graph.logged
+    assert recovering(graph) and graph.recovered == []  # 받은 목록을 들고 기다린다
+    graph.pode.silent.discard("pode2")  # 대기 자리 P-2에서 첫 보고
+    assert wait_for(lambda: not recovering(graph), 5.0), graph.logged
+    assert time.monotonic() - graph.fms._started_at < 8.0
+    assert graph.recovered == [(frozenset(), ())]
+    assert graph.checks == []
+
+
+@pytest.mark.parametrize("graph", [{"silent": {"pode2"}, "params": {"startup_wait_s": 3.0}}],
+                         indirect=True)
+def test_a_pode_that_never_reports_gets_the_basket_check_after_the_wait(graph):
+    graph.bridge.board([])
+    assert wait_for(lambda: not recovering(graph), 10.0), graph.logged
+    assert time.monotonic() - graph.fms._started_at >= 3.0
+    assert graph.checks == [("pode2", True)]
+
+
+# ---- 로봇에서 떨어진 보류는 조용히 건너뛴다 (최종 검토 Minor 4) ----
+def test_a_held_trip_off_any_robot_is_skipped_quietly(graph):
+    graph.bridge.trips = [trip("T-8", status="HELD"), trip("T-7", status="HELD", robot="pode9")]
+    placed_all(graph)
+    graph.bridge.board(["T-8", "T-7"])
+    assert wait_for(lambda: not recovering(graph)), graph.logged
+    assert graph.checks == []
+    warned = [t for t in texts(graph, "warning") if "not a transport Pode" in t]
+    assert len(warned) == 1 and "T-7" in warned[0], warned
