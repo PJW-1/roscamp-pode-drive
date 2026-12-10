@@ -90,7 +90,7 @@ def generate_launch_description():
         DeclareLaunchArgument("initial_x", default_value="0.12"),
         DeclareLaunchArgument("initial_y", default_value="0.10"),
         DeclareLaunchArgument("initial_yaw", default_value="1.5708"),
-        # costmap 지도(2.5 cm)
+        # costmap 지도(1 cm, 좁은 틈 costmap. 옛 2.5 cm는 map:=.../arena_v7_a.yaml)
         DeclareLaunchArgument("map", default_value=str(MAPS / "arena_v7_a1.yaml")),
         # 위치 추정은 도면 1 cm 지도(시뮬과 같다). 옛 SLAM 지도는 map_fine:=.../arena_real_slam.yaml
         DeclareLaunchArgument("map_fine", default_value=str(MAPS / "arena_v7_fine.yaml")),

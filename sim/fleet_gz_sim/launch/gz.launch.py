@@ -101,7 +101,7 @@ ARGS = {
                           " 충돌 검사와 속도 상한은 덮지 못한다"),
     "nav_late": ("", "시험용 '로봇:초'(예 pode2:40). 그 로봇은 위치(AMCL)를 먼저 띄우고 controller·"
                      "planner·bt_navigator만 그만큼 늦게 켠다. 비면 없음"),
-    "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
+    "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a1, 1 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
     "peer_standing_shape": ("", "선(IDLE) 로봇을 costmap에 찍는 모양: disc는 달릴 때와 같은 원(반지름"
