@@ -715,6 +715,10 @@ class OrderOrchestrator(OrderRecovery):
                 return False, FORCE_NOT_HELD, f"{trip_id}: 보류 · 끝난 주문이거나 로봇에 묶이지 않음"
             return False, FORCE_UNKNOWN_ORDER, f"{trip_id}: 모르는 주문"
         rec = self._robots[robot]
+        if rec.isolated:
+            # 격리 뒤 판단이 팔 답 · 늦은 결과를 기다리는 동안: Pode · 팔 명령을 내지 않는다(C-02)
+            return (False, REJECT_ORDER_STATE,
+                    f"{trip_id}: {robot} isolated, waiting for the arm result")
         b = rec.order
         if rec.held == HOLD_ARM_FAULT and rec.stage == SWAPPING:
             # 교환 중 팔 고장: 이미 찬 바구니가 출고대에 있다. 팔만 초기화하고 다음 step이 교환을
@@ -982,6 +986,9 @@ class OrderOrchestrator(OrderRecovery):
             return False, REJECT_ORDER_STATE, f"{robot} is not a transport robot"
         if self._recovering():
             return False, REJECT_NOT_READY, "recovering after a fleet restart"
+        if rec.isolated:
+            # 격리 Pode에 ManualShipReleaseCmd를 내지 않는다. [다시 투입]으로 푼다(C-02)
+            return False, REJECT_ORDER_STATE, f"{robot} is isolated"
         if robot in self._manual:
             return False, REJECT_NOT_READY, "manual ship pending"
         b = rec.order

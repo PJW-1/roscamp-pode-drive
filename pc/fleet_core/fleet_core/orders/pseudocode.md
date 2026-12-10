@@ -163,7 +163,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
     - 아니면 `EventOut(INFO, ORDER_REQUEUED, "id: robot was isolated (이유)", robot)`, 확정된 뺀 수가 있으면 `_carry_missing`에 두고 로봇 없는 `ReportTrip(RECEIVED, 뺀 수)`. 대기 주문으로 돌아간다.
     - 로봇의 주문을 비운다.
   - 주문 유무와 상관없이 held를 지우고 basket `NONE`, stage `""`, OUTBOUND 기록을 지우고 열린 호출을 다시 맞춘다.
-  - 격리된 로봇은 묶을 자격이 없고(`_can_bind`) 빈 바구니를 받으러 가지도 않는다(1단계). 묶인 보류의 `on_force_ship`도 `NOT_HELD`다. [다시 투입]으로 풀린다.
+  - 격리된 로봇은 묶을 자격이 없고(`_can_bind`) 빈 바구니를 받으러 가지도 않는다(1단계). 묶인 보류의 `on_force_ship`도 `NOT_HELD`이고, `on_trip_command`(판단을 기다리는 동안 묶인 건) · `on_manual_ship`은 `ORDER_STATE`로 거절한다(복구 중 `NOT_READY` 검사가 먼저). [다시 투입]으로 풀린다.
 - 팔 고장 ArmFault(robot, kind, server, reason) (ArmJobs가 재시도 한도를 넘거나 답이 없을 때 보낸다):
   - 교통 층에는 알리지 않는다. 그래서 Pode는 격리되지 않고 사용 가능 상태로 작업대 구역을 잡고 있다.
   - asked를 비운다. 이미 격리된 로봇이면 held 없이 "격리 뒤 판단"의 조건을 따진다(남은 작업이 있으면 기다린다).

@@ -197,3 +197,60 @@ def test_an_isolated_robot_is_not_bound_and_does_not_fetch_a_basket():
     out = o.take_output()
     assert o.order_of("r1") == ""
     assert any(isinstance(c, DispatchCmd) and c.robot_id == "" for c in out)  # 호출을 다시 엶
+
+
+# ---- 격리 판단을 기다리는 동안 관리자 버튼 거절 (C-02 fix R4 · R4b) ----
+def isolated_waiting_on_a_lost_fill():
+    """ArmLost + ArmFault(ARM_FAULT 보류) 뒤 격리: 늦은 결과를 기다리며 주문이 Pode에 묶여 있다."""
+    o = filling(A2)
+    o.on_arm_report(ArmLost("r1", 9, "workcell", "fill"))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "boom"))
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.take_output()
+    assert o.order_of("r1") == "T-1" and o._robots["r1"].held == "ARM_FAULT"
+    return o
+
+
+ROBOT_CMDS = (DispatchCmd, ArmResetCmd, ReleaseCmd, ArmDropCmd)
+
+
+def test_trip_commands_are_refused_while_an_isolated_robot_waits_for_a_lost_result():
+    for command in ("force_partial", "abort_trip"):
+        o = isolated_waiting_on_a_lost_fill()
+        ok, code, _why = o.on_trip_command(command, "T-1", {})
+        assert (ok, code) == (False, "ORDER_STATE")
+        assert o.take_output() == []
+        assert o.order_of("r1") == "T-1" and "T-1" in o._holds
+
+
+def test_trip_commands_are_refused_while_an_isolated_robot_waits_for_a_fill_of_unknown_state():
+    from fleet_core.common.commands import ArmStationBlocked
+    for command in ("force_partial", "abort_trip"):
+        o = filling(A2)
+        o.on_arm_report(ArmStationBlocked(o._work, "workcell state unknown"))
+        o.on_robot_isolated("r1", "NAV_ABORTED")
+        o.take_output()
+        ok, code, _why = o.on_trip_command(command, "T-1", {})
+        assert (ok, code) == (False, "ORDER_STATE")
+        out = o.take_output()
+        assert not any(isinstance(c, ROBOT_CMDS) for c in out) and out == []
+        assert o._robots["r1"].asked == "fill"
+
+
+def test_force_ship_is_refused_while_an_isolated_robot_waits_for_a_lost_result():
+    o = isolated_waiting_on_a_lost_fill()
+    o._robots["r1"].order.placed = {"A": 1}  # 담은 것이 있어도
+    assert o.on_force_ship("T-1") == (False, "ORDER_STATE")
+    assert o.take_output() == [] and "T-1" in o._holds
+
+
+def test_manual_ship_is_refused_for_an_isolated_robot_waiting_for_a_swap():
+    o, _ = at_outbound()
+    o.step("r1")
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.take_output()
+    rec = o._robots["r1"]
+    assert (rec.basket, rec.stage, rec.asked) == ("FULL", "SWAPPING", "swap")
+    ok, code, _text = o.on_manual_ship("r1")
+    assert (ok, code) == (False, "ORDER_STATE")
+    assert o.take_output() == [] and rec.asked == "swap" and "r1" not in o._manual
