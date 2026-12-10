@@ -4,9 +4,11 @@
 #   fake 모드 검사(scripts/check_interfaces.py --mode fake)는 건너뛰고 real 모드는 검사한다.
 # SubmitOrder.srv(0.6 파일)는 쓰지 않는다. SubmitTrip으로 대신한다.
 
-version: 1.7
+version: 1.8
 
 # ---- 변경 이력 (IR-02: 바꾼 구역) ----
+# 1.8 (2026-12-10): 사유 코드 표에 late_report(STALE_EPOCH · INVALID_REPORT · NOT_ALLOWED, ReportTrip 답 reason, IR-24 · C-01),
+#   Hello.srv epoch · ReportTrip.srv result 주석을 C-01 동작(F-14 상태별 처리, STALE_EPOCH)에 맞춤 — 칸 · 타입 변경 없음, 다시 빌드 필요 없음
 # 1.7 (2026-12-08): 브리지 ↔ fleet(C) 관리 명령 /fleet/abort_trip(TripCommand, 개발자 강제 종료, U-02) · /fleet/manual_ship(RobotCommand, 수동 출고 완료, Q-11 · RQ-F8), 사유 코드 표에 event(사건 코드 넷) — 형 변경 없음, fleet_interfaces만 다시 빌드
 # 1.6 (2026-12-04): fleet ↔ Pode 내부 MovePlan 추가(H4 경로 기반 비키기). /{pode}/move_plan 토픽: nav_goal 구간에서 로봇이 따라가는 길(줄인 점),
 #   구간 시작 · 길이 바뀔 때만, 구간이 끝나면 빈 점. 기존 타입 변경 없음 — fleet · Pode만 다시 빌드
@@ -50,6 +52,7 @@ reason_codes:
   cancel: [USER_CANCEL, NOTHING_TO_FILL, STOCK_RECHECK]
   admin: [FORCED_SHIP, FORCED_PARTIAL, RETURNED_TO_SHELF, REASSIGN]
   report: [APPLIED, DUPLICATE, LATE_REPORT]
+  late_report: [STALE_EPOCH, INVALID_REPORT, NOT_ALLOWED]  # LATE_REPORT일 때 ReportTrip 답 reason(모르는 건은 NOT_FOUND, IR-24)
   move: [NAV_UNAVAILABLE]
   operator_abort: [OPERATOR_ABORT]  # FillBasket 결과 · PARTIAL · CANCELLED 보고 사유(개발자 강제 종료)
   robot_state: [HEARTBEAT_LOST]  # 로봇 상태 detail: 관제 heartbeat가 끊겨도 작업은 계속

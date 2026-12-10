@@ -111,9 +111,9 @@ def test_order_report_keeps_the_team_0_6_text():
 
 
 # ---- 계약 0.9: 인터페이스 명세 v0.2 ----
-def test_the_contract_is_version_1_7():
+def test_the_contract_is_version_1_8():
     import yaml
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == 1.7
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == 1.8
 
 
 # ---- 계약 1.7: 개발자 강제 종료 · 수동 출고 완료 명령, 사건 코드 ----
@@ -210,8 +210,8 @@ def test_reason_code_table_has_the_spec_codes(contract):
     assert {"NOT_FOUND", "LOCK_RELEASED", "HOLDING_ITEM", "MODE_MISMATCH", "NOT_READY",
             "ROBOT_TIMEOUT", "PICK_FAILED", "FLEET_RESTART", "NOTHING_TO_FILL",
             "FORCED_PARTIAL", "LATE_REPORT", "NOT_IMPLEMENTED", "NAV_UNAVAILABLE",
-            "HEARTBEAT_LOST", "OPERATOR_ABORT", "INVALID_REQUEST"} <= codes
-    assert len(codes) == 40
+            "HEARTBEAT_LOST", "OPERATOR_ABORT", "INVALID_REQUEST", "STALE_EPOCH"} <= codes
+    assert len(codes) == 43
 
 
 def test_entries_no_fake_node_opens_are_left_out_of_the_fake_check(contract):
