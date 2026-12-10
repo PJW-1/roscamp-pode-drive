@@ -338,16 +338,44 @@ def chain(tmp_path, broken, plans="pass", **extra):
     return rc, out, (args.read_text().splitlines() if args.exists() else [])
 
 
-def test_chain_runs_eight_cells_then_the_reference_cell_with_the_planner_args(tmp_path):
+NAV = "plan_keep_log_level:=info"
+LAT = ("global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01"
+       " lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info")
+
+
+def test_chain_runs_the_eight_judged_cells_in_the_user_order_and_not_the_reference_cell(tmp_path):
     pytest.importorskip("matplotlib")
-    rc, out, args = chain(tmp_path, broken=0, STALL_e3q2_cart_aisle="12")  # 참고 칸의 멈춤은 사슬을 멈추지 않는다
+    rc, out, args = chain(tmp_path, broken=0)
     assert rc == 0
-    assert all((gs.cell_dir(out, s, v) / "done").exists() for s, v in gs.cells())
-    nav = "plan_keep_log_level:=info"
-    lat = ("global_planner:=lattice global_footprint:=poly global_footprint_padding:=0.01"
-           " lattice_analytic_expansion:=false lattice_primitives:=r005 plan_keep_log_level:=info")
-    assert args == [nav, lat, lat, nav, nav, lat, lat, nav, nav]
+    # 사용자 순서(12-10 17:3x): me_q2 -> e3q2_cart_side -> oo_oi -> oi_me, 장면마다 설정 앞뒤를 번갈아
+    assert args == [LAT, NAV, NAV, LAT, LAT, NAV, NAV, LAT]
+    done = sorted(d.parent.name for d in out.glob("*/done"))
+    assert done == sorted(gs.cell_dir(out, s, v).name for s in gs.SCENES for v in gs.VARIANTS)
+    assert not gs.cell_dir(out, "e3q2_cart_aisle", "navfn").exists()
     assert "Lattice 갈래 판정: **통과**" in (out / "summary.md").read_text()
+
+
+def test_the_reference_part_runs_only_the_aisle_cell_even_after_a_stopped_judged_chain(tmp_path):
+    rc, out, _ = chain(tmp_path, broken=0, STALL_me_q2="12")  # 판정 칸이 같은 실패 두 번으로 멈춤
+    assert rc == 4 and (out / "STOPPED").exists()
+    (tmp_path / "args").unlink()
+    (out / "plan_check" / "navfn.path.json").unlink()  # 참고 칸은 옆면 카트 확인과 무관
+    rc, out, args = chain(tmp_path, broken=0, plans=None, PART="ref", STALL_e3q2_cart_aisle="12")
+    assert rc == 0 and args == [NAV]  # 참고 칸의 멈춤은 사슬을 멈추지 않는다
+    assert (gs.cell_dir(out, "e3q2_cart_aisle", "navfn") / "done").exists()
+    assert (out / "STOPPED").exists()
+    rc, _, args = chain(tmp_path, broken=0, plans=None)  # 판정 쪽은 여전히 거절
+    assert rc == 6 and args == [NAV]
+
+
+def test_a_stopped_reference_part_keeps_the_judged_stop_reason(tmp_path):
+    rc, out, _ = chain(tmp_path, broken=0, STALL_me_q2="12")
+    reason = (out / "STOPPED").read_text()
+    rc, out, _ = chain(tmp_path, broken=2, plans=None, PART="ref")  # 참고 칸 불완전 launch 두 번
+    assert rc == 3
+    assert (out / "STOPPED").read_text() == reason and "불완전" in (out / "STOPPED_ref").read_text()
+    rc, _, args = chain(tmp_path, broken=0, plans=None, PART="ref")  # 멈춘 참고 칸은 다시 돌지 않는다
+    assert rc == 6
 
 
 def test_the_chain_does_not_launch_without_a_passed_plan_check(tmp_path):
@@ -360,29 +388,30 @@ def test_the_chain_does_not_launch_without_a_passed_plan_check(tmp_path):
 
 
 def test_a_done_cell_left_unchecked_by_an_interrupt_is_still_checked_for_repeated_failures(tmp_path):
-    legs = gs.cell_dir(tmp_path / "out", "oo_oi", "navfn") / "legs"  # done은 남겼지만 같은 실패 검사 전에 끊긴 칸
+    legs = gs.cell_dir(tmp_path / "out", "me_q2", gs.LATTICE) / "legs"  # done은 남겼지만 같은 실패 검사 전에 끊긴 첫 칸
     legs.mkdir(parents=True)
     for i in range(5):
-        (legs / f"oo_oi_FollowPathGoal_{i}.json").write_text(json.dumps(rec_for("oo_oi", stall_s=12.0)))
+        (legs / f"me_q2_FollowPathGoal_{i}.json").write_text(json.dumps(rec_for("me_q2", stall_s=12.0)))
     (legs.parent / "done").touch()
     rc, out, args = chain(tmp_path, broken=0)
     assert rc == 4 and "같은 실패 두 번" in (out / "STOPPED").read_text() and args == []
 
 
 def test_the_same_failure_twice_in_a_judged_cell_stops_after_marking_the_launch_done(tmp_path):
-    rc, out, args = chain(tmp_path, broken=0, STALL_oo_oi="12")
+    rc, out, args = chain(tmp_path, broken=0, STALL_me_q2="12")
     assert rc == 4 and "같은 실패 두 번" in (out / "STOPPED").read_text()
-    assert (gs.cell_dir(out, "oo_oi", "navfn") / "done").exists() and len(args) == 1
+    assert (gs.cell_dir(out, "me_q2", gs.LATTICE) / "done").exists() and len(args) == 1
 
 
 def test_chain_retries_one_broken_launch_then_stops_on_the_second(tmp_path):
     rc, out, _ = chain(tmp_path, broken=1)
     assert rc == 0
-    assert (out / "oo_oi__navfn.try1").is_dir() and (out / "oo_oi__navfn" / "done").exists()
+    first = gs.cell_dir(out, "me_q2", gs.LATTICE)  # 사용자 순서의 첫 칸
+    assert first.with_name(first.name + ".try1").is_dir() and (first / "done").exists()
     (tmp_path / "again").mkdir()
     rc, out, _ = chain(tmp_path / "again", broken=2)
     assert rc == 3
-    assert not (out / "oo_oi__navfn" / "done").exists()
+    assert not (gs.cell_dir(out, "me_q2", gs.LATTICE) / "done").exists()
 
 
 def test_a_stopped_chain_refuses_to_run_again_on_the_same_folder(tmp_path):
@@ -400,17 +429,18 @@ def test_the_chain_checks_the_install_before_launching(tmp_path):
 
 def test_an_interrupted_cell_counts_as_a_broken_launch(tmp_path):
     out = tmp_path / "out"
-    half = gs.cell_dir(out, "oo_oi", "navfn") / "legs"  # 앞 사슬이 launch 도중 끊겨 done 없이 남은 칸
+    half = gs.cell_dir(out, "me_q2", gs.LATTICE) / "legs"  # 앞 사슬이 launch 도중 끊겨 done 없이 남은 첫 칸
     half.mkdir(parents=True)
-    (half / "oo_oi_FollowPathGoal_0.json").write_text("{}")
+    (half / "me_q2_FollowPathGoal_0.json").write_text("{}")
     rc, out, _ = chain(tmp_path, broken=0)
     assert rc == 0
-    assert (out / "oo_oi__navfn.try1" / "legs" / "oo_oi_FollowPathGoal_0.json").exists()
-    assert (gs.cell_dir(out, "oo_oi", "navfn") / "done").exists()
+    first = gs.cell_dir(out, "me_q2", gs.LATTICE)
+    assert (first.with_name(first.name + ".try1") / "legs" / "me_q2_FollowPathGoal_0.json").exists()
+    assert (first / "done").exists()
     # 이미 불완전 launch가 하나 있으면, 끊긴 칸은 두 번째라서 멈춘다
     out2 = tmp_path / "again" / "out"
-    (out2 / "me_q2__navfn.try1").mkdir(parents=True)
-    (gs.cell_dir(out2, "oo_oi", "navfn") / "legs").mkdir(parents=True)
+    (out2 / "oo_oi__navfn.try1").mkdir(parents=True)
+    (gs.cell_dir(out2, "me_q2", gs.LATTICE) / "legs").mkdir(parents=True)
     rc, _, args = chain(tmp_path / "again", broken=0)
     assert rc == 3 and args == []
 

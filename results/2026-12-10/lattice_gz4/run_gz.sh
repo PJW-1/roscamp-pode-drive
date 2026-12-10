@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Lattice 4차 Gazebo: 판정 장면 넷 x 설정 둘(RPP + NavFn, RPP + Lattice 반지름 0.05 m · 해석적 확장 끔 · pad 0.01),
-# 장면마다 5판. 그 뒤 참고 칸 하나(3차 통로 카트 장면, NavFn, local costmap 기록, 판정 안 함).
+# 장면마다 5판. 참고 칸 하나(3차 통로 카트 장면, NavFn, local costmap 기록, 판정 안 함)는 PART=ref로 따로 돌린다.
 # 3차 사슬(../lattice_gz3/run_gz.sh)과 같은 틀이다. 두 설정 모두 길 유지 노드 로그를 info로 둔다(기록만).
 # launch마다 두 잠금(무거운 작업 · Gazebo)을 잡았다 놓는다. 판 기준은 criteria_gz4.md.
-#   run_gz.sh OUT_DIR
+#   run_gz.sh OUT_DIR             판정 칸 8개(사용자 순서 me_q2 -> e3q2_cart_side -> oo_oi -> oi_me)
+#   PART=ref run_gz.sh OUT_DIR    참고 칸 하나(판정을 보고한 뒤 잠금 차례가 다시 올 때, 사용자 12-10 17:3x)
+#                                 판정 칸 STOPPED · 판 전 확인과 무관하게 돌고, 멈추면 STOPPED_ref에 남긴다
 # 환경 변수:
 #   WAIT_PIDS   이 프로세스들이 모두 끝난 뒤 시작한다(앞 차례 사슬, 비면 바로)
 #   GZ_INSTALL  이 브랜치 설치(기본 ~/gg_build/lattice-1209/install)
@@ -31,8 +33,10 @@ MIN_START_MB=${MIN_START_MB:-6000}   # launch 전 여유 메모리
 MIN_RUN_MB=1500     # 판 중 이보다 모자라면 그 launch를 멈춘다
 # 장면 순서와 설정 순서(장면마다 앞뒤를 바꿔 시간에 따른 차이를 고르게)
 LAT=lattice_r005_noae_pad001
-ORDER="oo_oi:navfn oo_oi:$LAT me_q2:$LAT me_q2:navfn oi_me:navfn oi_me:$LAT e3q2_cart_side:$LAT e3q2_cart_side:navfn"
-REF="e3q2_cart_aisle:navfn"   # 참고 칸(판정 안 함): 판정 칸이 모두 끝난 뒤
+ORDER="me_q2:$LAT me_q2:navfn e3q2_cart_side:navfn e3q2_cart_side:$LAT oo_oi:$LAT oo_oi:navfn oi_me:navfn oi_me:$LAT"
+REF="e3q2_cart_aisle:navfn"   # 참고 칸(판정 안 함)
+PART=${PART:-judged}
+case $PART in judged) CELLS=$ORDER ;; ref) CELLS=$REF ;; *) echo "PART는 judged 또는 ref" >&2; exit 2 ;; esac
 
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 launch_args() {
@@ -56,12 +60,16 @@ take_locks() {  # 둘 다 잡을 때까지(하나만 쥐고 기다리지 않는�
   done
 }
 
+STOP_FILE=$OUT/STOPPED
+[ "$PART" = ref ] && STOP_FILE=$OUT/STOPPED_ref   # 참고 칸이 멈춰도 판정 칸의 멈춤 까닭을 덮지 않는다
 stop_chain() {  # 끝 코드, 까닭
-  echo "$2" > "$OUT/STOPPED"
+  echo "$2" > "$STOP_FILE"
   say "$2, 사슬 멈춤"
   exit "$1"
 }
-[ -e "$OUT/STOPPED" ] && { say "앞 사슬이 멈춘 폴더다($(cat "$OUT/STOPPED")). 새 폴더로 돌린다"; exit 6; }
+if [ -e "$STOP_FILE" ]; then
+  say "앞 사슬이 멈춘 폴더다($(cat "$STOP_FILE")). 새 폴더로 돌린다"; exit 6
+fi
 INSTALL=${GZ_INSTALL:-$HOME/gg_build/lattice-1209/install}
 set +u
 source /opt/ros/jazzy/setup.bash || { say "ROS source 실패"; exit 2; }
@@ -87,12 +95,14 @@ for p in ${WAIT_PIDS:-}; do
   while [ -d "/proc/$p" ]; do sleep 30; done
 done
 if [ "${GZ_CHECK_INSTALL:-1}" != 0 ]; then check_install || exit 2; fi
-if ! plan=$(python3 "$HERE/plan_check.py" judge "$OUT/plan_check" 2>&1); then
-  say "판 전 확인 미통과, launch 안 함: $(echo "$plan" | tr '\n' ' ')"
-  exit 7
+if [ "$PART" = judged ]; then
+  if ! plan=$(python3 "$HERE/plan_check.py" judge "$OUT/plan_check" 2>&1); then
+    say "판 전 확인 미통과, launch 안 함: $(echo "$plan" | tr '\n' ' ')"
+    exit 7
+  fi
+  say "판 전 확인: $(echo "$plan" | tr '\n' ' ')"
 fi
-say "판 전 확인: $(echo "$plan" | tr '\n' ' ')"
-say "시작 $(git -C "$ROOT" rev-parse --short HEAD) 도메인 $DOMAIN 설치 $INSTALL"
+say "시작($PART) $(git -C "$ROOT" rev-parse --short HEAD) 도메인 $DOMAIN 설치 $INSTALL"
 
 # launch 하나: 끝 코드 0 = 판 5개 기록, 1 = 불완전(Nav2가 안 뜸 · 판 기록 모자람 · bench 실패), 5 = 메모리
 run_cell() {
@@ -131,7 +141,7 @@ check_repeated() {  # 판정 칸에 같은 실패가 두 번이면 멈춘다(참
 }
 
 broken=$(find "$OUT" -maxdepth 1 -name '*.try*' -type d | wc -l)
-for item in $ORDER $REF; do
+for item in $CELLS; do
   scene=${item%%:*}; var=${item#*:}
   cell=$OUT/${scene}__$var
   # 이미 끝난 칸도 같은 실패를 다시 본다(done을 남긴 뒤 검사 전에 끊겼을 수 있다)
