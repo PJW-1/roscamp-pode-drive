@@ -49,7 +49,7 @@ ALTER TABLE alert
 ALTER TABLE admin_action
   ADD CONSTRAINT ck_admin_action_action CHECK (action IN (
     -- 주문 조치
-    'RESUME_FILL', 'MARK_MISSING', 'FORCE_SHIP', 'FORCE_PARTIAL', 'RETURN_TO_SHELF',
+    'RESUME_FILL', 'MARK_MISSING', 'FORCE_SHIP', 'FORCE_PARTIAL', 'ABORT_TRIP', 'RETURN_TO_SHELF',
     -- 로봇 조치
     'CONFIRM_CLEAR', 'REINSTATE', 'FAULT_RESOLVED', 'RESUME_ARM', 'ARM_RECOVER', 'LOCK_RELEASE', 'LOCK_ENGAGE',
     -- 서비스
@@ -92,7 +92,7 @@ ALTER TABLE stock_ledger
   ADD CONSTRAINT ck_stock_ledger_inbound CHECK (
     entry_type <> 'INBOUND' OR (change_qty > 0 AND reason IN ('REGULAR', 'ADDITIONAL', 'INPUT_ERROR', 'OTHER'))),
   ADD CONSTRAINT ck_stock_ledger_outbound CHECK (
-    entry_type <> 'OUTBOUND' OR (change_qty < 0 AND reason IN ('DAMAGED', 'EXPIRED', 'INPUT_ERROR', 'OTHER'))),
+    entry_type <> 'OUTBOUND' OR (change_qty < 0 AND reason IN ('DAMAGED', 'EXPIRED', 'LOST', 'INPUT_ERROR', 'OTHER'))),
   ADD CONSTRAINT ck_stock_ledger_reason_only_in_out CHECK (entry_type IN ('INBOUND', 'OUTBOUND') OR reason IS NULL),
   ADD CONSTRAINT ck_stock_ledger_ship CHECK (
     (entry_type = 'SHIP') = (trip_id IS NOT NULL) AND (entry_type <> 'SHIP' OR change_qty < 0)),
@@ -428,8 +428,16 @@ BEGIN
       'status', NEW.status)::text);
     RETURN NULL;
   END IF;
+  -- 운반 건은 상태 말고도 로봇 · 보고 번호가 바뀌면 사건을 남긴다(재배정 대기 화면 · C-03). 그 밖의 칸만 바뀐 갱신은 건너뛴다.
+  -- (plpgsql은 식을 쓸 때 그 표에 없는 칼럼을 NEW에서 찾으면 오류라서, 운반 건 칼럼 비교는 trip일 때만 도는 IF 안에 둔다.)
   IF TG_OP = 'UPDATE' AND NEW.status IS NOT DISTINCT FROM OLD.status THEN
-    RETURN NULL;
+    IF TG_TABLE_NAME <> 'trip' THEN
+      RETURN NULL;
+    ELSIF NEW.robot_id IS NOT DISTINCT FROM OLD.robot_id
+          AND NEW.report_epoch IS NOT DISTINCT FROM OLD.report_epoch
+          AND NEW.report_n IS NOT DISTINCT FROM OLD.report_n THEN
+      RETURN NULL;
+    END IF;
   END IF;
 
   IF TG_TABLE_NAME = 'orders' THEN
@@ -444,6 +452,8 @@ BEGIN
                 'qty_placed', ti.qty_placed, 'qty_missing', ti.qty_missing) ORDER BY ti.product_id)
               FROM trip_item ti WHERE ti.trip_id = t.trip_id), '[]'::jsonb),
              'hold_reason', CASE WHEN t.status = 'HELD' THEN
+               (SELECT h.reason FROM status_history h WHERE h.trip_id = t.trip_id ORDER BY h.history_id DESC LIMIT 1) END,
+             'pause_reason', CASE WHEN t.status = 'FILLING_PAUSE' THEN
                (SELECT h.reason FROM status_history h WHERE h.trip_id = t.trip_id ORDER BY h.history_id DESC LIMIT 1) END)
       INTO ev_data FROM trip t WHERE t.trip_id = NEW.trip_id;
   ELSE

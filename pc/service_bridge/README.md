@@ -132,6 +132,17 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
     기대: `final_result=ACCEPTED`, `via=script`, `stage=EXECUTE`, 운반 건 `PARTIAL` 또는 `CANCELLED`.
 11. 정리: 터미널 A · B · C에서 Ctrl+C(브리지 · central · launch). 남은 것은 `ps -eo pid,pgid,args | grep -E "service_bridge|central|fleet_manager|fake_|sim_clock" | grep -v grep`로 찾아 `kill`하고, `rm /tmp/abort_e2e.yaml`.
 
+## 통신 로그
+
+브리지가 부르는 서비스(`SubmitTrip` · 관리 명령 · `SetRunMode`)의 응답 시간 · 결과를 한 줄씩 남깁니다. 공용 라이브러리 `fleet_core.common.comm_log`를 쓰고, central도 같은 파라미터를 씁니다.
+
+- 파라미터: `comm_log`(기본 true), `comm_log_dir`(기본 `~/iponic_logs/comm`). 시작할 때만 읽습니다.
+- 파일: `{host}_{node}_{boot_id}.jsonl`, 실행마다 새 파일입니다. 첫 줄은 머리 줄이고 그 뒤로 호출 하나에 한 줄입니다.
+- 끄기: `python -m service_bridge.main --ros-args -p comm_log:=false`. 끄면 시작할 때 WARN `comm log off (comm_log=false)`가 한 번 남습니다.
+- 칸(`v = 1`, 한 줄 = JSON 하나, 이 순서): `v`(칸 표 판) · `ts`(보낸 시각, 벽시계 ISO 8601) · `seq`(파일 안 줄 번호, 1부터) · `host` · `node` · `boot_id` · `up_s`(노드가 뜬 뒤 초) · `system_mode`(`NORMAL` · `TEST` · 받기 전 `UNKNOWN`) · `kind`(`srv` · `action`) · `side`(`client` · `server`) · `name`(contract key) · `target`(로봇 · 팔 이름. 브리지 · central이거나 대상이 주문(`trip_id`)인 관리 명령은 빈 값) · `ref`(`request_id`, 없으면 `trip_id`) · `attempt`(같은 요청의 몇 번째 보냄, 답을 받으면 1로 되돌림) · `phase`(`answer` · `drop` · `ready`) · `result` · `reason`(200자 상한) · `ms`(보낸 뒤 걸린 시간, `NOT_READY`는 빔) · `limit_ms`(그때 쓴 응답 한도).
+- `result` 값: `OK` · `REJECTED`(답을 받음, `accepted` 참 · 거짓) · `TIMEOUT`(한도를 넘겨 버림) · `SUPERSEDED`(같은 요청의 다른 시도 · 새 요청에 밀려 버림) · `CONFIRMED`(답 없이 상태 관측으로 확정) · `NOT_READY`(서버가 없어 안 보냄, 준비 상태가 false로 바뀔 때만) · `ERROR`(예외 · 취소된 호출) · `LOST`(버린다는 알림 없이 `max(limit_ms x 10, 120초)`가 지난 줄).
+- 자세한 배경은 설계안(`reports/` 사본, git에는 없음)에 있으나, 위 표만으로 읽을 수 있습니다.
+
 ## 작업 모드 (로드맵 #9)
 
 - 값: `RUN` · `PAUSE`만(`STOP`을 보내는 길은 없음). 원본은 DB `run_state`(한 줄, 처음 `PAUSE`, 줄이 없으면 코드도 `PAUSE`). `setup_db`의 seed는 `RUN`이라 시험 DB는 바로 흐르고, seed 없이 만든 DB는 [작업 시작]을 누르기 전까지 배정 · 주문이 멈춘다.

@@ -1,5 +1,6 @@
 """브리지 시험 틀: 틀 DB를 한 번 만들고 시험마다 새 DB를 복사한다 (design/db 시험과 같은 방식)."""
 import contextlib
+import json
 import logging
 import os
 import pathlib
@@ -94,3 +95,24 @@ def log_of(caplog):
             log.propagate = old_propagate
             log.setLevel(old_level)
     return capture
+
+
+@pytest.fixture(autouse=True)
+def comm_dir(tmp_path, monkeypatch):
+    """통신 로그는 시험마다 임시 폴더에 쓴다 (~/iponic_logs/comm을 어지럽히지 않게).
+    CommLog는 만들 때 DEFAULT_DIR을 읽으므로 노드를 만들기 전에 바꿔 둔다."""
+    from fleet_core.common import comm_log
+    d = str(tmp_path / "comm")
+    monkeypatch.setattr(comm_log, "DEFAULT_DIR", d)
+    return d
+
+
+def comm_lines(comm_dir) -> list[dict]:
+    """comm_dir 안 모든 jsonl의 호출 줄 (머리 줄 제외)."""
+    out = []
+    for f in sorted(pathlib.Path(comm_dir).glob("*.jsonl")):
+        for raw in f.read_text(encoding="utf-8").splitlines():
+            line = json.loads(raw)
+            if line.get("kind") != "header":
+                out.append(line)
+    return out

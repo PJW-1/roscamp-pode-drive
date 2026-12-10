@@ -27,7 +27,7 @@ from fleet_interfaces.srv import (Hello, ListOpenTrips, ReportCommand, ReportTri
 from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.node import Node
 
-from service_bridge.core.transitions import is_allowed
+from service_bridge.core.transitions import rejection
 from service_bridge.tools.common import load_default_contract
 
 
@@ -62,11 +62,11 @@ def _counts(items) -> dict[str, int]:
     return {i.kind: i.count for i in items}
 
 
-def rejection_note(prev: str, new: str, trip_id: str) -> str:
-    """진짜 브리지가 이 전이를 거절할 때의 경고문. 허용이면 빈 문자열."""
-    if prev not in _KNOWN or new not in _KNOWN or is_allowed(prev, new):
+def rejection_note(prev: str, new: str, reason: str, robot_id: str, trip_id: str) -> str:
+    """진짜 브리지가 이 보고를 거절할 때의 경고문. 허용이면 빈 문자열."""
+    if prev not in _KNOWN or new not in _KNOWN or not rejection(prev, new, reason, robot_id):
         return ""
-    return f"진짜 브리지는 거절: {prev}→{new} ({trip_id})"
+    return (f"진짜 브리지는 거절: {prev}→{new} 사유={reason!r} 로봇={robot_id!r} ({trip_id})")
 
 
 # ---- 노드 ----
@@ -161,7 +161,7 @@ class BoardTripsStub(Node):
             f"report_trip {request.trip_id} {request.status} {request.reason!r} "
             f"placed={_counts(request.placed)} missing={_counts(request.missing)}")
         note = rejection_note(self._last.get(request.trip_id, "RECEIVED"), request.status,
-                              request.trip_id)
+                              request.reason, request.robot_id, request.trip_id)
         if note:
             self.get_logger().warning(note)
         self._last[request.trip_id] = request.status

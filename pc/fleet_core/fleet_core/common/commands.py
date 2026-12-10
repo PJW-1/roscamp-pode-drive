@@ -21,6 +21,7 @@ REJECT_NOT_FOUND = "NOT_FOUND"
 REJECT_NOT_STOPPED = "NOT_STOPPED"
 REJECT_NOT_READY = "NOT_READY"
 REJECT_ORDER_STATE = "ORDER_STATE"
+REJECT_INVALID_REQUEST = "INVALID_REQUEST"  # 명세 2.2 공통 거절 코드(뺀 수가 맞지 않음)
 REJECT_LOCK_RELEASED = "LOCK_RELEASED"
 
 # 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글

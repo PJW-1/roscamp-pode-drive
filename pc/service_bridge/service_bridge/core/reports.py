@@ -13,7 +13,7 @@ from service_bridge.core.transitions import (
     STATUSES,
     TERMINAL,
     TRIP_REASONS,
-    is_allowed,
+    rejection,
 )
 from service_bridge.core.types import ReportIn, ReportOut
 
@@ -52,9 +52,9 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
     conn.execute("SELECT pg_advisory_xact_lock_shared(%s)", (LOCK_LEDGER,))
     order_cur = conn.execute(
         "SELECT status FROM orders WHERE order_id = %s FOR UPDATE", (order_id,)).fetchone()[0]
-    cur, last_epoch, last_n, placed_at = conn.execute(
-        "SELECT status, report_epoch, report_n, placed_at FROM trip WHERE trip_id = %s FOR UPDATE",
-        (rep.trip_id,)).fetchone()
+    cur, last_epoch, last_n, placed_at, cur_robot = conn.execute(
+        "SELECT status, report_epoch, report_n, placed_at, robot_id FROM trip "
+        "WHERE trip_id = %s FOR UPDATE", (rep.trip_id,)).fetchone()
 
     # 3. 번호 비교 (SB-01): 같거나 작은 (epoch, n)은 아무것도 바꾸지 않고 DUPLICATE.
     # 재전송이나 재시작 전의 늦은 보고다. 번호가 아직 없으면(NULL) 무엇보다 작다
@@ -72,8 +72,9 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
         return _late(conn, rep, order_id, "INVALID_REPORT")
 
     # 5. 허용 전이 (SB-03): 번호는 크지만 허용되지 않는 전이는 덮어쓰지 않고 LATE_REPORT
-    if not is_allowed(cur, rep.status):
-        return _late(conn, rep, order_id, "NOT_ALLOWED")
+    if (why := rejection(cur, rep.status, rep.reason, rep.robot_id,
+                         cur_robot or "")):
+        return _late(conn, rep, order_id, why)
 
     # 5-1. 끝난 건(SHIPPED · PARTIAL)의 같은 상태 보고가 담은 수를 바꾸면 반영하지 않는다.
     # 재고는 끝날 때 한 번만 빼므로 수량을 고치면 장부와 어긋난다. (CANCELLED는 웹이 먼저
@@ -91,12 +92,31 @@ def _apply(conn: psycopg.Connection, rep: ReportIn) -> ReportOut:
             (placed, missing, rep.trip_id, pid))
     set_placed = bool(rep.placed) and placed_at is None  # 처음 담은 시각만 남긴다
 
-    # 같은 상태: 번호 · 수량만 고치고 이력은 쓰지 않는다
+    # 같은 상태: 번호 · 수량을 고친다. 이력은 사유가 바뀔 때만 한 줄(from = to) 써서
+    # 화면의 중지 · 보류 사유가 따라가게 한다(C-03 R5). 사유가 같거나 없으면 이력을 쓰지 않는다.
+    # 담기 일시 중지 보고가 로봇을 비우면(재배정 대기) 로봇 연결도 끊는다.
+    # 보고에 로봇이 있고 DB와 다르면(끝 상태 제외) 그 로봇으로 고친다: 대기열이 밀린 보고를 합치면
+    # 상태는 같고 로봇만 바뀐 보고가 온다. 상태가 안 바뀌므로 이력 줄은 새로 쓰지 않는다(사용자 결정 2026-12-09).
     if rep.status == cur:
+        clear_robot = cur == "FILLING_PAUSE" and rep.robot_id == ""
+        set_robot = (cur not in TERMINAL and rep.robot_id != "" and rep.robot_id != (cur_robot or ""))
         conn.execute(
             "UPDATE trip SET report_epoch = %s, report_n = %s, "
-            "placed_at = CASE WHEN %s THEN now() ELSE placed_at END WHERE trip_id = %s",
-            (rep.epoch, rep.n, set_placed, rep.trip_id))
+            "placed_at = CASE WHEN %s THEN now() ELSE placed_at END, "
+            "robot_id = CASE WHEN %s THEN NULL WHEN %s THEN %s ELSE robot_id END WHERE trip_id = %s",
+            (rep.epoch, rep.n, set_placed, clear_robot, set_robot, rep.robot_id, rep.trip_id))
+        reason, detail = _history_reason(rep)
+        if reason is not None:
+            last = conn.execute(
+                "SELECT reason FROM status_history WHERE trip_id = %s "
+                "ORDER BY history_id DESC LIMIT 1", (rep.trip_id,)).fetchone()
+            if last is None or last[0] != reason:
+                conn.execute(
+                    "INSERT INTO status_history (order_id, trip_id, from_status, to_status, "
+                    "reason, robot_id, actor, detail) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, 'SYSTEM', %s)",
+                    (order_id, rep.trip_id, cur, cur, reason,
+                     None if clear_robot else (rep.robot_id if set_robot else cur_robot), detail))
         return ReportOut(True, "APPLIED")
 
     # 상태가 바뀜: trip · 이력 · 주문 요약

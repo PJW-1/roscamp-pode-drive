@@ -1,6 +1,6 @@
 # ---- 관리 명령 접수 · 읽기 (설계 4.1 · 4.2 ①, ROS 의존 없음) ----
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import psycopg
 from psycopg.errors import UniqueViolation
@@ -14,18 +14,33 @@ from service_bridge.core.types import CommandIn, PlaceError
 class CommandSpec:
     srv: str            # "TripCommand" · "RobotCommand" (fleet_interfaces/srv 이름)
     target_field: str   # "trip_id" · "robot_id"
-    action: str         # admin_action.action
+    actions: tuple[str, ...]  # admin_action.action 후보. 첫째가 기본
+
+    @property
+    def action(self) -> str:
+        return self.actions[0]
+
+
+def action_of(command: str, mark_missing: dict[str, int]) -> str:
+    """접수할 admin_action.action. resume_fill은 mark_missing이 있으면 MARK_MISSING (설계 4-3)."""
+    if command == "resume_fill" and mark_missing:
+        return "MARK_MISSING"
+    return COMMANDS[command].action
 
 
 # 이번에 여는 명령 (설계 4.1 명령 표). contract 키와 같은 이름
 COMMANDS: dict[str, CommandSpec] = {
-    "force_partial": CommandSpec("TripCommand", "trip_id", "FORCE_PARTIAL"),
-    "fault_resolved": CommandSpec("RobotCommand", "robot_id", "FAULT_RESOLVED"),
+    "force_partial": CommandSpec("TripCommand", "trip_id", ("FORCE_PARTIAL",)),
+    "abort_trip": CommandSpec("TripCommand", "trip_id", ("ABORT_TRIP",)),
+    "resume_fill": CommandSpec("TripCommand", "trip_id", ("RESUME_FILL", "MARK_MISSING")),
+    "fault_resolved": CommandSpec("RobotCommand", "robot_id", ("FAULT_RESOLVED",)),
 }
 # contract placeholders.arm. core는 contract를 읽지 않으므로 시험이 같음을 지킨다.
 # fleet의 fault_resolved 대상은 arm_left · arm_right뿐이고 arm_ship은 fleet이 거절한다(판단은 fleet 몫, IR-60)
 ARMS = frozenset({"arm_left", "arm_right", "arm_ship"})
 ADMIN_ROLES = frozenset({"ADMIN", "DEV"})
+# mark_missing 수의 상한: TripCommand.mark_missing[].count(OrderItem.count)가 int32
+MISSING_QTY_MAX = 2**31 - 1
 
 # 보내기 창 (Q-09 임시 값, 설계 4.3)
 SEND_WINDOW_SEC = 15.0
@@ -34,9 +49,9 @@ DETAIL_NOT_SENT = "fleet 서비스 없음, 보내지 않음"
 DETAIL_NOT_SENT_BUSY = "기다리는 명령이 많아 창 안에 보내지 못함"
 DETAIL_RESTART = "브리지 재시작"
 
-_COMMAND_OF_ACTION = {spec.action: name for name, spec in COMMANDS.items()}
+_COMMAND_OF_ACTION = {a: name for name, spec in COMMANDS.items() for a in spec.actions}
 _COLUMNS = ("request_id, action, account_id, trip_id, robot_id, result, result_detail, "
-            "final_result")
+            "final_result, payload")
 
 
 @dataclass(frozen=True)
@@ -47,6 +62,7 @@ class AdminCommandIn:
     target: str              # trip_id 또는 robot_id
     via: str = "button"      # button · script
     confirm: dict | None = None
+    mark_missing: dict[str, int] = field(default_factory=dict)  # kind → 수 (resume_fill 전용)
 
 
 @dataclass(frozen=True)
@@ -81,7 +97,7 @@ def check_key(key: str | None) -> PlaceError | None:
 
 
 def _view_of(row: tuple, trip_status: str | None, replayed: bool) -> tuple[AdminCommandView, str]:
-    request_id, action, _account, trip_id, robot_id, result, detail, final = row
+    request_id, action, _account, trip_id, robot_id, result, detail, final, _payload = row
     command = _COMMAND_OF_ACTION[action]
     target = trip_id if COMMANDS[command].target_field == "trip_id" else robot_id
     return AdminCommandView(request_id, command, target, result, detail or "", final,
@@ -119,13 +135,16 @@ def _place(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | 
         if req.target not in ARMS:
             return PlaceError(404, "UNKNOWN_ROBOT", "팔 이름이 아님")
         robot_id = req.target
+    payload = {"via": req.via, "confirm": req.confirm}
+    if req.mark_missing:
+        payload["mark_missing"] = req.mark_missing
     try:
         with conn.transaction():  # SAVEPOINT: 충돌해도 바깥 트랜잭션은 산다
             conn.execute(
                 "INSERT INTO admin_action (account_id, action, order_id, trip_id, robot_id, "
                 "request_id, result, payload) VALUES (%s, %s, %s, %s, %s, %s, 'SENT', %s)",
-                (req.account_id, spec.action, order_id, trip_id, robot_id, req.request_id,
-                 Jsonb({"via": req.via, "confirm": req.confirm})))
+                (req.account_id, action_of(req.command, req.mark_missing), order_id, trip_id,
+                 robot_id, req.request_id, Jsonb(payload)))
     except UniqueViolation as e:
         if e.diag.constraint_name == "admin_action_request_id_key":
             raise _KeyRace() from e
@@ -141,11 +160,12 @@ def _replay_or_conflict(conn: psycopg.Connection,
         return None
     conflict = PlaceError(409, "IDEMPOTENCY_CONFLICT", "같은 키로 다른 본문이 왔음")
     # 명령 표 밖의 action 행(DB는 다른 action도 허용)은 view를 만들기 전에 충돌로 답한다
-    if row[1] != COMMANDS[req.command].action:
+    if row[1] != action_of(req.command, req.mark_missing):
         return conflict
     view, _ = _view_of(row, None, True)
-    # via · confirm은 비교하지 않는다
-    if row[2] != req.account_id or view.target != req.target:
+    # via · confirm은 비교하지 않는다. mark_missing은 비교한다(없으면 빈 칸)
+    if (row[2] != req.account_id or view.target != req.target
+            or (row[8] or {}).get("mark_missing", {}) != req.mark_missing):
         return conflict
     return view
 
@@ -169,20 +189,23 @@ class SendItem:
     command: str
     target: str
     expired: bool        # created_at <= now() - window
+    mark_missing: dict[str, int] = field(default_factory=dict)  # kind → 수 (resume_fill)
 
 
 def pending_sends(conn: psycopg.Connection, window_s: float) -> list[SendItem]:
     """아직 보낼 · 답을 기다리는 행(SENT, 끝 상태 없음). 창이 지난 행도 돌려준다(Task 4가 가름)."""
     rows = conn.execute(
-        "SELECT request_id, action, trip_id, robot_id, created_at <= now() - make_interval(secs => %s) "
+        "SELECT request_id, action, trip_id, robot_id, "
+        "created_at <= now() - make_interval(secs => %s), payload "
         "FROM admin_action WHERE result = 'SENT' AND final_result IS NULL AND action = ANY(%s) "
-        "ORDER BY created_at, action_id", (window_s, [s.action for s in COMMANDS.values()])
+        "ORDER BY created_at, action_id", (window_s, [a for s in COMMANDS.values() for a in s.actions])
     ).fetchall()
     out = []
-    for request_id, action, trip_id, robot_id, expired in rows:
+    for request_id, action, trip_id, robot_id, expired, payload in rows:
         command = _COMMAND_OF_ACTION[action]
         target = trip_id if COMMANDS[command].target_field == "trip_id" else robot_id
-        out.append(SendItem(request_id, command, target, expired))
+        out.append(SendItem(request_id, command, target, expired,
+                            dict((payload or {}).get("mark_missing", {}))))
     return out
 
 
@@ -250,3 +273,25 @@ def record_not_sent(conn: psycopg.Connection, request_id: str,
             return False
         write_final(conn, row[0], _report(request_id, row, "REJECTED", "", detail))
         return True
+
+
+def kinds_of_products(conn: psycopg.Connection,
+                      items: list[tuple[int, int]]) -> dict[str, int] | PlaceError:
+    """mark_missing 줄(product_id, qty)을 kind → 수로 바꾼다. 같은 상품은 더한다.
+
+    모르는 상품은 422, qty < 1 · 더한 수가 int32를 넘으면(MISSING_QTY_MAX) 400.
+    범위(담은 수 · 주문 수 대비)는 보지 않는다(주문 코어 몫, IR-60).
+    """
+    if any(qty < 1 for _pid, qty in items):
+        return PlaceError(400, "BAD_REQUEST", "mark_missing의 qty는 1 이상")
+    kinds = dict(conn.execute("SELECT product_id, kind FROM product WHERE product_id = ANY(%s)",
+                              ([pid for pid, _q in items],)).fetchall())
+    unknown = [pid for pid, _q in items if pid not in kinds]
+    if unknown:
+        return PlaceError(422, "UNKNOWN_PRODUCT", "모르는 상품", {"product_ids": unknown})
+    out: dict[str, int] = {}
+    for pid, qty in items:
+        out[kinds[pid]] = out.get(kinds[pid], 0) + qty
+    if any(n > MISSING_QTY_MAX for n in out.values()):
+        return PlaceError(400, "BAD_REQUEST", f"mark_missing의 qty는 {MISSING_QTY_MAX} 이하")
+    return out

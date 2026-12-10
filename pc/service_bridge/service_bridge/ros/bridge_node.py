@@ -6,6 +6,7 @@ import traceback
 from collections.abc import Callable
 
 from ament_index_python.packages import get_package_share_directory
+from fleet_core.common.comm_log import CommLog
 from fleet_core.common.contract import load_contract, to_ros_qos
 from fleet_interfaces.msg import CentralState, RobotStatusArray, SystemMode
 from fleet_interfaces.srv import Hello, ListOpenTrips, ReportCommand, ReportTrip
@@ -58,6 +59,8 @@ class BridgeNode(Node):
         self._command_sender: CommandSender | None = None
         self._command_window_s = command_window_s
         self._mode = self._read_mode()
+        # 통신 로그: 세 보내는 객체가 함께 쓴다 (끌 때 destroy_node에서 비운다)
+        self._comm = CommLog(self, mode=lambda: self._mode)
         self._contract = load_contract(
             get_package_share_directory("fleet_interfaces") + "/contract.yaml")
         self._services = []
@@ -138,15 +141,17 @@ class BridgeNode(Node):
         # 5. 운반 건 넘기기 시작: 켜질 때 남은 줄도 다시 보낸다
         self._dispatcher = Dispatcher(
             self, self._pool, self._contract,
-            can_dispatch=lambda: self._central.can_dispatch(time.monotonic()))
+            can_dispatch=lambda: self._central.can_dispatch(time.monotonic()),
+            comm=self._comm)
         self._dispatcher.start()
         # 6. 관리 명령 보내기: 켜질 때 창 안의 남은 행은 같은 request_id로 이어 보내고 창이 지난 행은 ⑦로 마무리
         self._command_sender = CommandSender(
-            self, self._pool, self._contract, self._command_window_s)
+            self, self._pool, self._contract, self._command_window_s, comm=self._comm)
         self._command_sender.start()
         # 7. 작업 모드 보내기: DB의 run_state를 central에 맞춘다
         self._run_mode_sender = RunModeSender(
-            self, self._pool, self._contract, self._central, self._on_run_mode)
+            self, self._pool, self._contract, self._central, self._on_run_mode,
+            comm=self._comm)
         self._run_mode_sender.start()
         self._probe_timer.cancel()
         self.destroy_timer(self._probe_timer)
@@ -220,6 +225,15 @@ class BridgeNode(Node):
                 self.get_logger().error(f"on_central 예외\n{traceback.format_exc()}")
 
     # ---- 끌 때 ----
+    def destroy_node(self) -> None:
+        # 쓰기 스레드를 비워 남은 줄을 파일에 남긴다. __init__이 도중에 실패했으면 _comm이 없을 수 있다
+        comm = getattr(self, "_comm", None)
+        try:
+            if comm is not None:
+                comm.close()
+        finally:
+            super().destroy_node()
+
     def close_servers(self) -> None:
         """끌 때 실행기를 멈추기 전에 서버부터 없앤다 (설계 6.1)."""
         for srv in self._services:
