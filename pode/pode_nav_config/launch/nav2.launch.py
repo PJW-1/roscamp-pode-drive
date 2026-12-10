@@ -302,6 +302,7 @@ def generate_launch_description():
             "log_level": arg("log_level"), "peer_obstacles": peers_on,
             "peer_node": Flag("peer_node", arg("peer_node")), "peer_robots": arg("peer_robots"),
             "vision_obstacles": vision, "vision_stand_in": stand_in,
+            "vision_detections": Flag("vision_detections", arg("vision_detections")),
         }.items())
     use_composition = arg("use_composition")
     # ---- LaunchDescription 반환 ----
@@ -335,6 +336,8 @@ def generate_launch_description():
         DeclareLaunchArgument("vision_stand_in", default_value="false",
                               description="true면(시뮬레이션 전용, 임시) 회피 패키지가 비전 대역"
                                           " 노드를 띄우고 vision_obstacles도 켠다"),
+        DeclareLaunchArgument("vision_detections", default_value="false",
+                              description="true면(시뮬레이션 전용) 비전 대역이 vision/detections도 낸다"),
         DeclareLaunchArgument("narrow_strips", default_value="",
                               description="좁은 띠 사각형 \"x0,y0,x1,y1; ...\"(map 좌표)."
                                           " 주면 스캔 거르개를 띄우고"
