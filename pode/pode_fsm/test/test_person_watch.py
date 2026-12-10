@@ -49,11 +49,11 @@ def of(cmds, kind):
     return [c for c in cmds if isinstance(c, kind)]
 
 
-def make(t=0.0, pose=POSE, local_yield=False, **person):
+def make(t=0.0, pose=POSE, local_yield=False, fsm_params=None, **person):
     person.setdefault("enabled", True)
     person.setdefault("zones", parse_zones(ZONES))
-    fsm = PodeFsm(FsmParams(local_yield=local_yield, heartbeat_timeout_s=0.0),
-                  person=PersonParams(**person))
+    values = {"local_yield": local_yield, "heartbeat_timeout_s": 0.0, **(fsm_params or {})}
+    fsm = PodeFsm(FsmParams(**values), person=PersonParams(**person))
     fsm.tick(t, pose, STILL, clear)
     return fsm
 
@@ -66,11 +66,25 @@ def person(x=PERSON_AT[0], y=PERSON_AT[1], kind="person"):
     return [Seen(kind, x, y)]
 
 
-def stopped_for(fsm, t=1.0, items=None, mode="", target_id="T", **person_params):
-    """길 위 사람 앞에서 선 상태(시각 t)를 만든다."""
-    go(fsm, 0.0, mode=mode, target_id=target_id)
+def old_seq(cmds):
+    return [c.seq for c in cmds if isinstance(c, (SendPath, SendNavGoal))][-1]
+
+
+def cancelled(fsm, seq, t, mode=""):
+    """멈춘 Nav2 동작의 취소 결과가 온다."""
+    if mode == MODE_NAV_GOAL:
+        return fsm.nav_goal_result(seq, "canceled", t, POSE)
+    return fsm.nav_result(seq, "canceled", t, POSE, clear)
+
+
+def stopped_for(fsm, t=1.0, items=None, mode="", target_id="T", answer=True):
+    """길 위 사람 앞에서 선 상태(시각 t)를 만든다. answer면 취소 결과도 곧 온다."""
+    seq = old_seq(go(fsm, 0.0, mode=mode, target_id=target_id))
     fsm.see(t, items if items is not None else person())
-    return fsm.tick(t, POSE, DRIVING, clear)
+    cmds = fsm.tick(t, POSE, DRIVING, clear)
+    if answer:
+        assert cancelled(fsm, seq, t + 0.01, mode) == []
+    return cmds
 
 
 def run(fsm, t0, t1, items=..., pose=POSE, speed=STILL, obstacle=clear, dt=0.05):
@@ -118,16 +132,16 @@ def test_detour_checks_each_bar():
     p = PersonParams(enabled=True)
     rects = [(0.0, 1.0, 1.0, 3.0)]
     start, goal = DETOUR[0], DETOUR[-1]
-    ok = detour_problem(DETOUR, start, goal, rects, PERSON_AT, p, 0.15)
+    ok = detour_problem(DETOUR, start, goal, rects, [PERSON_AT], p, 0.15)
     assert ok == ""
-    assert detour_problem(DETOUR[:1], start, goal, rects, PERSON_AT, p, 0.15) == NO_PATH
-    assert detour_problem(DETOUR, start, (0.35, 2.6), rects, PERSON_AT, p, 0.15) == NOT_JOINED
+    assert detour_problem(DETOUR[:1], start, goal, rects, [PERSON_AT], p, 0.15) == NO_PATH
+    assert detour_problem(DETOUR, start, (0.35, 2.6), rects, [PERSON_AT], p, 0.15) == NOT_JOINED
     out = [(0.35, 1.60), (1.20, 2.00), (0.35, 2.30)]
-    assert detour_problem(out, start, goal, rects, PERSON_AT, p, 0.15) == LEAVES_ZONE
+    assert detour_problem(out, start, goal, rects, [PERSON_AT], p, 0.15) == LEAVES_ZONE
     wide = [(0.35, 1.60), (0.95, 1.60), (0.95, 2.30), (0.35, 2.30)]
-    assert detour_problem(wide, start, goal, rects, PERSON_AT, p, 0.15) == TOO_LONG
+    assert detour_problem(wide, start, goal, rects, [PERSON_AT], p, 0.15) == TOO_LONG
     through = [(0.35, 1.60), (0.40, 2.00), (0.35, 2.30)]
-    assert detour_problem(through, start, goal, rects, PERSON_AT, p, 0.15) == TOO_CLOSE
+    assert detour_problem(through, start, goal, rects, [PERSON_AT], p, 0.15) == TOO_CLOSE
 
 
 # ---- 기본 꺼짐과 시작 조건 ----
@@ -152,7 +166,7 @@ def test_a_person_on_the_path_within_reach_stops_the_leg_at_once():
 def test_a_person_farther_than_the_reach_or_beside_the_path_is_left_alone():
     for spot in [(0.35, 2.30), (0.50, 2.00)]:
         fsm = make()
-        assert stopped_for(fsm, items=person(*spot)) == []
+        assert stopped_for(fsm, items=person(*spot), answer=False) == []
         assert fsm.state() == MOVING
 
 
@@ -167,7 +181,7 @@ def test_no_vision_means_no_new_stop():
 
 def test_robots_and_unknown_kinds_are_not_fed_in():
     fsm = make()
-    assert stopped_for(fsm, items=[]) == []
+    assert stopped_for(fsm, items=[], answer=False) == []
 
 
 # ---- 기다림 안에 비키면 가던 길로 ----
@@ -359,10 +373,7 @@ def test_without_zones_the_robot_stands_and_leaves_it_to_the_fleet():
 
 def test_the_late_cancel_result_of_the_stopped_path_does_not_end_the_goal():
     fsm = make()
-    go(fsm)
-    first = fsm._active.seq
     stopped_for(fsm)
-    assert fsm.nav_result(first, "canceled", 1.2, POSE, clear) == []
     assert fsm.has_goal() and fsm.state() == BLOCKED
 
 
@@ -388,9 +399,7 @@ def test_a_nav_goal_leg_pauses_and_sends_the_same_goal_again_when_the_person_lea
 
 def test_a_nav_goal_leg_detours_with_a_path_then_sends_its_goal_again():
     fsm = make(wait_s=1.0)
-    go(fsm, mode=MODE_NAV_GOAL)
-    fsm.see(1.0, person())
-    fsm.tick(1.0, POSE, DRIVING, clear)
+    stopped_for(fsm, mode=MODE_NAV_GOAL)
     [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
     [send] = fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
     assert isinstance(send, SendPath)
@@ -401,9 +410,7 @@ def test_a_nav_goal_leg_detours_with_a_path_then_sends_its_goal_again():
 
 def test_a_nav_goal_cancel_during_the_detour_also_cancels_the_path():
     fsm = make(wait_s=1.0)
-    go(fsm, mode=MODE_NAV_GOAL)
-    fsm.see(1.0, person())
-    fsm.tick(1.0, POSE, DRIVING, clear)
+    stopped_for(fsm, mode=MODE_NAV_GOAL)
     [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
     fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
     cmds = fsm.cancel("g", 2.5)
@@ -419,3 +426,101 @@ def test_a_nav_goal_leg_watches_the_nav2_path_when_one_is_fresh():
     assert fsm.tick(1.0, POSE, DRIVING, clear) == []
     fsm.see(1.1, person(0.60, 1.80))  # Nav2 길 위 0.45 안
     assert kinds(fsm.tick(1.1, POSE, DRIVING, clear)) == ["CancelNavGoal"]
+
+
+# ---- Codex 1차 검토 뒤 더한 경우 ----
+def test_standing_for_a_person_stops_on_comm_loss_even_with_the_base_end_policy():
+    from pode_fsm.order_fsm import OrderFsm
+    from pode_fsm.order_queue import MODE_FOLLOW_PATH, OrderGoal, Seg
+    fsm = OrderFsm(FsmParams(comm_loss_policy="base_end", local_yield=False),
+                   person=PersonParams(enabled=True, zones=parse_zones("T:0,0,2,1")))
+    here = (0.3, 0.3, 0.0)
+    fsm.tick(0.0, here, STILL, clear)
+    seg = Seg(1, MODE_FOLLOW_PATH, "FollowPath", ((0.3, 0.3, 0.0), (1.5, 0.3, 0.0)), None, "N1")
+    cmds = fsm.move("g1", 1.0, "", (0.0, 0.0, 0.0), [], here,
+                    order=OrderGoal("o1", 0, "", (seg,), ()))
+    fsm.see(1.0, person(0.8, 0.3))
+    assert "CancelNav" in kinds(fsm.tick(1.0, here, DRIVING, clear))
+    fsm.nav_result(old_seq(cmds), "canceled", 1.05, here, clear)
+    fsm.see(2.6, person(0.8, 0.3))
+    cmds = fsm.tick(2.6, here, STILL, clear)  # heartbeat 없이 1.6 s
+    assert [f.reason for f in of(cmds, Finish)] == ["HEARTBEAT_LOST"]
+
+
+def test_a_detour_whose_segment_leaves_the_zones_between_inside_points_is_refused():
+    p = PersonParams(enabled=True, detour_max_m=5.0)
+    rects = [(0.0, 0.0, 1.0, 0.2), (0.8, 0.0, 1.0, 1.0)]  # ㄱ자
+    pts = [(0.1, 0.1), (0.9, 0.9)]
+    assert detour_problem(pts, pts[0], pts[1], rects, [(5.0, 5.0)], p, 0.15) == LEAVES_ZONE
+
+
+def test_a_new_person_on_the_detour_stops_it():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    both = person() + person(0.475, 1.80)  # 우회 길 한가운데
+    cmds = run(fsm, 2.1, 2.1, both, speed=DRIVING)
+    assert kinds(cmds) == ["CancelNav"] and fsm.state() == BLOCKED
+
+
+def test_a_slow_planner_answer_is_kept_while_the_person_is_still_seen():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    run(fsm, 2.05, 2.9, person())
+    [send] = fsm.plan_result(ask.seq, DETOUR, 2.95, POSE, clear)
+    assert isinstance(send, SendPath)
+
+
+def test_vision_lost_while_planning_hands_over_to_lidar():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    run(fsm, 2.05, 2.7, ...)
+    assert "PERSON_FALLBACK why=vision_lost" in fsm.take_person_logs()
+    assert fsm.plan_result(ask.seq, DETOUR, 2.75, POSE, clear) == []
+
+
+def test_nothing_new_is_sent_until_the_stopped_action_has_answered():
+    fsm = make(wait_s=1.0)
+    seq = old_seq(go(fsm))
+    fsm.see(1.0, person())
+    fsm.tick(1.0, POSE, DRIVING, clear)
+    assert of(run(fsm, 1.05, 2.5, person()), PlanPath) == [], "old FollowPath still live"
+    assert of(run(fsm, 2.55, 3.0, []), SendPath) == []
+    cancelled(fsm, seq, 3.05)
+    assert len(of(run(fsm, 3.1, 3.1, []), SendPath)) == 1
+
+
+def test_a_stopped_action_that_never_answers_ends_the_goal():
+    fsm = make(fsm_params={"retreat_stop_wait_s": 3.0})
+    go(fsm)
+    fsm.see(1.0, person())
+    fsm.tick(1.0, POSE, DRIVING, clear)
+    cmds = run(fsm, 1.05, 4.1, [])
+    assert [f.reason for f in of(cmds, Finish)] == ["TIMEOUT"]
+
+
+def test_without_a_nav2_path_the_heading_ahead_is_watched_too():
+    fsm = make()
+    east = (0.35, 1.60, 0.0)
+    go(fsm, pose=east, mode=MODE_NAV_GOAL)
+    fsm.see(1.0, person(0.70, 1.60))  # 바라보는 쪽 0.35, 목표 곧은 줄 밖
+    assert kinds(fsm.tick(1.0, east, DRIVING, clear)) == ["CancelNavGoal"]
+
+
+def test_standing_for_a_person_keeps_the_fixed_path_block_timeout():
+    fsm = make(fsm_params={"block_timeout_s": 5.0}, zones=())
+    stopped_for(fsm)
+    cmds = run(fsm, 1.05, 6.1, person())
+    assert [f.reason for f in of(cmds, Finish)] == ["TIMEOUT"]
+
+
+def test_a_detour_near_any_seen_object_is_refused():
+    p = PersonParams(enabled=True)
+    start, goal = DETOUR[0], DETOUR[-1]
+    rects = parse_zones(ZONES)[0][1]
+    assert detour_problem(DETOUR, start, goal, rects, [PERSON_AT], p, 0.15) == ""
+    assert detour_problem(DETOUR, start, goal, rects, [PERSON_AT, (0.475, 1.80)], p,
+                          0.15) == TOO_CLOSE

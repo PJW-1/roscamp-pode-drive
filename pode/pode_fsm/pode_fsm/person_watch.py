@@ -20,6 +20,7 @@ TOO_LONG = "too_long"
 NOT_JOINED = "not_joined"
 TOO_CLOSE = "too_close"
 COSTMAP = "costmap"
+ZONE_STEP_M = 0.01
 
 
 # ---- 사람 모형 판단 설정(기본 꺼짐) ----
@@ -105,16 +106,19 @@ def along_on(line: Polyline, here_s: float, point: Point, corridor_m: float,
 
 # ---- 우회 길 검사: 빈 문자열이면 통과 ----
 def detour_problem(points: Sequence[Point], start: Point, goal: Point, rects: Sequence[Rect],
-                   seen: Point, p: PersonParams, join_m: float) -> str:
+                   seen: Sequence[Point], p: PersonParams, join_m: float) -> str:
     if len(points) < 2:
         return NO_PATH
     if math.dist(points[0], start) > join_m or math.dist(points[-1], goal) > join_m:
         return NOT_JOINED
-    if not all(any(_inside(r, q) for r in rects) for q in points):
+    line = Polyline(points)
+    # 점 사이 선분도 본다: 촘촘히 뽑아 모두 구역 안이어야 한다
+    dense = line.sample(0.0, line.length, ZONE_STEP_M)
+    if not all(any(_inside(r, q) for r in rects) for q in dense):
         return LEAVES_ZONE
-    if Polyline(points).length > p.detour_max_m:
+    if line.length > p.detour_max_m:
         return TOO_LONG
-    # 전역 코스트맵에 물체가 아직 없으면 길이 물체를 지난다
-    if Polyline(points).project(seen)[1] <= p.corridor_m:
+    # 전역 코스트맵에 물체가 아직 없으면 길이 물체를 지난다: 보이는 물체 모두를 본다
+    if any(line.project(q)[1] <= p.corridor_m for q in seen):
         return TOO_CLOSE
     return ""

@@ -199,7 +199,7 @@ class OrderFsm(PodeFsm):
         g = self._active
         if self._key is None or g is None or g.goal_id != self._key:
             return True
-        return (self._blocked or getattr(g, "blocked", False)
+        return (self._blocked or getattr(g, "blocked", False) or self._person_standing()
                 or getattr(g, "waiting_since", None) is not None)
 
     # ---- 지나간 구간 경계 세기와 주문 주기 감시, NavGoal 끝 가까이에서 다음 구간으로 ----
