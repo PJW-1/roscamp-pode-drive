@@ -251,7 +251,7 @@ def test_every_scene_route_stays_in_hall():
 
 
 def test_dry_run_lists_every_cell_and_starts_nothing():
-    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--dry-run", "--domain", "141",
+    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--dry-run", "--domain", "97",
                           "--out", "/nonexistent/person"], capture_output=True, text=True,
                          timeout=60)
     assert out.returncode == 0, out.stderr
@@ -261,11 +261,12 @@ def test_dry_run_lists_every_cell_and_starts_nothing():
     assert not Path("/nonexistent/person").exists()
 
 
-def test_run_refuses_a_domain_outside_140s():
-    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--dry-run", "--domain", "61",
-                          "--out", "/nonexistent/person"], capture_output=True, text=True,
-                         timeout=60)
-    assert out.returncode != 0 and "140" in out.stderr
+# 시뮬 launch(isolation.py)는 도메인 43~101만 받는다. 140번대는 Gazebo가 뜨지 않는다(12-10 첫 판)
+@pytest.mark.parametrize("domain", ["61", "95", "100", "144"])
+def test_run_refuses_a_domain_outside_96_to_99(domain):
+    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--dry-run", "--domain", domain],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode != 0 and "96~99" in out.stderr
 
 
 # ---- 검토 뒤 더함: 판정할 수 없는 판, 끊기 실패, 길 고르기, 칸 빠짐 ----
@@ -364,7 +365,7 @@ def test_a_rerun_refuses_after_a_same_failure_twice_stop(tmp_path):
     cell = tmp_path / "p_stay_rpp"
     cell.mkdir()
     (cell / "EARLY_STOP").write_text("same failure twice G4\nloadavg 1\n", encoding="utf-8")
-    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--domain", "149",
+    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--domain", "98",
                           "--out", str(tmp_path)], capture_output=True, text=True, timeout=120)
     assert out.returncode == 6
     assert "same failure twice" in out.stdout + out.stderr
