@@ -1,0 +1,2 @@
+[planner_server-4] [INFO] [1796877741.981390830] [pode1.planner_server]: Configured plugin GridBased of type SmacPlannerLattice with maximum iterations 1000000, max on approach iterations 1000, and allowing unknown traversal. Tolerance 0.05. Using motion model
+[planner_server-4] [INFO] [1796877724.328461184] [pode1.planner_server]: Configured plugin GridBased of type SmacPlannerLattice with maximum iterations 1000000, max on approach iterations 1000, and allowing unknown traversal. Tolerance 0.05. Using motion model

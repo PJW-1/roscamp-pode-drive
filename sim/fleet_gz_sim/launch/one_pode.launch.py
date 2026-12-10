@@ -56,9 +56,13 @@ ARGS = {
     "global_footprint": ("box", "전역 costmap 몸 모양: box(기본) | poly"),
     "global_footprint_padding": ("", "전역 costmap padding(m). 비우면 파일 값(0.01)"),
     "lattice_analytic_expansion": ("true", "false면 Lattice 해석적 확장을 끈다(lattice일 때만)"),
+    "lattice_primitives": ("", "Lattice 움직임 조각: 비거나 r015면 최소 회전 반지름 0.15 m,"
+                               " r005면 0.05 m(lattice일 때만)"),
+    # 판 기록용: 길 유지 노드만 로그 수준을 따로 준다(비면 nav_log_level)
+    "plan_keep_log_level": ("", "길 유지 노드 로그 수준. 비면 nav_log_level과 같다"),
 }
 PLANNER_ARGS = ("global_planner", "global_footprint", "global_footprint_padding",
-                "lattice_analytic_expansion")
+                "lattice_analytic_expansion", "lattice_primitives", "plan_keep_log_level")
 STILL = "pode_still"
 
 

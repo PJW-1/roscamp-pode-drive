@@ -981,3 +981,41 @@ def test_lattice_analytic_expansion_takes_only_true_or_false():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="lattice_analytic_expansion"):
         _planner_node(global_planner="lattice", lattice_analytic_expansion="off")
+
+# ---- Lattice 조각 고르기와 길 유지 노드 로그 수준(12-10 3차 후보 판, 기본은 그대로) ----
+def test_lattice_primitives_r005_loads_the_0_05_m_file_and_the_default_stays_r015():
+    for value in (None, "", "r015"):
+        more = {} if value is None else {"lattice_primitives": value}
+        block = _planner_block(_planner_node(global_planner="lattice", **more))
+        assert block["lattice_filepath"].endswith("params/lattice/diff_r015_res0025.json")
+    block = _planner_block(_planner_node(global_planner="lattice", lattice_primitives="r005"))
+    assert block["lattice_filepath"].endswith("params/lattice/diff_r005_res0025.json")
+    assert Path(block["lattice_filepath"]).is_file()
+
+
+@pytest.mark.parametrize("more, word", [
+    ({"lattice_primitives": "r005"}, "needs global_planner:=lattice"),
+    ({"global_planner": "lattice", "lattice_primitives": "r05"}, "lattice_primitives must be"),
+    ({"global_planner": "lattice", "lattice_primitives": "R005"}, "lattice_primitives must be"),
+])
+def test_lattice_primitives_refuses_navfn_and_unknown_values(more, word):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match=word):
+        _planner_node(**more)
+
+
+def _level(context, node):
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    given = [perform_substitutions(context, normalize_to_list_of_substitutions(a))
+             for a in node._Node__arguments]
+    return given[given.index("--log-level") + 1]
+
+
+def test_plan_keep_log_level_changes_only_the_plan_keep_node():
+    context, found = _expand("false", plan_keep="true", log_level="warn")
+    nodes = {n.node_name: n for n, _ in found if isinstance(n, Node)}
+    assert _level(context, nodes["/pode1/plan_keep"]) == "warn"
+    context, found = _expand("false", plan_keep="true", log_level="warn", plan_keep_log_level="info")
+    nodes = {n.node_name: n for n, _ in found if isinstance(n, Node)}
+    assert _level(context, nodes["/pode1/plan_keep"]) == "info"
+    assert _level(context, nodes["/pode1/planner_server"]) == "warn"

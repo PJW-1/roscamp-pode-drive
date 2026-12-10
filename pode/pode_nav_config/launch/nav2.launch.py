@@ -57,6 +57,9 @@ BT_DEFAULT = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal.xml
 BT_KEEP = SHARE / "bt" / "navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"
 FOLLOW_WALL_PARAMS = Path("params") / "cleaner_follow_wall.yaml"
 LATTICE_PRIMITIVES = Path("params") / "lattice" / "diff_r015_res0025.json"  # pode_follow_wall 안
+# lattice_primitives 고르기: 비거나 r015면 lattice_file, r005면 최소 회전 반지름 0.05 m 조각(12-10 3차 후보)
+LATTICE_R005 = Path("params") / "lattice" / "diff_r005_res0025.json"
+LATTICE_CHOICES = ("", "r015", "r005")
 
 
 # ---- 파라미터 읽기와 launch 치환 클래스 ----
@@ -113,11 +116,35 @@ class AvoidanceFile(Substitution):
         return str(Path(get_package_share_directory(package)) / AVOIDANCE_PARAMS)
 
 
+class OrDefault(Substitution):
+    """value가 비면 default(예: 길 유지 노드 로그 수준이 비면 Nav2 로그 수준)."""
+    def __init__(self, value, default):
+        super().__init__()
+        self._value = normalize_to_list_of_substitutions(value)
+        self._default = normalize_to_list_of_substitutions(default)
+
+    def perform(self, context) -> str:
+        return (perform_substitutions(context, self._value).strip()
+                or perform_substitutions(context, self._default))
+
+
+def lattice_file_for(planner: str, primitives: str, lattice_file: str) -> str:
+    """lattice_primitives 값으로 조각 파일을 고른다. r005는 Lattice일 때만 받는다."""
+    if primitives not in LATTICE_CHOICES:
+        raise ValueError(f"lattice_primitives must be one of {LATTICE_CHOICES}, got {primitives!r}")
+    if primitives != "r005":
+        return lattice_file
+    if planner != "lattice":
+        raise ValueError("lattice_primitives:=r005 needs global_planner:=lattice")
+    return str(SHARE / LATTICE_R005)
+
+
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi,
-                 planner, lattice_file, footprint, padding, analytic):
+                 planner, lattice_file, footprint, padding, analytic, primitives=""):
         super().__init__()
         self._planner = normalize_to_list_of_substitutions(planner)
+        self._primitives = normalize_to_list_of_substitutions(primitives)
         self._analytic = normalize_to_list_of_substitutions(analytic)
         self._lattice_file = normalize_to_list_of_substitutions(lattice_file)
         self._footprint = normalize_to_list_of_substitutions(footprint)
@@ -151,9 +178,11 @@ class WithOverlays(Substitution):
         analytic = perform_substitutions(context, self._analytic).strip()
         if analytic not in ("true", "false"):
             raise ValueError(f"lattice_analytic_expansion must be true or false, got {analytic!r}")
-        with_planner(data, perform_substitutions(context, self._planner).strip(),
-                     perform_substitutions(context, self._lattice_file).strip(), cleaner,
-                     analytic == "true")
+        planner = perform_substitutions(context, self._planner).strip()
+        lattice_file = lattice_file_for(planner,
+                                        perform_substitutions(context, self._primitives).strip(),
+                                        perform_substitutions(context, self._lattice_file).strip())
+        with_planner(data, planner, lattice_file, cleaner, analytic == "true")
         with_global_footprint(data, perform_substitutions(context, self._footprint).strip(),
                               perform_substitutions(context, self._padding))
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
@@ -182,10 +211,13 @@ def generate_launch_description():
                                                            arg("global_planner"), arg("lattice_file"),
                                                            arg("global_footprint"),
                                                            arg("global_footprint_padding"),
-                                                           arg("lattice_analytic_expansion")),
+                                                           arg("lattice_analytic_expansion"),
+                                                           arg("lattice_primitives")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
+    # 길 유지 노드만 로그 수준을 따로 줄 수 있다(판에서 "kept/changed the route" 줄 기록용)
+    keep_level = OrDefault(arg("plan_keep_log_level"), arg("log_level"))
     keep = Flag("plan_keep", arg("plan_keep"))
     keep_node = AndSubstitution(keep, Flag("plan_keep_node", arg("plan_keep_node")))
 
@@ -300,7 +332,7 @@ def generate_launch_description():
     keep_delay = arg("plan_keep_delay_s")
     plan_keep = Node(
         package="pode_plan_keep", executable="plan_keep", name="plan_keep", output="screen",
-        arguments=log, respawn=True,
+        arguments=["--ros-args", "--log-level", keep_level], respawn=True,
         condition=IfCondition(AndSubstitution(
             keep_node, PythonExpression(["float('", keep_delay, "') <= 0"]))))
 
@@ -310,7 +342,7 @@ def generate_launch_description():
         if seconds <= 0 or keep_node.perform(context) != "true":
             return []
         ns, sim, level = (perform_substitutions(context, [a]) for a in
-                          (namespace, arg("use_sim_time"), arg("log_level")))
+                          (namespace, arg("use_sim_time"), keep_level))
         return [TimerAction(period=seconds, actions=[GroupAction([
             PushRosNamespace(ns), SetParameter("use_sim_time", sim),
             Node(package="pode_plan_keep", executable="plan_keep", name="plan_keep",
@@ -385,6 +417,11 @@ def generate_launch_description():
         DeclareLaunchArgument("lattice_analytic_expansion", default_value="true",
                               description="false면 Lattice 해석적 확장을 끈다(analytic_expansion_max_length 0,"
                                           " global_planner:=lattice일 때만)"),
+        DeclareLaunchArgument("lattice_primitives", default_value="",
+                              description="Lattice 움직임 조각: 비거나 r015면 lattice_file(최소 회전 반지름"
+                                          " 0.15 m), r005면 0.05 m 조각(global_planner:=lattice일 때만)"),
+        DeclareLaunchArgument("plan_keep_log_level", default_value="",
+                              description="길 유지 노드(pode_plan_keep)의 로그 수준. 비면 log_level과 같다"),
         DeclareLaunchArgument("global_footprint", default_value="box",
                               description="전역 costmap 몸 모양: box(기본 사각형) | poly(local과 같은 14점)"),
         DeclareLaunchArgument("global_footprint_padding", default_value="",
