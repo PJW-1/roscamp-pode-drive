@@ -418,3 +418,48 @@ def test_empty_request_id_is_not_queued():
     [h] = q.due(0.0, READY)
     q.answer(h.key, 0.0, True, 7)
     assert q.due(1.0, READY) == []
+
+
+def _final_answered(q, result, status=SHIPPED):
+    q.add(ReportOrderCmd("T-1", "pode1", status, {"A": 1}, {}, ""))
+    [t] = q.due(1.0, READY)
+    q.answer(t.key, 1.0, True, reason=result)
+
+
+@pytest.mark.parametrize("result", ["APPLIED", "DUPLICATE", "LATE_REPORT", ""])
+def test_an_accepted_final_report_is_handed_out_once(result):
+    q = ready_queue()
+    _final_answered(q, result)
+    assert q.take_applied() == [("T-1", result)]
+    assert q.take_applied() == []
+
+
+def test_a_late_report_is_not_sent_to_central():
+    q = ready_queue()
+    _final_answered(q, "LATE_REPORT")
+    assert q.due(1.1, READY) == []
+
+
+def test_a_duplicate_final_still_goes_to_central():
+    q = ready_queue()
+    _final_answered(q, "DUPLICATE")
+    [o] = q.due(1.1, READY)
+    assert o.kind == ORDER
+
+
+def test_a_failed_final_is_not_handed_out_and_is_sent_again():
+    q = ready_queue()
+    q.add(ReportOrderCmd("T-1", "pode1", SHIPPED, {"A": 1}, {}, ""))
+    [t] = q.due(1.0, READY)
+    q.answer(t.key, 1.0, False, reason="")
+    assert q.take_applied() == []
+    assert [s.kind for s in q.due(3.0, READY)] == [TRIP]
+
+
+def test_held_and_progress_reports_are_not_handed_out():
+    q = ready_queue()
+    q.add(ReportOrderCmd("T-1", "pode1", HELD, {}, {"A": 1}, "", HOLD_ROBOT_FAULT))
+    q.add(trip("T-2"))
+    for s in q.due(1.0, READY):
+        q.answer(s.key, 1.0, True, reason="APPLIED")
+    assert q.take_applied() == []
