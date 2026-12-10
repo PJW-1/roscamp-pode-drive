@@ -43,7 +43,8 @@ def test_restart_holds_active_and_filters_old_epoch(pool, conn, seeded):
     ).fetchone() == ("HELD",)
     assert order_status(conn, t2) == "RECEIVED" and order_status(conn, t3) == "SHIPPED"
 
-    assert apply_report(pool, rep(t1, 1, 9, "SHIPPED"), D()) == ReportOut(True, "DUPLICATE")
+    assert apply_report(pool, rep(t1, 1, 9, "SHIPPED"), D()) == \
+        ReportOut(True, "LATE_REPORT", "STALE_EPOCH")
     assert apply_report(pool, rep(t1, 2, 1, "ASSIGNED"), D()) == ReportOut(True, "APPLIED")
     assert trip_state(conn, t1)[:3] == ("ASSIGNED", 2, 1)
 
@@ -177,12 +178,13 @@ def test_restart_mixed_order_assigned_and_transporting(pool, conn, seeded):
     assert order_status(conn, a) == transitions.order_summary(["RECEIVED", "HELD"])
 
 
-def test_reverted_trip_old_epoch_report_is_duplicate(pool, conn, seeded):
+def test_reverted_trip_old_epoch_final_report_is_stale(pool, conn, seeded):
     apply_hello(pool, HelloIn("fleet", "b1"), D())
     t = trip_of(seeded, conn, {"mentos": 1})
     assert apply_report(pool, rep(t, 1, 1, "ASSIGNED"), D()).result == "APPLIED"
     apply_hello(pool, HelloIn("fleet", "b2"), D())
-    assert apply_report(pool, rep(t, 1, 9, "SHIPPED"), D()) == ReportOut(True, "DUPLICATE")
+    assert apply_report(pool, rep(t, 1, 9, "SHIPPED"), D()) == \
+        ReportOut(True, "LATE_REPORT", "STALE_EPOCH")
     assert trip_state(conn, t)[:3] == ("RECEIVED", 2, 0)
 
 

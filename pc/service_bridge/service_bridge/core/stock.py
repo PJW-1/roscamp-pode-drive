@@ -46,7 +46,8 @@ def lock_products(conn: psycopg.Connection, product_ids: Sequence[int]) -> None:
       objsubid 1)과 다른 공간이다. order_db_extra.sql의 마감 확정 검사(objsubid = 1인 7001)와도 겹치지 않는다.
     - 하는 일: 같은 상품의 접수와 반출(PR ②)을 상품마다 한 줄로 세워, 가용 확인과 예약 · 원장 기록이
       같은 잠금 아래 있게 한다(10장 R2). 다른 상품끼리는 서로 기다리지 않는다.
-    - 잠금 순서: SB-05(7001 공유 → orders → trip → 원장 행)의 "원장 행" 단계 자리다. 둘 이상의
+    - 잠금 순서: SB-05(7001 공유 → orders → trip → 원장 행)의 "원장 행" 단계 자리다. (보고 트랜잭션은
+      그 앞에 bridge_session을 공유로 잡는다(C-01). 이 트랜잭션은 잡지 않는다.) 둘 이상의
       상품을 잡는 트랜잭션끼리 교착하지 않게 겹치는 번호를 빼고 product_id 오름차순으로 잡는다.
     - 출고(ship_stock)는 잡지 않는다: 출고는 stock_qty와 잡아 둔 수(끝나지 않은 운반 건)를 함께 줄여
       가용이 그대로라 판단에 끼지 않는다.

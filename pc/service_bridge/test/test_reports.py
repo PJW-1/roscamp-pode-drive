@@ -16,6 +16,16 @@ def D() -> float:
     return time.monotonic() + 2.5
 
 
+@pytest.fixture(autouse=True)
+def session(conn):
+    """보고는 지금 세대(bridge_session)와 같은 번호만 반영하므로 시험마다 세션 줄을 E로 둔다 (C-01)."""
+    conn.execute("INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', %s, 'b-test')", (E,))
+
+
+def _set_epoch(conn, epoch):
+    conn.execute("UPDATE bridge_session SET epoch = %s WHERE node = 'fleet'", (epoch,))
+
+
 def trip_of(seeded, conn, items):
     return insert_trip(conn, seeded["account_id"], items)[1]
 
@@ -75,9 +85,9 @@ def test_same_report_twice_is_duplicate_and_changes_nothing(pool, conn, seeded):
 def test_smaller_number_is_duplicate(pool, conn, seeded):
     t = trip_of(seeded, conn, {"mentos": 1})
     rep = rep_for(t)
-    assert apply_report(pool, rep(1, "ASSIGNED", epoch=8), D()) == ReportOut(True, "APPLIED")
+    assert apply_report(pool, rep(3, "ASSIGNED"), D()) == ReportOut(True, "APPLIED")
     before = trip_state(conn, t)
-    assert apply_report(pool, rep(3, "FILLING"), D()) == ReportOut(True, "DUPLICATE")
+    assert apply_report(pool, rep(2, "FILLING"), D()) == ReportOut(True, "DUPLICATE")
     assert trip_state(conn, t) == before
 
 
@@ -501,3 +511,55 @@ def test_late_report_warn_absent_when_alert_insert_fails(pool, conn, seeded, log
             if r.name == "service_bridge.core.reports" and r.levelno == logging.ERROR
             and r.getMessage().startswith("보고 반영 실패")]
     assert len(errs) == 1 and f"{t} ({E}, 1)" in errs[0]
+
+
+# ---- 세대 막기 (C-01) ----
+@pytest.mark.parametrize("epoch", [1, 3])  # 세션 epoch는 2
+def test_other_epoch_report_changes_nothing(pool, conn, seeded, epoch):
+    _set_epoch(conn, 2)
+    t = trip_of(seeded, conn, {"mentos": 1})
+    before = (trip_state(conn, t), count(conn, "status_history"))
+    assert apply_report(pool, rep_for(t)(1, "ASSIGNED", epoch=epoch), D()) == \
+        ReportOut(True, "LATE_REPORT", "STALE_EPOCH")
+    assert (trip_state(conn, t), count(conn, "status_history")) == before
+    assert conn.execute(
+        "select count(*), min(code), min(event_id), min(trip_id), min(detail->>'late_reason') "
+        "from alert where code = 'LATE_REPORT'").fetchone() == (
+        1, "LATE_REPORT", f"LATE:{t}:{epoch}:1", t, "STALE_EPOCH")
+
+
+def test_report_without_session_is_stale(pool, conn, seeded):
+    conn.execute("DELETE FROM bridge_session")
+    t = trip_of(seeded, conn, {"mentos": 1})
+    assert apply_report(pool, rep_for(t)(1, "ASSIGNED", epoch=1), D()) == \
+        ReportOut(True, "LATE_REPORT", "STALE_EPOCH")
+    assert trip_state(conn, t)[:3] == ("RECEIVED", None, None)
+
+
+def test_unknown_trip_with_stale_epoch_is_stale_not_not_found(pool, conn, seeded):
+    _set_epoch(conn, 2)
+    assert apply_report(pool, rep_for("T-NOPE")(1, "ASSIGNED", epoch=1), D()) == \
+        ReportOut(True, "LATE_REPORT", "STALE_EPOCH")
+    assert conn.execute("select trip_id, detail->>'late_reason' from alert "
+                        "where code = 'LATE_REPORT'").fetchall() == [(None, "STALE_EPOCH")]
+
+
+def test_parked_pause_ignores_bigger_old_epoch_number(pool, conn, seeded):
+    _set_epoch(conn, 2)
+    t = trip_of(seeded, conn, {"mentos": 1})
+    conn.execute("UPDATE trip SET status = 'FILLING_PAUSE', robot_id = NULL, report_epoch = 1, "
+                 "report_n = 5 WHERE trip_id = %s", (t,))
+    before = trip_state(conn, t)
+    assert apply_report(pool, rep_for(t)(9, "TRANSPORTING", epoch=1), D()) == \
+        ReportOut(True, "LATE_REPORT", "STALE_EPOCH")
+    assert trip_state(conn, t) == before
+
+
+def test_current_epoch_rules_unchanged(pool, conn, seeded):
+    _set_epoch(conn, 2)
+    t = trip_of(seeded, conn, {"mentos": 1})
+    rep = rep_for(t)
+    assert apply_report(pool, rep(1, "ASSIGNED", epoch=2), D()) == ReportOut(True, "APPLIED")
+    assert apply_report(pool, rep(1, "ASSIGNED", epoch=2), D()) == ReportOut(True, "DUPLICATE")
+    assert apply_report(pool, rep(2, "FILLING", epoch=2, placed={"mentos": 5}), D()) == \
+        ReportOut(True, "LATE_REPORT", "INVALID_REPORT")
