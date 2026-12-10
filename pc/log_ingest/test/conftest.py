@@ -3,6 +3,7 @@
 design/logdb/tests/conftest.py와 같은 일을 한다(시험 폴더 간 import는 하지 않음).
 IFP_LOGDB_ADMIN_DSN이 없으면 DB를 쓰는 시험만 건너뛴다.
 """
+import logging
 import os
 import pathlib
 import uuid
@@ -39,3 +40,12 @@ def log_db_v2():
     finally:
         with psycopg.connect(DSN, autocommit=True) as c:
             c.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+
+
+@pytest.fixture(autouse=True)
+def _log_ingest_logs_propagate():
+    """ROS를 source한 셸에서는 launch가 로거 종류를 LaunchLogger(propagate=False)로 바꿔 두어,
+    그 뒤에 만들어진 log_ingest 로거의 기록이 caplog까지 오지 않는다. 시험에서는 늘 올려 보낸다."""
+    for name in ("log_ingest.server", "log_ingest.sender"):
+        logging.getLogger(name).propagate = True
+    yield
