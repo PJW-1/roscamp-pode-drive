@@ -12,7 +12,7 @@ pode_fsm 노드를 실제로 띄우고, 가짜 Nav2(`test/fake_nav.py`, FollowPa
 | 사람 모형이 섰다가 N초 안에 비킴 | `..._leaves_within_the_wait_...` | 비전으로 서고(`BLOCKED`/`person`), 최소 거리 ≥ 0.50 m(라이다 0.25 m보다 앞). 1 s 뒤 비키면 우회 계획 없이 같은 길로 도착 |
 | 계속 있음 | `..._stays_is_passed_by_a_detour_after_the_wait` | 선 때부터 `wait_s` −0.3 ~ +1.0 s 사이에 우회 계획을 한 번 묻고, 우회해 도착. 최소 거리 ≥ 0.15 m. 우회 길 FollowPath의 controller가 `FollowPathGoal`(2a5c29f3 뒤) |
 | 카트 | `..._a_cart_is_passed_by_a_detour_without_the_person_wait` | `wait_s` 5 s로 두어도 3 s 안에 우회 계획을 묻고 도착(`BLOCKED`/`object`). 우회 길 controller `FollowPathGoal` |
-| 비전 끊김 | `..._without_vision_only_the_lidar_stops_...`, `..._vision_cut_while_waiting_...` | 비전이 없으면 라이다만으로 0.25 ± 0.03 m에서 서고 우회 계획 0. 기다리는 중 끊기면 라이다 흐름으로 넘어가 우회 계획 0, 최소 거리 ≥ 0.24 m, 비키면 도착 |
+| 비전 끊김 (56a80d6c부터, 사용자 12-10 저녁 결정) | `..._without_vision_a_lidar_obstacle_on_the_path_is_taken_for_a_person`, `..._vision_cut_while_waiting_keeps_standing_then_detours_like_for_a_person` | 비전이 처음부터 없으면: 고정 경로는 라이다 장애물을 사람으로 보고 `BLOCKED`/`person`, 최소 거리 ≥ 0.50 m, `wait_s` −0.3 ~ +1.0 s 사이에 우회 계획, 우회 길 `FollowPathGoal`로 도착. nav_goal은 FakeNav가 Nav2 길(`plan`)을 내지 않아 라이다로 보지 않으므로 지금처럼 FakeNav 라이다 틈 0.25 ± 0.03 m에서 서고 우회 계획 0(설계 3절의 한계). 기다리는 중 끊기면 사람 판단을 라이다로 이어 가 `wait_s` 뒤 우회하고 도착, 최소 거리 ≥ 0.15 m. 그 전(d292bbb5까지)에는 라이다 흐름으로 넘기는 것을 확인했다 |
 
 ## 2. 판 기록
 
@@ -23,6 +23,7 @@ pode_fsm 노드를 실제로 띄우고, 가짜 Nav2(`test/fake_nav.py`, FollowPa
 | 1 | 16:11:36 ~ 16:13:08 | 5902acdd | 141 | `test_ros_person_watch.py` 10 passed (90.7 s) |
 | 2 | 16:22:29 ~ 16:27:23 | c1015cc1(Codex 1차 지적 고침) | 142 | pode_fsm ROS 시험 15파일을 하나씩: 14파일 모두 통과(`test_ros_matches_fake_pode`는 파일 전체에 skip 표시가 있어 6 skipped, 이 브랜치에서 바꾸지 않음), `test_ros_person_watch.py` 8 passed · 2 failed |
 | 3 | 17:49:45 ~ 17:51:17 | d292bbb5(사용자 결정 반영 · Codex 지적 고침 뒤) | 143 | `test_ros_person_watch.py` 10 passed (91.1 s). 우회 · 카트 시험은 `through_controller_id=FollowPathThrough`로 돌고 우회 길이 `FollowPathGoal`로 갔다 |
+| 4 | 잠금 대기 | de835264 이후(비전 끊김 → 사람처럼) | | Gazebo 판과 같은 잠금 안에서 먼저 돈다 |
 
 2차 15파일 결과(파일, 통과 수, 걸린 시간): action_node 7 · 4 s, battery 3 · 3 s, emit_logs 2 · 1 s, follow_watch 3 · 10 s, fsm 41 · 54 s, loc_trust 5 · 13 s, local_yield 2 · 13 s, matches_fake_pode 6 skipped, move_plan 2 · 6 s, nav_goal 6 · 10 s, no_motion 10 · 77 s, order 3 · 6 s, person_watch 8/10 · 84 s, qos 4 · 2 s, side_node 2 · 1 s.
 
@@ -38,6 +39,7 @@ pode_fsm 노드를 실제로 띄우고, 가짜 Nav2(`test/fake_nav.py`, FollowPa
 | pode_fsm 순수 시험 전체(`test_ros_*` 제외) | 254f584a | 712 passed (10.0 s). 사람 모형 판단 `test_person_watch.py` 49개, 감지 변환 `test_person_ros.py` 5개 포함 |
 | 같음 | 2a5c29f3(사용자 결정 반영) | 716 passed (11.4 s). 우회 controller, 감지 경쟁, 비전 못 쓴 횟수 시험 넷 더함 |
 | 같음 | Codex 지적 둘 고친 뒤 | 718 passed (11.7 s). 밀린 횟수 로그, through가 있어도 우회 controller가 이기는지(FollowPathRunner) 시험 더함. 헤드리스 우회 · 카트 시험은 `through_controller_id`를 `FollowPathThrough`로 두고 우회가 `FollowPathGoal`로 가는지 본다 |
+| 같음 | de835264(비전 끊김 → 사람처럼, Codex 지적 둘 고침) | 730 passed (13.2 s). 비전 끊김 순수 시험(처음부터 없음 · 낡음 · 끊김 표지 · 기다림 · 계획 · 우회 중 끊김, 카트 → 사람, 꺼짐, nav_goal은 Nav2 길만, 긴 물체) 더하고 옛 `vision_lost` 넘김 시험을 새 동작으로 바꿈 |
 | sim 배선 `sim/fleet_gz_sim/test -k "person or vision"` | 254f584a | 8 passed |
 | sim 배선 `test_launch_wiring.py` · `test_one_pode_wiring.py` 전체 | 2a5c29f3 | 149 passed (대역 비전 `peer_robots` 배선 포함) |
 
