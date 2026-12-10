@@ -1,0 +1,49 @@
+# 12-11 A3h 판(V4s_two, 기준 docs/mppi_a3h_criteria_2026-12-11.md 4.1절): docs/mppi_v2_v4s_two_2026-12-10.yaml을 그대로 베끼고
+# cart_seen_wait_s · back_controller 두 줄만 더했다(시험 test_a3h_tools.py가 확인한다). 아래는 원본 그대로다.
+# MPPI v2 V4s_two 장면(기준 docs/mppi_v2_criteria_2026-12-09.md 11.3절, 사용자 결정 12-10).
+# docs/mppi_v2_v4s_2026-12-10.yaml(V4s_hall)을 바탕으로 했다. 출발 · goal · 판정 값은 같고, 가운데 통로 카트도 같은 자리다.
+# V4s_hall에서 로봇이 돌아간 남쪽 통로에 같은 시연 카트를 하나 더 둔다. 돌아갈 길이 없을 때 카트 옆을 지나가는지 본다.
+# 시연 카트: 가로(x) 0.12 m, 세로(y) 0.10 m, 높이 0.25 m. 장애물은 이 둘뿐이다. 카트 크기는 Nav2 · 컨트롤러 설정에 넣지 않는다.
+# 좌표는 map 틀(v7 경기장, 1.98 x 0.98 m). Gazebo 세계(arena_v7.sdf)의 남쪽 벽 안쪽 면은 y 0, 남쪽 진열대 W는 x 0.704 ~ 1.014, y 0.364 ~ 0.404다.
+
+world: arena
+robot: pode1
+controllers: [FollowPathGoal, FollowPathMPPI_G_settle_A3]  # 칸 목록이 정한다(plan_V4s_two.txt)
+repeats: 10  # 시나리오마다 컨트롤러마다 이만큼. 순서는 ABBA(짝수면 두 컨트롤러가 먼저 도는 횟수가 같다)
+cart_seen_wait_s: 10.0  # sim 초. 카트를 놓은 뒤 전역 costmap에 카트 칸(100)이 보일 때까지 goal을 늦춘다(기준 4.1절).
+                        # 이 안에 안 보이면 그대로 돌고 구간 기록에 cart_seen false로 남긴다(그 판은 판정 못 함)
+back_controller: FollowPathGoal  # 잰 구간 뒤 출발점으로 돌아가기는 늘 RPP(재지 않음). A3h2 칸처럼 RPP가 목록에 없어도 같게
+leg_timeout_s: 90.0  # sim 초. 넘으면 실패로 적고 goal을 취소한다
+flake_s: 3.0  # 이 sim 초 안에 움직이지도 않고 ABORTED면(planner 응답 20 ms 시간 초과 같은 Nav2 쪽 일) 한 번 다시 보낸다.
+             # 다시 보낸 판은 기록에 retried로 남는다
+settle_s: 2.0  # 선택을 바꾼 뒤와 장애물을 놓은 뒤 기다리는 sim 초
+start: {x: 0.49, y: 0.625, yaw_deg: 110}  # O_IN. 잰 구간이 끝나면 RPP로 여기로 돌아온다(재지 않음)
+goal: {x: 1.645, y: 0.55, yaw_deg: 0}  # M_E. 가운데 통로(HALL)를 지난다
+park: {x: 5.0, y: 5.0}  # 쓰지 않는 장애물을 경기장 밖에 둔다(x는 장애물마다 0.5씩 더함)
+
+# 판정
+blocked_window_s: 10.0  # 이 시간 동안 실제 위치가 blocked_move_m보다 덜 움직이면 BLOCKED 한 번
+blocked_move_m: 0.05  # pode_fsm blocked_after_s와 같은 10 s, progress checker와 같은 0.05 m
+arrive_m: 0.10  # 성공은 Nav2 SUCCEEDED이면서 실제 위치가 goal에서 이 거리 안일 때(AMCL이 틀려도 속지 않게)
+collision_m: 0.005  # 몸(local_costmap 다각형 발자국)과 장애물 면의 실제 거리가 이 값 이하면 충돌
+doridori_deadband: 0.02  # rad/s. |wz|가 이보다 작은 명령은 부호 바꿈을 셀 때 건너뛴다
+corridor_band: [0.404, 0.754]  # 가운데 통로의 y 범위(남쪽 진열대 위 ~ 진열대 A 아래). 계획 경로와 실제 궤적이 모두 이 안이면 "통로 판"
+turn_wz: 0.3  # rad/s. vx가 0이고 |wz|가 이 이상인 명령 시간은 "제자리 회전"으로 센다(shim은 1.0 rad/s로 돈다)
+start_tol_m: 0.03  # 판을 시작할 때 실제 위치가 출발점에서 이보다 멀면
+start_tol_deg: 5.0  # 또는 방향이 이보다 틀어지면 Gazebo에서 출발점으로 옮기고 replaced로 남긴다(goal checker 0.05 m, 6.9°보다 좁게)
+
+movers:
+  v4s_cart:  # 가운데 통로 카트(V4s_hall과 같음). y 0.634 ~ 0.734, 진열대 A 남쪽 면(0.754)에서 2 cm, 진열대 W 북쪽 면(0.404)까지 0.230 m가 남는다
+    shape: box
+    size: [0.12, 0.10, 0.25]
+    path: [[0.85, 0.684]]
+    speed: 0.0
+  v4s_cart_south:  # 남쪽 통로 카트. 진열대 W 가운데(x 0.859) 아래, y 0.244 ~ 0.344라 진열대 W 남쪽 면(0.364)에서 2 cm, 남쪽 벽(0)까지 0.244 m가 남는다.
+    # 진열대 W 양 끝(서쪽 모퉁이 0.704, 사람이 건너는 틈 1.014)에서 0.095 m씩 떨어진다
+    shape: box
+    size: [0.12, 0.10, 0.25]
+    path: [[0.859, 0.294]]
+    speed: 0.0
+
+scenarios:
+  v4s_two: [v4s_cart, v4s_cart_south]  # 가운데 · 남쪽 통로에 카트가 하나씩: 어느 통로로 가든 카트 옆을 지난다

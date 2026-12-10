@@ -1,0 +1,41 @@
+# 12-11 A3h 판의 옆면 카트 장면(기준 docs/mppi_a3h_criteria_2026-12-11.md 4.1절).
+# 12-10 실물 카트 다리(exp/mppi-a3-real-2026-12-10 results/2026-12-10/mppi_a3_real/criteria.md "다리와 순서")를 그대로 옮겼다:
+# E-3 (0.64, 0.24, 북쪽) → Q2 (1.66, 0.15, 동쪽), 시연 카트 0.12 (x) × 0.10 (y) × 0.25 m를 x 0.799 ~ 0.919, y 0.264 ~ 0.364
+# (가운데 0.859, 0.314)에 두어 남쪽 서쪽 진열대 W(x 0.704 ~ 1.014)의 남쪽 면(0.364)에 붙인다. 로봇은 카트 옆면(남쪽 면)을
+# 따라 카트와 남쪽 벽(y 0) 사이 0.264 m 틈을 지난다. 카트 크기는 Gazebo 장면과 판정에만 쓰고 Nav2 설정에는 넣지 않는다.
+# 판 설정(판정 값)은 docs/mppi_v2_v4s_2026-12-10.yaml과 같고, 통로 띠만 남쪽 통로다.
+
+world: arena
+robot: pode1
+controllers: [FollowPathGoal, FollowPathMPPI_G_settle_A3_e_f_g, FollowPathMPPI_G_settle_A3_e_f_g_h1]  # 칸 목록이 정한다
+repeats: 5  # 칸 목록이 정한다
+cart_seen_wait_s: 10.0  # sim 초. 카트를 놓은 뒤 전역 costmap에 카트 칸(100)이 보일 때까지 goal을 늦춘다(기준 4.1절).
+                        # 이 안에 안 보이면 그대로 돌고 구간 기록에 cart_seen false로 남긴다(그 판은 판정 못 함)
+back_controller: FollowPathGoal  # 잰 구간 뒤 출발점으로 돌아가기는 늘 RPP(재지 않음)
+leg_timeout_s: 90.0  # sim 초. 넘으면 실패로 적고 goal을 취소한다
+flake_s: 3.0  # 이 sim 초 안에 움직이지도 않고 ABORTED면 한 번 다시 보낸다. 다시 보낸 판은 기록에 retried로 남는다
+settle_s: 2.0  # 선택을 바꾼 뒤와 장애물을 놓은 뒤 기다리는 sim 초
+start: {x: 0.64, y: 0.24, yaw_deg: 90}  # E-3(실물 왕복 다리가 북쪽을 보고 끝나는 자리)
+goal: {x: 1.66, y: 0.15, yaw_deg: 0}  # Q2
+park: {x: 5.0, y: 5.0}  # 쓰지 않는 장애물을 경기장 밖에 둔다
+
+# 판정(docs/mppi_v2_v4s_2026-12-10.yaml과 같은 값, 띠만 남쪽 통로)
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.10
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band: [0.0, 0.364]  # 남쪽 통로(남쪽 벽 ~ 진열대 W 남쪽 면)
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+
+movers:
+  side_cart:  # 실물 카트 자리. 남쪽 면 0.264부터 남쪽 벽까지 0.264 m, 북쪽은 진열대 W에 붙어 틈이 없다
+    shape: box
+    size: [0.12, 0.10, 0.25]
+    path: [[0.859, 0.314]]
+    speed: 0.0
+
+scenarios:
+  v4s_side: [side_cart]

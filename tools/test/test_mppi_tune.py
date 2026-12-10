@@ -583,3 +583,56 @@ def test_a3e_and_a3f_change_only_the_shim_values_they_name():
     assert a3e["angular_disengage_threshold"] == 0.20 < a3e["angular_dist_threshold"] == 0.25
     assert {k for k in set(a3e) | set(a3f) if a3e.get(k) != a3f.get(k)} == {"max_angular_accel"}
     assert a3f["max_angular_accel"] == 3.2 and a3f["angular_dist_threshold"] == 0.25
+
+
+# ---- 12-11 A3h(docs/mppi_a3h_criteria_2026-12-11.md) ----
+A3G, A3H1, A3H2 = "G+settle+A3+e+f+g", "G+settle+A3+e+f+g+h1", "G+settle+A3+e+f+g+h2"
+
+
+def _blocks(*specs):
+    data = yaml.safe_load(tune.render(list(specs)))
+    return data, data["controller_server"]["ros__parameters"]
+
+
+def _diff(a, b):
+    a, b = _flat(a), _flat(b)
+    return {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)}
+
+
+def test_a3g_differs_from_a3f_only_in_the_shim_engage_threshold():
+    _, body = _blocks("G+settle+A3+e+f", A3G)
+    assert _diff(body["FollowPathMPPI_G_settle_A3_e_f"], body["FollowPathMPPI_G_settle_A3_e_f_g"]) == {
+        "angular_dist_threshold": (0.25, 0.5)}
+
+
+def test_a3h1_differs_from_a3g_only_in_the_cost_critic_weight():
+    _, body = _blocks(A3G, A3H1)
+    assert _diff(body["FollowPathMPPI_G_settle_A3_e_f_g"], body["FollowPathMPPI_G_settle_A3_e_f_g_h1"]) == {
+        "CostCritic.cost_weight": (1.0, 0.5)}
+
+
+def test_a3h2_keeps_the_a3g_controller_and_changes_only_the_local_inflation_slope():
+    _, g = _blocks(A3G)
+    data, h2 = _blocks(A3H2)
+    assert _diff(g["FollowPathMPPI_G_settle_A3_e_f_g"], h2["FollowPathMPPI_G_settle_A3_e_f_g_h2"]) == {}
+    assert set(data) == {"controller_server", "local_costmap"}
+    assert data["local_costmap"] == {"local_costmap": {"ros__parameters": {
+        "inflation_layer": {"cost_scaling_factor": 15.0}}}}
+    # 반지름과 다른 층은 덮지 않는다(바꾸는 키는 기울기 하나)
+    base = yaml.safe_load(tune.NAV2.read_text(encoding="utf-8"))["local_costmap"]["local_costmap"]["ros__parameters"]
+    assert base["inflation_layer"]["cost_scaling_factor"] == 3.0 and base["inflation_layer"]["inflation_radius"] == 0.15
+
+
+def test_a_costmap_candidate_must_be_alone_in_its_file():
+    for specs in ([A3G, A3H2], ["L1", "h2"], ["G+h2+h2"]):
+        with pytest.raises(ValueError, match="alone"):
+            tune.render(specs)
+    assert "local_costmap" not in yaml.safe_load(tune.render([A3G, A3H1]))
+    # 같은 costmap 후보끼리는 한 파일에 둘 수 있다(모두 같은 costmap을 본다)
+    assert "local_costmap" in yaml.safe_load(tune.render([A3H2, A3H1 + "+h2"]))
+
+
+@pytest.mark.parametrize("name, specs", [("mppi_a3h.yaml", [A3G, A3H1]), ("mppi_a3h2.yaml", [A3H2])])
+def test_the_committed_a3h_files_are_what_the_tool_renders(name, specs):
+    path = tune.ROOT / "sim" / "fleet_gz_sim" / "nav_overrides" / name
+    assert path.read_text(encoding="utf-8") == tune.render(specs)

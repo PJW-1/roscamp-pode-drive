@@ -1,0 +1,11 @@
+# A3h 판(기준 docs/mppi_a3h_criteria_2026-12-11.md 4.2절): 장면마다 A3h 칸(RPP · A3g · A3h1 번갈아 각 5판) 다음 A3h2 칸(A3h2 5판).
+# A3h2는 local costmap 기울기를 바꾸므로 같은 Gazebo에 다른 controller를 두지 않는다. A3h2 칸의 RPP · A3g 비교값은 같은 장면 A3h 칸 것.
+# 줄: 칸 장면파일 장면 "controller들" 판수 덮어쓰기파일
+A3h_wide results/2026-12-11/mppi_a3h/scenes/v4s_a3h.yaml v4s_wide "FollowPathGoal FollowPathMPPI_G_settle_A3_e_f_g FollowPathMPPI_G_settle_A3_e_f_g_h1" 5 sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml
+A3h2_wide results/2026-12-11/mppi_a3h/scenes/v4s_a3h.yaml v4s_wide "FollowPathMPPI_G_settle_A3_e_f_g_h2" 5 sim/fleet_gz_sim/nav_overrides/mppi_a3h2.yaml
+A3h_two results/2026-12-11/mppi_a3h/scenes/v4s_two_a3h.yaml v4s_two "FollowPathGoal FollowPathMPPI_G_settle_A3_e_f_g FollowPathMPPI_G_settle_A3_e_f_g_h1" 5 sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml
+A3h2_two results/2026-12-11/mppi_a3h/scenes/v4s_two_a3h.yaml v4s_two "FollowPathMPPI_G_settle_A3_e_f_g_h2" 5 sim/fleet_gz_sim/nav_overrides/mppi_a3h2.yaml
+A3h_hall results/2026-12-11/mppi_a3h/scenes/v4s_a3h.yaml v4s_hall "FollowPathGoal FollowPathMPPI_G_settle_A3_e_f_g FollowPathMPPI_G_settle_A3_e_f_g_h1" 5 sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml
+A3h2_hall results/2026-12-11/mppi_a3h/scenes/v4s_a3h.yaml v4s_hall "FollowPathMPPI_G_settle_A3_e_f_g_h2" 5 sim/fleet_gz_sim/nav_overrides/mppi_a3h2.yaml
+A3h_side results/2026-12-11/mppi_a3h/scenes/v4s_side_a3h.yaml v4s_side "FollowPathGoal FollowPathMPPI_G_settle_A3_e_f_g FollowPathMPPI_G_settle_A3_e_f_g_h1" 5 sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml
+A3h2_side results/2026-12-11/mppi_a3h/scenes/v4s_side_a3h.yaml v4s_side "FollowPathMPPI_G_settle_A3_e_f_g_h2" 5 sim/fleet_gz_sim/nav_overrides/mppi_a3h2.yaml

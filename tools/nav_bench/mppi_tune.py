@@ -68,6 +68,18 @@ CANDIDATES = {
     "f": {"max_angular_accel": 3.2},
     # V1b(기준 문서 10절, 사용자 결정): RotationShim 넘김 각도 넓히기 + 회전 가속 RPP와 같게
     "V1b": {"angular_dist_threshold": 0.5, "max_angular_accel": 3.2},
+    # 12-10 A3g(실물 블록 FollowPathMPPI_G_settle_A3_e_f_g와 같은 값): RotationShim 걸림 문턱 0.25 → 0.5
+    "g": {"angular_dist_threshold": 0.5},
+    # 12-11 A3h(docs/mppi_a3h_criteria_2026-12-11.md): 장애물 옆 감속 줄이기
+    "h1": {"CostCritic.cost_weight": 0.5},
+    "h2": {},  # controller 값은 그대로, local costmap만 바꾼다(COSTMAP_CANDIDATES)
+}
+
+# 후보 가운데 costmap을 바꾸는 것. costmap은 로봇마다 하나라 같은 파일의 모든 controller(RPP 포함)가 함께 본다.
+# 그래서 이 후보는 혼자 한 파일에만 넣는다(render가 막는다)
+COSTMAP_CANDIDATES = {
+    # local 팽창 기울기 3.0 → 15.0(전역 costmap과 같은 값). 19 cm 틈 가운데 칸 비용 218 · 210 → 123 · 102
+    "h2": {"local_costmap": {"inflation_layer": {"cost_scaling_factor": 15.0}}},
 }
 
 
@@ -95,18 +107,30 @@ def block_for(base: dict, spec: str) -> dict:
     return block
 
 
+def costmap_parts(spec: str) -> list[str]:
+    return [part for part in spec.split("+") if part in COSTMAP_CANDIDATES]
+
+
 def render(specs: list[str]) -> str:
     server = yaml.safe_load(NAV2.read_text(encoding="utf-8"))["controller_server"][
         "ros__parameters"]
     names = [controller_name(s) for s in specs]
     if len(set(names)) != len(names):
         raise ValueError("candidate ids repeat")
+    costmaps = {tuple(costmap_parts(s)) for s in specs}
+    if len(costmaps) > 1 or any(len(c) > 1 for c in costmaps):
+        raise ValueError("a costmap candidate must be alone in its file (the costmap is shared): "
+                         + ", ".join(specs))
     body = {"controller_plugins": [*server["controller_plugins"], *names]}
     for spec, name in zip(specs, names, strict=True):
         body[name] = block_for(server["FollowPathMPPI"], spec)
     head = (f"# MPPI 튜닝 후보 {', '.join(specs)}. tools/nav_bench/mppi_tune.py가 만든다. 손으로 고치지 않는다\n")
-    return head + yaml.safe_dump({"controller_server": {"ros__parameters": body}},
-                                 sort_keys=False, allow_unicode=True)
+    data = {"controller_server": {"ros__parameters": body}}
+    for part in next(iter(costmaps)):
+        head += f"# {part}: costmap 값도 바꾼다. 이 파일로 띄운 판은 모든 controller(RPP 포함)가 바뀐 costmap을 본다\n"
+        for costmap, params in COSTMAP_CANDIDATES[part].items():
+            data[costmap] = {costmap: {"ros__parameters": copy.deepcopy(params)}}
+    return head + yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
 
 
 def main(argv=None):

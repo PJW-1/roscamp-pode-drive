@@ -10,6 +10,7 @@
 #   TUNE_LOCK(환경 변수)이 있으면 그 값을 BENCH_LOCK으로 쓴다(빈 값이면 잠그지 않는다: 바깥 대기열이 잠금을 쥘 때).
 # - TUNE_OUT_ROOT(환경 변수)이 있으면 결과를 <TUNE_OUT_ROOT>/<CELL>에 쓴다(12-03 A4 칸: results/2026-12-03/mppi_a4/sim).
 # - BENCH_BAG_REGEX(환경 변수)는 run_bench.sh로 그대로 넘어가 칸 bag을 남긴다.
+# - TUNE_LAUNCH_EXTRA(환경 변수)가 있으면 one_pode.launch.py 인자로 더 준다(12-11 A3h: nav_map_variant:=a1).
 set -u
 main() {
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -40,11 +41,12 @@ done
 mkdir -p "$out"
 { echo "cell $cell domain $dom config $cfg scenario $scen controllers $ctls repeats $reps"
   echo "cmd_response ${resp:-off} angular_accel ${ANGULAR_ACCEL:-model} odom_hz ${ODOM_HZ:-model} overrides $ovr"
+  [ -n "${TUNE_LAUNCH_EXTRA:-}" ] && echo "launch_extra $TUNE_LAUNCH_EXTRA"
   echo "bag ${BENCH_BAG_REGEX:-off} lock ${TUNE_LOCK-/home/ane/ros2camp/.heavy_run.lock.d$dom}"
   echo "git $(git -C "$repo" rev-parse --short HEAD)$(git -C "$repo" diff --quiet HEAD || echo ' (dirty)')"; } > "$out/cell.txt"
 BENCH_DOMAIN=$dom BENCH_LOCK=${TUNE_LOCK-/home/ane/ros2camp/.heavy_run.lock.d$dom} BENCH_CONFIG=$cfg \
   BENCH_CONTROLLERS=$ctls BENCH_REPEATS=$reps BENCH_OVERRIDES=$ovr \
-  BENCH_LAUNCH_ARGS="mppi_auto:=false${resp:+ cmd_response:=$resp}${ANGULAR_ACCEL:+ sim_angular_accel:=$ANGULAR_ACCEL}${ODOM_HZ:+ sim_odom_hz:=$ODOM_HZ}" \
+  BENCH_LAUNCH_ARGS="mppi_auto:=false${resp:+ cmd_response:=$resp}${ANGULAR_ACCEL:+ sim_angular_accel:=$ANGULAR_ACCEL}${ODOM_HZ:+ sim_odom_hz:=$ODOM_HZ}${TUNE_LAUNCH_EXTRA:+ $TUNE_LAUNCH_EXTRA}" \
   bash "$here/run_bench.sh" "$out" "$scen"
 }
 # 함수 전체를 먼저 읽으므로 도는 중에 이 파일을 고쳐도 안전하다

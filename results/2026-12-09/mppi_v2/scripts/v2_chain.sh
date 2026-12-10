@@ -38,7 +38,8 @@ NEXT_HOLDER=${NEXT_HOLDER:-?}
 export GATE_SKIP_FILE=${GATE_SKIP_FILE:-$V2_ROOT/gate_skip.txt}
 HELD=
 LOCK_A=$HOME/ros2camp/.heavy_run.lock
-LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
+LOCK_B=${LOCK_B:-$HOME/ros2camp/academy_1207_pm/gz.lock}  # 집 PC는 run_a3h.sh가 바꾼다
+PRECHECK=${PRECHECK:-$HOME/ros2camp/academy_1207_pm/precheck.sh}
 RESP=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072
 export ODOM_HZ=30 ANGULAR_ACCEL=20
 export BENCH_BAG_REGEX=${BENCH_BAG_REGEX:-'^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|plan_keep/decision|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$'}
@@ -135,9 +136,9 @@ run_cell() {  # 칸 장면파일 장면 controller들 판수 덮어쓰기
     echo "== $cell $(date -Is)"; free -m
     nvidia-smi --query-gpu=name,driver_version --format=csv 2>&1
     env | grep -E '^(LIBGL|GALLIUM|MESA|__GLX|GZ_|ROS_|RMW)' | sort
-    "$HOME/ros2camp/academy_1207_pm/precheck.sh" "$V2_DOMAIN" 2>&1
+    "$PRECHECK" "$V2_DOMAIN" 2>&1
   } >> "$V2_ROOT/cell_env.log"
-  "$HOME/ros2camp/academy_1207_pm/precheck.sh" "$V2_DOMAIN" > /dev/null 2>&1 || { say "$cell: precheck failed (real topics?), stop"; return 75; }
+  "$PRECHECK" "$V2_DOMAIN" > /dev/null 2>&1 || { say "$cell: precheck failed (real topics?), stop"; return 75; }
   local ms0 ms1
   ms0=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' | wc -l)
   gz_guard_pre || { say "$cell: memory guard refused"; return 75; }

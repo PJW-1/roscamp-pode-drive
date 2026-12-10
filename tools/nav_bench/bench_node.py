@@ -10,7 +10,7 @@ import rclpy
 from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
 from nav2_msgs.action import NavigateToPose
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import OccupancyGrid, Odometry
 from nav_msgs.msg import Path as NavPath
 from rclpy.action import ActionClient
 from rclpy.node import Node
@@ -105,6 +105,11 @@ class Bench(Node):
         for ctl in cfg["controllers"]:
             self.create_subscription(Float32, f"/{ns}/{ctl}/compute_ms",
                                      lambda m, c=ctl: self._on_compute(c, m), 50)
+        # cart_seen_wait_s(장면 파일, 없으면 끔): 정적 장애물이 전역 costmap에 보일 때까지 goal을 늦춘다(최대 그 sim 초)
+        self.gcm = None
+        if cfg.get("cart_seen_wait_s"):
+            self.statics = mt.arena_rects()
+            self.create_subscription(OccupancyGrid, f"/{ns}/global_costmap/costmap", self._on_gcm, latched)
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
@@ -192,6 +197,27 @@ class Bench(Node):
             valid = [r for r in msg.ranges if msg.range_min <= r <= msg.range_max]
             self.rec["scan_min"].append([self.now(), min(valid) if valid else None])
 
+    def _on_gcm(self, msg):
+        info = msg.info
+        self.gcm = (self.now(), (info.resolution, info.origin.position.x, info.origin.position.y,
+                                 info.width, info.height, msg.data))
+
+    def wait_seen(self):
+        """cart_seen_wait_s가 있으면 놓은 뒤 받은 전역 costmap에 정적 장애물이 모두 보일 때까지 기다린다.
+        (기다린 sim 초, 모두 보였는지). 설정이 없으면 (None, None)."""
+        limit = self.cfg.get("cart_seen_wait_s")
+        statics = [m for m in self.active if m.speed == 0.0]
+        if not limit or not statics:
+            return None, None
+        t0 = self.now()
+        shapes = [mv.mover_shape(m, mv.pose_at(m, 0.0)) for m in statics]
+        while rclpy.ok() and self.now() - t0 < limit:
+            if self.gcm is not None and self.gcm[0] >= t0 and all(
+                    mv.seen_in_grid(s, self.gcm[1], self.statics) for s in shapes):
+                return self.now() - t0, True
+            rclpy.spin_once(self, timeout_sec=0.05)
+        return self.now() - t0, False
+
     def wait(self, sim_s):
         end = self.now() + sim_s
         while rclpy.ok() and self.now() < end:
@@ -249,6 +275,7 @@ class Bench(Node):
         start_ok = chained or not self.start_off(start)
         self.place(True)
         self.wait(0.5)
+        seen_s, seen = self.wait_seen()
         self.rec = self.new_rec()
         cpu0, wall0, clock0 = cpu_seconds(self.ctl_pid), time.monotonic(), time.time()
         status, t0, t1 = self.go(goal, cfg["leg_timeout_s"])
@@ -274,7 +301,7 @@ class Bench(Node):
                     "movers_names": [m.name for m in self.active],
                     "cpu_s": None if cpu0 is None or cpu1 is None else cpu1 - cpu0,
                     "wall_s": wall1 - wall0, "wall_t0": clock0, "wall_t1": clock1,
-                    "ctl_pid": self.ctl_pid})
+                    "ctl_pid": self.ctl_pid, "cart_seen_s": seen_s, "cart_seen": seen})
         tag = f"{self.scenario}_{leg['name']}" if leg["name"] else self.scenario
         name = f"{tag}_{controller}_{repeat}.json"
         (self.out / name).write_text(json.dumps(rec), encoding="utf-8")

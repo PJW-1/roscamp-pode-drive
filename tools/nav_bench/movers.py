@@ -166,6 +166,27 @@ def rect(x0, y0, x1, y1):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
+def seen_in_grid(shape, grid, statics=(), clear_m=0.03, min_value=100, pad=1) -> bool:
+    """grid(OccupancyGrid 꼴: res, ox, oy, width, height, data, 틀 회전 없음)에서 shape의 둘레 상자를 pad칸 넓힌 범위에
+    min_value 이상인 칸이 하나라도 있으면 참. 라이다는 보이는 면만 칠하므로 상자 안 전체가 아니라 하나만 본다.
+    카트가 진열대에 붙어 있어 지도의 진열대 칸을 카트로 잘못 보지 않게, 칸 중심이 statics(축 나란한 다각형) 어느 것과도
+    clear_m 안이면 세지 않는다."""
+    res, ox, oy, w, h, data = grid
+    boxes = [(min(p[0] for p in s), min(p[1] for p in s), max(p[0] for p in s), max(p[1] for p in s)) for s in statics]
+    xs, ys = [p[0] for p in shape], [p[1] for p in shape]
+    i0, i1 = max(0, math.floor((min(xs) - ox) / res) - pad), min(w - 1, math.floor((max(xs) - ox) / res) + pad)
+    j0, j1 = max(0, math.floor((min(ys) - oy) / res) - pad), min(h - 1, math.floor((max(ys) - oy) / res) + pad)
+    for j in range(j0, j1 + 1):
+        for i in range(i0, i1 + 1):
+            if data[j * w + i] < min_value:
+                continue
+            x, y = ox + (i + 0.5) * res, oy + (j + 0.5) * res
+            if all(math.hypot(max(x0 - x, 0.0, x - x1), max(y0 - y, 0.0, y - y1)) > clear_m
+                   for x0, y0, x1, y1 in boxes):
+                return True
+    return False
+
+
 def mover_shape(mover: Mover, pose):
     x, y, yaw = pose
     if mover.shape == "box":
