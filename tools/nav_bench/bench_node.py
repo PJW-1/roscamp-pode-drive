@@ -1,4 +1,6 @@
 import argparse
+import array
+import base64
 import json
 import math
 import os
@@ -8,9 +10,9 @@ from pathlib import Path
 
 import rclpy
 from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
+from geometry_msgs.msg import PolygonStamped, PoseWithCovarianceStamped, Twist
 from nav2_msgs.action import NavigateToPose
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import OccupancyGrid, Odometry
 from nav_msgs.msg import Path as NavPath
 from rcl_interfaces.msg import Log
 from rclpy.action import ActionClient
@@ -95,6 +97,8 @@ class Bench(Node):
         self.record_kept = bool(cfg.get("record_kept", False))
         self.static_always = bool(cfg.get("static_always", False))
         self.keep_logger = f"{ns}.plan_keep"
+        # 장면 선택(기본 끔): costmap 칸 값과 그때의 몸 다각형(같은 프레임). {"costmap": 토픽, "footprint": 토픽}
+        self.record_costmap = dict(cfg.get("record_costmap") or {})
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.select_pub = self.create_publisher(String, f"/{ns}/controller_selector", latched)
@@ -108,6 +112,11 @@ class Bench(Node):
         if self.record_kept:
             self.create_subscription(NavPath, f"/{ns}/plan_kept", self._on_kept, 10)
             self.create_subscription(Log, "/rosout", self._on_rosout, 100)
+        if self.record_costmap:
+            self.create_subscription(OccupancyGrid, f"/{ns}/{self.record_costmap['costmap']}",
+                                     self._on_costmap, latched)
+            self.create_subscription(PolygonStamped, f"/{ns}/{self.record_costmap['footprint']}",
+                                     self._on_footprint, 10)
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
@@ -189,8 +198,23 @@ class Bench(Node):
 
     def _on_rosout(self, msg):
         # 길 유지 노드의 판단 줄("kept the route" · "changed the route")만 남긴다
-        if self.rec is not None and msg.name == self.keep_logger:
+        if (self.rec is not None and msg.name == self.keep_logger
+                and msg.msg.startswith(("kept the route", "changed the route"))):
             self.rec["keep_log"].append([self.now(), msg.msg])
+
+    def _on_costmap(self, msg):
+        # [시각, 프레임, 원점 x, y, 칸 m, 가로, 세로, 칸 값(int8, base64)]. 값 100 = 치명, -1 = 모름
+        if self.rec is not None:
+            info = msg.info
+            data = base64.b64encode(array.array("b", msg.data).tobytes()).decode()
+            self.rec["costmaps"].append([self.now(), msg.header.frame_id, info.origin.position.x,
+                                         info.origin.position.y, info.resolution, info.width,
+                                         info.height, data])
+
+    def _on_footprint(self, msg):
+        if self.rec is not None:
+            pts = [[q.x, q.y] for q in msg.polygon.points]
+            self.rec["footprints"].append([self.now(), msg.header.frame_id, pts])
 
     def _on_scan(self, msg):
         if self.rec is not None:
@@ -278,6 +302,8 @@ class Bench(Node):
         rec = {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": []}
         if self.record_kept:
             rec.update(kept_plans=[], keep_log=[])
+        if self.record_costmap:
+            rec.update(costmaps=[], footprints=[])
         return rec
 
     def pose(self):
