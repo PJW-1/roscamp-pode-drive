@@ -150,10 +150,11 @@ def first_within(points, centre, radius):
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
 class CleanPlan:
-    def __init__(self, site):
+    def __init__(self, site, edge_gap_m: float | None = None):
         from fleet_core import coverage
         self.cov = coverage
-        plan = coverage.make_plan(site)
+        gap = coverage.EDGE_GAP_M if edge_gap_m is None else edge_gap_m
+        plan = coverage.make_plan(site, coverage.Params(edge_gap_m=gap))
         self.params = plan.params
         self.grid = plan.grid
         # 출발점에서 닿는 빈칸만 쓴다(진열대 모서리 옆에 홀로 남은 칸은 뺀다)
@@ -274,7 +275,7 @@ class CleanPlan:
         return float((hit & self.free).sum() / self.free.sum())
 
 
-def clean_jobs(site, robots, cleaners) -> tuple[dict, CleanPlan | None]:
+def clean_jobs(site, robots, cleaners, edge_gap_m: float | None = None) -> tuple[dict, CleanPlan | None]:
     """역할 설정을 확인하고 청소 로봇마다 바퀴 기록을 만든다."""
     cleaners = list(dict.fromkeys(cleaners))
     unknown = [name for name in cleaners if name not in robots]
@@ -284,7 +285,7 @@ def clean_jobs(site, robots, cleaners) -> tuple[dict, CleanPlan | None]:
         return {}, None
     if len(cleaners) > 1:
         raise ValueError(f"one cleaner only, got {cleaners}")
-    plan = CleanPlan(site)
+    plan = CleanPlan(site, edge_gap_m)
     if plan.home not in site.parking:
         raise ValueError(f"the cleaner home {plan.home} is not a parking spot")
     return {name: CleanJob(plan.home) for name in cleaners}, plan

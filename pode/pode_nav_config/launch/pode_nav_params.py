@@ -135,11 +135,13 @@ def tree_with_goal_controller(text: str, controller: str) -> str:
 # FollowWall 고쳐 보기 후보(기본 끔, 시뮬 비교용): 이름 -> FollowWall 블록에 덮어쓸 값
 #   front: 앞 벽으로 진행 방향 오차를 재서 모퉁이 앞에서 경로를 옮긴다(플러그인 front_wall)
 #   corner: 품은 RPP의 lookahead 하한을 낮춘다. 굽은 곳에서 줄인 속도만큼 lookahead도 짧아진다
+#   gap4: 목표 틈 4 cm(실물 라이다가 0.085 m 안을 눌러 읽어서, 관제 clean_edge_gap_m 0.04와 함께 쓴다)
 # 값의 열쇠는 덮어쓸 자리: wall = FollowWall 블록, amcl = 그 로봇의 AMCL
 FOLLOW_WALL_OPTIONS = {
     "front": {"wall": {"front_wall": True}},
     "corner": {"wall": {"rpp": {"min_lookahead_dist": 0.05}}},
     "amcl": {"amcl": {"transform_tolerance": 0.3, "update_min_d": 0.05}},
+    "gap4": {"wall": {"target_gap": 0.04}},
 }
 
 

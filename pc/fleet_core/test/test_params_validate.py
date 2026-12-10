@@ -37,7 +37,8 @@ def test_the_shipped_file_loads():
 def test_the_only_intended_omission_is_zone_clear_m():
     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
     assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
-                                  "clean_wait_run_mode", "skip_cancel_before_move"})
+                                  "clean_wait_run_mode", "skip_cancel_before_move",
+                                  "clean_edge_gap_m"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 
@@ -61,6 +62,28 @@ def test_the_shipped_file_turns_the_edge_lap_off():
 
 def test_an_old_file_without_clean_edge_every_reads_as_off(tmp_path):
     assert load_params(write(tmp_path, without("clean_edge_every"))).clean_edge_every == 0
+
+
+# ---- clean_edge_gap_m: 가장자리 목표 틈은 기본 3 cm(main 그대로), 4 cm는 따로 준다 ----
+def test_the_shipped_file_keeps_the_3_cm_edge_gap():
+    assert SHIPPED["clean_edge_gap_m"] == 0.03
+    assert load_params().clean_edge_gap_m == 0.03
+    assert FIELDS["clean_edge_gap_m"].default == 0.03
+
+
+def test_an_old_file_without_clean_edge_gap_m_reads_as_3_cm(tmp_path):
+    assert load_params(write(tmp_path, without("clean_edge_gap_m"))).clean_edge_gap_m == 0.03
+
+
+@pytest.mark.parametrize("gap", [0.03, 0.04, 0.05])
+def test_an_edge_gap_from_3_to_5_cm_loads(tmp_path, gap):
+    assert load_params(write(tmp_path, {**SHIPPED, "clean_edge_gap_m": gap})).clean_edge_gap_m == gap
+
+
+@pytest.mark.parametrize("gap", [0.02, 0.029, 0.051, 0.1])
+def test_an_edge_gap_outside_3_to_5_cm_is_refused(tmp_path, gap):
+    with pytest.raises(ValueError, match="clean_edge_gap_m"):
+        load_params(write(tmp_path, {**SHIPPED, "clean_edge_gap_m": gap}))
 
 
 # ---- clean_max_laps: 기본 0(끝없이), 키 없는 옛 파일도 0 ----

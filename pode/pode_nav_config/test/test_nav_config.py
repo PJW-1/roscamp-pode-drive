@@ -930,6 +930,20 @@ def test_the_amcl_option_only_changes_two_values_of_the_cleaner_s_amcl():
     assert after == before
 
 
+def test_the_gap4_option_only_moves_the_target_gap_to_4_cm():
+    before, after = _wall(""), _wall("gap4")
+    assert before["FollowWall"]["target_gap"] == 0.03
+    assert after == {**before, "FollowWall": {**before["FollowWall"], "target_gap": 0.04}}
+    # 보정 상한 2 cm는 그대로(목표 틈 - 1 cm 상한 안)
+    assert after["FollowWall"]["max_correction"] == 0.02
+
+
+def test_the_gap4_and_amcl_options_stack():
+    after = owners.with_follow_wall_options(_cleaner(), "amcl gap4")
+    assert after["controller_server"]["ros__parameters"]["FollowWall"]["target_gap"] == 0.04
+    assert after["amcl"]["ros__parameters"]["update_min_d"] == 0.05
+
+
 @pytest.mark.parametrize("bad", ["fornt", "front,corner", "true"])
 def test_an_unknown_follow_wall_option_is_refused(bad):
     with pytest.raises(ValueError, match="follow_wall_options"):

@@ -1499,6 +1499,42 @@ def test_no_motion_start_refuses_cleaner_amcl(tmp_path):
     assert "NO_MOTION" in run.stdout + run.stderr
 
 
+# ---- 청소 로봇 목표 틈 4 cm 후보(CLEANER_GAP4=1, 12-10 계획): 그 판의 청소 로봇에만 ----
+@pytest.mark.parametrize("extra, want", [({"CLEANER": "1", "CLEANER_GAP4": "0"}, []),
+                                         ({"CLEANER": "1", "CLEANER_GAP4": "1"},
+                                          ["follow_wall_options:=gap4"]),
+                                         ({"CLEANER": "1", "CLEANER_AMCL": "1", "CLEANER_GAP4": "1"},
+                                          ["follow_wall_options:=amcl gap4"]),
+                                         ({"CLEANER": "1", "CLEANER_AMCL": "1", "CLEANER_GAP4": ""},
+                                          ["follow_wall_options:=amcl"])])
+def test_start_cleaner_gap4(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("follow_wall_options:=")] == want
+    assert "follow_wall:=true" in args
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1"])
+def test_start_refuses_bad_cleaner_gap4(tmp_path, value):
+    run, args = _start_args(tmp_path, {"CLEANER": "1", "CLEANER_GAP4": value})
+    assert run.returncode == 2 and "bad CLEANER_GAP4" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("cleaner", [None, "0"])
+def test_start_refuses_cleaner_gap4_on_a_transport_robot(tmp_path, cleaner):
+    extra = {"CLEANER_GAP4": "1", **({"CLEANER": cleaner} if cleaner is not None else {})}
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and "CLEANER_GAP4=1" in run.stdout and "CLEANER=1" in run.stdout
+    assert args is None and "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_cleaner_gap4(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", CLEANER_GAP4="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION" in run.stdout + run.stderr
+
+
 def test_launch_declares_follow_wall_options_default_empty_and_passes_it_to_nav2():
     import importlib.util
     _need_launch()

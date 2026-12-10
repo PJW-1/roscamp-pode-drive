@@ -18,6 +18,25 @@ def _world(starts=None):
     return World(starts, params=replace(load_params(), clean_edge_every=1))
 
 
+def test_the_fleet_edge_gap_moves_the_edge_legs_off_the_wall():
+    """clean_edge_gap_m을 주면 가장자리 다리가 그 틈으로 짜이고 줄은 그대로다."""
+    base = _world().t._clean_plan
+    gap4 = World(params=replace(load_params(), clean_edge_every=1, clean_edge_gap_m=0.04)).t._clean_plan
+    assert base.params.edge_gap_m == 0.03 and gap4.params.edge_gap_m == 0.04
+    assert gap4.lines == base.lines
+    assert len(gap4.edges) == len(base.edges) == 4
+    box = gap4.grid.box
+
+    def nearest_wall(edges):
+        return min(min(p[0] - box[0], box[2] - p[0], p[1] - box[1], box[3] - p[1])
+                   for leg in edges for p in leg)
+
+    # 벽 선 위 점은 몸 중심이 벽에서 몸 반폭 + 틈
+    half = gap4.cov.body_half_width()
+    assert math.isclose(nearest_wall(base.edges), half + 0.03, abs_tol=1e-3)
+    assert math.isclose(nearest_wall(gap4.edges), half + 0.04, abs_tol=1e-3)
+
+
 def _lines_done(w):
     """나가기를 끝내고 줄을 모두 쓴 것으로 둔다. 다음 tick에 가장자리로 간다."""
     w.step()
