@@ -47,7 +47,10 @@ BLOCKS=${BLOCKS:-3}
 DRY_TEMP=${DRY_TEMP:-50.0}
 SPEED=${SPEED:-0.12}
 TEMP_POLL_S=${TEMP_POLL_S:-30}
-TEMP_MAX=70.0
+# 시작 · 칸 사이 온도 문턱. Pi 4가 스스로 늦추는 80 °C는 넘기지 않는다
+TEMP_MAX=${TEMP_MAX-70.0}
+[[ $TEMP_MAX =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v m="$TEMP_MAX" 'BEGIN { exit !(m <= 80) }' \
+  || { echo "bad TEMP_MAX: '$TEMP_MAX' (숫자, 80 이하)"; exit 2; }
 LEG_TIMEOUT_S=120
 here=$(dirname "$(readlink -f "$0")")
 plan=$(dirname "$here")

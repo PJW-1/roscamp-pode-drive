@@ -767,3 +767,19 @@ def test_bad_order_exits_2():
     r = subprocess.run(["bash", str(SCRIPT)], env={**os.environ, "DRY": "1", "MPPI_A3": "f", "ORDER": "zz"},
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 2 and "bad ORDER" in r.stdout
+
+
+# ---- TEMP_MAX(사용자 결정 12-10 20시: 78 °C까지 올림, 80 °C 넘게는 안 됨) ----
+def test_temp_max_can_be_raised_to_78():
+    run, _ = _dry(DRY_TEMP="75.0", TEMP_MAX="78")
+    assert run.returncode == 0, run.stdout + run.stderr
+    run, _ = _dry(DRY_TEMP="78.1", TEMP_MAX="78")
+    assert run.returncode == 2
+    run, _ = _dry(DRY_TEMP="70.1")
+    assert run.returncode == 2  # 기본은 70 °C 그대로
+
+
+def test_bad_temp_max_is_refused():
+    for v in ("x", "80.5", "90", ""):
+        run, _ = _dry(TEMP_MAX=v)
+        assert run.returncode == 2 and "bad TEMP_MAX" in run.stdout, v
