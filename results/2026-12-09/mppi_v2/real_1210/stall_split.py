@@ -96,10 +96,16 @@ def trig_after(ta: float, starts: list) -> bool:
     return u < len(starts) and starts[u] - ta <= NEW_PATH_S + 1e-9
 
 
-def prev_piece(th: float, spans: list):
-    """넘김 th 바로 앞에서 끝난 조각(cell_summary.find_handoffs가 쓰는 v == 0, w != 0 조각)."""
-    cand = [s for s in spans if s[1] < th]
-    return cand[-1] if cand else None
+def handoff_pieces(cmd: list) -> list[tuple[float, tuple[int, int]]]:
+    """cs.find_handoffs와 같은 규칙으로 (넘김 시각, 그 넘김을 만든 회전 조각 (i, j)). 짝은 인덱스로 정한다."""
+    ps = cs.rot_pieces(cmd)
+    out = []
+    for p, (i, j) in enumerate(ps):
+        k = next((q for q in range(j + 1, len(cmd)) if cmd[q][1] != 0.0), None)
+        if k is None or (p + 1 < len(ps) and ps[p + 1][0] < k):
+            continue
+        out.append((cmd[k][0], (i, j)))
+    return out
 
 
 def rot_class(t: float, goal_d: float, arrivals: list, first_t: float) -> tuple[str, float | None]:
@@ -231,6 +237,7 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) ->
     cpu_t0 = None if rec_t is None else rec_t + CPU_LAG_S
     cpu = read_cpu(root / "robot" / f"cpu_{tag}.csv")
     hand = cs.find_handoffs(cmd)
+    hand_p = handoff_pieces(cmd)
     cmd_t = [c[0] for c in cmd]
     t_last = min(cmd[-1][0], P.ot[-1])
     legs = []
@@ -324,22 +331,17 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) ->
         lo["overshoot"] = cs.leg_overshoots(hand, t0, t1, t_last, kept, P, cmd_t, cover)
         # 넘김마다 지나침과 그 앞 회전 조각의 분류
         byc = []
-        any_rot = leg_pieces(cmd, lambda k: cs.is_rot(cmd[k][1], cmd[k][2]), t0, t1)
-        any_spans = [(cmd[i][0], cmd[j][0]) for i, j in any_rot]
-        for th in hand:
+        for th, (i, j) in hand_p:
             v = cs.leg_overshoots([th], t0, t1, t_last, kept, P, cmd_t, cover)
             if not v:
                 continue
-            pp = prev_piece(th, any_spans)
-            if pp is None:
-                cls = "모름"
+            if cmd[i][0] < t0:
+                cls = "구간 앞 회전"
+            elif not any(lab[k] == "rot" for k in range(i, j + 1)):
+                cls = "MPPI v = 0 회전"
             else:
-                i0 = any_rot[any_spans.index(pp)][0]
-                if not any(lab[k] == "rot" for k in range(i0, any_rot[any_spans.index(pp)][1] + 1)):
-                    cls = "MPPI v = 0 회전"
-                else:
-                    ps = P.map_pose(pp[0])
-                    cls = rot_class(pp[0], math.hypot(goal[0] - ps[0], goal[1] - ps[1]), arr, first)[0]
+                ps = P.map_pose(cmd[i][0])
+                cls = rot_class(cmd[i][0], math.hypot(goal[0] - ps[0], goal[1] - ps[1]), arr, first)[0]
             byc.append({"t": th - t0, "cls": cls, "ov": v[0], **probe(th, kept, kt, P)})
         lo["overshoot_by"] = byc
         lo["turn_s"] = cs.turn_s([cmd[i] for i in idx], t0, t1)

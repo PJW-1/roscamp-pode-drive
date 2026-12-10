@@ -67,7 +67,14 @@ def test_trig_after_counts_start_at_same_time():
     assert not ss.trig_after(2.0, [1.9])
 
 
-def test_prev_piece_takes_the_rotation_right_before_handoff():
-    spans = [(1.0, 1.2), (3.0, 3.1), (4.0, 4.1)]
-    assert ss.prev_piece(3.2, spans) == (3.0, 3.1)
-    assert ss.prev_piece(0.9, spans) is None
+def test_handoff_pieces_match_find_handoffs_and_pair_by_index():
+    import cell_summary_f285bdd0 as cs
+    # 회전 조각 뒤 같은 시각의 전진 명령, 시작 · 끝 시각이 같은 두 조각, 다음 조각이 먼저 오는 경우
+    cmd = [(0.0, 0.0, 0.5), (0.05, 0.0, 0.5), (0.05, 0.1, 0.0),
+           (1.0, 0.0, 0.4), (1.0, 0.0, 0.0), (1.0, 0.0, 0.4), (1.1, 0.1, 0.0),
+           (2.0, 0.0, 0.3), (2.05, 0.0, 0.0), (2.1, 0.0, 0.3), (2.2, 0.1, 0.0)]
+    hp = ss.handoff_pieces(cmd)
+    assert [t for t, _ in hp] == cs.find_handoffs(cmd)
+    assert hp[0] == (0.05, (0, 1))
+    assert hp[1] == (1.1, (5, 5))  # 시각이 같은 앞 조각 (3, 3)이 아니라 바로 앞 조각
+    assert hp[-1] == (2.2, (9, 9))
