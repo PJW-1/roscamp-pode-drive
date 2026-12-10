@@ -39,7 +39,7 @@
   - 네 칸을 한 번에 돌면, NavFn 칸 뒤에 RPP로 P-1로 돌아가(세지 않음) 스택을 내리고 Lattice로 다시 띄운다.
   - controller는 로봇이 멈춘 동안 `/pode2/controller_selector`로 고른다.
   - 칸마다 첫 구간 전에, 실제로 들어간 controller · 계획기 플러그인 · padding · 조각 파일을 파라미터로 읽어 확인한다. 하나라도 다르면 멈춘다(`runs/params_<TAG>.csv`).
-  - 스크립트는 `scripts/run_a3.sh`(`MPPI_A3=f|e`, `CELLS=navfn|lattice|all`, DRY 시험 `scripts/test_run_a3.py`)다.
+  - 스크립트는 `scripts/run_a3.sh`(`MPPI_A3=f|e`, `CELLS=navfn|lattice|all` 또는 칸 하나, DRY 시험 `scripts/test_run_a3.py`)다. 조건을 채우지 못한 칸은 돌지 않는다.
 
 ## 판정 (판정 칸마다)
 

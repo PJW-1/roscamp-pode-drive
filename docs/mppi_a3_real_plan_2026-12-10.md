@@ -90,8 +90,8 @@
 
 ## 6. 판 · 기록
 
-- **스크립트:** `results/2026-12-10/mppi_a3_real/scripts/run_a3.sh`. `DRY=1`이면 명령만 찍는다. 시험은 `test_run_a3.py`(40개)다.
-  - **입력:** `MPPI_A3=f|e`(필수), `CELLS=navfn`(기본) `|lattice|all`. TAG 기본값은 `1210_<CELLS>_a3<V>`다.
+- **스크립트:** `results/2026-12-10/mppi_a3_real/scripts/run_a3.sh`. `DRY=1`이면 명령만 찍는다. 시험은 `test_run_a3.py`(41개)다.
+  - **입력:** `MPPI_A3=f|e`(필수), `CELLS=navfn`(기본) `|lattice|all` 또는 칸 하나(`rpp_navfn` · `mppi_navfn` · `rpp_lattice` · `mppi_lattice`). 조건을 채운 칸만 돌 때 칸 하나를 준다. TAG 기본값은 `1210_<CELLS>_a3<V>`다.
   - **순서:** 온도 확인(70 °C 넘으면 끝 코드 2) → bag(`BAG_MPPI_A3=<V> BAG_IMU=1`) → CPU 기록 → 계획기마다 launch.
   - **launch마다:** IDLE까지 기다린다. 칸마다 온도를 보고 70 °C를 넘으면 식을 때까지 기다린다. 그다음 파라미터를 확인하고 구간을 돈다.
   - **정리:** RPP로 되돌림 → Nav2 PAUSE → `stop.sh` → CPU 기록 끔 → bag 끔 → 가져오기.
