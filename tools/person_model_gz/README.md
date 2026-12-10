@@ -56,3 +56,29 @@ python3 tools/person_model_gz/person_judge.py results/<날>/person_model_gz # �
 목표 도착 = MoveTo 성공 + 참 자세가 목표 0.10 m 안. 접촉 = 발자국과 물체 외곽 0.005 m 이하(nav_bench `collision_m`).
 G0(판정할 수 없음): 필드 빠짐, `truth` · `cmd` · `states` · `footprint` 빔, nav_goal 다리에 Nav2 길 없음, `start_ok` 거짓,
 시작 AMCL 오차 없음이나 0.03 m 넘음, Gazebo 장면 사건 실패(`scene_errors`). `--only`로 돈 때만 판정이 `--partial`(빠진 칸을 실패로 세지 않음).
+
+## 집 PC에서 이어 돌리기 (12-10 밤이 학원 PC 이번 주 마지막, 금요일 · 주말 판은 집 PC)
+
+- **브랜치**: 판은 `exp/person-model-gz-2026-12-10`에서 돈다. 사람 모형 브랜치 `feat/person-model-behavior-2026-12-10`에
+  `origin/exp/mppi-v2-2026-12-09`(MPPI 칸의 `pode_delay_comp` · `cmd_response` 등)를 합친 Gazebo 전용 브랜치다. 배포에 쓰지 않는다
+  (`tools/real_pode`의 `MPPI_G` · `MPPI_VISUALIZE`가 빠져 있음). 사람 모형 쪽을 고치면 사람 모형 브랜치에 커밋하고 실행 브랜치에 합친다.
+- **판 전 기준 커밋**: 판정 기준 문서 `docs/person_model_gz_criteria_2026-12-10.md`와 판정 코드
+  (`person_judge.py` · `person_cells.py`)는 `2f7704bb`(판 전 정리 표 · 중간 종료 고침). 판정 코드는 첫 Gazebo 결과(12-10 19:15) 뒤로 확인 판 관문 함수와 보고 고침만 더해졌다.
+  이 둘이 바뀌면 판 전 기준이 아니므로, 바꿔야 하면 판을 멈추고 사용자에게 묻는다.
+- **준비**:
+  ```bash
+  cd <roscamp-pode-drive 저장소> && git fetch origin
+  git worktree add ~/ros2camp/wt/person-model-gz origin/exp/person-model-gz-2026-12-10   # 이미 있으면 그 worktree에서 git pull
+  ```
+  ROS 2 Jazzy · Gazebo Harmonic, 있으면 `~/pinky_deps_ws/install/setup.bash`를 go.sh가 읽는다.
+- **한 번에(권장)**: `bash tools/person_model_gz/go.sh <CTL 폴더>` (CTL은 저장소 밖, 예 `~/ros2camp/person_model_gz_run/<날짜>`).
+  두 잠금 `~/ros2camp/.heavy_run.lock` · `~/ros2camp/academy_1207_pm/gz.lock`을 flock으로 잡는다(폴더가 있어야 하며 파일은 없으면 생김)
+  → 빌드(`BUILD`, 기본 `~/gg_build/person-model-gz`) → 순수 시험 → 헤드리스(도메인 `HEADLESS_DOMAIN` 143)
+  → `<CTL>/GO` 기다림(Codex 검토를 확인한 뒤 만든다. 멈추려면 `<CTL>/NO_GO`) → 확인 판(`p_leave_rpp` · `v_cut_rpp` 2판씩,
+  G0가 0이어야 다음으로, 아니면 끝 코드 10) → 26칸 판(도메인 `GZ_DOMAIN` 97, 96~99만) → 잠금을 놓는다.
+  결과는 실행 worktree의 `results/<날짜>/person_model_gz/`(칸 폴더 · `run.log` · `verdict.json`), 사슬 기록은 `<CTL>/go.log`.
+- **칸만 따로**: 빌드한 install을 source한 뒤 위 "실행"의 `run_person_gz.sh --domain 97 --out <폴더> --only <칸>...`.
+  같은 `--out`에서 다시 돌리면 끝난 칸은 건너뛰고, 끝나지 못한 칸 폴더는 `aborted_<칸>_<시각>/`로 옮긴 뒤 처음부터 돈다
+  (앞 시도의 판도 같은 실패 두 번에 센다). "같은 실패 두 번"으로 멈춘 폴더에는 다시 돌리지 않는다(판정 보고만 다시 남기고 끝 코드 6).
+- **규칙**: 같은 기준이 한 칸에서 두 판 실패하면 판 전체를 멈추고 보고한다(끝 코드 6). main 병합 · 배포는 하지 않는다.
+- **남은 칸**: 판이 끝난 뒤 적는다.

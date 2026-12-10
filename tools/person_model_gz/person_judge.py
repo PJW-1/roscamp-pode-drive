@@ -458,15 +458,18 @@ def early_stop(verdicts, discards: int, discarded_verdicts=(), prior=()) -> str:
 
 
 def prior_records(root: Path, cell_id: str) -> list[dict]:
-    """끝나지 못해 다시 도는 칸의 앞 시도(ROOT/aborted_<칸>_<시각>/)에서 버리지 않은 판의 기록."""
+    """끝나지 못해 다시 도는 칸의 앞 시도(ROOT/aborted_<칸>_<시각>/)의 모든 판 기록(버린 판 포함)."""
     out = []
     for d in sorted(Path(root).glob(f"aborted_{cell_id}_*")):
-        out += [r for r in load_cell(d) if not discarded(r)]
+        out += load_cell(d)
     return out
 
 
-def prior_verdicts(root: Path, cell_id: str, base_mean=None) -> list[dict]:
-    return [judge_trial(r, base_mean) for r in prior_records(root, cell_id)]
+def prior_split(recs, base_mean=None) -> tuple[list[dict], list[dict]]:
+    """앞 시도 기록을 (버리지 않은 판의 판정, RTF로 버린 판의 판정)으로 나눈다.
+    버린 판도 접촉 · 버린 판 수 한도에는 센다."""
+    return ([judge_trial(r, base_mean) for r in recs if not discarded(r)],
+            [judge_trial(r, base_mean) for r in recs if discarded(r)])
 
 
 def record_early_stop(out_dir: Path, why: str) -> int:
@@ -481,7 +484,10 @@ def record_early_stop(out_dir: Path, why: str) -> int:
 def load_cell(folder: Path) -> list[dict]:
     recs = []
     for f in sorted(folder.glob("trial_*.json"), key=lambda p: int(p.stem.split("_")[1])):
-        rec = json.loads(f.read_text(encoding="utf-8"))
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:  # 쓰다 끊긴 기록: 판정할 수 없는 판(G0)
+            rec = {"unreadable": f"{type(error).__name__}: {error}"}
         rec["_file"] = str(f)
         recs.append(rec)
     return recs
@@ -493,18 +499,19 @@ def base_mean_of(recs) -> float | None:
 
 
 def judge_cell(cell_id: str, recs: list[dict], base_mean=None, prior_recs=()) -> dict:
-    """prior_recs는 같은 칸의 앞 시도(aborted_*)에서 버리지 않은 판의 기록.
+    """prior_recs는 같은 칸의 앞 시도(aborted_*) 기록(버린 판 포함).
     조기 종료 판단과 prior 목록에만 쓰고, 통과 판정(fails · pass)은 이번 시도만 본다."""
     cell = cl.cell_by_id(cell_id)
-    prior = [judge_trial(r, base_mean) for r in prior_recs]
+    prior, prior_dropped = prior_split(prior_recs, base_mean)
     kept = [r for r in recs if not discarded(r)]
     trials = [judge_trial(r, base_mean) for r in kept]
     dropped = [judge_trial(r, base_mean) for r in recs if discarded(r)]
     out = {"cell": cell_id, "planned": cell.trials, "judged": len(trials),
            "discarded": len(recs) - len(kept), "criteria": {}, "trials": [],
-           "early_stop": early_stop(trials, len(recs) - len(kept), dropped, prior),
-           "prior": [{"file": r.get("_file"), "verdict": v}
-                     for r, v in zip(prior_recs, prior, strict=True)]}
+           "early_stop": early_stop(trials, len(recs) - len(kept) + len(prior_dropped),
+                                    dropped + prior_dropped, prior),
+           "prior": [{"file": r.get("_file"), "discarded": discarded(r),
+                      "verdict": judge_trial(r, base_mean)} for r in prior_recs]}
     for r, v in zip(kept, trials, strict=True):
         out["trials"].append({"file": r.get("_file"), "verdict": v})
     unjudged = sum(1 for v in trials if failed(v) == ["G0"])
@@ -560,7 +567,7 @@ def judge_root(root: Path) -> dict:
         prior = prior_records(root, c.id)
         if c.id in found or prior:
             cells[c.id] = judge_cell(c.id, found.get(c.id, []), bases[c.ctl], prior)
-    missing_cells = [c.id for c in cl.cells() if c.id not in cells]
+    missing_cells = [c.id for c in cl.cells() if c.id not in found]  # 이번 시도 기록이 없는 칸
     return {"base_mean_s": bases, "cells": cells, "missing": missing_cells}
 
 
