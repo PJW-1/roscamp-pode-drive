@@ -521,7 +521,8 @@ def test_by_default_every_mover_is_parked_between_legs_and_no_keep_record_is_mad
     b, _ = _bench()
     b.place(False)
     assert b.poses["cart"] == (5.0, 5.0, 0.0) and b.poses["walker"] == (5.5, 5.0, 0.0)
-    assert set(b.new_rec()) == {"truth", "cmd", "scan_min", "movers", "plans"}
+    # kept · compute는 늘 기록한다(MPPI shim 지표). 길 유지 판단 줄과 kept_plans는 record_kept일 때만
+    assert set(b.new_rec()) == {"truth", "cmd", "scan_min", "movers", "plans", "kept", "compute"}
 
 
 def test_static_always_keeps_only_standing_movers_in_place_between_legs():
@@ -545,6 +546,16 @@ def test_record_kept_keeps_only_the_plan_keep_lines_and_the_kept_plans():
     b._on_kept(ns(poses=[]))
     assert b.rec["keep_log"] == [[12.5, "kept the route: new plan 0.62 m by another way, kept 0.39 m"]]
     assert b.rec["kept_plans"] == [[12.5, [[0.1, 0.2], [0.1, 0.2]]]]
+    assert b.rec["kept"] == b.rec["kept_plans"]
+
+
+def test_kept_is_recorded_without_record_kept_but_kept_plans_is_not():
+    b, ns = _bench()
+    b.rec = b.new_rec()
+    pose = ns(pose=ns(position=ns(x=0.1, y=0.2)))
+    b._on_kept(ns(poses=[pose]))
+    assert b.rec["kept"] == [[12.5, [[0.1, 0.2]]]]
+    assert "kept_plans" not in b.rec
 
 
 def test_record_costmap_keeps_cell_values_and_the_footprint_in_their_frame():
