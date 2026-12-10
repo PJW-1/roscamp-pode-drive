@@ -8,6 +8,10 @@
 #   V2_ROOT     원자료 폴더(~/gz_runs/mppi_v2_2026-12-09). 칸은 $V2_ROOT/sim/<칸>
 #   V2_DOMAIN   ROS 도메인(88)
 #   YIELD_GAP_S 남의 gz sim이 끝난 뒤 비어 있어야 하는 초(300), REST_S 칸 뒤 쉬는 초(120)
+#   PRIORITY    1이면 우선 모드(기준 11.4절): 지금 잠금을 쥔 일이 끝나기를 기다려(flock) 두 잠금을 잡고,
+#               사슬이 끝날 때까지 놓지 않는다. 300 s 빈 시간 · load 기다림 · 칸 사이 쉼은 건너뛴다(0)
+#   HOLD_FILE   우선 모드에서 "chain done" 뒤 이 파일이 생길 때까지 잠금을 쥐고 기다린다(없으면 바로 놓음)
+#   HOLD_MAX_S  HOLD_FILE을 기다리는 최대 초(1800, 넘으면 놓음)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
@@ -20,6 +24,10 @@ V2_DOMAIN=${V2_DOMAIN:-88}
 YIELD_GAP_S=${YIELD_GAP_S:-300}
 LOAD_MAX=${LOAD_MAX:-8}  # 1분 평균 load가 이보다 크면 기다림(남의 CPU 일이 실시간 비를 깎음)
 REST_S=${REST_S:-120}
+PRIORITY=${PRIORITY:-0}
+HOLD_FILE=${HOLD_FILE:-}
+HOLD_MAX_S=${HOLD_MAX_S:-1800}
+HELD=
 LOCK_A=$HOME/ros2camp/.heavy_run.lock
 LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
 RESP=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072
@@ -49,7 +57,20 @@ foreign() {  # 이 사슬 밖의 Gazebo 서버(명령줄이 gz sim · 경로/gz 
     echo "$p"
   done
 }
-release() { flock -u 8 2>/dev/null; flock -u 9 2>/dev/null; exec 8>&- 9>&-; }
+release() { flock -u 8 2>/dev/null; flock -u 9 2>/dev/null; exec 8>&- 9>&-; HELD=; }
+take_turn_priority() {  # 우선 모드: 잠금 둘을 기다려 잡고(남의 일은 끊지 않음), 남의 Gazebo가 끝나기를 기다림
+  local noted=0
+  [ -n "$HELD" ] && return 0
+  [ -e "$GZ_GUARD_DIR/STOP" ] && { say "STOP set: $(cat "$GZ_GUARD_DIR/STOP")"; return 75; }
+  say "priority: waiting for both locks (current holder finishes first)"
+  exec 8>>"$LOCK_A" 9>>"$LOCK_B"
+  flock 8 && flock 9 || { release; say "priority: flock failed"; return 75; }
+  while [ -n "$(foreign)" ]; do
+    [ $noted = 0 ] && say "priority: other gz sim still running ($(foreign | tr '\n' ' ')), waiting"
+    noted=1; sleep 15
+  done
+  HELD=1; say "priority: turn is mine (locks held until the chain ends)"
+}
 take_turn() {  # 남의 Gazebo가 없고 300 s 비었고 잠금 둘을 기다리지 않고 잡을 수 있을 때까지
   local last=0 noted=0 lnoted=0 now f load
   while :; do
@@ -171,7 +192,7 @@ for c in "${cells[@]}"; do
   tries=0
   while :; do
     { [ -e "$d/DONE" ] || [ -e "$d/EARLY_STOP" ]; } && { say "$cell already finished, skip"; continue 2; }
-    take_turn || exit 75
+    if [ "$PRIORITY" = 1 ]; then take_turn_priority || exit 75; else take_turn || exit 75; fi
     if [ -e "$d" ]; then mv "$d" "$V2_ROOT/aborted_${cell}_$(date +%H%M%S)"; say "$cell unfinished before: moved aside"; fi
     n=$(find "$V2_ROOT" -maxdepth 1 -name "aborted_${cell}_*" | wc -l)
     [ "$n" -ge 2 ] || [ "$tries" -ge 2 ] && { say "$cell did not finish twice: stop"; exit 1; }
@@ -180,11 +201,17 @@ for c in "${cells[@]}"; do
     [ $rc = 75 ] && exit 75
     [ $rc = 0 ] || [ $rc = 3 ] && break
     say "$cell did not finish (rc $rc), run again after a rest"
-    release; sleep "$REST_S"
+    [ "$PRIORITY" = 1 ] || release; sleep "$REST_S"
   done
-  release
+  [ "$PRIORITY" = 1 ] || release
   [ $rc = 3 ] && early=$((early + 1))
   [ $early -ge 2 ] && { say "early stop in two cells: stage stops"; exit 1; }
-  sleep "$REST_S"
+  [ "$PRIORITY" = 1 ] || sleep "$REST_S"
 done
 say "chain done"
+if [ "$PRIORITY" = 1 ] && [ -n "$HOLD_FILE" ] && [ -n "$HELD" ]; then  # 결과 표를 먼저 보고할 때까지 잠금을 쥠
+  say "priority: holding locks until $HOLD_FILE exists (max ${HOLD_MAX_S} s)"
+  t0=$(date +%s)
+  while [ ! -e "$HOLD_FILE" ] && [ $(( $(date +%s) - t0 )) -lt "$HOLD_MAX_S" ]; do sleep 10; done
+  say "priority: locks released"
+fi
