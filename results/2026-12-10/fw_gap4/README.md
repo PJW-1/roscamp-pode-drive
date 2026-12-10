@@ -69,9 +69,11 @@ mkdir -p ~/gg_build/fw-gap4-1210
 ```bash
 cd ~/ros2camp/wt/fw-gap4-1210
 mkdir -p ~/gz_runs
+export R=~/gz_runs/fw_gap4_corner_$(date +%m%d)   # 새 판은 새 폴더(12-10 판 폴더와 겹치지 않게)
 bash results/2026-12-10/fw_gap4/scripts/chain_gap4.sh 2>&1 | tee ~/gz_runs/chain_$(date +%m%d_%H%M).log
 ```
 
+- `R`을 내보내지 않으면 판 스크립트는 기본 폴더 `~/gz_runs/fw_gap4_1210`(12-10 판 폴더 이름)을 쓴다. 사슬은 `R`을 바꾸지 않고 판 스크립트에 그대로 넘긴다.
 - 순서는 `docs/시험_단계_안내.md`와 같다: 두 잠금 → 빌드 → 단위 시험(관제 · 시뮬 · nav 설정 · 판 도구, 도구 시험 제한 600 s) → 헤드리스 → Gazebo 판. 앞 단계를 못 채우면 그 자리에서 멈춘다.
 - 작업 트리가 깨끗해야 시작한다. 판이 도는 동안 작업 트리를 고치지 않는다.
 - 판 하나는 15분이 상한이다(12-10 판은 launch 191 s, 판 사이 간격까지 한 판에 약 4분).
