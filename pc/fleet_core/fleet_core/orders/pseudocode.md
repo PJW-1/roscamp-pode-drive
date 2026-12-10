@@ -8,13 +8,13 @@
 HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 다시 배정하지 않는다.
 - `ARM_FAULT` 보류: 주문이 로봇에 묶인 채로 운영자의 강제 출고나 치움을 기다린다.
 - `ROBOT_FAULT` 보류: 주문은 로봇에서 이미 떨어졌다(로봇에서 떨어진 보류 `_detached`). 관리자 버튼은 보고만 낸다(5장 "떨어진 보류의 버튼"). 주문판에서 그 id가 빠질 때까지 보류로 남는다.
-- 주문판에서 빠졌다가 같은 id로 다시 들어오면 보류 기록이 지워진 뒤라 새 주문처럼 배정될 수 있다.
+- 주문판에서 빠졌다가 같은 id로 다시 들어오면 보류 기록이 지워진 뒤라 새 주문처럼 배정될 수 있다. 되살린 보류 · 재배정 대기(`_revived`, 6장)는 예외로 주문판 정리에서 지우지 않는다.
 
 이 문서는 v2.4의 목표 동작이다. 1차는 주문판 처리, 작업대 호출 · 배정, 채우기, 출고 이동, 교환, 끝 상태 · 진행 보고, contract 1.0 팔 보고(일시 중지 · 재시작 · 작업대 막힘 · 늦은 결과 무시), ArmFault 보류(HELD), 서비스 정지를 구현한다.
 2026-12-02(PR-1)에 치움(`on_robot_removed`), 다시 투입(`on_robot_reinstated`), 강제 출고(`on_force_ship`, 팔 고장 보류만)를 더했다. 운반 건 명령(trip command)은 `contract.yaml` 0.9부터 `TripCommand`로 있고, 주문 쪽 입력 `on_trip_command`는 2026-12-08(C-04)에 더했다.
 아직 뼈대인 2차: 격리(`on_robot_isolated`), 늦은 결과의 수량 반영(ArmLate는 무시)(로드맵 #15, D-20). 5장의 해당 부분이다. 치움으로 생긴 Pode 장애(`ROBOT_FAULT`) 보류의 강제 출고는 2026-12-10(C-01 ② · C-02)에 더했다.
 - `on_force_ship`은 로봇에 묶인 보류(`ARM_FAULT`)와 로봇에서 떨어진 보류(`_detached`, 치움으로 생긴 `ROBOT_FAULT` 포함)를 받는다. 떨어진 보류에는 끝 보고만 낸다(2026-12-10, C-01 ② · C-02, 5장 "떨어진 보류의 버튼").
-- 2026-12-08(C-04)에 재배정 대기(`_parked`, H-6 · U-02), 운반 건 명령 `on_trip_command`(`force_partial` · `abort_trip`)를 더했다. 5장의 "재배정 대기"와 "운반 건 명령" 줄이다. 재배정 대기 주문은 끝나지 않아 central 주문판에 남지만 `_waiting_orders`에서 빠져 다시 배정되지 않고, 주문판에서 id가 빠지면 `on_order_board`가 지운다. 메모리에만 있어 fleet을 다시 켜면 사라진다.
+- 2026-12-08(C-04)에 재배정 대기(`_parked`, H-6 · U-02), 운반 건 명령 `on_trip_command`(`force_partial` · `abort_trip`)를 더했다. 5장의 "재배정 대기"와 "운반 건 명령" 줄이다. 재배정 대기 주문은 끝나지 않아 central 주문판에 남지만 `_waiting_orders`에서 빠져 다시 배정되지 않고, 주문판에서 id가 빠지면 `on_order_board`가 지운다(되살린 것은 빼고). fleet을 다시 켜면 브리지 목록(`on_recover`)으로 되살린다(2026-12-10, C-01 ②, 6장).
 
 ## 1. 바꾸면 안 되는 접점
 
@@ -194,7 +194,7 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
   - 보류(`ARM_FAULT`)이고 담는 중이거나, 팔 상태 모름으로 담기 결과가 오지 않는 중이면(`ArmDropCmd`로 버리고 진행 보고가 말한 만큼으로) 담는 중 마무리(`_end_fill_by_command`):
     - `abort_trip`: 담은 것이 있으면 일부 출고(`OPERATOR_ABORT`), 0개면 취소(`CANCELED`, `OPERATOR_ABORT`).
     - `force_partial`: 담은 것이 있으면 일부 출고(`FORCED_PARTIAL`), 0개면 재배정 대기(`_park`).
-  - 그 밖의 상태는 `ORDER_STATE`로 거절한다(재시작 보류 `FLEET_RESTART` 포함).
+  - 그 밖의 상태는 `ORDER_STATE`로 거절한다. 재시작 뒤 되살린 보류(`FLEET_RESTART` 포함)는 `_detached`라 위 "떨어진 보류의 버튼"으로 간다(6장).
   - `resume_fill`([담기 재개] · [보충 불가], C-03)은 두 갈래다. 둘 다 `mark_missing`(관리자가 못 담는다고 표시한 수)을 확정된 뺀 수 `b.missing`에 더한다.
     - 재배정 대기 건: `_parked`에서 꺼내 뺀 수를 `_carry_missing[주문 id]`에 두고, 로봇 없는 `ReportTrip(RECEIVED, 뺀 수)`로 접수됨에 되돌린다. 다음에 어느 Pode에 묶여도 `_bind`가 `_carry_missing`을 새 `_Bound.missing`으로 이어받아 줄인 수만 요청한다. 다 뺐으면 끝 보고만 낸다(로봇 명령 없음).
     - Pode 작업대 대기(`asked == paused`) 건: `asked`를 비우고, 남은 것이 있으면 `ArmResetCmd(robot)`를 내 다음 `step`이 줄인 수만 새 담기 목표로 묻게 하며 운반 건 FILLING을 보고한다(막힘 표시 `r.blocked`는 `ArmResetCmd`로만 지워지므로 이 명령이 꼭 필요하다. 없으면 `ArmDeclined`가 되풀이된다). 남은 것이 없으면 `_finish_fill`로 간다(담은 것 1개 이상이면 `PARTIAL` 출고, 0개면 취소하고 Pode를 풂).
@@ -218,7 +218,25 @@ HELD는 끝이 아니다. 보류된 주문은 주문판에 남아 있는 동안 
      격리된 로봇이면 그 뒤 "격리 뒤 판단"의 조건을 따진다(asked가 없고 남은 작업도 없을 때만 판단).
   4. 늦은 결과로는 `ReleaseCmd`를 내지 않는다. 주문이 이미 다른 로봇으로 돌아갔으면 두 번 채우거나 내보낼 수 있다는 경고만 낸다.
 
-## 6. 구현 확인
+## 6. 재시작 · 모드 전환 복구
+
+설계 C-01 4-1 · 5-2 2 · 3번(2026-12-10, C-01 ②). 몸통은 `orders/recovery.py`다. 입력은 넷이고 모두 `FleetManager._input`을 거쳐 기록 · 재생된다(조회 `has_revived_hold`만 기록하지 않음).
+
+- 배정 열림 `on_dispatch_gate(reasons)`(`DispatchGate`): 이유(`mode` · `recovery` · `mode_switch`)가 하나라도 있으면 열린 WORK 호출을 거두고 새로 열지 않는다. 복구 중(`recovery` · `mode_switch`)에는 관리자 버튼이 `NOT_READY`. 비면 한 번 다시 맞춘다.
+- 되살리기 `on_recover(board_ids, trips)`(`RecoverTrips`, `trips`는 브리지 열린 운반 건 목록 `OpenTripIn`):
+  - 버튼 보고의 답을 기다리는 떨어진 보류(`_detached`에 있고 `pending`이 있음)와 같은 id면 덮어쓰지 않고 `EventOut(WARN, INPUT_REJECTED, ...)`만 낸다(답이 와야 풀림).
+  - `HELD`: 사유와 상관없이 되살린 보류. `_detached[id] = (원래 로봇, 사유, 주문 · 담은 · 뺀 수)`, `_revived`에 넣는다. Pode 기록(`rec.order`)에는 묶지 않는다(원래 로봇은 보고와 [다시 투입] 검사에만 씀).
+  - `FILLING_PAUSE`이고 로봇이 없음: 재배정 대기로 되살린다. `_parked[id] = _Bound(id, 주문, 담은, 뺀 수)`, `_revived`에 넣는다.
+  - `RECEIVED`: 뺀 수가 있으면 `_carry_missing[id]`에 두어 다음 배정 보고(`_bind`)에 이어 간다. 없으면 아무것도 안 한다(주문판으로 다시 묶임).
+  - 그 밖(로봇 있는 `FILLING_PAUSE` 포함): `EventOut(WARN, INPUT_REJECTED, "recover: id 상태 skipped, ...")`만 낸다. 브리지 Hello가 이미 바꿔 놓았어야 하는 상태다.
+  - F-1 판정: `board_ids`(판정용 주문판의 id)에 있고 `trips`에 없는 id는 이미 끝난 것으로 보고 최종 집합에 넣는다. `board_ids`에 없는 id는 아무것도 하지 않는다(판정 뒤 처음 보이면 새 주문).
+  - 끝에 호출을 다시 맞춘다.
+- 되살린 보류 · 재배정 대기의 수명: `on_order_board`의 주문판 정리와 뗀다. 주문판이 늦거나 한 번 비어 와도 `_revived`에 있는 id는 `_detached` · `_parked`에서 지우지 않는다(지우면 다시 들어올 때 새 주문으로 다른 Pode에 묶임). 푸는 때는 5장 "떨어진 보류의 버튼"의 풀리는 때(`APPLIED` · `DUPLICATE`만, `LATE_REPORT`면 유지)와, 재배정 대기를 꺼내는 `resume_fill` · `abort_trip`이다. 꺼낼 때 `_revived`에서도 뺀다.
+- 되살린 보류 조회 `has_revived_hold(robot)`: `_revived`에 있는 `_detached` 가운데 원래 로봇이 `robot`인 것이 있는지. 매니저의 [다시 투입] 검사가 쓴다.
+- 바구니 확인 `on_basket_checked(robot, basket)`(`BasketChecked`): 확인 대기 Pode의 [다시 투입] 안에서 매니저가 부른다. 아는 로봇이고 basket이 `EMPTY` · `NONE`이면 `rec.basket`에 넣는다. 그 밖은 무시. 출력 없음(`NONE`이면 다음 `step`이 1단계대로 빈 바구니를 받으러 감).
+- 리셋 `on_reset()`(`ResetOrders`, 모드 전환): `_holds` · `_detached` · `_revived` · `_parked` · 최종 집합 · `_last_final` · `_carry_missing`을 비운다. 로봇마다 묶인 주문 · held · asked를 비우고 stage가 FILLING이면 `""`로 돌린다. basket · bound · SWAPPING · outbound_goal · 수동 출고(`_manual`) · 주문판은 둔다. 새 DB의 값은 뒤이은 `on_recover`가 다시 채운다. 끝에 호출을 다시 맞춘다.
+
+## 7. 구현 확인
 
 1. 가짜 central과 가짜 로봇, 가짜 팔로 `real_two_orders`를 띄운다. 이 시나리오에는 pode1, pode2만 있어 로봇 목록을 맞춘다.
    `ros2 launch iponic_bringup pc.launch.py use_fake:=true scenario:=real_two_orders map_file:=v7 robots:="pode1 pode2" fake_robots:="pode1 pode2"`

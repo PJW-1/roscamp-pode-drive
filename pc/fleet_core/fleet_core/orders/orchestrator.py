@@ -175,8 +175,8 @@ class OrderOrchestrator(OrderRecovery):
         # LATE_REPORT면 이 보류만 풀지 않는다(5-2 6번).
         self._revived: set[str] = set()
         # 재배정 대기(C-04, H-6): 로봇에서 뗀 주문 id -> 떼어 낸 주문 기록(items · placed 그대로).
-        # 끝나지 않은 주문이라 central 주문판에 남으므로 _waiting_orders에서 따로 뺀다. 메모리에만
-        # 있어 fleet을 다시 켜면 사라진다(되살리기는 RQ-F1).
+        # 끝나지 않은 주문이라 central 주문판에 남으므로 _waiting_orders에서 따로 뺀다. fleet을 다시
+        # 켜면 브리지 목록(on_recover, 로봇 없는 FILLING_PAUSE)으로 되살린다.
         self._parked = {}
         # 확정된 뺀 수([보충 불가])를 다시 묶을 때까지 지니는 곳: 주문 id -> {상품: 수}. 재배정 대기에서
         # 꺼낼 때와 다시 묶인 Pode를 첫 담기 전에 치울 때 넣고, _bind가 꺼내 새 _Bound에 채운다.
@@ -234,8 +234,11 @@ class OrderOrchestrator(OrderRecovery):
         on_board = {o.order_id for o in self._board}
         self._final &= on_board
         self._holds = {k: v for k, v in self._holds.items() if k in on_board}
-        self._detached = {k: v for k, v in self._detached.items() if k in on_board}
-        self._parked = {k: v for k, v in self._parked.items() if k in on_board}
+        # 되살린 보류 · 재배정 대기(_revived)는 이 정리와 뗀다(설계 5-2 2번). 주문판이 늦거나 한 번
+        # 비어 와도 지우지 않아야 다시 들어올 때 새 주문으로 다른 Pode에 묶이지 않는다.
+        keep = on_board | self._revived
+        self._detached = {k: v for k, v in self._detached.items() if k in keep}
+        self._parked = {k: v for k, v in self._parked.items() if k in keep}
         self._carry_missing = {k: v for k, v in self._carry_missing.items() if k in on_board}
         # ---- 설계 4.6: held 로봇의 주문이 빠지면 로봇의 주문만 비움 ----
         # 로봇은 붙잡은 채 둔다. 풀기는 2차의 치움 몫이라 여기서 하지 않는다.
@@ -550,7 +553,7 @@ class OrderOrchestrator(OrderRecovery):
         로봇에서 떨어진 보류(`_detached`)의 force_partial · requeue_trip은 보고만 낸다(설계 5-1,
         `_detached_command`). requeue_trip은 이 보류만 받는다.
         돌려주는 값: (받아들였는지, 거절 코드, 까닭). 응답은 곧바로 하고 팔 · Pode 동작을 기다리지
-        않는다(IR-60). HELD(FLEET_RESTART)는 이 처리기가 모르는 건이라 거절한다(Q9, 로드맵 #16).
+        않는다(IR-60). 재시작 뒤 되살린 HELD(FLEET_RESTART 포함)는 `_detached`라 위 떨어진 보류 길로 간다.
         낼 수 있는 출력: ArmDropCmd, ArmResetCmd, ReportTripCmd, ReportOrderCmd, ReleaseCmd,
         DispatchCmd.
         """
@@ -616,6 +619,7 @@ class OrderOrchestrator(OrderRecovery):
             if bad:
                 return False, REJECT_INVALID_REQUEST, bad
             self._parked.pop(trip_id)
+            self._revived.discard(trip_id)
             missing = dict(b.missing)
             for item, n in mark.items():
                 missing[item] = missing.get(item, 0) + n
@@ -711,6 +715,7 @@ class OrderOrchestrator(OrderRecovery):
         """재배정 대기 주문을 개발자 강제 종료로 취소한다(C-04 설계 4-1). 로봇이 없으므로 끝 보고만
         내고 ArmResetCmd · ReleaseCmd는 내지 않는다. 글은 _finish_fill의 0개 취소와 같은 꼴."""
         b = self._parked.pop(order_id)
+        self._revived.discard(order_id)
         b.missing = self._remaining_of(b.items, b.placed)
         self._out.append(ReportOrderCmd(b.order_id, "", CANCELED, dict(b.placed), dict(b.missing),
                                         f"nothing could be placed, missing {b.missing}",

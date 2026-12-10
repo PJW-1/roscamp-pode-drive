@@ -250,6 +250,40 @@ class DispatchGate:
 
 
 @dataclass(frozen=True)
+class OpenTripIn:
+    """브리지 열린 운반 건 목록(OpenTrip)의 한 줄. fleet 노드 adapters가 바꿔 넣는다(설계 4-1)."""
+
+    trip_id: str
+    status: str  # RECEIVED · FILLING_PAUSE · HELD(그 밖은 브리지 Hello가 바꿨어야 함)
+    reason: str
+    robot_id: str  # 없으면 ""
+    items: dict[str, int]
+    placed: dict[str, int]
+    missing: dict[str, int]
+
+
+@dataclass(frozen=True)
+class RecoverTrips:
+    """재시작 · 모드 전환 뒤 되살리기 입력(on_recover). board_ids는 판정용 주문판의 id(F-1)."""
+
+    board_ids: frozenset[str]
+    trips: tuple[OpenTripIn, ...]
+
+
+@dataclass(frozen=True)
+class ResetOrders:
+    """모드 전환 리셋 입력(on_reset). 칸 없음."""
+
+
+@dataclass(frozen=True)
+class BasketChecked:
+    """확인 대기 Pode의 [다시 투입]에서 관리자가 확인한 바구니(on_basket_checked). EMPTY · NONE."""
+
+    robot: str
+    basket: str
+
+
+@dataclass(frozen=True)
 class ReleaseCmd:
     robot: str
 
