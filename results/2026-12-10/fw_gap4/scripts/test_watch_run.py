@@ -26,14 +26,26 @@ def launch(seconds: int) -> subprocess.Popen:
     return subprocess.Popen(["sleep", str(seconds)], start_new_session=True)
 
 
-def watch(tmp: Path, lp: subprocess.Popen, ros2: Path, **env) -> subprocess.CompletedProcess:
+def watch(tmp: Path, lp: subprocess.Popen, ros2: Path, interval="1", mem_min="1500", **env):
     out = tmp / "out"
     out.mkdir(exist_ok=True)
-    e = dict(os.environ, ROS2=str(ros2), NVIDIA_SMI="true", WATCH_INTERVAL="1", PARAM_AFTER_S="0",
+    e = dict(os.environ, ROS2=str(ros2), NVIDIA_SMI="true", PARAM_AFTER_S="0",
              GPU_AFTER_S="0", MEMINFO=str(tmp / "meminfo"), STOP_WAIT_S="2")
     e.update(env)
-    return subprocess.run(["bash", str(WATCH), str(lp.pid), str(out), str(int(time.time())), "t1"],
+    return subprocess.run(["bash", str(WATCH), str(lp.pid), str(out), str(int(time.time())), "t1", interval, mem_min],
                           env=e, capture_output=True, text=True, timeout=60)
+
+
+def fake_gpu(tmp: Path, body: str) -> Path:
+    p = tmp / "nvidia-smi"
+    p.write_text(f"#!/usr/bin/env bash\n{body}\n")
+    p.chmod(0o755)
+    return p
+
+
+def leftovers(*marks):
+    ps = subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout.splitlines()
+    return [ln for ln in ps if any(m in ln for m in marks) and "pytest" not in ln]
 
 
 def rows(tmp: Path):
@@ -82,6 +94,68 @@ def test_parameter_values_are_kept_once_read(tmp_path):
     assert "target_gap Double value is: 0.04" in txt and "update_min_d Double value is: 0.04" in txt
     # 두 값(목표 틈, update_min_d)을 한 번씩만 읽는다
     assert len((tmp_path / "ros2_calls").read_text().split()) == 2
+
+
+def test_memory_is_checked_on_time_while_the_gpu_record_blocks(tmp_path):
+    mi = meminfo(tmp_path, 8000)
+    ros2 = fake_ros2(tmp_path, 'echo "Double value is: 0.04"')
+    gpu = fake_gpu(tmp_path, "sleep 29.3")
+    lp = launch(40)
+    t0 = time.time()
+    import threading
+    threading.Timer(4.0, lambda: mi.write_text("MemAvailable: 1024000 kB\n")).start()
+    watch(tmp_path, lp, ros2, NVIDIA_SMI=str(gpu))
+    el = rows(tmp_path)
+    assert max(b - a for a, b in zip(el, el[1:])) <= 2
+    assert (tmp_path / "out" / "MEMSTOP").exists()
+    assert time.time() - t0 < 12
+    lp.wait(timeout=10)
+    assert leftovers("sleep 29.3") == []
+
+
+def test_the_memory_threshold_comes_from_the_argument(tmp_path):
+    meminfo(tmp_path, 2000)
+    ros2 = fake_ros2(tmp_path, 'echo "Double value is: 0.04"')
+    lp = launch(3)
+    watch(tmp_path, lp, ros2, mem_min="1500")
+    lp.wait(timeout=10)
+    assert not (tmp_path / "out" / "MEMSTOP").exists()
+    lp = launch(30)
+    watch(tmp_path, lp, ros2, mem_min="2001")
+    assert (tmp_path / "out" / "MEMSTOP").exists()
+    assert lp.wait(timeout=10) is not None
+    head = (tmp_path / "out" / "mem.txt").read_text().splitlines()[0]
+    assert "interval_s 1" in head and "mem_min_mb 2001" in head
+
+
+def test_missing_or_bad_criteria_arguments_are_refused(tmp_path):
+    meminfo(tmp_path, 8000)
+    ros2 = fake_ros2(tmp_path, "true")
+    for interval, mem_min in (("", "1500"), ("1", ""), ("0", "1500"), ("x", "1500"), ("1", "-5")):
+        lp = launch(2)
+        r = watch(tmp_path, lp, ros2, interval=interval, mem_min=mem_min)
+        assert r.returncode != 0, (interval, mem_min)
+        lp.wait(timeout=10)
+
+
+def test_a_watcher_stopped_by_a_signal_leaves_no_reader(tmp_path):
+    meminfo(tmp_path, 8000)
+    ros2 = fake_ros2(tmp_path, "sleep 28.7")
+    gpu = fake_gpu(tmp_path, "sleep 27.9")
+    lp = launch(40)
+    out = tmp_path / "out"
+    out.mkdir()
+    e = dict(os.environ, ROS2=str(ros2), NVIDIA_SMI=str(gpu), PARAM_AFTER_S="0", GPU_AFTER_S="0",
+             MEMINFO=str(tmp_path / "meminfo"), STOP_WAIT_S="2")
+    w = subprocess.Popen(["bash", str(WATCH), str(lp.pid), str(out), str(int(time.time())), "t1", "1", "1500"],
+                         env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2.5)
+    w.terminate()
+    assert w.wait(timeout=5) != 0
+    time.sleep(1.5)
+    assert leftovers("sleep 28.7", "sleep 27.9") == []
+    os.killpg(lp.pid, 9)
+    lp.wait(timeout=5)
 
 
 def test_a_failed_read_is_retried(tmp_path):

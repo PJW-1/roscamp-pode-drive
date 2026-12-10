@@ -183,3 +183,30 @@ def test_live_parameter_values_are_read_from_ros2_param_get_output():
     assert G.param_value(txt, "update_min_d") == 0.05
     assert G.param_value("target_gap Parameter not set. \n", "target_gap") is None
     assert G.param_value("", "target_gap") is None
+
+
+# ---- 기준 값은 커밋한 기준 파일(criteria_gap4.json) 하나에서만 ----
+def test_the_criteria_file_holds_the_plan_values():
+    import json
+    c = json.loads((Path(G.__file__).parent / "criteria_gap4.json").read_text(encoding="utf-8"))
+    assert c["cells"] == {"O": {"band": [0.020, 0.040], "lidar_band": [0.031, 0.040], "pick_m": 0.12, "gap_m": 0.03},
+                          "N": {"band": [0.030, 0.050], "lidar_band": [0.033, 0.050], "pick_m": 0.13, "gap_m": 0.04}}
+    want = {"pick_deg": 15.0, "gap_ratio": 0.90, "seen_min": 0.80, "far_shift_max": 0.05, "spin_max_s": 3.0,
+            "stuck_run_max": 5, "edge_legs": 4, "near_read_min": 0.0848, "rtf_min": 0.9, "n_runs": 5,
+            "amcl_update_min_d": 0.05, "mem_min_mb": 1500, "watch_interval_s": 10, "run_timeout_min": 15,
+            "rtf_retries": 2}
+    assert {k: c[k] for k in want} == want
+
+
+def test_the_judge_uses_the_criteria_file():
+    assert G.CELLS["N"]["band"] == (0.030, 0.050) and G.CELLS["O"]["pick_m"] == 0.12
+    assert (G.GAP_RATIO, G.SEEN_MIN, G.FAR_SHIFT_MAX, G.SPIN_MAX_S) == (0.90, 0.80, 0.05, 3.0)
+    assert (G.STUCK_RUN_MAX, G.EDGE_LEGS, G.N_RUNS, G.RTF_MIN, G.NEAR_READ_MIN) == (5, 4, 5, 0.9, 0.0848)
+    assert len(G.CRITERIA_SHA256) == 64
+
+
+def test_a_run_without_its_watcher_is_kept_and_invalid():
+    assert G.disposition({"rtf": 0.5, "contact": False, "watchstop": True}) == "keep"
+    out = G.judge(full(**{"3_N": {"watchstop": True}}))
+    assert out["items"]["valid"] is False and not out["pass"]
+    assert G.stop_after([good("2_N", watchstop=True), good("3_N", watchstop=True)]) == "all"

@@ -109,6 +109,8 @@ HALL 바닥(진열대 밖, 1.434 m²)을 5 mm 평가 격자로 다시 쟀다(계
 - 판 수: 칸마다 5판(작은 고침 확인), 순서 O N N O O N N O O N(배터리 대신 PC 부하 흐름을 고르게 나눈다).
 - 판 상한 15분. 메모리 안전장치: MemAvailable이 1500 MB 밑이면 그 판을 멈추고 적는다(그 판은 "판이 맞는가"를 못 채운 판으로 남긴다). 실시간 비(참 자세 header 시각 차 / 기록 시각 차)가 0.9 밑이면 그 판을 버리고 다시 돈다(두 번까지, c2c4 규칙). 세 번째도 못 채우면 남은 판을 그만둔다. 접촉이나 메모리 멈춤이 난 판은 실시간 비가 낮아도 버리지 않는다.
 - 무거운 작업 잠금과 `gz.lock`을 쥔 채로 돌고, Gazebo는 하나만 띄운다. 도메인 61 + localhost.
+- 기준 값의 기계용 사본: `results/2026-12-10/fw_gap4/scripts/criteria_gap4.json`(이 5절의 값과 같고, 시험이 대조한다). 판정 도구와 판 스크립트는 기준 값을 이 파일에서만 읽는다. 판 스크립트는 이 파일이 커밋된 그대로가 아니거나, 감시 · 기준을 바꾸는 환경 변수가 있으면 판을 시작하지 않는다. 쓴 기준 값과 파일 해시는 판 폴더 `run_meta.txt`, 결과 폴더 `code_*.txt` · `criteria_used_*.json`, 셈 결과 `criteria_sha256`에 남긴다.
+- 판 도중 감시(`watch_run.sh`): 메모리 검사를 맨 먼저, 간격마다(마감 시각 기준) 한다. GPU 기록과 설정 값 읽기는 백그라운드로 돌려 이 검사를 막지 않는다. 감시가 죽거나(신호 포함) 판이 살아 있는데 끝나면 그 판을 멈추고 `WATCHSTOP`을 남긴 뒤 남은 판을 그만둔다. 그 판은 "판이 맞는가"를 못 채운 판으로 남긴다.
 - 도구: `results/2026-12-10/fw_gap4/scripts/chain_gap4.sh`(잠금을 줄 서서 잡고 빌드 → 단위 시험 → 헤드리스 → Gazebo, 앞 단계를 못 채우면 멈춤), `run_gap4.sh`(판), `analyze_gap4.py`(셈 · 판정, 시험 `test_analyze_gap4.py`).
 
 ### 5.3 잴 것과 판정
@@ -122,7 +124,7 @@ HALL 바닥(진열대 밖, 1.434 m²)을 5 mm 평가 격자로 다시 쟀다(계
 | 5 | 접촉 | 참 자세 몸 발자국과 바깥 벽 · `sim_shelves`의 최소 틈(둘레 1 mm, 진열대 꼭짓점이 몸 안이면 0) | **모든 판(두 칸)** 0 mm 초과 |
 | 1 | 갇힘 | `fleet_record.jsonl`의 `CLEAN_STUCK` 수 | N 칸 판당 평균 ≤ O 칸 판당 평균 |
 | — | 바퀴 끝 | 모니터 PASS, `CLEAN_LAP_DONE` 상세에 `skipped []`, `CLEAN_EDGE_DONE` 상세 끝 `skipped []`, 가장자리 다리 4개를 보냄, `CLEAN_STUCK` 5번 이하 | 판마다 |
-| — | 판이 맞는가 | 판 도중 `ros2 param get`으로 읽은 `/pode3/controller_server` `FollowWall.target_gap`(O 0.030, N 0.040)과 `/pode3/amcl` `update_min_d`(두 칸 0.05, 시뮬 nav2 로그에는 INFO 줄이 남지 않아 값을 직접 읽는다), 판 폴더 관제 설정의 `clean_edge_gap_m`, 필터 켬(`/pode3/scan_gz`가 있고 `/pode3/scan`에 0.05 이상 0.0848 미만 값이 없음), 메모리 멈춤 없음, 실시간 비 ≥ 0.9 | **모든 판(두 칸)** |
+| — | 판이 맞는가 | 감시 멈춤(`WATCHSTOP`) 없음, 판 도중 `ros2 param get`으로 읽은 `/pode3/controller_server` `FollowWall.target_gap`(O 0.030, N 0.040)과 `/pode3/amcl` `update_min_d`(두 칸 0.05, 시뮬 nav2 로그에는 INFO 줄이 남지 않아 값을 직접 읽는다), 판 폴더 관제 설정의 `clean_edge_gap_m`, 필터 켬(`/pode3/scan_gz`가 있고 `/pode3/scan`에 0.05 이상 0.0848 미만 값이 없음), 메모리 멈춤 없음, 실시간 비 ≥ 0.9 | **모든 판(두 칸)** |
 | — | 판 수 | 남긴 판 수 | N 칸 5판, O 칸 1판 이상 |
 
 - 표본 고르기 `pick`: O 0.12 m(옛 기준과 같음), N 0.13 m. 띠 바깥 끝(몸 중심 거리 0.096 · 0.106 m)보다 똑같이 0.024 m 더 본다. N에 0.12 m를 쓰면 띠 밖 표본을 덜 보게 되어 비율이 좋게 나온다.

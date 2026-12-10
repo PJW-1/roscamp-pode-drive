@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import math
@@ -19,24 +20,25 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 
-# ---- 기준 값(계획서 5절, 판 전에 고정) ----
-# 칸: 띠(참 자세), 라이다 띠(보수적 셈), 표본 고르기(몸 중심–벽), 관제 틈, FollowWall target_gap
-CELLS = {
-    "O": {"band": (0.020, 0.040), "lidar_band": (0.031, 0.040), "pick_m": 0.12, "gap_m": 0.03},
-    "N": {"band": (0.030, 0.050), "lidar_band": (0.033, 0.050), "pick_m": 0.13, "gap_m": 0.04},
-}
-PICK_DEG = 15.0
-GAP_RATIO = 0.90
-SEEN_MIN = 0.80
-FAR_SHIFT_MAX = 0.05
-SPIN_MAX_S = 3.0
-STUCK_RUN_MAX = 5
-EDGE_LEGS = 4
-NEAR_READ_MIN = 0.0848  # 필터를 켜면 /pode3/scan에 range_min 이상 이 값 미만인 값이 없어야 한다
-RTF_MIN = 0.9
-N_RUNS = 5  # N 칸 유효 판 수(모자라면 못 채움)
+# ---- 기준 값: 커밋한 기준 파일 criteria_gap4.json(계획서 5절)에서만 읽는다 ----
+_CRIT_PATH = HERE / "criteria_gap4.json"
+CRITERIA_SHA256 = hashlib.sha256(_CRIT_PATH.read_bytes()).hexdigest()
+CRIT = json.loads(_CRIT_PATH.read_text(encoding="utf-8"))
+# 칸: 띠(참 자세), 라이다 띠(보수적 셈), 표본 고르기(몸 중심–벽), 관제 틈 = FollowWall target_gap
+CELLS = {k: {"band": tuple(v["band"]), "lidar_band": tuple(v["lidar_band"]), "pick_m": v["pick_m"], "gap_m": v["gap_m"]}
+         for k, v in CRIT["cells"].items()}
+PICK_DEG = CRIT["pick_deg"]
+GAP_RATIO = CRIT["gap_ratio"]
+SEEN_MIN = CRIT["seen_min"]
+FAR_SHIFT_MAX = CRIT["far_shift_max"]
+SPIN_MAX_S = CRIT["spin_max_s"]
+STUCK_RUN_MAX = CRIT["stuck_run_max"]
+EDGE_LEGS = CRIT["edge_legs"]
+NEAR_READ_MIN = CRIT["near_read_min"]  # 필터를 켜면 /pode3/scan에 range_min 이상 이 값 미만인 값이 없어야 한다
+RTF_MIN = CRIT["rtf_min"]
+N_RUNS = CRIT["n_runs"]  # N 칸 유효 판 수(모자라면 못 채움)
+AMCL_UPDATE_MIN_D = CRIT["amcl_update_min_d"]  # 두 칸 모두 amcl 후보
 NS = "pode3"
-AMCL_UPDATE_MIN_D = 0.05  # 두 칸 모두 amcl 후보
 
 
 def _load(name: str, path: Path):
@@ -110,8 +112,8 @@ def spin_max(spins):
 
 
 def disposition(row):
-    """판을 남길지(keep) 버리고 다시 돌지(retry). 접촉 · 메모리 멈춤 판은 실시간 비와 상관없이 남긴다."""
-    if row.get("contact") is not False or row.get("memstop"):
+    """판을 남길지(keep) 버리고 다시 돌지(retry). 접촉 · 메모리 멈춤 · 감시 멈춤 판은 실시간 비와 상관없이 남긴다."""
+    if row.get("contact") is not False or row.get("memstop") or row.get("watchstop"):
         return "keep"
     rtf = row.get("rtf")
     return "keep" if rtf is not None and rtf >= RTF_MIN else "retry"
@@ -126,6 +128,8 @@ def analyze(run: Path) -> dict:
     res = {"run": run.name, "cell": cell}
     meta = (run / "run_meta.txt").read_text(encoding="utf-8") if (run / "run_meta.txt").exists() else ""
     res["memstop"] = (run / "MEMSTOP").exists()
+    res["watchstop"] = (run / "WATCHSTOP").exists()
+    res["criteria_sha256"] = CRITERIA_SHA256
     res["timeout_s_in_meta"] = "launch exit 124" in meta
     summ = run / "summary.json"
     res["monitor_pass"] = json.loads(summ.read_text(encoding="utf-8")).get("pass") if summ.exists() else None
@@ -269,6 +273,7 @@ def run_items(r: dict) -> dict:
 
     return {
         "valid": bool(r.get("setting_ok")) and bool(r.get("filter_ok")) and not r.get("memstop")
+                 and not r.get("watchstop")
                  and at_least(r.get("rtf"), RTF_MIN),
         "2a": at_least(r.get("edge_truth_in_band"), GAP_RATIO),
         "2b": at_least(r.get("edge_lidar_seen_frac"), SEEN_MIN) and at_least(r.get("edge_lidar_in_band"), GAP_RATIO),
@@ -294,6 +299,7 @@ def judge(runs: list[dict]) -> dict:
     mean = lambda rs: sum(r["clean_stuck"] for r in rs) / len(rs)  # noqa: E731
     items["1"] = bool(o) and bool(n) and mean(n) <= mean(o)
     return {"n_runs": len(n), "o_runs": len(o), "items": items, "pass": all(items.values()),
+            "criteria_sha256": CRITERIA_SHA256,
             "per_run": {r["run"]: run_items(r) for r in runs}}
 
 

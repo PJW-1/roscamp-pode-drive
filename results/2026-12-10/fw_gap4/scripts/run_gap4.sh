@@ -7,6 +7,9 @@
 # 판마다 실시간 비가 0.9 밑이면 그 판을 <이름>.discard_<시각>으로 옮기고 다시 돈다(두 번까지, 세 번째도 못 채우면 멈춤).
 # 접촉이나 메모리 멈춤이 난 판은 실시간 비와 상관없이 남긴다.
 # 판마다 analyze_gap4.py로 셈해 analysis.jsonl에 더하고, 5.4절 일찍 멈춤 규칙을 본다.
+# 기준 값(메모리 하한, 감시 간격, 판 상한, 실시간 비 재시도, 칸 틈)은 커밋한 criteria_gap4.json에서만 읽는다.
+#   그 파일이 HEAD와 다르거나 감시 · 기준 환경 변수가 있으면 판을 시작하지 않는다. 쓴 값은 판 기록에 남긴다
+# 감시(watch_run.sh)가 죽으면 그 판을 멈추고(WATCHSTOP) 남은 판을 그만둔다.
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)
 HEAVY=${HEAVY:-$HOME/ros2camp/.heavy_run.lock}
@@ -16,14 +19,10 @@ B=${B:-$HOME/gg_build/fw-gap4-1210}
 DOMAIN=${DOMAIN:-61}
 SCEN=$HERE/gz_v7_cleaner_solo.yaml
 ORDER=(O N N O O N N O O N)
+CRIT=$HERE/criteria_gap4.json
 lpid=""; bpid=""
-stop_group() {  # $1 = pgid
-  [ -n "$1" ] || return 0
-  kill -INT -- "-$1" 2>/dev/null
-  for i in $(seq 1 30); do kill -0 -- "-$1" 2>/dev/null || return 0; sleep 1; done
-  kill -TERM -- "-$1" 2>/dev/null; sleep 5
-  kill -KILL -- "-$1" 2>/dev/null
-}
+# shellcheck source=run_lib.sh
+source "$HERE/run_lib.sh"
 on_signal() { stop_group "$bpid"; stop_group "$lpid"; exit 130; }
 trap on_signal INT TERM
 
@@ -33,6 +32,12 @@ for n in "${picks[@]}"; do
   [[ $n =~ ^([1-9]|10)$ ]] || { echo "bad run number: $n"; exit 2; }
   [ ! -e "$R/${n}_${ORDER[$((n - 1))]}" ] || { echo "run folder exists, not overwriting: $R/${n}_${ORDER[$((n - 1))]}"; exit 2; }
 done
+# 기준: 커밋한 파일 값만. 다르게 주어지면 판을 시작하지 않는다
+refuse_overrides || exit 2
+criteria_committed "$W" "$CRIT" || exit 2
+read_criteria "$CRIT" || { echo "cannot read criteria from $CRIT"; exit 2; }
+CRIT_LINE="criteria $(sha256sum "$CRIT" | cut -c1-16): mem_min_mb $C_MEM_MIN_MB, watch_interval_s $C_WATCH_INTERVAL_S, run_timeout_min $C_RUN_TIMEOUT_MIN, rtf_retries $C_RTF_RETRIES, gap O $C_GAP_O N $C_GAP_N"
+echo "$CRIT_LINE"
 
 if [ "${LOCKS_INHERITED:-0}" = 1 ]; then
   # 부른 쪽(chain_gap4.sh)이 fd 8 · 7로 두 잠금을 이미 쥐고 있다. 같은 열린 파일이라 -n이 바로 된다
@@ -61,15 +66,16 @@ unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT 
       FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS LIBGL_ALWAYS_SOFTWARE
 [ "$(cat "$B/built_commit.txt")" = "$(git -C "$W" rev-parse HEAD)" ] && [ ! -s "$B/built_dirty.txt" ] \
   || { echo "build $B is not HEAD $(git -C "$W" rev-parse --short HEAD) (or was dirty); rebuild first"; exit 1; }
-{ echo "code $(git -C "$W" rev-parse HEAD)"; echo "built $(cat "$B/built_commit.txt")"; } > "$R/code_$(date +%H%M%S).txt"
+{ echo "code $(git -C "$W" rev-parse HEAD)"; echo "built $(cat "$B/built_commit.txt")"; echo "$CRIT_LINE"; } > "$R/code_$(date +%H%M%S).txt"
+cp "$CRIT" "$R/criteria_used_$(date +%H%M%S).json"
 
 one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
   out=$R/$1
   mkdir -p "$out"
   cd "$out" || return 1
   # 관제 설정: 기본 파일에서 clean_edge_every 1, N 칸은 clean_edge_gap_m 0.04
-  gap=0.03; opts="amcl"
-  [ "$2" = N ] && { gap=0.04; opts="amcl gap4"; }
+  gap=$C_GAP_O; opts="amcl"
+  [ "$2" = N ] && { gap=$C_GAP_N; opts="amcl gap4"; }
   sed -e 's/^clean_edge_every: 0 /clean_edge_every: 1 /' -e "s/^clean_edge_gap_m: 0.03 /clean_edge_gap_m: $gap /" \
     "$W/pc/fleet_core/fleet_core/data/fleet_params.yaml" > "$out/fleet_params.yaml"
   grep -q '^clean_edge_every: 1 ' "$out/fleet_params.yaml" && grep -q "^clean_edge_gap_m: $gap " "$out/fleet_params.yaml" \
@@ -80,15 +86,18 @@ one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
         cleaner_follow_wall:=true fixed_line_collision_check:=false cleaner_follow_wall_options:="$opts"
         lidar_near_filter:=true result_dir:="$out")
   echo "[$1] start $(date -Is) cell=$2 domain=$DOMAIN args: ${args[*]}" | tee "$out/run_meta.txt"
-  setsid timeout -s INT -k 60 15m ros2 launch fleet_gz_sim gz.launch.py "${args[@]}" > "$out/launch.log" 2>&1 &
+  echo "[$1] $CRIT_LINE" >> "$out/run_meta.txt"
+  setsid timeout -s INT -k 60 "${C_RUN_TIMEOUT_MIN}m" ros2 launch fleet_gz_sim gz.launch.py "${args[@]}" > "$out/launch.log" 2>&1 &
   lpid=$!
   setsid ros2 bag record -o "$out/bag" -s mcap \
       /central/events /pode3/state /pode3/FollowWall/state /pode3/cmd_vel /pode3/sim/truth /pode3/odom \
       /pode3/amcl_pose /pode3/is_rotating_to_heading /pode3/scan /pode3/scan_gz /pode3/plan \
       /pode3/received_global_plan /pode3/tf /pode3/tf_static /tf /tf_static > "$out/bag.log" 2>&1 &
   bpid=$!
-  # 판 도중 감시: 메모리 안전장치(10 s마다, 1500 MB 밑이면 멈춤), GPU 한 번, 칸 설정 값 읽기(백그라운드)
-  bash "$HERE/watch_run.sh" "$lpid" "$out" "$t0" "$1"
+  # 판 도중 감시: 메모리 안전장치(기준 파일의 간격 · 하한), GPU 한 번, 칸 설정 값 읽기(백그라운드).
+  # 감시가 죽으면 guard_run이 판을 멈추고 WATCHSTOP을 남긴다
+  watch_dead=0
+  guard_run "$HERE/watch_run.sh" "$lpid" "$out" "$t0" "$1" "$C_WATCH_INTERVAL_S" "$C_MEM_MIN_MB" || watch_dead=1
   wait $lpid; rc=$?
   echo "[$1] launch exit $rc after $(( $(date +%s) - t0 ))s $(date -Is)" | tee -a "$out/run_meta.txt"
   stop_group $bpid
@@ -97,6 +106,7 @@ one() {  # $1 = 판 폴더 이름, $2 = 칸(O|N)
   ps -eo pid,pgid,args | grep -E "gz sim|ros2 launch|ros2 bag|controller_server|component_container|parameter_bridge|lidar_near" \
     | grep -v grep >> "$out/leftover_ps.txt"
   cd "$R" || return 1
+  [ $watch_dead = 0 ] || return 7
 }
 
 # 판정 파일은 비어 있어도 만든다(첫 판부터 멈춰도 judge가 못 채움을 낸다)
@@ -118,22 +128,26 @@ for n in "${picks[@]}"; do
   name=${n}_$cell
   if [ "$cell" = O ] && [ $skip_o = 1 ]; then echo "$name skipped: O cell stopped (5.4)" | tee -a "$R/runs.txt"; continue; fi
   kept=0
-  for try in 0 1 2; do
-    one "$name" "$cell"
+  for try in $(seq 0 "$C_RTF_RETRIES"); do
+    one "$name" "$cell"; orc=$?
     row=$(python3 "$HERE/analyze_gap4.py" run "$R/$name" 2>> "$R/analyze.err")
     # 셈이 깨지면 판을 더 돌지 않는다(같은 판을 버리고 다시 돌지 않게)
     [ -n "$row" ] || { echo "$name ANALYZE FAILED, stopping (see analyze.err) $(date -Is)" | tee -a "$R/runs.txt"; finish 4; }
     rtf=$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(r.get("rtf"))' "$row" 2>/dev/null)
     echo "$name try $try rtf $rtf | $(grep 'launch exit' "$R/$name/run_meta.txt")" | tee -a "$R/runs.txt"
-    # 접촉 · 메모리 멈춤 판은 실시간 비가 낮아도 버리지 않는다
+    # 접촉 · 메모리 멈춤 · 감시 멈춤 판은 실시간 비가 낮아도 버리지 않는다
     if [ "$(python3 "$HERE/analyze_gap4.py" disposition "$row")" = keep ]; then
       echo "$row" >> "$R/analysis.jsonl"; kept=1; break
     fi
-    echo "$name try $try DISCARDED (rtf below 0.9 or not measured)" | tee -a "$R/runs.txt"
+    # 감시 없이 돈 판은 버리지 않는다(위에서 keep). 여기 오면 안 되지만, 와도 다시 돌지 않는다
+    [ "$orc" != 7 ] || { echo "$name WATCHSTOP but not kept; stopping" | tee -a "$R/runs.txt"; finish 6; }
+    echo "$name try $try DISCARDED (rtf below the criteria or not measured)" | tee -a "$R/runs.txt"
     mv "$R/$name" "$R/$name.discard_$(date +%H%M%S)"
   done
   # 세 번 모두 실시간 비를 못 채우면 PC 문제로 보고 멈춘다(판 수가 모자라 판정은 못 채움)
-  [ $kept = 1 ] || { echo "$name NO VALID RUN after 3 tries, stopping $(date -Is)" | tee -a "$R/runs.txt"; finish 5; }
+  [ $kept = 1 ] || { echo "$name NO VALID RUN after $((C_RTF_RETRIES + 1)) tries, stopping $(date -Is)" | tee -a "$R/runs.txt"; finish 5; }
+  # 감시가 죽은 판 뒤에는 남은 판을 돌지 않는다
+  [ "$orc" != 7 ] || { echo "STOP all after $name: watcher died (WATCHSTOP) $(date -Is)" | tee -a "$R/runs.txt"; finish 6; }
   verdict=$(python3 "$HERE/analyze_gap4.py" stop "$R/analysis.jsonl") \
     || { echo "STOP: cannot read analysis.jsonl after $name" | tee -a "$R/runs.txt"; finish 4; }
   case $verdict in

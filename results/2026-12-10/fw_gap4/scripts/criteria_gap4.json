@@ -1,0 +1,22 @@
+{
+  "source": "docs/follow_wall_gap4_plan_2026-12-10.md 5절(판 전 기준, 1e739556 · 5a528490 · 17cf3065 · bed4c8aa)",
+  "cells": {
+    "O": {"band": [0.020, 0.040], "lidar_band": [0.031, 0.040], "pick_m": 0.12, "gap_m": 0.03},
+    "N": {"band": [0.030, 0.050], "lidar_band": [0.033, 0.050], "pick_m": 0.13, "gap_m": 0.04}
+  },
+  "pick_deg": 15.0,
+  "gap_ratio": 0.90,
+  "seen_min": 0.80,
+  "far_shift_max": 0.05,
+  "spin_max_s": 3.0,
+  "stuck_run_max": 5,
+  "edge_legs": 4,
+  "near_read_min": 0.0848,
+  "rtf_min": 0.9,
+  "n_runs": 5,
+  "amcl_update_min_d": 0.05,
+  "mem_min_mb": 1500,
+  "watch_interval_s": 10,
+  "run_timeout_min": 15,
+  "rtf_retries": 2
+}
