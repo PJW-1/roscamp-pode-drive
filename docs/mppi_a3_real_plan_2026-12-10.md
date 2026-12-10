@@ -97,8 +97,8 @@
   - **정리:** RPP로 되돌림 → Nav2 PAUSE → `stop.sh` → CPU 기록 끔 → bag 끔 → 가져오기.
   - **`CELLS=all`:** NavFn 칸 뒤에 RPP로 P-1에 돌아가 스택을 내리고, Lattice로 다시 띄운다. bag과 CPU 기록은 이어진다.
   - **칸마다 확인하는 파라미터:**
-    - 확인하는 것: controller 목록, MPPI 블록의 풀림 문턱 0.2와 회전 가속(3.2 · 2.0), 트리 사본 이름, `GridBased.plugin`.
-    - Lattice 칸만 확인하는 것: 조각 파일, 해석적 확장 길이 0.0, 전역 padding 0.01, 전역 몸 모양 = local 다각형.
+    - 확인하는 것: controller 목록, MPPI 블록의 풀림 문턱 0.2와 회전 가속(3.2 · 2.0), 트리 사본 이름, `GridBased.plugin`, 전역 padding 0.01.
+    - Lattice 칸만 확인하는 것: 조각 파일, 해석적 확장 길이 0.0, 전역 몸 모양 = local 다각형.
     - 다르면 멈춘다. 읽은 값은 모두 `runs/params_<TAG>.csv`에 남는다.
   - **ssh:** 칸 안에서는 로봇 ssh를 하지 않는다(12-03 분석에서 ssh 로그인과 50 ms 넘는 호출이 겹쳤다). 칸 사이 온도 확인만 ControlMaster 연결 하나로 한다.
   - **멈춤과 RViz:** 한 구간이라도 SUCCEEDED가 아니면 다음 구간으로 가지 않고 정리한다. RViz는 한 번 띄운다(`RVIZ=0`이면 띄우지 않는다).
