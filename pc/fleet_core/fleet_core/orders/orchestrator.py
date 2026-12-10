@@ -15,6 +15,7 @@ FleetManager가 이 클래스를 하나 만들어 아래 입력 함수를 부르
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 from fleet_core.common.commands import (
@@ -333,12 +334,12 @@ class OrderOrchestrator:
                 if report.reason == "RECOGNITION_ERROR":
                     # U-13: 요청한 수와 못 담은 수를 사건으로 남긴다. 이 수는 확정된 missing
                     # (DB qty_missing)이 아니므로 b.missing에 넣지 않는다.
-                    def fmt(d):
-                        return " ".join(f"{k}={v}" for k, v in sorted(d.items()))
-                    self._out.append(EventOut(
-                        "WARN", "RECOGNITION_SHORT",
-                        f"{b.order_id}: need {fmt(b.asked_items)}, short {fmt(report.missing)}",
-                        report.robot))
+                    # C-09a ④: detail은 브리지가 alert.detail(jsonb)에 그대로 넣는 JSON이다
+                    detail = json.dumps({"order_id": b.order_id, "need": dict(b.asked_items),
+                                         "short": dict(report.missing)},
+                                        sort_keys=True, ensure_ascii=False)
+                    self._out.append(EventOut("WARN", "RECOGNITION_SHORT", detail, report.robot,
+                                              trip_id=b.order_id))
         elif isinstance(report, ArmFillProgress):
             b = rec.order
             # asked fill일 때만: 결과로 progress를 비운 뒤 늦게 온 진행이 되살아나 placed를 두 번
