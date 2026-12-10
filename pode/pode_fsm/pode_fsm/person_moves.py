@@ -1,0 +1,307 @@
+# ---- 사람 모형 · 카트 앞에서 먼저 서고, 기다리고, 우회하는 믹스인 ----
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from pode_fsm.commands import CancelNav, SendPath
+from pode_fsm.geometry import Point, Polyline, Pose, poses_along
+from pode_fsm.nav_goal import NavGoal
+from pode_fsm.person_watch import (
+    CART,
+    COSTMAP,
+    PERSON,
+    PersonParams,
+    Rect,
+    Seen,
+    along_on,
+    detour_problem,
+    zones_on,
+)
+from pode_fsm.records import Move
+from pode_fsm.recovery import Obstacle
+
+# ---- 서 있는 단계 ----
+WAIT = "wait"  # 서서 본다(기다림, 우회 실패 뒤도 여기)
+PLAN = "plan"  # 우회 길을 물었다
+DETOUR = "detour"  # 우회 길을 달린다
+
+
+@dataclass(frozen=True)
+class PlanPath:
+    seq: int
+    start: Pose
+    goal: Pose
+
+
+@dataclass
+class Hold:
+    kind: str
+    since: float
+    point: Point
+    ref: Polyline  # 선 자리부터의 원래 길(서는 동안 고정)
+    seen_at: float
+    next_try: float
+    phase: str = WAIT
+    seq: int = 0
+    asked_at: float = 0.0
+    tries: int = 0
+    goal: Point = (0.0, 0.0)
+    goal_yaw: float = 0.0
+    rects: tuple[Rect, ...] = ()
+    detour: Polyline | None = None
+
+
+class PersonMoves:
+    def _person_init(self, params: PersonParams | None) -> None:
+        self.pp = params or PersonParams()
+        self._hold: Hold | None = None
+        self._vision: tuple[float, tuple[Seen, ...], bool] | None = None
+        self._nav_plan: tuple[float, list[Point]] | None = None
+        self._person_logs: list[str] = []
+
+    # ---- 노드가 넣는 입력: 비전 감지(map 틀), nav_goal 다리의 Nav2 길 ----
+    def see(self, now: float, items: Sequence[Seen], lost: bool = False) -> None:
+        self._vision = (now, tuple(items), lost)
+
+    def nav_plan(self, now: float, points: Sequence[Point]) -> None:
+        pts = [(float(x), float(y)) for x, y in points]
+        self._nav_plan = (now, pts) if len(pts) >= 2 else None
+
+    # ---- 보고: 서 있는 동안 물체 자리와 종류 ----
+    def person_obstacle(self) -> tuple[float, float, str] | None:
+        h = self._hold
+        if h is None or h.phase == DETOUR:
+            return None
+        return (h.point[0], h.point[1], h.kind)
+
+    def take_person_logs(self) -> list[str]:
+        out, self._person_logs = self._person_logs, []
+        return out
+
+    def _person_holding(self) -> bool:
+        return self._hold is not None
+
+    def _person_standing(self) -> bool:
+        return self._hold is not None and self._hold.phase != DETOUR
+
+    def _log(self, text: str) -> None:
+        self._person_logs.append(text)
+
+    # ---- 비전 판단 ----
+    def _vision_fresh(self, now: float) -> bool:
+        v = self._vision
+        return v is not None and not v[2] and now - v[0] <= self.pp.stale_s
+
+    def _in_way(self, now: float, line: Polyline, here_s: float) -> list[tuple[float, Seen]]:
+        if not self._vision_fresh(now):
+            return []
+        out = []
+        for d in self._vision[1]:
+            along = along_on(line, here_s, (d.x, d.y), self.pp.corridor_m, self.pp.stop_m)
+            if along is not None:
+                out.append((along, d))
+        out.sort(key=lambda t: t[0])
+        return out
+
+    # 지금 달리는 길: 고정 경로는 경로, nav_goal은 새 Nav2 길(없으면 목표까지 곧은 줄)
+    def _live_line(self, g, pose, now: float) -> tuple[Polyline, float]:
+        if isinstance(g, Move):
+            return g.route, g.s
+        here = (float(pose[0]), float(pose[1]))
+        plan = self._nav_plan
+        if plan is not None and now - plan[0] <= self.pp.plan_fresh_s:
+            line = Polyline(plan[1])
+            if math.dist(line.points[-1], g.target[:2]) <= self.p.arrival_tolerance_m:
+                s, off = line.project(here)
+                if off <= self.p.connect_tolerance_m:
+                    return line, s
+        return Polyline([here, (float(g.target[0]), float(g.target[1]))]), 0.0
+
+    def _person_can_start(self, g) -> bool:
+        if self._recovery is not None or self._handing_over(g):
+            return False
+        if isinstance(g, Move):
+            return g.nav_running and g.waiting_since is None
+        return isinstance(g, NavGoal) and g.seq > 0
+
+    # ---- tick: 서기 시작, 기다림, 우회 감시 ----
+    def _watch_person(self, now: float, g, pose, speed, obstacle: Obstacle) -> list:
+        if not self.pp.enabled or pose is None:
+            return []
+        h = self._hold
+        if h is None:
+            if not isinstance(g, (Move, NavGoal)) or not self._person_can_start(g):
+                return []
+            line, here_s = self._live_line(g, pose, now)
+            ways = self._in_way(now, line, here_s)
+            return self._person_stop(g, now, line, here_s, ways) if ways else []
+        if not isinstance(g, (Move, NavGoal)):
+            self._hold = None
+            return []
+        if h.phase == DETOUR:
+            return self._watch_detour(h, now, pose, speed, obstacle)
+        if h.phase == PLAN:
+            if now - h.asked_at >= self.pp.plan_timeout_s:
+                return self._detour_failed(h, now, "plan_timeout")
+            return []
+        return self._watch_wait(g, h, now, pose, obstacle)
+
+    def _person_stop(self, g, now: float, line: Polyline, here_s: float,
+                     ways: list[tuple[float, Seen]]) -> list:
+        along, first = ways[0]
+        kind = PERSON if any(d.kind == PERSON for _, d in ways) else CART
+        wait = self.pp.wait_s if kind == PERSON else self.pp.cart_settle_s
+        self._hold = Hold(kind, now, (first.x, first.y), Polyline(line.rest(here_s)),
+                          seen_at=now, next_try=now + wait)
+        self._stopped_since = None
+        self._log(f"PERSON_STOP kind={kind} along={along:.2f} "
+                  f"at=({first.x:.2f},{first.y:.2f})")
+        return self._pause_leg(g)
+
+    # 주행만 멈추고 goal은 열어 둔다. 늦게 오는 취소 결과는 seq가 달라 흘려보낸다
+    def _pause_leg(self, g) -> list:
+        if isinstance(g, NavGoal):
+            return self._goals.pause(g)
+        cmds = []
+        if self._nav_running:
+            self._nav_running = False
+            cmds.append(CancelNav())
+        g.nav_running = False
+        self._seq += 1
+        g.seq = self._seq
+        return cmds
+
+    def _ref_s(self, h: Hold, pose) -> float:
+        return h.ref.project(pose[:2], s_max=self.pp.detour_max_m)[0]
+
+    def _watch_wait(self, g, h: Hold, now: float, pose, obstacle: Obstacle) -> list:
+        if not self._vision_fresh(now):
+            return self._person_fallback(g, now, pose, "vision_lost")
+        here_s = self._ref_s(h, pose)
+        ways = self._in_way(now, h.ref, here_s)
+        if ways:
+            along, first = ways[0]
+            h.point, h.seen_at = (first.x, first.y), now
+            if h.kind == CART and any(d.kind == PERSON for _, d in ways):
+                h.kind = PERSON
+                h.next_try = max(h.next_try, h.since + self.pp.wait_s)
+            if now >= h.next_try and h.tries < self.pp.detour_tries:
+                return self._ask_detour(g, h, now, pose, here_s, along)
+            return []
+        if now - h.seen_at < self.pp.clear_s:
+            return []
+        # 비전에 없어도 라이다가 길 위에 무언가를 보면 판단 없음: 라이다 흐름으로
+        if obstacle(h.ref.sample(here_s, here_s + self.pp.stop_m, self.p.block_sample_m)):
+            return self._person_fallback(g, now, pose, "lidar_only")
+        self._log(f"PERSON_RESUME kind={h.kind} after={now - h.since:.1f}s")
+        return self._person_resume(g, now, pose)
+
+    # ---- 우회: 길을 묻고, 검사하고, 고정 경로처럼 따른다 ----
+    def _no_detour(self, g) -> str:
+        if not self.pp.zones:
+            return "no_zones"
+        if any(g.target_id.startswith(p) for p in self.pp.no_detour_prefixes if p):
+            return "no_detour_leg"
+        return ""
+
+    def _ask_detour(self, g, h: Hold, now: float, pose, here_s: float, along: float) -> list:
+        why = self._no_detour(g)
+        if why:
+            h.tries = self.pp.detour_tries
+            self._log(f"PERSON_HOLD kind={h.kind} why={why}")
+            return []
+        h.tries += 1
+        join_s = min(here_s + along + self.pp.rejoin_m, h.ref.length)
+        h.goal, h.goal_yaw = h.ref.point_at(join_s), h.ref.heading_at(join_s)
+        h.rects = tuple(zones_on(self.pp.zones,
+                                 h.ref.sample(0.0, join_s, self.p.block_sample_m)))
+        self._seq += 1
+        h.seq, h.phase, h.asked_at = self._seq, PLAN, now
+        self._log(f"PERSON_PLAN kind={h.kind} try={h.tries} "
+                  f"to=({h.goal[0]:.2f},{h.goal[1]:.2f})")
+        return [PlanPath(h.seq, (float(pose[0]), float(pose[1]), float(pose[2])),
+                         (h.goal[0], h.goal[1], h.goal_yaw))]
+
+    def plan_result(self, seq: int, points: Sequence[Point], now: float,
+                    pose: Sequence[float] | None, obstacle: Obstacle) -> list:
+        h = self._hold
+        if h is None or h.phase != PLAN or seq != h.seq or pose is None:
+            return []
+        if now - h.seen_at >= self.pp.clear_s:
+            h.phase = WAIT  # 그사이 비켰다: 기다림 감시가 이어 간다
+            return []
+        pts = [(float(x), float(y)) for x, y in points]
+        start = (float(pose[0]), float(pose[1]))
+        why = detour_problem(pts, start, h.goal, h.rects, h.point, self.pp,
+                             self.p.connect_tolerance_m)
+        if not why:
+            line = Polyline(pts)
+            if obstacle(line.sample(0.0, line.length, self.p.block_sample_m)):
+                why = COSTMAP
+        if why:
+            return self._detour_failed(h, now, why)
+        h.phase, h.detour = DETOUR, Polyline(pts)
+        self._nav_running = True
+        self._nav_live[h.seq] = math.inf
+        self._stopped_since = None
+        self._log(f"PERSON_DETOUR kind={h.kind} length={h.detour.length:.2f}")
+        return [SendPath(h.seq, poses_along(pts, h.goal_yaw, self.p.path_step_m),
+                         final_goal=False)]
+
+    # 우회 중 라이다: 선 채로 우회 길 앞이 막히면 그만두고 선다(관제 흐름에 맡김)
+    def _watch_detour(self, h: Hold, now: float, pose, speed, obstacle: Obstacle) -> list:
+        lin, ang = speed
+        if abs(lin) < self.p.stopped_speed_mps and abs(ang) < self.p.stopped_turn_rps:
+            if self._stopped_since is None:
+                self._stopped_since = now
+        else:
+            self._stopped_since = None
+        if self._stopped_since is None or now - self._stopped_since < self.p.block_report_s:
+            return []
+        s, _ = h.detour.project(pose[:2])
+        if not obstacle(h.detour.sample(s, s + self.p.block_lookahead_m,
+                                        self.p.block_sample_m)):
+            return []
+        cmds = []
+        if self._nav_running:
+            self._nav_running = False
+            cmds.append(CancelNav())
+        return cmds + self._detour_failed(h, now, "blocked")
+
+    def _person_nav_result(self, seq: int, outcome: str, now: float, pose) -> list | None:
+        h = self._hold
+        if h is None or h.phase != DETOUR or seq != h.seq:
+            return None
+        self._nav_running = False
+        if outcome == "succeeded":
+            self._log(f"PERSON_REJOIN kind={h.kind} after={now - h.since:.1f}s")
+            return self._person_resume(self._active, now, pose)
+        return self._detour_failed(h, now, f"follow_{outcome}")
+
+    def _detour_failed(self, h: Hold, now: float, why: str) -> list:
+        h.phase, h.detour = WAIT, None
+        h.next_try = now + self.pp.retry_s
+        h.seen_at = max(h.seen_at, now)  # 비킨 것으로 보기 전에 다시 본다
+        left = self.pp.detour_tries - h.tries
+        self._log(f"PERSON_DETOUR_REJECT why={why} tries_left={max(left, 0)}")
+        return []
+
+    # ---- 끝내기: 원래 길로, 또는 라이다 흐름으로 ----
+    def _person_resume(self, g, now: float, pose) -> list:
+        self._hold = None
+        self._stopped_since = None
+        if isinstance(g, Move):
+            return self._send_rest(g, now, pose)
+        if isinstance(g, NavGoal):
+            return self._goals.send(g, now, pose)
+        return []
+
+    def _person_fallback(self, g, now: float, pose, why: str) -> list:
+        self._hold = None
+        self._log(f"PERSON_FALLBACK why={why}")
+        if isinstance(g, Move):
+            g.waiting_since = now  # 라이다 흐름: 길이 트이면 남은 길을 다시 보낸다
+            return []
+        return self._goals.send(g, now, pose)  # Nav2에 맡긴다(꺼 둔 때와 같음)

@@ -10,6 +10,7 @@ from pode_fsm.geometry import Point, Polyline, Pose
 from pode_fsm.local_yield import NO_PRIORITY
 from pode_fsm.nav_goal import MODE_FOLLOW_PATH, MODE_NAV_GOAL, NavGoal
 from pode_fsm.order_queue import MODE_RETREAT, OrderGoal, OrderQueue, Seg, segments_problem
+from pode_fsm.person_watch import PersonParams
 from pode_fsm.records import Move
 from pode_fsm.results import (  # noqa: F401 - 결과 이름은 여기서도 내보낸다
     CANCELED,
@@ -44,8 +45,9 @@ class _SegKey:
 # ---- OrderFsm 초기화와 상태, 피드백, 주문 조회 ----
 class OrderFsm(PodeFsm):
     def __init__(self, params: FsmParams, order_params: OrderParams | None = None,
-                 horizon_check: HorizonCheck | None = None, robot_id: str = ""):
-        super().__init__(params, robot_id)
+                 horizon_check: HorizonCheck | None = None, robot_id: str = "",
+                 person: PersonParams | None = None):
+        super().__init__(params, robot_id, person)
         self.op = order_params or OrderParams()
         self.horizon_check = horizon_check
         self._q: OrderQueue | None = None
@@ -166,6 +168,9 @@ class OrderFsm(PodeFsm):
 
     def nav_cancel_accepted(self, seq, now) -> list:
         return self._own(super().nav_cancel_accepted(seq, now), now, self._pose)
+
+    def plan_result(self, seq, points, now, pose, obstacle) -> list:
+        return self._own(super().plan_result(seq, points, now, pose, obstacle), now, pose)
 
     def follow_stale(self, seq, now, pose, obstacle) -> list:
         return self._own(super().follow_stale(seq, now, pose, obstacle), now, pose)

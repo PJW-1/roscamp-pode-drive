@@ -1,0 +1,136 @@
+# ---- 사람 모형 판단의 ROS 쪽: 파라미터, 비전 감지 · Nav2 길 입력, 우회 길 계산 액션 ----
+from __future__ import annotations
+
+import math
+import time
+
+from pode_fsm.geometry import quaternion_yaw, yaw_quaternion
+from pode_fsm.person_watch import PersonParams, Seen, kind_of, parse_zones
+
+# ---- ROS 파라미터 이름 ----
+_FLOAT = ("wait_s", "cart_settle_s", "stop_m", "corridor_m", "clear_s", "stale_s", "score_min",
+          "rejoin_m", "detour_max_m", "retry_s", "plan_timeout_s", "plan_fresh_s")
+_WORDS = {"classes": "person_classes", "cart_classes": "cart_classes",
+          "lost_classes": "lost_classes", "no_detour_prefixes": "no_detour_prefixes"}
+
+
+def _words(text: str) -> tuple[str, ...]:
+    return tuple(w for w in text.replace(",", " ").split() if w)
+
+
+# 모두 person_ 접두로 선언한다. person_watch가 거짓이면 아무것도 구독하지 않는다
+def declare_person_params(node) -> tuple[PersonParams, dict[str, str]]:
+    d = PersonParams()
+    declare = node.declare_parameter
+    on = bool(declare("person_watch", d.enabled).value)
+    values = {name: float(declare(f"person_{name}", float(getattr(d, name))).value)
+              for name in _FLOAT}
+    words = {field: _words(declare(f"person_{key}", " ".join(getattr(d, field))).value)
+             for key, field in _WORDS.items()}
+    tries = int(declare("person_detour_tries", d.detour_tries).value)
+    zones = parse_zones(declare("person_detour_zones", "").value)
+    names = {"vision": declare("person_vision_topic", "vision/detections").value,
+             "plan": declare("person_plan_topic", "plan").value,
+             "planner": declare("person_planner_action", "compute_path_to_pose").value,
+             "planner_id": declare("person_planner_id", "GridBased").value}
+    return (PersonParams(enabled=on, detour_tries=tries, zones=zones, **values, **words),
+            names)
+
+
+# ---- 비전 감지와 Nav2 길을 받아 상태 기계에 넣는다 ----
+class PersonInputs:
+    def __init__(self, owner, params: PersonParams, names: dict[str, str], fsm, lock, tf,
+                 map_frame: str, client_node=None):
+        from nav_msgs.msg import Path
+        from rclpy.action import ActionClient
+        from vision_msgs.msg import Detection3DArray
+
+        from nav2_msgs.action import ComputePathToPose
+        self._owner, self.p, self._fsm, self._lock = owner, params, fsm, lock
+        self._tf, self._map = tf, map_frame
+        self._names = names
+        self._warned: set[str] = set()
+        owner.create_subscription(Detection3DArray, names["vision"], self._on_vision, 5)
+        owner.create_subscription(Path, names["plan"], self._on_plan, 1)
+        side = client_node or owner
+        self._action = ComputePathToPose
+        self._client = ActionClient(side, ComputePathToPose,
+                                    owner.resolve_topic_name(names["planner"]))
+        self.on_plan_result = None  # (seq, 점 목록) -> None, 노드가 넣는다
+
+    def _to_map(self, frame: str):
+        from rclpy.time import Time
+        from tf2_ros import TransformException
+        if not frame or frame == self._map:
+            return (0.0, 0.0, 0.0)
+        try:
+            tf = self._tf.lookup_transform(self._map, frame, Time())
+        except TransformException:
+            if frame not in self._warned:
+                self._warned.add(frame)
+                self._owner.get_logger().warn(f"person watch: no transform {self._map} <- {frame}")
+            return None
+        q, t = tf.transform.rotation, tf.transform.translation
+        return (t.x, t.y, quaternion_yaw(q.x, q.y, q.z, q.w))
+
+    def _on_vision(self, msg) -> None:
+        tf = self._to_map(msg.header.frame_id)
+        if tf is None:
+            return  # 틀을 못 풀면 넣지 않는다: stale_s 뒤 끊김으로 본다
+        tx, ty, yaw = tf
+        c, s = math.cos(yaw), math.sin(yaw)
+        items, lost = [], False
+        for det in msg.detections:
+            if not det.results:
+                continue
+            best = max(det.results, key=lambda r: r.hypothesis.score)
+            name = best.hypothesis.class_id
+            if name in self.p.lost_classes:
+                lost = True
+                continue
+            kind = kind_of(name, self.p)
+            if kind is None or best.hypothesis.score < self.p.score_min:
+                continue
+            px, py = det.bbox.center.position.x, det.bbox.center.position.y
+            items.append(Seen(kind, tx + c * px - s * py, ty + s * px + c * py))
+        with self._lock:
+            self._fsm.see(time.monotonic(), items, lost)
+
+    def _on_plan(self, msg) -> None:
+        if msg.header.frame_id and msg.header.frame_id != self._map:
+            return
+        points = [(p.pose.position.x, p.pose.position.y) for p in msg.poses]
+        with self._lock:
+            self._fsm.nav_plan(time.monotonic(), points)
+
+    # ---- 우회 길 계산: 답이 없으면 빈 길로 알린다 ----
+    def ask(self, seq: int, start, goal) -> bool:
+        if not self._client.server_is_ready():
+            return False
+        g = self._action.Goal(planner_id=self._names["planner_id"], use_start=True)
+        stamp = self._owner.get_clock().now().to_msg()
+        for ps, (x, y, yaw) in ((g.start, start), (g.goal, goal)):
+            ps.header.frame_id, ps.header.stamp = self._map, stamp
+            ps.pose.position.x, ps.pose.position.y = float(x), float(y)
+            _, _, qz, qw = yaw_quaternion(float(yaw))
+            ps.pose.orientation.z, ps.pose.orientation.w = qz, qw
+        future = self._client.send_goal_async(g)
+        future.add_done_callback(lambda f: self._accepted(seq, f))
+        return True
+
+    def _accepted(self, seq: int, future) -> None:
+        handle = future.result()
+        if handle is None or not handle.accepted:
+            self._answer(seq, [])
+            return
+        handle.get_result_async().add_done_callback(lambda f: self._done(seq, f))
+
+    def _done(self, seq: int, future) -> None:
+        res = future.result()
+        path = res.result.path if res is not None else None
+        points = [(p.pose.position.x, p.pose.position.y) for p in path.poses] if path else []
+        self._answer(seq, points)
+
+    def _answer(self, seq: int, points) -> None:
+        if self.on_plan_result is not None:
+            self.on_plan_result(seq, points)

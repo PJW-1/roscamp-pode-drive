@@ -350,8 +350,12 @@ def test_vision_detections_reaches_pode_and_rejects_a_typo(one, monkeypatch):
 def test_fsm_person_watch_sets_the_two_pode_fsm_parameters(one, monkeypatch):
     default, default_nodes = pode_call(one, monkeypatch)
     on, on_nodes = pode_call(one, monkeypatch, fsm_person_watch="true")
-    assert on.pop("fsm_params") == {"person_watch": True,
-                                    "person_vision_topic": "vision/detections"}
+    params = on.pop("fsm_params")
+    zones = params.pop("person_detour_zones")
+    assert params == {"person_watch": True, "person_vision_topic": "vision/detections",
+                      "person_cart_classes": "cart object"}
+    assert "EXPRESS:0.5,0.794,1.574,0.98" in zones.split(";")
+    assert zones.startswith("HALL:0,0,1.98,0.395,0,0.395,1.78,0.63,")
     default.pop("fsm_params")
     assert on == default and on_nodes == default_nodes
     with pytest.raises(ValueError, match="fsm_person_watch"):

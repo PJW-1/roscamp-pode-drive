@@ -608,12 +608,18 @@ def test_fsm_person_watch_sets_pode_fsm_parameters_only_when_true(made):
     def fsm_sets(actions):
         return [(a.args[0], a.args[1]) for a in flat(actions)
                 if isinstance(a, Made) and a.kind == "SetParameter"
-                and a.args[0] in ("person_watch", "person_vision_topic")]
+                and a.args[0] in ("person_watch", "person_vision_topic",
+                                  "person_cart_classes")]
     assert made.ARGS["fsm_person_watch"][0] == "false"
     assert fsm_sets(run(made)) == []
     assert fsm_sets(run(made, fsm_person_watch="false")) == []
     assert sorted(fsm_sets(run(made, fsm_person_watch="true"))) == sorted(
-        [("person_watch", True), ("person_vision_topic", "vision/detections")] * 3)
+        [("person_watch", True), ("person_vision_topic", "vision/detections"),
+         ("person_cart_classes", "cart object")] * 3)
+    zones = [a.args[1] for a in flat(run(made, fsm_person_watch="true"))
+             if isinstance(a, Made) and a.kind == "SetParameter"
+             and a.args[0] == "person_detour_zones"]
+    assert len(zones) == 3 and all("EXPRESS:" in z for z in zones)
     with pytest.raises(ValueError, match="fsm_person_watch"):
         run(made, fsm_person_watch="on")
 

@@ -56,6 +56,9 @@ from pode_fsm.obstacle_report import CLEAR, UNKNOWN, clear_answer, nearest_ahead
 from pode_fsm.order_fsm import OrderFsm
 from pode_fsm.order_ros import OrderMaps, OrderMarkers
 from pode_fsm.params_ros import declare_fsm_params
+from pode_fsm.person_moves import PlanPath
+from pode_fsm.person_ros import PersonInputs, declare_person_params
+from pode_fsm.person_watch import PERSON
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
@@ -134,6 +137,7 @@ class PodeFsmNode(Node):
         declare("move_plan_min_period_s", plan_defaults.min_period_s)
         declare("move_plan_refresh_s", plan_defaults.refresh_s)
         fsm_params, order_params = declare_fsm_params(self)
+        person_params, person_names = declare_person_params(self)
         start_cfg = declare_loc_trust(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보)는 끈다
@@ -156,7 +160,7 @@ class PodeFsmNode(Node):
                                callback_group=group)
         self._fsm = OrderFsm(
             fsm_params, order_params,
-            horizon_check=self._maps.check, robot_id=self.robot_id)
+            horizon_check=self._maps.check, robot_id=self.robot_id, person=person_params)
         self._nav_ready = False
         self._fsm.set_nav_ready(False)
         # 시작 자리 확인(G11, 기본 끔): 켜면 처음부터 막고 판정이 나야 IDLE이 된다
@@ -227,6 +231,12 @@ class PodeFsmNode(Node):
             self._start_no_motion()
         else:
             self._start_runners(group)
+        # 사람 모형 판단(기본 끔): 비전 감지와 Nav2 길을 받고, 우회 길은 planner에 묻는다
+        self._person: PersonInputs | None = None
+        if person_params.enabled and not no_motion:
+            self._person = PersonInputs(self, person_params, person_names, self._fsm, self._lock,
+                                        self._tf, self._map_frame, client_node=self._actions.node)
+            self._person.on_plan_result = self._on_person_plan
         self._clear = self.create_client(ClearEntireCostmap, get("clear_costmap_service").value,
                                          callback_group=group)
         self.create_service(CheckClear, contract.name("check_clear", pode=self.robot_id),
@@ -537,6 +547,10 @@ class PodeFsmNode(Node):
                 self._goals.cancel_all()
             elif isinstance(cmd, ClearCostmap):
                 self._clear_costmap()
+            elif isinstance(cmd, PlanPath):
+                if self._person is None or not self._person.ask(cmd.seq, cmd.start, cmd.goal):
+                    self.get_logger().warn("compute_path_to_pose server is not available")
+                    self._on_person_plan(cmd.seq, [])
             elif isinstance(cmd, LimitSpeed):
                 msg = SpeedLimit(percentage=False, speed_limit=float(cmd.mps))
                 msg.header.stamp = self.get_clock().now().to_msg()
@@ -545,6 +559,16 @@ class PodeFsmNode(Node):
                 self._servers.finish(cmd.goal_id, cmd.success, cmd.reason, cmd.last_done_seq_id)
                 if not cmd.success:
                     self.get_logger().info(f"goal ended: {cmd.reason}")
+
+    def _on_person_plan(self, seq: int, points) -> None:
+        with self._lock:
+            here = pose_here(self._pose())
+            self._run(self._fsm.plan_result(seq, points, time.monotonic(), here, self._obstacle))
+            self._log_person()
+
+    def _log_person(self) -> None:
+        for text in self._fsm.take_person_logs():
+            self.get_logger().info(text)
 
     def _clear_costmap(self) -> None:
         if not self._clear.service_is_ready():
@@ -654,6 +678,7 @@ class PodeFsmNode(Node):
                                            f"#{again[-1]}")
                 self._run(cmds)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
+            self._log_person()
             if self._nm is not None:
                 # heartbeat 끊김을 먼저 본 뒤에 끝난 대역 일을 알린다
                 self._step_no_motion(now)
@@ -704,6 +729,7 @@ class PodeFsmNode(Node):
     def _publish_state(self) -> None:
         with self._lock:
             state, goal = self._fsm.state(), self._fsm.current_goal()
+            person = self._fsm.person_obstacle()
             step = self._fsm.local_yield_step()
             pose = self._pose()
             admin = self._admin
@@ -718,7 +744,11 @@ class PodeFsmNode(Node):
             if self._start_note:
                 msg.detail = self._start_note
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
-        if seen is not None:
+        if person is not None and state == RobotState.STATE_BLOCKED:
+            msg.obstacle_x, msg.obstacle_y = float(person[0]), float(person[1])
+            msg.obstacle_kind = (RobotState.OBSTACLE_PERSON if person[2] == PERSON
+                                 else RobotState.OBSTACLE_OBJECT)
+        elif seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
             msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN
         if pose is not None and state != RobotState.STATE_LOCALIZING:

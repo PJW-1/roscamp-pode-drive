@@ -416,7 +416,7 @@ def _start(context):
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     detections = flag(value("vision_detections"), "vision_detections")
-    fsm_params = (launch_parts.PERSON_WATCH_PARAMS
+    fsm_params = (launch_parts.person_watch_params(site)
                   if flag(value("fsm_person_watch"), "fsm_person_watch") else None)
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))

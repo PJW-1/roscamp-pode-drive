@@ -150,7 +150,7 @@ def _start(context):
                                    plan_keep_delay_s=float(value("plan_keep_delay_s")),
                                    auto_mppi=auto_mppi in ("true", "1"),
                                    vision_detections=detections in ("true", "1"),
-                                   fsm_params=(launch_parts.PERSON_WATCH_PARAMS
+                                   fsm_params=(launch_parts.person_watch_params(site)
                                                if watch in ("true", "1") else None),
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None))]

@@ -272,7 +272,15 @@ def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
 
 
 # 사람 감시를 비전 판단 결과로 켜는 pode_fsm 파라미터(launch 인자가 없어 SetParameter로)
-PERSON_WATCH_PARAMS = {"person_watch": True, "person_vision_topic": "vision/detections"}
+PERSON_WATCH_PARAMS = {"person_watch": True, "person_vision_topic": "vision/detections",
+                       "person_cart_classes": "cart object"}  # 대역은 상자를 object로 낸다
+
+
+def person_watch_params(site) -> dict:
+    """PERSON_WATCH_PARAMS에 관제 지도 구역(우회 허용 범위)을 더한다."""
+    zones = ";".join(f"{name}:" + ",".join(f"{v:g}" for rect in zone.rects for v in rect)
+                     for name, zone in site.zones.items())
+    return {**PERSON_WATCH_PARAMS, "person_detour_zones": zones}
 
 
 def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: str = "",
@@ -282,7 +290,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           nav_overrides: dict | None = None, lidar_noise: float | None = None,
           fixed_line_check: bool = True, narrow_strips: str = "",
           wall_band_m: float = 0.05, peer_layer: bool = False,
-          avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False, vision_detections: bool = False,
+          avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
+          vision_detections: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,

@@ -1,0 +1,421 @@
+"""사람 모형 · 카트 판단(먼저 멈춤 → 기다림 → 우회). ROS 없이 돌고 시각은 초로 준다."""
+import math
+
+import pytest
+from pode_fsm.backup import BackUp
+from pode_fsm.core import BLOCKED, MOVING, ClearCostmap, Finish, FsmParams, PodeFsm, SendPath
+from pode_fsm.geometry import Polyline
+from pode_fsm.nav_goal import MODE_NAV_GOAL, SendNavGoal
+from pode_fsm.person_moves import PlanPath
+from pode_fsm.person_watch import (
+    COSTMAP,
+    LEAVES_ZONE,
+    NO_PATH,
+    NOT_JOINED,
+    TOO_CLOSE,
+    TOO_LONG,
+    PersonParams,
+    Seen,
+    along_on,
+    detour_problem,
+    kind_of,
+    parse_zones,
+    zones_on,
+)
+
+NORTH = math.pi / 2
+START, END = (0.35, 1.55), (0.35, 2.65)
+POSE = (0.35, 1.60, NORTH)
+STILL, DRIVING = (0.0, 0.0), (0.2, 0.0)
+PERSON_AT = (0.35, 2.00)  # 로봇 중심에서 길을 따라 0.40
+ZONES = "T:0,1,1,3"
+# 사람 동쪽으로 돌아 0.30 너머(2.30)에서 길로 돌아오는 우회 길
+DETOUR = [(0.35, 1.60), (0.60, 2.00), (0.35, 2.30)]
+
+
+def clear(_points):
+    return False
+
+
+def blocked(_points):
+    return True
+
+
+def kinds(cmds):
+    return [type(c).__name__ for c in cmds]
+
+
+def of(cmds, kind):
+    return [c for c in cmds if isinstance(c, kind)]
+
+
+def make(t=0.0, pose=POSE, local_yield=False, **person):
+    person.setdefault("enabled", True)
+    person.setdefault("zones", parse_zones(ZONES))
+    fsm = PodeFsm(FsmParams(local_yield=local_yield, heartbeat_timeout_s=0.0),
+                  person=PersonParams(**person))
+    fsm.tick(t, pose, STILL, clear)
+    return fsm
+
+
+def go(fsm, t=0.0, pose=POSE, target_id="T", mode=""):
+    return fsm.move("g", t, target_id, (*END, NORTH), [START, END], pose, mode=mode)
+
+
+def person(x=PERSON_AT[0], y=PERSON_AT[1], kind="person"):
+    return [Seen(kind, x, y)]
+
+
+def stopped_for(fsm, t=1.0, items=None, mode="", target_id="T", **person_params):
+    """길 위 사람 앞에서 선 상태(시각 t)를 만든다."""
+    go(fsm, 0.0, mode=mode, target_id=target_id)
+    fsm.see(t, items if items is not None else person())
+    return fsm.tick(t, POSE, DRIVING, clear)
+
+
+def run(fsm, t0, t1, items=..., pose=POSE, speed=STILL, obstacle=clear, dt=0.05):
+    """t0~t1을 dt마다 돈다. items가 ...이면 비전을 넣지 않는다(끊김)."""
+    out, t = [], t0
+    while t <= t1 + 1e-9:
+        if items is not ...:
+            fsm.see(t, items)
+        out += fsm.tick(t, pose, speed, obstacle)
+        t = round(t + dt, 6)
+    return out
+
+
+# ---- 순수 계산 ----
+def test_zone_text_gives_named_rectangle_groups():
+    zones = parse_zones("HALL:0,0,1.98,0.395, 0,0.395,1.78,0.63; EXPRESS:0.5,0.794,1.574,0.98")
+    assert zones == (("HALL", ((0.0, 0.0, 1.98, 0.395), (0.0, 0.395, 1.78, 0.63))),
+                     ("EXPRESS", ((0.5, 0.794, 1.574, 0.98),)))
+    assert parse_zones("") == ()
+    with pytest.raises(ValueError):
+        parse_zones("HALL:0,0,1")
+
+
+def test_only_zones_the_original_path_passes_are_allowed():
+    zones = parse_zones("A:0,0,1,1;B:1,0,2,1;C:0,1,1,2")
+    rects = zones_on(zones, [(0.5, 0.5), (1.5, 0.5)])
+    assert rects == [(0.0, 0.0, 1.0, 1.0), (1.0, 0.0, 2.0, 1.0)]
+
+
+def test_a_point_is_on_the_way_only_ahead_inside_the_corridor_and_reach():
+    line = Polyline([START, END])
+    assert along_on(line, 0.05, PERSON_AT, 0.12, 0.45) == pytest.approx(0.40)
+    assert along_on(line, 0.05, (0.46, 2.0), 0.12, 0.45) == pytest.approx(0.40)
+    assert along_on(line, 0.05, (0.48, 2.0), 0.12, 0.45) is None, "beside the corridor"
+    assert along_on(line, 0.05, (0.35, 2.2), 0.12, 0.45) is None, "farther than the reach"
+
+
+def test_class_names_come_from_the_parameters():
+    p = PersonParams(person_classes=("human",), cart_classes=("cart", "object"))
+    assert [kind_of(c, p) for c in ("human", "object", "person", "robot")] == [
+        "person", "cart", None, None]
+
+
+def test_detour_checks_each_bar():
+    p = PersonParams(enabled=True)
+    rects = [(0.0, 1.0, 1.0, 3.0)]
+    start, goal = DETOUR[0], DETOUR[-1]
+    ok = detour_problem(DETOUR, start, goal, rects, PERSON_AT, p, 0.15)
+    assert ok == ""
+    assert detour_problem(DETOUR[:1], start, goal, rects, PERSON_AT, p, 0.15) == NO_PATH
+    assert detour_problem(DETOUR, start, (0.35, 2.6), rects, PERSON_AT, p, 0.15) == NOT_JOINED
+    out = [(0.35, 1.60), (1.20, 2.00), (0.35, 2.30)]
+    assert detour_problem(out, start, goal, rects, PERSON_AT, p, 0.15) == LEAVES_ZONE
+    wide = [(0.35, 1.60), (0.95, 1.60), (0.95, 2.30), (0.35, 2.30)]
+    assert detour_problem(wide, start, goal, rects, PERSON_AT, p, 0.15) == TOO_LONG
+    through = [(0.35, 1.60), (0.40, 2.00), (0.35, 2.30)]
+    assert detour_problem(through, start, goal, rects, PERSON_AT, p, 0.15) == TOO_CLOSE
+
+
+# ---- 기본 꺼짐과 시작 조건 ----
+def test_off_by_default_vision_changes_nothing():
+    fsm = PodeFsm(FsmParams(local_yield=False, heartbeat_timeout_s=0.0))
+    fsm.tick(0.0, POSE, STILL, clear)
+    go(fsm)
+    fsm.see(1.0, person())
+    assert fsm.tick(1.0, POSE, DRIVING, clear) == []
+    assert fsm.state() == MOVING and fsm.person_obstacle() is None
+
+
+def test_a_person_on_the_path_within_reach_stops_the_leg_at_once():
+    fsm = make()
+    cmds = stopped_for(fsm)
+    assert kinds(cmds) == ["CancelNav"]
+    assert fsm.state() == BLOCKED
+    assert fsm.person_obstacle() == (*PERSON_AT, "person")
+    assert fsm.take_person_logs()[0].startswith("PERSON_STOP kind=person along=0.40")
+
+
+def test_a_person_farther_than_the_reach_or_beside_the_path_is_left_alone():
+    for spot in [(0.35, 2.10), (0.50, 2.00)]:
+        fsm = make()
+        assert stopped_for(fsm, items=person(*spot)) == []
+        assert fsm.state() == MOVING
+
+
+def test_no_vision_means_no_new_stop():
+    fsm = make()
+    go(fsm)
+    assert run(fsm, 0.0, 2.0, speed=DRIVING) == []
+    fsm.see(2.0, person(), lost=True)  # 끊김 표지가 섞인 판단도 끊김이다
+    assert fsm.tick(2.1, POSE, DRIVING, clear) == []
+    assert fsm.state() == MOVING
+
+
+def test_robots_and_unknown_kinds_are_not_fed_in():
+    fsm = make()
+    assert stopped_for(fsm, items=[]) == []
+
+
+# ---- 기다림 안에 비키면 가던 길로 ----
+def test_a_person_who_leaves_within_the_wait_lets_the_robot_go_on_the_same_path():
+    fsm = make()
+    stopped_for(fsm)
+    assert run(fsm, 1.05, 2.0, person()) == []
+    assert run(fsm, 2.05, 2.45, []) == [], "waits clear_s after the last sight"
+    cmds = run(fsm, 2.5, 2.6, [])
+    [send] = of(cmds, SendPath)
+    assert not of(cmds, PlanPath)
+    xs = {round(x, 3) for x, _, _ in send.poses}
+    assert xs == {0.35} and send.poses[-1][:2] == pytest.approx(END)
+    assert fsm.state() == MOVING and fsm.person_obstacle() is None
+
+
+def test_after_the_person_leaves_lidar_still_seeing_something_hands_over_to_lidar():
+    fsm = make()
+    stopped_for(fsm)
+    cmds = run(fsm, 1.05, 1.6, [], obstacle=blocked)
+    assert cmds == [] and fsm.person_obstacle() is None
+    assert "PERSON_FALLBACK why=lidar_only" in fsm.take_person_logs()
+    assert fsm._active.waiting_since is not None
+    cmds = run(fsm, 1.65, 3.0, [])  # 라이다 흐름: 트이면 남은 길을 다시 보낸다
+    assert len(of(cmds, SendPath)) == 1
+
+
+# ---- 계속 있으면 기다린 뒤 우회 ----
+def test_a_person_who_stays_gets_a_detour_request_only_after_the_wait():
+    fsm = make(wait_s=3.0)
+    stopped_for(fsm)
+    assert of(run(fsm, 1.05, 3.95, person()), PlanPath) == []
+    [ask] = of(run(fsm, 4.0, 4.0, person()), PlanPath)
+    assert ask.start == pytest.approx(POSE)
+    assert ask.goal == pytest.approx((0.35, 2.30, NORTH))  # 사람 너머 rejoin_m 0.30
+    assert fsm.state() == BLOCKED
+
+
+def test_a_checked_detour_is_driven_as_a_path_then_the_leg_goes_on():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    [send] = fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    assert isinstance(send, SendPath) and send.seq == ask.seq and send.final_goal is False
+    assert send.poses[0][:2] == pytest.approx(DETOUR[0])
+    assert send.poses[-1] == pytest.approx((0.35, 2.30, NORTH))
+    assert fsm.state() == MOVING and fsm.person_obstacle() is None
+    assert run(fsm, 2.1, 3.0, person(), speed=DRIVING) == [], "no stop for the known person"
+    rejoin = (0.35, 2.30, NORTH)
+    cmds = fsm.nav_result(send.seq, "succeeded", 3.05, rejoin, clear)
+    [rest] = of(cmds, SendPath)
+    assert rest.seq > send.seq and rest.final_goal is True
+    assert rest.poses[0][:2] == pytest.approx((0.35, 2.30), abs=0.03)
+    assert rest.poses[-1][:2] == pytest.approx(END)
+    assert any(t.startswith("PERSON_REJOIN") for t in fsm.take_person_logs())
+
+
+@pytest.mark.parametrize("points, why", [
+    ([(0.35, 1.60), (1.20, 2.00), (0.35, 2.30)], LEAVES_ZONE),
+    ([(0.35, 1.60), (0.40, 2.00), (0.35, 2.30)], TOO_CLOSE),
+    ([], NO_PATH),
+])
+def test_a_bad_detour_is_refused_tried_once_more_then_the_robot_stays(points, why):
+    fsm = make(wait_s=1.0, retry_s=1.0, detour_tries=2)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    assert fsm.plan_result(ask.seq, points, 2.05, POSE, clear) == []
+    assert f"PERSON_DETOUR_REJECT why={why} tries_left=1" in fsm.take_person_logs()
+    assert fsm.state() == BLOCKED
+    [again] = of(run(fsm, 2.1, 3.1, person()), PlanPath)
+    assert again.seq > ask.seq
+    assert fsm.plan_result(again.seq, points, 3.15, POSE, clear) == []
+    assert of(run(fsm, 3.2, 8.0, person()), PlanPath) == []
+    assert fsm.state() == BLOCKED and fsm.has_goal()
+
+
+def test_a_detour_over_a_lidar_obstacle_is_refused():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+
+    def east(points):
+        return any(x > 0.55 for x, _ in points)
+    assert fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, east) == []
+    assert f"PERSON_DETOUR_REJECT why={COSTMAP} tries_left=1" in fsm.take_person_logs()
+
+
+def test_no_planner_answer_counts_as_a_refused_detour():
+    fsm = make(wait_s=1.0, plan_timeout_s=2.0)
+    stopped_for(fsm)
+    run(fsm, 1.05, 2.0, person())
+    run(fsm, 2.05, 4.0, person())
+    assert "PERSON_DETOUR_REJECT why=plan_timeout tries_left=1" in fsm.take_person_logs()
+
+
+def test_a_person_who_leaves_while_the_path_is_planned_lets_the_robot_go_on():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    run(fsm, 2.05, 2.6, [])
+    assert fsm.plan_result(ask.seq, DETOUR, 2.65, POSE, clear) == []
+    [send] = of(run(fsm, 2.7, 2.7, []), SendPath)
+    assert {round(x, 3) for x, _, _ in send.poses} == {0.35}
+
+
+def test_a_failed_detour_stands_again_and_goes_on_when_the_person_leaves():
+    fsm = make(wait_s=1.0, detour_tries=1)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    mid = (0.55, 1.90, 1.2)
+    assert fsm.nav_result(ask.seq, "aborted", 2.5, mid, clear) == []
+    assert fsm.state() == BLOCKED
+    assert of(run(fsm, 2.55, 4.0, person(), pose=mid), PlanPath) == []
+    [send] = of(run(fsm, 4.05, 4.7, [], pose=mid), SendPath)
+    assert send.poses[-1][:2] == pytest.approx(END)
+
+
+def test_standing_on_the_detour_with_lidar_blocked_cancels_it():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    assert run(fsm, 2.1, 2.9, person(), obstacle=blocked) == []
+    cmds = run(fsm, 2.95, 3.2, person(), obstacle=blocked)
+    assert kinds(cmds) == ["CancelNav"]
+    assert fsm.state() == BLOCKED
+
+
+# ---- 카트: 기다리지 않고 정적 회피 ----
+def test_a_cart_is_detoured_right_after_the_map_settles_without_the_person_wait():
+    fsm = make(wait_s=3.0, cart_settle_s=1.2)
+    cmds = stopped_for(fsm, items=person(kind="cart"))
+    assert kinds(cmds) == ["CancelNav"] and fsm.person_obstacle()[2] == "cart"
+    cart = person(kind="cart")
+    assert of(run(fsm, 1.05, 2.15, cart), PlanPath) == []
+    assert len(of(run(fsm, 2.2, 2.2, cart), PlanPath)) == 1
+
+
+def test_a_cart_that_turns_out_to_be_a_person_waits_the_person_wait():
+    fsm = make(wait_s=3.0, cart_settle_s=1.2)
+    stopped_for(fsm, items=person(kind="cart"))
+    assert of(run(fsm, 1.05, 3.95, person()), PlanPath) == []
+    assert len(of(run(fsm, 4.0, 4.0, person()), PlanPath)) == 1
+
+
+# ---- 모름: 비전이 끊기면 지금처럼 라이다만 ----
+def test_vision_lost_while_waiting_hands_over_to_the_lidar_flow():
+    fsm = make(wait_s=3.0, stale_s=0.5)
+    stopped_for(fsm)
+    assert run(fsm, 1.05, 1.5, ..., obstacle=blocked) == []
+    run(fsm, 1.55, 1.6, ..., obstacle=blocked)
+    assert "PERSON_FALLBACK why=vision_lost" in fsm.take_person_logs()
+    assert fsm.person_obstacle() is None
+    cmds = run(fsm, 1.65, 4.0, ..., obstacle=blocked)
+    assert of(cmds, BackUp) or of(cmds, ClearCostmap), "the old lidar self-recovery runs"
+
+
+def test_a_lost_marker_in_the_message_also_hands_over():
+    fsm = make()
+    stopped_for(fsm)
+    fsm.see(1.1, [], lost=True)
+    fsm.tick(1.1, POSE, STILL, clear)
+    assert "PERSON_FALLBACK why=vision_lost" in fsm.take_person_logs()
+
+
+def test_while_standing_for_a_person_lidar_never_starts_a_backup():
+    fsm = make(wait_s=3.0)
+    stopped_for(fsm)
+    cmds = run(fsm, 1.05, 3.9, person(), obstacle=blocked)
+    assert cmds == [] and fsm.state() == BLOCKED
+
+
+# ---- 우회하지 않는 다리 ----
+def test_a_cleaning_line_stands_but_never_detours():
+    fsm = make(wait_s=1.0)
+    stopped_for(fsm, target_id="clean_line_3")
+    assert of(run(fsm, 1.05, 5.0, person()), PlanPath) == []
+    assert "PERSON_HOLD kind=person why=no_detour_leg" in fsm.take_person_logs()
+    assert fsm.state() == BLOCKED
+
+
+def test_without_zones_the_robot_stands_and_leaves_it_to_the_fleet():
+    fsm = make(wait_s=1.0, zones=())
+    stopped_for(fsm)
+    assert of(run(fsm, 1.05, 5.0, person()), PlanPath) == []
+    assert fsm.state() == BLOCKED and fsm.person_obstacle() is not None
+
+
+def test_the_late_cancel_result_of_the_stopped_path_does_not_end_the_goal():
+    fsm = make()
+    go(fsm)
+    first = fsm._active.seq
+    stopped_for(fsm)
+    assert fsm.nav_result(first, "canceled", 1.2, POSE, clear) == []
+    assert fsm.has_goal() and fsm.state() == BLOCKED
+
+
+def test_a_new_goal_drops_the_hold():
+    fsm = make()
+    stopped_for(fsm)
+    go(fsm, 1.5)
+    assert fsm.person_obstacle() is None and fsm.state() == MOVING
+
+
+# ---- nav_goal 다리 ----
+def test_a_nav_goal_leg_pauses_and_sends_the_same_goal_again_when_the_person_leaves():
+    fsm = make(local_yield=True)
+    [goal] = of(go(fsm, mode=MODE_NAV_GOAL), SendNavGoal)
+    fsm.see(1.0, person())
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, clear)) == ["CancelNavGoal"]
+    assert fsm.nav_goal_result(goal.seq, "canceled", 1.1, POSE) == []
+    assert fsm.has_goal() and fsm.state() == BLOCKED
+    assert run(fsm, 1.05, 2.0, person()) == [], "no local yield while standing"
+    [again] = of(run(fsm, 2.05, 2.6, []), SendNavGoal)
+    assert again.pose == goal.pose and again.seq > goal.seq
+
+
+def test_a_nav_goal_leg_detours_with_a_path_then_sends_its_goal_again():
+    fsm = make(wait_s=1.0)
+    go(fsm, mode=MODE_NAV_GOAL)
+    fsm.see(1.0, person())
+    fsm.tick(1.0, POSE, DRIVING, clear)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    [send] = fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    assert isinstance(send, SendPath)
+    cmds = fsm.nav_result(send.seq, "succeeded", 3.0, (0.35, 2.30, NORTH), clear)
+    [again] = of(cmds, SendNavGoal)
+    assert again.pose[:2] == pytest.approx(END)
+
+
+def test_a_nav_goal_cancel_during_the_detour_also_cancels_the_path():
+    fsm = make(wait_s=1.0)
+    go(fsm, mode=MODE_NAV_GOAL)
+    fsm.see(1.0, person())
+    fsm.tick(1.0, POSE, DRIVING, clear)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)
+    fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    cmds = fsm.cancel("g", 2.5)
+    assert "CancelNav" in kinds(cmds) and of(cmds, Finish)
+
+
+def test_a_nav_goal_leg_watches_the_nav2_path_when_one_is_fresh():
+    curve = [(0.35, 1.60), (0.35, 1.80), (0.70, 1.80), (0.70, 2.65), (0.35, 2.65)]
+    fsm = make()
+    go(fsm, mode=MODE_NAV_GOAL)
+    fsm.nav_plan(0.9, curve)
+    fsm.see(1.0, person(0.35, 1.95))  # 곧은 줄 위지만 Nav2 길 밖
+    assert fsm.tick(1.0, POSE, DRIVING, clear) == []
+    fsm.see(1.1, person(0.60, 1.80))  # Nav2 길 위 0.45 안
+    assert kinds(fsm.tick(1.1, POSE, DRIVING, clear)) == ["CancelNavGoal"]

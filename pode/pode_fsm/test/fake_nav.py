@@ -1,6 +1,7 @@
 """시험용 가짜 Nav2 controller와 클라이언트(rclpy가 있을 때만 import).
 
-follow_path, backup, navigate_to_pose를 흉내 내 경로를 따라 TF와 odom을 낸다. 새 목표는 옛 목표를 ABORTED로 끝내고,
+follow_path, backup, navigate_to_pose, compute_path_to_pose를 흉내 내 경로를 따라 TF와 odom을 낸다.
+새 목표는 옛 목표를 ABORTED로 끝내고,
 앞에 물체가 있으면 서며 FollowPath는 1초 뒤 실패로 끝낸다(NavigateToPose는 서서 기다린다). FollowPathReverse는 뒤로 따른다."""
 from __future__ import annotations
 
@@ -9,9 +10,10 @@ import threading
 import time
 
 from geometry_msgs.msg import TransformStamped
-from nav2_msgs.action import BackUp, FollowPath, NavigateToPose
+from nav2_msgs.action import BackUp, ComputePathToPose, FollowPath, NavigateToPose
 from nav2_msgs.msg import SpeedLimit
 from nav2_msgs.srv import ClearEntireCostmap
+from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
@@ -24,6 +26,25 @@ STEP_HZ = 50.0
 STOP_GAP_M = 0.25  # 물체가 경로 앞 이 거리 안이면 선다
 FAIL_AFTER_S = 1.0
 REVERSE_CONTROLLER = "FollowPathReverse"
+PLAN_STEP_M = 0.05
+
+
+def plan_around(start, goal, obstacle, side_m):
+    """곧은 줄이 물체 0.15 m 안을 지나면 물체 옆(진행 방향 오른쪽) side_m 점을 거친다."""
+    pts = [start, goal]
+    if obstacle is not None:
+        (ax, ay), (bx, by) = start, goal
+        dx, dy = bx - ax, by - ay
+        n = math.hypot(dx, dy) or 1.0
+        f = max(0.0, min(1.0, ((obstacle[0] - ax) * dx + (obstacle[1] - ay) * dy) / (n * n)))
+        qx, qy = ax + f * dx, ay + f * dy
+        if math.hypot(obstacle[0] - qx, obstacle[1] - qy) < 0.15:
+            pts = [start, (obstacle[0] + side_m * dy / n, obstacle[1] - side_m * dx / n), goal]
+    out = [pts[0]]
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        k = max(1, math.ceil(math.hypot(bx - ax, by - ay) / PLAN_STEP_M))
+        out += [(ax + (bx - ax) * i / k, ay + (by - ay) * i / k) for i in range(1, k + 1)]
+    return out
 
 
 class FakeNav(Node):
@@ -57,6 +78,8 @@ class FakeNav(Node):
         self._stopping = False
         self._blocked_since: float | None = None
         self._outcome: dict[int, str] = {}
+        self.plans = []  # 받은 compute_path_to_pose마다 (시각, 시작 x·y, 끝 x·y)
+        self.plan_side_m = 0.25  # 물체를 비켜 지나는 옆 거리(시험이 바꾼다)
         self.hold_follow = 0  # 이만큼의 다음 FollowPath를 수락만 하고 실행하지 않는다(H2 흉내)
         self._held = None
         self._tf = TransformBroadcaster(self)
@@ -89,6 +112,9 @@ class FakeNav(Node):
             goal_callback=lambda _g: GoalResponse.ACCEPT,
             cancel_callback=self._on_nav_goal_cancel,
             handle_accepted_callback=self._accepted_nav_goal, callback_group=group)
+        self._plan_server = ActionServer(
+            self, ComputePathToPose, "compute_path_to_pose", execute_callback=self._execute_plan,
+            callback_group=group)
         self.create_service(ClearEntireCostmap, "local_costmap/clear_entirely_local_costmap",
                             self._on_clear, callback_group=group)
         # lifecycle_manager_navigation의 is_active 흉내: 거짓이면 서버는 보여도 아직 켜지는 중
@@ -201,6 +227,22 @@ class FakeNav(Node):
                 return FollowPath.Result(error_code=FollowPath.Result.NO_VALID_CONTROL,
                                          error_msg="fake collision ahead")
             time.sleep(0.005)
+
+    def _execute_plan(self, handle):
+        s, g = handle.request.start.pose.position, handle.request.goal.pose.position
+        with self.lock:
+            self.plans.append((time.monotonic(), (s.x, s.y), (g.x, g.y)))
+            pts = plan_around((s.x, s.y), (g.x, g.y), self.obstacle, self.plan_side_m)
+        res = ComputePathToPose.Result()
+        res.path.header.frame_id = "map"
+        for x, y in pts:
+            ps = PoseStamped()
+            ps.header.frame_id = "map"
+            ps.pose.position.x, ps.pose.position.y = x, y
+            ps.pose.orientation.w = 1.0
+            res.path.poses.append(ps)
+        handle.succeed()
+        return res
 
     def _on_clear(self, _req, res):
         with self.lock:
