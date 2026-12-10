@@ -140,7 +140,11 @@ check_repeated() {  # 판정 칸에 같은 실패가 두 번이면 멈춘다(참
   rep=$(python3 "$HERE/gz_summary.py" "$OUT" --repeated "$2" "$3") || stop_chain 4 "$1 같은 실패 두 번: $rep"
 }
 
-broken=$(find "$OUT" -maxdepth 1 -name '*.try*' -type d | wc -l)
+# 불완전 launch는 이 PART의 칸 것만 센다(참고 칸과 판정 칸이 서로의 멈춤에 끼지 않게)
+broken=0
+for item in $CELLS; do
+  broken=$((broken + $(find "$OUT" -maxdepth 1 -name "${item%%:*}__${item#*:}.try*" -type d | wc -l)))
+done
 for item in $CELLS; do
   scene=${item%%:*}; var=${item#*:}
   cell=$OUT/${scene}__$var
@@ -165,5 +169,7 @@ for item in $CELLS; do
   touch "$cell/done"  # launch가 끝까지 돌았다(판정과 무관)
   check_repeated "$item" "$scene" "$var"
 done
-python3 "$HERE/gz_summary.py" "$OUT" > "$OUT/summary.md" 2>&1
-say "모두 끝. 요약 $OUT/summary.md"
+SUMMARY=$OUT/summary.md
+[ "$PART" = ref ] && SUMMARY=$OUT/summary_ref.md   # 참고 칸은 판정 요약을 덮지 않는다
+python3 "$HERE/gz_summary.py" "$OUT" > "$SUMMARY" 2>&1
+say "모두 끝. 요약 $SUMMARY"

@@ -368,6 +368,23 @@ def test_the_reference_part_runs_only_the_aisle_cell_even_after_a_stopped_judged
     assert rc == 6 and args == [NAV]
 
 
+def test_reference_tries_do_not_count_as_broken_launches_of_the_judged_chain(tmp_path):
+    (tmp_path / "out" / "e3q2_cart_aisle__navfn.try1").mkdir(parents=True)  # 참고 칸의 불완전 launch 하나
+    rc, out, _ = chain(tmp_path, broken=1)  # 판정 칸 불완전 launch 하나는 다시 돌고 지나간다
+    assert rc == 0 and not (out / "STOPPED").exists()
+
+
+def test_the_reference_part_writes_its_own_summary_and_keeps_the_judged_one(tmp_path):
+    pytest.importorskip("matplotlib")
+    rc, out, _ = chain(tmp_path, broken=0)
+    judged = (out / "summary.md").read_text()
+    (tmp_path / "args").unlink()
+    rc, out, args = chain(tmp_path, broken=0, plans=None, PART="ref")
+    assert rc == 0 and args == [NAV]
+    assert (out / "summary.md").read_text() == judged
+    assert "참고(판정 안 함)" in (out / "summary_ref.md").read_text()
+
+
 def test_a_stopped_reference_part_keeps_the_judged_stop_reason(tmp_path):
     rc, out, _ = chain(tmp_path, broken=0, STALL_me_q2="12")
     reason = (out / "STOPPED").read_text()
