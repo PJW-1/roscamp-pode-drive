@@ -1,4 +1,6 @@
-# ---- fleet 시작 Hello: epoch 발급과 진행 중 운반 건 보류 (F-06, 한 트랜잭션, ROS 의존 없음) ----
+# ---- fleet 시작 Hello: epoch 발급과 재시작 처리 (F-06 · F-14 ①, 한 트랜잭션, ROS 의존 없음) ----
+# 재시작 처리: 배정됨(ASSIGNED)은 접수됨으로 되돌리고, 로봇 없는 일시 중지(재배정 대기)는 그대로 두며,
+# 나머지 진행 중 건은 보류(HELD)한다.
 import logging
 
 import psycopg
@@ -64,7 +66,7 @@ def _apply(conn: psycopg.Connection, hello: HelloIn, kind: list[str]) -> HelloOu
     conn.execute(
         "UPDATE bridge_session SET epoch = %s, boot_id = %s, hello_at = now() WHERE node = %s",
         (new_epoch, hello.boot_id, hello.node))
-    # 죽은 fleet이 몰던 진행 중 건 보류 (F-06)
+    # 죽은 fleet이 몰던 진행 중 건 처리 (F-06 · F-14 ①)
     _hold_active(conn, new_epoch)
     kind.append(f"새 세션 (이전 boot_id={boot_id}, epoch {epoch})")
     return HelloOut(True, new_epoch)
@@ -84,10 +86,17 @@ def _lock_orders(conn: psycopg.Connection, order_ids: list[str]) -> dict[str, st
         "FOR UPDATE", (order_ids,)).fetchall())
 
 
-# ---- 진행 중 운반 건 보류 ----
-def _hold_active(conn: psycopg.Connection, epoch: int) -> None:
-    """진행 중(ACTIVE)인 운반 건 모두를 HELD(FLEET_RESTART, actor SYSTEM)로, 번호는 (epoch, 0).
+# ---- 재시작 처리 (상태별) ----
+# 재배정 대기: 로봇 없는 일시 중지. fleet이 새로 켜져도 주인이 없으니 건드리지 않는다
+_PARKED = "(status = 'FILLING_PAUSE' AND robot_id IS NULL)"
 
+
+def _hold_active(conn: psycopg.Connection, epoch: int) -> None:
+    """재시작 처리: 진행 중(ACTIVE) 운반 건을 상태별로 바꾸고 번호는 모두 (epoch, 0).
+
+    - ASSIGNED: RECEIVED로 되돌리고 robot_id를 비운다 (이력 사유 FLEET_RESTART, actor SYSTEM).
+    - 로봇 없는 FILLING_PAUSE(재배정 대기): 잠그지도 바꾸지도 않는다.
+    - 나머지(FILLING · 로봇 있는 FILLING_PAUSE · TRANSPORTING): HELD.
     번호를 (새 epoch, 0)으로 두면 죽은 fleet의 옛 epoch 보고는 DUPLICATE로 걸러지고,
     새 fleet의 첫 보고 (새 epoch, 1)부터 반영된다.
     잠금은 bridge_session → 주문(order_id 순) → trip(trip_id 순). 원장에 쓰지 않아 7001은 없다.
@@ -99,25 +108,45 @@ def _hold_active(conn: psycopg.Connection, epoch: int) -> None:
     orders: dict[str, str] = {}  # 잠근 주문 -> 잠글 때의 상태
     while True:
         new_ids = [oid for (oid,) in conn.execute(
-            "SELECT DISTINCT order_id FROM trip WHERE status = ANY(%s) ORDER BY order_id",
-            (active,)).fetchall() if oid not in orders]
+            f"SELECT DISTINCT order_id FROM trip WHERE status = ANY(%s) AND NOT {_PARKED} "
+            "ORDER BY order_id", (active,)).fetchall() if oid not in orders]
         if not new_ids:
             break
         orders.update(_lock_orders(conn, new_ids))
-    # 잠근 주문 안의 진행 중 건만 trip_id 순으로 잠근다
+    # 잠근 주문 안의 대상 건만 trip_id 순으로 잠근다
     trips = conn.execute(
-        "SELECT trip_id, order_id, status, robot_id FROM trip "
-        "WHERE status = ANY(%s) AND order_id = ANY(%s) ORDER BY trip_id FOR UPDATE",
-        (active, list(orders))).fetchall()
+        f"SELECT trip_id, order_id, status, robot_id FROM trip "
+        f"WHERE status = ANY(%s) AND NOT {_PARKED} AND order_id = ANY(%s) "
+        "ORDER BY trip_id FOR UPDATE", (active, list(orders))).fetchall()
+    held = reverted = 0
     for trip_id, order_id, status, robot_id in trips:
-        conn.execute(
-            "UPDATE trip SET status = 'HELD', report_epoch = %s, report_n = 0 "
-            "WHERE trip_id = %s", (epoch, trip_id))
+        if status == "ASSIGNED":
+            to_status = "RECEIVED"
+            conn.execute(
+                "UPDATE trip SET status = 'RECEIVED', robot_id = NULL, report_epoch = %s, "
+                "report_n = 0 WHERE trip_id = %s", (epoch, trip_id))
+            reverted += 1
+        else:
+            to_status = "HELD"
+            conn.execute(
+                "UPDATE trip SET status = 'HELD', report_epoch = %s, report_n = 0 "
+                "WHERE trip_id = %s", (epoch, trip_id))
+            held += 1
         conn.execute(
             "INSERT INTO status_history (order_id, trip_id, from_status, to_status, reason, "
-            "robot_id, actor) VALUES (%s, %s, %s, 'HELD', 'FLEET_RESTART', %s, 'SYSTEM')",
-            (order_id, trip_id, status, robot_id))
+            "robot_id, actor) VALUES (%s, %s, %s, %s, 'FLEET_RESTART', %s, 'SYSTEM')",
+            (order_id, trip_id, status, to_status, robot_id))
+    # 주문 요약은 주문의 모든 건(재배정 대기 포함)을 보고 다시 계산한다
     for order_id, order_cur in orders.items():
         recompute_order_summary(conn, order_id, order_cur)
-    if trips:
-        log.warning("fleet 재시작: 진행 중 운반 건 %d개를 보류 (epoch %d)", len(trips), epoch)
+    # 재배정 대기 수는 로그용이라 잠그지 않고 센다
+    parked = conn.execute(
+        "SELECT count(*) FROM trip WHERE status = 'FILLING_PAUSE' AND robot_id IS NULL"
+    ).fetchone()[0]
+    if held:
+        log.warning("fleet 재시작: 진행 중 운반 건 %d개를 보류 (epoch %d)", held, epoch)
+    if reverted:
+        log.warning("fleet 재시작: 배정됨 운반 건 %d개를 접수됨으로 되돌림 (epoch %d)",
+                    reverted, epoch)
+    if parked:
+        log.warning("fleet 재시작: 재배정 대기 운반 건 %d개는 그대로 (epoch %d)", parked, epoch)
