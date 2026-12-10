@@ -56,10 +56,11 @@ def main(folder: str, case: str) -> int:
         "ok": len(done) == 1 and done[0]["source"] == target and done[0]["detail"] in want,
         "value": [(e["time_s"], e["source"], e["detail"]) for e in done], "expected": sorted(want)}
     # G5-b2 경우 확인: 실패 이유와 출고 사건의 순서
-    failed = [e for e in events if e["code"] == "SWAP_FAILED" and e["source"] == target]
-    t_fail = float(failed[0]["time_s"]) if failed else math.nan
+    # 순서는 events.csv의 행 순서(모니터가 받은 순서)로 본다. 시각은 같을 수 있다
+    failed = [(i, e) for i, e in enumerate(events)
+              if e["code"] == "SWAP_FAILED" and e["source"] == target]
     order = bound[0] if bound else ""
-    shipped = [float(e["time_s"]) for e in events if e["code"] == "ORDER_SHIPPED"
+    shipped = [i for i, e in enumerate(events) if e["code"] == "ORDER_SHIPPED"
                and e["detail"].split()[:1] == [order]]
     if case == "lock":
         unlock = [r for r in driver if r["what"] == "set_lock_answer"]
@@ -67,11 +68,12 @@ def main(folder: str, case: str) -> int:
         b2_value = unlock
     else:
         reason = {"take_full": "PICK_FAILED", "put_empty": "RECOGNITION_ERROR"}[case]
-        before = shipped and failed and shipped[0] < t_fail
-        ok_b2 = (len(failed) == 1 and reason in failed[0]["detail"] and len(shipped) == 1
-                 and (bool(before) if case == "put_empty" else not before))
-        b2_value = {"swap_failed": [(e["time_s"], e["detail"]) for e in failed],
-                    "order": order, "order_shipped_s": shipped}
+        before = bool(shipped and failed and shipped[0] < failed[0][0])
+        ok_b2 = (len(failed) == 1 and reason in failed[0][1]["detail"] and len(shipped) == 1
+                 and (before if case == "put_empty" else not before))
+        b2_value = {"swap_failed": [(i, e["time_s"], e["detail"]) for i, e in failed],
+                    "order": order,
+                    "order_shipped": [(i, events[i]["time_s"]) for i in shipped]}
     out["checks"]["b2_case"] = {"ok": bool(ok_b2), "value": b2_value}
     # G5-c 붙잡힌 동안 제자리: 기준은 실패 사건(경우 1 · 3은 SWAP_FAILED, 경우 2는 첫 SWAP_RETRY나
     # 출고 DOCKED) 시각이나 그 앞의 마지막 보고 위치. 그때부터 MANUAL_SHIP_DONE까지(기준 포함 두 개 이상)
@@ -91,13 +93,13 @@ def main(folder: str, case: str) -> int:
         moved = max(math.hypot(x - x0, y - y0) for _, x, y in held)
     else:
         x0 = y0 = moved = math.nan
-    out["checks"]["c_held_in_place"] = {"ok": len(held) >= 2 and moved <= HOLD_TOL_M,
+    out["checks"]["c_held_in_place"] = {"ok": bool(ref) and len(held) >= 2 and moved <= HOLD_TOL_M,
                                         "value_m": moved, "window_s": [t0, t1],
                                         "samples": len(held)}
     # G5-d 풀린 뒤 자리를 뜬다
     after = [p for p in mine if t1 < p[0] <= t1 + LEAVE_WITHIN_S]
     left = max((math.hypot(x - x0, y - y0) for _, x, y in after), default=0.0)
-    out["checks"]["d_leaves_after_release"] = {"ok": bool(held) and left >= LEAVE_M,
+    out["checks"]["d_leaves_after_release"] = {"ok": bool(ref) and left >= LEAVE_M,
                                                "value_m": left}
     # G5-e · f 시나리오 판정의 건 결과 · 끝남 · 안전 칸
     for key in SUMMARY_KEYS:

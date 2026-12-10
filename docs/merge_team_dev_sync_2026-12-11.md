@@ -50,8 +50,8 @@
 - **판정(한 판마다, 모두 지켜야 그 칸 합격):**
   - G5-a: `manual_ship` 답이 한 번이고 `accepted=true`.
   - G5-b: `MANUAL_SHIP_DONE`이 정확히 한 번이고, 출처가 그 Pode이며, 설명이 `<그 Pode가 묶은 건> SHIPPED`이다. 경우 3은 `no order`도 맞는 것으로 본다(건이 앞서 끝 보고된 뒤라서).
-  - G5-b2 경우 확인: 경우 1은 `SWAP_FAILED` 설명에 `PICK_FAILED`(강제 TAKE_FULL의 이유)가 있고 그 Pode가 묶은 건의 `ORDER_SHIPPED`가 `SWAP_FAILED` 뒤에 난다. 경우 3은 `SWAP_FAILED` 설명에 `RECOGNITION_ERROR`(강제 PUT_EMPTY의 이유)가 있고 그 건의 `ORDER_SHIPPED`가 `SWAP_FAILED`보다 먼저 난다. 경우 2는 `set_lock` 답이 `accepted=true`이다.
-  - G5-c 붙잡기: 기준 위치는 실패 사건(경우 1 · 3은 `SWAP_FAILED`, 경우 2는 첫 `SWAP_RETRY`나 출고 `DOCKED`) 시각이나 그 앞의 마지막 보고 위치다. 그때부터 `MANUAL_SHIP_DONE`까지의 보고 위치(2 Hz, 기준 포함 두 개 이상)가 기준에서 0.03 m 넘게 움직이지 않는다.
+  - G5-b2 경우 확인: 경우 1은 `SWAP_FAILED` 설명에 `PICK_FAILED`(강제 TAKE_FULL의 이유)가 있고 그 Pode가 묶은 건의 `ORDER_SHIPPED`가 `SWAP_FAILED` 뒤에 난다. 경우 3은 `SWAP_FAILED` 설명에 `RECOGNITION_ERROR`(강제 PUT_EMPTY의 이유)가 있고 그 건의 `ORDER_SHIPPED`가 `SWAP_FAILED`보다 먼저 난다. 경우 2는 `set_lock` 답이 `accepted=true`이다. 앞뒤는 `events.csv`의 행 순서(모니터가 받은 순서)로 본다(시각은 같을 수 있음).
+  - G5-c 붙잡기: 기준 위치는 실패 사건(경우 1 · 3은 `SWAP_FAILED`, 경우 2는 첫 `SWAP_RETRY`나 출고 `DOCKED`) 시각이나 그 앞의 마지막 보고 위치다. 그때부터 `MANUAL_SHIP_DONE`까지의 보고 위치(2 Hz, 기준 포함 두 개 이상)가 기준에서 0.03 m 넘게 움직이지 않는다. 기준 위치가 없으면(실패 사건 전 보고가 없으면) 불합격이다.
   - G5-d 풀기: `MANUAL_SHIP_DONE` 뒤 60 s(시뮬) 안에 그 Pode가 붙잡힌 자리에서 0.10 m 넘게 떠난다.
   - G5-e 건 결과: 시나리오 판정의 `order_results`(모든 건 SHIPPED)와 `all_orders_finished`가 ok이고, `timed_out`이 false(모든 로봇 주차)이다.
   - G5-f 안전: `zone_holder_max` · `released_without_position_check` · `unheld_zone_pose` · `robots_isolated`(0)가 ok.
