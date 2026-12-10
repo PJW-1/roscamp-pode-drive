@@ -27,6 +27,11 @@ for T in "${dirs[@]}"; do
   flock -s "$L" bash -c "$C '$L'"; check "shared locks (-sn elsewhere, -s here) are not the heavy lock" 1 $?
   flock -E 75 -s "$L" bash -c "$C '$L'"; check "shared lock after an option value" 1 $?
   wait
+  flock -s "$L" bash -c "$C '$L'"; check "a lone shared lock is not the heavy lock" 1 $?
+  # 물려받은 fd가 잠기지 않은 채이고 아무도 쥐지 않았으면 1이고, 잠금을 새로 잡지 않는다
+  exec 9<"$L"; heavy_lock_mine "$L"; r=$?; exec 9<&-
+  check "unlocked inherited fd, nobody holds" 1 $r
+  flock -n "$L" true; check "the lock is still free afterwards" 0 $?
   heavy_lock_mine "$T/nofile"; check "missing file" 1 $?
 done
 for T in "${dirs[@]}"; do rm -rf "$T"; done
