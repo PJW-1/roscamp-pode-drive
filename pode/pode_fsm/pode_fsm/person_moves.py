@@ -59,7 +59,7 @@ class Hold:
     corridor: float = 0.0  # 선 때 폭: 카트로 선 동안 이 안의 사람을 보면 사람 기다림으로 올린다
     off_mark: tuple[float, float] | None = None  # (시각, 다시 갈 길에서 옆 거리): 멀어지는지 재는 기준
     leaving: bool = False  # 이 서기 동안 사람이 길에서 멀어지는 것을 비전으로 보았다
-    defer_end: float | None = None  # 우회 물음을 미루는 끝(처음 미룰 때 정하고 다시 늘리지 않는다)
+    deferred: bool = False  # 멀어지는 사람이라 우회 물음을 미뤘다(로그 한 번)
 
 
 class PersonMoves:
@@ -248,6 +248,8 @@ class PersonMoves:
                 self._note_leaving(h, now, line.project(h.point)[1])
             else:
                 h.off_mark = None  # 라이다 자리 · 카트는 멀어짐을 재지 않는다
+        else:
+            h.off_mark = None  # 못 본 사이를 건너 재지 않는다
         if h.kind == CART:  # 카트로 선 동안 선 때 폭 안의 사람은 사람 기다림으로 올린다(좁히지 않음)
             wide = ways if h.corridor <= self.pp.corridor_m else self._ways(
                 now, line, 0.0, h.corridor, obstacle)
@@ -267,14 +269,17 @@ class PersonMoves:
                 h.leaving = True
             h.off_mark = (now, off)
 
-    # 멀어지는 사람이면 우회 물음을 leave_defer_s까지 미룬다: 그사이 비키면 우회 없이 간다
-    def _leave_deferred(self, h: Hold, now: float) -> bool:
-        if not h.leaving or h.kind != PERSON or not self._vision_fresh(now):
+    # 지금 길 위 첫 물체가 멀어지는 사람이면 우회 물음을 미룬다: 그사이 비키면 우회 없이 간다
+    # 상한은 선 때부터 wait_s + leave_defer_s(우회 실패 뒤 재시도에도 새로 늘리지 않는다)
+    def _leave_deferred(self, h: Hold, now: float, first: Seen) -> bool:
+        if not h.leaving or first.kind != PERSON or not self._vision_fresh(now):
             return False
-        if h.defer_end is None:
-            h.defer_end = now + self.pp.leave_defer_s
+        if now >= h.since + self.pp.wait_s + self.pp.leave_defer_s:
+            return False
+        if not h.deferred:
+            h.deferred = True
             self._log(f"PERSON_DEFER kind={h.kind} why=leaving max={self.pp.leave_defer_s:.1f}s")
-        return now < h.defer_end
+        return True
 
     def _person_stop(self, g, now: float, line: Polyline, here_s: float,
                      ways: list[tuple[float, Seen]], corridor: float) -> list:
@@ -312,7 +317,7 @@ class PersonMoves:
         ways = self._note_seen(h, now, pose, obstacle)
         if ways:
             if (now >= h.next_try and h.tries < self.pp.detour_tries
-                    and not self._leave_deferred(h, now)):
+                    and not self._leave_deferred(h, now, ways[0][1])):
                 return self._ask_detour(g, h, now, pose)
             return []
         if now - h.seen_at < self.pp.clear_s:

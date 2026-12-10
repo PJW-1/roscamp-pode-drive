@@ -809,6 +809,31 @@ def test_after_a_failed_detour_the_retry_is_not_deferred_again():
     assert len(of(cmds, PlanPath)) == 1
 
 
+def test_the_leaving_cap_counts_from_the_wait_end_even_when_the_first_ask_was_not_deferred():
+    fsm = make(wait_s=3.0, leave_defer_s=2.0)
+    stopped_for(fsm)
+    aside = (0.44, 2.00)  # 2.0~3.5 s에 0.09 m까지 멀어지고 선다
+    away = lambda t: (0.35 + min(0.09, max(0.0, 0.06 * (t - 2.0))), 2.00)  # noqa: E731
+    walk(fsm, 1.05, 3.75, away)
+    wall = lidar_at(*aside, r=0.12)
+    fsm.see(3.8, [], lost=True)
+    [ask] = of(run(fsm, 3.8, 4.0, ..., obstacle=wall), PlanPath)  # 비전 끊김: 미루지 않고 묻는다
+    assert fsm.plan_result(ask.seq, [], 4.05, POSE, wall) == []
+    cmds = run(fsm, 4.1, 6.0, [Seen("person", *aside)], obstacle=wall)
+    [again] = of(cmds, PlanPath)  # 선 때 + wait_s + 상한 = 6.0 안에 다시 묻는다(7.05까지 늘지 않음)
+    assert again.seq > ask.seq
+
+
+def test_a_cart_left_on_the_path_after_the_person_walked_off_is_not_deferred():
+    fsm = make(wait_s=3.0)
+    stopped_for(fsm)
+    away = lambda t: (0.35 + min(0.09, max(0.0, 0.06 * (t - 2.0))), 2.00)  # noqa: E731
+    walk(fsm, 1.05, 3.55, away)
+    cart = person(kind="cart")
+    assert of(run(fsm, 3.6, 3.95, cart), PlanPath) == []
+    assert len(of(run(fsm, 4.0, 4.0, cart), PlanPath)) == 1
+
+
 def test_a_cart_hold_on_a_widened_nav2_path_still_turns_into_a_person_wait():
     # 카트가 Nav2 길 위, 사람은 그 길에서 0.15 m(넓힌 폭 0.27 안): 전처럼 사람 기다림을 지킨다
     fsm = make(wait_s=3.0)
