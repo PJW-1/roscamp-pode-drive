@@ -42,6 +42,7 @@ class TurnFix:
     aim_to: float | None = None  # AIM: 다음 곧은 조각 방향
     ends: list = field(default_factory=list)  # 남은 곧은 조각 끝(꺾는 점들과 옮길 자리)
     why: str = ""  # 마지막으로 서서 BLOCKED가 된 까닭(기록)
+    aims: int = 0  # 지금 조각 앞에서 보낸 AIM 수(돌아도 안 맞으면 끝없이 돌지 않게)
     s_after: float | None = None  # 고정 경로 꺾임: 이어 갈 때 진행 위치 하한(경로 s)
     held: bool = False
 
@@ -509,11 +510,13 @@ class RotateGuard:
         if after_aim:
             limit = max(limit, self.p.rotate_guard_goal_yaw_rad)
         if diff > limit:
+            if after_aim and fx.aims >= 2:  # 두 번 돌고도 조각 방향이 안 맞으면 선다
+                return self._hold_fix(g, now, pose, "aim_unsettled")
             hit = self._sweep("turn", x, y, yaw, head)
             if self._hit(hit):
                 fx.hit = hit
                 return self._hold_fix(g, now, pose, "aim_blocked")
-            fx.aim_to = head
+            fx.aim_to, fx.aims = head, fx.aims + 1
             return self._send_fix_path(g, now, [(x, y, head)], reverse=False, free_heading=False,
                                        phase=AIM, allowance=diff / 0.5 + 6.0)
         return self._send_piece(g, now, pose)
@@ -525,7 +528,7 @@ class RotateGuard:
         end = fx.ends[0]
         head = math.atan2(end[1] - here[1], end[0] - here[0])
         pts = [here, end]
-        fx.way, fx.way_yaw, fx.way_side = Polyline(pts), None, 1.0
+        fx.way, fx.way_yaw, fx.way_side, fx.aims = Polyline(pts), None, 1.0, 0
         return self._send_fix_path(g, now, poses_along(pts, head, self.p.path_step_m), reverse=False,
                                    free_heading=True, phase=GO, allowance=fx.way.length / 0.03 + 8.0)
 
@@ -607,7 +610,7 @@ class RotateGuard:
         first = not fx.held or why != fx.why  # 서 있는 동안 까닭이 바뀌면(예: max_fixes) 다시 남긴다
         # 보낸 옮기기 경로는 버린다: 늦게 온 그 결과(성공 포함)가 HOLD를 풀지 못하게
         fx.phase, fx.phase_since, fx.held, fx.seq, fx.why = HOLD, now, True, -1, why
-        fx.aim_to, fx.ends = None, []
+        fx.aim_to, fx.ends, fx.aims = None, [], 0
         cmds: list = []
         if first:
             cmds.append(self._glog(g, "no_spot", fx.site, f"why={why} at={_xy(pose)}"))

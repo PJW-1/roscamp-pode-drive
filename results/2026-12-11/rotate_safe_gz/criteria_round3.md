@@ -12,7 +12,7 @@
 
 1. GO 길 기록과 고침(결정 1).
    - 기록: pode_fsm이 회전 안전 옮기기 경로(AIM · GO · TURN)를 보낼 때마다 같은 자세 목록을 `nav_msgs/Path`로 `/<로봇>/rotate_guard/path`(map 프레임)에 낸다. `rotate_guard`가 켜질 때만 만든다. 같은 때 launch.log에 `ROTATE_GUARD kind=path site=.. leg=.. phase=<aim|go|turn> seq=.. n=<자세 수> end=(x,y)`를 남긴다.
-   - 고침: 앞 자리(R2 · R3 · R5 · R6) 옮기기의 GO 길을 꺾는 점마다 끊는다. 계획의 꼭짓점을 그대로 쓰고(전에는 0.05 m 간격으로 다시 뽑아 꺾는 점이 깎였다), 곧은 조각에서 0.01 m 안의 계획 점은 한 조각으로 친다. 조각마다 실제 자리에서 조각 끝까지의 방향이 몸 방향과 `rotate_guard_aim_rad`보다 크게 다르면 먼저 그 자리에서 회전 영역을 보고(걸리면 서서 BLOCKED, `why=aim_blocked`) 제자리로 돈다(AIM). 도는 동안 남은 회전 영역 감시, 곧은 조각을 가는 동안 몸 모양 길 감시는 전과 같다. 돈 뒤에는 선 실제 자리에서 조각 끝 방향을 다시 보고, 그 차이가 `max(rotate_guard_aim_rad, 목표 확인 yaw 0.12)`보다 크면 회전 영역을 보고 다시 돈다(검토 반영 fbef0cfa3).
+   - 고침: 앞 자리(R2 · R3 · R5 · R6) 옮기기의 GO 길을 꺾는 점마다 끊는다. 계획의 꼭짓점을 그대로 쓰고(전에는 0.05 m 간격으로 다시 뽑아 꺾는 점이 깎였다), 곧은 조각에서 0.01 m 안의 계획 점은 한 조각으로 친다. 조각마다 실제 자리에서 조각 끝까지의 방향이 몸 방향과 `rotate_guard_aim_rad`보다 크게 다르면 먼저 그 자리에서 회전 영역을 보고(걸리면 서서 BLOCKED, `why=aim_blocked`) 제자리로 돈다(AIM). 도는 동안 남은 회전 영역 감시, 곧은 조각을 가는 동안 몸 모양 길 감시는 전과 같다. 돈 뒤에는 선 실제 자리에서 조각 끝 방향을 다시 보고, 그 차이가 `max(rotate_guard_aim_rad, 목표 확인 yaw 0.12)`보다 크면 회전 영역을 보고 다시 돈다(검토 반영 fbef0cfa3). 한 조각에서 두 번 돌고도 안 맞으면 서서 BLOCKED(`why=aim_unsettled`)다(재검토 반영).
    - `rotate_guard_aim_rad` 기본값을 0.20에서 0.12(목표 확인 yaw)로 내렸다. 더 자주 돈다(검사를 줄이지 않는 쪽).
    - 시간 상한은 조각마다 전과 같은 식이다(AIM: 각 / 0.5 + 6 s, GO: 길이 / 0.03 + 8 s). 옮기기 전체 시간은 조각 수만큼 길어질 수 있다.
 2. `tfix` 거짓 BLOCKED(결정 2): 고치지 않는다. 판 도구 bag에 `/<로봇>/local_costmap/costmap` · `/<로봇>/global_costmap/costmap`을 넣었다. 운반 칸(`tfix` · `tnav`)은 사용자 결정 전에는 돌지 않는다. 이번 큐(`run_round3.sh`)에 없다.
