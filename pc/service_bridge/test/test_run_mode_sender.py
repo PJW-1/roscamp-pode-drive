@@ -8,6 +8,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
+from fleet_core.common.comm_log import CommLog  # noqa: E402
 from fleet_core.common.contract import to_ros_qos  # noqa: E402
 from fleet_interfaces.msg import CentralState  # noqa: E402
 from fleet_interfaces.srv import SetRunMode  # noqa: E402
@@ -35,8 +36,10 @@ class Env:
             CentralState, self.contract.name("central_state"),
             to_ros_qos(self.contract.qos("central_state")))
         self.node = rclpy.create_node("run_mode_test_bridge")
-        self.sender = RunModeSender(self.node, pool, self.contract, self.watch,
-                                    lambda w, a: self.calls.append((w, a)))
+        self.comm_out: list[dict] = []
+        self.sender = RunModeSender(
+            self.node, pool, self.contract, self.watch, lambda w, a: self.calls.append((w, a)),
+            comm=CommLog(self.node, mode=lambda: "TEST", sink=self.comm_out, thread=False))
         self.sender.start()
         self.ex = MultiThreadedExecutor(num_threads=3)
         self.ex.add_node(self.peer)
@@ -96,6 +99,10 @@ def test_sends_once_per_new_boot_id(make_env, seeded):
     assert env.requests == ["RUN"]
     env.publish("b2", 3.0)
     assert env.requests == ["RUN", "RUN"]
+    lines = [x for x in env.comm_out if x["kind"] != "header"]
+    assert len(lines) == 2
+    assert all(x["name"] == "set_run_mode" and x["ref"] == "" and x["result"] == "OK"
+               for x in lines)
 
 
 def test_db_change_and_wake_send_again(make_env, seeded, conn):

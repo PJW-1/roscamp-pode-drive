@@ -89,6 +89,12 @@ class TrafficApi(Protocol):
     def set_mode_wait(self, robot, waiting: bool) -> bool:
         """로봇 모드가 시스템 모드와 맞기 전이면 새 goal을 내지 않고 새 호출에서 뺀다. 바뀌었으면 True."""
 
+    def set_manual_hold(self, robot, held: bool) -> bool:
+        """수동 출고 승인을 기다리는 Pode를 붙잡는다(새 goal · order 늘리기 · 새 호출 · 비키기에서 뺌). 바뀌었으면 True."""
+
+    def end_manual_hold(self, robot) -> None:
+        """붙잡기를 끄고, 출고 배차가 있으면 CANCELED로 거두고, 스테이션 붙잡기를 푼다. 이후 보통 흐름이 대기 자리로 보낸다."""
+
     def set_dispatch_open(self, open_: bool) -> bool:
         """배정을 열거나 닫는다. 닫히면 열린 호출에 응할 로봇을 고르지 않는다. 바뀌었으면 True."""
 

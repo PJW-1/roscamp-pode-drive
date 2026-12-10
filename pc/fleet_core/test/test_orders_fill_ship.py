@@ -378,9 +378,10 @@ def test_a_paused_fill_reports_filling_pause_and_is_not_asked_again():
     """담기 일시 중지가 FILLING_PAUSE로 보고되고 관리자가 풀 때까지 step이 다시 묻지 않는지 지킨다.
     """
     o = filling()
-    o.on_arm_report(ArmFillPaused("r1", "workcell", "RECOGNITION_ERROR", "workcell: x"))
+    # 인식 부족 0개는 재배정 대기로 가므로(C-03) 작업대 대기 길은 다른 사유로 지킨다
+    o.on_arm_report(ArmFillPaused("r1", "workcell", "PICK_FAILED", "workcell: x"))
     assert o.take_output() == [ReportTripCmd("T-1", "r1", "FILLING_PAUSE", {}, {},
-                                             "RECOGNITION_ERROR")]
+                                             "PICK_FAILED")]
     assert o._robots["r1"].asked == "paused"
     o.step("r1")
     assert o.take_output() == []

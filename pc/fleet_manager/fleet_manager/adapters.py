@@ -406,8 +406,8 @@ def report_trip_request(report) -> ReportTrip.Request:
     )
 
 
-def report_trip_accepted(response) -> bool:
-    return bool(response.accepted)
+def report_trip_answer(response) -> tuple[bool, str]:
+    return bool(response.accepted), str(response.result)
 
 
 def report_command_request(report) -> ReportCommand.Request:

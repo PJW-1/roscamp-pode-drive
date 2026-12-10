@@ -165,6 +165,8 @@ class Robot:
     base_until: float = 0.0
     attempts: int = 0
     dock_tries: int = 0
+    docking_to: str = ""  # 도크 앞 자리에서 Dock으로 들어갈 도크(지도 노드). 그동안 그 노드와 구역을 쥔다 (S7-2)
+    front_misses: int = 0  # 도크 앞 자리에서 마커 쪽을 보지 못한 횟수(회전 '도착한 셈'에도 이어 센다)
     retry_at: float = 0.0
     settle_until: float = 0.0
     arrival_by: float | None = None
@@ -179,6 +181,7 @@ class Robot:
     hold: bool = False
     mode_blocked: bool = False  # 운영 모드가 달라 새 호출에서 뺌 (IR-73)
     mode_wait: bool = False  # 로봇 모드가 시스템 모드와 맞기 전: 새 goal과 새 호출을 보류 (RQ-F2)
+    manual_hold: bool = False  # 수동 출고 승인 대기: 새 goal·order 늘리기·새 호출을 보류, 하던 goal은 그대로 (C-05)
     lock_released: bool = False  # 락이 풀려 새 호출에서 뺌 (W-34)
     asked_at: float | None = None
     asked_gap: float = 0.0

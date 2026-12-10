@@ -47,6 +47,7 @@ from fleet_interfaces.srv import (
     ConfirmClear,  # noqa: E402
     Reinstate,  # noqa: E402
     ReportOrder,  # noqa: E402
+    ReportTrip,  # noqa: E402
     TripCommand,  # noqa: E402
 )
 from fleet_manager import adapters  # noqa: E402
@@ -211,6 +212,13 @@ def test_swap_goal_copies_every_field(take_full):
     goal = adapters.swap_goal(SwapCmd("arm_ship", 9, "pode1", "OUTBOUND", "O-001", take_full, True))
     assert (goal.order_id, goal.robot_id, goal.station_id) == ("O-001", "pode1", "OUTBOUND")
     assert (goal.take_full, goal.put_empty) == (take_full, True)
+
+
+def test_report_trip_answer_carries_the_result():
+    assert adapters.report_trip_answer(
+        ReportTrip.Response(accepted=True, result="DUPLICATE")) == (True, "DUPLICATE")
+    assert adapters.report_trip_answer(
+        ReportTrip.Response(accepted=False, result="")) == (False, "")
 
 
 def test_report_request_copies_every_field():

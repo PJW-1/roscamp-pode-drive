@@ -304,3 +304,44 @@ test("customer: 주문 503 SERVICE_PAUSED", () => {
   eq(r.state.notice.message, SERVICE_PAUSED_TEXT);
   ok(!r.state.sending); ok(!canOrder(r.state));
 });
+
+// ---- 가용 재고 (C-03 설계 4-5): 품절 · 상한 · 보이는 수는 available_qty, 없으면 stock_qty ----
+const PA = [
+  { product_id: 1, kind: "snack", name: "미니멘토스", stock_qty: 12, available_qty: 2 },
+  { product_id: 2, kind: "snack", name: "과즙팡", stock_qty: 5, available_qty: 0 },
+];
+const readyA = () => setOnline(applyMessage(initialState(1), snap({ stock: { items: JSON.parse(JSON.stringify(PA)) } })).state, true);
+
+test("customer: 가용으로 상한", () => {
+  let s = setQty(readyA(), 1, 5);
+  eq(qtyOf(s, 1), 2);
+  const v = productView(s).find(p => p.productId === 1);
+  eq(v.stock, 2); ok(!v.canInc); ok(!v.soldOut);
+  // stock 메시지의 가용이 줄면 고른 수량도 낮춤
+  s = applyMessage(s, { type: "stock", data: { items: [{ product_id: 1, stock_qty: 12, available_qty: 1 }] } }).state;
+  eq(qtyOf(s, 1), 1);
+  eq(productView(s).find(p => p.productId === 1).stock, 1);
+});
+
+test("customer: 가용 0이면 품절", () => {
+  const s = setQty(readyA(), 2, 1);
+  const v = productView(s).find(p => p.productId === 2);
+  ok(v.soldOut); ok(!v.canInc); eq(v.qty, 0); eq(v.stock, 0);
+});
+
+test("customer: available_qty 없으면 stock_qty", () => {
+  let s = setQty(ready(), 1, 7);
+  eq(qtyOf(s, 1), 7);
+  eq(productView(s).find(p => p.productId === 1).stock, 12);
+  // 가용이 있던 상품에 가용 없는 stock 메시지(옛 브리지)가 오면 stock_qty로 물러섬
+  s = applyMessage(readyA(), { type: "stock", data: { items: [{ product_id: 1, stock_qty: 4 }] } }).state;
+  eq(productView(s).find(p => p.productId === 1).stock, 4);
+});
+
+test("customer: 재고 초과 거절은 가용을 거절 본문 수로 낮춤", () => {
+  let s = setQty(readyA(), 1, 2);
+  const a = beginSend(s);
+  const r = applyResponse(a.state, res(422, { code: "OUT_OF_STOCK", message: "", detail: { items: [{ product_id: 1, qty: 2, stock_qty: 1 }] } }), a.body);
+  eq(qtyOf(r.state, 1), 1);
+  eq(productView(r.state).find(p => p.productId === 1).stock, 1);
+});
