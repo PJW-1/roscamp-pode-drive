@@ -87,3 +87,116 @@
 
 - 고친 뒤 돌린 것(서브에이전트 사본, 도메인 39): fleet_core `2390 passed, 5 xfailed`, fleet_gz_sim `699 passed`, tools/test `545 passed, 1 skipped`. 느슨하게 만든 검사는 없다.
 - 남은 옛 주차 y 0.10 사본(3 mm, 실패와 무관): 팀 공유 `pode/pode_fsm/pode_fsm/loc_trust_ros.py:26` · `pode/pode_fsm/launch/pode_fsm.launch.py:75`, 개인 `tools/real_pode/transport_cleaner/robots.sh:32/34`(`test_robots.sh:136`이 0.10을 기대) · `tools/real_pode/real_pode.launch.py:89` · README · 실행 안내 html. 고치지 않았다.
+
+## 2. 결과 (판정은 `a058afed`, 코드 = 병합 `2c49c205`)
+
+| 관문 | 판정 | 한 줄 |
+|---|---|---|
+| G1 빌드 | 지킴 | 세 트리 모두 `colcon build` rc 0 |
+| G2 전체 시험 | **못 지킴** | 합친 트리에서만 실패 14건. 9건은 개인 쪽 낡은 파일(고침 `261c0218`), 5건은 ZoneWorld가 `dock_front` 앞 자리 도킹을 흉내 내지 못함(결정 필요) |
+| G3 팀 시나리오 | 지킴 | `real_*`를 뺀 21개 모두 첫 판 `scenario PASS` |
+| G5 수동 출고 | 지킴 | 세 경우 모두 a ~ f 지킴 |
+| G4 Gazebo | 돌지 않음 | 잠금 순서 1번(좁은 틈 costmap)이 main에 들어가지 못해(창 3, 03:37) Gazebo 판을 시작하지 않는다는 12-11 규칙대로 |
+
+### 2.1 G1 빌드
+
+`results/2026-12-11/team_dev_sync/g2/summary_<트리>.txt` 첫 줄.
+
+| 트리 | 커밋 | 결과 |
+|---|---|---|
+| main | `2c2475de` | `Summary: 22 packages finished [3min 47s]` |
+| team | `d5016ddb` | `Summary: 21 packages finished [1min 14s]` |
+| merged | `a058afed` | `Summary: 24 packages finished [4min 0s]` |
+
+### 2.2 G2 전체 시험
+
+- 사슬: 02:23 시작, merged · main 03:47, team 04:11, `shared_lane_failure` 번갈아 3판 04:17, `compare.py` 04:17(`g2/chain.log`).
+- 첫 판 합계(`g2/compare.txt`): main 6687개(통과 6640 · 건너뜀 45 · 실패 2), team 4910개(4885 · 17 · 8), merged 6895개(6829 · 44 · 22).
+
+| 묶음 | main | team | merged |
+|---|---|---|---|
+| central | 40 passed | 41 passed | 41 passed |
+| fleet_core | 2243 passed, 5 xfailed | 2303 passed, 5 xfailed | **2 failed**, 2388 passed, 5 xfailed |
+| fleet_manager | 412 passed | 391 passed | 433 passed |
+| pode_fsm | 748 passed, 6 skipped | **1 failed**, 747 passed | **1 failed**, 747 passed |
+| fake_robots | 1324 passed, 1 skipped, 30 xfailed | 949 passed, 3 skipped | **5 failed**, 1336 passed, 1 skipped, 30 xfailed |
+| fleet_gz_sim | 699 passed | 없음 | **2 failed**, 697 passed |
+| tools/test | 544 passed, 2 skipped | 없음 | **5 failed**, 540 passed, 1 skipped |
+| C++ gtest | 220개 0 실패 | 62개 0 실패 | 220개 0 실패 |
+
+- 표에 없는 merged 묶음은 모두 rc 0이다: pode_avoidance 26 · pode_compute_bench 13 · pode_nav_config 188 · pode_peer_obstacles 38 · pode_plan_keep 50 · pode_scan_filter 23 · fpcr_bench 21 · bridge_unit 25(건너뜀 1) · storyboard_tools 32 · design_tools 11 · `tools/ci` 17(팀 #51 CI, team도 17) · `test_robots.sh` 실패 0.
+
+- 세 트리 모두 실패하거나 바탕에서도 실패해 G2에서 빼는 것(BASE-ALSO):
+  - `service_bridge`(세 트리), `log_ingest` · `log_recorder` 3건 · `design_db` · `design_logdb`(바탕 team에도 있음): 모두 이 PC WSL에 `psycopg`가 없어 conftest 단계에서 끝났다(`ModuleNotFoundError: No module named 'psycopg'`). 시험 몸통이 돌지 않았으므로 고정 도메인 노드도 뜨지 않았다.
+  - `pode_fsm test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`: 팀 트리 `d5016ddb`에서도 같은 실패다. main에서는 통과한다. 원인은 2.5절 1번(팀 #61의 회귀).
+- `shared_lane_failure` 번갈아 3판(`g2/slf_alt.out`): main · merged 모두 3/3 통과(각 56 s 안팎).
+- 이름이 바뀌어 main에만 있는 6건: 팀이 이름을 바꾼 것이다. `test_the_contract_is_version_1_7` → `…_1_8`(#62), `test_v7_warns_of_two_paths_beside_a_zone_they_do_not_list` → `…four_paths…`(#61, 새 경로 `express_front` · `out_front` 두 개의 경고를 팀이 시험으로 받아들임), `test_orders_force_partial`의 "cancels" 세 건 → "parks_the_order" 등 · `test_force_ship_with_nothing_placed_cancels` → `…is_refused`(#57의 C-04 · C-03 커밋 `a264190e` · `5b7fd231`: 0개 인식 부족은 취소가 아니라 재배정 대기).
+- 바탕 team에만 있는 3건(`pode_nav_config`의 MPPI 값 시험): 12-10 역동기화 때 개인 main이 MPPI L1 값으로 바꾸며 이미 갈라진 것이고, 팀이 그 뒤 이 파일을 바꾸지 않아 이번 병합과는 상관없다.
+
+#### 합친 트리에서만 실패한 14건과 원인
+
+| # | 시험 | 원인 | 처리 |
+|---|---|---|---|
+| 1 | fleet_core `test_keepout_mask[v7]` | 팀 #61이 실물 keepout 마스크를 바꿨는데 개인 전용 시뮬 마스크 `sim/fleet_gz_sim/maps/arena_v7_keepout.pgm`은 옛 것 | `f6865ca1`에서 다시 만듦 |
+| 2 | fleet_core `test_zone_plan_split::test_the_b_params_file…` | 개인 전용 B 파라미터 파일에 팀이 더한 `dock_front` 키가 없음(로더가 거절) | `7694462a` |
+| 3 · 4 | fleet_gz_sim `test_arena[v7]` · `test_arena_v7::test_v7_committed_maps…` | 개인 전용 Gazebo 세계 · 마스크가 생성기 출력(팀 도크 좌표)과 다름 | `f6865ca1` |
+| 5 | tools/test `test_kit_map_images_are_the_pinned_measured_maps` | 팀 `acaece94`(#61)가 바꾼 kit keepout 마스크의 sha256을 개인 시험이 옛 값으로 고정 | `261c0218` |
+| 6 ~ 8 | tools/test `test_no_motion_start_uses_the_robots_parking_spot[pode1 ~ 3]` | #61 뒤 P-n이 `nodes`가 아니라 `dock_markers`에서 만들어져 `KeyError: 'P-1'`, 기본 자리 y 0.10 → 0.103 | `261c0218` |
+| 9 | tools/test `test_step_probe::test_planned_path_is_read_from_the_map` | W가 x 1.887로 옮겨 W→O 첫 꺾임이 85.07° | `261c0218`(기대 85° ±3°, 폭 그대로) |
+| 10 ~ 13 | fake_robots `test_world_cleaner` 4건 | ZoneWorld가 `dock_front` 앞 자리 도킹을 흉내 내지 못함(2.5절 2번) | 결정 필요 |
+| 14 | fake_robots `test_world_local_yield::test_with_the_real_fleet…` | 같음 | 결정 필요 |
+
+- **다시 돌기(04:25 ~ 04:30, `g2/rerun_summary.txt` · `g2/compare2.txt`):** 14건마다 merged와 main을 번갈아 3판씩 더 돌았다. 첫 판까지 합쳐 14건 모두 merged 4/4 실패 · main 0/4 실패라 간헐 실패가 아니다. `compare.py` 판정은 `G2 FAIL`이다. BASE-ALSO 가운데 `log_recorder` 3건은 다시 돌지 않았다(`psycopg`가 없어 conftest에서 끝나므로 결과가 같음, 기준의 "실패한 시험은 번갈아 3판"에서 뺀 것). `pode_fsm` 1건은 merged · team · main을 번갈아 3판씩 돌았다(아래 2.2 끝).
+- 1 ~ 9는 모두 개인 전용 파일(팀 트리에 없는 시험 · 세계)이 팀 #61의 도크 좌표를 따라가지 못한 것이다. 고친 뒤(서브에이전트 사본, 도메인 39) fleet_core `2390 passed, 5 xfailed`, fleet_gz_sim `699 passed`, tools/test `545 passed, 1 skipped`, pode_fsm `1 failed, 747 passed`(실패는 BASE-ALSO 그 건)였다. 느슨하게 만든 검사는 없다.
+- 10 ~ 14도 개인 전용 시험(팀 트리에 없음)이지만, 원인은 팀 공유 코드(`sim/fake_robots`의 ZoneWorld)에 있다.
+
+### 2.3 G3 팀 시나리오 (04:17 ~ 04:25, `g3/run.log`)
+
+`tools/sim/run_scenarios.sh -j 3 -d 100`. 시나리오 폴더의 23개 가운데 `real_two_orders` · `real_three_orders`를 뺀 21개가 모두 첫 판 `scenario PASS`라 다시 돈 것이 없다.
+
+| 시나리오 | 결과 | 시나리오 | 결과 |
+|---|---|---|---|
+| arm_fault | 출고 1 · 부분 1 / 2, 121 s | force_pode_error | 출고 1 / 3, 600 s |
+| auto_isolation | 4 / 4, 251 s | force_swap_fail | 1 / 1, 600 s |
+| basic_orders | 6 / 6, 229 s | force_unknown_key | 2 / 2, 116 s |
+| blocked_lane | 6 / 6, 264 s | operator_abort | 출고 1 · 부분 2 / 4, 129 s |
+| dock_fail_isolation | 출고 3 · 보류 1 / 4, 400 s | operator_recovery | 4 / 4, 324 s |
+| dock_fail_retry | 4 / 4, 207 s | order_burst | 10 / 10, 362 s |
+| dock_front_fail_retry (#61) | 1 / 1, 81 s | reinstate | 7 / 7, 361 s |
+| dock_front_orders (#61) | 4 / 4, 142 s | shared_lane_failure | 6 / 6, 243 s |
+| force_arm_error | 출고 1 · 부분 1 / 2, 134 s | stock_shortage | 출고 2 · 부분 2 / 7, 187 s |
+| force_nav_fail_2 | 3 / 3, 140 s | stuck_robot | 2 / 6, 400 s |
+| force_nav_fail_3 | 3 / 3, 154 s | | |
+
+- 출고 수가 건 수보다 적은 시나리오는 시나리오의 `expect`가 그렇게 정한 것이다(판정 PASS).
+
+### 2.4 G5 수동 출고 (04:23, 결과 `g5/<경우>-1/`)
+
+| 경우 | a 받음 | b 끝남 한 번 | b2 경우 확인 | c 붙잡기 | d 풀기 | e · f |
+|---|---|---|---|---|---|---|
+| 1 찬 바구니 못 뺌 | `O-001 SHIPPED` | 60.1 s pode3 `O-001 SHIPPED` | `SWAP_FAILED` 54.9 s `PICK_FAILED`, `ORDER_SHIPPED` 60.2 s(뒤) | 0.000 m, 54.9 ~ 60.1 s, 표본 10 | 0.79 m | 2 / 2 출고, 격리 0 |
+| 2 출고 팔 락 풀림 | `O-001 SHIPPED` | 50.4 s pode3 | `set_lock` 받음 | 0.000 m, 49.9 ~ 50.4 s, 표본 2 | 0.85 m | 1 / 1 출고, 격리 0 |
+| 3 빈 바구니 못 놓음 | `no order` | 75.4 s pode3 `no order` | `SWAP_FAILED` 70.2 s `RECOGNITION_ERROR`, `ORDER_SHIPPED` 57.9 s(앞) | 0.000 m, 70.2 ~ 75.4 s, 표본 10 | 0.79 m | 2 / 2 출고, 격리 0 |
+
+- 기록만: 세 경우 모두 `unexpected_errors` 0, 경우 1 · 3은 `SWAP_RETRY` 2 · `SWAP_FAILED` 1, `hold_reasons` 없음, 시나리오 판정 PASS.
+- 경우 1에서 수동 출고 앞에 `ORDER_HELD … hold_reason=ARM_FAULT placed=A:1`이 났다. 설계대로 운반 건은 보류로 갔다가 수동 출고로 끝났다.
+- 경우 2는 첫 `SWAP_RETRY`(`REJECTED`, 락이 풀린 팔이 거절) 0.3 s 뒤에 수동 출고를 받아, 붙잡힌 시간이 짧다(표본 2개, 기준 최소).
+- 판 전에 판으로 세지 않은 시도 둘(1.2절): `set -u`로 시작하지 못함, 시나리오에 로봇을 한두 대만 적어 나머지 가짜 Pode가 죽음.
+- 확인하지 못한 것: 설계서의 "출고 팔 ERROR" 경우는 가짜 팔에 오래 남는 ERROR 키가 없어 헤드리스로 만들 수 없었다(0.5절).
+
+### 2.5 팀 PR 거리 (사용자가 낸다, 이 브랜치는 팀 코드를 고치지 않음)
+
+1. **팀 #61 회귀: pode_fsm 무동작 Dock이 가짜 Pode와 갈라짐.** 팀 dev `d5016ddb`에서도 실패한다.
+   - #61이 가짜 Pode Dock을 바꿨다(`sim/fake_robots/fake_robots/fake_pode_node.py:254-285` `_dock_way` · `_dock_step`). 이제 도크 5 cm 안이거나 앞 자리 5 cm · 15° 안일 때만 성공하고, 그 밖이면 `dock_blind`로 실패한다.
+   - 시험 `pode/pode_fsm/test/test_ros_no_motion.py:315`는 P-1 근처에서 `Dock(dock_id="WORK")`를 보낸다. 무동작 pode_fsm(`pode_fsm/no_motion.py`, 자리와 상관없이 3 s 뒤 성공)은 `['IDLE','DOCKING','DOCKED']`이고 결과 True, 가짜 Pode는 `['IDLE','DOCKING','IDLE']`이고 결과 False다(`test_ros_no_motion.py:377`).
+   - 고칠 방향 후보: (a) 시험이 W_F로 가서 동쪽을 본 뒤 Dock을 보낸다. 두 쪽 모두 성공하는 흐름이 된다. (b) 무동작 pode_fsm에도 앞 자리 · 마커 확인을 넣는다(동작이 바뀜). (c) 차이로 적고 시험에서 뺀다(검사를 빼는 것이라 느슨해짐).
+2. **ZoneWorld(헤드리스 세계)가 `dock_front` 앞 자리 도킹을 흉내 내지 못함.** 팀 공유 코드 `sim/fake_robots/fake_robots/world/apply.py:27` `DOCK_NEAR_M = 0.05`(:179에서 도크 지점과의 거리로 도킹 명령을 받음).
+   - `dock_front` 켬(시뮬 기본, #61)이면 관제는 W에서 0.064 m 떨어진 W_F에서 Dock을 보낸다. ZoneWorld는 0.05 m 밖이라 거절하고, Dock 실패 세 번 뒤 로봇이 격리돼 주문이 끝나지 않는다.
+   - 개인 전용 시험 5건(2.2절 10 ~ 14)이 이것으로 실패한다. 팀 트리의 fake_robots 시험(949 passed)에서는 이 빈틈으로 실패한 것이 없었다. 팀 시험이 이 경로를 도는지는 확인하지 않았다. 증거: 같은 시험을 `dock_front: false`로 돌리면 주문이 끝나고, 모든 world 시험에서 끄는 플러그인으로 돌리면 25건이 통과했다(서브에이전트 1차).
+   - 고칠 방향 후보: (a) ZoneWorld의 DockRun에 앞 자리 도킹(앞 자리 근처면 받아 도크로 옮김)을 넣는다(팀 PR, 헤드리스가 실물 흐름을 따름). (b) 개인 world 시험만 `dock_front=False`로 돈다(적용 범위가 줄어듦).
+3. **옛 주차 y 0.10 사본(3 mm, 실패와 무관):** 팀 공유 `pode/pode_fsm/pode_fsm/loc_trust_ros.py:26` · `pode/pode_fsm/launch/pode_fsm.launch.py:75`. 개인 쪽 `tools/real_pode/transport_cleaner/robots.sh:32/34`(`test_robots.sh:136`이 0.10을 기대) · `tools/real_pode/real_pode.launch.py:89` · README · 실행 안내 html도 남았다.
+
+### 2.6 하지 않은 것
+
+- G4 Gazebo(운반 왕복 · 도크 · H4 장면): 잠금 순서 1번 좁은 틈 costmap이 H4 3회차의 "pode_fsm 죽음 0" 판 전 조건을 못 지켜 main에 들어가지 못했다(창 3, 03:37, 사용자 결정 대기). 12-11 규칙("좁은 틈 costmap이 main에 들어가기 전에는 Gazebo 판을 시작하지 않는다")대로 돌지 않았다. 0.6절 판 전 기준도 쓰지 않았다. G4를 돌 때는 창 3의 a1 기본값이 main에 없다는 것도 맞춰야 한다.
+- 개인 main 병합, 팀 PR, 실물 · 배포: 하지 않았다.
