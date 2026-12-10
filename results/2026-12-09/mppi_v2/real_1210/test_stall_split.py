@@ -78,3 +78,8 @@ def test_handoff_pieces_match_find_handoffs_and_pair_by_index():
     assert hp[0] == (0.05, (0, 1))
     assert hp[1] == (1.1, (5, 5))  # 시각이 같은 앞 조각 (3, 3)이 아니라 바로 앞 조각
     assert hp[-1] == (2.2, (9, 9))
+
+
+def test_parse_exclude():
+    assert ss.parse_exclude(["t1:9,10, 12", "t2:3"]) == {"t1": {"9", "10", "12"}, "t2": {"3"}}
+    assert ss.parse_exclude([]) == {}

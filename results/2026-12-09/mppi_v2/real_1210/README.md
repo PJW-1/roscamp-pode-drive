@@ -30,9 +30,15 @@ python3 stall_split.py --root $R \
   --run 1210_navfn_a3f_abba robot/launch_195107.log \
   --run 1210_navfn_a3f_once robot/launch_200809.log \
   --out .
-# A3g 판이 오면 같은 호출에 줄을 더한다(세 번째 값 = controller 이름, 표는 controller별 줄로 나뉨)
-#   --run <A3g TAG> robot/launch_<시각>.log FollowPathMPPI_G_settle_A3_e_f_g --out a3g
+# A3g 판정 바퀴(12-10 20:44, 실물 세션 4e5b70bf): 세 번째 값 = controller 이름, 판정에서 뺀 구간은 --exclude
+python3 stall_split.py --root $R \
+  --run 1210_navfn_a3g_abba robot/launch_204454.log FollowPathMPPI_G_settle_A3_e_f_g \
+  --exclude 1210_navfn_a3g_abba:9,10,11,12 \
+  --out a3g
 ```
+
+- 판마다 따로 돌린다. 여러 판을 한 번에 주면 같은 controller(특히 RPP `FollowPathGoal`)의 구간이 한 줄로 합쳐진다.
+- 원자료(bag 423 MB, 로그, CPU 기록)는 실물 세션 worktree에서 git 밖(`robot/` · `runs/`)에 있어 학원 PC에만 있다. 집 PC에서 다시 돌리려면 그 두 폴더를 같은 자리로 복사한다. 결과 표(`stall_split.md` · `a3g/stall_split.md`)와 JSON은 git에 있다.
 
 - 구간 CSV(`runs/legs_<TAG>.csv`)의 줄 수와 bag의 goal 수가 다르면 `cell_summary.map_legs`가 멈춘다(짝짓지 않음).
 - launch 로그는 판마다 실물 세션 `runs/launch_<TAG>_navfn.txt`에 적힌 경로의 것을 쓴다.

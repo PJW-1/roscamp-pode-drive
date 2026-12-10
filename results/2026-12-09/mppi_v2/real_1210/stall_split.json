@@ -2,6 +2,7 @@
  {
   "tag": "1210_navfn_a3f_abba",
   "ctl": "FollowPathMPPI_G_settle_A3_e_f",
+  "skipped": [],
   "launch": "/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot/launch_195107.log",
   "missed_total": 13,
   "cpu_t0": 1796899866.6187475,
@@ -580,6 +581,7 @@
  {
   "tag": "1210_navfn_a3f_once",
   "ctl": "FollowPathMPPI_G_settle_A3_e_f",
+  "skipped": [],
   "launch": "/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot/launch_200809.log",
   "missed_total": 22,
   "cpu_t0": 1796900887.9524543,

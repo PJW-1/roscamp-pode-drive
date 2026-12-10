@@ -216,7 +216,16 @@ def scan_min(scans: list, st: list, t: float) -> tuple:
 
 
 # ---- 한 판 ----
-def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) -> dict:
+def parse_exclude(items: list[str]) -> dict[str, set[str]]:
+    """["TAG:9,10", ...] → {TAG: {"9", "10"}}: 판정에서 뺀 구간(legs CSV idx)."""
+    out: dict[str, set[str]] = {}
+    for it in items:
+        tag, _, ids = it.partition(":")
+        out.setdefault(tag, set()).update(x.strip() for x in ids.split(",") if x.strip())
+    return out
+
+
+def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL, skip: set = frozenset()) -> dict:
     T = {k: f"{ns}/{k}" for k in ("odom", "tf", "cmd_vel", "plan_kept", "scan", f"{ctl}/compute_ms",
                                   "navigate_to_pose/_action/status")}
     data, have = cs.read_bag(root / "robot" / tag, set(T.values()))
@@ -242,7 +251,7 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) ->
     t_last = min(cmd[-1][0], P.ot[-1])
     legs = []
     for r, g in pairs:
-        if r["kind"] not in cs.JUDGED or not g["ok"] or g["t1"] is None:
+        if r["kind"] not in cs.JUDGED or not g["ok"] or g["t1"] is None or r["idx"] in skip:
             continue
         t0, t1 = g["t0"], g["t1"]
         goal = cs.PTS[r["to"]]
@@ -346,7 +355,7 @@ def analyse(root: Path, tag: str, launch: Path, ns: str = NS, ctl: str = CTL) ->
         lo["overshoot_by"] = byc
         lo["turn_s"] = cs.turn_s([cmd[i] for i in idx], t0, t1)
         legs.append(lo)
-    return {"tag": tag, "ctl": ctl, "launch": str(launch), "missed_total": len(miss), "cpu_t0": cpu_t0,
+    return {"tag": tag, "ctl": ctl, "skipped": sorted(skip, key=int), "launch": str(launch), "missed_total": len(miss), "cpu_t0": cpu_t0,
             "missing": sorted(v for v in T.values() if v not in have), "legs": legs}
 
 
@@ -461,15 +470,20 @@ def main(argv=None) -> int:
     ap.add_argument("--root", type=Path, required=True)
     ap.add_argument("--run", nargs="+", action="append", required=True,
                     help="TAG LAUNCH [CTL]: 판 TAG, 그 판의 robot/launch_*.log(root 기준), MPPI controller 이름(기본 A3f)")
+    ap.add_argument("--exclude", action="append", default=[],
+                    help="TAG:IDX,IDX: 판정에서 뺀 구간(legs CSV idx), 여러 번 줄 수 있음")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     if any(len(x) not in (2, 3) for x in a.run):
         ap.error("--run은 TAG LAUNCH [CTL]")
-    runs = [analyse(a.root, x[0], a.root / x[1], ctl=x[2] if len(x) == 3 else CTL) for x in a.run]
+    ex = parse_exclude(a.exclude)
+    runs = [analyse(a.root, x[0], a.root / x[1], ctl=x[2] if len(x) == 3 else CTL, skip=ex.get(x[0], frozenset()))
+            for x in a.run]
     L = ["# 실물 MPPI 멈칫 나누기 (stall_split.py, 12-02 실물 분석 방식)", ""]
     for r in runs:
         L.append(f"- {r['tag']} ({r['ctl']}): launch {Path(r['launch']).name}, 주기 놓침 경고 전체 {r['missed_total']}번, "
                  f"CPU 시각 0 = {f(r['cpu_t0'], 1)}(녹화기 Recording + {CPU_LAG_S} s, 추정)"
+                 + (f", 뺀 구간 {','.join(r['skipped'])}" if r["skipped"] else "")
                  + (f", bag에 없는 토픽 {r['missing']}" if r["missing"] else ""))
     L += ["", "## 장면별 (MPPI 구간)", "", *scene_rows(runs, "FollowPathMPPI"), "",
           "## 장면별 (RPP 구간, 견줌)", "", *scene_rows(runs, "FollowPathGoal"), "",
