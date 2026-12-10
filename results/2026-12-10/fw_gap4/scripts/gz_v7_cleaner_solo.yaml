@@ -1,0 +1,17 @@
+# 12-10 FollowWall 목표 틈 비교 판: v7, 청소 로봇 pode3 혼자(실물 청소 판과 같은 꼴), 주문 없음.
+# 판 끝은 launch 인자 end_after_clean_laps:=1(줄 14개 + 가장자리 다리 4개 + 집).
+map: v7
+seed: 65
+timeout_s: 900
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders: []
+robots:
+  pode3: {start: P-1}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 0
+  orders_partial: 0
+  orders_held: 0

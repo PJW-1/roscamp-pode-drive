@@ -7,6 +7,8 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
+import pytest
+
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.traffic.zone.cleaning import BACK, BAY_IN, EDGE, EDGE_BACK, LINES
@@ -110,8 +112,9 @@ def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
 
 
 # ---- 실물 12-04 판 설정(clean_edge_every 1, clean_max_laps 1): 가장자리 뒤 집에 서고 다음 바퀴 없음 ----
-def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap():
-    w = World(params=replace(load_params(), clean_edge_every=1, clean_max_laps=1))
+@pytest.mark.parametrize("gap", [0.03, 0.04])
+def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap(gap):
+    w = World(params=replace(load_params(), clean_edge_every=1, clean_max_laps=1, clean_edge_gap_m=gap))
     job = _lines_done(w)
     plan = w.t._clean_plan
     finished = set()
