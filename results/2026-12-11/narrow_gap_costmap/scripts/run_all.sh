@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# 좁은 틈 costmap 회귀 판(2026-12-11, 집 PC WSL): 네 장면을 각 N판(기본 3) 차례로. Gazebo는 한 번에 하나, headless.
+#   g4    운반 왕복(gz_v7 주문 8건)            g4/run_g4.sh        도메인 76   판정 g4/judge_gz.py
+#   h4    H4 장면(운반 2 + 청소 1, H4 켬)      h4/run_h4.sh        도메인 77   판정 h4/h4_judge.py
+#   lap   청소 한 바퀴(rotate-safe lap, 칸 main) lap/run_cell.sh     도메인 78   판정 lap/rs_judge.py
+#   cart  옆면 카트 RPP + NavFn                cart/run_cart.sh    도메인 79   판정 cart/gz_summary.py
+# 사용(WSL, 무거운 작업 잠금은 부르는 사람이 바깥에서 쥔다):
+#   flock ~/ros2camp/.heavy_run.lock env HEAVY_LOCK_HELD=1 BUILD_DIR=<install> bash run_all.sh
+# 환경 변수: BUILD_DIR(꼭), R(기본 ~/gz_runs/ngc1211), N(기본 3), SCENES(기본 "g4 h4 lap cart"),
+#   SRC_ROOT · GZ_CHECK_INSTALL(cart 설치 확인), CODE(run_meta에 적을 커밋), HEAVY_LOCK, W6_ENV
+# 장면 하나가 설정 · precheck · 가드로 멈추면(끝 코드 1 · 2) 큐를 멈춘다. 판정 결과(합격 · 불합격 · 판정 못 함)는 큐를 멈추지 않는다.
+# 끝에 summary.py가 R/summary.md(네 장면 판 결과와 기존 값)를 쓴다. 기록 R/run_all.log, 다 돈 큐는 R/QUEUE_DONE.
+S=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+# shellcheck disable=SC1091
+. "$S/common.sh"
+N=${N:-3}
+SCENES=${SCENES:-"g4 h4 lap cart"}
+mkdir -p "$R"
+LOG=$R/run_all.log
+heavy_check || exit 1
+need_build || exit 1
+case $N in ''|*[!0-9]*) echo "N must be a number"; exit 2 ;; esac
+export BUILD_DIR HEAVY_LOCK_HELD
+export GZ_CHAIN=ngc1211_$$ GZ_GUARD_DIR=$R/guard
+guard_on
+[ -e "$GZ_GUARD_DIR/STOP" ] && { say "guard STOP is there from an earlier queue: $(cat "$GZ_GUARD_DIR/STOP") (look and remove it)"; exit 2; }
+rm -f "$R/QUEUE_DONE"
+say "queue start: scenes '$SCENES' N=$N build=$BUILD_DIR runs=$R chain=$GZ_CHAIN"
+RCS=""
+for s in $SCENES; do
+  say "scene $s start"
+  case $s in
+    g4) bash "$S/g4/run_g4.sh" "$N" ;;
+    h4) bash "$S/h4/run_h4.sh" "$N" ;;
+    lap) RUNS_DIR=$R/lap DOMAIN=78 GZ_LOCK=$R/lap/gz.lock CODE=${CODE:-unknown} bash "$S/lap/run_cell.sh" lap main "$N" ;;
+    cart) bash "$S/cart/run_cart.sh" "$N" ;;
+    *) say "unknown scene $s"; exit 2 ;;
+  esac
+  rc=$?
+  gz_guard_post >> "$LOG" 2>&1
+  say "scene $s end rc=$rc"
+  RCS="$RCS $s=$rc"
+  # cart 끝 코드 7(판 전 첫 계획 확인 미통과)은 그 장면만 돌지 않은 것이다: 큐를 멈추지 않는다
+  if [ "$rc" = 1 ] || [ "$rc" = 2 ] || [ -e "$GZ_GUARD_DIR/STOP" ]; then
+    say "scene $s could not run (rc=$rc) or guard STOP: stop the queue"
+    python3 "$S/summary.py" "$R" > "$R/summary.md" 2>> "$LOG"
+    exit 3
+  fi
+done
+python3 "$S/summary.py" "$R" > "$R/summary.md" 2>> "$LOG"
+say "queue done:$RCS -> $R/summary.md"
+echo "$(date -Is) build $BUILD_DIR scenes:$RCS" > "$R/QUEUE_DONE"

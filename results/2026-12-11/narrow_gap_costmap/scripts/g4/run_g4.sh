@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# G4 운반 왕복: v7 3대 cold start, gz_v7(주문 8건), sim_dock_stub:=true, 나머지 기본값. 판마다 judge_gz.py(기준 6개).
+# 원본 results/2026-12-10/team_dev_sync/scripts/gz1.sh(판 하나). 바꾼 것: 빌드는 BUILD_DIR(local_setup.bash),
+# 판 폴더 R/g4/run<번호>, 가드는 이 폴더 위의 gz_guard.sh, 판정 도구는 같은 폴더 judge_gz.py, 도메인 76, N판 차례로,
+# 무효 판(judge 끝 코드 2: RTF < 0.9 또는 없음, 문서 0.5절 "run again")은 같은 번호로 두 번까지 다시.
+# 사용(WSL, 무거운 작업 잠금 안): HEAVY_LOCK_HELD=1 BUILD_DIR=... [R=...] bash run_g4.sh [N=3] [첫 번호=1]
+# 끝 코드: 0 N판 모두 판정(PASS · FAIL), 3 무효 세 번인 판이 있음, 1 설정 · precheck · 가드 멈춤
+HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+# shellcheck disable=SC1091
+. "$HERE/../common.sh"
+N=${1:-3}; FIRST=${2:-1}
+DOMAIN=76
+OUT=$R/g4
+LOG=$OUT/run_g4.log
+heavy_check || exit 1
+need_build || exit 1
+mkdir -p "$OUT"
+guard_on
+trap 'gz_guard_post > /dev/null 2>&1' EXIT
+trap 'exit 130' INT TERM HUP
+ros_env "$DOMAIN" "ngc_g4_$$" || exit 1
+
+one() {  # $1 판 폴더. 끝 코드는 judge_gz.py(0 PASS, 1 FAIL, 2 무효), 5 precheck, 75 가드
+  local RUN=$1
+  mkdir -p "$RUN"
+  {
+    date -Is
+    echo "build: $BUILD_DIR"
+    echo "precheck topics:"; timeout 20 ros2 topic list 2>&1
+    nvidia-smi --query-gpu=name,driver_version --format=csv 2>&1
+    env | grep -E "GALLIUM|LIBGL|MESA|__GLX|DISPLAY|GZ_PARTITION|ROS_DOMAIN|ROS_AUTOMATIC|ROS_LOCALHOST" | sort
+    free -m
+  } > "$RUN/env.txt" 2>&1
+  extra=$(sed -n '/^precheck topics:/,/^name, driver/p' "$RUN/env.txt" | grep '^/' | grep -vx '/parameter_events' | grep -vx '/rosout')
+  [ -z "$extra" ] || { echo "precheck: domain $DOMAIN not empty: $extra" | tee -a "$RUN/env.txt"; return 5; }
+  gz_guard_pre || { echo "guard pre failed rc=$?" | tee -a "$RUN/env.txt"; return 75; }
+  date +%s > "$RUN/start"
+  setsid timeout -s INT -k 60 25m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true \
+    gui:=false rviz:=none result_dir:="$RUN" > "$RUN/launch.log" 2>&1
+  echo "launch rc=$?" > "$RUN/rc"
+  date +%s >> "$RUN/start"
+  gz_guard_post || echo "guard post rc=$?" >> "$RUN/rc"
+  [ -e "$GZ_GUARD_DIR/STOP" ] && return 75
+  python3 "$HERE/judge_gz.py" "$RUN" --json "$RUN/verdict.json" | tee "$RUN/verdict.txt"
+  return "${PIPESTATUS[0]}"
+}
+
+status=0
+say "g4 start: N=$N first=$FIRST build=$BUILD_DIR domain=$DOMAIN partition=$GZ_PARTITION chain=$GZ_CHAIN"
+for i in $(seq "$FIRST" $((FIRST + N - 1))); do
+  RUN=$OUT/run$i
+  [ -e "$RUN/DONE" ] && { say "run$i done before, skip"; continue; }
+  [ -e "$RUN" ] && { mv "$RUN" "$RUN.aborted_$(date +%m%d_%H%M%S)"; say "run$i unfinished folder moved aside"; }
+  for try in 1 2 3; do
+    say "run$i try $try start"
+    one "$RUN"; rc=$?
+    say "run$i try $try rc=$rc ($(tail -n 1 "$RUN/verdict.txt" 2>/dev/null))"
+    case $rc in
+      0|1) date -Is > "$RUN/DONE"; cat "$RUN/verdict.json" >> "$OUT/judge.jsonl"; break ;;
+      2) mv "$RUN" "$RUN.invalid_$try"
+         if [ "$try" = 3 ]; then
+           say "run$i invalid 3 times: undetermined"; status=3
+           echo "{\"scene\": \"g4\", \"run\": \"run$i\", \"verdict\": \"INVALID\", \"note\": \"invalid 3 times\"}" >> "$OUT/judge.jsonl"
+         fi ;;
+      *) say "run$i stopped (rc=$rc: 5 precheck, 75 guard)"; exit 1 ;;
+    esac
+  done
+done
+say "g4 end status=$status"
+exit $status
