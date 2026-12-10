@@ -110,10 +110,24 @@ def cell_of(run_name: str) -> str:
 
 def fleet_setting(params_text: str):
     """판 폴더 관제 설정 사본에서 (clean_edge_gap_m, clean_edge_corner_radius_m).
-    틈이 없으면 None, 모서리 키가 없으면 0(키 없는 옛 파일은 0으로 읽힌다)."""
-    g = re.search(r"^clean_edge_gap_m:\s*([0-9.]+)", params_text, re.M)
-    c = re.search(r"^clean_edge_corner_radius_m:\s*([0-9.]+)", params_text, re.M)
-    return (float(g.group(1)) if g else None, float(c.group(1)) if c else 0.0)
+    틈이 없으면 None, 모서리 키가 없으면 0(키 없는 옛 파일은 0으로 읽힌다).
+    관제처럼 YAML로 읽는다('+0.12'도 0.12). 키가 있는데 숫자가 아니거나 파일을 못 읽으면 None이다."""
+    import yaml  # 관제(fleet_core)와 같은 읽기
+    try:
+        data = yaml.safe_load(params_text)
+    except yaml.YAMLError:
+        return (None, None)
+    data = {} if data is None else data
+    if not isinstance(data, dict):
+        return (None, None)
+
+    def number(key: str, missing):
+        if key not in data:
+            return missing
+        v = data[key]
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+    return (number("clean_edge_gap_m", None), number("clean_edge_corner_radius_m", 0.0))
 
 
 def setting_matches(c: dict, target_gap, update_min_d, fleet_gap, fleet_corner, meta: str) -> bool:

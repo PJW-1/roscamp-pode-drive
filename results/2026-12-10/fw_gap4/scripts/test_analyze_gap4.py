@@ -321,6 +321,20 @@ def test_the_fleet_copy_gives_gap_and_corner_with_a_missing_corner_as_0():
     assert G.fleet_setting("") == (None, 0.0)
 
 
+def test_the_fleet_copy_is_read_as_yaml_like_the_fleet_reads_it():
+    # 관제는 YAML로 읽는다: '+0.12'도 0.12다. 키가 있으면 없는 것(0)으로 보지 않는다(Codex 12-11)
+    assert G.fleet_setting("clean_edge_gap_m: 0.03\nclean_edge_corner_radius_m: +0.12\n") == (0.03, 0.12)
+    assert G.fleet_setting("clean_edge_gap_m: +0.04\n") == (0.04, 0.0)
+    # 숫자가 아닌 값은 None: 판이 맞는가를 채우지 못한다
+    assert G.fleet_setting("clean_edge_gap_m: 0.03\nclean_edge_corner_radius_m: abc\n") == (0.03, None)
+    assert G.fleet_setting("clean_edge_gap_m: 0.03\nclean_edge_corner_radius_m: true\n") == (0.03, None)
+    assert G.fleet_setting("clean_edge_gap_m: [\n") == (None, None)
+    C = _corner_module()
+    meta = "args: lidar_near_filter:=true"
+    gap, corner = G.fleet_setting("clean_edge_gap_m: 0.03\nclean_edge_corner_radius_m: +0.12\n")
+    assert not C.setting_matches(C.CELLS["O"], 0.03, 0.05, gap, corner, meta)
+
+
 def test_the_corner_setting_is_part_of_is_the_run_right():
     C = _corner_module()
     meta = "args: lidar_near_filter:=true"
