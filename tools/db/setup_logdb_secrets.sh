@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 로그 DB(design/logdb/compose.yaml)의 비밀번호와 접속 설정을 만든다.
-#   design/logdb/secrets/{postgres,log_writer,log_reader}_password (폴더 700, 파일 644: 컨테이너가 읽어야 함)
-#   ~/.pgpass            127.0.0.1:55433 줄 셋 (600)
-#   ~/.pg_service.conf   [ifp_log] [ifp_log_reader] [ifp_log_admin] (600)
+#   design/logdb/secrets/{postgres,log_writer,log_reader,comm_ingest}_password (폴더 700, 파일 644: 컨테이너가 읽어야 함)
+#   ~/.pgpass            127.0.0.1:55433 줄 넷 (600)
+#   ~/.pg_service.conf   [ifp_log] [ifp_log_reader] [ifp_log_ingest] [ifp_log_admin] (600)
 # 이미 있는 것은 덮지 않고 건너뛴다. 비밀번호 파일이 있으면 그 값을 쓰고, 없는데 ~/.pgpass 줄이 있으면
 # 그 줄의 값으로 파일을 만든다. 둘이 있는데 다르면 값을 보여 주지 않고 멈춘다. 비밀번호는 찍지 않는다.
 # 운영 시험 DB(55432)의 줄 · [ifp_test*] 섹션은 읽지도 고치지도 않는다.
@@ -62,6 +62,7 @@ setup_user() {
 setup_user postgres
 setup_user log_writer
 setup_user log_reader
+setup_user comm_ingest
 
 add_section() {
   local name="$1" dbname="$2" user="$3"
@@ -75,6 +76,7 @@ add_section() {
 }
 add_section ifp_log ifp_log log_writer
 add_section ifp_log_reader ifp_log log_reader
+add_section ifp_log_ingest ifp_log comm_ingest
 add_section ifp_log_admin postgres postgres
 chmod 600 "$SERVICE"
 

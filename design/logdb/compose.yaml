@@ -14,11 +14,13 @@ services:
       - postgres_password
       - log_writer_password
       - log_reader_password
+      - comm_ingest_password
     ports:
       - "127.0.0.1:55433:5432"
     volumes:
       - ifp_logdb_data:/var/lib/postgresql/data
       - ./log_db.sql:/docker-entrypoint-initdb.d/10_log_db.sql:ro
+      - ./migrations/002_comm_log.sql:/docker-entrypoint-initdb.d/15_comm_log.sql:ro
       - ./initdb/20_passwords.sh:/docker-entrypoint-initdb.d/20_passwords.sh:ro
     restart: unless-stopped
 
@@ -33,3 +35,5 @@ secrets:
     file: ./secrets/log_writer_password
   log_reader_password:
     file: ./secrets/log_reader_password
+  comm_ingest_password:
+    file: ./secrets/comm_ingest_password
