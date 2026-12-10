@@ -88,3 +88,22 @@ class PlaceError:
     code: str
     message: str
     detail: dict = field(default_factory=dict)
+
+
+# ---- 재고 반출 (POST /api/admin/stock/outbound, C-03 설계 4-3) ----
+@dataclass(frozen=True)
+class OutboundRequest:
+    account_id: int
+    product_id: int
+    qty: int                      # 뺄 수(1 이상). 원장에는 −qty
+    reason: str                   # LOST · DAMAGED · EXPIRED · OTHER
+    note: str | None = None       # OTHER면 반드시
+    trip_id: str | None = None    # [보충 불가]에서 온 반출이면 그 운반 건. note 앞에 붙임
+
+
+@dataclass(frozen=True)
+class OutboundOk:
+    ledger_id: int
+    stock_qty: int
+    available_qty: int
+    replayed: bool = False        # 같은 키 · 같은 본문으로 다시 온 요청

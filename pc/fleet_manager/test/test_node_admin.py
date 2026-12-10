@@ -325,10 +325,11 @@ def test_confirm_clear_and_reinstate_report_once_with_codes(graph):
 
 
 def test_trip_commands_report_once_and_unknown_ones_are_not_implemented(graph):
+    # resume_fill은 주문 코어가 받는다(C-03). 모르는 주문은 NOT_FOUND
     reply = call(graph, TripCommand, "resume_fill", request_id="T-1", trip_id="O-1")
-    assert (reply.accepted, reply.reason) == (False, "NOT_IMPLEMENTED")
+    assert (reply.accepted, reply.reason) == (False, "NOT_FOUND")
     assert reports(graph, "T-1") == [("T-1", "resume_fill", "O-1", "REJECTED",
-                                      "NOT_IMPLEMENTED", "주문 쪽 미구현")]
+                                      "NOT_FOUND", "O-1: 모르는 주문")]
     reply = call(graph, TripCommand, "force_ship", request_id="T-2", trip_id="O-NOPE")
     # 강제 출고 판단은 주문 층 몫이다(모르는 주문은 NOT_FOUND)
     assert (reply.accepted, reply.reason) == (False, "NOT_FOUND")
@@ -336,10 +337,12 @@ def test_trip_commands_report_once_and_unknown_ones_are_not_implemented(graph):
     # force_partial은 주문 코어가 받는다(모르는 주문은 NOT_FOUND)
     assert call(graph, TripCommand, "force_partial", request_id="T-fp", trip_id="O-1").reason == \
         "NOT_FOUND"
-    for key in ("return_to_shelf", "resume_held", "requeue_trip", "abort_trip"):
+    for key in ("return_to_shelf", "resume_held", "requeue_trip"):
         assert call(graph, TripCommand, key, request_id=f"T-{key}", trip_id="O-1").reason == \
             "NOT_IMPLEMENTED"
-    # 개발자 강제 종료는 주문 코어가 받기 전까지 미구현으로 한 번만 보고한다(U-02, 줄 B에서 받음)
+    # 개발자 강제 종료도 주문 코어가 받는다(U-02, C-04). 모르는 주문은 NOT_FOUND로 한 번만 보고한다
+    assert call(graph, TripCommand, "abort_trip", request_id="T-abort_trip",
+                trip_id="O-1").reason == "NOT_FOUND"
     assert results(graph, "T-abort_trip") == ["REJECTED"]
 
 

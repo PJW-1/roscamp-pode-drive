@@ -40,3 +40,9 @@ def test_command_in_copies_fields():
     assert (got.request_id, got.command, got.target, got.result, got.reason, got.detail) == \
         ("R-1", "set_lock", "pode1", "ACCEPTED", "NONE", "d")
     assert got.stamp == "2025-11-24T16:00:00.500000+00:00"
+
+
+def test_command_request_mark_missing():
+    r = convert.command_request("TripCommand", "R", "T-1", {"a": 1})
+    assert list(r.mark_missing) == [OrderItem(kind="a", count=1)]
+    assert list(convert.command_request("TripCommand", "R", "T-1").mark_missing) == []

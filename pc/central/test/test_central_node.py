@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 
 import pytest
@@ -12,6 +13,7 @@ pytest.importorskip("fleet_interfaces")
 os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
 
 from central.central_node import CentralNode  # noqa: E402
+from conftest import comm_lines  # noqa: E402
 from builtin_interfaces.msg import Time  # noqa: E402
 from fleet_interfaces.msg import CentralState, OpenTrip, OrderBoard, OrderItem, SystemMode  # noqa: E402
 from fleet_interfaces.srv import ListOpenTrips, ReportOrder, SetRunMode, SubmitTrip  # noqa: E402
@@ -322,7 +324,7 @@ def test_submit_before_running_is_not_ready():
         rclpy.shutdown()
 
 
-def test_runs_after_list_and_publishes_listed_board():
+def test_runs_after_list_and_publishes_listed_board(comm_dir):
     rclpy.init(domain_id=61)
     try:
         node = CentralNode()
@@ -351,7 +353,57 @@ def test_runs_after_list_and_publishes_listed_board():
         assert [e.trip_id for e in node._board.entries()] == ["t2", "t1"]
         for n in (node, stub, peer):
             n.destroy_node()
+        lines = [l for l in comm_lines(comm_dir) if l["name"] == "list_board_trips"
+                 and l["result"] == "OK"]
+        assert len(lines) == 1
+        assert lines[0]["limit_ms"] == 3000
+        assert lines[0]["boot_id"] == node._life.boot_id
     finally:
+        rclpy.shutdown()
+
+
+def test_list_timeout_is_logged(comm_dir):
+    """답하지 않는 ListOpenTrips 서버: 3초 넘으면 TIMEOUT 줄이 남는다."""
+    rclpy.init(domain_id=67)
+    release = threading.Event()
+    silent = None
+    silent_ex = None
+    thread = None
+    try:
+        node = CentralNode()
+        silent = rclpy.create_node("central_test_silent")
+        silent.create_publisher(SystemMode, "/system/mode", LATCHED).publish(
+            SystemMode(mode=SystemMode.MODE_TEST))
+
+        def never_answers(request, response):
+            release.wait(timeout=8)  # 시험이 끝나면 풀어 준다
+            return response
+
+        silent.create_service(ListOpenTrips, "/bridge/list_board_trips", never_answers)
+        silent_ex = SingleThreadedExecutor()  # 막힌 콜백이 central 실행기를 붙잡지 않게 따로 돌린다
+        silent_ex.add_node(silent)
+        thread = threading.Thread(target=silent_ex.spin, daemon=True)
+        thread.start()
+        ex = SingleThreadedExecutor()
+        ex.add_node(node)
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            ex.spin_once(timeout_sec=0.1)
+            if any(l["result"] == "TIMEOUT" for l in comm_lines(comm_dir)):
+                break
+        node.destroy_node()
+        lines = [l for l in comm_lines(comm_dir) if l["name"] == "list_board_trips"]
+        timeouts = [l for l in lines if l["result"] == "TIMEOUT"]
+        assert len(timeouts) >= 1
+        assert timeouts[0]["limit_ms"] == 3000
+    finally:
+        release.set()
+        if silent_ex is not None:
+            silent_ex.shutdown()
+        if thread is not None:
+            thread.join(timeout=3)
+        if silent is not None:
+            silent.destroy_node()
         rclpy.shutdown()
 
 

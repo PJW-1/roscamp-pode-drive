@@ -6,6 +6,7 @@ from collections.abc import Sequence
 import psycopg
 from psycopg.errors import UniqueViolation
 
+from service_bridge.core.stock import available, lock_products
 from service_bridge.core.types import (
     OrderLine, OrderRequest, PlaceError, PlaceOk, TripPlan)
 
@@ -99,13 +100,13 @@ def _place(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> PlaceO
     found = _replay_or_conflict(conn, req, idem_key)
     if found is not None:
         return found
-    # 3. 계정 · 상품 · 품목 합 · 재고
+    # 3. 계정 · 상품 · 품목 합 (재고는 6에서 상품 줄을 잠근 뒤에 본다)
     if not account_exists(conn, req.account_id):
         raise _Rollback(PlaceError(404, "UNKNOWN_ACCOUNT", "모르는 계정"))
-    stock = dict(conn.execute(
-        "SELECT product_id, stock_qty FROM product WHERE product_id = ANY(%s)",
-        ([line.product_id for line in req.items],)).fetchall())
-    unknown = [line.product_id for line in req.items if line.product_id not in stock]
+    product_ids = [line.product_id for line in req.items]
+    known = {r[0] for r in conn.execute(
+        "SELECT product_id FROM product WHERE product_id = ANY(%s)", (product_ids,)).fetchall()}
+    unknown = [pid for pid in product_ids if pid not in known]
     if unknown:
         raise _Rollback(PlaceError(422, "UNKNOWN_PRODUCT", "모르는 상품",
                                    {"product_ids": unknown}))
@@ -115,10 +116,6 @@ def _place(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> PlaceO
         raise _Rollback(PlaceError(
             422, "OVER_MAX_ITEMS", "품목 합이 한도를 넘음",
             {"total": total, "max_order_items": settings["max_order_items"]}))
-    short = [{"product_id": line.product_id, "qty": line.qty, "stock_qty": stock[line.product_id]}
-             for line in req.items if line.qty > stock[line.product_id]]
-    if short:
-        raise _Rollback(PlaceError(422, "OUT_OF_STOCK", "재고가 모자람", {"items": short}))
     # 4. 주문 번호 · orders · order_item
     order_id = _insert_order(conn, req, idem_key)
     for line in req.items:
@@ -138,7 +135,19 @@ def _place(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> PlaceO
                 "INSERT INTO trip_item (trip_id, product_id, qty_ordered) VALUES (%s, %s, %s)",
                 (trip_id, line.product_id, line.qty))
         conn.execute("INSERT INTO trip_dispatch (trip_id) VALUES (%s)", (trip_id,))
-    # 6. 접수 이력: 운반 건마다 한 줄 + 주문 한 줄(trip_id 없음)
+    # 6. 가용 재고 (R2): 잠금 순서(SB-05, 7001 → orders → trip → 원장 행)를 지키려고 주문 · 운반 건을
+    # 넣은 뒤 상품별 advisory 잠금(7003, product_id)을 상품 번호 순으로 잡고, 방금 넣은 운반 건까지 센
+    # 가용이 0보다 작으면 되돌린다. 같은 상품을 노리는 다른 접수 · 반출은 이 잠금에서 기다렸다가
+    # 이 주문까지 보고 판단한다. 상품 줄 FOR UPDATE를 쓰지 않는 까닭은 lock_products 설명(Q25-4 · G2)
+    lock_products(conn, product_ids)
+    avail = available(conn, product_ids)
+    # 거절 본문의 stock_qty 자리에는 이번 주문을 뺀 가용(= 계산값 + 이번 주문 수)을 싣는다
+    short = [{"product_id": line.product_id, "qty": line.qty,
+              "stock_qty": avail[line.product_id] + line.qty}
+             for line in req.items if avail[line.product_id] < 0]
+    if short:
+        raise _Rollback(PlaceError(422, "OUT_OF_STOCK", "재고가 모자람", {"items": short}))
+    # 7. 접수 이력: 운반 건마다 한 줄 + 주문 한 줄(trip_id 없음)
     for tid in (*trip_ids, None):
         conn.execute(
             "INSERT INTO status_history (order_id, trip_id, from_status, to_status, actor, "

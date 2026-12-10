@@ -82,9 +82,12 @@ def submit_request(item: DispatchItem) -> SubmitTrip.Request:
 
 
 # ---- 관리 명령 보내기 (같은 request_id로 다시 보냄, IR-40 · IR-41) ----
-def command_request(srv: str, request_id: str, target: str):
+def command_request(srv: str, request_id: str, target: str,
+                    mark_missing: dict[str, int] | None = None):
     if srv == "TripCommand":
-        return TripCommand.Request(request_id=request_id, trip_id=target, mark_missing=[])
+        return TripCommand.Request(
+            request_id=request_id, trip_id=target,
+            mark_missing=[OrderItem(kind=k, count=n) for k, n in (mark_missing or {}).items()])
     if srv == "RobotCommand":
         return RobotCommand.Request(request_id=request_id, robot_id=target)
     raise ValueError(f"모르는 명령 서비스: {srv}")

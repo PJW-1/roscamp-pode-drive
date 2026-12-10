@@ -88,6 +88,27 @@ export function createLive({ view, accountId }) {
         return { status: 0, body: null };
       }
     },
+    // 재고 반출(C-03 PR ②): 한 요청 = 한 상품, 줄마다 키 하나
+    async postOutbound(body, key) {
+      try {
+        const res = await fetch(apiUrl("/api/admin/stock/outbound"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
+    async getAvailable(productId) {
+      try {
+        const res = await fetch(apiUrl(`/api/admin/stock/available?product_id=${encodeURIComponent(productId)}`));
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
     async getCommand(requestId) {
       try {
         const res = await fetch(apiUrl(`/api/admin/commands/${encodeURIComponent(requestId)}`));

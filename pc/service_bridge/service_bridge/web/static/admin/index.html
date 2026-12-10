@@ -27,7 +27,7 @@
   <aside class="alerts">
     <h2 class="sec">알림</h2>
     <div id="alerts"></div>
-    <div id="stock" class="stock"></div>
+    <div class="stock-box"><div id="stock" class="stock"></div><button id="stock-out" class="stock-btn" type="button" hidden></button></div>
   </aside>
   <section class="main">
     <h2 class="sec">로봇 상태</h2>
@@ -40,11 +40,28 @@
   <h2 id="dlg-title" class="dlg-title"></h2>
   <p id="dlg-head" class="dlg-head"></p>
   <ul id="dlg-lines" class="dlg-lines"></ul>
-  <label class="dlg-check"><input id="dlg-check" type="checkbox"> <span id="dlg-check-text"></span></label>
+  <div id="dlg-rows" class="dlg-rows" hidden></div>
+  <p id="dlg-preview" class="dlg-preview" hidden></p>
+  <label id="dlg-check-box" class="dlg-check"><input id="dlg-check" type="checkbox"> <span id="dlg-check-text"></span></label>
   <p id="dlg-error" class="dlg-error" hidden></p>
   <div class="dlg-btns">
     <button id="dlg-cancel" type="button">취소</button>
     <button id="dlg-send" type="button" disabled>보내기</button>
+  </div>
+</dialog>
+<!-- 재고 반출 창 (C-03 PR ②): 글은 app.js가 words.js에서 넣음 -->
+<dialog id="ob" class="dlg dlg-wide">
+  <h2 id="ob-title" class="dlg-title"></h2>
+  <p id="ob-head" class="dlg-head"></p>
+  <ul id="ob-lines" class="dlg-lines"></ul>
+  <table class="ob-table"><thead><tr id="ob-cols"></tr></thead><tbody id="ob-rows"></tbody></table>
+  <label class="ob-note"><span id="ob-note-label"></span><input id="ob-note" type="text" maxlength="200"></label>
+  <p id="ob-hint" class="dlg-error" hidden></p>
+  <p id="ob-status" class="dlg-preview" hidden></p>
+  <div class="dlg-btns">
+    <button id="ob-reread" type="button" hidden></button>
+    <button id="ob-skip" type="button"></button>
+    <button id="ob-send" type="button" disabled></button>
   </div>
 </dialog>
 <script type="module" src="app.js"></script>

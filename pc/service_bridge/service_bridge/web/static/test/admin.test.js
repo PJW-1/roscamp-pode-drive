@@ -2,7 +2,10 @@
 import { test, eq, ok } from "./harness.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
-  runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems } from "../admin/state.js";
+  runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
+  tripButtons, remainingOf, markMissingForm, canSend, confirmOf,
+  missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
+import { CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -205,6 +208,20 @@ test("admin: 결과가 202보다 먼저 와도 결과를 지킴", () => {
     eq(v.text, text); eq(v.enabled, true);
   }
 });
+test("admin: 거절 까닭(detail)이 결과 글에 나옴 · 30초 확인은 코드 글만", () => {
+  const dmsg = (reason, detail) => ({ type: "command_result", data: { request_id: "R-1", command: "force_partial", target: "T-1", result: "REJECTED", reason, detail } });
+  let s = applyMessage(sent(), dmsg("ORDER_STATE", "팔 재시작 뒤 [복구]를 먼저 누르세요"));
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE) · 팔 재시작 뒤 [복구]를 먼저 누르세요");
+  s = applyMessage(sent(), dmsg("INVALID_REQUEST", "멘토스 뺀 수 3가 남은 수 2보다 큼"));
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 요청이 맞지 않음(INVALID_REQUEST) · 멘토스 뺀 수 3가 남은 수 2보다 큼");
+  // 30초 GET은 DB에 detail이 없음: 코드 글만
+  const g = applyCommandCheck(sent(), "T-1", { result: "REJECTED", final_result: "REJECTED", reason: "ORDER_STATE" });
+  eq(commandView(g, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE)");
+  // 다시 누르면(새 키) 앞 거절 까닭은 남지 않음
+  s = applyMessage(startCommand(s, "T-1", "force_partial", "R-2"), { type: "command_result",
+    data: { request_id: "R-2", command: "force_partial", target: "T-1", result: "REJECTED", reason: "ORDER_STATE", detail: "" } });
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE)");
+});
 test("admin: 30초 확인이 실패하면 결과 모름", () => {
   for (const view of [null, undefined]) {
     const v = commandView(applyCommandCheck(sent(), "T-1", view), "T-1", "trip", "HELD");
@@ -356,4 +373,372 @@ test("demo: 장면 held 스냅샷에 알림 하나, many의 HELD에 hold_reason"
   eq(alertItems(h).map(x => x.title), ["재고 부족 출고"]);
   const m = SCENES.many.init("admin").data.trips.find(t => t.status === "HELD");
   eq(m.hold_reason, "ARM_FAULT");
+});
+
+// ---- C-03: 담기 일시 중지 · 재배정 대기 · 팔 상태 모름 · 가용 재고 (설계 4-5) ----
+const PM = [
+  { product_id: 1, name: "멘토스", stock_qty: 12, available_qty: 12 },
+  { product_id: 2, name: "초코바", stock_qty: 5, available_qty: 5 },
+];
+const ptrip = (robot_id, placed = [0, 0], extra = {}) => ({
+  trip_id: "T-9", order_id: "O-9", status: "FILLING_PAUSE", robot_id, pause_reason: "RECOGNITION_ERROR",
+  items: [{ product_id: 1, qty_ordered: 3, qty_placed: placed[0], qty_missing: 0 },
+          { product_id: 2, qty_ordered: 1, qty_placed: placed[1], qty_missing: 0 }],
+  ...extra,
+});
+const pst = (t, robots = []) => applyMessage(initialState(), snap({
+  stock: { items: PM }, orders: [{ order_id: "O-9", status: t.status, created_at: "1" }], trips: [t], robots,
+}));
+const cardOf = (s, id = "T-9") => [].concat(...Object.values(columns(s))).find(c => c.tripId === id);
+const labels = (s, id = "T-9") => tripButtons(s, cardOf(s, id)).map(b => b.label);
+const armRow = (robot_id, fault, trip_id) => ({ robot_id, fsm_state: "ERROR", fault, battery: 100, trip_id });
+
+test("admin: 재배정 대기 카드", () => {
+  for (const rid of [null, ""]) {
+    const s = pst(ptrip(rid));
+    const c = cardOf(s);
+    eq(c.headText, "재배정 대기 · Pode 풀림");
+    eq(c.sideText, "인식 오류");
+    eq(c.placedText, "담음 0");
+    eq(labels(s), ["담기 재개", "보충 불가"]);
+    eq(tripButtons(s, c).map(b => [b.command, b.kind]), [["resume_fill", "resume_fill"], ["resume_fill", "mark_missing"]]);
+    eq(columns(s).action.map(x => x.tripId), ["T-9"]);
+  }
+});
+
+test("admin: 작업대 대기 카드", () => {
+  const s = pst(ptrip("pode_2", [1, 1]));
+  const c = cardOf(s);
+  eq(c.headText, "담기 일시 중지 · pode_2 작업대 대기");
+  eq(c.placedText, "담음 2");
+  eq(labels(s), ["담기 재개", "보충 불가"]);
+  eq(c.statusText, "담기 일시 중지");   // 칸 색(data-status)은 그대로
+});
+
+test("admin: pause_reason 없으면 사유 글 없음, 다른 상태 카드는 머리 글 = 상태 글", () => {
+  eq(cardOf(pst(ptrip(null, [0, 0], { pause_reason: null }))).sideText, null);
+  const c = cardOf(pst({ ...ptrip("pode1"), status: "TRANSPORTING" }));
+  eq(c.headText, "운반 중"); eq(c.sideText, null); eq(c.placedText, null);
+});
+
+test("admin: 두 버튼은 같은 명령 칸, 보내는 중이면 둘 다 꺼짐", () => {
+  let s = pst(ptrip(null));
+  let v = commandView(s, "T-9", "trip", "FILLING_PAUSE");
+  eq(v.show, true); eq(v.buttons.map(b => b.label), ["담기 재개", "보충 불가"]); eq(v.enabled, true);
+  s = startCommand(s, "T-9", "resume_fill", "R-1", "mark_missing");
+  v = commandView(s, "T-9", "trip", "FILLING_PAUSE");
+  eq(v.enabled, false); eq(v.buttons.length, 2);
+});
+
+test("admin: 팔 상태 모름 버튼", () => {
+  const filling = ptrip("pode_1", [0, 0], { status: "FILLING", pause_reason: null });
+  let s = pst(filling, [armRow("arm_left", "COMM_LOST", "T-9")]);
+  eq(labels(s), ["일부 출고 강제 처리"]);
+  eq(tripButtons(s, cardOf(s))[0].command, "force_partial");
+  eq(cardOf(s).sideText, "팔 상태 모름");
+  eq(commandView(s, "T-9", "trip", "FILLING").show, true);
+  s = pst(filling, [armRow("arm_right", "COMM_LOST", "T-9")]);
+  eq(labels(s), ["일부 출고 강제 처리"]);
+  // 다른 운반 건 · 장애 없음 · 팔이 아닌 로봇이면 없음
+  for (const r of [armRow("arm_left", "COMM_LOST", "T-OTHER"), armRow("arm_left", "NONE", "T-9"), armRow("pode_1", "COMM_LOST", "T-9")]) {
+    const x = pst(filling, [r]);
+    eq(labels(x), []); eq(cardOf(x).sideText, null);
+    eq(commandView(x, "T-9", "trip", "FILLING").show, false);
+  }
+});
+
+test("admin: HELD 카드는 그대로 [일부 출고 강제 처리] 하나", () => {
+  const s = pst({ ...ptrip("pode1"), status: "HELD", hold_reason: "ARM_FAULT" });
+  eq(tripButtons(s, cardOf(s)).map(b => [b.command, b.label, b.kind]), [["force_partial", "일부 출고 강제 처리", "force_partial"]]);
+});
+
+test("admin: 남은 수 (주문 − 담음 − 못 담음)", () => {
+  const t = ptrip(null);
+  t.items[0].qty_placed = 1; t.items[0].qty_missing = 1;
+  eq(remainingOf(t, PM), [{ productId: 1, name: "멘토스", remaining: 1 }, { productId: 2, name: "초코바", remaining: 1 }]);
+  eq(remainingOf(t), [{ productId: 1, name: "상품 1", remaining: 1 }, { productId: 2, name: "상품 2", remaining: 1 }]);
+});
+
+test("admin: 남은 0인 상품은 입력 칸 없음", () => {
+  const t = ptrip("pode_2", [3, 0]);
+  eq(remainingOf(t, PM).map(r => r.productId), [2]);
+  const f = markMissingForm(pst(t), "T-9", { 1: 1 });
+  eq(f.rows.map(r => r.productId), [2]);
+  eq(f.valid, false);   // 칸 없는 상품의 입력은 보지 않음
+});
+
+test("admin: [보충 불가] 검사", () => {
+  const s = pst(ptrip(null));
+  let f = markMissingForm(s, "T-9", {});
+  eq(f.rows.map(r => [r.productId, r.name, r.remaining, r.value, r.ok]), [[1, "멘토스", 3, 0, true], [2, "초코바", 1, 0, true]]);
+  eq(f.total, 0); eq(f.valid, false);
+  eq(markMissingForm(s, "T-9", { 1: 4 }).valid, false);            // 남은 수 초과
+  eq(markMissingForm(s, "T-9", { 1: 4 }).rows[0].ok, false);
+  eq(markMissingForm(s, "T-9", { 1: -1, 2: 1 }).valid, false);     // 음수
+  eq(markMissingForm(s, "T-9", { 1: 1.5 }).valid, false);          // 정수가 아님
+  eq(markMissingForm(s, "T-9", { 1: "abc" }).valid, false);
+  f = markMissingForm(s, "T-9", { 1: 1 });
+  eq(f.total, 1); eq(f.valid, true); eq(f.items, [{ product_id: 1, qty: 1 }]);
+  f = markMissingForm(s, "T-9", { 1: "3", 2: "1" });               // 입력 칸 글자
+  eq(f.total, 4); eq(f.valid, true); eq(f.items, [{ product_id: 1, qty: 3 }, { product_id: 2, qty: 1 }]);
+  eq(markMissingForm(s, "T-9", { 1: "", 2: "1" }).valid, true);    // 빈 칸은 0
+  eq(markMissingForm(s, "NO-TRIP", { 1: 1 }), { rows: [], total: 0, valid: false, preview: "", items: [] });
+});
+
+test("admin: 보낸 뒤 글 세 갈래", () => {
+  eq(markMissingForm(pst(ptrip(null)), "T-9", { 1: 1 }).preview, "멘토스 2 · 초코바 1 다시 배정해 담음");
+  eq(markMissingForm(pst(ptrip(null)), "T-9", {}).preview, "멘토스 3 · 초코바 1 다시 배정해 담음");
+  eq(markMissingForm(pst(ptrip("pode_2")), "T-9", { 1: 1 }).preview, "멘토스 2 · 초코바 1 마저 담음");
+  eq(markMissingForm(pst(ptrip("pode_2")), "T-9", { 2: 1 }).preview, "멘토스 3 마저 담음");
+  eq(markMissingForm(pst(ptrip(null)), "T-9", { 1: 3, 2: 1 }).preview, "담을 것이 없어 주문이 취소됩니다(결품).");
+  eq(markMissingForm(pst(ptrip("pode_2", [1, 0])), "T-9", { 1: 2, 2: 1 }).preview, "담은 만큼 출고합니다(일부 출고).");
+  eq(markMissingForm(pst(ptrip(null)), "T-9", { 1: 9 }).preview, "");   // 범위 밖이면 글 없음
+});
+
+test("admin: [담기 재개] 글", () => {
+  const re = confirmOf("resume_fill", cardOf(pst(ptrip(null))));
+  ok(re.lines.includes("남은 상품을 다시 담습니다."));
+  ok(re.lines.includes("접수됨으로 돌아가 다시 배정됩니다."));
+  ok(!re.lines.includes("팔을 복구한 뒤 누르세요."));
+  eq(re.check, null);
+  const bench = confirmOf("resume_fill", cardOf(pst(ptrip("pode_2"))));
+  ok(bench.lines.includes("남은 상품을 다시 담습니다.") && !bench.lines.includes("접수됨으로 돌아가 다시 배정됩니다."));
+  const arm = confirmOf("resume_fill", cardOf(pst(ptrip("pode_2", [0, 0], { pause_reason: "ARM_FAULT" }))));
+  ok(arm.lines.includes("팔을 복구한 뒤 누르세요."));
+  eq(arm.check, null);
+  eq(confirmOf("force_partial", cardOf(pst(ptrip("pode_2")))), { lines: CONFIRM_TEXT.force_partial.lines, check: CONFIRM_TEXT.force_partial.check });
+  eq(confirmOf("mark_missing", cardOf(pst(ptrip(null)))).check, null);
+});
+
+test("admin: canSend", () => {
+  const s = pst(ptrip(null));
+  const c = cardOf(s);
+  const fp = confirmOf("force_partial", c);
+  eq(canSend({ confirm: fp, checked: false }), false);   // C-04 확인 상자 체크 전
+  eq(canSend({ confirm: fp, checked: true }), true);
+  eq(canSend({ confirm: fp, checked: true, sending: true }), false);
+  eq(canSend({ confirm: confirmOf("fault_resolved", null), checked: false }), false);
+  eq(canSend({ confirm: confirmOf("resume_fill", c), checked: false }), true);   // 확인 상자 없음
+  const mm = confirmOf("mark_missing", c);
+  eq(canSend({ confirm: mm, checked: false, missing: markMissingForm(s, "T-9", {}) }), false);
+  eq(canSend({ confirm: mm, checked: false, missing: markMissingForm(s, "T-9", { 1: 1 }) }), true);
+  eq(canSend(null), false);
+});
+
+test("admin: [보충 불가] 받아들여지면 반출 창을 엶 (안내 한 줄 대신)", () => {
+  const SENT = { 1: 1 };
+  const res = (variant, result, reason = "", detail = "") => {
+    const s0 = startCommand(pst(ptrip(null)), "T-9", "resume_fill", "R-1", variant, variant ? SENT : null);
+    const s1 = applyCommandReply(s0, "T-9", 202, {});
+    const s2 = applyMessage(s1, { type: "command_result", data: { request_id: "R-1", command: "resume_fill", target: "T-9", result, reason, detail } });
+    return { prev: s1, next: s2, view: commandView(s2, "T-9", "trip", "FILLING_PAUSE") };
+  };
+  let r = res("mark_missing", "ACCEPTED");
+  eq(outboundToOpen(r.prev, r.next), [{ tripId: "T-9", sentMissing: SENT }]);
+  eq(outboundToOpen(r.next, r.next), []);              // 이미 done이던 것은 다시 열지 않음
+  eq(r.view.text, "처리됨");
+  eq(r.view.note, undefined);                          // 옛 안내 한 줄은 없앰
+  r = res("mark_missing", "REJECTED", "ORDER_STATE");
+  eq(outboundToOpen(r.prev, r.next), []);              // 거절이면 열지 않음
+  r = res(undefined, "ACCEPTED");
+  eq(outboundToOpen(r.prev, r.next), []);              // [담기 재개]는 열지 않음
+  eq(res(undefined, "REJECTED", "ORDER_STATE", "팔 재시작 뒤 [복구]를 먼저 누르세요").view.text,
+    "거절: 상태가 맞지 않음(ORDER_STATE) · 팔 재시작 뒤 [복구]를 먼저 누르세요");
+  eq(res(undefined, "REJECTED", "INVALID_REQUEST").view.text, "거절: 요청이 맞지 않음(INVALID_REQUEST)");
+  // 30초 확인(GET)으로 done이 되어도 엶
+  const w = applyCommandReply(startCommand(pst(ptrip(null)), "T-9", "resume_fill", "R-2", "mark_missing", SENT), "T-9", 202, {});
+  const g = applyCommandCheck(w, "T-9", { request_id: "R-2", result: "ACCEPTED", final_result: "ACCEPTED" });
+  eq(outboundToOpen(w, g), [{ tripId: "T-9", sentMissing: SENT }]);
+});
+
+test("admin: 보낸 뒤 기대하는 못 담음 수 (보낼 때 값 + 뺀 수)", () => {
+  const t = ptrip(null);
+  t.items[0].qty_missing = 1;
+  eq(missingTarget(t, [{ product_id: 1, qty: 1 }]), { 1: 2 });
+  eq(missingTarget(t, [{ product_id: 1, qty: 1 }, { product_id: 2, qty: 1 }]), { 1: 2, 2: 1 });
+  eq(missingTarget(null, [{ product_id: 1, qty: 2 }]), { 1: 2 });
+});
+
+// 반출 창 시험용: 멘토스 DB 5 · 가용 3(진행 중 2), 초코바 DB 5 · 가용 5
+const PO = [
+  { product_id: 1, name: "멘토스", stock_qty: 5, available_qty: 3 },
+  { product_id: 2, name: "초코바", stock_qty: 5, available_qty: 5 },
+];
+const ost = (t) => applyMessage(initialState(), snap({
+  stock: { items: PO }, orders: [{ order_id: "O-9", status: t.status, created_at: "1" }], trips: [t],
+}));
+const withMissing = (t, missing) => ({ ...t, items: t.items.map((it, i) => ({ ...it, qty_missing: missing[i] })) });
+
+test("admin: [보충 불가] 다시 보내기는 처음 본문 그대로 · 상한을 다시 보지 않음", () => {
+  const s0 = pst(ptrip("pode_2"));
+  const d = { key: "T-9", target: "trip", kind: "mark_missing", inputs: { 1: 3 } };
+  const f0 = markMissingForm(s0, "T-9", d.inputs);
+  const p0 = sendPayload(s0, d, { missing: f0 }, 7);
+  eq(p0.body, { account_id: 7, trip_id: "T-9", via: "button", mark_missing: [{ product_id: 1, qty: 3 }] });
+  eq(p0.sentMissing, { 1: 3 });
+  eq(p0.preview, f0.preview);
+  // 첫 202를 망 오류로 잃었는데 실제로 반영됨: 남은 수가 줄어 지금 상태로는 범위 밖
+  const s1 = applyMessage(s0, { type: "trip_changed", data: withMissing(ptrip("pode_2"), [3, 0]) });
+  const f1 = markMissingForm(s1, "T-9", d.inputs);
+  eq(f1.valid, false);
+  const mm = confirmOf("mark_missing", cardOf(s1));
+  eq(canSend({ confirm: mm, missing: f1 }), false);                 // 처음 보내기는 상한을 봄
+  eq(canSend({ confirm: mm, missing: f1, locked: true }), true);     // 한 번 보낸 뒤(잠김)는 보지 않음
+  eq(canSend({ confirm: mm, missing: f1, locked: true, sending: true }), false);
+  eq(sendPayload(s1, { ...d, sent: p0 }, { missing: f1 }, 7), p0);               // 같은 키 = 같은 본문
+  // [담기 재개]: mark_missing 없음
+  const r = sendPayload(s0, { key: "T-9", target: "trip", kind: "resume_fill" }, { missing: null }, 7);
+  eq(r, { body: { account_id: 7, trip_id: "T-9", via: "button" }, sentMissing: null, preview: "" });
+  eq(sendPayload(s0, { key: "arm_left", target: "robot", kind: "fault_resolved" }, { missing: null }, 7).body,
+    { account_id: 7, robot_id: "arm_left", via: "button" });
+});
+
+test("admin: 반출 창은 뺀 수 반영 뒤 켜짐", () => {
+  const SENT = { 1: 1 };
+  // 명령 결과가 운반 건 보고보다 먼저 옴: qty_missing 0 → 아직 아님(R4)
+  let s = ost(ptrip(null));
+  eq(outboundReady(s, "T-9", SENT), false);
+  let f = outboundForm(s, { tripId: "T-9", sentMissing: SENT, inputs: [{ qty: "1" }], available: { 1: 3 } });
+  eq(f.ready, false); eq(f.valid, false);
+  eq(f.status, OUTBOUND_TEXT.waiting);
+  eq(f.rows.map(r => r.productId), [1]);                // 뺀 상품만, 뺄 수 칸은 비워 둠
+  eq(outboundForm(s, { tripId: "T-9", sentMissing: SENT }).rows[0].value, null);
+  // 30초가 지나도 아니면 [다시 읽기]
+  eq(outboundForm(s, { tripId: "T-9", sentMissing: SENT, waitedMs: OUTBOUND_WAIT_MS - 1 }).reread, false);
+  f = outboundForm(s, { tripId: "T-9", sentMissing: SENT, waitedMs: OUTBOUND_WAIT_MS });
+  eq(f.reread, true); eq(f.status, OUTBOUND_TEXT.slow);
+  // trip_changed로 qty_missing 1 → 켜짐(가용을 다시 읽은 뒤에만 등록)
+  s = applyMessage(s, { type: "trip_changed", data: withMissing({ ...ptrip(null), status: "RECEIVED" }, [1, 0]) });
+  eq(outboundReady(s, "T-9", SENT), true);
+  f = outboundForm(s, { tripId: "T-9", sentMissing: SENT, inputs: [{ qty: "1" }], waitedMs: OUTBOUND_WAIT_MS });
+  eq(f.ready, true); eq(f.reread, false);
+  eq(f.valid, false);                                   // 아직 GET으로 가용을 다시 읽지 않음
+  eq(f.needRead, [1]);
+  f = outboundForm(s, { tripId: "T-9", sentMissing: SENT, inputs: [{ qty: "1" }], available: { 1: 3 } });
+  eq(f.valid, true); eq(f.needRead, []); eq(f.status, "");
+  // 건너뛴 줄(빈 칸)의 가용은 읽지 않아도 됨
+  f = outboundForm(s, { tripId: null, products: [1, 2], inputs: [{ qty: "1" }, { qty: "" }], available: { 1: 3 } });
+  eq([f.ready, f.needRead, f.valid], [true, [], true]);
+  eq(f.rows.map(r => r.skip), [false, true]);   // 화면이 "빼지 않음"을 보이는 줄
+  // 뺀 수가 둘이면 둘 다 반영돼야 함
+  eq(outboundReady(s, "T-9", { 1: 1, 2: 1 }), false);
+  // 운반 건이 끝 상태면 켜짐
+  for (const st of ["CANCELLED", "SHIPPED", "PARTIAL"]) eq(outboundReady(ost({ ...ptrip(null), status: st }), "T-9", SENT), true, st);
+  // 모르는 운반 건은 기다림, 재고 줄에서 연 창(tripId null)은 바로
+  eq(outboundReady(s, "NO-TRIP", SENT), false);
+  eq(outboundReady(s, null, null), true);
+});
+
+test("admin: 반출 줄 검사", () => {
+  const s = ost(ptrip(null));
+  const AV = { 1: 3, 2: 5 };   // GET으로 다시 읽은 가용(재고 줄 창도 읽은 뒤에만 등록)
+  const form = (qty, extra = {}) => outboundForm(s, { tripId: null, products: [1], inputs: [{ qty, ...extra }], available: AV });
+  const r0 = form("1").rows[0];
+  eq([r0.productId, r0.name, r0.stockQty, r0.held, r0.available, r0.reason], [1, "멘토스", 5, 2, 3, "LOST"]);
+  for (const bad of ["", "0", "4", "-1", "1.5", "abc", undefined]) {
+    eq(form(bad).rows[0].ok, false, String(bad)); eq(form(bad).valid, false, String(bad));
+  }
+  for (const good of ["1", "2", "3", 3]) { eq(form(good).rows[0].ok, true, String(good)); eq(form(good).valid, true, String(good)); }
+  eq(form("1").items, [{ index: 0, product_id: 1, qty: 1, reason: "LOST" }]);
+  // GET으로 다시 읽은 가용이 있으면 그것이 상한
+  eq(outboundForm(s, { tripId: null, products: [1], inputs: [{ qty: "3" }], available: { 1: 2 } }).valid, false);
+  // 사유 넷
+  eq(OUTBOUND_REASONS.map(r => r.value), ["LOST", "DAMAGED", "EXPIRED", "OTHER"]);
+  eq(OUTBOUND_REASONS.map(r => r.label), ["분실", "파손", "유통기한", "기타"]);
+  for (const r of ["DAMAGED", "EXPIRED"]) eq(form("1", { reason: r }).valid, true, r);
+  eq(form("1", { reason: "INPUT_ERROR" }).valid, false);          // 목록 밖
+  // 기타는 메모가 있어야 함
+  eq(outboundForm(s, { tripId: null, products: [1], inputs: [{ qty: "1", reason: "OTHER" }], note: " ", available: AV }).valid, false);
+  eq(outboundForm(s, { tripId: null, products: [1], inputs: [{ qty: "1", reason: "OTHER" }], note: "바닥에 없음", available: AV }).valid, true);
+  // 줄이 여럿이면 모두 맞아야 켜짐, 이미 등록된 줄은 보지 않음
+  const two = (inputs, done = []) => outboundForm(s, { tripId: null, products: [1, 2], inputs, done, available: AV });
+  // 빈 칸 = 그 줄 건너뜀(사용자 결정 2026-12-09): 채운 줄이 하나 이상이고 채운 줄이 모두 맞으면 켜짐
+  eq(two([{ qty: "1" }, { qty: "" }]).valid, true);
+  eq(two([{ qty: "1" }, { qty: "" }]).items, [{ index: 0, product_id: 1, qty: 1, reason: "LOST" }]);   // 보낼 줄에 빈 줄이 빠짐
+  eq(two([{ qty: "1" }, { qty: "  " }]).rows.map(r => r.skip), [false, true]);
+  eq(two([{ qty: "" }, { qty: "5" }]).items.map(i => i.index), [1]);
+  eq(two([{ qty: "" }, { qty: "" }]).valid, false);                   // 둘 다 비면 보낼 줄 없음
+  eq(two([{ qty: "1" }, { qty: "9" }]).valid, false);                 // 채운 줄이 무효(가용 초과)
+  eq(two([{ qty: "1" }, { qty: "0" }]).valid, false);
+  eq(two([{ qty: "1" }, { qty: "-1" }]).valid, false);
+  eq(two([{ qty: "1" }, { qty: "1.5" }]).valid, false);
+  eq(two([{ qty: "x" }, { qty: "5" }]).valid, false);                 // 정수 아님은 비운 것이 아님
+  eq(two([{ qty: "" }, { qty: "5" }], [true, false]).rows.map(r => r.skip), [false, false]);   // 등록된 줄은 건너뜀이 아님
+  eq(two([{ qty: "1" }, { qty: "5" }]).valid, true);
+  eq(two([{ qty: "" }, { qty: "5" }], [true, false]).valid, true);
+  eq(two([{ qty: "" }, { qty: "5" }], [true, false]).items, [{ index: 1, product_id: 2, qty: 5, reason: "LOST" }]);
+  eq(two([{ qty: "1" }, { qty: "5" }], [true, true]).valid, false);   // 보낼 줄 없음
+  // 창 글: [보충 불가]에서 열면 [건너뛰기] 안내까지 세 줄, 재고 줄에서 열면 두 줄
+  const trip = outboundForm(ost({ ...ptrip(null), status: "CANCELLED" }), { tripId: "T-9", sentMissing: { 1: 1 } });
+  eq(trip.lines, ["실제로 없는 상품이면 DB 재고를 빼 주세요.", "창고에서 구할 수 있었던 경우라면 [건너뛰기]를 누르세요.",
+    "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요."]);
+  eq(outboundForm(s, { tripId: null }).lines, ["실제로 없는 상품이면 DB 재고를 빼 주세요.", "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요."]);
+});
+
+test("admin: 재고 줄에서 연 반출 창", () => {
+  const s = ost(ptrip(null));
+  let f = outboundForm(s, { tripId: null });
+  eq(f.ready, true);
+  eq(f.rows.length, 1);
+  eq([f.rows[0].pick, f.rows[0].productId, f.rows[0].ok], [true, null, false]);   // 상품 고르는 줄 하나
+  eq(f.choices.map(c => [c.productId, c.name]), [[1, "멘토스"], [2, "초코바"]]);
+  eq(f.needRead, []);                                   // 고르기 전에는 읽을 것 없음
+  // 상품을 고르면 GET으로 가용을 다시 읽은 뒤에만 켜짐(운반 건 창과 같음)
+  f = outboundForm(s, { tripId: null, inputs: [{ productId: 2, qty: "5" }] });
+  eq([f.rows[0].productId, f.rows[0].available, f.rows[0].ok], [2, 5, true]);   // 읽기 전 표시는 WS 가용
+  eq([f.needRead, f.valid, f.status], [[2], false, OUTBOUND_TEXT.reading]);
+  f = outboundForm(s, { tripId: null, inputs: [{ productId: 2, qty: "5" }], readFailed: true });
+  eq([f.valid, f.reread, f.status], [false, true, OUTBOUND_TEXT.readFail]);   // 읽기 실패면 [다시 읽기]
+  f = outboundForm(s, { tripId: null, inputs: [{ productId: 2, qty: "5" }], available: { 2: 5 } });
+  eq([f.rows[0].pick, f.rows[0].productId, f.rows[0].available, f.needRead, f.valid, f.reread], [true, 2, 5, [], true, false]);
+  eq(f.items, [{ index: 0, product_id: 2, qty: 5, reason: "LOST" }]);
+  eq(outboundForm(s, { tripId: null, inputs: [{ productId: 9, qty: "1" }], available: { 9: 1 } }).valid, false);   // 모르는 상품
+});
+
+test("admin: 잠긴 줄(같은 키로 다시 보낼 줄)은 가용이 줄어도 다시 보낼 수 있음", () => {
+  // 첫 요청(3개)이 망 오류로 끝났지만 실제로는 커밋돼 가용이 3 → 0으로 줄어든 경우
+  const s = ost(ptrip(null));
+  const o = { tripId: null, products: [1], inputs: [{ qty: "3" }], available: { 1: 0 } };
+  eq(outboundForm(s, o).valid, false);                                   // 잠기지 않은 줄은 상한 검사
+  let f = outboundForm(s, { ...o, locked: [true] });
+  eq([f.rows[0].ok, f.rows[0].locked, f.valid], [true, true, true]);
+  eq(f.items, [{ index: 0, product_id: 1, qty: 3, reason: "LOST" }]);
+  // 잠긴 줄도 수 · 사유 모양은 봄
+  eq(outboundForm(s, { ...o, inputs: [{ qty: "0" }], locked: [true] }).valid, false);
+  // 운반 건 창도 같음(반영 뒤 [다시 읽기]로 가용을 다시 읽어 줄어든 경우)
+  const t = withMissing({ ...ptrip(null), status: "RECEIVED" }, [1, 0]);
+  f = outboundForm(ost(t), { tripId: "T-9", sentMissing: { 1: 1 }, inputs: [{ qty: "2" }], available: { 1: 1 }, locked: [true] });
+  eq(f.valid, true);
+});
+
+test("admin: 반출 줄 결과", () => {
+  eq(outboundResult(200, { ledger_id: 7, stock_qty: 4, available_qty: 2 }), { done: true, retry: false, text: "등록됨 · 재고 4 (가용 2)", availableQty: 2 });
+  let r = outboundResult(422, { code: "OVER_AVAILABLE", detail: { product_id: 1, qty: 3, available_qty: 2 } });
+  eq([r.done, r.retry, r.availableQty], [false, false, 2]);
+  ok(r.text.includes("가용 2") && r.text.includes("OVER_AVAILABLE"), r.text);
+  for (const [st, code, word] of [[422, "STOCK_SHORT", "0 아래"], [409, "CLOSING", "마감"], [409, "IDEMPOTENCY_CONFLICT", "다른 내용"],
+    [403, "NOT_ADMIN", "관리자"], [404, "UNKNOWN_ACCOUNT", "계정"], [422, "UNKNOWN_PRODUCT", "모르는 상품"], [400, "BAD_REQUEST", "맞지 않음"]]) {
+    r = outboundResult(st, { code });
+    eq([r.done, r.retry], [false, false], code); ok(r.text.includes(word), r.text);
+  }
+  for (const st of [0, 503]) { r = outboundResult(st, st ? { code: "BUSY" } : null); eq([r.done, r.retry], [false, true], String(st)); }
+  ok(outboundResult(500, null).text.includes("500"));
+});
+
+test("admin: 반출 키는 본문이 같고 아직 등록 안 됐으면 다시 씀", () => {
+  const body = { account_id: 1, product_id: 1, qty: 1, reason: "LOST", trip_id: "T-9" };
+  const a = outboundKey(null, body, () => "K-1");
+  eq(a.key, "K-1");
+  eq(outboundKey(a, { ...body }, () => "K-2").key, "K-1");                   // 같은 본문 = 같은 키(망 오류 · 503 다시 보내기)
+  eq(outboundKey(a, { ...body, qty: 2 }, () => "K-2").key, "K-2");           // 본문이 바뀌면 새 키
+  eq(outboundKey({ ...a, done: true }, { ...body }, () => "K-3").key, "K-3"); // 등록된 뒤에는 새 키
+});
+
+test("admin: 재고 줄 가용", () => {
+  const s = applyMessage(initialState(), snap({ stock: { items: [
+    { product_id: 1, name: "미니멘토스", stock_qty: 12, available_qty: 2 },
+    { product_id: 2, name: "과즙팡", stock_qty: 5, available_qty: 5 },
+  ] } }));
+  eq(stockLine(s), "미니멘토스 12 (가용 2) · 과즙팡 5");
+  eq(stockLine(applyMessage(s, { type: "stock", data: { items: [{ product_id: 1, name: "미니멘토스", stock_qty: 12, available_qty: 12 }] } })), "미니멘토스 12");
 });

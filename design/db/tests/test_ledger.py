@@ -1,4 +1,6 @@
 """Task 4: 재고 원장 트리거 (설계 문서 5절 "재고 기록")."""
+from pathlib import Path
+
 import psycopg
 import pytest
 from psycopg import errors
@@ -195,3 +197,46 @@ def test_adjust_once_per_count(conn, acc):
     with pytest.raises(errors.UniqueViolation):
         ledger(conn, pid, "SPOT_ADJUST", -1, count_id=cid)
     assert stock(conn, pid) == 9
+
+
+# C-03 ②: 반출 사유 LOST · 원장 request_id (반출 API의 Idempotency-Key)
+def test_outbound_lost_allowed_inbound_lost_rejected(conn):
+    pid = make_product(conn, "cider", 5)
+    ledger(conn, pid, "OUTBOUND", -2, "LOST")
+    assert stock(conn, pid) == 3
+    with pytest.raises(errors.CheckViolation):
+        ledger(conn, pid, "INBOUND", 2, "LOST")
+
+
+def test_request_id_unique_but_null_repeatable(conn):
+    pid = make_product(conn, "cider", 10)
+    ledger(conn, pid, "OUTBOUND", -1, "LOST", request_id="k1")
+    with pytest.raises(errors.UniqueViolation):
+        ledger(conn, pid, "OUTBOUND", -1, "LOST", request_id="k1")
+
+
+def test_request_id_null_twice_ok(conn):
+    pid = make_product(conn, "cider", 10)
+    ledger(conn, pid, "OUTBOUND", -1, "LOST")
+    ledger(conn, pid, "OUTBOUND", -1, "LOST")
+    assert stock(conn, pid) == 8
+
+
+# 이미 있는 DB에 LOST와 request_id를 더하는 마이그레이션. 줄은 그대로 남아야 한다
+OUTBOUND_MIGRATE = Path(__file__).resolve().parents[1] / "migrate" / "2026-12-09-c03-stock-outbound.sql"
+
+
+def test_outbound_migration_adds_lost_and_request_id_keeps_rows(conn):
+    pid = make_product(conn, "cider", 10)
+    conn.execute("alter table stock_ledger drop column request_id")
+    conn.execute("alter table stock_ledger drop constraint ck_stock_ledger_outbound, "
+                 "add constraint ck_stock_ledger_outbound check (entry_type <> 'OUTBOUND' OR (change_qty < 0 AND "
+                 "reason IN ('DAMAGED', 'EXPIRED', 'INPUT_ERROR', 'OTHER')))")
+    ledger(conn, pid, "OUTBOUND", -1, "DAMAGED")
+    with pytest.raises(errors.CheckViolation):
+        ledger(conn, pid, "OUTBOUND", -1, "LOST")
+    conn.execute(OUTBOUND_MIGRATE.read_text(encoding="utf-8"))
+    assert conn.execute("select count(*) from stock_ledger where reason = 'DAMAGED'").fetchone()[0] == 1
+    ledger(conn, pid, "OUTBOUND", -1, "LOST", request_id="k1")
+    with pytest.raises(errors.UniqueViolation):
+        ledger(conn, pid, "OUTBOUND", -1, "LOST", request_id="k1")
