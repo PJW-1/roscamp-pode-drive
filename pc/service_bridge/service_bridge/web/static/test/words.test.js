@@ -105,3 +105,13 @@ test("words: [수동 출고 완료] 창 글", () => {
   ok(CONFIRM_TEXT.manual_ship.lines[0].includes("비상정지"));
   eq(CONFIRM_TEXT.manual_ship.check, null);
 });
+
+test("words: 바구니 확인 대기", () => {
+  eq(robotWord({ fsm_state: "IDLE", fault: "NONE", fault_reason: "BASKET_CHECK" }), { text: "바구니 확인 대기", tone: "bad" });
+  eq(robotWord({ fsm_state: "IDLE", fault_reason: "BASKET_CHECK" }), { text: "바구니 확인 대기", tone: "bad" });
+  eq(robotWord({ fsm_state: "IDLE", fault: "OUT_OF_SERVICE", fault_reason: "BASKET_CHECK" }), { text: "오류", tone: "bad" });
+});
+test("words: 새 명령 이름", () => {
+  eq(COMMAND_LABEL.force_ship, "강제 출고 처리");
+  eq(COMMAND_LABEL.requeue_trip, "접수됨으로 되돌림");
+});

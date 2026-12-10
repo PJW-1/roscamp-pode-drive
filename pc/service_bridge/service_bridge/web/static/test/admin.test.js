@@ -3,7 +3,7 @@ import { test, eq, ok } from "./harness.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
-  tripButtons, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
+  tripButtons, holdButtons, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
 import { adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -800,4 +800,69 @@ test("admin: 수동 출고 진행 줄", () => {
   let r = startCommand(n, "arm_ship", "manual_ship", "R-7", { pode: "pode1", tripId: null });
   r = applyMessage(applyCommandReply(r, "arm_ship", 202, {}), { type: "command_result", data: { request_id: "R-7", result: "REJECTED", reason: "NOT_READY", detail: "" } });
   eq(commandView(r, "arm_ship", "robot", "IDLE").text, "거절: 준비 안 됨(NOT_READY)");
+});
+
+// ---- C-01 ④: 떨어진 보류 버튼 · [다시 투입] ----
+const heldTrip = (over, placed = 0) => ({ trip_id: "T-1", order_id: "O-1", status: "HELD", robot_id: null, hold_reason: "FLEET_RESTART",
+  held_from: "FILLING", revived: true, items: [{ product_id: 1, qty_ordered: 4, qty_placed: placed, qty_missing: 0 }], ...over });
+const heldState = (t) => applyMessage(initialState(), snap({ trips: [t] }));
+
+test("admin: 보류 버튼은 사례 표와 같음", async () => {
+  // 브리지 core/hold_buttons.py와 같은 사례 파일을 함께 쓴다
+  const cases = await (await fetch("./hold_buttons_cases.json")).json();
+  ok(cases.length >= 12, "사례 수");
+  for (const c of cases) {
+    const t = { status: c.status, hold_reason: c.hold_reason, held_from: c.held_from, revived: c.revived,
+      items: [{ product_id: 1, qty_ordered: 4, qty_placed: c.placed, qty_missing: 0 }] };
+    eq(holdButtons(t), c.buttons, JSON.stringify(c));
+  }
+});
+
+test("admin: 떨어진 보류 카드 버튼", () => {
+  const card = { tripId: "T-1", status: "HELD" };
+  let s = heldState(heldTrip({ held_from: "TRANSPORTING" }, 2));
+  eq(tripButtons(s, card).map(b => b.command), ["force_ship"]);
+  s = heldState(heldTrip({ held_from: "FILLING" }, 1));
+  const b = tripButtons(s, card);
+  eq(b.map(x => x.command), ["force_partial"]); eq(b[0].kind, "detached_partial");
+  s = heldState(heldTrip({ revived: false, hold_reason: "ARM_FAULT" }, 1));
+  const g = tripButtons(s, card);
+  eq(g.map(x => x.command), ["force_partial"]); eq(g[0].kind, "force_partial");
+  s = heldState(heldTrip({ held_from: "FILLING" }, 0));
+  eq(tripButtons(s, card).map(x => x.kind), ["requeue_trip"]);
+});
+
+test("admin: 바구니 확인 대기 Pode에 [다시 투입] 둘", () => {
+  const rob = (o) => applyMessage(initialState(), snap({ robots: [{ robot_id: "pode1", kind: "POD", fsm_state: "IDLE", fault: "NONE", ...o }] }));
+  const kinds = (s, id = "pode1") => commandView(s, id, "robot", "IDLE").buttons.map(b => b.kind);
+  eq(kinds(rob({ fault_reason: "BASKET_CHECK" })), ["reinstate_empty", "reinstate_none"]);
+  eq(kinds(rob({ fault: "OUT_OF_SERVICE" })), ["reinstate_empty", "reinstate_none"]);
+  eq(commandView(rob({ fault_reason: "BASKET_CHECK" }), "pode1", "robot", "IDLE").buttons.map(b => b.command), ["reinstate", "reinstate"]);
+  eq(commandView(rob({ fault_reason: "" }), "pode1", "robot", "IDLE").show, false);
+  // R5: 다른 고장이 있으면 그 고장이 먼저라 버튼 없음. fault가 없어도 BASKET_CHECK면 뜸
+  eq(commandView(rob({ fault: "ERROR", fault_reason: "BASKET_CHECK" }), "pode1", "robot", "IDLE").show, false);
+  eq(kinds(rob({ fault: undefined, fault_reason: "BASKET_CHECK" })), ["reinstate_empty", "reinstate_none"]);
+  const arm = applyMessage(initialState(), snap({ robots: [{ robot_id: "arm_left", kind: "ARM", fsm_state: "IDLE", fault: "NONE", fault_reason: "BASKET_CHECK" }] }));
+  eq(commandView(arm, "arm_left", "robot", "IDLE").buttons, []);
+});
+
+test("admin: [다시 투입] 본문에 basket", () => {
+  const s = initialState();
+  eq(sendPayload(s, { kind: "reinstate_none", target: "robot", key: "pode1" }, {}, 3).body,
+    { account_id: 3, robot_id: "pode1", via: "button", basket: "NONE" });
+  eq(sendPayload(s, { kind: "reinstate_empty", target: "robot", key: "pode1" }, {}, 3).body.basket, "EMPTY");
+  eq(sendPayload(s, { kind: "detached_partial", target: "trip", key: "T-1" }, {}, 3).body, { account_id: 3, trip_id: "T-1", via: "button" });
+});
+
+test("admin: 접수 409 ORDER_STATE는 거절로 보임", () => {
+  let s = startCommand(initialState(), "T-1", "force_ship", "req-1");
+  s = applyCommandReply(s, "T-1", 409, { code: "ORDER_STATE", message: "x", detail: { allowed: ["force_ship"] } });
+  eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE)");
+  eq(commandRetry(s, "T-1"), false);
+});
+
+test("admin: 새 창 글", () => {
+  for (const k of ["force_ship", "requeue_trip", "detached_partial", "reinstate_empty", "reinstate_none"]) {
+    ok(confirmOf(k).check !== null, k); ok(confirmOf(k).lines.length >= 2, k);
+  }
 });

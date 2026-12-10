@@ -412,7 +412,7 @@ function render() {
     const c = h("div", "robot " + r.tone);
     c.append(h("div", "r-bar"), h("div", "r-name", r.robotId), h("div", "r-state", r.text), h("div", "r-sub", r.sub));
     const fsm = (s.robots.find(x => x.robot_id === r.robotId) || {}).fsm_state;
-    const cb2 = commandBox(r.robotId, "robot", fsm, `팔 ${r.robotId} · ${r.text}`);
+    const cb2 = commandBox(r.robotId, "robot", fsm, `${r.kind === "POD" ? "Pode" : "팔"} ${r.robotId} · ${r.text}`);
     if (cb2) c.append(cb2);
     rb.append(c);
   }

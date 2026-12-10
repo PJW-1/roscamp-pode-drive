@@ -70,6 +70,8 @@ export const FSM_TEXT = {
 // fault가 있고 NONE이 아니면 오류(없으면 정상), 아니면 표, 표에 없으면 원래 값
 export function robotWord(robot) {
   if (robot.fault && robot.fault !== "NONE") return { text: "오류", tone: "bad" };
+  // 고장이 없을 때만: 재시작 뒤 바구니 확인을 기다리는 Pode (설계 4-3, contract robot_status BASKET_CHECK)
+  if (robot.fault_reason === "BASKET_CHECK") return { text: "바구니 확인 대기", tone: "bad" };
   if (Object.hasOwn(FSM_TEXT, robot.fsm_state)) return { ...FSM_TEXT[robot.fsm_state] };
   return { text: robot.fsm_state, tone: "busy" };
 }
@@ -153,7 +155,9 @@ export function commandText(entry) {
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
 
-export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료", resume_fill: "담기 재개", manual_ship: "수동 출고 완료" };
+export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료", resume_fill: "담기 재개", manual_ship: "수동 출고 완료",
+  force_ship: "강제 출고 처리", requeue_trip: "접수됨으로 되돌림",
+  reinstate_empty: "다시 투입 · 빈 바구니", reinstate_none: "다시 투입 · 바구니 없음" };
 // [보충 불가]는 resume_fill에 mark_missing을 실어 보내는 버튼 (C-03 설계 4-5)
 export const MARK_MISSING_LABEL = "보충 불가";
 export const CONFIRM_TEXT = {
@@ -166,6 +170,27 @@ export const CONFIRM_TEXT = {
     lines: ["바구니를 만지기 전에 출고 팔을 [락 해제]하거나 비상정지로 멈추고, 팔과 Pode가 멈췄는지 확인하세요.",
             "찬 바구니를 출고대로 옮기고 빈 바구니를 올린 뒤 누르세요."],
     check: null,
+  },
+  // ---- 로봇에서 떨어진 보류 · [다시 투입] (C-01 설계 5-1: fleet은 기록만 남기고 Pode · 팔을 움직이지 않음) ----
+  force_ship: {
+    lines: ["fleet은 출고 기록만 남기고 Pode · 팔을 움직이지 않습니다.", "바구니를 직접 출고대로 옮긴 뒤 누르세요. 담은 수가 주문 수와 같으면 출고, 아니면 일부 출고로 끝납니다.", "되돌릴 수 없습니다."],
+    check: "바구니를 출고대로 옮겼음을 확인했습니다",
+  },
+  requeue_trip: {
+    lines: ["담은 상품이 없는 운반 건을 접수됨으로 되돌려 다시 배정합니다.", "원래 Pode는 바구니 확인 대기로 남습니다. 바구니를 확인한 뒤 [다시 투입]을 누르세요."],
+    check: "바구니와 팔에 이 주문 상품이 없음을 확인했습니다",
+  },
+  detached_partial: {   // 떨어진 보류의 force_partial (명령 이름은 같고 창 글만 다름)
+    lines: ["담은 것만 일부 출고로 끝냅니다. fleet은 출고 기록만 남기고 Pode · 팔을 움직이지 않습니다.", "바구니를 직접 출고대로 옮긴 뒤 누르세요.", "되돌릴 수 없습니다."],
+    check: "바구니를 출고대로 옮겼음을 확인했습니다",
+  },
+  reinstate_empty: {
+    lines: ["Pode를 다시 배정에 씁니다.", "Pode에 빈 바구니가 올라가 있어야 합니다."],
+    check: "Pode가 멈춰 있고 바구니가 비었음을 확인했습니다",
+  },
+  reinstate_none: {
+    lines: ["Pode를 다시 배정에 씁니다.", "Pode에 바구니가 없어야 합니다."],
+    check: "Pode가 멈춰 있고 바구니가 없음을 확인했습니다",
   },
   fault_resolved: {
     lines: ["팔 장애를 처리했다고 fleet에 알립니다.", "되돌릴 수 없습니다."],

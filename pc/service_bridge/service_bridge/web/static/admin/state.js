@@ -82,6 +82,8 @@ export function applyCommandReply(s, key, status, body) {
   const c = s.commands[key];
   if (!c || c.phase !== "sending") return s;
   if (status === 202) return setCommand(s, key, { phase: "waiting", reason: "", retry: false });
+  // 접수 때 5-1 표로 거절(떨어진 보류): fleet 거절과 같은 글로 보이고 버튼은 그대로 남는다
+  if (status === 409 && body && body.code === "ORDER_STATE") return setCommand(s, key, { phase: "rejected", reason: "ORDER_STATE", detail: "", retry: false });
   return setCommand(s, key, { phase: "error", reason: String((body && body.code) || status), retry: status === 0 || status === 503 });
 }
 
@@ -128,6 +130,7 @@ export function applyCommandCheck(s, key, view) {
 // command · label은 첫 버튼(버튼 하나인 카드의 옛 모양)
 export function commandView(s, key, kind, status) {
   const buttons = kind === "trip" ? tripButtons(s, { tripId: key, status })
+    : reinstatable(s, key) ? [button("reinstate_empty"), button("reinstate_none")]
     : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR" ? [button("fault_resolved")]
     : key === MANUAL_SHIP_ARM ? [button("manual_ship")] : [];   // 출고 팔 카드는 상태와 상관없이 늘 [수동 출고 완료]
   const c = s.commands[key];
@@ -137,6 +140,13 @@ export function commandView(s, key, kind, status) {
     enabled: !(c && (c.phase === "sending" || c.phase === "waiting")),
     text: c ? (manualShipLine(s, c) || commandText(c)) : null,
   };
+}
+
+// [다시 투입] 대상: 서비스 제외 Pode, 또는 고장이 없는데 바구니 확인을 기다리는 Pode (R5: 다른 고장이 있으면 그 고장이 먼저)
+function reinstatable(s, key) {
+  const r = s.robots.find(x => x.robot_id === key);
+  if (!r || r.kind !== "POD") return false;
+  return r.fault === "OUT_OF_SERVICE" || ((!r.fault || r.fault === "NONE") && r.fault_reason === "BASKET_CHECK");
 }
 
 // [수동 출고 완료]를 받은 뒤 출고 팔 카드의 Pode 기준 진행 줄. 그 밖의 명령 · 단계는 null(기존 글)
@@ -154,6 +164,8 @@ function manualShipLine(s, c) {
 // kind = 창 종류: force_partial · fault_resolved(확인 상자 창), resume_fill([담기 재개]), mark_missing([보충 불가] 수량 창)
 function button(kind) {
   if (kind === "mark_missing") return { command: "resume_fill", label: MARK_MISSING_LABEL, kind };
+  if (kind === "detached_partial") return { command: "force_partial", label: COMMAND_LABEL.force_partial, kind };
+  if (kind === "reinstate_empty" || kind === "reinstate_none") return { command: "reinstate", label: COMMAND_LABEL[kind], kind };
   return { command: kind, label: COMMAND_LABEL[kind], kind };
 }
 
@@ -162,11 +174,27 @@ function armUnknown(s, tripId) {
   return !!tripId && s.robots.some(r => FAULT_RESOLVED_ARMS.includes(r.robot_id) && r.fault === "COMM_LOST" && r.trip_id === tripId);
 }
 
+// 떨어진 보류(로봇에서 떨어져 관리자가 끝내야 하는 보류)의 버튼 이름 목록(force_ship 먼저). 떨어진 보류가 아니면 null.
+// 브리지 core/hold_buttons.py와 같은 표(설계 5-1), 사례 파일 test/hold_buttons_cases.json을 둘이 함께 읽는다.
+// t = 운반 건 자료(status, hold_reason, held_from, revived, items)
+export function holdButtons(t) {
+  if (!t || t.status !== "HELD" || !(t.revived || t.hold_reason === "ROBOT_FAULT")) return null;
+  const placed = (t.items || []).reduce((a, it) => a + (it.qty_placed || 0), 0);
+  const out = [];
+  if (t.held_from === "TRANSPORTING" || t.hold_reason === "ROBOT_FAULT") out.push("force_ship");
+  if (t.held_from !== "TRANSPORTING") out.push(placed === 0 ? "requeue_trip" : "force_partial");
+  return out;
+}
+
 // card: columns()의 카드(tripId · status만 봄). HELD · 팔 상태 모름 FILLING → [일부 출고 강제 처리],
 // FILLING_PAUSE → [담기 재개] · [보충 불가], 그 밖은 없음
 export function tripButtons(s, card) {
   if (!card || !card.tripId) return [];
-  if (card.status === "HELD") return [button("force_partial")];
+  if (card.status === "HELD") {
+    const names = holdButtons(s.trips[card.tripId]);
+    // 떨어진 보류의 force_partial은 창 글이 다르다(detached_partial). 로봇에 묶인 보류는 지금 그대로
+    return names ? names.map(n => button(n === "force_partial" ? "detached_partial" : n)) : [button("force_partial")];
+  }
   if (card.status === "FILLING_PAUSE") return [button("resume_fill"), button("mark_missing")];
   if (card.status === "FILLING" && armUnknown(s, card.tripId)) return [button("force_partial")];
   return [];
@@ -255,6 +283,10 @@ export function sendPayload(s, d, form, accountId) {
   if (d.kind === "manual_ship") {   // 대상은 카드 키(arm_ship)가 아니라 고른 Pode
     body.robot_id = form.pode;
     return { body, sentMissing: null, preview: "", variant: { pode: form.pode, tripId: manualShipForm(s, form.pode).tripId } };
+  }
+  if (d.kind === "reinstate_empty" || d.kind === "reinstate_none") {   // [다시 투입]: 바구니 상태를 본문에 실음
+    body.basket = d.kind === "reinstate_empty" ? "EMPTY" : "NONE";
+    return { body, sentMissing: null, preview: "" };
   }
   if (d.kind !== "mark_missing") return { body, sentMissing: null, preview: "" };
   body.mark_missing = form.missing.items;
@@ -480,7 +512,7 @@ export function columns(s) {
 export function robotCards(s) {
   return s.robots.map(r => {
     const w = robotWord(r);
-    return { robotId: r.robot_id, text: w.text, tone: w.tone, sub: r.trip_id ? r.trip_id : `배터리 ${Number.isFinite(r.battery) ? Math.round(r.battery) + "%" : "—"}` };
+    return { robotId: r.robot_id, kind: r.kind, text: w.text, tone: w.tone, sub: r.trip_id ? r.trip_id : `배터리 ${Number.isFinite(r.battery) ? Math.round(r.battery) + "%" : "—"}` };
   });
 }
 
