@@ -1,0 +1,5 @@
+GridBased.plugin: String value is: nav2_navfn_planner::NavfnPlanner 
+GridBased.rotation_penalty: Parameter not set 
+GridBased.analytic_expansion_max_length: Parameter not set 
+GridBased.lattice_filepath: Parameter not set 
+footprint_padding: Double value is: 0.01

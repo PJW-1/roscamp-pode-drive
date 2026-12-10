@@ -1,0 +1,5 @@
+GridBased.plugin: String value is: nav2_smac_planner::SmacPlannerLattice 
+GridBased.rotation_penalty: Double value is: 0.5 
+GridBased.analytic_expansion_max_length: Double value is: 0.0 
+GridBased.lattice_filepath: String value is: /home/pinky/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/params/lattice/diff_r005_res0025.json 
+footprint_padding: Double value is: 0.0
