@@ -72,8 +72,8 @@ def begin_switch(conn, to_mode: str, account_id: int):
         전환 상태 = SwitchState(PAUSING, 지금 모드, to_mode, run_mode_before, account_id, 지금)
         admin_action에 기록 한 줄 (action 값은 요청 이름과 함께 정함, U-05)
 
-    - 요청 경로 · 같은 키 처리(IR-50)는 U-05가 정해지면 붙인다. 로드맵 U-05 권장안은 관리 명령
-      (POST /api/admin/commands/{command})에 넣는 것이다.
+    - 요청 경로 · 같은 키 처리(IR-50)는 U-05가 정해지면 붙인다. 로드맵 U-05의 권장안은 관리 명령
+      (POST /api/admin/commands/{command})에 넣는 것이지만 **아직 정하지 않았다(U-05 열림)**. 정해진 것으로 읽지 않는다.
     """
     raise NotImplementedError("C-15 나머지: 전환 요청 받기")
 

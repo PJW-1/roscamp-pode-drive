@@ -149,6 +149,9 @@ def test_fake_fleet_waits_while_paused_then_ships_after_run(pool, conn, seeded):
             time.sleep(0.05)
         assert states and states[-1] == "RUNNING", states
 
+        # 가짜 fleet이 Hello를 마쳐 묶을 수 있는 상태여야, 묶지 않은 까닭이 정지임을 보일 수 있다
+        assert fleet.hello_done.wait(10), "가짜 fleet Hello가 끝나지 않음"
+
         order_id, trip_id = insert_trip(conn, seeded["account_id"], {"mentos": 1})
         assert submit(peer, contract, order_id, trip_id, {"mentos": 1}) == (True, "")
         # 정지 주문판에 올라와도 묶지 않는다
@@ -156,6 +159,7 @@ def test_fake_fleet_waits_while_paused_then_ships_after_run(pool, conn, seeded):
         while not (boards and boards[-1].run_mode == "PAUSE" and boards[-1].orders) \
                 and time.monotonic() < deadline:
             time.sleep(0.05)
+        assert boards, "주문판을 하나도 받지 못함"
         assert boards[-1].run_mode == "PAUSE" and [o.order_id for o in boards[-1].orders] == [trip_id]
         time.sleep(1.5)
         assert trip_state(conn, trip_id)[0] == "RECEIVED"

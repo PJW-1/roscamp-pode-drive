@@ -9,6 +9,7 @@ import threading
 import time
 import uuid
 from collections import deque
+from collections.abc import Callable
 
 import rclpy
 from fleet_core.common.contract import to_ros_qos
@@ -39,10 +40,12 @@ class TripInbox:
     """새 운반 건을 처음 본 순서로 쌓고, 마지막 주문판이 RUN일 때만 하나씩 내준다.
 
     주문판을 받기 전 · PAUSE · 그 밖의 값(STOP 등)이면 내주지 않는다. 기다리는 사이 주문판에서
-    빠진 건(정지 중 취소 등)은 버린다. 한 번 본 운반 건은 다시 쌓지 않는다. 어느 스레드에서 불러도 됨.
+    빠진 건(정지 중 취소 등)은 버리고 on_drop(order_id)로 알린다. 한 번 본 운반 건은 다시 쌓지 않는다.
+    어느 스레드에서 불러도 됨. on_drop은 잠금을 쥔 채 불리므로 짧게(로그 한 줄) 끝낸다.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, on_drop: Callable[[str], None] | None = None) -> None:
+        self._on_drop = on_drop
         self._cv = threading.Condition()
         self._todo: deque[tuple[str, dict[str, int]]] = deque()
         self._seen: set[str] = set()
@@ -74,6 +77,8 @@ class TripInbox:
                     order_id, items = self._todo.popleft()
                     if order_id in self._on_board:
                         return order_id, items
+                    if self._on_drop is not None:
+                        self._on_drop(order_id)
                 left = end - time.monotonic()
                 if left <= 0:
                     return None
@@ -98,10 +103,12 @@ class FakeFleetNode(Node):
         # 켤 때마다 새 boot_id: 브리지는 이것으로 fleet 재시작을 알아본다
         self.boot_id = str(uuid.uuid4())
         self.epoch = 0
+        self.hello_done = threading.Event()  # Hello로 epoch를 받은 뒤 켜짐 (시험용: 묶을 준비가 됐는지)
         self.duplicates = 0      # 브리지가 DUPLICATE로 답한 수 (시험용)
         self.order_reports = 0   # central이 받은 ReportOrder 수 (시험용)
         self._n = 0              # 노드 전체에서 1씩 늘림 (운반 건마다 따로 세지 않음)
-        self._inbox = TripInbox()
+        self._inbox = TripInbox(on_drop=lambda trip_id: self.get_logger().info(
+            f"{trip_id}: 기다리는 사이 주문판에서 빠져 묶지 않음"))
         self._last_mode = ""     # 작업 모드가 바뀔 때만 로그를 남긴다 (실행기 스레드만 씀)
         self._stop = threading.Event()
         self._worker = threading.Thread(target=self._work, name="fake_fleet_worker", daemon=True)
@@ -131,6 +138,7 @@ class FakeFleetNode(Node):
             return
         self.epoch = response.epoch
         self.get_logger().info(f"Hello 받음: epoch={self.epoch} boot_id={self.boot_id}")
+        self.hello_done.set()
         while not self._stop.is_set():
             # 정지 중에는 여기서 기다린다. 묶은 건(_run_trip 안)은 정지가 와도 끝까지 간다
             nxt = self._inbox.take(QUEUE_POLL_SEC)

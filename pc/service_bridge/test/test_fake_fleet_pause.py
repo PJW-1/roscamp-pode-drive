@@ -57,12 +57,14 @@ def test_inbox_treats_unknown_mode_as_pause():
 
 
 def test_inbox_drops_trips_that_left_the_board_while_waiting():
-    # 정지 중 취소되어 주문판에서 빠진 건은 다시 RUN이 되어도 묶지 않는다
-    box = TripInbox()
+    # 정지 중 취소되어 주문판에서 빠진 건은 다시 RUN이 되어도 묶지 않고, 버린 것을 알린다
+    dropped = []
+    box = TripInbox(on_drop=dropped.append)
     box.on_board("PAUSE", _orders("T-1", "T-2"))
     box.on_board("RUN", _orders("T-2"))
     assert box.take(0) == ("T-2", {"mentos": 1})
     assert box.take(0) is None
+    assert dropped == ["T-1"]
 
 
 def test_inbox_take_wakes_up_when_run_arrives():
@@ -131,7 +133,10 @@ def test_node_finishes_bound_trip_and_waits_for_run_to_bind_new_one():
 
         # RUN에서 T-1을 묶는다
         assert publish_until(_board("RUN", "T-1"), lambda: ("T-1", "ASSIGNED") in reports, 10), reports
-        # 정지: T-1은 끝까지, 새로 올라온 T-2는 묶지 않는다
+        # 정지: 아직 끝나지 않은 T-1은 정지 뒤에도 끝까지, 새로 올라온 T-2는 묶지 않는다
+        # 가짜 fleet이 정지를 받아 든 순간에 T-1은 아직 끝나지 않았어야 "정지 뒤에 끝냄"을 보인다
+        assert publish_until(_board("PAUSE", "T-1", "T-2"), lambda: fleet._inbox.paused, 2)
+        assert ("T-1", "SHIPPED") not in reports, reports
         assert publish_until(_board("PAUSE", "T-1", "T-2"),
                              lambda: ("T-1", "SHIPPED") in reports, 10), reports
         publish_until(_board("PAUSE", "T-2"), lambda: False, 1.0)
