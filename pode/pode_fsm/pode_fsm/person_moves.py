@@ -437,6 +437,7 @@ class PersonMoves:
 
     def _detour_failed(self, h: Hold, now: float, why: str) -> list:
         h.phase, h.detour = WAIT, None
+        h.off_mark = None  # 우회하는 동안은 재지 않았다: 그 앞뒤를 이어 재지 않는다
         h.next_try = max(h.next_try, now + self.pp.retry_s)  # 사람으로 올린 기다림은 지킨다
         h.seen_at = max(h.seen_at, now)  # 비킨 것으로 보기 전에 다시 본다
         left = self.pp.detour_tries - h.tries

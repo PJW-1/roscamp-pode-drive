@@ -824,6 +824,18 @@ def test_the_leaving_cap_counts_from_the_wait_end_even_when_the_first_ask_was_no
     assert again.seq > ask.seq
 
 
+def test_moving_away_is_not_measured_across_a_failed_detour():
+    fsm = make(wait_s=1.0, leave_defer_s=5.0)
+    stopped_for(fsm)
+    [ask] = of(run(fsm, 1.05, 2.0, person()), PlanPath)  # 길 가운데(옆 0)에서 본 뒤 우회
+    [send] = fsm.plan_result(ask.seq, DETOUR, 2.05, POSE, clear)
+    fsm.nav_result(send.seq, "aborted", 2.5, POSE, clear)
+    beside = person(0.46, 2.00)  # 우회 뒤 다시 보니 옆 0.11 m에 서 있다: 멀어지는 것을 본 적은 없다
+    cmds = run(fsm, 2.55, 3.6, beside)
+    assert len(of(cmds, PlanPath)) == 1
+    assert not logged(fsm, "PERSON_DEFER")
+
+
 def test_a_cart_left_on_the_path_after_the_person_walked_off_is_not_deferred():
     fsm = make(wait_s=3.0)
     stopped_for(fsm)
