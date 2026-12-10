@@ -478,7 +478,7 @@ ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT'   # 배포 전 표식: ab591b4f�
 ssh $P2 'source ~/nav2fleet_real/env.sh > /dev/null 2>&1 && ros2 pkg prefix pode_delay_comp && S=$(ros2 pkg prefix pode_nav_config)/share/pode_nav_config/params && ls $S/mppi_a3.yaml $S/lattice/diff_r005_res0025.json && grep -c "FollowPathMPPI_G_settle_A3_e" $S/mppi_a3.yaml && grep -c "MPPI_A3\|PLANNER" ~/nav2fleet_real/start.sh && grep -c plan_keep/decision $(ros2 pkg prefix pode_plan_keep)/lib/python3*/site-packages/pode_plan_keep/node.py'
 ```
 
-- 확인할 출력: `판정: 스택 없음`, `kit_check.sh`의 `같음: 로봇 소스 = <A3C>`(패키지 목록에 `pode/pode_delay_comp`가 들어 있다), 경로 세 줄, 그리고 0보다 큰 수 세 줄(블록 이름 2, start.sh, keeper 판단).
+- 확인할 출력: `판정: 스택 없음`, `kit_check.sh`의 `같음: 로봇 소스 = <A3C>`(패키지 목록에 `pode/pode_delay_comp`가 들어 있다), 경로 세 줄, 그리고 0보다 큰 수 세 줄(A3f · A3e 블록 이름, start.sh 선택지, keeper 판단 토픽).
 
 ### 7.5.2 판 전
 
