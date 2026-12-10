@@ -33,7 +33,7 @@ bash tools/db/setup_logdb_secrets.sh     # comm_ingest 비밀번호 파일이 �
 bash tools/logdb/migrate.sh
 ```
 
-순서: `pg_dump` 백업(`~/iponic_backups/logdb/`) → `topic_log` · `recorder_log` 행 수 기록 → 002 적용 → `comm_ingest` 로그인 켜기 → 행 수 대조(다르면 오류). 002는 다시 돌려도 같은 결과입니다(`IF NOT EXISTS`). 받는 서비스 · 보내는 도구 안내는 `pc/log_ingest/README.md`입니다.
+순서: `topic_log` · `recorder_log` 행 수 기록 → `pg_dump` 백업(`~/iponic_backups/logdb/`) → 002 적용 → `comm_ingest` 로그인 켜기 → 행 수 대조(적용 뒤가 앞보다 줄었으면 오류. 기록 노드가 쓰는 중이면 늘 수 있음). 002는 다시 돌려도 같은 결과입니다(`IF NOT EXISTS`). 받는 서비스 · 보내는 도구 안내는 `pc/log_ingest/README.md`입니다.
 
 ## 경고: 기록을 모두 지우는 명령
 

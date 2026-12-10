@@ -33,7 +33,8 @@ class Store:
     def __init__(self, conninfo: str, max_size: int = 4):
         # open=True여도 연결을 기다리지 않는다. DB가 꺼져 있어도 만들어진다
         self._pool = psycopg_pool.ConnectionPool(
-            conninfo, min_size=1, max_size=max_size, open=True, timeout=5)
+            conninfo, min_size=1, max_size=max_size, open=True, timeout=5,
+            check=psycopg_pool.ConnectionPool.check_connection)
 
     def insert(self, rows: list[dict], sender: str) -> InsertResult:
         res = InsertResult()

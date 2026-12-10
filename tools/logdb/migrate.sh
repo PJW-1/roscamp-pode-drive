@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 이미 돌고 있는 로그 DB(볼륨 ifp_logdb_data)에 002_comm_log.sql을 적용한다. 새 볼륨은 compose가 알아서 적용한다.
-# 순서: 비밀번호 파일 확인 -> pg_dump 백업 -> 행 수 세기 -> 002 적용 -> comm_ingest 로그인 켜기 -> 행 수 대조.
+# 순서: 비밀번호 파일 확인 -> pg_dump 백업 -> 행 수 세기 -> 002 적용 -> comm_ingest 로그인 켜기 -> 행 수 대조(줄었을 때만 오류).
 # 이 PC에는 psql · pg_dump가 없으므로 모두 컨테이너 안에서 돌린다. 비밀번호는 찍지 않고 인자에 싣지 않는다.
 set -euo pipefail
 umask 077
@@ -47,9 +47,12 @@ printf "ALTER ROLE comm_ingest WITH LOGIN PASSWORD '%s';\n" "$pw" | psql_ifp > /
 echo "comm_ingest 로그인을 켬"
 
 after="$(counts)"
+read -r before_t before_r <<< "$before"
+read -r after_t after_r <<< "$after"
 echo "적용 후 topic_log · recorder_log 행 수: $after"
 echo "log_schema_version: $(psql_ifp -c "SELECT string_agg(version::text, ',' ORDER BY version) FROM log_schema_version")"
-if [ "$before" != "$after" ]; then
-  echo "오류: 적용 전후 행 수가 다릅니다. 백업($dump)으로 확인하세요." >&2
+# 기록 노드가 쓰는 중이면 행이 늘 수 있으므로 줄어든 경우만 오류로 본다
+if [ "$after_t" -lt "$before_t" ] || [ "$after_r" -lt "$before_r" ]; then
+  echo "오류: 적용 뒤 행 수가 줄었습니다(전 $before, 후 $after). 백업($dump)으로 확인하세요." >&2
   exit 1
 fi

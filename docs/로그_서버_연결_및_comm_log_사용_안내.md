@@ -43,7 +43,7 @@
 
 ## 0. 지금 상태 한눈에
 
-날짜는 2026-12-09 기준입니다.
+날짜는 2026-12-10 기준입니다(v0.2).
 
 ### 0-1. 역할별 할 일
 
@@ -69,7 +69,7 @@ fleet PC의 키 쌍은 **12-12 시험 뒤에** 만듭니다. 만드는 법은 `p
 | 로그 DB · 기록 노드(`log_recorder`, 토픽 기록) | 있음(코드). `comm_log`와는 별개 | `design/logdb/`, `pc/log_recorder/` (`feat/logdb-dev`) | 지금 |
 | 로그 서버 연결 방식 HTTP + JWT | 정함(CL-12, 12-09) | 설계안 3-7, 이 문서 3장 | |
 | 받는 서비스 · 보내는 도구 · DB `comm_log` 표 | 있음(`pc/log_ingest`, `design/logdb/migrations/002_comm_log.sql`) (`feat/logdb-dev`, `dev` 병합 뒤). 요청 경로 · 포트 · 응답은 3-1 | [`pc/log_ingest/README.md`](../pc/log_ingest/README.md) | 지금 |
-| CL-07 ~ CL-10, `comm_log` 표의 SQL | 제안(SQL은 초안) | 설계안 5장, 설계안 3-7 | |
+| CL-07 ~ CL-10(`comm_log` 표의 SQL은 위 줄에 있음) | 제안(SQL은 구현됨, 보관 기간 · 받는 쪽 기록 등은 아직 제안) | 설계안 5장, 설계안 3-7 | |
 
 12-12 시험에서는 **관제 PC의 브리지 · central 기록만** 실제로 보냅니다(등록 이름 `control`, 사용자 2026-12-10). fleet PC는 시험 뒤 **자기 키로 직접** 보냅니다(`--once`, 12-27 전). 파일을 옮겨 `control`로 보내지 않습니다(3-6).
 

@@ -121,3 +121,18 @@ def test_unreachable():
 
 def test_ping_ok(store):
     assert store.ping() is True
+
+
+def test_pool_replaces_stale_connection(log_db_v2):
+    """풀에 연결 검사가 있어, 서버가 끊은 연결은 다음 요청 전에 새 연결로 바뀐다."""
+    s = Store(as_role(log_db_v2, "comm_ingest"))
+    try:
+        assert s._pool._check is not None
+        assert s.insert([mkrow(1)], "control").inserted == [0]
+        with psycopg.connect(log_db_v2, autocommit=True) as admin:   # 풀 연결을 서버에서 끊음
+            admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                          "WHERE usename = 'comm_ingest' AND pid <> pg_backend_pid()")
+        time.sleep(0.3)
+        assert s.insert([mkrow(2)], "control").inserted == [0]
+    finally:
+        s.close()

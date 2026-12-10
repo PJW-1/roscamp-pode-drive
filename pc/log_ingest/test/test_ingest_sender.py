@@ -545,3 +545,106 @@ def test_config_private_key_default_and_required_fields(tmp_path):
     p.write_text('sub = "s"\n')
     with pytest.raises(ValueError):
         load_sender_config(p)
+
+
+# ---- 최종 검토 보강 ----
+def _bad_line_case(env, bad: bytes, reason):
+    start(env)
+    write(env, "a.jsonl", 1)
+    with open(env.comm_log_dir / "a.jsonl", "ab") as f:
+        f.write(bad + b"\n")
+        f.write(jl(3).encode())
+    write(env, "b.jsonl", 1)
+    f = Fake()
+    assert go(env, f)
+    sent = b"".join(f.bodies)
+    assert b'"seq":1' in sent and b'"seq":3' in sent and bad not in sent
+    r = rejected(env)
+    assert [x["reason"] for x in r] == [reason] and r[0]["file"] == "a.jsonl"
+    assert offset_of(env, "a.jsonl") == (env.comm_log_dir / "a.jsonl").stat().st_size
+    assert offset_of(env, "b.jsonl") == (env.comm_log_dir / "b.jsonl").stat().st_size
+
+
+def test_non_utf8_line_rejected_others_sent(env):
+    _bad_line_case(env, b'{"seq":2,"x":"\xff\xfe"}', "utf8")
+
+
+def test_too_long_line_rejected_others_sent(env):
+    _bad_line_case(env, b"x" * 4097, "too_long")
+
+
+def test_line_of_exactly_max_is_sent(env):
+    start(env)
+    with open(env.comm_log_dir / "a.jsonl", "wb") as f:
+        f.write(b"y" * 4096 + b"\n")
+    f = Fake()
+    assert go(env, f)
+    assert f.line_counts() == [1] and rejected(env) == []
+
+
+def test_400_reason_logged(env, caplog):
+    start(env)
+    write(env, "a.jsonl", 1)
+    with caplog.at_level(logging.WARNING, logger="log_ingest.sender"):
+        assert go(env, Fake((400, {"error": "body", "reason": "utf8"}))) is False
+    assert "status=400 reason=utf8" in caplog.text
+    assert "Bearer" not in caplog.text
+
+
+def test_http_send_ignores_proxy_env(monkeypatch):
+    import http.server
+    import threading
+    got = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append(self.path)
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"inserted":1,"duplicate":0,"rejected":[]}')
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)   # 임의 포트, 시험 안에서만
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    try:
+        st, js = http_send(f"http://localhost:{srv.server_port}")(b"x\n", "t")
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert st == 200 and got == ["/v1/comm_log"]
+
+
+def test_main_private_key_failures_exit_2(env, caplog):
+    toml = _once_env(env, 1)
+    # 파일 없음
+    env.private_key.unlink()
+    assert main(["--config", str(toml), "--once"], send=Fake()) == 2
+    # Ed25519가 아님
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    env.private_key.write_bytes(ec.generate_private_key(ec.SECP256R1()).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption()))
+    assert main(["--config", str(toml), "--once"], send=Fake()) == 2
+    # 암호가 걸린 키
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    env.private_key.write_bytes(Ed25519PrivateKey.generate().private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.BestAvailableEncryption(b"pw")))
+    assert main(["--config", str(toml), "--once"], send=Fake()) == 2
+    assert "Traceback" not in caplog.text
+
+
+def test_initialize_logs_each_file(env, caplog):
+    write(env, "a.jsonl", 2)
+    with caplog.at_level(logging.INFO, logger="log_ingest.sender"):
+        assert go(env, Fake())
+    size = (env.comm_log_dir / "a.jsonl").stat().st_size
+    assert any("a.jsonl" in m and str(size) in m for m in caplog.messages)

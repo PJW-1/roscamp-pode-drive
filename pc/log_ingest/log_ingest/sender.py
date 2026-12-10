@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from log_ingest.keys import load_private_key
-from log_ingest.lines import MAX_BODY, MAX_LINES
+from log_ingest.lines import MAX_BODY, MAX_LINE, MAX_LINES
 from log_ingest.token import make_token
 
 log = logging.getLogger("log_ingest.sender")
@@ -141,13 +141,15 @@ class State:
 # ---- 보내기 ----
 def http_send(server_url: str, timeout_s: float = 10.0) -> Send:
     url = server_url.rstrip("/") + "/v1/comm_log"
+    # 환경 변수의 프록시를 따르지 않는다(토큰과 본문이 프록시로 새지 않게)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def send(body: bytes, token: str) -> Tuple[int, Optional[dict]]:
         req = urllib.request.Request(url, data=body, method="POST", headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/x-ndjson"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout_s) as r:
+            with opener.open(req, timeout=timeout_s) as r:
                 status, raw = r.status, r.read()
         except urllib.error.HTTPError as e:
             status, raw = e.code, e.read()
@@ -224,11 +226,28 @@ def _in_range(raw: bytes, cfg: SenderConfig) -> bool:
             and (cfg.until is None or ts < cfg.until))
 
 
+def _bad_reason(raw: bytes) -> Optional[str]:
+    """보내면 안 되는 끝난 줄이면 사유(too_long · utf8), 아니면 None."""
+    if len(raw) - 1 > MAX_LINE:
+        return "too_long"
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return "utf8"
+    return None
+
+
 def _collect(f, offset: int, cfg: SenderConfig, now: float, stale_s: float):
-    """offset부터 보낼 줄을 묶는다. (줄들, 소화한 끝 위치, 오래된 끝 줄 또는 None)."""
+    """offset부터 보낼 줄을 묶는다.
+
+    (줄들, 소화한 끝 위치, 오래된 끝 줄 또는 None, 문제 줄 또는 None).
+    문제 줄(한 줄 한도 초과 · UTF-8 아님)은 받는 쪽에서 본문 전체가 400이 되므로 보내지 않는다.
+    앞에 보낼 줄이 있으면 그 줄들까지만 묶어 돌려주고, 문제 줄은 다음 호출에서 단독으로 돌려준다.
+    """
     f.seek(offset)
     pos = end = offset
     lines: List[_Line] = []
+    bad = None
     total = 0
     inc = None
     while len(lines) < MAX_LINES:
@@ -243,11 +262,17 @@ def _collect(f, offset: int, cfg: SenderConfig, now: float, stale_s: float):
         if lines and total + len(raw) > MAX_BODY:
             break
         nxt = pos + len(raw)
+        why = _bad_reason(raw)
+        if why:
+            if not lines:       # 앞 줄이 있으면 그것을 먼저 보내고 다음 호출에서 처리
+                bad = (_Line(pos, nxt, raw), why)
+                end = nxt
+            break
         if not (_is_header(raw) or not _in_range(raw, cfg)):
             lines.append(_Line(pos, nxt, raw))
             total += len(raw)
         pos = end = nxt
-    return lines, end, inc
+    return lines, end, inc, bad
 
 
 # ---- 한 주기 ----
@@ -338,7 +363,11 @@ def _post(ctx: _Ctx, name: str, lines: List[_Line], end_offset: int) -> bool:
         else:
             _flog(ctx.state, logging.WARNING, "서버가 토큰을 거절함 reason=%s", reason)
         return _fail(ctx, f"401 {reason}")
-    _flog(ctx.state, logging.WARNING, "보내기 실패 status=%s", status)
+    why = js.get("reason") if status == 400 and isinstance(js, dict) else None
+    if isinstance(why, str):
+        _flog(ctx.state, logging.WARNING, "보내기 실패 status=%s reason=%s", status, why[:50])
+    else:
+        _flog(ctx.state, logging.WARNING, "보내기 실패 status=%s", status)
     return _fail(ctx, "연결 실패" if status == 0 else f"HTTP {status}")
 
 
@@ -357,7 +386,14 @@ def _process_file(ctx: _Ctx, path: Path, now: float, stale_s: float) -> bool:
                                      "head": head, "offset": 0}
     with open(path, "rb") as f:
         while True:
-            lines, end, inc = _collect(f, e["offset"], ctx.cfg, now, stale_s)
+            lines, end, inc, bad = _collect(f, e["offset"], ctx.cfg, now, stale_s)
+            if bad:
+                ln, why = bad
+                _write_rejected(ctx, [_record(name, ln, why)])
+                log.warning("%s: 문제 줄을 보내지 않음 offset=%d reason=%s",
+                            name, ln.start, why)
+                _advance(ctx, name, ln.end)
+                continue
             if lines:
                 if not _post(ctx, name, lines, end):
                     return False
@@ -377,9 +413,10 @@ def _initialize(cfg: SenderConfig, state: State) -> None:
     if cfg.since is None:
         for p in _files(cfg):
             st = os.stat(p)
+            off = _last_line_end(p, st.st_size)
             state.files[p.name] = {"dev": st.st_dev, "ino": st.st_ino,
-                                   "head": _head_of(p),
-                                   "offset": _last_line_end(p, st.st_size)}
+                                   "head": _head_of(p), "offset": off}
+            log.info("처음 켬: %s의 기존 줄은 보내지 않음(바이트 %d까지)", p.name, off)
     state.initialized = True
     state.save()
 
@@ -465,6 +502,11 @@ def main(argv: Optional[List[str]] = None, *, send: Optional[Send] = None) -> in
                 state = State.load(cfg.state_file)
         except StateError as e:
             log.error("%s", e)
+            return 2
+        try:
+            load_private_key(cfg.private_key)       # 미리 읽어 문제를 한 줄로 알림
+        except (OSError, ValueError, TypeError) as e:
+            log.error("개인키를 읽을 수 없음: %s (%s)", cfg.private_key, type(e).__name__)
             return 2
         send = send or http_send(cfg.server_url)
         if args.once:

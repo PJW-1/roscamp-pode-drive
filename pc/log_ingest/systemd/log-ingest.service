@@ -3,7 +3,8 @@
 # <전용 계정>에는 comm_ingest 자격증명(~/.pgpass, ~/.pg_service.conf [ifp_log_ingest])만 둔다.
 [Unit]
 Description=통신 로그 받는 서비스 (log_ingest)
-After=network.target
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
 
 [Service]
 Type=simple

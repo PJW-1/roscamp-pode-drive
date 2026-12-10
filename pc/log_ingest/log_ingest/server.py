@@ -62,9 +62,10 @@ def create_app(registry, store, *, started_at: float,
 
     def done(status: int, payload: dict, sub: str = "-", lines: int = 0,
              inserted: int = 0, duplicate: int = 0, rejected: int = 0):
+        why = payload.get("reason") if status == 401 else None
         log.info("POST /v1/comm_log sub=%s lines=%d inserted=%d duplicate=%d "
-                 "rejected=%d status=%d", sub, lines, inserted, duplicate,
-                 rejected, status)
+                 "rejected=%d status=%d%s", sub, lines, inserted, duplicate,
+                 rejected, status, f" reason={why}" if isinstance(why, str) else "")
         return JSONResponse(payload, status_code=status)
 
     @app.post("/v1/comm_log")

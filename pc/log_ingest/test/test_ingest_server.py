@@ -219,3 +219,13 @@ def test_config_accepts_ip_literals(tmp_path):
     p = tmp_path / "s.toml"
     p.write_text('listen = ["127.0.0.1", "::1"]\nregistry = "r.toml"\n')
     assert load_server_config(p).listen == ["127.0.0.1", "::1"]
+
+
+def test_401_reason_in_log(env, caplog):
+    caplog.set_level(logging.INFO)
+    body = lines(1)
+    tok = make_token(env.key, "control", body, NOW)
+    post(env, body, token=tok)
+    post(env, body, token=tok)          # 같은 jti
+    assert "status=401 reason=replay" in caplog.text
+    assert tok not in caplog.text
