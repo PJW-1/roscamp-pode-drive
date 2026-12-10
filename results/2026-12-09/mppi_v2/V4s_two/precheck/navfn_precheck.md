@@ -8,7 +8,7 @@ Gazebo 없이 map_server + keepout 서버 + planner_server(global_costmap)만 �
 - global costmap: resolution 0.025, footprint 0.12 × 0.12 상자 + footprint_padding 0.01(inscribed 0.07 m), inflation_radius 0.15, cost_scaling_factor 15.0, track_unknown_space true, keepout 필터 켬. 라이다가 없어 obstacle_layer만 뺐다.
 - NavFn: tolerance 0.05, use_astar false, allow_unknown true.
 - 지도: `/home/ane/gg_build/mppi-v2/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_a.yaml`(v7 기본 갈래 a, 0.025 m, 원점 -0.15, -0.15). keepout: 같은 폴더 `arena_v7_keepout.yaml`(0.01 m).
-- 카트: 지도 사본(`gen/map_b.pgm`, `gen/map_c.pgm`)에 카트 사각형과 넓이가 겹치는 칸을 점유로 칠했다(카트마다 6 × 5 = 30칸). 칸 경계에 맞추느라 칠한 카트는 실제보다 최대 한 칸 덜 크다: 카트1은 y 0.625~0.75, x 0.775~0.925로 칠해짐. 시뮬에서는 라이다가 카트 면만 찍으므로 실제 costmap 모양은 조금 다를 수 있다.
+- 카트: 지도 사본(`gen/map_b.pgm`, `gen/map_c.pgm`)에 카트 사각형과 넓이가 겹치는 칸을 점유로 칠했다(카트마다 6 × 5 = 30칸). 겹치는 칸을 모두 칠하므로 칠한 카트는 실제보다 한 변마다 최대 한 칸(0.025 m) 크고, 남은 틈은 실제보다 좁게 들어간다: 카트1(실제 x 0.79~0.91, y 0.634~0.734)은 x 0.775~0.925, y 0.625~0.75로 칠해짐. 시뮬에서는 라이다가 카트 면만 찍으므로 실제 costmap 모양은 조금 다를 수 있다.
 
 ## 결과
 

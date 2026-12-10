@@ -678,3 +678,11 @@ def test_v4s_two_gate_waits_for_fill_when_runs_short():
     st2["v4s_two"][A3].update(legs=7, passby_n=4, complete=False)
     r2 = va.stage_v4s_two(va.judge_all(st2, {}, sc, demo=True), st2, sc)
     assert r2["stop"] and va.needs_fill("V4s_two", r2) is False
+
+
+def test_v4s_two_unknown_pass_is_not_called_short():
+    sc = ("v4s_two",)
+    st = _two_stats()
+    st["v4s_two"][A3]["passby_n"] = None
+    r = va.stage_v4s_two(va.judge_all(st, {}, sc, demo=True), st, sc)
+    assert "카트 옆 통과 판 모름" in r["text"] and "미만" not in r["text"] and r["stop"]

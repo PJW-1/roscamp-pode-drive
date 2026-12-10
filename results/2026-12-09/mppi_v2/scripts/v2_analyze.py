@@ -664,20 +664,24 @@ def stage_v4s_two(cands, stats, scenes):
     if j is None:
         res.update(text=f"판정 못 함({short(V4S_MAIN)} 없음)", unsure=True)
         return res
-    lack, wait = [], []
+    lack, wait, unknown = [], [], []
     for sc in scenes:
         for c in (V4S_MAIN, RPP):
             s = stats.get(sc, {}).get(c)
             if s is None:
                 continue  # 칸 · controller가 없으면 judge_cand가 판정 못 함으로 둔다(보충 칸)
             n, missing = s.get("passby_n"), max(0, REPS - s["legs"])
-            if n is None or n + missing < PASS_MIN:  # 보충해도 문턱을 못 넘으면 확정
-                lack.append(f"{sc} {short(c)} {'모름' if n is None else str(n) + '/' + str(s['legs'])}")
+            if n is None:  # 통과 기록이 없음(참값 없음 등): 보충으로 메울 수 없어 멈추고 보고
+                unknown.append(f"{sc} {short(c)}")
+            elif n + missing < PASS_MIN:  # 보충해도 문턱을 못 넘으면 확정
+                lack.append(f"{sc} {short(c)} {n}/{s['legs']}")
             elif n < PASS_MIN:  # 판이 모자라 아직 모름: 보충 칸 먼저
                 wait.append(f"{sc} {short(c)} {n}/{s['legs']}")
     fail = f" (못 채움 {', '.join(j['failed'])})" if j["failed"] else ""
-    if lack:
-        j["grade"] = f"판정 못 함(카트 옆 통과 판 {PASS_MIN}/10 미만: {', '.join(lack)})"
+    if lack or unknown:
+        why = ([f"카트 옆 통과 판 {PASS_MIN}/10 미만: {', '.join(lack)}"] if lack else []) + \
+              ([f"카트 옆 통과 판 모름: {', '.join(unknown)}"] if unknown else [])
+        j["grade"] = f"판정 못 함({'; '.join(why)})"
         res.update(text=f"{short(V4S_MAIN)} {j['grade']}" + (f"; 본 실패{fail}" if j["failed"] else "") + " → 멈추고 보고(11.3절)",
                    unsure=False, stop=True)
         return res
