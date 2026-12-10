@@ -852,3 +852,47 @@ def test_no_empty_default_argument_shadows_a_pode_fsm_launch_argument(gz):
     assert "follow_watch_s" in fsm_args
     empty = {name for name, (default, _) in gz.ARGS.items() if default == ""}
     assert not empty & fsm_args
+
+
+# ---- 라이다 근거리 필터(시뮬 전용) ----
+def _scan_bridge(made, **given):
+    [bridge] = nodes(run(made, **given), "parameter_bridge")
+    return bridge.kw["arguments"], bridge.kw["remappings"]
+
+
+def test_the_lidar_near_filter_is_off_by_default_and_the_bridge_stays_as_before(made):
+    assert made.ARGS["lidar_near_filter"][0] == "false"
+    actions = run(made)
+    assert nodes(actions, "lidar_near_filter") == []
+    args, remaps = _scan_bridge(made)
+    for robot in ROBOTS:
+        assert (f"/model/{robot}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"
+                in args)
+        assert (f"/model/{robot}/scan", f"/{robot}/scan") in remaps
+    assert not any("scan_gz" in str(x) for x in args + [r for pair in remaps for r in pair])
+
+
+def test_the_bridge_args_keep_their_old_form_without_the_filter():
+    from fleet_gz_sim.launch_parts import bridge_args
+    assert bridge_args("pode1") == bridge_args("pode1", near_filter=False)
+    args, remaps = bridge_args("pode1")
+    assert args[0] == "/model/pode1/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"
+    assert remaps[0] == ("/model/pode1/scan", "/pode1/scan")
+
+
+def test_the_lidar_near_filter_sends_gazebo_scan_through_a_node_per_robot(made):
+    actions = run(made, lidar_near_filter="true")
+    args, remaps = _scan_bridge(made, lidar_near_filter="true")
+    filters = nodes(actions, "lidar_near_filter")
+    assert sorted(n.kw["namespace"] for n in filters) == sorted(ROBOTS)
+    assert all(params(n)["use_sim_time"] is True for n in filters)
+    for robot in ROBOTS:
+        assert (f"/model/{robot}/scan", f"/{robot}/scan_gz") in remaps
+        assert (f"/model/{robot}/scan", f"/{robot}/scan") not in remaps
+    # 다른 토픽은 그대로
+    assert args == _scan_bridge(made)[0]
+
+
+def test_a_misspelt_lidar_near_filter_stops_the_launch(made):
+    with pytest.raises(ValueError, match="lidar_near_filter"):
+        run(made, lidar_near_filter="ture")
