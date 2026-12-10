@@ -325,6 +325,9 @@ def test_same_boot_id_hello_announces_nothing(pool, conn, seeded):
     t = trip_of(seeded, conn, {"mentos": 1})
     conn.execute("UPDATE trip SET status='HELD', robot_id='pode1', report_epoch=1, report_n=3 "
                  "WHERE trip_id=%s", (t,))
+    # 새 boot_id Hello로 epoch 2를 만들면 옛 세대(1) 보류가 한 번 알려진다
+    assert apply_hello(pool, HelloIn("fleet", "b2"), D()) == HelloOut(True, 2)
     before = count(conn, "ws_event")
-    assert apply_hello(pool, HelloIn("fleet", "b1"), D()) == HelloOut(True, 1)
+    # 같은 boot_id Hello는 epoch가 그대로(2)이고, 옛 세대 보류(1 < 2)가 남아 있어도 아무것도 알리지 않는다
+    assert apply_hello(pool, HelloIn("fleet", "b2"), D()) == HelloOut(True, 2)
     assert count(conn, "ws_event") == before
