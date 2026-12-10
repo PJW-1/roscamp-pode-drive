@@ -23,6 +23,8 @@ from pode_fsm.records import Move
 from pode_fsm.recovery import Obstacle
 from pode_fsm.results import TIMEOUT
 
+END_STEP_M = 0.05  # 라이다 물체 끝을 찾는 간격(코스트맵 검사 수를 줄인다)
+
 # ---- 서 있는 단계 ----
 WAIT = "wait"  # 서서 본다(기다림, 우회 실패 뒤도 여기)
 PLAN = "plan"  # 우회 길을 물었다
@@ -120,6 +122,7 @@ class PersonMoves:
         return [hit] if hit is not None else []
 
     # 막힌 표본이 stop_m 안에서 시작하면 그 막힌 줄의 가운데를 물체 자리로 본다
+    # 찾는 끝(stop_m + rejoin_m)까지 막혔으면 긴 물체: 그 끝을 자리로 둬 합류점이 너머에 놓이게 한다
     def _lidar_way(self, line: Polyline, here_s: float,
                    obstacle: Obstacle) -> tuple[float, Seen] | None:
         reach = min(here_s + self.pp.stop_m, line.length)
@@ -137,11 +140,13 @@ class PersonMoves:
             else:
                 lo = mid + 1
         first = here_s + (reach - here_s) * lo / max(1, len(near) - 1)
-        last, s = first, first + step
         far = min(reach + self.pp.rejoin_m, line.length)
+        coarse = max(step, END_STEP_M)
+        last, s = first, first + coarse
         while s <= far + 1e-9 and obstacle([line.point_at(s)]):
-            last, s = s, s + step
-        x, y = line.point_at((first + last) / 2.0)
+            last, s = s, s + coarse
+        at = far if s > far + 1e-9 else (first + last) / 2.0
+        x, y = line.point_at(at)
         return (first - here_s, Seen(PERSON, x, y))
 
     # 지금 달리는 길과 판단 폭: 고정 경로는 경로, nav_goal은 새 Nav2 길
@@ -322,6 +327,9 @@ class PersonMoves:
         if now - h.seen_at >= self.pp.clear_s:
             h.phase = WAIT  # 그사이 비켰다: 기다림 감시가 이어 간다
             return []
+        if now < h.next_try:  # 카트가 사람이 됐다: 사람 기다림 뒤 다시 묻는다(이번 물음은 세지 않음)
+            h.phase, h.tries = WAIT, h.tries - 1
+            return []
         pts = [(float(x), float(y)) for x, y in points]
         start = (float(pose[0]), float(pose[1]))
         seen = [h.point]
@@ -389,7 +397,7 @@ class PersonMoves:
 
     def _detour_failed(self, h: Hold, now: float, why: str) -> list:
         h.phase, h.detour = WAIT, None
-        h.next_try = now + self.pp.retry_s
+        h.next_try = max(h.next_try, now + self.pp.retry_s)  # 사람으로 올린 기다림은 지킨다
         h.seen_at = max(h.seen_at, now)  # 비킨 것으로 보기 전에 다시 본다
         left = self.pp.detour_tries - h.tries
         self._log(f"PERSON_DETOUR_REJECT why={why} tries_left={max(left, 0)}")

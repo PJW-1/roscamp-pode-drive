@@ -700,3 +700,23 @@ def test_a_cart_hold_waits_the_person_wait_once_vision_is_lost():
     assert of(run(fsm, 1.05, 3.95, ..., obstacle=lidar_at()), PlanPath) == []
     assert fsm.person_obstacle()[2] == "person"
     assert len(of(run(fsm, 4.0, 4.0, ..., obstacle=lidar_at()), PlanPath)) == 1
+
+
+# ---- Codex 비전 끊김 검토 뒤 더한 경우 ----
+def test_a_cart_that_becomes_a_person_while_planning_waits_the_person_wait():
+    fsm = make(wait_s=3.0, cart_settle_s=1.2)
+    stopped_for(fsm, items=person(kind="cart"))
+    [ask] = of(run(fsm, 1.05, 2.2, person(kind="cart")), PlanPath)
+    run(fsm, 2.25, 2.8, ..., obstacle=lidar_at())  # 2.7 뒤 비전 끊김: 사람으로 본다
+    assert fsm.plan_result(ask.seq, DETOUR, 2.85, POSE, lidar_at()) == []
+    assert of(run(fsm, 2.9, 3.95, ..., obstacle=lidar_at()), PlanPath) == []
+    assert len(of(run(fsm, 4.0, 4.0, ..., obstacle=lidar_at()), PlanPath)) == 1
+
+
+def test_a_long_lidar_obstacle_is_placed_at_the_end_of_the_search_not_its_middle():
+    fsm = make()
+    go(fsm)
+    wall = lambda pts: any(abs(x - 0.35) < 0.1 and y >= 1.80 for x, y in pts)  # noqa: E731
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, wall)) == ["CancelNav"]
+    x, y, _ = fsm.person_obstacle()
+    assert y >= 1.60 + 0.65 + 0.30 - 0.05, y  # 찾은 끝(stop_m + rejoin_m)까지 막혔다
