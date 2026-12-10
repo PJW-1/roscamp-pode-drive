@@ -522,6 +522,7 @@ def _runner_class():
             params = self.fsm_params()
             base = pj.base_mean_of(pj.load_cell(self.out.parent / cl.base_cell_id(self.cell.ctl))) \
                 if (self.out.parent / cl.base_cell_id(self.cell.ctl)).is_dir() else None
+            prior = pj.prior_verdicts(self.out.parent, self.cell.id, base)
             verdicts, dropped, discards, k = [], [], 0, 0
             while len(verdicts) < want:
                 rec = self.trial(k, params)
@@ -536,7 +537,7 @@ def _runner_class():
                 self.get_logger().info(f"{self.cell.id} trial {k - 1}: {rec['result']['reason']} "
                                        f"{rec['t1'] - rec['t0']:.1f} s rtf {rec['rtf']:.2f} "
                                        f"failed {pj.failed(v) if v else 'discarded'}")
-                why = pj.early_stop(verdicts, discards, dropped)
+                why = pj.early_stop(verdicts, discards, dropped, prior)
                 if why:
                     load = Path("/proc/loadavg").read_text().strip()
                     (self.out / "EARLY_STOP").write_text(f"{why}\nloadavg {load}\n",

@@ -336,3 +336,35 @@ def test_a_negative_pid_count_fails_g10():
     rec = make("v_cut", cut=True)
     rec["events"]["vision_cut_pids"] = -1
     assert failed(rec) == {"G10"}
+
+
+# ---- 검토 3회차 뒤 더함: 같은 실패 두 번이 접촉 · 재시도 · 다시 돌리기에서 새지 않게 ----
+def test_the_same_failure_twice_wins_over_a_contact():
+    near = pj.judge_trial(make(detour_y=0.52), BASE_MEAN)  # G1 거리만 실패
+    hit = pj.judge_trial(make(detour_y=0.44), BASE_MEAN)
+    assert pj.early_stop([near, hit], 0) == "same failure twice G1"
+
+
+def test_failures_of_an_aborted_attempt_count_toward_the_same_failure_twice(tmp_path):
+    nowait = make(plan_gap=0.5)
+    old = tmp_path / "aborted_p_stay_rpp_190000"
+    old.mkdir()
+    (old / "trial_0.json").write_text(json.dumps(nowait), encoding="utf-8")
+    (tmp_path / "aborted_p_leave_rpp_190000").mkdir()
+    (tmp_path / "aborted_p_leave_rpp_190000" / "trial_0.json").write_text(
+        json.dumps(nowait), encoding="utf-8")
+    prior = pj.prior_verdicts(tmp_path, "p_stay_rpp", BASE_MEAN)
+    assert [pj.failed(v) for v in prior] == [["G4"]]
+    now = pj.judge_trial(make(plan_gap=0.5), BASE_MEAN)
+    assert pj.early_stop([now], 0, prior=prior) == "same failure twice G4"
+    assert pj.early_stop([now], 0) == ""
+
+
+def test_a_rerun_refuses_after_a_same_failure_twice_stop(tmp_path):
+    cell = tmp_path / "p_stay_rpp"
+    cell.mkdir()
+    (cell / "EARLY_STOP").write_text("same failure twice G4\nloadavg 1\n", encoding="utf-8")
+    out = subprocess.run(["bash", str(TOOL / "run_person_gz.sh"), "--domain", "149",
+                          "--out", str(tmp_path)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 6
+    assert "same failure twice" in out.stdout + out.stderr
