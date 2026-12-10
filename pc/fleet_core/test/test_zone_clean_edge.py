@@ -39,6 +39,20 @@ def test_the_fleet_edge_gap_moves_the_edge_legs_off_the_wall():
     assert math.isclose(nearest_wall(gap4.edges), half + 0.04, abs_tol=1e-3)
 
 
+def test_the_fleet_corner_radius_rounds_the_wall_corner_of_the_edge_leg():
+    """clean_edge_corner_radius_m(gap4 계획 8.2)을 주면 2번 다리의 벽-벽 모서리 점만 원호로.
+    기본 0은 그대로."""
+    base = replace(load_params(), clean_edge_every=1, clean_edge_gap_m=0.04)
+    gap4 = World(params=base).t._clean_plan
+    arc = World(params=replace(base, clean_edge_corner_radius_m=0.12)).t._clean_plan
+    assert gap4.params.edge_corner_radius_m == 0.0 and arc.params.edge_corner_radius_m == 0.12
+    corner = (1.884, 0.096)
+    assert any(math.dist(p, corner) < 1e-3 for p in gap4.edges[2])
+    assert not any(math.dist(p, corner) < 1e-3 for p in arc.edges[2])
+    assert arc.lines == gap4.lines
+    assert [arc.edges[k] for k in (0, 1, 3)] == [gap4.edges[k] for k in (0, 1, 3)]
+
+
 def _lines_done(w):
     """나가기를 끝내고 줄을 모두 쓴 것으로 둔다. 다음 tick에 가장자리로 간다."""
     w.step()
@@ -112,9 +126,10 @@ def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
 
 
 # ---- 실물 12-04 판 설정(clean_edge_every 1, clean_max_laps 1): 가장자리 뒤 집에 서고 다음 바퀴 없음 ----
-@pytest.mark.parametrize("gap", [0.03, 0.04])
-def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap(gap):
-    w = World(params=replace(load_params(), clean_edge_every=1, clean_max_laps=1, clean_edge_gap_m=gap))
+@pytest.mark.parametrize(("gap", "corner"), [(0.03, 0.0), (0.04, 0.0), (0.04, 0.12)])
+def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap(gap, corner):
+    w = World(params=replace(load_params(), clean_edge_every=1, clean_max_laps=1,
+                             clean_edge_gap_m=gap, clean_edge_corner_radius_m=corner))
     job = _lines_done(w)
     plan = w.t._clean_plan
     finished = set()
