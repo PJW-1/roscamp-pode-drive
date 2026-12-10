@@ -91,7 +91,11 @@ def _check_field(name: str, val):
             return None
         if not _is_num(val):
             return f"type:{name}"
-        if not math.isfinite(val):
+        try:
+            finite = math.isfinite(val)
+        except OverflowError:       # float로 못 바꾸는 큰 정수
+            finite = False
+        if not finite:
             return f"range:{name}"
         if name == "ms" and val < 0:
             return "range:ms"
@@ -104,6 +108,10 @@ def _check_field(name: str, val):
         if "\x00" in val:
             return f"nul:{name}"
         if len(val) > TEXT_MAX:
+            return f"range:{name}"
+        try:
+            val.encode("utf-8")
+        except UnicodeEncodeError:  # 짝 없는 서로게이트는 DB에 넣을 수 없다
             return f"range:{name}"
         if name in _ENUMS and val not in _ENUMS[name]:
             return f"range:{name}"

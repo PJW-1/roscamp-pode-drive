@@ -124,3 +124,14 @@ def test_split_body():
             split_body(body)
         assert e.value.reason == reason
     assert len(split_body(b"x\n" * MAX_LINES)) == MAX_LINES
+
+
+def test_huge_int_in_number_field():
+    for f in ("ms", "up_s"):
+        raw = json.dumps({**GOOD, f: 0}).encode().replace(b'"%s": 0' % f.encode(), b'"%s": %s' % (f.encode(), b"9" * 400))
+        assert check_line(raw, NOW)[1] == f"range:{f}"
+
+
+def test_lone_surrogate():
+    raw = json.dumps(GOOD).encode().replace(b'"name": "submit_trip"', b'"name": "\\ud800"')
+    assert check_line(raw, NOW)[1] == "range:name"
