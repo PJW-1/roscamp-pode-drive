@@ -69,6 +69,7 @@ def _swap_failed(core, now, goal):
 # ---- 접수 판단 ----
 def test_without_the_order_side_it_is_not_implemented_and_nothing_stops():
     core, _, goal = _at_outbound()
+    core.orchestrator.on_manual_ship = None   # 주문 쪽이 아직 없는 꼴
     core.on_arm_state("arm_ship", "ERROR", "E", False, "s1", True)
     assert core.on_manual_ship("r1") == (False, "NOT_IMPLEMENTED", "주문 쪽 미구현")
     assert not core.arm.in_manual_ship("r1")
