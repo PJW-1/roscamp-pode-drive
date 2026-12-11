@@ -5,7 +5,7 @@
 """
 import math
 
-from fake_robots.world import ZoneWorld
+from fake_robots.world import Stuck, ZoneWorld
 from fleet_core.common.commands import DockCmd
 from world_helpers import place, quiet_world, results
 
@@ -61,6 +61,23 @@ def test_dock_far_from_the_dock_fails():
     world = quiet_world("v7")
     assert not _dock(world, "WORK", *world.site.node_pose("Q1"), 0.0)
     assert "I4_COMMAND" in _codes(world)
+
+
+def test_dock_to_a_node_that_is_no_dock_fails():
+    world = quiet_world("v7")
+    assert not _dock(world, "Q1", *world.site.node_pose("Q1"), 0.0)
+    assert "I4_COMMAND" in _codes(world)
+
+
+def test_a_stuck_robot_is_not_carried_from_the_front_spot_to_the_dock():
+    """바퀴 고장(Stuck)인 로봇은 앞 자리에서 도크 자리로 옮겨지지 않는다(가짜 Pode처럼 선다)."""
+    world = quiet_world("v7", injections=[Stuck("pode1", 0.0)])
+    x, y, yaw = _front(world, "W")
+    place(world, "pode1", x, y, yaw)
+    world.send(DockCmd("pode1", 1, "WORK"))
+    world.run(5.0)
+    assert not results(world, "on_dock_result")
+    assert math.dist(world.robots["pode1"].pose, (x, y)) < 1e-6
 
 
 def test_v7_transport_orders_finish_with_the_front_spot_on():
