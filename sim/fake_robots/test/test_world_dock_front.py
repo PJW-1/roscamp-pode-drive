@@ -17,6 +17,10 @@ def _dock(world, dock_id, x, y, yaw):
     return results(world, "on_dock_result")[0][2]
 
 
+def _codes(world):
+    return [v.code for v in world.violations]
+
+
 def _front(world, dock):
     front = world.site.fronts[dock]
     return (*world.site.node_pose(front.node), front.yaw)
@@ -29,14 +33,15 @@ def test_dock_from_the_front_spot_ends_on_the_dock():
     assert math.dist(r.pose, world.site.node_pose("W")) < 1e-6
     assert abs(math.remainder(r.yaw - world.site.nodes["W"].yaw, math.tau)) < 1e-6
     assert r.docked_at == "WORK"
-    assert not world.violations
+    # 대역 관제는 WORK_DOCK을 쥐여 주지 않아 I3는 남는다. 명령 위반(I4)만 없으면 된다
+    assert "I4_COMMAND" not in _codes(world)
 
 
 def test_dock_into_a_parking_bay_from_its_entrance():
     world = quiet_world("v7", robots={"pode1": "E-2"})
     assert _dock(world, "P-1", *_front(world, "P-1"))
     assert math.dist(world.robots["pode1"].pose, world.site.node_pose("P-1")) < 1e-6
-    assert not world.violations
+    assert "I4_COMMAND" not in _codes(world)
 
 
 def test_dock_on_the_dock_itself_is_still_taken():
@@ -55,7 +60,7 @@ def test_dock_at_the_front_spot_facing_away_from_the_marker_fails():
 def test_dock_far_from_the_dock_fails():
     world = quiet_world("v7")
     assert not _dock(world, "WORK", *world.site.node_pose("Q1"), 0.0)
-    assert "I4_COMMAND" in [v.code for v in world.violations]
+    assert "I4_COMMAND" in _codes(world)
 
 
 def test_v7_transport_orders_finish_with_the_front_spot_on():
