@@ -25,15 +25,24 @@
   1. 위 결함을 고쳐 다시 검토할지, 조기 종료 규칙을 빼고(controller마다 6판을 모두 돌림) 단순하게 돌릴지, 비교를 접을지.
   2. `criteria.md`의 "같은 실패 두 번" 규칙 해석: 도구 · 칸 프로세스 실패에만 쓰고 controller 판의 TIMEOUT · ABORTED는 재는 자료로 본다(창 3 해석). 이 해석이 맞는지.
 
+### 사용자 결정(12-11 21:50)과 바뀐 판 전 기준
+
+- 결정: 조기 종료 규칙을 빼고 controller마다 6판을 다 돈다. "같은 실패 두 번" 해석은 맞다(도구 · 칸 프로세스 실패에만, TIMEOUT · ABORTED는 재는 자료).
+  단, 한 controller가 판 시작 뒤 10 s 안에 움직이지 않고 끝나는 판이 두 번 이어지면 설정 문제로 보고 그 controller만 멈추고 보고한다.
+- 바뀐 기준은 `criteria.md` 3절 · 5절 · 6절(판 전에 커밋). "움직이지 않고 끝남" = 판 기록의 `t_end − t_start < 10` sim 초이면서 `truth` 첫 점에서 0.05 m 미만.
+  판단은 시나리오가 끝난 뒤 하고(시나리오 안에서는 끊지 않음), 기록이 잘렸거나 모자라면 판단하지 않고 적는다.
+- 12-11 22:00 결정(세 창 공통): 같은 실패 두 번이면 멈추되, 원인이 도구 결함으로 확정되고 고침이 판정 기준 · 제품 코드를 건드리지 않으면 고친 뒤 한 번 다시 돌 수 있다(`criteria.md` 3절, 다시 돌기는 손으로).
+- 실행은 하나, 칸 1에서 시나리오 다섯을 차례로(약 112분, 최악 약 155 ~ 200분). `run_families.sh`도 이 기준대로 고쳤다(넷째 검토 결함 넷이 새 코드에 없게, `tools/test/test_run_families.py`).
+
 ## 조건
 
 - 판을 돈 커밋: (판 뒤, `<OUT>/commit.txt`에서 옮겨 적음). 기준은 `feat/narrow-gap-costmap-2026-12-11` 0daa81e52 위의 `exp/nav-families-2026-12-11`.
 - 시나리오 a_hall · e_corridor · d_robot · c_moving(O_IN → M_E)과 q2e3(Q2 → E-3), 시나리오마다 controller마다 6판, 속도 상한 0.12 m/s.
 - controller: RPP `FollowPathGoal`, DWB `FollowPathDWB`, MPPI A3g `FollowPathMPPI_G_settle_A3_e_f_g`, RL `FollowPathRL`, RL+shim `FollowPathRLShim`
   (설정 `sim/fleet_gz_sim/nav_overrides/nav_families.yaml`).
-- 판 시각 · 칸(도메인 88/89) · 다시 돈 칸 · 건너뛴 칸: (판 뒤, `<OUT>/runs.txt`에서)
-- 조기 종료로 뺀 controller(`<OUT>/excluded.txt`)와 전체 멈춤(`<OUT>/STOP_ALL`): (판 뒤, 파일 내용 그대로.
-  규칙은 `criteria.md` 3절에 판 전에 정함)
+- 판 시각 · 칸(칸 1, 도메인 88) · 다시 돈 칸 · 건너뛴 칸 · 판단 못 한 칸: (판 뒤, `<OUT>/runs.txt`에서)
+- 움직이지 않고 끝난 판 두 번으로 멈춘 controller(`<OUT>/stopped.txt`): (판 뒤, 파일 내용 그대로.
+  규칙은 `criteria.md` 3절에 판 전에 정함. 조기 종료 규칙은 12-11 21:50 사용자 결정으로 뺐다)
 
 ## DWB 확인(판 전)
 

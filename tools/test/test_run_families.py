@@ -149,7 +149,7 @@ def test_two_legs_in_a_row_that_do_not_move_stop_only_that_controller(fake, tmp_
 @pytest.mark.parametrize("legs", [
     "FollowPathDWB:all:quick_move",   # 10 s 안에 끝났지만 0.05 m 넘게 움직였다
     "FollowPathDWB:all:still_long",   # 안 움직였지만 10 s 넘게 걸렸다
-    "FollowPathDWB:0,2:stuck",        # 두 번이지만 이어지지 않았다
+    "a_hall@FollowPathDWB:0,2:stuck",  # 두 번이지만 이어지지 않았다(e_corridor에도 주면 시나리오를 넘어 이어진다)
 ])
 def test_legs_that_move_last_long_or_are_not_in_a_row_stop_nothing(fake, tmp_path, legs):
     out = tmp_path / "out"
