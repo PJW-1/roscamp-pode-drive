@@ -14,6 +14,7 @@ from fake_robots.world.invariants import (
 )
 from fake_robots.world.recording import FakeGrants
 from fake_robots.world.robot import SimRobot
+from fake_robots.world.table import run_situation
 from fleet_core.common.commands import MoveCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
@@ -118,6 +119,12 @@ def test_standing_at_a_real_junction_is_still_flagged():
     v7 = load_fleet_map("v7")
     assert v7.nodes["W_X"].zone == "J_E" and "W_X" not in v7.front_only
     assert _stand(v7, "W_X") == [STANDING]
+
+
+def test_hall_obstacle_on_v7_has_no_standing_in_a_dock_zone():
+    """#61 뒤 W에 도킹해 선 로봇이 WORK_DOCK의 I5로 잡히던 판(씨드 11)."""
+    failures = run_situation("hall_obstacle", "v7", 11).failures
+    assert [f for f in failures if STANDING in str(f) and "_DOCK" in str(f)] == []
 
 
 def test_a_robot_creeping_slowly_through_the_lane_is_not_standing():
