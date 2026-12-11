@@ -17,7 +17,7 @@
 | C 월요일 nav 절 | `docs/monday-nav-1214` (`docs/monday_1214/nav.md`) | `2b892a54f` | 끝. 창 2에 넘김(창 2가 docs/monday-readme-1214에 합침) |
 | D 감속 원인 분석 도구 | `analysis/slowdown-cause-2026-12-12` | `418106ca4` | 끝. 판 전 기준 커밋, 가짜 bag 시험 27 통과, 월요일 학원 PC에서 12-10 bag에 돌림 |
 | (C 약속) 회전 · 멈춤 세기 도구 | `tools/turn-stop-count-2026-12-12` | `efb17aea8` | 끝. 정의 판 전 커밋, 시험 31 통과, 12-10 결과 표 |
-| E 감속 회전 구간 shim | `feat/turn-band-shim-2026-12-12` | `75d585458` | 코드 · 시험 · 판 준비 끝(기본 꺼짐). **Gazebo 판은 도구 결함 둘로 못 돌고 규칙대로 멈춤**(7.1) |
+| E 감속 회전 구간 shim | `feat/turn-band-shim-2026-12-12` | `fee38259d` | 코드 · 시험 · 판 준비 끝(기본 꺼짐). **Gazebo 판은 도구 결함 둘로 못 돌고 규칙대로 멈춤**(7.1) |
 
 
 ## 1. 12-11 저녁 일 (잠금 순서 1 · 4 · 5 · 8.5번)
@@ -113,8 +113,9 @@
 - 다시 돈 판(04:55:32, 도메인 92): Gazebo는 떴지만 Nav2 노드가 모두 `Will not support aliasing at line 344`로 죽었다. 원인은 덮어쓰기 `mppi_turnband.yaml`의 YAML 앵커 · 별칭(아홉 쌍)이었다.
   - **규칙대로 Gazebo는 여기서 멈췄다**("다시 실패하면 멈추고 보고"). 창 3이 05:02에 사슬을 내리고 칸 1을 놓았다(남은 프로세스 · 도메인 92 노드 없음 확인).
   - 고침 8d280bfa5(다음 판을 위해): 덮어쓰기를 별칭 없이 다시 씀(값 같음), `tb_check`가 앵커 · 별칭을 오류로 냄(시험 먼저, 13 통과). rcl로 직접 확인: 옛 파일은 "Will not support aliasing at line 145"로 거절, 새 파일은 정상. Codex 검토: 코드 결함 없음, README가 "판을 돌리지 않았다"로 남은 것 하나([확정])를 고침(75d585458).
+  - 헤드리스 확인(05:08 ~ 05:10, 칸 2, Gazebo 없음): Gazebo launch와 같은 함수(`launch_parts.sim_nav_params`)로 설정을 합쳐 controller_server를 configure했다. 옛 덮어쓰기는 합친 파일에 별칭 18개가 남아 같은 오류로 죽었고, 고친 덮어쓰기는 별칭 0개로 `inactive`까지 가며 `pode_turn_band::TurnBandShim`을 만들었다. activate · 주행 · Gazebo 전체 기동은 아직 보지 못했다.
 - 판정: 유효 판 0, **판정 못 함**. A3g 대비 가던 중 회전 · 0.5 s 멈춤이 줄었는지는 아직 모른다.
-- 다음에 돌린다면: `S=/mnt/c/Users/pjw/ros2camp/wt/turnband-1212/results/2026-12-12/turn_band/scripts; TB_COMMIT=75d585458 GZ_WATCH_WIN_MB=2048 bash $S/run_tb.sh run && bash $S/run_tb.sh judge`(칸 1, 약 11분). 같은 일에서 실패가 두 번 났으므로 돌릴지는 사용자가 정한다.
+- 다음에 돌린다면: `S=/mnt/c/Users/pjw/ros2camp/wt/turnband-1212/results/2026-12-12/turn_band/scripts; TB_COMMIT=fee38259d GZ_WATCH_WIN_MB=2048 bash $S/run_tb.sh run && bash $S/run_tb.sh judge`(칸 1, 약 11분). 같은 일에서 실패가 두 번 났으므로 돌릴지는 사용자가 정한다.
 
 ## 8. 느슨하게 한 기준 · 기본 켬 (빠짐없이)
 
@@ -154,7 +155,7 @@
 
 ## 12. 사용자가 정할 것
 
-1. **감속 회전 구간 Gazebo 판을 다시 돌릴지**(7.1): 도구 결함 둘(도메인 · YAML 별칭)을 고쳤고 rcl 확인까지 했지만, 고친 상태로 Gazebo에서 Nav2가 뜨는 것은 아직 보지 못했다. 돌리면 약 11분, 칸 1. 월요일 실물에는 어차피 넣지 않는다.
+1. **감속 회전 구간 Gazebo 판을 다시 돌릴지**(7.1): 도구 결함 둘(도메인 · YAML 별칭)을 고쳤고, 헤드리스로 controller_server가 TurnBandShim 사슬을 configure하는 것까지 봤다. Gazebo에서 Nav2 전체가 뜨는 것은 아직 보지 못했다. 돌리면 약 11분, 칸 1. 월요일 실물에는 어차피 넣지 않는다.
 2. **청소 로봇 붙어 서기 여유**(창 2 분석, 11절): 붙어 선 자리에서 제자리 회전하면 뒤 모서리가 진열대 면까지 1.5 mm(계획 자리 기준) 여유뿐이고, 팀 dev H4 2판에서 2.0 mm 겹쳤다. `clean_tuck_clear_m` 0.03을 올릴지, 붙어 선 뒤 회전을 막을지는 시연 설정을 건드리는 일이라 사용자 결정이다. 창 2는 월요일 시트에 "붙어 선 뒤 제자리 회전 때 진열대 쪽 확인"만 적었다.
 3. **`BAG_MAX_BYTES` 기본 켬 유지**(8절 2): 월요일 bag이 90 MB 조각으로 나뉜다. 분석 도구는 폴더째 열면 모두 읽는다. 끄려면 `BAG_MAX_BYTES=0`.
 4. **월요일 Smac 2D 칸**: 로봇에 `nav2_smac_planner`가 깔려 있는지 아무도 확인하지 않았다. nav.md 9절에 확인 명령을 적었다. 없으면 5단계를 건너뛴다.
