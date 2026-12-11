@@ -1,4 +1,4 @@
-# 네 controller 계열 비교: 재는 것과 표 양식 (판 전에 커밋, 2026-12-11)
+# 네 controller 계열 비교: 재는 것과 표 양식 (판 전에 커밋, 2026-12-11. 판 전 기준 변경 12-11 21:50 사용자 결정)
 
 시연 결정에 안 쓰는 기록이다(포트폴리오 · 학습용). 판 결과로 기본 controller, 실물 설정, 시연 계획을 바꾸지 않는다.
 
@@ -34,7 +34,7 @@
 
 - 시나리오마다 controller마다 **6판**(11-22의 q2e3은 3판이었다. 이번에는 다섯 시나리오 모두 6판).
 - 순서: `tools/nav_bench/metrics.py` `run_order`(Williams 식). controller가 다섯이라 자리 균형이 다 맞으려면 10판이 필요하고, 6판은 완전하지 않다(11-22도 넷에 6판으로 같은 한계).
-- 11-22와 다른 점(값을 그대로 견주지 않는다): 경기장 v7 진열대 자리가 바뀌어 `scenarios.yaml`의 장애물 y가 0.016 m 안쪽으로 옮겨졌다(b4d17b9 → 지금), 기준 브랜치(좁은 틈 costmap), 집 PC에서 Gazebo 두 판이 동시에 돌 수 있음.
+- 11-22와 다른 점(값을 그대로 견주지 않는다): 경기장 v7 진열대 자리가 바뀌어 `scenarios.yaml`의 장애물 y가 0.016 m 안쪽으로 옮겨졌다(b4d17b9 → 지금), 기준 브랜치(좁은 틈 costmap). Gazebo는 한 번에 하나(칸 1)만 돈다(12-11 19:58부터).
 
 ## 3. 판정과 유효 판 규칙(11-22와 같음)
 
@@ -46,21 +46,33 @@
 - 실시간 비(sim 시간 / 벽시계 시간) 0.9 미만 판은 칸마다 수를 적고 판정에서 빼지 않는다. 그런 판 때문에 다시 돌지 않는다.
 - 칸(시나리오 하나)이 Nav2를 못 띄우거나 반복을 다 마치지 못하면 이유를 적고 그 칸만 한 번 통째로 다시 돈다. 다시 돈 것도 README에 적는다.
   다시 돌기는 자동이 아니다: 창 3이 `run_families.sh $OUT <그 시나리오>`를 한 번 더 부른다. 다시 돌 때 `run_families.sh`가 있던 `<OUT>/<시나리오>`를 `<시나리오>.old-<시각>`으로 옮기므로 앞 판과 섞이지 않는다.
-  옮기지 못하면 판을 돌지 않고 칸 프로세스 실패로 센다. 그때는 남아 있는 옛 판으로 조기 종료를 판단하지 않는다.
-- 시나리오 잠금: 시나리오마다 `<OUT>/<시나리오>.lock`을 `flock -n`으로 잡는다(`.old`로 옮기기 전에). 다른 실행이 쥐고 있으면
-  그 폴더를 건드리지 않고 그 시나리오를 건너뛰고 `<OUT>/runs.txt`에 적는다. 이것은 실패로 세지 않고 실행은 다음 시나리오로 간다
-  (같은 시나리오를 두 실행에 넘긴 실수라 한쪽이 돌면 충분하다. 건너뛴 쪽은 다시 부르지 않는다).
-- 조기 종료(`docs/시험_단계_안내.md` 2절 4번, 이 비교에서 새로 둔 규칙). 판 전에 정해 두고 결과를 본 뒤 바꾸지 않는다.
-  - controller 빼기: 칸이 끝날 때마다 그 칸에서 controller별 앞 3판이 모두 같은 실패(SUCCEEDED가 아닌 같은 status)면
-    그 controller를 `<OUT>/excluded.txt`에 적는다. 두 실행 모두 시나리오를 시작하기 전마다 이 파일을 읽어, 다음 시나리오부터 모두 뺀다.
-    뺀 controller는 다시 부르지 않는다(뺀 뒤의 시나리오는 그 controller 없이 끝난다). 판이 셋보다 적게 잡히면 이 규칙은 쓰지 않는다.
-  - 전체 멈춤: 뺄 controller가 RPP(되돌아가기 담당)면 `<OUT>/STOP_ALL`을 만든다. 두 실행 모두 다음 시나리오를 시작하기 전에 이 파일을 보고 멈춘다.
-  - 이미 도는 시나리오는 끊지 않는다(사용자 규칙 "돌고 있는 판은 끊지 않고"). 한 Gazebo 안에서 번갈아 돌므로 칸 중간에 controller를 빼지도 않는다.
-  - 칸 프로세스(`run_bench.sh` 또는 옮기기)가 연달아 두 번 실패하면 원인을 가리지 않고 그 실행을 멈추고 기록한다.
-- "같은 실패 두 번이면 멈춤"(`docs/시험_단계_안내.md` 31행)의 적용 범위 — **창 3 해석, 사용자 확인 대기**:
-  이 규칙은 도구 · 칸 프로세스 실패(Nav2가 안 뜸, 칸이 중간에 죽음, 폴더 옮기기 실패)에 쓴다. 이 비교에서 controller 판의 TIMEOUT · ABORTED는
-  재는 자료라 판 두 번 실패로 칸을 멈추지 않는다. 같은 controller가 되풀이해 실패하는 경우는 위의 "앞 3판 같은 실패면 뺌" 규칙이 맡는다.
-- 같은 시나리오의 다섯 controller는 한 Gazebo 안에서 번갈아 돌므로 두 칸 병렬은 시나리오 단위로만 나눈다(controller를 칸에 나누지 않는다).
+  옮기지 못하면 판을 돌지 않고 칸 프로세스 실패로 센다. 옛 판으로는 아무것도 판단하지 않는다.
+- 시나리오 잠금: 시나리오마다 `<OUT>/<시나리오>.lock`을 `flock -n`으로 잡는다(`.old`로 옮기기 전에). 다른 실행이 쥐고 있으면(경합)
+  그 폴더를 건드리지 않고 그 시나리오를 건너뛰고 `<OUT>/runs.txt`에 적는다. 경합은 실패로 세지 않고 실행은 다음 시나리오로 간다.
+  잠금 파일을 못 열거나 `flock` 자체가 오류를 내면 경합이 아니라 칸 프로세스 실패로 세고 그 시나리오는 돌지 않는다.
+- **조기 종료 없음(사용자 결정 12-11 21:50).** controller마다 시나리오마다 6판을 모두 돈다. 판 결과(TIMEOUT · ABORTED 등)로 controller를 빼거나 실행을 멈추지 않는다.
+  (12-11 20시 판의 "앞 3판이 같은 실패면 뺌 · RPP면 전체 멈춤" 규칙은 지웠다. 판을 하나도 돌기 전이다.)
+- "같은 실패 두 번이면 멈춤"(`docs/시험_단계_안내.md` 2절 4번)의 적용 범위(사용자 확인 12-11 21:50): 도구 · 칸 프로세스 실패
+  (Nav2가 안 뜸, `run_bench.sh`가 0이 아닌 끝 코드, 옛 폴더 옮기기 실패, 잠금 오류, 칸 밖에서 불림)에만 쓴다. 칸 프로세스 실패가
+  연달아 두 번이면 원인을 가리지 않고 그 실행을 멈추고 기록한다. controller 판의 TIMEOUT · ABORTED는 재는 자료다.
+- **움직이지 않고 끝나는 판 두 번 → 그 controller만 멈춤(사용자 결정 12-11 21:50, 설정 문제 감지).**
+  - "움직이지 않고 끝남" = 판 기록 `<OUT>/<시나리오>/legs/*.json`에서 `t_end − t_start < 10` sim 초이면서, 같은 기록의 `truth`
+    (Gazebo 실제 위치 `[t, x, y, yaw]`, 판 기록을 시작한 때부터 끝날 때까지) 첫 점에서 가장 멀어진 거리가 0.05 m 미만.
+    `t_start` · `t_end`는 goal을 보낸 sim 시각과 결과(또는 TIMEOUT 취소)를 받은 sim 시각이다(`tools/nav_bench/bench_node.py` `go` · `leg`).
+    status는 가리지 않는다. 다시 보낸 판(retried)은 다시 보낸 쪽의 기록으로 본다. 0.05 m는 BLOCKED 판정의 움직임 문턱과 같다.
+  - 한 controller의 판을 그 controller의 차례 순서(`t_start` 순)로 보아, 이런 판이 두 번 이어지면 그 controller를 멈춘다:
+    다음 시나리오부터 그 controller 없이 돌고 `<OUT>/stopped.txt`와 `<OUT>/runs.txt`에 적어 보고한다. 이어짐은 같은 실행 안에서
+    시나리오를 넘어서도 센다(앞 시나리오의 마지막 판과 다음 시나리오의 첫 판). 다른 controller는 그대로 돈다.
+  - RPP(`FollowPathGoal`)가 멈추면 출발점으로 되돌아가기는 남은 controller 가운데 `FAM_CONTROLLERS`의 첫 것이 맡는다(`bench_node.py`가 목록의 첫 controller로 되돌아간다).
+  - 판단 불가: 그 시나리오에서 controller의 판 기록이 잘렸거나(JSON을 못 읽음), 필요한 값(`controller` · `repeat` · `status` ·
+    `t_start` · `t_end` · `truth`)이 없거나 `truth`가 비었거나, 판 수가 6보다 적으면 그 controller는 그 시나리오에서 판단하지 않고
+    `<OUT>/runs.txt`에 "cannot judge"로 이유를 적는다. 그 controller를 멈추지 않고 이어짐 수를 0으로 되돌린다. 판단 도구가 통째로 실패해도 같다(모든 controller).
+  - 한계: 한 시나리오(`run_bench.sh` 한 번, Gazebo 한 대 안에서 다섯 controller가 번갈아 돈다) 안에서는 끊지 않는다(사용자 규칙
+    "돌고 있는 판은 끊지 않고"). 판단은 그 시나리오가 끝난 뒤 그 시나리오의 판 순서대로 한다. 그래서 시나리오 첫 두 판에서 이미 두 번이
+    이어져도 그 controller는 그 시나리오의 6판을 다 돈다(최대 약 6 × 10 s = 1분 더).
+  - controller가 모두 멈추면 `run_bench.sh`를 부르지 않고 실행을 멈춘다(빈 목록이면 설정 파일의 기본 controller가 돌기 때문).
+  - 결정 기록(`<OUT>/runs.txt`, `<OUT>/stopped.txt`)을 쓰지 못하면 실행을 멈춘다.
+- 같은 시나리오의 다섯 controller는 한 Gazebo 안에서 번갈아 돈다. 실행은 하나이고 칸 1에서 시나리오 다섯을 차례로 돈다.
 
 ## 4. 재는 것(표 양식, `tools/nav_bench/report.py`가 만든다)
 
@@ -79,25 +91,24 @@
 
 ## 5. 실행
 
-창 3이 무거운 작업 잠금 순서 9번에 돈다. WSL에서(Git Bash면 아래를 스크립트 파일에 넣고 `MSYS_NO_PATHCONV=1 wsl -e bash <파일>`):
+창 3이 칸 1 차례에 돈다. 실행 하나가 시나리오 다섯을 차례로 돌고, 시나리오마다 칸 1(`~/ros2camp/.heavy_run.lock`, 도메인 88)을 잡고 놓는다
+(`run_families.sh`가 `HEAVY_SLOT_ONLY=1`을 넣는다. 칸 2는 Gazebo에 쓰지 않는다). WSL에서(Git Bash면 아래를 스크립트 파일에 넣고 `MSYS_NO_PATHCONV=1 wsl -e bash <파일>`):
 
 ```bash
-W=/mnt/c/Users/pjw/ros2camp/wt/fam4-1211
+W=/mnt/c/Users/pjw/ros2camp/wt/fam4b-1211
 OUT=$HOME/gz_runs/nav_families_2026-12-11
-# 칸 A, 칸 B를 따로(동시에) 부른다. 각 줄이 시나리오마다 heavy_slot.sh 칸 하나를 잡고 놓는다
-bash $W/results/2026-12-11/nav_families/run_families.sh $OUT c_moving q2e3          > $OUT.A.log 2>&1 &
-bash $W/results/2026-12-11/nav_families/run_families.sh $OUT d_robot a_hall e_corridor > $OUT.B.log 2>&1 &
-wait
+mkdir -p $HOME/gz_runs
+bash $W/results/2026-12-11/nav_families/run_families.sh $OUT a_hall e_corridor d_robot c_moving q2e3 > $OUT.log 2>&1
 ```
 
-(OUT 폴더가 없으면 스크립트가 만든다. 로그 파일 자리 때문에 `mkdir -p $HOME/gz_runs`가 먼저 있어야 한다.)
+(OUT 폴더는 스크립트가 만든다. `mkdir -p $HOME/gz_runs`는 로그 파일 자리 때문이다.)
 
 표 만들기(판 뒤):
 
 ```bash
 cd $W
-# 조기 종료 등으로 돌지 않은 시나리오는 아래 목록 · --legs에서 뺀다(폴더가 없으면 report.py가 멈춘다)
-# 주기 놓침은 launch 로그를 벽시계 시각으로 판에 대므로, 동시에 돈 다른 시나리오의 로그가 섞이지 않게 시나리오마다 따로 만든다
+# 멈춤 등으로 돌지 않은 시나리오는 아래 목록 · --legs에서 뺀다(폴더가 없으면 report.py가 멈춘다)
+# 주기 놓침은 launch 로그를 벽시계 시각으로 판에 대므로 시나리오마다 따로 만든다
 for s in a_hall e_corridor d_robot c_moving; do
   python3 tools/nav_bench/report.py --config tools/nav_bench/scenarios.yaml --legs $OUT/$s/legs --base FollowPathGoal \
     --logs $OUT/$s/$s/launch_*.out --out results/2026-12-11/nav_families/main/$s
@@ -121,8 +132,9 @@ python3 tools/nav_bench/report.py --config tools/nav_bench/scenarios.yaml --base
 | d_robot | 26 |
 | c_moving | 30 |
 | q2e3 | 20 |
-| 합(한 칸으로 차례로) | 약 112 |
+| 합(칸 1에서 차례로) | 약 112 |
 
-- 두 칸(A: c_moving + q2e3 ≈ 50분, B: d_robot + a_hall + e_corridor ≈ 62분)이면 벽시계 약 60 ~ 75분. 두 Gazebo가 같이 돌면 실시간 비가 떨어져 벽시계 시간이 늘 수 있다(판정은 sim 시간).
-- DWB가 막혀 90 sim 초 제한을 자주 채우면 시나리오마다 최대 약 9분(6판 × 90 s)이 더 붙는다: 최악 합 약 155분.
+- 실행은 하나(칸 1, 차례로)라 벽시계도 약 112분(1시간 50분)이다. 시나리오마다 Gazebo를 띄우고 내리는 1 ~ 2분이 위 값에 들어 있다.
+- 조기 종료가 없으므로 한 controller가 90 sim 초 제한을 6판 모두 채우면 그 시나리오에 약 9분(6판 × 90 s)이 더 붙는다.
+  DWB 하나가 다섯 시나리오에서 모두 그러면 약 155분, 두 controller가 그러면 약 200분. "움직이지 않고 끝남" 두 번으로 멈춘 controller는 다음 시나리오부터 시간이 줄어든다.
 - 칸을 기다리는 시간은 넣지 않았다.
