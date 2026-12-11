@@ -2,7 +2,7 @@
 # 헤드리스 확인: Gazebo 없이 controller_server 하나를 nav_families.yaml을 덮은 시뮬 Nav2 설정으로 띄워 configure까지 간다.
 # configure에서 다섯 controller 플러그인(DWB · A3g 사슬 · RL · RL+shim · RPP)을 만들고 매개변수를 읽는다.
 # 사용(WSL): bash headless_check.sh [INSTALL] [LOG_DIR]. LOCALHOST, nice 10.
-# 도메인은 HEADLESS_DOMAIN(기본 87). Gazebo 판(run_families.sh)이 88 · 89를 쓰므로 겹치지 않게 했다(12-11 첫 확인은 판 전이라 88).
+# 도메인은 HEADLESS_DOMAIN(기본 146). Gazebo 판(run_families.sh)이 88 · 89를, 창 2가 86 · 87을, 창 1이 97 · 143을 쓰므로 겹치지 않게 했다(12-11 첫 확인은 88, 둘째는 87).
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
@@ -13,7 +13,7 @@ set +u
 source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh
 source "$INSTALL/setup.bash"
 set -u
-export ROS_DOMAIN_ID=${HEADLESS_DOMAIN:-87} ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+export ROS_DOMAIN_ID=${HEADLESS_DOMAIN:-146} ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 python3 - "$REPO" "$LOG/nav2_sim.yaml" <<'EOF'
 import sys
 from pathlib import Path
