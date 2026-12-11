@@ -13,8 +13,10 @@ pode1 참 자세가 없는 판(12-01 판 등)은 원본처럼 재지 않고(None
 
 시각: fleet_record · 참 자세 · plan · costmap · tf는 시뮬 시각(header)이다. bag에 /clock이 없고 cmd_vel에는 header가 없어,
 cmd_vel 시각만 bag 벽시계를 참 자세 메시지의 (벽시계, header) 짝 사이로 선형으로 옮긴다(짝 사이 0.5 s 넘게 비면 버림).
-costmap 칸: global(map 틀)은 지도 점 그대로, local(odom 틀)은 참 자세에서 본 상대 위치를 t 직전 odom→base_footprint에
-얹어 읽는다(라이다 장애물이 찍히는 자리). odom→base_footprint가 없거나 0.2 s 넘게 묵었으면 local 값은 내지 않는다.
+costmap 칸: global(map 틀)은 지도 점 그대로, local(odom 틀)은 t 직전 odom→base_footprint와 그 tf 시각으로 보간한
+참 자세를 짝으로 지도 점을 odom에 옮겨 읽는다(라이다 장애물이 찍히는 자리). tf가 없거나 0.2 s 넘게 묵었거나 tf 시각의
+참 자세가 없으면 local 값은 내지 않고 까닭을 적는다. 표에 격자 시각 · tf 시각과 t의 차도 적는다.
+fleet_record: MoveOrderCmd 갱신은 덧붙일 구간만 싣고, 로봇이 ORDER_UPDATE_REJECTED로 거절하면 이전 goal로 되돌린다.
 
 판마다 내는 것:
 - 최소 틈 순간: 시각, 로봇(청소 · 운반), 진열대와 면(또는 모서리), 몸의 어느 점(로봇 좌표)이 가장 가까웠나
@@ -31,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import copy
 import json
 import math
 import re
@@ -169,17 +172,37 @@ def odom_point(p_map, truth_pose, odom_base):
     return (x + c * lx - s * ly, y + s * lx + c * ly)
 
 
-def costmap_cells(grid, shelf_pt, truth_pose, odom_base):
-    """costmap 틀(grid['frame'])에 맞춰 진열대 점 · 로봇 중심의 칸 값. odom 틀인데 odom→base가 없으면 None."""
-    frame = grid.get("frame", "")
+def pose_at(seq, t, gap_max=0.2):
+    """참 자세 표본 seq((t, x, y, yaw) 시각 순)를 t에서 선형 보간한다. 범위 밖이거나 두 표본 사이가 gap_max s보다 길면 None."""
+    times = [q[0] for q in seq]
+    j = bisect.bisect_left(times, t)
+    if j < len(seq) and times[j] == t:
+        return tuple(seq[j][1:4])
+    if j == 0 or j == len(seq) or times[j] - times[j - 1] > gap_max:
+        return None
+    a, b = seq[j - 1], seq[j]
+    f = (t - a[0]) / (b[0] - a[0])
+    dyaw = math.atan2(math.sin(b[3] - a[3]), math.cos(b[3] - a[3]))
+    yaw = a[3] + f * dyaw
+    return (a[1] + f * (b[1] - a[1]), a[2] + f * (b[2] - a[2]), math.atan2(math.sin(yaw), math.cos(yaw)))
+
+
+def costmap_cells(grid, shelf_pt, truth_pose, odom_base, tf_truth=None):
+    """costmap 틀(grid['frame'])에 맞춰 진열대 점 · 로봇 중심(t의 참 자세)의 칸 값.
+    odom 틀은 odom→base_footprint(odom_base)와 같은 시각의 참 자세(tf_truth)를 짝으로 지도 점을 옮긴다.
+    t의 참 자세를 섞으면 tf가 묵은 만큼(0.12 m/s x 0.2 s = 2.4 cm) 칸이 어긋난다. 짝이 없으면 값을 내지 않고 why에 적는다."""
+    frame, why = grid.get("frame", ""), None
     if frame.endswith("map"):
         pts = (shelf_pt, truth_pose[:2])
-    elif frame.endswith("odom") and odom_base is not None:
-        pts = (odom_point(shelf_pt, truth_pose, odom_base), odom_base[:2])
+    elif frame.endswith("odom") and odom_base is not None and tf_truth is not None:
+        pts = (odom_point(shelf_pt, tf_truth, odom_base), odom_point(truth_pose[:2], tf_truth, odom_base))
     else:
         pts = None
+        why = ("t 직전 0.2 s 안 odom→base_footprint 없음" if odom_base is None
+               else "tf 시각의 참 자세 없음(참 자세 표본 사이가 벌어짐)" if frame.endswith("odom")
+               else f"틀 {frame!r}을 모름")
     return {"frame": frame, "at_shelf_point": pts and grid_value(grid, *pts[0]),
-            "at_robot_centre": pts and grid_value(grid, *pts[1])}
+            "at_robot_centre": pts and grid_value(grid, *pts[1]), "why": why}
 
 
 # ---- 참 자세 표본(analyze_gz.gaps와 같은 셈) ----
@@ -259,6 +282,7 @@ def motion_kind(m) -> str:
 
 CMDS = ("MoveCmd", "MoveOrderCmd", "RetreatCmd", "DockCmd")
 RESULTS = ("on_move_result", "on_retreat_result", "on_dock_result")
+UPDATE_REJECTED = "ORDER_UPDATE_REJECTED"  # pode_fsm results.py, fleet_core order_answers.py REJECTED
 
 
 class Tracker:
@@ -289,10 +313,12 @@ class Tracker:
             s = self._robot(r["robot"])
             cmd = s["cmd"]
             if cmd and cmd["out"] == "MoveOrderCmd" and cmd.get("order_id") == r.get("order_id"):
+                # 로봇이 갱신을 거절하면(ORDER_UPDATE_REJECTED) 이전 goal이 계속 돈다: 되살릴 수 있게 남긴다
+                before = copy.deepcopy({k: v for k, v in cmd.items() if k != "before"})
                 segs = {seg["seq_id"]: seg for seg in cmd["base"]}
                 segs.update({seg["seq_id"]: {**seg, "sent_t": rt} for seg in r.get("base") or []})
                 cmd.update(goal_id=r["goal_id"], update_id=r["update_id"], update_t=rt, result=None,
-                           base=[segs[k] for k in sorted(segs)])
+                           base=[segs[k] for k in sorted(segs)], before=before)
                 cmd.pop("cancel_t", None)
                 return
         if out in CMDS:
@@ -305,12 +331,23 @@ class Tracker:
             if cmd and r.get("goal_id") == cmd.get("goal_id"):
                 cmd["cancel_t"] = rt
         elif inp in RESULTS:
-            cmd = self._robot(r["args"][0])["cmd"]
-            if cmd and r["args"][1] == cmd.get("goal_id"):
-                cmd["result"] = {"t": rt, "ok": r["args"][2], "reason": r["args"][3]}
+            s = self._robot(r["args"][0])
+            cmd, goal, reason = s["cmd"], r["args"][1], r["args"][3]
+            before = (cmd or {}).get("before")
+            if cmd and goal == cmd.get("goal_id"):
+                if before and str(reason).startswith(UPDATE_REJECTED):
+                    s["cmd"] = before  # 거절: 이전 goal과 그 구간으로 되돌린다(order_answers.py _update_failed)
+                else:
+                    cmd["result"] = {"t": rt, "ok": r["args"][2], "reason": reason}
+            elif before and goal == before.get("goal_id"):
+                if reason == "SUPERSEDED":
+                    cmd.pop("before")  # 갱신이 받아들여졌다
+                else:  # 갱신 답 전에 이전 goal이 끝났다(order_answers.py _old_goal_result → _restore)
+                    s["cmd"] = {**before, "result": {"t": rt, "ok": r["args"][2], "reason": reason}}
         elif inp == "on_move_feedback":
             s = self._robot(r["args"][0])
-            if s["cmd"] and r["args"][1] == s["cmd"].get("goal_id"):
+            cmd = s["cmd"]
+            if cmd and r["args"][1] in (cmd.get("goal_id"), (cmd.get("before") or {}).get("goal_id")):
                 s["done_seq"] = r["args"][2]
         elif inp == "on_robot_state":
             a = r["args"]
@@ -527,10 +564,12 @@ def describe(run: Path, with_bag_extras=True) -> dict:
                            "truth_off_m": r4(point_polyline(pose[:2], p["points"]))}
         ob = ex["odom_base"]
         m["odom_base"] = ob and {"t": round(ob["t"], 3), "pose": [round(v, 4) for v in ob["pose"]]}
+        tf_truth = ob and pose_at(tr[robot], ob["t"])
         for k2 in ("local_costmap/costmap", "global_costmap/costmap"):
             g = ex.get(k2)
-            m[k2] = g and {"t": g["t"], "res": round(g["res"], 4),
-                           **costmap_cells(g, shelf_pt, pose, ob and ob["pose"])}
+            m[k2] = g and {"t": g["t"], "res": round(g["res"], 4), "t_minus_grid_s": round(t - g["t"], 2),
+                           "t_minus_tf_s": round(t - ob["t"], 3) if ob and g["frame"].endswith("odom") else None,
+                           **costmap_cells(g, shelf_pt, pose, ob and ob["pose"], tf_truth)}
     row["moment"] = m
     return row
 
@@ -588,12 +627,14 @@ def table(rows) -> str:
         costs = []
         for k in ("local_costmap/costmap", "global_costmap/costmap"):
             g = m.get(k)
-            if g and g["at_shelf_point"] is None and g["at_robot_centre"] is None and g["frame"].endswith("odom") \
-                    and not m.get("odom_base"):
-                costs.append(f"{k.split('/')[0]}({g['t']} s, {g['frame']} 틀): t 직전 odom→base_footprint 없음, 못 읽음")
-            elif g:
-                costs.append(f"{k.split('/')[0]}({g['t']} s, {g['res']} m, {g['frame']} 틀) "
-                             f"{g['at_shelf_point']} · {g['at_robot_centre']}")
+            if not g:
+                continue
+            ages = f"격자 t-{g.get('t_minus_grid_s')} s" + (f", tf t-{g['t_minus_tf_s']} s" if g.get("t_minus_tf_s") is not None else "")
+            head = f"{k.split('/')[0]}({g['t']} s, {g['res']} m, {g['frame']} 틀, {ages})"
+            if g.get("why"):
+                costs.append(f"{head}: {g['why']}, 못 읽음")
+            else:
+                costs.append(f"{head} {g['at_shelf_point']} · {g['at_robot_centre']}")
         if "bag_topics_for_robot" in m and not costs:
             costs.append(f"bag에 /{m['robot']}의 costmap 토픽 없음")
         span = m["under_2cm_span"]

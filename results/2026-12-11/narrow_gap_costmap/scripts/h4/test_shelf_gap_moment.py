@@ -114,12 +114,32 @@ def test_odom_point_uses_the_robot_relative_position():
 def test_costmap_cells_use_the_grid_frame():
     grid = {"res": 0.1, "ox": 0.0, "oy": 0.0, "w": 30, "h": 30, "data": list(range(900)), "frame": "odom"}
     want = sgm.grid_value(grid, 2.0, 1.1)
-    got = sgm.costmap_cells(grid, (1.1, 0.3), (1.0, 0.3, 0.0), (2.0, 1.0, math.pi / 2))
+    got = sgm.costmap_cells(grid, (1.1, 0.3), (1.0, 0.3, 0.0), (2.0, 1.0, math.pi / 2), (1.0, 0.3, 0.0))
     assert got["at_shelf_point"] == want and got["frame"] == "odom"
     assert sgm.costmap_cells(grid, (1.1, 0.3), (1.0, 0.3, 0.0), None)["at_shelf_point"] is None
     grid_map = {**grid, "frame": "map"}
     assert sgm.costmap_cells(grid_map, (1.1, 0.3), (1.0, 0.3, 0.0), None)["at_shelf_point"] == sgm.grid_value(
         grid_map, 1.1, 0.3)
+
+
+def test_costmap_cells_use_the_truth_pose_at_the_tf_time():
+    # tf 시각에 참 자세 (1.0, 0.3, 0), odom (2, 1, pi/2). t에는 약 0.024 m 더 갔다(0.12 m/s x 0.2 s).
+    # 진열대 점 (1.105, 0.295)은 tf 시각의 참 자세로 옮겨야 odom (2.005, 1.105)다. t의 참 자세를 쓰면 (2.0005, 1.0805).
+    # 로봇 중심도 t의 참 자세를 같은 짝으로 옮긴 (2.0045, 1.0245)여야 한다(tf 시각의 odom 자리 (2, 1)가 아니다)
+    grid = {"res": 0.01, "ox": 1.9, "oy": 0.9, "w": 30, "h": 30, "data": list(range(900)), "frame": "odom"}
+    truth_t, odom, truth_tf = (1.0245, 0.2955, 0.0), (2.0, 1.0, math.pi / 2), (1.0, 0.3, 0.0)
+    got = sgm.costmap_cells(grid, (1.105, 0.295), truth_t, odom, truth_tf)
+    assert got["at_shelf_point"] == sgm.grid_value(grid, 2.005, 1.105)
+    assert got["at_robot_centre"] == sgm.grid_value(grid, 2.0045, 1.0245)
+    none = sgm.costmap_cells(grid, (1.105, 0.295), truth_t, odom, None)
+    assert none["at_shelf_point"] is None and none["why"]
+
+
+def test_pose_at_interpolates_truth_and_refuses_gaps():
+    seq = [(1.0, 0.0, 0.0, 3.0), (1.1, 0.012, 0.0, -3.0), (3.0, 1.0, 1.0, 0.0)]
+    p = sgm.pose_at(seq, 1.05)
+    assert math.isclose(p[0], 0.006) and math.isclose(abs(p[2]), math.pi, abs_tol=0.15)  # yaw는 ±pi를 넘어 잇는다
+    assert sgm.pose_at(seq, 0.5) is None and sgm.pose_at(seq, 2.0) is None and sgm.pose_at(seq, 3.5) is None
 
 
 def test_run_labels_add_parent_folders_until_unique():
@@ -183,6 +203,23 @@ def test_order_update_keeps_the_segment_being_driven():
     assert group == "운반:nav_goal" and "Q2" in text and path == []
     _, text, group, path = sgm.cmd_summary(sgm.activity_at(UPDATED, "pode1", 4.1), {"pode3"}, "pode1")
     assert group == "운반:follow_path" and "Q1" in text and len(path) == 2
+
+
+REJECTED = REC + [
+    # 로봇이 갱신을 거절하면 이전 goal(9)은 계속 돌고 그 피드백이 온다(order_answers.py _update_failed → _restore)
+    {"t": 3.0, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 10, "order_id": "pode1-9", "update_id": 1,
+     "stitch_node": "Q2", "base": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1",
+                                    "path": [[1.66, 0.15, 0], [1.85, 0.26, 0]], "controller_id": "FollowPath"}]},
+    {"t": 3.1, "in": "on_move_result", "args": ["pode1", 10, False, "ORDER_UPDATE_REJECTED: bad stitch", 1]},
+    {"t": 4.0, "in": "on_move_feedback", "args": ["pode1", 9, 2, False, "", 0.1]},
+]
+
+
+def test_rejected_order_update_restores_the_previous_goal():
+    act = sgm.activity_at(REJECTED, "pode1", 3.5)
+    assert act["cmd"]["goal_id"] == 9 and act["cmd"]["result"] is None
+    assert [s["seq_id"] for s in act["cmd"]["base"]] == [1, 2] and "update_id" not in act["cmd"]
+    assert sgm.activity_at(REJECTED, "pode1", 4.1)["done_seq"] == 2  # 이전 goal의 피드백을 버리지 않는다
 
 
 def test_group_min_keeps_the_smallest_gap_per_face_and_activity():
