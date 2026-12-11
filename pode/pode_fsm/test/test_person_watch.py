@@ -1017,3 +1017,61 @@ def test_cut_lidar_resume_false_still_resumes_a_stop_vision_never_saw():
     run(fsm, 1.05, 1.3, ..., obstacle=lidar_at())
     cmds = run(fsm, 1.35, 2.0, ..., obstacle=clear)
     assert len(of(cmds, SendPath)) == 1
+
+
+# ---- Codex 검토(12-11): 우회 중 처음 본 사람, 두 줄 라이다 검사, 비전 자리 기록 ----
+ON_DETOUR = (0.50, 1.84)  # DETOUR 첫 선분 위, 원래 길(x 0.35)에서 0.15 m
+
+
+def test_cut_lidar_resume_false_holds_a_person_first_seen_during_a_detour():
+    fsm = make(wait_s=3.0, cart_settle_s=1.2, cut_lidar_resume=False)
+    cart = person(kind="cart")
+    stopped_for(fsm, items=cart)
+    [ask] = of(run(fsm, 1.05, 2.2, cart), PlanPath)
+    [send] = fsm.plan_result(ask.seq, DETOUR, 2.25, POSE, clear)
+    fsm.see(2.3, person(*ON_DETOUR))
+    assert kinds(fsm.tick(2.3, POSE, STILL, clear)) == ["CancelNav"]
+    fsm.nav_result(send.seq, "canceled", 2.32, POSE, clear)
+    fsm.see(2.35, [], lost=True)
+    cmds = run(fsm, 2.35, 3.25, ..., obstacle=clear)
+    logs = fsm.take_person_logs()
+    assert not of(cmds, SendPath), logs
+    assert not any(line.startswith("PERSON_RESUME") for line in logs)
+    assert len(of(cmds + run(fsm, 3.3, 5.3, ..., obstacle=clear), PlanPath)) == 1
+
+
+def test_resume_straight_with_vision_still_hands_a_blocked_nav2_path_to_lidar():
+    # 사람은 비켰고(비전), 곧은 줄은 트였지만 코스트맵이 Nav2 길(CURVE 동쪽 줄)을 막는다: 오늘처럼 라이다 흐름
+    shelf = lidar_at(0.60, 1.80, r=0.05)
+    for on in (False, True):
+        fsm = make(resume_straight=on)
+        curve_stop(fsm)
+        walk(fsm, 1.1, 1.1, lambda t: BESIDE)
+        cmds = run(fsm, 1.15, 1.8, person(0.50, 2.20), obstacle=shelf)
+        logs = fsm.take_person_logs()
+        assert any(line.startswith("PERSON_FALLBACK why=lidar_only") for line in logs), (on, logs)
+        assert not any(line.startswith("PERSON_RESUME") for line in logs)
+
+
+def test_resume_straight_after_a_cut_also_stays_for_a_blocked_nav2_path():
+    fsm = make(wait_s=10.0, resume_straight=True)
+    curve_stop(fsm)
+    walk(fsm, 1.1, 1.3, lambda t: BESIDE)
+    fsm.see(1.35, [], lost=True)
+    shelf = lidar_at(0.60, 1.80, r=0.05)
+    cmds = run(fsm, 1.4, 3.0, ..., obstacle=shelf)
+    assert not of(cmds, SendNavGoal)
+    lidar = [fields(line) for line in fsm.take_person_logs() if line.startswith("PERSON_LIDAR ")]
+    assert lidar and all(f["result"] == "blocked" and f["blocked_on"] == "path" for f in lidar)
+
+
+def test_the_lidar_evidence_keeps_the_last_vision_position():
+    fsm = make(wait_s=10.0)
+    stopped_for(fsm, items=person(0.35, 1.95))
+    run(fsm, 1.05, 1.3, person(0.35, 1.95))
+    fsm.see(1.35, [], lost=True)
+    run(fsm, 1.4, 2.6, ..., obstacle=lidar_at(0.35, 2.05, r=0.06))
+    lidar = [fields(line) for line in fsm.take_person_logs() if line.startswith("PERSON_LIDAR ")]
+    assert len(lidar) >= 2
+    assert all(f["person"] == "(0.35,1.95)" for f in lidar), lidar
+    assert lidar[-1]["estimate"] != "(0.35,1.95)"  # 코스트맵 추정은 따로 남긴다

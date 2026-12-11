@@ -145,3 +145,4 @@ def test_v_cut0_shape_keeps_standing_after_the_cut_and_asks_after_the_wait_with_
     assert plan_at == pytest.approx(WAIT_S, abs=0.06)  # G10: 사람처럼 서 있다가 wait_s 뒤 PERSON_PLAN
     lidar = [line for t, line in logs if line.startswith("PERSON_LIDAR ")]
     assert lidar and all(" result=blocked line=straight " in line for line in lidar)
+    assert all(" blocked_on=straight " in line for line in lidar)  # Nav2 길은 사람을 비켜 트였다
