@@ -16,6 +16,10 @@ import sys
 from pathlib import Path
 
 TIME_KEYS = ("cleaner_o_in_sum_le_274.5",)
+# 세 판 합 판정에 꼭 있어야 하는 항목(h4_judge.py overall()의 items와 G4_JUDGED). 하나라도 없으면 판정 불가.
+REQUIRED_ITEMS = ("contact_0_in_meetings", "meeting_gap_over_0.034", "orders_8_of_8", "clean_stuck_sum_0",
+                  "cleaner_o_in_sum_le_274.5", "wall_shelf_gap_over_0", "whole_run_touch_0",
+                  "all_robots_idle", "pode_fsm_deaths_0")
 
 
 def is_time(reason: str) -> bool:
@@ -34,7 +38,12 @@ def gate(r: Path) -> dict:
             out["why"].append(f"run {i}: not run or not judged")
             und = True
             continue
-        reasons = j.get("reasons") or []
+        if not isinstance(j, dict) or not isinstance(j.get("reasons"), list) or "undetermined" not in j:
+            out["runs"].append({"run": i, "undetermined": "g4_run.json without reasons/undetermined"})
+            out["why"].append(f"run {i}: judgement has no reasons/undetermined fields")
+            und = True
+            continue
+        reasons = j["reasons"]
         bad = [k for k in reasons if not is_time(k)]
         out["runs"].append({"run": i, "undetermined": j.get("undetermined"), "functional_failures": bad,
                             "time_failures": [k for k in reasons if is_time(k)]})
@@ -54,9 +63,13 @@ def gate(r: Path) -> dict:
         out["why"].append("three-run judge missing or not three runs")
         und = True
     else:
-        items = {k: v for k, v in tot["items"].items() if k not in TIME_KEYS}
-        false = [k for k, v in items.items() if v is False]
-        unknown = [k for k, v in items.items() if v is not True and v is not False]
+        missing = [k for k in REQUIRED_ITEMS if k not in tot["items"]]
+        if missing:
+            out["why"].append("three-run items missing: " + ", ".join(missing))
+            und = True
+        # 시간 항목은 거짓이어도 병합을 막지 않지만, 판정 못 함(null)은 판정 불가로 센다
+        false = [k for k, v in tot["items"].items() if v is False and k not in TIME_KEYS]
+        unknown = [k for k, v in tot["items"].items() if v is not True and v is not False]
         if false:
             out["why"].append("three-run items false: " + ", ".join(false))
             failed = True
