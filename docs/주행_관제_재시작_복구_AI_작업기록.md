@@ -1,6 +1,6 @@
 # 주행 관제(fleet) 재시작 복구 — AI 작업 기록 (C-01)
 
-- **판:** v0.2 (2026-12-11)
+- **판:** v0.3 (2026-12-11)
 - **기준 코드:** `test/it-1212` `7dccda4` = 팀 `dev` `d5016dd` + ② · ③ · ⑤ + ④. 작업 사본은 `.claude/worktrees/it-1212`. 아래 사실은 이 커밋의 코드에서 읽은 것입니다.
 - **코드는 아직 `dev`에 없습니다.** ① 브리지만 `dev`에 병합(PR #62, `d5016dd`). ② ~ ⑤는 브랜치만 push됐고 PR은 아직 없습니다(12-11 확인). 설계 · 계획 문서(`docs/superpowers/...`)도 `test/it-1212`에서 엽니다(어느 문서가 `dev`에 있는지는 사람용 12장).
 - **fleet 개발 요청 16판은 커밋 전 초안입니다.** 사용자 검토 뒤 fleet 담당에게 전달할 예정이고, 커밋 여부는 사용자가 정합니다. 브랜치(`dev` · C-01 브랜치 넷 · `test/it-1212`)에 있는 판은 15판(F-1 ~ F-25)입니다. 아래의 F-26 ~ F-35는 16판 초안에만 있습니다.
@@ -109,7 +109,7 @@ fleet 개발 요청 16판 초안 경로: `.claude/worktrees/c01-core/reports/스
   - `INVALID_REQUEST`: ERROR 로그 + `RECOVERY_BLOCKED(cause=invalid_request)` 한 번, 같은 간격으로 계속 부름. 주문 코어 거절: `_recovery_rejected`, `RECOVERY_BLOCKED(cause=rejected ... open_trips=N)` 한 번, 다시 부르지 않음(fleet 재시작으로 풂). `RECOVERY_BLOCKED` 코드와 사건은 ⑤ 커밋 `5a117ad`에 있다(③ 브랜치에는 ERROR 로그만).
   - 확인 대기 대상: 되살린 `HELD`의 `robot_id`(운반 Pode일 때만, 빈 값은 조용히 건너뜀, 모르는 이름은 WARN 로그), 첫 위치 없음, 첫 위치가 자리 밖. 빈 목록이어도 자리 밖 Pode는 확인 대기.
   - [다시 투입] 경계: 움직이는 확인 대기 Pode → `NOT_STOPPED`, 지도에 아직 없음(보고 없음 · `LOCALIZING`뿐) → `NOT_READY`, 되살린 보류 남음(두 길 공통) → `ORDER_STATE`, 격리된 채 주문 묶임 → `ORDER_STATE`, 이미 치운 Pode는 확인 대기 표시가 남아도 격리 길의 까닭을 보임. 확인 대기 길은 길 · 목표 · 점유를 그대로 둔다.
-  - **알려진 한계(R-10, 코드는 고치지 않음):** 교통 층 표시는 fleet 메모리에만 있어 재시작하면 사라집니다. 치움 → `OUT_OF_SERVICE`(`traffic/zone/health.py` `confirm_clear`가 `m.health.fault`에 씀), 주행 실패 · Pode ERROR 격리 → `ERROR`(`traffic/zone/base.py` `_fail`), 락 풀림 → 노드 `_released` dict와 `traffic/zone/calls.py` `set_lock_released`(`lock_released` 칸). 새 프로세스는 표시 없는 로봇 객체로 시작하고, `_finish_recovery`는 `set_basket_check`만 겁니다. 락 풀림은 `_observe_lock`이 "다시 켜진 로봇이 잠긴 채 시작"만 반영하고 Pode가 보고하는 `lock` 값으로 되살리지 않습니다. 예외: Pode가 계속 `ERROR`를 보고하면 지도에 오른 뒤 `traffic/zone/progress.py` `_fail_on_error`(`m.placed and not m.health.fault`)로 다시 격리. 그 Pode 이름이 붙은 HELD가 남았으면 되살린 보류로 확인 대기. 사람용 9장.
+  - **알려진 한계(R-10, 코드는 고치지 않음):** 교통 층 표시는 fleet 메모리에만 있어 재시작하면 사라집니다. 치움 → `OUT_OF_SERVICE`(`traffic/zone/health.py` `confirm_clear`가 `m.health.fault`에 씀), 주행 실패 · Pode ERROR 격리 → `ERROR`(`traffic/zone/base.py` `_fail`), 락 풀림 → 노드 `_released` dict와 `traffic/zone/calls.py` `set_lock_released`(`lock_released` 칸). 새 프로세스는 표시 없는 로봇 객체로 시작하고, `_finish_recovery`는 `set_basket_check`만 겁니다. 락 풀림은 `_observe_lock`이 "다시 켜진 로봇이 잠긴 채 시작"만 반영하고 Pode가 보고하는 `lock` 값으로 되살리지 않습니다. 예외: Pode가 계속 `ERROR`를 보고하면 지도에 오른 뒤 `traffic/zone/progress.py` `_fail_on_error`(`m.placed and not m.health.fault`)로 다시 격리. 그 Pode 이름이 붙은 HELD가 남았으면 되살린 보류로 확인 대기. 사람용 9장. **12-12 대처(사용자 결정 12-11):** 운영 절차로 막음. 치운 · 고장 난 Pode는 꺼 둔 채 재시작(첫 위치 없음 → `_finish_recovery`가 반드시 `set_basket_check`), 못 끄면 재시작 직후 `/fleet/confirm_clear`(배정이 열린 뒤라 틈 있음), 락은 `/fleet/set_lock`으로 다시 풂. 관리자 웹에는 [치움] · 락 버튼이 없음. 코드 수정(예: Pode가 보고하는 `lock` 값으로 락 풀림 되살리기, 운행 제외 표시 보존)은 fleet 담당과 정함. 사람용 8장 5번 · 10장.
   - 시험 파일: `pc/fleet_core/test/test_zone_basket_check.py` · `test_reinstate_paths.py`, `pc/fleet_manager/test/test_open_trips.py` · `test_node_recovery.py` · `test_node_recovery_stub.py`(대역 옵션별) · `test_adapters.py` · `test_node_wiring.py` · `test_mode_wiring.py` · `test_node_admin.py`.
   - 명령: fleet_core · fleet_manager 시험(3장). 기대: 모두 통과.
 
@@ -272,3 +272,4 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 |---|---|---|
 | v0.1 | 2026-12-11 | 처음 씀. `test/it-1212` `7dccda4` 코드 기준, 단계별 파일 · 함수 · 커밋 · 확인할 것, 시험 명령, 병합 주의, 설계와 다른 곳, 확인 못 한 것 |
 | v0.2 | 2026-12-11 | 검토 1차 반영(R-01~R-25) |
+| v0.3 | 2026-12-11 | 검토 2차(R-26 · R-27, 사람용만 고침). R-10 한계의 12-12 대처를 운영 절차로 정함(사용자 결정 12-11) |
