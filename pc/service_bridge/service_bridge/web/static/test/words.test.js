@@ -46,6 +46,9 @@ test("words: 명령 거절 사유 말", () => {
   eq(commandRejectText(""), "로봇 관제와 연결 안 됨");
   eq(commandRejectText("ORDER_STATE"), "상태가 맞지 않음(ORDER_STATE)");
   eq(commandRejectText("WHATEVER"), "WHATEVER");
+  // [다시 투입]이 받는 사유(움직이는 중 · 락 풀림)도 코드만 보이지 않게(12-11)
+  eq(commandRejectText("NOT_STOPPED"), "아직 움직이는 중 · 멈춘 뒤 다시 누르세요(NOT_STOPPED)");
+  eq(commandRejectText("LOCK_RELEASED"), "락이 풀려 있음 · 락을 건 뒤 다시 누르세요(LOCK_RELEASED)");
   eq(commandText({ phase: "error", reason: "BUSY" }), "보내지 못함: BUSY");
   eq(commandText({ phase: "accepted" }), "로봇 관제가 받음 · 결과 기다림");
 });

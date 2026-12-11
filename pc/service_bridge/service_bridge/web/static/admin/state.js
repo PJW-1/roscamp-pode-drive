@@ -180,9 +180,11 @@ function armUnknown(s, tripId) {
 export function holdButtons(t) {
   if (!t || t.status !== "HELD" || !(t.revived || t.hold_reason === "ROBOT_FAULT")) return null;
   const placed = (t.items || []).reduce((a, it) => a + (it.qty_placed || 0), 0);
+  // 운반 중이던 건은 담은 수로 가름(0이면 주문 코어가 출고를 거절하고 되돌림만 받음). core/hold_buttons.py와 같음
+  if (t.held_from === "TRANSPORTING") return placed ? ["force_ship"] : ["requeue_trip"];
   const out = [];
-  if (t.held_from === "TRANSPORTING" || t.hold_reason === "ROBOT_FAULT") out.push("force_ship");
-  if (t.held_from !== "TRANSPORTING") out.push(placed === 0 ? "requeue_trip" : "force_partial");
+  if (t.hold_reason === "ROBOT_FAULT") out.push("force_ship");
+  out.push(placed === 0 ? "requeue_trip" : "force_partial");
   return out;
 }
 

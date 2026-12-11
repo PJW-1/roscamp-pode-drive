@@ -6,6 +6,7 @@
 - 4판(2026-12-10): 사용자 진행 순서 안내 반영. C-09a(fleet 사건 알림, `feat/sprint6-c09a-report-event`)가 ① 바로 뒤 · PR 1 앞에 병합(6장). 모드 전환 전 보고 대기열 판단에서 사건은 뺌(5-6의 3번). `MODE_SWITCH_INCOMPLETE`는 C-09a로 관리자 알림도 뜸(4-4). 바구니 확인 대기는 알림이 아니라 로봇 카드 표시(4-3).
 - 5판(2026-12-10): 구현 계획 네 개를 쓰며 코드와 맞춤. 재시도 간격은 `report_queue`의 식(이미 ±20%, 상한 10초)을 그대로 씀(5-5의 2번). PR 3은 `base.py` 대신 `robots.py` · `views.py`를 고침(6장). `BasketChecked`는 `FleetManager` 공개 입력이 아니라 기록되는 `reinstate` 안에서 주문 코어에 넘김(4-1). 사용자 결정 넷: 되살린 보류가 남은 격리 Pode의 [다시 투입]도 `ORDER_STATE`(5-5의 6번), 모드 전환이 대기열 때문에 멈추면 대기열이 빌 때 한 번 이어서 함(5-6의 3번), C-15 전 진짜 central과의 모드 전환은 `MODE_SWITCH_INCOMPLETE`로 끝나도 그대로 둠(8장), 대역은 목록 파일이 없으면 주문판을 열린 건으로 돌려줌(5-6의 7번).
 - 6판(2026-12-10): PR 2 구현 중 9장 "`held_from`을 스냅샷 SQL · 뷰" 질문을 DB 함수 `trip_event_data`로 닫음.
+- 6판 보완(2026-12-11, ④ 줄기): 5-1 표의 `TRANSPORTING` 줄을 담은 수로 나눔(0이면 [접수됨으로 되돌림]). 주문 코어가 담은 것 0의 출고를 거절하는 동작에 화면을 맞춤. 새 판 번호는 ⑤ 줄기의 7판과 겹치지 않게 붙이지 않음.
 - 브랜치: `feat/sprint6-c01-recovery` (`feat/sprint6-c01-bridge` 795e25b 위, 그 안에 C-05 PR #58 커밋 포함)
 - 앞 묶음: [C-01 ① 브리지 설계](2026-12-10-sprint6-c01-bridge-design.md) (`list_open_trips` · `Hello` 상태별 처리 · `STALE_EPOCH` · 대역)
 - 근거: fleet 개발 요청 15판(RQ-F1 · RQ-F7 · 4장), 로드맵 C-01 · C-02 · 4-3, 설계 검토 사항 Q-04 · Q-17 · Q-27, 5회차 로드맵 8장 L-08
@@ -83,11 +84,12 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
 
 | 보류 직전 상태 (`held_from`) | 담은 수 + `uncertain` | 화면 버튼 | fleet 명령 | 결과 |
 |---|---|---|---|---|
-| `TRANSPORTING` | 상관없음 | [강제 출고 처리] | `force_ship(trip_id)` | 끝 보고(담은 수 = 주문 수면 SHIPPED, 아니면 PARTIAL), 원래 Pode 확인 대기는 그대로 |
+| `TRANSPORTING` | 1 이상 | [강제 출고 처리] | `force_ship(trip_id)` | 끝 보고(담은 수 = 주문 수면 SHIPPED, 아니면 PARTIAL), 원래 Pode 확인 대기는 그대로 |
+| 같음 | 0 | [접수됨으로 되돌림] | `requeue_trip(trip_id)` | 아래 줄과 같음. 주문 코어는 담은 것 0의 `force_ship`을 `ORDER_STATE`로 거절함(2026-12-11 ④ 보완: 처음에는 "상관없음"이라 화면이 받히지 않는 버튼만 보였음) |
 | 그 밖(`FILLING` · `FILLING_PAUSE` · `ASSIGNED`처럼 중간 상태를 건너뛴 보고 · 이력 없음) | 0 | [접수됨으로 되돌림] | `requeue_trip(trip_id)` | RECEIVED(로봇 비움, 뺀 수는 `_carry_missing`으로 이어 감) 보고, 다시 배정. H-6(0개 = 재배정 대기)의 예외 |
 | 같음 | 1 이상 | [일부 출고 강제 처리] | `force_partial(trip_id)` | PARTIAL |
 
-- 치움 · 격리 보류는 Pode가 실물 바구니를 들고 있으므로 직전 상태와 상관없이 [강제 출고 처리]도 받습니다(C-02, 바구니 복구 순서는 RQ-F3 문서 ① ~ ④).
+- 치움 · 격리 보류는 Pode가 실물 바구니를 들고 있으므로 직전 상태와 상관없이 [강제 출고 처리]도 받습니다(C-02, 바구니 복구 순서는 RQ-F3 문서 ① ~ ④). 다만 담은 수(+ `uncertain`)가 0이면 주문 코어가 거절합니다. 브리지는 `uncertain`을 몰라, 담은 수 0인 치움 · 격리 보류에는 [강제 출고 처리]와 [접수됨으로 되돌림]을 함께 보이고 둘 중 받히는 쪽이 처리됩니다(운반 중이던 건은 `uncertain`이 없어 위 표대로 하나만).
 - **보고만 냅니다 (제안).** 주문 코어는 Pode나 팔을 움직이지 않고(`_finish_fill` · `_start_outbound`를 부르지 않음) 끝 보고 또는 RECEIVED 보고만 냅니다. 떼어 낸 뒤에는 바구니 · 팔 상태를 모르고 `_RobotRecord` 기본값이 `basket=EMPTY`라, 지금 길을 타면 실물이 엉뚱하게 움직입니다. 바구니의 실물 처리는 관리자가 하고, Pode는 확인 대기(되살린 보류) 또는 격리(치움 · 격리 보류)로 남아 [다시 투입]으로 풉니다.
 - **로봇에 묶인 보류**(재시작 없이 생긴 `ARM_FAULT` 등)는 지금 규칙 그대로입니다(`rec.held`와 `stage in (FILLING, SWAPPING)`, orchestrator.py:486-494 · :531-549).
 - **되살린 보류인지 가르기 (Codex 검토 4 반영):** 브리지와 주문 코어가 따로 가르고 서로 확인합니다.
