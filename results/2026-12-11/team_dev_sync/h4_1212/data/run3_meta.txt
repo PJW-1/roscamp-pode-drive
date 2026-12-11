@@ -1,0 +1,11 @@
+[3_on] start 2026-12-12T04:36:34+09:00 full build=/home/pjw/gg_build/s1211/g4/src/install domain=87 partition=ngc_h4_1535865
+fleet_core /home/pjw/gg_build/s1211/g4/src/build/fleet_core/fleet_core/__init__.py clean_band_from_plan True
+[3_on] stop: ships 8, laps 1, no summary.json 140 s after
+[3_on] launch still alive 60 s after SIGINT: stopping the whole group
+[3_on] launch exit 1 after 573s 2026-12-12T04:46:07+09:00
+[3_on] file summary.json MISSING
+[3_on] file safety.json MISSING
+[3_on] file events.csv MISSING
+[3_on] file fleet_check.json ok
+[3_on] pode_fsm ends: died 0, finished cleanly 3
+[guard] post: clean (WSL 15134 MB, Windows 14075 MB)
