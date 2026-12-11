@@ -15,7 +15,7 @@ rm -rf "${OUT:?}"; mkdir -p "$OUT"
 source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh
 export PYTHONDONTWRITEBYTECODE=1
 # 앞뒤 비교 기준: 시연 프로필을 넣기 전 main(demo-profile README). 주지 않으면 두 시험이 앞뒤 비교를 '건너뜀'으로 적어 불합격이 된다
-BASE_REV=${BASE_REV:-a3b81e005}
+BASE_REV=a3b81e005   # 고정(README 0.7): 환경 값으로 바꾸지 않는다
 fail=0
 : > "$OUT/r0_summary.txt"
 echo "BASE_REV=$BASE_REV" >> "$OUT/r0_summary.txt"
