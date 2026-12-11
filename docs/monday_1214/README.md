@@ -1,0 +1,130 @@
+# 월요일(12-14) 학원 실물 준비물 한 장
+
+> **기준 트리: `release/demo-1214` 끝 `<RELEASE_SHA>`** (이 문서를 12-12에 쓸 때 정함, 아래 0.1절). 모든 명령은 이 트리를 빌드한 학원 PC와, 이 트리를 배포한 로봇 세 대에서 친다.
+> 배포는 늘 **[사용자 확인]**이다. 이 문서의 어느 명령도 사용자 말 없이 배포하지 않는다.
+
+- 원칙(사용자 12-12 02:40): 시연 설정은 월요일 통과본으로 고정한다. 디벨롭은 기본 꺼짐으로만 넣었다. 안전 검사는 느슨하게 하지 않는다. 같은 실패가 두 번 나면 그 단계는 멈추고 대안 줄로 간다.
+- 절 나눔: 이 파일(0 배포 · 3 도킹과 주차 · 4 실물 팔과 운반 · 7 시연 한 판 · bag과 올리기), 주행 절 [`nav.md`](nav.md)(1 · 2 · 5 · 8의 A3h1, 창 3), 청소 · FSM 절 [`cleaner.md`](cleaner.md)(6 · 7의 청소 확인 · 8의 꺼진 Pode 치우기와 재시작 복구, 창 1).
+
+## 순서
+
+| 순서 | 할 일 | 꼭 | 절 |
+|---|---|---|---|
+| 0 | 배포(PC 빌드, 로봇 세 대 배포 · 빌드 · md5 확인) | 꼭 | 이 파일 1절 |
+| 1 | RPP 한 바퀴 | 꼭 | `nav.md` 1 |
+| 2 | A3g 재확인 | 꼭 | `nav.md` 2 |
+| 3 | 도킹 W · O + P-1(천천히) · P-2 주차 | 꼭 | 이 파일 3절 |
+| 4 | 실물 팔과 운반 왕복 | 꼭 | 이 파일 4절 |
+| 5 | Smac 2D 한 칸 | 남으면 | `nav.md` 5 |
+| 6 | 청소 한 바퀴(원호) | 꼭 | `cleaner.md` 6 |
+| 7 | 시연 한 판(운반 + 청소 동시, 영상) | 꼭 | 이 파일 5절, 청소 확인은 `cleaner.md` 7 |
+| 8 | 남으면: A3h1 기록 칸, 꺼진 Pode 치우기(`/fleet/confirm_clear`) 연습, 재시작 복구(팀 #63 ~ #65가 dev에 들어갔으면) | 남으면 | `nav.md` 8, `cleaner.md` 8 |
+
+## 0. 먼저 알아 둘 것 (12-12 확인, 시연 설정에 바로 걸림)
+
+1. **실물 마커 도킹은 아직 없다.** 로봇 pode_fsm의 Dock은 늘 `DOCK_UNAVAILABLE`로 실패하고(`pode/pode_fsm/pode_fsm/core.py:203-206`), 팀 `pode_dock`은 빈 패키지다(팀 미병합 `feat/pode-dock-server`도 goal을 거절, S4 미구현). 그래서 시연은 **로봇 `DOCK_STUB=1` + PC `dock_wait_robots` + `dock_front: false`**로 간다(팀 실물 설정 `fleet_params_real.yaml`의 기본과 같다). 이 조합에서
+   - W · O "도킹"은 Nav2로 도크 지점까지 간 뒤, PC 대역(`real_dock_wait_node`)이 정해진 시간을 기다리고 보고 자세가 도크 지점 0.15 m 안이면 성공으로 낸다. 마커를 보고 들어가는 몸 움직임은 없다.
+   - 주차(P-1 · P-2 · P-3)는 Dock 없이 Nav2 goal로 들어간다(입구 E에서 곧게).
+   - 사용자 지시의 "dock_front true + dock_node_robots"는 지금 PC launch가 `dock.launch.py not found`로 멈춘다(`bringup/iponic_bringup/launch/pc.launch.py`의 `_dock_nodes`). 팀 `pode_dock`이 들어온 뒤에만 켠다. `dock_front: true`를 대역과 같이 쓰면 주차 Dock(P-x)을 대역이 abort해 로봇이 격리된다.
+2. 청소 원호 0.12는 **헤드리스로만 합격**한 조합이다(틈 3 cm 고정). Gazebo 합격 N2는 틈 4 cm + 청소 로봇 AMCL 후보를 켠 판이었고 그 둘은 이 트리에 없다(창 1, 12-12). 6단계에서 떨어지면 원호 0으로 돌아간다.
+3. 사람 모형의 새 동작은 이 트리에 없다(꺼짐). 회전 안전 3회차는 넣지 않았다.
+
+## 1. 0단계: 배포 [사용자 확인]
+
+### 1.1 PC
+
+```bash
+cd ~/ros2camp/pode-drive && git fetch origin
+git worktree add ~/ros2camp/wt/release-1214 origin/release/demo-1214     # 이미 있으면: git -C ~/ros2camp/wt/release-1214 checkout --detach origin/release/demo-1214
+cd ~/ros2camp/wt/release-1214 && git log -1 --format='%h %s'             # <RELEASE_SHA>인지 본다
+source /opt/ros/jazzy/setup.bash && colcon build --symlink-install 2>&1 | tail -3
+source install/setup.bash
+```
+
+- 통과: `git log`가 `<RELEASE_SHA>`, colcon `Summary: N packages finished`에 실패 0.
+- 떨어지면: 빌드 실패 패키지 이름을 적고, 어제까지 쓰던 트리(12-10 실물 판 트리)로 1 · 2단계만 한다. 3단계부터는 하지 않는다.
+
+### 1.2 로봇 세 대
+
+```bash
+K=~/ros2camp/wt/release-1214/tools/real_pode
+for h in pinky@<pode1 주소> pinky@<pode2 주소> pinky@<pode3 주소>; do $K/deploy.sh $h || break; done
+# 로봇마다(ssh): cd ~/nav2fleet_ws && colcon build --parallel-workers 2 2>&1 | tail -3
+$K/transport_cleaner/md5_check.sh HEAD pinky@<pode1 주소> pinky@<pode2 주소> pinky@<pode3 주소>
+```
+
+- 통과: 세 대 모두 빌드 실패 0, `md5_check.sh`가 세 대 모두 "같음".
+- 떨어지면: 그 로봇은 빼고 두 대로 한다(운반 1 + 청소 1, 또는 운반 2). 순서표의 4 · 7단계 로봇 수를 줄인다.
+- A3g를 쓰려면 `pode_delay_comp` 패키지가 로봇에 깔려야 한다(창 3 `feat/demo-nav-1214`의 deploy.sh가 보냄). `nav.md` 0절과 9절 확인 목록을 본다.
+
+## 2. bag 녹화와 올리기 (모든 단계 공통)
+
+- 로봇 bag은 `robots.sh start <TAG>`가 로봇마다 `bag_record.sh`로 켠다(로봇 SD 카드에 씀). **90 MB 조각으로 자른다:** `bag_record.sh`가 기본으로 `ros2 bag record --max-bag-size 90000000`을 쓴다(`BAG_MAX_BYTES`, 기본 90000000, 0이면 자르지 않음. 창 3 `feat/demo-nav-1214`에서 넣음, release에 들어갔는지 `grep -n max-bag-size ../bag_record.sh`로 본다).
+- 손으로 켤 때(로봇 안):
+
+```bash
+cd ~/nav2fleet_real && mkdir -p bags
+ros2 bag record --max-bag-size 90000000 -o bags/<TAG> \
+  /<ns>/scan /<ns>/odom /<ns>/cmd_vel /<ns>/amcl_pose /<ns>/plan /<ns>/tf /<ns>/tf_static /<ns>/state
+```
+
+- 판 뒤 PC로 가져와 GitHub Release에 올린다(개인 저장소 `PJW-1/roscamp-pode-drive`. 팀 저장소에 올리려면 `--repo`만 바꾼다. 어느 쪽에 올릴지는 사용자가 정한다):
+
+```bash
+D=~/real_1214/bags; mkdir -p $D
+for r in pode1=pinky@<pode1 주소> pode2=pinky@<pode2 주소> pode3=pinky@<pode3 주소>; do
+  rsync -a "${r#*=}:nav2fleet_real/bags/<TAG>/" "$D/<TAG>_${r%%=*}/"; done
+gh release view real-1214 --repo PJW-1/roscamp-pode-drive > /dev/null 2>&1 \
+  || gh release create real-1214 --repo PJW-1/roscamp-pode-drive --title "12-14 학원 실물 bag" --notes "release/demo-1214 <RELEASE_SHA>"
+for f in $D/<TAG>_*/*; do                       # 조각마다 이름 앞에 판 · 로봇을 붙여 올린다(같은 이름 금지)
+  n="$(basename "$(dirname "$f")")_$(basename "$f")"; cp "$f" "/tmp/$n" && gh release upload real-1214 "/tmp/$n" --repo PJW-1/roscamp-pode-drive && rm "/tmp/$n"
+done
+gh release view real-1214 --repo PJW-1/roscamp-pode-drive | grep -c '^asset'   # 올린 조각 수
+```
+
+- 관제 기록(`OUT`의 `fleet_<TAG>.jsonl` · `run_<TAG>.log` · `result_<TAG>/`)도 같은 방법으로 `<TAG>_pc_` 이름을 붙여 올린다.
+
+## 3. 3단계: 도킹 W · O + 주차 P-1(천천히) · P-2
+
+시연 프로필(`tools/real_pode/transport_cleaner/demo_1214.conf`)로 띄운다. 설정 키와 한 줄 대안은 그 파일과 키트 README의 "월요일 시연 프로필" 절에 있다.
+
+```bash
+cd ~/ros2camp/wt/release-1214/tools/real_pode/transport_cleaner
+export PROFILE=$PWD/demo_1214.conf               # DOCK_MODE=wait, DOCK_FRONT=false, CLEAN_CORNER_R=0.12, NAV_CTL=a3g, NAV_PLANNER=(NavFn)
+SUPER=1 source ../pc_env.sh
+./robots.sh start 1214_s3                        # 청소(P-1) → P-2 → P-3, 앞 로봇 IDLE 뒤 다음
+./robots.sh status
+TAG=1214_s3 ./fleet.sh                           # 주문이 들어오면 W · O 도킹, 끝나면 주차
+./robots.sh stop && ./robots.sh status           # 셋 모두 "없음"
+```
+
+- 지켜볼 것: 도크마다 관제 사건 `DOCKED at WORK` · `DOCKED at OUTBOUND`, 주차마다 `PARKED`. P-1(진열대 옆, 12-12 시뮬에서 몸 틈이 거의 0이었던 자리)은 한 사람이 옆에서 보고 닿을 것 같으면 `./robots.sh stop`.
+- 통과: 도킹 실패 0(`DOCK_FAILED` · 도크 `GOAL_RETRY` · `ROBOT_ISOLATED` 모두 0), 주차한 로봇이 진열대 · 벽에 닿지 않음, 모든 로봇 IDLE로 끝남.
+- 떨어지면: 대역 도킹이 15 cm 밖이라 실패하면 그 로봇의 위치 추정부터 다시 맞춘다(`/<ns>/initialpose`). 주차에서 진열대에 닿을 것 같으면 그 판을 멈추고, P-1에 로봇을 손으로 놓은 채 4단계로 간다.
+
+## 4. 4단계: 실물 팔과 운반 왕복
+
+3단계와 같고, 팔만 실물이다. 팔 쪽(JetCobot 세 대)은 팀이 띄운다. 관제는 가짜 팔을 띄우지 않는다.
+
+```bash
+FAKE_ARMS=none TAG=1214_s4 ./fleet.sh            # 프로필은 그대로, 이 줄만 다르다
+```
+
+- 통과: 출고 주문이 모두 `ORDER_SHIPPED`(빠짐 없음), 도킹 실패 0, 모든 로봇 IDLE.
+- 떨어지면: 팔 하나가 안 되면 그 팔만 가짜로(`FAKE_ARMS="arm_ship"` 등, arm_left · arm_right는 같이) 다시 한 판. 그래도 안 되면 가짜 팔로 7단계를 한다.
+
+## 5. 7단계: 시연 한 판(운반 + 청소 동시, 영상)
+
+```bash
+./robots.sh start 1214_demo && ./robots.sh status
+FAKE_ARMS=none TAG=1214_demo ./fleet.sh          # 4단계가 실물 팔로 통과했을 때만 FAKE_ARMS=none
+```
+
+- 영상: 경기장 전체가 보이는 자리에서 처음 주문부터 마지막 주차까지 끊지 않고 찍는다.
+- 통과: 4단계 통과 기준 + 청소 한 바퀴 끝(`CLEAN_LAP_DONE`) + 청소 로봇이 집 P-1에 섬, 로봇끼리 닿음 0.
+- 떨어지면: 청소가 막히면 원호를 끄고(`CLEAN_CORNER_R=0`) 다시 한 판. 주행이 막히면 `NAV_CTL=rpp`(RPP)로 다시 한 판.
+
+## 6. 정할 것 · 확인 필요 (12-12 기준)
+
+- `<RELEASE_SHA>`는 release를 만든 뒤 채운다.
+- 실물 마커 도킹이 없다는 것(0절 1)은 팀에 알린다(팀 PR 부록).
