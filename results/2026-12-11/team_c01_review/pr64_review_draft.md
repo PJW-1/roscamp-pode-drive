@@ -37,7 +37,7 @@
   입구(W_Q)에서 기다리는 Pode가 통로를 막아, 그 작업대와 상관없는 다른 Pode까지 멈출 수 있기 때문입니다.
 - 함께, 그 호출이 오래 멈춰 있으면 WARN 사건을 하나 내 주면 좋겠습니다(예: "WORK is held by pode1 waiting for a basket check").
   그러면 운영자가 [다시 투입]할 때라는 것을 압니다.
-- 어느 쪽이든 기다리는 Pode의 `wait_robots`에 막은 Pode가 보이면 좋겠습니다. 지금 비는 까닭은 대기 칸 Pode가 도크에 대한
+- 또, 기다리는 Pode의 `wait_robots`에 막은 Pode가 보이면 좋겠습니다. 지금 비는 까닭은 대기 칸 Pode가 도크에 대한
   want를 등록하지 않아서로 보입니다(추측).
 
 ---
