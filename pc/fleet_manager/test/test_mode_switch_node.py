@@ -325,7 +325,7 @@ def test_after_a_switch_a_new_pose_within_the_wait_gets_no_basket_check(node):
     checks = spy(fms.core, "set_basket_check")
     fms._started_at = time.monotonic() - 100.0   # 오래 돌던 fleet: 켜진 때부터 세면 기다림이 이미 지남
     fms._pose_wait_from = fms._started_at
-    away = next(n for n in sorted(fms.site.nodes) if n not in fms.site.parking)
+    away = "W"  # 대기 자리에서 분명히 먼 작업대 (칸 입구 E-n은 판정 경계라 피함)
     fms._first_pose["pode1"] = (fms.site.nodes[away].x, fms.site.nodes[away].y)  # 전환 전 위치
     fms._on_system_mode(SystemMode(mode="TEST"))
     fms._on_system_mode(SystemMode(mode="NORMAL"))
@@ -368,20 +368,13 @@ def test_after_a_switch_a_moving_pode_off_its_spot_gets_the_basket_check(node):
     fms, events = node
     checks = spy(fms.core, "set_basket_check")
     fms._first_pose["pode1"] = rest_spot(fms)  # 전환 전 첫 위치는 대기 자리: 리셋이 버려야 한다
-    away = next(n for n in sorted(fms.site.nodes) if n not in fms.site.parking)
+    _switch_until_the_list(fms)
+    assert "recovery" in fms.core.dispatch_gate and checks == []  # 새 첫 위치를 기다림
+    w = fms.site.nodes["W"]  # 대기 자리에서 분명히 먼 작업대 (칸 입구 E-n은 판정 경계라 피함)
     state = RobotState(robot_id="pode1", state=RobotState.STATE_MOVING, mode="NORMAL")
-    state.pose.x, state.pose.y = fms.site.nodes[away].x, fms.site.nodes[away].y
-    fms._on_system_mode(SystemMode(mode="TEST"))
-    fms._on_system_mode(SystemMode(mode="NORMAL"))
+    state.pose.x, state.pose.y = w.x, w.y
     fms._on_robot_state("pode1", state)  # 리셋 뒤 첫 위치: 대기 자리 밖에서 주행 중
-    hello_and_epoch(fms, epoch=2)
-    t = time.monotonic()
-    fms._switch.on_central_state("SYNCING", t)
-    fms._switch.on_central_state("RUNNING", t)
-    fms._on_order_board(OrderBoard(run_mode="RUN"))
     fms._step_recovery(time.monotonic())
-    fms._list_client.sent[-1].set_result(ListOpenTrips.Response(accepted=True))
-    fms._drain()
     assert "recovery" not in fms.core.dispatch_gate
     assert checks == [("pode1", True)]
     assert fms.core.traffic.robot_view("pode1")["basket_check"] is True
@@ -390,6 +383,8 @@ def test_after_a_switch_a_moving_pode_off_its_spot_gets_the_basket_check(node):
 def test_after_a_switch_a_pode_without_a_new_pose_gets_the_basket_check_after_the_wait(node):
     fms, events = node
     checks = spy(fms.core, "set_basket_check")
+    # 전환 전 첫 위치는 대기 자리. 리셋 뒤 새 위치가 없으면 이 옛 위치로 판정하지 않고 확인 대기를 건다
+    fms._first_pose["pode1"] = rest_spot(fms)
     _switch_until_the_list(fms)
     assert "recovery" in fms.core.dispatch_gate and checks == []  # 리셋 뒤 새 첫 위치를 기다림
     fms._pose_wait_from = time.monotonic() - fms.core.params.startup_wait_s - 0.1  # 기다림이 지남
