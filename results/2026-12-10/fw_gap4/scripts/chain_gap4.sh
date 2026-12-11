@@ -2,6 +2,9 @@
 # 12-10 gap4 사슬(계획서 5.1 순서): 두 잠금을 줄 서서 잡고 빌드 → 새 빌드로 단위 시험 → 헤드리스 → Gazebo 판.
 # 앞 단계를 못 채우면 그 자리에서 멈춘다. 잠금은 판이 끝날 때까지 쥐고, 판 스크립트에 fd로 물려준다.
 # 사용: chain_gap4.sh [--corner]  (--corner: 계획서 8절 판, 헤드리스 · 판 스크립트에 그대로 넘긴다)
+# PRE_ONLY=1: 빌드 → 단위 시험 → 헤드리스까지만 돌고 Gazebo 앞에서 끝낸다(gz.lock은 잡지 않는다). 집 PC에서 다른 창의
+#   Gazebo 판이 칸 1을 쓰는 동안 칸 2(HEAVY=~/ros2camp/.heavy_run.lock2)로 앞단을 먼저 돌릴 때 쓴다(12-11 21시, 창 3 제안).
+#   그때 Gazebo 판은 뒤에 칸 1에서 run_gap4.sh를 따로 부른다(빌드 커밋 = HEAD는 run_gap4.sh가 다시 본다)
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 W=$(cd "$HERE/../../../.." && pwd)
 B=${B:-$HOME/gg_build/fw-gap4-1210}
@@ -16,9 +19,13 @@ step "wait locks"
 export HEAVY=${HEAVY:-$HOME/ros2camp/.heavy_run.lock} GZLOCK=${GZLOCK:-$HOME/ros2camp/academy_1207_pm/gz.lock}
 exec 8> "$HEAVY" || exit 1
 flock 8 || { echo "heavy lock failed; stop"; exit 1; }
-exec 7> "$GZLOCK" || exit 1
-flock 7 || { echo "gz lock failed; stop"; exit 1; }
-step "locks held $HEAVY $GZLOCK"
+if [ "${PRE_ONLY:-0}" != 1 ]; then
+  exec 7> "$GZLOCK" || exit 1
+  flock 7 || { echo "gz lock failed; stop"; exit 1; }
+  step "locks held $HEAVY $GZLOCK"
+else
+  step "lock held $HEAVY (pre-only: no gz.lock, no gazebo)"
+fi
 st=$(rgit "$W" status --porcelain) || { echo "git status failed; stop"; exit 1; }
 [ -z "$st" ] || { echo "worktree dirty; stop"; exit 1; }
 # 단위 시험 기록과 헤드리스 결과는 커밋마다 새 폴더(앞 커밋의 결과를 덮지 않는다). 잠금을 잡은 뒤 HEAD로 정한다
@@ -55,6 +62,7 @@ mkdir -p "$L"
 ) || { echo "unit tests failed; stop (see $L)"; exit 1; }
 step "headless"
 R=$HR bash "$HERE/headless_gap4.sh" "${PLAN[@]}" || { echo "headless failed; stop (see $HR)"; exit 1; }
+[ "${PRE_ONLY:-0}" = 1 ] && { step "pre-only: stop before gazebo"; exit 0; }
 step "gazebo"
 LOCKS_INHERITED=1 bash "$HERE/run_gap4.sh" "${PLAN[@]}"
 rc=$?

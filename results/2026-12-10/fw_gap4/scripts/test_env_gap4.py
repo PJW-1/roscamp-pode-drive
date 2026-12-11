@@ -206,3 +206,15 @@ def test_gz_running_blocks_a_live_gz_whose_environment_cannot_be_read(tmp_path):
     r = sp.run(["bash", "-c", shim + src + "gz_running; echo rc=$?"],
                env={**os.environ, "ALLOW_OTHER_GZ": "1", "DOMAIN": "44"}, capture_output=True, text=True, timeout=20)
     assert "rc=1" in r.stdout, (r.stdout, r.stderr)
+
+
+# ---- 앞단만(PRE_ONLY=1): 남의 Gazebo 판이 칸 1을 쓰는 동안 칸 2로 빌드 · 단위 시험 · 헤드리스를 먼저 돈다(12-11 21시) ----
+def test_pre_only_skips_the_gz_lock_and_stops_before_gazebo():
+    chain = (HERE / "chain_gap4.sh").read_text(encoding="utf-8")
+    pre_lock = chain.index('if [ "${PRE_ONLY:-0}" != 1 ]; then')
+    gz_lock = chain.index('exec 7> "$GZLOCK"')
+    assert pre_lock < gz_lock < chain.index("fi", gz_lock)  # gz.lock은 앞단만일 때 잡지 않는다
+    assert chain.index('exec 8> "$HEAVY"') < pre_lock  # 무거운 작업 잠금(칸)은 늘 잡는다
+    stop = chain.index('[ "${PRE_ONLY:-0}" = 1 ] && { step "pre-only: stop before gazebo"; exit 0; }')
+    assert chain.index('step "headless"') < stop < chain.index('step "gazebo"') < chain.index("run_gap4.sh", stop)
+    assert chain.count("run_gap4.sh") == 1 + chain[:stop].count("run_gap4.sh")  # Gazebo 판은 멈춤 뒤에만 부른다
