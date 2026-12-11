@@ -1,6 +1,6 @@
 # 주행 관제(fleet) 재시작 복구 — AI 작업 기록 (C-01)
 
-- **판:** v0.5 (2026-12-11)
+- **판:** v0.6 (2026-12-11)
 - **기준 코드:** `test/it-1212` `7dccda4` = 팀 `dev` `d5016dd` + ② · ③ · ⑤ + ④. 작업 사본은 `.claude/worktrees/it-1212`. 아래 사실은 이 커밋의 코드에서 읽은 것입니다.
 - **코드는 아직 `dev`에 없습니다.** ① 브리지만 `dev`에 병합(PR #62, `d5016dd`). ② ~ ⑤는 브랜치만 push됐고 PR은 아직 없습니다(12-11 확인). 설계 · 계획 문서(`docs/superpowers/...`)도 `test/it-1212`에서 엽니다(어느 문서가 `dev`에 있는지는 사람용 12장).
 - **fleet 개발 요청 16판은 ② 브랜치(`feat/sprint6-c01-core`)에 커밋했습니다(12-11).** ③ · ⑤ · `test/it-1212`에도 ②를 합쳐 들어 있습니다. `dev`에 있는 판은 15판(F-1 ~ F-25)이고, 아래의 F-26 ~ F-40은 16판에만 있습니다.
@@ -247,7 +247,8 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 
 ## 4. 병합 때 주의
 
-1. **PR 순서:** ② → `dev`, ③ → ②, ⑤ → ③, ④ → `dev`. ③ · ⑤는 앞 PR이 병합되면 기준 브랜치를 `dev`로 바꿉니다(`docs/브랜치_운영_안내.md`).
+1. **PR 순서 · 병합 방법:** ② #63 → `dev`, ③ #64 → ②, ⑤ #65 → ③, ④ #66 → `dev`. #63 · #64 · #65는 merge commit으로 합칩니다. squash로 합치면 ② 커밋이 `dev`의 조상이 아니게 되어, #64 기준을 `dev`로 옮길 때 표시 파일 26 → 67, `manager.py` · `board_trips_stub.py` · 복구 설계 충돌(12-11 교차 검토 재현). ③ · ⑤는 앞 PR이 병합되면 기준 브랜치를 `dev`로 바꾸고, 바꾸기 전에는 앞 브랜치를 지우지 않습니다. CI 트리거(`.github/workflows/ci.yml`)는 기준 변경을 보지 않으므로 Update branch나 `ci-ros` 라벨로 검사를 다시 돌립니다. #65는 contract라 인터페이스 담당 1명 확인.
+   - **#66 충돌(12-11 재현):** ⑤ `3fc45da`에 ④ `6747a7e`를 합치면 다섯 파일 충돌: `docs/superpowers/specs/2026-11-18-order-db-design.md` · `docs/superpowers/specs/2026-12-10-sprint6-c01-recovery-design.md` · `docs/설계/설계_검토_사항.md` · `docs/설계/인터페이스_명세.md` · `pc/service_bridge/test/test_convert.py`. 판 머리 · 이력 줄과 `test_convert.py` import 한 줄뿐. 다섯 파일을 `9f1def6` 판으로 가져오면(`git checkout 9f1def6 -- ...`) 남는 차이는 `test/it-1212`에만 있는 것(안내 문서 둘 · 계획 둘 · `AGENTS.md` · `CLAUDE.md` 한 줄씩 · `test_hold_buttons_seam.py`)뿐이었습니다. `dev`가 그 사이 바뀌었으면 2번 규칙으로 손으로 풂.
 2. **판 번호 겹침:** ② ~ ⑤ 줄기와 ④ 줄기가 같은 `dev`(명세 v0.17)에서 갈라져 각자 명세 · 설계 검토 사항 판을 올렸습니다. 나중에 병합하는 쪽이 판 번호와 이력 줄을 다시 매깁니다(시험 브랜치는 명세 v0.20 · 설계 검토 사항 v1.22로 맞춤). 머리 줄과 이력 두 줄을 함께 두는 방식은 최근 병합 커밋(`33b2ef0` 등)과 같게 합니다.
 3. **DB 마이그레이션 둘(④):** `2026-12-10-admin-action-requeue-trip.sql` · `2026-12-10-c01-trip-hold-view.sql`. 배포 순서 DB → 브리지 → fleet. 새 DB는 `order_db_extra.sql`에 이미 들어 있습니다.
 4. **④가 ②보다 먼저 `dev`에 들어가면:** 브리지가 `force_ship` · `requeue_trip` · `reinstate`(basket)를 보내도 ② 전의 fleet은 떨어진 보류를 모르고 `requeue_trip`을 "미구현"으로, 확인 대기 길 없는 `reinstate`로 처리합니다. `pc/service_bridge/README.md`는 "fleet은 C-01 PR 1(= ②) 포함"을 배포 조건으로 적었습니다.
@@ -320,3 +321,4 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 | v0.3 | 2026-12-11 | 검토 2차(R-26 · R-27, 사람용만 고침). R-10 한계의 12-12 대처를 운영 절차로 정함(사용자 결정 12-11) |
 | v0.4 | 2026-12-11 | ④ 보완 `5297ff8`(운반 중 0개 보류 버튼, 거절 사유 화면 글)을 확인 못 한 것 목록에서 해결로 옮김 |
 | v0.5 | 2026-12-11 | 2-7 새 절(이음매 시험 셋, 메모리 상태 점검 A ~ J와 F-37 ~ F-40, F-37 고침 · R-08 해결 · 16판 커밋), 2-3 ~ 2-6 커밋 번호, 3장 12-11 보완 뒤 결과, 6장 · 7장 |
+| v0.6 | 2026-12-11 | 4장 1번: 병합 방법(merge commit), CI 다시 돌리기, #66 충돌 다섯 파일과 푸는 법(재현 결과) |
