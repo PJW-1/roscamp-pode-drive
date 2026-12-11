@@ -1,0 +1,6 @@
+[1] start 2026-12-12T01:45:55+09:00 build=/home/pjw/gg_build/eta1211b/src/install code=8c94b2d0e domain=88 partition=etarpp_351375 profile=1.0 1.0 0.05 True True
+[1] stop: ships 8, laps 1, no summary.json 140 s after
+[1] launch still alive 60 s after SIGINT: stopping the whole group
+[1] launch exit 1 after 529s 2026-12-12T01:54:44+09:00
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 243404:/opt/ros/jazzy/lib/nav2_controller/controller_server --ros-a; 
+[guard] post: clean (WSL 15167 MB, Windows 15076 MB)

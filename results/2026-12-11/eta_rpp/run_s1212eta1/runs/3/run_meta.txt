@@ -1,0 +1,5 @@
+[3] start 2026-12-12T02:01:51+09:00 build=/home/pjw/gg_build/eta1211b/src/install code=8c94b2d0e domain=88 partition=etarpp_351375 profile=1.0 1.0 0.05 True True
+[3] scenario finished (summary.json) at 310s
+[3] launch exit 1 after 323s 2026-12-12T02:07:14+09:00
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 243404:/opt/ros/jazzy/lib/nav2_controller/controller_server --ros-a; 
+[guard] post: clean (WSL 15159 MB, Windows 14816 MB)

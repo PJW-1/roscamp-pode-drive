@@ -1,0 +1,4 @@
+precheck domain 88 2026-12-12T01:45:51+09:00
+/parameter_events
+/rosout
+precheck: domain 88 empty
