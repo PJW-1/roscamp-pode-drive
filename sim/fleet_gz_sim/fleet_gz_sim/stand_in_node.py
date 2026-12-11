@@ -177,7 +177,7 @@ class SimStandIn(Node):
         while rclpy.ok():
             stopped = self._stopped(robot, turn, handle, watch)
             if stopped is not None:
-                return stopped
+                return stopped[0]
             elapsed = self._now() - start
             now_phase = dock_phase(elapsed, self._duration)
             if now_phase != phase:
@@ -189,19 +189,19 @@ class SimStandIn(Node):
         return self._judge(robot, handle, target)
 
     def _stopped(self, robot: str, turn: int, handle, watch: ClockWatch):
-        """취소, 새 목표, Gazebo 시각 멈춤이면 목표를 끝내고 결과를 돌려준다. 아니면 None."""
+        """취소, 새 목표, Gazebo 시각 멈춤이면 목표를 끝내고 (결과, 까닭). 아니면 None."""
         with self._lock:
             replaced = self._turn[robot] != turn
         if handle.is_cancel_requested:
             handle.canceled()
-            return Dock.Result(success=False)
+            return Dock.Result(success=False), "canceled"
         if replaced:  # 새 목표가 오면 이전 목표는 실패로 끝난다(FakePode와 같다)
             handle.abort()
-            return Dock.Result(success=False)
+            return Dock.Result(success=False), "replaced"
         if watch.stalled(self._now(), time.monotonic()):
             self.get_logger().warn(f"{robot}: Gazebo time stopped, dock fails")
             handle.abort()
-            return Dock.Result(success=False)
+            return Dock.Result(success=False), "gazebo time stopped"
         return None
 
     def _park(self, robot: str, handle, turn: int, plan):
@@ -218,13 +218,11 @@ class SimStandIn(Node):
                 stopped = self._stopped(robot, turn, handle, watch)
                 if stopped is not None:  # 끊긴 도킹도 그때까지의 틈을 남긴다
                     with self._lock:
-                        pose, replaced = self._pose.get(robot), self._turn[robot] != turn
-                    cut = ("canceled" if handle.is_cancel_requested else
-                           "replaced" if replaced else "gazebo time stopped")
+                        pose = self._pose.get(robot)
                     if pose is not None:
                         self._park_record(robot, handle.request.dock_id, False,
-                                          dock_outcome(pose, plan.end), gaps, cut)
-                    return stopped
+                                          dock_outcome(pose, plan.end), gaps, stopped[1])
+                    return stopped[0]
                 with self._lock:
                     pose, seen = self._pose.get(robot), self._pose_at.get(robot)
                 if pose is None:
