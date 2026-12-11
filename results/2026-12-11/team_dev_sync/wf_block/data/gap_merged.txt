@@ -1,0 +1,16 @@
+radius 0.08 Q2 (1.66, 0.15) docks {'W': (1.887, 0.495), 'W_F': (1.83, 0.465)}
+E-1 robot@W(1.887,0.495) obstacle=False: path 2 pts, min y 0.15
+E-1 robot@W(1.887,0.495) obstacle=True: path 5 pts, min y 0.15
+E-1 robot@W_F(1.830,0.465) obstacle=False: path 2 pts, min y 0.15
+E-1 robot@W_F(1.830,0.465) obstacle=True: NO PATH
+E-1 obstacle only: path
+E-2 robot@W(1.887,0.495) obstacle=False: path 2 pts, min y 0.15
+E-2 robot@W(1.887,0.495) obstacle=True: path 5 pts, min y 0.15
+E-2 robot@W_F(1.830,0.465) obstacle=False: path 2 pts, min y 0.15
+E-2 robot@W_F(1.830,0.465) obstacle=True: NO PATH
+E-2 obstacle only: path
+E-3 robot@W(1.887,0.495) obstacle=False: path 2 pts, min y 0.15
+E-3 robot@W(1.887,0.495) obstacle=True: path 7 pts, min y 0.15
+E-3 robot@W_F(1.830,0.465) obstacle=False: path 2 pts, min y 0.15
+E-3 robot@W_F(1.830,0.465) obstacle=True: NO PATH
+E-3 obstacle only: path
