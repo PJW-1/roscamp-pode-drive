@@ -1075,3 +1075,20 @@ def test_the_lidar_evidence_keeps_the_last_vision_position():
     assert len(lidar) >= 2
     assert all(f["person"] == "(0.35,1.95)" for f in lidar), lidar
     assert lidar[-1]["estimate"] != "(0.35,1.95)"  # 코스트맵 추정은 따로 남긴다
+
+
+def test_the_lidar_evidence_uses_the_person_seen_when_a_cart_hold_turned_into_a_person_wait():
+    # 카트로 선 뒤 넓힌 폭 안에서 사람을 보아 사람 기다림으로 올렸으면, 비전이 끊긴 뒤 PERSON_LIDAR의 person은
+    # 그 사람 자리다(카트 자리가 아님, Codex 12-11 22:16)
+    fsm = make(wait_s=10.0)
+    [goal] = of(go(fsm, mode=MODE_NAV_GOAL), SendNavGoal)
+    fsm.nav_plan(0.9, CURVE)
+    cart, man = Seen("cart", 0.60, 1.82), Seen("person", 0.50, 1.95)
+    fsm.see(1.0, [cart])
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, clear)) == ["CancelNavGoal"]
+    assert fsm.nav_goal_result(goal.seq, "canceled", 1.05, POSE) == []
+    run(fsm, 1.1, 1.5, [cart, man])
+    fsm.see(1.55, [], lost=True)
+    run(fsm, 1.6, 2.8, ..., obstacle=lidar_at(0.60, 1.82, r=0.06))
+    lidar = [fields(line) for line in fsm.take_person_logs() if line.startswith("PERSON_LIDAR ")]
+    assert lidar and all(f["person"] == "(0.50,1.95)" for f in lidar), lidar

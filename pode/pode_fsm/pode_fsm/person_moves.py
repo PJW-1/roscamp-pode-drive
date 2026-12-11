@@ -33,6 +33,14 @@ PLAN = "plan"  # 우회 길을 물었다
 DETOUR = "detour"  # 우회 길을 달린다
 
 
+def _first_person(ways) -> Point | None:
+    """길 위 물체 [(along, Seen)] 가운데 처음 만나는 사람의 자리(없으면 None)."""
+    for _, d in ways:
+        if d.kind == PERSON:
+            return (d.x, d.y)
+    return None
+
+
 @dataclass(frozen=True)
 class PlanPath:
     seq: int
@@ -65,7 +73,7 @@ class Hold:
     straight: Polyline | None = None  # resume_straight: 선 때 자리 → 선 때 다리 목표(nav_goal만)
     saw_person: bool = False  # 이 서기 동안 비전이 길 위 사람을 보았다
     lidar_said: tuple[float, str] | None = None  # 마지막 PERSON_LIDAR (시각, 결과)
-    vision_at: Point | None = None  # 비전이 마지막으로 본 물체 자리(라이다 추정으로 덮지 않음)
+    vision_at: Point | None = None  # 비전이 마지막으로 본 사람 자리(카트 · 라이다 추정으로 덮지 않음)
 
 
 class PersonMoves:
@@ -280,8 +288,9 @@ class PersonMoves:
         if ways:
             first = ways[0][1]
             h.point, h.seen_at = (first.x, first.y), now
-            if fresh:
-                h.vision_at = h.point
+            seen = _first_person(ways) if fresh else None
+            if seen is not None:
+                h.vision_at = seen
             if fresh and first.kind == PERSON:
                 h.saw_person = True
                 self._note_leaving(h, now, line.project(h.point)[1])
@@ -295,6 +304,8 @@ class PersonMoves:
             if any(d.kind == PERSON for _, d in wide):
                 h.kind = PERSON
                 h.saw_person = h.saw_person or fresh
+                if fresh:
+                    h.vision_at = _first_person(wide)
                 h.next_try = max(h.next_try, h.since + self.pp.wait_s)
         return ways
 
@@ -353,7 +364,7 @@ class PersonMoves:
         self._hold = Hold(kind, now, (first.x, first.y), Polyline(line.rest(here_s)),
                           seen_at=now, next_try=now + wait, stop_at=now, corridor=corridor,
                           saw_person=kind == PERSON and self._vision_fresh(now),
-                          vision_at=(first.x, first.y) if self._vision_fresh(now) else None)
+                          vision_at=_first_person(ways) if self._vision_fresh(now) else None)
         self._stopped_since = None
         if isinstance(g, Move) and g.blocked_since is None:
             g.blocked_since = now  # 라이다 막힘과 같은 시간 한도(block_timeout_s)
@@ -472,8 +483,9 @@ class PersonMoves:
             first = ways[0][1]
             h.point, h.seen_at = (first.x, first.y), now
             fresh = self._vision_fresh(now)
-            if fresh:
-                h.vision_at = h.point
+            seen = _first_person(ways) if fresh else None
+            if seen is not None:
+                h.vision_at = seen
             if first.kind == PERSON:
                 h.kind = PERSON
                 h.saw_person = h.saw_person or fresh
