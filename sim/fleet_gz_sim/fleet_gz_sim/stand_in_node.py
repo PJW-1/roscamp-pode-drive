@@ -1,5 +1,7 @@
 """Gazebo 3대 시뮬 전용 노드 둘. 실물에서는 쓰지 않는다.
 sim_stand_in: 로봇마다 실제 위치 중계(/sim/truth/{pode}), 시뮬 배터리(/{pode}/sim/battery), 선택적으로 도크 대역과 peer_obstacles 노드를 둔다.
+  도크 대역은 주차 칸 마커 도킹 동안에만 /{pode}/cmd_vel을 낸다.
+  그동안 pode_fsm의 dock은 dock_fsm으로 비켜 있고 Nav2 goal은 없다.
 wait_ready: 모든 로봇의 /{pode}/state가 IDLE로 1 s 이어지면 0으로 끝난다(ready.py). timeout_s(벽시계) 안에 안 되면 1.
 """
 from __future__ import annotations
@@ -21,6 +23,7 @@ from fake_robots.common import (
 from fleet_core.common.contract import to_ros_qos
 from fleet_interfaces.action import Dock
 from fleet_interfaces.msg import RobotState
+from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
@@ -31,10 +34,14 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import BatteryState
 
 from fleet_gz_sim.dock_stand_in import (
+    PARK_LIMIT_S,
     ClockWatch,
     dock_done,
     dock_outcome,
     dock_phase,
+    park_feedback,
+    park_plan,
+    park_step,
     require_dock_stub_allowed,
     stub_may_answer,
 )
@@ -78,6 +85,7 @@ class SimStandIn(Node):
         self._batteries: dict[str, tuple[Battery, object]] = {}  # 로봇: (모형, 발행자)
         self._battery_at: dict[str, tuple[float, float]] = {}  # 지난 배터리 계산 때 자리
         self._turn: dict[str, int] = {}  # 로봇마다 마지막으로 받은 도크 목표 번호
+        self._cmd: dict[str, object] = {}  # 로봇마다 바퀴 명령 발행자(주차 칸 도킹 동안만 낸다)
         qos = to_ros_qos(contract.qos("robot_state"))
         group = ReentrantCallbackGroup()
         self.dock_servers = []
@@ -92,6 +100,7 @@ class SimStandIn(Node):
                     BatteryState, BATTERY_TOPIC.format(robot=robot), qos_profile_sensor_data))
             if not stub:
                 continue
+            self._cmd[robot] = self.create_publisher(Twist, f"/{robot}/cmd_vel", 10)
             self.dock_servers.append(ActionServer(
                 self, Dock, contract.name("dock", pode=robot),
                 execute_callback=lambda handle, r=robot: self._dock(r, handle),
@@ -151,6 +160,9 @@ class SimStandIn(Node):
             return Dock.Result(success=False)
         station = self._site.stations.get(handle.request.dock_id)
         if station is None:
+            plan = park_plan(self._site, handle.request.dock_id)
+            if plan is not None:
+                return self._park(robot, handle, turn, plan)
             self.get_logger().warn(f"{robot}: dock {handle.request.dock_id!r} is not a station")
             handle.abort()
             return Dock.Result(success=False)
@@ -158,18 +170,9 @@ class SimStandIn(Node):
         start, phase = self._now(), ""
         watch = ClockWatch(CLOCK_STALL_S)
         while rclpy.ok():
-            with self._lock:
-                replaced = self._turn[robot] != turn
-            if handle.is_cancel_requested:
-                handle.canceled()
-                return Dock.Result(success=False)
-            if replaced:  # 새 목표가 오면 이전 목표는 실패로 끝난다(FakePode와 같다)
-                handle.abort()
-                return Dock.Result(success=False)
-            if watch.stalled(self._now(), time.monotonic()):
-                self.get_logger().warn(f"{robot}: Gazebo time stopped, dock fails")
-                handle.abort()
-                return Dock.Result(success=False)
+            stopped = self._stopped(robot, turn, handle, watch)
+            if stopped is not None:
+                return stopped
             elapsed = self._now() - start
             now_phase = dock_phase(elapsed, self._duration)
             if now_phase != phase:
@@ -178,6 +181,58 @@ class SimStandIn(Node):
             if dock_done(elapsed, self._duration):
                 break
             time.sleep(0.02)
+        return self._judge(robot, handle, target)
+
+    def _stopped(self, robot: str, turn: int, handle, watch: ClockWatch):
+        """취소, 새 목표, Gazebo 시각 멈춤이면 목표를 끝내고 결과를 돌려준다. 아니면 None."""
+        with self._lock:
+            replaced = self._turn[robot] != turn
+        if handle.is_cancel_requested:
+            handle.canceled()
+            return Dock.Result(success=False)
+        if replaced:  # 새 목표가 오면 이전 목표는 실패로 끝난다(FakePode와 같다)
+            handle.abort()
+            return Dock.Result(success=False)
+        if watch.stalled(self._now(), time.monotonic()):
+            self.get_logger().warn(f"{robot}: Gazebo time stopped, dock fails")
+            handle.abort()
+            return Dock.Result(success=False)
+        return None
+
+    def _park(self, robot: str, handle, turn: int, plan):
+        """주차 칸 마커 도킹: 실제 위치를 보며 다가가기, 제자리 180° 회전, 후진으로 칸에 세운다."""
+        pub = self._cmd[robot]
+        start, phase, step = self._now(), "", "approach"
+        watch = ClockWatch(CLOCK_STALL_S)
+        try:
+            while rclpy.ok():
+                stopped = self._stopped(robot, turn, handle, watch)
+                if stopped is not None:
+                    return stopped
+                with self._lock:
+                    pose = self._pose.get(robot)
+                if pose is None:
+                    break  # _judge가 실패로 끝낸다
+                step, v, w = park_step(plan, step, pose)
+                now_phase = park_feedback(step)
+                if now_phase != phase:
+                    phase = now_phase
+                    handle.publish_feedback(Dock.Feedback(phase=phase))
+                if step == "done":
+                    break
+                if self._now() - start > PARK_LIMIT_S:
+                    self.get_logger().warn(f"{robot}: parking not done in {PARK_LIMIT_S:.0f} s "
+                                           f"({step}), judging where it stands")
+                    break
+                cmd = Twist()
+                cmd.linear.x, cmd.angular.z = v, w
+                pub.publish(cmd)
+                time.sleep(0.02)
+        finally:
+            pub.publish(Twist())  # 어떻게 끝나든 바퀴를 세운다
+        return self._judge(robot, handle, plan.end)
+
+    def _judge(self, robot: str, handle, target):
         with self._lock:
             pose = self._pose.get(robot)
         if pose is None:
