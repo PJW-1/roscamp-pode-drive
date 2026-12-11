@@ -68,6 +68,76 @@
 - 같은 다시 판의 MERGED-ONLY 1건 `fake_robots::test.test_world_local_yield::test_with_the_real_fleet_the_steps_become_local_yield_events_in_order`는 `57248909`(시험 장면을 express_both_ends d2 씨드 39로 옮김, 동기화 브랜치에 병합)로 고쳐졌으므로 목록에 넣지 않는다. release 트리에서 실패하면 다른 실패로 다시 돈다.
 - 첫 G2의 BASE-ALSO `pode_fsm test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`도 다시 판에서 통과했으므로 넣지 않는다.
 
+### 0.7 동기화 없는 release로 바꿈 (12-12 05시, H4 3판 불합격 뒤, 판 전)
+
+**까닭:** 팀 dev 동기화의 H4 3판이 병합 조건을 채우지 못했다. 그래서 개인 main에 동기화를 넣지 않는다. release 트리는 `origin/main a3b81e005` + `feat/demo-nav-1214`(끝 SHA 미정, 미리 보기 `26e9a31ea`) + `feat/fw-corner-arc-1214 95590d6e8` + `1284ed4ed` + `feat/demo-profile-1214 b66bc9035`이다. 이 도구 브랜치는 동기화 브랜치 위에 있어 release에 병합하지 않는다. 이 worktree에서 release 빌드를 대상으로 돈다. 0.1 ~ 0.6의 글은 그대로 두고, 맞지 않는 곳은 이 절이 앞선다.
+
+**판 전에 확인한 트리:** `git merge-tree`로 미리 합쳤다(충돌 없음, 커밋하지 않은 임시 객체).
+- A `c4666b927`: main + arc + profile
+- F `1dd4530ec`: main + demo-nav `26e9a31ea` + arc + `1284ed4ed` + profile
+
+아래 "확인함"은 이 두 트리의 진짜 파일로 본 것이다.
+
+**R0 프로필**
+- 바뀐 기준: main의 `fleet_params.yaml`에는 `dock_front` 키가 없다. `fleet_params.sh`는 키가 없으면 파일을 그대로 둔다.
+  - 원본과 값이 다른 키는 `clean_edge_every 0→1`, `clean_edge_corner_radius_m 0→0.12`, `clean_max_laps`(값 1)뿐이어야 한다.
+  - 앞의 둘은 실제로 바뀌어야 한다.
+  - `dock_front`는 원본 · 사본의 어느 줄에도, `load_params` 결과에도 없어야 한다.
+  - 0.2의 `dock_front: false` 조건은 이것으로 바꾼다(`scripts/r0_params_check.py`).
+- 도구 고침: `test_robots.sh`와 `test_fleet.sh`는 `BASE_REV`가 없으면 앞뒤 비교를 `건너뜀`으로 적는다. 0.2 기준으로는 그것만으로 불합격이었다(동기화와 무관한 도구 결함, 이번 확인에서 찾음). `r0_profile.sh`는 이제 `BASE_REV=a3b81e005`를 준다. 이 커밋은 시연 프로필을 넣기 전 main이고, demo-profile README가 비교 기준으로 적은 값이다.
+- 확인함: A와 F 모두 `git clone --shared` 사본에서 `r0_profile.sh`의 R0이 PASS였다.
+  - test_robots · test_fleet: 끝 코드 0, `실패 0`, `건너뜀` 0.
+  - params_check 차이: `{'clean_edge_every': [0, 1], 'clean_edge_corner_radius_m': [0, 0.12], 'clean_max_laps': [0, 1]}`.
+  - 바뀐 줄: 그 세 키만.
+  - `dock_front`: 원본에도 사본에도 없음.
+
+**R2 전체 시험**
+- 트리에 없는 묶음: 시험 폴더가 release 트리에 없으면 `full_tests_rel.sh`가 `<묶음> not in tree`로 적고 돌지 않는다.
+  - `r2_judge.py`가 받는 것은 `NOT_IN_MAIN` 넷(`log_ingest` · `log_recorder` · `design_logdb` · `tools_ci`)이 src에도 정말 없을 때뿐이다. 그 밖의 묶음이나 gtest 패키지가 트리에 없으면 판정 불가다.
+  - 받는 넷은 12-11 main G2(`g2/summary_main.txt`, main `2c2475de`)에서도 `absent`였다. 미리 보기 F에도 없음을 확인했다. F에 있는 것: `design/db`, `pc/service_bridge`, gtest 패키지 넷.
+  - `absent`는 "트리에 있는데 돌지 않음"으로만 쓴다(gtest 패키지 폴더는 있는데 colcon이 모름 등). 계속 판정 불가다.
+- 알려진 실패(0.6을 바꿈): 12-11 G2의 main 쪽(`g2b/compare_b.txt`의 `main 1/1` 열과 `g2/summary_main.txt`)에서 다시 뽑았다. main도 실패한 것은 둘뿐이다.
+  - `service_bridge::<run>::exit code`
+  - `design_db::<run>::exit code`
+  - 둘 다 `psycopg` 없음으로 conftest에서 끝난다(기록 문서 2.2).
+  - 0.6의 나머지 다섯(`log_ingest` 1 · `log_recorder` 3 · `design_logdb` 1)은 그 묶음이 트리에 없어 해당 없다.
+  - psycopg 줄이 있어야만 빼는 규칙은 그대로다.
+- main `2c2475de` → `a3b81e005` 사이의 코드 변경: `fleet_core/tuck.py`, `pode_nav_config`, `fleet_gz_sim` launch, `tools/real_pode`와 그 시험들. 12-11 main G2 뒤라 이 범위의 결과는 이번 판이 처음이다.
+
+**R3 팀 시나리오:** 시나리오 목록은 늘 src에서 읽는다. F에는 `real_*`를 뺀 시나리오가 19개다(동기화 트리는 21개, `dock_front_fail_retry` · `dock_front_orders`가 없음). 도메인은 100 ~ 118이다. 규칙은 그대로다.
+
+**R4 수동 출고: 그대로 돈다(해당 없음 아님).**
+- 근거: `git grep manual_ship origin/main`이 `pc/fleet_core/fleet_core/arm/jobs.py`, `common/commands.py`, `manager.py`, `manager_route.py`, `pc/fleet_manager/fleet_manager/fleet_manager_node.py`, `test_manual_ship.py`에 걸린다.
+- 계약 1.7에 `/fleet/manual_ship` · `/fleet/force_input` · `/fleet/set_lock`이 있다. `ForceInput` · `RobotCommand` · `SetLock` srv, `service_bridge.tools.board_trips_stub`, 사건 `MANUAL_SHIP_DONE` · `SWAP_FAILED` · `SWAP_RETRY`, 가짜 팔 `swap_fail`도 F에 있다.
+- 종합 규칙은 R0 ~ R7 그대로다.
+- 한계: 12-11 G5는 합친 트리에서만 돌았고, main 바탕 트리에서는 돈 적이 없다. `ms_*.yaml` 머리 주석의 "dock_front 켬"은 맞지 않는다(시나리오 키가 아니라 판정과 무관).
+
+**R5 · R6 도크 확인**
+- D1(WORK · OUTBOUND의 `DOCKED`마다 앞 자리 `DOCK_FRONT`)은 해당 없다. 판정에서 빼고 값만 `dock_d1_not_applicable`로 기록한다(`scripts/rel_gz_judge.py`).
+- 근거: `git grep DOCK_FRONT origin/main`과 `git grep dock_front origin/main`이 트리 전체에서 0줄이다. F의 `pc` · `sim` · `interfaces` · `bringup`에서도 0줄이다. 동기화 트리에는 `pc/fleet_core/fleet_core/traffic/zone/drive.py:85`에서 난다.
+- D2(도크 실패 0) · D3(`DOCKED` WORK ≥ 8 · OUTBOUND ≥ 8)은 그대로다. F의 `DOCKED` 사건은 `traffic/zone/results.py:90`(`at {dest}:`)이다.
+
+**0.5 첫째 · 둘째 줄을 바꿈:** main에는 `dock_front`가 없다. 그래서 Gazebo도 실물 프로필도 앞 자리 없이 도크로 들어간다. Gazebo 판의 도킹 흐름은 실물 시연과 같은 "dock_front 없음"이다(도크 대역은 Gazebo `sim_dock_stub`, 실물은 PC `dock_wait`로 서로 다르다).
+
+**R7 청소 칸**
+- 바꾼 것은 없다.
+- 확인함(F):
+  - `cleaner_cell.sh`의 사본 만들기가 진짜 `load_params`로 세 키만 바꾼다.
+  - `gz.launch.py`에 필요한 인자 아홉과 `monitor`가 있다.
+  - `end_after_clean_laps`는 없다. 그래서 `monitor:=false` 판 끝은 0.5대로다.
+  - F에도 있는 것: `CLEAN_EDGE_DONE` · `CLEAN_LAPS_END`(`traffic/zone/cleaning.py`), `FOOTPRINT`(`coverage.py`), `sim_shelves` · `bounds`(`fleet_map.py`), `/<robot>/sim/truth`.
+
+**도구를 어디서 읽나**
+- 이 worktree에서 읽는 것(동기화 브랜치에만 있음): 12-11 `compare.py` · `fix_xml.py` · `manual_ship_driver.py` · `g5_check.py` · `g5/scenarios` · `g4/dock_check.py`, R7 시나리오.
+- 빌드 트리에서 읽는 것: 창 3 `results/2026-12-11/narrow_gap_costmap/scripts`(`common.sh` · `g4/run_g4.sh` · `g4/judge_gz.py` · `h4/run_h4.sh` · `h4/h4_judge.py` · `gz_guard.sh`). 이것은 main `a3b81e005`에 있다(F에서 `DOMAIN=${G4_DOMAIN` · `DOMAIN=${H4_DOMAIN` · `stop_launch()` 각 1줄, `domain_ok` 70 ~ 99).
+
+**느슨해진 기준(이 절로)**
+- R5 · R6의 D1을 뺐다(트리에 그 흐름이 없음).
+- R2에서 위 넷이 트리에 없어도 판정 불가로 보지 않는다(0.2대로면 `absent` = 판정 불가). main에 없는 묶음이라 시험 범위는 12-11 main G2와 같다.
+- R0의 `dock_front: false` 조건을 "키가 없음"으로 바꿨다.
+
+**확인하지 못한 것:** demo-nav 끝 SHA(미리 보기 `26e9a31ea`로만 봤다), main 바탕 트리의 G5 · G3 · 전체 시험 · 빌드, Gazebo 판 전부.
+
 ## 1. 실행 명령
 
 헤드리스(잠금 없음. 12-11 합친 트리 기준 빌드 4분, 전체 시험 1시간 20분 남짓, G3 8분. Git Bash에서):

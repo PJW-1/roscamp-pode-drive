@@ -46,7 +46,8 @@ export ROS_DOMAIN_ID=$DOM ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 echo "test domain $DOM $(date -Is)" >> "$OUT/env.txt"
 run_py() {  # <이름> <cwd> <대상> [잠금] [잠금 2]
   local label=$1 cwd=$2 tgt=$3 lock=${4:-} lock2=${5:-} rc
-  if [ ! -e "$SRC/$cwd/$tgt" ]; then echo "$label absent" >> "$OUT/summary.txt"; return; fi
+  # 폴더가 트리에 없으면 'not in tree'(README 0.7: 동기화 없는 release에는 팀 묶음 넷이 없다. 받을지는 r2_judge.py가 정한다)
+  if [ ! -e "$SRC/$cwd/$tgt" ]; then echo "$label not in tree" >> "$OUT/summary.txt"; return; fi
   local cmd=(timeout -k 30 5400 nice -n "${TEST_NICE:-10}" python3 -m pytest -q -p no:cacheprovider -o junit_family=xunit2
              "--junitxml=$OUT/$label.xml" "$tgt")
   if [ -n "$lock2" ]; then (cd "$SRC/$cwd" && flock "$lock" flock "$lock2" "${cmd[@]}") > "$OUT/$label.log" 2>&1
@@ -82,12 +83,14 @@ run_py tools_ci tools ci
 if [ -f tools/real_pode/transport_cleaner/test_robots.sh ]; then
   (cd tools/real_pode/transport_cleaner && timeout 1800 nice -n "${TEST_NICE:-10}" bash test_robots.sh) > "$OUT/test_robots.log" 2>&1
   echo "test_robots rc=$? $(tail -2 "$OUT/test_robots.log" | tr '\n' ' ')" >> "$OUT/summary.txt"
-else echo "test_robots absent" >> "$OUT/summary.txt"; fi
+else echo "test_robots not in tree" >> "$OUT/summary.txt"; fi
 # C++ gtest(ament_add_gtest)가 있는 CMake 패키지
 gt=()
 for p in pode_follow_wall pode_timing_shim pode_rl_controller pode_compute_bench; do
-  # 없는 패키지는 'absent'로 적는다(r2_judge.py가 시험 범위가 빠진 것으로 보고 판정 불가로 센다)
-  if grep -qx "$p" "$OUT/packages.txt"; then gt+=("$p"); else echo "gtest_$p absent" >> "$OUT/summary.txt"; fi
+  # 폴더가 없으면 'not in tree', 폴더는 있는데 colcon이 모르면 'absent'(r2_judge.py는 둘 다 판정 불가로 센다)
+  if grep -qx "$p" "$OUT/packages.txt"; then gt+=("$p")
+  elif [ -d "$SRC/pode/$p" ]; then echo "gtest_$p absent" >> "$OUT/summary.txt"
+  else echo "gtest_$p not in tree" >> "$OUT/summary.txt"; fi
 done
 if [ ${#gt[@]} -gt 0 ]; then
   for p in "${gt[@]}"; do rm -rf "build/$p/test_results"; done

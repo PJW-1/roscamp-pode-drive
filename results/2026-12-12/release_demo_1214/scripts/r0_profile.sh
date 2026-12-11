@@ -14,11 +14,14 @@ rm -rf "${OUT:?}"; mkdir -p "$OUT"
 # shellcheck disable=SC1091
 source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh
 export PYTHONDONTWRITEBYTECODE=1
+# 앞뒤 비교 기준: 시연 프로필을 넣기 전 main(demo-profile README). 주지 않으면 두 시험이 앞뒤 비교를 '건너뜀'으로 적어 불합격이 된다
+BASE_REV=${BASE_REV:-a3b81e005}
 fail=0
 : > "$OUT/r0_summary.txt"
+echo "BASE_REV=$BASE_REV" >> "$OUT/r0_summary.txt"
 for t in test_robots test_fleet; do
   if [ -f "$TC/$t.sh" ]; then
-    (cd "$TC" && timeout 1800 nice -n 10 bash "$t.sh") > "$OUT/$t.log" 2>&1; rc=$?
+    (cd "$TC" && BASE_REV=$BASE_REV timeout 1800 nice -n 10 bash "$t.sh") > "$OUT/$t.log" 2>&1; rc=$?
   else
     echo "$t.sh absent" > "$OUT/$t.log"; rc=missing
   fi

@@ -27,6 +27,11 @@ H4_ITEMS = ("contact_0_in_meetings", "meeting_gap_over_0.034", "orders_8_of_8", 
             "wall_shelf_gap_over_0", "whole_run_touch_0", "all_robots_idle", "pode_fsm_deaths_0")
 
 
+# 동기화 없는 release(README 0.7): main fleet_core에는 dock_front도 DOCK_FRONT 사건도 없어 D1(DOCKED마다 앞 자리
+# DOCK_FRONT)은 늘 거짓이다. 해당 없음으로 판정에서 빼고 값만 기록한다. D2 · D3은 그대로
+DOCK_NOT_APPLICABLE = ("D1",)
+
+
 def load(p: Path):
     try:
         return json.loads(p.read_text(encoding="utf-8"))
@@ -40,6 +45,9 @@ def dock_reasons(d: Path, out: dict):
         out["undetermined"] = out["undetermined"] or "dock.json missing or not PASS/FAIL"
         return
     for k, v in (j.get("items") or {}).items():
+        if k.split(" ")[0] in DOCK_NOT_APPLICABLE:
+            out["record"]["dock_d1_not_applicable"] = v
+            continue
         if v is False:
             out["reasons"].append("dock:" + k.split(" ")[0])
     out["record"]["dock"] = j.get("record")
