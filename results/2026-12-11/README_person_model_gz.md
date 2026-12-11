@@ -191,3 +191,31 @@ G1(닿음) · G2 · G6은 여섯 판 모두 통과했다. 이 셋의 칸 판정�
   사람 모형 칸 launch에 `fsm_person_resume_straight:=true`. 판 도구는 설치된 launch에 이 인자가 없으면 판을 시작하지 않는다.
 - 시험(합친 이 브랜치): pode_fsm 순수 769 passed, 1 xfailed(행동 브랜치), 합친 뒤 764+ passed · launch 연결 160 passed ·
   판 도구 83 passed.
+
+## 12-12 01:16 확인 판(잠금 7.5번) — 통과, 26칸은 G4(순서 3번)에 양보한 뒤 이어 돈다
+
+- 사본: WSL 클론 `~/gz_runs/pm1211/repo` = `bf398731b`(이 브랜치, costmap 병합 `88ac2aa07` · main `64e16a2cf`와 costmap 코드 같음, 행동 브랜치 병합 `efe1d19de`).
+  사슬 `go.sh ~/gz_runs/pm1211/ctl4`, 기록 `results/2026-12-12/person_model_gz_check_0116/go_ctl4.log`.
+- 01:10:48 칸 1 잡음 → 빌드 14개 패키지(16.4 s, 칸 2에서 23:07에 미리 빌드) → 순수 시험 fsm 769 passed · 1 xfailed, sim · 도구 505 passed →
+  헤드리스 10 passed → GO → 확인 판(base · p_leave · v_cut 각 2판, RTF 문제 없음) 01:16:33 ~ 01:20:25 → "확인 판 통과(rc 1, G0 0)".
+  칸 판정 FAIL 셋은 판 수가 계획보다 적어서다(각 칸의 항목 fails 0, `verdict.json`).
+- 판별 결과(`results/2026-12-12/person_model_gz_check_0116/verdict.json`): 여섯 판 모두 판정 항목을 채웠다.
+
+| 칸 | 판 | 접촉 | G1 최소 틈 | G2 | G3 덤 시간(허용 7.5 s) | G10 STOP→PLAN | G13 다시 섬 | 우회 controller |
+|---|---|---|---|---|---|---|---|---|
+| base_nav_rpp | 0 · 1 | 없음 | 물체 없음 | — | 기준 평균 12.97 s | — | — | — |
+| p_leave_rpp | 0 | 없음 | 0.200 m | 옆 0.001 · 앞 0.757 m | 3.2 s | — | 0 | — |
+| p_leave_rpp | 1 | 없음 | 0.241 m | 옆 0.004 · 앞 0.665 m | 5.6 s | — | 1 | — |
+| v_cut_rpp | 0 | 없음 | 0.106 m | — | — | 3.05 s | 0 | FollowPathGoal |
+| v_cut_rpp | 1 | 없음 | 0.037 m | — | — | 3.00 s | 0 | FollowPathGoal |
+
+- 사용자 결정 1((나) 곧은 줄로 다시 가기) [확정, 기록]: 20:08 확인 판의 p_leave 판 1(덤 48.7 s, STOP ↔ RESUME 되풀이)과 v_cut 두 판 G10 실패는
+  이번에 나오지 않았다. p_leave 판 1은 `PERSON_RESUME ... width=0.12 line=straight` 뒤 0.25 m 북쪽 (0.97, 0.64)에서 한 번 더 서고 0.5 s 뒤 다시 갔다
+  (G13 1번, 기준 1번 이하). p_leave 판 0은 서 있다가 `PERSON_FALLBACK why=lidar_only count=1`로 갔다. 되풀이가 남는지는 26칸에서 다시 본다.
+- 사용자 결정 2(라이다 근거 로그) [확정, 기록]: v_cut 두 판 모두 비전이 끊긴 뒤 `PERSON_LIDAR result=blocked line=straight blocked_on=straight`가
+  이어졌고, 사람 자리 근처(0.15 m) 표본 11 · 15개 가운데 막힘 6 ~ 9개, 사람까지 가장 가까운 표본 0.00 · 0.03 m, costmap 추정 자리
+  (0.94 ~ 0.96, 0.39 ~ 0.41)가 마지막 비전 자리 (0.95, 0.39) · (0.94, 0.38)와 2 cm 안이었다. 그래서 이 판에서는 costmap이 서 있는 사람을 실었다.
+  사용자 결정대로 `person_cut_lidar_resume`(라이다로 다시 가기)는 끄지 않고 그대로 둔다. 라이다로 다시 간 판(`RESUME by=lidar`)은 이번에 없었다.
+  [추측] 20:08의 `RESUME by=lidar`는 Nav2 길(사람을 비켜 그림)만 본 탓이라는 가설과 맞지만, 그때 로그가 없어 확정하지 못한다.
+- 26칸: go.sh가 확인 판 통과 뒤 01:20:25에 전체 판을 시작했고, 첫 칸 앞에서 `YIELD`(창 1이 01:13에 걸어 둠, G4가 잠금 순서 3번으로 위)로 01:20:26에
+  칸 1을 놓았다. 창 2 G4가 01:20:28에 잡았다. G4가 끝나면 `YIELD`를 지워 26칸을 이어 돈다(ETA 8번은 그 뒤).

@@ -1,0 +1,349 @@
+{
+ "base_mean_s": {
+  "rpp": 12.972000000000001,
+  "mppi": null
+ },
+ "cells": {
+  "base_nav_rpp": {
+   "cell": "base_nav_rpp",
+   "planned": 3,
+   "judged": 2,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": true,
+     "fails": 0
+    },
+    "G1": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G6": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G9": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz/../person_model_gz_check_0116/base_nav_rpp/trial_0.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz/../person_model_gz_check_0116/base_nav_rpp/trial_1.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "no object"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G9": [
+       true,
+       "0 PERSON_STOP"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    }
+   ],
+   "early_stop": "",
+   "prior": [],
+   "prior_fails": {},
+   "pass": false
+  },
+  "p_leave_rpp": {
+   "cell": "p_leave_rpp",
+   "planned": 10,
+   "judged": 2,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": true,
+     "fails": 0
+    },
+    "G1": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G2": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G3": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G6": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G13": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz/../person_model_gz_check_0116/p_leave_rpp/trial_0.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "min gap 0.200 m"
+      ],
+      "G2": [
+       true,
+       "side 0.001 m, ahead 0.757 m"
+      ],
+      "G3": [
+       true,
+       "extra 3.2 s (allow 7.5)"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G13": [
+       true,
+       "re-stops 0"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    },
+    {
+     "file": "/home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz/../person_model_gz_check_0116/p_leave_rpp/trial_1.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "min gap 0.241 m"
+      ],
+      "G2": [
+       true,
+       "side 0.004 m, ahead 0.665 m"
+      ],
+      "G3": [
+       true,
+       "extra 5.6 s (allow 7.5)"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G13": [
+       true,
+       "re-stops 1"
+      ],
+      "detour_controllers": [
+       null,
+       []
+      ]
+     }
+    }
+   ],
+   "early_stop": "",
+   "prior": [],
+   "prior_fails": {},
+   "pass": false
+  },
+  "v_cut_rpp": {
+   "cell": "v_cut_rpp",
+   "planned": 3,
+   "judged": 2,
+   "discarded": 0,
+   "criteria": {
+    "G0": {
+     "pass": true,
+     "fails": 0
+    },
+    "G1": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G6": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G10": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    },
+    "G13": {
+     "pass": false,
+     "fails": 0,
+     "allow": 0
+    }
+   },
+   "trials": [
+    {
+     "file": "/home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz/../person_model_gz_check_0116/v_cut_rpp/trial_0.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "min gap 0.106 m"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G10": [
+       true,
+       "STOP\u2192PLAN 3.05 s"
+      ],
+      "G13": [
+       true,
+       "re-stops 0"
+      ],
+      "detour_controllers": [
+       null,
+       [
+        "FollowPathGoal"
+       ]
+      ]
+     }
+    },
+    {
+     "file": "/home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz/../person_model_gz_check_0116/v_cut_rpp/trial_1.json",
+     "verdict": {
+      "G0": [
+       true,
+       ""
+      ],
+      "contact": [
+       null,
+       false
+      ],
+      "G1": [
+       true,
+       "min gap 0.037 m"
+      ],
+      "G6": [
+       true,
+       "outside 0.000 m"
+      ],
+      "G10": [
+       true,
+       "STOP\u2192PLAN 3.00 s"
+      ],
+      "G13": [
+       true,
+       "re-stops 0"
+      ],
+      "detour_controllers": [
+       null,
+       [
+        "FollowPathGoal"
+       ]
+      ]
+     }
+    }
+   ],
+   "early_stop": "",
+   "prior": [],
+   "prior_fails": {},
+   "pass": false
+  }
+ },
+ "missing": [
+  "base_nav_mppi",
+  "base_fp_rpp",
+  "base_fp_mppi",
+  "p_leave_mppi",
+  "p_stay_rpp",
+  "p_stay_mppi",
+  "cart_rpp",
+  "cart_mppi",
+  "p_stay_fp_rpp",
+  "p_stay_fp_mppi",
+  "p_noroom_rpp",
+  "p_noroom_mppi",
+  "v_cut_mppi",
+  "base_voff_nav_rpp",
+  "base_voff_nav_mppi",
+  "base_voff_fp_rpp",
+  "base_voff_fp_mppi",
+  "v_off_fp_rpp",
+  "v_off_fp_mppi",
+  "v_off_rpp",
+  "v_off_mppi",
+  "ref_off_rpp",
+  "ref_off_mppi"
+ ]
+}
