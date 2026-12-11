@@ -575,6 +575,12 @@ for pf in hbad1 hbad2; do
   env -u HOSTS PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/h.conf" PROFILE="$root/$pf.prof" IDLE_POLL=0.2 bash "$target" start t58 > "$root/out" 2>&1; rc=$?
   check "프로필($pf)이 깨지면 start는 아무 로봇도 켜지 않는다(rc $rc)" "$([ $rc != 0 ] && none_started && echo 0 || echo 1)"
 done
+# 59. 설정 파일의 줄 끝 주석에 읽기 전용 셸 변수 이름이 "NAME=" 꼴로 있어도(BASHOPTS · UID) stop은 세 대에 닿는다
+printf 'HOSTS="%s"   # BASHOPTS=x UID=0\n' "$ALL" > "$root/ro.conf"
+setup
+env -u HOSTS PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/ro.conf" bash "$target" stop > "$root/out" 2>&1; rc=$?
+check "설정 파일 주석의 읽기 전용 이름(BASHOPTS=)에도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" \
+  "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
 # 51. 앞뒤 비교: 새 키를 주지 않으면 로봇에 보내는 원격 명령이 BASE_REV의 robots.sh와 같다(시각 T0만 지움)
 BASE_REV=${BASE_REV:-}   # 앞뒤 비교는 줄 때만(예: BASE_REV=a3b81e005, 시연 프로필을 넣기 전 main)
