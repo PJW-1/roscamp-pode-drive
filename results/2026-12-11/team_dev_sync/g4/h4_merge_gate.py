@@ -38,29 +38,37 @@ def gate(r: Path) -> dict:
             out["why"].append(f"run {i}: not run or not judged")
             und = True
             continue
-        if not isinstance(j, dict) or not isinstance(j.get("reasons"), list) or "undetermined" not in j:
-            out["runs"].append({"run": i, "undetermined": "g4_run.json without reasons/undetermined"})
-            out["why"].append(f"run {i}: judgement has no reasons/undetermined fields")
+        reasons = j.get("reasons") if isinstance(j, dict) else None
+        if not isinstance(reasons, list) or not all(isinstance(k, str) for k in reasons):
+            out["runs"].append({"run": i, "undetermined": "g4_run.json without a list of reasons"})
+            out["why"].append(f"run {i}: judgement has no list of reasons")
             und = True
             continue
-        reasons = j["reasons"]
         bad = [k for k in reasons if not is_time(k)]
+        undet = j.get("undetermined")
         out["runs"].append({"run": i, "undetermined": j.get("undetermined"), "functional_failures": bad,
                             "time_failures": [k for k in reasons if is_time(k)]})
-        if j.get("undetermined"):
-            out["why"].append(f"run {i}: undetermined ({j['undetermined']})")
-            und = True
-        if bad:
+        if bad:  # 확인된 실패는 판정 불가보다 앞선다
             out["why"].append(f"run {i}: " + ", ".join(bad))
             failed = True
+        if "undetermined" not in j:
+            out["why"].append(f"run {i}: judgement has no undetermined field")
+            und = True
+        elif not (undet is None or (isinstance(undet, str) and undet)):
+            out["why"].append(f"run {i}: undetermined field is neither null nor a reason: {undet!r}")
+            und = True
+        elif undet:
+            out["why"].append(f"run {i}: undetermined ({undet})")
+            und = True
     try:
         lines = (r / "h4_judge_all.jsonl").read_text(encoding="utf-8").splitlines()
         tot = [json.loads(x) for x in lines if x.strip()][-1]
     except (OSError, ValueError, IndexError):
         tot = None
     out["three_runs"] = tot
-    if not tot or tot.get("runs") != 3 or not tot.get("items"):
-        out["why"].append("three-run judge missing or not three runs")
+    if not isinstance(tot, dict) or tot.get("summary") is not True or tot.get("runs") != 3 \
+            or not isinstance(tot.get("items"), dict) or not tot["items"]:
+        out["why"].append("three-run judge missing, not a summary line, or not three runs")
         und = True
     else:
         missing = [k for k in REQUIRED_ITEMS if k not in tot["items"]]
