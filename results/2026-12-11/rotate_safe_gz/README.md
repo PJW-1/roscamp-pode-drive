@@ -17,3 +17,47 @@
 **Gazebo 판(cartq · cartw · cartn 각 5판, 잠금 순서 6번)은 돌지 않았다.** 집 PC Gazebo 잠금 순서(사용자 12-11)는 "좁은 틈 costmap이 main에 들어가기 전에는 Gazebo 판을 시작하지 않는다"이다. 창 3의 좁은 틈 costmap 회귀(잠금 1번)가 12-11 03:37에 H4 셋째 판의 판 전 항목 "pode_fsm 죽음 0"으로 불합격 처리되어(실행기가 판을 끝낼 때 보낸 SIGINT로 끝 코드 −2가 남은 것으로 보이나 판 전 기준대로 불합격) main에 병합되지 않았다. 그래서 이 판은 사용자 결정 전까지 돌지 않는다.
 
 돌릴 때: costmap이 main에 들어가면 그 main을 이 브랜치에 merge하고 push한 뒤, WSL에서 이 작업 트리 루트로 가서(`cd /mnt/c/Users/pjw/ros2camp/wt/rotsafe-1210`) `bash results/2026-12-11/rotate_safe_gz/run_round3.sh <merge 뒤 커밋>`. 스크립트 자체는 이 작업 트리에 있고, 빌드할 커밋은 `/mnt/c/Users/pjw/ros2camp/pode-drive`(WSL git이 읽을 수 있는 본 저장소)에서 찾으므로 Windows worktree 문제는 없다.
+
+## 3회차 판 결과(12-11 22:16 ~ 22:48, 칸 1, 도메인 74) — 같은 실패 두 번으로 멈춤
+
+- 빌드: `8ea8c7d27`(costmap 병합 `665af22bb` 위, 좁은 틈 costmap `feat/narrow-gap-costmap-2026-12-11` 0daa81e52 = main `64e16a2cf`와 코드 같음).
+  미리 빌드 `~/gg_build/rs1210/new1211`(칸 2, 21:01 ~ 21:06, 22개 패키지). 판 스크립트 `run_round3.sh 8ea8c7d27`, 22:16:02 시작.
+- 돈 판: `cartq_new_1`(22:16:06 ~ 22:32), `cartq_new_2`(22:32:13 ~ 22:48:51). RTF 0.9988 · 0.9998, 무효 0. cartw · cartn은 돌지 않았다.
+- 멈춘 까닭: `cartq_new`가 같은 항목(R3 · R4) 두 판 실패로 칸 규칙대로 일찍 멈췄다(`runs3/STOP_cartq_new`). 이어 큐 전체도 멈췄다
+  (`runs3/STOP_ALL`). 판 전 기준(`criteria_round3.md` 67행)은 "칸 하나가 막혀도 큐는 다음 칸을 돈다"이지만, 사용자 규칙(12-11 19시 ·
+  22:00 "같은 실패가 두 번 나면 그 일은 멈추고 보고")을 앞세웠다. cartw · cartn은 카트 자리만 다르고 청소 출발 자리는 같아
+  (`scripts/scenes.py` 149 · 153 · 158행) 같은 맴돎을 되풀이할 것으로 보았다 [추측]. 판은 끊지 않았다(2판째가 끝난 뒤 큐가 멈춤).
+
+| 판 | 판정 | 끝난 까닭 | R1 최소 틈 | BLOCKED(카트 앞 · 거짓) | 덮은 비율(참) | `why=swept` | `fix_n_max` | `memory_skip` |
+|---|---|---|---|---|---|---|---|---|
+| `cartq_new_1` | 불합격(R3 · R4) | `limit`(900 s) | 51.2 mm | 196(3 · 193) | 0.778 | 196 | 5 | 0 |
+| `cartq_new_2` | 불합격(R3 · R4) | `limit`(900 s) | 50.0 mm | 99(3 · 96) | 0.718 | 50 | 6 | 1 |
+
+- 두 판 합계(`runs3/judge_cartq_new.txt` summary): `ROTATE_GUARD` blocked 271 · swept 514 · fix_n 730 · shift 25 · path 31 · done 43 ·
+  no_spot 257 · memory_skip 1 · no_plan 47. 멈춘 까닭(`why=`): 1판 swept 196 · max_fixes 2 · no_spot 1, 2판 swept 50 · max_fixes 7 · go_blocked 1.
+  닿음 0(R1 합격), 끼임 0(R5 합격), 카트 앞 BLOCKED 있음(R2 합격).
+- [확정, 기록] 무엇이 일어났나: 청소 로봇 pode3가 한 바퀴 출발 다리 `clean_start`의 출발 자리(R4 = nav_start)에서 맴돌았다.
+  1판은 (1.229, 0.268) 한 자리에서 `ROTATE_GUARD` 줄 776개, 2판은 (1.228, 0.245 ~ 0.253)에서 같은 꼴(`runs3/cartq_new_*/rotate_guard_lines.txt`).
+  한 차례의 꼴: `kind=blocked site=R4 leg=clean_start ... to=disc hit=(1.213,0.376)` → `kind=swept ... was=blocked` → `fix_n n=1` →
+  `kind=swept ... hit=none was=no_spot` → `kind=no_spot why=swept` → `fix_n n=2` · `n=3` → 서서 BLOCKED → 관제가 같은 다리를 다시
+  보냄 → 같은 꼴(약 4.2 s마다, 1판은 22:16 ~ 22:32 내내). 한 바퀴를 마치지 못해 900 s 상한으로 끝났다(R4). 이 BLOCKED는 카트 앞이
+  아니라 R3 거짓 BLOCKED로 셌다.
+- [확정, 코드 · 셈] 왜 막혔나: nav_start(R4)는 Nav2가 어느 쪽으로 돌릴지 모르므로 쓸기 검사가 한 바퀴 전체(`rect_disc`)를 본다
+  (`pode/pode_fsm/pode_fsm/rotate_guard.py` 131 ~ 141행). 몸 직사각형 0.12 × 0.112 m, 가운데 x −0.018(params 69 ~ 71행)에서 회전 중심부터
+  가장 먼 모서리까지 √(0.078² + 0.056²) ≈ 0.096 m, 여유 0.03 m(params 66행)를 더하면 0.126 m다. 막은 칸 (1.213, 0.376)은 중심에서
+  0.109 m라 이 안에 든다. 같은 셈으로 모서리와 그 칸 사이는 약 1.3 cm다(칸 크기 · 위치 추정 오차는 빼지 않음).
+- [추측] 옮겨 갈 자리도 쓸기 검사 때문에 없었다(`no_spot why=swept`: 쓸기 검사를 빼면 자리가 있었다는 뜻, 판 전 기준 2.1절 5).
+  자리를 찾는 범위 안에서 한 바퀴 전체를 3 cm 여유로 돌 수 있는 자리가 없었던 것으로 본다.
+- [확정, 기록] 관제는 같은 다리를 계속 다시 보냈다(1판 거짓 BLOCKED 193번). 옮기기 기억(`why=loop`)은 경로를 보낸 옮기기만 방문으로
+  세므로(판 전 기준 2.1절 6) 경로 없이 선 이 맴돎은 막지 못했다.
+- 2.1절 7의 셈(기록만): 다리별 옮기기 수 최대 5 · 6(`fix_n`은 서서 다시 보기를 포함한 모든 옮기기 차례를 센다, `rotate_guard.py` 310행).
+  6이 상한 3보다 큰 까닭(상한을 넘은 차례도 한 줄씩 남는 것으로 보임)은 확인하지 않았다 [추측].
+- 2회차와 다른 점: 2회차 `cartq_new`는 5판 모두 `laps_end`로 끝났고 불합격은 닿음 1판(−1.6 mm)이었다. 이번에는 닿음이 없어졌지만
+  (최소 틈 50 mm 이상) 출발 자리에서 돌지 못해 한 바퀴를 못 돈다.
+
+### 사용자 결정 거리(이 판으로 생긴 것)
+
+1. 출발 자리(R4, 돌 방향 모름)의 쓸기 검사를 어떻게 할지: (가) 그대로(이 자리에서 못 돎) (나) 한 바퀴 전체 대신 다음 다리 방향까지
+   짧은 쪽 회전만 보기 (다) 여유 0.03 m를 R4에서만 줄이기(느슨해짐) (라) R4는 쓸기 검사를 빼기(느슨해짐).
+2. 관제가 같은 청소 다리를 끝없이 다시 보내는 것: 같은 다리에서 `why=swept` BLOCKED가 몇 번 이어지면 그 다리를 건너뛸지.
+3. 3회차를 다시 돌지(1 · 2를 정한 뒤 cartq · cartw · cartn 각 5판, 잠금 순서는 사용자가 정함).

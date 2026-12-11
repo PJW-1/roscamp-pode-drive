@@ -1,0 +1,1 @@
+user rule 12-11 19:00/22:00: same failure twice in rotate-safe round 3 (cartq_new: early stop: {"early_stop": {"cartq_new": ["R3_false_blocked_0", "R4_done"]}}); stop the job and report

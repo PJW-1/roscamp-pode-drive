@@ -1,0 +1,10 @@
+[cartq_new_1] start 2026-12-11T22:16:06+09:00 code=8ea8c7d277df5510fd5fbc03e9b8e048de4aac83 kind=rs cell=new scenario=/mnt/c/Users/pjw/ros2camp/wt/rotsafe-1210/results/2026-12-10/rotate_safe_gz/scripts/v7_cleaner_alone.yaml domain=74 build=/home/pjw/gg_build/rs1210/new1211/src/install params_src=/home/pjw/gg_build/rs1210/new1211/src/build/fleet_core/fleet_core/data/fleet_params.yaml gz_partition=rs1210_d74_262261
+launch: layout:=v7 monitor:=false sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true cleaner_follow_wall:=true fsm_set:=rotate_guard=true ahead_all_legs=true rotate_guard_swept=true rotate_guard_fix_memory=true cleaner_ahead_stop:=true cleaner_ahead_footprint:=true
+clean_edge_every: 0           # 이 바퀴 수마다 줄을 다 쓴 뒤 벽을 따라 가장자리 한 바퀴를 돈다(FollowWall, 계획 6-1). 0이면 돌지 않는다(기본, 실물 줄자 확인 전)
+clean_max_laps: 1             # 이만큼 바퀴를 마치면 집에 서서 다음 바퀴를 시작하지 않는다(CLEAN_LAPS_END). 0이면 끝없이 돈다. 관제를 띄운 동안 세고, 다시 띄우거나 reinstate면 처음부터 센다
+clean_box_skip: true          # 규칙 1(상자): true면 줄에서 BLOCKED(운반 로봇 탓 아님)로 clean_blocked_s 서면 우회 · 다시 시도 없이 남은 부분을 못 닦음(CLEAN_LINE_UNCLEANED)으로 적고 다음 줄로 간다. 상자 몸 틈 안이면 똑바로 물러나고(CLEAN_BOX_BACKUP), 이 바퀴에 줄 · 비킬 점 · 집으로 가는 길은 상자 몸 틈 밖으로 짠다(집 길은 대안이 없으면 지금처럼). false면 지금과 같다
+clean_box_clear_m: 0.076       # 상자 몸 틈(몸 반폭 + 여유): 보고된 장애물 점에서 로봇 중심까지 이 거리 안이면 물러나고, 길은 이 밖으로 짠다
+clean_keep_line: false         # 규칙 2(좁은 곳): true면 비킬 자리가 없거나 비킨 뒤에도 만날 때 집으로 가지 않는다. 지금 줄이 운반 로봇에서 멀어지며 그 길 밖에서 끝나고 집으로 피하는 다리와 같은 겹침 검사를 통과하면 그 줄을 이어 가고(CLEAN_KEEP_LINE), 아니면 그 운반 로봇 길에서 청소 로봇에 가까이 오기 전 구간의 지점을 쥐어 구역 예약으로 그 앞에 세우고 선다(CLEAN_HOLD). 쥘 지점이 없으면 지금처럼 집으로 간다. false면 지금과 같다
+clean_deadlock_s: 20.0         # 규칙 2 교착 감시: 만난 채(지점을 쥔 채 포함) 청소 로봇과 운반 로봇이 둘 다 이만큼 서 있으면 CLEAN_DEADLOCK을 내고 집으로 간다. 지점을 쥔 채 이만큼 지나도 그 길에서 못 벗어나면 집으로 간다
+params changed for this cell: fleet: clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true; launch: fsm_set:=rotate_guard=true ahead_all_legs=true rotate_guard_swept=true rotate_guard_fix_memory=true cleaner_ahead_stop:=true cleaner_ahead_footprint:=true
+[cartq_new_1] end after 917s 2026-12-11T22:31:23+09:00

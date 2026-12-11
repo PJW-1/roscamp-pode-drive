@@ -1,0 +1,18 @@
+2026-12-11T22:16:00+09:00 cell cartq_new x5 start (BUILD_DIR=/home/pjw/gg_build/rs1210/new1211/src/install FLEET_PARAM_OVERRIDES=clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true GZ_LAUNCH_EXTRA=cleaner_ahead_stop:=true cleaner_ahead_footprint:=true PODE_FSM_OVERRIDES=rotate_guard=true ahead_all_legs=true rotate_guard_swept=true rotate_guard_fix_memory=true) placed=first_model
+== rs start 2026-12-11T22:16:02+09:00 code 8ea8c7d277df5510fd5fbc03e9b8e048de4aac83 build /home/pjw/gg_build/rs1210/new1211/src/install params /home/pjw/gg_build/rs1210/new1211/src/build/fleet_core/fleet_core/data/fleet_params.yaml domain 74 partition rs1210_d74_262261
+[rs] heavy lock taken 22:16:02
+[rs] gz.lock taken 22:16:02
+== rs cartq_new start 2026-12-11T22:16:02+09:00 overrides: fleet: clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true; launch: fsm_set:=rotate_guard=true ahead_all_legs=true rotate_guard_swept=true rotate_guard_fix_memory=true cleaner_ahead_stop:=true cleaner_ahead_footprint:=true; cart placed rule: first_model
+[cartq_new_1] precheck rc=0
+[cartq_new_1] run start (try 1) 2026-12-11T22:16:06+09:00
+[cartq_new_1] try 1: ok check rc=0 {"run": "cartq_new_1", "rtf": 0.998765684269468, "end_why": "limit", "invalid": []}
+[cartq_new_2] precheck rc=0
+[cartq_new_2] run start (try 1) 2026-12-11T22:32:13+09:00
+[cartq_new_2] try 1: ok check rc=0 {"run": "cartq_new_2", "rtf": 0.9998320420127261, "end_why": "limit", "invalid": []}
+[cartq_new] same item failed in two runs: {"early_stop": {"cartq_new": ["R3_false_blocked_0", "R4_done"]}} -> stop
+[rs] gz.lock released 22:48:51
+[rs] heavy lock released 22:48:51
+[cartq_new] judged 2 runs rc=4 -> /home/pjw/gz_runs/rs1211/judge_cartq_new.txt
+== rs cartq_new end 2026-12-11T22:48:56+09:00
+2026-12-11T22:48:56+09:00 cell cartq_new end rc=4 invalid=0
+2026-12-11T22:48:56+09:00 STOP_ALL written during cartq_new: stop the queue

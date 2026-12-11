@@ -1,0 +1,1415 @@
+ROTATE_GUARD kind=blocked site=R1 leg=clean_line_0 at=(0.127,0.242) from=1.30 to=0.28 hit=(0.000,0.244)
+ROTATE_GUARD kind=swept site=R1 leg=clean_line_0 at=(0.127,0.242) hit=(0.000,0.244) was=blocked
+ROTATE_GUARD kind=fix_n site=R1 leg=clean_line_0 n=1
+ROTATE_GUARD kind=shift site=R1 leg=clean_line_0 d=+0.025 spot=(0.135,0.268)
+ROTATE_GUARD kind=path site=R1 leg=clean_line_0 phase=go seq=5 n=3 end=(0.151,0.315)
+ROTATE_GUARD kind=done site=R1 leg=clean_line_0
+ROTATE_GUARD kind=blocked site=R1 leg=clean_line_0 at=(0.134,0.270) from=1.25 to=0.44 hit=(-0.000,0.267)
+ROTATE_GUARD kind=swept site=R1 leg=clean_line_0 at=(0.134,0.270) hit=(-0.000,0.267) was=blocked
+ROTATE_GUARD kind=fix_n site=R1 leg=clean_line_0 n=2
+ROTATE_GUARD kind=done site=R1 leg=clean_line_0
+ROTATE_GUARD kind=blocked site=R5 leg=clean_start_7 at=(1.527,0.512) from=0.43 to=0.18 hit=(1.454,0.594)
+ROTATE_GUARD kind=swept site=R5 leg=clean_start_7 at=(1.527,0.512) hit=(1.454,0.594) was=blocked
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=1
+ROTATE_GUARD kind=shift site=R5 leg=clean_start_7 d=-0.165 spot=(1.279,0.501)
+ROTATE_GUARD kind=path site=R5 leg=clean_start_7 phase=go seq=26 n=2 end=(1.280,0.506)
+ROTATE_GUARD kind=path site=R5 leg=clean_start_7 phase=turn seq=27 n=1 end=(1.248,0.519)
+ROTATE_GUARD kind=done site=R5 leg=clean_start_7
+ROTATE_GUARD kind=blocked site=R5 leg=clean_start_7 at=(1.299,0.503) from=-0.20 to=0.05 hit=(1.355,0.587)
+ROTATE_GUARD kind=swept site=R5 leg=clean_start_7 at=(1.299,0.503) hit=(1.355,0.587) was=blocked
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=2
+ROTATE_GUARD kind=shift site=R5 leg=clean_start_7 d=-0.030 spot=(1.271,0.509)
+ROTATE_GUARD kind=path site=R5 leg=clean_start_7 phase=turn seq=28 n=1 end=(1.262,0.507)
+ROTATE_GUARD kind=done site=R5 leg=clean_start_7
+ROTATE_GUARD kind=blocked site=R5 leg=clean_start_7 at=(1.309,0.500) from=-0.25 to=0.05 hit=(1.363,0.576)
+ROTATE_GUARD kind=swept site=R5 leg=clean_start_7 at=(1.309,0.500) hit=(1.363,0.576) was=blocked
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=3
+ROTATE_GUARD kind=shift site=R5 leg=clean_start_7 d=+0.185 spot=(1.474,0.461)
+ROTATE_GUARD kind=swept site=R5 leg=clean_start_7 at=(1.275,0.509) hit=(1.356,0.574) was=aim_blocked
+ROTATE_GUARD kind=no_spot site=R5 leg=clean_start_7 why=swept at=(1.275,0.509)
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=4
+ROTATE_GUARD kind=no_spot site=R5 leg=clean_start_7 why=max_fixes at=(1.270,0.507)
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=5
+ROTATE_GUARD kind=blocked site=R1 leg=clean_line_8 at=(1.270,0.507) from=-0.10 to=2.84 hit=(1.356,0.574)
+ROTATE_GUARD kind=swept site=R1 leg=clean_line_8 at=(1.270,0.507) hit=(1.356,0.574) was=blocked
+ROTATE_GUARD kind=fix_n site=R1 leg=clean_line_8 n=1
+ROTATE_GUARD kind=shift site=R1 leg=clean_line_8 d=-0.040 spot=(1.230,0.511)
+ROTATE_GUARD kind=path site=R1 leg=clean_line_8 phase=go seq=29 n=3 end=(1.210,0.513)
+ROTATE_GUARD kind=done site=R1 leg=clean_line_8
+ROTATE_GUARD kind=blocked site=R5 leg=clean_start_7 at=(1.318,0.498) from=-0.21 to=0.07 hit=(1.281,0.509)
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=1
+ROTATE_GUARD kind=no_spot site=R5 leg=clean_start_7 why=no_spot at=(1.266,0.387)
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=2
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=3
+ROTATE_GUARD kind=blocked site=R1 leg=E-1 at=(1.259,0.380) from=1.33 to=-2.54 hit=(1.213,0.430)
+ROTATE_GUARD kind=fix_n site=R1 leg=E-1 n=1
+ROTATE_GUARD kind=shift site=R1 leg=E-1 d=-0.070 spot=(1.242,0.312)
+ROTATE_GUARD kind=path site=R1 leg=E-1 phase=go seq=50 n=3 end=(1.237,0.292)
+ROTATE_GUARD kind=done site=R1 leg=E-1
+ROTATE_GUARD kind=blocked site=R2 leg=E-1 at=(1.183,0.322) from=2.95 to=2.04 hit=(1.199,0.421)
+ROTATE_GUARD kind=swept site=R2 leg=E-1 at=(1.183,0.322) hit=(1.199,0.421) was=blocked
+ROTATE_GUARD kind=fix_n site=R2 leg=E-1 n=2
+ROTATE_GUARD kind=shift site=R2 leg=E-1 d=-0.040 spot=(1.222,0.313)
+ROTATE_GUARD kind=path site=R2 leg=E-1 phase=aim seq=51 n=1 end=(1.242,0.309)
+ROTATE_GUARD kind=swept site=R2 leg=E-1 at=(1.242,0.309) hit=(1.206,0.405) was=aim_blocked
+ROTATE_GUARD kind=no_spot site=R2 leg=E-1 why=swept at=(1.242,0.309)
+ROTATE_GUARD kind=fix_n site=R2 leg=E-1 n=3
+ROTATE_GUARD kind=shift site=R2 leg=E-1 d=+0.115 spot=(1.050,0.329)
+ROTATE_GUARD kind=fix_n site=R2 leg=E-1 n=4
+ROTATE_GUARD kind=no_spot site=R2 leg=E-1 why=max_fixes at=(1.229,0.268)
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.200,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.200,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start at=(1.229,0.268) from=1.56 to=disc hit=(1.213,0.376)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=(1.213,0.376) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=1
+ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot
+ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=3
