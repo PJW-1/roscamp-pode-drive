@@ -1,0 +1,28 @@
+{"t": 1796985468.16, "level": "INFO", "source": "central", "code": "ORDER_ACCEPTED", "detail": "O-001"}
+{"t": 1796985468.161, "level": "INFO", "source": "central", "code": "ORDER_ACCEPTED", "detail": "O-002"}
+{"t": 1796985472.777, "level": "WARN", "source": "arm_left", "code": "ARM_STATE_LOST", "detail": "arm_left state unknown: no state within the comm timeout, dispatch blocked"}
+{"t": 1796985472.781, "level": "WARN", "source": "arm_right", "code": "ARM_STATE_LOST", "detail": "arm_right state unknown: no state within the comm timeout, dispatch blocked"}
+{"t": 1796985472.809, "level": "INFO", "source": "arm_left", "code": "ARM_STATE_BACK", "detail": "arm_left state back: IDLE"}
+{"t": 1796985472.812, "level": "INFO", "source": "arm_right", "code": "ARM_STATE_BACK", "detail": "arm_right state back: IDLE"}
+{"t": 1796985501.443, "level": "INFO", "source": "pode2", "code": "ZONE_GRANTED", "detail": "HALL to Q2"}
+{"t": 1796985501.445, "level": "INFO", "source": "pode2", "code": "DOCK_QUEUED", "detail": "WORK is busy, waits at Q2"}
+{"t": 1796985501.453, "level": "INFO", "source": "pode2", "code": "ORDER_SENT", "detail": "pode2-1: base to Q2, horizon to W_F"}
+{"t": 1796985502.336, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-1 seq 1 (follow_path) to E-2"}
+{"t": 1796985510.136, "level": "INFO", "source": "pode2", "code": "ZONE_WAIT", "detail": "waits for Q1"}
+{"t": 1796985513.236, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-1 seq 2 (nav_goal) to Q2"}
+{"t": 1796985513.243, "level": "INFO", "source": "pode2", "code": "BASE_END_WAIT", "detail": "stands at Q2, the next stretch is not taken yet"}
+{"t": 1796985566.138, "level": "INFO", "source": "pode1", "code": "ROBOT_REINSTATED", "detail": "basket check cleared, basket EMPTY, keeps its route: restart run operator"}
+{"t": 1796985566.143, "level": "INFO", "source": "pode1", "code": "ZONE_GRANTED", "detail": "WORK_DOCK+HALL to O_IN"}
+{"t": 1796985566.145, "level": "INFO", "source": "pode1", "code": "ORDER_SENT", "detail": "pode1-2: base to O_IN, horizon to E-2"}
+{"t": 1796985566.838, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-2 seq 1 (nav_goal) to M_E"}
+{"t": 1796985568.535, "level": "WARN", "source": "pode3", "code": "INPUT_REJECTED", "detail": "reinstate refused: pode3 still has a revived hold, finish it first: restart run operator"}
+{"t": 1796985570.142, "level": "WARN", "source": "pode2", "code": "ZONE_WAIT", "detail": "has waited 60 s for Q1"}
+{"t": 1796985574.435, "level": "INFO", "source": "pode1", "code": "ZONE_GRANTED", "detail": "HALL to P-2"}
+{"t": 1796985574.444, "level": "INFO", "source": "pode1", "code": "ORDER_UPDATED", "detail": "pode1-2 update 1: base to E-2"}
+{"t": 1796985576.634, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-2 seq 2 (nav_goal) to O_IN"}
+{"t": 1796985580.634, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-2 seq 3 (nav_goal) to E-2"}
+{"t": 1796985580.638, "level": "INFO", "source": "pode1", "code": "DOCK_FRONT", "detail": "faces the marker at E-2, docks into P-2"}
+{"t": 1796985581.734, "level": "INFO", "source": "pode1", "code": "DOCKED", "detail": "at P-2: x 1.0 cm, y 1.0 cm, yaw 0.4 deg"}
+{"t": 1796985622.57, "level": "INFO", "source": "central", "code": "ORDER_ACCEPTED", "detail": "O-003"}
+{"t": 1796985622.573, "level": "INFO", "source": "central", "code": "ORDER_ACCEPTED", "detail": "O-004"}
+{"t": 1796985622.635, "level": "INFO", "source": "pode1", "code": "DOCK_QUEUED", "detail": "WORK is busy, waits at P-2"}

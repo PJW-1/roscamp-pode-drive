@@ -1,0 +1,2 @@
+{"robot": "pode1", "basket": "EMPTY", "t_call": 1796985964.584, "accepted": true, "reason": "", "detail": "", "t_answer": 1796985966.592}
+{"robot": "pode3", "basket": "EMPTY", "t_call": 1796985967.769, "accepted": false, "reason": "ORDER_STATE", "detail": "pode3 still has a revived hold, finish it first", "t_answer": 1796985968.787}

@@ -1,0 +1,8 @@
+/fleet_manager:
+  ros__parameters:
+    robots: [pode1, pode2, pode3]
+    map_file: d2
+    params_file: ''
+    contract_file: ''
+    cleaners: ''
+    use_sim_time: true

@@ -1,0 +1,6 @@
+[INFO] [1796985495.270372008] [board_trips_stub]: 브리지 대역(DB 없음): list_board_trips 0건 · list_open_trips 2건 · hello · report_trip · report_command 서버 열림, mode TEST 발행. 진짜 브리지와 같은 도메인 금지
+[INFO] [1796985501.281031318] [board_trips_stub]: hello fleet boot_id=56e04f72-e4e6-4c4c-8e8b-ae2fbec9f123 epoch=1
+[INFO] [1796985566.146087050] [board_trips_stub]: report_command run-pode1-1796985566 reinstate pode1 ACCEPTED
+[INFO] [1796985568.538714260] [board_trips_stub]: report_command run-pode3-1796985568 reinstate pode3 REJECTED
+[INFO] [1796985568.540529060] [board_trips_stub]: report_event WARN INPUT_REJECTED pode3  reinstate refused: pode3 still has a revived hold, finish it first: restart run operator
+[INFO] [1796985570.146331167] [board_trips_stub]: report_event WARN ZONE_WAIT pode2  has waited 60 s for Q1

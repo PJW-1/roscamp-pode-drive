@@ -1,0 +1,3 @@
+{"t": 1796985093.406, "assignments": []}
+{"t": 1796985093.449, "assignments": [{"robot": "pode1", "order": "", "station": "", "task": "WAIT"}, {"robot": "pode2", "order": "", "station": "", "task": "WAIT"}]}
+{"t": 1796985093.503, "assignments": [{"robot": "pode1", "order": "", "station": "", "task": "WAIT"}, {"robot": "pode2", "order": "", "station": "", "task": "WAIT"}, {"robot": "pode3", "order": "", "station": "", "task": "WAIT"}]}

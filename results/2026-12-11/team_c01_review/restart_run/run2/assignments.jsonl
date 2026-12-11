@@ -1,0 +1,4 @@
+{"t": 1796985472.783, "assignments": []}
+{"t": 1796985472.832, "assignments": [{"robot": "pode1", "order": "", "station": "", "task": "WAIT"}, {"robot": "pode2", "order": "", "station": "", "task": "WAIT"}, {"robot": "pode3", "order": "", "station": "", "task": "WAIT"}]}
+{"t": 1796985501.456, "assignments": [{"robot": "pode1", "order": "", "station": "", "task": "WAIT"}, {"robot": "pode2", "order": "", "station": "WORK", "task": "TO_WORK"}, {"robot": "pode3", "order": "", "station": "", "task": "WAIT"}]}
+{"t": 1796985622.638, "assignments": [{"robot": "pode1", "order": "", "station": "WORK", "task": "TO_WORK"}, {"robot": "pode2", "order": "", "station": "WORK", "task": "TO_WORK"}, {"robot": "pode3", "order": "", "station": "", "task": "WAIT"}]}

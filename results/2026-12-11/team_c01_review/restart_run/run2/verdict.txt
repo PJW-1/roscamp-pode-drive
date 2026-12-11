@@ -1,0 +1,11 @@
+C0 PASS: fleet A RECOVERY_WAIT in launch.log=True, fleet A gone=True, fleet B log=True
+C1 PASS: fleet B: [INFO] [1796985501.436036017] [fleet_manager]: recovered epoch 1: 2 open trips, basket check ['pode1', 'pode3'], dispatch opens; stub B hello epochs ['1']
+C2 PASS: basket check ['pode1', 'pode3']; first status after recovery: pode1 NONE/BASKET_CHECK, pode2 NONE/-, pode3 NONE/BASKET_CHECK
+C3 PASS: O-001 assignments after recovery: 0, stub B report_trip O-001 lines: 0
+C4 FAIL: O-002 holders after recovery: []; SHIPPED lines: 0
+C5 PASS: pode1 assignments between recovery and reinstate: []
+C6 PASS: reinstate pode1 -> accepted=True reason=''; status after: NONE/-; ROBOT_REINSTATED events: [('pode1', 'basket check cleared, basket EMPTY, keeps its route: restart')]
+C7 FAIL: pode1 orders after reinstate: [], SHIPPED in stub B: []
+C8 PASS: reinstate pode3 -> accepted=False reason='ORDER_STATE' detail='pode3 still has a revived hold, finish it first'; pode3 assignments after recovery: 0
+C9 PASS: run.log C9 line
+VERDICT FAIL

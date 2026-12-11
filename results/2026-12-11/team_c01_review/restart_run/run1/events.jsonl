@@ -1,0 +1,6 @@
+{"t": 1796985093.395, "level": "WARN", "source": "arm_left", "code": "ARM_STATE_LOST", "detail": "arm_left state unknown: no state within the comm timeout, dispatch blocked"}
+{"t": 1796985093.397, "level": "WARN", "source": "arm_right", "code": "ARM_STATE_LOST", "detail": "arm_right state unknown: no state within the comm timeout, dispatch blocked"}
+{"t": 1796985093.431, "level": "INFO", "source": "arm_left", "code": "ARM_STATE_BACK", "detail": "arm_left state back: IDLE"}
+{"t": 1796985093.432, "level": "INFO", "source": "arm_right", "code": "ARM_STATE_BACK", "detail": "arm_right state back: IDLE"}
+{"t": 1796985243.193, "level": "INFO", "source": "central", "code": "ORDER_ACCEPTED", "detail": "O-003"}
+{"t": 1796985243.194, "level": "INFO", "source": "central", "code": "ORDER_ACCEPTED", "detail": "O-004"}

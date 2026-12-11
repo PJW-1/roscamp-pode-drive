@@ -1,0 +1,11 @@
+C0 PASS: fleet A RECOVERY_WAIT in launch.log=True, fleet A gone=True, fleet B log=True
+C1 FAIL: fleet B: no recovered line; stub B hello epochs []
+C2 FAIL: basket check []; first status after recovery: pode1 none, pode2 none, pode3 none
+C3 FAIL: O-001 assignments after recovery: 0, stub B report_trip O-001 lines: 0
+C4 FAIL: O-002 holders after recovery: []; SHIPPED lines: 0
+C5 PASS: pode1 assignments between recovery and reinstate: []
+C6 FAIL: reinstate pode1 -> accepted=None reason='service not found in 10 s'; status after: none; ROBOT_REINSTATED events: []
+C7 FAIL: pode1 orders after reinstate: [], SHIPPED in stub B: []
+C8 FAIL: reinstate pode3 -> accepted=None reason='service not found in 10 s' detail=''; pode3 assignments after recovery: 0
+C9 FAIL: run.log C9 line
+VERDICT FAIL

@@ -1,0 +1,39 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [1796985499.435643446] [fleet_manager]: system mode TEST, telling the robots; dispatch waits until every Pode reports it or 2 s
+[WARN] [1796985499.437694346] [fleet_manager]: tick took 105.4 ms, over the 100 ms period (9 events waited, inbox peak 9)
+[INFO] [1796985501.240442119] [fleet_manager]: system mode TEST came, dispatch closed by recovery (every Pode reports it)
+[INFO] [1796985501.270715318] [fleet_manager]: RECOVERY_WAIT hello: no bridge epoch yet, dispatch closed until the open trips are back (RQ-F1)
+[INFO] [1796985501.335034617] [fleet_manager]: bridge epoch 1 (boot_id 56e04f72-e4e6-4c4c-8e8b-ae2fbec9f123)
+[INFO] [1796985501.337948717] [fleet_manager]: RECOVERY_WAIT list: dispatch closed until the open trips are back (RQ-F1)
+[INFO] [1796985501.436036017] [fleet_manager]: recovered epoch 1: 2 open trips, basket check ['pode1', 'pode3'], dispatch opens
+[INFO] [1796985501.441905017] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[INFO] [1796985501.446154517] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[INFO] [1796985501.455056317] [fleet_manager]: ORDER_SENT pode2-1: base to Q2, horizon to W_F
+[INFO] [1796985502.338530122] [fleet_manager]: SEGMENT_DONE pode2-1 seq 1 (follow_path) to E-2
+[INFO] [1796985510.140736714] [fleet_manager]: ZONE_WAIT waits for Q1
+[INFO] [1796985513.238865131] [fleet_manager]: SEGMENT_DONE pode2-1 seq 2 (nav_goal) to Q2
+[INFO] [1796985513.240474831] [fleet_manager]: BASE_END_WAIT stands at Q2, the next stretch is not taken yet
+[INFO] [1796985566.047353250] [fleet_manager]: command reinstate run-pode1-1796985566 on pode1: ACCEPTED
+[INFO] [1796985566.140339250] [fleet_manager]: ROBOT_REINSTATED basket check cleared, basket EMPTY, keeps its route: restart run operator
+[INFO] [1796985566.143040450] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL to O_IN
+[INFO] [1796985566.144521050] [fleet_manager]: ORDER_SENT pode1-2: base to O_IN, horizon to E-2
+[INFO] [1796985566.837281553] [fleet_manager]: SEGMENT_DONE pode1-2 seq 1 (nav_goal) to M_E
+[INFO] [1796985568.455680560] [fleet_manager]: command reinstate run-pode3-1796985568 on pode3: REJECTED ORDER_STATE pode3 still has a revived hold, finish it first
+[WARN] [1796985568.537007560] [fleet_manager]: INPUT_REJECTED reinstate refused: pode3 still has a revived hold, finish it first: restart run operator
+[WARN] [1796985570.141673067] [fleet_manager]: ZONE_WAIT has waited 60 s for Q1
+[INFO] [1796985574.434315083] [fleet_manager]: ZONE_GRANTED HALL to P-2
+[INFO] [1796985574.443792783] [fleet_manager]: ORDER_UPDATED pode1-2 update 1: base to E-2
+[INFO] [1796985576.635460088] [fleet_manager]: SEGMENT_DONE pode1-2 seq 2 (nav_goal) to O_IN
+[INFO] [1796985580.635805797] [fleet_manager]: SEGMENT_DONE pode1-2 seq 3 (nav_goal) to E-2
+[INFO] [1796985580.636846397] [fleet_manager]: DOCK_FRONT faces the marker at E-2, docks into P-2
+[INFO] [1796985581.733198500] [fleet_manager]: DOCKED at P-2: x 1.0 cm, y 1.0 cm, yaw 0.4 deg
+[INFO] [1796985622.636842982] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at P-2
+[WARN] [1796985798.232589328] [fleet_manager]: ARM_STATE_LOST arm_left state unknown: no state within the comm timeout, dispatch blocked
+[WARN] [1796985798.233682128] [fleet_manager]: ARM_STATE_LOST arm_right state unknown: no state within the comm timeout, dispatch blocked
+[WARN] [1796985798.234643528] [fleet_manager]: ARM_STATE_LOST arm_ship state unknown: no state within the comm timeout, dispatch blocked
+[WARN] [1796985798.333237020] [fleet_manager]: COMM_LOST no state for 3.1 s, keeps ['HALL']
+[WARN] [1796985798.334127120] [fleet_manager]: COMM_LOST no state for 3.1 s, keeps ['HALL']
+[WARN] [1796985798.334784120] [fleet_manager]: COMM_LOST no state for 3.1 s, keeps ['HALL']

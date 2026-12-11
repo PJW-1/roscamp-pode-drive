@@ -1,0 +1,8 @@
+[INFO] [1796985465.902160862] [board_trips_stub]: 브리지 대역(DB 없음): list_board_trips 0건 · list_open_trips: 주문판 따라 함 (답 없음) · hello · report_trip · report_command 서버 열림, mode TEST 발행. 진짜 브리지와 같은 도메인 금지
+[INFO] [1796985472.780114258] [board_trips_stub]: hello fleet boot_id=efe060d9-6a47-4df6-9c9c-826f5580edef epoch=1
+[WARN] [1796985472.825767057] [board_trips_stub]: list_open_trips 답 없음 옵션: 응답을 보내지 않음
+[INFO] [1796985472.829544157] [board_trips_stub]: report_event WARN ARM_STATE_LOST arm_left  arm_left state unknown: no state within the comm timeout, dispatch blocked
+[INFO] [1796985472.831312357] [board_trips_stub]: report_event WARN ARM_STATE_LOST arm_right  arm_right state unknown: no state within the comm timeout, dispatch blocked
+[WARN] [1796985476.975158906] [board_trips_stub]: list_open_trips 답 없음 옵션: 응답을 보내지 않음
+[WARN] [1796985482.417775184] [board_trips_stub]: list_open_trips 답 없음 옵션: 응답을 보내지 않음
+[WARN] [1796985488.876651967] [board_trips_stub]: list_open_trips 답 없음 옵션: 응답을 보내지 않음

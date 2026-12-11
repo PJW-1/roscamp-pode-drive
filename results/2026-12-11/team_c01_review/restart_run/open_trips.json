@@ -1,0 +1,7 @@
+[
+  {"trip_id": "O-001", "order_id": "O-001", "items": {"A": 1, "C": 1}, "status": "HELD",
+   "reason": "FLEET_RESTART", "robot_id": "pode3", "placed": {"A": 1},
+   "submitted_at": "2026-12-11T10:00:00+00:00"},
+  {"trip_id": "O-002", "order_id": "O-002", "items": {"B": 1}, "status": "RECEIVED",
+   "submitted_at": "2026-12-11T10:00:01+00:00"}
+]

@@ -1,0 +1,85 @@
+{"t": 1796985871.3, "level": "WARN", "source": "arm_left", "code": "ARM_STATE_LOST", "detail": "arm_left state unknown: no state within the comm timeout, dispatch blocked"}
+{"t": 1796985871.304, "level": "WARN", "source": "arm_right", "code": "ARM_STATE_LOST", "detail": "arm_right state unknown: no state within the comm timeout, dispatch blocked"}
+{"t": 1796985871.479, "level": "INFO", "source": "arm_left", "code": "ARM_STATE_BACK", "detail": "arm_left state back: IDLE"}
+{"t": 1796985871.486, "level": "INFO", "source": "arm_right", "code": "ARM_STATE_BACK", "detail": "arm_right state back: IDLE"}
+{"t": 1796985899.136, "level": "INFO", "source": "pode2", "code": "ZONE_GRANTED", "detail": "HALL+J_W+WORK_DOCK to W"}
+{"t": 1796985899.138, "level": "INFO", "source": "pode2", "code": "ORDER_SENT", "detail": "pode2-1: base to W"}
+{"t": 1796985902.527, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-1 seq 1 (nav_goal) to N_W"}
+{"t": 1796985906.819, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-1 seq 2 (follow_path) to W"}
+{"t": 1796985907.929, "level": "INFO", "source": "pode2", "code": "DOCKED", "detail": "at WORK: x 0.8 cm, y 1.0 cm, yaw 0.4 deg"}
+{"t": 1796985907.952, "level": "INFO", "source": "pode2", "code": "ORDER_BOUND", "detail": "O-002"}
+{"t": 1796985912.02, "level": "INFO", "source": "pode2", "code": "LANE_DIRECTION_SET", "detail": "EXPRESS from X_W"}
+{"t": 1796985912.022, "level": "INFO", "source": "pode2", "code": "ZONE_GRANTED", "detail": "WORK_DOCK+J_W+HALL+EXPRESS+J_E+OUT_DOCK to O"}
+{"t": 1796985912.023, "level": "INFO", "source": "pode2", "code": "ORDER_SENT", "detail": "pode2-4: base to O"}
+{"t": 1796985912.026, "level": "INFO", "source": "pode2", "code": "RETREAT_START", "detail": "backs to N_W"}
+{"t": 1796985919.622, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-4 seq 1 (retreat) to N_W"}
+{"t": 1796985919.622, "level": "INFO", "source": "pode2", "code": "RETREAT_DONE", "detail": "stands at N_W"}
+{"t": 1796985933.515, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-4 seq 2 (follow_path) to O"}
+{"t": 1796985934.618, "level": "INFO", "source": "pode2", "code": "DOCKED", "detail": "at OUTBOUND: x 1.1 cm, y 1.1 cm, yaw 0.4 deg"}
+{"t": 1796985942.734, "level": "INFO", "source": "pode2", "code": "ZONE_GRANTED", "detail": "OUT_DOCK+J_E+HALL to P-2"}
+{"t": 1796985942.739, "level": "INFO", "source": "pode2", "code": "ORDER_SENT", "detail": "pode2-7: base to P-2"}
+{"t": 1796985942.741, "level": "INFO", "source": "pode2", "code": "RETREAT_START", "detail": "backs to N_E"}
+{"t": 1796985942.815, "level": "INFO", "source": "central", "code": "ORDER_SHIPPED", "detail": "O-002 robot=pode2 placed=B:1 missing=-"}
+{"t": 1796985950.139, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-7 seq 1 (retreat) to N_E"}
+{"t": 1796985950.163, "level": "INFO", "source": "pode2", "code": "RETREAT_DONE", "detail": "stands at N_E"}
+{"t": 1796985963.243, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-7 seq 2 (nav_goal) to P-2"}
+{"t": 1796985966.615, "level": "INFO", "source": "pode1", "code": "ROBOT_REINSTATED", "detail": "basket check cleared, basket EMPTY, keeps its route: restart run operator"}
+{"t": 1796985966.619, "level": "INFO", "source": "pode1", "code": "ZONE_GRANTED", "detail": "HALL to P-1"}
+{"t": 1796985966.62, "level": "INFO", "source": "pode1", "code": "ORDER_SENT", "detail": "pode1-8: base to P-1"}
+{"t": 1796985968.825, "level": "WARN", "source": "pode3", "code": "INPUT_REJECTED", "detail": "reinstate refused: pode3 still has a revived hold, finish it first: restart run operator"}
+{"t": 1796985984.322, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-8 seq 1 (nav_goal) to P-1"}
+{"t": 1796986021.115, "level": "INFO", "source": "central", "code": "ORDER_ACCEPTED", "detail": "O-003"}
+{"t": 1796986021.117, "level": "INFO", "source": "central", "code": "ORDER_ACCEPTED", "detail": "O-004"}
+{"t": 1796986021.19, "level": "INFO", "source": "pode1", "code": "ZONE_GRANTED", "detail": "HALL to W_Q"}
+{"t": 1796986021.198, "level": "INFO", "source": "pode1", "code": "DOCK_QUEUED", "detail": "WORK is busy, waits at W_Q"}
+{"t": 1796986021.218, "level": "INFO", "source": "pode1", "code": "ORDER_SENT", "detail": "pode1-9: base to W_Q, horizon to W"}
+{"t": 1796986021.224, "level": "INFO", "source": "pode2", "code": "ZONE_GRANTED", "detail": "HALL+J_W+WORK_DOCK to W"}
+{"t": 1796986021.262, "level": "INFO", "source": "pode2", "code": "ORDER_SENT", "detail": "pode2-10: base to W"}
+{"t": 1796986024.822, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-9 seq 1 (nav_goal) to W_Q"}
+{"t": 1796986024.827, "level": "INFO", "source": "pode1", "code": "BASE_END_WAIT", "detail": "stands at W_Q, the next stretch is not taken yet"}
+{"t": 1796986026.726, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-10 seq 1 (nav_goal) to N_W"}
+{"t": 1796986031.119, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-10 seq 2 (follow_path) to W"}
+{"t": 1796986032.223, "level": "INFO", "source": "pode2", "code": "DOCKED", "detail": "at WORK: x 1.2 cm, y 1.0 cm, yaw 0.5 deg"}
+{"t": 1796986032.228, "level": "INFO", "source": "pode2", "code": "ORDER_BOUND", "detail": "O-003"}
+{"t": 1796986036.319, "level": "INFO", "source": "pode2", "code": "LANE_DIRECTION_SET", "detail": "EXPRESS from X_W"}
+{"t": 1796986036.324, "level": "INFO", "source": "pode2", "code": "ZONE_GRANTED", "detail": "WORK_DOCK+J_W+HALL+EXPRESS+J_E+OUT_DOCK to O"}
+{"t": 1796986036.328, "level": "INFO", "source": "pode2", "code": "ORDER_SENT", "detail": "pode2-13: base to O"}
+{"t": 1796986036.33, "level": "INFO", "source": "pode2", "code": "RETREAT_START", "detail": "backs to N_W"}
+{"t": 1796986043.718, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-13 seq 1 (retreat) to N_W"}
+{"t": 1796986043.719, "level": "INFO", "source": "pode2", "code": "RETREAT_DONE", "detail": "stands at N_W"}
+{"t": 1796986048.55, "level": "INFO", "source": "pode1", "code": "ZONE_GRANTED", "detail": "HALL+J_W+WORK_DOCK to W"}
+{"t": 1796986048.561, "level": "INFO", "source": "pode1", "code": "ORDER_UPDATED", "detail": "pode1-9 update 1: base to W"}
+{"t": 1796986049.527, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-9 seq 2 (nav_goal) to N_W"}
+{"t": 1796986053.538, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-9 seq 3 (follow_path) to W"}
+{"t": 1796986054.615, "level": "INFO", "source": "pode1", "code": "DOCKED", "detail": "at WORK: x 1.0 cm, y 1.0 cm, yaw 0.4 deg"}
+{"t": 1796986054.63, "level": "INFO", "source": "pode1", "code": "ORDER_BOUND", "detail": "O-004"}
+{"t": 1796986057.846, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-13 seq 2 (follow_path) to O"}
+{"t": 1796986058.721, "level": "INFO", "source": "pode1", "code": "ZONE_GRANTED", "detail": "WORK_DOCK+J_W+HALL to O_Q"}
+{"t": 1796986058.732, "level": "INFO", "source": "pode1", "code": "DOCK_QUEUED", "detail": "OUTBOUND is busy, waits at O_Q"}
+{"t": 1796986058.741, "level": "INFO", "source": "pode1", "code": "ORDER_SENT", "detail": "pode1-18: base to O_Q, horizon to O"}
+{"t": 1796986058.755, "level": "INFO", "source": "pode1", "code": "RETREAT_START", "detail": "backs to N_W"}
+{"t": 1796986058.942, "level": "INFO", "source": "pode2", "code": "DOCKED", "detail": "at OUTBOUND: x 1.0 cm, y 0.8 cm, yaw 0.7 deg"}
+{"t": 1796986066.318, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-18 seq 1 (retreat) to N_W"}
+{"t": 1796986066.323, "level": "INFO", "source": "pode1", "code": "RETREAT_DONE", "detail": "stands at N_W"}
+{"t": 1796986067.143, "level": "INFO", "source": "pode2", "code": "ZONE_GRANTED", "detail": "OUT_DOCK+J_E+HALL to P-2"}
+{"t": 1796986067.151, "level": "INFO", "source": "pode2", "code": "ORDER_SENT", "detail": "pode2-20: base to P-2"}
+{"t": 1796986067.155, "level": "INFO", "source": "pode2", "code": "RETREAT_START", "detail": "backs to N_E"}
+{"t": 1796986067.227, "level": "INFO", "source": "central", "code": "ORDER_SHIPPED", "detail": "O-003 robot=pode2 placed=A:1 missing=-"}
+{"t": 1796986074.719, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-20 seq 1 (retreat) to N_E"}
+{"t": 1796986074.73, "level": "INFO", "source": "pode2", "code": "RETREAT_DONE", "detail": "stands at N_E"}
+{"t": 1796986076.747, "level": "INFO", "source": "pode1", "code": "ZONE_WAIT", "detail": "waits for N_E"}
+{"t": 1796986081.125, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-18 seq 2 (nav_goal) to O_Q"}
+{"t": 1796986081.13, "level": "INFO", "source": "pode1", "code": "BASE_END_WAIT", "detail": "stands at O_Q, the next stretch is not taken yet"}
+{"t": 1796986083.436, "level": "INFO", "source": "pode1", "code": "ZONE_GRANTED", "detail": "HALL+J_E+OUT_DOCK to O"}
+{"t": 1796986083.465, "level": "INFO", "source": "pode1", "code": "ORDER_UPDATED", "detail": "pode1-18 update 1: base to O"}
+{"t": 1796986084.419, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-18 seq 3 (nav_goal) to N_E"}
+{"t": 1796986088.423, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-18 seq 4 (follow_path) to O"}
+{"t": 1796986089.517, "level": "INFO", "source": "pode1", "code": "DOCKED", "detail": "at OUTBOUND: x 1.0 cm, y 0.9 cm, yaw 0.6 deg"}
+{"t": 1796986094.315, "level": "INFO", "source": "pode2", "code": "SEGMENT_DONE", "detail": "pode2-20 seq 2 (nav_goal) to P-2"}
+{"t": 1796986097.615, "level": "INFO", "source": "pode1", "code": "ZONE_GRANTED", "detail": "OUT_DOCK+J_E+HALL to P-1"}
+{"t": 1796986097.619, "level": "INFO", "source": "pode1", "code": "ORDER_SENT", "detail": "pode1-24: base to P-1"}
+{"t": 1796986097.619, "level": "INFO", "source": "pode1", "code": "RETREAT_START", "detail": "backs to N_E"}
+{"t": 1796986097.739, "level": "INFO", "source": "central", "code": "ORDER_SHIPPED", "detail": "O-004 robot=pode1 placed=D:1 missing=-"}
+{"t": 1796986105.122, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-24 seq 1 (retreat) to N_E"}
+{"t": 1796986105.132, "level": "INFO", "source": "pode1", "code": "RETREAT_DONE", "detail": "stands at N_E"}
+{"t": 1796986121.014, "level": "INFO", "source": "pode1", "code": "SEGMENT_DONE", "detail": "pode1-24 seq 2 (nav_goal) to P-1"}

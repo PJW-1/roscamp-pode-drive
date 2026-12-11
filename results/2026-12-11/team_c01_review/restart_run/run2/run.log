@@ -1,0 +1,15 @@
+1796985464.878 +0s repo 02e6cf69c Merge branch 'docs/tt96-pre-test' into test/it-1212 domain 43
+1796985464.887 +0s phase A: stub with --list-no-reply, recorder, launch
+Node not found
+1796985492.078 +28s fleet_params.yaml: 0 lines, dropped: 
+1796985492.104 +28s phase A fleet_manager pid 73223; stopping it (SIGINT) and stub A
+1796985494.133 +30s fleet A gone: yes
+1796985494.139 +30s phase B: stub with --open-trips, new fleet_manager with the same parameters
+1796985496.164 +32s fleet B group 74655
+1796985564.805 +100s operator: reinstate pode1 EMPTY
+{"robot": "pode1", "basket": "EMPTY", "t_call": 1796985565.773, "accepted": true, "reason": "", "detail": "", "t_answer": 1796985566.05}
+1796985566.280 +102s operator: reinstate pode3 EMPTY
+{"robot": "pode3", "basket": "EMPTY", "t_call": 1796985567.437, "accepted": false, "reason": "ORDER_STATE", "detail": "pode3 still has a revived hold, finish it first", "t_answer": 1796985568.458}
+1796985794.262 +330s C9: fleet B alive at the end
+1796985794.280 +330s stopping everything
+1796985801.415 +337s processes left in the groups this run started: 0

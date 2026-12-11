@@ -1,0 +1,24 @@
+/fleet_manager:
+  ros__parameters:
+    admin_cache_s: 600.0
+    admin_cache_size: 256
+    cleaners: ''
+    contract_file: ''
+    lookahead_s: null
+    map_file: d2
+    params_file: ''
+    robot_call_confirm_s: 30.0
+    robot_call_gap_s: 1.0
+    robot_call_max_in_flight: 8
+    robot_call_tries: 5
+    robot_call_try_s: 2.0
+    robots:
+    - pode1
+    - pode2
+    - pode3
+    robots_hz: 5.0
+    start_type_description_service: true
+    tick_hz: 10.0
+    use_order_model: null
+    use_sim_time: true
+

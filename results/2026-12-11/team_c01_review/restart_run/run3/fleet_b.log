@@ -1,0 +1,98 @@
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+[INFO] [1796985898.302294641] [fleet_manager]: system mode TEST, telling the robots; dispatch waits until every Pode reports it or 2 s
+[INFO] [1796985898.922876932] [fleet_manager]: system mode TEST came, dispatch closed by recovery (every Pode reports it)
+[INFO] [1796985898.937543332] [fleet_manager]: RECOVERY_WAIT hello: no bridge epoch yet, dispatch closed until the open trips are back (RQ-F1)
+[INFO] [1796985899.029348030] [fleet_manager]: bridge epoch 1 (boot_id be97e6a5-e93b-4766-967a-1d3f9841bf3f)
+[INFO] [1796985899.031197530] [fleet_manager]: RECOVERY_WAIT list: dispatch closed until the open trips are back (RQ-F1)
+[INFO] [1796985899.133501129] [fleet_manager]: recovered epoch 1: 2 open trips, basket check ['pode1', 'pode3'], dispatch opens
+[INFO] [1796985899.137000929] [fleet_manager]: ZONE_GRANTED HALL+J_W+WORK_DOCK to W
+[INFO] [1796985899.138623429] [fleet_manager]: ORDER_SENT pode2-1: base to W
+[INFO] [1796985902.541636978] [fleet_manager]: SEGMENT_DONE pode2-1 seq 1 (nav_goal) to N_W
+[INFO] [1796985906.819499998] [fleet_manager]: SEGMENT_DONE pode2-1 seq 2 (follow_path) to W
+[INFO] [1796985907.935462578] [fleet_manager]: DOCKED at WORK: x 0.8 cm, y 1.0 cm, yaw 0.4 deg
+[INFO] [1796985907.937556478] [fleet_manager]: ORDER_BOUND O-002
+[INFO] [1796985912.021260807] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from X_W
+[INFO] [1796985912.022018107] [fleet_manager]: ZONE_GRANTED WORK_DOCK+J_W+HALL+EXPRESS+J_E+OUT_DOCK to O
+[INFO] [1796985912.023258007] [fleet_manager]: ORDER_SENT pode2-4: base to O
+[INFO] [1796985912.024022907] [fleet_manager]: RETREAT_START backs to N_W
+[INFO] [1796985919.619093593] [fleet_manager]: SEGMENT_DONE pode2-4 seq 1 (retreat) to N_W
+[INFO] [1796985919.621081393] [fleet_manager]: RETREAT_DONE stands at N_W
+[INFO] [1796985933.527472334] [fleet_manager]: SEGMENT_DONE pode2-4 seq 2 (follow_path) to O
+[INFO] [1796985934.618100921] [fleet_manager]: DOCKED at OUTBOUND: x 1.1 cm, y 1.1 cm, yaw 0.4 deg
+[INFO] [1796985942.737038211] [fleet_manager]: ZONE_GRANTED OUT_DOCK+J_E+HALL to P-2
+[INFO] [1796985942.740254311] [fleet_manager]: ORDER_SENT pode2-7: base to P-2
+[INFO] [1796985942.741090811] [fleet_manager]: RETREAT_START backs to N_E
+[INFO] [1796985950.139797138] [fleet_manager]: SEGMENT_DONE pode2-7 seq 1 (retreat) to N_E
+[INFO] [1796985950.162585138] [fleet_manager]: RETREAT_DONE stands at N_E
+[INFO] [1796985963.268080449] [fleet_manager]: SEGMENT_DONE pode2-7 seq 2 (nav_goal) to P-2
+[INFO] [1796985966.590347507] [fleet_manager]: command reinstate run-pode1-1796985966 on pode1: ACCEPTED
+[INFO] [1796985966.616035507] [fleet_manager]: ROBOT_REINSTATED basket check cleared, basket EMPTY, keeps its route: restart run operator
+[INFO] [1796985966.617982307] [fleet_manager]: ZONE_GRANTED HALL to P-1
+[INFO] [1796985966.619461707] [fleet_manager]: ORDER_SENT pode1-8: base to P-1
+[INFO] [1796985968.785508492] [fleet_manager]: command reinstate run-pode3-1796985968 on pode3: REJECTED ORDER_STATE pode3 still has a revived hold, finish it first
+[WARN] [1796985968.825664092] [fleet_manager]: INPUT_REJECTED reinstate refused: pode3 still has a revived hold, finish it first: restart run operator
+[INFO] [1796985984.320373933] [fleet_manager]: SEGMENT_DONE pode1-8 seq 1 (nav_goal) to P-1
+[INFO] [1796986021.194592754] [fleet_manager]: ZONE_GRANTED HALL to W_Q
+[INFO] [1796986021.215794254] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at W_Q
+[INFO] [1796986021.220013754] [fleet_manager]: ORDER_SENT pode1-9: base to W_Q, horizon to W
+[INFO] [1796986021.225086154] [fleet_manager]: ZONE_GRANTED HALL+J_W+WORK_DOCK to W
+[INFO] [1796986021.279247454] [fleet_manager]: ORDER_SENT pode2-10: base to W
+[WARN] [1796986021.306669654] [fleet_manager]: tick took 117.7 ms, over the 100 ms period (4 events waited, inbox peak 10)
+[INFO] [1796986024.826340651] [fleet_manager]: SEGMENT_DONE pode1-9 seq 1 (nav_goal) to W_Q
+[INFO] [1796986024.827329751] [fleet_manager]: BASE_END_WAIT stands at W_Q, the next stretch is not taken yet
+[INFO] [1796986026.735125742] [fleet_manager]: SEGMENT_DONE pode2-10 seq 1 (nav_goal) to N_W
+[INFO] [1796986031.125598122] [fleet_manager]: SEGMENT_DONE pode2-10 seq 2 (follow_path) to W
+[INFO] [1796986032.226998914] [fleet_manager]: DOCKED at WORK: x 1.2 cm, y 1.0 cm, yaw 0.5 deg
+[INFO] [1796986032.228093214] [fleet_manager]: ORDER_BOUND O-003
+[INFO] [1796986036.318668687] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from X_W
+[INFO] [1796986036.320095387] [fleet_manager]: ZONE_GRANTED WORK_DOCK+J_W+HALL+EXPRESS+J_E+OUT_DOCK to O
+[INFO] [1796986036.323262687] [fleet_manager]: ORDER_SENT pode2-13: base to O
+[INFO] [1796986036.336647187] [fleet_manager]: RETREAT_START backs to N_W
+[INFO] [1796986043.713159952] [fleet_manager]: SEGMENT_DONE pode2-13 seq 1 (retreat) to N_W
+[INFO] [1796986043.719129152] [fleet_manager]: RETREAT_DONE stands at N_W
+[INFO] [1796986048.559316572] [fleet_manager]: ZONE_GRANTED HALL+J_W+WORK_DOCK to W
+[INFO] [1796986048.561022472] [fleet_manager]: ORDER_UPDATED pode1-9 update 1: base to W
+[INFO] [1796986049.529906585] [fleet_manager]: SEGMENT_DONE pode1-9 seq 2 (nav_goal) to N_W
+[INFO] [1796986053.542492041] [fleet_manager]: SEGMENT_DONE pode1-9 seq 3 (follow_path) to W
+[INFO] [1796986054.614619761] [fleet_manager]: DOCKED at WORK: x 1.0 cm, y 1.0 cm, yaw 0.4 deg
+[INFO] [1796986054.629987361] [fleet_manager]: ORDER_BOUND O-004
+[INFO] [1796986057.848454785] [fleet_manager]: SEGMENT_DONE pode2-13 seq 2 (follow_path) to O
+[INFO] [1796986058.727521819] [fleet_manager]: ZONE_GRANTED WORK_DOCK+J_W+HALL to O_Q
+[INFO] [1796986058.731239419] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_Q
+[INFO] [1796986058.751810220] [fleet_manager]: ORDER_SENT pode1-18: base to O_Q, horizon to O
+[INFO] [1796986058.757893220] [fleet_manager]: RETREAT_START backs to N_W
+[INFO] [1796986058.942748727] [fleet_manager]: DOCKED at OUTBOUND: x 1.0 cm, y 0.8 cm, yaw 0.7 deg
+[INFO] [1796986066.321916678] [fleet_manager]: SEGMENT_DONE pode1-18 seq 1 (retreat) to N_W
+[INFO] [1796986066.323648078] [fleet_manager]: RETREAT_DONE stands at N_W
+[INFO] [1796986067.147466582] [fleet_manager]: ZONE_GRANTED OUT_DOCK+J_E+HALL to P-2
+[INFO] [1796986067.154388982] [fleet_manager]: ORDER_SENT pode2-20: base to P-2
+[INFO] [1796986067.155523582] [fleet_manager]: RETREAT_START backs to N_E
+[INFO] [1796986074.724519582] [fleet_manager]: SEGMENT_DONE pode2-20 seq 1 (retreat) to N_E
+[INFO] [1796986074.742862382] [fleet_manager]: RETREAT_DONE stands at N_E
+[INFO] [1796986076.747593176] [fleet_manager]: ZONE_WAIT waits for N_E
+[INFO] [1796986081.127470180] [fleet_manager]: SEGMENT_DONE pode1-18 seq 2 (nav_goal) to O_Q
+[INFO] [1796986081.129789580] [fleet_manager]: BASE_END_WAIT stands at O_Q, the next stretch is not taken yet
+[INFO] [1796986083.448429089] [fleet_manager]: ZONE_GRANTED HALL+J_E+OUT_DOCK to O
+[INFO] [1796986083.450406989] [fleet_manager]: ORDER_UPDATED pode1-18 update 1: base to O
+[INFO] [1796986084.421609892] [fleet_manager]: SEGMENT_DONE pode1-18 seq 3 (nav_goal) to N_E
+[INFO] [1796986088.422612094] [fleet_manager]: SEGMENT_DONE pode1-18 seq 4 (follow_path) to O
+[INFO] [1796986089.517730492] [fleet_manager]: DOCKED at OUTBOUND: x 1.0 cm, y 0.9 cm, yaw 0.6 deg
+[INFO] [1796986094.320882579] [fleet_manager]: SEGMENT_DONE pode2-20 seq 2 (nav_goal) to P-2
+[INFO] [1796986097.615400470] [fleet_manager]: ZONE_GRANTED OUT_DOCK+J_E+HALL to P-1
+[INFO] [1796986097.617056070] [fleet_manager]: ORDER_SENT pode1-24: base to P-1
+[INFO] [1796986097.619716670] [fleet_manager]: RETREAT_START backs to N_E
+[INFO] [1796986105.122707656] [fleet_manager]: SEGMENT_DONE pode1-24 seq 1 (retreat) to N_E
+[INFO] [1796986105.153822156] [fleet_manager]: RETREAT_DONE stands at N_E
+[INFO] [1796986121.015675788] [fleet_manager]: SEGMENT_DONE pode1-24 seq 2 (nav_goal) to P-1
+[WARN] [1796986193.300758180] [fleet_manager]: tick took 102.2 ms, over the 100 ms period (2 events waited, inbox peak 10)

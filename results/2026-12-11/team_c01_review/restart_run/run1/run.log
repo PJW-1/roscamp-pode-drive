@@ -1,0 +1,19 @@
+1796985084.241 +1s repo 02e6cf69c Merge branch 'docs/tt96-pre-test' into test/it-1212 domain 43
+1796985084.256 +1s phase A: stub with --list-no-reply, recorder, launch
+1796985113.840 +30s fleet_params.yaml: 24 lines
+1796985113.881 +30s phase A fleet_manager pid 55893; stopping it (SIGINT) and stub A
+1796985115.914 +32s fleet A gone: yes
+1796985115.940 +32s phase B: stub with --open-trips, new fleet_manager with the same parameters
+1796985117.974 +34s fleet B group 56709
+1796985183.424 +100s operator: reinstate pode1 EMPTY
+{"robot": "pode1", "basket": "EMPTY", "t_call": 1796985184.001, "accepted": null, "reason": "service not found in 10 s", "t_answer": 1796985194.007}
+1796985194.168 +111s operator: reinstate pode3 EMPTY
+{"robot": "pode3", "basket": "EMPTY", "t_call": 1796985194.597, "accepted": null, "reason": "service not found in 10 s", "t_answer": 1796985204.603}
+1796985413.299 +330s fleet B group 56709
+1796985413.321 +330s operator: reinstate pode1 EMPTY
+{"robot": "pode1", "basket": "EMPTY", "t_call": 1796985414.95, "accepted": null, "reason": "service not found in 10 s", "t_answer": 1796985424.999}
+1796985425.302 +342s operator: reinstate pode3 EMPTY
+{"robot": "pode3", "basket": "EMPTY", "t_call": 1796985426.826, "accepted": null, "reason": "service not found in 10 s", "t_answer": 1796985436.862}
+1796985437.113 +354s C9: fleet B NOT alive at the end
+1796985437.120 +354s stopping everything
+1796985441.268 +358s processes left in the groups this run started: 0
