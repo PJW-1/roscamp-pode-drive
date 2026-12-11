@@ -1,4 +1,5 @@
 """가장자리 한 바퀴(계획 6-1): 벽을 따라 몸 옆이 벽에서 edge_gap_m 떨어진 선, 다각형 쓸기 검사, 재연결 점."""
+import json
 import math
 from dataclasses import replace
 from itertools import pairwise
@@ -193,30 +194,65 @@ def test_corner_radius_is_off_by_default_and_keeps_todays_legs(v7_gap4):
     assert zero.lines == plan.lines and zero.transits == plan.transits
 
 
-def test_corner_radius_rounds_only_the_wall_wall_corner_of_leg_2(v7_gap4):
-    site, plan = v7_gap4
-    arc = make_plan(site, Params(edge_gap_m=0.04, edge_corner_radius_m=0.12))
+# ---- 원호를 끈 기본 계획은 원호를 넣기 전(a3b81e005) 계획과 정확히 같다 ----
+# 기준 파일은 a3b81e005 트리의 make_plan(load_fleet_map(layout))을 아래 _plan_json으로 적은 것
+BEFORE_ARC = Path(__file__).resolve().parent / "data" / "coverage_plan_before_corner_arc.json"
+
+
+def _plan_json(plan):
+    def pts(seq):
+        return [[float(v) for v in p] for p in seq]
+
+    def legs(seq):
+        return [[str(a), str(b), pts(p)] for a, b, p in seq]
+
+    return {"home": [float(v) for v in plan.home], "start": [float(v) for v in plan.start],
+            "lines": [[pts([a, b]), int(n)] for a, b, n in plan.lines],
+            "transits": legs(plan.transits), "edges": [pts(e) for e in plan.edges],
+            "edge_transits": legs(plan.edge_transits),
+            "edge_dropped": [str(d) for d in plan.edge_dropped]}
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_default_plan_is_the_plan_from_before_the_corner_arc(layout):
+    want = json.loads(BEFORE_ARC.read_text(encoding="utf-8"))[layout]
+    site = load_fleet_map(layout)
+    assert _plan_json(make_plan(site)) == want
+    assert _plan_json(make_plan(site, Params(edge_corner_radius_m=0.0))) == want
+    # 기준 파일이 원호를 가려낸다: 켜면 달라진다
+    assert _plan_json(make_plan(site, Params(edge_corner_radius_m=0.12)))["edges"] != want["edges"]
+
+
+V7_CORNER_3CM = (1.894, 0.086)  # 배포 틈 3 cm(coverage_v7 edge_gap_m)의 가장자리 선이 꺾는 점
+
+
+@pytest.mark.parametrize("gap, corner, near", [(0.04, V7_CORNER, 0.096), (0.03, V7_CORNER_3CM, 0.086)])
+def test_corner_radius_rounds_only_the_wall_wall_corner_of_leg_2(gap, corner, near):
+    site = load_fleet_map("v7")
+    plan = make_plan(site, Params(edge_gap_m=gap))
+    arc = make_plan(site, Params(edge_gap_m=gap, edge_corner_radius_m=0.12))
+    assert any(math.dist(p, corner) < 1e-6 for p in plan.edges[2])
     assert len(arc.edges) == len(plan.edges) == 4 and not arc.edge_dropped
     # 다른 다리, 줄, 줄 사이 이동은 그대로
     for k in (0, 1, 3):
         assert arc.edges[k] == plan.edges[k]
     assert arc.lines == plan.lines and arc.transits == plan.transits
     leg = arc.edges[2]
-    assert all(math.dist(p, V7_CORNER) > 1e-3 for p in leg)
+    assert all(math.dist(p, corner) > 1e-3 for p in leg)
     # 재연결 점과 비스듬한 점은 그대로, 사이의 모서리 점만 원호 점들로
     assert leg[:2] == plan.edges[2][:2] and leg[-2:] == plan.edges[2][-2:]
     inner = leg[2:-2]
-    centre = (V7_CORNER[0] - 0.12, V7_CORNER[1] + 0.12)
+    centre = (corner[0] - 0.12, corner[1] + 0.12)
     assert len(inner) >= 10
     assert all(math.isclose(math.dist(p, centre), 0.12, abs_tol=1e-9) for p in inner)
     assert all(math.dist(p, q) <= cov.ARC_STEP_M + 1e-9 for p, q in pairwise(inner))
     # 원호는 두 가장자리 선에 접한다: 끝은 남쪽 선 위, 동쪽 선 위
-    assert inner[0] == pytest.approx((V7_CORNER[0] - 0.12, V7_CORNER[1]), abs=1e-9)
-    assert inner[-1] == pytest.approx((V7_CORNER[0], V7_CORNER[1] + 0.12), abs=1e-9)
-    # 바깥 벽에 가장 가까운 점은 몸 중심 0.096 m(헤드리스 기준 ±1 mm)
+    assert inner[0] == pytest.approx((corner[0] - 0.12, corner[1]), abs=1e-9)
+    assert inner[-1] == pytest.approx((corner[0], corner[1] + 0.12), abs=1e-9)
+    # 바깥 벽에 가장 가까운 점은 몸 중심 0.056 + 틈(헤드리스 0.096 · 0.086 m, ±1 mm)
     near = min(_wall(arc.grid.box, p) for pts in arc.edges for p in pts)
-    assert near == pytest.approx(0.096, abs=1e-3)
-    assert min(_wall(arc.grid.box, p) for p in leg) == pytest.approx(0.096, abs=1e-3)
+    assert near == pytest.approx(near, abs=1e-3)
+    assert min(_wall(arc.grid.box, p) for p in leg) == pytest.approx(near, abs=1e-3)
     assert edge_clear(arc.grid, leg, arc.params) and cov.rounded_problems(arc) == []
 
 
