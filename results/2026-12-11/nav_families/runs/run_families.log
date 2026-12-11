@@ -1,0 +1,20 @@
+2026-12-12T02:16:06+09:00 a_hall: start on domain 88 with FollowPathGoal FollowPathDWB FollowPathMPPI_G_settle_A3_e_f_g FollowPathRL FollowPathRLShim
+a_hall start 2026-12-12T02:16:06+09:00 avail 15209MB domain 88 args mppi_auto:=false nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/fam4b-1211/sim/fleet_gz_sim/nav_overrides/nav_families.yaml lidar_noise:=0.003
+a_hall: exit 0, bench a_hall: 6/6 repeats, 29 resets
+a_hall end 2026-12-12T02:33:42+09:00
+2026-12-12T02:33:44+09:00 e_corridor: start on domain 88 with FollowPathGoal FollowPathDWB FollowPathMPPI_G_settle_A3_e_f_g FollowPathRL FollowPathRLShim
+e_corridor start 2026-12-12T02:33:44+09:00 avail 15210MB domain 88 args mppi_auto:=false nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/fam4b-1211/sim/fleet_gz_sim/nav_overrides/nav_families.yaml lidar_noise:=0.003
+e_corridor: exit 0, bench e_corridor: 6/6 repeats, 29 resets
+e_corridor end 2026-12-12T02:51:22+09:00
+2026-12-12T02:51:24+09:00 d_robot: start on domain 88 with FollowPathGoal FollowPathDWB FollowPathMPPI_G_settle_A3_e_f_g FollowPathRL FollowPathRLShim
+d_robot start 2026-12-12T02:51:24+09:00 avail 14806MB domain 88 args mppi_auto:=false nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/fam4b-1211/sim/fleet_gz_sim/nav_overrides/nav_families.yaml lidar_noise:=0.003
+d_robot: exit 0, bench d_robot: 6/6 repeats, 29 resets
+d_robot end 2026-12-12T03:20:26+09:00
+2026-12-12T03:20:28+09:00 c_moving: start on domain 88 with FollowPathGoal FollowPathDWB FollowPathMPPI_G_settle_A3_e_f_g FollowPathRL FollowPathRLShim
+c_moving start 2026-12-12T03:20:28+09:00 avail 14237MB domain 88 args mppi_auto:=false nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/fam4b-1211/sim/fleet_gz_sim/nav_overrides/nav_families.yaml lidar_noise:=0.003
+c_moving: exit 0, bench c_moving: 6/6 repeats, 29 resets
+c_moving end 2026-12-12T03:54:33+09:00
+2026-12-12T03:54:34+09:00 q2e3: start on domain 88 with FollowPathGoal FollowPathDWB FollowPathMPPI_G_settle_A3_e_f_g FollowPathRL FollowPathRLShim
+a_hall start 2026-12-12T03:54:34+09:00 avail 15056MB domain 88 args mppi_auto:=false nav_overrides:=/mnt/c/Users/pjw/ros2camp/wt/fam4b-1211/sim/fleet_gz_sim/nav_overrides/nav_families.yaml lidar_noise:=0.003
+a_hall: exit 0, bench a_hall: 6/6 repeats, 30 resets
+a_hall end 2026-12-12T04:12:31+09:00
