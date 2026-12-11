@@ -18,7 +18,9 @@
 - 시나리오 a_hall · e_corridor · d_robot · c_moving(O_IN → M_E)과 q2e3(Q2 → E-3), 시나리오마다 controller마다 6판, 속도 상한 0.12 m/s.
 - controller: RPP `FollowPathGoal`, DWB `FollowPathDWB`, MPPI A3g `FollowPathMPPI_G_settle_A3_e_f_g`, RL `FollowPathRL`, RL+shim `FollowPathRLShim`
   (설정 `sim/fleet_gz_sim/nav_overrides/nav_families.yaml`).
-- 판 시각 · 칸(도메인 88/89) · 다시 돈 칸: (판 뒤)
+- 판 시각 · 칸(도메인 88/89) · 다시 돈 칸 · 건너뛴 칸: (판 뒤, `<OUT>/runs.txt`에서)
+- 조기 종료로 뺀 controller(`<OUT>/excluded.txt`)와 전체 멈춤(`<OUT>/STOP_ALL`): (판 뒤, 파일 내용 그대로.
+  규칙은 `criteria.md` 3절에 판 전에 정함)
 
 ## DWB 확인(판 전)
 
