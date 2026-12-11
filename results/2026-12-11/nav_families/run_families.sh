@@ -213,6 +213,14 @@ for s in "${SCENARIOS[@]}"; do
       log "$s: cannot read $blog (grep exit $g), stop" || exit 1
       exit 1
     fi
+  elif [ "$ran" = 1 ]; then
+    # 로그 없이 끝날 수 있는 끝 코드: 4(메모리 부족, run_bench.sh:49가 첫 로그 줄 :53보다 먼저), 130(INT/TERM trap, 어디서나),
+    # 126 · 127(bash가 run_bench.sh를 못 돌림). 3(잠금 없음)은 BENCH_LOCK=""라 나오지 않는다. 이것들은 위에서 칸 실패로 셌다
+    case $crc in
+      4|126|127|130) ;;
+      *) log "$s: Nav2 log missing ($blog, run_bench exit $crc), cannot check, stop" || exit 1
+         exit 1 ;;
+    esac
   fi
   # 이번 실행이 run_bench.sh를 불렀을 때만 그 판 기록으로 움직이지 않은 판을 판단한다
   if [ "$ran" = 1 ]; then
