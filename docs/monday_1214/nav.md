@@ -3,6 +3,7 @@
 > **기준 트리: `release/demo-1214`(= `feat/demo-nav-1214` 포함).** 이 문서를 쓴 12-12에는 두 브랜치가 아직 없다.
 > 아래 `NAV_CTL` · `NAV_PLANNER` · `LOCAL_INFLATION` 명령은 그 브랜치에서 만들 이름을 그대로 적은 것이다.
 > **그 브랜치가 확정되면 명령을 한 번 맞춰 볼 것**(맞춰 볼 곳은 끝의 "확인 필요" 목록).
+> **12-12 05:0x 갱신(창 3):** `feat/demo-nav-1214`이 **eeac89244**로 확정됐다(push). 9절 1 ~ 6번은 그 브랜치에서 맞춰 봤고 결과를 9절에 적었다. `release/demo-1214`에 그대로 들어갔는지는 창 2가 본다.
 
 - 쓴 곳: 집 PC, 로봇 · 배포 · Gazebo 없이 저장소만 읽고 썼다. 바탕 `origin/main` a3b81e005.
 - 번호는 사용자 원문 번호 그대로다. 3 · 4 · 6 · 7은 다른 절 몫이다.
@@ -302,6 +303,15 @@ pode_down $P2
 ---
 
 ## 9. 확인 필요 (`feat/demo-nav-1214` · `release/demo-1214` 확정 뒤 맞춰 볼 곳)
+
+**12-12 05:0x `feat/demo-nav-1214` eeac89244에서 맞춰 본 결과(창 3, 저장소 · WSL 사본으로만, 로봇에서는 안 봄):**
+- 1번 맞음: `NAV_CTL=rpp|a3g|a3h1` · `NAV_PLANNER=navfn|smac2d` · `LOCAL_INFLATION=<기울기>,<반지름>`. 잘못된 값은 `make_params.py`가 거절하고 `start.sh`가 exit 2로 끝난다(예: `LOCAL_INFLATION=100` → rc 2). `MPPI=1`+`NAV_CTL`, `NAV_CTL`+`RL_POLICY`/`CLEANER`, `smac2d`+`CLEANER`, `NO_MOTION`과 함께도 거절한다.
+- 2번 맞음: `MPPI_A3=g`는 `NAV_CTL=a3g`와 같다(둘을 함께 주면 거절, 빈 `MPPI_A3`는 끔). 12-10 키트(e1b30b503)의 `MPPI_A3=g` 파라미터와 이 브랜치 `NAV_CTL=a3g` 파라미터가 파일 전체에서 같다(서브에이전트 확인). 그래서 2.1절 (가)는 필요 없고 `run_a3.sh`를 그대로 쓴다.
+- 3번 맞음: 블록 이름 `FollowPathMPPI_G_settle_A3_e_f_g`, `pode/pode_nav_config/params/nav_ctl_blocks.yaml`에 `max_angular_accel: 3.2` · `angular_dist_threshold: 0.5`(b4b50866 mppi_a3.yaml 그대로 옮김).
+- 4번 맞음: `NAV_CTL=a3h1`이면 `controller_plugins`에 `FollowPathMPPI_G_settle_A3_e_f_g`와 `FollowPathMPPI_G_settle_A3_e_f_g_h1`이 둘 다 들어가고 Nav2 goal은 A3g로 시작한다. h1은 A3g와 `CostCritic.cost_weight`(1.0 → 0.5)만 다르다.
+- 5번 맞음: 키 이름은 `GridBased` 그대로이고 플러그인만 `nav2_smac_planner::SmacPlanner2D`로 바뀐다. **로봇에 `nav2_smac_planner`가 깔려 있는지는 아무도 확인하지 않았다**(5단계 전에 `ssh $P2 'ros2 pkg prefix nav2_smac_planner'`).
+- 6번 맞음: `bag_record.sh`가 `BAG_COSTMAP=1`(전역 · 지역 costmap · costmap_updates), `BAG_MPPI_A3=f|e|g`, `BAG_IMU=1`을 받는다(12-10 판 그대로). 새로 `BAG_MAX_BYTES`(기본 90000000 → 녹화 명령에 `--max-bag-size 90000000`, 0이면 안 나눔)가 붙었다. 나뉜 bag은 **폴더째** 열어야 조각을 모두 읽는다(`.mcap` 파일 하나만 열면 그 조각만). `BAG_MPPI_A3=g`는 h1 블록의 `compute_ms` · `delay_comp_pred`를 녹화하지 않는다(8.1 기록 칸에서 h1 계산 시간은 bag에 없다).
+- 그 밖: `deploy.sh`가 `pode_delay_comp`를 함께 보낸다(A3g의 DelayCompShim). `start.sh`는 잘못된 SPEED · RL 정책 이름에도 이제 exit 2를 낸다(main은 1).
 
 1. `start.sh`의 세 변수 이름과 값(`NAV_CTL` · `NAV_PLANNER` · `LOCAL_INFLATION`), 잘못된 값을 거절하는지.
 2. `start.sh`가 옛 `MPPI_A3=g`도 받는지(창 3이 `feat/demo-nav-1214`에 요청함) → 2단계 `run_a3g.sh`를 그대로 쓸 수 있는지. 못 받으면 2.1절 (가).
