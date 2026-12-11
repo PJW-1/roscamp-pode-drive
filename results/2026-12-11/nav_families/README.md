@@ -24,10 +24,14 @@
 
 - 헤드리스 확인(`headless_check.sh`, Gazebo 없이 controller_server 하나를 configure까지): 2026-12-11 19:26(로그 시각), 다섯 controller가 모두 만들어지고
   `inactive [2]`로 넘어갔다. DWB critic 일곱이 `Using critic ... / Critic plugin initialized`로 모두 올라왔다. A3g 사슬(RotationShim →
-  TimingShim → DelayCompShim → MPPI)과 RL 정책 store_arena_4b(max linear vel 0.12)도 올라왔다. 고친 것 없음(한 번 고칠 몫은 쓰지 않았다).
+  TimingShim → DelayCompShim → MPPI)과 RL 정책 store_arena_4b(max linear vel 0.12)도 올라왔다. 헤드리스 확인에서는 문제가 나오지 않았다.
+- 한 번 고침(판 전, 커밋 4c5e37a8b 뒤): Codex 검토가 Nav2 예시 값 `xy_goal_tolerance` 0.25 · `trans_stopped_velocity` 0.25를 짚었다.
+  RotateToGoal critic은 goal에서 xy_goal_tolerance 안에 들고 속도가 trans_stopped_velocity 이하면 그 뒤로 직진 궤적을 거부하는데,
+  우리 최고 속도 0.12는 늘 0.25 아래라 goal 0.25 m 앞에서 제자리 회전만 하고 goal checker 0.05 m 안에 못 들 수 있다
+  [추측: Nav2 jazzy rotate_to_goal.cpp 동작을 근거로 한 판단이고, 주행으로는 확인하지 않았다. 이 PC에는 소스가 없어 Codex가 인용한 원문을 대조하지 못했다].
+  두 값을 0.05(goal checker `general_goal_checker.xy_goal_tolerance`, RPP `min_approach_linear_velocity`)로 바꿨다.
+  나머지 critic 값과 한계는 그대로다. 이것으로 DWB 고침 몫(한 번)을 다 썼다.
 - 확인하지 않은 것: activate와 실제 주행(costmap TF가 없어서). 주행은 Gazebo 판에서 처음 본다.
-- DWB 예시 값 가운데 `trans_stopped_velocity` 0.25와 `xy_goal_tolerance` 0.25는 우리 최고 속도 0.12와 goal checker 0.05보다 크지만 Nav2 예시 그대로 두었다
-  (goal 판정은 controller_server의 goal checker가 한다).
 
 ## 표
 
@@ -47,4 +51,4 @@
 - `criteria.md`: 판 전 기준과 표 양식, 실행 명령, 시간 어림
 - `run_families.sh`: 판 실행(시나리오마다 heavy_slot.sh 칸 하나)
 - `headless_check.sh`: Gazebo 없는 controller_server configure 확인
-- `main/`, `q2e3/`: (판 뒤) `report.py` 결과
+- `main/`(네 시나리오 합친 표), `main/<시나리오>/`(시나리오별, 주기 놓침 포함), `q2e3/`: (판 뒤) `report.py` 결과

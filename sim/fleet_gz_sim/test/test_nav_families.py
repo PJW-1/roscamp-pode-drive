@@ -50,6 +50,17 @@ def test_dwb_uses_the_nav2_default_critics_and_our_limits():
     assert dwb["decel_lim_theta"] == pytest.approx(-3.2)
 
 
+def test_dwb_rotate_to_goal_window_does_not_stop_driving_outside_the_goal_checker():
+    """RotateToGoal은 goal에서 xy_goal_tolerance 안이고 속도가 trans_stopped_velocity 이하면
+    직진을 막는다. 창이 goal checker보다 넓거나 문턱이 최고 속도 이상이면
+    goal 밖에서 제자리 회전만 하게 된다."""
+    data = yaml.safe_load(NAV.read_text(encoding="utf-8"))
+    checker = _controllers(data)["general_goal_checker"]["xy_goal_tolerance"]
+    dwb = _controllers(_families())["FollowPathDWB"]
+    assert dwb["xy_goal_tolerance"] <= checker
+    assert dwb["trans_stopped_velocity"] < dwb["max_vel_x"]
+
+
 def test_a3g_speed_is_not_above_the_single_source():
     a3g = _controllers(_families())[A3G]
     assert a3g["vx_max"] <= launch_parts.nav_speed_mps(SPEED_FILE)

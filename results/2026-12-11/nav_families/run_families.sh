@@ -4,14 +4,18 @@
 # 사용(WSL, Git Bash에서는 이 파일을 부르는 스크립트 파일을 `MSYS_NO_PATHCONV=1 wsl -e bash <파일>`로):
 #   bash run_families.sh OUT_DIR [시나리오 ...]
 #   시나리오: a_hall e_corridor d_robot c_moving q2e3 (비면 다섯 모두, 이 순서)
-# 두 칸으로 나눠 돌리려면 시나리오를 나눠 두 번 부른다(OUT_DIR은 같아도 된다. 판 파일 이름에 시나리오가 들어간다).
+# 두 칸으로 나눠 돌리려면 시나리오를 나눠 두 번 부른다(OUT_DIR은 같아도 된다. 시나리오마다 폴더가 따로다).
+# 같은 시나리오를 다시 돌면 있던 OUT_DIR/<시나리오>를 OUT_DIR/<시나리오>.old-<시각>으로 옮기고 새로 돈다(판이 섞이지 않게).
+# 조기 종료(criteria.md 3절): 칸이 끝날 때마다 controller별 앞 3판을 보고, 셋 다 같은 실패면 다음 시나리오부터 뺀다
+# (RPP면 전체를 멈춘다). 칸이 연달아 두 번 실패(run_bench.sh가 0이 아님)해도 멈춘다. 두 번 부른 것끼리는 결정을 나누지 않는다.
 # 환경 변수:
 #   FAM_CONTROLLERS  돌 controller(공백으로 나눔). 첫 것이 출발점으로 되돌아가는 controller라 FollowPathGoal을 앞에 둔다.
 #                    비면 FollowPathGoal FollowPathDWB FollowPathMPPI_G_settle_A3_e_f_g FollowPathRL FollowPathRLShim
 #   FAM_REPEATS      시나리오마다 controller마다 판 수(기본 6)
 #   FAM_INSTALL      colcon install 폴더(기본 ~/gg_build/fam4/install)
 # 도메인은 잡은 칸으로 정한다: .heavy_run.lock → 88, .heavy_run.lock2 → 89(두 판이 동시에 돌아도 겹치지 않게).
-# 남는 것: OUT_DIR/legs/*.json(판별), OUT_DIR/<시나리오>/(launch · bench 로그), OUT_DIR/runs.txt, OUT_DIR/commit.txt.
+# 남는 것: OUT_DIR/<시나리오>/legs/*.json(판별), OUT_DIR/<시나리오>/<이름>/(launch · bench 로그),
+#   OUT_DIR/<시나리오>/runs.txt, OUT_DIR/runs.txt(대기 · 조기 종료), OUT_DIR/commit.txt.
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
@@ -44,10 +48,11 @@ cell() {
   source "$INSTALL/setup.bash"
   set -u
   export GALLIUM_DRIVER=d3d12 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-  local cfg=$REPO/tools/nav_bench/scenarios.yaml name=$s out=$OUT
-  if [ "$s" = q2e3 ]; then  # 11-22와 같은 설정 파일, 그 안의 시나리오 이름은 a_hall이라 폴더를 나눈다
-    cfg=$REPO/results/2026-11-22/compare_012/q2e3.yaml; name=a_hall; out=$OUT/q2e3
+  local cfg=$REPO/tools/nav_bench/scenarios.yaml name=$s out=$OUT/$s
+  if [ "$s" = q2e3 ]; then  # 11-22와 같은 설정 파일, 그 안의 시나리오 이름은 a_hall
+    cfg=$REPO/results/2026-11-22/compare_012/q2e3.yaml; name=a_hall
   fi
+  [ -e "$out" ] && mv "$out" "$out.old-$(date +%Y%m%dT%H%M%S)"
   # run_bench.sh의 자체 잠금(mkdir)은 끈다: 칸은 heavy_slot.sh가 잡았고, 그 잠금 파일과 이름이 겹친다
   BENCH_LOCK="" BENCH_DOMAIN=$dom BENCH_REPEATS=$REPEATS BENCH_CONTROLLERS="$CTLS" BENCH_CONFIG=$cfg \
     BENCH_OVERRIDES=$REPO/sim/fleet_gz_sim/nav_overrides/nav_families.yaml BENCH_LAUNCH_ARGS="mppi_auto:=false" \
@@ -56,9 +61,39 @@ cell() {
 export -f cell
 export OUT INSTALL REPO CTLS REPEATS
 
+# 칸의 판 기록에서 앞 3판이 모두 같은 실패(SUCCEEDED가 아닌 같은 status)인 controller와 그 status
+same_fail() {
+  python3 - "$1" "$REPEATS" <<'EOF'
+import json
+import sys
+from pathlib import Path
+legs, n = Path(sys.argv[1]), min(3, int(sys.argv[2]))
+by = {}
+for p in legs.glob("*.json"):
+    r = json.loads(p.read_text(encoding="utf-8"))
+    by.setdefault(r["controller"], {})[r["repeat"]] = r["status"]
+for ctl, st in by.items():
+    first = [st.get(i) for i in range(n)]
+    if None not in first and first[0] != "SUCCEEDED" and len(set(first)) == 1:
+        print(ctl, first[0])
+EOF
+}
+
 rc=0
+fails=0
 for s in "${SCENARIOS[@]}"; do
-  echo "$(date -Is) $s: waiting for a heavy slot" | tee -a "$OUT/runs.txt"
-  bash "$SLOT" bash -c 'cell "$1"' _ "$s" || rc=1
+  echo "$(date -Is) $s: waiting for a heavy slot (controllers $CTLS)" | tee -a "$OUT/runs.txt"
+  if bash "$SLOT" bash -c 'cell "$1"' _ "$s"; then fails=0; else rc=1; fails=$((fails + 1)); fi
+  if [ "$fails" -ge 2 ]; then
+    echo "$(date -Is) $s: second cell failure in a row, stop" | tee -a "$OUT/runs.txt"; exit 1
+  fi
+  while read -r ctl status; do
+    [ -n "$ctl" ] || continue
+    echo "$(date -Is) $s: $ctl failed its first 3 legs with $status" | tee -a "$OUT/runs.txt"
+    if [ "$ctl" = FollowPathGoal ]; then echo "RPP failed its first 3 legs: stop" | tee -a "$OUT/runs.txt"; exit 1; fi
+    CTLS=$(echo " $CTLS " | sed "s/ $ctl / /; s/^ *//; s/ *$//")
+    echo "$(date -Is) dropping $ctl from the next scenarios (early stop rule)" | tee -a "$OUT/runs.txt"
+  done < <(same_fail "$OUT/$s/legs")
+  export CTLS
 done
 exit $rc

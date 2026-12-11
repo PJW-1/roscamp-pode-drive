@@ -49,8 +49,11 @@ controller_server:
       linear_granularity: 0.05
       angular_granularity: 0.025
       transform_tolerance: 0.2
-      xy_goal_tolerance: 0.25
-      trans_stopped_velocity: 0.25
+      # 한 번 고침(12-11, 헤드리스 확인 뒤 Codex 지적을 받아): 예시 값 0.25 · 0.25를 그대로 두면 goal 0.25 m 안에서
+      # RotateToGoal이 0.12 m/s 주행을 "멈춤"으로 보고 직진을 막아, goal checker 0.05 m 밖에서 제자리 회전만 할 수 있다.
+      # xy_goal_tolerance는 goal checker(general_goal_checker 0.05)와, trans_stopped_velocity는 RPP min_approach_linear_velocity와 같게
+      xy_goal_tolerance: 0.05
+      trans_stopped_velocity: 0.05
       short_circuit_trajectory_evaluation: true
       stateful: true
       critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]

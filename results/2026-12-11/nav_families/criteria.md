@@ -14,7 +14,8 @@
 - 다섯 블록은 모두 `sim/fleet_gz_sim/nav_overrides/nav_families.yaml` 하나에 있고 bench가 `nav_overrides`로 줄 때만 뜬다.
   실물 `nav2_params.yaml`과 기본 controller는 그대로다(`sim/fleet_gz_sim/test/test_nav_families.py`가 지킨다).
 - 속도 상한 0.12 m/s(`pode/pode_nav_config/params/nav_speed.yaml`). RPP · RL은 `sim_nav_params`가 자르고, DWB · A3g는 값에 0.12를 직접 적었다.
-- DWB 블록은 헤드리스 확인 뒤 한 번만 고칠 수 있다(고쳤으면 README "DWB 확인" 절에 무엇을 왜).
+- DWB 블록은 헤드리스 확인 뒤 한 번만 고칠 수 있다. 그 한 번을 판 전에 썼다: `xy_goal_tolerance` · `trans_stopped_velocity`
+  0.25 → 0.05(README "DWB 확인" 절). 판 중에는 더 고치지 않는다.
 
 ## 2. 조건
 
@@ -44,6 +45,11 @@
 - 통로 판: 계획 경로와 실제 궤적이 모두 corridor_band 안. 첫 표는 길(통로/밖)로 나눠 적고, Welch 차이는 통로 밖 판을 뺀다.
 - 실시간 비(sim 시간 / 벽시계 시간) 0.9 미만 판은 칸마다 수를 적고 판정에서 빼지 않는다. 그런 판 때문에 다시 돌지 않는다.
 - 칸(시나리오 하나)이 Nav2를 못 띄우거나 반복을 다 마치지 못하면 이유를 적고 그 칸만 한 번 통째로 다시 돈다. 다시 돈 것도 README에 적는다.
+  다시 돌 때 `run_families.sh`가 있던 `<OUT>/<시나리오>`를 `<시나리오>.old-<시각>`으로 옮기므로 앞 판과 섞이지 않는다.
+- 조기 종료(`docs/시험_단계_안내.md` 2절 4번, 이 비교에서 새로 둔 규칙): 칸이 끝날 때마다 controller별 앞 3판이 모두 같은 실패
+  (SUCCEEDED가 아닌 같은 status)면 그 controller를 다음 시나리오부터 빼고 `<OUT>/runs.txt`에 적는다. RPP(되돌아가기 담당)면 전체를 멈춘다.
+  한 Gazebo 안에서 번갈아 도므로 칸 중간에는 빼지 못한다. 칸이 연달아 두 번 실패하면("같은 실패 두 번") 멈추고 기록한다.
+  두 칸으로 나눠 부른 두 실행은 뺀 결정을 서로 나누지 않으므로, 한쪽에서 빠지면 다른 쪽의 남은 시나리오에서도 빼고 다시 부를지 README에 적는다.
 - 같은 시나리오의 다섯 controller는 한 Gazebo 안에서 번갈아 돌므로 두 칸 병렬은 시나리오 단위로만 나눈다(controller를 칸에 나누지 않는다).
 
 ## 4. 재는 것(표 양식, `tools/nav_bench/report.py`가 만든다)
@@ -80,10 +86,16 @@ wait
 
 ```bash
 cd $W
-python3 tools/nav_bench/report.py --config tools/nav_bench/scenarios.yaml --legs $OUT/legs --base FollowPathGoal \
-  --logs $OUT/*/launch_*.out --out results/2026-12-11/nav_families/main
+# 주기 놓침은 launch 로그를 벽시계 시각으로 판에 대므로, 동시에 돈 다른 시나리오의 로그가 섞이지 않게 시나리오마다 따로 만든다
+for s in a_hall e_corridor d_robot c_moving; do
+  python3 tools/nav_bench/report.py --config tools/nav_bench/scenarios.yaml --legs $OUT/$s/legs --base FollowPathGoal \
+    --logs $OUT/$s/$s/launch_*.out --out results/2026-12-11/nav_families/main/$s
+done
 python3 tools/nav_bench/report.py --config results/2026-11-22/compare_012/q2e3.yaml --legs $OUT/q2e3/legs \
-  --base FollowPathGoal --logs $OUT/q2e3/*/launch_*.out --out results/2026-12-11/nav_families/q2e3
+  --base FollowPathGoal --logs $OUT/q2e3/a_hall/launch_*.out --out results/2026-12-11/nav_families/q2e3
+# 네 시나리오를 한 표·그림으로 볼 때는 로그 없이(주기 놓침 칸은 "-"): 주기 놓침은 위 시나리오별 표에서 옮긴다
+python3 tools/nav_bench/report.py --config tools/nav_bench/scenarios.yaml --base FollowPathGoal \
+  --legs $OUT/a_hall/legs $OUT/e_corridor/legs $OUT/d_robot/legs $OUT/c_moving/legs --out results/2026-12-11/nav_families/main
 ```
 
 ## 6. 시간 어림
