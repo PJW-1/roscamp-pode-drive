@@ -142,7 +142,7 @@ def span_gap(seq, ts, te, shelves, near=sgm.NEAR_M):
             "place": f"{sgm.shelf_name(k, r)} {sgm.face_of(shelf_pt, r)}",
             "body_point_local": [round(v, 4) for v in local], "body_part": sgm.body_part(local),
             "pose": [round(v, 4) for v in pose], "nearest_m": round(closest[0], 4),
-            "centre_to_shelf_m": round(point_rect(pose[:2], r), 4)}
+            "centre_to_shelf_m": round(point_rect(pose[:2], r), 4), "centre_raw": point_rect(pose[:2], r)}
 
 
 def point_rect(p, r) -> float:
@@ -179,12 +179,12 @@ def window_gaps(seq, w, shelves):
 def scene_of(row) -> str:
     """(2) 장면이 생겼나: clean_tuck 구간(결과 전)의 최소 틈 자리가 SCENE_PLACE이고, 그때 로봇 중심에서 그 진열대까지
     실제 거리(유클리드)가 0.15 m 안인 명령이 있으면 생김. 최소 틈 셈은 원본처럼 축마다 0.15 m 상자 조건이지만
-    장면 판정만 실제 거리로 본다(판 전 검토 뒤 고침). 참 자세 표본이 없어 틈을 못 구한 구간이 있으면 "관측 못 함"."""
+    장면 판정만 실제 거리로 본다(판 전 검토 뒤 고침). 거리는 반올림 전 값(centre_raw)으로 본다(1 cm 문턱의 gap_raw와 같음). 참 자세 표본이 없어 틈을 못 구한 구간이 있으면 "관측 못 함"."""
     if not row["tuck_cmds"]:
         return "clean_tuck 없음"
     gaps = [w.get("window_gap") for w in row["windows"]]
     if any(g and g.get("place") == SCENE_PLACE and g.get("gap_m") is not None
-           and g.get("centre_to_shelf_m", 0.0) <= sgm.NEAR_M + 1e-9 for g in gaps):
+           and g.get("centre_raw", g.get("centre_to_shelf_m", 0.0)) <= sgm.NEAR_M + 1e-9 for g in gaps):
         return "장면 생김"
     return "관측 못 함" if any(g is None for g in gaps) else "clean_tuck 다른 자리"
 

@@ -8,13 +8,15 @@
 #   - 칸 1(~/ros2camp/.heavy_run.lock)만: HEAVY_SLOT_ONLY=1이고 HEAVY_LOCK이 칸 1이어야 돈다
 #   - 무효 판(h4_judge.py --check: fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 또는 없음)은 같은 번호로 한 번 더 돈다.
 #     두 무효의 까닭(숫자를 뺀 글)이 하나라도 겹치면 같은 실패로 보고 멈춘다(끝 코드 4). 검사 도구가 죽거나 JSON을 못 내면
-#     "check 실패"라는 까닭 하나로 센다(tuck_check.py). 겹치지 않으면 그 판을 "판정 못 함"으로 두고 다음 판으로 간다
+#     "check 실패"라는 까닭 하나로 센다(tuck_check.py). 까닭은 종류(rtf · memstop · fleet_record 없음)로 비교한다.
+#     비교 도구가 실패해도 멈춘다(끝 코드 4). 겹치지 않으면 그 판을 "판정 못 함"으로 두고 다음 판으로 간다
 #   - 판이 끝나면(무효 아님 → VALID) clean_tuck_spins.py --costmap으로 clean_tuck 구간 · 회전 구간 · 목표 · costmap 칸을 남기고
-#     장면이 생겼는지 적는다. 분석이 성공해야 DONE을 쓴다. 분석이 실패하면 끝 코드 5이고, 다시 부르면 판은 다시 돌지 않고
+#     장면이 생겼는지 적는다. 분석이 성공해야 DONE(첫 줄 "run_tuck analysis v2")을 쓴다. 분석이 실패하면 끝 코드 5이고, 다시 부르면 판은 다시 돌지 않고
 #     분석만 다시 한다(VALID는 있고 DONE이 없는 판). h4_judge.py 판정(시연 기준)은 돌리지 않는다
 # 판 끝 조건(출고 8건 + 첫 CLEAN_LAP_DONE 뒤 20 s, summary.json 기다림 120 s, 한도 25분) · 메모리 1500 MB 멈춤 · bag 토픽은 run_h4.sh 그대로다.
 # 사용(WSL): HEAVY_SLOT_ONLY=1 ~/ros2camp/heavy_slot.sh env HEAVY_LOCK_HELD=1 BUILD_DIR=... bash run_tuck.sh [N=3] [첫 번호=1]
 #        bash run_tuck.sh --dry-run   # Gazebo 없이 문법 · 인자 · 빌드 · 잠금 설정만 본다
+#        TUCK_HOOK=<파일>            # 시험 고리(test_run_tuck.py만 쓴다)
 # 끝 코드: 0 N판 끝, 3 판정 못 한 판이 있음, 5 분석 실패한 판이 있음(3과 겹치면 5), 4 같은 무효 두 번으로 멈춤,
 #          1 설정 · precheck · 가드 멈춤
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
@@ -74,12 +76,6 @@ if [ "$DRY" = 1 ]; then
   exit $miss
 fi
 
-heavy_check || exit 1
-slot_ok || exit 1
-need_build || exit 1
-mkdir -p "$OUT"
-guard_on
-lpid=""; bpid=""
 stop_group() {  # $1 = pgid
   [ -n "$1" ] || return 0
   kill -INT -- "-$1" 2>/dev/null
@@ -94,11 +90,11 @@ stop_launch() {  # run_h4.sh와 같다: launch에만 SIGINT, 60 s 안에 안 끝
   echo "[$(basename "$1")] launch still alive 60 s after SIGINT: stopping the whole group" | tee -a "$1/run_meta.txt"
   stop_group "$lpid"
 }
-trap 'stop_group "$bpid"; [ -n "$lpid" ] && kill -0 "$lpid" 2>/dev/null && stop_launch "${out:-$R}"; gz_guard_post > /dev/null 2>&1' EXIT
-trap 'exit 130' INT TERM HUP
-ros_env "$DOMAIN" "ngc_tuck_$$" || exit 1
-band=$(python3 -c "import fleet_core.common.params as p; print(p.load_params().clean_band_from_plan)" 2>&1)
-[ "$band" = True ] || { say "installed default clean_band_from_plan is not True ($band): stop"; exit 1; }
+band_ok() {
+  local band
+  band=$(python3 -c "import fleet_core.common.params as p; print(p.load_params().clean_band_from_plan)" 2>&1)
+  [ "$band" = True ] || { say "installed default clean_band_from_plan is not True ($band): stop"; return 1; }
+}
 
 one() {  # $1 = 판 폴더. 0 판이 끝남, 5 precheck, 75 가드 (run_h4.sh의 one()과 같은 순서)
   local out=$1 t0 avail f now ships lap done_at sum_at rc fn
@@ -164,22 +160,44 @@ one() {  # $1 = 판 폴더. 0 판이 끝남, 5 precheck, 75 가드 (run_h4.sh의
 # 판 분석: 성공하면 DONE. 0 성공, 1 실패(판은 VALID로 남아 다음에 분석만 다시)
 analyze() {  # $1 = 판 폴더, $2 = 이름
   local scene
+  rm -f "$1/DONE"  # 옛 · 덜 된 표지를 남기지 않는다
   if ! nice -n 19 python3 "$SPINS" "$1" --costmap --json "$1/clean_tuck.json" > "$1/clean_tuck.md" 2> "$1/clean_tuck.err"; then
     say "$2 clean_tuck_spins failed (see clean_tuck.err): run kept as VALID, analysis only next time"; return 1
   fi
   scene=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["scene"])' "$1/clean_tuck.json" 2>/dev/null)
   [ -n "$scene" ] || { say "$2 no scene in clean_tuck.json: run kept as VALID"; return 1; }
   echo "$scene" > "$1/scene.txt"
-  date -Is > "$1/DONE"
+  printf '%s\n%s\n%s\n' "$DONE_TAG" "$(date -Is)" "$1/clean_tuck.json" > "$1/DONE"
   say "$2 scene: $scene"
 }
 worse() { [ "$1" -gt "$status" ] && status=$1; }
+# DONE은 이 판(v2)의 분석이 성공했다는 표지다. 첫 줄 표지와 분석 결과(clean_tuck.json · scene.txt)가 있어야 끝난 판으로 본다.
+# 분석 전에 DONE을 쓰던 옛 실행기의 표지는 끝난 판으로 보지 않는다(판 전 검토 뒤 고침)
+DONE_TAG="run_tuck analysis v2"
+done_ok() { [ "$(head -n 1 "$1/DONE" 2>/dev/null)" = "$DONE_TAG" ] && [ -s "$1/clean_tuck.json" ] && [ -s "$1/scene.txt" ]; }
+
+# 시험 고리: TUCK_HOOK 파일이 있으면 여기서 읽는다(test_run_tuck.py가 잠금 · 빌드 확인을 끄고 판 · 검사 · 분석을 가짜로 바꾼다).
+# 주지 않으면 아무것도 바뀌지 않는다
+# shellcheck disable=SC1090
+[ -n "${TUCK_HOOK:-}" ] && . "$TUCK_HOOK"
+
+heavy_check || exit 1
+slot_ok || exit 1
+need_build || exit 1
+mkdir -p "$OUT"
+guard_on
+lpid=""; bpid=""
+trap 'stop_group "$bpid"; [ -n "$lpid" ] && kill -0 "$lpid" 2>/dev/null && stop_launch "${out:-$R}"; gz_guard_post > /dev/null 2>&1' EXIT
+trap 'exit 130' INT TERM HUP
+ros_env "$DOMAIN" "ngc_tuck_$$" || exit 1
+band_ok || exit 1
 
 status=0
 say "tuck start: N=$N first=$FIRST build=$BUILD_DIR domain=$DOMAIN slot=$HEAVY_LOCK partition=$GZ_PARTITION chain=$GZ_CHAIN"
 for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   RUN=$OUT/${i}_tuck
-  [ -e "$RUN/DONE" ] && { say "${i}_tuck done before, skip"; continue; }
+  done_ok "$RUN" && { say "${i}_tuck done before, skip"; continue; }
+  [ -e "$RUN/DONE" ] && say "${i}_tuck has an old or incomplete DONE: not finished"
   if [ -e "$RUN/VALID" ]; then
     say "${i}_tuck valid before, analysis only"
     analyze "$RUN" "${i}_tuck" || worse 5
@@ -204,8 +222,10 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
     say "${i}_tuck try $try invalid: ${kind:-check 실패}"
     [ -n "$kind" ] || kind="check 실패"
     move_aside "$RUN" "invalid_$try" || { say "cannot move ${i}_tuck aside: stop"; exit 1; }
-    if [ -n "$last" ] && python3 "$TCHECK" same "$last" "$kind"; then
-      say "${i}_tuck invalid twice with a shared reason (before: $last; now: $kind): stop"; exit 4
+    if [ -n "$last" ]; then
+      python3 "$TCHECK" same "$last" "$kind"; src=$?
+      [ $src = 0 ] && { say "${i}_tuck invalid twice with a shared reason (before: $last; now: $kind): stop"; exit 4; }
+      [ $src = 1 ] || { say "${i}_tuck reason compare failed (rc=$src): stop"; exit 4; }
     fi
     [ "$try" = 2 ] && { say "${i}_tuck invalid twice for different reasons: undetermined"; worse 3; }
     last=$kind

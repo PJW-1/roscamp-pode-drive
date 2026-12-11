@@ -165,6 +165,19 @@ def test_span_gap_reports_the_euclidean_centre_distance_to_that_shelf():
     pose = (1.014 + 0.14, 0.364 - 0.14, 0.0)  # 남동 모서리에서 축마다 0.14 m: 상자 안, 실제 0.198 m
     g = cts.span_gap([(1.0, *pose)], 1.0, 1.0, [SOUTH_WEST])
     assert g["gap_m"] is not None and math.isclose(g["centre_to_shelf_m"], math.hypot(0.14, 0.14), abs_tol=1e-4)
+    assert g["centre_raw"] == cts.point_rect(pose[:2], SOUTH_WEST)
+
+
+def test_the_scene_uses_the_unrounded_centre_distance():  # 1 cm 문턱(gap_raw)과 같은 방식(판 전 검토 뒤 고침)
+    def row(raw):
+        return {"tuck_cmds": 1, "windows": [{"window_gap": {"gap_m": 0.02, "place": cts.SCENE_PLACE,
+                                                            "centre_to_shelf_m": round(raw, 4), "centre_raw": raw}}]}
+    assert cts.scene_of(row(0.15004)) == "clean_tuck 다른 자리"  # 4자리 반올림하면 0.15
+    assert cts.scene_of(row(0.15)) == "장면 생김"
+    pose = (1.014 + 0.1061, 0.364 - 0.1061, 0.0)  # 남동 모서리에서 축마다 0.1061 m: 실제 0.15005 m, 반올림 0.15
+    g = cts.span_gap([(1.0, *pose)], 1.0, 1.0, [SOUTH_WEST])
+    assert g["centre_to_shelf_m"] == 0.15 and g["centre_raw"] > 0.15
+    assert cts.scene_of({"tuck_cmds": 1, "windows": [{"window_gap": g}]}) != "장면 생김"
 
 
 def test_costmap_kind_comes_from_the_run_build_record(tmp_path):
