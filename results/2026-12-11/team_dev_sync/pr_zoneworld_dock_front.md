@@ -1,0 +1,49 @@
+# 팀 PR 본문 초안: fix/zoneworld-dock-front-2026-12-11 → dev
+
+사용자가 직접 낸다(창 2는 팀 레포에 올리지 않음). 브랜치는 개인 저장소 origin에 push함, 팀 dev `d5016ddb`에서 갈라짐, 커밋 7개(끝 `ebb2303f`). 커밋 메시지는 팀 형식이고 AI 표시가 없다.
+
+---
+
+**제목:** fix(sim, pode_fsm): #61 후속 — ZoneWorld가 도크 앞 자리 Dock을 받고, 무동작 Dock 시험과 주차 y 0.103을 맞춤
+
+## 무엇이 깨졌나
+
+#61(S7 도크 앞 자리)부터 시뮬 기본값이 `dock_front: true`라서, 관제는 도크 앞 자리(W_F 등, 도크에서 0.064 m)에 서서 마커 쪽을 본 뒤 Dock을 보낸다. 그런데 이 동작을 따라가지 못한 곳이 셋 있었다.
+
+1. **헤드리스 세계(ZoneWorld)가 앞 자리 Dock을 거절했다.** `sim/fake_robots/fake_robots/world/apply.py`는 도크 지점 0.05 m 안에서만 Dock을 받았다(`DOCK_NEAR_M`). 그래서 앞 자리에서 보낸 Dock은 명령 위반(I4)으로 실패하고, 관제가 DOCK_FAILED를 세 번 겪은 뒤 로봇을 격리해 주문이 끝나지 않았다. 가짜 Pode(`fake_pode_node.py`)는 이미 앞 자리 도킹을 흉내 내고 있어서 두 대역의 규칙이 달랐다.
+2. **pode_fsm 무동작 Dock 시험(`test_ros_no_motion.py`)이 팀 dev에서도 실패했다.** 시험은 P-1 근처에서 Dock을 보내는데, 가짜 Pode는 마커를 못 본 것(dock_blind)으로 실패하고 무동작 pode_fsm은 성공해서 두 결과가 달랐다.
+3. **옛 주차 y 0.10 사본이 남아 있었다.** v7 `dock_markers`는 주차 칸 y를 0.103으로 주는데, 시작 자세 기본값과 실행 안내 몇 곳이 0.10(3 mm 차이)이었다.
+
+## 어떻게 고쳤나
+
+1. **도킹 규칙 하나를 두 대역이 함께 쓴다.** 새 파일 `sim/fake_robots/fake_robots/dock_front.py`(ROS 없음)에 가짜 Pode의 규칙을 옮겼다.
+   - 도크 자리 5 cm 안이면 받는다.
+   - 마커 표가 있는 도크는 앞 자리 5 cm 안이고 방향 차이가 15° 안이면 받고, 도킹하는 동안 로봇을 도크 자리로 옮긴다.
+   - 가짜 Pode는 이 함수를 불러 쓰도록만 바꿨다(동작은 같다).
+   - ZoneWorld `apply.py` `_dock_run`도 이 규칙으로 받고, `runs.py` `DockRun`이 `dock_s` 동안 앞 자리에서 도크 자리로 옮긴다. 바퀴 고장(Stuck) 중에는 옮기지 않는다(가짜 Pode와 같음).
+   - Dock 목표는 스테이션과 주차 칸만 받는다. 지도의 다른 노드(예: Q1)로 온 Dock은 예전처럼 I4로 거절한다.
+2. **무동작 Dock 시험이 도크 앞 자리에서 Dock을 보낸다.** Dock 전에 Q2로 간 뒤 Q2 → Q1 → W_F를 따라가 동쪽(마커 쪽)을 보고 선다. 한 구간이 20 s 결과 한도 안에 들도록 둘로 나눴다. 새 두 단계도 다른 단계처럼 가짜 Pode와 무동작 결과를 정확히 비교한다(`r == f`). 가짜 Pode가 이제 W에 도킹하므로 도킹 뒤 단계의 경로를 P-1 → E-1에서 W → M_E로 바꿨다(두 쪽 모두 연결 허용 0.15 m 안). 비교 조건은 하나도 풀지 않았다.
+3. **주차 y 0.10을 0.103으로 맞췄다.** `pode_fsm`의 `loc_trust_ros.py` `V7_SLOTS`, `pode_fsm.launch.py`, `node.py` 기본 `initial_y`, `loc_trust.py` 주석, 두 README, `tools/real_pode`의 `real_pode.launch.py` · `start.sh` · README · `transport_cleaner/robots.sh` · `test_robots.sh`, 관제 통합 시험 실행 안내 HTML, `fleet_map_v7.yaml` 그림 주석. 시험 입력값 · 로그 예시처럼 일부러 0.10을 쓰는 곳은 그대로 두었다.
+
+`dock_front`를 끄는 옵션은 더하지 않았다.
+
+## 시험
+
+WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴더에서), localhost.
+
+| 묶음 | 결과(이 브랜치) | 팀 dev `d5016ddb` |
+|---|---|---|
+| `sim/fake_robots` | 957 passed, 3 skipped | 949 passed, 3 skipped |
+| `pode/pode_fsm` | 748 passed, 6 skipped | 1 failed(`test_ros_no_motion`), 747 passed, 6 skipped |
+| `pc/fleet_core` | 2303 passed, 5 xfailed | (같음) |
+| `tools/real_pode/transport_cleaner/test_robots.sh` | 실패 0 | — |
+
+- fake_robots에서 늘어난 8개는 새 시험 `test_world_dock_front.py`다. 앞 자리 W_F에서 Dock하면 W에 W 방향으로 도킹, 주차 P-1(E-1에서), 도크 자리에서 Dock, 앞 자리지만 30° 틀어 섬(거절), 먼 자리(거절), 도크가 아닌 노드(거절), 바퀴 고장 중 도킹(옮기지 않음), v7 운반 판(시드 1)이 DOCK_FAILED 없이 주문을 모두 끝냄.
+- 고치기 전 커밋에서 새 시험이 실패하는 것을 먼저 확인했다(앞 자리 · 주차 · 운반 판 3개 실패).
+- 개인 쪽 합친 트리(팀 dev + 개인 main)에서도 전체 시험을 다시 돌렸다: G2_RESULT_PLACEHOLDER
+
+## 같이 봐 주면 좋은 것
+
+- 이 PR로 ZoneWorld의 Dock 명령 검사(I4)가 받는 자리가 넓어진다(도크 자리 5 cm → 그에 더해 앞 자리 5 cm · 15°, 주차 칸). #61 뒤 관제가 실제로 보내는 Dock을 받기 위한 것이다.
+- 바퀴 고장 중인 로봇의 도킹은 고장이 풀릴 때까지 결과 없이 멈춘다(예전 ZoneWorld는 그대로 끝냈다). 가짜 Pode도 고장 중에는 도킹을 진행하지 않으므로 그쪽에 맞췄다.
+- 고치지 않은 것: 가짜 Pode는 스테이션 · 주차 칸이 아닌 id나 마커 표가 없는 도크로 온 Dock을 어디서든 받는다. ZoneWorld와 규칙이 다른 곳이라 따로 볼 만하다.
