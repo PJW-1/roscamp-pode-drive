@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 전체 빌드(G1) + 전체 시험(G2) 한 트리. WSL에서 돈다.
 # 사용: full_tests.sh <main|team|merged> <ROS 도메인> <커밋>
+#   INCR="<패키지> ..."를 주면 build · install을 지우지 않고 그 패키지만 다시 빌드한다(G2 다시 판, 두 칸이 찬 동안의
+#   작은 빌드 규칙: --packages-select, --parallel-workers 1, nice -n 19). 바뀐 패키지 목록은 부르는 쪽(g2b.sh)이 정한다.
 #   사본 ~/gg_build/s1211/<이름>/src(prep_tree.sh가 만든 git 사본, LF)에서 깨끗이 빌드하고
 #   (install이 src 안에 생겨 run_scenarios.sh가 그대로 돈다)
 #   시험 묶음마다 pytest junit xml을 out/에 남긴다. 도메인을 코드에 고정한 묶음은 잠금 하나로 트리 사이에서 한 번에 하나만 돈다.
@@ -13,14 +15,20 @@ LOCK_FM=$HOME/.fleet_manager_tests.lock   # fleet_manager 시험(도메인 50~59
 LOCK_PIN=$HOME/.s1211_pinned.lock         # service_bridge(94) · fleet_gz_sim(42 · 44 · 97) · tools/test(TEST_DOMAIN)
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$(git -C "$SRC" rev-parse "$SHA^{commit}")" ] || { echo "src is not $SHA"; exit 2; }
 mkdir -p "$OUT"
-rm -rf "${SRC:?}/build" "${SRC:?}/install" "${SRC:?}/log" "${OUT:?}"/*
+if [ -z "${INCR:-}" ]; then rm -rf "${SRC:?}/build" "${SRC:?}/install" "${SRC:?}/log"; fi
+rm -rf "${OUT:?}"/*
 # shellcheck disable=SC1091
 source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh
 export ROS_DOMAIN_ID=$DOM ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST PYTHONDONTWRITEBYTECODE=1
-{ echo "name $NAME sha $(git -C "$SRC" rev-parse HEAD) domain $DOM"; date -Is; nproc; free -m | head -2; } > "$OUT/env.txt"
+{ echo "name $NAME sha $(git -C "$SRC" rev-parse HEAD) domain $DOM incr ${INCR:-none}"; date -Is; nproc; free -m | head -2; } > "$OUT/env.txt"
 cd "$SRC" || exit 3
 colcon list --names-only > "$OUT/packages.txt" 2>&1
-nice -n 10 colcon build --event-handlers console_direct- > "$OUT/build.log" 2>&1
+if [ -n "${INCR:-}" ]; then
+  # shellcheck disable=SC2086
+  nice -n 19 colcon build --packages-select $INCR --parallel-workers 1 --event-handlers console_direct- > "$OUT/build.log" 2>&1
+else
+  nice -n 10 colcon build --event-handlers console_direct- > "$OUT/build.log" 2>&1
+fi
 brc=$?
 echo "build rc=$brc packages=$(wc -l < "$OUT/packages.txt") $(grep -E '^Summary:' "$OUT/build.log" | tail -1)" > "$OUT/summary.txt"
 [ "$brc" = 0 ] || { echo "BUILD FAILED"; date -Is >> "$OUT/env.txt"; exit 4; }

@@ -46,6 +46,10 @@ def run_g4(d: Path, dom: str) -> dict:
             out["reasons"].append("g4:" + k.split(" ")[0])
         elif ok is not True:
             out["undetermined"] = f"item {k} not judged"
+    if len(v.get("items") or {}) != 6:   # judge_gz.py 여섯 항목
+        out["undetermined"] = out["undetermined"] or "verdict.json does not have the six judge_gz items"
+    if v["verdict"] == "FAIL" and not out["reasons"]:
+        out["reasons"].append("g4:verdict_FAIL")
     t = ((v.get("record") or {}).get("orders") or {}).get("duration_s")
     if not isinstance(t, (int, float)):
         out["undetermined"] = out["undetermined"] or "duration_s missing"

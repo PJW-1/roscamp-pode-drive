@@ -22,6 +22,8 @@ case $(readlink -f "$HEAVY_LOCK") in
 esac
 heavy_check || exit 1
 need_build || exit 1
+[ "$(cat "$BUILD_DIR/.built_head" 2>/dev/null)" = "$(git -C "$SRC" rev-parse HEAD)" ] \
+  || { say "build $BUILD_DIR was not made from source HEAD (no or other .built_head): run g4_start.sh"; exit 1; }
 for c in $REQUIRE bcb76d1e 0daa81e52 044f5cace; do
   git -C "$SRC" merge-base --is-ancestor "$c" HEAD 2>/dev/null || { say "build source $SRC does not contain $c: stop"; exit 1; }
 done
