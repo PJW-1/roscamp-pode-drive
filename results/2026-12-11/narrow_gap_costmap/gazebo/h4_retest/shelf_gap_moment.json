@@ -709,16 +709,22 @@
    "local_costmap/costmap": {
     "t": 242.0,
     "res": 0.0125,
+    "t_minus_grid_s": 0.24,
+    "t_minus_tf_s": 0.004,
     "frame": "odom",
     "at_shelf_point": 0,
-    "at_robot_centre": 0
+    "at_robot_centre": 0,
+    "why": null
    },
    "global_costmap/costmap": {
     "t": 240.57,
     "res": 0.01,
+    "t_minus_grid_s": 1.67,
+    "t_minus_tf_s": null,
     "frame": "map",
     "at_shelf_point": 100,
-    "at_robot_centre": 100
+    "at_robot_centre": 100,
+    "why": null
    }
   }
  },
@@ -1387,16 +1393,22 @@
    "local_costmap/costmap": {
     "t": 242.55,
     "res": 0.0125,
+    "t_minus_grid_s": 0.34,
+    "t_minus_tf_s": 0.012,
     "frame": "odom",
     "at_shelf_point": 0,
-    "at_robot_centre": 0
+    "at_robot_centre": 0,
+    "why": null
    },
    "global_costmap/costmap": {
     "t": 241.66,
     "res": 0.01,
+    "t_minus_grid_s": 1.23,
+    "t_minus_tf_s": null,
     "frame": "map",
     "at_shelf_point": 100,
-    "at_robot_centre": 100
+    "at_robot_centre": 100,
+    "why": null
    }
   }
  },
@@ -2020,16 +2032,22 @@
    "local_costmap/costmap": {
     "t": 262.53,
     "res": 0.0125,
+    "t_minus_grid_s": 0.31,
+    "t_minus_tf_s": 0.016,
     "frame": "odom",
     "at_shelf_point": 0,
-    "at_robot_centre": 0
+    "at_robot_centre": 0,
+    "why": null
    },
    "global_costmap/costmap": {
     "t": 262.56,
     "res": 0.01,
+    "t_minus_grid_s": 0.28,
+    "t_minus_tf_s": null,
     "frame": "map",
     "at_shelf_point": 100,
-    "at_robot_centre": 100
+    "at_robot_centre": 100,
+    "why": null
    }
   }
  },
@@ -2640,16 +2658,22 @@
    "local_costmap/costmap": {
     "t": 245.12,
     "res": 0.025,
+    "t_minus_grid_s": 0.44,
+    "t_minus_tf_s": 0.016,
     "frame": "odom",
     "at_shelf_point": 0,
-    "at_robot_centre": 0
+    "at_robot_centre": 0,
+    "why": null
    },
    "global_costmap/costmap": {
     "t": 245.54,
     "res": 0.025,
+    "t_minus_grid_s": 0.02,
+    "t_minus_tf_s": null,
     "frame": "map",
     "at_shelf_point": 100,
-    "at_robot_centre": 52
+    "at_robot_centre": 52,
+    "why": null
    }
   }
  },
@@ -3288,9 +3312,12 @@
    "global_costmap/costmap": {
     "t": 108.32,
     "res": 0.01,
+    "t_minus_grid_s": 0.87,
+    "t_minus_tf_s": null,
     "frame": "map",
     "at_shelf_point": 100,
-    "at_robot_centre": 100
+    "at_robot_centre": 100,
+    "why": null
    }
   }
  },
@@ -3934,9 +3961,12 @@
    "global_costmap/costmap": {
     "t": 184.37,
     "res": 0.01,
+    "t_minus_grid_s": 1.14,
+    "t_minus_tf_s": null,
     "frame": "map",
     "at_shelf_point": 100,
-    "at_robot_centre": 100
+    "at_robot_centre": 100,
+    "why": null
    }
   }
  },

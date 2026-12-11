@@ -99,10 +99,17 @@ python3 .../shelf_gap_moment.py each/{04,05,06,07,01,02,03}.json --md gazebo/h4_
 - costmap 칸 값:
   - global 100은 로봇 중심(급행 띠 안)에서도 100이다. keepout 마스크(급행 · 도크 구역) 값으로 보인다[추측].
   - local 값은 재시험 판에서 진열대 점 · 로봇 중심 모두 0이다.
+  - local 격자는 t보다 0.24 ~ 0.34 s 앞 것이다(확인 판 0.44 s). 조회에 쓴 odom→base_footprint는 t보다 0.004 ~ 0.016 s 앞 것이고, 그 tf 시각의 참 자세와 짝지어 옮겼다. global 격자는 t보다 0.02 ~ 1.67 s 앞 것이다. 판마다 값은 두 표의 costmap 칸에 있다.
 - 재시험 1_on에서 local costmap을 따로 열어 본 결과:
   - 로봇의 odom 자리는 local 창 한가운데였다(창 폭 비율 0.50 · 0.52). 그래서 칸 조회 변환은 맞다.
   - 그때 local costmap에는 로봇에서 0.34 m 안에 0보다 큰 칸이 하나도 없었다. 가장 가까운 칸은 0.348 m에 71, lethal은 0.455 m다. 진열대 A(8 cm 옆)와 북쪽 벽이 local에 없었다는 뜻이다.
-  - [추측] 좁은 띠에서 벽 · 진열대에 붙은 라이다 점을 지우는 `scan_filtered`(`pode_nav_config/params/scan_filter.yaml`, launch 인자 `narrow_strips`) 때문으로 보인다. 이 판에서 그 인자가 켜졌는지는 launch 인자를 보지 않아 확정하지 않았다.
+  - 스캔 거르개가 켜져 있었다 [확정].
+    - 시뮬에서 켬은 `sim/fleet_gz_sim/launch/gz.launch.py`의 `scan_filter`(기본 true, :73)와 `scan_filter_aisles`(비면 cleaners가 있을 때 true, :119 · :126)가 정한다.
+    - 그 결과 띠(`fleet_setup.narrow_strips`)가 `nav2.launch.py`의 `narrow_strips` 인자로 넘어간다(gz.launch.py :407-409 · :450).
+    - H4 실행기(`scripts/h4/run_h4.sh:71-73`)는 두 인자를 주지 않고 `cleaners:=pode3`를 준다. 그래서 `scan_filter` true, `scan_filter_aisles` true다.
+    - 새벽 3_on, 재시험 1_on, 확인 판의 `launch.log`에 세 로봇의 `scan_filter` 노드 기록이 있다.
+    - 지금 main의 `narrow_strips(v7, 0.05, aisles=True)`는 띠 17개다. 그 가운데 (0.5, 0.794) ~ (1.574, 1.03)이 진열대 A 북쪽 면 점과 급행 줄의 로봇 중심을 덮는다. 남쪽 진열대 모서리들도 띠 안이다.
+  - [추측] 그래서 진열대 A 면의 라이다 점이 local costmap에서 지워져 칸 값이 0이었다고 본다. 거르개가 그 순간의 스캔을 실제로 걸렀는지는 따로 보지 않았다. `launch.log`에는 "latest TF is 0.12 s from the scan; not filtering" 경고도 있다.
 
 ### 옛 main 확인 판 [확정]
 
@@ -160,8 +167,8 @@ python3 results/2026-12-11/narrow_gap_costmap/scripts/h4/shelf_gap_moment.py <�
 |---|---|---|
 | 1. pode1 참 자세가 없으면 원본과 다른 값 | 원본처럼 재지 않고(None) 표에 "pode1 참 자세 없음"으로 적음 | 없음(18판 모두 pode1 참 자세가 있음) |
 | 2. bag 벽시계를 시뮬 시각에 1:1로 더함 | plan · costmap · tf는 header 시각, cmd_vel만 참 자세 짝 사이 선형(짝 밖 · 0.5 s 넘는 빈 곳은 버림). bag에 `/clock` 없음 | 새벽 3_on의 움직임 답(서서 시계 방향 회전)은 그대로 |
-| 3. MoveOrderCmd 갱신 뒤 구간을 잘못 붙임 | 갱신은 같은 order에 구간을 덧붙이고, 진행은 마지막 끝난 seq로 고름(`pc/fleet_core` `move_orders.py` `_send_update`) | 새벽 1_on: "구간 2 → O"에서 "구간 1 → O_X"로. 나머지 운반 순간은 구간이 같음 |
-| 4. local costmap(odom)을 지도 좌표로 조회 | 참 자세에서 본 상대 위치를 t 직전 odom→base_footprint(bag tf)에 얹어 조회. tf가 없거나 0.2 s 넘게 묵으면 값을 내지 않음 | 새벽 판에는 local이 없음. 재시험 · 확인 판의 local 값은 이 고침 뒤 처음 낸 값 |
+| 3. MoveOrderCmd 갱신 뒤 구간을 잘못 붙임 | 갱신은 같은 order에 구간을 덧붙이고, 진행은 마지막 끝난 seq로 고름(`pc/fleet_core` `move_orders.py` `_send_update`). 재검토 뒤: 로봇이 `ORDER_UPDATE_REJECTED`로 거절하면 이전 goal과 구간으로 되돌리고 그 피드백을 받음(`order_answers.py` `_update_failed`) | 새벽 1_on: "구간 2 → O"에서 "구간 1 → O_X"로. 나머지 운반 순간은 구간이 같음. 18판 fleet_record에 거절 표지는 0건(갱신은 판마다 28 ~ 29건)이라 거절 고침으로 바뀐 값은 없음 |
+| 4. local costmap(odom)을 지도 좌표로 조회 | t 직전 odom→base_footprint(bag tf)와 그 tf 시각으로 보간한 참 자세를 짝으로 지도 점을 odom에 옮겨 조회(재검토 뒤: 전에는 t의 참 자세를 섞음). tf가 없거나 0.2 s 넘게 묵었거나 tf 시각의 참 자세가 없으면 값을 내지 않고 까닭을 적음. 표에 격자 · tf 시각과 t의 차를 적음 | 새벽 판에는 local이 없음. 재시험 · 확인 판의 local 값은 이 고침 뒤 처음 낸 값 |
 | 5. 변이 엇갈릴 때 가장 가까운 점이 틀림 | 틈 0이면 교점을 씀 | 닿은 옛 두 판에서 남쪽 서쪽 진열대 남동 모서리 `clean_yield` 갈래가 0.0에서 0.0005 · 0.0007로 바뀌고, 0.0은 남쪽 · 동쪽 면 갈래에 남음 |
 | 6. 2 cm 아래 구간이 2 cm 넘는 표본을 건너뜀 | 그 짝의 모든 표본을 보고 2 cm 넘는 표본에서 끊음 | 새벽 3_on 231.52 ~ 242.96 s 그대로 |
 | 7. 문서의 "3판에만" | 위 4절 표에 다섯 판 값(0.1116 포함)을 적음 | - |
@@ -170,5 +177,5 @@ python3 results/2026-12-11/narrow_gap_costmap/scripts/h4/shelf_gap_moment.py <�
 
 - 새벽 3_on 순간의 local costmap 칸 값은 그 판 bag에 토픽이 없어 볼 수 없다.
 - 재시험에서는 그 모서리의 `clean_tuck` 회전이 나오지 않아, 좁은 틈 costmap에서 그 움직임의 틈은 아직 재지 못했다.
-- `general_goal_checker` 사용 여부와 `narrow_strips` 켬 여부는 launch 인자를 보지 않아 추측으로 남겼다.
+- `general_goal_checker` 사용 여부는 launch 값을 보지 않아 추측으로 남겼다. 스캔 거르개가 그 순간의 스캔을 실제로 걸렀는지도 보지 않았다.
 - 12-02 재측정 판 원자료(학원 PC)는 없어 그 판들로는 견주지 못했다.
