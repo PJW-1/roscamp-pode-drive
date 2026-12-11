@@ -26,7 +26,9 @@ env_on() { set +u; source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; [ -f "$A3H_BUI
 # v2_chain.sh에 넘길 집 PC 값(학원 PC 경로 대신)
 export V2_ENV=$HERE/home_env.sh V2_INSTALL=$A3H_BUILD/install V2_ROOT=$A3H_ROOT V2_DOMAIN=$A3H_DOMAIN
 export LOCK_A LOCK_B=$HOME/ros2camp/.a3h_gz.lock PRECHECK=$HERE/precheck_home.sh
-export TWO_SLOT=1  # 무거운 작업 칸 둘 규칙(12-11 19:2x 사용자 "GPU 최대, 병렬")
+# 12-11 19:58: 두 Gazebo가 처음 겹친 판이 둘 다 실시간 비 기준에 못 미쳐 두 번째 칸을 Gazebo에 쓰지 않기로 했다.
+# 그래서 기본은 TWO_SLOT=0(남의 Gazebo가 있으면 기다림)과 칸 1이다. TWO_SLOT=1은 두 칸 규칙을 다시 열 때만 준다
+export TWO_SLOT=${TWO_SLOT:-0}
 export PRIORITY=1  # 잠금을 차례대로 기다려(flock) 쥐고 사슬이 끝날 때까지 놓지 않는다(남의 일은 끊지 않음)
 export TUNE_LAUNCH_EXTRA="nav_map_variant:=a1"  # 좁은 틈 costmap 조건: 전역 1 cm 지도(4.1절)
 export BENCH_BAG_REGEX='^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|plan_keep/decision|local_costmap/costmap|global_costmap/costmap|scan_filtered|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$'
