@@ -178,7 +178,7 @@ def pose_at(seq, t, gap_max=0.2):
     j = bisect.bisect_left(times, t)
     if j < len(seq) and times[j] == t:
         return tuple(seq[j][1:4])
-    if j == 0 or j == len(seq) or times[j] - times[j - 1] > gap_max:
+    if j == 0 or j == len(seq) or times[j] - times[j - 1] > gap_max + 1e-9:  # 딱 gap_max 간격은 받는다
         return None
     a, b = seq[j - 1], seq[j]
     f = (t - a[0]) / (b[0] - a[0])
@@ -334,6 +334,9 @@ class Tracker:
             s = self._robot(r["args"][0])
             cmd, goal, reason = s["cmd"], r["args"][1], r["args"][3]
             before = (cmd or {}).get("before")
+            # 되살린 이전 goal의 결과는 last_done_seq도 진행으로 친다(results.py on_move_result → _order_result).
+            # 지금 goal 결과의 last_done_seq는 반영하지 않는다(fleet_core와 다름, 앞 판 값을 지키려고 남겨 둠)
+            last = r["args"][4] if len(r["args"]) > 4 and isinstance(r["args"][4], int) else None
             if cmd and goal == cmd.get("goal_id"):
                 if before and str(reason).startswith(UPDATE_REJECTED):
                     s["cmd"] = before  # 거절: 이전 goal과 그 구간으로 되돌린다(order_answers.py _update_failed)
@@ -344,16 +347,24 @@ class Tracker:
                     cmd.pop("before")  # 갱신이 받아들여졌다
                 else:  # 갱신 답 전에 이전 goal이 끝났다(order_answers.py _old_goal_result → _restore)
                     s["cmd"] = {**before, "result": {"t": rt, "ok": r["args"][2], "reason": reason}}
+                    self._done_from_result(s, last)
         elif inp == "on_move_feedback":
             s = self._robot(r["args"][0])
             cmd = s["cmd"]
             if cmd and r["args"][1] in (cmd.get("goal_id"), (cmd.get("before") or {}).get("goal_id")):
                 s["done_seq"] = r["args"][2]
+                if r["args"][1] == cmd.get("goal_id"):
+                    cmd.pop("before", None)  # 새 goal 피드백은 갱신 수락: 이전 goal을 놓는다(order_answers.py on_move_feedback)
         elif inp == "on_robot_state":
             a = r["args"]
             self._robot(a[0])["state"] = {"t": rt, "x": a[1], "y": a[2], "yaw": a[3], "state": a[4]}
         elif out == "EventOut" and r.get("robot") and r["code"].startswith("CLEAN"):
             self._robot(r["robot"])["events"].append((round(rt, 1), r["code"], r["detail"]))
+
+    @staticmethod
+    def _done_from_result(s, last):
+        if last is not None and s["cmd"]["out"] == "MoveOrderCmd":
+            s["done_seq"] = last if s["done_seq"] is None else max(s["done_seq"], last)
 
     def get(self, robot, t, window=EVENT_WINDOW_S):
         s = self._robot(robot)
