@@ -1,10 +1,10 @@
 # 월요일(12-14) 학원 실물: 청소 · FSM 절
 
-> **기준 트리: `release/demo-1214`.** 이 트리는 main에 원호 묶음 `feat/fw-corner-arc-1214`(끝 `f139ab818`)와 창 2의 시연 프로필 `feat/demo-profile-1214`를 더한 것이다.
+> **기준 트리: `release/demo-1214`.** 이 트리는 main에 원호 묶음 `feat/fw-corner-arc-1214`(끝 `95590d6e8`)와 창 2의 시연 프로필 `feat/demo-profile-1214`를 더한 것이다.
 > 이 문서를 쓴 12-12 새벽에는 release 브랜치가 아직 없었다. 그래서 프로필 이름(`PROFILE` · `CLEAN_EDGE_EVERY` · `CLEAN_CORNER_R`)은 창 2가 그 브랜치에 쓰던 이름을 그대로 옮겼다.
 > **release가 확정되면 끝의 "확인 필요" 목록으로 명령을 한 번 맞춰 볼 것.**
 
-- 쓴 곳: 집 PC. 로봇 · 배포 · Gazebo 없이 저장소만 읽고 썼다. 바탕은 `origin/main` a3b81e005와 원호 묶음 f139ab818이다. 6단계 명령은 가짜 pode2 헤드리스로 꼴을 확인했다(9절).
+- 쓴 곳: 집 PC. 로봇 · 배포 · Gazebo 없이 저장소만 읽고 썼다. 바탕은 `origin/main` a3b81e005와 원호 묶음 95590d6e8이다. 6단계 명령은 가짜 pode2 헤드리스로 꼴을 확인했다(9절).
 - 번호는 README 순서표 번호 그대로다(6 청소 한 바퀴, 7 시연 한 판 중 청소, 8 남으면 하는 연습).
 - 로봇: 청소 로봇은 **pode2**다. 집은 **P-1 = `0.12 0.10 1.5708`**(북쪽)이다. 7 · 8단계는 운반 pode1 · pode3(P-2 · P-3)과 같이 돈다.
 - 배포는 늘 **[사용자 확인]**이다. 이 문서의 어느 명령도 사용자 말 없이 배포하지 않는다.
@@ -299,7 +299,7 @@ ros2 service call /fleet/reinstate fleet_interfaces/srv/Reinstate "{robot_id: $C
 
 ## 9. 이 문서의 명령을 어떻게 확인했나 (12-12)
 
-- 6.1 · 6.3 명령: 가짜 pode2 헤드리스로 원호 0.12 · 0을 한 판씩 돌렸다(집 PC 칸 2, 빌드는 원호 묶음 dfccbabc1 = f139ab818과 제품 코드 같음). 실물과 다른 것은 두 가지다: `fake_robots:=pode2`(실물은 `none`)와 `dock_wait_robots` 없음(가짜 로봇은 자기 Dock 서버가 있다).
+- 6.1 · 6.3 명령: 가짜 pode2 헤드리스로 원호 0.12 · 0을 한 판씩 돌렸다(집 PC 칸 2, 빌드는 원호 묶음 dfccbabc1 = 95590d6e8과 제품 코드 같음). 실물과 다른 것은 두 가지다: `fake_robots:=pode2`(실물은 `none`)와 `dock_wait_robots` 없음(가짜 로봇은 자기 Dock 서버가 있다).
   - 결과(12-12 03:19 ~ 03:24, 도메인 38): 원호 0.12 판은 params 확인 출력 `{'clean_edge_every': 1, 'clean_edge_corner_radius_m': 0.12, 'clean_max_laps': 1}`, `CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []`, `CLEAN_LAP_DONE lap 1 in 120.7 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4`, `CLEAN_LAPS_END 1 laps done, stays at P-1`이었다. `CLEAN_STUCK` · `BLOCKED_WAIT` · `NO_START`는 0이었다.
   - 원호 0 판은 params 확인 출력 `{'clean_edge_every': 1, 'clean_max_laps': 1}`, 가장자리 4/4, 한 바퀴 116.4 s, `CLEAN_LAPS_END`, 막힘 사건 0이었다.
   - 이 확인은 명령 꼴(시나리오 · params · 사건 세기)만 본 것이다. 가짜 로봇은 실물 RPP의 움직임과 닿음을 보여 주지 않는다.
