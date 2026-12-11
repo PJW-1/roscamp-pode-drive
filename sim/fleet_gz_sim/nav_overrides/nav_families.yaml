@@ -1,0 +1,197 @@
+# 네 controller 계열 비교(results/2026-12-11/nav_families)의 시뮬 전용 nav_overrides. bench가 고를 때만 쓴다.
+# 실물 nav2_params.yaml과 기본 controller(FollowPathGoal = RPP)는 바꾸지 않는다. controller_plugins는 목록이라 통째로 다시 적는다.
+# - FollowPathGoal: RPP(기본 블록 그대로, 여기서 덮지 않음)
+# - FollowPathDWB: Nav2 dwb_core 기본 critic 일곱 + 우리 속도 · 가속 한계(아래 블록 주석)
+# - FollowPathMPPI_G_settle_A3_e_f_g: MPPI A3g. exp/mppi-a3h-2026-12-11 c52af51d4
+#   sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml의 같은 이름 블록을 값 그대로 옮겼다(그 브랜치 기록: 실물 블록
+#   exp/mppi-a3-real-2026-12-10 pode/pode_nav_config/params/mppi_a3.yaml과 키 · 값이 모두 같음). 손으로 고치지 않는다.
+#   pode_timing_shim · pode_delay_comp(같은 브랜치에서 옮김)가 install에 있어야 뜬다.
+# - FollowPathRL: 감싸지 않은 RL 정책 store_arena_4b, FollowPathRLShim: RotationShim이 감싼 같은 정책.
+#   11-22 비교(results/2026-11-22/compare_012/rl_and_shim.yaml)와 같은 이름 · 값이다(nav_rl:=rl의 FollowPathRL은 shim판이라 이름이 다르다).
+# 속도 상한: RPP · RL은 sim_nav_params가 nav_max_speed로 자른다. DWB · A3g는 자르는 코드가 없어 값에 0.12를 직접 적었고,
+# fleet_gz_sim/test/test_nav_families.py가 nav_speed.yaml보다 크지 않은지 본다.
+controller_server:
+  ros__parameters:
+    controller_plugins:
+    - FollowPath
+    - FollowPathThrough
+    - FollowPathReverse
+    - FollowPathGoal
+    - FollowPathDWB
+    - FollowPathMPPI_G_settle_A3_e_f_g
+    - FollowPathRL
+    - FollowPathRLShim
+    FollowPathDWB:
+      plugin: dwb_core::DWBLocalPlanner
+      debug_trajectory_details: false
+      # 우리 로봇 한계: 속도는 nav_speed.yaml(0.12), 후진 없음(RPP allow_reversing false와 같게),
+      # 회전 1.0 rad/s(Gazebo DiffDrive · RPP rotate_to_heading_angular_vel), 직진 가속 2.0(Gazebo DiffDrive
+      # max_acceleration · MPPI ax_max), 회전 가속 3.2(RPP max_angular_accel · A3g max_angular_accel)
+      min_vel_x: 0.0
+      min_vel_y: 0.0
+      max_vel_x: 0.12
+      max_vel_y: 0.0
+      max_vel_theta: 1.0
+      min_speed_xy: 0.0
+      max_speed_xy: 0.12
+      min_speed_theta: 0.0
+      acc_lim_x: 2.0
+      acc_lim_y: 0.0
+      acc_lim_theta: 3.2
+      decel_lim_x: -2.0
+      decel_lim_y: 0.0
+      decel_lim_theta: -3.2
+      # 아래는 Nav2 1.3(jazzy) nav2_bringup nav2_params.yaml의 DWB 예시 값 그대로
+      vx_samples: 20
+      vy_samples: 5
+      vtheta_samples: 20
+      sim_time: 1.7
+      linear_granularity: 0.05
+      angular_granularity: 0.025
+      transform_tolerance: 0.2
+      xy_goal_tolerance: 0.25
+      trans_stopped_velocity: 0.25
+      short_circuit_trajectory_evaluation: true
+      stateful: true
+      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      BaseObstacle.scale: 0.02
+      PathAlign.scale: 32.0
+      PathAlign.forward_point_distance: 0.1
+      GoalAlign.scale: 24.0
+      GoalAlign.forward_point_distance: 0.1
+      PathDist.scale: 32.0
+      GoalDist.scale: 24.0
+      RotateToGoal.scale: 32.0
+      RotateToGoal.slowing_factor: 5.0
+      RotateToGoal.lookahead_time: -1.0
+    FollowPathMPPI_G_settle_A3_e_f_g:
+      plugin: nav2_rotation_shim_controller::RotationShimController
+      primary_controller: pode_timing_shim::TimingShim
+      angular_dist_threshold: 0.5
+      forward_sampling_distance: 0.15
+      rotate_to_heading_angular_vel: 1.0
+      max_angular_accel: 3.2
+      simulate_ahead_time: 1.0
+      rotate_to_goal_heading: true
+      time_steps: 56
+      model_dt: 0.05
+      batch_size: 500
+      iteration_count: 1
+      temperature: 0.3
+      gamma: 0.015
+      motion_model: DiffDrive
+      vx_std: 0.2
+      wz_std: 0.4
+      vx_max: 0.12
+      vx_min: -0.05
+      wz_max: 1.0
+      ax_max: 2.0
+      ax_min: -2.0
+      az_max: 2.0
+      prune_distance: 1.0
+      transform_tolerance: 0.2
+      enforce_path_inversion: false
+      regenerate_noises: false
+      retry_attempt_limit: 1
+      visualize: false
+      critics:
+      - ConstraintCritic
+      - CostCritic
+      - GoalCritic
+      - GoalAngleCritic
+      - PathAlignCritic
+      - PathFollowCritic
+      - PathAngleCritic
+      - PreferForwardCritic
+      ConstraintCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 4.0
+      CostCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 1.0
+        critical_cost: 300.0
+        consider_footprint: true
+        collision_cost: 1000000.0
+        near_goal_distance: 0.3
+        trajectory_point_step: 2
+      GoalCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 0.5
+      GoalAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 3.0
+        threshold_to_consider: 0.25
+      PathAlignCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 14.0
+        max_path_occupancy_ratio: 0.05
+        trajectory_point_step: 4
+        threshold_to_consider: 0.25
+        offset_from_furthest: 20
+        use_path_orientations: false
+      PathFollowCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        offset_from_furthest: 5
+        threshold_to_consider: 0.5
+      PathAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 2.0
+        offset_from_furthest: 4
+        threshold_to_consider: 0.25
+        max_angle_to_furthest: 1.0
+        mode: 0
+      PreferForwardCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 0.25
+      timed_controller: pode_delay_comp::DelayCompShim
+      summary_period_s: 10.0
+      slow_ms: 50.0
+      summary_level: warn
+      inner_controller: nav2_mppi_controller::MPPIController
+      delay_comp_enabled: true
+      delay_comp_delay_s: 0.055
+      delay_comp_tau_s: 0.065
+      delay_comp_use_stamp_age: true
+      delay_comp_settle_enabled: true
+      delay_comp_arrive_enabled: true
+      angular_disengage_threshold: 0.2
+    FollowPathRL:
+      plugin: pode_rl_controller::FollowPathRL
+      policy: store_arena_4b
+      scan_topic: scan
+      scan_timeout: 0.5
+      transform_tolerance: 0.2
+      intra_op_threads: 1
+      rotate_gain: 1.5
+      log_period: 1.0
+      rear_stop_range: 0.0
+      rear_half_width_deg: 30.0
+    FollowPathRLShim:
+      plugin: nav2_rotation_shim_controller::RotationShimController
+      primary_controller: pode_rl_controller::FollowPathRL
+      angular_dist_threshold: 0.785
+      forward_sampling_distance: 0.15
+      rotate_to_heading_angular_vel: 1.0
+      max_angular_accel: 2.0
+      simulate_ahead_time: 1.0
+      rotate_to_goal_heading: true
+      policy: store_arena_4b
+      scan_topic: scan
+      scan_timeout: 0.5
+      transform_tolerance: 0.2
+      intra_op_threads: 1
+      rotate_gain: 1.5
+      log_period: 1.0
+      rear_stop_range: 0.0
+      rear_half_width_deg: 30.0

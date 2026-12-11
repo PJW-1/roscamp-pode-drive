@@ -17,6 +17,7 @@ SPLIT = ("wait_s", "turn_s", "stop_s", "drive_s", "drive_vx")
 LABELS = {"FollowPathGoal": "RPP", "FollowPathMPPI": "MPPI", "FollowPathRL": "RL",
           "FollowPathRLShim": "RL+shim", "FollowPathRLAlone": "RL alone",
           "FollowPathRLShimC": "RL+shim c", "FollowPathRLShimACD": "RL+shim acd",
+          "FollowPathDWB": "DWB", "FollowPathMPPI_G_settle_A3_e_f_g": "MPPI A3g",
           **{f"FollowPathMPPI_L{i}": f"MPPI L{i}" for i in range(5)}}
 DIFFS = (("time_s", "시간 s"), ("path_m", "달린 길 m"), ("body_min_m", "몸 최소 거리 m"),
          ("doridori_per_min", "도리도리 /분"), ("drive_vx", "주행 vx m/s"))
