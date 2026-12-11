@@ -135,8 +135,12 @@ def test_a_spot_already_on_the_tuck_line_only_goes_straight_on():
     assert t.back == pytest.approx((1.35, TUCK_Y))
 
 
-def test_the_grid_values_match_the_nav2_maps_and_parameters():
-    """Nav2 지도 갈래 a(0.025 m, 원점 -0.15), global footprint 0.06 + padding 0.01, 찍는 몸 여유."""
+NOW_GRID_M, NOW_INSCRIBED_M = 0.01, 0.056 + 0.01  # 지금 Nav2: 1 cm 지도(a1), 발자국 0.056 + padding 0.01
+
+
+def test_the_grid_values_match_the_old_nav2_map_and_the_now_map_shares_its_origin():
+    """본뜬 값은 옛 지도 갈래 a(0.025 m, 원점 -0.15)와 발자국 0.06 + padding 0.01이다.
+    지금 Nav2는 1 cm 지도 a1(같은 원점)과 발자국 0.056 + padding 0.01을 쓴다."""
     from pathlib import Path
 
     import yaml
@@ -144,13 +148,42 @@ def test_the_grid_values_match_the_nav2_maps_and_parameters():
     root = Path(__file__).resolve().parents[3]
     arena = yaml.safe_load((root / "sim/fleet_gz_sim/maps/arena_v7_a.yaml").read_text())
     assert arena["resolution"] == tuck.NAV_GRID_M and arena["origin"][:2] == [tuck.NAV_ORIGIN_M] * 2
-    nav = (root / "pode/pode_nav_config/params/nav2_params.yaml").read_text(encoding="utf-8")
-    assert 'footprint: "[[0.06, 0.06], [0.06, -0.06], [-0.06, -0.06], [-0.06, 0.06]]"' in nav
-    assert "footprint_padding: 0.01" in nav
     assert tuck.NAV_INSCRIBED_M == pytest.approx(0.06 + 0.01)
+    for maps in ("sim/fleet_gz_sim/maps", "tools/real_pode/maps"):
+        now = yaml.safe_load((root / maps / "arena_v7_a1.yaml").read_text())
+        assert now["resolution"] == NOW_GRID_M and now["origin"][:2] == [tuck.NAV_ORIGIN_M] * 2
+    nav = (root / "pode/pode_nav_config/params/nav2_params.yaml").read_text(encoding="utf-8")
+    assert 'footprint: "[[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]]"' in nav
+    assert "footprint_padding: 0.01" in nav
     body = (root / "pode/pode_peer_obstacles/pode_peer_obstacles/body.py").read_text()
     assert f"RADIUS_M = {tuck.MARK_HALF_M}" in body
     assert "[0.029, 0.056]" in nav and tuck.BODY_HALF_M == 0.056
+
+
+def test_two_or_more_model_rows_leave_a_passable_row_on_the_now_costmap():
+    """본뜬 값이 칸을 2칸 이상 세는 곳은 지금 costmap(1 cm, inscribed 0.066)에도 지날 칸이 있다.
+    (1칸만 셀 때는 지금 costmap에서 막히는 곳이 있다. 붙어 서기 기본 clean_tuck_rows는 3)"""
+    found = 0
+    for i in range(50):  # 두 격자의 공배수 0.05 m 안에서 면 자리를 1 mm씩 옮긴다
+        lo = 0.30 + i * 0.001
+        for w in range(40):
+            hi = lo + 0.15 + w * 0.005
+            for b in range(0, 60):
+                body_lo = lo + b * 0.005
+                body_hi = body_lo + 2 * tuck.MARK_HALF_M
+                if body_hi > hi:
+                    break
+                if tuck.pass_rows(lo, hi, body_lo, body_hi) < 2:
+                    continue
+                found += 1
+                assert tuck.pass_rows(lo, hi, body_lo, body_hi, grid=NOW_GRID_M, inscribed=NOW_INSCRIBED_M) >= 1, \
+                    (lo, hi, body_lo)
+    assert found > 1000
+
+
+def test_the_lane_shut_reach_is_not_shorter_than_on_the_now_costmap():
+    """띠가 계획을 막는다고 보는 거리(몸 반폭 + 칸 + inscribed)는 지금 costmap보다 짧지 않다."""
+    assert tuck.NAV_GRID_M + tuck.NAV_INSCRIBED_M >= NOW_GRID_M + NOW_INSCRIBED_M
 
 
 # ---- 선 몸에서 운반 로봇 쪽으로 찍히는 띠 ----

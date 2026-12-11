@@ -1,0 +1,85 @@
+[
+ {
+  "scene": "cart",
+  "valid_runs": 3,
+  "values": {
+   "time_s": [
+    13.131999999999998,
+    13.252000000000002,
+    13.259999999999991
+   ]
+  },
+  "original": true,
+  "bounds": {
+   "time_mean_s": {
+    "value": 13.214666666666664,
+    "bound": 13.5,
+    "ok": true
+   }
+  },
+  "result": "pass"
+ },
+ {
+  "scene": "lap",
+  "valid_runs": 3,
+  "values": {
+   "lap_done_s": [
+    131.604,
+    131.608,
+    130.5
+   ],
+   "cover": [
+    0.8926700025020806,
+    0.8955018787214929,
+    0.8983458241635099
+   ]
+  },
+  "original": true,
+  "bounds": {
+   "lap_done_s": {
+    "value": 131.608,
+    "bound": 138.7,
+    "ok": true
+   },
+   "cover_mean": {
+    "value": 0.8955059017956944,
+    "bound": 0.891,
+    "ok": true
+   }
+  },
+  "result": "pass"
+ },
+ {
+  "scene": "g4",
+  "valid_runs": 3,
+  "values": {
+   "time_s": [
+    224.4,
+    226.60000000000002,
+    223.4
+   ]
+  },
+  "original": true,
+  "bounds": {
+   "time_s": {
+    "value": 226.60000000000002,
+    "bound": 235.8,
+    "ok": true
+   }
+  },
+  "result": "pass"
+ },
+ {
+  "scene": "h4",
+  "valid_runs": 3,
+  "values": {
+   "o_in_s": [
+    88.0,
+    82.6,
+    22.1
+   ]
+  },
+  "original": false,
+  "result": "fail_original"
+ }
+]

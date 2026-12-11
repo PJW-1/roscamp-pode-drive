@@ -1,0 +1,7 @@
+550:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+551:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+552:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+567:[ERROR] [fleet_check-25]: process has died [pid 176889, exit code -2]
+568:[ERROR] [pode_fsm_node-17]: process has died [pid 175678, exit code -2]
+569:[ERROR] [pode_fsm_node-12]: process has died [pid 175646, exit code -2]
+570:[ERROR] [pode_fsm_node-7]: process has died [pid 175622, exit code -2]

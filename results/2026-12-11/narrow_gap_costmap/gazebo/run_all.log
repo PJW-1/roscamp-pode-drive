@@ -1,0 +1,24 @@
+2026-12-11 02:50:39 queue start: scenes 'cart lap g4 h4' N=3 build=/home/pjw/gg_build/ngc1211/new/src/install runs=/home/pjw/gz_runs/ngc1211 chain=ngc1211_105260
+2026-12-11 02:50:39 scene cart start
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 109928:timeout -s INT -k 30 10m ros2 launch iponic_bringup pc.launc; 109931:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 113593:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch fake_robots ; 
+[guard] post: clean (WSL 14053 MB, Windows 13791 MB)
+2026-12-11 02:54:36 scene cart end rc=0
+{"scene": "cart", "valid_runs": 3, "values": {"time_s": [13.131999999999998, 13.252000000000002, 13.259999999999991]}, "original": true, "bounds": {"time_mean_s": {"value": 13.214666666666664, "bound": 13.545000000000002, "ok": true}}, "result": "pass"}
+2026-12-11 02:54:36 scene cart regress rc=0
+2026-12-11 02:54:36 scene lap start
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 124110:timeout 600 python3 -m pytest -q -p no:cacheprovider sim/fle; 124111:python3 -m pytest -q -p no:cacheprovider sim/fleet_gz_sim/te; 130237:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+[guard] post: clean (WSL 14235 MB, Windows 17534 MB)
+2026-12-11 03:05:05 scene lap end rc=0
+{"scene": "lap", "valid_runs": 3, "values": {"lap_done_s": [131.604, 131.608, 130.5], "cover": [0.8926700025020806, 0.8955018787214929, 0.8983458241635099]}, "original": true, "bounds": {"lap_done_s": {"value": 131.608, "bound": 138.7, "ok": true}, "cover_mean": {"value": 0.8955059017956944, "bound": 0.891, "ok": true}}, "result": "pass"}
+2026-12-11 03:05:05 scene lap regress rc=0
+2026-12-11 03:05:05 scene g4 start
+[guard] post: clean (WSL 14763 MB, Windows 15909 MB)
+2026-12-11 03:17:43 scene g4 end rc=0
+{"scene": "g4", "valid_runs": 3, "values": {"time_s": [224.4, 226.60000000000002, 223.4]}, "original": true, "bounds": {"time_s": {"value": 226.60000000000002, "bound": 235.8, "ok": true}}, "result": "pass"}
+2026-12-11 03:17:43 scene g4 regress rc=0
+2026-12-11 03:17:43 scene h4 start
+[guard] post: clean (WSL 14941 MB, Windows 16195 MB)
+2026-12-11 03:37:06 scene h4 end rc=0
+{"scene": "h4", "valid_runs": 3, "values": {"o_in_s": [88.0, 82.6, 22.1]}, "original": false, "result": "fail_original"}
+2026-12-11 03:37:06 scene h4 regress rc=4
+2026-12-11 03:37:06 scene h4 failed the original criteria or is undetermined (regress rc=4): stop the queue
