@@ -80,8 +80,8 @@ ssh $P2 'cd ~/nav2fleet_real && ./bag_record.sh stop'                           
 | 값 | 어떻게 | 도구 |
 |---|---|---|
 | 장애물 10 ~ 15 cm 옆 속도 | 라이다 최솟값 0.10 ~ 0.15 m 구간의 명령 vx 평균(vx > 0.01만), 구간 끝 자리 0.3 m 안 표본 뺌 | `clearance_speed.py --end-skip 0.3`(브랜치 `exp/mppi-a3h-2026-12-11`, `results/2026-12-11/mppi_a3h/scripts/`) |
-| 가던 중 제자리 회전 횟수 | 구간 안 제자리 회전 조각 수에서 출발 회전(첫 전진 명령 전)과 도착 회전(마지막 전진 명령 뒤)을 뺀다 | 지금은 세는 도구가 없다. 조각 정의는 `cell_summary.py`의 `is_rot`(명령 v = 0, w ≠ 0)과 `rot_pieces`를 그대로 쓴다. **창 3 결정(12-12)**: 창 3이 이 정의로 세는 도구를 일요일 18:00 전까지 만들어 이 절에 명령을 적는다. 못 만들면 월요일에는 bag만 남기고(0.3절 토픽이면 셀 수 있다) 판 뒤에 센다 |
-| 0.5 s 넘는 멈춤 횟수 | 구간 안, 출발 뒤 · 도착 전에 odom이 0.5 s 넘게 서 있던 횟수 | 위와 같다(창 3이 도구를 만든다). "서 있음"의 문턱은 도구와 함께 판 전에 정해 적는다. `cell_summary.py`는 10 s 멈춤(10 s 동안 0.05 m 안)만 낸다 |
+| 가던 중 제자리 회전 횟수 | 구간 안 제자리 회전 조각 수에서 출발 회전(첫 전진 명령 전)과 도착 회전(마지막 전진 명령 뒤)을 뺀다 | `turn_stop_count.py`(브랜치 `tools/turn-stop-count-2026-12-12`, 12-12 창 3이 만듦). 조각은 `cell_summary.py`의 `is_rot`(명령 v = 0, w ≠ 0) · `rot_pieces`를 그대로 쓰고, 길이 0.3 s 이상만 센다(정의 `results/2026-12-12/turn_stop_count/definition.md`) |
+| 0.5 s 넘는 멈춤 횟수 | 구간 안, 출발 뒤 · 도착 전에 odom이 0.5 s 넘게 서 있던 횟수 | 같은 도구. "서 있음"은 odom |vx| < 0.01 m/s이고 |wz| < 0.05 rad/s, 첫 · 마지막 전진 명령 사이에서 0.5 s를 넘게 이어진 줄의 수다(같은 정의 문서). `cell_summary.py`는 10 s 멈춤만 낸다 |
 | 배터리 잔량 | 판 앞 · 판 뒤. 판 앞은 `run_a3g.sh`가 찍고, `run_a3.sh`는 띄운 뒤 `/pode2/battery/percent`를 찍는다 | 아래 `bat` 한 줄 |
 
 ```bash
@@ -99,7 +99,12 @@ python3 scripts/cell_summary.py --legs runs/legs_<TAG>.csv --bag robot/<TAG> --c
 python3 scripts/cell_summary.py --legs runs/legs_<TAG>.csv --bag robot/<TAG> --cell rpp_navfn  --csv summary/<TAG>_rpp.csv
 python3 <A3h worktree>/results/2026-12-11/mppi_a3h/scripts/clearance_speed.py --end-skip 0.3 \
   --real motion/<TAG> summary/<TAG>_mppi.csv motion/<TAG> summary/<TAG>_rpp.csv
+# 가던 중 제자리 회전 · 0.5 s 멈춤(<회전 도구 worktree> = tools/turn-stop-count-2026-12-12, 요약 CSV마다 한 번)
+python3 <회전 도구 worktree>/results/2026-12-10/mppi_a3_real/scripts/turn_stop_count.py \
+  --summary summary/<TAG>_mppi.csv --motion motion/<TAG> --csv summary/<TAG>_mppi_turns.csv
 ```
+
+- `turn_stop_count.py`는 같은 폴더의 `cell_summary.py`를 import한다. 그래서 회전 도구 worktree 안의 사본으로 돌린다(12-10 자료로 확인한 결과는 그 브랜치 `results/2026-12-12/turn_stop_count/results_1210.md`).
 
 - 손 goal 칸의 `--cell` 이름: 1단계 `rpp_navfn`, 5단계 `rpp_navfn` · `rpp_smac2d`, 8.1 `a3g_navfn` · `a3h1_navfn`, 8.2 `a3h2_navfn`(아래 각 절에서 `CELL`로 정한다).
 - `clearance_speed.py`는 표의 둘째 칸(0.10 ~ 0.15)이 이 값이다. "전 방향 · 명령 vx" 표를 쓴다(12-10 · 12-11 비교값과 같은 정의).
@@ -304,7 +309,7 @@ pode_down $P2
 4. `NAV_CTL=a3h1`의 블록 이름, 그리고 A3g 블록도 같은 launch에 뜨는지(8.1).
 5. `NAV_PLANNER=smac2d`의 플러그인 이름과 `GridBased` 키 이름(5단계 확인 줄).
 6. `bag_record.sh`가 `BAG_COSTMAP=1` · `BAG_MPPI_A3=g`를 받는지(0.3절). main 판은 받지 않는다. 창 3이 `feat/demo-nav-1214`에 12-10 판을 들여오도록 요청했다.
-7. 가던 중 제자리 회전 횟수 · 0.5 s 넘는 멈춤 횟수를 세는 도구: 창 3이 일요일 18:00 전까지 만든다(0.4절, 창 3 결정 12-12). 못 만들면 판 뒤에 bag에서 센다.
+7. 가던 중 제자리 회전 횟수 · 0.5 s 넘는 멈춤 횟수: `tools/turn-stop-count-2026-12-12`의 `turn_stop_count.py`로 센다(0.4절). 학원 PC에 그 브랜치 worktree를 만든다: `git -C $PD worktree add --detach $WT/turncount-1212 origin/tools/turn-stop-count-2026-12-12`.
 8. 학원 PC의 `exp/mppi-a3h-2026-12-11` worktree 경로(`clearance_speed.py`).
 9. 손 goal 칸의 구간 표: 0.2절 `g`가 `legs_<TAG>.csv`를 남기도록 바꿨다(창 3 결정 12-12). 월요일 전에 학원 PC에서 `g` 한 번(로봇 없이 `ros2 action send_goal`이 실패해도 줄이 남는지)과 `cell_summary.py`가 그 줄을 읽는지 맞춰 본다.
 10. 2단계를 release 키트로 돌 경우 pode2의 `SOURCE_COMMIT`(12-10 끝 b4b50866 → 1단계 배포 뒤 release SHA).
