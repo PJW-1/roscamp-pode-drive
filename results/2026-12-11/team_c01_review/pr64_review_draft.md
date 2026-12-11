@@ -32,9 +32,10 @@
   `ZONE_GRANTED` · `DOCK_QUEUED` · `ORDER_SENT` · `SEGMENT_DONE` · `BASE_END_WAIT` 한 번씩(모두 INFO)
 - `reinstate("r1", "EMPTY")` 뒤 r1이 P-2로 물러나고 r2가 `AT_STATION`
 
-**제안 방향** (정할 것):
-- (가) 작업대 도크를 확인 대기 Pode가 쥐고 있으면, 열린 호출에 다른 Pode를 고르지 않습니다(호출은 그대로 둠).
-- (나) 고르되, 일정 시간 넘게 막히면 WARN 사건을 하나 냅니다(예: "WORK is held by pode1 waiting for a basket check").
+**제안:**
+- 확인 대기 Pode가 작업대 도크를 쥐고 있으면, 그 작업대 호출에 다른 Pode를 고르지 않으면 좋겠습니다(호출은 그대로 둠).
+  입구(W_Q)에서 기다리는 Pode가 통로를 막아, 그 작업대와 상관없는 다른 Pode까지 멈출 수 있기 때문입니다.
+- 함께, 그 호출이 오래 멈춰 있으면 WARN 사건을 하나 내 주면 좋겠습니다(예: "WORK is held by pode1 waiting for a basket check").
   그러면 운영자가 [다시 투입]할 때라는 것을 압니다.
 - 어느 쪽이든 기다리는 Pode의 `wait_robots`에 막은 Pode가 보이면 좋겠습니다. 지금 비는 까닭은 대기 칸 Pode가 도크에 대한
   want를 등록하지 않아서로 보입니다(추측).
