@@ -1,6 +1,6 @@
 # 주행 관제(fleet) 재시작 복구 — AI 작업 기록 (C-01)
 
-- **판:** v0.6 (2026-12-11)
+- **판:** v0.7 (2026-12-11)
 - **기준 코드:** `test/it-1212` `7dccda4` = 팀 `dev` `d5016dd` + ② · ③ · ⑤ + ④. 작업 사본은 `.claude/worktrees/it-1212`. 아래 사실은 이 커밋의 코드에서 읽은 것입니다.
 - **코드는 아직 `dev`에 없습니다.** ① 브리지만 `dev`에 병합(PR #62, `d5016dd`). ② ~ ⑤는 브랜치만 push됐고 PR은 아직 없습니다(12-11 확인). 설계 · 계획 문서(`docs/superpowers/...`)도 `test/it-1212`에서 엽니다(어느 문서가 `dev`에 있는지는 사람용 12장).
 - **fleet 개발 요청 16판은 ② 브랜치(`feat/sprint6-c01-core`)에 커밋했습니다(12-11).** ③ · ⑤ · `test/it-1212`에도 ②를 합쳐 들어 있습니다. `dev`에 있는 판은 15판(F-1 ~ F-25)이고, 아래의 F-26 ~ F-40은 16판에만 있습니다.
@@ -245,6 +245,23 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 | 브리지 (ROS 없이) | 580 passed, 12 skipped. ④ 단독 556 passed, 12 skipped |
 | 화면 JS | 158 |
 
+### 3-1. 이 PC 예행 연습 (12-11, `test/it-1212` `d46f50d`)
+
+- **구성:** 진짜 브리지(`service_bridge.main`, 웹 8097) + 새 시험 DB `ifp_c01_rehearsal_test`(`IPONIC_DB_DSN="service=ifp_test dbname=ifp_c01_rehearsal_test"`, `setup_db`) + `central` + `fakes.launch.py scenario:=real_three_orders fake_central:=false monitor:=false map_file:=v7` + `fleet_manager_node`를 따로(`use_sim_time:=true robots:=[pode1,pode2,pode3] map_file:=v7`). 도메인 79(`FLEET_LOCAL=1`). 작업 사본에서 `colcon build --symlink-install --packages-up-to fleet_manager central fake_robots iponic_bringup service_bridge`. 관리 명령은 `POST /api/admin/commands/{command}`(account 3 = ADMIN).
+- **주의:** `pgrep -f service_bridge.main`은 tmux 서버(첫 창 명령줄)도 잡습니다. 브리지만 끄려면 `pgrep -f "^/home/ane/venv/iponic/bin/python -m service_bridge.main"`.
+
+| 경우 | 결과 |
+|---|---|
+| 기동 | `RECOVERY_WAIT hello` → `list` → `recovered epoch 1: 0 open trips, basket check [], dispatch opens`. 주문 → `SHIPPED` |
+| 담는 중 재시작 (4개 건, 1개 담음) | 브리지 `fleet 재시작: 진행 중 운반 건 1개를 보류`. `HELD` `held_from=FILLING` `FLEET_RESTART` `revived`. `basket check ['pode2', 'pode3']`(작업대 · 이동 중), P의 pode1 제외. pode3 W에 그대로(F-37). `force_ship` → 409 `ORDER_STATE` `allowed: [force_partial]`, `force_partial` → `PARTIAL`, `reinstate pode3 EMPTY` → P로. pode1 `DOCK_QUEUED WORK is busy` · `ZONE_WAIT 60 s for Q2`(Q2의 pode2가 확인 대기) → `reinstate pode2` 뒤 남은 건 pode1 `SHIPPED`. 멘토스 재고 20 → 17 = 담은 수 합 |
+| 운반 중 재시작 | `PLACEMENT_CONFLICT no node near (1.65, 0.88)` 첫 보고 한 번 뒤 배치(가짜 Pode 위치 흔들림 0.03 m) → 전체 멈춤 없음, 새 주문 출고. 카드 `fault NONE` `BASKET_CHECK`("오류" 아님). `requeue_trip` 409 `allowed: [force_ship]`, 보류 남은 채 `reinstate` → `REJECTED ORDER_STATE`, `force_ship` → `SHIPPED`, `reinstate` 받음 |
+| (나)안 | 켜진 Pode를 재시작 전 치울 때 `zone_ids: []` → `NOT_READY no zones listed while it holds ['HALL']`, `['HALL']`로 받음. pode1 프로세스 종료 → 재시작: `RECOVERY_WAIT pose ['pode1']` 7 s → `basket check ['pode1']`, `ROBOT_NOT_REPORTING`, 새 주문 20 s 배정 0 → `confirm_clear zone_ids: []` → `OUT_OF_SERVICE`, 출고. pode1 다시 켬(P-1) → `OUT_OF_SERVICE` 유지, 다른 Pode가 P-1로 가다 `BLOCKED_WAIT` → `REROUTE`. `reinstate` 격리 길 받음 |
+| 시험 M줄 | Pode가 W로 출발할 때 브리지 끔(DB `RECEIVED`) → 3개 담아 출고대로 떠남 → fleet 끔 → 브리지 · fleet 켬: `1 open trips, basket check ['pode3']`(위치 밖), pode2가 다시 담아 `SHIPPED`, 마이구미 재고 담은 수만큼만 |
+| 복구 중 `NOT_READY` | 가르지 못함(`reinstate`는 운행 제외가 아닌 Pode에도 `NOT_READY`) |
+
+- **알림:** CLI `confirm_clear`마다 `LATE_COMMAND_RESULT`(WARN, 거절 포함), `use_sim_time`이라 stamp 1970.
+- **확인 못 함:** F-38 전체 멈춤(이번엔 저절로 배치), 꺼진 동안 가짜 팔이 담기를 이어 갔는지(로그 없음).
+
 ## 4. 병합 때 주의
 
 1. **PR 순서 · 병합 방법:** ② #63 → `dev`, ③ #64 → ②, ⑤ #65 → ③, ④ #66 → `dev`. #63 · #64 · #65는 merge commit으로 합칩니다. squash로 합치면 ② 커밋이 `dev`의 조상이 아니게 되어, #64 기준을 `dev`로 옮길 때 표시 파일 26 → 67, `manager.py` · `board_trips_stub.py` · 복구 설계 충돌(12-11 교차 검토 재현). ③ · ⑤는 앞 PR이 병합되면 기준 브랜치를 `dev`로 바꾸고, 바꾸기 전에는 앞 브랜치를 지우지 않습니다. CI 트리거(`.github/workflows/ci.yml`)는 기준 변경을 보지 않으므로 Update branch나 `ci-ros` 라벨로 검사를 다시 돌립니다. #65는 contract라 인터페이스 담당 1명 확인.
@@ -322,3 +339,4 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 | v0.4 | 2026-12-11 | ④ 보완 `5297ff8`(운반 중 0개 보류 버튼, 거절 사유 화면 글)을 확인 못 한 것 목록에서 해결로 옮김 |
 | v0.5 | 2026-12-11 | 2-7 새 절(이음매 시험 셋, 메모리 상태 점검 A ~ J와 F-37 ~ F-40, F-37 고침 · R-08 해결 · 16판 커밋), 2-3 ~ 2-6 커밋 번호, 3장 12-11 보완 뒤 결과, 6장 · 7장 |
 | v0.6 | 2026-12-11 | 4장 1번: 병합 방법(merge commit), CI 다시 돌리기, #66 충돌 다섯 파일과 푸는 법(재현 결과) |
+| v0.7 | 2026-12-11 | 3-1 이 PC 예행 연습(구성 · 명령 · 결과 · 확인 못 함) |
