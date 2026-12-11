@@ -46,5 +46,5 @@ WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴�
 
 - 이 PR로 ZoneWorld의 Dock 명령 검사(I4)가 받는 자리가 넓어진다(도크 자리 5 cm → 그에 더해 앞 자리 5 cm · 15°, 주차 칸). #61 뒤 관제가 실제로 보내는 Dock을 받기 위한 것이다.
 - 앞 자리에서 받아 도크 자리로 옮겨야 하는 도킹은, 바퀴 고장 중이면 고장이 풀릴 때까지 결과 없이 멈춘다(예전 ZoneWorld는 그대로 끝냈다). 이미 도크 자리에 선 로봇의 도킹은 고장 중에도 예전처럼 끝난다. 가짜 Pode도 고장 중에는 도크로 옮겨 가지 않으므로 그쪽에 맞췄다.
-- 고치지 않은 것: `sim/fake_robots/fake_robots/real_dock_wait_node.py`(171 ~ 175행)도 스테이션이 아닌 Dock id를 거절하므로 주차 칸 P-n으로 온 Dock(#61 S7-4)은 실패한다. 이 PR은 이 노드를 바꾸지 않았다.
+- 고치지 않은 것: `sim/fake_robots/fake_robots/real_dock_wait_node.py:173`도 스테이션이 아닌 Dock id를 거절한다. 이 노드는 실물 로봇을 `DOCK_STUB=1`로 띄우고 `bringup/iponic_bringup/launch/pc.launch.py`의 `dock_wait_robots`에 넣어 PC가 도킹을 대신 받을 때만 돈다. 그 모드에서는 #61(S7-4) 뒤 관제가 주차 칸 앞에서 보내는 `Dock(P-n)`이 P-n이 스테이션이 아니라서 :173에서 abort되고, 관제가 다시 보내다 그 로봇을 격리하므로 주차가 실패한다. 실물 두 대 · 세 대 시험(`scenario:=real_two_orders` / `real_three_orders`, `dock_wait_robots` 사용)이 여기에 걸린다. 로봇의 진짜 도킹 노드로 띄우면 상관없다. 이 PR은 이 노드를 바꾸지 않았다.
 - 고치지 않은 것: 가짜 Pode는 스테이션 · 주차 칸이 아닌 id나 마커 표가 없는 도크로 온 Dock을 어디서든 받는다. ZoneWorld와 규칙이 다른 곳이라 따로 볼 만하다.
