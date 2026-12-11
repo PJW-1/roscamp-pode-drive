@@ -1,13 +1,15 @@
-"""run_families.sh(네 계열 비교)를 가짜 칸 · 가짜 run_bench로 실제로 돌려 본다.
+"""run_families.sh(네 계열 비교)를 시험용 HOME · 가짜 run_bench로 실제로 돌려 본다.
 
-criteria.md 3절(12-11 21:50 사용자 결정): 조기 종료 없이 6판을 다 돌고, 움직이지 않고 끝난 판이 두 번 이어진
-controller만 멈춘다. 판단 못 하는 기록, 모두 멈춤, 잠금 경합과 오류, 결정 기록 쓰기 실패, 옛 폴더를 못 옮겼을 때,
-칸 프로세스 실패 두 번, 칸 1만 씀.
+criteria.md 3절(12-11 21:50 사용자 결정과 판 전 검토 뒤 고침): 조기 종료 없이 6판을 다 돌고, 움직이지 않고 끝난 판이
+두 번 이어진 controller만 멈춘다. 판단 못 하는 기록, 모두 멈춤, OUT 잠금(한 번에 실행 하나), 칸 1 잠금(실행기가 직접 쥠)과
+그 오류, 결정 기록 쓰기 · 읽기 실패, 옛 폴더를 못 옮겼을 때, 같은 칸 실패 두 번, run_bench 안의 Nav2 두 번 실패.
+진짜 칸 1(~/ros2camp/.heavy_run.lock)은 건드리지 않는다: HOME을 시험 폴더로 바꾼다.
 bash와 flock이 있는 곳(WSL)에서만 돈다.
 """
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -17,40 +19,39 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(os.environ.get(
     "FAM_SCRIPT", ROOT / "results" / "2026-12-11" / "nav_families" / "run_families.sh"))
 CTLS = "FollowPathGoal FollowPathDWB FollowPathRL"
+REAL_FLOCK = shutil.which("flock")
 
 fcntl = pytest.importorskip("fcntl")
 pytestmark = pytest.mark.skipif(
-    os.name == "nt" or not (shutil.which("bash") and shutil.which("flock")),
+    os.name == "nt" or not (shutil.which("bash") and REAL_FLOCK),
     reason="needs bash and flock (WSL)")
+not_root = pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0,
+                              reason="root ignores modes")
 
-# 가짜 칸: heavy_slot.sh처럼 시험용 HOME(=FAKE_HOME)의 칸 잠금을 실제로 flock으로 쥐고 HEAVY_LOCK을 넣고 명령을 돈다.
-# 받은 HEAVY_SLOT_ONLY를 적는다. FAKE_LOCK_DIR · FAKE_LOCK_NAME으로 잠금 자리를, FAKE_NO_HOLD=1이면 쥐지 않게 한다.
-# 진짜 칸 1(~/ros2camp/.heavy_run.lock)은 건드리지 않는다.
-FAKE_SLOT = """#!/usr/bin/env bash
-echo "${HEAVY_SLOT_ONLY:-}" >> "$FAKE_HOME/slot_only.txt"
-L=${FAKE_LOCK_DIR:-$HOME/ros2camp}/${FAKE_LOCK_NAME:-.heavy_run.lock}
-mkdir -p "$(dirname "$L")"
-exec {fd}>>"$L" || exit 1
-[ "${FAKE_NO_HOLD:-}" = 1 ] || "${FAKE_FLOCK:-flock}" -n "$fd" || exit 1
-export HEAVY_LOCK=$L
-"$@"
-"""
 # 가짜 run_bench: 반복마다 controller마다 판 기록을 bench_node.py와 같은 이름 · 값으로 쓰고 부른 것을 적는다.
+# run_bench.sh처럼 <out>/runs.txt에 시작 줄을 쓰고, 받은 HEAVY_LOCK과 그 잠금이 잡혀 있는지(75 = 다른 열기에서 못 잡음)를 적는다.
 # t_start는 FAKE_HOME/clock으로 실행 전체에서 늘어난다(sim 시각처럼).
 # FAKE_FAIL="ctl:STATUS ..."면 그 controller의 status(움직이는 판).
 # FAKE_LEGS="[시나리오@]ctl:반복:종류 ..."(반복은 0,1 또는 all). 종류:
 #   stuck(2 s에 끝나고 안 움직임) quick_move(2 s, 0.1 m 움직임) still_long(15 s, 안 움직임)
 #   trunc(JSON 잘림) skip(기록 없음) notruth(truth 빔)
-# FAKE_RC는 끝 코드. FAKE_NAV2_DOWN=1이면 run_bench.sh처럼 Nav2 기동 두 번 실패를 적고 판 없이 1로 끝난다.
+# FAKE_RC는 끝 코드, FAKE_RC_MAP="시나리오:코드 ..."는 시나리오별 끝 코드.
+# FAKE_NAV2_DOWN=1이면 run_bench.sh처럼 Nav2 기동 두 번 실패를 적고 판 없이 1로 끝난다.
+# FAKE_LOG_UNREADABLE=1이면 끝나기 전에 <out>/runs.txt를 읽을 수 없게 한다.
 FAKE_BENCH = r"""#!/usr/bin/env bash
-out=$1; name=$2
+out=$1; name=$2; scen=$(basename "$out")
 mkdir -p "$out/legs"
 echo "$name $BENCH_DOMAIN $BENCH_CONTROLLERS" >> "$FAKE_HOME/calls.txt"
+echo "$name start $(date -Is)" >> "$out/runs.txt"
+"${FAKE_FLOCK:-flock}" -n -E 75 "${HEAVY_LOCK:-/nonexistent}" true 2>/dev/null
+echo "$scen ${HEAVY_LOCK:-} $?" >> "$FAKE_HOME/slot_held.txt"
+rc=${FAKE_RC:-0}
+for i in ${FAKE_RC_MAP:-}; do [ "${i%%:*}" = "$scen" ] && rc=${i#*:}; done
 if [ "${FAKE_NAV2_DOWN:-}" = 1 ]; then
   for try in 1 2; do echo "$name: Nav2 did not come up (try $try), see $out/$name/launch_$try.out" >> "$out/runs.txt"; done
-  exit 1
-fi
-python3 - "$out/legs" "$name" "$(basename "$out")" <<'EOF'
+  rc=1
+else
+python3 - "$out/legs" "$name" "$scen" <<'EOF'
 import json
 import os
 import sys
@@ -88,7 +89,16 @@ for r in range(int(os.environ["BENCH_REPEATS"])):
         clock += dur + 5.0
 clock_f.write_text(str(clock))
 EOF
-exit "${FAKE_RC:-0}"
+fi
+[ "${FAKE_LOG_UNREADABLE:-}" = 1 ] && chmod 000 "$out/runs.txt"
+exit "$rc"
+"""
+# 가짜 flock: 앞의 FAKE_FLOCK_PASS번은 진짜 flock으로 넘기고 그 뒤는 오류(71). 실행기의 첫 flock은 OUT 잠금이다.
+FAKE_FLOCK = """#!/usr/bin/env bash
+n=$(cat "$FAKE_HOME/flock_n" 2>/dev/null || echo 0)
+echo $((n + 1)) > "$FAKE_HOME/flock_n"
+[ "$n" -lt "${FAKE_FLOCK_PASS:-0}" ] && exec "$FAKE_FLOCK" "$@"
+exit 71
 """
 
 
@@ -96,28 +106,43 @@ exit "${FAKE_RC:-0}"
 def fake(tmp_path):
     home = tmp_path / "home"
     (home / "install").mkdir(parents=True)
+    (home / "ros2camp").mkdir()  # 시험용 칸 1 자리
     (home / "install" / "setup.bash").write_text("", encoding="utf-8")
     (home / "env.sh").write_text("", encoding="utf-8")
-    for name, text in (("slot.sh", FAKE_SLOT), ("bench.sh", FAKE_BENCH)):
-        (home / name).write_text(text, encoding="utf-8")
-        (home / name).chmod(0o755)
+    (home / "bench.sh").write_text(FAKE_BENCH, encoding="utf-8")
+    (home / "bench.sh").chmod(0o755)
     return home
 
 
+def env_of(fake, **extra):
+    # HOME은 시험용(진짜 칸 1을 건드리지 않음). FAKE_FLOCK은 PATH를 바꾼 시험에서도 쓰는 진짜 flock
+    return {**os.environ, "HOME": str(fake), "FAKE_HOME": str(fake), "FAKE_FLOCK": REAL_FLOCK,
+            "RUN_BENCH": str(fake / "bench.sh"), "FAM_INSTALL": str(fake / "install"),
+            "FAM_ENV": str(fake / "env.sh"), "FAM_CONTROLLERS": CTLS, "FAM_REPEATS": "3",
+            **extra}
+
+
 def run(fake, out, *scenarios, **extra):
-    # HOME은 시험용(진짜 칸 1을 건드리지 않음), FAKE_FLOCK은 PATH를 바꾼 시험에서도 가짜 칸이 쓰는 진짜 flock
-    env = {**os.environ, "HOME": str(fake), "FAKE_HOME": str(fake),
-           "FAKE_FLOCK": shutil.which("flock"), "FAM_SLOT": str(fake / "slot.sh"),
-           "RUN_BENCH": str(fake / "bench.sh"), "FAM_INSTALL": str(fake / "install"),
-           "FAM_ENV": str(fake / "env.sh"), "FAM_CONTROLLERS": CTLS, "FAM_REPEATS": "3",
-           **extra}
     args = ["bash", str(SCRIPT), str(out), *scenarios]
-    return subprocess.run(args, env=env, capture_output=True, text=True, timeout=120)
+    return subprocess.run(args, env=env_of(fake, **extra), capture_output=True, text=True,
+                          timeout=120)
+
+
+def fake_flock_path(fake, tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "flock").write_text(FAKE_FLOCK, encoding="utf-8")
+    (bin_dir / "flock").chmod(0o755)
+    return f"{bin_dir}:{os.environ['PATH']}"
 
 
 def calls(fake):
     path = fake / "calls.txt"
     return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+
+def names(fake):
+    return [c.split()[0] for c in calls(fake)]
 
 
 def ctls_of(call):
@@ -135,6 +160,17 @@ def stopped(out):
         if path.is_file() else []
 
 
+def write_still_legs(legs, ctl="FollowPathDWB", n=3):
+    legs.mkdir(parents=True, exist_ok=True)
+    for r in range(n):  # 움직이지 않고 끝난 판
+        (legs / f"a_hall_{ctl}_{r}.json").write_text(
+            f'{{"controller": "{ctl}", "repeat": {r}, "status": "ABORTED",'
+            f' "t_start": {10 * r}, "t_end": {10 * r + 2}, "truth": [[0, 1, 1, 0], [1, 1, 1, 0]]}}',
+            encoding="utf-8")
+
+
+# ---- 판 규칙 ----
+
 def test_failing_controllers_still_run_every_leg_of_every_scenario(fake, tmp_path):
     out = tmp_path / "out"
     res = run(fake, out, "a_hall", "e_corridor", "d_robot",
@@ -149,8 +185,7 @@ def test_failing_controllers_still_run_every_leg_of_every_scenario(fake, tmp_pat
 
 def test_two_legs_in_a_row_that_do_not_move_stop_only_that_controller(fake, tmp_path):
     out = tmp_path / "out"
-    res = run(fake, out, "a_hall", "e_corridor",
-              FAKE_LEGS="FollowPathDWB:0,1:stuck")
+    res = run(fake, out, "a_hall", "e_corridor", FAKE_LEGS="FollowPathDWB:0,1:stuck")
     assert res.returncode == 0, res.stdout + res.stderr
     assert ctls_of(calls(fake)[0]) == CTLS.split()  # a_hall은 6판(여기서는 3판)을 다 돈다
     assert ctls_of(calls(fake)[1]) == ["FollowPathGoal", "FollowPathRL"]
@@ -196,41 +231,96 @@ def test_when_every_controller_is_stopped_run_bench_is_not_called_again(fake, tm
     res = run(fake, out, "a_hall", "e_corridor",
               FAM_CONTROLLERS="FollowPathDWB", FAKE_LEGS="FollowPathDWB:all:stuck")
     assert res.returncode != 0
-    assert [c.split()[0] for c in calls(fake)] == ["a_hall"]
+    assert names(fake) == ["a_hall"]
     assert "every controller stopped" in log(out)
 
 
-def test_a_flock_error_is_a_process_failure_not_contention(fake, tmp_path):
+# ---- 한 번에 실행 하나(OUT 잠금), 시나리오 목록 ----
+
+def test_a_second_run_on_the_same_out_does_not_start(fake, tmp_path):
     out = tmp_path / "out"
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    real = shutil.which("flock")
-    (bin_dir / "flock").write_text(  # 칸 잠금 확인은 진짜 flock, 시나리오 잠금(fd)만 오류
-        f'#!/usr/bin/env bash\ncase "$*" in *heavy_run.lock*) exec {real} "$@";; esac\nexit 71\n',
-        encoding="utf-8")
-    (bin_dir / "flock").chmod(0o755)
+    out.mkdir()
+    with open(out / "run.lock", "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)  # 다른 실행이 OUT을 쓰고 있다
+        res = run(fake, out, "a_hall")
+    assert res.returncode == 3, res.stdout + res.stderr
+    assert calls(fake) == []
+    assert sorted(p.name for p in out.iterdir()) == ["run.lock"]  # OUT의 다른 것을 건드리지 않았다
+
+
+def test_an_out_lock_error_does_not_start(fake, tmp_path):
+    out = tmp_path / "out"
+    res = run(fake, out, "a_hall", PATH=fake_flock_path(fake, tmp_path), FAKE_FLOCK_PASS="0")
+    assert res.returncode == 1
+    assert calls(fake) == []
+    assert not (out / "runs.txt").exists()
+
+
+def test_the_same_scenario_twice_in_one_run_is_refused(fake, tmp_path):
+    out = tmp_path / "out"
+    res = run(fake, out, "a_hall", "e_corridor", "a_hall")
+    assert res.returncode == 2
+    assert calls(fake) == []
+
+
+def test_the_start_marker_names_the_run_the_scenario_and_its_turn(fake, tmp_path):
+    out = tmp_path / "out"
+    res = run(fake, out, "a_hall", "e_corridor")
+    assert res.returncode == 0, res.stdout + res.stderr
+    a = (out / "a_hall" / ".started").read_text(encoding="utf-8").split()
+    e = (out / "e_corridor" / ".started").read_text(encoding="utf-8").split()
+    assert a[0] == e[0] and a[1:] == ["a_hall", "1"] and e[1:] == ["e_corridor", "2"]
+
+
+# ---- 칸 1: 실행기가 직접 쥔다 ----
+
+def test_the_run_holds_slot_1_itself_while_run_bench_runs(fake, tmp_path):
+    res = run(fake, tmp_path / "out", "a_hall")
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert calls(fake)[0].split()[1] == "88"
+    held = (fake / "slot_held.txt").read_text(encoding="utf-8").split()
+    assert held == ["a_hall", str(fake / "ros2camp" / ".heavy_run.lock"), "75"]
+
+
+def test_the_run_waits_while_another_job_holds_slot_1(fake, tmp_path):
+    out = tmp_path / "out"
+    lock = open(fake / "ros2camp" / ".heavy_run.lock", "a")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # 다른 무거운 작업이 칸 1을 쥐고 있다
+    proc = subprocess.Popen(["bash", str(SCRIPT), str(out), "a_hall"], env=env_of(fake),
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        for _ in range(100):
+            if "waiting for heavy slot 1" in log(out):
+                break
+            time.sleep(0.1)
+        time.sleep(1.0)
+        assert calls(fake) == []  # 칸을 기다리는 동안 run_bench를 부르지 않는다
+    finally:
+        lock.close()  # 놓으면 실행이 칸을 잡고 돈다
+        proc.communicate(timeout=60)
+    assert proc.returncode == 0
+    assert names(fake) == ["a_hall"]
+
+
+def test_a_slot_lock_error_is_a_failure_and_twice_stops_the_run(fake, tmp_path):
+    out = tmp_path / "out"
     res = run(fake, out, "a_hall", "e_corridor", "d_robot",
-              PATH=f"{bin_dir}:{os.environ['PATH']}")
+              PATH=fake_flock_path(fake, tmp_path), FAKE_FLOCK_PASS="1")  # OUT 잠금만 진짜
     assert res.returncode != 0
     assert calls(fake) == []
-    assert "another run holds" not in log(out)
-    assert log(out).count("lock error") == 2  # 두 번째 실패에서 멈춘다(d_robot은 보지 않음)
+    assert log(out).count("slot 1 lock error") == 2  # 같은 실패 둘째에서 멈춘다(d_robot은 보지 않음)
 
 
-def test_a_scenario_already_running_in_another_run_is_skipped_and_left_alone(fake, tmp_path):
-    out = tmp_path / "out"
-    running = out / "a_hall" / "legs"  # 다른 실행이 돌고 있는 폴더
-    running.mkdir(parents=True)
-    with open(out / "a_hall.lock", "a") as held:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)  # 다른 실행이 시나리오 잠금을 쥐고 있다
-        res = run(fake, out, "a_hall", "e_corridor")
-    assert res.returncode == 0, res.stdout + res.stderr
-    assert [c.split()[0] for c in calls(fake)] == ["e_corridor"]  # a_hall은 돌지 않고 다음으로
-    assert running.is_dir() and not list(out.glob("a_hall.old-*"))  # 도는 폴더를 옮기지 않았다
-    assert "a_hall: another run holds" in log(out)
+def test_a_missing_slot_lock_folder_is_a_failure(fake, tmp_path):
+    shutil.rmtree(fake / "ros2camp")
+    res = run(fake, tmp_path / "out", "a_hall")
+    assert res.returncode != 0
+    assert calls(fake) == []
 
 
-@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root ignores modes")
+# ---- 결정 기록 ----
+
+@not_root
 def test_an_unwritable_run_log_stops_the_run(fake, tmp_path):
     out = tmp_path / "out"
     out.mkdir()
@@ -241,7 +331,7 @@ def test_an_unwritable_run_log_stops_the_run(fake, tmp_path):
     assert calls(fake) == []
 
 
-@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root ignores modes")
+@not_root
 def test_an_unwritable_stop_record_stops_the_run(fake, tmp_path):
     out = tmp_path / "out"
     out.mkdir()
@@ -249,78 +339,57 @@ def test_an_unwritable_stop_record_stops_the_run(fake, tmp_path):
     (out / "stopped.txt").chmod(0o444)
     res = run(fake, out, "a_hall", "e_corridor", FAKE_LEGS="FollowPathDWB:0,1:stuck")
     assert res.returncode != 0
-    assert [c.split()[0] for c in calls(fake)] == ["a_hall"]
+    assert names(fake) == ["a_hall"]
 
+
+def test_a_rerun_leaves_out_controllers_already_stopped(fake, tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "stopped.txt").write_text("FollowPathDWB a_hall 2026-12-11T22:00:00+09:00\n",
+                                     encoding="utf-8")
+    res = run(fake, out, "e_corridor")  # 손으로 다시 부른 실행
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert ctls_of(calls(fake)[0]) == ["FollowPathGoal", "FollowPathRL"]
+
+
+@pytest.mark.parametrize("how", ["folder", "broken_link"])
+def test_an_unreadable_stop_record_stops_before_any_scenario(fake, tmp_path, how):
+    out = tmp_path / "out"
+    out.mkdir()
+    if how == "folder":
+        (out / "stopped.txt").mkdir()  # 파일 자리에 폴더가 있어 읽을 수 없다
+    else:
+        (out / "stopped.txt").symlink_to(tmp_path / "gone.txt")  # 대상이 없는 링크
+    res = run(fake, out, "a_hall")
+    assert res.returncode != 0
+    assert calls(fake) == []
+
+
+# ---- 칸 프로세스 실패 ----
 
 def test_a_failed_move_is_a_process_failure_and_old_legs_are_not_judged(fake, tmp_path):
     out = tmp_path / "out"
-    old = out / "a_hall" / "legs"
-    old.mkdir(parents=True)
-    for r in range(3):  # 옛 판: DWB가 셋 다 움직이지 않고 끝남
-        (old / f"a_hall_FollowPathDWB_{r}.json").write_text(
-            f'{{"controller": "FollowPathDWB", "repeat": {r}, "status": "ABORTED",'
-            f' "t_start": {10 * r}, "t_end": {10 * r + 2}, "truth": [[0, 1, 1, 0], [1, 1, 1, 0]]}}',
-            encoding="utf-8")
+    write_still_legs(out / "a_hall" / "legs")
+    (out / "a_hall" / ".started").write_text("999-1 a_hall 1\n", encoding="utf-8")  # 옛 실행의 표지
     res = run(fake, out, "a_hall", FAM_MV="false")
     assert res.returncode != 0
     assert calls(fake) == []
     assert stopped(out) == []
+    assert "did not move" not in log(out)
 
 
 def test_two_failed_cell_processes_in_a_row_stop_the_run(fake, tmp_path):
     out = tmp_path / "out"
     res = run(fake, out, "a_hall", "e_corridor", "d_robot", FAKE_RC="1")
     assert res.returncode != 0
-    assert [c.split()[0] for c in calls(fake)] == ["a_hall", "e_corridor"]
+    assert names(fake) == ["a_hall", "e_corridor"]
 
 
-def test_the_run_uses_slot_1_and_its_domain(fake, tmp_path):
-    res = run(fake, tmp_path / "out", "a_hall")
-    assert res.returncode == 0, res.stdout + res.stderr
-    assert calls(fake)[0].split()[1] == "88"
-    assert (fake / "slot_only.txt").read_text(encoding="utf-8").split() == ["1"]
-
-
-def test_slot_2_is_refused(fake, tmp_path):
-    res = run(fake, tmp_path / "out", "a_hall", FAKE_LOCK_NAME=".heavy_run.lock2")
-    assert res.returncode != 0
-    assert calls(fake) == []
-
-
-def test_a_rerun_leaves_out_controllers_already_stopped(fake, tmp_path):
+def test_exit_code_22_from_run_bench_counts_like_any_failure(fake, tmp_path):
     out = tmp_path / "out"
-    out.mkdir()
-    (out / "stopped.txt").write_text("FollowPathDWB a_hall 2026-12-11T22:00:00+09:00\n", encoding="utf-8")
-    res = run(fake, out, "e_corridor")  # 손으로 다시 부른 실행
-    assert res.returncode == 0, res.stdout + res.stderr
-    assert ctls_of(calls(fake)[0]) == ["FollowPathGoal", "FollowPathRL"]
-
-
-def test_an_unreadable_stop_record_stops_before_any_scenario(fake, tmp_path):
-    out = tmp_path / "out"
-    (out / "stopped.txt").mkdir(parents=True)  # 파일 자리에 폴더가 있어 읽을 수 없다
-    res = run(fake, out, "a_hall")
+    res = run(fake, out, "a_hall", "e_corridor", "d_robot", FAKE_RC="22")
     assert res.returncode != 0
-    assert calls(fake) == []
-
-
-def test_a_slot_helper_failure_never_judges_old_legs(fake, tmp_path):
-    out = tmp_path / "out"
-    old = out / "a_hall" / "legs"
-    old.mkdir(parents=True)
-    for r in range(3):  # 옛 실행의 판: DWB가 셋 다 움직이지 않고 끝남
-        (old / f"a_hall_FollowPathDWB_{r}.json").write_text(
-            f'{{"controller": "FollowPathDWB", "repeat": {r}, "status": "ABORTED",'
-            f' "t_start": {10 * r}, "t_end": {10 * r + 2}, "truth": [[0, 1, 1, 0], [1, 1, 1, 0]]}}',
-            encoding="utf-8")
-    broken = fake / "broken_slot.sh"  # cell을 부르기 전에 실패하는 칸 도우미
-    broken.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
-    broken.chmod(0o755)
-    res = run(fake, out, "a_hall", FAM_SLOT=str(broken))
-    assert res.returncode != 0
-    assert calls(fake) == []
-    assert stopped(out) == []
-    assert "did not move" not in log(out)
+    assert names(fake) == ["a_hall", "e_corridor"]
 
 
 def test_two_different_cell_failures_in_a_row_do_not_stop_the_run(fake, tmp_path):
@@ -328,24 +397,49 @@ def test_two_different_cell_failures_in_a_row_do_not_stop_the_run(fake, tmp_path
     (out / "a_hall").mkdir(parents=True)  # a_hall: 옛 폴더를 못 옮김. 뒤의 둘: run_bench가 1로 끝남
     res = run(fake, out, "a_hall", "e_corridor", "d_robot", "c_moving", FAM_MV="false", FAKE_RC="1")
     assert res.returncode != 0
-    assert [c.split()[0] for c in calls(fake)] == ["e_corridor", "d_robot"]  # 같은 실패 둘째에서 멈춤
+    assert names(fake) == ["e_corridor", "d_robot"]  # 같은 실패 둘째에서 멈춤
+
+
+def test_the_same_exit_code_at_different_stages_is_not_the_same_failure(fake, tmp_path):
+    out = tmp_path / "out"
+    (out / "a_hall").mkdir(parents=True)
+    mv = fake / "mv20.sh"  # 옛 폴더 옮기기가 20으로 실패(run_bench 전), run_bench도 20으로 끝남(run_bench 뒤)
+    mv.write_text("#!/usr/bin/env bash\nexit 20\n", encoding="utf-8")
+    mv.chmod(0o755)
+    res = run(fake, out, "a_hall", "e_corridor", "d_robot", "c_moving", FAM_MV=str(mv), FAKE_RC="20")
+    assert res.returncode != 0
+    assert names(fake) == ["e_corridor", "d_robot"]
+
+
+def test_different_exit_codes_at_the_same_stage_are_not_the_same_failure(fake, tmp_path):
+    out = tmp_path / "out"
+    res = run(fake, out, "a_hall", "e_corridor", "d_robot", "c_moving",
+              FAKE_RC_MAP="a_hall:1 e_corridor:3 d_robot:3 c_moving:3")
+    assert res.returncode != 0
+    assert names(fake) == ["a_hall", "e_corridor", "d_robot"]
+
+
+def test_run_bench_that_cannot_start_after_the_marker_is_a_run_bench_failure(fake, tmp_path):
+    out = tmp_path / "out"  # 표지를 쓴 뒤 run_bench가 뜨지도 못함(127)
+    res = run(fake, out, "a_hall", "e_corridor", "d_robot", RUN_BENCH=str(fake / "missing.sh"))
+    assert res.returncode != 0
+    assert "a_hall: cell process failure (run_bench exit 127)" in log(out)
+    assert "d_robot" not in log(out)  # 같은 실패 둘째(e_corridor)에서 멈춤
+    assert stopped(out) == []
 
 
 def test_nav2_failing_twice_inside_run_bench_stops_the_run(fake, tmp_path):
     out = tmp_path / "out"
     res = run(fake, out, "a_hall", "e_corridor", FAKE_NAV2_DOWN="1")
     assert res.returncode != 0
-    assert [c.split()[0] for c in calls(fake)] == ["a_hall"]
+    assert names(fake) == ["a_hall"]
     assert "Nav2 did not come up twice" in log(out)
 
 
-def test_a_slot_that_does_not_hold_the_lock_is_refused(fake, tmp_path):
-    res = run(fake, tmp_path / "out", "a_hall", FAKE_NO_HOLD="1")
+@not_root
+def test_an_unreadable_run_bench_log_stops_the_run(fake, tmp_path):
+    out = tmp_path / "out"
+    res = run(fake, out, "a_hall", "e_corridor", FAKE_LOG_UNREADABLE="1")
     assert res.returncode != 0
-    assert calls(fake) == []
-
-
-def test_a_slot_lock_at_another_path_is_refused(fake, tmp_path):
-    res = run(fake, tmp_path / "out", "a_hall", FAKE_LOCK_DIR=str(tmp_path / "elsewhere"))
-    assert res.returncode != 0
-    assert calls(fake) == []
+    assert names(fake) == ["a_hall"]
+    assert "cannot read" in log(out)
