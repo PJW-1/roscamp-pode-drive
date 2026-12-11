@@ -322,6 +322,10 @@ class _ParkHandle(_Handle):
     def publish_feedback(self, feedback):
         self.phases.append(feedback.phase)
 
+    def canceled(self):  # rclpy: is_cancel_requested는 CANCELING 상태일 때만 참이다
+        super().canceled()
+        self.is_cancel_requested = False
+
 
 class _Wheels:
     """cmd_vel 발행자 대역: 받은 명령을 기억하고, 루프가 잘 때 그 명령으로 실제 위치를 옮긴다."""
