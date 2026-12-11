@@ -300,6 +300,26 @@ def test_check_setup_wants_the_inflation_to_cover_the_footprint():
     assert len(chk.inflation_covers_footprint(_local(200.0, 0.0875))) == 1  # 외접 거리 비용이 0으로 잘림
 
 
+def test_check_setup_counts_the_nav2_default_padding_and_a_disabled_inflation_layer():
+    """Codex 12-11 19:5x: footprint_padding이 없으면 Nav2 Jazzy 기본 0.01이 붙어 외접 반지름이 0.0875를 넘고,
+    팽창 층이 꺼졌거나 plugins에 없으면 중심 칸에 비용이 생기지 않는다. 둘 다 판을 막아야 한다."""
+    loc = _local(100.0, 0.0875)
+    del loc["footprint_padding"]
+    assert any("외접" in x for x in chk.inflation_covers_footprint(loc))
+    loc = _local(100.0, 0.0875)
+    loc["inflation_layer"]["enabled"] = False
+    assert any("enabled" in x for x in chk.inflation_covers_footprint(loc))
+    loc = _local(100.0, 0.0875)
+    loc["plugins"] = [p for p in loc["plugins"] if p != "inflation_layer"]
+    assert any("plugins" in x for x in chk.inflation_covers_footprint(loc))
+    params = yaml.safe_load(chk.REPO.joinpath("pode/pode_nav_config/params/nav2_params.yaml").read_text(encoding="utf-8"))
+    params["local_costmap"]["local_costmap"]["ros__parameters"].update(resolution=0.0125, width=2, height=2)
+    params["global_costmap"]["global_costmap"]["ros__parameters"]["footprint"] = (
+        "[[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]]")
+    del params["local_costmap"]["local_costmap"]["ros__parameters"]["footprint_padding"]
+    assert any("padding" in x for x in chk.narrow_gap(params))
+
+
 def test_check_setup_names_what_is_not_the_narrow_gap_costmap():
     params = yaml.safe_load(chk.REPO.joinpath("pode/pode_nav_config/params/nav2_params.yaml").read_text(encoding="utf-8"))
     loc = params["local_costmap"]["local_costmap"]["ros__parameters"]

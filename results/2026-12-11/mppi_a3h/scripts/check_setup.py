@@ -24,6 +24,13 @@ OVR = REPO / "sim" / "fleet_gz_sim" / "nav_overrides"
 A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
 # 합친 local 팽창 (기울기, 반지름): A3h 파일(A3g 그대로), A3h2 파일(gap_cost_table.design, 기준 3절)
 LOCAL_INFLATION = ((3.0, 0.15), (100.0, 0.0875))
+NAV2_PADDING = 0.01  # footprint_padding이 없을 때 Nav2 Jazzy Costmap2DROS 기본값
+
+
+def padded(fp: list, padding: float) -> list:
+    """nav2_costmap_2d padFootprint: 각 꼭짓점 x · y에 부호대로 padding을 더한다."""
+    sign = lambda v: (v > 0) - (v < 0)
+    return [(x + sign(x) * padding, y + sign(y) * padding) for x, y in fp]
 
 
 def narrow_gap(params: dict) -> list[str]:
@@ -40,8 +47,8 @@ def narrow_gap(params: dict) -> list[str]:
     ins = gt.footprint_radii([tuple(p) for p in lfp])[0]
     if abs(ins - 0.040) > 1e-6:
         bad.append(f"local footprint inscribed {ins:.4f} (A3h2 값의 전제 0.040, 기준 3절)")
-    if loc.get("footprint_padding", 0.0) != 0.0:
-        bad.append(f"local footprint_padding {loc['footprint_padding']} (0이어야, 기준 3절)")
+    if loc.get("footprint_padding", NAV2_PADDING) != 0.0:
+        bad.append(f"local footprint_padding {loc.get('footprint_padding', f'없음(Nav2 기본 {NAV2_PADDING})')} (0이어야, 기준 3절)")
     if loc["inflation_layer"]["cost_scaling_factor"] != 3.0 or loc["inflation_layer"]["inflation_radius"] != 0.15:
         bad.append(f"local inflation {loc['inflation_layer']} (기울기 3.0 · 반지름 0.15가 A3g 조건)")
     return bad
@@ -52,9 +59,13 @@ def inflation_covers_footprint(loc: dict) -> list[str]:
     possible_collision_cost를 0으로 두고 오류 로그를 찍는다(findCircumscribedCost, 캐시하지 않음). 그래서 local 팽창 반지름 ≥
     외접 반지름이고 외접 거리의 비용이 1 이상이어야 몸이 닿을 수 있는 자세가 모두 발자국 검사를 받는다(기준 3절)."""
     fp = yaml.safe_load(loc["footprint"]) if isinstance(loc["footprint"], str) else loc["footprint"]
-    ins, circ = gt.footprint_radii([tuple(p) for p in fp])
+    ins, circ = gt.footprint_radii(padded([tuple(p) for p in fp], loc.get("footprint_padding", NAV2_PADDING)))
     k, r = loc["inflation_layer"]["cost_scaling_factor"], loc["inflation_layer"]["inflation_radius"]
     bad = []
+    if "inflation_layer" not in loc.get("plugins", []):
+        bad.append(f"local plugins {loc.get('plugins')}에 inflation_layer가 없다")
+    if loc["inflation_layer"].get("enabled", True) is not True:
+        bad.append(f"local inflation_layer enabled {loc['inflation_layer'].get('enabled')} (켜져 있어야)")
     if r < circ:
         bad.append(f"local inflation_radius {r} < 발자국 외접 반지름 {circ:.4f}")
     if gt.cost(circ / loc["resolution"], k, ins, r, loc["resolution"]) < 1:
