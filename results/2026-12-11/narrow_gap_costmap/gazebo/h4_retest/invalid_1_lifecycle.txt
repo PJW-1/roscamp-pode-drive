@@ -1,0 +1,6 @@
+[component_container_isolated-10] [ERROR] [1796986474.923493644] [pode2.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutti
+[component_container_isolated-5] [ERROR] [1796986474.974797343] [pode1.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shuttin
+[component_container_isolated-15] [ERROR] [1796986475.055805342] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutti
+[component_container_isolated-15] [ERROR] [1796986475.812260428] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. S
+[component_container_isolated-5] [ERROR] [1796986475.948620126] [pode1.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Sh
+[component_container_isolated-10] [ERROR] [1796986476.542997616] [pode2.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. S

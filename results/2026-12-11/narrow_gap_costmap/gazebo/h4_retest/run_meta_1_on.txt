@@ -1,0 +1,11 @@
+[1_on] start 2026-12-11T19:36:11+09:00 full build=/home/pjw/gg_build/ngc1211/new/src/install domain=77 partition=ngc_h4_65351
+fleet_core /home/pjw/gg_build/ngc1211/new/src/build/fleet_core/fleet_core/__init__.py clean_band_from_plan True
+[1_on] scenario finished (summary.json) at 345s
+[1_on] launch exit 1 after 359s 2026-12-11T19:42:10+09:00
+[1_on] file summary.json ok
+[1_on] file safety.json ok
+[1_on] file events.csv ok
+[1_on] file fleet_check.json ok
+[1_on] pode_fsm ends: died 0, finished cleanly 3
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 73155:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+[guard] post: clean (WSL 14299 MB, Windows 11640 MB)

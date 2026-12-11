@@ -1,0 +1,9 @@
+[3_on] start 2026-12-11T19:49:45+09:00 full build=/home/pjw/gg_build/ngc1211/new/src/install domain=77 partition=ngc_h4_65351
+fleet_core /home/pjw/gg_build/ngc1211/new/src/build/fleet_core/fleet_core/__init__.py clean_band_from_plan True
+[3_on] launch exit 1 after 302s 2026-12-11T19:54:47+09:00
+[3_on] file summary.json MISSING
+[3_on] file safety.json MISSING
+[3_on] file events.csv MISSING
+[3_on] file fleet_check.json ok
+[3_on] pode_fsm ends: died 0, finished cleanly 3
+[guard] post: clean (WSL 15025 MB, Windows 8885 MB)

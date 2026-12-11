@@ -1,0 +1,5 @@
+2026-12-11 19:25:19 h4 start: N=1 first=1 build=/home/pjw/gg_build/ngc1211/base/src/install domain=77 partition=ngc_h4_49143 chain=ngc1211_h4check
+2026-12-11 19:25:19 1_on try 1 start
+2026-12-11 19:33:21 1_on try 1 check rc=0 {"run": "1_on", "invalid": []}
+2026-12-11 19:33:35 h4 judged 1 runs rc=0 -> /home/pjw/gz_runs/ngc1211_h4check/h4/judge.txt
+2026-12-11 19:33:35 h4 end status=0
