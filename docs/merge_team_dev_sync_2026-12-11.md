@@ -92,6 +92,7 @@
   - 끊기기 전까지 본 것(판정에 쓰지 않음, `run1/dock_lines.txt`): WORK · OUTBOUND 도킹 넷이 모두 `DOCK_FRONT`(W_F → W, O_F → O) 뒤 `DOCKED`(오차 5 ~ 9 cm). 주차 칸 Dock 하나가 대역의 새 동작으로 성공했다: `PARK_DOCK robot=pode3 dock=P-1 ok=1 ex_cm=1.9 ey_cm=0.5 min_shelf_m=0.015 min_wall_m=0.023`. 즉 몸(반지름 0.085 m 원)이 돌고 후진하는 동안 진열대와 가장 가까울 때 1.5 cm, 벽과 2.3 cm였다. `is not a station` 거절과 격리는 없었다.
   - 메모리: 판 전 Windows 여유 11866 MB에서 판 6분 만에 4244 MB로 떨어졌다. 창 3도 오늘 19:54 · 20:31 · 23:09에 같은 가드 멈춤(판 시작 5 ~ 6분 뒤, Windows 4.2 ~ 4.4 GB)을 겪었다. 판이 없을 때 Windows 여유는 10 GB쯤이고 vmmemWSL이 7 ~ 9 GB를 쥐고 있다(WSL 안 사용 1.9 GB, 페이지 캐시 4.6 GB).
   - 고쳐 적음(23:3x, 창 3이 짚고 창 2가 guard.log로 확인): 앞의 두 시도도 판이 끝날 때 같은 감시자에 끊겼다. 첫 시도 `~/gz_runs/s1211g4/guard/memstop_1211_195436`(19:54:36, Windows 4293 MB), 두 번째 시도 `~/gz_runs/s1211g4b/guard/memstop_1211_203145`(20:31:45, Windows 4402 MB). 두 번째 시도의 launch rc 143과 `summary.json` · `safety.json` 없음은 이 멈춤 때문이다. 두 번째 시도의 "G4 못 지킴" 근거(주차 Dock 거절 · 격리 셋)는 멈춤 전에 일어난 일이라 그대로다.
+  - **사용자 결정(12-11 23:29 창 3 전달, 23:4x 창 2에서 직접 "가드문턱 2기가로 낮춰"): 판 중 Windows 여유 문턱 `GZ_WATCH_WIN_MB`를 4500 → 2048 MB로 낮춘다(안전 검사 완화).** 코드 기본값(`narrow_gap_costmap/scripts/gz_guard.sh:13`)은 그대로 두고 실행 명령 환경 변수로만 준다. 판 시작 전 문턱(`GZ_MIN_WIN_MB` 10000 · `GZ_MIN_WSL_MB` 12000)과 판 중 WSL 문턱(1500)은 그대로다. 메모리 부족으로 멈춘 판은 같은 실패 두 번 판단에서 빼고 이어서 돈다(사용자 지시). G4 다시 판은 새 폴더 `~/gz_runs/s1211g4d`, 판 트리 `e9fe9ae0` 그대로.
   - 다음(처음 적은 판단, 위 고쳐 적음으로 메모리 가드 멈춤은 G4에서 세 번째다): 메모리 가드 멈춤은 G4에서 처음이므로 같은 판을 한 번 더 돈다(창 1 FollowWall 7번 뒤, 7.5번 앞, 새 폴더). 다시 같은 가드로 끊기면 멈추고 보고한다.
 
 ## 1. 병합과 판 뒤에 더한 고침
