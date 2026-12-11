@@ -55,7 +55,7 @@
   `ROTATE_SWEPT leg=<다리>`를 3 s 싣는다(명령 유실 사유 글과 같은 방식, 계약 바꿈 없음). 관제는 BLOCKED 기다림 동안 받은 보고 가운데
   지금 다리 이름과 맞는 것이 하나라도 있으면 그 멈춤을 쓸기 검사 멈춤으로 센다. 다른 까닭의 멈춤이 끼거나, goal이 실패 · 거절되거나,
   다리를 마치면 0부터 다시 센다.
-  - 로봇은 그 막힘 동안만 사유 글을 싣는다: BLOCKED가 풀리면 3 s가 지나지 않았어도 지운다. 명령 유실 · 시작 자세 복구 사유 글이 아직
+  - 로봇은 그 막힘 동안만 사유 글을 싣는다: 상태 기계가 한 걸음 간 뒤 BLOCKED가 아니면 3 s가 지나지 않았어도 지운다. 명령 유실 · 시작 자세 복구 사유 글이 아직
     살아 있으면 쓸기 사유 글로 덮어쓰지 않는다(그 막힘은 관제가 쓸기 검사 멈춤으로 세지 않는다).
 - 관제 노드(`fleet_manager_node.py` `_on_robot_state`)는 로봇 detail을 `adapters.robot_report_detail`로 읽는다. ERROR의 detail(원래 동작)과
   BLOCKED 등의 detail 가운데 `ROTATE_SWEPT`로 시작하는 글만 코어에 넘긴다. 사유 글 `ROTATE_SWEPT`는 관제 `common/commands.py`와 로봇

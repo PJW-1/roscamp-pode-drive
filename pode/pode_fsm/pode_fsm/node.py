@@ -604,6 +604,9 @@ class PodeFsmNode(Node):
                 emit_logs(self.get_logger(), [cmd])
                 # 쓸기 검사로 자리 없이 서면 detail에 ROTATE_SWEPT leg=<다리>를 싣는다(관제 다리 건너뛰기)
                 self._detail = with_guard_detail(self._detail, cmd.text, time.monotonic(), DETAIL_S)
+        # 쓸기 사유 글은 그 막힘 동안만: 상태 기계가 한 걸음 간 뒤 BLOCKED가 아니면 바로 지운다
+        # (발행 주기 사이에 풀렸다 다른 까닭으로 다시 서도 옛 사유가 실리지 않게)
+        self._detail = swept_while_blocked(self._detail, self._fsm.state() == RobotState.STATE_BLOCKED)
 
     def _clear_costmap(self) -> None:
         if not self._clear.service_is_ready():
