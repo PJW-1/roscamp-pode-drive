@@ -146,7 +146,7 @@ python3 tools/nav_bench/report.py --config docs/rl_tracks_2026-11-26/gz_demo.yam
 WITH_RL=1 tools/real_pode/deploy.sh pinky@<로봇 주소>
 # 로봇
 cd ~/nav2fleet_ws && colcon build
-RL_POLICY=store_arena_acd3 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708
+RL_POLICY=store_arena_acd3 ~/nav2fleet_real/start.sh pode1 0.12 0.103 1.5708
 # RL로 바꾸기(PC는 SUPER=1 source tools/real_pode/pc_env.sh 뒤). 그다음 보내는 Nav2 goal부터 RL이다
 ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_local --qos-reliability reliable \
   /pode1/controller_selector std_msgs/msg/String "{data: FollowPathRL}"
@@ -161,7 +161,7 @@ ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_loca
 - 트레이가 달린 로봇(pode1)에서 자기 트레이 기둥을 가리려면 `RL_SCAN_MASK`와 `RL_SCAN_MASK_FILL=1`을 같이 준다(둘 다 기본
   꺼짐. RL controller 둘에 `scan_mask_deg`와 `scan_mask_fill`이 들어간다. `RL_POLICY` 없이 주거나 값이 틀리면, 또는
   `RL_SCAN_MASK` 없이 `RL_SCAN_MASK_FILL`만 주면 아무것도 띄우지 않는다):
-  `RL_POLICY=store_arena_demohist RL_SCAN_MASK="138,157,-152.5,-137" RL_SCAN_MASK_FILL=1 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708`.
+  `RL_POLICY=store_arena_demohist RL_SCAN_MASK="138,157,-152.5,-137" RL_SCAN_MASK_FILL=1 ~/nav2fleet_real/start.sh pode1 0.12 0.103 1.5708`.
   이 값은 Isaac 평가와 실물 bag의 scan에서 확인한 조합이다(작업 기록 34절. 3절의 트레이 항목. 기준보다 성공 −1.22 %p).
   **Gazebo 닫힌 고리 확인은 두 묶음이 갈렸다: 시연 조건 시나리오의 성공이 2/5 대 대조 5/5(35절), 다시 돌려 7/10 대
   6/10(37절). 권하지도 막지도 않는다. 쓸지는 사용자가 정한다.**
