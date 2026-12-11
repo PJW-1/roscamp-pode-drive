@@ -39,12 +39,14 @@ t() {  # $1 폴더, 나머지 pytest 인자. 잠금이 필요한 묶음은 flock
   # 판정은 pytest 요약 줄(“N passed”, “N failed” 등)로 한다. 12-12 01:10: 요약 뒤에 끝날 때 나온
   # 경고 줄(“The following exception was never retrieved …”)을 tail -1로 읽어 통과한 묶음을 실패로 셌다.
   # 요약 줄이 없으면 실패다. 묶음마다 전체 출력은 $B/stage1_<폴더>.log에 남긴다.
-  local c=$1 f; shift
+  # 끝 코드도 본다: pytest는 모두 통과했을 때만 0이다(중단 · 수집 오류 · 시험 없음은 0이 아님).
+  local c=$1 f rc; shift
   f=$B/stage1_${c//\//_}.log
-  (cd "$SRC/$c" && "$@") > "$f" 2>&1
+  (cd "$SRC/$c" && "$@") > "$f" 2>&1; rc=$?
   out=$(grep -E '^(=+ )?[0-9]+ (passed|failed|error|errors)\b|^(=+ )?no tests ran' "$f" | tail -1)
-  [ -n "$out" ] || out="no pytest summary line (see $f): $(tail -1 "$f")"
-  say "stage1 $c: $out"
+  if [ -z "$out" ]; then say "stage1 $c: rc=$rc, no pytest summary line (see $f)"; fail=1; return; fi
+  say "stage1 $c: $out (rc=$rc)"
+  [ "$rc" = 0 ] || { fail=1; return; }
   case $out in *failed*|*error*) fail=1 ;; *passed*) ;; *) fail=1 ;; esac
 }
 t pode/pode_nav_config nice -n 10 python3 -m pytest -q -p no:cacheprovider test
