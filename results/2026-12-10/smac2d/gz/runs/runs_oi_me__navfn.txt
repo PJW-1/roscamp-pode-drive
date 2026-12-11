@@ -1,0 +1,3 @@
+oi_me start 2026-12-11T21:09:25+09:00 avail 15158MB domain 75 args nav_map_variant:=a1 global_planner:=navfn plan_keep_log_level:=info  lidar_noise:=0.003
+oi_me: exit 0, bench oi_me: 5/5 repeats, 4 resets
+oi_me end 2026-12-11T21:12:42+09:00

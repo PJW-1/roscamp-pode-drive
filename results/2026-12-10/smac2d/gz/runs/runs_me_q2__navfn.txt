@@ -1,0 +1,3 @@
+me_q2 start 2026-12-11T20:49:40+09:00 avail 15045MB domain 75 args nav_map_variant:=a1 global_planner:=navfn plan_keep_log_level:=info  lidar_noise:=0.003
+me_q2: exit 0, bench me_q2: 5/5 repeats, 5 resets
+me_q2 end 2026-12-11T20:52:16+09:00
