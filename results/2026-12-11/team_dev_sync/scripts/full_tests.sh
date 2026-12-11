@@ -83,7 +83,8 @@ if [ ${#gt[@]} -gt 0 ]; then
   # INCR이면 build를 지우지 않았으므로 앞 판의 시험 결과 XML을 지우고 돈다(새로 돌지 않은 시험이 옛 통과로 읽히지 않게)
   for p in "${gt[@]}"; do rm -rf "build/$p/test_results"; done
   timeout 3600 nice -n "${TEST_NICE:-10}" colcon test --packages-select "${gt[@]}" --event-handlers console_direct- > "$OUT/gtest.log" 2>&1
-  echo "gtest colcon test rc=$?" >> "$OUT/summary.txt"
+  # compare.py가 읽는 '묶음 rc=' 꼴: 0이 아니면(시간 초과 · 중단) 이 묶음 전체를 실패 한 번으로 센다
+  echo "gtest_run rc=$?" >> "$OUT/summary.txt"
   colcon test-result --test-result-base build --verbose > "$OUT/gtest_result.txt" 2>&1
   echo "gtest(${gt[*]}) rc=$? $(grep -E '^Summary:' "$OUT/gtest_result.txt" | tail -1)" >> "$OUT/summary.txt"
   mkdir -p "$OUT/gtest_xml"
