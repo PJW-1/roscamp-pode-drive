@@ -17,7 +17,7 @@ from fleet_interfaces.msg import CentralState, OrderBoard, RobotState, SystemMod
 from fleet_interfaces.srv import Hello, ListOpenTrips, ReportTrip  # noqa: E402
 from fleet_manager.fleet_manager_node import GATE_MODE_SWITCH, FleetManagerNode  # noqa: E402
 from fleet_manager.open_trips import Recovered  # noqa: E402
-from fleet_manager.report_queue import HELLO, TRIP, ReportQueue  # noqa: E402
+from fleet_manager.report_queue import EVENT, HELLO, TRIP, ReportQueue  # noqa: E402
 from rclpy.qos import DurabilityPolicy  # noqa: E402
 from test_report_flush import _ReportClient  # noqa: E402
 
@@ -239,6 +239,13 @@ def test_switched_after_recovery_with_this_switchs_central(node):
     fms._step_mode_switch(t + 0.6)
     assert [(e.code, e.detail) for e in events] == [
         ("MODE_SWITCHED", "mode=NORMAL epoch=2 open_trips=0 offline=")]
+    # MODE_SWITCHED는 INFO지만 ReportEvent 대기열에도 들어간다: 브리지 C-15가 전환 끝을 판정하는 근거
+    # (/central/events는 기록용이라 그 판정에 쓰지 않음, 사용자 결정 2026-12-11). 새 Hello 답 뒤에 나간다
+    hello_and_epoch(fms, 2)
+    fms._flush_reports(fms._now())
+    sent = [r for r in fms._report_clients[EVENT].requests if r.code == "MODE_SWITCHED"]
+    assert [(r.level, r.source, r.detail) for r in sent] == [
+        ("INFO", "fleet_manager", "mode=NORMAL epoch=2 open_trips=0 offline=")]
 
 
 def test_no_central_for_thirty_seconds_keeps_dispatch_closed(node):
@@ -402,3 +409,18 @@ def test_a_switch_clears_recovery_left_from_before(node):
     fms._on_system_mode(SystemMode(mode="NORMAL"))
     assert fms._recovery_found is None and fms._recovery_rejected is False
     assert fms._recovery_wait_logged_at is None and fms._recovery_wait_kind == ""
+
+
+def test_a_blocked_recovery_is_told_once_per_switch(node):
+    """주문 코어가 목록을 거절하면 RECOVERY_BLOCKED(ERROR)를 복구 한 번에 한 번. 모드 전환 리셋은 새 복구라 다시 낸다."""
+    fms, events = node
+    fms.core.recover_trips = lambda *_args: False
+    fms._on_system_mode(SystemMode(mode="TEST"))
+    finish_recovery(fms, epoch=1)
+    finish_recovery(fms, epoch=1)  # 같은 복구에서 또 막혀도 알림은 하나
+    fms._on_system_mode(SystemMode(mode="NORMAL"))
+    finish_recovery(fms, epoch=2)
+    blocked = [(e.level, e.detail) for e in events if e.code == "RECOVERY_BLOCKED"]
+    assert blocked == [("ERROR", "cause=rejected epoch=1 open_trips=0"),
+                       ("ERROR", "cause=rejected epoch=2 open_trips=0")]
+    assert "recovery" in fms.core.dispatch_gate

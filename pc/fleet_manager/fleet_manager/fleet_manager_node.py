@@ -87,7 +87,7 @@ from fleet_manager.admin import (
 )
 from fleet_manager.goal_tracker import GoalTracker
 from fleet_manager.inbox import Inbox
-from fleet_manager.mode_switch import ModeSwitch
+from fleet_manager.mode_switch import MODE_SWITCHED, ModeSwitch
 from fleet_manager.mode_sync import ModeSync
 from fleet_manager.open_trips import ListCaller, Recovered, outside_rest_spot
 from fleet_manager.order_goals import apply_overrides
@@ -146,6 +146,13 @@ _REQUEST = {
 # 토픽 말고 ReportEvent로도 브리지에 보내는 사건 등급 (IR-12, 통신 규칙 토픽 표 "WARN 이상", C-09a).
 # 어느 것을 관리자 알림으로 띄울지는 브리지가 코드로 고른다
 EVENT_REPORT_LEVELS = ("WARN", "ERROR")
+# INFO지만 ReportEvent로도 보내는 사건. MODE_SWITCHED는 브리지 모드 전환 절차(C-15)가 끝을 판정하는 근거라
+# 받을 때까지 다시 보내야 한다. /central/events는 기록용이라(명세 3.5, IR-11 · IR-55) 그 판정에 쓰지 않는다
+# (사용자 결정 2026-12-11). 브리지는 알림 줄을 만들지 않고 받는다
+EVENT_REPORT_CODES = (MODE_SWITCHED,)
+# 복구가 막혀 배정이 닫힌 채 남을 때 한 번 내는 사건 (ERROR, 관리자 알림. 사용자 결정 2026-12-11, contract 1.9).
+# 기다리는 동안의 RECOVERY_WAIT 로그는 알림으로 내지 않지만(알림 홍수), 사람이 손대야 풀리는 막힘은 알린다
+RECOVERY_BLOCKED = "RECOVERY_BLOCKED"
 
 
 def _core_callback(method):
@@ -219,6 +226,7 @@ class FleetManagerNode(Node):
         self._list_pending = None  # (ListAsk, future): 답을 기다리는 목록 요청
         self._recovery_found = None  # (Recovered, epoch): 받은 목록을 들고 첫 위치를 기다림 (Ruling F12)
         self._recovery_rejected = False  # 주문 코어가 되살리기를 거절해 배정을 닫아 둠 (Ruling F11)
+        self._recovery_blocked_sent = False  # 이번 복구에서 RECOVERY_BLOCKED를 이미 냈나 (복구 한 번에 한 번)
         self._recovery_wait_logged_at: float | None = None
         self._recovery_wait_kind = ""
         self._first_pose: dict[str, tuple[float, float]] = {}  # 운반 Pode마다 첫 비 LOCALIZING 위치 (F-18)
@@ -593,6 +601,7 @@ class FleetManagerNode(Node):
         # 앞 세대 복구 상태와 첫 위치를 버리고, 첫 위치 기다림은 지금부터 센다 (Ruling M2)
         self._recovery_found = None
         self._recovery_rejected = False
+        self._recovery_blocked_sent = False
         self._recovery_wait_logged_at, self._recovery_wait_kind = None, ""
         self._first_pose.clear()
         self._pose_wait_from = time.monotonic()
@@ -1131,9 +1140,11 @@ class FleetManagerNode(Node):
     #   4. 목록을 받으면 운반 Pode의 첫 위치가 다 올 때까지 켜진 뒤(모드 전환 리셋 뒤에는 리셋한 뒤)
     #      startup_wait_s(10초)까지 기다린다(Ruling F12 · M2).
     #   5. 주문 코어에 되살리기 입력(recover_trips) → 바구니 확인 대기 표시 → GATE_RECOVERY를 지워 배정을 연다.
-    #      코어가 목록을 거절하면 배정을 닫은 채 두고 ERROR 로그만 5초마다 낸다(Ruling F11, 다시 켜야 풀림).
+    #      코어가 목록을 거절하면 배정을 닫은 채 두고 ERROR 로그를 5초마다 낸다(Ruling F11, 다시 켜야 풀림).
     # 기다리는 동안 무엇을 기다리는지 RECOVERY_WAIT 로그를 바뀔 때 한 줄, 그 뒤 5초마다 낸다.
-    # 이 로그들은 EventOut으로 내지 않는다(WARN 이상 사건은 모두 브리지 알림이 되므로 알림 홍수가 남)
+    # 이 로그들은 EventOut으로 내지 않는다(WARN 이상 사건은 모두 브리지로 가므로 기다림마다 내면 넘침).
+    # 사람이 손대야 풀리는 막힘 둘(코어가 목록을 거절, 목록 요청이 INVALID_REQUEST)만 RECOVERY_BLOCKED(ERROR)
+    # 사건을 복구 한 번에 한 번 내 관리자 알림으로 보인다(사용자 결정 2026-12-11, _recovery_blocked)
     def _step_recovery(self, now: float) -> None:
         """틱마다(코어 그룹): 시간 넘긴 요청 정리 → 보낼 때가 된 요청 보내기 → 첫 위치 기다림 판단 → 대기 로그."""
         caller = self._open_trips
@@ -1232,6 +1243,8 @@ class FleetManagerNode(Node):
                 self.get_logger().error(
                     f"list_open_trips epoch={ask.epoch} refused INVALID_REQUEST: another fleet "
                     "may have said Hello; check there is one fleet process and restart it (F-11)")
+                # 세대 번호가 어긋난 채로는 다시 불러도 풀리지 않는다: 계속 부르되 알림은 한 번
+                self._recovery_blocked("invalid_request", ask.epoch)
             else:
                 self.get_logger().info(
                     f"list_open_trips epoch={ask.epoch} refused {reason}, will ask again")
@@ -1258,6 +1271,8 @@ class FleetManagerNode(Node):
         trips = adapters.open_trips_in(found.trips)
         if not self.core.recover_trips(found.board_ids, trips):
             self._recovery_rejected = True
+            self._recovery_blocked("rejected", self._reports.epoch if epoch is None else epoch,
+                                   f" open_trips={len(trips)}")
             return
         # 확인 대기(F-18): 되살린 HELD 건의 Pode, 첫 위치가 대기 · 충전 자리 밖이거나 없는 운반 Pode
         check = set()
@@ -1289,6 +1304,20 @@ class FleetManagerNode(Node):
         self.get_logger().info(
             f"recovered epoch {shown}: {len(trips)} open trips, basket check {sorted(check)}, "
             f"dispatch {state}")
+
+    def _recovery_blocked(self, cause: str, epoch, extra: str = "") -> None:
+        """복구가 막혀 배정이 닫힌 채 남을 때 RECOVERY_BLOCKED(ERROR)를 복구 한 번에 한 번 낸다.
+
+        cause: rejected = 주문 코어가 목록을 거절(같은 건 두 번 등, fleet을 다시 켜야 풀림, Ruling F11),
+               invalid_request = 목록 요청의 세대 번호가 브리지와 다름(다른 fleet이 Hello했을 수 있음, F-11).
+        detail은 MODE_SWITCHED처럼 키=값: "cause=rejected epoch=3 open_trips=2".
+        모드 전환 리셋은 새 복구라 다시 낼 수 있다(_reset_for_switch가 표시를 지움).
+        """
+        if self._recovery_blocked_sent:
+            return
+        self._recovery_blocked_sent = True
+        self._dispatch(EventOut("ERROR", RECOVERY_BLOCKED, f"cause={cause} epoch={epoch}{extra}"),
+                       self._now())
 
     def _publish_snapshots(self, now: float) -> None:
         zones = self.core.zones_view()
@@ -1452,8 +1481,8 @@ class FleetManagerNode(Node):
         self.core.on_clear_check(command.robot, command.check_id, answer)
 
     def _queue_event(self, event, now: float) -> None:
-        """WARN 이상 사건을 ReportEvent 대기열에 넣는다 (C-09a). event_id는 여기서 한 번 만든다."""
-        if event.level not in EVENT_REPORT_LEVELS:
+        """WARN 이상 사건과 MODE_SWITCHED(INFO)를 ReportEvent 대기열에 넣는다 (C-09a). event_id는 여기서 한 번 만든다."""
+        if event.level not in EVENT_REPORT_LEVELS and event.code not in EVENT_REPORT_CODES:
             return
         dropped = self._reports.add_event(EventReport(
             str(uuid.uuid4()), event.level, event.robot or adapters.SOURCE, event.code,
