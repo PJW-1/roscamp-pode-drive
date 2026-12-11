@@ -286,6 +286,13 @@ def test_check_setup_names_what_is_not_the_narrow_gap_costmap():
     loc["resolution"] = 0.025
     loc["inflation_layer"]["cost_scaling_factor"] = 15.0
     assert len(chk.narrow_gap(params)) == 2
+    # A3h2 값(기준 3절)의 전제인 local 발자국(inscribed 0.040) · padding 0도 설치본에서 확인한다
+    loc.update(resolution=0.0125)
+    loc["inflation_layer"]["cost_scaling_factor"] = 3.0
+    assert chk.narrow_gap(params) == []
+    loc["footprint_padding"] = 0.01
+    loc["footprint"] = "[[0.05, 0.05], [0.05, -0.05], [-0.05, -0.05], [-0.05, 0.05]]"
+    assert len(chk.narrow_gap(params)) == 2
 
 
 def test_the_sim_merge_changes_only_the_local_inflation_for_a3h2(monkeypatch):

@@ -17,6 +17,8 @@ from pathlib import Path
 
 import yaml
 
+import gap_cost_table as gt  # 같은 폴더(스크립트로 돌면 sys.path[0])
+
 REPO = Path(__file__).resolve().parents[4]
 OVR = REPO / "sim" / "fleet_gz_sim" / "nav_overrides"
 A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
@@ -34,6 +36,12 @@ def narrow_gap(params: dict) -> list[str]:
     fp = yaml.safe_load(glo["footprint"]) if isinstance(glo["footprint"], str) else glo["footprint"]
     if sorted(map(tuple, fp)) != sorted([(0.056, 0.056), (0.056, -0.056), (-0.056, -0.056), (-0.056, 0.056)]):
         bad.append(f"global footprint {fp} (0.056 정사각형이어야)")
+    lfp = yaml.safe_load(loc["footprint"]) if isinstance(loc["footprint"], str) else loc["footprint"]
+    ins = gt.footprint_radii([tuple(p) for p in lfp])[0]
+    if abs(ins - 0.040) > 1e-6:
+        bad.append(f"local footprint inscribed {ins:.4f} (A3h2 값의 전제 0.040, 기준 3절)")
+    if loc.get("footprint_padding", 0.0) != 0.0:
+        bad.append(f"local footprint_padding {loc['footprint_padding']} (0이어야, 기준 3절)")
     if loc["inflation_layer"]["cost_scaling_factor"] != 3.0 or loc["inflation_layer"]["inflation_radius"] != 0.15:
         bad.append(f"local inflation {loc['inflation_layer']} (기울기 3.0 · 반지름 0.15가 A3g 조건)")
     return bad
