@@ -303,6 +303,16 @@ def test_g13_passes_one_re_stop_and_fails_two():
     assert pj.judge_trial(make(), BASE_MEAN)["G13"] == [True, "re-stops 0"]
 
 
+@pytest.mark.parametrize("go", ["PERSON_REJOIN kind=person", "PERSON_FALLBACK kind=person by=lidar"])
+def test_g13_counts_a_stop_after_a_rejoin_or_fallback_as_a_re_stop(go):
+    # 우회 뒤 합류(REJOIN)나 라이다 흐름(FALLBACK)으로 다시 간 뒤 같은 사람 앞에서 다시 서도 되풀이다(Codex 12-11 22:05)
+    rec = make()
+    for i in range(2):
+        t = STOP_T + 5.0 + 1.0 * i
+        rec["logs"] += [log(t, go), log(t + 0.5, "PERSON_STOP kind=person along=0.60 at=(1.00,0.40) width=0.27")]
+    assert pj.judge_trial(rec, BASE_MEAN)["G13"] == [False, "re-stops 2"]
+
+
 def test_g13_applies_to_every_judged_scene_with_a_person_and_allows_no_failure():
     want = {"p_leave", "p_stay", "p_stay_fp", "p_noroom", "v_cut", "v_off_fp", "v_off"}
     got = {name for name, rules in pj.RULES.items() if ("G13", 0) in rules}

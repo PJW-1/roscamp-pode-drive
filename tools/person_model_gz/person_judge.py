@@ -38,7 +38,8 @@ ARRIVE_M = 0.10  # 목표 도착: MoveTo 성공 + 참 자세가 목표에서 이
 MPPI_RTF_MIN = 0.9
 SPEED_WINDOW_S = 0.1
 ZONE = "HALL"
-G13_MAX_RESTOPS = 1  # 같은 사람 앞 섰다 → 다시 가기 되풀이(사용자 12-11 22:00 결정)
+G13_MAX_RESTOPS = 1
+G13_GO = ("PERSON_RESUME", "PERSON_REJOIN", "PERSON_FALLBACK")  # 사람 앞에서 섰다가 다시 간 줄  # 같은 사람 앞 섰다 → 다시 가기 되풀이(사용자 12-11 22:00 결정)
 
 # 칸 규칙: (기준, 실패 허용 판 수). None = 판정 안 함(G12 기록)
 RULES = {
@@ -376,11 +377,11 @@ def g12(rec):
 
 
 def g13(rec):
-    """다시 섬: 판 안에서 PERSON_RESUME 뒤에 온 PERSON_STOP kind=person(by=lidar 포함) 수 ≤ 1.
-    장면마다 사람은 하나라 모두 같은 사람이다. 통과해도 수를 적는다."""
+    """다시 섬: 판 안에서 다시 간 줄(PERSON_RESUME · 우회 뒤 PERSON_REJOIN · 라이다 흐름 PERSON_FALLBACK) 뒤에 온
+    PERSON_STOP kind=person(by=lidar 포함) 수 ≤ 1. 장면마다 사람은 하나라 모두 같은 사람이다. 통과해도 수를 적는다."""
     n, resumed = 0, False
-    for _, _, head, f in lines(rec, ("PERSON_STOP", "PERSON_RESUME")):
-        if head == "PERSON_RESUME":
+    for _, _, head, f in lines(rec, ("PERSON_STOP",) + G13_GO):
+        if head in G13_GO:
             resumed = True
         elif resumed and f.get("kind") == "person":
             n += 1
