@@ -121,3 +121,46 @@ def test_basket_check_refusal_while_it_reports_driving():
     assert core.traffic._robots["r1"].goal is None
     assert core.traffic.basket_check_refusal("r1") == "r1 is moving"
     assert core.traffic.basket_check_moving is True
+
+
+# ---- 재시작 · 모드 전환 복구 중에는 대기 자리 밖 Pode를 그 자리에 둔다 (C-01 F-18 보완, 2026-12-11 점검 A) ----
+# 재시작한 fleet은 작업대 · 출고대에 선 Pode를 단계 IDLE로 보고 대기 자리로 돌려보냈다. 배정이 닫혀 있어도,
+# 바구니 확인 대기가 걸려도 그랬다. 팔이 움직이거나 사람이 바구니를 만지는 중에 떠나지 않게 한다.
+def test_an_idle_pode_at_the_work_station_goes_to_park_when_dispatch_is_open():
+    core, _ = make({"r1": "W"})
+    assert moves_to(ticks(core, 10), "r1")  # 지금까지 동작(배정 열림 · 확인 대기 아님)
+
+
+def test_it_stays_at_the_work_station_while_dispatch_is_closed_for_recovery():
+    core, _ = make({"r1": "W"})
+    core.set_dispatch_gate({"mode", "recovery"})
+    assert not moves_to(ticks(core), "r1")
+    assert core.traffic.robot_view("r1")["node"] == "W"
+
+
+def test_it_stays_while_waiting_for_a_basket_check_after_dispatch_opens():
+    core, _ = make({"r1": "W"})
+    core.set_dispatch_gate({"recovery"})
+    out = ticks(core, 5)
+    core.traffic.set_basket_check("r1", True)
+    core.set_dispatch_gate(set())
+    out += ticks(core)
+    assert not moves_to(out, "r1")
+    assert core.traffic.robot_view("r1")["node"] == "W"
+
+
+def test_it_heads_for_park_once_the_basket_check_is_cleared():
+    core, _ = make({"r1": "W"})
+    core.set_dispatch_gate({"recovery"})
+    core.traffic.set_basket_check("r1", True)
+    core.set_dispatch_gate(set())
+    ticks(core, 5)
+    core.traffic.set_basket_check("r1", False)
+    assert moves_to(ticks(core, 10), "r1")
+
+
+def test_a_pode_at_a_rest_spot_is_untouched_while_dispatch_is_closed():
+    core, _ = make({"r1": "P-1"})
+    core.set_dispatch_gate({"recovery"})
+    assert not moves_to(ticks(core), "r1")
+    assert core.robot_view("r1")["phase"] == "PARKED"
