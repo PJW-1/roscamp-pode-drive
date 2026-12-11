@@ -192,6 +192,22 @@ def test_override_matches_a3g(tmp_path):
     assert tb_check.override_errors(p)
 
 
+def test_override_has_no_yaml_aliases():
+    # 12-12 04:55 판: 별칭(&id001)이 있는 덮어쓰기는 gz.launch.py가 safe_dump로 다시 쓰며 별칭을 남기고,
+    # rcl이 "Will not support aliasing"으로 Nav2 노드를 모두 거절했다
+    assert tb_check.alias_errors(tb_check.OVR / "mppi_turnband.yaml") == []
+    assert tb_check.override_errors() == []
+
+
+def test_alias_is_reported(tmp_path):
+    p = tmp_path / "alias.yaml"
+    p.write_text("a: &x {b: 1}\nc: *x\n", encoding="utf-8")
+    assert any("alias" in e for e in tb_check.alias_errors(p))
+    q = tmp_path / "plain.yaml"
+    q.write_text("a: {b: 1}\nc: {b: 1}\n", encoding="utf-8")
+    assert tb_check.alias_errors(q) == []
+
+
 def test_install_check(tmp_path):
     assert len(tb_check.install_errors(tmp_path)) == 2
     share = tmp_path / "pode_turn_band" / "share" / "pode_turn_band"

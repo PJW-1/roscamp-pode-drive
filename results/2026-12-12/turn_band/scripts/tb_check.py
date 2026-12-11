@@ -28,8 +28,14 @@ def blocks(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
 
 
+def alias_errors(path: Path) -> list[str]:
+    """YAML 앵커 · 별칭이 있으면 오류. gz.launch.py가 덮어쓰기를 safe_dump로 다시 쓸 때 별칭이 남고 rcl이 거절한다."""
+    n = sum(isinstance(t, (yaml.AnchorToken, yaml.AliasToken)) for t in yaml.scan(path.read_text(encoding="utf-8")))
+    return [f"{path.name}: {n} YAML anchor/alias tokens (rcl refuses params files with aliasing)"] if n else []
+
+
 def override_errors(tb_file: Path = OVR / "mppi_turnband.yaml", a3h_file: Path = OVR / "mppi_a3h.yaml") -> list[str]:
-    err = []
+    err = alias_errors(tb_file)
     p, ref = blocks(tb_file), blocks(a3h_file)
     if p.get(A3G) != ref.get(A3G):
         err.append(f"{tb_file.name}: A3g block differs from {a3h_file.name}")

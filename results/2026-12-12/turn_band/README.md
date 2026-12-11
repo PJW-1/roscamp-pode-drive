@@ -23,3 +23,16 @@
   (원자료 `~/gz_runs/turn_band_2026-12-12_try1_domain151/aborted_TB_drop_045317/tb_drop/launch_1.out` 등). 사슬은 "did not finish twice: stop"으로 멈췄고, 판정은 유효 판 0이라 "판정 못 함"이었다.
 - 원인(확정): 실행기 기본 도메인 151이 `sim/fleet_gz_sim/fleet_gz_sim/isolation.py:29`의 격리 검사 범위(43~101) 밖이다. 판 전 `run_tb.sh check`는 dry 계획만 읽고 launch를 띄우지 않아 이것을 잡지 못했다.
 - 고침: `run_tb.sh` 기본 `TB_DOMAIN`을 92로 바꿨다. 판정 기준 · 장면 · 제품 코드는 그대로다. 12-11 22:00 세 창 공통 규칙(같은 실패 두 번이면 멈추되, 도구 결함으로 확정되고 고침이 기준 · 제품 코드를 건드리지 않으면 고친 뒤 한 번 다시 돈다)에 따라 한 번만 다시 돈다.
+
+## 다시 돈 판도 실패: 덮어쓰기 파일의 YAML 별칭 (12-12 04:55 ~ 05:02) → Gazebo 멈춤
+
+- 04:55:32 도메인 92로 한 번 다시 돌았다(커밋 6829075d8). 이번에는 Gazebo는 떴지만 Nav2 노드가 모두 시작하자마자 죽었다:
+  `[controller_server-9] what(): failed to initialize rcl: Couldn't parse params file: '--params-file /tmp/launch_params_uhxgnpfq'. Error: Will not support aliasing at line 344`
+  (map_server · amcl · bt_navigator · planner_server · behavior_server 모두 같음. 원자료 `~/gz_runs/turn_band_2026-12-12/sim/TB_drop/tb_drop/launch_1.out`).
+- 원인(확정): `sim/fleet_gz_sim/nav_overrides/mppi_turnband.yaml`에 YAML 앵커 · 별칭(`critics: &id001` … `critics: *id001` 등 아홉 쌍)이 있었다. 이 파일을 만들 때 A3g 블록의 같은 객체를 두 블록에 넣고 `yaml.dump`해서 생긴 것이다. 별칭은 launch가 params를 다시 쓸 때도 남고, rcl은 별칭이 있는 params 파일을 거절한다. 판 전 `tb_check`는 YAML 값만 비교해서 이것을 잡지 못했다.
+- 12-11 22:00 규칙의 "한 번 다시 돌기"를 이미 썼으므로 **Gazebo 판은 여기서 멈췄다**. 창 3이 05:02에 사슬(PGID 1574717 · 1575675)을 내리고 칸 1을 놓았다. 판정은 유효 판 0이라 "판정 못 함"이고, 이 브랜치의 판 결과는 없다.
+- 고침(다음 판을 위해, 판정 기준 · 장면 · 제품 코드는 그대로):
+  - 덮어쓰기를 별칭 없이 다시 썼다. 앞 주석 세 줄과 키 순서는 그대로이고, YAML로 읽은 값이 고치기 전과 같다(`yaml.safe_load` 비교).
+  - `tb_check.alias_errors`를 더해 `override_errors`가 앵커 · 별칭을 오류로 낸다. 시험 둘을 먼저 썼고(고치기 전 2 실패), 고친 뒤 `test_tb_tools.py` 13 통과.
+  - rcl로 직접 확인: `ros2 run demo_nodes_cpp talker --ros-args --params-file <파일>`이 옛 파일은 "Will not support aliasing at line 145"로 거절, 새 파일은 정상 실행.
+- 다음에 돌리는 명령은 그대로다(`TB_COMMIT=<이 고침 SHA> bash run_tb.sh run`, 도메인 92, 칸 1, 약 11분). 돌릴지는 사용자가 정한다(같은 일에서 실패가 두 번 났기 때문).
