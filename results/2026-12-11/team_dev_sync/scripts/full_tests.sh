@@ -71,7 +71,7 @@ run_py design_db design/db tests
 run_py design_logdb design/logdb tests
 run_py tools_ci tools ci
 if [ -f tools/real_pode/transport_cleaner/test_robots.sh ]; then
-  (cd tools/real_pode/transport_cleaner && timeout 1800 bash test_robots.sh) > "$OUT/test_robots.log" 2>&1
+  (cd tools/real_pode/transport_cleaner && timeout 1800 nice -n "${TEST_NICE:-10}" bash test_robots.sh) > "$OUT/test_robots.log" 2>&1
   echo "test_robots rc=$? $(tail -2 "$OUT/test_robots.log" | tr '\n' ' ')" >> "$OUT/summary.txt"
 else echo "test_robots absent" >> "$OUT/summary.txt"; fi
 # C++ gtest(ament_add_gtest)가 있는 CMake 패키지
@@ -80,7 +80,10 @@ for p in pode_follow_wall pode_timing_shim pode_rl_controller pode_compute_bench
   grep -qx "$p" "$OUT/packages.txt" && gt+=("$p")
 done
 if [ ${#gt[@]} -gt 0 ]; then
-  timeout 3600 colcon test --packages-select "${gt[@]}" --event-handlers console_direct- > "$OUT/gtest.log" 2>&1
+  # INCR이면 build를 지우지 않았으므로 앞 판의 시험 결과 XML을 지우고 돈다(새로 돌지 않은 시험이 옛 통과로 읽히지 않게)
+  for p in "${gt[@]}"; do rm -rf "build/$p/test_results"; done
+  timeout 3600 nice -n "${TEST_NICE:-10}" colcon test --packages-select "${gt[@]}" --event-handlers console_direct- > "$OUT/gtest.log" 2>&1
+  echo "gtest colcon test rc=$?" >> "$OUT/summary.txt"
   colcon test-result --test-result-base build --verbose > "$OUT/gtest_result.txt" 2>&1
   echo "gtest(${gt[*]}) rc=$? $(grep -E '^Summary:' "$OUT/gtest_result.txt" | tail -1)" >> "$OUT/summary.txt"
   mkdir -p "$OUT/gtest_xml"
