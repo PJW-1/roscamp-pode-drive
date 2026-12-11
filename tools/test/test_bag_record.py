@@ -27,6 +27,13 @@ while true; do sleep 0.1; done
 """
 
 
+@pytest.fixture(autouse=True)
+def _kill_left_recorders(tmp_path):
+    """시험이 실패해도 이 시험의 가짜 녹화기(자기 프로세스 그룹에서 돈다)를 남기지 않는다."""
+    yield
+    subprocess.run(["pkill", "-9", "-f", f"{tmp_path}/bin/ros2"])
+
+
 def _kit(tmp_path, mode="ok"):
     kit = tmp_path / "kit"
     kit.mkdir()
