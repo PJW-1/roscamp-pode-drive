@@ -259,3 +259,31 @@ def test_order_flow_names_are_in_the_contract():
     assert contract.name("report_trip") == "/bridge/report_trip"
     assert contract.name("system_mode") == "/system/mode"
     assert contract.qos("system_mode").durability == "transient_local"
+
+
+def test_every_bridge_alert_code_is_emitted_by_the_fleet_at_warn_or_above():
+    """이음매 시험(2026-12-11): 브리지가 알림으로 기다리는 코드를 fleet이 실제로 WARN · ERROR로 낸다.
+
+    fleet은 WARN 이상만 ReportEvent로 보내므로(MODE_SWITCHED만 예외), INFO로만 내거나 아예 안 내는
+    알림 코드는 화면에 뜨지 않는다. 코드는 글자 그대로 또는 같은 글자를 담은 상수로 낸다.
+    """
+    alerts = ROOT / "pc/service_bridge/service_bridge/core/fleet_events.py"
+    text = alerts.read_text(encoding="utf-8")
+    start = text.index("ALERT_CODES = frozenset({")
+    codes = set(re.findall(r'"([A-Z_]+)"', text[start:text.index("})", start)]))
+    sources = "\n".join(p.read_text(encoding="utf-8") for d in ("pc/fleet_core/fleet_core",
+                                                                "pc/fleet_manager/fleet_manager")
+                        for p in sorted((ROOT / d).rglob("*.py")))
+    consts: dict[str, set[str]] = {}
+    for name, value in re.findall(r'^\s*([A-Z_]+) = "([A-Z_]+)"', sources, re.M):
+        consts.setdefault(value, set()).add(name)
+    # arm/jobs.py는 담기 · 교환 실패 코드를 표(_CODES)에서 꺼내 failed_code로 ERROR를 낸다
+    indirect = {"SWAP_FAILED": r'"ERROR", failed_code\b', "FILL_FAILED": r'"ERROR", failed_code\b'}
+    missing = []
+    for code in sorted(codes):
+        names = "|".join(re.escape(n) for n in {f'"{code}"', *consts.get(code, ())})
+        found = re.search(rf'"(?:WARN|ERROR)",\s*(?:{names})(?![A-Z_])', sources) or (
+            code in indirect and re.search(rf'\b{code}\b', sources) and re.search(indirect[code], sources))
+        if not found:
+            missing.append(code)
+    assert not missing, f"fleet이 WARN 이상으로 내지 않는 알림 코드: {missing}"
