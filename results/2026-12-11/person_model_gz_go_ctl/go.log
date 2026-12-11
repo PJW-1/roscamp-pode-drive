@@ -1,0 +1,12 @@
+2026-12-11 19:19:55 두 잠금을 기다림
+2026-12-11 19:19:55 LOCKS TAKEN
+2026-12-11 19:19:56 1 빌드 3e3c73f01 -> /home/pjw/gg_build/person-model-gz
+2026-12-11 19:21:09 빌드 끝: Summary: 14 packages finished [1min 12s]
+2026-12-11 19:21:09 2 순수 시험
+2026-12-11 19:25:44 순수 시험 끝: fsm 745 passed, 1 xfailed in 10.90s, sim 489 passed, 3 warnings in 263.14s (0:04:23)
+2026-12-11 19:25:44 3 헤드리스(도메인 143)
+2026-12-11 19:27:20 헤드리스 끝: 10 passed in 94.90s (0:01:34)
+2026-12-11 19:27:20 검토 기다림: /home/pjw/gz_runs/pm1211/ctl/GO 또는 /home/pjw/gz_runs/pm1211/ctl/NO_GO
+2026-12-11 19:27:21 GO: 판 전 Codex 검토 반영(행동 2d198434까지 재검토 3회, 기록 문서 1회) · 사용자 12-11 19시 "costmap 브랜치를 합친 위에서 확인 판 4판 → 통과하면 26칸, 기준은 커밋한 그대로". costmap 합침 88ac2aa07, 양보 · GPU · 집 PC 환경 고침 df98e6607 · 3e3c73f01(Codex 짧은 검토는 뒤에서) (커밋 3e3c73f01) -> /home/pjw/gz_runs/pm1211/repo/results/2026-12-11/person_model_gz
+2026-12-11 19:27:21 4a 확인 판(p_leave_rpp · v_cut_rpp 2판씩) -> /home/pjw/gz_runs/pm1211/repo/results/2026-12-11/person_model_gz/../person_model_gz_check_1927
+2026-12-11 19:29:04 LOCKS RELEASED (확인 판 실패(rc 6): rc 6 p_leave_rpp EARLY_STOP ['same failure twice G3']; v_cut_rpp trials 0/2, /home/pjw/gz_runs/pm1211/repo/results/2026-12-11/person_model_gz/../person_model_gz_check_1927)

@@ -1,0 +1,409 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-11-20-09-55-994559-DESKTOP-6OULORO-128589
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+[INFO] [gz_server-1]: process started with pid [128648]
+[INFO] [parameter_bridge-2]: process started with pid [128649]
+[INFO] [robot_state_publisher-3]: process started with pid [128650]
+[INFO] [create-4]: process started with pid [128651]
+[INFO] [map_server-5]: process started with pid [128652]
+[INFO] [map_server-6]: process started with pid [128653]
+[INFO] [amcl-7]: process started with pid [128654]
+[INFO] [controller_server-8]: process started with pid [128655]
+[INFO] [planner_server-9]: process started with pid [128656]
+[INFO] [behavior_server-10]: process started with pid [128657]
+[INFO] [bt_navigator-11]: process started with pid [128658]
+[INFO] [lifecycle_manager-12]: process started with pid [128659]
+[INFO] [lifecycle_manager-13]: process started with pid [128660]
+[INFO] [map_server-14]: process started with pid [128661]
+[INFO] [costmap_filter_info_server-15]: process started with pid [128662]
+[INFO] [lifecycle_manager-16]: process started with pid [128665]
+[INFO] [scan_filter-17]: process started with pid [128666]
+[INFO] [plan_keep-18]: process started with pid [128669]
+[INFO] [vision_stand_in-19]: process started with pid [128670]
+[INFO] [pode_fsm_node-20]: process started with pid [128678]
+[INFO] [lidar_near_filter-21]: process started with pid [128680]
+[robot_state_publisher-3] [INFO] [1796987397.115556057] [pode1.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1796987397.145016257] [pode1.ros_gz_sim]: Waiting messages on topic [/pode1/robot_description].
+[costmap_filter_info_server-15] [INFO] [1796987397.160963457] [costmap_filter_info_server]: This is costmap filter info publisher
+[parameter_bridge-2] [INFO] [1796987397.326073157] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796987397.337559257] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/scan (gz.msgs.LaserScan) -> /model/pode1/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796987397.343743257] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/odom (gz.msgs.Odometry) -> /model/pode1/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796987397.350811757] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/tf (gz.msgs.Pose_V) -> /model/pode1/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796987397.354395457] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/joint_states (gz.msgs.Model) -> /model/pode1/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796987397.359334257] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode1/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode1/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1796987397.362372957] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/truth (gz.msgs.Odometry) -> /model/pode1/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[costmap_filter_info_server-15] [WARN] [1796987397.491000557] [pode1.costmap_filter_info_server.rclcpp]: failed to send response to /pode1/costmap_filter_info_server/change_state (timeout): client will not receive response, at ./src/rmw_response.cpp:153, at ./src/rcl/service.c:400
+[create-4] [INFO] [1796987397.728117258] [pode1.ros_gz_sim]: Entity creation successful.
+[INFO] [create-4]: process has finished cleanly [pid 128651]
+[pode_fsm_node-20] [INFO] [1796987398.515546958] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-20] [INFO] [1796987398.625118058] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 4.0 s, starting /pode1/lifecycle_manager_navigation
+[scan_filter-17] [WARN] [1796987401.034298659] [pode1.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[controller_server-8] [WARN] [1796987401.700391460] [pode1.controller_server]: Parameter controller_server.verbose not found
+[planner_server-9] [WARN] [1796987403.813347162] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987404.213535162] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[planner_server-9] [WARN] [1796987405.813299363] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987407.119529564] [pode1.pode_fsm]: start pose trusted: score 1.00 over 111 beams at (0.15, 0.55, 90 deg)
+[planner_server-9] [WARN] [1796987407.813213065] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987409.813218467] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987411.813304870] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987413.813212372] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[amcl-7] [WARN] [1796987414.478803673] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 13.448000 but the latest data is at time 13.440000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796987414.975017074] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 13.944000 but the latest data is at time 13.940000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796987415.474910674] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 14.444000 but the latest data is at time 14.440000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-9] [WARN] [1796987416.813232076] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[amcl-7] [WARN] [1796987418.123120578] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 17.092000 but the latest data is at time 17.080000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796987418.702566079] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 17.592000 but the latest data is at time 17.580000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796987419.202562780] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 18.092000 but the latest data is at time 18.080000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-9] [WARN] [1796987419.813211881] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[controller_server-8] [WARN] [1796987421.765719084] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[parameter_bridge-2] [INFO] [1796987421.766509384] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[planner_server-9] [WARN] [1796987421.813216784] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987422.664633986] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.65 at=(0.96,0.39) width=0.27
+[pode_fsm_node-20] [INFO] [1796987423.216459186] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[planner_server-9] [WARN] [1796987423.813207387] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987424.315472088] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.58 at=(0.95,0.40) width=0.27
+[bt_navigator-11] [ERROR] [1796987424.368511288] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[planner_server-9] [WARN] [1796987425.813239892] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987426.517191194] [pode1.pode_fsm]: PERSON_RESUME kind=person after=2.2s width=0.12
+[planner_server-9] [WARN] [1796987427.813215997] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987429.813243902] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987431.813201207] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987433.813264807] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987435.813235605] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987437.813204303] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987439.813227401] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[amcl-7] [WARN] [1796987441.449453202] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 40.336000 but the latest data is at time 40.320000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1796987441.957752903] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 40.836000 but the latest data is at time 40.820000, when looking up transform from frame [base_footprint] to frame [odom])
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[amcl-7] [WARN] [1796987442.457772504] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 41.336000 but the latest data is at time 41.320000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-9] [WARN] [1796987442.813310404] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987444.813261107] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987446.813237410] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987447.215879510] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.49 at=(0.94,0.40) width=0.27
+[bt_navigator-11] [ERROR] [1796987447.240831510] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987447.765359611] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987447.815560811] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.49 at=(0.94,0.40) width=0.27
+[bt_navigator-11] [ERROR] [1796987447.834484311] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987448.367477712] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987448.415793912] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.55 at=(0.94,0.39) width=0.27
+[planner_server-9] [WARN] [1796987448.813261812] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987448.916400112] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987448.964896113] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.51 at=(0.94,0.42) width=0.27
+[bt_navigator-11] [ERROR] [1796987449.012944113] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[pode_fsm_node-20] [INFO] [1796987449.467349113] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[planner_server-9] [WARN] [1796987450.813257814] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987451.616922215] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.17 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987451.635023115] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987452.116730815] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987452.167648915] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987452.718274515] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987452.764770515] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987452.784460815] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[planner_server-9] [WARN] [1796987452.813259015] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987453.317002616] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987453.366892516] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.15 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987453.867545716] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987453.915700616] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987454.466697617] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987454.515592017] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987454.534770217] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[planner_server-9] [WARN] [1796987454.813281017] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987455.016587317] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987455.067004817] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987455.568571918] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987455.618474618] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987456.119018118] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987456.167418518] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987456.667718718] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987456.715876818] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987456.756801418] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[planner_server-9] [WARN] [1796987456.813281518] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987457.219814419] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987457.266740419] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.15 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987457.284358319] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987457.766939619] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987457.818417219] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.15 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987458.367301919] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987458.416624720] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987458.813263620] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987458.968225020] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987459.018814120] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987459.517286120] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987459.569272720] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987460.069102821] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987460.117037121] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987460.668003221] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987460.717147321] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987460.813300321] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987461.218702021] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987461.268092221] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987461.290415621] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[pode_fsm_node-20] [INFO] [1796987461.768807222] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987461.817237322] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987461.835182022] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987462.317300222] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987462.367968422] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987462.813330522] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987462.867369722] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987462.916531922] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987462.935057922] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987463.467572823] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987463.520869823] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987464.019255623] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987464.067511223] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987464.568431424] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987464.618923824] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987464.634769024] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987465.168192724] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987465.220002224] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987465.234935624] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987465.717254324] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987465.770988424] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987465.813235924] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987466.268858625] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987466.321063925] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987466.816451025] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987466.868398725] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.27 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987467.367707426] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987467.419316026] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.27 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987467.813280026] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987467.968029626] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987468.017765426] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.27 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987468.518828426] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987468.569491426] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987469.068685527] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987469.119611327] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987469.135221427] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987469.619319927] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987469.673132427] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987469.813266927] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987470.170606528] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987470.219218828] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987470.719109528] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987470.768788328] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987471.267945128] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987471.317248728] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987471.813251229] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987471.819223129] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987471.870072229] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987472.419522029] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987472.465830629] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987473.020497429] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987473.068727229] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987473.572167629] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987473.615997529] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987473.634930029] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[planner_server-9] [WARN] [1796987473.813398429] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987474.171503529] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987474.218613229] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987474.720159929] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987474.765479429] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987475.265620529] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987475.326099229] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987475.813258128] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987475.821443528] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987475.876666328] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987476.420220628] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987476.469088228] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987476.488321228] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987477.020246828] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987477.069983028] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987477.084428228] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987477.621198528] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987477.667482728] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.30 at=(0.95,0.66) width=0.27
+[planner_server-9] [WARN] [1796987477.813296928] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987478.223709828] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987478.270449628] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987478.284185728] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987478.821769828] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987478.870238827] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987479.369416827] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987479.419912327] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[planner_server-9] [WARN] [1796987479.813252627] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987479.970900627] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987480.021033227] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987480.034276627] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987480.520795627] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987480.571335527] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987480.584357427] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987481.072796428] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987481.120284928] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987481.144402628] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[pode_fsm_node-20] [INFO] [1796987481.623979629] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987481.671089529] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987481.684342829] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[planner_server-9] [WARN] [1796987481.813265429] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987482.174404829] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987482.219954729] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987482.235019229] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987482.771188930] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987482.819289530] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987482.893993530] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[pode_fsm_node-20] [INFO] [1796987483.373807531] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987483.420725431] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[planner_server-9] [WARN] [1796987483.813275632] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987483.972007132] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987484.021196532] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987484.034761932] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987484.569903533] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987484.619039533] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987484.634832133] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987485.125182933] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987485.171431433] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987485.722154634] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987485.770842134] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[planner_server-9] [WARN] [1796987485.813269734] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987486.271723535] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987486.321015435] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.96,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987486.872615536] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12
+[pode_fsm_node-20] [INFO] [1796987486.923704536] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987486.934644536] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987487.424764336] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987487.472323537] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987487.484391637] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987488.023892537] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987488.066609337] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987488.624611838] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987488.668247938] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[planner_server-9] [WARN] [1796987488.813287938] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987489.223487539] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987489.271993339] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987489.313395039] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[pode_fsm_node-20] [INFO] [1796987489.772096239] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987489.824012039] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987490.319884640] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987490.365273640] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987490.394426940] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987490.920261240] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987490.974864440] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987490.984473640] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987491.521803441] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987491.571155541] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987491.584346541] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[planner_server-9] [WARN] [1796987491.813282241] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987492.075381342] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987492.125262142] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987492.625731942] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987492.673811742] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987493.220013343] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987493.272040043] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.96,0.66) width=0.27
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987493.769815243] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[planner_server-9] [WARN] [1796987493.813326243] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987493.826292043] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.29 at=(0.96,0.66) width=0.27
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[pode_fsm_node-20] [INFO] [1796987494.373163944] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987494.423888544] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1796987494.924952245] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987494.969324545] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1796987494.994403345] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1796987495.517940145] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987495.579239745] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.31 at=(0.96,0.66) width=0.27
+[planner_server-9] [WARN] [1796987495.813248745] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[pode_fsm_node-20] [INFO] [1796987496.068176446] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[pode_fsm_node-20] [INFO] [1796987496.872629847] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.36 at=(0.99,0.64) width=0.27
+[pode_fsm_node-20] [INFO] [1796987497.368538547] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12
+[planner_server-9] [WARN] [1796987497.813332148] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[planner_server-9] [WARN] [1796987499.813258751] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987502.813308955] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987504.813247858] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[planner_server-9] [WARN] [1796987506.813271660] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987508.813287862] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[planner_server-9] [WARN] [1796987510.813274963] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[planner_server-9] [WARN] [1796987513.813250468] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[planner_server-9] [WARN] [1796987515.813283572] [pode1.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[robot_state_publisher-3] [INFO] [1796987516.355829474] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[parameter_bridge-2] [INFO] [1796987516.356306874] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[plan_keep-18] Traceback (most recent call last):
+[plan_keep-18]   File "/home/pjw/gg_build/person-model-gz/install/pode_plan_keep/lib/pode_plan_keep/plan_keep", line 33, in <module>
+[plan_keep-18]     sys.exit(load_entry_point('pode-plan-keep==0.1.0', 'console_scripts', 'plan_keep')())
+[plan_keep-18]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[plan_keep-18]   File "/home/pjw/gg_build/person-model-gz/install/pode_plan_keep/lib/python3.12/site-packages/pode_plan_keep/node.py", line 280, in main
+[plan_keep-18]     executor.spin()
+[plan_keep-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[plan_keep-18]     self._spin_once_impl()
+[plan_keep-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 991, in _spin_once_impl
+[plan_keep-18]     handler, entity, node = self.wait_for_ready_callbacks(
+[plan_keep-18]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[plan_keep-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[plan_keep-18]     return next(self._cb_iter)
+[plan_keep-18]            ^^^^^^^^^^^^^^^^^^^
+[plan_keep-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[plan_keep-18]     wait_set = _rclpy.WaitSet(
+[plan_keep-18]                ^^^^^^^^^^^^^^^
+[plan_keep-18] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 128649]
+[INFO] [costmap_filter_info_server-15]: process has finished cleanly [pid 128662]
+[plan_keep-18] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 128650]
+[INFO] [map_server-6]: process has finished cleanly [pid 128653]
+[INFO] [map_server-14]: process has finished cleanly [pid 128661]
+[INFO] [map_server-5]: process has finished cleanly [pid 128652]
+[INFO] [amcl-7]: process has finished cleanly [pid 128654]
+[INFO] [lifecycle_manager-12]: process has finished cleanly [pid 128659]
+[INFO] [lifecycle_manager-13]: process has finished cleanly [pid 128660]
+[INFO] [behavior_server-10]: process has finished cleanly [pid 128657]
+[INFO] [lidar_near_filter-21]: process has finished cleanly [pid 128680]
+[INFO] [bt_navigator-11]: process has finished cleanly [pid 128658]
+[INFO] [vision_stand_in-19]: process has finished cleanly [pid 128670]
+[INFO] [scan_filter-17]: process has finished cleanly [pid 128666]
+[INFO] [pode_fsm_node-20]: process has finished cleanly [pid 128678]
+[ERROR] [plan_keep-18]: process has died [pid 128669, exit code 1, cmd '/home/pjw/gg_build/person-model-gz/install/pode_plan_keep/lib/pode_plan_keep/plan_keep --ros-args --log-level warn --ros-args -r __node:=plan_keep -r __ns:=/pode1 -p use_sim_time:=True'].
+[INFO] [plan_keep-18]: process started with pid [130947]
+[INFO] [controller_server-8]: process has finished cleanly [pid 128655]
+[INFO] [planner_server-9]: process has finished cleanly [pid 128656]
+[ERROR] [gz_server-1]: process has died [pid 128648, exit code -11, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_d2.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[INFO] [plan_keep-18]: sending signal 'SIGINT' to process[plan_keep-18]
+[INFO] [lifecycle_manager-16]: sending signal 'SIGINT' to process[lifecycle_manager-16]
+[INFO] [plan_keep-18]: process has finished cleanly [pid 130947]
+[ERROR] [lifecycle_manager-16]: process[lifecycle_manager-16] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[INFO] [lifecycle_manager-16]: sending signal 'SIGTERM' to process[lifecycle_manager-16]
+[ERROR] [lifecycle_manager-16]: process[lifecycle_manager-16] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[INFO] [lifecycle_manager-16]: sending signal 'SIGKILL' to process[lifecycle_manager-16]
+[ERROR] [lifecycle_manager-16]: process has died [pid 128665, exit code -9, cmd '/opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager --ros-args --log-level warn --ros-args -r __node:=lifecycle_manager_keepout -r __ns:=/pode1 -p use_sim_time:=True --params-file /tmp/launch_params_v15iqmbn'].

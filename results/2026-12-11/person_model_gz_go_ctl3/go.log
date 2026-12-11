@@ -1,0 +1,12 @@
+2026-12-11 20:02:50 두 잠금을 기다림(/home/pjw/ros2camp/.heavy_run.lock)
+2026-12-11 20:03:13 LOCKS TAKEN /home/pjw/ros2camp/.heavy_run.lock
+2026-12-11 20:03:14 1 빌드 69f326e36 -> /home/pjw/gg_build/person-model-gz
+2026-12-11 20:03:30 빌드 끝: Summary: 14 packages finished [15.6s]
+2026-12-11 20:03:30 2 순수 시험
+2026-12-11 20:07:09 순수 시험 끝: fsm 745 passed, 1 xfailed in 9.15s, sim 492 passed, 3 warnings in 208.28s (0:03:28)
+2026-12-11 20:07:09 3 헤드리스(도메인 143)
+2026-12-11 20:08:42 헤드리스 끝: 10 passed in 93.12s (0:01:33)
+2026-12-11 20:08:42 검토 기다림: /home/pjw/gz_runs/pm1211/ctl3/GO 또는 /home/pjw/gz_runs/pm1211/ctl3/NO_GO
+2026-12-11 20:08:43 GO: 판 전 Codex 검토 반영(행동 2d198434까지 3회, 기록 문서 1회), 사용자 12-11 19시 지시(costmap 합친 위에서 확인 판 → 26칸, 기준 그대로). 첫 확인 판(19:27, ctl)은 base 칸이 빠진 도구 문제로 멈춤 → 69f326e36에서 고침. ctl2는 H4를 위해 nice 19로 낮춘 뒤 되돌릴 수 없어 다시 시작 (커밋 69f326e36) -> /home/pjw/gz_runs/pm1211/repo/results/2026-12-11/person_model_gz
+2026-12-11 20:08:43 4a 확인 판(base_nav_rpp p_leave_rpp v_cut_rpp 2판씩) -> /home/pjw/gz_runs/pm1211/repo/results/2026-12-11/person_model_gz/../person_model_gz_check_2008
+2026-12-11 20:13:41 LOCKS RELEASED (확인 판 실패(rc 6): rc 6 v_cut_rpp EARLY_STOP ['same failure twice G10'], /home/pjw/gz_runs/pm1211/repo/results/2026-12-11/person_model_gz/../person_model_gz_check_2008)

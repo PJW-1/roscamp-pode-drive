@@ -1,0 +1,23 @@
+2026-12-11 19:27:21 render: GALLIUM_DRIVER=d3d12 GLX_VENDOR=
+2026-12-11 19:27:24 person_gz 51979 domain 97 out /home/pjw/gz_runs/pm1211/repo/results/2026-12-11/person_model_gz/../person_model_gz_check_1927 repo 3e3c73f01 exp/person-model-gz-2026-12-10
+2026-12-11 19:27:24 mppi overrides /home/pjw/gz_runs/pm1211/repo/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+name, driver_version
+NVIDIA GeForce RTX 3080, 610.88
+GALLIUM_DRIVER=d3d12
+GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz
+GZ_PARTITION=person_gz_51979
+GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share
+RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ROS_DISTRO=jazzy
+ROS_DOMAIN_ID=97
+ROS_PYTHON_VERSION=3
+ROS_VERSION=2
+               total        used        free      shared  buff/cache   available
+Mem:           15934        2970       12464          21         727       12963
+Swap:           4096           0        4096
+2026-12-11 19:27:24 p_leave_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true vision_detections:=true lidar_near_filter:=true
+2026-12-11 19:28:49 p_leave_rpp: person_run exit 6, p_leave_rpp: early stop: same failure twice G3
+2026-12-11 19:28:56 p_leave_rpp: same failure twice G3: stop all and report
+p_leave_rpp	FAIL	2/10 discarded 0	G0:ok G1:FAIL G2:FAIL G3:FAIL G6:FAIL early_stop=same failure twice G3
+cells 1, failed 1, missing 0

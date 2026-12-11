@@ -1,0 +1,8 @@
+2026-12-11 19:35:30 두 잠금을 기다림(/home/pjw/ros2camp/.heavy_run.lock /home/pjw/ros2camp/.heavy_run.lock2)
+2026-12-11 19:55:11 LOCKS TAKEN /home/pjw/ros2camp/.heavy_run.lock
+2026-12-11 19:55:14 1 빌드 69f326e36 -> /home/pjw/gg_build/person-model-gz
+2026-12-11 19:56:03 빌드 끝: Summary: 14 packages finished [48.6s]
+2026-12-11 19:56:04 2 순수 시험
+2026-12-11 20:01:39 순수 시험 끝: fsm 745 passed, 1 xfailed in 17.50s, sim 492 passed, 3 warnings in 315.80s (0:05:15)
+2026-12-11 20:01:39 3 헤드리스(도메인 143)
+2026-12-11 20:03:13 LOCKS RELEASED (신호로 끊김)
