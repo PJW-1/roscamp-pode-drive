@@ -47,7 +47,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_box_skip", "clean_box_clear_m", "clean_keep_line",
                                   "clean_deadlock_s", "clean_box_nav", "clean_box_nav_s",
                                   "clean_box_stuck_max", "clean_box_retry", "clean_box_rejoin",
-                                  "clean_box_rejoin_moves", "clean_box_nav_quit"})
+                                  "clean_box_rejoin_moves", "clean_box_nav_quit",
+                                  "clean_swept_skip_after"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
@@ -118,6 +119,27 @@ def test_clean_edge_every_may_be_turned_on(tmp_path):
 def test_a_negative_clean_edge_every_is_an_error(tmp_path):
     with pytest.raises(ValueError, match="clean_edge_every"):
         load_params(write(tmp_path, {**SHIPPED, "clean_edge_every": -1}))
+
+
+# ---- clean_swept_skip_after: 같은 다리 쓸기 검사 BLOCKED 건너뛰기(12-12)는 기본 0 = 끔 ----
+def test_the_shipped_file_keeps_the_swept_skip_off():
+    assert SHIPPED["clean_swept_skip_after"] == 0
+    assert load_params().clean_swept_skip_after == 0
+    assert FIELDS["clean_swept_skip_after"].default == 0
+
+
+def test_an_old_file_without_clean_swept_skip_after_reads_as_off(tmp_path):
+    assert load_params(write(tmp_path, without("clean_swept_skip_after"))).clean_swept_skip_after == 0
+
+
+def test_clean_swept_skip_after_may_be_turned_on(tmp_path):
+    assert load_params(write(tmp_path, {**SHIPPED, "clean_swept_skip_after": 3})).clean_swept_skip_after == 3
+
+
+@pytest.mark.parametrize("bad", [-1, 1.5, True, "3"])
+def test_a_bad_clean_swept_skip_after_is_an_error(tmp_path, bad):
+    with pytest.raises((ValueError, TypeError), match="clean_swept_skip_after"):
+        load_params(write(tmp_path, {**SHIPPED, "clean_swept_skip_after": bad}))
 
 
 def test_optional_keys_have_a_code_default():

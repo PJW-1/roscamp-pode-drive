@@ -33,7 +33,9 @@ if [ "$(cat "$HOME/gg_build/rs1210/$NAME/SHA" 2>/dev/null)" != "$FULL" ]; then
   flock "$HEAVY" bash "$S/build_ws.sh" "$FULL" "$NAME" >> "$LOG" 2>&1 || { say "build failed"; exit 4; }
   say "build $NAME done"
 fi
-FLEET="clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true"
+# 12-12 02:40 사용자 결정: 같은 청소 다리에서 쓸기 검사 BLOCKED가 3번 이어지면 건너뛰기(clean_swept_skip_after)는
+# 기본 끔이고 이 칸에서만 3으로 켠다. 판은 월요일 전에 돌지 않는다
+FLEET="clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true clean_swept_skip_after=3"
 CLEAN_LAUNCH="cleaner_ahead_stop:=true cleaner_ahead_footprint:=true"
 # 12-11 19시 사용자 결정: 직사각형 몸 쓸기 검사(rotate_guard_swept)와 실패한 옮기기 기억(rotate_guard_fix_memory)은
 # 기본 끔이고 이 칸에서만 켠다(criteria_round3.md 2절 5 · 6)

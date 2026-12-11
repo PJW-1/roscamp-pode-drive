@@ -32,6 +32,8 @@ TRAFFIC_VOCABULARY = {
     "MoveOrderCmd", "NO_ROBOT", "RetreatCmd", "RobotIsolated", "SegmentOut", "ZoneView",
     # 막힘 처리 보완: 관제가 로봇에게 묻는 CheckClear와 그 답
     "BLOCKED_AT", "CLEAR", "CheckClearCmd", "NO_ANSWER",
+    # 회전 쓸기 막힘: 로봇이 BLOCKED 보고 detail로 알리는 사유 글(청소 다리 건너뛰기, 12-12)
+    "ROTATE_SWEPT",
 }
 
 

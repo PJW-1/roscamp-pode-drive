@@ -7,6 +7,7 @@ from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Time
 from fleet_core.common.cancel_skip import NAV_CMD_LOST
 from fleet_core.common.commands import (
+    ROTATE_SWEPT,
     START_POSE_RECOVERED,
     START_POSE_SUSPECT,
     OrderRecord,
@@ -163,6 +164,15 @@ def robot_local_yield(msg) -> str:
 # ERROR일 때만 사유를 넘긴다(격리 사건 글, RQ-F3). 다른 상태의 detail은 빈 문자열
 def robot_error_detail(msg) -> str:
     return msg.detail if msg.state == msg.STATE_ERROR else ""
+
+
+# 코어로 넘기는 보고 detail: ERROR 사유, 그리고 회전 쓸기 막힘 글(첫 낱말이 ROTATE_SWEPT, 청소 다리 건너뛰기).
+# 다른 detail은 빈 문자열
+def robot_report_detail(msg) -> str:
+    error = robot_error_detail(msg)
+    if error:
+        return error
+    return msg.detail if msg.detail.split()[:1] == [ROTATE_SWEPT] else ""
 
 
 # 명령 유실(H1 · H2) 사유 코드만 넘긴다. 다른 detail은 빈 문자열

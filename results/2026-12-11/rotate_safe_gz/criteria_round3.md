@@ -44,6 +44,27 @@
 
 새 동작은 모두 회전 안전(`rotate_guard`, 기본 끔) 안에 있다. 시험 칸에서만 켠다.
 
+### 2.2 3회차 판 뒤에 더한 것 (사용자 결정 12-12 02:40, 판은 돌지 않음)
+
+- 관제 `clean_swept_skip_after`(기본 0 = 끔, 이 칸의 `FLEET`에서만 3): 같은 청소 다리에서 로봇이 쓸기 검사로 선 BLOCKED가
+  3번 이어지면 그 다리를 건너뛰고 다음 다리로 간다. 건너뛰는 다리는 같은 다리를 다시 보내는 두 가지뿐이다: 나가기(`out`, 목표
+  `clean_start`)는 줄로 넘어가고, 집으로 가는 Nav2 다리(`back_nav`, 목표 `clean_start`)는 고정 경로 집 다리(`back`)로 간다.
+  사건 `CLEAN_LEG_SKIP`(WARN)에 건너뛴 다리 종류 · 목표 · 이어진 수 · 몇 번째 건너뛰기인지를 남긴다. 줄 · 우회 · 가장자리 다리는
+  원래부터 막히면 우회 · 미룸 · 못 닦음으로 넘어가므로 건드리지 않는다.
+- 쓸기 검사 멈춤인지는 로봇이 알린다: 쓸기 검사 때문에 자리 없이 서면(`ROTATE_GUARD kind=no_spot … why=swept`) `RobotState.detail`에
+  `ROTATE_SWEPT leg=<다리>`를 3 s 싣는다(명령 유실 사유 글과 같은 방식, 계약 바꿈 없음). 관제는 BLOCKED 기다림 동안 받은 보고 가운데
+  지금 다리 이름과 맞는 것이 하나라도 있으면 그 멈춤을 쓸기 검사 멈춤으로 센다. 다른 까닭의 멈춤이 끼거나 다리를 마치면 0부터 다시 센다.
+- 관제 노드(`fleet_manager_node.py` `_on_robot_state`)는 로봇 detail을 `adapters.robot_report_detail`로 읽는다. ERROR의 detail(원래 동작)과
+  BLOCKED 등의 detail 가운데 `ROTATE_SWEPT`로 시작하는 글만 코어에 넘긴다. 사유 글 `ROTATE_SWEPT`는 관제 `common/commands.py`와 로봇
+  `rotate_guard.py` `SWEPT_DETAIL`에 같은 글로 둔다.
+  - 처음 구현은 노드가 ERROR일 때만 detail을 넘기는 것(`robot_error_detail`)을 놓쳐, 코어 시험은 통과해도 실제 노드에서는 이 기능이 한 번도
+    켜지지 않았을 것이다. 판 전 자체 점검으로 찾아, 노드 배선 시험(`test_node_wiring.py`)과 어댑터 시험(`test_adapters.py`)을 먼저 써서
+    실패를 본 뒤 고쳤다.
+- 회전 검사 · 쓸기 검사 · 여유 · 판정 문턱은 바꾸지 않았다(사용자 결정 1 (가)).
+- 바뀌는 판정 없음. 다만 다음에 이 칸을 돌면 3회차처럼 900 s 상한까지 맴돌지 않고 고정 경로 집 다리로 넘어갈 수 있어서,
+  끝난 까닭 · 덮은 비율 · R3 거짓 BLOCKED 수가 3회차와 달라진다. 고정 경로 집 다리도 막히면 관제가 다시 Nav2 다리로 돌아가므로
+  (`back`이 막히면 `back_nav`, 원래 동작) 더 긴 주기로 같은 맴돎이 남을 수 있다 [추측, 판으로 보지 않음].
+
 ## 3. 빌드와 칸
 
 - 빌드 `new1211`: 이 문서 커밋(f76e43177)과 그 뒤 검토 반영 커밋(fbef0cfa3, 판정 기준은 바꾸지 않음)을 담은 브랜치 끝 커밋의 코드. 판 전에 이 문단을 고쳤고, 판을 돈 커밋은 `run_meta.txt` · `QUEUE_DONE`에 남는다. `run_round3.sh <커밋>`이 무거운 작업 잠금(`flock ~/ros2camp/.heavy_run.lock`) 안에서 `~/gg_build/rs1210/new1211`에 빌드하고 칸을 차례로 돈다. 판 폴더는 `~/gz_runs/rs1211/`다. 판 도구는 `../../2026-12-10/rotate_safe_gz/scripts/`(이 문서와 같은 커밋)를 쓴다.
@@ -55,7 +76,7 @@
 | 2 | `cartw_new` | 청소 혼자, 카트 (0.375, 0.4875) 서쪽 홀 가운데 | 5 |
 | 3 | `cartn_new` | 청소 혼자, 카트 (0.86, 0.1375) 남쪽 진열대(서)와 0.1765 m 틈 | 5 |
 
-- 청소 new: 관제 `clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true`, launch `cleaner_ahead_stop:=true cleaner_ahead_footprint:=true`, pode_fsm `fsm_set:="rotate_guard=true ahead_all_legs=true rotate_guard_swept=true rotate_guard_fix_memory=true"`(뒤의 둘은 2.1절, 12-11 19시에 더함). 그 밖 pode_fsm 값은 기본값(위 2절의 `rotate_guard_aim_rad` 0.12, 2.1절의 0.03 m · 2° · 0.12 × 0.112 m · x −0.018 · ±0.025 m · ±10° 포함)이다.
+- 청소 new: 관제 `clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true clean_swept_skip_after=3`(마지막 것은 3회차 판 뒤 12-12에 더함, 아래 기록 참고), launch `cleaner_ahead_stop:=true cleaner_ahead_footprint:=true`, pode_fsm `fsm_set:="rotate_guard=true ahead_all_legs=true rotate_guard_swept=true rotate_guard_fix_memory=true"`(뒤의 둘은 2.1절, 12-11 19시에 더함). 그 밖 pode_fsm 값은 기본값(위 2절의 `rotate_guard_aim_rad` 0.12, 2.1절의 0.03 m · 2° · 0.12 × 0.112 m · x −0.018 · ±0.025 m · ±10° 포함)이다.
 - 빌드 커밋은 2.1절을 담은 커밋 이후여야 한다(그 전 빌드에는 두 파라미터가 선언돼 있지 않다).
 - 운반 칸(`tfix` · `tnav`)과 lap 칸은 돌지 않는다.
 - bag 토픽(로봇마다): `state`, `sim/truth`, `cmd_vel`, `odom`, `plan`, 그리고 새로 `rotate_guard/path`, `local_costmap/costmap`, `global_costmap/costmap`. 그 밖 `/central/events`.

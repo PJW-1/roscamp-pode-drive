@@ -7,6 +7,7 @@ from pode_fsm.commands import CancelNav
 from pode_fsm.core import BLOCKED, FsmParams, PodeFsm
 from pode_fsm.costmap import LETHAL, CostmapQuery, Grid, lethal_in, obstacle_on
 from pode_fsm.params import FOOTPRINT
+from pode_fsm.rotate_guard import guard_detail, with_guard_detail
 from pode_fsm.sweep import Reach, query, rect_cell_gap, rect_slack, rect_yaws, turn_span
 from test_rotate_guard import BOXQ5, CART, SHELF, STILL, SW, grid_of, logs, paths, real
 
@@ -291,6 +292,45 @@ def test_no_spot_only_because_of_the_swept_check_says_why_swept():
     fsm.move("g", 0.1, "E-1", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
     cmds = tick(fsm, 0.2, BOXQ5, q)
     assert not paths(cmds) and logs(cmds, "why=swept") and fsm.state() == BLOCKED
+
+
+# ---- 쓸기 검사로 선 것을 RobotState.detail로 관제에 알림(관제 clean_swept_skip_after, 사용자 결정 12-12) ----
+def test_a_swept_no_spot_hold_gives_the_robot_state_detail():
+    q = rect_hit_at(CLEAR, ALL)
+    fsm = fsm_at(BOXQ5, q, **SWEPT)
+    fsm.move("g", 0.1, "E-1", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
+    [line] = logs(tick(fsm, 0.2, BOXQ5, q), "kind=no_spot")
+    assert guard_detail(line) == "ROTATE_SWEPT leg=E-1"
+    assert with_guard_detail(("", -math.inf), line, 10.0, 3.0) == ("ROTATE_SWEPT leg=E-1", 13.0)
+
+
+def test_an_aim_held_by_the_swept_check_also_gives_the_detail():
+    start, target = (1.30, 0.20, math.pi / 2), (1.30, 0.53, math.pi)
+    near = (1.30, 0.30, math.pi / 2 + 0.96)
+    cart = rect_hit_at(seen([CART]), near[:2])
+    fsm = fsm_at(start, cart, **SWEPT)
+    [leg] = paths(fsm.move("g", 0.1, "clean_start_9", target, [start[:2], target[:2]], start))
+    tick(fsm, 1.0, near, cart, speed=(0.12, 0.0))
+    real(fsm.nav_result(leg.seq, "canceled", 1.15, near, cart))
+    details = {guard_detail(x) for x in logs(tick(fsm, 1.2, near, cart))} - {None}
+    assert details == {"ROTATE_SWEPT leg=clean_start_9"}
+
+
+def test_a_no_spot_for_another_reason_clears_only_a_swept_detail():
+    other = "ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=max_fixes at=(1.229,0.268)"
+    assert guard_detail(other) == ""
+    assert with_guard_detail(("ROTATE_SWEPT leg=clean_start", 13.0), other, 11.0, 3.0) == ("", -math.inf)
+    lost = ("NAV_CMD_LOST follow seq=4", 13.0)
+    assert with_guard_detail(lost, other, 11.0, 3.0) == lost
+
+
+def test_other_lines_leave_the_detail_alone():
+    kept = ("ROTATE_SWEPT leg=clean_start", 13.0)
+    for text in ("ROTATE_GUARD kind=swept site=R4 leg=clean_start at=(1.229,0.268) hit=none was=no_spot",
+                 "ROTATE_GUARD kind=fix_n site=R4 leg=clean_start n=2", "PERSON_STOP kind=person",
+                 "ROTATE_GUARD", ""):
+        assert guard_detail(text) is None
+        assert with_guard_detail(kept, text, 11.0, 3.0) == kept
 
 
 def test_swept_check_is_watched_during_a_fix_turn():

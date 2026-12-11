@@ -538,6 +538,23 @@ def test_a_command_loss_note_reaches_the_core_once_per_new_code():
     assert notes == [("pode1", "NAV_CMD_LOST H2 seq=7"), ("pode1", "NAV_CMD_LOST H1 seq=9")]
 
 
+def test_a_rotate_swept_detail_on_a_blocked_report_reaches_the_core():
+    """회전 쓸기 막힘 글은 BLOCKED 보고와 함께 코어의 detail로 간다(청소 다리 건너뛰기, 12-12).
+    다른 상태 글(LOW_BATTERY 등)은 예전처럼 빈 문자열이다."""
+    seen = []
+    core = SimpleNamespace(on_robot_state=lambda *a: seen.append(a), on_robot_note=lambda *a: None)
+    node = SimpleNamespace(core=core, silent=lambda: False, _reachable=lambda _r: True,
+                           _pode_states={}, _lost_notes={},
+                           _mode_sync=SimpleNamespace(on_state=lambda *a: None),
+                           _observe_lock=lambda *a: None, _push_mode_waits=lambda: None,
+                           _open_after_settle=lambda now: None)
+    for state, detail in ((RobotState.STATE_BLOCKED, "ROTATE_SWEPT leg=clean_start"),
+                          (RobotState.STATE_BLOCKED, "LOW_BATTERY")):
+        FleetManagerNode._on_robot_state(node, "pode3", RobotState(robot_id="pode3", state=state,
+                                                                    detail=detail))
+    assert [a[-1] for a in seen] == ["ROTATE_SWEPT leg=clean_start", ""]
+
+
 def test_two_dock_servers_for_one_robot_that_last_are_an_error_once_until_it_is_fixed():
     """S7-5: 대역과 도킹 노드, 또는 DOCK_STUB=1 없이 뜬 로봇 쪽 서버가 같이 있으면 Dock 서버가 둘이 된다.
     재시작 직후 DDS에 옛 서버가 잠깐 남는 것은 알리지 않도록 DOCK_SERVER_DUP_S 동안 이어질 때만 알린다."""

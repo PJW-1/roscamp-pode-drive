@@ -26,6 +26,29 @@ _PIECE_MIN_M = 0.01  # 지금 자리에서 이보다 가까운 조각 끝은 건
 _LOOP_SEEN = 2  # 옮기기 기억: 지금 자세와 맞는 앞선 계획 자세가 이만큼 있으면 맴돎(팀원 코드 [LOOP DETECTED]와 같음)
 
 
+SWEPT_DETAIL = "ROTATE_SWEPT"  # RobotState.detail 사유 글 머리: 쓸기 검사 때문에 자리 없이 섰다(관제 clean_swept_skip_after)
+
+
+def guard_detail(text: str) -> str | None:
+    """ROTATE_GUARD no_spot 줄로 RobotState.detail을 정한다. why=swept면 `ROTATE_SWEPT leg=<다리>`,
+    다른 까닭의 no_spot이면 ""(앞서 실은 ROTATE_SWEPT를 지움), 그 밖의 줄이면 None(그대로 둠)."""
+    words = text.split()
+    if words[:2] != ["ROTATE_GUARD", "kind=no_spot"]:
+        return None
+    leg = next((w for w in words if w.startswith("leg=")), "")
+    return f"{SWEPT_DETAIL} {leg}" if "why=swept" in words and leg else ""
+
+
+def with_guard_detail(detail: tuple[str, float], text: str, now: float, hold_s: float) -> tuple[str, float]:
+    """노드의 (detail 글, 끝 시각)에 이 로그 줄을 반영한다. 다른 사유 글(명령 유실 등)은 지우지 않는다."""
+    d = guard_detail(text)
+    if d:
+        return d, now + hold_s
+    if d == "" and detail[0].startswith(SWEPT_DETAIL):
+        return "", -math.inf
+    return detail
+
+
 class SweptHit(tuple):
     """기존 회전 검사는 통과했는데 직사각형 몸 쓸기 검사(rotate_guard_swept)가 막은 칸(지도 프레임 점)."""
 

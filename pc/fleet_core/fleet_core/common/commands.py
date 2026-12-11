@@ -26,6 +26,9 @@ REJECT_LOCK_RELEASED = "LOCK_RELEASED"
 # 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글
 START_POSE_SUSPECT = "START_POSE_SUSPECT"
 START_POSE_RECOVERED = "START_POSE_RECOVERED"
+# 로봇이 BLOCKED 보고의 RobotState.detail로 알리는 회전 쓸기 막힘(`ROTATE_SWEPT leg=<목표>`).
+# pode_fsm rotate_guard.py SWEPT_DETAIL과 같은 글. 청소 다리 건너뛰기(clean_swept_skip_after)가 본다
+ROTATE_SWEPT = "ROTATE_SWEPT"
 
 
 @dataclass(frozen=True)

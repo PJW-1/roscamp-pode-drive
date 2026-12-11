@@ -66,6 +66,7 @@ from pode_fsm.params_ros import declare_fsm_params
 from pode_fsm.sweep import Reach
 from pode_fsm.sweep import query as sweep_query
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
+from pode_fsm.rotate_guard import with_guard_detail
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
 
@@ -601,6 +602,8 @@ class PodeFsmNode(Node):
                     self.get_logger().info(f"goal ended: {cmd.reason}")
             elif isinstance(cmd, Log):
                 emit_logs(self.get_logger(), [cmd])
+                # 쓸기 검사로 자리 없이 서면 detail에 ROTATE_SWEPT leg=<다리>를 싣는다(관제 다리 건너뛰기)
+                self._detail = with_guard_detail(self._detail, cmd.text, time.monotonic(), DETAIL_S)
 
     def _clear_costmap(self) -> None:
         if not self._clear.service_is_ready():

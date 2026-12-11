@@ -414,7 +414,7 @@ class FleetManagerNode(Node):
                                      adapters.robot_report_id(msg),
                                      *adapters.robot_obstacle(msg),
                                      adapters.robot_local_yield(msg),
-                                     adapters.robot_error_detail(msg))
+                                     adapters.robot_report_detail(msg))
             self._open_after_settle(time.monotonic())  # 마지막 Pode가 맞춘 보고에서 바로 연다
             # 같은 사유는 3 s 동안 실려 오므로 바뀔 때 한 번만 넘긴다
             note = adapters.robot_lost_note(msg)

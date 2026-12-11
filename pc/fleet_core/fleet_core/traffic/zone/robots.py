@@ -93,6 +93,7 @@ class Report:
     charge: bool = False
     last_seen: float = 0.0
     local_yield: str = ""
+    detail: str = ""  # RobotState.detail(사유 글). 청소 다리 건너뛰기가 ROTATE_SWEPT를 본다
     obstacle: tuple | None = None
 
 

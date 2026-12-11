@@ -39,6 +39,7 @@ class Progress:
         m.report.robot_state = state
         m.report.obstacle = obstacle
         m.report.local_yield = local_yield if state == SELF_RECOVERING else ""
+        m.report.detail = detail if isinstance(detail, str) else ""
         self._note_battery(m, battery)
         if state == LOCALIZING:
             if m.result_lost_at is not None:

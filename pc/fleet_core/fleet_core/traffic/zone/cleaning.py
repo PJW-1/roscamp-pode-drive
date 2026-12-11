@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from itertools import count, pairwise
 
 from fleet_core import tuck
-from fleet_core.common.commands import CLEAR, NO_ANSWER, CheckClearCmd, MoveCmd
+from fleet_core.common.commands import CLEAR, NO_ANSWER, ROTATE_SWEPT, CheckClearCmd, MoveCmd
 from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED, Edge
 from fleet_core.fleet_map.geometry import (
     point_segment_distance,
@@ -112,6 +112,12 @@ class CleanJob:
     arrival_by: float | None = None
     detour: Detour | None = None
     back_nav: bool = False
+    # 같은 다리 쓸기 검사 BLOCKED 건너뛰기(clean_swept_skip_after): 이번 멈춤이 쓸기 검사 때문인가,
+    # 이어진 (다리 종류, 목표)와 그 수, 건너뛴 수
+    blocked_swept: bool = False
+    swept_key: tuple | None = None
+    swept_n: int = 0
+    swept_skips: int = 0
     not_home_warned: bool = False
     laps_end_noted: bool = False
     work_wait_noted: bool = False
@@ -2028,6 +2034,7 @@ class Cleaning:
             self._goal_failed(m, reason or "failed")
 
     def _clean_leg_done(self, m, job, leg) -> None:
+        job.swept_key, job.swept_n = None, 0  # 다리를 마쳤으면 이어진 쓸기 검사 멈춤은 끊긴다
         if leg.kind != BOX_BACK:
             job.box_line = None
         if leg.kind == OUT:
@@ -2147,7 +2154,10 @@ class Cleaning:
         # BLOCKED 보고 때부터 센다. 스스로 비키는 중(RECOVERING)이면 세지 않는다
         if m.report.robot_state != BLOCKED or job.goal_id is None or not self.running:
             job.blocked_since = job.blocked_at = None
+            job.blocked_swept = False
             return
+        if self._swept_report(m, leg):
+            job.blocked_swept = True
         s = self._clean_progress(m, job)
         if job.blocked_since is None:
             job.blocked_since, job.blocked_at = now, s
@@ -2159,6 +2169,7 @@ class Cleaning:
             return
         if now - job.blocked_since < self.params.clean_blocked_s or m.mode_wait:
             return  # 모드가 맞기 전에는 우회 goal을 내지 않고 그대로 기다린다 (RQ-F2)
+        self._count_swept(job, leg)
         self._clean_cancel(m, job)
         why = f"blocked for {self.params.clean_blocked_s:.0f} s"
         if leg.kind == LINE:
@@ -2187,9 +2198,45 @@ class Cleaning:
             self._event("WARN", "CLEAN_STUCK", f"cannot {what} ({why}), stands still "
                         f"and tries again in {self.params.clean_retry_s:.0f} s "
                         f"({job.stuck_count} times)", m.name)
-        else:
+        elif not self._swept_skip(m, job, leg, now):
             job.back_nav = leg.kind in (BACK, BACK_NAV)
             m.retry_at = now + self.params.move_retry_wait_s
+
+    # ---- 같은 다리 쓸기 검사 BLOCKED 건너뛰기(clean_swept_skip_after, 사용자 결정 12-12) ----
+    @staticmethod
+    def _swept_report(m, leg) -> bool:
+        """이 BLOCKED 보고가 지금 다리에서 회전 쓸기 검사로 선 것인가(detail `ROTATE_SWEPT leg=<목표>`)."""
+        words = m.report.detail.split()
+        return (leg is not None and bool(words) and words[0] == ROTATE_SWEPT
+                and f"leg={leg.target}" in words[1:])
+
+    @staticmethod
+    def _count_swept(job, leg) -> None:
+        """BLOCKED 기다림이 끝날 때 센다: 쓸기 검사 멈춤이면 같은 다리에서 이어진 수를 늘리고, 아니면 0으로."""
+        key = (leg.kind, leg.target)
+        if job.blocked_swept:
+            job.swept_n = job.swept_n + 1 if job.swept_key == key else 1
+            job.swept_key = key
+        else:
+            job.swept_key, job.swept_n = None, 0
+        job.blocked_swept = False
+
+    def _swept_skip(self, m, job, leg, now: float) -> bool:
+        """같은 다리를 다시 보내는 자리(나가기 · 집으로 가는 Nav2 다리)에서만 건너뛴다.
+        나가기는 줄로, 집으로 가는 Nav2 다리는 고정 경로 집 다리로 간다."""
+        after = self.params.clean_swept_skip_after
+        if (not after or leg.kind not in (OUT, BACK_NAV) or job.swept_key != (leg.kind, leg.target)
+                or job.swept_n < after):
+            return False
+        job.swept_skips += 1
+        self._event("WARN", "CLEAN_LEG_SKIP", f"skips {leg.kind} to {leg.target} after {job.swept_n} "
+                    f"swept blocks in a row (rotate guard), skip {job.swept_skips}", m.name)
+        job.swept_key, job.swept_n = None, 0
+        if leg.kind == OUT:
+            job.stage = LINES
+        job.back_nav = False
+        m.retry_at = now + self.params.move_retry_wait_s
+        return True
 
     def _clean_cancel(self, m, job) -> None:
         """지금 goal(줄이든 우회든)을 거둔다. 늦게 온 결과는 goal 번호로 버려진다."""
@@ -2198,6 +2245,7 @@ class Cleaning:
         self._cancel_goal(m)
         job.goal_id, job.arrival_by = None, None
         job.blocked_since, job.blocked_at = None, None
+        job.blocked_swept = False
         self._clean_release(m, job, ended=True)
 
     # ---- 줄 위 진행점: 줄 축에 내린 거리 ----

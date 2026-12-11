@@ -64,3 +64,24 @@
    짧은 쪽 회전만 보기(Nav2가 반대쪽으로 돌면 보지 않은 쪽을 쓸게 되므로 느슨해질 수 있음) (다) 여유 0.03 m를 R4에서만 줄이기(느슨해짐) (라) R4는 쓸기 검사를 빼기(느슨해짐).
 2. 관제가 같은 청소 다리를 끝없이 다시 보내는 것: 같은 다리에서 `why=swept` BLOCKED가 몇 번 이어지면 그 다리를 건너뛸지.
 3. 3회차를 다시 돌지(1 · 2를 정한 뒤 cartq · cartw · cartn 각 5판, 잠금 순서는 사용자가 정함).
+
+## 12-12 02:40 사용자 결정 반영 (판 없음)
+
+1. 출발 자리(R4) 쓸기 검사: **(가) 그대로.** 쓸기 검사를 느슨하게 하는 (나) · (다) · (라)는 하지 않는다. 바꾼 검사 값 없음.
+2. 같은 청소 다리 다시 보내기: **고침(기본 꺼짐, 3회차 칸에서만 켬).** 관제 `clean_swept_skip_after`(기본 0, `run_round3.sh`의 `FLEET`만 3).
+   - 같은 청소 다리에서 쓸기 검사 BLOCKED가 3번 이어지면 그 다리를 건너뛰고 다음 다리로 간다. 사건 `CLEAN_LEG_SKIP`에 다리와 횟수를 남긴다.
+   - 건너뛰는 다리는 같은 다리를 다시 보내는 나가기(`out`)와 집으로 가는 Nav2 다리(`back_nav`)뿐이다. 3회차의 맴돎은 `back_nav`(목표 `clean_start`)였다.
+     당시 기록(`~/gz_runs/rs1211/cartq_new_1/fleet_record.jsonl`)에 `back_nav to clean_start`를 보낸 `CLEAN_SENT`가 남아 있고, 앞 절의
+     "한 바퀴 출발 다리"는 목표 이름(`clean_start`)을 그렇게 부른 것이다.
+   - 쓸기 검사 멈춤인지는 로봇이 `RobotState.detail`의 `ROTATE_SWEPT leg=<다리>`로 알린다. 계약은 바꾸지 않았다: detail은 이미 명령 유실 사유 글을 싣는 칸이다.
+   - 자세한 동작은 `criteria_round3.md` 2.2절에 적었다.
+   - 시험을 먼저 썼고, 고치기 전에 실패하는 것을 보았다: 관제 `test_zone_clean_swept_skip.py` · `test_params_validate.py`, 로봇 `test_rotate_guard_swept.py` 4개.
+   - 구현 뒤 자체 점검에서 찾은 결함: 관제 노드가 ERROR가 아닌 보고의 detail을 버려(`adapters.robot_error_detail`) 실제 노드에서는 건너뛰기가 켜질 수 없었다.
+     노드 배선 시험 · 어댑터 시험을 먼저 써서 2개 실패를 본 뒤 `adapters.robot_report_detail`로 고쳤다(BLOCKED 등은 `ROTATE_SWEPT`로 시작하는 글만 넘김).
+   - 경계 시험 `test_fms_boundary.py`의 교통 쪽 허용 어휘(`TRAFFIC_VOCABULARY`)에 `ROTATE_SWEPT`를 더했다. 청소 코드가 사유 글을 `common/commands.py`에서
+     가져오기 때문이다. 허용 목록을 넓힌 것이고 주문 쪽 이름은 여전히 막힌다.
+   - 시험(WSL, 12-12): 관제 fleet_core 2405 passed · 5 xfailed(경계 시험 1개 실패를 고친 뒤 그 파일 포함 4파일 534 passed), fleet_manager 414 passed,
+     로봇 pode_fsm 860 passed · 6 skipped(원래 건너뛰던 lane-map 시험).
+3. 3회차 다시 돌기: **월요일 전에는 돌지 않는다. 월요일 실물에 3회차를 넣지 않는다.**
+   - 이 브랜치(`feat/rotate-safe-2026-12-10`)는 main에도 배포 묶음에도 들어가지 않는다.
+4. 디벨롭 때 볼 안(설계 메모만): `design_turn_direction_2026-12-12.md`. 회전 방향을 우리가 정해 Nav2가 반대쪽으로 돌 수 없게 하고, 그 방향만 쓸기 검사하는 안이다.

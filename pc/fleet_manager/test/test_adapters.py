@@ -165,6 +165,19 @@ def test_the_error_detail_goes_only_with_the_error_state():
     assert adapters.robot_error_detail(RobotState(state="IDLE", detail="START_POSE_SUSPECT x")) == ""
 
 
+def test_the_report_detail_carries_the_error_and_the_rotate_swept_reason_only():
+    """ERROR 사유와 회전 쓸기 막힘 글(ROTATE_SWEPT, 청소 다리 건너뛰기)만 코어로 넘긴다."""
+    error = RobotState(state=RobotState.STATE_ERROR, detail="FORCED motor test")
+    assert adapters.robot_report_detail(error) == "FORCED motor test"
+    swept = RobotState(state=RobotState.STATE_BLOCKED, detail="ROTATE_SWEPT leg=E-1")
+    assert adapters.robot_report_detail(swept) == "ROTATE_SWEPT leg=E-1"
+    for state, detail in ((RobotState.STATE_BLOCKED, "NAV_CMD_LOST H2 seq=7"),
+                          (RobotState.STATE_IDLE, "START_POSE_SUSPECT x"),
+                          (RobotState.STATE_BLOCKED, "ROTATE_SWEPTX leg=E-1"),
+                          (RobotState.STATE_BLOCKED, "")):
+        assert adapters.robot_report_detail(RobotState(state=state, detail=detail)) == ""
+
+
 def test_robot_lost_note_passes_only_the_command_loss_code():
     """pode_fsm 감지 기록(NAV_CMD_LOST)만 넘기고 다른 detail은 버린다."""
     assert adapters.robot_lost_note(RobotState(detail="NAV_CMD_LOST H2 seq=7")) == (
