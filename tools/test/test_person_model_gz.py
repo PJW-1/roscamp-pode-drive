@@ -259,6 +259,57 @@ def test_g3_reads_the_new_resume_line_and_ignores_a_defer_line():
     assert v["G2"][0] is True, v["G2"]
 
 
+# ---- G13 같은 사람 앞 섰다 → 다시 가기 되풀이(사용자 12-11 22:00 결정, 판 전에 더함) ----
+REAL_2008 = ROOT / "results" / "2026-12-11" / "person_model_gz_check_2008"
+
+
+def real(cell, n):
+    return json.loads((REAL_2008 / cell / f"trial_{n}.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("cell,n,ok,count", [("p_leave_rpp", 0, True, 1),
+                                             ("p_leave_rpp", 1, False, None),
+                                             ("v_cut_rpp", 0, False, 2),
+                                             ("v_cut_rpp", 1, False, 2)])
+def test_g13_on_the_real_2008_records(cell, n, ok, count):
+    v = pj.judge_trial(real(cell, n), BASE_MEAN)
+    assert v["G13"][0] is ok, v["G13"]
+    if count is not None:
+        assert v["G13"][1] == f"re-stops {count}"
+
+
+@pytest.mark.parametrize("n", [0, 1])
+def test_g13_is_not_judged_on_the_real_2008_base_trials(n):
+    rec = real("base_nav_rpp", n)
+    assert "G13" not in pj.judge_trial(rec, BASE_MEAN)
+    assert pj.g13(rec) == (True, "re-stops 0")
+
+
+def restops(k, by_lidar=False):
+    rec = make()
+    by = " by=lidar" if by_lidar else " width=0.27"
+    for i in range(k):  # 첫 STOP 뒤, PLAN 전에 다시 가기 → 다시 서기 k번
+        t = STOP_T + 0.5 + 0.1 * i
+        rec["logs"] += [log(t, "PERSON_RESUME kind=person after=0.5s width=0.12"),
+                        log(t + 0.05, f"PERSON_STOP kind=person along=0.60 at=(1.00,0.40){by}")]
+    return rec
+
+
+def test_g13_passes_one_re_stop_and_fails_two():
+    one = pj.judge_trial(restops(1), BASE_MEAN)
+    assert one["G13"] == [True, "re-stops 1"]
+    two = pj.judge_trial(restops(2, by_lidar=True), BASE_MEAN)
+    assert two["G13"] == [False, "re-stops 2"]
+    assert pj.judge_trial(make(), BASE_MEAN)["G13"] == [True, "re-stops 0"]
+
+
+def test_g13_applies_to_every_judged_scene_with_a_person_and_allows_no_failure():
+    want = {"p_leave", "p_stay", "p_stay_fp", "p_noroom", "v_cut", "v_off_fp", "v_off"}
+    got = {name for name, rules in pj.RULES.items() if ("G13", 0) in rules}
+    assert got == want
+    assert want == {n for n, s in cl.SCENES.items() if s.obj == "person" and pj.RULES[n]}
+
+
 # ---- 칸 목록 ----
 def test_every_cell_and_trial_count_of_section_3():
     got = {c.id: c.trials for c in cl.cells()}
@@ -286,6 +337,18 @@ def test_launch_args_turn_on_the_near_filter_and_mppi_only_in_mppi_cells():
     voff = cl.launch_args(cl.cell_by_id("v_off_fp_rpp"))
     assert "vision_detections:=false" in voff and "fsm_person_watch:=true" in voff
     assert "fsm_person_watch:=false" in cl.launch_args(cl.cell_by_id("ref_off_rpp"))
+
+
+def test_resume_straight_is_on_where_the_person_watch_is_and_cut_lidar_resume_stays_default():
+    for c in cl.cells():
+        args = cl.launch_args(c, "/x.yaml")
+        on = "fsm_person_resume_straight:=true" in args
+        assert on is c.scene.watch, c.id
+        assert ("fsm_person_resume_straight:=false" in args) is (not c.scene.watch), c.id
+        assert not any(a.startswith("fsm_person_cut_lidar_resume") for a in args), c.id
+    import dataclasses
+    flip = dataclasses.replace(cl.cell_by_id("v_cut_rpp"), cut_lidar_resume=False)
+    assert "fsm_person_cut_lidar_resume:=false" in cl.launch_args(flip)
 
 
 def test_every_scene_route_stays_in_hall():

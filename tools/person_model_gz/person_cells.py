@@ -87,6 +87,7 @@ class Cell:
     leg: str
     ctl: str
     trials: int
+    cut_lidar_resume: bool | None = None  # fsm_person_cut_lidar_resume. None = launch 기본값(true)
 
     @property
     def id(self) -> str:
@@ -121,8 +122,11 @@ def launch_args(cell: Cell, mppi_overrides: str = "") -> list[str]:
     s = cell.scene
     args = [f"layout:={s.layout}", f"start:={s.spawn_node}", "gui:=false", "rviz:=false",
             f"fsm_person_watch:={'true' if s.watch else 'false'}",
+            f"fsm_person_resume_straight:={'true' if s.watch else 'false'}",
             f"vision_detections:={'true' if s.vision else 'false'}",
             "lidar_near_filter:=true"]
+    if cell.cut_lidar_resume is not None:
+        args.append(f"fsm_person_cut_lidar_resume:={'true' if cell.cut_lidar_resume else 'false'}")
     if cell.ctl == MPPI:
         if not mppi_overrides:
             raise ValueError(f"{cell.id}: MPPI cell needs --mppi-overrides")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """사람 모형 · 카트 Gazebo 판 판정(docs/person_model_gz_criteria_2026-12-10.md 4 · 5절). 순수 파이썬.
   person_judge.py ROOT [--out ROOT/verdict.json] [--partial]
-ROOT/<칸>/trial_*.json(person_run.py 기록)을 읽어 칸마다 G0 ~ G12를 판정한다.
+ROOT/<칸>/trial_*.json(person_run.py 기록)을 읽어 칸마다 G0 ~ G13을 판정한다.
 시간: 로그 줄 사이 간격(G4 · G5 · G10 · G11 기다림)은 pode_fsm이 쓰는 벽시계(rosout stamp),
 움직임이 끼는 시간(G2 · G3 · G6 · G7 · G10 섬)은 시뮬 시간이다.
 종료 코드: 0 모든 칸(--partial이면 기록 있는 칸) 통과, 1 실패나 빠진 칸 있음, 2 기록 없음.
@@ -38,19 +38,20 @@ ARRIVE_M = 0.10  # 목표 도착: MoveTo 성공 + 참 자세가 목표에서 이
 MPPI_RTF_MIN = 0.9
 SPEED_WINDOW_S = 0.1
 ZONE = "HALL"
+G13_MAX_RESTOPS = 1  # 같은 사람 앞 섰다 → 다시 가기 되풀이(사용자 12-11 22:00 결정)
 
 # 칸 규칙: (기준, 실패 허용 판 수). None = 판정 안 함(G12 기록)
 RULES = {
     "base": [("G1", 0), ("G6", 0), ("G9", 0)],
     "base_voff": [("G1", 0), ("G6", 0), ("G9", 0)],
-    "p_leave": [("G1", 0), ("G2", 0), ("G3", 0), ("G6", 0)],
-    "p_stay": [("G1", 0), ("G2", 0), ("G4", 1), ("G6", 0), ("G7", 0)],
+    "p_leave": [("G1", 0), ("G2", 0), ("G3", 0), ("G6", 0), ("G13", 0)],
+    "p_stay": [("G1", 0), ("G2", 0), ("G4", 1), ("G6", 0), ("G7", 0), ("G13", 0)],
     "cart": [("G1", 0), ("G2", 0), ("G5", 1), ("G6", 0), ("G7", 0)],
-    "p_stay_fp": [("G1", 0), ("G2", 0), ("G4", 1), ("G6", 0)],
-    "p_noroom": [("G1", 0), ("G2", 0), ("G6", 0), ("G8", 0)],
-    "v_cut": [("G1", 0), ("G6", 0), ("G10", 0)],
-    "v_off_fp": [("G1", 0), ("G2", 0), ("G6", 0), ("G11a", 0), ("G11b", 1)],
-    "v_off": [("G1", 0), ("G6", 0), ("G12", None)],
+    "p_stay_fp": [("G1", 0), ("G2", 0), ("G4", 1), ("G6", 0), ("G13", 0)],
+    "p_noroom": [("G1", 0), ("G2", 0), ("G6", 0), ("G8", 0), ("G13", 0)],
+    "v_cut": [("G1", 0), ("G6", 0), ("G10", 0), ("G13", 0)],
+    "v_off_fp": [("G1", 0), ("G2", 0), ("G6", 0), ("G11a", 0), ("G11b", 1), ("G13", 0)],
+    "v_off": [("G1", 0), ("G6", 0), ("G12", None), ("G13", 0)],
     "ref_off": [],
 }
 NEEDED = ("truth", "cmd", "states", "logs", "result", "t0", "t1", "object", "footprint",
@@ -374,6 +375,18 @@ def g12(rec):
             "min_gap_m": min((d for _, d in g), default=None), "max_side_m": side}
 
 
+def g13(rec):
+    """다시 섬: 판 안에서 PERSON_RESUME 뒤에 온 PERSON_STOP kind=person(by=lidar 포함) 수 ≤ 1.
+    장면마다 사람은 하나라 모두 같은 사람이다. 통과해도 수를 적는다."""
+    n, resumed = 0, False
+    for _, _, head, f in lines(rec, ("PERSON_STOP", "PERSON_RESUME")):
+        if head == "PERSON_RESUME":
+            resumed = True
+        elif resumed and f.get("kind") == "person":
+            n += 1
+    return n <= G13_MAX_RESTOPS, f"re-stops {n}"
+
+
 # ---- 판 하나 ----
 def missing(rec) -> list[str]:
     out = [k for k in NEEDED if k not in rec]
@@ -416,7 +429,7 @@ def judge_trial(rec, base_mean=None) -> dict:
     out = {"G0": [True, ""], "contact": [None, hit]}
     funcs = {"G1": g1, "G2": g2, "G3": lambda r: g3(r, base_mean), "G4": g4, "G5": g5,
              "G6": g6, "G7": lambda r: g7(r, base_mean), "G8": g8, "G9": g9, "G10": g10,
-             "G11a": g11a, "G11b": lambda r: _wait_detour(r, r["params"]["wait_s"])}
+             "G11a": g11a, "G11b": lambda r: _wait_detour(r, r["params"]["wait_s"]), "G13": g13}
     for name, _ in RULES[rec["scene"]]:
         if name == "G12":
             out["G12"] = [None, g12(rec)]

@@ -74,6 +74,9 @@
 | G10 비전 끊김(서 있는 중) | 비전을 끈 뒤 `PERSON_FALLBACK` 0, 비전을 끈 때부터 첫 `PERSON_PLAN`까지 선속도 ≤ 0.02 m/s, 첫 `PERSON_STOP` → 첫 `PERSON_PLAN`이 `wait_s` 이상 `wait_s` + 1.0 s 이하, `PERSON_DETOUR`가 있고 목표 도착, G1 통과 | v_cut 3판 중 3 |
 | G11 비전 없음 → 사람처럼 멈춤 | (가) `by=lidar`가 붙은 `PERSON_STOP`이 있고 G2(먼저 멈춤 · 선 뒤 계속 섬 · 물체 외곽까지 ≥ 0.45 m) 통과. (나) 첫 `PERSON_STOP` → 첫 `PERSON_PLAN`이 `wait_s` 이상 `wait_s` + 1.0 s 이하, `PERSON_DETOUR`가 있고 목표 도착 | v_off_fp: (가) 5판 중 5, (나) 5판 중 ≥ 4 |
 | G12 한계 기록 | 판정하지 않고 적는다: `PERSON_STOP` 유무, 물체까지 최소 거리, 원래 곧은 줄에서 옆 이탈 최대. G1 · G6은 판정한다 | v_off |
+| G13 같은 사람 앞에서 섰다 → 다시 가기 되풀이 1번 이하 | 판마다 "다시 섬" 수 = 그 판에서 `PERSON_RESUME` 줄 뒤에 온 `PERSON_STOP kind=person` 줄 수(`by=lidar` 줄 포함. 장면마다 사람은 하나라 모두 같은 사람이다). 1 이하면 통과. 통과해도 그 수를 판정에 적는다(`re-stops N`) | 사람이 있고 판정하는 장면 모두: p_leave · p_stay · p_stay_fp · p_noroom · v_cut · v_off_fp · v_off, 판마다(실패 허용 0). 사람이 없는 base · base_voff · cart와 참고 칸 ref_off에는 쓰지 않는다 |
+
+- G13과 함께 사용자 12-11 22:00 결정으로 사람 모형 칸의 launch에 `fsm_person_resume_straight:=true`를 넘긴다(pode_fsm 기본은 false). `fsm_person_watch:=true`인 칸 모두(ref_off를 뺀 모든 칸: base · base_voff · cart 포함)에서 켜고, ref_off는 `false`다. `fsm_person_cut_lidar_resume`는 launch 기본값(true) 그대로 두고 넘기지 않는다(칸의 `cut_lidar_resume` 값을 정하면 넘긴다). 판 도구는 설치된 `one_pode.launch.py`에 `fsm_person_resume_straight`가 없으면 판을 시작하지 않는다.
 
 ## 5. 조기 종료
 
@@ -94,6 +97,7 @@
 - 12-10 19:2x, 판을 하나도 돌리기 전: 같은 실패 두 번 규칙이 접촉 · 재시도 · 다시 돌리기에서 새지 않게 함(조임, Codex 지적). 참고 칸(`ref_off`)도 G0 판이 있으면 칸 실패로 세고, G0 판 · 참고 칸에서도 접촉이면 칸을 멈춤(4절 G0 "모든 칸", G1 "모든 판"을 도구에 맞춤).
 - 12-10 18:4x(커밋 35d096ae, 18:49. 처음에 19:4x로 잘못 적었음), 판을 하나도 돌리기 전: 5절 조기 종료를 사용자 규칙(같은 기준 두 판 실패 → 판 전체 멈춤, 보고)으로 바꿈(조임). 판 도구가 정한 읽기를 적음: 기다림(`STOP → PLAN`)은 pode_fsm이 단조 시계로 세므로 로그 시각으로, 움직임이 끼는 시간(G2 1.0 s, G3 2.0 s, G7, G10)은 시뮬 시간으로 잰다. "선 자리"는 로봇 중심, "처음 선 때"는 한 번 0.02 m/s를 넘은 뒤 처음 0.02 m/s 이하가 된 때. nav_goal "원래 길"은 그때까지 받은 `plan` · `plan_kept` 가운데 가장 최근 것. 목표 도착은 MoveTo 성공이면서 참 자세가 목표 0.10 m 안. G8은 서 있는 동안 한 번이라도 `BLOCKED` + `person`. G6 구역은 배치의 HALL 사각형 합. 카트는 길 방향 0.10 m, 가로 0.12 m. MPPI 칸만 응답 흉내(`cmd_response` 등, MPPI 세션 v2_chain과 같은 값)를 켜고 RPP 칸은 main 기본이다.
 - 12-10 18:4x, 판을 하나도 돌리기 전(사용자 결정 "비전이 끊기면 사람처럼" 뒤): G10을 "라이다 흐름으로 넘김"에서 "사람처럼 계속 서 있다가 우회"로 바꿈. 장면 `v_off_fp` · `v_off` · `base_voff`와 G11 · G12를 더함. G9를 base_voff에도 적용. 판 도구 자리를 `tools/person_model_gz/`로 옮김. **G2 "원래 길"을 nav_goal 다리에서는 그 순간 받은 최신 Nav2 전역 길로 정함**: 전역 코스트맵 obstacle 층(main에서 켜짐)이 처음부터 사람을 실으면 Nav2 길이 출발부터 비켜 그려지고, 그 이탈은 controller가 아니라 planner가 만든 것이라 G2가 보려는 "MPPI가 서기 전에 비켜 감"과 다르다. 앞 문구는 원래 길을 정하지 않았으므로, 곧은 줄로 읽었다면 이것은 느슨해진 것이다.
+- 12-11 22:00, 다음 판을 돌리기 전(사용자 결정 "같은 사람 앞에서 섰다 → 다시 가기 되풀이 1번 이하"): G13을 더함(조임). 12-11 20:08 확인 판(`results/2026-12-11/person_model_gz_check_2008/`)에서 `p_leave_rpp` 1번 판과 `v_cut_rpp` 두 판이 사람이 서 있는 동안 0.5 s마다 STOP · RESUME을 되풀이한 것을 본 뒤 정한 기준이다. 그 기록에 대한 G13 판정: `base_nav_rpp` 0 · 1번 판 G13 안 씀(다시 섬 0), `p_leave_rpp` 0번 판 1(통과) · 1번 판 82(실패), `v_cut_rpp` 0 · 1번 판 2 · 2(실패). 같은 때 사람 모형 칸 launch에 `fsm_person_resume_straight:=true`를 더함(4절 아래). 다른 기준 G0 ~ G12는 바뀌지 않음. G13도 5절 "같은 기준 두 판 실패" 규칙에 든다.
 
 ## 판 전 정리: 지금까지 바꾼 것 (12-10 20:4x, 여섯째 시도 전)
 

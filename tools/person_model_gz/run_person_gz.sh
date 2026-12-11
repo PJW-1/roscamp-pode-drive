@@ -81,7 +81,7 @@ say "render: GALLIUM_DRIVER=${GALLIUM_DRIVER:-} GLX_VENDOR=${__GLX_VENDOR_LIBRAR
 # ---- 준비 검사 ----
 command -v ros2 > /dev/null || { echo "ros2 not found: source ROS and the workspace install" >&2; exit 2; }
 SHARE=$(ros2 pkg prefix fleet_gz_sim)/share/fleet_gz_sim/launch/one_pode.launch.py
-for a in lidar_near_filter fsm_person_watch vision_detections; do
+for a in lidar_near_filter fsm_person_watch fsm_person_resume_straight vision_detections; do
   grep -q "\"$a\"" "$SHARE" || { echo "installed one_pode.launch.py has no $a: rebuild fleet_gz_sim" >&2; exit 2; }
 done
 if printf '%s\n' "${CELLS[@]}" | awk '$5 == "mppi"' | grep -q .; then
