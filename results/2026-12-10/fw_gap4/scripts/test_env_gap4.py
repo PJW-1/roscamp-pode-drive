@@ -145,7 +145,8 @@ def test_chain_and_run_share_the_lock_files_and_default_to_slot_1():
 
 def test_other_gz_check_stays_on_unless_asked_and_wsl_uses_d3d12():
     run = (HERE / "run_gap4.sh").read_text(encoding="utf-8")
-    assert 'if [ "${ALLOW_OTHER_GZ:-0}" != 1 ] || tr' in run  # 기본은 어떤 gz sim이든 센다
+    assert '[ "${ALLOW_OTHER_GZ:-0}" = 1 ] || return 0' in run  # 기본은 어떤 gz sim이든 센다
+    assert "GZ_PGREP_PAT" not in run  # 시험용 패턴을 실제 판이 받지 않는다
     assert "[ -e /dev/dxg ] && export GALLIUM_DRIVER=d3d12" in run
     # 렌더러를 바꾼 뒤에 소프트웨어 렌더링 변수를 지우지 않는다(순서 무관하지만 LIBGL_ALWAYS_SOFTWARE는 지운다)
     assert "LIBGL_ALWAYS_SOFTWARE" in run
@@ -172,8 +173,10 @@ def test_gz_running_counts_only_our_partition_in_two_slot_mode(allow, part, want
                     env={**os.environ, "GZ_PARTITION": part})
     try:
         time.sleep(0.3)
-        r = sp.run(["bash", "-c", _gz_running_src() + "gz_running; echo rc=$?"],
-                   env={**os.environ, "ALLOW_OTHER_GZ": allow, "DOMAIN": "44", "GZ_PGREP_PAT": pat},
+        # 진짜 gz sim 대신 가짜 이름만 찾도록 pgrep을 셸 함수로 덮는다(다른 창의 판을 건드리지 않게)
+        shim = f'pgrep() {{ command pgrep -f "{pat}"; }}\n'
+        r = sp.run(["bash", "-c", shim + _gz_running_src() + "gz_running; echo rc=$?"],
+                   env={**os.environ, "ALLOW_OTHER_GZ": allow, "DOMAIN": "44"},
                    capture_output=True, text=True, timeout=20)
         assert f"rc={want}" in r.stdout, (r.stdout, r.stderr)
     finally:
@@ -185,4 +188,21 @@ def test_both_gz_checks_use_gz_running():
     run = (HERE / "run_gap4.sh").read_text(encoding="utf-8")
     assert 'if gz_running; then echo "gz sim already running; abort"; exit 1; fi' in run
     assert 'if gz_running; then stop_all "gz sim running before $name"; fi' in run
-    assert run.count('pgrep -f "^(ruby [^ ]*)?gz sim"') == 0
+    assert run.count('pgrep -f "^(ruby [^ ]*)?gz sim"') == 1  # gz_running() 안에만
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="/proc는 리눅스(WSL)에서")
+def test_gz_running_blocks_a_live_gz_whose_environment_cannot_be_read(tmp_path):
+    """두 칸 모드에서 환경을 읽지 못한 살아 있는 gz sim은 막는다(읽기 실패가 통과가 되지 않게)."""
+    import subprocess as sp
+    fakeproc = tmp_path / "proc"
+    (fakeproc / "4242").mkdir(parents=True)  # 살아 있으나 environ이 없다
+    src = _gz_running_src().replace("/proc/", f"{fakeproc}/")
+    shim = "pgrep() { echo 4242; }\n"
+    r = sp.run(["bash", "-c", shim + src + "gz_running; echo rc=$?"],
+               env={**os.environ, "ALLOW_OTHER_GZ": "1", "DOMAIN": "44"}, capture_output=True, text=True, timeout=20)
+    assert "rc=0" in r.stdout, (r.stdout, r.stderr)
+    (fakeproc / "4242").rmdir()  # 사이에 끝났으면 세지 않는다
+    r = sp.run(["bash", "-c", shim + src + "gz_running; echo rc=$?"],
+               env={**os.environ, "ALLOW_OTHER_GZ": "1", "DOMAIN": "44"}, capture_output=True, text=True, timeout=20)
+    assert "rc=1" in r.stdout, (r.stdout, r.stderr)

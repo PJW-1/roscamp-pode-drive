@@ -73,10 +73,14 @@ fi
 # 다른 gz sim이 돌면 겹치지 않게 물러난다(명령 줄이 gz sim으로 시작하는 프로세스만). 시작 때와 판마다 본다.
 # 집 PC 두 칸(사용자 12-11 19시)으로 돌 때(ALLOW_OTHER_GZ=1)는 이 판의 GZ_PARTITION(fleet_gz_$DOMAIN)에 있는
 # gz sim만 센다: 다른 창의 판(다른 도메인 · 파티션)은 지나가고, 이 판 스크립트가 남긴 gz sim은 그대로 막는다.
+# 환경을 읽지 못한 살아 있는 gz sim은 막는 쪽으로 센다(사이에 끝난 프로세스는 세지 않는다).
 gz_running() {
-  local p
-  for p in $(pgrep -f "${GZ_PGREP_PAT:-^(ruby [^ ]*)?gz sim}"); do
-    if [ "${ALLOW_OTHER_GZ:-0}" != 1 ] || tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "GZ_PARTITION=fleet_gz_$DOMAIN"; then
+  local p env
+  for p in $(pgrep -f "^(ruby [^ ]*)?gz sim"); do
+    [ "${ALLOW_OTHER_GZ:-0}" = 1 ] || return 0
+    if env=$(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null); then
+      grep -qx "GZ_PARTITION=fleet_gz_$DOMAIN" <<< "$env" && return 0
+    elif [ -d "/proc/$p" ]; then
       return 0
     fi
   done
