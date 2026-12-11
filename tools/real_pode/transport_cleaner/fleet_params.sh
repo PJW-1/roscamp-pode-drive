@@ -1,0 +1,95 @@
+# source 전용. fleet.sh가 판마다 쓰는 관제 파라미터 사본과 launch 인자를 정한다(시험: test_fleet.sh)
+#   make_params SRC OUT   # SRC(팀 기본 fleet_params.yaml)에서 아래 키의 줄만 바꿔 OUT에 쓴다
+# 환경(conf.sh가 읽는다, 비면 지금 동작):
+#   CLEAN_MAX_LAPS  청소 바퀴 수(기본 1)
+#   DOCK_FRONT      비거나 false: SRC에 dock_front 키가 있으면 false로 쓴다(없으면 그대로). true: DOCK_MODE=node일 때만
+#   DOCK_MODE       wait(기본): dock_wait_robots(PC 대역) | node: dock_node_robots(팀 pode_dock), DOCK_FRONT=true와 ALLOW_DOCK_NODE=1이 필요
+#   CLEAN_EDGE_EVERY 비면 그대로. 주면 0 이상의 정수를 clean_edge_every에 쓴다(이 바퀴 수마다 가장자리 한 바퀴)
+#   CLEAN_CORNER_R  비면 그대로. 주면 SRC에 clean_edge_corner_radius_m 키가 있어야 하고 0 또는 0.10~0.15.
+#                   0이 아니면 가장자리 바퀴가 있어야 한다(CLEAN_EDGE_EVERY, 비면 SRC의 clean_edge_every가 1 이상)
+#   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
+# 성공하면 0과 함께 PARAM_KEYS("키=값 ..." 바꾼 키), DOCK_ARG(launch 인자 이름), ARMS_ARG(fake_arms 인자 또는 빈 값),
+# PARAM_NOTE(시작 줄에 찍을 요약)를 둔다. 거절하면 이유를 stderr에 쓰고 0이 아닌 값
+make_params() {
+  local src=$1 out=$2 laps=${CLEAN_MAX_LAPS:-1} df=${DOCK_FRONT:-} mode=${DOCK_MODE:-wait} r=${CLEAN_CORNER_R:-}
+  local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-}
+  PARAM_KEYS= DOCK_ARG= ARMS_ARG= PARAM_NOTE=
+  [[ $laps =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_MAX_LAPS: $laps (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
+  case $df in ''|false|true) ;; *) echo "bad DOCK_FRONT: use false or true (or unset)" >&2; return 2 ;; esac
+  case $mode in
+    wait) DOCK_ARG=dock_wait_robots
+      if [ "$df" = true ]; then
+        # 지금 있는 도킹 서버는 PC 대역(dock_wait)뿐이고, 대역은 주차 Dock("P-x")을 ABORT한다(P-x는 도킹 자리가 아님) → 로봇이 격리된다
+        echo "DOCK_FRONT=true는 거절: 지금 도킹 서버는 PC 대역(dock_wait_robots)뿐이고 대역은 주차 Dock(P-x)을 중단시킨다." \
+          "팀 pode_dock이 들어온 뒤에만 DOCK_MODE=node와 함께 켠다" >&2; return 2
+      fi ;;
+    node) DOCK_ARG=dock_node_robots
+      [ "$df" = true ] || { echo "DOCK_MODE=node는 DOCK_FRONT=true와 함께만 쓴다" >&2; return 2; }
+      if [ "${ALLOW_DOCK_NODE:-}" != 1 ]; then
+        echo "DOCK_MODE=node는 거절: 팀 pode_dock이 아직 빈 패키지라 pc.launch.py가 dock.launch.py not found로 멈춘다." \
+          "pode_dock이 들어온 뒤 ALLOW_DOCK_NODE=1로 켠다" >&2; return 2
+      fi
+      echo "경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 팀 pode_dock에 dock.launch.py가 없으면 launch가 멈춘다" >&2 ;;
+    *) echo "bad DOCK_MODE: use wait or node" >&2; return 2 ;;
+  esac
+  # 청소 바퀴 수는 늘 쓴다(지금 동작)
+  sedargs=(-e "s/^clean_max_laps: [0-9]+( |\$)/clean_max_laps: $laps\\1/")
+  PARAM_KEYS="clean_max_laps=$laps"
+  # dock_front: 팀 기본(시뮬)은 true지만 PC 대역은 주차 Dock을 중단시키므로 실물 판에서는 false(주차는 보통 nav goal)
+  if grep -q '^dock_front:' "$src"; then
+    [ -n "$df" ] || df=false
+    sedargs+=(-e "s/^dock_front: *[a-z]+( |\$)/dock_front: $df\\1/")
+    PARAM_KEYS+=" dock_front=$df"
+  elif [ "$df" = true ]; then
+    echo "DOCK_FRONT=true인데 $src에 dock_front 키가 없다" >&2; return 2
+  fi
+  if [ -n "$edge" ]; then
+    [[ $edge =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_EDGE_EVERY: $edge (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
+    grep -Eq '^clean_edge_every: *[0-9]+( |$)' "$src" || { echo "CLEAN_EDGE_EVERY 거절: $src에 clean_edge_every 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^clean_edge_every: *[0-9]+( |\$)/clean_edge_every: $edge\\1/")
+    PARAM_KEYS+=" clean_edge_every=$edge"
+  else
+    edge=$(sed -nE 's/^clean_edge_every: *([0-9]+)( .*)?$/\1/p' "$src" | head -1)
+  fi
+  if [ -n "$r" ]; then
+    grep -q '^clean_edge_corner_radius_m:' "$src" \
+      || { echo "CLEAN_CORNER_R 거절: 이 트리에는 모서리 원호 코드가 없다($src에 clean_edge_corner_radius_m 없음)" >&2; return 2; }
+    [[ $r =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v x="$r" 'BEGIN { exit !(x == 0 || (x >= 0.10 && x <= 0.15)) }' \
+      || { echo "bad CLEAN_CORNER_R: $r (0 또는 0.10~0.15)" >&2; return 2; }
+    sedargs+=(-e "s/^clean_edge_corner_radius_m: *[0-9.]+( |\$)/clean_edge_corner_radius_m: $r\\1/")
+    PARAM_KEYS+=" clean_edge_corner_radius_m=$r"
+    if awk -v x="$r" 'BEGIN { exit !(x != 0) }' && [ "${edge:-0}" -eq 0 ]; then
+      echo "CLEAN_CORNER_R=$r 거절: 가장자리 바퀴가 없으면(clean_edge_every 0) 원호는 효과가 없다. CLEAN_EDGE_EVERY=1과 함께 준다" >&2; return 2
+    fi
+  fi
+  if [ -n "$arms" ]; then
+    if [ "$arms" = none ]; then ARMS_ARG=none
+    else
+      for a in $arms; do
+        case $a in arm_left|arm_right|arm_ship) ;; *) echo "bad FAKE_ARMS: $a (none 또는 arm_left arm_right arm_ship)" >&2; return 2 ;; esac
+        [[ $seen == *" $a "* ]] && { echo "bad FAKE_ARMS: $a가 두 번" >&2; return 2; }
+        seen+="$a "
+      done
+      if [[ $seen == *" arm_left "* && $seen != *" arm_right "* ]] || [[ $seen == *" arm_right "* && $seen != *" arm_left "* ]]; then
+        echo "bad FAKE_ARMS: arm_left와 arm_right는 함께 적는다(fill_basket 서버 하나가 둘을 맡는다)" >&2; return 2
+      fi
+      ARMS_ARG=$(echo $arms)
+    fi
+  fi
+  sed -E "${sedargs[@]}" "$src" > "$out" || { echo "params 만들기 실패: $out" >&2; return 1; }
+  # 줄 단위 확인: 줄 수가 같고, 바뀐 줄은 PARAM_KEYS의 키뿐이며, 그 키마다 요청한 값이 한 번 적혀 있다
+  python3 - "$src" "$out" $PARAM_KEYS <<'PY' || { echo "params 줄 확인 실패: $out" >&2; return 1; }
+import re, sys
+a = open(sys.argv[1], encoding="utf-8").read().splitlines()
+b = open(sys.argv[2], encoding="utf-8").read().splitlines()
+want = dict(kv.split("=", 1) for kv in sys.argv[3:])
+assert len(a) == len(b), (len(a), len(b))
+for x, y in zip(a, b):
+    if x != y:
+        assert y.split(":", 1)[0] in want, y
+for k, v in want.items():
+    hits = [y for y in b if re.match(rf"{re.escape(k)}: *{re.escape(v)}( |$)", y)]
+    assert len(hits) == 1, (k, v, hits)
+PY
+  PARAM_NOTE="params ${PARAM_KEYS}, 도킹 $DOCK_ARG, 가짜 팔 ${ARMS_ARG:-기본(arm_left arm_right arm_ship)}"
+}
