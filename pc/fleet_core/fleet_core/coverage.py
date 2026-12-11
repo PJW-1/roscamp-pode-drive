@@ -71,6 +71,9 @@ class Params:
     edge_max_m: float = EDGE_MAX_M
     edge_dip_m: float = EDGE_DIP_M
     min_edge_m: float = MIN_EDGE_M
+    # 0보다 크면 가장자리 다리의 벽-벽 안쪽 모서리 점을 이 반지름 원호로 보낸다(gap4 계획 8.2).
+    # 0이면 꺾인 점
+    edge_corner_radius_m: float = 0.0
 
     def __post_init__(self):
         if self.line_spacing_m < self.grid_m:
@@ -729,6 +732,33 @@ def edge_lines(grid: CleanGrid, params: Params, shelves=()) -> list[list[Point]]
     return chains
 
 
+def wall_corner_arcs(pts: Sequence[Point], box, offset: float, radius: float,
+                     step: float = ARC_STEP_M) -> list[Point]:
+    """두 바깥 벽의 가장자리 선이 만나는 안쪽 모서리 점(양 끝 점 빼고)만
+    반지름 radius 원호 점들로 바꾼다. 양옆 선분이 허락하는 만큼만 쓴다
+    (이웃도 모서리면 그 선분의 절반). radius 0이면 그대로."""
+    pts = list(pts)
+    if radius <= 0.0 or len(pts) < 3:
+        return pts
+    x0, y0, x1, y1 = box
+
+    def corner(p: Point) -> bool:
+        return (min(abs(p[0] - (x0 + offset)), abs(p[0] - (x1 - offset))) <= _SAME_M
+                and min(abs(p[1] - (y0 + offset)), abs(p[1] - (y1 - offset))) <= _SAME_M)
+
+    marks = [0 < i < len(pts) - 1 and corner(p) for i, p in enumerate(pts)]
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        if not marks[i]:
+            out.append(pts[i])
+            continue
+        room_in = math.dist(pts[i - 1], pts[i]) / (2.0 if marks[i - 1] else 1.0)
+        room_out = math.dist(pts[i], pts[i + 1]) / (2.0 if marks[i + 1] else 1.0)
+        out.extend(_corner_arc(pts[i - 1], pts[i], pts[i + 1], room_in, room_out, radius, step))
+    out.append(pts[-1])
+    return _dedup(out)
+
+
 # ---- 가장자리 다리: 재연결 점(빈칸) → 비스듬히 선으로 → 선을 따라 → 비스듬히 다음 재연결 점 ----
 def _cumulative(chain: list[Point]) -> list[float]:
     out = [0.0]
@@ -804,6 +834,8 @@ def edge_legs(grid: CleanGrid, free: np.ndarray, params: Params, shelves=()) -> 
                      if a + params.edge_dip_m < c < b - params.edge_dip_m]
             pts = _dedup([joins[a], _point_at(chain, cum, a + params.edge_dip_m), *inner,
                           _point_at(chain, cum, b - params.edge_dip_m), joins[b]])
+            pts = wall_corner_arcs(pts, grid.box, body_half_width() + params.edge_gap_m,
+                                   params.edge_corner_radius_m)
             if not edge_clear(grid, pts, params, followed):
                 dropped.append(f"edge leg {pts[0]}-{pts[-1]} fails the sweep")
                 continue

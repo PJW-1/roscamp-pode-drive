@@ -43,7 +43,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "skip_cancel_before_move",
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
-                                  "report_retry_max_s"})
+                                  "report_retry_max_s",
+                                  "clean_edge_corner_radius_m"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
@@ -78,6 +79,30 @@ def test_the_shipped_file_turns_the_edge_lap_off():
 
 def test_an_old_file_without_clean_edge_every_reads_as_off(tmp_path):
     assert load_params(write(tmp_path, without("clean_edge_every"))).clean_edge_every == 0
+
+
+# ---- clean_edge_corner_radius_m: 벽-벽 안쪽 모서리 원호(gap4 계획 8.2)는 기본 0 = 끔 ----
+def test_the_shipped_file_keeps_the_wall_corner_sharp():
+    assert SHIPPED["clean_edge_corner_radius_m"] == 0
+    assert load_params().clean_edge_corner_radius_m == 0
+    assert FIELDS["clean_edge_corner_radius_m"].default == 0
+
+
+def test_an_old_file_without_the_corner_radius_reads_as_0(tmp_path):
+    old = without("clean_edge_corner_radius_m")
+    assert load_params(write(tmp_path, old)).clean_edge_corner_radius_m == 0
+
+
+@pytest.mark.parametrize("radius", [0, 0.0, 0.10, 0.12, 0.15])
+def test_a_corner_radius_of_0_or_10_to_15_cm_loads(tmp_path, radius):
+    params = load_params(write(tmp_path, {**SHIPPED, "clean_edge_corner_radius_m": radius}))
+    assert params.clean_edge_corner_radius_m == radius
+
+
+@pytest.mark.parametrize("radius", [0.05, 0.099, 0.151, 0.2, -0.12, True])
+def test_a_corner_radius_outside_10_to_15_cm_is_refused(tmp_path, radius):
+    with pytest.raises(ValueError, match="clean_edge_corner_radius_m"):
+        load_params(write(tmp_path, {**SHIPPED, "clean_edge_corner_radius_m": radius}))
 
 
 # ---- clean_max_laps: 기본 0(끝없이), 키 없는 옛 파일도 0 ----
@@ -159,7 +184,7 @@ def test_zero_is_an_error_where_zero_does_not_mean_off(tmp_path, key):
 def test_zero_means_off_keys_are_the_documented_ones():
     assert ZERO_MEANS_OFF == frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s",
                                         "start_limit_s", "battery_low_pct", "nav_pass_m",
-                                        "nav_turn_rps"})
+                                        "nav_turn_rps", "clean_edge_corner_radius_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))
