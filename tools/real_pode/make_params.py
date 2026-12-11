@@ -330,15 +330,17 @@ def _segment_distance(a, b) -> float:
 
 def local_footprint_radii(nav2_src) -> tuple:
     """local costmap 발자국(다각형 + padding)의 (내접, 외접) 반지름(m). Nav2 계산과 같게
-    내접은 원점에서 가장 가까운 변, 외접은 가장 먼 꼭짓점이다."""
+    내접은 원점에서 가장 가까운 변, 외접은 가장 먼 꼭짓점이다. padding은 Nav2 padFootprint처럼
+    꼭짓점마다 x · y를 부호 쪽으로 민다(키가 없으면 Nav2 기본 0.01)."""
     local = yaml.safe_load(Path(nav2_src).read_text(encoding="utf-8"))
     for key in LOCAL:
         local = local[key]
-    points = yaml.safe_load(local["footprint"])
-    pad = float(local.get("footprint_padding", 0.0))
+    pad = float(local.get("footprint_padding", 0.01))
+    points = [[v + math.copysign(pad, v) if v else v for v in point]
+              for point in yaml.safe_load(local["footprint"])]
     edges = zip(points, points[1:] + points[:1])
-    return (min(_segment_distance(a, b) for a, b in edges) + pad,
-            max(math.hypot(x, y) for x, y in points) + pad)
+    return (min(_segment_distance(a, b) for a, b in edges),
+            max(math.hypot(x, y) for x, y in points))
 
 
 def checked_local_inflation(text, inscribed: float, circumscribed: float) -> tuple:
@@ -365,7 +367,7 @@ def checked_local_inflation(text, inscribed: float, circumscribed: float) -> tup
         raise ValueError(f"local inflation cost_scaling_factor {items[0].strip()} leaves cost 0 at "
                          f"the circumscribed radius {circumscribed:.4f} m (inscribed "
                          f"{inscribed:.4f} m); use at most "
-                         f"{math.log(252) / (circumscribed - inscribed):.1f}")
+                         f"{math.floor(10 * math.log(252) / (circumscribed - inscribed)) / 10}")
     return factor, radius
 
 

@@ -211,6 +211,34 @@ def test_local_inflation_floor_is_the_local_footprint_circumscribed_radius():
         mp.checked_local_inflation(f"{k_max + 1},0.0875", inscribed, radius)
 
 
+def _nav2_with_padding(tmp_path, padding_line):
+    text = (ROOT / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml").read_text(
+        encoding="utf-8")
+    old = "      footprint_padding: 0.0\n"
+    assert text.count(old) == 1
+    path = tmp_path / "nav2_params.yaml"
+    path.write_text(text.replace(old, padding_line), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("line, pad", [("      footprint_padding: 0.01\n", 0.01),
+                                       ("", 0.01)])  # 키가 없으면 Nav2 기본 0.01
+def test_footprint_padding_moves_each_vertex_like_nav2(tmp_path, line, pad):
+    # Nav2 padFootprint: 꼭짓점마다 x · y를 부호 쪽으로 padding만큼 민 뒤 반지름을 잰다
+    inscribed, radius = _mp().local_footprint_radii(_nav2_with_padding(tmp_path, line))
+    assert radius == pytest.approx(math.hypot(0.076 + pad, 0.037 + pad))
+    assert inscribed == pytest.approx(0.040 + pad)
+
+
+def test_refusal_names_a_slope_that_passes():
+    mp = _mp()
+    inscribed, radius = mp.local_footprint_radii(mp.find_source(mp.NAV2_REL))
+    with pytest.raises(ValueError) as err:
+        mp.checked_local_inflation("130,0.0875", inscribed, radius)
+    bound = str(err.value).rsplit("use at most ", 1)[1]
+    assert mp.checked_local_inflation(f"{bound},0.0875", inscribed, radius)
+
+
 @pytest.mark.parametrize("args", [["--nav-ctl", "mppi"], ["--planner", "lattice"],
                                   ["--local-inflation", "100"], ["--local-inflation", "-1,0.1"]])
 def test_cli_refuses_bad_choices(tmp_path, args):
