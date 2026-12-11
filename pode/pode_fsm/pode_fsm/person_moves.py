@@ -24,6 +24,8 @@ from pode_fsm.recovery import Obstacle
 from pode_fsm.results import TIMEOUT
 
 END_STEP_M = 0.05  # 라이다 물체 끝을 찾는 간격(코스트맵 검사 수를 줄인다)
+LIDAR_NEAR_M = 0.15  # PERSON_LIDAR: 사람 마지막 자리에서 이 안의 검사 점을 센다
+LIDAR_LOG_S = 0.5  # PERSON_LIDAR: 결과가 같으면 이보다 자주 남기지 않는다
 
 # ---- 서 있는 단계 ----
 WAIT = "wait"  # 서서 본다(기다림, 우회 실패 뒤도 여기)
@@ -60,6 +62,9 @@ class Hold:
     off_mark: tuple[float, float] | None = None  # (시각, 다시 갈 길에서 옆 거리): 멀어지는지 재는 기준
     leaving: bool = False  # 이 서기 동안 사람이 길에서 멀어지는 것을 비전으로 보았다
     deferred: bool = False  # 멀어지는 사람이라 우회 물음을 미뤘다(로그 한 번)
+    straight: Polyline | None = None  # resume_straight: 선 때 자리 → 선 때 다리 목표(nav_goal만)
+    saw_person: bool = False  # 이 서기 동안 비전이 길 위 사람을 보았다
+    lidar_said: tuple[float, str] | None = None  # 마지막 PERSON_LIDAR (시각, 결과)
 
 
 class PersonMoves:
@@ -195,7 +200,13 @@ class PersonMoves:
             for line, here_s, corridor in lines:
                 ways = self._ways(now, line, here_s, corridor, obstacle)
                 if ways:
-                    return self._person_stop(g, now, line, here_s, ways, corridor)
+                    cmds = self._person_stop(g, now, line, here_s, ways, corridor)
+                    if self.pp.resume_straight and isinstance(g, NavGoal):
+                        here = (float(pose[0]), float(pose[1]))
+                        goal = (float(g.target[0]), float(g.target[1]))
+                        if math.dist(here, goal) > 1e-3:
+                            self._hold.straight = Polyline([here, goal])
+                    return cmds
             return []
         if not isinstance(g, (Move, NavGoal)):
             self._hold = None
@@ -229,34 +240,73 @@ class PersonMoves:
 
     # 다시 갈 길: 원래 길 밖(우회 중 섬)이면 지금 자리에서 원래 길로 돌아가는 줄부터
     def _wait_line(self, h: Hold, pose) -> Polyline:
-        rest = h.ref.rest(self._ref_s(h, pose))
+        return self._rest_line(h.ref, pose)
+
+    def _rest_line(self, ref: Polyline, pose) -> Polyline:
+        rest = ref.rest(ref.project(pose[:2], s_max=self.pp.detour_max_m)[0])
         here = (float(pose[0]), float(pose[1]))
         if math.dist(here, rest[0]) > self.p.connect_tolerance_m / 10.0:
             rest = [here, *rest]
         return Polyline(rest)
+
+    # "다시 가도 되나"를 볼 줄: resume_straight면 선 때 자리 → 선 때 목표 곧은 줄(사용자 12-11 22:00 결정)
+    def _resume_line(self, h: Hold, pose, line: Polyline) -> tuple[Polyline, str]:
+        if h.straight is None:
+            return line, "path"
+        return self._rest_line(h.straight, pose), "straight"
 
     # 다시 갈 길 위 물체를 다시 보면 자리와 본 시각을 고친다(비전이 끊기면 라이다로, 사람으로 본다)
     # 서 있는 동안 "다시 가도 되나"는 선 때 폭과 상관없이 corridor_m으로 본다(사용자 12-11 결정)
     def _note_seen(self, h: Hold, now: float, pose,
                    obstacle: Obstacle) -> list[tuple[float, Seen]]:
         line = self._wait_line(h, pose)
-        ways = self._ways(now, line, 0.0, self.pp.corridor_m, obstacle)
+        check, which = self._resume_line(h, pose, line)
+        fresh = self._vision_fresh(now)
+        last = h.point
+        ways = self._ways(now, check, 0.0, self.pp.corridor_m, obstacle)
+        if not fresh:
+            held = (not ways and not self.pp.cut_lidar_resume
+                    and h.kind == PERSON and h.saw_person)
+            self._log_lidar(h, now, check, which, last, obstacle, ways, held)
+            if held:  # 사람을 본 뒤 비전이 끊겼다: 라이다로 다시 가지 않고 마지막 자리에 있다고 본다
+                ways = [(0.0, Seen(PERSON, last[0], last[1]))]
         if ways:
             first = ways[0][1]
             h.point, h.seen_at = (first.x, first.y), now
-            if self._vision_fresh(now) and first.kind == PERSON:
+            if fresh and first.kind == PERSON:
+                h.saw_person = True
                 self._note_leaving(h, now, line.project(h.point)[1])
             else:
                 h.off_mark = None  # 라이다 자리 · 카트는 멀어짐을 재지 않는다
         else:
             h.off_mark = None  # 못 본 사이를 건너 재지 않는다
         if h.kind == CART:  # 카트로 선 동안 선 때 폭 안의 사람은 사람 기다림으로 올린다(좁히지 않음)
-            wide = ways if h.corridor <= self.pp.corridor_m else self._ways(
+            wide = ways if h.corridor <= self.pp.corridor_m and check is line else self._ways(
                 now, line, 0.0, h.corridor, obstacle)
             if any(d.kind == PERSON for _, d in wide):
                 h.kind = PERSON
+                h.saw_person = h.saw_person or fresh
                 h.next_try = max(h.next_try, h.since + self.pp.wait_s)
         return ways
+
+    # 비전이 끊겨 라이다가 정한 때 근거를 남긴다. obstacle은 줄 위 표본 점마다 로컬 코스트맵 칸 하나의
+    # 비용이 inscribed(99) 이상인지 본다(노드 _obstacle): 폭 없이 점 아래 칸만, 답은 참 · 거짓뿐이다
+    def _log_lidar(self, h: Hold, now: float, line: Polyline, which: str, last: Point,
+                   obstacle: Obstacle, ways: list, held: bool) -> None:
+        result = "blocked" if ways else "clear"
+        said = h.lidar_said
+        if said is not None and said[1] == result and now - said[0] < LIDAR_LOG_S:
+            return
+        h.lidar_said = (now, result)
+        reach = min(self.pp.stop_m, line.length)
+        pts = line.sample(0.0, reach, self.p.block_sample_m)
+        near = [q for q in pts if math.dist(q, last) <= LIDAR_NEAR_M]
+        hit = sum(1 for q in near if obstacle([q]))
+        closest = min(math.dist(q, last) for q in pts)
+        self._log(f"PERSON_LIDAR result={result} line={which} reach={reach:.2f} width=cell "
+                  f"points={len(pts)} near={len(near)} near_blocked={hit} "
+                  f"near_r={LIDAR_NEAR_M:.2f} min_to_person={closest:.2f} "
+                  f"person=({last[0]:.2f},{last[1]:.2f})" + (" held=person" if held else ""))
 
     # clear_s마다 다시 갈 길에서 옆 거리가 leave_mps 빠르기 넘게 늘었으면 멀어지는 중으로 둔다(이 서기 동안 유지)
     def _note_leaving(self, h: Hold, now: float, off: float) -> None:
@@ -287,7 +337,8 @@ class PersonMoves:
         kind = PERSON if any(d.kind == PERSON for _, d in ways) else CART
         wait = self.pp.wait_s if kind == PERSON else self.pp.cart_settle_s
         self._hold = Hold(kind, now, (first.x, first.y), Polyline(line.rest(here_s)),
-                          seen_at=now, next_try=now + wait, stop_at=now, corridor=corridor)
+                          seen_at=now, next_try=now + wait, stop_at=now, corridor=corridor,
+                          saw_person=kind == PERSON and self._vision_fresh(now))
         self._stopped_since = None
         if isinstance(g, Move) and g.blocked_since is None:
             g.blocked_since = now  # 라이다 막힘과 같은 시간 한도(block_timeout_s)
@@ -323,11 +374,13 @@ class PersonMoves:
         if now - h.seen_at < self.pp.clear_s:
             return []
         # 비전은 살아 있는데 비전에 없고 라이다가 길 위에 무언가를 보면 판단 없음: 라이다 흐름으로
-        line = self._wait_line(h, pose)
+        line, which = self._resume_line(h, pose, self._wait_line(h, pose))
         if self._vision_fresh(now) and obstacle(
                 line.sample(0.0, self.pp.stop_m, self.p.block_sample_m)):
             return self._person_fallback(g, now, pose, "lidar_only")
         how = f"width={self.pp.corridor_m:.2f}" if self._vision_fresh(now) else "by=lidar"
+        if self.pp.resume_straight:
+            how += f" line={which}"
         self._log(f"PERSON_RESUME kind={h.kind} after={now - h.since:.1f}s {how}")
         return self._person_resume(g, now, pose)
 

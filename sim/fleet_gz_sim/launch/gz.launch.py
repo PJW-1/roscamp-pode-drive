@@ -86,7 +86,13 @@ ARGS = {
                                    "(대역은 저절로 켜짐)"),
     "fsm_person_watch": ("false", "true면 pode_fsm 파라미터 person_watch=true,"
                                   " person_vision_topic=vision/detections를 켠다"),
-    "fleet_record": ("false", "true면 관제 기록(fleet_manager --record)을"
+    "fsm_person_resume_straight": ("false", "true면 pode_fsm 파라미터 person_resume_straight=true:"
+                                            " 사람 앞에 서 있는 동안 다시 갈지를 선 자리 → 다리 목표"
+                                            " 곧은 줄에서 본다"),
+    "fsm_person_cut_lidar_resume": ("true", "false면 pode_fsm 파라미터 person_cut_lidar_resume=false:"
+                                            " 사람을 본 뒤 비전이 끊겨도 라이다로 다시 가지 않고"
+                                            " wait_s 뒤 우회를 묻는다"),
+    "fleet_record":("false", "true면 관제 기록(fleet_manager --record)을"
                               " result_dir/fleet_record.jsonl에 남긴다. tools/triage,"
                               " tools/avoid_regression.py, tools/replay.py가 읽는다"),
     "use_order_model": ("","true/false: 관제의 use_order_model 파라미터(order 모델이 있는"
@@ -420,6 +426,11 @@ def _start(context):
     detections = flag(value("vision_detections"), "vision_detections")
     fsm_params = (launch_parts.person_watch_params(site)
                   if flag(value("fsm_person_watch"), "fsm_person_watch") else None)
+    switches = launch_parts.person_switch_params(
+        flag(value("fsm_person_resume_straight"), "fsm_person_resume_straight"),
+        flag(value("fsm_person_cut_lidar_resume"), "fsm_person_cut_lidar_resume"))
+    if switches:
+        fsm_params = {**(fsm_params or {}), **switches}
     keep = flag(value("plan_keep"), "plan_keep")
     bt_xml = bt_xml_of(value("nav_bt_xml"))
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),

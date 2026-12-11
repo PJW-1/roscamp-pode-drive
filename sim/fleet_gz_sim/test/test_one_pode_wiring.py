@@ -362,6 +362,23 @@ def test_fsm_person_watch_sets_the_two_pode_fsm_parameters(one, monkeypatch):
         run(one, fsm_person_watch="yes")
 
 
+def test_person_resume_switches_reach_pode_fsm_only_when_changed(one, monkeypatch):
+    assert one.ARGS["fsm_person_resume_straight"][0] == "false"
+    assert one.ARGS["fsm_person_cut_lidar_resume"][0] == "true"
+    default, _ = pode_call(one, monkeypatch)
+    same, _ = pode_call(one, monkeypatch, fsm_person_resume_straight="false",
+                        fsm_person_cut_lidar_resume="true")
+    assert default["fsm_params"] is None and same == default
+    on, _ = pode_call(one, monkeypatch, fsm_person_watch="true",
+                      fsm_person_resume_straight="true", fsm_person_cut_lidar_resume="false")
+    assert on["fsm_params"]["person_resume_straight"] is True
+    assert on["fsm_params"]["person_cut_lidar_resume"] is False
+    assert on["fsm_params"]["person_watch"] is True
+    for name in ("fsm_person_resume_straight", "fsm_person_cut_lidar_resume"):
+        with pytest.raises(ValueError, match=name):
+            run(one, **{name: "yes"})
+
+
 def test_fsm_params_are_set_only_around_the_pode_fsm_include(monkeypatch):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     from fleet_gz_sim import launch_parts

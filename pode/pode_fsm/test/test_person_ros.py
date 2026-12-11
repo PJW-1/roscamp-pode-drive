@@ -216,3 +216,15 @@ def test_the_leaving_deferral_is_declared_as_parameters():
     assert node.declared["person_leave_mps"] == 0.05
     assert (params.leave_defer_s, params.leave_mps) == (1.5, 0.08)
     assert not params.enabled  # 사람 모형은 그대로 기본 꺼짐
+
+
+def test_the_resume_line_and_cut_lidar_switches_are_declared_as_parameters():
+    from pode_fsm.person_ros import declare_person_params
+    node = ParamNode()
+    params, _ = declare_person_params(node)
+    assert node.declared["person_resume_straight"] is False
+    assert node.declared["person_cut_lidar_resume"] is True
+    assert (params.resume_straight, params.cut_lidar_resume) == (False, True)
+    params, _ = declare_person_params(ParamNode({"person_resume_straight": True,
+                                                 "person_cut_lidar_resume": False}))
+    assert (params.resume_straight, params.cut_lidar_resume) == (True, False)

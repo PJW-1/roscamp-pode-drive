@@ -57,10 +57,11 @@ TRIAL0_POSE = (0.452, 0.403, 0.016)
 TRIAL1_POSE = (0.451, 0.422, 0.255)
 
 
-def replay(plans, pose, end_s=9.0, dt=0.05):
+def replay(plans, pose, end_s=9.0, dt=0.05, straight=False):
     """(로그 [(선 뒤 초, 줄)], 우회 물음 시각 또는 None, 가던 길을 이어 간 시각 또는 None)."""
     fsm = PodeFsm(FsmParams(local_yield=False, heartbeat_timeout_s=0.0),
-                  person=PersonParams(enabled=True, zones=parse_zones("HALL:0,0,1.98,0.775")))
+                  person=PersonParams(enabled=True, zones=parse_zones("HALL:0,0,1.98,0.775"),
+                                      resume_straight=straight))
     fsm.tick(T0 - 0.05, pose, (0.12, 0.0), lambda _p: False)
     [send] = [c for c in fsm.move("g", T0 - 0.05, "T", GOAL, [START, GOAL[:2]], pose,
                                   mode=MODE_NAV_GOAL) if isinstance(c, SendNavGoal)]
@@ -150,3 +151,16 @@ def test_replayed_12_10_trial1_asks_the_detour_only_after_the_leaving_cap():
     defers = [t for t, line in logs if line.startswith("PERSON_DEFER ")]
     assert defers == [pytest.approx(stops[-1] + 3.0)]  # wait_s 끝에 멀어지는 사람이라 미룸
     assert plan_at == pytest.approx(defers[0] + 2.0)  # leave_defer_s 2.0 뒤에야 묻는다
+
+
+# 사용자 12-11 22:00 결정(person_resume_straight): 서 있는 동안은 선 자리 → 다리 목표 곧은 줄에서 본다
+# 판 1도 우회 없이 간다. 다만 사람이 비킨 뒤 다시 간 직후 아직 북쪽으로 도는 기록 Nav2 길(넓힌 폭 0.27)에
+# 사람이 들어 세 번 다시 섰다가 간다(재연 가정: Nav2 길은 1 s 늦은 사람이 0.25 m 넘게 비켜야 곧아짐)
+@pytest.mark.parametrize("plans,pose", [(TRIAL0_PLANS, TRIAL0_POSE), (TRIAL1_PLANS, TRIAL1_POSE)],
+                         ids=["trial0", "trial1"])
+def test_replayed_12_10_p_leave_goes_on_without_a_detour_question_with_resume_straight(plans, pose):
+    logs, plan_at, went_on = replay(plans, pose, straight=True)
+    print("\n" + "\n".join(f"{t:5.2f} {line}" for t, line in logs))
+    print(f"PERSON_PLAN at {plan_at}, went on at {went_on}")
+    assert plan_at is None, f"PERSON_PLAN {plan_at} s after the first stop"
+    assert went_on is not None, "never went on"

@@ -291,6 +291,16 @@ def person_watch_params(site) -> dict:
     return {**PERSON_WATCH_PARAMS, "person_detour_zones": zones}
 
 
+def person_switch_params(resume_straight: bool, cut_lidar_resume: bool) -> dict:
+    """사람 모형 판단 스위치 가운데 pode_fsm 기본과 다른 것만 낸다(기본이면 빈 사전: 아무것도 안 바꿈)."""
+    out = {}
+    if resume_straight:
+        out["person_resume_straight"] = True
+    if not cut_lidar_resume:
+        out["person_cut_lidar_resume"] = False
+    return out
+
+
 def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: str = "",
           heartbeat_timeout_s="1.5", nav_log_level="warn", fsm=True, rviz=False,
           dock_aside=False, nav_composition=False, through_controller_id=THROUGH_CONTROLLER,

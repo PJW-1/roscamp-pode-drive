@@ -883,3 +883,137 @@ def test_vision_coming_back_beside_a_lidar_stop_is_not_taken_for_leaving():
     assert of(run(fsm, 1.5, 3.95, person(0.45, 2.00)), PlanPath) == []
     assert len(of(run(fsm, 4.0, 4.0, person(0.45, 2.00)), PlanPath)) == 1
     assert not logged(fsm, "PERSON_DEFER")
+
+
+# ---- 사용자 12-11 22:00 결정: 서 있는 동안 다시 갈지는 선 때 자리 → 선 때 목표 곧은 줄에서 ----
+BESIDE = (0.35, 1.95)  # CURVE(Nav2 길)에서 0.15 m: 넓힌 폭 0.27 안 · corridor_m 0.12 밖, 곧은 줄 위
+
+
+def curve_stop(fsm, at=BESIDE):
+    """nav_goal 다리에서 CURVE Nav2 길을 달리다 at의 사람 앞에서 선 상태(시각 1.0, 취소 답 1.05)."""
+    [goal] = of(go(fsm, mode=MODE_NAV_GOAL), SendNavGoal)
+    fsm.nav_plan(0.9, CURVE)
+    fsm.see(1.0, person(*at))
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, clear)) == ["CancelNavGoal"]
+    [stop] = fsm.take_person_logs()
+    assert stop.endswith(" width=0.27"), stop
+    assert fsm.nav_goal_result(goal.seq, "canceled", 1.05, POSE) == []
+
+
+def fields(line):
+    return dict(w.split("=", 1) for w in line.split()[1:] if "=" in w)
+
+
+def test_the_new_person_switches_default_to_todays_behaviour():
+    p = PersonParams()
+    assert p.resume_straight is False and p.cut_lidar_resume is True
+
+
+def test_resume_straight_keeps_standing_for_a_person_beside_a_bent_nav2_path():
+    fsm = make(wait_s=3.0, resume_straight=True)
+    curve_stop(fsm)
+    cmds, logs = walk(fsm, 1.1, 3.95, lambda t: BESIDE)
+    assert not of(cmds, SendNavGoal) and not of(cmds, PlanPath), logs
+    assert not any(line.startswith("PERSON_RESUME") for _, line in logs)
+    cmds, _ = walk(fsm, 4.0, 4.0, lambda t: BESIDE)
+    assert len(of(cmds, PlanPath)) == 1  # wait_s 뒤 우회를 묻는다(다시 가다 서지 않음)
+
+
+def test_resume_straight_goes_on_once_the_person_is_off_the_straight_line_and_names_it():
+    fsm = make(resume_straight=True)
+    curve_stop(fsm)
+    aside = (0.50, 1.95)  # 곧은 줄(x 0.35)에서 0.15 m, CURVE에서도 0.15 m
+    cmds, logs = walk(fsm, 1.1, 1.5, lambda t: aside)
+    assert len(of(cmds, SendNavGoal)) == 1
+    assert logs == [(1.5, "PERSON_RESUME kind=person after=0.5s width=0.12 line=straight")]
+
+
+def test_resume_straight_does_not_change_a_fixed_route_leg():
+    on, off = make(resume_straight=True), make()
+    for fsm in (on, off):
+        stopped_for(fsm)
+    a, b = run(on, 1.05, 4.0, person()), run(off, 1.05, 4.0, person())
+    assert kinds(a) == kinds(b) and len(of(a, PlanPath)) == 1
+
+
+def test_without_resume_straight_a_lidar_check_on_the_bent_path_misses_the_person():
+    # 12-11 20:08 v_cut 모양: 비전이 끊긴 뒤 라이다는 사람을 비켜 그린 Nav2 길만 보아 트였다고 한다
+    fsm = make(wait_s=3.0)
+    curve_stop(fsm)
+    walk(fsm, 1.1, 1.3, lambda t: BESIDE)
+    fsm.see(1.35, [], lost=True)
+    body = lidar_at(*BESIDE, r=0.12)
+    cmds = run(fsm, 1.4, 2.5, ..., obstacle=body)
+    assert len(of(cmds, SendNavGoal)) == 1
+    logs = fsm.take_person_logs()
+    assert any(line.startswith("PERSON_RESUME") and line.endswith(" by=lidar") for line in logs)
+    lidar = [fields(line) for line in logs if line.startswith("PERSON_LIDAR ")]
+    assert lidar and lidar[0]["result"] == "clear" and lidar[0]["line"] == "path"
+    assert float(lidar[0]["min_to_person"]) == pytest.approx(0.15, abs=0.01)
+    assert lidar[0]["near_r"] == "0.15" and lidar[0]["near_blocked"] == "0"
+
+
+def test_resume_straight_keeps_standing_when_lidar_sees_the_person_on_the_straight_line():
+    fsm = make(wait_s=3.0, resume_straight=True)
+    curve_stop(fsm)
+    walk(fsm, 1.1, 1.3, lambda t: BESIDE)
+    fsm.see(1.35, [], lost=True)
+    body = lidar_at(*BESIDE, r=0.12)
+    cmds = run(fsm, 1.4, 3.95, ..., obstacle=body)
+    assert not of(cmds, SendNavGoal) and not of(cmds, PlanPath)
+    logs = fsm.take_person_logs()
+    assert not any(line.startswith("PERSON_RESUME") for line in logs)
+    lidar = [fields(line) for line in logs if line.startswith("PERSON_LIDAR ")]
+    assert lidar[0]["result"] == "blocked" and lidar[0]["line"] == "straight"
+    assert int(lidar[0]["near"]) > 0 and int(lidar[0]["near_blocked"]) > 0
+    assert lidar[0]["reach"] == "0.65" and lidar[0]["width"] == "cell"
+    assert len(of(run(fsm, 4.0, 4.0, ..., obstacle=body), PlanPath)) == 1
+
+
+def test_the_lidar_evidence_line_is_written_at_most_every_half_second():
+    fsm = make(wait_s=10.0)
+    stopped_for(fsm)
+    fsm.see(1.05, [], lost=True)
+    t, times = 1.1, []
+    while t <= 3.0 + 1e-9:
+        fsm.tick(t, POSE, STILL, lidar_at())
+        times += [t for line in fsm.take_person_logs() if line.startswith("PERSON_LIDAR ")]
+        t = round(t + 0.05, 6)
+    assert len(times) >= 3
+    assert all(b - a >= 0.5 - 1e-9 for a, b in zip(times, times[1:], strict=False))
+
+
+def test_cut_lidar_resume_false_keeps_standing_for_a_person_after_a_vision_cut():
+    fsm = make(wait_s=3.0, cut_lidar_resume=False)
+    stopped_for(fsm)
+    run(fsm, 1.05, 1.3, person())
+    fsm.see(1.35, [], lost=True)
+    cmds = run(fsm, 1.4, 3.95, ..., obstacle=clear)
+    assert not of(cmds, SendPath) and not of(cmds, PlanPath)
+    logs = fsm.take_person_logs()
+    assert not any(line.startswith("PERSON_RESUME") for line in logs)
+    lidar = [line for line in logs if line.startswith("PERSON_LIDAR ")]
+    assert lidar and all(fields(line)["result"] == "clear" and line.endswith(" held=person")
+                         for line in lidar)
+    assert len(of(run(fsm, 4.0, 4.0, ..., obstacle=clear), PlanPath)) == 1
+
+
+def test_by_default_a_vision_cut_while_standing_still_resumes_on_a_clear_lidar():
+    fsm = make(wait_s=3.0)
+    stopped_for(fsm)
+    run(fsm, 1.05, 1.3, person())
+    fsm.see(1.35, [], lost=True)
+    cmds = run(fsm, 1.4, 2.0, ..., obstacle=clear)
+    assert len(of(cmds, SendPath)) == 1
+    assert any(line.startswith("PERSON_RESUME") and line.endswith(" by=lidar")
+               for line in fsm.take_person_logs())
+
+
+def test_cut_lidar_resume_false_still_resumes_a_stop_vision_never_saw():
+    fsm = make(wait_s=3.0, cut_lidar_resume=False)
+    seq = old_seq(go(fsm))
+    assert kinds(fsm.tick(1.0, POSE, DRIVING, lidar_at())) == ["CancelNav"]
+    assert cancelled(fsm, seq, 1.01) == []
+    run(fsm, 1.05, 1.3, ..., obstacle=lidar_at())
+    cmds = run(fsm, 1.35, 2.0, ..., obstacle=clear)
+    assert len(of(cmds, SendPath)) == 1

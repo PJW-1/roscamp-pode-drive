@@ -53,6 +53,11 @@ class PersonParams:
     plan_fresh_s: float = 2.0  # nav_goal 다리: 이보다 오래된 Nav2 길은 쓰지 않는다
     zones: tuple[Zone, ...] = ()  # 비면 우회하지 않는다
     no_detour_prefixes: tuple[str, ...] = ("clean_line_",)
+    # 서 있는 동안 "다시 가도 되나"를 Nav2 길 대신 선 때 자리 → 선 때 다리 목표 곧은 줄에서 본다
+    # (nav_goal 다리만, 비전 · 라이다 모두. 서는 판단은 그대로 Nav2 길, 사용자 12-11 22:00 결정)
+    resume_straight: bool = False
+    # 거짓이면 사람을 본 뒤 비전이 끊긴 동안 라이다로 다시 가지 않고 사람처럼 기다려 우회를 묻는다
+    cut_lidar_resume: bool = True
 
 
 # ---- 비전 감지 한 개(map 틀) ----
