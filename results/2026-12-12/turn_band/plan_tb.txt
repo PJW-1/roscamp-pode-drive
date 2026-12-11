@@ -1,0 +1,3 @@
+# 감속 회전 구간 판(docs/turn_band_shim_2026-12-12.md 5절): 칸 하나, A3g와 TB를 번갈아(ABBA) 각 5판.
+# 줄: 칸 장면파일 장면 "controller들" 판수 덮어쓰기파일
+TB_drop results/2026-12-12/turn_band/scenes/tb_drop.yaml tb_drop "FollowPathMPPI_G_settle_A3_e_f_g FollowPathMPPI_G_settle_A3_e_f_g_tb" 5 sim/fleet_gz_sim/nav_overrides/mppi_turnband.yaml

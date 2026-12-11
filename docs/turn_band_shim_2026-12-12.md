@@ -69,7 +69,7 @@ RotationShim(75°로 올림) → TurnBandShim(새) → TimingShim → DelayCompS
 | `summary_level` | info | 끝 요약 줄 수준(TimingShim · DelayCompShim과 같은 이름) |
 
 - 수치 파라미터는 켰을 때만 선언 · 읽는다(DelayCompShim처럼: 꺼짐이면 타입이 틀린 덮어쓰기로 실패하지 않는다).
-- 켜려면 블록 하나에서 세 가지를 같이 바꾼다: RotationShim `primary_controller: pode_turn_band::TurnBandShim`, `turn_band_inner_controller: pode_timing_shim::TimingShim`, `turn_band_enabled: true`, 그리고 RotationShim `angular_dist_threshold: 1.309`(75°). 시뮬 덮어쓰기 `sim/fleet_gz_sim/nav_overrides/mppi_turnband.yaml`의 `FollowPathMPPI_G_settle_A3_e_f_g_tb`(A3g 블록에 이 네 줄만 다름, 시험이 확인).
+- 켜려면 블록 하나에서 네 가지를 같이 바꾼다: RotationShim `primary_controller: pode_turn_band::TurnBandShim`, `turn_band_inner_controller: pode_timing_shim::TimingShim`, `turn_band_enabled: true`, 그리고 RotationShim `angular_dist_threshold: 1.309`(75°). 시뮬 덮어쓰기 `sim/fleet_gz_sim/nav_overrides/mppi_turnband.yaml`의 `FollowPathMPPI_G_settle_A3_e_f_g_tb`(A3g 블록에 이 네 줄만 다름, 시험이 확인).
 - 켜면 `turn_band_max_deg`는 RotationShim `angular_dist_threshold`와 같아야 한다(다르면 configure에서 실패). 꺼짐이면 보지 않는다.
 - 끝(deactivate) 요약 줄: `turn_band <이름>: calls=… band_cycles=… slowed_cycles=… rotate_cycles=… blocked_cycles=… goal_skip_cycles=…`.
 
