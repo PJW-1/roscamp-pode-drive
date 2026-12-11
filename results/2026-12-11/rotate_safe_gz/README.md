@@ -78,6 +78,9 @@
    - 시험을 먼저 썼고, 고치기 전에 실패하는 것을 보았다: 관제 `test_zone_clean_swept_skip.py` · `test_params_validate.py`, 로봇 `test_rotate_guard_swept.py` 4개.
    - 구현 뒤 자체 점검에서 찾은 결함: 관제 노드가 ERROR가 아닌 보고의 detail을 버려(`adapters.robot_error_detail`) 실제 노드에서는 건너뛰기가 켜질 수 없었다.
      노드 배선 시험 · 어댑터 시험을 먼저 써서 2개 실패를 본 뒤 `adapters.robot_report_detail`로 고쳤다(BLOCKED 등은 `ROTATE_SWEPT`로 시작하는 글만 넘김).
+   - Codex 검토(12-12 03:41)에서 나온 결함 셋을 시험부터 써서 고쳤다: 로봇 쓸기 사유 글이 살아 있는 명령 유실 사유 글을 덮어씀,
+     막힘이 풀린 뒤에도 쓸기 사유 글이 3 s 남아 다른 까닭의 다음 막힘이 쓸기 검사 멈춤으로 셈될 수 있음, goal 실패 · 거절이 끼어도
+     이어진 수가 남음. 노드가 발행 때 BLOCKED가 아니면 쓸기 사유 글을 지우는 한 줄(`swept_while_blocked`)은 순수 함수 시험만 있고 ROS 노드 시험은 없다.
    - 경계 시험 `test_fms_boundary.py`의 교통 쪽 허용 어휘(`TRAFFIC_VOCABULARY`)에 `ROTATE_SWEPT`를 더했다. 청소 코드가 사유 글을 `common/commands.py`에서
      가져오기 때문이다. 허용 목록을 넓힌 것이고 주문 쪽 이름은 여전히 막힌다.
    - 시험(WSL, 12-12): 관제 fleet_core 2405 passed · 5 xfailed(경계 시험 1개 실패를 고친 뒤 그 파일 포함 4파일 534 passed), fleet_manager 414 passed,

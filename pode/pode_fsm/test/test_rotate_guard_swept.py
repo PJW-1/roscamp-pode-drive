@@ -7,7 +7,7 @@ from pode_fsm.commands import CancelNav
 from pode_fsm.core import BLOCKED, FsmParams, PodeFsm
 from pode_fsm.costmap import LETHAL, CostmapQuery, Grid, lethal_in, obstacle_on
 from pode_fsm.params import FOOTPRINT
-from pode_fsm.rotate_guard import guard_detail, with_guard_detail
+from pode_fsm.rotate_guard import guard_detail, swept_while_blocked, with_guard_detail
 from pode_fsm.sweep import Reach, query, rect_cell_gap, rect_slack, rect_yaws, turn_span
 from test_rotate_guard import BOXQ5, CART, SHELF, STILL, SW, grid_of, logs, paths, real
 
@@ -461,3 +461,25 @@ def test_memory_is_per_leg():
     fsm.move("g2", 0.1, "E-2", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
     g = fsm._active
     assert g.target_id == "E-2" and g.fix_seen == [] and g.fix_tries == [] and not g.fix_looped
+
+
+SWEPT_LINE = "ROTATE_GUARD kind=no_spot site=R4 leg=clean_start why=swept at=(1.229,0.268)"
+
+
+def test_a_swept_no_spot_does_not_hide_a_live_lost_or_recovered_detail():
+    for live in (("NAV_CMD_LOST follow seq=4", 13.0), ("START_POSE_RECOVERED dx=0.05", 13.0)):
+        assert with_guard_detail(live, SWEPT_LINE, 11.0, 3.0) == live
+    # 끝난 사유 글과 앞선 쓸기 사유는 새 쓸기 사유로 바뀐다
+    assert with_guard_detail(("NAV_CMD_LOST follow seq=4", 10.0), SWEPT_LINE, 11.0, 3.0) == \
+        ("ROTATE_SWEPT leg=clean_start", 14.0)
+    assert with_guard_detail(("ROTATE_SWEPT leg=clean_start", 12.0), SWEPT_LINE, 11.0, 3.0) == \
+        ("ROTATE_SWEPT leg=clean_start", 14.0)
+
+
+def test_a_swept_detail_ends_when_the_robot_is_no_longer_blocked():
+    swept = ("ROTATE_SWEPT leg=clean_start", 13.0)
+    assert swept_while_blocked(swept, blocked=True) == swept
+    assert swept_while_blocked(swept, blocked=False) == ("", -math.inf)
+    lost = ("NAV_CMD_LOST follow seq=4", 13.0)
+    assert swept_while_blocked(lost, blocked=False) == lost
+    assert swept_while_blocked(("", -math.inf), blocked=False) == ("", -math.inf)

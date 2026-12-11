@@ -66,7 +66,7 @@ from pode_fsm.params_ros import declare_fsm_params
 from pode_fsm.sweep import Reach
 from pode_fsm.sweep import query as sweep_query
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
-from pode_fsm.rotate_guard import with_guard_detail
+from pode_fsm.rotate_guard import swept_while_blocked, with_guard_detail
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
 
@@ -772,6 +772,7 @@ class PodeFsmNode(Node):
                              local_yield=step, boot_id=admin.boot_id, lock=admin.lock,
                              mode=admin.mode, forced=list(admin.forced),
                              last_request_id=admin.last_request_id)
+            self._detail = swept_while_blocked(self._detail, state == RobotState.STATE_BLOCKED)
             text, until = self._detail
             if time.monotonic() < until:
                 msg.detail = text

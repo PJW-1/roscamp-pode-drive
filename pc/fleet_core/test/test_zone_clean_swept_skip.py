@@ -147,3 +147,27 @@ def test_the_count_follows_the_setting(after):
         assert w.job.leg.kind == BACK_NAV
     _block_until_resent(w, SWEPT)
     assert w.job.leg.kind == BACK and len(_skips(w)) == 1
+
+
+@pytest.mark.parametrize("how", ["failed", "rejected"])
+def test_a_failed_or_rejected_goal_between_swept_blocks_starts_the_count_again(how):
+    w = _world(3)
+    _to_back_nav(w)
+    for _ in range(2):
+        _block_until_resent(w, SWEPT)
+    goal, n = w.job.goal_id, len(w.moves())
+    if how == "failed":
+        w.finish(goal, success=False, reason="aborted")
+    else:
+        w.t.on_goal_rejected(CLEANER_NAME, goal)
+        w.out += w.t.take_output()
+    for _ in range(round((w.params.move_retry_wait_s + 2.0) / 0.1)):
+        w.step()
+        if len(w.moves()) > n:
+            break
+    assert len(w.moves()) > n and w.job.leg.kind == BACK_NAV
+    _block_until_resent(w, SWEPT)
+    assert w.job.leg.kind == BACK_NAV and not _skips(w)  # 실패가 끼었으니 1번째부터 다시
+    for _ in range(2):
+        _block_until_resent(w, SWEPT)
+    assert w.job.leg.kind == BACK and len(_skips(w)) == 1

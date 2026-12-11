@@ -1990,6 +1990,8 @@ class Cleaning:
 
     def _clean_end(self, m, job, success: bool, reason: str) -> None:
         leg = job.leg
+        if not success:
+            job.swept_key, job.swept_n = None, 0  # 실패가 끼면 이어진 쓸기 검사 멈춤은 끊긴다
         if not success and leg is not None and leg.target == TUCK:
             self._tuck_drop(job)
         self._clear_goal(m)
@@ -2114,6 +2116,7 @@ class Cleaning:
             return
         self._clear_goal(m)
         job.goal_id = None
+        job.swept_key, job.swept_n = None, 0  # 거절이 끼면 이어진 쓸기 검사 멈춤은 끊긴다
         self._clean_release(m, job, ended=True)
         self._goal_failed(m, reason)
 

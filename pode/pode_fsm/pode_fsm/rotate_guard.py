@@ -40,11 +40,21 @@ def guard_detail(text: str) -> str | None:
 
 
 def with_guard_detail(detail: tuple[str, float], text: str, now: float, hold_s: float) -> tuple[str, float]:
-    """노드의 (detail 글, 끝 시각)에 이 로그 줄을 반영한다. 다른 사유 글(명령 유실 등)은 지우지 않는다."""
+    """노드의 (detail 글, 끝 시각)에 이 로그 줄을 반영한다. 아직 살아 있는 다른 사유 글(명령 유실,
+    시작 자세 복구 등)은 덮어쓰지도 지우지도 않는다: 그 사이의 쓸기 검사 멈춤은 관제가 세지 않는다."""
     d = guard_detail(text)
+    other_live = bool(detail[0]) and not detail[0].startswith(SWEPT_DETAIL) and now < detail[1]
     if d:
-        return d, now + hold_s
+        return detail if other_live else (d, now + hold_s)
     if d == "" and detail[0].startswith(SWEPT_DETAIL):
+        return "", -math.inf
+    return detail
+
+
+def swept_while_blocked(detail: tuple[str, float], blocked: bool) -> tuple[str, float]:
+    """쓸기 검사 사유 글은 그 막힘 동안만 싣는다: BLOCKED가 아니면 지운다(다른 사유 글은 그대로).
+    풀린 뒤 hold_s 안에 다른 까닭으로 다시 서도 관제가 쓸기 검사 멈춤으로 세지 않게."""
+    if not blocked and detail[0].startswith(SWEPT_DETAIL):
         return "", -math.inf
     return detail
 
