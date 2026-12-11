@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# 팀 dev G4(0.6절) 한 번에: 칸 안에서 WSL 사본을 판 브랜치 끝으로 맞추고, 빌드하고, costmap 1단계 시험을 돈 뒤 G4 큐를 돈다.
+# 사용(WSL): flock -n <칸 잠금> env HEAVY_LOCK=<칸 잠금> HEAVY_LOCK_HELD=1 REQUIRE="<기준 커밋> ..." bash g4_start.sh
+# 판 브랜치는 개인 저장소의 로컬 브랜치라 사본은 /mnt/c/.../pode-drive/.git(사본의 origin)에서 받는다. worktree 경로(wt/g4-1211)에서
+# 받으면 .git 파일의 Windows 경로 때문에 실패하고 사본이 옛 커밋에 남는다(12-11 19:13 빌드 · 1단계 시험이 그래서 옛 main에서 돎).
+# 큐 · 판정 도구는 받은 판 트리 안의 사본(results/2026-12-11/team_dev_sync/g4)을 쓴다.
+# 끝 코드: g4_queue.sh의 끝 코드(0 · 3 · 4 · 1), 빌드 실패 11, 사본 맞추기 실패 12, 1단계 시험 실패 13
+# ROS setup이 빈 변수를 읽으므로 set -u를 쓰지 않는다
+B=$HOME/gg_build/s1211/g4; SRC=$B/src; R=${R:-$HOME/gz_runs/s1211g4}
+mkdir -p "$R"; LOG=$R/g4_start.log
+say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+[ "${HEAVY_LOCK_HELD:-}" = 1 ] || { say "run inside flock on a slot (HEAVY_LOCK_HELD=1)"; exit 1; }
+[ -n "${REQUIRE:-}" ] || { say "set REQUIRE to the commit that holds the 0.6 criteria and these tools"; exit 1; }
+cd "$SRC" && git fetch -q origin && git checkout -q -f origin/test/team-sync-g4-2026-12-11 || { say "cannot check out the G4 branch"; exit 12; }
+for c in $REQUIRE 044f5cace; do
+  git merge-base --is-ancestor "$c" HEAD || { say "checked-out tree does not contain $c: stop"; exit 12; }
+done
+Q=$SRC/results/2026-12-11/team_dev_sync/g4
+[ -f "$Q/g4_queue.sh" ] || { say "no $Q/g4_queue.sh in the run tree: stop"; exit 12; }
+say "src head $(git rev-parse HEAD) ($(git log --oneline -1 | cut -c1-80))"
+# shellcheck disable=SC1091
+source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh
+nice -n 10 colcon build --symlink-install > "$B/build.log" 2>&1; rc=$?
+say "build rc=$rc $(grep -E '^Summary' "$B/build.log")"
+[ "$rc" = 0 ] || exit 11
+# shellcheck disable=SC1091
+source install/setup.bash
+export ROS_DOMAIN_ID=86 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST PYTHONDONTWRITEBYTECODE=1
+fail=0
+t() {  # $1 폴더, 나머지 pytest 인자. 잠금이 필요한 묶음은 flock을 앞에 둔다
+  local c=$1; shift
+  out=$(cd "$SRC/$c" && "$@" 2>&1 | tail -1)
+  say "stage1 $c: $out"
+  case $out in *failed*|*error*) fail=1 ;; *passed*) ;; *) fail=1 ;; esac
+}
+t pode/pode_nav_config nice -n 10 python3 -m pytest -q -p no:cacheprovider test
+t pc/fleet_core nice -n 10 python3 -m pytest -q -p no:cacheprovider test/test_tuck.py
+t pode/pode_peer_obstacles nice -n 10 python3 -m pytest -q -p no:cacheprovider test
+t sim/fleet_gz_sim flock "$HOME/.s1211_pinned.lock" nice -n 10 python3 -m pytest -q -p no:cacheprovider test
+t tools flock "$HOME/.s1211_pinned.lock" nice -n 10 python3 -m pytest -q -p no:cacheprovider test/test_real_pode.py
+[ "$fail" = 0 ] || { say "stage1 tests failed: stop before Gazebo (look at the failures first)"; exit 13; }
+BUILD_DIR=$SRC/install R=$R REQUIRE="$REQUIRE" bash "$Q/g4_queue.sh"; rc=$?
+say "g4_queue rc=$rc"
+exit $rc

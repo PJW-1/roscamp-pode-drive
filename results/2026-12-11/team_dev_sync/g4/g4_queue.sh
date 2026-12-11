@@ -7,7 +7,7 @@
 # 끝 코드: 0 G4 지킴, 4 못 지킴(같은 까닭 두 번으로 멈춘 경우 포함), 3 판정 불가, 1 설정 문제로 시작 못 함
 # ROS setup이 빈 변수를 읽으므로 set -u를 쓰지 않는다
 D=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
-: "${BUILD_DIR:?}" "${R:?}"
+: "${BUILD_DIR:?}" "${R:?}" "${REQUIRE:?set REQUIRE to the 0.6 criteria commit}"
 SRC=$(cd "$BUILD_DIR/.." && pwd)
 NGC=${NGC:-$SRC/results/2026-12-11/narrow_gap_costmap/scripts}
 # shellcheck disable=SC1091
