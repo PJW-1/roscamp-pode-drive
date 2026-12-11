@@ -405,8 +405,10 @@ def status_of(world, robot):
 
 def test_the_first_pose_is_kept_when_the_pode_moves_off_before_the_list(graph):
     placed_all(graph)  # pode2의 첫 위치는 대기 자리 P-2
-    graph.pode.pose["pode2"] = graph.site.node_pose("W")  # 목록이 오기 전에 작업대로 옮겨짐
-    time.sleep(0.5)
+    w = graph.site.node_pose("W")
+    graph.pode.pose["pode2"] = w  # 목록이 오기 전에 작업대로 옮겨짐
+    # 노드가 W 보고를 실제로 받은 뒤에 목록을 준다(그래야 마지막 위치로 덮는 잘못을 잡는다)
+    assert wait_for(lambda: graph.fms._pode_states["pode2"].pose.x == pytest.approx(w[0]), 5.0)
     graph.bridge.board([])
     assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
     assert graph.checks == []  # 마지막 위치(W)가 아니라 첫 위치(P-2)로 판정한다
@@ -420,6 +422,18 @@ def test_an_empty_list_still_checks_a_pode_off_its_spot(graph):
     assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
     assert graph.recovered == [(frozenset(), ())]
     assert graph.checks == [("pode2", True)]
+
+
+# 노드가 판정에 쓰는 허용 거리(arrival_tolerance_m 0.15 m)를 본다. 두 자리 모두 가장 가까운 노드는 P-2
+@pytest.mark.parametrize("graph, checked", [
+    ({"at": {"pode2": ("P-2", 0.10, 0.0)}}, []),                   # 0.10 m: 안 (허용 거리를 너무 작게 쓰면 실패)
+    ({"at": {"pode2": ("P-2", 0.0, -0.20)}}, [("pode2", True)]),   # 0.20 m: 밖 (너무 크게 쓰면 실패)
+], indirect=["graph"])
+def test_the_node_judges_the_rest_spot_with_the_arrival_tolerance(graph, checked):
+    placed_all(graph)
+    graph.bridge.board([])
+    assert wait_for(lambda: not recovering(graph)), graph.bridge.list_asked
+    assert graph.checks == checked
 
 
 @pytest.mark.parametrize("graph", [{"at": {"pode2": ("E-2", 0.0, 0.0)}}], indirect=True)
@@ -445,7 +459,7 @@ def test_reinstate_service_frees_a_basket_check_pode(graph):
     assert wait_for(lambda: status_of(graph, "pode2") == ("NONE", ""), 5.0), (
         status_of(graph, "pode2"))
     again = reinstate("R-2")  # 이미 풀린 Pode: 확인 대기 길 · 격리 길 어느 쪽도 아니라 거절
-    assert again.accepted is False
+    assert (again.accepted, again.reason) == (False, "NOT_READY"), again
 
 
 # ---- Hello 답 전 대기 로그 (Ruling F9) ----
