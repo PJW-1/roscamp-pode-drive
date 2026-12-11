@@ -1,0 +1,70 @@
+[fleet_manager_node-20] [INFO] [1796988178.906508446] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1796988182.018000193] [sim_stand_in]: pode1: dock WORK ok (-6.3, -5.8) cm
+[fleet_manager_node-20] [INFO] [1796988197.702271286] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1796988200.838600122] [sim_stand_in]: pode2: dock WORK ok (-6.9, -5.8) cm
+[fleet_manager_node-20] [INFO] [1796988208.519868324] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1796988211.586645282] [sim_stand_in]: pode1: dock OUTBOUND ok (5.9, -5.8) cm
+[fleet_check-25] [INFO] [1796988216.494330416] [fleet_check]: min distance 0.26 m ['pode1', 'pode2'], stops 3 (0 while MOVING), outside held zones 0/4617 (no zone held 0), sim 58.46 s, rtf 0.979
+[fleet_manager_node-20] [INFO] [1796988219.503706747] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1796988222.536875894] [sim_stand_in]: pode3: dock WORK ok (-6.7, -6.8) cm
+[fleet_manager_node-20] [INFO] [1796988231.670622949] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1796988234.719949020] [sim_stand_in]: pode2: dock OUTBOUND ok (9.1, -7.5) cm
+[fleet_manager_node-20] [INFO] [1796988247.793284782] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1796988250.806389854] [sim_stand_in]: pode1: dock WORK ok (-5.3, -7.3) cm
+[fleet_manager_node-20] [INFO] [1796988256.717593418] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1796988259.765792694] [sim_stand_in]: pode3: dock OUTBOUND ok (6.4, -5.9) cm
+[fleet_manager_node-20] [INFO] [1796988271.238416963] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1796988274.281157695] [sim_stand_in]: pode2: dock WORK ok (-7.1, -6.1) cm
+[fleet_manager_node-20] [INFO] [1796988281.933270426] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1796988284.972406688] [sim_stand_in]: pode1: dock OUTBOUND ok (6.3, -6.2) cm
+[fleet_check-25] [INFO] [1796988286.487655519] [fleet_check]: min distance 0.26 m ['pode1', 'pode2'], stops 12 (3 while MOVING), outside held zones 0/10419 (no zone held 0), sim 128.09 s, rtf 0.988
+[fleet_manager_node-20] [INFO] [1796988296.441583862] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1796988299.489438866] [sim_stand_in]: pode3: dock WORK ok (-6.3, -6.2) cm
+[fleet_manager_node-20] [INFO] [1796988304.786539944] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1796988307.834658006] [sim_stand_in]: pode2: dock OUTBOUND ok (8.4, -8.5) cm
+[fleet_manager_node-20] [INFO] [1796988321.290464090] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1796988324.339690414] [sim_stand_in]: pode1: dock WORK ok (-6.1, -6.0) cm
+[fleet_manager_node-20] [INFO] [1796988330.316338483] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1796988333.350235368] [sim_stand_in]: pode3: dock OUTBOUND ok (7.3, -6.0) cm
+[fleet_manager_node-20] [INFO] [1796988345.244799276] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1796988348.278255425] [sim_stand_in]: pode2: dock WORK ok (-5.7, -6.4) cm
+[fleet_manager_node-20] [INFO] [1796988353.573138406] [fleet_manager]: DOCK_FRONT faces the marker at E-1, docks into P-1
+[sim_stand_in-18] [WARN] [1796988353.599684006] [sim_stand_in]: pode3: dock 'P-1' is not a station
+[fleet_manager_node-20] [WARN] [1796988353.781726707] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 1
+[fleet_manager_node-20] [INFO] [1796988354.689551112] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1796988355.782495118] [fleet_manager]: DOCK_FRONT faces the marker at E-1, docks into P-1
+[sim_stand_in-18] [WARN] [1796988355.804574718] [sim_stand_in]: pode3: dock 'P-1' is not a station
+[fleet_manager_node-20] [WARN] [1796988355.977328019] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 2
+[fleet_check-25] [INFO] [1796988356.487990522] [fleet_check]: min distance 0.26 m ['pode1', 'pode2'], stops 22 (6 while MOVING), outside held zones 0/16215 (no zone held 0), sim 197.64 s, rtf 0.99
+[sim_stand_in-18] [INFO] [1796988357.744139829] [sim_stand_in]: pode1: dock OUTBOUND ok (5.9, -5.4) cm
+[fleet_manager_node-20] [INFO] [1796988357.985466431] [fleet_manager]: DOCK_FRONT faces the marker at E-1, docks into P-1
+[sim_stand_in-18] [WARN] [1796988358.038621031] [sim_stand_in]: pode3: dock 'P-1' is not a station
+[fleet_manager_node-20] [ERROR] [1796988358.190876232] [fleet_manager]: GOAL_FAILED DOCK_FAILED after 3 attempts
+[fleet_manager_node-20] [ERROR] [1796988358.194592332] [fleet_manager]: ROBOT_ISOLATED DOCK_FAILED; holds ['HALL']
+[fleet_manager_node-20] [INFO] [1796988377.712452447] [fleet_manager]: DOCK_FRONT faces the marker at E-2, docks into P-2
+[sim_stand_in-18] [WARN] [1796988377.745413946] [sim_stand_in]: pode1: dock 'P-2' is not a station
+[fleet_manager_node-20] [WARN] [1796988377.901770445] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 1
+[fleet_manager_node-20] [INFO] [1796988378.419468342] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1796988379.914399934] [fleet_manager]: DOCK_FRONT faces the marker at E-2, docks into P-2
+[sim_stand_in-18] [WARN] [1796988379.928076333] [sim_stand_in]: pode1: dock 'P-2' is not a station
+[fleet_manager_node-20] [WARN] [1796988380.110722432] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 2
+[sim_stand_in-18] [INFO] [1796988381.463134324] [sim_stand_in]: pode2: dock OUTBOUND ok (8.1, -8.2) cm
+[fleet_manager_node-20] [INFO] [1796988382.113259120] [fleet_manager]: DOCK_FRONT faces the marker at E-2, docks into P-2
+[sim_stand_in-18] [WARN] [1796988382.135657720] [sim_stand_in]: pode1: dock 'P-2' is not a station
+[fleet_manager_node-20] [ERROR] [1796988382.311892019] [fleet_manager]: GOAL_FAILED DOCK_FAILED after 3 attempts
+[fleet_manager_node-20] [ERROR] [1796988382.312664119] [fleet_manager]: ROBOT_ISOLATED DOCK_FAILED; holds ['HALL']
+[fleet_manager_node-20] [INFO] [1796988404.747055660] [fleet_manager]: DOCK_FRONT faces the marker at E-3, docks into P-3
+[sim_stand_in-18] [WARN] [1796988404.754898260] [sim_stand_in]: pode2: dock 'P-3' is not a station
+[fleet_manager_node-20] [WARN] [1796988404.949383760] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 1
+[fleet_manager_node-20] [INFO] [1796988407.055170367] [fleet_manager]: DOCK_FRONT faces the marker at E-3, docks into P-3
+[sim_stand_in-18] [WARN] [1796988407.094429167] [sim_stand_in]: pode2: dock 'P-3' is not a station
+[fleet_manager_node-20] [WARN] [1796988407.247494967] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 2
+[fleet_manager_node-20] [INFO] [1796988409.243610573] [fleet_manager]: DOCK_FRONT faces the marker at E-3, docks into P-3
+[sim_stand_in-18] [WARN] [1796988409.250780773] [sim_stand_in]: pode2: dock 'P-3' is not a station
+[fleet_manager_node-20] [ERROR] [1796988409.442718474] [fleet_manager]: GOAL_FAILED DOCK_FAILED after 3 attempts
+[fleet_manager_node-20] [ERROR] [1796988409.443385974] [fleet_manager]: ROBOT_ISOLATED DOCK_FAILED; holds ['HALL']
+[fleet_check-25] [INFO] [1796988416.489096200] [fleet_check]: min distance 0.208 m ['pode1', 'pode2'], stops 26 (9 while MOVING), outside held zones 0/21210 (no zone held 0), sim 257.58 s, rtf 0.992
+[fleet_check-25] [INFO] [1796988486.487787355] [fleet_check]: min distance 0.208 m ['pode1', 'pode2'], stops 26 (9 while MOVING), outside held zones 0/27039 (no zone held 0), sim 327.53 s, rtf 0.993
+[fleet_check-25] [INFO] [1796988556.487310968] [fleet_check]: min distance 0.208 m ['pode1', 'pode2'], stops 26 (9 while MOVING), outside held zones 0/32847 (no zone held 0), sim 397.22 s, rtf 0.994
+[fleet_check-25] [INFO] [1796988626.488402823] [fleet_check]: min distance 0.208 m ['pode1', 'pode2'], stops 26 (9 while MOVING), outside held zones 0/38661 (no zone held 0), sim 466.99 s, rtf 0.994
+[fleet_check-25] [INFO] [1796988696.487101575] [fleet_check]: min distance 0.208 m ['pode1', 'pode2'], stops 26 (9 while MOVING), outside held zones 0/44487 (no zone held 0), sim 536.9 s, rtf 0.995
