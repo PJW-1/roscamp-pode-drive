@@ -10,7 +10,7 @@
 | `NAV_CTL` | 비움 · `rpp` | 지금과 같다(Nav2 goal = FollowPathGoal, RPP) |
 | | `a3g` | `FollowPathMPPI_G_settle_A3_e_f_g`를 controller 목록 끝에 더하고 Nav2 goal을 그것으로 시작한다 |
 | | `a3h1` | A3g와 `FollowPathMPPI_G_settle_A3_e_f_g_h1`을 **둘 다** 더한다(FollowPathGoal도 그대로). 처음 쓰는 controller는 `a3g`와 같은 A3g이고, A3h1 칸은 controller 선택 토픽으로 바꾼다(기록 칸용) |
-| `MPPI_A3` | `g` | 12-10 도구(`run_a3.sh` · `wrappers/run_a3g.sh`)가 넘기는 이름. `NAV_CTL=a3g`와 같다. `NAV_CTL`과 함께 주면 거절. `f` · `e` · 빈 값은 거절(이 키트에 없다) |
+| `MPPI_A3` | `g` | 12-10 도구(`run_a3.sh` · `wrappers/run_a3g.sh`)가 넘기는 이름. `NAV_CTL=a3g`와 같다. `NAV_CTL`과 함께 주면 거절. 비면 끔. `f` · `e`는 거절(이 키트에 없다) |
 | `NAV_PLANNER` | 비움 · `navfn` | 지금과 같다(NavFn) |
 | | `smac2d` | 전역 계획기 `GridBased`를 Smac 2D로 바꾼다(이름 GridBased는 그대로). 운반 로봇만 |
 | `LOCAL_INFLATION` | 비움 | 파일 값(3.0, 0.15) 그대로 |
@@ -23,7 +23,8 @@ LOCAL_INFLATION=100,0.0875 start.sh pode1 0.12 0.10 1.5708
 ```
 
 거절(echo 뒤 exit 2, 아무것도 띄우지 않음): 모르는 이름, `LOCAL_INFLATION`의 숫자 아님 · 쉼표 개수 틀림 · 부호, `MPPI=1`과 `NAV_CTL`(값과 상관없이) · `MPPI_A3`, `RL_POLICY`나 `CLEANER=1`과 `NAV_CTL=a3g|a3h1`, `CLEANER=1`과 `NAV_PLANNER=smac2d`, `NO_MOTION=1`과 넷 모두.
-`LOCAL_INFLATION`의 범위는 `make_params.py`가 본다(실패하면 start.sh는 exit 1): 기울기 > 0, 반지름 ≥ local 발자국의 외접 반지름(0.0845 m). 더 작은 반지름은 MPPI CostCritic이 중심 비용 0인 점에서 발자국 검사를 건너뛰는 자리를 만든다(exp/mppi-a3h-2026-12-11 `docs/mppi_a3h_criteria_2026-12-11.md` 3.3절 (라)).
+`LOCAL_INFLATION`의 범위는 `make_params.py`가 보고, 거절하면 start.sh도 exit 2로 끝난다: 기울기 > 0, 반지름 ≥ local 발자국의 외접 반지름(0.0845 m), 그리고 외접 거리의 팽창 비용 `int(252 · exp(-기울기 · (0.0845 − 내접 0.040)))` ≥ 1(곧 기울기 ≤ 124). 어느 하나라도 어기면 MPPI CostCritic이 중심 비용 0인 점에서 발자국 검사를 건너뛰는 자리가 생긴다(exp/mppi-a3h-2026-12-11 `docs/mppi_a3h_criteria_2026-12-11.md` 3.3절 (라)). 이 계산은 연속 거리 근사이고 칸 이산화는 보지 않는다.
+start.sh는 `make_params.py`가 값을 거절(코드 2)하면 이제 exit 2로 끝난다(main은 exit 1). 그래서 틀린 SPEED · RL 정책 이름도 exit 2가 된다.
 
 ## 2. 어떻게 이어지나
 

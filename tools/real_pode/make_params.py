@@ -320,22 +320,36 @@ def checked_planner(name):
     return name
 
 
-def local_circumscribed_radius(nav2_src) -> float:
-    """local costmap 발자국(다각형 + padding)의 외접 반지름(m)."""
+def _segment_distance(a, b) -> float:
+    """원점에서 선분 ab까지 거리."""
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+def local_footprint_radii(nav2_src) -> tuple:
+    """local costmap 발자국(다각형 + padding)의 (내접, 외접) 반지름(m). Nav2 계산과 같게
+    내접은 원점에서 가장 가까운 변, 외접은 가장 먼 꼭짓점이다."""
     local = yaml.safe_load(Path(nav2_src).read_text(encoding="utf-8"))
     for key in LOCAL:
         local = local[key]
     points = yaml.safe_load(local["footprint"])
-    return max(math.hypot(x, y) for x, y in points) + float(local.get("footprint_padding", 0.0))
+    pad = float(local.get("footprint_padding", 0.0))
+    edges = zip(points, points[1:] + points[:1])
+    return (min(_segment_distance(a, b) for a, b in edges) + pad,
+            max(math.hypot(x, y) for x, y in points) + pad)
 
 
-def checked_local_inflation(text, floor: float) -> tuple:
+def checked_local_inflation(text, inscribed: float, circumscribed: float) -> tuple:
     """"기울기,반지름"을 확인해 (cost_scaling_factor, inflation_radius)로 돌려준다.
 
-    기울기는 0보다 커야 한다. 반지름은 몸의 외접 반지름(floor) 이상이어야 한다:
-    더 작으면 MPPI CostCritic이 중심 비용 0인 점에서 발자국 검사를 건너뛰어 닿는 자세를 놓칠 수 있다
+    기울기는 0보다 커야 하고 반지름은 몸의 외접 반지름 이상이어야 한다. 또 외접 거리의 팽창 비용이
+    1 이상이어야 한다(Nav2 식 int(252 · exp(-기울기 · (거리 - 내접)))): 둘 중 하나라도 어기면
+    MPPI CostCritic이 중심 비용 0인 점에서 발자국 검사를 건너뛰어 닿는 자세를 놓칠 수 있다
     (exp/mppi-a3h-2026-12-11 docs/mppi_a3h_criteria_2026-12-11.md 3.3절 (라)).
     """
+    floor = circumscribed
     items = str(text).split(",")
     if len(items) != 2 or not all(MASK_NUMBER.match(item.strip()) for item in items):
         raise ValueError(f"local inflation must be two numbers <cost_scaling_factor>,"
@@ -346,6 +360,12 @@ def checked_local_inflation(text, floor: float) -> tuple:
     if not (math.isfinite(radius) and radius >= floor):
         raise ValueError(f"local inflation radius must be at least the local footprint's "
                          f"circumscribed radius {floor:.4f} m, got {items[1].strip()!r}")
+    edge_cost = int(252 * math.exp(-factor * max(0.0, circumscribed - inscribed)))
+    if edge_cost < 1:
+        raise ValueError(f"local inflation cost_scaling_factor {items[0].strip()} leaves cost 0 at "
+                         f"the circumscribed radius {circumscribed:.4f} m (inscribed "
+                         f"{inscribed:.4f} m); use at most "
+                         f"{math.log(252) / (circumscribed - inscribed):.1f}")
     return factor, radius
 
 
@@ -474,7 +494,7 @@ def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check
     inflation = None
     if local_inflation is not None and local_inflation != "":
         inflation = checked_local_inflation(
-            local_inflation, local_circumscribed_radius(find_source(NAV2_REL, nav2_src)))
+            local_inflation, *local_footprint_radii(find_source(NAV2_REL, nav2_src)))
     # 채우기는 가림이 비운 섹터에만 쓰이므로 가림 없이는 받지 않는다
     if rl_scan_mask_fill and rl_scan_mask is None:
         raise ValueError("--rl-scan-mask-fill needs --rl-scan-mask "

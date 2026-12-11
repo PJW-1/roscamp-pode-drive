@@ -36,7 +36,7 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  [ -z "${NAV_CTL:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] && [ -z "${MPPI_A3+x}" ] ||
+  [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
@@ -134,10 +134,10 @@ if [ -n "$mppi" ] && [ -n "$rlp" ]; then
   echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2
 fi
 # MPPI_A3는 12-10 도구(run_a3.sh · run_a3g.sh)가 넘기는 이름이다. g만 받고 NAV_CTL=a3g와 같다.
-# 없으면 끈다. 빈 값 · 그 밖의 값(f · e는 이 키트에 없다)과 NAV_CTL과 함께는 거절한다
+# 없거나 비면 끈다. 그 밖의 값(f · e는 이 키트에 없다)과 NAV_CTL과 함께는 거절한다
 navctl=${NAV_CTL:-}
-if [ -n "${MPPI_A3+x}" ]; then
-  [ "$MPPI_A3" = g ] || { echo "bad MPPI_A3: use g (or leave it unset; f and e are not in this kit)"; exit 2; }
+if [ -n "${MPPI_A3:-}" ]; then
+  [ "$MPPI_A3" = g ] || { echo "bad MPPI_A3: use g (or leave it unset/empty; f and e are not in this kit)"; exit 2; }
   [ -z "$navctl" ] || { echo "MPPI_A3=g does not take NAV_CTL (MPPI_A3=g means NAV_CTL=a3g)"; exit 2; }
   navctl=a3g
 fi
@@ -188,8 +188,12 @@ if [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; then
   echo "already running (group $(cat logs/launch.pid)); run stop.sh first"; exit 1
 fi
 # 속도 사본을 먼저 만든다(틀린 속도면 아무것도 띄우지 않는다). 동작 없음은 Nav2가 없어 건너뛴다
-[ -n "$nomo" ] || python3 make_params.py --speed "$speed" --out params $fixed "${rl[@]}" \
-  "${nav[@]}" || exit 1
+# make_params.py가 값을 거절하면(2) 그대로 2로 끝낸다(LOCAL_INFLATION 범위 등). 그 밖의 실패는 1
+if [ -z "$nomo" ]; then
+  python3 make_params.py --speed "$speed" --out params $fixed "${rl[@]}" "${nav[@]}"
+  rc=$?
+  [ $rc -eq 0 ] || { [ $rc -eq 2 ] && exit 2; exit 1; }
+fi
 source env.sh || exit 1
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid

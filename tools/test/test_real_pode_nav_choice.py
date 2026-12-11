@@ -187,6 +187,8 @@ def test_all_three_choices_together(tmp_path):
     {"local_inflation": "100;0.1"},
     # 반지름이 몸의 외접 반지름(약 0.0845 m)보다 작으면 발자국 검사를 건너뛰는 자리가 생긴다
     {"local_inflation": "100,0.07"}, {"local_inflation": "100,0.084"},
+    # 기울기가 너무 커서 외접 거리 비용이 0이 되면 같은 틈이 생긴다(Nav2 비용 식, 정수로 자름)
+    {"local_inflation": "1000,0.0875"}, {"local_inflation": "130,0.0875"},
     # 한 번에 시험 controller 하나
     {"nav_ctl": "a3g", "rl_policy": "store_arena_acd3"},
 ])
@@ -198,9 +200,15 @@ def test_bad_choices_are_refused(tmp_path, kw):
 
 def test_local_inflation_floor_is_the_local_footprint_circumscribed_radius():
     mp = _mp()
-    radius = mp.local_circumscribed_radius(mp.find_source(mp.NAV2_REL))
+    inscribed, radius = mp.local_footprint_radii(mp.find_source(mp.NAV2_REL))
     assert radius == pytest.approx(math.hypot(0.076, 0.037))
-    assert mp.checked_local_inflation(f"100,{radius}", radius) == (100.0, radius)
+    assert inscribed == pytest.approx(0.040)  # 앞 변 x = 0.040
+    assert mp.checked_local_inflation(f"100,{radius}", inscribed, radius) == (100.0, radius)
+    # 외접 거리 비용 int(252 · exp(-k · (외접 - 내접))) >= 1 인 가장 큰 정수 기울기까지 받는다
+    k_max = math.floor(math.log(252) / (radius - inscribed))
+    assert mp.checked_local_inflation(f"{k_max},0.0875", inscribed, radius)
+    with pytest.raises(ValueError, match="circumscribed"):
+        mp.checked_local_inflation(f"{k_max + 1},0.0875", inscribed, radius)
 
 
 @pytest.mark.parametrize("args", [["--nav-ctl", "mppi"], ["--planner", "lattice"],
@@ -262,7 +270,8 @@ OLD_PARAMS = ["--speed", "0.12", "--out", "params"]
 
 @pytest.mark.parametrize("env", [{}, {"NAV_CTL": ""}, {"NAV_PLANNER": ""}, {"LOCAL_INFLATION": ""},
                                  {"NAV_CTL": "rpp"}, {"NAV_PLANNER": "navfn"},
-                                 {"NAV_CTL": "rpp", "NAV_PLANNER": "navfn", "LOCAL_INFLATION": ""}])
+                                 {"NAV_CTL": "rpp", "NAV_PLANNER": "navfn", "LOCAL_INFLATION": ""},
+                                 {"MPPI_A3": ""}, {"MPPI_A3": "", "NAV_CTL": ""}])
 def test_start_defaults_keep_the_old_commands(tmp_path, env):
     run, params, launch = _start(tmp_path, **env)
     assert run.returncode == 0, run.stdout + run.stderr
@@ -291,8 +300,8 @@ def test_start_mppi_a3_g_is_nav_ctl_a3g(tmp_path):
     assert launch == launch_b == OLD_ARGV + [f"goal_controller:={A3G}"]
 
 
-@pytest.mark.parametrize("env", [{"MPPI_A3": "f"}, {"MPPI_A3": "e"}, {"MPPI_A3": ""},
-                                 {"MPPI_A3": "1"}, {"MPPI_A3": "h1"},
+@pytest.mark.parametrize("env", [{"MPPI_A3": "f"}, {"MPPI_A3": "e"},
+                                 {"MPPI_A3": "1"}, {"MPPI_A3": "h1"}, {"MPPI_A3": " g"},
                                  {"MPPI_A3": "g", "NAV_CTL": "a3g"},
                                  {"MPPI_A3": "g", "NAV_CTL": "rpp"},
                                  {"MPPI_A3": "g", "MPPI": "1"}])
@@ -301,6 +310,35 @@ def test_start_refuses_bad_mppi_a3(tmp_path, env):
     assert run.returncode == 2, run.stdout + run.stderr
     assert "MPPI_A3" in run.stdout or "NAV_CTL" in run.stdout
     assert params is None and launch == []
+
+
+# ---- LOCAL_INFLATION 범위(make_params.py가 봄)도 exit 2, 아무것도 띄우지 않는다 ----
+@pytest.mark.parametrize("value", ["0,0.1", "100,0.07", "1000,0.0875"])
+def test_start_refuses_out_of_range_local_inflation_with_exit_2(tmp_path, value):
+    kit = tmp_path / "kit"
+    kit.mkdir()
+    for name in ("start.sh", "make_params.py"):
+        shutil.copy(KIT / name, kit)
+    (kit / "env.sh").write_text("return 0\n")
+    # 사본의 make_params.py는 로봇처럼 ~/nav2fleet_ws/src에서 원본을 찾는다
+    home = tmp_path / "home"
+    (home / "nav2fleet_ws").mkdir(parents=True)
+    (home / "nav2fleet_ws" / "src").symlink_to(ROOT)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    seen = tmp_path / "ros2.args"
+    (fake / "ros2").write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{seen}"\n')
+    (fake / "ros2").chmod(0o755)
+    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", HOME=str(home),
+               LOCAL_INFLATION=value)
+    for key in ("NAV_CTL", "NAV_PLANNER", "MPPI_A3", "MPPI", "NO_MOTION", "RL_POLICY", "CLEANER"):
+        env.pop(key, None)
+    run = subprocess.run(["bash", str(kit / "start.sh"), "pode1", "0.12", "0.10", "1.5708"],
+                         capture_output=True, text=True, env=env, timeout=60)
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "local inflation" in run.stderr
+    time.sleep(0.3)
+    assert not seen.exists() and not (kit / "params").exists()
 
 
 def test_start_nav_planner_smac2d(tmp_path):
