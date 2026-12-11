@@ -61,21 +61,21 @@
 ### 0.6 G4 Gazebo (12-11 19시 사용자 지시 뒤, G4를 돌기 전에 더함)
 
 - **규칙이 바뀜:** 사용자가 12-11 19시에 "좁은 틈 costmap이 main에 들어가기 전에는 Gazebo 금지"를 풀었다. main을 기다리지 않고 costmap 브랜치를 합친 트리로 돈다. 시연도 이 costmap으로 한다.
-- **트리:** 판 전용 브랜치 `test/team-sync-g4-2026-12-11` = 이 브랜치 `bcb76d1e` + `feat/narrow-gap-costmap-2026-12-11` `0daa81e5`(충돌 없음, 합친 커밋 `4359376f`). H4에는 창 3이 고친 실행기(판 끝 SIGINT를 launch에만 보냄)를 쓴다. 그 커밋을 더 합치면 합친 커밋을 결과에 적는다. 팀 동기화 브랜치(이 브랜치)에는 costmap을 합치지 않는다. WSL 빌드는 `~/gg_build/s1211/g4`이다.
-- **잠금:** 무거운 작업 잠금 순서 3번. 잠금을 잡고 놓을 때 창 1 · 창 3에 한 줄씩 알린다.
-- **도구:** 창 3의 costmap 회귀 도구(`results/2026-12-11/narrow_gap_costmap/scripts/`)를 그대로 쓴다. `flock ~/ros2camp/.heavy_run.lock env HEAVY_LOCK_HELD=1 BUILD_DIR=~/gg_build/s1211/g4/install R=~/gz_runs/s1211g4 SCENES="g4 h4" N=3 bash run_all.sh`. 도메인은 그 도구의 76(g4) · 77(h4)이고, 잠금 안에서 한 번에 하나만 돈다. 무효 판은 그 도구 규칙대로 같은 번호로 두 번까지 다시 돈다.
+- **트리:** 판 전용 브랜치 `test/team-sync-g4-2026-12-11` = 이 브랜치 `bcb76d1e` + `feat/narrow-gap-costmap-2026-12-11` `0daa81e5`(충돌 없음, 합친 커밋 `4359376f`). 판을 시작하기 전에 두 가지를 이 판 브랜치에 꼭 합친다: 창 3이 고친 실행기(판 끝 SIGINT를 launch에만 보냄, 창 3이 `feat/narrow-gap-costmap-2026-12-11`에 커밋할 예정)와 이 절을 담은 팀 동기화 브랜치 끝. 둘이 없으면 판을 시작하지 않는다. 실제로 판을 돈 커밋은 결과에 적는다. 팀 동기화 브랜치(이 브랜치)에는 costmap을 합치지 않는다. WSL 빌드는 `~/gg_build/s1211/g4`이다.
+- **잠금:** 무거운 작업 잠금 순서 3번. 12-11 19:2x부터 Gazebo 칸이 둘이다(칸 1 `~/ros2camp/.heavy_run.lock`, 칸 2 `~/ros2camp/.heavy_run.lock2`). 칸이 빌 때 19시 순서대로 앞 일이 잡는다. 빌드도 칸 하나를 잡는다. 잡고 놓을 때 창 1 · 창 3에 한 줄씩 알린다. 두 판이 처음 겹칠 때 실시간 비가 판 기준에 못 미치면 그 판은 무효로 다시 돌고 칸 2는 닫힌다(창 3이 알림).
+- **도구:** 창 3의 costmap 회귀 도구(`results/2026-12-11/narrow_gap_costmap/scripts/`)의 장면 실행기를 그대로 쓴다. 감싸는 스크립트 `g4/g4_queue.sh`(이 브랜치)가 잡은 칸 안에서 판을 하나씩 부른다: 운반 왕복은 `g4/run_g4.sh 1 <번호>`, H4는 `h4/run_h4.sh 1 <번호>`. 판마다 바로 그 판의 판정(`judge_gz.py` 또는 `h4_judge.py`)과 `dock_check.py`를 돌린다. 도메인은 창 3의 76 · 77과 겹치지 않게 86(운반 왕복) · 87(H4)이다(고친 실행기의 `G4_DOMAIN` · `H4_DOMAIN`). 무효 판은 그 도구 규칙대로 같은 번호로 두 번까지 다시 돈다. 세 판이 끝나면 창 3의 `regress.py`도 돌려 결과를 남긴다.
 - **판 전 확인:** costmap 기준 1단계 시험(`pode_nav_config`, `fleet_core` `test_tuck.py`, `pode_peer_obstacles`, `fleet_gz_sim` 전부, `tools/test/test_real_pode.py`)을 G4 트리 빌드로 돌려 결과에 적는다. 실패가 있으면 원인을 보고, 그 실패가 Gazebo 판의 판정에 영향을 주면 판을 돌지 않는다.
 
 | 장면 | 실행 | 판 수 | 판마다 꼭 채울 것 |
 |---|---|---|---|
 | 운반 왕복 | `g4/run_g4.sh`(`gz_v7` 주문 8건, 3대 cold start, `sim_dock_stub:=true`) | 3 | `judge_gz.py` 여섯 항목(12-08 · 12-10 G4와 같음): 모든 로봇 IDLE, `START_POSE_SUSPECT` 0, 행동 트리 XML 오류 0, pode_fsm 죽음 0, 출고 8/8, 접촉 0 |
-| 도크(dock_front) | 운반 왕복 세 판과 H4 세 판의 `events.csv`(`dock_front`는 시뮬 기본 켬이고 v7 지도에 도킹 마커 표가 있다) | 6 | `g4/dock_check.py`: D1 WORK · OUTBOUND의 `DOCKED`마다 같은 로봇의 바로 앞 도크 사건이 그 자리 앞 자리(W_F · O_F)의 `DOCK_FRONT`, D2 `DOCK_FAILED` 0 · `ROBOT_ISOLATED` 0, D3 `DOCKED` WORK ≥ 8 · OUTBOUND ≥ 8 |
+| 도크(dock_front) | 운반 왕복 세 판과 H4 세 판의 `events.csv`(`dock_front`는 시뮬 기본 켬이고 v7 지도에 도킹 마커 표가 있다) | 6 | `g4/dock_check.py`: D1 WORK · OUTBOUND의 `DOCKED`마다 같은 로봇의 바로 앞 도크 사건이 `DOCK_FRONT`이고 그 앞 자리 · 도크가 정확히 W_F · W 또는 O_F · O, D2 도크 실패 0(`DOCK_FAILED`, 설명에 DOCK가 든 `GOAL_RETRY`, `DOCK_REAPPROACH`, `ROBOT_ISOLATED` 모두 0), D3 `DOCKED` WORK ≥ 8 · OUTBOUND ≥ 8 |
 | H4 | `h4/run_h4.sh`(운반 2 + 청소 1, H4 켬, `cleaner_follow_wall:=false`) | 3 | 창 3 costmap 기준(`narrow_gap_costmap/criteria.md` 판정 1절 H4 줄) 그대로: 출고 8/8, `CLEAN_STUCK` 0, 벽 · 진열대 최소 틈 0 초과, 판 전체 로봇 사이 발자국 접촉 0, 모든 로봇 IDLE · pode_fsm 죽음 0, 만남이 생긴 판은 접촉 0 · 만남 최소 틈 3.4 cm 초과, 세 판 합 청소 로봇 O_IN 앞 ≤ 274.5 s |
 
-- G4는 세 장면이 모두 지켜질 때 지킨 것으로 본다. 판정 불가(무효 세 번)인 장면이 있으면 G4는 판정 불가다.
-- 기록만(판정 아님): 운반 왕복의 마지막 출고 시각과 로봇 사이 최소 틈, H4의 청소 로봇 O_IN 앞 초. costmap만 바꾼 창 3 판(운반 왕복 224.4 · 226.6 · 223.4 s, H4 O_IN 88.0 · 82.6 · 22.1 s)과 12-10 G4(222.2 s)에 견준 표를 적는다. 팀 #61로 도크 앞 자리에 한 번 더 서게 되어 시간이 늘 수 있으므로, 12-08 · 12-10 G4처럼 시간은 판정에 넣지 않는다. 창 3 도구의 `regress.py` 결과(시간 허용 범위 포함)도 그대로 결과에 남긴다.
+- G4는 세 장면과 시간 항목이 모두 지켜질 때 지킨 것으로 본다. 판정 불가(무효 세 번)인 장면이 있으면 G4는 판정 불가다.
+- **시간 항목(창 3 기준 2절과 같은 문턱):** 운반 왕복은 판마다 마지막 출고까지 ≤ 235.8 s, H4는 판마다 청소 로봇이 O_IN 앞에 선 초 ≤ 95.8 s. 넘으면 G4의 시간 항목을 못 지킨 것으로 적는다. 창 3 기준의 "옛 main 3판으로 구제"는 쓰지 않는다(판이 더 들고, 이번 비교 대상은 costmap만 바꾼 트리이기 때문). 대신 costmap만 바꾼 창 3 판(운반 왕복 224.4 · 226.6 · 223.4 s, H4 O_IN 88.0 · 82.6 · 22.1 s)과 12-10 G4(222.2 s)에 견준 표와, 늘어난 몫이 팀 #61의 도크 앞 자리 정지에서 오는지 사건 시각으로 가른 결과를 함께 적는다. 운반 왕복의 로봇 사이 최소 틈은 기록만 한다.
 - 알고 있는 한계: Gazebo 도킹 대역(`dock_stand_in.py`)은 도크 자리 0.15 m 안이면 성공하고 로봇을 옮기지 않는다. 그래서 이 판은 관제 쪽 앞 자리 도킹 흐름(앞 자리에 서서 마커를 보고 Dock, 실패 · 격리 없음)만 확인하고, 마커를 보고 도크로 들어가는 몸 움직임은 확인하지 않는다.
-- 멈춤: 한 장면에서 같은 까닭의 실패가 두 번 나면 그 장면을 멈추고 결과를 push한 뒤 보고한다.
+- 멈춤: 판마다 판정하므로, 한 장면에서 같은 까닭의 실패(판정 항목 · 도크 항목 · 무효 까닭이 같음)가 두 번 나면 `g4_queue.sh`가 그 장면의 다음 판을 돌지 않고 멈춘다. 결과를 push하고 보고한다.
 
 ## 1. 병합과 판 뒤에 더한 고침
 
