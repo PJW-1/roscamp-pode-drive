@@ -5,10 +5,11 @@
 # 1~3이 실패하거나 CTL/NO_GO가 생기면 4를 돌지 않는다. GO 뒤에도 지킬 경로가 빌드한 커밋과 같아야 4를 돈다.
 #   go.sh CTL_DIR      (CTL_DIR: 사슬 기록 go.log · 빌드 · 시험 기록과 GO 파일 자리, 저장소 밖)
 # 4의 칸 사이에 CTL/YIELD가 있으면 두 잠금을 놓고, 그 파일을 지우면 다시 잡아 이어 돈다(run_person_gz.sh yield_point).
-# 환경 변수: HEAVY_LOCK(기본 ~/ros2camp/.heavy_run.lock), PERSON_ENV(더 읽을 환경 스크립트, 집 PC는 wt/w6_env.sh),
+# 환경 변수: HEAVY_LOCK(기본 ~/ros2camp/.heavy_run.lock), HEAVY_LOCKS(먼저 비는 칸을 잡을 잠금 파일들), PERSON_ENV(더 읽을 환경 스크립트, 집 PC는 wt/w6_env.sh),
 #   BUILD(기본 ~/gg_build/person-model-gz), HEADLESS_DOMAIN(기본 143), GZ_DOMAIN(기본 97, 시뮬은 43~101만 받음)
 # 끝 코드: 4의 끝 코드(run_person_gz.sh), 그 전에 멈추면 2 · 8 · 9 · 10(확인 판 실패)
 set -u
+unset YIELD_FILE  # 확인 판은 양보하지 않는다. 전체 판 앞에서만 넘긴다
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 CTL=$(readlink -f "${1:?CTL_DIR}")
@@ -20,17 +21,33 @@ LOG=$CTL/go.log
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 LOCK_A=${HEAVY_LOCK:-$HOME/ros2camp/.heavy_run.lock}  # 집 PC 두 칸(12-11 19시): 칸 2는 .heavy_run.lock2
 LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
-say "두 잠금을 기다림"
-exec 8>>"$LOCK_A" 9>>"$LOCK_B"
-flock 8 && flock 9 || { say "flock 실패"; exit 2; }
-say "LOCKS TAKEN"
+# HEAVY_LOCKS="칸1 칸2"를 주면 먼저 비는 칸을 잡는다(집 PC 두 칸, 12-11 19시). 없으면 LOCK_A 하나를 줄 서서 기다린다
+take_slot() {
+  if [ -z "${HEAVY_LOCKS:-}" ]; then exec 8>>"$LOCK_A"; flock 8; return; fi
+  local f
+  while :; do
+    for f in $HEAVY_LOCKS; do
+      exec 8>>"$f"
+      if flock -n 8; then LOCK_A=$f; return 0; fi
+      exec 8>&-
+    done
+    sleep "${SLOT_POLL_S:-20}"
+  done
+}
+say "두 잠금을 기다림(${HEAVY_LOCKS:-$LOCK_A})"
+take_slot || { say "flock 실패"; exit 2; }
+exec 9>>"$LOCK_B"
+flock 9 || { say "flock 실패"; exit 2; }
+say "LOCKS TAKEN $LOCK_A"
 finish() { flock -u 8; flock -u 9; exec 8>&- 9>&-; say "LOCKS RELEASED ($1)"; exit "$2"; }
 trap 'finish "신호로 끊김" 130' INT TERM
 
 set +u
 source /opt/ros/jazzy/setup.bash
 [ -f "$HOME/pinky_deps_ws/install/setup.bash" ] && source "$HOME/pinky_deps_ws/install/setup.bash"
-[ -n "${PERSON_ENV:-}" ] && source "$PERSON_ENV"  # 집 PC: wt/w6_env.sh(ros2_deps_ws · ort_probe)
+if [ -n "${PERSON_ENV:-}" ]; then  # 집 PC: wt/w6_env.sh(ros2_deps_ws · ort_probe)
+  source "$PERSON_ENV" || finish "PERSON_ENV $PERSON_ENV 읽기 실패" 2
+fi
 set -u
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE
@@ -77,16 +94,20 @@ OUT=$ROOT/results/$(date +%F)/person_model_gz
 say "GO: $(cat "$CTL/GO") (커밋 $(git -C "$ROOT" rev-parse --short HEAD)) -> $OUT"
 
 # 짧은 확인 판: 장면 호출이 있는 두 칸을 2판씩. 판정할 수 없는 판(G0)이 하나라도 있으면 전체 판을 돌지 않는다
+# p_leave의 G3 · G7은 base 평균이 있어야 판정되므로 base_nav_rpp 2판을 먼저 돈다(12-11 19:27 확인 판이 base 없이
+# G3 "no base" 두 번으로 조기 종료되었다. 확인 판 결과는 판정에 넣지 않는다)
 SMOKE=$OUT/../person_model_gz_check_$(date +%H%M)
-say "4a 확인 판(p_leave_rpp · v_cut_rpp 2판씩) -> $SMOKE"
-bash "$HERE/run_person_gz.sh" --domain "$GD" --out "$SMOKE" --trials 2 --only p_leave_rpp v_cut_rpp
+SMOKE_CELLS="base_nav_rpp p_leave_rpp v_cut_rpp"
+say "4a 확인 판($SMOKE_CELLS 2판씩) -> $SMOKE"
+# shellcheck disable=SC2086
+bash "$HERE/run_person_gz.sh" --domain "$GD" --out "$SMOKE" --trials 2 --only $SMOKE_CELLS
 rc=$?
 bad=$(PYTHONPATH=$HERE:${PYTHONPATH:-} python3 -c '
 import sys
 from pathlib import Path
 import person_judge as pj
-print("; ".join(pj.smoke_problems(Path(sys.argv[1]), ["p_leave_rpp", "v_cut_rpp"], 2)))
-' "$SMOKE" 2>&1) || bad="check error: $bad"
+print("; ".join(pj.smoke_problems(Path(sys.argv[1]), sys.argv[2].split(), 2)))
+' "$SMOKE" "$SMOKE_CELLS" 2>&1) || bad="check error: $bad"
 # 판정 실패(1)는 판 수가 모자라 늘 나온다. 그 밖의 끝 코드(2 · 4 · 5 · 6)는 확인 판 실패
 case $rc in 0|1) ;; *) bad="rc $rc ${bad}" ;; esac
 [ -z "$bad" ] || finish "확인 판 실패(rc $rc): $bad, $SMOKE" 10

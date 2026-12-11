@@ -615,7 +615,7 @@ def test_a_dead_helper_is_started_again():
 def _yield_point_src():
     text = (TOOL / "run_person_gz.sh").read_text(encoding="utf-8")
     start = text.index("yield_point() {")
-    return text[start:text.index("\n}\n", start) + 3]
+    return "domain_free() { echo domain_checked >> \"$SAYLOG\"; }\n" + text[start:text.index("\n}\n", start) + 3]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="flock은 리눅스(WSL)에서")
@@ -623,7 +623,7 @@ def test_yield_point_releases_both_locks_and_takes_them_again(tmp_path):
     """YIELD 파일이 있으면 fd 8 · 9 잠금을 놓고, 파일을 지우면 다시 잡는다. 없으면 아무것도 안 한다."""
     a, b, y, log = tmp_path / "a.lock", tmp_path / "b.lock", tmp_path / "YIELD", tmp_path / "say.log"
     script = (
-        f'say() {{ echo "$*" >> "{log}"; }}\n' + _yield_point_src() +
+        f'SAYLOG="{log}"; say() {{ echo "$*" >> "{log}"; }}\n' + _yield_point_src() +
         f'exec 8>>"{a}" 9>>"{b}"; flock 8; flock 9\n'
         f'YIELD_FILE="{y}" YIELD_POLL_S=0.1 yield_point; echo first-done >> "{log}"\n'
         f'touch "{y}"; YIELD_FILE="{y}" YIELD_POLL_S=0.1 yield_point; echo second-done >> "{log}"\n'
@@ -647,6 +647,7 @@ def test_yield_point_releases_both_locks_and_takes_them_again(tmp_path):
             time.sleep(0.05)
         assert "YIELD over: locks taken again" in log.read_text()
         assert not free(a) and not free(b)  # 다시 잡았다
+        assert log.read_text().count("domain_checked") == 1  # 돌아온 뒤에만 도메인을 다시 본다
     finally:
         proc.kill()
         proc.wait()
@@ -657,7 +658,7 @@ def test_go_sh_hands_the_yield_file_to_the_full_run_only_after_the_smoke_check()
     assert go.index("export YIELD_FILE=$CTL/YIELD") > go.index("확인 판 통과")
     run = (TOOL / "run_person_gz.sh").read_text(encoding="utf-8")
     loop = run.index('for line in "${CELLS[@]}"; do\n  read -r cell trials scene leg ctl args')
-    assert run.index("  yield_point\n", loop) < run.index('run_cell "$cell"', loop)
+    assert run.index("  yield_point", loop) < run.index('run_cell "$cell"', loop)
 
 
 def test_wsl_renders_with_d3d12_and_linux_nvidia_keeps_prime_offload():
@@ -668,3 +669,48 @@ def test_wsl_renders_with_d3d12_and_linux_nvidia_keeps_prime_offload():
     wsl, linux = block.split("\nelse")
     assert "export GALLIUM_DRIVER=d3d12" in wsl and "unset __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME" in wsl
     assert "export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia" in linux
+
+
+def test_yield_comes_before_the_cell_state_checks_and_smoke_never_yields():
+    run = (TOOL / "run_person_gz.sh").read_text(encoding="utf-8")
+    loop = run.index('for line in "${CELLS[@]}"; do\n  read -r cell trials scene leg ctl args')
+    assert run.index("  yield_point", loop) < run.index('[ -e "$OUT/$cell/DONE" ]', loop)
+    go = (TOOL / "go.sh").read_text(encoding="utf-8")
+    assert go.index("unset YIELD_FILE") < go.index("4a 확인 판")
+    assert 'source "$PERSON_ENV" || finish' in go
+
+
+def test_smoke_runs_the_base_cell_before_p_leave_so_g3_can_be_judged():
+    """12-11 19:27 확인 판은 base 없이 돌아 p_leave G3가 'no base'로 두 번 실패해 조기 종료됐다."""
+    go = (TOOL / "go.sh").read_text(encoding="utf-8")
+    assert 'SMOKE_CELLS="base_nav_rpp p_leave_rpp v_cut_rpp"' in go
+    assert "--only $SMOKE_CELLS" in go and '"$SMOKE" "$SMOKE_CELLS"' in go
+    ids = [c.id for c in cl.cells()]
+    assert cl.base_cell_id("rpp") == "base_nav_rpp"
+    assert ids.index("base_nav_rpp") < ids.index("p_leave_rpp")  # --only도 이 차례로 돈다
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="flock은 리눅스(WSL)에서")
+def test_take_slot_takes_the_first_free_heavy_lock(tmp_path):
+    """HEAVY_LOCKS의 칸 가운데 비어 있는 것을 잡는다. 둘 다 차 있으면 하나가 빌 때까지 기다린다."""
+    go = (TOOL / "go.sh").read_text(encoding="utf-8")
+    start = go.index("take_slot() {")
+    src = go[start:go.index("\n}\n", start) + 3]
+    s1, s2, log = tmp_path / "s1", tmp_path / "s2", tmp_path / "log"
+    holder = subprocess.Popen(["bash", "-c", f'exec 3>>"{s1}"; flock 3; exec 4>>"{s2}"; flock 4; sleep 1; flock -u 4; sleep 30'])
+    try:
+        import time
+        time.sleep(0.3)
+        script = (src + f'LOCK_A=none; HEAVY_LOCKS="{s1} {s2}"; SLOT_POLL_S=0.1; take_slot; echo "$LOCK_A" > "{log}"; sleep 30\n')
+        taker = subprocess.Popen(["bash", "-c", script])
+        try:
+            for _ in range(100):
+                if log.exists() and log.read_text().strip():
+                    break
+                time.sleep(0.05)
+            assert log.read_text().strip() == str(s2)  # 칸 1은 아직 차 있고 칸 2가 먼저 비었다
+            assert subprocess.run(["flock", "-n", str(s2), "true"]).returncode != 0  # 잡고 있다
+        finally:
+            taker.kill(); taker.wait()
+    finally:
+        holder.kill(); holder.wait()

@@ -92,8 +92,12 @@ if printf '%s\n' "${CELLS[@]}" | awk '$5 == "mppi"' | grep -q .; then
   done
   ros2 pkg prefix pode_delay_comp > /dev/null 2>&1 || { echo "MPPI cells refused: pode_delay_comp is not installed" >&2; exit 2; }
 fi
-others=$(timeout 20 ros2 topic list 2>/dev/null | grep -vxE '/rosout|/parameter_events' || true)
-[ -z "$others" ] || { echo "domain $DOMAIN already has topics (real robot or another run?), stop:" >&2; echo "$others" | head >&2; exit 5; }
+domain_free() {  # 판 시작 전과 양보에서 돌아온 뒤에 본다
+  local others
+  others=$(timeout 20 ros2 topic list 2>/dev/null | grep -vxE '/rosout|/parameter_events' || true)
+  [ -z "$others" ] || { echo "domain $DOMAIN already has topics (real robot or another run?), stop:" >&2; echo "$others" | head >&2; exit 5; }
+}
+domain_free
 
 say "person_gz $$ domain $DOMAIN out $OUT repo $(git -C "$REPO" rev-parse --short HEAD) $(git -C "$REPO" rev-parse --abbrev-ref HEAD)"
 say "mppi overrides $OVR"
@@ -142,21 +146,27 @@ run_cell() {  # 칸 판수 인자... ; 반환 = person_run 종료 코드(2 = 준
 
 # 칸 사이 양보(집 PC 잠금 순서, 사용자 12-11 19시): YIELD_FILE이 있으면 부른 쪽(go.sh)이 잡은 잠금(fd 8 · 9)을
 # 놓고, 그 파일이 없어질 때까지 기다린 뒤 다시 잡는다. 돌고 있는 칸은 끊지 않고 칸이 끝난 사이에만 놓는다.
+# 잠금을 다시 잡는 사이에 파일이 또 생기면 다시 놓는다. 돌아온 뒤 도메인이 비었는지 다시 본다.
 yield_point() {
-  [ -n "${YIELD_FILE:-}" ] && [ -e "$YIELD_FILE" ] || return 0
-  flock -u 9; flock -u 8
-  say "YIELD: locks released ($YIELD_FILE)"
-  while [ -e "$YIELD_FILE" ]; do sleep "${YIELD_POLL_S:-10}"; done
-  say "YIELD over: waiting for the locks"
-  flock 8 && flock 9 || { say "flock failed after yield"; exit 2; }
-  say "YIELD over: locks taken again"
+  [ -n "${YIELD_FILE:-}" ] || return 0
+  local yielded=0
+  while [ -e "$YIELD_FILE" ]; do
+    yielded=1
+    flock -u 9; flock -u 8
+    say "YIELD: locks released ($YIELD_FILE)"
+    while [ -e "$YIELD_FILE" ]; do sleep "${YIELD_POLL_S:-10}"; done
+    say "YIELD over: waiting for the locks"
+    flock 8 && flock 9 || { say "flock failed after yield"; exit 2; }
+    say "YIELD over: locks taken again"
+  done
+  [ "$yielded" = 0 ] || domain_free
 }
 
 for line in "${CELLS[@]}"; do
   read -r cell trials scene leg ctl args <<< "$line"
+  yield_point  # 양보한 사이에 바뀐 칸 상태를 아래에서 다시 보도록 먼저 부른다
   [ -e "$OUT/$cell/DONE" ] && { say "$cell already done, skip"; continue; }
   [ -e "$OUT/$cell/EARLY_STOP" ] && { say "$cell stopped early before, skip"; continue; }
-  yield_point
   tries=0
   while :; do
     [ -d "$OUT/$cell" ] && [ -n "$(ls -A "$OUT/$cell" 2>/dev/null)" ] && \
