@@ -19,7 +19,7 @@
 
 ## 판 결과 (12-11 집 PC, 잠금 순서 5번, 판정은 기준 4절 그대로)
 
-- 판 대상: `exp/mppi-a3h-2026-12-11` **1f906fccf**(작업 트리 깨끗함을 Windows git으로 확인). 사슬 기록(`chain.log`)의 커밋 칸 "-dirty"는 WSL git이 Windows worktree를 읽지 못해 생긴 표시다. 좁은 틈 costmap은 설정 커밋 c66b51f09의 cherry-pick **1e758c3bc**로 들어 있다(사용자 19시 지시는 브랜치를 합치라고 했지만 설정 커밋만 들였다. 그 브랜치가 옛 main 대비 `results/` · `docs/` 밖에서 바꾼 것은 이 커밋과 실물 측정 도구 `tools/real_pode/compute_bench.sh` 한 줄뿐이라 Gazebo 판에는 같다). 설치 WSL `~/gg_build/a3h/install`, 덮어쓰기는 이 트리의 `sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml` · `mppi_a3h2.yaml`, 도메인 84, 원자료 `~/gz_runs/mppi_a3h_2026-12-11`.
+- 판 대상: `exp/mppi-a3h-2026-12-11` **1f906fccf**(작업 트리 깨끗함을 Windows git으로 확인). 사슬 기록(`chain.log`)의 커밋 칸 "-dirty"는 WSL git이 Windows worktree를 읽지 못해 생긴 표시다. 좁은 틈 costmap은 병합이 아니라 설정 커밋 c66b51f09의 cherry-pick **1e758c3bc**로 들어 있다(좁은 틈 costmap 브랜치가 `results/` · `docs/` 밖에서 바꾼 것은 이 설정과 실물 측정 도구 `tools/real_pode/compute_bench.sh`뿐이라 Gazebo 판에 쓰인 제품 코드는 개인 main a3b81e005와 같다). 설치 WSL `~/gg_build/a3h/install`, 덮어쓰기는 이 트리의 `sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml` · `mppi_a3h2.yaml`, 도메인 84, 원자료 `~/gz_runs/mppi_a3h_2026-12-11`.
 - 시각: 21:13:21 ~ 22:14:00, 칸 1(`~/ros2camp/.heavy_run.lock`)을 사슬 끝까지 쥠. 칸마다 gate(기준 4.5절)는 모두 "계속".
 - 유효 판: 80구간 모두 실시간 비 ≥ 0.994(판정 도구와 같은 셈 (t_end − t_start) / wall_s). 보충 칸 없음.
 - 판정 표 원본: [`judge/summary.md`](judge/summary.md) · `judge/summary.json`, 칸별 · 넘겨받기 기록 `judge/<칸>/`.
