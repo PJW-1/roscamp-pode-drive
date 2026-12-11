@@ -1,0 +1,38 @@
+2026-12-12 01:20:25 render: GALLIUM_DRIVER=d3d12 GLX_VENDOR=
+2026-12-12 01:20:26 person_gz 340520 domain 97 out /home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz repo bf398731b HEAD
+2026-12-12 01:20:26 mppi overrides /home/pjw/gz_runs/pm1211/repo/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml
+name, driver_version
+NVIDIA GeForce RTX 3080, 610.88
+GALLIUM_DRIVER=d3d12
+GZ_CONFIG_PATH=/opt/ros/jazzy/opt/gz_sim_vendor/share/gz:/opt/ros/jazzy/opt/sdformat_vendor/share/gz:/opt/ros/jazzy/opt/gz_gui_vendor/share/gz:/opt/ros/jazzy/opt/gz_transport_vendor/share/gz:/opt/ros/jazzy/opt/gz_rendering_vendor/share/gz:/opt/ros/jazzy/opt/gz_plugin_vendor/share/gz:/opt/ros/jazzy/opt/gz_fuel_tools_vendor/share/gz:/opt/ros/jazzy/opt/gz_msgs_vendor/share/gz:/opt/ros/jazzy/opt/gz_common_vendor/share/gz
+GZ_PARTITION=person_gz_340520
+GZ_SIM_RESOURCE_PATH=/opt/ros/jazzy/share
+RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ROS_DISTRO=jazzy
+ROS_DOMAIN_ID=97
+ROS_PYTHON_VERSION=3
+ROS_VERSION=2
+               total        used        free      shared  buff/cache   available
+Mem:           15934         749       14500          20         931       15184
+Swap:           4096           0        4096
+2026-12-12 01:20:26 YIELD: locks released (/home/pjw/gz_runs/pm1211/ctl4/YIELD)
+2026-12-12 01:38:17 YIELD over: waiting for the locks
+2026-12-12 01:38:17 YIELD over: locks taken again
+2026-12-12 01:38:17 base_nav_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true fsm_person_resume_straight:=true vision_detections:=true lidar_near_filter:=true
+2026-12-12 01:39:32 base_nav_rpp: person_run exit 0, base_nav_rpp: 3 trials, 0 discarded
+2026-12-12 01:39:36 base_nav_mppi launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true fsm_person_resume_straight:=true vision_detections:=true lidar_near_filter:=true nav_overrides:=/home/pjw/gz_runs/pm1211/repo/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 fsm_controller_id:=FollowPathMPPI_G_settle_A3_e_f
+2026-12-12 01:40:53 base_nav_mppi: person_run exit 0, base_nav_mppi: 3 trials, 0 discarded
+2026-12-12 01:40:57 base_fp_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true fsm_person_resume_straight:=true vision_detections:=true lidar_near_filter:=true
+2026-12-12 01:42:06 base_fp_rpp: person_run exit 0, base_fp_rpp: 3 trials, 0 discarded
+2026-12-12 01:42:10 base_fp_mppi launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true fsm_person_resume_straight:=true vision_detections:=true lidar_near_filter:=true nav_overrides:=/home/pjw/gz_runs/pm1211/repo/sim/fleet_gz_sim/nav_overrides/mppi_v2_V4s_ef.yaml mppi_auto:=false cmd_response:=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072 sim_angular_accel:=20 sim_odom_hz:=30 fsm_controller_id:=FollowPathMPPI_G_settle_A3_e_f
+2026-12-12 01:43:31 base_fp_mppi: person_run exit 0, base_fp_mppi: 3 trials, 0 discarded
+2026-12-12 01:43:35 p_leave_rpp launch: ros2 launch fleet_gz_sim one_pode.launch.py layout:=d2 start:=W_Q gui:=false rviz:=false fsm_person_watch:=true fsm_person_resume_straight:=true vision_detections:=true lidar_near_filter:=true
+2026-12-12 01:45:36 p_leave_rpp: person_run exit 6, p_leave_rpp: early stop: same failure twice G2
+2026-12-12 01:45:40 p_leave_rpp: same failure twice G2: stop all and report
+base_nav_rpp	PASS	3/3 discarded 0	G0:ok G1:ok G6:ok G9:ok
+base_nav_mppi	PASS	3/3 discarded 0	G0:ok G1:ok G6:ok G9:ok
+base_fp_rpp	PASS	3/3 discarded 0	G0:ok G1:ok G6:ok G9:ok
+base_fp_mppi	PASS	3/3 discarded 0	G0:ok G1:ok G6:ok G9:ok
+p_leave_rpp	FAIL	4/10 discarded 0	G0:ok G1:FAIL G2:FAIL G3:FAIL G6:FAIL G13:FAIL early_stop=same failure twice G2
+cells 5, failed 1, missing 0

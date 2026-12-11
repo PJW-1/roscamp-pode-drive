@@ -1,0 +1,135 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-12-01-43-35-596396-DESKTOP-6OULORO-350728
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+[INFO] [gz_server-1]: process started with pid [350755]
+[INFO] [parameter_bridge-2]: process started with pid [350756]
+[INFO] [robot_state_publisher-3]: process started with pid [350757]
+[INFO] [create-4]: process started with pid [350758]
+[INFO] [map_server-5]: process started with pid [350759]
+[INFO] [map_server-6]: process started with pid [350760]
+[INFO] [amcl-7]: process started with pid [350761]
+[INFO] [controller_server-8]: process started with pid [350762]
+[INFO] [planner_server-9]: process started with pid [350763]
+[INFO] [behavior_server-10]: process started with pid [350764]
+[INFO] [bt_navigator-11]: process started with pid [350765]
+[INFO] [lifecycle_manager-12]: process started with pid [350766]
+[INFO] [lifecycle_manager-13]: process started with pid [350767]
+[INFO] [map_server-14]: process started with pid [350768]
+[INFO] [costmap_filter_info_server-15]: process started with pid [350769]
+[INFO] [lifecycle_manager-16]: process started with pid [350772]
+[INFO] [scan_filter-17]: process started with pid [350773]
+[INFO] [plan_keep-18]: process started with pid [350774]
+[INFO] [vision_stand_in-19]: process started with pid [350775]
+[INFO] [pode_fsm_node-20]: process started with pid [350776]
+[INFO] [lidar_near_filter-21]: process started with pid [350779]
+[costmap_filter_info_server-15] [INFO] [1797007416.724717797] [costmap_filter_info_server]: This is costmap filter info publisher
+[robot_state_publisher-3] [INFO] [1797007416.737086897] [pode1.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1797007416.775803797] [pode1.ros_gz_sim]: Waiting messages on topic [/pode1/robot_description].
+[parameter_bridge-2] [INFO] [1797007416.871903396] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007416.882151296] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/scan (gz.msgs.LaserScan) -> /model/pode1/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007416.890405096] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/odom (gz.msgs.Odometry) -> /model/pode1/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007416.894107896] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/tf (gz.msgs.Pose_V) -> /model/pode1/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007416.899048196] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/joint_states (gz.msgs.Model) -> /model/pode1/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007416.900943496] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode1/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode1/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007416.902470696] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/truth (gz.msgs.Odometry) -> /model/pode1/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[create-4] [INFO] [1797007417.258663496] [pode1.ros_gz_sim]: Entity creation successful.
+[INFO] [create-4]: process has finished cleanly [pid 350758]
+[pode_fsm_node-20] [INFO] [1797007417.733076596] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[pode_fsm_node-20] [INFO] [1797007419.163646494] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 3.8 s, starting /pode1/lifecycle_manager_navigation
+[scan_filter-17] [WARN] [1797007420.437162393] [pode1.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[controller_server-8] [WARN] [1797007421.024367592] [pode1.controller_server]: Parameter controller_server.verbose not found
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-20] [INFO] [1797007423.556910689] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-20] [INFO] [1797007425.659183986] [pode1.pode_fsm]: start pose trusted: score 1.00 over 111 beams at (0.15, 0.55, 90 deg)
+[amcl-7] [WARN] [1797007435.559062184] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 15.124000 but the latest data is at time 15.120000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-9] [WARN] [1797007437.080930485] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[amcl-7] [WARN] [1797007439.067444486] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 18.632000 but the latest data is at time 18.620000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1797007439.663631687] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 19.132000 but the latest data is at time 19.120000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1797007440.163725987] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 19.632000 but the latest data is at time 19.620000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-9] [WARN] [1797007440.690210587] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[controller_server-8] [WARN] [1797007442.757520389] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[parameter_bridge-2] [INFO] [1797007442.758261189] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[pode_fsm_node-20] [INFO] [1797007445.054752793] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.65 at=(0.95,0.39) width=0.27
+[pode_fsm_node-20] [INFO] [1797007447.958070498] [pode1.pode_fsm]: PERSON_RESUME kind=person after=2.9s width=0.12 line=straight
+[amcl-7] [WARN] [1797007462.807684629] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 42.276000 but the latest data is at time 42.260000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1797007463.317455030] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 42.772000 but the latest data is at time 42.760000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1797007463.817793031] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 43.272000 but the latest data is at time 43.260000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-9] [WARN] [1797007464.342677432] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[pode_fsm_node-20] [INFO] [1797007468.455132534] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.52 at=(0.95,0.40) width=0.27
+[bt_navigator-11] [ERROR] [1797007468.479922534] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1797007471.456324332] [pode1.pode_fsm]: PERSON_FALLBACK why=lidar_only count=1
+[amcl-7] [WARN] [1797007488.152264206] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 67.604000 but the latest data is at time 67.600000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1797007488.659907105] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 68.104000 but the latest data is at time 68.100000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1797007489.160021603] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 68.604000 but the latest data is at time 68.600000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-9] [WARN] [1797007489.686280901] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[pode_fsm_node-20] [INFO] [1797007493.305075949] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.64 at=(0.95,0.40) width=0.27
+[bt_navigator-11] [ERROR] [1797007493.332626048] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1797007496.256345302] [pode1.pode_fsm]: PERSON_RESUME kind=person after=3.0s width=0.12 line=straight
+[pode_fsm_node-20] [INFO] [1797007498.506753771] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.35 at=(0.96,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1797007498.524400471] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1797007499.005847971] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12 line=straight
+[pode_fsm_node-20] [INFO] [1797007499.054192671] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.36 at=(0.99,0.65) width=0.27
+[bt_navigator-11] [ERROR] [1797007499.074340071] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1797007499.558116471] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12 line=straight
+[pode_fsm_node-20] [INFO] [1797007499.605301771] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.38 at=(1.00,0.66) width=0.27
+[pode_fsm_node-20] [INFO] [1797007500.167696071] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.6s width=0.12 line=straight
+[pode_fsm_node-20] [INFO] [1797007500.206241171] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.40 at=(1.00,0.66) width=0.27
+[bt_navigator-11] [ERROR] [1797007500.225251271] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-20] [INFO] [1797007500.757931571] [pode1.pode_fsm]: PERSON_RESUME kind=person after=0.5s width=0.12 line=straight
+[amcl-7] [WARN] [1797007513.191264063] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 92.636000 but the latest data is at time 92.620000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1797007513.700057762] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 93.132000 but the latest data is at time 93.120000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [WARN] [1797007514.199989362] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 93.632000 but the latest data is at time 93.620000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-9] [WARN] [1797007514.726395762] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[pode_fsm_node-20] [INFO] [1797007518.809719562] [pode1.pode_fsm]: PERSON_STOP kind=person along=0.64 at=(0.94,0.40) width=0.27
+[pode_fsm_node-20] [INFO] [1797007521.657778863] [pode1.pode_fsm]: PERSON_FALLBACK why=lidar_only count=2
+[parameter_bridge-2] [INFO] [1797007536.998353046] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[robot_state_publisher-3] [INFO] [1797007536.998505546] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 350756]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 350757]
+[INFO] [map_server-14]: process has finished cleanly [pid 350768]
+[INFO] [map_server-6]: process has finished cleanly [pid 350760]
+[INFO] [costmap_filter_info_server-15]: process has finished cleanly [pid 350769]
+[INFO] [lifecycle_manager-16]: process has finished cleanly [pid 350772]
+[INFO] [lifecycle_manager-12]: process has finished cleanly [pid 350766]
+[INFO] [map_server-5]: process has finished cleanly [pid 350759]
+[INFO] [behavior_server-10]: process has finished cleanly [pid 350764]
+[INFO] [lifecycle_manager-13]: process has finished cleanly [pid 350767]
+[INFO] [amcl-7]: process has finished cleanly [pid 350761]
+[INFO] [lidar_near_filter-21]: process has finished cleanly [pid 350779]
+[INFO] [vision_stand_in-19]: process has finished cleanly [pid 350775]
+[INFO] [bt_navigator-11]: process has finished cleanly [pid 350765]
+[INFO] [plan_keep-18]: process has finished cleanly [pid 350774]
+[INFO] [plan_keep-18]: process started with pid [351344]
+[INFO] [scan_filter-17]: process has finished cleanly [pid 350773]
+[INFO] [controller_server-8]: process has finished cleanly [pid 350762]
+[INFO] [pode_fsm_node-20]: process has finished cleanly [pid 350776]
+[INFO] [planner_server-9]: process has finished cleanly [pid 350763]
+[ERROR] [gz_server-1]: process has died [pid 350755, exit code -11, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_d2.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[INFO] [plan_keep-18]: sending signal 'SIGINT' to process[plan_keep-18]
+[INFO] [plan_keep-18]: process has finished cleanly [pid 351344]

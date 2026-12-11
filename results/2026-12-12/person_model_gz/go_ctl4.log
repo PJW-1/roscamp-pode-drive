@@ -1,0 +1,15 @@
+2026-12-12 01:08:55 두 잠금을 기다림(/home/pjw/ros2camp/.heavy_run.lock)
+2026-12-12 01:10:48 LOCKS TAKEN /home/pjw/ros2camp/.heavy_run.lock
+2026-12-12 01:10:50 1 빌드 bf398731b -> /home/pjw/gg_build/person-model-gz
+2026-12-12 01:11:07 빌드 끝: Summary: 14 packages finished [16.4s]
+2026-12-12 01:11:07 2 순수 시험
+2026-12-12 01:15:00 순수 시험 끝: fsm 769 passed, 1 xfailed in 9.43s, sim 505 passed, 3 warnings in 222.51s (0:03:42)
+2026-12-12 01:15:00 3 헤드리스(도메인 143)
+2026-12-12 01:16:33 헤드리스 끝: 10 passed in 92.69s (0:01:32)
+2026-12-12 01:16:33 검토 기다림: /home/pjw/gz_runs/pm1211/ctl4/GO 또는 /home/pjw/gz_runs/pm1211/ctl4/NO_GO
+2026-12-12 01:16:33 GO: 사용자 12-11 22:00 결정(곧은 줄로 다시 가기 기본 꺼짐 · 사람 칸만 켬, PERSON_LIDAR 근거 로그, G13 더함) 반영. 판 전 Codex 검토: 행동 고침 cc585e404 · 고침 1회차(6cf44dea6) · 2회차(결함 없음), G13 판정 검토 뒤 5bef47f14, 판 전 기록 문서 1회(bf398731b). 칸 2 미리 빌드 · 순수 시험 769 · sim 505 · 헤드리스 10 통과(23:07 ~ 23:15). 잠금 7.5번(G4 다음). (커밋 bf398731b) -> /home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz
+2026-12-12 01:16:33 4a 확인 판(base_nav_rpp p_leave_rpp v_cut_rpp 2판씩) -> /home/pjw/gz_runs/pm1211/repo/results/2026-12-12/person_model_gz/../person_model_gz_check_0116
+2026-12-12 01:20:25 확인 판 통과(rc 1, G0 0)
+2026-12-12 01:20:25 4 Gazebo 판(도메인 97), 칸 사이 양보 파일 /home/pjw/gz_runs/pm1211/ctl4/YIELD
+2026-12-12 01:45:49 Gazebo 판 끝 rc 6
+2026-12-12 01:45:49 LOCKS RELEASED (모두 끝 (판 rc 6))

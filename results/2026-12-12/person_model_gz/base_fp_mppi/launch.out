@@ -1,0 +1,167 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-12-01-42-10-355385-DESKTOP-6OULORO-350174
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+[INFO] [gz_server-1]: process started with pid [350198]
+[INFO] [parameter_bridge-2]: process started with pid [350199]
+[INFO] [cmd_response-3]: process started with pid [350200]
+[INFO] [robot_state_publisher-4]: process started with pid [350201]
+[INFO] [create-5]: process started with pid [350202]
+[INFO] [map_server-6]: process started with pid [350203]
+[INFO] [map_server-7]: process started with pid [350204]
+[INFO] [amcl-8]: process started with pid [350205]
+[INFO] [controller_server-9]: process started with pid [350206]
+[INFO] [planner_server-10]: process started with pid [350207]
+[INFO] [behavior_server-11]: process started with pid [350208]
+[INFO] [bt_navigator-12]: process started with pid [350209]
+[INFO] [lifecycle_manager-13]: process started with pid [350210]
+[INFO] [lifecycle_manager-14]: process started with pid [350211]
+[INFO] [map_server-15]: process started with pid [350212]
+[INFO] [costmap_filter_info_server-16]: process started with pid [350213]
+[INFO] [lifecycle_manager-17]: process started with pid [350214]
+[INFO] [scan_filter-18]: process started with pid [350217]
+[INFO] [plan_keep-19]: process started with pid [350220]
+[INFO] [vision_stand_in-20]: process started with pid [350224]
+[INFO] [pode_fsm_node-21]: process started with pid [350230]
+[INFO] [lidar_near_filter-22]: process started with pid [350233]
+[costmap_filter_info_server-16] [INFO] [1797007331.481842833] [costmap_filter_info_server]: This is costmap filter info publisher
+[robot_state_publisher-4] [INFO] [1797007331.505126533] [pode1.robot_state_publisher]: Robot initialized
+[create-5] [INFO] [1797007331.534990333] [pode1.ros_gz_sim]: Waiting messages on topic [/pode1/robot_description].
+[parameter_bridge-2] [INFO] [1797007331.648966834] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007331.657411434] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/scan (gz.msgs.LaserScan) -> /model/pode1/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007331.670090834] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/odom (gz.msgs.Odometry) -> /model/pode1/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007331.685153734] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/tf (gz.msgs.Pose_V) -> /model/pode1/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007331.692039934] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/joint_states (gz.msgs.Model) -> /model/pode1/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007331.699073735] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode1/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode1/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797007331.702485735] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/truth (gz.msgs.Odometry) -> /model/pode1/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[create-5] [INFO] [1797007332.025398837] [pode1.ros_gz_sim]: Entity creation successful.
+[INFO] [create-5]: process has finished cleanly [pid 350202]
+[pode_fsm_node-21] [INFO] [1797007332.560555842] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-21] [INFO] [1797007333.015300546] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[parameter_bridge-2] [INFO] [1797007334.277573156] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 3.8 s, starting /pode1/lifecycle_manager_navigation
+[scan_filter-18] [WARN] [1797007335.215055064] [pode1.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[controller_server-9] [WARN] [1797007336.125238271] [pode1.controller_server]: Parameter controller_server.verbose not found
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-21] [INFO] [1797007338.699056485] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-21] [INFO] [1797007341.004144480] [pode1.pode_fsm]: start pose trusted: score 1.00 over 111 beams at (0.15, 0.55, 90 deg)
+[amcl-8] [WARN] [1797007351.699410035] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 16.484000 but the latest data is at time 16.452000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1797007352.195801723] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 16.980000 but the latest data is at time 16.956000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1797007352.695574612] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 17.480000 but the latest data is at time 17.460000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-10] [WARN] [1797007353.222275500] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[amcl-8] [WARN] [1797007355.205520867] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 19.988000 but the latest data is at time 19.980000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1797007355.703824460] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 20.488000 but the latest data is at time 20.484000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-10] [WARN] [1797007356.729379947] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[controller_server-9] [WARN] [1797007358.728185522] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f: no recent command on the command topic, holding velocity in prediction
+[controller_server-9] [WARN] [1797007358.729866422] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=1 p50=1.78 p95=1.78 max=1.78 over_slow=0 window_s=22.6 slow_ms=50.0 total_n=1
+[controller_server-9] [WARN] [1797007368.758833468] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=201 p50=0.97 p95=1.25 max=1.50 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=202
+[amcl-8] [WARN] [1797007375.488767681] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 40.272000 but the latest data is at time 40.248000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1797007375.987537482] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 40.772000 but the latest data is at time 40.752000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1797007376.487804484] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 41.272000 but the latest data is at time 41.256000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-10] [WARN] [1797007377.013183985] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[controller_server-9] [WARN] [1797007379.000832091] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f: no recent command on the command topic, holding velocity in prediction
+[controller_server-9] [WARN] [1797007379.002319391] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=80 p50=1.09 p95=1.40 max=1.60 over_slow=0 window_s=10.2 slow_ms=50.0 total_n=282
+[controller_server-9] [WARN] [1797007389.041770312] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=201 p50=1.02 p95=1.32 max=1.64 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=483
+[amcl-8] [WARN] [1797007392.001550214] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 56.784000 but the latest data is at time 56.772000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-8] [WARN] [1797007392.991578615] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 57.776000 but the latest data is at time 57.744000, when looking up transform from frame [base_footprint] to frame [odom])
+[planner_server-10] [WARN] [1797007393.519036716] [pode1.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode1/keepout_filter_mask topic. Updating old filter mask.
+[controller_server-9] [WARN] [1797007395.524841212] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f: no recent command on the command topic, holding velocity in prediction
+[controller_server-9] [WARN] [1797007399.045440604] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=120 p50=0.96 p95=1.34 max=1.63 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=603
+[controller_server-9] [WARN] [1797007409.045460499] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f: n=184 p50=0.90 p95=1.18 max=1.50 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=787
+[robot_state_publisher-4] [INFO] [1797007411.266626499] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[controller_server-9] [WARN] [1797007411.266744299] [pode1.controller_server]: delay_comp FollowPathMPPI_G_settle_A3_e_f: calls=796 predicted=796 unknown_cmd=6 stamp_bad=0 horizon_ms_mean=71.4 dyaw_abs_mean=0.0050 predict_us_mean=18.8 predict_us_max=145.7 predict_over_500us=0
+[controller_server-9] [WARN] [1797007411.266778299] [pode1.controller_server]: delay_comp_settle FollowPathMPPI_G_settle_A3_e_f: handoffs=2 settles=2 timeouts=0 blocked=0 wait_s_mean=0.340 wait_s_max=0.388 w_start_abs_mean=0.847 w_end_abs_mean=0.271
+[controller_server-9] [WARN] [1797007411.266801999] [pode1.controller_server]: delay_comp_arrive FollowPathMPPI_G_settle_A3_e_f: entries=3 arrive_cycles=62 rotate_cycles=0 blocked_cycles=0
+[controller_server-9] [WARN] [1797007411.266836399] [pode1.controller_server]: timing_total FollowPathMPPI_G_settle_A3_e_f: n=796 p50=1.00 p95=1.30 max=1.78 over_slow=0 span_s=50.8 slow_ms=50.0
+[controller_server-9] [WARN] [1797007411.266860599] [pode1.controller_server]: delay_comp FollowPathMPPI_G_settle_A3_e: calls=0 predicted=0 unknown_cmd=0 stamp_bad=0 horizon_ms_mean=0.0 dyaw_abs_mean=0.0000 predict_us_mean=0.0 predict_us_max=0.0 predict_over_500us=0
+[controller_server-9] [WARN] [1797007411.266868799] [pode1.controller_server]: delay_comp_settle FollowPathMPPI_G_settle_A3_e: handoffs=0 settles=0 timeouts=0 blocked=0 wait_s_mean=0.000 wait_s_max=0.000 w_start_abs_mean=0.000 w_end_abs_mean=0.000
+[controller_server-9] [WARN] [1797007411.266874699] [pode1.controller_server]: delay_comp_arrive FollowPathMPPI_G_settle_A3_e: entries=0 arrive_cycles=0 rotate_cycles=0 blocked_cycles=0
+[controller_server-9] [WARN] [1797007411.266883199] [pode1.controller_server]: timing_total FollowPathMPPI_G_settle_A3_e: n=0 p50=0.00 p95=0.00 max=0.00 over_slow=0 span_s=0.0 slow_ms=50.0
+[parameter_bridge-2] [INFO] [1797007411.266881399] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[cmd_response-3] Traceback (most recent call last):
+[cmd_response-3]   File "/home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/lib/fleet_gz_sim/cmd_response", line 33, in <module>
+[cmd_response-3]     sys.exit(load_entry_point('fleet-gz-sim==0.1.0', 'console_scripts', 'cmd_response')())
+[cmd_response-3]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[cmd_response-3]   File "/home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/lib/python3.12/site-packages/fleet_gz_sim/cmd_response_node.py", line 42, in main
+[cmd_response-3]     rclpy.spin(node)
+[cmd_response-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[cmd_response-3]     executor.spin_once()
+[cmd_response-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[cmd_response-3]     self._spin_once_impl(timeout_sec)
+[cmd_response-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[cmd_response-3]     handler, entity, node = self.wait_for_ready_callbacks(
+[cmd_response-3]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[cmd_response-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[cmd_response-3]     return next(self._cb_iter)
+[cmd_response-3]            ^^^^^^^^^^^^^^^^^^^
+[cmd_response-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 785, in _wait_for_ready_callbacks
+[cmd_response-3]     raise ExternalShutdownException()
+[cmd_response-3] rclpy.executors.ExternalShutdownException
+[lidar_near_filter-22] Traceback (most recent call last):
+[lidar_near_filter-22]   File "/home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/lib/fleet_gz_sim/lidar_near_filter", line 33, in <module>
+[lidar_near_filter-22]     sys.exit(load_entry_point('fleet-gz-sim==0.1.0', 'console_scripts', 'lidar_near_filter')())
+[lidar_near_filter-22]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[lidar_near_filter-22]   File "/home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/lib/python3.12/site-packages/fleet_gz_sim/lidar_near_node.py", line 35, in main
+[lidar_near_filter-22]     rclpy.spin(node)
+[lidar_near_filter-22]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[lidar_near_filter-22]     executor.spin_once()
+[lidar_near_filter-22]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[lidar_near_filter-22]     self._spin_once_impl(timeout_sec)
+[lidar_near_filter-22]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[lidar_near_filter-22]     handler, entity, node = self.wait_for_ready_callbacks(
+[lidar_near_filter-22]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[lidar_near_filter-22]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[lidar_near_filter-22]     return next(self._cb_iter)
+[lidar_near_filter-22]            ^^^^^^^^^^^^^^^^^^^
+[lidar_near_filter-22]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[lidar_near_filter-22]     wait_set = _rclpy.WaitSet(
+[lidar_near_filter-22]                ^^^^^^^^^^^^^^^
+[lidar_near_filter-22] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 350199]
+[INFO] [robot_state_publisher-4]: process has finished cleanly [pid 350201]
+[INFO] [costmap_filter_info_server-16]: process has finished cleanly [pid 350213]
+[INFO] [map_server-6]: process has finished cleanly [pid 350203]
+[INFO] [amcl-8]: process has finished cleanly [pid 350205]
+[INFO] [map_server-7]: process has finished cleanly [pid 350204]
+[INFO] [map_server-15]: process has finished cleanly [pid 350212]
+[INFO] [lifecycle_manager-13]: process has finished cleanly [pid 350210]
+[INFO] [lifecycle_manager-17]: process has finished cleanly [pid 350214]
+[INFO] [behavior_server-11]: process has finished cleanly [pid 350208]
+[INFO] [lifecycle_manager-14]: process has finished cleanly [pid 350211]
+[INFO] [vision_stand_in-20]: process has finished cleanly [pid 350224]
+[INFO] [bt_navigator-12]: process has finished cleanly [pid 350209]
+[INFO] [plan_keep-19]: process has finished cleanly [pid 350220]
+[INFO] [plan_keep-19]: process started with pid [350705]
+[INFO] [scan_filter-18]: process has finished cleanly [pid 350217]
+[INFO] [controller_server-9]: process has finished cleanly [pid 350206]
+[ERROR] [cmd_response-3]: process has died [pid 350200, exit code 1, cmd '/home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/lib/fleet_gz_sim/cmd_response --ros-args -r __node:=cmd_response -r __ns:=/pode1 --params-file /tmp/launch_params_6g_q6x_z'].
+[ERROR] [lidar_near_filter-22]: process has died [pid 350233, exit code 1, cmd '/home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/lib/fleet_gz_sim/lidar_near_filter --ros-args -r __node:=lidar_near_filter -r __ns:=/pode1 --params-file /tmp/launch_params_3qn05wcu'].
+[INFO] [pode_fsm_node-21]: process has finished cleanly [pid 350230]
+[INFO] [planner_server-10]: process has finished cleanly [pid 350207]
+[ERROR] [gz_server-1]: process has died [pid 350198, exit code -11, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/person-model-gz/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_d2.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[INFO] [plan_keep-19]: sending signal 'SIGINT' to process[plan_keep-19]
+[INFO] [plan_keep-19]: process has finished cleanly [pid 350705]
