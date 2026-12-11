@@ -2,6 +2,7 @@
 #ifndef PODE_TURN_BAND__TURN_BAND_SHIM_HPP_
 #define PODE_TURN_BAND__TURN_BAND_SHIM_HPP_
 
+#include <atomic>
 #include <cstddef>
 #include <memory>
 #include <mutex>
@@ -68,7 +69,7 @@ protected:
   bool toFrame(
     const geometry_msgs::msg::PoseStamped & in, const std::string & frame,
     geometry_msgs::msg::PoseStamped & out);
-  // (v, w)로 굴린 원호가 닿지 않는가: check_s 또는 돈 각이 turn에 닿을 때까지
+  // (v, w)로 굴린 원호가 닿지 않는가: check_s 또는 길 쪽으로 돈 각이 turn(부호 있는 각)에 닿을 때까지
   bool arcFree(double x, double y, double yaw, double v, double w, double turn);
   // 구간 명령을 정했으면 참과 (v, w)
   bool bandCommand(
@@ -88,7 +89,7 @@ protected:
   bool summary_warn_{false};
   Params p_;
   double transform_tolerance_{0.1};
-  double v_cap_{0.0};  // setSpeedLimit 한계, 0 = 없음
+  std::atomic<double> v_cap_{0.0};  // setSpeedLimit 한계, 0 = 없음(속도 한계 콜백은 다른 스레드)
   nav_msgs::msg::Path plan_;
 
   // 통계(compute와 deactivate가 다른 스레드일 수 있어 잠근다)

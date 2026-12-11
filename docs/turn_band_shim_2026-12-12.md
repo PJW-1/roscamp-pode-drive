@@ -20,7 +20,7 @@
 | 75° 넘음 | 지금처럼 제자리 회전(바깥 RotationShim이 한다) |
 
 - **각 a의 정의:** RotationShim과 같다. 받은 경로(`setPlan`)의 첫 점에서 `forward_sampling_distance`(A3g 0.15 m) 이상 떨어진 첫 점을 고르고, 그 점을 로봇 자세의 틀(controller가 넘기는 `pose`의 frame)로 옮겨 몸 기준 atan2(y, x)를 잰다. 그런 점이 없으면 경로 끝점. 판정 도구 `tools/nav_bench/shim_metrics.py`의 `shim_angle`도 같은 정의다.
-- **회전 w:** 목표 w = sign(a) · 1.0 rad/s. RotationShim처럼 받은 속도의 w에서 `max_angular_accel`(A3g 3.2 rad/s²) · 주기(1 / `controller_frequency`)만큼만 바꾼다.
+- **회전 w:** 목표 w = sign(a) · 1.0 rad/s. RotationShim처럼 받은 속도의 w에서 `max_angular_accel`(A3g 3.2 rad/s²) · 주기(1 / `controller_frequency`)만큼만 바꾼다. 그 뒤 상한 ±1.0으로 자른다(받은 |w|가 1.0을 넘으면 상한이 가속 한계보다 먼저).
 - **속도 한계:** `setSpeedLimit`이 오면 안쪽에 넘기고, 구간 v도 같은 한계로 자른다(0 이하 = 한계 없음, 백분율이면 `turn_band_v_max` 기준).
 - **goal 가까이:** 로봇이 경로 끝점에서 `turn_band_goal_dist_m`(0.2 m) 안이면 구간을 쓰지 않고 안쪽에 넘긴다. 도착 회전 · DelayCompShim 도착 단계(0.15 m)와 다투지 않게.
 - **넘기지 못하는 경우:** 경로가 비었거나, 경로 점을 로봇 틀로 옮기지 못하면 안쪽에 넘긴다(구간을 쓰지 않음).
@@ -29,7 +29,7 @@
 
 구간 명령 (v, w)를 내기 전에, 그 명령을 그대로 이어 갈 때 몸이 쓸고 지나갈 원호를 미리 본다.
 
-1. 지금 자세에서 (v, w)로 굴린 자세를 `turn_band_check_s`(1.0 s, RotationShim `simulate_ahead_time`과 같은 값) 동안, 또는 돈 각이 |a|에 닿을 때까지(RotationShim 충돌 검사와 같은 끝) 본다. 자세 간격은 회전 0.05 rad 이하이면서 이동 0.01 m 이하(DelayCompShim `rollFree`와 같은 간격).
+1. 지금 자세에서 (v, w)로 굴린 자세를 `turn_band_check_s`(1.0 s, RotationShim `simulate_ahead_time`과 같은 값) 동안, 또는 길 쪽으로 돈 각이 |a|에 닿을 때까지(RotationShim 충돌 검사와 같은 끝) 본다. 가속 한계 때문에 w가 아직 길 반대쪽이면 각이 줄지 않으므로 `turn_band_check_s` 끝까지 본다. 자세 간격은 회전 0.05 rad 이하이면서 이동 0.01 m 이하(DelayCompShim `rollFree`와 같은 간격).
 2. 자세마다 몸 직사각형(길이 0.12 m × 폭 0.112 m, 가운데가 회전 중심에서 x −0.018 m: x −0.078 ~ 0.042, y ±0.056)의 테두리 비용을 local costmap에서 읽는다(`FootprintCollisionChecker::footprintCostAtPose`, Nav2 검사와 같은 방식). 이 직사각형은 local costmap 다각형 발자국(x −0.076 ~ 0.040, y ±0.056)을 모두 덮는다(사방 2 mm 이하 더 큼).
 3. 어느 자세라도 비용이 254(LETHAL) 이상이면 닿을 것으로 본다. 모름(255)은 costmap이 모름을 추적할 때만 닿음으로 본다(RotationShim · DelayCompShim과 같음).
 4. 닿으면 속도를 줄여 다시 본다: v → v/2 → v/4 → 0(제자리 회전, 같은 w). 처음으로 닿지 않는 값을 낸다.
@@ -94,7 +94,7 @@ RotationShim(75°로 올림) → TurnBandShim(새) → TimingShim → DelayCompS
 
 ### 2.2 판정 규칙
 
-- 유효 판: 실시간 비 ≥ 0.9(`a4_analyze.RTF_MIN`, 모자라면 보충 칸 `<칸>_r1`에서 채움, A3h와 같은 `merge_cell`). controller마다 유효 5판이 안 되면 "판정 못 함".
+- 유효 판: 실시간 비 ≥ 0.9(`a4_analyze.RTF_MIN`, 모자라면 보충 칸 `<칸>_r1`에서 채움, A3h와 같은 `merge_cell`). 실시간 비를 모르는 판(`wall_s` 없음)은 유효 판으로 치지 않는다. controller마다 유효 5판이 안 되면 "판정 못 함".
 - **더한 조건(조임, 원문에 없음):** TB 성공(Nav2 SUCCEEDED + goal 0.10 m 안) 5/5. 성공 못 한 판의 시간이 구간 시간 비교를 흐리지 않게.
 - **장면이 현상을 재현했는가:** A3g 가던 중 제자리 회전 합이 0이면 "적음"을 채울 수 없다. 이때는 "판정 못 함(장면이 회전을 만들지 못함)"으로 내고 장면을 다시 정한다(통과로 치지 않음).
 - **멈춤 비교가 불가능할 때:** A3g 0.5 s 멈춤 합이 0이면 원문 "적음"은 채울 수 없다. 이때 그 항목은 "판정 못 함(A3g 멈춤 0)"이고, TB도 0이면 받아들일지는 사용자 결정 거리로 남긴다(도구가 정하지 않음).
@@ -139,3 +139,4 @@ bash $S/run_tb.sh judge              # 판정 → results/2026-12-12/turn_band/j
 ## 7. 바꾼 기록
 
 - 2026-12-12 02시: 처음 씀(시험 · 구현 전).
+- 2026-12-12 03시(판 전, Codex 검토 반영): 원호 검사 끝을 "길 쪽으로 돈 각"으로 고침(반대쪽 w면 check_s 끝까지), w 상한이 가속 한계보다 먼저임을 적음, 실시간 비를 모르는 판을 유효 판에서 뺌(조임), 장면 카트의 놓인 yaw를 0으로 고침(전에는 마지막 구간 방향 −90°로 놓여 남쪽 틈이 0.181 m였음, 지금 0.191 m). 판정 기준 수치는 바꾸지 않았다.

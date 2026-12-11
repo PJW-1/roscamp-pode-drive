@@ -147,12 +147,24 @@ def test_end_to_end_slow_leg_needs_supplement(tmp_path):
     assert s["TB"]["n"] == 4 and s["grade"] == "판정 못 함"
 
 
+def test_unknown_rtf_leg_is_not_valid(tmp_path):
+    recs = [fake_rec(tj.A3G, k, a3g_segs()) for k in range(5)] + [fake_rec(tj.TB, k, tb_segs()) for k in range(5)]
+    del recs[-1]["wall_s"]  # 실시간 비를 모름: 유효 판(≥ 0.9)으로 치지 않는다
+    write_cell(tmp_path / "sim", recs)
+    out = tmp_path / "judge"
+    tj.main(["--root", str(tmp_path / "sim"), "--out", str(out)])
+    s = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    assert s["TB"]["n"] == 4 and s["grade"] == "판정 못 함"
+
+
 def test_scene_drop_cart():
     cfg = tj.mv.load(tj.SCENE)
     m = cfg["movers"]["tb_cart"]
     assert m.once and m.start_x == 0.62 and m.speed > 0
-    x, y = m.path[-1]
-    assert (y - m.size[1] / 2) - 0.404 > 0.19  # 남쪽 틈 0.191 m(12-10 실물 19 cm)
+    # 놓인 자세: movers.pose_at은 마지막 구간 방향을 상자 yaw로 쓴다. yaw 0이어야 x 0.12 · y 0.10 그대로
+    x, y, yaw = tj.mv.pose_at(m, 1e9)
+    assert abs(yaw) < 1e-9
+    assert abs((y - m.size[1] / 2) - 0.404 - 0.191) < 1e-3  # 남쪽 틈 0.191 m(12-10 실물 19 cm)
     assert 0.754 - (y + m.size[1] / 2) < 0.112  # 북쪽 틈은 몸 폭보다 좁다(못 지남)
     assert m.path[0][1] > 0.98  # 처음에는 경기장 밖
     assert cfg["scenarios"] == {"tb_drop": ["tb_cart"]}

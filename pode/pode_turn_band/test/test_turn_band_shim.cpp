@@ -294,6 +294,21 @@ TEST_F(TurnBandTest, ArcHitFallsBackToRotateInPlace)
   EXPECT_EQ(shim_->fake->computes, 0);
 }
 
+// 받은 w가 반대쪽이라 명령 w도 반대쪽이면 각이 줄지 않으므로 check_s 끝까지 본다
+TEST_F(TurnBandTest, ArcAwayFromPathChecksFullHorizon)
+{
+  makeOn();
+  // 30° 왼쪽, 받은 w −1.0 → 명령 w −0.84. |a|/|w| = 0.62 s에서 끝내면 x 약 0.072만 보고,
+  // 1.0 s 끝까지 보면 x 약 0.104까지 본다
+  shim_->cost_fn = [](double x, double, double) {return x > 0.09 ? 254.0 : 0.0;};
+  shim_->setPlan(plan(30.0));
+  const auto p = pose();
+  const auto v = vel(-1.0);
+  const auto o = shim_->computeVelocityCommands(p, v, nullptr);
+  EXPECT_NEAR(o.twist.angular.z, -0.84, 1e-9);
+  EXPECT_NEAR(o.twist.linear.x, lineV(30.0) / 2.0, 1e-9);
+}
+
 // 제자리 회전도 닿으면 안쪽(MPPI)에 넘긴다
 TEST_F(TurnBandTest, RotationHitPassesToInner)
 {

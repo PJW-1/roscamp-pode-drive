@@ -103,6 +103,9 @@ def leg_rows(root: Path, cell: str, scene: Path = SCENE):
     cfg = {**mv.load(scene), "cmd_period_s": 0.05}
     body, statics = mt.footprint(), mt.arena_rects()
     used, info = a4.merge_cell(root, cell)
+    # merge_cell은 실시간 비를 모르는 판(wall_s 없음)을 남긴다. 유효 판은 ≥ 0.9를 확인한 것만(기준 2.2절)
+    info["unknown_rtf"] = sorted((r["controller"], r["repeat"]) for r, _ in used if a4.rtf(r) is None)
+    used = [(r, s) for r, s in used if a4.rtf(r) is not None]
     rows = []
     for rec, src in used:
         m = mt.leg_metrics(rec, cfg, body, statics)

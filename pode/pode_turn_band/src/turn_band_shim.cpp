@@ -302,10 +302,11 @@ bool TurnBandShim::bandCommand(
   if (v0 < 0.0) {
     return false;
   }
-  if (v_cap_ > 0.0) {
-    v0 = std::min(v0, v_cap_);
+  const double cap = v_cap_.load();
+  if (cap > 0.0) {
+    v0 = std::min(v0, cap);
   }
-  // 길 쪽으로 최대 w, 받은 w에서 가속 한계만큼만 바꾸고 상한으로 자른다
+  // 길 쪽으로 최대 w, 받은 w에서 가속 한계만큼만 바꾸고 상한으로 자른다(상한이 가속 한계보다 먼저)
   const double lim = p_.max_angular_accel * p_.dt;
   w = std::copysign(p_.w, a);
   w = std::min(std::max(w, velocity.angular.z - lim), velocity.angular.z + lim);
@@ -313,7 +314,7 @@ bool TurnBandShim::bandCommand(
   // 원호 검사: v → v/2 → v/4 → 0(제자리 회전). 모두 닿으면 안쪽에 넘긴다
   const double tries[4] = {v0, v0 / 2.0, v0 / 4.0, 0.0};
   for (int i = 0; i < 4; ++i) {
-    if (arcFree(x, y, yaw, tries[i], w, std::abs(a))) {
+    if (arcFree(x, y, yaw, tries[i], w, a)) {
       v = tries[i];
       std::lock_guard<std::mutex> lock(stats_mutex_);
       ++band_;
@@ -347,8 +348,10 @@ bool TurnBandShim::toFrame(
 
 bool TurnBandShim::arcFree(double x, double y, double yaw, double v, double w, double turn)
 {
-  // check_s 동안, 또는 돈 각이 turn에 닿을 때까지(RotationShim 검사와 같은 끝)
-  const double t_end = std::abs(w) > 1e-9 ? std::min(p_.check_s, turn / std::abs(w)) : p_.check_s;
+  // check_s 동안, 또는 길 쪽으로 돈 각이 turn(부호 있음)에 닿을 때까지(RotationShim 검사와 같은 끝).
+  // w가 길 반대쪽이면 각이 줄지 않으므로 check_s 끝까지 본다
+  const bool toward = std::abs(w) > 1e-9 && w * turn > 0.0;
+  const double t_end = toward ? std::min(p_.check_s, std::abs(turn) / std::abs(w)) : p_.check_s;
   // 자세 간격: 회전 0.05 rad 이하, 이동 0.01 m 이하(DelayCompShim rollFree와 같음)
   const int n = std::max(1, static_cast<int>(std::ceil(
       std::max(std::abs(w) * t_end / 0.05, std::abs(v) * t_end / 0.01) - 1e-9)));
