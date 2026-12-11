@@ -222,6 +222,31 @@ def test_rejected_order_update_restores_the_previous_goal():
     assert sgm.activity_at(REJECTED, "pode1", 4.1)["done_seq"] == 2  # 이전 goal의 피드백을 버리지 않는다
 
 
+UPDATE = REJECTED[:len(REC) + 1]  # 갱신(goal 10)까지
+
+
+def test_new_goal_feedback_accepts_the_update_and_drops_the_previous_goal():
+    # 새 goal 피드백이 오면 fleet_core는 갱신 수락으로 보고 이전 goal을 놓는다(order_answers.py on_move_feedback)
+    rec = UPDATE + [{"t": 3.1, "in": "on_move_feedback", "args": ["pode1", 10, 1, False, "", 0.2]},
+                    {"t": 3.2, "in": "on_move_result", "args": ["pode1", 9, False, "ABORTED", 1]}]
+    act = sgm.activity_at(rec, "pode1", 3.5)
+    assert act["cmd"]["goal_id"] == 10 and act["cmd"]["result"] is None
+    assert [s["seq_id"] for s in act["cmd"]["base"]] == [1, 2, 3]
+
+
+def test_previous_goal_result_before_the_update_answer_applies_its_last_done_seq():
+    # 갱신 답 전에 이전 goal이 끝나면 되살린 goal에 그 결과의 last_done_seq를 반영한다(results.py → _order_result)
+    rec = UPDATE + [{"t": 3.2, "in": "on_move_result", "args": ["pode1", 9, True, "", 2]}]
+    act = sgm.activity_at(rec, "pode1", 3.5)
+    assert act["cmd"]["goal_id"] == 9 and act["cmd"]["result"]["ok"] and act["done_seq"] == 2
+
+
+def test_pose_at_accepts_a_gap_of_exactly_the_limit():
+    seq = [(0.35, 0.0, 0.0, 0.0), (0.55, 0.2, 0.0, 0.0)]
+    assert 0.55 - 0.35 > 0.2  # 부동소수점으로 0.2를 조금 넘는다
+    assert sgm.pose_at(seq, 0.45) is not None
+
+
 def test_group_min_keeps_the_smallest_gap_per_face_and_activity():
     pose_a = (0.85, 0.364 - 0.056 - 0.02, 0.0)
     pose_b = (0.85, 0.364 - 0.056 - 0.01, 0.0)
