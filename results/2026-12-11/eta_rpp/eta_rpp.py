@@ -94,16 +94,21 @@ class Poses:
         return range(bisect.bisect_left(self.t, t0), bisect.bisect_right(self.t, t1))
 
     def longest_hold(self, t0, t1):
-        """t0 ~ t1 안에서 HOLD_V · HOLD_W 아래로 이어 서 있던 가장 긴 시간."""
-        best, start = 0.0, None
+        """t0 ~ t1 안에서 HOLD_V · HOLD_W 아래로 이어 서 있던 가장 긴 시간(첫 서 있음 다음 표본 사이).
+
+        처음 움직이기 전의 서 있음은 출발 지연이라 세지 않는다.
+        """
+        best, start, moved = 0.0, None, False
         for i in self.span(t0, t1):
             still = self.v[i] < HOLD_V and self.w[i] < HOLD_W
-            if still and start is None:
-                start = self.t[i]
-            if start is not None:
-                best = max(best, self.t[i] - start)
             if not still:
-                start = None
+                moved, start = True, None
+                continue
+            if not moved:
+                continue
+            if start is None:
+                start = self.t[i]
+            best = max(best, self.t[i] - start)
         return best
 
     def end_turn(self, t0, t1):
@@ -280,22 +285,25 @@ def quant(x, step):
     return round(round(x / step) * step, 4)
 
 
-def propose(legs, cur, nav_speed, tol_yaml):
-    """(제안 프로필, 까닭 목록). 값마다 criteria.md 4절의 규칙."""
+def propose(legs, cur, nav_speed, tol_yaml, runs=None):
+    """(제안 프로필, 까닭 목록). 값마다 criteria.md 4절의 규칙. runs: 쓸 판 이름(없으면 legs에 있는 판)."""
     why = {}
-    clean = [g for g in legs if g["clean"] and g["t_move_s"] > 0]
+    clean = [g for g in legs if g["clean"]]
     prop = dict(cur)
     r = pooled_ratio(clean, nav_speed)
     if r is None:
         why["nav_eta_speed_ratio"] = "no clean leg"
     else:
-        runs = sorted({g["run"] for g in clean})
+        runs = sorted(runs if runs is not None else {g["run"] for g in legs})
         per_run = [pooled_ratio([g for g in clean if g["run"] == x], nav_speed) for x in runs]
-        side = {(v > cur["nav_eta_speed_ratio"]) for v in per_run if v is not None}
-        if abs(r - cur["nav_eta_speed_ratio"]) <= RATIO_MIN_CHANGE:
+        c = cur["nav_eta_speed_ratio"]
+        # 판마다 값이 모두 있고, 모두 지금 값의 같은 쪽(같은 값은 어느 쪽도 아님)
+        side = {None if v is None or v == c else v > c for v in per_run}
+        if abs(r - c) <= RATIO_MIN_CHANGE:
             why["nav_eta_speed_ratio"] = f"pooled {r:.3f} within {RATIO_MIN_CHANGE} of current"
-        elif len(side) != 1:
-            why["nav_eta_speed_ratio"] = f"pooled {r:.3f} but runs fall on both sides of current"
+        elif len(side) != 1 or None in side:
+            why["nav_eta_speed_ratio"] = (f"pooled {r:.3f} but not every run is on the same side of current "
+                                          "(or a run has no clean leg)")
         else:
             prop["nav_eta_speed_ratio"] = min(1.0, quant(r, RATIO_STEP))
             why["nav_eta_speed_ratio"] = (f"pooled {r:.3f} -> {prop['nav_eta_speed_ratio']}"
@@ -391,14 +399,15 @@ def main():
     legs = []
     for name, (_, ends, poses, smp) in data.items():
         legs += measure_legs(smp, ends, poses, nav_speed, pass_m)
-    prop, why = propose(legs, cur, nav_speed, tol_yaml)
+    names = sorted(data)
+    prop, why = propose(legs, cur, nav_speed, tol_yaml, names)
 
     # 판 하나 빼고 맞추기(LORO): 나머지 판으로 제안을 내고 뺀 판에서 잰다
-    names = sorted(data)
     fold_prof = {}
     if len(names) >= 3:
         for held in names:
-            fp, _ = propose([g for g in legs if g["run"] != held], cur, nav_speed, tol_yaml)
+            fp, _ = propose([g for g in legs if g["run"] != held], cur, nav_speed, tol_yaml,
+                            [n for n in names if n != held])
             fold_prof[held] = fp
     profiles = {"current": cur, "proposed": prop, **{f"fold_{k}": v for k, v in fold_prof.items()}}
     scan = []
@@ -430,7 +439,7 @@ def main():
             errs += err_list(pick, ends_all[r], name, ok, key)
         return summarise(errs)
 
-    clean_legs = [g for g in legs if g["clean"] and g["t_move_s"] > 0]
+    clean_legs = [g for g in legs if g["clean"]]
     tl = turn_legs(legs)
     r_pool = pooled_ratio(clean_legs, nav_speed)
     r_ci = boot_ci(clean_legs, lambda L: pooled_ratio(L, nav_speed)) if clean_legs else (None, None)
@@ -455,7 +464,9 @@ def main():
         verdict = (f"KEEP {cur['nav_eta_speed_ratio']} / {cur['nav_turn_rps']} / {cur['nav_goal_tolerance_m']}: "
                    f"proposal {prop['nav_eta_speed_ratio']} / {prop['nav_turn_rps']} / {prop['nav_goal_tolerance_m']} "
                    f"does not cut clean MAE by {MAE_GAIN:.0%} ({cur_clean['mae']:.3f} -> {prop_clean['mae']:.3f} s)")
-    elif folds and fold_better * 2 <= len(folds):
+    elif len(names) < 3:
+        verdict = f"UNDETERMINED: only {len(names)} usable run(s), the held-out check needs 3 or more"
+    elif fold_better * 2 <= len(folds):
         verdict = (f"KEEP {cur['nav_eta_speed_ratio']} / {cur['nav_turn_rps']} / {cur['nav_goal_tolerance_m']}: "
                    f"proposal improves only {fold_better}/{len(folds)} held-out runs")
     else:
@@ -518,11 +529,21 @@ def main():
         for k, v, _ in scan:
             st = stats(f"scan_{k}_{v}")
             L.append(f"| {k} | {v} | {fmt(st and st['mae'])} | {fmt(st and st['bias'], '{:+.3f}')} |")
+    # criteria.md 2절의 늘리기 조건(3판일 때만 본다)
+    grow = []
+    if len(names) == 3:
+        if len(clean_legs) < 30:
+            grow.append(f"clean nav_goal legs {len(clean_legs)} < 30")
+        if len(tl) < TURN_MIN_LEGS:
+            grow.append(f"turn legs {len(tl)} < {TURN_MIN_LEGS}")
+        if verdict.startswith("CHANGE") and fold_better == 2:
+            grow.append("CHANGE with held-out better exactly 2/3")
+    L += ["", f"늘리기 조건(criteria.md 2절, 3판일 때): {'; '.join(grow) if grow else '해당 없음'}"]
     L += ["", f"**판정: {verdict}**", ""]
     print("\n".join(L))
     if a.json:
         a.json.write_text(json.dumps({"label": a.label, "excluded": excluded, "current": cur, "proposed": prop,
-                                      "why": why, "verdict": verdict, "legs": legs,
+                                      "why": why, "verdict": verdict, "grow": grow, "legs": legs,
                                       "ratio": {"pooled": r_pool, "ci": r_ci, "driven": rd_pool},
                                       "turn": {"pooled": rps_pool, "ci": rps_ci, "legs": len(tl)},
                                       "eta_error": {"current_clean": cur_clean, "proposed_clean": prop_clean,

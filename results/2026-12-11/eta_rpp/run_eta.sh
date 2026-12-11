@@ -7,8 +7,9 @@
 #   - 도메인 ETA_DOMAIN(기본 88), GZ_PARTITION etarpp_<pid>, 판 폴더 R/runs/<번호>
 #   - bag 토픽은 ETA 분석 · 참 자세 확인에 필요한 것만(costmap · scan을 뺐다. 판정에 안 씀)
 #   - 판 앞에 설치본 기본 파라미터가 rpp 프로필(1.0 / 1.0 / 0.05) · eta_from_plan 켬 · clean_band_from_plan 켬인지 본다
-#   - 무효 판(h4_judge.py --check: fleet_record 없음 · MEMSTOP · RTF < 0.9 또는 없음)은 같은 번호로 다시 돈다.
-#     같은 까닭의 무효가 이 실행에서 두 번 나오면 멈춘다(criteria.md 6절 "같은 실패 두 번이면 멈추고 보고")
+#   - 무효 판(h4_judge.py --check: fleet_record 없음 · MEMSTOP(감시자 표지 포함) · RTF < 0.9 또는 없음, 그리고 이 소스로
+#     재생한 결과가 기록과 다름)은 같은 번호로 다시 돈다. 같은 까닭의 무효가 두 번이면(앞 실행에서 옮겨 둔 무효 판 포함) 멈춘다
+#     (criteria.md 6절 "같은 실패 두 번이면 멈추고 보고")
 #   - N판이 끝나면 eta_rpp.py로 분석해 R/analysis/table.md · result.json을 쓴다
 # 사용(WSL, 무거운 작업 잠금 두 칸 가운데 빈 칸):
 #   flock -n ~/ros2camp/.heavy_run.lock2 env HEAVY_LOCK=$HOME/ros2camp/.heavy_run.lock2 HEAVY_LOCK_HELD=1 \
@@ -113,12 +114,21 @@ one() {  # $1 = 판 폴더. 0 판이 끝남, 5 precheck, 75 가드
   lpid=""; bpid=""
   sleep 5
   gz_guard_post >> "$out/run_meta.txt" 2>&1 || echo "guard post failed" >> "$out/run_meta.txt"
+  # 판 중 메모리 감시자(gz_guard.sh)가 판을 끊었으면 memstop_* 표지만 남는다: run_meta에 MEMSTOP을 적어 무효로 만든다
+  if [ -n "$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' -newer "$out/precheck.txt" 2>/dev/null)" ]; then
+    echo "[$(basename "$out")] MEMSTOP by the guard watcher" | tee -a "$out/run_meta.txt"
+  fi
   cd "$OUT" || return 1
   [ -e "$GZ_GUARD_DIR/STOP" ] && return 75
   return 0
 }
 
-declare -A seen  # 무효 까닭(첫 낱말) -> 횟수
+REPO=$(cd "$HERE/../../.." && pwd)
+declare -A seen  # 무효 까닭(첫 낱말) -> 횟수. 앞 실행에서 옮겨 둔 무효 판(invalid_reasons.txt)도 센다
+for f in "$OUT"/*.invalid_*/invalid_reasons.txt; do
+  [ -e "$f" ] || continue
+  for w in $(cat "$f"); do seen[$w]=$(( ${seen[$w]:-0} + 1 )); done
+done
 say "etarpp start: N=$N build=$BUILD_DIR code=${CODE:-?} domain=$DOMAIN partition=$GZ_PARTITION chain=$GZ_CHAIN profile=$prof"
 for i in $(seq 1 "$N"); do
   RUN=$OUT/$i
@@ -131,10 +141,18 @@ for i in $(seq 1 "$N"); do
     [ $rc = 0 ] || { say "run $i stopped (rc=$rc: 5 precheck, 75 guard)"; exit 1; }
     check=$(python3 "$NGC/h4/h4_judge.py" --check "$RUN" 2>"$RUN/check.err"); crc=$?
     say "run $i check rc=$crc $check"
-    if [ $crc = 0 ]; then date -Is > "$RUN/DONE"; break; fi
-    # 까닭마다 첫 낱말로 센다(fleet_record / MEMSTOP / real-time ...). 판정 도구가 실패하면 그 자체를 까닭으로 센다
-    reasons=$(python3 -c "import json,sys; print(' '.join(sorted({w.split()[0] for w in json.loads(sys.argv[1])['invalid']})))" "$check" 2>/dev/null)
-    [ -n "$reasons" ] || reasons=check_error
+    if [ $crc = 0 ]; then
+      # 분석은 이 소스로 재생한다: 기록과 같아야 쓸 수 있다(criteria.md 6절)
+      python3 "$REPO/tools/replay.py" "$RUN/fleet_record.jsonl" > "$RUN/replay.txt" 2>&1; prc=$?
+      say "run $i replay rc=$prc $(tail -n 1 "$RUN/replay.txt")"
+      if [ $prc = 0 ]; then date -Is > "$RUN/DONE"; break; fi
+      reasons=replay
+    else
+      # 까닭마다 첫 낱말로 센다(no(fleet_record) / MEMSTOP / real-time). 판정 도구가 실패하면 그 자체를 까닭으로 센다
+      reasons=$(python3 -c "import json,sys; print(' '.join(sorted({w.split()[0] for w in json.loads(sys.argv[1])['invalid']})))" "$check" 2>/dev/null)
+      [ -n "$reasons" ] || reasons=check_error
+    fi
+    echo "$reasons" > "$RUN/invalid_reasons.txt"
     move_aside "$RUN" invalid || { say "cannot move run $i aside: stop"; exit 1; }
     for w in $reasons; do
       seen[$w]=$(( ${seen[$w]:-0} + 1 ))
@@ -145,8 +163,8 @@ done
 
 mkdir -p "$R/analysis"
 args=()
-for d in "$OUT"/*; do [ -e "$d/DONE" ] && args+=(--run "$(basename "$d")=$d"); done
-nice -n 10 python3 "$HERE/eta_rpp.py" --code "$(cd "$HERE/../../.." && pwd)" "${args[@]}" --scan \
+for i in $(seq 1 "$N"); do [ -e "$OUT/$i/DONE" ] && args+=(--run "$i=$OUT/$i"); done  # 1 ~ N번만
+nice -n 10 python3 "$HERE/eta_rpp.py" --code "$REPO" "${args[@]}" --scan \
   --label "calibration runs $R (build ${CODE:-$BUILD_DIR})" --json "$R/analysis/result.json" \
   > "$R/analysis/table.md" 2> "$R/analysis/analysis.err"
 arc=$?

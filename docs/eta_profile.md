@@ -47,14 +47,15 @@ ETA는 경로의 회전 횟수 · 각도를 세지 않는다. Nav2 goal 조각�
    - `nav_turn_rps`: controller 설정의 제자리 회전 각속도(MPPI는 RotationShim의 `rotate_to_heading_angular_vel`)를 출발점으로, 끝에서 도는 데 걸린 시간으로 확인한다.
    - `nav_goal_tolerance_m`: 그 controller가 쓰는 goal checker의 `xy_goal_tolerance`.
 3. 두 yaml(`fleet_params.yaml`, `fleet_params_real.yaml`)의 `eta_profiles.<이름>`에 적고 `eta_profile`을 바꾼다.
-4. 아래 두 칸에 기록을 남긴다. 2026-12-10 RPP 기준 평균 오차 3.07 s는 견줄 참고 값이다.
+4. 아래 두 칸에 기록을 남긴다. 견줄 참고 값으로 적었던 "2026-12-10 RPP 기준 평균 오차 3.07 s"는 출처를 찾지 못했다(아래 값 맞추기 기록).
 
 ## 값 맞추기 기록
 
 - 값 맞추기 계획(2026-12-11, 판 전): rpp 세 값을 좁은 틈 costmap 위 Gazebo H4 장면 3판으로 다시 잰다.
   장면 · 판 수 · 값 내는 방법 · 바꿈 / 유지 판정 · ETA 오차 지표 · 무효 판 · 멈춤 규칙은 `results/2026-12-11/eta_rpp/criteria.md`,
   실행기 `run_eta.sh`, 분석 `eta_rpp.py`. 아직 판을 돌리지 않았고 위 값은 그대로다.
-  위 4번의 3.07 s는 2026-12-10 측정으로 찾지 못했다. 같은 숫자는 헤드리스 nav_goal 전체 MAE 3.072 s(12-05 · 12-07)다(criteria.md 5절).
+  위 4번의 3.07 s는 2026-12-10 측정으로 찾지 못했다. 같은 숫자는 헤드리스 eta 갈래 80판의 nav_goal 전체 MAE(평균 오차가 아님) 3.072 s(12-05 · 12-07)다.
+  기다림이 든 표본이라 Gazebo 값과 바로 견주지 않는다(criteria.md 5절).
 
 ## 검증 기록
 

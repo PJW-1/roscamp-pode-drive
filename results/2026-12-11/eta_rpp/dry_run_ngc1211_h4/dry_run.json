@@ -17,6 +17,7 @@
   "nav_goal_tolerance_m": "yaml general_goal_checker xy_goal_tolerance 0.05 (same)"
  },
  "verdict": "KEEP 1.0 / 1.0 / 0.05: proposal 0.86 / 0.85 / 0.05 does not cut clean MAE by 5% (0.484 -> 0.829 s)",
+ "grow": [],
  "legs": [
   {
    "run": "1_on",

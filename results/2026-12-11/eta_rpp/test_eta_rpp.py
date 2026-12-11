@@ -45,7 +45,7 @@ def test_ratio_changes_only_when_far_from_current_and_runs_agree():
     assert prop["nav_eta_speed_ratio"] == 0.9
     legs = [leg("a", 0.8, 10 / 0.12 * 0.1), leg("b", 1.05, 10 / 0.12 * 0.1), leg("c", 0.8, 10 / 0.12 * 0.1)]  # 한 판이 1.0 위
     prop, why = E.propose(legs, CUR, 0.12, 0.05)
-    assert prop["nav_eta_speed_ratio"] == 1.0 and "both sides" in why["nav_eta_speed_ratio"]
+    assert prop["nav_eta_speed_ratio"] == 1.0 and "same side" in why["nav_eta_speed_ratio"]
     prop, _ = E.propose([leg("a", 0.98, 1 / 0.12)], CUR, 0.12, 0.05)
     assert prop["nav_eta_speed_ratio"] == 1.0
 
@@ -72,3 +72,24 @@ def test_tolerance_follows_the_yaml_only():
     assert prop["nav_goal_tolerance_m"] == 0.05
     prop, _ = E.propose([leg("a", 1, 1 / 0.12)], CUR, 0.12, 0.08)
     assert prop["nav_goal_tolerance_m"] == 0.08
+
+
+def test_the_start_delay_is_not_a_hold_and_a_hold_ends_at_the_last_still_sample():
+    ps = track([(3, 0, 0), (3, 0.12, 0)])  # 3 s 서 있다 출발: 출발 지연
+    assert ps.longest_hold(0, 6) == 0.0
+    ps = track([(2, 0.12, 0), (1.9, 0, 0), (2, 0.12, 0)])  # 가운데 1.9 s(차분 폭 때문에 조금 짧게 보임)
+    assert ps.longest_hold(0, 6) < 2.0
+
+
+def test_a_run_at_exactly_the_current_value_or_without_clean_legs_blocks_a_ratio_change():
+    m = 10 / 0.12 * 0.1
+    prop, _ = E.propose([leg("a", 0.8, m), leg("b", 1.0, m), leg("c", 0.8, m)], CUR, 0.12, 0.05)
+    assert prop["nav_eta_speed_ratio"] == 1.0
+    legs = [leg("a", 0.8, m), leg("b", 0.8, m), leg("c", 0.8, m, clean=False)]
+    prop, _ = E.propose(legs, CUR, 0.12, 0.05, runs=["a", "b", "c"])
+    assert prop["nav_eta_speed_ratio"] == 1.0
+
+
+def test_a_clean_leg_with_no_moving_time_still_counts_its_distance():
+    m = 10 / 0.12 * 0.1
+    assert math.isclose(E.pooled_ratio([leg("a", 0.8, m), leg("a", 0.1, 0.0)], 0.12), 0.9)

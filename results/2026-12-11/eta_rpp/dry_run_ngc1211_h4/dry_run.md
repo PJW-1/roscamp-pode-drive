@@ -62,5 +62,7 @@
 | nav_turn_rps | 1.1 | 0.502 | -0.419 |
 | nav_turn_rps | 1.2 | 0.521 | -0.456 |
 
+늘리기 조건(criteria.md 2절, 3판일 때): 해당 없음
+
 **판정: KEEP 1.0 / 1.0 / 0.05: proposal 0.86 / 0.85 / 0.05 does not cut clean MAE by 5% (0.484 -> 0.829 s)**
 
