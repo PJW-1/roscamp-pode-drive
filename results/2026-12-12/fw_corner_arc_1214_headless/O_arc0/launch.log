@@ -1,0 +1,179 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-12-02-53-21-728794-DESKTOP-6OULORO-374962
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [fleet_manager_node-1]: process started with pid [374967]
+[INFO] [sim_clock_node-2]: process started with pid [374968]
+[INFO] [fake_pode_node-3]: process started with pid [374969]
+[INFO] [fake_workcell_node-4]: process started with pid [374970]
+[INFO] [fake_arm_node-5]: process started with pid [374971]
+[INFO] [fake_central_node-6]: process started with pid [374972]
+[INFO] [fake_bridge_node-7]: process started with pid [374973]
+[fake_arm_node-5] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_arm_node-5] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_pode_node-3] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_pode_node-3] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_central_node-6] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_central_node-6] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_workcell_node-4] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_workcell_node-4] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] [INFO] [1797011607.885927096] [fleet_manager]: system mode TEST, telling the robots; dispatch waits until every Pode reports it or 2 s
+[fleet_manager_node-1] [WARN] [1797011607.886861996] [fleet_manager]: ARM_STATE_LOST arm_left state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [WARN] [1797011607.887216596] [fleet_manager]: ARM_STATE_LOST arm_right state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [INFO] [1797011607.961979296] [fleet_manager]: bridge epoch 1 (boot_id 4dcbcb15-41e4-42ea-ab97-0458c964dc92)
+[fleet_manager_node-1] [INFO] [1797011608.067442596] [fleet_manager]: ARM_STATE_BACK arm_left state back: IDLE
+[fleet_manager_node-1] [INFO] [1797011608.067992296] [fleet_manager]: ARM_STATE_BACK arm_right state back: IDLE
+[fleet_manager_node-1] [INFO] [1797011608.264232296] [fleet_manager]: system mode TEST came, dispatch opens (every Pode reports it)
+[fleet_manager_node-1] [INFO] [1797011608.265311996] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-1] [INFO] [1797011608.265968696] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [INFO] [1797011609.869628898] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1797011613.966629403] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-1] [INFO] [1797011613.969099403] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1797011618.665828908] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-1] [INFO] [1797011618.666569208] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT', 'E-1']
+[fleet_manager_node-1] [INFO] [1797011623.363585713] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-1] [INFO] [1797011623.364301313] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797011628.463453719] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-1] [INFO] [1797011628.465597319] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797011632.971689024] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-1] [INFO] [1797011632.972291124] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-1] [INFO] [1797011638.061892931] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-1] [INFO] [1797011638.062683231] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1797011642.271800136] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-1] [INFO] [1797011642.272442536] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1797011647.361078742] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-1] [INFO] [1797011647.362026142] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[fleet_manager_node-1] [INFO] [1797011651.587589847] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-1] [INFO] [1797011651.588321447] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797011663.766770061] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-1] [INFO] [1797011663.767436961] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797011665.992477363] [fleet_manager]: CLEAN_LINE_DONE line 10 (11/14)
+[fleet_manager_node-1] [INFO] [1797011665.993428563] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797011672.967528571] [fleet_manager]: CLEAN_LINE_DONE line 11 (12/14)
+[fleet_manager_node-1] [INFO] [1797011672.968295071] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-1] [INFO] [1797011678.066002076] [fleet_manager]: CLEAN_LINE_DONE line 12 (13/14)
+[fleet_manager_node-1] [INFO] [1797011678.066765176] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-1] [INFO] [1797011684.178224282] [fleet_manager]: CLEAN_LINE_DONE line 13 (14/14)
+[fleet_manager_node-1] [INFO] [1797011684.186575582] [fleet_manager]: CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']
+[fleet_manager_node-1] [INFO] [1797011689.569671886] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+[fleet_manager_node-1] [INFO] [1797011689.570925786] [fleet_manager]: CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']
+[fleet_manager_node-1] [INFO] [1797011696.574412892] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 1 (2/4)
+[fleet_manager_node-1] [INFO] [1797011696.575172492] [fleet_manager]: CLEAN_SENT edge 2 to clean_edge_2, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797011702.015122097] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 2 (3/4)
+[fleet_manager_node-1] [INFO] [1797011702.015768797] [fleet_manager]: CLEAN_SENT edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']
+[fleet_manager_node-1] [INFO] [1797011722.063248407] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 3 (4/4)
+[fleet_manager_node-1] [INFO] [1797011722.063645007] [fleet_manager]: CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []
+[fleet_manager_node-1] [INFO] [1797011722.064498807] [fleet_manager]: CLEAN_SENT back to E-1, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [INFO] [1797011722.568237307] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+[fleet_manager_node-1] [INFO] [1797011725.362142403] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 117.1 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4
+[fleet_manager_node-1] [INFO] [1797011725.362545403] [fleet_manager]: CLEAN_LAPS_END 1 laps done, stays at P-1
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[sim_clock_node-2] Traceback (most recent call last):
+[sim_clock_node-2]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/sim_clock_node", line 33, in <module>
+[sim_clock_node-2]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'sim_clock_node')())
+[sim_clock_node-2]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[sim_clock_node-2]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/python3.12/site-packages/fake_robots/sim_clock_node.py", line 44, in main
+[sim_clock_node-2]     node.destroy_node()
+[sim_clock_node-2]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1956, in destroy_node
+[sim_clock_node-2]     self.destroy_publisher(self._publishers[0])
+[INFO] [fake_bridge_node-7]: sending signal 'SIGINT' to process[fake_bridge_node-7]
+[INFO] [fake_central_node-6]: sending signal 'SIGINT' to process[fake_central_node-6]
+[INFO] [fake_arm_node-5]: sending signal 'SIGINT' to process[fake_arm_node-5]
+[INFO] [fake_workcell_node-4]: sending signal 'SIGINT' to process[fake_workcell_node-4]
+[INFO] [fake_pode_node-3]: sending signal 'SIGINT' to process[fake_pode_node-3]
+[INFO] [sim_clock_node-2]: sending signal 'SIGINT' to process[sim_clock_node-2]
+[ERROR] [fake_bridge_node-7]: process has died [pid 374973, exit code -2, cmd '/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_bridge_node --ros-args -r __node:=fake_bridge --params-file /tmp/launch_params_m7f9riyl'].
+[INFO] [fleet_manager_node-1]: sending signal 'SIGINT' to process[fleet_manager_node-1]
+[sim_clock_node-2]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1836, in destroy_publisher
+[sim_clock_node-2]     publisher.destroy()
+[sim_clock_node-2]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 105, in destroy
+[sim_clock_node-2]     self.__publisher.destroy_when_not_in_use()
+[sim_clock_node-2] KeyboardInterrupt
+[fake_bridge_node-7] Traceback (most recent call last):
+[fake_bridge_node-7]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_bridge_node", line 33, in <module>
+[fake_bridge_node-7]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_bridge_node')())
+[fake_bridge_node-7]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_bridge_node-7]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_bridge_node.py", line 136, in main
+[fake_bridge_node-7]     node.destroy_node()
+[fake_bridge_node-7]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1956, in destroy_node
+[fake_bridge_node-7]     self.destroy_publisher(self._publishers[0])
+[fake_bridge_node-7]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1836, in destroy_publisher
+[fake_bridge_node-7]     publisher.destroy()
+[fake_bridge_node-7]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 105, in destroy
+[fake_bridge_node-7]     self.__publisher.destroy_when_not_in_use()
+[fake_bridge_node-7] KeyboardInterrupt
+[fake_workcell_node-4] Traceback (most recent call last):
+[fake_workcell_node-4]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_workcell_node", line 33, in <module>
+[fake_workcell_node-4]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_workcell_node')())
+[fake_workcell_node-4]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_workcell_node-4]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_workcell_node.py", line 918, in main
+[fake_workcell_node-4]     executor.shutdown()
+[fake_workcell_node-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 1056, in shutdown
+[fake_workcell_node-4]     self._executor.shutdown(wait=wait_for_threads)
+[fake_workcell_node-4]   File "/usr/lib/python3.12/concurrent/futures/thread.py", line 235, in shutdown
+[fake_workcell_node-4]     self._work_queue.put(None)
+[fake_workcell_node-4] KeyboardInterrupt
+[fake_central_node-6] Traceback (most recent call last):
+[fake_central_node-6]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_central_node", line 33, in <module>
+[fake_central_node-6]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_central_node')())
+[fake_central_node-6]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_central_node-6]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_central_node.py", line 220, in main
+[fake_central_node-6]     node.destroy_node()
+[fake_central_node-6]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1956, in destroy_node
+[fake_central_node-6]     self.destroy_publisher(self._publishers[0])
+[fake_central_node-6]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1836, in destroy_publisher
+[fake_central_node-6]     publisher.destroy()
+[fake_central_node-6]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 105, in destroy
+[fake_central_node-6]     self.__publisher.destroy_when_not_in_use()
+[fake_central_node-6] KeyboardInterrupt
+[fake_arm_node-5] Traceback (most recent call last):
+[fake_arm_node-5]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_arm_node", line 33, in <module>
+[fake_arm_node-5]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_arm_node')())
+[fake_arm_node-5]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_arm_node-5]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_arm_node.py", line 230, in main
+[fake_arm_node-5]     executor.shutdown()
+[fake_arm_node-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 1056, in shutdown
+[fake_arm_node-5]     self._executor.shutdown(wait=wait_for_threads)
+[fake_arm_node-5]   File "/usr/lib/python3.12/concurrent/futures/thread.py", line 238, in shutdown
+[fake_arm_node-5]     t.join()
+[fake_arm_node-5]   File "/usr/lib/python3.12/threading.py", line 1147, in join
+[fake_arm_node-5]     self._wait_for_tstate_lock()
+[fake_arm_node-5]   File "/usr/lib/python3.12/threading.py", line 1167, in _wait_for_tstate_lock
+[fake_arm_node-5]     if lock.acquire(block, timeout):
+[fake_arm_node-5]        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_arm_node-5] KeyboardInterrupt
+[ERROR] [sim_clock_node-2]: process has died [pid 374968, exit code -2, cmd '/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/sim_clock_node --ros-args -r __node:=sim_clock --params-file /tmp/launch_params_agi_twwh'].
+[ERROR] [fake_workcell_node-4]: process has died [pid 374970, exit code -2, cmd '/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_workcell_node --ros-args -r __node:=fake_workcell --params-file /tmp/launch_params_9uyghw5d'].
+[fake_arm_node-5] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[fleet_manager_node-1] Traceback (most recent call last):
+[fleet_manager_node-1]   File "/home/pjw/gg_build/arc1214/install/fleet_manager/lib/fleet_manager/fleet_manager_node", line 33, in <module>
+[fleet_manager_node-1]     sys.exit(load_entry_point('fleet-manager==0.1.0', 'console_scripts', 'fleet_manager_node')())
+[fleet_manager_node-1]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fleet_manager_node-1]   File "/home/pjw/gg_build/arc1214/install/fleet_manager/lib/python3.12/site-packages/fleet_manager/fleet_manager_node.py", line 1365, in main
+[fleet_manager_node-1]     node.destroy_node()
+[fleet_manager_node-1]   File "/home/pjw/gg_build/arc1214/install/fleet_manager/lib/python3.12/site-packages/fleet_manager/fleet_manager_node.py", line 231, in destroy_node
+[fleet_manager_node-1]     super().destroy_node()
+[fleet_manager_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1958, in destroy_node
+[fleet_manager_node-1]     self.destroy_subscription(self._subscriptions[0])
+[fleet_manager_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1854, in destroy_subscription
+[fleet_manager_node-1]     subscription.destroy()
+[fleet_manager_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/subscription.py", line 101, in destroy
+[fleet_manager_node-1]     self.handle.destroy_when_not_in_use()
+[fleet_manager_node-1] KeyboardInterrupt
+[ERROR] [fake_arm_node-5]: process has died [pid 374971, exit code -2, cmd '/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_arm_node --ros-args -r __node:=fake_arm_ship --params-file /tmp/launch_params_awuwnt99'].
+[ERROR] [fake_central_node-6]: process has died [pid 374972, exit code -2, cmd '/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_central_node --ros-args -r __node:=fake_central --params-file /tmp/launch_params__mekmqfi'].
+[ERROR] [fleet_manager_node-1]: process has died [pid 374967, exit code -2, cmd '/home/pjw/gg_build/arc1214/install/fleet_manager/lib/fleet_manager/fleet_manager_node --record /home/pjw/gz_runs/arc1214_headless/O_arc0/fleet_record.jsonl --ros-args -r __node:=fleet_manager --params-file /tmp/launch_params_2pggmi_z'].
+[fake_pode_node-3] Traceback (most recent call last):
+[fake_pode_node-3]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_pode_node", line 33, in <module>
+[fake_pode_node-3]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_pode_node')())
+[fake_pode_node-3]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_pode_node-3]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_pode_node.py", line 316, in main
+[fake_pode_node-3]     node.destroy_node()
+[fake_pode_node-3]   File "/home/pjw/gg_build/arc1214/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_pode_node.py", line 158, in destroy_node
+[fake_pode_node-3]     self._move_server.destroy()
+[fake_pode_node-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/action/server.py", line 661, in destroy
+[fake_pode_node-3]     self._handle.destroy_when_not_in_use()
+[fake_pode_node-3] KeyboardInterrupt
+[ERROR] [fake_pode_node-3]: process has died [pid 374969, exit code -2, cmd '/home/pjw/gg_build/arc1214/install/fake_robots/lib/fake_robots/fake_pode_node --ros-args -r __node:=fake_pode3 --params-file /tmp/launch_params_xi3qizqx'].

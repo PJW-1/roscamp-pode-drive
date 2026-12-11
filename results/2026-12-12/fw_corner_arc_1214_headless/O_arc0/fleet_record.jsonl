@@ -1,0 +1,1990 @@
+{"recorded": true, "robots": ["pode3"], "cleaners": ["pode3"], "params": {"basket_capacity": 4, "robot_radius_m": 0.08, "release_margin_extra_m": 0.05, "release_distance_m": 0.2, "release_confirm_samples": 3, "lane_error_warn_m": 0.15, "move_retry_limit": 2, "move_retry_wait_s": 2.0, "arrival_tolerance_m": 0.15, "arrival_settle_s": 1.0, "startup_wait_s": 10.0, "comm_timeout_s": 3.0, "heartbeat_period_s": 0.5, "heartbeat_timeout_s": 1.5, "recover_check_s": 1.0, "arm_cancel_wait_s": 5.0, "robot_timeout_settle_s": 30.0, "arm_retry_wait_s": 2.0, "fill_timeout_s": 1200.0, "swap_timeout_s": 60.0, "cancel_retry_s": 1.0, "cancel_warn_after": 38, "report_retry_s": 1.0, "zone_wait_warn_s": 60.0, "deadlock_grace_s": 5.0, "score_same_call": -4.0, "score_distance_weight": 0.91, "priority_at_station": 200, "priority_has_cargo": 100, "input_pose_margin_m": 1.0, "stall_s": 12.0, "stall_move_m": 0.05, "dock_stall_s": 130.0, "blocked_mark_s": 10.0, "blocked_timeout_s": 60.0, "blocked_reset_m": 0.3, "blocked_reset_s": 20.0, "idle_watch_s": 10.0, "battery_low_pct": 0.0, "battery_charged_pct": 80.0, "dispatch_retry_wait_s": 2.0, "dispatch_retry_limit": 3, "self_recovery_limit_s": 45.0, "traffic_mode": "zones", "nav_speed_mps": 0.12, "nav_eta_speed_ratio": 1.0, "follow_speed_mps": 0.12, "retreat_speed_mps": 0.05, "nav_pass_m": 0.12, "nav_turn_rps": 1.0, "nav_goal_tolerance_m": 0.05, "footprint_radius_m": 0.085, "release_margin_m": 0.05, "zone_clear_m": 0.0, "node_clear_m": 0.2, "lane_follow_gap_s": 4.0, "lane_hysteresis_s": 5.0, "lane_handover_s": 30.0, "dock_wait_estimate_s": 30.0, "blocked_retry_s": 60.0, "near_m": 0.3, "near_stuck_s": 5.0, "outside_zone_m": 0.05, "outside_zone_samples": 5, "pose_jump_window_s": 2.0, "pose_jump_m": 0.15, "pose_jump_quiet_s": 5.0, "redock_wait_s": 10.0, "lost_dock_reach_m": 0.15, "lost_dock_yaw_deg": 15.0, "retreat_clear_m": 0.2, "use_order_model": true, "lookahead_s": 2.0, "standby_lookahead_s": 0.5, "comm_base_hold_extra_s": 3.0, "comm_loss_policy": "stop", "silent_limit_s": 60.0, "start_limit_s": 5.0, "blocked_by_position": true, "obstacle_look_m": 0.3, "check_range_m": 0.6, "check_radius_m": 0.1, "check_interval_s": 5.0, "clear_confirm": 2, "blocked_retry_max_s": 300.0, "plan_split": false, "report_max_in_flight": 4, "report_retry_max_s": 10.0, "clean_reach_m": 0.18, "clean_blocked_s": 2.0, "clean_retry_s": 5.0, "clean_defer_limit": 3, "clean_detour_margin_m": 0.2, "clean_block_look_m": 0.5, "clean_conflict_reach_m": 0.18, "clean_hold_check": "all", "clean_base_check": "all", "clean_conflict_ahead_m": 1.0, "clean_yield_band_m": 0.3, "clean_yield_margin_m": 0.05, "clean_band_from_plan": true, "clean_plan_max_age_s": 60.0, "clean_plan_off_m": 0.15, "clean_yield_near_m": 0.3, "clean_yield_wait_s": 10.0, "clean_stuck_s": 5.0, "clean_wait_max_s": 20.0, "clean_wait_check_s": 1.0, "clean_backup_max_m": 0.3, "clean_tuck_rows": 3, "clean_tuck_clear_m": 0.03, "clean_tuck_wait_s": 30.0, "clean_tuck_lane_m": 0.3, "clean_edge_every": 1, "clean_edge_corner_radius_m": 0, "clean_max_laps": 1, "clean_wait_run_mode": false, "clean_wait_first_order": false, "bridge_reply_limit_s": 3.0, "bridge_retry_first_s": 1.0, "bridge_retry_max_s": 10.0, "bridge_max_in_flight": 4, "skip_cancel_before_move": false, "eta_from_plan": true, "queue_spot_wait": false, "queue_spot_soon_s": 10.0, "queue_spot_wait_max_s": 20.0, "swap_timeout_by_arm": {}}, "map": "# \ubc30\uce58 v7: \ubcbd \uc548\ucabd 1.98 x 0.98 m \uacbd\uae30\uc7a5. \uc9c4\uc5f4\ub300 3\uac1c\uc640 \ucda9\uc804 \uce78\ub9c9\uc774 2\uac1c.\n# \uae09\ud589 \uc904\uc740 y 0.882\uc774\uace0 \uc9c0\ub3c4 \ubcbd\uc740 0.98\uc774\ub2e4. \uc9c4\uc5f4\ub300 \uc11c\ucabd HALL \ub760\ub294 x 0.598\uae4c\uc9c0\ub9cc \ub298\ub9b0\ub2e4.\n#\n#   y\n#  0.98 +---------------+---------------------------------+----------+\n#       |   O  OUT_DOCK | O_X        EXPRESS  <-----------|      J_E |  \uae09\ud589 \uc904 y 0.882, O_X \uae09\ud589 \uc11c\ucabd \ub05d \ub300\uae30\n# 0.794 |               |    +============================+          |  \uc9c4\uc5f4\ub300 A y 0.754~0.794, x 0.654~1.574\n#  0.765+------+        |    |          \uc9c4\uc5f4\ub300 A          |     W_X  |  (1.803, 0.845) \uc6d0\ud638 \uc704, \uae09\ud589 \ub4e4\uba38\ub9ac\n# 0.754 |                    +============================+          |\n#       | O_OUT    O_IN            \uac00\uc6b4\ub370 \ud1b5\ub85c                   M_E    |  y 0.62 \ucd9c\uace0\uc758 \ub450 \uc810, M_E y 0.55\n#       |                                                         [W]|  WORK (1.86, 0.495), \ubd81\ucabd \ubcf4\uae30\n# 0.404 |                +===========+   \ud2c8   +===========+          |  \uc9c4\uc5f4\ub300 y 0.364~0.404, x 0.704~1.014, 1.264~1.574\n#       | E-1   E-2   E-3          \ub0a8\ucabd \ud1b5\ub85c                       Q1 |  y 0.24~0.26, \uce78 \uc785\uad6c\uc640 \uc904 \uc55e\uc790\ub9ac\n#       | P-1 | P-2 | P-3                                  Q2  -^    |  y 0.10 \ucda9\uc804 \uce78, y 0.15 \uc904 \uc785\uad6c\n#  0    +-----+-----+-----+--------------------------------------------+\n#       0    0.25  0.51                                       1.574 1.78  1.98  x\n#\n# \uad6c\uc5ed: \uae09\ud589 \ub760(EXPRESS)\uc640 \ub3c4\ud06c(WORK_DOCK, OUT_DOCK)\ub9cc \uc7a0\uadf8\uace0 HALL\uc774 \ub098\uba38\uc9c0 \ubc14\ub2e5 \uc804\ubd80\ub2e4.\n# HALL\uc5d0\uc11c \ub85c\ubd07\ub07c\ub9ac\ub294 Nav2\uac00 \ud53c\ud558\ubbc0\ub85c peer_obstacles\ub97c \ucf1c\uc57c \ud55c\ub2e4(\uc2e4\ubb3c nav2.launch.py \uae30\ubcf8\uac12\uc740 false).\n# \ud750\ub984: \ucda9\uc804 \uce78 -> \uc785\uad6c E -> \ub0a8\ucabd \ud1b5\ub85c -> \uc904 \uc785\uad6c Q2 -> \uc55e\uc790\ub9ac Q1 -> WORK -> \ubd81\ucabd W_X -> \uae09\ud589 -> O_X -> OUTBOUND -> O_OUT.\n# \ucd9c\uace0\uac00 \ub9c9\ud788\uba74 W -> M_E -> O_IN -> OUTBOUND \uc6b0\ud68c\ub85c\ub97c \uc4f4\ub2e4. \uc11c\ub294 \uc9c0\uc810\uc740 \ub3c4\ud06c\uc640 \uae09\ud589 \ub760\uc5d0\uc11c 0.135 \uc774\uc0c1 \ub5a8\uc5b4\ub728\ub9b0\ub2e4.\nname: arena_v7\nbounds: [0.0, 0.0, 1.98, 0.98]\n# \uc88c\ud45c\ub294 \ubcbd \uc544\ub798 \ub2e8\ucc28 \uba74 \uae30\uc900\uc774\ub2e4(bounds 0.98 x 1.98). lidar \ub192\uc774\uc758 \ubcbd \uba74\uc740 \ub2e8\ucc28\ubcf4\ub2e4 0.006 \ubc14\uae65\uc774\uace0, 1 cm \uc9c0\ub3c4\uc5d0\uc11c\ub294 \uac19\uc740 \ubcbd \uce78\uc5d0 \ub4e0\ub2e4.\n# 2026-11-25 \uc904\uc790(lidar \ub192\uc774, \ubcbd \uba74\uc5d0\uc11c, \ub2e8\ucc28 0.006\uc744 \ube7c\uc11c \ub123\uc74c): \ub0a8\ucabd \ud1b5\ub85c 0.37, \uac00\uc6b4\ub370 \ud1b5\ub85c 0.35, \ub450\uaed8 0.04, \uae09\ud589 \uc57d 0.20,\n# \uc9c4\uc5f4\ub300 A \uc11c\ucabd \ub05d 0.66, \ub0a8\ucabd \uc11c\ucabd \uc9c4\uc5f4\ub300 \uc11c\ucabd \ub05d 0.71, \ub0a8\ucabd \uc9c4\uc5f4\ub300 \uae38\uc774 0.31, \ud2c8 0.25. A\uc640 \ub0a8\ucabd \ub3d9\ucabd \uc9c4\uc5f4\ub300 \ub3d9\ucabd \ub05d\uc740 \ud55c \uc904.\nshelves:\n  - [0.654, 0.754, 1.574, 0.794]     # \ubd81\ucabd \uae34 \uc9c4\uc5f4\ub300 A(\uae09\ud589 \ub0a8\ucabd)\n  - [0.704, 0.364, 1.014, 0.404]     # \ub0a8\ucabd \uc9c4\uc5f4\ub300, \uc11c\ucabd\n  - [1.264, 0.364, 1.574, 0.404]     # \ub0a8\ucabd \uc9c4\uc5f4\ub300, \ub3d9\ucabd\n  # \ucda9\uc804 \uce78\ub9c9\uc774. 5 cm \uc9c0\ub3c4 \uce78 \uacbd\uacc4\uc5d0 \uac78\uccd0\ub3c4 \uce78\uc744 \ub2e4 \uce60\ud55c\ub2e4(\uc704\uce58 \ucd94\uc815\uc740 1 cm \uc9c0\ub3c4\ub97c \uc4f4\ub2e4)\n  - [0.24, 0.0, 0.26, 0.10]\n  - [0.50, 0.0, 0.52, 0.10]\n# \uc2dc\ubbac \uc804\uc6a9 \uc9c4\uc5f4\ub300(shelves\uc640 \uac19\uc740 \uc21c\uc11c, \uac19\uc740 \uac1c\uc218). \uc9c0\uae08\uc740 shelves\uc640 \uac19\ub2e4.\nsim_shelves:\n  - [0.654, 0.754, 1.574, 0.794]\n  - [0.704, 0.364, 1.014, 0.404]\n  - [1.264, 0.364, 1.574, 0.404]\n  - [0.24, 0.0, 0.26, 0.10]\n  - [0.50, 0.0, 0.52, 0.10]\n# Nav2 \uacc4\ud68d\ub9cc \ub9c9\ub294 \uc0ac\uac01\ud615(\uad6c\uc5ed\uc774 \uc544\ub2c8\ub77c \uc950\uc9c0 \uc54a\ub294\ub2e4). \uce78\ub9c9\uc774 1, 2 \uc704 \ub05d\uc744 \uae01\uc9c0 \uc54a\uac8c \ub9c9\ub294\ub2e4.\n# \ub0a8\ucabd \uc9c4\uc5f4\ub300 \uc0ac\uc774 \uac74\ub118 \ud2c8\uc740 \uc9c0\ub984\uae38\uc774\ub77c \ub9c9\uc9c0 \uc54a\ub294\ub2e4.\nkeepout_extra: [[0.19, 0.0, 0.31, 0.20], [0.45, 0.0, 0.57, 0.20]]\n# \uccad\uc18c \uc601\uc5ed. \uccad\uc18c \ub85c\ubd07\uc740 \ud55c \uc601\uc5ed\uc758 \uc904\uc744 \ub2e4 \uc4f4 \ub4a4 \ub2e4\uc74c \uc601\uc5ed\uc73c\ub85c \uac04\ub2e4. \uc5b4\ub290 \uc0ac\uac01\ud615\uc5d0\ub3c4 \ub4e4\uc9c0 \uc54a\uc740 \ubc14\ub2e5\uc740 \ub9c8\uc9c0\ub9c9 \uc601\uc5ed\uc774 \ub41c\ub2e4.\nclean_regions:\n  - [0.0, 0.0, 0.65, 0.98]     # \uc9c4\uc5f4\ub300 \uc11c\ucabd \ub113\uc740 \uacf3\n  - [0.65, 0.3675, 1.98, 0.98] # \uc704 \ud1b5\ub85c(\uac00\uc6b4\ub370 \ud1b5\ub85c)\n  - [0.65, 0.0, 1.98, 0.3675]  # \uc544\ub798 \ud1b5\ub85c(\ub0a8\ucabd \ud1b5\ub85c)\nzones:\n  # \ub113\uc740 \ubc14\ub2e5 \uc804\ubd80. \uc9c4\uc5f4\ub300 \uc790\ub9ac\ub294 \uc5b4\ub290 \uad6c\uc5ed\ub3c4 \uc544\ub2c8\ub2e4\n  HALL:\n    kind: shared\n    capacity: 3\n    rects: [[0.0, 0.0, 1.98, 0.395], [0.0, 0.395, 1.78, 0.63], [0.0, 0.63, 1.98, 0.754],\n            [0.0, 0.754, 0.598, 0.765], [1.574, 0.754, 1.98, 0.77], [0.50, 0.765, 0.598, 0.794]]\n  # \ub3c4\ud06c\uc640 \uae09\ud589 \uad6c\uc5ed. W\uc5d0 \uc120 \ub85c\ubd07\uc740 HALL \ud55c \uc790\ub9ac\ub97c \uc954\ub2e4\n  WORK_DOCK: {kind: dock, rects: [[1.78, 0.395, 1.98, 0.63]]}\n  J_E: {kind: dock, rects: [[1.574, 0.77, 1.98, 0.98]]}             # \uae09\ud589 \ub3d9\ucabd \uc785\uad6c, \ud55c \ub300\n  EXPRESS: {kind: lane, capacity: 2, rects: [[0.50, 0.794, 1.574, 0.98]]}\n  OUT_DOCK: {kind: dock, rects: [[0.0, 0.765, 0.50, 0.98]]}\nnodes:\n  # \uace0\uc815 \uacbd\ub85c\uc640 \ub3c4\ud06c\ub294 \ubcbd\uc5d0\uc11c 2 cm \uc548\ucabd\uc774\ub2e4. \uae09\ud589 \uc904\uc740 \uc9c4\uc5f4\ub300 A \ubd81\ucabd \uba74\uc5d0\uc11c 0.088, \ubd81\ucabd \ubcbd\uc5d0\uc11c 0.098 \ub5a8\uc5b4\uc9c4\ub2e4(\ub760 \uac00\uc6b4\ub370 0.887\ubcf4\ub2e4 0.5 cm \ub0a8\ucabd).\n  W: {x: 1.86, y: 0.495, kind: dock, yaw_deg: 90}      # WORK, \ub0a8\ucabd\uc5d0\uc11c \ub4e4\uc5b4\uac00 \ubd81\ucabd\uc744 \ubcf8\ub2e4\n  O: {x: 0.285, y: 0.882, kind: dock, yaw_deg: 180}     # OUTBOUND, \uae09\ud589 \uc11c\ucabd \ub05d, \uc11c\ucabd\uc744 \ubcf8\ub2e4\n  # \uae09\ud589 \ub4e4\uba38\ub9ac: W\uc5d0\uc11c \ubd81\ucabd\uc73c\ub85c \ub098\uc640 \ub3c4\ub294 \uc6d0\ud638\uc758 50\ub3c4 \uc810. WORK_DOCK\uc5d0\uc11c 0.2 \uc774\uc0c1 \ub5a8\uc5b4\uc9c4\ub2e4.\n  W_X: {x: 1.8028, y: 0.8446, kind: pass}\n  # \ucd9c\uace0\ub85c \ub4e4\uc5b4\uac00\ub294 \uc810(O_IN)\uacfc \ub098\uac00\ub294 \uc810(O_OUT). \ub3c4\ud06c keepout \ubc16\uc774\uace0 OUT_DOCK\uc5d0\uc11c 0.135 \uc774\uc0c1\uc774\ub2e4.\n  # O_IN\uc740 \uae09\ud589\uc73c\ub85c \uc624\uc9c0 \uc54a\ub294 \ub85c\ubd07\uc758 \ucd9c\uace0 \ub300\uae30 \uc790\ub9ac\ub2e4. \uc11c\ub294 \ubc29\ud5a5\uc740 out_in \uccab \uad6c\uac04 \ubc29\ud5a5\uc774\ub2e4.\n  O_IN: {x: 0.49, y: 0.625, kind: wait, yaw_deg: 110}\n  # \uae09\ud589 \uc11c\ucabd \ub05d \ucd9c\uace0 \ub300\uae30 \uc790\ub9ac. \uc120 \ub85c\ubd07\uc774 \uae09\ud589\uc744 \uc950\uace0, \ucd9c\uace0\uac00 \ube44\uba74 O\ub85c \ub4e4\uc5b4\uac04\ub2e4.\n  O_X: {x: 0.71, y: 0.882, kind: wait, yaw_deg: 180}\n  O_OUT: {x: 0.18, y: 0.62, kind: fork}\n  # \uac00\uc6b4\ub370 \ud1b5\ub85c \ub3d9\ucabd \ub05d \uc6b0\ud68c \uc9c0\uc810\n  M_E: {x: 1.645, y: 0.55, kind: fork}\n  # \ub0a8\ucabd \uc9c4\uc5f4\ub300 \ud2c8 \uc544\ub798 \uc911\uac04 \uc9c0\uc810(\ud574\uacb0\uc548 B). \ub098\ub208 goal\uc5d0\ub9cc \uc4f0\uace0, \uc9c0\ub3c4 \uc774\uc74c\uc740 Q2\uc640\ub9cc \uc788\ub2e4\n  GAP_S: {x: 1.12, y: 0.22, kind: fork, yaw_deg: -7.4, via: true}\n  # WORK \ub300\uae30 \uc904: \uc55e\uc790\ub9ac Q1(W\ub85c \ub4dc\ub294 \uc6d0\ud638 \uc704), \uc904 \uc785\uad6c Q2(\ub0a8\ub3d9 \uad6c\uc11d). \ud750\ub984\uc740 Q2 -> Q1 -> W \ud55c \ubc29\ud5a5\uc774\ub2e4.\n  Q1: {x: 1.8491, y: 0.26, kind: wait, yaw_deg: 69.3}\n  Q2: {x: 1.66, y: 0.15, kind: wait, yaw_deg: 0}\n  # \ucda9\uc804 \uce78. \uc785\uad6c E\uc5d0\uc11c \ubd81\ucabd\uc744 \ubcf4\uace0 \uace7\uac8c \ud6c4\uc9c4\ud574 \ub4e4\uc5b4\uac00\uace0 \uc55e\uc73c\ub85c \uace7\uac8c \ub098\uc628\ub2e4\n  P-1: {x: 0.12, y: 0.10, kind: parking, yaw_deg: 90}\n  P-2: {x: 0.38, y: 0.10, kind: parking, yaw_deg: 90}\n  P-3: {x: 0.64, y: 0.10, kind: parking, yaw_deg: 90}\n  # \uce78 \uc785\uad6c. through: \uc774\uc5b4\uc9c4 Nav2 goal\uc744 \uc774 \uc9c0\uc810\uc744 \uac70\uccd0 \ud55c goal\ub85c \ud569\uce5c\ub2e4\n  E-1: {x: 0.12, y: 0.24, kind: fork, yaw_deg: 90, through: true}\n  E-2: {x: 0.38, y: 0.24, kind: fork, yaw_deg: 90, through: true}\n  E-3: {x: 0.64, y: 0.24, kind: fork, yaw_deg: 90, through: true}\npaths:  # \uace0\uc815 \uacbd\ub85c(FollowPath \uc120). [x, y]\ub294 \uaebe\ub294 \uc810\n  # \uc904 \uc785\uad6c\uc5d0\uc11c W\ub85c: Q2 \uc904\uacfc W \uc904\uc5d0 \uc811\ud558\ub294 \uc6d0\ud638(\ubc18\uc9c0\ub984 0.17)\n  q_step: {points: [Q2, [1.69, 0.15], [1.7195, 0.1526], [1.7481, 0.1603], [1.775, 0.1728],\n                    [1.7993, 0.1898], [1.8202, 0.2107], [1.8372, 0.235], Q1]}\n  work_in: {points: [Q1, [1.8572, 0.2895], [1.86, 0.32], W]}  # \uc6d0\ud638 \ub05d\uc5d0\uc11c W\uae4c\uc9c0 \ubd81\ucabd\uc73c\ub85c \uace7\uac8c\n  # \uae09\ud589\uc73c\ub85c \ub098\uac00\uae30: \ubd81\ucabd\uc73c\ub85c \uace7\uac8c \uc6d0\ud638 \uc55e\uae4c\uc9c0 \uac04 \ub4a4 W_X\ub85c\n  work_out: {points: [W, [1.86, 0.722], [1.8576, 0.7498], [1.8504, 0.7767], [1.8386, 0.802], [1.8226, 0.8248],\n                      W_X]}\n  # \uae09\ud589: \ucd9c\uace0\ub85c \uac08 \ub54c\ub9cc, \uc11c\ucabd \ud55c \ubc29\ud5a5. O_X\uc5d0\uc11c \ub04a\uaca8 \ucd9c\uace0\uac00 \ubc14\uc058\uba74 O_X\uc5d0\uc11c \uae30\ub2e4\ub9b0\ub2e4\n  express: {points: [W_X, [1.78, 0.8606], [1.7547, 0.8724], [1.7278, 0.8796], [1.7, 0.882], O_X, O]}\n  # \ub113\uc740 \uacf3\uc5d0\uc11c \ucd9c\uace0\ub85c(\uae09\ud589\uc73c\ub85c \uc624\uc9c0 \uc54a\ub294 \ub85c\ubd07). \uaebe\ub294 \uc810\uc740 OUT_DOCK \uc548\uc774\ub2e4\n  out_in: {points: [O_IN, [0.40, 0.882], O]}\n  # \ucd9c\uace0\uc5d0\uc11c \ub098\uc624\uae30: \ud6c4\uc9c4 \uc5c6\uc774 \uc11c\ucabd\uc73c\ub85c \uac14\ub2e4\uac00 \ub0a8\ucabd\uc73c\ub85c \uaebe\uc5b4 O_OUT\uc73c\ub85c\n  out_out: {points: [O, [0.18, 0.854], O_OUT]}\n  bay_in_1: {points: [E-1, P-1], reverse: true}        # \ucda9\uc804 \uce78: \ud6c4\uc9c4\uc73c\ub85c \ub4e4\uc5b4\uac00 \ubd81\ucabd\uc744 \ubcf4\uace0 \uc120\ub2e4\n  bay_in_2: {points: [E-2, P-2], reverse: true}\n  bay_in_3: {points: [E-3, P-3], reverse: true}\n  bay_out_1: {points: [P-1, E-1]}                      # \uc55e\uc73c\ub85c \uace7\uac8c \ub098\uc628\ub2e4\n  bay_out_2: {points: [P-2, E-2]}\n  bay_out_3: {points: [P-3, E-3]}\nnav:  # Nav2 goal \uc774\uc74c(HALL \uc548). keepout, \uc9c4\uc5f4\ub300, \uc11c \uc788\ub294 \ub85c\ubd07\uc5d0 \ub108\ubb34 \uac00\uae4c\uc6b4 \uc30d\uc740 \uc787\uc9c0 \uc54a\ub294\ub2e4\n  - {nodes: [E-1, E-2, E-3]}\n  - {nodes: [E-3, Q2]}\n  - {nodes: [O_OUT, E-1]}\n  - {nodes: [O_OUT, E-2]}\n  - {nodes: [O_OUT, E-3]}\n  - {nodes: [O_IN, E-1]}\n  - {nodes: [O_IN, E-2]}\n  - {nodes: [O_OUT, O_IN]}                             # \uc6b0\ud68c\ub85c\ub85c \uac00\ub294 \uc774\uc74c\n  - {nodes: [O_IN, M_E]}                               # \uc6b0\ud68c\ub85c: \uac00\uc6b4\ub370 \ud1b5\ub85c\n  - {nodes: [M_E, Q2]}\n  # WORK\uc5d0\uc11c \ub113\uc740 \uacf3\uc73c\ub85c \ud480\ub824 \ub098\uac00\uae30: \ud55c \ubc29\ud5a5 Nav2 goal. extra_m\uc740 \uae38 \uace0\ub974\uae30\uc5d0\ub9cc \ub354\ud558\ub294 \uc81c\uc790\ub9ac \ub3cc\uae30 \uac12\uc774\ub2e4\n  - {nodes: [W, M_E], leave_dock: true, extra_m: 0.3}\n  - {nodes: [GAP_S, Q2]}                               # \ub098\ub208 goal\uc758 \ub458\uc9f8 \uc870\uac01(splits)\n# \ub098\ub208 goal(\ud574\uacb0\uc548 B, plan_split\uc774 \ucf1c\uc84c\uc744 \ub54c\ub9cc): from \uc0ac\uac01\ud615\uc5d0\uc11c to\ub85c \uac00\ub294 Nav2 goal\uc744 via\ub97c \uac70\uccd0 \ub458\ub85c \ubcf4\ub0b8\ub2e4\n# \uc0ac\uac01\ud615\uc740 \ub450 \uae38\uc758 NavFn \ube44\uc6a9\uc774 15 % \uc548\uc73c\ub85c \ube44\uc2b7\ud55c \uc790\ub9ac\ub2e4(\uadfc\uac70 docs/plan_flip_2026-11-24/two_ways.py)\nsplits:\n  - {to: Q2, via: GAP_S, from: [[0.75, 0.404, 1.20, 0.803], [0.0, 0.404, 0.40, 0.803]]}\n  - {to: Q2, via: M_E, from: [[0.40, 0.51, 0.75, 0.803], [0.575, 0.404, 0.75, 0.51]]}\nstations:\n  WORK: {dock: W, queue: [Q1, Q2], line: true, server: workcell, arms: [arm_left, arm_right], action: fill}\n  # \ub300\uae30 \uc790\ub9ac \ub458 \uc911 \uae38 \uac12\uc774 \uc2fc \ucabd\uc73c\ub85c \uac04\ub2e4(W\uc5d0\uc11c\ub294 \uae09\ud589 \ub05d O_X, \ub113\uc740 \uacf3\uc5d0\uc11c\ub294 O_IN)\n  OUTBOUND: {dock: O, queue: [O_IN, O_X], server: arm_ship, arms: [arm_ship], action: swap}\nparking: [P-1, P-2, P-3]\n"}
+{"t": 0.0, "in": "set_dispatch_gate", "args": [["mode"]]}
+{"t": 0.0, "in": "set_mode_wait", "args": ["pode3", true]}
+{"t": 0.100316505, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 0.120343705, "in": "on_arm_state_lost", "args": ["arm_left"]}
+{"t": 0.120343705, "inside": "ArmStationBlocked", "station_id": "WORK", "reason": "arm_left state unknown"}
+{"t": 0.120343705, "in": "on_arm_state_lost", "args": ["arm_right"]}
+{"t": 0.120343705, "inside": "ArmStationBlocked", "station_id": "WORK", "reason": "arm_left state unknown, arm_right state unknown"}
+{"t": 0.120343705, "in": "tick", "args": []}
+{"t": 0.120343705, "out": "EventOut", "level": "WARN", "code": "ARM_STATE_LOST", "detail": "arm_left state unknown: no state within the comm timeout, dispatch blocked", "robot": "arm_left"}
+{"t": 0.120343705, "out": "EventOut", "level": "WARN", "code": "ARM_STATE_LOST", "detail": "arm_right state unknown: no state within the comm timeout, dispatch blocked", "robot": "arm_right"}
+{"t": 0.200332104, "in": "on_arm_state", "args": ["arm_ship", "IDLE", "", false, "d64b22b5-00aa-446c-bd0e-0084c43b9c10", true]}
+{"t": 0.200332104, "in": "tick", "args": []}
+{"t": 0.300330805, "in": "on_arm_state", "args": ["arm_left", "IDLE", "", false, "d39de96f-1d5f-4918-84e8-543ee39759c4", true]}
+{"t": 0.300330805, "inside": "ArmStationBlocked", "station_id": "WORK", "reason": "arm_right state unknown"}
+{"t": 0.300330805, "in": "on_arm_state", "args": ["arm_right", "IDLE", "", false, "d39de96f-1d5f-4918-84e8-543ee39759c4", true]}
+{"t": 0.300330805, "inside": "ArmStationBlocked", "station_id": "WORK", "reason": ""}
+{"t": 0.300330805, "in": "on_robot_state", "args": ["pode3", 0.12, 0.1, 0.0, "IDLE", 90.0, "pode3"]}
+{"t": 0.300330805, "in": "tick", "args": []}
+{"t": 0.300330805, "out": "EventOut", "level": "INFO", "code": "ARM_STATE_BACK", "detail": "arm_left state back: IDLE", "robot": "arm_left"}
+{"t": 0.300330805, "out": "EventOut", "level": "INFO", "code": "ARM_STATE_BACK", "detail": "arm_right state back: IDLE", "robot": "arm_right"}
+{"t": 0.400426205, "in": "tick", "args": []}
+{"t": 0.500319605, "in": "set_mode_wait", "args": ["pode3", false]}
+{"t": 0.500319605, "in": "on_robot_state", "args": ["pode3", 0.12, 0.1, 0.0, "IDLE", 90.0, "pode3"]}
+{"t": 0.500319605, "in": "set_dispatch_gate", "args": [[]]}
+{"t": 0.500319605, "in": "tick", "args": []}
+{"t": 0.500319605, "out": "EventOut", "level": "INFO", "code": "CLEAN_LAP_START", "detail": "lap 1, 14 lines (0 gaps)", "robot": "pode3"}
+{"t": 0.500319605, "out": "MoveCmd", "robot": "pode3", "goal_id": 1, "target_id": "clean_start", "x": 0.1375, "y": 0.28750000000000003, "yaw": 1.217805938967986, "path": [[0.12, 0.1, 1.5707963267948966], [0.12, 0.24, 1.217805938967986], [0.1375, 0.28750000000000003, 1.217805938967986]], "priority": 0}
+{"t": 0.500319605, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "out to clean_start, holds ['P-1', 'E-1']", "robot": "pode3"}
+{"t": 0.600348906, "in": "tick", "args": []}
+{"t": 0.700295206, "in": "on_robot_state", "args": ["pode3", 0.12, 0.11680618024, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 0.700295206, "in": "tick", "args": []}
+{"t": 0.800335306, "in": "tick", "args": []}
+{"t": 0.900346806, "in": "on_robot_state", "args": ["pode3", 0.12, 0.14080454824, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 0.900346806, "in": "tick", "args": []}
+{"t": 1.000390905, "in": "tick", "args": []}
+{"t": 1.100337706, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1.100337706, "in": "on_robot_state", "args": ["pode3", 0.12, 0.16481122012000002, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 1.100337706, "in": "tick", "args": []}
+{"t": 1.200332005, "in": "tick", "args": []}
+{"t": 1.300799306, "in": "on_robot_state", "args": ["pode3", 0.12, 0.18880415212000004, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 1.300799306, "in": "tick", "args": []}
+{"t": 1.400390506, "in": "on_robot_state", "args": ["pode3", 0.12, 0.21281117224, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 1.400390506, "in": "tick", "args": []}
+{"t": 1.500360207, "in": "tick", "args": []}
+{"t": 1.600366206, "in": "tick", "args": []}
+{"t": 1.700352307, "in": "on_robot_state", "args": ["pode3", 0.12, 0.23680825624, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 1.700352307, "in": "tick", "args": []}
+{"t": 1.800323007, "in": "tick", "args": []}
+{"t": 1.900347307, "in": "on_robot_state", "args": ["pode3", 0.12802188693564887, 0.2617736931110469, 1.2178059389679858, "MOVING", 90.0, "pode3"]}
+{"t": 1.900347307, "in": "tick", "args": []}
+{"t": 2.000352907, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 2.000352907, "in": "tick", "args": []}
+{"t": 2.100293307, "in": "on_robot_state", "args": ["pode3", 0.1354899025976093, 0.2820440213363681, 1.217805938967985, "MOVING", 90.0, "pode3"]}
+{"t": 2.100293307, "in": "on_move_result", "args": ["pode3", 1, true, "", 0]}
+{"t": 2.100293307, "in": "tick", "args": []}
+{"t": 2.100293307, "out": "MoveCmd", "robot": "pode3", "goal_id": 2, "target_id": "clean_line_0", "x": 0.5875, "y": 0.3125, "yaw": 0.0, "path": [[0.1354899025976093, 0.2820440213363681, 1.504891817221584], [0.1375, 0.3125, 0.0], [0.5875, 0.3125, 0.0]], "priority": 0}
+{"t": 2.100293307, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 0 to clean_line_0, holds ['E-1', 'E-2', 'E-3']", "robot": "pode3"}
+{"t": 2.200318007, "in": "tick", "args": []}
+{"t": 2.300399506, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.29950296400000004, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 2.300399506, "in": "tick", "args": []}
+{"t": 2.400355908, "in": "on_robot_state", "args": ["pode3", 0.1485075121200001, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 2.400355908, "in": "tick", "args": []}
+{"t": 2.500330107, "in": "tick", "args": []}
+{"t": 2.600332207, "in": "tick", "args": []}
+{"t": 2.700333208, "in": "on_robot_state", "args": ["pode3", 0.17250466800000006, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 2.700333208, "in": "tick", "args": []}
+{"t": 2.800350208, "in": "tick", "args": []}
+{"t": 2.900305708, "in": "on_robot_state", "args": ["pode3", 0.1965068281200001, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 2.900305708, "in": "tick", "args": []}
+{"t": 3.000343908, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 3.000343908, "in": "tick", "args": []}
+{"t": 3.100355408, "in": "on_robot_state", "args": ["pode3", 0.22050607212000006, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 3.100355408, "in": "tick", "args": []}
+{"t": 3.200374708, "in": "tick", "args": []}
+{"t": 3.300313208, "in": "on_robot_state", "args": ["pode3", 0.24450976812000005, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 3.300313208, "in": "tick", "args": []}
+{"t": 3.400345009, "in": "tick", "args": []}
+{"t": 3.500417209, "in": "on_robot_state", "args": ["pode3", 0.26850620424000005, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 3.500417209, "in": "tick", "args": []}
+{"t": 3.600309009, "in": "tick", "args": []}
+{"t": 3.700351209, "in": "on_robot_state", "args": ["pode3", 0.29250188424000007, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 3.700351209, "in": "tick", "args": []}
+{"t": 3.800313709, "in": "tick", "args": []}
+{"t": 3.900342009, "in": "on_robot_state", "args": ["pode3", 0.31894299612000004, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 3.900342009, "in": "tick", "args": []}
+{"t": 4.000294109, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 4.000294109, "in": "on_robot_state", "args": ["pode3", 0.34050009624000005, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 4.000294109, "in": "tick", "args": []}
+{"t": 4.100306009, "in": "tick", "args": []}
+{"t": 4.200376509, "in": "on_robot_state", "args": ["pode3", 0.3645099842400001, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 4.200376509, "in": "tick", "args": []}
+{"t": 4.30035861, "in": "tick", "args": []}
+{"t": 4.40034771, "in": "tick", "args": []}
+{"t": 4.50064981, "in": "on_robot_state", "args": ["pode3", 0.38850652836, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 4.50064981, "in": "tick", "args": []}
+{"t": 4.60036141, "in": "tick", "args": []}
+{"t": 4.70035551, "in": "on_robot_state", "args": ["pode3", 0.41250817236000004, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 4.70035551, "in": "tick", "args": []}
+{"t": 4.80035481, "in": "tick", "args": []}
+{"t": 4.90033061, "in": "on_robot_state", "args": ["pode3", 0.4365073803599999, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 4.90033061, "in": "tick", "args": []}
+{"t": 5.00032371, "in": "tick", "args": []}
+{"t": 5.10102001, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 5.10102001, "in": "on_robot_state", "args": ["pode3", 0.4605036483599999, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 5.10102001, "in": "tick", "args": []}
+{"t": 5.200404511, "in": "tick", "args": []}
+{"t": 5.300390311, "in": "on_robot_state", "args": ["pode3", 0.48451334447999994, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 5.300390311, "in": "tick", "args": []}
+{"t": 5.40029821, "in": "tick", "args": []}
+{"t": 5.500359211, "in": "on_robot_state", "args": ["pode3", 0.5085005883599999, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 5.500359211, "in": "tick", "args": []}
+{"t": 5.600320211, "in": "tick", "args": []}
+{"t": 5.70032601, "in": "on_robot_state", "args": ["pode3", 0.5349027004799999, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 5.70032601, "in": "tick", "args": []}
+{"t": 5.800322311, "in": "tick", "args": []}
+{"t": 5.900275511, "in": "on_robot_state", "args": ["pode3", 0.55650348048, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 5.900275511, "in": "tick", "args": []}
+{"t": 6.000368011, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 6.000368011, "in": "tick", "args": []}
+{"t": 6.100340911, "in": "on_robot_state", "args": ["pode3", 0.5805089644799999, 0.3125, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 6.100340911, "in": "tick", "args": []}
+{"t": 6.200353612, "in": "on_move_result", "args": ["pode3", 2, true, "", 0]}
+{"t": 6.200353612, "in": "tick", "args": []}
+{"t": 6.200353612, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 0 (1/14)", "robot": "pode3"}
+{"t": 6.200353612, "out": "MoveCmd", "robot": "pode3", "goal_id": 3, "target_id": "clean_line_1", "x": 0.1375, "y": 0.41250000000000003, "yaw": 3.141592653589793, "path": [[0.5805089644799999, 0.3125, 1.5009995333994368], [0.5875, 0.41250000000000003, 3.141592653589793], [0.1375, 0.41250000000000003, 3.141592653589793]], "priority": 0}
+{"t": 6.200353612, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']", "robot": "pode3"}
+{"t": 6.300344212, "in": "on_robot_state", "args": ["pode3", 0.5875, 0.3125, 0.0, "IDLE", 90.0, "pode3"]}
+{"t": 6.300344212, "in": "tick", "args": []}
+{"t": 6.400386312, "in": "tick", "args": []}
+{"t": 6.500359712, "in": "on_robot_state", "args": ["pode3", 0.5875, 0.33650392399999995, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 6.500359712, "in": "tick", "args": []}
+{"t": 6.600313212, "in": "tick", "args": []}
+{"t": 6.700362912, "in": "on_robot_state", "args": ["pode3", 0.5875, 0.36049515200000004, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 6.700362912, "in": "tick", "args": []}
+{"t": 6.800349712, "in": "tick", "args": []}
+{"t": 6.900388112, "in": "on_robot_state", "args": ["pode3", 0.5875, 0.384499532, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 6.900388112, "in": "tick", "args": []}
+{"t": 7.000368212, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 7.000368212, "in": "tick", "args": []}
+{"t": 7.100300412, "in": "on_robot_state", "args": ["pode3", 0.5875, 0.408501752, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 7.100300412, "in": "tick", "args": []}
+{"t": 7.200367813, "in": "on_robot_state", "args": ["pode3", 0.5674982958800001, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 7.200367813, "in": "tick", "args": []}
+{"t": 7.300314713, "in": "tick", "args": []}
+{"t": 7.400350612, "in": "on_robot_state", "args": ["pode3", 0.5435003600000001, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 7.400350612, "in": "tick", "args": []}
+{"t": 7.500333313, "in": "tick", "args": []}
+{"t": 7.600343412, "in": "tick", "args": []}
+{"t": 7.700322213, "in": "on_robot_state", "args": ["pode3", 0.5195012240000001, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 7.700322213, "in": "tick", "args": []}
+{"t": 7.800303413, "in": "tick", "args": []}
+{"t": 7.900342113, "in": "on_robot_state", "args": ["pode3", 0.49550602388, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 7.900342113, "in": "tick", "args": []}
+{"t": 8.000341014, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 8.000341014, "in": "tick", "args": []}
+{"t": 8.100334213, "in": "on_robot_state", "args": ["pode3", 0.4715015117600001, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 8.100334213, "in": "tick", "args": []}
+{"t": 8.200344314, "in": "tick", "args": []}
+{"t": 8.300424514, "in": "on_robot_state", "args": ["pode3", 0.44750111576000007, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 8.300424514, "in": "tick", "args": []}
+{"t": 8.400386214, "in": "tick", "args": []}
+{"t": 8.500357714, "in": "on_robot_state", "args": ["pode3", 0.42349608776000003, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 8.500357714, "in": "tick", "args": []}
+{"t": 8.600359113, "in": "tick", "args": []}
+{"t": 8.702376514, "in": "on_robot_state", "args": ["pode3", 0.39949933988000025, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 8.702376514, "in": "tick", "args": []}
+{"t": 8.800363614, "in": "tick", "args": []}
+{"t": 8.900352815, "in": "on_robot_state", "args": ["pode3", 0.37549879976000017, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 8.900352815, "in": "tick", "args": []}
+{"t": 9.000350515, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 9.000350515, "in": "tick", "args": []}
+{"t": 9.100709015, "in": "on_robot_state", "args": ["pode3", 0.3515003716400001, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 9.100709015, "in": "tick", "args": []}
+{"t": 9.200339715, "in": "on_robot_state", "args": ["pode3", 0.32750166764000016, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 9.200339715, "in": "tick", "args": []}
+{"t": 9.300347115, "in": "tick", "args": []}
+{"t": 9.400354115, "in": "tick", "args": []}
+{"t": 9.500455715, "in": "on_robot_state", "args": ["pode3", 0.3034999396400001, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 9.500455715, "in": "tick", "args": []}
+{"t": 9.600351815, "in": "tick", "args": []}
+{"t": 9.700370615, "in": "on_robot_state", "args": ["pode3", 0.2795002156400002, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 9.700370615, "in": "tick", "args": []}
+{"t": 9.800343916, "in": "tick", "args": []}
+{"t": 9.900291416, "in": "on_robot_state", "args": ["pode3", 0.2555011635200001, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 9.900291416, "in": "tick", "args": []}
+{"t": 10.000392616, "in": "tick", "args": []}
+{"t": 10.100336316, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 10.100336316, "in": "on_robot_state", "args": ["pode3", 0.23149531952000008, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 10.100336316, "in": "tick", "args": []}
+{"t": 10.200350216, "in": "tick", "args": []}
+{"t": 10.300659016, "in": "on_robot_state", "args": ["pode3", 0.20750040752000015, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 10.300659016, "in": "tick", "args": []}
+{"t": 10.400346316, "in": "on_robot_state", "args": ["pode3", 0.18350087552000016, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 10.400346316, "in": "tick", "args": []}
+{"t": 10.500319615, "in": "tick", "args": []}
+{"t": 10.600351815, "in": "on_robot_state", "args": ["pode3", 0.15950021564000022, 0.41250000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 10.600351815, "in": "tick", "args": []}
+{"t": 10.700372817, "in": "tick", "args": []}
+{"t": 10.800291217, "in": "tick", "args": []}
+{"t": 10.900340217, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.41250000000000003, 3.141592653589793, "IDLE", 90.0, "pode3"]}
+{"t": 10.900340217, "in": "on_move_result", "args": ["pode3", 3, true, "", 0]}
+{"t": 10.900340217, "in": "tick", "args": []}
+{"t": 10.900340217, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 1 (2/14)", "robot": "pode3"}
+{"t": 10.900340217, "out": "MoveCmd", "robot": "pode3", "goal_id": 4, "target_id": "clean_line_2", "x": 0.6125, "y": 0.48750000000000004, "yaw": 0.0, "path": [[0.1375, 0.41250000000000003, 1.5707963267948966], [0.1375, 0.48750000000000004, 0.0], [0.6125, 0.48750000000000004, 0.0]], "priority": 0}
+{"t": 10.900340217, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT', 'E-1']", "robot": "pode3"}
+{"t": 11.000350017, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 11.000350017, "in": "tick", "args": []}
+{"t": 11.100335016, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.4245011760000001, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 11.100335016, "in": "tick", "args": []}
+{"t": 11.200366617, "in": "tick", "args": []}
+{"t": 11.300364417, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.448503168, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 11.300364417, "in": "tick", "args": []}
+{"t": 11.400366117, "in": "tick", "args": []}
+{"t": 11.500367816, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.47250310800000006, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 11.500367816, "in": "tick", "args": []}
+{"t": 11.601097618, "in": "tick", "args": []}
+{"t": 11.700327818, "in": "on_robot_state", "args": ["pode3", 0.1489214081199999, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 11.700327818, "in": "tick", "args": []}
+{"t": 11.800361617, "in": "tick", "args": []}
+{"t": 11.900341518, "in": "on_robot_state", "args": ["pode3", 0.17050256799999988, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 11.900341518, "in": "tick", "args": []}
+{"t": 12.000427818, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 12.000427818, "in": "tick", "args": []}
+{"t": 12.100379318, "in": "on_robot_state", "args": ["pode3", 0.19451051211999992, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 12.100379318, "in": "tick", "args": []}
+{"t": 12.200341118, "in": "tick", "args": []}
+{"t": 12.300388917, "in": "on_robot_state", "args": ["pode3", 0.21850010811999995, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 12.300388917, "in": "tick", "args": []}
+{"t": 12.400337917, "in": "on_robot_state", "args": ["pode3", 0.24249972400000008, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 12.400337917, "in": "tick", "args": []}
+{"t": 12.500354519, "in": "tick", "args": []}
+{"t": 12.600337519, "in": "tick", "args": []}
+{"t": 12.700330519, "in": "on_robot_state", "args": ["pode3", 0.26649967623999987, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 12.700330519, "in": "tick", "args": []}
+{"t": 12.800369319, "in": "tick", "args": []}
+{"t": 12.900343118, "in": "on_robot_state", "args": ["pode3", 0.29050349224000005, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 12.900343118, "in": "tick", "args": []}
+{"t": 13.000743218, "in": "tick", "args": []}
+{"t": 13.100378019, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 13.100378019, "in": "on_robot_state", "args": ["pode3", 0.31454836011999987, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 13.100378019, "in": "tick", "args": []}
+{"t": 13.200395419, "in": "on_robot_state", "args": ["pode3", 0.33850662424000005, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 13.200395419, "in": "tick", "args": []}
+{"t": 13.30032222, "in": "tick", "args": []}
+{"t": 13.40034802, "in": "tick", "args": []}
+{"t": 13.500314619, "in": "on_robot_state", "args": ["pode3", 0.36490300036000006, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 13.500314619, "in": "tick", "args": []}
+{"t": 13.60033562, "in": "tick", "args": []}
+{"t": 13.700302119, "in": "on_robot_state", "args": ["pode3", 0.3864994483600001, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 13.700302119, "in": "tick", "args": []}
+{"t": 13.80034162, "in": "tick", "args": []}
+{"t": 13.90033092, "in": "on_robot_state", "args": ["pode3", 0.41050016836000014, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 13.90033092, "in": "tick", "args": []}
+{"t": 14.00033442, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 14.00033442, "in": "tick", "args": []}
+{"t": 14.10035392, "in": "on_robot_state", "args": ["pode3", 0.4344993043600002, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 14.10035392, "in": "tick", "args": []}
+{"t": 14.200343021, "in": "tick", "args": []}
+{"t": 14.300390521, "in": "on_robot_state", "args": ["pode3", 0.45850033648000005, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 14.300390521, "in": "tick", "args": []}
+{"t": 14.40035732, "in": "on_robot_state", "args": ["pode3", 0.4825020523600002, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 14.40035732, "in": "tick", "args": []}
+{"t": 14.500332421, "in": "tick", "args": []}
+{"t": 14.600371721, "in": "tick", "args": []}
+{"t": 14.70031542, "in": "on_robot_state", "args": ["pode3", 0.50650378048, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 14.70031542, "in": "tick", "args": []}
+{"t": 14.800375121, "in": "tick", "args": []}
+{"t": 14.900330421, "in": "on_robot_state", "args": ["pode3", 0.53050418848, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 14.900330421, "in": "tick", "args": []}
+{"t": 15.000427421, "in": "on_robot_state", "args": ["pode3", 0.5545104644800002, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 15.000427421, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 15.000427421, "in": "tick", "args": []}
+{"t": 15.100323422, "in": "tick", "args": []}
+{"t": 15.200344722, "in": "tick", "args": []}
+{"t": 15.300438422, "in": "on_robot_state", "args": ["pode3", 0.5785005406000001, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 15.300438422, "in": "tick", "args": []}
+{"t": 15.400368422, "in": "tick", "args": []}
+{"t": 15.500358122, "in": "on_robot_state", "args": ["pode3", 0.6025033846000003, 0.48750000000000004, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 15.500358122, "in": "tick", "args": []}
+{"t": 15.600435121, "in": "on_move_result", "args": ["pode3", 4, true, "", 0]}
+{"t": 15.600435121, "in": "tick", "args": []}
+{"t": 15.600435121, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 2 (3/14)", "robot": "pode3"}
+{"t": 15.600435121, "out": "MoveCmd", "robot": "pode3", "goal_id": 5, "target_id": "clean_line_3", "x": 0.1375, "y": 0.5875, "yaw": 3.141592653589793, "path": [[0.6025033846000003, 0.48750000000000004, 1.234151660064903], [0.6375000000000001, 0.5875, 3.141592653589793], [0.1375, 0.5875, 3.141592653589793]], "priority": 0}
+{"t": 15.600435121, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 3 to clean_line_3, holds ['O_IN', 'O_OUT']", "robot": "pode3"}
+{"t": 15.700303222, "in": "on_robot_state", "args": ["pode3", 0.6136662199120304, 0.49216487964812167, 1.325817663668032, "MOVING", 90.0, "pode3"]}
+{"t": 15.700303222, "in": "tick", "args": []}
+{"t": 15.800321721, "in": "tick", "args": []}
+{"t": 15.900306221, "in": "on_robot_state", "args": ["pode3", 0.6194837744881169, 0.5154350979524677, 1.3258176636680314, "MOVING", 90.0, "pode3"]}
+{"t": 15.900306221, "in": "tick", "args": []}
+{"t": 16.000387823, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 16.000387823, "in": "on_robot_state", "args": ["pode3", 0.6253065533397751, 0.5387262133591008, 1.325817663668031, "MOVING", 90.0, "pode3"]}
+{"t": 16.000387823, "in": "tick", "args": []}
+{"t": 16.100366423, "in": "tick", "args": []}
+{"t": 16.200350423, "in": "tick", "args": []}
+{"t": 16.300306523, "in": "on_robot_state", "args": ["pode3", 0.631126319840762, 0.562005279363048, 1.3258176636680263, "MOVING", 90.0, "pode3"]}
+{"t": 16.300306523, "in": "tick", "args": []}
+{"t": 16.400401523, "in": "tick", "args": []}
+{"t": 16.500367022, "in": "on_robot_state", "args": ["pode3", 0.6369486620700868, 0.5852946482803468, 1.3258176636680326, "MOVING", 90.0, "pode3"]}
+{"t": 16.500367022, "in": "tick", "args": []}
+{"t": 16.600349323, "in": "on_robot_state", "args": ["pode3", 0.6157794885204418, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 16.600349323, "in": "tick", "args": []}
+{"t": 16.700365422, "in": "tick", "args": []}
+{"t": 16.800361724, "in": "tick", "args": []}
+{"t": 16.900459923, "in": "on_robot_state", "args": ["pode3", 0.5917780004004416, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 16.900459923, "in": "tick", "args": []}
+{"t": 17.000415724, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 17.000415724, "in": "tick", "args": []}
+{"t": 17.100362924, "in": "on_robot_state", "args": ["pode3", 0.5677715204004419, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 17.100362924, "in": "tick", "args": []}
+{"t": 17.200378224, "in": "tick", "args": []}
+{"t": 17.300322623, "in": "on_robot_state", "args": ["pode3", 0.5437760204004417, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 17.300322623, "in": "tick", "args": []}
+{"t": 17.400366924, "in": "tick", "args": []}
+{"t": 17.500277724, "in": "on_robot_state", "args": ["pode3", 0.5197773764004419, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 17.500277724, "in": "tick", "args": []}
+{"t": 17.600318324, "in": "tick", "args": []}
+{"t": 17.700337624, "in": "on_robot_state", "args": ["pode3", 0.49578320840044193, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 17.700337624, "in": "tick", "args": []}
+{"t": 17.800305525, "in": "tick", "args": []}
+{"t": 17.900337225, "in": "on_robot_state", "args": ["pode3", 0.47178474428044165, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 17.900337225, "in": "tick", "args": []}
+{"t": 18.000293725, "in": "tick", "args": []}
+{"t": 18.100302525, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 18.100302525, "in": "on_robot_state", "args": ["pode3", 0.44778616028044166, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 18.100302525, "in": "tick", "args": []}
+{"t": 18.200350325, "in": "on_robot_state", "args": ["pode3", 0.42377936828044166, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 18.200350325, "in": "tick", "args": []}
+{"t": 18.300350724, "in": "tick", "args": []}
+{"t": 18.400367525, "in": "tick", "args": []}
+{"t": 18.500334726, "in": "on_robot_state", "args": ["pode3", 0.3997773042804419, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 18.500334726, "in": "tick", "args": []}
+{"t": 18.600394725, "in": "on_robot_state", "args": ["pode3", 0.3757740402804418, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 18.600394725, "in": "tick", "args": []}
+{"t": 18.700363825, "in": "tick", "args": []}
+{"t": 18.800360725, "in": "on_robot_state", "args": ["pode3", 0.35177812028044186, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 18.800360725, "in": "tick", "args": []}
+{"t": 18.900379326, "in": "tick", "args": []}
+{"t": 19.000362126, "in": "tick", "args": []}
+{"t": 19.100369026, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 19.100369026, "in": "on_robot_state", "args": ["pode3", 0.3277779521604417, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 19.100369026, "in": "tick", "args": []}
+{"t": 19.200315326, "in": "tick", "args": []}
+{"t": 19.300317926, "in": "on_robot_state", "args": ["pode3", 0.3037835681604418, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 19.300317926, "in": "tick", "args": []}
+{"t": 19.400298627, "in": "tick", "args": []}
+{"t": 19.500431327, "in": "on_robot_state", "args": ["pode3", 0.27978557204044174, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 19.500431327, "in": "tick", "args": []}
+{"t": 19.600304027, "in": "tick", "args": []}
+{"t": 19.700351127, "in": "on_robot_state", "args": ["pode3", 0.2557849240404419, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 19.700351127, "in": "tick", "args": []}
+{"t": 19.800368827, "in": "tick", "args": []}
+{"t": 19.900308227, "in": "on_robot_state", "args": ["pode3", 0.23177714804044192, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 19.900308227, "in": "tick", "args": []}
+{"t": 20.000320127, "in": "tick", "args": []}
+{"t": 20.100336927, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 20.100336927, "in": "on_robot_state", "args": ["pode3", 0.20778299204044165, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 20.100336927, "in": "tick", "args": []}
+{"t": 20.200356728, "in": "on_robot_state", "args": ["pode3", 0.1837785999204416, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 20.200356728, "in": "tick", "args": []}
+{"t": 20.300339328, "in": "tick", "args": []}
+{"t": 20.400411328, "in": "tick", "args": []}
+{"t": 20.500366727, "in": "on_robot_state", "args": ["pode3", 0.15977204792044183, 0.5875, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 20.500366727, "in": "tick", "args": []}
+{"t": 20.600454528, "in": "tick", "args": []}
+{"t": 20.700889428, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.5875, 3.141592653589793, "IDLE", 90.0, "pode3"]}
+{"t": 20.700889428, "in": "on_move_result", "args": ["pode3", 5, true, "", 0]}
+{"t": 20.700889428, "in": "tick", "args": []}
+{"t": 20.700889428, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 3 (4/14)", "robot": "pode3"}
+{"t": 20.700889428, "out": "MoveCmd", "robot": "pode3", "goal_id": 6, "target_id": "clean_line_4", "x": 0.5875, "y": 0.6625000000000001, "yaw": 0.0, "path": [[0.1375, 0.5875, 1.5707963267948966], [0.1375, 0.6625000000000001, 0.0], [0.5875, 0.6625000000000001, 0.0]], "priority": 0}
+{"t": 20.700889428, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']", "robot": "pode3"}
+{"t": 20.800346028, "in": "tick", "args": []}
+{"t": 20.900402228, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.5994347919999999, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 20.900402228, "in": "tick", "args": []}
+{"t": 21.000358328, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 21.000358328, "in": "tick", "args": []}
+{"t": 21.100362929, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.6234362680000001, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 21.100362929, "in": "tick", "args": []}
+{"t": 21.200321628, "in": "tick", "args": []}
+{"t": 21.300356029, "in": "on_robot_state", "args": ["pode3", 0.1375, 0.6474318640000001, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 21.300356029, "in": "tick", "args": []}
+{"t": 21.400351929, "in": "tick", "args": []}
+{"t": 21.500339629, "in": "on_robot_state", "args": ["pode3", 0.14643550012000014, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 21.500339629, "in": "tick", "args": []}
+{"t": 21.600368829, "in": "tick", "args": []}
+{"t": 21.701652029, "in": "on_robot_state", "args": ["pode3", 0.17043752811999988, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 21.701652029, "in": "tick", "args": []}
+{"t": 21.800358229, "in": "tick", "args": []}
+{"t": 21.90036413, "in": "on_robot_state", "args": ["pode3", 0.19443625611999987, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 21.90036413, "in": "tick", "args": []}
+{"t": 22.00036493, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 22.00036493, "in": "on_robot_state", "args": ["pode3", 0.21843706023999981, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 22.00036493, "in": "tick", "args": []}
+{"t": 22.10033803, "in": "tick", "args": []}
+{"t": 22.20034903, "in": "tick", "args": []}
+{"t": 22.300352329, "in": "on_robot_state", "args": ["pode3", 0.24243515224, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 22.300352329, "in": "tick", "args": []}
+{"t": 22.40036093, "in": "tick", "args": []}
+{"t": 22.50037833, "in": "on_robot_state", "args": ["pode3", 0.26643658024000005, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 22.50037833, "in": "tick", "args": []}
+{"t": 22.60035653, "in": "tick", "args": []}
+{"t": 22.70234183, "in": "on_robot_state", "args": ["pode3", 0.29043605224000024, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 22.70234183, "in": "tick", "args": []}
+{"t": 22.800321931, "in": "tick", "args": []}
+{"t": 22.900334131, "in": "on_robot_state", "args": ["pode3", 0.31443190036000024, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 22.900334131, "in": "tick", "args": []}
+{"t": 23.000347831, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 23.000347831, "in": "tick", "args": []}
+{"t": 23.100337831, "in": "on_robot_state", "args": ["pode3", 0.33843500836000023, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 23.100337831, "in": "tick", "args": []}
+{"t": 23.200346431, "in": "tick", "args": []}
+{"t": 23.300349331, "in": "on_robot_state", "args": ["pode3", 0.3624348403599999, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 23.300349331, "in": "tick", "args": []}
+{"t": 23.400323131, "in": "tick", "args": []}
+{"t": 23.50034363, "in": "on_robot_state", "args": ["pode3", 0.38643204435999995, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 23.50034363, "in": "tick", "args": []}
+{"t": 23.600359732, "in": "tick", "args": []}
+{"t": 23.700368731, "in": "on_robot_state", "args": ["pode3", 0.41043643648000006, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 23.700368731, "in": "tick", "args": []}
+{"t": 23.800343131, "in": "tick", "args": []}
+{"t": 23.900454532, "in": "on_robot_state", "args": ["pode3", 0.4344344443600001, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 23.900454532, "in": "tick", "args": []}
+{"t": 24.000374532, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 24.000374532, "in": "on_robot_state", "args": ["pode3", 0.45843821248000016, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 24.000374532, "in": "tick", "args": []}
+{"t": 24.100359732, "in": "tick", "args": []}
+{"t": 24.200496432, "in": "tick", "args": []}
+{"t": 24.300351932, "in": "on_robot_state", "args": ["pode3", 0.4824528404800001, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 24.300351932, "in": "tick", "args": []}
+{"t": 24.400329931, "in": "tick", "args": []}
+{"t": 24.500703933, "in": "on_robot_state", "args": ["pode3", 0.5064328603600001, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 24.500703933, "in": "tick", "args": []}
+{"t": 24.600355132, "in": "tick", "args": []}
+{"t": 24.700358633, "in": "on_robot_state", "args": ["pode3", 0.53043588448, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 24.700358633, "in": "tick", "args": []}
+{"t": 24.800481233, "in": "tick", "args": []}
+{"t": 24.900299332, "in": "on_robot_state", "args": ["pode3", 0.5544510166000003, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 24.900299332, "in": "tick", "args": []}
+{"t": 25.000349232, "in": "tick", "args": []}
+{"t": 25.100348932, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 25.100348932, "in": "on_robot_state", "args": ["pode3", 0.5784351764800002, 0.6625000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 25.100348932, "in": "tick", "args": []}
+{"t": 25.200349433, "in": "on_move_result", "args": ["pode3", 6, true, "", 0]}
+{"t": 25.200349433, "in": "tick", "args": []}
+{"t": 25.200349433, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 4 (5/14)", "robot": "pode3"}
+{"t": 25.200349433, "out": "MoveCmd", "robot": "pode3", "goal_id": 7, "target_id": "clean_line_5", "x": 1.1625, "y": 0.6375000000000001, "yaw": 0.0, "path": [[0.5784351764800002, 0.6625000000000001, -0.7024746671114529], [0.6375000000000001, 0.6125, 0.7853981633974483], [0.6625000000000001, 0.6375000000000001, 0.0], [1.1625, 0.6375000000000001, 0.0]], "priority": 0}
+{"t": 25.200349433, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 5 to clean_line_5, holds ['O_IN']", "robot": "pode3"}
+{"t": 25.300345433, "in": "on_robot_state", "args": ["pode3", 0.5875, 0.6625000000000001, 0.0, "IDLE", 90.0, "pode3"]}
+{"t": 25.300345433, "in": "tick", "args": []}
+{"t": 25.400318934, "in": "on_robot_state", "args": ["pode3", 0.6044679748225107, 0.6455320251774894, -0.7853981633974483, "MOVING", 90.0, "pode3"]}
+{"t": 25.400318934, "in": "tick", "args": []}
+{"t": 25.500352734, "in": "tick", "args": []}
+{"t": 25.600562634, "in": "tick", "args": []}
+{"t": 25.700349834, "in": "on_robot_state", "args": ["pode3", 0.6214592162016971, 0.628540783798303, -0.7853981633974483, "MOVING", 90.0, "pode3"]}
+{"t": 25.700349834, "in": "tick", "args": []}
+{"t": 25.800355134, "in": "tick", "args": []}
+{"t": 25.900357533, "in": "on_robot_state", "args": ["pode3", 0.6384121719913225, 0.6134121719913225, 0.7853981633974483, "MOVING", 90.0, "pode3"]}
+{"t": 25.900357533, "in": "tick", "args": []}
+{"t": 26.000360934, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 26.000360934, "in": "tick", "args": []}
+{"t": 26.100349835, "in": "on_robot_state", "args": ["pode3", 0.6553832268861196, 0.6303832268861196, 0.7853981633974483, "MOVING", 90.0, "pode3"]}
+{"t": 26.100349835, "in": "tick", "args": []}
+{"t": 26.200348534, "in": "tick", "args": []}
+{"t": 26.300354934, "in": "on_robot_state", "args": ["pode3", 0.6764338749420181, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 26.300354934, "in": "tick", "args": []}
+{"t": 26.400328635, "in": "tick", "args": []}
+{"t": 26.508397735, "in": "on_robot_state", "args": ["pode3", 0.7004314870620177, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 26.508397735, "in": "tick", "args": []}
+{"t": 26.600357035, "in": "tick", "args": []}
+{"t": 26.700342435, "in": "on_robot_state", "args": ["pode3", 0.7244348950620179, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 26.700342435, "in": "tick", "args": []}
+{"t": 26.800328335, "in": "tick", "args": []}
+{"t": 26.900351136, "in": "on_robot_state", "args": ["pode3", 0.748431451062018, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 26.900351136, "in": "tick", "args": []}
+{"t": 27.000365536, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 27.000365536, "in": "on_robot_state", "args": ["pode3", 0.7724359151820177, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 27.000365536, "in": "tick", "args": []}
+{"t": 27.100361336, "in": "tick", "args": []}
+{"t": 27.200389236, "in": "on_robot_state", "args": ["pode3", 0.7964387591820181, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 27.200389236, "in": "tick", "args": []}
+{"t": 27.300343536, "in": "tick", "args": []}
+{"t": 27.400342135, "in": "on_robot_state", "args": ["pode3", 0.820433107062018, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 27.400342135, "in": "tick", "args": []}
+{"t": 27.500358236, "in": "tick", "args": []}
+{"t": 27.600397136, "in": "tick", "args": []}
+{"t": 27.700394237, "in": "on_robot_state", "args": ["pode3", 0.8444397071820179, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 27.700394237, "in": "tick", "args": []}
+{"t": 27.800410137, "in": "tick", "args": []}
+{"t": 27.900442737, "in": "on_robot_state", "args": ["pode3", 0.8684412673020176, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 27.900442737, "in": "tick", "args": []}
+{"t": 28.000531237, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 28.000531237, "in": "tick", "args": []}
+{"t": 28.100345037, "in": "on_robot_state", "args": ["pode3", 0.8924557993020177, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 28.100345037, "in": "tick", "args": []}
+{"t": 28.200516837, "in": "on_robot_state", "args": ["pode3", 0.9164540713020177, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 28.200516837, "in": "tick", "args": []}
+{"t": 28.300344637, "in": "tick", "args": []}
+{"t": 28.400383737, "in": "tick", "args": []}
+{"t": 28.500359837, "in": "on_robot_state", "args": ["pode3", 0.9404380993020176, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 28.500359837, "in": "tick", "args": []}
+{"t": 28.600334337, "in": "tick", "args": []}
+{"t": 28.700440038, "in": "on_robot_state", "args": ["pode3", 0.9644321713020179, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 28.700440038, "in": "tick", "args": []}
+{"t": 28.800364938, "in": "on_robot_state", "args": ["pode3", 0.9884358434220176, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 28.800364938, "in": "tick", "args": []}
+{"t": 28.900323138, "in": "tick", "args": []}
+{"t": 29.000431838, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 29.000431838, "in": "on_robot_state", "args": ["pode3", 1.0124438714220176, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 29.000431838, "in": "tick", "args": []}
+{"t": 29.100352538, "in": "tick", "args": []}
+{"t": 29.200322738, "in": "tick", "args": []}
+{"t": 29.300368838, "in": "on_robot_state", "args": ["pode3", 1.0364307794220176, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 29.300368838, "in": "tick", "args": []}
+{"t": 29.400370739, "in": "tick", "args": []}
+{"t": 29.500353739, "in": "on_robot_state", "args": ["pode3", 1.060436539542018, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 29.500353739, "in": "tick", "args": []}
+{"t": 29.600398039, "in": "tick", "args": []}
+{"t": 29.700338539, "in": "on_robot_state", "args": ["pode3", 1.0844398155420178, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 29.700338539, "in": "tick", "args": []}
+{"t": 29.800380038, "in": "tick", "args": []}
+{"t": 29.900347939, "in": "on_robot_state", "args": ["pode3", 1.1084376554220177, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 29.900347939, "in": "tick", "args": []}
+{"t": 30.000317739, "in": "tick", "args": []}
+{"t": 30.100808439, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 30.100808439, "in": "on_robot_state", "args": ["pode3", 1.132430179542018, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 30.100808439, "in": "tick", "args": []}
+{"t": 30.20033374, "in": "tick", "args": []}
+{"t": 30.30032524, "in": "on_robot_state", "args": ["pode3", 1.1564320996620177, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 30.30032524, "in": "on_move_result", "args": ["pode3", 7, true, "", 0]}
+{"t": 30.30032524, "in": "tick", "args": []}
+{"t": 30.30032524, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 5 (6/14)", "robot": "pode3"}
+{"t": 30.30032524, "out": "MoveCmd", "robot": "pode3", "goal_id": 8, "target_id": "clean_line_6", "x": 1.6625, "y": 0.6375000000000001, "yaw": 0.0, "path": [[1.1564320996620177, 0.6375000000000001, 0.0], [1.1625, 0.6375000000000001, 0.0], [1.6625, 0.6375000000000001, 0.0]], "priority": 0}
+{"t": 30.30032524, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 6 to clean_line_6, holds ['M_E']", "robot": "pode3"}
+{"t": 30.40031364, "in": "on_robot_state", "args": ["pode3", 1.1792966879999998, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 30.40031364, "in": "tick", "args": []}
+{"t": 30.50035654, "in": "tick", "args": []}
+{"t": 30.60037554, "in": "on_robot_state", "args": ["pode3", 1.2033041159999998, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 30.60037554, "in": "tick", "args": []}
+{"t": 30.70031204, "in": "tick", "args": []}
+{"t": 30.800343139, "in": "tick", "args": []}
+{"t": 30.90034734, "in": "on_robot_state", "args": ["pode3", 1.22730022788, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 30.90034734, "in": "tick", "args": []}
+{"t": 31.000283941, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 31.000283941, "in": "tick", "args": []}
+{"t": 31.100305741, "in": "on_robot_state", "args": ["pode3", 1.25129312412, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 31.100305741, "in": "tick", "args": []}
+{"t": 31.200345641, "in": "tick", "args": []}
+{"t": 31.300382641, "in": "on_robot_state", "args": ["pode3", 1.2753005281199998, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 31.300382641, "in": "tick", "args": []}
+{"t": 31.400349341, "in": "tick", "args": []}
+{"t": 31.500359141, "in": "on_robot_state", "args": ["pode3", 1.29930097212, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 31.500359141, "in": "tick", "args": []}
+{"t": 31.601421241, "in": "on_robot_state", "args": ["pode3", 1.3234296001199997, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 31.601421241, "in": "tick", "args": []}
+{"t": 31.700314541, "in": "tick", "args": []}
+{"t": 31.800304142, "in": "on_robot_state", "args": ["pode3", 1.3472955482399998, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 31.800304142, "in": "tick", "args": []}
+{"t": 31.900455541, "in": "tick", "args": []}
+{"t": 32.000370641, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 32.000370641, "in": "tick", "args": []}
+{"t": 32.100325441, "in": "on_robot_state", "args": ["pode3", 1.3713035281200001, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 32.100325441, "in": "tick", "args": []}
+{"t": 32.200347542, "in": "tick", "args": []}
+{"t": 32.300334242, "in": "on_robot_state", "args": ["pode3", 1.39530075624, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 32.300334242, "in": "tick", "args": []}
+{"t": 32.400327542, "in": "tick", "args": []}
+{"t": 32.500342142, "in": "on_robot_state", "args": ["pode3", 1.4192983562399994, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 32.500342142, "in": "tick", "args": []}
+{"t": 32.600340443, "in": "tick", "args": []}
+{"t": 32.700298643, "in": "on_robot_state", "args": ["pode3", 1.4432999043599994, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 32.700298643, "in": "tick", "args": []}
+{"t": 32.800425642, "in": "tick", "args": []}
+{"t": 32.900358343, "in": "on_robot_state", "args": ["pode3", 1.4696967243599999, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 32.900358343, "in": "tick", "args": []}
+{"t": 33.000339643, "in": "tick", "args": []}
+{"t": 33.100316842, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 33.100316842, "in": "on_robot_state", "args": ["pode3", 1.4912998083600002, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 33.100316842, "in": "tick", "args": []}
+{"t": 33.200406543, "in": "on_robot_state", "args": ["pode3", 1.5153078363599997, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 33.200406543, "in": "tick", "args": []}
+{"t": 33.300316343, "in": "tick", "args": []}
+{"t": 33.400337244, "in": "tick", "args": []}
+{"t": 33.500317744, "in": "on_robot_state", "args": ["pode3", 1.5392995204799993, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 33.500317744, "in": "tick", "args": []}
+{"t": 33.600364444, "in": "on_robot_state", "args": ["pode3", 1.5633027844799994, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 33.600364444, "in": "tick", "args": []}
+{"t": 33.700346244, "in": "tick", "args": []}
+{"t": 33.800415744, "in": "tick", "args": []}
+{"t": 33.900341844, "in": "on_robot_state", "args": ["pode3", 1.5897067564799998, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 33.900341844, "in": "tick", "args": []}
+{"t": 34.000358643, "in": "tick", "args": []}
+{"t": 34.100463644, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 34.100463644, "in": "on_robot_state", "args": ["pode3", 1.6113020883600002, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 34.100463644, "in": "tick", "args": []}
+{"t": 34.200353145, "in": "tick", "args": []}
+{"t": 34.300395045, "in": "on_robot_state", "args": ["pode3", 1.6353014285999996, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 34.300395045, "in": "tick", "args": []}
+{"t": 34.400557245, "in": "tick", "args": []}
+{"t": 34.500392444, "in": "on_robot_state", "args": ["pode3", 1.6593259205999995, 0.6375000000000001, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 34.500392444, "in": "on_move_result", "args": ["pode3", 8, true, "", 0]}
+{"t": 34.500392444, "in": "tick", "args": []}
+{"t": 34.500392444, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 6 (7/14)", "robot": "pode3"}
+{"t": 34.500392444, "out": "MoveCmd", "robot": "pode3", "goal_id": 9, "target_id": "clean_line_7", "x": 1.1625, "y": 0.5375, "yaw": 3.141592653589793, "path": [[1.6593259205999995, 0.6375000000000001, -1.5390661857399928], [1.6625, 0.5375, 3.141592653589793], [1.1625, 0.5375, 3.141592653589793]], "priority": 0}
+{"t": 34.500392444, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 7 to clean_line_7, holds ['M_E']", "robot": "pode3"}
+{"t": 34.600328745, "in": "tick", "args": []}
+{"t": 34.700423745, "in": "on_robot_state", "args": ["pode3", 1.6625, 0.6255076438800001, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 34.700423745, "in": "tick", "args": []}
+{"t": 34.800356545, "in": "tick", "args": []}
+{"t": 34.900345545, "in": "on_robot_state", "args": ["pode3", 1.6625, 0.60150430788, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 34.900345545, "in": "tick", "args": []}
+{"t": 35.000531346, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 35.000531346, "in": "tick", "args": []}
+{"t": 35.100792846, "in": "on_robot_state", "args": ["pode3", 1.6625, 0.5751003117599999, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 35.100792846, "in": "tick", "args": []}
+{"t": 35.200360246, "in": "tick", "args": []}
+{"t": 35.300401546, "in": "on_robot_state", "args": ["pode3", 1.6625, 0.5535038637599996, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 35.300401546, "in": "tick", "args": []}
+{"t": 35.400339245, "in": "tick", "args": []}
+{"t": 35.500334946, "in": "on_robot_state", "args": ["pode3", 1.6545063838799994, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 35.500334946, "in": "tick", "args": []}
+{"t": 35.600344946, "in": "tick", "args": []}
+{"t": 35.700308745, "in": "on_robot_state", "args": ["pode3", 1.6280928117599998, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 35.700308745, "in": "tick", "args": []}
+{"t": 35.800313646, "in": "on_robot_state", "args": ["pode3", 1.6065094557599997, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 35.800313646, "in": "tick", "args": []}
+{"t": 35.900330147, "in": "tick", "args": []}
+{"t": 36.000354646, "in": "on_robot_state", "args": ["pode3", 1.5825045357599992, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 36.000354646, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 36.000354646, "in": "tick", "args": []}
+{"t": 36.100384747, "in": "tick", "args": []}
+{"t": 36.200393746, "in": "on_robot_state", "args": ["pode3", 1.5584998437599993, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 36.200393746, "in": "tick", "args": []}
+{"t": 36.300366047, "in": "tick", "args": []}
+{"t": 36.400327147, "in": "tick", "args": []}
+{"t": 36.500367947, "in": "on_robot_state", "args": ["pode3", 1.5345078356399997, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 36.500367947, "in": "tick", "args": []}
+{"t": 36.601246648, "in": "tick", "args": []}
+{"t": 36.700363848, "in": "on_robot_state", "args": ["pode3", 1.5103974955199997, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 36.700363848, "in": "tick", "args": []}
+{"t": 36.800317948, "in": "tick", "args": []}
+{"t": 36.900340148, "in": "on_robot_state", "args": ["pode3", 1.4865089395199997, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 36.900340148, "in": "tick", "args": []}
+{"t": 37.000313548, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 37.000313548, "in": "tick", "args": []}
+{"t": 37.100353748, "in": "on_robot_state", "args": ["pode3", 1.4625094675199997, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 37.100353748, "in": "tick", "args": []}
+{"t": 37.200354148, "in": "tick", "args": []}
+{"t": 37.300445048, "in": "on_robot_state", "args": ["pode3", 1.4385045955199995, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 37.300445048, "in": "tick", "args": []}
+{"t": 37.400329249, "in": "on_robot_state", "args": ["pode3", 1.4145075833999996, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 37.400329249, "in": "tick", "args": []}
+{"t": 37.500344249, "in": "tick", "args": []}
+{"t": 37.600313349, "in": "tick", "args": []}
+{"t": 37.700324549, "in": "on_robot_state", "args": ["pode3", 1.3905094913999994, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 37.700324549, "in": "tick", "args": []}
+{"t": 37.800326649, "in": "tick", "args": []}
+{"t": 37.900397749, "in": "on_robot_state", "args": ["pode3", 1.3665078953999994, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 37.900397749, "in": "tick", "args": []}
+{"t": 38.000384249, "in": "tick", "args": []}
+{"t": 38.100292949, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 38.100292949, "in": "on_robot_state", "args": ["pode3", 1.3425009834000001, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 38.100292949, "in": "tick", "args": []}
+{"t": 38.20038185, "in": "tick", "args": []}
+{"t": 38.30034395, "in": "on_robot_state", "args": ["pode3", 1.3185012712800002, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 38.30034395, "in": "tick", "args": []}
+{"t": 38.400295049, "in": "tick", "args": []}
+{"t": 38.50030275, "in": "on_robot_state", "args": ["pode3", 1.2945116874, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 38.50030275, "in": "tick", "args": []}
+{"t": 38.600465449, "in": "tick", "args": []}
+{"t": 38.700346749, "in": "on_robot_state", "args": ["pode3", 1.2704912393999994, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 38.700346749, "in": "tick", "args": []}
+{"t": 38.800332549, "in": "on_robot_state", "args": ["pode3", 1.2465071873999995, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 38.800332549, "in": "tick", "args": []}
+{"t": 38.90034675, "in": "tick", "args": []}
+{"t": 39.000320151, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 39.000320151, "in": "tick", "args": []}
+{"t": 39.100604751, "in": "on_robot_state", "args": ["pode3", 1.2225086751599996, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 39.100604751, "in": "tick", "args": []}
+{"t": 39.200349851, "in": "on_robot_state", "args": ["pode3", 1.1985051111599996, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 39.200349851, "in": "tick", "args": []}
+{"t": 39.300344151, "in": "tick", "args": []}
+{"t": 39.400299551, "in": "tick", "args": []}
+{"t": 39.500327251, "in": "on_robot_state", "args": ["pode3", 1.1745111471599998, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 39.500327251, "in": "tick", "args": []}
+{"t": 39.600333351, "in": "on_move_result", "args": ["pode3", 9, true, "", 0]}
+{"t": 39.600333351, "in": "tick", "args": []}
+{"t": 39.600333351, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 7 (8/14)", "robot": "pode3"}
+{"t": 39.600333351, "out": "MoveCmd", "robot": "pode3", "goal_id": 10, "target_id": "clean_line_8", "x": 0.6625000000000001, "y": 0.5375, "yaw": 3.141592653589793, "path": [[1.1745111471599998, 0.5375, 3.141592653589793], [1.1625, 0.5375, 3.141592653589793], [0.6625000000000001, 0.5375, 3.141592653589793]], "priority": 0}
+{"t": 39.600333351, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 8 to clean_line_8, holds []", "robot": "pode3"}
+{"t": 39.700326951, "in": "on_robot_state", "args": ["pode3", 1.157703408, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 39.700326951, "in": "tick", "args": []}
+{"t": 39.800405852, "in": "on_robot_state", "args": ["pode3", 1.13369470788, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 39.800405852, "in": "tick", "args": []}
+{"t": 39.900467452, "in": "tick", "args": []}
+{"t": 40.000347052, "in": "tick", "args": []}
+{"t": 40.100325851, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 40.100325851, "in": "on_robot_state", "args": ["pode3", 1.1097017638800004, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 40.100325851, "in": "tick", "args": []}
+{"t": 40.200358551, "in": "tick", "args": []}
+{"t": 40.300323952, "in": "on_robot_state", "args": ["pode3", 1.0857003840000004, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 40.300323952, "in": "tick", "args": []}
+{"t": 40.400323752, "in": "tick", "args": []}
+{"t": 40.500375252, "in": "on_robot_state", "args": ["pode3", 1.0617045598799997, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 40.500375252, "in": "tick", "args": []}
+{"t": 40.600333252, "in": "tick", "args": []}
+{"t": 40.700360553, "in": "on_robot_state", "args": ["pode3", 1.0377034198799995, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 40.700360553, "in": "tick", "args": []}
+{"t": 40.800312653, "in": "tick", "args": []}
+{"t": 40.900307853, "in": "on_robot_state", "args": ["pode3", 1.0137058917599993, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 40.900307853, "in": "tick", "args": []}
+{"t": 41.000326052, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 41.000326052, "in": "tick", "args": []}
+{"t": 41.100371253, "in": "on_robot_state", "args": ["pode3", 0.9897042838799993, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 41.100371253, "in": "tick", "args": []}
+{"t": 41.200272153, "in": "tick", "args": []}
+{"t": 41.300303353, "in": "on_robot_state", "args": ["pode3", 0.96571075176, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 41.300303353, "in": "tick", "args": []}
+{"t": 41.400382453, "in": "tick", "args": []}
+{"t": 41.500391953, "in": "on_robot_state", "args": ["pode3", 0.9416975157599992, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 41.500391953, "in": "tick", "args": []}
+{"t": 41.600370454, "in": "tick", "args": []}
+{"t": 41.701602854, "in": "on_robot_state", "args": ["pode3", 0.9176989556399999, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 41.701602854, "in": "tick", "args": []}
+{"t": 41.800380354, "in": "tick", "args": []}
+{"t": 41.900363553, "in": "on_robot_state", "args": ["pode3", 0.8911764356399999, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 41.900363553, "in": "tick", "args": []}
+{"t": 42.000376254, "in": "tick", "args": []}
+{"t": 42.100350754, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 42.100350754, "in": "on_robot_state", "args": ["pode3", 0.8696982596399997, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 42.100350754, "in": "tick", "args": []}
+{"t": 42.200361753, "in": "tick", "args": []}
+{"t": 42.300354754, "in": "on_robot_state", "args": ["pode3", 0.8456999997599997, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 42.300354754, "in": "tick", "args": []}
+{"t": 42.400325554, "in": "on_robot_state", "args": ["pode3", 0.8217043436399992, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 42.400325554, "in": "tick", "args": []}
+{"t": 42.500371854, "in": "tick", "args": []}
+{"t": 42.600370555, "in": "tick", "args": []}
+{"t": 42.700333054, "in": "on_robot_state", "args": ["pode3", 0.7976989435199994, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 42.700333054, "in": "tick", "args": []}
+{"t": 42.800332055, "in": "tick", "args": []}
+{"t": 42.900348254, "in": "on_robot_state", "args": ["pode3", 0.7737035635199994, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 42.900348254, "in": "tick", "args": []}
+{"t": 43.000320355, "in": "tick", "args": []}
+{"t": 43.100298454, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 43.100298454, "in": "on_robot_state", "args": ["pode3", 0.7497049675199999, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 43.100298454, "in": "tick", "args": []}
+{"t": 43.200364355, "in": "tick", "args": []}
+{"t": 43.300343055, "in": "on_robot_state", "args": ["pode3", 0.7232959315199994, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 43.300343055, "in": "tick", "args": []}
+{"t": 43.400302256, "in": "tick", "args": []}
+{"t": 43.500334256, "in": "on_robot_state", "args": ["pode3", 0.7017071393999995, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 43.500334256, "in": "tick", "args": []}
+{"t": 43.600390356, "in": "tick", "args": []}
+{"t": 43.700456255, "in": "on_robot_state", "args": ["pode3", 0.6776965673999993, 0.5375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 43.700456255, "in": "tick", "args": []}
+{"t": 43.800319855, "in": "on_move_result", "args": ["pode3", 10, true, "", 0]}
+{"t": 43.800319855, "in": "on_robot_state", "args": ["pode3", 0.6625000000000001, 0.5375, 3.141592653589793, "IDLE", 90.0, "pode3"]}
+{"t": 43.800319855, "in": "tick", "args": []}
+{"t": 43.800319855, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 8 (9/14)", "robot": "pode3"}
+{"t": 43.800319855, "out": "MoveCmd", "robot": "pode3", "goal_id": 11, "target_id": "clean_line_9", "x": 1.8625, "y": 0.23750000000000002, "yaw": 0.0, "path": [[0.6625000000000001, 0.5375, 0.0], [1.0875000000000001, 0.5375, -0.9827937232473304], [1.1375, 0.4625, -1.5707963267948966], [1.1375, 0.28750000000000003, -0.643501108793284], [1.2375, 0.21250000000000002, 0.7853981633974455], [1.2625000000000002, 0.23750000000000002, 0.0], [1.8625, 0.23750000000000002, 0.0]], "priority": 0}
+{"t": 43.800319855, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']", "robot": "pode3"}
+{"t": 43.900308055, "in": "tick", "args": []}
+{"t": 44.000472856, "in": "tick", "args": []}
+{"t": 44.100539856, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 44.100539856, "in": "on_robot_state", "args": ["pode3", 0.6865183601199996, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 44.100539856, "in": "tick", "args": []}
+{"t": 44.200375555, "in": "tick", "args": []}
+{"t": 44.300354257, "in": "on_robot_state", "args": ["pode3", 0.7105066839999994, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 44.300354257, "in": "tick", "args": []}
+{"t": 44.400364057, "in": "on_robot_state", "args": ["pode3", 0.7345053042399998, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 44.400364057, "in": "tick", "args": []}
+{"t": 44.500363156, "in": "tick", "args": []}
+{"t": 44.600366957, "in": "tick", "args": []}
+{"t": 44.700398457, "in": "on_robot_state", "args": ["pode3", 0.75850565224, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 44.700398457, "in": "tick", "args": []}
+{"t": 44.800641357, "in": "tick", "args": []}
+{"t": 44.900474457, "in": "on_robot_state", "args": ["pode3", 0.7825385802399998, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 44.900474457, "in": "tick", "args": []}
+{"t": 45.000320156, "in": "tick", "args": []}
+{"t": 45.100337556, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 45.100337556, "in": "on_robot_state", "args": ["pode3", 0.8065000361199995, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 45.100337556, "in": "tick", "args": []}
+{"t": 45.200319057, "in": "tick", "args": []}
+{"t": 45.300298657, "in": "on_robot_state", "args": ["pode3", 0.8304999042399998, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 45.300298657, "in": "tick", "args": []}
+{"t": 45.400295858, "in": "tick", "args": []}
+{"t": 45.500331858, "in": "on_robot_state", "args": ["pode3", 0.8544971203599995, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 45.500331858, "in": "tick", "args": []}
+{"t": 45.600414958, "in": "tick", "args": []}
+{"t": 45.700296758, "in": "on_robot_state", "args": ["pode3", 0.8785114123599996, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 45.700296758, "in": "tick", "args": []}
+{"t": 45.800290958, "in": "tick", "args": []}
+{"t": 45.900372457, "in": "on_robot_state", "args": ["pode3", 0.90249653236, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 45.900372457, "in": "tick", "args": []}
+{"t": 46.000304958, "in": "tick", "args": []}
+{"t": 46.100306159, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 46.100306159, "in": "on_robot_state", "args": ["pode3", 0.9264982123599995, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 46.100306159, "in": "tick", "args": []}
+{"t": 46.200284859, "in": "tick", "args": []}
+{"t": 46.300293059, "in": "on_robot_state", "args": ["pode3", 0.9504958004799994, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 46.300293059, "in": "tick", "args": []}
+{"t": 46.400321659, "in": "tick", "args": []}
+{"t": 46.500325559, "in": "on_robot_state", "args": ["pode3", 0.9745002164799993, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 46.500325559, "in": "tick", "args": []}
+{"t": 46.600286859, "in": "tick", "args": []}
+{"t": 46.700395858, "in": "on_robot_state", "args": ["pode3", 0.9984960404799995, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 46.700395858, "in": "tick", "args": []}
+{"t": 46.800287158, "in": "tick", "args": []}
+{"t": 46.900320559, "in": "on_robot_state", "args": ["pode3", 1.02249607636, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 46.900320559, "in": "tick", "args": []}
+{"t": 47.00028356, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 47.00028356, "in": "tick", "args": []}
+{"t": 47.10028986, "in": "on_robot_state", "args": ["pode3", 1.0464956445999998, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 47.10028986, "in": "tick", "args": []}
+{"t": 47.20029776, "in": "tick", "args": []}
+{"t": 47.30029466, "in": "on_robot_state", "args": ["pode3", 1.0704973486000002, 0.5375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 47.30029466, "in": "tick", "args": []}
+{"t": 47.40025946, "in": "on_robot_state", "args": ["pode3", 1.0913788812393743, 0.5316816781409386, -0.9827937232473305, "MOVING", 90.0, "pode3"]}
+{"t": 47.40025946, "in": "tick", "args": []}
+{"t": 47.500354859, "in": "tick", "args": []}
+{"t": 47.600321559, "in": "tick", "args": []}
+{"t": 47.70038266, "in": "on_robot_state", "args": ["pode3", 1.104695819508078, 0.5117062707378829, -0.982793723247329, "MOVING", 90.0, "pode3"]}
+{"t": 47.70038266, "in": "tick", "args": []}
+{"t": 47.800300459, "in": "tick", "args": []}
+{"t": 47.900289861, "in": "on_robot_state", "args": ["pode3", 1.1180072197165871, 0.4917391704251194, -0.9827937232473314, "MOVING", 90.0, "pode3"]}
+{"t": 47.900289861, "in": "tick", "args": []}
+{"t": 48.000288961, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 48.000288961, "in": "tick", "args": []}
+{"t": 48.100355861, "in": "on_robot_state", "args": ["pode3", 1.1313192590728496, 0.47177111139072553, -0.9827937232473348, "MOVING", 90.0, "pode3"]}
+{"t": 48.100355861, "in": "tick", "args": []}
+{"t": 48.20030406, "in": "tick", "args": []}
+{"t": 48.300360061, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.4496406772866, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 48.300360061, "in": "tick", "args": []}
+{"t": 48.400321561, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.4256385771665994, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 48.400321561, "in": "tick", "args": []}
+{"t": 48.500354161, "in": "tick", "args": []}
+{"t": 48.600270261, "in": "tick", "args": []}
+{"t": 48.700296461, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.4016447331665994, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 48.700296461, "in": "tick", "args": []}
+{"t": 48.800364262, "in": "tick", "args": []}
+{"t": 48.900288662, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.3776334530465998, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 48.900288662, "in": "tick", "args": []}
+{"t": 49.000290162, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 49.000290162, "in": "tick", "args": []}
+{"t": 49.100337261, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.3536423450465993, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 49.100337261, "in": "tick", "args": []}
+{"t": 49.200300062, "in": "tick", "args": []}
+{"t": 49.300320662, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.3296411570465996, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 49.300320662, "in": "tick", "args": []}
+{"t": 49.400344562, "in": "tick", "args": []}
+{"t": 49.500300662, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.30563581704659987, -1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 49.500300662, "in": "tick", "args": []}
+{"t": 49.600320862, "in": "tick", "args": []}
+{"t": 49.700367663, "in": "on_robot_state", "args": ["pode3", 1.1421890711627205, 0.28398319662795973, -0.6435011087932844, "MOVING", 90.0, "pode3"]}
+{"t": 49.700367663, "in": "tick", "args": []}
+{"t": 49.800299362, "in": "tick", "args": []}
+{"t": 49.900299463, "in": "on_robot_state", "args": ["pode3", 1.1613870071627208, 0.26958474462795967, -0.6435011087932861, "MOVING", 90.0, "pode3"]}
+{"t": 49.900299463, "in": "tick", "args": []}
+{"t": 50.000302163, "in": "tick", "args": []}
+{"t": 50.100298863, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 50.100298863, "in": "on_robot_state", "args": ["pode3", 1.1805872760587206, 0.2551845429559599, -0.6435011087932879, "MOVING", 90.0, "pode3"]}
+{"t": 50.100298863, "in": "tick", "args": []}
+{"t": 50.200343363, "in": "tick", "args": []}
+{"t": 50.300299862, "in": "on_robot_state", "args": ["pode3", 1.1997912312587207, 0.24078157655595975, -0.6435011087932869, "MOVING", 90.0, "pode3"]}
+{"t": 50.300299862, "in": "tick", "args": []}
+{"t": 50.400316863, "in": "on_robot_state", "args": ["pode3", 1.2189886872587206, 0.22638348455595977, -0.6435011087932907, "MOVING", 90.0, "pode3"]}
+{"t": 50.400316863, "in": "tick", "args": []}
+{"t": 50.500298164, "in": "tick", "args": []}
+{"t": 50.600308963, "in": "tick", "args": []}
+{"t": 50.700296364, "in": "on_robot_state", "args": ["pode3", 1.239807396336891, 0.21480739633689094, 0.7853981633974455, "MOVING", 90.0, "pode3"]}
+{"t": 50.700296364, "in": "tick", "args": []}
+{"t": 50.800297264, "in": "tick", "args": []}
+{"t": 50.900292864, "in": "on_robot_state", "args": ["pode3", 1.2550776190066282, 0.23007761900662807, 0.7853981633974418, "MOVING", 90.0, "pode3"]}
+{"t": 50.900292864, "in": "tick", "args": []}
+{"t": 51.000316964, "in": "tick", "args": []}
+{"t": 51.100309664, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 51.100309664, "in": "on_robot_state", "args": ["pode3", 1.276005532134074, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 51.100309664, "in": "tick", "args": []}
+{"t": 51.200307464, "in": "tick", "args": []}
+{"t": 51.300327264, "in": "on_robot_state", "args": ["pode3", 1.3000043921340738, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 51.300327264, "in": "tick", "args": []}
+{"t": 51.400292565, "in": "on_robot_state", "args": ["pode3", 1.3240026042540733, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 51.400292565, "in": "tick", "args": []}
+{"t": 51.500322965, "in": "tick", "args": []}
+{"t": 51.600389865, "in": "tick", "args": []}
+{"t": 51.700358065, "in": "on_robot_state", "args": ["pode3", 1.3480142802540735, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 51.700358065, "in": "tick", "args": []}
+{"t": 51.800385865, "in": "tick", "args": []}
+{"t": 51.900318765, "in": "on_robot_state", "args": ["pode3", 1.3720138002540736, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 51.900318765, "in": "tick", "args": []}
+{"t": 52.000404665, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 52.000404665, "in": "tick", "args": []}
+{"t": 52.100317464, "in": "on_robot_state", "args": ["pode3", 1.3960160562540735, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 52.100317464, "in": "tick", "args": []}
+{"t": 52.200306965, "in": "tick", "args": []}
+{"t": 52.300318566, "in": "on_robot_state", "args": ["pode3", 1.4200043322540734, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 52.300318566, "in": "tick", "args": []}
+{"t": 52.405853066, "in": "tick", "args": []}
+{"t": 52.500303365, "in": "on_robot_state", "args": ["pode3", 1.4446698643740736, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 52.500303365, "in": "tick", "args": []}
+{"t": 52.600289265, "in": "on_robot_state", "args": ["pode3", 1.468002208254073, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 52.600289265, "in": "tick", "args": []}
+{"t": 52.700360066, "in": "tick", "args": []}
+{"t": 52.800329466, "in": "tick", "args": []}
+{"t": 52.900341466, "in": "on_robot_state", "args": ["pode3", 1.4920070323740728, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 52.900341466, "in": "tick", "args": []}
+{"t": 53.000346266, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 53.000346266, "in": "on_robot_state", "args": ["pode3", 1.516009048374073, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 53.000346266, "in": "tick", "args": []}
+{"t": 53.100345766, "in": "tick", "args": []}
+{"t": 53.200316867, "in": "tick", "args": []}
+{"t": 53.300324067, "in": "on_robot_state", "args": ["pode3", 1.540005520494073, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 53.300324067, "in": "tick", "args": []}
+{"t": 53.400315967, "in": "on_robot_state", "args": ["pode3", 1.5640054124940728, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 53.400315967, "in": "tick", "args": []}
+{"t": 53.500314967, "in": "tick", "args": []}
+{"t": 53.600297367, "in": "on_robot_state", "args": ["pode3", 1.5880031804940726, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 53.600297367, "in": "tick", "args": []}
+{"t": 53.700342067, "in": "tick", "args": []}
+{"t": 53.800314267, "in": "tick", "args": []}
+{"t": 53.900312067, "in": "on_robot_state", "args": ["pode3", 1.6120052084940728, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 53.900312067, "in": "tick", "args": []}
+{"t": 54.000363768, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 54.000363768, "in": "tick", "args": []}
+{"t": 54.100317267, "in": "on_robot_state", "args": ["pode3", 1.636011148614073, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 54.100317267, "in": "tick", "args": []}
+{"t": 54.200323368, "in": "tick", "args": []}
+{"t": 54.300291768, "in": "on_robot_state", "args": ["pode3", 1.6600063006140728, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 54.300291768, "in": "tick", "args": []}
+{"t": 54.400291167, "in": "tick", "args": []}
+{"t": 54.500421968, "in": "on_robot_state", "args": ["pode3", 1.6840024364940729, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 54.500421968, "in": "tick", "args": []}
+{"t": 54.600334067, "in": "on_robot_state", "args": ["pode3", 1.708007584494073, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 54.600334067, "in": "tick", "args": []}
+{"t": 54.700339168, "in": "tick", "args": []}
+{"t": 54.800373268, "in": "on_robot_state", "args": ["pode3", 1.7320122886140725, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 54.800373268, "in": "tick", "args": []}
+{"t": 54.900329569, "in": "tick", "args": []}
+{"t": 55.000324769, "in": "on_robot_state", "args": ["pode3", 1.7560064687340724, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 55.000324769, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 55.000324769, "in": "tick", "args": []}
+{"t": 55.100305768, "in": "tick", "args": []}
+{"t": 55.200359269, "in": "tick", "args": []}
+{"t": 55.300377669, "in": "on_robot_state", "args": ["pode3", 1.7800106087340726, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 55.300377669, "in": "tick", "args": []}
+{"t": 55.400320469, "in": "tick", "args": []}
+{"t": 55.500312469, "in": "on_robot_state", "args": ["pode3", 1.8040059527340724, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 55.500312469, "in": "tick", "args": []}
+{"t": 55.600338669, "in": "on_robot_state", "args": ["pode3", 1.8280081367340728, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 55.620342769, "in": "tick", "args": []}
+{"t": 55.700305669, "in": "tick", "args": []}
+{"t": 55.80032407, "in": "on_robot_state", "args": ["pode3", 1.8520063848540729, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 55.820356169, "in": "tick", "args": []}
+{"t": 55.90030467, "in": "tick", "args": []}
+{"t": 56.000345169, "in": "on_move_result", "args": ["pode3", 11, true, "", 0]}
+{"t": 56.000345169, "in": "tick", "args": []}
+{"t": 56.000345169, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 9 (10/14)", "robot": "pode3"}
+{"t": 56.000345169, "out": "MoveCmd", "robot": "pode3", "goal_id": 12, "target_id": "clean_line_10", "x": 1.6625, "y": 0.28750000000000003, "yaw": 3.141592653589793, "path": [[1.8520063848540729, 0.23750000000000002, 1.3639264392129857], [1.8625, 0.28750000000000003, 3.141592653589793], [1.6625, 0.28750000000000003, 3.141592653589793]], "priority": 0}
+{"t": 56.000345169, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 10 to clean_line_10, holds ['Q1', 'Q2']", "robot": "pode3"}
+{"t": 56.10042167, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 56.10042167, "in": "on_robot_state", "args": ["pode3", 1.8625, 0.23750000000000002, 0.0, "IDLE", 90.0, "pode3"]}
+{"t": 56.10042167, "in": "tick", "args": []}
+{"t": 56.20037527, "in": "on_robot_state", "args": ["pode3", 1.8625, 0.2615036121199995, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 56.20037527, "in": "tick", "args": []}
+{"t": 56.30035957, "in": "tick", "args": []}
+{"t": 56.40029537, "in": "tick", "args": []}
+{"t": 56.50029947, "in": "on_robot_state", "args": ["pode3", 1.8625, 0.28549402411999947, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 56.50029947, "in": "tick", "args": []}
+{"t": 56.600303371, "in": "tick", "args": []}
+{"t": 56.700310571, "in": "on_robot_state", "args": ["pode3", 1.8405050157600005, 0.28750000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 56.700310571, "in": "tick", "args": []}
+{"t": 56.800329871, "in": "tick", "args": []}
+{"t": 56.900346171, "in": "on_robot_state", "args": ["pode3", 1.8165018357600007, 0.28750000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 56.900346171, "in": "tick", "args": []}
+{"t": 57.000417571, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 57.000417571, "in": "tick", "args": []}
+{"t": 57.100343471, "in": "on_robot_state", "args": ["pode3", 1.79249131176, 0.28750000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 57.100343471, "in": "tick", "args": []}
+{"t": 57.200300271, "in": "tick", "args": []}
+{"t": 57.300293971, "in": "on_robot_state", "args": ["pode3", 1.7685053877600005, 0.28750000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 57.300293971, "in": "tick", "args": []}
+{"t": 57.400359571, "in": "tick", "args": []}
+{"t": 57.500301872, "in": "on_robot_state", "args": ["pode3", 1.7444982717600008, 0.28750000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 57.500301872, "in": "tick", "args": []}
+{"t": 57.600312972, "in": "tick", "args": []}
+{"t": 57.700290772, "in": "on_robot_state", "args": ["pode3", 1.7205038636400005, 0.28750000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 57.700290772, "in": "tick", "args": []}
+{"t": 57.800374972, "in": "tick", "args": []}
+{"t": 57.900309071, "in": "on_robot_state", "args": ["pode3", 1.6964964236400013, 0.28750000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 57.900309071, "in": "tick", "args": []}
+{"t": 58.000310671, "in": "tick", "args": []}
+{"t": 58.100376771, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 58.100376771, "in": "on_robot_state", "args": ["pode3", 1.6725041397600011, 0.28750000000000003, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 58.100376771, "in": "tick", "args": []}
+{"t": 58.200341572, "in": "on_move_result", "args": ["pode3", 12, true, "", 0]}
+{"t": 58.200341572, "in": "on_robot_state", "args": ["pode3", 1.6625, 0.28750000000000003, 3.141592653589793, "IDLE", 90.0, "pode3"]}
+{"t": 58.220309372, "in": "tick", "args": []}
+{"t": 58.220309372, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 10 (11/14)", "robot": "pode3"}
+{"t": 58.220309372, "out": "MoveCmd", "robot": "pode3", "goal_id": 13, "target_id": "clean_line_11", "x": 1.2875, "y": 0.1375, "yaw": 3.141592653589793, "path": [[1.6625, 0.28750000000000003, -0.6435011087932846], [1.8625, 0.1375, 3.141592653589793], [1.2875, 0.1375, 3.141592653589793]], "priority": 0}
+{"t": 58.220309372, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 11 to clean_line_11, holds ['Q1', 'Q2']", "robot": "pode3"}
+{"t": 58.300313272, "in": "tick", "args": []}
+{"t": 58.400359773, "in": "tick", "args": []}
+{"t": 58.500345273, "in": "on_robot_state", "args": ["pode3", 1.681701747296, 0.2730986895280001, -0.6435011087932848, "MOVING", 90.0, "pode3"]}
+{"t": 58.500345273, "in": "tick", "args": []}
+{"t": 58.600306573, "in": "tick", "args": []}
+{"t": 58.700311573, "in": "on_robot_state", "args": ["pode3", 1.7008966400959997, 0.2587025199280002, -0.6435011087932844, "MOVING", 90.0, "pode3"]}
+{"t": 58.700311573, "in": "tick", "args": []}
+{"t": 58.800289073, "in": "on_robot_state", "args": ["pode3", 1.7200949600959994, 0.24430377992800043, -0.6435011087932839, "MOVING", 90.0, "pode3"]}
+{"t": 58.800289073, "in": "tick", "args": []}
+{"t": 58.900319972, "in": "tick", "args": []}
+{"t": 59.000285772, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 59.000285772, "in": "on_robot_state", "args": ["pode3", 1.7392946431999996, 0.2299040176000002, -0.6435011087932838, "MOVING", 90.0, "pode3"]}
+{"t": 59.000285772, "in": "tick", "args": []}
+{"t": 59.100293873, "in": "tick", "args": []}
+{"t": 59.200298774, "in": "tick", "args": []}
+{"t": 59.300290974, "in": "on_robot_state", "args": ["pode3", 1.7584958913919992, 0.21550308145600033, -0.6435011087932829, "MOVING", 90.0, "pode3"]}
+{"t": 59.300290974, "in": "tick", "args": []}
+{"t": 59.400291874, "in": "tick", "args": []}
+{"t": 59.500301473, "in": "on_robot_state", "args": ["pode3", 1.7776952289919994, 0.20110357825600034, -0.6435011087932831, "MOVING", 90.0, "pode3"]}
+{"t": 59.500301473, "in": "tick", "args": []}
+{"t": 59.600313074, "in": "tick", "args": []}
+{"t": 59.700329274, "in": "on_robot_state", "args": ["pode3", 1.7988161793919994, 0.18526286545600032, -0.6435011087932824, "MOVING", 90.0, "pode3"]}
+{"t": 59.700329274, "in": "tick", "args": []}
+{"t": 59.800312274, "in": "tick", "args": []}
+{"t": 59.900319074, "in": "on_robot_state", "args": ["pode3", 1.8160971873919998, 0.17230210945600022, -0.643501108793284, "MOVING", 90.0, "pode3"]}
+{"t": 59.900319074, "in": "tick", "args": []}
+{"t": 60.000284174, "in": "tick", "args": []}
+{"t": 60.100357474, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 60.100357474, "in": "on_robot_state", "args": ["pode3", 1.8352944897919992, 0.15790413265600065, -0.6435011087932855, "MOVING", 90.0, "pode3"]}
+{"t": 60.100357474, "in": "tick", "args": []}
+{"t": 60.200329575, "in": "tick", "args": []}
+{"t": 60.300295274, "in": "on_robot_state", "args": ["pode3", 1.8544988482879996, 0.14350086378400037, -0.6435011087932814, "MOVING", 90.0, "pode3"]}
+{"t": 60.300295274, "in": "tick", "args": []}
+{"t": 60.400318275, "in": "on_robot_state", "args": ["pode3", 1.8485027956400006, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 60.400318275, "in": "tick", "args": []}
+{"t": 60.500320675, "in": "tick", "args": []}
+{"t": 60.600305874, "in": "tick", "args": []}
+{"t": 60.700299775, "in": "on_robot_state", "args": ["pode3", 1.8245042837600003, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 60.700299775, "in": "tick", "args": []}
+{"t": 60.800293775, "in": "tick", "args": []}
+{"t": 60.900288875, "in": "on_robot_state", "args": ["pode3", 1.8005057356400005, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 60.900288875, "in": "tick", "args": []}
+{"t": 61.000293976, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 61.000293976, "in": "on_robot_state", "args": ["pode3", 1.7765057115200011, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 61.000293976, "in": "tick", "args": []}
+{"t": 61.100312276, "in": "tick", "args": []}
+{"t": 61.200291675, "in": "tick", "args": []}
+{"t": 61.300348076, "in": "on_robot_state", "args": ["pode3", 1.7525059876400009, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 61.300348076, "in": "tick", "args": []}
+{"t": 61.400290675, "in": "tick", "args": []}
+{"t": 61.500289776, "in": "on_robot_state", "args": ["pode3", 1.728506107640001, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 61.500289776, "in": "tick", "args": []}
+{"t": 61.600313876, "in": "tick", "args": []}
+{"t": 61.700306876, "in": "on_robot_state", "args": ["pode3", 1.704503323520001, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 61.700306876, "in": "tick", "args": []}
+{"t": 61.800291577, "in": "tick", "args": []}
+{"t": 61.900386777, "in": "on_robot_state", "args": ["pode3", 1.6805059994000007, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 61.900386777, "in": "tick", "args": []}
+{"t": 62.000297077, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 62.000297077, "in": "tick", "args": []}
+{"t": 62.100315177, "in": "on_robot_state", "args": ["pode3", 1.6565053394000002, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 62.100315177, "in": "tick", "args": []}
+{"t": 62.200295976, "in": "tick", "args": []}
+{"t": 62.300343077, "in": "on_robot_state", "args": ["pode3", 1.63250547152, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 62.300343077, "in": "tick", "args": []}
+{"t": 62.400288176, "in": "tick", "args": []}
+{"t": 62.500388877, "in": "on_robot_state", "args": ["pode3", 1.6085064075200004, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 62.500388877, "in": "tick", "args": []}
+{"t": 62.600364477, "in": "tick", "args": []}
+{"t": 62.700307377, "in": "on_robot_state", "args": ["pode3", 1.5844972514, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 62.700307377, "in": "tick", "args": []}
+{"t": 62.800313878, "in": "tick", "args": []}
+{"t": 62.900297578, "in": "on_robot_state", "args": ["pode3", 1.56050332328, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 62.900297578, "in": "tick", "args": []}
+{"t": 63.000315178, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 63.000315178, "in": "tick", "args": []}
+{"t": 63.100295778, "in": "on_robot_state", "args": ["pode3", 1.5365031672800005, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 63.100295778, "in": "tick", "args": []}
+{"t": 63.200362277, "in": "tick", "args": []}
+{"t": 63.300322278, "in": "on_robot_state", "args": ["pode3", 1.5124975154000004, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 63.300322278, "in": "tick", "args": []}
+{"t": 63.400309878, "in": "tick", "args": []}
+{"t": 63.500313279, "in": "on_robot_state", "args": ["pode3", 1.4885038032800006, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 63.500313279, "in": "tick", "args": []}
+{"t": 63.600294479, "in": "tick", "args": []}
+{"t": 63.700350879, "in": "on_robot_state", "args": ["pode3", 1.46450565116, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 63.700350879, "in": "tick", "args": []}
+{"t": 63.800327078, "in": "on_robot_state", "args": ["pode3", 1.4405017392800006, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 63.800327078, "in": "tick", "args": []}
+{"t": 63.900292679, "in": "tick", "args": []}
+{"t": 64.000293479, "in": "tick", "args": []}
+{"t": 64.100335879, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 64.100335879, "in": "on_robot_state", "args": ["pode3", 1.4165057711600002, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 64.100335879, "in": "tick", "args": []}
+{"t": 64.200371279, "in": "tick", "args": []}
+{"t": 64.300361179, "in": "on_robot_state", "args": ["pode3", 1.39249643516, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 64.300361179, "in": "tick", "args": []}
+{"t": 64.400329579, "in": "tick", "args": []}
+{"t": 64.500357279, "in": "on_robot_state", "args": ["pode3", 1.368501439160001, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 64.500357279, "in": "tick", "args": []}
+{"t": 64.60032468, "in": "tick", "args": []}
+{"t": 64.70036338, "in": "on_robot_state", "args": ["pode3", 1.3445020270400012, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 64.70036338, "in": "tick", "args": []}
+{"t": 64.80031718, "in": "on_robot_state", "args": ["pode3", 1.3205029270400002, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 64.80031718, "in": "tick", "args": []}
+{"t": 64.90032618, "in": "tick", "args": []}
+{"t": 65.00035868, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 65.00035868, "in": "tick", "args": []}
+{"t": 65.10038678, "in": "on_robot_state", "args": ["pode3", 1.2964979470400007, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 65.10038678, "in": "tick", "args": []}
+{"t": 65.20035228, "in": "on_move_result", "args": ["pode3", 13, true, "", 0]}
+{"t": 65.20035228, "in": "tick", "args": []}
+{"t": 65.20035228, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 11 (12/14)", "robot": "pode3"}
+{"t": 65.20035228, "out": "MoveCmd", "robot": "pode3", "goal_id": 14, "target_id": "clean_line_12", "x": 0.6875, "y": 0.1375, "yaw": 3.141592653589793, "path": [[1.2964979470400007, 0.1375, 3.141592653589793], [1.2875, 0.1375, 3.141592653589793], [0.6875, 0.1375, 3.141592653589793]], "priority": 0}
+{"t": 65.20035228, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 12 to clean_line_12, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+{"t": 65.30032428, "in": "on_robot_state", "args": ["pode3", 1.2875, 0.1375, 3.141592653589793, "IDLE", 90.0, "pode3"]}
+{"t": 65.30032428, "in": "tick", "args": []}
+{"t": 65.40028838, "in": "tick", "args": []}
+{"t": 65.500319779, "in": "on_robot_state", "args": ["pode3", 1.263507668, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 65.500319779, "in": "tick", "args": []}
+{"t": 65.600307181, "in": "tick", "args": []}
+{"t": 65.70031008, "in": "on_robot_state", "args": ["pode3", 1.2395054118799997, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 65.70031008, "in": "tick", "args": []}
+{"t": 65.80031118, "in": "tick", "args": []}
+{"t": 65.900294281, "in": "on_robot_state", "args": ["pode3", 1.2155049319999993, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 65.900294281, "in": "tick", "args": []}
+{"t": 66.000253981, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 66.000253981, "in": "tick", "args": []}
+{"t": 66.100290981, "in": "on_robot_state", "args": ["pode3", 1.1915117958800001, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 66.100290981, "in": "tick", "args": []}
+{"t": 66.200295981, "in": "tick", "args": []}
+{"t": 66.30030598, "in": "on_robot_state", "args": ["pode3", 1.1675067558799987, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 66.30030598, "in": "tick", "args": []}
+{"t": 66.400303381, "in": "tick", "args": []}
+{"t": 66.500306181, "in": "on_robot_state", "args": ["pode3", 1.1435058678799999, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 66.500306181, "in": "tick", "args": []}
+{"t": 66.600332081, "in": "tick", "args": []}
+{"t": 66.700338782, "in": "on_robot_state", "args": ["pode3", 1.1195024238799993, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 66.700338782, "in": "tick", "args": []}
+{"t": 66.800296982, "in": "tick", "args": []}
+{"t": 66.900342182, "in": "on_robot_state", "args": ["pode3", 1.0955066357599992, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 66.900342182, "in": "tick", "args": []}
+{"t": 67.000358282, "in": "tick", "args": []}
+{"t": 67.100311082, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 67.100311082, "in": "on_robot_state", "args": ["pode3", 1.071499279759999, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 67.100311082, "in": "tick", "args": []}
+{"t": 67.200295082, "in": "tick", "args": []}
+{"t": 67.300345581, "in": "on_robot_state", "args": ["pode3", 1.0475068637599985, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 67.300345581, "in": "tick", "args": []}
+{"t": 67.400350382, "in": "tick", "args": []}
+{"t": 67.500314782, "in": "on_robot_state", "args": ["pode3", 1.0235002277599998, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 67.500314782, "in": "tick", "args": []}
+{"t": 67.600294682, "in": "tick", "args": []}
+{"t": 67.700391882, "in": "on_robot_state", "args": ["pode3", 0.9995069117600001, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 67.700391882, "in": "tick", "args": []}
+{"t": 67.800293283, "in": "tick", "args": []}
+{"t": 67.900346682, "in": "on_robot_state", "args": ["pode3", 0.9755070796399995, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 67.900346682, "in": "tick", "args": []}
+{"t": 68.000382383, "in": "tick", "args": []}
+{"t": 68.100371882, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 68.100371882, "in": "on_robot_state", "args": ["pode3", 0.9514963876399994, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 68.100371882, "in": "tick", "args": []}
+{"t": 68.200486083, "in": "tick", "args": []}
+{"t": 68.300338782, "in": "on_robot_state", "args": ["pode3", 0.9274839436399995, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 68.300338782, "in": "tick", "args": []}
+{"t": 68.400299782, "in": "tick", "args": []}
+{"t": 68.500318182, "in": "on_robot_state", "args": ["pode3", 0.9035062997599991, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 68.500318182, "in": "tick", "args": []}
+{"t": 68.600352083, "in": "tick", "args": []}
+{"t": 68.700350283, "in": "on_robot_state", "args": ["pode3", 0.879500023639999, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 68.700350283, "in": "tick", "args": []}
+{"t": 68.800363083, "in": "tick", "args": []}
+{"t": 68.900412983, "in": "on_robot_state", "args": ["pode3", 0.8554987036399986, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 68.900412983, "in": "tick", "args": []}
+{"t": 69.000584183, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 69.000584183, "in": "on_robot_state", "args": ["pode3", 0.8314721716399993, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 69.000584183, "in": "tick", "args": []}
+{"t": 69.100364484, "in": "tick", "args": []}
+{"t": 69.200416484, "in": "tick", "args": []}
+{"t": 69.300360884, "in": "on_robot_state", "args": ["pode3", 0.8074922955199993, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 69.300360884, "in": "tick", "args": []}
+{"t": 69.400373984, "in": "tick", "args": []}
+{"t": 69.500350083, "in": "on_robot_state", "args": ["pode3", 0.7834973955199998, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 69.500350083, "in": "tick", "args": []}
+{"t": 69.600413784, "in": "tick", "args": []}
+{"t": 69.700761284, "in": "on_robot_state", "args": ["pode3", 0.7594926195199982, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 69.700761284, "in": "tick", "args": []}
+{"t": 69.800351284, "in": "tick", "args": []}
+{"t": 69.900365485, "in": "on_robot_state", "args": ["pode3", 0.7355001195199995, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 69.900365485, "in": "tick", "args": []}
+{"t": 70.000463985, "in": "tick", "args": []}
+{"t": 70.100350485, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 70.100350485, "in": "on_robot_state", "args": ["pode3", 0.7114865953999984, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 70.100350485, "in": "tick", "args": []}
+{"t": 70.200307385, "in": "on_robot_state", "args": ["pode3", 0.6875053873999994, 0.1375, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 70.200307385, "in": "tick", "args": []}
+{"t": 70.300299984, "in": "on_move_result", "args": ["pode3", 14, true, "", 0]}
+{"t": 70.300299984, "in": "tick", "args": []}
+{"t": 70.300299984, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 12 (13/14)", "robot": "pode3"}
+{"t": 70.300299984, "out": "MoveCmd", "robot": "pode3", "goal_id": 15, "target_id": "clean_line_13", "x": 1.2625000000000002, "y": 0.23750000000000002, "yaw": 0.0, "path": [[0.6875053873999994, 0.1375, 1.5708681587947657], [0.6875, 0.21250000000000002, 2.356194490192343], [0.6625000000000001, 0.23750000000000002, 0.0], [1.2625000000000002, 0.23750000000000002, 0.0]], "priority": 0}
+{"t": 70.300299984, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 13 to clean_line_13, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+{"t": 70.400319585, "in": "tick", "args": []}
+{"t": 70.500289785, "in": "on_robot_state", "args": ["pode3", 0.6875, 0.14950235212, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 70.500289785, "in": "tick", "args": []}
+{"t": 70.600331584, "in": "on_robot_state", "args": ["pode3", 0.6875, 0.17350379199999966, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 70.600331584, "in": "tick", "args": []}
+{"t": 70.700317585, "in": "tick", "args": []}
+{"t": 70.800298985, "in": "tick", "args": []}
+{"t": 70.900310386, "in": "on_robot_state", "args": ["pode3", 0.6875, 0.19749988011999906, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 70.900310386, "in": "tick", "args": []}
+{"t": 71.000289586, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 71.000289586, "in": "tick", "args": []}
+{"t": 71.100310085, "in": "on_robot_state", "args": ["pode3", 0.6811369212688781, 0.21886307873112187, 2.3561944901923426, "MOVING", 90.0, "pode3"]}
+{"t": 71.100310085, "in": "tick", "args": []}
+{"t": 71.200335085, "in": "tick", "args": []}
+{"t": 71.300475785, "in": "on_robot_state", "args": ["pode3", 0.6625484771806724, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 71.300475785, "in": "tick", "args": []}
+{"t": 71.400314485, "in": "tick", "args": []}
+{"t": 71.500376886, "in": "on_robot_state", "args": ["pode3", 0.6841464010606733, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 71.500376886, "in": "tick", "args": []}
+{"t": 71.600441386, "in": "tick", "args": []}
+{"t": 71.700446586, "in": "on_robot_state", "args": ["pode3", 0.7081616291806722, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 71.700446586, "in": "tick", "args": []}
+{"t": 71.800374186, "in": "tick", "args": []}
+{"t": 71.900376486, "in": "on_robot_state", "args": ["pode3", 0.732153565180672, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 71.900376486, "in": "tick", "args": []}
+{"t": 72.000324487, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 72.000324487, "in": "tick", "args": []}
+{"t": 72.100303687, "in": "on_robot_state", "args": ["pode3", 0.756147601300672, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 72.100303687, "in": "tick", "args": []}
+{"t": 72.200322287, "in": "tick", "args": []}
+{"t": 72.300353587, "in": "on_robot_state", "args": ["pode3", 0.7801473373006726, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 72.300353587, "in": "tick", "args": []}
+{"t": 72.400333387, "in": "tick", "args": []}
+{"t": 72.500331487, "in": "on_robot_state", "args": ["pode3", 0.8041486693006724, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 72.500331487, "in": "tick", "args": []}
+{"t": 72.600352787, "in": "tick", "args": []}
+{"t": 72.700319087, "in": "on_robot_state", "args": ["pode3", 0.8281509973006729, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 72.700319087, "in": "tick", "args": []}
+{"t": 72.800303186, "in": "tick", "args": []}
+{"t": 72.900304287, "in": "on_robot_state", "args": ["pode3", 0.8521450451806732, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 72.900304287, "in": "tick", "args": []}
+{"t": 73.000321687, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 73.000321687, "in": "tick", "args": []}
+{"t": 73.100302388, "in": "on_robot_state", "args": ["pode3", 0.8761472653006737, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 73.100302388, "in": "tick", "args": []}
+{"t": 73.200343388, "in": "tick", "args": []}
+{"t": 73.300346488, "in": "on_robot_state", "args": ["pode3", 0.9001498694206734, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 73.300346488, "in": "tick", "args": []}
+{"t": 73.400347388, "in": "tick", "args": []}
+{"t": 73.500349188, "in": "on_robot_state", "args": ["pode3", 0.9241503494206725, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 73.500349188, "in": "tick", "args": []}
+{"t": 73.600386088, "in": "tick", "args": []}
+{"t": 73.700321988, "in": "on_robot_state", "args": ["pode3", 0.9481549934206734, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 73.700321988, "in": "tick", "args": []}
+{"t": 73.800376388, "in": "tick", "args": []}
+{"t": 73.900295288, "in": "on_robot_state", "args": ["pode3", 0.972153829420673, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 73.900295288, "in": "tick", "args": []}
+{"t": 74.000329188, "in": "tick", "args": []}
+{"t": 74.100356188, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 74.100356188, "in": "on_robot_state", "args": ["pode3", 0.9961481654206736, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 74.100356188, "in": "tick", "args": []}
+{"t": 74.200343689, "in": "tick", "args": []}
+{"t": 74.300376188, "in": "on_robot_state", "args": ["pode3", 1.0201499055406733, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 74.300376188, "in": "tick", "args": []}
+{"t": 74.400358789, "in": "on_robot_state", "args": ["pode3", 1.0441517175406736, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 74.400358789, "in": "tick", "args": []}
+{"t": 74.500379888, "in": "tick", "args": []}
+{"t": 74.600455289, "in": "on_robot_state", "args": ["pode3", 1.0681632975406736, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 74.600455289, "in": "tick", "args": []}
+{"t": 74.700358489, "in": "tick", "args": []}
+{"t": 74.800306089, "in": "tick", "args": []}
+{"t": 74.900353289, "in": "on_robot_state", "args": ["pode3", 1.0921453935406729, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 74.900353289, "in": "tick", "args": []}
+{"t": 75.000319288, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 75.000319288, "in": "tick", "args": []}
+{"t": 75.100336789, "in": "on_robot_state", "args": ["pode3", 1.1161469774206725, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 75.100336789, "in": "tick", "args": []}
+{"t": 75.200398789, "in": "on_robot_state", "args": ["pode3", 1.140156517540673, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 75.200398789, "in": "tick", "args": []}
+{"t": 75.300289689, "in": "tick", "args": []}
+{"t": 75.400323789, "in": "tick", "args": []}
+{"t": 75.50030479, "in": "on_robot_state", "args": ["pode3", 1.164147517540672, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 75.50030479, "in": "tick", "args": []}
+{"t": 75.60038109, "in": "tick", "args": []}
+{"t": 75.70036359, "in": "on_robot_state", "args": ["pode3", 1.188154393660672, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 75.70036359, "in": "tick", "args": []}
+{"t": 75.80036989, "in": "tick", "args": []}
+{"t": 75.90028659, "in": "on_robot_state", "args": ["pode3", 1.212153049660672, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 75.90028659, "in": "tick", "args": []}
+{"t": 76.00034179, "in": "tick", "args": []}
+{"t": 76.10042039, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 76.10042039, "in": "on_robot_state", "args": ["pode3", 1.2361496776606733, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 76.10042039, "in": "tick", "args": []}
+{"t": 76.200305289, "in": "tick", "args": []}
+{"t": 76.30036959, "in": "on_robot_state", "args": ["pode3", 1.2601452975406724, 0.23750000000000002, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 76.30036959, "in": "tick", "args": []}
+{"t": 76.40035339, "in": "on_move_result", "args": ["pode3", 15, true, "", 0]}
+{"t": 76.40035339, "in": "on_robot_state", "args": ["pode3", 1.2625000000000002, 0.23750000000000002, 0.0, "IDLE", 90.0, "pode3"]}
+{"t": 76.40035339, "in": "tick", "args": []}
+{"t": 76.40035339, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 13 (14/14)", "robot": "pode3"}
+{"t": 76.40035339, "out": "MoveCmd", "robot": "pode3", "goal_id": 16, "target_id": "clean_edge_0", "x": 0.6875, "y": 0.1375, "yaw": 2.3935602590112923, "path": [[1.2625000000000002, 0.23750000000000002, -2.6224465393432705], [1.0875000000000001, 0.1375, -2.6312698444142466], [0.9954999990000032, 0.086, 3.141592653589793], [0.7429999990000031, 0.086, 2.3935602590112923], [0.6875, 0.1375, 2.3935602590112923]], "priority": 0}
+{"t": 76.40035339, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "edge 0 to clean_edge_0, holds ['GAP_S', 'P-3', 'E-3']", "robot": "pode3"}
+{"t": 76.500344591, "in": "tick", "args": []}
+{"t": 76.600426491, "in": "tick", "args": []}
+{"t": 76.700304391, "in": "on_robot_state", "args": ["pode3", 1.2416545482559813, 0.22558831328913198, -2.6224465393432705, "MOVING", 90.0, "pode3"]}
+{"t": 76.700304391, "in": "tick", "args": []}
+{"t": 76.800394391, "in": "tick", "args": []}
+{"t": 76.900308691, "in": "on_robot_state", "args": ["pode3", 1.2208200573175774, 0.2136828898957583, -2.622446539343271, "MOVING", 90.0, "pode3"]}
+{"t": 76.900308691, "in": "tick", "args": []}
+{"t": 77.00037459, "in": "tick", "args": []}
+{"t": 77.100359391, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 77.100359391, "in": "on_robot_state", "args": ["pode3", 1.1999842849564857, 0.2017767342608488, -2.622446539343271, "MOVING", 90.0, "pode3"]}
+{"t": 77.100359391, "in": "tick", "args": []}
+{"t": 77.200352291, "in": "tick", "args": []}
+{"t": 77.300348091, "in": "on_robot_state", "args": ["pode3", 1.1791487728599583, 0.1898707273485475, -2.622446539343271, "MOVING", 90.0, "pode3"]}
+{"t": 77.300348091, "in": "tick", "args": []}
+{"t": 77.400430991, "in": "tick", "args": []}
+{"t": 77.500535791, "in": "on_robot_state", "args": ["pode3", 1.1583027377607364, 0.17795870729184932, -2.622446539343271, "MOVING", 90.0, "pode3"]}
+{"t": 77.500535791, "in": "tick", "args": []}
+{"t": 77.600363992, "in": "tick", "args": []}
+{"t": 77.700289692, "in": "on_robot_state", "args": ["pode3", 1.137471882920424, 0.16605536166881354, -2.622446539343271, "MOVING", 90.0, "pode3"]}
+{"t": 77.700289692, "in": "tick", "args": []}
+{"t": 77.800317492, "in": "tick", "args": []}
+{"t": 77.900356492, "in": "on_robot_state", "args": ["pode3", 1.1166388923061692, 0.15415079560352518, -2.622446539343271, "MOVING", 90.0, "pode3"]}
+{"t": 77.900356492, "in": "tick", "args": []}
+{"t": 78.000376592, "in": "tick", "args": []}
+{"t": 78.100347592, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 78.100347592, "in": "on_robot_state", "args": ["pode3", 1.0957948993148177, 0.1422399424656101, -2.622446539343266, "MOVING", 90.0, "pode3"]}
+{"t": 78.100347592, "in": "tick", "args": []}
+{"t": 78.200409392, "in": "on_robot_state", "args": ["pode3", 1.0748908783708622, 0.1304416330778015, -2.6312698444142466, "MOVING", 90.0, "pode3"]}
+{"t": 78.200409392, "in": "tick", "args": []}
+{"t": 78.300326592, "in": "tick", "args": []}
+{"t": 78.400334992, "in": "tick", "args": []}
+{"t": 78.500332592, "in": "on_robot_state", "args": ["pode3", 1.0539565838485203, 0.1187229792062582, -2.6312698444142457, "MOVING", 90.0, "pode3"]}
+{"t": 78.500332592, "in": "tick", "args": []}
+{"t": 78.600342592, "in": "tick", "args": []}
+{"t": 78.700313393, "in": "on_robot_state", "args": ["pode3", 1.0330137030713384, 0.10699951889863382, -2.631269844414247, "MOVING", 90.0, "pode3"]}
+{"t": 78.700313393, "in": "tick", "args": []}
+{"t": 78.800297393, "in": "tick", "args": []}
+{"t": 78.900314893, "in": "on_robot_state", "args": ["pode3", 1.0120763508998791, 0.0952791534083096, -2.631269844414248, "MOVING", 90.0, "pode3"]}
+{"t": 78.900314893, "in": "tick", "args": []}
+{"t": 79.000288693, "in": "tick", "args": []}
+{"t": 79.100290493, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 79.100290493, "in": "on_robot_state", "args": ["pode3", 0.9904978356314843, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 79.100290493, "in": "tick", "args": []}
+{"t": 79.200301093, "in": "on_robot_state", "args": ["pode3", 0.9664963476314837, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 79.200301093, "in": "tick", "args": []}
+{"t": 79.300295692, "in": "tick", "args": []}
+{"t": 79.400320193, "in": "tick", "args": []}
+{"t": 79.500386693, "in": "on_robot_state", "args": ["pode3", 0.9424940556314847, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 79.500386693, "in": "tick", "args": []}
+{"t": 79.600342693, "in": "tick", "args": []}
+{"t": 79.700309093, "in": "on_robot_state", "args": ["pode3", 0.9184913556314843, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 79.700309093, "in": "tick", "args": []}
+{"t": 79.800757494, "in": "tick", "args": []}
+{"t": 79.900317394, "in": "on_robot_state", "args": ["pode3", 0.8944415795114833, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 79.900317394, "in": "tick", "args": []}
+{"t": 80.000310594, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 80.000310594, "in": "tick", "args": []}
+{"t": 80.100309994, "in": "on_robot_state", "args": ["pode3", 0.8704952075114847, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 80.100309994, "in": "tick", "args": []}
+{"t": 80.200303294, "in": "tick", "args": []}
+{"t": 80.300303894, "in": "on_robot_state", "args": ["pode3", 0.8464960835114835, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 80.300303894, "in": "tick", "args": []}
+{"t": 80.400394494, "in": "on_robot_state", "args": ["pode3", 0.8224851395114832, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 80.400394494, "in": "tick", "args": []}
+{"t": 80.500329394, "in": "tick", "args": []}
+{"t": 80.600325194, "in": "tick", "args": []}
+{"t": 80.700317294, "in": "on_robot_state", "args": ["pode3", 0.7984934555114837, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 80.700317294, "in": "tick", "args": []}
+{"t": 80.800325094, "in": "on_robot_state", "args": ["pode3", 0.7744934675114843, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 80.800325094, "in": "tick", "args": []}
+{"t": 80.900366194, "in": "tick", "args": []}
+{"t": 81.000292594, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 81.000292594, "in": "tick", "args": []}
+{"t": 81.100326995, "in": "on_robot_state", "args": ["pode3", 0.7504973675114842, 0.086, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 81.100326995, "in": "tick", "args": []}
+{"t": 81.200325095, "in": "on_robot_state", "args": ["pode3", 0.7309002384555965, 0.09722770593269575, 2.3935602590112923, "MOVING", 90.0, "pode3"]}
+{"t": 81.200325095, "in": "tick", "args": []}
+{"t": 81.300308795, "in": "tick", "args": []}
+{"t": 81.400314195, "in": "tick", "args": []}
+{"t": 81.500436195, "in": "on_robot_state", "args": ["pode3", 0.7133085097105292, 0.11355156262989875, 2.393560259011291, "MOVING", 90.0, "pode3"]}
+{"t": 81.500436195, "in": "tick", "args": []}
+{"t": 81.600300895, "in": "tick", "args": []}
+{"t": 81.700299395, "in": "on_robot_state", "args": ["pode3", 0.6957169920777125, 0.12987522343014507, 2.3935602590112888, "MOVING", 90.0, "pode3"]}
+{"t": 81.700299395, "in": "tick", "args": []}
+{"t": 81.800351595, "in": "on_move_result", "args": ["pode3", 16, true, "", 0]}
+{"t": 81.800351595, "in": "on_robot_state", "args": ["pode3", 0.6875, 0.1375, 2.393560259011286, "IDLE", 90.0, "pode3"]}
+{"t": 81.800351595, "in": "tick", "args": []}
+{"t": 81.800351595, "out": "EventOut", "level": "INFO", "code": "CLEAN_EDGE_LEG_DONE", "detail": "edge 0 (1/4)", "robot": "pode3"}
+{"t": 81.800351595, "out": "MoveCmd", "robot": "pode3", "goal_id": 17, "target_id": "clean_edge_1", "x": 1.4875, "y": 0.1375, "yaw": 0.5748262008215035, "path": [[0.6875, 0.1375, 0.0], [1.0875000000000001, 0.1375, -0.6481904132692208], [1.1554999990000032, 0.086, 0.0], [1.4079999990000034, 0.086, 0.5748262008215035], [1.4875, 0.1375, 0.5748262008215035]], "priority": 0}
+{"t": 81.800351595, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'P-3', 'E-3']", "robot": "pode3"}
+{"t": 81.900306695, "in": "tick", "args": []}
+{"t": 82.000282795, "in": "tick", "args": []}
+{"t": 82.100291596, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 82.100291596, "in": "on_robot_state", "args": ["pode3", 0.7114917439999994, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 82.100291596, "in": "tick", "args": []}
+{"t": 82.200333396, "in": "tick", "args": []}
+{"t": 82.300331395, "in": "on_robot_state", "args": ["pode3", 0.7354978161199995, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 82.300331395, "in": "tick", "args": []}
+{"t": 82.400291496, "in": "tick", "args": []}
+{"t": 82.500334496, "in": "on_robot_state", "args": ["pode3", 0.75949278812, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 82.500334496, "in": "tick", "args": []}
+{"t": 82.600339095, "in": "tick", "args": []}
+{"t": 82.700299496, "in": "on_robot_state", "args": ["pode3", 0.7834985000000001, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 82.700299496, "in": "tick", "args": []}
+{"t": 82.800324296, "in": "tick", "args": []}
+{"t": 82.900319396, "in": "on_robot_state", "args": ["pode3", 0.8074967241199988, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 82.900319396, "in": "tick", "args": []}
+{"t": 83.000293995, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 83.000293995, "in": "tick", "args": []}
+{"t": 83.100287196, "in": "on_robot_state", "args": ["pode3", 0.8339043199999991, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 83.100287196, "in": "tick", "args": []}
+{"t": 83.200295096, "in": "tick", "args": []}
+{"t": 83.300317597, "in": "on_robot_state", "args": ["pode3", 0.8554932201199994, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 83.300317597, "in": "tick", "args": []}
+{"t": 83.400335397, "in": "on_robot_state", "args": ["pode3", 0.8794980562399995, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 83.400335397, "in": "tick", "args": []}
+{"t": 83.500311697, "in": "tick", "args": []}
+{"t": 83.600287496, "in": "tick", "args": []}
+{"t": 83.700297797, "in": "on_robot_state", "args": ["pode3", 0.9034923081199996, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 83.700297797, "in": "tick", "args": []}
+{"t": 83.800923397, "in": "tick", "args": []}
+{"t": 83.900287096, "in": "on_robot_state", "args": ["pode3", 0.9275686162399993, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 83.900287096, "in": "tick", "args": []}
+{"t": 84.000329697, "in": "tick", "args": []}
+{"t": 84.100323296, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 84.100323296, "in": "on_robot_state", "args": ["pode3", 0.95149737224, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 84.100323296, "in": "tick", "args": []}
+{"t": 84.200291897, "in": "tick", "args": []}
+{"t": 84.300289497, "in": "on_robot_state", "args": ["pode3", 0.9754928362399985, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 84.300289497, "in": "tick", "args": []}
+{"t": 84.400288797, "in": "tick", "args": []}
+{"t": 84.500339398, "in": "on_robot_state", "args": ["pode3", 0.9994924642399987, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 84.500339398, "in": "tick", "args": []}
+{"t": 84.600294898, "in": "tick", "args": []}
+{"t": 84.700292698, "in": "on_robot_state", "args": ["pode3", 1.0234931963599987, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 84.700292698, "in": "tick", "args": []}
+{"t": 84.800370998, "in": "tick", "args": []}
+{"t": 84.900302998, "in": "on_robot_state", "args": ["pode3", 1.047502328359999, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 84.900302998, "in": "tick", "args": []}
+{"t": 85.000303798, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 85.000303798, "in": "on_robot_state", "args": ["pode3", 1.071494264359999, 0.1375, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 85.000303798, "in": "tick", "args": []}
+{"t": 85.100283398, "in": "tick", "args": []}
+{"t": 85.200290897, "in": "tick", "args": []}
+{"t": 85.300371897, "in": "on_robot_state", "args": ["pode3", 1.0938716146039438, 0.1326744388686964, -0.6481904132692211, "MOVING", 90.0, "pode3"]}
+{"t": 85.300371897, "in": "tick", "args": []}
+{"t": 85.400312498, "in": "tick", "args": []}
+{"t": 85.500323198, "in": "on_robot_state", "args": ["pode3", 1.113005944147504, 0.11818299789833243, -0.6481904132692208, "MOVING", 90.0, "pode3"]}
+{"t": 85.500323198, "in": "tick", "args": []}
+{"t": 85.600311099, "in": "tick", "args": []}
+{"t": 85.700304099, "in": "on_robot_state", "args": ["pode3", 1.1321380734808004, 0.10369322326370743, -0.6481904132692191, "MOVING", 90.0, "pode3"]}
+{"t": 85.700304099, "in": "tick", "args": []}
+{"t": 85.800307099, "in": "tick", "args": []}
+{"t": 85.900323399, "in": "on_robot_state", "args": ["pode3", 1.151269953999014, 0.08920363706992011, -0.6481904132692203, "MOVING", 90.0, "pode3"]}
+{"t": 85.900323399, "in": "tick", "args": []}
+{"t": 86.000297399, "in": "tick", "args": []}
+{"t": 86.100297799, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 86.100297799, "in": "on_robot_state", "args": ["pode3", 1.1741925584159787, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 86.100297799, "in": "tick", "args": []}
+{"t": 86.200305698, "in": "on_robot_state", "args": ["pode3", 1.1981935542959792, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 86.200305698, "in": "tick", "args": []}
+{"t": 86.300291299, "in": "tick", "args": []}
+{"t": 86.400319099, "in": "tick", "args": []}
+{"t": 86.500315298, "in": "on_robot_state", "args": ["pode3", 1.2221951624159784, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 86.500315298, "in": "tick", "args": []}
+{"t": 86.600353799, "in": "on_robot_state", "args": ["pode3", 1.246199326415979, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 86.600353799, "in": "tick", "args": []}
+{"t": 86.700372299, "in": "tick", "args": []}
+{"t": 86.8003415, "in": "on_robot_state", "args": ["pode3", 1.2701978505359788, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 86.8003415, "in": "tick", "args": []}
+{"t": 86.9002876, "in": "tick", "args": []}
+{"t": 87.0003337, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 87.0003337, "in": "tick", "args": []}
+{"t": 87.1003268, "in": "on_robot_state", "args": ["pode3", 1.2941969145359784, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 87.1003268, "in": "tick", "args": []}
+{"t": 87.2003758, "in": "tick", "args": []}
+{"t": 87.3003559, "in": "on_robot_state", "args": ["pode3", 1.3182019665359788, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 87.3003559, "in": "tick", "args": []}
+{"t": 87.4002976, "in": "tick", "args": []}
+{"t": 87.5002994, "in": "on_robot_state", "args": ["pode3", 1.3421925825359788, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 87.5002994, "in": "tick", "args": []}
+{"t": 87.600292499, "in": "tick", "args": []}
+{"t": 87.7003241, "in": "on_robot_state", "args": ["pode3", 1.3661919704159793, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 87.7003241, "in": "tick", "args": []}
+{"t": 87.8003204, "in": "tick", "args": []}
+{"t": 87.9003545, "in": "on_robot_state", "args": ["pode3", 1.3901953185359792, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 87.9003545, "in": "tick", "args": []}
+{"t": 88.000314401, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 88.000314401, "in": "tick", "args": []}
+{"t": 88.100363501, "in": "on_robot_state", "args": ["pode3", 1.413199044770778, 0.08936793526826384, 0.5748262008215037, "MOVING", 90.0, "pode3"]}
+{"t": 88.100363501, "in": "tick", "args": []}
+{"t": 88.200345101, "in": "tick", "args": []}
+{"t": 88.300333401, "in": "on_robot_state", "args": ["pode3", 1.4333450200902336, 0.10241847257520045, 0.5748262008215038, "MOVING", 90.0, "pode3"]}
+{"t": 88.300333401, "in": "tick", "args": []}
+{"t": 88.400289801, "in": "tick", "args": []}
+{"t": 88.500305901, "in": "on_robot_state", "args": ["pode3", 1.4534823339698315, 0.11546339901236292, 0.5748262008215026, "MOVING", 90.0, "pode3"]}
+{"t": 88.500305901, "in": "tick", "args": []}
+{"t": 88.600294201, "in": "on_robot_state", "args": ["pode3", 1.4736256605001228, 0.1285122204370324, 0.5748262008215035, "MOVING", 90.0, "pode3"]}
+{"t": 88.600294201, "in": "tick", "args": []}
+{"t": 88.700370501, "in": "tick", "args": []}
+{"t": 88.8003043, "in": "on_move_result", "args": ["pode3", 17, true, "", 0]}
+{"t": 88.8003043, "in": "tick", "args": []}
+{"t": 88.8003043, "out": "EventOut", "level": "INFO", "code": "CLEAN_EDGE_LEG_DONE", "detail": "edge 1 (2/4)", "robot": "pode3"}
+{"t": 88.8003043, "out": "MoveCmd", "robot": "pode3", "goal_id": 18, "target_id": "clean_edge_2", "x": 1.8625, "y": 0.28750000000000003, "yaw": 1.968424313492737, "path": [[1.4736256605001228, 0.1285122204370324, 0.5748262008215008], [1.4875, 0.1375, -0.5691369231650805], [1.567999999000003, 0.086, 0.0], [1.894000001, 0.086, 1.5707963314245268], [1.8940000004143518, 0.212499998000003, 1.968424313492737], [1.8625, 0.28750000000000003, 1.968424313492737]], "priority": 0}
+{"t": 88.8003043, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "edge 2 to clean_edge_2, holds ['Q1', 'Q2']", "robot": "pode3"}
+{"t": 88.900299501, "in": "on_robot_state", "args": ["pode3", 1.4875, 0.1375, 0.5748262008214936, "IDLE", 90.0, "pode3"]}
+{"t": 88.900299501, "in": "tick", "args": []}
+{"t": 89.000283301, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 89.000283301, "in": "tick", "args": []}
+{"t": 89.100282302, "in": "on_robot_state", "args": ["pode3", 1.5077146710687441, 0.12456763263388006, -0.5691369231650795, "MOVING", 90.0, "pode3"]}
+{"t": 89.100282302, "in": "tick", "args": []}
+{"t": 89.200285202, "in": "tick", "args": []}
+{"t": 89.300307802, "in": "on_robot_state", "args": ["pode3", 1.5279316569603698, 0.11163378435620899, -0.569136923165081, "MOVING", 90.0, "pode3"]}
+{"t": 89.300307802, "in": "tick", "args": []}
+{"t": 89.400324702, "in": "tick", "args": []}
+{"t": 89.500312002, "in": "on_robot_state", "args": ["pode3", 1.5481524435081337, 0.09869750460284149, -0.5691369231650822, "MOVING", 90.0, "pode3"]}
+{"t": 89.500312002, "in": "tick", "args": []}
+{"t": 89.600354002, "in": "tick", "args": []}
+{"t": 89.700290902, "in": "on_robot_state", "args": ["pode3", 1.5684418494786094, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 89.700290902, "in": "tick", "args": []}
+{"t": 89.800318402, "in": "tick", "args": []}
+{"t": 89.900294901, "in": "on_robot_state", "args": ["pode3", 1.5924375774786093, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 89.900294901, "in": "tick", "args": []}
+{"t": 90.000304902, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 90.000304902, "in": "tick", "args": []}
+{"t": 90.100307002, "in": "on_robot_state", "args": ["pode3", 1.6164359574786102, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 90.100307002, "in": "tick", "args": []}
+{"t": 90.200307703, "in": "tick", "args": []}
+{"t": 90.300293303, "in": "on_robot_state", "args": ["pode3", 1.6404362935986099, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 90.300293303, "in": "tick", "args": []}
+{"t": 90.400306003, "in": "tick", "args": []}
+{"t": 90.500290403, "in": "on_robot_state", "args": ["pode3", 1.6644360895986103, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 90.500290403, "in": "tick", "args": []}
+{"t": 90.600331803, "in": "on_robot_state", "args": ["pode3", 1.6884391855986094, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 90.600331803, "in": "tick", "args": []}
+{"t": 90.700303203, "in": "tick", "args": []}
+{"t": 90.800328203, "in": "on_robot_state", "args": ["pode3", 1.7124387535986099, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 90.800328203, "in": "tick", "args": []}
+{"t": 90.900359802, "in": "tick", "args": []}
+{"t": 91.000349203, "in": "tick", "args": []}
+{"t": 91.100314802, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 91.100314802, "in": "on_robot_state", "args": ["pode3", 1.7364412735986088, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 91.100314802, "in": "tick", "args": []}
+{"t": 91.200410003, "in": "on_robot_state", "args": ["pode3", 1.7604485695986092, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 91.200410003, "in": "tick", "args": []}
+{"t": 91.300350904, "in": "tick", "args": []}
+{"t": 91.400326904, "in": "tick", "args": []}
+{"t": 91.500292704, "in": "on_robot_state", "args": ["pode3", 1.7844385977186101, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 91.500292704, "in": "tick", "args": []}
+{"t": 91.600428404, "in": "tick", "args": []}
+{"t": 91.700418204, "in": "on_robot_state", "args": ["pode3", 1.8084507777186085, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 91.700418204, "in": "tick", "args": []}
+{"t": 91.800325904, "in": "on_robot_state", "args": ["pode3", 1.8324384777186091, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 91.800325904, "in": "tick", "args": []}
+{"t": 91.900351404, "in": "tick", "args": []}
+{"t": 92.000312304, "in": "tick", "args": []}
+{"t": 92.100285804, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 92.100285804, "in": "on_robot_state", "args": ["pode3", 1.856436845718609, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 92.100285804, "in": "tick", "args": []}
+{"t": 92.200328904, "in": "tick", "args": []}
+{"t": 92.300297503, "in": "on_robot_state", "args": ["pode3", 1.8804388377186085, 0.086, 0.0, "MOVING", 90.0, "pode3"]}
+{"t": 92.300297503, "in": "tick", "args": []}
+{"t": 92.400349105, "in": "tick", "args": []}
+{"t": 92.500297905, "in": "on_robot_state", "args": ["pode3", 1.8940000009516609, 0.09644126083860864, 1.5707963314245272, "MOVING", 90.0, "pode3"]}
+{"t": 92.500297905, "in": "tick", "args": []}
+{"t": 92.600297805, "in": "tick", "args": []}
+{"t": 92.700299505, "in": "on_robot_state", "args": ["pode3", 1.8940000008405782, 0.12043510483860952, 1.5707963314245277, "MOVING", 90.0, "pode3"]}
+{"t": 92.700299505, "in": "tick", "args": []}
+{"t": 92.800291605, "in": "tick", "args": []}
+{"t": 92.900286505, "in": "on_robot_state", "args": ["pode3", 1.8940000007294704, 0.1444343608386097, 1.5707963314245255, "MOVING", 90.0, "pode3"]}
+{"t": 92.900286505, "in": "tick", "args": []}
+{"t": 93.000322805, "in": "tick", "args": []}
+{"t": 93.100291505, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 93.100291505, "in": "on_robot_state", "args": ["pode3", 1.894000000618342, 0.16843810483860944, 1.5707963314245232, "MOVING", 90.0, "pode3"]}
+{"t": 93.100291505, "in": "tick", "args": []}
+{"t": 93.200340305, "in": "tick", "args": []}
+{"t": 93.300355005, "in": "on_robot_state", "args": ["pode3", 1.894000000507221, 0.1924402048386096, 1.5707963314245177, "MOVING", 90.0, "pode3"]}
+{"t": 93.300355005, "in": "tick", "args": []}
+{"t": 93.400353705, "in": "on_robot_state", "args": ["pode3", 1.8924736016790638, 0.21613428075217844, 1.968424313492737, "MOVING", 90.0, "pode3"]}
+{"t": 93.400353705, "in": "tick", "args": []}
+{"t": 93.500284106, "in": "tick", "args": []}
+{"t": 93.600305306, "in": "tick", "args": []}
+{"t": 93.700301606, "in": "on_robot_state", "args": ["pode3", 1.8831822711610662, 0.2382564965701487, 1.9684243134927362, "MOVING", 90.0, "pode3"]}
+{"t": 93.700301606, "in": "tick", "args": []}
+{"t": 93.800314406, "in": "tick", "args": []}
+{"t": 93.900286506, "in": "on_robot_state", "args": ["pode3", 1.8738882687854257, 0.26038507395402194, 1.9684243134927386, "MOVING", 90.0, "pode3"]}
+{"t": 93.900286506, "in": "tick", "args": []}
+{"t": 94.000310006, "in": "on_robot_state", "args": ["pode3", 1.864594893726403, 0.28251215772688015, 1.9684243134927284, "MOVING", 90.0, "pode3"]}
+{"t": 94.000310006, "in": "tick", "args": []}
+{"t": 94.100321206, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 94.100321206, "in": "tick", "args": []}
+{"t": 94.200292405, "in": "on_move_result", "args": ["pode3", 18, true, "", 0]}
+{"t": 94.200292405, "in": "on_robot_state", "args": ["pode3", 1.8625, 0.28750000000000003, 1.9684243134927444, "IDLE", 90.0, "pode3"]}
+{"t": 94.200292405, "in": "tick", "args": []}
+{"t": 94.200292405, "out": "EventOut", "level": "INFO", "code": "CLEAN_EDGE_LEG_DONE", "detail": "edge 2 (3/4)", "robot": "pode3"}
+{"t": 94.200292405, "out": "MoveCmd", "robot": "pode3", "goal_id": 19, "target_id": "clean_edge_3", "x": 0.1375, "y": 0.28750000000000003, "yaw": -0.7902290477977906, "path": [[1.8625, 0.28750000000000003, -2.9304993203670464], [1.5125000000000002, 0.21250000000000002, 3.141592653589793], [1.2125000000000001, 0.21250000000000002, 2.356194490192346], [1.1375, 0.28750000000000003, 1.5707963267948966], [1.1375, 0.48750000000000004, 2.553590050042226], [1.0625, 0.5375, 3.0072712116368248], [0.1375, 0.6625000000000001, -2.2016978812769072], [0.08599999986348131, 0.5920000009999967, -1.5707963285013804], [0.08599999943259418, 0.33950000099999667, -0.7902290477977906], [0.1375, 0.28750000000000003, -0.7902290477977906]], "priority": 0}
+{"t": 94.200292405, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']", "robot": "pode3"}
+{"t": 94.300314306, "in": "tick", "args": []}
+{"t": 94.400309806, "in": "tick", "args": []}
+{"t": 94.500299006, "in": "on_robot_state", "args": ["pode3", 1.8390307002933641, 0.282470864348578, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 94.500299006, "in": "tick", "args": []}
+{"t": 94.600319806, "in": "tick", "args": []}
+{"t": 94.700319507, "in": "on_robot_state", "args": ["pode3", 1.8155622689926105, 0.27744191478413077, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 94.700319507, "in": "tick", "args": []}
+{"t": 94.800320507, "in": "tick", "args": []}
+{"t": 94.900311507, "in": "on_robot_state", "args": ["pode3", 1.7920949288020127, 0.2724131990290027, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 94.900311507, "in": "tick", "args": []}
+{"t": 95.000300506, "in": "tick", "args": []}
+{"t": 95.100313707, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 95.100313707, "in": "on_robot_state", "args": ["pode3", 1.768630017707286, 0.2673850037944184, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 95.100313707, "in": "tick", "args": []}
+{"t": 95.200325007, "in": "tick", "args": []}
+{"t": 95.300286907, "in": "on_robot_state", "args": ["pode3", 1.7451598849129943, 0.262355689624213, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 95.300286907, "in": "tick", "args": []}
+{"t": 95.400303107, "in": "tick", "args": []}
+{"t": 95.500274407, "in": "on_robot_state", "args": ["pode3", 1.7216951966398812, 0.2573275421371174, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 95.500274407, "in": "tick", "args": []}
+{"t": 95.600300007, "in": "tick", "args": []}
+{"t": 95.700330707, "in": "on_robot_state", "args": ["pode3", 1.698228302444521, 0.2522989219523974, -2.9304993203670464, "MOVING", 90.0, "pode3"]}
+{"t": 95.700330707, "in": "tick", "args": []}
+{"t": 95.800335907, "in": "tick", "args": []}
+{"t": 95.900338208, "in": "on_robot_state", "args": ["pode3", 1.674756832133863, 0.24726932117154207, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 95.900338208, "in": "tick", "args": []}
+{"t": 96.000348307, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 96.000348307, "in": "tick", "args": []}
+{"t": 96.100295008, "in": "on_robot_state", "args": ["pode3", 1.6512881192260127, 0.24224031126271692, -2.9304993203670473, "MOVING", 90.0, "pode3"]}
+{"t": 96.100295008, "in": "tick", "args": []}
+{"t": 96.200283108, "in": "tick", "args": []}
+{"t": 96.300301608, "in": "on_robot_state", "args": ["pode3", 1.6278285114969067, 0.23721325246362274, -2.9304993203670473, "MOVING", 90.0, "pode3"]}
+{"t": 96.300301608, "in": "tick", "args": []}
+{"t": 96.400363407, "in": "on_robot_state", "args": ["pode3", 1.6043518315723237, 0.23218253533692648, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 96.400363407, "in": "tick", "args": []}
+{"t": 96.500321208, "in": "tick", "args": []}
+{"t": 96.600344808, "in": "tick", "args": []}
+{"t": 96.700289208, "in": "on_robot_state", "args": ["pode3", 1.5808867559721176, 0.22715430485116803, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 96.700289208, "in": "tick", "args": []}
+{"t": 96.800340207, "in": "tick", "args": []}
+{"t": 96.900309208, "in": "on_robot_state", "args": ["pode3", 1.5574200378985283, 0.22212572240682749, -2.930499320367047, "MOVING", 90.0, "pode3"]}
+{"t": 96.900309208, "in": "tick", "args": []}
+{"t": 97.000295008, "in": "tick", "args": []}
+{"t": 97.100290709, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 97.100290709, "in": "on_robot_state", "args": ["pode3", 1.5339580834436277, 0.2170981607379202, -2.9304993203670464, "MOVING", 90.0, "pode3"]}
+{"t": 97.100290709, "in": "tick", "args": []}
+{"t": 97.200288809, "in": "tick", "args": []}
+{"t": 97.300313509, "in": "on_robot_state", "args": ["pode3", 1.5104459581019092, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 97.300313509, "in": "tick", "args": []}
+{"t": 97.400392109, "in": "tick", "args": []}
+{"t": 97.500287909, "in": "on_robot_state", "args": ["pode3", 1.486433562101908, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 97.500287909, "in": "tick", "args": []}
+{"t": 97.600292008, "in": "tick", "args": []}
+{"t": 97.700285109, "in": "on_robot_state", "args": ["pode3", 1.462445574221908, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 97.700285109, "in": "tick", "args": []}
+{"t": 97.800292809, "in": "tick", "args": []}
+{"t": 97.900319609, "in": "on_robot_state", "args": ["pode3", 1.4384454781019078, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 97.900319609, "in": "tick", "args": []}
+{"t": 98.000350009, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 98.000350009, "in": "tick", "args": []}
+{"t": 98.100303209, "in": "on_robot_state", "args": ["pode3", 1.4144386141019092, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 98.100303209, "in": "tick", "args": []}
+{"t": 98.200285008, "in": "tick", "args": []}
+{"t": 98.300334908, "in": "on_robot_state", "args": ["pode3", 1.3904464142219082, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 98.300334908, "in": "tick", "args": []}
+{"t": 98.40030991, "in": "tick", "args": []}
+{"t": 98.50031361, "in": "on_robot_state", "args": ["pode3", 1.3664434259819085, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 98.50031361, "in": "tick", "args": []}
+{"t": 98.60031291, "in": "tick", "args": []}
+{"t": 98.70029671, "in": "on_robot_state", "args": ["pode3", 1.3424430659819093, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 98.70029671, "in": "tick", "args": []}
+{"t": 98.80034831, "in": "tick", "args": []}
+{"t": 98.900295409, "in": "on_robot_state", "args": ["pode3", 1.3184388179819087, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 98.900295409, "in": "tick", "args": []}
+{"t": 99.000316609, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 99.000316609, "in": "on_robot_state", "args": ["pode3", 1.2944426221019079, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 99.000316609, "in": "tick", "args": []}
+{"t": 99.10029921, "in": "tick", "args": []}
+{"t": 99.20029181, "in": "tick", "args": []}
+{"t": 99.30034521, "in": "on_robot_state", "args": ["pode3", 1.2704455979819078, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 99.30034521, "in": "tick", "args": []}
+{"t": 99.400324509, "in": "on_robot_state", "args": ["pode3", 1.2464416741019089, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 99.400324509, "in": "tick", "args": []}
+{"t": 99.50035081, "in": "tick", "args": []}
+{"t": 99.60032361, "in": "on_robot_state", "args": ["pode3", 1.2224417819819084, 0.21250000000000002, 3.141592653589793, "MOVING", 90.0, "pode3"]}
+{"t": 99.60032361, "in": "tick", "args": []}
+{"t": 99.70031761, "in": "tick", "args": []}
+{"t": 99.80032911, "in": "on_robot_state", "args": ["pode3", 1.2025588720175329, 0.22244112798246735, 2.356194490192347, "MOVING", 90.0, "pode3"]}
+{"t": 99.80032911, "in": "tick", "args": []}
+{"t": 99.900289811, "in": "tick", "args": []}
+{"t": 100.000297111, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 100.000297111, "in": "tick", "args": []}
+{"t": 100.10029331, "in": "on_robot_state", "args": ["pode3", 1.1855910244742425, 0.23940897552575768, 2.356194490192347, "MOVING", 90.0, "pode3"]}
+{"t": 100.10029331, "in": "tick", "args": []}
+{"t": 100.200308611, "in": "tick", "args": []}
+{"t": 100.300374811, "in": "on_robot_state", "args": ["pode3", 1.1686194859184071, 0.25638051408159296, 2.3561944901923475, "MOVING", 90.0, "pode3"]}
+{"t": 100.300374811, "in": "tick", "args": []}
+{"t": 100.400284611, "in": "tick", "args": []}
+{"t": 100.500303811, "in": "on_robot_state", "args": ["pode3", 1.1516509596374604, 0.2733490403625396, 2.3561944901923497, "MOVING", 90.0, "pode3"]}
+{"t": 100.500303811, "in": "tick", "args": []}
+{"t": 100.600316511, "in": "tick", "args": []}
+{"t": 100.700308011, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.291491348960109, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 100.700308011, "in": "tick", "args": []}
+{"t": 100.800312011, "in": "tick", "args": []}
+{"t": 100.90029441, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.31549080896010895, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 100.90029441, "in": "tick", "args": []}
+{"t": 101.000284711, "in": "tick", "args": []}
+{"t": 101.100286012, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 101.100286012, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.33948753296010936, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 101.100286012, "in": "tick", "args": []}
+{"t": 101.200291312, "in": "tick", "args": []}
+{"t": 101.300344012, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.36348832508010914, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 101.300344012, "in": "tick", "args": []}
+{"t": 101.400290011, "in": "tick", "args": []}
+{"t": 101.500286712, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.38748816896010974, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 101.500286712, "in": "tick", "args": []}
+{"t": 101.600362412, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.4114968570801097, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 101.600362412, "in": "tick", "args": []}
+{"t": 101.700325312, "in": "tick", "args": []}
+{"t": 101.800297712, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.43548909308010886, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 101.800297712, "in": "tick", "args": []}
+{"t": 101.900307812, "in": "tick", "args": []}
+{"t": 102.000405512, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.4595020290801086, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 102.000405512, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 102.000405512, "in": "tick", "args": []}
+{"t": 102.100293112, "in": "tick", "args": []}
+{"t": 102.200323512, "in": "tick", "args": []}
+{"t": 102.300299012, "in": "on_robot_state", "args": ["pode3", 1.1375, 0.48349218908010994, 1.5707963267948966, "MOVING", 90.0, "pode3"]}
+{"t": 102.300299012, "in": "tick", "args": []}
+{"t": 102.400288512, "in": "tick", "args": []}
+{"t": 102.500310113, "in": "on_robot_state", "args": ["pode3", 1.1208689878026736, 0.49858734146488415, 2.5535900500422257, "MOVING", 90.0, "pode3"]}
+{"t": 102.500310113, "in": "tick", "args": []}
+{"t": 102.600283113, "in": "on_robot_state", "args": ["pode3", 1.10090031980731, 0.5118997867951266, 2.5535900500422244, "MOVING", 90.0, "pode3"]}
+{"t": 102.600283113, "in": "tick", "args": []}
+{"t": 102.700291012, "in": "tick", "args": []}
+{"t": 102.800298113, "in": "tick", "args": []}
+{"t": 102.900327413, "in": "on_robot_state", "args": ["pode3", 1.0809296150526713, 0.5252135899648859, 2.5535900500422266, "MOVING", 90.0, "pode3"]}
+{"t": 102.900327413, "in": "tick", "args": []}
+{"t": 103.000292112, "in": "tick", "args": []}
+{"t": 103.100298012, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 103.100298012, "in": "on_robot_state", "args": ["pode3", 1.060667021560241, 0.5377476997891566, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 103.100298012, "in": "tick", "args": []}
+{"t": 103.200321413, "in": "tick", "args": []}
+{"t": 103.300295313, "in": "on_robot_state", "args": ["pode3", 1.0368797187820886, 0.5409622001645825, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 103.300295313, "in": "tick", "args": []}
+{"t": 103.400294013, "in": "tick", "args": []}
+{"t": 103.500311413, "in": "on_robot_state", "args": ["pode3", 1.0130991588353526, 0.5441757893465738, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 103.500311413, "in": "tick", "args": []}
+{"t": 103.600289013, "in": "tick", "args": []}
+{"t": 103.700288213, "in": "on_robot_state", "args": ["pode3", 0.989315935100963, 0.5473897384998697, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 103.700288213, "in": "tick", "args": []}
+{"t": 103.800315214, "in": "tick", "args": []}
+{"t": 103.900314313, "in": "on_robot_state", "args": ["pode3", 0.9655290009719949, 0.5506041890578384, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 103.900314313, "in": "tick", "args": []}
+{"t": 104.000325814, "in": "tick", "args": []}
+{"t": 104.100305613, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 104.100305613, "in": "on_robot_state", "args": ["pode3", 0.9417439220997759, 0.5538183889054356, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 104.100305613, "in": "tick", "args": []}
+{"t": 104.200301513, "in": "tick", "args": []}
+{"t": 104.300337714, "in": "on_robot_state", "args": ["pode3", 0.9179629936227751, 0.5570320278888141, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 104.300337714, "in": "tick", "args": []}
+{"t": 104.400323514, "in": "tick", "args": []}
+{"t": 104.500341213, "in": "on_robot_state", "args": ["pode3", 0.894176558953991, 0.5602464109521633, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 104.500341213, "in": "tick", "args": []}
+{"t": 104.600368314, "in": "tick", "args": []}
+{"t": 104.700355614, "in": "on_robot_state", "args": ["pode3", 0.8703874130488373, 0.5634611603988059, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 104.700355614, "in": "tick", "args": []}
+{"t": 104.800333514, "in": "tick", "args": []}
+{"t": 104.900341214, "in": "on_robot_state", "args": ["pode3", 0.8466077331033797, 0.5666746306617056, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 104.900341214, "in": "tick", "args": []}
+{"t": 105.000388615, "in": "tick", "args": []}
+{"t": 105.100302714, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 105.100302714, "in": "on_robot_state", "args": ["pode3", 0.8228173622126624, 0.5698895456469377, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 105.100302714, "in": "tick", "args": []}
+{"t": 105.200307015, "in": "tick", "args": []}
+{"t": 105.300375214, "in": "on_robot_state", "args": ["pode3", 0.799043247680693, 0.5731022638269336, 3.007271211636825, "MOVING", 90.0, "pode3"]}
+{"t": 105.300375214, "in": "tick", "args": []}
+{"t": 105.400289115, "in": "tick", "args": []}
+{"t": 105.500294215, "in": "on_robot_state", "args": ["pode3", 0.7752615580025858, 0.5763160056753265, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 105.500294215, "in": "tick", "args": []}
+{"t": 105.600307515, "in": "tick", "args": []}
+{"t": 105.700282515, "in": "on_robot_state", "args": ["pode3", 0.7514755515614511, 0.5795303308700744, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 105.700282515, "in": "tick", "args": []}
+{"t": 105.800280114, "in": "tick", "args": []}
+{"t": 105.900284515, "in": "on_robot_state", "args": ["pode3", 0.7276949917336345, 0.5827439200359956, 3.007271211636825, "MOVING", 90.0, "pode3"]}
+{"t": 105.900284515, "in": "tick", "args": []}
+{"t": 106.000296015, "in": "tick", "args": []}
+{"t": 106.100288814, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 106.100288814, "in": "on_robot_state", "args": ["pode3", 0.7039092824713102, 0.5859582050714448, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 106.100288814, "in": "tick", "args": []}
+{"t": 106.200281116, "in": "tick", "args": []}
+{"t": 106.300350016, "in": "on_robot_state", "args": ["pode3", 0.6801272359170077, 0.5891719951463504, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 106.300350016, "in": "tick", "args": []}
+{"t": 106.400345916, "in": "on_robot_state", "args": ["pode3", 0.656335711630022, 0.592387065995943, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 106.400345916, "in": "tick", "args": []}
+{"t": 106.500362615, "in": "tick", "args": []}
+{"t": 106.600297815, "in": "on_robot_state", "args": ["pode3", 0.6325576134274019, 0.5956003225098107, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 106.600297815, "in": "tick", "args": []}
+{"t": 106.700334716, "in": "tick", "args": []}
+{"t": 106.800368015, "in": "tick", "args": []}
+{"t": 106.900379716, "in": "on_robot_state", "args": ["pode3", 0.6087654469773205, 0.5988154801382001, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 106.900379716, "in": "tick", "args": []}
+{"t": 107.000287716, "in": "tick", "args": []}
+{"t": 107.100298216, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 107.100298216, "in": "on_robot_state", "args": ["pode3", 0.5849911777316131, 0.6020282192254578, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 107.100298216, "in": "tick", "args": []}
+{"t": 107.200294715, "in": "tick", "args": []}
+{"t": 107.300284616, "in": "on_robot_state", "args": ["pode3", 0.5612065270870417, 0.605242361204454, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 107.300284616, "in": "tick", "args": []}
+{"t": 107.400287617, "in": "tick", "args": []}
+{"t": 107.500336917, "in": "on_robot_state", "args": ["pode3", 0.5374235528449075, 0.6084562766425802, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 107.500336917, "in": "tick", "args": []}
+{"t": 107.600301317, "in": "tick", "args": []}
+{"t": 107.700285617, "in": "on_robot_state", "args": ["pode3", 0.5136381053235042, 0.6116705263076346, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 107.700285617, "in": "tick", "args": []}
+{"t": 107.800323217, "in": "tick", "args": []}
+{"t": 107.900305417, "in": "on_robot_state", "args": ["pode3", 0.4898516826655481, 0.614884907747899, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 107.900305417, "in": "tick", "args": []}
+{"t": 108.000282316, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 108.000282316, "in": "tick", "args": []}
+{"t": 108.100290116, "in": "on_robot_state", "args": ["pode3", 0.4660727282454682, 0.6180982799668288, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 108.100290116, "in": "tick", "args": []}
+{"t": 108.200284317, "in": "tick", "args": []}
+{"t": 108.300305017, "in": "on_robot_state", "args": ["pode3", 0.4422886719585179, 0.6213123416272275, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 108.300305017, "in": "tick", "args": []}
+{"t": 108.400289917, "in": "tick", "args": []}
+{"t": 108.500296717, "in": "on_robot_state", "args": ["pode3", 0.4185041876817572, 0.6245264611240869, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 108.500296717, "in": "tick", "args": []}
+{"t": 108.600355618, "in": "on_robot_state", "args": ["pode3", 0.39471255624866897, 0.6277415464528826, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 108.600355618, "in": "tick", "args": []}
+{"t": 108.700316918, "in": "tick", "args": []}
+{"t": 108.800288618, "in": "tick", "args": []}
+{"t": 108.900293118, "in": "on_robot_state", "args": ["pode3", 0.37093670549796154, 0.6309544992570323, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 108.900293118, "in": "tick", "args": []}
+{"t": 109.000288518, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 109.000288518, "in": "tick", "args": []}
+{"t": 109.100317018, "in": "on_robot_state", "args": ["pode3", 0.3471528990600236, 0.6341685271540509, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 109.100317018, "in": "tick", "args": []}
+{"t": 109.200310718, "in": "tick", "args": []}
+{"t": 109.300288018, "in": "on_robot_state", "args": ["pode3", 0.32336644072634046, 0.6373829134153595, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 109.300288018, "in": "tick", "args": []}
+{"t": 109.400309518, "in": "tick", "args": []}
+{"t": 109.500316018, "in": "on_robot_state", "args": ["pode3", 0.299582765099404, 0.6405969236352157, 3.0072712116368243, "MOVING", 90.0, "pode3"]}
+{"t": 109.500316018, "in": "tick", "args": []}
+{"t": 109.600306817, "in": "tick", "args": []}
+{"t": 109.700301018, "in": "on_robot_state", "args": ["pode3", 0.2757992679700224, 0.6438109097337809, 3.0072712116368248, "MOVING", 90.0, "pode3"]}
+{"t": 109.700301018, "in": "tick", "args": []}
+{"t": 109.800335419, "in": "tick", "args": []}
+{"t": 109.900307619, "in": "on_robot_state", "args": ["pode3", 0.2520120483163149, 0.6470253988761738, 3.007271211636825, "MOVING", 90.0, "pode3"]}
+{"t": 109.900307619, "in": "tick", "args": []}
+{"t": 110.000321119, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 110.000321119, "in": "tick", "args": []}
+{"t": 110.100338419, "in": "on_robot_state", "args": ["pode3", 0.22822993052947785, 0.6502391985770978, 3.007271211636826, "MOVING", 90.0, "pode3"]}
+{"t": 110.100338419, "in": "tick", "args": []}
+{"t": 110.200299919, "in": "tick", "args": []}
+{"t": 110.300317519, "in": "on_robot_state", "args": ["pode3", 0.20444863328437343, 0.6534528873940038, 3.0072712116368256, "MOVING", 90.0, "pode3"]}
+{"t": 110.300317519, "in": "tick", "args": []}
+{"t": 110.400326119, "in": "tick", "args": []}
+{"t": 110.500340918, "in": "on_robot_state", "args": ["pode3", 0.1806616992743232, 0.6566673379359024, 3.007271211636824, "MOVING", 90.0, "pode3"]}
+{"t": 110.500340918, "in": "tick", "args": []}
+{"t": 110.600289018, "in": "tick", "args": []}
+{"t": 110.700315819, "in": "on_robot_state", "args": ["pode3", 0.15688229296169484, 0.6598807712213927, 3.007271211636826, "MOVING", 90.0, "pode3"]}
+{"t": 110.700315819, "in": "tick", "args": []}
+{"t": 110.800316419, "in": "tick", "args": []}
+{"t": 110.900284719, "in": "on_robot_state", "args": ["pode3", 0.13487812016241263, 0.6589108247487758, -2.2016978812769072, "MOVING", 90.0, "pode3"]}
+{"t": 110.900284719, "in": "tick", "args": []}
+{"t": 111.00028872, "in": "tick", "args": []}
+{"t": 111.10029132, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 111.10029132, "in": "on_robot_state", "args": ["pode3", 0.12072312884779653, 0.6395336039549868, -2.201697881276906, "MOVING", 90.0, "pode3"]}
+{"t": 111.10029132, "in": "tick", "args": []}
+{"t": 111.20030532, "in": "tick", "args": []}
+{"t": 111.30035232, "in": "on_robot_state", "args": ["pode3", 0.10656500183909956, 0.6201520906091786, -2.2016978812769064, "MOVING", 90.0, "pode3"]}
+{"t": 111.30035232, "in": "tick", "args": []}
+{"t": 111.40030542, "in": "tick", "args": []}
+{"t": 111.500306019, "in": "on_robot_state", "args": ["pode3", 0.09099288554494982, 0.598834922060532, -2.2016978812769077, "MOVING", 90.0, "pode3"]}
+{"t": 111.500306019, "in": "tick", "args": []}
+{"t": 111.60029102, "in": "on_robot_state", "args": ["pode3", 0.0859999998410669, 0.5788651571002034, -1.5707963285013802, "MOVING", 90.0, "pode3"]}
+{"t": 111.60029102, "in": "tick", "args": []}
+{"t": 111.70031942, "in": "tick", "args": []}
+{"t": 111.80031252, "in": "tick", "args": []}
+{"t": 111.90033742, "in": "on_robot_state", "args": ["pode3", 0.08599999980010689, 0.5548625771002028, -1.5707963285013804, "MOVING", 90.0, "pode3"]}
+{"t": 111.90033742, "in": "tick", "args": []}
+{"t": 112.000355219, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 112.000355219, "in": "on_robot_state", "args": ["pode3", 0.08599999975914253, 0.5308574532202018, -1.5707963285013802, "MOVING", 90.0, "pode3"]}
+{"t": 112.000355219, "in": "tick", "args": []}
+{"t": 112.100291119, "in": "tick", "args": []}
+{"t": 112.200312218, "in": "tick", "args": []}
+{"t": 112.300286719, "in": "on_robot_state", "args": ["pode3", 0.08599999971819575, 0.5068626133402026, -1.5707963285013802, "MOVING", 90.0, "pode3"]}
+{"t": 112.300286719, "in": "tick", "args": []}
+{"t": 112.400302919, "in": "tick", "args": []}
+{"t": 112.500290019, "in": "on_robot_state", "args": ["pode3", 0.08599999967724205, 0.48286372922020204, -1.5707963285013804, "MOVING", 90.0, "pode3"]}
+{"t": 112.500290019, "in": "tick", "args": []}
+{"t": 112.600356319, "in": "tick", "args": []}
+{"t": 112.700293919, "in": "on_robot_state", "args": ["pode3", 0.08599999963627551, 0.4588573212202019, -1.5707963285013804, "MOVING", 90.0, "pode3"]}
+{"t": 112.700293919, "in": "tick", "args": []}
+{"t": 112.800361518, "in": "tick", "args": []}
+{"t": 112.900355617, "in": "on_robot_state", "args": ["pode3", 0.08599999959531884, 0.4348566973402032, -1.5707963285013804, "MOVING", 90.0, "pode3"]}
+{"t": 112.900355617, "in": "tick", "args": []}
+{"t": 113.000309017, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 113.000309017, "in": "tick", "args": []}
+{"t": 113.100302618, "in": "on_robot_state", "args": ["pode3", 0.08599999955437398, 0.4108629974602027, -1.5707963285013806, "MOVING", 90.0, "pode3"]}
+{"t": 113.100302618, "in": "tick", "args": []}
+{"t": 113.200323618, "in": "on_robot_state", "args": ["pode3", 0.08599999951341539, 0.3868612453402019, -1.5707963285013806, "MOVING", 90.0, "pode3"]}
+{"t": 113.200323618, "in": "tick", "args": []}
+{"t": 113.300314218, "in": "tick", "args": []}
+{"t": 113.400288918, "in": "tick", "args": []}
+{"t": 113.500407718, "in": "on_robot_state", "args": ["pode3", 0.08599999947246686, 0.36286540934020334, -1.5707963285013806, "MOVING", 90.0, "pode3"]}
+{"t": 113.500407718, "in": "tick", "args": []}
+{"t": 113.600306017, "in": "on_robot_state", "args": ["pode3", 0.08644799440907183, 0.3390476565540128, -0.7902290477977906, "MOVING", 90.0, "pode3"]}
+{"t": 113.600306017, "in": "tick", "args": []}
+{"t": 113.700291617, "in": "tick", "args": []}
+{"t": 113.800374817, "in": "on_robot_state", "args": ["pode3", 0.10334218622866777, 0.3219894433145139, -0.7902290477977906, "MOVING", 90.0, "pode3"]}
+{"t": 113.800374817, "in": "tick", "args": []}
+{"t": 113.900326717, "in": "tick", "args": []}
+{"t": 114.000334217, "in": "tick", "args": []}
+{"t": 114.100347617, "in": "on_robot_state", "args": ["pode3", 0.12022714010319153, 0.30494055770895084, -0.79022904779779, "MOVING", 90.0, "pode3"]}
+{"t": 114.100347617, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 114.100347617, "in": "tick", "args": []}
+{"t": 114.200289717, "in": "on_robot_state", "args": ["pode3", 0.13711176465426245, 0.28789200462415854, -0.7902290477977933, "MOVING", 90.0, "pode3"]}
+{"t": 114.200289717, "in": "tick", "args": []}
+{"t": 114.300298916, "in": "on_move_result", "args": ["pode3", 19, true, "", 0]}
+{"t": 114.300298916, "in": "tick", "args": []}
+{"t": 114.300298916, "out": "EventOut", "level": "INFO", "code": "CLEAN_EDGE_LEG_DONE", "detail": "edge 3 (4/4)", "robot": "pode3"}
+{"t": 114.300298916, "out": "EventOut", "level": "INFO", "code": "CLEAN_EDGE_DONE", "detail": "lap 1: 4/4 edge legs, skipped []", "robot": "pode3"}
+{"t": 114.300298916, "out": "MoveCmd", "robot": "pode3", "goal_id": 20, "target_id": "E-1", "x": 0.12, "y": 0.24, "yaw": 1.5707963267948966, "path": [[0.13711176465426245, 0.28789200462415854, -0.7902290477978225], [0.1375, 0.28750000000000003, -1.923786714621807], [0.12, 0.24, 1.5707963267948966]], "priority": 0}
+{"t": 114.300298916, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "back to E-1, holds ['P-1', 'E-1']", "robot": "pode3"}
+{"t": 114.400288216, "in": "tick", "args": []}
+{"t": 114.500302915, "in": "on_robot_state", "args": ["pode3", 0.13335197957975228, 0.2762410874307562, -1.9237867146218073, "MOVING", 90.0, "pode3"]}
+{"t": 114.500302915, "in": "tick", "args": []}
+{"t": 114.600361616, "in": "tick", "args": []}
+{"t": 114.700327816, "in": "on_robot_state", "args": ["pode3", 0.12505200599509542, 0.2537125877009734, -1.923786714621806, "MOVING", 90.0, "pode3"]}
+{"t": 114.700327816, "in": "tick", "args": []}
+{"t": 114.800417316, "in": "on_move_result", "args": ["pode3", 20, true, "", 0]}
+{"t": 114.800417316, "in": "tick", "args": []}
+{"t": 114.800417316, "out": "RetreatCmd", "robot": "pode3", "goal_id": 21, "distance_m": 0.13999999999999999, "speed_mps": 0.05, "path": [[0.12, 0.24, 1.5707963267948966], [0.12, 0.1, 1.5707963267948966]]}
+{"t": 114.800417316, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "bay_in to P-1, holds ['P-1', 'E-1']", "robot": "pode3"}
+{"t": 114.900302816, "in": "on_robot_state", "args": ["pode3", 0.12, 0.2379941250000003, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 114.900302816, "in": "tick", "args": []}
+{"t": 115.000310515, "in": "tick", "args": []}
+{"t": 115.100351315, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 115.100351315, "in": "on_robot_state", "args": ["pode3", 0.12, 0.2279994650500002, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 115.100351315, "in": "tick", "args": []}
+{"t": 115.200282515, "in": "tick", "args": []}
+{"t": 115.300311915, "in": "on_robot_state", "args": ["pode3", 0.12, 0.2180008650500001, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 115.300311915, "in": "tick", "args": []}
+{"t": 115.400336214, "in": "tick", "args": []}
+{"t": 115.500291915, "in": "on_robot_state", "args": ["pode3", 0.12, 0.20799818010000037, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 115.500291915, "in": "tick", "args": []}
+{"t": 115.600368114, "in": "on_robot_state", "args": ["pode3", 0.12, 0.19799658510000043, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 115.600368114, "in": "tick", "args": []}
+{"t": 115.700337815, "in": "tick", "args": []}
+{"t": 115.800330813, "in": "tick", "args": []}
+{"t": 115.900318314, "in": "on_robot_state", "args": ["pode3", 0.12, 0.1879984501500006, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 115.900318314, "in": "tick", "args": []}
+{"t": 116.000306313, "in": "tick", "args": []}
+{"t": 116.100333813, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 116.100333813, "in": "on_robot_state", "args": ["pode3", 0.12, 0.1779996751500002, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 116.100333813, "in": "tick", "args": []}
+{"t": 116.200307014, "in": "tick", "args": []}
+{"t": 116.300317014, "in": "on_robot_state", "args": ["pode3", 0.12, 0.16799964010000054, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 116.300317014, "in": "tick", "args": []}
+{"t": 116.400292214, "in": "tick", "args": []}
+{"t": 116.500335414, "in": "on_robot_state", "args": ["pode3", 0.12, 0.15800038010000053, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 116.500335414, "in": "tick", "args": []}
+{"t": 116.600423813, "in": "tick", "args": []}
+{"t": 116.700328013, "in": "on_robot_state", "args": ["pode3", 0.12, 0.1479938001500004, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 116.700328013, "in": "tick", "args": []}
+{"t": 116.800365613, "in": "tick", "args": []}
+{"t": 116.900360513, "in": "on_robot_state", "args": ["pode3", 0.12, 0.13799671015000015, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 116.900360513, "in": "tick", "args": []}
+{"t": 117.000358613, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 117.000358613, "in": "tick", "args": []}
+{"t": 117.100390413, "in": "on_robot_state", "args": ["pode3", 0.12, 0.12799706015000054, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 117.100390413, "in": "tick", "args": []}
+{"t": 117.200323213, "in": "tick", "args": []}
+{"t": 117.300292112, "in": "on_robot_state", "args": ["pode3", 0.12, 0.11799883015000047, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 117.300292112, "in": "tick", "args": []}
+{"t": 117.400354712, "in": "tick", "args": []}
+{"t": 117.500296712, "in": "on_robot_state", "args": ["pode3", 0.12, 0.10799725520000023, -1.9237867146218057, "MOVING", 90.0, "pode3"]}
+{"t": 117.500296712, "in": "tick", "args": []}
+{"t": 117.600289512, "in": "on_retreat_result", "args": ["pode3", 21, true, ""]}
+{"t": 117.600289512, "in": "tick", "args": []}
+{"t": 117.600289512, "out": "EventOut", "level": "INFO", "code": "CLEAN_LAP_DONE", "detail": "lap 1 in 117.1 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4", "robot": "pode3"}
+{"t": 117.600289512, "out": "EventOut", "level": "INFO", "code": "CLEAN_LAPS_END", "detail": "1 laps done, stays at P-1", "robot": "pode3"}
+{"t": 117.700314312, "in": "on_robot_state", "args": ["pode3", 0.12, 0.1, -1.9237867146218057, "IDLE", 90.0, "pode3"]}
+{"t": 117.700314312, "in": "tick", "args": []}
+{"t": 117.800295111, "in": "tick", "args": []}
+{"t": 117.900329211, "in": "on_robot_state", "args": ["pode3", 0.12, 0.1, -1.9237867146218057, "IDLE", 90.0, "pode3"]}
+{"t": 117.900329211, "in": "tick", "args": []}
+{"t": 118.000345712, "in": "tick", "args": []}

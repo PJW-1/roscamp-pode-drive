@@ -1,0 +1,1 @@
+{"edge_done": "lap 1: 4/4 edge legs, skipped []", "edge_done_skipped_none": true, "edge_legs_sent": ["clean_edge_0", "clean_edge_1", "clean_edge_2", "clean_edge_3"], "laps_end": true, "edge_path_wall_min_m": 0.085999999, "want_m": 0.086, "corner_radius_m": 0.0, "corner_point": [1.894, 0.086], "corner_point_sent": true, "corner_arc_points": 0, "pass": true}
