@@ -30,6 +30,8 @@ def declare_person_params(node) -> tuple[PersonParams, dict[str, str]]:
     words = {field: _words(declare(f"person_{key}", " ".join(getattr(d, field))).value)
              for key, field in _WORDS.items()}
     tries = int(declare("person_detour_tries", d.detour_tries).value)
+    straight = bool(declare("person_resume_straight", d.resume_straight).value)
+    cut_lidar = bool(declare("person_cut_lidar_resume", d.cut_lidar_resume).value)
     controller = str(declare("person_detour_controller_id", d.detour_controller).value)
     zones = parse_zones(declare("person_detour_zones", "").value)
     names = {"vision": declare("person_vision_topic", "vision/detections").value,
@@ -37,7 +39,8 @@ def declare_person_params(node) -> tuple[PersonParams, dict[str, str]]:
              "planner": declare("person_planner_action", "compute_path_to_pose").value,
              "planner_id": declare("person_planner_id", "GridBased").value}
     return (PersonParams(enabled=on, detour_tries=tries, zones=zones,
-                         detour_controller=controller, **values, **words), names)
+                         detour_controller=controller, resume_straight=straight,
+                         cut_lidar_resume=cut_lidar, **values, **words), names)
 
 
 # ---- 비전 감지와 Nav2 길을 받아 상태 기계에 넣는다 ----

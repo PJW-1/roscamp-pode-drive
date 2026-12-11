@@ -628,6 +628,25 @@ def test_fsm_person_watch_sets_pode_fsm_parameters_only_when_true(made):
         run(made, fsm_person_watch="on")
 
 
+def test_person_resume_switches_set_pode_fsm_parameters_only_when_changed(made):
+    names = ("person_resume_straight", "person_cut_lidar_resume")
+
+    def sets(actions):
+        return [(a.args[0], a.args[1]) for a in flat(actions)
+                if isinstance(a, Made) and a.kind == "SetParameter" and a.args[0] in names]
+    assert made.ARGS["fsm_person_resume_straight"][0] == "false"
+    assert made.ARGS["fsm_person_cut_lidar_resume"][0] == "true"
+    assert sets(run(made)) == []
+    assert sets(run(made, fsm_person_watch="true", fsm_person_resume_straight="false",
+                    fsm_person_cut_lidar_resume="true")) == []
+    assert sorted(sets(run(made, fsm_person_watch="true", fsm_person_resume_straight="true",
+                           fsm_person_cut_lidar_resume="false"))) == sorted(
+        [("person_resume_straight", True), ("person_cut_lidar_resume", False)] * 3)
+    for name in ("fsm_person_resume_straight", "fsm_person_cut_lidar_resume"):
+        with pytest.raises(ValueError, match=name):
+            run(made, **{name: "on"})
+
+
 def test_an_unknown_avoidance_package_stops_the_launch(made):
     from ament_index_python.packages import PackageNotFoundError
     with pytest.raises(PackageNotFoundError):

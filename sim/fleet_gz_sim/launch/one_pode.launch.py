@@ -54,6 +54,12 @@ ARGS = {
     "vision_detections": ("false", "true면 비전 대역이 vision/detections도 낸다(대역은 저절로 켜짐)"),
     "fsm_person_watch": ("false", "true면 pode_fsm 파라미터 person_watch=true,"
                                   " person_vision_topic=vision/detections를 켠다"),
+    "fsm_person_resume_straight": ("false", "true면 pode_fsm 파라미터 person_resume_straight=true:"
+                                            " 사람 앞에 서 있는 동안 다시 갈지를 선 자리 → 다리 목표"
+                                            " 곧은 줄에서 본다"),
+    "fsm_person_cut_lidar_resume": ("true", "false면 pode_fsm 파라미터 person_cut_lidar_resume=false:"
+                                            " 사람을 본 뒤 비전이 끊겨도 라이다로 다시 가지 않고"
+                                            " wait_s 뒤 우회를 묻는다"),
     "lidar_near_filter": ("false", "시뮬 전용. true면 Gazebo 라이다 값 중 0.09 m보다 가까운 것을"
                                    " 실물 pode2 측정(12-10)처럼 눌러 읽게 바꾼다"),
     "fsm_controller_id": ("", "시뮬 비교용. 비면 그대로(FollowPath). 주면 pode_fsm 파라미터"
@@ -120,6 +126,11 @@ def _start(context):
     watch = value("fsm_person_watch").strip().lower()
     if watch not in ("true", "false", "1", "0"):
         raise ValueError(f"fsm_person_watch must be true or false, got {watch!r}")
+    switch = {}
+    for name in ("fsm_person_resume_straight", "fsm_person_cut_lidar_resume"):
+        switch[name] = value(name).strip().lower()
+        if switch[name] not in ("true", "false", "1", "0"):
+            raise ValueError(f"{name} must be true or false, got {switch[name]!r}")
     near = value("lidar_near_filter").strip().lower()
     if near not in ("true", "false", "1", "0"):
         raise ValueError(f"lidar_near_filter must be true or false, got {near!r}")
@@ -129,6 +140,9 @@ def _start(context):
     layout = layout_of(value("layout"))
     site = load_fleet_map(layout)
     fsm_params = launch_parts.person_watch_params(site) if watch in ("true", "1") else {}
+    fsm_params.update(launch_parts.person_switch_params(
+        switch["fsm_person_resume_straight"] in ("true", "1"),
+        switch["fsm_person_cut_lidar_resume"] in ("true", "1")))
     if value("fsm_controller_id").strip():
         fsm_params["controller_id"] = value("fsm_controller_id").strip()
     arena = arena_for(layout, launch_parts.share("fleet_gz_sim"),
