@@ -35,6 +35,8 @@
 - 실행은 하나, 칸 1에서 시나리오 다섯을 차례로(약 112분, 최악 약 155 ~ 200분). `run_families.sh`도 이 기준대로 고쳤다(넷째 검토 결함 넷이 새 코드에 없게, `tools/test/test_run_families.py`).
 - 판 전 Codex 검토 뒤 고침(12-11): 다시 부를 때 `stopped.txt`를 읽어 뺌, 이번 실행의 표지(`.started`)가 있을 때만 판단, 칸 실패는 같은 종류(단계 + 끝 코드)가 두 번일 때만 멈춤,
   `run_bench.sh` 안의 Nav2 기동 두 번 실패는 바로 멈춤, 칸 1 잠금의 경로와 실제로 잡혔는지 확인(`criteria.md` 3절).
+- 판 전 검토 뒤 고침, 둘째(12-11 짧은 재검토): 같은 OUT에 실행 하나(`<OUT>/run.lock`, 차 있으면 끝 코드 3), 시나리오 잠금 · 경합 건너뜀 없앰,
+  겹친 시나리오 거부, 표지에 RUN_ID · 시나리오 · 차례, 칸 1은 실행기가 직접 `flock`으로 잡음(heavy_slot.sh 안 거침), Nav2 로그 · 끊어진 `stopped.txt` 링크를 못 읽으면 멈춤.
 
 ## 조건
 
@@ -75,6 +77,6 @@
 ## 파일
 
 - `criteria.md`: 판 전 기준과 표 양식, 실행 명령, 시간 어림
-- `run_families.sh`: 판 실행(시나리오마다 heavy_slot.sh 칸 하나)
+- `run_families.sh`: 판 실행(OUT마다 실행 하나, 시나리오마다 칸 1을 스스로 잡음)
 - `headless_check.sh`: Gazebo 없는 controller_server configure 확인
 - `main/`(네 시나리오 합친 표), `main/<시나리오>/`(시나리오별, 주기 놓침 포함), `q2e3/`: (판 뒤) `report.py` 결과
