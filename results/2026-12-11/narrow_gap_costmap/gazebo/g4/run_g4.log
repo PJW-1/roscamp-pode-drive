@@ -1,0 +1,8 @@
+2026-12-11 03:05:06 g4 start: N=3 first=1 build=/home/pjw/gg_build/ngc1211/new/src/install domain=76 partition=ngc_g4_130773 chain=ngc1211_105260
+2026-12-11 03:05:06 run1 try 1 start
+2026-12-11 03:09:19 run1 try 1 rc=0 (G4 PASS)
+2026-12-11 03:09:19 run2 try 1 start
+2026-12-11 03:13:32 run2 try 1 rc=0 (G4 PASS)
+2026-12-11 03:13:32 run3 try 1 start
+2026-12-11 03:17:41 run3 try 1 rc=0 (G4 PASS)
+2026-12-11 03:17:41 g4 end status=0

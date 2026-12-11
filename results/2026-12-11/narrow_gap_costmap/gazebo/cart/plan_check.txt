@@ -1,0 +1,3 @@
+map /home/pjw/gg_build/ngc1211/new/src/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_a1.yaml 228x128 res 0.01, cart cells 143; planner ['nav2_navfn_planner::NavfnPlanner']; global costmap res 0.025 footprint [[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]] padding 0.01 inflation 0.15
+navfn error 0 points 221
+navfn: 카트 옆을 지남 (길이 1.111 m, 카트 x 범위 안 점 24개(y 0.122 ~ 0.126), 가장 북쪽 y 0.240)

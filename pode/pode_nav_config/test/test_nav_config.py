@@ -232,9 +232,18 @@ def test_speed_limit_topic_stays_for_version_2():
 
 def test_local_costmap_is_fine_and_sent_whole_for_blocked():
     local = params("local_costmap", "local_costmap")
-    assert local["resolution"] == 0.025
+    # 좁은 틈 costmap(12-11 시연 기본): 칸 1.25 cm, 창 2 m. Nav2는 창을 정수 m로만 받는다
+    assert local["resolution"] == 0.0125
+    assert type(local["width"]) is int and type(local["height"]) is int
+    assert local["width"] == local["height"] == 2
     assert local["always_send_full_costmap"] is True  # pode_fsm이 칸 값으로 BLOCKED를 판단한다
     assert "obstacle_layer" in local["plugins"]
+
+
+def test_the_global_footprint_is_the_real_11_2_cm_body():
+    glob = params("global_costmap", "global_costmap")
+    assert glob["footprint"] == "[[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]]"
+    assert glob["footprint_padding"] == 0.01
 
 
 def test_costmap_topics_are_absolute_inside_the_robot_namespace():
@@ -418,33 +427,40 @@ def _inflated(free_cells: int, glob: dict) -> list[int]:
     return out
 
 
+# 전역 costmap 칸은 정적 지도 해상도가 정한다: 시뮬 · 실물 기본 arena_v7_a1 = 1 cm, 비교용 갈래 a = 2.5 cm
+MAP_RESOLUTIONS = pytest.mark.parametrize("res", [0.01, 0.025])
+
+
+def _glob_at(res):
+    return {**params("global_costmap", "global_costmap"), "resolution": res}
+
+
 def test_the_global_costmap_is_the_a_plus_inflation_setting():
-    """2.5 cm 지도, padding 0.01, inflation 15.0/0.15를 시뮬과 실물이 같이 쓴다."""
+    """padding 0.01, inflation 15.0/0.15를 시뮬과 실물이 같이 쓴다(칸 크기는 정적 지도를 따른다)."""
     glob = params("global_costmap", "global_costmap")
     assert glob["resolution"] == 0.025 and glob["footprint_padding"] == 0.01
     infl = glob["inflation_layer"]
     assert (infl["cost_scaling_factor"], infl["inflation_radius"]) == (15.0, 0.15)
 
 
-@pytest.mark.parametrize("free_cells", [14, 15])
-def test_navfn_finds_a_way_through_a_0_38_m_passage(free_cells):
-    """0.38 m 통로는 2.5 cm 지도에서 14~15칸이다. INSCRIBED(253) 이상 칸은 벽이라, 그보다 낮은 칸이 있고 가운데가 가장 싸야 경로가 가운데로 간다."""
-    glob = params("global_costmap", "global_costmap")
-    costs = _inflated(free_cells, glob)
+@pytest.mark.parametrize("res, free_cells", [(0.025, 14), (0.025, 15), (0.01, 37), (0.01, 38)])
+def test_navfn_finds_a_way_through_a_0_38_m_passage(res, free_cells):
+    """0.38 m 통로는 2.5 cm 지도에서 14~15칸, 1 cm 지도에서 37~38칸이다. INSCRIBED(253) 이상 칸은 벽이라, 그보다 낮은 칸이 있고 가운데가 가장 싸야 경로가 가운데로 간다."""
+    costs = _inflated(free_cells, _glob_at(res))
     assert min(costs) < INSCRIBED
     middle = costs[(free_cells - 1) // 2]
     assert middle == min(costs)
 
 
-def test_the_wide_yard_has_cost_free_room_in_the_middle():
-    glob = params("global_costmap", "global_costmap")
-    assert 0 in _inflated(int(0.775 / glob["resolution"]), glob)
+@MAP_RESOLUTIONS
+def test_the_wide_yard_has_cost_free_room_in_the_middle(res):
+    assert 0 in _inflated(int(0.775 / res), _glob_at(res))
 
 
-def test_goal_paths_keep_some_room_but_do_not_swing_wide():
+@MAP_RESOLUTIONS
+def test_goal_paths_keep_some_room_but_do_not_swing_wide(res):
     """벽 칸에서 0.10 m인 칸은 값이 있고 0.20 m인 칸은 0이라 경로가 벽에서 멀리 돌지 않는다."""
-    glob = params("global_costmap", "global_costmap")
-    res = glob["resolution"]
+    glob = _glob_at(res)
     costs = _inflated(int(0.775 / res), glob)
     assert costs[round(0.10 / res) - 1] > 0
     assert costs[round(0.20 / res) - 1] == 0
