@@ -1,5 +1,7 @@
 """Gazebo 3대 시뮬 전용 노드 둘. 실물에서는 쓰지 않는다.
 sim_stand_in: 로봇마다 실제 위치 중계(/sim/truth/{pode}), 시뮬 배터리(/{pode}/sim/battery), 선택적으로 도크 대역과 peer_obstacles 노드를 둔다.
+  도크 대역은 주차 칸 마커 도킹 동안에만 /{pode}/cmd_vel을 낸다.
+  그동안 pode_fsm의 dock은 dock_fsm으로 비켜 있고 Nav2 goal은 없다.
 wait_ready: 모든 로봇의 /{pode}/state가 IDLE로 1 s 이어지면 0으로 끝난다(ready.py). timeout_s(벽시계) 안에 안 되면 1.
 """
 from __future__ import annotations
@@ -21,6 +23,7 @@ from fake_robots.common import (
 from fleet_core.common.contract import to_ros_qos
 from fleet_interfaces.action import Dock
 from fleet_interfaces.msg import RobotState
+from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
@@ -31,10 +34,16 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import BatteryState
 
 from fleet_gz_sim.dock_stand_in import (
+    BODY_RADIUS_M,
+    PARK_LIMIT_S,
     ClockWatch,
+    body_gaps,
     dock_done,
     dock_outcome,
     dock_phase,
+    park_feedback,
+    park_plan,
+    park_step,
     require_dock_stub_allowed,
     stub_may_answer,
 )
@@ -48,6 +57,7 @@ REPORT_FRESH_S = 0.5  # pode_fsm은 state를 5 Hz로 낸다
 CLOCK_STALL_S = 5.0  # Gazebo 시각이 이만큼(wall 초) 안 움직이면 도크 실패
 BATTERY_PERIOD_S = 0.5  # 배터리를 내는 간격(Gazebo 시간)
 STAND_STILL_M = 0.01  # 한 간격 동안 이보다 덜 움직였으면 서 있다
+TRUTH_STALE_S = 1.0  # 주차 도킹 중 실제 위치가 이만큼(Gazebo 초) 안 오면 멈추고 실패
 
 
 class SimStandIn(Node):
@@ -75,9 +85,11 @@ class SimStandIn(Node):
         self._duration = scenario.dock_s if stub else 0.0
         self._lock = threading.Lock()
         self._pose: dict[str, tuple[float, float, float]] = {}
+        self._pose_at: dict[str, float] = {}  # 로봇마다 실제 위치를 받은 Gazebo 시각
         self._batteries: dict[str, tuple[Battery, object]] = {}  # 로봇: (모형, 발행자)
         self._battery_at: dict[str, tuple[float, float]] = {}  # 지난 배터리 계산 때 자리
         self._turn: dict[str, int] = {}  # 로봇마다 마지막으로 받은 도크 목표 번호
+        self._cmd: dict[str, object] = {}  # 로봇마다 바퀴 명령 발행자(주차 칸 도킹 동안만 낸다)
         qos = to_ros_qos(contract.qos("robot_state"))
         group = ReentrantCallbackGroup()
         self.dock_servers = []
@@ -92,6 +104,7 @@ class SimStandIn(Node):
                     BatteryState, BATTERY_TOPIC.format(robot=robot), qos_profile_sensor_data))
             if not stub:
                 continue
+            self._cmd[robot] = self.create_publisher(Twist, f"/{robot}/cmd_vel", 10)
             self.dock_servers.append(ActionServer(
                 self, Dock, contract.name("dock", pode=robot),
                 execute_callback=lambda handle, r=robot: self._dock(r, handle),
@@ -117,6 +130,7 @@ class SimStandIn(Node):
         pose = (p.position.x, p.position.y, yaw_of(p.orientation))
         with self._lock:
             self._pose[robot] = pose
+            self._pose_at[robot] = self._now()
         out = RobotState(robot_id=robot, state=RobotState.STATE_IDLE, stamp=msg.header.stamp)
         out.pose.x, out.pose.y, out.pose.theta = pose
         pub.publish(out)
@@ -151,6 +165,9 @@ class SimStandIn(Node):
             return Dock.Result(success=False)
         station = self._site.stations.get(handle.request.dock_id)
         if station is None:
+            plan = park_plan(self._site, handle.request.dock_id)
+            if plan is not None:
+                return self._park(robot, handle, turn, plan)
             self.get_logger().warn(f"{robot}: dock {handle.request.dock_id!r} is not a station")
             handle.abort()
             return Dock.Result(success=False)
@@ -158,18 +175,9 @@ class SimStandIn(Node):
         start, phase = self._now(), ""
         watch = ClockWatch(CLOCK_STALL_S)
         while rclpy.ok():
-            with self._lock:
-                replaced = self._turn[robot] != turn
-            if handle.is_cancel_requested:
-                handle.canceled()
-                return Dock.Result(success=False)
-            if replaced:  # 새 목표가 오면 이전 목표는 실패로 끝난다(FakePode와 같다)
-                handle.abort()
-                return Dock.Result(success=False)
-            if watch.stalled(self._now(), time.monotonic()):
-                self.get_logger().warn(f"{robot}: Gazebo time stopped, dock fails")
-                handle.abort()
-                return Dock.Result(success=False)
+            stopped = self._stopped(robot, turn, handle, watch)
+            if stopped is not None:
+                return stopped[0]
             elapsed = self._now() - start
             now_phase = dock_phase(elapsed, self._duration)
             if now_phase != phase:
@@ -178,15 +186,97 @@ class SimStandIn(Node):
             if dock_done(elapsed, self._duration):
                 break
             time.sleep(0.02)
+        return self._judge(robot, handle, target)
+
+    def _stopped(self, robot: str, turn: int, handle, watch: ClockWatch):
+        """취소, 새 목표, Gazebo 시각 멈춤이면 목표를 끝내고 (결과, 까닭). 아니면 None."""
+        with self._lock:
+            replaced = self._turn[robot] != turn
+        if handle.is_cancel_requested:
+            handle.canceled()
+            return Dock.Result(success=False), "canceled"
+        if replaced:  # 새 목표가 오면 이전 목표는 실패로 끝난다(FakePode와 같다)
+            handle.abort()
+            return Dock.Result(success=False), "replaced"
+        if watch.stalled(self._now(), time.monotonic()):
+            self.get_logger().warn(f"{robot}: Gazebo time stopped, dock fails")
+            handle.abort()
+            return Dock.Result(success=False), "gazebo time stopped"
+        return None
+
+    def _park(self, robot: str, handle, turn: int, plan):
+        """주차 칸 마커 도킹: 실제 위치를 보며 다가가기, 제자리 180° 회전, 후진으로 칸에 세운다.
+        회전과 후진 동안 몸과 진열대 · 벽 사이 최소 틈을 재서 PARK_DOCK 줄로 남긴다.
+        틈은 기록 전용이고 판정에는 쓰지 않는다."""
+        pub = self._cmd[robot]
+        start, phase, step = self._now(), "", "approach"
+        watch = ClockWatch(CLOCK_STALL_S)
+        gaps = [math.inf, math.inf]  # 회전 · 후진 동안 (진열대, 벽) 최소 틈
+        why = ""  # 비지 않으면 그 까닭으로 실패
+        try:
+            while rclpy.ok():
+                stopped = self._stopped(robot, turn, handle, watch)
+                if stopped is not None:  # 끊긴 도킹도 그때까지의 틈을 남긴다
+                    with self._lock:
+                        pose = self._pose.get(robot)
+                    if pose is not None:
+                        self._park_record(robot, handle.request.dock_id, False,
+                                          dock_outcome(pose, plan.end), gaps, stopped[1])
+                    return stopped[0]
+                with self._lock:
+                    pose, seen = self._pose.get(robot), self._pose_at.get(robot)
+                if pose is None:
+                    break  # _judge가 실패로 끝낸다
+                if seen is None or self._now() - seen > TRUTH_STALE_S:
+                    why = f"no truth pose for {TRUTH_STALE_S:.1f} s"
+                    break
+                step, v, w = park_step(plan, step, pose)
+                if step in ("turn", "reverse", "done"):
+                    gaps = [min(a, b) for a, b in zip(gaps, body_gaps(self._site, pose[:2]),
+                                                      strict=True)]
+                now_phase = park_feedback(step)
+                if now_phase != phase:
+                    phase = now_phase
+                    handle.publish_feedback(Dock.Feedback(phase=phase))
+                if step == "done":
+                    break
+                if self._now() - start > PARK_LIMIT_S:
+                    why = f"not done in {PARK_LIMIT_S:.0f} s ({step})"
+                    break
+                cmd = Twist()
+                cmd.linear.x, cmd.angular.z = v, w
+                pub.publish(cmd)
+                time.sleep(0.02)
+        finally:
+            pub.publish(Twist())  # 어떻게 끝나든 바퀴를 세운다
+        return self._judge(robot, handle, plan.end, gaps=gaps, why=why)
+
+    def _park_record(self, robot: str, dock_id: str, ok: bool, outcome, gaps, why: str) -> None:
+        """주차 도킹 결과 줄과, 판 폴더 로그에서 grep PARK_DOCK으로 모을 key=value 줄."""
+        ex, ey = outcome[1], outcome[2]
+        self.get_logger().info(
+            f"{robot}: dock {dock_id} {'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm, "
+            f"min gap shelf {gaps[0]:.3f} m wall {gaps[1]:.3f} m" + (f": {why}" if why else ""))
+        self.get_logger().info(
+            f"PARK_DOCK robot={robot} dock={dock_id} ok={int(ok)} ex_cm={ex:.1f} "
+            f"ey_cm={ey:.1f} min_shelf_m={gaps[0]:.3f} min_wall_m={gaps[1]:.3f} "
+            f"body_r_m={BODY_RADIUS_M} why={why.replace(' ', '_') or '-'}")
+
+    def _judge(self, robot: str, handle, target, gaps=None, why=""):
         with self._lock:
             pose = self._pose.get(robot)
         if pose is None:
             self.get_logger().warn(f"{robot}: no truth pose yet, dock fails")
             handle.abort()
             return Dock.Result(success=False)
-        ok, ex, ey, eyaw = dock_outcome(pose, target)
-        self.get_logger().info(f"{robot}: dock {handle.request.dock_id} "
-                               f"{'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm")
+        outcome = dock_outcome(pose, target)
+        ok, ex, ey, eyaw = outcome
+        ok = ok and not why
+        if gaps is None:
+            self.get_logger().info(f"{robot}: dock {handle.request.dock_id} "
+                                   f"{'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm")
+        else:
+            self._park_record(robot, handle.request.dock_id, ok, outcome, gaps, why)
         handle.succeed() if ok else handle.abort()
         return Dock.Result(success=ok, error_x_cm=ex, error_y_cm=ey, error_yaw_deg=eyaw)
 
