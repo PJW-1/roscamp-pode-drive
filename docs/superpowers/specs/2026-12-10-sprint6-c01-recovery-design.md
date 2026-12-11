@@ -6,6 +6,7 @@
 - 4판(2026-12-10): 사용자 진행 순서 안내 반영. C-09a(fleet 사건 알림, `feat/sprint6-c09a-report-event`)가 ① 바로 뒤 · PR 1 앞에 병합(6장). 모드 전환 전 보고 대기열 판단에서 사건은 뺌(5-6의 3번). `MODE_SWITCH_INCOMPLETE`는 C-09a로 관리자 알림도 뜸(4-4). 바구니 확인 대기는 알림이 아니라 로봇 카드 표시(4-3).
 - 5판(2026-12-10): 구현 계획 네 개를 쓰며 코드와 맞춤. 재시도 간격은 `report_queue`의 식(이미 ±20%, 상한 10초)을 그대로 씀(5-5의 2번). PR 3은 `base.py` 대신 `robots.py` · `views.py`를 고침(6장). `BasketChecked`는 `FleetManager` 공개 입력이 아니라 기록되는 `reinstate` 안에서 주문 코어에 넘김(4-1). 사용자 결정 넷: 되살린 보류가 남은 격리 Pode의 [다시 투입]도 `ORDER_STATE`(5-5의 6번), 모드 전환이 대기열 때문에 멈추면 대기열이 빌 때 한 번 이어서 함(5-6의 3번), C-15 전 진짜 central과의 모드 전환은 `MODE_SWITCH_INCOMPLETE`로 끝나도 그대로 둠(8장), 대역은 목록 파일이 없으면 주문판을 열린 건으로 돌려줌(5-6의 7번).
 - 6판(2026-12-11): PR 4 최종 리뷰 I1 반영. 모드 전환 리셋(5-2의 3번)이 팔 작업도 버림(교환 중은 둠). 안 버리면 팔 고장 보류 · 담는 중 · 일시 중지였던 Pode가 새 모드에서 담기를 다시 못 묻고 멈춤. 5-6의 4번에 알려진 한계 한 줄: 5초 안에 두 번 바뀌면 앞 전환의 central 순환이 새 전환 판정에 쓰일 수 있음(거르는 안은 앞 전환이 실패한 뒤 다시 전환하면 새 전환을 멈추게 해 넣지 않음).
+- 7판(2026-12-11): 사용자 결정 셋. ① `MODE_SWITCHED`는 `/central/events`가 아니라 `ReportEvent`로도 보내 브리지 C-15가 끝을 판정함(`/central/events`는 기록용, 명세 3.5 · IR-11 · IR-55와 어긋나지 않게). ② 복구가 막혀 배정이 닫힌 채 남으면(주문 코어의 목록 거절 · `INVALID_REQUEST`) `RECOVERY_BLOCKED`(ERROR) 알림을 복구 한 번에 한 번. ③ `ReportEvent.source`는 코드 값(`fleet_manager` · 로봇 이름)을 그대로 두고 `.srv` 주석을 맞춤. 셋 다 contract 1.9에 함께 올림
 - 브랜치: `feat/sprint6-c01-recovery` (`feat/sprint6-c01-bridge` 795e25b 위, 그 안에 C-05 PR #58 커밋 포함)
 - 앞 묶음: [C-01 ① 브리지 설계](2026-12-10-sprint6-c01-bridge-design.md) (`list_open_trips` · `Hello` 상태별 처리 · `STALE_EPOCH` · 대역)
 - 근거: fleet 개발 요청 15판(RQ-F1 · RQ-F7 · 4장), 로드맵 C-01 · C-02 · 4-3, 설계 검토 사항 Q-04 · Q-17 · Q-27, 5회차 로드맵 8장 L-08
@@ -69,7 +70,7 @@ fleet만 다시 켜면 주문판의 주문을 새 주문처럼 다시 묶습니�
 
 ### 4-4. 사건
 
-`MODE_SWITCHED` · `MODE_SWITCH_INCOMPLETE`는 이미 있는 `/central/events`(`FleetEvent`)로 냅니다. 이 설계가 `/bridge/report_event`를 따로 부르지는 않습니다. 다만 C-09a가 먼저 들어가면 fleet이 WARN 이상 사건을 모두 `ReportEvent`로 브리지에 보내므로 `MODE_SWITCH_INCOMPLETE`(WARN)는 관리자 알림으로도 뜹니다(C-09a 알림 코드 9개에 포함, 이 설계가 따로 할 일 없음). 브리지가 이를 읽어 "전환 완료"로 판정하는 일은 C-15입니다.
+`MODE_SWITCHED` · `MODE_SWITCH_INCOMPLETE`는 이미 있는 `/central/events`(`FleetEvent`)로 냅니다. (7판, 사용자 결정 2026-12-11) `MODE_SWITCHED`(INFO)는 `ReportEvent`로도 보냅니다: `/central/events`는 기록용이라(명세 3.5, IR-11 · IR-55) 브리지 C-15가 끝 판정에 쓸 수 없기 때문입니다. 아래 "이 설계가 따로 부르지 않음"은 1 ~ 6판 내용입니다. 1 ~ 6판: 이 설계가 `/bridge/report_event`를 따로 부르지는 않습니다. 다만 C-09a가 먼저 들어가면 fleet이 WARN 이상 사건을 모두 `ReportEvent`로 브리지에 보내므로 `MODE_SWITCH_INCOMPLETE`(WARN)는 관리자 알림으로도 뜹니다(C-09a 알림 코드 9개에 포함, 이 설계가 따로 할 일 없음). 브리지가 이를 읽어 "전환 완료"로 판정하는 일은 C-15입니다.
 
 ## 5. 동작
 
