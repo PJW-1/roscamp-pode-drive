@@ -14,7 +14,7 @@ make_params() {
   local src=$1 out=$2 laps=${CLEAN_MAX_LAPS:-1} df=${DOCK_FRONT:-} mode=${DOCK_MODE:-wait} r=${CLEAN_CORNER_R:-}
   local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-}
   PARAM_KEYS= DOCK_ARG= ARMS_ARG= PARAM_NOTE=
-  [[ $laps =~ ^[0-9]+$ ]] || { echo "bad CLEAN_MAX_LAPS: $laps" >&2; return 2; }
+  [[ $laps =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_MAX_LAPS: $laps (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
   case $df in ''|false|true) ;; *) echo "bad DOCK_FRONT: use false or true (or unset)" >&2; return 2 ;; esac
   case $mode in
     wait) DOCK_ARG=dock_wait_robots
@@ -44,7 +44,7 @@ make_params() {
     echo "DOCK_FRONT=true인데 $src에 dock_front 키가 없다" >&2; return 2
   fi
   if [ -n "$edge" ]; then
-    [[ $edge =~ ^[0-9]+$ ]] || { echo "bad CLEAN_EDGE_EVERY: $edge (0 이상의 정수)" >&2; return 2; }
+    [[ $edge =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_EDGE_EVERY: $edge (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
     grep -Eq '^clean_edge_every: *[0-9]+( |$)' "$src" || { echo "CLEAN_EDGE_EVERY 거절: $src에 clean_edge_every 키가 없다" >&2; return 2; }
     sedargs+=(-e "s/^clean_edge_every: *[0-9]+( |\$)/clean_edge_every: $edge\\1/")
     PARAM_KEYS+=" clean_edge_every=$edge"

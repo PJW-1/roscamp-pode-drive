@@ -6,7 +6,7 @@
 | 파일 | 하는 일 |
 |---|---|
 | `run.conf.example` | 설정 틀. 로봇 주소(`HOSTS`), 청소 로봇(`CLEANER`), 청소 바퀴 수(`CLEAN_MAX_LAPS`), 기록 폴더(`OUT`), PC 작업 공간(`NAV2FLEET_WS_SETUP`) |
-| `conf.sh` | source 전용. `CONF=<파일>` 또는 `~/.config/iponic/transport_cleaner.conf`를 읽고, `PROFILE=<파일>`이면 그 다음에 프로필도 읽는다(프로필이 설정 파일보다 앞섬). 환경에 준 값이 두 파일 값보다 앞선다 |
+| `conf.sh` | source 전용. `CONF=<파일>` 또는 `~/.config/iponic/transport_cleaner.conf`를 읽고, `PROFILE=<파일>`이면 그 다음에 프로필도 읽는다(프로필이 설정 파일보다 앞섬). 환경에 준 값이 두 파일 값보다 앞선다(두 파일에 `대문자_이름=`으로 적힌 모든 키). 프로필이 없거나 틀리면 `robots.sh start` · `fleet.sh`만 멈추고 `robots.sh stop` · `status`는 계속한다 |
 | `demo_1214.conf` | 12-14 시연 프로필(6절) |
 | `fleet_params.sh` | source 전용. `fleet.sh`의 판별 params 사본 · 도킹 인자 · 가짜 팔 인자를 정한다 |
 | `md5_check.sh REV HOST...` | 로봇에 깔린 9개 패키지 소스와 실행 묶음이 커밋 `REV`와 같은지 본다 |
@@ -98,7 +98,9 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 
 - 로봇 쪽 세 키는 ssh가 PC 환경 변수를 넘기지 않으므로 `robots.sh`가 로봇 `start.sh` 명령 앞에 붙인다(`LOC_TRUST`와 같은 방식). 값은 아무 로봇도 켜기 전에 PC에서 확인하고, 틀리면 2로 끝난다. 고른 값은 시작 줄에 찍힌다(`fleet.sh`도 params · 도킹 · 가짜 팔을 시작 줄에 찍는다).
 - 세 키는 **운반 로봇만** 받는다. 창 3의 스위치는 운반 주행용이고 청소 로봇은 줄 · 가장자리를 RPP로 따라가므로, 청소 로봇은 `CLEANER_NAV=1`일 때만 같이 받는다.
-- 키를 넘길 때 로봇의 `start.sh`에 그 이름이 없으면(스위치가 없는 묶음, 지금 main) 조용히 무시되므로 그 로봇은 출발하지 않는다. 시연 전에 창 3 브랜치가 들어간 묶음을 배포한다. 마찬가지로 `CLEAN_CORNER_R`은 창 1 코드가 들어간 트리에서만 `fleet.sh`가 받는다.
+- `robots.sh start`는 아무 로봇도 켜기 전에 두 가지를 먼저 본다. (1) 관제 params: `fleet.sh`와 같은 키로 사본을 임시로 만들어 보고, `fleet.sh`가 거절할 판이면 2로 끝난다. (2) 주행 스위치: 넘길 로봇마다 ssh 한 번씩(동시에) 로봇 `start.sh`의 주석 아닌 줄이 그 변수를 펼치는지(`$NAV_CTL` · `${NAV_CTL...}`) 보고, 한 대라도 없으면(스위치가 없는 묶음, 지금 main) 아무 로봇도 켜지 않는다. 시작할 때도 같은 확인을 한 번 더 한다.
+- 시연 전에 창 3 브랜치가 들어간 묶음을 배포한다. 마찬가지로 `CLEAN_CORNER_R`은 창 1 코드가 들어간 트리에서만 받는다(지금 main에서는 프로필 그대로면 `robots.sh start`도 `fleet.sh`도 거절).
+- `fleet.sh`는 모든 확인(진짜 `load_params` 포함)을 지난 뒤에만 기록 파일과 params 사본을 만든다. 거절된 판은 같은 `TAG`로 다시 띄울 수 있다. `TAG`는 설정 · 프로필을 읽은 뒤에 확인한다.
 - 이 트리에 없는 것: 사람 모형 새 동작(꺼짐), 회전 안전 3회차.
 
 도킹 사실(12-12):

@@ -39,6 +39,8 @@ def _v(s):
 
 
 def load_params(path=None):
+    if path and os.environ.get("FAKE_LOAD_FAIL"):
+        raise ValueError("FAKE_LOAD_FAIL")
     d = {}
     for line in Path(path or os.environ["FAKE_PARAMS_DEFAULT"]).read_text(encoding="utf-8").splitlines():
         m = re.match(r"^([a-z_0-9]+):\s*([^#\s]+)", line)
@@ -69,17 +71,19 @@ mkrepo real "$real_yaml" "$root/newkit"
 
 n=0 rc=0 A= P= O=
 # go 저장소 [VAR=값 ...]: fleet.sh를 돌린다. rc, A(ros2 인자, 안 불렸으면 빈 값), P(params 사본 경로), O(출력)
+# TAG는 GO_TAG(기본 t<번호>), GO_TAG=-면 TAG를 주지 않는다(프로필이 정하게)
 go() {
-  local r=$1; shift; n=$((n + 1))
+  local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
+  [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u FAKE_ARMS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
-    CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" TAG="t$n" "$@" \
+    CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
     bash "$root/$r/tools/real_pode/transport_cleaner/fleet.sh" 2>&1); rc=$?
   A=$(cat "$root/argv" 2>/dev/null)
-  P=$root/out_$r/fleet_params_t$n.yaml
-  T=$root/out_$r/fleet_t$n.jsonl
+  P=$root/out_$r/fleet_params_$tag.yaml
+  T=$root/out_$r/fleet_$tag.jsonl
 }
 fails=0
 check() { if [ "$2" = 0 ]; then echo "통과: $1"; else echo "실패: $1"; fails=$((fails + 1)); [ -n "${O:-}" ] && echo "$O" | sed 's/^/    /'; fi; }
@@ -193,6 +197,26 @@ check "없는 프로필 파일이면 2" "$([ $rc = 2 ] && [ -z "$A" ] && echo 0 
 # 6. 줄 확인: sed가 줄을 못 바꾸면(키 뒤 공백 둘) 거절한다
 go badspace CLEAN_MAX_LAPS=2
 check "바꿀 줄을 못 찾으면 줄 확인에서 거절" "$(refused badspace && grep -q '줄 확인 실패' <<< "$O" && echo 0 || echo 1)"
+
+# 8. 어떤 확인이 거절해도(load_params 확인 포함) 기록 · params 사본이 남지 않고, 같은 TAG로 다시 띄울 수 있다
+GO_TAG=again FAKE_LOAD_FAIL=1 go plain FAKE_LOAD_FAIL=1
+check "load_params 확인이 거절하면 기록 · params를 남기지 않는다(rc $rc)" "$(refused plain && echo 0 || echo 1)"
+GO_TAG=again go plain
+check "거절 뒤 같은 TAG로 다시 띄운다(rc $rc)" "$(started && [ -e "$T" ] && [ -e "$P" ] && echo 0 || echo 1)"
+# 9. 정수 키는 앞자리 0을 받지 않는다
+for kv in CLEAN_EDGE_EVERY=01 CLEAN_MAX_LAPS=01 CLEAN_MAX_LAPS=007; do
+  go plain "$kv"
+  check "거절: $kv(앞자리 0)" "$(refused plain && echo 0 || echo 1)"
+done
+# 10. TAG는 설정 · 프로필을 읽은 뒤 확인한다: 프로필의 틀린 TAG는 거절, 명령행 TAG가 프로필보다 앞선다
+printf 'TAG="a b"\n' > "$root/tag.prof"
+GO_TAG=- go plain PROFILE="$root/tag.prof"
+check "프로필의 틀린 TAG를 거절(rc $rc)" "$([ $rc = 2 ] && [ -z "$A" ] && echo 0 || echo 1)"
+printf 'TAG=fromprof\n' > "$root/tag2.prof"
+GO_TAG=- go plain PROFILE="$root/tag2.prof"
+check "프로필의 TAG를 쓴다(rc $rc)" "$(started && [ -e "$root/out_plain/fleet_fromprof.jsonl" ] && echo 0 || echo 1)"
+GO_TAG=fromenv go plain PROFILE="$root/tag2.prof"
+check "명령행 TAG가 프로필 TAG보다 앞선다(rc $rc)" "$(started && [ -e "$T" ] && echo 0 || echo 1)"
 
 # 7. 진짜 load_params(저장소 fleet_core, PyYAML): 기본과 가장자리 1이 확인을 지난다
 if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params import load_params; load_params()' 2>/dev/null; then

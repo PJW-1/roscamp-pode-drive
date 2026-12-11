@@ -5,10 +5,11 @@
 # 설정(conf.sh가 읽는다): HOSTS 또는 ROBOTS(로봇 셋), CLEANER(기본 pode2), CLEAN_MAX_LAPS(기본 1), OUT, NAV2FLEET_WS_SETUP
 #   시연 스위치(비면 지금 동작, 뜻은 fleet_params.sh): DOCK_FRONT, DOCK_MODE, ALLOW_DOCK_NODE, CLEAN_CORNER_R, FAKE_ARMS
 set -o pipefail
-TAG=${TAG:?TAG가 필요하다}
-[[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
 here=$(dirname "$(readlink -f "$0")")
 source "$here/conf.sh" || exit 2
+# TAG는 설정 · 프로필을 읽은 뒤에 확인한다(명령행 TAG가 앞선다)
+TAG=${TAG:?TAG가 필요하다}
+[[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
 source "$here/fleet_params.sh" || exit 2
 REPO=$(git -C "$here" rev-parse --show-toplevel)
 runs=${OUT:-$HOME/iponic_runs/transport_cleaner}
@@ -23,15 +24,13 @@ cleaner=${CLEANER:-pode2}
 [[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 셋($names)에 없다"
 src="$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml"
 params="$runs/fleet_params_$TAG.yaml"
-# 기본 파일에서 정한 키의 줄만 바꾼 사본을 먼저 임시로 만든다(거절이면 기록 파일을 남기지 않고 멈춘다)
+# 기본 파일에서 정한 키의 줄만 바꾼 사본을 임시로 만들고 모든 확인을 지난 뒤에만 기록 파일 · params를 만든다
+# (어느 확인이 거절해도 기록 · params가 남지 않아 같은 TAG로 다시 띄울 수 있다)
 tmp=$(mktemp "$runs/.fleet_params_$TAG.XXXXXX") || die "임시 파일을 못 만듦"
 make_params "$src" "$tmp" || { rm -f "$tmp"; die "params 거절 또는 만들기 실패(위 이유)"; }
 source "$REPO/tools/real_pode/pc_env.sh" || { rm -f "$tmp"; die "pc_env.sh"; }
-# 같은 TAG로 동시에 띄워도 앞 판의 기록 · 파라미터를 덮지 않게, 기록 파일을 먼저 이 실행만 만든다(set -C)
-( set -C; : > "$runs/fleet_$TAG.jsonl" ) 2>/dev/null || { rm -f "$tmp"; die "$runs/fleet_$TAG.jsonl이 이미 있다. TAG를 바꾼다"; }
-mv -f "$tmp" "$params" || die "params 옮기기 실패: $params"
 # 읽어서 확인: 팀 기본값과 다른 키는 바꾼 키뿐이고, 바꾼 키는 요청한 값이다
-python3 - "$params" $PARAM_KEYS <<'PY' || die "params 확인 실패: $params"
+python3 - "$tmp" $PARAM_KEYS <<'PY' || { rm -f "$tmp"; die "params 확인 실패(위 이유)"; }
 import sys
 from dataclasses import asdict
 from fleet_core.common.params import load_params
@@ -44,6 +43,9 @@ for k, v in want.items():
     exp = (v == "true") if isinstance(got, bool) else type(got)(v)
     assert got == exp, (k, got, v)
 PY
+# 같은 TAG로 동시에 띄워도 앞 판의 기록 · 파라미터를 덮지 않게, 기록 파일을 먼저 이 실행만 만든다(set -C)
+( set -C; : > "$runs/fleet_$TAG.jsonl" ) 2>/dev/null || { rm -f "$tmp"; die "$runs/fleet_$TAG.jsonl이 이미 있다. TAG를 바꾼다"; }
+mv -f "$tmp" "$params" || { rm -f "$tmp" "$runs/fleet_$TAG.jsonl"; die "params 옮기기 실패: $params"; }
 arms=()
 [ -n "$ARMS_ARG" ] && arms=(fake_arms:="$ARMS_ARG")
 say "== $TAG 관제 시작 (commit $(git -C "$REPO" rev-parse --short HEAD), 로봇 $names, 청소 $cleaner, params $params, domain $ROS_DOMAIN_ID, $PARAM_NOTE)"

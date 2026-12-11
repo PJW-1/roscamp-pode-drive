@@ -452,6 +452,7 @@ run stop > /dev/null 2>&1
 setup; LOC_TRUST=yes run stop > /dev/null 2>&1; rc=$?
 check "LOC_TRUST가 틀려도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
+repo_yaml=$(readlink -f "$here/../../..")/pc/fleet_core/fleet_core/data/fleet_params.yaml
 # 44~51. 주행 스위치(NAV_CTL · NAV_PLANNER · LOCAL_INFLATION): 운반 로봇 start.sh에만 붙고, 청소 로봇은 CLEANER_NAV=1일 때만
 nav() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/nav" 2>/dev/null || echo none)|"; done; echo "$out"; }
 setup; run start t44 > "$root/out" 2>&1; rc=$?
@@ -480,12 +481,12 @@ for bad in "NAV_CTL=dwb" "NAV_CTL=A3G" "NAV_PLANNER=astar" "LOCAL_INFLATION=100"
   check "잘못된 값($bad)은 ssh 없이 2로 끝난다(rc $rc)" \
     "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && echo 0 || echo 1)"
 done
-# 로봇의 start.sh가 그 스위치를 모르면(스위치 없는 묶음) 그 로봇은 출발하지 않고 남은 로봇도 켜지 않는다
+# 로봇의 start.sh가 그 스위치를 모르면(스위치 없는 묶음) 사전 확인에서 멈춰 어느 로봇도 켜지 않는다(먼저 켜는 청소 로봇도)
 setup; sed -i 's/NAV_CTL/NAV_X/g' "$k1/start.sh"
 NAV_CTL=a3g run start t49 > "$root/out" 2>&1; rc=$?
-check "start.sh가 NAV_CTL을 모르면 그 로봇을 켜지 않는다(rc $rc)" \
-  "$([ $rc != 0 ] && [ -e "$k2/logs/started" ] && [ ! -e "$k1/logs/started" ] && [ ! -e "$k1/logs/bag_waiting" ] \
-     && grep -q 'start.sh는 NAV_CTL를 모른다' "$root/out" && echo 0 || echo 1)"
+check "start.sh가 NAV_CTL을 모르면 아무 로봇도 켜지 않는다(rc $rc)" \
+  "$([ $rc != 0 ] && none_started && ! ls "$root"/robot-*/nav2fleet_real/logs/bag_waiting > /dev/null 2>&1 \
+     && grep -q '\[pode1\] 이 로봇의 start.sh는 NAV_CTL를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 # PROFILE: 설정 파일 다음에 읽고(프로필이 앞섬), 명령행 환경 값이 둘보다 앞선다. 빈 값도 명령행 값이다
 printf 'NAV_CTL=rpp\nNAV_PLANNER=smac2d\n' > "$root/p.conf"
@@ -501,9 +502,55 @@ check "명령행 값(빈 값 포함)이 프로필 · 설정 파일보다 앞선�
 run stop > /dev/null 2>&1
 setup; PROFILE="$root/no_such.conf" prun bash "$target" start t50c > "$root/out" 2>&1; rc=$?
 check "없는 프로필 파일이면 2로 끝난다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q '프로필 파일이 없다' "$root/out" && echo 0 || echo 1)"
-setup; PROFILE="$here/demo_1214.conf" run start t50d > "$root/out" 2>&1; rc=$?
-check "demo_1214.conf: 운반 로봇만 NAV_CTL=a3g(rc $rc, $(nav))" \
+# 원호 키가 없는 트리(지금 main)에서는 프로필 그대로면 관제 params 확인이 거절하므로 아무 로봇도 켜지 않는다
+if ! grep -q '^clean_edge_corner_radius_m:' "$repo_yaml"; then
+  setup; rm -f "$root"/ssh_log.*; PROFILE="$here/demo_1214.conf" FAKE_LOG="$root/ssh_log" run start t50e > "$root/out" 2>&1; rc=$?
+  check "원호 코드 없는 트리에서 demo_1214.conf는 로봇을 켜기 전에 거절(rc $rc)" \
+    "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && grep -q '모서리 원호 코드가 없다' "$root/out" && echo 0 || echo 1)"
+fi
+setup; CLEAN_EDGE_EVERY= CLEAN_CORNER_R= PROFILE="$here/demo_1214.conf" run start t50d > "$root/out" 2>&1; rc=$?
+check "demo_1214.conf(원호 끔): 운반 로봇만 NAV_CTL=a3g(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|unset unset unset|a3g unset unset|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 52. 프로필 파일이 없어도 stop · status는 세 대에 닿는다(비상 정지). start만 거절한다
+setup; PROFILE=/nonexistent/p.conf run stop > "$root/out" 2>&1; rc=$?
+check "없는 프로필에도 stop이 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+printf 'NAV_CTL=a3g\nthis is not shell (\n' > "$root/bad.prof"
+setup; PROFILE="$root/bad.prof" run stop > "$root/out" 2>&1; rc=$?
+check "틀린 프로필에도 stop이 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+PROFILE=/nonexistent/p.conf run status > "$root/out" 2>&1; rc=$?
+check "없는 프로필에도 status를 본다(rc $rc)" "$([ $rc = 0 ] && [ "$(grep -c 'launch 없음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+setup; PROFILE="$root/bad.prof" run start t52 > "$root/out" 2>&1; rc=$?
+check "틀린 프로필이면 start는 2(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
+
+# 53. 주행 스위치 사전 확인: 한 대라도 start.sh에 그 스위치가 없으면 아무 로봇도 켜지 않는다(청소 로봇이 먼저 켜지지 않음)
+for pv in "" 1; do
+  setup; sed -i 's/NAV_CTL/NAV_X/g' "$root/robot-c/nav2fleet_real/start.sh"
+  PARALLEL=$pv NAV_CTL=a3g run start t53 > "$root/out" 2>&1; rc=$?
+  check "셋째 로봇 start.sh에 NAV_CTL이 없으면 아무 로봇도 안 켬(PARALLEL='$pv', rc $rc)" \
+    "$([ $rc != 0 ] && none_started && ! ls "$root"/robot-*/nav2fleet_real/logs/bag_waiting > /dev/null 2>&1 \
+       && grep -q 'start.sh는 NAV_CTL를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+  run stop > /dev/null 2>&1
+done
+# 54. 주석에만 이름이 있으면(변수로 쓰지 않으면) 스위치가 없는 것으로 본다
+setup; sed -i 's/NAV_CTL/NAV_X/g' "$k1/start.sh"; echo '# NAV_CTL=a3g 이면 a3g controller' >> "$k1/start.sh"
+NAV_CTL=a3g run start t54 > "$root/out" 2>&1; rc=$?
+check "주석에만 NAV_CTL이 있으면 거절하고 아무 로봇도 안 켬(rc $rc)" "$([ $rc != 0 ] && none_started && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+# 55. 관제 params 사전 확인: fleet.sh가 거절할 키면 ssh 없이 아무 로봇도 켜지 않는다
+for bad in "FAKE_ARMS=arm_left" "DOCK_FRONT=true" "CLEAN_EDGE_EVERY=01" "CLEAN_CORNER_R=0.2"; do
+  setup; rm -f "$root"/ssh_log.*
+  env "$bad" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
+    bash "$target" start t55 > "$root/out" 2>&1; rc=$?
+  check "관제 params가 거절할 값($bad)이면 ssh 없이 2(rc $rc)" \
+    "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && echo 0 || echo 1)"
+done
+# 56. 명령행 값은 설정 · 프로필에 적힌 어떤 키보다 앞선다(PARALLEL · IDLE_TIMEOUT 등)
+printf 'PARALLEL=1\n' > "$root/par.prof"
+setup; PARALLEL=0 PROFILE="$root/par.prof" run start t56 > "$root/out" 2>&1; rc=$?
+check "명령행 PARALLEL=0이 프로필 PARALLEL=1보다 앞선다(한 대씩, rc $rc)" \
+  "$([ $rc = 0 ] && grep -q '^idle pode2' "$root/order" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
 # 51. 앞뒤 비교: 새 키를 주지 않으면 로봇에 보내는 원격 명령이 BASE_REV의 robots.sh와 같다(시각 T0만 지움)

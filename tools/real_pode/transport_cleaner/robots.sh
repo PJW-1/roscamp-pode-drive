@@ -14,7 +14,13 @@
 set -uo pipefail
 T0=$(date +%s%N)   # 부른 때(PC 시계, ns). start · stop의 순서는 이것으로 정한다
 [[ $T0 =~ ^[0-9]{18,19}$ ]] || { echo "date가 숫자(ns)를 내지 않음: '$T0'"; exit 2; }
-source "$(dirname "$(readlink -f "$0")")/conf.sh" || exit 2
+here=$(dirname "$(readlink -f "$0")")
+# 설정 · 프로필을 다 읽지 못하면 start만 멈춘다. stop · status(비상 정지)는 읽은 데까지로 계속한다
+if ! source "$here/conf.sh"; then
+  [ "${1:-}" = start ] && exit 2
+  echo "경고: 설정을 다 읽지 못했지만 ${1:-} 는 계속한다"
+fi
+source "$here/fleet_params.sh" || exit 2
 declare -A HOST POSE SEEN
 NAMES=()
 [ -n "${HOSTS:-}" ] || { echo "HOSTS가 필요하다: pode1=pinky@<주소> pode2=... pode3=..."; exit 2; }
@@ -69,11 +75,29 @@ nav_env() {
   return 0
 }
 
+# 원격 확인 조각: NVK의 이름마다 로봇 start.sh의 주석 아닌 줄이 그 변수를 펼치는지($NAME · ${NAME...}) 본다.
+# 쓰지 않으면 넘긴 값이 조용히 무시되므로(스위치가 없는 묶음) 그 자리에서 1로 끝낸다
+nav_chk() {
+  local v q out=
+  for v in $NVK; do
+    q='\$\{?'"$v"'([^A-Za-z0-9_]|$)'
+    out+="; grep -v '^[[:space:]]*#' start.sh | grep -qE '$q' || { echo '이 로봇의 start.sh는 $v를 쓰지 않는다(스위치가 없는 묶음): 출발하지 않음'; exit 1; }"
+  done
+  printf %s "$out"
+}
+
+# 사전 확인(아무것도 켜지 않음): 이 로봇에 넘길 스위치가 있으면 start.sh가 쓰는지 본다
+nav_pre_one() {
+  nav_env "$1"
+  [ -n "$NVK" ] || return 0
+  "${SSH[@]}" "${HOST[$1]}" "cd ~/nav2fleet_real || exit 1$(nav_chk)"
+}
+
 start_one() {
   local ns=$1 chk=
   nav_env "$ns"
-  # 스위치를 넘길 때만: 로봇의 start.sh가 그 이름을 모르면(스위치가 없는 묶음) 조용히 무시되므로 출발하지 않는다
-  [ -n "$NVK" ] && chk="; for v in$NVK; do grep -qw \$v start.sh || { echo \"이 로봇의 start.sh는 \$v를 모른다(스위치가 없는 묶음): 출발하지 않음\"; exit 1; }; done"
+  # 스위치를 넘길 때만 사전 확인을 한 번 더 한다(사전 확인과 시작 사이에 묶음이 바뀌어도)
+  [ -n "$NVK" ] && chk=$(nav_chk)
   "${SSH[@]}" "${HOST[$ns]}" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
     stopped() { local s r=1; [ -e logs/estop.log ] || [ -L logs/estop.log ] || return 1
       [ -f logs/estop.log ] || return 0; exec 7< logs/estop.log || return 0
@@ -195,8 +219,15 @@ case ${1:-} in
       || { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> e.g. 100,0.0875 (or unset)"; exit 2; }
     case ${CLEANER_NAV-} in ''|0|1) ;; *) echo "bad CLEANER_NAV: use 1 (or unset/0)"; exit 2 ;; esac
     place
+    # 관제 params 사전 확인: fleet.sh가 같은 키로 거절할 판이면 로봇을 켜지 않는다(임시 파일에 만들어 보고 지운다)
+    ptmp=$(mktemp) || exit 2
+    make_params "$(readlink -f "$here/../../..")/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$ptmp"; prc=$?
+    rm -f "$ptmp"
+    [ $prc = 0 ] || { echo "관제 params 확인이 거절함(fleet.sh도 같은 이유로 멈춘다): 아무 로봇도 켜지 않음"; exit 2; }
+    echo "관제 params 확인: $PARAM_NOTE"
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')"
+    each nav_pre_one || { echo "주행 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then
       each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; }
     else
