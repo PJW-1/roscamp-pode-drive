@@ -91,7 +91,8 @@
 - **23:10 세 번째 시도: 판정 불가(메모리 가드가 판을 끊음).** 판 트리 `e9fe9ae0`(동기화 `4f99bf9c` + 대역 고침 `1284ed4e`), 폴더 `~/gz_runs/s1211g4c`, 결과 `g4/attempt3_2310/`. 빌드 24개와 1단계 시험(193 · 37 · 38 · 722 · 200)은 모두 통과했다(fleet_gz_sim은 대역 시험이 늘어 699 → 722). 운반 왕복 run1(23:16:58 시작, RTF 0.997)이 23:23:14에 판 도구의 메모리 가드로 끊겼다: `watch: low memory during a run (Windows 4244 MB, WSL 8504 MB): stopping this run`(`memstop_1211_232314`). 그래서 launch rc 143, `summary.json` · `safety.json`이 없어 5 · 6번이 거짓, 도크 판정은 events.csv가 없어 판정 불가다. 판정 기준과 가드 문턱은 바꾸지 않았다.
   - 끊기기 전까지 본 것(판정에 쓰지 않음, `run1/dock_lines.txt`): WORK · OUTBOUND 도킹 넷이 모두 `DOCK_FRONT`(W_F → W, O_F → O) 뒤 `DOCKED`(오차 5 ~ 9 cm). 주차 칸 Dock 하나가 대역의 새 동작으로 성공했다: `PARK_DOCK robot=pode3 dock=P-1 ok=1 ex_cm=1.9 ey_cm=0.5 min_shelf_m=0.015 min_wall_m=0.023`. 즉 몸(반지름 0.085 m 원)이 돌고 후진하는 동안 진열대와 가장 가까울 때 1.5 cm, 벽과 2.3 cm였다. `is not a station` 거절과 격리는 없었다.
   - 메모리: 판 전 Windows 여유 11866 MB에서 판 6분 만에 4244 MB로 떨어졌다. 창 3도 오늘 19:54 · 20:31 · 23:09에 같은 가드 멈춤(판 시작 5 ~ 6분 뒤, Windows 4.2 ~ 4.4 GB)을 겪었다. 판이 없을 때 Windows 여유는 10 GB쯤이고 vmmemWSL이 7 ~ 9 GB를 쥐고 있다(WSL 안 사용 1.9 GB, 페이지 캐시 4.6 GB).
-  - 다음: 메모리 가드 멈춤은 G4에서 처음이므로 같은 판을 한 번 더 돈다(창 1 FollowWall 7번 뒤, 7.5번 앞, 새 폴더). 다시 같은 가드로 끊기면 멈추고 보고한다.
+  - 고쳐 적음(23:3x, 창 3이 짚고 창 2가 guard.log로 확인): 앞의 두 시도도 판이 끝날 때 같은 감시자에 끊겼다. 첫 시도 `~/gz_runs/s1211g4/guard/memstop_1211_195436`(19:54:36, Windows 4293 MB), 두 번째 시도 `~/gz_runs/s1211g4b/guard/memstop_1211_203145`(20:31:45, Windows 4402 MB). 두 번째 시도의 launch rc 143과 `summary.json` · `safety.json` 없음은 이 멈춤 때문이다. 두 번째 시도의 "G4 못 지킴" 근거(주차 Dock 거절 · 격리 셋)는 멈춤 전에 일어난 일이라 그대로다.
+  - 다음(처음 적은 판단, 위 고쳐 적음으로 메모리 가드 멈춤은 G4에서 세 번째다): 메모리 가드 멈춤은 G4에서 처음이므로 같은 판을 한 번 더 돈다(창 1 FollowWall 7번 뒤, 7.5번 앞, 새 폴더). 다시 같은 가드로 끊기면 멈추고 보고한다.
 
 ## 1. 병합과 판 뒤에 더한 고침
 
