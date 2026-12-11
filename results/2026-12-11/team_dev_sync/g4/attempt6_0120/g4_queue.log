@@ -1,0 +1,12 @@
+2026-12-12 01:27:22 g4 queue start src=/home/pjw/gg_build/s1211/g4/src head=e9fe9ae0a1e2910e2fba0c8f57402691b0e28f42 build=/home/pjw/gg_build/s1211/g4/src/install runs=/home/pjw/gz_runs/s1211g4f lock=/home/pjw/ros2camp/.heavy_run.lock
+2026-12-12 01:33:04 g4 run 1 runner rc=0
+2026-12-12 01:33:05 g4 run 1 dock rc=0
+2026-12-12 01:33:05 g4 run 1 judged: {"reasons": ["time:duration_s>235.8"], "undetermined": null, "duration_s": 320.20000000000005}
+2026-12-12 01:37:51 g4 run 2 runner rc=0
+2026-12-12 01:37:51 g4 run 2 dock rc=0
+2026-12-12 01:37:51 g4 run 2 judged: {"reasons": ["time:duration_s>235.8"], "undetermined": null, "duration_s": 254.3}
+2026-12-12 01:37:51 g4: same failure 'time:duration_s>235.8' twice: stop
+{"scene": "g4", "valid_runs": 2, "values": {"time_s": [320.20000000000005, 254.3]}, "original": null, "result": "undetermined"}
+2026-12-12 01:37:51 g4 regress rc=3 (기록만)
+{"verdict": "FAIL"}
+2026-12-12 01:37:51 g4 queue end: scene status=4 final=4 (0 지킴, 4 못 지킴, 3 판정 불가) -> /home/pjw/gz_runs/s1211g4f/g4_verdict.json
