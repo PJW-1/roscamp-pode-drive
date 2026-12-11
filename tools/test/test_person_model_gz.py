@@ -609,3 +609,62 @@ def test_a_dead_helper_is_started_again():
         assert ok is False and client.pid != first and client.alive()
     finally:
         client.close()
+
+
+# ---- 칸 사이 양보(yield_point) ----
+def _yield_point_src():
+    text = (TOOL / "run_person_gz.sh").read_text(encoding="utf-8")
+    start = text.index("yield_point() {")
+    return text[start:text.index("\n}\n", start) + 3]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="flock은 리눅스(WSL)에서")
+def test_yield_point_releases_both_locks_and_takes_them_again(tmp_path):
+    """YIELD 파일이 있으면 fd 8 · 9 잠금을 놓고, 파일을 지우면 다시 잡는다. 없으면 아무것도 안 한다."""
+    a, b, y, log = tmp_path / "a.lock", tmp_path / "b.lock", tmp_path / "YIELD", tmp_path / "say.log"
+    script = (
+        f'say() {{ echo "$*" >> "{log}"; }}\n' + _yield_point_src() +
+        f'exec 8>>"{a}" 9>>"{b}"; flock 8; flock 9\n'
+        f'YIELD_FILE="{y}" YIELD_POLL_S=0.1 yield_point; echo first-done >> "{log}"\n'
+        f'touch "{y}"; YIELD_FILE="{y}" YIELD_POLL_S=0.1 yield_point; echo second-done >> "{log}"\n'
+        f'sleep 30\n')
+    proc = subprocess.Popen(["bash", "-c", script])
+    try:
+        def free(path):
+            return subprocess.run(["flock", "-n", str(path), "true"]).returncode == 0
+        import time
+        for _ in range(100):
+            if log.exists() and "YIELD: locks released" in log.read_text():
+                break
+            time.sleep(0.05)
+        text = log.read_text()
+        assert text.startswith("first-done\n")  # 파일이 없으면 놓지 않는다
+        assert free(a) and free(b)  # 둘 다 놓았다
+        y.unlink()
+        for _ in range(100):
+            if "second-done" in log.read_text():
+                break
+            time.sleep(0.05)
+        assert "YIELD over: locks taken again" in log.read_text()
+        assert not free(a) and not free(b)  # 다시 잡았다
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def test_go_sh_hands_the_yield_file_to_the_full_run_only_after_the_smoke_check():
+    go = (TOOL / "go.sh").read_text(encoding="utf-8")
+    assert go.index("export YIELD_FILE=$CTL/YIELD") > go.index("확인 판 통과")
+    run = (TOOL / "run_person_gz.sh").read_text(encoding="utf-8")
+    loop = run.index('for line in "${CELLS[@]}"; do\n  read -r cell trials scene leg ctl args')
+    assert run.index("  yield_point\n", loop) < run.index('run_cell "$cell"', loop)
+
+
+def test_wsl_renders_with_d3d12_and_linux_nvidia_keeps_prime_offload():
+    """집 PC(WSL, /dev/dxg)는 GALLIUM_DRIVER=d3d12, 학원 PC(리눅스 NVIDIA)는 그대로 PRIME offload."""
+    run = (TOOL / "run_person_gz.sh").read_text(encoding="utf-8")
+    block = run[run.index("if [ -e /dev/dxg ]; then"):]
+    block = block[:block.index("\nfi\n")]
+    wsl, linux = block.split("\nelse")
+    assert "export GALLIUM_DRIVER=d3d12" in wsl and "unset __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME" in wsl
+    assert "export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia" in linux

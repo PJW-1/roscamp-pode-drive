@@ -4,6 +4,7 @@
 # -> CTL/GO 기다림(판 전 Codex 검토 확인) -> 4 Gazebo 판(run_person_gz.sh) -> 두 잠금을 놓는다.
 # 1~3이 실패하거나 CTL/NO_GO가 생기면 4를 돌지 않는다. GO 뒤에도 지킬 경로가 빌드한 커밋과 같아야 4를 돈다.
 #   go.sh CTL_DIR      (CTL_DIR: 사슬 기록 go.log · 빌드 · 시험 기록과 GO 파일 자리, 저장소 밖)
+# 4의 칸 사이에 CTL/YIELD가 있으면 두 잠금을 놓고, 그 파일을 지우면 다시 잡아 이어 돈다(run_person_gz.sh yield_point).
 # 환경 변수: BUILD(기본 ~/gg_build/person-model-gz), HEADLESS_DOMAIN(기본 143), GZ_DOMAIN(기본 97, 시뮬은 43~101만 받음)
 # 끝 코드: 4의 끝 코드(run_person_gz.sh), 그 전에 멈추면 2 · 8 · 9 · 10(확인 판 실패)
 set -u
@@ -89,7 +90,8 @@ case $rc in 0|1) ;; *) bad="rc $rc ${bad}" ;; esac
 [ -z "$bad" ] || finish "확인 판 실패(rc $rc): $bad, $SMOKE" 10
 say "확인 판 통과(rc $rc, G0 0)"
 
-say "4 Gazebo 판(도메인 $GD)"
+say "4 Gazebo 판(도메인 $GD), 칸 사이 양보 파일 $CTL/YIELD"
+export YIELD_FILE=$CTL/YIELD
 bash "$HERE/run_person_gz.sh" --domain "$GD" --out "$OUT"
 rc=$?
 say "Gazebo 판 끝 rc $rc"

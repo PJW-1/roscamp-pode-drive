@@ -66,11 +66,17 @@ export ROS_DOMAIN_ID=$DOMAIN ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEME
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE FASTDDS_DEFAULT_PROFILES_FILE \
   FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS ROS_STATIC_PEERS
 unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER MESA_LOADER_DRIVER_OVERRIDE
-export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
+if [ -e /dev/dxg ]; then  # WSL(집 PC): GPU를 d3d12로 쓴다(12-08 gz1.sh · rotate_safe simenv.sh와 같음)
+  export GALLIUM_DRIVER=d3d12
+  unset __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME
+else  # 리눅스 NVIDIA(학원 PC)
+  export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
+fi
 export PERSON_GZ_RUN=$$ GZ_PARTITION=person_gz_$$
 mkdir -p "$OUT"
 LOG=$OUT/run.log
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+say "render: GALLIUM_DRIVER=${GALLIUM_DRIVER:-} GLX_VENDOR=${__GLX_VENDOR_LIBRARY_NAME:-}"
 
 # ---- 준비 검사 ----
 command -v ros2 > /dev/null || { echo "ros2 not found: source ROS and the workspace install" >&2; exit 2; }
@@ -134,10 +140,23 @@ run_cell() {  # 칸 판수 인자... ; 반환 = person_run 종료 코드(2 = 준
   return $rc
 }
 
+# 칸 사이 양보(집 PC 잠금 순서, 사용자 12-11 19시): YIELD_FILE이 있으면 부른 쪽(go.sh)이 잡은 잠금(fd 8 · 9)을
+# 놓고, 그 파일이 없어질 때까지 기다린 뒤 다시 잡는다. 돌고 있는 칸은 끊지 않고 칸이 끝난 사이에만 놓는다.
+yield_point() {
+  [ -n "${YIELD_FILE:-}" ] && [ -e "$YIELD_FILE" ] || return 0
+  flock -u 9; flock -u 8
+  say "YIELD: locks released ($YIELD_FILE)"
+  while [ -e "$YIELD_FILE" ]; do sleep "${YIELD_POLL_S:-10}"; done
+  say "YIELD over: waiting for the locks"
+  flock 8 && flock 9 || { say "flock failed after yield"; exit 2; }
+  say "YIELD over: locks taken again"
+}
+
 for line in "${CELLS[@]}"; do
   read -r cell trials scene leg ctl args <<< "$line"
   [ -e "$OUT/$cell/DONE" ] && { say "$cell already done, skip"; continue; }
   [ -e "$OUT/$cell/EARLY_STOP" ] && { say "$cell stopped early before, skip"; continue; }
+  yield_point
   tries=0
   while :; do
     [ -d "$OUT/$cell" ] && [ -n "$(ls -A "$OUT/$cell" 2>/dev/null)" ] && \
