@@ -60,10 +60,10 @@ WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴�
 
 1. **주차 P-1에서 몸과 칸막이 사이가 좁다(시뮬 도킹 대역 기준).**
    - 개인 Gazebo 도킹 대역(앞 자리 E-n에서 돌고 곧게 후진)의 주차 궤적을 대역 코드 그대로 모형으로 밟았다. 발자국 사각형(0.116 × 0.112, 회전 중심이 가운데보다 1.8 cm 앞)으로 재면, P-1에서 칸막이 위 끝까지 1.0 ~ 2.8 cm, 벽까지 1.7 ~ 2.2 cm였다. P-2는 진열대 4.5 ~ 5.5 cm, 벽 2.8 ~ 3.2 cm다. 겹침은 없었다.
-   - P-1이 좁은 까닭: E-1까지 Nav2 goal 허용치가 0.05 m라 로봇이 칸 축에서 동쪽으로 4 ~ 6 cm 벗어나 선 채 돌고 후진한다. 칸 축에 정확히 서면 P-1도 6.4 cm다.
+   - P-1이 좁은 까닭: E-1까지 Nav2 goal 허용치가 0.05 m라 로봇이 칸 축에서 동쪽으로 4 ~ 6 cm 벗어나 선 채 돌고 후진한다. 모형에서 E-1에 정확히 남쪽을 보고 선 이상 출발이면 P-1도 6.4 cm다(자리와 방향을 함께 맞춘 경우이고, 실제 움직임은 확인하지 않았다).
    - 실물은 다를 수 있다. 팀 마커 주차 코드(`pode/podeamr/podeamr/aruco_parking_integrated.py`)는 180° 돌기 전에 옆으로 비켜 축을 맞춘다(903 ~ 904행). 다만 그 노드는 아직 Dock 액션으로 이어져 있지 않다. 실물 설정(`fleet_params_real.yaml`)은 `dock_front: false`라 주차가 Nav2 goal 후진이므로 이 궤적과는 다르다.
    - 제안: 실물 마커 주차를 붙일 때 P-1에서 E-1 허용치(또는 옆 비킴)를 먼저 확인하면 좋겠다.
-2. **W 앞 자리 W_F와 진열대 동쪽 끝 사이가 0.263 m다.** planner가 요구하는 0.27 m보다 좁아서, 남쪽 통로가 막혀 있을 때 W_F에 선 로봇이 칸 쪽에서 Q2로 가는 길을 2 ~ 3 s씩 닫는다. 자세한 수치와 제안(W_F를 0.27 m 넘게 떨어지게 옮기기 등)은 위 "4. 팀에 알릴 글 초안"(`wf_block/README.md` 4절)과 같다.
+2. **W 앞 자리 W_F와 진열대 동쪽 끝 사이가 0.263 m다.** planner가 요구하는 0.27 m보다 좁아서, 남쪽 통로가 막혀 있을 때 W_F에 선 로봇이 칸 쪽에서 Q2로 가는 길을 닫는다. 헤드리스 시뮬(도킹 2 s)에서는 한 번에 2 ~ 3 s였고, 실물 Nav2에서는 확인하지 않았다. 실물 도킹이 더 오래 걸리면 닫히는 시간도 길어질 수 있다. 자세한 수치와 제안(W_F를 0.27 m 넘게 떨어지게 옮기기 등)은 위 "4. 팀에 알릴 글 초안"(`wf_block/README.md` 4절)과 같다.
 3. **실물에서 도킹을 받을 곳이 아직 없다.**
    - 로봇 pode_fsm의 Dock은 이동을 멈추고 늘 `DOCK_UNAVAILABLE`로 실패한다(`pode/pode_fsm/pode_fsm/core.py` `dock`). `pode/pode_dock`은 빈 패키지라 `pc.launch.py dock_node_robots:=...`는 `dock.launch.py not found`로 멈춘다. 팀 `feat/pode-dock-server`도 아직 goal을 거절한다(S4 전).
    - 그래서 실물은 로봇 `DOCK_STUB=1` + PC `dock_wait_robots`(`real_dock_wait_node`) + `dock_front: false`로만 끝까지 돈다. 이때 W · O 도킹은 도크 지점 0.15 m 안 도착을 시간 대기 뒤 성공으로 치고, 주차는 Dock 없이 Nav2 goal로 들어간다.
