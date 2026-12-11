@@ -5,7 +5,6 @@ import uuid
 
 import pytest
 import yaml
-from fleet_interfaces.srv import Reinstate
 
 from service_bridge.core import intake
 from service_bridge.core.admin_commands import (
@@ -376,7 +375,9 @@ def test_resume_fill_same_key_other_mark_missing_is_409(conn, seeded, admin, hel
 
 
 def test_baskets_match_the_reinstate_srv():
-    assert (Reinstate.Request.BASKET_EMPTY, Reinstate.Request.BASKET_NONE) == BASKETS
+    # CI pytest 작업은 ROS 없이 돈다: 메시지 패키지가 없으면 이 시험만 건너뛴다(ros 작업에서 돎)
+    srv = pytest.importorskip("fleet_interfaces.srv")
+    assert (srv.Reinstate.Request.BASKET_EMPTY, srv.Reinstate.Request.BASKET_NONE) == BASKETS
 
 
 @pytest.mark.parametrize("command, action", [("force_ship", "FORCE_SHIP"),
