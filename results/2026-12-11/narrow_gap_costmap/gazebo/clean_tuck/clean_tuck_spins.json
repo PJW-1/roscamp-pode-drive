@@ -1,0 +1,1203 @@
+[
+ {
+  "run": "cleaner_yield_gz_s1/fleet8_baseline_1",
+  "path": "/home/pjw/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_1",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9609,
+   "pode2": 9609,
+   "pode3": 9609
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 86,
+    "sent_t": 215.4,
+    "end_t": 218.0,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     218.0,
+     220.1
+    ],
+    "target": [
+     1.1815350948964136,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0488,
+     "t": 217.98,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.0463,
+      -0.0499
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2133,
+      0.2613,
+      -3.0233
+     ],
+     "nearest_m": 0.0488
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 86,
+    "robot": "pode3",
+    "sent_t": 215.4,
+    "phase": "결과 전",
+    "start": 217.12,
+    "end": 217.94,
+    "len_s": 0.83,
+    "w_mean": 0.712,
+    "gap_m": 0.0491,
+    "t": 217.94,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.0451,
+     -0.0504
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.2133,
+     0.2613,
+     -3.0352
+    ],
+    "nearest_m": 0.0491
+   }
+  ]
+ },
+ {
+  "run": "cleaner_yield_gz_s1/fleet8_baseline_2",
+  "path": "/home/pjw/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_2",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9680,
+   "pode2": 9680,
+   "pode3": 9680
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 88,
+    "sent_t": 222.1,
+    "end_t": 225.3,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     225.3,
+     225.3
+    ],
+    "target": [
+     1.0367618012553201,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0215,
+     "t": 224.57,
+     "place": "남쪽 서쪽 진열대 남동 모서리",
+     "body_point_local": [
+      0.029,
+      -0.056
+     ],
+     "body_part": "앞 오른쪽",
+     "pose": [
+      1.0721,
+      0.3036,
+      -2.9294
+     ],
+     "nearest_m": 0.0215
+    }
+   }
+  ],
+  "spins": []
+ },
+ {
+  "run": "cleaner_yield_gz_s1/fleet8_baseline_3",
+  "path": "/home/pjw/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_3",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9652,
+   "pode2": 9652,
+   "pode3": 9652
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 91,
+    "sent_t": 215.9,
+    "end_t": 218.5,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     218.5,
+     220.5
+    ],
+    "target": [
+     1.1858849748348124,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.046,
+     "t": 218.48,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.0545,
+      -0.0473
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2094,
+      0.264,
+      -2.9974
+     ],
+     "nearest_m": 0.046
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 91,
+    "robot": "pode3",
+    "sent_t": 215.9,
+    "phase": "결과 전",
+    "start": 217.58,
+    "end": 218.38,
+    "len_s": 0.79,
+    "w_mean": 0.696,
+    "gap_m": 0.047,
+    "t": 218.38,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.0516,
+     -0.0482
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.2094,
+     0.264,
+     -3.0251
+    ],
+    "nearest_m": 0.047
+   }
+  ]
+ },
+ {
+  "run": "fleet8_baseline_4",
+  "path": "/home/pjw/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_4",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9630,
+   "pode2": 9630,
+   "pode3": 9630
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 85,
+    "sent_t": 218.2,
+    "end_t": 219.9,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     219.9,
+     221.904
+    ],
+    "target": [
+     1.1086862384894232,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0693,
+     "t": 219.89,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.076,
+      -0.037
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.1378,
+      0.2761,
+      -3.0086
+     ],
+     "nearest_m": 0.0693
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 85,
+    "robot": "pode3",
+    "sent_t": 218.2,
+    "phase": "결과 전",
+    "start": 219.2,
+    "end": 219.78,
+    "len_s": 0.58,
+    "w_mean": 0.612,
+    "gap_m": 0.0694,
+    "t": 219.78,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.076,
+     -0.037
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.1378,
+     0.2761,
+     -3.0348
+    ],
+    "nearest_m": 0.0694
+   }
+  ]
+ },
+ {
+  "run": "fleet8_baseline_5",
+  "path": "/home/pjw/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_5",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9389,
+   "pode2": 9389,
+   "pode3": 9389
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 87,
+    "sent_t": 213.9,
+    "end_t": 216.9,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     216.9,
+     217.9
+    ],
+    "target": [
+     1.1824547932030745,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0423,
+     "t": 216.9,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.0552,
+      -0.047
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2093,
+      0.2678,
+      -2.9973
+     ],
+     "nearest_m": 0.0423
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 87,
+    "robot": "pode3",
+    "sent_t": 213.9,
+    "phase": "결과 전",
+    "start": 215.96,
+    "end": 216.83,
+    "len_s": 0.86,
+    "w_mean": 0.717,
+    "gap_m": 0.043,
+    "t": 216.83,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.0534,
+     -0.0476
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.2093,
+     0.2678,
+     -3.0155
+    ],
+    "nearest_m": 0.043
+   }
+  ]
+ },
+ {
+  "run": "cleaner_yield_gz/fleet8_baseline_1",
+  "path": "/home/pjw/gz_runs/cleaner_yield_gz/fleet8_baseline_1",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9719,
+   "pode2": 9719,
+   "pode3": 9719
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 88,
+    "sent_t": 221.4,
+    "end_t": 225.116,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     225.116,
+     240.404
+    ],
+    "target": [
+     1.1448226147734355,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0575,
+     "t": 225.11,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.071,
+      -0.042
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.1691,
+      0.2637,
+      -3.0024
+     ],
+     "nearest_m": 0.0575
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 88,
+    "robot": "pode3",
+    "sent_t": 221.4,
+    "phase": "결과 전",
+    "start": 224.21,
+    "end": 225.07,
+    "len_s": 0.86,
+    "w_mean": 0.737,
+    "gap_m": 0.0579,
+    "t": 225.07,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.071,
+     -0.042
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.1691,
+     0.2637,
+     -3.0142
+    ],
+    "nearest_m": 0.0579
+   }
+  ]
+ },
+ {
+  "run": "cleaner_yield_gz/fleet8_baseline_2",
+  "path": "/home/pjw/gz_runs/cleaner_yield_gz/fleet8_baseline_2",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9782,
+   "pode2": 9782,
+   "pode3": 9782
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 93,
+    "sent_t": 222.0,
+    "end_t": 225.8,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     225.8,
+     241.308
+    ],
+    "target": [
+     1.1572161518498039,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0526,
+     "t": 225.79,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.071,
+      -0.042
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.1807,
+      0.2634,
+      -3.0026
+     ],
+     "nearest_m": 0.0526
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 93,
+    "robot": "pode3",
+    "sent_t": 222.0,
+    "phase": "결과 전",
+    "start": 224.75,
+    "end": 225.72,
+    "len_s": 0.97,
+    "w_mean": 0.742,
+    "gap_m": 0.0535,
+    "t": 225.72,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.071,
+     -0.042
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.1807,
+     0.2634,
+     -3.0229
+    ],
+    "nearest_m": 0.0535
+   }
+  ]
+ },
+ {
+  "run": "cleaner_yield_gz/fleet8_baseline_3",
+  "path": "/home/pjw/gz_runs/cleaner_yield_gz/fleet8_baseline_3",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9649,
+   "pode2": 9649,
+   "pode3": 9649
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 86,
+    "sent_t": 221.9,
+    "end_t": 225.2,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     225.2,
+     225.204
+    ],
+    "target": [
+     1.0252052871296922,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0144,
+     "t": 224.64,
+     "place": "남쪽 서쪽 진열대 남동 모서리",
+     "body_point_local": [
+      0.029,
+      -0.056
+     ],
+     "body_part": "앞 오른쪽",
+     "pose": [
+      1.0631,
+      0.3041,
+      -2.9325
+     ],
+     "nearest_m": 0.0144
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 86,
+    "robot": "pode3",
+    "sent_t": 221.9,
+    "phase": "결과 전",
+    "start": 222.08,
+    "end": 222.59,
+    "len_s": 0.5,
+    "w_mean": 0.736,
+    "gap_m": 0.0676,
+    "t": 222.59,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.029,
+     -0.056
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.1545,
+     0.2935,
+     2.5373
+    ],
+    "nearest_m": 0.0676
+   }
+  ]
+ },
+ {
+  "run": "fleet8_v6ref_1",
+  "path": "/home/pjw/gz_runs/yieldgz_v6ref/fleet8_v6ref_1",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9725,
+   "pode2": 9725,
+   "pode3": 9725
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 85,
+    "sent_t": 216.7,
+    "end_t": 218.4,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     218.4,
+     241.3
+    ],
+    "target": [
+     1.094377263855316,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0731,
+     "t": 218.38,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.076,
+      -0.037
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.134,
+      0.275,
+      -3.0332
+     ],
+     "nearest_m": 0.0731
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 85,
+    "robot": "pode3",
+    "sent_t": 216.7,
+    "phase": "결과 전",
+    "start": 217.69,
+    "end": 218.3,
+    "len_s": 0.61,
+    "w_mean": 0.615,
+    "gap_m": 0.0733,
+    "t": 218.3,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.076,
+     -0.037
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.134,
+     0.275,
+     -3.0523
+    ],
+    "nearest_m": 0.0733
+   }
+  ]
+ },
+ {
+  "run": "fleet8_v6ref_2",
+  "path": "/home/pjw/gz_runs/yieldgz_v6ref/fleet8_v6ref_2",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9519,
+   "pode2": 9519,
+   "pode3": 9519
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 91,
+    "sent_t": 215.704,
+    "end_t": 218.3,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     218.3,
+     220.4
+    ],
+    "target": [
+     1.1833469659140883,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0468,
+     "t": 218.27,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.0478,
+      -0.0494
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2136,
+      0.2628,
+      -3.0092
+     ],
+     "nearest_m": 0.0468
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 91,
+    "robot": "pode3",
+    "sent_t": 215.704,
+    "phase": "결과 전",
+    "start": 217.44,
+    "end": 218.23,
+    "len_s": 0.79,
+    "w_mean": 0.69,
+    "gap_m": 0.0472,
+    "t": 218.23,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.0466,
+     -0.0498
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.2136,
+     0.2628,
+     -3.0209
+    ],
+    "nearest_m": 0.0472
+   }
+  ]
+ },
+ {
+  "run": "fleet8_v6ref_3",
+  "path": "/home/pjw/gz_runs/yieldgz_v6ref/fleet8_v6ref_3",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 9487,
+   "pode2": 9487,
+   "pode3": 9487
+  },
+  "tuck_cmds": 2,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 87,
+    "sent_t": 215.404,
+    "end_t": 218.0,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     218.0,
+     220.1
+    ],
+    "target": [
+     1.195658190008729,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0411,
+     "t": 217.98,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.0304,
+      -0.0555
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2341,
+      0.2643,
+      -2.9965
+     ],
+     "nearest_m": 0.0411
+    }
+   },
+   {
+    "robot": "pode3",
+    "goal_id": 97,
+    "sent_t": 239.1,
+    "end_t": 242.604,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     242.604,
+     242.604
+    ],
+    "target": [
+     1.1042587890832611,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0193,
+     "t": 239.36,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.076,
+      -0.037
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2343,
+      0.2645,
+      -2.3134
+     ],
+     "nearest_m": 0.0193
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 87,
+    "robot": "pode3",
+    "sent_t": 215.404,
+    "phase": "결과 전",
+    "start": 217.22,
+    "end": 217.94,
+    "len_s": 0.72,
+    "w_mean": 0.693,
+    "gap_m": 0.0412,
+    "t": 217.94,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.0293,
+     -0.0559
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.2341,
+     0.2643,
+     -3.0073
+    ],
+    "nearest_m": 0.0412
+   }
+  ]
+ },
+ {
+  "run": "ngc1211_h4check/h4/1_on",
+  "path": "/home/pjw/gz_runs/ngc1211_h4check/h4/1_on",
+  "costmap": "옛",
+  "truth_samples": {
+   "pode1": 8753,
+   "pode2": 8753,
+   "pode3": 8753
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 93,
+    "sent_t": 226.3,
+    "end_t": 229.304,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     229.304,
+     244.7
+    ],
+    "target": [
+     1.1996430129439604,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0439,
+     "t": 229.28,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.029,
+      -0.056
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2246,
+      0.2673,
+      3.0511
+     ],
+     "nearest_m": 0.0439
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 93,
+    "robot": "pode3",
+    "sent_t": 226.3,
+    "phase": "결과 전",
+    "start": 228.78,
+    "end": 229.28,
+    "len_s": 0.5,
+    "w_mean": 0.761,
+    "gap_m": 0.0439,
+    "t": 229.28,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.029,
+     -0.056
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.2246,
+     0.2673,
+     3.0511
+    ],
+    "nearest_m": 0.0439
+   }
+  ]
+ },
+ {
+  "run": "ngc1211/h4/1_on",
+  "path": "/home/pjw/gz_runs/ngc1211/h4/1_on",
+  "costmap": "좁은 틈",
+  "truth_samples": {
+   "pode1": 8553,
+   "pode2": 8553,
+   "pode3": 8553
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 91,
+    "sent_t": 225.1,
+    "end_t": 228.408,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     228.408,
+     250.2
+    ],
+    "target": [
+     1.1989413422697306,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0514,
+     "t": 228.38,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.029,
+      -0.056
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2247,
+      0.2578,
+      3.1327
+     ],
+     "nearest_m": 0.0514
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 91,
+    "robot": "pode3",
+    "sent_t": 225.1,
+    "phase": "결과 전",
+    "start": 227.7,
+    "end": 228.38,
+    "len_s": 0.68,
+    "w_mean": 0.799,
+    "gap_m": 0.0514,
+    "t": 228.38,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.029,
+     -0.056
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.2247,
+     0.2578,
+     3.1327
+    ],
+    "nearest_m": 0.0514
+   }
+  ]
+ },
+ {
+  "run": "ngc1211/h4/2_on",
+  "path": "/home/pjw/gz_runs/ngc1211/h4/2_on",
+  "costmap": "좁은 틈",
+  "truth_samples": {
+   "pode1": 8452,
+   "pode2": 8452,
+   "pode3": 8452
+  },
+  "tuck_cmds": 0,
+  "windows": [],
+  "spins": []
+ },
+ {
+  "run": "ngc1211/h4/3_on",
+  "path": "/home/pjw/gz_runs/ngc1211/h4/3_on",
+  "costmap": "좁은 틈",
+  "truth_samples": {
+   "pode1": 8630,
+   "pode2": 8630,
+   "pode3": 8630
+  },
+  "tuck_cmds": 2,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 91,
+    "sent_t": 205.0,
+    "end_t": 207.7,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     207.7,
+     224.5
+    ],
+    "target": [
+     1.1167902788087536,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0629,
+     "t": 207.68,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.071,
+      -0.042
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.1579,
+      0.2717,
+      3.1018
+     ],
+     "nearest_m": 0.0629
+    }
+   },
+   {
+    "robot": "pode3",
+    "goal_id": 100,
+    "sent_t": 229.404,
+    "end_t": 232.7,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     232.7,
+     242.2
+    ],
+    "target": [
+     0.999156218595082,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0018,
+     "t": 232.63,
+     "place": "남쪽 서쪽 진열대 남동 모서리",
+     "body_point_local": [
+      0.029,
+      -0.056
+     ],
+     "body_part": "앞 오른쪽",
+     "pose": [
+      1.0475,
+      0.3084,
+      -3.0829
+     ],
+     "nearest_m": 0.0018
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 91,
+    "robot": "pode3",
+    "sent_t": 205.0,
+    "phase": "결과 전",
+    "start": 207.18,
+    "end": 207.68,
+    "len_s": 0.5,
+    "w_mean": 0.809,
+    "gap_m": 0.0629,
+    "t": 207.68,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.071,
+     -0.042
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.1579,
+     0.2717,
+     3.1018
+    ],
+    "nearest_m": 0.0629
+   },
+   {
+    "goal_id": 100,
+    "robot": "pode3",
+    "sent_t": 229.404,
+    "phase": "결과 전",
+    "start": 229.61,
+    "end": 230.51,
+    "len_s": 0.9,
+    "w_mean": 0.854,
+    "gap_m": 0.0676,
+    "t": 230.51,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.071,
+     -0.042
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.1305,
+     0.3095,
+     2.7411
+    ],
+    "nearest_m": 0.0676
+   }
+  ]
+ },
+ {
+  "run": "ngc1211_h4re/h4/1_on",
+  "path": "/home/pjw/gz_runs/ngc1211_h4re/h4/1_on",
+  "costmap": "좁은 틈",
+  "truth_samples": {
+   "pode1": 8597,
+   "pode2": 8597,
+   "pode3": 8597
+  },
+  "tuck_cmds": 0,
+  "windows": [],
+  "spins": []
+ },
+ {
+  "run": "ngc1211_h4re/h4/2_on",
+  "path": "/home/pjw/gz_runs/ngc1211_h4re/h4/2_on",
+  "costmap": "좁은 틈",
+  "truth_samples": {
+   "pode1": 8634,
+   "pode2": 8634,
+   "pode3": 8634
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 90,
+    "sent_t": 225.8,
+    "end_t": 228.8,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     228.8,
+     239.908
+    ],
+    "target": [
+     1.190743446748483,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0474,
+     "t": 228.78,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.029,
+      -0.056
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2176,
+      0.2642,
+      3.1137
+     ],
+     "nearest_m": 0.0474
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 90,
+    "robot": "pode3",
+    "sent_t": 225.8,
+    "phase": "결과 전",
+    "start": 228.2,
+    "end": 228.78,
+    "len_s": 0.58,
+    "w_mean": 0.786,
+    "gap_m": 0.0474,
+    "t": 228.78,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.029,
+     -0.056
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.2176,
+     0.2642,
+     3.1137
+    ],
+    "nearest_m": 0.0474
+   }
+  ]
+ },
+ {
+  "run": "ngc1211_h4re/h4/3_on",
+  "path": "/home/pjw/gz_runs/ngc1211_h4re/h4/3_on",
+  "costmap": "좁은 틈",
+  "truth_samples": {
+   "pode1": 8536,
+   "pode2": 8536,
+   "pode3": 8536
+  },
+  "tuck_cmds": 0,
+  "windows": [],
+  "spins": []
+ }
+]
