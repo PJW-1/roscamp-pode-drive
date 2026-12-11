@@ -1,6 +1,7 @@
 """sim_dock_stub: 기본 꺼짐, 격리된 시뮬의 Gazebo 시각에서만 켜진다. 실물 bringup에서는 안 닿는다.
 """
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fleet_gz_sim.dock_stand_in import dock_stub_problems, require_dock_stub_allowed
@@ -411,6 +412,8 @@ def test_a_cancelled_parking_dock_stops_the_wheels(ros, monkeypatch):
         result = node._dock("pode1", handle)
         assert (result.success, handle.ended) == (False, "canceled")
         assert len(wheels.sent) == 21 and wheels.sent[-1] == (0.0, 0.0)
+        [line] = [m for m in node.said if m.startswith("PARK_DOCK ")]  # 끊겨도 틈은 남긴다
+        assert "ok=0" in line.split() and "why=canceled" in line.split()
     finally:
         node.destroy_node()
 
@@ -454,6 +457,20 @@ def test_a_parking_dock_fails_when_the_truth_pose_stops_coming(ros, monkeypatch)
         assert (result.success, handle.ended) == (False, "aborted")
         assert 1.95 + TRUTH_STALE_S < wall.t < 2.0 + TRUTH_STALE_S + 0.1  # 마지막 보고 1.98 s
         assert wheels.sent[-1] == (0.0, 0.0)
+    finally:
+        node.destroy_node()
+
+
+def test_each_truth_report_stamps_its_gazebo_time(ros, monkeypatch):
+    """주차 도킹의 실제 위치 신선도 검사는 _on_truth가 적는 받은 시각을 본다."""
+    from nav_msgs.msg import Odometry
+    node, _wall, _wheels = _parking_stub(ros, monkeypatch)
+    try:
+        monkeypatch.setattr(node, "_now", lambda: 42.5)
+        msg = Odometry()
+        msg.pose.pose.position.x, msg.pose.pose.orientation.w = 0.3, 1.0
+        node._on_truth("pode1", SimpleNamespace(publish=lambda _m: None), msg)
+        assert node._pose_at["pode1"] == 42.5 and node._pose["pode1"][0] == 0.3
     finally:
         node.destroy_node()
 
