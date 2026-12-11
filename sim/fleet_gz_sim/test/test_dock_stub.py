@@ -452,7 +452,7 @@ def test_a_parking_dock_fails_when_the_truth_pose_stops_coming(ros, monkeypatch)
         handle = _ParkHandle("P-1")
         result = node._dock("pode1", handle)
         assert (result.success, handle.ended) == (False, "aborted")
-        assert 2.0 + TRUTH_STALE_S < wall.t < 2.0 + TRUTH_STALE_S + 0.1
+        assert 1.95 + TRUTH_STALE_S < wall.t < 2.0 + TRUTH_STALE_S + 0.1  # 마지막 보고 1.98 s
         assert wheels.sent[-1] == (0.0, 0.0)
     finally:
         node.destroy_node()

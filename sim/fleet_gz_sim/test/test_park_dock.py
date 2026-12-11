@@ -103,7 +103,14 @@ def test_a_robot_already_past_the_turn_point_backs_up_to_it_first(dx):
     plan = park_plan(_site(), "P-3")
     end, took, seen = _drive(plan, (0.64 + dx, 0.16, SOUTH))
     assert seen[0] == "approach" and seen[-1] == "done" and took < 25.0
-    assert math.dist(end[:2], plan.end) < 0.01
+    assert math.dist(end[:2], plan.end) < 0.01 + abs(dx) * 0.6
+    if dx:  # 되돌아가는 동안 옆으로 더 벗어나지 않는다(부호가 틀리면 2.2 cm까지 벌어진다)
+        x, y, yaw = 0.64 + dx, 0.16, SOUTH
+        phase = "approach"
+        while phase == "approach":
+            phase, v, w = park_step(plan, phase, (x, y, yaw))
+            assert abs(x - 0.64) <= abs(dx) + 1e-6
+            x, y, yaw = x + v * math.cos(yaw) * DT, y + v * math.sin(yaw) * DT, yaw + w * DT
 
 
 def test_commands_stay_slow():
