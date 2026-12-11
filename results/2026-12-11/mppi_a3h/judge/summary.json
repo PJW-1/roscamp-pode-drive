@@ -1,0 +1,1231 @@
+{
+ "choice": "FollowPathMPPI_G_settle_A3_e_f_g",
+ "res": {
+  "FollowPathMPPI_G_settle_A3_e_f_g": {
+   "demo": {
+    "scenes": {
+     "v4s_wide": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        2.911199999999991,
+        2.4816000000000087
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 1.0,
+      "wob_n": 5
+     },
+     "v4s_two": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.2991999999999706,
+        2.891200000000002
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.8333333333333334,
+      "wob_n": 6
+     },
+     "v4s_hall": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.1752000000000065,
+        2.8679999999999852
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 1.0,
+      "wob_n": 5
+     },
+     "v4s_side": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.8424000000000276,
+        3.114399999999976
+       ],
+       "over": [
+        3.6210932652268024,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.4444444444444444,
+      "wob_n": 9
+     }
+    },
+    "why": [],
+    "failed": [],
+    "failed_items": [],
+    "mode": "demo",
+    "grade": "통과"
+   },
+   "time_mean": 14.620799999999997,
+   "turn_mean": 3.306999999999999
+  },
+  "FollowPathMPPI_G_settle_A3_e_f_g_h1": {
+   "demo": {
+    "scenes": {
+     "v4s_wide": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        2.9752000000000067,
+        2.4816000000000087
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 1.0,
+      "wob_n": 5
+     },
+     "v4s_two": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.4936000000000065,
+        2.891200000000002
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.8571428571428571,
+      "wob_n": 7
+     },
+     "v4s_hall": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.2416000000000196,
+        2.8679999999999852
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 1.0,
+      "wob_n": 5
+     },
+     "v4s_side": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.750400000000019,
+        3.114399999999976
+       ],
+       "over": [
+        5.271211715203574,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.625,
+      "wob_n": 8
+     }
+    },
+    "why": [],
+    "failed": [],
+    "failed_items": [],
+    "mode": "demo",
+    "grade": "통과"
+   },
+   "time_mean": 14.317600000000004,
+   "turn_mean": 3.365200000000013,
+   "safety": [
+    false,
+    {
+     "v4s_wide": [
+      0.031274340172901045,
+      0.038237070469736636
+     ],
+     "v4s_two": [
+      0.029237661738437115,
+      0.022025541274412704
+     ],
+     "v4s_hall": [
+      0.03762506531479076,
+      0.022334483858031513
+     ],
+     "v4s_side": [
+      0.03188862019437768,
+      0.034635060413376356
+     ]
+    }
+   ],
+   "reason": [
+    false,
+    0.11163812916452084,
+    0.10808326556580142,
+    1279,
+    1040
+   ],
+   "grade": "미달"
+  },
+  "FollowPathMPPI_G_settle_A3_e_f_g_h2": {
+   "demo": {
+    "scenes": {
+     "v4s_wide": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": true,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        2.9903999999999975,
+        2.4816000000000087
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": true,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 1.0,
+      "wob_n": 5
+     },
+     "v4s_two": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": false,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        3.9104000000000028,
+        2.891200000000002
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": false,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 1.1666666666666667,
+      "wob_n": 6
+     },
+     "v4s_hall": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": false,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        4.210399999999998,
+        2.8679999999999852
+       ],
+       "over": [
+        0.0,
+        null
+       ],
+       "turn_ok": false,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 1.1666666666666667,
+      "wob_n": 6
+     },
+     "v4s_side": {
+      "items": {
+       "1": true,
+       "2": true,
+       "3": true,
+       "4": false,
+       "5": true
+      },
+      "detail": {
+       "turn": [
+        4.132000000000006,
+        3.114399999999976
+       ],
+       "over": [
+        0.0565795822691688,
+        null
+       ],
+       "turn_ok": false,
+       "over_ok": true
+      },
+      "ok": "5/5",
+      "stalled": 0,
+      "contact": 0,
+      "wob_mean": 0.625,
+      "wob_n": 8
+     }
+    },
+    "why": [],
+    "failed": [
+     "v4s_two:4",
+     "v4s_hall:4",
+     "v4s_side:4"
+    ],
+    "failed_items": [
+     "4"
+    ],
+    "mode": "demo",
+    "grade": "미달"
+   },
+   "time_mean": 14.965,
+   "turn_mean": 3.8108000000000013,
+   "safety": [
+    true,
+    {
+     "v4s_wide": [
+      0.035718852053667656,
+      0.038237070469736636
+     ],
+     "v4s_two": [
+      0.026551345710426603,
+      0.022025541274412704
+     ],
+     "v4s_hall": [
+      0.021617824764495478,
+      0.022334483858031513
+     ],
+     "v4s_side": [
+      0.030927650648653732,
+      0.034635060413376356
+     ]
+    }
+   ],
+   "reason": [
+    false,
+    0.11454013371311836,
+    0.10808326556580142,
+    1569,
+    1040
+   ],
+   "grade": "미달"
+  }
+ },
+ "stats": {
+  "v4s_wide": {
+   "FollowPathGoal": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 2.4816000000000087,
+    "over_mean": 0.0,
+    "handoff_n": 6,
+    "handoff_skip": 0,
+    "wob_n": 6,
+    "wob_mean": 0.5,
+    "wob_any": 0.3333333333333333,
+    "times": [
+     13.472000000000001,
+     13.543999999999983,
+     13.524000000000001,
+     13.644000000000005,
+     13.268000000000029
+    ],
+    "gap_min": 0.05943369539758204,
+    "gap_max": 0.059454192608671984,
+    "passby_n": null,
+    "aisles": {},
+    "cart_gap_min": null,
+    "cart_gap_max": null,
+    "reint_mean": null,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": null,
+    "comp_p95": null,
+    "comp_max": null,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       13.472000000000001,
+       13.543999999999983,
+       13.524000000000001,
+       13.644000000000005,
+       13.268000000000029
+      ],
+      "reint_mean": null
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 2.911199999999991,
+    "over_mean": 0.0,
+    "handoff_n": 5,
+    "handoff_skip": 0,
+    "wob_n": 5,
+    "wob_mean": 1.0,
+    "wob_any": 1.0,
+    "times": [
+     13.531999999999996,
+     13.104000000000013,
+     13.111999999999966,
+     13.451999999999998,
+     13.671999999999912
+    ],
+    "gap_min": 0.038237070469736636,
+    "gap_max": 0.058476935550271385,
+    "passby_n": null,
+    "aisles": {},
+    "cart_gap_min": null,
+    "cart_gap_max": null,
+    "reint_mean": 0.0,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.5444999933242798,
+    "comp_p95": 2.444700002670288,
+    "comp_max": 5.195799827575684,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       13.531999999999996,
+       13.104000000000013,
+       13.111999999999966,
+       13.451999999999998,
+       13.671999999999912
+      ],
+      "reint_mean": 0.0
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g_h1": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 2.9752000000000067,
+    "over_mean": 0.0,
+    "handoff_n": 5,
+    "handoff_skip": 0,
+    "wob_n": 5,
+    "wob_mean": 1.0,
+    "wob_any": 1.0,
+    "times": [
+     12.924000000000007,
+     14.03200000000001,
+     13.092000000000013,
+     13.791999999999973,
+     13.743999999999971
+    ],
+    "gap_min": 0.031274340172901045,
+    "gap_max": 0.04985596016887711,
+    "passby_n": null,
+    "aisles": {},
+    "cart_gap_min": null,
+    "cart_gap_max": null,
+    "reint_mean": 0.0,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.544198989868164,
+    "comp_p95": 2.6403000354766846,
+    "comp_max": 4.599800109863281,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       12.924000000000007,
+       14.03200000000001,
+       13.092000000000013,
+       13.791999999999973,
+       13.743999999999971
+      ],
+      "reint_mean": 0.0
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g_h2": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 2.9903999999999975,
+    "over_mean": 0.0,
+    "handoff_n": 5,
+    "handoff_skip": 0,
+    "wob_n": 5,
+    "wob_mean": 1.0,
+    "wob_any": 1.0,
+    "times": [
+     13.124000000000002,
+     14.919999999999995,
+     14.14,
+     13.711999999999989,
+     13.912000000000006
+    ],
+    "gap_min": 0.035718852053667656,
+    "gap_max": 0.05218898133622116,
+    "passby_n": null,
+    "aisles": {},
+    "cart_gap_min": null,
+    "cart_gap_max": null,
+    "reint_mean": 0.0883999999999999,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.4907000064849854,
+    "comp_p95": 2.459399938583374,
+    "comp_max": 6.0337018966674805,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       13.124000000000002,
+       14.919999999999995,
+       14.14,
+       13.711999999999989,
+       13.912000000000006
+      ],
+      "reint_mean": 0.0883999999999999
+     }
+    }
+   }
+  },
+  "v4s_two": {
+   "FollowPathGoal": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 2.891200000000002,
+    "over_mean": 3.3770132445010725,
+    "handoff_n": 5,
+    "handoff_skip": 0,
+    "wob_n": 5,
+    "wob_mean": 1.0,
+    "wob_any": 1.0,
+    "times": [
+     14.192,
+     14.051999999999992,
+     14.199999999999989,
+     14.120000000000005,
+     13.879999999999995
+    ],
+    "gap_min": 0.04732281021158208,
+    "gap_max": 0.05407571255080201,
+    "passby_n": 5,
+    "aisles": {
+     "가운데": 5
+    },
+    "cart_gap_min": 0.057244088441976274,
+    "cart_gap_max": 0.06216453738452846,
+    "reint_mean": null,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": null,
+    "comp_p95": null,
+    "comp_max": null,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.192,
+       14.051999999999992,
+       14.199999999999989,
+       14.120000000000005,
+       13.879999999999995
+      ],
+      "reint_mean": null
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 3.2991999999999706,
+    "over_mean": 0.0,
+    "handoff_n": 6,
+    "handoff_skip": 0,
+    "wob_n": 6,
+    "wob_mean": 0.8333333333333334,
+    "wob_any": 0.8333333333333334,
+    "times": [
+     14.531999999999996,
+     14.319999999999993,
+     14.172000000000025,
+     15.519999999999982,
+     15.740000000000009
+    ],
+    "gap_min": 0.022025541274412704,
+    "gap_max": 0.042929866385805315,
+    "passby_n": 5,
+    "aisles": {
+     "가운데": 5
+    },
+    "cart_gap_min": 0.022025541274412704,
+    "cart_gap_max": 0.06675428241836566,
+    "reint_mean": 0.22680000000001202,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.625499963760376,
+    "comp_p95": 2.878000020980835,
+    "comp_max": 4.672399997711182,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.531999999999996,
+       14.319999999999993,
+       14.172000000000025,
+       15.519999999999982,
+       15.740000000000009
+      ],
+      "reint_mean": 0.22680000000001202
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g_h1": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 3.4936000000000065,
+    "over_mean": 0.0,
+    "handoff_n": 7,
+    "handoff_skip": 0,
+    "wob_n": 7,
+    "wob_mean": 0.8571428571428571,
+    "wob_any": 0.8571428571428571,
+    "times": [
+     14.332000000000008,
+     14.759999999999991,
+     15.492000000000019,
+     15.120000000000005,
+     14.831999999999994
+    ],
+    "gap_min": 0.029237661738437115,
+    "gap_max": 0.05206859372811723,
+    "passby_n": 5,
+    "aisles": {
+     "가운데": 5
+    },
+    "cart_gap_min": 0.031136054003127973,
+    "cart_gap_max": 0.07642757066719898,
+    "reint_mean": 0.39839999999999354,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.567199945449829,
+    "comp_p95": 2.762700080871582,
+    "comp_max": 4.284900188446045,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.332000000000008,
+       14.759999999999991,
+       15.492000000000019,
+       15.120000000000005,
+       14.831999999999994
+      ],
+      "reint_mean": 0.39839999999999354
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g_h2": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 3.9104000000000028,
+    "over_mean": 0.0,
+    "handoff_n": 6,
+    "handoff_skip": 0,
+    "wob_n": 6,
+    "wob_mean": 1.1666666666666667,
+    "wob_any": 1.0,
+    "times": [
+     14.900000000000002,
+     16.028000000000006,
+     14.079999999999998,
+     14.271999999999991,
+     17.28
+    ],
+    "gap_min": 0.026551345710426603,
+    "gap_max": 0.04941853928526424,
+    "passby_n": 5,
+    "aisles": {
+     "가운데": 5
+    },
+    "cart_gap_min": 0.026551345710426603,
+    "cart_gap_max": 0.05071868657456603,
+    "reint_mean": 0.0,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.7236000299453735,
+    "comp_p95": 2.800600051879883,
+    "comp_max": 4.138700008392334,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.900000000000002,
+       16.028000000000006,
+       14.079999999999998,
+       14.271999999999991,
+       17.28
+      ],
+      "reint_mean": 0.0
+     }
+    }
+   }
+  },
+  "v4s_hall": {
+   "FollowPathGoal": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 2.8679999999999852,
+    "over_mean": 3.540879173908488,
+    "handoff_n": 6,
+    "handoff_skip": 0,
+    "wob_n": 6,
+    "wob_mean": 1.1666666666666667,
+    "wob_any": 1.0,
+    "times": [
+     14.04,
+     13.879999999999995,
+     14.180000000000007,
+     14.340000000000032,
+     14.232000000000028
+    ],
+    "gap_min": 0.047654697026926984,
+    "gap_max": 0.05501529733720356,
+    "passby_n": null,
+    "aisles": {},
+    "cart_gap_min": null,
+    "cart_gap_max": null,
+    "reint_mean": null,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": null,
+    "comp_p95": null,
+    "comp_max": null,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.04,
+       13.879999999999995,
+       14.180000000000007,
+       14.340000000000032,
+       14.232000000000028
+      ],
+      "reint_mean": null
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 3.1752000000000065,
+    "over_mean": 0.0,
+    "handoff_n": 5,
+    "handoff_skip": 0,
+    "wob_n": 5,
+    "wob_mean": 1.0,
+    "wob_any": 1.0,
+    "times": [
+     14.14,
+     15.340000000000003,
+     14.160000000000025,
+     15.591999999999985,
+     15.06000000000006
+    ],
+    "gap_min": 0.022334483858031513,
+    "gap_max": 0.04902794406755544,
+    "passby_n": null,
+    "aisles": {},
+    "cart_gap_min": null,
+    "cart_gap_max": null,
+    "reint_mean": 0.0,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.7444000244140625,
+    "comp_p95": 2.8022000789642334,
+    "comp_max": 4.164599895477295,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.14,
+       15.340000000000003,
+       14.160000000000025,
+       15.591999999999985,
+       15.06000000000006
+      ],
+      "reint_mean": 0.0
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g_h1": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 3.2416000000000196,
+    "over_mean": 0.0,
+    "handoff_n": 5,
+    "handoff_skip": 0,
+    "wob_n": 5,
+    "wob_mean": 1.0,
+    "wob_any": 1.0,
+    "times": [
+     14.579999999999998,
+     14.771999999999991,
+     14.451999999999998,
+     14.872000000000014,
+     14.780000000000086
+    ],
+    "gap_min": 0.03762506531479076,
+    "gap_max": 0.05036882124584987,
+    "passby_n": null,
+    "aisles": {},
+    "cart_gap_min": null,
+    "cart_gap_max": null,
+    "reint_mean": 0.2500000000000091,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.6504000425338745,
+    "comp_p95": 2.621000051498413,
+    "comp_max": 4.135200023651123,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.579999999999998,
+       14.771999999999991,
+       14.451999999999998,
+       14.872000000000014,
+       14.780000000000086
+      ],
+      "reint_mean": 0.2500000000000091
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g_h2": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 4.210399999999998,
+    "over_mean": 0.0,
+    "handoff_n": 6,
+    "handoff_skip": 0,
+    "wob_n": 6,
+    "wob_mean": 1.1666666666666667,
+    "wob_any": 1.0,
+    "times": [
+     14.911999999999999,
+     16.108000000000004,
+     15.956000000000003,
+     14.140000000000015,
+     17.120000000000005
+    ],
+    "gap_min": 0.021617824764495478,
+    "gap_max": 0.037419343576564006,
+    "passby_n": null,
+    "aisles": {},
+    "cart_gap_min": null,
+    "cart_gap_max": null,
+    "reint_mean": 0.27639999999999876,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.831400990486145,
+    "comp_p95": 3.3269999027252197,
+    "comp_max": 5.777400016784668,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.911999999999999,
+       16.108000000000004,
+       15.956000000000003,
+       14.140000000000015,
+       17.120000000000005
+      ],
+      "reint_mean": 0.27639999999999876
+     }
+    }
+   }
+  },
+  "v4s_side": {
+   "FollowPathGoal": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 3.114399999999976,
+    "over_mean": 7.379218936455728,
+    "handoff_n": 12,
+    "handoff_skip": 0,
+    "wob_n": 12,
+    "wob_mean": 0.75,
+    "wob_any": 0.5833333333333334,
+    "times": [
+     13.312000000000001,
+     13.707999999999998,
+     12.779999999999973,
+     12.744000000000028,
+     13.584000000000003
+    ],
+    "gap_min": 0.059050282115259284,
+    "gap_max": 0.06650646138112064,
+    "passby_n": 5,
+    "aisles": {
+     "남쪽": 5
+    },
+    "cart_gap_min": 0.06467937302902532,
+    "cart_gap_max": 0.07666556769305782,
+    "reint_mean": null,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": null,
+    "comp_p95": null,
+    "comp_max": null,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       13.312000000000001,
+       13.707999999999998,
+       12.779999999999973,
+       12.744000000000028,
+       13.584000000000003
+      ],
+      "reint_mean": null
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 3.8424000000000276,
+    "over_mean": 3.6210932652268024,
+    "handoff_n": 9,
+    "handoff_skip": 0,
+    "wob_n": 9,
+    "wob_mean": 0.4444444444444444,
+    "wob_any": 0.4444444444444444,
+    "times": [
+     13.308,
+     14.480000000000004,
+     15.75200000000001,
+     17.43599999999998,
+     15.991999999999962
+    ],
+    "gap_min": 0.034635060413376356,
+    "gap_max": 0.053951039619702684,
+    "passby_n": 5,
+    "aisles": {
+     "남쪽": 5
+    },
+    "cart_gap_min": 0.034635060413376356,
+    "cart_gap_max": 0.07610213831932792,
+    "reint_mean": 1.1808000000000016,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.9301999807357788,
+    "comp_p95": 3.1154000759124756,
+    "comp_max": 7.772900104522705,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       13.308,
+       14.480000000000004,
+       15.75200000000001,
+       17.43599999999998,
+       15.991999999999962
+      ],
+      "reint_mean": 1.1808000000000016
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g_h1": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 3.750400000000019,
+    "over_mean": 5.271211715203574,
+    "handoff_n": 8,
+    "handoff_skip": 0,
+    "wob_n": 8,
+    "wob_mean": 0.625,
+    "wob_any": 0.625,
+    "times": [
+     14.572000000000003,
+     14.840000000000003,
+     13.992000000000019,
+     13.47199999999998,
+     13.899999999999977
+    ],
+    "gap_min": 0.03188862019437768,
+    "gap_max": 0.05877744543362061,
+    "passby_n": 5,
+    "aisles": {
+     "남쪽": 5
+    },
+    "cart_gap_min": 0.03188862019437768,
+    "cart_gap_max": 0.0697134402396159,
+    "reint_mean": 0.9980000000000064,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.9983999729156494,
+    "comp_p95": 3.6494998931884766,
+    "comp_max": 9.172200202941895,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.572000000000003,
+       14.840000000000003,
+       13.992000000000019,
+       13.47199999999998,
+       13.899999999999977
+      ],
+      "reint_mean": 0.9980000000000064
+     }
+    }
+   },
+   "FollowPathMPPI_G_settle_A3_e_f_g_h2": {
+    "legs": 5,
+    "ok": 5,
+    "complete": true,
+    "extra": false,
+    "stalled": 0,
+    "contact": 0,
+    "unknown": 0,
+    "turn_mean": 4.132000000000006,
+    "over_mean": 0.0565795822691688,
+    "handoff_n": 8,
+    "handoff_skip": 0,
+    "wob_n": 8,
+    "wob_mean": 0.625,
+    "wob_any": 0.625,
+    "times": [
+     14.952000000000002,
+     14.488,
+     15.207999999999998,
+     13.448000000000008,
+     16.599999999999994
+    ],
+    "gap_min": 0.030927650648653732,
+    "gap_max": 0.06137110973707894,
+    "passby_n": 5,
+    "aisles": {
+     "남쪽": 5
+    },
+    "cart_gap_min": 0.030927650648653732,
+    "cart_gap_max": 0.07900991307844052,
+    "reint_mean": 1.3840000000000017,
+    "missed": 0,
+    "missed_legs": 5,
+    "comp_p50": 1.8276000022888184,
+    "comp_p95": 3.2955000400543213,
+    "comp_max": 6.620699882507324,
+    "comp_over50": 0,
+    "dir": {
+     "": {
+      "n": 5,
+      "times": [
+       14.952000000000002,
+       14.488,
+       15.207999999999998,
+       13.448000000000008,
+       16.599999999999994
+      ],
+      "reint_mean": 1.3840000000000017
+     }
+    }
+   }
+  }
+ },
+ "twice": []
+}

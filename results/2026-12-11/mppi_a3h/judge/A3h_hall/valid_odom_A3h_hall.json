@@ -1,0 +1,29 @@
+{
+ "summary": null,
+ "odom_interval": {
+  "n": 15914,
+  "p05": 0.03599999999994452,
+  "p50": 0.036000000000001364,
+  "p95": 0.03600000000005821
+ },
+ "bag_counts": {
+  "delay_comp_pred": 0,
+  "compute_ms": 0
+ },
+ "compute_ms": {
+  "x": {
+   "n": 0,
+   "p50": null,
+   "p95": null,
+   "max": null,
+   "over_50ms": 0
+  }
+ },
+ "valid": {
+  "odom_interval": true,
+  "predicted": null,
+  "unknown_cmd": null,
+  "ok": false,
+  "verdict": "모름"
+ }
+}
