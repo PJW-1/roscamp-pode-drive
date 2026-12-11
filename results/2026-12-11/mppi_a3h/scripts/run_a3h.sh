@@ -8,8 +8,8 @@
 # 무거운 작업 잠금 순서에서 이 일 차례다. A3H_COMMIT은 Windows git으로 구해 넘긴다(WSL git은 이 worktree를 못 읽는다):
 #   A3H_COMMIT=$(git -C C:/Users/pjw/ros2camp/wt/a3h-1211 rev-parse --short HEAD)   # Git Bash에서
 # 환경 변수(괄호는 기본): A3H_BUILD(~/gg_build/a3h) A3H_ROOT(~/gz_runs/mppi_a3h_2026-12-11) A3H_DOMAIN(84)
-#   A3H_SLOT(1): 무거운 작업 칸. 1 = ~/ros2camp/.heavy_run.lock, 2 = .heavy_run.lock2. 사슬은 TWO_SLOT=1로 돌아
-#   다른 칸의 Gazebo를 기다리지 않는다("남의 Gazebo가 없을 때만 시작"을 푼다, 기준 8절)
+#   A3H_SLOT(1): 무거운 작업 칸. 1 = ~/ros2camp/.heavy_run.lock, 2 = .heavy_run.lock2.
+#   TWO_SLOT(0): 1이면 다른 칸의 Gazebo를 기다리지 않는다. 12-11 19:58에 두 번째 칸을 Gazebo에 쓰지 않기로 해 기본은 0(기준 8절)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
