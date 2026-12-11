@@ -210,6 +210,8 @@ class DockRun(Run):
 
     def step(self, ctx, robot) -> Result | None:
         self.started = True
+        if self.way is not None and robot.stuck:
+            return None  # 바퀴 고장: 도크 자리로 옮겨 가지 못하고 선다(가짜 Pode처럼)
         self.left -= ctx.dt
         if self.way is not None:
             share = min(1.0, 1.0 - self.left / max(self.duration_s, 1e-6))

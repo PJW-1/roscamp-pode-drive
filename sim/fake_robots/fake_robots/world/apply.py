@@ -173,11 +173,13 @@ class Commands:
                          self.params.lane_error_warn_m, turn_at_end=cmd.final_goal)
 
     def _dock_run(self, r, cmd):
-        """도크 자리에서 5 cm 안이면 받는다. 마커 표가 있는 도크는 앞 자리에서 마커 쪽을 보고
-        섰어도 받고, 도킹하는 동안 도크 자리로 옮긴다(가짜 Pode와 같은 규칙, dock_front.py)."""
+        """스테이션이나 주차 칸의 도크 자리에서 5 cm 안이면 받는다. 마커 표가 있는 도크는
+        앞 자리에서 마커 쪽을 보고 섰어도 받고, 도킹하는 동안 도크 자리로 옮긴다
+        (가짜 Pode와 같은 규칙, dock_front.py)."""
+        known = cmd.dock_id in self.site.stations or cmd.dock_id in self.site.parking
         node = dock_node(self.site, cmd.dock_id)
         to, blind = (dock_way(self.site, cmd.dock_id, r.x, r.y, r.yaw)
-                     if node in self.site.nodes else (None, True))
+                     if known else (None, True))
         near = to is not None or (
             not blind and math.dist(r.pose, self.site.node_pose(node)) <= DOCK_AT_M)
         if not near:
