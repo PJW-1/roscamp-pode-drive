@@ -37,12 +37,12 @@ not_root = pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0,
 #   trunc(JSON 잘림) skip(기록 없음) notruth(truth 빔)
 # FAKE_RC는 끝 코드, FAKE_RC_MAP="시나리오:코드 ..."는 시나리오별 끝 코드.
 # FAKE_NAV2_DOWN=1이면 run_bench.sh처럼 Nav2 기동 두 번 실패를 적고 판 없이 1로 끝난다.
-# FAKE_LOG_UNREADABLE=1이면 끝나기 전에 <out>/runs.txt를 읽을 수 없게 한다.
+# FAKE_LOG_UNREADABLE=1이면 끝나기 전에 <out>/runs.txt를 읽을 수 없게 한다. FAKE_NO_LOG="시나리오 ..."면 그 시나리오의 runs.txt를 쓰지 않는다.
 FAKE_BENCH = r"""#!/usr/bin/env bash
 out=$1; name=$2; scen=$(basename "$out")
 mkdir -p "$out/legs"
 echo "$name $BENCH_DOMAIN $BENCH_CONTROLLERS" >> "$FAKE_HOME/calls.txt"
-echo "$name start $(date -Is)" >> "$out/runs.txt"
+case " ${FAKE_NO_LOG:-} " in *" $scen "*) ;; *) echo "$name start $(date -Is)" >> "$out/runs.txt";; esac
 "${FAKE_FLOCK:-flock}" -n -E 75 "${HEAVY_LOCK:-/nonexistent}" true 2>/dev/null
 echo "$scen ${HEAVY_LOCK:-} $?" >> "$FAKE_HOME/slot_held.txt"
 rc=${FAKE_RC:-0}
@@ -443,3 +443,22 @@ def test_an_unreadable_run_bench_log_stops_the_run(fake, tmp_path):
     assert res.returncode != 0
     assert names(fake) == ["a_hall"]
     assert "cannot read" in log(out)
+
+
+# run_bench.sh는 끝 코드 4(메모리 부족, run_bench.sh:49)로 runs.txt를 쓰기 전에 끝날 수 있다. 그 밖에 로그가 없으면 확인할 수 없어 멈춘다
+@pytest.mark.parametrize("code", ["1", "0"])
+def test_a_missing_run_bench_log_stops_the_run(fake, tmp_path, code):
+    out = tmp_path / "out"
+    res = run(fake, out, "a_hall", "e_corridor", FAKE_NO_LOG="a_hall", FAKE_RC=code)
+    assert res.returncode != 0
+    assert names(fake) == ["a_hall"]
+    assert "a_hall: Nav2 log missing" in log(out)
+
+
+def test_a_missing_run_bench_log_after_the_memory_exit_is_one_failure(fake, tmp_path):
+    out = tmp_path / "out"
+    res = run(fake, out, "a_hall", "e_corridor", "d_robot", FAKE_NO_LOG="a_hall", FAKE_RC_MAP="a_hall:4")
+    assert res.returncode != 0
+    assert names(fake) == ["a_hall", "e_corridor", "d_robot"]
+    assert "a_hall: cell process failure (run_bench exit 4)" in log(out)
+    assert "Nav2 log missing" not in log(out)
