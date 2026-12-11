@@ -35,7 +35,9 @@ if [ "$(cat "$HOME/gg_build/rs1210/$NAME/SHA" 2>/dev/null)" != "$FULL" ]; then
 fi
 FLEET="clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true"
 CLEAN_LAUNCH="cleaner_ahead_stop:=true cleaner_ahead_footprint:=true"
-CLEAN_FSM="rotate_guard=true ahead_all_legs=true"
+# 12-11 19시 사용자 결정: 직사각형 몸 쓸기 검사(rotate_guard_swept)와 실패한 옮기기 기억(rotate_guard_fix_memory)은
+# 기본 끔이고 이 칸에서만 켠다(criteria_round3.md 2절 5 · 6)
+CLEAN_FSM="rotate_guard=true ahead_all_legs=true rotate_guard_swept=true rotate_guard_fix_memory=true"
 cell() {  # <장면> <칸> <N> [환경 변수=값 ...]
   local scene=$1 c=$2 n=$3 rc ninv
   shift 3

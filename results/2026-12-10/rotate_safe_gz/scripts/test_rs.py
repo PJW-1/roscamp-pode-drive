@@ -116,6 +116,39 @@ def test_rotate_guard_counts_by_kind_robot_and_distance():
     assert rj.rotate_guard([])["n"] == 0
 
 
+def test_rotate_guard_record_only_counts_fix_repeats_and_swept_blocks():
+    # 12-11 19시 결정 5: 다리마다 옮기기 수(kind=fix_n n=), 기억으로 건너뛴 시도(kind=memory_skip), 새 검사만 막은 수(kind=swept)
+    log = ["[pode3.pode_fsm]: ROTATE_GUARD kind=fix_n site=R1 leg=E-1 n=1",
+           "[pode3.pode_fsm]: ROTATE_GUARD kind=swept site=R1 leg=E-1 at=(1,1) was=begin",
+           "[pode3.pode_fsm]: ROTATE_GUARD kind=fix_n site=R1 leg=E-1 n=2",
+           "[pode3.pode_fsm]: ROTATE_GUARD kind=memory_skip site=R1 leg=E-1",
+           "[pode3.pode_fsm]: ROTATE_GUARD kind=fix_n site=R3 leg=E-1 n=1",  # 같은 이름 새 다리(1부터 다시)
+           "[pode1.pode_fsm]: ROTATE_GUARD kind=fix_n site=R5 leg=Q2 n=1",
+           "[pode1.pode_fsm]: ROTATE_GUARD kind=no_spot site=R5 leg=Q2 why=swept at=(1,1)"]
+    g = rj.rotate_guard(log)
+    assert g["fix_n_by_leg"] == [["pode3", "E-1", 2], ["pode3", "E-1", 1], ["pode1", "Q2", 1]]
+    assert g["fix_n_max"] == 2 and g["memory_skip"] == 1 and g["swept"] == 1
+    assert g["why"] == {"swept": 1}
+    empty = rj.rotate_guard([])
+    assert (empty["fix_n_by_leg"], empty["fix_n_max"], empty["memory_skip"], empty["swept"]) == ([], 0, 0, 0)
+
+
+def test_record_only_counts_do_not_change_the_verdict():
+    log = ["[pode3.pode_fsm]: ROTATE_GUARD kind=fix_n site=R1 leg=E-1 n=3",
+           "[pode3.pode_fsm]: ROTATE_GUARD kind=swept site=R1 leg=E-1",
+           "[pode3.pode_fsm]: ROTATE_GUARD kind=memory_skip site=R1 leg=E-1",
+           "[pode3.pode_fsm]: ROTATE_GUARD kind=no_spot site=R1 leg=E-1 why=loop at=(1,1)"]
+    for y, blocked in ((0.30, 50), (0.20, 50), (0.30, None)):
+        truth = {"pode3": still(CX, y)}
+        spans = [(0, 300, "MOVING")] if blocked is None else \
+            [(0, blocked, "MOVING"), (blocked, blocked + 5, "BLOCKED"), (blocked + 5, 300, "MOVING")]
+        st = {"pode3": states_of(*spans)}
+        plain = facts("cartn_new_1", truth, clean_events(), st, mover((CX, CY)))
+        counted = facts("cartn_new_1", truth, clean_events(), st, mover((CX, CY)), log)
+        assert counted["rotate_guard"]["swept"] == 1 and counted["rotate_guard"]["memory_skip"] == 1
+        assert rj.judge(plain) == rj.judge(counted)
+
+
 # ---- 청소 장면 판정 ----
 CX, CY = scenes.RS_SCENES["cartn"].cart
 
@@ -539,6 +572,10 @@ def test_round3_queue_runs_only_the_cleaner_cart_cells_with_the_new_placed_rule(
     assert cells == [["cartq", "new", "5"], ["cartw", "new", "5"], ["cartn", "new", "5"]]  # 운반 칸 없음(사용자 결정)
     assert "export RS_PLACED=first_model" in q and "R=$HOME/gz_runs/rs1211" in q
     assert 'flock "$HEAVY" bash "$S/build_ws.sh"' in q
+    # 12-11 19시 결정 3: 새 동작 둘(쓸기 검사 · 옮기기 기억)은 3회차 칸에서만 켠다
+    fsm = next(ln for ln in q.splitlines() if ln.startswith("CLEAN_FSM="))
+    assert fsm == ('CLEAN_FSM="rotate_guard=true ahead_all_legs=true rotate_guard_swept=true '
+                   'rotate_guard_fix_memory=true"')
 
 
 def test_judge_takes_the_placed_rule_from_the_environment():

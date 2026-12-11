@@ -23,6 +23,8 @@ first_model(12-11 3회차부터)은 놓기 시도 뒤 첫 모델 기록(box_judg
 - R5 갇힘 0: 청소 장면은 CLEAN_STUCK 0, 모든 장면에서 판정 로봇의 ERROR 상태 진입 0.
 적기만: launch.log의 ROTATE_GUARD 줄 수(kind= 값별, 로봇별), d= 합(옮긴 거리, kind별 합과 전체 합), kind=no_spot 수,
   BLOCKED 진입 목록, 출고 수, 바퀴 시간, 참 덮음(청소 장면).
+  12-11 19시 결정 5(적기만, 판정에 넣지 않음): 옮기기 되풀이 수(rotate_guard.fix_n_by_leg 다리마다 옮기기 수 · fix_n_max,
+  memory_skip 기억 때문에 건너뛴 시도 수)와 새 쓸기 검사 때문에 막힌 수(rotate_guard.swept), 멈춘 까닭별 수(rotate_guard.why).
 """
 from __future__ import annotations
 
@@ -51,12 +53,19 @@ GUARD = re.compile(r"ROTATE_GUARD\b(.*)$")
 GUARD_KIND = re.compile(r"\bkind=(\S+)")
 GUARD_D = re.compile(r"\bd=([-+]?(?:\d+\.?\d*|\.\d+))")
 GUARD_ROBOT = re.compile(r"\b(pode\d+)\b")
+# 기록만 하는 셈(12-11 19시 결정 5, 판정에 넣지 않음): kind=fix_n leg=<다리> n=<그 다리 옮기기 수>, kind=memory_skip, kind=swept
+GUARD_LEG = re.compile(r"\bleg=(\S+)")
+GUARD_N = re.compile(r"\bn=(\d+)\b")
+GUARD_WHY = re.compile(r"\bwhy=(\S+)")
 
 
 def rotate_guard(lines):
-    """launch.log 줄들 -> {n, by_kind, by_robot, d_sum, d_by_kind, no_spot}. kind가 없으면 '?'."""
-    by_kind, by_robot, d_by_kind = Counter(), Counter(), {}
+    """launch.log 줄들 -> {n, by_kind, by_robot, d_sum, d_by_kind, no_spot, 기록만: fix_n_by_leg, fix_n_max,
+    memory_skip, swept, why}. kind가 없으면 '?'. fix_n_by_leg는 [로봇, 다리, 그 다리 옮기기 수] 목록(다리가 바뀌거나
+    수가 다시 작아지면 새 다리). why는 kind=no_spot 줄의 멈춘 까닭별 수."""
+    by_kind, by_robot, d_by_kind, why = Counter(), Counter(), {}, Counter()
     n, d_sum = 0, 0.0
+    legs, last = [], {}
     for line in lines:
         m = GUARD.search(line)
         if not m:
@@ -67,14 +76,28 @@ def rotate_guard(lines):
         kind = k.group(1) if k else "?"
         by_kind[kind] += 1
         r = GUARD_ROBOT.search(line[:m.start()]) or GUARD_ROBOT.search(rest)
-        by_robot[r.group(1) if r else "?"] += 1
+        robot = r.group(1) if r else "?"
+        by_robot[robot] += 1
         d = GUARD_D.search(rest)
         if d:
             v = float(d.group(1))
             d_sum += abs(v)  # 옮긴 거리(앞뒤 모두 양수로)
             d_by_kind[kind] = d_by_kind.get(kind, 0.0) + abs(v)
+        w = GUARD_WHY.search(rest) if kind == "no_spot" else None
+        if w:
+            why[w.group(1)] += 1
+        leg, c = GUARD_LEG.search(rest), GUARD_N.search(rest)
+        if kind == "fix_n" and leg and c:
+            leg, c = leg.group(1), int(c.group(1))
+            row = last.get(robot)
+            if row is None or row[1] != leg or c <= row[2]:
+                row = last[robot] = [robot, leg, c]
+                legs.append(row)
+            row[2] = c
     return {"n": n, "by_kind": dict(by_kind), "by_robot": dict(by_robot), "d_sum": round(d_sum, 4),
-            "d_by_kind": {k: round(v, 4) for k, v in d_by_kind.items()}, "no_spot": by_kind.get("no_spot", 0)}
+            "d_by_kind": {k: round(v, 4) for k, v in d_by_kind.items()}, "no_spot": by_kind.get("no_spot", 0),
+            "fix_n_by_leg": legs, "fix_n_max": max((row[2] for row in legs), default=0),
+            "memory_skip": by_kind.get("memory_skip", 0), "swept": by_kind.get("swept", 0), "why": dict(why)}
 
 
 # 청소 관제 고침 3 스위치가 켜진 표지(적기만): 사건 코드 -> 세는 이름. CLEAN_SENT는 Nav2 다리(line_nav)만
@@ -304,7 +327,8 @@ def summary(rows):
         s = out.setdefault(f"{f['scene']}_{f['cell']}", {"n": 0, "pass": 0, "fail": 0, "undetermined": 0,
                                                          "invalid": 0, "item_fail": {}, "guard": {},
                                                          "guard_d_sum": 0.0, "no_spot": 0, "switches": {},
-                                                         "ahead_stops": 0})
+                                                         "ahead_stops": 0, "fix_n_max": 0, "memory_skip": 0,
+                                                         "swept": 0})
         s["n"] += 1
         s[r["verdict"]] += 1
         for k, v in r["checks"].items():
@@ -315,6 +339,9 @@ def summary(rows):
             s["guard"][k] = s["guard"].get(k, 0) + v
         s["guard_d_sum"] = round(s["guard_d_sum"] + g["d_sum"], 4)
         s["no_spot"] += g["no_spot"]
+        s["fix_n_max"] = max(s["fix_n_max"], g.get("fix_n_max", 0))  # 기록만(판정에 넣지 않음)
+        s["memory_skip"] += g.get("memory_skip", 0)
+        s["swept"] += g.get("swept", 0)
         for k, v in f.get("switches", {}).items():
             s["switches"][k] = s["switches"].get(k, 0) + v
         s["ahead_stops"] += sum(f.get("ahead_stops", {}).values())
