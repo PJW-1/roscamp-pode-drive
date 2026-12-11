@@ -75,13 +75,15 @@
 - **사용자 결정(12-11 22:00, 세 창 공통 새 규칙) 원문**: "같은 실패가 두 번 나면 멈춘다. 다만 원인이 도구 결함으로 확정되고(근거를 결과에 적음), 고침이 판정 기준 · 제품 코드를 건드리지 않으면 고친 뒤 한 번 다시 돌려도 된다. 다시 실패하면 멈추고 보고한다."
   - 실행기는 멈추기만 한다. 도구 결함인지 정하고 고친 뒤 한 번 다시 돌리는 것은 사람(창)이 한다.
 - precheck(도메인이 비었나) · 가드 · MEMSTOP · 25분 한도는 run_h4.sh와 같다. precheck · 가드 실패는 끝 코드 1로 멈춘다.
+  - **사용자 결정(12-11 23:29) 원문: "2기가로 문턱낮춰"** — 판 중 메모리 감시(`gz_guard.sh` 감시자)의 Windows 여유 문턱 `GZ_WATCH_WIN_MB`를 4500 → **2048** MB로 낮춘다(안전 검사 완화, 사용자 결정). 코드 기본값은 그대로 두고 실행 명령에서 환경 변수로 준다. 판 시작 전 문턱(`GZ_MIN_WIN_MB` 10000 · `GZ_MIN_WSL_MB` 12000)과 판 중 WSL 문턱(`GZ_WATCH_WSL_MB` 1500)은 그대로다.
+    까닭: 오늘 판 네 개(19:54 · 20:31 · 23:09 · 23:23)가 Windows 여유 4.2 ~ 4.4 GB에서 이 감시자에 멈췄다(32 GB 가운데 판 없을 때 여유 약 10 GB, Gazebo가 돌면 WSL이 5 ~ 6 GB 더 잡음).
 
 ## 실행
 
 도메인은 89다. 칸 1(`~/ros2camp/.heavy_run.lock`)만 잡는다.
 
 ```
-HEAVY_SLOT_ONLY=1 ~/ros2camp/heavy_slot.sh env HEAVY_LOCK_HELD=1 BUILD_DIR=$HOME/gg_build/ngc1211/new/src/install \
+HEAVY_SLOT_ONLY=1 ~/ros2camp/heavy_slot.sh env HEAVY_LOCK_HELD=1 GZ_WATCH_WIN_MB=2048 BUILD_DIR=$HOME/gg_build/ngc1211/new/src/install \
   bash <저장소>/results/2026-12-11/narrow_gap_costmap/scripts/clean_tuck/run_tuck.sh 3
 ```
 
