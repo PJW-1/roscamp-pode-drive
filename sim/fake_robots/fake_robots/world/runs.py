@@ -202,13 +202,20 @@ class RetreatRun(Run):
 class DockRun(Run):
     kind = DOCK
 
-    def __init__(self, goal_id, station, duration_s, fail=False):
+    def __init__(self, goal_id, station, duration_s, fail=False, way=None):
         super().__init__(goal_id)
         self.station, self.left, self.fail = station, duration_s, fail
+        self.duration_s = duration_s
+        self.way = way  # (시작 자세, 도크 자세): 앞 자리에서 받은 도킹은 도크 자리로 옮긴다
 
     def step(self, ctx, robot) -> Result | None:
         self.started = True
         self.left -= ctx.dt
+        if self.way is not None:
+            share = min(1.0, 1.0 - self.left / max(self.duration_s, 1e-6))
+            (x0, y0, a0), (x1, y1, a1) = self.way
+            robot.x, robot.y = x0 + (x1 - x0) * share, y0 + (y1 - y0) * share
+            robot.yaw = a0 + math.remainder(a1 - a0, math.tau) * share
         if self.left > 1e-9:
             return None
         if self.fail:

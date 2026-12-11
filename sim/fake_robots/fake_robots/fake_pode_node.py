@@ -36,6 +36,7 @@ from fake_robots.common import (
     load_site_param,
     node_name,
 )
+from fake_robots.dock_front import dock_way
 from fake_robots.motion import DelayLine, FaultSchedule, Motion
 from fake_robots.pode_goal import NAV_ABORT_DELAY_S, _Goal
 from fake_robots.pode_goals import PodeGoals
@@ -47,10 +48,6 @@ from fake_robots.world.free_space import FreeSpace
 
 OFF_COURSE_M = 1.0  # 운영자가 치운 로봇이 가는 곳(지도 모서리 밖)
 CONTROL_RATE_HZ = 20.0
-# 도킹 마커 표가 있는 도크(S7-2): 도크 자리 · 앞 자리에 섰다고 보는 거리, 마커가 보이는 방향 차이
-DOCK_AT_M = 0.05
-FRONT_AT_M = 0.05
-MARKER_SEEN_RAD = math.radians(15.0)
 
 
 class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
@@ -253,19 +250,9 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
     # ---- 도킹: 앞 자리에서 마커를 봤으면 도크 자리로 옮기고, 끝날 때 성공 여부 ----
     def _dock_way(self, dock_id: str):
         """(시작 자세, 끝 자세, 마커 못 봄). 마커 표가 없거나 이미 도크 자리면 옮기지 않는다."""
-        site, m = self._site, self._motion
-        node = site.stations[dock_id].dock if dock_id in site.stations else dock_id
-        front = getattr(site, "fronts", {}).get(node)
-        if front is None:
-            return None, None, False
-        dock, spot = site.nodes[node], site.nodes[front.node]
-        if math.dist((m.x, m.y), (dock.x, dock.y)) <= DOCK_AT_M:
-            return None, None, False  # 도크 앞 자리를 끈 관제가 도크 자리까지 몰고 왔다
-        seen = (math.dist((m.x, m.y), (spot.x, spot.y)) <= FRONT_AT_M
-                and abs(math.remainder(m.yaw - front.yaw, math.tau)) <= MARKER_SEEN_RAD)
-        if not seen:
-            return None, None, True
-        return (m.x, m.y, m.yaw), (dock.x, dock.y, dock.yaw), False
+        m = self._motion
+        to, blind = dock_way(self._site, dock_id, m.x, m.y, m.yaw)
+        return ((m.x, m.y, m.yaw) if to is not None else None), to, blind
 
     def _dock_step(self, t: float, goal) -> None:
         fails = self._dock_fails_left.get(goal.target_id, 0) > 0
