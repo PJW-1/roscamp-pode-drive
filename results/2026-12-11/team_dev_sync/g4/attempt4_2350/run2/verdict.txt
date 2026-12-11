@@ -1,0 +1,8 @@
+PASS  1 all robots IDLE
+PASS  2 START_POSE_SUSPECT 0
+PASS  3 Error loading XML 0
+FAIL  4 pode_fsm deaths 0
+FAIL  5 orders 8/8 (finished, shipped 8, partial 0, held 0)
+FAIL  6 contact 0 (safety.json near 0, min_gap_m observed)
+record: {"orders": {"orders_total": null, "orders_shipped": null, "orders_partial": null, "orders_held": null, "orders_canceled": null, "duration_s": null, "timed_out": null, "pass": null}, "safety": {"early": null, "near": null, "min_gap_m": null, "min_release_m": null}, "real_time_factor": 0.953, "stops": 11, "stops_while_moving": 2, "keepout_depth_m": 0.0, "trusted_lines": 3, "pode_fsm_finished_cleanly": 0}
+G4 FAIL
