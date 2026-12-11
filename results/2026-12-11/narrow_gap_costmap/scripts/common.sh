@@ -54,7 +54,17 @@ guard_on() {
 }
 
 # 그 도메인(localhost)에 다른 노드의 토픽이 없어야 한다(12-10 rotate_safe precheck.sh). 0 비어 있음
-precheck() { bash "$NGC_DIR/lap/precheck.sh" "$1"; }
+# 무효 판 바로 뒤에는 앞 판 노드가 아직 꺼지는 중이라 도메인이 잠깐 안 비어 보인다(12-11 19:54 창 2 G4 try 2).
+# 10 s 간격으로 여섯 번까지 다시 본다. 판은 도메인이 빈 것을 확인한 뒤에만 시작한다(확인을 푼 것이 아님)
+PRECHECK_TRIES=${PRECHECK_TRIES:-6}
+precheck() {
+  local n
+  for n in $(seq 1 "$PRECHECK_TRIES"); do
+    bash "$NGC_DIR/lap/precheck.sh" "$1" && return 0
+    [ "$n" -lt "$PRECHECK_TRIES" ] && { echo "precheck try $n failed, again in 10 s"; sleep 10; }
+  done
+  return 1
+}
 
 say() { echo "$(date '+%F %T') $*" | tee -a "${LOG:-/dev/null}"; }
 
