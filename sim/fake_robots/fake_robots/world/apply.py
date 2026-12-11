@@ -17,14 +17,13 @@ from fleet_core.common.commands import (
     SwapCmd,
 )
 
+from ..dock_front import DOCK_AT_M, dock_node, dock_way
 from .avoid import Avoidance
 from .invariants import COMMAND, Violation
 from .nav_goal import NavGoalRun
 from .obstacle_view import clear_answer
 from .order_run import OrderRun, refusal
 from .runs import MOVE, DockRun, FollowRun, Result, RetreatRun
-
-DOCK_NEAR_M = 0.05  # 도킹 명령은 도크 지점에서 이 안일 때만 받는다
 
 
 class Commands:
@@ -174,12 +173,17 @@ class Commands:
                          self.params.lane_error_warn_m, turn_at_end=cmd.final_goal)
 
     def _dock_run(self, r, cmd):
-        station = self.site.stations.get(cmd.dock_id)
-        near = station is not None and math.dist(
-            r.pose, self.site.node_pose(station.dock)) <= DOCK_NEAR_M
+        """도크 자리에서 5 cm 안이면 받는다. 마커 표가 있는 도크는 앞 자리에서 마커 쪽을 보고
+        섰어도 받고, 도킹하는 동안 도크 자리로 옮긴다(가짜 Pode와 같은 규칙, dock_front.py)."""
+        node = dock_node(self.site, cmd.dock_id)
+        to, blind = (dock_way(self.site, cmd.dock_id, r.x, r.y, r.yaw)
+                     if node in self.site.nodes else (None, True))
+        near = to is not None or (
+            not blind and math.dist(r.pose, self.site.node_pose(node)) <= DOCK_AT_M)
         if not near:
             self._violation(f"{cmd} but {r.name} is at ({r.x:.3f}, {r.y:.3f})", r.name)
-        return DockRun(cmd.goal_id, cmd.dock_id, self.dock_s, fail=not near)
+        return DockRun(cmd.goal_id, cmd.dock_id, self.dock_s, fail=not near,
+                       way=((r.x, r.y, r.yaw), to) if to is not None else None)
 
     def _cancel(self, cmd) -> None:
         if cmd.robot not in self.robots:
