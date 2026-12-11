@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # robots.sh · md5_check.sh 시험: 가짜 ssh가 로봇마다 임시 HOME에서 원격 명령을 돌린다(로봇 · 네트워크 안 씀)
-#   test_robots.sh [검사할 robots.sh]
+#   [BASE_REV=<커밋>] test_robots.sh [검사할 robots.sh]   # BASE_REV를 주면 그 커밋의 robots.sh와 원격 명령을 앞뒤 비교한다
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 target=$(readlink -f "${1:-$here/robots.sh}")
@@ -21,8 +21,10 @@ cat > "$root/bin/ssh" <<'EOF'
 host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 [ "$h" = "${FAKE_DOWN:-}" ] && { echo "ssh: connect to host $h: No route to host" >&2; exit 255; }
 [[ $cmd == *"bag_record.sh start"* ]] && sleep "${FAKE_START_ARRIVE:-0}"   # 시작 명령만 늦게 닿게 한다
-# 실제 ssh처럼 PC의 LOC_TRUST는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST bash -c "$cmd"
+# FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
+[ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
+# 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -41,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -449,6 +451,86 @@ check "설정 파일 LOC_TRUST=1보다 명령행 LOC_TRUST=0이 앞선다(rc $rc
 run stop > /dev/null 2>&1
 setup; LOC_TRUST=yes run stop > /dev/null 2>&1; rc=$?
 check "LOC_TRUST가 틀려도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+
+# 44~51. 주행 스위치(NAV_CTL · NAV_PLANNER · LOCAL_INFLATION): 운반 로봇 start.sh에만 붙고, 청소 로봇은 CLEANER_NAV=1일 때만
+nav() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/nav" 2>/dev/null || echo none)|"; done; echo "$out"; }
+setup; run start t44 > "$root/out" 2>&1; rc=$?
+check "주행 스위치가 없으면 로봇에 넘기지 않는다(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "unset unset unset|unset unset unset|unset unset unset|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; NAV_CTL=a3g NAV_PLANNER=smac2d LOCAL_INFLATION=100,0.0875 run start t45 > "$root/out" 2>&1; rc=$?
+check "주행 스위치는 운반 로봇(pode1 · pode3)에만 넘긴다(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g smac2d 100,0.0875|unset unset unset|a3g smac2d 100,0.0875|" ] \
+     && grep -q 'pode1 시작 (NAV_CTL=a3g NAV_PLANNER=smac2d LOCAL_INFLATION=100,0.0875)' "$root/out" \
+     && grep -q '주행 스위치: NAV_CTL=a3g NAV_PLANNER=smac2d LOCAL_INFLATION=100,0.0875, 청소 로봇 pode2 안 받음' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; PARALLEL=1 CLEANER_NAV=1 NAV_CTL=rpp run start t46 > "$root/out" 2>&1; rc=$?
+check "CLEANER_NAV=1이면 청소 로봇도 받는다(PARALLEL=1, rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "rpp unset unset|rpp unset unset|rpp unset unset|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; CLEANER=pode3 NAV_CTL=a3h1 run start t47 > "$root/out" 2>&1; rc=$?
+check "CLEANER=pode3이면 pode3이 빠진다(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3h1 unset unset|a3h1 unset unset|unset unset unset|" ] && echo 0 || echo 1)"
+CLEANER=pode3 run stop > /dev/null 2>&1
+for bad in "NAV_CTL=dwb" "NAV_CTL=A3G" "NAV_PLANNER=astar" "LOCAL_INFLATION=100" "LOCAL_INFLATION=a,b" \
+    "LOCAL_INFLATION=100,0.1;touch_x" "LOCAL_INFLATION=100,0.1 " "CLEANER_NAV=yes"; do
+  setup; rm -f "$root"/ssh_log.*
+  env "$bad" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
+    bash "$target" start t48 > "$root/out" 2>&1; rc=$?
+  check "잘못된 값($bad)은 ssh 없이 2로 끝난다(rc $rc)" \
+    "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && echo 0 || echo 1)"
+done
+# 로봇의 start.sh가 그 스위치를 모르면(스위치 없는 묶음) 그 로봇은 출발하지 않고 남은 로봇도 켜지 않는다
+setup; sed -i 's/NAV_CTL/NAV_X/g' "$k1/start.sh"
+NAV_CTL=a3g run start t49 > "$root/out" 2>&1; rc=$?
+check "start.sh가 NAV_CTL을 모르면 그 로봇을 켜지 않는다(rc $rc)" \
+  "$([ $rc != 0 ] && [ -e "$k2/logs/started" ] && [ ! -e "$k1/logs/started" ] && [ ! -e "$k1/logs/bag_waiting" ] \
+     && grep -q 'start.sh는 NAV_CTL를 모른다' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+# PROFILE: 설정 파일 다음에 읽고(프로필이 앞섬), 명령행 환경 값이 둘보다 앞선다. 빈 값도 명령행 값이다
+printf 'NAV_CTL=rpp\nNAV_PLANNER=smac2d\n' > "$root/p.conf"
+printf 'NAV_CTL=a3g\nLOCAL_INFLATION=100,0.0875\n' > "$root/p.prof"
+prun() { PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/p.conf" HOSTS="$ALL" IDLE_POLL=0.2 "$@"; }
+setup; PROFILE="$root/p.prof" prun bash "$target" start t50 > "$root/out" 2>&1; rc=$?
+check "프로필 값이 설정 파일 값보다 앞선다(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g smac2d 100,0.0875|unset unset unset|a3g smac2d 100,0.0875|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; NAV_CTL=rpp NAV_PLANNER= PROFILE="$root/p.prof" prun bash "$target" start t50b > "$root/out" 2>&1; rc=$?
+check "명령행 값(빈 값 포함)이 프로필 · 설정 파일보다 앞선다(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "rpp unset 100,0.0875|unset unset unset|rpp unset 100,0.0875|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; PROFILE="$root/no_such.conf" prun bash "$target" start t50c > "$root/out" 2>&1; rc=$?
+check "없는 프로필 파일이면 2로 끝난다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q '프로필 파일이 없다' "$root/out" && echo 0 || echo 1)"
+setup; PROFILE="$here/demo_1214.conf" run start t50d > "$root/out" 2>&1; rc=$?
+check "demo_1214.conf: 운반 로봇만 NAV_CTL=a3g(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|unset unset unset|a3g unset unset|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 51. 앞뒤 비교: 새 키를 주지 않으면 로봇에 보내는 원격 명령이 BASE_REV의 robots.sh와 같다(시각 T0만 지움)
+BASE_REV=${BASE_REV:-}   # 앞뒤 비교는 줄 때만(예: BASE_REV=a3b81e005, 시연 프로필을 넣기 전 main)
+repo0=$(git -C "$here" rev-parse --show-toplevel)
+if [ -n "$BASE_REV" ] && git -C "$repo0" cat-file -e "$BASE_REV:tools/real_pode/transport_cleaner/robots.sh" 2>/dev/null; then
+  mkdir -p "$root/old"
+  for f in robots.sh conf.sh; do git -C "$repo0" show "$BASE_REV:tools/real_pode/transport_cleaner/$f" > "$root/old/$f"; done
+  for m in seq par; do
+    for side in old new; do
+      t=$target; [ $side = old ] && t=$root/old/robots.sh
+      setup; rm -f "$root"/cmd_$side.*
+      if [ $m = par ]; then pv=1; else pv=; fi
+      PARALLEL=$pv FAKE_LOG="$root/cmd_$side" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
+        bash "$t" start t51 > /dev/null 2>&1
+      FAKE_LOG="$root/cmd_$side" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" bash "$t" stop > /dev/null 2>&1
+    done
+    same=0
+    for h in "${H[@]}"; do
+      cmp -s <(sed -E 's/[0-9]{18,19}/T0/g' "$root/cmd_old.$h") <(sed -E 's/[0-9]{18,19}/T0/g' "$root/cmd_new.$h") || same=1
+      [ -s "$root/cmd_new.$h" ] || same=1
+    done
+    check "새 키 없이는 원격 명령이 $BASE_REV와 같다($m, start · stop, ssh $(cat "$root"/cmd_new.* | grep -c '^---$')번)" "$same"
+  done
+else
+  echo "건너뜀: 앞뒤 비교(BASE_REV가 없거나 이 저장소에 없음: '$BASE_REV'. BASE_REV=<커밋>을 주면 그 커밋의 robots.sh와 비교)"
+fi
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh

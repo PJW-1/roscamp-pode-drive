@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# fleet.sh · fleet_params.sh 시험: 임시 git 저장소에 키트를 복사하고 가짜 ros2(인자만 남김) · 가짜 fleet_core로 돌린다(ROS · 로봇 안 씀)
+#   [BASE_REV=<커밋>] test_fleet.sh   # BASE_REV를 주면 그 커밋의 fleet.sh와 앞뒤 비교도 한다. PyYAML과 저장소 fleet_core가 있으면 진짜 load_params 확인도 한다
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+repo0=$(git -C "$here" rev-parse --show-toplevel)
+BASE_REV=${BASE_REV:-}   # 앞뒤 비교는 줄 때만(예: BASE_REV=a3b81e005, 시연 프로필을 넣기 전 main)
+root=$(mktemp -d)
+trap 'rm -rf -- "$root"' EXIT
+mkdir -p "$root/newkit" "$root/oldkit" "$root/bin" "$root/py/fleet_core/common"
+cp "$here/conf.sh" "$here/fleet.sh" "$here/fleet_params.sh" "$root/newkit/"
+have_old=0
+if [ -n "$BASE_REV" ] && git -C "$repo0" cat-file -e "$BASE_REV:tools/real_pode/transport_cleaner/fleet.sh" 2>/dev/null; then
+  for f in fleet.sh conf.sh; do git -C "$repo0" show "$BASE_REV:tools/real_pode/transport_cleaner/$f" > "$root/oldkit/$f"; done
+  have_old=1
+fi
+real_yaml=$repo0/pc/fleet_core/fleet_core/data/fleet_params.yaml
+unset GIT_DIR GIT_WORK_TREE   # 아래 임시 저장소는 따로 쓴다
+
+# 가짜 ros2: 받은 인자를 한 줄에 하나씩 남긴다
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$FAKE_ARGV"\n' > "$root/bin/ros2"
+chmod +x "$root/bin/ros2"
+# 가짜 fleet_core: "키: 값" 줄만 읽는다(기본 파일은 FAKE_PARAMS_DEFAULT)
+: > "$root/py/fleet_core/__init__.py"; : > "$root/py/fleet_core/common/__init__.py"
+cat > "$root/py/fleet_core/common/params.py" <<'EOF'
+import dataclasses, os, re
+from pathlib import Path
+
+
+def _v(s):
+    if s in ("true", "false"):
+        return s == "true"
+    for t in (int, float):
+        try:
+            return t(s)
+        except ValueError:
+            pass
+    return s
+
+
+def load_params(path=None):
+    d = {}
+    for line in Path(path or os.environ["FAKE_PARAMS_DEFAULT"]).read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^([a-z_0-9]+):\s*([^#\s]+)", line)
+        if m:
+            d[m[1]] = _v(m[2])
+    return dataclasses.make_dataclass("P", list(d))(**d)
+EOF
+
+# 원본 params 셋: plain(dock_front · 원호 키 없음 = main a3b81e005 모양), dock(+dock_front: true), full(+원호 키), edge1(full에 가장자리 1)
+grep -vE '^(dock_front|clean_edge_corner_radius_m):' "$real_yaml" > "$root/plain.yaml"
+sed '1a dock_front: true              # 시험용' "$root/plain.yaml" > "$root/dock.yaml"
+sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/dock.yaml" > "$root/full.yaml"
+sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
+sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
+grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
+
+mkrepo() {  # 이름 원본yaml 키트폴더
+  local r=$root/$1
+  mkdir -p "$r/tools/real_pode/transport_cleaner" "$r/pc/fleet_core/fleet_core/data"
+  cp "$3"/*.sh "$r/tools/real_pode/transport_cleaner/"
+  cp "$2" "$r/pc/fleet_core/fleet_core/data/fleet_params.yaml"
+  printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
+  git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
+}
+for y in plain dock full edge1 badspace; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+[ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
+mkrepo real "$real_yaml" "$root/newkit"
+
+n=0 rc=0 A= P= O=
+# go 저장소 [VAR=값 ...]: fleet.sh를 돌린다. rc, A(ros2 인자, 안 불렸으면 빈 값), P(params 사본 경로), O(출력)
+go() {
+  local r=$1; shift; n=$((n + 1))
+  rm -f "$root/argv"
+  O=$(env -u PROFILE -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u FAKE_ARMS \
+    -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
+    FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
+    CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" TAG="t$n" "$@" \
+    bash "$root/$r/tools/real_pode/transport_cleaner/fleet.sh" 2>&1); rc=$?
+  A=$(cat "$root/argv" 2>/dev/null)
+  P=$root/out_$r/fleet_params_t$n.yaml
+  T=$root/out_$r/fleet_t$n.jsonl
+}
+fails=0
+check() { if [ "$2" = 0 ]; then echo "통과: $1"; else echo "실패: $1"; fails=$((fails + 1)); [ -n "${O:-}" ] && echo "$O" | sed 's/^/    /'; fi; }
+has() { grep -qxF -- "$1" <<< "$A"; }
+key() { grep -E "^$1:" "$P" | sed -E "s/^$1: *([^ ]*).*/\\1/"; }
+ndiff() { diff "$1" "$P" | grep -c '^>'; }   # 원본과 다른 줄 수
+refused() {  # 거절: 0이 아니고, ros2를 부르지 않고, 기록 · params · 임시 파일을 남기지 않는다
+  [ $rc != 0 ] && [ -z "$A" ] && [ ! -e "$T" ] && [ ! -e "$P" ] && ! ls "$root/out_$1"/.fleet_params_* > /dev/null 2>&1
+}
+started() { [ $rc = 0 ] && [ -n "$A" ]; }
+
+# 1. 앞뒤 비교: 새 키 없이는 ros2 launch 인자와 params 사본이 BASE_REV의 fleet.sh와 같다(기록 폴더 경로 · TAG만 맞춤)
+if [ $have_old = 1 ]; then
+  go old_plain; a_old=$(sed "s#$root/out_old_plain#OUT#g; s#t$n#TAG#g" <<< "$A"); p_old=$P; rc_old=$rc
+  go plain; a_new=$(sed "s#$root/out_plain#OUT#g; s#t$n#TAG#g" <<< "$A")
+  check "새 키 없이는 launch 인자 · params가 $BASE_REV와 같다(rc $rc_old/$rc, 인자 $(wc -l <<< "$a_new")개)" \
+    "$([ $rc_old = 0 ] && [ $rc = 0 ] && [ -n "$a_old" ] && [ "$a_old" = "$a_new" ] && cmp -s "$p_old" "$P" && echo 0 || echo 1)"
+  go old_plain CLEAN_MAX_LAPS=3; a_old=$(sed "s#$root/out_old_plain#OUT#g; s#t$n#TAG#g" <<< "$A"); p_old=$P
+  go plain CLEAN_MAX_LAPS=3; a_new=$(sed "s#$root/out_plain#OUT#g; s#t$n#TAG#g" <<< "$A")
+  check "CLEAN_MAX_LAPS=3도 $BASE_REV와 같다" "$([ "$a_old" = "$a_new" ] && cmp -s "$p_old" "$P" && [ "$(key clean_max_laps)" = 3 ] && echo 0 || echo 1)"
+else
+  echo "건너뜀: 앞뒤 비교(BASE_REV가 없거나 이 저장소에 없음: '$BASE_REV'. BASE_REV=<커밋>을 주면 그 커밋의 fleet.sh와 비교)"
+fi
+go plain
+check "기본: dock_wait_robots, fake_arms 없음, 바뀐 줄은 clean_max_laps 하나(rc $rc)" \
+  "$(started && has 'dock_wait_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && [ "$(ndiff "$root/plain.yaml")" = 1 ] \
+     && grep -q 'params clean_max_laps=1, 도킹 dock_wait_robots, 가짜 팔 기본' <<< "$O" && echo 0 || echo 1)"
+
+# 2. DOCK_FRONT · DOCK_MODE
+for v in "" false; do
+  go dock ${v:+DOCK_FRONT=$v}
+  check "원본에 dock_front가 있으면 DOCK_FRONT='${v}'는 false로 쓴다(rc $rc)" \
+    "$(started && [ "$(key dock_front)" = false ] && [ "$(ndiff "$root/dock.yaml")" = 2 ] && has 'dock_wait_robots:=pode1 pode2 pode3' \
+       && grep -q 'dock_front=false' <<< "$O" && echo 0 || echo 1)"
+done
+go plain DOCK_FRONT=false
+check "원본에 dock_front가 없으면 DOCK_FRONT=false여도 그대로 둔다(rc $rc)" \
+  "$(started && ! grep -q '^dock_front' "$P" && [ "$(ndiff "$root/plain.yaml")" = 1 ] && echo 0 || echo 1)"
+go dock DOCK_FRONT=true
+check "DOCK_FRONT=true(DOCK_MODE wait)는 거절" "$(refused dock && grep -q '주차 Dock' <<< "$O" && echo 0 || echo 1)"
+go plain DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1
+check "원본에 dock_front가 없으면 DOCK_FRONT=true 거절" "$(refused plain && echo 0 || echo 1)"
+go dock DOCK_FRONT=true DOCK_MODE=node
+check "DOCK_MODE=node는 ALLOW_DOCK_NODE=1 없이 거절" "$(refused dock && grep -q 'dock.launch.py not found' <<< "$O" && echo 0 || echo 1)"
+go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1
+check "DOCK_MODE=node + DOCK_FRONT=true + ALLOW_DOCK_NODE=1은 dock_node_robots와 경고(rc $rc)" \
+  "$(started && has 'dock_node_robots:=pode1 pode2 pode3' && ! grep -q '^dock_wait_robots' <<< "$A" && [ "$(key dock_front)" = true ] \
+     && grep -q '경고: DOCK_MODE=node' <<< "$O" && echo 0 || echo 1)"
+for bad in "DOCK_MODE=node ALLOW_DOCK_NODE=1" "DOCK_MODE=node DOCK_FRONT=false ALLOW_DOCK_NODE=1" "DOCK_MODE=x" "DOCK_FRONT=yes"; do
+  # shellcheck disable=SC2086
+  go dock $bad
+  check "거절: $bad" "$(refused dock && echo 0 || echo 1)"
+done
+
+# 3. CLEAN_EDGE_EVERY · CLEAN_CORNER_R
+go plain CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12
+check "원호 키가 없는 트리는 CLEAN_CORNER_R 거절" "$(refused plain && grep -q '모서리 원호 코드가 없다' <<< "$O" && echo 0 || echo 1)"
+go full CLEAN_CORNER_R=0.12
+check "가장자리 바퀴 0(원본)에서 CLEAN_CORNER_R=0.12 거절" "$(refused full && grep -q '효과가 없다' <<< "$O" && echo 0 || echo 1)"
+go edge1 CLEAN_EDGE_EVERY=0 CLEAN_CORNER_R=0.12
+check "CLEAN_EDGE_EVERY=0이면 원본이 1이어도 CLEAN_CORNER_R=0.12 거절" "$(refused edge1 && echo 0 || echo 1)"
+go edge1 CLEAN_CORNER_R=0.12
+check "원본 가장자리 1이면 CLEAN_CORNER_R=0.12만 줘도 쓴다(rc $rc)" \
+  "$(started && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] && echo 0 || echo 1)"
+go full CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12
+check "CLEAN_EDGE_EVERY=1 + CLEAN_CORNER_R=0.12를 쓰고 바뀐 줄은 넷(rc $rc)" \
+  "$(started && [ "$(key clean_edge_every)" = 1 ] && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] && [ "$(ndiff "$root/full.yaml")" = 4 ] \
+     && grep -q 'clean_edge_every=1 clean_edge_corner_radius_m=0.12' <<< "$O" && echo 0 || echo 1)"
+go full CLEAN_CORNER_R=0
+check "CLEAN_CORNER_R=0은 가장자리 바퀴 없이도 받는다(rc $rc)" "$(started && [ "$(key clean_edge_corner_radius_m)" = 0 ] && echo 0 || echo 1)"
+for r in 0.10 0.15; do
+  go full CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=$r
+  check "CLEAN_CORNER_R=$r 받음(rc $rc)" "$(started && [ "$(key clean_edge_corner_radius_m)" = $r ] && echo 0 || echo 1)"
+done
+for r in 0.09 0.16 0.155 abc -0.1 .12; do
+  go full CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=$r
+  check "CLEAN_CORNER_R=$r 거절" "$(refused full && echo 0 || echo 1)"
+done
+go plain CLEAN_EDGE_EVERY=2
+check "CLEAN_EDGE_EVERY=2를 쓴다(rc $rc)" "$(started && [ "$(key clean_edge_every)" = 2 ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && echo 0 || echo 1)"
+for e in x -1 1.5; do
+  go plain CLEAN_EDGE_EVERY=$e
+  check "CLEAN_EDGE_EVERY=$e 거절" "$(refused plain && echo 0 || echo 1)"
+done
+
+# 4. FAKE_ARMS
+for a in none arm_ship "arm_left arm_right" "arm_right arm_left arm_ship"; do
+  go plain FAKE_ARMS="$a"
+  check "FAKE_ARMS='$a'를 fake_arms로 넘긴다(rc $rc)" "$(started && has "fake_arms:=$a" && grep -q "가짜 팔 $a" <<< "$O" && echo 0 || echo 1)"
+done
+go plain FAKE_ARMS=
+check "빈 FAKE_ARMS는 fake_arms를 넘기지 않는다(rc $rc)" "$(started && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
+for a in arm_left "arm_left arm_ship" "none arm_ship" arm_x "arm_ship arm_ship"; do
+  go plain FAKE_ARMS="$a"
+  check "FAKE_ARMS='$a' 거절" "$(refused plain && echo 0 || echo 1)"
+done
+
+# 5. PROFILE(demo_1214.conf)
+go full PROFILE="$here/demo_1214.conf"
+check "demo_1214.conf: dock_front false, 가장자리 1, 원호 0.12, dock_wait, 가짜 팔 기본(rc $rc)" \
+  "$(started && [ "$(key dock_front)" = false ] && [ "$(key clean_edge_every)" = 1 ] && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] \
+     && has 'dock_wait_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
+go full PROFILE="$here/demo_1214.conf" CLEAN_CORNER_R=0 FAKE_ARMS=none
+check "명령행 값이 프로필보다 앞선다(원호 0, 실물 팔, rc $rc)" \
+  "$(started && [ "$(key clean_edge_corner_radius_m)" = 0 ] && has 'fake_arms:=none' && echo 0 || echo 1)"
+go plain PROFILE="$here/demo_1214.conf"
+check "원호 코드가 없는 트리에서 demo_1214.conf는 거절" "$(refused plain && echo 0 || echo 1)"
+go plain PROFILE="$root/no_such.conf"
+check "없는 프로필 파일이면 2" "$([ $rc = 2 ] && [ -z "$A" ] && echo 0 || echo 1)"
+
+# 6. 줄 확인: sed가 줄을 못 바꾸면(키 뒤 공백 둘) 거절한다
+go badspace CLEAN_MAX_LAPS=2
+check "바꿀 줄을 못 찾으면 줄 확인에서 거절" "$(refused badspace && grep -q '줄 확인 실패' <<< "$O" && echo 0 || echo 1)"
+
+# 7. 진짜 load_params(저장소 fleet_core, PyYAML): 기본과 가장자리 1이 확인을 지난다
+if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params import load_params; load_params()' 2>/dev/null; then
+  PYP="$repo0/pc/fleet_core" go real
+  check "진짜 load_params: 기본(rc $rc)" "$(started && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_EDGE_EVERY=1 CLEAN_MAX_LAPS=2
+  check "진짜 load_params: 가장자리 1 · 바퀴 2(rc $rc)" "$(started && echo 0 || echo 1)"
+else
+  echo "건너뜀: 진짜 load_params(fleet_core를 import하지 못함)"
+fi
+
+echo "실패 $fails"
+exit $((fails > 0))
