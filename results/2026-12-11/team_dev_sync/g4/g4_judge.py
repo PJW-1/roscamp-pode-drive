@@ -5,6 +5,7 @@
   g4_judge.py run h4 <판 폴더> <도메인>   H4 한 판: judge_one.jsonl(h4_judge.py 출력) · dock.json · 시간 · 도메인
       → JSON {"reasons": [...], "undetermined": null 또는 까닭}, 끝 코드 0(판정함), 2(이 도구 오류)
   g4_judge.py final <R>                 → R/g4_verdict.json, 끝 코드 0 지킴, 4 못 지킴, 3 판정 불가
+      확인된 실패 항목이 하나라도 있으면 FAIL(다른 판이 판정 불가여도), 실패 없이 판정 불가가 있으면 UNDETERMINED
 """
 import json
 import sys
@@ -69,10 +70,13 @@ def run_h4(d: Path, dom: str) -> dict:
     if len(lines) < 2 or "invalid" in lines[0] or not lines[-1].get("summary"):
         return {**out, "undetermined": "judge_one.jsonl missing, invalid or without a summary line"}
     row, total = lines[0], lines[-1]
-    if total.get("verdict") == "fail":
-        out["reasons"] += ["h4:" + k for k, v in total["items"].items() if v is False]
-    elif total.get("verdict") != "pass":
+    items = total.get("items") or {}
+    if total.get("verdict") not in ("pass", "fail") or not items:
         out["undetermined"] = f"h4 verdict {total.get('verdict')}"
+    out["reasons"] += ["h4:" + k for k, v in items.items() if v is False]
+    unknown = [k for k, v in items.items() if v is not True and v is not False]
+    if unknown:  # h4_judge.py는 한 항목이 False면 다른 항목이 null이어도 fail을 낸다: 모르는 항목도 따로 본다
+        out["undetermined"] = out["undetermined"] or "h4 items not judged: " + ",".join(unknown)
     t = row.get("cleaner_o_in_s")
     if not isinstance(t, (int, float)):
         out["undetermined"] = out["undetermined"] or "cleaner_o_in_s missing"

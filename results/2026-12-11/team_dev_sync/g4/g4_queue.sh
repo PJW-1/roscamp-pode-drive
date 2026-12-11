@@ -3,16 +3,18 @@
 # 사용(WSL, 칸은 바깥에서 쥔다):
 #   flock -n ~/ros2camp/.heavy_run.lock2 env HEAVY_LOCK=$HOME/ros2camp/.heavy_run.lock2 HEAVY_LOCK_HELD=1 \
 #     BUILD_DIR=~/gg_build/s1211/g4/src/install R=~/gz_runs/s1211g4 REQUIRE="<커밋> ..." bash g4_queue.sh
-# NGC(창 3 도구 scripts 폴더)는 기본으로 BUILD_DIR 옆 소스의 results/2026-12-11/narrow_gap_costmap/scripts.
+# 창 3 도구(NGC)는 늘 BUILD_DIR 옆 소스 트리 안의 results/2026-12-11/narrow_gap_costmap/scripts를 쓴다(다른 트리 지정 없음).
+# R은 새 폴더여야 한다(옛 판정 파일 · DONE을 다시 읽지 않게).
 # 끝 코드: 0 G4 지킴, 4 못 지킴(같은 까닭 두 번으로 멈춘 경우 포함), 3 판정 불가, 1 설정 문제로 시작 못 함
 # ROS setup이 빈 변수를 읽으므로 set -u를 쓰지 않는다
 D=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 : "${BUILD_DIR:?}" "${R:?}" "${REQUIRE:?set REQUIRE to the 0.6 criteria commit}"
 SRC=$(cd "$BUILD_DIR/.." && pwd)
-NGC=${NGC:-$SRC/results/2026-12-11/narrow_gap_costmap/scripts}
+NGC=$SRC/results/2026-12-11/narrow_gap_costmap/scripts
 # shellcheck disable=SC1091
 . "$NGC/common.sh" || exit 1
 export G4_DOMAIN=86 H4_DOMAIN=87 BUILD_DIR R HEAVY_LOCK HEAVY_LOCK_HELD
+[ -e "$R/g4" ] || [ -e "$R/h4" ] && { echo "R=$R already has g4/ or h4/: use a new R"; exit 1; }
 mkdir -p "$R"; LOG=$R/g4_queue.log
 case $(readlink -f "$HEAVY_LOCK") in
   "$(readlink -f "$HOME/ros2camp/.heavy_run.lock")"|"$(readlink -f "$HOME/ros2camp/.heavy_run.lock2")") ;;
@@ -20,7 +22,7 @@ case $(readlink -f "$HEAVY_LOCK") in
 esac
 heavy_check || exit 1
 need_build || exit 1
-for c in $REQUIRE 044f5cace; do
+for c in $REQUIRE bcb76d1e 0daa81e52 044f5cace; do
   git -C "$SRC" merge-base --is-ancestor "$c" HEAD 2>/dev/null || { say "build source $SRC does not contain $c: stop"; exit 1; }
 done
 grep -q 'DOMAIN=${G4_DOMAIN' "$NGC/g4/run_g4.sh" && grep -q 'DOMAIN=${H4_DOMAIN' "$NGC/h4/run_h4.sh" \
@@ -43,9 +45,11 @@ scene() {  # $1 g4|h4. 끝 코드 0 세 판 판정함, 4 같은 까닭 두 번, 
     say "$s run $i runner rc=$rc"
     case $rc in 0|3|4) ;; *) say "$s run $i could not run (rc=$rc): stop"; return 1 ;; esac
     if [ "$s" = h4 ] && [ -e "$dir/DONE" ]; then
+      rm -f "$dir/judge_one.jsonl"
       judge_env python3 "$NGC/h4/h4_judge.py" "$dir" > "$dir/judge_one.jsonl" 2> "$dir/judge_one.err"
       say "$s run $i h4_judge rc=$?"
     fi
+    [ -d "$dir" ] && rm -f "$dir/dock.json" "$dir/g4_run.json"
     [ -d "$dir" ] && { python3 "$D/dock_check.py" "$dir" --json "$dir/dock.json" > "$dir/dock.txt" 2>&1; say "$s run $i dock rc=$?"; }
     j=$(python3 "$D/g4_judge.py" run "$s" "$dir" "$dom") || { say "$s run $i g4_judge error: $j"; return 3; }
     [ -d "$dir" ] && echo "$j" > "$dir/g4_run.json"
@@ -73,6 +77,8 @@ if [ "${#H[@]}" -gt 0 ]; then
   say "h4 three-run judge rc=$?"
 fi
 python3 "$D/g4_judge.py" final "$R" >> "$LOG" 2>&1; fin=$?
+[ "$fin" = 2 ] && fin=3                    # 종합 판정 도구 오류 = 판정 불가
+[ "$st" = 3 ] && [ "$fin" = 0 ] && fin=3   # 장면이 판정 불가로 멈췄으면 지킴으로 끝내지 않는다
 say "g4 queue end: scene status=$st final=$fin (0 지킴, 4 못 지킴, 3 판정 불가) -> $R/g4_verdict.json"
 [ "$st" = 1 ] && exit 1
 exit $fin

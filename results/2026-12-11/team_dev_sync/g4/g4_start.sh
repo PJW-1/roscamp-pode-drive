@@ -12,7 +12,7 @@ say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 [ "${HEAVY_LOCK_HELD:-}" = 1 ] || { say "run inside flock on a slot (HEAVY_LOCK_HELD=1)"; exit 1; }
 [ -n "${REQUIRE:-}" ] || { say "set REQUIRE to the commit that holds the 0.6 criteria and these tools"; exit 1; }
 cd "$SRC" && git fetch -q origin && git checkout -q -f origin/test/team-sync-g4-2026-12-11 || { say "cannot check out the G4 branch"; exit 12; }
-for c in $REQUIRE 044f5cace; do
+for c in $REQUIRE bcb76d1e 0daa81e52 044f5cace; do
   git merge-base --is-ancestor "$c" HEAD || { say "checked-out tree does not contain $c: stop"; exit 12; }
 done
 Q=$SRC/results/2026-12-11/team_dev_sync/g4
