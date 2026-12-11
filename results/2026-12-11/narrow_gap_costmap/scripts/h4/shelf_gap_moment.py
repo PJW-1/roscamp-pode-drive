@@ -8,7 +8,13 @@ ROS와 설치본을 source하고 돌린다(bag 읽기). 판 폴더는 아무 판
 참 자세(bag의 /<로봇>/sim/truth)에 놓은 Nav2 발자국(fleet_core.coverage.FOOTPRINT)과 fleet map arena_v7의
 진열대 · 칸막이 사각형(SITE.shelves) 사이 거리, 로봇 중심이 그 사각형 0.15 m 안일 때만, pode1 표본 하나 걸러
 (pode1이 시계, 다른 로봇은 그때까지 온 마지막 표본). 그래서 판 전체 최소는 analyze_h4의 truth_gaps.shelf와 같다.
-pode1 참 자세가 없는 판(12-01 판 등)은 표본이 가장 많은 로봇을 시계로 쓰고 clock 칸에 적는다(이때는 원본과 다른 셈).
+pode1 참 자세가 없는 판(12-01 판 등)은 원본처럼 재지 않고(None) 표에 그렇게 적는다.
+판을 하나씩 돌려 --json으로 남긴 뒤, 그 json들을 인자로 다시 주면 bag을 읽지 않고 표만 합친다.
+
+시각: fleet_record · 참 자세 · plan · costmap · tf는 시뮬 시각(header)이다. bag에 /clock이 없고 cmd_vel에는 header가 없어,
+cmd_vel 시각만 bag 벽시계를 참 자세 메시지의 (벽시계, header) 짝 사이로 선형으로 옮긴다(짝 사이 0.5 s 넘게 비면 버림).
+costmap 칸: global(map 틀)은 지도 점 그대로, local(odom 틀)은 참 자세에서 본 상대 위치를 t 직전 odom→base_footprint에
+얹어 읽는다(라이다 장애물이 찍히는 자리). odom→base_footprint가 없거나 0.2 s 넘게 묵었으면 local 값은 내지 않는다.
 
 판마다 내는 것:
 - 최소 틈 순간: 시각, 로봇(청소 · 운반), 진열대와 면(또는 모서리), 몸의 어느 점(로봇 좌표)이 가장 가까웠나
@@ -64,10 +70,29 @@ def closest_on_seg(p, a, b):
     return (a[0] + k * dx, a[1] + k * dy)
 
 
+def crossing(a, b, c, d):
+    """선분 ab와 cd가 gz.seg_gap처럼 엇갈리면(양쪽 모두 반대편) 교점, 아니면 None."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    s1, s2 = side(a, b, c), side(a, b, d)
+    if not (s1 * s2 < 0 and side(c, d, a) * side(c, d, b) < 0):
+        return None
+    k = s1 / (s1 - s2)  # cd 위의 비율
+    return (c[0] + k * (d[0] - c[0]), c[1] + k * (d[1] - c[1]))
+
+
 def closest_pair(poly, rect):
-    """다각형 poly와 사각형 rect(x0, y0, x1, y1) 사이 거리(gz.poly_gap과 같은 값)와 가장 가까운 두 점(몸 점, 진열대 점)."""
+    """다각형 poly와 사각형 rect(x0, y0, x1, y1) 사이 거리(gz.poly_gap과 같은 값)와 가장 가까운 두 점(몸 점, 진열대 점).
+    변이 엇갈려 틈이 0이면 두 점 모두 그 교점(진열대 변 위)이다."""
     box = gz.rect(rect)
     gap = gz.poly_gap(poly, box)
+    if gap == 0.0:
+        for i in range(len(poly)):
+            for j in range(4):
+                x = crossing(poly[i], poly[(i + 1) % len(poly)], box[j], box[(j + 1) % 4])
+                if x is not None:
+                    return gap, x, x
     best = (math.inf, None, None)
     for i in range(len(poly)):
         a, b = poly[i], poly[(i + 1) % len(poly)]
@@ -135,17 +160,34 @@ def grid_value(grid, x, y):
     return grid["data"][j * grid["w"] + i]
 
 
+def odom_point(p_map, truth_pose, odom_base):
+    """지도 점 p_map을 그 로봇의 odom 틀로: 참 자세에서 본 상대 위치를 odom→base_footprint(x, y, yaw)에 얹는다.
+    local costmap의 라이다 장애물은 odom에서 로봇과의 상대 위치에 찍히므로 AMCL 오차(map→odom)를 타지 않는다."""
+    lx, ly = to_body(p_map, truth_pose)
+    x, y, yaw = odom_base
+    c, s = math.cos(yaw), math.sin(yaw)
+    return (x + c * lx - s * ly, y + s * lx + c * ly)
+
+
+def costmap_cells(grid, shelf_pt, truth_pose, odom_base):
+    """costmap 틀(grid['frame'])에 맞춰 진열대 점 · 로봇 중심의 칸 값. odom 틀인데 odom→base가 없으면 None."""
+    frame = grid.get("frame", "")
+    if frame.endswith("map"):
+        pts = (shelf_pt, truth_pose[:2])
+    elif frame.endswith("odom") and odom_base is not None:
+        pts = (odom_point(shelf_pt, truth_pose, odom_base), odom_base[:2])
+    else:
+        pts = None
+    return {"frame": frame, "at_shelf_point": pts and grid_value(grid, *pts[0]),
+            "at_robot_centre": pts and grid_value(grid, *pts[1])}
+
+
 # ---- 참 자세 표본(analyze_gz.gaps와 같은 셈) ----
 
-def clock_robot(tr) -> str:
-    """시계 로봇: 원본처럼 pode1, pode1 참 자세가 없으면 표본이 가장 많은 로봇."""
-    first = gz.ROBOTS[0]
-    return first if tr.get(first) else max(gz.ROBOTS, key=lambda n: len(tr.get(n) or []))
-
-
 def shelf_samples(tr, shelves, near=NEAR_M):
-    """gz.gaps의 진열대 셈을 그대로 돌며 (t, 로봇, 진열대 번호, 틈, 자세)를 낸다. t는 반올림 전 값."""
-    clock = clock_robot(tr)
+    """gz.gaps의 진열대 셈을 그대로 돌며 (t, 로봇, 진열대 번호, 틈, 자세)를 낸다. t는 반올림 전 값.
+    원본처럼 pode1이 시계라 pode1 참 자세가 없으면 아무것도 내지 않는다(원본 truth_gaps.shelf = None)."""
+    clock = gz.ROBOTS[0]
     others = [n for n in gz.ROBOTS if n != clock]
     idx = {n: 0 for n in others}
     for t, x, y, yaw in (tr.get(clock) or [])[::2]:
@@ -174,16 +216,18 @@ def min_sample(samples):
 
 
 def under_span(samples, robot, shelf, t, limit=UNDER_M, link_s=1.0):
-    """t를 품고 같은 로봇 · 진열대 틈이 limit 아래로 이어진 구간(시작, 끝). 표본 사이가 link_s를 넘으면 끊는다."""
-    seq = sorted(s[0] for s in samples if s[1] == robot and s[2] == shelf and s[3] < limit)
-    if t not in seq:
+    """t를 품고 같은 로봇 · 진열대 틈이 limit 아래로 이어진 구간(시작, 끝). 그 짝의 표본을 모두 시각 순으로 보고,
+    limit 이상인 표본이 끼거나 표본 사이가 link_s를 넘으면 끊는다."""
+    seq = sorted((s[0], s[3]) for s in samples if s[1] == robot and s[2] == shelf)
+    times = [x[0] for x in seq]
+    if t not in times or seq[times.index(t)][1] >= limit:
         return None
-    i = j = seq.index(t)
-    while i > 0 and seq[i] - seq[i - 1] <= link_s:
+    i = j = times.index(t)
+    while i > 0 and seq[i - 1][1] < limit and seq[i][0] - seq[i - 1][0] <= link_s:
         i -= 1
-    while j + 1 < len(seq) and seq[j + 1] - seq[j] <= link_s:
+    while j + 1 < len(seq) and seq[j + 1][1] < limit and seq[j + 1][0] - seq[j][0] <= link_s:
         j += 1
-    return seq[i], seq[j]
+    return seq[i][0], seq[j][0]
 
 
 def truth_motion(seq, t, half=0.25):
@@ -239,9 +283,23 @@ class Tracker:
 
     def _apply(self, r, rt):
         out, inp = r.get("out"), r.get("in")
+        if out == "MoveOrderCmd" and r.get("update_id"):
+            # 갱신은 같은 order에 덧붙일 구간만 싣는다(move_orders.py _send_update). 로봇은 앞 구간을 이어 달리고,
+            # 진행(on_move_feedback의 마지막 끝난 seq)은 새 goal_id로 이어서 온다
+            s = self._robot(r["robot"])
+            cmd = s["cmd"]
+            if cmd and cmd["out"] == "MoveOrderCmd" and cmd.get("order_id") == r.get("order_id"):
+                segs = {seg["seq_id"]: seg for seg in cmd["base"]}
+                segs.update({seg["seq_id"]: {**seg, "sent_t": rt} for seg in r.get("base") or []})
+                cmd.update(goal_id=r["goal_id"], update_id=r["update_id"], update_t=rt, result=None,
+                           base=[segs[k] for k in sorted(segs)])
+                cmd.pop("cancel_t", None)
+                return
         if out in CMDS:
             s = self._robot(r["robot"])
             s["cmd"], s["done_seq"] = {"t": rt, **r, "result": None}, None
+            if out == "MoveOrderCmd":
+                s["cmd"]["base"] = [{**seg, "sent_t": rt} for seg in r.get("base") or []]
         elif out == "CancelCmd":
             cmd = self._robot(r["robot"])["cmd"]
             if cmd and r.get("goal_id") == cmd.get("goal_id"):
@@ -273,6 +331,12 @@ def activity_at(rec, robot, t, window=EVENT_WINDOW_S):
     return tk.get(robot, t, window)
 
 
+def current_seg(cmd, done):
+    """order의 구간 가운데 지금 달리는 것: 마지막 끝난 seq(done)보다 큰 첫 구간. 모두 끝났으면 마지막 구간."""
+    segs = (cmd or {}).get("base") or []
+    return next((s for s in segs if done is None or s["seq_id"] > done), segs[-1] if segs else None)
+
+
 def cmd_summary(act, cleaners, robot):
     """하던 일 한 줄, 갈래 이름(판끼리 견줄 때 쓰는 짧은 이름), 그 명령의 경로 점들."""
     role = "청소" if robot in cleaners else "운반"
@@ -286,13 +350,13 @@ def cmd_summary(act, cleaners, robot):
         text = f"MoveCmd {target} #{cmd['goal_id']}({cmd['t']:.1f} s) {how}, 끝 ({cmd['x']:.3f}, {cmd['y']:.3f})"
         group = f"{role}:{KIND.sub('', target)}"
     elif kind == "MoveOrderCmd":
-        segs = cmd.get("base") or []
-        done = act["done_seq"]
-        cur = next((s for s in segs if done is None or s["seq_id"] > done), segs[-1] if segs else None)
+        cur = current_seg(cmd, act["done_seq"])
         path = (cur or {}).get("path") or []
         mode = cur["mode"] if cur else "?"
         ctrl = (cur or {}).get("controller_id") or ("NavFn + 기본 controller" if mode == "nav_goal" else "")
-        text = (f"MoveOrderCmd {cmd['order_id']} #{cmd['goal_id']}({cmd['t']:.1f} s) 구간 {cur and cur['seq_id']} "
+        upd = f" 갱신 {cmd['update_id']}" if cmd.get("update_id") else ""
+        sent = (cur or {}).get("sent_t", cmd["t"])
+        text = (f"MoveOrderCmd {cmd['order_id']} #{cmd['goal_id']}{upd}, 구간 {cur and cur['seq_id']}({sent:.1f} s 보냄) "
                 f"{mode} → {cur and cur['end_node']} {ctrl}".rstrip())
         group = f"{role}:{mode}"
     elif kind == "RetreatCmd":
@@ -312,42 +376,64 @@ def cmd_summary(act, cleaners, robot):
 
 # ---- 한 판 ----
 
+TF_AGE_MAX_S = 0.2  # odom→base_footprint가 t보다 이만큼 넘게 묵었으면 쓰지 않는다
+
+
+def stamp_s(header):
+    return header.stamp.sec + header.stamp.nanosec * 1e-9
+
+
 def bag_extras(bag, robot, t, sim_of):
-    """t 직전의 /<로봇>/plan · plan_kept · costmap, 그리고 t-1 ~ t+0.5 s의 cmd_vel. sim_of는 bag 시각 -> 시뮬 s."""
+    """t 직전의 /<로봇>/plan · plan_kept · costmap · odom→base_footprint(모두 메시지 header 시각, 시뮬 s)와
+    t-1 ~ t+0.5 s의 cmd_vel. cmd_vel에는 header가 없어 sim_of(bag 벽시계 -> 시뮬 s, 참 자세 짝 사이 선형)로 시각을 단다."""
     import rosbag2_py
     from geometry_msgs.msg import Twist
     from nav_msgs.msg import OccupancyGrid, Path as NavPath
     from rclpy.serialization import deserialize_message
+    from tf2_msgs.msg import TFMessage
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=str(bag), storage_id="mcap"),
                 rosbag2_py.ConverterOptions("cdr", "cdr"))
     have = {m.name for m in reader.get_all_topics_and_types()}
-    kinds = {"plan": NavPath, "plan_kept": NavPath, "cmd_vel": Twist,
+    kinds = {"plan": NavPath, "plan_kept": NavPath, "cmd_vel": Twist, "tf": TFMessage,
              "local_costmap/costmap": OccupancyGrid, "global_costmap/costmap": OccupancyGrid}
     names = {f"/{robot}/{k}": k for k in kinds if f"/{robot}/{k}" in have}
-    out = {"topics": sorted(names), "cmd_vel": []}
+    out = {"topics": sorted(n for n, k in names.items() if k != "tf"), "cmd_vel": [], "odom_base": None}
     if not names:
         return out
     reader.set_filter(rosbag2_py.StorageFilter(topics=list(names)))
     while reader.has_next():
-        topic, data, stamp = reader.read_next()
-        k, ts = names[topic], sim_of(stamp * 1e-9)
-        if ts is None or ts > t + 0.5:
-            continue
+        topic, data, wall = reader.read_next()
+        k = names[topic]
         if k == "cmd_vel":
-            if ts >= t - 1.0:
+            ts = sim_of(wall * 1e-9)
+            if ts is not None and t - 1.0 <= ts <= t + 0.5:
                 m = deserialize_message(data, Twist)
                 out["cmd_vel"].append((round(ts, 3), round(m.linear.x, 4), round(m.angular.z, 3)))
             continue
+        m = deserialize_message(data, kinds[k])
+        if k == "tf":
+            for tf in m.transforms:
+                ts = stamp_s(tf.header)
+                if (tf.header.frame_id.endswith("odom") and tf.child_frame_id.endswith("base_footprint")
+                        and ts <= t and (out["odom_base"] is None or ts >= out["odom_base"]["t"])):
+                    q, p = tf.transform.rotation, tf.transform.translation
+                    yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+                    out["odom_base"] = {"t": ts, "pose": (p.x, p.y, yaw)}
+            continue
+        ts = stamp_s(m.header)
         if ts > t:
             continue
-        m = deserialize_message(data, kinds[k])
         if k.startswith("plan"):
             out[k] = {"t": round(ts, 2), "points": [(p.pose.position.x, p.pose.position.y) for p in m.poses]}
         else:
             info = m.info
             out[k] = {"t": round(ts, 2), "res": info.resolution, "ox": info.origin.position.x,
-                      "oy": info.origin.position.y, "w": info.width, "h": info.height, "data": list(m.data)}
+                      "oy": info.origin.position.y, "w": info.width, "h": info.height, "data": list(m.data),
+                      "frame": m.header.frame_id}
+    ob = out["odom_base"]
+    if ob is not None and t - ob["t"] > TF_AGE_MAX_S:
+        out["odom_base"] = None
     return out
 
 
@@ -372,12 +458,24 @@ def sim_clock(bag):
     return lambda s: clock_map(pairs, s)
 
 
-def clock_map(pairs, s):
-    """(벽 s, 시뮬 s) 짝 목록에서 벽 시각 s의 시뮬 시각(가장 가까운 앞 짝 + 지난 벽 시간)."""
-    if not pairs or s < pairs[0][0]:
+PAIR_GAP_MAX_S = 0.5  # 참 자세 짝 사이 벽시계 간격이 이보다 길면(시뮬이 멎었거나 기록이 빔) 시각을 모른다고 한다
+
+
+def clock_map(pairs, s, gap_max=PAIR_GAP_MAX_S):
+    """(벽 s, 시뮬 s) 짝 목록에서 벽 시각 s의 시뮬 시각. 앞뒤 두 짝 사이를 선형으로 잇고, 짝 범위 밖이거나
+    두 짝 사이가 gap_max를 넘으면 None(시뮬과 벽시계의 빠르기가 달라도 짝 사이만큼만 틀린다)."""
+    if not pairs:
         return None
-    i = bisect.bisect_right([p[0] for p in pairs], s) - 1
-    return pairs[i][1] + (s - pairs[i][0])
+    walls = [p[0] for p in pairs]
+    i = bisect.bisect_right(walls, s) - 1
+    if i < 0 or (i == len(pairs) - 1 and s > walls[i]):
+        return None
+    if s == walls[i]:
+        return pairs[i][1]
+    (w0, t0), (w1, t1) = pairs[i], pairs[i + 1]
+    if w1 - w0 > gap_max:
+        return None
+    return t0 + (t1 - t0) * (s - w0) / (w1 - w0)
 
 
 def describe(run: Path, with_bag_extras=True) -> dict:
@@ -386,7 +484,7 @@ def describe(run: Path, with_bag_extras=True) -> dict:
     tr = gz.truth(run / "bag")
     samples = list(shelf_samples(tr, gz.SITE.shelves))
     counts = {n: len(tr.get(n) or []) for n in gz.ROBOTS}
-    row = {"run": run.name, "path": str(run), "clock": clock_robot(tr), "truth_samples": counts,
+    row = {"run": run.name, "path": str(run), "truth_samples": counts,
            "meta": (run / "run_meta.txt").read_text(encoding="utf-8").splitlines()[:1]
            if (run / "run_meta.txt").exists() else []}
     best = min_sample(samples)
@@ -407,7 +505,8 @@ def describe(run: Path, with_bag_extras=True) -> dict:
          "shelf": k, "shelf_name": shelf_name(k, shelf), "face": face_of(shelf_pt, shelf),
          "shelf_point": [round(v, 4) for v in shelf_pt], "body_point_local": [round(v, 4) for v in local],
          "body_part": body_part(local), "truth_pose": [round(v, 4) for v in pose],
-         "activity": text, "group": group, "cmd_t": (act["cmd"] or {}).get("t"), "state": st and st["state"],
+         "activity": text, "group": group, "state": st and st["state"],
+         "cmd_t": (current_seg(act["cmd"], act["done_seq"]) or {}).get("sent_t", (act["cmd"] or {}).get("t")),
          "reported_pose": st and [round(st["x"], 4), round(st["y"], 4), round(st["yaw"], 4)],
          "reported_minus_truth_m": st and round(math.dist((st["x"], st["y"]), pose[:2]), 4),
          "clean_events": act["clean_events"], "truth_motion": motion, "motion": motion_kind(motion),
@@ -426,10 +525,12 @@ def describe(run: Path, with_bag_extras=True) -> dict:
             p = ex.get(k2)
             m[k2] = p and {"t": p["t"], "n": len(p["points"]), "to_shelf_m": r4(polyline_rect_gap(p["points"], shelf)),
                            "truth_off_m": r4(point_polyline(pose[:2], p["points"]))}
+        ob = ex["odom_base"]
+        m["odom_base"] = ob and {"t": round(ob["t"], 3), "pose": [round(v, 4) for v in ob["pose"]]}
         for k2 in ("local_costmap/costmap", "global_costmap/costmap"):
             g = ex.get(k2)
-            m[k2] = g and {"t": g["t"], "res": round(g["res"], 4), "at_shelf_point": grid_value(g, *shelf_pt),
-                           "at_robot_centre": grid_value(g, *pose[:2])}
+            m[k2] = g and {"t": g["t"], "res": round(g["res"], 4),
+                           **costmap_cells(g, shelf_pt, pose, ob and ob["pose"])}
     row["moment"] = m
     return row
 
@@ -469,7 +570,9 @@ def table(rows) -> str:
     for r in rows:
         m = r["moment"]
         if m is None:
-            lines.append(f"| {r['run']} | 진열대 0.15 m 안 표본 없음 | | | | | | | | | |")
+            why = ("pode1 참 자세 없음: 원본 gaps()처럼 재지 않음(None)" if not r["truth_samples"].get("pode1")
+                   else "진열대 0.15 m 안 표본 없음")
+            lines.append(f"| {r['run']} | {why} | | | | | | | | | |")
             continue
         mo = m["truth_motion"] or {}
         plans = []
@@ -485,13 +588,17 @@ def table(rows) -> str:
         costs = []
         for k in ("local_costmap/costmap", "global_costmap/costmap"):
             g = m.get(k)
-            if g:
-                costs.append(f"{k.split('/')[0]}({g['t']} s, {g['res']} m) {g['at_shelf_point']} · {g['at_robot_centre']}")
+            if g and g["at_shelf_point"] is None and g["at_robot_centre"] is None and g["frame"].endswith("odom") \
+                    and not m.get("odom_base"):
+                costs.append(f"{k.split('/')[0]}({g['t']} s, {g['frame']} 틀): t 직전 odom→base_footprint 없음, 못 읽음")
+            elif g:
+                costs.append(f"{k.split('/')[0]}({g['t']} s, {g['res']} m, {g['frame']} 틀) "
+                             f"{g['at_shelf_point']} · {g['at_robot_centre']}")
         if "bag_topics_for_robot" in m and not costs:
             costs.append(f"bag에 /{m['robot']}의 costmap 토픽 없음")
         span = m["under_2cm_span"]
         lines.append(
-            f"| {r['run']}{'' if r['clock'] == 'pode1' else ' (시계 ' + r['clock'] + ')'} "
+            f"| {r['run']} "
             f"| {m['gap_m']} · {m['t']} | {m['robot']}({m['role']}) | {m['shelf_name']} {m['face']} "
             f"| {m['body_part']} ({m['body_point_local'][0]}, {m['body_point_local'][1]}) | {m['activity']} "
             f"| {m['state']} · {m['motion']} ({mo.get('v_mps')}, {mo.get('w_rps')}) "
@@ -526,19 +633,34 @@ def group_table(rows) -> str:
     return "\n".join(lines)
 
 
+def run_labels(paths):
+    """판 이름. 겹치는 판끼리는 겹치지 않을 때까지 위 폴더 이름을 붙인다(ngc1211/h4/1_on, ngc1211_h4re/h4/1_on)."""
+    paths = [Path(p) for p in paths]
+    depth = [1] * len(paths)
+    while True:
+        labels = ["/".join(p.parts[-d:]) for p, d in zip(paths, depth)]
+        clash = [i for i, s in enumerate(labels) if labels.count(s) > 1 and depth[i] < len(paths[i].parts)]
+        if not clash:
+            return labels
+        for i in clash:
+            depth[i] += 1
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("runs", nargs="+", type=Path)
+    ap.add_argument("runs", nargs="+", type=Path, help="판 폴더, 또는 앞서 --json으로 낸 json(판 하나씩 돌린 결과 합치기)")
     ap.add_argument("--md", type=Path)
     ap.add_argument("--json", type=Path)
     a = ap.parse_args()
     rows = []
-    names = [run.name for run in a.runs]
     for run in a.runs:
+        if run.suffix == ".json":
+            rows += json.loads(run.read_text(encoding="utf-8"))
+            continue
         rows.append(describe(run))
-        if names.count(run.name) > 1:  # 다른 묶음의 같은 판 이름은 묶음 폴더를 붙여 가른다
-            rows[-1]["run"] = f"{run.parent.name}/{run.name}"
         print(json.dumps({k: v for k, v in rows[-1].items() if k != "groups"}, ensure_ascii=False))
+    for row, label in zip(rows, run_labels([row["path"] for row in rows])):
+        row["run"] = label
     text = table(rows) + "\n\n" + group_table(rows) + "\n"
     print(text)
     if a.md:
