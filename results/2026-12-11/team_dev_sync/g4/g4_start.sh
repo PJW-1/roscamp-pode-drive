@@ -18,13 +18,14 @@ flock -n "$HEAVY_LOCK" true 2>/dev/null && { say "slot $HEAVY_LOCK is not held";
 exec 8> "$B/.g4_start.lock"   # 같은 사본을 두 실행이 동시에 바꾸지 않게
 flock -n 8 || { say "another g4_start.sh is using $B: stop"; exit 1; }
 [ -n "${REQUIRE:-}" ] || { say "set REQUIRE to the commit that holds the 0.6 criteria and these tools"; exit 1; }
-cd "$SRC" && git fetch -q origin && git checkout -q -f origin/test/team-sync-g4-2026-12-11 || { say "cannot check out the G4 branch"; exit 12; }
+RUN_BRANCH=${RUN_BRANCH:-test/team-sync-g4-2026-12-11}   # 12-12 팀 dev H4 3판은 test/team-sync-h4-2026-12-12
+cd "$SRC" && git fetch -q origin && git checkout -q -f "origin/$RUN_BRANCH" || { say "cannot check out $RUN_BRANCH"; exit 12; }
 for c in $REQUIRE bcb76d1e 0daa81e52 044f5cace; do
   git merge-base --is-ancestor "$c" HEAD || { say "checked-out tree does not contain $c: stop"; exit 12; }
 done
 Q=$SRC/results/2026-12-11/team_dev_sync/g4
 [ -f "$Q/g4_queue.sh" ] || { say "no $Q/g4_queue.sh in the run tree: stop"; exit 12; }
-say "src head $(git rev-parse HEAD) ($(git log --oneline -1 | cut -c1-80))"
+say "src head $(git rev-parse HEAD) ($(git log --oneline -1 | cut -c1-80)) branch=$RUN_BRANCH scenes=${SCENES:-g4 h4} time_no_stop=${TIME_NO_STOP:-0}"
 # shellcheck disable=SC1091
 source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh
 nice -n 10 colcon build --symlink-install > "$B/build.log" 2>&1; rc=$?

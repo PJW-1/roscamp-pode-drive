@@ -91,10 +91,12 @@ def run_h4(d: Path, dom: str) -> dict:
     return out
 
 
-def final(r: Path) -> int:
-    res = {"scenes": {}, "verdict": None}
+def final(r: Path, scenes: tuple = ("g4", "h4")) -> int:
+    res = {"scenes": {}, "verdict": None, "scenes_run": list(scenes)}
     bad = und = False
-    for scene, dirs in (("g4", [r / "g4" / f"run{i}" for i in (1, 2, 3)]), ("h4", [r / "h4" / f"{i}_on" for i in (1, 2, 3)])):
+    dirs_of = {"g4": [r / "g4" / f"run{i}" for i in (1, 2, 3)], "h4": [r / "h4" / f"{i}_on" for i in (1, 2, 3)]}
+    for scene in scenes:
+        dirs = dirs_of[scene]
         runs = []
         for d in dirs:
             j = load(d / "g4_run.json")
@@ -106,12 +108,16 @@ def final(r: Path) -> int:
             und |= bool(j["undetermined"])
             runs.append({"run": d.name, **j})
         res["scenes"][scene] = runs
-    try:
+    tot = None
+    if "h4" in scenes:
+      try:
         tot = [json.loads(x) for x in (r / "h4_judge_all.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()][-1]
-    except (OSError, ValueError, IndexError):
+      except (OSError, ValueError, IndexError):
         tot = None
     res["h4_three_runs"] = tot
-    if not tot or tot.get("runs") != 3 or tot.get("verdict") not in ("pass", "fail"):
+    if "h4" not in scenes:
+        pass
+    elif not tot or tot.get("runs") != 3 or tot.get("verdict") not in ("pass", "fail"):
         und = True
     elif tot["verdict"] == "fail":
         bad = True
@@ -127,7 +133,10 @@ if __name__ == "__main__":
             fn = {"g4": run_g4, "h4": run_h4}[sys.argv[2]]
             print(json.dumps(fn(Path(sys.argv[3]), sys.argv[4])))
             sys.exit(0)
-        sys.exit(final(Path(sys.argv[2])))
+        scenes = tuple(sys.argv[3].split()) if len(sys.argv) > 3 else ("g4", "h4")
+        if not scenes or any(x not in ("g4", "h4") for x in scenes):
+            raise ValueError(f"scenes must be g4 and/or h4: {scenes}")
+        sys.exit(final(Path(sys.argv[2]), scenes))
     except Exception as exc:  # 이 도구의 오류는 판정 불가로 멈추게 한다
         print(json.dumps({"tool_error": repr(exc)}))
         sys.exit(2)

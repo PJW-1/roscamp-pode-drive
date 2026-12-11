@@ -6,6 +6,8 @@
 # 창 3 도구(NGC)는 늘 BUILD_DIR 옆 소스 트리 안의 results/2026-12-11/narrow_gap_costmap/scripts를 쓴다(다른 트리 지정 없음).
 # R은 새 폴더여야 한다(옛 판정 파일 · DONE을 다시 읽지 않게).
 # 끝 코드: 0 G4 지킴, 4 못 지킴(같은 까닭 두 번으로 멈춘 경우 포함), 3 판정 불가, 1 설정 문제로 시작 못 함
+# SCENES: 돌 장면(기본 "g4 h4", 12-12 팀 dev H4 3판은 "h4"). TIME_NO_STOP=1: 시간 항목(time:*, h4:cleaner_o_in_sum_le_274.5)은
+#   판마다 판정 · 기록하지만 "같은 까닭 두 번" 멈춤 셈에서 뺀다(12-12 02:5x 사용자 결정, 기록 문서 0.7절). 기능 · 안전 항목은 그대로 센다.
 # ROS setup이 빈 변수를 읽으므로 set -u를 쓰지 않는다
 D=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 : "${BUILD_DIR:?}" "${R:?}" "${REQUIRE:?set REQUIRE to the 0.6 criteria commit}"
@@ -15,6 +17,9 @@ NGC=$SRC/results/2026-12-11/narrow_gap_costmap/scripts
 . "$NGC/common.sh" || exit 1
 export G4_DOMAIN=86 H4_DOMAIN=87 BUILD_DIR R HEAVY_LOCK HEAVY_LOCK_HELD
 [ -e "$R/g4" ] || [ -e "$R/h4" ] && { echo "R=$R already has g4/ or h4/: use a new R"; exit 1; }
+SCENES=${SCENES:-g4 h4}
+case " $SCENES " in " g4 h4 "|" g4 "|" h4 ") ;; *) echo "SCENES='$SCENES' must be 'g4 h4', 'g4' or 'h4'"; exit 1 ;; esac
+case ${TIME_NO_STOP:-0} in 0|1) ;; *) echo "TIME_NO_STOP must be 0 or 1"; exit 1 ;; esac
 mkdir -p "$R"; LOG=$R/g4_queue.log
 case $(readlink -f "$HEAVY_LOCK") in
   "$(readlink -f "$HOME/ros2camp/.heavy_run.lock")"|"$(readlink -f "$HOME/ros2camp/.heavy_run.lock2")") ;;
@@ -30,7 +35,7 @@ done
 grep -q 'DOMAIN=${G4_DOMAIN' "$NGC/g4/run_g4.sh" && grep -q 'DOMAIN=${H4_DOMAIN' "$NGC/h4/run_h4.sh" \
   && grep -q '^stop_launch()' "$NGC/h4/run_h4.sh" && domain_ok 86 > /dev/null && domain_ok 87 > /dev/null \
   || { say "runner is not the fixed one (domain env, stop_launch, domain_ok 86/87): stop"; exit 1; }
-say "g4 queue start src=$SRC head=$(git -C "$SRC" rev-parse HEAD) build=$BUILD_DIR runs=$R lock=$HEAVY_LOCK"
+say "g4 queue start src=$SRC head=$(git -C "$SRC" rev-parse HEAD) build=$BUILD_DIR runs=$R lock=$HEAVY_LOCK scenes='$SCENES' time_no_stop=${TIME_NO_STOP:-0}"
 
 judge_env() {  # h4_judge.py는 rosbag2_py가 있어야 한다: 서브셸에서 환경을 읽고 돈다
   ( # shellcheck disable=SC1090
@@ -60,6 +65,8 @@ scene() {  # $1 g4|h4. 끝 코드 0 세 판 판정함, 4 같은 까닭 두 번, 
       || { say "$s run $i cannot read the judgement: stop"; return 3; }
     [ "$why" = UNDET ] && { say "$s run $i undetermined: stop"; return 3; }
     for k in $why; do
+      if [ "${TIME_NO_STOP:-0}" = 1 ]; then case $k in time:*|h4:cleaner_o_in_sum_le_274.5)
+        say "$s run $i: '$k' judged and recorded, not counted for the stop rule (TIME_NO_STOP=1)"; continue ;; esac; fi
       seen[$k]=$(( ${seen[$k]:-0} + 1 ))
       [ "${seen[$k]}" -ge 2 ] && { say "$s: same failure '$k' twice: stop"; return 4; }
     done
@@ -68,7 +75,7 @@ scene() {  # $1 g4|h4. 끝 코드 0 세 판 판정함, 4 같은 까닭 두 번, 
 }
 
 st=0
-for s in g4 h4; do
+for s in $SCENES; do
   scene "$s"; st=$?
   python3 "$NGC/regress.py" "$R" --scene "$s" --json "$R/regress_$s.json" >> "$LOG" 2>&1; say "$s regress rc=$? (기록만)"
   [ "$st" = 0 ] || break
@@ -78,7 +85,7 @@ if [ "${#H[@]}" -gt 0 ]; then
   judge_env python3 "$NGC/h4/h4_judge.py" "${H[@]}" > "$R/h4_judge_all.jsonl" 2> "$R/h4_judge_all.err"
   say "h4 three-run judge rc=$?"
 fi
-python3 "$D/g4_judge.py" final "$R" >> "$LOG" 2>&1; fin=$?
+python3 "$D/g4_judge.py" final "$R" "$SCENES" >> "$LOG" 2>&1; fin=$?
 [ "$fin" = 2 ] && fin=3                    # 종합 판정 도구 오류 = 판정 불가
 [ "$st" = 3 ] && [ "$fin" = 0 ] && fin=3   # 장면이 판정 불가로 멈췄으면 지킴으로 끝내지 않는다
 say "g4 queue end: scene status=$st final=$fin (0 지킴, 4 못 지킴, 3 판정 불가) -> $R/g4_verdict.json"
