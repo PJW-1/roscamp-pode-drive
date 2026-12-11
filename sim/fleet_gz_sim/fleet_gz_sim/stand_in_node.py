@@ -216,7 +216,14 @@ class SimStandIn(Node):
         try:
             while rclpy.ok():
                 stopped = self._stopped(robot, turn, handle, watch)
-                if stopped is not None:
+                if stopped is not None:  # 끊긴 도킹도 그때까지의 틈을 남긴다
+                    with self._lock:
+                        pose, replaced = self._pose.get(robot), self._turn[robot] != turn
+                    cut = ("canceled" if handle.is_cancel_requested else
+                           "replaced" if replaced else "gazebo time stopped")
+                    if pose is not None:
+                        self._park_record(robot, handle.request.dock_id, False,
+                                          dock_outcome(pose, plan.end), gaps, cut)
                     return stopped
                 with self._lock:
                     pose, seen = self._pose.get(robot), self._pose_at.get(robot)
@@ -246,6 +253,17 @@ class SimStandIn(Node):
             pub.publish(Twist())  # 어떻게 끝나든 바퀴를 세운다
         return self._judge(robot, handle, plan.end, gaps=gaps, why=why)
 
+    def _park_record(self, robot: str, dock_id: str, ok: bool, outcome, gaps, why: str) -> None:
+        """주차 도킹 결과 줄과, 판 폴더 로그에서 grep PARK_DOCK으로 모을 key=value 줄."""
+        ex, ey = outcome[1], outcome[2]
+        self.get_logger().info(
+            f"{robot}: dock {dock_id} {'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm, "
+            f"min gap shelf {gaps[0]:.3f} m wall {gaps[1]:.3f} m" + (f": {why}" if why else ""))
+        self.get_logger().info(
+            f"PARK_DOCK robot={robot} dock={dock_id} ok={int(ok)} ex_cm={ex:.1f} "
+            f"ey_cm={ey:.1f} min_shelf_m={gaps[0]:.3f} min_wall_m={gaps[1]:.3f} "
+            f"body_r_m={BODY_RADIUS_M} why={why.replace(' ', '_') or '-'}")
+
     def _judge(self, robot: str, handle, target, gaps=None, why=""):
         with self._lock:
             pose = self._pose.get(robot)
@@ -253,18 +271,14 @@ class SimStandIn(Node):
             self.get_logger().warn(f"{robot}: no truth pose yet, dock fails")
             handle.abort()
             return Dock.Result(success=False)
-        ok, ex, ey, eyaw = dock_outcome(pose, target)
+        outcome = dock_outcome(pose, target)
+        ok, ex, ey, eyaw = outcome
         ok = ok and not why
-        dock_id = handle.request.dock_id
-        text = f"{robot}: dock {dock_id} {'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm"
-        if gaps is not None:
-            text += f", min gap shelf {gaps[0]:.3f} m wall {gaps[1]:.3f} m"
-        self.get_logger().info(text + (f": {why}" if why else ""))
-        if gaps is not None:  # 판 폴더 로그에서 grep PARK_DOCK으로 모은다
-            self.get_logger().info(
-                f"PARK_DOCK robot={robot} dock={dock_id} ok={int(ok)} ex_cm={ex:.1f} "
-                f"ey_cm={ey:.1f} min_shelf_m={gaps[0]:.3f} min_wall_m={gaps[1]:.3f} "
-                f"body_r_m={BODY_RADIUS_M} why={why.replace(' ', '_') or '-'}")
+        if gaps is None:
+            self.get_logger().info(f"{robot}: dock {handle.request.dock_id} "
+                                   f"{'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm")
+        else:
+            self._park_record(robot, handle.request.dock_id, ok, outcome, gaps, why)
         handle.succeed() if ok else handle.abort()
         return Dock.Result(success=ok, error_x_cm=ex, error_y_cm=ey, error_yaw_deg=eyaw)
 
