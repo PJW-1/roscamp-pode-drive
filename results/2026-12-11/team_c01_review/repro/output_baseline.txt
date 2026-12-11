@@ -1,0 +1,149 @@
+checkout HEAD 02e6cf69c Merge branch 'docs/tt96-pre-test' into test/it-1212
+fleet_core from /home/pjw/gg_build/it1212/baseline_258400e69_parent/fleet_core
+calls.py from 258400e69^
+fleet map arena_d2: the corner of path work_in from N_W to X_W, then express at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path out_in from N_E to X_E, then express at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_W to X_E, then j_e_down at X_E passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: the corner of path express from X_E to X_W, then j_w_down at X_W passes 0.115 m from the end of the shelf (0.5, 0.775, 1.48, 0.79), wants 0.15
+fleet map arena_d2: path work_in from N_W to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path out_in from N_E to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_W to X_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path express from X_E to X_W passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_w_down from X_W to N_W passes 0.050 m from WORK_DOCK, inside the body radius 0.085, but does not list it
+fleet map arena_d2: path j_e_down from X_E to N_E passes 0.050 m from OUT_DOCK, inside the body radius 0.085, but does not list it
+==== q1: dispatch closed, call withdrawn ====
+work station WORK, dock node W, dock zone WORK_DOCK
+filler=r2 (at W), waiter=r1 (at W_Q)
+before: r2: phase=AT_STATION dest=WORK node=W called=False committed=False goal=None held=['HALL', 'J_W', 'WORK_DOCK'] basket_check=False
+before: r1: phase=TO_WORK dest=WORK node=W_Q called=True committed=False goal=W_Q held=['HALL'] basket_check=False
+open_calls before: [1001]
+gate closed: dispatch_gate= ['mode']
+call 1001 withdrawn: open_calls= []
+r2 released and called to OUTBOUND by name (goal 2000)
+tick 0 t=0.5: r1: phase=TO_PARK dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='HALL to P-1', robot='r1', trip_id='')
+    out MoveOrderCmd(robot='r1', goal_id=4, order_id='r1-4', update_id=0, stitch_node='', base=(SegmentOut(seq_id=1, mode='nav_goal', end_node='P-1', zones=('HALL',), path=(), x=0.13, y=0.15, yaw=1.5707963267948966, controller_id=''),), horizon=(), priority=0)
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r1-4: base to P-1', robot='r1', trip_id='')
+    out EventOut(level='INFO', code='LANE_DIRECTION_SET', detail='EXPRESS from X_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='WORK_DOCK+J_W+HALL+EXPRESS+J_E+OUT_DOCK to O', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r2-5: base to O', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='RETREAT_START', detail='backs to N_W', robot='r2', trip_id='')
+tick 1 t=1.0: r1: phase=PARKED dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r1-4 seq 1 (nav_goal) to P-1', robot='r1', trip_id='')
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-5 seq 1 (retreat) to N_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='RETREAT_DONE', detail='stands at N_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-5 seq 2 (follow_path) to O', robot='r2', trip_id='')
+end: r2: phase=AT_STATION dest=OUTBOUND node=O called=False committed=False goal=None held=['OUT_DOCK'] basket_check=False
+end: r1: phase=PARKED dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+waiter nodes: W_Q -> P-1
+    result DispatchResult(goal_id=2000, success=True, robot_id='r2', reason='', error_x_cm=0.0, error_y_cm=0.0, error_yaw_deg=0.0)
+VERDICT q1 gate_closed=True withdraw=True: waiter r1 never entered the work dock (nodes W_Q -> P-1), ends at P-1 phase PARKED; call 1001 not accepted; open_calls=[]
+==== q1_open (control): dispatch open, call withdrawn ====
+work station WORK, dock node W, dock zone WORK_DOCK
+filler=r2 (at W), waiter=r1 (at W_Q)
+before: r2: phase=AT_STATION dest=WORK node=W called=False committed=False goal=None held=['HALL', 'J_W', 'WORK_DOCK'] basket_check=False
+before: r1: phase=TO_WORK dest=WORK node=W_Q called=True committed=False goal=W_Q held=['HALL'] basket_check=False
+open_calls before: [1001]
+call 1001 withdrawn: open_calls= []
+r2 released and called to OUTBOUND by name (goal 2000)
+tick 0 t=0.5: r1: phase=TO_PARK dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='HALL to P-1', robot='r1', trip_id='')
+    out MoveOrderCmd(robot='r1', goal_id=4, order_id='r1-4', update_id=0, stitch_node='', base=(SegmentOut(seq_id=1, mode='nav_goal', end_node='P-1', zones=('HALL',), path=(), x=0.13, y=0.15, yaw=1.5707963267948966, controller_id=''),), horizon=(), priority=0)
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r1-4: base to P-1', robot='r1', trip_id='')
+    out EventOut(level='INFO', code='LANE_DIRECTION_SET', detail='EXPRESS from X_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='WORK_DOCK+J_W+HALL+EXPRESS+J_E+OUT_DOCK to O', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r2-5: base to O', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='RETREAT_START', detail='backs to N_W', robot='r2', trip_id='')
+tick 1 t=1.0: r1: phase=PARKED dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r1-4 seq 1 (nav_goal) to P-1', robot='r1', trip_id='')
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-5 seq 1 (retreat) to N_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='RETREAT_DONE', detail='stands at N_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-5 seq 2 (follow_path) to O', robot='r2', trip_id='')
+end: r2: phase=AT_STATION dest=OUTBOUND node=O called=False committed=False goal=None held=['OUT_DOCK'] basket_check=False
+end: r1: phase=PARKED dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+waiter nodes: W_Q -> P-1
+    result DispatchResult(goal_id=2000, success=True, robot_id='r2', reason='', error_x_cm=0.0, error_y_cm=0.0, error_yaw_deg=0.0)
+VERDICT q1 gate_closed=False withdraw=True: waiter r1 never entered the work dock (nodes W_Q -> P-1), ends at P-1 phase PARKED; call 1001 not accepted; open_calls=[]
+==== q1_closed_only: dispatch closed, call kept ====
+work station WORK, dock node W, dock zone WORK_DOCK
+filler=r2 (at W), waiter=r1 (at W_Q)
+before: r2: phase=AT_STATION dest=WORK node=W called=False committed=False goal=None held=['HALL', 'J_W', 'WORK_DOCK'] basket_check=False
+before: r1: phase=TO_WORK dest=WORK node=W_Q called=True committed=False goal=W_Q held=['HALL'] basket_check=False
+open_calls before: [1001]
+gate closed: dispatch_gate= ['mode']
+r2 released and called to OUTBOUND by name (goal 2000)
+tick 0 t=0.5: r1: phase=TO_PARK dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='HALL to P-1', robot='r1', trip_id='')
+    out MoveOrderCmd(robot='r1', goal_id=4, order_id='r1-4', update_id=0, stitch_node='', base=(SegmentOut(seq_id=1, mode='nav_goal', end_node='P-1', zones=('HALL',), path=(), x=0.13, y=0.15, yaw=1.5707963267948966, controller_id=''),), horizon=(), priority=0)
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r1-4: base to P-1', robot='r1', trip_id='')
+    out EventOut(level='INFO', code='LANE_DIRECTION_SET', detail='EXPRESS from X_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='WORK_DOCK+J_W+HALL+EXPRESS+J_E+OUT_DOCK to O', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r2-5: base to O', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='RETREAT_START', detail='backs to N_W', robot='r2', trip_id='')
+tick 1 t=1.0: r1: phase=PARKED dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r1-4 seq 1 (nav_goal) to P-1', robot='r1', trip_id='')
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-5 seq 1 (retreat) to N_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='RETREAT_DONE', detail='stands at N_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-5 seq 2 (follow_path) to O', robot='r2', trip_id='')
+end: r2: phase=AT_STATION dest=OUTBOUND node=O called=False committed=False goal=None held=['OUT_DOCK'] basket_check=False
+end: r1: phase=PARKED dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+waiter nodes: W_Q -> P-1
+    result DispatchResult(goal_id=2000, success=True, robot_id='r2', reason='', error_x_cm=0.0, error_y_cm=0.0, error_yaw_deg=0.0)
+VERDICT q1 gate_closed=True withdraw=False: waiter r1 never entered the work dock (nodes W_Q -> P-1), ends at P-1 phase PARKED; call 1001 not accepted; open_calls=[1001]
+==== q1_real: two orders, the order core withdraws the call when the gate closes ====
+filler=r2 (at W), waiter=r1 (at W_Q)
+before: r2: phase=AT_STATION dest=WORK node=W called=False committed=False goal=None held=['HALL', 'J_W', 'WORK_DOCK'] basket_check=False
+before: r1: phase=TO_WORK dest=WORK node=W_Q called=True committed=False goal=W_Q held=['HALL'] basket_check=False
+open_calls before: [2]
+gate closed by the mode reason: dispatch_gate= ['mode'] open_calls now: []
+r2 released and called to OUTBOUND by name (goal 2000)
+tick 0 t=0.5: r1: phase=TO_PARK dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='HALL to P-1', robot='r1', trip_id='')
+    out MoveOrderCmd(robot='r1', goal_id=5, order_id='r1-5', update_id=0, stitch_node='', base=(SegmentOut(seq_id=1, mode='nav_goal', end_node='P-1', zones=('HALL',), path=(), x=0.13, y=0.15, yaw=1.5707963267948966, controller_id=''),), horizon=(), priority=0)
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r1-5: base to P-1', robot='r1', trip_id='')
+    out EventOut(level='INFO', code='LANE_DIRECTION_SET', detail='EXPRESS from X_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='WORK_DOCK+J_W+HALL+EXPRESS+J_E+OUT_DOCK to O', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r2-6: base to O', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='RETREAT_START', detail='backs to N_W', robot='r2', trip_id='')
+tick 1 t=1.0: r1: phase=PARKED dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r1-5 seq 1 (nav_goal) to P-1', robot='r1', trip_id='')
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-6 seq 1 (retreat) to N_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='RETREAT_DONE', detail='stands at N_W', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-6 seq 2 (follow_path) to O', robot='r2', trip_id='')
+end: r1: phase=PARKED dest=None node=P-1 called=False committed=False goal=None held=['HALL'] basket_check=False
+VERDICT q1_real: waiter r1 never entered the work dock (nodes W_Q -> P-1), ends at P-1 phase PARKED
+==== q2: basket-check Pode at the work station ====
+work station WORK, dock node W, dock zone WORK_DOCK
+after gate opens: r1: phase=TO_PARK dest=None node=W called=False committed=False goal=P-1 held=['HALL', 'J_W', 'WORK_DOCK'] basket_check=True
+tick 0 t=0.5: r2: phase=TO_WORK dest=WORK node=W_Q called=True committed=False goal=W_Q held=['HALL'] basket_check=False wait_zone='' wait_robots=()
+    out EventOut(level='INFO', code='ZONE_GRANTED', detail='HALL to W_Q', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='DOCK_QUEUED', detail='WORK is busy, waits at W_Q', robot='r2', trip_id='')
+    out MoveOrderCmd(robot='r2', goal_id=2, order_id='r2-2', update_id=0, stitch_node='', base=(SegmentOut(seq_id=1, mode='nav_goal', end_node='W_Q', zones=('HALL',), path=(), x=0.15, y=0.55, yaw=1.5707963267948966, controller_id=''),), horizon=(SegmentOut(seq_id=2, mode='nav_goal', end_node='N_W', zones=('HALL',), path=(), x=0.35, y=0.65, yaw=1.5707963267948966, controller_id=''), SegmentOut(seq_id=3, mode='follow_path', end_node='W', zones=('HALL', 'J_W', 'WORK_DOCK'), path=((0.35, 0.65, 1.5707963267948966), (0.35, 0.89, 3.141592653589793), (0.18, 0.89, 3.141592653589793)), x=0.18, y=0.89, yaw=3.141592653589793, controller_id='FollowPath')), priority=0)
+    out EventOut(level='INFO', code='ORDER_SENT', detail='r2-2: base to W_Q, horizon to W', robot='r2', trip_id='')
+tick 1 t=1.0: r2: phase=TO_WORK dest=WORK node=W_Q called=True committed=False goal=W_Q held=['HALL'] basket_check=False wait_zone='WORK_DOCK' wait_robots=()
+    out EventOut(level='INFO', code='SEGMENT_DONE', detail='r2-2 seq 1 (nav_goal) to W_Q', robot='r2', trip_id='')
+    out EventOut(level='INFO', code='BASE_END_WAIT', detail='stands at W_Q, the next stretch is not taken yet', robot='r2', trip_id='')
+all events in the 150 s wait (level, code, robot): count
+    ('ERROR', 'GOAL_FAILED', 'r1'): 1
+    ('ERROR', 'ROBOT_ISOLATED', 'r1'): 1
+    ('INFO', 'BASE_END_WAIT', 'r2'): 1
+    ('INFO', 'DOCK_QUEUED', 'r2'): 1
+    ('INFO', 'HORIZON_CHANGED', 'r2'): 6
+    ('INFO', 'ORDER_SENT', 'r1'): 2
+    ('INFO', 'ORDER_SENT', 'r2'): 1
+    ('INFO', 'RETREAT_START', 'r1'): 2
+    ('INFO', 'SEGMENT_DONE', 'r2'): 1
+    ('INFO', 'ZONE_GRANTED', 'r2'): 1
+    ('WARN', 'GOAL_RETRY', 'r1'): 2
+    ('WARN', 'GOAL_STALLED', 'r1'): 3
+    ('WARN', 'NO_START', 'r1'): 3
+end: r1: phase=TO_PARK dest=None node=W called=False committed=False goal=None held=['HALL', 'J_W', 'WORK_DOCK'] basket_check=True fault_reason=STALLED
+end: r2: phase=TO_WORK dest=WORK node=W_Q called=True committed=False goal=W_Q held=['HALL'] basket_check=False wait_zone='WORK_DOCK' wait_robots=()
+VERDICT q2: r2 phase TO_WORK at W_Q after 150 s, waits for () -> BLOCKED AT THE ENTRANCE
+reinstate r1 EMPTY -> False NOT_READY r1 is ERROR, clear it first
+after reinstate: r1: phase=TO_PARK dest=None node=W called=False committed=False goal=None held=['HALL', 'J_W', 'WORK_DOCK'] basket_check=True
+after reinstate: r2: phase=TO_WORK dest=WORK node=W_Q called=True committed=False goal=W_Q held=['HALL'] basket_check=False
+VERDICT q2 after reinstate: r2 phase TO_WORK
+exit 0
