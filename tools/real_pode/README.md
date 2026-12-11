@@ -158,7 +158,7 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
 5. 로봇: bag을 먼저 켜고 RL을 더해 시작한다.
    ```bash
    ~/nav2fleet_real/bag_record.sh start pode1 <판 이름>
-   RL_POLICY=store_arena_acd3 ~/nav2fleet_real/start.sh pode1 0.12 0.10 1.5708
+   RL_POLICY=store_arena_acd3 ~/nav2fleet_real/start.sh pode1 0.12 0.103 1.5708
    grep -E "Failed to load|FollowPathRL" ~/nav2fleet_real/logs/launch_*.log | tail
    ```
    `FollowPathRL <이름>: policy store_arena_acd3 (obs 44, ...` 꼴 줄이 controller 둘 몫으로 보여야 하고 "Failed to load"가 없어야 한다.
