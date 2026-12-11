@@ -1,0 +1,131 @@
+[
+ {
+  "run": "1_tuck",
+  "path": "/home/pjw/gz_runs/ngc1211_tuck/tuck/1_tuck",
+  "costmap": "좁은 틈",
+  "truth_samples": {
+   "pode1": 8633,
+   "pode2": 8633,
+   "pode3": 8633
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 86,
+    "sent_t": 218.6,
+    "end_t": 220.7,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     220.7,
+     243.2
+    ],
+    "target": [
+     1.1498745298283113,
+     0.27799999999999997,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0596,
+     "gap_raw": 0.0595993543328174,
+     "t": 220.68,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.0615,
+      -0.045
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.1794,
+      0.2664,
+      3.0906
+     ],
+     "nearest_m": 0.0596,
+     "centre_to_shelf_m": 0.1292,
+     "centre_raw": 0.1292061975049051
+    },
+    "after_gap": {
+     "gap_m": 0.0503,
+     "gap_raw": 0.050337682019934445,
+     "t": 221.15,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.071,
+      -0.042
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.1794,
+      0.2664,
+      -3.0009
+     ],
+     "nearest_m": 0.0503,
+     "centre_to_shelf_m": 0.1292,
+     "centre_raw": 0.1292061468321566
+    },
+    "cell": {
+     "t": 220.68,
+     "topics": [
+      "/pode3/cmd_vel",
+      "/pode3/global_costmap/costmap",
+      "/pode3/local_costmap/costmap",
+      "/pode3/plan",
+      "/pode3/plan_kept"
+     ],
+     "local_costmap": {
+      "t": 220.33,
+      "res": 0.0125,
+      "t_minus_grid_s": 0.35,
+      "t_minus_tf_s": 0.0,
+      "frame": "odom",
+      "at_shelf_point": 0,
+      "at_robot_centre": 0,
+      "why": null
+     },
+     "global_costmap": {
+      "t": 220.07,
+      "res": 0.01,
+      "t_minus_grid_s": 0.61,
+      "t_minus_tf_s": null,
+      "frame": "map",
+      "at_shelf_point": 100,
+      "at_robot_centre": 35,
+      "why": null
+     }
+    }
+   }
+  ],
+  "spins": [
+   {
+    "goal_id": 86,
+    "robot": "pode3",
+    "sent_t": 218.6,
+    "phase": "결과 전",
+    "start": 220.18,
+    "end": 220.68,
+    "len_s": 0.5,
+    "w_mean": 0.733,
+    "gap_m": 0.0596,
+    "gap_raw": 0.0595993543328174,
+    "t": 220.68,
+    "place": "남쪽 동쪽 진열대 남서 모서리",
+    "body_point_local": [
+     -0.0615,
+     -0.045
+    ],
+    "body_part": "뒤 오른쪽",
+    "pose": [
+     1.1794,
+     0.2664,
+     3.0906
+    ],
+    "nearest_m": 0.0596,
+    "centre_to_shelf_m": 0.1292,
+    "centre_raw": 0.1292061975049051
+   }
+  ],
+  "scene": "clean_tuck 다른 자리"
+ }
+]

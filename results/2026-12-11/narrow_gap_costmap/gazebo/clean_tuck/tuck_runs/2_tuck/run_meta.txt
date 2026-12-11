@@ -1,0 +1,9 @@
+[2_tuck] start 2026-12-11T22:56:30+09:00 tuck build=/home/pjw/gg_build/ngc1211/new/src/install domain=89 partition=ngc_tuck_291586 slot=/home/pjw/ros2camp/.heavy_run.lock
+[2_tuck] scenario finished (summary.json) at 329s
+[2_tuck] launch exit 1 after 341s 2026-12-11T23:02:11+09:00
+[2_tuck] file summary.json ok
+[2_tuck] file safety.json ok
+[2_tuck] file events.csv ok
+[2_tuck] file fleet_check.json ok
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 243404:/opt/ros/jazzy/lib/nav2_controller/controller_server --ros-a; 299713:timeout -s INT -k 30 10m ros2 launch iponic_bringup pc.launc; 299715:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+[guard] post: clean (WSL 14764 MB, Windows 9817 MB)

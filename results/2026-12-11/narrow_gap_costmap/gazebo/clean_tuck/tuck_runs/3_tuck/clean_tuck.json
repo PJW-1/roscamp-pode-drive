@@ -1,0 +1,16 @@
+[
+ {
+  "run": "3_tuck",
+  "path": "/home/pjw/gz_runs/ngc1211_tuck/tuck/3_tuck",
+  "costmap": "좁은 틈",
+  "truth_samples": {
+   "pode1": 10654,
+   "pode2": 10654,
+   "pode3": 10654
+  },
+  "tuck_cmds": 0,
+  "windows": [],
+  "spins": [],
+  "scene": "clean_tuck 없음"
+ }
+]

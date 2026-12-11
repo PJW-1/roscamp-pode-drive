@@ -1,0 +1,9 @@
+[1_tuck] start 2026-12-11T22:50:10+09:00 tuck build=/home/pjw/gg_build/ngc1211/new/src/install domain=89 partition=ngc_tuck_291586 slot=/home/pjw/ros2camp/.heavy_run.lock
+[1_tuck] scenario finished (summary.json) at 318s
+[1_tuck] launch exit 1 after 330s 2026-12-11T22:55:40+09:00
+[1_tuck] file summary.json ok
+[1_tuck] file safety.json ok
+[1_tuck] file events.csv ok
+[1_tuck] file fleet_check.json ok
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 243404:/opt/ros/jazzy/lib/nav2_controller/controller_server --ros-a; 
+[guard] post: clean (WSL 15073 MB, Windows 10224 MB)
