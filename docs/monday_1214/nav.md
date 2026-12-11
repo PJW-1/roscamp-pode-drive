@@ -213,19 +213,22 @@ $WT/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/run_a3g.s
 계획기는 launch 안에서 바꿀 수 없으므로 두 번 띄운다. **띄우기 전마다 pode2 몸을 손으로 P-1에 북쪽으로 옮긴다**(2단계 `run_a3.sh`와 손 바퀴는 O_OUT에서 끝나는데 `start.sh`는 P-1 좌표를 준다). 차례: NavFn → Smac 2D(시간이 되면 NavFn을 한 번 더, ABA).
 
 ```bash
-for L in navfn smac2d; do
-  T=1214_rpp_$L
+# 두 함수를 같은 터미널(0.2절 g를 정의한 터미널)에 붙여 넣는다. 루프로 돌리지 않는다(read가 g 줄을 먹기 때문)
+s5_start() {  # $1 = navfn 또는 smac2d
+  L=$1; T=1214_rpp_$L
   jlog "== START $T $(date +%H:%M:%S) Smac 2D 칸($L), RPP, pode2 몸 P-1, 장애물 3개 그대로"
-  legs_init $T || break; CELL=rpp_$L PLN=$L CTL=FollowPathGoal
+  legs_init $T || return 1; CELL=rpp_$L PLN=$L CTL=FollowPathGoal
   ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 BAG_MPPI_A3=g ./bag_record.sh start pode2 $T"
   out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && NAV_PLANNER=$L ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
   LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
   pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
-  [ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: $L 칸 IDLE $w · 판정 $j. goal을 보내지 않고 다음 칸도 하지 않는다"; pode_down $P2; break; }
+  [ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: $L 칸 IDLE $w · 판정 $j. goal을 보내지 않고 다음 칸도 하지 않는다"; pode_down $P2; return 1; }
   timeout 15 ros2 param get /pode2/planner_server GridBased.plugin
-  echo "0.2절 g 여섯 줄(자리 잡기 + 한 바퀴 + P-1로, 두 바퀴면 가운데 넷을 한 번 더) 뒤 Enter"; read
-  pode_down $P2
-done
+  echo "이제 0.2절 g 여섯 줄(자리 잡기 + 한 바퀴 + P-1로, 두 바퀴면 가운데 넷을 한 번 더)을 이 터미널에 치고, 끝나면 s5_end"
+}
+s5_end() { pode_down $P2; }
+# 차례: s5_start navfn → g 여섯 줄 → s5_end → (몸을 P-1로 옮김) → s5_start smac2d → g 여섯 줄 → s5_end
+# s5_start가 1을 내면(멈춤) 다음 칸으로 가지 않는다
 ```
 
 - 손 goal도 `g`가 `runs/legs_<TAG>.csv`를 남기고 bag에 status가 있으므로(0.2절), 0.4절 도구를 `--legs runs/legs_1214_rpp_<L>.csv --cell rpp_<L>`로 그대로 돌린다. `run_a3.sh`는 `CELLS`가 navfn · lattice만 받아 이 칸에 쓰지 않는다.
@@ -305,7 +308,7 @@ pode_down $P2
 ## 9. 확인 필요 (`feat/demo-nav-1214` · `release/demo-1214` 확정 뒤 맞춰 볼 곳)
 
 **12-12 05:0x `feat/demo-nav-1214` eeac89244에서 맞춰 본 결과(창 3, 저장소 · WSL 사본으로만, 로봇에서는 안 봄):**
-- 1번 맞음: `NAV_CTL=rpp|a3g|a3h1` · `NAV_PLANNER=navfn|smac2d` · `LOCAL_INFLATION=<기울기>,<반지름>`. 잘못된 값은 `make_params.py`가 거절하고 `start.sh`가 exit 2로 끝난다(예: `LOCAL_INFLATION=100` → rc 2). `MPPI=1`+`NAV_CTL`, `NAV_CTL`+`RL_POLICY`/`CLEANER`, `smac2d`+`CLEANER`, `NO_MOTION`과 함께도 거절한다.
+- 1번 맞음: `NAV_CTL=rpp|a3g|a3h1` · `NAV_PLANNER=navfn|smac2d` · `LOCAL_INFLATION=<기울기>,<반지름>`. 잘못된 값은 `make_params.py`가 거절하고 `start.sh`가 exit 2로 끝난다(예: `LOCAL_INFLATION=100` → rc 2). `MPPI=1`+`NAV_CTL`(값과 상관없이), `NAV_CTL=a3g|a3h1`(또는 `MPPI_A3=g`)+`RL_POLICY`/`CLEANER`, `smac2d`+`CLEANER`, `NO_MOTION`과 함께도 거절한다. `NAV_CTL=rpp`는 지금과 같은 뜻이라 `RL_POLICY` · `CLEANER`와 함께 줘도 거절하지 않는다.
 - 2번 맞음: `MPPI_A3=g`는 `NAV_CTL=a3g`와 같다(둘을 함께 주면 거절, 빈 `MPPI_A3`는 끔). 12-10 키트(e1b30b503)의 `MPPI_A3=g` 파라미터와 이 브랜치 `NAV_CTL=a3g` 파라미터가 파일 전체에서 같다(서브에이전트 확인). 그래서 2.1절 (가)는 필요 없고 `run_a3.sh`를 그대로 쓴다.
 - 3번 맞음: 블록 이름 `FollowPathMPPI_G_settle_A3_e_f_g`, `pode/pode_nav_config/params/nav_ctl_blocks.yaml`에 `max_angular_accel: 3.2` · `angular_dist_threshold: 0.5`(b4b50866 mppi_a3.yaml 그대로 옮김).
 - 4번 맞음: `NAV_CTL=a3h1`이면 `controller_plugins`에 `FollowPathMPPI_G_settle_A3_e_f_g`와 `FollowPathMPPI_G_settle_A3_e_f_g_h1`이 둘 다 들어가고 Nav2 goal은 A3g로 시작한다. h1은 A3g와 `CostCritic.cost_weight`(1.0 → 0.5)만 다르다.
