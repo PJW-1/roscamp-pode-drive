@@ -240,9 +240,10 @@ function afterText(t, rows) {
 }
 
 // 창 글: {lines, check(확인 상자 글, 없으면 null)}. [담기 재개]는 확인 상자 없음
-// 그 Pode에 끝나지 않은 보류(HELD) 건이 묶여 있나. 있으면 [다시 투입] 전에 그 건을 먼저 끝내야 함
+// 그 Pode에 재시작 뒤 되살린 보류(HELD · revived) 건이 남았나. 있으면 fleet이 [다시 투입]을 거절함
+// (manager.py has_revived_hold). 치움 · 격리로 생긴 보류는 Pode 없이 버튼으로 끝내므로 막지 않음(사용자 12-11 (가))
 export function reinstateBlockedByHold(s, robotId) {
-  return Object.values(s.trips).some(t => t.status === "HELD" && t.robot_id === robotId);
+  return Object.values(s.trips).some(t => t.status === "HELD" && t.revived && t.robot_id === robotId);
 }
 
 // holdBlocked: [다시 투입] 창에서만 쓰는 뜻(보류 건 안내 줄을 덧붙임)
