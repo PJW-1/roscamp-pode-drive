@@ -26,12 +26,14 @@ one() {  # $1 판 폴더. 끝 코드는 judge_gz.py(0 PASS, 1 FAIL, 2 무효), 5
   {
     date -Is
     echo "build: $BUILD_DIR"
-    echo "precheck topics:"; timeout 20 ros2 topic list 2>&1
+    echo "precheck topics:"; timeout 20 ros2 topic list 2>&1; echo "precheck topic list rc=$?"
     nvidia-smi --query-gpu=name,driver_version --format=csv 2>&1
     env | grep -E "GALLIUM|LIBGL|MESA|__GLX|DISPLAY|GZ_PARTITION|ROS_DOMAIN|ROS_AUTOMATIC|ROS_LOCALHOST" | sort
     free -m
   } > "$RUN/env.txt" 2>&1
   extra=$(sed -n '/^precheck topics:/,/^name, driver/p' "$RUN/env.txt" | grep '^/' | grep -vx '/parameter_events' | grep -vx '/rosout')
+  # 토픽 목록이 실패(시간 초과 · 오류)하면 비었다고 볼 수 없다
+  grep -qx 'precheck topic list rc=0' "$RUN/env.txt" || { echo "precheck: topic list failed on domain $DOMAIN" | tee -a "$RUN/env.txt"; return 5; }
   [ -z "$extra" ] || { echo "precheck: domain $DOMAIN not empty: $extra" | tee -a "$RUN/env.txt"; return 5; }
   gz_guard_pre || { echo "guard pre failed rc=$?" | tee -a "$RUN/env.txt"; return 75; }
   date +%s > "$RUN/start"

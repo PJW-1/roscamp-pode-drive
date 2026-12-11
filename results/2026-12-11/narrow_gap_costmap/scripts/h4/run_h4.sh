@@ -51,7 +51,8 @@ stop_launch() {
   echo "[$(basename "$1")] launch still alive 60 s after SIGINT: stopping the whole group" | tee -a "$1/run_meta.txt"
   stop_group "$lpid"
 }
-trap 'stop_group "$bpid"; stop_group "$lpid"; gz_guard_post > /dev/null 2>&1' EXIT
+# 실행기가 신호를 받아 끝날 때도 launch에만 먼저 SIGINT(stop_launch). 묶음 전체는 launch가 60 s 안에 안 끝날 때만 끈다
+trap 'stop_group "$bpid"; [ -n "$lpid" ] && kill -0 "$lpid" 2>/dev/null && stop_launch "${out:-$R}"; gz_guard_post > /dev/null 2>&1' EXIT
 trap 'exit 130' INT TERM HUP
 ros_env "$DOMAIN" "ngc_h4_$$" || exit 1
 band=$(python3 -c "import fleet_core.common.params as p; print(p.load_params().clean_band_from_plan)" 2>&1)
