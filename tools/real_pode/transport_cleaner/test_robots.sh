@@ -616,6 +616,8 @@ h=$root/robot-a
 rm -rf "$h/nav2fleet_ws" "$h/nav2fleet_real"; mkdir -p "$h/nav2fleet_ws/src" "$h/nav2fleet_real" "$root/x"
 git -C "$repo" archive "$rev" interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config pode/pode_avoidance \
   pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim | tar -x -C "$h/nav2fleet_ws/src"
+git -C "$repo" cat-file -e "$rev:pode/pode_delay_comp" 2>/dev/null \
+  && git -C "$repo" archive "$rev" pode/pode_delay_comp | tar -x -C "$h/nav2fleet_ws/src"   # deploy.sh처럼
 git -C "$repo" archive "$rev" tools/real_pode | tar -x -C "$root/x" && cp -a "$root/x/tools/real_pode/." "$h/nav2fleet_real/"
 PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
 check "md5_check 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
@@ -623,6 +625,18 @@ f=$h/nav2fleet_ws/src/pode/pode_fsm/package.xml
 cp "$f" "$root/x/outside.xml" && rm "$f" && ln -s "$root/x/outside.xml" "$f"
 PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
 check "md5_check가 파일 → 링크 바꿈을 잡는다(rc $rc)" "$([ $rc != 0 ] && echo 0 || echo 1)"
+# 20. 커밋에 pode_delay_comp(A3g용, deploy.sh가 보냄)가 있으면 md5_check도 본다: 로봇에 없으면 다름, 있으면 같음
+if git -C "$repo" cat-file -e "$rev:pode/pode_delay_comp" 2>/dev/null; then
+  rm -f "$f" && git -C "$repo" archive "$rev" pode/pode_fsm/package.xml | tar -x -C "$h/nav2fleet_ws/src"
+  rm -rf "$h/nav2fleet_ws/src/pode/pode_delay_comp"
+  PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
+  check "md5_check가 로봇에 없는 pode_delay_comp를 잡는다(rc $rc)" "$([ $rc != 0 ] && echo 0 || echo 1)"
+  git -C "$repo" archive "$rev" pode/pode_delay_comp | tar -x -C "$h/nav2fleet_ws/src"
+  PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
+  check "md5_check: pode_delay_comp까지 깔리면 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
+else
+  echo "건너뜀: 커밋에 pode_delay_comp가 없다"
+fi
 
 echo "실패 $fails"
 exit $((fails > 0))
