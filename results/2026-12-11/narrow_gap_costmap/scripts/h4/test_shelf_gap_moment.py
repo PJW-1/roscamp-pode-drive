@@ -49,13 +49,6 @@ def test_grid_value_inside_and_outside():
     assert sgm.grid_value(grid, 0.05, 0.0) is None
 
 
-def test_clock_map_follows_the_nearest_earlier_pair():
-    pairs = [(100.0, 0.0), (101.0, 0.99)]
-    assert sgm.clock_map(pairs, 99.0) is None
-    assert math.isclose(sgm.clock_map(pairs, 100.5), 0.5)
-    assert math.isclose(sgm.clock_map(pairs, 101.2), 1.19)
-
-
 def track(points, dt=0.02):
     return [(i * dt, x, y, yaw) for i, (x, y, yaw) in enumerate(points)]
 
@@ -73,15 +66,66 @@ def test_shelf_samples_minimum_equals_analyze_gz_gaps():
     assert robot == "pode3" and gz.SITE.shelves[k] == SOUTH_WEST
 
 
-def test_clock_robot_is_pode1_unless_it_has_no_truth():
-    assert sgm.clock_robot({"pode1": [1], "pode2": [1, 2], "pode3": []}) == "pode1"
-    assert sgm.clock_robot({"pode1": [], "pode2": [1], "pode3": [1, 2]}) == "pode3"
+def test_no_pode1_truth_gives_no_samples_like_analyze_gz():
+    # 원본 gaps()는 pode1이 시계라 pode1 참 자세가 없으면 아무것도 재지 않는다(None). 도구도 그래야 한다
+    n = 50
+    tr = {"pode1": [], "pode2": track([(1.6, 0.2, 0.0)] * n),
+          "pode3": track([(0.85, 0.364 - 0.056 - 0.01, 0.0)] * n)}
+    assert gz.gaps(tr)["shelf"]["gap_m"] is None
+    assert sgm.min_sample(sgm.shelf_samples(tr, gz.SITE.shelves)) is None
 
 
 def test_under_span_links_samples_below_the_limit():
     s = [(t, "pode3", 1, g, None) for t, g in [(1.0, 0.03), (1.1, 0.01), (1.2, 0.005), (1.3, 0.015), (3.0, 0.01)]]
     assert sgm.under_span(s, "pode3", 1, 1.2) == (1.1, 1.3)
     assert sgm.under_span(s, "pode3", 1, 1.0) is None
+
+
+def test_under_span_breaks_at_a_sample_above_the_limit():
+    s = [(t, "pode3", 1, g, None) for t, g in [(1.0, 0.01), (1.1, 0.03), (1.2, 0.01), (1.3, 0.012)]]
+    assert sgm.under_span(s, "pode3", 1, 1.2) == (1.2, 1.3)
+    assert sgm.under_span(s, "pode3", 1, 1.0) == (1.0, 1.0)
+
+
+def test_closest_pair_returns_a_crossing_point_when_edges_cross():
+    # 몸이 남쪽 서쪽 진열대 남쪽 면(y 0.364)을 1 cm 넘어 들어감: 틈 0, 두 점은 같은 교점, 면은 남쪽
+    pose = (0.85, 0.364 - 0.056 + 0.01, 0.0)
+    gap, body_pt, shelf_pt = sgm.closest_pair(gz.body(*pose), SOUTH_WEST)
+    assert gap == 0.0
+    assert math.dist(body_pt, shelf_pt) < 1e-9
+    assert math.isclose(shelf_pt[1], 0.364, abs_tol=1e-9)
+    assert sgm.face_of(shelf_pt, SOUTH_WEST) == "남쪽 면"
+
+
+def test_sim_time_interpolates_between_truth_pairs_and_refuses_outside():
+    pairs = [(100.0, 0.0), (100.4, 0.2), (110.0, 0.3)]  # 시뮬이 벽시계의 절반 빠르기, 뒤에 9.6 s 빈 곳
+    assert math.isclose(sgm.clock_map(pairs, 100.2), 0.1)
+    assert sgm.clock_map(pairs, 99.0) is None
+    assert sgm.clock_map(pairs, 111.0) is None  # 마지막 짝 뒤로 늘이지 않는다
+    assert sgm.clock_map(pairs, 105.0) is None  # 짝 사이가 너무 벌면 모른다
+
+
+def test_odom_point_uses_the_robot_relative_position():
+    # 참 자세 (1, 0.3, 0), odom에서 로봇은 (2, 1, pi/2): 로봇 앞 0.1 m 점은 odom (2, 1.1)
+    p = sgm.odom_point((1.1, 0.3), (1.0, 0.3, 0.0), (2.0, 1.0, math.pi / 2))
+    assert math.isclose(p[0], 2.0, abs_tol=1e-9) and math.isclose(p[1], 1.1, abs_tol=1e-9)
+
+
+def test_costmap_cells_use_the_grid_frame():
+    grid = {"res": 0.1, "ox": 0.0, "oy": 0.0, "w": 30, "h": 30, "data": list(range(900)), "frame": "odom"}
+    want = sgm.grid_value(grid, 2.0, 1.1)
+    got = sgm.costmap_cells(grid, (1.1, 0.3), (1.0, 0.3, 0.0), (2.0, 1.0, math.pi / 2))
+    assert got["at_shelf_point"] == want and got["frame"] == "odom"
+    assert sgm.costmap_cells(grid, (1.1, 0.3), (1.0, 0.3, 0.0), None)["at_shelf_point"] is None
+    grid_map = {**grid, "frame": "map"}
+    assert sgm.costmap_cells(grid_map, (1.1, 0.3), (1.0, 0.3, 0.0), None)["at_shelf_point"] == sgm.grid_value(
+        grid_map, 1.1, 0.3)
+
+
+def test_run_labels_add_parent_folders_until_unique():
+    paths = [Path("/r/ngc1211/h4/1_on"), Path("/r/ngc1211_h4re/h4/1_on"), Path("/r/ngc1211_h4re/h4/3_on"),
+             Path("/r/x/h4check/2_on")]
+    assert sgm.run_labels(paths) == ["ngc1211/h4/1_on", "ngc1211_h4re/h4/1_on", "3_on", "2_on"]
 
 
 def test_truth_motion_sees_rotation_in_place():
@@ -121,6 +165,24 @@ def test_activity_follows_the_order_segment_from_feedback():
     assert group == "운반:follow_path" and "O_OUT" in text
     _, text, group, path = sgm.cmd_summary(sgm.activity_at(REC, "pode1", 2.6), {"pode3"}, "pode1")
     assert group == "운반:nav_goal" and "Q2" in text and path == []
+
+
+UPDATED = REC + [
+    # 갱신은 덧붙일 구간만 싣는다(move_orders.py _send_update). 로봇은 아직 구간 2(nav_goal)를 달린다
+    {"t": 3.0, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 10, "order_id": "pode1-9", "update_id": 1,
+     "stitch_node": "Q2", "base": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1",
+                                    "path": [[1.66, 0.15, 0], [1.85, 0.26, 0]], "controller_id": "FollowPath"}]},
+    {"t": 3.1, "in": "on_move_feedback", "args": ["pode1", 10, 1, False, "", 0.2]},
+    {"t": 3.1, "in": "on_move_result", "args": ["pode1", 9, False, "SUPERSEDED", 0]},
+    {"t": 4.0, "in": "on_move_feedback", "args": ["pode1", 10, 2, False, "", 0.1]},
+]
+
+
+def test_order_update_keeps_the_segment_being_driven():
+    _, text, group, path = sgm.cmd_summary(sgm.activity_at(UPDATED, "pode1", 3.2), {"pode3"}, "pode1")
+    assert group == "운반:nav_goal" and "Q2" in text and path == []
+    _, text, group, path = sgm.cmd_summary(sgm.activity_at(UPDATED, "pode1", 4.1), {"pode3"}, "pode1")
+    assert group == "운반:follow_path" and "Q1" in text and len(path) == 2
 
 
 def test_group_min_keeps_the_smallest_gap_per_face_and_activity():
