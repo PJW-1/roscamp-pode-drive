@@ -305,6 +305,15 @@ class R2Judge(unittest.TestCase):
         r = r2_judge.judge(self.out, self.src, self.rerun, p)
         self.assertEqual(r["verdict"], "UNDETERMINED", r)
 
+    def test_absent_gtest_package_is_undetermined(self):
+        # full_tests_rel.sh가 없는 C++ 패키지를 'gtest_<pkg> absent'로 적는다
+        with (self.out / "summary.txt").open("a") as f:
+            f.write("gtest_pode_follow_wall absent\n")
+        _, p = self.plan()
+        (self.rerun / "release__fake_robots__1.xml").write_text(xml([("test.test_world_x.TestA", "test_b[1]", 0)]))
+        r = r2_judge.judge(self.out, self.src, self.rerun, p)
+        self.assertEqual(r["verdict"], "UNDETERMINED", r)
+
     def test_unfinished_run_undetermined(self):
         (self.out / "summary.txt").write_text("build rc=0 packages=25 failed_pkgs=0\n")
         _, p = self.plan()

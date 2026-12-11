@@ -21,7 +21,7 @@ log() { echo "$(date -Is) $*" | tee -a "$LOG"; }
 log "start REL=$REL kit=$S"
 # 앞 실행의 판정 파일이 이번 판정으로 읽히지 않게 먼저 지운다(이번 실행이 못 쓰면 판정 불가가 된다)
 rm -f "$B"/r2.json "$B"/r3.json "$B"/r4.json "$B"/r2_plan.tsv "$B"/headless_verdict.json "$B"/rel_commit.txt
-rm -rf "$B/scen_release" "$B/scen_release_rerun"
+rm -rf "$B/scen_release" "$B/scen_release_rerun" "$B/r0" "$B/r0.out"
 
 # 사본: 개인 저장소에서 git clone --shared 뒤 그 커밋(prep_tree.sh와 같음, 이름 release)
 case $SRC in "$HOME"/gg_build/r1214/release/src) rm -rf "$SRC" ;; *) exit 1 ;; esac

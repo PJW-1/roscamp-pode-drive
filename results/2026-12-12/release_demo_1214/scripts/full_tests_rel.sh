@@ -86,7 +86,8 @@ else echo "test_robots absent" >> "$OUT/summary.txt"; fi
 # C++ gtest(ament_add_gtest)가 있는 CMake 패키지
 gt=()
 for p in pode_follow_wall pode_timing_shim pode_rl_controller pode_compute_bench; do
-  grep -qx "$p" "$OUT/packages.txt" && gt+=("$p")
+  # 없는 패키지는 'absent'로 적는다(r2_judge.py가 시험 범위가 빠진 것으로 보고 판정 불가로 센다)
+  if grep -qx "$p" "$OUT/packages.txt"; then gt+=("$p"); else echo "gtest_$p absent" >> "$OUT/summary.txt"; fi
 done
 if [ ${#gt[@]} -gt 0 ]; then
   for p in "${gt[@]}"; do rm -rf "build/$p/test_results"; done
