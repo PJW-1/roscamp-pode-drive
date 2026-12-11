@@ -311,6 +311,155 @@ def test_a_dock_goal_fails_at_once_without_gazebo_time(ros):
         node.destroy_node()
 
 
+# ---- 주차 칸 마커 도킹: 대역이 cmd_vel로 로봇을 칸에 넣는다 ----
+
+class _ParkHandle(_Handle):
+    def __init__(self, dock_id):
+        super().__init__(dock_id)
+        self.phases = []
+
+    def publish_feedback(self, feedback):
+        self.phases.append(feedback.phase)
+
+
+class _Wheels:
+    """cmd_vel 발행자 대역: 받은 명령을 기억하고, 루프가 잘 때 그 명령으로 실제 위치를 옮긴다."""
+
+    def __init__(self):
+        self.sent = []
+        self.stuck = False  # 참이면 바퀴가 헛돈다(실제 위치는 그대로, 보고는 계속 온다)
+        self.truth_until = float("inf")  # 이 Gazebo 시각 뒤로는 실제 위치 보고가 끊긴다
+
+    def publish(self, msg):
+        self.sent.append((msg.linear.x, msg.angular.z))
+
+
+def _parking_stub(ros, monkeypatch, start_node="E-1", sim_of_wall=lambda wall_s: 12.0 + wall_s):
+    import math
+    from types import SimpleNamespace
+
+    from ament_index_python.packages import get_package_share_directory
+    from fleet_gz_sim import stand_in_node
+    scenario = f"{get_package_share_directory('fake_robots')}/scenarios/basic_orders.yaml"
+    node = stand_in(ros, dock_stub=True, use_sim_time=True, scenario_file=scenario)
+    if not hasattr(node._site, "fronts"):
+        node.destroy_node()
+        pytest.skip("this fleet_core has no dock_markers (team S7-2 not merged)")
+    wall, wheels = _WallClock(), _Wheels()
+    node._cmd["pode1"] = wheels
+
+    def sleep(seconds):
+        dt = sim_of_wall(wall.t + seconds) - sim_of_wall(wall.t)
+        wall.sleep(seconds)
+        now = sim_of_wall(wall.t)
+        if now > wheels.truth_until:
+            return
+        node._pose_at["pode1"] = now
+        if wheels.sent and not wheels.stuck:
+            v, w = wheels.sent[-1]
+            x, y, yaw = node._pose["pode1"]
+            node._pose["pode1"] = (x + v * math.cos(yaw) * dt, y + v * math.sin(yaw) * dt,
+                                   yaw + w * dt)
+
+    monkeypatch.setattr(stand_in_node, "time", SimpleNamespace(monotonic=wall.monotonic,
+                                                               sleep=sleep))
+    monkeypatch.setattr(stand_in_node, "stub_may_answer", lambda active, now: True)
+    monkeypatch.setattr(node, "_now", lambda: sim_of_wall(wall.t))
+    x, y = node._site.node_pose(start_node)
+    node._pose["pode1"] = (x, y, -math.pi / 2)  # 앞 자리에서 남쪽 벽 마커를 본다
+    node._pose_at["pode1"] = sim_of_wall(0.0)
+    return node, wall, wheels
+
+
+def test_a_parking_dock_drives_the_robot_into_the_spot(ros, monkeypatch):
+    import math
+    node, _wall, wheels = _parking_stub(ros, monkeypatch)
+    try:
+        handle = _ParkHandle("P-1")
+        result = node._dock("pode1", handle)
+        assert (result.success, handle.ended) == (True, "succeeded")
+        assert handle.phases == ["APPROACH", "ALIGN", "DONE"]
+        x, y, yaw = node._pose["pode1"]
+        assert math.dist((x, y), node._site.node_pose("P-1")) < 0.01
+        assert abs(math.remainder(yaw - math.pi / 2, math.tau)) < math.radians(3)
+        assert wheels.sent[-1] == (0.0, 0.0)
+        assert any(v < 0 for v, _w in wheels.sent), "backs into the spot"
+    finally:
+        node.destroy_node()
+
+
+def test_a_cancelled_parking_dock_stops_the_wheels(ros, monkeypatch):
+    node, wall, wheels = _parking_stub(ros, monkeypatch)
+    try:
+        handle = _ParkHandle("P-2")
+        original = wheels.publish
+
+        def publish(msg):
+            original(msg)
+            if len(wheels.sent) == 20:
+                handle.is_cancel_requested = True
+        wheels.publish = publish
+        node._pose["pode1"] = (*node._site.node_pose("E-2"), node._pose["pode1"][2])
+        result = node._dock("pode1", handle)
+        assert (result.success, handle.ended) == (False, "canceled")
+        assert len(wheels.sent) == 21 and wheels.sent[-1] == (0.0, 0.0)
+    finally:
+        node.destroy_node()
+
+
+def test_a_parking_dock_fails_when_gazebo_time_stops_and_stops_the_wheels(ros, monkeypatch):
+    from fleet_gz_sim.stand_in_node import CLOCK_STALL_S
+    node, wall, wheels = _parking_stub(ros, monkeypatch,
+                                       sim_of_wall=lambda wall_s: 12.0 + min(wall_s, 0.5))
+    try:
+        result = node._dock("pode1", _ParkHandle("P-1"))
+        assert result.success is False
+        assert wall.t > 0.5 + CLOCK_STALL_S
+        assert wheels.sent[-1] == (0.0, 0.0)
+    finally:
+        node.destroy_node()
+
+
+def test_a_robot_that_cannot_move_fails_the_parking_dock_at_the_time_limit(ros, monkeypatch):
+    """E-n은 P-n에서 0.137 m라 15 cm 판정만으로는 성공이 된다. 끝내지 못한 주차는 실패다."""
+    from fleet_gz_sim.dock_stand_in import PARK_LIMIT_S
+    node, wall, wheels = _parking_stub(ros, monkeypatch)
+    wheels.stuck = True
+    try:
+        handle = _ParkHandle("P-1")
+        result = node._dock("pode1", handle)
+        assert (result.success, handle.ended) == (False, "aborted")
+        assert PARK_LIMIT_S < wall.t < PARK_LIMIT_S + 0.1
+        assert wheels.sent[-1] == (0.0, 0.0)
+    finally:
+        node.destroy_node()
+
+
+def test_a_parking_dock_fails_when_the_truth_pose_stops_coming(ros, monkeypatch):
+    """/clock은 흐르는데 실제 위치 보고만 끊기면 마지막 자세로 계속 돌지 않고 멈춘다."""
+    from fleet_gz_sim.stand_in_node import TRUTH_STALE_S
+    node, wall, wheels = _parking_stub(ros, monkeypatch)
+    wheels.truth_until = 12.0 + 2.0  # 다가가기 끝, 회전하는 도중
+    try:
+        handle = _ParkHandle("P-1")
+        result = node._dock("pode1", handle)
+        assert (result.success, handle.ended) == (False, "aborted")
+        assert 2.0 + TRUTH_STALE_S < wall.t < 2.0 + TRUTH_STALE_S + 0.1
+        assert wheels.sent[-1] == (0.0, 0.0)
+    finally:
+        node.destroy_node()
+
+
+def test_a_dock_that_is_neither_a_station_nor_a_parking_spot_is_refused(ros, monkeypatch):
+    node, _wall, wheels = _parking_stub(ros, monkeypatch)
+    try:
+        handle = _ParkHandle("E-1")
+        assert node._dock("pode1", handle).success is False
+        assert handle.ended == "aborted" and wheels.sent == []
+    finally:
+        node.destroy_node()
+
+
 def test_the_stand_in_hosts_no_peer_nodes_unless_asked(ros):
     from fleet_gz_sim.stand_in_node import peer_nodes
     node = stand_in(ros, use_sim_time=True)

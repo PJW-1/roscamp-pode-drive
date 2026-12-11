@@ -86,15 +86,18 @@ def test_from_the_front_spot_the_robot_backs_into_the_spot_facing_north(spot):
 def test_a_robot_a_little_off_the_front_spot_still_ends_in_the_spot(dx, dy, dyaw_deg):
     plan = park_plan(_site(), "P-1")
     start = (0.12 + dx, 0.24 + dy, SOUTH + math.radians(dyaw_deg))
-    end, _took, _seen = _drive(plan, start)
+    end, took, seen = _drive(plan, start)
+    assert seen[-1] == "done" and took < 25.0
     assert math.dist(end[:2], plan.end) < 0.02
     assert _yaw_off(end[2], NORTH) < 5.0
 
 
-def test_a_robot_already_past_the_turn_point_backs_up_to_it_first():
+@pytest.mark.parametrize("dx", [0.0, 0.02, -0.02])
+def test_a_robot_already_past_the_turn_point_backs_up_to_it_first(dx):
+    """후진하며 다가가기 끝으로 돌아갈 때도 옆으로 벗어난 만큼 줄인다(조향 부호가 뒤집힌다)."""
     plan = park_plan(_site(), "P-3")
-    end, _took, seen = _drive(plan, (0.64, 0.16, SOUTH))
-    assert seen[0] == "approach" and seen[-1] == "done"
+    end, took, seen = _drive(plan, (0.64 + dx, 0.16, SOUTH))
+    assert seen[0] == "approach" and seen[-1] == "done" and took < 25.0
     assert math.dist(end[:2], plan.end) < 0.01
 
 
