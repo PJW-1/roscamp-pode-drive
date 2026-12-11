@@ -1,0 +1,315 @@
+# 월요일(12-14) 학원 실물: 청소 · FSM 절
+
+> **기준 트리: `release/demo-1214`.** 이 트리는 main에 원호 묶음 `feat/fw-corner-arc-1214`(끝 `f139ab818`)와 창 2의 시연 프로필 `feat/demo-profile-1214`를 더한 것이다.
+> 이 문서를 쓴 12-12 새벽에는 release 브랜치가 아직 없었다. 그래서 프로필 이름(`PROFILE` · `CLEAN_EDGE_EVERY` · `CLEAN_CORNER_R`)은 창 2가 그 브랜치에 쓰던 이름을 그대로 옮겼다.
+> **release가 확정되면 끝의 "확인 필요" 목록으로 명령을 한 번 맞춰 볼 것.**
+
+- 쓴 곳: 집 PC. 로봇 · 배포 · Gazebo 없이 저장소만 읽고 썼다. 바탕은 `origin/main` a3b81e005와 원호 묶음 f139ab818이다. 6단계 명령은 가짜 pode2 헤드리스로 꼴을 확인했다(9절).
+- 번호는 README 순서표 번호 그대로다(6 청소 한 바퀴, 7 시연 한 판 중 청소, 8 남으면 하는 연습).
+- 로봇: 청소 로봇은 **pode2**다. 집은 **P-1 = `0.12 0.10 1.5708`**(북쪽)이다. 7 · 8단계는 운반 pode1 · pode3(P-2 · P-3)과 같이 돈다.
+- 배포는 늘 **[사용자 확인]**이다. 이 문서의 어느 명령도 사용자 말 없이 배포하지 않는다.
+- 원칙(사용자 12-12 02:40): 시연 설정은 월요일 통과본으로 고정한다. 안전 검사는 느슨하게 하지 않는다. 같은 실패가 두 번 나면 그 일은 멈추고 보고한다.
+
+## 0. 먼저 알아 둘 것 (12-12 확인)
+
+1. **청소 로봇은 가장자리를 RPP로 돈다.** 키트 `robots.sh`는 청소 로봇을 `CLEANER=1` 없이 `start.sh`로 띄운다(키트 README 2절). 그리고 main의 `deploy.sh`는 `pode_follow_wall`을 보내지 않는다(`packages` 9개).
+   - 12-09 실물 청소 판과 12-11 Gazebo N2 합격 판은 FollowWall controller로 돌았다. 월요일 판은 그것과 controller가 다르다.
+2. **원호 0.12 + 틈 3 cm는 헤드리스로만 합격했다.**
+   - 헤드리스 결과: 가장자리 4/4, 몸 중심이 벽에서 가장 가까운 거리 0.0860 m, 원호 점 20개였다. 기록은 `exp/fw-gap4-2026-12-10`의 `results/2026-12-12/fw_corner_arc_1214_headless/`에 있다.
+   - Gazebo 결과: 창 2의 release 회귀(잠금 순서 2번)에 "청소 RPP + 가장자리 1 + 원호 0.12" 칸 2판을 넣었다. **6단계 전에 그 결과를 본다. 떨어졌으면 6단계를 원호 0으로 시작한다.**
+3. **청소 로봇의 집 들어가기는 Dock을 쓰지 않는다.**
+   - 순서는 BACK(FOLLOW_PATH로 집 입구 E-1까지) → BAY_IN(RETREAT, E-1 → P-1로 곧게 뒤로)이다(`cleaning.py` `_clean_send`).
+   - `DOCK_STUB=1`과 `dock_wait_robots`는 청소 로봇의 집 들어가기에 쓰이지 않는다. 다만 키트 README 2절대로 `dock_wait_robots`에는 청소 로봇도 넣는다.
+4. **청소 로봇이 P-1에 없으면(청소 격자 밖이면) 청소를 시작하지 않는다(`CLEAN_NOT_HOME`).** 다른 로봇이 P-1에 서 있으면 `CLEAN_HOME_TAKEN`이 난다. 청소 로봇은 손으로 P-1에 북쪽으로 놓는다.
+5. **사람 모형 새 동작과 회전 안전 3회차는 이 트리에 없다.** 0.3절 명령으로 배포 트리와 로봇에서 확인한다.
+   - 사람 모형(`exp/person-model-gz-2026-12-10`): 사용자 결정 12-12에 따라 월요일 실물에서는 끈다. 실물에는 비전 토픽이 없다.
+   - 회전 안전(`feat/rotate-safe-2026-12-10`): 사용자 결정 12-12에 따라 월요일에 넣지 않는다.
+6. **관제를 다시 띄우거나 `reinstate`하면 `clean_max_laps` 셈이 0부터 다시 시작한다.** 그래서 청소 로봇이 집이나 청소 격자 위에 있으면 바로 새 바퀴를 시작한다(8단계에서 쓴다).
+
+## 0.1 변수 (학원 PC 터미널마다)
+
+```bash
+REL=~/ros2camp/wt/release-1214          # README 1.1절에서 만든 release 트리(빌드한 곳)
+K=$REL/tools/real_pode; TC=$K/transport_cleaner
+PROF=$TC/demo_1214.conf                  # 창 2 시연 프로필(7단계)
+CL=pode2; CL_H=pinky@192.168.0.201       # 청소 로봇과 주소. ~/.config/iponic/transport_cleaner.conf의 CLEANER · HOSTS와 같아야 한다
+P1_H=pinky@192.168.0.200; P3_H=pinky@192.168.0.202
+OUT=~/iponic_runs/transport_cleaner; mkdir -p $OUT   # 키트 기록 폴더와 같은 곳
+export NAV2FLEET_WS_SETUP=$REL/install/setup.bash     # pc_env.sh가 release 빌드를 읽게 한다
+SUPER=1 source $K/pc_env.sh                          # ros2 명령 터미널. 관제 터미널은 SUPER 없이 source한다
+```
+
+- 디스커버리 서버는 따로 한 터미널에서 띄운다: `ss -lun | grep ':11811 ' || bash $K/discovery_server.sh`.
+- 로봇 주소는 12-10 실행서 1.1절 표(pode1 .200, pode2 .201, pode3 .202)를 따랐다. 학원에서 바뀌었으면 설정 파일 값을 쓴다.
+
+## 0.2 청소 사건 보기 (모든 단계 공통)
+
+판이 도는 동안에는 관제 사건을 실시간으로 본다:
+
+```bash
+ros2 topic echo /central/events 2> /dev/null | grep --line-buffered -E '^(source|code|detail):' | paste - - -
+```
+
+판이 끝나면 관제 기록(`record:=`로 남긴 jsonl)에서 청소 사건 수와 판정 줄을 뽑는다. 아래 함수를 터미널마다 붙여 넣는다:
+
+```bash
+ev() {  # ev <관제 기록 jsonl>: 청소 사건 수와 판정에 쓰는 줄
+  python3 - "$1" <<'PY'
+import collections, json, sys
+rows = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8") if '"EventOut"' in line]
+t0 = rows[0]["t"] if rows else 0.0  # 실물(벽시계) 기록의 t는 epoch라 첫 사건부터 잰 초로 찍는다
+n = collections.Counter(r["code"] for r in rows)
+for code in ("CLEAN_LAP_START", "CLEAN_EDGE_LEG_DONE", "CLEAN_EDGE_DONE", "CLEAN_LAP_DONE", "CLEAN_LAPS_END",
+             "CLEAN_STUCK", "CLEAN_HOME", "CLEAN_LINE_SKIPPED", "CLEAN_DETOUR_FAILED", "CLEAN_YIELD",
+             "CLEAN_NOT_HOME", "CLEAN_HOME_TAKEN", "BLOCKED_WAIT", "NO_START", "GOAL_NOT_SENT"):
+    print(f"{code:20s} {n.get(code, 0)}")
+for r in rows:
+    if r["code"] in ("CLEAN_EDGE_DONE", "CLEAN_LAP_DONE", "CLEAN_LAPS_END", "CLEAN_STUCK",
+                     "CLEAN_NOT_HOME", "CLEAN_HOME_TAKEN"):
+        print(f'{r["t"] - t0:8.1f} {r.get("robot", "")} {r["code"]}: {r["detail"]}')
+PY
+}
+```
+
+판정에 쓰는 사건 글의 꼴(`cleaning.py`):
+
+| 사건 | 글 | 뜻 |
+|---|---|---|
+| `CLEAN_EDGE_DONE` | `lap 1: 4/4 edge legs, skipped []` | 가장자리 다리 4개를 모두 돌았다(v7 계획의 가장자리 다리는 4개) |
+| `CLEAN_LAP_DONE` | `lap 1 in 116.3 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4` | 한 바퀴 끝(헤드리스 예) |
+| `CLEAN_LAPS_END` | `1 laps done, stays at P-1` | `clean_max_laps` 1을 채우고 집에 섰다 |
+| `CLEAN_STUCK` | `cannot go home to P-1 for N s, stands still (K times)` | 뒤로 빠지거나 집에 가지 못해 선다 |
+| `BLOCKED_WAIT` | `stands before something on the way to <목표>` | 로봇이 BLOCKED를 보고했다 |
+
+## 0.3 사람 모형 끔 · 회전 안전 3회차 없음 확인 (6단계 전에 한 번)
+
+```bash
+git -C $REL log -1 --format='%h %s'                                                # release 끝 SHA(README 0.1절 값)
+git -C $REL grep -n -e person_watch -e vision_detections -e PersonParams \
+    -e rotate_guard -e ROTATE_SWEPT -e clean_swept_skip_after -- pode pc bringup tools/real_pode | wc -l   # 0
+ls $REL/pode/pode_fsm/pode_fsm/ | grep -c -x -e person_moves.py -e rotate_guard.py -e sweep.py         # 0
+git -C $REL grep -c '^clean_edge_corner_radius_m: 0 ' -- pc/fleet_core/fleet_core/data/fleet_params.yaml  # 1(원호 키는 있고 기본 0)
+for h in $P1_H $CL_H $P3_H; do
+  ssh -o BatchMode=yes $h 'ls ~/nav2fleet_ws/src/pode/pode_fsm/pode_fsm/ | grep -c -x -e person_moves.py -e rotate_guard.py -e sweep.py'
+done                                                                               # 세 줄 모두 0
+$TC/md5_check.sh HEAD $P1_H $CL_H $P3_H                                            # 세 대 모두 "같음"(README 1.2절)
+for h in $P1_H $CL_H $P3_H; do   # 로봇이 실제로 읽는 설치본(md5_check는 소스만 본다)
+  ssh -o BatchMode=yes $h 'find ~/nav2fleet_ws/install/pode_fsm \( -name person_moves.py -o -name rotate_guard.py -o -name sweep.py \) | wc -l'
+done                                                                               # 세 줄 모두 0
+find $REL/install -path '*fleet_core*' -name '*.py' -print0 | xargs -0 grep -l -e ROTATE_SWEPT -e clean_swept_skip_after | wc -l   # 0(PC 설치본)
+find $REL/install -path '*fleet_core*' -name fleet_params.yaml -print0 | xargs -0 grep -c '^clean_edge_corner_radius_m: 0 '        # 1(PC 설치본에도 원호 키)
+```
+
+- 통과: 위 숫자가 주석대로 나오고 `md5_check.sh`가 세 대 모두 "같음"이다.
+  - 첫 grep 0은 배포 트리에 사람 모형(`person_watch` · `vision_detections` · `PersonParams`)과 회전 안전(`rotate_guard` · `ROTATE_SWEPT` · `clean_swept_skip_after`)의 이름이 하나도 없다는 뜻이다.
+  - 로봇 쪽 0은 그 두 기능의 파일이 로봇 소스에 없다는 뜻이다. `md5_check.sh`가 "같음"이면 로봇 소스가 release 트리와 같다.
+  - `md5_check.sh`는 소스만 본다. 그래서 설치본(`~/nav2fleet_ws/install`)도 따로 본다. 배포 뒤 로봇 빌드(README 1.2절 `colcon build`)를 하지 않았으면 옛 설치본이 남는다.
+- 떨어지면: 그 로봇은 배포를 다시 한다(README 1.2절, [사용자 확인]). release 트리에서 이름이 나오면 그 트리로는 실물을 돌리지 않고, 창 2에 트리 확인을 부탁한다.
+
+## 0.4 멈춤 명령 (6 · 7 · 8단계 내내, 판 전에 터미널 둘에 미리 쳐 두고 Enter만)
+
+```bash
+timeout -k 2 5 ros2 topic pub --once /$CL/cmd_vel geometry_msgs/msg/Twist "{}"              # 1 한순간 멈춤(controller가 다음 명령을 내면 다시 움직인다)
+ssh $CL_H 'cd ~/nav2fleet_real && ./stop.sh; ./bag_record.sh stop'                          # 2 스택 · bag 내림: 멈춘 채로 두는 명령
+timeout -k 2 5 ros2 service call /$CL/follow_path/_action/cancel_goal action_msgs/srv/CancelGoal "{}"        # 3 청소 줄 · 가장자리 · 집 길(follow_path) 취소
+timeout -k 2 5 ros2 service call /$CL/navigate_to_pose/_action/cancel_goal action_msgs/srv/CancelGoal "{}"   # 4 nav goal 취소
+```
+
+- 1번만 치고 멈췄다고 보지 않는다. 1번 바로 뒤에 2번을 친다. 3 · 4번은 스택이 아직 응답할 때만 뜻이 있다.
+- 관제가 떠 있으면 새 goal을 다시 보낸다. 판을 그만둘 때는 관제 터미널 Ctrl+C도 함께 한다.
+
+- 7단계(세 대)에서는 2번 대신 `$TC/robots.sh stop` 뒤 `$TC/robots.sh status`(세 대 모두 "없음")를 쓴다.
+- 급할 때는 로봇 전원 스위치가 먼저다(키트 README 5절).
+
+## 6. 청소 한 바퀴 (원호 0.12) — 꼭
+
+청소 로봇 혼자 한 바퀴(줄 14개 → 가장자리 다리 4개 → 집)를 돈다.
+키트 `fleet.sh`는 로봇 셋을 요구하므로(`로봇 셋이 필요하다`) 이 단계는 `pc.launch.py`를 바로 띄운다. 인자는 키트 `fleet.sh`와 같고 로봇만 하나다.
+
+### 6.0 판 이름과 원호 값 (판마다 먼저)
+
+```bash
+TAG=1214_s6_arc1; R=0.12    # 첫 판. Gazebo 칸(0절 2번)이 떨어졌거나 이 판이 떨어지면: TAG=1214_s6_arc0; R=0
+```
+
+### 6.1 준비 (PC)
+
+```bash
+if [ -z "${TAG:-}" ] || [ -z "${R:-}" ]; then echo "멈춤: 6.0에서 TAG와 R을 먼저 정한다"; else
+cat > $OUT/cleaner_solo_pode2.yaml <<'YAML'
+# 12-14 6단계: 청소 로봇 pode2 혼자(P-1), 주문 없음. 로봇만 실물이고 central과 팔은 가짜다. 벽시계로 돈다
+map: v7
+seed: 65
+speed_factor: 1.0
+timeout_s: 1800
+stock:
+  arm_left: {mentos: 10, choco_bar: 10, mygummy: 10, choco_ball: 10, bungeo_cake: 10}
+  arm_right: {mentos: 10, choco_bar: 10, mygummy: 10, choco_ball: 10, bungeo_cake: 10}
+orders: []
+robots:
+  pode2: {start: P-1, speed_scale: 1.0, pose_noise_m: 0.03}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect: {all_orders_finished: true, orders_shipped: 0, orders_partial: 0, orders_held: 0}
+YAML
+SRC=$REL/pc/fleet_core/fleet_core/data/fleet_params.yaml
+P=$OUT/fleet_params_$TAG.yaml
+if [ -e "$P" ]; then echo "멈춤: $P가 이미 있다. 6.0에서 TAG를 바꾼다"
+else
+  sed -E -e "s/^clean_max_laps: [0-9]+( |\$)/clean_max_laps: 1\1/" \
+         -e "s/^clean_edge_every: [0-9]+( |\$)/clean_edge_every: 1\1/" \
+         -e "s/^clean_edge_corner_radius_m: [0-9.]+( |\$)/clean_edge_corner_radius_m: $R\1/" "$SRC" > "$P"
+  grep -Eq "^clean_edge_corner_radius_m: $R( |\$)" "$P" || echo "멈춤: $P에 clean_edge_corner_radius_m: $R 줄이 없다(원호 키가 없는 트리)"
+  python3 - "$SRC" "$P" "$R" <<'PY'
+import sys
+from dataclasses import asdict
+from fleet_core.common.params import load_params
+src, out, r = sys.argv[1], sys.argv[2], float(sys.argv[3])
+base, mine = asdict(load_params(src)), asdict(load_params(out))
+want = {"clean_max_laps": 1, "clean_edge_every": 1, "clean_edge_corner_radius_m": r}
+diff = {k: mine[k] for k in base if base[k] != mine[k]}
+print("params", out, "| 판 값", {k: mine[k] for k in want}, "| SRC에서 바뀐 키", sorted(diff))
+assert all(mine[k] == v for k, v in want.items()), f"멈춤: 판 값이 {want}가 아니다"
+assert set(diff) <= set(want), f"멈춤: 다른 키도 바뀌었다 {sorted(set(diff) - set(want))}"
+PY
+fi
+fi   # 6.0 확인 끝
+```
+
+- 확인할 출력: `params ... | 판 값 {'clean_max_laps': 1, 'clean_edge_every': 1, 'clean_edge_corner_radius_m': 0.12} | SRC에서 바뀐 키 [...]`. 바뀐 키는 이 셋 가운데 SRC 값과 다른 것만 나온다.
+- `멈춤:` 줄이나 `AssertionError`가 나오면 관제를 띄우지 않는다. 파일을 고친 뒤 다시 하려면 6.0에서 TAG를 바꾼다.
+- 비교 기준은 설치된 기본 파일이 아니라 release 소스의 `SRC`다.
+- 다른 두 대(pode1 · pode3)는 스택을 내리고 P-2 · P-3에 세워 둔다. 관제의 `robots`에 없으므로 청소 로봇에게는 그냥 장애물이다.
+
+### 6.2 청소 로봇 띄우기 (P-1에 손으로 북쪽으로 놓은 뒤)
+
+```bash
+ssh $CL_H "cd ~/nav2fleet_real && ./bag_record.sh start $CL $TAG"                  # bag 먼저(새 토픽을 잡는 데 몇 초)
+ssh $CL_H "cd ~/nav2fleet_real && DOCK_STUB=1 ./start.sh $CL 0.12 0.10 1.5708"     # CLEANER=1은 주지 않는다(RPP, 0절 1번)
+timeout -k 2 15 ros2 topic echo /$CL/state --qos-reliability best_effort --once | grep '^state:'   # state: IDLE
+```
+
+- 통과: `state: IDLE`. RViz(`$K/rviz_pc.sh`)에서 위치 추정이 P-1에 섰다. 배터리는 50 % 이상이다(12-10 실행서 1.2절 `batt_ok`).
+- 떨어지면: IDLE이 90 s 안에 안 되면 0.4절 2번으로 내리고 한 번 다시 띄운다. 두 번째도 안 되면 6단계를 그만두고 7단계는 청소 로봇 없이 할지 사용자에게 묻는다.
+
+### 6.3 관제 (관제 터미널: `source $K/pc_env.sh`, SUPER 없이)
+
+```bash
+ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
+  robots:=$CL cleaners:=$CL map_file:=v7 scenario:=$OUT/cleaner_solo_pode2.yaml monitor:=false \
+  dock_wait_robots:=$CL params_file:=$P record:=$OUT/fleet_$TAG.jsonl result_dir:=$OUT/result_$TAG
+```
+
+- 관제가 뜨면 곧 `CLEAN_LAP_START lap 1, 14 lines (0 gaps)`가 나온다. 그 뒤 줄 14개, 가장자리 다리 4개, 집 순서로 돈다. 헤드리스에서는 한 바퀴가 약 116 s였다. 실물은 더 걸린다.
+- `CLEAN_LAPS_END`가 나오면 관제 터미널에서 Ctrl+C로 끈다. 그 뒤 `ssh $CL_H 'cd ~/nav2fleet_real && ./stop.sh; ./bag_record.sh stop'`로 내린다.
+- 닿을 것 같으면 0.4절 1번과 2번을 친다. 그 판은 닿음으로 센다.
+
+### 6.4 판정
+
+```bash
+ev $OUT/fleet_$TAG.jsonl
+```
+
+- **통과(사용자 기준 12-12): 가장자리 다리 4/4 · 닿음 0 · `CLEAN_LAPS_END`.**
+  - 가장자리 4/4: `CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []`.
+  - `CLEAN_LAPS_END 1 laps done, stays at P-1`이 나오고, 청소 로봇이 몸으로 P-1에 서 있다.
+  - 닿음 0: 사람이 본 벽 · 진열대 · 다른 로봇 닿음 수다. 판마다 `$OUT/run_$TAG.log`에 한 줄 적는다.
+- 같이 적을 것(판정 밖): `CLEAN_LAP_DONE` 줄(줄 수 · 덮은 비율 · 걸린 시간), `CLEAN_STUCK` · `BLOCKED_WAIT` · `NO_START` 수.
+- **떨어지면: 원호 0으로 한 판 더 돈다(6.0에서 `TAG=1214_s6_arc0; R=0`으로 정하고 6.1 ~ 6.4).** 원호 0의 판 값은 `{'clean_max_laps': 1, 'clean_edge_every': 1, 'clean_edge_corner_radius_m': 0}`이다.
+  - 원호 0도 떨어지면(같은 실패 두 번) 청소 판은 그만두고, 7단계는 가장자리 없이(`CLEAN_EDGE_EVERY=0`) 한다.
+  - 원호 0.12가 떨어지고 원호 0이 통과하면 7단계는 `CLEAN_CORNER_R=0`으로 한다.
+
+## 7. 시연 한 판 중 청소 쪽 확인할 것
+
+시연 판 명령은 README 5절(7단계, `PROFILE=$PROF`로 `robots.sh start` → `fleet.sh`)을 따른다. 프로필의 청소 값은 가장자리 1 + 원호 0.12다. 6단계에서 대안으로 바꿨으면 같은 값을 명령행에 준다(예: `CLEAN_CORNER_R=0 PROFILE=$PROF TAG=<TAG> $TC/fleet.sh`).
+
+관제를 띄우기 전:
+
+1. 청소 로봇이 P-1에 북쪽으로 서 있고 IDLE이다. P-1에 다른 로봇이 없다(`robots.sh start`가 청소 로봇 → P-2 → P-3 순서로 띄운다).
+2. 0.3절 확인을 이 배포에서 이미 마쳤다.
+3. `fleet.sh` 시작 줄의 params 요약에 `clean_edge_every=1`과 `clean_edge_corner_radius_m=0.12`(또는 고른 대안 값)가 있다.
+
+판이 도는 동안(0.2절 실시간 보기):
+
+| 볼 것 | 정상 | 이상이면 |
+|---|---|---|
+| `CLEAN_LAP_START` | 관제가 뜬 뒤 곧 한 번 | `CLEAN_NOT_HOME` · `CLEAN_HOME_TAKEN`이 나오면 청소 로봇 자리를 확인한다 |
+| `CLEAN_YIELD` | 운반 로봇이 지나갈 때 나온다(정상 동작) | 같은 자리에서 끝없이 되풀이되면 적어 둔다 |
+| `BLOCKED_WAIT` | 가끔 | 같은 목표로 이어지고 운반 로봇이 그 때문에 서 있으면 적어 둔다 |
+| `CLEAN_STUCK` | 0 | 5번 넘게 되풀이되면 `robots.sh stop`으로 멈추고 판을 그만둔다(12-10 실행서 5.3절 멈추는 규칙과 같다) |
+| 로봇끼리 · 벽 · 진열대 닿음 | 0 | 닿을 것 같으면 0.4절 1번 뒤 `robots.sh stop`. 그 판은 닿음으로 센다 |
+
+판이 끝난 뒤:
+
+```bash
+ev $OUT/fleet_<TAG>.jsonl
+```
+
+- **청소 쪽 통과: `CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []`, `CLEAN_LAPS_END 1 laps done, stays at P-1`, 청소 로봇이 몸으로 P-1, 닿음 0.** 시연 판 전체의 통과 기준(주문 출고 수 등)은 README 5절이다.
+  - 가장자리를 끈 대안(`CLEAN_EDGE_EVERY=0`)으로 돌았으면 `CLEAN_EDGE_DONE`은 나오지 않는다. 그때는 `CLEAN_LAP_DONE`(끝에 `edge 4/4`가 없음) · `CLEAN_LAPS_END` · P-1 · 닿음 0이 통과다.
+- **떨어지면:** 청소 때문에 판이 막혔으면 `CLEAN_CORNER_R=0`으로 다시 한 판 돈다. 그래도 막히면 `CLEAN_EDGE_EVERY=0`(줄 14개만)으로 한다.
+
+## 8. 남으면: 꺼진 Pode 치우기 연습 · 관제 다시 띄우기
+
+시연 판이 끝나 세 대가 모두 집(P-1 · P-2 · P-3)에 선 뒤, 관제를 띄운 채 한다. 움직이는 로봇 없이 하려고 청소 로봇 pode2로 연습한다.
+청소 로봇은 키트에서도 주행 스위치(`NAV_CTL` 등)를 받지 않는다. 그래서 손으로 다시 띄워도 `robots.sh`가 띄운 것과 같다.
+
+### 8.1 꺼진 Pode 치우기 (`/fleet/confirm_clear`)
+
+```bash
+ssh $CL_H 'cd ~/nav2fleet_real && ./stop.sh'                                         # 1 pode2가 꺼진 것처럼 스택을 내린다
+# 2 관제 사건에 COMM_LOST가 나올 때까지 본다(0.2절). 글: "no state for N s, keeps [<쥔 구역>]..."
+ros2 topic echo /fleet/zones --once --qos-durability transient_local --qos-reliability reliable \
+  | grep -B1 "holder: $CL"                                                            # 3 pode2가 쥔 구역(zone_id). 없으면 빈 출력
+# 4 사람이 로봇을 들어 치운다(연습에서는 P-1에 그대로 둬도 된다)
+ros2 service call /fleet/confirm_clear fleet_interfaces/srv/ConfirmClear \
+  "{robot_id: $CL, zone_ids: [], note: 'drill 1214'}"                                # 5 3에서 구역이 나왔으면 zone_ids에 모두 적는다
+```
+
+- 통과: 5의 응답이 `accepted=True`이고 사건에 `ZONES_CLEARED released [...]: drill 1214`가 나온다. `ZONES_STILL_HELD`가 없다.
+- 거절 글별로 할 일:
+  - `it may still be driving to the end of its base for N s`: N s 기다렸다가 같은 명령을 다시 친다.
+  - `no zones listed while it holds [...]`: 글에 나온 구역을 `zone_ids`에 적어 다시 친다.
+  - `no such zone ...`: 3의 `zone_id`를 그대로 옮겼는지 본다.
+- 떨어지면: 받아들여지지 않으면 관제를 끄고(Ctrl+C) 0.4절로 세 대를 내린다. 연습은 그만두고 응답과 사건 글을 그대로 적는다.
+
+### 8.2 다시 투입 (`/fleet/reinstate`)
+
+```bash
+ssh $CL_H "cd ~/nav2fleet_real && DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh $CL 0.12 0.10 1.5708"   # P-1에 북쪽으로 놓은 뒤
+timeout -k 2 15 ros2 topic echo /$CL/state --qos-reliability best_effort --once | grep '^state:'          # state: IDLE
+ros2 service call /fleet/reinstate fleet_interfaces/srv/Reinstate "{robot_id: $CL, basket: NONE, note: 'drill 1214'}"
+```
+
+- 통과: 응답 `accepted=True`, 사건 `ROBOT_REINSTATED basket NONE, on the map at its next report: drill 1214`.
+- **주의: 다시 넣으면 청소 로봇의 바퀴 셈이 0부터라 곧 새 바퀴를 시작한다(0절 6번).** 이것이 재투입 복구 확인이다. 한 바퀴를 끝까지 보거나, 그만두려면 0.4절 1번 뒤 관제를 끈다.
+- `PEER_ROBOTS` 값은 키트 `robots.sh`가 붙이는 값과 같다(`PEERS=$(IFS=,; echo "${NAMES[*]}")`, 설정 파일 `HOSTS`의 세 이름을 쉼표로 이음). `HOSTS` 순서가 다르면 그 순서로 적는다.
+- 떨어지면: `... is <상태>, not OUT_OF_SERVICE`면 8.1이 받아들여지지 않은 것이다. `still holds [...]`면 그 구역으로 8.1의 5를 다시 친다.
+
+### 8.3 관제 다시 띄우기 (재시작 복구)
+
+- 팀 PR #63 ~ #65(재시작 복구)는 이 트리에 없다. 지금 관제는 로봇 상태를 저장하지 않는다. 그래서 이 연습은 "관제를 끄고 새 TAG로 다시 띄우면 세 대가 다시 붙는가"만 본다.
+- **주의: 키트 `fleet.sh`를 다시 띄우면 시나리오 `real_three_orders`의 가짜 주문 4건이 20 s부터 다시 들어온다.** 그래서 운반 로봇 둘도 다시 움직인다. 세 대로 할 때는 시연 한 판(7단계)을 한 번 더 하는 것과 같으니, 팔 · 사람 · 장애물을 그 판처럼 준비한 뒤에만 한다.
+- 권하는 연습(청소 로봇만): 운반 두 대는 스택을 내리고, 6단계 관제(6.0 ~ 6.3, 새 TAG)로 청소 로봇만 다시 붙인다.
+  1. 관제 터미널에서 Ctrl+C를 친다. 로봇 상태 detail에 `HEARTBEAT_LOST`가 실린다(키트 README 2절). 운반 두 대는 0.4절 2번 꼴(`ssh $P1_H ...`, `ssh $P3_H ...`)로 스택을 내린다.
+  2. 6.0에서 새 TAG(예: `TAG=1214_s8_restart; R=<6단계에서 쓴 값>`)를 정하고 6.1 · 6.3을 친다(6.2는 하지 않는다. 청소 로봇 스택은 떠 있다).
+- 통과: `ROBOT_NOT_REPORTING`이 없고, 청소 로봇이 `CLEAN_LAP_START lap 1`로 새 바퀴를 시작한다(0절 6번). 한 바퀴를 끝까지 보거나 0.4절로 멈춘다.
+- 떨어지면: `ROBOT_NOT_REPORTING`이 나오면 청소 로봇 상태(6.2의 `state` 줄)를 본다. 붙지 않으면 0.4절로 내리고 연습을 그만둔다.
+
+## 9. 이 문서의 명령을 어떻게 확인했나 (12-12)
+
+- 6.1 · 6.3 명령: 가짜 pode2 헤드리스로 원호 0.12 · 0을 한 판씩 돌렸다(집 PC 칸 2, 빌드는 원호 묶음 dfccbabc1 = f139ab818과 제품 코드 같음). 실물과 다른 것은 두 가지다: `fake_robots:=pode2`(실물은 `none`)와 `dock_wait_robots` 없음(가짜 로봇은 자기 Dock 서버가 있다).
+  - 결과(12-12 03:19 ~ 03:24, 도메인 38): 원호 0.12 판은 params 확인 출력 `{'clean_edge_every': 1, 'clean_edge_corner_radius_m': 0.12, 'clean_max_laps': 1}`, `CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []`, `CLEAN_LAP_DONE lap 1 in 120.7 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4`, `CLEAN_LAPS_END 1 laps done, stays at P-1`이었다. `CLEAN_STUCK` · `BLOCKED_WAIT` · `NO_START`는 0이었다.
+  - 원호 0 판은 params 확인 출력 `{'clean_edge_every': 1, 'clean_max_laps': 1}`, 가장자리 4/4, 한 바퀴 116.4 s, `CLEAN_LAPS_END`, 막힘 사건 0이었다.
+  - 이 확인은 명령 꼴(시나리오 · params · 사건 세기)만 본 것이다. 가짜 로봇은 실물 RPP의 움직임과 닿음을 보여 주지 않는다.
+  - 확인 판 뒤 Codex 검토(12-12 03:25)로 6.1의 params 검사를 바꿨다(비교 기준을 설치본에서 `SRC`로, 판 값과 원호 줄을 따로 확인, TAG · R 확인을 6.0으로 뺌). 바꾼 6.1 묶음은 판 없이 따로 돌려 확인했다: 원호 트리 R=0.12 · R=0은 통과 줄, 같은 TAG를 다시 치면 `멈춤: ... 이미 있다`, TAG가 없으면 `멈춤: 6.0에서 TAG와 R을 먼저 정한다`, 원호 키가 없는 트리(a3b81e005)에서 R=0.12는 `AssertionError: 멈춤: 판 값이 ...가 아니다`.
+- 0.3절 grep 이름: 사람 모형 브랜치 `exp/person-model-gz-2026-12-10`와 회전 안전 브랜치 `feat/rotate-safe-2026-12-10`이 main에 더한 이름과 파일에서 골랐다. 셋 다 `origin/main`에서 0개다.
+- 8절 서비스: `ConfirmClear.srv`(robot_id, zone_ids, note), `Reinstate.srv`(robot_id, basket `EMPTY`|`NONE`, note), 거절 글은 `traffic/zone/health.py`의 `confirm_clear` · `reinstate_refusal`에서 옮겼다. 실물이나 헤드리스로 이 서비스를 불러 보지는 않았다.
+
+## 10. 확인 필요 (release 확정 뒤)
+
+1. release 끝 SHA와 프로필 이름(`PROFILE`, `CLEAN_EDGE_EVERY`, `CLEAN_CORNER_R`)이 이 문서와 같은가.
+2. 창 2 release 회귀의 "청소 RPP + 가장자리 1 + 원호 0.12" Gazebo 칸 결과. 떨어졌으면 6단계는 `R=0`으로 시작한다.
+3. release 키트 `robots.sh`가 청소 로봇에 붙이는 앞머리가 main과 같은가(`DOCK_STUB=1 PEER_ROBOTS=<세 이름 쉼표>`, `CLEANER_NAV`를 주지 않으면 주행 스위치 없음). 다르면 8.2 명령을 그 꼴로 맞춘다.
+4. 학원 PC의 release 트리 경로(`~/ros2camp/wt/release-1214`)와 키트 설정 파일(`CLEANER=pode2`, `HOSTS` 주소)이 0.1절과 같은가.
