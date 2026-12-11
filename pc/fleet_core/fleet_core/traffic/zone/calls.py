@@ -38,6 +38,24 @@ class Calls:
         m.mode_wait = waiting
         return True
 
+    # ---- 수동 출고 승인을 기다리는 Pode는 출고 도크로 가지 않는다. mode_wait와 같은 보류 꼴 (C-05) ----
+    def set_manual_hold(self, robot, held: bool) -> bool:
+        m = self._robots.get(robot)
+        if m is None or m.manual_hold == held:
+            return False
+        m.manual_hold = held
+        return True
+
+    def end_manual_hold(self, robot) -> None:
+        """붙잡기를 끄고 출고 배차를 거둔다. 스테이션 붙잡기도 풀어 보통 흐름이 대기 자리로 보내게 한다."""
+        m = self._robots.get(robot)
+        if m is None:
+            return
+        m.manual_hold = False
+        if m.dispatch:
+            self.on_dispatch_cancel(m.dispatch.goal_id)
+        m.hold = False
+
     # ---- 배정 닫기: 열린 호출에 응할 로봇을 고르지 않는다 (RQ-F2) ----
     def set_dispatch_open(self, open_: bool) -> bool:
         if self._dispatch_open == open_:
@@ -136,7 +154,7 @@ class Calls:
     def _robot_info(self, m, stopped: bool) -> RobotInfo:
         node = m.route.goal if m.route is not None and m.phase == TO_PARK else m.node
         eligible = (self.available(m.name) and not m.hold and not m.mode_blocked
-                    and not m.mode_wait and self._dispatch_open
+                    and not m.mode_wait and not m.manual_hold and self._dispatch_open
                     and not m.lock_released
                     and m.dispatch is None and not stopped
                     and not self._localizing(m)
@@ -179,6 +197,8 @@ class Calls:
         m.asked_at = self._clock() if station_id else None
         m.asked_gap = self._metres_to_dock(m, station_id) if station_id else 0.0
         m.attempts = m.dock_tries = 0
+        if m.goal is None or m.goal.kind != DOCK:
+            m.docking_to = ""  # 도는 Dock이 있으면 결과까지 그 도크를 쥔다 (S7-2)
         m.watch.redock.clear()
         m.avoid.behind_since = None
         self._stop_wanting(m)
@@ -208,7 +228,7 @@ class Calls:
                                         error_yaw_deg))
 
     def _leave_station(self, m) -> None:
-        if m.hold:
+        if m.hold or m.manual_hold:
             return
         if m.called and m.dest == self._work and self._open_calls:
             self._finish_dispatch(m)

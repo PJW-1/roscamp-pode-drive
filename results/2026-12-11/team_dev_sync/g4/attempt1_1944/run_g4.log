@@ -1,0 +1,6 @@
+2026-12-11 19:44:55 g4 start: N=1 first=1 build=/home/pjw/gg_build/s1211/g4/src/install domain=86 partition=ngc_g4_91363 chain=ngc1211_91363
+2026-12-11 19:44:55 run1 try 1 start
+2026-12-11 19:54:51 run1 try 1 rc=2 (G4 INVALID: real_time_factor 0.857 (< 0.9 or missing), run again (doc 0.5))
+2026-12-11 19:54:51 run1 try 2 start
+2026-12-11 19:54:51 run1 try 2 rc=5 ()
+2026-12-11 19:54:51 run1 stopped (rc=5: 5 precheck, 75 guard)

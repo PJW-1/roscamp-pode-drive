@@ -1,4 +1,5 @@
-// ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · getCommand · reloadSnapshot · close) ----
+// ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · postRunMode · getCommand ·
+//      postOutbound · getAvailable · reloadSnapshot · close) ----
 import { SCENES } from "./demo_scenes.js";
 
 const realClock = { setTimeout: (fn, ms) => setTimeout(fn, ms), now: () => Date.now() };
@@ -55,6 +56,15 @@ export function createDemo({ view, scene }, clock = realClock) {
     async postRunMode(body, key) {
       if (!def.postRunMode) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
       return def.postRunMode(ctx, body, key);
+    },
+    // 재고 반출 · 가용 읽기: 장면에 맡김. 장면에 없으면 404
+    async postOutbound(body, key) {
+      if (!def.postOutbound) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
+      return def.postOutbound(ctx, body, key);
+    },
+    async getAvailable(productId) {
+      if (!def.getAvailable) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
+      return def.getAvailable(ctx, productId);
     },
     async getCommand(requestId) {
       if (!def.getCommand) return { status: 404, body: { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null } };

@@ -1,0 +1,8 @@
+2026-12-11 20:15:08 src head 6edc56774af3bf4180b526132041c89dfeb78637 (6edc56774 Merge commit '14d81a17e117eff7ee841d2666f63888a34787b9' into test/team)
+2026-12-11 20:15:34 build rc=0 Summary: 24 packages finished [25.1s]
+2026-12-11 20:16:40 stage1 pode/pode_nav_config: 193 passed in 64.80s (0:01:04)
+2026-12-11 20:16:41 stage1 pc/fleet_core: 37 passed in 0.59s
+2026-12-11 20:16:45 stage1 pode/pode_peer_obstacles: 38 passed in 3.26s
+2026-12-11 20:17:38 stage1 sim/fleet_gz_sim: 699 passed in 52.10s
+2026-12-11 20:22:17 stage1 tools: 200 passed in 278.53s (0:04:38)
+2026-12-11 20:32:18 g4_queue rc=4

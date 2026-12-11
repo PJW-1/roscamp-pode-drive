@@ -1,4 +1,5 @@
 # ---- central이 켜질 때 주문판을 다시 세우려고 부르는 "끝나지 않은 운반 건" 목록 (설계 6.3, ROS 의존 없음) ----
+# fleet이 재시작 뒤 세대 번호로 부르는 목록(list_open_trips)도 이 파일이 맡는다 (C-01)
 import logging
 from dataclasses import dataclass
 from datetime import datetime
@@ -6,6 +7,7 @@ from datetime import datetime
 import psycopg
 from psycopg_pool import ConnectionPool
 
+from service_bridge.core.hello import NODE
 from service_bridge.core.retry import run_tx_guarded
 from service_bridge.core.transitions import TERMINAL
 
@@ -46,12 +48,45 @@ def list_board_trips(pool: ConnectionPool, deadline: float) -> BoardTripsOut:
         log.error("목록 읽기 실패 (DB 오류): %s: %s", type(e).__name__, e)
         return BoardTripsOut(False, [], "DB_ERROR")
 
-    return run_tx_guarded(pool, lambda conn: BoardTripsOut(True, _read(conn)), deadline, on_error)
+    def tx(conn: psycopg.Connection) -> BoardTripsOut:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")  # 첫 문장이어야 함
+        return BoardTripsOut(True, _read(conn))
+
+    return run_tx_guarded(pool, tx, deadline, on_error)
+
+
+def list_open_trips(pool: ConnectionPool, epoch: int, deadline: float) -> BoardTripsOut:
+    """fleet용 목록: `epoch`가 지금 세대 번호와 같을 때만 `list_board_trips`와 같은 목록을 준다.
+
+    세션 줄을 FOR SHARE로 잡아 목록을 읽는 동안 Hello가 번호를 바꾸지 못하게 한다.
+    다르거나 세션이 없으면 INVALID_REQUEST(빈 목록), DB 오류는 DB_ERROR.
+    """
+    def on_error(e: Exception) -> BoardTripsOut:
+        log.error("fleet 목록 읽기 실패 (DB 오류): %s: %s", type(e).__name__, e)
+        return BoardTripsOut(False, [], "DB_ERROR")
+
+    current: list[int | None] = []  # tx가 채운다: 지금 번호(세션이 없으면 None)
+
+    def tx(conn: psycopg.Connection) -> BoardTripsOut:
+        current.clear()  # 다시 시도할 때 앞 값이 남지 않게
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")  # 첫 문장이어야 함
+        row = conn.execute(
+            "SELECT epoch FROM bridge_session WHERE node = %s FOR SHARE", (NODE,)).fetchone()
+        current.append(row[0] if row else None)
+        if row is None or row[0] != epoch:
+            return BoardTripsOut(False, [], "INVALID_REQUEST")
+        return BoardTripsOut(True, _read(conn))
+
+    out = run_tx_guarded(pool, tx, deadline, on_error)
+    if out.reason == "INVALID_REQUEST" and current:
+        log.warning("list_open_trips 거절: 받은 epoch %d, 지금 epoch %s (INVALID_REQUEST)",
+                    epoch, "없음" if current[-1] is None else current[-1])
+    return out
 
 
 def _read(conn: psycopg.Connection) -> list[BoardTrip]:
-    # 운반 건 · 품목이 서로 다른 시점 것이 섞이지 않게 한 스냅샷으로 읽는다(첫 문장이어야 함)
-    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+    # 운반 건 · 품목이 서로 다른 시점 것이 섞이지 않게 한 스냅샷으로 읽는다.
+    # 부르는 쪽이 트랜잭션 맨 앞에서 REPEATABLE READ를 정해 둔다
     rows = conn.execute(
         "SELECT t.trip_id, t.order_id, t.seq, "
         "(SELECT count(*) FROM trip t2 WHERE t2.order_id = t.order_id), "

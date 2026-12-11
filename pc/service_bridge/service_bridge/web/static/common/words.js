@@ -137,7 +137,7 @@ export const COMMAND_TEXT = {
 };
 export const REJECT_REASON_TEXT = {
   ORDER_STATE: "상태가 맞지 않음", NOT_FOUND: "운반 건 없음", NOT_IMPLEMENTED: "처리 없음",
-  UNKNOWN_TARGET: "대상이 아님", NOT_READY: "준비 안 됨",
+  UNKNOWN_TARGET: "대상이 아님", NOT_READY: "준비 안 됨", INVALID_REQUEST: "요청이 맞지 않음",
 };
 
 // 빈 사유 = fleet 서비스가 안 보여 보내지 않음. 표에 없으면 원래 값
@@ -146,25 +146,117 @@ export function commandRejectText(reason) {
   return Object.hasOwn(REJECT_REASON_TEXT, reason) ? `${REJECT_REASON_TEXT[reason]}(${reason})` : reason;
 }
 
-// 결과 글 한 줄: entry = {phase, reason}
+// 결과 글 한 줄: entry = {phase, reason, detail}. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙임
 export function commandText(entry) {
-  if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason);
+  if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason) + (entry.detail ? ` · ${entry.detail}` : "");
   if (entry.phase === "error") return `보내지 못함: ${entry.reason}`;
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
 
-export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료" };
+export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료", resume_fill: "담기 재개", manual_ship: "수동 출고 완료" };
+// [보충 불가]는 resume_fill에 mark_missing을 실어 보내는 버튼 (C-03 설계 4-5)
+export const MARK_MISSING_LABEL = "보충 불가";
 export const CONFIRM_TEXT = {
   force_partial: {
-    lines: ["담은 것만 실은 채 출고합니다. 담은 것이 없으면 주문을 취소합니다(교환 중이던 건은 개수와 상관없이 일부 출고).", "되돌릴 수 없습니다.",
+    lines: ["담은 것만 실은 채 출고합니다. 담은 것이 없으면 주문은 재배정 대기로 남고 Pode는 풀립니다(교환 중이던 건은 개수와 상관없이 일부 출고).", "되돌릴 수 없습니다.",
             "처리 뒤 양팔 앱을 다시 켜기 전에는 [복구]를 누르지 마세요. (L-01)"],
-    check: "팔이 멈췄고 작업 구역이 비었음을 확인했습니다",
+    check: "팔이 멈췄고 작업 구역이 비었으며, 바구니가 비었고 팔이 쥔 상품이 없음을 확인했습니다",
+  },
+  manual_ship: {   // C-05 설계 6장. 확인 상자는 없음(Pode 고르기가 확인 몫)
+    lines: ["바구니를 만지기 전에 출고 팔을 [락 해제]하거나 비상정지로 멈추고, 팔과 Pode가 멈췄는지 확인하세요.",
+            "찬 바구니를 출고대로 옮기고 빈 바구니를 올린 뒤 누르세요."],
+    check: null,
   },
   fault_resolved: {
     lines: ["팔 장애를 처리했다고 fleet에 알립니다.", "되돌릴 수 없습니다."],
     check: "팔 주변이 비었고 장애 원인을 치웠음을 확인했습니다",
   },
 };
+
+// ---- [수동 출고 완료] 창 · 진행 글 (C-05 설계 6장) ----
+export const manualShipText = {
+  none: "실은 건 없음 — Pode만 풂",
+  shipped: "출고(SHIPPED) 예정",
+  partial: "일부 출고(PARTIAL) 예정",
+  accepted: "접수됨, 출고 반영 뒤 Pode가 풀립니다",
+  working: (pode, tripId) => `${pode} 수동 출고 처리 중${tripId ? ` (${tripId})` : ""}`,
+  applied: (pode) => `${pode} 출고 반영됨, Pode 풀림은 현장 확인`,
+};
+
+// ---- [담기 재개] · [보충 불가] 창 글 (C-03 설계 4-5) ----
+export const RESUME_FILL_TEXT = {
+  base: "남은 상품을 다시 담습니다.",
+  reassign: "접수됨으로 돌아가 다시 배정됩니다.",   // 재배정 대기(Pode 풀림)일 때
+  armFault: "팔을 복구한 뒤 누르세요.",              // 사유가 팔 장애일 때
+};
+export const MARK_MISSING_TEXT = {
+  lines: ["상품마다 이번 주문에서 더 담지 않을 수를 넣습니다(0 ~ 남은 수).", "DB 재고는 바뀌지 않습니다."],
+  again: "다시 배정해 담음",                        // 재배정 대기: 남은 상품을 다시 배정해 담음
+  rest: "마저 담음",                                // 작업대 대기: 남은 상품을 마저 담음
+  cancel: "담을 것이 없어 주문이 취소됩니다(결품).",
+  partial: "담은 만큼 출고합니다(일부 출고).",
+};
+
+// ---- 재고 반출 창 (C-03 설계 4-5, PR ②) ----
+// 사유 넷. 입력 실수(INPUT_ERROR)는 고칠 원래 기록을 골라야 해서 넣지 않음. 값은 브리지 OUTBOUND_REASONS와 같음
+export const OUTBOUND_REASONS = [
+  { value: "LOST", label: "분실" }, { value: "DAMAGED", label: "파손" },
+  { value: "EXPIRED", label: "유통기한" }, { value: "OTHER", label: "기타" },
+];
+export const OUTBOUND_TEXT = {
+  title: "재고 반출 등록",
+  stockButton: "반출",                                      // 재고 줄 버튼
+  headTrip: (tripId) => `운반 건 ${tripId} 보충 불가 뒤`,
+  headStock: "재고 줄에서 연 반출",
+  missing: "실제로 없는 상품이면 DB 재고를 빼 주세요.",
+  skip: "창고에서 구할 수 있었던 경우라면 [건너뛰기]를 누르세요.",   // [보충 불가]에서 열었을 때만
+  held: "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요.",
+  cols: ["상품", "DB 재고", "진행 중", "뺄 수 (최대 = 가용)", "사유", "결과"],
+  pick: "상품 고르기",
+  note: "메모",
+  noteNeeded: "사유가 기타면 메모를 적어 주세요.",
+  rangeHint: "뺄 수는 1 ~ 가용 안의 정수로 넣으세요.",
+  waiting: "결품 수 반영을 기다리는 중",                   // 명령 결과가 운반 건 보고보다 먼저 옴(R4)
+  slow: "30초 안에 반영되지 않았습니다. [다시 읽기]를 누르세요.",
+  reading: "가용 재고를 다시 읽는 중",
+  readFail: "가용 재고를 읽지 못했습니다. [다시 읽기]를 누르세요.",
+  reread: "다시 읽기",
+  send: "반출 등록",
+  skipButton: "건너뛰기",
+  close: "닫기",
+  sending: "보내는 중",
+  skipped: "빼지 않음",                                    // 뺄 수를 비운 줄(보내기 전부터 결과 칸)
+  done: (stock, avail) => `등록됨 · 재고 ${stock} (가용 ${avail})`,
+};
+const OUTBOUND_ERROR_TEXT = {
+  STOCK_SHORT: "재고가 0 아래로 감", CLOSING: "마감 중에는 반출할 수 없음",
+  IDEMPOTENCY_CONFLICT: "같은 키로 다른 내용이 이미 쓰임", NOT_ADMIN: "관리자 계정이 아님",
+  UNKNOWN_ACCOUNT: "계정을 찾지 못함", UNKNOWN_PRODUCT: "모르는 상품", BAD_REQUEST: "요청이 맞지 않음",
+};
+
+// 반출 한 줄의 실패 글. retry(망 오류 · 503 · 5xx)면 같은 줄을 다시 보내라고 덧붙임
+export function outboundErrorText(status, body, retry) {
+  const code = (body && body.code) || "";
+  if (retry) {
+    const why = status === 0 ? "서버에 닿지 못함" : status === 503 ? "서버가 바쁨" : String(code || status);
+    return `보내지 못함: ${why} · 같은 줄을 다시 보내세요`;
+  }
+  const d = (body && body.detail) || {};
+  if (code === "OVER_AVAILABLE") return `거절: 가용 ${d.available_qty}보다 많이 뺄 수 없음(${code})`;
+  if (Object.hasOwn(OUTBOUND_ERROR_TEXT, code)) return `거절: ${OUTBOUND_ERROR_TEXT[code]}(${code})`;
+  return `거절: ${code || status}`;
+}
+
+// ---- 담기 일시 중지 카드 글 ----
+export const PAUSE_HEAD_TEXT = { reassign: "재배정 대기 · Pode 풀림", bench: (robot) => `담기 일시 중지 · ${robot} 작업대 대기` };
+export const ARM_UNKNOWN_TEXT = "팔 상태 모름";
+export const PAUSE_REASON_TEXT = { RECOGNITION_ERROR: "인식 오류", PICK_FAILED: "집기 실패", OUT_OF_STOCK: "결품", ARM_FAULT: "팔 장애" };
+
+// 사유가 없으면 빈 글, 표에 없으면 원래 값
+export function pauseReasonText(reason) {
+  if (!reason) return "";
+  return Object.hasOwn(PAUSE_REASON_TEXT, reason) ? PAUSE_REASON_TEXT[reason] : reason;
+}
 
 // ---- 보류 사유 · 열린 알림 (S10) ----
 export const HOLD_REASON_TEXT = { ARM_FAULT: "팔 장애", ROBOT_FAULT: "Pode 장애", FLEET_RESTART: "관제 재시작" };
