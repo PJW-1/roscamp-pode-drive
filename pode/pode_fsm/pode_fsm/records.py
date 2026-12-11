@@ -37,8 +37,9 @@ class Move:
     sites: list = field(default_factory=list)
     s_floor: float = -math.inf
     guard_notes: set = field(default_factory=set)  # 회전 안전 한 번만 남기는 기록(no_costmap)
-    fix_seen: list = field(default_factory=list)  # 옮기기 기억(켰을 때): 옮기기를 계획한 자세들
+    fix_seen: list = field(default_factory=list)  # 옮기기 기억(켰을 때): 실제로 옮기기를 시작한 자세들
     fix_tries: list = field(default_factory=list)  # 옮기기 기억: [시작 자세, 옮겨 갈 자세, 실패] 목록
+    fix_looped: bool = False  # 옮기기 기억: 맴돎으로 섰음(이 다리는 더 옮기지 않는다)
 
 
 # ---- 복구 진행 기록과 도킹 goal 기록 ----

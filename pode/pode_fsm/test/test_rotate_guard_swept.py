@@ -7,7 +7,7 @@ from pode_fsm.commands import CancelNav
 from pode_fsm.core import BLOCKED, FsmParams, PodeFsm
 from pode_fsm.costmap import LETHAL, CostmapQuery, Grid, lethal_in, obstacle_on
 from pode_fsm.params import FOOTPRINT
-from pode_fsm.sweep import Reach, query, rect_yaws, turn_span
+from pode_fsm.sweep import Reach, query, rect_cell_gap, rect_slack, rect_yaws, turn_span
 from test_rotate_guard import BOXQ5, CART, SHELF, STILL, SW, grid_of, logs, paths, real
 
 REACH = Reach(FOOTPRINT)
@@ -102,6 +102,42 @@ def test_rect_sweep_checks_only_the_turned_span_plus_two_degrees():
     q = seen_grid(dot_grid([(x + 0.12 * math.cos(th), y + 0.12 * math.sin(th))]))
     assert q.sweep("rect_disc", x, y, margin=0.03, body=BODY) is not None
     assert q.sweep("rect_turn", x, y, 0.0, 0.5, 0.03, DEG2, body=BODY) is None
+
+
+# ---- Codex P1(12-11): 표본 사이까지 회전 전체에서 3 cm ----
+def test_between_samples_the_gap_never_drops_below_the_sampled_gap_minus_the_slack():
+    x0, x1, hy, step = BODY
+    rmax = math.hypot(max(abs(x0), abs(x1)), hy)
+    slack = rect_slack(rmax, step)
+    assert 0.0016 < slack < 0.0018  # 약 1.7 mm
+    half = 0.5 * 0.0125
+    worst = math.inf
+    for k in range(72):  # 칸을 몸 둘레 여러 방향 · 거리에 둔다
+        th = math.radians(5.0 * k)
+        for rc in (0.07, 0.09, 0.10, 0.11, 0.12):
+            cx, cy = rc * math.cos(th), rc * math.sin(th)
+            yaws = rect_yaws(0.0, 1.0, step)
+            gap = max(b - a for a, b in zip(yaws, yaws[1:], strict=False))
+            for a, b in zip(yaws, yaws[1:], strict=False):
+                ends = min(rect_cell_gap(cx, cy, half, math.cos(t), math.sin(t), x0, x1, hy) for t in (a, b))
+                fine = min(rect_cell_gap(cx, cy, half, math.cos(a + (b - a) * f / 200),
+                                         math.sin(a + (b - a) * f / 200), x0, x1, hy) for f in range(201))
+                assert fine >= ends - rect_slack(rmax, gap) - 1e-12
+                worst = min(worst, fine - (ends - rect_slack(rmax, gap)))
+    assert worst >= -1e-12
+
+
+def test_the_threshold_adds_the_slack_so_the_whole_turn_keeps_three_centimetres():
+    x, y = 0.8, 0.5
+    # 회전 중심 바로 위, 몸 위 옆면에서 3.05 cm 떨어진 점. 한 자세(표본 사이 없음)는 통과한다.
+    # -1° → +1° 회전은 두 표본(간격 2°)에서 잰 거리가 3 cm를 넘지만(약 3.02 cm) 3 cm + 상한(약 0.17 cm)보다 작아 걸린다
+    q = seen_grid(dot_grid([(x, y + 0.056 + 0.0305)], res=0.0005))
+    one = math.radians(1.0)
+    assert q.sweep("rect_turn", x, y, 0.0, 0.0, 0.03, 0.0, body=BODY) is None
+    assert q.sweep("rect_turn", x, y, -one, one, 0.03, 0.0, body=BODY) is not None
+    # 3.5 cm는 회전에서도 통과
+    q2 = seen_grid(dot_grid([(x, y + 0.056 + 0.035)], res=0.0005))
+    assert q2.sweep("rect_turn", x, y, -one, one, 0.03, 0.0, body=BODY) is None
 
 
 # ---- 꺼져 있으면 지금 동작과 한 글자도 다르지 않다 ----
@@ -312,30 +348,53 @@ def r7_round(fsm, t, turned):
     return cmds + tick(fsm, t + 4.0, turned, CLEAR)
 
 
-def test_coming_back_to_the_same_place_twice_is_a_loop_and_memory_is_per_leg():
+def test_blocks_that_clear_without_a_move_are_not_visits():
+    # Codex P2(12-11): 옮기지 않고 끝난 막힘(서서 다시 보니 빔)은 맴돎 기록에 넣지 않는다
     pose = (1.314, 0.523, -0.37)
     far = (pose[0] + 0.6 * math.cos(-0.37), pose[1] + 0.6 * math.sin(-0.37))
     turned = (pose[0], pose[1], -1.2)
     fsm = fsm_at(pose, CLEAR, **MEMORY)
     fsm.move("g", 0.1, "E-1", (*far, -0.37), [pose[:2], far], pose)
-    for t in (0.5, 5.5):
-        cmds = r7_round(fsm, t, turned)
-        assert logs(cmds, "kind=done site=R7") and paths(cmds)
-    cmds = r7_round(fsm, 10.5, turned)
-    assert logs(cmds, "why=loop") and not paths(cmds) and fsm.state() == BLOCKED
-    # 새 다리는 기억을 비우고 시작한다
-    fsm.move("g2", 0.1, "E-2", (*far, -0.37), [pose[:2], far], pose)
-    assert fsm._active.target_id == "E-2" and fsm._active.fix_seen == []
-    cmds = r7_round(fsm, 20.5, turned)
-    assert logs(cmds, "kind=done site=R7") and not logs(cmds, "why=loop")
-
-
-def test_loop_is_off_without_memory():
-    pose = (1.314, 0.523, -0.37)
-    far = (pose[0] + 0.6 * math.cos(-0.37), pose[1] + 0.6 * math.sin(-0.37))
-    turned = (pose[0], pose[1], -1.2)
-    fsm = fsm_at(pose, CLEAR, rotate_guard=True)
-    fsm.move("g", 0.1, "E-1", (*far, -0.37), [pose[:2], far], pose)
     for t in (0.5, 5.5, 10.5):
         cmds = r7_round(fsm, t, turned)
-        assert logs(cmds, "kind=done site=R7") and not logs(cmds, "why=loop")
+        assert logs(cmds, "kind=done site=R7") and paths(cmds) and not logs(cmds, "why=loop")
+    assert fsm._active.fix_seen == []
+
+
+def loop_leg():
+    """같은 자리에서 실제로 두 번 옮겼다가(둘 다 실패해 그 자리에 섬) 세 번째로 옮기려 하면 맴돎(상한은 넉넉히)."""
+    fsm, go = failed_go({**MEMORY, "rotate_guard_max_fixes": 10})
+    [go2] = paths(tick(fsm, 3.1, BOXQ5))
+    assert go2.guard == "go" and len(fsm._active.fix_seen) == 2
+    cmds = real(fsm.nav_result(go2.seq, "aborted", 4.0, BOXQ5, CARTED))
+    assert logs(cmds, "why=go_aborted")
+    cmds = tick(fsm, 5.1, BOXQ5)
+    assert logs(cmds, "why=loop") and not paths(cmds) and fsm.state() == BLOCKED
+    return fsm
+
+
+def test_moving_twice_from_the_same_place_then_again_is_a_loop():
+    fsm = loop_leg()
+    assert fsm._active.fix_looped and len(fsm._active.fix_seen) == 2
+
+
+def test_a_leg_stopped_by_a_loop_sends_no_more_moves_but_goes_on_when_the_turn_clears():
+    # Codex P1(12-11): 맴돎으로 선 다리는 끝날 때까지 옮기지 않는다(max_fixes와 같은 취급)
+    fsm = loop_leg()
+    for k in range(1, 4):
+        assert not paths(tick(fsm, 5.1 + 1.1 * k, BOXQ5)), k
+    assert fsm.state() == BLOCKED
+    # 새 막힘도 옮기지 않고 선다
+    g = fsm._active
+    assert fsm._no_more_fixes(g) == "loop"
+    # 지금 자리에서 그대로 돌 수 있게 되면 옮기지 않고 이어 간다(max_fixes HOLD와 같은 규칙)
+    cmds = tick(fsm, 10.0, BOXQ5, CLEAR)
+    [leg] = paths(cmds)
+    assert logs(cmds, "kind=done") and leg.guard == ""
+
+
+def test_memory_is_per_leg():
+    fsm = loop_leg()
+    fsm.move("g2", 0.1, "E-2", (*SW, -2.31), [BOXQ5[:2], SW], BOXQ5)
+    g = fsm._active
+    assert g.target_id == "E-2" and g.fix_seen == [] and g.fix_tries == [] and not g.fix_looped

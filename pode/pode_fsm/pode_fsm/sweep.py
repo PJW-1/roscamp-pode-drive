@@ -154,17 +154,37 @@ def _box_sd(px: float, py: float, x0: float, x1: float, hy: float) -> float:
     return math.hypot(max(dx, 0.0), max(dy, 0.0)) + min(max(dx, dy), 0.0)
 
 
+def rect_slack(rmax: float, gap: float) -> float:
+    """표본 사이 오차 상한: 이웃 표본 각 간격이 gap이면 사이의 어느 각도 가까운 표본에서 gap/2 안이고, 그만큼 돌 때
+    몸의 모든 점(회전 중심에서 rmax 안)은 현 길이 2·rmax·sin(gap/4) 이하로 움직인다. 고정된 칸과의 부호 있는
+    거리는 몸이 움직인 거리 이상 바뀌지 않으므로, 표본 사이 거리 ≥ 표본 거리 − 이 값."""
+    return 2.0 * rmax * math.sin(0.25 * gap)
+
+
+def rect_cell_gap(cx: float, cy: float, half: float, c: float, s: float, x0: float, x1: float,
+                  hy: float) -> float:
+    """몸 방향 (cos, sin) = (c, s)일 때 몸 직사각형 [x0, x1] x [-hy, hy]와 회전 중심 기준 (cx, cy)에 중심이 있는
+    반변 half 정사각형 칸 사이 부호 있는 거리(두 볼록 사각형의 꼭짓점-도형 거리 최솟값; 칸 한 변이 몸 짧은 변보다
+    작아 꼭짓점 없이 겹치는 십자 모양은 생기지 않는다)."""
+    d = min(_box_sd(c * (cx + ex) + s * (cy + ey), -s * (cx + ex) + c * (cy + ey), x0, x1, hy)
+            for ex in (-half, half) for ey in (-half, half))
+    return min(d, min(_box_sd(c * bx - s * by - cx, s * bx + c * by - cy, -half, half, half)
+                      for bx, by in ((x0, -hy), (x0, hy), (x1, hy), (x1, -hy))))
+
+
 def rect_hit(grid: Grid, x: float, y: float, yaws: Sequence[float], body: Sequence[float], clear: float,
              threshold: int = LETHAL) -> tuple[float, float] | None:
-    """(x, y)에서 yaws(x, y와 같은 프레임, 격자 원점 각은 여기서 뺀다) 자세마다 직사각형 몸 body = (x0, x1, 반폭, _)(회전 중심 기준)과
-    비용 threshold 이상 칸(꽉 찬 정사각형으로 봄) 사이 부호 있는 거리가 clear 미만인 칸 가운데 회전 중심에
-    가장 가까운 칸의 중심. 없으면 None. 칸과 몸 사이 거리는 두 볼록 사각형의 꼭짓점-도형 거리 최솟값이다
-    (칸 한 변이 몸 짧은 변보다 작아 꼭짓점 없이 겹치는 십자 모양은 생기지 않는다)."""
+    """(x, y)에서 yaws(오름차순, x, y와 같은 프레임, 격자 원점 각은 여기서 뺀다) 자세마다 직사각형 몸
+    body = (x0, x1, 반폭, _)(회전 중심 기준)과 비용 threshold 이상 칸(꽉 찬 정사각형으로 봄) 사이 부호 있는 거리가
+    clear + rect_slack(표본 사이 오차 상한) 미만인 칸 가운데 회전 중심에 가장 가까운 칸의 중심. 없으면 None.
+    그래서 통과하면 표본 사이 각까지 회전 전체에서 거리 ≥ clear다."""
     x0, x1, hy = float(body[0]), float(body[1]), float(body[2])
     r = grid.resolution
     half = 0.5 * r
     gx, gy = grid.local(x, y)
     rmax = math.hypot(max(abs(x0), abs(x1)), hy)  # 몸 꼭짓점 가장 먼 반경
+    gap = max((b - a for a, b in zip(yaws, yaws[1:], strict=False)), default=0.0)
+    clear = clear + rect_slack(rmax, gap)
     limit = rmax + clear + r
     i0 = max(0, math.floor((gx - limit) / r))
     i1 = min(grid.width - 1, math.floor((gx + limit) / r))
@@ -182,16 +202,9 @@ def rect_hit(grid: Grid, x: float, y: float, yaws: Sequence[float], body: Sequen
                 continue
             cells.append((cx * cx + cy * cy, cx, cy))
     rots = [(math.cos(a - grid.origin_yaw), math.sin(a - grid.origin_yaw)) for a in yaws]
-    corners = ((x0, -hy), (x0, hy), (x1, hy), (x1, -hy))
     for _, cx, cy in sorted(cells):  # 가까운 칸부터: 처음 걸린 칸이 가장 가까운 칸
         for c, s in rots:
-            # 칸 꼭짓점 → 몸(몸 프레임), 몸 꼭짓점 → 칸(격자 프레임, 칸 중심 기준)
-            d = min(_box_sd(c * (cx + ex) + s * (cy + ey), -s * (cx + ex) + c * (cy + ey), x0, x1, hy)
-                    for ex in (-half, half) for ey in (-half, half))
-            if d >= clear:
-                d = min(_box_sd(c * bx - s * by - cx, s * bx + c * by - cy, -half, half, half)
-                        for bx, by in corners)
-            if d < clear:
+            if rect_cell_gap(cx, cy, half, c, s, x0, x1, hy) < clear:
                 return grid.world(cx + gx, cy + gy)
     return None
 
