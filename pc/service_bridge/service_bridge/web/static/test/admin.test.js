@@ -869,8 +869,10 @@ test("admin: 새 창 글", () => {
 
 test("admin: [다시 투입] 보류 건 안내 줄(C3)", () => {
   const line = "이 Pode에 끝나지 않은 보류 건이 있습니다. 그 건을 먼저 끝내야 다시 투입할 수 있습니다.";
-  const st = (t) => heldState({ ...heldTrip({}, 1), ...t });
+  const st = (t) => heldState({ ...heldTrip({}, 1), revived: true, ...t });
   eq(reinstateBlockedByHold(st({ robot_id: "pode1" }), "pode1"), true);
+  // 치움 · 격리로 생긴 보류(되살린 것 아님)는 fleet이 막지 않으므로 안내 줄도 없음(12-11 (가))
+  eq(reinstateBlockedByHold(st({ robot_id: "pode1", revived: false, hold_reason: "ROBOT_FAULT" }), "pode1"), false);
   eq(reinstateBlockedByHold(st({ robot_id: "pode2" }), "pode1"), false);        // 다른 Pode
   eq(reinstateBlockedByHold(st({ robot_id: "pode1", status: "TRANSPORTING" }), "pode1"), false); // HELD 아님
   eq(reinstateBlockedByHold(st({ robot_id: null }), "pode1"), false);
