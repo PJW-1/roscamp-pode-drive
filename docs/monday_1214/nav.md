@@ -120,6 +120,7 @@ ssh $P2 'cd ~/nav2fleet_real && BAG_COSTMAP=1 ./bag_record.sh start pode2 1214_r
 out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
 LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
 pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
+[ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: IDLE $w · 판정 $j. goal을 보내지 않는다"; pode_down $P2; }   # 멈췄으면 아래 줄은 치지 않는다
 for q in "controller_server controller_plugins" "planner_server GridBased.plugin" "local_costmap/local_costmap inflation_layer.inflation_radius"; do
   set -- $q; echo "$2 = $(timeout 15 ros2 param get /pode2/$1 $2 2>&1 | tr -s '\n' ' ')"; done
 # 0.2절 g 다섯 줄(P-1 → O_OUT → E-3 → Q2 → E-3 → O_OUT), 그다음 P-1로: g 0.12 0.10 0.707107 0.707107
@@ -162,7 +163,7 @@ $WT/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/run_a3g.s
 
 `criteria.md` 판정, 장면(trip · cart)마다, 같은 판 RPP 묶음과 견줌:
 1. 성공 전부. 2. 접촉 0(사용자 눈, 다리 번호와 함께). 3. 10 s 멈춤 0. 4. turn_s 평균 ≤ RPP 평균 + 1.0 s. 5. 지나침 평균 ≤ 15°.
-- 묶음: README "남은 일" 1번과 "한계"는 칸마다 3묶음을 채운다고 적었고, criteria.md "A3g 거르기 판"은 "2바퀴 이상 다시 확인"이라고 적었다. 3묶음을 목표로 돌고, 끊겨 2묶음만 남으면 그것으로 판정할지는 사용자가 정한다.
+- 묶음: README "남은 일" 1번과 "한계"대로 **칸마다 3묶음 이상**을 채운다(criteria.md의 "2바퀴 이상"보다 이것이 엄하다). 판이 끊겨 3묶음이 안 되면 통과로 치지 않고, 다시 돌지는 사용자가 정한다.
 - 판정 도구: 0.4절 `cell_summary.py`(장면별 turn_s · 10 s 멈춤 · 지나침).
 
 통과면: 규칙대로 시연 controller를 A3g로 바꾼다(`NAV_CTL=a3g`). 바꾸는 말은 사용자가 한다.
@@ -184,7 +185,7 @@ $WT/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/run_a3g.s
 
 목적: 전역 계획기만 바꿔(controller는 RPP 그대로) NavFn과 같은 다리에서 가던 중 제자리 회전 횟수를 견준다. 근거: `exp/smac2d-2026-12-10` `results/2026-12-10/smac2d/README.md`(Gazebo (나) 전체 판정 "Smac 2D 후보", 제자리 회전 합 593° ≤ 616°, 차이 3.7 %는 판 사이 흩어짐과 비슷한 크기).
 
-계획기는 launch 안에서 바꿀 수 없으므로 두 번 띄운다. 차례: NavFn → Smac 2D(시간이 되면 NavFn을 한 번 더, ABA).
+계획기는 launch 안에서 바꿀 수 없으므로 두 번 띄운다. **띄우기 전마다 pode2 몸을 손으로 P-1에 북쪽으로 옮긴다**(2단계 `run_a3.sh`와 손 바퀴는 O_OUT에서 끝나는데 `start.sh`는 P-1 좌표를 준다). 차례: NavFn → Smac 2D(시간이 되면 NavFn을 한 번 더, ABA).
 
 ```bash
 for L in navfn smac2d; do
@@ -194,8 +195,9 @@ for L in navfn smac2d; do
   out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && NAV_PLANNER=$L ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
   LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
   pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
+  [ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: $L 칸 IDLE $w · 판정 $j. goal을 보내지 않고 다음 칸도 하지 않는다"; pode_down $P2; break; }
   timeout 15 ros2 param get /pode2/planner_server GridBased.plugin
-  echo "0.2절 g로 한 바퀴(두 바퀴면 더 좋다) 돈 뒤 P-1로 돌아와 Enter"; read
+  echo "0.2절 g로 자리 잡기(P-1 → O_OUT) + 한 바퀴(두 바퀴면 더 좋다) 돈 뒤 P-1로 돌아와(g 0.12 0.10 0.707107 0.707107) Enter"; read
   pode_down $P2
 done
 ```
@@ -222,7 +224,9 @@ done
 ## 8. A3h1 기록 칸
 
 목적: 기록만. **시연 controller는 바꾸지 않는다.** 12-11 Gazebo 판정에서 A3h1(A3g + `CostCritic.cost_weight` 1.0 → 0.5)은 6번 안전 조건(v4s_wide 0.031 < 0.033)과 7번 바꿀 이유(1.04배)를 못 채워 "미달"이었다(`results/2026-12-11/mppi_a3h/README.md` "판 결과"). 실물에서 장애물 옆 속도가 어떻게 나오는지만 남긴다.
-조건: 2단계 A3g가 통과했고 시간이 남을 때(A3h 기준 6절 2번).
+조건: 2단계 A3g가 통과했고 시간이 남을 때. **주의:** A3h 기준 6절 2번은 "4.4절에서 고른 후보 하나(없으면 하지 않음)"라고 적었고, 12-11 판에서 A3h1 · A3h2 모두 미달이라 고른 후보가 없다. 그 규칙대로면 하지 않는 칸이다. 이 절은 지시문(기록 칸으로 돌기)에 따라 적었으므로, **돌기 전에 사용자에게 한 번 더 확인한다**.
+
+띄우기 전 pode2 몸을 손으로 P-1에 북쪽으로 옮긴다(8.2도 같다).
 
 ### 8.1 A3h1(같은 launch에서 A3g와 번갈아)
 
@@ -233,9 +237,11 @@ ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 ./bag_record.sh start pode2 $T"
 out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && NAV_CTL=a3h1 NAV_PLANNER=navfn ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
 LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
 pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
+[ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: IDLE $w · 판정 $j. goal을 보내지 않는다"; pode_down $P2; }   # 멈췄으면 아래 줄은 치지 않는다
 timeout 15 ros2 param get /pode2/controller_server controller_plugins   # A3g · A3h1 블록이 둘 다 있어야 한다
 sel() { timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable \
   /pode2/controller_selector std_msgs/msg/String "{data: $1}"; sleep 2; }   # run_a3.sh select_ctl과 같은 QoS, 멈춘 동안만
+sel FollowPathGoal; g 0.18 0.62 0.665348 0.746533   # 자리 잡기 P-1 → O_OUT(RPP, 세지 않음)
 # 묶음마다: sel <블록> → 0.2절 g 네 줄(O_OUT → E-3 → Q2 → E-3 → O_OUT). 차례 A3g · A3h1 · A3h1 · A3g
 pode_down $P2
 ```
@@ -256,8 +262,9 @@ ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 ./bag_record.sh start pode2 $T"
 out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && NAV_CTL=a3g NAV_PLANNER=navfn LOCAL_INFLATION=100,0.0875 ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
 LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
 pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
+[ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: IDLE $w · 판정 $j. goal을 보내지 않는다"; pode_down $P2; }   # 멈췄으면 아래 줄은 치지 않는다
 for p in inflation_layer.cost_scaling_factor inflation_layer.inflation_radius; do timeout 15 ros2 param get /pode2/local_costmap/local_costmap $p; done   # 100.0 · 0.0875
-# 0.2절 g로 A3g 두 바퀴(8.1과 같은 다리)
+# 0.2절 g로 자리 잡기(P-1 → O_OUT) 뒤 A3g 두 바퀴(8.1과 같은 다리)
 pode_down $P2
 ```
 
