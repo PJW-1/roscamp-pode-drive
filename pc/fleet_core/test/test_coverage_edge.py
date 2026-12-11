@@ -1,11 +1,13 @@
 """가장자리 한 바퀴(계획 6-1): 벽을 따라 몸 옆이 벽에서 edge_gap_m 떨어진 선, 다각형 쓸기 검사, 재연결 점."""
+import hashlib
 import json
 import math
-from dataclasses import replace
+from dataclasses import asdict, replace
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import yaml
 from fleet_core import coverage as cov
@@ -195,22 +197,38 @@ def test_corner_radius_is_off_by_default_and_keeps_todays_legs(v7_gap4):
 
 
 # ---- 원호를 끈 기본 계획은 원호를 넣기 전(a3b81e005) 계획과 정확히 같다 ----
-# 기준 파일은 a3b81e005 트리의 make_plan(load_fleet_map(layout))을 아래 _plan_json으로 적은 것
+# 기준 파일은 a3b81e005 트리의 make_plan(load_fleet_map(layout))을 아래 _plan_json으로 적은 것.
+# 경로 좌표, 계획 파라미터(새 키 edge_corner_radius_m만 뺌), 격자(배열은 sha256), 칸 나눔까지 담는다
 BEFORE_ARC = Path(__file__).resolve().parent / "data" / "coverage_plan_before_corner_arc.json"
 
 
+def _plain(v):
+    """json에 그대로 쓸 값. numpy 배열은 모양 · 형 · sha256으로 줄인다."""
+    if isinstance(v, np.ndarray):
+        return {"shape": list(v.shape), "dtype": str(v.dtype),
+                "sha256": hashlib.sha256(np.ascontiguousarray(v).tobytes()).hexdigest()}
+    if isinstance(v, (np.bool_, bool)):
+        return bool(v)
+    if isinstance(v, (np.integer, int)):
+        return int(v)
+    if isinstance(v, (np.floating, float)):
+        return float(v)
+    if isinstance(v, dict):
+        return {str(k): _plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    if v is None or isinstance(v, str):
+        return v
+    return repr(v)
+
+
 def _plan_json(plan):
-    def pts(seq):
-        return [[float(v) for v in p] for p in seq]
-
-    def legs(seq):
-        return [[str(a), str(b), pts(p)] for a, b, p in seq]
-
-    return {"home": [float(v) for v in plan.home], "start": [float(v) for v in plan.start],
-            "lines": [[pts([a, b]), int(n)] for a, b, n in plan.lines],
-            "transits": legs(plan.transits), "edges": [pts(e) for e in plan.edges],
-            "edge_transits": legs(plan.edge_transits),
-            "edge_dropped": [str(d) for d in plan.edge_dropped]}
+    params = {k: v for k, v in asdict(plan.params).items() if k != "edge_corner_radius_m"}
+    out = {"home": plan.home, "start": plan.start, "lines": plan.lines, "transits": plan.transits,
+           "edges": plan.edges, "edge_transits": plan.edge_transits, "edge_dropped": plan.edge_dropped,
+           "params": params, "grid": dict(sorted(vars(plan.grid).items())), "cells": plan.cells,
+           "home_moved": plan.home_moved, "unreachable_cells": plan.unreachable_cells}
+    return json.loads(json.dumps(_plain(out)))
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
@@ -226,8 +244,9 @@ def test_default_plan_is_the_plan_from_before_the_corner_arc(layout):
 V7_CORNER_3CM = (1.894, 0.086)  # 배포 틈 3 cm(coverage_v7 edge_gap_m)의 가장자리 선이 꺾는 점
 
 
-@pytest.mark.parametrize("gap, corner, near", [(0.04, V7_CORNER, 0.096), (0.03, V7_CORNER_3CM, 0.086)])
-def test_corner_radius_rounds_only_the_wall_wall_corner_of_leg_2(gap, corner, near):
+@pytest.mark.parametrize("gap, corner, want_near",
+                         [(0.04, V7_CORNER, 0.096), (0.03, V7_CORNER_3CM, 0.086)])
+def test_corner_radius_rounds_only_the_wall_wall_corner_of_leg_2(gap, corner, want_near):
     site = load_fleet_map("v7")
     plan = make_plan(site, Params(edge_gap_m=gap))
     arc = make_plan(site, Params(edge_gap_m=gap, edge_corner_radius_m=0.12))
@@ -251,8 +270,8 @@ def test_corner_radius_rounds_only_the_wall_wall_corner_of_leg_2(gap, corner, ne
     assert inner[-1] == pytest.approx((corner[0], corner[1] + 0.12), abs=1e-9)
     # 바깥 벽에 가장 가까운 점은 몸 중심 0.056 + 틈(헤드리스 0.096 · 0.086 m, ±1 mm)
     near = min(_wall(arc.grid.box, p) for pts in arc.edges for p in pts)
-    assert near == pytest.approx(near, abs=1e-3)
-    assert min(_wall(arc.grid.box, p) for p in leg) == pytest.approx(near, abs=1e-3)
+    assert near == pytest.approx(want_near, abs=1e-3)
+    assert min(_wall(arc.grid.box, p) for p in leg) == pytest.approx(want_near, abs=1e-3)
     assert edge_clear(arc.grid, leg, arc.params) and cov.rounded_problems(arc) == []
 
 
