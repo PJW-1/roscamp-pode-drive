@@ -137,6 +137,7 @@ def main() -> None:
     ap.add_argument("--motion", required=True, type=Path, help="motion/<TAG> 폴더(cmd_vel.csv, odom.csv)")
     ap.add_argument("--csv", type=Path, help="구간별 결과 CSV")
     a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
     rows = run(a.summary, a.motion)
     print(markdown(rows))
     if a.csv:
