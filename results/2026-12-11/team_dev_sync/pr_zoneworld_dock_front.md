@@ -53,3 +53,18 @@ WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴�
 - 앞 자리에서 받아 도크 자리로 옮겨야 하는 도킹은, 바퀴 고장 중이면 고장이 풀릴 때까지 결과 없이 멈춘다(예전 ZoneWorld는 그대로 끝냈다). 이미 도크 자리에 선 로봇의 도킹은 고장 중에도 예전처럼 끝난다. 가짜 Pode도 고장 중에는 도크로 옮겨 가지 않으므로 그쪽에 맞췄다.
 - 고치지 않은 것: `sim/fake_robots/fake_robots/real_dock_wait_node.py:173`도 스테이션이 아닌 Dock id를 거절한다. 이 노드는 실물 로봇을 `DOCK_STUB=1`로 띄우고 `bringup/iponic_bringup/launch/pc.launch.py`의 `dock_wait_robots`에 넣어 PC가 도킹을 대신 받을 때만 돈다. 그 모드에서는 #61(S7-4) 뒤 관제가 주차 칸 앞에서 보내는 `Dock(P-n)`이 P-n이 스테이션이 아니라서 :173에서 abort되고, 관제가 다시 보내다 그 로봇을 격리하므로 주차가 실패한다. 실물 두 대 · 세 대 시험(`scenario:=real_two_orders` / `real_three_orders`, `dock_wait_robots` 사용)이 여기에 걸린다. 로봇의 진짜 도킹 노드로 띄우면 상관없다. 이 PR은 이 노드를 바꾸지 않았다.
 - 고치지 않은 것: 가짜 Pode는 스테이션 · 주차 칸이 아닌 id나 마커 표가 없는 도크로 온 Dock을 어디서든 받는다. ZoneWorld와 규칙이 다른 곳이라 따로 볼 만하다.
+
+## 부록: 같이 알릴 것 셋 (12-12, 개인 쪽 Gazebo · 헤드리스 기록에서)
+
+이 PR이 바꾸는 코드와는 따로인 관찰이다. 근거 파일은 개인 저장소 `results/2026-12-11/team_dev_sync/`의 `c_records/README.md`(1 · 2)와 `wf_block/README.md` 4절(3)이다.
+
+1. **주차 P-1에서 몸과 칸막이 사이가 좁다(시뮬 도킹 대역 기준).**
+   - 개인 Gazebo 도킹 대역(앞 자리 E-n에서 돌고 곧게 후진)의 주차 궤적을 대역 코드 그대로 모형으로 밟았다. 발자국 사각형(0.116 × 0.112, 회전 중심이 가운데보다 1.8 cm 앞)으로 재면, P-1에서 칸막이 위 끝까지 1.0 ~ 2.8 cm, 벽까지 1.7 ~ 2.2 cm였다. P-2는 진열대 4.5 ~ 5.5 cm, 벽 2.8 ~ 3.2 cm다. 겹침은 없었다.
+   - P-1이 좁은 까닭: E-1까지 Nav2 goal 허용치가 0.05 m라 로봇이 칸 축에서 동쪽으로 4 ~ 6 cm 벗어나 선 채 돌고 후진한다. 칸 축에 정확히 서면 P-1도 6.4 cm다.
+   - 실물은 다를 수 있다. 팀 마커 주차 코드(`pode/podeamr/podeamr/aruco_parking_integrated.py`)는 180° 돌기 전에 옆으로 비켜 축을 맞춘다(903 ~ 904행). 다만 그 노드는 아직 Dock 액션으로 이어져 있지 않다. 실물 설정(`fleet_params_real.yaml`)은 `dock_front: false`라 주차가 Nav2 goal 후진이므로 이 궤적과는 다르다.
+   - 제안: 실물 마커 주차를 붙일 때 P-1에서 E-1 허용치(또는 옆 비킴)를 먼저 확인하면 좋겠다.
+2. **W 앞 자리 W_F와 진열대 동쪽 끝 사이가 0.263 m다.** planner가 요구하는 0.27 m보다 좁아서, 남쪽 통로가 막혀 있을 때 W_F에 선 로봇이 칸 쪽에서 Q2로 가는 길을 2 ~ 3 s씩 닫는다. 자세한 수치와 제안(W_F를 0.27 m 넘게 떨어지게 옮기기 등)은 위 "4. 팀에 알릴 글 초안"(`wf_block/README.md` 4절)과 같다.
+3. **실물에서 도킹을 받을 곳이 아직 없다.**
+   - 로봇 pode_fsm의 Dock은 이동을 멈추고 늘 `DOCK_UNAVAILABLE`로 실패한다(`pode/pode_fsm/pode_fsm/core.py` `dock`). `pode/pode_dock`은 빈 패키지라 `pc.launch.py dock_node_robots:=...`는 `dock.launch.py not found`로 멈춘다. 팀 `feat/pode-dock-server`도 아직 goal을 거절한다(S4 전).
+   - 그래서 실물은 로봇 `DOCK_STUB=1` + PC `dock_wait_robots`(`real_dock_wait_node`) + `dock_front: false`로만 끝까지 돈다. 이때 W · O 도킹은 도크 지점 0.15 m 안 도착을 시간 대기 뒤 성공으로 치고, 주차는 Dock 없이 Nav2 goal로 들어간다.
+   - 위 "고치지 않은 것"처럼 `dock_front: true`를 이 대역과 같이 쓰면 주차 `Dock(P-n)`이 abort되어 로봇이 격리된다. pode_dock이 들어오기 전에는 실물 `dock_front`를 켜지 않는 것이 맞다.
