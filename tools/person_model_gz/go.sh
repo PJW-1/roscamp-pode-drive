@@ -5,7 +5,8 @@
 # 1~3이 실패하거나 CTL/NO_GO가 생기면 4를 돌지 않는다. GO 뒤에도 지킬 경로가 빌드한 커밋과 같아야 4를 돈다.
 #   go.sh CTL_DIR      (CTL_DIR: 사슬 기록 go.log · 빌드 · 시험 기록과 GO 파일 자리, 저장소 밖)
 # 4의 칸 사이에 CTL/YIELD가 있으면 두 잠금을 놓고, 그 파일을 지우면 다시 잡아 이어 돈다(run_person_gz.sh yield_point).
-# 환경 변수: BUILD(기본 ~/gg_build/person-model-gz), HEADLESS_DOMAIN(기본 143), GZ_DOMAIN(기본 97, 시뮬은 43~101만 받음)
+# 환경 변수: HEAVY_LOCK(기본 ~/ros2camp/.heavy_run.lock), PERSON_ENV(더 읽을 환경 스크립트, 집 PC는 wt/w6_env.sh),
+#   BUILD(기본 ~/gg_build/person-model-gz), HEADLESS_DOMAIN(기본 143), GZ_DOMAIN(기본 97, 시뮬은 43~101만 받음)
 # 끝 코드: 4의 끝 코드(run_person_gz.sh), 그 전에 멈추면 2 · 8 · 9 · 10(확인 판 실패)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -17,7 +18,7 @@ GD=${GZ_DOMAIN:-97}
 mkdir -p "$CTL"
 LOG=$CTL/go.log
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
-LOCK_A=$HOME/ros2camp/.heavy_run.lock
+LOCK_A=${HEAVY_LOCK:-$HOME/ros2camp/.heavy_run.lock}  # 집 PC 두 칸(12-11 19시): 칸 2는 .heavy_run.lock2
 LOCK_B=$HOME/ros2camp/academy_1207_pm/gz.lock
 say "두 잠금을 기다림"
 exec 8>>"$LOCK_A" 9>>"$LOCK_B"
@@ -29,6 +30,7 @@ trap 'finish "신호로 끊김" 130' INT TERM
 set +u
 source /opt/ros/jazzy/setup.bash
 [ -f "$HOME/pinky_deps_ws/install/setup.bash" ] && source "$HOME/pinky_deps_ws/install/setup.bash"
+[ -n "${PERSON_ENV:-}" ] && source "$PERSON_ENV"  # 집 PC: wt/w6_env.sh(ros2_deps_ws · ort_probe)
 set -u
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE
