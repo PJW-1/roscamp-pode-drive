@@ -96,13 +96,14 @@ class Poses:
     def longest_hold(self, t0, t1):
         """t0 ~ t1 안에서 HOLD_V · HOLD_W 아래로 이어 서 있던 가장 긴 시간(첫 서 있음 다음 표본 사이).
 
-        처음 움직이기 전의 서 있음은 출발 지연이라 세지 않는다.
+        처음 앞으로 움직이기(속도 HOLD_V 이상) 전의 서 있음은 출발 지연 · 출발 회전이라 세지 않는다.
         """
         best, start, moved = 0.0, None, False
         for i in self.span(t0, t1):
             still = self.v[i] < HOLD_V and self.w[i] < HOLD_W
             if not still:
-                moved, start = True, None
+                moved = moved or self.v[i] >= HOLD_V
+                start = None
                 continue
             if not moved:
                 continue
@@ -154,8 +155,10 @@ def replay_run(replay, record, run, profiles):
             if m:
                 ends.setdefault((m[1], int(m[2])), e["t"])
     poses = {r: Poses(v) for r, v in poses.items()}
-    if not res.same:
-        return False, [], ends, poses, head["params"], f"line {res.line}"
+    # "same as recorded"만 쓴다(비교 못 한 기록, 잘린 끝 줄, 기록 뒤 비교 못 한 줄은 뺀다)
+    if not (res.same and res.compared and not res.cut_line and res.uncompared == 0):
+        return False, [], ends, poses, head["params"], (
+            f"same={res.same} line={res.line} compared={res.compared} cut={res.cut_line} uncompared={res.uncompared}")
     from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL
     from fleet_core.traffic.zone.robots import ORDER
     from fleet_core.traffic.zone.routes import PASS
@@ -348,6 +351,25 @@ def summarise(errs):
             "p90": a[min(len(a) - 1, math.ceil(0.9 * len(a)) - 1)]}
 
 
+def decide(cur, prop, cur_clean, prop_clean, n_runs, fold_better, n_folds):
+    """criteria.md 4절 · 6절의 한 줄 판정. 쓸 판이 3판 아래면 늘 판정 못 함."""
+    def vals(p):
+        return f"{p['nav_eta_speed_ratio']} / {p['nav_turn_rps']} / {p['nav_goal_tolerance_m']}"
+    if n_runs < 3:
+        return f"UNDETERMINED: only {n_runs} usable run(s), the criteria need 3 or more"
+    if prop == cur:
+        return f"KEEP {vals(cur)}: no value passed its change rule"
+    if cur_clean is None or prop_clean is None:
+        return "UNDETERMINED: no clean-leg ETA samples"
+    if prop_clean["mae"] > (1 - MAE_GAIN) * cur_clean["mae"]:
+        return (f"KEEP {vals(cur)}: proposal {vals(prop)} does not cut clean MAE by {MAE_GAIN:.0%} "
+                f"({cur_clean['mae']:.3f} -> {prop_clean['mae']:.3f} s)")
+    if fold_better * 2 <= n_folds:
+        return f"KEEP {vals(cur)}: proposal improves only {fold_better}/{n_folds} held-out runs"
+    return (f"CHANGE to {vals(prop)}: clean MAE {cur_clean['mae']:.3f} -> {prop_clean['mae']:.3f} s, "
+            f"held-out better {fold_better}/{n_folds}")
+
+
 def read_yaml_values(root):
     import yaml
     nav = yaml.safe_load((Path(root) / "pode/pode_nav_config/params/nav2_params.yaml").read_text("utf-8"))
@@ -449,29 +471,12 @@ def main():
 
     cur_clean, prop_clean = stats("current"), stats("proposed")
     cur_all, prop_all = stats("current", clean=False), stats("proposed", clean=False)
-    changed = prop != cur
     folds = []
     for held, fp in fold_prof.items():
         c, p = stats("current", [held]), stats(f"fold_{held}", [held])
         folds.append((held, fp, c, p))
     fold_better = sum(1 for _, _, c, p in folds if c and p and p["mae"] < c["mae"])
-    if not changed:
-        verdict = (f"KEEP {cur['nav_eta_speed_ratio']} / {cur['nav_turn_rps']} / {cur['nav_goal_tolerance_m']}: "
-                   "no value passed its change rule")
-    elif cur_clean is None or prop_clean is None:
-        verdict = "UNDETERMINED: no clean-leg ETA samples"
-    elif prop_clean["mae"] > (1 - MAE_GAIN) * cur_clean["mae"]:
-        verdict = (f"KEEP {cur['nav_eta_speed_ratio']} / {cur['nav_turn_rps']} / {cur['nav_goal_tolerance_m']}: "
-                   f"proposal {prop['nav_eta_speed_ratio']} / {prop['nav_turn_rps']} / {prop['nav_goal_tolerance_m']} "
-                   f"does not cut clean MAE by {MAE_GAIN:.0%} ({cur_clean['mae']:.3f} -> {prop_clean['mae']:.3f} s)")
-    elif len(names) < 3:
-        verdict = f"UNDETERMINED: only {len(names)} usable run(s), the held-out check needs 3 or more"
-    elif fold_better * 2 <= len(folds):
-        verdict = (f"KEEP {cur['nav_eta_speed_ratio']} / {cur['nav_turn_rps']} / {cur['nav_goal_tolerance_m']}: "
-                   f"proposal improves only {fold_better}/{len(folds)} held-out runs")
-    else:
-        verdict = (f"CHANGE to {prop['nav_eta_speed_ratio']} / {prop['nav_turn_rps']} / {prop['nav_goal_tolerance_m']}: "
-                   f"clean MAE {cur_clean['mae']:.3f} -> {prop_clean['mae']:.3f} s, held-out better {fold_better}/{len(folds)}")
+    verdict = decide(cur, prop, cur_clean, prop_clean, len(names), fold_better, len(folds))
 
     L = []
     if a.label:

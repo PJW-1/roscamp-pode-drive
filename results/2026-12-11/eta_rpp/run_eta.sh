@@ -47,7 +47,9 @@ stop_launch() {  # ros2 launch에만 SIGINT, 60 s 안에 안 끝나면 묶음 �
   echo "[$(basename "$1")] launch still alive 60 s after SIGINT: stopping the whole group" | tee -a "$1/run_meta.txt"
   stop_group "$lpid"
 }
-trap 'stop_group "$bpid"; stop_group "$lpid"; gz_guard_post > /dev/null 2>&1' EXIT
+# 실행기가 신호를 받아 끝날 때도 launch에만 먼저 SIGINT(stop_launch). 묶음 전체는 launch가 60 s 안에 안 끝날 때만 끈다
+# (run_h4.sh 0b81cab90과 같음. 묶음 전체에 SIGINT를 보내면 pode_fsm이 두 번 받아 -2로 끝났다)
+trap 'stop_group "$bpid"; [ -n "$lpid" ] && kill -0 "$lpid" 2>/dev/null && stop_launch "${out:-$R}"; gz_guard_post > /dev/null 2>&1' EXIT
 trap 'exit 130' INT TERM HUP
 ros_env "$DOMAIN" "etarpp_$$" || exit 1
 prof=$(python3 -c "import fleet_core.common.params as p; q=p.load_params(); print(q.nav_eta_speed_ratio, q.nav_turn_rps, q.nav_goal_tolerance_m, q.eta_from_plan, q.clean_band_from_plan)" 2>&1)
@@ -58,6 +60,7 @@ one() {  # $1 = 판 폴더. 0 판이 끝남, 5 precheck, 75 가드
   local out=$1 t0 avail f now ships lap done_at sum_at rc fn
   rm -rf "$out"; mkdir -p "$out"
   cd "$out" || return 1
+  # lap/precheck.sh는 ros2 topic list가 실패하면(시간 초과 포함) 6으로 끝나 판을 멈춘다(run_g4.sh 468d3ea9e와 같은 뜻)
   precheck "$DOMAIN" > "$out/precheck.txt" 2>&1 || { say "precheck failed: $(tail -n 1 "$out/precheck.txt")"; return 5; }
   gz_guard_pre || { say "guard pre failed rc=$?"; return 75; }
   t0=$(date +%s)
@@ -129,6 +132,9 @@ for f in "$OUT"/*.invalid_*/invalid_reasons.txt; do
   [ -e "$f" ] || continue
   for w in $(cat "$f"); do seen[$w]=$(( ${seen[$w]:-0} + 1 )); done
 done
+for w in "${!seen[@]}"; do  # 앞 실행이 같은 까닭 두 번으로 멈췄으면 다시 부르기만으로 풀리지 않는다
+  [ "${seen[$w]}" -ge 2 ] && { say "same invalid reason twice before ($w, see $OUT/*.invalid_*): stop and report"; exit 3; }
+done
 say "etarpp start: N=$N build=$BUILD_DIR code=${CODE:-?} domain=$DOMAIN partition=$GZ_PARTITION chain=$GZ_CHAIN profile=$prof"
 for i in $(seq 1 "$N"); do
   RUN=$OUT/$i
@@ -145,7 +151,8 @@ for i in $(seq 1 "$N"); do
       # 분석은 이 소스로 재생한다: 기록과 같아야 쓸 수 있다(criteria.md 6절)
       python3 "$REPO/tools/replay.py" "$RUN/fleet_record.jsonl" > "$RUN/replay.txt" 2>&1; prc=$?
       say "run $i replay rc=$prc $(tail -n 1 "$RUN/replay.txt")"
-      if [ $prc = 0 ]; then date -Is > "$RUN/DONE"; break; fi
+      # 끝 줄이 정확히 "same as recorded"여야 한다(비교 못 함 · 잘린 끝 줄 · 비교 못 한 뒷줄도 rc 0이라 rc만 보지 않는다)
+      if [ $prc = 0 ] && [ "$(tail -n 1 "$RUN/replay.txt")" = "same as recorded" ]; then date -Is > "$RUN/DONE"; break; fi
       reasons=replay
     else
       # 까닭마다 첫 낱말로 센다(no(fleet_record) / MEMSTOP / real-time). 판정 도구가 실패하면 그 자체를 까닭으로 센다
@@ -164,7 +171,7 @@ done
 mkdir -p "$R/analysis"
 args=()
 for i in $(seq 1 "$N"); do [ -e "$OUT/$i/DONE" ] && args+=(--run "$i=$OUT/$i"); done  # 1 ~ N번만
-nice -n 10 python3 "$HERE/eta_rpp.py" --code "$REPO" "${args[@]}" --scan \
+nice -n 19 python3 "$HERE/eta_rpp.py" --code "$REPO" "${args[@]}" --scan \
   --label "calibration runs $R (build ${CODE:-$BUILD_DIR})" --json "$R/analysis/result.json" \
   > "$R/analysis/table.md" 2> "$R/analysis/analysis.err"
 arc=$?

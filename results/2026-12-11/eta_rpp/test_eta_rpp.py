@@ -77,6 +77,8 @@ def test_tolerance_follows_the_yaml_only():
 def test_the_start_delay_is_not_a_hold_and_a_hold_ends_at_the_last_still_sample():
     ps = track([(3, 0, 0), (3, 0.12, 0)])  # 3 s 서 있다 출발: 출발 지연
     assert ps.longest_hold(0, 6) == 0.0
+    ps = track([(1, 0, 1.0), (3, 0, 0), (3, 0.12, 0)])  # 출발 회전 뒤 3 s 서 있다 출발: 아직 출발 지연
+    assert ps.longest_hold(0, 7) == 0.0
     ps = track([(2, 0.12, 0), (1.9, 0, 0), (2, 0.12, 0)])  # 가운데 1.9 s(차분 폭 때문에 조금 짧게 보임)
     assert ps.longest_hold(0, 6) < 2.0
 
@@ -88,6 +90,16 @@ def test_a_run_at_exactly_the_current_value_or_without_clean_legs_blocks_a_ratio
     legs = [leg("a", 0.8, m), leg("b", 0.8, m), leg("c", 0.8, m, clean=False)]
     prop, _ = E.propose(legs, CUR, 0.12, 0.05, runs=["a", "b", "c"])
     assert prop["nav_eta_speed_ratio"] == 1.0
+
+
+def test_fewer_than_three_runs_is_undetermined_even_for_keep():
+    good = {"mae": 1.0}
+    assert E.decide(CUR, CUR, good, good, 2, 0, 0).startswith("UNDETERMINED")
+    assert E.decide(CUR, CUR, good, good, 3, 0, 3).startswith("KEEP")
+    prop = dict(CUR, nav_eta_speed_ratio=0.9)
+    assert E.decide(CUR, prop, good, {"mae": 0.5}, 3, 2, 3).startswith("CHANGE")
+    assert E.decide(CUR, prop, good, {"mae": 0.5}, 3, 1, 3).startswith("KEEP")
+    assert E.decide(CUR, prop, good, {"mae": 0.96}, 3, 3, 3).startswith("KEEP")
 
 
 def test_a_clean_leg_with_no_moving_time_still_counts_its_distance():

@@ -5,8 +5,8 @@
 - 판: 12-11 좁은 틈 costmap 회귀 H4 3판(WSL `~/gz_runs/ngc1211/h4/{1,2,3}_on`, 빌드 `~/gg_build/ngc1211/new` = `c66b51f0`,
   도메인 77, RTF 0.989 ~ 0.994, 판마다 출고 8건). 이 실행기(`run_eta.sh`)로 돌린 판이 아니고 bag 토픽도 다르다. 분석은 fleet_record만 쓴다.
 - 재생: 이 브랜치 소스(분석 고침 커밋 뒤에 다시 돌림)로 3판 모두 "same as recorded"(`c66b51f0`와 fleet_core 차이는 ETA 프로필 코드뿐).
-- 명령(WSL): `nice -n 10 python3 eta_rpp.py --code <이 저장소> --run 1_on=... --run 2_on=... --run 3_on=... --scan --json dry_run.json > dry_run.md`
-  (약 2분 20초). `dry_run.err`는 지도 경고 줄(arena_v7 몸 반지름 경고)뿐이다.
+- 명령(WSL): `nice -n 19 python3 eta_rpp.py --code <이 저장소> --run 1_on=... --run 2_on=... --run 3_on=... --scan --json dry_run.json > dry_run.md`
+  (약 2분 20초, 부하가 낮을 때). `dry_run.err`는 지도 경고 줄(arena_v7 몸 반지름 경고)뿐이다.
 
 ## 읽은 것 (도구 확인으로만)
 
