@@ -24,7 +24,8 @@ RL_NAMES = ("FollowPathRL", "FollowPathRLAlone")
 # RL 선택 전 deploy.sh가 보내던 패키지(기본 배포 비교의 기준)
 OLD_PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
                 "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-                "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
+                "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
+                "pode/pode_delay_comp")
 
 sys.path.insert(0, str(KIT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
