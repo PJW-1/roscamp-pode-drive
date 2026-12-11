@@ -74,8 +74,10 @@ def test_start_records_namespace_topics_and_stop_finalizes(tmp_path):
         assert _alive(pid) and os.getpgid(pid) == pid
         args = (tmp_path / "ros2.args").read_text().splitlines()
         assert args[:4] == ["bag", "record", "-o", "bags/run1"]
-        assert args[4:] == ["-s", "mcap", "-e", "^/pode1/(scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|"
-                                  "tf|tf_static|state)$"]
+        # 기본은 90 MB 조각(사용자 12-12 지시)
+        assert args[4:] == ["-s", "mcap", *SPLIT, "-e",
+                            "^/pode1/(scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|"
+                            "tf|tf_static|state)$"]
         run = _run(kit, env, "stop")
         assert run.returncode == 0, run.stdout + run.stderr
         assert (kit / "bags" / "run1" / "metadata.yaml").read_text().strip() == "done"
@@ -88,6 +90,7 @@ def test_start_records_namespace_topics_and_stop_finalizes(tmp_path):
             os.kill(pid, 9)
 
 
+SPLIT = ["--max-bag-size", "90000000"]  # 기본 조각 크기(사용자 12-12 지시)
 BASE_TOPICS = "scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state"
 A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e",
              "g": "FollowPathMPPI_G_settle_A3_e_f_g"}
@@ -127,11 +130,41 @@ def test_imu_and_a3_switches_add_their_topics(tmp_path, extra, flags, topics):
     pid = _pid(kit)
     try:
         args = (tmp_path / "ros2.args").read_text().splitlines()
-        assert args[4:] == ["-s", "mcap", *flags, "-e", f"^/pode2/({topics})$"]
+        assert args[4:] == ["-s", "mcap", *SPLIT, *flags, "-e", f"^/pode2/({topics})$"]
         assert _run(kit, env, "stop").returncode == 0
     finally:
         if _alive(pid):
             os.kill(pid, 9)
+
+
+# ---- BAG_MAX_BYTES: 기본 90000000 조각(사용자 12-12 지시), 0이면 자르지 않음 ----
+@pytest.mark.parametrize("extra, split", [({}, SPLIT),
+                                          ({"BAG_MAX_BYTES": "90000000"}, SPLIT),
+                                          ({"BAG_MAX_BYTES": "50000000"},
+                                           ["--max-bag-size", "50000000"]),
+                                          ({"BAG_MAX_BYTES": "0"}, [])])
+def test_max_bytes_splits_the_bag(tmp_path, extra, split):
+    kit, env = _kit(tmp_path)
+    env.update(extra)
+    run = _run(kit, env, "start", "pode2", "cut")
+    assert run.returncode == 0, run.stdout + run.stderr
+    pid = _pid(kit)
+    try:
+        args = (tmp_path / "ros2.args").read_text().splitlines()
+        assert args[4:] == ["-s", "mcap", *split, "-e", f"^/pode2/({BASE_TOPICS})$"]
+        assert _run(kit, env, "stop").returncode == 0
+    finally:
+        if _alive(pid):
+            os.kill(pid, 9)
+
+
+@pytest.mark.parametrize("value", ["-1", "abc", "", "9e7", "1.5", " 90", "90;x", "090"])
+def test_bad_max_bytes_starts_nothing(tmp_path, value):
+    kit, env = _kit(tmp_path)
+    env["BAG_MAX_BYTES"] = value
+    run = _run(kit, env, "start", "pode2", "cut")
+    assert run.returncode == 2 and "bad BAG_MAX_BYTES" in run.stdout
+    assert not (tmp_path / "ros2.args").exists() and not (kit / "logs" / "bag.pid").exists()
 
 
 @pytest.mark.parametrize("name, value", [(n, v) for n in ("BAG_IMU", "BAG_MPPI_A3", "BAG_COSTMAP")
