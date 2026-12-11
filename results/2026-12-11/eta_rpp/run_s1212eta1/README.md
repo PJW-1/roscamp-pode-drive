@@ -9,9 +9,10 @@
 - 무효 판 0. 세 판 모두 재생 "same as recorded"(`runs/<n>/replay.txt`), RTF 0.996 · 0.998 · 0.998(`runs/<n>/fleet_check.json`), 메모리 가드 멈춤 없음.
 - 판 끝:
   - 2 · 3판은 장면이 스스로 끝났다(summary.json 317 s · 310 s).
-  - 1판은 출고 8건 · 청소 한 바퀴 뒤 140 s 동안 summary.json이 나오지 않아 실행기가 멈췄다(`run_meta.txt`). 그 판의 launch.log에는 청소 로봇이 `CLEAN_LAP_DONE lap 1 in 290.8 s ... at P-1` 바로 뒤 `CLEAN_LAP_START lap 2`를 시작한 줄이 있다. 장면이 끝나지 않은 까닭이 이 두 번째 바퀴인지는 [추측]이다.
+  - 1판은 출고 8건 · 청소 한 바퀴 뒤 140 s 동안 summary.json이 나오지 않아 실행기가 멈췄다(`run_meta.txt`). 그 판의 launch.log(발췌 `runs/1/clean_lap_lines.txt`)에는 청소 로봇이 `CLEAN_LAP_DONE lap 1 in 290.8 s ... at P-1` 바로 뒤 `CLEAN_LAP_START lap 2`를 시작한 줄이 있다. 장면이 끝나지 않은 까닭이 이 두 번째 바퀴인지는 [추측]이다.
   - 기준 6절대로 출고 8건을 채운 판이고 운반 로봇의 끝난 조각을 쓰므로 분석에 넣었다(무효 조건이 아니다).
-- 실행기는 판마다 이 사슬 밖의 `controller_server`(PID 243404, 다른 창의 헤드리스 판 파일을 쓰는 프로세스)를 보고만 하고 건드리지 않았다. 도메인 88에 남은 프로세스는 없었다.
+- 실행기는 판마다 이 사슬 밖의 `controller_server`(PID 243404)를 보고만 하고 건드리지 않았다(`guard/guard.log`, `runs/<n>/run_meta.txt`). 이 기록에는 그 프로세스의 출처와 도메인이 없다.
+  판 뒤 창 2가 따로 확인한 것(이 폴더에 원자료 없음): 02:09:41에 WSL `/proc/<pid>/environ`을 모두 읽어 `ROS_DOMAIN_ID=88`이나 `GZ_PARTITION=etarpp_*`를 가진 사용자 프로세스가 0개였다. 같은 때 `ps`로 본 PID 243404의 명령줄은 다른 창의 헤드리스 판 폴더(`~/gz_runs/nav_families_headless_fam4b/`)의 params 파일을 썼다. 창 3이 그 프로세스가 자기 헤드리스 확인(도메인 146)에서 남은 고아라고 알리고 02:11에 정리했다.
 
 ## 결과 (`analysis/table.md`, `analysis/result.json`)
 
@@ -38,5 +39,7 @@
 ## 파일
 
 - `run_eta.log`, `guard/guard.log`: 실행기 · 가드 기록.
-- `runs/<n>/`: `run_meta.txt` · `replay.txt` · `precheck.txt` · `fleet_check.json` · `mem.txt` · `recovery_probe.csv` · `bag.log` · `DONE` · `fleet_record.jsonl.gz`(분석 입력, gzip). launch.log와 bag은 WSL에만 있다.
+- `runs/<n>/`: (1판만) `clean_lap_lines.txt`(launch.log 발췌) · `run_meta.txt` · `replay.txt` · `precheck.txt` · `fleet_check.json` · `mem.txt` · `recovery_probe.csv` · `bag.log` · `DONE` · `fleet_record.jsonl.gz`(분석 입력, gzip). launch.log와 bag은 WSL에만 있다.
 - `analysis/`: `eta_rpp.py --scan` 출력(`table.md`), JSON(`result.json`), 표준 오류(`analysis.err`, 지도 경고 줄뿐).
+
+- 12-12 02:2x Codex 검토(1회): 판정 · 숫자 · 1판 처리 결함 없음. 사슬 밖 프로세스와 도메인 88 설명이 기록만으로 확인되지 않는다는 지적을 받아, 확인한 방법과 출처를 적고 launch.log 발췌를 더했다.
