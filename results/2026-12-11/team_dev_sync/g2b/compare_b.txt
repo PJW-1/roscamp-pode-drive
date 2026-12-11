@@ -1,0 +1,36 @@
+main: 6687 tests (full run) {'passed': 6640, 'skipped': 45, 'failed': 2}
+team: 4910 tests (full run) {'passed': 4885, 'skipped': 17, 'failed': 8}
+merged: 6903 tests (full run) {'passed': 6851, 'skipped': 44, 'failed': 8}
+
+merged tests that failed at least once: 8
+  BASE-ALSO  design_db::<run>::exit code  merged 1/1  main 1/1  team 1/1
+  BASE-ALSO  design_logdb::<run>::exit code  merged 1/1  main absent  team 1/1
+  MERGED-ONLY  fake_robots::test.test_world_local_yield::test_with_the_real_fleet_the_steps_become_local_yield_events_in_order  merged 1/1  main 0/4  team absent
+  BASE-ALSO  log_ingest::<run>::exit code  merged 1/1  main absent  team 1/1
+  BASE-ALSO  log_recorder::::test.test_node  merged 1/1  main absent  team 1/1
+  BASE-ALSO  log_recorder::::test.test_writer  merged 1/1  main absent  team 1/1
+  BASE-ALSO  log_recorder::::test.test_writer_db  merged 1/1  main absent  team 1/1
+  BASE-ALSO  service_bridge::<run>::exit code  merged 1/1  main 1/1  team 1/1
+
+in main but not in merged: 6
+  fleet_core::test.test_contract::test_the_contract_is_version_1_7
+  fleet_core::test.test_fleet_map::test_v7_warns_of_two_paths_beside_a_zone_they_do_not_list
+  fleet_core::test.test_orders_force_partial::test_a_hold_cancelled_by_force_partial_is_not_dispatched_again
+  fleet_core::test.test_orders_force_partial::test_force_partial_on_a_hold_with_nothing_placed_cancels
+  fleet_core::test.test_orders_force_partial::test_force_partial_while_filling_with_the_arm_unknown_and_nothing_placed_cancels
+  fleet_core::test.test_orders_force_ship_removed::test_force_ship_with_nothing_placed_cancels
+
+in team but not in merged: 3
+  pode_nav_config::test.test_nav_config::test_the_mppi_limits_match_isaac_and_gazebo
+  pode_nav_config::test.test_nav_config::test_the_mppi_limits_match_the_goal_controller
+  pode_nav_config::test.test_nav_config::test_the_real_mppi_values_are_the_sim_l1_block
+
+MERGED-ONLY: 1
+INCOMPLETE  fake_robots::test.test_world_local_yield::test_with_the_real_fleet_the_steps_become_local_yield_events_in_order: merged 1 runs < 4
+INCOMPLETE  log_recorder::::test.test_node: merged 1 runs < 4
+INCOMPLETE  log_recorder::::test.test_node: team 1 runs < 4
+INCOMPLETE  log_recorder::::test.test_writer: merged 1 runs < 4
+INCOMPLETE  log_recorder::::test.test_writer: team 1 runs < 4
+INCOMPLETE  log_recorder::::test.test_writer_db: merged 1 runs < 4
+INCOMPLETE  log_recorder::::test.test_writer_db: team 1 runs < 4
+G2 FAIL (and runs missing)

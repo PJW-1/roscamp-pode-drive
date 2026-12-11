@@ -40,10 +40,11 @@ WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴�
 
 - fake_robots에서 늘어난 8개는 새 시험 `test_world_dock_front.py`다. 앞 자리 W_F에서 Dock하면 W에 W 방향으로 도킹, 주차 P-1(E-1에서), 도크 자리에서 Dock, 앞 자리지만 30° 틀어 섬(거절), 먼 자리(거절), 도크가 아닌 노드(거절), 바퀴 고장 중 도킹(옮기지 않음), v7 운반 판(시드 1)이 DOCK_FAILED 없이 주문을 모두 끝냄.
 - 고치기 전 커밋에서 새 시험이 실패하는 것을 먼저 확인했다(앞 자리 · 주차 · 운반 판 3개 실패).
-- 개인 쪽 합친 트리(팀 dev + 개인 main) 전체 시험: (아직 돌지 않음. 결과가 나오면 이 줄을 채운다)
+- 개인 쪽 합친 트리(팀 dev + 개인 main)에 이 브랜치를 더한 전체 시험(12-11): 이 PR 전에 합친 트리에서만 실패하던 ZoneWorld 청소 시험 4건(`test_world_cleaner`)과, 팀 dev에서도 실패하던 pode_fsm `test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`가 모두 통과했다. 합친 트리에서만 남은 실패는 개인 쪽 전용 시험 1건(`test_world_local_yield`, 팀 트리에 없음)이고, 이 PR이 바꾼 도킹과는 다른 원인으로 보고 따로 보는 중이다.
 
 ## 같이 봐 주면 좋은 것
 
 - 이 PR로 ZoneWorld의 Dock 명령 검사(I4)가 받는 자리가 넓어진다(도크 자리 5 cm → 그에 더해 앞 자리 5 cm · 15°, 주차 칸). #61 뒤 관제가 실제로 보내는 Dock을 받기 위한 것이다.
 - 앞 자리에서 받아 도크 자리로 옮겨야 하는 도킹은, 바퀴 고장 중이면 고장이 풀릴 때까지 결과 없이 멈춘다(예전 ZoneWorld는 그대로 끝냈다). 이미 도크 자리에 선 로봇의 도킹은 고장 중에도 예전처럼 끝난다. 가짜 Pode도 고장 중에는 도크로 옮겨 가지 않으므로 그쪽에 맞췄다.
+- 고치지 않은 것: `sim/fake_robots/fake_robots/real_dock_wait_node.py`(171 ~ 175행)도 스테이션이 아닌 Dock id를 거절하므로 주차 칸 P-n으로 온 Dock(#61 S7-4)은 실패한다. 이 PR은 이 노드를 바꾸지 않았다.
 - 고치지 않은 것: 가짜 Pode는 스테이션 · 주차 칸이 아닌 id나 마커 표가 없는 도크로 온 Dock을 어디서든 받는다. ZoneWorld와 규칙이 다른 곳이라 따로 볼 만하다.

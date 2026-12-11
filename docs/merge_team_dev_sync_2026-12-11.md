@@ -179,6 +179,17 @@
 - 1 ~ 9는 모두 개인 전용 파일(팀 트리에 없는 시험 · 세계)이 팀 #61의 도크 좌표를 따라가지 못한 것이다. 고친 뒤(서브에이전트 사본, 도메인 39) fleet_core `2390 passed, 5 xfailed`, fleet_gz_sim `699 passed`, tools/test `545 passed, 1 skipped`, pode_fsm `1 failed, 747 passed`(실패는 BASE-ALSO 그 건)였다. 느슨하게 만든 검사는 없다.
 - 10 ~ 14도 개인 전용 시험(팀 트리에 없음)이지만, 원인은 팀 공유 코드(`sim/fake_robots`의 ZoneWorld)에 있다.
 
+#### G2 다시 판: ZoneWorld 고침 뒤 (12-11 20:03 ~ 21:02, 칸 2, 결과 `g2b/`)
+
+- **트리:** `78e96129` = 이 브랜치 `af5d713f` + 팀 PR 브랜치 `fix/zoneworld-dock-front-2026-12-11`(`ebb2303f`) 병합(충돌 없음). 첫 G2의 깨끗한 빌드(`a058afed`) 위에 바뀐 패키지 다섯(fake_robots · fleet_core · fleet_gz_sim · pode_fsm · pode_nav_config)만 증분 빌드했다(`g2b.sh`가 바뀐 패키지가 이 다섯 안인지 검사). main · team 바탕은 바뀌지 않았으므로 첫 G2의 결과와 다시 돈 판을 그대로 쓴다. pytest는 한 번에 하나, nice 19, 도메인 33. 창 1 · 창 3의 동의를 받고, Gazebo 판(창 1 사람 모형, 창 2 G4, 창 3 Smac 2D)과 겹쳐 돌렸다. 창 1 판의 RTF는 1.00, G4 판은 0.995였다.
+- **`compare.py` 판정: `G2 FAIL`, 합친 트리에서만 실패 1건**(`g2b/compare_b.txt`). 합친 트리 6903개: 통과 6851, 건너뜀 44, 실패 8. 실패 8건 가운데 7건은 바탕에서도 실패한다(`psycopg`가 없어 conftest에서 멈추는 DB 묶음 넷과 service_bridge, log_recorder 3건).
+- **첫 G2의 14건은 13건이 사라졌다.** 1 ~ 9(개인 파일 고침)와 10 ~ 13(`test_world_cleaner` 4건, ZoneWorld 고침)이 통과했다. 팀 dev에서도 실패하던 pode_fsm `test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`도 통과했다(pode_fsm 748 통과, 6 건너뜀). 그 밖의 묶음: fleet_core 2390 통과 · 5 xfailed, fleet_manager 433, fleet_gz_sim 699, pode_nav_config 188, tools/test 545 통과 · 1 건너뜀, gtest 220. `shared_lane_failure` 번갈아 3판은 main · merged 모두 3/3 통과(`g2b/slf_alt_b.out`).
+- **남은 1건: 14번 `test_world_local_yield::test_with_the_real_fleet…`(개인 전용 시험, 팀 트리에 없음).** 첫 G2에서는 10 ~ 13과 같은 원인(ZoneWorld 도크 앞 자리)으로 적었으나, ZoneWorld 고침 뒤에도 실패하므로 **그 원인 설명은 틀렸다.** 시험은 `hall_obstacle` v7 씨드 11 장면에서 pode1이 기다림 → 후진 → 다시 시도 → BLOCKED, pode3이 기다림 → BLOCKED가 되기를 기대한다. 같은 장면을 씨드 1 ~ 20(합친 트리는 1 ~ 40)으로 돌려 보니(한 판 1 ~ 5 s, 한 번에 하나):
+  - main(`2c2475de`): 씨드 6 · 11 · 12 · 13 · 20에서 기대 순서가 그대로 나오고, 나머지 씨드에는 양보가 없다.
+  - 합친 트리(`78e96129`): 40개 씨드 모두에서 Pode들이 WORK 대기 줄 입구 Q2로 가다 2 s씩 막히고(`BLOCKED_WAIT stands before something on the way to Q2`), 후진은 씨드 27에서 한 번만 나온다.
+  - 팀 dev(`d5016ddb`, ZoneWorld 고침 전): 20개 씨드 모두 pode2가 기다림 → BLOCKED를 세 번 되풀이하고, 한 판이 5 s쯤 걸린다.
+  - 시험 장면이 바뀐 것뿐인지 교통 동작이 나빠진 것인지는 서브에이전트가 가리는 중이다(결과는 이 절에 덧붙인다).
+
 ### 2.3 G3 팀 시나리오 (04:17 ~ 04:25, `g3/run.log`)
 
 `tools/sim/run_scenarios.sh -j 3 -d 100`. 시나리오 폴더의 23개 가운데 `real_two_orders` · `real_three_orders`를 뺀 21개가 모두 첫 판 `scenario PASS`라 다시 돈 것이 없다.
