@@ -204,3 +204,30 @@
 - 옮기기 횟수: 옮기기를 시작할 때(`_begin_fix`) 다리의 `fixes`를 하나 늘린다. HOLD에서 다시 옮길 자리를 찾을 때도 하나로 센다. `rotate_guard_max_fixes`를 넘으면 그 자리에서 HOLD(`why=max_fixes`, BLOCKED 알림)이고, HOLD에서 다시 볼 때 회전이 비면 이어 가고 막혔으면 옮기지 않는다. 조각이 여럿인 GO는 옮기기 하나다.
 - Codex P1(12-10, `_begin_fix`가 접은 복구의 시도 횟수가 남음): 접을 때 시도 횟수를 돌려준다(`_refund_attempt`). 되풀이는 옮기기 횟수가 막는다. 이 때문에 한 다리에서 후진 복구가 원래 한도보다 많아질 수 있지만, 그 수는 옮기기 횟수(3) 안이다.
 - 고치지 않은 것: `tfix` 거짓 BLOCKED(사용자 결정 전). 판 도구 bag에 전역 · 지역 costmap을 넣어 다음 판에서 원인을 본다.
+
+## 19. 3회차 판 전에 더한 것: 직사각형 몸 쓸기 검사와 실패한 옮기기 기억 (12-11 19시, 사용자 결정)
+
+- 출처: 팀원 회피 코드 `sensor_fusion_space_avoid` v5.6.3의 아이디어만 가져왔다(코드 복사 없음). `path_metrics`(직사각형 몸과 점의 부호 있는 거리를 2° 간격으로 쓸며 잼), `rotation_clear` · `checked_candidate`(각을 흔들어 다시 잼), `rotation_failed` · `failed_turns` · `failed_paths`(실패한 움직임 기억), `[LOOP DETECTED]`(같은 자세가 기록에 2번 이상이면 맴돎).
+- 까닭: 2회차 `cartq` 접촉이 몸 모서리였다. 기존 회전 검사는 발자국(뒤 모서리를 깎은 다각형, 가장 먼 반경 0.0845 m)에 0.005 m 여유를 더해 보므로, 모서리가 쓸고 가는 쪽을 더 엄하게 본다.
+- 둘 다 기본 끔(`rotate_guard_swept`, `rotate_guard_fix_memory`). 3회차 칸만 `run_round3.sh`의 `CLEAN_FSM`으로 켠다. 꺼져 있으면 명령 · 로그가 전과 한 글자도 다르지 않다(`test_off_by_default_and_off_is_the_same_as_before_whatever_the_numbers`).
+
+### 19.1 직사각형 몸 쓸기 검사
+
+- 자리: `RotateGuard._sweep`. 기존 `turn` · `disc` 질의가 빔(None)이면 같은 costmap 질의 함수에 `rect_turn` · `rect_disc`를 한 번 더 묻는다. 기존 검사가 걸렸거나 모름(False)이면 묻지 않는다. 회전을 보는 곳(보낼 경로 회전 자리, R4 한 바퀴, R7, 옮길 자리 찾기, AIM, TURN, AIM · TURN 감시)이 모두 이 함수를 지나므로 모두에 걸린다. 걸리면 `SweptHit`(점 튜플)을 돌려준다.
+- 계산(`sweep.rect_hit`): 몸은 회전 중심(`base_footprint`) 기준 x `rotate_guard_body_x_m ± length/2`(기본 −0.078 ~ 0.042), y ±width/2(±0.056). 각은 `turn_span(from, to, jitter)`(짧은 쪽, 양 끝을 2° 넓힘)를 `rect_yaws`로 2° 이하 간격, 양 끝 포함으로 나눈다. 칸은 기존 검사와 같은 로컬 costmap LETHAL 칸, 같은 좌표 변환(노드 `_sweep`)이고, 칸을 꽉 찬 정사각형으로 보아 직사각형과의 부호 있는 거리를 두 사각형 꼭짓점-도형 거리의 최솟값으로 잰다(칸 한 변 0.0125 m가 몸 짧은 변 0.112 m보다 작아, 꼭짓점 없이 겹치는 십자 모양은 생기지 않는다). 거리 < 0.03 m인 칸이 하나라도 있으면 걸림이고, 가까운 칸부터 보아 처음 걸린 칸을 돌려준다.
+- 회전 중심 가정: 직사각형 가운데를 발자국 x 범위의 가운데(−0.018)에 둔다. 저장소에 몸 직사각형의 자리를 적은 곳이 없고(URDF 몸은 메시), 같은 크기 상자를 Pode 대역으로 쓴 곳(`docs/mppi_light_2026-11-27/gz_demo.yaml`)도 자리는 적지 않았다. 이 자리에서 직사각형은 발자국을 모두 품는다(시험 `test_new_numbers_keep_the_user_values`).
+- 멈춤 까닭: 기존 검사는 통과했는데 새 검사 때문에 서면 `why=swept`(AIM 앞 `aim_blocked`, TURN 앞 `turn_blocked`, 감시 `<단계>_blocked`, 자리 없음 `no_spot` 대신). 자리 없음은 새 검사를 빼고 같은 찾기를 한 번 더 해 자리가 있을 때만 `swept`다. 옮기기를 시작한 막힘(`kind=blocked`)이 새 검사 때문이면 그 뒤에 `kind=swept ... was=blocked`를 남긴다.
+- 계산량(PC WSL, 0.0125 m 격자에 카트 · 진열대 테두리, 40번 평균): 기존 `turn` 0.04 ms, `rect_turn` 180° 0.39 ms, 60° 0.83 ms, `rect_disc` 0.83 ms. 옮길 자리 찾기는 후보마다 한 번이라 최악 수십 ms다. Pi 4에서는 재지 않았다(3회차는 Gazebo만).
+
+### 19.2 실패한 옮기기 기억
+
+- 기억은 다리 기록(`Move.fix_seen` · `fix_tries`, `NavGoal`도 같음)에 있어 다리마다 빈다. 옮기기 3번 상한은 그대로다.
+- 같은 자세: 자리 ±0.025 m, 방향 ±10°(`_same_pose`).
+- 같은 시도 = 같은 옮겨 갈 자세. 옮길 자리를 고르면(`_plan_here` · `_plan_ahead`) [멈춘 시작 자세, 옮겨 갈 자세, 실패=거짓]을 적는다. 옮겨 갈 자세의 방향은 그 자리에서 돌기 시작할 방향이다(출발 자리 옮기기: 몸 방향, 앞 자리 옮기기: 들어오는 방향 `st.u`). 이 옮기기가 HOLD로 끝나면(`_hold_fix`) 실패다. 옮기기가 끝난 뒤 같은 다리에서 그 시작 자세로 돌아와 다시 계획하면 그 옮기기도 실패로 친다. `find_spot` 후보 가운데 실패한 옮겨 갈 자세와 같은 것은 건너뛴다(시작 자세는 따지지 않는다: 옮겨 간 자리에서 실패했으면 어디서 가도 같은 자리라고 본다). 지금 자리에서 그대로 돌 수 있어 이어 가는 것은 옮기기가 아니라 기억을 보지 않는다.
+- 맴돎: 새 옮기기의 첫 계획(`_plan_fix`, HOLD에서 다시 보는 것 제외)마다 멈춘 자세를 적는다. 적기 전에 지금 자세와 같은 앞선 기록이 2개 이상이면 HOLD `why=loop`. HOLD 다시 보기는 적지 않는다.
+- 맴돎은 옮기기 상한(3)보다 먼저 걸릴 수 있다(세 번째 옮기기가 같은 자리에서 시작할 때).
+
+### 19.3 기록만 하는 셈
+
+- 두 새 동작 가운데 하나라도 켜지면 옮기기를 셀 때마다 `ROTATE_GUARD kind=fix_n site=.. leg=.. n=<다리 옮기기 수>`, 기억으로 후보를 건너뛰면 `kind=memory_skip`, 새 검사가 막으면 `kind=swept`를 남긴다. `rs_judge.py`의 `rotate_guard()`가 판마다 `fix_n_by_leg` · `fix_n_max` · `memory_skip` · `swept` · `why`로 적고, 칸 요약에 합한다. 판정에는 넣지 않는다(`test_record_only_counts_do_not_change_the_verdict`).
+- 낮추거나 느슨하게 한 것은 없다.

@@ -19,6 +19,28 @@
 3. 옮기기 횟수(결정 3): 한 다리에서 옮기기는 종류와 상관없이 `rotate_guard_max_fixes`(3)번까지다. 옮기기를 시작할 때(`_begin_fix`) 하나씩 센다. 서서 BLOCKED로 기다리다 다시 옮길 자리를 찾는 것도 하나로 센다. 넘으면 그 자리에서 서서 BLOCKED(`kind=no_spot ... why=max_fixes`)를 알린다. 이미 다른 까닭으로 서 있다가 상한을 넘어도 `why=max_fixes` 줄을 한 번 남긴다(fbef0cfa3). 조각이 여럿인 GO는 옮기기 하나다. 옮기기를 시작하며 접은 복구(기다림 · 다시 주행 단계)의 시도 횟수는 돌려준다(Codex P1). 되풀이는 옮기기 횟수가 막는다.
 4. 카트 놓인 시각(결정 4): 이번 판부터 `rs_judge.py`가 "놓기 시도 뒤 첫 모델 기록"을 놓인 시각으로 쓴다(`RS_PLACED=first_model`, `run_round3.sh`가 정함). 12-10 판정은 전 규칙(첫 `ok: true` 응답)대로 둔다. 판정 기록 `facts.cart.placed_rule`에 쓴 규칙이 남는다.
 
+### 2.1 판 전에 더한 것 (사용자 결정 12-11 19시, 이 문서를 판 전에 다시 커밋)
+
+출처: 팀원 회피 코드 `sensor_fusion_space_avoid` v5.6.3. 가져온 것은 아이디어뿐이다(`path_metrics`: 직사각형 몸과 점의 부호 있는 거리를 2° 간격으로 쓸며 잼, `rotation_clear` · `checked_candidate`: 각을 흔들어 다시 잼, `rotation_failed` · `failed_turns` · `failed_paths`: 실패한 움직임 기억, `[LOOP DETECTED]`: 같은 자세가 기록에 2번 이상이면 맴돎). 코드는 복사하지 않았다.
+
+5. 직사각형 몸 쓸기 검사(`rotate_guard_swept`, 기본 끔). 기존 회전 검사(발자국 방향별 도달 거리 + `rotate_guard_margin_m` 0.005, 회전 양 끝 0.15 rad 넓힘)는 그대로 두고 그 위에 더한다. 두 검사가 모두 통과해야 돈다.
+   - 대상: 기존 검사가 보는 모든 제자리 회전 질의. 보낼 경로의 회전 자리(R1 ~ R3, R5 ~ R7), 출발 자리 한 바퀴(R4), 옮길 자리 찾기, 꺾는 점의 AIM, 끝 TURN, AIM · TURN 동안의 남은 회전 감시가 모두 `_sweep("turn" | "disc")` 한 곳을 지나므로 그 자리에서 더한다.
+   - 몸: 길이 0.12 × 폭 0.112 m 직사각형(`rotate_guard_body_length_m` · `rotate_guard_body_width_m`). 회전 중심은 `base_footprint`(발자국 `FOOTPRINT`와 같은 기준)이고, 직사각형 가운데를 발자국 x 범위(−0.076 ~ 0.040)의 가운데 x = −0.018에 둔다(`rotate_guard_body_x_m`). 그래서 직사각형은 x −0.078 ~ 0.042, y ±0.056이고 발자국을 모두 품는다. 저장소에서 찾은 근거는 `FOOTPRINT`(params.py)와 같은 크기 상자를 Pode 대역으로 쓴 `docs/mppi_light_2026-11-27/gz_demo.yaml`(0.12 × 0.112)이다. URDF(`pinky_description`)의 몸은 메시라 직접 맞추지 못했다 [추측: 발자국과 같은 자리].
+   - 각: 짧은 쪽으로 도는 회전을 도는 방향 기준 −2°부터 목표각 +2°까지(`rotate_guard_swept_jitter_rad` 2°), 양 끝 포함 2° 이하 간격(`rotate_guard_swept_step_rad` 2°)으로 나눈 모든 자세를 본다. 한 바퀴(R4)는 0 ~ 360°를 같은 간격으로 본다.
+   - 거리: 같은 로컬 costmap의 LETHAL 칸(기존 검사와 같은 칸 · 같은 좌표 변환)을 꽉 찬 정사각형으로 보고, 각 자세의 직사각형과 그 칸 사이 부호 있는 거리(두 사각형 꼭짓점-도형 거리의 최솟값, 겹치면 음수)가 `rotate_guard_swept_clear_m` 0.03 m 미만이면 걸림. 0.03은 라이다 근거리 실측에서 1 cm 틈이 2.9 cm로 읽힌 것에서 왔다.
+   - 기존 검사가 통과했는데 새 검사가 막으면 `ROTATE_GUARD kind=swept site=.. leg=.. ... was=<원래 까닭>`을 남긴다. 그 때문에 서서 BLOCKED이면 멈춤 까닭은 `why=swept`다(AIM · TURN 앞 검사, 도는 동안 감시, 자리 없음). 자리 없음은 새 검사를 빼고 다시 찾아 자리가 있을 때만 `why=swept`, 아니면 전처럼 `why=no_spot`이다.
+   - 표본 사이 각은 따로 보지 않는다(사용자 결정대로 2° 이하 간격 표본). 몸 가장 먼 꼭짓점(0.096 m)은 2°에 3.4 mm 움직이므로, 표본 사이에서는 여유를 최대 약 1.7 mm 덜 볼 수 있다 [계산, 재지 않음].
+6. 실패한 옮기기 기억(`rotate_guard_fix_memory`, 기본 끔). 다리마다 비운다(기억은 다리 기록 `Move` · `NavGoal`에 있다). 다리마다 옮기기 3번 상한은 그대로다.
+   - 같은 자세: 자리 ±0.025 m(`rotate_guard_memory_xy_m`)이고 방향 ±10°(`rotate_guard_memory_yaw_rad`).
+   - "같은 시도"는 옮겨 갈 자세로 본다. 옮길 자리를 고르면 [시작 자세, 옮겨 갈 자세(자리 + 그 자리에서 돌기 시작할 방향: 출발 자리 옮기기는 몸 방향, 앞 자리 옮기기는 들어오는 방향)]를 적는다. 그 옮기기가 서서 BLOCKED로 끝나면(GO · AIM · TURN 실패, 막힘, 시간 초과, `aim_unsettled`, `far_from_target` 등) 실패로 친다. 옮기기는 끝났지만 그 뒤 같은 다리에서 그 시작 자세로 되돌아와 다시 옮기기를 계획하면 그 옮기기도 실패로 친다. 옮길 자리를 찾을 때 실패한 옮겨 갈 자세와 같은 후보는 건너뛴다(시작 자세가 달라도 건너뛴다). 건너뛴 후보가 그 자체로는 돌 수 있는 자리였으면 `kind=memory_skip`을 찾기 한 번에 한 줄 남긴다.
+   - 맴돎: 새 옮기기(서서 BLOCKED로 기다리다 다시 보는 것은 제외)를 계획할 때마다 멈춘 자세를 기록하고, 지금 자세와 같은 앞선 기록이 2개 이상이면(같은 자리에 두 번 돌아옴) 옮기지 않고 서서 BLOCKED(`why=loop`). 다시 보기(HOLD)는 자세를 기록하지 않는다(서 있는 것은 돌아온 것이 아니다).
+7. 기록만 하는 셈 둘(판정에 넣지 않음). 두 새 동작 가운데 하나라도 켜지면 pode_fsm이 다음 줄을 남기고, `rs_judge.py`가 판마다 `rotate_guard`에 적는다(칸 요약에도 합).
+   - 옮기기 되풀이 수: 옮기기를 하나 셀 때마다 `ROTATE_GUARD kind=fix_n site=.. leg=.. n=<그 다리 옮기기 수>` → `fix_n_by_leg`([로봇, 다리, 수]), `fix_n_max`. 기억 때문에 건너뛴 시도 `kind=memory_skip` → `memory_skip`.
+   - 새 검사 때문에 막힌 수: `kind=swept` → `swept`. 멈춘 까닭별 수(`why=`) → `why`.
+   - 판정 결과는 이 줄들이 있든 없든 같다(시험 `test_record_only_counts_do_not_change_the_verdict`).
+
+낮추거나 느슨하게 한 것은 없다. 기존 회전 검사 · 여유(0.005) · 넓힘 각(0.15) · 옮기기 상한(3) · `rotate_guard_aim_rad`(0.12) · 판정 문턱은 그대로다. 두 새 동작은 더 엄하게 보는 쪽이다(더 자주 서서 BLOCKED가 될 수 있어 R3 거짓 BLOCKED · R4 끝남에는 불리할 수 있다). 꺼져 있으면 지금 동작과 명령 · 로그가 한 글자도 다르지 않다(시험 `test_off_by_default_and_off_is_the_same_as_before_whatever_the_numbers`: 기본값과 "끔 + 새 수치를 모두 다른 값"이 같은 명령열).
+
 새 동작은 모두 회전 안전(`rotate_guard`, 기본 끔) 안에 있다. 시험 칸에서만 켠다.
 
 ## 3. 빌드와 칸
@@ -32,7 +54,8 @@
 | 2 | `cartw_new` | 청소 혼자, 카트 (0.375, 0.4875) 서쪽 홀 가운데 | 5 |
 | 3 | `cartn_new` | 청소 혼자, 카트 (0.86, 0.1375) 남쪽 진열대(서)와 0.1765 m 틈 | 5 |
 
-- 청소 new: 관제 `clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true`, launch `cleaner_ahead_stop:=true cleaner_ahead_footprint:=true`, pode_fsm `fsm_set:="rotate_guard=true ahead_all_legs=true"`. 그 밖 pode_fsm 값은 기본값(위 2절의 `rotate_guard_aim_rad` 0.12 포함)이다.
+- 청소 new: 관제 `clean_box_skip=true clean_box_nav=true clean_box_retry=true clean_box_stuck_max=3 clean_box_nav_quit=true`, launch `cleaner_ahead_stop:=true cleaner_ahead_footprint:=true`, pode_fsm `fsm_set:="rotate_guard=true ahead_all_legs=true rotate_guard_swept=true rotate_guard_fix_memory=true"`(뒤의 둘은 2.1절, 12-11 19시에 더함). 그 밖 pode_fsm 값은 기본값(위 2절의 `rotate_guard_aim_rad` 0.12, 2.1절의 0.03 m · 2° · 0.12 × 0.112 m · x −0.018 · ±0.025 m · ±10° 포함)이다.
+- 빌드 커밋은 2.1절을 담은 커밋 이후여야 한다(그 전 빌드에는 두 파라미터가 선언돼 있지 않다).
 - 운반 칸(`tfix` · `tnav`)과 lap 칸은 돌지 않는다.
 - bag 토픽(로봇마다): `state`, `sim/truth`, `cmd_vel`, `odom`, `plan`, 그리고 새로 `rotate_guard/path`, `local_costmap/costmap`, `global_costmap/costmap`. 그 밖 `/central/events`.
 
@@ -44,6 +67,7 @@
 - 적기만 하는 것은 1회차 7절과 같고, 다음을 더 적는다.
   - `kind=path` 줄 수(`phase=`별): AIM 수, GO 조각 수, TURN 수. 2회차에서 적지 못한 AIM 수를 이번에는 센다.
   - `kind=no_spot ... why=max_fixes` 수와 다리별 옮기기 수(`kind=blocked` 줄을 다리별로).
+  - 2.1절 7의 셈: 다리별 옮기기 수(`fix_n_by_leg` · `fix_n_max`), 기억 때문에 건너뛴 시도(`memory_skip`), 새 검사만 막은 수(`swept`), 멈춘 까닭별 수(`why`: `swept` · `loop` 포함).
   - 접촉 판이 나오면 그때의 `/<로봇>/rotate_guard/path`(보낸 길)와 `cmd_vel`을 시뮬 시각으로 맞춰 본다. GO 조각 안에서 제자리 회전 없이 방향이 바뀌었는지가 2회차 원인 [추측]을 가르는 기준이다.
 
 ## 5. 이 회차에서 판 뒤 할 일

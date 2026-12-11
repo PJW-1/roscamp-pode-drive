@@ -4,6 +4,12 @@
 - 이번 고침(사용자 결정 12-11): 옮기는 GO 길을 꺾는 점마다 끊어 제자리 돌기 → 곧은 조각으로 보냄, 옮기기 경로를 `/<로봇>/rotate_guard/path`로 bag에 기록, global · local costmap도 bag에 기록, 다리마다 옮기기 3번(`rotate_guard_max_fixes`), 넘으면 BLOCKED(`why=max_fixes`), 판정 도구 카트 놓인 시각 `first_model`. 운반 칸(tfix · tnav)은 이 큐에 없다. 자세한 것은 `criteria_round3.md` 2절과 `docs/rotate_safe_design_2026-12-10.md` 18절.
 - 느슨해진 것(결정 3을 읽은 방식): 옮기기를 시작할 때 접은 복구의 시도 횟수를 돌려준다. 한 다리의 복구 시도가 예전보다 많을 수 있으나 옮기기 3번이 상한이다(Codex 앞선 지적 P1도 이것으로 풂). 엄해진 것: `rotate_guard_aim_rad` 0.20 → 0.12, `aim_unsettled` · `max_fixes` 멈춤.
 - 확인(12-11, 브랜치 끝 `1c04cbd1d`): pode_fsm 836 passed · 6 skipped, 판 도구 153 passed(WSL). Codex 검토 한 번과 고친 뒤 재검토 두 번, 마지막 고침(AIM 수를 조각마다 다시 셈, 한 줄)은 직접 확인.
+- 판 전에 더한 것(사용자 결정 12-11 19시, 출처: 팀원 회피 코드 `sensor_fusion_space_avoid` v5.6.3의 아이디어 `path_metrics` · `rotation_clear` · `checked_candidate` · `failed_turns` · `failed_paths` · `[LOOP DETECTED]`, 코드 복사 없음). 둘 다 기본 끔이고 `run_round3.sh`의 `CLEAN_FSM`에서만 켠다. 자세한 것은 `criteria_round3.md` 2.1절과 설계 19절.
+  - 직사각형 몸 쓸기 검사(`rotate_guard_swept`): 모든 제자리 회전에서 기존 검사에 더해, 도는 방향 기준 −2° ~ 목표 +2°를 2° 이하 간격으로 0.12 × 0.112 m 직사각형(가운데 x −0.018, 회전 중심 `base_footprint`)과 LETHAL 칸 사이 부호 있는 거리 ≥ 0.03 m를 요구한다. 새 검사 때문에 서면 `why=swept`.
+  - 실패한 옮기기 기억(`rotate_guard_fix_memory`): 실패한 옮겨 갈 자세(±0.025 m, ±10°)는 다시 고르지 않고, 같은 자리로 두 번 돌아오면 `why=loop`로 BLOCKED. 다리마다 비움. 옮기기 3번 상한은 그대로.
+  - 기록만(판정에 넣지 않음): `kind=fix_n`(다리별 옮기기 수) · `kind=memory_skip` · `kind=swept` 줄, `rs_judge.py`의 `rotate_guard.fix_n_by_leg` · `fix_n_max` · `memory_skip` · `swept` · `why`.
+  - 느슨해진 것 없음. 꺼져 있으면 명령 · 로그가 전과 같다(시험으로 확인).
+  - 확인(12-11 밤, WSL, 도메인 37): 새 시험은 고치기 전 코드에서 실패(pode_fsm은 import 오류, 판 도구 2개는 KeyError). 고친 뒤 pode_fsm 851 passed · 6 skipped, 판 도구 155 passed. Gazebo 판 · Codex 검토는 아직.
 
 ## 지금 상태(12-11 03:41)
 
