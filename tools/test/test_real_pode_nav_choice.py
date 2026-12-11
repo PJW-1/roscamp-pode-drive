@@ -222,7 +222,8 @@ def _nav2_with_padding(tmp_path, padding_line):
 
 
 @pytest.mark.parametrize("line, pad", [("      footprint_padding: 0.01\n", 0.01),
-                                       ("", 0.01)])  # 키가 없으면 Nav2 기본 0.01
+                                       ("", 0.01),  # 키가 없으면 Nav2 기본 0.01
+                                       ("      footprint_padding: -0.005\n", -0.005)])
 def test_footprint_padding_moves_each_vertex_like_nav2(tmp_path, line, pad):
     # Nav2 padFootprint: 꼭짓점마다 x · y를 부호 쪽으로 padding만큼 민 뒤 반지름을 잰다
     inscribed, radius = _mp().local_footprint_radii(_nav2_with_padding(tmp_path, line))

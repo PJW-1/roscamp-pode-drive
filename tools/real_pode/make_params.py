@@ -336,7 +336,7 @@ def local_footprint_radii(nav2_src) -> tuple:
     for key in LOCAL:
         local = local[key]
     pad = float(local.get("footprint_padding", 0.01))
-    points = [[v + math.copysign(pad, v) if v else v for v in point]
+    points = [[v + (pad if v > 0 else -pad if v < 0 else 0.0) for v in point]
               for point in yaml.safe_load(local["footprint"])]
     edges = zip(points, points[1:] + points[:1])
     return (min(_segment_distance(a, b) for a, b in edges),
