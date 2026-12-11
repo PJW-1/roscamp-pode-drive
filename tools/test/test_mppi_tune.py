@@ -611,14 +611,14 @@ def test_a3h1_differs_from_a3g_only_in_the_cost_critic_weight():
         "CostCritic.cost_weight": (1.0, 0.5)}
 
 
-def test_a3h2_keeps_the_a3g_controller_and_changes_only_the_local_inflation_slope():
+def test_a3h2_keeps_the_a3g_controller_and_changes_only_the_local_inflation():
     _, g = _blocks(A3G)
     data, h2 = _blocks(A3H2)
     assert _diff(g["FollowPathMPPI_G_settle_A3_e_f_g"], h2["FollowPathMPPI_G_settle_A3_e_f_g_h2"]) == {}
     assert set(data) == {"controller_server", "local_costmap"}
     assert data["local_costmap"] == {"local_costmap": {"ros__parameters": {
-        "inflation_layer": {"cost_scaling_factor": 15.0}}}}
-    # 반지름과 다른 층은 덮지 않는다(바꾸는 키는 기울기 하나)
+        "inflation_layer": {"cost_scaling_factor": 100.0, "inflation_radius": 0.07}}}}
+    # 다른 층은 덮지 않는다(바꾸는 키는 팽창 기울기 · 반지름 둘, 기준 3절)
     base = yaml.safe_load(tune.NAV2.read_text(encoding="utf-8"))["local_costmap"]["local_costmap"]["ros__parameters"]
     assert base["inflation_layer"]["cost_scaling_factor"] == 3.0 and base["inflation_layer"]["inflation_radius"] == 0.15
 

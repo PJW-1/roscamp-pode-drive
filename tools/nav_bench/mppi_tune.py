@@ -78,8 +78,10 @@ CANDIDATES = {
 # 후보 가운데 costmap을 바꾸는 것. costmap은 로봇마다 하나라 같은 파일의 모든 controller(RPP 포함)가 함께 본다.
 # 그래서 이 후보는 혼자 한 파일에만 넣는다(render가 막는다)
 COSTMAP_CANDIDATES = {
-    # local 팽창 기울기 3.0 → 15.0(전역 costmap과 같은 값). 19 cm 틈 가운데 칸 비용 218 · 210 → 123 · 102
-    "h2": {"local_costmap": {"inflation_layer": {"cost_scaling_factor": 15.0}}},
+    # local 팽창을 몸 경계(inscribed 0.040)에서 3 cm 안만 비싸게(팀원 회피 코드의 min(clearance, 0.03), 12-11 19시 사용자 지시):
+    # 반지름 0.15 → 0.040 + 0.03 = 0.07, 기울기 3.0 → ceil(ln 20 / 0.03) = 100. 계산과 표는
+    # results/2026-12-11/mppi_a3h/scripts/gap_cost_table.py, 기준 docs/mppi_a3h_criteria_2026-12-11.md 3절
+    "h2": {"local_costmap": {"inflation_layer": {"cost_scaling_factor": 100.0, "inflation_radius": 0.07}}},
 }
 
 

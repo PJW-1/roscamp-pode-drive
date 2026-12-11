@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A3h 판(기준 docs/mppi_a3h_criteria_2026-12-11.md 5절)을 집 PC WSL에서 돈다. 12-11에는 만들기만 했고 돌리지 않았다.
-#   bash run_a3h.sh build   # 이 worktree를 ~/gg_build/a3h에 colcon build(무거운 작업 잠금 안에서)
+#   bash run_a3h.sh build   # 이 worktree를 ~/gg_build/a3h에 colcon build(무거운 작업 칸 둘 가운데 빈 칸 안에서, ~/ros2camp/heavy_slot.sh)
 #   bash run_a3h.sh check   # 설치본 · 덮어쓰기 확인(check_setup.py), 칸 목록과 명령(v2_chain.sh --dry). Gazebo 없음
 #   bash run_a3h.sh run     # check가 통과하면 칸 여덟 개를 사슬로 돈다(무거운 작업 잠금을 차례대로 기다려 쥠)
 #   bash run_a3h.sh judge   # 판정 표(a3h_judge.py, bag을 읽어 지나침까지)
@@ -15,7 +15,6 @@ A3H_BUILD=${A3H_BUILD:-$HOME/gg_build/a3h}
 A3H_ROOT=${A3H_ROOT:-$HOME/gz_runs/mppi_a3h_2026-12-11}
 A3H_DOMAIN=${A3H_DOMAIN:-84}
 A3H_COMMIT=${A3H_COMMIT:-unknown}
-HEAVY=$HOME/ros2camp/.heavy_run.lock
 PLAN=$REPO/results/2026-12-11/mppi_a3h/plan_a3h.txt
 unset GIT_DIR GIT_WORK_TREE
 env_on() { set +u; source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; [ -f "$A3H_BUILD/install/local_setup.bash" ] && source "$A3H_BUILD/install/local_setup.bash"; set -u; export ROS_DOMAIN_ID=$A3H_DOMAIN; }
@@ -32,7 +31,8 @@ case "${1:-}" in
   build)
     env_on
     mkdir -p "$A3H_BUILD"
-    flock "$HEAVY" colcon build --base-paths "$REPO" --build-base "$A3H_BUILD/build" --install-base "$A3H_BUILD/install" \
+    # 12-11 19시부터 무거운 작업 칸이 둘(.heavy_run.lock · .heavy_run.lock2)이라 빈 칸을 잡는 공용 도우미를 쓴다
+    bash "$HOME/ros2camp/heavy_slot.sh" nice -n 10 colcon build --base-paths "$REPO" --build-base "$A3H_BUILD/build" --install-base "$A3H_BUILD/install" \
       --symlink-install --packages-up-to fleet_gz_sim pode_delay_comp pode_timing_shim
     ;;
   check)

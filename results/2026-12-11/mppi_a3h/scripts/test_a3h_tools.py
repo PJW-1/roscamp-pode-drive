@@ -31,17 +31,48 @@ def test_the_local_footprint_has_the_radii_the_table_uses():
     assert ins == pytest.approx(0.040) and circ == pytest.approx(0.0845, abs=5e-4) and radius == 0.15
 
 
-@pytest.mark.parametrize("k, c7, c8", [(3.0, 218, 210), (15.0, 123, 102)])
-def test_gap_center_costs(k, c7, c8):
+def test_the_a3h2_design_follows_the_3cm_rule():
+    """반지름 = inscribed + 0.03 = 0.07(칸 거리 ceil(5.6) = 6칸까지 팽창), 기울기 = ceil(ln 20 / 0.03) = 100."""
+    assert gt.design(0.040) == (0.07, 100.0)
+    assert gt.cell_radius(0.07) == 6 and gt.cell_radius(0.15) == 12
+    assert math.exp(-100.0 * 0.03) < gt.DROP < math.exp(-99.0 * 0.03)
+    assert gt.candidates(0.040)[-1][1:] == (100.0, 0.07)
+    assert chk.LOCAL_INFLATION == ((3.0, 0.15), gt.design(0.040)[::-1])  # 판 전 확인의 기대값 (k, r) = 계산식
+
+
+@pytest.mark.parametrize("k, r, c7, c8", [(3.0, 0.15, 218, 210), (15.0, 0.15, 123, 102), (100.0, 0.07, 0, 0)])
+def test_gap_center_costs(k, r, c7, c8):
     assert gt.center_cells() == [7, 8]
-    assert (gt.cost(7, k, 0.040, 0.15), gt.cost(8, k, 0.040, 0.15)) == (c7, c8)
+    assert (gt.cost(7, k, 0.040, r), gt.cost(8, k, 0.040, r)) == (c7, c8)
 
 
-def test_the_slope_does_not_change_what_pode_fsm_and_rpp_call_blocked():
-    """inscribed 안(253 → 99)과 장애물 칸(254 → 100)은 기울기와 상관없다. 팽창 칸은 252 이하라 OccupancyGrid 98 이하."""
-    for k in gt.FACTORS:
-        assert [gt.cost(n, k, 0.040, 0.15) for n in (0, 1, 2, 3)] == [254, 253, 253, 253]
-        assert max(gt.cost(n, k, 0.040, 0.15) for n in range(4, 13)) <= 252
+@pytest.mark.parametrize("x_cm, a3g, old, new", [(0.0, 253, 253, 253), (1.25, 242, 208, 72), (2.5, 233, 173, 20),
+                                                 (3.0, 230, 160, 12), (3.5, 226, 149, 7), (3.75, 225, 143, 0)])
+def test_costs_by_distance_from_the_body_edge(x_cm, a3g, old, new):
+    """기준 3절 표 A의 줄들(몸 경계에서 거리, 그 거리에 칸 중심이 있을 때)."""
+    n = (0.040 + x_cm / 100) / gt.RES
+    assert [gt.cost(n, k, 0.040, r) for _, k, r in gt.candidates(0.040)] == [a3g, old, new]
+
+
+def test_grid_cells_near_the_edge():
+    """표 B: 실제 칸 중심 거리. 축 위 칸(4 · 5 · 6칸, 5칸은 (4, 3)과 같은 거리)은 경계 밖 1.0 · 2.25 · 3.5 cm(inscribed 0.040이 칸의 배수가 아님)."""
+    offs = {ij: (round(x, 5), gt.cost(n, 100.0, 0.040, 0.07)) for x, n, ij in gt.grid_offsets(0.040)}
+    assert offs[(4, 0)] == (0.01, 92) and offs[(4, 3)] == (0.0225, 26) and offs[(6, 0)] == (0.035, 7)
+    assert offs[(6, 1)][1] == 0 and offs[(3, 2)] == (0.00507, 151)
+
+
+def test_possible_collision_cost():
+    """반지름 0.07 < 회전 반지름 0.0845면 0(비용 1 이상인 점마다 발자국 검사), 0.15면 회전 반지름의 비용."""
+    assert gt.possible_collision_cost(3.0, 0.040, 0.0845, 0.15) == 220
+    assert gt.possible_collision_cost(15.0, 0.040, 0.0845, 0.15) == 129
+    assert gt.possible_collision_cost(100.0, 0.040, 0.0845, 0.07) == 0
+
+
+@pytest.mark.parametrize("k, r", [(3.0, 0.15), (15.0, 0.15), (100.0, 0.07)])
+def test_the_inflation_does_not_change_what_pode_fsm_and_rpp_call_blocked(k, r):
+    """inscribed 안(253 → 99)과 장애물 칸(254 → 100)은 팽창 값과 상관없다(반지름 ≥ inscribed). 팽창 칸은 252 이하라 98 이하."""
+    assert [gt.cost(n, k, 0.040, r) for n in (0, 1, 2, 3)] == [254, 253, 253, 253]
+    assert max(gt.cost(n, k, 0.040, r) for n in range(4, 13)) <= 252
     assert (gt.occ(252), gt.occ(253), gt.occ(254), gt.occ(1), gt.occ(0)) == (98, 99, 100, 1, 0)
     assert gt.cost(13, 3.0, 0.040, 0.15) == 0 and gt.cost(12, 3.0, 0.040, 0.15) == 181
 
@@ -257,8 +288,9 @@ def test_check_setup_names_what_is_not_the_narrow_gap_costmap():
     assert len(chk.narrow_gap(params)) == 2
 
 
-def test_the_sim_merge_changes_only_the_local_slope_for_a3h2(monkeypatch):
-    """시뮬 launch가 덮어쓰기를 합친 결과(ROS launch가 있는 WSL에서만): A3h 3.0, A3h2 15.0, controller 블록은 같다."""
+def test_the_sim_merge_changes_only_the_local_inflation_for_a3h2(monkeypatch):
+    """시뮬 launch가 덮어쓰기를 합친 결과(ROS launch가 있는 WSL에서만): local 팽창 A3h 3.0 · 0.15, A3h2 100.0 · 0.07,
+    controller 블록은 같다."""
     pytest.importorskip("launch_ros")
     sys.path[:0] = [str(REPO / "sim" / "fleet_gz_sim"), str(REPO / "pc" / "fleet_core")]
     from fleet_gz_sim import launch_parts
@@ -269,4 +301,8 @@ def test_the_sim_merge_changes_only_the_local_slope_for_a3h2(monkeypatch):
     merged = chk.merged(base, chk.OVR / "mppi_a3h2.yaml")
     glo = merged["global_costmap"]["global_costmap"]["ros__parameters"]["inflation_layer"]
     assert glo["cost_scaling_factor"] == 15.0  # 전역은 원래 15(바꾸지 않음)
-    assert merged["local_costmap"]["local_costmap"]["ros__parameters"]["inflation_layer"]["inflation_radius"] == 0.15
+    loc = merged["local_costmap"]["local_costmap"]["ros__parameters"]
+    assert (loc["inflation_layer"]["cost_scaling_factor"], loc["inflation_layer"]["inflation_radius"]) == (100.0, 0.07)
+    assert loc["inflation_layer"]["plugin"] == "nav2_costmap_2d::InflationLayer"  # 깊게 합쳐 층이 그대로
+    assert (loc["resolution"], loc["footprint"]) == (0.0125, yaml.safe_load(base.read_text(encoding="utf-8"))[
+        "local_costmap"]["local_costmap"]["ros__parameters"]["footprint"])

@@ -15,9 +15,9 @@ A3g(블록 `FollowPathMPPI_G_settle_A3_e_f_g`, RotationShim 걸림 문턱 0.5)�
 |---|---|---|---|---|
 | A3g(기준) | `G+settle+A3+e+f+g` | `FollowPathMPPI_G_settle_A3_e_f_g` | 없음. 실물 블록(`exp/mppi-a3-real-2026-12-10` `pode/pode_nav_config/params/mppi_a3.yaml`)과 키 · 값이 모두 같다(12-11 비교, 다른 키 0개) | `sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml` |
 | A3h1 | `G+settle+A3+e+f+g+h1` | `..._g_h1` | MPPI `CostCritic.cost_weight` 1.0 → 0.5 | 같은 파일 |
-| A3h2 | `G+settle+A3+e+f+g+h2` | `..._g_h2` | controller는 A3g와 같고, local costmap `inflation_layer.cost_scaling_factor` 3.0 → 15.0(3절) | `sim/fleet_gz_sim/nav_overrides/mppi_a3h2.yaml`(이 후보만) |
+| A3h2 | `G+settle+A3+e+f+g+h2` | `..._g_h2` | controller는 A3g와 같고, local costmap `inflation_layer` `cost_scaling_factor` 3.0 → 100.0 · `inflation_radius` 0.15 → 0.07(3절, 19시 전에는 기울기 15.0) | `sim/fleet_gz_sim/nav_overrides/mppi_a3h2.yaml`(이 후보만) |
 
-- 시험(`tools/test/test_mppi_tune.py`): A3g는 A3f와 `angular_dist_threshold`만, A3h1은 A3g와 `CostCritic.cost_weight`만 다르다. A3h2의 controller 블록은 A3g와 같고, 파일이 덮는 costmap 키는 local 기울기 하나다. costmap 후보는 다른 후보와 한 파일에 넣지 못한다(costmap은 로봇마다 하나라 그 판의 모든 controller가 본다). 두 덮어쓰기 파일은 도구 출력과 같다.
+- 시험(`tools/test/test_mppi_tune.py`): A3g는 A3f와 `angular_dist_threshold`만, A3h1은 A3g와 `CostCritic.cost_weight`만 다르다. A3h2의 controller 블록은 A3g와 같고, 파일이 덮는 costmap 키는 local 팽창 기울기 · 반지름 둘이다. costmap 후보는 다른 후보와 한 파일에 넣지 못한다(costmap은 로봇마다 하나라 그 판의 모든 controller가 본다). 두 덮어쓰기 파일은 도구 출력과 같다.
 - 실물 키트에는 아직 넣지 않았다. 판에서 고른 후보만 실물 블록으로 옮긴다(6절).
 
 ## 2. 원인 확인 (12-11, bag 없이 push된 움직임 CSV만)
@@ -55,35 +55,115 @@ A3g(블록 `FollowPathMPPI_G_settle_A3_e_f_g`, RotationShim 걸림 문턱 0.5)�
 - CostCritic 비용: `scripts/costcritic_along.py`가 명령마다 "그 뒤 실제로 간 길"(odom, 2.8 s, 0.1 s마다)에 CostCritic 식(253 이상 300, goal 0.3 m 안 더하지 않음, 254 충돌, × cost_weight / 점 수)을 local costmap(OccupancyGrid를 비용으로 되돌림, ±3)으로 대어 CSV로 낸다. MPPI가 고른 궤적의 점수가 아니라 근사다. 고른 궤적은 `visualize: true`가 필요해 부하 때문에 쓰지 않는다. 순수 함수만 시험했고 실제 bag에는 아직 돌려 보지 않았다.
 - 바꾼 코드: `tools/nav_bench/bench_node.py`(아래 4.1절 cart_seen), `tools/nav_bench/tune_cell.sh`(`TUNE_LAUNCH_EXTRA`), `results/2026-12-09/mppi_v2/scripts/v2_chain.sh`(`LOCK_B` · `PRECHECK`를 환경 변수로, 기본값은 그대로).
 
-## 3. A3h2 값: local 팽창 기울기 15.0
+## 3. A3h2 값: local 팽창 반지름 0.07 · 기울기 100 (판 전, 사용자 19시 지시로 다시 설계)
 
-계산 `results/2026-12-11/mppi_a3h/scripts/gap_cost_table.py`(Nav2 Jazzy `InflationLayer::computeCost` 식: 거리 ≤ inscribed → 253, 그 밖 252 · exp(−k (d − inscribed)), 칸 거리 × 칸 크기). local 다각형 발자국의 inscribed는 0.040 m(앞 변), 회전 반지름은 0.0845 m, 반경 0.15 m, 칸 0.0125 m. 19 cm 틈 가운데 칸은 가까운 장애물 칸에서 7칸 또는 8칸이다(라이다 점이 든 칸의 중심이 면에서 ±칸/2).
+### 3.0 설계 원칙과 출처
 
-| 기울기 k | 틈 가운데 칸 비용(7칸 · 8칸) | 그 칸 OccupancyGrid 값 | 몸 반폭 0.056 m 거리 | 회전 반지름 0.0845 m(CostCritic 발자국 검사 시작 비용) | 0.15 m(반경 끝) | inscribed 안 칸 |
+- 사용자 지시(12-11 19시): "팀원 회피 코드(sensor_fusion_space_avoid v5.6.3)의 '장애물 여유는 3 cm까지만 점수'(min(clearance, 0.03)) 생각을 따라, 몸 경계(inscribed)에서 3 cm 안은 비싸고 3 cm 밖은 거의 0이 되게 local 팽창의 cost_scaling_factor · inflation_radius를 계산한다." 안전 조건(4.3절 6번)은 그대로다.
+- 출처: 팀원 파일 `sensor_fusion_space_avoid_v5_6_3.py`(v5.6.3, 저장소에 복사하지 않음). 점수식 4곳에 여유를 3 cm에서 자르는 항이 있다.
+  - 461행(원호 후보): `... +3*min(clearance,0.03)+3*min(margin,0.03)+ARC_BONUS`
+  - 475행(다음 걸음): `score = forward + 2*min(clearance,0.03)-0.0005*abs(deg)`
+  - 491행(다음 걸음 원호): `... +2*min(min(m for _,m in checks),0.03)-0.0005*angle`
+  - 520행(직진 후보): `... +3*min(clearance,0.03)+3*min(endpoint_margin,0.03)`
+- `clearance`가 재는 것(333 ~ 338행 `clearance()`, 331 ~ 332행 `hx`, `hy`, 86 ~ 88행 상수를 읽어 확인): 라이다 점에서 **몸 직사각형 경계까지의 부호 있는 거리**다(`np.hypot(np.maximum(qx,0),np.maximum(qy,0))+np.minimum(np.maximum(qx,qy),0)`, 안이면 음수). 직사각형 반길이는 `ROBOT_LENGTH/2 + SAFETY_MARGIN + 0.005` = 0.06 + 0.001 + 0.005 = 0.066 m, 반폭은 `ROBOT_WIDTH/2 + SAFETY_MARGIN + 0.005` = 0.055 + 0.006 = 0.061 m이다. 곧 실제 몸(0.12 × 0.11 m)보다 사방 6 mm 큰 상자에서 재고, 움직임을 따라 자세를 나눠(회전 2°, 직진 5 mm) 가장 작은 값을 쓴다(`path_metrics`가 돌려주는 `minimum`). 직진 점수(475 · 520행)의 `clearance`는 이 값을 `checked_candidate`(393 ~ 401행)에서 ±0.5° 후보와 견준 더 작은 값이고, 원호 점수(461 · 491행)는 `arc_metrics`(418 ~ 429행, 같은 상자)의 값이다.
+- 그래서 출처의 3 cm 상한은 실제 몸 경계에서 3.6 cm, 방향마다 맞는 거리(상자 경계)다. 아래 설계는 사용자 문구대로 "몸 경계 = inscribed에서 3 cm"로 하고 6 mm는 더하지 않았다. Nav2 팽창은 회전 중심에서 장애물 칸까지의 거리 하나로 칠하므로(방향을 모름) 몸 경계를 inscribed(앞 변 0.040 m)로 둔다. 옆면(0.056 m)에서 보면 비용이 0이 되는 곳은 옆면 밖 0.075 − 0.056 = 1.9 cm다(뒤 0.076 m는 팽창이 닿지 않음). 이 차이는 3.3절에 위험으로 적었다.
+- 출처는 "3 cm까지 여유에 비례하는 상(선형), 그 밖은 같음"이다. Nav2 팽창은 지수만 되므로 "3 cm에서 비용이 경계 값의 5 % 아래"를 "거의 0"으로 정했다(이 5 %는 이 세션의 정의).
+
+### 3.1 식과 값
+
+계산 `results/2026-12-11/mppi_a3h/scripts/gap_cost_table.py`(ROS 없이, 표 A · B · C를 낸다). 식은 Nav2 Jazzy 1.3.13(`ros-jazzy-nav2-costmap-2d 1.3.13-1noble.20260921`)과 같다.
+
+- 비용(칸 거리 n, 칸 0.0125 m): n = 0 → 254, n · 칸 ≤ inscribed → 253, 그 밖 → int(252 · exp(−k · (n · 칸 − inscribed)))(`/opt/ros/jazzy/include/nav2_costmap_2d/nav2_costmap_2d/inflation_layer.hpp` 150 ~ 163행 `computeCost`).
+- 칸 거리 n = hypot(i, j), (i, j)는 장애물 칸과의 칸 좌표 차(`inflation_layer.cpp` `computeCaches`의 `cached_distances_`). 팽창하는 칸은 n ≤ `cell_inflation_radius_` = ceil(inflation_radius / 칸)이고 그 밖은 0(`costmap_2d.cpp` `cellDistance`, `inflation_layer.cpp` `enqueue`의 `distance > cell_inflation_radius_`면 return). cpp 두 파일은 설치본에 없어 navigation2 `jazzy` 가지 원본을 읽었다.
+- local 발자국(`pode/pode_nav_config/params/nav2_params.yaml` local_costmap, 다각형 14점, padding 0, A3h 덮어쓰기는 발자국을 바꾸지 않음): inscribed 0.040 m(앞 변 x = 0.040), 회전 반지름 0.0845 m(꼭짓점 (−0.076, ±0.037)).
+
+**inflation_radius = inscribed + 0.03 = 0.070 m**, **cost_scaling_factor = ceil(ln(1 / 0.05) / 0.03) = ceil(99.86) = 100.0**(3 cm에서 e^−3 = 0.0498 < 0.05).
+
+칸 양자화:
+- inscribed 0.040이 칸(0.0125)의 배수가 아니라서 축 위 칸은 경계 밖 0 · 1.25 · 2.5 cm가 아니라 **1.0 · 2.25 · 3.5 cm**(4 · 5 · 6칸)에 놓인다. 3칸(0.0375 m)은 inscribed 안이라 253이다. 대각 칸이 그 사이(0.51 · 1.15 · 1.30 · 1.59 · 2.37 · 2.73 · 3.07 · 3.29 cm …)를 채운다(표 B).
+- 반지름 0.070 → ceil(5.6) = 6칸 = 0.075 m까지 팽창한다. 경계 밖 3.0 ~ 3.5 cm 칸(4,4 · 5,3 · 6,0)은 11 · 9 · 7, 그 밖(6,1부터)은 0이다. 반지름을 0.0625(5칸) 이하로 두면 2.25 cm에서 끊겨 3 cm 띠를 못 채우므로 6칸이 가장 가깝다.
+- CostCritic과의 관계(Jazzy `cost_critic.hpp` `inCollision`, `cost_critic.cpp` `findCircumscribedCost` · `score`): A3g CostCritic 값은 `critical_cost` 300, `collision_cost` 1e6, `consider_footprint: true`, `near_goal_distance` 0.3, `cost_weight` 1.0이고 `inflation_layer_name`은 주지 않아 기본 ""(첫 팽창 층)이다. Jazzy CostCritic은 `inflation_radius` · `cost_scaling_factor`를 읽지 않고 팽창 층에서 가져온다. 점마다 비용이 1 미만이면 넘기고, 253 이상이면 `critical_cost`(300)를, 그 밖은 비용을 더한다. 발자국 검사(외곽 칸 가운데 254가 있으면 충돌)는 비용 ≥ `possible_collision_cost`인 점에서 하는데, 이 값은 inflation_radius < 회전 반지름이면 0이다(그때는 비용 1 이상인 모든 점에서 검사). 새 값은 0.070 < 0.0845라 0이다. A3g는 220, 옛 A3h2는 129다. 반지름을 0.0845 이상으로 두어도 k 100에서는 그 비용이 2라 검사하는 점은 거의 같다. 253 칸 자리(중심에서 0.040 안)와 `critical_cost`는 바뀌지 않는다.
+
+### 3.2 거리별 비용 표
+
+표 A: 몸 경계(inscribed)에서 거리별 비용(그 거리에 칸 중심이 있다고 칠 때, 팽창 끝은 칸 거리로 자름).
+
+| 경계에서 (cm) | 중심에서 (m) | A3g (k 3, r 0.15) | A3h2 옛 값 (k 15, r 0.15) | **A3h2 새 값 (k 100, r 0.07)** |
+|---|---|---|---|---|
+| 0.00 | 0.0400 | 253 | 253 | 253 |
+| 0.25 | 0.0425 | 250 | 242 | 196 |
+| 0.50 | 0.0450 | 248 | 233 | 152 |
+| 0.75 | 0.0475 | 246 | 225 | 119 |
+| 1.00 | 0.0500 | 244 | 216 | 92 |
+| 1.25 | 0.0525 | 242 | 208 | 72 |
+| 1.50 | 0.0550 | 240 | 201 | 56 |
+| 1.75 | 0.0575 | 239 | 193 | 43 |
+| 2.00 | 0.0600 | 237 | 186 | 34 |
+| 2.25 | 0.0625 | 235 | 179 | 26 |
+| 2.50 | 0.0650 | 233 | 173 | 20 |
+| 2.75 | 0.0675 | 232 | 166 | 16 |
+| 3.00 | 0.0700 | 230 | 160 | 12 |
+| 3.25 | 0.0725 | 228 | 154 | 9 |
+| 3.50 | 0.0750 | 226 | 149 | 7 |
+| 3.75 | 0.0775 | 225 | 143 | 0 |
+| 4.00 | 0.0800 | 223 | 138 | 0 |
+| 4.25 | 0.0825 | 221 | 133 | 0 |
+| 4.50 | 0.0850 | 220 | 128 | 0 |
+| 4.75 | 0.0875 | 218 | 123 | 0 |
+| 5.00 | 0.0900 | 216 | 119 | 0 |
+
+표 B: 실제 칸 중심이 놓이는 거리(장애물 칸에서 칸 좌표 차 (i, j), 칸 거리 hypot(i, j)).
+
+| 경계에서 (cm) | (i, j) | 칸 거리 | A3g | A3h2 옛 값 | **A3h2 새 값** | 새 값 OccupancyGrid |
 |---|---|---|---|---|---|---|
-| 3 (지금) | 218 · 210 | 84 · 81 | 240 | 220 | 181 | 253 (→ 99) |
-| 5 | 198 · 186 | 77 · 72 | 232 | 201 | 145 | 253 (→ 99) |
-| 10 | 156 · 138 | 60 · 53 | 214 | 161 | 83 | 253 (→ 99) |
-| **15 (A3h2)** | **123 · 102** | 48 · 40 | 198 | 129 | 48 | 253 (→ 99) |
-| 20 | 97 · 75 | 38 · 29 | 182 | 103 | 27 | 253 (→ 99) |
+| 0.51 | 3, 2 | 3.606 | 248 | 233 | 151 | 58 |
+| 1.00 | 4, 0 | 4.000 | 244 | 216 | 92 | 36 |
+| 1.15 | 4, 1 | 4.123 | 243 | 211 | 79 | 31 |
+| 1.30 | 3, 3 | 4.243 | 242 | 207 | 68 | 26 |
+| 1.59 | 4, 2 | 4.472 | 240 | 198 | 51 | 20 |
+| 2.25 | 4, 3 · 5, 0 | 5.000 | 235 | 179 | 26 | 10 |
+| 2.37 | 5, 1 | 5.099 | 234 | 176 | 23 | 9 |
+| 2.73 | 5, 2 | 5.385 | 232 | 167 | 16 | 6 |
+| 3.07 | 4, 4 | 5.657 | 229 | 158 | 11 | 4 |
+| 3.29 | 5, 3 | 5.831 | 228 | 153 | 9 | 4 |
+| 3.50 | 6, 0 | 6.000 | 226 | 149 | 7 | 3 |
+| 3.60 | 6, 1 | 6.083 | 226 | 146 | 0 | 0 |
+| 3.91 | 6, 2 | 6.325 | 224 | 140 | 0 | 0 |
+| 4.00 | 5, 4 | 6.403 | 223 | 138 | 0 | 0 |
+| 4.39 | 6, 3 | 6.708 | 220 | 130 | 0 | 0 |
+| 4.75 | 7, 0 | 7.000 | 218 | 123 | 0 | 0 |
+| 4.84 | 5, 5 | 7.071 | 217 | 121 | 0 | 0 |
 
-- 15를 고른 까닭: 틈 가운데 비용이 지금의 약 절반(218 · 210 → 123 · 102)이고, 몸 반폭 거리(198)는 아직 높게 남는다. 전역 costmap이 이미 15.0이라 계획기와 controller가 같은 모양의 팽창을 본다. 20은 반폭 거리까지 낮아져 벽에 더 붙을 위험이 커 보여 고르지 않았다(판단, 판으로 확인하지 않음).
-- 바뀌지 않는 것: 기울기는 inscribed 밖(1 ~ 252) 칸만 바꾼다. 253(inscribed 안) · 254(장애물) 칸의 자리는 같다.
+표 C: 다른 자리.
 
-### 3.1 local costmap 하나를 같이 쓰는 것들 (코드로 확인)
+| 자리 | A3g | A3h2 옛 값 | **A3h2 새 값** |
+|---|---|---|---|
+| 19 cm 틈 가운데 칸(가까운 장애물 칸에서 7칸 · 8칸, 라이다 점이 든 칸의 중심이 면에서 ±칸/2) | 218 · 210 | 123 · 102 | 0 · 0 |
+| CostCritic 발자국 검사 시작 비용(possible_collision_cost) | 220 | 129 | 0 |
+| 중심에서 0.056 m(몸 옆면)에 장애물 칸 | 240 | 198 | 50 |
+| 팽창이 끝나는 칸 거리 | 12칸 (0.150 m) | 12칸 (0.150 m) | 6칸 (0.075 m) |
 
-| 쓰는 곳 | 쓰는 문턱 | 기울기 15의 영향 | 근거 |
+### 3.3 고른 이유 · 위험 · 바뀌지 않는 것
+
+- 고른 이유: 반지름은 "3 cm 밖은 칠하지 않는다"를 칸 양자화 안에서 가장 가깝게 지키는 값(6칸, 3.5 cm까지)이고, 기울기는 "3 cm 안에서 비용이 경계 값의 95 % 이상 떨어진다"를 지키는 가장 작은 정수다. 출처의 min(clearance, 0.03)처럼 3 cm 밖에서는 장애물과의 거리가 CostCritic 점수를 바꾸지 않는다(0). 19 cm 틈 가운데는 비용 0이 된다.
+- 위험(판단, 판으로 확인하지 않음): (가) 경계 1 ~ 3 cm에서 비용이 A3g의 약 5 ~ 40 %(92 → 12 대 244 → 230)라 MPPI가 장애물에 더 붙는 궤적을 고를 수 있다. 4.3절 6번(몸 최소 거리가 A3g보다 줄지 않음)이 이것을 잡는 조건이고 바꾸지 않았다. (나) 팽창이 방향을 몰라 옆면 기준으로는 1.9 cm 밖부터 0이다(출처는 몸 상자 경계에서 방향마다 3.6 cm). (다) possible_collision_cost가 0이라 비용 1 이상인 모든 예측 점에서 발자국 검사를 한다(A3g는 220 이상만). 계산 시간(`compute_ms`)이 늘 수 있고, 판에서는 적기만 한다(4.3절).
+- 바뀌지 않는 것: 253(중심에서 inscribed 0.040 안) · 254(장애물) 칸의 자리는 같다(반지름 0.070 ≥ inscribed). 그래서 3.4절의 pode_fsm BLOCKED · RPP 충돌 검사 · DelayCompShim · 관제 보고 판단은 그대로다. 전역 costmap(기울기 15)은 바꾸지 않는다.
+- 옛 A3h2(기울기 15, 반지름 0.15, 19시 전 값)는 판을 돌리지 않았고 이 값으로 바뀌었다(8절).
+
+### 3.4 local costmap 하나를 같이 쓰는 것들 (코드로 확인)
+
+| 쓰는 곳 | 쓰는 문턱 | A3h2 새 팽창 값(k 100, r 0.07)의 영향 | 근거 |
 |---|---|---|---|
 | pode_fsm BLOCKED | OccupancyGrid ≥ 99(= 비용 253 이상) | 없음. 팽창 칸은 최대 252 → 98 | `pode/pode_fsm/pode_fsm/costmap.py:8` `INSCRIBED = 99`, `:40` `obstacle_on`, `pode/pode_fsm/pode_fsm/node.py:97` 토픽 `local_costmap/costmap`, `:425`. 변환표는 Nav2 Jazzy `costmap_2d_publisher.cpp`(253 → 99, 254 → 100, 1 ~ 252 → 1 + 97 · (i − 1) / 251) |
 | RPP 충돌 검사(FollowPath · Through · Reverse · Goal) | 발자국 비용 ≥ 254(LETHAL) | 없음 | Nav2 Jazzy `nav2_regulated_pure_pursuit_controller/src/collision_checker.cpp` `inCollision`: `return footprint_cost >= LETHAL_OBSTACLE`(다각형 발자국) |
-| RPP 비용 감속(`use_cost_regulated_linear_velocity_scaling: true`) | 비용으로 거리를 되짚어 거리 < `cost_scaling_dist` 0.05면 속도 × 1.5 · 거리 / 0.05 | 없음. 되짚은 거리는 비용 ≤ 253이면 inscribed(0.040) 이상이라 배율이 늘 1.2 이상(속도를 줄이지 않음). RPP의 `inflation_cost_scaling_factor: 3.0`은 15와 어긋나지만 이 결론은 같다 | `/opt/ros/jazzy/include/nav2_regulated_pure_pursuit_controller/regulation_functions.hpp:61-82`, `pode/pode_nav_config/params/nav2_params.yaml:128-145`(FollowPath, Through · Reverse 같음), `pode/pode_avoidance/params/avoidance.yaml:19-34`(FollowPathGoal) |
+| RPP 비용 감속(`use_cost_regulated_linear_velocity_scaling: true`) | 비용으로 거리를 되짚어 거리 < `cost_scaling_dist` 0.05면 속도 × 1.5 · 거리 / 0.05 | 없음. 되짚은 거리는 비용 ≤ 253이면 inscribed(0.040) 이상이라 배율이 늘 1.2 이상(속도를 줄이지 않음). RPP의 `inflation_cost_scaling_factor: 3.0`은 100과 어긋나지만 이 결론은 같다(비용이 낮을수록 되짚은 거리가 길어짐) | `/opt/ros/jazzy/include/nav2_regulated_pure_pursuit_controller/regulation_functions.hpp:61-82`, `pode/pode_nav_config/params/nav2_params.yaml:128-145`(FollowPath, Through · Reverse 같음), `pode/pode_avoidance/params/avoidance.yaml:19-34`(FollowPathGoal) |
 | DelayCompShim 정착 · 도착 충돌 검사 | 발자국 비용 ≥ 254 | 없음 | `pode/pode_delay_comp/src/delay_comp_shim.cpp:597` · `:621` · `:747` |
 | 관제 장애물 보고 | OccupancyGrid ≥ 100 | 없음 | `pode/pode_fsm/pode_fsm/obstacle_report.py:9` · `:55` |
 | keeper(`pode_plan_keep`) | 전역 costmap ≥ 99 | 없음(전역은 바꾸지 않음) | `pode/pode_plan_keep/pode_plan_keep/node.py:42` · `:68` |
 | 같은 판의 다른 MPPI 블록 | 비용 값 그대로 | **있음**: 같은 costmap을 보므로 A3g 비교값이 바뀐다 | 그래서 A3h2는 자기 파일 · 자기 Gazebo 판으로만 돈다(4.2절, `render`가 섞기를 막음) |
 
-- 판단: A3h2의 기울기는 RPP 충돌 검사 · pode_fsm BLOCKED · 다른 RPP FollowPath 셋의 판단을 바꾸지 않는다. 바꾸는 것은 비용 값을 그대로 쓰는 MPPI CostCritic(같은 판의 모든 MPPI 블록)과 RViz 색이다.
-- 그래도 실물에서 A3h2를 A3h 판에서만 켜는 방법(제안, 만들지 않음): `pode_nav_params.py`에 launch 인자 `local_inflation_k`(기본 빈 값 = 3.0 그대로)를 더해 local costmap `inflation_layer.cost_scaling_factor`만 덮고, `start.sh`의 `MPPI_A3=h2`일 때만 그 인자를 준다. 시뮬은 이미 덮어쓰기 파일(`nav_overrides`)이 그 역할을 한다.
+- 판단: A3h2의 팽창 값은 RPP 충돌 검사 · pode_fsm BLOCKED · 다른 RPP FollowPath 셋의 판단을 바꾸지 않는다. 바꾸는 것은 비용 값을 그대로 쓰는 MPPI CostCritic(같은 판의 모든 MPPI 블록)과 RViz 색이다.
+- 그래도 실물에서 A3h2를 A3h 판에서만 켜는 방법(제안, 만들지 않음): `pode_nav_params.py`에 launch 인자 `local_inflation`(기본 빈 값 = 3.0 · 0.15 그대로)을 더해 local costmap `inflation_layer.cost_scaling_factor` · `inflation_radius`만 덮고, `start.sh`의 `MPPI_A3=h2`일 때만 그 인자를 준다. 시뮬은 이미 덮어쓰기 파일(`nav_overrides`)이 그 역할을 한다.
 
 ## 4. 판과 판정 (돌리기 전 고정)
 
@@ -147,9 +227,14 @@ bash $S/run_a3h.sh judge                 # 판정 표 → results/2026-12-11/mpp
 ## 6. 월요일(12-14) 계획
 
 1. **A3g 재확인을 먼저** 한다(실물 세션 `exp/mppi-a3-real-2026-12-10` README "남은 일" 1번 그대로: `scripts/wrappers/run_a3g.sh`, P-1, ABBA, 2바퀴 이상, 같은 장애물 3개, 판정 기준 그대로). 통과하면 시연 controller를 그 규칙대로 정하고, 미달이면 MPPI는 시연 후보에서 닫는다. A3h는 하지 않는다.
-2. A3g가 통과하고 시간이 남으면 **A3h 한 칸**: 4.4절에서 고른 후보 하나(없으면 하지 않음)를 같은 다리 · 같은 장애물에서 ABBA 한 칸(RPP와 번갈아). 판정은 실물 기준 다섯 + 4.3절 6 · 7(실물은 몸 최소 거리를 못 재므로 6은 사용자 눈의 접촉 0으로 대신). 그 전에 고른 블록을 실물 키트(`mppi_a3.yaml`, `MPPI_A3=h1|h2`)에 넣고 배포해야 하며, 배포는 사용자 말이 있어야 한다. A3h2면 3.1절 제안(`local_inflation_k`)을 먼저 만든다.
+2. A3g가 통과하고 시간이 남으면 **A3h 한 칸**: 4.4절에서 고른 후보 하나(없으면 하지 않음)를 같은 다리 · 같은 장애물에서 ABBA 한 칸(RPP와 번갈아). 판정은 실물 기준 다섯 + 4.3절 6 · 7(실물은 몸 최소 거리를 못 재므로 6은 사용자 눈의 접촉 0으로 대신). 그 전에 고른 블록을 실물 키트(`mppi_a3.yaml`, `MPPI_A3=h1|h2`)에 넣고 배포해야 하며, 배포는 사용자 말이 있어야 한다. A3h2면 3.4절 제안(`local_inflation`)을 먼저 만든다.
 3. 학원 PC bag으로 2.2절 원인 확인(costmap 비용과 cmd_vel 맞추기, `costcritic_along.py` 같은 식)을 한다.
 
 ## 7. 덧붙임
 
 (판을 돌리는 도중 실행 방법이 바뀌면 여기에 적는다.)
+
+## 8. 바꾼 기록
+
+- 2026-12-11 판 전, 사용자 19시 지시: A3h2 local 팽창을 기울기 15.0(반지름 0.15 그대로)에서 반지름 0.07 · 기울기 100.0으로 다시 설계했다(3절 전체를 고쳐 씀, 옛 3.1절은 3.4절). 바꾼 파일: `tools/nav_bench/mppi_tune.py`(`COSTMAP_CANDIDATES` h2), 도구로 다시 만든 `sim/fleet_gz_sim/nav_overrides/mppi_a3h2.yaml`, `results/2026-12-11/mppi_a3h/scripts/gap_cost_table.py`(식 · 표), `check_setup.py`(기대값 `LOCAL_INFLATION`), 시험 `test_a3h_tools.py` · `tools/test/test_mppi_tune.py`. 4.3절 판정(안전 조건 6번 포함)은 바꾸지 않았다. 옛 값으로 돈 판은 없다.
+- 같은 때 실행 환경: `run_a3h.sh build`가 무거운 작업 칸 1(`flock ~/ros2camp/.heavy_run.lock`)만 잡던 것을 공용 도우미 `~/ros2camp/heavy_slot.sh`(칸 둘 가운데 빈 칸)로 바꾸고 `nice -n 10`을 붙였다. `home_env.sh`에 `GALLIUM_DRIVER=${GALLIUM_DRIVER:-d3d12}`를 더했다(Gazebo는 이미 `tools/nav_bench/run_bench.sh` 24행이 WSL에서 같은 기본값을 준다. 칸 환경 기록 `cell_env.log`에 남게 하려고 더함). `run`의 사슬 잠금(`v2_chain.sh`의 `LOCK_A` = 칸 1 고정, `LOCK_B` = `.a3h_gz.lock`)은 바꾸지 않았다: 칸 2만 비어 있어도 칸 1을 기다린다.
