@@ -56,7 +56,7 @@ $K/transport_cleaner/md5_check.sh HEAD pinky@<pode1 주소> pinky@<pode2 주소>
 ```
 
 - 통과: 세 대 모두 빌드 실패 0, `md5_check.sh`가 세 대 모두 "같음".
-- 떨어지면: 그 로봇은 빼고 두 대로 한다(운반 1 + 청소 1, 또는 운반 2). 순서표의 4 · 7단계 로봇 수를 줄인다.
+- 떨어지면: 그 로봇에 `deploy.sh`를 한 번 더 한다(네트워크 · 디스크 확인). 그래도 안 되면 3 · 4 · 6 · 7단계는 하지 않는다. 키트가 로봇 세 대를 요구한다(`robots.sh` 35행 "HOSTS는 로봇 셋이어야 한다"). 1 · 2단계(`nav.md`, 한 대씩)만 한다.
 - A3g를 쓰려면 `pode_delay_comp` 패키지가 로봇에 깔려야 한다(창 3 `feat/demo-nav-1214`의 deploy.sh가 보냄). `nav.md` 0절과 9절 확인 목록을 본다.
 
 ## 2. bag 녹화와 올리기 (모든 단계 공통)
@@ -94,12 +94,12 @@ gh release view real-1214 --repo PJW-1/roscamp-pode-drive | grep -c '^asset'   #
 cd ~/ros2camp/wt/release-1214/tools/real_pode/transport_cleaner
 export PROFILE=$PWD/demo_1214.conf               # DOCK_MODE=wait, DOCK_FRONT=false, CLEAN_CORNER_R=0.12, NAV_CTL=a3g, NAV_PLANNER=(NavFn)
 SUPER=1 source ../pc_env.sh
-./robots.sh start 1214_s3                        # 청소(P-1) → P-2 → P-3, 앞 로봇 IDLE 뒤 다음
-./robots.sh status
-TAG=1214_s3 ./fleet.sh                           # 주문이 들어오면 W · O 도킹, 끝나면 주차
-./robots.sh stop && ./robots.sh status           # 셋 모두 "없음"
+./robots.sh start 1214_s3 && ./robots.sh status  # 청소(P-1) → P-2 → P-3, 앞 로봇 IDLE 뒤 다음. 0이 아니면 아래로 가지 않는다
+TAG=1214_s3 ./fleet.sh                           # 앞 줄이 성공했을 때만. 주문 W · O 도킹 → 주차. 모든 로봇이 주차해 IDLE이 되면 Ctrl+C
+./robots.sh stop && ./robots.sh status           # 셋 모두 "없음"(bag도 여기서 닫힌다)
 ```
 
+- `robots.sh start`가 "시작 실패"로 끝나면 `./robots.sh stop && ./robots.sh status`로 세 대를 내린 뒤, 원인을 고치고 **새 TAG**로 다시 시작한다(같은 TAG는 `fleet.sh`가 거절한다: "이미 있다. TAG를 바꾼다").
 - 지켜볼 것: 도크마다 관제 사건 `DOCKED at WORK` · `DOCKED at OUTBOUND`, 주차마다 `PARKED`. P-1(진열대 옆, 12-12 시뮬에서 몸 틈이 거의 0이었던 자리)은 한 사람이 옆에서 보고 닿을 것 같으면 `./robots.sh stop`.
 - 통과: 도킹 실패 0(`DOCK_FAILED` · 도크 `GOAL_RETRY` · `ROBOT_ISOLATED` 모두 0), 주차한 로봇이 진열대 · 벽에 닿지 않음, 모든 로봇 IDLE로 끝남.
 - 떨어지면: 대역 도킹이 15 cm 밖이라 실패하면 그 로봇의 위치 추정부터 다시 맞춘다(`/<ns>/initialpose`). 주차에서 진열대에 닿을 것 같으면 그 판을 멈추고, P-1에 로봇을 손으로 놓은 채 4단계로 간다.
@@ -109,22 +109,25 @@ TAG=1214_s3 ./fleet.sh                           # 주문이 들어오면 W · O
 3단계와 같고, 팔만 실물이다. 팔 쪽(JetCobot 세 대)은 팀이 띄운다. 관제는 가짜 팔을 띄우지 않는다.
 
 ```bash
-FAKE_ARMS=none TAG=1214_s4 ./fleet.sh            # 프로필은 그대로, 이 줄만 다르다
+./robots.sh start 1214_s4 && ./robots.sh status  # 3단계 끝에 내렸으므로 다시 켠다(새 TAG). 0이 아니면 아래로 가지 않는다
+FAKE_ARMS=none TAG=1214_s4 ./fleet.sh            # 프로필은 그대로, 팔만 실물. 모든 로봇이 주차해 IDLE이 되면 Ctrl+C
+./robots.sh stop && ./robots.sh status           # 셋 모두 "없음"
 ```
 
 - 통과: 출고 주문이 모두 `ORDER_SHIPPED`(빠짐 없음), 도킹 실패 0, 모든 로봇 IDLE.
-- 떨어지면: 팔 하나가 안 되면 그 팔만 가짜로(`FAKE_ARMS="arm_ship"` 등, arm_left · arm_right는 같이) 다시 한 판. 그래도 안 되면 가짜 팔로 7단계를 한다.
+- 떨어지면: 팔 하나가 안 되면 그 팔만 가짜로(`FAKE_ARMS="arm_ship"` 등, arm_left · arm_right는 같이) 위 세 줄을 새 TAG(`1214_s4b`)로 다시 한 판. 그래도 안 되면 가짜 팔로 7단계를 한다.
 
 ## 5. 7단계: 시연 한 판(운반 + 청소 동시, 영상)
 
 ```bash
-./robots.sh start 1214_demo && ./robots.sh status
-FAKE_ARMS=none TAG=1214_demo ./fleet.sh          # 4단계가 실물 팔로 통과했을 때만 FAKE_ARMS=none
+./robots.sh start 1214_demo && ./robots.sh status  # 0이 아니면 아래로 가지 않는다(3단계의 "시작 실패" 처리)
+FAKE_ARMS=none TAG=1214_demo ./fleet.sh          # 4단계가 실물 팔로 통과했을 때만 FAKE_ARMS=none. 마지막 주차 뒤 Ctrl+C
+./robots.sh stop && ./robots.sh status           # bag을 닫는다. 이 뒤에 2절 방법으로 가져와 올린다
 ```
 
 - 영상: 경기장 전체가 보이는 자리에서 처음 주문부터 마지막 주차까지 끊지 않고 찍는다.
 - 통과: 4단계 통과 기준 + 청소 한 바퀴 끝(`CLEAN_LAP_DONE`) + 청소 로봇이 집 P-1에 섬, 로봇끼리 닿음 0.
-- 떨어지면: 청소가 막히면 원호를 끄고(`CLEAN_CORNER_R=0`) 다시 한 판. 주행이 막히면 `NAV_CTL=rpp`(RPP)로 다시 한 판.
+- 떨어지면: `./robots.sh stop` 뒤 **로봇부터 새 TAG로 다시 켜고** 관제도 새 TAG로 띄운다. 청소가 막히면 원호를 끈다: `./robots.sh start 1214_demo2`, 그다음 `CLEAN_CORNER_R=0 FAKE_ARMS=none TAG=1214_demo2 ./fleet.sh`(관제 파라미터라 `fleet.sh` 앞에 붙인다). 주행이 막히면 RPP로: `NAV_CTL=rpp ./robots.sh start 1214_demo2`(로봇 시작 때 적용되므로 `fleet.sh`만 다시 띄워서는 바뀌지 않는다), 그다음 `FAKE_ARMS=none TAG=1214_demo2 ./fleet.sh`.
 
 ## 6. 정할 것 · 확인 필요 (12-12 기준)
 
