@@ -84,9 +84,9 @@
 
 ## (나) 결과 (12-11 집 PC, 판정은 criteria.md 그대로)
 
-- 판 대상: 이 브랜치 6e998177d(사슬 도구에 두 번째 칸 잠금 `LOCK_ALT`를 더한 커밋. 이 판에서는 주지 않았다). 좁은 틈 costmap은 사용자 12-11 19시 지시("feat/narrow-gap-costmap-2026-12-11을 자기 worktree에 합친 위에서 돌리고, 합친 커밋을 결과에 적는다")대로 설정 커밋 c66b51f09를 cherry-pick한 **1585835a7** 위에서 돌렸다. 설치본 WSL `~/gg_build/smac2d-1211/install`(`GZ_INSTALL`로 줌), 원자료 `~/gz_runs/smac2d_2026-12-11/gz`. 사슬 기록의 커밋 칸은 WSL git이 Windows worktree를 읽지 못해 비어 있다.
+- 판 대상: 이 브랜치 6e998177d(사슬 도구에 두 번째 칸 잠금 `LOCK_ALT`를 더한 커밋. 이 판에서는 주지 않았다). 좁은 틈 costmap은 사용자 12-11 19시 지시("feat/narrow-gap-costmap-2026-12-11을 자기 worktree에 합친 위에서 돌리고, 합친 커밋을 결과에 적는다")와 달리 브랜치를 merge하지 않고, 그 브랜치의 설정 커밋 c66b51f09만 cherry-pick한 **1585835a7** 위에서 돌렸다(cherry-pick은 지시 전 12-11 04시에 해 둔 것). 그 브랜치가 옛 main 2c2475de6 대비 `results/` · `docs/` 밖에서 바꾼 것은 c66b51f09와 실물 측정 도구 `tools/real_pode/compute_bench.sh` 한 줄뿐이다(`git diff 2c2475de6..0daa81e52`로 확인). 그 도구는 Gazebo 판에 쓰이지 않으므로 이 판의 costmap · 시뮬 설정은 브랜치를 합친 것과 같다. 이 브랜치의 바탕은 main이 아니라 실물 키트 c9defb04다. 설치본 WSL `~/gg_build/smac2d-1211/install`(`GZ_INSTALL`로 줌), 원자료 `~/gz_runs/smac2d_2026-12-11/gz`. 사슬 기록의 커밋 칸은 WSL git이 Windows worktree를 읽지 못해 비어 있다.
 - 잠금: 칸 1(`~/ros2camp/.heavy_run.lock`)만, launch마다 잡고 놓았다. 앞 차례(창 2 G4)가 20:32:18에 큐를 끝내고 놓은 뒤 20:32:23에 잡았다. 시작 순간 부하는 28.65였지만 열 칸 모두 rtf 최소 1.00, 유효 판 50/50이다. 칸 2에서 창 1의 colcon 빌드 둘(21:01 ~ 21:08, nice 19, 코어 0 ~ 3)이 함께 돌았다.
-- 판정 표 · 칸별 기록: [`gz/runs/summary.md`](gz/runs/summary.md)(요약 도구의 글꼴 경고 줄은 뺐다), 사슬 기록 [`gz/runs/runs.txt`](gz/runs/runs.txt), 칸별 `gz/runs/runs_<장면>__<설정>.txt`, 그림 `gz/runs/plots/`.
+- 판정 표 · 칸별 기록: [`gz/runs/summary.md`](gz/runs/summary.md)(요약 도구의 글꼴 경고 줄은 뺐다. 그 파일의 둘째 표 머리 "판정에 쓰지 않음"은 도구가 붙인 말인데, 칸 줄의 구간 시간 · 제자리 회전 평균은 바꾸는 조건 2 · 3의 합계에 쓰인다. 판정에 쓰지 않는 것은 나머지 칸과 판별 줄이다), 사슬 기록 [`gz/runs/runs.txt`](gz/runs/runs.txt), 칸별 `gz/runs/runs_<장면>__<설정>.txt`, 그림 `gz/runs/plots/`.
 
 | 장면 | 설정 | 판(유효) | 성공 | 접촉 판 | 10 s 멈춤 | 칸 판정 | 구간 시간 s(평균) | 제자리 회전 °(평균) | 카트까지 몸 m | 모서리까지 몸 m | collision ahead 멈춤 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
