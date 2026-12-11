@@ -133,7 +133,7 @@ TB_COMMIT=$C bash $S/run_tb.sh run   # 사슬(TB_SLOT 칸, 기본 1). 남의 Gaz
 bash $S/run_tb.sh judge              # 판정 → results/2026-12-12/turn_band/judge/summary.md
 ```
 
-- 도메인 `TB_DOMAIN`(기본 151), 원자료 `~/gz_runs/turn_band_2026-12-12/`(git 밖).
+- 도메인 `TB_DOMAIN`(기본 92. 12-12 04:53 첫 판에서 151이 `isolation.py` 범위 43~101 밖이라 launch가 거절해 고침), 원자료 `~/gz_runs/turn_band_2026-12-12/`(git 밖).
 - 예상 시간: A3h 판이 80구간을 60.6분에 돌았다(구간당 약 45 s, 돌아가기 · 칸 준비 포함). 이 칸은 10구간이라 약 8분 + Gazebo 띄우기 · 확인 약 3분 = **약 11분**(실시간 비가 떨어져 보충 칸이 생기면 더).
 
 ## 7. 바꾼 기록

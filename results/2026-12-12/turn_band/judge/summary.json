@@ -1,0 +1,59 @@
+{
+ "grade": "판정 못 함",
+ "items": {
+  "유효 판": [
+   null,
+   "A3g 0 · TB 0판(각 5판이어야 함)"
+  ],
+  "TB 성공 5/5(조임)": [
+   null,
+   "0/0"
+  ],
+  "가던 중 제자리 회전 < A3g": [
+   null,
+   "모름(A3g None, TB None)"
+  ],
+  "0.5 s 넘는 멈춤 < A3g": [
+   null,
+   "A3g 멈춤 0(TB 0), 받아들일지는 사용자 결정"
+  ],
+  "닿음 0": [
+   true,
+   "TB 0"
+  ],
+  "몸 최소 거리 ≥ A3g − 0.005": [
+   null,
+   "모름"
+  ],
+  "구간 시간 ≤ A3g": [
+   null,
+   "모름"
+  ]
+ },
+ "A3g": {
+  "n": 0,
+  "ok": 0,
+  "turns": null,
+  "stops": 0,
+  "collisions": 0,
+  "gap_min": null,
+  "time_mean": null
+ },
+ "TB": {
+  "n": 0,
+  "ok": 0,
+  "turns": null,
+  "stops": 0,
+  "collisions": 0,
+  "gap_min": null,
+  "time_mean": null
+ },
+ "merge": {
+  "dropped": "[]",
+  "added": "{}",
+  "short": "{}",
+  "legs_without_rtf": "0",
+  "unknown_rtf": "[]"
+ },
+ "legs": []
+}

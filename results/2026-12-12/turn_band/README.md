@@ -15,3 +15,11 @@
 
 - 덮어쓰기: `sim/fleet_gz_sim/nav_overrides/mppi_turnband.yaml`(A3g + `FollowPathMPPI_G_settle_A3_e_f_g_tb`).
 - 예상 시간: 10구간, 약 11분(설계 6절).
+
+## 첫 판 시도 실패와 도구 고침 (12-12 04:52 ~ 04:53)
+
+- 04:52:53 칸 1을 잡고 `TB_COMMIT=b4d8d0d0f bash run_tb.sh run`(도메인 기본 151)으로 시작했다. 두 시도 모두 Gazebo launch가 바로 거절했다:
+  `[ERROR] [launch]: Caught exception in launch ...: Gazebo 시뮬을 띄우지 않는다: ROS_DOMAIN_ID='151': 43~101 사이로 정해야 한다`
+  (원자료 `~/gz_runs/turn_band_2026-12-12_try1_domain151/aborted_TB_drop_045317/tb_drop/launch_1.out` 등). 사슬은 "did not finish twice: stop"으로 멈췄고, 판정은 유효 판 0이라 "판정 못 함"이었다.
+- 원인(확정): 실행기 기본 도메인 151이 `sim/fleet_gz_sim/fleet_gz_sim/isolation.py:29`의 격리 검사 범위(43~101) 밖이다. 판 전 `run_tb.sh check`는 dry 계획만 읽고 launch를 띄우지 않아 이것을 잡지 못했다.
+- 고침: `run_tb.sh` 기본 `TB_DOMAIN`을 92로 바꿨다. 판정 기준 · 장면 · 제품 코드는 그대로다. 12-11 22:00 세 창 공통 규칙(같은 실패 두 번이면 멈추되, 도구 결함으로 확정되고 고침이 기준 · 제품 코드를 건드리지 않으면 고친 뒤 한 번 다시 돈다)에 따라 한 번만 다시 돈다.

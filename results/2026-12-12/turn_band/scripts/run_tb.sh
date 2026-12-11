@@ -6,7 +6,7 @@
 #   bash run_tb.sh judge   # 판정 표(tb_judge.py) → results/2026-12-12/turn_band/judge/
 # TB_COMMIT은 Windows git으로 구해 넘긴다(WSL git은 이 worktree를 못 읽는다):
 #   TB_COMMIT=$(git -C C:/Users/pjw/ros2camp/wt/turnband-1212 rev-parse --short HEAD)   # Git Bash에서
-# 환경 변수(괄호는 기본): TB_BUILD(~/gg_build/turnband) TB_ROOT(~/gz_runs/turn_band_2026-12-12) TB_DOMAIN(151)
+# 환경 변수(괄호는 기본): TB_BUILD(~/gg_build/turnband) TB_ROOT(~/gz_runs/turn_band_2026-12-12) TB_DOMAIN(92, 시뮬 격리 검사 범위 43~101 안)
 #   TB_SLOT(1): Gazebo 칸. 1 = ~/ros2camp/.heavy_run.lock, 2 = .heavy_run.lock2. 빌드는 늘 칸 2
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -14,7 +14,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 A3H=$REPO/results/2026-12-11/mppi_a3h/scripts
 TB_BUILD=${TB_BUILD:-$HOME/gg_build/turnband}
 TB_ROOT=${TB_ROOT:-$HOME/gz_runs/turn_band_2026-12-12}
-TB_DOMAIN=${TB_DOMAIN:-151}
+TB_DOMAIN=${TB_DOMAIN:-92}
 TB_COMMIT=${TB_COMMIT:-unknown}
 TB_SLOT=${TB_SLOT:-1}
 case $TB_SLOT in 1) LOCK_A=$HOME/ros2camp/.heavy_run.lock ;; 2) LOCK_A=$HOME/ros2camp/.heavy_run.lock2 ;; *) echo "TB_SLOT must be 1 or 2"; exit 2 ;; esac
