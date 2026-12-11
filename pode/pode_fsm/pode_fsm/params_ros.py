@@ -23,7 +23,10 @@ _FLOAT_PARAMS = (
     "rotate_guard_margin_m", "rotate_guard_extra_rad", "rotate_guard_min_rad",
     "rotate_guard_nav_min_rad", "rotate_guard_goal_yaw_rad", "rotate_guard_lookahead_min_m",
     "rotate_guard_lookahead_max_m", "rotate_guard_look_m", "rotate_guard_step_m",
-    "rotate_guard_shift_max_m", "rotate_guard_aim_rad")
+    "rotate_guard_shift_max_m", "rotate_guard_aim_rad",
+    "rotate_guard_swept_clear_m", "rotate_guard_swept_step_rad", "rotate_guard_swept_jitter_rad",
+    "rotate_guard_body_length_m", "rotate_guard_body_width_m", "rotate_guard_body_x_m",
+    "rotate_guard_memory_xy_m", "rotate_guard_memory_yaw_rad")
 _INT_PARAMS = ("recovery_attempts", "follow_resend_max", "rotate_guard_max_fixes")
 _ORDER_PARAMS = ("join_m", "pass_m")
 
@@ -47,6 +50,8 @@ def declare_fsm_params(node) -> tuple[FsmParams, OrderParams]:
     declare("ahead_footprint", d.ahead_footprint)
     declare("ahead_all_legs", d.ahead_all_legs)
     declare("rotate_guard", d.rotate_guard)
+    declare("rotate_guard_swept", d.rotate_guard_swept)
+    declare("rotate_guard_fix_memory", d.rotate_guard_fix_memory)
     declare("guard_skip_ids", d.guard_skip_ids)
     declare("footprint_xy", [float(v) for xy in d.footprint for v in xy])  # x0, y0, x1, y1, ...
     get = node.get_parameter
@@ -64,6 +69,8 @@ def declare_fsm_params(node) -> tuple[FsmParams, OrderParams]:
                   ahead_footprint=bool(get("ahead_footprint").value),
                   ahead_all_legs=bool(get("ahead_all_legs").value),
                   rotate_guard=bool(get("rotate_guard").value),
+                  rotate_guard_swept=bool(get("rotate_guard_swept").value),
+                  rotate_guard_fix_memory=bool(get("rotate_guard_fix_memory").value),
                   guard_skip_ids=str(get("guard_skip_ids").value),
                   footprint=tuple(zip(xy[::2], xy[1::2], strict=True))),
         OrderParams(**{name: float(get(f"order_{name}").value) for name in _ORDER_PARAMS}),

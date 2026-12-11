@@ -136,6 +136,78 @@ def body_hit(grid: Grid, reach: Reach, x: float, y: float, yaw: float, margin: f
     return _hit(grid, reach, x, y, yaw, yaw, margin, threshold, centre, side)
 
 
+# ---- 직사각형 몸 쓸기 검사(12-11 19시 사용자 결정, 기존 검사 위에 더함) ----
+# 아이디어 출처: 팀원 회피 코드 sensor_fusion_space_avoid v5.6.3 path_metrics(직사각형 몸과 점의 부호 있는 거리를
+# 2° 간격으로 쓸며 잼) · rotation_clear · checked_candidate(각을 흔들어 다시 잼). 코드는 가져오지 않았다.
+def rect_yaws(lo: float, hi: float, step: float) -> list[float]:
+    """[lo, hi]를 step 이하 간격으로 나눈 자세 각(양 끝 포함)."""
+    if hi - lo <= 1e-12:
+        return [lo]
+    n = max(1, math.ceil((hi - lo) / step - 1e-9))
+    return [lo + (hi - lo) * k / n for k in range(n + 1)]
+
+
+def _box_sd(px: float, py: float, x0: float, x1: float, hy: float) -> float:
+    """점과 직사각형 [x0, x1] x [-hy, hy] 사이 부호 있는 거리(안이면 음수)."""
+    dx = max(x0 - px, px - x1)
+    dy = abs(py) - hy
+    return math.hypot(max(dx, 0.0), max(dy, 0.0)) + min(max(dx, dy), 0.0)
+
+
+def rect_hit(grid: Grid, x: float, y: float, yaws: Sequence[float], body: Sequence[float], clear: float,
+             threshold: int = LETHAL) -> tuple[float, float] | None:
+    """(x, y)에서 yaws(x, y와 같은 프레임, 격자 원점 각은 여기서 뺀다) 자세마다 직사각형 몸 body = (x0, x1, 반폭, _)(회전 중심 기준)과
+    비용 threshold 이상 칸(꽉 찬 정사각형으로 봄) 사이 부호 있는 거리가 clear 미만인 칸 가운데 회전 중심에
+    가장 가까운 칸의 중심. 없으면 None. 칸과 몸 사이 거리는 두 볼록 사각형의 꼭짓점-도형 거리 최솟값이다
+    (칸 한 변이 몸 짧은 변보다 작아 꼭짓점 없이 겹치는 십자 모양은 생기지 않는다)."""
+    x0, x1, hy = float(body[0]), float(body[1]), float(body[2])
+    r = grid.resolution
+    half = 0.5 * r
+    gx, gy = grid.local(x, y)
+    rmax = math.hypot(max(abs(x0), abs(x1)), hy)  # 몸 꼭짓점 가장 먼 반경
+    limit = rmax + clear + r
+    i0 = max(0, math.floor((gx - limit) / r))
+    i1 = min(grid.width - 1, math.floor((gx + limit) / r))
+    j0 = max(0, math.floor((gy - limit) / r))
+    j1 = min(grid.height - 1, math.floor((gy + limit) / r))
+    cells = []
+    data, width = grid.data, grid.width
+    for j in range(j0, j1 + 1):
+        for i in range(i0, i1 + 1):
+            if data[j * width + i] < threshold:
+                continue
+            cx, cy = (i + 0.5) * r - gx, (j + 0.5) * r - gy
+            # 칸 안 가장 가까운 점이 몸 가장 먼 반경 + 여유 밖이면 어느 각에서도 닿지 않는다
+            if math.hypot(max(abs(cx) - half, 0.0), max(abs(cy) - half, 0.0)) - rmax >= clear:
+                continue
+            cells.append((cx * cx + cy * cy, cx, cy))
+    rots = [(math.cos(a - grid.origin_yaw), math.sin(a - grid.origin_yaw)) for a in yaws]
+    corners = ((x0, -hy), (x0, hy), (x1, hy), (x1, -hy))
+    for _, cx, cy in sorted(cells):  # 가까운 칸부터: 처음 걸린 칸이 가장 가까운 칸
+        for c, s in rots:
+            # 칸 꼭짓점 → 몸(몸 프레임), 몸 꼭짓점 → 칸(격자 프레임, 칸 중심 기준)
+            d = min(_box_sd(c * (cx + ex) + s * (cy + ey), -s * (cx + ex) + c * (cy + ey), x0, x1, hy)
+                    for ex in (-half, half) for ey in (-half, half))
+            if d >= clear:
+                d = min(_box_sd(c * bx - s * by - cx, s * bx + c * by - cy, -half, half, half)
+                        for bx, by in corners)
+            if d < clear:
+                return grid.world(cx + gx, cy + gy)
+    return None
+
+
+def rect_turn_hit(grid: Grid, x: float, y: float, yaw_from: float, yaw_to: float, body: Sequence[float],
+                  clear: float, jitter: float, threshold: int = LETHAL):
+    """yaw_from → yaw_to(짧은 쪽) 회전을 도는 방향 기준 -jitter부터 목표 +jitter까지, body[3] 이하 간격으로 본다."""
+    lo, hi = turn_span(yaw_from, yaw_to, jitter)
+    return rect_hit(grid, x, y, rect_yaws(lo, hi, float(body[3])), body, clear, threshold)
+
+
+def rect_disc_hit(grid: Grid, x: float, y: float, body: Sequence[float], clear: float, threshold: int = LETHAL):
+    """한 바퀴(도는 쪽을 모를 때: 출발 자리 R4 검사)."""
+    return rect_hit(grid, x, y, rect_yaws(0.0, math.tau, float(body[3])), body, clear, threshold)
+
+
 # ---- 옮길 자리 찾기: 지나온 쪽(뒤) 먼저, 안 되면 앞 ----
 @dataclass(frozen=True)
 class Spot:
@@ -178,9 +250,15 @@ def find_spot(free_turn, free_body, x: float, y: float, u: float, step: float, m
     return None
 
 
-# ---- costmap 질의 한 곳: op "turn"(a → b 회전), "disc"(한 바퀴), "body"(정지 몸) ----
+# ---- costmap 질의 한 곳: op "turn"(a → b 회전), "disc"(한 바퀴), "body"(정지 몸),
+# "rect_turn" · "rect_disc"(직사각형 몸 쓸기: margin은 여유, extra는 흔드는 각, body는 (x0, x1, 반폭, 간격)) ----
 def query(grid: Grid, reach: Reach, op: str, x: float, y: float, a: float = 0.0, b: float = 0.0,
-          margin: float = 0.0, extra: float = 0.0, centre: bool = False, side: float = 0.0):
+          margin: float = 0.0, extra: float = 0.0, centre: bool = False, side: float = 0.0,
+          body: Sequence[float] | None = None):
+    if op == "rect_turn":
+        return rect_turn_hit(grid, x, y, a, b, body, margin, extra)
+    if op == "rect_disc":
+        return rect_disc_hit(grid, x, y, body, margin)
     if op == "turn":
         return sweep_hit(grid, reach, x, y, a, b, margin, extra)
     if op == "disc":

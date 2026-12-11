@@ -23,6 +23,11 @@ _PLAN_END_M = 0.10  # 받은 계획의 끝이 goal에서 이만큼 안이어야 
 _WAY_STEP_M = 0.01  # 옮기는 길 감시 표본 간격(곧은 길 자리 찾기와 같음)
 _BEND_TOL_M = 0.01  # 옮기는 길을 곧은 조각으로 끊을 때, 조각에서 이 안의 계획 점은 꺾는 점으로 치지 않는다
 _PIECE_MIN_M = 0.01  # 지금 자리에서 이보다 가까운 조각 끝은 건너뛴다
+_LOOP_SEEN = 2  # 옮기기 기억: 지금 자세와 맞는 앞선 계획 자세가 이만큼 있으면 맴돎(팀원 코드 [LOOP DETECTED]와 같음)
+
+
+class SweptHit(tuple):
+    """기존 회전 검사는 통과했는데 직사각형 몸 쓸기 검사(rotate_guard_swept)가 막은 칸(지도 프레임 점)."""
 
 
 # ---- 진행 중 옮기기 기록 ----
@@ -45,6 +50,7 @@ class TurnFix:
     aims: int = 0  # 지금 조각 앞에서 보낸 AIM 수(돌아도 안 맞으면 끝없이 돌지 않게)
     s_after: float | None = None  # 고정 경로 꺾임: 이어 갈 때 진행 위치 하한(경로 s)
     held: bool = False
+    attempt: list | None = None  # 옮기기 기억: 지금 옮기기 [시작 자세, 옮겨 갈 자세, 실패](g.fix_tries의 한 항목)
 
 
 def _yaw_text(v: float | None) -> str:
@@ -92,6 +98,7 @@ def _bends(pts: Sequence[Point], tol: float = _BEND_TOL_M) -> list[Point]:
 
 class RotateGuard:
     _guard_blind = None  # costmap · tf를 몰라 보지 못한 질의를 한 goal(기록 전)
+    _swept_skip = False  # 참이면 쓸기 검사를 빼고 본다(자리 없음이 쓸기 검사 때문인지 가릴 때만)
 
     # ---- 켜짐과 빼는 목록 ----
     def _skip_ids(self) -> set[str]:
@@ -114,9 +121,81 @@ class RotateGuard:
             v = q("body", x, y, a, 0.0, self.p.rotate_guard_margin_m + 0.005, 0.0, True, side)
         else:
             v = q(op, x, y, a, b, self.p.rotate_guard_margin_m, self.p.rotate_guard_extra_rad)
+            if v is None and self.p.rotate_guard_swept and not self._swept_skip:
+                v = self._swept(q, op, x, y, a, b)
         if v is False and self._guard_blind is None:
             self._guard_blind = self._active
         return v
+
+    def _swept(self, q, op: str, x: float, y: float, a: float, b: float):
+        """기존 검사(turn · disc)를 통과한 회전에 더하는 직사각형 몸 쓸기 검사. 걸리면 SweptHit."""
+        p = self.p
+        half = 0.5 * p.rotate_guard_body_length_m
+        body = (p.rotate_guard_body_x_m - half, p.rotate_guard_body_x_m + half,
+                0.5 * p.rotate_guard_body_width_m, p.rotate_guard_swept_step_rad)
+        if op == "turn":
+            w = q("rect_turn", x, y, a, b, p.rotate_guard_swept_clear_m, p.rotate_guard_swept_jitter_rad,
+                  body=body)
+        else:
+            w = q("rect_disc", x, y, 0.0, 0.0, p.rotate_guard_swept_clear_m, 0.0, body=body)
+        return SweptHit((float(w[0]), float(w[1]))) if self._hit(w) else w
+
+    # ---- 옮기기 기억(rotate_guard_fix_memory) · 기록만 하는 셈 ----
+    def _counts_on(self) -> bool:
+        return self.p.rotate_guard_swept or self.p.rotate_guard_fix_memory
+
+    def _count_fix(self, g, site: str) -> list:
+        g.fixes += 1
+        return [self._glog(g, "fix_n", site, f"n={g.fixes}")] if self._counts_on() else []
+
+    @staticmethod
+    def _same_pose(p, a: Sequence[float], b: Sequence[float]) -> bool:
+        """자리 ±rotate_guard_memory_xy_m, 방향 ±rotate_guard_memory_yaw_rad 안이면 같은 자세."""
+        return (math.dist(a[:2], b[:2]) <= p.rotate_guard_memory_xy_m
+                and abs(math.remainder(float(a[2]) - float(b[2]), math.tau)) <= p.rotate_guard_memory_yaw_rad)
+
+    def _remember_start(self, g, now: float, pose) -> list | None:
+        """멈춘 자세에서 옮기기를 계획하기 전. 이 자세에서 떠났던 옮기기는 되돌아왔으니 실패로 친다.
+        새 옮기기(HOLD에서 다시 보기가 아님)이고 이 자세와 맞는 앞선 계획 자세가 _LOOP_SEEN개 이상이면 맴돎."""
+        here = tuple(float(v) for v in pose[:3])
+        for t in g.fix_tries:
+            if self._same_pose(self.p, t[0], here):
+                t[2] = True
+        if g.fix.held:
+            return None
+        if sum(self._same_pose(self.p, s, here) for s in g.fix_seen) >= _LOOP_SEEN:
+            return self._hold_fix(g, now, pose, "loop")
+        g.fix_seen.append(here)
+        return None
+
+    def _remember_try(self, g, pose, target: tuple[float, float, float]) -> None:
+        if self.p.rotate_guard_fix_memory:
+            g.fix.attempt = [tuple(float(v) for v in pose[:3]), target, False]
+            g.fix_tries.append(g.fix.attempt)
+
+    def _find_spot(self, g, free_turn, free_body, x: float, y: float, u: float, limit: float,
+                   **kw) -> tuple[Spot | None, list, bool]:
+        """find_spot에 옮기기 기억(실패한 옮겨 갈 자세는 건너뜀)을 씌운다. (자리, 기록, 쓸기 검사 때문에 자리 없음)."""
+        skipped: list = []
+
+        def turn_ok(qx: float, qy: float) -> bool:
+            if any(t[2] and self._same_pose(self.p, t[1], (qx, qy, u)) for t in g.fix_tries):
+                if not skipped and free_turn(qx, qy):
+                    skipped.append((qx, qy))
+                return False
+            return free_turn(qx, qy)
+
+        step = self.p.rotate_guard_step_m
+        spot = find_spot(turn_ok, free_body, x, y, u, step, limit, **kw)
+        notes = [self._glog(g, "memory_skip", g.fix.site, f"at={_xy(skipped[0])}")] if skipped else []
+        swept = False
+        if spot is None and self.p.rotate_guard_swept:
+            self._swept_skip = True
+            try:
+                swept = find_spot(turn_ok, free_body, x, y, u, step, limit, **kw) is not None
+            finally:
+                self._swept_skip = False
+        return spot, notes, swept
 
     @staticmethod
     def _hit(v) -> bool:
@@ -216,7 +295,7 @@ class RotateGuard:
         fx = TurnFix(st.kind, label, STOP, now, hit=hit)
         g.fix = fx
         # 옮기기는 종류(서서 다시 보니 빔 · 이미 지난 자리 · 옮겨 돎)와 상관없이 다리마다 rotate_guard_max_fixes번까지
-        g.fixes += 1
+        counted = self._count_fix(g, label)
         r = self._recovery
         if r is not None and r.backup_seq is None:
             # 기다림 · 다시 주행 단계의 복구는 접는다: 옮기는 동안 그 시간이 흘러 옮긴 뒤 보낸 길을 끊지 않게.
@@ -226,15 +305,17 @@ class RotateGuard:
         to = _yaw_text(st.yaw_to if st.kind != "nav_start" else None)
         cmds: list = [self._glog(g, "blocked", label, f"at={_xy((st.x, st.y))} from={st.yaw_from:.2f} "
                                                       f"to={to} hit={_xy(hit)}")]
+        if isinstance(hit, SweptHit):
+            cmds.append(self._glog(g, "swept", label, f"at={_xy((st.x, st.y))} hit={_xy(hit)} was=blocked"))
+        cmds += counted
         if g.fixes > self.p.rotate_guard_max_fixes:
             return cmds + self._hold_fix(g, now, pose, "max_fixes")
         return cmds + self._stop_motion(g)
 
-    def _over_fixes(self, g) -> bool:
-        """옮길 자리를 찾기 전: 서 있다가(HOLD) 다시 옮기는 것도 새 옮기기로 센다. 상한을 넘었나."""
-        if g.fix.held:
-            g.fixes += 1
-        return g.fixes > self.p.rotate_guard_max_fixes
+    def _over_fixes(self, g) -> tuple[list, bool]:
+        """옮길 자리를 찾기 전: 서 있다가(HOLD) 다시 옮기는 것도 새 옮기기로 센다. (기록, 상한을 넘었나)."""
+        notes = self._count_fix(g, g.fix.site) if g.fix.held else []
+        return notes, g.fixes > self.p.rotate_guard_max_fixes
 
     def _r7_fix(self, g, now: float, pose, b: float, hit) -> list:
         st = Site("start", 0.0, float(pose[0]), float(pose[1]), float(pose[2]), b, float(pose[2]))
@@ -277,7 +358,7 @@ class RotateGuard:
             hit = self._fix_way_hit(fx, pose)
             if self._hit(hit):
                 fx.hit = hit
-                return self._hold_fix(g, now, pose, f"{fx.phase}_blocked")
+                return self._hold_fix(g, now, pose, f"{fx.phase}_blocked", hit)
             return []
         if (fx.phase == HOLD and pose is not None and self._still(speed)
                 and now - fx.phase_since >= self.p.block_clear_s):
@@ -359,6 +440,10 @@ class RotateGuard:
     # ---- 멈춘 실제 자세에서 옮길 자리 정하기 ----
     def _plan_fix(self, g, now: float, pose) -> list:
         fx = g.fix
+        if self.p.rotate_guard_fix_memory:
+            loop = self._remember_start(g, now, pose)
+            if loop is not None:
+                return loop
         if fx.kind in ("start", "nav_start"):
             return self._plan_here(g, now, pose)
         return self._plan_ahead(g, now, pose)
@@ -398,17 +483,20 @@ class RotateGuard:
 
         if turns == [] or free_turn(x, y):
             return self._resume_fix(g, now, pose)
-        if self._over_fixes(g):
-            return self._hold_fix(g, now, pose, "max_fixes")
+        notes, over = self._over_fixes(g)
+        if over:
+            return notes + self._hold_fix(g, now, pose, "max_fixes")
 
         def free_body(qx: float, qy: float, side: float) -> bool:
             return not self._hit(self._sweep("body", qx, qy, yaw, side=side))
 
-        spot = find_spot(free_turn, free_body, x, y, yaw, self.p.rotate_guard_step_m,
-                         self.p.rotate_guard_shift_max_m)
+        spot, skip, swept = self._find_spot(g, free_turn, free_body, x, y, yaw,
+                                            self.p.rotate_guard_shift_max_m)
+        notes += skip
         if spot is None:
-            return self._hold_fix(g, now, pose, "no_spot")
-        return self._go_straight(g, now, pose, spot, free_body)
+            return notes + self._hold_fix(g, now, pose, "no_spot", swept=swept)
+        self._remember_try(g, pose, (spot.x, spot.y, yaw))
+        return notes + self._go_straight(g, now, pose, spot, free_body)
 
     def _go_straight(self, g, now: float, pose, spot: Spot, free_body) -> list:
         x, y, yaw = (float(v) for v in pose[:3])
@@ -461,8 +549,9 @@ class RotateGuard:
         if blocked is None:
             return self._resume_fix(g, now, pose)
         st, fx.hit = blocked
-        if self._over_fixes(g):
-            return self._hold_fix(g, now, pose, "max_fixes")
+        notes, over = self._over_fixes(g)
+        if over:
+            return notes + self._hold_fix(g, now, pose, "max_fixes")
         limit = self.p.rotate_guard_shift_max_m
         if st.kind == "end":  # 돈 뒤에도 도착 허용 안에 들어야 한다(0.05는 앞 경로 목표 확인 xy 허용)
             limit = min(limit, max(0.0, self.p.arrival_tolerance_m - 0.05))
@@ -473,10 +562,12 @@ class RotateGuard:
         def free_body(qx: float, qy: float, side: float) -> bool:
             return not self._hit(self._sweep("body", qx, qy, st.u, side=side))
 
-        spot = find_spot(free_turn, free_body, st.x, st.y, st.u, self.p.rotate_guard_step_m,
-                         limit, back_max=st.s, back_way=False)
+        spot, skip, swept = self._find_spot(g, free_turn, free_body, st.x, st.y, st.u, limit,
+                                            back_max=st.s, back_way=False)
+        notes += skip
         if spot is None:
-            return self._hold_fix(g, now, pose, "no_spot")
+            return notes + self._hold_fix(g, now, pose, "no_spot", swept=swept)
+        self._remember_try(g, pose, (spot.x, spot.y, st.u))
         fx.turn_to = st.yaw_to
         if isinstance(g, Move) and st.kind == "corner":
             past = line.point_at(min(line.length, st.s + 0.05))
@@ -488,9 +579,9 @@ class RotateGuard:
             pts = [*_upto(line, st.s), (spot.x, spot.y)]
         log = self._glog(g, "shift", fx.site, f"d={spot.d:+.3f} spot={_xy((spot.x, spot.y))}")
         if len(pts) < 2:
-            return [log] + self._turn_here(g, now, pose)
+            return notes + [log] + self._turn_here(g, now, pose)
         fx.ends = _bends(pts)[1:]
-        return [log] + self._next_piece(g, now, pose)
+        return notes + [log] + self._next_piece(g, now, pose)
 
     # ---- 옮기는 길(앞 자리): 꺾는 점마다 끊어 "제자리 돌기(AIM) → 곧은 조각(GO)"을 차례로 보낸다 ----
     # RPP는 rotate_to_heading_min_angle 아래에서 돌며 나아가 호를 그리고, GO 길 감시는 몸이 길 위에 있다고 본다
@@ -516,7 +607,7 @@ class RotateGuard:
             hit = self._sweep("turn", x, y, yaw, head)
             if self._hit(hit):
                 fx.hit = hit
-                return self._hold_fix(g, now, pose, "aim_blocked")
+                return self._hold_fix(g, now, pose, "aim_blocked", hit)
             fx.aim_to, fx.aims = head, fx.aims + 1
             return self._send_fix_path(g, now, [(x, y, head)], reverse=False, free_heading=False,
                                        phase=AIM, allowance=diff / 0.5 + 6.0)
@@ -579,8 +670,9 @@ class RotateGuard:
         fx = g.fix
         x, y, yaw = (float(v) for v in pose[:3])
         b = fx.turn_to
-        if self._hit(self._sweep("turn", x, y, yaw, b)):
-            return self._hold_fix(g, now, pose, "turn_blocked")
+        hit = self._sweep("turn", x, y, yaw, b)
+        if self._hit(hit):
+            return self._hold_fix(g, now, pose, "turn_blocked", hit)
         diff = abs(math.remainder(b - yaw, math.tau))
         if diff <= self.p.rotate_guard_goal_yaw_rad:
             fx.phase = TURN
@@ -606,14 +698,23 @@ class RotateGuard:
         return [Finish(g.goal_id, True, "")] + self._end_active("", stop=True)
 
     # ---- 자리 없음 · 실패: 서서 BLOCKED, block_clear_s마다 다시 본다 ----
-    def _hold_fix(self, g, now: float, pose, why: str) -> list:
+    def _hold_fix(self, g, now: float, pose, why: str, hit=None, swept: bool = False) -> list:
+        """hit이 SweptHit이거나 swept가 참(쓸기 검사만 아니면 자리가 있었음)이면 까닭을 why=swept로 남긴다."""
         fx = g.fix
+        was = why
+        if swept or isinstance(hit, SweptHit):
+            why = "swept"
         first = not fx.held or why != fx.why  # 서 있는 동안 까닭이 바뀌면(예: max_fixes) 다시 남긴다
         # 보낸 옮기기 경로는 버린다: 늦게 온 그 결과(성공 포함)가 HOLD를 풀지 못하게
         fx.phase, fx.phase_since, fx.held, fx.seq, fx.why = HOLD, now, True, -1, why
         fx.aim_to, fx.ends, fx.aims = None, [], 0
+        if fx.attempt is not None:  # 옮기기 기억: 진행 중이던 옮기기는 실패
+            fx.attempt[2] = True
+            fx.attempt = None
         cmds: list = []
         if first:
+            if why == "swept":
+                cmds.append(self._glog(g, "swept", fx.site, f"at={_xy(pose)} hit={_xy(hit)} was={was}"))
             cmds.append(self._glog(g, "no_spot", fx.site, f"why={why} at={_xy(pose)}"))
         if pose is not None:
             self._mark_blocked(pose)

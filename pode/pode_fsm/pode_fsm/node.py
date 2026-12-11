@@ -540,7 +540,7 @@ class PodeFsmNode(Node):
                 return None
         return lethal_in_frame(grid, shapes, margin, centres, tf)  # 알리는 칸은 지도 프레임으로
 
-    def _sweep(self, op, x, y, a=0.0, b=0.0, margin=0.0, extra=0.0, centre=False, side=0.0):
+    def _sweep(self, op, x, y, a=0.0, b=0.0, margin=0.0, extra=0.0, centre=False, side=0.0, body=None):
         """회전 안전 질의(지도 프레임). None 빔, 지도 프레임 점 걸림, False 모름(costmap · tf 없음)."""
         costmap = self._costmap
         if self._nm is not None or costmap is None:
@@ -553,7 +553,7 @@ class PodeFsmNode(Node):
                 return False
             (x, y), = to_frame([(x, y)], tf)
             a, b = a + tf[2], b + tf[2]
-        hit = sweep_query(grid, self._reach, op, x, y, a, b, margin, extra, centre, side)
+        hit = sweep_query(grid, self._reach, op, x, y, a, b, margin, extra, centre, side, body)
         if hit is None or tf is None:
             return hit
         return from_frame([hit], tf)[0]

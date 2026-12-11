@@ -1,6 +1,7 @@
 # ---- 상태 기계 설정값 정의 ----
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 COMM_LOSS_POLICIES = ("stop", "base_end")
@@ -58,6 +59,20 @@ class FsmParams:
     # 길보다 4 cm 카트 쪽으로 붙어 닿음, cartq_new_4: 약 0.2 rad라 0.20 문턱에서 돌지 않았다고 봄 [추측]).
     # 12-11: 0.20에서 목표 확인 yaw(0.12)로 내림. 이보다 작은 차이는 한 자세 경로를 보내도 돌지 않고 성공한다
     rotate_guard_aim_rad: float = 0.12
+    # 12-11 19시 사용자 결정(기본 끔, 3회차 칸에서만 켬). 아이디어 출처: 팀원 회피 코드 sensor_fusion_space_avoid v5.6.3
+    # (1) 직사각형 몸 쓸기 검사: 모든 제자리 회전(AIM 포함)에서 기존 검사에 더해, 도는 방향 기준 -2°부터 목표 +2°까지
+    # 2° 이하 간격 자세마다 직사각형 몸과 칸 사이 부호 있는 거리가 여유 이상이어야 돈다(path_metrics · rotation_clear)
+    rotate_guard_swept: bool = False
+    rotate_guard_swept_clear_m: float = 0.03  # 라이다 근거리 실측에서 1 cm 틈이 2.9 cm로 읽힘
+    rotate_guard_swept_step_rad: float = math.radians(2.0)
+    rotate_guard_swept_jitter_rad: float = math.radians(2.0)  # checked_candidate: 각을 흔들어도 안전해야
+    rotate_guard_body_length_m: float = 0.12
+    rotate_guard_body_width_m: float = 0.112
+    rotate_guard_body_x_m: float = -0.018  # 몸 직사각형 가운데의 x(회전 중심 base_footprint 기준, FOOTPRINT x 범위 가운데)
+    # (2) 실패한 옮기기 기억(failed_turns · failed_paths · [LOOP DETECTED]): 다리마다 비운다
+    rotate_guard_fix_memory: bool = False
+    rotate_guard_memory_xy_m: float = 0.025
+    rotate_guard_memory_yaw_rad: float = math.radians(10.0)
     guard_skip_ids: str = "W O P-1 P-2 P-3"  # 회전 안전과 넓힌 앞길 검사를 끄는 목표(일부러 붙는 다리)
     path_step_m: float = 0.05
     turn_radius_m: float = 0.10

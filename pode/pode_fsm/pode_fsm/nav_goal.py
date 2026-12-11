@@ -55,6 +55,8 @@ class NavGoal:
     clear_since: float | None = None
     sent_at: float = 0.0  # 회전 안전: 마지막으로 Nav2 goal을 보낸 때(계획 없음 기록)
     guard_notes: set = field(default_factory=set)  # 회전 안전 한 번만 남기는 기록(no_costmap, no_plan)
+    fix_seen: list = field(default_factory=list)  # 옮기기 기억(켰을 때): 옮기기를 계획한 자세들
+    fix_tries: list = field(default_factory=list)  # 옮기기 기억: [시작 자세, 옮겨 갈 자세, 실패] 목록
 
 
 # ---- 자세에서 방향 꺼내기 ----
