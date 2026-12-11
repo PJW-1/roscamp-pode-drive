@@ -364,7 +364,7 @@ for i in range(5):
 """
 
 
-def chain(tmp_path, broken=0, **extra):
+def chain(tmp_path, broken=0, timeout=900, **extra):
     stub, writer = tmp_path / "stub.sh", tmp_path / "write.py"
     stub.write_text(STUB)
     writer.write_text(WRITER % str(HERE))
@@ -378,7 +378,7 @@ def chain(tmp_path, broken=0, **extra):
     (tmp_path / "setup.bash").write_text("")
     out = tmp_path / "out"
     rc = subprocess.run(["bash", str(HERE / "run_gz.sh"), str(out)], env=env, capture_output=True,
-                        text=True, timeout=900).returncode
+                        text=True, timeout=timeout).returncode
     args = tmp_path / "args"
     return rc, out, (args.read_text().splitlines() if args.exists() else [])
 
@@ -492,3 +492,19 @@ def test_the_chain_checks_the_install_before_launching(tmp_path):
 
 def test_scripts_parse():
     assert subprocess.run(["bash", "-n", str(HERE / "run_gz.sh")]).returncode == 0
+
+
+def test_chain_uses_the_second_slot_when_the_first_is_held(tmp_path):
+    """12-11 19시 두 칸 규칙: LOCK_A를 남이 쥐고 있으면 LOCK_ALT(두 번째 칸)를 잡아 돈다."""
+    import fcntl
+    pytest.importorskip("matplotlib")
+    held = open(tmp_path / "a.lock", "a")
+    fcntl.flock(held, fcntl.LOCK_EX)  # 다른 창이 칸 1을 쥔 상태
+    try:
+        rc, out, args = chain(tmp_path, timeout=150, LOCK_B=str(tmp_path / "a.lock"),
+                              LOCK_ALT=str(tmp_path / "alt.lock"))
+    finally:
+        held.close()
+    assert rc == 0
+    assert len(args) == len(ORDER)
+    assert "alt.lock" in (out / "runs.txt").read_text()

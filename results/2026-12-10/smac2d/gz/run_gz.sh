@@ -9,6 +9,7 @@
 #   WAIT_PIDS   이 프로세스들이 모두 끝난 뒤 시작한다(비면 바로)
 #   GZ_INSTALL  이 브랜치 설치(기본 ~/gg_build/smac2d-1210/install)
 #   SIMENV      도메인을 묶는 스크립트(기본 학원 simenv.sh, 없으면 이 폴더의 ../simenv_academy.sh)
+#   LOCK_ALT    두 번째 무거운 작업 칸(집 PC, 12-11 19시 두 칸 규칙). LOCK_A가 차 있으면 이 칸을 잡는다
 #   LOCK_A · LOCK_B · RUN_BENCH · MIN_START_MB · GZ_CHECK_INSTALL=0  시험용(기본은 실제 잠금, nav_bench run_bench.sh,
 #               6000 MB, 설치 확인 켬)
 # 설치 확인: fleet_gz_sim · pode_nav_config · pode_plan_keep이 GZ_INSTALL에서 오고, 설치된 launch 파일이 작업 트리와 같은지 본다(2).
@@ -52,14 +53,21 @@ launch_args() {
 }
 avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
 release() { flock -u 8 2>/dev/null; flock -u 9 2>/dev/null; exec 8>&- 9>&-; }
+# 12-11 19시 두 칸 규칙: LOCK_ALT(두 번째 무거운 작업 칸, 예 ~/ros2camp/.heavy_run.lock2)를 주면
+# LOCK_A가 차 있을 때 그 칸을 잡는다. LOCK_B가 LOCK_A와 같은 집 PC에서만 쓴다(학원 PC 두 잠금 동작은 그대로)
+LOCK_ALT=${LOCK_ALT:-}
 take_locks() {  # 둘 다 잡을 때까지(하나만 쥐고 기다리지 않는다). HOLD가 생기면 놓고 다시 기다린다
+  local L
   while :; do
     while [ -e "$OUT/HOLD" ]; do sleep 30; done
-    exec 8>>"$LOCK_A" 9>>"$LOCK_B"
-    if flock -n 8 && { [ "$LOCK_B" = "$LOCK_A" ] || flock -n 9; }; then
-      [ -e "$OUT/HOLD" ] || return 0
-    fi
-    release
+    for L in "$LOCK_A" ${LOCK_ALT:+"$LOCK_ALT"}; do
+      [ "$L" = "$LOCK_A" ] || [ "$LOCK_B" = "$LOCK_A" ] || continue
+      exec 8>>"$L" 9>>"$LOCK_B"
+      if flock -n 8 && { [ "$LOCK_B" = "$LOCK_A" ] || flock -n 9; }; then
+        [ -e "$OUT/HOLD" ] || { say "잠금 $L"; return 0; }
+      fi
+      release
+    done
     sleep 20
   done
 }
