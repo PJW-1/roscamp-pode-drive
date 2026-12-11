@@ -1,62 +1,62 @@
 #!/usr/bin/env bash
-# 팀 dev G4 Gazebo(0.6절): 운반 왕복 3판 → H4 3판을 판 하나씩 돌고, 판마다 판정 · 도크 확인 · 시간 문턱을 본다.
-# 사용(WSL, 칸은 바깥에서 쥔다. 칸 2면 HEAVY_LOCK도 그 파일로):
+# 팀 dev G4 Gazebo(0.6절): 운반 왕복 3판 → H4 3판을 판 하나씩 돌고, 판마다 판정 · 도크 확인 · 시간 문턱 · 도메인을 본다.
+# 사용(WSL, 칸은 바깥에서 쥔다):
 #   flock -n ~/ros2camp/.heavy_run.lock2 env HEAVY_LOCK=$HOME/ros2camp/.heavy_run.lock2 HEAVY_LOCK_HELD=1 \
-#     BUILD_DIR=~/gg_build/s1211/g4/src/install NGC=~/gg_build/s1211/g4/src/results/2026-12-11/narrow_gap_costmap/scripts \
-#     R=~/gz_runs/s1211g4 bash g4_queue.sh
-# 끝 코드: 0 다 돌았음(판정은 R/g4_verdict.json), 1 설정 문제로 시작 못 함, 4 같은 까닭 실패 두 번으로 멈춤, 3 판정 불가로 멈춤
+#     BUILD_DIR=~/gg_build/s1211/g4/src/install R=~/gz_runs/s1211g4 REQUIRE="<커밋> ..." bash g4_queue.sh
+# NGC(창 3 도구 scripts 폴더)는 기본으로 BUILD_DIR 옆 소스의 results/2026-12-11/narrow_gap_costmap/scripts.
+# 끝 코드: 0 G4 지킴, 4 못 지킴(같은 까닭 두 번으로 멈춘 경우 포함), 3 판정 불가, 1 설정 문제로 시작 못 함
 # ROS setup이 빈 변수를 읽으므로 set -u를 쓰지 않는다
 D=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
-: "${NGC:?NGC (창 3 회귀 도구 scripts 폴더) 필요}" "${BUILD_DIR:?}" "${R:?}"
+: "${BUILD_DIR:?}" "${R:?}"
+SRC=$(cd "$BUILD_DIR/.." && pwd)
+NGC=${NGC:-$SRC/results/2026-12-11/narrow_gap_costmap/scripts}
 # shellcheck disable=SC1091
-. "$NGC/common.sh"
+. "$NGC/common.sh" || exit 1
 export G4_DOMAIN=86 H4_DOMAIN=87 BUILD_DIR R HEAVY_LOCK HEAVY_LOCK_HELD
 mkdir -p "$R"; LOG=$R/g4_queue.log
+case $(readlink -f "$HEAVY_LOCK") in
+  "$(readlink -f "$HOME/ros2camp/.heavy_run.lock")"|"$(readlink -f "$HOME/ros2camp/.heavy_run.lock2")") ;;
+  *) say "HEAVY_LOCK $HEAVY_LOCK is not one of the two Gazebo slots: stop"; exit 1 ;;
+esac
 heavy_check || exit 1
 need_build || exit 1
-# 고친 실행기여야 한다: 도메인을 환경 변수로 받지 않으면 창 3의 76 · 77과 겹치므로 시작하지 않는다
-grep -q 'G4_DOMAIN' "$NGC/g4/run_g4.sh" && grep -q 'H4_DOMAIN' "$NGC/h4/run_h4.sh" \
-  || { say "runner does not take G4_DOMAIN/H4_DOMAIN: not the fixed runner, stop"; exit 1; }
-say "g4 queue start build=$BUILD_DIR runs=$R ngc=$NGC code=$(git -C "$(dirname "$BUILD_DIR")" rev-parse HEAD 2>/dev/null)"
+for c in $REQUIRE 044f5cace; do
+  git -C "$SRC" merge-base --is-ancestor "$c" HEAD 2>/dev/null || { say "build source $SRC does not contain $c: stop"; exit 1; }
+done
+grep -q 'DOMAIN=${G4_DOMAIN' "$NGC/g4/run_g4.sh" && grep -q 'DOMAIN=${H4_DOMAIN' "$NGC/h4/run_h4.sh" \
+  && grep -q '^stop_launch()' "$NGC/h4/run_h4.sh" && domain_ok 86 > /dev/null && domain_ok 87 > /dev/null \
+  || { say "runner is not the fixed one (domain env, stop_launch, domain_ok 86/87): stop"; exit 1; }
+say "g4 queue start src=$SRC head=$(git -C "$SRC" rev-parse HEAD) build=$BUILD_DIR runs=$R lock=$HEAVY_LOCK"
 
-reasons() {  # $1 판정 JSON(한 줄 · 파일) → 실패 항목 이름을 정렬해 한 줄로
-  python3 - "$@" <<'PY'
-import json, sys
-bad = []
-for a in sys.argv[1:]:
-    try:
-        txt = open(a, encoding="utf-8").read().strip().splitlines()
-    except OSError:
-        bad.append(f"missing:{a.rsplit('/', 1)[-1]}"); continue
-    for line in txt if a.endswith(".jsonl") else ["\n".join(txt)]:  # h4: 판 줄(시간) + 종합 줄(항목)
-        j = json.loads(line)
-        for k, v in (j.get("items") or {}).items():
-            if v is False: bad.append(k)
-        if j.get("verdict") in ("INVALID", "UNDETERMINED"): bad.append("undetermined")
-        for k, lim in (("duration_s", 235.8), ("cleaner_o_in_s", 95.8)):
-            v = j.get(k, (j.get("record") or {}).get("orders", {}).get(k) if k == "duration_s" else None)
-            if v is not None and v > lim: bad.append(f"{k}>{lim}")
-print(";".join(sorted(set(bad))))
-PY
+judge_env() {  # h4_judge.py는 rosbag2_py가 있어야 한다: 서브셸에서 환경을 읽고 돈다
+  ( # shellcheck disable=SC1090
+    source "$W6_ENV" && source "$BUILD_DIR/local_setup.bash" && "$@" )
 }
 
-scene() {  # $1 g4|h4
-  local s=$1 prev="" i why rc dir
+scene() {  # $1 g4|h4. 끝 코드 0 세 판 판정함, 4 같은 까닭 두 번, 3 판정 불가, 1 돌 수 없음
+  local s=$1 dom i rc dir j why k
+  declare -A seen=()
+  dom=$([ "$s" = g4 ] && echo 86 || echo 87)
   for i in 1 2 3; do
     if [ "$s" = g4 ]; then bash "$NGC/g4/run_g4.sh" 1 "$i"; rc=$?; dir=$R/g4/run$i
-    else bash "$NGC/h4/run_h4.sh" 1 "$i"; rc=$?; dir=$R/h4/${i}_on
-      [ -d "$dir" ] && python3 "$NGC/h4/h4_judge.py" "$dir" > "$dir/judge_one.jsonl" 2>> "$LOG"
+    else bash "$NGC/h4/run_h4.sh" 1 "$i"; rc=$?; dir=$R/h4/${i}_on; fi
+    say "$s run $i runner rc=$rc"
+    case $rc in 0|3|4) ;; *) say "$s run $i could not run (rc=$rc): stop"; return 1 ;; esac
+    if [ "$s" = h4 ] && [ -e "$dir/DONE" ]; then
+      judge_env python3 "$NGC/h4/h4_judge.py" "$dir" > "$dir/judge_one.jsonl" 2> "$dir/judge_one.err"
+      say "$s run $i h4_judge rc=$?"
     fi
-    say "$s run $i rc=$rc"
-    case $rc in 1|130) say "$s run $i could not run (rc=$rc): stop"; return 1 ;; esac
-    python3 "$D/dock_check.py" "$dir" --json "$dir/dock.json" > "$dir/dock.txt" 2>&1
-    if [ "$s" = g4 ]; then why=$(reasons "$dir/verdict.json" "$dir/dock.json")
-    else why=$(reasons "$dir/judge_one.jsonl" "$dir/dock.json"); fi
-    say "$s run $i fail reasons: '${why}'"
-    if [ -n "$why" ] && [ "$why" = "$prev" ]; then say "$s: same failure twice ($why): stop"; return 4; fi
-    [ -n "$why" ] && prev=$why
-    [ "$rc" = 4 ] && { say "$s runner stopped the scene (two failed runs)"; return 4; }
-    [ "$rc" = 3 ] && { say "$s run $i undetermined (invalid 3 times): stop"; return 3; }
+    [ -d "$dir" ] && { python3 "$D/dock_check.py" "$dir" --json "$dir/dock.json" > "$dir/dock.txt" 2>&1; say "$s run $i dock rc=$?"; }
+    j=$(python3 "$D/g4_judge.py" run "$s" "$dir" "$dom") || { say "$s run $i g4_judge error: $j"; return 3; }
+    [ -d "$dir" ] && echo "$j" > "$dir/g4_run.json"
+    say "$s run $i judged: $j"
+    why=$(python3 -c 'import json,sys; j=json.loads(sys.argv[1]); print("UNDET" if j["undetermined"] else " ".join(j["reasons"]))' "$j") \
+      || { say "$s run $i cannot read the judgement: stop"; return 3; }
+    [ "$why" = UNDET ] && { say "$s run $i undetermined: stop"; return 3; }
+    for k in $why; do
+      seen[$k]=$(( ${seen[$k]:-0} + 1 ))
+      [ "${seen[$k]}" -ge 2 ] && { say "$s: same failure '$k' twice: stop"; return 4; }
+    done
   done
   return 0
 }
@@ -64,9 +64,15 @@ scene() {  # $1 g4|h4
 st=0
 for s in g4 h4; do
   scene "$s"; st=$?
-  python3 "$NGC/regress.py" "$R" --scene "$s" --json "$R/regress_$s.json" >> "$LOG" 2>&1; say "$s regress rc=$?"
+  python3 "$NGC/regress.py" "$R" --scene "$s" --json "$R/regress_$s.json" >> "$LOG" 2>&1; say "$s regress rc=$? (기록만)"
   [ "$st" = 0 ] || break
 done
-python3 "$NGC/h4/h4_judge.py" "$R"/h4/*_on --json "$R/h4_judge_all.jsonl" > "$R/h4_judge_all.txt" 2>&1
-say "g4 queue end status=$st"
-exit $st
+mapfile -t H < <(for d in "$R"/h4/*_on; do [ -e "$d/DONE" ] && echo "$d"; done)
+if [ "${#H[@]}" -gt 0 ]; then
+  judge_env python3 "$NGC/h4/h4_judge.py" "${H[@]}" > "$R/h4_judge_all.jsonl" 2> "$R/h4_judge_all.err"
+  say "h4 three-run judge rc=$?"
+fi
+python3 "$D/g4_judge.py" final "$R" >> "$LOG" 2>&1; fin=$?
+say "g4 queue end: scene status=$st final=$fin (0 지킴, 4 못 지킴, 3 판정 불가) -> $R/g4_verdict.json"
+[ "$st" = 1 ] && exit 1
+exit $fin

@@ -37,7 +37,7 @@ def main(run: Path) -> dict:
     rows = list(csv.DictReader(ev.open(encoding="utf-8")))
     last = {}
     bad_d1, docked, fronts, xs = [], Counter(), Counter(), []
-    failed = isolated = retry_dock = retry_other = reapproach = 0
+    failed = isolated = retry_dock = retry_other = reapproach = no_source = 0
     for i, r in enumerate(rows, start=2):
         code, src, det = r.get("code", ""), r.get("source", ""), r.get("detail", "") or ""
         if code == "DOCK_FAILED":
@@ -53,6 +53,9 @@ def main(run: Path) -> dict:
                 retry_other += 1
                 continue  # 주행 재시도는 도크 흐름 밖
         if code not in DOCK_CODES:
+            continue
+        if not src:
+            no_source += 1  # 출처 없는 도크 사건은 로봇 차례를 이을 수 없다
             continue
         if code == "DOCK_FRONT":
             m = FRONT_RE.match(det)
@@ -71,7 +74,7 @@ def main(run: Path) -> dict:
                     bad_d1.append({"row": i, "robot": src, "at": where, "prev": prev})
         last[src] = (code, det)
     items = {
-        "D1 every WORK/OUTBOUND dock comes from its front spot": not bad_d1 and (docked["WORK"] + docked["OUTBOUND"]) > 0,
+        "D1 every WORK/OUTBOUND dock comes from its front spot": not bad_d1 and no_source == 0 and (docked["WORK"] + docked["OUTBOUND"]) > 0,
         "D2 no dock failure (DOCK_FAILED, dock GOAL_RETRY, DOCK_REAPPROACH, ROBOT_ISOLATED all 0)":
             failed == 0 and retry_dock == 0 and reapproach == 0 and isolated == 0,
         "D3 DOCKED at WORK >= 8 and at OUTBOUND >= 8": docked["WORK"] >= 8 and docked["OUTBOUND"] >= 8,
@@ -79,7 +82,7 @@ def main(run: Path) -> dict:
     return {"verdict": "PASS" if all(items.values()) else "FAIL", "items": items, "events": str(ev),
             "record": {"docked": dict(docked), "dock_front": dict(fronts), "dock_failed": failed,
                        "robot_isolated": isolated, "goal_retry_dock": retry_dock, "goal_retry_other": retry_other,
-                       "dock_reapproach": reapproach, "x_cm_max": max(xs) if xs else None, "d1_bad": bad_d1[:10]}}
+                       "dock_reapproach": reapproach, "no_source": no_source, "x_cm_max": max(xs) if xs else None, "d1_bad": bad_d1[:10]}}
 
 
 if __name__ == "__main__":

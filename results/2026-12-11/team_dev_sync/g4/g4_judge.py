@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""팀 dev G4(0.6절) 판정: 판 하나의 실패 까닭과 세 장면 종합.
+
+  g4_judge.py run g4 <판 폴더> <도메인>   운반 왕복 한 판: verdict.json · dock.json · 시간 · 도메인
+  g4_judge.py run h4 <판 폴더> <도메인>   H4 한 판: judge_one.jsonl(h4_judge.py 출력) · dock.json · 시간 · 도메인
+      → JSON {"reasons": [...], "undetermined": null 또는 까닭}, 끝 코드 0(판정함), 2(이 도구 오류)
+  g4_judge.py final <R>                 → R/g4_verdict.json, 끝 코드 0 지킴, 4 못 지킴, 3 판정 불가
+"""
+import json
+import sys
+from pathlib import Path
+
+G4_TIME_MAX = 235.8   # 운반 왕복 마지막 출고까지(창 3 기준 2절 224.6 x 1.05)
+H4_O_IN_MAX = 95.8    # H4 청소 로봇 O_IN 앞 초(창 3 기준 2절 91.2 x 1.05)
+
+
+def load(p: Path):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def dock_reasons(d: Path, out: dict):
+    j = load(d / "dock.json")
+    if not isinstance(j, dict) or j.get("verdict") not in ("PASS", "FAIL"):
+        out["undetermined"] = out["undetermined"] or "dock.json missing or not PASS/FAIL"
+        return
+    for k, v in (j.get("items") or {}).items():
+        if v is False:
+            out["reasons"].append("dock:" + k.split(" ")[0])
+
+
+def run_g4(d: Path, dom: str) -> dict:
+    out = {"reasons": [], "undetermined": None}
+    if not (d / "DONE").is_file():
+        return {**out, "undetermined": "no DONE (invalid 3 times or stopped)"}
+    if f"ROS_DOMAIN_ID={dom}" not in (d / "env.txt").read_text(encoding="utf-8", errors="replace"):
+        return {**out, "undetermined": f"env.txt does not show ROS_DOMAIN_ID={dom}"}
+    v = load(d / "verdict.json")
+    if not isinstance(v, dict) or v.get("verdict") not in ("PASS", "FAIL"):
+        return {**out, "undetermined": "verdict.json missing or not PASS/FAIL"}
+    for k, ok in (v.get("items") or {}).items():
+        if ok is False:
+            out["reasons"].append("g4:" + k.split(" ")[0])
+        elif ok is not True:
+            out["undetermined"] = f"item {k} not judged"
+    t = ((v.get("record") or {}).get("orders") or {}).get("duration_s")
+    if not isinstance(t, (int, float)):
+        out["undetermined"] = out["undetermined"] or "duration_s missing"
+    elif t > G4_TIME_MAX:
+        out["reasons"].append(f"time:duration_s>{G4_TIME_MAX}")
+    out["duration_s"] = t
+    dock_reasons(d, out)
+    return out
+
+
+def run_h4(d: Path, dom: str) -> dict:
+    out = {"reasons": [], "undetermined": None}
+    if not (d / "DONE").is_file():
+        return {**out, "undetermined": "no DONE (invalid 3 times or stopped)"}
+    meta = (d / "run_meta.txt").read_text(encoding="utf-8", errors="replace") if (d / "run_meta.txt").is_file() else ""
+    if f"domain={dom} " not in meta:
+        return {**out, "undetermined": f"run_meta.txt does not show domain={dom}"}
+    try:
+        lines = [json.loads(x) for x in (d / "judge_one.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    except (OSError, ValueError):
+        lines = []
+    if len(lines) < 2 or "invalid" in lines[0] or not lines[-1].get("summary"):
+        return {**out, "undetermined": "judge_one.jsonl missing, invalid or without a summary line"}
+    row, total = lines[0], lines[-1]
+    if total.get("verdict") == "fail":
+        out["reasons"] += ["h4:" + k for k, v in total["items"].items() if v is False]
+    elif total.get("verdict") != "pass":
+        out["undetermined"] = f"h4 verdict {total.get('verdict')}"
+    t = row.get("cleaner_o_in_s")
+    if not isinstance(t, (int, float)):
+        out["undetermined"] = out["undetermined"] or "cleaner_o_in_s missing"
+    elif t > H4_O_IN_MAX:
+        out["reasons"].append(f"time:cleaner_o_in_s>{H4_O_IN_MAX}")
+    out["cleaner_o_in_s"] = t
+    dock_reasons(d, out)
+    return out
+
+
+def final(r: Path) -> int:
+    res = {"scenes": {}, "verdict": None}
+    bad = und = False
+    for scene, dirs in (("g4", [r / "g4" / f"run{i}" for i in (1, 2, 3)]), ("h4", [r / "h4" / f"{i}_on" for i in (1, 2, 3)])):
+        runs = []
+        for d in dirs:
+            j = load(d / "g4_run.json")
+            if j is None:
+                und = True
+                runs.append({"run": d.name, "undetermined": "not run or not judged"})
+                continue
+            bad |= bool(j["reasons"])
+            und |= bool(j["undetermined"])
+            runs.append({"run": d.name, **j})
+        res["scenes"][scene] = runs
+    try:
+        tot = [json.loads(x) for x in (r / "h4_judge_all.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()][-1]
+    except (OSError, ValueError, IndexError):
+        tot = None
+    res["h4_three_runs"] = tot
+    if not tot or tot.get("runs") != 3 or tot.get("verdict") not in ("pass", "fail"):
+        und = True
+    elif tot["verdict"] == "fail":
+        bad = True
+    res["verdict"] = "FAIL" if bad else "UNDETERMINED" if und else "PASS"
+    (r / "g4_verdict.json").write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps({"verdict": res["verdict"]}))
+    return {"PASS": 0, "FAIL": 4}.get(res["verdict"], 3)
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1] == "run":
+            fn = {"g4": run_g4, "h4": run_h4}[sys.argv[2]]
+            print(json.dumps(fn(Path(sys.argv[3]), sys.argv[4])))
+            sys.exit(0)
+        sys.exit(final(Path(sys.argv[2])))
+    except Exception as exc:  # 이 도구의 오류는 판정 불가로 멈추게 한다
+        print(json.dumps({"tool_error": repr(exc)}))
+        sys.exit(2)
