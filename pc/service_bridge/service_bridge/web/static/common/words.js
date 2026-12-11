@@ -140,6 +140,9 @@ export const COMMAND_TEXT = {
 export const REJECT_REASON_TEXT = {
   ORDER_STATE: "상태가 맞지 않음", NOT_FOUND: "운반 건 없음", NOT_IMPLEMENTED: "처리 없음",
   UNKNOWN_TARGET: "대상이 아님", NOT_READY: "준비 안 됨", INVALID_REQUEST: "요청이 맞지 않음",
+  NOT_STOPPED: "아직 움직이는 중 · 멈춘 뒤 다시 누르세요", LOCK_RELEASED: "락이 풀려 있음 · 락을 건 뒤 다시 누르세요",
+  ALREADY_ASSIGNED: "이미 배정됨", HOLDING_ITEM: "팔이 상품을 쥐고 있음", NOT_TEST_MODE: "시험 모드가 아님",
+  MODE_MISMATCH: "모드가 맞지 않음", BATTERY_LOW: "배터리 부족",
 };
 
 // 빈 사유 = fleet 서비스가 안 보여 보내지 않음. 표에 없으면 원래 값
@@ -176,7 +179,7 @@ export const CONFIRM_TEXT = {
   },
   // ---- 로봇에서 떨어진 보류 · [다시 투입] (C-01 설계 5-1: 기록만 남기고 Pode · 팔을 움직이지 않음) ----
   force_ship: {
-    lines: ["출고 기록만 남깁니다. Pode와 팔은 움직이지 않습니다.", "바구니를 직접 출고대로 옮긴 뒤 누르세요. 담은 수가 주문 수와 같으면 출고, 적으면 일부 출고로 끝납니다.", "담은 상품이 없으면 처리되지 않습니다.", "되돌릴 수 없습니다."],
+    lines: ["출고 기록만 남깁니다. Pode와 팔은 움직이지 않습니다.", "바구니를 직접 출고대로 옮긴 뒤 누르세요. 담은 수가 주문 수와 같으면 출고, 적으면 일부 출고로 끝납니다.", "담은 상품이 없으면 처리되지 않습니다(팔이 쥐고 있던 상품은 담은 것으로 셉니다). 그때는 [접수됨으로 되돌림]을 누르세요.", "되돌릴 수 없습니다."],
     check: "바구니를 출고대로 옮겼음을 확인했습니다",
   },
   requeue_trip: {
