@@ -9,7 +9,7 @@ HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # shellcheck disable=SC1091
 . "$HERE/../common.sh"
 N=${1:-3}; FIRST=${2:-1}
-DOMAIN=76
+DOMAIN=${G4_DOMAIN:-76}  # 두 칸에서 다른 창이 같은 도구를 쓸 때 G4_DOMAIN으로 바꾼다(70 ~ 99)
 OUT=$R/g4
 LOG=$OUT/run_g4.log
 heavy_check || exit 1

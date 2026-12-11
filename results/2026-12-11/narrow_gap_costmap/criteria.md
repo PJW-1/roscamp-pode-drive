@@ -118,3 +118,15 @@
 - 판정 도구가 입력을 읽지 못하면 판정 불가(큐 멈춤)다.
 - H4 판 전체 접촉: 참 자세 표본이 가장 많은 로봇의 절반에 못 미치는 로봇이 있으면 판정 불가다(짧은 기록으로 접촉 0을 내지 않게).
 - 고치지 않은 것: H4 진열대 틈이 없을 때(어느 로봇도 진열대 0.15 m 안에 오지 않음) 벽 틈만으로 판정하는 것은 원본 `analyze_h4.py:161`과 같아 그대로 둔다. 장면 안에서 같은 실패가 두 번 나도 그 장면의 남은 판은 돈다(큐는 장면이 끝난 뒤 멈춘다). bash 실행기를 판이 도는 중에 고치지 않았기 때문이고, 그 장면은 어차피 불합격이라 병합 판단은 같다. 실행기 고침은 브랜치 `fix/ngc-run-tools-2026-12-11`에 따로 두었다.
+
+### 12-11 19시: H4 다시 돌리기 (사용자 지시, 판 전 커밋. 실행기만 고침, 기준 그대로)
+
+새벽 H4 판정(불합격, `README.md` · 710d1348d · 0daa81e52)과 그 기록은 고치지 않는다. 사용자는 셋째 판의 pode_fsm 죽음 3건을 실행기가 판 끝에 프로세스 묶음 전체에 SIGINT를 보내서 생긴 것으로 보고, 실행기를 고쳐 다시 돌리라고 했다.
+
+- 실행기 고침(`scripts/h4/run_h4.sh`): 판 끝 조건(출고 8건 + 첫 `CLEAN_LAP_DONE` 뒤 20 s)이 차도 scenario_monitor가 `summary.json`을 쓸 때까지 120 s 더 기다린다(쓰면 launch가 스스로 끝난다). 끊어야 할 때(요약 없음 · 한도 25분 · MEMSTOP)는 `ros2 launch` 프로세스에만 SIGINT를 보내고, 60 s 안에 안 끝날 때만 묶음 전체를 끈다. 원본 `timeout 25m`은 자기 프로세스 묶음 전체에 신호를 보내므로 빼고 같은 한도를 셸이 잰다. 판 끝에 결과 파일(`summary.json` · `safety.json` · `events.csv` · `fleet_check.json`)이 있는지와 pode_fsm 끝 줄 수를 `run_meta.txt`에 적는다. bag 토픽에 pode3 plan · global costmap과 세 로봇 local costmap을 더했다(진열대 틈 분석용).
+- 새벽에 확인한 것: `summary.json` · `safety.json` · `events.csv`는 fleet_check가 아니라 scenario_monitor(`sim/fake_robots/fake_robots/scenario_monitor_node.py:309-317`)가 시나리오가 끝날 때(`outcome.py:18` finished) 쓴다. 3_on은 실행기 끝 조건이 시나리오 끝보다 먼저 와서 이 파일이 없었다. fleet_check는 끝날 때 `fleet_check.json`만 쓴다(`fleet_check_node.py:114-115`).
+- 그 밖: H4 · G4 도메인을 `H4_DOMAIN` · `G4_DOMAIN`으로 바꿀 수 있게 했고, 받는 도메인을 70 ~ 99로 넓혔다(다른 창이 두 번째 Gazebo 칸에서 같은 도구를 쓰기 때문. 판 앞 precheck가 도메인이 비었는지 본다).
+- 1단계, 실행기 확인 판(판정에 안 셈): 옛 main 빌드(`~/gg_build/ngc1211/base`, 2c2475de6, 옛 costmap)로 H4 1판. 확인 항목: pode_fsm 죽음 0, `summary.json` · `safety.json` · `events.csv` 있음. 하나라도 못 채우면 재시험을 하지 않고 보고한다.
+- 2단계, 재시험: 좁은 틈 빌드(`~/gg_build/ngc1211/new`, c66b51f09)로 H4 3판. 판정은 이 문서 1 · 2절 그대로(`h4_judge.py`, `regress.py --scene h4`). 원자료 WSL `~/gz_runs/ngc1211_h4re`.
+- main 병합 조건(사용자 19시, 미리 승인): 재시험 3판이 통과하고, 세 판 모두 진열대 최소 틈이 1.4 cm 이상(12-02 옛 값 1.9 ~ 2.4 cm에서 5 mm 넘게 줄지 않음)이어야 한다. 진열대 틈은 지금 판정과 같은 셈(`analyze_h4.py`의 `truth_gaps.shelf`: 참 자세의 Nav2 발자국과 진열대 사이, 로봇이 진열대 0.15 m 안에 있을 때만 잼)이다. 어느 로봇도 진열대 0.15 m 안에 오지 않은 판은 틈이 0.15 m보다 크므로 이 조건을 채운다. 둘 가운데 하나라도 못 채우면 병합하지 않고 보고한다. 병합하면 결과 · `docs/STATUS.md`를 같은 push에 넣고 창 1 · 창 2에 알린다.
+- 진열대 틈 분석(사용자 지시, 판정에 안 씀): 새벽 3_on의 2.4 mm 순간과 재시험 3판의 진열대 최소 틈 순간마다 로봇이 하던 일 · 진열대와 면 · 계획 선 · costmap 칸 · 옛 costmap 판의 같은 자리 틈을 표로 만든다(`scripts/h4/shelf_gap_moment.py`). 확인한 것과 추측을 나눠 적는다.

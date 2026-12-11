@@ -29,7 +29,8 @@ need_build() {
 }
 
 # 도메인은 70 ~ 79만(집 PC의 pc · central 시험이 57 ~ 66을 고정으로 쓴다)
-domain_ok() { case $1 in 7[0-9]) return 0 ;; *) echo "domain $1 is not in 70..79"; return 1 ;; esac; }
+# 70 ~ 99만 받는다(57 ~ 66은 집 PC central 시험). 12-11 19시부터 Gazebo 두 칸이라 다른 창이 80 ~ 99를 쓸 수 있다. 판 앞 precheck가 도메인이 비었는지 본다
+domain_ok() { case $1 in [7-9][0-9]) return 0 ;; *) echo "domain $1 is not in 70..99"; return 1 ;; esac; }
 
 # 판 셸 환경: $1 도메인, $2 GZ_PARTITION
 ros_env() {
