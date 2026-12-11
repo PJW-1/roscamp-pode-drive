@@ -1,4 +1,6 @@
 """TRAFFIC_CONTRACT 7절 불변식: 가짜 grants를 넣어 위반을 모으는지 본다."""
+import copy
+import dataclasses
 import math
 
 from fake_robots.world.invariants import (
@@ -119,6 +121,11 @@ def test_standing_at_a_real_junction_is_still_flagged():
     v7 = load_fleet_map("v7")
     assert v7.nodes["W_X"].zone == "J_E" and "W_X" not in v7.front_only
     assert _stand(v7, "W_X") == [STANDING]
+    # 같은 구역에 앞 자리가 함께 있어도, 지나가는 pass 지점이 있으면 그 구역은 갈림목이다
+    both = copy.copy(v7)
+    both.nodes = {**v7.nodes, "W_X_F": dataclasses.replace(v7.nodes["W_X"], id="W_X_F")}
+    both.front_only = v7.front_only | {"W_X_F"}
+    assert _stand(both, "W_X") == [STANDING]
 
 
 def test_hall_obstacle_on_v7_has_no_standing_in_a_dock_zone():
