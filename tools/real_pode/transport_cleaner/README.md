@@ -100,8 +100,11 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 - 세 키는 **운반 로봇만** 받는다. 창 3의 스위치는 운반 주행용이고 청소 로봇은 줄 · 가장자리를 RPP로 따라가므로, 청소 로봇은 `CLEANER_NAV=1`일 때만 같이 받는다.
 - `robots.sh start`는 아무 로봇도 켜기 전에 두 가지를 먼저 본다. (1) 관제 params: `fleet.sh`와 같은 키로 사본을 임시로 만들어 보고, `fleet.sh`가 거절할 판이면 2로 끝난다. (2) 주행 스위치: 넘길 로봇마다 ssh 한 번씩(동시에) 로봇 `start.sh`의 주석 아닌 줄이 그 변수를 펼치는지(`$NAV_CTL` · `${NAV_CTL...}`) 보고, 한 대라도 없으면(스위치가 없는 묶음, 지금 main) 아무 로봇도 켜지 않는다. 시작할 때도 같은 확인을 한 번 더 한다.
 - 시연 전에 창 3 브랜치가 들어간 묶음을 배포한다. 마찬가지로 `CLEAN_CORNER_R`은 창 1 코드가 들어간 트리에서만 받는다(지금 main에서는 프로필 그대로면 `robots.sh start`도 `fleet.sh`도 거절).
+- `robots.sh stop` · `status`는 프로필을 읽지 않는다(주소는 설정 파일 · 환경). 프로필이 깨져도 비상 정지가 닿는 로봇은 바뀌지 않는다.
 - `fleet.sh`는 모든 확인(진짜 `load_params` 포함)을 지난 뒤에만 기록 파일과 params 사본을 만든다. 거절된 판은 같은 `TAG`로 다시 띄울 수 있다. `TAG`는 설정 · 프로필을 읽은 뒤에 확인한다.
 - 이 트리에 없는 것: 사람 모형 새 동작(꺼짐), 회전 안전 3회차.
+- 알려진 한계: 스위치 확인은 `start.sh` 글자만 본다. 따옴표 안이나 줄 끝 주석에 `$NAV_CTL`이 적혀 있으면 실제로 쓰지 않아도 통과한다.
+- 알려진 한계: 거절된 `fleet.sh` 판도 `run_<TAG>.log`는 남긴다(기록 · params는 없어 같은 `TAG`로 다시 띄울 수 있다).
 
 도킹 사실(12-12):
 - 실물 마커 도킹은 아직 어디에도 없다. 로봇 pode_fsm의 Dock은 늘 실패(DOCK_UNAVAILABLE)하고, 팀 `pode_dock`은 빈 패키지라 `dock_node_robots:=...`면 `dock.launch.py not found`로 멈춘다.

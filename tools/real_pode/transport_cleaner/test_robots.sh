@@ -553,6 +553,29 @@ check "명령행 PARALLEL=0이 프로필 PARALLEL=1보다 앞선다(한 대씩, 
   "$([ $rc = 0 ] && grep -q '^idle pode2' "$root/order" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 
+# 57. 한 줄에 여러 대입이 있어도(export OTHER=x PARALLEL=1) 명령행 값이 앞선다
+printf 'export OTHER_X=x PARALLEL=1\n' > "$root/par2.prof"
+setup; PARALLEL=0 PROFILE="$root/par2.prof" run start t57 > "$root/out" 2>&1; rc=$?
+check "한 줄 여러 대입 프로필에도 명령행 PARALLEL=0이 앞선다(한 대씩, rc $rc)" \
+  "$([ $rc = 0 ] && grep -q '^idle pode2' "$root/order" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+# 58. stop · status는 프로필을 읽지 않는다: 주소는 설정 파일(환경 HOSTS 없음)에서 오고, 프로필이 HOSTS를 바꾼 뒤 깨져도
+#     (문법 오류 · set -u에서 없는 변수) stop은 세 대에 닿는다
+printf 'HOSTS="%s"\n' "$ALL" > "$root/h.conf"
+printf 'HOSTS=bad\nthis is not shell (\n' > "$root/hbad1.prof"
+printf 'HOSTS=bad\nNAV_CTL=$NO_SUCH_VAR_58\n' > "$root/hbad2.prof"
+for pf in hbad1 hbad2; do
+  setup
+  env -u HOSTS PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/h.conf" PROFILE="$root/$pf.prof" bash "$target" stop > "$root/out" 2>&1; rc=$?
+  check "프로필($pf)이 HOSTS를 바꾸고 깨져도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" \
+    "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
+  env -u HOSTS PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/h.conf" PROFILE="$root/$pf.prof" bash "$target" status > "$root/out" 2>&1; rc=$?
+  check "프로필($pf)이 깨져도 status는 세 대를 본다(rc $rc)" "$([ $rc = 0 ] && [ "$(grep -c 'launch 없음' "$root/out")" = 3 ] && echo 0 || echo 1)"
+  setup
+  env -u HOSTS PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/h.conf" PROFILE="$root/$pf.prof" IDLE_POLL=0.2 bash "$target" start t58 > "$root/out" 2>&1; rc=$?
+  check "프로필($pf)이 깨지면 start는 아무 로봇도 켜지 않는다(rc $rc)" "$([ $rc != 0 ] && none_started && echo 0 || echo 1)"
+done
+
 # 51. 앞뒤 비교: 새 키를 주지 않으면 로봇에 보내는 원격 명령이 BASE_REV의 robots.sh와 같다(시각 T0만 지움)
 BASE_REV=${BASE_REV:-}   # 앞뒤 비교는 줄 때만(예: BASE_REV=a3b81e005, 시연 프로필을 넣기 전 main)
 repo0=$(git -C "$here" rev-parse --show-toplevel)

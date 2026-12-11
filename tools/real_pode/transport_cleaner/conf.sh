@@ -1,7 +1,8 @@
 # source 전용. 운반 2 + 청소 1 판의 설정 파일을 읽는다(없으면 환경 값만 쓴다)
 #   CONF=<파일> 또는 ~/.config/iponic/transport_cleaner.conf. 틀은 run.conf.example
 #   PROFILE=<파일>이면 설정 파일 다음에 이 파일도 읽는다(시연 프로필, 예: demo_1214.conf). 프로필 값이 설정 파일 값보다 앞선다
-# 이미 환경에 준 값이 두 파일 값보다 앞선다: 아래 목록의 키와, 두 파일에 "대문자_이름=" 꼴로 적힌 모든 키
+# 이미 환경에 준 값이 두 파일 값보다 앞선다: 아래 목록의 키와, 두 파일의 주석 아닌 줄에 "대문자_이름=" 꼴로 적힌 모든 키
+# (한 줄에 여럿이어도: export A=1 B=2)
 # 프로필이 없거나 못 읽으면 설정 파일까지는 읽은 채 2를 돌려준다(부르는 쪽이 정한다: robots.sh stop · status는 계속)
 _tc_conf=${CONF:-$HOME/.config/iponic/transport_cleaner.conf}
 _tc_prof=${PROFILE:-}
@@ -9,7 +10,8 @@ if [ -n "${CONF:-}" ] && [ ! -e "$_tc_conf" ]; then
   echo "conf.sh: 설정 파일이 없다: $_tc_conf"; return 2
 fi
 _tc_names=$(for _f in "$_tc_conf" "$_tc_prof"; do
-  [ -f "$_f" ] && sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Z_][A-Z0-9_]*)=.*/\2/p' "$_f"; done)
+  [ -f "$_f" ] && grep -v '^[[:space:]]*#' "$_f" | grep -oE '(^|[^A-Za-z0-9_])[A-Z_][A-Z0-9_]*=' | sed -E 's/^[^A-Z_]//; s/=$//'
+  done)
 _tc_keep=$(for _v in HOSTS CLEANER ROBOTS OUT NAV2FLEET_WS_SETUP CLEAN_MAX_LAPS LOC_TRUST \
     DOCK_FRONT DOCK_MODE ALLOW_DOCK_NODE CLEAN_EDGE_EVERY CLEAN_CORNER_R FAKE_ARMS NAV_CTL NAV_PLANNER LOCAL_INFLATION CLEANER_NAV \
     $_tc_names; do

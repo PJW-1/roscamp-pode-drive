@@ -15,7 +15,9 @@ set -uo pipefail
 T0=$(date +%s%N)   # 부른 때(PC 시계, ns). start · stop의 순서는 이것으로 정한다
 [[ $T0 =~ ^[0-9]{18,19}$ ]] || { echo "date가 숫자(ns)를 내지 않음: '$T0'"; exit 2; }
 here=$(dirname "$(readlink -f "$0")")
-# 설정 · 프로필을 다 읽지 못하면 start만 멈춘다. stop · status(비상 정지)는 읽은 데까지로 계속한다
+# 프로필은 시작 스위치만 담으므로 start만 읽는다. stop · status(비상 정지)는 프로필을 읽지 않아 깨진 프로필이
+# 닿는 로봇을 바꾸지 못한다(주소는 설정 파일 · 환경). 설정을 다 읽지 못하면 start만 멈추고 stop · status는 계속한다
+[ "${1:-}" = start ] || unset PROFILE
 if ! source "$here/conf.sh"; then
   [ "${1:-}" = start ] && exit 2
   echo "경고: 설정을 다 읽지 못했지만 ${1:-} 는 계속한다"
