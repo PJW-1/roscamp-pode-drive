@@ -154,7 +154,9 @@ class Calls:
         for m in pool:
             m.called = m.name in chosen
         for m in pool:
-            if m.available:
+            # 배정이 닫힌 동안(재시작 · 모드 전환 복구 중)과 바구니 확인 대기 Pode는 다음 목적지로 돌리지 않고
+            # 그 자리에 둔다. 작업대 · 출고대에 선 Pode가 팔 · 사람 곁을 떠나지 않게 (C-01 F-18 보완, 12-11)
+            if m.available and self._dispatch_open and not m.basket_check:
                 self._redirect(m)
 
     def _robot_info(self, m, stopped: bool) -> RobotInfo:
