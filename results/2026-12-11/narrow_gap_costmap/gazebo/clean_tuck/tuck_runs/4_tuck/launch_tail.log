@@ -1,0 +1,40 @@
+[component_container_isolated-10] [WARN] [1797009271.791646874] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797009271.791651174] [pode2.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797009271.841763974] [rcl_lifecycle]: No transition matching 2 found for current state cleaningup
+[component_container_isolated-5] [WARN] [1797009271.841797174] [rcl_lifecycle]: No transition matching 2 found for current state cleaningup
+[component_container_isolated-5] [ERROR] [1797009271.841802074] [pode1.planner_server]: Unable to start transition 2 from current state cleaningup: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1797009271.842438574] [pode1.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-5] [WARN] [1797009271.842696074] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797009271.842705374] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797009271.842708174] [pode1.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [WARN] [1797009272.150183473] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797009272.150223073] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797009272.150230273] [pode3.planner_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [WARN] [1797009272.151024073] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797009272.151054973] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797009272.151059373] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[component_container_isolated-10] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[component_container_isolated-15] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [component_container_isolated-15]: process[component_container_isolated-15] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[INFO] [component_container_isolated-15]: sending signal 'SIGTERM' to process[component_container_isolated-15]
+[INFO] [component_container_isolated-10]: sending signal 'SIGTERM' to process[component_container_isolated-10]
+[INFO] [component_container_isolated-5]: sending signal 'SIGTERM' to process[component_container_isolated-5]
+[INFO] [gz_server-1]: sending signal 'SIGTERM' to process[gz_server-1]
+[ERROR] [component_container_isolated-15]: process[component_container_isolated-15] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[INFO] [component_container_isolated-15]: sending signal 'SIGKILL' to process[component_container_isolated-15]
+[INFO] [component_container_isolated-10]: sending signal 'SIGKILL' to process[component_container_isolated-10]
+[INFO] [component_container_isolated-5]: sending signal 'SIGKILL' to process[component_container_isolated-5]
+[INFO] [gz_server-1]: sending signal 'SIGKILL' to process[gz_server-1]
+[ERROR] [component_container_isolated-15]: process has died [pid 360648, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_w247acnk -r /tf:=tf -r /tf_static:=tf_static'].
+[ERROR] [component_container_isolated-10]: process has died [pid 360643, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode2 -p use_sim_time:=True --params-file /tmp/launch_params_56coh64d -r /tf:=tf -r /tf_static:=tf_static'].
+[ERROR] [component_container_isolated-5]: process has died [pid 360638, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode1 -p use_sim_time:=True --params-file /tmp/launch_params_dak9dy5i -r /tf:=tf -r /tf_static:=tf_static'].
+[ERROR] [gz_server-1]: process has died [pid 360634, exit code -9, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/ngc1211/new/src/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_v7.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

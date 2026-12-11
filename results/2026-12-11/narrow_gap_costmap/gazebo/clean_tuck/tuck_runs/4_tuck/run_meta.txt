@@ -1,0 +1,8 @@
+[4_tuck] start 2026-12-12T02:09:15+09:00 tuck build=/home/pjw/gg_build/ngc1211/new/src/install domain=89 partition=ngc_tuck_360222 slot=/home/pjw/ros2camp/.heavy_run.lock
+[4_tuck] scenario finished (summary.json) at 315s
+[4_tuck] launch exit 1 after 327s 2026-12-12T02:14:42+09:00
+[4_tuck] file summary.json ok
+[4_tuck] file safety.json ok
+[4_tuck] file events.csv ok
+[4_tuck] file fleet_check.json ok
+[guard] post: clean (WSL 15202 MB, Windows 14633 MB)

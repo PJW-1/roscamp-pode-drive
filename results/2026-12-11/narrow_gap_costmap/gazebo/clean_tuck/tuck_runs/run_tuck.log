@@ -10,3 +10,9 @@
 2026-12-11 23:09:58 3_tuck scene: clean_tuck 없음
 2026-12-11 23:09:59 tuck table: /home/pjw/gz_runs/ngc1211_tuck/tuck/clean_tuck_table.md (      1 clean_tuck 다른 자리;      1 clean_tuck 없음;      1 장면 생김;)
 2026-12-11 23:09:59 tuck end status=0
+2026-12-12 02:09:11 tuck start: N=1 first=4 build=/home/pjw/gg_build/ngc1211/new/src/install domain=89 slot=/home/pjw/ros2camp/.heavy_run.lock partition=ngc_tuck_360222 chain=ngc1211_360222
+2026-12-12 02:09:11 4_tuck try 1 start
+2026-12-12 02:15:23 4_tuck try 1 check rc=0 {"run": "4_tuck", "invalid": []}
+2026-12-12 02:15:25 4_tuck scene: clean_tuck 없음
+2026-12-12 02:15:25 tuck table: /home/pjw/gz_runs/ngc1211_tuck/tuck/clean_tuck_table.md (      1 clean_tuck 다른 자리;      2 clean_tuck 없음;      1 장면 생김;)
+2026-12-12 02:15:25 tuck end status=0
