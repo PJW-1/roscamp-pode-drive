@@ -36,3 +36,10 @@
   - `tb_check.alias_errors`를 더해 `override_errors`가 앵커 · 별칭을 오류로 낸다. 시험 둘을 먼저 썼고(고치기 전 2 실패), 고친 뒤 `test_tb_tools.py` 13 통과.
   - rcl로 직접 확인: `ros2 run demo_nodes_cpp talker --ros-args --params-file <파일>`이 옛 파일은 "Will not support aliasing at line 145"로 거절, 새 파일은 정상 실행.
 - 다음에 돌리는 명령은 그대로다(`TB_COMMIT=<이 고침 SHA> bash run_tb.sh run`, 도메인 92, 칸 1, 약 11분). 돌릴지는 사용자가 정한다(같은 일에서 실패가 두 번 났기 때문).
+
+### 고친 뒤 헤드리스 확인 (12-12 05:08 ~ 05:10, 칸 2, Gazebo 없음, 도메인 153)
+
+- 네 계열 비교의 `headless_check.sh`와 같은 길로 확인했다: `launch_parts.sim_nav_params`(Gazebo launch가 쓰는 함수)로 시뮬 Nav2 설정에 덮어쓰기를 합친 뒤, `controller_server` 하나를 그 파일로 띄워 configure했다. 설치본은 `~/gg_build/turnband/install`이다.
+- 옛 덮어쓰기(6829075d8): 합친 파일에 YAML 앵커 · 별칭 토큰이 18개 남았다. controller_server는 `Couldn't parse params file ... Will not support aliasing at line 463`으로 죽었다. Gazebo 판의 오류와 같다.
+- 고친 덮어쓰기(8d280bfa5 이후): 별칭 토큰 0개, `unconfigured [1]` → configure `Transitioning successful` → `inactive [2]`. 로그: `Created controller : FollowPathMPPI_G_settle_A3_e_f_g_tb of type nav2_rotation_shim_controller::RotationShimController`, `Created internal controller for rotation shimming: FollowPathMPPI_G_settle_A3_e_f_g_tb of type pode_turn_band::TurnBandShim`.
+- 확인하지 않은 것: activate와 실제 주행(costmap TF가 없음), Gazebo에서 Nav2 전체가 뜨는지. 확인 스크립트는 저장소에 넣지 않았다(창 3 scratchpad `w3_tb_headless.sh`). 띄운 controller_server는 도메인으로 골라 내렸고 남은 것은 없다.
