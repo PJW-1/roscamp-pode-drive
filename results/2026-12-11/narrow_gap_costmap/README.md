@@ -132,7 +132,7 @@
 
 ### 새벽 3_on 진열대 틈 2.4 mm (사용자 지시 분석, 판정에 안 씀)
 
-도구: `scripts/h4/shelf_gap_moment.py`(07af3a70f, 시험 16개, 원본 `analyze_gz.gaps()`와 세 판 모두 같은 값). 정리: `gazebo/h4/shelf_gap_moment.md`(새벽 판 · 옛 costmap 판), `gazebo/h4_retest/shelf_gap_moment_table.md`(재시험 · 확인 판). 이 표의 판 이름은 묶음 이름이 모두 `h4`라 "h4/1_on"이 두 번 나온다. 열 순서는 재시험 1 · 2 · 3, 확인 판, 새벽 3_on이다.
+도구: `scripts/h4/shelf_gap_moment.py`(07af3a70f, 검토 지적을 고친 4eea8839e, 시험 26개, 최소 틈은 원본 `analyze_gz.gaps()`와 같은 셈). 정리: `gazebo/h4/shelf_gap_moment.md`(새벽 판 · 확인 판 · 옛 costmap 판), `gazebo/h4_retest/shelf_gap_moment_table.md`(재시험 셋 · 확인 판 · 새벽 셋). 판 이름이 겹치면 상위 폴더 이름을 붙인다(`ngc1211_h4re/h4/1_on` 등).
 
 | 질문 | 답 | 확정 · 추측 |
 |---|---|---|
@@ -140,9 +140,9 @@
 | 왜 돌았나 | RPP가 목표 xy 허용치 5 cm 안에 든 뒤 끝 방향 π로 돌린 것으로 보인다 | 추측(goal checker 값을 보지 않음) |
 | 어느 진열대 · 면 | 남쪽 서쪽 진열대의 남동 모서리 (1.014, 0.364). 서쪽을 보던 몸이 시계 방향으로 돌며 앞 오른쪽 모서리가 진열대 쪽으로 쓸렸다 | 확정 |
 | 계획 선 · costmap | pode3 `/plan`은 bag에 없어 fleet_record의 MoveCmd 경로를 썼다. 그 선은 진열대에서 8.6 cm, 참 중심은 선에서 2.95 cm 진열대 쪽. pode3 costmap은 새벽 bag에 없어 보지 못했다(재시험부터 bag에 넣음) | 확정. 2 cm 아래 구간은 표본을 하나씩 따라가 2 cm 이상인 표본에서 끊도록 고친 뒤에도 231.52 ~ 242.96 s 그대로다(4eea8839e) |
-| 옛 costmap 같은 자리 | 12-02 재측정 원자료는 학원 PC에 있어 대조하지 못했다. 대신 이 PC의 옛 costmap(local 2.5 cm) 청소 판 11개(설정이 회귀 H4와 같지 않음)를 봤다. 같은 모서리 · 같은 일(`clean_tuck`)은 다섯 판에서 나왔고 1.44 · 2.15 · 9.29 · 9.51 · 11.16 cm였다(`gazebo/h4/shelf_gap_moment_table.md` 21행. `shelf_gap_moment.md` 105행의 "3판에만"은 틀림). 두 판은 `clean_yield` 중 같은 모서리에서 0.5 · 0.7 mm였고, 그 두 판의 진열대 전체 최소 틈은 같은 진열대 남쪽 · 동쪽 면에서 0(닿음)이었다(교차할 때 가장 가까운 점 고침 4eea8839e 뒤 값) | 확정(참고값) |
+| 옛 costmap 같은 자리 | 12-02 재측정 원자료는 학원 PC에 있어 대조하지 못했다. 대신 이 PC의 옛 costmap(local 2.5 cm) 청소 판 11개(설정이 회귀 H4와 같지 않음)를 봤다. 같은 모서리 · 같은 일(`clean_tuck`)은 다섯 판에서 나왔고 1.44 · 2.15 · 9.29 · 9.51 · 11.16 cm였다(`gazebo/h4/shelf_gap_moment_table.md` `clean_tuck` 행). 두 판은 `clean_yield` 중 같은 모서리에서 0.5 · 0.7 mm였고, 그 두 판의 진열대 전체 최소 틈은 같은 진열대 남쪽 · 동쪽 면에서 0(닿음)이었다(교차할 때 가장 가까운 점 고침 4eea8839e 뒤 값) | 확정(참고값) |
 | 좁은 틈 costmap 탓인가 | 진열대 모서리 근처 청소 로봇 회전은 옛 costmap에서도 좁았다. 이 자료로는 2.4 mm를 costmap 탓으로만 볼 근거가 부족하다 | 추측 |
-| 재시험에서 | 세 판 모두 그 모서리에서 `clean_tuck`이 일어나지 않았다(같은 모서리 `clean_yield` 최소 4.93 cm, 비키기는 남쪽 동쪽 진열대 남서 모서리에서 4.74 cm). 그래서 재시험은 2.4 mm가 나온 그 움직임을 다시 재지 못했다. 재시험 진열대 최소 틈은 세 판 모두 운반 로봇이 진열대 A 북쪽 면을 지날 때였다(2.15 ~ 2.63 cm). 같은 자리의 옛 main 확인 판 2.66 cm, 새벽 새 costmap 3_on 2.73 cm보다 0.3 ~ 5.8 mm 좁다. 옛 costmap 청소 판 11개의 같은 자리는 2.46 ~ 3.09 cm였다(`gazebo/h4/shelf_gap_moment.md`) | 확정. 그 순간 세 판 모두 local costmap(odom 틀, 1.25 cm)은 진열대 점 · 로봇 중심이 0, global costmap은 100 · 100이었다. 재시험 1_on에서는 로봇 0.34 m 안에 0보다 큰 local 칸이 없었다. 시뮬 기본 `scan_filter`(true, `sim/fleet_gz_sim/launch/gz.launch.py:73`)가 좁은 띠 안에서 벽 · 진열대에 붙은 라이다 점을 costmap에서 지우는 설계이고, 옛 main 확인 판도 local 0이었다. 그래서 좁은 틈 costmap 탓이 아니다. 그 점이 거르개 띠 안이었는지는 칸마다 대조하지 않았다(추측) |
+| 재시험에서 | 세 판 모두 그 모서리에서 `clean_tuck`이 일어나지 않았다(같은 모서리 `clean_yield` 최소 4.93 cm, 비키기는 남쪽 동쪽 진열대 남서 모서리에서 4.74 cm). 그래서 재시험은 2.4 mm가 나온 그 움직임을 다시 재지 못했다. 재시험 진열대 최소 틈은 세 판 모두 운반 로봇이 진열대 A 북쪽 면을 지날 때였다(2.15 ~ 2.63 cm). 같은 자리의 옛 main 확인 판 2.66 cm, 새벽 새 costmap 3_on 2.73 cm보다 0.3 ~ 5.8 mm 좁다. 옛 costmap 청소 판 11개의 같은 자리는 2.46 ~ 3.09 cm였다(`gazebo/h4/shelf_gap_moment.md`) | 확정. 그 순간 세 판 모두 local costmap(odom 틀, 1.25 cm)은 진열대 점 · 로봇 중심이 0, global costmap은 100 · 100이었다. 재시험 1_on에서는 로봇 0.34 m 안에 0보다 큰 local 칸이 없었다. 시뮬 기본 `scan_filter`(true, `sim/fleet_gz_sim/launch/gz.launch.py:73`)가 좁은 띠 안에서 벽 · 진열대에 붙은 라이다 점을 costmap에서 지우는 설계이고, 옛 main 확인 판도 local 0이었다. 그래서 진열대 A 옆에서 local이 0인 것은 좁은 틈 costmap 때문이 아닌 것으로 보인다(추측: 그 점이 거르개 띠 안이었는지는 칸마다 대조하지 않았다). 이것은 새벽 `clean_tuck` 회전의 원인과는 별개이고, 그 순간의 local costmap이 없어 그 회전의 원인은 여전히 정하지 못했다 |
 
 ### 두 번째 Gazebo 칸 시험 (사용자 19:2x "GPU 최대, 병렬")
 
