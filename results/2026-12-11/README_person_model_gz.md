@@ -179,8 +179,12 @@ G1(닿음) · G2 · G6은 여섯 판 모두 통과했다. 이 셋의 칸 판정�
   보는 것이다(비용 99 이상이면 막힘, 폭 없음).
 - [추측, 재생 시험] 20:08 v_cut의 `RESUME by=lidar`는 이 조회가 사람을 비켜 그린 Nav2 길을 따라 했기 때문으로 보인다(재생에서
   `PERSON_LIDAR result=clear line=path near=0`). 곧은 줄로 보면 재생에서는 계속 막힘이고 3.0 s에 `PERSON_PLAN`이 나온다.
-  확인 판의 `PERSON_LIDAR` 줄로 확정한다. 사람 칸을 costmap이 싣지 못했으면(곧은 줄에서도 `near_blocked=0`) 그때
-  `person_cut_lidar_resume`를 끈다(사용자 허락: 더 조심하는 쪽).
+  20:08 판에는 조회 결과가 남지 않았고 다음 판은 바뀐 코드(곧은 줄 · Nav2 길 둘 다 봄)로 돌므로, 다음 판의 `PERSON_LIDAR` 줄은
+  그 판의 원인을 확인하고 20:08 가설을 뒷받침할 뿐 20:08 원인을 확정하지는 못한다.
+  `person_cut_lidar_resume`를 끌지는 `near_blocked` 하나로 정하지 않는다: `near`(사람 근처 표본이 있었는지), `min_to_person`,
+  판 기록의 참 사람 자리(`object_track`), costmap · TF가 있었는지(없으면 조회가 막힘 없음으로 돌아옴)를 함께 보고,
+  사람이 서 있는 동안 그 자리 근처 표본이 있었는데도 막힌 칸이 없었을 때(costmap이 사람을 싣지 못함)만 끈다(사용자 허락:
+  더 조심하는 쪽). 판별하지 못하면 끄지 않고 보고한다.
 - [추측, 재생 시험] 12-10 p_leave 판 1 꼴(사람이 Nav2 우회 길 쪽으로 비킴)은 새 동작으로도 세 번 다시 선다. Gazebo에서 G13에
   걸리면 (가)로 바꾸지 않고 보고한다.
 - 판정: G13(같은 사람 앞 다시 섬 ≤ 1, 다시 간 줄 = `PERSON_RESUME` · `PERSON_REJOIN` · `PERSON_FALLBACK`) `ba9a0316` · `5bef47f1`.
