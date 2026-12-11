@@ -29,9 +29,9 @@ CLEANER=${CLEANER:-pode2}
 place() {
   [[ $CLEANER =~ ^pode[0-9]+$ && -n ${HOST[$CLEANER]:-} ]] \
     || { echo "CLEANER($CLEANER)가 HOSTS 안에 있어야 한다"; exit 2; }
-  local spots=("0.38 0.10 1.5708" "0.64 0.10 1.5708") i=0 ns
+  local spots=("0.38 0.103 1.5708" "0.64 0.103 1.5708") i=0 ns
   for ns in "${NAMES[@]}"; do
-    if [ "$ns" = "$CLEANER" ]; then POSE[$ns]="0.12 0.10 1.5708"; else POSE[$ns]=${spots[$i]}; i=$((i + 1)); fi
+    if [ "$ns" = "$CLEANER" ]; then POSE[$ns]="0.12 0.103 1.5708"; else POSE[$ns]=${spots[$i]}; i=$((i + 1)); fi
   done
 }
 PEERS=$(IFS=,; echo "${NAMES[*]}")

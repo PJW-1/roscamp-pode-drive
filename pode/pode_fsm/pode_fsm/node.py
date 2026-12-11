@@ -95,7 +95,7 @@ class PodeFsmNode(Node):
         declare("no_motion_dock_s", nm_defaults.dock_s)
         declare("no_motion_dock_ids", list(nm_defaults.dock_ids))
         declare("initial_x", 0.12)
-        declare("initial_y", 0.10)
+        declare("initial_y", 0.103)
         declare("initial_yaw", 1.5708)
         declare("robot_id", self.get_namespace().strip("/") or "pode1")
         declare("contract_file", "")

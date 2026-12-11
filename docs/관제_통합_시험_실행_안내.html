@@ -159,9 +159,9 @@ svg .ah { fill: var(--arrow); }
 <div class="cmd"><pre><code>ps aux | grep -E "yolo|sensor_fusion|aruco|lidar_filter" | grep -v grep</code></pre></div>
 <div class="cmd"><pre><code>cd ~/nav2fleet_real</code></pre></div>
 <h3>pode1</h3>
-<div class="cmd"><pre><code>DOCK_STUB=1 PEER_ROBOTS=pode1,pode2 ./start.sh pode1 0.12 0.10 1.5708</code></pre></div>
+<div class="cmd"><pre><code>DOCK_STUB=1 PEER_ROBOTS=pode1,pode2 ./start.sh pode1 0.12 0.103 1.5708</code></pre></div>
 <h3>pode2</h3>
-<div class="cmd"><pre><code>DOCK_STUB=1 PEER_ROBOTS=pode1,pode2 ./start.sh pode2 0.38 0.10 1.5708</code></pre></div>
+<div class="cmd"><pre><code>DOCK_STUB=1 PEER_ROBOTS=pode1,pode2 ./start.sh pode2 0.38 0.103 1.5708</code></pre></div>
 <h3>끄기</h3>
 <div class="cmd"><pre><code>./stop.sh</code></pre></div>
 <p class="note">로봇의 도메인 · RMW · 서버 주소는 배포 폴더의 <code>~/nav2fleet_real/net.sh</code>에 따로 있습니다(<code>env.sh</code>가 읽음). 저장소 <code>tools/net/net_ds.sh</code>의 <code>DS_FLEET</code>를 바꿔도 로봇에는 반영되지 않으므로, 서버 주소가 바뀌면 로봇마다 <code>net.sh</code>도 같게 고치고 <code>./stop.sh</code> 뒤 다시 띄웁니다. 띄운 뒤 <a href="#s8">8절</a> ④로 로봇 노드가 받은 값을 봅니다.</p>
@@ -171,8 +171,8 @@ svg .ah { fill: var(--arrow); }
 <div class="tbl"><table>
 <thead><tr><th>로봇</th><th>자리</th><th>x (m)</th><th>y (m)</th><th>yaw (rad)</th></tr></thead>
 <tbody>
-<tr><td><code>pode1</code></td><td>P-1</td><td>0.12</td><td>0.10</td><td>1.5708 (+y 방향)</td></tr>
-<tr><td><code>pode2</code></td><td>P-2</td><td>0.38</td><td>0.10</td><td>1.5708 (+y 방향)</td></tr>
+<tr><td><code>pode1</code></td><td>P-1</td><td>0.12</td><td>0.103</td><td>1.5708 (+y 방향)</td></tr>
+<tr><td><code>pode2</code></td><td>P-2</td><td>0.38</td><td>0.103</td><td>1.5708 (+y 방향)</td></tr>
 </tbody></table></div>
 <div class="tbl"><table>
 <thead><tr><th>앞에 붙인 값</th><th>뜻 (<code>start.sh</code> 머리 주석)</th></tr></thead>

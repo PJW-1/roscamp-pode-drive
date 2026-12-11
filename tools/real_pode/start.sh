@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bringup + Nav2 + pode_fsm을 뒤에서 띄운다:  start.sh pode1 0.12 0.10 1.5708 [0.12]
+# bringup + Nav2 + pode_fsm을 뒤에서 띄운다:  start.sh pode1 0.12 0.103 1.5708 [0.12]
 # (namespace, 지도 위 로봇 자리 x y yaw, 속도 m/s 기본 0.12). 기록: logs/launch_*.log
 # 두 대 이상이면 PEER_ROBOTS=pode1,pode2 start.sh ...  (peer 층을 켠다. 안 주면 꺼짐)
 # 도킹 대역을 PC에서 돌리면 DOCK_STUB=1 start.sh ...  (pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다)
@@ -30,9 +30,9 @@ if [ -n "$nomo" ]; then
   if [ $# -eq 1 ]; then
     # 로봇별 기본 시작 자리: fleet_map_v7 주차 P-1~P-3 (x y yaw)
     case $1 in
-      pode1) set -- pode1 0.12 0.10 1.5708 ;;
-      pode2) set -- pode2 0.38 0.10 1.5708 ;;
-      pode3) set -- pode3 0.64 0.10 1.5708 ;;
+      pode1) set -- pode1 0.12 0.103 1.5708 ;;
+      pode2) set -- pode2 0.38 0.103 1.5708 ;;
+      pode3) set -- pode3 0.64 0.103 1.5708 ;;
       *) echo "no default start pose for $1; give X Y YAW"; exit 2 ;;
     esac
   fi

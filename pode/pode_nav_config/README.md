@@ -37,7 +37,7 @@ M=tools/real_pode/maps   # 실물 키트 지도, v7 배치(1.98 x 0.99 m)
 ros2 launch pode_nav_config nav2.launch.py namespace:=pode1 \
     map:=$M/arena_v7_a.yaml map_fine:=$M/arena_v7_fine.yaml \
     keepout_mask:=$M/arena_v7_keepout.yaml \
-    initial_x:=0.12 initial_y:=0.10 initial_yaw:=1.5708   # P-1, 북쪽
+    initial_x:=0.12 initial_y:=0.103 initial_yaw:=1.5708   # P-1, 북쪽
 ```
 
 실물 Pode 한 대(제조사 bringup, cmd_vel 감시, pode_fsm, 속도를 낮춘 설정 사본)는 `tools/real_pode/`의 묶음으로 띄운다(그 README).

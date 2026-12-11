@@ -133,14 +133,14 @@ kill $rec 2>/dev/null
 args() { cat "$root/$1/nav2fleet_real/logs/start_args" 2>/dev/null; }
 setup
 run start t11 > /dev/null 2>&1; run stop > /dev/null 2>&1
-check "기본(청소 pode2) 시작 자리" "$([ "$(args robot-a)" = "pode1 0.38 0.10 1.5708 pode1,pode2,pode3 1" ] \
-  && [ "$(args robot-b)" = "pode2 0.12 0.10 1.5708 pode1,pode2,pode3 1" ] \
-  && [ "$(args robot-c)" = "pode3 0.64 0.10 1.5708 pode1,pode2,pode3 1" ] && echo 0 || echo 1)"
+check "기본(청소 pode2) 시작 자리" "$([ "$(args robot-a)" = "pode1 0.38 0.103 1.5708 pode1,pode2,pode3 1" ] \
+  && [ "$(args robot-b)" = "pode2 0.12 0.103 1.5708 pode1,pode2,pode3 1" ] \
+  && [ "$(args robot-c)" = "pode3 0.64 0.103 1.5708 pode1,pode2,pode3 1" ] && echo 0 || echo 1)"
 setup
 CLEANER=pode3 run start t11b > /dev/null 2>&1; CLEANER=pode3 run stop > /dev/null 2>&1
-check "CLEANER=pode3 시작 자리" "$([ "$(args robot-a)" = "pode1 0.38 0.10 1.5708 pode1,pode2,pode3 1" ] \
-  && [ "$(args robot-b)" = "pode2 0.64 0.10 1.5708 pode1,pode2,pode3 1" ] \
-  && [ "$(args robot-c)" = "pode3 0.12 0.10 1.5708 pode1,pode2,pode3 1" ] && echo 0 || echo 1)"
+check "CLEANER=pode3 시작 자리" "$([ "$(args robot-a)" = "pode1 0.38 0.103 1.5708 pode1,pode2,pode3 1" ] \
+  && [ "$(args robot-b)" = "pode2 0.64 0.103 1.5708 pode1,pode2,pode3 1" ] \
+  && [ "$(args robot-c)" = "pode3 0.12 0.103 1.5708 pode1,pode2,pode3 1" ] && echo 0 || echo 1)"
 
 # 12. HOSTS가 없거나 틀리면 아무 로봇에도 닿지 않고 2로 끝난다
 setup

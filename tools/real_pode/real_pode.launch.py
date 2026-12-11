@@ -86,7 +86,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("namespace", default_value="pode1"),
         DeclareLaunchArgument("initial_x", default_value="0.12"),
-        DeclareLaunchArgument("initial_y", default_value="0.10"),
+        DeclareLaunchArgument("initial_y", default_value="0.103"),
         DeclareLaunchArgument("initial_yaw", default_value="1.5708"),
         # costmap 지도(2.5 cm)
         DeclareLaunchArgument("map", default_value=str(MAPS / "arena_v7_a.yaml")),

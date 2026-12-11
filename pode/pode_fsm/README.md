@@ -75,7 +75,7 @@ Gazebo에서 Pode 한 대를 Nav2와 함께 돌리는 방법은 `sim/fleet_gz_si
 
 ```bash
 ros2 launch pode_fsm pode_fsm.launch.py namespace:=pode1 no_motion:=true \
-    initial_x:=0.12 initial_y:=0.10 initial_yaw:=1.5708
+    initial_x:=0.12 initial_y:=0.103 initial_yaw:=1.5708
 ```
 
 `no_motion:=true`(기본 `false`)면 Nav2 없이 혼자 돈다. FSM은 그대로 두고 Nav2 액션만 대역(`no_motion.py`)으로 바꾼다:

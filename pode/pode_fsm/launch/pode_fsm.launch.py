@@ -72,7 +72,7 @@ def generate_launch_description():
                                           " 자세를 목표로 옮긴다(설계 4.5)"),
         DeclareLaunchArgument("initial_x", default_value="0.12",
                               description="no_motion일 때 시작 자세 x(m)"),
-        DeclareLaunchArgument("initial_y", default_value="0.10",
+        DeclareLaunchArgument("initial_y", default_value="0.103",
                               description="no_motion일 때 시작 자세 y(m)"),
         DeclareLaunchArgument("initial_yaw", default_value="1.5708",
                               description="no_motion일 때 시작 방향(rad)"),

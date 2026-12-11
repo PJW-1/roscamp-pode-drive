@@ -23,7 +23,7 @@ from pode_fsm.loc_trust import (
     parse_slots,
 )
 
-V7_SLOTS = "P-1:0.12,0.10,90;P-2:0.38,0.10,90;P-3:0.64,0.10,90"
+V7_SLOTS = "P-1:0.12,0.103,90;P-2:0.38,0.103,90;P-3:0.64,0.103,90"
 # 다시 놓을 때 AMCL에 주는 불확실성: 자리 오차 3 cm, 방향 5도
 REINIT_XY_VAR = 0.03 ** 2
 REINIT_YAW_VAR = math.radians(5.0) ** 2

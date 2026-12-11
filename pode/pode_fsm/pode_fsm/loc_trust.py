@@ -41,7 +41,7 @@ class Slot:
     yaw: float  # rad
 
 
-# ---- "P-1:0.12,0.10,90;P-2:..." (각도는 도) ----
+# ---- "P-1:0.12,0.103,90;P-2:..." (각도는 도) ----
 def parse_slots(text: str) -> list[Slot]:
     slots = []
     for part in text.split(";"):
