@@ -215,6 +215,35 @@ def test_pre_only_skips_the_gz_lock_and_stops_before_gazebo():
     gz_lock = chain.index('exec 7> "$GZLOCK"')
     assert pre_lock < gz_lock < chain.index("fi", gz_lock)  # gz.lock은 앞단만일 때 잡지 않는다
     assert chain.index('exec 8> "$HEAVY"') < pre_lock  # 무거운 작업 잠금(칸)은 늘 잡는다
-    stop = chain.index('[ "${PRE_ONLY:-0}" = 1 ] && { step "pre-only: stop before gazebo"; exit 0; }')
+    stop = chain.index('step "pre-only: stop before gazebo"; exit 0')
     assert chain.index('step "headless"') < stop < chain.index('step "gazebo"') < chain.index("run_gap4.sh", stop)
     assert chain.count("run_gap4.sh") == 1 + chain[:stop].count("run_gap4.sh")  # Gazebo 판은 멈춤 뒤에만 부른다
+
+
+# ---- 앞단만 뒤 Gazebo만(GZ_ONLY=1): 같은 커밋 · 계획의 앞단 통과 기록, 빌드 폴더 잠금, 지금 트리 검사(Codex 12-11 21:43) ----
+def test_gz_only_needs_a_passed_pre_run_of_this_commit_and_plan():
+    chain = (HERE / "chain_gap4.sh").read_text(encoding="utf-8")
+    gz = chain.index('if [ "${GZ_ONLY:-0}" = 1 ]; then')
+    check = chain.index('[ "$(cat "$PRE_OK" 2>/dev/null)" = "$FULL_REV $TAG" ] || {', gz)
+    run = chain.index('LOCKS_INHERITED=1 bash "$HERE/run_gap4.sh"', gz)
+    assert check < run < chain.index('step "build"')  # 기록을 본 뒤에만 판, 빌드 · 시험은 다시 하지 않는다
+    assert chain.index('[ -z "$st" ] || { echo "worktree dirty; stop"; exit 1; }') < gz  # 판 직전 지금 트리를 본다
+    assert chain.index('FULL_REV=$(rgit "$W" rev-parse HEAD)') < gz
+
+
+def test_pre_ok_is_cleared_first_and_written_only_after_headless_passes():
+    chain = (HERE / "chain_gap4.sh").read_text(encoding="utf-8")
+    clear = chain.index('rm -f "$PRE_OK"')
+    write = chain.index('echo "$FULL_REV $TAG" > "$PRE_OK"')
+    assert chain.index('if [ "${GZ_ONLY:-0}" = 1 ]; then') < clear < chain.index('step "build"')
+    assert chain.index('|| { echo "headless failed; stop (see $HR)"; exit 1; }') < write
+    assert write < chain.index('step "pre-only: stop before gazebo"')
+    assert chain.count('> "$PRE_OK"') == 1
+
+
+def test_every_mode_holds_the_build_dir_lock_and_modes_do_not_mix():
+    chain = (HERE / "chain_gap4.sh").read_text(encoding="utf-8")
+    lock = chain.index('exec 6> "$B/.chain.lock"')
+    assert chain.index('flock 8 ||') < lock < chain.index('flock 6 ||') < chain.index('if [ "${GZ_ONLY:-0}" = 1 ]; then')
+    assert 'PRE_ONLY=1 and GZ_ONLY=1 together' in chain
+    assert chain.index('PRE_ONLY=1 and GZ_ONLY=1 together') < chain.index('exec 8> "$HEAVY"')
