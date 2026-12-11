@@ -40,7 +40,7 @@ WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴�
 
 - fake_robots에서 늘어난 8개는 새 시험 `test_world_dock_front.py`다. 앞 자리 W_F에서 Dock하면 W에 W 방향으로 도킹, 주차 P-1(E-1에서), 도크 자리에서 Dock, 앞 자리지만 30° 틀어 섬(거절), 먼 자리(거절), 도크가 아닌 노드(거절), 바퀴 고장 중 도킹(옮기지 않음), v7 운반 판(시드 1)이 DOCK_FAILED 없이 주문을 모두 끝냄.
 - 고치기 전 커밋에서 새 시험이 실패하는 것을 먼저 확인했다(앞 자리 · 주차 · 운반 판 3개 실패).
-- 개인 쪽 합친 트리(팀 dev + 개인 main)에 이 브랜치를 더한 전체 시험(12-11): 이 PR 전에 합친 트리에서만 실패하던 ZoneWorld 청소 시험 4건(`test_world_cleaner`)과, 팀 dev에서도 실패하던 pode_fsm `test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`가 모두 통과했다. 합친 트리에서만 남은 실패는 개인 쪽 전용 시험 1건(`test_world_local_yield`, 팀 트리에 없음)이고, 이 PR이 바꾼 도킹과는 다른 원인으로 보고 따로 보는 중이다.
+- 개인 쪽 합친 트리(팀 dev + 개인 main)에 이 브랜치를 더한 전체 시험(12-11): 이 PR 전에 합친 트리에서만 실패하던 ZoneWorld 청소 시험 4건(`test_world_cleaner`)과, 팀 dev에서도 실패하던 pode_fsm `test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`가 모두 통과했다. 합친 트리에서만 남은 실패는 개인 쪽 전용 시험 1건(`test_world_local_yield`, 팀 트리에 없음)이고, 이 PR을 더한 뒤에도 실패해 원인을 조사하는 중이다(이 PR의 도킹 변경과 관계가 있는지는 아직 모른다).
 
 ## 같이 봐 주면 좋은 것
 
