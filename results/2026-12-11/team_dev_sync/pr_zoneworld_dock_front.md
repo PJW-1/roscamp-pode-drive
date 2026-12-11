@@ -1,6 +1,6 @@
 # 팀 PR 본문 초안: fix/zoneworld-dock-front-2026-12-11 → dev
 
-사용자가 직접 낸다(창 2는 팀 레포에 올리지 않음). 브랜치는 개인 저장소 origin에 push함, 팀 dev `d5016ddb`에서 갈라짐, 커밋 7개(끝 `ebb2303f`). 커밋 메시지는 팀 형식이고 AI 표시가 없다.
+사용자가 직접 낸다(창 2는 팀 레포에 올리지 않음). 브랜치는 개인 저장소 origin에 push함, 팀 dev `d5016ddb`에서 갈라짐, 커밋 11개(끝 `b4964008`). 커밋 메시지는 팀 형식이고 AI 표시가 없다.
 
 ---
 
@@ -13,6 +13,7 @@
 1. **헤드리스 세계(ZoneWorld)가 앞 자리 Dock을 거절했다.** `sim/fake_robots/fake_robots/world/apply.py`는 도크 지점 0.05 m 안에서만 Dock을 받았다(`DOCK_NEAR_M`). 그래서 앞 자리에서 보낸 Dock은 명령 위반(I4)으로 실패하고, 관제가 DOCK_FAILED를 세 번 겪은 뒤 로봇을 격리해 주문이 끝나지 않았다. 가짜 Pode(`fake_pode_node.py`)는 이미 앞 자리 도킹을 흉내 내고 있어서 두 대역의 규칙이 달랐다.
 2. **pode_fsm 무동작 Dock 시험(`test_ros_no_motion.py`)이 팀 dev에서도 실패했다.** 시험은 P-1 근처에서 Dock을 보내는데, 가짜 Pode는 마커를 못 본 것(dock_blind)으로 실패하고 무동작 pode_fsm은 성공해서 두 결과가 달랐다.
 3. **옛 주차 y 0.10 사본이 남아 있었다.** v7 `dock_markers`는 주차 칸 y를 0.103으로 주는데, 시작 자세 기본값과 실행 안내 몇 곳이 0.10(3 mm 차이)이었다.
+4. **헤드리스 판정기가 도크에 선 로봇을 갈림목 정지로 잡았다.** `sim/fake_robots/fake_robots/world/invariants.py`는 pass 지점이 있는 구역을 갈림목으로 본다. #61의 앞 자리 W_F · O_F가 kind pass로 WORK_DOCK · OUT_DOCK 안에 있어서 두 도크 구역이 갈림목이 되었고, W · O에 도킹해 선 로봇이 5번 규칙(`I5_STANDING … stands in WORK_DOCK`)에 걸렸다. 예: v7 `hall_obstacle` 씨드 11에서 이런 실패가 여섯 번 났다. #61은 `store_situations.py:45`에서는 도킹 전용 앞 자리(`site.front_only`)를 빼 두었는데 판정기에는 그 처리가 없었다.
 
 ## 어떻게 고쳤나
 
@@ -25,6 +26,8 @@
 2. **무동작 Dock 시험이 도크 앞 자리에서 Dock을 보낸다.** Dock 전에 Q2로 간 뒤 Q2 → Q1 → W_F를 따라가 동쪽(마커 쪽)을 보고 선다. 한 구간이 20 s 결과 한도 안에 들도록 둘로 나눴다. 새 두 단계도 다른 단계처럼 가짜 Pode와 무동작 결과를 정확히 비교한다(`r == f`). 가짜 Pode가 이제 W에 도킹하므로 도킹 뒤 단계의 경로를 P-1 → E-1에서 W → M_E로 바꿨다(두 쪽 모두 연결 허용 0.15 m 안). 비교식은 그대로지만, 이 바꿈으로 "P-1에서 Dock한 직후 출발하는 동작"은 이 시험이 더는 비교하지 않는다(대신 W에서 Dock한 직후 출발을 비교한다).
 3. **주차 y 0.10을 0.103으로 맞췄다.** `pode_fsm`의 `loc_trust_ros.py` `V7_SLOTS`, `pode_fsm.launch.py`, `node.py` 기본 `initial_y`, `loc_trust.py` 주석, 두 README, `tools/real_pode`의 `real_pode.launch.py` · `start.sh` · README · `transport_cleaner/robots.sh` · `test_robots.sh`, 관제 통합 시험 실행 안내 HTML, `fleet_map_v7.yaml` 그림 주석. 시험 입력값 · 로그 예시처럼 일부러 0.10을 쓰는 곳은 그대로 두었다.
 
+4. **판정기가 도킹 전용 앞 자리를 갈림목에서 뺀다.** `invariants.py`가 `store_situations.py:45`와 같은 목록(`site.front_only`)에 든 노드만 빼고 갈림목을 정한다. 다른 갈림목 판정은 그대로다. 같은 구역에 진짜 pass 지점이 있으면 그 구역은 여전히 갈림목이다.
+
 `dock_front`를 끄는 옵션은 더하지 않았다.
 
 ## 시험
@@ -33,13 +36,15 @@ WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴�
 
 | 묶음 | 결과(이 브랜치) | 팀 dev `d5016ddb` |
 |---|---|---|
-| `sim/fake_robots` | 957 passed, 3 skipped | 949 passed, 3 skipped |
+| `sim/fake_robots` | 960 passed, 3 skipped | 949 passed, 3 skipped |
 | `pode/pode_fsm` | 748 passed, 6 skipped | 1 failed(`test_ros_no_motion`), 747 passed, 6 skipped |
 | `pc/fleet_core` | 2303 passed, 5 xfailed | (같음) |
 | `tools/real_pode/transport_cleaner/test_robots.sh` | 실패 0 | — |
 
 - fake_robots에서 늘어난 8개는 새 시험 `test_world_dock_front.py`다. 앞 자리 W_F에서 Dock하면 W에 W 방향으로 도킹, 주차 P-1(E-1에서), 도크 자리에서 Dock, 앞 자리지만 30° 틀어 섬(거절), 먼 자리(거절), 도크가 아닌 노드(거절), 바퀴 고장 중 도킹(옮기지 않음), v7 운반 판(시드 1)이 DOCK_FAILED 없이 주문을 모두 끝냄.
 - 고치기 전 커밋에서 새 시험이 실패하는 것을 먼저 확인했다(앞 자리 · 주차 · 운반 판 3개 실패).
+- fake_robots에서 늘어난 나머지 3개는 `test_world_invariants.py`의 새 시험이다: W · W_F · O · O_F에 선 로봇은 I5가 아님, 진짜 갈림목(W_X, J_E)에 선 로봇은 여전히 I5(앞 자리를 같은 구역에 더한 지도에서도), v7 `hall_obstacle` 씨드 11에 도크 구역 I5가 없음. 고치기 전 판정기로는 앞의 것과 마지막 것이 실패했고(`2 failed, 14 passed`), 고친 뒤 `16 passed`. 앞 자리가 든 구역 전체를 빼는 잘못된 고침은 둘째 시험이 잡는 것도 확인했다.
+- 위 표의 fake_robots · pode_fsm 수는 판정기 고침까지 넣은 뒤(fake_robots `b76b9114`, 마지막 커밋 `b4964008`은 시험 하나에 검사 한 줄을 더한 것) 다시 돌린 값이다. fleet_core와 `test_robots.sh`는 판정기 고침 전에 돌린 값이다(판정기 고침은 fake_robots 안의 파일만 바꾼다).
 - 개인 쪽 합친 트리(팀 dev + 개인 main)에 이 브랜치를 더한 전체 시험(12-11): 이 PR 전에 합친 트리에서만 실패하던 ZoneWorld 청소 시험 4건(`test_world_cleaner`)과, 팀 dev에서도 실패하던 pode_fsm `test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode`가 모두 통과했다. 합친 트리에서만 남은 실패는 개인 쪽 전용 시험 1건(`test_world_local_yield`, 팀 트리에 없음)이고, 이 PR을 더한 뒤에도 실패해 원인을 조사하는 중이다(이 PR의 도킹 변경과 관계가 있는지는 아직 모른다).
 
 ## 같이 봐 주면 좋은 것
