@@ -37,7 +37,7 @@ source install/setup.bash
 run_py() {  # <이름> <cwd> <대상> [잠금] [잠금 2]
   local label=$1 cwd=$2 tgt=$3 lock=${4:-} lock2=${5:-} rc
   if [ ! -e "$SRC/$cwd/$tgt" ]; then echo "$label absent" >> "$OUT/summary.txt"; return; fi
-  local cmd=(timeout -k 30 5400 nice -n 10 python3 -m pytest -q -p no:cacheprovider -o junit_family=xunit2
+  local cmd=(timeout -k 30 5400 nice -n "${TEST_NICE:-10}" python3 -m pytest -q -p no:cacheprovider -o junit_family=xunit2
              "--junitxml=$OUT/$label.xml" "$tgt")
   if [ -n "$lock2" ]; then (cd "$SRC/$cwd" && flock "$lock" flock "$lock2" "${cmd[@]}") > "$OUT/$label.log" 2>&1
   elif [ -n "$lock" ]; then (cd "$SRC/$cwd" && flock "$lock" "${cmd[@]}") > "$OUT/$label.log" 2>&1
