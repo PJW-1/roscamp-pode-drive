@@ -1,0 +1,5 @@
+[3_on] start 2026-12-11T03:30:15+09:00 full build=/home/pjw/gg_build/ngc1211/new/src/install domain=77 partition=ngc_h4_150377
+fleet_core /home/pjw/gg_build/ngc1211/new/src/build/fleet_core/fleet_core/__init__.py clean_band_from_plan True
+[3_on] stop: ships 8, laps 1
+[3_on] launch exit 1 after 336s 2026-12-11T03:35:51+09:00
+[guard] post: clean (WSL 14383 MB, Windows 15776 MB)

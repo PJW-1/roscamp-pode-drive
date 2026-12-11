@@ -12,6 +12,8 @@ from dataclasses import dataclass
 Point = tuple[float, float]
 
 # ---- 운반 로봇 Nav2 global costmap을 본뜬 값 ----
+# 옛 2.5 cm 지도 · 발자국 0.06 그대로다. 지금 costmap(1 cm 지도, 발자국 0.056 + 0.01)보다 칸을 적게 세어,
+# 남는 칸이 2칸 이상이면 지금 costmap에도 지날 칸이 있다(test_tuck이 확인)
 NAV_GRID_M = 0.025  # 칸 크기
 NAV_ORIGIN_M = -0.15  # 격자 원점(두 축 같음)
 NAV_INSCRIBED_M = 0.07  # 막힌 칸 중심에서 이 안의 칸 중심은 계획이 지나지 않는다
