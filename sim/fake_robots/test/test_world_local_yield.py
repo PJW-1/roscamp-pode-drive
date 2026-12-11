@@ -182,16 +182,17 @@ def test_the_wait_ends_when_the_way_clears():
 
 
 def test_with_the_real_fleet_the_steps_become_local_yield_events_in_order():
-    """hall_obstacle v7 씨드 11: 두 대가 마주쳐 낮은 pode1이 물러나고 높은 pode3은 BLOCKED."""
-    outcome = run_situation("hall_obstacle", "v7", 11, local_yield=True)
+    """express_both_ends d2 씨드 39: 두 대가 마주쳐 낮은 pode1이 물러나고 높은 pode2는 BLOCKED.
+    v7은 도크 앞 자리 W_F에 선 로봇이 Q2 길을 막아 모든 씨드에서 wait/ends가 먼저 나와 d2로 옮겼다."""
+    outcome = run_situation("express_both_ends", "d2", 39, local_yield=True)
     by_robot: dict = {}
     for _, e in outcome.world.events:
         if e.code == "LOCAL_YIELD":
             by_robot.setdefault(e.robot, []).append(e.detail)
     assert by_robot["pode1"][:4] == ["wait", "backup", "retry", by_robot["pode1"][3]]
     assert by_robot["pode1"][3].startswith("ends BLOCKED")
-    assert by_robot["pode3"][0] == "wait"
-    assert by_robot["pode3"][1].startswith("ends BLOCKED")
+    assert by_robot["pode2"][0] == "wait"
+    assert by_robot["pode2"][1].startswith("ends BLOCKED")
     for details in by_robot.values():  # 단계마다 wait로 시작해 ends로 끝난다
         first = [d.split()[0] for d in details]
         assert first[0] == "wait" and first[-1] == "ends"
