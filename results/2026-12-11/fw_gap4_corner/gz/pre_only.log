@@ -1,0 +1,34 @@
+== wait locks 2026-12-11T22:39:17+09:00
+== lock held /home/pjw/ros2camp/.heavy_run.lock2 (pre-only: no gz.lock, no gazebo) 2026-12-11T22:43:05+09:00
+== build dir lock held /home/pjw/gg_build/fw-gap4-clone1211/.chain.lock 2026-12-11T22:43:05+09:00
+rev e81ba4f72 unit /home/pjw/gz_runs/fw_gap4_corner_1211_unit_e81ba4f72 headless /home/pjw/gz_runs/fw_gap4_corner_1211_headless_e81ba4f72
+== build 2026-12-11T22:43:05+09:00
+Starting >>> iponic_bringup
+Finished <<< fleet_gz_sim [4.63s]
+Finished <<< iponic_bringup [4.71s]
+
+Summary: 13 packages finished [3min 24s]
+== unit tests 2026-12-11T22:46:31+09:00
+==> /home/pjw/gz_runs/fw_gap4_corner_1211_unit_e81ba4f72/fleet_core.txt <==
+......................................................................   [100%]
+2297 passed, 5 xfailed in 158.93s (0:02:38)
+
+==> /home/pjw/gz_runs/fw_gap4_corner_1211_unit_e81ba4f72/sim_nav_tools.txt <==
+................................................................         [100%]
+568 passed in 394.68s (0:06:34)
+
+==> /home/pjw/gz_runs/fw_gap4_corner_1211_unit_e81ba4f72/tools.txt <==
+.................................................                        [100%]
+121 passed in 169.46s (0:02:49)
+== headless 2026-12-11T22:58:36+09:00
+[N2 gap 0.04 corner 0.12] start 2026-12-11T22:58:37+09:00 domain 38
+[N2] end 127s 2026-12-11T23:00:44+09:00
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+{"edge_done": "lap 1: 4/4 edge legs, skipped []", "edge_done_skipped_none": true, "edge_legs_sent": ["clean_edge_0", "clean_edge_1", "clean_edge_2", "clean_edge_3"], "laps_end": true, "edge_path_wall_min_m": 0.09599999958252425, "want_m": 0.096, "corner_radius_m": 0.12, "corner_point": [1.884, 0.096], "corner_point_sent": false, "corner_arc_points": 20, "pass": true}
+[O gap 0.03 corner 0] start 2026-12-11T23:00:45+09:00 domain 38
+[O] end 129s 2026-12-11T23:02:54+09:00
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+{"edge_done": "lap 1: 4/4 edge legs, skipped []", "edge_done_skipped_none": true, "edge_legs_sent": ["clean_edge_0", "clean_edge_1", "clean_edge_2", "clean_edge_3"], "laps_end": true, "edge_path_wall_min_m": 0.085999999, "want_m": 0.086, "corner_radius_m": 0.0, "corner_point": [1.894, 0.086], "corner_point_sent": true, "corner_arc_points": 0, "pass": true}
+== pre-only: stop before gazebo 2026-12-11T23:02:55+09:00

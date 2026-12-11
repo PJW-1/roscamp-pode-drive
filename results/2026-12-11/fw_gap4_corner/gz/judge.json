@@ -1,0 +1,83 @@
+{
+ "n_runs": 5,
+ "o_runs": 2,
+ "items": {
+  "2a": true,
+  "2b": true,
+  "3": true,
+  "4": true,
+  "lap": true,
+  "runs": true,
+  "valid": true,
+  "5": true,
+  "1": true
+ },
+ "pass": true,
+ "judged_cell": "N2",
+ "criteria_sha256": "9af44840d09621e40ab4dfca3c8fd6fbf979db599db4f6716875008ed1fe3e18",
+ "per_run": {
+  "1_O": {
+   "valid": true,
+   "2a": false,
+   "2b": false,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  },
+  "2_N2": {
+   "valid": true,
+   "2a": true,
+   "2b": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  },
+  "3_N2": {
+   "valid": true,
+   "2a": true,
+   "2b": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  },
+  "4_O": {
+   "valid": true,
+   "2a": true,
+   "2b": false,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  },
+  "6_N2": {
+   "valid": true,
+   "2a": true,
+   "2b": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  },
+  "7_N2": {
+   "valid": true,
+   "2a": true,
+   "2b": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  },
+  "10_N2": {
+   "valid": true,
+   "2a": true,
+   "2b": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "lap": true
+  }
+ }
+}

@@ -1,0 +1,3 @@
+code e81ba4f721ff095c8a53fe082d57fcb0406f7ba0
+built e81ba4f721ff095c8a53fe082d57fcb0406f7ba0
+criteria criteria_gap4_corner.json sha256 9af44840d09621e40ab4dfca3c8fd6fbf979db599db4f6716875008ed1fe3e18: mem_min_mb 1500, watch_interval_s 10, run_timeout_min 15, rtf_retries 2, gap O 0.03 N2 0.04, corner O 0.0 N2 0.12

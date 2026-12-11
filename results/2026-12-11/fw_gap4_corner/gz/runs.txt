@@ -1,0 +1,12 @@
+1_O try 0 rtf 0.999875657347421 | [1_O] launch exit 1 after 191s 2026-12-11T23:27:11+09:00
+2_N2 try 0 rtf 1.0014641063553456 | [2_N2] launch exit 1 after 190s 2026-12-11T23:30:58+09:00
+3_N2 try 0 rtf 0.9998278788858143 | [3_N2] launch exit 1 after 190s 2026-12-11T23:34:46+09:00
+4_O try 0 rtf 1.0009382604964234 | [4_O] launch exit 1 after 180s 2026-12-11T23:38:24+09:00
+STOP O cell after 4_O (5.4) 2026-12-11T23:39:01+09:00
+5_O skipped: O cell stopped (5.4)
+6_N2 try 0 rtf 1.0017541681134332 | [6_N2] launch exit 1 after 191s 2026-12-11T23:42:12+09:00
+7_N2 try 0 rtf 0.9999980632244376 | [7_N2] launch exit 1 after 191s 2026-12-11T23:46:00+09:00
+8_O skipped: O cell stopped (5.4)
+9_O skipped: O cell stopped (5.4)
+10_N2 try 0 rtf 1.0017630677894316 | [10_N2] launch exit 1 after 191s 2026-12-11T23:49:48+09:00
+all done rc 0 2026-12-11T23:50:25+09:00
