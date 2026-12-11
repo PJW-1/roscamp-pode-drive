@@ -49,7 +49,7 @@ if [ "${GZ_ONLY:-0}" = 1 ]; then
   step "end rc $rc"
   exit $rc
 fi
-rm -f "$PRE_OK"
+rm -f "$PRE_OK" && [ ! -e "$PRE_OK" ] || { echo "cannot clear $PRE_OK; stop"; exit 1; }
 L=${L:-$HOME/gz_runs/${TAG}_unit_$REV}
 HR=${HR:-$HOME/gz_runs/${TAG}_headless_$REV}
 echo "rev $REV unit $L headless $HR"
@@ -83,6 +83,9 @@ mkdir -p "$L"
 step "headless"
 R=$HR bash "$HERE/headless_gap4.sh" "${PLAN[@]}" || { echo "headless failed; stop (see $HR)"; exit 1; }
 if [ "${PRE_ONLY:-0}" = 1 ]; then
+  # 앞단 동안 HEAD나 트리가 바뀌었으면 통과 기록을 남기지 않는다(앞단 끝에 다시 본다)
+  now=$(rgit "$W" rev-parse HEAD) && st=$(rgit "$W" status --porcelain) || exit 1
+  [ "$now" = "$FULL_REV" ] && [ -z "$st" ] || { echo "HEAD or tree changed during the pre run ($FULL_REV -> $now); no pass record"; exit 1; }
   echo "$FULL_REV $TAG" > "$PRE_OK" || exit 1
   step "pre-only: stop before gazebo"; exit 0
 fi

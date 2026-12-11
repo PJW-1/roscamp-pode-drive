@@ -247,3 +247,109 @@ def test_every_mode_holds_the_build_dir_lock_and_modes_do_not_mix():
     assert chain.index('flock 8 ||') < lock < chain.index('flock 6 ||') < chain.index('if [ "${GZ_ONLY:-0}" = 1 ]; then')
     assert 'PRE_ONLY=1 and GZ_ONLY=1 together' in chain
     assert chain.index('PRE_ONLY=1 and GZ_ONLY=1 together') < chain.index('exec 8> "$HEAVY"')
+
+
+# ---- 사슬 모드를 실제로 돌려 본다(가짜 빌드 · 시험 · 헤드리스 · 판, Codex 12-11 21:47) ----
+_STUB_ENV = 'rgit() { local w=$1; shift; git -C "$w" "$@"; }\nsource_deps() { return 0; }\n'
+_STUB_STEP = '#!/usr/bin/env bash\necho {name} >> "$FAKE_LOG"\n{extra}exit ${{{rc}:-0}}\n'
+
+
+def _chain_tree(tmp_path: Path, headless_extra: str = "") -> dict:
+    w = tmp_path / "w"
+    s = w / "results" / "d" / "f" / "scripts"
+    s.mkdir(parents=True)
+    (s / "chain_gap4.sh").write_bytes((HERE / "chain_gap4.sh").read_bytes())
+    (s / "env_gap4.sh").write_text(_STUB_ENV, encoding="utf-8")
+    (s / "build_gap4.sh").write_text(_STUB_STEP.format(
+        name="build", extra='mkdir -p "$B/install"; : > "$B/install/local_setup.bash"\n', rc="FAKE_BUILD_RC"), encoding="utf-8")
+    (s / "headless_gap4.sh").write_text(_STUB_STEP.format(name="headless", extra=headless_extra, rc="FAKE_HEADLESS_RC"),
+                                        encoding="utf-8")
+    (s / "run_gap4.sh").write_text(_STUB_STEP.format(name="run_gap4", extra="", rc="FAKE_RUN_RC"), encoding="utf-8")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    (fake_bin / "python3").write_text('#!/bin/sh\nexit ${FAKE_PYTEST_RC:-0}\n', encoding="utf-8")
+    (fake_bin / "python3").chmod(0o755)
+    git = ["git", "-C", str(w), "-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run(["git", "init", "-q", str(w)], check=True)
+    subprocess.run(git + ["add", "-A"], check=True)
+    subprocess.run(git + ["commit", "-qm", "c"], check=True)
+    b = tmp_path / "B"
+    env = dict(os.environ, PATH=f"{fake_bin}:{os.environ['PATH']}", B=str(b), L=str(tmp_path / "L"),
+               HR=str(tmp_path / "HR"), HEAVY=str(tmp_path / "heavy.lock"), GZLOCK=str(tmp_path / "gz.lock"),
+               FAKE_LOG=str(tmp_path / "steps.log"))
+    for k in ("PRE_ONLY", "GZ_ONLY"):
+        env.pop(k, None)
+    head = subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    return {"w": w, "chain": s / "chain_gap4.sh", "b": b, "env": env, "git": git, "head": head,
+            "log": tmp_path / "steps.log"}
+
+
+def _run_chain(t: dict, **extra) -> tuple[int, list[str]]:
+    t["log"].unlink(missing_ok=True)
+    p = subprocess.run(["bash", str(t["chain"]), "--corner"], env=dict(t["env"], **extra), capture_output=True,
+                       text=True, timeout=60)
+    steps = t["log"].read_text().split() if t["log"].exists() else []
+    return p.returncode, steps
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash · flock 필요(WSL에서 돈다)")
+def test_chain_pre_only_then_gz_only_runs_each_part_once(tmp_path):
+    t = _chain_tree(tmp_path)
+    rc, steps = _run_chain(t, PRE_ONLY="1")
+    assert rc == 0 and steps == ["build", "headless"]  # 판은 돌지 않는다
+    assert (t["b"] / "pre_ok.txt").read_text().split() == [t["head"], "fw_gap4_corner_1211"]
+    rc, steps = _run_chain(t, GZ_ONLY="1")
+    assert rc == 0 and steps == ["run_gap4"]  # 빌드 · 시험은 다시 하지 않는다
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash · flock 필요(WSL에서 돈다)")
+@pytest.mark.parametrize("fail", ["FAKE_PYTEST_RC", "FAKE_HEADLESS_RC"])
+def test_chain_pre_only_failure_leaves_no_pass_record(tmp_path, fail):
+    t = _chain_tree(tmp_path)
+    t["b"].mkdir()
+    (t["b"] / "pre_ok.txt").write_text(f"{t['head']} fw_gap4_corner_1211\n")  # 앞선 통과 기록
+    rc, _ = _run_chain(t, PRE_ONLY="1", **{fail: "1"})
+    assert rc != 0 and not (t["b"] / "pre_ok.txt").exists()
+    rc, steps = _run_chain(t, GZ_ONLY="1")
+    assert rc != 0 and "run_gap4" not in steps
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash · flock 필요(WSL에서 돈다)")
+def test_chain_gz_only_refuses_without_a_matching_record_or_with_a_dirty_tree(tmp_path):
+    t = _chain_tree(tmp_path)
+    rc, steps = _run_chain(t, GZ_ONLY="1")
+    assert rc != 0 and steps == []
+    t["b"].mkdir(exist_ok=True)
+    (t["b"] / "pre_ok.txt").write_text("0" * 40 + " fw_gap4_corner_1211\n")  # 다른 커밋
+    rc, steps = _run_chain(t, GZ_ONLY="1")
+    assert rc != 0 and steps == []
+    (t["b"] / "pre_ok.txt").write_text(f"{t['head']} fw_gap4_1210\n")  # 다른 계획
+    rc, steps = _run_chain(t, GZ_ONLY="1")
+    assert rc != 0 and steps == []
+    (t["b"] / "pre_ok.txt").write_text(f"{t['head']} fw_gap4_corner_1211\n")
+    (t["w"] / "results" / "d" / "f" / "scripts" / "run_gap4.sh").write_text("#!/bin/sh\nexit 0\n# changed\n")
+    rc, steps = _run_chain(t, GZ_ONLY="1")
+    assert rc != 0 and steps == []  # 지금 트리가 더럽다
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash · flock 필요(WSL에서 돈다)")
+def test_chain_refuses_both_modes_and_an_uncleared_record(tmp_path):
+    t = _chain_tree(tmp_path)
+    rc, steps = _run_chain(t, PRE_ONLY="1", GZ_ONLY="1")
+    assert rc == 2 and steps == []
+    t["b"].mkdir()
+    (t["b"] / ".chain.lock").touch()
+    (t["b"] / "pre_ok.txt").write_text(f"{t['head']} fw_gap4_corner_1211\n")
+    t["b"].chmod(0o555)  # pre_ok.txt를 지울 수 없다
+    try:
+        rc, steps = _run_chain(t, PRE_ONLY="1")
+    finally:
+        t["b"].chmod(0o755)
+    assert rc != 0 and steps == []  # 지우지 못하면 빌드하지 않는다
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash · flock 필요(WSL에서 돈다)")
+def test_chain_pre_only_writes_no_record_when_head_moved_during_the_run(tmp_path):
+    t = _chain_tree(tmp_path, headless_extra='git -C "$W_REPO" -c user.email=t@t -c user.name=t commit -q --allow-empty -m moved\n')
+    rc, steps = _run_chain(t, PRE_ONLY="1", W_REPO=str(t["w"]))
+    assert steps == ["build", "headless"] and rc != 0 and not (t["b"] / "pre_ok.txt").exists()
