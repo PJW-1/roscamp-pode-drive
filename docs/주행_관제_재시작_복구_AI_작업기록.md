@@ -1,6 +1,6 @@
 # 주행 관제(fleet) 재시작 복구 — AI 작업 기록 (C-01)
 
-- **판:** v0.3 (2026-12-11)
+- **판:** v0.4 (2026-12-11)
 - **기준 코드:** `test/it-1212` `7dccda4` = 팀 `dev` `d5016dd` + ② · ③ · ⑤ + ④. 작업 사본은 `.claude/worktrees/it-1212`. 아래 사실은 이 커밋의 코드에서 읽은 것입니다.
 - **코드는 아직 `dev`에 없습니다.** ① 브리지만 `dev`에 병합(PR #62, `d5016dd`). ② ~ ⑤는 브랜치만 push됐고 PR은 아직 없습니다(12-11 확인). 설계 · 계획 문서(`docs/superpowers/...`)도 `test/it-1212`에서 엽니다(어느 문서가 `dev`에 있는지는 사람용 12장).
 - **fleet 개발 요청 16판은 커밋 전 초안입니다.** 사용자 검토 뒤 fleet 담당에게 전달할 예정이고, 커밋 여부는 사용자가 정합니다. 브랜치(`dev` · C-01 브랜치 넷 · `test/it-1212`)에 있는 판은 15판(F-1 ~ F-25)입니다. 아래의 F-26 ~ F-35는 16판 초안에만 있습니다.
@@ -240,7 +240,7 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 - 실물 Pode에서 대기 자리 판정(0.15 m)과 `LOCALIZING` 처리. 노드 시험과 대역으로만 확인됐습니다.
 - `RECOVERY_BLOCKED`가 진짜 브리지 · DB 위에서 알림 줄로 뜨는지(노드 시험과 브리지 `test_fleet_events.py` 단위 시험만).
 - 진짜 central과의 모드 전환(C-15 전이라 하지 않음).
-- `NOT_STOPPED`가 웹 `REJECT_REASON_TEXT`에 없어 코드 그대로 보이는 것이 의도인지.
+- (해결 12-11, ④ `5297ff8`) `NOT_STOPPED` 등 요청 거절 사유가 웹 `REJECT_REASON_TEXT`에 없어 코드 그대로 보이던 것: 13개 모두 화면 글을 넣음. 같은 커밋에서 운반 중 0개 보류 버튼을 [접수됨으로 되돌림]으로(`core/hold_buttons.py` · `admin/state.js`, 사례 2개).
 - 웹 `reinstateBlockedByHold`는 `robot_id`가 그 Pode인 `HELD` 건을 모두 봅니다(되살린 보류만이 아님). fleet은 되살린 보류만 거절하므로, 치움 · 격리로 생긴 `ROBOT_FAULT` 보류만 남은 Pode는 화면이 막는 듯 안내해도 fleet이 받아들입니다. 어느 쪽이 의도인지는 사용자 결정으로 넘겼습니다(검토 1차 R-08).
 
 ## 7. 남은 일과 Jira
@@ -273,3 +273,4 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 | v0.1 | 2026-12-11 | 처음 씀. `test/it-1212` `7dccda4` 코드 기준, 단계별 파일 · 함수 · 커밋 · 확인할 것, 시험 명령, 병합 주의, 설계와 다른 곳, 확인 못 한 것 |
 | v0.2 | 2026-12-11 | 검토 1차 반영(R-01~R-25) |
 | v0.3 | 2026-12-11 | 검토 2차(R-26 · R-27, 사람용만 고침). R-10 한계의 12-12 대처를 운영 절차로 정함(사용자 결정 12-11) |
+| v0.4 | 2026-12-11 | ④ 보완 `5297ff8`(운반 중 0개 보류 버튼, 거절 사유 화면 글)을 확인 못 한 것 목록에서 해결로 옮김 |
