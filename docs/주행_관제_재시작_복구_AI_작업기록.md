@@ -1,9 +1,9 @@
 # 주행 관제(fleet) 재시작 복구 — AI 작업 기록 (C-01)
 
-- **판:** v0.4 (2026-12-11)
+- **판:** v0.5 (2026-12-11)
 - **기준 코드:** `test/it-1212` `7dccda4` = 팀 `dev` `d5016dd` + ② · ③ · ⑤ + ④. 작업 사본은 `.claude/worktrees/it-1212`. 아래 사실은 이 커밋의 코드에서 읽은 것입니다.
 - **코드는 아직 `dev`에 없습니다.** ① 브리지만 `dev`에 병합(PR #62, `d5016dd`). ② ~ ⑤는 브랜치만 push됐고 PR은 아직 없습니다(12-11 확인). 설계 · 계획 문서(`docs/superpowers/...`)도 `test/it-1212`에서 엽니다(어느 문서가 `dev`에 있는지는 사람용 12장).
-- **fleet 개발 요청 16판은 커밋 전 초안입니다.** 사용자 검토 뒤 fleet 담당에게 전달할 예정이고, 커밋 여부는 사용자가 정합니다. 브랜치(`dev` · C-01 브랜치 넷 · `test/it-1212`)에 있는 판은 15판(F-1 ~ F-25)입니다. 아래의 F-26 ~ F-35는 16판 초안에만 있습니다.
+- **fleet 개발 요청 16판은 ② 브랜치(`feat/sprint6-c01-core`)에 커밋했습니다(12-11).** ③ · ⑤ · `test/it-1212`에도 ②를 합쳐 들어 있습니다. `dev`에 있는 판은 15판(F-1 ~ F-25)이고, 아래의 F-26 ~ F-40은 16판에만 있습니다.
 - **묶음 이름 대응:** 계획 · 커밋 · 코드 주석 · README의 "PR 1 ~ 4"는 ② = PR 1, ④ = PR 2, ③ = PR 3, ⑤ = PR 4입니다(순서가 엇갈림).
 - **사람용 안내:** [주행_관제_재시작_복구_안내.md](주행_관제_재시작_복구_안내.md) (그림 · 관리자 화면 · 4차 시험 점검표)
 - **읽는 이:** 이 작업을 이어받거나 C-01 PR을 검토할 AI 에이전트
@@ -18,14 +18,15 @@
 | 번호 | 뜻 | 원본 |
 |---|---|---|
 | C-01 | fleet 재시작 복구(① ~ ⑤). C-02 고장 입력(격리), C-09a fleet 사건 알림(`ReportEvent`), C-15 모드 전환 절차(브리지 · central) | `reports/스프린트_6회차/주문-운영-로드맵.md` |
-| RQ-F1 · RQ-F7 | fleet 담당에게 낸 요청: 재시작 복구 · 모드 전환 리셋 | fleet 개발 요청(15판 · 16판 초안) 3장 |
+| RQ-F1 · RQ-F7 | fleet 담당에게 낸 요청: 재시작 복구 · 모드 전환 리셋 | fleet 개발 요청(15판 · 16판) 3장 |
 | F-1 · F-10 · F-11 · F-13 · F-14 · F-18 · F-20 | **정함.** 12-09 회신으로 정한 것: 판정용 주문판 · 배정 열림 입력 · 세대 불일치 처리 · 모드 전환 신호 · 재시작 보류 상태별 · 바구니 확인 대기 · 이번 전환의 central 순환 | 요청 문서 5-2 (15판에도 있음) |
-| F-26 ~ F-33 | **제안(16판 초안 5-1 "토의할 것").** [다시 투입] 두 길(F-26) · 교통 결과 확인(F-27) · 새 입력 넷(F-28) · 닫히면 WORK 호출 거둠(F-29) · 리셋 때 FILLING → 쉼(F-30) · 대기열 멈춤 뒤 이어 하기(F-31) · 사건 `source`(F-32) · 대역 옵션(F-33). ② ③ ⑤ PR 리뷰에서 박정욱 님께 확인받을 것이고, 정한 근거로 쓰지 않습니다. 단 F-32는 사용자 결정 12-11로 정함 | 16판 초안 5-1 |
-| F-34 · F-35 | **정함(16판 초안 5-2).** `BASKET_CHECK`는 `fault_reason`으로(F-34) · 복구 중 거절 규칙(F-35) | 16판 초안 5-2 |
+| F-26 ~ F-33 | **제안(16판 5-1 "토의할 것").** [다시 투입] 두 길(F-26) · 교통 결과 확인(F-27) · 새 입력 넷(F-28) · 닫히면 WORK 호출 거둠(F-29) · 리셋 때 FILLING → 쉼(F-30) · 대기열 멈춤 뒤 이어 하기(F-31) · 사건 `source`(F-32) · 대역 옵션(F-33). ② ③ ⑤ PR 리뷰에서 박정욱 님께 확인받을 것이고, 정한 근거로 쓰지 않습니다. 단 F-32는 사용자 결정 12-11로 정함 | 16판 5-1 |
+| F-34 · F-35 | **정함(16판 5-2).** `BASKET_CHECK`는 `fault_reason`으로(F-34) · 복구 중 거절 규칙(F-35) | 16판 5-2 |
+| F-36 ~ F-40 | **F-37은 고침(③ `258400e`, 리뷰 요청), 나머지는 시험 뒤 토의(16판 5-1).** 재시작하면 치움 · 격리 · 락 표시가 사라짐(F-36) · 복구 중 Pode가 대기 자리로 떠남(F-37) · 지도에 못 오른 Pode가 fleet 전체를 멈춤(F-38) · 모드 전환 리셋 뒤 도크 붙잡기(F-39) · 그 밖 낮음(F-40) | 16판 5-1, 2-7 |
 | Q-04 · Q-17 · Q-29 | 재시작 보류 버튼 기준(결정) · 복구 중 명령은 `NOT_READY`(결정) · 끝 보고 `LATE_REPORT` 정리(열림) | `docs/설계/설계_검토_사항.md` |
 | "Ruling F9 · F11 · F12 · M1 · M2 · R5" | 코드 주석에 남은 구현 중 판단 번호. 저장소 문서에서 정의를 찾지 못함(6장) | — |
 
-fleet 개발 요청 16판 초안 경로: `.claude/worktrees/c01-core/reports/스프린트_6회차/개발요청_fleet_시험모드_재시작복구_2026-12-07_{사람용,AI용}.md`. 이 작업 사본(브랜치 `feat/sprint6-c01-mode-reset`)에 커밋 전 수정(M)으로만 있습니다. 15판은 `dev`의 같은 경로입니다.
+fleet 개발 요청 16판 경로: ② 브랜치 `feat/sprint6-c01-core`의 `reports/스프린트_6회차/개발요청_fleet_시험모드_재시작복구_2026-12-07_{사람용,AI용}.md`. 15판은 `dev`의 같은 경로입니다.
 
 ## 1. 전체 구조와 불변 조건
 
@@ -67,10 +68,10 @@ fleet 개발 요청 16판 초안 경로: `.claude/worktrees/c01-core/reports/스
   - contract 1.8: `reason_codes.late_report`, `robot_status: [BASKET_CHECK]`
 - **확인할 것:** 이미 `dev`. ②~⑤ 리뷰에서는 `_hold_active`가 ④에서 바뀐 점(2-5 `_announce_old_holds`)만 다시 봅니다.
 
-### 2-2. ② 주문 코어 + C-09a + C-02 = PR 1 (`feat/sprint6-c01-core` `4253fa4` → `dev`, TT-99 · TT-78 · TT-93)
+### 2-2. ② 주문 코어 + C-09a + C-02 = PR 1 (`feat/sprint6-c01-core` `cdea795`(12-11 16판) → `dev`, TT-99 · TT-78 · TT-93)
 
 - **목적:** 주문 코어가 배정 닫힘을 알고, 목록으로 되살리고, 리셋하고, 떨어진 보류의 버튼을 처리한다. Pode 격리 처리 본문(C-02). fleet WARN 이상 사건을 `ReportEvent`로 브리지 알림에(C-09a, 같은 PR로 합침, 12-10 사용자 "fleet 담당 검토를 한 PR로").
-- **근거:** recovery 설계 4-1 · 4-2 · 5-1 · 5-2, 계획 `plans/2026-12-10-sprint6-c01-core.md`("정한 것" 1 ~ 11), F-10 · F-35(정함), F-28 · F-29 · F-30(16판 초안 제안), Q-17, Q-29(되살린 보류 `LATE_REPORT` 유지 한 줄). C-09a는 `specs/2026-12-10-sprint6-c09a-report-event-design.md`.
+- **근거:** recovery 설계 4-1 · 4-2 · 5-1 · 5-2, 계획 `plans/2026-12-10-sprint6-c01-core.md`("정한 것" 1 ~ 11), F-10 · F-35(정함), F-28 · F-29 · F-30(16판 제안), Q-17, Q-29(되살린 보류 `LATE_REPORT` 유지 한 줄). C-09a는 `specs/2026-12-10-sprint6-c09a-report-event-design.md`.
 - **파일 · 함수:**
   - `fleet_core/common/commands.py`: `GATE_MODE` · `GATE_RECOVERY` · `GATE_MODE_SWITCH`, `DispatchGate` · `OpenTripIn` · `RecoverTrips` · `ResetOrders` · `BasketChecked`(모양 기준), `EventOut.trip_id`
   - `fleet_core/manager.py`: `set_dispatch_gate`(교통 층 + `orchestrator.on_dispatch_gate`), `recover_trips`(기록 → `validate.recover_problem` → `on_recover`, bool 반환), `reset_orders`, `has_revived_hold`, `on_order_board`(받아들였는지 bool 반환)
@@ -90,10 +91,10 @@ fleet 개발 요청 16판 초안 경로: `.claude/worktrees/c01-core/reports/스
   - 시험 파일: `pc/fleet_core/test/test_orders_gate.py` · `test_orders_recover.py` · `test_orders_detached.py` · `test_orders_isolated.py` · `test_orders_reset_arm.py` · `test_manager_recovery.py` · `test_input_reject.py` · `test_orders_force_ship_removed.py`, `pc/fleet_manager/test/test_report_queue.py` · `test_report_flush.py`, 브리지 `test_fleet_events.py`.
   - 명령: fleet_core 시험(3장). 기대: 모두 통과(12-11 전체 2412 passed, 5 xfailed).
 
-### 2-3. ③ fleet 노드 RQ-F1 = PR 3 (`feat/sprint6-c01-fleet` `ab67d3f` → ②, TT-100)
+### 2-3. ③ fleet 노드 RQ-F1 = PR 3 (`feat/sprint6-c01-fleet` `2a5af05` → ②, TT-100. 12-11 F-37 보완 포함, 2-7)
 
 - **목적:** 켜질 때 배정을 닫고, `Hello` 뒤 주문판을 받아 `list_open_trips`를 부르고(다시 부르기 포함), 첫 위치를 기다려 되살리기 · 바구니 확인 대기를 건 뒤 배정을 연다. [다시 투입]을 두 길로 나눈다.
-- **근거:** recovery 설계 5-5, 계획 `plans/2026-12-10-sprint6-c01-fleet.md`("빌더 판단" 1 ~ 11, "사용자에게 물은 것" 1 · 2), F-1 · F-11 · F-18(3차 회신의 `LOCALIZING` 덧붙임 포함) · F-34 · F-35(정함), F-26 · F-27(16판 초안 제안).
+- **근거:** recovery 설계 5-5, 계획 `plans/2026-12-10-sprint6-c01-fleet.md`("빌더 판단" 1 ~ 11, "사용자에게 물은 것" 1 · 2), F-1 · F-11 · F-18(3차 회신의 `LOCALIZING` 덧붙임 포함) · F-34 · F-35(정함), F-26 · F-27(16판 제안).
 - **파일 · 함수:**
   - `fleet_manager/open_trips.py`: `ListCaller`(`start` · `stop` · `on_board` · `due` · `expire` · `answer` · `_fail` · `waiting`), `ListAsk`, `Recovered`, `outside_rest_spot`
   - `fleet_manager/fleet_manager_node.py`: 생성자 `_gate = {GATE_MODE, GATE_RECOVERY}`, `_on_robot_state`(`_first_pose`: 운반 Pode의 첫 비 `LOCALIZING` 위치), `_on_order_board`(주문 코어가 받아들인 주문판만 `ListCaller.on_board`), `_report_answered`(첫 epoch에서 `ListCaller.start`), `_step_recovery`(틱마다 expire → due → `_try_finish_recovery` → `RECOVERY_WAIT` 로그), `_recovery_wait`, `_pose_missing`, `_try_finish_recovery`(첫 위치를 `startup_wait_s` 10초까지), `_list_answered`, `_finish_recovery`, `_on_reinstate`
@@ -109,14 +110,14 @@ fleet 개발 요청 16판 초안 경로: `.claude/worktrees/c01-core/reports/스
   - `INVALID_REQUEST`: ERROR 로그 + `RECOVERY_BLOCKED(cause=invalid_request)` 한 번, 같은 간격으로 계속 부름. 주문 코어 거절: `_recovery_rejected`, `RECOVERY_BLOCKED(cause=rejected ... open_trips=N)` 한 번, 다시 부르지 않음(fleet 재시작으로 풂). `RECOVERY_BLOCKED` 코드와 사건은 ⑤ 커밋 `5a117ad`에 있다(③ 브랜치에는 ERROR 로그만).
   - 확인 대기 대상: 되살린 `HELD`의 `robot_id`(운반 Pode일 때만, 빈 값은 조용히 건너뜀, 모르는 이름은 WARN 로그), 첫 위치 없음, 첫 위치가 자리 밖. 빈 목록이어도 자리 밖 Pode는 확인 대기.
   - [다시 투입] 경계: 움직이는 확인 대기 Pode → `NOT_STOPPED`, 지도에 아직 없음(보고 없음 · `LOCALIZING`뿐) → `NOT_READY`, 되살린 보류 남음(두 길 공통) → `ORDER_STATE`, 격리된 채 주문 묶임 → `ORDER_STATE`, 이미 치운 Pode는 확인 대기 표시가 남아도 격리 길의 까닭을 보임. 확인 대기 길은 길 · 목표 · 점유를 그대로 둔다.
-  - **알려진 한계(R-10, 코드는 고치지 않음):** 교통 층 표시는 fleet 메모리에만 있어 재시작하면 사라집니다. 치움 → `OUT_OF_SERVICE`(`traffic/zone/health.py` `confirm_clear`가 `m.health.fault`에 씀), 주행 실패 · Pode ERROR 격리 → `ERROR`(`traffic/zone/base.py` `_fail`), 락 풀림 → 노드 `_released` dict와 `traffic/zone/calls.py` `set_lock_released`(`lock_released` 칸). 새 프로세스는 표시 없는 로봇 객체로 시작하고, `_finish_recovery`는 `set_basket_check`만 겁니다. 락 풀림은 `_observe_lock`이 "다시 켜진 로봇이 잠긴 채 시작"만 반영하고 Pode가 보고하는 `lock` 값으로 되살리지 않습니다. 예외: Pode가 계속 `ERROR`를 보고하면 지도에 오른 뒤 `traffic/zone/progress.py` `_fail_on_error`(`m.placed and not m.health.fault`)로 다시 격리. 그 Pode 이름이 붙은 HELD가 남았으면 되살린 보류로 확인 대기. 사람용 9장. **12-12 대처(사용자 결정 12-11):** 운영 절차로 막음. 치운 · 고장 난 Pode는 꺼 둔 채 재시작(첫 위치 없음 → `_finish_recovery`가 반드시 `set_basket_check`), 못 끄면 재시작 직후 `/fleet/confirm_clear`(배정이 열린 뒤라 틈 있음), 락은 `/fleet/set_lock`으로 다시 풂. 관리자 웹에는 [치움] · 락 버튼이 없음. 코드 수정(예: Pode가 보고하는 `lock` 값으로 락 풀림 되살리기, 운행 제외 표시 보존)은 fleet 담당과 정함. 사람용 8장 5번 · 10장.
+  - **알려진 한계(R-10, 코드는 고치지 않음):** 교통 층 표시는 fleet 메모리에만 있어 재시작하면 사라집니다. 치움 → `OUT_OF_SERVICE`(`traffic/zone/health.py` `confirm_clear`가 `m.health.fault`에 씀), 주행 실패 · Pode ERROR 격리 → `ERROR`(`traffic/zone/base.py` `_fail`), 락 풀림 → 노드 `_released` dict와 `traffic/zone/calls.py` `set_lock_released`(`lock_released` 칸). 새 프로세스는 표시 없는 로봇 객체로 시작하고, `_finish_recovery`는 `set_basket_check`만 겁니다. 락 풀림은 `_observe_lock`이 "다시 켜진 로봇이 잠긴 채 시작"만 반영하고 Pode가 보고하는 `lock` 값으로 되살리지 않습니다. 예외: Pode가 계속 `ERROR`를 보고하면 지도에 오른 뒤 `traffic/zone/progress.py` `_fail_on_error`(`m.placed and not m.health.fault`)로 다시 격리. 그 Pode 이름이 붙은 HELD가 남았으면 되살린 보류로 확인 대기. 사람용 9장. **12-12 대처(사용자 결정 12-11):** 운영 절차로 막음. 치운 · 고장 난 Pode는 꺼 둔 채 재시작하고, `recovered epoch` 줄 뒤 바로 `/fleet/confirm_clear`로 다시 치움(12-11 (나)안). 꺼진 Pode가 있으면 `everyone_placed`가 거짓이라 교통 층이 돌지 않아 치우기 전에는 일을 받을 틈이 없고, `OUT_OF_SERVICE`는 `everyone_placed` 판정에서 빠져 치운 뒤 나머지가 움직임(F-38, 2-7). 처음 쓴 "꺼 둔 채 재시작만"은 fleet 전체를 멈추게 해 버림. 켜져 보고하는 Pode에는 쓰지 않음. 락은 `/fleet/set_lock`으로 다시 풂. 관리자 웹에는 [치움] · 락 버튼이 없음. 코드 수정(예: Pode가 보고하는 `lock` 값으로 락 풀림 되살리기, 운행 제외 표시 보존)은 fleet 담당과 정함. 사람용 8장 5번 · 10장.
   - 시험 파일: `pc/fleet_core/test/test_zone_basket_check.py` · `test_reinstate_paths.py`, `pc/fleet_manager/test/test_open_trips.py` · `test_node_recovery.py` · `test_node_recovery_stub.py`(대역 옵션별) · `test_adapters.py` · `test_node_wiring.py` · `test_mode_wiring.py` · `test_node_admin.py`.
   - 명령: fleet_core · fleet_manager 시험(3장). 기대: 모두 통과.
 
-### 2-4. ⑤ 모드 전환 리셋 RQ-F7 + contract 1.9 = PR 4 (`feat/sprint6-c01-mode-reset` `538c948` → ③, TT-102)
+### 2-4. ⑤ 모드 전환 리셋 RQ-F7 + contract 1.9 = PR 4 (`feat/sprint6-c01-mode-reset` `3fc45da` → ③, TT-102. ③ 보완을 합침, 2-7)
 
 - **목적:** `/system/mode`가 바뀌면 프로세스를 다시 켜지 않고 "켜진 직후"로 돌아가 ③ 길을 한 번 더 탄다. 끝 · 미완을 사건으로 알린다. 12-11 결정분(`RECOVERY_BLOCKED`, `MODE_SWITCHED` `ReportEvent`, `source` 주석)과 contract 1.9.
-- **근거:** recovery 설계 5-6 · 4-4(7판) · 8장, 계획 `plans/2026-12-10-sprint6-c01-mode-reset.md`("빌더 판단" 1 ~ 8, 사용자 결정 둘), F-13 · F-20(정함), F-30 · F-31 · F-33(16판 초안 제안), F-32(사용자 결정 12-11), 12-11 사용자 결정(모드 전환 때 자리 밖 Pode는 움직이던 것도 확인 대기 유지).
+- **근거:** recovery 설계 5-6 · 4-4(7판) · 8장, 계획 `plans/2026-12-10-sprint6-c01-mode-reset.md`("빌더 판단" 1 ~ 8, 사용자 결정 둘), F-13 · F-20(정함), F-30 · F-31 · F-33(16판 제안), F-32(사용자 결정 12-11), 12-11 사용자 결정(모드 전환 때 자리 밖 Pode는 움직이던 것도 확인 대기 유지).
 - **파일 · 함수:**
   - `fleet_manager/mode_switch.py` `ModeSwitch`: `on_central_state`(직전과 다른 값만 순번), `on_board`, `start`(대기열이 안 비었으면 `MODE_SWITCH_INCOMPLETE "report queue not empty"`), `resume`(30초 다시 셈), `on_recovered`, `central_ready`(이번 `SYNCING` = 시작 뒤 · 시작 5초 안쪽 · 시작 때 이미 `SYNCING` 가운데 가장 이른 것, 그 뒤 `RUNNING`, 그 뒤 주문판), `board_usable`, `check`(끝: 되살림 + 배정 열림 + 못 맞춘 로봇 없음 → `MODE_SWITCHED`, 30초 → `MODE_SWITCH_INCOMPLETE mode=… missing=…` 한 번). 상수 `SWITCH_LIMIT_S` 30 · `CENTRAL_LEAD_S` 5
   - `fleet_manager_node.py`: `_on_system_mode`(처음 값은 전환 아님), `_on_central_state`(늘 넣음), `_start_mode_switch`, `_reset_for_switch`(`recovery` 다시 걸기 → `core.reset_orders` → 새 `boot_id` · `ReportQueue.restart` · 기다리던 Hello 지움 → `ListCaller.stop` · 기다리던 목록 요청 지움 → 복구 상태 · `_first_pose` 지움 · `_pose_wait_from` 지금), `_step_mode_switch`, `_on_order_board`(전환 중이면 `board_usable`일 때만 목록에 묶음), `_finish_recovery`(`_switch.on_recovered`), `_recovery_blocked`, `_queue_event`(`EVENT_REPORT_CODES = (MODE_SWITCHED,)`), `RECOVERY_BLOCKED` 상수
@@ -141,7 +142,7 @@ fleet 개발 요청 16판 초안 경로: `.claude/worktrees/c01-core/reports/스
   - 시험 파일: `pc/fleet_manager/test/test_mode_switch.py` · `test_mode_switch_node.py` · `test_mode_sync.py` · `test_report_queue.py` · `test_report_flush.py` · `test_system_mode.py`, `pc/fleet_core/test/test_contract.py`, 브리지 `test_board_trips_stub.py` · `test_fleet_events.py`.
   - 명령: fleet_manager 시험 · contract 검사(3장). 기대: 모두 통과, contract 검사 심각 0.
 
-### 2-5. ④ 관리자 화면 · 명령 = PR 2 (`feat/sprint6-c01-admin` `d9f4ae5` → `dev`, TT-101)
+### 2-5. ④ 관리자 화면 · 명령 = PR 2 (`feat/sprint6-c01-admin` `6747a7e` → `dev`, TT-101. 12-11 보완 `5297ff8` · `6747a7e` 포함, 2-7)
 
 - **목적:** 떨어진 보류를 끝낼 관리 명령을 열고, 보류 직전 상태 · 되살림으로 버튼을 가르고, 확인 대기 Pode에 [다시 투입]을 보인다. 브리지 · 웹 · DB만 고친다.
 - **근거:** recovery 설계 5-1 · 5-3 · 5-4 · 4-3 · 6판(`held_from` → DB 함수), 계획 `plans/2026-12-10-sprint6-c01-admin.md`("설계와 코드가 어긋나 정한 것" 1 ~ 8, "사용자에게 물을 것"), Q-04(직전 상태 = `status_history.from_status`), 12-10 사용자 확정(화면 안내문에서 내부 이름 빼기).
@@ -168,6 +169,35 @@ fleet 개발 요청 16판 초안 경로: `.claude/worktrees/c01-core/reports/스
 - **`91f00be`(④ 합침)의 충돌 다섯 파일**(커밋 메시지 `# Conflicts:`): `docs/superpowers/specs/2026-11-18-order-db-design.md` · `docs/superpowers/specs/2026-12-10-sprint6-c01-recovery-design.md` · `docs/설계/설계_검토_사항.md` · `docs/설계/인터페이스_명세.md` · `pc/service_bridge/test/test_convert.py`. `test_convert.py`는 두 쪽 시험을 모두 둠(④의 `Reinstate` import · `fault_reason` 시험 + C-09a의 `ReportEvent` import · `test_event_in_copies_fields`). `7dccda4`는 ④의 `d9f4ae5`(importorskip)를 다시 합침.
 - **두 줄기가 같이 고친 파일**(`origin/dev...feat/sprint6-c01-mode-reset`과 `origin/dev...feat/sprint6-c01-admin`의 교집합): 위 충돌 파일 넷(문서) + `docs/superpowers/plans/2026-12-10-sprint6-c01-{admin,core,fleet,mode-reset}.md`, `pc/service_bridge/README.md`, `pc/service_bridge/service_bridge/ros/convert.py`, `pc/service_bridge/service_bridge/web/static/common/words.js`, `pc/service_bridge/service_bridge/web/static/test/words.test.js`, `pc/service_bridge/test/test_convert.py`. 실제 PR 병합 때 뒤에 들어가는 쪽이 이 파일들을 맞춥니다(시험 브랜치의 해결을 참고).
 - **확인할 것:** 3장 시험 전부. 사람용 10장 점검표.
+- **12-11 보완 뒤:** ④ `5297ff8` 합침 `3323465`(설계 판 이력 줄 충돌, 두 쪽 줄 모두 둠), ③ F-37 합침 `2e3d92d`, ④ `6747a7e` 합침 `fcf5f46`, 버튼 이음매 시험 `dd9c754`, ⑤(② 16판 `cdea795` · ③ 설계 줄 `911ce05` · 알림 이음매 시험 `0a25f83` 포함) 합침 `9f1def6`(설계 · 명세 이력 줄 충돌, 두 쪽 줄 모두 둠).
+
+### 2-7. 12-11 이음매 시험 · 메모리 상태 점검 · 보완
+
+조각별 시험은 각 브랜치를 그 브랜치의 설계와만 대조해, 코드와 시험이 같은 잘못된 가정을 공유하면 통과했습니다(12-11에 찾은 버튼 · 거절 글 문제가 그 예). 그래서 부품이 맞물리는 곳을 시험으로 묶고, fleet 메모리에만 있는 상태를 전수 점검했습니다.
+
+**이음매 시험 셋** (각각 한쪽을 일부러 틀리게 고쳐 실패하는지 확인함)
+
+| 시험 | 위치 | 대조하는 것 | 일부러 틀린 값 |
+|---|---|---|---|
+| `pc/service_bridge/test/test_reject_reason_text.py` | ④ `6747a7e` | `fleet_core/common/commands.py`의 `REJECT_*` · `FORCE_*` 값 ⊆ contract `request_rejected` ⊆ 웹 `REJECT_REASON_TEXT` 열쇠 | `NOT_STOPPED` 글을 지움 → 실패 |
+| `pc/fleet_core/test/test_contract.py` `test_every_bridge_alert_code_is_emitted_by_the_fleet_at_warn_or_above` | ⑤ (커밋은 이 문서와 같은 묶음) | 브리지 `ALERT_CODES` 코드마다 fleet 소스에 `"WARN"` · `"ERROR"` 수준으로 내는 곳이 있음(글자 그대로 또는 같은 값 상수, `SWAP_FAILED`는 `_CODES` · `failed_code`) | `COMM_LOST`를 INFO로 → 실패 |
+| `pc/fleet_core/test/test_hold_buttons_seam.py` | `test/it-1212`만(②와 ④가 둘 다 있어야 돔). ② · ④가 `dev`에 들어간 뒤 작은 후속 PR로 옮김 | 웹 버튼 사례 `hold_buttons_cases.json`의 떨어진 보류마다 (1) 보이는 버튼 가운데 주문 코어가 받는 것이 하나 이상, (2) 보이는 버튼마다 받히는 경우가 하나 이상. 치움 · 격리로 생긴 운반 중이 아니던 보류는 `uncertain` 0과 1을 모두 따짐 | 운반 중 0개 → [강제 출고 처리] 사례 → 실패 |
+
+**메모리 상태 점검** (에이전트가 코드 읽기와 `FleetManager`를 직접 부른 재현으로 판정. 결과는 16판 F-36 ~ F-40)
+
+| 점검 | 내용 | 처리 |
+|---|---|---|
+| A | 복구 중 · 확인 대기 Pode도 `tick_pick` → `_redirect`가 대기 자리로 보냄(재시작 0.6초 뒤 `MoveOrderCmd`) | **고침** ③ `258400e` `calls.py` `tick_pick`: `m.available and self._dispatch_open and not m.basket_check`일 때만 `_redirect`. 시험 5개 `test_zone_basket_check.py`(고치기 전 3개 실패 확인). F-37 |
+| B | `everyone_placed`가 거짓이면 교통 층이 돌지 않음. 꺼진 Pode, 운반 중 재시작으로 길 가운데 선 Pode(`pode_fsm` heartbeat 1.5초 뒤 정지 → `placement.py` `PLACEMENT_CONFLICT`, W_X → O_X 지점의 73%) | 12-12 절차(꺼 둔 Pode는 재시작 직후 `confirm_clear`로 다시 치움 — 사용자 (나)안, 코어에서 치우기 전 goal 0개 · 치운 뒤 움직임 · 켠 뒤에도 운행 제외 확인. 길 가운데 선 Pode는 손으로 노드에 옮김). 코드는 F-38 |
+| C | 모드 전환 `on_reset`이 `ReleaseCmd`를 내지 않아 작업대 `hold`가 남음 | F-39(주문 코어 후속) |
+| D ~ J | 대기 자리의 찬 바구니, central 칸의 끝 보고, 충전 표시, `record` 덮어쓰기, 알림 반복, 번호 재시작, 청소 바퀴 | F-40 알려진 한계 |
+| R-10 보충 | 락은 `RobotState.lock`으로 매 보고에 옴 | F-36 ①에 덧붙임 |
+
+**그 밖의 12-11 보완**
+- ④ `5297ff8`: 운반 중 0개 보류 → [접수됨으로 되돌림], 거절 사유 13개 화면 글, [강제 출고 처리] 창 문구, 설계 5-1 표(Q-04와 맞음).
+- ④ `6747a7e`: `reinstateBlockedByHold`가 `t.revived`도 봄(사용자 (가)안, 검토 1차 R-08 해결) + 거절 사유 이음매 시험.
+- ②: fleet 개발 요청 16판(사람용 · AI용) 커밋. F-26 ~ F-40.
+- **확인할 것:** `test_zone_basket_check.py`의 새 시험 5개가 "배정 닫힘"과 "확인 대기"를 따로 다루는지, 배정이 닫힌 동안 이미 가던 Pode는 그대로 가는지(`_redirect`만 건너뜀). 서비스 정지(PAUSE)는 배정을 닫지 않으므로 빈 Pode를 대기 자리로 보내는 동작이 그대로인지.
 
 ## 3. 시험 명령과 결과
 
@@ -205,6 +235,16 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 | contract | — | 종료 코드 0, 심각 0 · 주의 6(모두 `pode/` 쪽 키 없는 토픽 이름, C-01과 무관) |
 | DB `design/db/tests` | — | 159 passed (`test_constraints.py` · `test_notify.py` 포함 폴더 전체) |
 
+12-11 보완 뒤(`test/it-1212` `9f1def6`, 이음매 시험 셋 포함):
+
+| 시험 | 결과 |
+|---|---|
+| fleet_core | 2443 passed, 5 xfailed (버튼 이음매 25 · 알림 이음매 1 포함). ③ 단독 2408, ⑤ 단독 2413 |
+| fleet_manager | 515 passed (`install`은 본 checkout의 빌드를 씀) |
+| contract 대조 `tools/ci/check_contract.py` | 통과 |
+| 브리지 (ROS 없이) | 580 passed, 12 skipped. ④ 단독 556 passed, 12 skipped |
+| 화면 JS | 158 |
+
 ## 4. 병합 때 주의
 
 1. **PR 순서:** ② → `dev`, ③ → ②, ⑤ → ③, ④ → `dev`. ③ · ⑤는 앞 PR이 병합되면 기준 브랜치를 `dev`로 바꿉니다(`docs/브랜치_운영_안내.md`).
@@ -213,7 +253,7 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 4. **④가 ②보다 먼저 `dev`에 들어가면:** 브리지가 `force_ship` · `requeue_trip` · `reinstate`(basket)를 보내도 ② 전의 fleet은 떨어진 보류를 모르고 `requeue_trip`을 "미구현"으로, 확인 대기 길 없는 `reinstate`로 처리합니다. `pc/service_bridge/README.md`는 "fleet은 C-01 PR 1(= ②) 포함"을 배포 조건으로 적었습니다.
 5. **`fleet_interfaces` 다시 빌드:** contract 1.9는 `.srv` · `.msg` 주석이 바뀌었으므로 다시 빌드합니다(칸 · 타입은 그대로).
 6. **CI pytest는 ROS 없이 돕니다:** 브리지 시험에서 `fleet_interfaces`를 파일 맨 위에서 import하지 않습니다. 필요한 시험 안에서 `pytest.importorskip`으로 가져옵니다(`d9f4ae5`가 `Reinstate` import를 이렇게 고침).
-7. **`calls.py`:** ③이 `eligible`을 고칩니다. 박정욱 님 `feat/s7-dock-front`는 #61로 먼저 `dev`에 들어가 따로 맞출 것이 없다고 16판 초안(커밋 전)에 적혀 있습니다.
+7. **`calls.py`:** ③이 `eligible`을 고칩니다. 박정욱 님 `feat/s7-dock-front`는 #61로 먼저 `dev`에 들어가 따로 맞출 것이 없다고 16판에 적혀 있습니다.
 8. **두 줄기가 같이 고친 파일:** 2-6의 목록. ②③⑤와 ④ 가운데 뒤에 병합하는 PR이 충돌을 풉니다.
 
 ## 5. 설계와 코드가 다른 곳 (코드 기준)
@@ -241,7 +281,10 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 - `RECOVERY_BLOCKED`가 진짜 브리지 · DB 위에서 알림 줄로 뜨는지(노드 시험과 브리지 `test_fleet_events.py` 단위 시험만).
 - 진짜 central과의 모드 전환(C-15 전이라 하지 않음).
 - (해결 12-11, ④ `5297ff8`) `NOT_STOPPED` 등 요청 거절 사유가 웹 `REJECT_REASON_TEXT`에 없어 코드 그대로 보이던 것: 13개 모두 화면 글을 넣음. 같은 커밋에서 운반 중 0개 보류 버튼을 [접수됨으로 되돌림]으로(`core/hold_buttons.py` · `admin/state.js`, 사례 2개).
-- 웹 `reinstateBlockedByHold`는 `robot_id`가 그 Pode인 `HELD` 건을 모두 봅니다(되살린 보류만이 아님). fleet은 되살린 보류만 거절하므로, 치움 · 격리로 생긴 `ROBOT_FAULT` 보류만 남은 Pode는 화면이 막는 듯 안내해도 fleet이 받아들입니다. 어느 쪽이 의도인지는 사용자 결정으로 넘겼습니다(검토 1차 R-08).
+- (해결 12-11, ④ `6747a7e`) 웹 `reinstateBlockedByHold`가 되살린 보류가 아닌 `HELD` 건도 보던 것: 사용자 (가)안으로 화면을 fleet에 맞춤(검토 1차 R-08).
+- 팔(Phody)이 fleet이 꺼진 뒤 · `PAUSED`가 풀린 뒤 옛 담기 goal을 이어 가는지(팔 코드가 이 저장소에 없음). F-37 수정 전 피해 크기가 여기에 달렸고, 사람용 10장에서 봅니다.
+- 실물 도킹 자리가 지도 노드에서 0.15 m 안인지. 벗어나면 도크의 Pode가 배치 거절(F-38)로 갑니다.
+- 메모리 상태 점검은 ROS 노드를 띄우지 않고 코어를 직접 부른 재현과 코드 읽기로 했습니다.
 
 ## 7. 남은 일과 Jira
 
@@ -263,6 +306,8 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 - C-15: 브리지 · central 쪽 모드 전환 절차(`core/mode_switch.py`는 뼈대만). 이것이 들어와야 실물 모드 전환이 됩니다.
 - Q-29: 끝 보고 `LATE_REPORT` 정리 방법(열림).
 - F-22: 팔 ERROR 뒤 늦은 결과의 확인된 수(C-01 범위 밖).
+- F-36(치움 · 격리 · 락 표시), F-38(지도에 못 오른 Pode가 fleet 전체를 멈춤), F-39(모드 전환 리셋 뒤 도크 붙잡기), F-40(그 밖 낮음): 12-12 뒤 fleet 담당과 정함. F-37은 ③에서 고쳐 리뷰 요청.
+- 버튼 이음매 시험(`test_hold_buttons_seam.py`)을 ② · ④ 병합 뒤 `dev`로 옮기는 후속 PR.
 - 강제 입력의 웹 API(스웨거용)는 없음. 추가 여부 미정(12-11).
 - fleet 개발 요청 문서와 로드맵에 PR별 상태를 적는 일(설계 6장 "각 PR이 들어갈 때").
 
@@ -274,3 +319,4 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 | v0.2 | 2026-12-11 | 검토 1차 반영(R-01~R-25) |
 | v0.3 | 2026-12-11 | 검토 2차(R-26 · R-27, 사람용만 고침). R-10 한계의 12-12 대처를 운영 절차로 정함(사용자 결정 12-11) |
 | v0.4 | 2026-12-11 | ④ 보완 `5297ff8`(운반 중 0개 보류 버튼, 거절 사유 화면 글)을 확인 못 한 것 목록에서 해결로 옮김 |
+| v0.5 | 2026-12-11 | 2-7 새 절(이음매 시험 셋, 메모리 상태 점검 A ~ J와 F-37 ~ F-40, F-37 고침 · R-08 해결 · 16판 커밋), 2-3 ~ 2-6 커밋 번호, 3장 12-11 보완 뒤 결과, 6장 · 7장 |
