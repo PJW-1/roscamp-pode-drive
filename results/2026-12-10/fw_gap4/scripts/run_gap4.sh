@@ -70,9 +70,19 @@ else
   exec 7> "$GZLOCK" || exit 1
   flock -n 7 || { echo "gz lock busy: $GZLOCK"; exit 1; }
 fi
-# 다른 gz sim이 돌면 겹치지 않게 물러난다(명령 줄이 gz sim으로 시작하는 프로세스만)
-# 집 PC 두 칸(사용자 12-11 19시)으로 돌 때만 ALLOW_OTHER_GZ=1로 이 검사를 건너뛴다(도메인 · GZ_PARTITION은 판마다 따로)
-if [ "${ALLOW_OTHER_GZ:-0}" != 1 ] && pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then echo "gz sim already running; abort"; exit 1; fi
+# 다른 gz sim이 돌면 겹치지 않게 물러난다(명령 줄이 gz sim으로 시작하는 프로세스만). 시작 때와 판마다 본다.
+# 집 PC 두 칸(사용자 12-11 19시)으로 돌 때(ALLOW_OTHER_GZ=1)는 이 판의 GZ_PARTITION(fleet_gz_$DOMAIN)에 있는
+# gz sim만 센다: 다른 창의 판(다른 도메인 · 파티션)은 지나가고, 이 판 스크립트가 남긴 gz sim은 그대로 막는다.
+gz_running() {
+  local p
+  for p in $(pgrep -f "${GZ_PGREP_PAT:-^(ruby [^ ]*)?gz sim}"); do
+    if [ "${ALLOW_OTHER_GZ:-0}" != 1 ] || tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "GZ_PARTITION=fleet_gz_$DOMAIN"; then
+      return 0
+    fi
+  done
+  return 1
+}
+if gz_running; then echo "gz sim already running; abort"; exit 1; fi
 
 mkdir -p "$R"
 set +u
@@ -161,7 +171,7 @@ for n in "${picks[@]}"; do
   for try in $(seq 0 "$C_RTF_RETRIES"); do
     # 판마다: 기준 파일이 시작 때와 같고, 다른 gz sim이 없어야 시작한다
     criteria_unchanged "$W" "$CRIT" "$CRIT_SHA" || stop_all "criteria file changed before $name"
-    if pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then stop_all "gz sim running before $name"; fi
+    if gz_running; then stop_all "gz sim running before $name"; fi
     one "$name" "$cell"; orc=$?
     [ "$orc" != 8 ] || stop_all "leftover process groups after $name"
     row=$("${AN[@]}" run "$R/$name" 2>> "$R/analyze.err")

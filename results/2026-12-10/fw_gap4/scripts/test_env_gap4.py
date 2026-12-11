@@ -2,6 +2,7 @@
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -144,7 +145,44 @@ def test_chain_and_run_share_the_lock_files_and_default_to_slot_1():
 
 def test_other_gz_check_stays_on_unless_asked_and_wsl_uses_d3d12():
     run = (HERE / "run_gap4.sh").read_text(encoding="utf-8")
-    assert 'if [ "${ALLOW_OTHER_GZ:-0}" != 1 ] && pgrep -f "^(ruby [^ ]*)?gz sim"' in run
+    assert 'if [ "${ALLOW_OTHER_GZ:-0}" != 1 ] || tr' in run  # 기본은 어떤 gz sim이든 센다
     assert "[ -e /dev/dxg ] && export GALLIUM_DRIVER=d3d12" in run
     # 렌더러를 바꾼 뒤에 소프트웨어 렌더링 변수를 지우지 않는다(순서 무관하지만 LIBGL_ALWAYS_SOFTWARE는 지운다)
     assert "LIBGL_ALWAYS_SOFTWARE" in run
+
+
+def _gz_running_src():
+    run = (HERE / "run_gap4.sh").read_text(encoding="utf-8")
+    start = run.index("gz_running() {")
+    return run[start:run.index("\n}\n", start) + 3]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="/proc는 리눅스(WSL)에서")
+@pytest.mark.parametrize("allow, part, want", [
+    ("0", "someone_else", 0),   # 기본: 어떤 gz sim이든 있으면 막는다
+    ("1", "someone_else", 1),   # 두 칸: 다른 창의 gz sim은 세지 않는다
+    ("1", "fleet_gz_44", 0),    # 두 칸이어도 우리 파티션에 남은 gz sim은 막는다
+])
+def test_gz_running_counts_only_our_partition_in_two_slot_mode(allow, part, want):
+    """판마다 하는 검사도 ALLOW_OTHER_GZ=1이면 우리 GZ_PARTITION(fleet_gz_$DOMAIN)의 gz sim만 센다."""
+    import subprocess as sp
+    import time
+    pat = f"^fakegz_{os.getpid()}_sim"
+    fake = sp.Popen(["bash", "-c", f'exec -a "fakegz_{os.getpid()}_sim" sleep 30'],
+                    env={**os.environ, "GZ_PARTITION": part})
+    try:
+        time.sleep(0.3)
+        r = sp.run(["bash", "-c", _gz_running_src() + "gz_running; echo rc=$?"],
+                   env={**os.environ, "ALLOW_OTHER_GZ": allow, "DOMAIN": "44", "GZ_PGREP_PAT": pat},
+                   capture_output=True, text=True, timeout=20)
+        assert f"rc={want}" in r.stdout, (r.stdout, r.stderr)
+    finally:
+        fake.kill()
+        fake.wait()
+
+
+def test_both_gz_checks_use_gz_running():
+    run = (HERE / "run_gap4.sh").read_text(encoding="utf-8")
+    assert 'if gz_running; then echo "gz sim already running; abort"; exit 1; fi' in run
+    assert 'if gz_running; then stop_all "gz sim running before $name"; fi' in run
+    assert run.count('pgrep -f "^(ruby [^ ]*)?gz sim"') == 0
