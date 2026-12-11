@@ -16,12 +16,13 @@
 # 판 끝 조건(출고 8건 + 첫 CLEAN_LAP_DONE 뒤 20 s, summary.json 기다림 120 s, 한도 25분) · 메모리 1500 MB 멈춤 · bag 토픽은 run_h4.sh 그대로다.
 # 사용(WSL): HEAVY_SLOT_ONLY=1 ~/ros2camp/heavy_slot.sh env HEAVY_LOCK_HELD=1 BUILD_DIR=... bash run_tuck.sh [N=3] [첫 번호=1]
 #        bash run_tuck.sh --dry-run   # Gazebo 없이 문법 · 인자 · 빌드 · 잠금 설정만 본다
-#        TUCK_HOOK=<파일>            # 시험 고리(test_run_tuck.py만 쓴다)
+#        TUCK_HOOK=<파일>            # 시험 고리(test_run_tuck.py만 쓴다). R을 임시 폴더로 꼭 줘야 하고 ~/gz_runs 아래면 거부(끝 코드 1)
 # 끝 코드: 0 N판 끝, 3 판정 못 한 판이 있음, 5 분석 실패한 판이 있음(3과 겹치면 5), 4 같은 무효 두 번으로 멈춤,
 #          1 설정 · precheck · 가드 멈춤
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 DRY=0
 [ "${1:-}" = --dry-run ] && { DRY=1; shift; }
+R_GIVEN=${R:-}
 R=${R:-$HOME/gz_runs/ngc1211_tuck}
 # shellcheck disable=SC1091
 . "$HERE/../common.sh"
@@ -160,14 +161,16 @@ one() {  # $1 = 판 폴더. 0 판이 끝남, 5 precheck, 75 가드 (run_h4.sh의
 # 판 분석: 성공하면 DONE. 0 성공, 1 실패(판은 VALID로 남아 다음에 분석만 다시)
 analyze() {  # $1 = 판 폴더, $2 = 이름
   local scene
-  rm -f "$1/DONE"  # 옛 · 덜 된 표지를 남기지 않는다
+  # 옛 · 덜 된 결과를 남기지 않는다: 분석이 실패하면 그 판은 표에도 장면 수에도 들지 않는다(판 전 검토 뒤 고침, 셋째)
+  rm -f "$1/DONE" "$1/clean_tuck.json" "$1/scene.txt" || { say "$2 cannot clear the old analysis files"; return 1; }
   if ! nice -n 19 python3 "$SPINS" "$1" --costmap --json "$1/clean_tuck.json" > "$1/clean_tuck.md" 2> "$1/clean_tuck.err"; then
     say "$2 clean_tuck_spins failed (see clean_tuck.err): run kept as VALID, analysis only next time"; return 1
   fi
   scene=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["scene"])' "$1/clean_tuck.json" 2>/dev/null)
   [ -n "$scene" ] || { say "$2 no scene in clean_tuck.json: run kept as VALID"; return 1; }
-  echo "$scene" > "$1/scene.txt"
-  printf '%s\n%s\n%s\n' "$DONE_TAG" "$(date -Is)" "$1/clean_tuck.json" > "$1/DONE"
+  echo "$scene" > "$1/scene.txt" || { say "$2 cannot write scene.txt: run kept as VALID"; return 1; }
+  printf '%s\n%s\n%s\n' "$DONE_TAG" "$(date -Is)" "$1/clean_tuck.json" > "$1/DONE" \
+    || { say "$2 cannot write DONE: run kept as VALID"; rm -f "$1/DONE"; return 1; }
   say "$2 scene: $scene"
 }
 worse() { [ "$1" -gt "$status" ] && status=$1; }
@@ -177,9 +180,15 @@ DONE_TAG="run_tuck analysis v2"
 done_ok() { [ "$(head -n 1 "$1/DONE" 2>/dev/null)" = "$DONE_TAG" ] && [ -s "$1/clean_tuck.json" ] && [ -s "$1/scene.txt" ]; }
 
 # 시험 고리: TUCK_HOOK 파일이 있으면 여기서 읽는다(test_run_tuck.py가 잠금 · 빌드 확인을 끄고 판 · 검사 · 분석을 가짜로 바꾼다).
-# 주지 않으면 아무것도 바뀌지 않는다
-# shellcheck disable=SC1090
-[ -n "${TUCK_HOOK:-}" ] && . "$TUCK_HOOK"
+# 주지 않으면 아무것도 바뀌지 않는다. 고리는 잠금 · 가드를 끄므로 결과 뿌리 R을 직접 준 임시 폴더에서만 받는다:
+# R을 주지 않았거나(기본값은 실제 자리) ~/gz_runs 아래면 아무것도 만들기 전에 끝 코드 1로 멈춘다(판 전 검토 뒤 고침, 셋째)
+if [ -n "${TUCK_HOOK:-}" ]; then
+  case "$(readlink -m "${R_GIVEN:-$HOME/gz_runs/ngc1211_tuck}")/" in
+    "$(readlink -m "$HOME/gz_runs")"/*) echo "TUCK_HOOK refused: result root ${R_GIVEN:-(not given)} is under $HOME/gz_runs"; exit 1 ;;
+  esac
+  # shellcheck disable=SC1090
+  . "$TUCK_HOOK"
+fi
 
 heavy_check || exit 1
 slot_ok || exit 1
@@ -231,10 +240,11 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
     last=$kind
   done
 done
-mapfile -t jsons < <(for d in "$OUT"/*_tuck; do [ -s "$d/clean_tuck.json" ] && echo "$d/clean_tuck.json"; done)
-if [ ${#jsons[@]} -gt 0 ]; then
-  python3 "$SPINS" "${jsons[@]}" --md "$OUT/clean_tuck_table.md" --json "$OUT/clean_tuck_all.json" > /dev/null 2> "$OUT/clean_tuck_table.err"
-  say "tuck table: $OUT/clean_tuck_table.md ($(cat "$OUT"/*_tuck/scene.txt 2>/dev/null | sort | uniq -c | tr '\n' ';'))"
+# 통합 표 · 장면 수는 끝난 판(태그 있는 DONE)만 넣는다(판 전 검토 뒤 고침, 셋째)
+mapfile -t done_runs < <(for d in "$OUT"/*_tuck; do done_ok "$d" && echo "$d"; done)
+if [ ${#done_runs[@]} -gt 0 ]; then
+  python3 "$SPINS" "${done_runs[@]/%//clean_tuck.json}" --md "$OUT/clean_tuck_table.md" --json "$OUT/clean_tuck_all.json" > /dev/null 2> "$OUT/clean_tuck_table.err"
+  say "tuck table: $OUT/clean_tuck_table.md ($(for d in "${done_runs[@]}"; do cat "$d/scene.txt"; done | sort | uniq -c | tr '\n' ';'))"
 fi
 say "tuck end status=$status"
 exit $status

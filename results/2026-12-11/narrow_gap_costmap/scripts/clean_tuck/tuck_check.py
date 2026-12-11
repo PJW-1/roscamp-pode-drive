@@ -5,7 +5,7 @@
     python3 tuck_check.py same <앞 까닭들> <이번 까닭들>          # 하나라도 겹치면 끝 코드 0, 아니면 1, 인자가 틀리면 2
 
 - 까닭은 h4_judge.py --check가 찍는 JSON의 invalid 목록이고, 종류(rtf · memstop · fleet_record 없음)로 바꿔 센다.
-  실시간 비 0.85와 None(없음)은 같은 rtf다(판 전 검토 뒤 고침). 모르는 까닭은 숫자만 #으로 바꾼 글이다.
+  실시간 비 0.85와 None(없음)은 같은 rtf다(판 전 검토 뒤 고침). 모르는 까닭(접두사만 같은 것 포함)은 숫자만 #으로 바꾼 글이다.
 - 검사 도구가 죽었거나 JSON이 아니거나, 무효라면서 까닭이 없으면 그것을 하나의 까닭(CHECK_FAILED)으로 센다.
 - 앞 판과 까닭이 하나라도 겹치면 같은 실패다(판 전 검토 뒤 고침: 전에는 목록 전체가 같을 때만이었다).
 """
@@ -17,12 +17,14 @@ import sys
 
 CHECK_FAILED = "check 실패"
 SEP = "|"
-KINDS = (("real-time factor", "rtf"), ("MEMSTOP", "memstop"), ("no fleet_record", "fleet_record 없음"))
+# h4_judge.invalid가 내는 꼴 그대로(전체 일치)만 알려진 종류로 묶는다(판 전 검토 뒤 고침, 셋째: 전에는 접두사였다)
+KINDS = ((r"real-time factor (None|-?\d+(\.\d+)?(e-?\d+)?) \(< \d+(\.\d+)? or missing\)", "rtf"),
+         (r"MEMSTOP", "memstop"), (r"no fleet_record\.jsonl", "fleet_record 없음"))
 
 
 def kind_of(why: str) -> str:
-    for head, kind in KINDS:
-        if why.startswith(head):
+    for pattern, kind in KINDS:
+        if re.fullmatch(pattern, why):
             return kind
     return re.sub(r"\d+(\.\d+)?", "#", why)
 
