@@ -59,6 +59,9 @@
 
 - 선 자리부터 남은 원래 길(`ref`)을 고정해 두고, 그 길 위에서만 사람을 본다. 기다리는 동안 Nav2 길이 바뀌어도(people-stop 12-05 오전 실패 원인) 판단은 바뀌지 않는다.
 - 사람이 `clear_s`(0.5 s) 동안 길 위에 안 보이고 라이다도 길 위 `stop_m` 안을 비었다고 하면 가던 길로 간다. 우회 중에 서서 로봇이 원래 길 밖에 있으면, "지금 자리 → 원래 길" 줄도 길로 보고 같은 검사를 한다.
+- `person_resume_straight`(기본 false, 사용자 12-11 22:00 결정): 켜면 nav_goal 다리에서 서 있는 동안 "다시 가도 되나"를 `ref`(Nav2 길) 대신 **선 때 로봇 자리 → 선 때 다리 목표 곧은 줄**에서 `corridor_m` 0.12로 본다. 비전이든, 비전이 끊긴 뒤 라이다든 같다. 서는 판단(Nav2 길에 0.27)은 그대로다. 까닭: 12-11 20:08 판에서 Nav2 길이 이미 사람을 0.145 m 비켜 그려져, 서는 판단(0.27)은 막혔다 · 서 있는 판단(0.12)은 트였다고 해 0.5 s마다 섰다 갔다 했다. 켜면 `PERSON_RESUME`에 `line=straight`(고정 경로 다리는 `line=path`)를 붙인다. 고정 경로 다리는 바뀌지 않는다. 곧은 줄은 진열대를 지날 수 있다. 그 진열대가 곧은 줄을 따라 `stop_m` 안이면, 비전이 끊긴 동안은 라이다가 막혔다고 보아 `wait_s` 뒤 우회를 묻고, 비전이 살아 있으면 사람이 비킨 뒤 `lidar_only` 넘김(`PERSON_FALLBACK`)이 된다.
+- 비전이 끊겨 서 있는 동안 라이다가 정할 때마다(결과가 같으면 0.5 s에 한 번) `PERSON_LIDAR result=clear|blocked line=path|straight reach=… width=cell points=… near=… near_blocked=… near_r=0.15 min_to_person=… person=(x,y)`를 남긴다. 라이다 검사(노드 `_obstacle`)는 줄 위 `block_sample_m`(0.02 m) 간격 표본 점마다 **로컬 코스트맵(`local_costmap/costmap`) 칸 하나**의 비용이 inscribed(99) 이상인지 본다: 폭이 없고, 스캔 점이 아니며, 답은 참 · 거짓뿐이다. `near`는 사람 마지막 자리 0.15 m 안의 표본 수, `near_blocked`는 그 가운데 막힌 칸 수다. Nav2 길은 코스트맵 장애물을 비켜 그려지므로, 그 길만 보면 사람 칸을 지나지 않아 트였다고 할 수 있다(20:08 v_cut의 `by=lidar` 재개 원인 후보, 이 줄로 확인한다).
+- `person_cut_lidar_resume`(기본 true = 지금 동작): false면 이 서기 동안 비전이 사람을 본 뒤 비전이 끊기면 라이다가 트였다고 해도 다시 가지 않고, 사람이 마지막 자리에 있다고 보아 `wait_s` 뒤 우회를 묻는다(`PERSON_LIDAR … held=person`). 비전이 한 번도 사람을 못 본 라이다 서기는 그대로 라이다로 다시 간다.
 - 서 있는 동안은 `BLOCKED`를 보고한다. 관제는 `blocked_mark_s` 10 s 뒤에야 길을 막힘으로 표시하고 다른 길을 찾는다. 그래서 **`wait_s`는 10 s보다 충분히 짧아야** 우회가 관제의 경로 바꾸기보다 먼저 일어난다.
 - 서 있거나 우회하는 동안 pode_fsm은 기존 자가 복구(후진 · 지도 비우기), 로봇단 양보, 라이다 막힘 감시(`_watch_obstacle`)를 쉰다. 사람 앞에서 뒤로 물러나거나 막힘 판단이 겹치지 않게 하려는 것이다. 이때 서 있는 동안은 주행 명령이 없고, 우회 중 라이다 검사는 우회 길로 옮겨서 한다(6절). 고정 경로 다리의 막힘 시간 한도(`block_timeout_s`)는 선 때부터 그대로 세고, 사람 앞에 선 채 하트비트가 끊기면 `comm_loss_policy`와 상관없이 멈춘다.
 
@@ -124,6 +127,8 @@ v7에서 보면:
 | `person_stop_m` | 0.65 (사용자 12-10 결정, 월요일에 controller가 RPP로 정해지면 0.45로 다시 정함) | 길을 따라 이 안이면 선다 |
 | `person_corridor_m` | 0.12 | 길 옆 이 안이면 길 위 |
 | `person_plan_bend_m` | 0.15 | nav_goal의 Nav2 길에만 폭을 이만큼 더함(전역 팽창 반지름) |
+| `person_resume_straight` | false | 서 있는 동안 다시 갈지를 선 자리 → 다리 목표 곧은 줄에서 봄(5절). sim launch 인자 `fsm_person_resume_straight` |
+| `person_cut_lidar_resume` | true | false면 사람을 본 뒤 비전이 끊겨도 라이다로 다시 가지 않음(5절). sim launch 인자 `fsm_person_cut_lidar_resume` |
 | `person_clear_s` | 0.5 | 이만큼 안 보이면 비킨 것 |
 | `person_stale_s` | 0.5 | 비전 끊김 판정 |
 | `person_score_min` | 0.5 | 감지 점수 하한 |
