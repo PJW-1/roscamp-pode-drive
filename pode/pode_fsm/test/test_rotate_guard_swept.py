@@ -373,6 +373,29 @@ def loop_leg():
     return fsm
 
 
+def test_moves_whose_aim_was_blocked_before_sending_are_not_visits():
+    # Codex 재검토 P2(12-11): 옮길 자리를 정했어도 AIM 회전 검사가 막혀 경로를 보내지 못하면 방문이 아니다
+    from test_rotate_guard import turn_hit_at
+    start, target = (1.30, 0.20, math.pi / 2), (1.30, 0.53, math.pi)
+    cart = seen([CART])
+    params = {**MEMORY, "rotate_guard_max_fixes": 10, "rotate_guard_memory_xy_m": 0.001}
+    fsm = fsm_at(start, cart, **params)
+    [leg] = paths(fsm.move("g", 0.1, "clean_start_9", target, [start[:2], target[:2]], start))
+    near = (1.30, 0.30, math.pi / 2 + 0.96)
+    assert logs(tick(fsm, 1.0, near, cart, speed=(0.12, 0.0)), "kind=blocked site=R3")
+    real(fsm.nav_result(leg.seq, "canceled", 1.15, near, cart))
+    aim_blocked = turn_hit_at(cart, near[:2])
+    cmds = tick(fsm, 1.2, near, aim_blocked)
+    for k in range(1, 3):
+        cmds += tick(fsm, 1.2 + 1.1 * k, near, aim_blocked)
+    assert logs(cmds, "why=aim_blocked") and not paths(cmds) and not logs(cmds, "why=loop")
+    assert fsm._active.fix_seen == [] and len(fsm._active.fix_tries) == 3
+    # 세 번 AIM이 막힌 뒤 네 번째 시도는 맴돎이 아니고 실제로 AIM을 보낸다(방문 하나)
+    cmds = tick(fsm, 1.2 + 1.1 * 3, near, cart)
+    [aim] = paths(cmds)
+    assert aim.guard == "aim" and not logs(cmds, "why=loop") and len(fsm._active.fix_seen) == 1
+
+
 def test_moving_twice_from_the_same_place_then_again_is_a_loop():
     fsm = loop_leg()
     assert fsm._active.fix_looped and len(fsm._active.fix_seen) == 2

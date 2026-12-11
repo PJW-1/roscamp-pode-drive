@@ -51,6 +51,7 @@ class TurnFix:
     s_after: float | None = None  # 고정 경로 꺾임: 이어 갈 때 진행 위치 하한(경로 s)
     held: bool = False
     attempt: list | None = None  # 옮기기 기억: 지금 옮기기 [시작 자세, 옮겨 갈 자세, 실패](g.fix_tries의 한 항목)
+    move_from: tuple | None = None  # 옮기기 기억: 첫 경로를 보낼 때 방문으로 적을 시작 자세(보내면 비움)
 
 
 def _yaw_text(v: float | None) -> str:
@@ -161,19 +162,28 @@ class RotateGuard:
             if self._same_pose(self.p, t[0], here):
                 t[2] = True
 
-    def _start_move(self, g, now: float, pose, target: tuple[float, float, float]) -> list | None:
-        """옮겨 갈 자리를 정해 실제로 옮기기 직전(기억을 켰을 때만). 이 자세와 같은 앞선 옮기기 시작 자세가
-        _LOOP_SEEN개 이상이면 맴돎: 옮기지 않고 서서 BLOCKED, 이 다리는 끝날 때까지 더 옮기지 않는다.
-        아니면 시작 자세와 [시작 자세, 옮겨 갈 자세, 실패]를 적는다. 옮기지 않고 끝난 옮기기(서서 다시 보니 빔)는 적지 않는다."""
+    def _start_move(self, g, pose, target: tuple[float, float, float]) -> None:
+        """옮겨 갈 자리를 정했을 때(기억을 켰을 때만): [시작 자세, 옮겨 갈 자세, 실패]를 적고, 시작 자세를
+        첫 옮기기 경로를 실제로 보낼 때(_send_fix_path) 맴돎을 보도록 넘긴다."""
         if not self.p.rotate_guard_fix_memory:
-            return None
+            return
         here = tuple(float(v) for v in pose[:3])
-        if sum(self._same_pose(self.p, s, here) for s in g.fix_seen) >= _LOOP_SEEN:
-            g.fix_looped = True
-            return self._hold_fix(g, now, pose, "loop")
-        g.fix_seen.append(here)
         g.fix.attempt = [here, target, False]
         g.fix_tries.append(g.fix.attempt)
+        g.fix.move_from = here
+
+    def _visit(self, g, now: float) -> list | None:
+        """이 옮기기의 첫 경로(AIM · GO · TURN)를 실제로 보내기 직전. 시작 자세와 같은 앞선 방문(실제로 경로를 보낸
+        옮기기의 시작 자세)이 _LOOP_SEEN개 이상이면 맴돎: 보내지 않고 서서 BLOCKED, 이 다리는 더 옮기지 않는다.
+        아니면 방문으로 적는다. 경로를 보내지 못하고 끝난 옮기기(AIM 앞 막힘, 서서 다시 보니 빔)는 적지 않는다."""
+        fx = g.fix
+        here, fx.move_from = fx.move_from, None
+        if here is None:
+            return None
+        if sum(self._same_pose(self.p, s, here) for s in g.fix_seen) >= _LOOP_SEEN:
+            g.fix_looped = True
+            return self._hold_fix(g, now, here, "loop")
+        g.fix_seen.append(here)
         return None
 
     def _find_spot(self, g, free_turn, free_body, x: float, y: float, u: float, limit: float,
@@ -503,9 +513,7 @@ class RotateGuard:
         notes += skip
         if spot is None:
             return notes + self._hold_fix(g, now, pose, "no_spot", swept=swept)
-        loop = self._start_move(g, now, pose, (spot.x, spot.y, yaw))
-        if loop is not None:
-            return notes + loop
+        self._start_move(g, pose, (spot.x, spot.y, yaw))
         return notes + self._go_straight(g, now, pose, spot, free_body)
 
     def _go_straight(self, g, now: float, pose, spot: Spot, free_body) -> list:
@@ -577,9 +585,7 @@ class RotateGuard:
         notes += skip
         if spot is None:
             return notes + self._hold_fix(g, now, pose, "no_spot", swept=swept)
-        loop = self._start_move(g, now, pose, (spot.x, spot.y, st.u))
-        if loop is not None:
-            return notes + loop
+        self._start_move(g, pose, (spot.x, spot.y, st.u))
         fx.turn_to = st.yaw_to
         if isinstance(g, Move) and st.kind == "corner":
             past = line.point_at(min(line.length, st.s + 0.05))
@@ -644,6 +650,9 @@ class RotateGuard:
     # ---- 옮기기 경로 보내기와 결과 ----
     def _send_fix_path(self, g, now: float, poses, reverse: bool, free_heading: bool, phase: str,
                        allowance: float) -> list:
+        loop = self._visit(g, now)
+        if loop is not None:
+            return loop
         fx = g.fix
         self._seq += 1
         fx.seq, fx.phase, fx.phase_since, fx.allowance = self._seq, phase, now, allowance
@@ -723,6 +732,7 @@ class RotateGuard:
         if fx.attempt is not None:  # 옮기기 기억: 진행 중이던 옮기기는 실패
             fx.attempt[2] = True
             fx.attempt = None
+        fx.move_from = None  # 경로를 보내지 못한 옮기기는 방문이 아니다
         cmds: list = []
         if first:
             if why == "swept":
