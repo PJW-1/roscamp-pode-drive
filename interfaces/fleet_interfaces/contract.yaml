@@ -69,6 +69,7 @@ reason_codes:
   robot_status: [BASKET_CHECK]
   # FleetEvent · ReportEvent code. 관리자 알림으로 띄우는 것은 브리지 core/fleet_events.py ALERT_CODES(명세 2.2).
   # 이 표 밖의 fleet 사건 코드(LATE_COMMAND_RESULT · INPUT_REJECTED 등)도 그대로 내고 브리지는 로그로만 받는다
+  # ALERT_CODES의 코드는 fleet이 WARN 이상으로 내야 브리지에 닿는다(ReportEvent는 WARN 이상 + MODE_SWITCHED). fleet_core test_contract.py가 대조
   event: [MANUAL_SHIP_DONE, MODE_SWITCHED, MODE_SWITCH_INCOMPLETE, RECOGNITION_SHORT,
           SWAP_FAILED, FILL_FAILED, ROBOT_ISOLATED, ARM_STATE_LOST, COMM_LOST, ARM_ERROR, ROBOT_MODE_MISMATCH,
           RECOVERY_BLOCKED]
