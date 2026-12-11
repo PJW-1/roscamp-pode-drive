@@ -9,6 +9,9 @@ Gazebo · 로봇 · 제품 코드는 건드리지 않고, G4 넷째 · 여섯째
 - 트리: 이 브랜치(`analysis/g4-block-park-gap-2026-12-12`, bf19632dd 위)의 코드. Gazebo 대역의 주차 동작은
   `fix/gz-stand-in-park-dock-2026-12-11`(1284ed4ed)의 `sim/fleet_gz_sim/fleet_gz_sim/dock_stand_in.py`를
   `git show`로 읽어 쓴다(이 브랜치에 병합하지 않음).
+- launch.log는 벽시계 시각이라, `c1_window.py`가 fleet_manager 줄과 events.csv의 같은 글을 차례대로 짝지어 줄마다 가장 가까운
+  짝의 차이로 Gazebo 시각을 만든다. 여섯째 두 판은 그 차이가 판 안에서 0.05 ~ 0.07 s만 바뀌지만, 넷째 run1은 17.9 s 바뀐다
+  (Gazebo가 실시간보다 느렸던 판, `data/c1_w_departures.md`의 넷째 run1 planner 실패 수는 이 고침 뒤 값이다).
 - 다시 돌리기(Windows python 3.12 또는 WSL python3, ROS 필요 없음):
   `python c1_window.py` → `data/c1_window.md`, `data/c1_w_departures.md`;
   `python park_gaps.py` → `data/park_gaps_table.md`, `data/park_gaps.csv`(약 2분).
@@ -19,7 +22,8 @@ Gazebo · 로봇 · 제품 코드는 건드리지 않고, G4 넷째 · 여섯째
 
 pode2를 막은 것은 다른 로봇이 아니라 **pode2 자신의 Nav2 계획 실패**다. W에 "도킹"한 pode2는 Gazebo 대역이
 로봇을 옮기지 않아 W(1.887, 0.495)가 아니라 W_F 근처(실제 1.826, 0.426)에 서 있었고, 그 자리에서 M_E(1.645, 0.55)로
-가는 NavFn 계획이 11 s 동안 8번 모두 실패했다. 관제가 받은 "장애물 점" (1.95, 0.39)은 로봇 앞 동쪽 벽이다.
+가는 NavFn 계획이 11 s 동안 8번 모두 실패했다. 관제가 받은 "장애물 점" (1.95, 0.39)은 로봇 바로 앞, 동쪽 벽에서
+3 cm인 local costmap 칸이다(벽에서 온 칸으로 보이나 costmap 기록이 없어 [추측]).
 관제는 그 점 둘레 연결 넷(W에서 나가는 길 전부)을 60 s 막아, pode2는 W로 물러선 뒤 274.5 s까지 기다렸다.
 W_F 평가(`../wf_block/README.md`, W_F에 선 로봇이 다른 로봇의 Q2 길을 닫음)와는 **다른 경로**다.
 둘 다 로봇이 W가 아닌 W_F 근처에 서는 데서 시작한다는 점만 같다.
@@ -27,16 +31,17 @@ W_F 평가(`../wf_block/README.md`, W_F에 선 로봇이 다른 로봇의 Q2 길
 ### 근거
 
 1. [확정] 195 ~ 230 s 동안 pode2 둘레 1 m 안에 다른 로봇이 없었다. pode1은 (0.33 ~ 0.77, 0.85 ~ 0.88)에서
-   O로 도킹했다가(207.1 s DOCKED OUTBOUND) P-2로 갔고, pode3은 E-1 · P-1(0.14 ~ 0.18, 0.13 ~ 0.28)에 있었다
+   O로 도킹했다가(207.1 s DOCKED OUTBOUND) P-2로 갔고, pode3은 195 s에 (0.23, 0.86)에서 서쪽 넓은 곳을 따라 내려와
+   199.8 s부터 E-1 위쪽에서 P-1까지(0.14 ~ 0.18, 0.13 ~ 0.44) 있었다
    (`data/c1_window.md` 자리 표, `data/a6_run1/robots.csv`). W_F나 W에 선 다른 로봇은 없었다. W에 선 로봇은 pode2 자신이다.
 2. [확정] 구역: 195 s에 WORK_DOCK은 pode2(186.3 s부터 277.4 s까지), OUT_DOCK은 pode3 → 198.3 s부터 pode1
    (222.5 s에 풀림), EXPRESS는 pode1(202.3 s에 풀림), HALL은 세 대가 함께 쥐었다(`data/a6_run1/zones.csv`).
    pode2가 받은 `ZONE_GRANTED WORK_DOCK+HALL to O_IN`(201.208 s)에 걸리는 구역 다툼은 없다.
 3. [확정] pode2가 따르던 것: `ORDER_SENT pode2-70: base to O_IN, horizon to O_F`(201.216 s). W에서 O_IN으로 가는
    첫 조각은 지도 이음 `W → M_E`(`leave_dock: true`, Nav2 goal, `pc/fleet_core/fleet_core/data/fleet_map_v7.yaml:144`)다.
-   launch.log에서 `pode2.planner_server`가 `failed to plan from (1.84, 0.41) to (1.65, 0.55)`를 201.229 s부터
-   212.181 s까지 8번 남겼다(Gazebo 시각으로 고친 값, `data/c1_window.md`). 그 사이 pode_fsm은
-   `MOVING -> RECOVERING`(202.242 s), `RECOVERING -> BLOCKED`(204.290 s)로 바뀌었고, 관제는 `LOCAL_YIELD ends BLOCKED`,
+   launch.log에서 `pode2.planner_server`가 `failed to plan from (1.84, 0.41) to (1.65, 0.55)`를 201.226 s부터
+   212.178 s까지 8번 남겼다(Gazebo 시각으로 고친 값, `data/c1_window.md`). 그 사이 pode_fsm은
+   `MOVING -> RECOVERING`(202.239 s), `RECOVERING -> BLOCKED`(204.289 s)로 바뀌었고, 관제는 `LOCAL_YIELD ends BLOCKED`,
    `BLOCKED_WAIT`(204.41 s), 10 s 뒤(`blocked_mark_s: 10.0`, `fleet_params.yaml:13`) `ZONE_MARKED_BLOCKED`(214.41 s)를 냈다.
    로봇은 그동안 한 번도 움직이지 않았다(robots.csv 201.2 ~ 214.4 s 모두 1.835, 0.415).
 4. [확정] 실제 자리와 AMCL: recovery_probe 202.392 s에 truth (1.826, 0.426, −9.3°), AMCL (1.835, 0.415, −8.8°),
@@ -47,10 +52,12 @@ W_F 평가(`../wf_block/README.md`, W_F에 선 로봇이 다른 로봇의 Q2 길
    Nav2 goal로 떠날 때만 열어 두는 상자는 x 1.720 ~ 1.947, y 0.435 ~ 0.593이다(`pc/fleet_core/fleet_core/fleet_map/keepout.py:37-55`,
    `c1_window.py`가 같은 함수로 계산). pode2 AMCL y 0.4146은 상자 아래 끝보다 2.0 cm 낮고, 1 cm 마스크에서 keepout 칸이다.
    W(1.887, 0.495)는 상자 안이다.
-6. [확정] 관제에 간 "장애물 점"은 막은 물체가 아니다. pode_fsm은 BLOCKED일 때 local costmap에서 로봇 앞
-   `obstacle_look_m` 0.30 안의 가장 가까운 막힌 칸을 보낸다(`pode/pode_fsm/pode_fsm/node.py:441-455, 720-723`,
-   `obstacle_report.py:33`). pode2는 동쪽 벽 마커를 보고(−8.8°) 서 있었고, 그 방향으로 0.147 m 가면 동쪽 벽 (1.980, 0.392)이다.
-   (1.95, 0.39)는 벽에서 0.030 m, 로봇에서 0.118 m인 벽 앞 칸이다(`data/c1_window.md` 끝 절).
+6. [확정] pode_fsm은 BLOCKED일 때 local costmap에서 로봇 앞 `obstacle_look_m` 0.30 안의 가장 가까운 막힌 칸을
+   보낸다(`pode/pode_fsm/pode_fsm/node.py:441-455, 720-723`, `obstacle_report.py:33`). 그 칸에 무엇이 있었는지는 보내지 않는다.
+   pode2는 동쪽 벽 마커를 보고(−8.8°) 서 있었고, 그 방향으로 0.147 m 가면 동쪽 벽 (1.980, 0.392)이다. (1.95, 0.39)는 벽에서
+   0.030 m, 로봇에서 0.118 m다(`data/c1_window.md` 끝 절). 같은 때 1 m 안에 다른 로봇은 없었다(1번).
+   [추측] 그래서 이 점은 벽(의 부풀린 칸)이고, BLOCKED의 원인은 이 칸이 아니라 3번의 계획 실패로 본다. 그 순간 local costmap은
+   기록되지 않아 확정하지 못했다.
 7. [확정] 그 점 둘레 연결을 고르는 `keys_at`(`pc/fleet_core/fleet_core/traffic/zone/block_marks.py:39-54`)이
    Q1→W, Q1→W_F, W→W_X, W→M_E를 모두 잡아, W에서 나가는 길(급행 들머리 W_X 포함)이 60 s(`blocked_retry_s: 60.0`,
    `fleet_params.yaml:70`) 닫혔다. pode2는 W로 물러서고(`RETREAT_DONE stands at W` 217.0 s, robots.csv 1.911, 0.489)
@@ -80,7 +87,7 @@ W_F 평가(`../wf_block/README.md`, W_F에 선 로봇이 다른 로봇의 Q2 길
   규칙, NavFn이 출발 칸을 비우는지, 그 순간 global costmap 장애물 층에 무엇이 찍혔는지. 이 PC에 Nav2 소스가 없고 판에
   costmap 기록이 없다.
 - [추측] `KeepoutFilter: New filter mask arrived`가 실패 뒤 1 s마다 찍힌 것은 BT 복구가 global costmap을 지운 뒤 필터가
-  마스크를 다시 받은 흔적으로 보인다. 첫 실패(201.229 s)가 첫 마스크 줄(201.340 s)보다 먼저라, 마스크 다시 받기가 원인은 아니다.
+  마스크를 다시 받은 흔적으로 보인다. 첫 실패(201.226 s)가 첫 마스크 줄(201.307 s)보다 먼저라, 마스크 다시 받기가 원인은 아니다.
 - [추측] 실물에서는 W에 도킹한 로봇이 W(1.887, 0.495) 둘레에 서므로(상자 안) 같은 실패가 그대로 나지는 않는다. 대신 Gazebo에서는
   W에 "도킹한" 로봇이 매번 상자 아래 끝 근처(y 0.415 ~ 0.438)에 서므로, 어느 판에서든 다시 날 수 있다.
 - [추측] 막힘 점이 로봇 앞 벽으로 보고되면, 관제가 W에서 나가는 연결을 모두 60 s 닫아 다른 길(급행)도 같이 막힌다. 계획 실패로
@@ -163,20 +170,22 @@ P-2 0.043 ~ 0.053 / 0.026 ~ 0.030, `data/park_gaps.csv`).
 | 항목 | 대역(1284ed4ed) | 실물 노드(aruco_parking_integrated.py) | 틈에 미치는 영향 |
 |---|---|---|---|
 | 자세 출처 | Gazebo truth(완벽한 위치) | 마커(카메라)와 odom | [추측] 실물은 odom 미끄럼 · 마커 잡음만큼 틀린다 |
-| 다가가기 | 칸 축 쪽으로 꺾으며 곧게 감(`_track`, 옆 보정 0.35 rad 상한) | 마커 방향 ±3°(`HEADING_TOLERANCE`, :355), 옆 오차가 5 mm(`LATERAL_TOLERANCE`, :356)를 넘으면 90° 돌아 옆으로 가고 되돌아옴(`ROTATE_90` → `MOVE_LATERAL` → `RETURN_ROTATE`, :1093 · :1180 · :1290), 그다음 카메라~마커 0.15 ± 5 mm까지 곧게(`ADJUST_FORWARD`, :1479, :402 · :406) | [추측] 실물은 돌기 전에 옆 오차를 5 mm 안으로 줄이므로 P-1의 4 ~ 6 cm 치우침은 없을 것. 대신 E-x 둘레에서 90° 돌기를 두 번 더 해 뒤 모서리(0.0944)가 그 자리에서 한 바퀴 원을 쓴다 |
+| 다가가기 | 칸 축 쪽으로 꺾으며 곧게 감(`_track`, 옆 보정 0.35 rad 상한), 따로 옆으로 비키지 않음 | ID 2는 `APPROACH`(:837-927): 카메라 화면의 마커 옆값이 5 mm(`LATERAL_TOLERANCE`, :356) 안이 되게 돌며(마커를 정면에 두기) 카메라~마커 0.15 ± 5 mm(:402 · :406)까지 감. 그 자리에서 마커 방향각 h로 칸 축 옆 거리 `side = -f·sin(h)`를 계산하고 옆 이동 거리를 `abs(side) + 0.01`로 둠(:903-904). 이 값은 늘 1 cm 이상이라 `MOVE_TOLERANCE` 3 mm(:377)를 넘어 언제나 `ROTATE_90` → `MOVE_LATERAL` → `RETURN_ROTATE`(:911-918, :1093 · :1180 · :1290)를 한 뒤 `FINAL_HEADING_ALIGN`, `ADJUST_FORWARD`(:1374, :1479) | [추측] 실물은 돌기 전에 칸 축 옆 거리를 옆 이동으로 지우려 한다. 다만 옆 이동이 계산값보다 1 cm 길어 반대쪽으로 약 1 cm 치우칠 수 있고(이 1 cm의 뜻은 코드에 적혀 있지 않음), h 추정 오차만큼 남는다. 대역의 4 ~ 6 cm 치우침보다는 작을 것으로 본다. 또 돌기 자리(카메라~마커 0.15, 중심 y 약 0.183)에서 90° 돌기를 두 번 더 하므로, 그때도 뒤 모서리(0.0944)가 그 자리에서 원을 쓴다 |
 | 180° 돌기 | 끝 방향 오차 2°(`PARK_YAW_RAD`), 0.15 ~ 0.6 rad/s | odom 방향으로 1°(`FINAL_ROTATE_TOLERANCE`, :417), 0.05 ~ 0.25 rad/s(:352-353, `KP_ROTATE` 1.2), 0.3 s 멈춤 뒤 후진(:1623-1660) | [추측] odom 방향은 바퀴 미끄럼만큼 틀린다. 1°마다 0.08 m 후진 끝 옆 오차 약 1.4 mm |
-| 돌기 중심 | 이상 모형은 base_footprint 고정. Gazebo는 바퀴 마찰 모형 | 실제 두 바퀴 + 보조 바퀴. 제자리 회전에서 중심이 밀릴 수 있음 | [추측] 중심이 1 cm 밀리면 뒤 모서리 원도 1 cm 옮겨 간다. P-1에서 칸막이 위 끝까지 여유는 칸 축에서 돌 때 약 2.6 cm(아래) |
+| 돌기 중심 | 이상 모형은 base_footprint 고정. Gazebo는 바퀴 마찰 모형 | 실제 두 바퀴 + 보조 바퀴. 제자리 회전에서 중심이 밀릴 수 있음 | [추측] 중심이 1 cm 밀리면 뒤 모서리 원도 1 cm 옮겨 간다. P-1에서 칸 축에서 돌 때 여유는 칸막이 위 끝까지 약 5.2 ~ 5.4 cm, 서쪽 벽까지 2.6 cm(아래) |
 | 후진 | `_track`이 옆 오차를 줄이며 방향도 꺾음(끝 방향 70 ~ 95°가 모형에서 나옴) | 방향만 지킴(`KP_MOVE_HEADING` 1.0, ±0.15 rad/s), 옆 보정 없음, 방향 오차 10° 넘으면 멈춤, 0.03 m/s 이하, 남은 거리 3 mm에서 끝(:1704-1783, :377) | [추측] 실물은 끝 방향이 곧고, 옆 오차는 돌기 전 상태 + 돌기 중 밀림이 그대로 남는다 |
 | 빠르기 상한 | 0.05 m/s, 0.6 rad/s(`PARK_SPEED_MPS`, `PARK_TURN_RADPS`) | 0.03 m/s, 0.25 rad/s | [추측] 실물이 느려 넘침은 적고, 주차 시간은 더 길다 |
 | 제어 주기 | 약 50 Hz(sleep 0.02) | 20 Hz(타이머 0.05 s, :480-483) | |
-| 위치 추정 | 영향 없음(truth) | 도킹 중에는 AMCL을 쓰지 않음. E-x까지 Nav2가 0.05 m 허용치로 데려옴 | [추측] 출발이 칸 축에서 수 cm 벗어나는 것은 같다. 실물은 그것을 옆 이동으로 지운다 |
+| 위치 추정 | 영향 없음(truth) | 도킹 중에는 AMCL을 쓰지 않음. E-x까지 Nav2가 0.05 m 허용치로 데려옴 | [추측] 출발이 칸 축에서 수 cm 벗어나는 것은 같다. 실물은 그것을 옆 이동으로 줄이려 한다(위 다가가기 줄) |
 
 - [확정] 제자리 돌기에서 모서리가 쓰는 원: base_footprint 둘레 반지름 0.0944(사각형 뒤 모서리) · 0.0845(다각형) · 0.0688(앞 모서리).
   돌기 자리 y 0.183 ~ 0.188(모형은 남은 거리 5 mm에서 멈춰 0.188)에서 이 원의 아래 끝은 y 0.089 ~ 0.094로 칸막이 위 끝(0.10)보다
-  낮다. 원이 칸막이 위 끝 모서리(0.24, 0.10)에 닿지 않으려면 돌기 중심이 칸 축에서 칸막이 쪽으로 약 8.6 cm 안이어야 한다(계산:
-  (0.12 − d)² + 0.088² ≥ 0.0944²). P-1의 서쪽 벽까지는 칸 축에서 돌 때 0.12 − 0.0944 = 0.026이다(이상 출발 표의 벽 0.026과 같다).
-- [추측] 정리하면, 모형상 대역의 P-1 주차가 좁은 것은 대역이 옆으로 비키지 않고 4 ~ 6 cm 치우친 채 돌기 때문이고, 실물 노드라면 그
-  몫은 줄어든다. 실물에서 남는 위험은 돌기 중 중심 밀림과 odom 방향 오차, 그리고 E-x에서 90° 옆 이동 동안의 모서리 원이다.
+  낮다. 원이 칸막이 위 끝 모서리(0.24, 0.10)에 닿지 않으려면 돌기 중심이 칸 축에서 칸막이 쪽으로 d 안이어야 한다:
+  (0.12 − d)² + (y − 0.10)² ≥ 0.0944²에서 y 0.188이면 d ≤ 8.6 cm, y 0.183이면 d ≤ 7.5 cm다. P-1의 서쪽 벽까지는 칸 축에서
+  돌 때 0.12 − 0.0944 = 0.026이다(이상 출발 표의 벽 0.026과 같다).
+- [추측] 정리하면, 모형상 대역의 P-1 주차가 좁은 것은 대역이 옆으로 비키지 않고 4 ~ 6 cm 치우친 채 돌기 때문이고, 실물 노드라면
+  옆 이동으로 그 몫이 줄어들 것으로 본다(옆 이동 1 cm 덤과 h 추정 오차는 남음). 실물에서 남는 위험은 돌기 중 중심 밀림과 odom 방향
+  오차, 그리고 돌기 자리에서 90° 돌기 두 번 동안의 모서리 원이다.
 
 ## 확인하지 않은 것
 

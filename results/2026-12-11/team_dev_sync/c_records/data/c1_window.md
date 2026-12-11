@@ -1,6 +1,6 @@
 # C1 창: 여섯째 run1 195 ~ 230 s
 
-벽시계 → Gazebo 시각 차이 1797006451.809 s (fleet_manager 줄 239개를 events.csv와 맞춘 중앙값).
+벽시계 → Gazebo 시각: fleet_manager 줄 239개를 events.csv와 차례대로 짝지어, 줄마다 가장 가까운 짝의 차이를 썼다 (차이 범위 1797006451.769 ~ 1797006451.843 s).
 
 ## 로봇 자리(robots.csv, AMCL 보고 자리, 약 2.4 s마다)
 
@@ -71,46 +71,46 @@
 
 ## launch.log 줄(planner, pode_fsm, recovery_probe, 대역, keepout 필터; Gazebo 시각으로 고침)
 
-- 196.925 [sim_stand_in] pode2: dock WORK ok (-6.1, -6.9) cm
-- 198.304 [pode1.pode_fsm] goal ended: SUPERSEDED
-- 201.229 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
-- 201.229 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
-- 201.340 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
-- 202.189 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
-- 202.189 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
-- 202.242 [pode2.pode_fsm] state MOVING -> RECOVERING wait (self-recovery attempts used 1)
-- 202.356 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
-- 202.390 [recovery_probe] sim_time=202.392 robot=pode2 event=start episode=1 state=RECOVERING truth_x=1.826 truth_y=0.426 truth_yaw=-0.162 amcl_x=1.835 amcl_y=0.415 amcl_yaw=-0.153 err_m=0.014 yaw_err_deg=0.495 report_age_s=0.012
-- 203.186 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
-- 203.186 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
-- 203.187 [pode3.pode_fsm] state MOVING -> RECOVERING wait (self-recovery attempts used 1)
-- 203.239 [recovery_probe] sim_time=203.240 robot=pode3 event=start episode=1 state=RECOVERING truth_x=0.182 truth_y=0.275 truth_yaw=-1.934 amcl_x=0.166 amcl_y=0.264 amcl_yaw=-1.916 err_m=0.020 yaw_err_deg=1.030 report_age_s=0.000
-- 203.356 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
-- 203.840 [pode3.pode_fsm] state RECOVERING -> MOVING  (self-recovery attempts used 0)
+- 196.922 [sim_stand_in] pode2: dock WORK ok (-6.1, -6.9) cm
+- 198.305 [pode1.pode_fsm] goal ended: SUPERSEDED
+- 201.226 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+- 201.226 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
+- 201.307 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+- 202.186 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+- 202.186 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
+- 202.239 [pode2.pode_fsm] state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+- 202.352 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+- 202.387 [recovery_probe] sim_time=202.392 robot=pode2 event=start episode=1 state=RECOVERING truth_x=1.826 truth_y=0.426 truth_yaw=-0.162 amcl_x=1.835 amcl_y=0.415 amcl_yaw=-0.153 err_m=0.014 yaw_err_deg=0.495 report_age_s=0.012
+- 203.184 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+- 203.184 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
+- 203.185 [pode3.pode_fsm] state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+- 203.237 [recovery_probe] sim_time=203.240 robot=pode3 event=start episode=1 state=RECOVERING truth_x=0.182 truth_y=0.275 truth_yaw=-1.934 amcl_x=0.166 amcl_y=0.264 amcl_yaw=-1.916 err_m=0.020 yaw_err_deg=1.030 report_age_s=0.000
+- 203.353 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+- 203.841 [pode3.pode_fsm] state RECOVERING -> MOVING  (self-recovery attempts used 0)
 - 203.843 [recovery_probe] sim_time=203.844 robot=pode3 event=end episode=1 state=MOVING truth_x=0.182 truth_y=0.275 truth_yaw=-1.735 amcl_x=0.164 amcl_y=0.268 amcl_yaw=-1.714 err_m=0.020 yaw_err_deg=1.226 report_age_s=-0.008 next_state=MOVING duration_s=0.604 max_err_m=0.023
-- 204.187 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
-- 204.187 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
-- 204.290 [pode2.pode_fsm] state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+- 204.191 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+- 204.191 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
+- 204.289 [pode2.pode_fsm] state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
 - 204.391 [recovery_probe] sim_time=204.392 robot=pode2 event=end episode=1 state=BLOCKED truth_x=1.826 truth_y=0.426 truth_yaw=-0.162 amcl_x=1.835 amcl_y=0.415 amcl_yaw=-0.153 err_m=0.014 yaw_err_deg=0.495 report_age_s=-0.008 next_state=BLOCKED duration_s=2.000 max_err_m=0.014
-- 206.038 [recovery_probe] sim_time=206.040 robot=pode3 event=settled episode=1 state=IDLE truth_x=0.172 truth_y=0.228 truth_yaw=-1.877 amcl_x=0.154 amcl_y=0.216 amcl_yaw=-1.863 err_m=0.022 yaw_err_deg=0.828 report_age_s=0.008
-- 206.391 [recovery_probe] sim_time=206.392 robot=pode2 event=settled episode=1 state=BLOCKED truth_x=1.826 truth_y=0.426 truth_yaw=-0.162 amcl_x=1.835 amcl_y=0.415 amcl_yaw=-0.153 err_m=0.014 yaw_err_deg=0.495 report_age_s=0.008
+- 206.040 [recovery_probe] sim_time=206.040 robot=pode3 event=settled episode=1 state=IDLE truth_x=0.172 truth_y=0.228 truth_yaw=-1.877 amcl_x=0.154 amcl_y=0.216 amcl_yaw=-1.863 err_m=0.022 yaw_err_deg=0.828 report_age_s=0.008
+- 206.392 [recovery_probe] sim_time=206.392 robot=pode2 event=settled episode=1 state=BLOCKED truth_x=1.826 truth_y=0.426 truth_yaw=-0.162 amcl_x=1.835 amcl_y=0.415 amcl_yaw=-0.153 err_m=0.014 yaw_err_deg=0.495 report_age_s=0.008
 - 207.054 [sim_stand_in] pode1: dock OUTBOUND ok (5.7, -4.9) cm
 - 209.245 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
 - 209.245 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
 - 209.429 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
-- 210.182 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
-- 210.182 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
-- 210.357 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
-- 211.187 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
-- 211.187 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
-- 211.247 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
-- 212.181 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
-- 212.181 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
-- 214.422 [pode2.pode_fsm] goal ended: CANCELED
-- 214.448 [pode2.bt_navigator_navigate_to_pose_rclcpp_node] Failed to get result for wait in node halt!
-- 214.450 [pode2.pode_fsm] navigate_to_pose #8 canceled: 208 
-- 216.524 [sim_stand_in] pode3: dock P-1 ok (2.2, 0.5) cm, min gap shelf 0.012 m wall 0.023 m
-- 216.525 [sim_stand_in] PARK_DOCK robot=pode3 dock=P-1 ok=1 ex_cm=2.2 ey_cm=0.5 min_shelf_m=0.012 min_wall_m=0.023 body_r_m=0.085 why=-
+- 210.183 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+- 210.183 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
+- 210.358 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+- 211.184 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+- 211.184 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
+- 211.244 [pode2.global_costmap.global_costmap] KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+- 212.178 [pode2.planner_server] GridBased plugin failed to plan from (1.84, 0.41) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+- 212.178 [pode2.planner_server] [compute_path_to_pose] [ActionServer] Aborting handle.
+- 214.415 [pode2.pode_fsm] goal ended: CANCELED
+- 214.452 [pode2.bt_navigator_navigate_to_pose_rclcpp_node] Failed to get result for wait in node halt!
+- 214.453 [pode2.pode_fsm] navigate_to_pose #8 canceled: 208 
+- 216.521 [sim_stand_in] pode3: dock P-1 ok (2.2, 0.5) cm, min gap shelf 0.012 m wall 0.023 m
+- 216.522 [sim_stand_in] PARK_DOCK robot=pode3 dock=P-1 ok=1 ex_cm=2.2 ey_cm=0.5 min_shelf_m=0.012 min_wall_m=0.023 body_r_m=0.085 why=-
 
 ## 보고된 장애물 점 확인
 

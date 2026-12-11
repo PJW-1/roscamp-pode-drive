@@ -81,7 +81,8 @@ def poly_rect_gap(poly, rect) -> float:
             nx, ny = nx / n, ny / n
             pa = [x * nx + y * ny for x, y in poly]
             pb = [x * nx + y * ny for x, y in box]
-            o = min(max(pa), max(pb)) - max(min(pa), min(pb))
+            # 이 축에서 떼어 놓는 데 드는 최소 이동(한쪽이 다른 쪽을 품어도 맞다)
+            o = min(max(pa) - min(pb), max(pb) - min(pa))
             if o <= 0:  # 가르는 축이 있다: 떨어져 있으니 꼭짓점-변 거리의 최소
                 return min(
                     min(_seg_dist(p, box[j], box[(j + 1) % 4]) for j in range(4) for p in poly),
@@ -114,8 +115,10 @@ def measure(site, poses, shape, phases=None) -> dict:
         if shape is None:
             sh, wa = gaps_at(site, row[1:4], None)
         else:
-            # 몸 꼭짓점은 base_footprint에서 reach 안이라, 가운데 거리 - reach가 지금 최소보다 크면 볼 필요 없다
-            near = [r for r in shelves if point_rect_distance(r, row[1], row[2]) - reach < best["shelf"][0]]
+            # 몸 꼭짓점은 base_footprint에서 reach 안이라, 지금 최소가 양수이고 가운데 거리 - reach가 그보다 크면
+            # 그 진열대는 틈이 더 클 수밖에 없다. 겹침(음수)을 찾은 뒤에는 거르지 않는다
+            low = best["shelf"][0]
+            near = [r for r in shelves if low < 0 or point_rect_distance(r, row[1], row[2]) - reach < low]
             pts = placed(shape, row[1:4])
             sh = min((poly_rect_gap(pts, r) for r in near), default=math.inf)
             wa = min(wall_gap(site.bounds(), x, y) for x, y in pts)

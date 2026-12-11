@@ -9,7 +9,7 @@ from __future__ import annotations
 import csv
 import math
 import re
-import statistics
+import bisect
 import sys
 from pathlib import Path
 
@@ -34,15 +34,24 @@ def load(run):
              for r in csv.DictReader(open(d / "zones.csv", encoding="utf-8"))]
     log = [m.groups() for m in (LINE.match(s.rstrip("\n"))
                                 for s in open(d / "launch_no_bridge.log", encoding="utf-8")) if m]
-    # 벽시계 -> Gazebo 시각: 같은 글의 fleet_manager 줄과 events.csv 줄의 차이(중앙값)
-    by_text = {}
+    # 벽시계 -> Gazebo 시각: 같은 글의 fleet_manager 줄과 events.csv 줄을 차례대로 짝짓고, 줄마다 벽시계로 가장 가까운
+    # 짝의 차이를 쓴다(Gazebo가 실시간보다 느린 판에서는 차이가 판 안에서 바뀐다)
+    queue = {}
     for t, _, _, code, detail in events:
-        by_text.setdefault(f"{code} {detail}", t)
-    diffs = [float(w) - by_text[msg] for _, _, w, node, msg in log
-             if node == "fleet_manager" and msg in by_text]
-    offset = statistics.median(diffs)
-    log = [(float(w) - offset, proc, lvl, node, msg) for proc, lvl, w, node, msg in log]
-    return events, robots, zones, log, offset, len(diffs)
+        queue.setdefault(f"{code} {detail}", []).append(t)
+    pairs = []
+    for _, _, w, node, msg in log:
+        if node == "fleet_manager" and queue.get(msg):
+            pairs.append((float(w), float(w) - queue[msg].pop(0)))
+    walls = [p[0] for p in pairs]
+
+    def offset_at(w):
+        i = bisect.bisect_left(walls, w)
+        near = [j for j in (i - 1, i) if 0 <= j < len(pairs)]
+        return pairs[min(near, key=lambda j: abs(walls[j] - w))][1]
+    spread = (min(p[1] for p in pairs), max(p[1] for p in pairs))
+    log = [(float(w) - offset_at(float(w)), proc, lvl, node, msg) for proc, lvl, w, node, msg in log]
+    return events, robots, zones, log, spread, len(pairs)
 
 
 def pose_at(robots, robot, t):
@@ -58,9 +67,10 @@ def keepout_grid(site):
 
 
 def window(site, run="a6_run1", t0=195.0, t1=230.0):
-    events, robots, zones, log, offset, n = load(run)
+    events, robots, zones, log, spread, n = load(run)
     out = [f"# C1 창: {RUNS[run]} {t0:.0f} ~ {t1:.0f} s", "",
-           f"벽시계 → Gazebo 시각 차이 {offset:.3f} s (fleet_manager 줄 {n}개를 events.csv와 맞춘 중앙값).", "",
+           f"벽시계 → Gazebo 시각: fleet_manager 줄 {n}개를 events.csv와 차례대로 짝지어, 줄마다 가장 가까운 짝의 차이를 썼다"
+           f" (차이 범위 {spread[0]:.3f} ~ {spread[1]:.3f} s).", "",
            "## 로봇 자리(robots.csv, AMCL 보고 자리, 약 2.4 s마다)", "",
            "| t s | pode1 x, y, 상태 | pode2 | pode3 |", "|---|---|---|---|"]
     t = t0
