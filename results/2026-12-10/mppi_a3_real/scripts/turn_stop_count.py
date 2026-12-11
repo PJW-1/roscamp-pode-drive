@@ -18,7 +18,8 @@ MIN_TURN_S = 0.3
 STOP_V, STOP_W = 0.01, 0.05
 STOP_MIN_S = 0.5
 ODOM_GAP_S = 0.5
-EPS = 1e-9
+# 경계 비교 여유(s). 실물 시각은 1.8e9 s 크기라 float 뺄셈 오차가 약 2.4e-7 s다. CSV 시각은 1 ms 단위라 1e-6이면 충분하다
+EPS = 1e-6
 KINDS = ("trip", "cart", "return")
 FIELDS = ["idx", "kind", "구간", "controller", "turns", "pieces_all", "piece_s", "stops", "note"]
 
@@ -49,7 +50,7 @@ def count_leg(cmd: list, odom: list, t0: float, t1: float) -> dict:
         t = o[0]
         if not (tf < t < tl):
             continue
-        if prev is not None and t - prev > ODOM_GAP_S:
+        if prev is not None and t - prev > ODOM_GAP_S + EPS:
             close()
             if "odom 끊김" not in notes:
                 notes.append("odom 끊김")

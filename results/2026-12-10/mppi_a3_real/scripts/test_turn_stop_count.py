@@ -117,3 +117,30 @@ def test_aggregate_by_kind():
     assert agg["trip"]["turns_sum"] == 6 and agg["trip"]["turns_mean"] == pytest.approx(3.0)
     assert agg["trip"]["n"] == 2
     assert agg["cart"]["n"] == 0
+
+
+# 실물 CSV는 1.8e9 s 크기 절대 시각이라 float 뺄셈 오차(약 2.4e-7 s)가 난다. 경계가 그 크기에서도 지켜져야 한다
+BIG = 1796901068.964
+
+
+def test_turn_boundary_with_real_clock():
+    # A3f once RPP 구간 4와 같은 시각: 1796901068.964 ~ 1796901069.264 = 0.300 s
+    cmd = [fwd(BIG - 1.0), fwd(BIG - 0.5)] + [rot(BIG + i * 0.1) for i in range(4)] + [fwd(BIG + 2.0)]
+    assert tsc.count_leg(cmd, [], BIG - 2.0, BIG + 3.0)["turns"] == 1
+
+
+def test_stop_boundary_with_real_clock():
+    # 정확히 0.5 s 줄은 넘지 않으므로 세지 않고, 0.6 s 줄은 센다
+    cmd = [fwd(BIG - 1.0), fwd(BIG + 3.0)]
+    still = [odom(BIG + i * 0.1) for i in range(6)]          # 0.5 s
+    assert tsc.count_leg(cmd, still + [odom(BIG + 0.7, v=0.1)], BIG - 2.0, BIG + 4.0)["stops"] == 0
+    still = [odom(BIG + i * 0.1) for i in range(7)]          # 0.6 s
+    assert tsc.count_leg(cmd, still + [odom(BIG + 0.8, v=0.1)], BIG - 2.0, BIG + 4.0)["stops"] == 1
+
+
+def test_window_ends_are_inclusive():
+    # 마지막 전진 명령이 정확히 t1에 있으면 창 안이라, 그 앞 회전은 가던 중 회전이다
+    cmd = [fwd(0.0)] + rots(1.0, 6) + [fwd(3.0)]
+    assert run(cmd, [], t0=0.0, t1=3.0)["turns"] == 1
+    # 첫 전진 명령이 정확히 t0에 있어도 같다
+    assert run(cmd, [], t0=0.0, t1=5.0)["turns"] == 1
