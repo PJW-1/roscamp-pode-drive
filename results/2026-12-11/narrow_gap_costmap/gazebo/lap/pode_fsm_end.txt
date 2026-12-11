@@ -1,0 +1,15 @@
+== lap_main_1
+117:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+118:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+131:[ERROR] [fleet_check-15]: process has died [pid 117371, exit code -2]
+135:[ERROR] [pode_fsm_node-7]: process has died [pid 116996, exit code -2]
+== lap_main_2
+117:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+118:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+119:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT) again, ignoring...
+126:[ERROR] [fleet_check-15]: process has died [pid 122083, exit code -2]
+240:[ERROR] [pode_fsm_node-7]: process has died [pid 121508, exit code -6]
+== lap_main_3
+118:[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+127:[ERROR] [fleet_check-15]: process has died [pid 126526, exit code -2]
+133:[INFO] [pode_fsm_node-7]: process has finished cleanly [pid 126105]

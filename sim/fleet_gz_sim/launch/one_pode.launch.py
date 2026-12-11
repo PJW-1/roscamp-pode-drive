@@ -48,7 +48,7 @@ ARGS = {
                                            " 검사를 켠다. 마당 goal(FollowPathGoal)은 늘 켬"),
     "mppi_auto": ("true", "false면 비교용 FollowPathMPPI(dt 0.05)를 controller 목록에 저절로"
                           " 더하지 않는다(10 Hz MPPI 단계 묶음)"),
-    "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a, 2.5 cm),"
+    "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a1, 1 cm),"
                             " base는 5 cm 지도, b는 칸 중심 규칙, ab는 둘 다, a1은 a 규칙의 1 cm."
                             " 1 cm 지도와 keepout 마스크는 그대로"),
     "vision_detections": ("false", "true면 비전 대역이 vision/detections도 낸다(대역은 저절로 켜짐)"),

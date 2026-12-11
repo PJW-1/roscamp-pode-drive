@@ -1,0 +1,4 @@
+558:[INFO] [fleet_check-25]: process has finished cleanly [pid 151617]
+586:[INFO] [pode_fsm_node-17]: process has finished cleanly [pid 150940]
+587:[INFO] [pode_fsm_node-12]: process has finished cleanly [pid 150914]
+588:[INFO] [pode_fsm_node-7]: process has finished cleanly [pid 150907]

@@ -214,9 +214,9 @@ def test_nav_map_variant_is_empty_by_default_and_v7_only(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     from fleet_gz_sim.fleet_setup import ScenarioUnfit
     assert one.ARGS["nav_map_variant"][0] == ""
-    # 비면 v7은 2.5 cm 지도, base는 5 cm 지도
+    # 비면 v7은 1 cm 지도(갈래 a1), base는 5 cm 지도
     assert nav_arguments(run(one, layout="v7", start="O_IN"))["map"].endswith(
-        "maps/arena_v7_a.yaml")
+        "maps/arena_v7_a1.yaml")
     assert nav_arguments(run(one, layout="v7", start="O_IN", nav_map_variant="base"))[
         "map"].endswith("maps/arena_v7.yaml")
     with pytest.raises(ScenarioUnfit, match="only for layout v7"):

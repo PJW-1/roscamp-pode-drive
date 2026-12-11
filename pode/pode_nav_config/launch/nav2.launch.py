@@ -315,7 +315,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("namespace", default_value="pode1"),
         DeclareLaunchArgument("use_sim_time", default_value="false"),
-        DeclareLaunchArgument("map", description="costmap 지도 yaml(v7 기본 arena_v7_a, 2.5 cm)"),
+        DeclareLaunchArgument("map", description="costmap 지도 yaml(v7 기본 arena_v7_a1, 1 cm)"),
         DeclareLaunchArgument("map_fine", default_value=arg("map"),
                               description="AMCL 지도 yaml(R15. 시뮬 arena_v7_fine 1 cm,"
                                           " 실물도 arena_v7_fine). 없으면 map"),

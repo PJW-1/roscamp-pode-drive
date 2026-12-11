@@ -315,9 +315,10 @@ local_costmap:
       global_frame: odom
       robot_base_frame: base_footprint
       rolling_window: true
-      width: 3
-      height: 3
-      resolution: 0.025
+      # 좁은 틈: 칸 1.25 cm(장애물 부풂 절반), 창 2 m(Nav2는 정수 m만 받음, 칸 수는 3 m · 2.5 cm의 1.8배)
+      width: 2
+      height: 2
+      resolution: 0.0125
       # 몸 모양에 가까운 다각형(base_footprint 틀). 회전 중심이 앞쪽이라 뒤 모서리까지 0.0845 m이다.
       # FollowPath 셋의 충돌 검사가 이 발자국을 쓴다. pode_fsm은 이 costmap에서 비용 99(내접) 이상을 막힘으로 본다.
       footprint: "[[0.040, 0.021], [0.036, 0.031], [0.029, 0.056], [-0.029, 0.056], [-0.049, 0.049], [-0.071, 0.042], [-0.076, 0.037], [-0.076, -0.037], [-0.071, -0.042], [-0.049, -0.049], [-0.029, -0.056], [0.029, -0.056], [0.036, -0.031], [0.040, -0.021]]"
@@ -354,9 +355,11 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_footprint
       # NavFn은 점으로 계획하고 이 발자국은 inscribed 반지름으로만 쓴다.
-      footprint: "[[0.06, 0.06], [0.06, -0.06], [-0.06, -0.06], [-0.06, 0.06]]"
-      # inscribed 0.07 m는 제자리 회전 반지름(0.0845 m)보다 작아, 벽에 붙은 경로 칸에서 돌면 닿을 수 있다.
+      # 실제 몸 폭 11.2 cm 정사각형. 다각형(poly)은 앞 변이 0.040 m라 inscribed가 몸 반폭보다 작아진다
+      footprint: "[[0.056, 0.056], [0.056, -0.056], [-0.056, -0.056], [-0.056, 0.056]]"
+      # inscribed 0.066 m는 제자리 회전 반지름(0.0845 m)보다 작아, 벽에 붙은 경로 칸에서 돌면 닿을 수 있다.
       footprint_padding: 0.01
+      # 정적 지도 해상도가 이긴다(실물 키트 기본 arena_v7_a1 = 1 cm)
       resolution: 0.025
       track_unknown_space: true
       # 우회 경로 계산용 라이다 장애물 층

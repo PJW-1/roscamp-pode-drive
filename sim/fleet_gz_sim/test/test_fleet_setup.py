@@ -46,10 +46,10 @@ def test_a_nav_map_variant_swaps_only_the_costmap_map(variant):
     assert found.keepout_mask == base.keepout_mask and found.layout == "v7"
 
 
-def test_v7_uses_the_2p5_cm_map_by_default_and_base_gives_the_5_cm_map():
-    """v7 기본은 갈래 a(2.5 cm). base는 5 cm 지도(비교용)."""
+def test_v7_uses_the_1_cm_map_by_default_and_base_gives_the_5_cm_map():
+    """v7 기본은 갈래 a1(1 cm, 좁은 틈 costmap). 옛 2.5 cm는 a, base는 5 cm 지도(비교용)."""
     assert fleet_setup.arena_for("v7", PKG) == fleet_setup.arena_for("v7", PKG, "")
-    assert Path(fleet_setup.arena_for("v7", PKG).nav_map) == PKG / "maps" / "arena_v7_a.yaml"
+    assert Path(fleet_setup.arena_for("v7", PKG).nav_map) == PKG / "maps" / "arena_v7_a1.yaml"
     assert Path(fleet_setup.arena_for("v7", PKG, "base").nav_map) == PKG / "maps" / "arena_v7.yaml"
 
 
