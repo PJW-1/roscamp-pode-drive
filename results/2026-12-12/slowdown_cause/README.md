@@ -44,7 +44,7 @@ source /opt/ros/jazzy/setup.bash && python3 results/2026-12-12/slowdown_cause/sl
 지시의 `clearance_speed.py`는 이 저장소에 없다. 같은 일을 하는 `results/2026-12-10/mppi_a3_real/scripts/speed_vs_clearance.py`의 정의를 쓴다.
 
 - 표본 = `cmd_vel` 메시지 하나(bag 수신 시각), 주행 중 vx > 0.01.
-- 라이다 최솟값 = 그 시각 직전 scan의 range_min ~ range_max 안 값 가운데 최솟값(전 방향). `export_motion_csv.py`의 `all` 칸과 같다. 구간 0.10 ≤ 값 < 0.15(`BINS`의 두째 칸).
+- 라이다 최솟값 = 그 시각 직전 scan의 range_min ~ range_max 안 값 가운데 최솟값(전 방향). `export_motion_csv.py`의 `all` 칸과 같다. 구간 0.10 ≤ 값 < 0.15(`BINS`의 두째 칸). 단, 도구는 bag의 원시 값(시각 · 거리 · 속도)으로 고르고 `speed_vs_clearance.py`는 반올림한 CSV(시각 · 거리 소수 셋째, 속도 넷째 자리)로 고르므로, 경계(0.10 · 0.15 m 근처, 같은 ms의 scan)에 걸린 표본 몇 개는 12-10 표와 다를 수 있다.
 - controller = 그 시각 직전 `controller_selector`.
 - **더한 것:** goal 앞 0.3 m 제외. `speed_vs_clearance.py`에는 이 거름이 없다. goal은 그 시각 직전 `plan`의 끝점(map 틀), 로봇 자리는 tf map→odom(직전 값) ∘ odom 보간(`cell_summary.py`의 `Poses`와 같은 셈).
 - 느린 = vx < 0.08, 빠른 = vx ≥ 0.08.

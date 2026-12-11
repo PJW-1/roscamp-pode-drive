@@ -180,7 +180,8 @@ def write_fake_bag(path: Path):
 
     a = band(grid(), 0.10, 0.15, 253)
     costmap(1.0, a)
-    b = band(grid(cells=[(0.2, 0.0, 254)]), 0.10, 0.15, 253)
+    # 깜빡임 칸: 로봇 왼쪽 0.2 m(반경 0.3 안). 직진 궤적(y = 0)과 몸 직사각형(|y| ≤ 0.056) 밖에 둔다
+    b = band(grid(cells=[(0.0, 0.2, 254)]), 0.10, 0.15, 253)
     costmap(1.55, b)
 
     def cmd(t, vx):
