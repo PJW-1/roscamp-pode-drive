@@ -308,8 +308,9 @@ def test_chain_pre_only_failure_leaves_no_pass_record(tmp_path, fail):
     t = _chain_tree(tmp_path)
     t["b"].mkdir()
     (t["b"] / "pre_ok.txt").write_text(f"{t['head']} fw_gap4_corner_1211\n")  # 앞선 통과 기록
-    rc, _ = _run_chain(t, PRE_ONLY="1", **{fail: "1"})
+    rc, steps = _run_chain(t, PRE_ONLY="1", **{fail: "1"})
     assert rc != 0 and not (t["b"] / "pre_ok.txt").exists()
+    assert steps == (["build"] if fail == "FAKE_PYTEST_RC" else ["build", "headless"])  # 그 단계에서 멈췄다
     rc, steps = _run_chain(t, GZ_ONLY="1")
     assert rc != 0 and "run_gap4" not in steps
 
@@ -351,5 +352,12 @@ def test_chain_refuses_both_modes_and_an_uncleared_record(tmp_path):
 @pytest.mark.skipif(sys.platform == "win32", reason="bash · flock 필요(WSL에서 돈다)")
 def test_chain_pre_only_writes_no_record_when_head_moved_during_the_run(tmp_path):
     t = _chain_tree(tmp_path, headless_extra='git -C "$W_REPO" -c user.email=t@t -c user.name=t commit -q --allow-empty -m moved\n')
+    rc, steps = _run_chain(t, PRE_ONLY="1", W_REPO=str(t["w"]))
+    assert steps == ["build", "headless"] and rc != 0 and not (t["b"] / "pre_ok.txt").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash · flock 필요(WSL에서 돈다)")
+def test_chain_pre_only_writes_no_record_when_the_tree_got_dirty_during_the_run(tmp_path):
+    t = _chain_tree(tmp_path, headless_extra='echo "# x" >> "$W_REPO/results/d/f/scripts/run_gap4.sh"\n')
     rc, steps = _run_chain(t, PRE_ONLY="1", W_REPO=str(t["w"]))
     assert steps == ["build", "headless"] and rc != 0 and not (t["b"] / "pre_ok.txt").exists()
