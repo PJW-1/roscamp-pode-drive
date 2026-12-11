@@ -1,6 +1,6 @@
 # 월요일(12-14) 학원 실물 준비물 한 장
 
-> **기준 트리: `release/demo-1214` 끝 `<RELEASE_SHA>`** (이 문서를 12-12에 쓸 때 정함, 아래 0.1절). 모든 명령은 이 트리를 빌드한 학원 PC와, 이 트리를 배포한 로봇 세 대에서 친다.
+> **기준 트리: `release/demo-1214`, 코드 커밋 `09793918e`** (12-12 05:0x). 그 뒤 브랜치 끝에 더한 커밋은 이 문서 같은 문서뿐이다(`git diff --stat 09793918e origin/release/demo-1214 -- . ':!docs'`가 비어야 한다). 모든 명령은 이 트리를 빌드한 학원 PC와, 이 트리를 배포한 로봇 세 대에서 친다.
 > 배포는 늘 **[사용자 확인]**이다. 이 문서의 어느 명령도 사용자 말 없이 배포하지 않는다.
 
 - 원칙(사용자 12-12 02:40): 시연 설정은 월요일 통과본으로 고정한다. 디벨롭은 기본 꺼짐으로만 넣었다. 안전 검사는 느슨하게 하지 않는다. 같은 실패가 두 번 나면 그 단계는 멈추고 대안 줄로 간다.
@@ -28,6 +28,8 @@
    - 사용자 지시의 "dock_front true + dock_node_robots"는 지금 PC launch가 `dock.launch.py not found`로 멈춘다(`bringup/iponic_bringup/launch/pc.launch.py`의 `_dock_nodes`). 팀 `pode_dock`이 들어온 뒤에만 켠다. `dock_front: true`를 대역과 같이 쓰면 주차 Dock(P-x)을 대역이 abort해 로봇이 격리된다.
 2. 청소 원호 0.12는 **헤드리스로만 합격**한 조합이다(틈 3 cm 고정). Gazebo 합격 N2는 틈 4 cm + 청소 로봇 AMCL 후보를 켠 판이었고 그 둘은 이 트리에 없다(창 1, 12-12). 6단계에서 떨어지면 원호 0으로 돌아간다.
 3. 사람 모형의 새 동작은 이 트리에 없다(꺼짐). 회전 안전 3회차는 넣지 않았다.
+4. **이 release에는 팀 dev 12-11 동기화가 없다.** 동기화 브랜치의 Gazebo H4 3판이 병합 조건을 못 채워(2판 벽 · 진열대 틈 0, 3판 도크 판정 불가) 개인 main에 넣지 않았다(사용자 조건부 승인 조건 미달). 그래서 관제 파라미터에 `dock_front` 키 자체가 없고, 도크 앞 자리(W_F · O_F) 흐름도 없다. 실물은 위 1번 조합 그대로다(W · O는 대역, 주차는 Nav2 goal). 팀 #57 ~ #65(로그 수집 · 수동 출고 기능 일부 · 재시작 복구 등) 가운데 main에 없는 것은 이 트리에도 없다.
+5. **청소 로봇이 붙어 선 뒤 제자리에서 돌면 진열대와 여유가 거의 없다.** 붙어 서는 틈 `clean_tuck_clear_m` 0.03 + 몸 반폭 0.056 = 면에서 0.086 m인데, 제자리 회전 때 뒤 모서리가 0.0845 m까지 나간다(여유 1.5 mm). 12-12 Gazebo H4 2판에서 2 mm 겹쳤다(`results/2026-12-11/team_dev_sync/h4_1212/README.md`, 동기화 브랜치). 시연 설정은 바꾸지 않았다. 7단계에서 청소 로봇이 운반 로봇을 비켜 진열대 쪽에 붙어 섰다가 출발할 때 한 사람이 진열대 쪽을 보고, 닿을 것 같으면 `./robots.sh stop`.
 
 ## 1. 0단계: 배포 [사용자 확인]
 
@@ -36,12 +38,12 @@
 ```bash
 cd ~/ros2camp/pode-drive && git fetch origin
 git worktree add ~/ros2camp/wt/release-1214 origin/release/demo-1214     # 이미 있으면: git -C ~/ros2camp/wt/release-1214 checkout --detach origin/release/demo-1214
-cd ~/ros2camp/wt/release-1214 && git log -1 --format='%h %s'             # <RELEASE_SHA>인지 본다
+cd ~/ros2camp/wt/release-1214 && git diff --stat 09793918e HEAD -- . ':!docs' | tail -1   # 비어야 한다(코드가 09793918e와 같음)
 source /opt/ros/jazzy/setup.bash && colcon build --symlink-install 2>&1 | tail -3
 source install/setup.bash
 ```
 
-- 통과: `git log`가 `<RELEASE_SHA>`, colcon `Summary: N packages finished`에 실패 0.
+- 통과: 위 diff가 비고(코드가 `09793918e`), colcon `Summary: N packages finished`에 실패 0.
 - 떨어지면: 빌드 실패 패키지 이름을 적고, 어제까지 쓰던 트리(12-10 실물 판 트리)로 1 · 2단계만 한다. 3단계부터는 하지 않는다.
 
 ### 1.2 로봇 세 대
@@ -75,7 +77,7 @@ D=~/real_1214/bags; mkdir -p $D
 for r in pode1=pinky@<pode1 주소> pode2=pinky@<pode2 주소> pode3=pinky@<pode3 주소>; do
   rsync -a "${r#*=}:nav2fleet_real/bags/<TAG>/" "$D/<TAG>_${r%%=*}/"; done
 gh release view real-1214 --repo PJW-1/roscamp-pode-drive > /dev/null 2>&1 \
-  || gh release create real-1214 --repo PJW-1/roscamp-pode-drive --title "12-14 학원 실물 bag" --notes "release/demo-1214 <RELEASE_SHA>"
+  || gh release create real-1214 --repo PJW-1/roscamp-pode-drive --title "12-14 학원 실물 bag" --notes "release/demo-1214 09793918e"
 for f in $D/<TAG>_*/*; do                       # 조각마다 이름 앞에 판 · 로봇을 붙여 올린다(같은 이름 금지)
   n="$(basename "$(dirname "$f")")_$(basename "$f")"; cp "$f" "/tmp/$n" && gh release upload real-1214 "/tmp/$n" --repo PJW-1/roscamp-pode-drive && rm "/tmp/$n"
 done
@@ -126,5 +128,18 @@ FAKE_ARMS=none TAG=1214_demo ./fleet.sh          # 4단계가 실물 팔로 통�
 
 ## 6. 정할 것 · 확인 필요 (12-12 기준)
 
-- `<RELEASE_SHA>`는 release를 만든 뒤 채운다.
+- release 코드 커밋 `09793918e`의 회귀(R0 ~ R7) 결과는 `test/release-demo-1214-kit` 브랜치 `results/2026-12-12/release_demo_1214/`에 있다. 청소 칸(R7: RPP + 가장자리 1 + 원호 0.12) 결과가 불합격이면 6단계는 원호 0(`CLEAN_CORNER_R=0`)으로 시작한다.
 - 실물 마커 도킹이 없다는 것(0절 1)은 팀에 알린다(팀 PR 부록).
+
+### 6.1 release `09793918e`에 맞춰 본 것 (12-12, 창 2)
+
+`cleaner.md` 10절 · `nav.md` 9절의 "확인 필요"를 release 트리 파일로 맞춰 본 결과다.
+
+| 항목 | 결과 |
+|---|---|
+| 프로필 이름 | `tools/real_pode/transport_cleaner/demo_1214.conf`에 `CLEAN_EDGE_EVERY=1`(19행) · `CLEAN_CORNER_R=0.12`(21행). `PROFILE=<파일>`로 준다. `cleaner.md`와 같다 |
+| 청소 로봇 앞머리 | `robots.sh` 111행 `${LT}${NV}DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh`. `NV`(주행 스위치)는 운반 로봇에만 붙고, 청소 로봇은 `CLEANER_NAV=1`일 때만 받는다. 주행 스위치를 주지 않으면 main과 같다 |
+| bag | `bag_record.sh`가 `BAG_COSTMAP`을 받는다(창 3 `feat/demo-nav-1214`). 기본 녹화에 `--max-bag-size 90000000`이 붙는다(`BAG_MAX_BYTES`, 0이면 안 나눔) |
+| 배포 검사 | `md5_check.sh`가 커밋에 있으면 `pode_delay_comp`(A3g용)까지 본다(release에서 고침, 통합 검토 지적) |
+| 청소 칸 Gazebo 결과 | release 회귀 R7 결과는 `test/release-demo-1214-kit`의 `results/2026-12-12/release_demo_1214/` 판정 표. 불합격이면 6단계는 원호 0으로 시작한다 |
+| 학원 PC 경로 · 주소 | 학원 PC에서 확인할 것: release worktree `~/ros2camp/wt/release-1214`(1.1절이 만듦), 키트 설정 `~/.config/iponic/transport_cleaner.conf`의 `HOSTS` · `CLEANER=pode2` |
