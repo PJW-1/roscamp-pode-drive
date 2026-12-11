@@ -109,3 +109,8 @@ flock -n ~/ros2camp/.heavy_run.lock2 env HEAVY_LOCK=$HOME/ros2camp/.heavy_run.lo
 - 도메인 88(`ETA_DOMAIN`으로 바꿈, 70 ~ 99만), `GZ_PARTITION=etarpp_<pid>`, `GALLIUM_DRIVER=d3d12`, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`.
 - 실행기는 잠금을 잡지 않는다. `HEAVY_LOCK_HELD=1`과 바깥 flock이 이 실행에 물려준 fd로 잠금을 쥐었는지 확인하고(`heavy_lock.sh`), 아니면 돌지 않는다.
 - 판 폴더 `R/runs/<번호>`, 분석 `R/analysis/table.md` · `result.json`. 결과는 이 폴더에 옮겨 커밋하고 `docs/eta_profile.md` "값 맞추기 기록"에 적는다.
+
+## 8. 판 전 사용자 결정과 알려진 한계 (12-11 22:05, 판을 돌기 전에 더함)
+
+- 판정 방법은 위 4절 그대로다. 마른 돌리기(`dry_run_ngc1211_h4/`)대로라면 판정은 유지(KEEP)다. `--scan`의 MAE가 가장 작은 값(마른 돌리기에서 비율 0.96, MAE 0.427 s)은 참고값으로만 결과에 적고 판정에 쓰지 않는다. 방법을 바꾸려면 다음 판에서 판 전에 정한다.
+- 알려진 한계(고치지 않음): `eta_rpp.py`를 `run_eta.sh` 밖에서 따로 돌릴 때만 생기는 결함 셋이 있다. (1) 쓸 수 있는 판이 0개이면 "no usable run"으로 끝나고 판정 불가 줄을 내지 않는다. (2) 입력이 없거나 중간이 깨진 JSON 기록이 있으면 `replay.replay()`가 예외를 내 분석 전체가 멈춘다(그 판만 빼지 않는다). (3) 첫 판의 기록 프로필을 그 판의 재생 확인 전에 기준으로 잡으므로, 그 판이 빠지고 다른 판이 다른 프로필이면 좋은 판까지 빠진다. `run_eta.sh`로 돌리면 DONE 판은 모두 "same as recorded"로 재생 확인을 거쳤고 모든 판이 같은 빌드 · 같은 설치 기본값에서 나오므로 셋 다 생기지 않는다(Codex 3회차 "eta-rpp round 3 fixes").
