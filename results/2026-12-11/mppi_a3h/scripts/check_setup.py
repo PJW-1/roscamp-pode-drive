@@ -4,7 +4,7 @@
   python3 check_setup.py --install ~/gg_build/a3h/install
 확인: (1) 설치본 nav2_params.yaml이 좁은 틈 costmap(local 칸 0.0125 · 창 2 m, 전역 발자국 0.056 정사각형)인가
 (2) 설치본 fleet_gz_sim에 arena_v7_a1(1 cm) 지도가 있는가 (3) 덮어쓰기 두 파일을 시뮬처럼 합친 결과:
-A3h 파일은 local 팽창(기울기 · 반지름) 3.0 · 0.15 그대로, A3h2 파일은 100.0 · 0.07(기준 3절)이고
+A3h 파일은 local 팽창(기울기 · 반지름) 3.0 · 0.15 그대로, A3h2 파일은 100.0 · 0.0875(기준 3절)이고
 두 파일의 A3g · A3h2 블록이 같은가(이름만 다름).
 하나라도 아니면 1을 돌려 판을 시작하지 않는다.
 """
@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[4]
 OVR = REPO / "sim" / "fleet_gz_sim" / "nav_overrides"
 A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
 # 합친 local 팽창 (기울기, 반지름): A3h 파일(A3g 그대로), A3h2 파일(gap_cost_table.design, 기준 3절)
-LOCAL_INFLATION = ((3.0, 0.15), (100.0, 0.07))
+LOCAL_INFLATION = ((3.0, 0.15), (100.0, 0.0875))
 
 
 def narrow_gap(params: dict) -> list[str]:
@@ -47,6 +47,21 @@ def narrow_gap(params: dict) -> list[str]:
     return bad
 
 
+def inflation_covers_footprint(loc: dict) -> list[str]:
+    """MPPI CostCritic은 중심 비용 < 1인 점을 발자국 검사 없이 넘기고(jazzy cost_critic.cpp score), 팽창 반지름 < 외접 반지름이면
+    possible_collision_cost를 0으로 두고 오류 로그를 찍는다(findCircumscribedCost, 캐시하지 않음). 그래서 local 팽창 반지름 ≥
+    외접 반지름이고 외접 거리의 비용이 1 이상이어야 몸이 닿을 수 있는 자세가 모두 발자국 검사를 받는다(기준 3절)."""
+    fp = yaml.safe_load(loc["footprint"]) if isinstance(loc["footprint"], str) else loc["footprint"]
+    ins, circ = gt.footprint_radii([tuple(p) for p in fp])
+    k, r = loc["inflation_layer"]["cost_scaling_factor"], loc["inflation_layer"]["inflation_radius"]
+    bad = []
+    if r < circ:
+        bad.append(f"local inflation_radius {r} < 발자국 외접 반지름 {circ:.4f}")
+    if gt.cost(circ / loc["resolution"], k, ins, r, loc["resolution"]) < 1:
+        bad.append(f"외접 거리 {circ:.4f} m의 팽창 비용이 0(반지름 밖이거나 기울기 {k}가 너무 가파름)")
+    return bad
+
+
 def merged(base: Path, ovr: Path) -> dict:
     from fleet_gz_sim import launch_parts  # ROS launch가 있어야 한다(WSL)
     with tempfile.TemporaryDirectory() as d:
@@ -64,6 +79,9 @@ def overrides(base: Path) -> list[str]:
     got = ((ia["cost_scaling_factor"], ia["inflation_radius"]), (ib["cost_scaling_factor"], ib["inflation_radius"]))
     if got != LOCAL_INFLATION:
         bad.append(f"합친 local 팽창(기울기, 반지름) A3h {got[0]} · A3h2 {got[1]} ({LOCAL_INFLATION}이어야)")
+    for name, merged_params in (("A3h", a), ("A3h2", b)):
+        bad += [f"{name}: {x}" for x in inflation_covers_footprint(
+            merged_params["local_costmap"]["local_costmap"]["ros__parameters"])]
     if ib.get("plugin") != ia.get("plugin"):
         bad.append(f"A3h2 팽창 층 plugin {ib.get('plugin')}이 A3h {ia.get('plugin')}와 다르다")
     ca, cb = a["controller_server"]["ros__parameters"], b["controller_server"]["ros__parameters"]

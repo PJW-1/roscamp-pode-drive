@@ -17,6 +17,9 @@
 #   BENCH_BAG_REGEX 칸 bag에 남길 토픽 정규식(비우지 않으면 그 값, 기본은 아래 export 줄)
 #   NEXT_HOLDER 우선 모드에서 HOLD_FILE 뒤 잠금을 놓을 때 알리는 다음 차례(chain.log "hold: v2 holder released both locks")
 #   FOREIGN_MAX_S 우선 모드에서 잠금을 잡은 뒤 남의 Gazebo가 끝나기를 기다리는 최대 초(900, 넘으면 놓고 멈춤)
+#   LOCK_A      무거운 작업 칸 잠금(~/ros2camp/.heavy_run.lock). 집 PC 칸 2는 .heavy_run.lock2(run_a3h.sh A3H_SLOT=2)
+#   TWO_SLOT    1이면 무거운 작업 칸 둘 규칙(12-11 19:2x 사용자 "GPU 최대, 병렬"): 다른 칸의 Gazebo를 기다리지 않는다(foreign()이
+#               늘 비어 있음, tune_cell.sh도 같음). 느려진 판은 실시간 비 규칙이 거른다. 기본 0(학원 PC · 옛 동작 그대로)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
@@ -37,7 +40,9 @@ GATE_CMD=${GATE_CMD:-}
 NEXT_HOLDER=${NEXT_HOLDER:-?}
 export GATE_SKIP_FILE=${GATE_SKIP_FILE:-$V2_ROOT/gate_skip.txt}
 HELD=
-LOCK_A=$HOME/ros2camp/.heavy_run.lock
+LOCK_A=${LOCK_A:-$HOME/ros2camp/.heavy_run.lock}
+TWO_SLOT=${TWO_SLOT:-0}
+export TWO_SLOT
 LOCK_B=${LOCK_B:-$HOME/ros2camp/academy_1207_pm/gz.lock}  # 집 PC는 run_a3h.sh가 바꾼다
 PRECHECK=${PRECHECK:-$HOME/ros2camp/academy_1207_pm/precheck.sh}
 RESP=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072
@@ -60,6 +65,7 @@ done < "$PLAN"
 
 foreign() {  # 이 사슬 밖의 Gazebo 서버(명령줄이 gz sim · 경로/gz sim · gzserver). 환경을 못 읽어도 남의 것으로 본다
   local p
+  [ "$TWO_SLOT" = 1 ] && return 0  # 두 칸 규칙: 다른 칸의 Gazebo는 정상
   for p in $(pgrep -f "(^|/| )gz sim( |$)|gzserver|gz-sim-server"); do
     [ "$p" = $$ ] && continue
     case "$(cat /proc/$p/comm 2>/dev/null)" in bash|sh|dash|pgrep|grep|timeout|flock) continue ;; esac
@@ -178,6 +184,7 @@ split() {  # 계획 한 줄을 셸 따옴표 규칙으로 나눈다(명령 치�
   [ ${#F[@]} -eq 6 ] || { echo "bad plan line: $1"; exit 2; }
 }
 if [ $DRY = 1 ]; then
+  echo "locks A $LOCK_A B $LOCK_B two_slot $TWO_SLOT priority $PRIORITY"
   for c in "${cells[@]}"; do split "$c"; set -- "${F[@]}"; echo "cell $1 cfg $2 scen $3 ctls [$4] reps $5 ovr $6"; done
   exit 0
 fi

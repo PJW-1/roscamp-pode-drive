@@ -6,8 +6,11 @@ docs/mppi_a3h_criteria_2026-12-11.md 3절). ROS 없이 돈다.
 설계 원칙(사용자 12-11 19시 지시): 팀원 회피 코드 sensor_fusion_space_avoid v5.6.3의 "장애물 여유는 3 cm까지만 점수"
 (점수식의 min(clearance, 0.03), 461 · 475 · 491 · 520행)를 따라, 몸 경계(inscribed)에서 3 cm 안은 비싸고 3 cm 밖은
 거의 0이 되게 한다.
-  inflation_radius = inscribed + 0.03                       (그 밖 칸은 팽창하지 않음, 칸 양자화는 아래)
-  cost_scaling_factor = ceil(ln(1 / 0.05) / 0.03) = ceil(99.86) = 100   (3 cm에서 비용이 경계 값의 5 % 아래, e^-3 = 0.0498)
+  cost_scaling_factor = ceil(ln(1 / 0.05) / 0.03) = ceil(99.86) = 100   (3 cm에서 비용이 경계 값의 5 % 아래, e^-3 = 0.0498.
+                                                                         "5 %"는 이 기준에서 정한 "거의 0"의 정의)
+  inflation_radius = ceil(외접 반지름 / 칸) · 칸 = ceil(0.08453 / 0.0125) · 0.0125 = 0.0875(7칸)
+    (19시 첫 설계는 inscribed + 0.03 = 0.07이었다. 외접 반지름 0.0845보다 작아 CostCritic이 중심 비용 0인 점을 발자국 검사 없이
+     넘겨 뒤 모서리 충돌을 놓칠 수 있어 12-11 19:4x 창 3 결정으로 바꿈. 외접 거리의 비용은 int(252 · e^(-100 · 0.04453)) = 2 ≥ 1)
 
 Nav2 Jazzy InflationLayer(1.3.13)와 같은 식이다:
   computeCost(칸 거리 n): n = 0 → 254, n · 칸 ≤ inscribed → 253, 그 밖 → (253 - 1) · exp(-k · (n · 칸 - inscribed))를
@@ -38,6 +41,7 @@ DROP = 0.05  # 경계에서 BAND만큼 나가면 비용이 경계 값의 이 비
 # (이름, 기울기 k, inflation_radius)
 A3G = ("A3g", 3.0, 0.15)
 A3H2_OLD = ("A3h2 옛 값", 15.0, 0.15)
+A3H2_FIRST = ("A3h2 19시 첫 설계", 100.0, 0.07)
 
 
 def point_seg(p, a, b):
@@ -64,9 +68,10 @@ def cell_radius(radius: float, res: float = RES) -> int:
     return math.ceil(round(radius / res, 9))
 
 
-def design(inscribed: float) -> tuple[float, float]:
-    """(inflation_radius, cost_scaling_factor). 기울기는 정수로 올려 "BAND에서 DROP 아래"를 지킨다."""
-    return round(inscribed + BAND, 4), float(math.ceil(math.log(1 / DROP) / BAND))
+def design(circ: float, res: float = RES) -> tuple[float, float]:
+    """(inflation_radius, cost_scaling_factor). 반지름은 외접 반지름을 칸 단위로 올린 값(몸이 닿을 수 있는 자세는 모두 비용 ≥ 1이라
+    CostCritic이 발자국 검사를 한다), 기울기는 정수로 올려 "BAND에서 DROP 아래"를 지킨다."""
+    return round(math.ceil(round(circ / res, 9)) * res, 6), float(math.ceil(math.log(1 / DROP) / BAND))
 
 
 def cost(cells: float, k: float, inscribed: float, radius: float, res: float = RES) -> int:
@@ -114,19 +119,19 @@ def grid_offsets(inscribed, upto=0.05, res=RES, span=10):
     return sorted(seen.values())
 
 
-def candidates(inscribed):
-    r, k = design(inscribed)
-    return [A3G, A3H2_OLD, ("A3h2 새 값", k, r)]
+def candidates(circ):
+    r, k = design(circ)
+    return [A3G, A3H2_OLD, A3H2_FIRST, ("A3h2 새 값", k, r)]
 
 
 def main():
     pts, base_radius = local_footprint()
     ins, circ = footprint_radii(pts)
-    r, k = design(ins)
-    cands = candidates(ins)
+    r, k = design(circ)
+    cands = candidates(circ)
     print(f"local 발자국: inscribed {ins:.4f} m, 회전 반지름 {circ:.4f} m, 칸 {RES} m, nav2_params 반지름 {base_radius} m\n")
-    print(f"inflation_radius = inscribed + {BAND} = {r} m → 팽창 칸 거리 ≤ ceil({r} / {RES}) = {cell_radius(r)}칸"
-          f" = {cell_radius(r) * RES:.4f} m(경계 밖 {cell_radius(r) * RES - ins:.4f} m)")
+    print(f"inflation_radius = ceil({circ:.5f} / {RES}) · {RES} = {r} m → 팽창 칸 거리 ≤ {cell_radius(r)}칸"
+          f"(경계 밖 {r - ins:.4f} m), 외접 거리 비용 {possible_collision_cost(k, ins, circ, r)}")
     print(f"cost_scaling_factor = ceil(ln(1 / {DROP}) / {BAND}) = ceil({math.log(1 / DROP) / BAND:.2f}) = {k:g}"
           f" → 경계 밖 {BAND} m에서 exp(-{k:g} · {BAND}) = {math.exp(-k * BAND):.4f}\n")
     head = " | ".join(f"{n} (k {kk:g}, r {rr})" for n, kk, rr in cands)

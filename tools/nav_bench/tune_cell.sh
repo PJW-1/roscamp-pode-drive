@@ -25,6 +25,7 @@ export MPPI_TUNE=1
 
 foreign() {
   # 명령줄이 gz sim으로 시작하는 것만(이 검사를 담은 셸 명령줄은 빼려고)
+  [ "${TWO_SLOT:-0}" = 1 ] && return 0  # 무거운 작업 칸 둘 규칙(v2_chain.sh TWO_SLOT): 다른 칸의 Gazebo는 정상
   for p in $(pgrep -f "^gz sim"); do
     [ "$p" = $$ ] && continue
     { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -qx "MPPI_TUNE=1" && continue

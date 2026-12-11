@@ -115,4 +115,4 @@ local_costmap:
     ros__parameters:
       inflation_layer:
         cost_scaling_factor: 100.0
-        inflation_radius: 0.07
+        inflation_radius: 0.0875

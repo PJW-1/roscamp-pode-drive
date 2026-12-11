@@ -8,6 +8,8 @@
 # 무거운 작업 잠금 순서에서 이 일 차례다. A3H_COMMIT은 Windows git으로 구해 넘긴다(WSL git은 이 worktree를 못 읽는다):
 #   A3H_COMMIT=$(git -C C:/Users/pjw/ros2camp/wt/a3h-1211 rev-parse --short HEAD)   # Git Bash에서
 # 환경 변수(괄호는 기본): A3H_BUILD(~/gg_build/a3h) A3H_ROOT(~/gz_runs/mppi_a3h_2026-12-11) A3H_DOMAIN(84)
+#   A3H_SLOT(1): 무거운 작업 칸. 1 = ~/ros2camp/.heavy_run.lock, 2 = .heavy_run.lock2. 사슬은 TWO_SLOT=1로 돌아
+#   다른 칸의 Gazebo를 기다리지 않는다("남의 Gazebo가 없을 때만 시작"을 푼다, 기준 8절)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
@@ -15,13 +17,16 @@ A3H_BUILD=${A3H_BUILD:-$HOME/gg_build/a3h}
 A3H_ROOT=${A3H_ROOT:-$HOME/gz_runs/mppi_a3h_2026-12-11}
 A3H_DOMAIN=${A3H_DOMAIN:-84}
 A3H_COMMIT=${A3H_COMMIT:-unknown}
+A3H_SLOT=${A3H_SLOT:-1}
+case $A3H_SLOT in 1) LOCK_A=$HOME/ros2camp/.heavy_run.lock ;; 2) LOCK_A=$HOME/ros2camp/.heavy_run.lock2 ;; *) echo "A3H_SLOT must be 1 or 2"; exit 2 ;; esac
 PLAN=$REPO/results/2026-12-11/mppi_a3h/plan_a3h.txt
 unset GIT_DIR GIT_WORK_TREE
 env_on() { set +u; source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; [ -f "$A3H_BUILD/install/local_setup.bash" ] && source "$A3H_BUILD/install/local_setup.bash"; set -u; export ROS_DOMAIN_ID=$A3H_DOMAIN; }
 
 # v2_chain.sh에 넘길 집 PC 값(학원 PC 경로 대신)
 export V2_ENV=$HERE/home_env.sh V2_INSTALL=$A3H_BUILD/install V2_ROOT=$A3H_ROOT V2_DOMAIN=$A3H_DOMAIN
-export LOCK_B=$HOME/ros2camp/.a3h_gz.lock PRECHECK=$HERE/precheck_home.sh
+export LOCK_A LOCK_B=$HOME/ros2camp/.a3h_gz.lock PRECHECK=$HERE/precheck_home.sh
+export TWO_SLOT=1  # 무거운 작업 칸 둘 규칙(12-11 19:2x 사용자 "GPU 최대, 병렬")
 export PRIORITY=1  # 잠금을 차례대로 기다려(flock) 쥐고 사슬이 끝날 때까지 놓지 않는다(남의 일은 끊지 않음)
 export TUNE_LAUNCH_EXTRA="nav_map_variant:=a1"  # 좁은 틈 costmap 조건: 전역 1 cm 지도(4.1절)
 export BENCH_BAG_REGEX='^/pode1/(cmd_vel|cmd_vel_gz|odom|plan|plan_kept|amcl_pose|tf|tf_static|sim/truth|controller_selector|plan_keep/decision|local_costmap/costmap|global_costmap/costmap|scan_filtered|[A-Za-z0-9_]+/(compute_ms|delay_comp_pred))$'
