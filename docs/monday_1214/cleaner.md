@@ -14,9 +14,13 @@
 
 1. **청소 로봇은 가장자리를 RPP로 돈다.** 키트 `robots.sh`는 청소 로봇을 `CLEANER=1` 없이 `start.sh`로 띄운다(키트 README 2절). 그리고 main의 `deploy.sh`는 `pode_follow_wall`을 보내지 않는다(`packages` 9개).
    - 12-09 실물 청소 판과 12-11 Gazebo N2 합격 판은 FollowWall controller로 돌았다. 월요일 판은 그것과 controller가 다르다.
-2. **원호 0.12 + 틈 3 cm는 헤드리스로만 합격했다.**
+2. **원호 0.12 + 틈 3 cm는 헤드리스와 Gazebo(RPP)에서 합격했다. 실물에서는 아직 돌지 않았다.**
    - 헤드리스 결과: 가장자리 4/4, 몸 중심이 벽에서 가장 가까운 거리 0.0860 m, 원호 점 20개였다. 기록은 `exp/fw-gap4-2026-12-10`의 `results/2026-12-12/fw_corner_arc_1214_headless/`에 있다.
-   - Gazebo 결과: 창 2의 release 회귀(잠금 순서 2번)에 "청소 RPP + 가장자리 1 + 원호 0.12" 칸 2판을 넣었다. **6단계 전에 그 결과를 본다. 떨어졌으면 6단계를 원호 0으로 시작한다.**
+   - Gazebo 결과(12-12 05:28, 창 2 release 회귀, `release/demo-1214` 09793918e, 칸 r7 "청소 RPP + 가장자리 1 + 원호 0.12"): **2판 모두 합격.**
+     두 판 모두 `CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []`, `CLEAN_LAPS_END 1 laps done, stays at P-1`, `CLEAN_STUCK` 0, RTF 1.0이었다.
+     한 바퀴는 166.7 · 164.3 s, 바깥 벽과 몸의 가장 작은 틈은 0.0177 · 0.0155 m, 진열대와는 0.043 · 0.038 m였다.
+     기록은 집 PC WSL `~/gz_runs/r1214/a1/`(`rel_gz.log`, `cleaner/run1` · `run2`)에 있다. 그래서 6단계는 원호 0.12로 시작한다.
+   - 바깥 벽 틈이 1.6 ~ 1.8 cm로 작다. 실물에서 벽에 닿을 것 같으면 0.4절로 멈추고 원호 0으로 한 판 더 돈다(6.4절).
 3. **청소 로봇의 집 들어가기는 Dock을 쓰지 않는다.**
    - 순서는 BACK(FOLLOW_PATH로 집 입구 E-1까지) → BAY_IN(RETREAT, E-1 → P-1로 곧게 뒤로)이다(`cleaning.py` `_clean_send`).
    - `DOCK_STUB=1`과 `dock_wait_robots`는 청소 로봇의 집 들어가기에 쓰이지 않는다. 다만 키트 README 2절대로 `dock_wait_robots`에는 청소 로봇도 넣는다.
@@ -129,7 +133,7 @@ timeout -k 2 5 ros2 service call /$CL/navigate_to_pose/_action/cancel_goal actio
 ### 6.0 판 이름과 원호 값 (판마다 먼저)
 
 ```bash
-TAG=1214_s6_arc1; R=0.12    # 첫 판. Gazebo 칸(0절 2번)이 떨어졌거나 이 판이 떨어지면: TAG=1214_s6_arc0; R=0
+TAG=1214_s6_arc1; R=0.12    # 첫 판(Gazebo 칸 2/2 합격, 0절 2번). 이 판이 떨어지면: TAG=1214_s6_arc0; R=0
 ```
 
 ### 6.1 준비 (PC)
@@ -310,6 +314,6 @@ ros2 service call /fleet/reinstate fleet_interfaces/srv/Reinstate "{robot_id: $C
 ## 10. 확인 필요 (release 확정 뒤)
 
 1. release 끝 SHA와 프로필 이름(`PROFILE`, `CLEAN_EDGE_EVERY`, `CLEAN_CORNER_R`)이 이 문서와 같은가.
-2. 창 2 release 회귀의 "청소 RPP + 가장자리 1 + 원호 0.12" Gazebo 칸 결과. 떨어졌으면 6단계는 `R=0`으로 시작한다.
+2. ~~창 2 release 회귀의 "청소 RPP + 가장자리 1 + 원호 0.12" Gazebo 칸 결과~~ 확인함(12-12 05:28, 2/2 합격, 0절 2번). 6단계는 `R=0.12`로 시작한다.
 3. release 키트 `robots.sh`가 청소 로봇에 붙이는 앞머리가 main과 같은가(`DOCK_STUB=1 PEER_ROBOTS=<세 이름 쉼표>`, `CLEANER_NAV`를 주지 않으면 주행 스위치 없음). 다르면 8.2 명령을 그 꼴로 맞춘다.
 4. 학원 PC의 release 트리 경로(`~/ros2camp/wt/release-1214`)와 키트 설정 파일(`CLEANER=pode2`, `HOSTS` 주소)이 0.1절과 같은가.
