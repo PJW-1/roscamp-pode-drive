@@ -52,7 +52,7 @@ cell() {
   if [ "$s" = q2e3 ]; then  # 11-22와 같은 설정 파일, 그 안의 시나리오 이름은 a_hall
     cfg=$REPO/results/2026-11-22/compare_012/q2e3.yaml; name=a_hall
   fi
-  [ -e "$out" ] && mv "$out" "$out.old-$(date +%Y%m%dT%H%M%S)"
+  if [ -e "$out" ]; then mv "$out" "$out.old-$(date +%Y%m%dT%H%M%S)" || { echo "$s: cannot move old $out" >&2; return 3; }; fi
   # run_bench.sh의 자체 잠금(mkdir)은 끈다: 칸은 heavy_slot.sh가 잡았고, 그 잠금 파일과 이름이 겹친다
   BENCH_LOCK="" BENCH_DOMAIN=$dom BENCH_REPEATS=$REPEATS BENCH_CONTROLLERS="$CTLS" BENCH_CONFIG=$cfg \
     BENCH_OVERRIDES=$REPO/sim/fleet_gz_sim/nav_overrides/nav_families.yaml BENCH_LAUNCH_ARGS="mppi_auto:=false" \
@@ -67,7 +67,9 @@ same_fail() {
 import json
 import sys
 from pathlib import Path
-legs, n = Path(sys.argv[1]), min(3, int(sys.argv[2]))
+legs, n = Path(sys.argv[1]), 3
+if int(sys.argv[2]) < n:  # 판이 셋보다 적으면 이 규칙을 쓰지 않는다
+    sys.exit(0)
 by = {}
 for p in legs.glob("*.json"):
     r = json.loads(p.read_text(encoding="utf-8"))
