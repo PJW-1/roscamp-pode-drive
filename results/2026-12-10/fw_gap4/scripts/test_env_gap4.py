@@ -131,3 +131,20 @@ def test_domain_defaults_stay_off_the_busy_ones():
         for m in re.findall(r"DOMAIN(?:_ID)?=\$\{DOMAIN:-(\d+)\}|ROS_DOMAIN_ID=(\d+)", text):
             for v in m:
                 assert not v or int(v) not in busy, v
+
+
+# ---- 집 PC 두 칸 · GPU(사용자 12-11 19시) ----
+def test_chain_and_run_share_the_lock_files_and_default_to_slot_1():
+    chain = (HERE / "chain_gap4.sh").read_text(encoding="utf-8")
+    run = (HERE / "run_gap4.sh").read_text(encoding="utf-8")
+    assert "export HEAVY=${HEAVY:-$HOME/ros2camp/.heavy_run.lock} GZLOCK=${GZLOCK:-$HOME/ros2camp/academy_1207_pm/gz.lock}" in chain
+    assert 'exec 8> "$HEAVY"' in chain and 'exec 7> "$GZLOCK"' in chain
+    assert "HEAVY=${HEAVY:-$HOME/ros2camp/.heavy_run.lock}" in run and "GZLOCK=${GZLOCK:-$HOME/ros2camp/academy_1207_pm/gz.lock}" in run
+
+
+def test_other_gz_check_stays_on_unless_asked_and_wsl_uses_d3d12():
+    run = (HERE / "run_gap4.sh").read_text(encoding="utf-8")
+    assert 'if [ "${ALLOW_OTHER_GZ:-0}" != 1 ] && pgrep -f "^(ruby [^ ]*)?gz sim"' in run
+    assert "[ -e /dev/dxg ] && export GALLIUM_DRIVER=d3d12" in run
+    # 렌더러를 바꾼 뒤에 소프트웨어 렌더링 변수를 지우지 않는다(순서 무관하지만 LIBGL_ALWAYS_SOFTWARE는 지운다)
+    assert "LIBGL_ALWAYS_SOFTWARE" in run

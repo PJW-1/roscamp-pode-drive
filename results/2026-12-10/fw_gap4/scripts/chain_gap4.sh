@@ -11,11 +11,14 @@ if [ "$1" = --corner ]; then PLAN=(--corner); TAG=fw_gap4_corner_1211; fi
 source "$HERE/env_gap4.sh"
 step() { echo "== $1 $(date -Is)"; }
 step "wait locks"
-exec 8> "$HOME/ros2camp/.heavy_run.lock" || exit 1
+# 집 PC 두 칸(사용자 12-11 19시, 창 3이 전함): 칸 2는 HEAVY=~/ros2camp/.heavy_run.lock2와 다른 GZLOCK으로 부른다.
+# 판 스크립트(run_gap4.sh)도 같은 두 파일을 보도록 내보낸다
+export HEAVY=${HEAVY:-$HOME/ros2camp/.heavy_run.lock} GZLOCK=${GZLOCK:-$HOME/ros2camp/academy_1207_pm/gz.lock}
+exec 8> "$HEAVY" || exit 1
 flock 8 || { echo "heavy lock failed; stop"; exit 1; }
-exec 7> "$HOME/ros2camp/academy_1207_pm/gz.lock" || exit 1
+exec 7> "$GZLOCK" || exit 1
 flock 7 || { echo "gz lock failed; stop"; exit 1; }
-step "locks held"
+step "locks held $HEAVY $GZLOCK"
 st=$(rgit "$W" status --porcelain) || { echo "git status failed; stop"; exit 1; }
 [ -z "$st" ] || { echo "worktree dirty; stop"; exit 1; }
 # 단위 시험 기록과 헤드리스 결과는 커밋마다 새 폴더(앞 커밋의 결과를 덮지 않는다). 잠금을 잡은 뒤 HEAD로 정한다

@@ -71,7 +71,8 @@ else
   flock -n 7 || { echo "gz lock busy: $GZLOCK"; exit 1; }
 fi
 # 다른 gz sim이 돌면 겹치지 않게 물러난다(명령 줄이 gz sim으로 시작하는 프로세스만)
-if pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then echo "gz sim already running; abort"; exit 1; fi
+# 집 PC 두 칸(사용자 12-11 19시)으로 돌 때만 ALLOW_OTHER_GZ=1로 이 검사를 건너뛴다(도메인 · GZ_PARTITION은 판마다 따로)
+if [ "${ALLOW_OTHER_GZ:-0}" != 1 ] && pgrep -f "^(ruby [^ ]*)?gz sim" > /dev/null; then echo "gz sim already running; abort"; exit 1; fi
 
 mkdir -p "$R"
 set +u
@@ -80,6 +81,8 @@ source_deps || { echo "cannot source the ROS environment"; exit 1; }
 source "$B/install/local_setup.bash"
 export ROS_DOMAIN_ID=$DOMAIN ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 export GZ_PARTITION=fleet_gz_$DOMAIN GZ_IP=127.0.0.1
+[ -e /dev/dxg ] && export GALLIUM_DRIVER=d3d12  # WSL(집 PC): GPU를 d3d12로(사용자 12-11 19시 "GPU를 최대한")
+echo "render GALLIUM_DRIVER=${GALLIUM_DRIVER:-} allow_other_gz=${ALLOW_OTHER_GZ:-0} heavy=$HEAVY gz=$GZLOCK"
 unset ROS_STATIC_PEERS RMW_IMPLEMENTATION ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE \
       FASTDDS_DEFAULT_PROFILES_FILE FASTDDS_ENVIRONMENT_FILE FASTDDS_BUILTIN_TRANSPORTS LIBGL_ALWAYS_SOFTWARE
 [ "$(cat "$B/built_commit.txt")" = "$(rgit "$W" rev-parse HEAD)" ] && [ ! -s "$B/built_dirty.txt" ] \
