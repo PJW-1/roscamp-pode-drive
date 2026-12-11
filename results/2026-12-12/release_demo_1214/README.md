@@ -21,7 +21,7 @@
 
 - **R0 프로필:** release 트리에서 `tools/real_pode/transport_cleaner/test_robots.sh`와 `test_fleet.sh`가 끝 코드 0, 마지막 줄 `실패 0`이고, 건너뛴 칸(`건너뜀` 줄)이 없다(test_fleet.sh는 fleet_core를 import하지 못하면 진짜 load_params 칸을 건너뛰므로 그것도 불합격으로 센다). 그리고 `PROFILE=demo_1214.conf`(빈 CONF, 시연 스위치 환경 값 지움)로 `fleet_params.sh`의 `make_params`가 release 트리의 `pc/fleet_core/fleet_core/data/fleet_params.yaml`에서 만든 사본이 진짜 `fleet_core.common.params.load_params`(release 소스)로 읽히고, 원본과 값이 다른 키가 `dock_front: false` · `clean_edge_every: 1` · `clean_edge_corner_radius_m: 0.12` · `clean_max_laps`(fleet_params.sh가 비었을 때 쓰는 1)뿐이며, 앞의 셋은 실제로 원본과 다르다(원본 sim 파일은 dock_front true · 0 · 0). 줄 단위로도 바뀐 줄이 그 네 키뿐이다. 도구: `scripts/r0_profile.sh` · `scripts/r0_params_check.py`(ros2 launch 없음).
 - **R1 빌드:** 사본 전체 `colcon build` 끝 코드 0, 실패 패키지 0(`build.log`의 `N packages failed` 없음).
-- **R2 전체 시험:** 12-11 0.2절 G2와 같은 범위(`scripts/full_tests_rel.sh`, 원본 full_tests.sh의 묶음 23개 + test_robots.sh + C++ gtest 넷)를 트리 하나로. 합격: 실패한 시험이 모두 아래 0.6의 알려진 실패이거나 환경(psycopg 없음)으로 설명된다. 그 밖의 실패는 그 시험만 한 번 혼자 다시 돈다(`scripts/rerun_rel.sh`, 같은 cwd · 잠금 · 도메인). 다시도 실패하면 불합격, 다시 돌아 통과하면 합격으로 세되 "간헐"로 보고한다. 판정은 `scripts/r2_judge.py`(이름 맞추기 · 묶음 끝 코드는 원본 compare.py의 full_run을 그대로 씀). 전체 판이 끝나지 않았거나(`done` 없음) 다시 돈 결과가 없으면 판정 불가.
+- **R2 전체 시험:** 12-11 0.2절 G2와 같은 범위(`scripts/full_tests_rel.sh`, 원본 full_tests.sh의 묶음 23개 + test_robots.sh + C++ gtest 넷)를 트리 하나로. 합격: 실패한 시험이 모두 아래 0.6의 알려진 실패이거나 환경(psycopg 없음)으로 설명된다. 그 밖의 실패는 그 시험만 한 번 혼자 다시 돈다(`scripts/rerun_rel.sh`, 같은 cwd · 잠금 · 도메인). 다시도 실패하면 불합격, 다시 돌아 통과하면 합격으로 세되 "간헐"로 보고한다. 판정은 `scripts/r2_judge.py`(이름 맞추기 · 묶음 끝 코드는 원본 compare.py의 full_run을 그대로 씀). 전체 판이 끝나지 않았거나(`done` 없음), 묶음이 빠졌거나(`<묶음> absent`), 다시 돈 결과가 없으면 판정 불가. 환경 실패로 빼는 것은 묶음 끝 코드 실패(`<run>`)와 수집 오류뿐이고, 같은 묶음의 보통 시험 실패는 로그에 psycopg 줄이 있어도 다시 돈다.
 - **R3 G3 팀 시나리오:** 12-11 0.2절 G3와 같다. release 빌드에서 팀 `tools/sim/run_scenarios.sh -j 3 -d 100` 한 번, `sim/fake_robots/scenarios`의 `real_*`를 뺀 시나리오 전부가 첫 판 `scenario PASS`이면 합격. 판정은 첫 판으로만 한다. 실패한 시나리오는 같은 방식으로 한 번 더 돌려 기록만 한다(통과해도 합격으로 세지 않고 "간헐 실패"로 보고).
 - **R4 G5 수동 출고:** 12-11 0.5절의 세 경우(찬 바구니 못 뺌 `take_full`, 출고 팔 락 풀림 `lock`, 빈 바구니 못 놓음 `put_empty`)를 각 1판, 셋을 동시에(도메인 34 · 35 · 36). 판정은 12-11 `g5_check.py`의 G5-a ~ f(b2 포함) 그대로, 셋 모두 `pass` 참이면 합격. 운영자 역할 · 시나리오도 12-11 것 그대로(`scripts/g5_rel.sh`는 빌드 · 결과 경로만 바꿈).
 - **R5 Gazebo 운반 왕복 1판:** 창 3 `g4/run_g4.sh`(gz_v7 주문 8건, 3대, `sim_dock_stub:=true`, 도메인 86). `judge_gz.py` 여섯 항목(모든 로봇 IDLE, `START_POSE_SUSPECT` 0, 행동 트리 XML 오류 0, pode_fsm 죽음 0, 출고 8/8, 접촉 0) + 12-11 `dock_check.py` D1 ~ D3(D3: `DOCKED` WORK ≥ 8 · OUTBOUND ≥ 8). 시간(`duration_s`)은 기록만, 판정하지 않는다.
@@ -41,7 +41,7 @@
 
 ### 0.4 종합
 
-- **release 회귀 합격 = R0 ~ R7이 모두 합격.** 간헐 · 판정 불가 · 돌지 않음은 합격이 아니다. 시간 항목(R5 `duration_s`, R6 O_IN 앞 초와 그 합, R7 판 시간)과 launch 끝 코드(SIGINT 뒤 gz_server -11 등)는 판정하지 않는다.
+- **release 회귀 합격 = R0 ~ R7이 모두 합격이고, 헤드리스(`~/gg_build/r1214/rel_commit.txt`)와 Gazebo(`R/rel_commit.txt`)가 같은 release 커밋에서 돌았다.** 커밋이 다르거나 없으면 판정 불가. 간헐 · 판정 불가 · 돌지 않음은 합격이 아니다. 판을 시작할 때 앞 실행의 판정 파일을 지우므로, 이번 실행이 판정 파일을 못 쓰면 그 항목은 판정 불가다. 시간 항목(R5 `duration_s`, R6 O_IN 앞 초와 그 합, R7 판 시간)과 launch 끝 코드(SIGINT 뒤 gz_server -11 등)는 판정하지 않는다.
 - 종합 판정은 `scripts/rel_judge.py final`이 `release_verdict.json`과 보고서용 한글 표 `release_verdict.md`로 쓴다.
 
 ### 0.5 알려진 한계 (판 전에 알고 있는 것)

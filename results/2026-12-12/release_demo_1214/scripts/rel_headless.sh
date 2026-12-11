@@ -19,6 +19,9 @@ flock -n 9 || { echo "another rel_headless.sh is running in $B"; exit 1; }
 LOG=$B/rel_headless.log
 log() { echo "$(date -Is) $*" | tee -a "$LOG"; }
 log "start REL=$REL kit=$S"
+# 앞 실행의 판정 파일이 이번 판정으로 읽히지 않게 먼저 지운다(이번 실행이 못 쓰면 판정 불가가 된다)
+rm -f "$B"/r2.json "$B"/r3.json "$B"/r4.json "$B"/r2_plan.tsv "$B"/headless_verdict.json "$B"/rel_commit.txt
+rm -rf "$B/scen_release" "$B/scen_release_rerun"
 
 # 사본: 개인 저장소에서 git clone --shared 뒤 그 커밋(prep_tree.sh와 같음, 이름 release)
 case $SRC in "$HOME"/gg_build/r1214/release/src) rm -rf "$SRC" ;; *) exit 1 ;; esac
@@ -26,6 +29,7 @@ mkdir -p "$(dirname "$SRC")"
 git clone -q --shared --no-checkout "$REPO" "$SRC" || { log "clone failed"; exit 1; }
 git -C "$SRC" -c core.autocrlf=false checkout -q --detach "$REL" || { log "checkout $REL failed"; exit 1; }
 REL=$(git -C "$SRC" rev-parse HEAD)
+echo "$REL" > "$B/rel_commit.txt"   # rel_judge.py final이 Gazebo 쪽 커밋과 견준다
 log "release src $REL $(git -C "$SRC" ls-files | wc -l) files"
 for f in tools/real_pode/transport_cleaner/demo_1214.conf tools/real_pode/transport_cleaner/test_fleet.sh \
          results/2026-12-11/narrow_gap_costmap/scripts/common.sh; do

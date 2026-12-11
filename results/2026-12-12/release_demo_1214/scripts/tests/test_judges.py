@@ -290,6 +290,21 @@ class R2Judge(unittest.TestCase):
         self.assertEqual([r.split("\t")[1:3] for r in rows],
                          [["design_db", "tests"], ["fake_robots", "test/test_world_x.py::TestA::test_b[1]"]])
 
+    def test_real_failure_in_a_psycopg_suite_is_not_excused(self):
+        (self.out / "log_recorder.xml").write_text(xml([("", "test.test_node", 1), ("", "test.test_writer", 1),
+                                                        ("", "test.test_writer_db", 1),
+                                                        ("test.test_parse", "test_x", 1)]))
+        rows, _ = self.plan()
+        self.assertIn(["log_recorder", "test.test_parse"], [json.loads(r.split("\t")[3])[:2] for r in rows])
+
+    def test_absent_suite_is_undetermined(self):
+        with (self.out / "summary.txt").open("a") as f:
+            f.write("fleet_core absent\n")
+        _, p = self.plan()
+        (self.rerun / "release__fake_robots__1.xml").write_text(xml([("test.test_world_x.TestA", "test_b[1]", 0)]))
+        r = r2_judge.judge(self.out, self.src, self.rerun, p)
+        self.assertEqual(r["verdict"], "UNDETERMINED", r)
+
     def test_unfinished_run_undetermined(self):
         (self.out / "summary.txt").write_text("build rc=0 packages=25 failed_pkgs=0\n")
         _, p = self.plan()
@@ -359,9 +374,12 @@ class RelJudge(unittest.TestCase):
         b.mkdir()
         r.mkdir()
         items = {k: {"verdict": "PASS"} for k in ("R0", "R1", "R2", "R3", "R4")}
-        (b / "headless_verdict.json").write_text(json.dumps({"verdict": "PASS", "items": items}))
+        (b / "headless_verdict.json").write_text(json.dumps({"verdict": "PASS", "items": items, "commit": "abc"}))
         gz = {"items": {k: {"decision": "PASS", "run_results": []} for k in ("r5", "r6", "r7")}}
         (r / "rel_gz_verdict.json").write_text(json.dumps(gz))
+        (r / "rel_commit.txt").write_text("other\n")
+        self.assertEqual(rel_judge.final(b, r, self.tmp / "o")["verdict"], "UNDETERMINED")  # 다른 커밋
+        (r / "rel_commit.txt").write_text("abc\n")
         self.assertEqual(rel_judge.final(b, r, self.tmp / "o")["verdict"], "PASS")
         gz["items"]["r7"]["decision"] = "INTERMITTENT"
         (r / "rel_gz_verdict.json").write_text(json.dumps(gz))

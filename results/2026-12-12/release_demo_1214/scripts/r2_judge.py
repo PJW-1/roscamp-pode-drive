@@ -9,7 +9,9 @@
 그대로 쓴다. 판정:
   - 실패한 시험이 KNOWN(12-11 G2 다시 판의 BASE-ALSO 일곱, 모두 psycopg 없음)에 있고 그 묶음 로그에
     "No module named 'psycopg'"가 있으면 알려진 실패로 뺀다(로그에 그 줄이 없으면 알려진 실패로 보지 않는다).
-  - KNOWN 밖이어도 그 묶음 로그에 psycopg 없음이 찍혔으면 환경 실패로 뺀다.
+  - KNOWN 밖이어도 묶음 끝 코드 실패(<run>)나 수집 오류(classname 빈 값)이고 그 묶음 로그에 psycopg 없음이 찍혔으면
+    환경 실패로 뺀다. 보통 시험의 실패는 로그에 그 줄이 있어도 빼지 않는다.
+  - summary.txt에 '<묶음> absent'가 있으면(시험 범위가 빠짐) 판정 불가.
   - 나머지는 그 시험만 한 번 다시 돈다(rerun_rel.sh). 다시도 실패하면 불합격, 통과하면 합격이되 "간헐"로 적는다.
   - summary.txt에 done이 없거나, 다시 돈 결과가 없거나, 혼자 다시 돌 수 없는 실패가 있으면 판정 불가.
 """
@@ -65,7 +67,9 @@ def classify(out: Path) -> dict:
         counts[v] = counts.get(v, 0) + 1
     known, env, other = [], [], []
     for k in failed:
-        psy = suite_log_has_psycopg(out, k[0])
+        # psycopg 없음이 설명하는 것은 묶음이 끝까지 못 돈 것(<run> 끝 코드)과 수집 오류(classname 빈 값)뿐이다.
+        # 같은 묶음 안의 보통 시험 실패는 로그에 그 줄이 있어도 다른 실패로 본다
+        psy = k[1] in ("<run>", "") and suite_log_has_psycopg(out, k[0])
         if k in KNOWN and psy:
             known.append(k)
         elif psy:
@@ -75,6 +79,7 @@ def classify(out: Path) -> dict:
     lines = (out / "summary.txt").read_text(encoding="utf-8", errors="replace").splitlines() \
         if (out / "summary.txt").is_file() else []
     return {"counts": counts, "known": known, "env": env, "other": other, "done": "done" in lines,
+            "absent": [ln.split()[0] for ln in lines if ln.endswith(" absent")],
             "known_not_seen": sorted(KNOWN - set(failed))}
 
 
@@ -131,6 +136,8 @@ def judge(out: Path, src: Path, rerun: Path, plan_file: Path) -> dict:
            "env_failures": [list(k) for k in c["env"]], "reruns": [], "verdict": None, "why": []}
     if not c["done"]:
         res["why"].append("summary.txt has no 'done' (full run not finished)")
+    if c["absent"]:  # 시험 범위가 12-11 G2보다 좁다
+        res["why"].append(f"suites absent: {c['absent']}")
     rows = [ln.split("\t") for ln in plan_file.read_text(encoding="utf-8").splitlines() if ln.strip()] \
         if plan_file.is_file() else []
     planned = {tuple(json.loads(r[3])): r for r in rows}
@@ -150,7 +157,7 @@ def judge(out: Path, src: Path, rerun: Path, plan_file: Path) -> dict:
         und |= st not in ("failed", "passed")
     if bad:
         res["verdict"] = "FAIL"
-    elif und or not c["done"]:
+    elif und or not c["done"] or c["absent"]:
         res["verdict"] = "UNDETERMINED"
     else:
         res["verdict"] = "PASS"

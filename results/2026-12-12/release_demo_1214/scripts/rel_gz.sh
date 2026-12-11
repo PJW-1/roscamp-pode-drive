@@ -43,6 +43,7 @@ grep -q 'DOMAIN=${G4_DOMAIN' "$NGC/g4/run_g4.sh" && grep -q 'DOMAIN=${H4_DOMAIN'
   && grep -q '^stop_launch()' "$NGC/h4/run_h4.sh" && domain_ok 86 > /dev/null && domain_ok 87 > /dev/null \
   && domain_ok 88 > /dev/null || { say "runner is not the fixed one (domain env, stop_launch, domain_ok 86/87/88): stop"; exit 1; }
 [ -f "$DOCK" ] || { say "no $DOCK: stop"; exit 1; }
+echo "$head" > "$R/rel_commit.txt"   # rel_judge.py final이 헤드리스 쪽 커밋과 견준다
 say "rel_gz start REL=$head build=$BUILD_DIR runs=$R lock=$HEAVY_LOCK kit=$S chain=$GZ_CHAIN"
 
 judge_env() {  # h4_judge.py · cleaner_judge.py는 rosbag2_py · fleet_core가 있어야 한다: 서브셸에서 환경을 읽고 돈다

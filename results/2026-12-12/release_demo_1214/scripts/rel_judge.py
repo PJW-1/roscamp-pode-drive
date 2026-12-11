@@ -6,6 +6,7 @@
   rel_judge.py headless <B(~/gg_build/r1214)>     R0 ~ R4 -> B/headless_verdict.json
   rel_judge.py final <B> <R(Gazebo 판 뿌리)> [--out <폴더>]
       headless_verdict.json + R/rel_gz_verdict.json -> release_verdict.json, release_verdict.md(보고서용 한글 표)
+      B/rel_commit.txt(헤드리스)와 R/rel_commit.txt(Gazebo)의 커밋이 다르거나 없으면 판정 불가
 끝 코드: 0 합격, 4 불합격, 3 판정 불가(간헐 · 판정 불가 · 돌지 않음은 합격이 아니다)
 판정 값: PASS 합격, FAIL 불합격, INTERMITTENT 간헐(합격 아님), UNDETERMINED 판정 불가.
 """
@@ -90,7 +91,7 @@ def headless(b: Path) -> dict:
         items[k] = j if isinstance(j, dict) and j.get("verdict") in RANK else {"item": k, "verdict": "UNDETERMINED",
                                                                                 "why": f"{f} missing (not run?)"}
     worst = max((x["verdict"] for x in items.values()), key=RANK.get)
-    res = {"verdict": worst, "items": items}
+    res = {"verdict": worst, "items": items, "commit": text(b / "rel_commit.txt").strip() or None}
     (b / "headless_verdict.json").write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
     return res
 
@@ -123,9 +124,15 @@ def final(b: Path, r: Path, out: Path) -> dict:
         s = ((g or {}).get("items") or {}).get(gk)
         items[k] = {**s, "verdict": s["decision"]} if isinstance(s, dict) and s.get("decision") in RANK else \
             {"verdict": "UNDETERMINED", "why": "rel_gz_verdict.json missing or scene not run"}
+    # 헤드리스와 Gazebo가 같은 release 커밋에서 돈 것이어야 R0 ~ R7을 한 트리의 판정으로 합친다
+    hc, gc = (h or {}).get("commit"), text(r / "rel_commit.txt").strip() or None
+    same = hc is not None and hc == gc
     worst = max((x["verdict"] for x in items.values()), key=RANK.get)
-    res = {"verdict": "PASS" if worst == "PASS" else worst, "items": items}
-    rows = ["| 항목 | 내용 | 판정 | 근거 |", "|---|---|---|---|"]
+    if not same:
+        worst = max(worst, "UNDETERMINED", key=RANK.get)
+    res = {"verdict": worst, "items": items, "commit": {"headless": hc, "gazebo": gc, "same": same}}
+    rows = [f"커밋: 헤드리스 `{hc}`, Gazebo `{gc}`{'' if same else ' (다르거나 없음: 합격으로 셀 수 없음)'}", "",
+            "| 항목 | 내용 | 판정 | 근거 |", "|---|---|---|---|"]
     for k in sorted(items):
         x = items[k]
         rows.append(f"| {k} | {NAMES[k]} | {KO[x['verdict']]} | {note_of(k, x).replace('|', '/')} |")
