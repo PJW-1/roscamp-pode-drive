@@ -32,6 +32,7 @@ LINK_S = 0.2  # s, 이보다 길게 빈 표본 사이에서 끊는다
 UNDER_M = 0.01  # (2) 조건
 NARROW_SETS = ("ngc1211", "ngc1211_h4re")  # 좁은 틈 costmap 빌드로 돈 판 묶음(새벽 · 재시험). 나머지는 옛 costmap
 TUCK = "clean_tuck"
+SCENE_PLACE = "남쪽 서쪽 진열대 남동 모서리"  # (2) 장면: 청소 로봇이 (1.014, 0.364) 근처에서 운반 로봇에게 clean_tuck으로 비킴
 
 
 # ---- fleet_record ----
@@ -133,7 +134,7 @@ def span_gap(seq, ts, te, shelves, near=sgm.NEAR_M):
     r = shelves[k]
     _, body_pt, shelf_pt = sgm.closest_pair(gz.body(*pose), r)
     local = sgm.to_body(body_pt, pose)
-    return {"gap_m": None if best is None else round(g, 4), "t": round(t, 2),
+    return {"gap_m": None if best is None else round(g, 4), "gap_raw": None if best is None else g, "t": round(t, 2),
             "place": f"{sgm.shelf_name(k, r)} {sgm.face_of(shelf_pt, r)}",
             "body_point_local": [round(v, 4) for v in local], "body_part": sgm.body_part(local),
             "pose": [round(v, 4) for v in pose], "nearest_m": round(closest[0], 4)}
@@ -146,7 +147,44 @@ def costmap_of(path) -> str:
     return "좁은 틈" if len(parts) >= 3 and parts[-3] in NARROW_SETS else "옛"
 
 
-def describe(run: Path) -> dict:
+def window_gaps(seq, w, shelves):
+    """clean_tuck 구간의 진열대 최소 틈을 결과 전(보낸 때 ~ 끝) · 결과 뒤(결과 ~ 다음 명령)로 나눠 잰다. 결과 뒤가 없으면 None."""
+    before = span_gap(seq, w["sent_t"], w["end_t"], shelves)
+    after = span_gap(seq, *w["after"], shelves) if w.get("after") else None
+    return before, after
+
+
+def scene_of(row) -> str:
+    """(2) 장면이 생겼나: clean_tuck 구간(결과 전)의 최소 틈 자리가 SCENE_PLACE이고 0.15 m 안에 든 명령이 있으면 생김."""
+    if not row["tuck_cmds"]:
+        return "clean_tuck 없음"
+    hit = any((w.get("window_gap") or {}).get("place") == SCENE_PLACE
+              and w["window_gap"].get("gap_m") is not None for w in row["windows"])
+    return "장면 생김" if hit else "clean_tuck 다른 자리"
+
+
+def costmap_cell(run, robot, g, tr):
+    """구간 최소 틈 순간(g)의 그 로봇 local · global costmap 칸(shelf_gap_moment와 같은 셈: tf 시각의 참 자세로 odom에 옮김)."""
+    if not g:
+        return None
+    t = g["t"]
+    pose = sgm.pose_at(tr[robot], t) or tuple(g["pose"])
+    _, _, shelf_pt = sgm.closest_pair(gz.body(*pose), next(
+        r for k, r in enumerate(gz.SITE.shelves) if g["place"].startswith(sgm.shelf_name(k, r))))
+    ex = sgm.bag_extras(run / "bag", robot, t, sgm.sim_clock(run / "bag"))
+    ob = ex["odom_base"]
+    tf_truth = ob and sgm.pose_at(tr[robot], ob["t"])
+    out = {"t": t, "topics": ex["topics"]}
+    for k in ("local_costmap/costmap", "global_costmap/costmap"):
+        grid = ex.get(k)
+        out[k.split("/")[0]] = grid and {
+            "t": grid["t"], "res": round(grid["res"], 4), "t_minus_grid_s": round(t - grid["t"], 2),
+            "t_minus_tf_s": round(t - ob["t"], 3) if ob and grid["frame"].endswith("odom") else None,
+            **sgm.costmap_cells(grid, shelf_pt, pose, ob and ob["pose"], tf_truth)}
+    return out
+
+
+def describe(run: Path, with_costmap=False) -> dict:
     rec = gz.record(run / "fleet_record.jsonl")
     tr = gz.truth(run / "bag")
     shelves = gz.SITE.shelves
@@ -156,7 +194,9 @@ def describe(run: Path) -> dict:
     spins = []
     for w in windows:
         seq = tr.get(w["robot"]) or []
-        w["window_gap"] = span_gap(seq, w["sent_t"], w["end_t"], shelves)
+        w["window_gap"], w["after_gap"] = window_gaps(seq, w, shelves)
+        if with_costmap:
+            w["cell"] = costmap_cell(run, w["robot"], w["window_gap"], tr)
         phases = [("결과 전", w["sent_t"], w["end_t"])] + ([("결과 뒤", *w["after"])] if w["after"] else [])
         for phase, a, b in phases:
             for s, e, wm in spin_spans(motion[w["robot"]], a, b):
@@ -164,15 +204,18 @@ def describe(run: Path) -> dict:
                 spins.append({"goal_id": w["goal_id"], "robot": w["robot"], "sent_t": w["sent_t"], "phase": phase,
                               "start": round(s, 2), "end": round(e, 2), "len_s": round(e - s, 2),
                               "w_mean": round(wm, 3), **g})
-    return {"run": run.name, "path": str(run), "costmap": costmap_of(run),
-            "truth_samples": {n: len(tr.get(n) or []) for n in gz.ROBOTS},
-            "tuck_cmds": len(windows), "windows": windows, "spins": spins}
+    row = {"run": run.name, "path": str(run), "costmap": costmap_of(run),
+           "truth_samples": {n: len(tr.get(n) or []) for n in gz.ROBOTS},
+           "tuck_cmds": len(windows), "windows": windows, "spins": spins}
+    row["scene"] = scene_of(row)
+    return row
 
 
 def condition(rows):
     """(2) 조건: 좁은 틈 판의 결과 전 회전 구간 중 틈 < 0.01 m가 있거나, 같은 모서리 결과 전 회전 구간이 둘 이상."""
     spins = [s for r in rows if r["costmap"] == "좁은 틈" for s in r["spins"] if s["phase"] == "결과 전"]
-    under = [s for s in spins if s.get("gap_m") is not None and s["gap_m"] < UNDER_M]
+    # 문턱은 반올림 전 값으로 본다(gap_raw가 없는 옛 json은 4자리 반올림 값)
+    under = [s for s in spins if s.get("gap_m") is not None and s.get("gap_raw", s["gap_m"]) < UNDER_M]
     corners = Counter(s["place"] for s in spins if s.get("place", "").endswith("모서리"))
     repeats = {k: n for k, n in corners.items() if n >= 2}
     return {"hit": bool(under or repeats), "under_1cm": under, "corner_repeats": repeats}
@@ -188,29 +231,46 @@ def gap_at(g):
     return "-" if g is None else "{} ({} s, {})".format(f4(g["gap_m"]), g["t"], g["place"])
 
 
+def cell_text(c):
+    if not c:
+        return "-"
+    parts = []
+    for k in ("local_costmap", "global_costmap"):
+        g = c.get(k)
+        if not g:
+            continue
+        age = f"격자 t-{g['t_minus_grid_s']} s" + (f", tf t-{g['t_minus_tf_s']} s" if g.get("t_minus_tf_s") is not None else "")
+        val = f"{g['why']}, 못 읽음" if g.get("why") else f"{g['at_shelf_point']} · {g['at_robot_centre']}"
+        parts.append(f"{k.split('_')[0]}({g['res']} m, {g['frame']} 틀, {age}) {val}")
+    return "; ".join(parts) or "bag에 costmap 토픽 없음"
+
+
 def tables(rows) -> str:
     out = ["## 판별 요약", "",
-           "| 판 | costmap | clean_tuck 명령 | 회전 구간(결과 전 / 결과 뒤) | 결과 전 회전 최소 틈 m · 자리 | clean_tuck 구간 전체 최소 틈 m · 자리 |",
-           "|---|---|---|---|---|---|"]
+           "| 판 | costmap | 장면 | clean_tuck 명령 | 회전 구간(결과 전 / 결과 뒤) | 결과 전 회전 최소 틈 m · 자리 | clean_tuck 구간 전체 최소 틈 m · 자리 |",
+           "|---|---|---|---|---|---|---|"]
     for r in rows:
         before = [s for s in r["spins"] if s["phase"] == "결과 전"]
         after = [s for s in r["spins"] if s["phase"] == "결과 뒤"]
         sb = min((s for s in before if s.get("gap_m") is not None), key=lambda s: s["gap_m"], default=None)
         wg = [w["window_gap"] for w in r["windows"] if w.get("window_gap") and w["window_gap"]["gap_m"] is not None]
         wb = min(wg, key=lambda g: g["gap_m"], default=None)
-        out.append(f"| {r['run']} | {r['costmap']} | {r['tuck_cmds']} | {len(before)} / {len(after)} "
+        out.append(f"| {r['run']} | {r['costmap']} | {r.get('scene') or scene_of(r)} | {r['tuck_cmds']} | {len(before)} / {len(after)} "
                    f"| {gap_at(sb)} | {gap_at(wb)} |")
     out += ["", "## clean_tuck 명령", "",
-            "| 판 | 로봇 | goal · 보낸 시각 s | 끝(시각 s) | 결과 | 목표 (x, y, yaw) | 구간 전체 최소 틈 m · 시각 · 자리 | 결과 뒤 구간 s |",
-            "|---|---|---|---|---|---|---|---|"]
+            "| 판 | 로봇 | goal · 보낸 시각 s | 끝(시각 s) | 결과 | 목표 (x, y, yaw) | 결과 전 최소 틈 m · 시각 · 자리 "
+            "| 결과 뒤 구간 s | 결과 뒤 최소 틈 m · 시각 · 자리 | 그 순간 costmap 칸(진열대 점 · 로봇 중심) |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         for w in r["windows"]:
             g = w.get("window_gap") or {}
             tgt = ", ".join("-" if v is None else f"{v:.3f}" for v in w["target"])
             res = "-" if w["ok"] is None else f"{'성공' if w['ok'] else '실패'} {w['reason'] or ''}".strip()
             aft = "-" if not w["after"] else f"{w['after'][0]:.2f} ~ {w['after'][1]:.2f}"
+            ga = w.get("after_gap") or {}
             out.append(f"| {r['run']} | {w['robot']} | #{w['goal_id']} · {w['sent_t']:.2f} | {w['end']}({w['end_t']:.2f}) "
-                       f"| {res} | ({tgt}) | {f4(g.get('gap_m'))} · {g.get('t', '-')} · {g.get('place', '-')} | {aft} |")
+                       f"| {res} | ({tgt}) | {f4(g.get('gap_m'))} · {g.get('t', '-')} · {g.get('place', '-')} | {aft} "
+                       f"| {f4(ga.get('gap_m'))} · {ga.get('t', '-')} · {ga.get('place', '-')} | {cell_text(w.get('cell'))} |")
     out += ["", "## 제자리 회전 구간", "",
             "| 판 | goal | 단계 | 시작 ~ 끝 s(길이) | 평균 w rad/s | 자리 | 최소 틈 m · 시각 s | 몸의 가까운 점(로봇 좌표 m) | 그때 참 자세 |",
             "|---|---|---|---|---|---|---|---|---|"]
@@ -240,10 +300,11 @@ def main():
     ap.add_argument("runs", nargs="+", type=Path, help="판 폴더, 또는 앞서 --json으로 낸 json")
     ap.add_argument("--md", type=Path)
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--costmap", action="store_true", help="clean_tuck 구간 최소 틈 순간의 costmap 칸도 bag에서 읽는다")
     a = ap.parse_args()
     rows = []
     for run in a.runs:
-        rows += json.loads(run.read_text(encoding="utf-8")) if run.suffix == ".json" else [describe(run)]
+        rows += json.loads(run.read_text(encoding="utf-8")) if run.suffix == ".json" else [describe(run, a.costmap)]
     for row, label in zip(rows, sgm.run_labels([row["path"] for row in rows])):
         row["run"] = label
     text = tables(rows)

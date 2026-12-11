@@ -37,6 +37,55 @@ def test_tuck_windows_run_from_the_command_to_its_result_and_mark_the_rest():
     assert w[0]["ok"] is True and w[0]["robot"] == "pode3"
 
 
+# ---- 정의 경계(정의 문서 3dc19bb54. 문서가 정하지 않은 경계는 코드가 하는 대로 고정하고 문서에 "판 뒤 적음"으로 덧붙임) ----
+
+def test_cancel_of_the_same_goal_ends_the_window_but_another_goal_does_not():
+    rec = [tuck(1.0, 5),
+           {"t": 1.5, "out": "CancelCmd", "robot": "pode3", "goal_id": 4},  # 다른 goal: 그대로
+           {"t": 2.0, "out": "CancelCmd", "robot": "pode3", "goal_id": 5},  # 같은 goal: 끊김
+           {"t": 2.5, "in": "on_move_result", "args": ["pode3", 5, False, "CANCELED"]}]
+    w = cts.tuck_windows(rec, end_t=9.0)
+    assert [(x["end_t"], x["end"], x["after"]) for x in w] == [(2.0, "끊김", None)]
+
+
+def spins_of(times, v=0.0, w=1.0):
+    return [(t, v, w) for t in times]
+
+
+def test_a_spin_of_exactly_half_a_second_counts():  # 문서: "0.5 s 이상"
+    assert cts.spin_spans(spins_of([1.0, 1.1, 1.2, 1.3, 1.4, 1.5]), 0.0, 9.0) == [(1.0, 1.5, 1.0)]
+    assert cts.spin_spans(spins_of([1.0, 1.1, 1.2, 1.3, 1.4, 1.49]), 0.0, 9.0) == []
+
+
+def test_a_gap_of_exactly_0_2_s_does_not_cut():  # 문서: "0.2 s를 넘게 비면 끊는다"
+    assert cts.spin_spans(spins_of([1.0, 1.2, 1.4, 1.6]), 0.0, 9.0) == [(1.0, 1.6, 1.0)]
+    assert cts.spin_spans(spins_of([1.0, 1.21, 1.42, 1.63]), 0.0, 9.0) == []  # 0.21 s마다 끊겨 한 표본씩
+
+
+def test_v_of_exactly_0_02_or_w_of_exactly_0_3_is_not_a_spin():  # 문서: |v| < 0.02, |w| > 0.3
+    times = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6]
+    assert cts.spin_spans(spins_of(times, v=0.02), 0.0, 9.0) == []
+    assert cts.spin_spans(spins_of(times, v=-0.02), 0.0, 9.0) == []
+    assert cts.spin_spans(spins_of(times, w=0.3), 0.0, 9.0) == []
+    assert cts.spin_spans(spins_of(times, w=-0.3), 0.0, 9.0) == []
+    assert cts.spin_spans(spins_of(times, v=0.0199, w=-0.3001), 0.0, 9.0) == [(1.0, 1.6, -0.3001)]
+
+
+def test_the_sample_at_the_result_time_belongs_to_after_the_result():  # 문서가 정하지 않음: 코드대로(판 뒤 적음)
+    m = spins_of([1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6])
+    assert cts.spin_spans(m, 0.0, 1.5) == []  # 결과 전은 t < 1.5: 1.0 ~ 1.4로 0.4 s
+    assert cts.spin_spans(m, 1.0, 1.6) == [(1.0, 1.5, 1.0)]  # 시작 시각 표본은 든다(t0 <= t)
+
+
+def test_the_one_centimetre_rule_uses_the_unrounded_gap():
+    spin = {"phase": "결과 전", "place": "남쪽 서쪽 진열대 남쪽 면", "gap_m": round(0.00996, 4), "gap_raw": 0.00996}
+    assert spin["gap_m"] == 0.01
+    assert cts.condition([{"costmap": "좁은 틈", "spins": [spin]}])["hit"] is True
+    pose = (0.85, 0.364 - 0.056 - 0.00996, 0.0)
+    g = cts.span_gap([(1.0, *pose)], 1.0, 1.0, [SOUTH_WEST])
+    assert g["gap_m"] == 0.01 and math.isclose(g["gap_raw"], 0.00996, abs_tol=1e-9)
+
+
 def spin_then_drive():
     """0 ~ 1.0 s 제자리 회전(w 1 rad/s), 1.0 ~ 2.0 s 앞으로 0.1 m/s, 2.0 ~ 2.3 s 다시 회전(0.3 s, 짧음)."""
     seq, t, x, y, yaw = [], 0.0, 1.0, 0.3, 0.0
@@ -90,3 +139,25 @@ def test_condition_counts_narrow_runs_only_and_corners_twice():
     c = cts.condition([old, new, new2])
     assert c["hit"] is True and c["corner_repeats"] == {"남쪽 서쪽 진열대 남동 모서리": 2}
     assert cts.condition([{"costmap": "좁은 틈", "spins": [spin(0.009, "남쪽 서쪽 진열대 남쪽 면")]}])["hit"] is True
+
+
+def test_scene_needs_a_tuck_window_at_the_south_west_shelf_south_east_corner():
+    def row(*places):
+        return {"tuck_cmds": len(places),
+                "windows": [{"window_gap": None if p is None else {"gap_m": 0.02, "place": p}} for p in places]}
+    assert cts.scene_of(row()) == "clean_tuck 없음"
+    assert cts.scene_of(row("남쪽 동쪽 진열대 남서 모서리", None)) == "clean_tuck 다른 자리"
+    assert cts.scene_of(row("남쪽 동쪽 진열대 남서 모서리", cts.SCENE_PLACE)) == "장면 생김"
+    far = row(cts.SCENE_PLACE)
+    far["windows"][0]["window_gap"]["gap_m"] = None  # 0.15 m 안에 들지 않음
+    assert cts.scene_of(far) == "clean_tuck 다른 자리"
+
+
+def test_after_result_gap_is_measured_on_its_own_window():
+    pose = (0.85, 0.364 - 0.056 - 0.01, 0.0)
+    far = (0.85, 0.364 - 0.056 - 0.30, 0.0)
+    seq = [(1.0, *far), (2.0, *far), (3.5, *pose), (6.0, *far)]
+    w = {"sent_t": 1.0, "end_t": 3.0, "after": (3.0, 5.0)}
+    before, after = cts.window_gaps(seq, w, [SOUTH_WEST])
+    assert before["gap_m"] is None and math.isclose(after["gap_m"], 0.01, abs_tol=1e-9)
+    assert cts.window_gaps(seq, {**w, "after": None}, [SOUTH_WEST])[1] is None
