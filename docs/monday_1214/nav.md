@@ -29,19 +29,35 @@ ss -lun | grep ':11811 ' || bash $WT/rw-main/tools/real_pode/discovery_server.sh
 `run_a3.sh`의 자리표(map, m): P-1 (0.12, 0.10, 90°), O_OUT (0.18, 0.62, 지난 자리 → 이 자리 방향), E-3 (0.64, 0.24, 90°), Q2 (1.66, 0.15, 0°).
 한 바퀴(묶음) = O_OUT → E-3 (trip), E-3 → Q2 (cart), Q2 → E-3 (return, 판정 밖), E-3 → O_OUT (trip).
 
-손으로 보내는 goal(1 · 5 · 8단계에서 스크립트가 없을 때). 방향은 `run_a3.sh`의 `quat()`과 같은 식으로 계산한 값이다.
+손으로 보내는 goal(1 · 5 · 8단계, 스크립트가 없는 칸). 방향은 `run_a3.sh`의 `quat()`과 같은 식으로 계산한 값이다.
+`g`는 구간마다 `runs/legs_<TAG>.csv`에 `run_a3.sh`와 같은 머리로 한 줄씩 남긴다. 그래서 0.4절의 `cell_summary.py` · `clearance_speed.py`가 손 goal 칸도 그대로 읽는다(창 3 결정 12-12: 손 goal 칸의 구간 표 문제를 이렇게 푼다).
+`cell_summary.py`는 bag의 `navigate_to_pose/_action/status`로 goal 창을 잡고 legs 줄과 개수로 짝짓는다. 그래서 손 goal 칸의 bag은 `BAG_COSTMAP=1 BAG_MPPI_A3=g`로 켜고(status 토픽은 `BAG_MPPI_A3`가 더한다), 한 bag 안의 goal은 모두 `g`로 보낸다(다른 창에서 goal을 보내면 개수가 어긋나 짝짓지 않는다).
 
 ```bash
-g() { timeout --foreground -s INT -k 10 120 ros2 action send_goal /pode2/navigate_to_pose nav2_msgs/action/NavigateToPose \
-  "{pose: {header: {frame_id: map}, pose: {position: {x: $1, y: $2}, orientation: {z: $3, w: $4}}}}" | tail -3; }
-g 0.18 0.62 0.665348 0.746533   # P-1 → O_OUT (자리 잡기, 방향 83.4°)
-g 0.64 0.24 0.707107 0.707107   # O_OUT → E-3 (trip)
-g 1.66 0.15 0.0 1.0             # E-3 → Q2 (cart)
-g 0.64 0.24 0.707107 0.707107   # Q2 → E-3 (return)
-g 0.18 0.62 0.941000 0.338407   # E-3 → O_OUT (trip, 방향 140.4°)
+A3D=$WT/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real
+legs_init() {  # legs_init <TAG>: $A3D/runs/legs_<TAG>.csv를 새로 만든다(있으면 멈춤)
+  LEGS=$A3D/runs/legs_$1.csv; GT=$1; GI=0
+  [ -e "$LEGS" ] && { echo "$LEGS가 이미 있다. TAG를 바꾼다"; LEGS=; return 1; }
+  echo "tag,idx,cell,planner,ctl,kind,from,to,cli_s,status,compute_ms" > "$LEGS"; }
+g() {  # g X Y QZ QW KIND FROM TO   (칸 CELL · 계획기 PLN · controller CTL은 미리 정한다)
+  local t0 t1 res st
+  t0=$(date +%s.%N)
+  res=$(timeout --foreground -s INT -k 10 120 ros2 action send_goal /pode2/navigate_to_pose nav2_msgs/action/NavigateToPose \
+    "{pose: {header: {frame_id: map}, pose: {position: {x: $1, y: $2}, orientation: {z: $3, w: $4}}}}" 2>&1)
+  t1=$(date +%s.%N)
+  st=$(sed -n 's/.*Goal finished with status: \([A-Z_]*\).*/\1/p' <<< "$res" | tail -1); st=${st:-NO_RESULT}
+  [ -n "${LEGS:-}" ] && echo "$GT,$GI,$CELL,$PLN,$CTL,$5,$6,$7,$(printf '%.1f' "$(echo "$t1 - $t0" | bc)"),$st,hand" >> "$LEGS"
+  GI=$((GI + 1)); echo "$6 -> $7: $st"; [ "$st" = SUCCEEDED ]; }
+# 자리 잡기 · 돌아가기는 칸 이름을 place로 둔다(cell_summary.py --cell 거름에서 빠진다)
+c0=$CELL; CELL=place; g 0.18 0.62 0.665348 0.746533 place P-1 O_OUT; CELL=$c0   # 방향 83.4°
+g 0.64 0.24 0.707107 0.707107 trip O_OUT E-3 &&
+g 1.66 0.15 0.0 1.0 cart E-3 Q2 &&
+g 0.64 0.24 0.707107 0.707107 return Q2 E-3 &&
+g 0.18 0.62 0.941000 0.338407 trip E-3 O_OUT   # 방향 140.4°
+c0=$CELL; CELL=place; g 0.12 0.10 0.707107 0.707107 place O_OUT P-1; CELL=$c0   # 끝나고 P-1로
 ```
 
-- 각 줄 결과가 `SUCCEEDED`인지 본다. 한 구간이라도 아니면 다음 줄을 보내지 않는다.
+- 각 줄 결과가 `SUCCEEDED`인지 본다. `&&`로 이어서 한 구간이라도 아니면 다음 줄을 보내지 않는다.
 
 ### 0.3 bag 토픽
 
@@ -64,8 +80,8 @@ ssh $P2 'cd ~/nav2fleet_real && ./bag_record.sh stop'                           
 | 값 | 어떻게 | 도구 |
 |---|---|---|
 | 장애물 10 ~ 15 cm 옆 속도 | 라이다 최솟값 0.10 ~ 0.15 m 구간의 명령 vx 평균(vx > 0.01만), 구간 끝 자리 0.3 m 안 표본 뺌 | `clearance_speed.py --end-skip 0.3`(브랜치 `exp/mppi-a3h-2026-12-11`, `results/2026-12-11/mppi_a3h/scripts/`) |
-| 가던 중 제자리 회전 횟수 | 구간 안 제자리 회전 조각 수에서 출발 회전(첫 전진 명령 전)과 도착 회전(마지막 전진 명령 뒤)을 뺀다 | **세는 도구 없음(확인 필요)**. 조각 정의는 `cell_summary.py`의 `is_rot`(명령 v = 0, w ≠ 0)과 `rot_pieces`를 그대로 쓴다 |
-| 0.5 s 넘는 멈춤 횟수 | 구간 안, 출발 뒤 · 도착 전에 odom이 0.5 s 넘게 서 있던 횟수 | **세는 도구 없음(확인 필요)**. "서 있음"의 문턱(예: odom vx · wz 둘 다 0.01 아래)은 판 전에 정해 적는다. `cell_summary.py`는 10 s 멈춤(10 s 동안 0.05 m 안)만 낸다 |
+| 가던 중 제자리 회전 횟수 | 구간 안 제자리 회전 조각 수에서 출발 회전(첫 전진 명령 전)과 도착 회전(마지막 전진 명령 뒤)을 뺀다 | 지금은 세는 도구가 없다. 조각 정의는 `cell_summary.py`의 `is_rot`(명령 v = 0, w ≠ 0)과 `rot_pieces`를 그대로 쓴다. **창 3 결정(12-12)**: 창 3이 이 정의로 세는 도구를 일요일 18:00 전까지 만들어 이 절에 명령을 적는다. 못 만들면 월요일에는 bag만 남기고(0.3절 토픽이면 셀 수 있다) 판 뒤에 센다 |
+| 0.5 s 넘는 멈춤 횟수 | 구간 안, 출발 뒤 · 도착 전에 odom이 0.5 s 넘게 서 있던 횟수 | 위와 같다(창 3이 도구를 만든다). "서 있음"의 문턱은 도구와 함께 판 전에 정해 적는다. `cell_summary.py`는 10 s 멈춤(10 s 동안 0.05 m 안)만 낸다 |
 | 배터리 잔량 | 판 앞 · 판 뒤. 판 앞은 `run_a3g.sh`가 찍고, `run_a3.sh`는 띄운 뒤 `/pode2/battery/percent`를 찍는다 | 아래 `bat` 한 줄 |
 
 ```bash
@@ -85,6 +101,7 @@ python3 <A3h worktree>/results/2026-12-11/mppi_a3h/scripts/clearance_speed.py --
   --real motion/<TAG> summary/<TAG>_mppi.csv motion/<TAG> summary/<TAG>_rpp.csv
 ```
 
+- 손 goal 칸의 `--cell` 이름: 1단계 `rpp_navfn`, 5단계 `rpp_navfn` · `rpp_smac2d`, 8.1 `a3g_navfn` · `a3h1_navfn`, 8.2 `a3h2_navfn`(아래 각 절에서 `CELL`로 정한다).
 - `clearance_speed.py`는 표의 둘째 칸(0.10 ~ 0.15)이 이 값이다. "전 방향 · 명령 vx" 표를 쓴다(12-10 · 12-11 비교값과 같은 정의).
 - 확인 필요: 학원 PC에 `exp/mppi-a3h-2026-12-11` worktree가 있는지와 그 경로(위 `<A3h worktree>`). 없으면 `git -C $PD worktree add --detach $WT/a3h-1211 origin/exp/mppi-a3h-2026-12-11`.
 - 비교값(12-10, goal 앞 0.3 m 뺌, 10 ~ 15 cm): A3g 0.081 m/s (503) · RPP 0.118 (170)(`docs/mppi_a3h_criteria_2026-12-11.md` 2.1절 (다)).
@@ -116,14 +133,15 @@ python3 <A3h worktree>/results/2026-12-11/mppi_a3h/scripts/clearance_speed.py --
 ```bash
 T=1214_rpp_lap
 jlog "== START $T $(date +%H:%M:%S) RPP 한 바퀴(배포 확인), pode2 몸 P-1, 로봇 소스 $(ssh $P2 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT')"
-ssh $P2 'cd ~/nav2fleet_real && BAG_COSTMAP=1 ./bag_record.sh start pode2 1214_rpp_lap'
+legs_init $T; CELL=rpp_navfn PLN=navfn CTL=FollowPathGoal
+ssh $P2 'cd ~/nav2fleet_real && BAG_COSTMAP=1 BAG_MPPI_A3=g ./bag_record.sh start pode2 1214_rpp_lap'
 out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
 LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
 pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
 [ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: IDLE $w · 판정 $j. goal을 보내지 않는다"; pode_down $P2; }   # 멈췄으면 아래 줄은 치지 않는다
 for q in "controller_server controller_plugins" "planner_server GridBased.plugin" "local_costmap/local_costmap inflation_layer.inflation_radius"; do
   set -- $q; echo "$2 = $(timeout 15 ros2 param get /pode2/$1 $2 2>&1 | tr -s '\n' ' ')"; done
-# 0.2절 g 다섯 줄(P-1 → O_OUT → E-3 → Q2 → E-3 → O_OUT), 그다음 P-1로: g 0.12 0.10 0.707107 0.707107
+# 0.2절 g 여섯 줄(P-1 → O_OUT → E-3 → Q2 → E-3 → O_OUT → P-1)
 pode_down $P2   # stop.sh · bag_record.sh stop · 확인
 ```
 
@@ -157,7 +175,8 @@ $WT/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/run_a3g.s
 - 기록: `results/2026-12-10/mppi_a3_real/runs/`(`legs_<TAG>.csv` · `params_<TAG>.csv` · `run_<TAG>.log`), 가져온 bag · CPU · launch 로그는 `robot/`.
 
 **확인 필요(release 키트에서 이 도구가 그대로 도는지):** `run_a3.sh`는 로봇에서 `MPPI_A3=g ./start.sh ...`로 띄우고(`LAUNCH_ENV[navfn]`), 블록 이름 `FollowPathMPPI_G_settle_A3_e_f_g` · 회전 가속 3.2 · shim 문턱 0.5를 파라미터로 확인한다. `release/demo-1214`의 `start.sh`가 `MPPI_A3=g`를 계속 받는지, 아니면 `NAV_CTL=a3g`만 받는지, 블록 이름이 같은지 맞춰 봐야 한다.
-- 떨어지면(받지 않으면) 둘 중 하나, 사용자가 고른다: (가) `run_a3.sh` 82줄 `LAUNCH_ENV[navfn]`을 `NAV_CTL=a3g NAV_PLANNER=navfn`으로 바꾼 사본으로 돈다, (나) **[사용자 확인]** pode2에 A3g 키트를 다시 배포하고(`deploy_a3g.sh`는 `$WT/mppi-a3-real-1210`의 HEAD를 보낸다. 12-10에 올린 것은 b4b50866) 12-10 도구 그대로 돈 뒤 release로 되돌린다.
+- 창 3이 12-12에 `feat/demo-nav-1214`에 `MPPI_A3=g`를 `NAV_CTL=a3g`와 같은 뜻으로 받게 해 달라고 넣었다(확정 뒤 맞춰 본다). 받으면 12-10 도구를 고치지 않고 그대로 돈다.
+- 떨어지면(받지 않으면) 창 3 결정(12-12)은 (가)다. 배포를 한 번 더 하지 않아도 되기 때문이다. (나)는 (가)가 막힐 때만 쓴다. (가) `run_a3.sh` 82줄 `LAUNCH_ENV[navfn]`을 `NAV_CTL=a3g NAV_PLANNER=navfn`으로 바꾼 사본으로 돈다, (나) **[사용자 확인]** pode2에 A3g 키트를 다시 배포하고(`deploy_a3g.sh`는 `$WT/mppi-a3-real-1210`의 HEAD를 보낸다. 12-10에 올린 것은 b4b50866) 12-10 도구 그대로 돈 뒤 release로 되돌린다.
 
 ### 2.2 통과 기준(바꾸지 않음)
 
@@ -191,18 +210,19 @@ $WT/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/run_a3g.s
 for L in navfn smac2d; do
   T=1214_rpp_$L
   jlog "== START $T $(date +%H:%M:%S) Smac 2D 칸($L), RPP, pode2 몸 P-1, 장애물 3개 그대로"
-  ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 ./bag_record.sh start pode2 $T"
+  legs_init $T || break; CELL=rpp_$L PLN=$L CTL=FollowPathGoal
+  ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 BAG_MPPI_A3=g ./bag_record.sh start pode2 $T"
   out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && NAV_PLANNER=$L ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
   LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
   pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
   [ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: $L 칸 IDLE $w · 판정 $j. goal을 보내지 않고 다음 칸도 하지 않는다"; pode_down $P2; break; }
   timeout 15 ros2 param get /pode2/planner_server GridBased.plugin
-  echo "0.2절 g로 자리 잡기(P-1 → O_OUT) + 한 바퀴(두 바퀴면 더 좋다) 돈 뒤 P-1로 돌아와(g 0.12 0.10 0.707107 0.707107) Enter"; read
+  echo "0.2절 g 여섯 줄(자리 잡기 + 한 바퀴 + P-1로, 두 바퀴면 가운데 넷을 한 번 더) 뒤 Enter"; read
   pode_down $P2
 done
 ```
 
-- 손 goal이라 구간 창 기록(`legs_*.csv`)이 없다. 구간 시각은 bag의 `navigate_to_pose/_action/status`나 화면 시각으로 잡아야 하는데, `BAG_MPPI_A3`를 켜지 않으면 status가 bag에 없다. **확인 필요**: Smac 2D 칸을 `run_a3.sh` 같은 스크립트로 돌 수 있는지(지금 `run_a3.sh`의 `CELLS`는 navfn · lattice만 받는다).
+- 손 goal도 `g`가 `runs/legs_<TAG>.csv`를 남기고 bag에 status가 있으므로(0.2절), 0.4절 도구를 `--legs runs/legs_1214_rpp_<L>.csv --cell rpp_<L>`로 그대로 돌린다. `run_a3.sh`는 `CELLS`가 navfn · lattice만 받아 이 칸에 쓰지 않는다.
 
 통과 기준(두 칸 모두):
 - `GridBased.plugin`이 NavFn 칸은 `nav2_navfn_planner::NavfnPlanner`, Smac 2D 칸은 Smac 2D 플러그인(확인 필요: 정확한 이름은 `feat/demo-nav-1214`의 params에서 맞춰 본다).
@@ -224,7 +244,7 @@ done
 ## 8. A3h1 기록 칸
 
 목적: 기록만. **시연 controller는 바꾸지 않는다.** 12-11 Gazebo 판정에서 A3h1(A3g + `CostCritic.cost_weight` 1.0 → 0.5)은 6번 안전 조건(v4s_wide 0.031 < 0.033)과 7번 바꿀 이유(1.04배)를 못 채워 "미달"이었다(`results/2026-12-11/mppi_a3h/README.md` "판 결과"). 실물에서 장애물 옆 속도가 어떻게 나오는지만 남긴다.
-조건: 2단계 A3g가 통과했고 시간이 남을 때. **주의:** A3h 기준 6절 2번은 "4.4절에서 고른 후보 하나(없으면 하지 않음)"라고 적었고, 12-11 판에서 A3h1 · A3h2 모두 미달이라 고른 후보가 없다. 그 규칙대로면 하지 않는 칸이다. 이 절은 지시문(기록 칸으로 돌기)에 따라 적었으므로, **돌기 전에 사용자에게 한 번 더 확인한다**.
+조건: 2단계 A3g가 통과했고 시간이 남을 때. **주의:** A3h 기준 6절 2번은 "4.4절에서 고른 후보 하나(없으면 하지 않음)"라고 적었고, 12-11 판에서 A3h1 · A3h2 모두 미달이라 고른 후보가 없다. 그 규칙대로면 하지 않는 칸이다. **창 3 결정(12-12, 사용자가 "자율로 정하고 중요한 것은 보고에 남기라"고 한 뒤)**: 돈다. 6절 2번은 시연 후보를 고르는 규칙이고, 사용자 12-12 02:40 지시는 이 칸을 "기록 칸, 시연 controller는 바꾸지 않음"으로 따로 정했기 때문이다. 판정에 쓰지 않고 기록만 남긴다. 2단계 A3g가 미달이면 하지 않는다는 조건은 그대로 둔다.
 
 띄우기 전 pode2 몸을 손으로 P-1에 북쪽으로 옮긴다(8.2도 같다).
 
@@ -233,16 +253,19 @@ done
 ```bash
 T=1214_a3g_a3h1
 jlog "== START $T $(date +%H:%M:%S) A3h1 기록 칸: A3g · A3h1 번갈아(ABBA), pode2 몸 P-1, 장애물 3개 그대로, 배터리 $(bat)"
-ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 ./bag_record.sh start pode2 $T"
+legs_init $T; PLN=navfn
+ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 BAG_MPPI_A3=g ./bag_record.sh start pode2 $T"
 out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && NAV_CTL=a3h1 NAV_PLANNER=navfn ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
 LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
 pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
 [ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: IDLE $w · 판정 $j. goal을 보내지 않는다"; pode_down $P2; }   # 멈췄으면 아래 줄은 치지 않는다
 timeout 15 ros2 param get /pode2/controller_server controller_plugins   # A3g · A3h1 블록이 둘 다 있어야 한다
 sel() { timeout 20 ros2 topic pub --once -w 1 --keep-alive 3 --qos-durability transient_local --qos-reliability reliable \
-  /pode2/controller_selector std_msgs/msg/String "{data: $1}"; sleep 2; }   # run_a3.sh select_ctl과 같은 QoS, 멈춘 동안만
-sel FollowPathGoal; g 0.18 0.62 0.665348 0.746533   # 자리 잡기 P-1 → O_OUT(RPP, 세지 않음)
-# 묶음마다: sel <블록> → 0.2절 g 네 줄(O_OUT → E-3 → Q2 → E-3 → O_OUT). 차례 A3g · A3h1 · A3h1 · A3g
+  /pode2/controller_selector std_msgs/msg/String "{data: $1}"; sleep 2; CTL=$1 CELL=$2; }   # sel <블록> <칸>. run_a3.sh select_ctl과 같은 QoS, 멈춘 동안만
+sel FollowPathGoal place; g 0.18 0.62 0.665348 0.746533 place P-1 O_OUT   # 자리 잡기(RPP, 세지 않음)
+# 묶음마다: sel <블록> <칸> → 0.2절 g 가운데 네 줄(O_OUT → E-3 → Q2 → E-3 → O_OUT). 차례 A3g · A3h1 · A3h1 · A3g
+#   A3g:  sel FollowPathMPPI_G_settle_A3_e_f_g a3g_navfn     A3h1: sel <8.1 아래 블록 이름> a3h1_navfn
+sel FollowPathGoal place; g 0.12 0.10 0.707107 0.707107 place O_OUT P-1   # 끝나고 P-1로
 pode_down $P2
 ```
 
@@ -258,13 +281,14 @@ A3h2 = controller는 A3g 그대로, local costmap 팽창만 `cost_scaling_factor
 
 ```bash
 T=1214_a3h2
-ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 ./bag_record.sh start pode2 $T"
+legs_init $T; CELL=a3h2_navfn PLN=navfn CTL=FollowPathMPPI_G_settle_A3_e_f_g
+ssh $P2 "cd ~/nav2fleet_real && BAG_COSTMAP=1 BAG_MPPI_A3=g ./bag_record.sh start pode2 $T"
 out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 $P2 "cd ~/nav2fleet_real && NAV_CTL=a3g NAV_PLANNER=navfn LOCAL_INFLATION=100,0.0875 ./start.sh pode2 0.12 0.10 1.5708 0.12"); echo "$out"
 LOG[pode2]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
 pode_wait_idle pode2 180; w=$?; pode_judge pode2 $T P-1; j=$?; jlog "== CELL $T pode2 IDLE=$w JUDGE=$j"
 [ $w = 0 ] && [ $j = 0 ] || { echo "멈춤: IDLE $w · 판정 $j. goal을 보내지 않는다"; pode_down $P2; }   # 멈췄으면 아래 줄은 치지 않는다
 for p in inflation_layer.cost_scaling_factor inflation_layer.inflation_radius; do timeout 15 ros2 param get /pode2/local_costmap/local_costmap $p; done   # 100.0 · 0.0875
-# 0.2절 g로 자리 잡기(P-1 → O_OUT) 뒤 A3g 두 바퀴(8.1과 같은 다리)
+# 0.2절 g로 자리 잡기(P-1 → O_OUT, CELL=place) 뒤 A3g 두 바퀴(가운데 네 줄 두 번), 끝나고 P-1로
 pode_down $P2
 ```
 
@@ -275,14 +299,14 @@ pode_down $P2
 ## 9. 확인 필요 (`feat/demo-nav-1214` · `release/demo-1214` 확정 뒤 맞춰 볼 곳)
 
 1. `start.sh`의 세 변수 이름과 값(`NAV_CTL` · `NAV_PLANNER` · `LOCAL_INFLATION`), 잘못된 값을 거절하는지.
-2. `start.sh`가 옛 `MPPI_A3=g`도 받는지 → 2단계 `run_a3g.sh`를 그대로 쓸 수 있는지(2.1절 (가) · (나)).
+2. `start.sh`가 옛 `MPPI_A3=g`도 받는지(창 3이 `feat/demo-nav-1214`에 요청함) → 2단계 `run_a3g.sh`를 그대로 쓸 수 있는지. 못 받으면 2.1절 (가).
 3. `NAV_CTL=a3g`의 블록 이름이 `FollowPathMPPI_G_settle_A3_e_f_g`이고 `run_a3.sh`의 파라미터 확인(회전 가속 3.2, shim 문턱 0.5)을 통과하는지.
 4. `NAV_CTL=a3h1`의 블록 이름, 그리고 A3g 블록도 같은 launch에 뜨는지(8.1).
 5. `NAV_PLANNER=smac2d`의 플러그인 이름과 `GridBased` 키 이름(5단계 확인 줄).
-6. `bag_record.sh`가 `BAG_COSTMAP=1`을 받는지(0.3절). main 판은 받지 않는다.
-7. 가던 중 제자리 회전 횟수 · 0.5 s 넘는 멈춤 횟수를 세는 도구: 없다. 월요일 전에 만들지, bag을 가져와 판 뒤에 셀지 사용자가 정한다(0.4절 정의).
+6. `bag_record.sh`가 `BAG_COSTMAP=1` · `BAG_MPPI_A3=g`를 받는지(0.3절). main 판은 받지 않는다. 창 3이 `feat/demo-nav-1214`에 12-10 판을 들여오도록 요청했다.
+7. 가던 중 제자리 회전 횟수 · 0.5 s 넘는 멈춤 횟수를 세는 도구: 창 3이 일요일 18:00 전까지 만든다(0.4절, 창 3 결정 12-12). 못 만들면 판 뒤에 bag에서 센다.
 8. 학원 PC의 `exp/mppi-a3h-2026-12-11` worktree 경로(`clearance_speed.py`).
-9. 5 · 8단계 손 goal의 구간 창: `legs_*.csv`가 없어 `cell_summary.py` · `clearance_speed.py`에 넣을 구간 표를 따로 만들어야 한다. 스크립트로 돌지, 손으로 시각을 적을지 정한다.
+9. 손 goal 칸의 구간 표: 0.2절 `g`가 `legs_<TAG>.csv`를 남기도록 바꿨다(창 3 결정 12-12). 월요일 전에 학원 PC에서 `g` 한 번(로봇 없이 `ros2 action send_goal`이 실패해도 줄이 남는지)과 `cell_summary.py`가 그 줄을 읽는지 맞춰 본다.
 10. 2단계를 release 키트로 돌 경우 pode2의 `SOURCE_COMMIT`(12-10 끝 b4b50866 → 1단계 배포 뒤 release SHA).
 
 ## 근거 (읽은 곳)
