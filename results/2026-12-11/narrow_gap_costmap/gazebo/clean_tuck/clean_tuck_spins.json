@@ -42,7 +42,8 @@
       0.2613,
       -3.0233
      ],
-     "nearest_m": 0.0488
+     "nearest_m": 0.0488,
+     "centre_to_shelf_m": 0.1145
     },
     "after_gap": {
      "gap_m": 0.0482,
@@ -59,7 +60,8 @@
       0.2613,
       -3.0022
      ],
-     "nearest_m": 0.0482
+     "nearest_m": 0.0482,
+     "centre_to_shelf_m": 0.1145
     }
    }
   ],
@@ -87,7 +89,8 @@
      0.2613,
      -3.0352
     ],
-    "nearest_m": 0.0491
+    "nearest_m": 0.0491,
+    "centre_to_shelf_m": 0.1145
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -135,7 +138,8 @@
       0.3036,
       -2.9294
      ],
-     "nearest_m": 0.0215
+     "nearest_m": 0.0215,
+     "centre_to_shelf_m": 0.0838
     },
     "after_gap": null
    }
@@ -186,7 +190,8 @@
       0.264,
       -2.9974
      ],
-     "nearest_m": 0.046
+     "nearest_m": 0.046,
+     "centre_to_shelf_m": 0.1139
     },
     "after_gap": {
      "gap_m": 0.0458,
@@ -203,7 +208,8 @@
       0.264,
       -2.9921
      ],
-     "nearest_m": 0.0458
+     "nearest_m": 0.0458,
+     "centre_to_shelf_m": 0.1139
     }
    }
   ],
@@ -231,7 +237,8 @@
      0.264,
      -3.0251
     ],
-    "nearest_m": 0.047
+    "nearest_m": 0.047,
+    "centre_to_shelf_m": 0.1139
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -279,7 +286,8 @@
       0.2761,
       -3.0086
      ],
-     "nearest_m": 0.0693
+     "nearest_m": 0.0693,
+     "centre_to_shelf_m": 0.1537
     },
     "after_gap": {
      "gap_m": 0.0692,
@@ -296,7 +304,8 @@
       0.2761,
       -3.0043
      ],
-     "nearest_m": 0.0692
+     "nearest_m": 0.0692,
+     "centre_to_shelf_m": 0.1537
     }
    }
   ],
@@ -324,7 +333,8 @@
      0.2761,
      -3.0348
     ],
-    "nearest_m": 0.0694
+    "nearest_m": 0.0694,
+    "centre_to_shelf_m": 0.1537
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -372,7 +382,8 @@
       0.2678,
       -2.9973
      ],
-     "nearest_m": 0.0423
+     "nearest_m": 0.0423,
+     "centre_to_shelf_m": 0.1107
     },
     "after_gap": {
      "gap_m": 0.042,
@@ -389,7 +400,8 @@
       0.2678,
       -2.9894
      ],
-     "nearest_m": 0.042
+     "nearest_m": 0.042,
+     "centre_to_shelf_m": 0.1107
     }
    }
   ],
@@ -417,7 +429,8 @@
      0.2678,
      -3.0155
     ],
-    "nearest_m": 0.043
+    "nearest_m": 0.043,
+    "centre_to_shelf_m": 0.1107
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -465,7 +478,8 @@
       0.2637,
       -3.0024
      ],
-     "nearest_m": 0.0575
+     "nearest_m": 0.0575,
+     "centre_to_shelf_m": 0.1381
     },
     "after_gap": {
      "gap_m": 0.057,
@@ -482,7 +496,8 @@
       0.2637,
       -2.9815
      ],
-     "nearest_m": 0.057
+     "nearest_m": 0.057,
+     "centre_to_shelf_m": 0.1381
     }
    }
   ],
@@ -510,7 +525,8 @@
      0.2637,
      -3.0142
     ],
-    "nearest_m": 0.0579
+    "nearest_m": 0.0579,
+    "centre_to_shelf_m": 0.1381
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -558,7 +574,8 @@
       0.2634,
       -3.0026
      ],
-     "nearest_m": 0.0526
+     "nearest_m": 0.0526,
+     "centre_to_shelf_m": 0.1306
     },
     "after_gap": {
      "gap_m": 0.0522,
@@ -575,7 +592,8 @@
       0.2634,
       -2.9919
      ],
-     "nearest_m": 0.0522
+     "nearest_m": 0.0522,
+     "centre_to_shelf_m": 0.1306
     }
    }
   ],
@@ -603,7 +621,8 @@
      0.2634,
      -3.0229
     ],
-    "nearest_m": 0.0535
+    "nearest_m": 0.0535,
+    "centre_to_shelf_m": 0.1306
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -651,7 +670,8 @@
       0.3041,
       -2.9325
      ],
-     "nearest_m": 0.0144
+     "nearest_m": 0.0144,
+     "centre_to_shelf_m": 0.0775
     },
     "after_gap": null
    }
@@ -680,7 +700,8 @@
      0.2935,
      2.5373
     ],
-    "nearest_m": 0.0676
+    "nearest_m": 0.0676,
+    "centre_to_shelf_m": 0.1302
    }
   ],
   "scene": "장면 생김"
@@ -728,7 +749,8 @@
       0.275,
       -3.0332
      ],
-     "nearest_m": 0.0731
+     "nearest_m": 0.0731,
+     "centre_to_shelf_m": 0.1575
     },
     "after_gap": {
      "gap_m": 0.0731,
@@ -745,7 +767,8 @@
       0.275,
       -3.0241
      ],
-     "nearest_m": 0.0731
+     "nearest_m": 0.0731,
+     "centre_to_shelf_m": 0.1575
     }
    }
   ],
@@ -773,7 +796,8 @@
      0.275,
      -3.0523
     ],
-    "nearest_m": 0.0733
+    "nearest_m": 0.0733,
+    "centre_to_shelf_m": 0.1575
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -821,7 +845,8 @@
       0.2628,
       -3.0092
      ],
-     "nearest_m": 0.0468
+     "nearest_m": 0.0468,
+     "centre_to_shelf_m": 0.113
     },
     "after_gap": {
      "gap_m": 0.0462,
@@ -838,7 +863,8 @@
       0.2628,
       -2.9887
      ],
-     "nearest_m": 0.0462
+     "nearest_m": 0.0462,
+     "centre_to_shelf_m": 0.113
     }
    }
   ],
@@ -866,7 +892,8 @@
      0.2628,
      -3.0209
     ],
-    "nearest_m": 0.0472
+    "nearest_m": 0.0472,
+    "centre_to_shelf_m": 0.113
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -914,7 +941,8 @@
       0.2643,
       -2.9965
      ],
-     "nearest_m": 0.0411
+     "nearest_m": 0.0411,
+     "centre_to_shelf_m": 0.1041
     },
     "after_gap": {
      "gap_m": 0.0409,
@@ -931,7 +959,8 @@
       0.2643,
       -2.9794
      ],
-     "nearest_m": 0.0409
+     "nearest_m": 0.0409,
+     "centre_to_shelf_m": 0.1041
     }
    },
    {
@@ -966,7 +995,8 @@
       0.2645,
       -2.3134
      ],
-     "nearest_m": 0.0193
+     "nearest_m": 0.0193,
+     "centre_to_shelf_m": 0.1039
     },
     "after_gap": {
      "gap_m": 0.0751,
@@ -983,7 +1013,8 @@
       0.259,
       -3.0251
      ],
-     "nearest_m": 0.0751
+     "nearest_m": 0.0751,
+     "centre_to_shelf_m": 0.1573
     }
    }
   ],
@@ -1011,7 +1042,8 @@
      0.2643,
      -3.0073
     ],
-    "nearest_m": 0.0412
+    "nearest_m": 0.0412,
+    "centre_to_shelf_m": 0.1041
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -1059,7 +1091,8 @@
       0.2673,
       3.0511
      ],
-     "nearest_m": 0.0439
+     "nearest_m": 0.0439,
+     "centre_to_shelf_m": 0.1045
     },
     "after_gap": {
      "gap_m": 0.0397,
@@ -1076,7 +1109,8 @@
       0.2673,
       -2.9803
      ],
-     "nearest_m": 0.0397
+     "nearest_m": 0.0397,
+     "centre_to_shelf_m": 0.1045
     }
    }
   ],
@@ -1104,7 +1138,8 @@
      0.2673,
      3.0511
     ],
-    "nearest_m": 0.0439
+    "nearest_m": 0.0439,
+    "centre_to_shelf_m": 0.1045
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -1152,7 +1187,8 @@
       0.2578,
       3.1327
      ],
-     "nearest_m": 0.0514
+     "nearest_m": 0.0514,
+     "centre_to_shelf_m": 0.1133
     },
     "after_gap": {
      "gap_m": 0.0493,
@@ -1169,7 +1205,8 @@
       0.2578,
       -2.9973
      ],
-     "nearest_m": 0.0493
+     "nearest_m": 0.0493,
+     "centre_to_shelf_m": 0.1133
     }
    }
   ],
@@ -1197,7 +1234,8 @@
      0.2578,
      3.1327
     ],
-    "nearest_m": 0.0514
+    "nearest_m": 0.0514,
+    "centre_to_shelf_m": 0.1133
    }
   ],
   "scene": "clean_tuck 다른 자리"
@@ -1259,7 +1297,8 @@
       0.2717,
       3.1018
      ],
-     "nearest_m": 0.0629
+     "nearest_m": 0.0629,
+     "centre_to_shelf_m": 0.1407
     },
     "after_gap": {
      "gap_m": 0.058,
@@ -1276,7 +1315,8 @@
       0.2717,
       -3.0131
      ],
-     "nearest_m": 0.058
+     "nearest_m": 0.058,
+     "centre_to_shelf_m": 0.1407
     }
    },
    {
@@ -1311,7 +1351,8 @@
       0.3084,
       -3.0829
      ],
-     "nearest_m": 0.0018
+     "nearest_m": 0.0018,
+     "centre_to_shelf_m": 0.0649
     },
     "after_gap": {
      "gap_m": 0.0043,
@@ -1328,7 +1369,8 @@
       0.3084,
       3.1395
      ],
-     "nearest_m": 0.0043
+     "nearest_m": 0.0043,
+     "centre_to_shelf_m": 0.0649
     }
    }
   ],
@@ -1356,7 +1398,8 @@
      0.2717,
      3.1018
     ],
-    "nearest_m": 0.0629
+    "nearest_m": 0.0629,
+    "centre_to_shelf_m": 0.1407
    },
    {
     "goal_id": 100,
@@ -1381,7 +1424,8 @@
      0.3095,
      2.7411
     ],
-    "nearest_m": 0.0676
+    "nearest_m": 0.0676,
+    "centre_to_shelf_m": 0.1442
    }
   ],
   "scene": "장면 생김"
@@ -1443,7 +1487,8 @@
       0.2642,
       3.1137
      ],
-     "nearest_m": 0.0474
+     "nearest_m": 0.0474,
+     "centre_to_shelf_m": 0.1101
     },
     "after_gap": {
      "gap_m": 0.0436,
@@ -1460,7 +1505,8 @@
       0.2642,
       -2.9682
      ],
-     "nearest_m": 0.0436
+     "nearest_m": 0.0436,
+     "centre_to_shelf_m": 0.1101
     }
    }
   ],
@@ -1488,7 +1534,8 @@
      0.2642,
      3.1137
     ],
-    "nearest_m": 0.0474
+    "nearest_m": 0.0474,
+    "centre_to_shelf_m": 0.1101
    }
   ],
   "scene": "clean_tuck 다른 자리"

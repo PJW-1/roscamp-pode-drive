@@ -30,7 +30,11 @@ W_MIN = 0.3  # rad/s
 MIN_S = 0.5  # s
 LINK_S = 0.2  # s, 이보다 길게 빈 표본 사이에서 끊는다
 UNDER_M = 0.01  # (2) 조건
-NARROW_SETS = ("ngc1211", "ngc1211_h4re")  # 좁은 틈 costmap 빌드로 돈 판 묶음(새벽 · 재시험). 나머지는 옛 costmap
+# costmap 종류는 판 폴더 run_meta.txt 첫 줄의 빌드 기록으로 정한다(판 전 검토 뒤 고침: 전에는 위 폴더 이름). 모르면 "모름".
+# local costmap 해상도는 git show <commit>:pode/pode_nav_config/params/nav2_params.yaml로 봤다(0.0125 좁은 틈, 0.025 옛)
+KNOWN_BUILDS = {"/gg_build/ngc1211/new/src/install": "좁은 틈",  # 새벽 · 재시험 판(좁은 틈 costmap 브랜치)
+                "/gg_build/ngc1211/base/src/install": "옛"}  # 옛 main 확인 판
+KNOWN_CODES = {"264ce703": "옛", "645f171c": "옛", "449a7d46": "옛"}  # 옛 청소 판(12-05 ~ 07)의 code=
 TUCK = "clean_tuck"
 SCENE_PLACE = "남쪽 서쪽 진열대 남동 모서리"  # (2) 장면: 청소 로봇이 (1.014, 0.364) 근처에서 운반 로봇에게 clean_tuck으로 비킴
 
@@ -137,14 +141,32 @@ def span_gap(seq, ts, te, shelves, near=sgm.NEAR_M):
     return {"gap_m": None if best is None else round(g, 4), "gap_raw": None if best is None else g, "t": round(t, 2),
             "place": f"{sgm.shelf_name(k, r)} {sgm.face_of(shelf_pt, r)}",
             "body_point_local": [round(v, 4) for v in local], "body_part": sgm.body_part(local),
-            "pose": [round(v, 4) for v in pose], "nearest_m": round(closest[0], 4)}
+            "pose": [round(v, 4) for v in pose], "nearest_m": round(closest[0], 4),
+            "centre_to_shelf_m": round(point_rect(pose[:2], r), 4)}
+
+
+def point_rect(p, r) -> float:
+    """점에서 사각형 (x0, y0, x1, y1)까지 유클리드 거리(안이면 0)."""
+    return math.hypot(max(r[0] - p[0], 0.0, p[0] - r[2]), max(r[1] - p[1], 0.0, p[1] - r[3]))
 
 
 # ---- 판 ----
 
-def costmap_of(path) -> str:
-    parts = Path(path).parts
-    return "좁은 틈" if len(parts) >= 3 and parts[-3] in NARROW_SETS else "옛"
+def costmap_of(run, kind=None) -> str:
+    """명시 인자(kind)가 있으면 그것, 없으면 run_meta.txt 첫 줄의 code= · build=로. 모르면 "모름"."""
+    if kind:
+        return kind
+    meta = Path(run) / "run_meta.txt"
+    first = meta.read_text(encoding="utf-8", errors="replace").splitlines()[:1] if meta.exists() else []
+    words = dict(w.split("=", 1) for w in (first[0].split() if first else []) if "=" in w)
+    code, build = words.get("code", ""), words.get("build", "")
+    for c, k in KNOWN_CODES.items():
+        if code.startswith(c):
+            return k
+    for b, k in KNOWN_BUILDS.items():
+        if build.rstrip("/").endswith(b):
+            return k
+    return "모름"
 
 
 def window_gaps(seq, w, shelves):
@@ -155,12 +177,16 @@ def window_gaps(seq, w, shelves):
 
 
 def scene_of(row) -> str:
-    """(2) 장면이 생겼나: clean_tuck 구간(결과 전)의 최소 틈 자리가 SCENE_PLACE이고 0.15 m 안에 든 명령이 있으면 생김."""
+    """(2) 장면이 생겼나: clean_tuck 구간(결과 전)의 최소 틈 자리가 SCENE_PLACE이고, 그때 로봇 중심에서 그 진열대까지
+    실제 거리(유클리드)가 0.15 m 안인 명령이 있으면 생김. 최소 틈 셈은 원본처럼 축마다 0.15 m 상자 조건이지만
+    장면 판정만 실제 거리로 본다(판 전 검토 뒤 고침). 참 자세 표본이 없어 틈을 못 구한 구간이 있으면 "관측 못 함"."""
     if not row["tuck_cmds"]:
         return "clean_tuck 없음"
-    hit = any((w.get("window_gap") or {}).get("place") == SCENE_PLACE
-              and w["window_gap"].get("gap_m") is not None for w in row["windows"])
-    return "장면 생김" if hit else "clean_tuck 다른 자리"
+    gaps = [w.get("window_gap") for w in row["windows"]]
+    if any(g and g.get("place") == SCENE_PLACE and g.get("gap_m") is not None
+           and g.get("centre_to_shelf_m", 0.0) <= sgm.NEAR_M + 1e-9 for g in gaps):
+        return "장면 생김"
+    return "관측 못 함" if any(g is None for g in gaps) else "clean_tuck 다른 자리"
 
 
 def costmap_cell(run, robot, g, tr):
@@ -184,7 +210,7 @@ def costmap_cell(run, robot, g, tr):
     return out
 
 
-def describe(run: Path, with_costmap=False) -> dict:
+def describe(run: Path, with_costmap=False, kind=None) -> dict:
     rec = gz.record(run / "fleet_record.jsonl")
     tr = gz.truth(run / "bag")
     shelves = gz.SITE.shelves
@@ -204,7 +230,7 @@ def describe(run: Path, with_costmap=False) -> dict:
                 spins.append({"goal_id": w["goal_id"], "robot": w["robot"], "sent_t": w["sent_t"], "phase": phase,
                               "start": round(s, 2), "end": round(e, 2), "len_s": round(e - s, 2),
                               "w_mean": round(wm, 3), **g})
-    row = {"run": run.name, "path": str(run), "costmap": costmap_of(run),
+    row = {"run": run.name, "path": str(run), "costmap": costmap_of(run, kind),
            "truth_samples": {n: len(tr.get(n) or []) for n in gz.ROBOTS},
            "tuck_cmds": len(windows), "windows": windows, "spins": spins}
     row["scene"] = scene_of(row)
@@ -301,10 +327,11 @@ def main():
     ap.add_argument("--md", type=Path)
     ap.add_argument("--json", type=Path)
     ap.add_argument("--costmap", action="store_true", help="clean_tuck 구간 최소 틈 순간의 costmap 칸도 bag에서 읽는다")
+    ap.add_argument("--kind", choices=("좁은 틈", "옛"), help="costmap 종류를 직접 준다(없으면 run_meta.txt 빌드 기록, 모르면 모름)")
     a = ap.parse_args()
     rows = []
     for run in a.runs:
-        rows += json.loads(run.read_text(encoding="utf-8")) if run.suffix == ".json" else [describe(run, a.costmap)]
+        rows += json.loads(run.read_text(encoding="utf-8")) if run.suffix == ".json" else [describe(run, a.costmap, a.kind)]
     for row, label in zip(rows, sgm.run_labels([row["path"] for row in rows])):
         row["run"] = label
     text = tables(rows)

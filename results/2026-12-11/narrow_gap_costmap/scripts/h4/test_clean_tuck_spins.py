@@ -142,15 +142,46 @@ def test_condition_counts_narrow_runs_only_and_corners_twice():
 
 
 def test_scene_needs_a_tuck_window_at_the_south_west_shelf_south_east_corner():
-    def row(*places):
+    def row(*places, centre=0.10):
         return {"tuck_cmds": len(places),
-                "windows": [{"window_gap": None if p is None else {"gap_m": 0.02, "place": p}} for p in places]}
+                "windows": [{"window_gap": None if p is None else
+                             {"gap_m": 0.02, "place": p, "centre_to_shelf_m": centre}} for p in places]}
     assert cts.scene_of(row()) == "clean_tuck 없음"
-    assert cts.scene_of(row("남쪽 동쪽 진열대 남서 모서리", None)) == "clean_tuck 다른 자리"
+    assert cts.scene_of(row("남쪽 동쪽 진열대 남서 모서리")) == "clean_tuck 다른 자리"
     assert cts.scene_of(row("남쪽 동쪽 진열대 남서 모서리", cts.SCENE_PLACE)) == "장면 생김"
     far = row(cts.SCENE_PLACE)
-    far["windows"][0]["window_gap"]["gap_m"] = None  # 0.15 m 안에 들지 않음
+    far["windows"][0]["window_gap"]["gap_m"] = None  # 0.15 m 상자 안에 들지 않음
     assert cts.scene_of(far) == "clean_tuck 다른 자리"
+    # 상자(축마다 0.15 m)에는 들지만 모서리까지 실제 거리가 0.15 m를 넘으면 장면이 아니다(판 전 검토 뒤 고침)
+    assert cts.scene_of(row(cts.SCENE_PLACE, centre=0.198)) == "clean_tuck 다른 자리"
+    assert cts.scene_of(row(cts.SCENE_PLACE, centre=0.15)) == "장면 생김"
+    # 참 자세 표본이 없어 틈을 못 구한 구간은 관측 못 함(장면 수에 넣지 않음)
+    assert cts.scene_of(row(None)) == "관측 못 함"
+    assert cts.scene_of(row("남쪽 동쪽 진열대 남서 모서리", None)) == "관측 못 함"
+    assert cts.scene_of(row(None, cts.SCENE_PLACE)) == "장면 생김"
+
+
+def test_span_gap_reports_the_euclidean_centre_distance_to_that_shelf():
+    pose = (1.014 + 0.14, 0.364 - 0.14, 0.0)  # 남동 모서리에서 축마다 0.14 m: 상자 안, 실제 0.198 m
+    g = cts.span_gap([(1.0, *pose)], 1.0, 1.0, [SOUTH_WEST])
+    assert g["gap_m"] is not None and math.isclose(g["centre_to_shelf_m"], math.hypot(0.14, 0.14), abs_tol=1e-4)
+
+
+def test_costmap_kind_comes_from_the_run_build_record(tmp_path):
+    def run(name, first_line):
+        d = tmp_path / name
+        d.mkdir()
+        if first_line is not None:
+            (d / "run_meta.txt").write_text(first_line + "\n", encoding="utf-8")
+        return d
+    new = run("a", "[1_tuck] start 2026 tuck build=/home/pjw/gg_build/ngc1211/new/src/install domain=89")
+    base = run("b", "[1_on] start 2026 full build=/home/pjw/gg_build/ngc1211/base/src/install domain=77")
+    old = run("c", "[fleet8_baseline_1] start 2026 code=264ce703 scene=fleet8 build=/home/pjw/gg_build/w7-yield1s")
+    other = run("d", "[1_tuck] start 2026 tuck build=/home/pjw/gg_build/other/install domain=89")
+    none = run("e", None)
+    assert cts.costmap_of(new) == "좁은 틈" and cts.costmap_of(base) == "옛" and cts.costmap_of(old) == "옛"
+    assert cts.costmap_of(other) == "모름" and cts.costmap_of(none) == "모름"
+    assert cts.costmap_of(other, "좁은 틈") == "좁은 틈"  # 명시 인자가 먼저
 
 
 def test_after_result_gap_is_measured_on_its_own_window():
