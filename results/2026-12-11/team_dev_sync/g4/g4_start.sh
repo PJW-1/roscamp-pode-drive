@@ -36,8 +36,14 @@ source install/setup.bash
 export ROS_DOMAIN_ID=86 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST PYTHONDONTWRITEBYTECODE=1
 fail=0
 t() {  # $1 폴더, 나머지 pytest 인자. 잠금이 필요한 묶음은 flock을 앞에 둔다
-  local c=$1; shift
-  out=$(cd "$SRC/$c" && "$@" 2>&1 | tail -1)
+  # 판정은 pytest 요약 줄(“N passed”, “N failed” 등)로 한다. 12-12 01:10: 요약 뒤에 끝날 때 나온
+  # 경고 줄(“The following exception was never retrieved …”)을 tail -1로 읽어 통과한 묶음을 실패로 셌다.
+  # 요약 줄이 없으면 실패다. 묶음마다 전체 출력은 $B/stage1_<폴더>.log에 남긴다.
+  local c=$1 f; shift
+  f=$B/stage1_${c//\//_}.log
+  (cd "$SRC/$c" && "$@") > "$f" 2>&1
+  out=$(grep -E '^(=+ )?[0-9]+ (passed|failed|error|errors)\b|^(=+ )?no tests ran' "$f" | tail -1)
+  [ -n "$out" ] || out="no pytest summary line (see $f): $(tail -1 "$f")"
   say "stage1 $c: $out"
   case $out in *failed*|*error*) fail=1 ;; *passed*) ;; *) fail=1 ;; esac
 }
