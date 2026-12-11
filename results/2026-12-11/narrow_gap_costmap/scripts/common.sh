@@ -57,7 +57,7 @@ guard_on() {
 # 무효 판 바로 뒤에는 앞 판 노드가 아직 꺼지는 중이라 도메인이 잠깐 안 비어 보인다(12-11 19:54 창 2 G4 try 2).
 # 10 s 간격으로 여섯 번까지 다시 본다. 판은 도메인이 빈 것을 확인한 뒤에만 시작한다(확인을 푼 것이 아님)
 PRECHECK_TRIES=${PRECHECK_TRIES:-6}
-case "$PRECHECK_TRIES" in ''|*[!0-9]*|0) echo "PRECHECK_TRIES must be a positive integer (got '$PRECHECK_TRIES')" >&2; exit 1 ;; esac
+case "$PRECHECK_TRIES" in ''|*[!0-9]*|0*) echo "PRECHECK_TRIES must be a positive integer without leading zeros (got '$PRECHECK_TRIES')" >&2; exit 1 ;; esac
 precheck() {
   local n
   for n in $(seq 1 "$PRECHECK_TRIES"); do

@@ -23,7 +23,7 @@ ros_env "$DOMAIN" "ngc_g4_$$" || exit 1
 one() {  # $1 판 폴더. 끝 코드는 judge_gz.py(0 PASS, 1 FAIL, 2 무효), 5 precheck, 75 가드
   local RUN=$1
   mkdir -p "$RUN"
-  local ptry
+  local ptry pre_ok=0
   # 무효 판 바로 뒤에는 앞 판 노드가 아직 꺼지는 중일 수 있다: 10 s 간격으로 여섯 번까지 다시 본다(common.sh precheck와 같음)
   for ptry in $(seq 1 "$PRECHECK_TRIES"); do
     {
@@ -41,11 +41,12 @@ one() {  # $1 판 폴더. 끝 코드는 judge_gz.py(0 PASS, 1 FAIL, 2 무효), 5
     elif [ -n "$extra" ]; then
       why="domain $DOMAIN not empty: $extra"
     else
-      break
+      pre_ok=1; break
     fi
     [ "$ptry" -lt "$PRECHECK_TRIES" ] || { echo "precheck: $why" | tee -a "$RUN/env.txt"; return 5; }
     echo "precheck try $ptry: $why, again in 10 s"; sleep 10
   done
+  [ "$pre_ok" = 1 ] || { echo "precheck: did not pass (tries $PRECHECK_TRIES)" | tee -a "$RUN/env.txt"; return 5; }
   gz_guard_pre || { echo "guard pre failed rc=$?" | tee -a "$RUN/env.txt"; return 75; }
   date +%s > "$RUN/start"
   setsid timeout -s INT -k 60 25m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true \
