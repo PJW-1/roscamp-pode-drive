@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from fleet_core.fleet_map.fleet_map import BODY_RADIUS_M
+from fleet_core.fleet_map.geometry import point_rect_distance, wall_gap
 
 from fleet_gz_sim.isolation import problems as isolation_problems
 
@@ -24,7 +26,7 @@ PARK_TURN_RADPS = 0.6  # 주차 도킹 회전 상한
 PARK_MIN_RADPS = 0.15
 PARK_AT_M = 0.005  # 진행 방향 남은 거리가 이 안이면 그 단계 끝
 PARK_YAW_RAD = math.radians(2.0)  # 제자리 회전 끝
-PARK_LIMIT_S = 30.0  # Gazebo 시간으로 이만큼 안에 못 끝내면 멈추고 그 자리로 판정한다
+PARK_LIMIT_S = 30.0  # Gazebo 시간으로 이만큼 안에 못 끝내면 멈추고 실패한다
 _K_V, _K_YAW, _K_LAT, _K_TURN = 1.0, 2.0, 10.0, 1.5
 _LAT_MAX_RAD = 0.35
 
@@ -58,13 +60,14 @@ def _track(pose, goal, heading: float, forward: bool) -> tuple[float, float, flo
     move = heading if forward else heading + math.pi
     dx, dy = goal[0] - pose[0], goal[1] - pose[1]
     along = dx * math.cos(move) + dy * math.sin(move)
+    if along < 0:  # goal을 지났다: 반대로 되돌아간다
+        move, along, forward = move + math.pi, -along, not forward
     side = -dx * math.sin(move) + dy * math.cos(move)
-    facing = pose[2] if forward else pose[2] + math.pi  # 후진은 뒤를 앞으로 보고 계산한다
+    facing = pose[2] if forward else pose[2] + math.pi  # 뒤로 갈 때는 뒤를 앞으로 보고 계산한다
     want = move + _clamp(_K_LAT * side, _LAT_MAX_RAD)
     w = _clamp(_K_YAW * math.remainder(want - facing, math.tau), PARK_TURN_RADPS)
-    speed = min(PARK_SPEED_MPS, max(PARK_MIN_MPS, _K_V * abs(along)))
-    v = math.copysign(speed, along)
-    return (v if forward else -v), w, abs(along)
+    speed = min(PARK_SPEED_MPS, max(PARK_MIN_MPS, _K_V * along))
+    return (speed if forward else -speed), w, along
 
 
 def park_step(plan: ParkPlan, phase: str, pose) -> tuple[str, float, float]:
@@ -85,6 +88,15 @@ def park_step(plan: ParkPlan, phase: str, pose) -> tuple[str, float, float]:
         if left > PARK_AT_M:
             return phase, v, w
     return "done", 0.0, 0.0
+
+
+def body_gaps(site, xy) -> tuple[float, float]:
+    """기록 전용: (진열대까지 틈, 벽까지 틈) m. 몸은 반지름 BODY_RADIUS_M 원, 겹치면 음수.
+
+    진열대는 지도 shelves와 sim_shelves를 모두 본다(fleet_core coverage와 같다)."""
+    shelves = dict.fromkeys(tuple(r) for r in (*site.shelves, *site.sim_shelves))
+    shelf = min((point_rect_distance(r, *xy) for r in shelves), default=math.inf)
+    return shelf - BODY_RADIUS_M, wall_gap(site.bounds(), *xy) - BODY_RADIUS_M
 
 
 def park_feedback(phase: str) -> str:

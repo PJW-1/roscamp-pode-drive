@@ -365,6 +365,9 @@ def _parking_stub(ros, monkeypatch, start_node="E-1", sim_of_wall=lambda wall_s:
                                                                sleep=sleep))
     monkeypatch.setattr(stand_in_node, "stub_may_answer", lambda active, now: True)
     monkeypatch.setattr(node, "_now", lambda: sim_of_wall(wall.t))
+    node.said = []
+    logger = SimpleNamespace(info=node.said.append, warn=node.said.append)
+    monkeypatch.setattr(node, "get_logger", lambda: logger)
     x, y = node._site.node_pose(start_node)
     node._pose["pode1"] = (x, y, -math.pi / 2)  # 앞 자리에서 남쪽 벽 마커를 본다
     node._pose_at["pode1"] = sim_of_wall(0.0)
@@ -384,6 +387,11 @@ def test_a_parking_dock_drives_the_robot_into_the_spot(ros, monkeypatch):
         assert abs(math.remainder(yaw - math.pi / 2, math.tau)) < math.radians(3)
         assert wheels.sent[-1] == (0.0, 0.0)
         assert any(v < 0 for v, _w in wheels.sent), "backs into the spot"
+        [line] = [m for m in node.said if m.startswith("PARK_DOCK ")]
+        fields = dict(f.split("=") for f in line.split()[1:])
+        assert fields["robot"] == "pode1" and fields["dock"] == "P-1" and fields["ok"] == "1"
+        assert float(fields["min_wall_m"]) == pytest.approx(0.103 - 0.085, abs=0.01)
+        assert float(fields["min_shelf_m"]) > float(fields["min_wall_m"])
     finally:
         node.destroy_node()
 

@@ -34,8 +34,10 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import BatteryState
 
 from fleet_gz_sim.dock_stand_in import (
+    BODY_RADIUS_M,
     PARK_LIMIT_S,
     ClockWatch,
+    body_gaps,
     dock_done,
     dock_outcome,
     dock_phase,
@@ -55,6 +57,7 @@ REPORT_FRESH_S = 0.5  # pode_fsm은 state를 5 Hz로 낸다
 CLOCK_STALL_S = 5.0  # Gazebo 시각이 이만큼(wall 초) 안 움직이면 도크 실패
 BATTERY_PERIOD_S = 0.5  # 배터리를 내는 간격(Gazebo 시간)
 STAND_STILL_M = 0.01  # 한 간격 동안 이보다 덜 움직였으면 서 있다
+TRUTH_STALE_S = 1.0  # 주차 도킹 중 실제 위치가 이만큼(Gazebo 초) 안 오면 멈추고 실패
 
 
 class SimStandIn(Node):
@@ -82,6 +85,7 @@ class SimStandIn(Node):
         self._duration = scenario.dock_s if stub else 0.0
         self._lock = threading.Lock()
         self._pose: dict[str, tuple[float, float, float]] = {}
+        self._pose_at: dict[str, float] = {}  # 로봇마다 실제 위치를 받은 Gazebo 시각
         self._batteries: dict[str, tuple[Battery, object]] = {}  # 로봇: (모형, 발행자)
         self._battery_at: dict[str, tuple[float, float]] = {}  # 지난 배터리 계산 때 자리
         self._turn: dict[str, int] = {}  # 로봇마다 마지막으로 받은 도크 목표 번호
@@ -126,6 +130,7 @@ class SimStandIn(Node):
         pose = (p.position.x, p.position.y, yaw_of(p.orientation))
         with self._lock:
             self._pose[robot] = pose
+            self._pose_at[robot] = self._now()
         out = RobotState(robot_id=robot, state=RobotState.STATE_IDLE, stamp=msg.header.stamp)
         out.pose.x, out.pose.y, out.pose.theta = pose
         pub.publish(out)
@@ -200,20 +205,30 @@ class SimStandIn(Node):
         return None
 
     def _park(self, robot: str, handle, turn: int, plan):
-        """주차 칸 마커 도킹: 실제 위치를 보며 다가가기, 제자리 180° 회전, 후진으로 칸에 세운다."""
+        """주차 칸 마커 도킹: 실제 위치를 보며 다가가기, 제자리 180° 회전, 후진으로 칸에 세운다.
+        회전과 후진 동안 몸과 진열대 · 벽 사이 최소 틈을 재서 PARK_DOCK 줄로 남긴다.
+        틈은 기록 전용이고 판정에는 쓰지 않는다."""
         pub = self._cmd[robot]
         start, phase, step = self._now(), "", "approach"
         watch = ClockWatch(CLOCK_STALL_S)
+        gaps = [math.inf, math.inf]  # 회전 · 후진 동안 (진열대, 벽) 최소 틈
+        why = ""  # 비지 않으면 그 까닭으로 실패
         try:
             while rclpy.ok():
                 stopped = self._stopped(robot, turn, handle, watch)
                 if stopped is not None:
                     return stopped
                 with self._lock:
-                    pose = self._pose.get(robot)
+                    pose, seen = self._pose.get(robot), self._pose_at.get(robot)
                 if pose is None:
                     break  # _judge가 실패로 끝낸다
+                if seen is None or self._now() - seen > TRUTH_STALE_S:
+                    why = f"no truth pose for {TRUTH_STALE_S:.1f} s"
+                    break
                 step, v, w = park_step(plan, step, pose)
+                if step in ("turn", "reverse", "done"):
+                    gaps = [min(a, b) for a, b in zip(gaps, body_gaps(self._site, pose[:2]),
+                                                      strict=True)]
                 now_phase = park_feedback(step)
                 if now_phase != phase:
                     phase = now_phase
@@ -221,8 +236,7 @@ class SimStandIn(Node):
                 if step == "done":
                     break
                 if self._now() - start > PARK_LIMIT_S:
-                    self.get_logger().warn(f"{robot}: parking not done in {PARK_LIMIT_S:.0f} s "
-                                           f"({step}), judging where it stands")
+                    why = f"not done in {PARK_LIMIT_S:.0f} s ({step})"
                     break
                 cmd = Twist()
                 cmd.linear.x, cmd.angular.z = v, w
@@ -230,9 +244,9 @@ class SimStandIn(Node):
                 time.sleep(0.02)
         finally:
             pub.publish(Twist())  # 어떻게 끝나든 바퀴를 세운다
-        return self._judge(robot, handle, plan.end)
+        return self._judge(robot, handle, plan.end, gaps=gaps, why=why)
 
-    def _judge(self, robot: str, handle, target):
+    def _judge(self, robot: str, handle, target, gaps=None, why=""):
         with self._lock:
             pose = self._pose.get(robot)
         if pose is None:
@@ -240,8 +254,17 @@ class SimStandIn(Node):
             handle.abort()
             return Dock.Result(success=False)
         ok, ex, ey, eyaw = dock_outcome(pose, target)
-        self.get_logger().info(f"{robot}: dock {handle.request.dock_id} "
-                               f"{'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm")
+        ok = ok and not why
+        dock_id = handle.request.dock_id
+        text = f"{robot}: dock {dock_id} {'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm"
+        if gaps is not None:
+            text += f", min gap shelf {gaps[0]:.3f} m wall {gaps[1]:.3f} m"
+        self.get_logger().info(text + (f": {why}" if why else ""))
+        if gaps is not None:  # 판 폴더 로그에서 grep PARK_DOCK으로 모은다
+            self.get_logger().info(
+                f"PARK_DOCK robot={robot} dock={dock_id} ok={int(ok)} ex_cm={ex:.1f} "
+                f"ey_cm={ey:.1f} min_shelf_m={gaps[0]:.3f} min_wall_m={gaps[1]:.3f} "
+                f"body_r_m={BODY_RADIUS_M} why={why.replace(' ', '_') or '-'}")
         handle.succeed() if ok else handle.abort()
         return Dock.Result(success=ok, error_x_cm=ex, error_y_cm=ey, error_yaw_deg=eyaw)
 

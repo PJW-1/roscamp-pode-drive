@@ -4,7 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 from fleet_gz_sim.dock_stand_in import (
+    BODY_RADIUS_M,
     ParkPlan,
+    body_gaps,
     dock_outcome,
     park_feedback,
     park_plan,
@@ -28,7 +30,10 @@ def _site(text=MAP_TEXT, fronts=True):
                                    marker_xy=(x, 0.0), made=False)
              for name, x in FRONTS.items()}
     site = SimpleNamespace(parking=tuple(FRONTS), nodes=nodes, source_text=text,
-                           node_pose=lambda n: (nodes[n].x, nodes[n].y))
+                           node_pose=lambda n: (nodes[n].x, nodes[n].y),
+                           bounds=lambda: (0.0, 0.0, 1.98, 0.98),
+                           shelves=((0.704, 0.364, 1.014, 0.404),),
+                           sim_shelves=((0.30, 0.20, 0.50, 0.40),))
     if fronts:
         site.fronts = marks
     return site
@@ -109,6 +114,16 @@ def test_commands_stay_slow():
         assert abs(v) <= 0.05 + 1e-9 and abs(w) <= 0.6 + 1e-9
 
 
+def test_body_gaps_take_the_nearest_shelf_of_both_lists_and_the_nearest_wall():
+    """기록 전용: 몸(반지름 BODY_RADIUS_M 원)과 진열대(shelves와 sim_shelves) · 벽 사이 틈."""
+    assert BODY_RADIUS_M == pytest.approx(0.085)
+    shelf, wall = body_gaps(_site(), (0.12, 0.103))
+    assert shelf == pytest.approx(math.hypot(0.18, 0.097) - 0.085)  # sim_shelves 쪽 모서리
+    assert wall == pytest.approx(0.103 - 0.085)
+    shelf, _wall = body_gaps(_site(), (0.75, 0.30))
+    assert shelf == pytest.approx(0.064 - 0.085)  # 겹치면 음수
+
+
 def test_feedback_follows_the_station_phases():
     assert park_feedback("approach") == "APPROACH"
     assert park_feedback("turn") == park_feedback("reverse") == "ALIGN"
@@ -128,3 +143,6 @@ def test_the_real_v7_map_gives_the_same_plan():
         assert front == pytest.approx((x, 0.24))
         end, _took, _seen = _drive(plan, (*front, site.fronts[spot].yaw))
         assert math.dist(end[:2], plan.end) < 0.01
+        shelf, wall = body_gaps(site, end[:2])
+        assert wall == pytest.approx(0.103 - BODY_RADIUS_M, abs=0.01)
+        assert shelf > wall  # 칸 앞에는 진열대가 없다
