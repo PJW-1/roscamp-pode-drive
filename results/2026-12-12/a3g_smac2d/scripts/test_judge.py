@@ -299,6 +299,10 @@ def test_folder_cart_track_outside_the_leg_counts_as_missing(tmp_path, open_aren
     assert jd.main(["--root", str(root), "--out", str(out)]) == 2
     rows, _ = jd.cell_rows(root, "tb_drop", S)
     assert rows[2]["cart_missing"] and rows[2]["cart_min_m"] is None and rows[2]["contact"] is None
+    assert rows[2]["body_min_m"] is None  # 몸 거리도 빈 구간의 카트 자리를 빌려 쓴 값이라 모른다
+    md = (out / "summary.md").read_text(encoding="utf-8")
+    assert "| tb_drop | A3g + Smac 2D | 끝남 | 5 | 5 | 0 (모름 1) |" in md  # 접촉 0판으로만 보이지 않게
+    assert "0.050 (궤적 없는 판 1)" not in md and "(궤적 없는 판 1)" in md
     r["movers"] = [m for m in fake_rec("tb_drop", 2)["movers"] if m[0] < r["t_end"] - 1.0]  # 구간 끝 1 s가 빔
     p.write_text(json.dumps(r), encoding="utf-8")
     assert jd.main(["--root", str(root), "--out", str(out)]) == 2

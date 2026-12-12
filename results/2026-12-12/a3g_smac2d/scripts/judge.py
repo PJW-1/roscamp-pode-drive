@@ -150,7 +150,7 @@ def cell_rows(root: Path, scene: str, setting: str, scene_dir: Path = SCENE_DIR)
         m = leg_row(rec, cfg, body, statics, corners, warns[src])
         m["cart_missing"] = has_cart and (m["cart_min_m"] is None or not cart_covered(rec))
         if m["cart_missing"]:  # 카트 궤적을 모르면 카트 거리와 몸 거리(접촉)도 모른다
-            m["cart_min_m"] = m["contact"] = None
+            m["cart_min_m"] = m["contact"] = m["body_min_m"] = None
         m.update(source=src, scene=scene, setting=setting)
         rows.append(m)
     return rows, info
@@ -304,6 +304,16 @@ def rerun_line(x) -> str:
     return head + (f" ({x['note']})" if x["note"] else "")
 
 
+def contact_txt(s) -> str:
+    """접촉 판 수. 접촉을 모르는 판(카트 궤적 없음 등)이 있으면 함께 적는다."""
+    return f"{s['contact']}" + (f" (모름 {s['contact_unknown']})" if s["contact_unknown"] else "")
+
+
+def cart_txt(s) -> str:
+    """카트 거리 최솟값(궤적이 있는 판만). 궤적 없는 판이 있으면 함께 적는다."""
+    return f3(s["cart_min"]) + (f" (궤적 없는 판 {s['cart_missing']})" if s["cart_missing"] else "")
+
+
 def mark(v):
     return {True: "채움", False: "**못 채움**", None: "판정 불가"}[v]
 
@@ -347,13 +357,13 @@ def report(cells: dict, res: dict) -> str:
              f"{res['times'][NAVFN]:.2f} s |")
     if res["undecidable"]:
         L += ["", "판정 불가 까닭: " + "; ".join(res["undecidable"])]
-    L += ["", "## 1번: 장면별 안전 (Smac 2D 칸, 거리는 5판 최솟값)", "",
+    L += ["", "## 1번: 장면별 안전 (Smac 2D 칸, 거리는 5판 최솟값. 카트 궤적 없는 판은 최솟값에서 빠지고 그 수를 괄호에 적음)", "",
           "| 장면 | 판정 | 유효 판 | 성공 | 접촉 판 | 10 s 멈춤 | 카트 Smac 2D / NavFn m | 모서리 Smac 2D / NavFn m | 어긴 것 · 모르는 것 |",
           "|" + "---|" * 9]
     for sc in SCENES:
         s, n, v = st[(sc, SMAC)], st[(sc, NAVFN)], res["safety"][sc]
-        L.append(f"| {sc} | {mark(v['ok'])} | {s['n']} | {s['ok']} | {s['contact']} | {s['blocked']} | "
-                 f"{f3(s['cart_min'])} / {f3(n['cart_min'])} | {f3(s['corner_min'])} / {f3(n['corner_min'])} | "
+        L.append(f"| {sc} | {mark(v['ok'])} | {s['n']} | {s['ok']} | {contact_txt(s)} | {s['blocked']} | "
+                 f"{cart_txt(s)} / {cart_txt(n)} | {f3(s['corner_min'])} / {f3(n['corner_min'])} | "
                  f"{' · '.join(v['fails'] + v['unknown']) or '-'} |")
     L += ["", "## 칸별 (시간 평균은 성공한 유효 판, 0.5 s 멈춤 · 5 mm 사건 · collision ahead · 회전 시간 · "
           "10~15 cm 속도는 기록만)", "",
@@ -365,8 +375,8 @@ def report(cells: dict, res: dict) -> str:
         for k in SETTINGS:
             s = st[(sc, k)]
             turns = f"{s['turns']}" + (f" (없음 {s['turns_missing']}판)" if s["turns_missing"] else "")
-            L.append(f"| {sc} | {LABEL[k]} | {state_ko[s['state']]} | {s['n']} | {s['ok']} | {s['contact']} | "
-                     f"{s['blocked']} | {f3(s['cart_min'])} | {f3(s['corner_min'])} | {turns} | "
+            L.append(f"| {sc} | {LABEL[k]} | {state_ko[s['state']]} | {s['n']} | {s['ok']} | {contact_txt(s)} | "
+                     f"{s['blocked']} | {cart_txt(s)} | {f3(s['corner_min'])} | {turns} | "
                      f"{f3(s['time_mean'], 2)} | {s['stops']} | {s['collisions']} | {s['ahead']} | "
                      f"{s['turn_s']:.2f} | {f3(s['clear_v'])} ({s['clear_n']}) |")
     rows = [r for sc in SCENES for k in SETTINGS for r in cells[(sc, k)]["rows"]]
@@ -395,7 +405,8 @@ def main(argv=None):
         print("\n".join(leg_table(rows)))
         for x in reruns({(scene, setting): {"rows": rows, "info": info, "state": info["state"]}}):
             print(rerun_line(x))
-        print(f"\n{a.cell}: 상태 {info['state']}, 유효 {s['n']}판, 성공 {s['ok']}, 접촉 {s['contact']}판, "
+        print(f"\n{a.cell}: 상태 {info['state']}, 유효 {s['n']}판, 성공 {s['ok']}, 접촉 {contact_txt(s)}판, "
+              f"카트 {cart_txt(s)} m, "
               f"10 s 멈춤 {s['blocked']}, 가던 중 회전 {s['turns']}(compute_ms 없음 {s['turns_missing']}), "
               f"평균 시간 {f3(s['time_mean'], 2)} s, 보충 {info}")
         return 0
