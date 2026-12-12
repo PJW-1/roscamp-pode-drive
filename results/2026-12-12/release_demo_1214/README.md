@@ -206,6 +206,8 @@
   2. 깨끗한 WSL 사본(`git clone --shared` + `checkout --detach <새 끝>`, 빌드는 R1 빌드 `~/gg_build/r1214/release/src/install` 환경)에서 `python3 -m pytest -q tools/test/test_real_pode.py` 실패 0(시험 도메인은 R2와 같은 잠금 `~/.s1211_pinned.lock` 안).
   3. 같은 사본에서 `tools/real_pode/transport_cleaner/test_robots.sh`(BASE_REV=a3b81e005) 실패 0.
 - **README의 두 후보 표:** 1214b 회귀 결과는 `7a7a03f93`의 것이고, 새 끝은 위 셋으로만 더 확인했다고 함께 적는다.
+- **더함(21:2x, 판 전, 회귀 R2를 본 뒤):** 창 1의 `fix/corner-arc-ref-1214b` `e21041ecb`도 같은 새 끝에 넣는다. R2의 `fleet_core` `test_coverage_edge.py::test_default_plan_is_the_plan_from_before_the_corner_arc[v7]` 실패는 `95590d6e8`의 기준 파일(원호 전 계획)이 동기화 전 P-1 (0.12, 0.10)으로 만들어졌기 때문이다(소스만 바꿔 돈 결과: `95590d6e8` 통과, `18ea6d86b`부터 실패). 고침은 기준 파일의 v7 `home` 한 값과 시험 주석 한 줄이다. 그래서 확인 1의 허용 파일에 `pc/fleet_core/test/data/coverage_plan_before_corner_arc.json` · `pc/fleet_core/test/test_coverage_edge.py`를 더하고, 확인 4로 같은 사본에서 `pc/fleet_core`의 `python3 -m pytest -q test/test_coverage_edge.py` 실패 0을 더한다.
+- **넣지 않는 것:** R2의 `fake_robots` `test_world_cleaner` 4건과 `pode_fsm` `test_ros_no_motion` 1건은 12-11 G2에 적힌 ZoneWorld `dock_front` 문제이고, 고침은 팀 PR 브랜치 `fix/zoneworld-dock-front-2026-12-11`에만 있다(15:00 지시 목록 밖, 팀에 낼 PR 거리). 새 끝에서도 이 5건은 실패로 남고, 그대로 적는다.
 
 ## 1. 실행 명령
 
