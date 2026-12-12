@@ -1,0 +1,82 @@
+{
+ "run": "/home/pjw/gz_runs/tuck1212/tuck/2_tuck",
+ "n_truth": {
+  "pode1": 13440,
+  "pode2": 13440,
+  "pode3": 13440
+ },
+ "tucks": [
+  {
+   "goal_id": 82,
+   "sent_t": 204.412,
+   "target": [
+    1.1807961266360723,
+    0.258,
+    3.141592653589793
+   ],
+   "carrier": "pode1",
+   "end": "결과",
+   "ok": true,
+   "result_t": 207.604,
+   "next_t": 207.604,
+   "scene_corner": false,
+   "stand": [
+    207.604,
+    207.604
+   ],
+   "leave": [
+    207.604,
+    211.104
+   ],
+   "gap_stand": null,
+   "gap_stand_t": null,
+   "gap_leave": 0.03451723573793035,
+   "gap_leave_t": 208.296,
+   "gap_approach": 0.05662842366866647,
+   "gap_approach_t": 207.576,
+   "c1": true,
+   "window2": [
+    204.412,
+    271.10400000000004
+   ],
+   "carrier_came": true,
+   "carrier_closest_m": 0.3305,
+   "carrier_crossed_t": 226.152,
+   "carrier_site_gap": 0.020330470031731523,
+   "carrier_cleaner_gap": null,
+   "carrier_blocked_spans": [],
+   "carrier_blocked_longest_s": 0.0,
+   "carrier_state_samples": 334,
+   "carrier_unmatched": 0.0,
+   "c2": true,
+   "c2_why": ""
+  }
+ ],
+ "robot_unmatched": {
+  "pode1": 0.0,
+  "pode2": 0.0
+ },
+ "laps_end": [
+  [
+   482.708,
+   "1 laps done, stays at P-1"
+  ]
+ ],
+ "cleaner_shelf_min": [
+  0.03451723573793035,
+  208.296
+ ],
+ "cleaner_wall_min": [
+  0.023999999999999917,
+  1.7280000000000002
+ ],
+ "cleaner_robot_min": [
+  0.07800848234333306,
+  "pode1",
+  120.42
+ ],
+ "c3": true,
+ "c3_why": "",
+ "valid": true,
+ "verdict": "합격"
+}

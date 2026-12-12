@@ -1,0 +1,24 @@
+== tuck1212/1_tuck: CLEAN_HOME 0, tucks 1, CLEAN_LAPS_END 1, last t 310.5
+== tuck1212/2_tuck: CLEAN_HOME 2, tucks 1, CLEAN_LAPS_END 1, last t 483.7
+     222.0 goes home to P-1: cannot yield to pode1: no place out of its way | pode3 (1.253, 0.148, yaw -1.16) IDLE
+     266.1 goes home to P-1: cannot yield to pode1: no place out of its way | pode3 (0.129, 0.234, yaw 1.29) IDLE
+== tuck1212/3_tuck: CLEAN_HOME 0, tucks 1, CLEAN_LAPS_END 1, last t 307.004
+== tuck1212/4_tuck: CLEAN_HOME 0, tucks 0, CLEAN_LAPS_END 1, last t 316.004
+== tuck1212/5_tuck: CLEAN_HOME 3, tucks 1, CLEAN_LAPS_END 0, last t 308.8
+     226.2 goes home to P-1: cannot yield to pode2: no place out of its way | pode3 (1.242, 0.159, yaw -0.89) IDLE
+     269.2 goes home to P-1: cannot yield to pode2: no place out of its way | pode3 (0.124, 0.223, yaw 1.21) IDLE
+     290.8 goes home to P-1: cannot yield to pode1: no place out of its way | pode3 (0.237, 0.356, yaw 0.46) MOVING
+== ngc1211_tuck/1_tuck: CLEAN_HOME 0, tucks 1, CLEAN_LAPS_END 0, last t 310.7
+== ngc1211_tuck/2_tuck: CLEAN_HOME 2, tucks 2, CLEAN_LAPS_END 0, last t 320.604
+      89.0 goes home to P-1: cannot yield to pode2: no place out of its way | pode3 (0.301, 0.484, yaw -0.62) MOVING
+     302.8 goes home to P-1: cannot yield to pode2: no place out of its way | pode3 (0.375, 0.405, yaw -1.90) MOVING
+== ngc1211_tuck/4_tuck: CLEAN_HOME 0, tucks 0, CLEAN_LAPS_END 0, last t 304.604
+== s1212h4/1_on: CLEAN_HOME 3, tucks 0, CLEAN_LAPS_END 0, last t 385.9
+      70.1 goes home to P-1: cannot yield to pode1: no place out of its way | pode3 (0.186, 0.410, yaw -3.10) IDLE
+     144.6 goes home to P-1: cannot yield to pode1: no place out of its way | pode3 (0.208, 0.353, yaw 1.67) MOVING
+     167.7 goes home to P-1: cannot yield to pode2: no place out of its way | pode3 (0.200, 0.320, yaw 0.71) MOVING
+== s1212h4/2_on: CLEAN_HOME 1, tucks 2, CLEAN_LAPS_END 0, last t 373.3
+      75.5 goes home to P-1: cannot yield to pode2: no place out of its way | pode3 (0.139, 0.385, yaw -1.59) MOVING
+== s1212h4/3_on: CLEAN_HOME 2, tucks 0, CLEAN_LAPS_END 0, last t 552.7
+     148.0 goes home to P-1: cannot yield to pode1: no place out of its way | pode3 (0.389, 0.428, yaw 2.57) MOVING
+     174.5 goes home to P-1: cannot yield to pode2: no place out of its way | pode3 (0.164, 0.336, yaw 1.60) MOVING
