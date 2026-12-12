@@ -238,7 +238,9 @@ def test_the_lane_values_match_the_node_that_marks_it():
     assert (tuck.BODY_FRONT_M, tuck.BODY_REAR_M) == (0.040, -0.076)
 
 
-def test_the_turn_gap_sees_a_thin_bar_crossing_the_body():
-    """막대가 몸 가운데를 가로질러 어느 꼭짓점도 상대 안에 들지 않아도 겹침(0)이다."""
+def test_the_turn_gap_sees_a_thin_bar_crossing_the_body(monkeypatch):
+    """막대가 몸 가운데를 가로질러 어느 꼭짓점도 상대 안에 들지 않아도 겹침(0)이다.
+    0도 하나만 본다: 한 바퀴를 다 돌면 다른 각도에서 꼭짓점이 막대 안에 들어 변 교차 판정 없이도 0이 된다."""
+    monkeypatch.setattr(tuck, "TURN_STEP_DEG", 360)
     bar = (0.90, 0.495, 1.10, 0.505)  # 폭 1 cm, 몸(0.116 x 0.112)을 양쪽 밖까지 가로지름
     assert tuck.turn_gap((bar,), (0.0, 0.0, 2.0, 1.0), (1.0, 0.5)) == 0.0
