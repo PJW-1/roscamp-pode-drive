@@ -45,8 +45,9 @@ run_one() {  # $1 변형 $2 번호. 0 판정함, 1 돌 수 없음, 3 판정 도�
     r5df0|r5def)
       s=g4; dom=86; dir=$R/g4/run$i
       if [ "$v" = r5df0 ]; then R=$R G4_DOCK_FRONT=false bash "$NGC/g4/run_g4.sh" 1 "$i"; rc=$?
-      else R=$R bash "$NGC/g4/run_g4.sh" 1 "$i"; rc=$?; fi
-      case $rc in 0|1|3|4) ;; *) say "$v run $i could not run (rc=$rc)"; return 1 ;; esac ;;
+      else R=$R G4_DOCK_FRONT= bash "$NGC/g4/run_g4.sh" 1 "$i"; rc=$?; fi
+      # run_g4.sh: 0 판정함, 3 무효 세 번, 4 두 판 불합격. 1은 설정 · precheck · 가드 · 판정 도구 멈춤이라 돌 수 없음
+      case $rc in 0|3|4) ;; *) say "$v run $i could not run (rc=$rc)"; return 1 ;; esac ;;
     r6pk0)
       s=h4; dom=87; dir=$R/h4/${i}_on
       R=$R bash "$NGC/h4/run_h4.sh" 1 "$i"; rc=$?

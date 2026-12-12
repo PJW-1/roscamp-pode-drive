@@ -7,16 +7,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import b_judge as bj  # noqa: E402
 
 
-def raw(reasons=(), und=None, fronts=None):
-    rec = {"dock": {"docked": {"WORK": 8, "OUTBOUND": 8}, "dock_front": {} if fronts is None else fronts}}
+def raw(reasons=(), und=None, no_source=0):
+    rec = {"dock": {"docked": {"WORK": 8, "OUTBOUND": 8}, "dock_front": {}, "no_source": no_source}}
     return {"reasons": list(reasons), "undetermined": und, "record": rec}
 
 
-def run_dir(tmp_path, diff_line=bj.DF0_DIFF_LINE):
+EVENTS_HEAD = "time_s,level,source,code,detail\n"
+DOCKED_ROW = "10.0,INFO,pode1,DOCKED,at WORK: x -1.0 cm\n"
+
+
+def run_dir(tmp_path, diff_line=bj.DF0_DIFF_LINE, events=EVENTS_HEAD + DOCKED_ROW):
     d = tmp_path / "run1"
     d.mkdir()
     if diff_line is not None:
         (d / "params_check.txt").write_text(diff_line + "\n", encoding="utf-8")
+    if events is not None:
+        (d / "events.csv").write_text(events, encoding="utf-8")
     return d
 
 
@@ -31,8 +37,26 @@ def test_df0_keeps_other_failures(tmp_path):
 
 
 def test_df0_fails_when_a_front_spot_was_used(tmp_path):
-    out = bj.judge_run("r5df0", raw(["dock:D1"], fronts={"W_F": 1}), run_dir(tmp_path))
+    ev = EVENTS_HEAD + "9.0,INFO,pode1,DOCK_FRONT,at W_F: dock W\n" + DOCKED_ROW
+    out = bj.judge_run("r5df0", raw(["dock:D1"]), run_dir(tmp_path, events=ev))
     assert out["verdict"] == "FAIL" and out["reasons"] == ["df0:dock_front_event_seen"]
+
+
+def test_df0_counts_a_front_event_without_a_source(tmp_path):
+    ev = EVENTS_HEAD + "9.0,INFO,,DOCK_FRONT,at W_F: dock W\n" + DOCKED_ROW
+    out = bj.judge_run("r5df0", raw(["dock:D1"], no_source=1), run_dir(tmp_path, events=ev))
+    assert out["verdict"] == "FAIL"
+    assert out["reasons"] == ["df0:dock_event_without_source", "df0:dock_front_event_seen"]
+
+
+def test_df0_keeps_the_source_part_of_d1(tmp_path):
+    out = bj.judge_run("r5df0", raw(["dock:D1"], no_source=2), run_dir(tmp_path))
+    assert out["verdict"] == "FAIL" and out["reasons"] == ["df0:dock_event_without_source"]
+
+
+def test_df0_undetermined_without_events(tmp_path):
+    out = bj.judge_run("r5df0", raw(["dock:D1"]), run_dir(tmp_path, events=None))
+    assert out["verdict"] == "UNDETERMINED"
 
 
 def test_df0_undetermined_without_the_params_check(tmp_path):
@@ -46,9 +70,9 @@ def test_df0_undetermined_when_the_copy_changed_more(tmp_path):
     assert out["verdict"] == "UNDETERMINED"
 
 
-def test_df0_undetermined_without_front_counts(tmp_path):
+def test_df0_undetermined_without_the_source_count(tmp_path):
     r = raw()
-    del r["record"]["dock"]["dock_front"]
+    del r["record"]["dock"]["no_source"]
     assert bj.judge_run("r5df0", r, run_dir(tmp_path))["verdict"] == "UNDETERMINED"
 
 

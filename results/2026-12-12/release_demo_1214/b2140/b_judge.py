@@ -8,8 +8,9 @@ Variants (README 0.12):
   r5def  R5 as in 0.9 (sim default dock_front true): judge_gz six items + dock D1-D3, unchanged.
   r5df0  R5 with dock_front false (Monday real setting): 0.9 items, except D1 (every WORK/OUTBOUND DOCKED comes
          from its front spot) cannot hold when the front spot is switched off. D1 is replaced by its check of the
-         setting: no DOCK_FRONT event at all, and the run folder shows the params copy differs only in
-         dock_front true->false. D2, D3 and the six judge_gz items stay.
+         setting: no DOCK_FRONT row at all in events.csv (with or without a source), and the run folder shows
+         the params copy differs only in dock_front true->false. D1's other part (every dock event has a
+         source, dock_check no_source == 0) stays. D2, D3 and the six judge_gz items stay.
   r6pk0  R6 with cleaner_plan_keep:=false (Monday real setting): h4_judge eight functional items + D1-D3, unchanged.
 
 A run is UNDETERMINED if the raw verdict is undetermined, FAIL if it has a reason, otherwise PASS.
@@ -18,6 +19,7 @@ Exit codes: run 0 written; final 0 all three scenes PASS, 4 a scene FAILs, 3 oth
 """
 from __future__ import annotations
 
+import csv
 import json
 import sys
 from pathlib import Path
@@ -26,6 +28,15 @@ VARIANTS = ("r5df0", "r6pk0", "r5def")   # run order (README 0.12): the two E ru
 E_VARIANTS = ("r5df0", "r6pk0")          # 21:40 E: "② 써도 됨" needs these two scenes PASS (and A)
 RUNS = (1, 2)
 DF0_DIFF_LINE = "params diff {'dock_front': (True, False)}"
+
+
+def count_dock_front(events: Path):
+    """DOCK_FRONT rows in events.csv, with or without a source; None if the file cannot be read."""
+    try:
+        with events.open(encoding="utf-8", newline="") as f:
+            return sum(1 for r in csv.DictReader(f) if (r.get("code") or "") == "DOCK_FRONT")
+    except (OSError, csv.Error):
+        return None
 
 
 def verdict_of(out: dict) -> str:
@@ -42,10 +53,18 @@ def judge_run(variant: str, raw: dict, run_dir: Path) -> dict:
     if variant == "r5df0":
         out["record"]["d1_raw"] = "dock:D1" not in out["reasons"]
         out["reasons"] = [r for r in out["reasons"] if r != "dock:D1"]
-        fronts = ((out["record"].get("dock") or {}).get("dock_front"))
-        if not isinstance(fronts, dict):
-            out["undetermined"] = out["undetermined"] or "dock record has no dock_front counts"
-        elif sum(int(v) for v in fronts.values()) > 0:
+        # D1 also asked that every dock event has a source (dock_check no_source == 0): keep that part.
+        no_source = (out["record"].get("dock") or {}).get("no_source")
+        if not isinstance(no_source, int):
+            out["undetermined"] = out["undetermined"] or "dock record has no no_source count"
+        elif no_source > 0:
+            out["reasons"].append("df0:dock_event_without_source")
+        # Count DOCK_FRONT in events.csv itself: dock_check skips events without a source before counting fronts.
+        fronts = count_dock_front(run_dir / "events.csv")
+        out["record"]["dock_front_events"] = fronts
+        if fronts is None:
+            out["undetermined"] = out["undetermined"] or "no readable events.csv to count DOCK_FRONT"
+        elif fronts > 0:
             out["reasons"].append("df0:dock_front_event_seen")
         check = run_dir / "params_check.txt"
         text = check.read_text(encoding="utf-8", errors="replace") if check.is_file() else ""
