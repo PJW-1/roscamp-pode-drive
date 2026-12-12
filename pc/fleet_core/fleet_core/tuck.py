@@ -113,6 +113,16 @@ def _seg_gap(q: Point, a: Point, b: Point) -> float:
     return math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy)
 
 
+def _crosses(a: Point, b: Point, c: Point, d: Point) -> bool:
+    """선분 ab와 cd가 만나는가(끝점이 닿는 것 포함)."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    d1, d2, d3, d4 = side(c, d, a), side(c, d, b), side(a, b, c), side(a, b, d)
+    if ((d1 > 0) != (d2 > 0) and d1 * d2 != 0) and ((d3 > 0) != (d4 > 0) and d3 * d4 != 0):
+        return True
+    return min(_seg_gap(a, c, d), _seg_gap(b, c, d), _seg_gap(c, a, b), _seg_gap(d, a, b)) <= _EPS
+
+
 def turn_gap(solids, box, spot: Point, enough: float = TURN_CLEAR_M) -> float:
     """spot에서 0 ~ 359도(TURN_STEP_DEG 간격)로 돌 때 몸(FOOTPRINT)과 바깥 벽(box 네 변) · 막힌 사각형 사이 가장 작은 거리.
 
@@ -135,12 +145,14 @@ def turn_gap(solids, box, spot: Point, enough: float = TURN_CLEAR_M) -> float:
         for rect in near:
             x0, y0, x1, y1 = rect
             corners = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+            edges = tuple(zip(poly, poly[1:] + poly[:1], strict=True))
+            sides = tuple(zip(corners, corners[1:] + corners[:1], strict=True))
             if (any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in poly)
-                    or any(_inside(q, poly) for q in corners)):
-                return min(worst, 0.0)
+                    or any(_inside(q, poly) for q in corners)
+                    or any(_crosses(a, b, c, d) for a, b in edges for c, d in sides)):
+                return min(worst, 0.0)  # 겹친다(꼭짓점이 안에 들거나 변끼리 만남)
             worst = min(worst, min(_gap(v, rect) for v in poly),
-                        min(_seg_gap(q, a, b) for a, b in zip(poly, poly[1:] + poly[:1], strict=True)
-                            for q in corners))
+                        min(_seg_gap(q, a, b) for a, b in edges for q in corners))
     return worst
 
 

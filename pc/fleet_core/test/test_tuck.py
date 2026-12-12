@@ -98,6 +98,7 @@ def test_a_cleaner_heading_west_tucks_westward():
 def test_the_middle_aisle_has_no_tuck_unless_one_row_is_enough():
     assert _plan((1.27, 0.5375), 0.0) is None
     assert _plan((1.27, 0.5375), 0.0, rows=2) is None
+    assert _plan((1.27, 0.6375), 0.0, rows=2) is None
     assert _plan((1.27, 0.5375), 0.0, rows=1).spot[1] == pytest.approx(MID_TUCK_Y)
     assert _plan((1.27, 0.6375), 0.0, rows=1).spot[1] == pytest.approx(MID_TUCK_Y)
 
@@ -136,7 +137,7 @@ def test_a_gap_of_three_centimetres_leaves_no_room_to_turn():
 
 
 def test_no_tuck_when_too_few_rows_are_left():
-    assert _plan((1.30, LINE_Y), 0.0, rows=5) is None
+    assert _plan((1.30, LINE_Y), 0.0, rows=4) is None  # 남는 칸 3의 바로 위
 
 
 def test_a_spot_already_on_the_tuck_line_only_goes_straight_on():
@@ -235,3 +236,9 @@ def test_the_lane_values_match_the_node_that_marks_it():
     assert f"LANE_SIDE_M = {tuck.LANE_SIDE_M:.2f}" in body
     assert "FOOTPRINT = ((0.040, 0.021)" in body and "(-0.076, 0.037)" in body
     assert (tuck.BODY_FRONT_M, tuck.BODY_REAR_M) == (0.040, -0.076)
+
+
+def test_the_turn_gap_sees_a_thin_bar_crossing_the_body():
+    """막대가 몸 가운데를 가로질러 어느 꼭짓점도 상대 안에 들지 않아도 겹침(0)이다."""
+    bar = (0.90, 0.495, 1.10, 0.505)  # 폭 1 cm, 몸(0.116 x 0.112)을 양쪽 밖까지 가로지름
+    assert tuck.turn_gap((bar,), (0.0, 0.0, 2.0, 1.0), (1.0, 0.5)) == 0.0

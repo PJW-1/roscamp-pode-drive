@@ -82,11 +82,22 @@ def _seg_gap(q, a, b) -> float:
     return math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy)
 
 
+def _meet(a, b, c, d) -> bool:
+    """선분 ab와 cd가 만나는가: 두 선분 사이 거리가 0인가(끝점이 닿는 것 포함)."""
+    def cross(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    if cross(c, d, a) * cross(c, d, b) < 0 and cross(a, b, c) * cross(a, b, d) < 0:
+        return True
+    return min(_seg_gap(a, c, d), _seg_gap(b, c, d), _seg_gap(c, a, b), _seg_gap(d, a, b)) <= 1e-12
+
+
 def _rect_gap(poly, rect) -> float:
     """다각형과 축 나란한 사각형 사이 거리. 겹치면 0."""
     x0, y0, x1, y1 = rect
     corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    if any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in poly) or any(_inside(c, poly) for c in corners):
+    sides = list(zip(corners, corners[1:] + corners[:1], strict=True))
+    if (any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in poly) or any(_inside(c, poly) for c in corners)
+            or any(_meet(a, b, c, d) for a, b in zip(poly, poly[1:] + poly[:1], strict=True) for c, d in sides)):
         return 0.0
     near = min(math.hypot(max(x0 - x, 0.0, x - x1), max(y0 - y, 0.0, y - y1)) for x, y in poly)
     edges = zip(poly, poly[1:] + poly[:1], strict=True)
