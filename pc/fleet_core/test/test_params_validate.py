@@ -44,7 +44,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
-                                  "clean_edge_corner_radius_m"})
+                                  "clean_edge_corner_radius_m", "clean_share",
+                                  "clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
