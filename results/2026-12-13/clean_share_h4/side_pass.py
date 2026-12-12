@@ -104,7 +104,8 @@ def detect(truth: dict, rec: list, cleaner: str = CLEANER, carriers=CARRIERS) ->
     """참 자세(로봇 -> [(t, x, y, yaw)])와 fleet_record 줄 -> {"events": [...], "candidates": [...]}.
 
     candidates는 거리 극소 <= NEAR_M인 모든 순간(조건마다 참 · 거짓), events는 그 가운데 모든 조건을 채운 것.
-    unseen_s: 청소 로봇이 넓은 곳 상자 안 청소 줄 위에 있는데 운반 로봇 참 자세를 끼울 수 없던 시간(초, 운반 로봇별 합).
+    unseen_s: 청소 로봇이 넓은 곳 상자 안 청소 줄 위에서 움직이는데(속도를 모르면 움직인다고 본다) 운반 로봇 참 자세를
+    끼울 수 없던 시간(초, 운반 로봇별 합).
     0보다 크면 그 사이의 옆 지나감을 볼 수 없었다(사건 0이면 판정 못 함, cs_judge)."""
     cseq = sorted(truth.get(cleaner) or [])
     ctimes = [p[0] for p in cseq]
@@ -119,7 +120,9 @@ def detect(truth: dict, rec: list, cleaner: str = CLEANER, carriers=CARRIERS) ->
             p = at(kseq, ktimes, t)
             ds.append(None if p is None else math.dist(p, (x, y)))
             if p is None and j + 1 < len(cseq) and inside(x, y) and on_line(x, y):
-                blind += min(cseq[j + 1][0] - t, MAX_GAP_S)
+                vc = speed(cseq, ctimes, t)
+                if vc is None or vc >= CLEANER_MIN_MPS:  # 서 있는 청소 로봇 옆으로는 옆 지나감이 없다
+                    blind += min(cseq[j + 1][0] - t, MAX_GAP_S)
         unseen[k] = round(blind, 2)
         ys = yield_times(rec, k)
         for i in local_minima(ctimes, ds):

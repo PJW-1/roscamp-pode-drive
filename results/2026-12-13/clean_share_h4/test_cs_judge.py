@@ -76,7 +76,9 @@ def test_dock_false_fails_and_dock_unknown_is_undecidable():
 
 
 def test_unknown_side_pass_or_item_is_undecidable():
-    assert cj.verdict([run("run1", feature=None), run("run2"), run("run3")], three())["verdict"] == "undecidable"
+    # 기능을 본 판이 하나뿐이고 하나를 모르면 판정 못 함(둘을 이미 봤으면 합격, 다른 시험)
+    assert cj.verdict([run("run1", feature=None), run("run2", feature=False), run("run3")],
+                      three())["verdict"] == "undecidable"
     assert cj.verdict([run("run1", items={**GOOD, "whole_run_touch_0": None}), run("run2"), run("run3")],
                       three())["verdict"] == "undecidable"
 
@@ -216,7 +218,17 @@ def test_fixture_run_with_a_truth_gap_and_no_event_is_undecidable_not_without_fe
         make_run(tmp_path / f"run{i}")
     gap = scene()
     gap["pode1"] = [p for p in gap["pode1"] if not (10.0 < p[0] < 11.0)]
-    res, runs, _ = cj.judge(tmp_path, FakeAnalysis({"run1": scene(), "run2": gap, "run3": scene()}))
+    res, runs, _ = cj.judge(tmp_path, FakeAnalysis({"run1": scene(), "run2": gap, "run3": scene(cleaner_v=0.0)}))
     assert runs[1]["feature"] is None and runs[1]["side_pass_n"] == 0
-    assert res["verdict"] == "undecidable" and res["no_feature"] == []
+    assert res["verdict"] == "undecidable" and res["no_feature"] == ["run3"]
 
+
+def test_an_unknown_third_run_does_not_hold_back_a_pass_seen_in_two_runs():
+    v = cj.verdict([run("run1"), run("run2"),
+                    run("run3", feature=None, side_pass_n=0,
+                        undetermined=["side pass: none seen but carrier truth missing 0.80 s while the cleaner "
+                                      "was on a wide line"])], three())
+    assert v["verdict"] == "pass" and v["feature_runs"] == 2
+    # 기능 말고 다른 것을 모르면 여전히 판정 못 함이다
+    v = cj.verdict([run("run1"), run("run2"), run("run3", dock={**DOCK, "D2": None})], three())
+    assert v["verdict"] == "undecidable"

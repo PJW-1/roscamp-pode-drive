@@ -152,6 +152,8 @@ def verdict(runs: list[dict], three: dict | None) -> dict:
     """판 결과 셋과 세 판 합 overall() -> {"verdict", "fail", "undecidable", "rerun", "no_feature"}."""
     fail, und = [], []
     valid = [r for r in runs if r["status"] == "valid"]
+    seen = sum(r["feature"] is True for r in valid)
+    enough = seen >= FEATURE_MIN_RUNS  # 기능은 이미 2판에서 보였다: 나머지 판의 기능 여부는 합격에 쓰지 않는다
     rerun = [r["run"] for r in runs if r["status"] != "valid"]
     for r in valid:
         fail += [f"{r['run']}: {k}" for k in EIGHT if r["items"].get(k) is False]
@@ -162,10 +164,11 @@ def verdict(runs: list[dict], three: dict | None) -> dict:
         unknown += [f"dock {k}" for k in ("D1", "D2", "D3") if r["dock"].get(k) not in (True, False)]
         if r["blocked"] is None:
             unknown.append("O_IN blocked")
-        if r["feature"] is None:
+        if r["feature"] is None and not enough:
             unknown.append("side pass")
         und += [f"{r['run']}: not judged: {', '.join(unknown)}"] if unknown else []
-        und += [f"{r['run']}: {u}" for u in r["undetermined"]]
+        und += [f"{r['run']}: {u}" for u in r["undetermined"]
+                if not (enough and u.startswith("side pass:"))]
     if rerun:
         und.append("invalid or missing runs (rerun with the same number): " + ", ".join(rerun))
     if valid:
@@ -176,7 +179,6 @@ def verdict(runs: list[dict], three: dict | None) -> dict:
             fail += [f"all runs: {k}" for k in EIGHT if items.get(k) is False]
             und += [f"all runs: {k} not judged" for k in EIGHT if items.get(k) not in (True, False)]
     no_feature = [r["run"] for r in valid if r["feature"] is False]
-    seen = sum(r["feature"] is True for r in valid)
     # 아직 모르는 판(유효 판의 판정 못 함 · 다시 돌릴 판 · 없는 판)이 모두 기능을 보여도 모자라면 이미 불합격이다
     could = seen + sum(r["feature"] is None for r in valid) + (len(RUNS) - len(valid))
     if could < FEATURE_MIN_RUNS:

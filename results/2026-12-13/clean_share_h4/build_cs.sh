@@ -16,6 +16,7 @@ set +u
 source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh >/dev/null 2>&1
 cd "$B"
 rc=0
+rm -f "$B/install/.built_head"  # 빌드가 끝나 성공할 때까지 이 설치본은 어느 커밋도 아니다
 nice -n 15 colcon build --base-paths "$B/src" --build-base "$B/build" --install-base "$B/install" \
   --packages-up-to fleet_gz_sim pode_follow_wall iponic_bringup --packages-skip-regex 'learning.*' --parallel-workers 2 > "$B/build.log" 2>&1 || rc=$?
 tail -3 "$B/build.log"

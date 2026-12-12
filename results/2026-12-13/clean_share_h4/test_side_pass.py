@@ -122,3 +122,8 @@ def test_truth_missing_while_the_cleaner_is_on_a_wide_line_is_reported_as_unseen
     r = sp.detect(sc, [])
     assert r["events"] == [] and 0.9 < r["unseen_s"]["pode1"] <= 1.0
 
+
+def test_truth_missing_while_the_cleaner_stands_on_a_line_is_not_unseen():
+    sc = scene(cleaner_v=0.0)
+    sc["pode1"] = [p for p in sc["pode1"] if not (10.0 < p[0] < 11.0)]
+    assert sp.detect(sc, [])["unseen_s"]["pode1"] == 0.0
