@@ -90,6 +90,9 @@ ARGS = {
     "plan_keep": ("true", "true(기본)면 Nav2 goal을 다시 계획할 때 길이가 비슷한 다른 길로"
                            " 바꾸지 않고 지금 길을 지킨다(pode_plan_keep). 노드는 sim_stand_in"
                            " 프로세스 안에서 돈다. false면 main과 같다"),
+    "cleaner_plan_keep": ("true", "false면 청소 로봇(cleaners)만 길 유지를 끈다(Nav2 기본 트리, pode_fsm은"
+                                   " plan, 길 유지 노드 없음). 운반 로봇은 plan_keep을 따른다."
+                                   " 기본 true: plan_keep 그대로(12-12 cartq: 다시 보낸 goal에 56 s 전 길)"),
     "nav_rl": ("", "로봇마다 RL controller 둘을 더한다(비교용): FollowPathRL은 RotationShim으로"
                    " 감싼 정책, FollowPathRLAlone은 감싸지 않은 정책. rl과 rl_shim은 같은 설정"
                    " nav_overrides/follow_path_rl.yaml(정책 store_arena_4b), rl_acd3은 정책만"
@@ -412,6 +415,9 @@ def _start(context):
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
     keep = flag(value("plan_keep"), "plan_keep")
+    # 길 유지를 끄는 로봇: cleaner_plan_keep:=false면 청소 로봇
+    unkept = (set() if flag(value("cleaner_plan_keep"), "cleaner_plan_keep")
+              else set(value("cleaners").split()))
     bt_xml = bt_xml_of(value("nav_bt_xml"))
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
                              value("battery_low_pct"))
@@ -452,7 +458,8 @@ def _start(context):
                                       peer_layer=peers, nav_overrides=nav_overrides,
                                       avoidance_package=value("avoidance_package"),
                                       vision_stand_in=stand_in,
-                                      plan_keep=keep, plan_keep_node=False, bt_xml=bt_xml,
+                                      plan_keep=keep and robot not in unkept, plan_keep_node=False,
+                                      bt_xml=bt_xml,
                                       navigation_delay_s=late.get(robot, 0.0),
                                       wheel_shape=passing("wheel_shape"),
                                       lidar_noise=float(passing("lidar_noise")),
@@ -471,6 +478,7 @@ def _start(context):
                                      "peer_lane_robots": ",".join(value("cleaners").split()),
                                      "peer_lane_m": float(passing("peer_lane_m")),
                                      "plan_keep_nodes": keep,
+                                     "plan_keep_skip": ",".join(r for r in robots if r in unkept),
                                      "map_file": layout,
                                      **({} if scenario_seed is None
                                         else {"scenario_seed": scenario_seed})}]))

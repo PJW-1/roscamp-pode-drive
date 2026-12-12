@@ -752,6 +752,49 @@ def test_a_misspelt_follow_wall_switch_stops_the_launch(made):
         run(made, cleaners="pode3", cleaner_follow_wall="ture")
 
 
+# ---- 청소 로봇의 길 유지(cleaner_plan_keep): 12-12 cartq, 오래된 지킨 길로 진열대 모서리 ----
+def _keeping(actions):
+    """로봇마다 (nav2 plan_keep, nav2 bt_xml, pode_fsm move_plan_source_topic), sim_stand_in 파라미터."""
+    navs = {launch_args(i)["namespace"]: launch_args(i) for i in includes(actions, "nav2.launch.py")}
+    fsm = _fsm_scope(actions)
+    [stand_in] = nodes(actions, "sim_stand_in")
+    return ({ns: (args["plan_keep"], args["bt_xml"], fsm[ns][0]["move_plan_source_topic"])
+             for ns, args in navs.items()}, params(stand_in))
+
+
+def test_cleaner_plan_keep_false_turns_the_keeper_off_for_the_cleaner_only(made):
+    assert made.ARGS["cleaner_plan_keep"][0] == "true"
+    robots, stand_in = _keeping(run(made, layout="d2", cleaners="pode3",
+                                    cleaner_plan_keep="false"))
+    assert robots == {"pode1": ("true", "", "plan_kept"), "pode2": ("true", "", "plan_kept"),
+                      "pode3": ("false", "", "plan")}
+    # 운반 로봇의 길 유지 노드는 sim_stand_in 안에 그대로, 청소 로봇 것만 뺀다
+    assert stand_in["plan_keep_nodes"] is True
+    assert stand_in["plan_keep_skip"] == "pode3"
+
+
+@pytest.mark.parametrize("over", [{}, {"cleaners": "pode3"},
+                                  {"cleaners": "pode3", "cleaner_plan_keep": "true"},
+                                  {"cleaner_plan_keep": "false"}],
+                         ids=["no_cleaner", "cleaner_default", "cleaner_on", "no_cleaner_off"])
+def test_without_a_cleaner_or_by_default_every_robot_keeps_its_route(made, over):
+    robots, stand_in = _keeping(run(made, layout="d2", **over))
+    assert set(robots.values()) == {("true", "", "plan_kept")} and len(robots) == 3
+    assert stand_in["plan_keep_nodes"] is True and stand_in["plan_keep_skip"] == ""
+
+
+def test_plan_keep_false_still_turns_every_keeper_off_with_a_cleaner(made):
+    robots, stand_in = _keeping(run(made, layout="d2", cleaners="pode3", plan_keep="false",
+                                    cleaner_plan_keep="false"))
+    assert set(robots.values()) == {("false", "", "plan")}
+    assert stand_in["plan_keep_nodes"] is False
+
+
+def test_a_misspelt_cleaner_plan_keep_stops_the_launch(made):
+    with pytest.raises(ValueError, match="cleaner_plan_keep"):
+        run(made, cleaners="pode3", cleaner_plan_keep="off")
+
+
 # ---- 명령 유실 시험용: 관제 없이 띄우기와 pode_fsm (가) 다시 보내기 인자 ----
 def test_the_fleet_starts_by_default_and_can_be_left_off(made):
     assert made.ARGS["fleet"][0] == "true"
