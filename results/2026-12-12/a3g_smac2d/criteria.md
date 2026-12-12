@@ -14,6 +14,7 @@
 ## 2. 트리와 실행 틀
 
 - 시험하는 코드: `release/demo-1214b`의 코드 커밋 **823741704**(README 맨 위: 7a7a03f93은 그 위에 README만 고침). 이 브랜치 `exp/a3g-smac2d-gz-2026-12-12`는 823741704에서 갈라졌고, `pode/` · `tools/real_pode/` · 지도는 손대지 않는다.
+  - 12-12 21시대 `release/demo-1214b`의 끝이 0cb3a0378로 바뀌었다(창 1의 959a88d48 · e21041ecb를 더함). 823741704와의 코드 차이는 `tools/real_pode/real_pode.launch.py` 6줄(실물 launch, 시뮬은 쓰지 않음)과 `pc/fleet_core` 시험 자료 · 시험 파일뿐이다(`git diff --stat 823741704 0cb3a0378 -- . ':(exclude)*.md'`). 그래서 이 판은 823741704 그대로 돌고, 결과는 0cb3a0378에도 쓴다.
 - controller는 A3g(`FollowPathMPPI_G_settle_A3_e_f_g`) 하나로 고정한다. 계획기만 NavFn / Smac 2D로 바꾼다. 두 설정의 값은 1214b 실물 스위치에서 그대로 뽑는다:
   - `scripts/make_overrides.py`가 `tools/real_pode/make_params.py`의 `write_params(speed 0.12, nav_ctl a3g, planner navfn|smac2d)`(= `start.sh`의 `NAV_CTL=a3g NAV_PLANNER=...`)로 실물 사본을 만들고, 그 사본의 controller 목록 · A3g 블록 · 전역 계획기 `GridBased` 블록만 `overrides/a3g_navfn.yaml` · `a3g_smac2d.yaml`로 옮긴다. 나머지 Nav2 값은 시뮬 설정(`sim_nav_params`) 그대로다.
   - A3g 블록은 감속 회전 구간 판의 시뮬 A3g(`mppi_a3h.yaml`)와 같은 값이다(사슬 RotationShim → TimingShim → DelayCompShim → MPPI).
