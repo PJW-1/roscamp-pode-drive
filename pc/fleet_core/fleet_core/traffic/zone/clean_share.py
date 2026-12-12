@@ -1,20 +1,24 @@
 # ---- 청소 로봇 앞 띠 나눠 쓰기(clean_share): 넓은 곳 판정과 앞 띠 기하 ----
 """넓은 곳에서는 청소 로봇이 줄 위 바로 앞 띠만 쥐고, 운반 로봇은 그 옆으로 지나간다.
 
-넓은 곳 판정은 지도 기하로만 한다: 다리의 모든 점에서 그 구간에 수직으로 잰 빈 폭(벽, 진열대,
-keepout, 공유가 아닌 구역 사각형까지)이 clean_share_width_m 이상이어야 한다. 장애물(로봇, 카트)은
-넣지 않는다. 설계 메모는 docs/clean_share_design_2026-12-13.md.
+넓은 곳 판정은 지도 기하로만 한다: 다리의 모든 점에서 그 구간에 수직으로 양쪽 빈 거리(벽, 진열대,
+keepout, 공유가 아닌 구역 사각형까지)를 재고, 넓은 쪽 빈 거리 + 띠 반폭이 clean_share_width_m 이상이어야
+한다(앞 띠와 운반 로봇 한 대가 한쪽에 나란히 든다). 장애물(로봇, 카트)은 넣지 않는다.
+설계 메모는 docs/clean_share_design_2026-12-13.md.
 """
 from __future__ import annotations
 
 import math
 from itertools import pairwise
 
-from fleet_core.fleet_map import SHARED
+from fleet_core.fleet_map import FORK, SHARED
 from fleet_core.fleet_map.geometry import point_segment_distance
 
-SAMPLE_M = 0.02  # 다리 위 폭을 재는 간격
+SAMPLE_M = 0.02  # 다리 위 폭을 재는 간격(사각형 모서리를 내린 자리도 함께 잰다)
 FAR_M = 10.0  # 아무것도 안 맞을 때의 거리(경기장보다 길게)
+LOOK_S = 0.5  # 운반 로봇 자리를 이만큼 앞으로 내다본다(위치 보고 0.2 s · 취소 전달 지연 여유)
+BACK_SLACK_M = 0.02  # 앞 띠 진행 자리를 뒤로 이만큼까지만 물린다(위치 잡음)
+STEP_AHEAD_M = 0.6  # 한 번에 앞으로 옮길 수 있는 진행 자리 거리(되돌아가는 다리의 겹친 구간으로 건너뛰지 않게)
 
 
 def solid_rects(site) -> tuple:
@@ -57,29 +61,48 @@ def _ray(p, d, rects, bounds) -> float:
     return max(best, 0.0)
 
 
-def span_across(p, a, b, rects, bounds) -> float:
-    """구간 a→b에 수직인 방향으로 p의 양쪽 빈 거리 합."""
+def sides(p, a, b, rects, bounds) -> tuple:
+    """구간 a→b에 수직인 두 방향으로 p에서 잰 빈 거리(왼쪽, 오른쪽)."""
     dx, dy = b[0] - a[0], b[1] - a[1]
     length = math.hypot(dx, dy)
     if length <= 1e-9:
-        return FAR_M
+        return FAR_M, FAR_M
     nx, ny = -dy / length, dx / length
-    return _ray(p, (nx, ny), rects, bounds) + _ray(p, (-nx, -ny), rects, bounds)
+    return _ray(p, (nx, ny), rects, bounds), _ray(p, (-nx, -ny), rects, bounds)
 
 
-def narrowest(points, rects, bounds, step: float = SAMPLE_M) -> float:
-    """꺾은선 위 점들(SAMPLE_M 간격, 끝점 포함)에서 잰 빈 폭의 최솟값."""
+def _samples(a, b, rects, step: float) -> list:
+    """구간 위 잴 자리(0 ~ 1): step 간격과, 사각형 모서리를 구간 방향으로 내린 자리(그 앞뒤 조금)."""
+    length = math.dist(a, b)
+    n = max(1, math.ceil(length / step))
+    ts = {i / n for i in range(n + 1)}
+    ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    eps = 1e-6 / length
+    for x0, y0, x1, y1 in rects:
+        for cx, cy in ((x0, y0), (x0, y1), (x1, y0), (x1, y1)):
+            t = ((cx - a[0]) * ux + (cy - a[1]) * uy) / length
+            for u in (t - eps, t, t + eps):
+                if 0.0 <= u <= 1.0:
+                    ts.add(u)
+    return sorted(ts)
+
+
+def roomiest_side(points, rects, bounds, step: float = SAMPLE_M) -> float:
+    """꺾은선 위 잴 자리마다 넓은 쪽 빈 거리를 재어 그 가운데 가장 작은 값."""
     best = FAR_M
     for a, b in pairwise(points):
-        length = math.dist(a, b)
-        if length <= 1e-9:
+        if math.dist(a, b) <= 1e-9:
             continue
-        n = max(1, math.ceil(length / step))
-        for i in range(n + 1):
-            t = i / n
+        for t in _samples(a, b, rects, step):
             p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-            best = min(best, span_across(p, a, b, rects, bounds))
+            best = min(best, max(sides(p, a, b, rects, bounds)))
     return best
+
+
+def is_wide(points, rects, bounds, params) -> bool:
+    """넓은 곳: 모든 잴 자리에서 넓은 쪽 빈 거리 + 띠 반폭 >= clean_share_width_m."""
+    room = roomiest_side(points, rects, bounds)
+    return room + params.clean_share_band_m / 2 >= params.clean_share_width_m
 
 
 def cut(points, length: float) -> list:
@@ -146,8 +169,7 @@ class CleanShare:
             if len(memo) > 512:
                 memo.clear()
             site = self.site
-            memo[key] = (narrowest(key, solid_rects(site), site.bounds())
-                         >= self.params.clean_share_width_m)
+            memo[key] = is_wide(key, solid_rects(site), site.bounds(), self.params)
         return memo[key]
 
     def _share_leg(self, leg) -> bool:
@@ -166,17 +188,70 @@ class CleanShare:
         """달리는 청소 로봇의 앞 띠 중심선(지금 자리부터 남은 줄을 따라 clean_share_ahead_m). 아니면 None."""
         if job.goal_id is None or not self._share_leg(job.leg):
             return None
-        return cut(self._clean_rest(m, job), self.params.clean_share_ahead_m)
+        return cut(self._share_rest(m, job.leg.points), self.params.clean_share_ahead_m)
 
-    def _share_nodes(self, pts) -> tuple:
-        """앞 띠에서 clean_reach_m 안의 지도 지점(만든 도크 앞 자리는 뺀다, 다리 만들기와 같은 고르기)."""
+    def _share_rest(self, m, pts) -> list:
+        """다리에서 아직 가지 않은 꺾은선(지금 자리부터). 진행 자리(다리 길이 s)를 기억해 앞으로만 옮긴다:
+        되돌아가는 다리(겹친 구간)에서 가까운 구간만 고르면 지나온 쪽으로 띠가 그려지기 때문이다."""
+        memo = self.__dict__.setdefault("_share_s", {})
+        key = tuple(pts)
+        last = memo.get(m.name)
+        s_prev = last[1] if last is not None and last[0] == key else 0.0
+        here = (m.x, m.y)
+        lo, hi = s_prev - BACK_SLACK_M, s_prev + STEP_AHEAD_M
+        best = None  # (거리, s, 구간 번호, 점)
+        walked = 0.0
+        for i, (a, b) in enumerate(pairwise(pts)):
+            span = math.dist(a, b)
+            if span > 1e-12:
+                t_lo, t_hi = max(0.0, (lo - walked) / span), min(1.0, (hi - walked) / span)
+                if t_lo <= t_hi:
+                    t = ((here[0] - a[0]) * (b[0] - a[0]) + (here[1] - a[1]) * (b[1] - a[1])) / span ** 2
+                    t = min(max(t, t_lo), t_hi)
+                    q = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                    d = math.dist(here, q)
+                    if best is None or d < best[0] - 1e-9:
+                        best = (d, walked + span * t, i, q)
+            walked += span
+        if best is None:
+            return [here, *pts[1:]] if len(pts) >= 2 else [here]
+        _, s, i, q = best
+        memo[m.name] = (key, max(s, s_prev - BACK_SLACK_M))
+        return [here, q, *pts[i + 1:]] if math.dist(here, q) > 1e-9 else [here, *pts[i + 1:]]
+
+    def _share_route_meets(self, other, ahead) -> bool:
+        """다른 로봇이 받은 구간(꺾는 점까지 모두, 첫 구간은 지금 자리부터)이 앞 띠에 닿는가."""
+        from .cleaning import _ahead
+        route = other.route
+        if route is None or route.granted <= route.done:
+            return False
+        way = _ahead((other.x, other.y), list(route.edges[route.done:route.granted]), FAR_M)
+        return len(way) >= 2 and ways_gap(way, ahead) <= reach(self.params)
+
+    def _share_in_band(self, spot, before, dt, ahead) -> bool:
+        """다른 로봇의 지금 자리, 또는 지난 자리에서 잰 속도로 LOOK_S 뒤의 자리가 앞 띠에 드는가."""
+        r = reach(self.params)
+        if gap_to(spot, ahead) <= r:
+            return True
+        if before is None or dt is None or dt <= 1e-6:
+            return False
+        k = LOOK_S / dt
+        ahead_spot = (spot[0] + (spot[0] - before[0]) * k, spot[1] + (spot[1] - before[1]) * k)
+        return ways_gap([spot, ahead_spot], ahead) <= r
+
+    def _share_nodes(self, pts, leg=None) -> tuple:
+        """앞 띠에서 clean_reach_m 안의 지도 지점(만든 도크 앞 자리는 뺀다, 다리 만들기와 같은 고르기).
+        leg를 주면 그 다리가 쥐던 갈림길(kind fork)도 넣는다: 갈림길은 넓은 줄에서도 다리 내내 쥔다."""
         made = getattr(self.site, "front_only", frozenset())
         r = self.params.clean_reach_m
+        forks = {n for n in (leg.nodes if leg is not None else ()) if self.site.nodes[n].kind == FORK}
         return tuple(name for name in self.site.nodes
-                     if name not in made and gap_to(self.site.node_pose(name), pts) <= r)
+                     if name in forks
+                     or (name not in made and gap_to(self.site.node_pose(name), pts) <= r))
 
-    def _share_extend(self, m, ahead) -> dict:
-        """앞 띠가 새로 닿은 빈 지점을 쥔다. 남이 쥔 지점은 {쥔 로봇: 지점}으로 돌려준다(그 앞에서 선다)."""
+    def _share_extend(self, m, job, ahead) -> dict:
+        """앞 띠가 새로 닿은 빈 지점을 쥔다. 남이 쥔 지점은 {쥔 로봇: 지점}으로 돌려준다(그 앞에서 선다).
+        이미 몸 둘레에 든 지점은 든 것으로 적어 몸이 벗어나면 놓이게 한다(_clean_release)."""
         grants, held = self.grants, {}
         free = []
         for node in self._share_nodes(ahead):
@@ -187,8 +262,9 @@ class CleanShare:
                 held.setdefault(holder, node)
             else:
                 free.append(node)
-        if free:
-            grants.force(m.name, [], free)
+        if free and grants.force(m.name, [], free):
+            r = self.params.clean_reach_m
+            job.entered.update(n for n in free if self._gap(m, n) <= r)
         return held
 
     def _share_bands(self) -> list:

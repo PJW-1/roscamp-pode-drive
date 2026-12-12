@@ -95,7 +95,7 @@ def test_plateaus_are_one_minimum_and_ends_are_none():
 
 # ---- 끝 코드 ----
 def run(**kw):
-    return {"finished": True, "stalled_at": None, "touch_ticks": 0, **kw}
+    return {"finished": True, "stalled_at": None, "touch_ticks": 0, "guard_stops": 0, **kw}
 
 
 def test_verdict_needs_every_run_finished_without_stall_or_touch():
@@ -105,18 +105,25 @@ def test_verdict_needs_every_run_finished_without_stall_or_touch():
     assert not verdict([run(touch_ticks=1)])
 
 
+def test_verdict_fails_when_the_world_stops_more_bodies_than_with_it_off():
+    off = [run(guard_stops=1), run()]
+    assert verdict([run(), run(guard_stops=1)], off)
+    assert not verdict([run(guard_stops=1), run(guard_stops=1)], off)
+
+
 def test_main_exit_code_follows_the_on_condition(monkeypatch):
     import clean_share_sweep as css
 
     def fake(args):
         cond, _, seed = args
         bad = cond == css.ON and seed == 2
+        guard = 1 if cond == css.ON and seed == 3 else 0
         return {"condition": cond, "seed": seed, "overrides": {}, "finished": not bad,
                 "stalled_at": 50.0 if bad else None, "t_end": 100.0, "orders_done": 6,
                 "orders_total": 6, "lap_done": True,
                 "counts": dict.fromkeys(css.COUNT_CODES, 0),
                 "min_centre": {"pode1": 0.3}, "min_body_gap": {"pode1": 0.1},
-                "touch_ticks": 0, "side_passes": 0, "wall_s": 1.0,
+                "touch_ticks": 0, "guard_stops": guard, "side_passes": 0, "wall_s": 1.0,
                 "fingerprint": {"codes": "a", "full": "b"}}
 
     class Pool:
@@ -136,7 +143,13 @@ def test_main_exit_code_follows_the_on_condition(monkeypatch):
     monkeypatch.setattr(css, "map_line", lambda *_: "map")
     assert css.main(["--seeds", "1", "2", "--on", "clean_share=true"]) == 1
     assert css.main(["--seeds", "1", "--on", "clean_share=true"]) == 0
+    assert css.main(["--seeds", "3", "--on", "clean_share=true"]) == 1  # 세계가 더 세웠다
     assert css.main(["-c", "off", "--seeds", "1", "2"]) == 0
+    # 켬 판에 clean_share=true가 없으면 거절한다(다른 키만 바꾸면 실제로는 꺼진 판이다)
+    with pytest.raises(SystemExit):
+        css.main(["--seeds", "1", "--on", "clean_share_width_m=0.5"])
+    with pytest.raises(SystemExit):
+        css.main(["--seeds", "1", "--on", "clean_share=false"])
 
 
 # ---- 지문 ----
@@ -156,3 +169,10 @@ def test_compare_lists_only_changed_seeds():
                     {"seed": 2, "fingerprint": {"codes": "b"}}]}
     now = [{"seed": 1, "fingerprint": {"codes": "a"}}, {"seed": 2, "fingerprint": {"codes": "c"}}]
     assert compare(now, old) == ["seed 2: {'codes': 'b'} -> {'codes': 'c'}"]
+
+
+def test_compare_counts_a_baseline_seed_that_was_not_run():
+    old = {"runs": [{"seed": 1, "fingerprint": {"codes": "a"}},
+                    {"seed": 2, "fingerprint": {"codes": "b"}}]}
+    now = [{"seed": 1, "fingerprint": {"codes": "a"}}]
+    assert compare(now, old) == ["seed 2: {'codes': 'b'} -> None"]

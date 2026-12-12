@@ -124,10 +124,13 @@ def side_passes(ts, cleaner_xy, carrier_xy, yield_ts, dt) -> list[dict]:
     return out
 
 
-def verdict(runs: list[dict]) -> bool:
-    """판정 조건의 판이 모두 끝났고, 막힘 0, 닿은 걸음 0."""
-    return all(r["finished"] and r["stalled_at"] is None and r["touch_ticks"] == 0
-               for r in runs)
+def verdict(runs: list[dict], base: list[dict] | None = None) -> bool:
+    """판정 조건의 판이 모두 끝났고, 막힘 0, 닿은 걸음 0. base(같은 seed의 꺼짐 판)가 있으면
+    세계가 몸이 닿기 직전에 세운 수(guard_stops, 관제 검사가 놓친 것)의 합이 base보다 많지 않다."""
+    ok = all(r["finished"] and r["stalled_at"] is None and r["touch_ticks"] == 0 for r in runs)
+    if base is not None:
+        ok = ok and sum(r["guard_stops"] for r in runs) <= sum(r["guard_stops"] for r in base)
+    return ok
 
 
 def fingerprint(events: list, t_end: float) -> dict:
@@ -235,6 +238,7 @@ def summary(runs: list[dict]) -> dict:
             "min_body_gap": _min(v for r in runs for v in r["min_body_gap"].values()),
             "touch_ticks": sum(r["touch_ticks"] for r in runs),
             "side_passes": sum(r["side_passes"] for r in runs),
+            "guard_stops": sum(r["guard_stops"] for r in runs),
             "t_end_max": max(r["t_end"] for r in runs),
             "wall_s_mean": round(sum(r["wall_s"] for r in runs) / len(runs), 1),
             "pass": verdict(runs)}
@@ -267,13 +271,14 @@ def markdown(name: str, overrides: dict, runs: list[dict]) -> str:
 
 
 def compare(runs: list[dict], baseline: dict) -> list[str]:
-    """seed마다 지금 지문과 기준 지문이 다른 줄."""
+    """seed마다 지금 지문과 기준 지문이 다른 줄. 한쪽에만 있는 seed도 다른 줄로 센다."""
     old = {r["seed"]: r["fingerprint"] for r in baseline["runs"]}
+    now = {r["seed"]: r["fingerprint"] for r in runs}
     out = []
-    for r in runs:
-        before = old.get(r["seed"])
-        if before != r["fingerprint"]:
-            out.append(f"seed {r['seed']}: {before} -> {r['fingerprint']}")
+    for seed in sorted(set(old) | set(now)):
+        before, after = old.get(seed), now.get(seed)
+        if before != after:
+            out.append(f"seed {seed}: {before} -> {after}")
     return out
 
 
@@ -296,9 +301,9 @@ def main(argv=None) -> int:
     ap.add_argument("--md", type=Path)
     args = ap.parse_args(argv)
     conditions = [OFF] if args.compare_baseline else args.conditions
-    if ON in conditions and not args.on:
-        ap.error("on 판에는 --on KEY=VALUE가 하나 이상 있어야 한다(-c off로 끔 판만 돌릴 수 있다)")
     sets = {OFF: {}, ON: parse_sets(args.on)}
+    if ON in conditions and sets[ON].get("clean_share") is not True:
+        ap.error("on 판에는 --on clean_share=true가 있어야 한다(-c off로 끔 판만 돌릴 수 있다)")
     tasks = [(c, sets[c], seed) for c in conditions for seed in args.seeds]
     with ProcessPoolExecutor(max_workers=args.jobs or None) as pool:
         runs = list(pool.map(_run, tasks))
@@ -317,7 +322,8 @@ def main(argv=None) -> int:
         for c in conditions:
             text += [markdown(c, sets[c], by[c]), ""]
         judged = ON if ON in conditions else OFF
-        code = 0 if verdict(by[judged]) else 1
+        base = by[OFF] if judged == ON and OFF in conditions else None
+        code = 0 if verdict(by[judged], base) else 1
         text.append(f"판정 조건 {judged}: 끝 코드 {code}")
     table = "\n".join(text)
     print(table)

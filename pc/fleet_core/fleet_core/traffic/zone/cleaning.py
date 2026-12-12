@@ -669,7 +669,7 @@ class Cleaning:
         # 넓은 곳 줄(clean_share): 쥐는 지점은 앞 띠 둘레만. 다리 전체의 구역 종류는 _clean_off_floor가 먼저 본다
         ahead = None if leaving else self._share_ahead(leg)
         if ahead is not None:
-            leg = replace(leg, nodes=self._share_nodes(ahead))
+            leg = replace(leg, nodes=self._share_nodes(ahead, leg))
         why = self._clean_conflict(m, leg, leaving, ahead)
         if why:
             return leg, why
@@ -721,7 +721,8 @@ class Cleaning:
                 continue
             if ahead is not None:
                 band = self._clean_band(other)
-                if band is not None and share_ways_gap(ahead, band) <= near:
+                if ((band is not None and share_ways_gap(ahead, band) <= near)
+                        or self._share_route_meets(other, ahead)):
                     return f"its band ahead meets {other.name}'s way"
                 continue
             band = self._clean_band(other) if self._band_on_legs() else None
@@ -838,7 +839,7 @@ class Cleaning:
         moving = job.goal_id is not None
         # 넓은 곳 줄(clean_share): 앞 띠만 보고, 앞 띠가 새로 닿은 빈 지점은 쥔다. 남이 쥔 지점 앞에서는 선다
         ahead = self._share_band(m, job) if moving else None
-        held_by = self._share_extend(m, ahead) if ahead is not None else {}
+        held_by = self._share_extend(m, job, ahead) if ahead is not None else {}
         held = set(self.grants.nodes_of(m.name))
         rest = (self._clean_rest(m, job) if moving and ahead is None and self._band_on_legs()
                 else [])
@@ -864,9 +865,11 @@ class Cleaning:
             elif other.name in held_by:
                 met, why = other, f"its band ahead reaches {held_by[other.name]} held by {other.name}"
             elif ahead is not None:
-                if share_gap(spot, ahead) <= share_reach(p):
+                dt = now - seen_at if seen_at is not None else None
+                if self._share_in_band(spot, before if last is not None else None, dt, ahead):
                     met, why = other, f"{other.name} is in its band ahead"
-                elif band is not None and share_ways_gap(band, ahead) <= share_reach(p):
+                elif ((band is not None and share_ways_gap(band, ahead) <= share_reach(p))
+                      or self._share_route_meets(other, ahead)):
                     met, why = other, f"its band ahead meets {other.name}'s way"
             elif not moving and band is not None and _path_gap(here, band) <= self._band_reach():
                 met, why = other, f"stands in {other.name}'s way"

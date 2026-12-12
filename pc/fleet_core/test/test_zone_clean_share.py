@@ -17,19 +17,26 @@ from fleet_core.traffic.zone.controller import ZoneTraffic
 from fleet_core.traffic.zone.robots import Goal
 from fleet_core.traffic.zone.routes import Route
 
-# 진열대 서쪽 넓은 곳의 줄(v7 청소 줄 2와 같은 높이): 동쪽으로 간다
+# 진열대 서쪽 줄(v7 청소 줄 2와 같은 높이): 동쪽으로 간다. 실제 기준 폭 0.45에서는 좁은 곳이라
+# 시험은 기준 폭을 LOOSE_WIDTH_M으로 낮춰 넓은 곳으로 쓴다(검사 함수의 동작을 보는 시험)
 WIDE = [(0.138, 0.488), (0.613, 0.488)]
+LOOSE_WIDTH_M = 0.38
+# 진열대 서쪽 줄(v7 청소 줄 4와 같은 높이): 실제 기준 폭에서도 넓은 곳
+WEST4 = [(0.1375, 0.6625), (0.5875, 0.6625)]
 # 칸 입구 줄 E-1 · E-2 · E-3(y 0.24) 위를 지나는 넓은 곳 줄(v7 청소 줄 0과 같은 높이)
 WEST0 = [(0.138, 0.312), (0.588, 0.312)]
 # 가운데 통로 줄(v7 청소 줄 8과 같은 높이): 폭 0.35
 AISLE = [(1.163, 0.537), (0.663, 0.537)]
 
 
-def _traffic(share=True, pode1=(1.66, 0.15), **changes):
-    """두 로봇을 집 자리(P-2, P-1)에 세운 뒤 운반 로봇을 pode1 자리로 옮긴다(쥔 지점 · goal 없음)."""
+def _traffic(share=True, pode1=(1.66, 0.15), clock=None, **changes):
+    """두 로봇을 집 자리(P-2, P-1)에 세운 뒤 운반 로봇을 pode1 자리로 옮긴다(쥔 지점 · goal 없음).
+    clock: [지금 시각] 목록(시험이 바꿔 가며 쓴다). 없으면 0. 기준 폭은 따로 주지 않으면 LOOSE_WIDTH_M."""
     site = load_fleet_map("v7")
+    changes.setdefault("clean_share_width_m", LOOSE_WIDTH_M)
     params = replace(load_params(), clean_share=share, **changes)
-    t = ZoneTraffic(site, params, ["pode1", "pode3"], lambda: 0.0, cleaners=("pode3",))
+    clock = clock if clock is not None else [0.0]
+    t = ZoneTraffic(site, params, ["pode1", "pode3"], lambda: clock[0], cleaners=("pode3",))
     t.on_robot_state("pode1", *site.node_pose("P-2"), 0.0, "IDLE")
     t.on_robot_state("pode3", *site.node_pose("P-1"), 0.0, "IDLE")
     t.tick()
@@ -81,14 +88,36 @@ def test_sizes_must_be_above_zero(name, value):
 
 
 # ---- 넓은 곳 판정: 지도 기하로만 ----
-def test_west_lines_are_wide_and_aisle_lines_are_not():
+def test_west_lines_with_room_on_one_side_are_wide_and_aisle_lines_are_not():
     t, _, _ = _traffic()
+    p = load_params()
+    assert p.clean_share_width_m == 0.45
     rects, box = cs.solid_rects(t.site), t.site.bounds()
     wide = [k for k, (a, b) in enumerate(t._clean_plan.lines)
-            if cs.narrowest([a, b], rects, box) >= t.params.clean_share_width_m]
-    assert wide == [0, 1, 2, 3, 4]
-    assert cs.narrowest(WIDE, rects, box) == pytest.approx(0.565, abs=0.002)
-    assert cs.narrowest(AISLE, rects, box) == pytest.approx(0.35, abs=0.002)
+            if cs.is_wide([a, b], rects, box, p)]
+    # 줄 2(y 0.488)는 서쪽 끝에서 북쪽 0.277 · 남쪽 0.288이라 한쪽에 앞 띠 + 운반 로봇이 들지 않는다
+    assert wide == [0, 1, 3, 4]
+    assert cs.roomiest_side(WEST0, rects, box) == pytest.approx(0.453, abs=0.002)
+    assert cs.roomiest_side(WIDE, rects, box) == pytest.approx(0.288, abs=0.002)
+    assert max(cs.sides((0.9, 0.537), *AISLE, rects, box)) == pytest.approx(0.217, abs=0.002)
+
+
+def test_a_line_in_the_middle_of_a_corridor_is_not_wide_even_if_the_sum_is():
+    p = load_params()
+    box = (0.0, 0.0, 1.0, 1.0)
+    rects = [(0.0, 0.0, 1.0, 0.275), (0.0, 0.725, 1.0, 1.0)]  # 폭 0.45 복도
+    assert not cs.is_wide([(0.0, 0.5), (1.0, 0.5)], rects, box, p)  # 양쪽 0.225
+    assert cs.is_wide([(0.0, 0.30), (1.0, 0.30)], rects, box, p)  # 한쪽 0.425
+
+
+def test_a_thin_wall_between_two_samples_is_seen():
+    p = load_params()
+    box = (0.0, 0.0, 1.0, 1.0)
+    rects = [(0.0, 0.6, 1.0, 1.0)]
+    line = [(0.0, 0.5), (1.0, 0.5)]
+    assert cs.is_wide(line, rects, box, p)
+    # 0.02 간격 잴 자리(0.50, 0.52) 사이의 5 mm 벽
+    assert not cs.is_wide(line, [*rects, (0.501, 0.0, 0.506, 0.45)], box, p)
 
 
 def test_dock_and_lane_zones_count_as_walls():
@@ -133,17 +162,30 @@ def test_off_and_on_agree_on_aisle_lines():
         assert why == "" and admitted.nodes == leg.nodes
 
 
-# ---- 켬: 보낼 때 앞 띠 둘레 지점만 쥔다 ----
-def test_on_holds_only_the_nodes_around_the_band_ahead():
+# ---- 켬: 보낼 때 앞 띠 둘레 지점과 줄의 갈림길을 쥔다 ----
+def test_on_keeps_every_fork_of_the_line_for_the_whole_leg():
     t, me, _ = _traffic()
     _put(t, "pode3", *WEST0[0])
     leg = t._leg(LINE, "clean_line_0", WEST0, None, 0)
     assert set(leg.nodes) == {"E-1", "E-2", "E-3"}  # 지금: 줄 전체 둘레
+    # 앞 0.30 m(x 0.138 ~ 0.438)에서 0.18 안은 E-1 · E-2뿐이다(E-3은 0.214)
+    assert set(t._share_nodes(t._share_ahead(leg))) == {"E-1", "E-2"}
     admitted, why = t._clean_admit(me, leg)
     assert why == ""
-    # 앞 0.30 m(x 0.138 ~ 0.438)에서 0.18 안은 E-1 · E-2뿐이다(E-3은 0.214)
-    assert set(admitted.nodes) == {"E-1", "E-2"}
-    assert t.grants.node_holder("E-2") == "pode3" and t.grants.node_holder("E-3") == ""
+    # 그래도 갈림길(kind fork)인 E-3은 지금처럼 다리 내내 쥔다
+    assert set(admitted.nodes) == {"E-1", "E-2", "E-3"}
+    assert t.grants.node_holder("E-3") == "pode3"
+
+
+def test_on_leaves_a_wait_node_beyond_the_band_free():
+    t, me, _ = _traffic(clean_share_ahead_m=0.10)
+    _put(t, "pode3", *WEST4[0])
+    leg = t._leg(LINE, "clean_line_4", WEST4, None, 4)
+    assert set(leg.nodes) == {"O_IN", "O_OUT"}
+    admitted, why = t._clean_admit(me, leg)
+    # 앞 0.10 m(x 0.1375 ~ 0.2375)에서 O_IN(대기 지점)은 0.255 떨어져 있다. O_OUT은 갈림길
+    assert why == "" and set(admitted.nodes) == {"O_OUT"}
+    assert t.grants.node_holder("O_IN") == ""
 
 
 def test_on_lets_a_moving_carrier_near_the_far_end_through_but_not_a_standing_one():
@@ -177,7 +219,8 @@ def test_on_refuses_a_line_whose_band_ahead_meets_a_carrier_way():
 
 # ---- 켬: 달리는 동안의 만남 ----
 def test_a_carrier_passing_beside_does_not_stop_the_cleaner():
-    t, me, other = _traffic(pode1=(0.30, 0.70))
+    clock = [0.0]
+    t, me, other = _traffic(pode1=(0.30, 0.70), clock=clock)
     job = _drive(t, me, WIDE, (0.30, 0.488))
     # 줄에서 0.21 위를 서쪽으로 지나간다(앞 띠 반폭 + 몸 0.185 밖)
     _put(t, "pode1", 0.36, 0.698)
@@ -186,6 +229,7 @@ def test_a_carrier_passing_beside_does_not_stop_the_cleaner():
                                                        zones=())],
                         done=0, granted=1)
     t._clean_meeting(me, job)  # 지난 자리 기록
+    clock[0] = 0.2  # 0.15 m/s로 서쪽: 0.5 s 뒤 자리(0.255, 0.698)도 띠 밖이다
     _put(t, "pode1", 0.33, 0.698)
     met, why = t._clean_meeting(me, job)
     assert met is None, why
@@ -206,6 +250,45 @@ def test_a_carrier_in_the_band_ahead_stops_the_cleaner():
     assert met is other and why == "pode1 is in its band ahead"
 
 
+def test_a_carrier_heading_into_the_band_stops_the_cleaner_before_it_is_in():
+    clock = [0.0]
+    t, me, other = _traffic(pode1=(0.45, 0.75), clock=clock)
+    job = _drive(t, me, WIDE, (0.30, 0.488))
+    assert t._clean_meeting(me, job)[0] is None  # 0.262 떨어짐, 지난 자리 없음
+    clock[0] = 0.2
+    _put(t, "pode1", 0.45, 0.70)  # 0.212 떨어짐(띠 반폭 + 몸 0.185 밖), 0.25 m/s로 남쪽
+    met, why = t._clean_meeting(me, job)
+    assert met is other and why == "pode1 is in its band ahead"
+    # 같은 자리에 서 있으면(속도 0) 선 밖이므로 서지 않는다
+    clock[0] = 0.4
+    assert t._clean_meeting(me, job)[0] is None
+
+
+def test_a_bent_granted_way_through_the_band_stops_the_cleaner():
+    t, me, other = _traffic(pode1=(0.30, 0.75))
+    job = _drive(t, me, WIDE, (0.30, 0.488))
+    # 받은 구간이 (0.45, 0.55)로 꺾여 앞 띠에 들어간다. 양 끝은 띠에서 0.262 떨어져 있다
+    other.goal = Goal("move", 900, 0, "O_IN", "nav_goal")
+    other.route = Route("O_IN", [SimpleNamespace(points=((0.30, 0.75), (0.45, 0.55), (0.60, 0.75)),
+                                                  b="O_IN", zones=())], done=0, granted=1)
+    met, why = t._clean_meeting(me, job)
+    assert met is other and why == "its band ahead meets pode1's way"
+    band = t._clean_band(other)
+    assert band is None or cs.ways_gap(band, t._share_band(me, job)) > cs.reach(t.params)
+
+
+def test_the_band_follows_progress_on_a_leg_that_doubles_back():
+    t, me, _ = _traffic()
+    pts = [(0.45, 0.6625), (0.15, 0.6625), (0.55, 0.6625)]
+    job = _drive(t, me, pts, pts[0])
+    for x in (0.45, 0.40, 0.35, 0.30, 0.25, 0.20, 0.15, 0.20, 0.25):
+        _put(t, "pode3", x, 0.6625)
+        band = t._share_band(me, job)
+    # 되돌아온 뒤 0.25에 있으면 띠는 동쪽 0.55까지다(서쪽 첫 구간으로 그리지 않는다)
+    assert band[-1] == pytest.approx((0.55, 0.6625))
+    assert all(p[0] >= 0.25 - 1e-9 for p in band)
+
+
 def test_a_carrier_way_crossing_the_band_ahead_stops_the_cleaner():
     t, me, other = _traffic(pode1=(0.50, 0.70))
     job = _drive(t, me, WIDE, (0.30, 0.488))
@@ -215,15 +298,20 @@ def test_a_carrier_way_crossing_the_band_ahead_stops_the_cleaner():
 
 
 def test_the_band_ahead_takes_free_nodes_and_stops_before_a_held_one():
-    t, me, other = _traffic(pode1=(1.66, 0.15))
-    job = _drive(t, me, WEST0, (0.138, 0.312))
+    t, me, other = _traffic(pode1=(1.66, 0.15), clean_share_ahead_m=0.10)
+    job = _drive(t, me, WEST4, WEST4[0])
     t._clean_meeting(me, job)
-    assert t.grants.node_holder("E-2") == "pode3" and t.grants.node_holder("E-3") == ""
-    # 운반 로봇이 E-3을 쥐고(멀리 있다) 청소 로봇의 앞 띠가 E-3 둘레에 닿으면 선다
-    assert t.grants.take("pode1", [], ["E-3"])
-    _put(t, "pode3", 0.30, 0.312)
+    assert t.grants.node_holder("O_OUT") == "pode3" and t.grants.node_holder("O_IN") == ""
+    # 쥘 때 이미 몸 둘레(0.06)에 든 지점은 든 것으로 적어, 몸이 벗어나면 놓인다
+    assert "O_OUT" in job.entered
+    # 운반 로봇이 O_IN을 쥐고(멀리 있다) 청소 로봇의 앞 띠가 O_IN 둘레에 닿으면 선다
+    assert t.grants.take("pode1", [], ["O_IN"])
+    _put(t, "pode3", 0.30, 0.6625)
     met, why = t._clean_meeting(me, job)
-    assert met is other and why == "its band ahead reaches E-3 held by pode1"
+    assert met is other and why == "its band ahead reaches O_IN held by pode1"
+    _put(t, "pode3", 0.40, 0.6625)  # O_OUT에서 0.224: 몸 둘레를 벗어났다
+    t._clean_release(me, job, False)
+    assert t.grants.node_holder("O_OUT") == ""
 
 
 def test_after_the_line_ends_there_is_no_band():
