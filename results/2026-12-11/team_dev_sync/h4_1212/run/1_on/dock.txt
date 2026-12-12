@@ -1,0 +1,5 @@
+PASS  D1 every WORK/OUTBOUND dock comes from its front spot
+PASS  D2 no dock failure (DOCK_FAILED, dock GOAL_RETRY, DOCK_REAPPROACH, ROBOT_ISOLATED all 0)
+PASS  D3 DOCKED at WORK >= 8 and at OUTBOUND >= 8
+record: {"docked": {"WORK": 8, "OUTBOUND": 8, "P-2": 1, "P-3": 1}, "dock_front": {"W_F": 8, "O_F": 8, "E-2": 1, "E-3": 1}, "dock_failed": 0, "robot_isolated": 0, "goal_retry_dock": 0, "goal_retry_other": 0, "dock_reapproach": 0, "no_source": 0, "x_cm_max": 8.5, "d1_bad": []}
+DOCK PASS

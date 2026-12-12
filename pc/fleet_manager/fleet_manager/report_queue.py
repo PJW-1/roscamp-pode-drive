@@ -24,7 +24,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from fleet_core.common.commands import CANCELED, HELD, ReportOrderCmd
+from fleet_core.common.commands import CANCELED, HELD, PARTIAL, SHIPPED, ReportOrderCmd
 
 from fleet_manager.goal_tracker import _factor
 
@@ -35,6 +35,9 @@ _CANCELLED = "CANCELLED"  # 브리지 ReportTrip 철자 (주문판은 CANCELED)
 NOTHING_TO_FILL = "NOTHING_TO_FILL"
 # central가 ReportOrder를 거절하며 돌려주는 사유 중 다시 보낼 것 (ReportOrder.REASON_NOT_READY와 같은 값)
 NOT_READY = "NOT_READY"
+# 브리지 ReportTrip 응답 result 값 (ROS 없이 값만). LATE_REPORT는 central에 보내지 않음(C-05)
+APPLIED, DUPLICATE, LATE_REPORT = "APPLIED", "DUPLICATE", "LATE_REPORT"
+_FINAL = (SHIPPED, PARTIAL, CANCELED)  # 브리지에 알리는 끝 상태 (주문판 철자)
 
 
 @dataclass(frozen=True)
@@ -110,6 +113,7 @@ class ReportQueue:
         self._next_key = 0
         self._slots: dict[tuple, _Slot] = {(HELLO, ""): _Slot(HELLO, sending=boot_id)}
         self._requests: dict[int, _Request] = {}
+        self._applied: list[tuple[str, str]] = []  # 브리지가 받은 끝 보고 (order_id, result)
 
     @property
     def epoch(self) -> int | None:
@@ -166,6 +170,7 @@ class ReportQueue:
     def answer(self, key: int, now: float, accepted: bool | None,
                epoch: int = 0, reason: str = "") -> ReportOrderCmd | None:
         """요청 key의 답을 넣는다. accepted None은 답 없음 · 예외, epoch는 Hello 답일 때만 씀.
+        reason은 ReportOrder에서는 거절 사유, ReportTrip에서는 브리지 응답 result(APPLIED 등).
 
         ReportTrip · Hello의 accepted=false는 실패로 보고 다시 보낸다(브리지 DB 쓰기 실패).
         ReportOrder의 accepted=false는 reason이 NOT_READY일 때만 다시 보내고(central가 아직 준비 안 됨),
@@ -186,13 +191,24 @@ class ReportQueue:
         if kind == HELLO:
             self._epoch = epoch
         elif kind == TRIP and isinstance(request.origin, ReportOrderCmd):
-            # 브리지가 받은 끝 상태 · HELD만 central에 알림
-            self._put(ORDER, slot_id[1], request.origin)
+            # 브리지가 받은 끝 상태는 take_applied로 꺼내 준다. 끝 상태가 LATE_REPORT면
+            # central에 보내지 않고, 그 밖(HELD 포함)은 central에 알림
+            is_final = request.origin.status in _FINAL
+            if is_final:
+                self._applied.append((request.origin.order_id, reason))
+            if not (is_final and reason == LATE_REPORT):
+                self._put(ORDER, slot_id[1], request.origin)
         if slot.waiting is None:
             del self._slots[slot_id]  # 할 일이 없는 칸은 지움. 다음 보고가 오면 새로 만듦
         if kind == ORDER and accepted is False:
             return request.origin  # central 거절. 다시 보내지 않음
         return None
+
+    def take_applied(self) -> list[tuple[str, str]]:
+        """브리지가 받아 준(accepted=true) 끝 보고의 (order_id, result)를 받은 순서로 돌려주고 비운다.
+        result는 ReportTrip 답의 reason 그대로(빈 값 포함). HELD · 진행 보고는 넣지 않는다."""
+        out, self._applied = self._applied, []
+        return out
 
     def _put(self, kind: str, trip_id: str, cmd) -> None:
         slot = self._slots.setdefault((kind, trip_id), _Slot(kind))

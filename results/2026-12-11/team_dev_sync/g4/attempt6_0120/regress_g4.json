@@ -1,0 +1,14 @@
+[
+ {
+  "scene": "g4",
+  "valid_runs": 2,
+  "values": {
+   "time_s": [
+    320.20000000000005,
+    254.3
+   ]
+  },
+  "original": null,
+  "result": "undetermined"
+ }
+]

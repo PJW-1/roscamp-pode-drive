@@ -1,0 +1,18 @@
+# build tree ~/gg_build/s1211/g4/src (83d4875f5): grep -n line checks
+58:        return 0.0
+90:            wall = min(min(px - x0, x1 - px, py - y0, y1 - py) for px, py in pa)
+96:                    g = poly_gap(pa, sh)
+103:    wall = min((gaps[k]["gap_m"] for k in ("wall", "shelf") if k in gaps and gaps[k]["gap_m"] is not None),
+347:    code = 1 if node.exit_code is None else node.exit_code
+18:    def finished(self, t: float) -> bool:
+19-        return t >= self.scenario.timeout_s or self._complete()
+66:            if pose is None or pose[2] not in ("IDLE", "DOCKED"):
+30:SUMMARY_WAIT_S=120
+116:          echo "[$(basename "$out")] stop: ships $ships, laps $lap, no summary.json $(( 20 + SUMMARY_WAIT_S )) s after" | tee -a "$out/run_meta.txt"
+5:timeout_s: 1800
+123:clean_tuck_clear_m: 0.03      # 붙어 설 때 몸 옆면과 벽·진열대 면 사이 틈
+20:BODY_HALF_M = 0.056  # 몸 반폭
+23:BODY_FRONT_M, BODY_REAR_M = 0.040, -0.076  # 바퀴 축에서 몸 앞끝과 뒤끝
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:388:        self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:489:        self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1532:        self._event("INFO", "CLEAN_LAP_DONE",

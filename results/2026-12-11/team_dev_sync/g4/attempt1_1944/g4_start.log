@@ -1,0 +1,10 @@
+2026-12-11 19:33:29 src head b0f7b17a1a2996b63431dcd75fe18b66f8fd62b9 (b0f7b17a1 Merge commit 'af5d713ff3d3bad96a3f3a9c9838b23a33bfba14' into test/team)
+--- 19:3x 끊음: 창 3 실행기 고침 0b81cab9 · 468d3ea9를 들이려고 빌드 중에 끊음 2026-12-11T19:35:35+09:00
+2026-12-11 19:35:44 src head 22d2cba0027dda7edbdd9d99cbe4f41d34a60f6b (22d2cba00 Merge commit '0b81cab90' into test/team-sync-g4-2026-12-11)
+2026-12-11 19:36:20 build rc=0 Summary: 24 packages finished [34.8s]
+2026-12-11 19:37:58 stage1 pode/pode_nav_config: 193 passed in 95.83s (0:01:35)
+2026-12-11 19:38:00 stage1 pc/fleet_core: 37 passed in 1.00s
+2026-12-11 19:38:06 stage1 pode/pode_peer_obstacles: 38 passed in 4.84s
+2026-12-11 19:39:54 stage1 sim/fleet_gz_sim: 699 passed in 106.33s (0:01:46)
+2026-12-11 19:44:50 stage1 tools: 200 passed in 295.59s (0:04:55)
+2026-12-11 19:54:53 g4_queue rc=1

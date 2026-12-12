@@ -1,0 +1,723 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-11-23-58-28-086677-DESKTOP-6OULORO-327815
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [gz_server-1]: process started with pid [327839]
+[INFO] [parameter_bridge-2]: process started with pid [327840]
+[INFO] [robot_state_publisher-3]: process started with pid [327841]
+[INFO] [create-4]: process started with pid [327847]
+[INFO] [component_container_isolated-5]: process started with pid [327849]
+[INFO] [scan_filter-6]: process started with pid [327853]
+[INFO] [pode_fsm_node-7]: process started with pid [327854]
+[INFO] [robot_state_publisher-8]: process started with pid [327856]
+[INFO] [create-9]: process started with pid [327857]
+[INFO] [component_container_isolated-10]: process started with pid [327858]
+[INFO] [scan_filter-11]: process started with pid [327859]
+[INFO] [pode_fsm_node-12]: process started with pid [327860]
+[INFO] [robot_state_publisher-13]: process started with pid [327861]
+[INFO] [create-14]: process started with pid [327862]
+[INFO] [component_container_isolated-15]: process started with pid [327863]
+[INFO] [scan_filter-16]: process started with pid [327864]
+[INFO] [pode_fsm_node-17]: process started with pid [327865]
+[INFO] [sim_stand_in-18]: process started with pid [327866]
+[INFO] [wait_ready-19]: process started with pid [327870]
+[robot_state_publisher-3] [INFO] [1797001111.397884310] [pode1.robot_state_publisher]: Robot initialized
+[robot_state_publisher-13] [INFO] [1797001111.435266810] [pode3.robot_state_publisher]: Robot initialized
+[robot_state_publisher-8] [INFO] [1797001111.440905510] [pode2.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1797001111.448766211] [pode1.ros_gz_sim]: Waiting messages on topic [/pode1/robot_description].
+[create-9] [INFO] [1797001111.448789911] [pode2.ros_gz_sim]: Waiting messages on topic [/pode2/robot_description].
+[create-14] [INFO] [1797001111.469995911] [pode3.ros_gz_sim]: Waiting messages on topic [/pode3/robot_description].
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[create-4] [INFO] [1797001112.561181133] [pode1.ros_gz_sim]: Entity creation successful.
+[create-14] [INFO] [1797001112.661759435] [pode3.ros_gz_sim]: Entity creation successful.
+[create-9] [INFO] [1797001112.762206337] [pode2.ros_gz_sim]: Entity creation successful.
+[INFO] [create-14]: process has finished cleanly [pid 327862]
+[INFO] [create-9]: process has finished cleanly [pid 327857]
+[sim_stand_in-18] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[sim_stand_in-18] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[sim_stand_in-18] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[sim_stand_in-18] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [create-4]: process has finished cleanly [pid 327847]
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[pode_fsm_node-17] [INFO] [1797001113.145628745] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[pode_fsm_node-12] [INFO] [1797001113.155460645] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-7] [INFO] [1797001113.159979745] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[sim_stand_in-18] [INFO] [1797001113.223200846] [sim_stand_in]: sim stand-in: SIM DOCK STUB and truth for ['pode1', 'pode2', 'pode3']
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[pode_fsm_node-17] [INFO] [1797001113.356145546] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[pode_fsm_node-7] [INFO] [1797001113.375619646] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[pode_fsm_node-12] [INFO] [1797001113.383894046] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[sim_stand_in-18] [INFO] [1797001113.680253348] [pode1.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[sim_stand_in-18] [INFO] [1797001113.727864548] [pode2.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 3.8 s, starting /pode1/lifecycle_manager_navigation
+[sim_stand_in-18] [INFO] [1797001113.792460748] [pode3.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[sim_stand_in-18] [INFO] [1797001113.856171848] [pode1.peer_obstacles]: pode1: bodies of ['pode2', 'pode3'], radius 0.075 m, standing as disc, lane 0.0 m of []
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 3.3 s, starting /pode2/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[sim_stand_in-18] [INFO] [1797001113.927670749] [pode2.peer_obstacles]: pode2: bodies of ['pode1', 'pode3'], radius 0.075 m, standing as disc, lane 0.0 m of []
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[sim_stand_in-18] [INFO] [1797001113.964347949] [pode3.peer_obstacles]: pode3: bodies of ['pode1', 'pode2'], radius 0.075 m, standing as disc, lane 0.0 m of []
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 2.8 s, starting /pode3/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[scan_filter-6] [WARN] [1797001117.356651461] [pode1.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[scan_filter-16] [WARN] [1797001117.368142561] [pode3.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[scan_filter-11] [WARN] [1797001117.386117861] [pode2.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[component_container_isolated-10] [WARN] [1797001117.577311562] [pode2.controller_server]: Parameter controller_server.verbose not found
+[component_container_isolated-15] [WARN] [1797001117.837732663] [pode3.controller_server]: Parameter controller_server.verbose not found
+[component_container_isolated-5] [WARN] [1797001117.887247863] [pode1.controller_server]: Parameter controller_server.verbose not found
+[scan_filter-16] [WARN] [1797001118.373677065] [pode3.scan_filter]: no TF at the scan time; using the latest
+[scan_filter-11] [WARN] [1797001118.411788365] [pode2.scan_filter]: latest TF is 0.12 s from the scan; not filtering
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-17] [INFO] [1797001120.030634671] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-7] [INFO] [1797001120.050444771] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[INFO] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-12] [INFO] [1797001120.198637972] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-17] [INFO] [1797001122.339241384] [pode3.pode_fsm]: start pose trusted: score 1.00 over 51 beams at (0.12, 0.10, 90 deg)
+[pode_fsm_node-7] [INFO] [1797001122.356402284] [pode1.pode_fsm]: start pose trusted: score 0.95 over 86 beams at (0.64, 0.10, 90 deg)
+[pode_fsm_node-12] [INFO] [1797001122.368128985] [pode2.pode_fsm]: start pose trusted: score 0.99 over 70 beams at (0.38, 0.10, 90 deg)
+[wait_ready-19] [INFO] [1797001123.596846594] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+[INFO] [wait_ready-19]: process has finished cleanly [pid 327870]
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [fleet_manager_node-20]: process started with pid [328388]
+[INFO] [fake_workcell_node-21]: process started with pid [328389]
+[INFO] [fake_arm_node-22]: process started with pid [328390]
+[INFO] [fake_central_node-23]: process started with pid [328391]
+[INFO] [fake_bridge_node-24]: process started with pid [328392]
+[INFO] [fleet_check-25]: process started with pid [328393]
+[INFO] [scenario_monitor_node-26]: process started with pid [328394]
+[fake_arm_node-22] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_arm_node-22] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_arm_node-22] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_arm_node-22] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-20] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_manager_node-20] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-20] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_manager_node-20] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_central_node-23] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_central_node-23] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_central_node-23] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_central_node-23] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_workcell_node-21] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_workcell_node-21] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_workcell_node-21] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_workcell_node-21] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[scenario_monitor_node-26] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[scenario_monitor_node-26] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[scenario_monitor_node-26] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[scenario_monitor_node-26] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_check-25] [INFO] [1797001126.598243717] [recovery_probe]: recovery probe for ['pode1', 'pode2', 'pode3'] -> /home/pjw/gz_runs/s1211g4d/g4/run1
+[fleet_check-25] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_check-25] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_check-25] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_check-25] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_check-25] [INFO] [1797001126.831485819] [fleet_check]: fleet check for ['pode1', 'pode2', 'pode3'] -> /home/pjw/gz_runs/s1211g4d/g4/run1/fleet_check.json
+[fleet_manager_node-20] [INFO] [1797001128.603269633] [fleet_manager]: system mode TEST, telling the robots; dispatch waits until every Pode reports it or 2 s
+[fleet_manager_node-20] [WARN] [1797001128.604163633] [fleet_manager]: tick took 207.0 ms, over the 100 ms period (8 events waited, inbox peak 24)
+[fleet_manager_node-20] [INFO] [1797001130.406376288] [fleet_manager]: system mode TEST came, dispatch opens (not every Pode reports it after 2 s)
+[fleet_manager_node-20] [INFO] [1797001130.571581481] [fleet_manager]: bridge epoch 1 (boot_id 3dbfc0ad-a933-4c5c-a960-c88565bbc3a1)
+[fleet_manager_node-20] [INFO] [1797001130.574183581] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-20] [INFO] [1797001130.577304480] [fleet_manager]: ORDER_SENT pode1-1: base to Q2, horizon to W_F
+[component_container_isolated-5] [WARN] [1797001131.875425125] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[fleet_manager_node-20] [INFO] [1797001131.963150622] [fleet_manager]: SEGMENT_DONE pode1-1 seq 1 (follow_path) to E-3
+[fleet_manager_node-20] [INFO] [1797001139.960245527] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[pode_fsm_node-7] [INFO] [1797001139.967316028] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001139.969637228] [fleet_manager]: ORDER_UPDATED pode1-1 update 1: base to Q1
+[fleet_manager_node-20] [INFO] [1797001139.970511628] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at P-2
+[component_container_isolated-5] [ERROR] [1797001142.074630351] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[fleet_manager_node-20] [INFO] [1797001142.277320253] [fleet_manager]: SEGMENT_DONE pode1-1 seq 2 (nav_goal) to Q2
+[fleet_manager_node-20] [INFO] [1797001142.280005453] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-20] [INFO] [1797001142.282227853] [fleet_manager]: ORDER_UPDATED pode1-1 update 2: base to W_F
+[pode_fsm_node-7] [INFO] [1797001142.291717753] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001146.575000292] [fleet_manager]: SEGMENT_DONE pode1-1 seq 3 (follow_path) to Q1
+[fleet_manager_node-20] [INFO] [1797001146.583063992] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-20] [INFO] [1797001146.605922992] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-20] [INFO] [1797001146.608880092] [fleet_manager]: ORDER_SENT pode2-4: base to Q2, horizon to W_F
+[component_container_isolated-10] [WARN] [1797001147.599771597] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[fleet_manager_node-20] [INFO] [1797001147.686551798] [fleet_manager]: SEGMENT_DONE pode2-4 seq 1 (follow_path) to E-2
+[fleet_manager_node-20] [INFO] [1797001150.497019212] [fleet_manager]: SEGMENT_DONE pode1-1 seq 4 (follow_path) to W_F
+[fleet_manager_node-20] [INFO] [1797001150.497711512] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1797001153.607503951] [sim_stand_in]: pode1: dock WORK ok (-5.9, -6.1) cm
+[fleet_manager_node-20] [INFO] [1797001153.662438255] [fleet_manager]: DOCKED at WORK: x -5.9 cm, y -6.1 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001153.673700856] [fleet_manager]: ORDER_BOUND R-001
+[fleet_manager_node-20] [INFO] [1797001157.959784590] [fleet_manager]: ZONE_WAIT waits for Q1
+[fleet_manager_node-20] [INFO] [1797001159.022392973] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-20] [INFO] [1797001159.023875873] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-20] [INFO] [1797001159.042703775] [fleet_manager]: ORDER_SENT pode1-7: base to O_X, horizon to O_F
+[fleet_manager_node-20] [INFO] [1797001160.823851614] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at P-1
+[fleet_manager_node-20] [INFO] [1797001161.444340652] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-20] [INFO] [1797001161.451359452] [fleet_manager]: ORDER_UPDATED pode2-4 update 1: base to Q1
+[pode_fsm_node-12] [INFO] [1797001161.454926453] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-10] [ERROR] [1797001161.530113653] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[fleet_manager_node-20] [INFO] [1797001161.555049654] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at E-2
+[fleet_manager_node-20] [INFO] [1797001161.750135856] [fleet_manager]: SEGMENT_DONE pode2-4 seq 2 (nav_goal) to Q2
+[fleet_manager_node-20] [INFO] [1797001164.798807394] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-20] [INFO] [1797001164.811440394] [fleet_manager]: ORDER_UPDATED pode2-4 update 2: base to W_F
+[pode_fsm_node-12] [INFO] [1797001164.812637294] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-10] [WARN] [1797001164.814430894] [pode2.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[fleet_manager_node-20] [INFO] [1797001165.770703206] [fleet_manager]: SEGMENT_DONE pode2-4 seq 3 (follow_path) to Q1
+[fleet_manager_node-20] [INFO] [1797001166.019464609] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-20] [INFO] [1797001166.020038809] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-20] [INFO] [1797001166.022361709] [fleet_manager]: ORDER_SENT pode3-10: base to Q2, horizon to W_F
+[fleet_manager_node-20] [INFO] [1797001167.195297423] [fleet_manager]: SEGMENT_DONE pode3-10 seq 1 (follow_path) to E-1
+[component_container_isolated-15] [WARN] [1797001167.198001823] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-15] [WARN] [1797001167.649781729] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001167.700206430] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001167.749152830] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001167.803373131] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001167.949196633] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001167.999227733] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.052661834] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.099483134] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.149070735] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.499152239] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.548881340] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.601769741] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.653914041] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.701021942] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.749554942] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001168.799116843] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001169.049193946] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001169.099161047] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001169.149015647] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-15] [WARN] [1797001169.199172048] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[fleet_manager_node-20] [INFO] [1797001169.712587551] [fleet_manager]: SEGMENT_DONE pode2-4 seq 4 (follow_path) to W_F
+[fleet_manager_node-20] [INFO] [1797001169.716365651] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1797001172.923265565] [sim_stand_in]: pode2: dock WORK ok (-6.4, -6.4) cm
+[fleet_manager_node-20] [INFO] [1797001173.021190065] [fleet_manager]: DOCKED at WORK: x -6.4 cm, y -6.4 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001173.021999865] [fleet_manager]: ORDER_BOUND R-002
+[fleet_manager_node-20] [INFO] [1797001174.407213171] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-20] [INFO] [1797001174.409629971] [fleet_manager]: ORDER_UPDATED pode1-7 update 1: base to O_F
+[pode_fsm_node-7] [INFO] [1797001174.413545471] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001176.227703379] [fleet_manager]: SEGMENT_DONE pode1-7 seq 1 (follow_path) to O_X
+[fleet_manager_node-20] [INFO] [1797001177.345338284] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL to O_IN
+[fleet_manager_node-20] [INFO] [1797001177.346314884] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_IN
+[fleet_manager_node-20] [INFO] [1797001177.353090685] [fleet_manager]: ORDER_SENT pode2-14: base to O_IN, horizon to O_F
+[fleet_manager_node-20] [INFO] [1797001180.430714785] [fleet_manager]: ZONE_WAIT waits for Q1
+[fleet_manager_node-20] [INFO] [1797001181.391805416] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-20] [INFO] [1797001181.394053916] [fleet_manager]: ORDER_UPDATED pode3-10 update 1: base to Q1
+[pode_fsm_node-17] [INFO] [1797001181.401656416] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001181.987956435] [fleet_manager]: SEGMENT_DONE pode2-14 seq 1 (nav_goal) to M_E
+[fleet_manager_node-20] [INFO] [1797001182.154602341] [fleet_manager]: SEGMENT_DONE pode1-7 seq 2 (follow_path) to O_F
+[fleet_manager_node-20] [INFO] [1797001182.155383141] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1797001183.021166369] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at E-1
+[fleet_manager_node-20] [INFO] [1797001183.163936773] [fleet_manager]: SEGMENT_DONE pode3-10 seq 2 (nav_goal) to Q2
+[fleet_manager_node-20] [INFO] [1797001184.213939608] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-20] [INFO] [1797001184.221355608] [fleet_manager]: ORDER_UPDATED pode3-10 update 2: base to W_F
+[pode_fsm_node-17] [INFO] [1797001184.223751208] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[sim_stand_in-18] [INFO] [1797001185.649018052] [sim_stand_in]: pode1: dock OUTBOUND ok (7.1, -5.7) cm
+[fleet_manager_node-20] [INFO] [1797001185.713241854] [fleet_manager]: DOCKED at OUTBOUND: x 7.1 cm, y -5.7 cm, yaw 0.0 deg
+[fleet_check-25] [INFO] [1797001186.834785984] [fleet_check]: min distance 0.26 m ['pode1', 'pode2'], stops 3 (0 while MOVING), outside held zones 0/4338 (no zone held 0), sim 54.5 s, rtf 0.909
+[fleet_manager_node-20] [INFO] [1797001187.819063710] [fleet_manager]: SEGMENT_DONE pode3-10 seq 3 (follow_path) to Q1
+[fleet_manager_node-20] [INFO] [1797001191.366025504] [fleet_manager]: SEGMENT_DONE pode3-10 seq 4 (follow_path) to W_F
+[fleet_manager_node-20] [INFO] [1797001191.386708804] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-20] [INFO] [1797001194.068795268] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to Q2
+[fleet_manager_node-20] [INFO] [1797001194.069444768] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-20] [INFO] [1797001194.071945469] [fleet_manager]: ORDER_SENT pode1-20: base to Q2, horizon to W_F
+[sim_stand_in-18] [INFO] [1797001194.506043276] [sim_stand_in]: pode3: dock WORK ok (-6.2, -6.6) cm
+[fleet_manager_node-20] [INFO] [1797001194.568290077] [fleet_manager]: DOCKED at WORK: x -6.2 cm, y -6.6 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001194.572163877] [fleet_manager]: ORDER_BOUND R-003
+[fleet_manager_node-20] [INFO] [1797001195.270769289] [fleet_manager]: SEGMENT_DONE pode2-14 seq 2 (nav_goal) to O_IN
+[fleet_manager_node-20] [INFO] [1797001195.271576689] [fleet_manager]: BASE_END_WAIT stands at O_IN, the next stretch is not taken yet
+[fleet_manager_node-20] [INFO] [1797001200.069511869] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-20] [INFO] [1797001200.070244569] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-20] [INFO] [1797001200.070908969] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_X
+[fleet_manager_node-20] [INFO] [1797001200.081341069] [fleet_manager]: ORDER_SENT pode3-22: base to O_X, horizon to O_F
+[fleet_manager_node-20] [INFO] [1797001201.008320084] [fleet_manager]: SEGMENT_DONE pode1-20 seq 1 (follow_path) to O_OUT
+[sim_stand_in-18] [INFO] [1797001201.037978885] [pode1.plan_keep]: changed the route: new plan 1.72 m, old 0.15 m (the robot is off the kept route)
+[fleet_manager_node-20] [INFO] [1797001202.441153178] [fleet_manager]: ZONE_GRANTED HALL+OUT_DOCK to O
+[pode_fsm_node-12] [INFO] [1797001202.450562878] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001202.462647677] [fleet_manager]: ORDER_UPDATED pode2-14 update 1: base to O_F
+[fleet_manager_node-20] [INFO] [1797001206.830852625] [fleet_manager]: SEGMENT_DONE pode2-14 seq 3 (follow_path) to O_F
+[fleet_manager_node-20] [INFO] [1797001206.831520625] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1797001210.091780994] [sim_stand_in]: pode2: dock OUTBOUND ok (7.8, -8.2) cm
+[fleet_manager_node-20] [INFO] [1797001210.179085594] [fleet_manager]: DOCKED at OUTBOUND: x 7.8 cm, y -8.2 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001212.962045897] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-20] [INFO] [1797001212.970269697] [fleet_manager]: ORDER_UPDATED pode1-20 update 1: base to Q1
+[pode_fsm_node-7] [INFO] [1797001212.970933997] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001215.595184099] [fleet_manager]: SEGMENT_DONE pode1-20 seq 2 (nav_goal) to Q2
+[fleet_manager_node-20] [INFO] [1797001215.595869799] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-20] [INFO] [1797001215.597903199] [fleet_manager]: ORDER_UPDATED pode1-20 update 2: base to W_F
+[pode_fsm_node-7] [INFO] [1797001215.603207699] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001216.512944000] [fleet_manager]: SEGMENT_DONE pode3-22 seq 1 (follow_path) to O_X
+[fleet_manager_node-20] [INFO] [1797001216.518401200] [fleet_manager]: BASE_END_WAIT stands at O_X, the next stretch is not taken yet
+[fleet_manager_node-20] [INFO] [1797001218.764646555] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-1
+[fleet_manager_node-20] [INFO] [1797001218.767250455] [fleet_manager]: ORDER_SENT pode2-28: base to O_OUT, horizon to E-1
+[fleet_manager_node-20] [INFO] [1797001220.065042710] [fleet_manager]: SEGMENT_DONE pode1-20 seq 3 (follow_path) to Q1
+[fleet_manager_node-20] [INFO] [1797001220.076301310] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-20] [INFO] [1797001220.078022710] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-20] [INFO] [1797001220.081690610] [fleet_manager]: STANDBY_LEFT W is free, drops the way to P-1
+[pode_fsm_node-12] [INFO] [1797001220.088127210] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001220.099680809] [fleet_manager]: ORDER_UPDATED pode2-28 update 1: base to Q2
+[fleet_manager_node-20] [INFO] [1797001223.897606179] [fleet_manager]: SEGMENT_DONE pode1-20 seq 4 (follow_path) to W_F
+[fleet_manager_node-20] [INFO] [1797001223.898349379] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-20] [INFO] [1797001226.021178329] [fleet_manager]: SEGMENT_DONE pode2-28 seq 1 (follow_path) to O_OUT
+[sim_stand_in-18] [INFO] [1797001226.964583631] [sim_stand_in]: pode1: dock WORK ok (-6.6, -7.3) cm
+[fleet_manager_node-20] [INFO] [1797001227.018749731] [fleet_manager]: DOCKED at WORK: x -6.6 cm, y -7.3 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001227.019523931] [fleet_manager]: ORDER_BOUND R-004
+[fleet_manager_node-20] [INFO] [1797001227.633047033] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-20] [INFO] [1797001227.644004033] [fleet_manager]: ORDER_UPDATED pode3-22 update 1: base to O_F
+[pode_fsm_node-17] [INFO] [1797001227.645547733] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001231.522729243] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL to O_IN
+[fleet_manager_node-20] [INFO] [1797001231.546123144] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_IN
+[fleet_manager_node-20] [INFO] [1797001231.556577244] [fleet_manager]: ORDER_SENT pode1-33: base to O_IN, horizon to O_F
+[fleet_manager_node-20] [INFO] [1797001234.343123052] [fleet_manager]: SEGMENT_DONE pode3-22 seq 2 (follow_path) to O_F
+[fleet_manager_node-20] [INFO] [1797001234.344580152] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1797001236.075845160] [fleet_manager]: SEGMENT_DONE pode1-33 seq 1 (nav_goal) to M_E
+[sim_stand_in-18] [INFO] [1797001237.709528267] [sim_stand_in]: pode3: dock OUTBOUND ok (7.1, -5.0) cm
+[fleet_manager_node-20] [INFO] [1797001237.775393167] [fleet_manager]: DOCKED at OUTBOUND: x 7.1 cm, y -5.0 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001238.603367171] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[pode_fsm_node-12] [INFO] [1797001238.610480671] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001238.616814171] [fleet_manager]: ORDER_UPDATED pode2-28 update 2: base to Q1
+[component_container_isolated-10] [ERROR] [1797001240.920800681] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[fleet_manager_node-20] [INFO] [1797001241.020948581] [fleet_manager]: SEGMENT_DONE pode2-28 seq 2 (nav_goal) to Q2
+[fleet_manager_node-20] [INFO] [1797001241.021735581] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-20] [INFO] [1797001241.023692081] [fleet_manager]: ORDER_UPDATED pode2-28 update 3: base to W_F
+[pode_fsm_node-12] [INFO] [1797001241.027977981] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001245.725949910] [fleet_manager]: SEGMENT_DONE pode2-28 seq 3 (follow_path) to Q1
+[fleet_manager_node-20] [INFO] [1797001246.497030115] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to Q2
+[fleet_manager_node-20] [INFO] [1797001246.497737315] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-20] [INFO] [1797001246.508321215] [fleet_manager]: ORDER_SENT pode3-38: base to Q2, horizon to W_F
+[fleet_manager_node-20] [INFO] [1797001249.561449334] [fleet_manager]: SEGMENT_DONE pode2-28 seq 4 (follow_path) to W_F
+[fleet_manager_node-20] [INFO] [1797001249.566918134] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-20] [INFO] [1797001250.457754830] [fleet_manager]: SEGMENT_DONE pode1-33 seq 2 (nav_goal) to O_IN
+[fleet_manager_node-20] [INFO] [1797001250.458706530] [fleet_manager]: BASE_END_WAIT stands at O_IN, the next stretch is not taken yet
+[sim_stand_in-18] [INFO] [1797001252.827759421] [sim_stand_in]: pode2: dock WORK ok (-6.3, -6.9) cm
+[fleet_manager_node-20] [INFO] [1797001252.897764721] [fleet_manager]: DOCKED at WORK: x -6.3 cm, y -6.9 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001252.898483821] [fleet_manager]: ORDER_BOUND R-005
+[sim_stand_in-18] [INFO] [1797001253.623755218] [pode3.plan_keep]: changed the route: new plan 1.71 m, old 0.15 m (the robot is off the kept route)
+[fleet_manager_node-20] [INFO] [1797001253.708058218] [fleet_manager]: SEGMENT_DONE pode3-38 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-20] [INFO] [1797001255.231483513] [fleet_manager]: ZONE_GRANTED HALL+OUT_DOCK to O
+[fleet_manager_node-20] [INFO] [1797001255.233533412] [fleet_manager]: ORDER_UPDATED pode1-33 update 1: base to O_F
+[pode_fsm_node-7] [INFO] [1797001255.240894412] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_check-25] [INFO] [1797001256.831251907] [fleet_check]: min distance 0.26 m ['pode1', 'pode2'], stops 11 (4 while MOVING), outside held zones 0/9822 (no zone held 0), sim 120.31 s, rtf 0.926
+[fleet_manager_node-20] [INFO] [1797001258.490579712] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-20] [INFO] [1797001258.491368912] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-20] [INFO] [1797001258.492040512] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_X
+[fleet_manager_node-20] [INFO] [1797001258.504245612] [fleet_manager]: ORDER_SENT pode2-42: base to O_X, horizon to O_F
+[fleet_manager_node-20] [INFO] [1797001259.542671720] [fleet_manager]: SEGMENT_DONE pode1-33 seq 3 (follow_path) to O_F
+[fleet_manager_node-20] [INFO] [1797001259.543357420] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1797001262.699983845] [sim_stand_in]: pode1: dock OUTBOUND ok (7.8, -8.1) cm
+[fleet_manager_node-20] [INFO] [1797001262.794974346] [fleet_manager]: DOCKED at OUTBOUND: x 7.8 cm, y -8.1 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001265.994002165] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-20] [INFO] [1797001265.996507665] [fleet_manager]: ORDER_UPDATED pode3-38 update 1: base to Q1
+[pode_fsm_node-17] [INFO] [1797001266.006658264] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001268.167737750] [fleet_manager]: SEGMENT_DONE pode3-38 seq 2 (nav_goal) to Q2
+[fleet_manager_node-20] [INFO] [1797001268.170099250] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-20] [INFO] [1797001268.176975850] [fleet_manager]: ORDER_UPDATED pode3-38 update 2: base to W_F
+[pode_fsm_node-17] [INFO] [1797001268.201379550] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001271.356995829] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-1
+[fleet_manager_node-20] [INFO] [1797001271.363737629] [fleet_manager]: ORDER_SENT pode1-47: base to O_OUT, horizon to E-1
+[fleet_manager_node-20] [INFO] [1797001272.679891420] [fleet_manager]: SEGMENT_DONE pode3-38 seq 3 (follow_path) to Q1
+[fleet_manager_node-20] [INFO] [1797001272.784625619] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-20] [INFO] [1797001272.792617319] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-20] [INFO] [1797001272.793289119] [fleet_manager]: STANDBY_LEFT W is free, drops the way to P-1
+[pode_fsm_node-7] [INFO] [1797001272.800472619] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001272.801027519] [fleet_manager]: ORDER_UPDATED pode1-47 update 1: base to Q2
+[fleet_manager_node-20] [INFO] [1797001274.718404615] [fleet_manager]: SEGMENT_DONE pode2-42 seq 1 (follow_path) to O_X
+[fleet_manager_node-20] [INFO] [1797001274.725069815] [fleet_manager]: BASE_END_WAIT stands at O_X, the next stretch is not taken yet
+[fleet_manager_node-20] [INFO] [1797001276.594299816] [fleet_manager]: SEGMENT_DONE pode3-38 seq 4 (follow_path) to W_F
+[fleet_manager_node-20] [INFO] [1797001276.599201116] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-20] [INFO] [1797001278.944298617] [fleet_manager]: SEGMENT_DONE pode1-47 seq 1 (follow_path) to O_OUT
+[sim_stand_in-18] [INFO] [1797001279.823618117] [sim_stand_in]: pode3: dock WORK ok (-6.7, -5.8) cm
+[fleet_manager_node-20] [INFO] [1797001279.867530917] [fleet_manager]: DOCKED at WORK: x -6.7 cm, y -5.8 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001279.868250517] [fleet_manager]: ORDER_BOUND R-006
+[fleet_manager_node-20] [INFO] [1797001280.421103017] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-20] [INFO] [1797001280.423825517] [fleet_manager]: ORDER_UPDATED pode2-42 update 1: base to O_F
+[pode_fsm_node-12] [INFO] [1797001280.438362317] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[gz_server-1] NodeShared::Publish() Error: Interrupted system call
+[fleet_manager_node-20] [INFO] [1797001284.281359324] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL to O_IN
+[fleet_manager_node-20] [INFO] [1797001284.292979424] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_IN
+[fleet_manager_node-20] [INFO] [1797001284.297204024] [fleet_manager]: ORDER_SENT pode3-52: base to O_IN, horizon to O_F
+[fleet_manager_node-20] [INFO] [1797001286.368245329] [fleet_manager]: SEGMENT_DONE pode2-42 seq 2 (follow_path) to O_F
+[fleet_manager_node-20] [INFO] [1797001286.368981929] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1797001288.530113833] [fleet_manager]: SEGMENT_DONE pode3-52 seq 1 (nav_goal) to M_E
+[sim_stand_in-18] [INFO] [1797001289.508037036] [sim_stand_in]: pode2: dock OUTBOUND ok (5.4, -5.1) cm
+[fleet_manager_node-20] [INFO] [1797001289.597353636] [fleet_manager]: DOCKED at OUTBOUND: x 5.4 cm, y -5.1 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001291.028877740] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-20] [INFO] [1797001291.036394440] [fleet_manager]: ORDER_UPDATED pode1-47 update 2: base to Q1
+[pode_fsm_node-7] [INFO] [1797001291.038271340] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001293.367240647] [fleet_manager]: SEGMENT_DONE pode1-47 seq 2 (nav_goal) to Q2
+[fleet_manager_node-20] [INFO] [1797001293.368852647] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-20] [INFO] [1797001293.371057547] [fleet_manager]: ORDER_UPDATED pode1-47 update 3: base to W_F
+[pode_fsm_node-7] [INFO] [1797001293.378081347] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001297.917439661] [fleet_manager]: SEGMENT_DONE pode1-47 seq 3 (follow_path) to Q1
+[fleet_manager_node-20] [INFO] [1797001298.007434261] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to Q2
+[fleet_manager_node-20] [INFO] [1797001298.008086861] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-20] [INFO] [1797001298.019952261] [fleet_manager]: ORDER_SENT pode2-57: base to Q2, horizon to W_F
+[fleet_manager_node-20] [INFO] [1797001301.237265672] [fleet_manager]: SEGMENT_DONE pode3-52 seq 2 (nav_goal) to O_IN
+[fleet_manager_node-20] [INFO] [1797001301.237896972] [fleet_manager]: BASE_END_WAIT stands at O_IN, the next stretch is not taken yet
+[fleet_manager_node-20] [INFO] [1797001301.238563672] [fleet_manager]: SEGMENT_DONE pode1-47 seq 4 (follow_path) to W_F
+[fleet_manager_node-20] [INFO] [1797001301.240533672] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[sim_stand_in-18] [INFO] [1797001304.433444783] [sim_stand_in]: pode1: dock WORK ok (-6.0, -7.2) cm
+[fleet_manager_node-20] [INFO] [1797001304.498631083] [fleet_manager]: DOCKED at WORK: x -6.0 cm, y -7.2 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001304.499338683] [fleet_manager]: ORDER_BOUND R-007
+[sim_stand_in-18] [INFO] [1797001304.624208583] [pode2.plan_keep]: changed the route: new plan 1.71 m, old 0.18 m (the robot is off the kept route)
+[fleet_manager_node-20] [INFO] [1797001304.802149684] [fleet_manager]: SEGMENT_DONE pode2-57 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-20] [INFO] [1797001305.807025087] [fleet_manager]: ZONE_GRANTED HALL+OUT_DOCK to O
+[pode_fsm_node-17] [INFO] [1797001305.815537987] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001305.827699787] [fleet_manager]: ORDER_UPDATED pode3-52 update 1: base to O_F
+[fleet_manager_node-20] [INFO] [1797001309.976165202] [fleet_manager]: SEGMENT_DONE pode3-52 seq 3 (follow_path) to O_F
+[fleet_manager_node-20] [INFO] [1797001309.978229102] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-20] [INFO] [1797001309.979567302] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-20] [INFO] [1797001309.981257002] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_X
+[fleet_manager_node-20] [INFO] [1797001309.983665702] [fleet_manager]: ORDER_SENT pode1-61: base to O_X, horizon to O_F
+[fleet_manager_node-20] [INFO] [1797001309.984337702] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1797001313.306984514] [sim_stand_in]: pode3: dock OUTBOUND ok (8.1, -8.5) cm
+[fleet_manager_node-20] [INFO] [1797001313.400500814] [fleet_manager]: DOCKED at OUTBOUND: x 8.1 cm, y -8.5 cm, yaw 0.0 deg
+[fleet_check-25] [INFO] [1797001316.832636629] [fleet_check]: min distance 0.26 m ['pode1', 'pode2'], stops 18 (6 while MOVING), outside held zones 0/14556 (no zone held 0), sim 177.12 s, rtf 0.932
+[fleet_manager_node-20] [INFO] [1797001317.191887430] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[pode_fsm_node-12] [INFO] [1797001317.197531830] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001317.201894430] [fleet_manager]: ORDER_UPDATED pode2-57 update 1: base to Q1
+[fleet_manager_node-20] [INFO] [1797001319.385351139] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-20] [INFO] [1797001319.394287839] [fleet_manager]: ORDER_UPDATED pode2-57 update 2: base to W_F
+[pode_fsm_node-12] [INFO] [1797001319.397015839] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-10] [ERROR] [1797001319.432620540] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[fleet_manager_node-20] [INFO] [1797001319.477974140] [fleet_manager]: SEGMENT_DONE pode2-57 seq 2 (nav_goal) to Q2
+[fleet_manager_node-20] [INFO] [1797001321.941452350] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-1
+[fleet_manager_node-20] [INFO] [1797001321.960808850] [fleet_manager]: ORDER_SENT pode3-66: base to E-1
+[fleet_manager_node-20] [INFO] [1797001324.000989358] [fleet_manager]: SEGMENT_DONE pode2-57 seq 3 (follow_path) to Q1
+[fleet_manager_node-20] [INFO] [1797001326.340386267] [fleet_manager]: SEGMENT_DONE pode1-61 seq 1 (follow_path) to O_X
+[fleet_manager_node-20] [INFO] [1797001326.341119567] [fleet_manager]: BASE_END_WAIT stands at O_X, the next stretch is not taken yet
+[fleet_manager_node-20] [INFO] [1797001328.595520376] [fleet_manager]: SEGMENT_DONE pode2-57 seq 4 (follow_path) to W_F
+[fleet_manager_node-20] [INFO] [1797001328.596306876] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-20] [INFO] [1797001329.106452978] [fleet_manager]: SEGMENT_DONE pode3-66 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-20] [INFO] [1797001329.950522182] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[pode_fsm_node-7] [INFO] [1797001329.957577782] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001329.961937082] [fleet_manager]: ORDER_UPDATED pode1-61 update 1: base to O_F
+[sim_stand_in-18] [INFO] [1797001331.856188188] [sim_stand_in]: pode2: dock WORK ok (-6.1, -6.4) cm
+[fleet_manager_node-20] [INFO] [1797001331.919329389] [fleet_manager]: DOCKED at WORK: x -6.1 cm, y -6.4 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001331.921082989] [fleet_manager]: ORDER_BOUND R-008
+[fleet_manager_node-20] [INFO] [1797001334.425857898] [fleet_manager]: SEGMENT_DONE pode3-66 seq 2 (nav_goal) to E-1
+[fleet_manager_node-20] [INFO] [1797001334.426556698] [fleet_manager]: DOCK_FRONT faces the marker at E-1, docks into P-1
+[fleet_manager_node-20] [INFO] [1797001335.961914203] [fleet_manager]: SEGMENT_DONE pode1-61 seq 2 (follow_path) to O_F
+[fleet_manager_node-20] [INFO] [1797001335.973238703] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1797001336.303765205] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-20] [INFO] [1797001336.307665205] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-20] [INFO] [1797001336.312338005] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_X
+[fleet_manager_node-20] [INFO] [1797001336.316618905] [fleet_manager]: ORDER_SENT pode2-72: base to O_X, horizon to O_F
+[sim_stand_in-18] [INFO] [1797001339.238694811] [sim_stand_in]: pode1: dock OUTBOUND ok (5.0, -5.4) cm
+[fleet_manager_node-20] [INFO] [1797001339.316791911] [fleet_manager]: DOCKED at OUTBOUND: x 5.0 cm, y -5.4 cm, yaw 0.0 deg
+[sim_stand_in-18] [INFO] [1797001347.162869117] [sim_stand_in]: pode3: dock P-1 ok (3.5, 0.5) cm, min gap shelf -0.003 m wall 0.023 m
+[sim_stand_in-18] [INFO] [1797001347.184281317] [sim_stand_in]: PARK_DOCK robot=pode3 dock=P-1 ok=1 ex_cm=3.5 ey_cm=0.5 min_shelf_m=-0.003 min_wall_m=0.023 body_r_m=0.085 why=-
+[fleet_manager_node-20] [INFO] [1797001347.298173317] [fleet_manager]: DOCKED at P-1: x 3.5 cm, y 0.5 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001348.654460915] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-2
+[fleet_manager_node-20] [INFO] [1797001348.656519815] [fleet_manager]: ORDER_SENT pode1-74: base to E-2
+[fleet_manager_node-20] [INFO] [1797001353.455666210] [fleet_manager]: SEGMENT_DONE pode2-72 seq 1 (follow_path) to O_X
+[fleet_manager_node-20] [INFO] [1797001353.457304310] [fleet_manager]: BASE_END_WAIT stands at O_X, the next stretch is not taken yet
+[fleet_manager_node-20] [INFO] [1797001355.282076107] [fleet_manager]: SEGMENT_DONE pode1-74 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-20] [INFO] [1797001356.379248205] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[pode_fsm_node-12] [INFO] [1797001356.391056205] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[fleet_manager_node-20] [INFO] [1797001356.392445105] [fleet_manager]: ORDER_UPDATED pode2-72 update 1: base to O_F
+[fleet_manager_node-20] [INFO] [1797001361.246093797] [fleet_manager]: SEGMENT_DONE pode1-74 seq 2 (nav_goal) to E-2
+[fleet_manager_node-20] [INFO] [1797001361.246783597] [fleet_manager]: DOCK_FRONT faces the marker at E-2, docks into P-2
+[fleet_manager_node-20] [INFO] [1797001362.768059580] [fleet_manager]: SEGMENT_DONE pode2-72 seq 2 (follow_path) to O_F
+[fleet_manager_node-20] [INFO] [1797001362.769861480] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[sim_stand_in-18] [INFO] [1797001366.509383722] [sim_stand_in]: pode2: dock OUTBOUND ok (6.4, -5.6) cm
+[fleet_manager_node-20] [INFO] [1797001366.601890221] [fleet_manager]: DOCKED at OUTBOUND: x 6.4 cm, y -5.6 cm, yaw 0.0 deg
+[sim_stand_in-18] [INFO] [1797001374.737409582] [sim_stand_in]: pode1: dock P-2 ok (-0.4, 0.5) cm, min gap shelf 0.032 m wall 0.023 m
+[sim_stand_in-18] [INFO] [1797001374.739567782] [sim_stand_in]: PARK_DOCK robot=pode1 dock=P-2 ok=1 ex_cm=-0.4 ey_cm=0.5 min_shelf_m=0.032 min_wall_m=0.023 body_r_m=0.085 why=-
+[fleet_manager_node-20] [INFO] [1797001374.843255882] [fleet_manager]: DOCKED at P-2: x -0.4 cm, y 0.5 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001375.303342583] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-3
+[fleet_manager_node-20] [INFO] [1797001375.333207483] [fleet_manager]: ORDER_SENT pode2-79: base to E-3
+[fleet_manager_node-20] [INFO] [1797001382.293391205] [fleet_manager]: SEGMENT_DONE pode2-79 seq 1 (follow_path) to O_OUT
+[fleet_check-25] [INFO] [1797001386.831093823] [fleet_check]: min distance 0.221 m ['pode1', 'pode3'], stops 25 (8 while MOVING), outside held zones 0/19908 (no zone held 0), sim 241.34 s, rtf 0.928
+[fleet_manager_node-20] [INFO] [1797001391.213178841] [fleet_manager]: SEGMENT_DONE pode2-79 seq 2 (nav_goal) to E-3
+[fleet_manager_node-20] [INFO] [1797001391.213928341] [fleet_manager]: DOCK_FRONT faces the marker at E-3, docks into P-3
+[scenario_monitor_node-26] [INFO] [1797001393.074998048] [scenario_monitor]: scenario PASS: shipped 8, partial 0, held 0 of 8 in 256 s, results in /home/pjw/gz_runs/s1211g4d/g4/run1
+[INFO] [scenario_monitor_node-26]: process has finished cleanly [pid 328394]
+[INFO] [launch]: process[scenario_monitor_node-26] was required: shutting down launched system
+[INFO] [fleet_check-25]: sending signal 'SIGINT' to process[fleet_check-25]
+[INFO] [fake_bridge_node-24]: sending signal 'SIGINT' to process[fake_bridge_node-24]
+[INFO] [fake_central_node-23]: sending signal 'SIGINT' to process[fake_central_node-23]
+[INFO] [fake_arm_node-22]: sending signal 'SIGINT' to process[fake_arm_node-22]
+[INFO] [fake_workcell_node-21]: sending signal 'SIGINT' to process[fake_workcell_node-21]
+[INFO] [fleet_manager_node-20]: sending signal 'SIGINT' to process[fleet_manager_node-20]
+[INFO] [sim_stand_in-18]: sending signal 'SIGINT' to process[sim_stand_in-18]
+[INFO] [pode_fsm_node-17]: sending signal 'SIGINT' to process[pode_fsm_node-17]
+[INFO] [scan_filter-16]: sending signal 'SIGINT' to process[scan_filter-16]
+[INFO] [component_container_isolated-15]: sending signal 'SIGINT' to process[component_container_isolated-15]
+[INFO] [robot_state_publisher-13]: sending signal 'SIGINT' to process[robot_state_publisher-13]
+[INFO] [pode_fsm_node-12]: sending signal 'SIGINT' to process[pode_fsm_node-12]
+[INFO] [scan_filter-11]: sending signal 'SIGINT' to process[scan_filter-11]
+[INFO] [component_container_isolated-10]: sending signal 'SIGINT' to process[component_container_isolated-10]
+[INFO] [robot_state_publisher-8]: sending signal 'SIGINT' to process[robot_state_publisher-8]
+[INFO] [pode_fsm_node-7]: sending signal 'SIGINT' to process[pode_fsm_node-7]
+[INFO] [scan_filter-6]: sending signal 'SIGINT' to process[scan_filter-6]
+[INFO] [component_container_isolated-5]: sending signal 'SIGINT' to process[component_container_isolated-5]
+[INFO] [robot_state_publisher-3]: sending signal 'SIGINT' to process[robot_state_publisher-3]
+[INFO] [parameter_bridge-2]: sending signal 'SIGINT' to process[parameter_bridge-2]
+[INFO] [gz_server-1]: sending signal 'SIGINT' to process[gz_server-1]
+[fleet_check-25] {"min_distance_m": 0.221, "min_distance_pair": ["pode1", "pode3"], "min_distance_at_s": 238.25, "stops": 26, "stops_while_moving": 8, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 20430, "sim_span_s": 247.61, "wall_span_s": 266.64, "real_time_factor": 0.929, "keepout_depth_m": 0.0, "keepout_zone": null, "keepout_robot": null, "keepout_at_s": null, "robots": {"pode1": {"stops": 9, "stops_while_moving": 2, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 6810, "worst_outside_m": 0.0, "keepout_depth_m": 0.0, "keepout_samples": 0, "keepout_checked_samples": 3234}, "pode2": {"stops": 10, "stops_while_moving": 3, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 6810, "worst_outside_m": 0.0, "keepout_depth_m": 0.0, "keepout_samples": 0, "keepout_checked_samples": 3097}, "pode3": {"stops": 7, "stops_while_moving": 3, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 6810, "worst_outside_m": 0.0, "keepout_depth_m": 0.0, "keepout_samples": 0, "keepout_checked_samples": 4308}}}
+[scan_filter-16] Exception in thread Thread-1 (run_func):
+[scan_filter-16] Traceback (most recent call last):
+[scan_filter-16]   File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+[scan_filter-16]     self.run()
+[scan_filter-16]   File "/usr/lib/python3.12/threading.py", line 1010, in run
+[scan_filter-16]     self._target(*self._args, **self._kwargs)
+[scan_filter-16]   File "/opt/ros/jazzy/lib/python3.12/site-packages/tf2_ros/transform_listener.py", line 109, in run_func
+[scan_filter-16]     self.executor.spin()
+[scan_filter-16]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[scan_filter-16]     self._spin_once_impl()
+[scan_filter-16]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[scan_filter-16]     handler, entity, node = self.wait_for_ready_callbacks(
+[scan_filter-16]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[scan_filter-16]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[scan_filter-16]     return next(self._cb_iter)
+[sim_stand_in-18] [ERROR] [1797001393.592013150] [sim_stand_in.action_server]: Error raised in execute callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[sim_stand_in-18] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[sim_stand_in-18] Traceback (most recent call last):
+[scan_filter-16]            ^^^^^^^^^^^^^^^^^^^
+[scan_filter-16]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[scan_filter-16]     wait_set = _rclpy.WaitSet(
+[scan_filter-16]                ^^^^^^^^^^^^^^^
+[scan_filter-16] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[sim_stand_in-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/action/server.py", line 360, in _execute_goal
+[sim_stand_in-18]     execute_result = await await_or_execute(execute_callback, goal_handle)
+[sim_stand_in-18]                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[sim_stand_in-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 115, in await_or_execute
+[sim_stand_in-18]     return callback(*args)
+[sim_stand_in-18]            ^^^^^^^^^^^^^^^
+[sim_stand_in-18]   File "/home/pjw/gg_build/s1211/g4/src/build/fleet_gz_sim/fleet_gz_sim/stand_in_node.py", line 110, in <lambda>
+[sim_stand_in-18]     execute_callback=lambda handle, r=robot: self._dock(r, handle),
+[sim_stand_in-18]                                              ^^^^^^^^^^^^^^^^^^^^^
+[sim_stand_in-18]   File "/home/pjw/gg_build/s1211/g4/src/build/fleet_gz_sim/fleet_gz_sim/stand_in_node.py", line 170, in _dock
+[sim_stand_in-18]     return self._park(robot, handle, turn, plan)
+[sim_stand_in-18]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[sim_stand_in-18]   File "/home/pjw/gg_build/s1211/g4/src/build/fleet_gz_sim/fleet_gz_sim/stand_in_node.py", line 251, in _park
+[sim_stand_in-18]     pub.publish(Twist())  # 어떻게 끝나든 바퀴를 세운다
+[sim_stand_in-18]     ^^^^^^^^^^^^^^^^^^^^
+[sim_stand_in-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 70, in publish
+[sim_stand_in-18]     self.__publisher.publish(msg)
+[sim_stand_in-18] rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[robot_state_publisher-13] [INFO] [1797001393.606255550] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[sim_stand_in-18] [WARN] [1797001393.608822450] [sim_stand_in.action_server]: Goal state not set, assuming aborted. Goal ID: [ 63 207 229  98  71  53  64 140 159 206 133 126 115 135 146 200]
+[sim_stand_in-18] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[robot_state_publisher-8] [INFO] [1797001393.633639551] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[scan_filter-6] Exception in thread Thread-1 (run_func):
+[scan_filter-6] Traceback (most recent call last):
+[scan_filter-6]   File "/usr/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+[scan_filter-6]     self.run()
+[scan_filter-6]   File "/usr/lib/python3.12/threading.py", line 1010, in run
+[scan_filter-6]     self._target(*self._args, **self._kwargs)
+[scan_filter-6]   File "/opt/ros/jazzy/lib/python3.12/site-packages/tf2_ros/transform_listener.py", line 109, in run_func
+[scan_filter-6]     self.executor.spin()
+[scan_filter-6]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[scan_filter-6]     self._spin_once_impl()
+[scan_filter-6]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[scan_filter-6]     handler, entity, node = self.wait_for_ready_callbacks(
+[scan_filter-6]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[scan_filter-6]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[scan_filter-6]     return next(self._cb_iter)
+[scan_filter-6]            ^^^^^^^^^^^^^^^^^^^
+[scan_filter-6]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[scan_filter-6]     wait_set = _rclpy.WaitSet(
+[scan_filter-6]                ^^^^^^^^^^^^^^^
+[scan_filter-6] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[robot_state_publisher-3] [INFO] [1797001393.667776051] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[parameter_bridge-2] [INFO] [1797001393.675299451] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-10] [ERROR] [1797001393.682341251] [pode2.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-10] [WARN] [1797001393.684646151] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-10] [WARN] [1797001393.684668451] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-10] [ERROR] [1797001393.684677651] [pode2.amcl]: Unable to start transition 4 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [ERROR] [1797001393.742323051] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [ERROR] [1797001393.772165451] [pode1.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[INFO] [robot_state_publisher-13]: process has finished cleanly [pid 327861]
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 327840]
+[INFO] [robot_state_publisher-8]: process has finished cleanly [pid 327856]
+[INFO] [fake_bridge_node-24]: process has finished cleanly [pid 328392]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 327841]
+[INFO] [fake_arm_node-22]: process has finished cleanly [pid 328390]
+[INFO] [fake_central_node-23]: process has finished cleanly [pid 328391]
+[INFO] [fleet_check-25]: process has finished cleanly [pid 328393]
+[component_container_isolated-10] [ERROR] [1797001394.025897051] [pode2.lifecycle_manager_localization]: Failed to change state for node: amcl
+[INFO] [fake_workcell_node-21]: process has finished cleanly [pid 328389]
+[INFO] [scan_filter-16]: process has finished cleanly [pid 327864]
+[INFO] [scan_filter-6]: process has finished cleanly [pid 327853]
+[INFO] [scan_filter-11]: process has finished cleanly [pid 327859]
+[component_container_isolated-10] [WARN] [1797001394.143171850] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001394.143236050] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001394.143243550] [pode2.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [ERROR] [1797001394.144254150] [pode2.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-10] [WARN] [1797001394.144740150] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001394.144772550] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001394.144777350] [pode2.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [ERROR] [1797001394.145346950] [pode2.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-5] [WARN] [1797001394.176839950] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001394.176888550] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001394.176900150] [pode1.amcl]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [WARN] [1797001394.176886950] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001394.176903450] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001394.176910450] [pode3.amcl]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [ERROR] [1797001394.178114950] [pode3.lifecycle_manager_localization]: Failed to change state for node: amcl
+[component_container_isolated-15] [WARN] [1797001394.178863550] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001394.178883150] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001394.178888150] [pode3.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1797001394.178781450] [pode1.lifecycle_manager_localization]: Failed to change state for node: amcl
+[component_container_isolated-15] [ERROR] [1797001394.179499550] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-15] [WARN] [1797001394.180085850] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001394.180121350] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001394.180130250] [pode3.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797001394.180672750] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001394.180689550] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001394.180694550] [pode1.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[INFO] [pode_fsm_node-7]: process has finished cleanly [pid 327854]
+[INFO] [pode_fsm_node-17]: process has finished cleanly [pid 327865]
+[component_container_isolated-5] [ERROR] [1797001394.181857150] [pode1.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-5] [WARN] [1797001394.182529750] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001394.182546250] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001394.182550850] [pode1.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [ERROR] [1797001394.182035450] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-15] [WARN] [1797001394.182716550] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001394.182729750] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001394.182732750] [pode3.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [WARN] [1797001394.183607950] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001394.183624650] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001394.183629250] [pode3.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1797001394.183750650] [pode1.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-5] [WARN] [1797001394.184489050] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001394.184504750] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001394.184509350] [pode1.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [WARN] [1797001394.184527250] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001394.184541550] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001394.184545950] [pode3.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797001394.185560750] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001394.185577550] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001394.185582250] [pode1.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797001394.186372350] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001394.186387450] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001394.186391650] [pode1.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [ERROR] [1797001394.189491250] [pode2.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[INFO] [pode_fsm_node-12]: process has finished cleanly [pid 327860]
+[component_container_isolated-10] [WARN] [1797001394.192260250] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001394.192279750] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001394.192284650] [pode2.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [WARN] [1797001394.194166950] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001394.194235750] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001394.194244950] [pode2.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [WARN] [1797001394.195568850] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001394.195607950] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001394.195614450] [pode2.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[INFO] [fleet_manager_node-20]: process has finished cleanly [pid 328388]
+[sim_stand_in-18] The following exception was never retrieved: Failed get goal status array: feedback publisher is invalid, at ./src/rcl_action/action_server.c:1004
+[component_container_isolated-15] [ERROR] [1797001394.394952850] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-5] [ERROR] [1797001394.404339950] [pode1.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[INFO] [sim_stand_in-18]: process has finished cleanly [pid 327866]
+[component_container_isolated-10] [WARN] [1797001394.894835648] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001394.894875948] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001394.894881348] [pode2.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [ERROR] [1797001394.896283748] [pode2.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-10] [WARN] [1797001394.974523148] [rcl_lifecycle]: No transition matching 2 found for current state cleaningup
+[component_container_isolated-10] [WARN] [1797001394.974560448] [rcl_lifecycle]: No transition matching 2 found for current state cleaningup
+[component_container_isolated-10] [ERROR] [1797001394.974565548] [pode2.bt_navigator]: Unable to start transition 2 from current state cleaningup: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [ERROR] [1797001394.975564048] [pode2.lifecycle_manager_navigation]: Failed to change state for node: bt_navigator
+[component_container_isolated-10] [WARN] [1797001395.200900847] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001395.200941647] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001395.200946547] [pode2.behavior_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [WARN] [1797001395.495270247] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001395.495317047] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001395.495325147] [pode3.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [ERROR] [1797001395.496157547] [pode3.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-5] [WARN] [1797001395.543710946] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001395.543751146] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001395.543757946] [pode1.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1797001395.545059746] [pode1.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-15] [WARN] [1797001395.592015046] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001395.592062246] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001395.592069446] [pode3.bt_navigator]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797001395.683015946] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001395.683060446] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001395.683065446] [pode1.bt_navigator]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-15] [WARN] [1797001395.714905846] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001395.715072846] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001395.715127346] [pode3.behavior_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797001395.843831446] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001395.843879846] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001395.843886946] [pode1.behavior_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [WARN] [1797001395.860018646] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001395.860063946] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001395.860071946] [pode2.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [ERROR] [1797001396.170852245] [pode2.lifecycle_manager_keepout]: CRITICAL FAILURE: SERVER keepout_mask_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-15] [WARN] [1797001396.181111145] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [WARN] [1797001396.181153545] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-15] [ERROR] [1797001396.181160645] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [WARN] [1797001396.296917044] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001396.296981544] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001396.296988244] [pode2.keepout_mask_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] [ERROR] [1797001396.297449344] [pode2.lifecycle_manager_keepout]: Failed to change state for node: keepout_mask_server
+[component_container_isolated-10] [WARN] [1797001396.305761144] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [WARN] [1797001396.305806044] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-10] [ERROR] [1797001396.305813244] [pode2.keepout_mask_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797001396.373380444] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797001396.373429644] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797001396.373436844] [pode1.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-10] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[component_container_isolated-15] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [component_container_isolated-15]: process[component_container_isolated-15] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[INFO] [component_container_isolated-15]: sending signal 'SIGTERM' to process[component_container_isolated-15]
+[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[INFO] [component_container_isolated-10]: sending signal 'SIGTERM' to process[component_container_isolated-10]
+[INFO] [component_container_isolated-5]: sending signal 'SIGTERM' to process[component_container_isolated-5]
+[INFO] [gz_server-1]: sending signal 'SIGTERM' to process[gz_server-1]
+[ERROR] [component_container_isolated-15]: process[component_container_isolated-15] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[ERROR] [component_container_isolated-10]: process[component_container_isolated-10] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[ERROR] [component_container_isolated-5]: process[component_container_isolated-5] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[ERROR] [gz_server-1]: process[gz_server-1] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[INFO] [component_container_isolated-15]: sending signal 'SIGKILL' to process[component_container_isolated-15]
+[INFO] [component_container_isolated-10]: sending signal 'SIGKILL' to process[component_container_isolated-10]
+[INFO] [component_container_isolated-5]: sending signal 'SIGKILL' to process[component_container_isolated-5]
+[INFO] [gz_server-1]: sending signal 'SIGKILL' to process[gz_server-1]
+[ERROR] [component_container_isolated-15]: process has died [pid 327863, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_xe6t7m50 -r /tf:=tf -r /tf_static:=tf_static'].
+[ERROR] [component_container_isolated-10]: process has died [pid 327858, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode2 -p use_sim_time:=True --params-file /tmp/launch_params_2r397aid -r /tf:=tf -r /tf_static:=tf_static'].
+[ERROR] [component_container_isolated-5]: process has died [pid 327849, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode1 -p use_sim_time:=True --params-file /tmp/launch_params_tw0m2hlu -r /tf:=tf -r /tf_static:=tf_static'].
+[ERROR] [gz_server-1]: process has died [pid 327839, exit code -9, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/s1211/g4/src/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_v7.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

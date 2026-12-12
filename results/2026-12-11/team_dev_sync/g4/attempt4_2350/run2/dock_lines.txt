@@ -1,0 +1,16 @@
+[fleet_manager_node-20] [INFO] [1797001523.977527157] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-20] [INFO] [1797001527.271776460] [fleet_manager]: DOCKED at WORK: x -6.6 cm, y -5.9 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001543.185991325] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-20] [INFO] [1797001546.434919327] [fleet_manager]: DOCKED at WORK: x -6.3 cm, y -7.4 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001554.238905928] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1797001557.766150529] [fleet_manager]: DOCKED at OUTBOUND: x 6.7 cm, y -5.7 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001575.461636233] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-20] [INFO] [1797001578.731635834] [fleet_manager]: DOCKED at WORK: x -7.1 cm, y -6.5 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001587.986762605] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1797001591.439725551] [fleet_manager]: DOCKED at OUTBOUND: x 6.2 cm, y -5.9 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001613.805888619] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-20] [INFO] [1797001617.238743211] [fleet_manager]: DOCKED at OUTBOUND: x 8.0 cm, y -8.0 cm, yaw 0.0 deg
+[fleet_manager_node-20] [INFO] [1797001638.457097554] [fleet_manager]: DOCK_FRONT faces the marker at E-1, docks into P-1
+[sim_stand_in-18] [INFO] [1797001650.909617631] [sim_stand_in]: pode3: dock P-1 ok (3.0, 0.5) cm, min gap shelf 0.002 m wall 0.023 m
+[sim_stand_in-18] [INFO] [1797001650.910282931] [sim_stand_in]: PARK_DOCK robot=pode3 dock=P-1 ok=1 ex_cm=3.0 ey_cm=0.5 min_shelf_m=0.002 min_wall_m=0.023 body_r_m=0.085 why=-
+[fleet_manager_node-20] [INFO] [1797001650.935831731] [fleet_manager]: DOCKED at P-1: x 3.0 cm, y 0.5 cm, yaw 0.0 deg

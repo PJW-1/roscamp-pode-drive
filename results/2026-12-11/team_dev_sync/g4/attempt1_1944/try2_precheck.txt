@@ -1,0 +1,4 @@
+precheck: domain 86 not empty: /clock
+/pode1/amcl/transition_event
+/pode1/amcl_pose
+/pode1/bond

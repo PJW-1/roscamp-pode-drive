@@ -1,4 +1,6 @@
 """Task 2: CHECK · 부분 UNIQUE · 생성 칼럼 · updated_at (설계 문서 4절)."""
+from pathlib import Path
+
 import psycopg
 import pytest
 from psycopg import errors
@@ -328,3 +330,48 @@ def test_idempotency_keys_unique(conn):
     with pytest.raises(errors.UniqueViolation):
         conn.execute("insert into admin_action (account_id, action, result, request_id) "
                      "values (%s, 'LOCK_RELEASE', 'SENT', 'r1')", (acc,))
+
+
+# 이미 있는 DB의 admin_action CHECK에 ABORT_TRIP을 더하는 마이그레이션 (C-04, U-02). 줄은 그대로 남아야 한다
+MIGRATE = Path(__file__).resolve().parents[1] / "migrate" / "2026-12-08-admin-action-abort-trip.sql"
+OLD_ACTIONS = ("'RESUME_FILL', 'MARK_MISSING', 'FORCE_SHIP', 'FORCE_PARTIAL', 'RETURN_TO_SHELF', "
+               "'CONFIRM_CLEAR', 'REINSTATE', 'FAULT_RESOLVED', 'RESUME_ARM', 'ARM_RECOVER', 'LOCK_RELEASE', "
+               "'LOCK_ENGAGE', 'SERVICE_PAUSE', 'SERVICE_RESUME', 'ESTOP', 'ESTOP_RELEASE', 'SETTING_CHANGE', "
+               "'CLOSE_START', 'CLOSE_CONFIRM', 'CLOSE_CANCEL', 'MOCK_SCENARIO', 'MOCK_ORDER', 'FORCE_CONDITION', "
+               "'FORCE_STATE', 'FORCE_CLEAR', 'CHARGE_END'")
+
+
+def test_migration_adds_abort_trip_and_keeps_rows(conn):
+    acc = make_account(conn)
+    insert = "insert into admin_action (account_id, action, result) values (%s, %s, 'LOCAL')"
+    conn.execute("alter table admin_action drop constraint ck_admin_action_action, "
+                 f"add constraint ck_admin_action_action check (action in ({OLD_ACTIONS}))")
+    conn.execute(insert, (acc, "FORCE_PARTIAL"))
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(insert, (acc, "ABORT_TRIP"))
+    conn.execute(MIGRATE.read_text(encoding="utf-8"))
+    assert conn.execute("select count(*) from admin_action where action = 'FORCE_PARTIAL'").fetchone()[0] == 1
+    conn.execute(insert, (acc, "ABORT_TRIP"))
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(insert, (acc, "DELETE_ALL"))
+
+
+# 이미 있는 DB의 admin_action CHECK에 MANUAL_SHIP을 더하는 마이그레이션 (C-05). 줄은 그대로 남아야 한다
+MIGRATE_MANUAL_SHIP = (Path(__file__).resolve().parents[1] / "migrate"
+                       / "2026-12-10-admin-action-manual-ship.sql")
+
+
+def test_migration_adds_manual_ship_and_keeps_rows(conn):
+    acc = make_account(conn)
+    insert = "insert into admin_action (account_id, action, result) values (%s, %s, 'LOCAL')"
+    old = OLD_ACTIONS.replace("'FORCE_PARTIAL',", "'FORCE_PARTIAL', 'ABORT_TRIP',")
+    conn.execute("alter table admin_action drop constraint ck_admin_action_action, "
+                 f"add constraint ck_admin_action_action check (action in ({old}))")
+    conn.execute(insert, (acc, "FORCE_PARTIAL"))
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(insert, (acc, "MANUAL_SHIP"))
+    conn.execute(MIGRATE_MANUAL_SHIP.read_text(encoding="utf-8"))
+    assert conn.execute("select count(*) from admin_action where action = 'FORCE_PARTIAL'").fetchone()[0] == 1
+    conn.execute(insert, (acc, "MANUAL_SHIP"))
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(insert, (acc, "DELETE_ALL"))

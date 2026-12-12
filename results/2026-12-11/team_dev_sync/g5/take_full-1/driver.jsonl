@@ -1,0 +1,21 @@
+{"wall": 1796930589.101, "what": "start", "case": "take_full", "delay_s": 1.0}
+{"wall": 1796930600.931, "what": "event", "level": "INFO", "source": "pode3", "code": "DOCKED", "detail": "at WORK: x 0.9 cm, y 1.1 cm, yaw 0.5 deg"}
+{"wall": 1796930600.94, "what": "event", "level": "INFO", "source": "pode3", "code": "ORDER_BOUND", "detail": "O-001"}
+{"wall": 1796930604.124, "what": "event", "level": "INFO", "source": "pode2", "code": "DOCKED", "detail": "at WORK: x 1.0 cm, y 1.0 cm, yaw 0.7 deg"}
+{"wall": 1796930604.131, "what": "event", "level": "INFO", "source": "pode2", "code": "ORDER_BOUND", "detail": "O-002"}
+{"wall": 1796930606.264, "what": "event", "level": "INFO", "source": "pode3", "code": "DOCKED", "detail": "at OUTBOUND: x 1.0 cm, y 1.0 cm, yaw 0.5 deg"}
+{"wall": 1796930606.315, "what": "event", "level": "WARN", "source": "pode3", "code": "SWAP_RETRY", "detail": "arm_ship attempt 1 failed: PICK_FAILED"}
+{"wall": 1796930606.793, "what": "event", "level": "WARN", "source": "pode3", "code": "SWAP_RETRY", "detail": "arm_ship attempt 2 failed: PICK_FAILED"}
+{"wall": 1796930607.232, "what": "event", "level": "ERROR", "source": "pode3", "code": "SWAP_FAILED", "detail": "arm_ship: PICK_FAILED"}
+{"wall": 1796930607.258, "what": "event", "level": "WARN", "source": "central", "code": "ORDER_HELD", "detail": "O-001 robot=pode3 hold_reason=ARM_FAULT placed=A:1,C:1 missing=- arm_ship: PICK_FAILED"}
+{"wall": 1796930608.243, "what": "call_manual_ship", "robot": "pode3", "request_id": "b9ded1bc-7cef-4b31-99bd-fd1000756f33"}
+{"wall": 1796930608.261, "what": "manual_ship_answer", "accepted": true, "reason": "", "detail": "O-001 SHIPPED"}
+{"wall": 1796930608.275, "what": "call_force_clear", "robot": "arm_ship", "key": "swap_fail", "request_id": "a139bc55-78d9-40b0-a0d2-00742fbc277e"}
+{"wall": 1796930608.307, "what": "event", "level": "INFO", "source": "pode3", "code": "MANUAL_SHIP_DONE", "detail": "O-001 SHIPPED"}
+{"wall": 1796930608.328, "what": "event", "level": "INFO", "source": "central", "code": "ORDER_SHIPPED", "detail": "O-001 robot=pode3 placed=A:1,C:1 missing=- manual_ship"}
+{"wall": 1796930608.333, "what": "force_clear_answer", "accepted": true, "reason": "", "detail": ""}
+{"wall": 1796930610.35, "what": "event", "level": "INFO", "source": "pode3", "code": "DOCKED", "detail": "at P-2: x 1.0 cm, y 1.0 cm, yaw 0.6 deg"}
+{"wall": 1796930610.715, "what": "event", "level": "INFO", "source": "pode2", "code": "DOCKED", "detail": "at OUTBOUND: x 0.9 cm, y 1.0 cm, yaw 0.5 deg"}
+{"wall": 1796930612.411, "what": "event", "level": "INFO", "source": "central", "code": "ORDER_SHIPPED", "detail": "O-002 robot=pode2 placed=B:1,D:1 missing=-"}
+{"wall": 1796930614.998, "what": "event", "level": "INFO", "source": "pode2", "code": "DOCKED", "detail": "at P-3: x 1.0 cm, y 1.2 cm, yaw 0.7 deg"}
+{"wall": 1796930615.592, "what": "stop"}

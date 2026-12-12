@@ -1,0 +1,8 @@
+2026-12-11 23:10:01 src head e9fe9ae0a1e2910e2fba0c8f57402691b0e28f42 (e9fe9ae0a Merge commit '1284ed4ed' into test/team-sync-g4-2026-12-11)
+2026-12-11 23:10:23 build rc=0 Summary: 24 packages finished [20.8s]
+2026-12-11 23:11:27 stage1 pode/pode_nav_config: 193 passed in 63.15s (0:01:03)
+2026-12-11 23:11:28 stage1 pc/fleet_core: 37 passed in 0.46s
+2026-12-11 23:11:31 stage1 pode/pode_peer_obstacles: 38 passed in 3.21s
+2026-12-11 23:12:20 stage1 sim/fleet_gz_sim: 722 passed in 48.35s
+2026-12-11 23:16:55 stage1 tools: 200 passed in 274.40s (0:04:34)
+2026-12-11 23:23:28 g4_queue rc=4

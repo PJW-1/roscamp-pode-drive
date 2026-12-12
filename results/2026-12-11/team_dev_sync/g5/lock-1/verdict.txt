@@ -1,0 +1,1 @@
+lock-1: scenario PASS: shipped 1, partial 0, held 0 of 1 in 63 s, results in /home/pjw/gg_build/s1211/g5/lock-1/result

@@ -307,10 +307,38 @@ def test_stock_sent_after_order(client, conn, seeded):
             m = recv_until(ws, "stock")
             assert "seq" not in m
             a = [i for i in m["data"]["items"] if i["product_id"] == seeded["products"]["mentos"]]
-            # N-05: WS stock도 스냅샷과 같은 모양 {product_id, kind, name, stock_qty}
-            assert [(i["product_id"], i["kind"], i["stock_qty"]) for i in a] == [
-                (seeded["products"]["mentos"], "mentos", 18)]
-            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty"}
+            # N-05: WS stock도 스냅샷과 같은 모양 {product_id, kind, name, stock_qty, available_qty}
+            assert [(i["product_id"], i["kind"], i["stock_qty"], i["available_qty"]) for i in a] == [
+                (seeded["products"]["mentos"], "mentos", 18, 16)]
+            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty", "available_qty"}
+
+
+def test_stock_sent_after_trip_changed(client, conn, seeded):
+    # 운반 건이 끝 상태가 되면(여기서는 취소) 가용이 돌아오므로 stock을 다시 보낸다 (C-03 설계 4-3)
+    pid = seeded["products"]["mentos"]
+    acc = seeded["accounts"]["tester2"]
+    oid = _post(client, _body(seeded, items=(("mentos", 2),))).json()["order_id"]
+    with client.websocket_connect("/ws/admin") as wa, \
+            client.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        recv(wa), recv(wc)
+        drain(wa, 0.3), drain(wc, 0.3)  # 접수 뒤 늦게 온 것은 버린다
+        conn.execute("UPDATE trip SET status = 'CANCELLED' WHERE order_id = %s", (oid,))
+        for ws in (wa, wc):
+            m = recv_until(ws, "stock")
+            a = [i for i in m["data"]["items"] if i["product_id"] == pid]
+            assert [(i["stock_qty"], i["available_qty"]) for i in a] == [(20, 20)]
+
+
+def test_stock_resend_coalesced_and_skipped_when_same(client, conn, seeded):
+    # 가용이 그대로인 운반 건 사건(로봇만 바뀜)은 stock을 다시 보내지 않는다.
+    # 접수 하나는 stock 한 번(접수 뒤 보내기와 trip_changed 사건이 한 번으로 묶임)
+    acc = seeded["accounts"]["tester2"]
+    with client.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        recv(wc)
+        oid = _post(client, _body(seeded, items=(("mentos", 2),))).json()["order_id"]
+        assert [m["type"] for m in drain(wc, 0.7)] == ["stock"]
+        conn.execute("UPDATE trip SET robot_id = 'pode1' WHERE order_id = %s", (oid,))
+        assert drain(wc, 0.7) == []
 
 
 def test_robots_throttled(client, seeded):
@@ -611,6 +639,69 @@ def test_get_admin_command(client, conn, seeded):
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_REQUEST")
 
 
+def _action_row(conn, key):
+    return conn.execute("SELECT action, payload FROM admin_action WHERE request_id = %s",
+                        (key,)).fetchone()
+
+
+def test_resume_fill_without_mark_missing_is_resume_fill(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    k1, k2 = str(uuid.uuid4()), str(uuid.uuid4())
+    assert _cmd(client, seeded, "resume_fill", k1, trip_id=trip).status_code == 202
+    assert _cmd(client, seeded, "resume_fill", k2, trip_id=trip, mark_missing=[]).status_code == 202
+    assert _action_row(conn, k1)[0] == "RESUME_FILL"
+    assert _action_row(conn, k2)[0] == "RESUME_FILL"
+    assert client.wake_cmd.count == 2
+
+
+def test_resume_fill_mark_missing_is_mark_missing(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    key = str(uuid.uuid4())
+    pid = seeded["products"]["mentos"]
+    r = _cmd(client, seeded, "resume_fill", key, trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 1}])
+    assert r.status_code == 202 and r.json()["command"] == "resume_fill"
+    action, payload = _action_row(conn, key)
+    assert action == "MARK_MISSING" and payload["mark_missing"] == {"mentos": 1}
+    # 같은 키 같은 본문은 다시 답, 다른 mark_missing은 409
+    assert _cmd(client, seeded, "resume_fill", key, trip_id=trip,
+                mark_missing=[{"product_id": pid, "qty": 1}]).status_code == 202
+    r = _cmd(client, seeded, "resume_fill", key, trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 2}])
+    assert (r.status_code, r.json()["code"]) == (409, "IDEMPOTENCY_CONFLICT")
+
+
+def test_mark_missing_errors(client, conn, seeded):
+    trip = _held(client, conn, seeded)
+    pid = seeded["products"]["mentos"]
+    before = _admin_actions(conn)
+    r = _cmd(client, seeded, "force_partial", trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 1}])
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    r = _cmd(client, seeded, "resume_fill", trip_id=trip,
+             mark_missing=[{"product_id": 999999, "qty": 1}])
+    assert (r.status_code, r.json()["code"]) == (422, "UNKNOWN_PRODUCT")
+    r = _cmd(client, seeded, "resume_fill", trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 0}])
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    assert _admin_actions(conn) == before and client.wake_cmd.count == 0
+
+
+
+def test_mark_missing_qty_over_int32_is_400(client, conn, seeded):
+    """TripCommand.mark_missing[].count는 int32: 넘는 수는 접수 전에 400 (DB에 남기지 않음)."""
+    trip = _held(client, conn, seeded)
+    pid = seeded["products"]["mentos"]
+    before = _admin_actions(conn)
+    r = _cmd(client, seeded, "resume_fill", trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 2**31}])
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    # 줄마다는 상한 안이어도 같은 상품을 더한 수가 넘으면 400
+    r = _cmd(client, seeded, "resume_fill", trip_id=trip,
+             mark_missing=[{"product_id": pid, "qty": 2**31 - 1}, {"product_id": pid, "qty": 1}])
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    assert _admin_actions(conn) == before and client.wake_cmd.count == 0
+
 # ---- POST /api/admin/run_mode (로드맵 #9) ----
 def _run(client, seeded, mode="PAUSE", key=None, account="admin", raw=None):
     body = raw if raw is not None else {"account_id": seeded["accounts"][account], "mode": mode}
@@ -835,3 +926,124 @@ def test_unconfirmed_command_alert_reaches_admin_ws(client, conn, seeded):
         got = {m["type"]: m for m in drain(wa, 0.7)}
         assert got["command_result"]["data"]["result"] == "UNCONFIRMED"
         assert got["alert_raised"]["data"]["code"] == "COMMAND_UNCONFIRMED"
+
+
+# ---- POST /api/admin/stock/outbound · GET /api/admin/stock/available (C-03 설계 4-3, PR ②) ----
+def _out_body(seeded, kind="mentos", qty=2, reason="LOST", account="admin", **extra):
+    return {"account_id": seeded["accounts"][account], "product_id": seeded["products"][kind],
+            "qty": qty, "reason": reason, "note": "찾지 못함", **extra}
+
+
+def _outbound(client, body, key=None, headers=None):
+    return client.post("/api/admin/stock/outbound", json=body,
+                       headers={"Idempotency-Key": key or str(uuid.uuid4())}
+                       if headers is None else headers)
+
+
+def _out_rows(conn):
+    return conn.execute(
+        "SELECT product_id, change_qty, reason, account_id, note FROM stock_ledger "
+        "WHERE request_id IS NOT NULL ORDER BY ledger_id").fetchall()
+
+
+def test_outbound_200_and_stock_sent(client, conn, seeded):
+    pid = seeded["products"]["mentos"]
+    _post(client, _body(seeded, items=(("mentos", 2),)))  # 가용 18
+    acc = seeded["accounts"]["tester2"]
+    with client.websocket_connect("/ws/admin") as wa, \
+            client.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        recv(wa), recv(wc)
+        drain(wa, 0.3), drain(wc, 0.3)  # 접수 뒤 늦게 온 것은 버린다
+        r = _outbound(client, _out_body(seeded, qty=3, trip_id="T-1027-1"))
+        assert r.status_code == 200
+        body = r.json()
+        assert set(body) == {"ledger_id", "stock_qty", "available_qty"}
+        assert (body["stock_qty"], body["available_qty"]) == (17, 15)
+        for ws in (wa, wc):
+            m = recv_until(ws, "stock")
+            a = [i for i in m["data"]["items"] if i["product_id"] == pid]
+            assert [(i["stock_qty"], i["available_qty"]) for i in a] == [(17, 15)]
+    assert _out_rows(conn) == [(pid, -3, "LOST", seeded["accounts"]["admin"],
+                                "T-1027-1 보충 불가: 찾지 못함")]
+
+
+def test_outbound_replay_same_answer(client, conn, seeded):
+    key = str(uuid.uuid4())
+    body = _out_body(seeded)
+    r1 = _outbound(client, body, key)
+    r2 = _outbound(client, body, key)
+    assert (r1.status_code, r2.status_code) == (200, 200)
+    assert r1.json() == r2.json()
+    assert len(_out_rows(conn)) == 1
+    r3 = _outbound(client, {**body, "qty": 1}, key)
+    assert (r3.status_code, r3.json()["code"]) == (409, "IDEMPOTENCY_CONFLICT")
+    assert len(_out_rows(conn)) == 1
+
+
+@pytest.mark.parametrize("case, status, code", [
+    ("no_key", 400, "BAD_REQUEST"), ("not_uuid", 400, "BAD_REQUEST"),
+    ("input_error", 400, "BAD_REQUEST"), ("unknown_reason", 400, "BAD_REQUEST"),
+    ("zero_qty", 400, "BAD_REQUEST"), ("other_without_note", 400, "BAD_REQUEST"),
+    ("extra_field", 400, "BAD_REQUEST"), ("string_qty", 400, "BAD_REQUEST"),
+    ("unknown_account", 404, "UNKNOWN_ACCOUNT"), ("user_account", 403, "NOT_ADMIN"),
+    ("unknown_product", 422, "UNKNOWN_PRODUCT"), ("over_available", 422, "OVER_AVAILABLE"),
+    ("closing", 409, "CLOSING"),
+])
+def test_outbound_errors(client, conn, seeded, case, status, code):
+    body, headers = _out_body(seeded), None
+    if case == "no_key":
+        headers = {}
+    elif case == "not_uuid":
+        headers = {"Idempotency-Key": "abc"}
+    elif case == "input_error":
+        body["reason"] = "INPUT_ERROR"
+    elif case == "unknown_reason":
+        body["reason"] = "STOLEN"
+    elif case == "zero_qty":
+        body["qty"] = 0
+    elif case == "other_without_note":
+        body.update(reason="OTHER", note=None)
+    elif case == "extra_field":
+        body["bogus"] = 1
+    elif case == "string_qty":
+        body["qty"] = "2"
+    elif case == "unknown_account":
+        body["account_id"] = 999999
+    elif case == "user_account":
+        body["account_id"] = seeded["accounts"]["tester"]
+    elif case == "unknown_product":
+        body["product_id"] = 99999
+    elif case == "over_available":
+        body["qty"] = 21
+    elif case == "closing":
+        conn.execute("INSERT INTO stock_close (started_by, close_kind) VALUES (%s, 'MANUAL')",
+                     (seeded["accounts"]["admin"],))
+    r = _outbound(client, body, headers=headers)
+    assert (r.status_code, r.json()["code"]) == (status, code)
+    if case == "over_available":
+        assert r.json()["detail"]["available_qty"] == 20
+    assert _out_rows(conn) == []
+
+
+def test_outbound_busy_is_503(client, seeded, monkeypatch):
+    from service_bridge.web import app as app_mod
+
+    def busy(*_a, **_k):
+        raise psycopg.errors.LockNotAvailable("lock")
+    monkeypatch.setattr(app_mod, "outbound", busy)
+    r = _outbound(client, _out_body(seeded))
+    assert r.status_code == 503
+    assert r.json()["code"] == "BUSY"
+    assert r.headers["Retry-After"] == "1"
+
+
+def test_get_available(client, seeded):
+    pid = seeded["products"]["mentos"]
+    _post(client, _body(seeded, items=(("mentos", 2),)))
+    r = client.get(f"/api/admin/stock/available?product_id={pid}")
+    assert r.status_code == 200
+    assert r.json() == {"product_id": pid, "stock_qty": 20, "available_qty": 18}
+    r = client.get("/api/admin/stock/available?product_id=99999")
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_PRODUCT")
+    r = client.get("/api/admin/stock/available")
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")

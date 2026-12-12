@@ -4,7 +4,7 @@ import {
   PROGRESS_STEPS, progressIndex, adminColumn, adminStatusText,
   robotWord, productName, rejectMessage, modeText, centralText, commandRejectText, commandText,
   noticeText, SERVICE_PAUSED_TEXT, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT,
-  holdReasonText, alertCodeText,
+  holdReasonText, alertCodeText, CONFIRM_TEXT, pauseReasonText, COMMAND_LABEL, MARK_MISSING_LABEL,
 } from "../common/words.js";
 
 test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null); });
@@ -50,6 +50,14 @@ test("words: 명령 거절 사유 말", () => {
   eq(commandText({ phase: "accepted" }), "fleet이 받음 · 결과 기다림");
 });
 
+test("words: 거절 까닭(detail)은 사유 글 뒤에 붙임", () => {
+  eq(commandText({ phase: "rejected", reason: "ORDER_STATE", detail: "팔 재시작 뒤 [복구]를 먼저 누르세요" }),
+    "거절: 상태가 맞지 않음(ORDER_STATE) · 팔 재시작 뒤 [복구]를 먼저 누르세요");
+  eq(commandText({ phase: "rejected", reason: "ORDER_STATE", detail: "" }), "거절: 상태가 맞지 않음(ORDER_STATE)");
+  eq(commandText({ phase: "rejected", reason: "ORDER_STATE" }), "거절: 상태가 맞지 않음(ORDER_STATE)");
+  eq(commandText({ phase: "done", reason: "", detail: "무엇이든" }), "처리됨");   // 거절일 때만 붙임
+});
+
 test("words: 주문 503 SERVICE_PAUSED", () => {
   eq(rejectMessage(503, { code: "SERVICE_PAUSED" }, {}), { text: "운영 준비 중입니다.", action: "paused" });
   eq(noticeText({ kind: "SERVICE_PAUSED", message: "아무 말" }), SERVICE_PAUSED_TEXT);
@@ -71,4 +79,29 @@ test("words: 알림 코드 말", () => {
   eq(alertCodeText("LOW_STOCK"), "재고 부족 주문 거절");
   eq(alertCodeText("CENTRAL_RESTART"), "central 재시작");
   eq(alertCodeText("WHATEVER"), "WHATEVER");
+});
+test("words: 일부 출고 강제 처리 확인 창은 0개를 재배정 대기로 알림", () => {
+  const t = CONFIRM_TEXT.force_partial;
+  ok(t.lines[0].includes("재배정 대기") && !t.lines[0].includes("취소"));
+  ok(t.check.includes("바구니") && t.check.includes("쥔 상품"));
+});
+
+test("words: pause 사유 글", () => {
+  eq(pauseReasonText("RECOGNITION_ERROR"), "인식 오류");
+  eq(pauseReasonText("PICK_FAILED"), "집기 실패");
+  eq(pauseReasonText("OUT_OF_STOCK"), "결품");
+  eq(pauseReasonText("ARM_FAULT"), "팔 장애");
+  eq(pauseReasonText("WHATEVER"), "WHATEVER");
+  eq(pauseReasonText(null), "");
+  eq(pauseReasonText(""), "");
+});
+test("words: [담기 재개] · [보충 불가] 버튼 글", () => {
+  eq(COMMAND_LABEL.resume_fill, "담기 재개");
+  eq(MARK_MISSING_LABEL, "보충 불가");
+});
+test("words: [수동 출고 완료] 창 글", () => {
+  eq(COMMAND_LABEL.manual_ship, "수동 출고 완료");
+  ok(CONFIRM_TEXT.manual_ship.lines[0].includes("[락 해제]"));
+  ok(CONFIRM_TEXT.manual_ship.lines[0].includes("비상정지"));
+  eq(CONFIRM_TEXT.manual_ship.check, null);
 });

@@ -42,13 +42,16 @@ class _ReportClient:
 def report_node(limit=4):
     events = []
     infos = []
-    logs = SimpleNamespace(warning=print, info=infos.append)
+    warnings = []
+    applied = []
+    logs = SimpleNamespace(warning=warnings.append, info=infos.append)
     node = SimpleNamespace(
         _reports=ReportQueue("boot-1", 1.0, 10.0, 3.0, limit, rand=lambda: 0.5),
         _report_clients={HELLO: _ReportClient(), TRIP: _ReportClient(), ORDER: _ReportClient(),
                          COMMAND: _ReportClient()},
         _pending={}, _not_ready_logged=set(), command_reports=deque(), infos=infos,
-        _fleet_boot_id="boot-1",
+        _fleet_boot_id="boot-1", warnings=warnings, applied=applied,
+        core=SimpleNamespace(on_report_applied=lambda o, r: applied.append((o, r))),
         get_logger=lambda: logs,
         _now=lambda: node.now, now=0.0,
         _dispatch=lambda command, now: events.append(command.code), events=events,
@@ -97,6 +100,40 @@ def test_shipped_reaches_central_after_the_bridge_accepts():
     FleetManagerNode._flush_reports(node, 5.0)
     assert [len(c.sent) for c in node._report_clients.values()] == [1, 1, 1, 0]
     assert node.events == [] and node._pending == {}
+
+
+def test_a_final_answer_is_handed_to_the_core():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=True, result="APPLIED"))
+    FleetManagerNode._flush_reports(node, 0.2)
+    assert node.applied == [("O-001", "APPLIED")]
+    assert len(node._report_clients[ORDER].requests) == 1
+
+
+def test_a_late_report_is_warned_handed_over_and_not_sent_to_central():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0],
+           ReportTrip.Response(accepted=True, result="LATE_REPORT"))
+    FleetManagerNode._flush_reports(node, 0.2)
+    assert node.applied == [("O-001", "LATE_REPORT")]
+    [line] = node.warnings
+    assert "LATE_REPORT" in line
+    assert node._report_clients[ORDER].requests == []
+
+
+def test_a_false_final_answer_is_not_handed_over():
+    node = report_node()
+    hello(node)
+    FleetManagerNode._dispatch(node, shipped(), 0.1)
+    FleetManagerNode._flush_reports(node, 0.1)
+    answer(node._report_clients[TRIP].sent[0], ReportTrip.Response(accepted=False, result=""))
+    assert node.applied == []
 
 
 def test_a_refused_order_report_raises_the_event():
