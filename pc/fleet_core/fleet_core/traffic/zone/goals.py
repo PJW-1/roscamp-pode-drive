@@ -22,6 +22,8 @@ class Goals:
         now, p, site, grants = self._clock(), self.params, self.site, self.grants
         barred = m.name in self._cleaners
         front_only = getattr(site, "front_only", frozenset())
+        # 넓은 곳 줄의 앞 띠(clean_share)를 지나는 edge는 다 찬 공유 구역처럼 기다림을 더한다
+        share = self._share_cost(m)
 
         def cost(edge) -> float:
             if self._blocked.get((edge.a, edge.b), 0.0) > now:
@@ -49,6 +51,8 @@ class Goals:
                     seconds += p.dock_wait_estimate_s
                 else:
                     seconds += TRANSIT_WAIT_S
+            if share is not None:
+                seconds += share(edge, TRANSIT_WAIT_S)
             return seconds + self._node_wait(m, edge.b)
         return cost
 
@@ -249,6 +253,11 @@ class Goals:
             index = next(i for i in range(start, end) if route.edges[i].lane == lane)
             eta[lane] = self._eta_left_s(m, route, index, ARRIVE)
         want = Want(tuple(zones), tuple(nodes), lanes, since, eta)
+        # 넓은 곳 줄의 앞 띠(clean_share)는 운반 로봇 길에서 막힌 곳이다: 띠가 지나갈 때까지 기다린다
+        bands = self._share_blocks(m, route.edges[start:end])
+        if bands:
+            want.share = bands
+            return want
         entered = [lane for lane in lanes if m.name not in grants.holders(lane)]
         for lane in entered:
             if self.lanes.refusal(m.name, lane, want, now, self._rivals(m, lane, lanes[lane])):
@@ -301,7 +310,7 @@ class Goals:
         now = self._clock()
         blockers = self.grants.blockers(m.name, want.zones, want.nodes, want.lanes)
         ep = m.watch.wait
-        ep.key = tuple(blockers) or tuple(want.lanes)
+        ep.key = tuple(blockers) or tuple(want.lanes) or tuple(f"{c} band" for c in want.share)
         if ep.since is None:
             ep.since = now
             self._event("INFO", "ZONE_WAIT", f"waits for {'+'.join(ep.key)}", m.name)

@@ -5,6 +5,7 @@ from .backoff import Backoff
 from .base import ZoneBase
 from .blocked import Blocked
 from .calls import Calls
+from .clean_share import CleanShare
 from .cleaning import Cleaning
 from .drive import Drive
 from .goal_life import GoalLife
@@ -26,7 +27,7 @@ from .yard_retreat import YardRetreat
 # ---- ZoneTraffic 클래스와 틱 순서 ----
 class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, OrderAnswers,
                   Results, Redock, Progress, Placement, Blocked, YardRetreat, Health, Watch,
-                  Backoff, GoalLife, Cleaning, ZoneBase):
+                  Backoff, GoalLife, CleanShare, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
     @property
     def everyone_placed(self) -> bool:
