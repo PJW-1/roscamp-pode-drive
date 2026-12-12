@@ -15,7 +15,7 @@
 | 2 | A3g 재확인 | 꼭 | `nav.md` 2 |
 | 3 | 도킹 W · O + P-1(천천히) · P-2 주차 | 꼭 | 이 파일 3절 |
 | 4 | 실물 팔과 운반 왕복 | 꼭 | 이 파일 4절 |
-| 5 | Smac 2D 한 칸 | 남으면 | `nav.md` 5 |
+| 5 | Smac 2D 한 칸(로봇에 `nav2_smac_planner`가 깔려 있을 때만. 없으면 건너뜀) | 남으면 | `nav.md` 5 |
 | 6 | 청소 한 바퀴(원호) | 꼭 | `cleaner.md` 6 |
 | 7 | 시연 한 판(운반 + 청소 동시, 영상) | 꼭 | 이 파일 5절, 청소 확인은 `cleaner.md` 7 |
 | 8 | 남으면: A3h1 기록 칸, 꺼진 Pode 치우기(`/fleet/confirm_clear`) 연습, 재시작 복구(팀 #63 ~ #65가 dev에 들어갔으면) | 남으면 | `nav.md` 8, `cleaner.md` 8 |
@@ -125,6 +125,7 @@ FAKE_ARMS=none TAG=1214_demo ./fleet.sh          # 4단계가 실물 팔로 통�
 ./robots.sh stop && ./robots.sh status           # bag을 닫는다. 이 뒤에 2절 방법으로 가져와 올린다
 ```
 
+- **운영 규칙: 시연 중 사람이 로봇 바로 앞을 가로지르지 않는다.** 12-11 ~ 12-12 네 계열 비교의 움직이는 사람 장면(c_moving)에서 다섯 설정 모두 6판 가운데 4 ~ 6판이 사람과 닿았다(창 3 보고 `docs/report_home_2026-12-12_win3.md`, 브랜치 `docs/home-2026-12-12-win3`). 비교한 다섯 설정 가운데 이 장면을 푼 것은 없었다. 사람은 통로 밖이나 로봇 뒤로 다닌다.
 - 영상: 경기장 전체가 보이는 자리에서 처음 주문부터 마지막 주차까지 끊지 않고 찍는다.
 - 통과: 4단계 통과 기준 + 청소 한 바퀴 끝(`CLEAN_LAP_DONE`) + 청소 로봇이 집 P-1에 섬, 로봇끼리 닿음 0.
 - 떨어지면: `./robots.sh stop` 뒤 **로봇부터 새 TAG로 다시 켜고** 관제도 새 TAG로 띄운다. 청소가 막히면 원호를 끈다: `./robots.sh start 1214_demo2`, 그다음 `CLEAN_CORNER_R=0 FAKE_ARMS=none TAG=1214_demo2 ./fleet.sh`(관제 파라미터라 `fleet.sh` 앞에 붙인다). 주행이 막히면 RPP로: `NAV_CTL=rpp ./robots.sh start 1214_demo2`(로봇 시작 때 적용되므로 `fleet.sh`만 다시 띄워서는 바뀌지 않는다), 그다음 `FAKE_ARMS=none TAG=1214_demo2 ./fleet.sh`.
