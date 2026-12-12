@@ -12,7 +12,7 @@ def body(x, y, th, L=0.12, W=0.112, cx=-0.018):
     return [(x + c*px - sn*py, y + sn*px + c*py) for px, py in pts]
 fig, axs = plt.subplots(2, 2, figsize=(16, 9))
 for ax, key, title in [(axs[0][0], "/pode3/map", "static map"), (axs[0][1], "/pode3/keepout_filter_mask", "keepout mask"),
-                       (axs[1][0], "/pode3/global_costmap/costmap", "global costmap"), (axs[1][1], "/pode3/local_costmap/costmap", "local costmap")]:
+                       (axs[1][0], "/pode3/global_costmap/costmap", "global costmap"), (axs[1][1], "/pode3/local_costmap/costmap", "local costmap (odom frame, NOT aligned to map)")]:
     a, g = arr(s[key])
     ext = (g["ox"], g["ox"] + g["w"]*g["res"], g["oy"], g["oy"] + g["h"]*g["res"])
     v = a.astype(np.int8).astype(float)  # OccupancyGrid 값: -1 모름, 0 ~ 100
