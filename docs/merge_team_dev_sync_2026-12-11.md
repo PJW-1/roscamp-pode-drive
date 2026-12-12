@@ -165,6 +165,12 @@
   - 고침(이 브랜치): `fleet.sh`가 사본의 `dock_front: true`를 `false`로 바꾸고, 확인 코드가 `clean_max_laps` · `dock_front` 밖의 변경과 켜진 `dock_front`를 거절한다. 시험 `tools/real_pode/transport_cleaner/test_fleet_dock.sh`(임시 저장소 + 가짜 ros2 + 진짜 `load_params`): 고치기 전 FAIL(사본 `dock_front: true`), 고친 뒤 PASS 8/8. release를 다시 만들 때는 release의 `fleet.sh` · `fleet_params.sh`가 이 일을 하므로 충돌이 나면 release 쪽을 쓴다.
 - [추측] 실물 로봇의 후진 주차(Retreat)는 개인 main과 같은 길이다. 이번에 실물로 보지는 않았다.
 
+### 0.8.2 C를 돌지 않음 (12-12 13:1x)
+
+- 0.8의 전제 "창 1의 붙어 서기 5판이 합격일 때만"을 채우지 못했다. 창 1 판정(`fix/clean-tuck-clear-1212` `results/2026-12-12/clean_tuck_gz/`, 판 트리 빌드 `8af297af2`, 표는 WSL `~/gz_runs/tuck1212/tuck/tuck_b_table.md`, 창 2가 표를 직접 읽어 확인): 유효 4판(1 · 2 · 3 · 5, 4판은 붙어 서기가 없어 무효). 붙어 서기 틈 · 운반 로봇 접촉 항목은 4판 모두 통과(서 있는 · 떠나는 최소 틈 0.0345 ~ 0.0686 m). 5판만 기준 (3) `CLEAN_LAPS_END`가 없어 불합격: 청소 로봇이 "cannot yield …: no place out of its way"로 집(P-1)에 세 번 갔고, 바퀴를 끝내기 전에 주문이 다 끝나 시나리오가 끝났다(진열대 · 벽 · 로봇 최소 틈 0.0399 · 0.0126 · 0.0922 m, 접촉 0).
+- 사용자 11:45 지시 "창 1의 B가 떨어졌으면 C는 돌지 말고 보고"대로 **C를 돌지 않았고, 개인 main에 병합하지 않았다.** release도 다시 만들지 않았다(월요일 후보는 `release/demo-1214` `09793918e` 그대로).
+- 준비해 둔 판 트리 `test/team-sync-h4b-2026-12-12`(끝 `3cbd3b46b` = main + 이 브랜치 + 창 1 고침 + H4 실행기 고침 `5a30e9c67` + `1284ed4ed`, 충돌 없음)는 push한 채 남겨 둔다. 다시 돌 때는 0.8 기준 그대로 `REQUIRE`에 이 브랜치 끝을 넣는다.
+
 ## 1. 병합과 판 뒤에 더한 고침
 
 ### 1.1 병합 (02:19, `2c49c205`)
