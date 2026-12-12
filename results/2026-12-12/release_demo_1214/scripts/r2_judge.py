@@ -7,13 +7,11 @@
 
 읽는 것은 원본 results/2026-12-11/team_dev_sync/scripts/compare.py의 full_run()(junit xml · summary.txt의 묶음 끝 코드)을
 그대로 쓴다. 판정:
-  - 실패한 시험이 KNOWN(12-11 G2에서 main 2c2475de도 실패한 둘, 모두 psycopg 없음, README 0.7)에 있고 그 묶음 로그에
+  - 실패한 시험이 KNOWN(12-11 G2 다시 판의 BASE-ALSO 일곱, 모두 psycopg 없음)에 있고 그 묶음 로그에
     "No module named 'psycopg'"가 있으면 알려진 실패로 뺀다(로그에 그 줄이 없으면 알려진 실패로 보지 않는다).
   - KNOWN 밖이어도 묶음 끝 코드 실패(<run>)나 수집 오류(classname 빈 값)이고 그 묶음 로그에 psycopg 없음이 찍혔으면
     환경 실패로 뺀다. 보통 시험의 실패는 로그에 그 줄이 있어도 빼지 않는다.
-  - summary.txt에 '<묶음> absent'가 있으면(트리에 있는데 돌지 않음 = 시험 범위가 빠짐) 판정 불가.
-  - '<묶음> not in tree'(full_tests_rel.sh가 그 폴더가 트리에 없어 건너뜀)는 NOT_IN_MAIN 넷이고 src에도 정말 없을 때만
-    받는다. 그 밖의 묶음 · gtest 패키지가 트리에 없으면 시험 범위가 12-11 main G2보다 좁으므로 판정 불가.
+  - summary.txt에 '<묶음> absent'가 있으면(시험 범위가 빠짐) 판정 불가.
   - 나머지는 그 시험만 한 번 다시 돈다(rerun_rel.sh). 다시도 실패하면 불합격, 통과하면 합격이되 "간헐"로 적는다.
   - summary.txt에 done이 없거나, 다시 돈 결과가 없거나, 혼자 다시 돌 수 없는 실패가 있으면 판정 불가.
 """
@@ -27,15 +25,17 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "2026-12-11" / "team_dev_sync" / "scripts"))
 import compare  # noqa: E402  원본 그대로 import(full_run, cases)
 
-# 출처: results/2026-12-11/team_dev_sync/g2b/compare_b.txt · g2/summary_main.txt(12-11 G2, main 2c2475de 쪽). 동기화 없는
-# release(main a3b81e005 바탕, README 0.7)에 해당하는 것은 main도 실패한 둘뿐이다(둘 다 psycopg 없음으로 conftest에서 끝남).
-# 합친 트리의 나머지 다섯(log_ingest · log_recorder 셋 · design_logdb)은 그 묶음이 main에 없어 해당 없음.
+# 출처: results/2026-12-11/team_dev_sync/g2b/compare_b.txt(합친 트리 78e96129, ZoneWorld 고침 뒤)의 BASE-ALSO 줄.
+# 그 다시 판의 MERGED-ONLY 1건(test_world_local_yield)은 57248909(이 브랜치에 병합)로 시험 장면을 옮겨 고쳤다.
 KNOWN = {
     ("service_bridge", "<run>", "exit code"),
+    ("log_ingest", "<run>", "exit code"),
+    ("log_recorder", "", "test.test_node"),
+    ("log_recorder", "", "test.test_writer"),
+    ("log_recorder", "", "test.test_writer_db"),
     ("design_db", "<run>", "exit code"),
+    ("design_logdb", "<run>", "exit code"),
 }
-# 팀 dev 동기화로만 들어오는 묶음(12-11 main G2에서도 'absent'). 이 넷만 트리에 없어도 된다
-NOT_IN_MAIN = ("log_ingest", "log_recorder", "design_logdb", "tools_ci")
 PSYCOPG = "No module named 'psycopg'"
 # full_tests_rel.sh의 묶음 -> (cwd, 대상)
 SUITES = {
@@ -80,7 +80,6 @@ def classify(out: Path) -> dict:
         if (out / "summary.txt").is_file() else []
     return {"counts": counts, "known": known, "env": env, "other": other, "done": "done" in lines,
             "absent": [ln.split()[0] for ln in lines if ln.endswith(" absent")],
-            "not_in_tree": sorted(ln.split()[0] for ln in lines if ln.endswith(" not in tree")),
             "known_not_seen": sorted(KNOWN - set(failed))}
 
 
@@ -139,11 +138,6 @@ def judge(out: Path, src: Path, rerun: Path, plan_file: Path) -> dict:
         res["why"].append("summary.txt has no 'done' (full run not finished)")
     if c["absent"]:  # 시험 범위가 12-11 G2보다 좁다
         res["why"].append(f"suites absent: {c['absent']}")
-    res["not_in_tree"] = c["not_in_tree"]
-    # 트리에 없어도 되는 것은 NOT_IN_MAIN이고 src에 그 폴더가 정말 없을 때뿐이다
-    narrow = [x for x in c["not_in_tree"] if x not in NOT_IN_MAIN or (src / "/".join(SUITES[x])).exists()]
-    if narrow:
-        res["why"].append(f"suites not in tree that main has (or that src has): {narrow}")
     rows = [ln.split("\t") for ln in plan_file.read_text(encoding="utf-8").splitlines() if ln.strip()] \
         if plan_file.is_file() else []
     planned = {tuple(json.loads(r[3])): r for r in rows}
@@ -163,7 +157,7 @@ def judge(out: Path, src: Path, rerun: Path, plan_file: Path) -> dict:
         und |= st not in ("failed", "passed")
     if bad:
         res["verdict"] = "FAIL"
-    elif und or not c["done"] or c["absent"] or narrow:
+    elif und or not c["done"] or c["absent"]:
         res["verdict"] = "UNDETERMINED"
     else:
         res["verdict"] = "PASS"

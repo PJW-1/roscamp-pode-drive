@@ -138,6 +138,36 @@
 
 **확인하지 못한 것:** demo-nav 끝 SHA(미리 보기 `26e9a31ea`로만 봤다), main 바탕 트리의 G5 · G3 · 전체 시험 · 빌드, Gazebo 판 전부.
 
+### 0.8 동기화를 넣은 release로 다시 만듦 (12-12 오후, 사용자 11:45 지시 D, 판 전)
+
+**언제 도나:** C(팀 dev H4 3판, 동기화 브랜치 `docs/merge_team_dev_sync_2026-12-11.md` 0.8절)가 병합 조건을 채워 개인 main에 동기화가 들어간 뒤에만 돈다. C가 조건을 못 채우면 이 절은 쓰지 않고, `09793918e`를 월요일 후보로 둔 채 보고한다.
+
+**트리:** 새 main(= `a3b81e005` + `merge/team-dev-sync-2026-12-11`(키트가 사본의 `dock_front`를 끄는 고침 포함) + 창 1 `fix/clean-tuck-clear-1212`(붙어 서기 틈 0.05)) 위에 차례로 합친다.
+1. `fix/bag-topics-test-2026-12-12` `798c1e61a` = 창 3 `feat/demo-nav-1214` `eeac89244` + 시험 고침 하나(지난 R2 불합격 원인인 `test_coverage_report.py`의 낡은 토픽 목록 읽기만 고침)
+2. 창 1 `feat/fw-corner-arc-1214` `95590d6e8`
+3. `fix/gz-stand-in-park-dock` `1284ed4ed`
+4. `feat/demo-profile-1214` `b66bc9035`. `tools/real_pode/transport_cleaner/fleet.sh`가 충돌하면 `b66bc9035` 쪽을 쓴다(사본의 `dock_front`를 끄는 일은 그쪽 `fleet_params.sh`가 한다)
+5. md5_check 고침 `09793918e`(cherry-pick)
+6. H4 실행기 고침 `fix/h4-runner-2026-12-12` `5a30e9c67`(시험 도구만, R6이 쓴다)
+
+1의 시험 고침과 6은 지시 목록 밖이다. 둘 다 시험과 시험 도구만 바꾸고 로봇 · PC 동작은 바꾸지 않는다(자율 결정, 보고에 적는다).
+
+미리 합쳐 본 것(12:48, 버리는 worktree, 새 main 대신 main + 동기화 + 창 1 고침): 4의 `fleet.sh` 하나만 충돌했다. `b66bc9035` 쪽을 쓰면 키트의 `fleet.sh` · `fleet_params.sh`가 `b66bc9035`와 같다. 동기화 브랜치의 새 시험 `test_fleet_dock.sh`는 이 키트로도 통과했다(사본 `dock_front: false`, launch에 대역 셋과 그 사본).
+
+**기준:** 0.7절은 이 release에 쓰지 않는다. 0.1 ~ 0.6을 그대로 쓴다. 동기화가 들어간 트리이므로 원래 기준이 맞다. 도구는 `78df585cf`의 바꿈(R0 · R2 · D1)을 되돌렸고, `r0_profile.sh`의 `BASE_REV=a3b81e005` 고정(`78df585cf` · `dc968747d`)은 동기화와 무관한 도구 결함 고침이라 남겼다. 판정 도구 시험 32개 통과.
+- R0: 0.2 그대로. 원본 `fleet_params.yaml`에 `dock_front: true`가 있고 사본은 `false`이며, 값이 다른 키는 `dock_front` · `clean_edge_every` · `clean_edge_corner_radius_m` · `clean_max_laps`뿐이다.
+- R2: 0.2 그대로. 묶음이 트리에 없거나 돌지 않으면 판정 불가다. 알려진 실패는 0.6의 다섯(모두 psycopg 없음, 로그에 그 줄이 있을 때만)이다.
+- R3: 시나리오 목록은 src에서 읽는다(동기화 트리는 `real_*`를 빼고 21개, 도메인 100 ~ 120).
+- R4: 그대로. 이번 트리에는 수동 출고가 있다.
+- R5 · R6: D1(DOCKED마다 앞 자리 `DOCK_FRONT`)을 다시 판정한다. Gazebo는 시뮬 기본 `dock_front: true`로 돈다.
+- R6: 6의 실행기로 돈다. 청소 바퀴는 1이다(`H4_CLEAN_MAX_LAPS` 기본 1: 첫 바퀴 뒤 P-1에 남는다. 월요일 프로필의 `CLEAN_MAX_LAPS` 1과 같다). 가드 감시자가 판 중에 멈춘 판은 무효다. **지난 R6(바퀴 끝없음)과 장면이 다르다:** 청소 로봇의 둘째 바퀴는 보지 않는다.
+- R7 · 0.3 · 0.4: 그대로.
+- 결과 폴더: 헤드리스 `~/gg_build/r1214`(지난 `09793918e` 결과는 이 브랜치 `headless/`에 옮겨 두었고, 판을 시작하면 지워진다), Gazebo `~/gz_runs/r1214/a2`. 도메인 · 잠금 · 가드는 0.1 그대로다(Gazebo는 칸 1).
+
+**알려진 한계(판 전):**
+- 0.5의 첫 두 줄이 다시 맞다. Gazebo는 `dock_front` 켬 + 시뮬 도크 대역이고, 실물은 `dock_front` 끔 + PC 대역(`dock_wait`)이다. 실물 조합은 R0(사본)과 동기화 브랜치의 헤드리스 확인(0.8.1절, `real_three_orders` 꼴)으로만 본다.
+- `fleet_manager` 시험이 지난 두 실행에서 하나씩 다른 시험으로 실패했다(`order_burst` GOAL_RETRY, `test_mode_wiring`). 0.2의 다시 돌기 규칙 그대로 판정한다.
+
 ## 1. 실행 명령
 
 헤드리스(잠금 없음. 12-11 합친 트리 기준 빌드 4분, 전체 시험 1시간 20분 남짓, G3 8분. Git Bash에서):

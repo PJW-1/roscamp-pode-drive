@@ -3,13 +3,11 @@
 
     r0_params_check.py <원본 fleet_params.yaml> <사본> [--json <파일>]   끝 코드 0 합격, 4 불합격
 
-합격: 사본이 load_params를 지나고, 원본과 값이 다른 키가 clean_edge_every · clean_edge_corner_radius_m · clean_max_laps
-안이며, clean_edge_every 1 · clean_edge_corner_radius_m 0.12 · clean_max_laps 1이고, 앞의 둘은 실제로 원본과 다르다(원본이
-이미 그 값이면 프로필이 아무것도 바꾸지 않은 것). clean_max_laps 1은 fleet_params.sh가 CLEAN_MAX_LAPS가 비었을 때 쓰는
-값이다(demo_1214.conf는 이 키를 주지 않는다).
-동기화 없는 release(README 0.7): main의 fleet_params.yaml에는 dock_front 키가 없고 fleet_params.sh는 키가 없으면 파일을
-그대로 둔다. 그래서 dock_front는 원본 · 사본 어느 줄에도, load_params 결과에도 없어야 한다.
-줄 단위 비교도 한다: 줄 수가 같고, 바뀐 줄의 키가 위 셋 안이다.
+합격: 사본이 load_params를 지나고, 원본과 값이 다른 키가 정확히 dock_front · clean_edge_every ·
+clean_edge_corner_radius_m · clean_max_laps 안이며, dock_front false · clean_edge_every 1 · clean_edge_corner_radius_m 0.12 ·
+clean_max_laps 1이고, 앞의 셋은 실제로 원본과 다르다(원본이 이미 그 값이면 프로필이 아무것도 바꾸지 않은 것).
+clean_max_laps 1은 fleet_params.sh가 CLEAN_MAX_LAPS가 비었을 때 쓰는 값이다(demo_1214.conf는 이 키를 주지 않는다).
+줄 단위 비교도 한다: 줄 수가 같고, 바뀐 줄의 키가 위 넷 안이다.
 """
 from __future__ import annotations
 
@@ -18,9 +16,8 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-WANT = {"clean_edge_every": 1, "clean_edge_corner_radius_m": 0.12, "clean_max_laps": 1}
-MUST_CHANGE = ("clean_edge_every", "clean_edge_corner_radius_m")
-ABSENT = "dock_front"  # 동기화 없는 release(README 0.7): 원본 · 사본 · load_params 결과 어디에도 없다
+WANT = {"dock_front": False, "clean_edge_every": 1, "clean_edge_corner_radius_m": 0.12, "clean_max_laps": 1}
+MUST_CHANGE = ("dock_front", "clean_edge_every", "clean_edge_corner_radius_m")
 
 
 def same(got, want) -> bool:
@@ -44,16 +41,14 @@ def check(src: Path, copy: Path, load_params) -> dict:
     out["items"]["copy loads with load_params"] = True
     diff = {k: [a[k], b[k]] for k in a if a[k] != b[k]}
     out["diff"] = diff
-    out["items"]["only the three keys differ"] = set(diff) <= set(WANT)
+    out["items"]["only the four keys differ"] = set(diff) <= set(WANT)
     out["items"]["values are the demo values"] = all(same(b.get(k), v) for k, v in WANT.items())
-    out["items"]["clean_edge_every, corner radius actually change"] = all(k in diff for k in MUST_CHANGE)
+    out["items"]["dock_front, clean_edge_every, corner radius actually change"] = all(k in diff for k in MUST_CHANGE)
     la = src.read_text(encoding="utf-8").splitlines()
     lb = copy.read_text(encoding="utf-8").splitlines()
     changed = [y.split(":", 1)[0] for x, y in zip(la, lb) if x != y]
     out["changed_lines"] = changed
-    out["items"]["same line count, changed lines only the three keys"] = len(la) == len(lb) and set(changed) <= set(WANT)
-    out["items"]["dock_front absent from source and copy"] = ABSENT not in a and ABSENT not in b and not any(
-        ln.split(":", 1)[0].strip() == ABSENT for ln in la + lb)
+    out["items"]["same line count, changed lines only the four keys"] = len(la) == len(lb) and set(changed) <= set(WANT)
     out["verdict"] = "PASS" if all(out["items"].values()) else "FAIL"
     return out
 

@@ -175,9 +175,9 @@ class GzJudge(unittest.TestCase):
         self.assertEqual(rel_gz_judge.scene([edge])["decision"], "UNDETERMINED")
         self.assertEqual(rel_gz_judge.scene([edge, {**edge, "undetermined": "x"}])["decision"], "FAIL")
 
-    def dock(self, run, d3=True, d1=True):
-        (run / "dock.json").write_text(json.dumps({"verdict": "PASS" if d3 and d1 else "FAIL", "items": {
-            "D1 every WORK/OUTBOUND dock comes from its front spot": d1, "D2 no dock failure": True,
+    def dock(self, run, d3=True):
+        (run / "dock.json").write_text(json.dumps({"verdict": "PASS" if d3 else "FAIL", "items": {
+            "D1 every WORK/OUTBOUND dock comes from its front spot": True, "D2 no dock failure": True,
             "D3 DOCKED at WORK >= 8 and at OUTBOUND >= 8": d3}, "record": {}}), encoding="utf-8")
 
     def test_g4_time_is_record_only(self):
@@ -194,11 +194,6 @@ class GzJudge(unittest.TestCase):
         self.assertEqual(r["record"]["duration_s"], 320.2)
         self.dock(run, d3=False)
         self.assertEqual(rel_gz_judge.run_g4(run, "86")["reasons"], ["dock:D3"])
-        # main에는 DOCK_FRONT 사건이 없어 D1은 늘 거짓이다(README 0.7): 해당 없음, 기록만
-        self.dock(run, d1=False)
-        r = rel_gz_judge.run_g4(run, "86")
-        self.assertEqual((r["reasons"], r["undetermined"]), ([], None))
-        self.assertIs(r["record"]["dock_d1_not_applicable"], False)
 
     def test_h4_time_items_are_record_only(self):
         run = self.tmp / "1_on"
@@ -247,16 +242,18 @@ class R2Judge(unittest.TestCase):
             d.mkdir(parents=True)
         (self.src / "sim/fake_robots/test/test_world_x.py").write_text("")
         psy = "E   ModuleNotFoundError: No module named 'psycopg'\n"
-        # main 모양(README 0.7): service_bridge · design_db는 트리에 있고 psycopg 없음으로 끝난다. 팀 묶음 넷은 트리에 없다
-        for label in ("service_bridge", "design_db"):
+        for label in ("service_bridge", "log_ingest", "design_db", "design_logdb"):
             (self.out / f"{label}.log").write_text(psy)
+        (self.out / "log_recorder.log").write_text(psy)
+        (self.out / "log_recorder.xml").write_text(xml([("", "test.test_node", 1), ("", "test.test_writer", 1),
+                                                        ("", "test.test_writer_db", 1)]))
         (self.out / "fake_robots.xml").write_text(xml([("test.test_world_x.TestA", "test_b[1]", 1),
                                                        ("test.test_world_x.TestA", "test_c", 0)]))
         (self.out / "fake_robots.log").write_text("1 failed, 1 passed\n")
         (self.out / "summary.txt").write_text(
-            "build rc=0 packages=22 failed_pkgs=0 Summary: 22 packages finished\n"
-            "service_bridge rc=4 \nfake_robots rc=1 1 failed, 1 passed\nlog_ingest not in tree\n"
-            "log_recorder not in tree\ndesign_db rc=4 \ndesign_logdb not in tree\ntools_ci not in tree\ndone\n")
+            "build rc=0 packages=25 failed_pkgs=0 Summary: 25 packages finished\n"
+            "service_bridge rc=4 \nlog_ingest rc=4 \nlog_recorder rc=2 3 errors\ndesign_db rc=4 \ndesign_logdb rc=4 \n"
+            "fake_robots rc=1 1 failed, 1 passed\ndone\n")
 
     def plan(self):
         p = self.tmp / "plan.tsv"
@@ -275,8 +272,7 @@ class R2Judge(unittest.TestCase):
         (self.rerun / "release__fake_robots__1.xml").write_text(xml([("test.test_world_x.TestA", "test_b[1]", 0)]))
         r = r2_judge.judge(self.out, self.src, self.rerun, p)
         self.assertEqual(r["verdict"], "PASS", r)
-        self.assertEqual(sorted(k[0] for k in r["known_failures"]), ["design_db", "service_bridge"])
-        self.assertEqual(r["not_in_tree"], ["design_logdb", "log_ingest", "log_recorder", "tools_ci"])
+        self.assertEqual(len(r["known_failures"]), 7)
         self.assertEqual(len(r["intermittent"]), 1)
 
     def test_rerun_fail_fails(self):
@@ -295,29 +291,11 @@ class R2Judge(unittest.TestCase):
                          [["design_db", "tests"], ["fake_robots", "test/test_world_x.py::TestA::test_b[1]"]])
 
     def test_real_failure_in_a_psycopg_suite_is_not_excused(self):
-        (self.out / "design_db.xml").write_text(xml([("test.test_parse", "test_x", 1)]))
+        (self.out / "log_recorder.xml").write_text(xml([("", "test.test_node", 1), ("", "test.test_writer", 1),
+                                                        ("", "test.test_writer_db", 1),
+                                                        ("test.test_parse", "test_x", 1)]))
         rows, _ = self.plan()
-        self.assertIn(["design_db", "test.test_parse"], [json.loads(r.split("\t")[3])[:2] for r in rows])
-
-    def passed_rerun(self):
-        _, p = self.plan()
-        (self.rerun / "release__fake_robots__1.xml").write_text(xml([("test.test_world_x.TestA", "test_b[1]", 0)]))
-        return r2_judge.judge(self.out, self.src, self.rerun, p)
-
-    def test_other_suite_not_in_tree_is_undetermined(self):
-        # 트리에 없어도 되는 것은 main에 없는 팀 묶음 넷뿐이다
-        with (self.out / "summary.txt").open("a") as f:
-            f.write("fleet_core not in tree\n")
-        self.assertEqual(self.passed_rerun()["verdict"], "UNDETERMINED")
-
-    def test_gtest_package_not_in_tree_is_undetermined(self):
-        with (self.out / "summary.txt").open("a") as f:
-            f.write("gtest_pode_follow_wall not in tree\n")
-        self.assertEqual(self.passed_rerun()["verdict"], "UNDETERMINED")
-
-    def test_not_in_tree_but_present_in_src_is_undetermined(self):
-        (self.src / "pc/log_recorder/test").mkdir(parents=True)
-        self.assertEqual(self.passed_rerun()["verdict"], "UNDETERMINED")
+        self.assertIn(["log_recorder", "test.test_parse"], [json.loads(r.split("\t")[3])[:2] for r in rows])
 
     def test_absent_suite_is_undetermined(self):
         with (self.out / "summary.txt").open("a") as f:
@@ -343,7 +321,8 @@ class R2Judge(unittest.TestCase):
 
 
 @dataclass
-class P:  # main a3b81e005 모양: dock_front 필드 없음
+class P:
+    dock_front: bool = True
     clean_edge_every: int = 0
     clean_edge_corner_radius_m: float = 0.0
     clean_max_laps: int = 0
@@ -351,47 +330,36 @@ class P:  # main a3b81e005 모양: dock_front 필드 없음
 
 
 def fake_load(path):
-    """모르는 키는 버리는 느슨한 로더(줄 단위 dock_front 확인을 따로 시험하려고)."""
     vals = {}
     for ln in Path(path).read_text().splitlines():
         k, v = ln.split(":", 1)
         v = v.split("#")[0].strip()
         vals[k] = v == "true" if v in ("true", "false") else float(v) if "." in v else int(v)
-    return P(**{k: v for k, v in vals.items() if k in P.__dataclass_fields__})
+    return P(**vals)
 
 
 class R0Params(unittest.TestCase):
-    SRC = "clean_edge_every: 0  # b\nclean_edge_corner_radius_m: 0  # c\nclean_max_laps: 0  # d\nother: 5\n"
-    DEMO = "clean_edge_every: 1  # b\nclean_edge_corner_radius_m: 0.12  # c\nclean_max_laps: 1  # d\nother: 5\n"
+    SRC = ("dock_front: true  # a\nclean_edge_every: 0  # b\nclean_edge_corner_radius_m: 0  # c\n"
+           "clean_max_laps: 0  # d\nother: 5\n")
 
-    def run_check(self, copy_text, src_text=None):
+    def run_check(self, copy_text):
         d = Path(tempfile.mkdtemp())
-        (d / "a.yaml").write_text(self.SRC if src_text is None else src_text)
+        (d / "a.yaml").write_text(self.SRC)
         (d / "b.yaml").write_text(copy_text)
         return r0_params_check.check(d / "a.yaml", d / "b.yaml", fake_load)
 
     def test_demo_copy_passes(self):
-        r = self.run_check(self.DEMO)
+        r = self.run_check("dock_front: false  # a\nclean_edge_every: 1  # b\nclean_edge_corner_radius_m: 0.12  # c\n"
+                           "clean_max_laps: 1  # d\nother: 5\n")
         self.assertEqual(r["verdict"], "PASS", r)
 
-    def test_dock_front_in_the_copy_fails(self):
-        r = self.run_check("dock_front: false\n" + self.DEMO)
-        self.assertEqual(r["verdict"], "FAIL")
-        self.assertIs(r["items"]["dock_front absent from source and copy"], False)
-
-    def test_dock_front_in_the_source_fails(self):
-        # 동기화 트리(dock_front: true)가 들어오면 이 기준은 맞지 않는다
-        r = self.run_check("dock_front: false\n" + self.DEMO, src_text="dock_front: true\n" + self.SRC)
-        self.assertEqual(r["verdict"], "FAIL")
-        self.assertIs(r["items"]["dock_front absent from source and copy"], False)
-
     def test_other_key_changed_fails(self):
-        r = self.run_check(self.DEMO.replace("other: 5", "other: 6"))
+        r = self.run_check("dock_front: false\nclean_edge_every: 1\nclean_edge_corner_radius_m: 0.12\nclean_max_laps: 1\nother: 6\n")
         self.assertEqual(r["verdict"], "FAIL")
-        self.assertIs(r["items"]["only the three keys differ"], False)
+        self.assertIs(r["items"]["only the four keys differ"], False)
 
     def test_corner_not_set_fails(self):
-        r = self.run_check(self.DEMO.replace("0.12", "0"))
+        r = self.run_check("dock_front: false\nclean_edge_every: 1\nclean_edge_corner_radius_m: 0\nclean_max_laps: 1\nother: 5\n")
         self.assertEqual(r["verdict"], "FAIL")
 
 
