@@ -1,0 +1,44 @@
+{
+ "scene": "cleaner",
+ "run": "run1",
+ "items": {
+  "edge_4_of_4": true,
+  "laps_end": true,
+  "wall_gap_over_0": true,
+  "shelf_gap_over_0": true
+ },
+ "record": {
+  "contact": {
+   "samples": 7160,
+   "min_gap_outer_wall_m": 0.017744521957020476,
+   "wall_at": [
+    1797020403.3813665,
+    1.8777314437187043,
+    0.26926257173685114,
+    2.6787163986031275
+   ],
+   "min_gap_shelf_m": 0.043095883902853016,
+   "shelf_at": [
+    1797020375.084646,
+    0.8270935995685719,
+    0.2619364196099359,
+    0.11544411291108705
+   ]
+  },
+  "clean_edge_done": [
+   "lap 1: 4/4 edge legs, skipped []"
+  ],
+  "clean_laps_end": [
+   "1 laps done, stays at P-1"
+  ],
+  "clean_lap_done": [
+   "lap 1 in 155.2 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4"
+  ],
+  "clean_stuck": 0,
+  "laps_end_after_s": 166.7,
+  "wall_s": 268,
+  "launch_exit": 0,
+  "rtf": 1.0010297800526204
+ },
+ "verdict": "PASS"
+}

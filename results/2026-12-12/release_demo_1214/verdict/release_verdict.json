@@ -1,0 +1,477 @@
+{
+ "verdict": "FAIL",
+ "items": {
+  "R0": {
+   "item": "R0",
+   "verdict": "PASS",
+   "items": {
+    "test_robots": true,
+    "test_fleet": true,
+    "params": true
+   },
+   "lines": [
+    "BASE_REV=a3b81e005",
+    "test_robots PASS rc=0 last='실패 0' skipped=0",
+    "test_fleet PASS rc=0 last='실패 0' skipped=0",
+    "make_params rc=0 PARAM_KEYS=clean_max_laps=1 clean_edge_every=1 clean_edge_corner_radius_m=0.12",
+    "params_check rc=0 PASS {'clean_edge_every': [0, 1], 'clean_edge_corner_radius_m': [0, 0.12], 'clean_max_laps': [0, 1]}",
+    "R0 PASS"
+   ],
+   "params_diff": {
+    "clean_edge_every": [
+     0,
+     1
+    ],
+    "clean_edge_corner_radius_m": [
+     0,
+     0.12
+    ],
+    "clean_max_laps": [
+     0,
+     1
+    ]
+   }
+  },
+  "R1": {
+   "item": "R1",
+   "verdict": "PASS",
+   "line": "build rc=0 packages=23 failed_pkgs=0 Summary: 23 packages finished [2min 45s]"
+  },
+  "R2": {
+   "item": "R2",
+   "counts": {
+    "passed": 6840,
+    "skipped": 52,
+    "failed": 4
+   },
+   "known_failures": [
+    [
+     "design_db",
+     "<run>",
+     "exit code"
+    ],
+    [
+     "service_bridge",
+     "<run>",
+     "exit code"
+    ]
+   ],
+   "known_not_failing": [],
+   "env_failures": [],
+   "reruns": [
+    {
+     "test": [
+      "fleet_manager",
+      "test.test_mode_wiring",
+      "test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode"
+     ],
+     "target": "test/test_mode_wiring.py::test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode",
+     "rerun": "passed",
+     "result": "간헐(다시 돌아 통과)"
+    },
+    {
+     "test": [
+      "tools_test",
+      "test.test_coverage_report",
+      "test_sim_record_adds_truth_and_clock_to_the_real_topics"
+     ],
+     "target": "test/test_coverage_report.py::test_sim_record_adds_truth_and_clock_to_the_real_topics",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    }
+   ],
+   "verdict": "FAIL",
+   "why": [],
+   "not_in_tree": [
+    "design_logdb",
+    "log_ingest",
+    "log_recorder",
+    "tools_ci"
+   ],
+   "intermittent": [
+    [
+     "fleet_manager",
+     "test.test_mode_wiring",
+     "test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode"
+    ]
+   ]
+  },
+  "R3": {
+   "item": "R3",
+   "verdict": "PASS",
+   "scenarios": 19,
+   "failed": [],
+   "lines": {
+    "arm_fault": "arm_fault: scenario PASS: shipped 1, partial 1, held 0 of 2 in 122 s, results in /home/pjw/gg_build/r1214/scen_release/runs/arm_fault/result",
+    "auto_isolation": "auto_isolation: scenario PASS: shipped 4, partial 0, held 0 of 4 in 251 s, results in /home/pjw/gg_build/r1214/scen_release/runs/auto_isolation/result",
+    "basic_orders": "basic_orders: scenario PASS: shipped 6, partial 0, held 0 of 6 in 234 s, results in /home/pjw/gg_build/r1214/scen_release/runs/basic_orders/result",
+    "blocked_lane": "blocked_lane: scenario PASS: shipped 6, partial 0, held 0 of 6 in 267 s, results in /home/pjw/gg_build/r1214/scen_release/runs/blocked_lane/result",
+    "dock_fail_isolation": "dock_fail_isolation: scenario PASS: shipped 3, partial 0, held 1 of 4 in 400 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_fail_isolation/result",
+    "dock_fail_retry": "dock_fail_retry: scenario PASS: shipped 4, partial 0, held 0 of 4 in 208 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_fail_retry/result",
+    "force_arm_error": "force_arm_error: scenario PASS: shipped 1, partial 1, held 0 of 2 in 134 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_arm_error/result",
+    "force_nav_fail_2": "force_nav_fail_2: scenario PASS: shipped 3, partial 0, held 0 of 3 in 138 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_nav_fail_2/result",
+    "force_nav_fail_3": "force_nav_fail_3: scenario PASS: shipped 3, partial 0, held 0 of 3 in 200 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_nav_fail_3/result",
+    "force_pode_error": "force_pode_error: scenario PASS: shipped 1, partial 0, held 0 of 3 in 600 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_pode_error/result",
+    "force_swap_fail": "force_swap_fail: scenario PASS: shipped 1, partial 0, held 0 of 1 in 600 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_swap_fail/result",
+    "force_unknown_key": "force_unknown_key: scenario PASS: shipped 2, partial 0, held 0 of 2 in 120 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_unknown_key/result",
+    "operator_abort": "operator_abort: scenario PASS: shipped 1, partial 2, held 0 of 4 in 133 s, results in /home/pjw/gg_build/r1214/scen_release/runs/operator_abort/result",
+    "operator_recovery": "operator_recovery: scenario PASS: shipped 4, partial 0, held 0 of 4 in 327 s, results in /home/pjw/gg_build/r1214/scen_release/runs/operator_recovery/result",
+    "order_burst": "order_burst: scenario PASS: shipped 10, partial 0, held 0 of 10 in 360 s, results in /home/pjw/gg_build/r1214/scen_release/runs/order_burst/result",
+    "reinstate": "reinstate: scenario PASS: shipped 7, partial 0, held 0 of 7 in 361 s, results in /home/pjw/gg_build/r1214/scen_release/runs/reinstate/result",
+    "shared_lane_failure": "shared_lane_failure: scenario PASS: shipped 6, partial 0, held 0 of 6 in 249 s, results in /home/pjw/gg_build/r1214/scen_release/runs/shared_lane_failure/result",
+    "stock_shortage": "stock_shortage: scenario PASS: shipped 2, partial 2, held 0 of 7 in 190 s, results in /home/pjw/gg_build/r1214/scen_release/runs/stock_shortage/result",
+    "stuck_robot": "stuck_robot: scenario PASS: shipped 2, partial 0, held 0 of 6 in 400 s, results in /home/pjw/gg_build/r1214/scen_release/runs/stuck_robot/result"
+   }
+  },
+  "R4": {
+   "item": "R4",
+   "verdict": "FAIL",
+   "cases": {
+    "take_full": {
+     "pass": false,
+     "failed_checks": [
+      "a_accepted",
+      "b_done_once",
+      "b2_case",
+      "c_held_in_place",
+      "d_leaves_after_release",
+      "ef_all_orders_finished",
+      "ef_order_results",
+      "ef_timed_out"
+     ]
+    },
+    "lock": {
+     "pass": false,
+     "failed_checks": [
+      "a_accepted",
+      "b_done_once",
+      "c_held_in_place",
+      "d_leaves_after_release",
+      "ef_all_orders_finished",
+      "ef_order_results",
+      "ef_timed_out"
+     ]
+    },
+    "put_empty": {
+     "pass": false,
+     "failed_checks": [
+      "a_accepted",
+      "b_done_once",
+      "c_held_in_place",
+      "d_leaves_after_release",
+      "ef_all_orders_finished",
+      "ef_order_results",
+      "ef_timed_out"
+     ]
+    }
+   }
+  },
+  "R5": {
+   "scene": "r5",
+   "runs": 1,
+   "decision": "PASS",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "duration_s": 225.60000000000002,
+      "rtf": 0.973,
+      "safety": {
+       "early": 0,
+       "near": 0,
+       "min_gap_m": 0.22367099796975828,
+       "min_release_m": 0.1075171794651657
+      },
+      "dock_d1_not_applicable": false,
+      "dock": {
+       "docked": {
+        "WORK": 8,
+        "OUTBOUND": 8
+       },
+       "dock_front": {},
+       "dock_failed": 0,
+       "robot_isolated": 0,
+       "goal_retry_dock": 0,
+       "goal_retry_other": 0,
+       "dock_reapproach": 0,
+       "no_source": 0,
+       "x_cm_max": 6.2,
+       "d1_bad": [
+        {
+         "row": 22,
+         "robot": "pode1",
+         "at": "WORK",
+         "prev": null
+        },
+        {
+         "row": 46,
+         "robot": "pode2",
+         "at": "WORK",
+         "prev": [
+          "DOCK_QUEUED",
+          "WORK is busy, waits at Q2"
+         ]
+        },
+        {
+         "row": 56,
+         "robot": "pode1",
+         "at": "OUTBOUND",
+         "prev": [
+          "DOCKED",
+          "at WORK: x -0.3 cm, y -3.8 cm, yaw 0.0 deg"
+         ]
+        },
+        {
+         "row": 74,
+         "robot": "pode3",
+         "at": "WORK",
+         "prev": [
+          "DOCK_QUEUED",
+          "WORK is busy, waits at Q2"
+         ]
+        },
+        {
+         "row": 85,
+         "robot": "pode2",
+         "at": "OUTBOUND",
+         "prev": [
+          "DOCK_QUEUED",
+          "OUTBOUND is busy, waits at O_IN"
+         ]
+        },
+        {
+         "row": 108,
+         "robot": "pode1",
+         "at": "WORK",
+         "prev": [
+          "DOCK_QUEUED",
+          "WORK is busy, waits at Q2"
+         ]
+        },
+        {
+         "row": 117,
+         "robot": "pode3",
+         "at": "OUTBOUND",
+         "prev": [
+          "DOCK_QUEUED",
+          "OUTBOUND is busy, waits at O_X"
+         ]
+        },
+        {
+         "row": 140,
+         "robot": "pode2",
+         "at": "WORK",
+         "prev": [
+          "DOCK_QUEUED",
+          "WORK is busy, waits at Q2"
+         ]
+        },
+        {
+         "row": 149,
+         "robot": "pode1",
+         "at": "OUTBOUND",
+         "prev": [
+          "DOCK_QUEUED",
+          "OUTBOUND is busy, waits at O_X"
+         ]
+        },
+        {
+         "row": 170,
+         "robot": "pode3",
+         "at": "WORK",
+         "prev": [
+          "DOCK_QUEUED",
+          "WORK is busy, waits at Q2"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "verdict": "PASS"
+  },
+  "R6": {
+   "scene": "r6",
+   "runs": 1,
+   "decision": "PASS",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "cleaner_o_in_s": 87.8,
+      "o_in_sum_item": true,
+      "orders_shipped": 8,
+      "rtf": 1.0,
+      "wall_shelf_gap_m": 0.024,
+      "met": false,
+      "q2_gap_m": 0.1273,
+      "whole_run_min_gap_m": 0.0907,
+      "dock_d1_not_applicable": false,
+      "dock": {
+       "docked": {
+        "WORK": 8,
+        "OUTBOUND": 8
+       },
+       "dock_front": {},
+       "dock_failed": 0,
+       "robot_isolated": 0,
+       "goal_retry_dock": 0,
+       "goal_retry_other": 0,
+       "dock_reapproach": 0,
+       "no_source": 0,
+       "x_cm_max": 5.4,
+       "d1_bad": [
+        {
+         "row": 29,
+         "robot": "pode1",
+         "at": "WORK",
+         "prev": null
+        },
+        {
+         "row": 50,
+         "robot": "pode2",
+         "at": "WORK",
+         "prev": [
+          "DOCK_QUEUED",
+          "WORK is busy, waits at Q2"
+         ]
+        },
+        {
+         "row": 59,
+         "robot": "pode1",
+         "at": "OUTBOUND",
+         "prev": [
+          "DOCKED",
+          "at WORK: x 0.5 cm, y -5.7 cm, yaw 0.0 deg"
+         ]
+        },
+        {
+         "row": 77,
+         "robot": "pode2",
+         "at": "OUTBOUND",
+         "prev": [
+          "DOCK_QUEUED",
+          "OUTBOUND is busy, waits at O_X"
+         ]
+        },
+        {
+         "row": 101,
+         "robot": "pode1",
+         "at": "WORK",
+         "prev": [
+          "DOCKED",
+          "at OUTBOUND: x 2.4 cm, y -0.7 cm, yaw 0.0 deg"
+         ]
+        },
+        {
+         "row": 122,
+         "robot": "pode2",
+         "at": "WORK",
+         "prev": [
+          "DOCK_QUEUED",
+          "WORK is busy, waits at Q2"
+         ]
+        },
+        {
+         "row": 136,
+         "robot": "pode1",
+         "at": "OUTBOUND",
+         "prev": [
+          "DOCKED",
+          "at WORK: x -0.7 cm, y -3.8 cm, yaw 0.0 deg"
+         ]
+        },
+        {
+         "row": 171,
+         "robot": "pode2",
+         "at": "OUTBOUND",
+         "prev": [
+          "DOCK_QUEUED",
+          "OUTBOUND is busy, waits at O_X"
+         ]
+        },
+        {
+         "row": 192,
+         "robot": "pode1",
+         "at": "WORK",
+         "prev": [
+          "DOCKED",
+          "at OUTBOUND: x 4.6 cm, y -0.5 cm, yaw 0.0 deg"
+         ]
+        },
+        {
+         "row": 211,
+         "robot": "pode2",
+         "at": "WORK",
+         "prev": [
+          "DOCK_QUEUED",
+          "WORK is busy, waits at Q2"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "verdict": "PASS"
+  },
+  "R7": {
+   "scene": "r7",
+   "runs": 2,
+   "decision": "PASS",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "min_gap_outer_wall_m": 0.017744521957020476,
+      "min_gap_shelf_m": 0.043095883902853016,
+      "laps_end_after_s": 166.7,
+      "wall_s": 268,
+      "rtf": 1.0010297800526204,
+      "clean_edge_done": [
+       "lap 1: 4/4 edge legs, skipped []"
+      ],
+      "clean_laps_end": [
+       "1 laps done, stays at P-1"
+      ],
+      "clean_stuck": 0
+     }
+    },
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "min_gap_outer_wall_m": 0.015546458653856066,
+      "min_gap_shelf_m": 0.03799153814650675,
+      "laps_end_after_s": 164.3,
+      "wall_s": 267,
+      "rtf": 0.9999831901268623,
+      "clean_edge_done": [
+       "lap 1: 4/4 edge legs, skipped []"
+      ],
+      "clean_laps_end": [
+       "1 laps done, stays at P-1"
+      ],
+      "clean_stuck": 0
+     }
+    }
+   ],
+   "verdict": "PASS"
+  }
+ },
+ "commit": {
+  "headless": "09793918e5b816a30f8aa3c78be505c0d9b9267d",
+  "gazebo": "09793918e5b816a30f8aa3c78be505c0d9b9267d",
+  "same": true
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "item": "R2",
+ "counts": {
+  "passed": 6840,
+  "skipped": 52,
+  "failed": 4
+ },
+ "known_failures": [
+  [
+   "design_db",
+   "<run>",
+   "exit code"
+  ],
+  [
+   "service_bridge",
+   "<run>",
+   "exit code"
+  ]
+ ],
+ "known_not_failing": [],
+ "env_failures": [],
+ "reruns": [
+  {
+   "test": [
+    "fleet_manager",
+    "test.test_mode_wiring",
+    "test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode"
+   ],
+   "target": "test/test_mode_wiring.py::test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode",
+   "rerun": "passed",
+   "result": "간헐(다시 돌아 통과)"
+  },
+  {
+   "test": [
+    "tools_test",
+    "test.test_coverage_report",
+    "test_sim_record_adds_truth_and_clock_to_the_real_topics"
+   ],
+   "target": "test/test_coverage_report.py::test_sim_record_adds_truth_and_clock_to_the_real_topics",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  }
+ ],
+ "verdict": "FAIL",
+ "why": [],
+ "not_in_tree": [
+  "design_logdb",
+  "log_ingest",
+  "log_recorder",
+  "tools_ci"
+ ],
+ "intermittent": [
+  [
+   "fleet_manager",
+   "test.test_mode_wiring",
+   "test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode"
+  ]
+ ]
+}

@@ -1,0 +1,192 @@
+{
+ "case": "put_empty",
+ "folder": "/home/pjw/gg_build/r1214/g5/put_empty-1",
+ "checks": {
+  "a_accepted": {
+   "ok": false,
+   "value": [
+    {
+     "wall": 1797042977.536,
+     "what": "manual_ship_answer",
+     "accepted": false,
+     "reason": "NOT_IMPLEMENTED",
+     "detail": "주문 쪽 미구현"
+    }
+   ]
+  },
+  "b_done_once": {
+   "ok": false,
+   "value": [],
+   "expected": [
+    "O-001 SHIPPED",
+    "no order"
+   ]
+  },
+  "b2_case": {
+   "ok": true,
+   "value": {
+    "swap_failed": [
+     [
+      64,
+      "68.10270006900001",
+      "arm_ship: RECOGNITION_ERROR"
+     ]
+    ],
+    "order": "O-001",
+    "order_shipped": [
+     [
+      60,
+      "55.202899519000006"
+     ]
+    ]
+   }
+  },
+  "c_held_in_place": {
+   "ok": false,
+   "value_m": 0.0,
+   "window_s": [
+    68.10270006900001,
+    NaN
+   ],
+   "samples": 1
+  },
+  "d_leaves_after_release": {
+   "ok": false,
+   "value_m": 0.0
+  },
+  "ef_all_orders_finished": {
+   "ok": false,
+   "value": {
+    "value": false,
+    "expected": true,
+    "ok": false
+   }
+  },
+  "ef_order_results": {
+   "ok": false,
+   "value": {
+    "value": {
+     "O-001": "SHIPPED",
+     "O-002": null
+    },
+    "expected": {
+     "O-001": "SHIPPED",
+     "O-002": "SHIPPED"
+    },
+    "ok": false
+   }
+  },
+  "ef_timed_out": {
+   "ok": false,
+   "value": {
+    "value": true,
+    "expected": false,
+    "ok": false
+   }
+  },
+  "ef_robots_isolated": {
+   "ok": true,
+   "value": {
+    "value": 0,
+    "expected": 0,
+    "ok": true
+   }
+  },
+  "ef_zone_holder_max": {
+   "ok": true,
+   "value": {
+    "value": 1,
+    "expected": 1,
+    "ok": true
+   }
+  },
+  "ef_released_without_position_check": {
+   "ok": true,
+   "value": {
+    "value": 0,
+    "expected": 0,
+    "ok": true
+   }
+  },
+  "ef_unheld_zone_pose": {
+   "ok": true,
+   "value": {
+    "value": 0,
+    "expected": 0,
+    "ok": true
+   }
+  }
+ },
+ "record": {
+  "driver": [
+   {
+    "wall": 1797042956.363,
+    "what": "start",
+    "case": "put_empty",
+    "delay_s": 1.0
+   },
+   {
+    "wall": 1797042977.469,
+    "what": "call_manual_ship",
+    "robot": "pode3",
+    "request_id": "448badeb-5526-4f97-8319-142b093a8a54"
+   },
+   {
+    "wall": 1797042977.536,
+    "what": "manual_ship_answer",
+    "accepted": false,
+    "reason": "NOT_IMPLEMENTED",
+    "detail": "주문 쪽 미구현"
+   },
+   {
+    "wall": 1797043143.732,
+    "what": "stop"
+   }
+  ],
+  "unexpected_errors": {
+   "value": 0,
+   "expected": 0,
+   "codes": [],
+   "ok": true
+  },
+  "event_counts": {
+   "value": {
+    "SWAP_RETRY": 2,
+    "SWAP_FAILED": 1,
+    "MANUAL_SHIP_DONE": 0,
+    "ROBOT_ISOLATED": 0
+   },
+   "expected": {
+    "SWAP_RETRY": 2,
+    "SWAP_FAILED": 1,
+    "MANUAL_SHIP_DONE": 1,
+    "ROBOT_ISOLATED": 0
+   },
+   "ok": false
+  },
+  "fifo_violations": {
+   "value": 0,
+   "expected": 0,
+   "ok": true
+  },
+  "robot_idle": {
+   "value": 0,
+   "expected": null,
+   "ok": true
+  },
+  "hold_reasons": {
+   "value": {},
+   "expected": {},
+   "ok": true
+  },
+  "events_include": {
+   "missing": [
+    "MANUAL_SHIP_DONE"
+   ],
+   "ok": false
+  },
+  "summary_pass": false,
+  "violations": []
+ },
+ "pass": false
+}

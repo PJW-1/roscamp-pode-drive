@@ -1,0 +1,27 @@
+{
+ "item": "R3",
+ "verdict": "PASS",
+ "scenarios": 19,
+ "failed": [],
+ "lines": {
+  "arm_fault": "arm_fault: scenario PASS: shipped 1, partial 1, held 0 of 2 in 122 s, results in /home/pjw/gg_build/r1214/scen_release/runs/arm_fault/result",
+  "auto_isolation": "auto_isolation: scenario PASS: shipped 4, partial 0, held 0 of 4 in 251 s, results in /home/pjw/gg_build/r1214/scen_release/runs/auto_isolation/result",
+  "basic_orders": "basic_orders: scenario PASS: shipped 6, partial 0, held 0 of 6 in 234 s, results in /home/pjw/gg_build/r1214/scen_release/runs/basic_orders/result",
+  "blocked_lane": "blocked_lane: scenario PASS: shipped 6, partial 0, held 0 of 6 in 267 s, results in /home/pjw/gg_build/r1214/scen_release/runs/blocked_lane/result",
+  "dock_fail_isolation": "dock_fail_isolation: scenario PASS: shipped 3, partial 0, held 1 of 4 in 400 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_fail_isolation/result",
+  "dock_fail_retry": "dock_fail_retry: scenario PASS: shipped 4, partial 0, held 0 of 4 in 208 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_fail_retry/result",
+  "force_arm_error": "force_arm_error: scenario PASS: shipped 1, partial 1, held 0 of 2 in 134 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_arm_error/result",
+  "force_nav_fail_2": "force_nav_fail_2: scenario PASS: shipped 3, partial 0, held 0 of 3 in 138 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_nav_fail_2/result",
+  "force_nav_fail_3": "force_nav_fail_3: scenario PASS: shipped 3, partial 0, held 0 of 3 in 200 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_nav_fail_3/result",
+  "force_pode_error": "force_pode_error: scenario PASS: shipped 1, partial 0, held 0 of 3 in 600 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_pode_error/result",
+  "force_swap_fail": "force_swap_fail: scenario PASS: shipped 1, partial 0, held 0 of 1 in 600 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_swap_fail/result",
+  "force_unknown_key": "force_unknown_key: scenario PASS: shipped 2, partial 0, held 0 of 2 in 120 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_unknown_key/result",
+  "operator_abort": "operator_abort: scenario PASS: shipped 1, partial 2, held 0 of 4 in 133 s, results in /home/pjw/gg_build/r1214/scen_release/runs/operator_abort/result",
+  "operator_recovery": "operator_recovery: scenario PASS: shipped 4, partial 0, held 0 of 4 in 327 s, results in /home/pjw/gg_build/r1214/scen_release/runs/operator_recovery/result",
+  "order_burst": "order_burst: scenario PASS: shipped 10, partial 0, held 0 of 10 in 360 s, results in /home/pjw/gg_build/r1214/scen_release/runs/order_burst/result",
+  "reinstate": "reinstate: scenario PASS: shipped 7, partial 0, held 0 of 7 in 361 s, results in /home/pjw/gg_build/r1214/scen_release/runs/reinstate/result",
+  "shared_lane_failure": "shared_lane_failure: scenario PASS: shipped 6, partial 0, held 0 of 6 in 249 s, results in /home/pjw/gg_build/r1214/scen_release/runs/shared_lane_failure/result",
+  "stock_shortage": "stock_shortage: scenario PASS: shipped 2, partial 2, held 0 of 7 in 190 s, results in /home/pjw/gg_build/r1214/scen_release/runs/stock_shortage/result",
+  "stuck_robot": "stuck_robot: scenario PASS: shipped 2, partial 0, held 0 of 6 in 400 s, results in /home/pjw/gg_build/r1214/scen_release/runs/stuck_robot/result"
+ }
+}

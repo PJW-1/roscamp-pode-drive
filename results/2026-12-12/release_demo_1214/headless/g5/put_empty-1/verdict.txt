@@ -1,0 +1,2 @@
+put_empty-1: scenario FAIL: shipped 1, partial 0, held 0 of 2 in 900 s, results in /home/pjw/gg_build/r1214/g5/put_empty-1/result
+put_empty-1 g5_check rc=1

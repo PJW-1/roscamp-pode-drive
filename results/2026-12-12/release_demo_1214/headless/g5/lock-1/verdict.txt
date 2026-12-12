@@ -1,0 +1,2 @@
+lock-1: scenario FAIL: shipped 0, partial 0, held 1 of 1 in 900 s, results in /home/pjw/gg_build/r1214/g5/lock-1/result
+lock-1 g5_check rc=1

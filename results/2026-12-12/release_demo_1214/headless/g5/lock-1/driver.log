@@ -1,0 +1,14 @@
+[INFO] [1797042956.465139085] [g5_manual_ship_driver]: start {'case': 'lock', 'delay_s': 1.0}
+[INFO] [1797042966.751314169] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at WORK: x 0.9 cm, y 1.0 cm, yaw 0.3 deg'}
+[INFO] [1797042966.775280769] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'ORDER_BOUND', 'detail': 'O-001'}
+[INFO] [1797042966.793513669] [g5_manual_ship_driver]: call_set_lock {'robot': 'arm_ship', 'locked': False, 'request_id': 'fb6575ce-292e-48f2-8f38-4cdb0c161acc'}
+[INFO] [1797042966.815639968] [g5_manual_ship_driver]: set_lock_answer {'accepted': True, 'reason': '', 'detail': ''}
+[INFO] [1797042971.730984163] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at OUTBOUND: x 1.1 cm, y 1.1 cm, yaw 0.4 deg'}
+[INFO] [1797042971.785946564] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'pode3', 'code': 'SWAP_RETRY', 'detail': 'arm_ship attempt 1 failed: REJECTED'}
+[INFO] [1797042971.808652064] [g5_manual_ship_driver]: call_manual_ship {'robot': 'pode3', 'request_id': 'b580bafd-c177-44b5-bcbc-fc7a129000a6'}
+[INFO] [1797042971.834817164] [g5_manual_ship_driver]: manual_ship_answer {'accepted': False, 'reason': 'NOT_IMPLEMENTED', 'detail': '주문 쪽 미구현'}
+[INFO] [1797042972.204354465] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'pode3', 'code': 'SWAP_RETRY', 'detail': 'arm_ship attempt 2 failed: REJECTED'}
+[INFO] [1797042972.657325667] [g5_manual_ship_driver]: event {'level': 'ERROR', 'source': 'pode3', 'code': 'SWAP_FAILED', 'detail': 'arm_ship: REJECTED'}
+[INFO] [1797042972.689064967] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'central', 'code': 'ORDER_HELD', 'detail': 'O-001 robot=pode3 hold_reason=ARM_FAULT placed=A:1,C:1 missing=- arm_ship: REJECTED'}
+[INFO] [1797043143.427921593] [g5_manual_ship_driver]: stop {}
+Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423

@@ -1,0 +1,112 @@
+{
+ "verdict": "FAIL",
+ "items": {
+  "D1 every WORK/OUTBOUND dock comes from its front spot": false,
+  "D2 no dock failure (DOCK_FAILED, dock GOAL_RETRY, DOCK_REAPPROACH, ROBOT_ISOLATED all 0)": true,
+  "D3 DOCKED at WORK >= 8 and at OUTBOUND >= 8": true
+ },
+ "events": "/home/pjw/gz_runs/r1214/a1/g4/run1/events.csv",
+ "record": {
+  "docked": {
+   "WORK": 8,
+   "OUTBOUND": 8
+  },
+  "dock_front": {},
+  "dock_failed": 0,
+  "robot_isolated": 0,
+  "goal_retry_dock": 0,
+  "goal_retry_other": 0,
+  "dock_reapproach": 0,
+  "no_source": 0,
+  "x_cm_max": 6.2,
+  "d1_bad": [
+   {
+    "row": 22,
+    "robot": "pode1",
+    "at": "WORK",
+    "prev": null
+   },
+   {
+    "row": 46,
+    "robot": "pode2",
+    "at": "WORK",
+    "prev": [
+     "DOCK_QUEUED",
+     "WORK is busy, waits at Q2"
+    ]
+   },
+   {
+    "row": 56,
+    "robot": "pode1",
+    "at": "OUTBOUND",
+    "prev": [
+     "DOCKED",
+     "at WORK: x -0.3 cm, y -3.8 cm, yaw 0.0 deg"
+    ]
+   },
+   {
+    "row": 74,
+    "robot": "pode3",
+    "at": "WORK",
+    "prev": [
+     "DOCK_QUEUED",
+     "WORK is busy, waits at Q2"
+    ]
+   },
+   {
+    "row": 85,
+    "robot": "pode2",
+    "at": "OUTBOUND",
+    "prev": [
+     "DOCK_QUEUED",
+     "OUTBOUND is busy, waits at O_IN"
+    ]
+   },
+   {
+    "row": 108,
+    "robot": "pode1",
+    "at": "WORK",
+    "prev": [
+     "DOCK_QUEUED",
+     "WORK is busy, waits at Q2"
+    ]
+   },
+   {
+    "row": 117,
+    "robot": "pode3",
+    "at": "OUTBOUND",
+    "prev": [
+     "DOCK_QUEUED",
+     "OUTBOUND is busy, waits at O_X"
+    ]
+   },
+   {
+    "row": 140,
+    "robot": "pode2",
+    "at": "WORK",
+    "prev": [
+     "DOCK_QUEUED",
+     "WORK is busy, waits at Q2"
+    ]
+   },
+   {
+    "row": 149,
+    "robot": "pode1",
+    "at": "OUTBOUND",
+    "prev": [
+     "DOCK_QUEUED",
+     "OUTBOUND is busy, waits at O_X"
+    ]
+   },
+   {
+    "row": 170,
+    "robot": "pode3",
+    "at": "WORK",
+    "prev": [
+     "DOCK_QUEUED",
+     "WORK is busy, waits at Q2"
+    ]
+   }
+  ]
+ }
+}

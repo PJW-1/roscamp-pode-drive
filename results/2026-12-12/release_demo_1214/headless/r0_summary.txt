@@ -1,0 +1,6 @@
+BASE_REV=a3b81e005
+test_robots PASS rc=0 last='실패 0' skipped=0
+test_fleet PASS rc=0 last='실패 0' skipped=0
+make_params rc=0 PARAM_KEYS=clean_max_laps=1 clean_edge_every=1 clean_edge_corner_radius_m=0.12
+params_check rc=0 PASS {'clean_edge_every': [0, 1], 'clean_edge_corner_radius_m': [0, 0.12], 'clean_max_laps': [0, 1]}
+R0 PASS

@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "counts": {"passed": 6840, "skipped": 52, "failed": 4}, "intermittent": [["fleet_manager", "test.test_mode_wiring", "test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode"]]}

@@ -1,0 +1,13 @@
+[run2] start 2026-12-12T05:23:00+09:00 build=/home/pjw/gg_build/r1214/release/src/install domain=88 partition=rel_clean_58093 args: layout:=v7 scenario:=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scenarios/gz_v7_cleaner_solo.yaml sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true fleet_params_file:=/home/pjw/gz_runs/r1214/a1/cleaner/run2/fleet_params.yaml monitor:=false result_dir:=/home/pjw/gz_runs/r1214/a1/cleaner/run2
+params diff {'clean_edge_every': (0, 1), 'clean_edge_corner_radius_m': (0, 0.12), 'clean_max_laps': (0, 1)}
+[run2] CLEAN_LAPS_END at 171s
+[run2] stop: launch still running 30 s after CLEAN_LAPS_END
+[run2] launch still alive 60 s after SIGINT: stopping the whole group
+[run2] launch exit 0 after 267s 2026-12-12T05:27:27+09:00
+[run2] file fleet_record.jsonl ok
+[run2] file summary.json MISSING
+[run2] file events.csv MISSING
+[run2] file fleet_check.json ok
+[run2] pode_fsm ends: died 0, finished cleanly 1
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 60135:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+[guard] post: clean (WSL 14666 MB, Windows 14492 MB)

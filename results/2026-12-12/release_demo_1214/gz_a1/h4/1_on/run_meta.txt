@@ -1,0 +1,10 @@
+[1_on] start 2026-12-12T05:11:16+09:00 full build=/home/pjw/gg_build/r1214/release/src/install domain=87 partition=ngc_h4_50447
+fleet_core /home/pjw/gg_build/r1214/release/src/install/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py clean_band_from_plan True
+[1_on] scenario finished (summary.json) at 312s
+[1_on] launch exit 1 after 323s 2026-12-12T05:16:39+09:00
+[1_on] file summary.json ok
+[1_on] file safety.json ok
+[1_on] file events.csv ok
+[1_on] file fleet_check.json ok
+[1_on] pode_fsm ends: died 0, finished cleanly 3
+[guard] post: clean (WSL 15162 MB, Windows 14223 MB)

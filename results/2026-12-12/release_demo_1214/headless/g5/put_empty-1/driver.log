@@ -1,0 +1,14 @@
+[INFO] [1797042956.386466586] [g5_manual_ship_driver]: start {'case': 'put_empty', 'delay_s': 1.0}
+[INFO] [1797042967.326533063] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at WORK: x 1.0 cm, y 1.0 cm, yaw 0.6 deg'}
+[INFO] [1797042967.356979963] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'ORDER_BOUND', 'detail': 'O-001'}
+[INFO] [1797042970.458479658] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode2', 'code': 'DOCKED', 'detail': 'at WORK: x 0.9 cm, y 1.2 cm, yaw 0.5 deg'}
+[INFO] [1797042970.491056759] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode2', 'code': 'ORDER_BOUND', 'detail': 'O-002'}
+[INFO] [1797042972.248064366] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at OUTBOUND: x 1.0 cm, y 0.9 cm, yaw 0.3 deg'}
+[INFO] [1797042973.881559772] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'pode3', 'code': 'SWAP_RETRY', 'detail': 'arm_ship attempt 1 failed: RECOGNITION_ERROR'}
+[INFO] [1797042973.897650772] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'central', 'code': 'ORDER_SHIPPED', 'detail': 'O-001 robot=pode3 placed=A:1,C:1 missing=-'}
+[INFO] [1797042975.192361777] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'pode3', 'code': 'SWAP_RETRY', 'detail': 'arm_ship attempt 2 failed: RECOGNITION_ERROR'}
+[INFO] [1797042976.468495082] [g5_manual_ship_driver]: event {'level': 'ERROR', 'source': 'pode3', 'code': 'SWAP_FAILED', 'detail': 'arm_ship: RECOGNITION_ERROR'}
+[INFO] [1797042977.510888156] [g5_manual_ship_driver]: call_manual_ship {'robot': 'pode3', 'request_id': '448badeb-5526-4f97-8319-142b093a8a54'}
+[INFO] [1797042977.561765655] [g5_manual_ship_driver]: manual_ship_answer {'accepted': False, 'reason': 'NOT_IMPLEMENTED', 'detail': '주문 쪽 미구현'}
+[INFO] [1797043143.757114093] [g5_manual_ship_driver]: stop {}
+Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423

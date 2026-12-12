@@ -1,0 +1,28 @@
+build rc=0 packages=23 failed_pkgs=0 Summary: 23 packages finished [2min 45s]
+central rc=0 40 passed in 17.05s
+fleet_core rc=0 2272 passed, 5 xfailed in 264.53s (0:04:24)
+fleet_manager rc=1 1 failed, 411 passed in 968.05s (0:16:08)
+service_bridge rc=4 
+pode_avoidance rc=0 26 passed in 1.43s
+pode_compute_bench rc=0 13 passed in 0.09s
+pode_fsm rc=0 748 passed, 6 skipped in 213.69s (0:03:33)
+pode_nav_config rc=0 201 passed in 63.16s (0:01:03)
+pode_peer_obstacles rc=0 38 passed in 3.21s
+pode_plan_keep rc=0 50 passed in 3.59s
+pode_scan_filter rc=0 23 passed in 2.34s
+fake_robots rc=0 1324 passed, 1 skipped, 30 xfailed, 1 warning in 1080.94s (0:18:00)
+fleet_gz_sim rc=0 714 passed, 8 skipped in 43.39s
+tools_test rc=1 1 failed, 688 passed, 1 skipped, 1 warning in 585.75s (0:09:45)
+fpcr_bench rc=0 21 passed in 0.58s
+bridge_unit rc=0 25 passed, 1 skipped in 0.07s
+storyboard_tools rc=0 32 passed in 0.05s
+design_tools rc=0 11 passed in 0.02s
+log_ingest not in tree
+log_recorder not in tree
+design_db rc=4 
+design_logdb not in tree
+tools_ci not in tree
+test_robots rc=0 통과: md5_check: pode_delay_comp까지 깔리면 같음(rc 0) 실패 0 
+gtest_run rc=0
+gtest(pode_follow_wall pode_timing_shim pode_rl_controller pode_compute_bench) rc=0 Summary: 220 tests, 0 errors, 0 failures, 0 skipped
+done

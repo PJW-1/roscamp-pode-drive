@@ -1,0 +1,20 @@
+2026-12-12T05:04:48+09:00 start REL=09793918e5b816a30f8aa3c78be505c0d9b9267d kit=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts
+2026-12-12T05:04:51+09:00 release src 09793918e5b816a30f8aa3c78be505c0d9b9267d 4356 files
+2026-12-12T05:06:27+09:00 R1 build rc=0 build rc=0 packages=23 failed_pkgs=0 Summary: 23 packages finished [1min 34s]
+2026-12-12T05:07:43+09:00 R0 rc=0 R0 PASS
+2026-12-12T05:10:56+09:00 R4 G5 done: lock-1: scenario FAIL: shipped 0, partial 0, held 1 of 1 in 900 s, results in /home/pjw/gg_build/r1214/g5/lock-1/result lock-1 g5_check rc=1 put_empty-1: scenario FAIL: shipped 1, partial 0, held 0 of 2 in 900 s, results in /home/pjw/gg_build/r1214/g5/put_empty-1/result put_empty-1 g5_check rc=1 take_full-1: scenario FAIL: shipped 0, partial 0, held 1 of 2 in 900 s, results in /home/pjw/gg_build/r1214/g5/take_full-1/result take_full-1 g5_check rc=1 
+2026-12-12T11:31:53+09:00 start REL=09793918e5b816a30f8aa3c78be505c0d9b9267d kit=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts
+2026-12-12T11:32:02+09:00 release src 09793918e5b816a30f8aa3c78be505c0d9b9267d 4356 files
+2026-12-12T11:34:49+09:00 R1 build rc=0 build rc=0 packages=23 failed_pkgs=0 Summary: 23 packages finished [2min 45s]
+2026-12-12T11:35:55+09:00 R0 rc=0 R0 PASS
+2026-12-12T11:39:04+09:00 R4 G5 done: lock-1: scenario FAIL: shipped 0, partial 0, held 1 of 1 in 900 s, results in /home/pjw/gg_build/r1214/g5/lock-1/result lock-1 g5_check rc=1 put_empty-1: scenario FAIL: shipped 1, partial 0, held 0 of 2 in 900 s, results in /home/pjw/gg_build/r1214/g5/put_empty-1/result put_empty-1 g5_check rc=1 take_full-1: scenario FAIL: shipped 0, partial 0, held 1 of 2 in 900 s, results in /home/pjw/gg_build/r1214/g5/take_full-1/result take_full-1 g5_check rc=1 
+2026-12-12T12:31:19+09:00 R2 full tests rc=0
+2026-12-12T12:31:19+09:00 R2 rerun plan rc=0 lines=2
+2026-12-12T12:31:22+09:00 R2 rerun 1 fleet_manager test/test_mode_wiring.py::test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode rc=0
+2026-12-12T12:31:23+09:00 R2 rerun 2 tools_test test/test_coverage_report.py::test_sim_record_adds_truth_and_clock_to_the_real_topics rc=1
+2026-12-12T12:31:23+09:00 R2 judge rc=4 {"verdict": "FAIL", "counts": {"passed": 6840, "skipped": 52, "failed": 4}, "intermittent": [["fleet_manager", "test.test_mode_wiring", "test_dispatch_is_closed_until_the_system_mode_comes_and_pode_waits_follow_their_mode"]]}
+2026-12-12T12:39:00+09:00 R3 scen rc=0
+2026-12-12T12:39:01+09:00 R3 judge rc=0 {"item": "R3", "verdict": "PASS", "scenarios": 19, "failed": [], "lines": {"arm_fault": "arm_fault: scenario PASS: shipped 1, partial 1, held 0 of 2 in 122 s, results in /home/pjw/gg_build/r1214/scen_release/runs/arm_fault/result", "auto_isolation": "auto_isolation: scenario PASS: shipped 4, partial
+2026-12-12T12:39:01+09:00 R4 judge rc=4 {"item": "R4", "verdict": "FAIL", "cases": {"take_full": {"pass": false, "failed_checks": ["a_accepted", "b_done_once", "b2_case", "c_held_in_place", "d_leaves_after_release", "ef_all_orders_finished", "ef_order_results", "ef_timed_out"]}, "lock": {"pass": false, "failed_checks": ["a_accepted", "b_done_once", "c_held_in_place", "d_leaves_after_release", "ef_all_orders_finished", "ef_order_results", "ef_timed_out"]}, "put_empty": {"pass": false, "failed_checks": ["a_accepted", "b_done_once", "c_held_in_place", "d_leaves_after_release", "ef_all_orders_finished", "ef_order_results", "ef_timed_out"]}}}
+2026-12-12T12:39:01+09:00 headless verdict rc=4 {"verdict": "FAIL", "R0": "PASS", "R1": "PASS", "R2": "FAIL", "R3": "PASS", "R4": "FAIL"}
+2026-12-12T12:39:01+09:00 end

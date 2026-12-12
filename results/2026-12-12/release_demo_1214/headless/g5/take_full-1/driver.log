@@ -1,0 +1,14 @@
+[INFO] [1797042956.386944686] [g5_manual_ship_driver]: start {'case': 'take_full', 'delay_s': 1.0}
+[INFO] [1797042967.061265566] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at WORK: x 0.9 cm, y 1.1 cm, yaw 0.5 deg'}
+[INFO] [1797042967.089647966] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'ORDER_BOUND', 'detail': 'O-001'}
+[INFO] [1797042970.285162158] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode2', 'code': 'DOCKED', 'detail': 'at WORK: x 1.0 cm, y 1.0 cm, yaw 0.7 deg'}
+[INFO] [1797042970.316544258] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode2', 'code': 'ORDER_BOUND', 'detail': 'O-002'}
+[INFO] [1797042972.095103865] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at OUTBOUND: x 1.0 cm, y 1.0 cm, yaw 0.5 deg'}
+[INFO] [1797042972.135158565] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'pode3', 'code': 'SWAP_RETRY', 'detail': 'arm_ship attempt 1 failed: PICK_FAILED'}
+[INFO] [1797042972.554125167] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'pode3', 'code': 'SWAP_RETRY', 'detail': 'arm_ship attempt 2 failed: PICK_FAILED'}
+[INFO] [1797042973.023318069] [g5_manual_ship_driver]: event {'level': 'ERROR', 'source': 'pode3', 'code': 'SWAP_FAILED', 'detail': 'arm_ship: PICK_FAILED'}
+[INFO] [1797042973.042466469] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'central', 'code': 'ORDER_HELD', 'detail': 'O-001 robot=pode3 hold_reason=ARM_FAULT placed=A:1,C:1 missing=- arm_ship: PICK_FAILED'}
+[INFO] [1797042974.046525673] [g5_manual_ship_driver]: call_manual_ship {'robot': 'pode3', 'request_id': 'faf7981f-4fe3-42d5-90aa-7dacf5dd09b0'}
+[INFO] [1797042974.073526773] [g5_manual_ship_driver]: manual_ship_answer {'accepted': False, 'reason': 'NOT_IMPLEMENTED', 'detail': '주문 쪽 미구현'}
+[INFO] [1797043143.667702193] [g5_manual_ship_driver]: stop {}
+Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423

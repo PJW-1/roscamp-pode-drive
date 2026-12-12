@@ -1,0 +1,8 @@
+2026-12-12 05:17:38 cleaner start: run1 build=/home/pjw/gg_build/r1214/release/src/install domain=88 partition=rel_clean_54729 chain=rel1214_28495 end_arg='monitor:=false'
+2026-12-12 05:17:38 run1 try 1 start
+2026-12-12 05:22:53 run1 try 1 check rc=0 {"run": "run1", "invalid": []}
+2026-12-12 05:22:53 cleaner end run1 status=0
+2026-12-12 05:22:56 cleaner start: run2 build=/home/pjw/gg_build/r1214/release/src/install domain=88 partition=rel_clean_58093 chain=rel1214_28495 end_arg='monitor:=false'
+2026-12-12 05:22:56 run2 try 1 start
+2026-12-12 05:28:08 run2 try 1 check rc=0 {"run": "run2", "invalid": []}
+2026-12-12 05:28:08 cleaner end run2 status=0

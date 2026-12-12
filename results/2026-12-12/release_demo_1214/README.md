@@ -179,3 +179,11 @@ MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1
 | `scripts/rel_judge.py` | R3 · R4 판정, 헤드리스 종합, 전체 종합과 한글 표 |
 | `scripts/tests/test_judges.py` | 판정 도구의 가짜 입력 시험(ROS 없이) |
 | `scenarios/gz_v7_cleaner_solo.yaml` | R7 시나리오(12-10 gap4 것, 머리 주석만 더함) |
+
+## 9. 결과 (release `09793918e`, 판정 뒤에 더함, 위 기준은 바꾸지 않음)
+
+- 판정 표: `verdict/release_verdict.md`(`rel_judge.py final`). **release 회귀: 불합격**(R2 · R4).
+- 헤드리스: 12-12 05:04에 시작한 첫 실행은 05:41 Windows 업데이트 재시작(창 3 보고 13절)으로 전체 시험 중간에 끊겼다. 같은 커밋으로 11:31 ~ 12:39에 처음부터 다시 돌았고 그 결과가 `headless/`다. Gazebo(`gz_a1/`)는 05:06 ~ 05:28 첫 실행 그대로다. 두 쪽 커밋이 같아 한 트리의 판정으로 합쳤다.
+- R2 불합격 [확정]: `tools_test`의 `test_coverage_report.py::test_sim_record_adds_truth_and_clock_to_the_real_topics`가 혼자 다시 돌아도 실패했다. 창 3 `feat/demo-nav-1214`의 `5e10093fe`가 `bag_record.sh`의 토픽 목록을 `topics='...'` 변수로 옮겨 명령 줄이 `"^/$1/($3)$"`가 되었는데, 이 시험은 명령 줄의 글자를 읽어 `$3`을 토픽 이름으로 보았다. 실물 녹화의 기본 토픽 열 개는 main과 같다(시험의 읽는 방식만 낡음). 고침은 `fix/bag-topics-test-2026-12-12` `798c1e61a`(시험 파일만, 10 passed). 다른 하나 `fleet_manager` `test_mode_wiring`의 시스템 모드 시험은 혼자 다시 돌아 통과해 간헐로 셌다(05시 첫 실행에서는 이 시험이 통과하고 `order_burst` 가짜 판이 GOAL_RETRY 1회로 실패했다. 두 실행 다 수동 출고 세 경우와 동시에 돈 묶음이다).
+- R4 불합격 [확정]: 세 경우 모두 `/fleet/manual_ship`이 `NOT_IMPLEMENTED`("주문 쪽 미구현", `pc/fleet_core/fleet_core/manager.py:450`). 수동 출고는 팀 dev 동기화에만 있고 이 release(동기화 없음)에는 없다. main과 같은 상태이고, 월요일 단계에 수동 출고는 없다.
+- R0 · R1 · R3(19 시나리오) · R5 · R6 · R7 합격. 숫자는 판정 표.
