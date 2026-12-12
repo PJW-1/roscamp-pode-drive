@@ -54,6 +54,8 @@ def _fsm(context):
     cap = horizon_cap(value("horizon_cap_mps"), value("params_file"))
     given = {name: FIXED.get(name) or LaunchConfiguration(name) for name in FSM_ARGS}
     given["horizon_cap_mps"] = cap
+    # 길 유지(plan_keep)를 끄면 plan_kept를 낼 노드가 없다. nav_goal 구간 길 보고는 planner의 plan을 읽는다(시뮬과 같다)
+    given["move_plan_source_topic"] = "plan_kept" if value("plan_keep").strip().lower() == "true" else "plan"
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""
