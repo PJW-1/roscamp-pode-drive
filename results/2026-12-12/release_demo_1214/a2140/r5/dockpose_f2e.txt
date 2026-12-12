@@ -1,0 +1,27 @@
+== /home/pjw/gz_runs/s1212h4b/h4/1_on
+pode1 37.8 x=1.8397 y=0.4242 navfn_row=57 OK exit=O_X
+pode2 56.7 x=1.8243 y=0.4334 navfn_row=58 OK exit=O_X
+pode1 108.5 x=1.8314 y=0.4254 navfn_row=58 OK exit=O_X
+pode2 132.0 x=1.8374 y=0.4151 navfn_row=57 OK exit=O_X
+pode1 176.8 x=1.8290 y=0.4369 navfn_row=59 OK exit=O_X
+pode2 201.5 x=1.8363 y=0.4263 navfn_row=58 OK exit=O_X
+pode1 267.2 x=1.8170 y=0.4256 navfn_row=58 OK exit=O_X
+pode2 294.4 x=1.8353 y=0.4212 navfn_row=57 OK exit=O_X
+== /home/pjw/gz_runs/s1212h4b/h4/2_on
+pode1 38.2 x=1.8341 y=0.4169 navfn_row=57 OK exit=O_X
+pode2 57.0 x=1.8271 y=0.4345 navfn_row=58 OK exit=O_X
+pode1 110.4 x=1.8358 y=0.4173 navfn_row=57 OK exit=O_X
+pode2 133.8 x=1.8375 y=0.4195 navfn_row=57 OK exit=O_X
+pode1 178.3 x=1.8348 y=0.4224 navfn_row=57 OK exit=O_X
+pode2 202.1 x=1.8359 y=0.4293 navfn_row=58 OK exit=O_X
+pode1 267.6 x=1.8358 y=0.4294 navfn_row=58 OK exit=O_X
+pode2 289.2 x=1.8306 y=0.4452 navfn_row=60 OK exit=O_X
+== /home/pjw/gz_runs/s1212h4b/h4/3_on
+pode1 39.0 x=1.8415 y=0.4222 navfn_row=57 OK exit=O_X
+pode2 57.2 x=1.8314 y=0.4265 navfn_row=58 OK exit=O_X
+pode1 111.2 x=1.8336 y=0.4274 navfn_row=58 OK exit=O_X
+pode2 139.5 x=1.8314 y=0.4182 navfn_row=57 OK exit=O_X
+pode1 178.8 x=1.8425 y=0.4173 navfn_row=57 OK exit=O_X
+pode2 207.6 x=1.8338 y=0.4304 navfn_row=58 OK exit=O_X
+pode1 247.1 x=1.8339 y=0.4259 navfn_row=58 OK exit=O_X
+pode2 286.5 x=1.8273 y=0.4281 navfn_row=58 OK exit=O_X

@@ -1,0 +1,55 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[admit t=70.51] kind=back target=E-1 leaving='pode1' why='' nodes=['E-1', 'P-1'] pts=[(0.176, 0.41), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.331,0.842) holds['O_F', 'O', 'O_OUT', 'E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.674,0.582) holds['O_IN'] goal=O_IN route=Y; pode3@(0.176,0.410) holds['E-1', 'P-1'] goal=None route=N | waiting={}
+[admit t=76.90] kind=bay_in target=P-1 leaving='' why='' nodes=['E-1', 'P-1'] pts=[(0.132, 0.272), (0.12, 0.103)]
+    pode1@(0.169,0.668) holds['O_F', 'O_OUT', 'E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.524,0.620) holds['O_IN'] goal=O_IN route=Y; pode3@(0.132,0.272) holds['E-1', 'P-1'] goal=None route=N | waiting={}
+[admit t=142.40] kind=back target=E-1 leaving='pode1' why='' nodes=['E-1', 'P-1'] pts=[(0.141, 0.384), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.331,0.835) holds['O_F', 'O', 'O_OUT', 'E-3', 'Q2'] goal=Q2 route=Y; pode2@(1.217,0.883) holds['O_X'] goal=O_X route=Y; pode3@(0.141,0.384) holds['E-1', 'P-1'] goal=None route=N | waiting={}
+[admit t=146.70] kind=bay_in target=P-1 leaving='' why='' nodes=['E-1', 'P-1'] pts=[(0.133, 0.27), (0.12, 0.103)]
+    pode1@(0.175,0.798) holds['O_F', 'O', 'O_OUT', 'E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.763,0.879) holds['O_X'] goal=O_X route=Y; pode3@(0.133,0.270) holds['E-1', 'P-1'] goal=None route=N | waiting={}
+[admit t=232.81] kind=back target=E-1 leaving='pode1' why="does not leave pode1's way" nodes=['O_IN', 'GAP_S', 'Q2', 'E-1', 'P-1'] pts=[(1.499, 0.128), (1.188, 0.238), (1.137, 0.312), (1.137, 0.488), (1.062, 0.537), (0.388, 0.537), (0.163, 0.363), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.361,0.088) holds['E-2', 'P-2'] goal=None route=N; pode2@(0.315,0.846) holds['O_F', 'O'] goal=None route=N; pode3@(1.499,0.128) holds['GAP_S', 'Q2'] goal=None route=N | waiting={'pode1': ('Q2',)}
+[admit t=233.74] kind=back target=E-1 leaving='pode1' why="does not leave pode1's base" nodes=['O_IN', 'GAP_S', 'E-1', 'P-1'] pts=[(1.404, 0.136), (1.163, 0.263), (1.137, 0.312), (1.137, 0.488), (1.062, 0.537), (0.638, 0.537), (0.213, 0.438), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.361,0.087) holds['E-2', 'P-2', 'E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.315,0.846) holds['O_F', 'O'] goal=None route=N; pode3@(1.404,0.136) holds['GAP_S'] goal=None route=N | waiting={}
+[admit t=237.00] kind=back target=E-1 leaving='pode1' why='pode1 stands near' nodes=['O_IN', 'GAP_S', 'E-1', 'P-1'] pts=[(1.289, 0.164), (1.137, 0.288), (1.137, 0.488), (1.062, 0.537), (0.388, 0.537), (0.163, 0.363), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.474,0.372) holds['E-2', 'E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.315,0.846) holds['O_F', 'O'] goal=None route=N; pode3@(1.289,0.164) holds['GAP_S'] goal=None route=N | waiting={'pode2': ('E-3',)}
+[admit t=237.80] kind=back target=E-1 leaving='pode1' why='E-2 is held by pode2' nodes=['O_IN', 'GAP_S', 'E-1', 'E-2', 'P-1'] pts=[(1.289, 0.164), (1.137, 0.288), (1.137, 0.488), (1.062, 0.537), (0.638, 0.537), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.531,0.456) holds['E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.315,0.846) holds['O_F', 'O', 'O_OUT', 'E-2', 'P-2'] goal=O_OUT route=Y; pode3@(1.289,0.164) holds['GAP_S'] goal=None route=N | waiting={}
+[STUCK t=237.90] since=232.81 pode1@(0.531,0.456) holds['E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.315,0.846) holds['O_F', 'O', 'O_OUT', 'E-2', 'P-2'] goal=O_OUT route=Y; pode3@(1.289,0.164) holds['GAP_S'] goal=None route=N | waiting={}
+[admit t=242.90] kind=back target=E-1 leaving='pode1' why='E-2 is held by pode2' nodes=['O_IN', 'GAP_S', 'E-1', 'E-2', 'P-1'] pts=[(1.289, 0.164), (1.137, 0.288), (1.137, 0.488), (1.062, 0.537), (0.638, 0.537), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(1.082,0.576) holds['E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.171,0.775) holds['O_F', 'O', 'O_OUT', 'E-2', 'P-2'] goal=O_OUT route=Y; pode3@(1.289,0.164) holds['GAP_S'] goal=None route=N | waiting={}
+[admit t=246.61] kind=back target=E-1 leaving='pode1' why="does not leave pode1's base" nodes=['O_IN', 'GAP_S', 'E-1', 'P-1'] pts=[(1.289, 0.164), (1.137, 0.288), (1.137, 0.488), (1.062, 0.537), (0.388, 0.537), (0.163, 0.363), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(1.534,0.575) holds['E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.292,0.381) holds['E-2', 'P-2'] goal=E-2 route=Y; pode3@(1.289,0.164) holds['GAP_S'] goal=None route=N | waiting={}
+[admit t=250.36] kind=back target=E-1 leaving='pode1' why='pode2 stands near' nodes=['O_IN', 'GAP_S', 'E-1', 'P-1'] pts=[(1.289, 0.164), (1.137, 0.288), (1.137, 0.488), (1.062, 0.537), (0.388, 0.537), (0.163, 0.363), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(1.685,0.520) holds['E-3', 'Q2'] goal=Q2 route=Y; pode2@(0.347,0.286) holds['E-2', 'P-2'] goal=None route=Y; pode3@(1.289,0.164) holds['GAP_S'] goal=None route=N | waiting={}
+[admit t=251.76] kind=back target=E-1 leaving='pode1' why="pode2's base passes near" nodes=['O_IN', 'GAP_S', 'E-1', 'P-1'] pts=[(1.289, 0.164), (1.137, 0.288), (1.137, 0.488), (1.062, 0.537), (0.388, 0.537), (0.163, 0.363), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(1.716,0.420) holds['E-3', 'Q2', 'Q1'] goal=Q1 route=Y; pode2@(0.352,0.278) holds['E-2', 'P-2'] goal=E-2 route=Y; pode3@(1.289,0.164) holds['GAP_S'] goal=None route=N | waiting={}
+[admit t=252.61] kind=back target=E-1 leaving='pode1' why='' nodes=['O_IN', 'GAP_S', 'E-1', 'P-1'] pts=[(1.289, 0.164), (1.137, 0.288), (1.137, 0.488), (1.062, 0.537), (0.388, 0.537), (0.163, 0.363), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(1.725,0.323) holds['E-3', 'Q2', 'Q1'] goal=Q1 route=Y; pode2@(0.352,0.278) holds['E-2', 'P-2'] goal= route=N; pode3@(1.289,0.164) holds['GAP_S', 'O_IN', 'E-1', 'P-1'] goal=None route=N | waiting={}
+[admit t=270.10] kind=bay_in target=P-1 leaving='' why='' nodes=['E-1', 'P-1'] pts=[(0.131, 0.279), (0.12, 0.103)]
+    pode1@(1.839,0.416) holds['Q1', 'W_F', 'W'] goal=None route=N; pode2@(0.688,0.195) holds['E-3', 'Q2'] goal=Q2 route=Y; pode3@(0.131,0.279) holds['E-1', 'P-1'] goal=None route=N | waiting={}
+[admit t=305.40] kind=back target=E-1 leaving='pode1' why='E-2 is held by pode1' nodes=['E-1', 'E-2', 'E-3', 'P-1'] pts=[(0.522, 0.371), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.337,0.842) holds['O_F', 'O', 'O_OUT', 'E-2', 'P-2'] goal=E-2 route=Y; pode2@(0.782,0.577) holds['O_IN'] goal=O_IN route=Y; pode3@(0.522,0.371) holds[] goal=None route=N | waiting={}
+[admit t=310.40] kind=back target=E-1 leaving='pode1' why='E-2 is held by pode1' nodes=['E-1', 'E-2', 'E-3', 'P-1'] pts=[(0.522, 0.371), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.188,0.825) holds['O_F', 'O', 'O_OUT', 'E-2', 'P-2'] goal=E-2 route=Y; pode2@(0.544,0.622) holds['O_IN'] goal=O_IN route=Y; pode3@(0.522,0.371) holds[] goal=None route=N | waiting={}
+[STUCK t=310.40] since=305.40 pode1@(0.188,0.825) holds['O_F', 'O', 'O_OUT', 'E-2', 'P-2'] goal=E-2 route=Y; pode2@(0.544,0.622) holds['O_IN'] goal=O_IN route=Y; pode3@(0.522,0.371) holds[] goal=None route=N | waiting={}
+[admit t=315.50] kind=back target=E-1 leaving='pode1' why='E-2 is held by pode1' nodes=['E-1', 'E-2', 'E-3', 'P-1'] pts=[(0.522, 0.371), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.283,0.315) holds['E-2', 'P-2'] goal=E-2 route=Y; pode2@(0.405,0.772) holds['O_IN', 'O_F', 'O'] goal=O_F route=Y; pode3@(0.522,0.371) holds[] goal=None route=N | waiting={}
+[admit t=320.60] kind=back target=E-1 leaving='pode1' why='E-2 is held by pode1' nodes=['E-1', 'E-2', 'E-3', 'P-1'] pts=[(0.522, 0.371), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.340,0.191) holds['E-2', 'P-2'] goal= route=N; pode2@(0.350,0.803) holds['O_F', 'O'] goal=None route=N; pode3@(0.522,0.371) holds[] goal=None route=N | waiting={}
+[admit t=325.70] kind=back target=E-1 leaving='pode1' why='E-2 is held by pode1' nodes=['E-1', 'E-2', 'E-3', 'P-1'] pts=[(0.522, 0.371), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.359,0.175) holds['E-2', 'P-2'] goal= route=N; pode2@(0.350,0.803) holds['O_F', 'O'] goal=None route=N; pode3@(0.522,0.371) holds[] goal=None route=N | waiting={}
+[admit t=333.90] kind=back target=E-1 leaving='pode1' why="pode2's base passes near" nodes=['O_IN', 'E-1', 'E-2', 'P-1'] pts=[(0.617, 0.568), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.356,0.089) holds['P-2'] goal=None route=N; pode2@(0.177,0.819) holds['O_F', 'O', 'O_OUT', 'E-3', 'P-3'] goal=E-3 route=Y; pode3@(0.617,0.568) holds['O_IN'] goal=None route=N | waiting={}
+[admit t=337.30] kind=back target=E-1 leaving='pode1' why='pode2 stands near' nodes=['O_IN', 'E-1', 'E-2', 'P-1'] pts=[(0.619, 0.569), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.356,0.089) holds['P-2'] goal=None route=N; pode2@(0.250,0.561) holds['O_OUT', 'E-3', 'P-3'] goal=E-3 route=Y; pode3@(0.619,0.569) holds['O_IN'] goal=None route=N | waiting={}
+[admit t=340.40] kind=back target=E-1 leaving='pode1' why="pode2's base passes near" nodes=['O_IN', 'E-1', 'E-2', 'P-1'] pts=[(0.619, 0.569), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.356,0.089) holds['P-2'] goal=None route=N; pode2@(0.512,0.293) holds['E-3', 'P-3'] goal=E-3 route=Y; pode3@(0.619,0.569) holds['O_IN'] goal=None route=N | waiting={}
+[admit t=343.60] kind=back target=E-1 leaving='pode1' why='' nodes=['O_IN', 'E-1', 'E-2', 'P-1'] pts=[(0.619, 0.569), (0.138, 0.312), (0.138, 0.288), (0.12, 0.24)]
+    pode1@(0.356,0.089) holds['P-2'] goal=None route=N; pode2@(0.592,0.249) holds['E-3', 'P-3'] goal= route=N; pode3@(0.619,0.569) holds['O_IN', 'E-1', 'E-2', 'P-1'] goal=None route=N | waiting={}
+[admit t=354.20] kind=bay_in target=P-1 leaving='' why='' nodes=['E-1', 'P-1'] pts=[(0.145, 0.267), (0.12, 0.103)]
+    pode1@(0.356,0.089) holds['P-2'] goal=None route=N; pode2@(0.606,0.124) holds['E-3', 'P-3'] goal= route=N; pode3@(0.145,0.267) holds['E-1', 'P-1'] goal=None route=N | waiting={}
+replay same: True line 0 inputs 11524 uncompared 0
