@@ -227,7 +227,7 @@ def _f(v, digits=3) -> str:
     return "-" if v is None else f"{v:.{digits}f}"
 
 
-def summary(runs: list[dict]) -> dict:
+def summary(runs: list[dict], base: list[dict] | None = None) -> dict:
     return {"runs": len(runs), "finished": sum(r["finished"] for r in runs),
             "stalled": [r["seed"] for r in runs if r["stalled_at"] is not None],
             "orders_done": sum(r["orders_done"] for r in runs),
@@ -241,11 +241,11 @@ def summary(runs: list[dict]) -> dict:
             "guard_stops": sum(r["guard_stops"] for r in runs),
             "t_end_max": max(r["t_end"] for r in runs),
             "wall_s_mean": round(sum(r["wall_s"] for r in runs) / len(runs), 1),
-            "pass": verdict(runs)}
+            "pass": verdict(runs, base)}
 
 
-def markdown(name: str, overrides: dict, runs: list[dict]) -> str:
-    s = summary(runs)
+def markdown(name: str, overrides: dict, runs: list[dict], base: list[dict] | None = None) -> str:
+    s = summary(runs, base)
     changed = ", ".join(f"{k}={v}" for k, v in overrides.items()) or "-"
     lines = [f"### {name} ({changed})", "",
              "| 판 | 끝남 | 막힘 seed | 주문 | 바퀴 | " + " | ".join(COUNT_CODES)
@@ -304,6 +304,8 @@ def main(argv=None) -> int:
     sets = {OFF: {}, ON: parse_sets(args.on)}
     if ON in conditions and sets[ON].get("clean_share") is not True:
         ap.error("on 판에는 --on clean_share=true가 있어야 한다(-c off로 끔 판만 돌릴 수 있다)")
+    if ON in conditions and OFF not in conditions:
+        ap.error("on 판은 같은 seed의 off 판과 함께 돌린다(guard_stops를 견준다)")
     tasks = [(c, sets[c], seed) for c in conditions for seed in args.seeds]
     with ProcessPoolExecutor(max_workers=args.jobs or None) as pool:
         runs = list(pool.map(_run, tasks))
@@ -319,11 +321,11 @@ def main(argv=None) -> int:
             text += ["", f"기준 {args.baseline}과 다른 seed: {len(diff)}", *diff]
             code = 1 if diff else 0
     else:
+        base = {ON: by[OFF]} if ON in conditions else {}
         for c in conditions:
-            text += [markdown(c, sets[c], by[c]), ""]
+            text += [markdown(c, sets[c], by[c], base.get(c)), ""]
         judged = ON if ON in conditions else OFF
-        base = by[OFF] if judged == ON and OFF in conditions else None
-        code = 0 if verdict(by[judged], base) else 1
+        code = 0 if verdict(by[judged], base.get(judged)) else 1
         text.append(f"판정 조건 {judged}: 끝 코드 {code}")
     table = "\n".join(text)
     print(table)
@@ -331,7 +333,7 @@ def main(argv=None) -> int:
         args.md.write_text(table + "\n", encoding="utf-8")
     if args.json:
         args.json.write_text(json.dumps({"runs": runs,
-                                         "summary": {c: summary(by[c]) for c in conditions}},
+                                         "summary": {c: summary(by[c], base.get(c)) for c in conditions}},
                                         ensure_ascii=False, indent=1), encoding="utf-8")
     return code
 

@@ -150,6 +150,9 @@ def test_main_exit_code_follows_the_on_condition(monkeypatch):
         css.main(["--seeds", "1", "--on", "clean_share_width_m=0.5"])
     with pytest.raises(SystemExit):
         css.main(["--seeds", "1", "--on", "clean_share=false"])
+    # 켬 판만 돌려 guard_stops 비교를 건너뛸 수 없다
+    with pytest.raises(SystemExit):
+        css.main(["-c", "on", "--seeds", "3", "--on", "clean_share=true"])
 
 
 # ---- 지문 ----

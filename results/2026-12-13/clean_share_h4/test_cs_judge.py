@@ -210,3 +210,13 @@ def test_a_tool_error_in_one_run_leaves_the_others_judged(tmp_path, monkeypatch)
     assert runs[1]["undetermined"] == ["tool error: RuntimeError('dock_check broke')"]
     assert v["verdict"] == "fail" and "run1: orders_8_of_8" in v["fail"]
 
+
+def test_fixture_run_with_a_truth_gap_and_no_event_is_undecidable_not_without_feature(tmp_path):
+    for i in (1, 2, 3):
+        make_run(tmp_path / f"run{i}")
+    gap = scene()
+    gap["pode1"] = [p for p in gap["pode1"] if not (10.0 < p[0] < 11.0)]
+    res, runs, _ = cj.judge(tmp_path, FakeAnalysis({"run1": scene(), "run2": gap, "run3": scene()}))
+    assert runs[1]["feature"] is None and runs[1]["side_pass_n"] == 0
+    assert res["verdict"] == "undecidable" and res["no_feature"] == []
+

@@ -64,7 +64,7 @@ band_ok() {  # run_h4.sh와 같다: H4 켬 판은 설치본 기본 clean_band_fr
 launch_args_known() {  # 설치본 gz.launch.py에 쓰는 인자 이름이 모두 있는가(launch를 띄우지 않고 파일에서 찾는다. ros_env 뒤)
   local f a name miss=0 prefix
   prefix=$(ros2 pkg prefix fleet_gz_sim 2>/dev/null)
-  case $prefix in "$BUILD_DIR"*) ;; *) echo "fleet_gz_sim prefix '$prefix' is not inside $BUILD_DIR"; return 1 ;; esac
+  case $prefix in "${BUILD_DIR%/}"/*) ;; *) echo "fleet_gz_sim prefix '$prefix' is not inside $BUILD_DIR"; return 1 ;; esac
   f=$prefix/share/fleet_gz_sim/launch/gz.launch.py
   [ -f "$f" ] || { echo "no $f"; return 1; }
   for a in "${LAUNCH_FIXED[@]}" fleet_params_file:=x result_dir:=x; do
@@ -77,7 +77,7 @@ params_src() { python3 -c "from fleet_core.common.params import DEFAULT_PARAMS; 
 core_in_build() {  # 가져오는 fleet_core가 지정 설치본 안의 것인가(ros_env 뒤)
   local f
   f=$(python3 -c "import fleet_core; print(fleet_core.__file__)" 2>/dev/null)
-  case $f in "$BUILD_DIR"*) return 0 ;; *) echo "fleet_core '$f' is not inside $BUILD_DIR"; return 1 ;; esac
+  case $f in "${BUILD_DIR%/}"/*) return 0 ;; *) echo "fleet_core '$f' is not inside $BUILD_DIR"; return 1 ;; esac
 }
 # make_params <만들 파일>: 0 만듦, 3 설치본에 clean_share 필드 없음, 4 설치본 밖의 fleet_core, 그 밖 실패
 make_params() { core_in_build || return 4; python3 "$MY/make_params.py" "$(params_src)" "$1"; }

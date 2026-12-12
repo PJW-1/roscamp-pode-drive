@@ -17,7 +17,6 @@ from fleet_core.fleet_map.geometry import point_segment_distance
 SAMPLE_M = 0.02  # 다리 위 폭을 재는 간격(사각형 모서리를 내린 자리도 함께 잰다)
 FAR_M = 10.0  # 아무것도 안 맞을 때의 거리(경기장보다 길게)
 LOOK_S = 0.5  # 운반 로봇 자리를 이만큼 앞으로 내다본다(위치 보고 0.2 s · 취소 전달 지연 여유)
-BACK_SLACK_M = 0.02  # 앞 띠 진행 자리를 뒤로 이만큼까지만 물린다(위치 잡음)
 STEP_AHEAD_M = 0.6  # 한 번에 앞으로 옮길 수 있는 진행 자리 거리(되돌아가는 다리의 겹친 구간으로 건너뛰지 않게)
 
 
@@ -192,13 +191,14 @@ class CleanShare:
 
     def _share_rest(self, m, pts) -> list:
         """다리에서 아직 가지 않은 꺾은선(지금 자리부터). 진행 자리(다리 길이 s)를 기억해 앞으로만 옮긴다:
-        되돌아가는 다리(겹친 구간)에서 가까운 구간만 고르면 지나온 쪽으로 띠가 그려지기 때문이다."""
+        되돌아가는 다리(겹친 구간)에서 가까운 구간만 고르면 지나온 쪽으로 띠가 그려지기 때문이다.
+        뒤로는 물리지 않는다(위치가 조금 뒤로 보고되면 띠가 지금 자리에서 진행 자리로 이어질 뿐이다)."""
         memo = self.__dict__.setdefault("_share_s", {})
         key = tuple(pts)
         last = memo.get(m.name)
         s_prev = last[1] if last is not None and last[0] == key else 0.0
         here = (m.x, m.y)
-        lo, hi = s_prev - BACK_SLACK_M, s_prev + STEP_AHEAD_M
+        lo, hi = s_prev, s_prev + STEP_AHEAD_M
         best = None  # (거리, s, 구간 번호, 점)
         walked = 0.0
         for i, (a, b) in enumerate(pairwise(pts)):
@@ -216,7 +216,7 @@ class CleanShare:
         if best is None:
             return [here, *pts[1:]] if len(pts) >= 2 else [here]
         _, s, i, q = best
-        memo[m.name] = (key, max(s, s_prev - BACK_SLACK_M))
+        memo[m.name] = (key, max(s, s_prev))
         return [here, q, *pts[i + 1:]] if math.dist(here, q) > 1e-9 else [here, *pts[i + 1:]]
 
     def _share_route_meets(self, other, ahead) -> bool:
@@ -241,7 +241,8 @@ class CleanShare:
 
     def _share_nodes(self, pts, leg=None) -> tuple:
         """앞 띠에서 clean_reach_m 안의 지도 지점(만든 도크 앞 자리는 뺀다, 다리 만들기와 같은 고르기).
-        leg를 주면 그 다리가 쥐던 갈림길(kind fork)도 넣는다: 갈림길은 넓은 줄에서도 다리 내내 쥔다."""
+        leg를 주면 그 다리가 쥐던 갈림길(kind fork)도 넣는다: 갈림길은 넓은 줄에서도 지금처럼 보낼 때 쥐고,
+        몸이 둘레에 들었다 나오면 놓는다(_clean_release, 꺼짐과 같다)."""
         made = getattr(self.site, "front_only", frozenset())
         r = self.params.clean_reach_m
         forks = {n for n in (leg.nodes if leg is not None else ()) if self.site.nodes[n].kind == FORK}

@@ -289,6 +289,19 @@ def test_the_band_follows_progress_on_a_leg_that_doubles_back():
     assert all(p[0] >= 0.25 - 1e-9 for p in band)
 
 
+def test_the_band_does_not_slide_back_on_a_leg_that_retraces_itself():
+    t, me, _ = _traffic()
+    pts = [(0.15, 0.6625), (0.45, 0.6625), (0.15, 0.6625)]
+    job = _drive(t, me, pts, pts[0])
+    xs = [0.15 + 0.01 * i for i in range(31)] + [0.45 - 0.005 * i for i in range(1, 21)]
+    for x in xs:  # 0.45에서 돌아 0.005 m씩 서쪽으로(보고 사이 0.02 m보다 작게)
+        _put(t, "pode3", x, 0.6625)
+        band = t._share_band(me, job)
+    # 0.35에 서쪽으로 가는 중: 띠는 서쪽 0.15까지(줄 끝), 동쪽 0.45로 그리지 않는다
+    assert band[-1] == pytest.approx((0.15, 0.6625))
+    assert all(p[0] <= 0.35 + 1e-9 for p in band)
+
+
 def test_a_carrier_way_crossing_the_band_ahead_stops_the_cleaner():
     t, me, other = _traffic(pode1=(0.50, 0.70))
     job = _drive(t, me, WIDE, (0.30, 0.488))

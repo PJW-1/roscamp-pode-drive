@@ -139,7 +139,11 @@ def judge_run(d: Path, analysis) -> dict:
         sp = side_pass.detect(truth, rec)
         (d / "side_pass.json").write_text(json.dumps(sp, indent=1), encoding="utf-8")
         out["side_pass_n"] = len(sp["events"])
-        out["feature"] = out["side_pass_n"] >= 1
+        blind = sum((sp.get("unseen_s") or {}).values())
+        out["feature"] = True if out["side_pass_n"] >= 1 else (None if blind > 0 else False)
+        if out["feature"] is None:
+            out["undetermined"].append(f"side pass: none seen but carrier truth missing {blind:.2f} s "
+                                       "while the cleaner was on a wide line")
         out["side_pass_events"] = sp["events"]
     return out
 

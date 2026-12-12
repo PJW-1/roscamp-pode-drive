@@ -113,3 +113,12 @@ def test_a_minimum_next_to_a_truth_gap_is_not_counted():
     # 최접근(t 10.0) 바로 뒤 1 s 동안 운반 로봇 참 자세가 빠졌다(그 사이가 더 가까웠을 수 있다)
     sc["pode1"] = [p for p in sc["pode1"] if not (10.0 < p[0] < 11.0)]
     assert sp.detect(sc, [])["events"] == []
+
+
+def test_truth_missing_while_the_cleaner_is_on_a_wide_line_is_reported_as_unseen():
+    sc = scene()
+    assert sp.detect(sc, [])["unseen_s"] == {"pode1": 0.0, "pode2": 0.0}
+    sc["pode1"] = [p for p in sc["pode1"] if not (10.0 < p[0] < 11.0)]
+    r = sp.detect(sc, [])
+    assert r["events"] == [] and 0.9 < r["unseen_s"]["pode1"] <= 1.0
+

@@ -103,19 +103,24 @@ def local_minima(ts: list, ds: list) -> list[int]:
 def detect(truth: dict, rec: list, cleaner: str = CLEANER, carriers=CARRIERS) -> dict:
     """참 자세(로봇 -> [(t, x, y, yaw)])와 fleet_record 줄 -> {"events": [...], "candidates": [...]}.
 
-    candidates는 거리 극소 <= NEAR_M인 모든 순간(조건마다 참 · 거짓), events는 그 가운데 모든 조건을 채운 것."""
+    candidates는 거리 극소 <= NEAR_M인 모든 순간(조건마다 참 · 거짓), events는 그 가운데 모든 조건을 채운 것.
+    unseen_s: 청소 로봇이 넓은 곳 상자 안 청소 줄 위에 있는데 운반 로봇 참 자세를 끼울 수 없던 시간(초, 운반 로봇별 합).
+    0보다 크면 그 사이의 옆 지나감을 볼 수 없었다(사건 0이면 판정 못 함, cs_judge)."""
     cseq = sorted(truth.get(cleaner) or [])
     ctimes = [p[0] for p in cseq]
-    cands = []
+    cands, unseen = [], {}
     for k in carriers:
         kseq = sorted(truth.get(k) or [])
         ktimes = [p[0] for p in kseq]
         if not kseq or not cseq:
             continue
-        ds = []
-        for t, x, y, *_ in cseq:
+        ds, blind = [], 0.0
+        for j, (t, x, y, *_) in enumerate(cseq):
             p = at(kseq, ktimes, t)
             ds.append(None if p is None else math.dist(p, (x, y)))
+            if p is None and j + 1 < len(cseq) and inside(x, y) and on_line(x, y):
+                blind += min(cseq[j + 1][0] - t, MAX_GAP_S)
+        unseen[k] = round(blind, 2)
         ys = yield_times(rec, k)
         for i in local_minima(ctimes, ds):
             if ds[i] > NEAR_M:
@@ -136,7 +141,7 @@ def detect(truth: dict, rec: list, cleaner: str = CLEANER, carriers=CARRIERS) ->
             c["side_pass"] = c["in_west"] and c["cleaner_on_line"] and c["carrier_moving"] and c["cleaner_moving"] and not near_yield
             cands.append(c)
     cands.sort(key=lambda c: c["t"])
-    return {"events": [c for c in cands if c["side_pass"]], "candidates": cands,
+    return {"events": [c for c in cands if c["side_pass"]], "candidates": cands, "unseen_s": unseen,
             "thresholds": {"west": WEST, "west_lines": WEST_LINES, "line_tol_m": LINE_TOL_M, "near_m": NEAR_M, "local_win_s": LOCAL_WIN_S,
                            "carrier_min_mps": CARRIER_MIN_MPS, "cleaner_min_mps": CLEANER_MIN_MPS,
                            "speed_half_s": SPEED_HALF_S, "yield_win_s": YIELD_WIN_S}}
