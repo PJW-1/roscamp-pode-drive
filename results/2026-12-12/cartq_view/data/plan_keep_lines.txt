@@ -1,0 +1,16 @@
+== /home/pjw/gz_runs/rs1211_view/cartq_new_1
+[INFO] [1797042791.081355811] [pode3.plan_keep]: kept the route: new plan 0.89 m by another way, kept 0.41 m
+[INFO] [1797042792.160797721] [pode3.plan_keep]: kept the route: new plan 0.88 m by another way, kept 0.41 m
+== /home/pjw/gz_runs/rs1211_view2/cartq_new_1
+[INFO] [1797043088.702658018] [pode3.plan_keep]: kept the route: new plan 0.89 m by another way, kept 0.39 m
+[INFO] [1797043089.800452325] [pode3.plan_keep]: kept the route: new plan 0.89 m by another way, kept 0.39 m
+[INFO] [1797043090.884056631] [pode3.plan_keep]: kept the route: new plan 0.95 m by another way, kept 0.39 m
+== /home/pjw/gz_runs/rs1211_view3/cartq_new_1.fail_1
+[INFO] [1797043305.226670296] [pode3.plan_keep]: kept the route: new plan 0.88 m by another way, kept 0.39 m
+[INFO] [1797043306.312617396] [pode3.plan_keep]: kept the route: new plan 0.88 m by another way, kept 0.39 m
+== /home/pjw/gz_runs/rs1211/cartq_new_1
+[INFO] [1796995093.239707399] [pode3.plan_keep]: kept the route: new plan 0.89 m by another way, kept 0.40 m
+[INFO] [1796995094.307157090] [pode3.plan_keep]: kept the route: new plan 0.88 m by another way, kept 0.40 m
+[INFO] [1796995095.382655182] [pode3.plan_keep]: kept the route: new plan 0.92 m by another way, kept 0.38 m
+== /home/pjw/gz_runs/rs1211/cartq_new_2
+[INFO] [1796996074.571069253] [pode3.plan_keep]: kept the route: new plan 0.88 m by another way, kept 0.37 m
