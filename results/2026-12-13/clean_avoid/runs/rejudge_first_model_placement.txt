@@ -1,0 +1,10 @@
+s1_1 fail {"a_contact_0": true, "b_stop_before": true, "c_continue_line": false, "d_retry_once_then_skipped": "n/a", "e_laps_end": true, "f_no_silent_stand_over_10s": true, "g_clean_stuck_0": true} placed 10.452 min_gap 0.0892 first_contact None stop {'t': 12.13, 'lethal': [0.355, 0.315], 'stops_at': [0.128, 0.244], 'gap': 0.1463, 'inside': False}
+s2_1 fail {"a_contact_0": true, "b_stop_before": true, "c_continue_line": false, "d_retry_once_then_skipped": "n/a", "e_laps_end": true, "f_no_silent_stand_over_10s": true, "g_clean_stuck_0": true} placed 10.7 min_gap 0.1039 first_contact None stop {'t': 50.61, 'lethal': [1.325, 0.635], 'stops_at': [1.118, 0.637], 'gap': 0.1171, 'inside': False}
+s3_1 pass {"a_contact_0": true, "b_stop_before": true, "c_continue_line": "n/a", "d_retry_once_then_skipped": true, "e_laps_end": true, "f_no_silent_stand_over_10s": true, "g_clean_stuck_0": true} placed 10.352 min_gap 0.0783 first_contact None stop {'t': 13.42, 'lethal': [0.425, 0.315], 'stops_at': [0.167, 0.286], 'gap': 0.1648, 'inside': False}
+s3_2 pass {"a_contact_0": true, "b_stop_before": true, "c_continue_line": "n/a", "d_retry_once_then_skipped": true, "e_laps_end": true, "f_no_silent_stand_over_10s": true, "g_clean_stuck_0": true} placed 9.9 min_gap 0.085 first_contact None stop {'t': 13.12, 'lethal': [0.425, 0.315], 'stops_at': [0.175, 0.283], 'gap': 0.15, 'inside': False}
+s3_3 pass {"a_contact_0": true, "b_stop_before": true, "c_continue_line": "n/a", "d_retry_once_then_skipped": true, "e_laps_end": true, "f_no_silent_stand_over_10s": true, "g_clean_stuck_0": true} placed 10.1 min_gap 0.0841 first_contact None stop {'t': 13.22, 'lethal': [0.425, 0.315], 'stops_at': [0.176, 0.289], 'gap': 0.1588, 'inside': False}
+s1_1 already-exists lines: 36
+s2_1 already-exists lines: 0
+s3_1 already-exists lines: 2
+s3_2 already-exists lines: 0
+s3_3 already-exists lines: 0
