@@ -1,0 +1,266 @@
+# 5판 fleet_record.jsonl 발췌: pode3 EventOut(SEGMENT_DONE · ZONE_GRANTED 뺌)과 pode3에 간 명령, 끝 10 s의 세 로봇 상태
+  11.600 EVENT CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+  11.600 CMD MoveCmd goal 2 target clean_start
+  11.600 EVENT CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+  13.200 EVENT CLEAN_LINE_WAIT line 0: E-3 is held by pode1
+  22.500 CMD MoveCmd goal 5 target clean_line_0
+  22.500 EVENT CLEAN_SENT line 0 to clean_line_0, holds ['P-1', 'E-1', 'E-2', 'E-3']
+  26.100 CMD CancelCmd goal 5 target None
+  26.100 EVENT CLEAN_YIELD goes for pode2 to (0.238, 0.488): pode2 waits for ['E-2', 'E-3'] it holds
+  26.100 CMD MoveCmd goal 6 target clean_yield
+  26.100 EVENT CLEAN_SENT yield to clean_yield, holds ['O_OUT', 'E-2']
+  30.808 EVENT CLEAN_LINE_WAIT line 0: E-2 is held by pode2
+  44.100 CMD MoveCmd goal 13 target clean_line_0
+  44.100 EVENT CLEAN_SENT line 0 to clean_line_0, holds ['O_OUT', 'E-2', 'E-3']
+  51.000 EVENT CLEAN_LINE_DONE line 0 (1/14)
+  51.000 CMD MoveCmd goal 16 target clean_line_1
+  51.000 EVENT CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+  58.200 EVENT CLEAN_LINE_DONE line 1 (2/14)
+  58.200 CMD MoveCmd goal 21 target clean_line_2
+  58.200 EVENT CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+  64.404 CMD CancelCmd goal 21 target None
+  64.404 EVENT CLEAN_YIELD goes for pode1 to (0.613, 0.638): its way meets pode1's way
+  64.404 CMD MoveCmd goal 23 target clean_yield
+  64.404 EVENT CLEAN_SENT yield to clean_yield, holds ['O_IN']
+  67.700 EVENT CLEAN_LINE_WAIT line 2: pode1's base passes near
+  83.100 CMD MoveCmd goal 29 target clean_line_2
+  83.100 EVENT CLEAN_SENT line 2 to clean_line_2, holds ['O_IN']
+  86.100 CMD CancelCmd goal 29 target None
+  86.100 EVENT CLEAN_YIELD stops for pode2: its way meets pode2's way
+  86.200 EVENT CLEAN_YIELD goes for pode2 to (0.638, 0.613): stands in pode2's way
+  86.200 CMD MoveCmd goal 32 target clean_yield
+  86.200 EVENT CLEAN_SENT yield to clean_yield, holds ['O_IN']
+  89.200 EVENT CLEAN_LINE_WAIT line 2: pode2's base passes near
+ 103.304 CMD MoveCmd goal 38 target clean_line_2
+ 103.304 EVENT CLEAN_SENT line 2 to clean_line_2, holds ['O_IN']
+ 108.800 EVENT CLEAN_LINE_DONE line 2 (3/14)
+ 108.800 CMD MoveCmd goal 41 target clean_line_3
+ 108.800 EVENT CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+ 115.900 EVENT CLEAN_LINE_DONE line 3 (4/14)
+ 115.900 CMD MoveCmd goal 46 target clean_line_4
+ 115.900 EVENT CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+ 122.700 EVENT CLEAN_LINE_DONE line 4 (5/14)
+ 122.700 CMD MoveCmd goal 47 target clean_line_5
+ 122.700 EVENT CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+ 125.800 CMD CancelCmd goal 47 target None
+ 125.800 EVENT CLEAN_YIELD stops for pode2: pode2 closes in (0.30 m)
+ 125.904 CMD MoveCmd goal 49 target clean_line_5
+ 125.904 EVENT CLEAN_SENT line 5 to clean_line_5, holds []
+ 126.000 CMD CancelCmd goal 49 target None
+ 126.000 EVENT CLEAN_YIELD stops for pode2: pode2 closes in (0.27 m)
+ 126.100 CMD MoveCmd goal 50 target clean_line_5
+ 126.100 EVENT CLEAN_SENT line 5 to clean_line_5, holds []
+ 126.204 CMD CancelCmd goal 50 target None
+ 126.204 EVENT CLEAN_YIELD stops for pode2: pode2 closes in (0.26 m)
+ 126.300 CMD MoveCmd goal 51 target clean_line_5
+ 126.300 EVENT CLEAN_SENT line 5 to clean_line_5, holds []
+ 126.400 CMD CancelCmd goal 51 target None
+ 126.400 EVENT CLEAN_YIELD stops for pode2: pode2 closes in (0.25 m)
+ 126.500 CMD MoveCmd goal 52 target clean_line_5
+ 126.500 EVENT CLEAN_SENT line 5 to clean_line_5, holds []
+ 128.100 EVENT CLEAN_LINE_DONE line 5 (6/14)
+ 128.100 CMD MoveCmd goal 53 target clean_line_6
+ 128.100 EVENT CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+ 132.400 EVENT CLEAN_LINE_DONE line 6 (7/14)
+ 132.400 CMD MoveCmd goal 55 target clean_line_7
+ 132.400 EVENT CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+ 139.900 EVENT CLEAN_LINE_DONE line 7 (8/14)
+ 139.900 CMD MoveCmd goal 58 target clean_line_8
+ 139.900 EVENT CLEAN_SENT line 8 to clean_line_8, holds []
+ 144.300 EVENT CLEAN_LINE_DONE line 8 (9/14)
+ 144.300 EVENT CLEAN_LINE_WAIT line 9: Q1 is held by pode1
+ 164.300 EVENT CLEAN_LINE_DEFERRED line 9 (1): Q1 is held by pode2
+ 164.300 EVENT CLEAN_LINE_WAIT line 10: Q1 is held by pode2
+ 178.300 CMD MoveCmd goal 74 target clean_line_10
+ 178.300 EVENT CLEAN_SENT line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']
+ 197.804 EVENT CLEAN_LINE_DONE line 10 (10/14)
+ 197.804 CMD MoveCmd goal 80 target clean_line_11
+ 197.804 EVENT CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+ 204.700 CMD CancelCmd goal 80 target None
+ 204.700 CMD MoveCmd goal 82 target clean_tuck
+ 204.700 EVENT CLEAN_SENT yield to clean_tuck, holds ['GAP_S']
+ 204.700 EVENT CLEAN_YIELD tucks in for pode2 at (1.160, 0.258), 3 rows left beside: its way meets pode2's way
+ 208.800 CMD MoveCmd goal 83 target clean_line_11
+ 208.800 EVENT CLEAN_SENT line 11 to clean_line_11, holds ['GAP_S']
+ 212.900 EVENT CLEAN_LINE_DONE line 11 (11/14)
+ 212.900 EVENT CLEAN_LINE_WAIT line 12: E-3 is held by pode2
+ 226.204 EVENT CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its way
+ 226.744 CMD MoveCmd goal 86 target E-1
+ 226.744 EVENT CLEAN_SENT back to E-1, holds ['O_IN', 'GAP_S', 'P-1', 'E-1']
+ 246.800 CMD RetreatCmd goal 93 target None
+ 246.800 EVENT CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+ 250.004 EVENT CLEAN_AT_HOME waits at P-1, 3 lines left in lap 1
+ 260.000 CMD MoveCmd goal 99 target clean_start
+ 260.000 EVENT CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+ 261.404 EVENT CLEAN_LINE_DEFERRED line 12 (1): O_IN is held by pode1
+ 261.404 EVENT CLEAN_LINE_WAIT line 13: O_IN is held by pode1
+ 269.200 EVENT CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its way
+ 269.200 CMD MoveCmd goal 102 target E-1
+ 269.200 EVENT CLEAN_SENT back to E-1, holds ['P-1', 'E-1']
+ 270.200 CMD RetreatCmd goal 103 target None
+ 270.200 EVENT CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+ 272.400 EVENT CLEAN_AT_HOME waits at P-1, 3 lines left in lap 1
+ 282.400 CMD MoveCmd goal 106 target clean_start
+ 282.400 EVENT CLEAN_SENT out to clean_start, holds ['P-1', 'E-1']
+ 283.900 EVENT CLEAN_LINE_DEFERRED line 13 (1): E-2 is held by pode2
+ 288.900 CMD MoveCmd goal 108 target clean_line_9
+ 288.900 EVENT CLEAN_SENT line 9 to clean_line_9, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'P-1', 'E-1', 'E-2']
+ 290.804 CMD CancelCmd goal 108 target None
+ 290.804 EVENT CLEAN_HOME goes home to P-1: cannot yield to pode1: no place out of its way
+ 290.804 CMD MoveCmd goal 110 target E-1
+ 290.804 EVENT CLEAN_SENT back to E-1, holds ['P-1', 'E-1']
+ 298.204 CMD RetreatCmd goal 111 target None
+ 298.204 EVENT CLEAN_SENT bay_in to P-1, holds ['P-1', 'E-1']
+ 307.500 EVENT CLEAN_AT_HOME waits at P-1, 3 lines left in lap 1
+ 298.800 STATE pode3 (0.146, 0.247) MOVING
+ 298.800 STATE pode2 (0.383, 0.123) IDLE
+ 298.900 STATE pode1 (0.353, 0.489) MOVING
+ 299.000 STATE pode3 (0.146, 0.231) MOVING
+ 299.000 STATE pode2 (0.383, 0.123) IDLE
+ 299.100 STATE pode1 (0.369, 0.471) MOVING
+ 299.200 STATE pode3 (0.145, 0.227) MOVING
+ 299.204 STATE pode2 (0.383, 0.123) IDLE
+ 299.300 STATE pode1 (0.385, 0.454) MOVING
+ 299.400 STATE pode3 (0.145, 0.234) MOVING
+ 299.404 STATE pode2 (0.383, 0.123) IDLE
+ 299.500 STATE pode1 (0.401, 0.436) MOVING
+ 299.600 STATE pode3 (0.145, 0.230) MOVING
+ 299.600 STATE pode2 (0.383, 0.123) IDLE
+ 299.700 STATE pode1 (0.418, 0.419) MOVING
+ 299.800 STATE pode3 (0.146, 0.232) MOVING
+ 299.804 STATE pode2 (0.383, 0.123) IDLE
+ 299.900 STATE pode1 (0.434, 0.402) MOVING
+ 300.000 STATE pode3 (0.144, 0.223) MOVING
+ 300.000 STATE pode2 (0.383, 0.123) IDLE
+ 300.100 STATE pode1 (0.451, 0.385) MOVING
+ 300.200 STATE pode3 (0.142, 0.213) MOVING
+ 300.200 STATE pode2 (0.383, 0.123) IDLE
+ 300.300 STATE pode1 (0.467, 0.368) MOVING
+ 300.400 STATE pode3 (0.140, 0.203) MOVING
+ 300.404 STATE pode2 (0.383, 0.123) IDLE
+ 300.500 STATE pode1 (0.482, 0.352) MOVING
+ 300.600 STATE pode3 (0.136, 0.183) MOVING
+ 300.600 STATE pode2 (0.383, 0.123) IDLE
+ 300.700 STATE pode1 (0.498, 0.334) MOVING
+ 300.800 STATE pode3 (0.134, 0.173) MOVING
+ 300.800 STATE pode2 (0.383, 0.123) IDLE
+ 300.900 STATE pode1 (0.512, 0.319) MOVING
+ 301.000 STATE pode3 (0.132, 0.164) MOVING
+ 301.000 STATE pode2 (0.383, 0.123) IDLE
+ 301.100 STATE pode1 (0.523, 0.303) MOVING
+ 301.200 STATE pode3 (0.130, 0.154) MOVING
+ 301.200 STATE pode2 (0.383, 0.123) IDLE
+ 301.300 STATE pode1 (0.533, 0.292) MOVING
+ 301.400 STATE pode3 (0.128, 0.144) MOVING
+ 301.400 STATE pode2 (0.383, 0.123) IDLE
+ 301.500 STATE pode1 (0.543, 0.282) MOVING
+ 301.600 STATE pode3 (0.130, 0.117) MOVING
+ 301.600 STATE pode2 (0.383, 0.123) IDLE
+ 301.700 STATE pode1 (0.550, 0.273) MOVING
+ 301.800 STATE pode3 (0.128, 0.108) MOVING
+ 301.800 STATE pode2 (0.383, 0.123) IDLE
+ 301.900 STATE pode1 (0.550, 0.273) MOVING
+ 302.000 STATE pode3 (0.126, 0.098) MOVING
+ 302.000 STATE pode2 (0.383, 0.123) IDLE
+ 302.100 STATE pode1 (0.558, 0.269) MOVING
+ 302.200 STATE pode3 (0.127, 0.102) MOVING
+ 302.204 STATE pode2 (0.383, 0.123) IDLE
+ 302.300 STATE pode1 (0.567, 0.265) MOVING
+ 302.400 STATE pode3 (0.126, 0.098) MOVING
+ 302.400 STATE pode2 (0.383, 0.123) IDLE
+ 302.500 STATE pode1 (0.578, 0.261) MOVING
+ 302.600 STATE pode3 (0.126, 0.097) MOVING
+ 302.600 STATE pode2 (0.383, 0.123) IDLE
+ 302.700 STATE pode1 (0.584, 0.258) MOVING
+ 302.800 STATE pode3 (0.123, 0.102) MOVING
+ 302.800 STATE pode2 (0.383, 0.123) IDLE
+ 302.900 STATE pode1 (0.594, 0.253) MOVING
+ 303.000 STATE pode3 (0.123, 0.102) MOVING
+ 303.000 STATE pode2 (0.383, 0.123) IDLE
+ 303.100 STATE pode1 (0.600, 0.251) MOVING
+ 303.200 STATE pode3 (0.123, 0.102) MOVING
+ 303.200 STATE pode2 (0.383, 0.123) IDLE
+ 303.300 STATE pode1 (0.601, 0.250) MOVING
+ 303.404 STATE pode3 (0.123, 0.102) MOVING
+ 303.404 STATE pode2 (0.383, 0.123) IDLE
+ 303.500 STATE pode1 (0.602, 0.250) MOVING
+ 303.600 STATE pode3 (0.123, 0.102) MOVING
+ 303.600 STATE pode2 (0.383, 0.123) IDLE
+ 303.700 STATE pode1 (0.602, 0.250) MOVING
+ 303.800 STATE pode3 (0.123, 0.102) MOVING
+ 303.800 STATE pode2 (0.383, 0.123) IDLE
+ 303.900 STATE pode1 (0.602, 0.250) MOVING
+ 304.000 STATE pode3 (0.123, 0.102) MOVING
+ 304.000 STATE pode2 (0.383, 0.123) IDLE
+ 304.100 STATE pode1 (0.598, 0.253) MOVING
+ 304.204 STATE pode3 (0.123, 0.102) MOVING
+ 304.204 STATE pode2 (0.383, 0.123) IDLE
+ 304.300 STATE pode1 (0.599, 0.255) MOVING
+ 304.400 STATE pode3 (0.123, 0.102) MOVING
+ 304.400 STATE pode2 (0.383, 0.123) IDLE
+ 304.500 STATE pode1 (0.602, 0.253) MOVING
+ 304.600 STATE pode3 (0.123, 0.102) MOVING
+ 304.600 STATE pode2 (0.383, 0.123) IDLE
+ 304.700 STATE pode1 (0.606, 0.254) MOVING
+ 304.800 STATE pode3 (0.123, 0.102) MOVING
+ 304.800 STATE pode2 (0.383, 0.123) IDLE
+ 304.900 STATE pode1 (0.604, 0.253) MOVING
+ 305.000 STATE pode3 (0.123, 0.102) MOVING
+ 305.000 STATE pode2 (0.383, 0.123) IDLE
+ 305.100 STATE pode1 (0.604, 0.244) MOVING
+ 305.200 STATE pode3 (0.123, 0.102) MOVING
+ 305.200 STATE pode2 (0.383, 0.123) IDLE
+ 305.300 STATE pode1 (0.600, 0.233) MOVING
+ 305.400 STATE pode3 (0.123, 0.102) MOVING
+ 305.400 STATE pode2 (0.383, 0.123) IDLE
+ 305.500 STATE pode1 (0.592, 0.220) MOVING
+ 305.600 STATE pode3 (0.123, 0.102) MOVING
+ 305.600 STATE pode2 (0.383, 0.123) IDLE
+ 305.700 STATE pode1 (0.597, 0.214) MOVING
+ 305.800 STATE pode3 (0.123, 0.102) MOVING
+ 305.800 STATE pode2 (0.383, 0.123) IDLE
+ 305.900 STATE pode1 (0.597, 0.201) MOVING
+ 306.000 STATE pode3 (0.123, 0.102) MOVING
+ 306.000 STATE pode2 (0.383, 0.123) IDLE
+ 306.100 STATE pode1 (0.601, 0.193) MOVING
+ 306.200 STATE pode3 (0.123, 0.102) MOVING
+ 306.200 STATE pode2 (0.383, 0.123) IDLE
+ 306.300 STATE pode1 (0.604, 0.190) MOVING
+ 306.400 STATE pode3 (0.123, 0.102) MOVING
+ 306.400 STATE pode2 (0.383, 0.123) IDLE
+ 306.500 STATE pode1 (0.608, 0.190) MOVING
+ 306.600 STATE pode3 (0.123, 0.102) MOVING
+ 306.600 STATE pode2 (0.383, 0.123) IDLE
+ 306.700 STATE pode1 (0.611, 0.189) MOVING
+ 306.800 STATE pode3 (0.123, 0.102) MOVING
+ 306.800 STATE pode2 (0.383, 0.123) IDLE
+ 306.900 STATE pode1 (0.614, 0.183) MOVING
+ 307.000 STATE pode3 (0.123, 0.102) MOVING
+ 307.000 STATE pode2 (0.383, 0.123) IDLE
+ 307.100 STATE pode1 (0.618, 0.168) MOVING
+ 307.200 STATE pode3 (0.123, 0.102) MOVING
+ 307.200 STATE pode2 (0.383, 0.123) IDLE
+ 307.300 STATE pode1 (0.622, 0.155) MOVING
+ 307.400 STATE pode3 (0.123, 0.102) MOVING
+ 307.400 STATE pode2 (0.383, 0.123) IDLE
+ 307.500 STATE pode1 (0.625, 0.146) MOVING
+ 307.600 STATE pode3 (0.123, 0.102) IDLE
+ 307.600 STATE pode2 (0.383, 0.123) IDLE
+ 307.700 STATE pode1 (0.628, 0.137) MOVING
+ 307.800 STATE pode3 (0.123, 0.102) IDLE
+ 307.804 STATE pode2 (0.383, 0.123) IDLE
+ 307.900 STATE pode1 (0.630, 0.131) IDLE
+ 308.000 STATE pode3 (0.123, 0.102) IDLE
+ 308.000 STATE pode2 (0.383, 0.123) IDLE
+ 308.100 STATE pode1 (0.630, 0.131) IDLE
+ 308.200 STATE pode3 (0.123, 0.102) IDLE
+ 308.204 STATE pode2 (0.383, 0.123) IDLE
+ 308.300 STATE pode1 (0.634, 0.120) IDLE
+ 308.400 STATE pode3 (0.123, 0.102) IDLE
+ 308.400 STATE pode2 (0.383, 0.123) IDLE
+ 308.500 STATE pode1 (0.634, 0.120) IDLE
+ 308.600 STATE pode3 (0.123, 0.102) IDLE
+ 308.600 STATE pode2 (0.383, 0.123) IDLE
+ 308.700 STATE pode1 (0.634, 0.120) IDLE
+ 308.800 STATE pode3 (0.123, 0.102) IDLE
+ 308.800 STATE pode2 (0.383, 0.123) IDLE
