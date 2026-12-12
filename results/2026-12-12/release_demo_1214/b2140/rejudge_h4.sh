@@ -18,6 +18,9 @@ cmp -s "$HJ" "$S/ngc/h4/h4_judge.py" || { echo "release tree h4_judge.py differs
 [ "$(cat "$ROOT/rel_commit.txt")" = "$(git -C "$SRC" rev-parse HEAD)" ] || { echo "build source is not the run commit: stop"; exit 1; }
 d=$ROOT/r6pk0/h4/${i}_on
 [ -e "$d/DONE" ] || { echo "no DONE in $d: stop"; exit 1; }
+# run_b.sh가 이 판의 판정을 끝낸 뒤에만 돈다(DONE은 판정 전에 생긴다: 같은 파일을 겹쳐 쓰지 않게)
+grep -q "r6pk0 run $i judged" "$ROOT/run_b.log" 2>/dev/null && [ -e "$ROOT/r6pk0_run$i.json" ] \
+  || { echo "run_b.sh has not finished judging r6pk0 run $i yet: stop"; exit 1; }
 [ -e "$d/judge_one.err" ] && mv "$d/judge_one.err" "$d/judge_one.err.kitcopy"
 ( # shellcheck disable=SC1090
   source "$W6_ENV" && source "$BUILD_DIR/local_setup.bash" && python3 "$HJ" "$d" ) > "$d/judge_one.jsonl" 2> "$d/judge_one.err"
@@ -26,3 +29,7 @@ j=$(python3 "$KIT/scripts/rel_gz_judge.py" run h4 "$d" 87) || { echo "rel_gz_jud
 echo "$j" > "$ROOT/r6pk0_run$i.raw.json"
 python3 "$S/b_judge.py" run r6pk0 "$ROOT/r6pk0_run$i.raw.json" "$d" > "$ROOT/r6pk0_run$i.json" || { echo "b_judge error"; exit 3; }
 echo "$(date '+%F %T') r6pk0 run $i rejudged: $(cat "$ROOT/r6pk0_run$i.json")" | tee -a "$ROOT/rejudge.log"
+# run_b.sh가 이미 종합을 썼으면 다시 만든다(아직이면 run_b.sh가 끝에 이 파일들로 쓴다)
+if [ -e "$ROOT/b_verdict.json" ]; then
+  python3 "$S/b_judge.py" final "$ROOT" --json "$ROOT/b_verdict.json" | tee -a "$ROOT/rejudge.log"
+fi
