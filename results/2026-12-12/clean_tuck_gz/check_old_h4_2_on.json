@@ -1,0 +1,114 @@
+{
+ "run": "/home/pjw/gz_runs/s1212h4/h4/2_on",
+ "n_truth": {
+  "pode1": 10373,
+  "pode2": 10373,
+  "pode3": 10373
+ },
+ "tucks": [
+  {
+   "goal_id": 65,
+   "sent_t": 168.504,
+   "target": [
+    0.9609858502483244,
+    0.27799999999999997,
+    3.141592653589793
+   ],
+   "carrier": "pode1",
+   "end": "결과",
+   "ok": true,
+   "result_t": 171.804,
+   "next_t": 214.9,
+   "scene_corner": true,
+   "stand": [
+    171.804,
+    214.9
+   ],
+   "leave": [
+    214.9,
+    219.492
+   ],
+   "gap_stand": 0.03306841725610124,
+   "gap_stand_t": 172.26,
+   "gap_leave": 0.012252054677954427,
+   "gap_leave_t": 217.368,
+   "gap_approach": 0.028630516027742192,
+   "gap_approach_t": 171.396,
+   "c1": true,
+   "window2": [
+    168.504,
+    279.49199999999996
+   ],
+   "carrier_came": true,
+   "carrier_closest_m": 0.3037,
+   "carrier_crossed_t": 258.732,
+   "carrier_site_gap": 0.030308332386919767,
+   "carrier_cleaner_gap": 0.1802500029552544,
+   "carrier_blocked_spans": [],
+   "carrier_blocked_longest_s": 0.0,
+   "c2": true,
+   "c2_why": ""
+  },
+  {
+   "goal_id": 83,
+   "sent_t": 239.804,
+   "target": [
+    1.3407010071858214,
+    0.27799999999999997,
+    0.0
+   ],
+   "carrier": "pode1",
+   "end": "결과",
+   "ok": true,
+   "result_t": 241.2,
+   "next_t": 265.304,
+   "scene_corner": false,
+   "stand": [
+    241.2,
+    265.304
+   ],
+   "leave": [
+    265.304,
+    268.704
+   ],
+   "gap_stand": 0.024070340017612823,
+   "gap_stand_t": 241.2,
+   "gap_leave": -0.001969834911250412,
+   "gap_leave_t": 266.616,
+   "gap_approach": 0.021034083235024426,
+   "gap_approach_t": 240.984,
+   "c1": false,
+   "window2": [
+    239.804,
+    328.704
+   ],
+   "carrier_came": true,
+   "carrier_closest_m": 0.2989,
+   "carrier_crossed_t": 284.292,
+   "carrier_site_gap": 0.030047628816393057,
+   "carrier_cleaner_gap": 0.1802500029552544,
+   "carrier_blocked_spans": [],
+   "carrier_blocked_longest_s": 0.0,
+   "c2": true,
+   "c2_why": ""
+  }
+ ],
+ "laps_end": [],
+ "cleaner_shelf_min": [
+  -0.001969834911250412,
+  266.616
+ ],
+ "cleaner_wall_min": [
+  0.02699999999999992,
+  1.7280000000000002
+ ],
+ "cleaner_robot_min": [
+  0.10225338844511807,
+  "pode2",
+  63.288
+ ],
+ "c3": false,
+ "c3_why": "CLEAN_LAPS_END 없음, pode3 접촉",
+ "valid": true,
+ "verdict": "불합격"
+}
