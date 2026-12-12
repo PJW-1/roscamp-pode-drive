@@ -153,6 +153,16 @@
 - **main 병합 조건(사용자 미리 승인, 이 조건일 때만):** 유효 판 셋 모두 기능 · 안전 항목(출고 8/8, 접촉 0, `CLEAN_STUCK` 0, pode_fsm 죽음 0, 진열대 · 벽 틈 > 0, 모든 로봇 IDLE, 도크 D1 ~ D3, 위 막힘 항목)을 지킨다. 판정은 `g4/h4_merge_gate.py <R>`(끝 코드 0 = 채움). 채우면 이 브랜치(+ A) + 창 1 붙어 서기 고침을 개인 main에 병합하고(사용자 승인 범위 그대로) 결과 · 보고서 · `docs/STATUS.md`를 같은 push에 넣는다. B 실행기 고침(`fix/h4-runner-2026-12-12`, 판 도구)과 대역 주차 고침 `1284ed4e`는 main 병합에 넣지 않는다. B는 브랜치로 두고 보고에 적으며, `1284ed4e`는 release에 따로 합친다. 못 채우거나 판정 불가면 병합하지 않고 보고한다.
 - **메모리 가드:** 기본값(판 중 Windows 4500 MB · WSL 1500 MB).
 
+### 0.8.1 A 결과: 실물 대역 모드 주차 (12-12 12:4x, 헤드리스, 코드 고침 없음)
+
+- **결론 [확정]:** 이 브랜치(7583ac14b)에서 `dock_front: false`(`fleet_params_real.yaml`)면 주차는 Dock 없이 Nav2 길(E-x → P-x 후진, `bay_in_*`)로 들어가고, Dock은 W · O(`WORK` · `OUTBOUND`)에만 간다. 실물 대역 `real_dock_wait_node`는 그 둘을 받으므로 주차가 깨지지 않는다. 사용자가 걱정한 실패(주차 Dock을 대역이 거절)는 **`dock_front: true`(기본 `fleet_params.yaml`)로 띄울 때만** 난다. 그래서 지시대로 실패가 맞을 때만 하기로 한 관제 고침은 하지 않았다.
+- 코드 근거: `traffic/zone/goals.py:111-120`(`_front`가 `dock_front` 꺼짐이면 빈 값 → `_map_path`만), P-x로 가는 Dock은 `traffic/zone/drive.py`의 `_dock_from_front`(DOCK_IN 구간, 앞 자리 켜짐일 때만 생김)에서만 나간다. 기존 시험 `pc/fleet_core/test/test_zone_dock_front.py:148`(`test_with_the_switch_off_the_robot_drives_to_the_dock_and_backs_into_the_bay`)이 "주차는 후진, Dock은 WORK뿐"을 이미 고정한다.
+- 헤드리스 근거(서브에이전트 실행, 기록은 WSL `~/gg_build/realpark/headless_real` · `headless_default`, 창 2가 로그를 다시 셈): `pc.launch.py use_fake:=true fake_robots:=none dock_wait_robots:="pode1 pode2 pode3" map_file:=v7` + `real_three_orders` 사본, 가짜 로봇 셋은 자체 Dock 서버 이름을 바꿔 PC 대역이 모든 Dock을 받게 함(DOCK_STUB=1과 같은 효과).
+  - `params_file:=fleet_params_real.yaml`: `scenario PASS: shipped 4 … in 145 s`, 대역 거절("not a station") 0, `DOCK_FRONT` 0, 후진 주차 끝(`RETREAT_DONE`) 줄 6, 격리 0.
+  - 기본 파일(`dock_front: true`): `scenario FAIL: shipped 4 … in 1800 s`, 대역 거절 9, `DOCK_FRONT` 34, 격리 15, 후진 주차 0.
+- **남은 위험:** `fleet_params_real.yaml`을 기본으로 읽는 launch · 스크립트가 없다. `pc.launch.py` 머리의 실물 실행 예시에도 `params_file`이 없다. 개인 실물 키트는 `fleet.sh`가 기본 파일 사본에 `dock_front: false`를 써서 피한다(`fleet_params.sh`, 대역 모드에서 `DOCK_FRONT=true`는 거절). 팀 PR 부록 4번에 적었다. launch 기본을 바꿀지는 팀 공용 파일이라 사용자 결정으로 남긴다.
+- [추측] 실물 로봇의 후진 주차(Retreat)는 개인 main과 같은 길이다. 이번에 실물로 보지는 않았다.
+
 ## 1. 병합과 판 뒤에 더한 고침
 
 ### 1.1 병합 (02:19, `2c49c205`)
