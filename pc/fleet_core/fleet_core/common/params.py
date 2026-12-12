@@ -148,7 +148,7 @@ class FleetParams:
     clean_wait_check_s: float = 1.0
     clean_backup_max_m: float = 0.30
     clean_tuck_rows: int = 3
-    clean_tuck_clear_m: float = 0.03
+    clean_tuck_clear_m: float = 0.05
     clean_tuck_wait_s: float = 30.0
     clean_tuck_lane_m: float = 0.30
     clean_edge_every: int = 0  # 이 바퀴 수마다 줄 뒤 가장자리 한 바퀴(계획 6-1). 0이면 끔(기본, 키 없는 옛 파일도)
