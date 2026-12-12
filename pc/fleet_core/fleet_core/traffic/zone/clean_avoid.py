@@ -204,8 +204,11 @@ class CleanAvoid:
         off = abs((m.x - a[0]) * u[1] - (m.y - a[1]) * u[0])
         on_line = off <= p.arrival_tolerance_m / 2 and here >= -p.arrival_tolerance_m / 2
         s0 = min(max(here, 0.0), span) if on_line else 0.0
-        # 줄에 닿기 전에 막혔으면 줄 시작부터, 줄 위면 막힌 칸이 줄에 내린 자리부터 빈자리를 찾는다
-        s_from = max(min(self._along(a, u, hit), span), s0) if on_line else 0.0
+        # 막힌 칸이 줄 몸 자리 안이면 그 칸이 줄에 내린 자리부터(줄에 닿기 전에 막혔어도) 빈자리를 찾는다.
+        # 줄 밖 길(줄 시작까지 가는 길)에서만 막혔으면 줄 시작부터 찾는다.
+        side = abs((hit[0] - a[0]) * u[1] - (hit[1] - a[1]) * u[0])
+        on_body = side <= p.footprint_radius_m + self._clean_plan.grid.res
+        s_from = max(min(self._along(a, u, hit), span), s0) if on_line or on_body else 0.0
         s_back = self._avoid_free(m, lmap, job.segs[k], s_from)
         if s_back is None:
             self._avoid_gap(m, job, k, s0, span, "no free spot beyond")
@@ -222,6 +225,9 @@ class CleanAvoid:
                          plan.grid.res):
             cell = plan.grid.cell(q)
             if cell is None or not plan.free[cell[1], cell[0]]:
+                continue
+            # 비용 지도가 덮지 않는 곳은 비었는지 모른다
+            if not lmap.inside(q):
                 continue
             if self._avoid_lethal(m, lmap, q, reach, robots=False) is None:
                 return s
@@ -311,10 +317,13 @@ class CleanAvoid:
         on_line = (off <= self.params.arrival_tolerance_m / 2
                    and here >= -self.params.arrival_tolerance_m / 2)
         s = min(max(here, 0.0), span) if on_line else 0.0
-        here = self._avoid_point(job.segs[k], s)
-        start = here if s >= self._clean_plan.grid.res else p0
-        self._event("WARN", "CLEAN_SKIPPED", f"line {line} ({start[0]:.3f}, {start[1]:.3f})-"
-                    f"({p1[0]:.3f}, {p1[1]:.3f}): {why}", m.name)
+        # 사건의 구간은 기록된 구간 그대로(GAP · RETRY와 짝을 맞춘다). 앞부분을 닦았으면 어디까지인지 덧붙인다.
+        done = ""
+        if s >= self._clean_plan.grid.res:
+            q = self._avoid_point(job.segs[k], s)
+            done = f", cleaned up to ({q[0]:.3f}, {q[1]:.3f})"
+        self._event("WARN", "CLEAN_SKIPPED", f"line {line} ({p0[0]:.3f}, {p0[1]:.3f})-"
+                    f"({p1[0]:.3f}, {p1[1]:.3f}): {why}{done}", m.name)
         self._avoid_drop(m, job, k, s)
 
     def _avoid_line_no(self, job, k: int) -> int:
@@ -342,6 +351,9 @@ class CleanAvoid:
         if k not in job.avoid_retry:
             return False
         line, p0, p1 = job.avoid_retry[k]
+        # 다시 시도는 한 번뿐: 미루기 상한의 건너뜀 목록(다음 바퀴로 넘김)에 남기지 않는다
+        if k in job.skipped:
+            job.skipped.remove(k)
         self._event("WARN", "CLEAN_SKIPPED", f"line {line} ({p0[0]:.3f}, {p0[1]:.3f})-"
                     f"({p1[0]:.3f}, {p1[1]:.3f}): {why}", m.name)
         return True

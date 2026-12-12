@@ -252,3 +252,96 @@ def test_a_refused_leg_leaves_an_event_once_and_stuck_follows_only_with_the_swit
         assert codes.count("CLEAN_LEG_REFUSED") == 1
         assert ("CLEAN_STUCK" in codes) == switch
         assert job.stage == BACK and job.stage != LINES
+
+
+# ---- Codex 검토(12-12 23:05) 뒤 더한 시험 ----
+def _u(a, b):
+    span = math.dist(a, b)
+    return ((b[0] - a[0]) / span, (b[1] - a[1]) / span)
+
+
+def test_stopped_before_reaching_the_line_still_looks_beyond_the_obstacle():
+    # 줄 시작 앞(줄 밖)에서 멈췄어도 빈자리는 장애물 너머에서 찾는다(줄 시작이 비었다고 장애물 앞을 고르지 않는다)
+    w = _world()
+    # 줄 12(가운데 남쪽): 옆에 서도 돌아가는 띠가 금지 구역에 닿지 않는다
+    k, a, b, line = w.to_line(12)
+    u = _u(a, b)
+    c = w.at(a, b, 0.29)
+    lmap = _lmap(w, [_box(c)])
+    # 줄 옆(도착 허용 반보다 0.03 m 더, 줄 밖이고 청소 격자 빈칸 쪽)에 선다
+    plan = w.t._clean_plan
+    off = w.params.arrival_tolerance_m / 2 + 0.03
+    side = [(a[0] - u[1] * d, a[1] + u[0] * d) for d in (off, -off)]
+    side = [q for q in side if (cell := plan.grid.cell(q)) is not None and plan.free[cell[1], cell[0]]]
+    w.pos[CLEANER_NAME] = side[0]
+    m = w.t._robots[CLEANER_NAME]
+    m.x, m.y = w.pos[CLEANER_NAME]
+    w.t._clean_cancel(m, w.job)
+    w.job.leg = None
+    w.t._avoid_after_stop(m, w.job, k, w.at(a, b, 0.25), "lethal ahead", lmap)
+    w.out += w.t.take_output()
+    nav = w.moves("nav_goal")[-1]
+    assert math.dist(a, (nav.x, nav.y)) >= 0.33 + 0.115 - RES
+
+
+def test_a_free_spot_must_lie_inside_the_costmap():
+    w = _world()
+    k, a, b, line = w.to_line()
+    u = _u(a, b)
+    c = w.at(a, b, 0.30)
+    full = _lmap(w, [_box(c)])
+    # 지도가 상자 너머 0.06 m까지만 덮는다: 그 밖은 비어 보여도 빈자리가 아니다
+    lim = (c[0] + u[0] * 0.10, c[1] + u[1] * 0.10)
+    x0, x1 = sorted((a[0] - u[0] * 0.05, lim[0]))
+    i0 = max(0, math.floor((x0 - full.ox) / RES))
+    i1 = min(full.width, math.ceil((x1 - full.ox) / RES))
+    cells = frozenset((j * (i1 - i0) + (i - i0)) for i in range(i0, i1) for j in range(full.height)
+                      if j * full.width + i in full.cells)
+    part = LethalMap(RES, full.ox + i0 * RES, full.oy, i1 - i0, full.height, cells, w.now)
+    m = w.t._robots[CLEANER_NAME]
+    assert w.t._avoid_free(m, part, w.job.segs[k], 0.30) is None
+    assert w.t._avoid_free(m, full, w.job.segs[k], 0.30) is not None
+
+
+def _retry_ready(w):
+    """상자를 돌아간 뒤 바퀴 끝 다시 시도 줄을 받은 상태까지."""
+    job = w.job
+    k, a, b, line = w.to_line()
+    c = w.at(a, b, 0.30)
+    rect = _box(c)
+    _feed(w, [rect])
+    w.step()
+    nav = w.moves("nav_goal")[-1]
+    _feed(w, [rect])
+    _go_around(w, a, b, nav, c)
+    job.queue, job.waiting = [], []
+    w.t._cancel_goal(w.t._robots[CLEANER_NAME])
+    job.goal_id, job.leg = None, None
+    w.state[CLEANER_NAME] = "IDLE"
+    w.step()
+    return k, a, b, rect, job.leg.line
+
+
+def test_clean_skipped_names_the_recorded_interval_even_after_some_progress():
+    w = _world()
+    k, a, b, rect, idx = _retry_ready(w)
+    line, p0, p1 = w.job.avoid_retry[idx]
+    u = _u(a, b)
+    w.pos[CLEANER_NAME] = (p0[0] + u[0] * 0.05, p0[1] + u[1] * 0.05)
+    w.state[CLEANER_NAME] = "MOVING"
+    _feed(w, [rect])
+    w.step()
+    skipped = [o for o in w.out if isinstance(o, EventOut) and o.code == "CLEAN_SKIPPED"]
+    assert len(skipped) == 1
+    assert skipped[0].detail.startswith(f"line {line} ({p0[0]:.3f}, {p0[1]:.3f})-({p1[0]:.3f}, {p1[1]:.3f})")
+
+
+def test_a_refused_retry_line_is_not_carried_to_the_next_lap():
+    w = _world()
+    k, a, b, rect, idx = _retry_ready(w)
+    m = w.t._robots[CLEANER_NAME]
+    for _ in range(w.params.clean_defer_limit + 1):
+        w.t._clean_defer(m, w.job, idx, "Q1 is held by pode1")
+    w.out += w.t.take_output()
+    assert idx not in w.job.skipped
+    assert _codes(w).count("CLEAN_SKIPPED") == 1

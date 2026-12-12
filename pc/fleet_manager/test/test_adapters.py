@@ -564,9 +564,17 @@ def test_costmap_runs_packs_lethal_cells_row_by_row():
     msg.info.resolution = 0.01
     msg.info.width, msg.info.height = 4, 2
     msg.info.origin.position.x, msg.info.origin.position.y = -0.15, -0.2
+    msg.header.frame_id = "map"
     msg.info.origin.orientation.w = 1.0
     msg.data = [100, 100, 0, -1, 99, 100, 100, 100]
     assert adapters.costmap_runs(msg) == (0.01, -0.15, -0.2, 4, 2, [(0, 2), (5, 3)])
+    msg.header.frame_id = "pode3/map"
+    assert adapters.costmap_runs(msg)[5] == [(0, 2), (5, 3)]
+    for frame in ("odom", "", "pode3/odom"):
+        msg.header.frame_id = frame
+        with pytest.raises(ValueError):
+            adapters.costmap_runs(msg)
+    msg.header.frame_id = "map"
     msg.info.origin.orientation.z = 0.7
     with pytest.raises(ValueError):
         adapters.costmap_runs(msg)
