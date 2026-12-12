@@ -19,9 +19,16 @@ if [ "${1:-}" = --dry-run ]; then
   export RUNS_DIR=$HOME/gz_runs/cqk1212_dry DRY_RUN=1; mkdir -p "$RUNS_DIR"
   exec bash "$S/run_cell.sh" cartq new 1
 fi
+# 실행기는 하나만(판정 파일 · 종합 파일을 서로 덮지 않게). 판 폴더는 새로 만든 것만 쓴다(옛 DONE을 이번 판으로 세지 않게)
+exec 7>>"$HOME/gz_runs/cqk1212.runner.lock"
+flock -n 7 || { echo "another run_cartq_nokeep.sh holds $HOME/gz_runs/cqk1212.runner.lock"; exit 2; }
+for i in 1 2 3; do
+  [ -e "$HOME/gz_runs/cqk1212_$i" ] && { echo "$HOME/gz_runs/cqk1212_$i exists: move it aside first (fresh run folders only)"; exit 2; }
+done
 set +u
 source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh >/dev/null 2>&1
 done_runs=()
+end_rc=0
 declare -A failed
 for i in 1 2 3; do
   export RUNS_DIR=$HOME/gz_runs/cqk1212_$i
@@ -30,7 +37,7 @@ for i in 1 2 3; do
   bash "$S/run_cell.sh" cartq new 1; rc=$?
   echo "$(date '+%F %T') run $i run_cell rc=$rc" | tee -a "$LOG"
   R=$RUNS_DIR/cartq_new_1
-  [ -e "$R/DONE" ] || { echo "$(date '+%F %T') run $i: no DONE run folder, stop" | tee -a "$LOG"; break; }
+  [ -e "$R/DONE" ] || { echo "$(date '+%F %T') run $i: no DONE run folder (run_cell rc=$rc), stop" | tee -a "$LOG"; end_rc=5; break; }
   done_runs+=("$R")
   rm -f "$RUNS_DIR/cartq_judge.jsonl"
   ( source "$BUILD_DIR/local_setup.bash"; python3 "$HERE/cartq_judge.py" "$R" --want 1 --json "$RUNS_DIR/cartq_judge.jsonl" ) > "$RUNS_DIR/cartq_judge.txt" 2>> "$RUNS_DIR/cartq_judge.err"; jrc=$?
@@ -40,12 +47,20 @@ for i in 1 2 3; do
     4) for c in c1_kept_0 c2_gap_over_0 c3_loop_0 c4_home; do
          if grep -q "\"$c\": false" "$RUNS_DIR/cartq_judge.jsonl"; then failed[$c]=$(( ${failed[$c]:-0} + 1 )); fi
        done ;;
-    *) echo "$(date '+%F %T') run $i: judge error rc=$jrc (see $RUNS_DIR/cartq_judge.err), stop" | tee -a "$LOG"; break ;;
+    *) echo "$(date '+%F %T') run $i: judge error rc=$jrc (see $RUNS_DIR/cartq_judge.err), stop" | tee -a "$LOG"; end_rc=5; break ;;
   esac
   stop=
   for c in "${!failed[@]}"; do [ "${failed[$c]}" -ge 2 ] && stop="$stop $c"; done
   [ -n "$stop" ] && { echo "$(date '+%F %T') same item failed in two runs:$stop -> stop" | tee -a "$LOG"; break; }
 done
-( source "$BUILD_DIR/local_setup.bash"; python3 "$HERE/cartq_judge.py" "${done_runs[@]}" --want 3 --json "$HOME/gz_runs/cqk1212_all.jsonl" ) > "$HOME/gz_runs/cqk1212_all.txt" 2>> "$HOME/gz_runs/cqk1212_all.err"
-tail -1 "$HOME/gz_runs/cqk1212_all.txt" | tee -a "$LOG"
-echo "$(date '+%F %T') cartq nokeep end" | tee -a "$LOG"
+rm -f "$HOME/gz_runs/cqk1212_all.jsonl" "$HOME/gz_runs/cqk1212_all.txt"
+if [ ${#done_runs[@]} -gt 0 ]; then
+  ( source "$BUILD_DIR/local_setup.bash"; python3 "$HERE/cartq_judge.py" "${done_runs[@]}" --want 3 --json "$HOME/gz_runs/cqk1212_all.jsonl" ) > "$HOME/gz_runs/cqk1212_all.txt" 2>> "$HOME/gz_runs/cqk1212_all.err"; arc=$?
+  tail -1 "$HOME/gz_runs/cqk1212_all.txt" | tee -a "$LOG"
+  case $arc in 0|3|4) ;; *) echo "$(date '+%F %T') total judge error rc=$arc" | tee -a "$LOG"; arc=5 ;; esac
+else
+  echo "$(date '+%F %T') no finished run to judge" | tee -a "$LOG"; arc=5
+fi
+[ "$end_rc" = 0 ] || arc=$end_rc
+echo "$(date '+%F %T') cartq nokeep end rc=$arc (0 합격, 3 판정 못 함, 4 불합격, 5 도구 · 판 오류로 멈춤)" | tee -a "$LOG"
+exit "$arc"
