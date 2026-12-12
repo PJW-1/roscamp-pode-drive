@@ -13,6 +13,9 @@ from pathlib import Path
 
 G4_TIME_MAX = 235.8   # 운반 왕복 마지막 출고까지(창 3 기준 2절 224.6 x 1.05)
 H4_O_IN_MAX = 95.8    # H4 청소 로봇 O_IN 앞 초(창 3 기준 2절 91.2 x 1.05)
+# 12-12 11:45 사용자 지시: 시간 항목은 판정만 하고 멈춤 셈에서 빼되, O_IN 앞 청소 로봇이 191.6 s(= 95.8 x 2)를 넘으면
+# 막힘으로 센다. 시간 항목(time:*)이 아니라 기능 항목이므로 같은 실패 두 번 멈춤과 병합 조건(h4_merge_gate.py)에 든다
+H4_O_IN_BLOCKED = 191.6
 
 
 def load(p: Path):
@@ -86,6 +89,8 @@ def run_h4(d: Path, dom: str) -> dict:
         out["undetermined"] = out["undetermined"] or "cleaner_o_in_s missing"
     elif t > H4_O_IN_MAX:
         out["reasons"].append(f"time:cleaner_o_in_s>{H4_O_IN_MAX}")
+        if t > H4_O_IN_BLOCKED:
+            out["reasons"].append(f"h4:cleaner_o_in_blocked_gt_{H4_O_IN_BLOCKED}")
     out["cleaner_o_in_s"] = t
     dock_reasons(d, out)
     return out
