@@ -1,0 +1,23 @@
+{"t": 12.6, "out": "EventOut", "level": "INFO", "code": "CLEAN_LAP_START", "detail": "lap 1, 14 lines (0 gaps)", "robot": "pode3"}
+{"t": 24.7, "out": "EventOut", "level": "INFO", "code": "BLOCKED_WAIT", "detail": "stands before something on the way to clean_line_0", "robot": "pode3"}
+{"t": 30.9, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 0 (1/14)", "robot": "pode3"}
+{"t": 38.1, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 1 (2/14)", "robot": "pode3"}
+{"t": 45.1, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 2 (3/14)", "robot": "pode3"}
+{"t": 52.4, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 3 (4/14)", "robot": "pode3"}
+{"t": 59.1, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 4 (5/14)", "robot": "pode3"}
+{"t": 64.3, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 5 (6/14)", "robot": "pode3"}
+{"t": 64.804, "out": "EventOut", "level": "INFO", "code": "BLOCKED_WAIT", "detail": "stands before something on the way to clean_line_6", "robot": "pode3"}
+{"t": 67.008, "out": "EventOut", "level": "WARN", "code": "CLEAN_LINE_UNCLEANED", "detail": "line 6 (1.163, 0.638)-(1.663, 0.638), 0.50 m left uncleaned: blocked for 2 s, box at (1.334, 0.642)", "robot": "pode3"}
+{"t": 80.8, "out": "EventOut", "level": "INFO", "code": "BLOCKED_WAIT", "detail": "stands before something on the way to clean_start_7", "robot": "pode3"}
+{"t": 82.804, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_RETRY_LATER", "detail": "line 7: blocked for 2 s, box at (1.334, 0.642), tries again at the end of the lap", "robot": "pode3"}
+{"t": 96.004, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 8 (7/14)", "robot": "pode3"}
+{"t": 112.404, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 9 (8/14)", "robot": "pode3"}
+{"t": 117.1, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 10 (9/14)", "robot": "pode3"}
+{"t": 125.0, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 11 (10/14)", "robot": "pode3"}
+{"t": 130.5, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 12 (11/14)", "robot": "pode3"}
+{"t": 139.3, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DONE", "detail": "line 13 (12/14)", "robot": "pode3"}
+{"t": 139.3, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_RETRY", "detail": "line 7: tries again from (1.209, 0.232) by a Nav2 goal to its start", "robot": "pode3"}
+{"t": 149.5, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DEFERRED", "detail": "line 7 (1): W is in WORK_DOCK, not a shared zone", "robot": "pode3"}
+{"t": 154.5, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DEFERRED", "detail": "line 7 (2): W is in WORK_DOCK, not a shared zone", "robot": "pode3"}
+{"t": 159.5, "out": "EventOut", "level": "INFO", "code": "CLEAN_LINE_DEFERRED", "detail": "line 7 (3): W is in WORK_DOCK, not a shared zone", "robot": "pode3"}
+{"t": 164.5, "out": "EventOut", "level": "WARN", "code": "CLEAN_LINE_SKIPPED", "detail": "line 7 gives up this lap after 3 deferrals: W is in WORK_DOCK, not a shared zone", "robot": "pode3"}

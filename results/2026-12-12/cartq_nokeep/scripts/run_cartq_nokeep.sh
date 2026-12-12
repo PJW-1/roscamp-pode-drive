@@ -4,7 +4,7 @@
 # 칸 1(~/ros2camp/.heavy_run.lock)은 낮 다시 보기처럼 run_cell.sh가 판마다 쥐고 놓는다(gzrun_lib.sh는 빈 HEAVY_LOCK으로는 실제 판을 돌지 않는다).
 # 판 사이에 칸이 잠깐 빈다: 다음 차례 창(3)은 창 1 알림 뒤에만 잡기로 했다.
 # 판마다 끝나면 cartq_judge.py로 판정한다. 불합격 판 둘이 같은 항목을 못 채우면 남은 판은 돌지 않는다(README 1.5절).
-# 사용: bash run_cartq_nokeep.sh [--dry-run]
+# 사용: bash run_cartq_nokeep.sh [--dry-run]. CQK_RUNS="3"처럼 돌 판 번호만 줄 수 있다(멈춘 판 뒤 남은 판만, 종합은 따로)
 HERE=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 S=$(readlink -f "$HERE/../../../2026-12-10/rotate_safe_gz/scripts")
 B=$HOME/gg_build/rs1210/cartq1212
@@ -22,7 +22,8 @@ fi
 # 실행기는 하나만(판정 파일 · 종합 파일을 서로 덮지 않게). 판 폴더는 새로 만든 것만 쓴다(옛 DONE을 이번 판으로 세지 않게)
 exec 7>>"$HOME/gz_runs/cqk1212.runner.lock"
 flock -n 7 || { echo "another run_cartq_nokeep.sh holds $HOME/gz_runs/cqk1212.runner.lock"; exit 2; }
-for i in 1 2 3; do
+RUNS=${CQK_RUNS:-1 2 3}
+for i in $RUNS; do
   [ -e "$HOME/gz_runs/cqk1212_$i" ] && { echo "$HOME/gz_runs/cqk1212_$i exists: move it aside first (fresh run folders only)"; exit 2; }
 done
 set +u
@@ -30,7 +31,7 @@ source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh >/dev/null 2>&1
 done_runs=()
 end_rc=0
 declare -A failed
-for i in 1 2 3; do
+for i in $RUNS; do
   export RUNS_DIR=$HOME/gz_runs/cqk1212_$i
   mkdir -p "$RUNS_DIR"
   echo "$(date '+%F %T') run $i start ($RUNS_DIR)" | tee -a "$LOG"

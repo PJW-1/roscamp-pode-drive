@@ -1,0 +1,38 @@
+ROTATE_GUARD kind=blocked site=R1 leg=clean_line_0 at=(0.127,0.243) from=1.30 to=0.28 hit=(0.013,0.269)
+ROTATE_GUARD kind=swept site=R1 leg=clean_line_0 at=(0.127,0.243) hit=(0.013,0.269) was=blocked
+ROTATE_GUARD kind=fix_n site=R1 leg=clean_line_0 n=1
+ROTATE_GUARD kind=shift site=R1 leg=clean_line_0 d=+0.020 spot=(0.133,0.265)
+ROTATE_GUARD kind=path site=R1 leg=clean_line_0 phase=go seq=5 n=3 end=(0.149,0.313)
+ROTATE_GUARD kind=no_spot site=R1 leg=clean_line_0 why=go_aborted at=(0.132,0.254)
+ROTATE_GUARD kind=fix_n site=R1 leg=clean_line_0 n=2
+ROTATE_GUARD kind=shift site=R1 leg=clean_line_0 d=+0.040 spot=(0.145,0.292)
+ROTATE_GUARD kind=path site=R1 leg=clean_line_0 phase=go seq=6 n=3 end=(0.162,0.339)
+ROTATE_GUARD kind=done site=R1 leg=clean_line_0
+ROTATE_GUARD kind=blocked site=R5 leg=clean_start_7 at=(1.299,0.504) from=-0.33 to=0.12 hit=(1.333,0.582)
+ROTATE_GUARD kind=swept site=R5 leg=clean_start_7 at=(1.299,0.504) hit=(1.333,0.582) was=blocked
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=1
+ROTATE_GUARD kind=shift site=R5 leg=clean_start_7 d=+0.125 spot=(1.435,0.469)
+ROTATE_GUARD kind=path site=R5 leg=clean_start_7 phase=go seq=26 n=4 end=(1.435,0.469)
+ROTATE_GUARD kind=swept site=R5 leg=clean_start_7 at=(1.398,0.474) hit=(1.365,0.579) was=turn_blocked
+ROTATE_GUARD kind=no_spot site=R5 leg=clean_start_7 why=swept at=(1.398,0.474)
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=2
+ROTATE_GUARD kind=shift site=R5 leg=clean_start_7 d=+0.125 spot=(1.582,0.510)
+ROTATE_GUARD kind=fix_n site=R5 leg=clean_start_7 n=3
+ROTATE_GUARD kind=memory_skip site=R5 leg=clean_start_7 at=(1.582,0.510)
+ROTATE_GUARD kind=shift site=R5 leg=clean_start_7 d=+0.155 spot=(1.612,0.513)
+ROTATE_GUARD kind=blocked site=R4 leg=clean_start_8 at=(1.398,0.474) from=-0.21 to=disc hit=(1.390,0.580)
+ROTATE_GUARD kind=swept site=R4 leg=clean_start_8 at=(1.398,0.474) hit=(1.390,0.580) was=blocked
+ROTATE_GUARD kind=fix_n site=R4 leg=clean_start_8 n=1
+ROTATE_GUARD kind=shift site=R4 leg=clean_start_8 d=-0.185 spot=(1.218,0.513)
+ROTATE_GUARD kind=path site=R4 leg=clean_start_8 phase=go seq=27 n=6 end=(1.198,0.517)
+ROTATE_GUARD kind=done site=R4 leg=clean_start_8
+ROTATE_GUARD kind=blocked site=R7 leg=clean_start_8 at=(1.246,0.516) from=1.29 to=2.88 hit=(1.368,0.569)
+ROTATE_GUARD kind=swept site=R7 leg=clean_start_8 at=(1.246,0.516) hit=(1.368,0.569) was=blocked
+ROTATE_GUARD kind=fix_n site=R7 leg=clean_start_8 n=2
+ROTATE_GUARD kind=shift site=R7 leg=clean_start_8 d=-0.010 spot=(1.242,0.508)
+ROTATE_GUARD kind=path site=R7 leg=clean_start_8 phase=go seq=28 n=2 end=(1.242,0.488)
+ROTATE_GUARD kind=done site=R7 leg=clean_start_8
+ROTATE_GUARD kind=blocked site=R7 leg=clean_line_13 at=(0.729,0.118) from=3.06 to=1.93 hit=(0.686,-0.009)
+ROTATE_GUARD kind=swept site=R7 leg=clean_line_13 at=(0.729,0.118) hit=(0.686,-0.009) was=blocked
+ROTATE_GUARD kind=fix_n site=R7 leg=clean_line_13 n=1
+ROTATE_GUARD kind=done site=R7 leg=clean_line_13

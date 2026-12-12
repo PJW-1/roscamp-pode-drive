@@ -90,6 +90,7 @@ def judge(run: Path) -> dict:
     kept = [l.strip()[-120:] for l in plk if "kept the route" in l]
     res["c1_kept_0"] = len(kept) == 0
     res["pode3_plan_keep_lines"] = len(plk)
+    res["kept_count"] = len(kept)
     res["kept_lines"] = kept[:5]
     # (2) 진열대 · 벽 틈(참 자세)
     truth = [(r[1], r[2], r[3], r[4]) for r in cj.truth_from_bag(run / "bag")]
