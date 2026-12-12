@@ -1,0 +1,155 @@
+run,robot,role,t_rel_s,new_m,kept_m,method,age_s,first_m,first_truth_m,len_ok,chain_s,log_kind,leg_gap_s,same_target_prev_s,other_nav_between,age_upper_s,age_changed_s,age_last_changed_s,window_s,end,next_segment,blocked,shelf_min_m,wall_min_m,robot_min_m,shelf_circle_min_m,wall_circle_min_m
+~/gz_runs/cleaner_fix_1201/1_on/launch.log,pode1,carrier,205.4,1.46,1.59,log,,,,,0.0,mid_leg,5.2,64.8,yes,12.8,,4.3,16.1,SUPERSEDED,pode1-83 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0099,0.089
+~/gz_runs/cleaner_fix_1201/1_on/launch.log,pode1,carrier,206.5,1.62,1.42,log,,,,,1.1,mid_leg,5.2,65.9,yes,13.9,,5.4,15.0,SUPERSEDED,pode1-83 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0099,0.089
+~/gz_runs/cleaner_fix_1201/1_on/launch.log,pode1,carrier,207.6,1.74,1.3,log,,,,,2.2,mid_leg,5.2,67.0,yes,15.0,,6.4,13.9,SUPERSEDED,pode1-83 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0099,0.089
+~/gz_runs/cleaner_fix_1201/2_off/launch.log,pode1,carrier,206.6,1.48,1.55,log,,,,,0.0,mid_leg,3.3,65.8,yes,13.7,,79.8,13.9,SUPERSEDED,pode1-90 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0045,0.0787
+~/gz_runs/cleaner_fix_1201/2_off/launch.log,pode1,carrier,207.7,1.66,1.38,log,,,,,1.1,mid_leg,3.3,66.9,yes,14.8,,80.9,12.8,SUPERSEDED,pode1-90 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0045,0.0787
+~/gz_runs/cleaner_fix_1201/2_off/launch.log,pode1,carrier,208.8,1.81,1.23,log,,,,,2.2,mid_leg,3.3,68.0,yes,15.9,,82.0,11.7,SUPERSEDED,pode1-90 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0045,0.0787
+~/gz_runs/cleaner_fix_1201/2_off/launch.log,pode1,carrier,212.0,1.92,1.09,log,,,,,0.0,leg_start,0.5,71.2,yes,19.1,,85.2,8.5,SUPERSEDED,pode1-90 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0045,0.0787
+~/gz_runs/cleaner_fix_1201/4_on/launch.log,pode1,carrier,206.7,1.89,1.18,log,,,,,0.0,mid_leg,3.1,64.6,yes,12.0,,78.5,6.5,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.0516,0.0659
+~/gz_runs/cleaner_fix_1201/5_on/launch.log,pode1,carrier,206.4,1.89,1.29,log,,,,,0.0,mid_leg,4.2,65.1,yes,12.6,1.1,1.1,7.4,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.0459,0.0591
+~/gz_runs/cleaner_fix_1201/6_off/launch.log,pode1,carrier,209.0,1.67,1.35,log,,,,,0.0,mid_leg,5.2,67.2,yes,14.6,,80.8,13.0,SUPERSEDED,pode1-83 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0076,0.0771
+~/gz_runs/cleaner_fix_1201b/1_on/launch.log,pode1,carrier,207.5,1.43,1.59,log,,,,,0.0,mid_leg,5.2,66.7,yes,13.7,,4.3,16.3,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,-0.0101,0.083
+~/gz_runs/cleaner_fix_1201b/1_on/launch.log,pode1,carrier,208.6,1.62,1.42,log,,,,,1.1,mid_leg,5.2,67.8,yes,14.8,,5.4,15.2,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,-0.0101,0.083
+~/gz_runs/cleaner_fix_1201b/1_on/launch.log,pode1,carrier,209.7,1.72,1.3,log,,,,,2.2,mid_leg,5.2,68.8,yes,15.9,,6.5,14.1,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,-0.0101,0.083
+~/gz_runs/cleaner_fix_1201b/1_on/launch.log,pode1,carrier,210.8,1.87,1.17,log,,,,,3.3,mid_leg,5.2,70.0,yes,17.0,,7.7,13.0,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,-0.0101,0.083
+~/gz_runs/cleaner_fix_1201b/2_off/launch.log,pode1,carrier,205.4,1.86,1.26,log,,,,,0.0,mid_leg,3.1,63.6,yes,11.5,,2.1,6.9,SUPERSEDED,pode1-86 seq 2 (nav_goal) to Q2,,,,,0.0622,0.0688
+~/gz_runs/cleaner_fix_1201b/3_off/launch.log,pode1,carrier,209.8,1.77,1.24,log,,,,,0.0,mid_leg,6.4,66.9,yes,14.7,,80.8,12.8,SUPERSEDED,pode1-86 seq 2 (nav_goal) to Q2,,,,,0.0223,0.0819
+~/gz_runs/cleaner_fix_1201b/4_on/launch.log,pode1,carrier,206.7,1.48,1.54,log,,,,,0.0,mid_leg,4.1,64.5,yes,11.8,,78.6,16.8,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.02,0.0792
+~/gz_runs/cleaner_fix_1201b/4_on/launch.log,pode1,carrier,207.7,1.67,1.35,log,,,,,1.1,mid_leg,4.1,65.5,yes,12.9,,79.6,15.8,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.02,0.0792
+~/gz_runs/cleaner_fix_1201b/4_on/launch.log,pode1,carrier,208.9,1.8,1.23,log,,,,,2.2,mid_leg,4.1,66.6,yes,14.0,,80.8,14.7,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.02,0.0792
+~/gz_runs/cleaner_fix_1201b/4_on/launch.log,pode1,carrier,212.0,1.94,1.11,log,,,,,0.0,leg_start,0.1,69.8,yes,17.2,,83.9,11.5,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.02,0.0792
+~/gz_runs/cleaner_fix_1201b/5_on/launch.log,pode1,carrier,211.2,1.63,1.4,log,,,,,0.0,mid_leg,5.2,66.0,yes,13.6,,79.7,15.4,SUPERSEDED,pode1-88 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.005,0.0803
+~/gz_runs/cleaner_fix_1201b/5_on/launch.log,pode1,carrier,212.4,1.79,1.28,log,,,,,1.1,mid_leg,5.2,67.1,yes,14.8,,80.8,14.2,SUPERSEDED,pode1-88 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.005,0.0803
+~/gz_runs/cleaner_fix_1201b/5_on/launch.log,pode1,carrier,215.6,1.97,1.05,log,,,,,0.0,leg_start,-0.0,70.3,yes,18.0,,84.0,11.0,SUPERSEDED,pode1-88 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.005,0.0803
+~/gz_runs/cleaner_fix_1201c/2_off/launch.log,pode1,carrier,207.3,1.63,1.38,log,,,,,0.0,mid_leg,5.2,66.1,yes,13.9,,80.2,14.4,SUPERSEDED,pode1-86 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0224,0.0745
+~/gz_runs/cleaner_fix_1201c/2_off/launch.log,pode1,carrier,208.4,1.77,1.25,log,,,,,1.1,mid_leg,5.2,67.2,yes,14.9,,81.3,13.4,SUPERSEDED,pode1-86 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0224,0.0745
+~/gz_runs/cleaner_fix_1201c/3_off/launch.log,pode1,carrier,209.6,1.49,1.54,log,,,,,0.0,mid_leg,4.2,66.1,yes,13.5,,80.2,14.5,SUPERSEDED,pode1-91 seq 2 (nav_goal) to Q2,,,,,-0.017,0.0844
+~/gz_runs/cleaner_fix_1201c/3_off/launch.log,pode1,carrier,210.7,1.65,1.38,log,,,,,1.1,mid_leg,4.2,67.2,yes,14.6,,81.4,13.4,SUPERSEDED,pode1-91 seq 2 (nav_goal) to Q2,,,,,-0.017,0.0844
+~/gz_runs/cleaner_fix_1201c/3_off/launch.log,pode1,carrier,211.9,1.81,1.23,log,,,,,2.3,mid_leg,4.2,68.3,yes,15.8,,82.5,12.2,SUPERSEDED,pode1-91 seq 2 (nav_goal) to Q2,,,,,-0.017,0.0844
+~/gz_runs/cleaner_fix_1201c/3_off/launch.log,pode1,carrier,214.0,1.92,1.1,log,,,,,0.0,mid_leg,8.6,70.5,yes,17.9,,84.7,10.1,SUPERSEDED,pode1-91 seq 2 (nav_goal) to Q2,,,,,-0.017,0.0844
+~/gz_runs/cleaner_fix_1201c/3_off/launch.log,pode1,carrier,215.2,1.97,1.08,log,,,,,1.1,mid_leg,8.6,71.6,yes,19.1,,85.8,8.9,SUPERSEDED,pode1-91 seq 2 (nav_goal) to Q2,,,,,-0.017,0.0844
+~/gz_runs/cleaner_fix_1201c/4_on/launch.log,pode1,carrier,208.9,1.48,1.54,log,,,,,0.0,mid_leg,4.3,66.0,yes,13.4,,80.0,16.3,SUPERSEDED,pode1-82 seq 2 (nav_goal) to Q2,,,,,0.0234,0.082
+~/gz_runs/cleaner_fix_1201c/4_on/launch.log,pode1,carrier,210.0,1.66,1.37,log,,,,,1.1,mid_leg,4.3,67.1,yes,14.5,,81.1,15.2,SUPERSEDED,pode1-82 seq 2 (nav_goal) to Q2,,,,,0.0234,0.082
+~/gz_runs/cleaner_fix_1201c/4_on/launch.log,pode1,carrier,211.1,1.79,1.25,log,,,,,2.2,mid_leg,4.3,68.2,yes,15.6,,82.2,14.1,SUPERSEDED,pode1-82 seq 2 (nav_goal) to Q2,,,,,0.0234,0.082
+~/gz_runs/cleaner_fix_1201c/4_on/launch.log,pode1,carrier,215.4,2.06,1.05,log,,,,,0.0,leg_start,1.3,72.5,yes,20.0,,86.5,9.8,SUPERSEDED,pode1-82 seq 2 (nav_goal) to Q2,,,,,0.0234,0.082
+~/gz_runs/cleaner_fix_1201c/5_on/launch.log,pode1,carrier,208.1,1.99,1.42,log,,,,,0.0,leg_start,1.0,62.5,yes,10.0,,76.4,8.7,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.0443,0.0744
+~/gz_runs/cleaner_fix_1201c/6_off/launch.log,pode1,carrier,211.3,1.39,1.67,log,,,,,0.0,mid_leg,4.2,68.5,yes,13.3,,3.2,17.7,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.0147,0.0783
+~/gz_runs/cleaner_fix_1201c/6_off/launch.log,pode1,carrier,212.4,1.48,1.55,log,,,,,1.1,mid_leg,4.2,69.6,yes,14.4,,4.3,16.5,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.0147,0.0783
+~/gz_runs/cleaner_fix_1201c/6_off/launch.log,pode1,carrier,213.5,1.61,1.42,log,,,,,2.2,mid_leg,4.2,70.7,yes,15.5,,5.4,15.5,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.0147,0.0783
+~/gz_runs/cleaner_fix_1201c/6_off/launch.log,pode1,carrier,214.6,1.74,1.3,log,,,,,3.3,mid_leg,4.2,71.8,yes,16.6,,6.5,14.4,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.0147,0.0783
+~/gz_runs/cleaner_fix_1201c/6_off/launch.log,pode1,carrier,218.9,1.98,1.08,log,,,,,0.0,leg_start,0.8,76.1,yes,20.9,,10.8,10.0,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,,,,,0.0147,0.0783
+~/gz_runs/cleaner_fw_1130/off/launch.log,pode1,carrier,207.6,1.67,1.38,log,,,,,0.0,mid_leg,5.2,65.2,yes,13.1,,79.4,14.2,SUPERSEDED,,,,,,,
+~/gz_runs/cleaner_fw_1130/off/launch.log,pode1,carrier,208.6,1.77,1.25,log,,,,,1.1,mid_leg,5.2,66.3,yes,14.2,,80.5,13.1,SUPERSEDED,,,,,,,
+~/gz_runs/cleaner_fw_1130/off/launch.log,pode1,carrier,210.8,1.93,1.11,log,,,,,0.0,mid_leg,8.4,68.4,yes,16.3,,82.7,11.0,SUPERSEDED,,,,,,,
+~/gz_runs/cleaner_fw_1130/on/launch.log,pode1,carrier,138.3,1.69,1.02,log,,,,,0.0,mid_leg,2.3,52.6,,,,67.4,6.1,SUPERSEDED,,,0.1302,0.0366,0.0644,,
+~/gz_runs/cleaner_v2_gz_rerun/v3_1/launch.log,pode3,cleaner,176.6,0.74,0.76,rebuild,1.1,0.0,0.02,yes,0.0,leg_start,1.1,,,,,,30.0,open,,,0.0473,0.0561,,,
+~/gz_runs/cleaner_v2_gz_rerun/v3_1/launch.log,pode3,cleaner,177.7,0.7,0.76,rebuild,2.1,0.0,0.021,yes,1.1,leg_start,1.1,,,,,,30.0,open,,,0.0473,0.0561,,,
+~/gz_runs/cleaner_v2_gz_rerun/v3_1/launch.log,pode3,cleaner,179.8,0.78,0.53,rebuild,1.1,0.006,0.011,yes,0.0,mid_leg,4.2,,,,,,30.0,open,,,0.0473,0.0561,,,
+~/gz_runs/cleaner_v2_gz_rerun/v3_2/launch.log,pode3,cleaner,179.5,0.59,0.7,rebuild,1.1,0.0,0.036,yes,0.0,mid_leg,4.2,,,,,,5.2,CANCELED,,,0.1792,0.3341,,,
+~/gz_runs/cleaner_v2_gz_rerun/v6_2/launch.log,pode2,carrier,228.7,1.82,1.34,log,,,,,0.0,mid_leg,2.1,63.8,yes,11.1,1.1,1.1,8.4,SUPERSEDED,,,0.099,0.0999,,,
+~/gz_runs/cleaner_v3_gz/v6_1/launch.log,pode2,carrier,229.0,1.88,1.21,log,,,,,0.0,mid_leg,3.1,65.9,yes,12.1,,80.7,8.9,SUPERSEDED,,,0.0855,0.0202,0.061,,
+~/gz_runs/cleaner_v3_gz/v6_1/launch.log,pode2,carrier,230.1,1.99,1.07,log,,,,,1.1,mid_leg,3.1,67.0,yes,13.2,,81.8,7.8,SUPERSEDED,,,0.1158,0.0202,0.061,,
+~/gz_runs/cleaner_yield_gz/fleet8_baseline_3/launch.log,pode1,carrier,214.7,1.67,1.38,log,,,,,0.0,mid_leg,8.2,69.8,yes,17.3,,83.7,9.9,SUPERSEDED,,,0.068,0.2283,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_1/launch.log,pode2,carrier,198.2,1.26,1.2,log,,,,,0.0,mid_leg,4.5,81.6,yes,24.3,,97.3,3.9,HEARTBEAT_LOST,,END:HEARTBEAT_LOST,0.0598,0.3459,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_1/launch.log,pode2,carrier,199.2,1.15,1.07,log,,,,,1.1,mid_leg,4.5,82.7,yes,25.4,,98.4,2.9,HEARTBEAT_LOST,,END:HEARTBEAT_LOST,0.0598,0.3481,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_1/launch.log,pode2,carrier,200.4,1.05,0.96,log,,,,,2.2,mid_leg,4.5,83.8,yes,26.5,,99.5,1.7,HEARTBEAT_LOST,,END:HEARTBEAT_LOST,0.0598,0.3487,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_1/launch.log,pode2,carrier,201.5,1.02,0.86,log,,,,,3.3,mid_leg,4.5,85.0,yes,27.6,,100.7,0.6,HEARTBEAT_LOST,,END:HEARTBEAT_LOST,0.0598,0.394,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_3/launch.log,pode2,carrier,192.3,1.88,1.31,log,,,,,0.0,leg_start,1.9,62.1,yes,10.9,,,11.1,HEARTBEAT_LOST,,END:HEARTBEAT_LOST,0.0613,0.064,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_4.reaped_0628/launch.log,pode2,carrier,181.2,1.16,1.07,log,,,,,0.0,mid_leg,4.3,76.9,yes,21.4,,91.4,7.2,SUPERSEDED,,,,,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_4.reaped_0628/launch.log,pode2,carrier,182.2,1.05,0.96,log,,,,,1.1,mid_leg,4.3,77.9,yes,22.4,,92.4,6.1,SUPERSEDED,,,,,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_4.reaped_0628/launch.log,pode2,carrier,183.3,1.02,0.86,log,,,,,2.1,mid_leg,4.3,79.0,yes,23.5,,93.5,5.1,SUPERSEDED,,,,,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_4.reaped_0628/launch.log,pode2,carrier,247.7,0.95,1.02,log,,,,,0.0,mid_leg,10.8,57.5,,88.0,,8.5,2.8,HEARTBEAT_LOST,,END:HEARTBEAT_LOST,,,,,
+~/gz_runs/cleaner_yield_gz/fleet8_stage0_4.reaped_0628/launch.log,pode2,carrier,249.9,0.87,0.96,log,,,,,0.0,mid_leg,12.9,59.6,,90.1,1.1,1.1,0.6,HEARTBEAT_LOST,,END:HEARTBEAT_LOST,,,,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_1/launch.log,pode2,carrier,227.4,1.94,1.38,log,,,,,0.0,leg_start,1.0,63.8,yes,10.3,,78.7,8.6,SUPERSEDED,,,0.0836,0.1029,,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_3/launch.log,pode2,carrier,227.1,1.95,1.38,log,,,,,0.0,leg_start,1.0,64.2,yes,9.8,,79.3,8.8,SUPERSEDED,,,0.0836,0.1117,,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_4/launch.log,pode2,carrier,230.7,1.82,1.36,log,,,,,0.0,leg_start,1.9,66.4,yes,11.3,1.1,1.1,8.4,SUPERSEDED,,,0.0997,0.0646,0.0977,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_baseline_5/launch.log,pode2,carrier,225.2,1.95,1.38,log,,,,,0.0,leg_start,0.9,60.9,yes,9.9,,76.2,8.8,SUPERSEDED,,,0.0919,0.1041,,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_stage1_1/launch.log,pode2,carrier,223.5,1.82,1.34,log,,,,,0.0,mid_leg,2.1,59.2,yes,7.0,1.1,1.1,8.4,SUPERSEDED,,,0.0953,0.0342,0.0583,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_stage1_1/launch.log,pode2,carrier,224.7,1.83,1.24,log,,,,,1.1,mid_leg,2.1,60.4,yes,8.1,2.2,2.2,7.2,SUPERSEDED,,,0.0953,0.0342,0.0583,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_stage1_3/launch.log,pode2,carrier,221.9,1.81,1.36,log,,,,,0.0,leg_start,2.0,58.6,yes,7.0,1.1,1.1,8.3,SUPERSEDED,,,0.0924,0.0242,0.0668,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_stage1_3/launch.log,pode2,carrier,223.0,1.81,1.26,log,,,,,1.1,leg_start,2.0,59.7,yes,8.1,2.2,2.2,7.2,SUPERSEDED,,,0.0924,0.0242,0.0667,,
+~/gz_runs/cleaner_yield_gz_s1/fleet8_stage1_4/launch.log,pode2,carrier,228.4,1.93,1.38,log,,,,,0.0,leg_start,0.9,63.2,yes,10.3,,78.7,8.7,SUPERSEDED,,,0.0784,0.1187,,,
+~/gz_runs/cleaner_yield_gz_smoke/fleet8_stage0_1/launch.log,pode2,carrier,330.4,1.66,1.65,log,,,,,0.0,leg_start,0.2,135.9,yes,59.6,,,26.6,SUPERSEDED,,,0.0756,0.2249,,,
+~/gz_runs/cleaner_yield_gz_smoke/fleet8_stage0_1/launch.log,pode2,carrier,331.7,1.61,1.6,log,,,,,1.3,leg_start,0.2,137.2,yes,60.9,,,25.3,SUPERSEDED,,,0.0756,0.2249,,,
+~/gz_runs/cleaner_yield_gz_smoke/fleet8_stage0_1/launch.log,pode2,carrier,332.9,1.57,1.57,log,,,,,2.5,leg_start,0.2,138.5,yes,62.1,,,24.0,SUPERSEDED,,,0.0756,0.2249,,,
+~/gz_runs/cleaner_yield_gz_smoke/fleet8_stage0_1/launch.log,pode2,carrier,334.2,1.48,1.48,log,,,,,3.8,leg_start,0.2,139.7,yes,63.4,,,22.8,SUPERSEDED,,,0.0756,0.2249,,,
+~/gz_runs/cleaner_yield_gz_smoke/fleet8_stage0_1/launch.log,pode2,carrier,335.4,1.4,1.39,log,,,,,5.0,leg_start,0.2,141.0,yes,64.6,,,21.5,SUPERSEDED,,,0.0756,0.2249,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,479.3,1.42,1.59,log,,,,,0.0,mid_leg,6.6,154.1,yes,28.8,,9.5,30.0,open,,,,,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,480.3,1.48,1.57,log,,,,,1.1,mid_leg,6.6,155.2,yes,29.8,,10.6,30.0,open,,,,,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,481.4,1.5,1.54,log,,,,,2.1,mid_leg,6.6,156.3,yes,30.9,,11.6,30.0,open,,,,,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,482.5,1.57,1.46,log,,,,,3.2,mid_leg,6.6,157.3,yes,32.0,,12.7,30.0,open,,,,,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,483.5,1.62,1.4,log,,,,,4.2,mid_leg,6.6,158.4,yes,33.0,,13.7,30.0,open,,,,,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,484.6,1.67,1.35,log,,,,,5.3,mid_leg,6.6,159.5,yes,34.1,,14.8,30.0,open,,,,,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,485.7,1.74,1.3,log,,,,,6.4,mid_leg,6.6,160.6,yes,35.2,,15.9,30.0,open,,,,,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,486.7,1.8,1.22,log,,,,,7.5,mid_leg,6.6,161.6,yes,36.2,,16.9,30.0,open,,,,,,,
+~/gz_runs/fw_c2c4/2_off/launch.log,pode1,carrier,498.2,2.04,1.06,log,,,,,0.0,mid_leg,8.2,173.1,yes,47.7,,28.4,20.9,SUPERSEDED,,,,,,,
+~/gz_runs/fw_c2c4/4_on/launch.log,pode1,carrier,483.9,1.85,1.24,log,,,,,0.0,mid_leg,3.3,150.7,yes,24.6,,182.7,18.2,SUPERSEDED,pode1-82 seq 2 (nav_goal) to Q2,,,,,0.0523,0.0653
+~/gz_runs/fw_c2c4/4_on/launch.log,pode1,carrier,484.9,1.86,1.22,log,,,,,1.0,mid_leg,3.3,151.7,yes,25.6,,183.8,17.2,SUPERSEDED,pode1-82 seq 2 (nav_goal) to Q2,,,,,0.0523,0.0653
+~/gz_runs/fw_c2c4/5_on/launch.log,pode1,carrier,491.9,1.58,1.43,log,,,,,0.0,mid_leg,7.2,156.3,yes,31.5,,190.0,30.0,open,pode1-85 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0199,0.1878
+~/gz_runs/fw_c2c4/5_on/launch.log,pode1,carrier,493.0,1.67,1.36,log,,,,,1.1,mid_leg,7.2,157.3,yes,32.5,,191.1,30.0,open,pode1-85 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0199,0.1878
+~/gz_runs/fw_c2c4/5_on/launch.log,pode1,carrier,494.0,1.72,1.31,log,,,,,2.1,mid_leg,7.2,158.4,yes,33.6,,192.1,30.0,open,pode1-85 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0199,0.151
+~/gz_runs/fw_c2c4/5_on/launch.log,pode1,carrier,495.1,1.76,1.26,log,,,,,3.2,mid_leg,7.2,159.5,yes,34.6,,193.2,30.0,open,pode1-85 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0199,0.12
+~/gz_runs/fw_c2c4/5_on/launch.log,pode1,carrier,496.2,1.81,1.21,log,,,,,4.3,mid_leg,7.2,160.5,yes,35.7,,194.3,30.0,open,pode1-85 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0199,0.0933
+~/gz_runs/fw_c2c4/5_on/launch.log,pode1,carrier,504.5,2.02,1.03,log,,,,,0.0,mid_leg,5.5,168.8,yes,44.0,,202.6,23.3,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0199,0.0771
+~/gz_runs/fw_c2c4/7_off/launch.log,pode1,carrier,345.1,1.94,1.34,log,,,,,0.0,leg_start,0.1,151.8,yes,23.4,,190.4,19.7,SUPERSEDED,pode1-63 seq 2 (nav_goal) to Q2,,,,,0.0498,0.069
+~/gz_runs/fw_c2c4/7_off/launch.log,pode1,carrier,348.3,1.89,1.18,log,,,,,0.0,mid_leg,2.7,154.9,yes,26.5,,193.5,16.6,SUPERSEDED,pode1-63 seq 2 (nav_goal) to Q2,,,,,0.0501,0.069
+~/gz_runs/fw_c2c4/7_off/launch.log,pode1,carrier,485.8,1.88,1.53,log,,,,,0.0,mid_leg,3.5,116.1,,164.1,,5.3,30.0,open,pode1-85 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 1 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0742,0.1983
+~/gz_runs/fw_c2c4/7_off/launch.log,pode1,carrier,486.9,1.85,1.48,log,,,,,1.0,mid_leg,3.5,117.1,,165.1,,6.3,30.0,open,pode1-85 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 1 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0742,0.2414
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,485.7,1.38,1.69,log,,,,,0.0,mid_leg,8.2,154.6,yes,30.4,,7.4,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0624,0.312
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,486.8,1.4,1.61,log,,,,,1.1,mid_leg,8.2,155.6,yes,31.5,,8.4,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0185,0.312
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,487.8,1.46,1.59,log,,,,,2.1,mid_leg,8.2,156.7,yes,32.5,,9.5,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0206,0.312
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,488.9,1.47,1.55,log,,,,,3.2,mid_leg,8.2,157.7,yes,33.6,,10.5,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.2954
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,489.9,1.56,1.49,log,,,,,4.2,mid_leg,8.2,158.8,yes,34.6,,11.6,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.2347
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,491.0,1.62,1.42,log,,,,,5.3,mid_leg,8.2,159.9,yes,35.7,,12.7,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.1873
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,492.1,1.67,1.37,log,,,,,6.4,mid_leg,8.2,160.9,yes,36.7,,13.7,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.1873
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,493.1,1.71,1.32,log,,,,,7.4,mid_leg,8.2,162.0,yes,37.8,,14.8,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.1549
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,494.2,1.79,1.25,log,,,,,8.5,mid_leg,8.2,163.1,yes,38.9,,15.9,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.1221
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,495.2,1.84,1.2,log,,,,,9.5,mid_leg,8.2,164.1,yes,39.9,,16.9,30.0,open,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.0998
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,499.4,1.94,1.11,log,,,,,0.0,mid_leg,3.0,168.3,yes,44.1,,21.1,27.6,SUPERSEDED,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.0787
+~/gz_runs/fw_c2c4/8_on/launch.log,pode1,carrier,501.5,1.94,1.11,log,,,,,0.0,mid_leg,5.1,170.4,yes,46.2,,23.2,25.5,SUPERSEDED,pode1-83 seq 2 (nav_goal) to Q2,BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0225,0.0787
+~/gz_runs/fw_c2c4_d3d/10_off/launch.log,pode1,carrier,205.3,1.48,1.54,log,,,,,0.0,mid_leg,3.3,65.2,yes,13.0,,79.0,14.9,SUPERSEDED,pode1-81 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0101,0.0717
+~/gz_runs/fw_c2c4_d3d/10_off/launch.log,pode1,carrier,206.3,1.67,1.38,log,,,,,1.1,mid_leg,3.3,66.3,yes,14.1,,80.1,13.8,SUPERSEDED,pode1-81 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0101,0.0717
+~/gz_runs/fw_c2c4_d3d/10_off/launch.log,pode1,carrier,207.4,1.77,1.25,log,,,,,2.1,mid_leg,3.3,67.4,yes,15.2,,81.2,12.7,SUPERSEDED,pode1-81 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0101,0.0717
+~/gz_runs/fw_c2c4_d3d/10_off/launch.log,pode1,carrier,210.6,1.95,1.07,log,,,,,0.0,leg_start,0.1,70.6,yes,18.4,,84.4,9.5,SUPERSEDED,pode1-81 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0101,0.0717
+~/gz_runs/fw_c2c4_d3d/11_ref_box/launch.log,pode1,carrier,206.7,1.46,1.55,log,,,,,0.0,mid_leg,4.2,65.0,yes,12.7,,79.0,17.0,SUPERSEDED,pode1-84 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0062,0.0805
+~/gz_runs/fw_c2c4_d3d/11_ref_box/launch.log,pode1,carrier,207.8,1.62,1.4,log,,,,,1.1,mid_leg,4.2,66.1,yes,13.8,,80.0,15.9,SUPERSEDED,pode1-84 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0062,0.0805
+~/gz_runs/fw_c2c4_d3d/11_ref_box/launch.log,pode1,carrier,208.9,1.76,1.28,log,,,,,2.2,mid_leg,4.2,67.2,yes,14.9,,81.1,14.8,SUPERSEDED,pode1-84 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,0.0062,0.0805
+~/gz_runs/fw_c2c4_d3d/12_ref_person/launch.log,pode1,carrier,208.3,1.75,1.25,log,,,,,0.0,mid_leg,6.2,67.4,yes,14.9,,81.0,15.5,SUPERSEDED,pode1-82 seq 2 (nav_goal) to Q2,,,,,0.0129,0.0773
+~/gz_runs/fw_c2c4_d3d/1_on/launch.log,pode1,carrier,209.6,1.61,1.4,log,,,,,0.0,mid_leg,5.3,66.3,yes,14.1,,80.3,14.8,SUPERSEDED,pode1-87 seq 2 (nav_goal) to Q2,,,,,0.0201,0.078
+~/gz_runs/fw_c2c4_d3d/1_on/launch.log,pode1,carrier,210.6,1.79,1.25,log,,,,,1.1,mid_leg,5.3,67.4,yes,15.2,,81.4,13.7,SUPERSEDED,pode1-87 seq 2 (nav_goal) to Q2,,,,,0.0201,0.078
+~/gz_runs/fw_c2c4_d3d/1_on/launch.log,pode1,carrier,214.9,2.0,1.06,log,,,,,0.0,leg_start,1.4,71.6,yes,19.4,,85.6,9.5,SUPERSEDED,pode1-87 seq 2 (nav_goal) to Q2,,,,,0.0201,0.078
+~/gz_runs/fw_c2c4_d3d/2_off/launch.log,pode1,carrier,204.2,1.93,1.37,log,,,,,0.0,leg_start,2.0,62.8,yes,10.4,1.1,1.1,8.0,SUPERSEDED,pode1-83 seq 2 (nav_goal) to Q2,,,,,0.0537,0.0698
+~/gz_runs/fw_c2c4_d3d/3_off/launch.log,pode1,carrier,207.3,1.42,1.59,log,,,,,0.0,mid_leg,5.2,66.3,yes,14.5,,4.2,16.1,SUPERSEDED,pode1-81 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0087,0.0761
+~/gz_runs/fw_c2c4_d3d/3_off/launch.log,pode1,carrier,208.4,1.57,1.46,log,,,,,1.1,mid_leg,5.2,67.4,yes,15.6,,5.3,15.0,SUPERSEDED,pode1-81 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0087,0.0761
+~/gz_runs/fw_c2c4_d3d/3_off/launch.log,pode1,carrier,209.5,1.71,1.33,log,,,,,2.1,mid_leg,5.2,68.4,yes,16.6,,6.4,13.9,SUPERSEDED,pode1-81 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0087,0.0761
+~/gz_runs/fw_c2c4_d3d/3_off/launch.log,pode1,carrier,210.6,1.83,1.2,log,,,,,3.2,mid_leg,5.2,69.5,yes,17.7,,7.5,12.8,SUPERSEDED,pode1-81 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0087,0.0761
+~/gz_runs/fw_c2c4_d3d/5_on/launch.log,pode1,carrier,207.1,1.63,1.38,log,,,,,0.0,mid_leg,5.2,66.3,yes,14.2,,80.5,14.6,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0082,0.0724
+~/gz_runs/fw_c2c4_d3d/5_on/launch.log,pode1,carrier,208.2,1.77,1.25,log,,,,,1.1,mid_leg,5.2,67.3,yes,15.2,,81.5,13.5,SUPERSEDED,pode1-85 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0082,0.0724
+~/gz_runs/fw_c2c4_d3d/7_off/launch.log,pode1,carrier,205.8,1.39,1.68,log,,,,,0.0,mid_leg,4.2,65.1,yes,12.8,,3.2,17.3,SUPERSEDED,pode1-84 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0061,0.0711
+~/gz_runs/fw_c2c4_d3d/7_off/launch.log,pode1,carrier,206.9,1.46,1.55,log,,,,,1.1,mid_leg,4.2,66.2,yes,13.9,,4.2,16.3,SUPERSEDED,pode1-84 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0061,0.0711
+~/gz_runs/fw_c2c4_d3d/7_off/launch.log,pode1,carrier,208.0,1.62,1.41,log,,,,,2.1,mid_leg,4.2,67.2,yes,14.9,,5.3,15.2,SUPERSEDED,pode1-84 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0061,0.0711
+~/gz_runs/fw_c2c4_d3d/7_off/launch.log,pode1,carrier,209.0,1.72,1.3,log,,,,,3.2,mid_leg,4.2,68.3,yes,16.0,,6.4,14.1,SUPERSEDED,pode1-84 seq 2 (nav_goal) to Q2,LOCAL_YIELD:ends BLOCKED after 2 s; BLOCKED_WAIT:stands before something on the way to Q2,,,,-0.0061,0.0711
+~/gz_runs/fw_c2c4_refs2/12_ref_person/launch.log,pode1,carrier,208.8,1.77,1.25,log,,,,,0.0,mid_leg,6.4,68.1,yes,15.3,,81.8,13.1,SUPERSEDED,,,,,,,
+~/gz_runs/ngc1211_tuck/tuck/2_tuck/launch.log,pode2,carrier,183.6,1.62,1.39,exact,1.3,0.006,0.022,yes,0.0,mid_leg,8.0,70.1,yes,17.9,,86.0,11.0,SUPERSEDED,pode2-70 seq 2 (nav_goal) to Q2,,0.0759,0.2204,,,
+~/gz_runs/rs1210/tnav_new_1/launch.log,pode1,carrier,18.5,1.97,1.08,rebuild,1.0,0.035,0.011,yes,0.0,mid_leg,2.5,,,,,,11.4,CANCELED,,,0.069,0.1319,,,
+~/gz_runs/rs1210b/cartq_new_5/launch.log,pode3,cleaner,138.1,1.09,0.4,rebuild,64.5,0.285,0.269,yes,0.0,leg_start,0.0,,,,,,4.8,CANCELED,,,-0.0052,0.1558,,,
+~/gz_runs/rs1210b/cartq_new_5/launch.log,pode3,cleaner,139.2,0.94,0.4,rebuild,65.6,0.285,0.269,yes,1.0,leg_start,0.0,,,,,,3.7,CANCELED,,,-0.0052,0.1558,,,
+~/gz_runs/rs1211/cartq_new_1/launch.log,pode3,cleaner,119.2,0.89,0.4,rebuild,54.2,0.286,0.271,yes,0.0,leg_start,0.0,,,,,,5.1,CANCELED,,,-0.0022,0.1559,,,
+~/gz_runs/rs1211/cartq_new_1/launch.log,pode3,cleaner,120.3,0.88,0.4,rebuild,55.2,0.283,0.271,yes,1.1,leg_start,0.0,,,,,,4.0,CANCELED,,,-0.0022,0.1559,,,
+~/gz_runs/rs1211/cartq_new_1/launch.log,pode3,cleaner,121.3,0.92,0.38,rebuild,56.3,0.208,0.19,yes,2.1,leg_start,0.0,,,,,,2.9,CANCELED,,,-0.0022,0.2404,,,
+~/gz_runs/rs1211/cartq_new_2/launch.log,pode3,cleaner,133.8,0.88,0.37,rebuild,57.1,0.279,0.264,yes,0.0,leg_start,0.0,,,,,,4.7,CANCELED,,,-0.0033,0.1589,,,
+~/gz_runs/rs1211_view/cartq_new_1/launch.log,pode3,cleaner,119.5,0.89,0.41,rebuild,56.3,0.281,0.262,yes,0.0,leg_start,0.1,,,,,,5.0,CANCELED,,,-0.0049,0.1584,,,
+~/gz_runs/rs1211_view/cartq_new_1/launch.log,pode3,cleaner,120.6,0.88,0.41,rebuild,57.3,0.278,0.261,yes,1.1,leg_start,0.1,,,,,,3.9,CANCELED,,,-0.0049,0.1584,,,
+~/gz_runs/rs1211_view2/cartq_new_1/launch.log,pode3,cleaner,126.2,0.89,0.39,rebuild,60.9,0.274,0.265,yes,0.0,leg_start,0.1,,,,,,5.2,CANCELED,,,-0.002,0.1566,,,
+~/gz_runs/rs1211_view2/cartq_new_1/launch.log,pode3,cleaner,127.3,0.89,0.39,rebuild,62.0,0.274,0.265,yes,1.1,leg_start,0.1,,,,,,4.1,CANCELED,,,-0.002,0.1566,,,
+~/gz_runs/rs1211_view2/cartq_new_1/launch.log,pode3,cleaner,128.4,0.95,0.39,rebuild,63.0,0.202,0.184,yes,2.2,leg_start,0.1,,,,,,3.0,CANCELED,,,-0.002,0.2288,,,
+~/gz_runs/rs1211_view3/cartq_new_1.fail_1/launch.log,pode3,cleaner,116.4,0.88,0.39,rebuild,54.3,0.273,0.268,yes,0.0,leg_start,0.0,,,,,,5.2,CANCELED,,,-0.002,0.1564,,,
+~/gz_runs/rs1211_view3/cartq_new_1.fail_1/launch.log,pode3,cleaner,117.5,0.88,0.39,rebuild,55.4,0.283,0.268,yes,1.1,leg_start,0.0,,,,,,4.1,CANCELED,,,-0.002,0.1564,,,
+~/gz_runs/rs1211_view3/cartq_new_1/launch.log,pode3,cleaner,114.9,0.88,0.38,rebuild,53.7,0.282,0.267,yes,0.0,leg_start,0.0,,,,,,5.2,CANCELED,,,-0.0035,0.1575,,,
+~/gz_runs/rs1211_view3/cartq_new_1/launch.log,pode3,cleaner,116.0,0.88,0.38,rebuild,54.8,0.27,0.267,yes,1.1,leg_start,0.0,,,,,,4.1,CANCELED,,,-0.0035,0.1575,,,
+~/gz_runs/smac2d_2026-12-11/gz/e3q2_cart_aisle__navfn/e3q2_cart_aisle/launch_1.out,pode1,carrier,375.8,1.46,0.27,log,,,,,0.0,mid_leg,,,,,,304.7,30.0,open,,,,,,,
+~/gz_runs/smac2d_2026-12-11/gz/e3q2_cart_aisle__navfn/e3q2_cart_aisle/launch_1.out,pode1,carrier,380.3,1.48,0.25,log,,,,,0.0,mid_leg,,,,,,3.4,30.0,open,,,,,,,
+~/gz_runs/smac2d_2026-12-11/gz/e3q2_cart_aisle__navfn/e3q2_cart_aisle/launch_1.out,pode1,carrier,392.1,1.47,0.25,log,,,,,0.0,mid_leg,,,,,,7.5,30.0,open,,,,,,,
+~/gz_runs/smac2d_2026-12-11/gz/e3q2_cart_aisle__navfn/e3q2_cart_aisle/launch_1.out,pode1,carrier,394.3,1.47,0.27,log,,,,,0.0,mid_leg,,,,,,9.7,30.0,open,,,,,,,
+~/gz_runs/tuck1212/tuck/3_tuck/launch.log,pode2,carrier,230.7,1.8,1.26,exact,1.3,0.005,0.038,yes,0.0,mid_leg,2.2,63.1,yes,11.0,,77.4,7.4,SUPERSEDED,pode2-90 seq 2 (nav_goal) to Q2,,0.0975,0.1187,,,
