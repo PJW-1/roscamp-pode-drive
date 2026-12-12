@@ -1,0 +1,6 @@
+2026-12-12 22:37:46 tree c30ae00945cc6622d7dde58cfe995323c65ecd80
+2026-12-12 22:41:04 build rc=0 Summary: 24 packages finished [3min 17s]
+2026-12-12 23:09:15 sim/fake_robots: 1352 passed, 1 skipped, 30 xfailed in 1688.97s (0:28:08)
+2026-12-12 23:13:42 pode/pode_fsm: 748 passed, 6 skipped in 265.90s (0:04:25)
+2026-12-12 23:15:33 sim/fleet_gz_sim: 699 passed in 108.95s (0:01:48)
+2026-12-12 23:15:33 done
