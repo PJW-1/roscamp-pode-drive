@@ -146,6 +146,28 @@ def move_plan(msg) -> tuple[str, int, list[tuple[float, float]]]:
     return msg.order_id, int(msg.seq_id), [(float(p.x), float(p.y)) for p in msg.points]
 
 
+def costmap_runs(msg, lethal: int = 100) -> tuple:
+    """OccupancyGrid -> (해상도, 원점 x, 원점 y, 폭, 높이, 치명 칸 [(첫 칸, 칸 수), ...]).
+    원점 회전은 다루지 않는다(전역 비용 지도는 map 틀에 회전 없이 쓴다). 회전이 있으면 ValueError."""
+    info = msg.info
+    q = info.origin.orientation
+    if abs(q.z) > 1e-6 or abs(q.x) > 1e-6 or abs(q.y) > 1e-6:
+        raise ValueError("a rotated costmap origin is not supported")
+    runs, start, count = [], -1, 0
+    for index, cost in enumerate(msg.data):
+        if cost >= lethal:
+            if count and start + count == index:
+                count += 1
+            else:
+                if count:
+                    runs.append((start, count))
+                start, count = index, 1
+    if count:
+        runs.append((start, count))
+    return (float(info.resolution), float(info.origin.position.x), float(info.origin.position.y),
+            int(info.width), int(info.height), runs)
+
+
 def robot_report_id(msg) -> str:
     return msg.robot_id
 

@@ -555,3 +555,18 @@ def test_move_feedback_values_are_the_order_fields_and_the_distance_left():
 ])
 def test_a_trip_report_spells_cancelled_with_two_l_outside(status, hold, end, out):
     assert adapters.trip_status(status, hold, end) == out
+
+
+def test_costmap_runs_packs_lethal_cells_row_by_row():
+    from nav_msgs.msg import OccupancyGrid
+
+    msg = OccupancyGrid()
+    msg.info.resolution = 0.01
+    msg.info.width, msg.info.height = 4, 2
+    msg.info.origin.position.x, msg.info.origin.position.y = -0.15, -0.2
+    msg.info.origin.orientation.w = 1.0
+    msg.data = [100, 100, 0, -1, 99, 100, 100, 100]
+    assert adapters.costmap_runs(msg) == (0.01, -0.15, -0.2, 4, 2, [(0, 2), (5, 3)])
+    msg.info.origin.orientation.z = 0.7
+    with pytest.raises(ValueError):
+        adapters.costmap_runs(msg)

@@ -18,7 +18,9 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
-                       "clean_edge_corner_radius_m"})
+                       "clean_edge_corner_radius_m", "clean_avoid", "clean_avoid_look_m",
+                       "clean_avoid_margin_m", "clean_avoid_map_age_s",
+                       "clean_avoid_costmap_topic", "clean_stuck_on_refusal"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -179,6 +181,16 @@ class FleetParams:
     queue_spot_wait_max_s: float = 20.0  # 이만큼 기다려도 안 비면 지금 규칙(다른 자리, 주차)으로
     # 팔 서버 이름(arm_ship) -> swap 제한 시간(s). 없는 팔은 swap_timeout_s. 기본은 비어 있다
     swap_timeout_by_arm: dict = field(default_factory=dict)
+    # 켜면 청소 줄 위 장애물을 청소 로봇 Nav2 전역 비용 지도의 치명 칸으로 보고 닿기 전에 멈춘 뒤,
+    # 같은 줄에서 장애물 너머 첫 빈자리로 Nav2 다리를 보내 줄을 잇는다(clean_avoid.py). 기본 끔
+    clean_avoid: bool = False
+    clean_avoid_look_m: float = 0.20  # 로봇 중심에서 다리를 따라 이만큼 앞까지 몸 자리(footprint_radius_m)를 본다
+    clean_avoid_margin_m: float = 0.03  # 너머 빈자리: 몸 반지름 + 이만큼 안에 치명 칸이 없어야 한다
+    clean_avoid_map_age_s: float = 3.0  # 비용 지도가 이보다 오래되면 피하기를 하지 않는다(지금 흐름)
+    clean_avoid_costmap_topic: str = "/{robot}/global_costmap/costmap"  # 관제 노드가 구독할 이름
+    # 켜면 바퀴 끝 집 다리(BACK · BAY_IN)가 쥐기 규칙으로 거절될 때도 clean_stuck_s 뒤 CLEAN_STUCK을 낸다.
+    # 거절 사유 사건(CLEAN_LEG_REFUSED)은 스위치와 관계없이 늘 남긴다. 기본 끔
+    clean_stuck_on_refusal: bool = False
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
