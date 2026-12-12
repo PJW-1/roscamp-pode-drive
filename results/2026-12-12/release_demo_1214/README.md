@@ -197,6 +197,16 @@
 - **무엇:** 회귀 R5 ~ R7이 끝난 뒤(15:00 잠금 순서 4번 "그 밖", 칸 1) release 빌드 그대로 H4 1판. 실행기는 release 트리 `823741704`의 `run_h4.sh` 사본(`extra_pk0/ngc/`)에서 launch에 `cleaner_plan_keep:=false` 하나만 더한 것이다. 도메인 87, 결과 `~/gz_runs/r1214/b1_pk0`, 띄우기 `extra_pk0/run_pk0.sh`.
 - **기록만 한다:** `h4_judge.py` 항목(출고 8/8, `CLEAN_STUCK` 0, 벽 · 진열대 최소 틈 > 0, 판 전체 발자국 접촉 0, 만남 항목, 모든 로봇 IDLE, pode_fsm 죽음 0)과 도크 D1 ~ D3, 청소 로봇 O_IN 앞 초, 그리고 청소 로봇이 실제로 길 유지 없이 떴는지(launch.log). 1판이라 회귀 판정 · 종합(0.4)에 넣지 않는다. 결과는 10절에 그대로 적는다(나쁘게 나와도 다시 돌지 않는다, 무효 판은 실행기 규칙대로 다시 잰다).
 
+### 0.11 959a88d48을 release 끝에 넣는 확인 (12-12 20:0x, 판 전)
+
+- **왜:** 창 1이 `231a7d61a`(1214b에 들어감) 안의 `79b1141d1`에서 결함을 찾았다. `tools/real_pode/real_pode.launch.py` `_fsm()`이 `plan_keep`을 `LaunchConfiguration(...).perform`으로 읽어, `plan_keep`을 선언하지 않고 `_fsm`만 부르는 launch(`tools/test/test_real_pode.py`의 `PROBE_LAUNCH`)에서 pode_fsm이 뜨지 못한다. 그래서 `7a7a03f93`의 R2에서 `test_launch_dock_aside_moves_real_fsm_server` 2건이 떨어질 것으로 본다. 로봇은 `start.sh` → `real_pode.launch.py`가 늘 `plan_keep`을 선언하므로 동작이 같다. 고침은 `fix/clean-tuck-clear-1212` `959a88d48`(선언이 없으면 기본 켬, 시험 하나 더함).
+- **회귀는 그대로:** R0 ~ R7은 0.9대로 `7a7a03f93`에서 끝까지 돌고, R2를 포함해 판정을 그대로 적는다. Gazebo R5 ~ R7은 시뮬 launch(`gz.launch.py`)라 `real_pode.launch.py`를 쓰지 않으므로 `7a7a03f93` 빌드로 돈다.
+- **헤드리스가 끝난 뒤:** `release/demo-1214b` 끝에 `959a88d48`을 합쳐 새 끝을 만든다. 새 끝에서 확인할 것(모두 기록, 하나라도 어긋나면 그대로 적고 새 끝을 후보로 올리지 않는다):
+  1. `git diff --stat 7a7a03f93 <새 끝>`이 `tools/real_pode/real_pode.launch.py` · `tools/test/test_real_pode.py`(그리고 README 설명)뿐이다.
+  2. 깨끗한 WSL 사본(`git clone --shared` + `checkout --detach <새 끝>`, 빌드는 R1 빌드 `~/gg_build/r1214/release/src/install` 환경)에서 `python3 -m pytest -q tools/test/test_real_pode.py` 실패 0(시험 도메인은 R2와 같은 잠금 `~/.s1211_pinned.lock` 안).
+  3. 같은 사본에서 `tools/real_pode/transport_cleaner/test_robots.sh`(BASE_REV=a3b81e005) 실패 0.
+- **README의 두 후보 표:** 1214b 회귀 결과는 `7a7a03f93`의 것이고, 새 끝은 위 셋으로만 더 확인했다고 함께 적는다.
+
 ## 1. 실행 명령
 
 헤드리스(잠금 없음. 12-11 합친 트리 기준 빌드 4분, 전체 시험 1시간 20분 남짓, G3 8분. Git Bash에서):
