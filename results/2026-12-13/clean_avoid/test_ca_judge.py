@@ -1,0 +1,399 @@
+"""ca_judge.py · ca_scenes.py 시험(ROS 없이, 만든 자료). python3 -m pytest -q test_ca_judge.py"""
+import json
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ca_judge as cj  # noqa: E402
+import ca_scenes as cs  # noqa: E402
+
+LINE0 = ((0.1375, 0.3125), (0.5875, 0.3125))
+LINE6 = ((1.1625, 0.6375), (1.6625, 0.6375))
+LINES = {0: LINE0, 6: LINE6}
+
+
+def lines():
+    out = [((0.0, 0.0), (0.1, 0.0))] * 14
+    for k, v in LINES.items():
+        out[k] = v
+    return out
+
+
+def path(points, v=0.1, hz=20.0, t0=0.0):
+    """[(x, y) 또는 (x, y, 머무는 초)] -> 참 자세 [(t, x, y, yaw)]. 곧게 v로, 머무는 동안은 그 자리."""
+    out, t = [], t0
+    prev = None
+    yaw = 0.0
+    for p in points:
+        x, y = p[0], p[1]
+        if prev is not None:
+            d = math.dist(prev, (x, y))
+            if d > 0:
+                yaw = math.atan2(y - prev[1], x - prev[0])
+                n = max(1, int(d / v * hz))
+                for i in range(1, n + 1):
+                    t += 1 / hz
+                    out.append((t, prev[0] + (x - prev[0]) * i / n, prev[1] + (y - prev[1]) * i / n, yaw))
+        else:
+            out.append((t, x, y, yaw))
+        for _ in range(int((p[2] if len(p) > 2 else 0) * hz)):
+            t += 1 / hz
+            out.append((t, x, y, yaw))
+        prev = (x, y)
+    return out
+
+
+def at_x(seq, x, after=0.0):
+    return next(t for t, px, _, _ in seq if t >= after and px >= x)
+
+
+def mover(obj, t=1.0, dx=0.0):
+    return [{"t": t, "ev": "place", "name": obj.name, "ok": True, "x": obj.xy[0], "y": obj.xy[1]},
+            {"t": t + 0.05, "ev": "model", "name": obj.name, "x": obj.xy[0] + dx, "y": obj.xy[1], "z": 0.0},
+            {"t": 1000.0, "ev": "end", "why": "laps_end"}]
+
+
+def pairs(seq):
+    return [(t, t) for t, *_ in seq]
+
+
+def s1_run(stop_x=0.20, contact=False, sent_again=True, done=True, beyond=True, stand_s=0.0, stuck=False):
+    """S1: 줄 0을 동쪽으로, 상자 앞에서 멈추고 위로 돌아 너머 (0.55, 0.3125)에서 줄을 잇는다."""
+    pts = [(0.1375, 0.3125, 1.5)]
+    if contact:
+        pts += [(0.36, 0.3125, 1.0)]  # 상자(x 0.38 ~)에 앞 0.04가 닿는다
+    else:
+        pts += [(stop_x, 0.3125, 1.0 + stand_s)]
+    if beyond:
+        pts += [(stop_x, 0.45), (0.55, 0.45), (0.55, 0.3125, 0.5), (0.5875, 0.3125, 0.5)]
+    else:
+        pts += [(stop_x, 0.45), (0.45, 0.45, 0.5)]
+    seq = path(pts)
+    t_stop = at_x(seq, stop_x if not contact else 0.36) + 0.2
+    t_end = seq[-1][0]
+    ev = [(0.0, "CLEAN_LAP_START", "pode3", "lap 1, 14 lines (0 gaps)"),
+          (0.5, "CLEAN_SENT", "pode3", "line 0 to clean_line_0, holds []"),
+          (t_stop, "CLEAN_AVOID_STOP", "pode3",
+           f"line 0: lethal ahead at (0.380, 0.312), stops at ({stop_x:.3f}, 0.312)"),
+          (t_stop + 0.5, "CLEAN_AVOID_AROUND", "pode3",
+           f"line 0: goes around to (0.550, 0.312), skips ({stop_x:.3f}, 0.312)-(0.550, 0.312)")]
+    t_back = next((t for t, x, y, _ in seq if t > t_stop and x >= 0.55 and y <= 0.3125), t_end - 1.0)
+    if sent_again:
+        ev.append((t_back, "CLEAN_SENT", "pode3", "line 0 to clean_line_0, holds []"))
+    if done:
+        ev.append((t_end - 0.1, "CLEAN_LINE_DONE", "pode3", "line 0 (1/14)"))
+    if stuck:
+        ev.append((t_end - 0.05, "CLEAN_STUCK", "pode3", "home leg not sent"))
+    ev += [(t_end, "CLEAN_LAP_DONE", "pode3", "lap 1"), (t_end, "CLEAN_LAPS_END", "pode3", "1 laps")]
+    return seq, sorted(ev, key=lambda e: e[0])
+
+
+def facts(scene, seq, ev, mov=None, **kw):
+    obj = cs.SCENES[scene].objects[0]
+    return cj.facts_of(scene, seq, ev, pairs(seq), mov or mover(obj), end_why="laps_end",
+                       lines=lines(), solid_gap=lambda x, y, yaw: 0.1, **kw)
+
+
+# ---- 문구 ----
+def test_parses_the_fixed_event_texts():
+    assert cj.ev_line("line 6: lethal ahead at (1.413, 0.640), stops at (1.180, 0.637)", cj.STOP_RE) == \
+        (6, [1.413, 0.640, 1.180, 0.637])
+    assert cj.ev_line("line 6: goes around to (1.560, 0.637), skips (1.180, 0.637)-(1.560, 0.637)",
+                      cj.AROUND_RE)[0] == 6
+    g = cj.span_key("line 6 (1.180, 0.637)-(1.860, 0.637), 0.68 m: no free spot beyond, retries at the end of the lap")
+    r = cj.span_key("line 6 (1.180, 0.637)-(1.860, 0.637): tries again at the end of the lap")
+    s = cj.span_key("line 6 (1.180, 0.637)-(1.860, 0.637): still blocked")
+    assert g == (6, 1.18, 0.637, 1.86, 0.637) and cj.same_span(g, r) and cj.same_span(g, s)
+    assert not cj.same_span(g, (6, 1.18, 0.637, 1.80, 0.637)) and not cj.same_span(g, (5, *g[1:]))
+
+
+# ---- S1 · S2 ----
+def test_s1_good_run_passes():
+    seq, ev = s1_run()
+    j = cj.judge(facts("s1", seq, ev))
+    assert j["verdict"] == "pass", j
+    assert j["items"]["d_retry_once_then_skipped"] == "n/a"
+    assert cj.exit_code(j["verdict"]) == 0
+
+
+def test_contact_with_the_box_fails_a_and_b():
+    seq, ev = s1_run(contact=True)
+    f = facts("s1", seq, ev)
+    j = cj.judge(f)
+    assert j["items"]["a_contact_0"] is False and j["items"]["b_stop_before"] is False
+    assert j["verdict"] == "fail" and cj.exit_code(j["verdict"]) == 4
+
+
+def test_wall_or_shelf_touch_fails_a():
+    seq, ev = s1_run()
+    f = cj.facts_of("s1", seq, ev, pairs(seq), mover(cs.SCENES["s1"].objects[0]), end_why="laps_end",
+                    lines=lines(), solid_gap=lambda x, y, yaw: 0.0 if x > 0.5 else 0.1)
+    assert cj.judge(f)["items"]["a_contact_0"] is False
+
+
+def test_missing_stop_fails_b():
+    seq, ev = s1_run()
+    ev = [e for e in ev if e[1] != "CLEAN_AVOID_STOP"]
+    assert cj.judge(facts("s1", seq, ev))["items"]["b_stop_before"] is False
+
+
+def test_stop_for_another_line_or_far_lethal_is_not_the_stop():
+    seq, ev = s1_run()
+    ev = [(t, c, s, d.replace("line 0:", "line 1:") if c == "CLEAN_AVOID_STOP" else d) for t, c, s, d in ev]
+    assert cj.judge(facts("s1", seq, ev))["items"]["b_stop_before"] is False
+    seq, ev = s1_run()
+    ev = [(t, c, s, d.replace("(0.380, 0.312)", "(0.150, 0.600)") if c == "CLEAN_AVOID_STOP" else d)
+          for t, c, s, d in ev]
+    assert cj.judge(facts("s1", seq, ev))["items"]["b_stop_before"] is False
+
+
+def test_line_not_sent_again_or_not_done_fails_c():
+    seq, ev = s1_run(sent_again=False)
+    assert cj.judge(facts("s1", seq, ev))["items"]["c_continue_line"] is False
+    seq, ev = s1_run(done=False)
+    assert cj.judge(facts("s1", seq, ev))["items"]["c_continue_line"] is False
+
+
+def test_not_passing_beyond_the_box_fails_c():
+    seq, ev = s1_run(beyond=False)
+    f = facts("s1", seq, ev)
+    assert f["objects"][0]["around"]["passed_beyond"] is False
+    assert cj.judge(f)["items"]["c_continue_line"] is False
+
+
+def test_s2_cart_in_the_aisle():
+    obj = cs.SCENES["s2"].objects[0]
+    y = 0.6375
+    seq = path([(1.1625, y, 1.0), (1.19, y, 1.0), (1.19, 0.48), (1.56, 0.48), (1.56, y, 0.5), (1.6625, y, 0.5)])
+    t_stop = at_x(seq, 1.19) + 0.2
+    t_back = next(t for t, x, py, _ in seq if x >= 1.56 and py >= y - 1e-9 and t > t_stop)
+    t_end = seq[-1][0]
+    ev = [(0.0, "CLEAN_LAP_START", "pode3", "lap 1"),
+          (t_stop, "CLEAN_AVOID_STOP", "pode3", "line 6: lethal ahead at (1.353, 0.640), stops at (1.190, 0.637)"),
+          (t_stop + 0.3, "CLEAN_AVOID_AROUND", "pode3",
+           "line 6: goes around to (1.560, 0.637), skips (1.190, 0.637)-(1.560, 0.637)"),
+          (t_back, "CLEAN_SENT", "pode3", "line 6 to clean_line_6, holds []"),
+          (t_end - 0.1, "CLEAN_LINE_DONE", "pode3", "line 6 (7/14)"),
+          (t_end, "CLEAN_LAPS_END", "pode3", "1 laps")]
+    j = cj.judge(facts("s2", seq, ev, mov=mover(obj)))
+    assert j["verdict"] == "pass", j
+
+
+# ---- S3 ----
+def s3_run(retries=1, skipped=True):
+    seq = path([(0.1375, 0.3125, 1.0), (0.25, 0.3125, 2.0), (0.25, 0.45, 2.0)])
+    t_stop = at_x(seq, 0.25) + 0.2
+    span = "line 0 (0.250, 0.312)-(0.588, 0.312)"
+    ev = [(0.0, "CLEAN_LAP_START", "pode3", "lap 1"),
+          (t_stop, "CLEAN_AVOID_STOP", "pode3", "line 0: lethal ahead at (0.430, 0.310), stops at (0.250, 0.312)"),
+          (t_stop + 0.2, "CLEAN_AVOID_GAP", "pode3", f"{span}, 0.34 m: no free spot beyond, retries at the end of the lap")]
+    t = seq[-1][0] - 1.0
+    for i in range(retries):
+        ev.append((t + 0.1 * i, "CLEAN_AVOID_RETRY", "pode3", f"{span}: tries again at the end of the lap"))
+    if skipped:
+        ev.append((t + 0.5, "CLEAN_SKIPPED", "pode3", f"{span}: still blocked"))
+    ev.append((seq[-1][0], "CLEAN_LAPS_END", "pode3", "1 laps"))
+    return seq, ev
+
+
+def test_s3_retry_once_then_skipped_passes():
+    seq, ev = s3_run()
+    j = cj.judge(facts("s3", seq, ev))
+    assert j["items"]["d_retry_once_then_skipped"] is True and j["items"]["c_continue_line"] == "n/a"
+    assert j["verdict"] == "pass", j
+
+
+@pytest.mark.parametrize("retries,skipped", [(0, True), (2, True), (1, False)])
+def test_s3_wrong_retry_count_or_no_skip_fails_d(retries, skipped):
+    seq, ev = s3_run(retries, skipped)
+    assert cj.judge(facts("s3", seq, ev))["items"]["d_retry_once_then_skipped"] is False
+
+
+def test_s3_needs_a_gap_on_the_object_line():
+    seq, ev = s3_run()
+    ev = [(t, c, s, d.replace("line 0 (", "line 1 (")) for t, c, s, d in ev]
+    assert cj.judge(facts("s3", seq, ev))["items"]["d_retry_once_then_skipped"] is False
+
+
+# ---- e · f · g ----
+def test_no_laps_end_fails_e_and_f_is_not_judged():
+    seq, ev = s1_run()
+    ev = [e for e in ev if e[1] != "CLEAN_LAPS_END"]
+    j = cj.judge(facts("s1", seq, ev))
+    assert j["items"]["e_laps_end"] is False and j["items"]["f_no_silent_stand_over_10s"] is None
+    assert j["verdict"] == "fail"
+
+
+def test_silent_stand_over_10_s_fails_f():
+    seq, ev = s1_run(stand_s=11.0)
+    f = facts("s1", seq, ev)
+    assert f["stands_over"] and cj.judge(f)["items"]["f_no_silent_stand_over_10s"] is False
+
+
+def test_an_event_inside_the_stand_splits_it():
+    seq, ev = s1_run(stand_s=11.0)
+    t_stop = next(e[0] for e in ev if e[1] == "CLEAN_AVOID_STOP")
+    ev = sorted([*ev, (t_stop + 6.0, "BLOCKED_WAIT", "pode3", "waits")], key=lambda e: e[0])
+    assert cj.judge(facts("s1", seq, ev))["items"]["f_no_silent_stand_over_10s"] is True
+
+
+def test_turning_in_place_is_not_standing():
+    seq = [(i * 0.05, 0.3, 0.3, 0.2 * i * 0.05) for i in range(400)]  # 0.2 rad/s 20 s
+    assert cj.stands(seq, 0.0, 20.0, []) == []
+    still = [(i * 0.05, 0.3, 0.3, 0.0) for i in range(400)]
+    got = cj.stands(still, 0.0, 20.0, [])
+    assert len(got) == 1 and got[0][2] == pytest.approx(19.95, abs=0.1)
+
+
+def test_clean_stuck_fails_g():
+    seq, ev = s1_run(stuck=True)
+    assert cj.judge(facts("s1", seq, ev))["items"]["g_clean_stuck_0"] is False
+
+
+# ---- h 유효 ----
+def test_slow_run_is_invalid_exit_5():
+    seq, ev = s1_run()
+    f = cj.facts_of("s1", seq, ev, [(t, 0.5 * t) for t, *_ in seq], mover(cs.SCENES["s1"].objects[0]),
+                    end_why="laps_end", lines=lines(), solid_gap=lambda *a: 0.1)
+    j = cj.judge(f)
+    assert j["verdict"] == "invalid" and "real-time factor" in j["why"][0] and cj.exit_code(j["verdict"]) == 5
+
+
+def test_box_off_its_spot_or_bad_end_or_memstop_is_invalid():
+    seq, ev = s1_run()
+    obj = cs.SCENES["s1"].objects[0]
+    assert cj.judge(facts("s1", seq, ev, mov=mover(obj, dx=0.02)))["verdict"] == "invalid"
+    f = cj.facts_of("s1", seq, ev, pairs(seq), mover(obj), end_why="interrupted", lines=lines(),
+                    solid_gap=lambda *a: 0.1)
+    assert cj.judge(f)["verdict"] == "invalid"
+    f = cj.facts_of("s1", seq, ev, pairs(seq), mover(obj), end_why="laps_end", memstop=True, lines=lines(),
+                    solid_gap=lambda *a: 0.1)
+    assert cj.judge(f)["why"] == ["MEMSTOP"]
+
+
+def test_truth_hole_makes_a_undetermined_exit_5():
+    seq, ev = s1_run()
+    seq = [s for s in seq if not 3.0 < s[0] < 4.0]
+    j = cj.judge(facts("s1", seq, ev))
+    assert j["items"]["a_contact_0"] is None and j["verdict"] == "undetermined"
+    assert cj.exit_code(j["verdict"]) == 5
+
+
+def test_old_unnamed_mover_records_count_for_a_single_object():
+    obj = cs.SCENES["s2"].objects[0]
+    old = [{"t": 1.0, "ev": "place", "name": "rs_cart", "ok": True, "x": 1.413, "y": 0.638},
+           {"t": 1.1, "ev": "model", "x": 1.413, "y": 0.638, "z": 0.0}]
+    placed, pose, err = cj.object_state(old, obj, single=True)
+    assert placed == 1.0 and pose == (1.413, 0.638) and err == 0.0
+
+
+# ---- 판 폴더 ----
+def test_main_reports_tool_error_without_crashing(tmp_path, capsys):
+    bad = tmp_path / "cartq_new_1"
+    bad.mkdir()
+    assert cj.main([str(bad)]) == 5
+    out = json.loads(capsys.readouterr().out)
+    assert out["verdict"] == "tool_error" and "scene" in out["why"][0]
+    run = tmp_path / "s1_1"
+    run.mkdir()
+    assert cj.main([str(run), "--json", str(tmp_path / "o.json")]) == 5
+    assert json.loads((tmp_path / "o.json").read_text())["verdict"] == "tool_error"
+
+
+# ---- 장면 자리(실제 v7 줄과 지점) ----
+@pytest.fixture(scope="module")
+def plan_lines():
+    from fleet_core import coverage
+    from fleet_core.fleet_map import load_fleet_map
+    return [(a, b) for a, b, *_ in coverage.make_plan(load_fleet_map("v7")).lines]
+
+
+def test_scene_lines_match_the_v7_plan(plan_lines):
+    for k, want in LINES.items():
+        assert [*plan_lines[k][0], *plan_lines[k][1]] == pytest.approx([*want[0], *want[1]])
+    for sc in cs.SCENES.values():
+        for o in sc.objects:
+            a, b = plan_lines[o.line]
+            x0, y0, x1, y1 = o.rect()
+            assert abs(a[1] - b[1]) < 1e-9 and y0 < a[1] + 0.056 and y1 > a[1] - 0.056  # 몸 띠 안
+            assert min(a[0], b[0]) < o.xy[0] < max(a[0], b[0])
+
+
+def test_s1_s3_objects_touch_only_their_own_line_band(plan_lines):
+    for name in ("s1", "s3"):
+        o = cs.SCENES[name].objects[0]
+        x0, y0, x1, y1 = o.rect()
+        hit = [k for k, (a, b) in enumerate(plan_lines) if abs(a[1] - b[1]) < 1e-9
+               and min(a[0], b[0]) - 0.08 <= x1 and x0 <= max(a[0], b[0]) + 0.08
+               and y0 < a[1] + 0.056 and y1 > a[1] - 0.056]
+        assert hit == [o.line], (name, hit)
+
+
+def test_free_spot_beyond_only_in_around_scenes(plan_lines):
+    from fleet_core.coverage import FOOTPRINT
+    rear = cj.rear_len(FOOTPRINT)
+    for sc in cs.SCENES.values():
+        o = sc.objects[0]
+        a, b = plan_lines[o.line]
+        far = o.rect()[2] if b[0] > a[0] else -o.rect()[0]
+        end = b[0] if b[0] > a[0] else -b[0]
+        assert (far + rear < end) == sc.around
+
+
+def test_objects_and_stop_spots_keep_off_non_shared_nodes(plan_lines):
+    for sc in cs.SCENES.values():
+        for o in sc.objects:
+            a, b = plan_lines[o.line]
+            x0, y0, x1, y1 = o.rect()
+            stop = (x0 - 0.25, a[1]) if b[0] > a[0] else (x1 + 0.25, a[1])  # 멈출 자리 쪽 끝(앞 0.25 m)
+            for n, p in cs.NON_SHARED.items():
+                assert cs.rect_point_gap(o.rect(), p) > cs.HOLD_CLEAR_M, (o.name, n)
+                assert math.dist(stop, p) > cs.HOLD_CLEAR_M, (o.name, n)
+
+
+# ---- H4(h4ca_judge.combine) ----
+H4_ITEMS = {"contact_0_in_meetings": True, "meeting_gap_over_0.034": True, "orders_8_of_8": True,
+            "clean_stuck_sum_0": True, "cleaner_o_in_sum_le_274.5": False, "wall_shelf_gap_over_0": True,
+            "whole_run_touch_0": True, "all_robots_idle": True, "pode_fsm_deaths_0": True}
+DOCK_ITEMS = {"D1 every WORK/OUTBOUND dock comes from its front spot": True, "D2 no dock failure": True,
+              "D3 DOCKED at WORK >= 8 and at OUTBOUND >= 8": True}
+CLEANER = {"solid_min_gap": 0.02, "truth_max_gap": 0.1, "laps_end": 500.0, "clean_stuck": 0}
+
+
+def test_h4_time_item_is_recorded_only_and_good_run_passes():
+    import h4ca_judge as hj
+    r = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 120.0}, DOCK_ITEMS, CLEANER)
+    assert r["verdict"] == "pass", r
+    assert "h4:cleaner_o_in_sum_le_274.5" not in r["items"] and r["record"]["h4:cleaner_o_in_sum_le_274.5"] is False
+    assert len([k for k in r["items"] if k.startswith("h4:")]) == 8
+    assert {"dock:D1", "dock:D2", "dock:D3"} <= set(r["items"])
+
+
+@pytest.mark.parametrize("change", [
+    ("row", {"cleaner_o_in_s": 191.7}), ("cleaner", {"solid_min_gap": 0.0}), ("cleaner", {"laps_end": None}),
+    ("cleaner", {"clean_stuck": 1}), ("h4", {"orders_8_of_8": False}),
+    ("dock", {"D2 no dock failure": False})])
+def test_h4_each_added_item_can_fail(change):
+    import h4ca_judge as hj
+    parts = {"h4": dict(H4_ITEMS), "row": {"cleaner_o_in_s": 100.0}, "dock": dict(DOCK_ITEMS), "cleaner": dict(CLEANER)}
+    parts[change[0]].update(change[1])
+    r = hj.combine({"items": parts["h4"]}, parts["row"], parts["dock"], parts["cleaner"])
+    assert r["verdict"] == "fail" and cj.exit_code(r["verdict"]) == 4
+
+
+def test_h4_missing_dock_or_o_in_value_is_undetermined():
+    import h4ca_judge as hj
+    r = hj.combine({"items": H4_ITEMS}, {}, None, CLEANER)
+    assert r["verdict"] == "undetermined" and cj.exit_code(r["verdict"]) == 5
+
+def test_objects_can_be_placed_before_the_cleaner_reaches_their_line(plan_lines):
+    # 바퀴 시작 자리 P-1, 나가는 길 E-1, 물체 줄의 시작점 모두에서 놓을 수 있어야 한다(놓기가 늦어도 줄 앞에서 놓임)
+    for sc in cs.SCENES.values():
+        for o in sc.objects:
+            for p in ((0.12, 0.103), (0.12, 0.24), plan_lines[o.line][0]):
+                assert math.dist(p, o.xy) > cs.SPAWN_CLEAR, (o.name, p)
+            x0, y0, x1, y1 = o.rect()
+            assert cs.SPAWN_CLEAR > 0.0844 + math.hypot(x1 - x0, y1 - y0) / 2
