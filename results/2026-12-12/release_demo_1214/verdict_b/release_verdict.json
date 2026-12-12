@@ -1,0 +1,418 @@
+{
+ "verdict": "FAIL",
+ "items": {
+  "R0": {
+   "item": "R0",
+   "verdict": "PASS",
+   "items": {
+    "test_robots": true,
+    "test_fleet": true,
+    "params": true
+   },
+   "lines": [
+    "BASE_REV=a3b81e005",
+    "test_robots PASS rc=0 last='실패 0' skipped=0",
+    "test_fleet PASS rc=0 last='실패 0' skipped=0",
+    "make_params rc=0 PARAM_KEYS=clean_max_laps=1 dock_front=false clean_edge_every=1 clean_edge_corner_radius_m=0.12",
+    "params_check rc=0 PASS {'dock_front': [True, False], 'clean_edge_every': [0, 1], 'clean_edge_corner_radius_m': [0, 0.12], 'clean_max_laps': [0, 1]}",
+    "R0 PASS"
+   ],
+   "params_diff": {
+    "dock_front": [
+     true,
+     false
+    ],
+    "clean_edge_every": [
+     0,
+     1
+    ],
+    "clean_edge_corner_radius_m": [
+     0,
+     0.12
+    ],
+    "clean_max_laps": [
+     0,
+     1
+    ]
+   }
+  },
+  "R1": {
+   "item": "R1",
+   "verdict": "PASS",
+   "line": "build rc=0 packages=25 failed_pkgs=0 Summary: 25 packages finished [5min 12s]"
+  },
+  "R2": {
+   "item": "R2",
+   "counts": {
+    "passed": 7067,
+    "skipped": 44,
+    "failed": 17
+   },
+   "known_failures": [
+    [
+     "design_db",
+     "<run>",
+     "exit code"
+    ],
+    [
+     "design_logdb",
+     "<run>",
+     "exit code"
+    ],
+    [
+     "log_ingest",
+     "<run>",
+     "exit code"
+    ],
+    [
+     "log_recorder",
+     "",
+     "test.test_node"
+    ],
+    [
+     "log_recorder",
+     "",
+     "test.test_writer"
+    ],
+    [
+     "log_recorder",
+     "",
+     "test.test_writer_db"
+    ],
+    [
+     "service_bridge",
+     "<run>",
+     "exit code"
+    ]
+   ],
+   "known_not_failing": [],
+   "env_failures": [],
+   "reruns": [
+    {
+     "test": [
+      "fake_robots",
+      "test.test_ros_central",
+      "test_orders_are_released_at_their_time_in_order"
+     ],
+     "target": "test/test_ros_central.py::test_orders_are_released_at_their_time_in_order",
+     "rerun": "passed",
+     "result": "간헐(다시 돌아 통과)"
+    },
+    {
+     "test": [
+      "fake_robots",
+      "test.test_world_cleaner",
+      "test_a_lap_ends_at_home"
+     ],
+     "target": "test/test_world_cleaner.py::test_a_lap_ends_at_home",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    },
+    {
+     "test": [
+      "fake_robots",
+      "test.test_world_cleaner",
+      "test_seeds_that_used_to_stick_finish_their_orders[2]"
+     ],
+     "target": "test/test_world_cleaner.py::test_seeds_that_used_to_stick_finish_their_orders[2]",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    },
+    {
+     "test": [
+      "fake_robots",
+      "test.test_world_cleaner",
+      "test_seeds_that_used_to_stick_finish_their_orders[5]"
+     ],
+     "target": "test/test_world_cleaner.py::test_seeds_that_used_to_stick_finish_their_orders[5]",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    },
+    {
+     "test": [
+      "fake_robots",
+      "test.test_world_cleaner",
+      "test_transport_orders_still_finish"
+     ],
+     "target": "test/test_world_cleaner.py::test_transport_orders_still_finish",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    },
+    {
+     "test": [
+      "fleet_core",
+      "test.test_coverage_edge",
+      "test_default_plan_is_the_plan_from_before_the_corner_arc[v7]"
+     ],
+     "target": "test/test_coverage_edge.py::test_default_plan_is_the_plan_from_before_the_corner_arc[v7]",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    },
+    {
+     "test": [
+      "fleet_manager",
+      "test.test_scenario_integration",
+      "test_scenario_finishes_and_matches_the_contract[order_burst]"
+     ],
+     "target": "test/test_scenario_integration.py::test_scenario_finishes_and_matches_the_contract[order_burst]",
+     "rerun": "passed",
+     "result": "간헐(다시 돌아 통과)"
+    },
+    {
+     "test": [
+      "pode_fsm",
+      "test.test_ros_no_motion",
+      "test_zone_goals_give_the_same_sequences_as_fake_pode"
+     ],
+     "target": "test/test_ros_no_motion.py::test_zone_goals_give_the_same_sequences_as_fake_pode",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    },
+    {
+     "test": [
+      "tools_test",
+      "test.test_real_pode",
+      "test_launch_dock_aside_moves_real_fsm_server[false-dock-dock_fsm]"
+     ],
+     "target": "test/test_real_pode.py::test_launch_dock_aside_moves_real_fsm_server[false-dock-dock_fsm]",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    },
+    {
+     "test": [
+      "tools_test",
+      "test.test_real_pode",
+      "test_launch_dock_aside_moves_real_fsm_server[true-dock_fsm-dock]"
+     ],
+     "target": "test/test_real_pode.py::test_launch_dock_aside_moves_real_fsm_server[true-dock_fsm-dock]",
+     "rerun": "failed",
+     "result": "불합격(두 번 실패)"
+    }
+   ],
+   "verdict": "FAIL",
+   "why": [],
+   "intermittent": [
+    [
+     "fake_robots",
+     "test.test_ros_central",
+     "test_orders_are_released_at_their_time_in_order"
+    ],
+    [
+     "fleet_manager",
+     "test.test_scenario_integration",
+     "test_scenario_finishes_and_matches_the_contract[order_burst]"
+    ]
+   ]
+  },
+  "R3": {
+   "item": "R3",
+   "verdict": "PASS",
+   "scenarios": 21,
+   "failed": [],
+   "lines": {
+    "arm_fault": "arm_fault: scenario PASS: shipped 1, partial 1, held 0 of 2 in 122 s, results in /home/pjw/gg_build/r1214/scen_release/runs/arm_fault/result",
+    "auto_isolation": "auto_isolation: scenario PASS: shipped 4, partial 0, held 0 of 4 in 254 s, results in /home/pjw/gg_build/r1214/scen_release/runs/auto_isolation/result",
+    "basic_orders": "basic_orders: scenario PASS: shipped 6, partial 0, held 0 of 6 in 231 s, results in /home/pjw/gg_build/r1214/scen_release/runs/basic_orders/result",
+    "blocked_lane": "blocked_lane: scenario PASS: shipped 6, partial 0, held 0 of 6 in 260 s, results in /home/pjw/gg_build/r1214/scen_release/runs/blocked_lane/result",
+    "dock_fail_isolation": "dock_fail_isolation: scenario PASS: shipped 3, partial 0, held 1 of 4 in 400 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_fail_isolation/result",
+    "dock_fail_retry": "dock_fail_retry: scenario PASS: shipped 4, partial 0, held 0 of 4 in 207 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_fail_retry/result",
+    "dock_front_fail_retry": "dock_front_fail_retry: scenario PASS: shipped 1, partial 0, held 0 of 1 in 82 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_front_fail_retry/result",
+    "dock_front_orders": "dock_front_orders: scenario PASS: shipped 4, partial 0, held 0 of 4 in 141 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_front_orders/result",
+    "force_arm_error": "force_arm_error: scenario PASS: shipped 1, partial 1, held 0 of 2 in 134 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_arm_error/result",
+    "force_nav_fail_2": "force_nav_fail_2: scenario PASS: shipped 3, partial 0, held 0 of 3 in 141 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_nav_fail_2/result",
+    "force_nav_fail_3": "force_nav_fail_3: scenario PASS: shipped 3, partial 0, held 0 of 3 in 149 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_nav_fail_3/result",
+    "force_pode_error": "force_pode_error: scenario PASS: shipped 1, partial 0, held 0 of 3 in 600 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_pode_error/result",
+    "force_swap_fail": "force_swap_fail: scenario PASS: shipped 1, partial 0, held 0 of 1 in 600 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_swap_fail/result",
+    "force_unknown_key": "force_unknown_key: scenario PASS: shipped 2, partial 0, held 0 of 2 in 117 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_unknown_key/result",
+    "operator_abort": "operator_abort: scenario PASS: shipped 1, partial 2, held 0 of 4 in 131 s, results in /home/pjw/gg_build/r1214/scen_release/runs/operator_abort/result",
+    "operator_recovery": "operator_recovery: scenario PASS: shipped 4, partial 0, held 0 of 4 in 325 s, results in /home/pjw/gg_build/r1214/scen_release/runs/operator_recovery/result",
+    "order_burst": "order_burst: scenario PASS: shipped 10, partial 0, held 0 of 10 in 366 s, results in /home/pjw/gg_build/r1214/scen_release/runs/order_burst/result",
+    "reinstate": "reinstate: scenario PASS: shipped 7, partial 0, held 0 of 7 in 359 s, results in /home/pjw/gg_build/r1214/scen_release/runs/reinstate/result",
+    "shared_lane_failure": "shared_lane_failure: scenario PASS: shipped 6, partial 0, held 0 of 6 in 248 s, results in /home/pjw/gg_build/r1214/scen_release/runs/shared_lane_failure/result",
+    "stock_shortage": "stock_shortage: scenario PASS: shipped 2, partial 2, held 0 of 7 in 185 s, results in /home/pjw/gg_build/r1214/scen_release/runs/stock_shortage/result",
+    "stuck_robot": "stuck_robot: scenario PASS: shipped 2, partial 0, held 0 of 6 in 400 s, results in /home/pjw/gg_build/r1214/scen_release/runs/stuck_robot/result"
+   }
+  },
+  "R4": {
+   "item": "R4",
+   "verdict": "PASS",
+   "cases": {
+    "take_full": {
+     "pass": true,
+     "failed_checks": []
+    },
+    "lock": {
+     "pass": true,
+     "failed_checks": []
+    },
+    "put_empty": {
+     "pass": true,
+     "failed_checks": []
+    }
+   }
+  },
+  "R5": {
+   "scene": "r5",
+   "runs": 1,
+   "decision": "UNDETERMINED",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [
+      "g4:4",
+      "g4:5",
+      "g4:6"
+     ],
+     "undetermined": "dock.json missing or not PASS/FAIL",
+     "record": {
+      "duration_s": null,
+      "rtf": 0.992,
+      "safety": {
+       "early": null,
+       "near": null,
+       "min_gap_m": null,
+       "min_release_m": null
+      }
+     }
+    }
+   ],
+   "verdict": "UNDETERMINED"
+  },
+  "R6": {
+   "scene": "r6",
+   "runs": 2,
+   "decision": "INTERMITTENT",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [
+      "h4:clean_stuck_sum_0"
+     ],
+     "undetermined": null,
+     "record": {
+      "cleaner_o_in_s": 52.9,
+      "o_in_sum_item": true,
+      "orders_shipped": 8,
+      "rtf": 0.996,
+      "wall_shelf_gap_m": 0.0236,
+      "met": false,
+      "q2_gap_m": 0.2777,
+      "whole_run_min_gap_m": 0.063,
+      "dock": {
+       "docked": {
+        "WORK": 8,
+        "OUTBOUND": 8,
+        "P-2": 3,
+        "P-3": 1
+       },
+       "dock_front": {
+        "W_F": 8,
+        "O_F": 8,
+        "E-2": 3,
+        "E-3": 1
+       },
+       "dock_failed": 0,
+       "robot_isolated": 0,
+       "goal_retry_dock": 0,
+       "goal_retry_other": 0,
+       "dock_reapproach": 0,
+       "no_source": 0,
+       "x_cm_max": 8.8,
+       "d1_bad": []
+      }
+     }
+    },
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "cleaner_o_in_s": 81.2,
+      "o_in_sum_item": true,
+      "orders_shipped": 8,
+      "rtf": 0.998,
+      "wall_shelf_gap_m": 0.0186,
+      "met": false,
+      "q2_gap_m": 0.1974,
+      "whole_run_min_gap_m": 0.068,
+      "dock": {
+       "docked": {
+        "WORK": 8,
+        "OUTBOUND": 8,
+        "P-2": 1,
+        "P-3": 1
+       },
+       "dock_front": {
+        "W_F": 8,
+        "O_F": 8,
+        "E-2": 1,
+        "E-3": 1
+       },
+       "dock_failed": 0,
+       "robot_isolated": 0,
+       "goal_retry_dock": 0,
+       "goal_retry_other": 0,
+       "dock_reapproach": 0,
+       "no_source": 0,
+       "x_cm_max": 7.7,
+       "d1_bad": []
+      }
+     }
+    }
+   ],
+   "verdict": "INTERMITTENT"
+  },
+  "R7": {
+   "scene": "r7",
+   "runs": 2,
+   "decision": "PASS",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "min_gap_outer_wall_m": 0.012312698263488686,
+      "min_gap_shelf_m": 0.032860585232306186,
+      "laps_end_after_s": 167.3,
+      "wall_s": 268,
+      "rtf": 1.0012143547156402,
+      "clean_edge_done": [
+       "lap 1: 4/4 edge legs, skipped []"
+      ],
+      "clean_laps_end": [
+       "1 laps done, stays at P-1"
+      ],
+      "clean_stuck": 0
+     }
+    },
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "min_gap_outer_wall_m": 0.013395564881394817,
+      "min_gap_shelf_m": 0.035861749991874456,
+      "laps_end_after_s": 166.4,
+      "wall_s": 269,
+      "rtf": 0.9977930780641371,
+      "clean_edge_done": [
+       "lap 1: 4/4 edge legs, skipped []"
+      ],
+      "clean_laps_end": [
+       "1 laps done, stays at P-1"
+      ],
+      "clean_stuck": 0
+     }
+    }
+   ],
+   "verdict": "PASS"
+  }
+ },
+ "commit": {
+  "headless": "7a7a03f93990fb518eaae98c53532cda497c7698",
+  "gazebo": "7a7a03f93990fb518eaae98c53532cda497c7698",
+  "same": true
+ }
+}

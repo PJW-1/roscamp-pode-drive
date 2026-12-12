@@ -1,0 +1,9 @@
+[INFO] [1797072956.369484942] [board_trips_stub]: 브리지 대역(DB 없음): list_board_trips 0건 · list_open_trips 0건 · hello · report_trip · report_command 서버 열림, mode TEST 발행. 진짜 브리지와 같은 도메인 금지
+[INFO] [1797072963.910030443] [board_trips_stub]: hello fleet boot_id=9e6b5ef4-a41f-4d96-87cf-3cefd6c36157 epoch=1
+[INFO] [1797072968.597234945] [board_trips_stub]: report_trip O-001 FILLING '' placed={} missing={}
+[INFO] [1797072968.744794443] [board_trips_stub]: report_command e71cdbd7-74c8-4d93-a67e-7864ff0cdc58 set_lock arm_ship ACCEPTED
+[INFO] [1797072969.306907436] [board_trips_stub]: report_trip O-001 FILLING '' placed={'C': 1} missing={}
+[INFO] [1797072969.545242934] [board_trips_stub]: report_trip O-001 FILLING '' placed={'A': 1, 'C': 1} missing={}
+[INFO] [1797072969.746178831] [board_trips_stub]: report_trip O-001 TRANSPORTING '' placed={'A': 1, 'C': 1} missing={}
+[INFO] [1797072974.183627078] [board_trips_stub]: report_trip O-001 SHIPPED '' placed={'A': 1, 'C': 1} missing={}
+[INFO] [1797072974.187305878] [board_trips_stub]: report_command 753a68a8-2f6c-4556-a2ee-a869a7d4a552 manual_ship pode3 ACCEPTED

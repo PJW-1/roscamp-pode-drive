@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="7.420" timestamp="2026-12-12T21:01:50.047156" hostname="DESKTOP-6OULORO"><testcase classname="test.test_world_cleaner" name="test_a_lap_ends_at_home" time="7.283"><failure message="assert False&#10; +  where False = &lt;built-in method startswith of str object at 0x7f2794043690&gt;('bay_in to P-1')&#10; +    where &lt;built-in method startswith of str object at 0x7f2794043690&gt; = &quot;line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']&quot;.startswith&#10; +      where &quot;line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']&quot; = EventOut(level='INFO', code='CLEAN_SENT', detail=&quot;line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']&quot;, robot='pode3').detail">fleet = (&lt;fake_robots.world.world.ZoneWorld object at 0x7f2796b0eab0&gt;, {'HALL'})
+
+    def test_a_lap_ends_at_home(fleet):
+        w, _ = fleet
+        done = [e for _, e in w.events if e.code == "CLEAN_LAP_DONE" and e.robot == CLEANER]
+        assert done and "lap 1" in done[0].detail
+        sent = [e for _, e in w.events if e.code == "CLEAN_SENT" and e.robot == CLEANER]
+        lines = [e for e in sent if e.detail.startswith("line ")]
+        assert lines and sent[0].detail.startswith("out ")
+        finished = [e for _, e in w.events if e.code == "CLEAN_LINE_DONE" and e.robot == CLEANER]
+        assert finished
+        # 바퀴 끝 직전 다리는 P-1로 들어가는 후진이다
+        end = next(i for i, (_, e) in enumerate(w.events) if e.code == "CLEAN_LAP_DONE")
+        last = [e for _, e in w.events[:end] if e.code == "CLEAN_SENT" and e.robot == CLEANER]
+&gt;       assert last[-1].detail.startswith("bay_in to P-1")
+E       assert False
+E        +  where False = &lt;built-in method startswith of str object at 0x7f2794043690&gt;('bay_in to P-1')
+E        +    where &lt;built-in method startswith of str object at 0x7f2794043690&gt; = "line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']".startswith
+E        +      where "line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']" = EventOut(level='INFO', code='CLEAN_SENT', detail="line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']", robot='pode3').detail
+
+test/test_world_cleaner.py:64: AssertionError</failure></testcase></testsuite></testsuites>

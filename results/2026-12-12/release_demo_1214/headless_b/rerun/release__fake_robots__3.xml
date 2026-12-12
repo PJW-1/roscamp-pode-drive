@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="5.085" timestamp="2026-12-12T21:01:59.030575" hostname="DESKTOP-6OULORO"><testcase classname="test.test_world_cleaner" name="test_seeds_that_used_to_stick_finish_their_orders[2]" time="4.972"><failure message="assert False&#10; +  where False = &lt;bound method ZoneWorld.orders_done of &lt;fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0&gt;&gt;()&#10; +    where &lt;bound method ZoneWorld.orders_done of &lt;fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0&gt;&gt; = &lt;fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0&gt;.orders_done">seed = 2
+
+    @pytest.mark.parametrize("seed", [2, 5])
+    def test_seeds_that_used_to_stick_finish_their_orders(seed):
+        w = ZoneWorld(layout="v7", seed=seed, robots=dict(STARTS), cleaners=(CLEANER,))
+        w.run_until(w.orders_done, 600)
+&gt;       assert w.orders_done()
+E       assert False
+E        +  where False = &lt;bound method ZoneWorld.orders_done of &lt;fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0&gt;&gt;()
+E        +    where &lt;bound method ZoneWorld.orders_done of &lt;fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0&gt;&gt; = &lt;fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0&gt;.orders_done
+
+test/test_world_cleaner.py:139: AssertionError</failure></testcase></testsuite></testsuites>

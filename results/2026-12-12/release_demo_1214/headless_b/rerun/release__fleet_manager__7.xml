@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="78.875" timestamp="2026-12-12T21:02:22.741008" hostname="DESKTOP-6OULORO"><testcase classname="test.test_scenario_integration" name="test_scenario_finishes_and_matches_the_contract[order_burst]" time="78.811" /></testsuite></testsuites>

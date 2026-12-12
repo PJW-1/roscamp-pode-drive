@@ -1,0 +1,160 @@
+{
+ "items": {
+  "r5": {
+   "scene": "r5",
+   "runs": 1,
+   "decision": "UNDETERMINED",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [
+      "g4:4",
+      "g4:5",
+      "g4:6"
+     ],
+     "undetermined": "dock.json missing or not PASS/FAIL",
+     "record": {
+      "duration_s": null,
+      "rtf": 0.992,
+      "safety": {
+       "early": null,
+       "near": null,
+       "min_gap_m": null,
+       "min_release_m": null
+      }
+     }
+    }
+   ]
+  },
+  "r6": {
+   "scene": "r6",
+   "runs": 2,
+   "decision": "INTERMITTENT",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [
+      "h4:clean_stuck_sum_0"
+     ],
+     "undetermined": null,
+     "record": {
+      "cleaner_o_in_s": 52.9,
+      "o_in_sum_item": true,
+      "orders_shipped": 8,
+      "rtf": 0.996,
+      "wall_shelf_gap_m": 0.0236,
+      "met": false,
+      "q2_gap_m": 0.2777,
+      "whole_run_min_gap_m": 0.063,
+      "dock": {
+       "docked": {
+        "WORK": 8,
+        "OUTBOUND": 8,
+        "P-2": 3,
+        "P-3": 1
+       },
+       "dock_front": {
+        "W_F": 8,
+        "O_F": 8,
+        "E-2": 3,
+        "E-3": 1
+       },
+       "dock_failed": 0,
+       "robot_isolated": 0,
+       "goal_retry_dock": 0,
+       "goal_retry_other": 0,
+       "dock_reapproach": 0,
+       "no_source": 0,
+       "x_cm_max": 8.8,
+       "d1_bad": []
+      }
+     }
+    },
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "cleaner_o_in_s": 81.2,
+      "o_in_sum_item": true,
+      "orders_shipped": 8,
+      "rtf": 0.998,
+      "wall_shelf_gap_m": 0.0186,
+      "met": false,
+      "q2_gap_m": 0.1974,
+      "whole_run_min_gap_m": 0.068,
+      "dock": {
+       "docked": {
+        "WORK": 8,
+        "OUTBOUND": 8,
+        "P-2": 1,
+        "P-3": 1
+       },
+       "dock_front": {
+        "W_F": 8,
+        "O_F": 8,
+        "E-2": 1,
+        "E-3": 1
+       },
+       "dock_failed": 0,
+       "robot_isolated": 0,
+       "goal_retry_dock": 0,
+       "goal_retry_other": 0,
+       "dock_reapproach": 0,
+       "no_source": 0,
+       "x_cm_max": 7.7,
+       "d1_bad": []
+      }
+     }
+    }
+   ]
+  },
+  "r7": {
+   "scene": "r7",
+   "runs": 2,
+   "decision": "PASS",
+   "same_twice": [],
+   "note": "",
+   "run_results": [
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "min_gap_outer_wall_m": 0.012312698263488686,
+      "min_gap_shelf_m": 0.032860585232306186,
+      "laps_end_after_s": 167.3,
+      "wall_s": 268,
+      "rtf": 1.0012143547156402,
+      "clean_edge_done": [
+       "lap 1: 4/4 edge legs, skipped []"
+      ],
+      "clean_laps_end": [
+       "1 laps done, stays at P-1"
+      ],
+      "clean_stuck": 0
+     }
+    },
+    {
+     "reasons": [],
+     "undetermined": null,
+     "record": {
+      "min_gap_outer_wall_m": 0.013395564881394817,
+      "min_gap_shelf_m": 0.035861749991874456,
+      "laps_end_after_s": 166.4,
+      "wall_s": 269,
+      "rtf": 0.9977930780641371,
+      "clean_edge_done": [
+       "lap 1: 4/4 edge legs, skipped []"
+      ],
+      "clean_laps_end": [
+       "1 laps done, stays at P-1"
+      ],
+      "clean_stuck": 0
+     }
+    }
+   ]
+  }
+ },
+ "verdict": "UNDETERMINED"
+}

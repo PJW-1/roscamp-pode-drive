@@ -1,0 +1,146 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-12-19-55-56-103187-DESKTOP-6OULORO-166161
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [fleet_manager_node-1]: process started with pid [166301]
+[INFO] [sim_clock_node-2]: process started with pid [166303]
+[INFO] [fake_pode_node-3]: process started with pid [166305]
+[INFO] [fake_pode_node-4]: process started with pid [166308]
+[INFO] [fake_pode_node-5]: process started with pid [166309]
+[INFO] [fake_workcell_node-6]: process started with pid [166311]
+[INFO] [fake_arm_node-7]: process started with pid [166313]
+[INFO] [fake_central_node-8]: process started with pid [166324]
+[INFO] [fake_bridge_node-9]: process started with pid [166325]
+[INFO] [scenario_monitor_node-10]: process started with pid [166326]
+[fake_pode_node-5] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_pode_node-5] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_pode_node-5] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_pode_node-5] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_arm_node-7] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_arm_node-7] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_arm_node-7] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_arm_node-7] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_central_node-8] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_central_node-8] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_central_node-8] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_central_node-8] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_workcell_node-6] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_workcell_node-6] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_workcell_node-6] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_workcell_node-6] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_pode_node-3] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_pode_node-3] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_pode_node-3] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_pode_node-3] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[scenario_monitor_node-10] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[scenario_monitor_node-10] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[scenario_monitor_node-10] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[scenario_monitor_node-10] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_pode_node-4] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_pode_node-4] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_pode_node-4] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_pode_node-4] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] [INFO] [1797072963.969501243] [fleet_manager]: system mode TEST, telling the robots; dispatch waits until every Pode reports it or 2 s
+[fleet_manager_node-1] [WARN] [1797072963.972136343] [fleet_manager]: ARM_STATE_LOST arm_left state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [WARN] [1797072963.974315743] [fleet_manager]: ARM_STATE_LOST arm_right state unknown: no state within the comm timeout, dispatch blocked
+[fleet_manager_node-1] [WARN] [1797072963.985383243] [fleet_manager]: tick took 104.2 ms, over the 100 ms period (3 events waited, inbox peak 16)
+[fleet_manager_node-1] [INFO] [1797072964.005900444] [fleet_manager]: ARM_STATE_BACK arm_left state back: IDLE
+[fleet_manager_node-1] [INFO] [1797072964.006560144] [fleet_manager]: ARM_STATE_BACK arm_right state back: IDLE
+[fleet_manager_node-1] [INFO] [1797072964.013559444] [fleet_manager]: bridge epoch 1 (boot_id 456f5a10-cd28-4044-b23a-21ba507e6666)
+[fleet_manager_node-1] [INFO] [1797072964.063661444] [fleet_manager]: system mode TEST came, dispatch opens (every Pode reports it)
+[fleet_manager_node-1] [INFO] [1797072964.121994345] [fleet_manager]: command force_input d70f8e5a-7a46-41e2-b462-441568d25091 on arm_ship: ACCEPTED
+[fleet_manager_node-1] [INFO] [1797072964.848958252] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1797072964.852236452] [fleet_manager]: ORDER_SENT pode3-1: base to Q2, horizon to W_F
+[fleet_manager_node-1] [INFO] [1797072965.114303355] [fleet_manager]: SEGMENT_DONE pode3-1 seq 1 (follow_path) to E-3
+[fleet_manager_node-1] [INFO] [1797072965.854157462] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at P-2
+[fleet_manager_node-1] [INFO] [1797072966.242238766] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1797072966.243335466] [fleet_manager]: ORDER_UPDATED pode3-1 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1797072966.658717768] [fleet_manager]: SEGMENT_DONE pode3-1 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1797072966.666913368] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1797072966.668560268] [fleet_manager]: ORDER_UPDATED pode3-1 update 2: base to W_F
+[fleet_manager_node-1] [INFO] [1797072967.257781561] [fleet_manager]: SEGMENT_DONE pode3-1 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1797072967.261197661] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1797072967.264657661] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-1] [INFO] [1797072967.269130361] [fleet_manager]: ORDER_SENT pode2-4: base to Q2, horizon to W_F
+[fleet_manager_node-1] [INFO] [1797072967.547248057] [fleet_manager]: SEGMENT_DONE pode2-4 seq 1 (follow_path) to E-2
+[fleet_manager_node-1] [INFO] [1797072967.882557553] [fleet_manager]: SEGMENT_DONE pode3-1 seq 4 (follow_path) to W_F
+[fleet_manager_node-1] [INFO] [1797072967.886853953] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-1] [INFO] [1797072968.578848845] [fleet_manager]: DOCKED at WORK: x 1.0 cm, y 1.0 cm, yaw 0.6 deg
+[fleet_manager_node-1] [INFO] [1797072968.604590045] [fleet_manager]: ORDER_BOUND O-001
+[fleet_manager_node-1] [INFO] [1797072969.301274137] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1797072969.302786637] [fleet_manager]: ORDER_UPDATED pode2-4 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1797072969.723538531] [fleet_manager]: SEGMENT_DONE pode2-4 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1797072969.732075431] [fleet_manager]: DOCK_QUEUED WORK is busy, waits at Q2
+[fleet_manager_node-1] [INFO] [1797072969.769060631] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1797072969.769680331] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1797072969.771315131] [fleet_manager]: ORDER_SENT pode3-8: base to O_X, horizon to O_F
+[fleet_manager_node-1] [INFO] [1797072970.356604424] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1797072970.357630524] [fleet_manager]: ORDER_UPDATED pode2-4 update 2: base to W_F
+[fleet_manager_node-1] [INFO] [1797072970.396947023] [fleet_manager]: SEGMENT_DONE pode2-4 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1797072971.132794015] [fleet_manager]: SEGMENT_DONE pode2-4 seq 4 (follow_path) to W_F
+[fleet_manager_node-1] [INFO] [1797072971.133421415] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[fleet_manager_node-1] [INFO] [1797072971.762371907] [fleet_manager]: DOCKED at WORK: x 0.9 cm, y 1.2 cm, yaw 0.5 deg
+[fleet_manager_node-1] [INFO] [1797072971.762993307] [fleet_manager]: ORDER_BOUND O-002
+[fleet_manager_node-1] [INFO] [1797072971.864928706] [fleet_manager]: ZONE_GRANTED EXPRESS+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1797072971.866217906] [fleet_manager]: ORDER_UPDATED pode3-8 update 1: base to O_F
+[fleet_manager_node-1] [INFO] [1797072972.273561301] [fleet_manager]: SEGMENT_DONE pode3-8 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1797072972.879962794] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL to O_IN
+[fleet_manager_node-1] [INFO] [1797072972.887924994] [fleet_manager]: DOCK_QUEUED OUTBOUND is busy, waits at O_IN
+[fleet_manager_node-1] [INFO] [1797072972.924332293] [fleet_manager]: ORDER_SENT pode2-13: base to O_IN, horizon to O_F
+[fleet_manager_node-1] [INFO] [1797072973.186270090] [fleet_manager]: SEGMENT_DONE pode2-13 seq 1 (nav_goal) to M_E
+[fleet_manager_node-1] [INFO] [1797072973.361934988] [fleet_manager]: SEGMENT_DONE pode3-8 seq 2 (follow_path) to O_F
+[fleet_manager_node-1] [INFO] [1797072973.362562288] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-1] [INFO] [1797072974.082854780] [fleet_manager]: DOCKED at OUTBOUND: x 1.0 cm, y 0.9 cm, yaw 0.3 deg
+[fleet_manager_node-1] [WARN] [1797072975.761527573] [fleet_manager]: SWAP_RETRY arm_ship attempt 1 failed: RECOGNITION_ERROR
+[fleet_manager_node-1] [INFO] [1797072975.821380173] [fleet_manager]: SEGMENT_DONE pode2-13 seq 2 (nav_goal) to O_IN
+[fleet_manager_node-1] [INFO] [1797072975.822434673] [fleet_manager]: BASE_END_WAIT stands at O_IN, the next stretch is not taken yet
+[fleet_manager_node-1] [WARN] [1797072977.043068672] [fleet_manager]: SWAP_RETRY arm_ship attempt 2 failed: RECOGNITION_ERROR
+[fleet_manager_node-1] [ERROR] [1797072978.370146071] [fleet_manager]: SWAP_FAILED arm_ship: RECOGNITION_ERROR
+[fleet_manager_node-1] [INFO] [1797072979.426787170] [fleet_manager]: command manual_ship a25dbeae-9739-4051-bddc-20b6620395e7 on pode3: ACCEPTED  no order
+[fleet_manager_node-1] [INFO] [1797072979.434624570] [fleet_manager]: MANUAL_SHIP_DONE no order
+[fleet_manager_node-1] [INFO] [1797072979.447542570] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-2
+[fleet_manager_node-1] [INFO] [1797072979.448825670] [fleet_manager]: ORDER_SENT pode3-18: base to E-2
+[fleet_manager_node-1] [INFO] [1797072979.551103970] [fleet_manager]: command force_input 8325a8ca-e842-4097-b9ce-622bb438af00 on arm_ship: ACCEPTED
+[fleet_manager_node-1] [INFO] [1797072980.076171569] [fleet_manager]: SEGMENT_DONE pode3-18 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1797072980.095702769] [fleet_manager]: ZONE_GRANTED HALL+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1797072980.097602169] [fleet_manager]: ORDER_UPDATED pode2-13 update 1: base to O_F
+[fleet_manager_node-1] [INFO] [1797072980.863418669] [fleet_manager]: SEGMENT_DONE pode3-18 seq 2 (nav_goal) to E-2
+[fleet_manager_node-1] [INFO] [1797072980.864041869] [fleet_manager]: DOCK_FRONT faces the marker at E-2, docks into P-2
+[fleet_manager_node-1] [INFO] [1797072980.896443569] [fleet_manager]: SEGMENT_DONE pode2-13 seq 3 (follow_path) to O_F
+[fleet_manager_node-1] [INFO] [1797072980.897110869] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[fleet_manager_node-1] [INFO] [1797072981.480427168] [fleet_manager]: DOCKED at P-2: x 1.3 cm, y 1.0 cm, yaw 0.6 deg
+[fleet_manager_node-1] [INFO] [1797072981.563338268] [fleet_manager]: DOCKED at OUTBOUND: x 1.0 cm, y 1.1 cm, yaw 0.4 deg
+[fleet_manager_node-1] [INFO] [1797072983.239440468] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to P-3
+[fleet_manager_node-1] [INFO] [1797072983.240846968] [fleet_manager]: ORDER_SENT pode2-23: base to E-3
+[fleet_manager_node-1] [INFO] [1797072983.917151769] [fleet_manager]: SEGMENT_DONE pode2-23 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1797072985.194007471] [fleet_manager]: SEGMENT_DONE pode2-23 seq 2 (nav_goal) to E-3
+[fleet_manager_node-1] [INFO] [1797072985.194660471] [fleet_manager]: DOCK_FRONT faces the marker at E-3, docks into P-3
+[fleet_manager_node-1] [INFO] [1797072985.859426472] [fleet_manager]: DOCKED at P-3: x 1.0 cm, y 1.0 cm, yaw 0.5 deg
+[scenario_monitor_node-10] [INFO] [1797072985.886087972] [scenario_monitor]: scenario PASS: shipped 2, partial 0, held 0 of 2 in 110 s, results in /home/pjw/gg_build/r1214/g5/put_empty-1/result
+[INFO] [scenario_monitor_node-10]: process has finished cleanly [pid 166326]
+[INFO] [launch]: process[scenario_monitor_node-10] was required: shutting down launched system
+[INFO] [fake_bridge_node-9]: sending signal 'SIGINT' to process[fake_bridge_node-9]
+[INFO] [fake_central_node-8]: sending signal 'SIGINT' to process[fake_central_node-8]
+[INFO] [fake_arm_node-7]: sending signal 'SIGINT' to process[fake_arm_node-7]
+[INFO] [fake_workcell_node-6]: sending signal 'SIGINT' to process[fake_workcell_node-6]
+[INFO] [fake_pode_node-5]: sending signal 'SIGINT' to process[fake_pode_node-5]
+[INFO] [fake_pode_node-4]: sending signal 'SIGINT' to process[fake_pode_node-4]
+[INFO] [fake_pode_node-3]: sending signal 'SIGINT' to process[fake_pode_node-3]
+[INFO] [sim_clock_node-2]: sending signal 'SIGINT' to process[sim_clock_node-2]
+[INFO] [fleet_manager_node-1]: sending signal 'SIGINT' to process[fleet_manager_node-1]
+[fake_pode_node-3] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[INFO] [fake_workcell_node-6]: process has finished cleanly [pid 166311]
+[INFO] [fake_arm_node-7]: process has finished cleanly [pid 166313]
+[INFO] [sim_clock_node-2]: process has finished cleanly [pid 166303]
+[INFO] [fake_bridge_node-9]: process has finished cleanly [pid 166325]
+[INFO] [fake_pode_node-4]: process has finished cleanly [pid 166308]
+[INFO] [fake_pode_node-3]: process has finished cleanly [pid 166305]
+[INFO] [fake_central_node-8]: process has finished cleanly [pid 166324]
+[INFO] [fake_pode_node-5]: process has finished cleanly [pid 166309]
+[INFO] [fleet_manager_node-1]: process has finished cleanly [pid 166301]

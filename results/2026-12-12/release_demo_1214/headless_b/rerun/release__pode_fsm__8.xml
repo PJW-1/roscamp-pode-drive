@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="39.072" timestamp="2026-12-12T21:03:43.891568" hostname="DESKTOP-6OULORO"><testcase classname="test.test_ros_no_motion" name="test_zone_goals_give_the_same_sequences_as_fake_pode" time="38.515"><failure message="AssertionError: dock&#10;assert {'feedback': ...G', 'DOCKED']} == {'feedback': ...ING', 'IDLE']}&#10;  Omitting 2 identical items, use -vv to show&#10;  Differing items:&#10;  {'states': ['IDLE', 'DOCKING', 'DOCKED']} != {'states': ['IDLE', 'DOCKING', 'IDLE']}&#10;  {'result': (True,)} != {'result': (False,)}&#10;  Use -v to get more diff">rclpy_session = &lt;module 'rclpy' from '/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py'&gt;
+tmp_path = PosixPath('/tmp/pytest-of-pjw/pytest-37/test_zone_goals_give_the_same_0')
+
+    def test_zone_goals_give_the_same_sequences_as_fake_pode(rclpy_session, tmp_path):
+        fake = run(rclpy_session, tmp_path, fake_pode, zone_steps)
+        real = run(rclpy_session, tmp_path, no_motion, zone_steps)
+        for name in fake:
+            f, r = stable(fake[name]), stable(real[name])
+            if name == "dock":  # KNOWN_DIFFERENCES["dock DONE"]
+                f["feedback"] = [p for p in f["feedback"] if p != "DONE"]
+                assert r["feedback"] == ["APPROACH", "ALIGN", "DONE"]
+                r["feedback"] = r["feedback"][:-1]
+&gt;           assert r == f, name
+E           AssertionError: dock
+E           assert {'feedback': ...G', 'DOCKED']} == {'feedback': ...ING', 'IDLE']}
+E             Omitting 2 identical items, use -vv to show
+E             Differing items:
+E             {'states': ['IDLE', 'DOCKING', 'DOCKED']} != {'states': ['IDLE', 'DOCKING', 'IDLE']}
+E             {'result': (True,)} != {'result': (False,)}
+E             Use -v to get more diff
+
+test/test_ros_no_motion.py:377: AssertionError</failure></testcase></testsuite></testsuites>

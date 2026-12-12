@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.360" timestamp="2026-12-12T21:02:20.809150" hostname="DESKTOP-6OULORO"><testcase classname="test.test_coverage_edge" name="test_default_plan_is_the_plan_from_before_the_corner_arc[v7]" time="0.210"><failure message="AssertionError: assert {'cells': [{'...00003]]], ...} == {'cells': [{'...00003]]], ...}&#10;  Omitting 11 identical items, use -vv to show&#10;  Differing items:&#10;  {'home': [0.12, 0.103]} != {'home': [0.12, 0.1]}&#10;  Use -v to get more diff">layout = 'v7'
+
+    @pytest.mark.parametrize("layout", LAYOUTS)
+    def test_default_plan_is_the_plan_from_before_the_corner_arc(layout):
+        want = json.loads(BEFORE_ARC.read_text(encoding="utf-8"))[layout]
+        site = load_fleet_map(layout)
+&gt;       assert _plan_json(make_plan(site)) == want
+E       AssertionError: assert {'cells': [{'...00003]]], ...} == {'cells': [{'...00003]]], ...}
+E         Omitting 11 identical items, use -vv to show
+E         Differing items:
+E         {'home': [0.12, 0.103]} != {'home': [0.12, 0.1]}
+E         Use -v to get more diff
+
+test/test_coverage_edge.py:238: AssertionError</failure></testcase></testsuite></testsuites>

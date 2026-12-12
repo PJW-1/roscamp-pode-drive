@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="6.800" timestamp="2026-12-12T21:02:12.444193" hostname="DESKTOP-6OULORO"><testcase classname="test.test_world_cleaner" name="test_transport_orders_still_finish" time="6.685"><failure message="assert False&#10; +  where False = &lt;bound method ZoneWorld.orders_done of &lt;fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0&gt;&gt;()&#10; +    where &lt;bound method ZoneWorld.orders_done of &lt;fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0&gt;&gt; = &lt;fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0&gt;.orders_done">fleet = (&lt;fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0&gt;, {'HALL'})
+
+    def test_transport_orders_still_finish(fleet):
+        w, _ = fleet
+&gt;       assert w.orders_done()
+E       assert False
+E        +  where False = &lt;bound method ZoneWorld.orders_done of &lt;fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0&gt;&gt;()
+E        +    where &lt;bound method ZoneWorld.orders_done of &lt;fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0&gt;&gt; = &lt;fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0&gt;.orders_done
+
+test/test_world_cleaner.py:35: AssertionError</failure></testcase></testsuite></testsuites>

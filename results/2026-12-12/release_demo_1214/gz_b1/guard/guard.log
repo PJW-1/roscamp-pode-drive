@@ -1,0 +1,23 @@
+2026-12-12 20:22:12 clear: 1 process(es): 197910:/usr/bin/python3 -c from ros2cli.daemon.daemonize import mai; 
+2026-12-12 20:22:14 pre: ok (WSL 14839 MB, Windows 13430 MB)
+2026-12-12 20:40:27 watch: low memory during a run (Windows 4489 MB, WSL 1430 MB): stopping this run
+2026-12-12 20:40:28 clear: 24 process(es): 198682:timeout -s INT -k 60 25m ros2 launch fleet_gz_sim gz.launch.; 198683:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch fleet_gz_sim; 198870:gz sim -r -s -v 2 /home/pjw/gg_build/r1214/release/src/insta; 198871:/opt/ros/jazzy/lib/ros_gz_bridge/parameter_bridge /clock@ros; 198872:/opt/ros/jazzy/lib/robot_state_publisher/robot_state_publish; 198878:/opt/ros/jazzy/lib/rclcpp_components/component_container_iso; 198879:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 198880:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 198881:/opt/ros/jazzy/lib/robot_state_publisher/robot_state_publish; 198883:/opt/ros/jazzy/lib/rclcpp_components/component_container_iso; 198884:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 198885:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 198886:/opt/ros/jazzy/lib/robot_state_publisher/robot_state_publish; 198888:/opt/ros/jazzy/lib/rclcpp_components/component_container_iso; 198897:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 198899:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 198904:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 199607:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 199608:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 199609:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 199610:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 199611:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 199612:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 199613:/usr/bin/python3 /home/pjw/gg_build/r1214/release/src/instal; 
+2026-12-12 20:40:41 post: clean (WSL 15074 MB, Windows 5668 MB)
+2026-12-12 20:40:42 post: clean (WSL 15070 MB, Windows 5935 MB)
+2026-12-12 20:40:48 pre: low memory, try 1/10 (WSL 15098 MB < 12000 or Windows 8856 MB < 10000): drop caches, wait 60s
+2026-12-12 20:41:49 pre: ok (WSL 15116 MB, Windows 20379 MB)
+2026-12-12 20:48:51 post: clean (WSL 15182 MB, Windows 18786 MB)
+2026-12-12 20:49:03 post: clean (WSL 15177 MB, Windows 18813 MB)
+2026-12-12 20:49:21 pre: ok (WSL 15170 MB, Windows 19510 MB)
+2026-12-12 20:56:47 post: clean (WSL 15136 MB, Windows 19406 MB)
+2026-12-12 20:57:10 post: clean (WSL 15140 MB, Windows 19386 MB)
+2026-12-12 20:57:29 pre: ok (WSL 15149 MB, Windows 19415 MB)
+2026-12-12 21:02:37 post: gz/ros2/nav2 processes outside this chain (left alone): 242440:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+2026-12-12 21:02:38 post: clean (WSL 14696 MB, Windows 18738 MB)
+2026-12-12 21:02:39 post: gz/ros2/nav2 processes outside this chain (left alone): 242440:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+2026-12-12 21:02:39 post: clean (WSL 14691 MB, Windows 18733 MB)
+2026-12-12 21:02:47 pre: ok (WSL 14696 MB, Windows 18866 MB)
+2026-12-12 21:07:57 post: gz/ros2/nav2 processes outside this chain (left alone): 247731:timeout -k 10 360 ros2 launch iponic_bringup pc.launch.py us; 247733:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 247945:timeout -k 10 300 ros2 launch iponic_bringup pc.launch.py us; 247948:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 248267:timeout -k 10 300 ros2 launch iponic_bringup pc.launch.py us; 248270:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+2026-12-12 21:07:57 post: clean (WSL 13602 MB, Windows 16783 MB)
+2026-12-12 21:07:59 post: gz/ros2/nav2 processes outside this chain (left alone): 247731:timeout -k 10 360 ros2 launch iponic_bringup pc.launch.py us; 247733:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 247945:timeout -k 10 300 ros2 launch iponic_bringup pc.launch.py us; 247948:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 248267:timeout -k 10 300 ros2 launch iponic_bringup pc.launch.py us; 248270:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+2026-12-12 21:08:00 post: clean (WSL 13598 MB, Windows 16797 MB)

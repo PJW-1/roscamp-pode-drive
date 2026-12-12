@@ -1,0 +1,34 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________________ test_a_lap_ends_at_home ____________________________
+
+fleet = (<fake_robots.world.world.ZoneWorld object at 0x7f2796b0eab0>, {'HALL'})
+
+    def test_a_lap_ends_at_home(fleet):
+        w, _ = fleet
+        done = [e for _, e in w.events if e.code == "CLEAN_LAP_DONE" and e.robot == CLEANER]
+        assert done and "lap 1" in done[0].detail
+        sent = [e for _, e in w.events if e.code == "CLEAN_SENT" and e.robot == CLEANER]
+        lines = [e for e in sent if e.detail.startswith("line ")]
+        assert lines and sent[0].detail.startswith("out ")
+        finished = [e for _, e in w.events if e.code == "CLEAN_LINE_DONE" and e.robot == CLEANER]
+        assert finished
+        # 바퀴 끝 직전 다리는 P-1로 들어가는 후진이다
+        end = next(i for i, (_, e) in enumerate(w.events) if e.code == "CLEAN_LAP_DONE")
+        last = [e for _, e in w.events[:end] if e.code == "CLEAN_SENT" and e.robot == CLEANER]
+>       assert last[-1].detail.startswith("bay_in to P-1")
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0x7f2794043690>('bay_in to P-1')
+E        +    where <built-in method startswith of str object at 0x7f2794043690> = "line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']".startswith
+E        +      where "line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']" = EventOut(level='INFO', code='CLEAN_SENT', detail="line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']", robot='pode3').detail
+
+test/test_world_cleaner.py:64: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+- generated xml file: /home/pjw/gg_build/r1214/rerun/release__fake_robots__2.xml -
+=========================== short test summary info ============================
+FAILED test/test_world_cleaner.py::test_a_lap_ends_at_home - assert False
+1 failed in 7.41s

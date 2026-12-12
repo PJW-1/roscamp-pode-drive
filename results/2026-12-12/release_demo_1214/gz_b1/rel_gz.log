@@ -1,0 +1,26 @@
+2026-12-12 20:22:10 rel_gz start REL=7a7a03f93990fb518eaae98c53532cda497c7698 build=/home/pjw/gg_build/r1214/release/src/install runs=/home/pjw/gz_runs/r1214/b1 lock=/home/pjw/ros2camp/.heavy_run.lock kit=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts chain=rel1214_197610
+2026-12-12 20:22:10 scene queue REL_GZ_ON_FAIL=continue
+2026-12-12 20:40:42 r5 run 1 runner rc=0
+2026-12-12 20:40:42 r5 run 1 dock rc=3
+2026-12-12 20:40:42 r5 run 1 judged: {"reasons": ["g4:4", "g4:5", "g4:6"], "undetermined": "dock.json missing or not PASS/FAIL", "record": {"duration_s": null, "rtf": 0.992, "safety": {"early": null, "near": null, "min_gap_m": null, "min_release_m": null}}}
+2026-12-12 20:40:42 r5 scene rc=3 {"scene": "r5", "runs": 1, "decision": "UNDETERMINED", "same_twice": [], "note": "", "run_results": [{"reasons": ["g4:4", "g4:5", "g4:6"], "undetermined": "dock.json missing or not PASS/FAIL", "record": {"duration_s": null, "rtf": 0.992, "safety": {"early": null, "near": null, "min_gap_m": null, "mi
+2026-12-12 20:40:42 r5: undetermined: recorded, next scene (REL_GZ_ON_FAIL=continue)
+2026-12-12 20:49:15 r6 run 1 h4_judge rc=4
+2026-12-12 20:49:15 r6 run 1 runner rc=4
+2026-12-12 20:49:15 r6 run 1 dock rc=0
+2026-12-12 20:49:15 r6 run 1 judged: {"reasons": ["h4:clean_stuck_sum_0"], "undetermined": null, "record": {"cleaner_o_in_s": 52.9, "o_in_sum_item": true, "orders_shipped": 8, "rtf": 0.996, "wall_shelf_gap_m": 0.0236, "met": false, "q2_gap_m": 0.2777, "whole_run_min_gap_m": 0.063, "dock": {"docked": {"WORK": 8, "OUTBOUND": 8, "P-2": 3, "P-3": 1}, "dock_front": {"W_F": 8, "O_F": 8, "E-2": 3, "E-3": 1}, "dock_failed": 0, "robot_isolated": 0, "goal_retry_dock": 0, "goal_retry_other": 0, "dock_reapproach": 0, "no_source": 0, "x_cm_max": 8.8, "d1_bad": []}}}
+2026-12-12 20:49:15 r6 run 1 failed (h4:clean_stuck_sum_0): run the scene once more
+2026-12-12 20:57:23 r6 run 2 h4_judge rc=0
+2026-12-12 20:57:23 r6 run 2 runner rc=4
+2026-12-12 20:57:23 r6 run 2 dock rc=0
+2026-12-12 20:57:23 r6 run 2 judged: {"reasons": [], "undetermined": null, "record": {"cleaner_o_in_s": 81.2, "o_in_sum_item": true, "orders_shipped": 8, "rtf": 0.998, "wall_shelf_gap_m": 0.0186, "met": false, "q2_gap_m": 0.1974, "whole_run_min_gap_m": 0.068, "dock": {"docked": {"WORK": 8, "OUTBOUND": 8, "P-2": 1, "P-3": 1}, "dock_front": {"W_F": 8, "O_F": 8, "E-2": 1, "E-3": 1}, "dock_failed": 0, "robot_isolated": 0, "goal_retry_dock": 0, "goal_retry_other": 0, "dock_reapproach": 0, "no_source": 0, "x_cm_max": 7.7, "d1_bad": []}}}
+2026-12-12 20:57:23 r6 scene rc=5 {"scene": "r6", "runs": 2, "decision": "INTERMITTENT", "same_twice": [], "note": "", "run_results": [{"reasons": ["h4:clean_stuck_sum_0"], "undetermined": null, "record": {"cleaner_o_in_s": 52.9, "o_in_sum_item": true, "orders_shipped": 8, "rtf": 0.996, "wall_shelf_gap_m": 0.0236, "met": false, "q2_
+2026-12-12 21:02:41 r7 run 1 cleaner_judge rc=0
+2026-12-12 21:02:41 r7 run 1 runner rc=0
+2026-12-12 21:02:41 r7 run 1 judged: {"reasons": [], "undetermined": null, "record": {"min_gap_outer_wall_m": 0.012312698263488686, "min_gap_shelf_m": 0.032860585232306186, "laps_end_after_s": 167.3, "wall_s": 268, "rtf": 1.0012143547156402, "clean_edge_done": ["lap 1: 4/4 edge legs, skipped []"], "clean_laps_end": ["1 laps done, stays at P-1"], "clean_stuck": 0}}
+2026-12-12 21:08:02 r7 run 2 cleaner_judge rc=0
+2026-12-12 21:08:02 r7 run 2 runner rc=0
+2026-12-12 21:08:02 r7 run 2 judged: {"reasons": [], "undetermined": null, "record": {"min_gap_outer_wall_m": 0.013395564881394817, "min_gap_shelf_m": 0.035861749991874456, "laps_end_after_s": 166.4, "wall_s": 269, "rtf": 0.9977930780641371, "clean_edge_done": ["lap 1: 4/4 edge legs, skipped []"], "clean_laps_end": ["1 laps done, stays at P-1"], "clean_stuck": 0}}
+2026-12-12 21:08:02 r7 scene rc=0 {"scene": "r7", "runs": 2, "decision": "PASS", "same_twice": [], "note": "", "run_results": [{"reasons": [], "undetermined": null, "record": {"min_gap_outer_wall_m": 0.012312698263488686, "min_gap_shelf_m": 0.032860585232306186, "laps_end_after_s": 167.3, "wall_s": 268, "rtf": 1.0012143547156402, "c
+{"verdict": "UNDETERMINED", "r5": "UNDETERMINED", "r6": "INTERMITTENT", "r7": "PASS"}
+2026-12-12 21:08:02 rel_gz end: last scene status=0 final=3 (0 합격, 4 불합격, 5 간헐, 3 판정 불가) -> /home/pjw/gz_runs/r1214/b1/rel_gz_verdict.json

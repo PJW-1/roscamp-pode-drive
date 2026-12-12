@@ -1,0 +1,21 @@
+[INFO] [1797072956.966002154] [g5_manual_ship_driver]: start {'case': 'put_empty', 'delay_s': 1.0}
+[INFO] [1797072968.602714545] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at WORK: x 1.0 cm, y 1.0 cm, yaw 0.6 deg'}
+[INFO] [1797072968.618801845] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'ORDER_BOUND', 'detail': 'O-001'}
+[INFO] [1797072971.790708607] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode2', 'code': 'DOCKED', 'detail': 'at WORK: x 0.9 cm, y 1.2 cm, yaw 0.5 deg'}
+[INFO] [1797072971.838215806] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode2', 'code': 'ORDER_BOUND', 'detail': 'O-002'}
+[INFO] [1797072974.084719980] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at OUTBOUND: x 1.0 cm, y 0.9 cm, yaw 0.3 deg'}
+[INFO] [1797072975.787639473] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'pode3', 'code': 'SWAP_RETRY', 'detail': 'arm_ship attempt 1 failed: RECOGNITION_ERROR'}
+[INFO] [1797072975.817699073] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'central', 'code': 'ORDER_SHIPPED', 'detail': 'O-001 robot=pode3 placed=A:1,C:1 missing=-'}
+[INFO] [1797072977.075224372] [g5_manual_ship_driver]: event {'level': 'WARN', 'source': 'pode3', 'code': 'SWAP_RETRY', 'detail': 'arm_ship attempt 2 failed: RECOGNITION_ERROR'}
+[INFO] [1797072978.376841071] [g5_manual_ship_driver]: event {'level': 'ERROR', 'source': 'pode3', 'code': 'SWAP_FAILED', 'detail': 'arm_ship: RECOGNITION_ERROR'}
+[INFO] [1797072979.404941770] [g5_manual_ship_driver]: call_manual_ship {'robot': 'pode3', 'request_id': 'a25dbeae-9739-4051-bddc-20b6620395e7'}
+[INFO] [1797072979.462997570] [g5_manual_ship_driver]: manual_ship_answer {'accepted': True, 'reason': '', 'detail': 'no order'}
+[INFO] [1797072979.499562770] [g5_manual_ship_driver]: call_force_clear {'robot': 'arm_ship', 'key': 'swap_fail', 'request_id': '8325a8ca-e842-4097-b9ce-622bb438af00'}
+[INFO] [1797072979.525667870] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'MANUAL_SHIP_DONE', 'detail': 'no order'}
+[INFO] [1797072979.548470270] [g5_manual_ship_driver]: force_clear_answer {'accepted': True, 'reason': '', 'detail': ''}
+[INFO] [1797072981.498905768] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode3', 'code': 'DOCKED', 'detail': 'at P-2: x 1.3 cm, y 1.0 cm, yaw 0.6 deg'}
+[INFO] [1797072981.585415268] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode2', 'code': 'DOCKED', 'detail': 'at OUTBOUND: x 1.0 cm, y 1.1 cm, yaw 0.4 deg'}
+[INFO] [1797072983.274565368] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'central', 'code': 'ORDER_SHIPPED', 'detail': 'O-002 robot=pode2 placed=B:1,D:1 missing=-'}
+[INFO] [1797072985.884135672] [g5_manual_ship_driver]: event {'level': 'INFO', 'source': 'pode2', 'code': 'DOCKED', 'detail': 'at P-3: x 1.0 cm, y 1.0 cm, yaw 0.5 deg'}
+[INFO] [1797072986.614231373] [g5_manual_ship_driver]: stop {}
+Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423

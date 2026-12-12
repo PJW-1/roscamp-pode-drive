@@ -1,0 +1,52 @@
+[WARN] [ros2bag]: Positional "topics" argument deprecated. Please use optional "--topics" argument instead.
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1797075710.398801943] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1797075710.398850043] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1797075710.403712442] [rosbag2_recorder]: Starting recording to '/home/pjw/gz_runs/r1214/b1/h4/1_on/bag'
+[INFO] [1797075710.409360142] [rosbag2_recorder]: Listening for topics...
+[INFO] [1797075710.409389942] [rosbag2_recorder]: Recording...
+[INFO] [1797075710.409423242] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1797075713.155025753] [rosbag2_recorder]: Subscribed to topic '/pode1/tf'
+[INFO] [1797075713.156148853] [rosbag2_recorder]: Subscribed to topic '/pode1/tf_static'
+[INFO] [1797075713.226394351] [rosbag2_recorder]: Subscribed to topic '/pode1/scan'
+[INFO] [1797075713.249674650] [rosbag2_recorder]: Subscribed to topic '/pode1/sim/truth'
+[INFO] [1797075713.253452750] [rosbag2_recorder]: Subscribed to topic '/pode2/tf'
+[INFO] [1797075713.254784150] [rosbag2_recorder]: Subscribed to topic '/pode2/scan'
+[INFO] [1797075713.256102450] [rosbag2_recorder]: Subscribed to topic '/pode2/sim/truth'
+[INFO] [1797075713.257321750] [rosbag2_recorder]: Subscribed to topic '/pode3/scan'
+[INFO] [1797075713.261377850] [rosbag2_recorder]: Subscribed to topic '/pode3/sim/truth'
+[INFO] [1797075713.262491850] [rosbag2_recorder]: Subscribed to topic '/pode3/tf'
+[INFO] [1797075713.498009542] [rosbag2_recorder]: Subscribed to topic '/pode3/tf_static'
+[INFO] [1797075714.009381525] [rosbag2_recorder]: Subscribed to topic '/pode1/cmd_vel'
+[INFO] [1797075714.015324025] [rosbag2_recorder]: Subscribed to topic '/pode2/cmd_vel'
+[INFO] [1797075714.017191825] [rosbag2_recorder]: Subscribed to topic '/pode2/tf_static'
+[INFO] [1797075714.018478525] [rosbag2_recorder]: Subscribed to topic '/pode3/cmd_vel'
+[INFO] [1797075714.355100228] [rosbag2_recorder]: Subscribed to topic '/pode1/state'
+[INFO] [1797075714.363204831] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[INFO] [1797075714.366740233] [rosbag2_recorder]: Subscribed to topic '/pode2/move_plan'
+[INFO] [1797075714.368529034] [rosbag2_recorder]: Subscribed to topic '/pode1/move_plan'
+[INFO] [1797075714.372795736] [rosbag2_recorder]: Subscribed to topic '/pode2/amcl_pose'
+[INFO] [1797075714.374335836] [rosbag2_recorder]: Subscribed to topic '/pode3/move_plan'
+[INFO] [1797075714.375699937] [rosbag2_recorder]: Subscribed to topic '/pode3/state'
+[INFO] [1797075714.400430948] [rosbag2_recorder]: Subscribed to topic '/pode1/plan_kept'
+[INFO] [1797075714.425000858] [rosbag2_recorder]: Subscribed to topic '/pode3/amcl_pose'
+[INFO] [1797075714.439769864] [rosbag2_recorder]: Subscribed to topic '/pode2/plan_kept'
+[INFO] [1797075714.485461884] [rosbag2_recorder]: Subscribed to topic '/pode3/plan_kept'
+[INFO] [1797075714.746701997] [rosbag2_recorder]: Subscribed to topic '/pode2/local_costmap/costmap'
+[INFO] [1797075714.792004616] [rosbag2_recorder]: Subscribed to topic '/pode3/local_costmap/costmap'
+[INFO] [1797075715.201035692] [rosbag2_recorder]: Subscribed to topic '/pode2/global_costmap/costmap'
+[INFO] [1797075715.218177100] [rosbag2_recorder]: Subscribed to topic '/pode2/global_costmap/costmap_updates'
+[INFO] [1797075715.245025711] [rosbag2_recorder]: Subscribed to topic '/pode3/global_costmap/costmap'
+[INFO] [1797075715.260341018] [rosbag2_recorder]: Subscribed to topic '/pode3/global_costmap/costmap_updates'
+[INFO] [1797075715.337383351] [rosbag2_recorder]: Subscribed to topic '/pode3/plan'
+[INFO] [1797075715.339047752] [rosbag2_recorder]: Subscribed to topic '/pode2/plan'
+[INFO] [1797075715.508693425] [rosbag2_recorder]: Subscribed to topic '/pode1/amcl_pose'
+[INFO] [1797075715.692711304] [rosbag2_recorder]: Subscribed to topic '/pode1/local_costmap/costmap'
+[INFO] [1797075716.098418579] [rosbag2_recorder]: Subscribed to topic '/pode1/global_costmap/costmap'
+[INFO] [1797075716.113155885] [rosbag2_recorder]: Subscribed to topic '/pode1/global_costmap/costmap_updates'
+[INFO] [1797075716.153151802] [rosbag2_recorder]: Subscribed to topic '/pode1/plan'
+[INFO] [1797075727.419723073] [rosbag2_recorder]: Subscribed to topic '/central/events'
+[INFO] [1797076121.120509394] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1797076121.120719594] [rosbag2_recorder]: Pausing recording.
+[INFO] [1797076121.120775294] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797076121.132976694] [rosbag2_recorder]: Recording stopped
+[INFO] [1797076121.140715094] [rosbag2_recorder]: Event publisher thread: Exited

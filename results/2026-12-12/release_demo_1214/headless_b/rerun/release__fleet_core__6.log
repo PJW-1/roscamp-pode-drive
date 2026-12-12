@@ -1,0 +1,27 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_default_plan_is_the_plan_from_before_the_corner_arc[v7] _________
+
+layout = 'v7'
+
+    @pytest.mark.parametrize("layout", LAYOUTS)
+    def test_default_plan_is_the_plan_from_before_the_corner_arc(layout):
+        want = json.loads(BEFORE_ARC.read_text(encoding="utf-8"))[layout]
+        site = load_fleet_map(layout)
+>       assert _plan_json(make_plan(site)) == want
+E       AssertionError: assert {'cells': [{'...00003]]], ...} == {'cells': [{'...00003]]], ...}
+E         Omitting 11 identical items, use -vv to show
+E         Differing items:
+E         {'home': [0.12, 0.103]} != {'home': [0.12, 0.1]}
+E         Use -v to get more diff
+
+test/test_coverage_edge.py:238: AssertionError
+----------------------------- Captured stderr call -----------------------------
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+- generated xml file: /home/pjw/gg_build/r1214/rerun/release__fleet_core__6.xml -
+=========================== short test summary info ============================
+FAILED test/test_coverage_edge.py::test_default_plan_is_the_plan_from_before_the_corner_arc[v7]
+1 failed in 0.36s

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="21.728" timestamp="2026-12-12T21:04:25.076441" hostname="DESKTOP-6OULORO"><testcase classname="test.test_real_pode" name="test_launch_dock_aside_moves_real_fsm_server[false-dock-dock_fsm]" time="21.474"><failure message="AssertionError: assert [] == ['/pode1/pode_fsm']&#10;  Right contains one more item: '/pode1/pode_fsm'&#10;  Use -v to get more diff">tmp_path = PosixPath('/tmp/pytest-of-pjw/pytest-38/test_launch_dock_aside_moves_r0')
+aside = 'false', present = 'dock', absent = 'dock_fsm'
+
+    @pytest.mark.parametrize("aside,present,absent", [("true", "dock_fsm", "dock"),
+                                                      ("false", "dock", "dock_fsm")])
+    def test_launch_dock_aside_moves_real_fsm_server(tmp_path, aside, present, absent):
+        _need_launch()
+        if shutil.which("ros2") is None:
+            pytest.skip("ros2 not available")
+        if subprocess.run(["ros2", "pkg", "prefix", "pode_fsm"], capture_output=True).returncode:
+            pytest.skip("pode_fsm not installed")
+        # 호출한 쪽이 도메인을 정한다(6, 12, 50~59는 쓰지 않는다)
+        domain = os.environ.get("ROS_DOMAIN_ID", "")
+        if (not domain.isdigit() or int(domain) in (6, 12) or 50 &lt;= int(domain) &lt;= 59
+                or os.environ.get("ROS_AUTOMATIC_DISCOVERY_RANGE") != "LOCALHOST"):
+            pytest.skip("set ROS_DOMAIN_ID (not 6, 12, 50-59) and "
+                        "ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST")
+        env = dict(os.environ)
+        # 같은 도메인에 이미 서버가 있으면 결과를 믿을 수 없다
+        for name in ("/pode1/dock", "/pode1/dock_fsm"):
+            if _action_servers(env, name):
+                pytest.skip(f"a server already exists on {name} in this domain")
+        import make_params
+        make_params.write_params(0.12, tmp_path / "params")
+        (tmp_path / "probe.launch.py").write_text(PROBE_LAUNCH.format(
+            path=str(KIT / "real_pode.launch.py"),
+            params=str(tmp_path / "params" / "nav2_params.yaml")))
+        launch = subprocess.Popen(["ros2", "launch", str(tmp_path / "probe.launch.py"),
+                                   f"dock_aside:={aside}"], env=env, start_new_session=True,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            want, other = f"/pode1/{present}", f"/pode1/{absent}"
+            servers = []
+            for _ in range(20):
+                servers = _action_servers(env, want)
+                if servers:
+                    break
+                time.sleep(0.5)
+&gt;           assert servers == ["/pode1/pode_fsm"]
+E           AssertionError: assert [] == ['/pode1/pode_fsm']
+E             Right contains one more item: '/pode1/pode_fsm'
+E             Use -v to get more diff
+
+test/test_real_pode.py:545: AssertionError</failure></testcase></testsuite></testsuites>

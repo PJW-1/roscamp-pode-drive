@@ -263,3 +263,48 @@ MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1
 - R2 불합격 [확정]: `tools_test`의 `test_coverage_report.py::test_sim_record_adds_truth_and_clock_to_the_real_topics`가 혼자 다시 돌아도 실패했다. 창 3 `feat/demo-nav-1214`의 `5e10093fe`가 `bag_record.sh`의 토픽 목록을 `topics='...'` 변수로 옮겨 명령 줄이 `"^/$1/($3)$"`가 되었는데, 이 시험은 명령 줄의 글자를 읽어 `$3`을 토픽 이름으로 보았다. 실물 녹화의 기본 토픽 열 개는 main과 같다(시험의 읽는 방식만 낡음). 고침은 `fix/bag-topics-test-2026-12-12` `798c1e61a`(시험 파일만, 10 passed). 다른 하나 `fleet_manager` `test_mode_wiring`의 시스템 모드 시험은 혼자 다시 돌아 통과해 간헐로 셌다(05시 첫 실행에서는 이 시험이 통과하고 `order_burst` 가짜 판이 GOAL_RETRY 1회로 실패했다. 두 실행 다 수동 출고 세 경우와 동시에 돈 묶음이다).
 - R4 불합격 [확정]: 세 경우 모두 `/fleet/manual_ship`이 `NOT_IMPLEMENTED`("주문 쪽 미구현", `pc/fleet_core/fleet_core/manager.py:450`). 수동 출고는 팀 dev 동기화에만 있고 이 release(동기화 없음)에는 없다. main과 같은 상태이고, 월요일 단계에 수동 출고는 없다.
 - R0 · R1 · R3(19 시나리오) · R5 · R6 · R7 합격. 숫자는 판정 표.
+
+## 10. 결과 (release/demo-1214b `7a7a03f93`, 판정 뒤에 더함, 0.9 · 0.10 · 0.11 기준은 바꾸지 않음)
+
+- **때:** 헤드리스 19:48:52 ~ 21:13:16(칸 밖, nice 10). Gazebo 20:22:10 ~ 21:08:02(칸 1, 15:00 잠금 순서 3번, `REL_GZ_ON_FAIL=continue`). 두 쪽 모두 커밋 `7a7a03f93990fb518eaae98c53532cda497c7698`(`verdict_b/release_verdict.md` 첫 줄).
+- **결과 폴더:** `headless_b/`(헤드리스 로그 · 판정 · 다시 돈 시험 로그), `gz_b1/`(Gazebo 판, bag 자료는 뺌), `verdict_b/`(종합 표).
+- **종합: release 회귀 불합격**(`rel_judge.py final` 끝 코드 4). 판정은 아래 그대로다.
+
+| 항목 | 판정 | 근거 (09793918e 때) |
+|---|---|---|
+| R0 프로필 | 합격 | test_robots · test_fleet 실패 0, 사본 키 차이 `dock_front` true→false · `clean_edge_every` 0→1 · `clean_edge_corner_radius_m` 0→0.12 · `clean_max_laps` 0→1 (합격) |
+| R1 빌드 | 합격 | 25개, 실패 0, 5분 12초 (합격) |
+| R2 전체 시험 | **불합격** | 통과 7067 · 건너뜀 44 · 실패 17. 알려진 실패 7(psycopg 없는 DB 묶음), 혼자 다시 돌아 통과 2(간헐: `fake_robots` `test_ros_central` 하나, `fleet_manager` `order_burst`), 다시도 실패 8(아래) (불합격: 낡은 bag 토픽 시험 1) |
+| R3 팀 시나리오 | 합격 | 21개 첫 판 모두 `scenario PASS` (합격, 19개) |
+| R4 수동 출고 | **합격** | `take_full` 2/2 96 s · `lock` 1/1 65 s · `put_empty` 2/2 110 s, `g5_check` 셋 모두 끝 코드 0 (불합격: `NOT_IMPLEMENTED`) |
+| R5 Gazebo 운반 | **판정 불가** | 아래 (합격) |
+| R6 Gazebo H4 | **간헐(합격 아님)** | 1판 `h4:clean_stuck_sum_0` 실패, 2판 모두 지킴 (합격) |
+| R7 Gazebo 청소 칸 | 합격 | 2판 모두 4/4 가장자리 · `CLEAN_LAPS_END` · P-1, 바깥 벽 최소 0.0123 · 0.0134 m, 진열대 최소 0.0329 · 0.0359 m (합격, 0.0177 · 0.0155 / 0.0431 · 0.0380) |
+
+### 10.1 R2 다시도 실패한 8건
+
+소스만 바꿔 돈 갈래 확인(창 2, 21:2x): R1 빌드의 install(`7a7a03f93`)을 메시지 · C++ 노드로 쓰고, 커밋마다 Python 패키지 소스만 바꿔 같은 시험을 돌렸다(`ament` share 자료는 install 것을 읽었을 수 있다는 한계가 있다). `09793918e` · `95590d6e8`은 셋 모두 통과, `823741704`(1214b 코드)는 셋 모두 실패.
+
+1. **`fake_robots` `test_world_cleaner` 4건 + `pode_fsm` `test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode` 1건 [확정]:** `852ccde26`(= `a3b81e005` + 동기화)부터 실패한다. 그러니 새 개인 main `64a17e711`에도 있다. 12-11 동기화 기록(`docs/merge_team_dev_sync_2026-12-11.md` 2.2절 · 2.5절 2번)에 이미 적힌 것이다: 헤드리스 세계 ZoneWorld가 팀 #61의 `dock_front` 앞 자리 도킹을 흉내 내지 못한다(`world/apply.py` `DOCK_NEAR_M` 0.05, W_F는 W에서 0.064 m). 고침은 팀 PR 브랜치 `fix/zoneworld-dock-front-2026-12-11`에만 있고, 12-11 G2 다시 판에서 그 고침을 합친 트리는 이 5건이 통과했다. 시뮬 시험 세계의 문제이고 로봇 코드는 아니다. 15:00 지시 목록 밖이라 release에 넣지 않았다.
+2. **`fleet_core` `test_coverage_edge.py::test_default_plan_is_the_plan_from_before_the_corner_arc[v7]` 1건 [확정]:** 다른 값은 `home` [0.12, 0.103] ≠ [0.12, 0.1] 하나다. 창 1 `95590d6e8`의 기준 파일이 동기화 전 P-1로 만들어졌다. `95590d6e8` 통과, `18ea6d86b`(새 main + `95590d6e8`)부터 실패. 고침 창 1 `e21041ecb`(시험 자료만), 0.11로 새 끝에 넣음.
+3. **`tools_test` `test_real_pode.py::test_launch_dock_aside_moves_real_fsm_server` 2건 [확정]:** 창 1 `231a7d61a` 안의 `real_pode.launch.py` `_fsm()`이 선언되지 않은 `plan_keep`을 읽는다(시험 launch에서만, 로봇은 늘 선언). 고침 창 1 `959a88d48`, 0.11로 새 끝에 넣음.
+
+### 10.2 R5 판정 불가 (1판, 실행기 끝 코드 0, 도크 판정 끝 코드 3)
+
+- 판이 끝나지 않았다. launch가 약 1078 s(벽시계) 뒤 실행기 상한에 끊겨(`launch rc=143`) `events.csv` · 요약이 없고, 도크 판정은 "no single events.csv"로 판정 불가, G4 항목 4 · 5 · 6은 값 없음으로 실패다. RTF 0.992.
+- [확정] 판이 시작되고 약 60 s 뒤 WORK에 도킹한 pode1이 O_IN으로 가는 길을 NavFn이 "(1.83, 0.41) → (1.65, 0.55) 계획 실패(tolerance 0.05)"로 8번 내지 못했고, pode1은 RECOVERING → BLOCKED가 되었다. 관제는 W 출구 다섯 이음(Q1→W, Q1→W_F, W_F→M_E, W→W_X, W→M_E)을 (1.91, 0.41) 막힘으로 표시하고 pode1을 W로 물렸다. 그 뒤로 판이 끝날 때까지 "BLOCK_CONFIRMED (1.91, 0.41) still blocked"만 5 s마다 나왔다. pode3은 Q1, pode2는 P-1에서 WORK가 비기를 기다렸다.
+- [확정] 1214b의 시뮬 WORK 도킹 끝 자리는 x −5.8 ~ −6.5 cm · y −5.8 ~ −7.3 cm다(이 판 2번, 같은 코드의 H4 3판 12번). `09793918e` R5는 x −0.2 ~ −0.9 cm · y −3.5 ~ −4.5 cm였다. 시뮬은 `dock_front` 기본 true(팀 #61)라 W_F에서 대역 도크로 들어가고, 대역은 로봇을 옮기지 않는다(`dock_stand_in.py`, 허용 0.15 m). H4 3판은 같은 끝 자리에서도 계획 실패가 0이었다.
+- [추측] W_F 근처에 선 로봇에서 M_E로 나가는 길이 costmap에서 막힌다. 실물 키트는 `dock_front`를 끄므로 이 시뮬 도킹 흐름은 실물과 다르다. 원인은 가르지 않았다.
+
+### 10.3 R6 간헐
+
+- 1판(20:4x): 출고 8/8, 판 전체 접촉 0(최소 0.063 m), 벽 · 진열대 최소 0.0236 m, 모든 로봇 IDLE, 도크 실패 0. `CLEAN_HOME goes home to P-1: cannot yield to pode1: no place out of its way` 4번, 그 가운데 2번은 4 ~ 5 s 뒤 `CLEAN_STUCK cannot go home to P-1 for 5 s, stands still`(1 · 2 times). O_IN 앞 52.9 s(기록만).
+- 2판(20:57): 모든 항목 지킴. 출고 8/8, 최소 0.068 m, 벽 · 진열대 0.0186 m, O_IN 앞 81.2 s(기록만).
+- 창 1의 확인(읽기만, 창 2가 다시 하지 않음): 1판의 "집으로 감" 4번은 `231a7d61a`의 회전 검사를 켜든 끄든 붙어 설 자리가 같았다(서쪽 · 북쪽 끝 세 번은 자리 0, 하나는 운반 로봇 길 거르기로 버림). `CLEAN_STUCK`은 집 쪽 길 문제로 따로 봐야 한다. 비교: 같은 동기화 main에서 `231a7d61a` 없이 돈 H4 3판(`f2e2149a4`)은 `CLEAN_STUCK` 0, 집으로 감 0 · 0 · 2번.
+
+### 10.4 0.11: 회귀 뒤 새 끝 (21:2x)
+
+- 새 끝 `0cb3a0378`(`53d3e4890` = `7a7a03f93` + 창 1 `959a88d48` + 창 1 `e21041ecb`, 그 위 README 설명 한 커밋). push함.
+- 확인 1 [확정]: `git diff --stat 7a7a03f93 53d3e4890`은 `tools/real_pode/real_pode.launch.py` · `tools/test/test_real_pode.py` · `pc/fleet_core/test/data/coverage_plan_before_corner_arc.json` · `pc/fleet_core/test/test_coverage_edge.py` 넷뿐이다(4 files, +21 −3).
+- 확인 2 ~ 4 [확정](깨끗한 WSL 사본 `~/gg_build/r1214b_tip`, R1 빌드 install, 도메인 39, 잠금 `~/.s1211_pinned.lock`): `test_real_pode.py` 203 passed, `test_robots.sh`(BASE_REV=a3b81e005) 실패 0, `test_coverage_edge.py` 30 passed. 그래서 새 끝을 후보로 올린다.
+- 새 끝에서도 10.1의 1번(ZoneWorld 5건)은 실패로 남는다. 새 끝으로 R0 ~ R7을 다시 돌지는 않았다(바뀐 파일이 Gazebo · 헤드리스 장면이 쓰지 않는 launch 파일과 시험뿐이라서).

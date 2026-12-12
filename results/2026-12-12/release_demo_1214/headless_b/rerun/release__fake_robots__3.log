@@ -1,0 +1,25 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_seeds_that_used_to_stick_finish_their_orders[2] _____________
+
+seed = 2
+
+    @pytest.mark.parametrize("seed", [2, 5])
+    def test_seeds_that_used_to_stick_finish_their_orders(seed):
+        w = ZoneWorld(layout="v7", seed=seed, robots=dict(STARTS), cleaners=(CLEANER,))
+        w.run_until(w.orders_done, 600)
+>       assert w.orders_done()
+E       assert False
+E        +  where False = <bound method ZoneWorld.orders_done of <fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0>>()
+E        +    where <bound method ZoneWorld.orders_done of <fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0>> = <fake_robots.world.world.ZoneWorld object at 0x75d58c4438c0>.orders_done
+
+test/test_world_cleaner.py:139: AssertionError
+----------------------------- Captured stderr call -----------------------------
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+- generated xml file: /home/pjw/gg_build/r1214/rerun/release__fake_robots__3.xml -
+=========================== short test summary info ============================
+FAILED test/test_world_cleaner.py::test_seeds_that_used_to_stick_finish_their_orders[2]
+1 failed in 5.08s

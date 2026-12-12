@@ -1,0 +1,10 @@
+release fake_robots 1 rc=0 1 passed in 2.48s
+release fake_robots 2 rc=1 1 failed in 7.41s
+release fake_robots 3 rc=1 1 failed in 5.08s
+release fake_robots 4 rc=1 1 failed in 5.16s
+release fake_robots 5 rc=1 1 failed in 6.80s
+release fleet_core 6 rc=1 1 failed in 0.36s
+release fleet_manager 7 rc=0 1 passed in 78.87s (0:01:18)
+release pode_fsm 8 rc=1 1 failed in 39.07s
+release tools_test 9 rc=1 1 failed in 21.72s
+release tools_test 10 rc=1 1 failed in 21.68s

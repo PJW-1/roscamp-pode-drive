@@ -1,0 +1,22 @@
+[WARN] [ros2bag]: Positional "topics" argument deprecated. Please use optional "--topics" argument instead.
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1797076967.758844049] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1797076967.758858749] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1797076967.763527149] [rosbag2_recorder]: Starting recording to '/home/pjw/gz_runs/r1214/b1/cleaner/run2/bag'
+[INFO] [1797076967.765450749] [rosbag2_recorder]: Listening for topics...
+[INFO] [1797076967.765467249] [rosbag2_recorder]: Recording...
+[INFO] [1797076967.765483749] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1797076969.723364850] [rosbag2_recorder]: Subscribed to topic '/pode3/tf'
+[INFO] [1797076969.732544850] [rosbag2_recorder]: Subscribed to topic '/pode3/amcl_pose'
+[INFO] [1797076969.992958350] [rosbag2_recorder]: Subscribed to topic '/pode3/cmd_vel'
+[INFO] [1797076970.558455750] [rosbag2_recorder]: Subscribed to topic '/pode3/state'
+[INFO] [1797076970.632445450] [rosbag2_recorder]: Subscribed to topic '/pode3/plan'
+[INFO] [1797076971.324105250] [rosbag2_recorder]: Subscribed to topic '/pode3/scan'
+[INFO] [1797076971.326673050] [rosbag2_recorder]: Subscribed to topic '/pode3/sim/truth'
+[INFO] [1797076971.331082750] [rosbag2_recorder]: Subscribed to topic '/pode3/odom'
+[INFO] [1797076971.366353450] [rosbag2_recorder]: Subscribed to topic '/pode3/tf_static'
+[INFO] [1797076981.023972270] [rosbag2_recorder]: Subscribed to topic '/central/events'
+[INFO] [1797077266.718796821] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1797077266.719046221] [rosbag2_recorder]: Pausing recording.
+[INFO] [1797077266.719115621] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797077266.725961521] [rosbag2_recorder]: Recording stopped
+[INFO] [1797077266.728738621] [rosbag2_recorder]: Event publisher thread: Exited

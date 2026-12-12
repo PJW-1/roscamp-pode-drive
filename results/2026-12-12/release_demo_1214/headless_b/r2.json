@@ -1,0 +1,163 @@
+{
+ "item": "R2",
+ "counts": {
+  "passed": 7067,
+  "skipped": 44,
+  "failed": 17
+ },
+ "known_failures": [
+  [
+   "design_db",
+   "<run>",
+   "exit code"
+  ],
+  [
+   "design_logdb",
+   "<run>",
+   "exit code"
+  ],
+  [
+   "log_ingest",
+   "<run>",
+   "exit code"
+  ],
+  [
+   "log_recorder",
+   "",
+   "test.test_node"
+  ],
+  [
+   "log_recorder",
+   "",
+   "test.test_writer"
+  ],
+  [
+   "log_recorder",
+   "",
+   "test.test_writer_db"
+  ],
+  [
+   "service_bridge",
+   "<run>",
+   "exit code"
+  ]
+ ],
+ "known_not_failing": [],
+ "env_failures": [],
+ "reruns": [
+  {
+   "test": [
+    "fake_robots",
+    "test.test_ros_central",
+    "test_orders_are_released_at_their_time_in_order"
+   ],
+   "target": "test/test_ros_central.py::test_orders_are_released_at_their_time_in_order",
+   "rerun": "passed",
+   "result": "간헐(다시 돌아 통과)"
+  },
+  {
+   "test": [
+    "fake_robots",
+    "test.test_world_cleaner",
+    "test_a_lap_ends_at_home"
+   ],
+   "target": "test/test_world_cleaner.py::test_a_lap_ends_at_home",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  },
+  {
+   "test": [
+    "fake_robots",
+    "test.test_world_cleaner",
+    "test_seeds_that_used_to_stick_finish_their_orders[2]"
+   ],
+   "target": "test/test_world_cleaner.py::test_seeds_that_used_to_stick_finish_their_orders[2]",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  },
+  {
+   "test": [
+    "fake_robots",
+    "test.test_world_cleaner",
+    "test_seeds_that_used_to_stick_finish_their_orders[5]"
+   ],
+   "target": "test/test_world_cleaner.py::test_seeds_that_used_to_stick_finish_their_orders[5]",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  },
+  {
+   "test": [
+    "fake_robots",
+    "test.test_world_cleaner",
+    "test_transport_orders_still_finish"
+   ],
+   "target": "test/test_world_cleaner.py::test_transport_orders_still_finish",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  },
+  {
+   "test": [
+    "fleet_core",
+    "test.test_coverage_edge",
+    "test_default_plan_is_the_plan_from_before_the_corner_arc[v7]"
+   ],
+   "target": "test/test_coverage_edge.py::test_default_plan_is_the_plan_from_before_the_corner_arc[v7]",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  },
+  {
+   "test": [
+    "fleet_manager",
+    "test.test_scenario_integration",
+    "test_scenario_finishes_and_matches_the_contract[order_burst]"
+   ],
+   "target": "test/test_scenario_integration.py::test_scenario_finishes_and_matches_the_contract[order_burst]",
+   "rerun": "passed",
+   "result": "간헐(다시 돌아 통과)"
+  },
+  {
+   "test": [
+    "pode_fsm",
+    "test.test_ros_no_motion",
+    "test_zone_goals_give_the_same_sequences_as_fake_pode"
+   ],
+   "target": "test/test_ros_no_motion.py::test_zone_goals_give_the_same_sequences_as_fake_pode",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  },
+  {
+   "test": [
+    "tools_test",
+    "test.test_real_pode",
+    "test_launch_dock_aside_moves_real_fsm_server[false-dock-dock_fsm]"
+   ],
+   "target": "test/test_real_pode.py::test_launch_dock_aside_moves_real_fsm_server[false-dock-dock_fsm]",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  },
+  {
+   "test": [
+    "tools_test",
+    "test.test_real_pode",
+    "test_launch_dock_aside_moves_real_fsm_server[true-dock_fsm-dock]"
+   ],
+   "target": "test/test_real_pode.py::test_launch_dock_aside_moves_real_fsm_server[true-dock_fsm-dock]",
+   "rerun": "failed",
+   "result": "불합격(두 번 실패)"
+  }
+ ],
+ "verdict": "FAIL",
+ "why": [],
+ "intermittent": [
+  [
+   "fake_robots",
+   "test.test_ros_central",
+   "test_orders_are_released_at_their_time_in_order"
+  ],
+  [
+   "fleet_manager",
+   "test.test_scenario_integration",
+   "test_scenario_finishes_and_matches_the_contract[order_burst]"
+  ]
+ ]
+}

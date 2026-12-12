@@ -1,0 +1,15 @@
+[INFO] [1797072956.136350037] [board_trips_stub]: 브리지 대역(DB 없음): list_board_trips 0건 · list_open_trips 0건 · hello · report_trip · report_command 서버 열림, mode TEST 발행. 진짜 브리지와 같은 도메인 금지
+[INFO] [1797072963.982912743] [board_trips_stub]: hello fleet boot_id=456f5a10-cd28-4044-b23a-21ba507e6666 epoch=1
+[INFO] [1797072964.128097145] [board_trips_stub]: report_command d70f8e5a-7a46-41e2-b462-441568d25091 force_input arm_ship ACCEPTED
+[INFO] [1797072968.607438245] [board_trips_stub]: report_trip O-001 FILLING '' placed={} missing={}
+[INFO] [1797072969.355381236] [board_trips_stub]: report_trip O-001 FILLING '' placed={'C': 1} missing={}
+[INFO] [1797072969.557782733] [board_trips_stub]: report_trip O-001 FILLING '' placed={'A': 1, 'C': 1} missing={}
+[INFO] [1797072969.781898731] [board_trips_stub]: report_trip O-001 TRANSPORTING '' placed={'A': 1, 'C': 1} missing={}
+[INFO] [1797072971.777260507] [board_trips_stub]: report_trip O-002 FILLING '' placed={} missing={}
+[INFO] [1797072972.448868199] [board_trips_stub]: report_trip O-002 FILLING '' placed={'B': 1} missing={}
+[INFO] [1797072972.649044297] [board_trips_stub]: report_trip O-002 FILLING '' placed={'B': 1, 'D': 1} missing={}
+[INFO] [1797072972.927222793] [board_trips_stub]: report_trip O-002 TRANSPORTING '' placed={'B': 1, 'D': 1} missing={}
+[INFO] [1797072975.766046573] [board_trips_stub]: report_trip O-001 SHIPPED '' placed={'A': 1, 'C': 1} missing={}
+[INFO] [1797072979.455847270] [board_trips_stub]: report_command a25dbeae-9739-4051-bddc-20b6620395e7 manual_ship pode3 ACCEPTED
+[INFO] [1797072979.562465770] [board_trips_stub]: report_command 8325a8ca-e842-4097-b9ce-622bb438af00 force_input arm_ship ACCEPTED
+[INFO] [1797072983.241981668] [board_trips_stub]: report_trip O-002 SHIPPED '' placed={'B': 1, 'D': 1} missing={}

@@ -1,0 +1,23 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________________ test_transport_orders_still_finish ______________________
+
+fleet = (<fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0>, {'HALL'})
+
+    def test_transport_orders_still_finish(fleet):
+        w, _ = fleet
+>       assert w.orders_done()
+E       assert False
+E        +  where False = <bound method ZoneWorld.orders_done of <fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0>>()
+E        +    where <bound method ZoneWorld.orders_done of <fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0>> = <fake_robots.world.world.ZoneWorld object at 0x7c866d26e4e0>.orders_done
+
+test/test_world_cleaner.py:35: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+- generated xml file: /home/pjw/gg_build/r1214/rerun/release__fake_robots__5.xml -
+=========================== short test summary info ============================
+FAILED test/test_world_cleaner.py::test_transport_orders_still_finish - asser...
+1 failed in 6.80s

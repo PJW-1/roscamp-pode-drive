@@ -1,0 +1,1 @@
+{"item": "R4", "verdict": "PASS", "cases": {"take_full": {"pass": true, "failed_checks": []}, "lock": {"pass": true, "failed_checks": []}, "put_empty": {"pass": true, "failed_checks": []}}}

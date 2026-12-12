@@ -1,0 +1,240 @@
+[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-12-21-02-47-635026-DESKTOP-6OULORO-243665
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [gz_server-1]: process started with pid [243707]
+[INFO] [parameter_bridge-2]: process started with pid [243708]
+[INFO] [robot_state_publisher-3]: process started with pid [243709]
+[INFO] [create-4]: process started with pid [243710]
+[INFO] [component_container_isolated-5]: process started with pid [243711]
+[INFO] [scan_filter-6]: process started with pid [243712]
+[INFO] [pode_fsm_node-7]: process started with pid [243713]
+[INFO] [sim_stand_in-8]: process started with pid [243714]
+[INFO] [wait_ready-9]: process started with pid [243715]
+[robot_state_publisher-3] [INFO] [1797076969.141684550] [pode3.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1797076969.147663350] [pode3.ros_gz_sim]: Waiting messages on topic [/pode3/robot_description].
+[parameter_bridge-2] [INFO] [1797076969.211950950] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797076969.213142350] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/scan (gz.msgs.LaserScan) -> /model/pode3/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797076969.216031650] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/odom (gz.msgs.Odometry) -> /model/pode3/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797076969.218281250] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/tf (gz.msgs.Pose_V) -> /model/pode3/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797076969.220538150] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/joint_states (gz.msgs.Model) -> /model/pode3/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797076969.221229950] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode3/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode3/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797076969.222225650] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode3/truth (gz.msgs.Odometry) -> /model/pode3/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[create-4] [INFO] [1797076969.681594750] [pode3.ros_gz_sim]: Entity creation successful.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[INFO] [create-4]: process has finished cleanly [pid 243710]
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[sim_stand_in-8] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[sim_stand_in-8] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[sim_stand_in-8] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[sim_stand_in-8] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[sim_stand_in-8] [INFO] [1797076970.023492150] [sim_stand_in]: sim stand-in: SIM DOCK STUB and truth for ['pode3']
+[pode_fsm_node-7] [INFO] [1797076970.216954150] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[sim_stand_in-8] [INFO] [1797076970.258598750] [pode3.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True
+[sim_stand_in-8] [INFO] [1797076970.281651750] [pode3.peer_obstacles]: pode3: bodies of [], radius 0.075 m, standing as footprint, lane 0.3 m of []
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 1.3 s, starting /pode3/lifecycle_manager_navigation
+[pode_fsm_node-7] [INFO] [1797076970.613667350] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[scan_filter-6] [WARN] [1797076973.035129652] [pode3.scan_filter]: no TF map <- rplidar_link: "map" passed to lookupTransform argument target_frame does not exist. 
+[component_container_isolated-5] [WARN] [1797076973.485485253] [pode3.controller_server]: Parameter controller_server.verbose not found
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[pode_fsm_node-7] [INFO] [1797076975.503931956] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-7] [INFO] [1797076978.107799961] [pode3.pode_fsm]: start pose trusted: score 1.00 over 51 beams at (0.12, 0.10, 90 deg)
+[wait_ready-9] [INFO] [1797076979.326928663] [wait_ready]: all robots IDLE: ['pode3']
+[INFO] [wait_ready-9]: process has finished cleanly [pid 243715]
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [fleet_manager_node-10]: process started with pid [243981]
+[INFO] [fake_workcell_node-11]: process started with pid [243982]
+[INFO] [fake_arm_node-12]: process started with pid [243983]
+[INFO] [fake_central_node-13]: process started with pid [243984]
+[INFO] [fake_bridge_node-14]: process started with pid [243985]
+[INFO] [fleet_check-15]: process started with pid [243986]
+[fleet_check-15] [INFO] [1797076980.463214867] [recovery_probe]: recovery probe for ['pode3'] -> /home/pjw/gz_runs/r1214/b1/cleaner/run2
+[fake_central_node-13] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_central_node-13] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_central_node-13] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_central_node-13] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_arm_node-12] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_arm_node-12] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_arm_node-12] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_arm_node-12] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_check-15] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_check-15] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_check-15] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_check-15] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_workcell_node-11] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_workcell_node-11] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fake_workcell_node-11] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fake_workcell_node-11] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_check-15] [INFO] [1797076980.542588667] [fleet_check]: fleet check for ['pode3'] -> /home/pjw/gz_runs/r1214/b1/cleaner/run2/fleet_check.json
+[fleet_manager_node-10] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_manager_node-10] fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-10] fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_manager_node-10] fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[fleet_manager_node-10] [INFO] [1797076981.901797374] [fleet_manager]: system mode TEST, telling the robots; dispatch waits until every Pode reports it or 2 s
+[fleet_manager_node-10] [INFO] [1797076983.241493081] [fleet_manager]: bridge epoch 1 (boot_id caefff98-0a53-4568-b306-6f762b7005b5)
+[fleet_manager_node-10] [INFO] [1797076983.242287581] [fleet_manager]: system mode TEST came, dispatch opens (every Pode reports it)
+[fleet_manager_node-10] [INFO] [1797076983.244813181] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-10] [INFO] [1797076983.245665881] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['E-1', 'P-1']
+[parameter_bridge-2] [INFO] [1797076983.249358081] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[fleet_manager_node-10] [INFO] [1797076984.852039090] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['E-1', 'E-2', 'E-3', 'P-1']
+[fleet_manager_node-10] [INFO] [1797076989.952582507] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-10] [INFO] [1797076989.954474207] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-10] [INFO] [1797076996.950125509] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-10] [INFO] [1797076996.973700209] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1797077003.947958501] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-10] [INFO] [1797077003.950519501] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1797077011.145645528] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-10] [INFO] [1797077011.165481228] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-10] [INFO] [1797077017.953983956] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-10] [INFO] [1797077017.955181256] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-10] [INFO] [1797077023.047768761] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-10] [INFO] [1797077023.049191361] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1797077027.445158556] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-10] [INFO] [1797077027.446009156] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-10] [INFO] [1797077034.842583850] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-10] [INFO] [1797077034.853492250] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[fleet_manager_node-10] [INFO] [1797077039.269052455] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-10] [INFO] [1797077039.270071155] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_check-15] [INFO] [1797077040.542693258] [fleet_check]: min distance None m None, stops 0 (0 while MOVING), outside held zones 0/1591 (no zone held 0), sim 59.94 s, rtf 1.0
+[fleet_manager_node-10] [INFO] [1797077056.156196984] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-10] [INFO] [1797077056.157071784] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1797077061.646355651] [fleet_manager]: CLEAN_LINE_DONE line 10 (11/14)
+[fleet_manager_node-10] [INFO] [1797077061.676285950] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-10] [INFO] [1797077069.749193330] [fleet_manager]: CLEAN_LINE_DONE line 11 (12/14)
+[fleet_manager_node-10] [INFO] [1797077069.750082130] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'E-3', 'P-3']
+[fleet_manager_node-10] [INFO] [1797077074.949592119] [fleet_manager]: CLEAN_LINE_DONE line 12 (13/14)
+[fleet_manager_node-10] [INFO] [1797077074.950435819] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']
+[fleet_manager_node-10] [INFO] [1797077083.146729992] [fleet_manager]: CLEAN_LINE_DONE line 13 (14/14)
+[fleet_manager_node-10] [INFO] [1797077083.167794492] [fleet_manager]: CLEAN_SENT edge 0 to clean_edge_0, holds ['GAP_S', 'E-3', 'P-3']
+[fleet_manager_node-10] [INFO] [1797077090.954419872] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 0 (1/4)
+[fleet_manager_node-10] [INFO] [1797077090.970215872] [fleet_manager]: CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'E-3', 'P-3']
+[fleet_manager_node-10] [INFO] [1797077099.557319115] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 1 (2/4)
+[fleet_manager_node-10] [INFO] [1797077099.558294415] [fleet_manager]: CLEAN_SENT edge 2 to clean_edge_2, holds ['Q1', 'Q2']
+[fleet_check-15] [INFO] [1797077100.542876117] [fleet_check]: min distance None m None, stops 0 (0 while MOVING), outside held zones 0/3258 (no zone held 0), sim 119.95 s, rtf 1.0
+[fleet_manager_node-10] [INFO] [1797077107.193309524] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 2 (3/4)
+[fleet_manager_node-10] [INFO] [1797077107.194279124] [fleet_manager]: CLEAN_SENT edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']
+[fleet_manager_node-10] [INFO] [1797077131.021140259] [fleet_manager]: CLEAN_EDGE_LEG_DONE edge 3 (4/4)
+[fleet_manager_node-10] [INFO] [1797077131.021779359] [fleet_manager]: CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []
+[fleet_manager_node-10] [INFO] [1797077131.022900459] [fleet_manager]: CLEAN_SENT back to E-1, holds ['E-1', 'P-1']
+[fleet_manager_node-10] [INFO] [1797077136.250456186] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+[fleet_manager_node-10] [INFO] [1797077139.479154702] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 156.1 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, at P-1, edge 4/4
+[fleet_manager_node-10] [INFO] [1797077139.479782702] [fleet_manager]: CLEAN_LAPS_END 1 laps done, stays at P-1
+[fleet_check-15] [INFO] [1797077170.542985380] [fleet_check]: min distance None m None, stops 1 (1 while MOVING), outside held zones 0/5197 (no zone held 0), sim 189.76 s, rtf 0.999
+[parameter_bridge-2] [INFO] [1797077230.541787098] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[fleet_check-15] {"min_distance_m": null, "min_distance_pair": null, "min_distance_at_s": null, "stops": 1, "stops_while_moving": 1, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 6853, "sim_span_s": 249.37, "wall_span_s": 249.94, "real_time_factor": 0.998, "keepout_depth_m": 0.0, "keepout_zone": null, "keepout_robot": null, "keepout_at_s": null, "robots": {"pode3": {"stops": 1, "stops_while_moving": 1, "outside_held_samples": 0, "no_zone_held_samples": 0, "zone_samples": 6853, "worst_outside_m": 0.0, "keepout_depth_m": 0.0, "keepout_samples": 0, "keepout_checked_samples": 6853}}}
+[robot_state_publisher-3] [INFO] [1797077230.542640398] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[fake_workcell_node-11] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[sim_stand_in-8] Traceback (most recent call last):
+[sim_stand_in-8]   File "/home/pjw/gg_build/r1214/release/src/install/fleet_gz_sim/lib/fleet_gz_sim/sim_stand_in", line 33, in <module>
+[sim_stand_in-8]     sys.exit(load_entry_point('fleet-gz-sim==0.1.0', 'console_scripts', 'sim_stand_in')())
+[sim_stand_in-8]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[sim_stand_in-8]   File "/home/pjw/gg_build/r1214/release/src/install/fleet_gz_sim/lib/python3.12/site-packages/fleet_gz_sim/stand_in_node.py", line 323, in main
+[sim_stand_in-8]     executor.spin()
+[sim_stand_in-8]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[sim_stand_in-8]     self._spin_once_impl()
+[sim_stand_in-8]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 991, in _spin_once_impl
+[sim_stand_in-8]     handler, entity, node = self.wait_for_ready_callbacks(
+[sim_stand_in-8]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[sim_stand_in-8]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[sim_stand_in-8]     return next(self._cb_iter)
+[sim_stand_in-8]            ^^^^^^^^^^^^^^^^^^^
+[sim_stand_in-8]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[sim_stand_in-8]     wait_set = _rclpy.WaitSet(
+[sim_stand_in-8]                ^^^^^^^^^^^^^^^
+[sim_stand_in-8] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[fake_bridge_node-14] Traceback (most recent call last):
+[fake_bridge_node-14]   File "/home/pjw/gg_build/r1214/release/src/install/fake_robots/lib/fake_robots/fake_bridge_node", line 33, in <module>
+[fake_bridge_node-14]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_bridge_node')())
+[fake_bridge_node-14]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_bridge_node-14]   File "/home/pjw/gg_build/r1214/release/src/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_bridge_node.py", line 132, in main
+[fake_bridge_node-14]     rclpy.spin(node)
+[fake_bridge_node-14]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[fake_bridge_node-14]     executor.spin_once()
+[fake_bridge_node-14]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[fake_bridge_node-14]     self._spin_once_impl(timeout_sec)
+[fake_bridge_node-14]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[fake_bridge_node-14]     handler, entity, node = self.wait_for_ready_callbacks(
+[fake_bridge_node-14]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_bridge_node-14]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[fake_bridge_node-14]     return next(self._cb_iter)
+[fake_bridge_node-14]            ^^^^^^^^^^^^^^^^^^^
+[fake_bridge_node-14]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 785, in _wait_for_ready_callbacks
+[fake_bridge_node-14]     raise ExternalShutdownException()
+[fake_bridge_node-14] rclpy.executors.ExternalShutdownException
+[fleet_manager_node-10] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 243708]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 243709]
+[component_container_isolated-5] [ERROR] [1797077230.706713998] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[sim_stand_in-8] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[sim_stand_in-8] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[sim_stand_in-8] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[INFO] [fake_central_node-13]: process has finished cleanly [pid 243984]
+[component_container_isolated-5] [WARN] [1797077230.781333598] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077230.781372098] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077230.781379798] [pode3.amcl]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1797077230.781720298] [pode3.lifecycle_manager_localization]: Failed to change state for node: amcl
+[component_container_isolated-5] [WARN] [1797077230.781877798] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077230.781887098] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077230.781890098] [pode3.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1797077230.782104798] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-5] [WARN] [1797077230.782242298] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077230.782250098] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077230.782252298] [pode3.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1797077230.782489898] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-5] [WARN] [1797077230.782607198] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077230.782615598] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077230.782618198] [pode3.amcl]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797077230.782982798] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077230.782994198] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077230.782998798] [pode3.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797077230.783404098] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077230.783435698] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077230.783441298] [pode3.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[INFO] [fleet_check-15]: process has finished cleanly [pid 243986]
+[INFO] [fake_workcell_node-11]: process has finished cleanly [pid 243982]
+[INFO] [scan_filter-6]: process has finished cleanly [pid 243712]
+[INFO] [fake_arm_node-12]: process has finished cleanly [pid 243983]
+[ERROR] [fake_bridge_node-14]: process has died [pid 243985, exit code 1, cmd '/home/pjw/gg_build/r1214/release/src/install/fake_robots/lib/fake_robots/fake_bridge_node --ros-args -r __node:=fake_bridge --params-file /tmp/launch_params_h7fa2wf4'].
+[INFO] [pode_fsm_node-7]: process has finished cleanly [pid 243713]
+[INFO] [fleet_manager_node-10]: process has finished cleanly [pid 243981]
+[component_container_isolated-5] [ERROR] [1797077230.884840998] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[ERROR] [sim_stand_in-8]: process has died [pid 243714, exit code 1, cmd '/home/pjw/gg_build/r1214/release/src/install/fleet_gz_sim/lib/fleet_gz_sim/sim_stand_in --ros-args -r __node:=sim_stand_in --params-file /tmp/launch_params__p_ojsc8'].
+[component_container_isolated-5] [WARN] [1797077232.118690401] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077232.118737101] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077232.118742601] [pode3.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [ERROR] [1797077232.119106201] [pode3.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-5] [WARN] [1797077232.165257401] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077232.165282001] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077232.165287301] [pode3.bt_navigator]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797077232.231758201] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077232.231800401] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077232.231807501] [pode3.behavior_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] [WARN] [1797077232.479156701] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [WARN] [1797077232.479195901] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-5] [ERROR] [1797077232.479201001] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-5] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [gz_server-1]: process has died [pid 243707, exit code -11, cmd 'gz sim -r -s -v 2 /home/pjw/gg_build/r1214/release/src/install/fleet_gz_sim/share/fleet_gz_sim/worlds/arena_v7.sdf'].
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[INFO] [component_container_isolated-5]: sending signal 'SIGINT' to process[component_container_isolated-5]
+[ERROR] [component_container_isolated-5]: process has died [pid 243711, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=True --params-file /tmp/launch_params_xplbanev -r /tf:=tf -r /tf_static:=tf_static'].

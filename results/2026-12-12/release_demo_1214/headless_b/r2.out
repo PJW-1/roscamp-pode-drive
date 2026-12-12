@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "counts": {"passed": 7067, "skipped": 44, "failed": 17}, "intermittent": [["fake_robots", "test.test_ros_central", "test_orders_are_released_at_their_time_in_order"], ["fleet_manager", "test.test_scenario_integration", "test_scenario_finishes_and_matches_the_contract[order_burst]"]]}

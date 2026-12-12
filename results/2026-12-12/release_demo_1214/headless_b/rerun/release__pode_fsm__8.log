@@ -1,0 +1,46 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_zone_goals_give_the_same_sequences_as_fake_pode _____________
+
+rclpy_session = <module 'rclpy' from '/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py'>
+tmp_path = PosixPath('/tmp/pytest-of-pjw/pytest-37/test_zone_goals_give_the_same_0')
+
+    def test_zone_goals_give_the_same_sequences_as_fake_pode(rclpy_session, tmp_path):
+        fake = run(rclpy_session, tmp_path, fake_pode, zone_steps)
+        real = run(rclpy_session, tmp_path, no_motion, zone_steps)
+        for name in fake:
+            f, r = stable(fake[name]), stable(real[name])
+            if name == "dock":  # KNOWN_DIFFERENCES["dock DONE"]
+                f["feedback"] = [p for p in f["feedback"] if p != "DONE"]
+                assert r["feedback"] == ["APPROACH", "ALIGN", "DONE"]
+                r["feedback"] = r["feedback"][:-1]
+>           assert r == f, name
+E           AssertionError: dock
+E           assert {'feedback': ...G', 'DOCKED']} == {'feedback': ...ING', 'IDLE']}
+E             Omitting 2 identical items, use -vv to show
+E             Differing items:
+E             {'states': ['IDLE', 'DOCKING', 'DOCKED']} != {'states': ['IDLE', 'DOCKING', 'IDLE']}
+E             {'result': (True,)} != {'result': (False,)}
+E             Use -v to get more diff
+
+test/test_ros_no_motion.py:377: AssertionError
+----------------------------- Captured stderr call -----------------------------
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+[INFO] [1797077049.094606343] [pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1797077049.107385343] [pode_fsm]: pode_fsm for pode1 ready (NO MOTION: goals succeed after a wait, nothing drives)
+[INFO] [1797077052.723482888] [pode_fsm]: goal ended: CANCELED
+[INFO] [1797077054.535111686] [pode_fsm]: goal ended: CANCELED
+[INFO] [1797077055.120715885] [pode_fsm]: goal ended: PATH_NOT_CONNECTED
+[INFO] [1797077058.723931682] [pode_fsm]: backup #1 0.030 m (self-recovery attempts 0)
+[INFO] [1797077059.552538581] [pode_fsm]: backup #1 succeeded OK after 0.000 m
+- generated xml file: /home/pjw/gg_build/r1214/rerun/release__pode_fsm__8.xml --
+=========================== short test summary info ============================
+FAILED test/test_ros_no_motion.py::test_zone_goals_give_the_same_sequences_as_fake_pode
+1 failed in 39.07s

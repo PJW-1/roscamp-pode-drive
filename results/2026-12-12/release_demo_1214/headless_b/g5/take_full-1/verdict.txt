@@ -1,0 +1,2 @@
+take_full-1: scenario PASS: shipped 2, partial 0, held 0 of 2 in 96 s, results in /home/pjw/gg_build/r1214/g5/take_full-1/result
+take_full-1 g5_check rc=0
