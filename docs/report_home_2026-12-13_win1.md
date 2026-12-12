@@ -156,7 +156,7 @@ H4 첫 시도(00:09:33 시작)는 무효다. 00:10:01에 Windows의 Hyper-V 호�
 
 - clean_avoid는 관문 불합격이라 넘길 기능이 없다. `clean_avoid` · `clean_stuck_on_refusal` 둘 다 기본 꺼짐 그대로 두고, release/demo-1214b에 합치지 않는다. 창 2는 일요일 최종 회귀 트리와 `demo_1214_on.conf`에서 뺐다고 회신했다.
 - B 3의 월요일 실물 대응 규칙은 창 2가 `cleaner_1214b.md` 7절에 이미 넣었다(1절).
-- 브랜치 `feat/clean-avoid-1213`(코드 끝 9b142395d, 판 결과 기록 30d87913a: `results/2026-12-13/clean_avoid/README.md` 결과 절과 `runs/` 판정 파일)는 개인 origin에만 있다(main · release 병합 없음). 나중에 다시 다룰 때는 디벨롭 D4(돌아가는 다리의 띠 폭)부터 정해야 S1 · S2 같은 자리에서 돌아갈 수 있다.
+- 브랜치 `feat/clean-avoid-1213`(코드 끝 9b142395d, 판 결과 기록 30d87913a · dae4f19a0: `results/2026-12-13/clean_avoid/README.md` 결과 절과 `runs/` 판정 파일)는 개인 origin에만 있다(main · release 병합 없음). 나중에 다시 다룰 때는 디벨롭 D4(돌아가는 다리의 띠 폭)부터 정해야 S1 · S2 같은 자리에서 돌아갈 수 있다.
 
 ## 6. 사용자 결정 대기
 
