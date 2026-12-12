@@ -1,6 +1,7 @@
 # 월요일(12-14) 학원 실물 준비물 한 장
 
-> **기준 트리: `release/demo-1214`, 코드 커밋 `09793918e`** (12-12 05:0x). 그 뒤 브랜치 끝에 더한 커밋은 이 문서 같은 문서뿐이다(`git diff --stat 09793918e origin/release/demo-1214 -- . ':!docs'`가 비어야 한다). 모든 명령은 이 트리를 빌드한 학원 PC와, 이 트리를 배포한 로봇 세 대에서 친다.
+> **후보가 둘이다. 어느 것을 쓸지는 사용자가 고른다(아래 "후보 둘" 절).** ① `release/demo-1214` 코드 커밋 `09793918e`(12-12 05:0x, 팀 dev 12-11 동기화 없음) ② `release/demo-1214b` `0cb3a0378`(12-12 19:48에 `7a7a03f93`로 만들고 회귀를 돈 뒤 21:2x에 시험 · launch 고침 둘을 더함, 동기화가 들어간 새 개인 main `64a17e711`에서 만듦). 이 문서의 명령과 0 · 1 ~ 6절의 설명은 ①을 기준으로 적었고, ②를 쓰면 달라지는 단계는 "후보 둘" 절의 표에 모았다.
+> ① 기준 설명: **기준 트리: `release/demo-1214`, 코드 커밋 `09793918e`** (12-12 05:0x). 그 뒤 브랜치 끝에 더한 커밋은 이 문서 같은 문서뿐이다(`git diff --stat 09793918e origin/release/demo-1214 -- . ':!docs'`가 비어야 한다). 모든 명령은 이 트리를 빌드한 학원 PC와, 이 트리를 배포한 로봇 세 대에서 친다.
 > 배포는 늘 **[사용자 확인]**이다. 이 문서의 어느 명령도 사용자 말 없이 배포하지 않는다.
 
 - 원칙(사용자 12-12 02:40): 시연 설정은 월요일 통과본으로 고정한다. 디벨롭은 기본 꺼짐으로만 넣었다. 안전 검사는 느슨하게 하지 않는다. 같은 실패가 두 번 나면 그 단계는 멈추고 대안 줄로 간다.
@@ -19,6 +20,34 @@
 | 6 | 청소 한 바퀴(원호) | 꼭 | `cleaner.md` 6 |
 | 7 | 시연 한 판(운반 + 청소 동시, 영상) | 꼭 | 이 파일 5절, 청소 확인은 `cleaner.md` 7 |
 | 8 | 남으면: A3h1 기록 칸, 꺼진 Pode 치우기(`/fleet/confirm_clear`) 연습, 재시작 복구(팀 #63 ~ #65가 dev에 들어갔으면) | 남으면 | `nav.md` 8, `cleaner.md` 8 |
+
+## 후보 둘 (12-12 저녁, 사용자가 고른다)
+
+| | ① `release/demo-1214` | ② `release/demo-1214b` |
+|---|---|---|
+| 커밋 | 코드 `09793918e` | 끝 `0cb3a0378`. 회귀는 `7a7a03f93`(코드 `823741704`)에서 돌았고, 그 뒤 창 1 `959a88d48`(`real_pode.launch.py`가 `plan_keep`을 선언하지 않은 시험 launch에서도 pode_fsm을 띄움, 로봇 동작 같음) · `e21041ecb`(원호 기준 파일, 시험 자료만)를 더해 시험 셋으로만 다시 확인했다(키트 0.11 · 10.4절) |
+| 바탕 | 개인 main `a3b81e005` | 새 개인 main `64a17e711` = `a3b81e005` + 팀 dev 12-11 동기화 + 붙어 서기 틈 0.05(12-12 19:47 병합, 팀 dev H4 3판이 병합 관문 PASS. 시간 항목은 못 지킴) |
+| 그 위에 합친 것 | 창 3 `eeac89244` · 창 1 원호 `95590d6e8` · 대역 주차 `1284ed4ed` · 시연 프로필 `b66bc9035` · md5_check 고침 | ①과 같은 것 + 낡은 bag 토픽 시험 고침(`798c1e61a`) + H4 실행기 고침(시험 도구) + 창 1 `231a7d61a`(통로 끝 붙어 설 자리 빼기, 청소 로봇만 plan_keep 끔) |
+| 시연 프로필 | `demo_1214.conf`(DOCK_MODE=wait, DOCK_FRONT=false, CLEAN_EDGE_EVERY=1, CLEAN_CORNER_R=0.12, NAV_CTL=a3g, NavFn) | 같음 |
+| 회귀 R0 ~ R7 | 종합 "합격 아님"(판 전 규칙). 합격: R0 프로필 · R1 빌드 · R3 팀 시나리오 19개 · R5 Gazebo 운반 1판 · R6 Gazebo H4 1판 · R7 청소 칸 2판. 불합격: R2 전체 시험(낡은 bag 토픽 시험 1건, 실물 녹화 토픽은 그대로) · R4 수동 출고(`NOT_IMPLEMENTED`). 기록: 키트 `7b9d0d689` | 종합 "불합격"(판 전 규칙, `7a7a03f93`). 합격: R0 프로필 · R1 빌드 · R3 팀 시나리오 21개 · R4 수동 출고 세 경우 · R7 청소 칸 2판. 불합격: R2 전체 시험(다시도 실패 8건: 시뮬 시험 세계 ZoneWorld의 `dock_front` 문제 5건은 새 main에도 있고 고침은 팀 PR 브랜치에만, 원호 기준 파일 1건 · 시험 launch 2건은 새 끝에서 고침). 판정 불가: R5 Gazebo 운반 1판(WORK에서 나가는 길을 계획하지 못해 판이 멈춤, 시뮬의 `dock_front` 켬 도킹 흐름). 간헐: R6 Gazebo H4(1판 `CLEAN_STUCK` 2, 2판 합격). 기록: 키트 `test/release-demo-1214b-kit` `results/2026-12-12/release_demo_1214/README.md` 10절 |
+
+### ②를 쓰면 바뀌는 단계
+
+| 무엇 | ①(`09793918e`) | ②(`release/demo-1214b`) | 바뀌는 단계 |
+|---|---|---|---|
+| 수동 출고(팀 C-05) | 없음(`/fleet/manual_ship`이 `NOT_IMPLEMENTED`를 돌려줌) | 있음. 출고 팔이 찬 바구니를 못 뺐거나(`TAKE_FULL`), 빈 바구니를 못 놓았거나(`PUT_EMPTY`), 출고 팔이 ERROR · 락 풀림일 때, 출고 도크 · 대기 줄의 운반 로봇에 대해 운영자가 부른다: 브리지 관리 화면 출고 팔 카드의 [수동 출고 완료]에서 Pode를 고르거나, `ros2 service call /fleet/manual_ship fleet_interfaces/srv/RobotCommand "{request_id: 'm1', robot_id: 'pode1'}"`. 받으면 그 로봇은 도크로 가지 않고 그 자리에 서고, 끝 보고 승인 뒤 풀린다(`pc/fleet_core/fleet_core/manager.py`). Gazebo 아닌 헤드리스(가짜 팔)로 세 경우 모두 합격(release 회귀 R4). | 4단계 · 7단계(실물 팔에서 출고가 막힐 때의 대안 줄) |
+| 브리지 계약 1.8(팀 C-01 ①) | 1.7 | 1.8. 바뀐 것은 PC 안(관제 ↔ 브리지)의 보고 사유 코드(`late_report`)와 재시작 복구(지난 세대 건: 배정됨 → 접수됨, 담는 중 · 운반 중 → HELD(FLEET_RESTART), 재시작 뒤 바구니 확인 대기 `BASKET_CHECK`는 [다시 투입]으로 푼다). 메시지 칸 · 타입은 그대로(`interfaces/fleet_interfaces/contract.yaml` 7 ~ 13행)라 로봇 쪽은 바뀌지 않는다 | 0단계(PC 빌드). 브리지를 다시 켠 뒤 HELD가 남으면 관리 화면에서 [다시 투입] |
+| 붙어 서기 틈 `clean_tuck_clear_m` | 0.03 m(제자리 회전 여유 1.5 mm, 0절 5) | 0.05 m. 그리고 통로 끝처럼 제자리 회전 때 벽 · 진열대와 0.02 m 안이 되는 자리는 붙어 설 자리에서 뺀다. 비킬 자리가 없으면 청소 로봇은 "no place out of its way"로 집(P-1)에 간다(H4 3판의 3판에서 2번). Gazebo: 팀 dev H4 3판 벽 · 진열대 최소 틈 1.94 ~ 2.02 cm. 창 1의 0.05 장면 5판은 판 전 기준 불합격(끝 조건 빈틈, 붙어 서기 항목은 유효 4판 모두 통과), 통로 끝 고침 뒤 5판은 "판정 못 함(유효 2판 < 3)", 무효 0(창 1, 12-12 19:45 ~ 20:21, `fix/clean-tuck-clear-1212` `325715c81` `results/2026-12-12/clean_tuck_gz2/README.md` 2절). 붙어 선 2건(y 0.258)은 서 있는 · 떠나는 동안 최소 틈 0.056 ~ 0.085 m로 항목을 채웠지만, 두 건 모두 운반 로봇이 0.40 m 안으로 오지 않아 "옆을 지나감"은 보지 못했다. 5판 모두 `CLEAN_LAPS_END` · P-1 IDLE, 청소 로봇 접촉 0(진열대 최소 0.0166 m), 5판째에 `CLEAN_STUCK` 1번(집에 5 s 못 감, 그 뒤 바퀴 끝냄). 이 5판은 동기화가 없는 트리(a56a91a0e)에서 돌았다 | 7단계 지켜볼 것(0절 5의 진열대 쪽 감시는 그대로 둔다) |
+| 청소 로봇 plan_keep(Nav2 goal 길 유지) | 켬(운반 로봇과 같음) | 끔: `robots.sh`가 청소 로봇 `start.sh` 명령에만 `PLAN_KEEP=0`을 붙인다. 되돌리기: `CLEANER_PLAN_KEEP=1 ./robots.sh start <TAG>`. 로봇 쪽 `real_pode.launch.py`가 바뀌었으므로(길 유지를 끄면 `pode_fsm`이 planner의 `plan`을 경로 보고로 읽음) 재배포가 필요하다 | 0단계(로봇 세 대 배포 · md5 확인), 3 · 7단계 `robots.sh start` 출력 |
+| 로봇에 보내는 파일 | — | `pode/` 아래는 ①과 같다. `tools/real_pode/`의 `real_pode.launch.py` · `start.sh`(인자 하나로 부를 때 기본 시작 자리 y 0.10 → 0.103, 주차 자리를 도크 마커 값으로) · keepout 지도 `arena_v7_keepout.pgm`(W 도크 동쪽 51칸이 빈 칸으로)이 바뀌었다. 그래서 `deploy.sh`로 세 대를 다시 보내고 `md5_check.sh`를 ② 커밋으로 본다 | 0단계 |
+| 관제 `dock_front` 키 | 없음 | 있음(시뮬 기본 true). 키트 `fleet.sh`가 사본에 `false`를 쓰므로 키트로 띄우면 ①과 같다. **팀 `pc.launch.py`를 키트 없이 띄우면 기본 파일(true)이 읽혀 주차 Dock(P-x)을 대역이 거절하고 로봇이 격리된다**: 손으로 띄울 때는 `params_file:=<트리>/pc/fleet_core/fleet_core/data/fleet_params_real.yaml`을 준다 | 3 · 4 · 7단계(늘 `fleet.sh`로 띄운다) |
+| 그 밖의 팀 dev 12-11 | 없음 | 로그 DB · 기록 노드, 도크 앞 자리(실물에서는 `dock_front` 끔이라 안 씀), CI. 이 PC에 `psycopg`가 없어 DB 묶음 시험은 돌지 못했다 | 없음 |
+
+- **②에서 보지 않은 것:**
+  - 청소 로봇 plan_keep 끔과 팀 dev 동기화(P-1 y 0.103, 시뮬 `dock_front` 켬)를 함께 둔 판은 Gazebo에서 아직 없다. 회귀 R6 · R7은 시뮬 기본(청소 로봇 plan_keep 켬)으로 돌았고, 창 1의 붙어 서기 5판은 plan_keep 끔이지만 동기화 없는 트리에서 돌았다(창 1 지적). 기록용 판 하나(키트 0.10)를 칸이 비면 돈다.
+  - Gazebo는 시뮬 기본 `dock_front` 켬으로 돈다. 실물 키트는 끈다. 그래서 R5의 WORK 출구 멈춤이 실물에서도 나는지는 모른다.
+  - 수동 출고는 가짜 팔(헤드리스)로만 보았다. 브리지 관리 화면 버튼과 실물 팔은 보지 않았다.
+- ②의 1 · 3 · 4 · 7단계 명령은 경로만 바꾼다: worktree `~/ros2camp/wt/release-1214b`(`git worktree add ~/ros2camp/wt/release-1214b origin/release/demo-1214b`), 확인 줄은 `git rev-parse --short=9 HEAD`가 `0cb3a0378`. 주행 절은 창 3의 [`nav_1214b.md`](nav_1214b.md)를 본다(브랜치 `docs/monday-nav-1214b`, 이 브랜치에 합침). 청소 절은 창 1의 [`cleaner_1214b.md`](cleaner_1214b.md)를 본다(브랜치 `docs/monday-cleaner-1214`, 이 브랜치에 합침. `cleaner.md`는 ① 판).
 
 ## 0. 먼저 알아 둘 것 (12-12 확인, 시연 설정에 바로 걸림)
 
