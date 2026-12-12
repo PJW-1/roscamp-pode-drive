@@ -233,6 +233,41 @@ def test_dry_run_goal_measures_and_returns(harness, capfd):
     assert "DOCK_OK robot=/pode1 dock_id=WORK phase=MEASURE" in err
 
 
+# ================= 진단 기록(처리기록 35.19, 환경 변수로만 켬) =================
+def test_diag_records_timings_without_changing_result(harness, monkeypatch, tmp_path):
+    base = str(tmp_path / "diag")
+    monkeypatch.setenv(ds.DIAG_ENV, base)
+    h = harness(DRY)
+    time.sleep(0.5)
+    status, result, _, _ = h.run_goal()
+    assert status == GoalStatus.STATUS_SUCCEEDED and result.success
+    frames = (tmp_path / "diag_frames.csv").read_text().splitlines()
+    ticks = (tmp_path / "diag_ticks.csv").read_text().splitlines()
+    goals = (tmp_path / "diag_goals.csv").read_text().splitlines()
+    assert frames[0].startswith("stamp_ns,dds_source_ns,dds_received_ns,callback_enter_ns")
+    assert len(frames) > 5 and len(ticks) > 5 and len(goals) == 2
+    assert goals[1].split(",")[1:] == ["1", "", "MEASURE"]
+    for line in frames[1:]:
+        st, src, rcv, enter, a0, a1, fset, _ = (int(x) for x in line.split(","))
+        # DDS 보냄 ≤ 받음 ≤ 콜백 ≤ 검출 시작 ≤ 끝
+        assert 0 < src <= rcv <= enter <= a0 <= a1
+        assert fset == 0 or fset >= a1                       # 갱신은 검출 뒤(옛 영상이면 0)
+        assert st <= rcv                                     # stamp(발행 쪽 시각) ≤ 받음
+    tick_t = [int(x.split(",")[0]) for x in ticks[1:]]
+    assert all(b > a for a, b in zip(tick_t, tick_t[1:], strict=False))
+
+
+def test_diag_off_by_default_writes_nothing(harness, monkeypatch, tmp_path):
+    monkeypatch.delenv(ds.DIAG_ENV, raising=False)
+    monkeypatch.chdir(tmp_path)
+    h = harness(DRY)
+    time.sleep(0.5)
+    status, _, _, _ = h.run_goal()
+    assert status == GoalStatus.STATUS_SUCCEEDED
+    assert h.server._diag_file is None and len(h.server._diag_frames) == 0
+    assert list(tmp_path.iterdir()) == []
+
+
 # ================= 문서 S4 확인 4 · R1 =================
 def test_simultaneous_goals_one_rejected(harness):
     h = harness(DRY)

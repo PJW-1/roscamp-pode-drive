@@ -6,7 +6,9 @@
 # 이름은 상대 이름만 쓴다(도킹 문서 4.2). 액션 이름은 contract.yaml에서 읽는다(IR-01).
 from __future__ import annotations
 
+import collections
 import math
+import os
 import signal
 import threading
 import time
@@ -40,6 +42,8 @@ from pode_dock.contract import default_contract_path, load_contract, robot_from_
 from pode_dock.params import DockParams, param_defaults
 
 # 목록 밖 끝남(R9 코드 표에 없음): 로그에만 쓴다. 결과는 success=false
+DIAG_ENV = "PODE_DOCK_DIAG_FILE"   # 진단 기록 파일 앞부분(없으면 꺼짐)
+DIAG_MAX = 50000
 EXCEPTION = "EXCEPTION"   # 제어 반복 안에서 예외
 SHUTDOWN = "SHUTDOWN"     # 목표 중 노드가 꺼짐
 WARN_PERIOD_S = 2.0
@@ -94,7 +98,13 @@ class DockServer(Node):
         self.last_result: F.Result | None = None  # 마지막 목표의 결과(사유 포함, 시험 · 진단용)
 
         # R15: 구독은 각각 MutuallyExclusive(서로 막지 않게), 액션은 Reentrant
-        self.create_subscription(Image, "camera/image_raw", self._on_image,
+        # 진단 기록(처리기록 35.19): 환경 변수 PODE_DOCK_DIAG_FILE이 있을 때만. 동작은 그대로이고
+        # 영상마다 · 제어 주기마다 시각을 메모리에 모았다가 목표가 끝날 때 CSV로 덧붙여 쓴다
+        self._diag_file = os.environ.get(DIAG_ENV) or None
+        self._diag_frames = collections.deque(maxlen=DIAG_MAX)
+        self._diag_ticks = collections.deque(maxlen=DIAG_MAX)
+        on_image = self._on_image_diag if self._diag_file else self._on_image
+        self.create_subscription(Image, "camera/image_raw", on_image,
                                  qos_profile_sensor_data,
                                  callback_group=MutuallyExclusiveCallbackGroup())
         self.create_subscription(CameraInfo, "camera/camera_info", self._on_info,
@@ -163,7 +173,11 @@ class DockServer(Node):
         with self._data_lock:
             self._odom = odom
 
-    def _on_image(self, msg: Image) -> None:
+    def _on_image_diag(self, msg: Image, info) -> None:
+        """진단용 등록(인자 2개면 rclpy가 MessageInfo를 넘긴다). 하는 일은 _on_image와 같다."""
+        self._on_image(msg, info, time.time_ns())
+
+    def _on_image(self, msg: Image, info=None, t_enter=0) -> None:
         # 검출은 목표 실행 중에만 한다(쉬는 동안 CPU를 쓰지 않음). debug_image면 늘 한다
         if not self._active and self._debug_pub is None:
             return
@@ -177,12 +191,20 @@ class DockServer(Node):
         if image is None:
             self._warn_throttled("encoding", f"image encoding is {msg.encoding!r}, expected bgr8")
             return
+        t_det0 = time.time_ns() if t_enter else 0
         poses = aruco.detect_markers(image, camera[0], camera[1], aruco.MARKER_IDS,
                                      None, self._detector)
+        t_det1 = time.time_ns() if t_enter else 0
         frame = F.Frame(stamp_seconds(msg.header.stamp), tuple(poses))
         with self._data_lock:
-            if self._frame is None or frame.stamp > self._frame.stamp:   # 늦게 온 옛 영상은 버림
+            used = self._frame is None or frame.stamp > self._frame.stamp
+            if used:   # 늦게 온 옛 영상은 버림
                 self._frame = frame
+        if t_enter:
+            self._diag_frames.append((
+                msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec,
+                info.get("source_timestamp", 0), info.get("received_timestamp", 0),
+                t_enter, t_det0, t_det1, time.time_ns() if used else 0, len(poses)))
         if self._debug_pub is not None:
             self._publish_debug(msg, image, poses, camera[0])
 
@@ -267,6 +289,9 @@ class DockServer(Node):
                     break
                 with self._data_lock:
                     odom, frame = self._odom, self._frame
+                if self._diag_file:
+                    self._diag_ticks.append((time.time_ns(), frame.stamp if frame else 0.0,
+                                             fsm.phase))
                 step = fsm.step(self.now(), odom, frame, goal_handle.is_cancel_requested)
                 if step.cmd is not None:
                     self._publish(step.cmd)
@@ -296,8 +321,13 @@ class DockServer(Node):
                            error_y_cm=float(result.error_y_cm),
                            error_yaw_deg=float(result.error_yaw_deg))
 
+    def _diag_dump(self, result) -> None:
+        _diag_dump_impl(self, result)
+
     def _finish(self, goal_handle, result: F.Result, robot: str, dock_id: str) -> None:
         self.last_result = result
+        if self._diag_file:
+            self._diag_dump(result)
         if result.success:
             self.get_logger().info(
                 f"DOCK_OK robot={robot} dock_id={dock_id} phase={result.phase}"
@@ -312,6 +342,36 @@ class DockServer(Node):
             goal_handle.canceled()                                         # R10
         else:
             goal_handle.abort()
+
+
+def _diag_append(path, header, rows):
+    new = not os.path.exists(path)
+    with open(path, "a", encoding="utf-8") as f:
+        if new:
+            f.write(header + "\n")
+        for r in rows:
+            f.write(",".join(str(x) for x in r) + "\n")
+
+
+def _diag_dump_impl(node, result) -> None:
+    """진단 기록을 파일에 덧붙인다(목표가 끝난 뒤, 제어 반복 밖).
+
+    실패해도 도킹 결과에는 영향 없음.
+    """
+    try:
+        goal_end = time.time_ns()
+        frames, ticks = list(node._diag_frames), list(node._diag_ticks)
+        node._diag_frames.clear()
+        node._diag_ticks.clear()
+        base = node._diag_file
+        _diag_append(base + "_frames.csv",
+                     "stamp_ns,dds_source_ns,dds_received_ns,callback_enter_ns,aruco_start_ns,"
+                     "aruco_end_ns,frame_set_ns,markers", frames)
+        _diag_append(base + "_ticks.csv", "tick_ns,frame_stamp_s,phase", ticks)
+        _diag_append(base + "_goals.csv", "end_ns,success,reason,phase",
+                     [(goal_end, int(result.success), result.reason, result.phase)])
+    except Exception:   # noqa: BLE001  진단 실패는 도킹에 영향을 주지 않는다
+        node.get_logger().warn(f"diag dump failed:\n{traceback.format_exc()}")
 
 
 def main(args=None):
