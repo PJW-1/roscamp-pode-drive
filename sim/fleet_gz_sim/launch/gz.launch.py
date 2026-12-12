@@ -419,6 +419,8 @@ def _start(context):
     unkept = (set() if flag(value("cleaner_plan_keep"), "cleaner_plan_keep")
               else set(value("cleaners").split()))
     bt_xml = bt_xml_of(value("nav_bt_xml"))
+    if unkept and bt_xml:  # 같은 트리를 모든 로봇에 주므로 길 유지 트리면 청소 로봇이 계획 서버를 못 찾는다
+        raise ValueError("cleaner_plan_keep:=false with nav_bt_xml: the given tree goes to the cleaner too; give one of them")
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
                              value("battery_low_pct"))
     max_speed = launch_parts.speed_of(value("nav_max_speed"))

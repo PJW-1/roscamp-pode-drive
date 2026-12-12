@@ -795,6 +795,14 @@ def test_a_misspelt_cleaner_plan_keep_stops_the_launch(made):
         run(made, cleaners="pode3", cleaner_plan_keep="off")
 
 
+def test_a_given_tree_and_the_cleaner_keeper_off_stop_the_launch(made):
+    """nav_bt_xml은 모든 로봇에 같은 트리를 준다. 길 유지 트리면 길 유지 노드를 뺀 청소 로봇이 계획 서버
+    (compute_path_keep)를 못 찾아 움직이지 못한다. 둘을 함께 주면 띄우지 않는다."""
+    with pytest.raises(ValueError, match="cleaner_plan_keep.*nav_bt_xml"):
+        run(made, cleaners="pode3", cleaner_plan_keep="false",
+            nav_bt_xml="navigate_to_pose_w_replanning_and_recovery_goal_keep.xml")
+
+
 # ---- 명령 유실 시험용: 관제 없이 띄우기와 pode_fsm (가) 다시 보내기 인자 ----
 def test_the_fleet_starts_by_default_and_can_be_left_off(made):
     assert made.ARGS["fleet"][0] == "true"
