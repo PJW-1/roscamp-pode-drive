@@ -3,6 +3,12 @@
 #   bag_record.sh start pode1 1124_run1   # bags/<판 이름>에 쓴다
 #   bag_record.sh stop
 # 담는 토픽(모두 /<ns>/ 아래): scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state
+# BAG_IMU=1이면 imu_raw를 더한다(기본 끔)
+# BAG_MPPI_A3=f(A3f) 또는 e(A3e)면 MPPI 판 토픽을 더한다(기본 끔): <블록>/compute_ms, <블록>/delay_comp_pred,
+#   controller_selector, navigate_to_pose/_action/status(숨은 토픽이라 함께 켠다), plan_keep/decision(keeper 판단)
+# BAG_COSTMAP=1이면 전역 · 지역 costmap(costmap, costmap_updates)을 더한다(기본 끔, 기록만)
+# BAG_MAX_BYTES는 bag 한 조각의 최대 크기(바이트, --max-bag-size). 기본 90000000(사용자 12-12 지시: 월요일 bag은
+#   90 MB로 잘라 녹화). 0이면 자르지 않는다(옛 동작)
 # 새 토픽을 잡는 데 몇 초 걸리므로 start.sh보다 먼저 켠다. 디스커버리 서버를 쓰면 SUPER=1로 전체 그래프를 본다
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 mkdir -p logs bags || exit 1
@@ -44,6 +50,32 @@ case $1 in
     [[ $name =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad NAME: $name"; exit 2; }
     timeout_s=${BAG_START_TIMEOUT_S:-20}
     [[ $timeout_s =~ ^[1-9][0-9]*$ ]] || { echo "bad BAG_START_TIMEOUT_S: $timeout_s"; exit 2; }
+    topics='scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state'
+    hidden=
+    case ${BAG_IMU:-0} in
+      0) ;;
+      1) topics+='|imu_raw' ;;
+      *) echo "bad BAG_IMU: use 1 (or unset/0)"; exit 2 ;;
+    esac
+    case ${BAG_MPPI_A3:-0} in
+      0) ;;
+      f|e|g) block=FollowPathMPPI_G_settle_A3_e; [ "$BAG_MPPI_A3" = f ] && block+=_f; [ "$BAG_MPPI_A3" = g ] && block+=_f_g
+         topics+="|$block/compute_ms|$block/delay_comp_pred"
+         topics+='|controller_selector|navigate_to_pose/_action/status|plan_keep/decision'
+         hidden=--include-hidden-topics ;;
+      *) echo "bad BAG_MPPI_A3: use f, e or g (or unset/0)"; exit 2 ;;
+    esac
+    case ${BAG_COSTMAP:-0} in
+      0) ;;
+      1) topics+='|global_costmap/costmap|global_costmap/costmap_updates'
+         topics+='|local_costmap/costmap|local_costmap/costmap_updates' ;;
+      *) echo "bad BAG_COSTMAP: use 1 (or unset/0)"; exit 2 ;;
+    esac
+    max_bytes=${BAG_MAX_BYTES-90000000}
+    [[ $max_bytes =~ ^(0|[1-9][0-9]*)$ ]] ||
+      { echo "bad BAG_MAX_BYTES: use bytes like 90000000 (0 = one file)"; exit 2; }
+    split=
+    [ "$max_bytes" = 0 ] || split="--max-bag-size $max_bytes"
     lock
     if cur=$(ours); then
       echo "already recording (pid ${cur% *}, bags/${cur#* }); run bag_record.sh stop first"; exit 1
@@ -53,8 +85,8 @@ case $1 in
     # 새 세션으로 띄운다. 작업 제어 없이 뒤에서 도는 명령은 SIGINT를 무시하므로 env로 되돌린다
     # (stop이 SIGINT로 bag을 마무리한다). 잠금 fd는 넘기지 않는다
     setsid env --default-signal=INT bash -c \
-      'exec ros2 bag record -o "$2" -s mcap -e "^/$1/(scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state)$"' \
-      _ "$ns" "bags/$name" > "logs/bag_$name.log" 2>&1 < /dev/null 9>&- &
+      'exec ros2 bag record -o "$2" -s mcap $5 $4 -e "^/$1/($3)$"' \
+      _ "$ns" "bags/$name" "$topics" "$hidden" "$split" > "logs/bag_$name.log" 2>&1 < /dev/null 9>&- &
     pid=$!
     if ! echo "$pid $name" > logs/bag.pid; then
       echo "cannot write logs/bag.pid; stopping recorder $pid"

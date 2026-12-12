@@ -12,6 +12,12 @@
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
+# 시연 묶음(12-14, 모두 기본 꺼짐. 비우면 지금과 같다. docs/demo_nav_1214.md):
+#   Nav2 goal controller는 NAV_CTL=rpp|a3g|a3h1 start.sh ...  (a3h1은 A3g · A3h1을 다 넣고 A3g로 시작.
+#   a3g · a3h1은 nav2_mppi_controller · pode_timing_shim · pode_delay_comp이 깔려 있어야)
+#   12-10 도구가 넘기는 MPPI_A3=g는 NAV_CTL=a3g와 같다(둘을 함께 주면 거절)
+#   전역 계획기는 NAV_PLANNER=navfn|smac2d start.sh ...  (smac2d는 운반 로봇만, nav2_smac_planner가 깔려 있어야)
+#   local costmap 팽창은 LOCAL_INFLATION=<cost_scaling_factor>,<inflation_radius> start.sh ...  (예: 100,0.0875)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -30,6 +36,8 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
+  [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
+    { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -125,6 +133,53 @@ fi
 if [ -n "$mppi" ] && [ -n "$rlp" ]; then
   echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2
 fi
+# MPPI_A3는 12-10 도구(run_a3.sh · run_a3g.sh)가 넘기는 이름이다. g만 받고 NAV_CTL=a3g와 같다.
+# 없거나 비면 끈다. 그 밖의 값(f · e는 이 키트에 없다)과 NAV_CTL과 함께는 거절한다
+navctl=${NAV_CTL:-}
+if [ -n "${MPPI_A3:-}" ]; then
+  [ "$MPPI_A3" = g ] || { echo "bad MPPI_A3: use g (or leave it unset/empty; f and e are not in this kit)"; exit 2; }
+  [ -z "$navctl" ] || { echo "MPPI_A3=g does not take NAV_CTL (MPPI_A3=g means NAV_CTL=a3g)"; exit 2; }
+  navctl=a3g
+fi
+# NAV_CTL은 Nav2 goal controller다. 비었거나 rpp면 지금과 같고(FollowPathGoal), a3g면 A3g 블록을,
+# a3h1이면 A3g · A3h1 블록을 params에 더하고 Nav2 goal을 A3g로 시작한다. 그 밖의 값은 거절한다
+case $navctl in
+  ''|rpp) goal= ;;
+  a3g|a3h1) goal=FollowPathMPPI_G_settle_A3_e_f_g ;;
+  *) echo "bad NAV_CTL: use rpp, a3g or a3h1 (or unset)"; exit 2 ;;
+esac
+# 한 번에 시험 controller 하나: MPPI=1과는 NAV_CTL 값과 상관없이 함께 받지 않는다
+if [ -n "$navctl" ] && [ -n "$mppi" ]; then
+  echo "MPPI=1 does not take NAV_CTL or MPPI_A3 (one test controller at a time)"; exit 2
+fi
+if [ -n "$goal" ] && [ -n "$rlp" ]; then
+  echo "NAV_CTL=$navctl does not take RL_POLICY (one test controller at a time)"; exit 2
+fi
+if [ -n "$goal" ] && [ -n "$wall" ]; then
+  echo "NAV_CTL=$navctl does not take CLEANER=1 (the cleaner drives no Nav2 goal)"; exit 2
+fi
+nav=()
+[ -z "$goal" ] || nav=(--nav-ctl "$navctl")
+# NAV_PLANNER는 전역 계획기다. 비었거나 navfn이면 지금과 같고, smac2d면 GridBased를 Smac 2D로. 그 밖의 값은 거절한다
+planner=${NAV_PLANNER:-}
+case $planner in
+  ''|navfn) ;;
+  smac2d) nav+=(--planner smac2d) ;;
+  *) echo "bad NAV_PLANNER: use navfn or smac2d (or unset)"; exit 2 ;;
+esac
+# 청소 로봇은 Nav2 goal 경로를 쓰지 않는다(운반 로봇만)
+if [ "$planner" = smac2d ] && [ -n "$wall" ]; then
+  echo "NAV_PLANNER=smac2d does not take CLEANER=1 (transport robots only)"; exit 2
+fi
+# LOCAL_INFLATION은 local costmap 팽창 "기울기,반지름"이다. 비면 파일 값 그대로.
+# 모양(부호 없는 숫자 둘)은 여기서, 범위(기울기 > 0, 반지름 >= 몸 외접 반지름)는 make_params.py가 본다
+infl=${LOCAL_INFLATION:-}
+unum='([0-9]+\.?[0-9]*|\.[0-9]+)'
+if [ -n "$infl" ]; then
+  [[ $infl =~ ^$unum,$unum$ ]] ||
+    { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> like 100,0.0875 (or unset)"; exit 2; }
+  nav+=(--local-inflation "$infl")
+fi
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -133,7 +188,12 @@ if [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; then
   echo "already running (group $(cat logs/launch.pid)); run stop.sh first"; exit 1
 fi
 # 속도 사본을 먼저 만든다(틀린 속도면 아무것도 띄우지 않는다). 동작 없음은 Nav2가 없어 건너뛴다
-[ -n "$nomo" ] || python3 make_params.py --speed "$speed" --out params $fixed "${rl[@]}" || exit 1
+# make_params.py가 값을 거절하면(2) 그대로 2로 끝낸다(LOCAL_INFLATION 범위 등). 그 밖의 실패는 1
+if [ -z "$nomo" ]; then
+  python3 make_params.py --speed "$speed" --out params $fixed "${rl[@]}" "${nav[@]}"
+  rc=$?
+  [ $rc -eq 0 ] || { [ $rc -eq 2 ] && exit 2; exit 1; }
+fi
 source env.sh || exit 1
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
@@ -151,9 +211,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${10}" ] || extra+=(follow_wall:=true)
   [ -z "${11}" ] || extra+=(mppi_timed:=true)
   [ -z "${12}" ] || extra+=(loc_trust:="${12}")
+  [ -z "${13}" ] || extra+=(goal_controller:="${13}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
@@ -175,4 +236,5 @@ if [ -n "$nomo" ]; then
 else
   echo "started (speed $speed m/s, group $(cat logs/launch.pid)), log $PWD/$log"
   [ -z "$rlp" ] || echo "rl policy $rlp loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)"
+  [ -z "$goal" ] || echo "nav ctl $navctl: Nav2 goals start with $goal (FollowPathGoal stays selectable)"
 fi

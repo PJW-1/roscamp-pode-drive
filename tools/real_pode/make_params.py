@@ -10,6 +10,12 @@
 --rl-scan-mask "lo,hi,..."를 함께 주면 두 블록의 policy 줄 다음에
 scan_mask_deg 한 줄씩을 더한다.
 --rl-scan-mask-fill을 더 주면 그 줄 다음에 scan_mask_fill: true 한 줄씩을 더한다.
+시연 묶음(12-14, 모두 기본 꺼짐. 안 주면 지금과 바이트까지 같다):
+--nav-ctl a3g는 pode_nav_config/params/nav_ctl_blocks.yaml의 A3g 블록을, a3h1은 A3g · A3h1 두 블록을
+controller 목록 끝에 더한다(rpp는 지금 그대로). Nav2 goal을 어느 블록으로 모는지는 launch 인자
+goal_controller다(start.sh가 둘 다 A3g로 준다. a3h1 칸은 controller 선택 토픽으로 A3h1로 바꾼다).
+--planner smac2d는 전역 계획기 GridBased를 Smac 2D로 바꾼다(navfn은 지금 그대로).
+--local-inflation F,R은 local costmap inflation_layer의 cost_scaling_factor · inflation_radius만 덮는다.
 """
 import argparse
 import copy
@@ -267,11 +273,230 @@ def with_rl(text: str, policy: str, rl_src: Path, scan_mask=None, fill=False) ->
     return out
 
 
+# ---- 시연 묶음(12-14): Nav2 goal controller · 전역 계획기 · local 팽창 고르기(모두 기본 꺼짐) ----
+CTL_BLOCKS_REL = Path("pode") / "pode_nav_config" / "params" / "nav_ctl_blocks.yaml"
+A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
+A3H1 = "FollowPathMPPI_G_settle_A3_e_f_g_h1"
+# 더하는 블록. rpp는 지금 그대로(FollowPathGoal)라 없다. a3h1은 A3g와 번갈아 도는 기록 칸이라 둘 다 넣는다
+NAV_CTLS = {"rpp": (), "a3g": (A3G,), "a3h1": (A3G, A3H1)}
+PLANNERS = ("navfn", "smac2d")
+PLANNER_ID = "GridBased"  # 행동 트리와 길 유지 노드가 부르는 이름은 그대로 둔다
+# Smac 2D: exp/smac2d-2026-12-10 pode/pode_nav_config/launch/pode_nav_params.py의 SMAC2D 그대로.
+# 막힌 goal 대체점 범위(tolerance)와 모르는 칸(allow_unknown)은 NavFn 값을 이어 받는다(그 브랜치와 같다)
+SMAC2D_PLUGIN = "nav2_smac_planner::SmacPlanner2D"
+SMAC2D = {
+    "downsample_costmap": False,
+    "downsampling_factor": 1,
+    "cost_travel_multiplier": 2.0,
+    "use_final_approach_orientation": False,
+    "max_iterations": 1000000,
+    "max_on_approach_iterations": 1000,
+    "max_planning_time": 2.0,
+    "terminal_checking_interval": 5000,
+    "smoother": {"max_iterations": 1000, "w_smooth": 0.3, "w_data": 0.2, "tolerance": 1.0e-10,
+                 "do_refinement": True, "refinement_num": 2},
+}
+SMAC2D_KEEP = ("tolerance", "allow_unknown")
+LOCAL = ("local_costmap", "local_costmap", "ros__parameters")
+LOCAL_INFLATION_TARGETS = (LOCAL + ("inflation_layer", "cost_scaling_factor"),
+                           LOCAL + ("inflation_layer", "inflation_radius"))
+
+
+def checked_nav_ctl(name):
+    """비었으면 None(지금 그대로), 아니면 NAV_CTLS의 이름이어야 한다."""
+    if name is None or name == "":
+        return None
+    if name not in NAV_CTLS:
+        raise ValueError(f"nav ctl must be one of {', '.join(NAV_CTLS)}, got {name!r}")
+    return name
+
+
+def checked_planner(name):
+    """비었으면 None(지금 그대로), 아니면 PLANNERS의 이름이어야 한다."""
+    if name is None or name == "":
+        return None
+    if name not in PLANNERS:
+        raise ValueError(f"planner must be one of {', '.join(PLANNERS)}, got {name!r}")
+    return name
+
+
+def _segment_distance(a, b) -> float:
+    """원점에서 선분 ab까지 거리."""
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+def local_footprint_radii(nav2_src) -> tuple:
+    """local costmap 발자국(다각형 + padding)의 (내접, 외접) 반지름(m). Nav2 계산과 같게
+    내접은 원점에서 가장 가까운 변, 외접은 가장 먼 꼭짓점이다. padding은 Nav2 padFootprint처럼
+    꼭짓점마다 x · y를 부호 쪽으로 민다(키가 없으면 Nav2 기본 0.01)."""
+    local = yaml.safe_load(Path(nav2_src).read_text(encoding="utf-8"))
+    for key in LOCAL:
+        local = local[key]
+    pad = float(local.get("footprint_padding", 0.01))
+    points = [[v + (pad if v > 0 else -pad if v < 0 else 0.0) for v in point]
+              for point in yaml.safe_load(local["footprint"])]
+    edges = zip(points, points[1:] + points[:1])
+    return (min(_segment_distance(a, b) for a, b in edges),
+            max(math.hypot(x, y) for x, y in points))
+
+
+def checked_local_inflation(text, inscribed: float, circumscribed: float) -> tuple:
+    """"기울기,반지름"을 확인해 (cost_scaling_factor, inflation_radius)로 돌려준다.
+
+    기울기는 0보다 커야 하고 반지름은 몸의 외접 반지름 이상이어야 한다. 또 외접 거리의 팽창 비용이
+    1 이상이어야 한다(Nav2 식 int(252 · exp(-기울기 · (거리 - 내접)))): 둘 중 하나라도 어기면
+    MPPI CostCritic이 중심 비용 0인 점에서 발자국 검사를 건너뛰어 닿는 자세를 놓칠 수 있다
+    (exp/mppi-a3h-2026-12-11 docs/mppi_a3h_criteria_2026-12-11.md 3.3절 (라)).
+    """
+    floor = circumscribed
+    items = str(text).split(",")
+    if len(items) != 2 or not all(MASK_NUMBER.match(item.strip()) for item in items):
+        raise ValueError(f"local inflation must be two numbers <cost_scaling_factor>,"
+                         f"<inflation_radius> like 100,0.0875, got {text!r}")
+    factor, radius = (float(item) for item in items)
+    if not (math.isfinite(factor) and factor > 0.0):
+        raise ValueError(f"local inflation cost_scaling_factor must be above 0, got {items[0]!r}")
+    if not (math.isfinite(radius) and radius >= floor):
+        raise ValueError(f"local inflation radius must be at least the local footprint's "
+                         f"circumscribed radius {floor:.4f} m, got {items[1].strip()!r}")
+    edge_cost = int(252 * math.exp(-factor * max(0.0, circumscribed - inscribed)))
+    if edge_cost < 1:
+        raise ValueError(f"local inflation cost_scaling_factor {items[0].strip()} leaves cost 0 at "
+                         f"the circumscribed radius {circumscribed:.4f} m (inscribed "
+                         f"{inscribed:.4f} m); use at most "
+                         f"{math.floor(10 * math.log(252) / (circumscribed - inscribed)) / 10}")
+    return factor, radius
+
+
+def _number_text(value: float) -> str:
+    """반올림 없이 소수로 적는다(지수 표기 없이, 늘 소수점)."""
+    out = format(Decimal(repr(value)), "f")
+    return out if "." in out else out + ".0"
+
+
+def _block_end(lines, start: int, indent: int) -> int:
+    """start 줄 머리의 블록이 끝나는 줄 번호(뒤 빈 줄은 블록 밖)."""
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or
+                                len(lines[end]) - len(lines[end].lstrip()) > indent):
+        end += 1
+    while end > start + 1 and not lines[end - 1].strip():
+        end -= 1
+    return end
+
+
+def _ctl_block(src_lines, name: str, speed: float, blocks_src) -> list:
+    """블록 파일에서 name 블록의 줄을 꺼내 vx_max만 speed로 바꾼다."""
+    head = [i for i, line in enumerate(src_lines) if line.rstrip("\r\n") == f"    {name}:"]
+    if len(head) != 1:
+        raise RuntimeError(f"{blocks_src}: expected one line '    {name}:', found {len(head)}")
+    block = [line.rstrip("\r\n") + "\n" for line in src_lines[head[0]:_block_end(src_lines,
+                                                                                    head[0], 4)]]
+    hits = 0
+    for i, line in enumerate(block):
+        new, n = re.subn(r"^(      vx_max:\s*)\S+\s*$",
+                         rf"\g<1>{_text(speed)}  # make_params.py --speed", line.rstrip("\n"))
+        if n:
+            block[i], hits = new + "\n", hits + n
+    if hits != 1:
+        raise RuntimeError(f"{blocks_src}: expected one vx_max line in {name}, found {hits}")
+    return block
+
+
+def with_nav_ctl(text: str, key: str, blocks_src, speed: float) -> str:
+    """실물 사본에 key(a3g · a3h1)의 블록을 더한다. vx_max만 speed로 바꾸고 다른 줄은 그대로 둔다."""
+    names = list(NAV_CTLS[key])
+    src_text = Path(blocks_src).read_text(encoding="utf-8")
+    src = yaml.safe_load(src_text)[CTL[0]][CTL[1]]
+    src_lines = src_text.splitlines(keepends=True)
+    blocks = []
+    for name in names:
+        if name not in src:
+            raise RuntimeError(f"{blocks_src}: no block {name}")
+        blocks += _ctl_block(src_lines, name, speed, blocks_src)
+    base = yaml.safe_load(text)
+    ctl = base[CTL[0]][CTL[1]]
+    plugins = ctl["controller_plugins"]
+    if any(name in plugins or name in ctl for name in names):
+        raise RuntimeError(f"real controller list already has one of {names}: {plugins}")
+    lines = text.splitlines(keepends=True)
+    at = [i for i, line in enumerate(lines) if line.startswith("    controller_plugins:")]
+    if len(at) != 1 or not lines[at[0]].rstrip().endswith("]"):
+        raise RuntimeError("expected one single-line controller_plugins under controller_server")
+    note = (f"    # make_params.py --nav-ctl {key}: {CTL_BLOCKS_REL.as_posix()}의 "
+            f"{', '.join(names)}(vx_max만 --speed)\n")
+    lines[at[0]] = (f"    controller_plugins: {json.dumps(plugins + names)}"
+                    f"  # make_params.py --nav-ctl\n")
+    out = "".join(lines[:at[0] + 1]) + note + "".join(blocks) + "".join(lines[at[0] + 1:])
+    want = copy.deepcopy(base)
+    want[CTL[0]][CTL[1]]["controller_plugins"] = plugins + names
+    for name in names:
+        want[CTL[0]][CTL[1]][name] = dict(copy.deepcopy(src[name]), vx_max=speed)
+    if yaml.safe_load(out) != want:
+        raise RuntimeError(f"the {key} copy differs from the real copy plus the blocks {names}")
+    return out
+
+
+def with_smac2d(text: str) -> str:
+    """planner_server의 GridBased 블록을 Smac 2D 블록으로 바꾼다. 다른 줄은 그대로 둔다."""
+    base = yaml.safe_load(text)
+    old = base["planner_server"]["ros__parameters"][PLANNER_ID]
+    new = {"plugin": SMAC2D_PLUGIN, **copy.deepcopy(SMAC2D),
+           **{k: old[k] for k in SMAC2D_KEEP if k in old}}
+    lines = text.splitlines(keepends=True)
+    top = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == "planner_server:"]
+    if len(top) != 1:
+        raise RuntimeError("expected one top-level planner_server")
+    end_top = _block_end(lines, top[0], 0)
+    head = [i for i in range(top[0], end_top) if lines[i].rstrip("\r\n") == f"    {PLANNER_ID}:"]
+    if len(head) != 1:
+        raise RuntimeError(f"expected one '    {PLANNER_ID}:' under planner_server")
+    end = _block_end(lines, head[0], 4)
+    body = yaml.safe_dump(new, sort_keys=False, default_flow_style=False).splitlines()
+    block = (f"    {PLANNER_ID}:  # make_params.py --planner smac2d"
+             f"(exp/smac2d-2026-12-10 값, tolerance · allow_unknown은 NavFn 값)\n"
+             + "".join(f"      {line}\n" for line in body))
+    out = "".join(lines[:head[0]]) + block + "".join(lines[end:])
+    want = copy.deepcopy(base)
+    want["planner_server"]["ros__parameters"][PLANNER_ID] = new
+    if yaml.safe_load(out) != want:
+        raise RuntimeError("the smac2d copy differs from the real copy beyond the GridBased block")
+    return out
+
+
+def with_local_inflation(text: str, factor: float, radius: float) -> str:
+    """local costmap inflation_layer의 두 키만 바꾼다."""
+    out = text
+    for target, value in zip(LOCAL_INFLATION_TARGETS, (factor, radius)):
+        out = replace_values(out, (target,), _number_text(value),
+                             "make_params.py --local-inflation")
+    want = copy.deepcopy(yaml.safe_load(text))
+    for target, value in zip(LOCAL_INFLATION_TARGETS, (factor, radius)):
+        _set(want, target, value)
+    if yaml.safe_load(out) != want:
+        raise RuntimeError("the local inflation copy differs beyond the two inflation keys")
+    return out
+
+
 def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check=False,
                  rl_policy=None, rl_src=None, policies_dir=None, rl_scan_mask=None,
-                 rl_scan_mask_fill=False) -> tuple:
+                 rl_scan_mask_fill=False, nav_ctl=None, planner=None, local_inflation=None,
+                 blocks_src=None) -> tuple:
     """두 사본을 out_dir에 쓴다. 확인을 모두 통과해야 쓴다."""
     value = checked_speed(speed)
+    nav_ctl = checked_nav_ctl(nav_ctl)
+    planner = checked_planner(planner)
+    # 한 번에 시험 controller 하나: RL controller와 시연 묶음 블록을 함께 넣지 않는다
+    if nav_ctl and NAV_CTLS[nav_ctl] and rl_policy is not None:
+        raise ValueError(f"--nav-ctl {nav_ctl} does not take --rl-policy "
+                         f"(one test controller at a time)")
+    inflation = None
+    if local_inflation is not None and local_inflation != "":
+        inflation = checked_local_inflation(
+            local_inflation, *local_footprint_radii(find_source(NAV2_REL, nav2_src)))
     # 채우기는 가림이 비운 섹터에만 쓰이므로 가림 없이는 받지 않는다
     if rl_scan_mask_fill and rl_scan_mask is None:
         raise ValueError("--rl-scan-mask-fill needs --rl-scan-mask "
@@ -287,6 +512,12 @@ def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check
     if rl_policy is not None:
         nav2 = with_rl(nav2, checked_policy(rl_policy, policies_dir), find_source(RL_REL, rl_src),
                        mask, bool(rl_scan_mask_fill))
+    if nav_ctl and NAV_CTLS[nav_ctl]:
+        nav2 = with_nav_ctl(nav2, nav_ctl, find_source(CTL_BLOCKS_REL, blocks_src), value)
+    if planner == "smac2d":
+        nav2 = with_smac2d(nav2)
+    if inflation is not None:
+        nav2 = with_local_inflation(nav2, *inflation)
     avoid = _converted(find_source(AVOID_REL, avoid_src), AVOID_TARGETS, value)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -343,6 +574,14 @@ def main(argv=None) -> int:
                         help="가림 때문에 통째로 빈 관측 섹터를 "
                              "이웃 섹터 값으로 채운다(scan_mask_fill). "
                              "--rl-scan-mask가 있어야 한다(기본: 끔)")
+    parser.add_argument("--nav-ctl", metavar="NAME",
+                        help="시연 묶음 controller: rpp(지금 그대로) | a3g(A3g 블록) | "
+                             "a3h1(A3g · A3h1 블록). 기본: 더하지 않음")
+    parser.add_argument("--planner", metavar="NAME",
+                        help="전역 계획기: navfn(지금 그대로) | smac2d. 기본: 그대로")
+    parser.add_argument("--local-inflation", metavar="F,R",
+                        help="local costmap inflation_layer의 cost_scaling_factor,inflation_radius"
+                             "(반지름은 몸 외접 반지름 이상). 기본: 파일 값")
     # 가림 각 값은 -로 시작할 수 있어 argparse가 옵션으로 읽지 않게 "옵션=값" 한 낱말로 붙인다.
     # --로 시작하는 다음 낱말은 값이 아니라 옵션이므로 붙이지 않는다(argparse가 값 없음으로 거절)
     given, argv = list(sys.argv[1:] if argv is None else argv), []
@@ -356,7 +595,9 @@ def main(argv=None) -> int:
         nav2, avoid = write_params(args.speed, args.out, args.nav2_src, args.avoidance_src,
                                   args.fixed_line_check, args.rl_policy,
                                   rl_scan_mask=args.rl_scan_mask,
-                                  rl_scan_mask_fill=args.rl_scan_mask_fill)
+                                  rl_scan_mask_fill=args.rl_scan_mask_fill,
+                                  nav_ctl=args.nav_ctl, planner=args.planner,
+                                  local_inflation=args.local_inflation)
     except (ValueError, FileNotFoundError, RuntimeError) as problem:
         print(f"make_params: {problem}", file=sys.stderr)
         return 2
@@ -373,6 +614,13 @@ def main(argv=None) -> int:
         print(f"make_params: rl scan mask {len(mask) // 2} ranges: {_mask_text(mask)}")
     if args.rl_scan_mask_fill:
         print("make_params: rl scan mask fill on")
+    if args.nav_ctl:
+        added = ", ".join(NAV_CTLS[args.nav_ctl]) or "none (FollowPathGoal as now)"
+        print(f"make_params: nav ctl {args.nav_ctl}, added {added}")
+    if args.planner:
+        print(f"make_params: planner {args.planner}")
+    if args.local_inflation:
+        print(f"make_params: local inflation {args.local_inflation}")
     return 0
 
 
