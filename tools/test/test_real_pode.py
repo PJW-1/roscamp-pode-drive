@@ -234,6 +234,8 @@ def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type
         horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
         params_file="x", dock_aside=dock_aside, follow_wall=follow_wall, loc_trust=loc_trust,
         plan_keep=plan_keep)
+    if plan_keep is None:  # plan_keep을 선언하지 않은 launch(예: PROBE_LAUNCH)를 흉내 낸다
+        ctx.launch_configurations.pop("plan_keep")
     return mod._fsm(ctx), ctx
 
 
@@ -1682,3 +1684,16 @@ def test_launch_hands_pode_fsm_the_plan_topic_of_the_keeper_setting(keep, topic)
     given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
              for k, v in include.launch_arguments}
     assert given["move_plan_source_topic"] == topic
+
+
+def test_a_launch_without_the_keeper_argument_keeps_the_kept_plan_topic():
+    """plan_keep을 선언하지 않고 _fsm만 부르는 launch(PROBE_LAUNCH 등)는 79b1141d1 전처럼 plan_kept다.
+    전에는 이 인자를 읽지 않았으므로, 없는 인자로 launch가 깨지면 안 된다."""
+    _need_launch()
+    from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    acts, ctx = _fsm_actions("false", plan_keep=None)
+    include = next(a for a in acts if isinstance(a, IncludeLaunchDescription))
+    given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
+             for k, v in include.launch_arguments}
+    assert given["move_plan_source_topic"] == "plan_kept"
