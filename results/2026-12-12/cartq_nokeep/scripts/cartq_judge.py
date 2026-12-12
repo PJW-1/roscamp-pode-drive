@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """cartq 옛 길 확인 판정(README 1절, 사용자 12-12 20:10 지시). 읽기만.
 
-    cartq_judge.py <판 폴더> [...] [--json <파일>]
+    cartq_judge.py <판 폴더> [...] [--json <파일>] [--want N]
         판마다 (1) ~ (4)와 기록만 하는 값을 JSON 한 줄로 찍고, 끝에 종합을 찍는다. 끝 코드 0 합격, 4 불합격, 3 판정 못 함.
+        종합: 불합격 판이 하나라도 있으면 불합격, 합격 판이 N개(기본 3)면 합격, 그 밖은 판정 못 함.
 
 (1) kept_0      launch.log에서 [pode3.plan_keep] 줄 가운데 "kept the route"가 0줄
 (2) gap_over_0  /pode3/sim/truth 표본마다 몸 발자국(fleet_core.coverage.FOOTPRINT) 둘레와 시뮬 진열대(site.sim_shelves) · 바깥 벽 최소 틈 > 0
@@ -10,7 +11,7 @@
 (3) loop_0      pode3 CLEAN_SENT 설명의 첫 쉼표 앞(다리 이름, 예 "back to E-1")마다 보낸 수 - 1이 10을 넘는 다리가 없음
 (4) home        pode3 CLEAN_LAPS_END(설명이 "1 laps done"으로 시작)가 있음. cartq 장면은 주문이 없어 "주문이 다 끝나 닫힌 판"은 나오지 않는다
                 (판 끝은 CLEAN_LAPS_END 뒤 3 s 또는 시뮬 900 s, end_watch.py). 기록만: 마지막 참 자세와 P-1 (0.12, 0.10) 거리, 마지막 보고 상태
-기록만: 보고 자세(/pode3/state, AMCL) 방향 - 참 방향 최대(시뮬 10 s 뒤), 7번 줄 Nav2 재시도(두 번째 "line_nav 7" CLEAN_SENT) 뒤
+기록만: 보고 자세(/pode3/state, AMCL) 방향 - 참 방향 최대(시뮬 10 s 뒤), 7번 줄 Nav2 재시도(CLEAN_LINE_RETRY "line 7:" 사건) 뒤
         끝점이 7번 줄 시작 (1.663, 0.537) 0.05 m 안인 첫 /pode3/plan의 시작점과 그 plan 시각 참 자세 거리 · plan 길이, 판 시간
 판정 못 함: 참 자세 표본 < 10, fleet_record.jsonl 또는 launch.log 없음.
 """
@@ -141,10 +142,11 @@ def judge(run: Path) -> dict:
         res["amcl_pos_err_max_m"] = round(max(r[2] for r in errs), 3)
     if b[f"/{NS}/state"]:
         res["last_state"] = b[f"/{NS}/state"][-1].state
-    l7 = [t for t, code, m in ev if code == "CLEAN_SENT" and m.startswith("line_nav 7")]
-    res["line_nav_7_sent_t"] = l7
-    if len(l7) >= 2:
-        t_r = l7[1]
+    res["line_nav_7_sent_t"] = [t for t, code, m in ev if code == "CLEAN_SENT" and m.startswith("line_nav 7")]
+    l7 = [t for t, code, m in ev if code == "CLEAN_LINE_RETRY" and m.startswith("line 7:")]
+    res["line_7_retry_t"] = l7
+    if l7:
+        t_r = l7[0]
         for m in b[f"/{NS}/plan"]:
             ts = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
             p = [(q.pose.position.x, q.pose.position.y) for q in m.poses]
@@ -163,8 +165,11 @@ def judge(run: Path) -> dict:
 
 def main(argv):
     out = None
+    want = 3
     if "--json" in argv:
         k = argv.index("--json"); out = argv[k + 1]; argv = argv[:k] + argv[k + 2:]
+    if "--want" in argv:
+        k = argv.index("--want"); want = int(argv[k + 1]); argv = argv[:k] + argv[k + 2:]
     rows = [judge(Path(a)) for a in argv]
     for r in rows:
         print(json.dumps(r, ensure_ascii=False))
@@ -173,7 +178,7 @@ def main(argv):
     v = [r["verdict"] for r in rows]
     if "불합격" in v:
         total, rc = "불합격", 4
-    elif v and all(x == "합격" for x in v):
+    elif v.count("합격") >= want:
         total, rc = "합격", 0
     else:
         total, rc = "판정 못 함", 3
