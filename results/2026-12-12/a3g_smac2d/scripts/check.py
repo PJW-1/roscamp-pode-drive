@@ -3,7 +3,9 @@
   source /opt/ros/jazzy/setup.bash && source <install>/local_setup.bash
   python3 check.py --install ~/gg_build/a3gsmac/install
 (1) 다섯 패키지가 그 설치본에서 오고, nav2_smac_planner가 깔려 있다.
-(2) 설치본의 시뮬 launch · Nav2 설정 파일이 이 작업 트리와 같다(다시 빌드 안 한 설치본으로 돌지 않게).
+(2) 설치본의 시뮬 launch · 모델 xacro · 응답 노드 · Nav2 설정 파일이 이 작업 트리와 같고(다시 빌드 안 한 설치본으로
+    돌지 않게), 응답 노드 실행 파일(lib/fleet_gz_sim/cmd_response)이 있으며, 설치본 xacro를 angular_accel:=20
+    odom_hz:=30으로 펼치면 DiffDrive에 각가속도 한계 ±20과 odom 주기 30이 들어간다(v2_chain.sh 값).
 (3) 덮어쓰기 두 파일이 make_params.py로 다시 만든 것과 같고(make_overrides --check), 장면 여섯이 make_a3g_scenes로
     다시 만든 것과 같다.
 (4) 설치본 nav2_params.yaml에 덮어쓰기를 시뮬처럼 합치면(launch_parts.merge): controller 목록 끝이 A3g이고,
@@ -31,6 +33,8 @@ PKGS = ("fleet_gz_sim", "pode_delay_comp", "pode_timing_shim", "pode_nav_config"
 FILES = (("sim/fleet_gz_sim/launch/one_pode.launch.py", "fleet_gz_sim"),
          ("sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py", "fleet_gz_sim"),
          ("sim/fleet_gz_sim/fleet_gz_sim/cmd_response.py", "fleet_gz_sim"),
+         ("sim/fleet_gz_sim/fleet_gz_sim/cmd_response_node.py", "fleet_gz_sim"),
+         ("sim/fleet_gz_sim/urdf/pode_sim.urdf.xacro", "fleet_gz_sim"),
          ("pode/pode_nav_config/launch/nav2.launch.py", "pode_nav_config"),
          ("pode/pode_nav_config/params/nav2_params.yaml", "pode_nav_config"))
 PLUGIN = {"navfn": "nav2_navfn_planner::NavfnPlanner", "smac2d": "nav2_smac_planner::SmacPlanner2D"}
@@ -43,6 +47,21 @@ def merge(into: dict, extra: dict) -> dict:  # launch_parts.merge와 같다(ROS 
         else:
             into[key] = value
     return into
+
+
+def model_check(inst: Path) -> list:
+    """설치본 xacro를 v2_chain.sh 값으로 펼쳐 DiffDrive 태그를 본다."""
+    found = sorted((inst / "fleet_gz_sim").rglob("pode_sim.urdf.xacro"))
+    if not found:
+        return ["installed pode_sim.urdf.xacro not found"]
+    r = subprocess.run(["xacro", str(found[0]), "name:=pode1", "angular_accel:=20.0", "odom_hz:=30.0"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return [f"xacro failed: {r.stderr.strip()[-300:]}"]
+    want = ("<max_angular_acceleration>20.0</max_angular_acceleration>",
+            "<min_angular_acceleration>-20.0</min_angular_acceleration>",
+            "<odom_publish_frequency>30.0</odom_publish_frequency>")
+    return [f"expanded model lacks {w}" for w in want if w not in r.stdout]
 
 
 def prefix(pkg: str) -> str:
@@ -65,6 +84,9 @@ def main(argv=None) -> int:
         found = [p for p in (inst / pkg).rglob(Path(rel).name) if p.is_file()]
         if not found or not filecmp.cmp(REPO / rel, found[0], shallow=False):
             bad.append(f"installed {Path(rel).name} differs from the work tree (rebuild)")
+    if not (inst / "fleet_gz_sim" / "lib" / "fleet_gz_sim" / "cmd_response").exists():
+        bad.append("cmd_response executable is not installed")
+    bad += model_check(inst)
     if mo.main(["--check"]) != 0:
         bad.append("overrides differ from make_params.py (run make_overrides.py)")
     with tempfile.TemporaryDirectory() as d:

@@ -262,15 +262,27 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
 
 
 def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
-          wheel_shape: str = pode_model.SPHERE) -> list:
+          wheel_shape: str = pode_model.SPHERE, *, angular_accel: float | None = None,
+          odom_hz: float | None = None) -> list:
     """Pode 모델만(robot_state_publisher와 Gazebo에 놓기). Nav2와 pode_fsm은 없다.
     lidar_noise: 라이다 거리 잡음 표준편차(m). None이면 모델 기본값(0.02).
     wheel_shape: 바퀴 충돌 모양. sphere는 제조사 모델 그대로, disc는 구동 바퀴 간격 자리의 얇은 원판(pode_model.py).
+    angular_accel: DiffDrive 각가속도 한계(rad/s², 0보다 커야). None이면 모델 기본(선속도와 같은 2.0).
+    odom_hz: DiffDrive odom · odom TF 주기(Hz, 0보다 커야). None이면 플러그인 기본(50 Hz).
+    (angular_accel · odom_hz는 시뮬 전용 시험 도구, feat/turn-band-shim-2026-12-12에서 옮김)
     """
     if wheel_shape not in pode_model.SHAPES:
         raise ValueError(f"wheel_shape must be one of {pode_model.SHAPES}, got {wheel_shape!r}")
     me = share("fleet_gz_sim")
     noise = "" if lidar_noise is None else f" lidar_noise:={float(lidar_noise)}"
+    if angular_accel is not None:
+        if not (math.isfinite(float(angular_accel)) and float(angular_accel) > 0):
+            raise ValueError(f"angular_accel must be finite and > 0, got {angular_accel!r}")
+        noise += f" angular_accel:={float(angular_accel)}"
+    if odom_hz is not None:
+        if not (math.isfinite(float(odom_hz)) and float(odom_hz) > 0):
+            raise ValueError(f"odom_hz must be finite and > 0, got {odom_hz!r}")
+        noise += f" odom_hz:={float(odom_hz)}"
     xacro = ("xacro " if wheel_shape == pode_model.SPHERE
              else f"{sys.executable} -m fleet_gz_sim.pode_model {wheel_shape} ")
     description = ParameterValue(
@@ -299,7 +311,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
           fsm_extra: dict | None = None,
-          amcl_offset: tuple[float, float, float] | None = None) -> list:
+          amcl_offset: tuple[float, float, float] | None = None,
+          angular_accel: float | None = None, odom_hz: float | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -311,7 +324,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
       거짓이면 예전 순서.
     plan_keep_delay_s: 시험용(켜는 순서 경합 재현), 0보다 크면 nav2.launch.py가 띄우는
       길 유지 노드를 늦게 띄운다.
-    wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
+    wheel_shape, angular_accel, odom_hz: 바퀴 충돌 모양, 각가속도 한계, odom 주기(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
     """
@@ -323,7 +336,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     start = tuple(str(v) for v in start)
     x, y, yaw = str(x), str(y), str(yaw)
     actions = [
-        *model(ns, x, y, yaw, lidar_noise, wheel_shape),
+        *model(ns, x, y, yaw, lidar_noise, wheel_shape, angular_accel=angular_accel, odom_hz=odom_hz),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(nav / "launch" / "nav2.launch.py")),
             launch_arguments={

@@ -44,6 +44,9 @@ case "${1:-}" in
     bash "$REPO/results/2026-12-09/mppi_v2/scripts/v2_chain.sh" --dry "$PLAN"
     ;;
   run)
+    for f in judge.py test_judge.py; do  # 판정 도구는 판 전에(criteria.md 6절)
+      [ -f "$HERE/$f" ] || { echo "missing $f: write and commit the judge before any run" >&2; exit 1; }
+    done
     bash "$0" check || exit 1
     mkdir -p "$AS_ROOT"
     echo "a3g_smac2d commit $AS_COMMIT plan $PLAN $(date -Is)" >> "$AS_ROOT/commits_as.txt"
