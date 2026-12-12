@@ -209,7 +209,7 @@
 - **더함(21:2x, 판 전, 회귀 R2를 본 뒤):** 창 1의 `fix/corner-arc-ref-1214b` `e21041ecb`도 같은 새 끝에 넣는다. R2의 `fleet_core` `test_coverage_edge.py::test_default_plan_is_the_plan_from_before_the_corner_arc[v7]` 실패는 `95590d6e8`의 기준 파일(원호 전 계획)이 동기화 전 P-1 (0.12, 0.10)으로 만들어졌기 때문이다(소스만 바꿔 돈 결과: `95590d6e8` 통과, `18ea6d86b`부터 실패). 고침은 기준 파일의 v7 `home` 한 값과 시험 주석 한 줄이다. 그래서 확인 1의 허용 파일에 `pc/fleet_core/test/data/coverage_plan_before_corner_arc.json` · `pc/fleet_core/test/test_coverage_edge.py`를 더하고, 확인 4로 같은 사본에서 `pc/fleet_core`의 `python3 -m pytest -q test/test_coverage_edge.py` 실패 0을 더한다.
 - **넣지 않는 것:** R2의 `fake_robots` `test_world_cleaner` 4건과 `pode_fsm` `test_ros_no_motion` 1건은 12-11 G2에 적힌 ZoneWorld `dock_front` 문제이고, 고침은 팀 PR 브랜치 `fix/zoneworld-dock-front-2026-12-11`에만 있다(15:00 지시 목록 밖, 팀에 낼 PR 거리). 새 끝에서도 이 5건은 실패로 남고, 그대로 적는다.
 
-### 0.12 실물 설정 Gazebo 여섯 판 (사용자 12-12 21:40 지시 B, 21:5x, 판 전)
+### 0.12 실물 설정 Gazebo 여섯 판 (사용자 12-12 21:40 지시 B, 21:4x, 판 전)
 
 - **왜:** 사용자가 ②(release/demo-1214b)를 1순위로 두고, 일요일에 고를 근거로 "실물 설정에서도 R5 · R6이 되는지"를 보게 했다. 회귀 R5 · R6(0.9)은 시뮬 기본(`dock_front` 켬, 청소 로봇 `plan_keep` 켬)으로만 돌았다.
 - **트리:** `release/demo-1214b` 새 끝 `d71384f17` = `0cb3a0378` + 21:40 지시 C의 ZoneWorld 시험 · 시뮬 세계 커밋 열 개(팀 PR 브랜치 `fix/zoneworld-dock-front-2026-12-11`에서 cherry-pick, 주차 y 0.103 `9e7a8cc09`는 뺌). `7a7a03f93`과의 차이 13파일은 시험, 헤드리스 세계(`sim/fake_robots`의 `fake_pode_node.py` · `dock_front.py` · `world/`), 원호 기준 파일, `real_pode.launch.py`(0.11)뿐이다. Gazebo launch는 `fake_robots`에서 `scenario` · `battery` · `common`과 가짜 팔만 쓰고 바뀐 파일은 쓰지 않는다(`grep`, 이 절 판 전). 빌드는 `rel_headless.sh d71384f17`이 만든 `~/gg_build/r1214/release/src/install`이다(헤드리스 R0 ~ R4도 그 실행이 같은 커밋으로 다시 잰다. 앞 실행의 폴더는 `~/gg_build/r1214_7a7a03f93`으로 옮겨 둠).
