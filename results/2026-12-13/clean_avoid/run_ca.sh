@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# clean_avoid 판 하나(2026-12-13, 집 PC WSL). 청소 로봇 혼자 장면 s1 · s2 · s3(ca_scenes.SCENES)에 물체를 놓고 한 바퀴.
+# 사용(WSL): CA_INSTALL=<install> bash run_ca.sh <장면 s1|s2|s3> <번호> <도메인 70..99>
+#   판 폴더 $CA_RUNS/<장면>_<번호>(기본 ~/gz_runs/ca1213/s1_1). 폴더가 이미 있으면 시작하지 않는다(다시 돌 때는 옮기고 부른다).
+#   무거운 작업 잠금(HEAVY_LOCK)을 판마다 이 실행기가 쥐고(기다림) 판 끝에 놓는다. 그 밖의 환경 변수는 ca_lib.sh 머리말.
+# 한 판: precheck(도메인 빔) → 관제 파라미터 사본(설치본 + ca_scenes.PARAMS 네 키) → ca_mover.py · bag · ros2 launch →
+#   ca_mover가 끝내면(CLEAN_LAPS_END 3 s 뒤 또는 시뮬 900 s) launch에만 SIGINT → bag 끔 → ca_judge.py.
+#   벽시계 상한 CA_WALL_LIMIT_S(기본 1500 s), 메모리 MemAvailable < 1500 MB면 MEMSTOP(무효).
+#   pids.txt에 실행기 PID와 launch · bag · ca_mover 묶음 번호를 적는다(stop_ca.sh가 읽는다).
+# 끝 코드: ca_judge.py 그대로(0 합격, 4 불합격, 5 무효 · 도구 오류), 1 설정 · precheck · 잠금 실패, 2 사용법.
+HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+# shellcheck disable=SC1091
+. "$HERE/ca_lib.sh"
+[ $# = 3 ] || { echo "usage: CA_INSTALL=<install> run_ca.sh <scene s1|s2|s3> <run number> <domain 70..99>"; exit 2; }
+SCENE=$1; NUM=$2; DOMAIN=$3
+case $NUM in ''|*[!0-9]*) echo "run number must be a number"; exit 2 ;; esac
+domain_ok "$DOMAIN" || exit 2
+python3 -c "import sys; sys.path.insert(0, '$HERE'); import ca_scenes; ca_scenes.parse_run('${SCENE}_$NUM')" 2>/dev/null \
+  || { echo "unknown scene $SCENE (s1, s2, s3)"; exit 2; }
+RUN=${SCENE}_$NUM
+OUT=$CA_RUNS/$RUN
+WALL_LIMIT_S=${CA_WALL_LIMIT_S:-1500}
+TOPICS="/central/events /pode3/state /pode3/sim/truth /pode3/cmd_vel /pode3/odom /pode3/plan /pode3/move_plan
+/pode3/global_costmap/costmap /pode3/global_costmap/costmap_updates /pode3/scan /pode3/amcl_pose"
+LAUNCH=(ros2 launch fleet_gz_sim gz.launch.py)
+mapfile -t ARGS < <(python3 -c "import sys; sys.path.insert(0, '$HERE'); import ca_scenes as c; print('\n'.join(c.LAUNCH_ARGS))")
+ARGS+=("scenario:=$HERE/v7_cleaner_alone.yaml" "fleet_params_file:=$OUT/fleet_params.yaml" "result_dir:=$OUT")
+if [ -n "${DRY_RUN:-}" ]; then
+  echo "DRY: out $OUT (refuse if it exists), heavy lock $HEAVY_LOCK, domain $DOMAIN, install ${CA_INSTALL:-<unset>}"
+  echo "DRY: python3 $HERE/ca_mover.py --run $RUN --out $OUT"
+  python3 "$HERE/ca_mover.py" --run "$RUN" --dry-run | sed 's/^/DRY:   /'
+  echo "DRY: ros2 bag record -o $OUT/bag -s mcap" $TOPICS
+  echo "DRY: ${LAUNCH[*]} ${ARGS[*]}"
+  echo "DRY: python3 $HERE/ca_judge.py $OUT --json $OUT/judge.json"
+  exit 0
+fi
+[ -e "$OUT" ] && { echo "$OUT exists: not starting (move it aside to run again)"; exit 2; }
+need_install || exit 1
+mkdir -p "$OUT" || exit 1
+LOG=$OUT/run_ca.log
+echo "runner $$" > "$OUT/pids.txt"
+echo "domain $DOMAIN" >> "$OUT/pids.txt"
+trap 'say "signal: stopping"; stop_all "$OUT"; heavy_unlock; exit 130' INT TERM HUP
+heavy_lock || exit 1
+fail() { say "$*"; echo "setup failed: $*" >> "$OUT/run_meta.txt"; heavy_unlock; exit 1; }
+ros_env "$DOMAIN" "ca_${RUN}_$$" > /dev/null || fail "ros env failed"
+precheck "$DOMAIN" > "$OUT/precheck.txt" 2>&1 || fail "precheck failed: $(tail -n 1 "$OUT/precheck.txt")"
+make_params "$OUT/fleet_params.yaml" > "$OUT/params_check.txt" 2>&1 || fail "params: $(tail -n 2 "$OUT/params_check.txt")"
+launch_arg_declared cleaner_plan_keep >> "$OUT/params_check.txt" 2>&1 || fail "installed gz.launch.py has no cleaner_plan_keep"
+CODE=$(git -C "$HERE" rev-parse HEAD 2>/dev/null || echo unknown)
+{
+  echo "[$RUN] start $(date -Is) scene=$SCENE domain=$DOMAIN partition=$GZ_PARTITION install=$CA_INSTALL kit=$CODE"
+  echo "launch: ${LAUNCH[*]} ${ARGS[*]}"
+  cat "$OUT/params_check.txt"
+  grep -E "^clean_(avoid|edge_every|edge_corner_radius_m|max_laps):" "$OUT/fleet_params.yaml"
+} >> "$OUT/run_meta.txt"
+env | grep -E '^(ROS_|GZ_|RMW_|GALLIUM)' | sort > "$OUT/env.txt"
+t0=$(date +%s)
+# 감시 도구와 bag을 launch 앞에 띄운다(첫 CLEAN_LAP_START를 놓치지 않게, 12-11 lap 도구와 같다). 잠금 fd는 넘기지 않는다
+setsid python3 "$HERE/ca_mover.py" --run "$RUN" --out "$OUT" > "$OUT/ca_mover.log" 2>&1 7>&- &
+wpid=$!
+# shellcheck disable=SC2086
+setsid ros2 bag record -o "$OUT/bag" -s mcap $TOPICS > "$OUT/bag.log" 2>&1 7>&- &
+bpid=$!
+sleep 5
+setsid "${LAUNCH[@]}" "${ARGS[@]}" > "$OUT/launch.log" 2>&1 7>&- &
+lpid=$!
+printf 'mover %s\nbag %s\nlaunch %s\n' "$wpid" "$bpid" "$lpid" >> "$OUT/pids.txt"
+say "[$RUN] started: mover $wpid bag $bpid launch $lpid"
+echo "# t_s mem_available_mb" > "$OUT/mem.txt"
+why=""
+while :; do
+  el=$(( $(date +%s) - t0 ))
+  avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+  echo "$el $avail" >> "$OUT/mem.txt"
+  if ! kill -0 "$wpid" 2>/dev/null; then why="mover ended"; break; fi
+  if ! kill -0 "$lpid" 2>/dev/null; then why="launch ended early"; break; fi
+  if [ "$avail" -lt 1500 ]; then why="MEMSTOP MemAvailable ${avail} MB"; break; fi
+  if [ "$el" -ge "$WALL_LIMIT_S" ]; then why="wall limit ${WALL_LIMIT_S} s"; break; fi
+  sleep 5
+done
+echo "[$RUN] end after $(( $(date +%s) - t0 ))s $(date -Is): $why" >> "$OUT/run_meta.txt"
+say "[$RUN] $why, stopping"
+stop_all "$OUT"
+left=$(leftover_in_domain "$DOMAIN")
+[ -n "$left" ] && { echo "[$RUN] left in domain $DOMAIN after stop: $left" >> "$OUT/run_meta.txt"; say "leftover: $left"; }
+heavy_unlock
+python3 "$HERE/ca_judge.py" "$OUT" --json "$OUT/judge.json" > "$OUT/judge.txt" 2> "$OUT/judge.err"; rc=$?
+say "[$RUN] judge rc=$rc $(head -c 400 "$OUT/judge.txt")"
+exit $rc
