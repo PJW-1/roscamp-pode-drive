@@ -8,6 +8,7 @@
 #   판마다 그 판정(judge_gz · h4_judge · cleaner_judge)과 도크 확인(dock_check.py, R5 · R6)을 돌고, rel_gz_judge.py run이 실패 까닭을 낸다.
 #   R5 · R6은 첫 판에 기능 항목 실패가 있으면 같은 장면을 한 번 더 돈다(번호 2). R7은 늘 두 판.
 #   같은 항목이 두 판에서 실패하면(FAIL) 또는 판정 불가면 큐를 멈춘다. 간헐(INTERMITTENT)은 다음 장면으로 간다.
+#   REL_GZ_ON_FAIL=continue면 FAIL · 판정 불가도 기록하고 다음 장면으로 간다(README 0.9, 큐는 rel_gz_loop.sh).
 #   끝에 rel_gz_judge.py final이 R/rel_gz_verdict.json을 쓴다.
 # 끝 코드: 0 모두 합격, 4 불합격, 5 간헐(합격 아님), 3 판정 불가, 1 설정 문제로 시작 못 함 · 판을 돌 수 없음
 # ROS setup이 빈 변수를 읽으므로 set -u를 쓰지 않는다
@@ -99,16 +100,11 @@ scene_do() {  # $1 항목. 끝 코드는 rel_gz_judge.py scene(0 · 4 · 5 · 3)
   return $rc
 }
 
+# shellcheck disable=SC1091
+. "$S/rel_gz_loop.sh" || { say "no $S/rel_gz_loop.sh: stop"; exit 1; }
+say "scene queue REL_GZ_ON_FAIL=${REL_GZ_ON_FAIL:-stop}"
 st=0
-for item in r5 r6 r7; do
-  scene_do "$item"; st=$?
-  case $st in
-    0|5) ;;
-    4) say "$item: same failure twice: stop"; break ;;
-    3) say "$item: undetermined: stop"; break ;;
-    *) say "$item: could not run (rc=$st): stop"; break ;;
-  esac
-done
+run_scenes r5 r6 r7 || exit 1
 python3 "$J" final "$R" >> "$LOG" 2>&1; fin=$?
 [ "$fin" = 2 ] && fin=3
 say "rel_gz end: last scene status=$st final=$fin (0 합격, 4 불합격, 5 간헐, 3 판정 불가) -> $R/rel_gz_verdict.json"

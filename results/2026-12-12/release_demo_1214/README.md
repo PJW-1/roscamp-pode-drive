@@ -170,6 +170,27 @@
 
 **0.8 결과(12-12 13:1x): 쓰지 않음.** C의 전제(창 1 붙어 서기 5판 합격)가 채워지지 않아 C를 돌지 않았고 main에 동기화가 들어가지 않았다. 그래서 release를 다시 만들지 않았고 이 기준으로 돈 판은 없다. 월요일 후보는 `09793918e` 그대로다(결과는 9절).
 
+### 0.9 release/demo-1214b (12-12 15:00 사용자 지시 B · C, 판 전)
+
+**대상:** 새 배포 후보 브랜치 `release/demo-1214b`. `release/demo-1214`(`09793918e`)는 그대로 두고 두 후보의 결과를 나란히 적는다. 어느 것을 쓸지는 사용자가 고른다.
+
+**트리(바탕은 브랜치 README 맨 위와 10절 결과에 적는다):**
+- 바탕: 팀 dev H4 3판(동기화 문서 0.8 · 0.8.3)이 병합 조건을 채워 개인 main에 병합되면 그 새 main, 아니면 `a3b81e005` + `merge/team-dev-sync-2026-12-11` 끝 + 창 1 `fix/clean-tuck-clear-1212` 끝. 창 1 브랜치 끝에는 15:00 창 1 지시의 통로 끝 고침(`tuck.plan`)과 청소 로봇만 plan_keep 끔(gz.launch 새 인자, 키트 `robots.sh`가 청소 로봇에 `PLAN_KEEP=0`)이 들어간 뒤의 커밋을 쓴다.
+- 그 위에 0.8의 1 ~ 6을 같은 차례로 합친다: `798c1e61a`(`eeac89244` + 낡은 토픽 시험 고침), `95590d6e8`, `1284ed4ed`, `b66bc9035`(`fleet.sh` 충돌은 `b66bc9035` 쪽), md5_check 고침 `09793918e` cherry-pick, H4 실행기 고침 `5a30e9c67`(시험 도구만, 지시 목록 밖, R6이 씀). 동기화 브랜치의 키트 고침 `ff0747989`(사본의 `dock_front` 끄기)는 `b66bc9035`의 `fleet.sh` · `fleet_params.sh`로 바뀐다. 같은 일을 `fleet_params.sh`가 하고, 동기화 브랜치의 `test_fleet_dock.sh`가 이 키트로 통과한다(19:2x 초안 트리 `3bbc4e5fe`의 깨끗한 WSL 사본에서 `test_robots.sh` · `test_fleet.sh` · `test_fleet_dock.sh` 모두 통과, 창 1 고침 전).
+- 월요일 프로필은 `demo_1214.conf` 그대로: `DOCK_MODE=wait`, `DOCK_FRONT=false`, `CLEAN_EDGE_EVERY=1`, `CLEAN_CORNER_R=0.12`, `NAV_CTL=a3g`, `NAV_PLANNER` 빈 값(NavFn), `LOCAL_INFLATION` 빈 값.
+
+**기준:** 0.8과 같다(0.1 ~ 0.6 그대로, 0.7은 쓰지 않음). `09793918e`(9절)와 같은 R0 ~ R7이다. 두 후보를 같은 잣대로 견주려고 항목을 더하거나 빼지 않는다. 다른 점:
+- **끝까지 돈다(15:00 세 창 공통 규칙):** 결과마다 합격 · 불합격을 그대로 기록하고 뒤 항목을 이어서 돈다. 헤드리스(`rel_headless.sh`)는 원래 R1 빌드 실패 때만 R2 · R3 · R4를 건너뛴다. Gazebo 큐는 `REL_GZ_ON_FAIL=continue`로 띄운다(`scripts/rel_gz_loop.sh`, 시험 `scripts/tests/test_rel_gz_loop.sh`): 0.3의 "같은 항목 두 번 실패 · 판정 불가면 큐가 멈춘다"를 "그 장면을 불합격 · 판정 불가로 기록하고 다음 장면으로 간다"로 바꾼다. 장면 안의 규칙(R5 · R6 첫 판 실패 때 한 판 더, R7 늘 두 판, 무효 판 다시 재기)과 판정은 그대로다. 판을 돌 수 없을 때(실행기 끝 코드 이상, 장면 끝 코드 1)는 여전히 멈춘다. 종합(0.4)은 그대로다.
+- **R0:** 창 1의 plan_keep 고침이 바꾼 `robots.sh` · `test_robots.sh`를 포함해, release 트리에 있는 키트 시험을 그대로 돈다. 관제 파라미터 사본의 다른 키는 0.8과 같은 넷이어야 한다(plan_keep은 로봇 쪽 스위치라 관제 파라미터 사본에 들지 않는다고 본다. 창 1 커밋이 관제 키를 더해 사본이 달라지면 기준대로 불합격으로 적는다).
+- **R4:** 동기화로 수동 출고가 들어왔으므로 `09793918e`의 R4(NOT_IMPLEMENTED)와 달리 실제로 판정된다.
+- **R6:** 청소 로봇 O_IN 앞 초는 0.2대로 기록만 한다. 11:45 지시의 "191.6 s 넘으면 막힘"은 판정 항목에 넣지 않고(`09793918e`와 같은 잣대), 넘으면 보고에 따로 적는다.
+- **결과 폴더:** 헤드리스 `~/gg_build/r1214`(지난 `09793918e` 결과는 이 브랜치 `headless/`에 있고, 판을 시작하면 지워진다), Gazebo `~/gz_runs/r1214/b1`. 도메인 · 잠금 · 가드는 0.1 그대로(Gazebo는 15:00 잠금 순서 3번, 칸 1).
+
+**알려진 한계(판 전):**
+- 0.8의 한계 그대로(Gazebo는 `dock_front` 켬 + 시뮬 도크 대역, 실물은 `dock_front` 끔 + PC 대역).
+- 청소 로봇 plan_keep 끔은 실물 키트(`robots.sh`) 스위치다. Gazebo R5 ~ R7 실행기는 창 1의 새 gz.launch 인자를 주지 않으므로 Gazebo는 시뮬 기본(plan_keep 켬)으로 돈다. 그 동작은 창 1의 붙어 서기 장면 5판(잠금 2번)이 본다.
+- 붙어 서기 틈 0.05는 창 1 5판 판정 "불합격(끝 조건 빈틈, 붙어 서기 항목은 유효 4판 모두 통과)"을 그대로 둔 채 넣는다(사용자 15:00 지시).
+
 ## 1. 실행 명령
 
 헤드리스(잠금 없음. 12-11 합친 트리 기준 빌드 4분, 전체 시험 1시간 20분 남짓, G3 8분. Git Bash에서):
@@ -184,6 +205,8 @@ Gazebo(헤드리스가 빌드를 끝낸 뒤, 칸 1을 쥐고. 칸이 차 있으�
 MSYS_NO_PATHCONV=1 wsl -e bash /mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts/rel_gz_start.sh <REL> a1
 # 같은 일(WSL 안에서): flock -n ~/ros2camp/.heavy_run.lock env HEAVY_LOCK=$HOME/ros2camp/.heavy_run.lock HEAVY_LOCK_HELD=1 \
 #   REL=<REL> R=$HOME/gz_runs/r1214/a1 bash .../scripts/rel_gz.sh
+# 0.9(release/demo-1214b): 장면이 불합격 · 판정 불가여도 다음 장면으로 가게
+MSYS_NO_PATHCONV=1 wsl -e env REL_GZ_ON_FAIL=continue bash /mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts/rel_gz_start.sh <REL> b1
 ```
 
 종합 표(둘이 끝난 뒤):
@@ -206,6 +229,7 @@ MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1
 | `scripts/scen_rel.sh` | R3(12-11 scen.sh) |
 | `scripts/g5_rel.sh` | R4 한 경우(12-11 g5.sh + g5_check.py) |
 | `scripts/rel_gz.sh`, `scripts/rel_gz_start.sh` | R5 ~ R7 큐(칸 안), 칸 잡고 띄우기 |
+| `scripts/rel_gz_loop.sh`, `scripts/tests/test_rel_gz_loop.sh` | 장면 큐(`REL_GZ_ON_FAIL=stop` 기본 · `continue`, 0.9)와 그 시험 |
 | `scripts/rel_gz_judge.py` | Gazebo 판마다 실패 까닭(12-11 g4_judge.py 바탕, 시간 기록만), 같은 실패 두 번 규칙, `rel_gz_verdict.json` |
 | `scripts/cleaner_cell.sh`, `scripts/cleaner_judge.py` | R7 판 하나(gap4 run_gap4.sh + 창 3 run_h4.sh 바탕), R7 판정 |
 | `scripts/rel_judge.py` | R3 · R4 판정, 헤드리스 종합, 전체 종합과 한글 표 |
