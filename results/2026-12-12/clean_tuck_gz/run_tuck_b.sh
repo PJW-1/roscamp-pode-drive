@@ -220,11 +220,19 @@ for i in $(seq "$FIRST" $((FIRST + N - 1))); do
   last=""
   for try in 1 2; do
     say "${i}_tuck try $try start"
+    ms0=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' 2>/dev/null | wc -l)
     one "$RUN"; rc=$?
     [ $rc = 0 ] || { say "${i}_tuck stopped (rc=$rc: 5 precheck, 75 guard)"; exit 1; }
     check=$(python3 "$JUDGE" --check "$RUN" 2>"$RUN/check.err"); crc=$?
     say "${i}_tuck try $try check rc=$crc $check"
     kind=$(python3 "$TCHECK" reasons "$crc" "$check" 2>>"$RUN/check.err") || kind="check 실패"
+    # 판 중 가드 감시자 멈춤(memstop_ 표지)은 옛 h4_judge --check가 못 잡는다(창 2 12-12 알림): 무효 까닭 memstop으로 더한다
+    gstop=$(( $(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' 2>/dev/null | wc -l) - ms0 ))
+    if [ "$gstop" -gt 0 ]; then
+      say "${i}_tuck try $try guard watcher stopped the run ($gstop memstop mark)"
+      echo "[${i}_tuck] GUARD_MEMSTOP during the run" >> "$RUN/run_meta.txt"
+      case "|$kind|" in *"|memstop|"*) ;; *) kind=${kind:+$kind|}memstop ;; esac
+    fi
     if [ $crc = 0 ] && [ -z "$kind" ]; then
       date -Is > "$RUN/VALID"
       analyze "$RUN" "${i}_tuck" || worse 5

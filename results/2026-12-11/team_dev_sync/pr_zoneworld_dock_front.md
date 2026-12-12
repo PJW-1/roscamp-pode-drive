@@ -54,7 +54,7 @@ WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴�
 - 고치지 않은 것: `sim/fake_robots/fake_robots/real_dock_wait_node.py:173`도 스테이션이 아닌 Dock id를 거절한다. 이 노드는 실물 로봇을 `DOCK_STUB=1`로 띄우고 `bringup/iponic_bringup/launch/pc.launch.py`의 `dock_wait_robots`에 넣어 PC가 도킹을 대신 받을 때만 돈다. 그 모드에서는 #61(S7-4) 뒤 관제가 주차 칸 앞에서 보내는 `Dock(P-n)`이 P-n이 스테이션이 아니라서 :173에서 abort되고, 관제가 다시 보내다 그 로봇을 격리하므로 주차가 실패한다. 실물 두 대 · 세 대 시험(`scenario:=real_two_orders` / `real_three_orders`, `dock_wait_robots` 사용)이 여기에 걸린다. 로봇의 진짜 도킹 노드로 띄우면 상관없다. 이 PR은 이 노드를 바꾸지 않았다.
 - 고치지 않은 것: 가짜 Pode는 스테이션 · 주차 칸이 아닌 id나 마커 표가 없는 도크로 온 Dock을 어디서든 받는다. ZoneWorld와 규칙이 다른 곳이라 따로 볼 만하다.
 
-## 부록: 같이 알릴 것 셋 (12-12, 개인 쪽 Gazebo · 헤드리스 기록에서)
+## 부록: 같이 알릴 것 넷 (12-12, 개인 쪽 Gazebo · 헤드리스 기록에서)
 
 이 PR이 바꾸는 코드와는 따로인 관찰이다. 근거 파일은 개인 저장소 `results/2026-12-11/team_dev_sync/`의 `c_records/README.md`(1 · 2)와 `wf_block/README.md` 4절(3)이다.
 
@@ -68,3 +68,8 @@ WSL, ROS 2 Jazzy, `python3 -m pytest -q -p no:cacheprovider test`(패키지 폴�
    - 로봇 pode_fsm의 Dock은 이동을 멈추고 늘 `DOCK_UNAVAILABLE`로 실패한다(`pode/pode_fsm/pode_fsm/core.py` `dock`). `pode/pode_dock`은 빈 패키지라 `pc.launch.py dock_node_robots:=...`는 `dock.launch.py not found`로 멈춘다. 팀 `feat/pode-dock-server`도 아직 goal을 거절한다(S4 전).
    - 그래서 실물은 로봇 `DOCK_STUB=1` + PC `dock_wait_robots`(`real_dock_wait_node`) + `dock_front: false`로만 끝까지 돈다. 이때 W · O 도킹은 도크 지점 0.15 m 안 도착을 시간 대기 뒤 성공으로 치고, 주차는 Dock 없이 Nav2 goal로 들어간다.
    - 위 "고치지 않은 것"처럼 `dock_front: true`를 이 대역과 같이 쓰면 주차 `Dock(P-n)`이 abort되어 로봇이 격리된다. pode_dock이 들어오기 전에는 실물 `dock_front`를 켜지 않는 것이 맞다.
+4. **실물 마커 도킹 노드가 아직 없어서, DOCK_STUB 실물을 기본 파라미터로 띄우면 주차가 깨진다.**
+   - `pc.launch.py`를 `params_file` 없이 띄우면 `fleet_params.yaml`의 `dock_front: true`가 쓰인다. 그러면 주차도 칸 입구(E-x)에서 `Dock(P-x)`로 보내는데(`traffic/zone/drive.py` `_dock_from_front`), PC 대역 `real_dock_wait_node`는 W · O 말고는 거절한다("dock 'P-1' is not a station", `real_dock_wait_node.py` 171 ~ 174행). 로봇은 `DOCK_FAILED`로 격리되고 주차 자리에 들어가지 못한다.
+   - `params_file:=…/fleet_params_real.yaml`(`dock_front: false`)을 주면 주차는 Dock 없이 E-x에서 후진(`bay_in_*`)으로 들어가고, Dock은 W · O에만 간다. 이 경우는 깨지지 않는다.
+   - 개인 쪽 헤드리스 확인(12-12, 이 브랜치 7583ac14b, 가짜 로봇 셋의 자체 Dock 서버를 끄고 PC 대역이 모든 Dock을 받게 함, `real_three_orders` 주문 4건): 실물 설정 파일이면 4건 출고 · 세 대 모두 후진 주차 · 대역 거절 0으로 145 s에 시나리오 합격. 기본 파일이면 출고 4건은 끝났지만 대역 거절 9번 · 격리가 나고 주차를 못 해 1800 s에 시간 초과로 불합격.
+   - 팀 실물 두 대 · 세 대 시험에서는 `params_file:=<저장소>/pc/fleet_core/fleet_core/data/fleet_params_real.yaml`을 꼭 준다. `pc.launch.py` 첫 머리의 실물 실행 예시에는 이 인자가 없다. 개인 쪽 실물 키트(`tools/real_pode/transport_cleaner`)는 기본 파일 사본에 `dock_front: false`를 써서 이 문제를 피한다.
