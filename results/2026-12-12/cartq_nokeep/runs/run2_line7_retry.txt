@@ -1,0 +1,60 @@
+# cqk1212_2/cartq_new_1.fail_1/fleet_record.jsonl: 7번 줄 재시도 118.5 s, 포기 143.804 s. 보고 자세(on_robot_state)는 바뀔 때만, W=(1.86, 0.495)
+  118.00 pose (1.166, 0.232) MOVING toW 0.742
+  118.20 pose (1.181, 0.233) MOVING toW 0.728
+  118.40 pose (1.199, 0.233) MOVING toW 0.711
+  118.50 out=EventOut CLEAN_LINE_DONE line 13 (12/14)
+  118.50 out=EventOut CLEAN_LINE_RETRY line 7: tries again from (1.199, 0.233) by a Nav2 goal to its start
+  118.50 out=MoveCmd  None
+  118.50 out=EventOut CLEAN_SENT line_nav 7 to clean_start_7, holds ['M_E', 'GAP_S']
+  118.60 pose (1.214, 0.234) IDLE toW 0.697
+  118.80 pose (1.212, 0.235) MOVING toW 0.698
+  119.40 pose (1.226, 0.230) MOVING toW 0.687
+  119.60 pose (1.249, 0.214) MOVING toW 0.673
+  119.80 pose (1.256, 0.210) MOVING toW 0.668
+  120.20 pose (1.270, 0.202) MOVING toW 0.659
+  120.40 pose (1.302, 0.194) MOVING toW 0.634
+  120.60 pose (1.335, 0.185) MOVING toW 0.609
+  120.80 pose (1.351, 0.185) MOVING toW 0.595
+  121.00 pose (1.374, 0.182) MOVING toW 0.578
+  121.20 pose (1.403, 0.179) MOVING toW 0.556
+  121.40 pose (1.427, 0.177) MOVING toW 0.538
+  121.60 pose (1.455, 0.176) MOVING toW 0.516
+  121.80 pose (1.480, 0.175) MOVING toW 0.496
+  122.00 pose (1.503, 0.176) MOVING toW 0.479
+  122.20 pose (1.527, 0.177) MOVING toW 0.460
+  122.40 pose (1.548, 0.180) MOVING toW 0.443
+  122.60 pose (1.572, 0.184) MOVING toW 0.424
+  122.80 pose (1.595, 0.189) MOVING toW 0.405
+  123.00 pose (1.617, 0.196) MOVING toW 0.386
+  123.20 pose (1.636, 0.204) MOVING toW 0.367
+  123.40 pose (1.645, 0.210) MOVING toW 0.357
+  123.60 pose (1.663, 0.223) MOVING toW 0.336
+  123.80 pose (1.673, 0.233) MOVING toW 0.322
+  124.00 pose (1.677, 0.237) MOVING toW 0.316
+  124.40 pose (1.692, 0.265) MOVING toW 0.284
+  124.60 pose (1.702, 0.291) MOVING toW 0.259
+  124.80 pose (1.707, 0.316) MOVING toW 0.236
+  125.00 pose (1.710, 0.340) MOVING toW 0.216
+  125.20 pose (1.717, 0.370) MOVING toW 0.190
+  125.40 pose (1.720, 0.390) MOVING toW 0.175
+  125.60 pose (1.724, 0.411) MOVING toW 0.160
+  125.80 pose (1.726, 0.419) MOVING toW 0.155
+  126.00 pose (1.725, 0.427) MOVING toW 0.151
+  126.20 pose (1.724, 0.435) MOVING toW 0.149
+  126.40 pose (1.722, 0.444) MOVING toW 0.147
+  126.60 pose (1.718, 0.448) MOVING toW 0.149
+  126.80 pose (1.712, 0.460) MOVING toW 0.152
+  127.00 pose (1.710, 0.470) MOVING toW 0.152
+  127.20 pose (1.706, 0.479) MOVING toW 0.155
+  127.40 pose (1.702, 0.484) MOVING toW 0.158
+  127.60 pose (1.697, 0.492) MOVING toW 0.163
+  127.80 pose (1.693, 0.501) MOVING toW 0.167
+  128.40 pose (1.692, 0.507) MOVING toW 0.169
+  128.80 out=EventOut CLEAN_LINE_DEFERRED line 7 (1): W is in WORK_DOCK, not a shared zone
+  129.00 pose (1.691, 0.510) IDLE toW 0.170
+  129.80 pose (1.685, 0.512) IDLE toW 0.176
+  130.00 pose (1.688, 0.514) IDLE toW 0.173
+  133.80 out=EventOut CLEAN_LINE_DEFERRED line 7 (2): W is in WORK_DOCK, not a shared zone
+  138.80 out=EventOut CLEAN_LINE_DEFERRED line 7 (3): W is in WORK_DOCK, not a shared zone
+  143.80 out=EventOut CLEAN_LINE_SKIPPED line 7 gives up this lap after 3 deferrals: W is in WORK_DOCK, not a shared zone
+# 포기 뒤 143.804 ~ 523.8 s: pode3 관제 출력 0건, 보고 상태 ['IDLE'], 보고 자세 표본 1901개 x 1.691 ~ 1.691, y 0.513 ~ 0.513, W까지 0.170 ~ 0.170 m

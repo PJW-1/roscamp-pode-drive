@@ -1,0 +1,74 @@
+# cqk1212_1/cartq_new_1/fleet_record.jsonl: 7번 줄 재시도 128.8 s, 포기 None s. 보고 자세(on_robot_state)는 바뀔 때만, W=(1.86, 0.495)
+  128.30 pose (1.179, 0.237) MOVING toW 0.728
+  128.50 pose (1.196, 0.236) MOVING toW 0.712
+  128.70 pose (1.211, 0.236) MOVING toW 0.699
+  128.80 out=EventOut CLEAN_LINE_DONE line 13 (12/14)
+  128.80 out=EventOut CLEAN_LINE_RETRY line 7: tries again from (1.211, 0.236) by a Nav2 goal to its start
+  128.80 out=MoveCmd  None
+  128.80 out=EventOut CLEAN_SENT line_nav 7 to clean_start_7, holds ['M_E', 'GAP_S']
+  128.90 pose (1.218, 0.235) IDLE toW 0.693
+  129.10 pose (1.211, 0.236) MOVING toW 0.699
+  129.70 pose (1.235, 0.226) MOVING toW 0.680
+  129.90 pose (1.258, 0.214) MOVING toW 0.664
+  130.50 pose (1.273, 0.206) MOVING toW 0.654
+  130.70 pose (1.298, 0.199) MOVING toW 0.635
+  130.90 pose (1.323, 0.191) MOVING toW 0.617
+  131.11 pose (1.348, 0.185) MOVING toW 0.598
+  131.30 pose (1.372, 0.182) MOVING toW 0.580
+  131.50 pose (1.395, 0.178) MOVING toW 0.563
+  131.70 pose (1.425, 0.176) MOVING toW 0.539
+  131.90 pose (1.451, 0.176) MOVING toW 0.519
+  132.10 pose (1.481, 0.177) MOVING toW 0.495
+  132.30 pose (1.511, 0.173) MOVING toW 0.475
+  132.51 pose (1.535, 0.174) MOVING toW 0.457
+  132.71 pose (1.558, 0.178) MOVING toW 0.438
+  132.90 pose (1.580, 0.182) MOVING toW 0.420
+  133.10 pose (1.603, 0.188) MOVING toW 0.400
+  133.20 pose (1.622, 0.194) MOVING toW 0.384
+  133.51 pose (1.633, 0.203) MOVING toW 0.370
+  133.60 pose (1.643, 0.216) MOVING toW 0.354
+  133.80 pose (1.661, 0.230) MOVING toW 0.331
+  134.00 pose (1.673, 0.239) MOVING toW 0.317
+  134.40 pose (1.680, 0.251) MOVING toW 0.303
+  134.60 pose (1.690, 0.272) MOVING toW 0.281
+  134.80 pose (1.697, 0.294) MOVING toW 0.258
+  135.00 pose (1.703, 0.317) MOVING toW 0.237
+  135.20 pose (1.707, 0.342) MOVING toW 0.217
+  135.40 pose (1.711, 0.365) MOVING toW 0.198
+  135.60 pose (1.717, 0.384) MOVING toW 0.181
+  135.80 pose (1.722, 0.402) MOVING toW 0.167
+  136.01 pose (1.725, 0.416) MOVING toW 0.157
+  136.20 pose (1.726, 0.428) MOVING toW 0.150
+  136.40 pose (1.724, 0.438) MOVING toW 0.148
+  136.80 pose (1.722, 0.447) MOVING toW 0.146
+  137.01 pose (1.718, 0.456) MOVING toW 0.147
+  137.20 pose (1.715, 0.465) MOVING toW 0.148
+  137.40 pose (1.711, 0.474) MOVING toW 0.150
+  137.60 pose (1.706, 0.484) MOVING toW 0.154
+  137.80 pose (1.703, 0.488) MOVING toW 0.158
+  138.00 pose (1.697, 0.497) MOVING toW 0.163
+  138.20 pose (1.692, 0.499) MOVING toW 0.168
+  139.60 pose (1.689, 0.506) MOVING toW 0.171
+  140.00 pose (1.679, 0.512) MOVING toW 0.182
+  140.10 pose (1.678, 0.511) IDLE toW 0.183
+  140.10 out=MoveCmd  None
+  140.10 out=EventOut CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+  140.30 pose (1.665, 0.513) MOVING toW 0.196
+  140.50 pose (1.639, 0.515) BLOCKED toW 0.221
+  140.50 out=EventOut BLOCKED_WAIT stands before something on the way to clean_line_7
+  140.70 pose (1.631, 0.516) BLOCKED toW 0.230
+  140.90 pose (1.632, 0.515) BLOCKED toW 0.229
+  141.10 pose (1.637, 0.513) BLOCKED toW 0.224
+  141.30 pose (1.634, 0.512) BLOCKED toW 0.227
+  141.50 pose (1.637, 0.512) BLOCKED toW 0.224
+  142.50 out=CancelCmd  None
+  142.50 out=EventOut CLEAN_LINE_UNCLEANED line 7 (1.637, 0.537)-(1.163, 0.537), 0.47 m left uncleaned: blocked for 2 s after the lap-end retry, box at (1.483, 0.577)
+  142.50 out=MoveCmd  None
+  142.50 out=EventOut CLEAN_SENT back to E-1, holds ['O_IN', 'M_E', 'P-1', 'E-1', 'E-2']
+  142.70 out=EventOut BLOCKED_WAIT stands before something on the way to E-1
+  142.90 pose (1.632, 0.514) BLOCKED toW 0.229
+  144.81 out=CancelCmd  None
+  146.90 out=MoveCmd  None
+  146.90 out=EventOut CLEAN_SENT back_nav to clean_start, holds ['M_E', 'E-1', 'E-2', 'E-3']
+  147.10 pose (1.632, 0.514) MOVING toW 0.229
+  148.42 pose (1.620, 0.516) MOVING toW 0.241

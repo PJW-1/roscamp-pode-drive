@@ -1,0 +1,2 @@
+[cartq_new_1] run start (try 1) 2026-12-12T21:12:49+09:00
+[cartq_new_1] try 1: fail end check rc=0 {"run": "cartq_new_1", "rtf": 0.9992926886183138, "end_why": null, "invalid": []}
