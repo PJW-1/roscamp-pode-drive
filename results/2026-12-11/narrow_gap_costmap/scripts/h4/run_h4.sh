@@ -78,8 +78,11 @@ from dataclasses import asdict
 from fleet_core.common.params import load_params
 a, b = asdict(load_params(sys.argv[1])), asdict(load_params(sys.argv[2]))
 diff = {k: (a[k], b[k]) for k in a if a[k] != b[k]}
-assert set(diff) == {"clean_max_laps"} and b["clean_max_laps"] == int(sys.argv[3]), diff
-assert b["clean_band_from_plan"] is True, b["clean_band_from_plan"]
+# assert가 아니라 끝 코드로 멈춘다(PYTHONOPTIMIZE에서도 검사가 빠지지 않게)
+if set(diff) != {"clean_max_laps"} or b["clean_max_laps"] != int(sys.argv[3]):
+    sys.exit(f"params copy differs from the installed default in more or other keys than clean_max_laps: {diff}")
+if b["clean_band_from_plan"] is not True:
+    sys.exit(f"params copy has clean_band_from_plan {b['clean_band_from_plan']}")
 print("params diff", diff)
 PY
 }
