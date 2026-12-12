@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import copy
 import filecmp
+import os
 import subprocess
 import sys
 import tempfile
@@ -30,10 +31,11 @@ import make_a3g_scenes as ms  # noqa: E402
 import make_overrides as mo  # noqa: E402
 
 PKGS = ("fleet_gz_sim", "pode_delay_comp", "pode_timing_shim", "pode_nav_config", "pode_plan_keep")
+# 파이썬 모듈은 설치본에 사본이 없다(--symlink-install은 build 폴더를 거쳐 원본을 읽는다): import한 파일을 비교한다
+MODULES = (("sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py", "fleet_gz_sim.launch_parts"),
+           ("sim/fleet_gz_sim/fleet_gz_sim/cmd_response.py", "fleet_gz_sim.cmd_response"),
+           ("sim/fleet_gz_sim/fleet_gz_sim/cmd_response_node.py", "fleet_gz_sim.cmd_response_node"))
 FILES = (("sim/fleet_gz_sim/launch/one_pode.launch.py", "fleet_gz_sim"),
-         ("sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py", "fleet_gz_sim"),
-         ("sim/fleet_gz_sim/fleet_gz_sim/cmd_response.py", "fleet_gz_sim"),
-         ("sim/fleet_gz_sim/fleet_gz_sim/cmd_response_node.py", "fleet_gz_sim"),
          ("sim/fleet_gz_sim/urdf/pode_sim.urdf.xacro", "fleet_gz_sim"),
          ("pode/pode_nav_config/launch/nav2.launch.py", "pode_nav_config"),
          ("pode/pode_nav_config/params/nav2_params.yaml", "pode_nav_config"))
@@ -84,7 +86,14 @@ def main(argv=None) -> int:
         found = [p for p in (inst / pkg).rglob(Path(rel).name) if p.is_file()]
         if not found or not filecmp.cmp(REPO / rel, found[0], shallow=False):
             bad.append(f"installed {Path(rel).name} differs from the work tree (rebuild)")
-    if not (inst / "fleet_gz_sim" / "lib" / "fleet_gz_sim" / "cmd_response").exists():
+    for rel, mod in MODULES:
+        r = subprocess.run([sys.executable, "-c", f"import {mod} as m; print(m.__file__)"],
+                           capture_output=True, text=True)
+        used = Path(r.stdout.strip()) if r.returncode == 0 else None
+        if used is None or not filecmp.cmp(REPO / rel, used.resolve(), shallow=False):
+            bad.append(f"imported {mod} ({used}) is not the work tree file (rebuild)")
+    exe = inst / "fleet_gz_sim" / "lib" / "fleet_gz_sim" / "cmd_response"
+    if not (exe.is_file() and os.access(exe, os.X_OK)):
         bad.append("cmd_response executable is not installed")
     bad += model_check(inst)
     if mo.main(["--check"]) != 0:
