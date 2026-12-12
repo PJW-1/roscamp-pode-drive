@@ -1,5 +1,10 @@
 # roscamp-pode-drive
 
+> **배포 후보 브랜치 `release/demo-1214b` (12-14 월요일 실물 시연 후보 둘 가운데 하나, 2026-12-12 저녁 창 2).**
+> **바탕: 새 개인 main `64a17e711`.** 12-12 15:00 사용자 지시 A의 팀 dev H4 3판이 병합 조건을 채워(`h4_merge_gate.py` PASS) main에 팀 dev 12-11 동기화 `merge/team-dev-sync-2026-12-11` + 붙어 서기 틈 0.05 `fix/clean-tuck-clear-1212` `6f96484c8`이 들어간 뒤 그 main에서 만들었다(기록 `docs/merge_team_dev_sync_2026-12-11.md` 0.8.3 · 0.8.4).
+> 그 위에 차례로 합친 것: `798c1e61a`(창 3 `feat/demo-nav-1214` `eeac89244` + 낡은 bag 토픽 시험 고침) · 창 1 `feat/fw-corner-arc-1214` `95590d6e8` · Gazebo 대역 주차 고침 `1284ed4ed` · 시연 프로필 `feat/demo-profile-1214` `b66bc9035`(키트 `fleet.sh` 충돌은 이쪽, 사본의 `dock_front`는 `fleet_params.sh`가 끔) · md5_check 고침(`09793918e` cherry-pick) · H4 실행기 고침 `5a30e9c67`(시험 도구만) · 창 1 `fix/clean-tuck-clear-1212` `231a7d61a`(통로 끝 붙어 설 자리 빼기, 청소 로봇만 plan_keep 끔. 키트 충돌은 두 쪽을 모두 살림).
+> 월요일 프로필은 `tools/real_pode/transport_cleaner/demo_1214.conf` 그대로다(`DOCK_MODE=wait`, `DOCK_FRONT=false`, `CLEAN_EDGE_EVERY=1`, `CLEAN_CORNER_R=0.12`, `NAV_CTL=a3g`, 계획기 NavFn). 다른 후보는 `release/demo-1214` `09793918e`(동기화 없음)이고, 어느 것을 쓸지는 사용자가 고른다. 회귀 결과는 `test/release-demo-1214b-kit`의 `results/2026-12-12/release_demo_1214/` 0.9절 · 10절.
+
 Pode 3대가 1.98 × 0.99 m 경기장에서 바구니를 나르는 입출고 관제다. 로봇은 넓은 곳을 Nav2 goal(NavigateToPose)로 스스로 길을 짜서 다니고, 도크 진입과 긴 좁은 길(급행) 한 곳만 관제가 준 선을 FollowPath로 따라간다. 관제는 "정확히 어디로 달리나"가 아니라 "어느 구역에 들어가도 되나"를 정한다.
 
 ## 저장소 두 개 (2026-11-23부터)
