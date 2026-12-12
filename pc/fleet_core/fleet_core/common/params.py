@@ -17,10 +17,12 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_band_from_plan", "clean_plan_max_age_s", "clean_plan_off_m",
                        "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
-                       "swap_timeout_by_arm", "report_retry_max_s"})
+                       "swap_timeout_by_arm", "report_retry_max_s",
+                       "clean_edge_corner_radius_m"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
-                            "battery_low_pct", "nav_pass_m", "nav_turn_rps"})
+                            "battery_low_pct", "nav_pass_m", "nav_turn_rps",
+                            "clean_edge_corner_radius_m"})
 # 값의 단위를 나타내는 키 끝말
 MEASURE_SUFFIXES = ("_s", "_m", "_mps", "_rps", "_pct", "_deg")
 # Pode 기본 blocked_after_s(계약에 없어 값을 따로 적는다)
@@ -152,6 +154,9 @@ class FleetParams:
     clean_tuck_wait_s: float = 30.0
     clean_tuck_lane_m: float = 0.30
     clean_edge_every: int = 0  # 이 바퀴 수마다 줄 뒤 가장자리 한 바퀴(계획 6-1). 0이면 끔(기본, 키 없는 옛 파일도)
+    # 가장자리 다리의 벽-벽 안쪽 모서리 원호 반지름(coverage.edge_corner_radius_m, gap4 계획 8.2).
+    # 0이면 꺾인 점(기본, 키 없는 옛 파일도). 0이 아니면 0.10 ~ 0.15
+    clean_edge_corner_radius_m: float = 0.0
     # 이만큼 바퀴를 마치면 집에 선다(0이면 끝없이)
     clean_max_laps: int = 0
     # 켜면 첫 운영 상태(주문 보드)를 받기 전에는 바퀴를 시작하지 않는다
@@ -182,6 +187,12 @@ class FleetParams:
                              f"got {self.comm_loss_policy!r}")
         if isinstance(self.clean_edge_every, int) and self.clean_edge_every < 0:
             raise ValueError(f"clean_edge_every must be 0 (off) or more, got {self.clean_edge_every}")
+        # 로봇이 도는 반지름(약 0.10 ~ 0.12 m)과 덮는 범위(0.15 m에서 0.25 %p 줄어듦) 사이만 받는다
+        corner = self.clean_edge_corner_radius_m
+        if (isinstance(corner, (int, float)) and not isinstance(corner, bool) and corner != 0
+                and not 0.10 <= corner <= 0.15):
+            raise ValueError("clean_edge_corner_radius_m must be 0 (off) or in [0.10, 0.15], "
+                             f"got {corner!r}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
         for name in ("clean_hold_check", "clean_base_check"):
