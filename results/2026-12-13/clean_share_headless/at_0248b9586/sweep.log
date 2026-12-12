@@ -1,0 +1,7 @@
+2026-12-13 00:17:10 heavy slot .heavy_run.lock2 taken by pid 629: bash -c run
+2026-12-13 00:17:10 start
+base_off kept (REDO_BASE=1 to run again)
+new_off rc=0
+onoff rc=0
+2026-12-13 01:21:24 end
+2026-12-13 01:21:24 heavy slot .heavy_run.lock2 released by pid 629 (rc=0)

@@ -1,0 +1,4 @@
+2026-12-13 01:22:13 heavy slot .heavy_run.lock2 taken by pid 14556: bash -c go
+fatal: not a git repository: /mnt/c/Users/pjw/ros2camp/wt/cleanshare-1213/C:/Users/pjw/ros2camp/pode-drive/.git/worktrees/cleanshare-1213
+pytest rc=128
+2026-12-13 01:22:13 heavy slot .heavy_run.lock2 released by pid 14556 (rc=0)
