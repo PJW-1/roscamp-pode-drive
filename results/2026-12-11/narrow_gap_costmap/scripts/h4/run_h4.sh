@@ -18,6 +18,14 @@
 #     (3) 원본의 `timeout 25m`은 신호를 자기 프로세스 묶음 전체에 보내므로 빼고, 같은 한도를 이 셸이 잰다.
 #     (4) 판 끝에 결과 파일이 있는지와 pode_fsm 끝 줄 수를 run_meta.txt에 적는다(기록만, 판정은 그대로).
 #   - bag 토픽에 pode3 plan · global costmap, 세 로봇 local costmap을 더했다(진열대 틈 분석용, 판정에 안 씀)
+#   - (12-12 사용자 지시 B, 실행기만 고침 · 판정 기준 그대로)
+#     (1) 청소 바퀴 수 H4_CLEAN_MAX_LAPS(기본 1): 설치본 fleet_params.yaml에서 clean_max_laps만 바꾼 사본을 판 폴더에 만들어
+#         fleet_params_file로 준다. 청소 로봇이 첫 바퀴를 마치면 집 P-1에 서서(CLEAN_LAPS_END) 다음 바퀴를 시작하지 않으므로
+#         scenario_monitor가 모든 로봇의 주차 IDLE을 보고 판을 스스로 끝낸다. 12-12 팀 dev H4 3판째는 청소 로봇이 집에서
+#         IDLE을 보고하기 전에 둘째 바퀴로 떠나 장면이 끝나지 않았다(summary.json 없음 → 도크 판정 불가). 0이면 예전 그대로
+#         (fleet_params_file 인자 없음, 끝없이 돎).
+#     (2) 칸 가드 감시자가 판 중에 판을 멈추면(guard 폴더 memstop_* 표지가 늘면) run_meta.txt에 MEMSTOP 줄을 적어
+#         h4_judge.py --check가 무효로 친다(전에는 실행기 자신의 메모리 멈춤만 적었다). h4_judge.py도 guard.log를 직접 본다.
 # 판 끝 조건(출고 8건 + 첫 CLEAN_LAP_DONE 뒤 20 s) · 메모리 1500 MB 멈춤은 원본 그대로다. 판정은 h4_judge.py(기준 문서 2절, H4 켬 기준).
 # 사용(WSL, 무거운 작업 잠금 안): HEAVY_LOCK_HELD=1 BUILD_DIR=... [R=...] bash run_h4.sh [N=3] [첫 번호=1]
 # 끝 코드: 0 N판 모두 돌고 판정함, 3 무효 세 번인 판이 있음, 1 설정 · precheck · 가드 멈춤
@@ -57,20 +65,48 @@ trap 'exit 130' INT TERM HUP
 ros_env "$DOMAIN" "ngc_h4_$$" || exit 1
 band=$(python3 -c "import fleet_core.common.params as p; print(p.load_params().clean_band_from_plan)" 2>&1)
 [ "$band" = True ] || { say "installed default clean_band_from_plan is not True ($band): stop"; exit 1; }
+H4_CLEAN_MAX_LAPS=${H4_CLEAN_MAX_LAPS:-1}
+case $H4_CLEAN_MAX_LAPS in 0|[1-9]) ;; *) say "H4_CLEAN_MAX_LAPS must be 0 (old: endless laps) or 1-9 (got '$H4_CLEAN_MAX_LAPS')"; exit 1 ;; esac
+PARAMS_SRC=$(python3 -c "import fleet_core.common.params as p; print(p.DEFAULT_PARAMS)") \
+  || { say "cannot find the installed fleet_params.yaml"; exit 1; }
+make_params() {  # $1 = 판 폴더. clean_max_laps만 바꾸고, 진짜 load_params로 설치본과 다른 키가 그것뿐인지 본다
+  local p=$1/h4_fleet_params.yaml
+  sed -E "s/^clean_max_laps: 0( |\$)/clean_max_laps: $H4_CLEAN_MAX_LAPS\1/" "$PARAMS_SRC" > "$p" || return 1
+  python3 - "$PARAMS_SRC" "$p" "$H4_CLEAN_MAX_LAPS" <<'PY'
+import sys
+from dataclasses import asdict
+from fleet_core.common.params import load_params
+a, b = asdict(load_params(sys.argv[1])), asdict(load_params(sys.argv[2]))
+diff = {k: (a[k], b[k]) for k in a if a[k] != b[k]}
+# assert가 아니라 끝 코드로 멈춘다(PYTHONOPTIMIZE에서도 검사가 빠지지 않게)
+if set(diff) != {"clean_max_laps"} or b["clean_max_laps"] != int(sys.argv[3]):
+    sys.exit(f"params copy differs from the installed default in more or other keys than clean_max_laps: {diff}")
+if b["clean_band_from_plan"] is not True:
+    sys.exit(f"params copy has clean_band_from_plan {b['clean_band_from_plan']}")
+print("params diff", diff)
+PY
+}
 
 one() {  # $1 = 판 폴더. 0 판이 끝남, 5 precheck, 75 가드
-  local out=$1 t0 avail f now ships lap done_at sum_at rc fn
+  local out=$1 t0 avail f now ships lap done_at sum_at rc fn ms0 ms1 pargs=()
   rm -rf "$out"; mkdir -p "$out"
   cd "$out" || return 1
+  if [ "$H4_CLEAN_MAX_LAPS" != 0 ]; then
+    make_params "$out" > "$out/params_check.txt" 2>&1 || { say "params copy check failed: $(tail -n 2 "$out/params_check.txt")"; return 1; }
+    pargs=(fleet_params_file:="$out/h4_fleet_params.yaml")
+  fi
   precheck "$DOMAIN" > "$out/precheck.txt" 2>&1 || { say "precheck failed: $(tail -n 1 "$out/precheck.txt")"; return 5; }
   gz_guard_pre || { say "guard pre failed rc=$?"; return 75; }
+  ms0=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' 2>/dev/null | wc -l)
   t0=$(date +%s)
   echo "[$(basename "$out")] start $(date -Is) full build=$BUILD_DIR domain=$DOMAIN partition=$GZ_PARTITION" | tee "$out/run_meta.txt"
   python3 -c "import fleet_core, fleet_core.common.params as p; print('fleet_core', fleet_core.__file__, 'clean_band_from_plan', p.load_params().clean_band_from_plan)" \
       | tee -a "$out/run_meta.txt"
+  echo "[$(basename "$out")] H4_CLEAN_MAX_LAPS=$H4_CLEAN_MAX_LAPS ${pargs[*]}" | tee -a "$out/run_meta.txt"
+  [ -e "$out/params_check.txt" ] && cat "$out/params_check.txt" >> "$out/run_meta.txt"
   setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 \
       sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true \
-      cleaner_follow_wall:=false result_dir:="$out" > "$out/launch.log" 2>&1 &
+      cleaner_follow_wall:=false "${pargs[@]}" result_dir:="$out" > "$out/launch.log" 2>&1 &
   lpid=$!
   setsid ros2 bag record -o "$out/bag" -s mcap \
       /central/events /pode1/state /pode2/state /pode3/state \
@@ -122,6 +158,8 @@ one() {  # $1 = 판 폴더. 0 판이 끝남, 5 precheck, 75 가드
   done
   wait $lpid; rc=$?
   echo "[$(basename "$out")] launch exit $rc after $(( $(date +%s) - t0 ))s $(date -Is)" | tee -a "$out/run_meta.txt"
+  ms1=$(find "$GZ_GUARD_DIR" -maxdepth 1 -name 'memstop_*' 2>/dev/null | wc -l)
+  [ "$ms1" -gt "$ms0" ] && echo "[$(basename "$out")] MEMSTOP by the guard watcher (memstop files $ms0 -> $ms1)" | tee -a "$out/run_meta.txt"
   kill -0 -- "-$lpid" 2>/dev/null && echo "[$(basename "$out")] processes left in the launch group after launch ended: stopping them" | tee -a "$out/run_meta.txt"
   stop_group $bpid
   stop_group $lpid
