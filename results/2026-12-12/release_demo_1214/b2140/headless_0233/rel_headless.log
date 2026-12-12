@@ -1,0 +1,28 @@
+2026-12-12T22:37:42+09:00 start REL=d71384f17 kit=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts
+2026-12-12T22:37:46+09:00 release src d71384f17f320aabbad4434249a9450b92a4e295 4811 files
+2026-12-12T22:41:06+09:00 R1 build rc=0 build rc=0 packages=25 failed_pkgs=0 Summary: 25 packages finished [3min 18s]
+2026-12-12T22:43:45+09:00 R0 rc=0 R0 PASS
+2026-12-12T22:44:26+09:00 R4 G5 done: lock-1: scenario PASS: shipped 1, partial 0, held 0 of 1 in 70 s, results in /home/pjw/gg_build/r1214/g5/lock-1/result lock-1 g5_check rc=0 put_empty-1: scenario PASS: shipped 2, partial 0, held 0 of 2 in 116 s, results in /home/pjw/gg_build/r1214/g5/put_empty-1/result put_empty-1 g5_check rc=0 take_full-1: scenario PASS: shipped 2, partial 0, held 0 of 2 in 102 s, results in /home/pjw/gg_build/r1214/g5/take_full-1/result take_full-1 g5_check rc=0 
+2026-12-12T23:45:31+09:00 start REL=d71384f17 kit=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts
+2026-12-12T23:45:34+09:00 release src d71384f17f320aabbad4434249a9450b92a4e295 4811 files
+2026-12-12T23:47:40+09:00 R1 build rc=0 build rc=0 packages=25 failed_pkgs=0 Summary: 25 packages finished [2min 3s]
+2026-12-12T23:48:50+09:00 R0 rc=0 R0 PASS
+2026-12-12T23:49:22+09:00 R4 G5 done: lock-1: scenario PASS: shipped 1, partial 0, held 0 of 1 in 62 s, results in /home/pjw/gg_build/r1214/g5/lock-1/result lock-1 g5_check rc=0 put_empty-1: scenario PASS: shipped 2, partial 0, held 0 of 2 in 109 s, results in /home/pjw/gg_build/r1214/g5/put_empty-1/result put_empty-1 g5_check rc=0 take_full-1: scenario PASS: shipped 2, partial 0, held 0 of 2 in 93 s, results in /home/pjw/gg_build/r1214/g5/take_full-1/result take_full-1 g5_check rc=0 
+2026-12-13T00:17:07+09:00 start REL=d71384f17 kit=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts
+2026-12-13T00:17:12+09:00 release src d71384f17f320aabbad4434249a9450b92a4e295 4811 files
+2026-12-13T00:22:48+09:00 R1 build rc=4 build rc=2 packages=25 failed_pkgs=0 Summary: 8 packages finished [5min 33s]
+2026-12-13T02:33:34+09:00 start REL=d71384f17 kit=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts
+2026-12-13T02:33:37+09:00 release src d71384f17f320aabbad4434249a9450b92a4e295 4811 files
+2026-12-13T02:35:10+09:00 R1 build rc=0 build rc=0 packages=25 failed_pkgs=0 Summary: 25 packages finished [1min 31s]
+2026-12-13T02:36:17+09:00 R0 rc=0 R0 PASS
+2026-12-13T02:36:48+09:00 R4 G5 done: lock-1: scenario PASS: shipped 1, partial 0, held 0 of 1 in 63 s, results in /home/pjw/gg_build/r1214/g5/lock-1/result lock-1 g5_check rc=0 put_empty-1: scenario PASS: shipped 2, partial 0, held 0 of 2 in 109 s, results in /home/pjw/gg_build/r1214/g5/put_empty-1/result put_empty-1 g5_check rc=0 take_full-1: scenario PASS: shipped 2, partial 0, held 0 of 2 in 93 s, results in /home/pjw/gg_build/r1214/g5/take_full-1/result take_full-1 g5_check rc=0 
+2026-12-13T03:33:16+09:00 R2 full tests rc=0
+2026-12-13T03:33:17+09:00 R2 rerun plan rc=0 lines=1
+2026-12-13T03:35:15+09:00 R2 rerun 1 fleet_manager test/test_fms_restart.py::test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them rc=0
+2026-12-13T03:35:15+09:00 R2 judge rc=0 {"verdict": "PASS", "counts": {"passed": 7088, "skipped": 44, "failed": 8}, "intermittent": [["fleet_manager", "test.test_fms_restart", "test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them"]]}
+2026-12-13T03:43:23+09:00 R3 scen rc=1
+2026-12-13T03:43:23+09:00 R3 judge rc=4 {"item": "R3", "verdict": "FAIL", "scenarios": 21, "failed": ["order_burst"], "lines": {"arm_fault": "arm_fault: scenario PASS: shipped 1, partial 1, held 0 of 2 in 124 s, results in /home/pjw/gg_build/r1214/scen_release/runs/arm_fault/result", "auto_isolation": "auto_isolation: scenario PASS: shipp
+2026-12-13T03:44:45+09:00 R3 record-only rerun of order_burst rc=0 order_burst: scenario PASS: shipped 10, partial 0, held 0 of 10 in 368 s, results in /home/pjw/gg_build/r1214/scen_release_rerun/runs/order_burst/result 
+2026-12-13T03:44:45+09:00 R4 judge rc=0 {"item": "R4", "verdict": "PASS", "cases": {"take_full": {"pass": true, "failed_checks": []}, "lock": {"pass": true, "failed_checks": []}, "put_empty": {"pass": true, "failed_checks": []}}}
+2026-12-13T03:44:45+09:00 headless verdict rc=4 {"verdict": "FAIL", "R0": "PASS", "R1": "PASS", "R2": "PASS", "R3": "FAIL", "R4": "PASS"}
+2026-12-13T03:44:45+09:00 end

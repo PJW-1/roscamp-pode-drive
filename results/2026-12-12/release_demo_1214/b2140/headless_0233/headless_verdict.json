@@ -1,0 +1,163 @@
+{
+ "verdict": "FAIL",
+ "items": {
+  "R0": {
+   "item": "R0",
+   "verdict": "PASS",
+   "items": {
+    "test_robots": true,
+    "test_fleet": true,
+    "params": true
+   },
+   "lines": [
+    "BASE_REV=a3b81e005",
+    "test_robots PASS rc=0 last='실패 0' skipped=0",
+    "test_fleet PASS rc=0 last='실패 0' skipped=0",
+    "make_params rc=0 PARAM_KEYS=clean_max_laps=1 dock_front=false clean_edge_every=1 clean_edge_corner_radius_m=0.12",
+    "params_check rc=0 PASS {'dock_front': [True, False], 'clean_edge_every': [0, 1], 'clean_edge_corner_radius_m': [0, 0.12], 'clean_max_laps': [0, 1]}",
+    "R0 PASS"
+   ],
+   "params_diff": {
+    "dock_front": [
+     true,
+     false
+    ],
+    "clean_edge_every": [
+     0,
+     1
+    ],
+    "clean_edge_corner_radius_m": [
+     0,
+     0.12
+    ],
+    "clean_max_laps": [
+     0,
+     1
+    ]
+   }
+  },
+  "R1": {
+   "item": "R1",
+   "verdict": "PASS",
+   "line": "build rc=0 packages=25 failed_pkgs=0 Summary: 25 packages finished [1min 31s]"
+  },
+  "R2": {
+   "item": "R2",
+   "counts": {
+    "passed": 7088,
+    "skipped": 44,
+    "failed": 8
+   },
+   "known_failures": [
+    [
+     "design_db",
+     "<run>",
+     "exit code"
+    ],
+    [
+     "design_logdb",
+     "<run>",
+     "exit code"
+    ],
+    [
+     "log_ingest",
+     "<run>",
+     "exit code"
+    ],
+    [
+     "log_recorder",
+     "",
+     "test.test_node"
+    ],
+    [
+     "log_recorder",
+     "",
+     "test.test_writer"
+    ],
+    [
+     "log_recorder",
+     "",
+     "test.test_writer_db"
+    ],
+    [
+     "service_bridge",
+     "<run>",
+     "exit code"
+    ]
+   ],
+   "known_not_failing": [],
+   "env_failures": [],
+   "reruns": [
+    {
+     "test": [
+      "fleet_manager",
+      "test.test_fms_restart",
+      "test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them"
+     ],
+     "target": "test/test_fms_restart.py::test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them",
+     "rerun": "passed",
+     "result": "간헐(다시 돌아 통과)"
+    }
+   ],
+   "verdict": "PASS",
+   "why": [],
+   "intermittent": [
+    [
+     "fleet_manager",
+     "test.test_fms_restart",
+     "test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them"
+    ]
+   ]
+  },
+  "R3": {
+   "item": "R3",
+   "verdict": "FAIL",
+   "scenarios": 21,
+   "failed": [
+    "order_burst"
+   ],
+   "lines": {
+    "arm_fault": "arm_fault: scenario PASS: shipped 1, partial 1, held 0 of 2 in 124 s, results in /home/pjw/gg_build/r1214/scen_release/runs/arm_fault/result",
+    "auto_isolation": "auto_isolation: scenario PASS: shipped 4, partial 0, held 0 of 4 in 254 s, results in /home/pjw/gg_build/r1214/scen_release/runs/auto_isolation/result",
+    "basic_orders": "basic_orders: scenario PASS: shipped 6, partial 0, held 0 of 6 in 236 s, results in /home/pjw/gg_build/r1214/scen_release/runs/basic_orders/result",
+    "blocked_lane": "blocked_lane: scenario PASS: shipped 6, partial 0, held 0 of 6 in 262 s, results in /home/pjw/gg_build/r1214/scen_release/runs/blocked_lane/result",
+    "dock_fail_isolation": "dock_fail_isolation: scenario PASS: shipped 3, partial 0, held 1 of 4 in 400 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_fail_isolation/result",
+    "dock_fail_retry": "dock_fail_retry: scenario PASS: shipped 4, partial 0, held 0 of 4 in 207 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_fail_retry/result",
+    "dock_front_fail_retry": "dock_front_fail_retry: scenario PASS: shipped 1, partial 0, held 0 of 1 in 81 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_front_fail_retry/result",
+    "dock_front_orders": "dock_front_orders: scenario PASS: shipped 4, partial 0, held 0 of 4 in 142 s, results in /home/pjw/gg_build/r1214/scen_release/runs/dock_front_orders/result",
+    "force_arm_error": "force_arm_error: scenario PASS: shipped 1, partial 1, held 0 of 2 in 134 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_arm_error/result",
+    "force_nav_fail_2": "force_nav_fail_2: scenario PASS: shipped 3, partial 0, held 0 of 3 in 140 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_nav_fail_2/result",
+    "force_nav_fail_3": "force_nav_fail_3: scenario PASS: shipped 3, partial 0, held 0 of 3 in 149 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_nav_fail_3/result",
+    "force_pode_error": "force_pode_error: scenario PASS: shipped 1, partial 0, held 0 of 3 in 600 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_pode_error/result",
+    "force_swap_fail": "force_swap_fail: scenario PASS: shipped 1, partial 0, held 0 of 1 in 600 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_swap_fail/result",
+    "force_unknown_key": "force_unknown_key: scenario PASS: shipped 2, partial 0, held 0 of 2 in 116 s, results in /home/pjw/gg_build/r1214/scen_release/runs/force_unknown_key/result",
+    "operator_abort": "operator_abort: scenario PASS: shipped 1, partial 2, held 0 of 4 in 128 s, results in /home/pjw/gg_build/r1214/scen_release/runs/operator_abort/result",
+    "operator_recovery": "operator_recovery: scenario PASS: shipped 4, partial 0, held 0 of 4 in 323 s, results in /home/pjw/gg_build/r1214/scen_release/runs/operator_recovery/result",
+    "order_burst": "order_burst: scenario FAIL: shipped 10, partial 0, held 0 of 10 in 356 s, results in /home/pjw/gg_build/r1214/scen_release/runs/order_burst/result",
+    "reinstate": "reinstate: scenario PASS: shipped 7, partial 0, held 0 of 7 in 357 s, results in /home/pjw/gg_build/r1214/scen_release/runs/reinstate/result",
+    "shared_lane_failure": "shared_lane_failure: scenario PASS: shipped 6, partial 0, held 0 of 6 in 242 s, results in /home/pjw/gg_build/r1214/scen_release/runs/shared_lane_failure/result",
+    "stock_shortage": "stock_shortage: scenario PASS: shipped 2, partial 2, held 0 of 7 in 181 s, results in /home/pjw/gg_build/r1214/scen_release/runs/stock_shortage/result",
+    "stuck_robot": "stuck_robot: scenario PASS: shipped 2, partial 0, held 0 of 6 in 400 s, results in /home/pjw/gg_build/r1214/scen_release/runs/stuck_robot/result"
+   }
+  },
+  "R4": {
+   "item": "R4",
+   "verdict": "PASS",
+   "cases": {
+    "take_full": {
+     "pass": true,
+     "failed_checks": []
+    },
+    "lock": {
+     "pass": true,
+     "failed_checks": []
+    },
+    "put_empty": {
+     "pass": true,
+     "failed_checks": []
+    }
+   }
+  }
+ },
+ "commit": "d71384f17f320aabbad4434249a9450b92a4e295"
+}

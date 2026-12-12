@@ -1,0 +1,68 @@
+{
+ "item": "R2",
+ "counts": {
+  "passed": 7088,
+  "skipped": 44,
+  "failed": 8
+ },
+ "known_failures": [
+  [
+   "design_db",
+   "<run>",
+   "exit code"
+  ],
+  [
+   "design_logdb",
+   "<run>",
+   "exit code"
+  ],
+  [
+   "log_ingest",
+   "<run>",
+   "exit code"
+  ],
+  [
+   "log_recorder",
+   "",
+   "test.test_node"
+  ],
+  [
+   "log_recorder",
+   "",
+   "test.test_writer"
+  ],
+  [
+   "log_recorder",
+   "",
+   "test.test_writer_db"
+  ],
+  [
+   "service_bridge",
+   "<run>",
+   "exit code"
+  ]
+ ],
+ "known_not_failing": [],
+ "env_failures": [],
+ "reruns": [
+  {
+   "test": [
+    "fleet_manager",
+    "test.test_fms_restart",
+    "test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them"
+   ],
+   "target": "test/test_fms_restart.py::test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them",
+   "rerun": "passed",
+   "result": "간헐(다시 돌아 통과)"
+  }
+ ],
+ "verdict": "PASS",
+ "why": [],
+ "intermittent": [
+  [
+   "fleet_manager",
+   "test.test_fms_restart",
+   "test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them"
+  ]
+ ]
+}
