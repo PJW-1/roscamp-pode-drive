@@ -1,0 +1,226 @@
+[
+ {
+  "run": "1_tuck",
+  "path": "/home/pjw/gz_runs/tuck1212d/tuck/1_tuck",
+  "costmap": "모름",
+  "truth_samples": {
+   "pode1": 8470,
+   "pode2": 8470,
+   "pode3": 8470
+  },
+  "tuck_cmds": 0,
+  "windows": [],
+  "spins": [],
+  "scene": "clean_tuck 없음"
+ },
+ {
+  "run": "2_tuck",
+  "path": "/home/pjw/gz_runs/tuck1212d/tuck/2_tuck",
+  "costmap": "모름",
+  "truth_samples": {
+   "pode1": 8652,
+   "pode2": 8652,
+   "pode3": 8652
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 88,
+    "sent_t": 221.1,
+    "end_t": 222.2,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     222.2,
+     225.4
+    ],
+    "target": [
+     1.109988694975243,
+     0.258,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0665,
+     "gap_raw": 0.06646015503124278,
+     "t": 221.47,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.029,
+      -0.056
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.2003,
+      0.2548,
+      2.8659
+     ],
+     "nearest_m": 0.0665,
+     "centre_to_shelf_m": 0.1264,
+     "centre_raw": 0.12641836316593605
+    },
+    "after_gap": {
+     "gap_m": 0.0728,
+     "gap_raw": 0.07282834381485805,
+     "t": 222.34,
+     "place": "남쪽 동쪽 진열대 남서 모서리",
+     "body_point_local": [
+      -0.071,
+      -0.042
+     ],
+     "body_part": "뒤 오른쪽",
+     "pose": [
+      1.1504,
+      0.2648,
+      3.1
+     ],
+     "nearest_m": 0.0728,
+     "centre_to_shelf_m": 0.1509,
+     "centre_raw": 0.15086342770445588
+    },
+    "cell": {
+     "t": 221.47,
+     "topics": [
+      "/pode3/cmd_vel",
+      "/pode3/global_costmap/costmap",
+      "/pode3/local_costmap/costmap",
+      "/pode3/plan"
+     ],
+     "local_costmap": {
+      "t": 221.38,
+      "res": 0.0125,
+      "t_minus_grid_s": 0.09,
+      "t_minus_tf_s": 0.01,
+      "frame": "odom",
+      "at_shelf_point": 0,
+      "at_robot_centre": 0,
+      "why": null
+     },
+     "global_costmap": {
+      "t": 221.22,
+      "res": 0.01,
+      "t_minus_grid_s": 0.25,
+      "t_minus_tf_s": null,
+      "frame": "map",
+      "at_shelf_point": 100,
+      "at_robot_centre": 40,
+      "why": null
+     }
+    }
+   }
+  ],
+  "spins": [],
+  "scene": "clean_tuck 다른 자리"
+ },
+ {
+  "run": "3_tuck",
+  "path": "/home/pjw/gz_runs/tuck1212d/tuck/3_tuck",
+  "costmap": "모름",
+  "truth_samples": {
+   "pode1": 8621,
+   "pode2": 8621,
+   "pode3": 8621
+  },
+  "tuck_cmds": 0,
+  "windows": [],
+  "spins": [],
+  "scene": "clean_tuck 없음"
+ },
+ {
+  "run": "4_tuck",
+  "path": "/home/pjw/gz_runs/tuck1212d/tuck/4_tuck",
+  "costmap": "모름",
+  "truth_samples": {
+   "pode1": 11598,
+   "pode2": 11598,
+   "pode3": 11598
+  },
+  "tuck_cmds": 1,
+  "windows": [
+   {
+    "robot": "pode3",
+    "goal_id": 92,
+    "sent_t": 229.4,
+    "end_t": 232.504,
+    "end": "결과",
+    "ok": true,
+    "reason": "",
+    "after": [
+     232.504,
+     232.504
+    ],
+    "target": [
+     1.0781996163770566,
+     0.258,
+     3.141592653589793
+    ],
+    "window_gap": {
+     "gap_m": 0.0897,
+     "gap_raw": 0.08965833740186885,
+     "t": 232.49,
+     "place": "남쪽 서쪽 진열대 남동 모서리",
+     "body_point_local": [
+      0.029,
+      -0.056
+     ],
+     "body_part": "앞 오른쪽",
+     "pose": [
+      1.1068,
+      0.2487,
+      3.0446
+     ],
+     "nearest_m": 0.0897,
+     "centre_to_shelf_m": 0.148,
+     "centre_raw": 0.14804063462476075
+    },
+    "after_gap": null,
+    "cell": {
+     "t": 232.49,
+     "topics": [
+      "/pode3/cmd_vel",
+      "/pode3/global_costmap/costmap",
+      "/pode3/local_costmap/costmap",
+      "/pode3/plan"
+     ],
+     "local_costmap": {
+      "t": 232.21,
+      "res": 0.0125,
+      "t_minus_grid_s": 0.28,
+      "t_minus_tf_s": 0.01,
+      "frame": "odom",
+      "at_shelf_point": 0,
+      "at_robot_centre": 0,
+      "why": null
+     },
+     "global_costmap": {
+      "t": 232.43,
+      "res": 0.01,
+      "t_minus_grid_s": 0.06,
+      "t_minus_tf_s": null,
+      "frame": "map",
+      "at_shelf_point": 100,
+      "at_robot_centre": 28,
+      "why": null
+     }
+    }
+   }
+  ],
+  "spins": [],
+  "scene": "장면 생김"
+ },
+ {
+  "run": "5_tuck",
+  "path": "/home/pjw/gz_runs/tuck1212d/tuck/5_tuck",
+  "costmap": "모름",
+  "truth_samples": {
+   "pode1": 11507,
+   "pode2": 11507,
+   "pode3": 11507
+  },
+  "tuck_cmds": 0,
+  "windows": [],
+  "spins": [],
+  "scene": "clean_tuck 없음"
+ }
+]

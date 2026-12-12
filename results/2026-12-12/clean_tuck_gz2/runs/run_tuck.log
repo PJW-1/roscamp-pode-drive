@@ -1,0 +1,25 @@
+2026-12-12 19:45:37 params: /home/pjw/gz_runs/tuck1212d/fleet_params_laps1.yaml from /home/pjw/gg_build/tuck1212d/install/fleet_core/lib/python3.12/site-packages/fleet_core/data/fleet_params.yaml (clean_max_laps 1, tuck clear 0.05)
+2026-12-12 19:45:37 tuck start: N=5 first=1 build=/home/pjw/gg_build/tuck1212d/install domain=89 slot=/home/pjw/ros2camp/.heavy_run.lock partition=tuck1212d_128694 chain=ngc1211_128694
+2026-12-12 19:45:37 1_tuck try 1 start
+2026-12-12 19:51:59 1_tuck try 1 check rc=0 {"run": "1_tuck", "invalid": []}
+2026-12-12 19:52:08 1_tuck D: 붙어 서기 없음 tucks 0
+2026-12-12 19:52:08 1_tuck scene: clean_tuck 없음
+2026-12-12 19:52:08 2_tuck try 1 start
+2026-12-12 19:58:29 2_tuck try 1 check rc=0 {"run": "2_tuck", "invalid": []}
+2026-12-12 19:58:40 2_tuck D: 합격 tucks 1
+2026-12-12 19:58:40 2_tuck scene: clean_tuck 다른 자리
+2026-12-12 19:58:40 3_tuck try 1 start
+2026-12-12 20:04:58 3_tuck try 1 check rc=0 {"run": "3_tuck", "invalid": []}
+2026-12-12 20:05:05 3_tuck D: 붙어 서기 없음 tucks 0
+2026-12-12 20:05:05 3_tuck scene: clean_tuck 없음
+2026-12-12 20:05:05 4_tuck try 1 start
+2026-12-12 20:13:09 4_tuck try 1 check rc=0 {"run": "4_tuck", "invalid": []}
+2026-12-12 20:13:21 4_tuck D: 합격 tucks 1
+2026-12-12 20:13:21 4_tuck scene: 장면 생김
+2026-12-12 20:13:21 5_tuck try 1 start
+2026-12-12 20:21:23 5_tuck try 1 check rc=0 {"run": "5_tuck", "invalid": []}
+2026-12-12 20:21:32 5_tuck D: 붙어 서기 없음 tucks 0
+2026-12-12 20:21:32 5_tuck scene: clean_tuck 없음
+2026-12-12 20:21:33 tuck table: /home/pjw/gz_runs/tuck1212d/tuck/clean_tuck_table.md (      1 clean_tuck 다른 자리;      3 clean_tuck 없음;      1 장면 생김;)
+2026-12-12 20:21:33 D verdict: 판정 못 함(유효 2판 < 3)
+2026-12-12 20:21:33 tuck end status=0

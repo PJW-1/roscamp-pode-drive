@@ -1,0 +1,9 @@
+[4_tuck] start 2026-12-12T20:05:10+09:00 tuck build=/home/pjw/gg_build/tuck1212d/install domain=89 partition=tuck1212d_128694 slot=/home/pjw/ros2camp/.heavy_run.lock
+[4_tuck] scenario finished (summary.json) at 426s
+[4_tuck] launch exit 1 after 438s 2026-12-12T20:12:28+09:00
+[4_tuck] file summary.json ok
+[4_tuck] file safety.json ok
+[4_tuck] file events.csv ok
+[4_tuck] file fleet_check.json ok
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 186110:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 
+[guard] post: clean (WSL 14564 MB, Windows 11788 MB)

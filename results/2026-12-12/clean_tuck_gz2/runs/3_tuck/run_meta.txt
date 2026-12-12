@@ -1,0 +1,8 @@
+[3_tuck] start 2026-12-12T19:58:44+09:00 tuck build=/home/pjw/gg_build/tuck1212d/install domain=89 partition=tuck1212d_128694 slot=/home/pjw/ros2camp/.heavy_run.lock
+[3_tuck] scenario finished (summary.json) at 324s
+[3_tuck] launch exit 1 after 334s 2026-12-12T20:04:18+09:00
+[3_tuck] file summary.json ok
+[3_tuck] file safety.json ok
+[3_tuck] file events.csv ok
+[3_tuck] file fleet_check.json ok
+[guard] post: clean (WSL 15019 MB, Windows 11801 MB)
