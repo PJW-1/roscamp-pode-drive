@@ -360,7 +360,8 @@ H4_ITEMS = {"contact_0_in_meetings": True, "meeting_gap_over_0.034": True, "orde
             "whole_run_touch_0": True, "all_robots_idle": True, "pode_fsm_deaths_0": True}
 DOCK_ITEMS = {"D1 every WORK/OUTBOUND dock comes from its front spot": True, "D2 no dock failure": True,
               "D3 DOCKED at WORK >= 8 and at OUTBOUND >= 8": True}
-CLEANER = {"solid_min_gap": 0.02, "truth_max_gap": 0.1, "laps_end": 500.0, "clean_stuck": 0}
+CLEANER = {"solid_min_gap": 0.02, "truth_max_gap": 0.1, "laps_end": 500.0, "clean_stuck": 0,
+           "silent_stands": [{"announced": True}]}
 
 
 def test_h4_time_item_is_recorded_only_and_good_run_passes():
@@ -375,6 +376,7 @@ def test_h4_time_item_is_recorded_only_and_good_run_passes():
 @pytest.mark.parametrize("change", [
     ("row", {"cleaner_o_in_s": 191.7}), ("cleaner", {"solid_min_gap": 0.0}), ("cleaner", {"laps_end": None}),
     ("cleaner", {"clean_stuck": 1}), ("h4", {"orders_8_of_8": False}),
+    ("cleaner", {"silent_stands": [{"announced": True}, {"announced": False}]}),
     ("dock", {"D2 no dock failure": False})])
 def test_h4_each_added_item_can_fail(change):
     import h4ca_judge as hj
@@ -382,6 +384,29 @@ def test_h4_each_added_item_can_fail(change):
     parts[change[0]].update(change[1])
     r = hj.combine({"items": parts["h4"]}, parts["row"], parts["dock"], parts["cleaner"])
     assert r["verdict"] == "fail" and cj.exit_code(r["verdict"]) == 4
+
+
+def _h4_seq(t0, t1, dt=0.1, moving=()):
+    """(t, x, y, yaw), x가 moving 구간에서만 0.1 m/s로 움직인다."""
+    out, x, t = [], 0.5, t0
+    while t <= t1 + 1e-9:
+        if any(a <= t < b for a, b in moving):
+            x += 0.1 * dt
+        out.append((round(t, 3), x, 0.3, 0.0))
+        t += dt
+    return out
+
+
+def test_h4_silent_stand_after_an_announced_wait_is_allowed_but_after_a_send_is_not():
+    import h4ca_judge as hj
+    seq = _h4_seq(0.0, 60.0, moving=[(0.0, 5.0), (20.0, 25.0)])
+    wait = [(5.0, "CLEAN_LINE_WAIT", "pode3", "line 9: Q1 is held by pode1"), (20.0, "CLEAN_SENT", "pode3", "line 9")]
+    st = hj.silent_stands(seq, 0.0, 60.0, wait)
+    assert [x["last_event"] for x in st] == ["CLEAN_LINE_WAIT", "CLEAN_SENT"]
+    assert [x["announced"] for x in st] == [True, False]
+    r = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 100.0}, DOCK_ITEMS, {**CLEANER, "silent_stands": st})
+    assert r["verdict"] == "fail" and r["items"]["cleaner:f_no_unannounced_stand_over_10s"] is False
+    assert r["record"]["cleaner:silent_stands_over_10s"] == 2
 
 
 def test_h4_missing_dock_or_o_in_value_is_undetermined():
