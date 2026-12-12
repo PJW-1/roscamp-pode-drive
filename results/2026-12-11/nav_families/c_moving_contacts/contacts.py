@@ -15,7 +15,7 @@ import glob
 import json
 import math
 import sys
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -26,17 +26,22 @@ import movers as mv  # noqa: E402
 
 CONFIG = ROOT / "tools" / "nav_bench" / "scenarios.yaml"
 STOP_V = 0.01  # m/s. 이보다 느리면 섰다고 본다
-STOP_LOOKBACK_S = 0.5  # 접촉 전 이 시간 동안 계속 느렸으면 "서 있던 로봇"
-VEL_DT = 0.2  # s. 속도는 앞뒤 이만큼의 참 자세 차로 구한다
+STOP_LOOKBACK_S = 0.5  # 접촉 전 이 시간 동안 이웃한 참 자세 사이 속도가 모두 STOP_V 아래면 "서 있던 로봇"
+VEL_DT = 0.2  # s. 속도는 접촉 직전 이만큼의 참 자세 차로 구한다(접촉 뒤 자료는 쓰지 않는다)
 
 
 def nearest(times, t):
     return min(max(bisect_left(times, t), 0), len(times) - 1)
 
 
+def at_or_before(times, t):
+    """times[k] <= t인 가장 큰 k(없으면 0)."""
+    return max(bisect_right(times, t) - 1, 0)
+
+
 def velocity(track, times, t):
-    """track: [(t, x, y, ...)]. t 앞뒤 VEL_DT 사이 평균 속도 벡터."""
-    a, b = nearest(times, t - VEL_DT), nearest(times, t + VEL_DT)
+    """track: [(t, x, y, ...)]. [t - VEL_DT, t] 사이 평균 속도 벡터(t 뒤 자료는 쓰지 않는다)."""
+    a, b = at_or_before(times, t - VEL_DT), at_or_before(times, t)
     dt = track[b][0] - track[a][0]
     if dt <= 0:
         return 0.0, 0.0
@@ -78,9 +83,7 @@ def events(rec, cfg, body, statics):
         if d <= lim and not inside:
             rvx, rvy = velocity(truth, ttimes, t)
             rspeed = math.hypot(rvx, rvy)
-            # 접촉 전 STOP_LOOKBACK_S 동안의 최대 속도
-            j0 = nearest(ttimes, t - STOP_LOOKBACK_S)
-            prior = max((math.hypot(*velocity(truth, ttimes, truth[j][0])) for j in range(j0, i + 1)), default=0.0)
+            prior = max_speed_before(truth, ttimes, i)
             c = rec["cmd"][nearest(ctimes, t)] if ctimes else [t, None, None]
             ev = {"t_leg": round(t - rec["t_start"], 2), "who": who, "d_m": round(d, 4),
                   "robot_x": round(x, 3), "robot_y": round(y, 3), "robot_yaw_deg": round(math.degrees(yaw), 1),
@@ -107,6 +110,17 @@ def events(rec, cfg, body, statics):
             out.append(ev)
         inside = d <= lim
     return out
+
+
+def max_speed_before(truth, ttimes, i):
+    """접촉 표본 i 전 STOP_LOOKBACK_S 동안 이웃한 참 자세 사이 속도의 최댓값(접촉 뒤 자료는 쓰지 않는다)."""
+    j0 = at_or_before(ttimes, truth[i][0] - STOP_LOOKBACK_S)
+    best = 0.0
+    for j in range(j0 + 1, i + 1):
+        dt = truth[j][0] - truth[j - 1][0]
+        if dt > 0:
+            best = max(best, math.dist(truth[j][1:3], truth[j - 1][1:3]) / dt)
+    return best
 
 
 def direction(vx, vy):
