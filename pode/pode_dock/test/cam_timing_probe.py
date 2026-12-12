@@ -9,6 +9,8 @@ camera/image_raw를 dock_server와 같은 QoS(sensor_data)로 받아 다음을 �
   "오래됨"으로 보는 조건(now - stamp > image_timeout_s)과 같은 식이다. 이 값이 0.3 s를 넘은
   주기 수가 실물에서 CAMERA_LOST가 날 수 있는 횟수다.
 
+--csv FILE: 영상마다 받은 시각과 stamp(ns)를 남긴다(구간별 원인 분석용).
+
 --save DIR: 1초마다 받은 영상 한 장을 "받은 시각(ms)"을 파일 이름에 넣어 저장한다. 카메라 앞에
 노트북 화면의 ms 시계를 두면, 사진 속 시계와 파일 이름의 차가 촬영 → camera_rx 지연이다.
 
@@ -42,9 +44,12 @@ def pct(values, q):
 
 
 class Probe(Node):
-    def __init__(self, robot, save_dir):
+    def __init__(self, robot, save_dir, csv_path=None):
         super().__init__("cam_timing_probe", namespace=f"/{robot}")
         self.lock = threading.Lock()
+        self.csv = open(csv_path, "w") if csv_path else None
+        if self.csv:
+            self.csv.write("recv_ns,stamp_ns\n")
         self.save_dir = save_dir
         self.last_save = 0.0
         self.last_stamp = None
@@ -65,9 +70,13 @@ class Probe(Node):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def _on_image(self, msg):
-        now = self.now()
-        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        now_ns = self.get_clock().now().nanoseconds
+        now = now_ns * 1e-9
+        stamp_ns = msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
+        stamp = stamp_ns * 1e-9
         with self.lock:
+            if self.csv:
+                self.csv.write(f"{now_ns},{stamp_ns}\n")
             if self.last_stamp is not None:
                 self.gaps.append(stamp - self.last_stamp)
             self.last_stamp = stamp
@@ -124,6 +133,14 @@ class Probe(Node):
             f"{max(ages, default=float('nan'))*1e3:.0f} tick_age>0.3s={late}/{ticks}",
             flush=True)
         if final:
+            mean = sum(gaps) / len(gaps) if gaps else float("nan")
+            print(
+                f"CAM_TIMING_GAP_MS mean={mean*1e3:.1f} p50={pct(gaps, 50)*1e3:.0f} "
+                f"p95={pct(gaps, 95)*1e3:.0f} p99={pct(gaps, 99)*1e3:.0f} "
+                f"max={max(gaps, default=float('nan'))*1e3:.0f} "
+                f"over_0.3s={sum(g > LIMIT_S for g in gaps)} n={len(gaps)}", flush=True)
+            if self.csv:
+                self.csv.flush()
             for start, worst in runs:
                 print(f"CAM_TIMING_LATE at={start:.2f}s max_age_ms={worst*1e3:.0f}", flush=True)
 
@@ -134,11 +151,12 @@ def main():
     ap.add_argument("--duration", type=float, default=60.0)
     ap.add_argument("--every", type=float, default=5.0, help="중간 보고 간격 s")
     ap.add_argument("--save", type=Path, default=None)
+    ap.add_argument("--csv", type=Path, default=None, help="영상마다 받은 시각 · stamp(ns) 기록")
     a = ap.parse_args()
     if a.save:
         a.save.mkdir(parents=True, exist_ok=True)
     rclpy.init()
-    node = Probe(a.robot, a.save)
+    node = Probe(a.robot, a.save, a.csv)
     ex = MultiThreadedExecutor(num_threads=3)
     ex.add_node(node)
     end = time.monotonic() + a.duration
