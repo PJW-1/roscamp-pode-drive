@@ -1,0 +1,8 @@
+2026-12-12 19:13:05 src head f2e2149a4977e8d7f82cc66254716670b09c23ad (f2e2149a4 Merge the sync branch 0.8.3 and the tuck fix results into the second t) branch=test/team-sync-h4b-2026-12-12 scenes=h4 time_no_stop=1
+2026-12-12 19:13:27 build rc=0 Summary: 24 packages finished [20.6s]
+2026-12-12 19:14:31 stage1 pode/pode_nav_config: 193 passed in 62.69s (0:01:02) (rc=0)
+2026-12-12 19:14:32 stage1 pc/fleet_core: 37 passed in 0.48s (rc=0)
+2026-12-12 19:14:35 stage1 pode/pode_peer_obstacles: 38 passed in 3.32s (rc=0)
+2026-12-12 19:15:40 stage1 sim/fleet_gz_sim: 722 passed in 63.77s (0:01:03) (rc=0)
+2026-12-12 19:20:15 stage1 tools: 200 passed in 275.05s (0:04:35) (rc=0)
+2026-12-12 19:45:00 g4_queue rc=4

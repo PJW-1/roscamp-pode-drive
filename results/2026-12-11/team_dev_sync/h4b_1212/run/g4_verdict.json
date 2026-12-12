@@ -1,0 +1,51 @@
+{
+ "scenes": {
+  "h4": [
+   {
+    "run": "1_on",
+    "reasons": [
+     "time:cleaner_o_in_s>95.8"
+    ],
+    "undetermined": null,
+    "cleaner_o_in_s": 100.4
+   },
+   {
+    "run": "2_on",
+    "reasons": [
+     "time:cleaner_o_in_s>95.8"
+    ],
+    "undetermined": null,
+    "cleaner_o_in_s": 97.3
+   },
+   {
+    "run": "3_on",
+    "reasons": [],
+    "undetermined": null,
+    "cleaner_o_in_s": 83.2
+   }
+  ]
+ },
+ "verdict": "FAIL",
+ "scenes_run": [
+  "h4"
+ ],
+ "h4_three_runs": {
+  "scene": "h4",
+  "summary": true,
+  "verdict": "fail",
+  "items": {
+   "contact_0_in_meetings": true,
+   "meeting_gap_over_0.034": true,
+   "orders_8_of_8": true,
+   "clean_stuck_sum_0": true,
+   "cleaner_o_in_sum_le_274.5": false,
+   "wall_shelf_gap_over_0": true,
+   "whole_run_touch_0": true,
+   "all_robots_idle": true,
+   "pode_fsm_deaths_0": true
+  },
+  "runs": 3,
+  "met_runs": 0,
+  "cleaner_o_in_sum_s": 280.9
+ }
+}
