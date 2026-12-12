@@ -47,6 +47,8 @@ GAP_STAND_MIN = 0.01
 LEAVE_M = 0.10
 LEAVE_CAP_S = 20.0
 PASS_WINDOW_S = 60.0
+MATCH_S = 0.2  # 다른 로봇 참 자세를 같은 시각으로 볼 수 있는 차(리뷰 뒤 고침)
+MISS_MAX = 0.01  # 맞는 표본이 없는 기준 표본이 이 비율을 넘으면 그 항목은 판정 못 함
 NEAR_M = 0.40  # 운반 로봇이 붙어 설 자리 둘레로 왔다고 보는 중심 거리
 AWAY_M = 0.30  # 가장 가까웠던 뒤 이만큼 더 멀어지면 지나간 것
 BLOCKED_MAX_S = 10.0
@@ -293,12 +295,14 @@ def judge_run(run: Path, geom=None, data=None) -> dict:
         return min(max(k, 0), len(t_arr) - 1)
 
     def other_on(robot, t_arr_ref):
-        """다른 로봇 자세를 기준 시각들에 맞춘 배열(가장 가까운 이전 표본)."""
+        """다른 로봇 자세를 기준 시각들에 맞춘 배열(가장 가까운 이전 표본)과, 그 표본이 MATCH_S 안인지(mask).
+        리뷰 뒤 고침: 기록 범위 밖이나 빈 틈에서 먼 표본을 쓰지 않는다. 맞는 표본이 없으면 (None, None)."""
         b = arr.get(robot)
         if b is None or not len(b):
-            return None
+            return None, None
         k = np.clip(np.searchsorted(b[:, 0], t_arr_ref, side="right") - 1, 0, len(b) - 1)
-        return b[k]
+        ok = np.abs(b[k, 0] - t_arr_ref) <= MATCH_S
+        return b[k], ok
 
     for w in tucks(rec):
         item = dict(w)
@@ -327,7 +331,9 @@ def judge_run(run: Path, geom=None, data=None) -> dict:
             item.update(stand=[r_t, n_t], leave=[n_t, leave_end], gap_stand=g_stand, gap_stand_t=t_stand,
                         gap_leave=g_leave, gap_leave_t=t_leave, gap_approach=g_app, gap_approach_t=t_app)
             gs = [g for g in (g_stand, g_leave) if g is not None]
-            item["c1"] = None if g_stand is None and g_leave is None else (min(gs) >= GAP_STAND_MIN)
+            # 리뷰 뒤 고침: 한 구간이라도 표본이 없으면 판정 못 함. 서 있는 구간이 0.2 s 이하(결과 바로 뒤 다음 명령)면 표본이 없을 수 있어 뺀다
+            missing = g_leave is None or (g_stand is None and n_t - r_t > 0.2)
+            item["c1"] = None if missing else (min(gs) >= GAP_STAND_MIN)
             # (2) 운반 로봇
             car = w["carrier"]
             win = (w["sent_t"], leave_end + PASS_WINDOW_S)
@@ -350,9 +356,11 @@ def judge_run(run: Path, geom=None, data=None) -> dict:
                         crossed = float(seg[k + far[0], 0]) if len(far) else None
                 sh, wl = site_gaps(np, geom, seg) if len(seg) else (np.zeros(0), np.zeros(0))
                 car_site = float(np.minimum(sh, wl).min()) if len(seg) else None
-                a3w = other_on(CLEANER, seg[:, 0]) if len(seg) else None
-                rg = robot_gaps(np, geom, seg, a3w) if len(seg) else np.zeros(0)
+                a3w, okm = other_on(CLEANER, seg[:, 0]) if len(seg) else (None, None)
+                miss2 = None if okm is None else float(1.0 - okm.mean())
+                rg = robot_gaps(np, geom, seg[okm], a3w[okm]) if okm is not None and okm.any() else np.zeros(0)
                 car_robot = float(rg.min()) if len(rg) else None
+                n_state = sum(1 for t, _ in state_sim.get(car, []) if t is not None and win[0] <= t <= win[1])
                 spans = blocked_spans(state_sim.get(car, []), *win)
                 longest = max([e - s for s, e in spans] or [0.0])
                 item.update(carrier_came=bool(came), carrier_closest_m=None if d_min is None else round(d_min, 4),
@@ -362,7 +370,10 @@ def judge_run(run: Path, geom=None, data=None) -> dict:
                             carrier_blocked_longest_s=round(longest, 2))
                 ok_pass = (not came) or crossed is not None
                 ok_contact = (car_site is not None and car_site > 0) and (car_robot is None or car_robot > 0)
+                item.update(carrier_state_samples=n_state, carrier_unmatched=miss2)
                 item["c2"] = bool(ok_pass and ok_contact and longest <= BLOCKED_MAX_S)
+                if n_state == 0 or miss2 is None or miss2 > MISS_MAX or not len(seg):
+                    item["c2"] = None  # 리뷰 뒤 고침: 상태 · 자세 표본이 모자라면 판정 못 함(0 s · 접촉 없음으로 넘기지 않는다)
                 why = []
                 if not came:
                     why.append(f"해당 없음(가장 가까이 {d_min if d_min is not None else float('nan'):.2f} m)")
@@ -376,15 +387,17 @@ def judge_run(run: Path, geom=None, data=None) -> dict:
         res["tucks"].append(item)
     ok_tucks = [w for w in res["tucks"] if w["ok"]]
     # (3) 판 전체
-    others = []
+    others, miss3 = [], {}
     for r in robots:
         if r == CLEANER or not len(a3):
             continue
-        b = other_on(r, t3)
-        if b is not None:
-            g = robot_gaps(np, geom, a3, b)
-            others.append((float(g.min()), r, float(t3[int(g.argmin())])))
+        b, okm = other_on(r, t3)
+        miss3[r] = None if okm is None else round(float(1.0 - okm.mean()), 4)
+        if b is not None and okm.any():
+            g = robot_gaps(np, geom, a3[okm], b[okm])
+            others.append((float(g.min()), r, float(t3[okm][int(g.argmin())])))
     rob_min = min(others) if others else None
+    res["robot_unmatched"] = miss3
     shelf_min = (float(shelf3.min()), float(t3[int(shelf3.argmin())])) if len(a3) else None
     wall_min = (float(wall3.min()), float(t3[int(wall3.argmin())])) if len(a3) else None
     laps_ok = any(str(r.get("detail", "")).startswith("1 laps done") for r in laps_end)
@@ -393,8 +406,12 @@ def judge_run(run: Path, geom=None, data=None) -> dict:
     c3_contact = (shelf_min is not None and shelf_min[0] > 0 and wall_min[0] > 0
                   and (rob_min is None or rob_min[0] > 0))
     res["c3"] = bool(laps_ok and c3_contact) if len(a3) else None
+    if any(v is None or v > MISS_MAX for v in miss3.values()):
+        res["c3"] = None  # 리뷰 뒤 고침: 다른 로봇 참 자세가 없거나 모자라면 판정 못 함
     res["c3_why"] = ", ".join(x for x, bad in (("CLEAN_LAPS_END 없음", not laps_ok), ("pode3 접촉", len(a3) and not c3_contact)) if bad)
-    if not ok_tucks:
+    if not (run / "VALID").is_file():
+        res["valid"], res["verdict"] = False, "무효 검사 안 거침(VALID 없음)"  # 리뷰 뒤 고침: 실행기의 무효 검사를 통과한 판만
+    elif not ok_tucks:
         res["valid"], res["verdict"] = False, "붙어 서기 없음"
     elif any(w.get("c1") is None or w.get("c2") is None for w in ok_tucks) or res["c3"] is None:
         res["valid"], res["verdict"] = False, "판정 못 함"
@@ -459,6 +476,8 @@ def main(argv):
         print(text)
         return code
     run = Path(a.runs[0])
+    if a.json:
+        Path(a.json).unlink(missing_ok=True)  # 리뷰 뒤 고침: 읽기가 실패하면 옛 판정이 남지 않게
     try:
         res = judge_run(run)
     except Exception as exc:  # 읽기 실패
