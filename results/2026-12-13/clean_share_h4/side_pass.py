@@ -2,8 +2,9 @@
 CLEAN_YIELD 없이 지나간 때를 참 자세로 센다. ROS 없이 도는 순수 함수(참 자세 읽기는 cs_judge.py가 analyze_gz.truth로 한다).
 
 사건 하나 = 다음을 모두 채우는 한 순간(운반 로봇마다 따로 센다)
-- 운반 로봇 중심과 청소 로봇 중심의 거리가 NEAR_M 안이고, 그 순간 앞뒤 LOCAL_WIN_S 안에서 가장 작다(거리의 극소)
+- 운반 로봇 중심과 청소 로봇 중심의 거리가 NEAR_M 이하이고, 그 순간 앞뒤 LOCAL_WIN_S 안에서 가장 작다(거리의 극소)
 - 그 순간 두 로봇 중심이 모두 서쪽 빈 바닥 WEST 상자 안이다
+- 그 순간 청소 로봇 중심이 서쪽 청소 줄 다섯(WEST_LINES) 가운데 하나에서 LINE_TOL_M 안이다
 - 그 순간 운반 로봇 속력 >= CARRIER_MIN_MPS, 청소 로봇 속력 >= CLEANER_MIN_MPS
   (속력은 앞뒤 SPEED_HALF_S 사이 참 자세 이동 거리 / 시간)
 - 그 운반 로봇 이름이 설명에 든 관제 CLEAN_YIELD 사건이 그 순간 ± YIELD_WIN_S 안에 없다
@@ -16,6 +17,11 @@ import math
 import re
 
 WEST = (0.0, 0.654, 0.20, 0.754)  # (x0, x1, y0, y1) 서쪽 빈 바닥
+# 서쪽 청소 줄 다섯((x0, y0), (x1, y1)). 청소 로봇이 줄을 따라 쓰는 중인 순간만 센다
+WEST_LINES = (((0.138, 0.312), (0.588, 0.312)), ((0.138, 0.413), (0.588, 0.413)),
+              ((0.138, 0.488), (0.613, 0.488)), ((0.138, 0.588), (0.638, 0.588)),
+              ((0.138, 0.663), (0.588, 0.663)))
+LINE_TOL_M = 0.03
 NEAR_M = 0.40
 LOCAL_WIN_S = 1.0  # 극소: 앞뒤 이만큼 안에서 거리가 가장 작다
 CARRIER_MIN_MPS = 0.03
@@ -29,6 +35,18 @@ CARRIERS = ("pode1", "pode2")
 
 def inside(x: float, y: float, box=WEST) -> bool:
     return box[0] <= x <= box[1] and box[2] <= y <= box[3]
+
+
+def seg_dist(p, a, b) -> float:
+    """점 p와 선분 a-b 사이 거리."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    f = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)
+    f = min(1.0, max(0.0, f))
+    return math.dist(p, (a[0] + f * dx, a[1] + f * dy))
+
+
+def on_line(x: float, y: float) -> bool:
+    return any(seg_dist((x, y), a, b) <= LINE_TOL_M for a, b in WEST_LINES)
 
 
 def at(seq: list, times: list, t: float):
@@ -84,7 +102,7 @@ def local_minima(ts: list, ds: list) -> list[int]:
 def detect(truth: dict, rec: list, cleaner: str = CLEANER, carriers=CARRIERS) -> dict:
     """참 자세(로봇 -> [(t, x, y, yaw)])와 fleet_record 줄 -> {"events": [...], "candidates": [...]}.
 
-    candidates는 거리 극소 < NEAR_M인 모든 순간(조건마다 참 · 거짓), events는 그 가운데 모든 조건을 채운 것."""
+    candidates는 거리 극소 <= NEAR_M인 모든 순간(조건마다 참 · 거짓), events는 그 가운데 모든 조건을 채운 것."""
     cseq = sorted(truth.get(cleaner) or [])
     ctimes = [p[0] for p in cseq]
     cands = []
@@ -99,7 +117,7 @@ def detect(truth: dict, rec: list, cleaner: str = CLEANER, carriers=CARRIERS) ->
             ds.append(None if p is None else math.dist(p, (x, y)))
         ys = yield_times(rec, k)
         for i in local_minima(ctimes, ds):
-            if ds[i] >= NEAR_M:
+            if ds[i] > NEAR_M:
                 continue
             t, cx, cy = cseq[i][0], cseq[i][1], cseq[i][2]
             kx, ky = at(kseq, ktimes, t)
@@ -110,13 +128,14 @@ def detect(truth: dict, rec: list, cleaner: str = CLEANER, carriers=CARRIERS) ->
                  "carrier_mps": None if vk is None else round(vk, 3),
                  "cleaner_mps": None if vc is None else round(vc, 3),
                  "in_west": inside(kx, ky) and inside(cx, cy),
+                 "cleaner_on_line": on_line(cx, cy),
                  "carrier_moving": vk is not None and vk >= CARRIER_MIN_MPS,
                  "cleaner_moving": vc is not None and vc >= CLEANER_MIN_MPS,
                  "clean_yield_near": near_yield}
-            c["side_pass"] = c["in_west"] and c["carrier_moving"] and c["cleaner_moving"] and not near_yield
+            c["side_pass"] = c["in_west"] and c["cleaner_on_line"] and c["carrier_moving"] and c["cleaner_moving"] and not near_yield
             cands.append(c)
     cands.sort(key=lambda c: c["t"])
     return {"events": [c for c in cands if c["side_pass"]], "candidates": cands,
-            "thresholds": {"west": WEST, "near_m": NEAR_M, "local_win_s": LOCAL_WIN_S,
+            "thresholds": {"west": WEST, "west_lines": WEST_LINES, "line_tol_m": LINE_TOL_M, "near_m": NEAR_M, "local_win_s": LOCAL_WIN_S,
                            "carrier_min_mps": CARRIER_MIN_MPS, "cleaner_min_mps": CLEANER_MIN_MPS,
                            "speed_half_s": SPEED_HALF_S, "yield_win_s": YIELD_WIN_S}}

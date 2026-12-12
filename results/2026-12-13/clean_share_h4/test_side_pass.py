@@ -13,11 +13,11 @@ def line(x0, y0, vx, vy, t0=0.0, t1=20.0):
     return [(t0 + i / HZ, x0 + vx * i / HZ, y0 + vy * i / HZ, 0.0) for i in range(n + 1)]
 
 
-def scene(cleaner_v=0.02, dy=0.25, shift_x=0.0):
-    """청소 로봇은 y 0.45에서 동쪽으로, 운반 로봇 pode1은 y 0.45+dy에서 서쪽으로 10 s에 x 0.35에서 만난다."""
+def scene(cleaner_v=0.02, dy=0.25, shift_x=0.0, cy=0.413):
+    """청소 로봇은 청소 줄 y 0.413에서 동쪽으로, 운반 로봇 pode1은 y cy+dy에서 서쪽으로 10 s에 x 0.35에서 만난다."""
     c0 = 0.35 - cleaner_v * 10
-    return {"pode3": line(c0 + shift_x, 0.45, cleaner_v, 0.0),
-            "pode1": line(0.35 + 0.04 * 10 + shift_x, 0.45 + dy, -0.04, 0.0),
+    return {"pode3": line(c0 + shift_x, cy, cleaner_v, 0.0),
+            "pode1": line(0.35 + 0.04 * 10 + shift_x, cy + dy, -0.04, 0.0),
             "pode2": line(1.5, 0.1, 0.0, 0.0)}
 
 
@@ -58,6 +58,29 @@ def test_outside_the_west_floor_is_not_counted():
     assert r["events"] == [] and r["candidates"][0]["in_west"] is False
 
 
+def test_carrier_outside_the_west_box_is_not_counted():
+    # 청소 로봇은 줄 위(상자 안), 운반 로봇은 y 0.163(상자 아래 0.20 밖)
+    r = sp.detect(scene(dy=-0.25), [])
+    c = r["candidates"][0]
+    assert r["events"] == [] and c["in_west"] is False and c["cleaner_on_line"] is True
+
+
+def test_cleaner_off_the_cleaning_lines_is_not_counted():
+    # y 0.45는 상자 안이지만 가장 가까운 줄(0.413 · 0.488)에서 0.037 m: 0.03 밖
+    r = sp.detect(scene(cy=0.45), [])
+    c = r["candidates"][0]
+    assert r["events"] == [] and c["in_west"] is True and c["cleaner_on_line"] is False
+
+
+def test_cleaner_within_0_03_of_a_line_counts():
+    assert len(sp.detect(scene(cy=0.413 + 0.029), [])["events"]) == 1
+
+
+def test_cleaner_past_the_line_end_is_off_the_line():
+    assert sp.on_line(0.613, 0.488) and not sp.on_line(0.613 + 0.031, 0.488)
+    assert not sp.on_line(0.10, 0.312)  # 줄 서쪽 끝 0.138에서 0.038
+
+
 def test_farther_than_near_m_is_no_candidate():
     assert sp.detect(scene(dy=0.45), [])["candidates"] == []
 
@@ -75,8 +98,8 @@ def test_local_minima_takes_the_first_of_a_flat_bottom_and_skips_none():
 
 def test_two_separate_meetings_are_two_events():
     tr = scene()
-    back = line(0.35 - 0.04 * 10, 0.70, 0.04, 0.0, t0=20.0 + 1 / HZ, t1=40.0)
-    cleaner_back = line(0.55, 0.45, -0.02, 0.0, t0=20.0 + 1 / HZ, t1=40.0)
+    back = line(0.35 - 0.04 * 10, 0.663, 0.04, 0.0, t0=20.0 + 1 / HZ, t1=40.0)
+    cleaner_back = line(0.55, 0.413, -0.02, 0.0, t0=20.0 + 1 / HZ, t1=40.0)
     tr["pode1"] = tr["pode1"] + back
     tr["pode3"] = tr["pode3"] + cleaner_back
     ev = sp.detect(tr, [])["events"]
