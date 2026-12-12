@@ -1,0 +1,15 @@
+2026-12-12 19:20:17 h4 start: N=1 first=1 build=/home/pjw/gg_build/s1211/g4/src/install domain=87 partition=ngc_h4_53177 chain=ngc1211_53177
+2026-12-12 19:20:17 1_on try 1 start
+2026-12-12 19:28:27 1_on try 1 check rc=0 {"run": "1_on", "invalid": []}
+2026-12-12 19:28:37 h4 judged 1 runs rc=0 -> /home/pjw/gz_runs/s1212h4b/h4/judge.txt
+2026-12-12 19:28:37 h4 end status=0
+2026-12-12 19:28:50 h4 start: N=1 first=2 build=/home/pjw/gg_build/s1211/g4/src/install domain=87 partition=ngc_h4_68550 chain=ngc1211_68550
+2026-12-12 19:28:50 2_on try 1 start
+2026-12-12 19:35:53 2_on try 1 check rc=0 {"run": "2_on", "invalid": []}
+2026-12-12 19:36:14 h4 judged 2 runs rc=0 -> /home/pjw/gz_runs/s1212h4b/h4/judge.txt
+2026-12-12 19:36:14 h4 end status=0
+2026-12-12 19:36:27 h4 start: N=1 first=3 build=/home/pjw/gg_build/s1211/g4/src/install domain=87 partition=ngc_h4_77265 chain=ngc1211_77265
+2026-12-12 19:36:27 3_on try 1 start
+2026-12-12 19:43:39 3_on try 1 check rc=0 {"run": "3_on", "invalid": []}
+2026-12-12 19:44:13 h4 judged 3 runs rc=4 -> /home/pjw/gz_runs/s1212h4b/h4/judge.txt
+2026-12-12 19:44:13 h4 end status=4

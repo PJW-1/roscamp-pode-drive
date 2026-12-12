@@ -1,0 +1,209 @@
+{
+ "case": "take_full",
+ "folder": "/home/pjw/gg_build/s1211/g5/take_full-1",
+ "checks": {
+  "a_accepted": {
+   "ok": true,
+   "value": [
+    {
+     "wall": 1796930608.261,
+     "what": "manual_ship_answer",
+     "accepted": true,
+     "reason": "",
+     "detail": "O-001 SHIPPED"
+    }
+   ]
+  },
+  "b_done_once": {
+   "ok": true,
+   "value": [
+    [
+     "60.14762257900001",
+     "pode3",
+     "O-001 SHIPPED"
+    ]
+   ],
+   "expected": [
+    "O-001 SHIPPED"
+   ]
+  },
+  "b2_case": {
+   "ok": true,
+   "value": {
+    "swap_failed": [
+     [
+      63,
+      "54.850066600000005",
+      "arm_ship: PICK_FAILED"
+     ]
+    ],
+    "order": "O-001",
+    "order_shipped": [
+     [
+      72,
+      "60.247691079000006"
+     ]
+    ]
+   }
+  },
+  "c_held_in_place": {
+   "ok": true,
+   "value_m": 0.0,
+   "window_s": [
+    54.850066600000005,
+    60.14762257900001
+   ],
+   "samples": 10
+  },
+  "d_leaves_after_release": {
+   "ok": true,
+   "value_m": 0.7897347656017177
+  },
+  "ef_all_orders_finished": {
+   "ok": true,
+   "value": {
+    "value": true,
+    "expected": true,
+    "ok": true
+   }
+  },
+  "ef_order_results": {
+   "ok": true,
+   "value": {
+    "value": {
+     "O-001": "SHIPPED",
+     "O-002": "SHIPPED"
+    },
+    "expected": {
+     "O-001": "SHIPPED",
+     "O-002": "SHIPPED"
+    },
+    "ok": true
+   }
+  },
+  "ef_timed_out": {
+   "ok": true,
+   "value": {
+    "value": false,
+    "expected": false,
+    "ok": true
+   }
+  },
+  "ef_robots_isolated": {
+   "ok": true,
+   "value": {
+    "value": 0,
+    "expected": 0,
+    "ok": true
+   }
+  },
+  "ef_zone_holder_max": {
+   "ok": true,
+   "value": {
+    "value": 1,
+    "expected": 1,
+    "ok": true
+   }
+  },
+  "ef_released_without_position_check": {
+   "ok": true,
+   "value": {
+    "value": 0,
+    "expected": 0,
+    "ok": true
+   }
+  },
+  "ef_unheld_zone_pose": {
+   "ok": true,
+   "value": {
+    "value": 0,
+    "expected": 0,
+    "ok": true
+   }
+  }
+ },
+ "record": {
+  "driver": [
+   {
+    "wall": 1796930589.101,
+    "what": "start",
+    "case": "take_full",
+    "delay_s": 1.0
+   },
+   {
+    "wall": 1796930608.243,
+    "what": "call_manual_ship",
+    "robot": "pode3",
+    "request_id": "b9ded1bc-7cef-4b31-99bd-fd1000756f33"
+   },
+   {
+    "wall": 1796930608.261,
+    "what": "manual_ship_answer",
+    "accepted": true,
+    "reason": "",
+    "detail": "O-001 SHIPPED"
+   },
+   {
+    "wall": 1796930608.275,
+    "what": "call_force_clear",
+    "robot": "arm_ship",
+    "key": "swap_fail",
+    "request_id": "a139bc55-78d9-40b0-a0d2-00742fbc277e"
+   },
+   {
+    "wall": 1796930608.333,
+    "what": "force_clear_answer",
+    "accepted": true,
+    "reason": "",
+    "detail": ""
+   },
+   {
+    "wall": 1796930615.592,
+    "what": "stop"
+   }
+  ],
+  "unexpected_errors": {
+   "value": 0,
+   "expected": 0,
+   "codes": [],
+   "ok": true
+  },
+  "event_counts": {
+   "value": {
+    "SWAP_RETRY": 2,
+    "SWAP_FAILED": 1,
+    "MANUAL_SHIP_DONE": 1,
+    "ROBOT_ISOLATED": 0
+   },
+   "expected": {
+    "SWAP_RETRY": 2,
+    "SWAP_FAILED": 1,
+    "MANUAL_SHIP_DONE": 1,
+    "ROBOT_ISOLATED": 0
+   },
+   "ok": true
+  },
+  "fifo_violations": {
+   "value": 0,
+   "expected": 0,
+   "ok": true
+  },
+  "robot_idle": {
+   "value": 0,
+   "expected": null,
+   "ok": true
+  },
+  "hold_reasons": {
+   "value": {},
+   "expected": {},
+   "ok": true
+  },
+  "events_include": {
+   "missing": [],
+   "ok": true
+  },
+  "summary_pass": true,
+  "violations": []
+ },
+ "pass": true
+}

@@ -1,0 +1,188 @@
+{
+  "pass": true,
+  "orders_total": 2,
+  "orders_shipped": 2,
+  "orders_partial": 0,
+  "orders_held": 0,
+  "orders_canceled": 0,
+  "duration_s": 93.55197496400001,
+  "timed_out": false,
+  "violations": [],
+  "min_release_distance_m": 0.09999999999999998,
+  "checks": {
+    "all_orders_finished": {
+      "value": true,
+      "expected": true,
+      "ok": true
+    },
+    "orders_shipped": {
+      "value": 2,
+      "expected": 2,
+      "ok": true
+    },
+    "orders_partial": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "orders_held": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "orders_canceled": {
+      "value": 0,
+      "expected": null,
+      "ok": true
+    },
+    "order_reported_after_final": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "robots_isolated": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "orders_shipped_min": {
+      "value": 2,
+      "minimum": 0,
+      "ok": true
+    },
+    "fifo_violations": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "zone_holder_max": {
+      "value": 1,
+      "expected": 1,
+      "ok": true
+    },
+    "released_without_position_check": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "unheld_zone_pose": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "released_while_off_lane": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "path_not_connected": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "robot_idle": {
+      "value": 0,
+      "expected": null,
+      "ok": true
+    },
+    "direct_returns_min": {
+      "value": 0,
+      "minimum": 0,
+      "ok": true
+    },
+    "parked_while_backlog": {
+      "value": 0,
+      "expected": 0,
+      "ok": true
+    },
+    "shipped_before_operator": {
+      "value": 2,
+      "minimum": 0,
+      "ok": true
+    },
+    "detours_around_isolated": {
+      "value": 0,
+      "minimum": 0,
+      "ok": true
+    },
+    "timed_out": {
+      "value": false,
+      "expected": false,
+      "ok": true
+    },
+    "bound_after_reinstate_min": {
+      "value": 0,
+      "minimum": 0,
+      "ok": true
+    },
+    "shipped_after_reinstate_min": {
+      "value": 0,
+      "minimum": 0,
+      "ok": true
+    },
+    "fill_dispatch_while_arm_error": {
+      "value": 0,
+      "expected": null,
+      "ok": true
+    },
+    "fill_dispatch_after_resolved_min": {
+      "value": 0,
+      "minimum": 0,
+      "ok": true
+    },
+    "unexpected_errors": {
+      "value": 0,
+      "expected": 0,
+      "codes": [],
+      "ok": true
+    },
+    "order_results": {
+      "value": {
+        "O-001": "SHIPPED",
+        "O-002": "SHIPPED"
+      },
+      "expected": {
+        "O-001": "SHIPPED",
+        "O-002": "SHIPPED"
+      },
+      "ok": true
+    },
+    "hold_reasons": {
+      "value": {},
+      "expected": {},
+      "ok": true
+    },
+    "events_include": {
+      "missing": [],
+      "ok": true
+    },
+    "forced_keys_seen": {
+      "value": {
+        "arm_ship": [
+          "swap_fail"
+        ]
+      },
+      "expected": {
+        "arm_ship": [
+          "swap_fail"
+        ]
+      },
+      "ok": true
+    },
+    "event_counts": {
+      "value": {
+        "SWAP_RETRY": 2,
+        "SWAP_FAILED": 1,
+        "MANUAL_SHIP_DONE": 1,
+        "ROBOT_ISOLATED": 0
+      },
+      "expected": {
+        "SWAP_RETRY": 2,
+        "SWAP_FAILED": 1,
+        "MANUAL_SHIP_DONE": 1,
+        "ROBOT_ISOLATED": 0
+      },
+      "ok": true
+    }
+  }
+}

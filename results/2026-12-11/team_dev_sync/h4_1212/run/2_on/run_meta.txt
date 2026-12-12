@@ -1,0 +1,11 @@
+[2_on] start 2026-12-12T04:28:44+09:00 full build=/home/pjw/gg_build/s1211/g4/src/install domain=87 partition=ngc_h4_1530653
+fleet_core /home/pjw/gg_build/s1211/g4/src/build/fleet_core/fleet_core/__init__.py clean_band_from_plan True
+[2_on] scenario finished (summary.json) at 381s
+[2_on] launch exit 1 after 393s 2026-12-12T04:35:17+09:00
+[2_on] file summary.json ok
+[2_on] file safety.json ok
+[2_on] file events.csv ok
+[2_on] file fleet_check.json ok
+[2_on] pode_fsm ends: died 0, finished cleanly 3
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 1534555:python3 -m pytest -q -p no:cacheprovider tools/test/test_rea; 
+[guard] post: clean (WSL 15132 MB, Windows 13196 MB)

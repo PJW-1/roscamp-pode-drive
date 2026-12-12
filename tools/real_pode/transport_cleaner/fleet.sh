@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 운반 2 + 청소 1 실물 판의 PC 관제(안내: README.md): v7, 가짜 central · 팔(real_three_orders 주문 4건),
 # 도킹은 PC 대역이 세 대 모두 받는다(로봇은 모두 DOCK_STUB=1. 청소 로봇도 도킹 서버가 보여야 관제가 보고를 받는다)
+# 대역은 W · O 도킹만 받고 주차 Dock(P-x)은 거절하므로, 사본의 도크 앞 자리(dock_front)는 늘 끈다(주차는 E-x에서 후진)
 #   TAG=1204_tc_1 fleet.sh      # robots.sh start로 로봇 셋이 뜬 뒤. Ctrl+C로 끝낸다
 # 설정(conf.sh가 읽는다): HOSTS 또는 ROBOTS(로봇 셋), CLEANER(기본 pode2), CLEAN_MAX_LAPS(기본 1), OUT, NAV2FLEET_WS_SETUP
 set -o pipefail
@@ -26,8 +27,9 @@ params="$runs/fleet_params_$TAG.yaml"
 source "$REPO/tools/real_pode/pc_env.sh" || die "pc_env.sh"
 # 같은 TAG로 동시에 띄워도 앞 판의 기록 · 파라미터를 덮지 않게, 기록 파일을 먼저 이 실행만 만든다(set -C)
 ( set -C; : > "$runs/fleet_$TAG.jsonl" ) 2>/dev/null || die "$runs/fleet_$TAG.jsonl이 이미 있다. TAG를 바꾼다"
-# 기본 파일에서 한 줄만 바꾼다: 청소 바퀴 수
-sed -E -e "s/^clean_max_laps: [0-9]+( |\$)/clean_max_laps: $laps\\1/" "$src" > "$params"
+# 기본 파일에서 두 줄만 바꾼다: 청소 바퀴 수, 그리고 dock_front 키가 있으면 false(팀 dev 12-11 동기화 뒤 기본 true)
+sed -E -e "s/^clean_max_laps: [0-9]+( |\$)/clean_max_laps: $laps\\1/" \
+  -e "s/^dock_front: true( |\$)/dock_front: false\\1/" "$src" > "$params"
 grep -q "^clean_max_laps: $laps\( \|\$\)" "$params" || die "params 만들기 실패: $params"
 python3 - "$params" "$laps" <<'PY' || die "params 확인 실패: $params"
 import sys
@@ -35,8 +37,12 @@ from dataclasses import asdict
 from fleet_core.common.params import load_params
 base, mine = asdict(load_params()), asdict(load_params(sys.argv[1]))
 diff = {k for k in base if base[k] != mine[k]}
-assert diff <= {"clean_max_laps"}, diff
-assert mine["clean_max_laps"] == int(sys.argv[2]), mine["clean_max_laps"]
+if not diff <= {"clean_max_laps", "dock_front"}:
+    sys.exit(f"바꾸면 안 되는 키가 바뀜: {diff}")
+if mine["clean_max_laps"] != int(sys.argv[2]):
+    sys.exit(f"clean_max_laps {mine['clean_max_laps']}")
+if mine.get("dock_front", False):
+    sys.exit("dock_front가 켜져 있다: PC 대역은 주차 Dock(P-x)을 거절한다")
 PY
 say "== $TAG 관제 시작 (commit $(git -C "$REPO" rev-parse --short HEAD), 로봇 $names, 청소 $cleaner, params $params, domain $ROS_DOMAIN_ID)"
 exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \

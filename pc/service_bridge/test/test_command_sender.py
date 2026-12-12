@@ -18,6 +18,7 @@ from service_bridge.core.commands import apply_command  # noqa: E402
 from service_bridge.core.types import CommandIn, OrderLine, OrderRequest  # noqa: E402
 from service_bridge.ros import command_sender  # noqa: E402
 from service_bridge.ros.bridge_node import BridgeNode  # noqa: E402
+from conftest import comm_lines  # noqa: E402
 
 DOMAIN = 57
 
@@ -53,14 +54,15 @@ def spin(ros):
 
 
 class FakeFleet:
-    """가짜 fleet: /fleet/force_partial(TripCommand) · /fleet/fault_resolved(RobotCommand) 서버.
+    """가짜 fleet: /fleet/force_partial · /fleet/resume_fill(TripCommand) · /fleet/fault_resolved(RobotCommand) 서버.
 
     answer: 받은 순번(0부터) -> (accepted, reason, detail). serve=False면 서버 없음.
-    received: (서비스 짧은 이름, request_id, 대상)."""
+    received: (서비스 짧은 이름, request_id, 대상). requests: 받은 요청 그대로(받은 순)."""
 
     def __init__(self, answer=lambda i, req: (True, "", ""), delay=0.0, serve=True):
         self.node = rclpy.create_node(f"fake_fleet_{uuid.uuid4().hex[:8]}")
         self.received = []
+        self.requests = []
         self._answer = answer
         self._delay = delay
         self._lock = threading.Lock()
@@ -68,6 +70,10 @@ class FakeFleet:
             group = ReentrantCallbackGroup()
             self.node.create_service(TripCommand, "/fleet/force_partial",
                                      lambda q, r: self._on("force_partial", q.request_id,
+                                                           q.trip_id, q, r),
+                                     callback_group=group)
+            self.node.create_service(TripCommand, "/fleet/resume_fill",
+                                     lambda q, r: self._on("resume_fill", q.request_id,
                                                            q.trip_id, q, r),
                                      callback_group=group)
             self.node.create_service(RobotCommand, "/fleet/fault_resolved",
@@ -79,6 +85,7 @@ class FakeFleet:
         with self._lock:
             i = len(self.received)
             self.received.append((name, request_id, target))
+            self.requests.append(req)
         time.sleep(self._delay)
         res.accepted, res.reason, res.detail = self._answer(i, req)
         res.request_id = request_id
@@ -112,11 +119,12 @@ def _trip(conn, seeded, robot="pode2"):
     return ok.trip_ids[0]
 
 
-def _place(conn, seeded, command="force_partial", target=None):
+def _place(conn, seeded, command="force_partial", target=None, mark_missing=None):
     key = str(uuid.uuid4())
     if target is None:
         target = _trip(conn, seeded)
-    v = place_command(conn, AdminCommandIn(command, key, seeded["accounts"]["admin"], target))
+    v = place_command(conn, AdminCommandIn(command, key, seeded["accounts"]["admin"], target,
+                                           mark_missing=mark_missing or {}))
     assert not hasattr(v, "code"), v
     return key, target
 
@@ -137,13 +145,41 @@ def _alerts(conn):
         "select count(*) from alert where code = 'COMMAND_UNCONFIRMED'").fetchone()[0]
 
 
-def test_accepted_reply_is_recorded(spin, pool, conn, seeded):
+def test_accepted_reply_is_recorded(spin, pool, conn, seeded, comm_dir):
     key, trip = _place(conn, seeded)
     fleet = FakeFleet()
     bridge = _bridge(pool)
     spin(fleet.node, bridge)
     assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 8)
     assert fleet.received == [("force_partial", key, trip)]
+    bridge.destroy_node()
+    lines = [x for x in comm_lines(comm_dir) if x["ref"] == key]
+    assert len(lines) == 1
+    assert (lines[0]["result"], lines[0]["target"], lines[0]["attempt"]) == ("OK", "", 1)  # 주문 대상 명령은 target을 비움
+
+
+def test_resume_fill_carries_mark_missing(spin, pool, conn, seeded):
+    """[보충 불가]: 접수한 mark_missing(kind → 수)을 TripCommand.mark_missing에 실어 보낸다 (C-03 설계 4-3)."""
+    key, trip = _place(conn, seeded, command="resume_fill", mark_missing={"mentos": 2})
+    plain, _ = _place(conn, seeded, command="resume_fill", target=trip)
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: len(fleet.requests) == 2, 8)
+    got = {q.request_id: (q.trip_id, [(i.kind, i.count) for i in q.mark_missing])
+           for q in fleet.requests}
+    assert got == {key: (trip, [("mentos", 2)]), plain: (trip, [])}
+    assert _until(lambda: _state(conn, key)[0] == "ACCEPTED", 5)
+
+def test_robot_target_command_logs_target(spin, pool, conn, seeded, comm_dir):
+    key, _ = _place(conn, seeded, command="fault_resolved", target="arm_left")
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 8)
+    bridge.destroy_node()
+    lines = [x for x in comm_lines(comm_dir) if x["ref"] == key]
+    assert [(x["result"], x["target"]) for x in lines] == [("OK", "arm_left")]
 
 
 def test_rejected_reply_writes_final(spin, pool, conn, seeded):
@@ -174,7 +210,7 @@ def test_wake_sends_without_waiting_timer(spin, pool, conn, seeded, monkeypatch)
     assert time.monotonic() - t0 < 3.0
 
 
-def test_silent_fleet_gets_five_tries_then_unconfirmed(spin, pool, conn, seeded):
+def test_silent_fleet_gets_five_tries_then_unconfirmed(spin, pool, conn, seeded, comm_dir):
     key, trip = _place(conn, seeded)
     fleet = FakeFleet(delay=3.0)
     bridge = _bridge(pool)  # 기본 창 15 s: IR-40의 5번이 이 안에 들어야 한다
@@ -184,6 +220,9 @@ def test_silent_fleet_gets_five_tries_then_unconfirmed(spin, pool, conn, seeded)
     assert _alerts(conn) == 1
     time.sleep(1.5)
     assert len(fleet.received) == 5
+    bridge.destroy_node()
+    lines = [x for x in comm_lines(comm_dir) if x["ref"] == key and x["result"] == "TIMEOUT"]
+    assert sorted(x["attempt"] for x in lines) == [1, 2, 3, 4, 5]
 
 
 def test_no_service_is_not_counted_then_rejected(spin, pool, conn, seeded):

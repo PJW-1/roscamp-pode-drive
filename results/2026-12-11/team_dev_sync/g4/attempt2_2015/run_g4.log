@@ -1,0 +1,4 @@
+2026-12-11 20:22:19 g4 start: N=1 first=1 build=/home/pjw/gg_build/s1211/g4/src/install domain=86 partition=ngc_g4_138897 chain=ngc1211_138897
+2026-12-11 20:22:19 run1 try 1 start
+2026-12-11 20:32:17 run1 try 1 rc=1 (G4 FAIL)
+2026-12-11 20:32:17 g4 end status=0

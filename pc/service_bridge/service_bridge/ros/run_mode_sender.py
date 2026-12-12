@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from fleet_core.common.comm_log import NULL_COMM_LOG
 from fleet_interfaces.srv import SetRunMode
 from psycopg_pool import ConnectionPool
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
@@ -23,8 +24,9 @@ class RunModeSender:
     """상태는 한 콜백 그룹 안(_tick · _fast)에서만 바꾼다. done 콜백과 wake()는 가드 조건만 울린다."""
 
     def __init__(self, node: Node, pool: ConnectionPool, contract, watch: CentralWatch,
-                 on_run_mode: Callable[[str, bool], None] | None = None):
+                 on_run_mode: Callable[[str, bool], None] | None = None, *, comm=NULL_COMM_LOG):
         self._node = node
+        self._comm = comm
         self._pool = pool
         self._contract = contract
         self._watch = watch
@@ -97,9 +99,10 @@ class RunModeSender:
                 accepted, reason = None, ""
             self._answer(now, sent, accepted, reason)
         elif now - self._sent_at > REPLY_TIMEOUT_SEC:
-            self._client.remove_pending_request(self._future)
-            sent = self._sent
+            future, sent = self._future, self._sent
             self._future = None
+            self._client.remove_pending_request(future)
+            self._comm.dropped(future, "TIMEOUT")
             self._answer(now, sent, None, "")
 
     def _answer(self, now: float, sent: tuple[str, str], accepted: bool | None,
@@ -114,7 +117,7 @@ class RunModeSender:
     def _send(self) -> None:
         if self._future is not None or self._want is None:
             return
-        if not self._client.service_is_ready():
+        if not self._comm.ready(self._client, "set_run_mode"):
             return  # 보내지도 세지도 않는다
         now = time.monotonic()
         boot_id = self._watch.current_boot_id()
@@ -123,6 +126,7 @@ class RunModeSender:
             return
         self._sent, self._sent_at = target, now
         self._future = self._client.call_async(SetRunMode.Request(mode=target[1]))
+        self._comm.sent(self._future, "set_run_mode", limit_ms=int(REPLY_TIMEOUT_SEC * 1000))
         self._future.add_done_callback(lambda _f: self._guard.trigger())
         if target != self._logged:
             self._logged = target

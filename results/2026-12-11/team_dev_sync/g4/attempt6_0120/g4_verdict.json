@@ -1,0 +1,42 @@
+{
+ "scenes": {
+  "g4": [
+   {
+    "run": "run1",
+    "reasons": [
+     "time:duration_s>235.8"
+    ],
+    "undetermined": null,
+    "duration_s": 320.20000000000005
+   },
+   {
+    "run": "run2",
+    "reasons": [
+     "time:duration_s>235.8"
+    ],
+    "undetermined": null,
+    "duration_s": 254.3
+   },
+   {
+    "run": "run3",
+    "undetermined": "not run or not judged"
+   }
+  ],
+  "h4": [
+   {
+    "run": "1_on",
+    "undetermined": "not run or not judged"
+   },
+   {
+    "run": "2_on",
+    "undetermined": "not run or not judged"
+   },
+   {
+    "run": "3_on",
+    "undetermined": "not run or not judged"
+   }
+  ]
+ },
+ "verdict": "FAIL",
+ "h4_three_runs": null
+}

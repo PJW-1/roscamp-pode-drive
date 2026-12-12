@@ -1,0 +1,19 @@
+2026-12-12 04:20:43 g4 queue start src=/home/pjw/gg_build/s1211/g4/src head=83d4875f540ddea50a4c94dc003537668226a5fc build=/home/pjw/gg_build/s1211/g4/src/install runs=/home/pjw/gz_runs/s1212h4 lock=/home/pjw/ros2camp/.heavy_run.lock scenes='h4' time_no_stop=1
+2026-12-12 04:28:26 h4 run 1 runner rc=0
+2026-12-12 04:28:38 h4 run 1 h4_judge rc=0
+2026-12-12 04:28:38 h4 run 1 dock rc=0
+2026-12-12 04:28:38 h4 run 1 judged: {"reasons": [], "undetermined": null, "cleaner_o_in_s": 65.6}
+2026-12-12 04:36:18 h4 run 2 runner rc=4
+2026-12-12 04:36:28 h4 run 2 h4_judge rc=4
+2026-12-12 04:36:28 h4 run 2 dock rc=0
+2026-12-12 04:36:28 h4 run 2 judged: {"reasons": ["h4:wall_shelf_gap_over_0"], "undetermined": null, "cleaner_o_in_s": 36.2}
+2026-12-12 04:47:29 h4 run 3 runner rc=4
+2026-12-12 04:47:51 h4 run 3 h4_judge rc=0
+2026-12-12 04:47:51 h4 run 3 dock rc=3
+2026-12-12 04:47:51 h4 run 3 judged: {"reasons": [], "undetermined": "dock.json missing or not PASS/FAIL", "cleaner_o_in_s": 68.4}
+2026-12-12 04:47:51 h4 run 3 undetermined: stop
+{"scene": "h4", "valid_runs": 3, "values": {"o_in_s": [65.6, 36.2, 68.4]}, "original": false, "result": "fail_original"}
+2026-12-12 04:47:51 h4 regress rc=4 (기록만)
+2026-12-12 04:48:33 h4 three-run judge rc=4
+{"verdict": "FAIL"}
+2026-12-12 04:48:33 g4 queue end: scene status=3 final=4 (0 지킴, 4 못 지킴, 3 판정 불가) -> /home/pjw/gz_runs/s1212h4/g4_verdict.json

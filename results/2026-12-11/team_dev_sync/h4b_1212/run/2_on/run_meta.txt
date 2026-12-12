@@ -1,0 +1,12 @@
+[2_on] start 2026-12-12T19:28:55+09:00 full build=/home/pjw/gg_build/s1211/g4/src/install domain=87 partition=ngc_h4_68550
+fleet_core /home/pjw/gg_build/s1211/g4/src/build/fleet_core/fleet_core/__init__.py clean_band_from_plan True
+[2_on] H4_CLEAN_MAX_LAPS=1 fleet_params_file:=/home/pjw/gz_runs/s1212h4b/h4/2_on/h4_fleet_params.yaml
+params diff {'clean_max_laps': (0, 1)}
+[2_on] scenario finished (summary.json) at 365s
+[2_on] launch exit 1 after 377s 2026-12-12T19:35:12+09:00
+[2_on] file summary.json ok
+[2_on] file safety.json ok
+[2_on] file events.csv ok
+[2_on] file fleet_check.json ok
+[2_on] pode_fsm ends: died 0, finished cleanly 3
+[guard] post: clean (WSL 15069 MB, Windows 12590 MB)

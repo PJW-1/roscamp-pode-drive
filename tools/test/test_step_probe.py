@@ -321,7 +321,8 @@ def test_planned_path_is_read_from_the_map():
     points, nodes = path_overlay.planned_path()
     assert points[0] == nodes["W"] and points[-1] == nodes["O"]
     cs = path_overlay.corners(points)
-    assert len(cs) == 1 and math.degrees(cs[0]["turn"]) == pytest.approx(90, abs=3)
+    # W가 (1.887, 0.495)로 옮겨(팀 #61) W에서 (1.86, 0.722)로 가는 첫 줄이 북쪽에서 서쪽으로 약 7° 기운다
+    assert len(cs) == 1 and math.degrees(cs[0]["turn"]) == pytest.approx(85, abs=3)
 
 
 def _offset_path(points, bump):

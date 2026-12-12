@@ -48,7 +48,7 @@ def test_no_notify_when_status_unchanged(conn, conn_factory):
     pid = make_product(conn, "cider")
     order_id, (tid,) = make_order(conn, acc, [{pid: 1}])
     lc = _listen(conn_factory)
-    conn.execute("update trip set robot_id = 'pode1' where trip_id = %s", (tid,))
+    conn.execute("update trip set first_assigned_at = now() where trip_id = %s", (tid,))  # 로봇 · 보고 번호는 사건 대상(C-03)
     conn.execute("update orders set finished_at = null where order_id = %s", (order_id,))
     assert _drain(lc) == []
 
@@ -116,6 +116,64 @@ def test_trip_changed_carries_hold_reason_only_while_held(conn):
         conn.execute("insert into status_history (order_id, trip_id, from_status, to_status, actor) "
                      "values (%s, %s, 'HELD', 'ASSIGNED', 'SYSTEM')", (order_id, tid))
     assert last()["hold_reason"] is None and last()["status"] == "ASSIGNED"
+
+
+def _paused_trip(conn, robot="r1"):
+    acc = make_account(conn)
+    pid = make_product(conn, "cider")
+    order_id, (tid,) = make_order(conn, acc, [{pid: 1}])
+    conn.execute("update trip set status = 'FILLING_PAUSE', robot_id = %s, report_epoch = 1, report_n = 1 "
+                 "where trip_id = %s", (robot, tid))
+    return order_id, tid
+
+
+def _trip_events(conn, tid):
+    return conn.execute("select count(*) from ws_event where type = 'trip_changed' and data ->> 'trip_id' = %s",
+                        (tid,)).fetchone()[0]
+
+
+def test_trip_robot_only_change_notifies(conn):
+    _, tid = _paused_trip(conn)
+    before = _trip_events(conn, tid)
+    conn.execute("update trip set robot_id = NULL where trip_id = %s", (tid,))
+    assert _trip_events(conn, tid) == before + 1
+
+
+def test_trip_report_number_only_change_notifies(conn):
+    _, tid = _paused_trip(conn)
+    before = _trip_events(conn, tid)
+    conn.execute("update trip set report_n = 2 where trip_id = %s", (tid,))
+    assert _trip_events(conn, tid) == before + 1
+
+
+def test_trip_unrelated_update_does_not_notify(conn):
+    _, tid = _paused_trip(conn)
+    before = _trip_events(conn, tid)
+    conn.execute("update trip set first_assigned_at = now() where trip_id = %s", (tid,))
+    assert _trip_events(conn, tid) == before
+
+
+def test_trip_changed_carries_pause_reason_only_while_paused(conn):
+    acc = make_account(conn)
+    pid = make_product(conn, "cider")
+    order_id, (tid,) = make_order(conn, acc, [{pid: 1}])
+
+    def last():
+        return conn.execute("select data from ws_event where type = 'trip_changed' and data ->> 'trip_id' = %s "
+                            "order by seq desc limit 1", (tid,)).fetchone()[0]
+
+    assert last()["pause_reason"] is None
+    with conn.transaction():
+        conn.execute("update trip set status = 'FILLING_PAUSE' where trip_id = %s", (tid,))
+        conn.execute("insert into status_history (order_id, trip_id, from_status, to_status, reason, actor) "
+                     "values (%s, %s, 'FILLING', 'FILLING_PAUSE', 'OUT_OF_STOCK', 'SYSTEM')", (order_id, tid))
+    assert last()["pause_reason"] == "OUT_OF_STOCK" and last()["status"] == "FILLING_PAUSE"
+    assert last()["hold_reason"] is None
+    with conn.transaction():
+        conn.execute("update trip set status = 'FILLING' where trip_id = %s", (tid,))
+        conn.execute("insert into status_history (order_id, trip_id, from_status, to_status, actor) "
+                     "values (%s, %s, 'FILLING_PAUSE', 'FILLING', 'SYSTEM')", (order_id, tid))
+    assert last()["pause_reason"] is None and last()["status"] == "FILLING"
 
 
 def test_insert_in_one_tx_carries_items(conn_factory):

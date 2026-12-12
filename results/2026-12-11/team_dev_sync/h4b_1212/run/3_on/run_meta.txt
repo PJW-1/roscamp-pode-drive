@@ -1,0 +1,13 @@
+[3_on] start 2026-12-12T19:36:32+09:00 full build=/home/pjw/gg_build/s1211/g4/src/install domain=87 partition=ngc_h4_77265
+fleet_core /home/pjw/gg_build/s1211/g4/src/build/fleet_core/fleet_core/__init__.py clean_band_from_plan True
+[3_on] H4_CLEAN_MAX_LAPS=1 fleet_params_file:=/home/pjw/gz_runs/s1212h4b/h4/3_on/h4_fleet_params.yaml
+params diff {'clean_max_laps': (0, 1)}
+[3_on] scenario finished (summary.json) at 374s
+[3_on] launch exit 1 after 386s 2026-12-12T19:42:58+09:00
+[3_on] file summary.json ok
+[3_on] file safety.json ok
+[3_on] file events.csv ok
+[3_on] file fleet_check.json ok
+[3_on] pode_fsm ends: died 0, finished cleanly 3
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 107541:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch iponic_bring; 119984:python3 cpu_log.py --out logs/cpu_t36.csv --match component_; 
+[guard] post: clean (WSL 14488 MB, Windows 12531 MB)

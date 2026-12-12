@@ -1,0 +1,15 @@
+[
+ {
+  "scene": "h4",
+  "valid_runs": 3,
+  "values": {
+   "o_in_s": [
+    100.4,
+    97.3,
+    83.2
+   ]
+  },
+  "original": false,
+  "result": "fail_original"
+ }
+]

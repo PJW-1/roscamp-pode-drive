@@ -4,9 +4,10 @@ from test_manager import make
 
 
 def test_commands_the_order_handler_does_not_know_are_not_implemented():
+    # resume_fill은 주문 코어가 받으므로(C-03) 아직 안 받는 return_to_shelf로 확인한다
     core, _ = make({"r1": "P-1"})
     assert hasattr(core.orchestrator, "on_trip_command")
-    assert core.on_trip_command("resume_fill", "O-001", {"A": 1}) == (
+    assert core.on_trip_command("return_to_shelf", "O-001", {"A": 1}) == (
         False, "NOT_IMPLEMENTED", "주문 쪽 미구현")
 
 

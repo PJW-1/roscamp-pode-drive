@@ -1,0 +1,46 @@
+time_s,level,source,code,detail
+0.0,NOTE,order_board,RUN_MODE,RUN
+0.401673325,WARN,arm_left,ARM_STATE_LOST,"arm_left state unknown: no state within the comm timeout, dispatch blocked"
+0.50377632,WARN,arm_right,ARM_STATE_LOST,"arm_right state unknown: no state within the comm timeout, dispatch blocked"
+0.50377632,NOTE,assignments,ASSIGNMENTS,
+0.50377632,INFO,arm_left,ARM_STATE_BACK,arm_left state back: IDLE
+0.50377632,INFO,arm_right,ARM_STATE_BACK,arm_right state back: IDLE
+0.50377632,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:WAIT::
+5.0018503050000005,INFO,central,ORDER_ACCEPTED,O-001
+5.0018503050000005,INFO,pode3,ZONE_GRANTED,HALL to Q2
+5.0018503050000005,INFO,pode3,ORDER_SENT,"pode3-1: base to Q2, horizon to W_F"
+5.0018503050000005,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:TO_WORK:WORK:
+6.401709800000001,INFO,pode3,SEGMENT_DONE,pode3-1 seq 1 (follow_path) to E-3
+12.10196528,INFO,pode3,ZONE_GRANTED,HALL to Q1
+12.10196528,INFO,pode3,ORDER_UPDATED,pode3-1 update 1: base to Q1
+14.11970127,INFO,pode3,SEGMENT_DONE,pode3-1 seq 2 (nav_goal) to Q2
+14.11970127,INFO,pode3,ZONE_GRANTED,HALL+WORK_DOCK to W
+14.11970127,INFO,pode3,ORDER_UPDATED,pode3-1 update 2: base to W_F
+16.901861760000003,INFO,pode3,SEGMENT_DONE,pode3-1 seq 3 (follow_path) to Q1
+20.119665750000003,INFO,pode3,SEGMENT_DONE,pode3-1 seq 4 (follow_path) to W_F
+20.119665750000003,INFO,pode3,DOCK_FRONT,"faces the marker at W_F, docks into W"
+23.30185424,INFO,pode3,DOCKED,"at WORK: x 0.9 cm, y 1.0 cm, yaw 0.3 deg"
+23.30185424,INFO,pode3,ORDER_BOUND,O-001
+23.30185424,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:FILL:WORK:O-001
+29.002285720000003,INFO,pode3,LANE_DIRECTION_SET,EXPRESS from W_X
+29.002285720000003,INFO,pode3,ZONE_GRANTED,WORK_DOCK+HALL+J_E+EXPRESS to O_X
+29.101917719000003,INFO,pode3,ORDER_SENT,"pode3-6: base to O_X, horizon to O_F"
+29.101917719000003,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:TO_OUTBOUND:OUTBOUND:O-001
+39.50419318,INFO,pode3,ZONE_GRANTED,EXPRESS+OUT_DOCK to O
+39.60505268,INFO,pode3,ORDER_UPDATED,pode3-6 update 1: base to O_F
+41.503386174,INFO,pode3,SEGMENT_DONE,pode3-6 seq 1 (follow_path) to O_X
+46.601624654000005,INFO,pode3,SEGMENT_DONE,pode3-6 seq 2 (follow_path) to O_F
+46.601624654000005,INFO,pode3,DOCK_FRONT,"faces the marker at O_F, docks into O"
+49.901721145,INFO,pode3,DOCKED,"at OUTBOUND: x 1.1 cm, y 1.1 cm, yaw 0.4 deg"
+49.901721145,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:SWAP:OUTBOUND:O-001
+50.101701145,WARN,pode3,SWAP_RETRY,arm_ship attempt 1 failed: REJECTED
+50.304577145,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:SWAP:OUTBOUND:
+50.421006139000006,INFO,pode3,MANUAL_SHIP_DONE,O-001 SHIPPED
+50.421006139000006,INFO,pode3,ZONE_GRANTED,OUT_DOCK+HALL to P-3
+50.421006139000006,INFO,pode3,ORDER_SENT,pode3-10: base to E-3
+50.421006139000006,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:WAIT::
+50.421006139000006,INFO,central,ORDER_SHIPPED,"O-001 robot=pode3 placed=A:1,C:1 missing=- manual_ship"
+53.60191213,INFO,pode3,SEGMENT_DONE,pode3-10 seq 1 (follow_path) to O_OUT
+59.20174861,INFO,pode3,SEGMENT_DONE,pode3-10 seq 2 (nav_goal) to E-3
+59.20174861,INFO,pode3,DOCK_FRONT,"faces the marker at E-3, docks into P-3"
+62.401739599,INFO,pode3,DOCKED,"at P-3: x 0.8 cm, y 0.9 cm, yaw 0.5 deg"

@@ -8,6 +8,7 @@ from fleet_core.fleet_map import NAV_GOAL
 from fleet_core.traffic.mission import (
     AT_STATION,
     DOCK,
+    DOCKING,
     GOAL_RESULT_LOST,
     HEARTBEAT_LOST,
     LOCALIZING,
@@ -15,11 +16,13 @@ from fleet_core.traffic.mission import (
     NAV_ABORTED,
     NAV_UNAVAILABLE,
     NOT_AT_TARGET,
+    PARKED,
     PATH_NOT_CONNECTED,
     RETREAT,
     ROBOT_DOCKED,
     ROBOT_IDLE,
     ROBOT_TIMEOUT,
+    TO_PARK,
 )
 
 from .robots import ORDER, Goal
@@ -85,10 +88,18 @@ class Results:
             self._dock_failed(m)
             return
         m.attempts = m.dock_tries = 0
-        m.phase = AT_STATION
         m.dock_error_m = math.hypot(error_x_cm, error_y_cm) / 100.0
-        self._event("INFO", "DOCKED", f"at {m.dest}: x {error_x_cm:.1f} cm, y {error_y_cm:.1f} cm,"
-                    f" yaw {error_yaw_deg:.1f} deg", m.name)
+        if m.docking_to:
+            m.node, m.docking_to = m.docking_to, ""  # 앞 자리에서 도크로 들어왔다 (S7-2)
+        parking = m.node in self.site.parking and m.phase != DOCKING
+        self._event("INFO", "DOCKED", f"at {m.node if parking else m.dest}: x {error_x_cm:.1f} cm,"
+                    f" y {error_y_cm:.1f} cm, yaw {error_yaw_deg:.1f} deg", m.name)
+        if parking:
+            # 주차 마커 도킹(S7-4). 기다리러 들어간 칸(standby)이면 단계를 그대로 둔다
+            if m.phase == TO_PARK:
+                m.phase = PARKED
+            return
+        m.phase = AT_STATION
         self._finish_dispatch(m, error_x_cm, error_y_cm, error_yaw_deg)
 
     # ---- goal 거절, 미전송, 잃음 처리 ----
@@ -166,7 +177,9 @@ class Results:
 
     # ---- 보고 자세가 도크 자세 허용치 안이면 (x cm, y cm, 방향 deg) 오차, 밖이면 None ----
     def _dock_pose_error(self, m):
-        spec, p = self.site.nodes[self.site.stations[m.dest].dock], self.params
+        # 앞 자리에서 들어가던 도크(주차 칸 포함)가 있으면 그 자리로 본다 (S7-2)
+        dock = m.docking_to or self.site.stations[m.dest].dock
+        spec, p = self.site.nodes[dock], self.params
         if spec.yaw is None:
             return None  # 지도에 도크 방향이 없으면 자세로 정하지 않는다
         ex, ey = m.x - spec.x, m.y - spec.y
@@ -207,6 +220,7 @@ class Results:
         if m.off_node is None or goal.mode != NAV_GOAL:
             m.attempts = 0
         m.not_sent_warned = False
+        m.heard_since_success = False  # 끝난 뒤 새 보고를 따로 본다(도크 앞 자리 방향)
         m.node, m.off_node = goal.end, None
         m.avoid.behind_since = None
         if m.route is not None:

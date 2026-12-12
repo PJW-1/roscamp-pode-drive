@@ -1,6 +1,6 @@
 # 주문 관리 DB 설계 (ERD)
 
-- 작성일: 2026-11-18 · 고침: 2026-12-05 (5절 허용 전이 표 HELD → CANCELLED 허용: 보류 · 0개 일부 출고 강제 처리는 취소, 설계 검토 사항 Q-27, 12-04 연동 시험 R-2) · 2026-12-03 (4.14 `ws_event`에 `alert_raised` · `alert_resolved` 사건 칸과 `trip_changed`의 `hold_reason` 반영, 로드맵 #5-2) · 2026-12-03 (DB v1.2로 올림: 이력 사유 `OPERATOR_ABORT` · 원장 SHIP 고유 제약(로드맵 #4 · #6), `COMMAND_UNCONFIRMED`(로드맵 #5), `run_state`(로드맵 #9). 4.17 `run_state` 추가, 4.9 작업 모드 현재 값 · `request_id` 설명. 로드맵 #9) · 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
+- 작성일: 2026-11-18 · 고침: 2026-12-10 (C-01 ①: 4.15 `bridge_session`을 보고 · fleet 목록이 공유로 읽음, 5절 보고 판정에 세대 막기(`STALE_EPOCH`)와 판정 순서, `Hello` 재시작 처리를 상태별로(F-14), 잠금 순서 맨 앞에 `bridge_session`. DDL 변경 없음, `design/db/order_db.sql` 주석은 그대로) · 2026-12-10 (C-15 앞부분: 4.12에 뷰 `v_close_blocking`(마감 · 모드 전환을 막는 운반 건, 마감 설계 C-2 (가) · 9-1)을 더함. `v_in_flight`와 마감 검사는 그대로. 마이그레이션 `design/db/migrate/2026-12-10-c15-close-blocking.sql`) · 2026-12-10 (C-05: 4.9 `admin_action` 로봇 조치 값에 `MANUAL_SHIP` 수동 출고 완료. 마이그레이션 `design/db/migrate/2026-12-10-admin-action-manual-ship.sql`, 배포 순서 DB 마이그레이션 → 브리지 → fleet) · 2026-12-09 (C-03 ①: 4.14 `ws_event` 설명에 운반 건 트리거가 상태가 같아도 `robot_id` · 보고 번호(`report_epoch` · `report_n`)가 바뀌면 사건을 내고 `pause_reason`을 싣는다는 것, 5절 `FILLING_PAUSE → ASSIGNED`(DB 로봇이 빈 값일 때만) · 같은 상태 사유 변경 이력 한 줄, 접수 재고 검사를 가용으로, 잠금 순서에 상품별 자문 잠금 7003 자리와 잠금 표 7003 행. 마이그레이션 `design/db/migrate/2026-12-09-c03-trip-notify.sql`. 반출 API는 PR ②에서) · 2026-12-09 (C-03 ②: 4.3 `stock_ledger` 반출 사유 `LOST` 분실과 `request_id` 칸(반출 API `Idempotency-Key`, 같은 키 두 번 막기), 4.3 끝에 반출 API(경로 · 본문 · 처리 순서 · 거절 · 가용 읽기). 마이그레이션 `design/db/migrate/2026-12-09-c03-stock-outbound.sql`) · 2026-12-08 (C-04: 4.7 HELD 설명에 관리자 0개 일부 출고 강제 처리는 재배정 대기(`FILLING_PAUSE`, 로봇 비움, H-6 · U-02), 개발자 강제 종료(`abort_trip`) 0개만 취소. 5절 HELD 줄 `FILLING_PAUSE`(로봇 빈 값만) · `CANCELLED`(`OPERATOR_ABORT`만), 4.9 action `ABORT_TRIP`, `trip.reason` `OPERATOR_ABORT` 설명. 마이그레이션 `design/db/migrate/2026-12-08-admin-action-abort-trip.sql`) · 2026-12-05 (5절 허용 전이 표 HELD → CANCELLED 허용: 보류 · 0개 일부 출고 강제 처리는 취소, 설계 검토 사항 Q-27, 12-04 연동 시험 R-2) · 2026-12-03 (4.14 `ws_event`에 `alert_raised` · `alert_resolved` 사건 칸과 `trip_changed`의 `hold_reason` 반영, 로드맵 #5-2) · 2026-12-03 (DB v1.2로 올림: 이력 사유 `OPERATOR_ABORT` · 원장 SHIP 고유 제약(로드맵 #4 · #6), `COMMAND_UNCONFIRMED`(로드맵 #5), `run_state`(로드맵 #9). 4.17 `run_state` 추가, 4.9 작업 모드 현재 값 · `request_id` 설명. 로드맵 #9) · 2026-12-02 (4.9 `admin_action` 관리 명령 칸: `request_id` = `Idempotency-Key`, `payload`의 `via` · `confirm`, 브리지가 쓰는 `final_result`, 알림 코드 `COMMAND_UNCONFIRMED`. 로드맵 #5) · 2026-11-19 (기능 목록 11-19 변경 · fleet-v1 검토 · 마감 토의 결정 · 주문 나눔 · 시험 모드 반영) · 2026-11-25 (SB-04 확정: `trip_dispatch` 테이블 추가 4.16, V2 접수 부분 확정: 주문 접수도 7001 공유, `basket_capacity` 원본은 DB · 관제 전달은 `Hello` + 서비스 4.13) · 2026-11-24 (SB-01 · SB-03 · SB-05 확정: 같거나 작은 번호는 `DUPLICATE`, 허용 전이 표, 잠금 순서 7001 → orders → trip → 원장 행, 잠금 7001 설명) · 2026-11-20 (DB v1.1: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영 — 보고 번호 · 중복 키 칸, `ws_event` · `bridge_session`, 사유 코드 contract 이름, 보고 반영 규칙)
 - 상태: 승인 (2026-11-19) · 구현 계획 `docs/superpowers/plans/2026-11-19-order-db.md` · 구현 `design/db/`
 - 산출물: `design/db/order_db.dbml` (원본), 여기서 만드는 ERD PNG(제출용)와 PostgreSQL DDL
 - 관련 문서: `docs/설계/통신_규칙.md` · `docs/설계/인터페이스_명세.md`(11-20. 결정 표 원문은 커밋 `869c359`의 `docs/통신_규칙_인터페이스_검토.md` 3장), `docs/fleet-v1_HELD_검토.md`(5장 논의 결과), `2026-11-19-close-db-discussion.md`(마감 토의 기록), `design/다이어그램_수정_요청.md`(R-15 ~ R-20)
@@ -20,7 +20,7 @@
 - 그림과 DDL이 한 원본(DBML)에서 나와 서로 어긋나지 않는다.
 
 ### 하지 않는 것
-- FMS Log의 State/Event/Robot Data DB. **InfluxDB(시계열 DB)로 따로 설계**한다. 로봇 상태 · 위치 · 관제 이벤트 이력은 거기서 조회한다.
+- FMS Log의 State/Event/Robot Data DB. **로그 DB(TimescaleDB, Q-22 1차 결정 2026-12-02)로 따로 설계**한다. 로봇 상태 · 위치 · 관제 이벤트 이력은 거기서 조회한다.
 - 서비스 브리지의 자체 저장소(outbox · 중복 요청 키 · 알림 수신함, `service_bridge_test`의 SQLite)
 - 구현 계획 미포함 기능: 재고 예약(OMS-07), 취소 처리 중 · 취소 상품 처리 중(OMS-11 일부), 통계 집계(OMS-17 일부), 빈 바구니 부족(SCR-14), 새 Pode 대체 배정
 - **창고와 작업대 선반 사이를 오가는 수량.** 재고는 창고 기준 한 숫자로만 관리한다 (2절).
@@ -39,7 +39,7 @@
 11-18:
 
 - **DB 주인은 주문 관리 웹 서비스 (A안).** central(ROS 주문 처리)은 DB 없이 처리 순서를 관리하고 진행 상황을 보고한다. 결품 사전 확인처럼 central이 DB 값을 알아야 하면 서비스 브리지를 거쳐 웹 서비스에 묻는다 (기능 목록 BRG-01 노트와 같은 길). SW 아키텍처 · D-04 3차 판단과 맞다.
-- **범위는 주문 관리 DB 하나.** FMS Log는 InfluxDB.
+- **범위는 주문 관리 DB 하나.** FMS Log는 로그 DB(TimescaleDB, Q-22 1차 결정 2026-12-02).
 - **DBMS는 PostgreSQL.** 이유: `LISTEN/NOTIFY`로 상태 변경을 웹 서비스의 WS 전달(OMS-05)에 바로 잇고, 부분 인덱스 · JSONB · CHECK로 규칙을 DB에 걸 수 있다.
 - **원본은 DBML.** `design/db/order_db.dbml` 하나에서 ERD(dbdiagram.io → PNG)와 DDL(`dbml2sql --postgres`)을 만든다.
 - **이번 작업 범위는 DB만.** DBML · DDL(+ `order_db_extra.sql`) · ERD PNG와 design/README · CHANGELOG 기록, 그리고 `pc/central/README.md`의 문구 수정. 인터페이스 변경과 가짜 central 노드 수정은 관제 담당과 **별도 작업**으로 한다 (6절 목록을 넘겨줌).
@@ -125,19 +125,20 @@
 | entry_type | text | NOT NULL, CHECK IN ('INBOUND' 입고, 'OUTBOUND' 반출, 'SHIP' 출고 차감, 'CLOSE_ADJUST' 마감 조정, 'SPOT_ADJUST' 수시 조정) |
 | change_qty | integer | NOT NULL, ≠ 0. 늘면 +, 줄면 − |
 | qty_after | integer | NOT NULL, CHECK >= 0. 트리거가 채운다 |
-| reason | text | 입고 · 반출 사유. 입고: 'REGULAR' 정기 입고, 'ADDITIONAL' 추가 입고 (비정기 입고), 'INPUT_ERROR' 입력 오류, 'OTHER' 기타. 반출: 'DAMAGED' 파손, 'EXPIRED' 유통기한, 'INPUT_ERROR', 'OTHER' |
+| reason | text | 입고 · 반출 사유. 입고: 'REGULAR' 정기 입고, 'ADDITIONAL' 추가 입고 (비정기 입고), 'INPUT_ERROR' 입력 오류, 'OTHER' 기타. 반출: 'DAMAGED' 파손, 'EXPIRED' 유통기한, 'LOST' 분실, 'INPUT_ERROR', 'OTHER' |
 | corrects_ledger_id | bigint | FK → stock_ledger, UNIQUE, NULL 허용. 사유가 `INPUT_ERROR`일 때만, 그리고 반드시 채움 (바로잡는 원래 기록) |
 | trip_id | text | FK → trip, NULL 허용 (`SHIP`일 때 반드시) |
 | count_id | bigint | FK → stock_count, NULL 허용 (`CLOSE_ADJUST` · `SPOT_ADJUST`일 때 반드시) |
 | account_id | bigint | FK → account, NULL 허용 (관리자가 넣은 기록, 늦은 출고 보고를 관리자가 확인한 출고 차감) |
 | note | text | 기타 사유 설명 등. 사유 `OTHER`면 필수 |
+| request_id | text | UNIQUE, NULL 허용. 반출 API의 `Idempotency-Key`. 같은 키로 두 번 넣는 것을 막음 (NULL은 여러 줄 가능) |
 | created_at | timestamptz | NOT NULL DEFAULT now() |
 
 CHECK:
 
 ```sql
 CHECK (entry_type <> 'INBOUND'  OR (change_qty > 0 AND reason IN ('REGULAR','ADDITIONAL','INPUT_ERROR','OTHER'))),
-CHECK (entry_type <> 'OUTBOUND' OR (change_qty < 0 AND reason IN ('DAMAGED','EXPIRED','INPUT_ERROR','OTHER'))),
+CHECK (entry_type <> 'OUTBOUND' OR (change_qty < 0 AND reason IN ('DAMAGED','EXPIRED','LOST','INPUT_ERROR','OTHER'))),
 CHECK (entry_type IN ('INBOUND','OUTBOUND') OR reason IS NULL),
 CHECK ((entry_type = 'SHIP') = (trip_id IS NOT NULL) AND (entry_type <> 'SHIP' OR change_qty < 0)),
 CHECK ((entry_type IN ('CLOSE_ADJUST','SPOT_ADJUST')) = (count_id IS NOT NULL)),
@@ -146,6 +147,16 @@ CHECK (reason IS DISTINCT FROM 'OTHER' OR note IS NOT NULL)
 ```
 
 입력 오류 예 (사이다 입고를 10개 대신 100개로 넣음): "반출 −100, 사유 입력 오류, 원래 기록 #N" 후 "입고 +10, 정기 입고". 반출 합계를 낼 때는 사유 입력 오류를 뺀다.
+
+**반출 API (C-03 ②, 2026-12-09, 설계 `2026-12-09-sprint6-c03-stock-mismatch-design.md` 4-3).** 관리자 화면의 재고 반출 창이 쓴다. 자세한 오류 · 화면 흐름은 [서비스 브리지 기술 조사](../../설계/서비스_브리지_기술_조사.md) 7.2 표 아래 메모.
+
+- `POST /api/admin/stock/outbound`, 헤더 `Idempotency-Key`(UUID, 필수), 본문 `{account_id, product_id, qty, reason, note?, trip_id?}`(다른 칸은 거절). 관리자 계정(`ADMIN_ROLES`)만. 한 요청 = 한 상품. fleet을 거치지 않고 동기로 끝난다.
+- 사유는 `LOST` · `DAMAGED` · `EXPIRED` · `OTHER`(메모 필수)만 받는다. `INPUT_ERROR`는 고칠 원래 기록(`corrects_ledger_id`)을 골라야 해서 이 API로 받지 않는다. `qty ≥ 1`.
+- 원장 `OUTBOUND` 한 줄: `change_qty = −qty`, `reason`, `account_id`, `note`, `request_id = Idempotency-Key`. `stock_qty`는 원장 트리거가 고친다. `trip_id` 칸은 `SHIP` 전용 CHECK가 있어 비우고, [보충 불가]에서 온 반출이면 운반 건 번호를 `note` 앞에 붙인다(`"T-1027-1 보충 불가: …"`).
+- 처리 순서(한 트랜잭션): 7001 공유 → 같은 키 찾기 → 상품 자문 잠금 `(7003, product_id)` → 같은 키 다시 찾기(잠금을 기다리는 사이 같은 키가 커밋됐을 수 있음) → 가용 계산 → 뺄 수 ≤ 가용이면 원장 한 줄. 가용 = `stock_qty − Σ(끝나지 않은 운반 건의 qty_ordered − qty_missing)`(접수 검사와 같은 함수). 진행 중인 건이 잡은 수는 출고 때 빠지므로 남겨 둔다.
+- 같은 요청 두 번: 같은 키 · 같은 본문이면 처음 `ledger_id`를 돌려주고 새 줄을 쓰지 않는다(재고 · 가용은 지금 값). 다른 본문이면 `409 IDEMPOTENCY_CONFLICT`. 같은 키가 동시에 오면 `request_id` UNIQUE 충돌 뒤 새 트랜잭션에서 먼저 커밋된 줄을 읽어 답한다.
+- 답: `200 {ledger_id, stock_qty, available_qty}`. 새로 쓴 경우에만 관리자 · 고객 화면에 `stock`을 다시 보낸다. 거절: `400`(사유 · 수량 · `OTHER` 메모 · 키), `404` 모르는 계정, `403` 관리자 아님, `422 UNKNOWN_PRODUCT`, `422 OVER_AVAILABLE`(`detail.available_qty`에 지금 가용), `422 STOCK_SHORT`(재고가 0 아래로 감), `409 CLOSING`(마감 중, 원장 트리거), `503 BUSY`(잠금 대기 초과, 같은 키로 다시).
+- 가용 읽기: `GET /api/admin/stock/available?product_id=` → `{product_id, stock_qty, available_qty}`, 모르는 상품은 `404 UNKNOWN_PRODUCT`. 화면 표시용이라 잠그지 않는다(반출 때 같은 트랜잭션에서 다시 검사).
 
 ### 4.4 orders — 주문 (OMS-04 · 05 · 10, SCR-04 · 07)
 
@@ -247,7 +258,7 @@ CHECK (reason IS DISTINCT FROM 'OTHER' OR note IS NOT NULL)
 | trip_id | text | FK → trip, NULL 허용. NULL이면 주문 요약 상태의 변화 |
 | from_status | text | NULL 허용 (처음 접수) |
 | to_status | text | NOT NULL |
-| reason | text | NULL 허용. contract 사유 코드 표의 이름 (통신 규칙 #37). CHECK IN ('OUT_OF_STOCK' 결품, 'PICK_FAILED' 집기 실패, 'RECOGNITION_ERROR' 인식 오류, 'ROBOT_FAULT' Pode 장애, 'ARM_FAULT' Phody 장애, 'FLEET_RESTART' 관제 재시작 보류, 'USER_CANCEL', 'NOTHING_TO_FILL' D-14, 'STOCK_RECHECK' 마감 뒤 재고 다시 확인 거절, 'FORCED_SHIP' 강제 출고 처리, 'FORCED_PARTIAL' 일부 출고 강제 처리, 'REASSIGN' 배정됨 · 담는 중 → 접수됨 되돌림(CEN-08, 빈 바구니 Pode 장애, 담은 것 0개인 Pode · Phody 장애 — 통신 규칙 #21), 'RETURNED_TO_SHELF' 보류 → 접수됨 선반에 되돌림(D-3, R-16), 'OPERATOR_ABORT' 개발자 강제 종료(담은 것 0개면 취소됨, 1개 이상이면 일부 출고됨, 2026-12-02)) ※ |
+| reason | text | NULL 허용. contract 사유 코드 표의 이름 (통신 규칙 #37). CHECK IN ('OUT_OF_STOCK' 결품, 'PICK_FAILED' 집기 실패, 'RECOGNITION_ERROR' 인식 오류, 'ROBOT_FAULT' Pode 장애, 'ARM_FAULT' Phody 장애, 'FLEET_RESTART' 관제 재시작 보류, 'USER_CANCEL', 'NOTHING_TO_FILL' D-14, 'STOCK_RECHECK' 마감 뒤 재고 다시 확인 거절, 'FORCED_SHIP' 강제 출고 처리, 'FORCED_PARTIAL' 일부 출고 강제 처리, 'REASSIGN' 배정됨 · 담는 중 → 접수됨 되돌림(CEN-08, 빈 바구니 Pode 장애, 담은 것 0개인 Pode · Phody 장애 — 통신 규칙 #21), 'RETURNED_TO_SHELF' 보류 → 접수됨 선반에 되돌림(D-3, R-16), 'OPERATOR_ABORT' 개발자 강제 종료(`abort_trip`. 담은 것 0개면 취소됨, 1개 이상이면 일부 출고됨, 재배정 대기 건도 받아 취소됨, 2026-12-02 · 2026-12-08)) ※ |
 | robot_id | text | 관련 로봇 |
 | actor | text | NOT NULL, CHECK IN ('USER', 'ADMIN', 'SYSTEM') |
 | account_id | bigint | FK → account, NULL 허용 (USER · ADMIN일 때) |
@@ -256,7 +267,7 @@ CHECK (reason IS DISTINCT FROM 'OTHER' OR note IS NOT NULL)
 
 다이어그램 범례 "저장 값은 상태마다 하나, 사유는 detail"을 따른다: 상태는 `HELD` 하나, Pode 장애(`ROBOT_FAULT`)인지 Phody 장애(`ARM_FAULT`)인지 관제 재시작(`FLEET_RESTART`)인지는 `reason`으로 가른다. 11-20에 사유 이름을 contract 이름으로 바꿨다: `VISION_MISS` → `RECOGNITION_ERROR`, `PODE_FAULT` → `ROBOT_FAULT`, `PHODY_FAULT` → `ARM_FAULT`.
 
-- HELD는 Pode 장애 · Phody 장애 · 관제 재시작(`FLEET_RESTART`)에만 쓴다 (v2.4, CEN-06 비고, 통신 규칙 #14 · #37). 담기 도중 장애는 자동 출고하지 않고 보류 → 관리자 일부 출고 강제 처리로 끝낸다 (통신 규칙 #20). 담은 것이 0개면 보류 대신 접수됨으로 되돌려 다시 배정한다(`REASSIGN`, #21). 단 관리자가 보류 · 0개를 강제 처리로 끝내면 취소(`CANCELLED`, `OPERATOR_ABORT`)다(2026-12-05, 설계 검토 사항 Q-27). 결품으로 하나도 못 담은 운반 건은 HELD가 아니라 CANCELLED (`NOTHING_TO_FILL`, D-14).
+- HELD는 Pode 장애 · Phody 장애 · 관제 재시작(`FLEET_RESTART`)에만 쓴다 (v2.4, CEN-06 비고, 통신 규칙 #14 · #37). 담기 도중 장애는 자동 출고하지 않고 보류 → 관리자 일부 출고 강제 처리로 끝낸다 (통신 규칙 #20). 담은 것이 0개면 보류 대신 접수됨으로 되돌려 다시 배정한다(`REASSIGN`, #21). 2026-12-08 바뀜(C-04): 관리자가 일부 출고 강제 처리를 눌렀는데 담은 것이 0개면 취소하지 않고 재배정 대기로 둔다. 운반 건은 `FILLING_PAUSE`, 로봇은 빈 값(`NULL`), 사유 `ARM_FAULT`이고 Pode는 풀려 다른 주문을 받는다(H-6 · U-02). 취소(`CANCELLED`, `OPERATOR_ABORT`)는 개발자 강제 종료(`abort_trip`) 0개만이다(2026-12-05 Q-27 허용을 좁힘, 설계 검토 사항 Q-27). 결품으로 하나도 못 담은 운반 건은 HELD가 아니라 CANCELLED (`NOTHING_TO_FILL`, D-14).
 - **보류를 끝내는 길**: Pode 장애 → 강제 출고 처리(`FORCED_SHIP`) 또는 선반에 되돌림(`RETURNED_TO_SHELF`, 바구니 상품을 창고에 되돌리고 `qty_placed`를 0으로, 접수됨으로 돌아가 다시 배정). Phody 장애 → 일부 출고 강제 처리(`FORCED_PARTIAL`).
 - fleet-v1은 v2.4에 맞추기로 했다 (검토 문서 5장). 바뀌기 전까지 웹 서비스는 검토 문서 4장 규칙으로 보고를 바꿔 읽고, 원래 보고 값은 `detail`에 남긴다.
 - Phony 장애(6-7)는 상태를 바꾸지 않는다 (운반 중 유지). 장애는 `alert`에 남고, 관리자가 강제 출고 처리하면 `FORCED_SHIP`으로 출고됨 · 일부 출고됨이 된다. R-07이 결정되면 다시 본다.
@@ -325,8 +336,8 @@ action 값:
 
 | 묶음 | 값 |
 |---|---|
-| 주문 조치 | 'RESUME_FILL' 재개, 'MARK_MISSING' 보충 불가 · 못 담음, 'FORCE_SHIP' 강제 출고 처리, 'FORCE_PARTIAL' 일부 출고 강제 처리, 'RETURN_TO_SHELF' 선반에 되돌림 (D-3) |
-| 로봇 조치 | 'CONFIRM_CLEAR' 운행 복귀 확인(치움), 'REINSTATE' 다시 투입 (`/fleet/reinstate`), 'FAULT_RESOLVED' 장애 처리 완료, 'RESUME_ARM' 팔 일시 정지 재개, 'ARM_RECOVER' 팔 고장 복구 ※, 'LOCK_RELEASE' 락 해제, 'LOCK_ENGAGE' 락 잠금 (PDE-08 · PHD-10) |
+| 주문 조치 | 'RESUME_FILL' 재개, 'MARK_MISSING' 보충 불가 · 못 담음, 'FORCE_SHIP' 강제 출고 처리, 'FORCE_PARTIAL' 일부 출고 강제 처리, 'ABORT_TRIP' 개발자 강제 종료(2026-12-08, 이미 있는 DB는 `design/db/migrate/2026-12-08-admin-action-abort-trip.sql`), 'RETURN_TO_SHELF' 선반에 되돌림 (D-3) |
+| 로봇 조치 | 'CONFIRM_CLEAR' 운행 복귀 확인(치움), 'REINSTATE' 다시 투입 (`/fleet/reinstate`), 'FAULT_RESOLVED' 장애 처리 완료, 'RESUME_ARM' 팔 일시 정지 재개, 'ARM_RECOVER' 팔 고장 복구 ※, 'LOCK_RELEASE' 락 해제, 'LOCK_ENGAGE' 락 잠금 (PDE-08 · PHD-10), 'MANUAL_SHIP' 수동 출고 완료(2026-12-10, `/fleet/manual_ship`, 이미 있는 DB는 `design/db/migrate/2026-12-10-admin-action-manual-ship.sql`을 먼저 적용한 뒤 브리지를 올림) |
 | 서비스 | 'SERVICE_PAUSE', 'SERVICE_RESUME', 'ESTOP', 'ESTOP_RELEASE', 'SETTING_CHANGE' 설정 변경 (4.13) |
 | 마감 | 'CLOSE_START', 'CLOSE_CONFIRM', 'CLOSE_CANCEL' (OMS-18 · CEN-13) |
 | 시험 (시험 DB에만 생김) | 'MOCK_SCENARIO' 시나리오 주문 실행, 'MOCK_ORDER' 개발자 직접 주문, 'FORCE_CONDITION' 조건 바꾸기, 'FORCE_STATE' 상태 바꾸기(멈춤 계열), 'FORCE_CLEAR' 강제 해제, 'CHARGE_END' 충전 끝내기 (SCR-17 · OMS-21) |
@@ -390,6 +401,8 @@ action 값:
 - 운반 건 상태가 ASSIGNED · FILLING · FILLING_PAUSE · TRANSPORTING · HELD
 - **또는** 운반 건은 RECEIVED이지만 같은 주문의 다른 운반 건이 이미 시작됨(접수됨 · 취소됨이 아님) — 시작된 나뉜 주문의 남은 운반 건
 
+**`v_close_blocking` — 마감 · 모드 전환을 막는 운반 건 (뷰, 2026-12-10 C-15).** 운반 건 상태가 ASSIGNED · FILLING · FILLING_PAUSE · TRANSPORTING · HELD인 것만. 칼럼은 `v_in_flight`와 같다. 시작된 나뉜 주문의 남은 RECEIVED 건은 정지(`PAUSE`) 중 묶이지 않으므로 넣지 않는다(마감 설계 C-2 (가), G-2). 재배정 대기(로봇 없는 FILLING_PAUSE)는 남기고, 모드 전환은 부르는 쪽(브리지 `core/blocking.py`)에서 뺀다(U-12). 지금은 모드 전환 조건만 쓰고, 실사 열기 · 확정(`fn_close_guard`)을 이 뷰로 바꾸는 일은 7회차 마감 구현에서 한다(마감 설계 9-1).
+
 ### 4.13 app_setting — 운영 설정 (D-6, R-15)
 
 | 칼럼 | 자료형 | 제약 · 설명 |
@@ -418,7 +431,7 @@ action 값:
 |---|---|---|
 | seq | bigint identity | PK. 사건 순번 |
 | type | text | NOT NULL. 사건 종류(`order_changed` · `trip_changed` · `alert_raised` · `alert_resolved` · 관리 명령 결과 등). 상태 변화 트리거는 테이블마다 종류를 정해 넣는다(`orders` → `order_changed`, `trip` → `trip_changed`, `alert` → 새로 생기면 `alert_raised` · RESOLVED가 되면 `alert_resolved`) |
-| data | jsonb | NOT NULL. 사건 내용. 상태 변화 트리거가 화면 WS `data` 칸(명세 3.1, 2026-11-23)을 그 시점 값으로 채운다: `orders` → `{order_id, status}`, `trip` → `{trip_id, order_id, status, robot_id, items, hold_reason}`(`items`는 `trip_item`에서, `hold_reason`은 HELD인 동안만 마지막 `status_history.reason`), `alert` 생김 → `{alert_id, level, code, message, order_id, trip_id, robot_id, product_id, detail, created_at}`, `alert` RESOLVED → `{alert_id, code, resolved_at}`(2026-12-03, 로드맵 #5-2). 고객 말(`status_text`)로 바꾸기는 웹 서비스가 보낼 때 한다 ※ |
+| data | jsonb | NOT NULL. 사건 내용. 상태 변화 트리거가 화면 WS `data` 칸(명세 3.1, 2026-11-23)을 그 시점 값으로 채운다: `orders` → `{order_id, status}`, `trip` → `{trip_id, order_id, status, robot_id, items, hold_reason, pause_reason}`(`items`는 `trip_item`에서, `hold_reason`은 HELD인 동안만, `pause_reason`은 FILLING_PAUSE인 동안만 마지막 `status_history.reason`. 운반 건 트리거는 상태가 같아도 `robot_id` · `report_epoch` · `report_n` 가운데 하나가 바뀌면 사건을 낸다: 같은 상태 · 같은 로봇에서 수량이나 사유만 바뀐 보고도 화면에 닿게 하려는 것이고, 담는 중 진행 보고마다 사건이 하나씩 늘어난다. C-03, 2026-12-09), `alert` 생김 → `{alert_id, level, code, message, order_id, trip_id, robot_id, product_id, detail, created_at}`, `alert` RESOLVED → `{alert_id, code, resolved_at}`(2026-12-03, 로드맵 #5-2). 고객 말(`status_text`)로 바꾸기는 웹 서비스가 보낼 때 한다 ※ |
 | created_at | timestamptz | NOT NULL DEFAULT now() |
 
 - **같은 트랜잭션에서 INSERT 후 NOTIFY**: `ws_event` AFTER INSERT 트리거가 `NOTIFY`한다. 그래서 변경이 롤백되면 사건도 알림도 남지 않는다. 주문 · 운반 건 · 알림의 상태 변화는 그 테이블 트리거가 `ws_event`에 넣고, 관리 명령 결과처럼 테이블 상태 변화가 아닌 사건은 웹 서비스가 같은 트랜잭션에서 직접 넣는다.
@@ -430,7 +443,7 @@ action 값:
 
 | 칼럼 | 자료형 | 제약 · 설명 |
 |---|---|---|
-| node | text | PK. 보내는 노드. **지금은 `ReportTrip`을 보내는 fleet만 쓴다** (central의 재시작 구분은 통신 규칙 다음 주 논의 2) |
+| node | text | PK. 보내는 노드. **지금은 `ReportTrip`을 보내는 fleet만 쓴다** (central의 재시작 구분은 통신 규칙 다음 주 논의 2). 보고(`apply_report`)와 fleet 목록(`list_open_trips`)이 이 줄을 `FOR SHARE`로 읽어 세대를 확인하고, `Hello`는 `FOR UPDATE`로 잡음 (2026-12-10, C-01) |
 | epoch | integer | NOT NULL, CHECK > 0. `Hello` 때마다 1씩 늘림 |
 | boot_id | text | NOT NULL. 노드가 켜질 때 만든 UUID (기록용) |
 | hello_at | timestamptz | NOT NULL DEFAULT now(). 마지막 `Hello` 시각 |
@@ -489,18 +502,18 @@ trip 1 ─ 1 trip_dispatch
 
 ### 주문 · 운반 건
 
-- **주문 등록 (OMS-03 · 04)**: 같은 `Idempotency-Key`(`orders.idem_key`)로 다시 온 요청은 새로 접수하지 않는다 (통신 규칙 #34). 품목 합 > `max_order_items`이거나 상품마다 주문 수량 > `stock_qty`면 거절 (주문을 기록하지 않음). 재고 초과 거절은 `LOW_STOCK` 알림에 합친다. 통과하면 같은 트랜잭션에서 `orders` · `order_item`과 `basket_capacity` 이하로 나눈 `trip` · `trip_item`을 만든다. 예약하지 않는다(OMS-07 미포함). 마감 중에도 접수는 받는다.
+- **주문 등록 (OMS-03 · 04)**: 같은 `Idempotency-Key`(`orders.idem_key`)로 다시 온 요청은 새로 접수하지 않는다 (통신 규칙 #34). 품목 합 > `max_order_items`이거나 상품마다 주문 수량 > **가용**이면 거절 (주문을 기록하지 않음). 가용 = `stock_qty` − Σ(끝나지 않은 운반 건의 `qty_ordered` − `qty_missing`)이고, 끝나지 않은 운반 건은 `TERMINAL` 밖(재배정 대기 · 보류 포함)이다. 출고 때 재고를 빼므로 이미 출고된 건은 세지 않는다. 가용은 상품별 자문 잠금(아래 "잠금 순서")을 잡은 뒤, 방금 넣은 운반 건까지 포함해 계산하고 0보다 작으면 되돌려 거절한다 (C-03, 2026-12-09). 재고 초과 거절은 `LOW_STOCK` 알림에 합친다. 통과하면 같은 트랜잭션에서 `orders` · `order_item`과 `basket_capacity` 이하로 나눈 `trip` · `trip_item`을 만든다. 예약하지 않는다(OMS-07 미포함). 마감 중에도 접수는 받는다.
   - 접수 트랜잭션은 첫 문장에서 7001 공유를 잡고(아래 "재고 기록"의 잠금 7001), `orders` · `trip`과 함께 운반 건마다 `trip_dispatch` 한 줄을 쓴다 (4.16, 2026-11-25 확정).
 - **결품 사전 확인 (6-2 #4, OMS-02)**: 상품마다 `가용 = stock_qty − (v_in_flight 운반 건의 qty_placed 합)`. 가용 < 남은 수량이면 결품. 결품이면 담기 일시 중지 → 관리자가 추가 입고를 등록하고 재개하거나 보충 불가(R-18). 재고는 창고 기준이므로 여기서 결품이면 창고에도 없다. **전제**: 출고 전에 `qty_placed`가 채워져 있어야 한다. fleet-v1은 출고 · 보류 때만 `placed`를 보내므로 이 신호가 없으면 앞선 운반 건 수량을 모른다 (6절).
 - **사용자 취소 (OMS-10, 통신 규칙 #20 · #21 · #22)**: 그 주문의 모든 운반 건이 `RECEIVED`일 때만 (담기를 시작한 운반 건은 사용자 취소됨으로 끝나지 않음, 접수됨으로 돌아온 운반 건은 취소 허용). 웹이 central에 `CancelOrder`를 보내고, **받아들인다는 접수 응답을 받은 트랜잭션 안에서 웹이 직접** 운반 건 · 주문을 취소됨(`USER_CANCEL`, actor USER)으로 쓴다. 거절(`ALREADY_ASSIGNED` · `NOT_FOUND`)이면 쓰지 않는다. 그 뒤 fleet이 같은 취소됨을 보고하면 무시한다 (상태가 같으므로 번호만 갱신하고 ACK). 판단 주인은 통신 규칙 다음 주 논의 1.
 - **재고 차감 (6-1-3 #33, OMS-06, 5회차 구현 2026-12-02)**: 운반 건이 출고됨 · 일부 출고됨이 될 때 상품마다 `qty_placed`만큼 `SHIP` 한 줄 (`trip_id`). 강제 출고 처리 · 일부 출고 강제 처리 · 개발자 강제 종료(`OPERATOR_ABORT`)로 생긴 끝 상태도 같다. 취소됨 · 선반에 되돌림은 차감 없음. 웹 서비스(브리지)의 `apply_report`가 상태를 끝 상태로 쓰는 같은 트랜잭션에서, 상품 번호 순으로 한다. 같은 (운반 건, 상품)에 `SHIP` 줄이 이미 있으면 건너뛰어 두 번 빼지 않는다(E9). 이미 끝난 운반 건에 같은 상태 보고가 담은 수를 바꿔 오면 반영하지 않고 늦은 보고로 돌린다.
 - **출고 차감이 재고 0 아래로 가면 (E10 (b), 2026-12-02 사용자 결정)**: 출고 상태는 언제나 저장한다. 상품마다 SAVEPOINT 안에서 차감을 시도하고, 재고 제약(`ck_product_stock_qty`)에 걸리면 되돌린 뒤 **있는 만큼만 뺀다**(`SHIP` = −min(담은 수, 재고), `note`에 모자란 수). 재고가 0이면 줄을 넣지 않는다. 모자란 운반 건 · 상품마다 `NEGATIVE_STOCK` 알림(`event_id` = `NEG:{trip_id}:{product_id}`, 담은 수 · 뺀 수 · 모자란 수 · 뺄 때 재고를 `detail`에)을 한 번 연다. **원장 `SHIP` 줄은 "출고 때 장부에서 실제로 뺀 수"이고, 실제로 나간 수는 `trip_item.qty_placed`가 원본이다.** 둘의 차이가 `NEGATIVE_STOCK`에 남는다. "관리자가 맞춘 뒤 차감"은 하지 않는다: 실사로 맞춘 뒤 또 빼면 두 번 빠지기 때문이다. 바로잡기는 재고 실사(수시 조정)가 장부를 덮고 알림을 닫는 것이다(5회차는 개발용 SQL, [design/db/README.md](../../../design/db/README.md)). 제약 이름이 다른 무결성 오류는 `STOCK_SHIP_FAILED` ERROR 알림을 열고 출고 상태는 저장한다. 잠금 대기 · 교착 같은 일시 오류는 올려서 `DB_ERROR`로 답하고 fleet이 다시 보낸다. 설계: [2026-12-02-sprint5-operator-abort-ship-stock-design.md](2026-12-02-sprint5-operator-abort-ship-stock-design.md).
 - **진행 보고 반영 (통신 규칙 #18 · #37)**: 브리지가 받은 `ReportTrip` · `ReportCommand` · `ReportEvent`를 DB에 쓰는 곳은 **웹 서비스의 함수 하나(`apply_report`)**다. 브리지는 이 함수가 커밋한 뒤 응답하고, 응답이 없으면 보낸 쪽이 같은 번호로 다시 보낸다. 한 트랜잭션에서:
-  - `ReportTrip`: 운반 건마다 `(report_epoch, report_n)`을 `trip`의 값과 비교한다. **더 클 때만 반영**하고(상태 · `placed` · `missing` · `placed_at`, 이력, 주문 요약, 재고 차감, `trip.report_epoch` · `report_n` 갱신), **같거나 작으면 아무것도 바꾸지 않고 `DUPLICATE`로 ACK만** 한다 (재전송 · 재시작 이전의 늦은 보고, IR-24). 접수됨 복귀가 정상 전이이므로 상태 순서가 아니라 번호로 가린다. 번호는 더 크지만 **허용되지 않는 전이**(아래 "허용 전이" 표. 예: 이미 끝난 운반 건에 다른 결과, 웹이 취소됨으로 쓴 뒤의 배정됨)는 덮어쓰지 않고 `LATE_REPORT` 알림을 연다 → 관리자 확인 뒤 출고 차감 (`account_id` 채움). 5회차는 알림만 남기고, 확인 화면과 그 뒤 차감은 #5 · #12 몫이다. 처음 배정됨이 되면 `first_assigned_at`을 한 번만 채운다.
+  - `ReportTrip`: 맨 앞에서 `bridge_session`을 `FOR SHARE`로 읽어 **세대 막기**를 한다(2026-12-10, SB-01 변경). 보고의 `epoch`가 지금 `epoch`와 다르거나 세션 줄이 없으면 아무것도 바꾸지 않고 `LATE_REPORT`(사유 `STALE_EPOCH`)로 답하고 알림을 연다(`event_id` = `LATE:{trip_id}:{epoch}:{n}`, DB에 없는 운반 건이면 `trip_id` NULL). 판정 순서는 세대 막기 → 번호 비교 → 값 검사 → 전이 검사다. 같은 세대 보고는 이어서 운반 건마다 `(report_epoch, report_n)`을 `trip`의 값과 비교한다. **더 클 때만 반영**하고(상태 · `placed` · `missing` · `placed_at`, 이력, 주문 요약, 재고 차감, `trip.report_epoch` · `report_n` 갱신), **같거나 작으면 아무것도 바꾸지 않고 `DUPLICATE`로 ACK만** 한다 (재전송 · 재시작 이전의 늦은 보고, IR-24). 접수됨 복귀가 정상 전이이므로 상태 순서가 아니라 번호로 가린다. 번호는 더 크지만 **허용되지 않는 전이**(아래 "허용 전이" 표. 예: 이미 끝난 운반 건에 다른 결과, 웹이 취소됨으로 쓴 뒤의 배정됨)는 덮어쓰지 않고 `LATE_REPORT` 알림을 연다 → 관리자 확인 뒤 출고 차감 (`account_id` 채움). 5회차는 알림만 남기고, 확인 화면과 그 뒤 차감은 #5 · #12 몫이다. 처음 배정됨이 되면 `first_assigned_at`을 한 번만 채운다.
   - `ReportCommand`: `admin_action.request_id`로 줄을 찾아 `final_result`를 쓴다 (4.9).
   - `ReportEvent`: `alert.event_id`가 이미 있으면 ACK만 한다.
   - 반영한 상태 변화는 같은 트랜잭션에서 `ws_event`에 남고 NOTIFY된다 (4.14).
-- **`Hello` (통신 규칙 #18, 9장 2절 5)**: `bridge_session`의 그 노드 `epoch`를 1 늘려 돌려준다. fleet이 새 `epoch`로 `Hello`를 부르면 직전 `epoch`에서 배정됨 ~ 운반 중이던 운반 건을 보류(`FLEET_RESTART`)로 쓴다. 다시 배정할 운반 건 목록(`ListOpenTrips`)은 `trip.created_at`(= `submitted_at`) 순으로 답한다 (#21).
+- **`Hello` (통신 규칙 #18, 9장 2절 5)**: `bridge_session`의 그 노드 `epoch`를 1 늘려 돌려준다. fleet이 새 `epoch`로 `Hello`를 부르면 직전 `epoch`에서 진행 중이던 운반 건을 상태별로 처리한다(F-14, 설계 검토 사항 Q-04): 배정됨은 접수됨으로 되돌리고(`robot_id` 비움, 이력 사유 `FLEET_RESTART` · 원래 `robot_id`), 로봇 없는 `FILLING_PAUSE`는 그대로 두며, 담는 중 · 로봇 있는 `FILLING_PAUSE` · 운반 중은 보류(`FLEET_RESTART`)로 쓴다. 바꾼 건의 번호는 `(새 epoch, 0)`이다. 다시 배정할 운반 건 목록(`ListOpenTrips`)은 `trip.created_at`(= `submitted_at`) 순으로 답한다 (#21).
 - **허용 전이 (SB-03, 2026-11-24 확정)**: 번호가 더 큰 `ReportTrip`의 상태가 지금 `trip.status`에서 아래로 가면 반영(`APPLIED`), 아니면 `LATE_REPORT`. fleet은 기다리는 보고를 최신 상태로 바꿔 끼우므로(IR-23) 중간 단계가 빠진 채 올 수 있어, **앞으로 건너뛰는 전이는 허용**한다.
 
   | 지금 상태 | 허용 (번호가 더 크면 반영) | `LATE_REPORT` |
@@ -509,12 +522,14 @@ trip 1 ─ 1 trip_dispatch
   | ASSIGNED | FILLING · FILLING_PAUSE · TRANSPORTING · SHIPPED · PARTIAL · HELD · CANCELLED(D-14) · RECEIVED(되돌림 `REASSIGN`) | – |
   | FILLING · FILLING_PAUSE | 서로, TRANSPORTING · SHIPPED · PARTIAL · HELD · CANCELLED(D-14) · RECEIVED(`REASSIGN`) | ASSIGNED |
   | TRANSPORTING | SHIPPED · PARTIAL · HELD | RECEIVED · ASSIGNED · FILLING · FILLING_PAUSE · CANCELLED |
-  | HELD | SHIPPED · PARTIAL(강제 출고 처리) · RECEIVED(선반에 되돌림 · `REASSIGN`) · ASSIGNED · FILLING · TRANSPORTING(이어서 진행) · CANCELLED(담은 것 0개 일부 출고 강제 처리 `OPERATOR_ABORT`, 2026-12-05) | – |
+  | HELD | SHIPPED · PARTIAL(강제 출고 처리) · RECEIVED(선반에 되돌림 · `REASSIGN`) · ASSIGNED · FILLING · TRANSPORTING(이어서 진행) · FILLING_PAUSE(로봇 빈 값만, 재배정 대기, 2026-12-08) · CANCELLED(`OPERATOR_ABORT`만, 개발자 강제 종료 0개, 2026-12-08) | – |
   | SHIPPED · PARTIAL · CANCELLED (끝) | 같은 상태(번호만 갱신, 예: 웹이 취소됨으로 쓴 뒤 fleet의 같은 취소됨) | 다른 모든 상태 |
 
-  - 지금과 같은 상태가 오면 칸(`placed` · `missing`)과 번호만 갱신하고 이력은 남기지 않는다.
+  - 지금과 같은 상태가 오면 칸(`placed` · `missing`)과 번호만 갱신하고 이력은 남기지 않는다. 다만 같은 상태라도 사유가 비지 않았고 마지막 이력 사유와 다르면 `from = to`인 이력 한 줄을 쓴다(합쳐진 보고로 `FILLING_PAUSE` 사유만 바뀌어도 `pause_reason`이 맞게 하려는 것, C-03 R5).
+  - 같은 상태 보고에 로봇이 있고(비지 않음) DB의 지금 로봇과 다르면 그 로봇으로 고친다. 끝 상태는 제외하고 이력은 쓰지 않는다(보고 대기열이 밀린 보고를 합친 경우, 사용자 결정 2026-12-09).
+  - `FILLING_PAUSE → ASSIGNED`는 DB 운반 건의 로봇이 빈 값일 때(재배정 대기)만 받는다. 보고 대기열이 접수됨과 배정됨을 하나로 합쳐도 반영되게 하려는 것(C-03 R1). 로봇이 있는 일시 중지에서 배정됨은 아래 표대로 `LATE_REPORT`다. 판정은 보고의 로봇이 아니라 DB의 지금 로봇을 본다.
   - 이 표는 상태만 본다. 마감 중 배정 · 사용자 취소처럼 다른 규칙이 막는 경우는 그 규칙을 따른다.
-- **잠금 순서 (SB-05, 2026-11-24 확정)**: 재고 원장에 쓸 수 있는 트랜잭션(`apply_report`의 출고 반영, 강제 출고 처리, 마감, 입고 · 반출 등)은 **7001 공유(마감은 배타) → orders(`order_id` 순) → trip(`trip_id` 순) → 원장 행** 순서로 잠근다. 예외 없음. `apply_report`는 `trip`에서 `order_id`만 잠금 없이 읽은 뒤 첫 줄에서 `SELECT pg_advisory_xact_lock_shared(7001)`을 부르고 orders부터 잠근다(원장 트리거가 같은 트랜잭션에서 다시 잡아도 문제없음). 주문 접수도 7001 공유를 잡는다(2026-11-25, V2 접수 부분). 원장 행이 없으므로 7001 → orders → trip 순서다. 모두 같은 순서를 따르므로 교착이 생기지 않는다. 잠금 7001은 아래 "재고 기록"의 설명을 본다.
+- **잠금 순서 (SB-05, 2026-11-24 확정)**: 재고 원장에 쓸 수 있는 트랜잭션(`apply_report`의 출고 반영, 강제 출고 처리, 마감, 입고 · 반출 등)은 **`bridge_session`(보고는 공유, `Hello`는 배타) → 7001 공유(마감은 배타) → orders(`order_id` 순) → trip(`trip_id` 순) → 원장 행** 순서로 잠근다(`bridge_session`은 2026-12-10 세대 막기로 맨 앞에 더함. 보고가 아닌 쓰기는 이 줄을 잡지 않음). 예외 없음. **해석 (사용자 확인 2026-12-09, C-03)**: 접수 · 반출의 상품별 자문 잠금 `pg_advisory_xact_lock(7003, product_id)`는 "원장 행" 단계이고 `product_id` 순으로 잡는다. `FOR UPDATE`를 쓰지 않는 까닭은 Q-25 결정(2026-12-01, Q25-4와 권한 표)이 G2 뒤 접수 · 관리자 계정을 포함해 어떤 서비스 계정에도 `product` UPDATE 권한을 주지 않는데, PostgreSQL 행 잠금 절은 모두 UPDATE 권한이 필요하기 때문이다(42501). `apply_report`는 `trip`에서 `order_id`만 잠금 없이 읽은 뒤 `bridge_session` 공유 읽기 다음에 `SELECT pg_advisory_xact_lock_shared(7001)`을 부르고 orders부터 잠근다(원장 트리거가 같은 트랜잭션에서 다시 잡아도 문제없음). 주문 접수도 7001 공유를 잡는다(2026-11-25, V2 접수 부분). 접수는 가용 판단 때 원장 행 단계의 상품별 자문 잠금(7003)을 마지막에 잡으므로 7001 → orders → trip → 7003 순서다. 모두 같은 순서를 따르므로 교착이 생기지 않는다. 잠금 7001은 아래 "재고 기록"의 설명을 본다.
 - **주문 요약 상태**: 운반 건 상태를 바꾸는 트랜잭션에서 4.4 규칙으로 `orders.status`를 다시 계산하고, 바뀌면 이력에 `trip_id` 없는 한 줄.
 
 ### 재고 기록
@@ -532,11 +547,12 @@ trip 1 ─ 1 trip_dispatch
   | 원장 기록(입고 · 반출 · 출고 차감 · 조정) — 원장 INSERT 트리거 1번 | **공유** `pg_advisory_xact_lock_shared(7001)` | 상한 없음 (실제로는 DB 연결 수 · 연결 풀 크기만큼) | 배타만 |
   | 주문 접수(OMS-03 · 04) — 접수 트랜잭션 첫 문장 (V2 접수 부분, 2026-11-25 확정) | **공유** `pg_advisory_xact_lock_shared(7001)` | 상한 없음 | 배타만 |
   | 주문 번호 매기기 — 접수 트랜잭션, `orders` 넣기 직전 (2026-11-26) | **배타** `pg_advisory_xact_lock(7002)` | 1 | 접수끼리만. 커밋까지 쥔다. 순서는 7001 공유 → 7002 → orders |
+  | 상품별 가용 판단 — 접수(방금 넣은 운반 건까지 포함해 가용 계산)와 반출(PR ②), 원장 행 단계 (C-03, 2026-12-09) | **배타** `pg_advisory_xact_lock(7003, product_id)` (두 정수 키, 상품마다 하나. 한 정수 키인 7001 · 7002와 다른 공간) | 상품마다 1 | 같은 상품의 접수와 반출의 겹침(접수끼리는 7002가 이미 한 줄로 세움). 출고(`ship_stock`)는 재고와 잡아 둔 수를 함께 줄여 가용이 그대로라 잡지 않는다. `product_id` 순으로 잡는다 |
   | 마감 시작 · 확정 — 마감 트리거 | **배타** `pg_advisory_xact_lock(7001)` | 1 | 공유 · 배타 모두 |
 
   - 공유끼리는 막지 않아 원장 기록 여러 개가 동시에 진행된다. 배타는 진행 중인 공유가 모두 끝날 때까지 기다리고, 잡고 있는 동안 새 공유 요청을 모두 기다리게 한다(마감 확정 중에는 출고 차감이 잠깐 멈춤).
   - PostgreSQL은 기다리는 순서를 지킨다. 마감이 배타를 **기다리는 중**이면 그 뒤에 온 공유 요청도 마감 뒤에 줄을 선다. 그래서 브리지의 `apply_report`는 `lock_timeout`(조사 문서 제안 500ms)을 두고, 넘기면 `accepted=false`로 답해 fleet이 같은 번호로 다시 보내게 한다.
-  - 주문 접수도 7001 공유를 잡는다(2026-11-25 확정, 마감 보완 토의 B4 · U4, 종합 검토 V2). 접수는 `stock_qty`로 재고 초과를 판단하므로, 마감 확정 도중 조정 전 재고로 통과한 접수가 재확인 뒤에 커밋되는 빈틈을 막는다. 접수는 원장 행을 잠그지 않으므로 순서는 7001 → orders → trip이다. 마감 확정 동안에는 접수가 잠깐 기다리고, `lock_timeout`을 넘기면 503 + 같은 `Idempotency-Key`로 다시 보내게 한다(웹 쪽 값은 종합 검토 V6과 함께 정함).
+  - 주문 접수도 7001 공유를 잡는다(2026-11-25 확정, 마감 보완 토의 B4 · U4, 종합 검토 V2). 접수는 `stock_qty`로 재고 초과를 판단하므로, 마감 확정 도중 조정 전 재고로 통과한 접수가 재확인 뒤에 커밋되는 빈틈을 막는다. 접수는 7001 공유 → orders → trip 순으로 넣은 뒤 상품별 자문 잠금(7003, 원장 행 단계)을 `product_id` 순으로 잡는다(C-03). 마감 확정 동안에는 접수가 잠깐 기다리고, `lock_timeout`을 넘기면 503 + 같은 `Idempotency-Key`로 다시 보내게 한다(웹 쪽 값은 종합 검토 V6과 함께 정함).
   - 7001을 잡지 않는 일(조회 등)은 영향을 받지 않는다.
 - **재고 부족 알림 (OMS-09)**: 원장 한 줄마다 `LOW_STOCK`을 다시 판단해 열거나 자동 해결한다 (4.8).
 - **마감 직후 입고**: 마감 전에 이미 창고에 넣은 물건을 마감 뒤 입고로 다시 넣으면 두 번 세게 된다. 화면 확인 창으로 막는다 (DB 변경 없음).
@@ -608,11 +624,11 @@ trip 1 ─ 1 trip_dispatch
 - `orders.status`를 계산 뷰로 두지 않고 저장한다. 사용자 화면 조회 · `NOTIFY` · 조건부 UPDATE가 단순해진다. 운반 건 상태를 바꾸는 같은 트랜잭션에서 다시 계산하므로 어긋나지 않는다.
 - 주문 요약 규칙에서 보류를 가장 앞에 둔다. 사용자에게 "준비가 멈췄다"를 먼저 알리는 것이 맞고, 관리자 조치가 필요한 상태이기 때문이다.
 - 이력 테이블은 하나로 두고 `trip_id`가 NULL이면 주문 요약 변화로 읽는다. 사용자 화면은 NULL 줄만, 관리자 화면은 모두 본다.
-- 로봇 테이블을 두지 않는다. 로봇 목록의 원본은 `config/robots.yaml`이고, 상태는 InfluxDB · `/fleet/robots`에 있다. `robot_id`는 문자열로만 적는다.
+- 로봇 테이블을 두지 않는다. 로봇 목록의 원본은 `config/robots.yaml`이고, 상태는 로그 DB · `/fleet/robots`에 있다. `robot_id`는 문자열로만 적는다.
 - 팔 고장 복구는 `ARM_RECOVER`로 따로 둔다. fleet-v1의 명령 이름이 정해지면 맞춘다.
 - 재고 부족 기준은 상품별 칼럼으로 두고 "일괄 적용"은 전체 UPDATE로 한다.
 - 상태 · 사유 · 동작 값은 PostgreSQL ENUM 대신 `text + CHECK`. 값을 더할 때 마이그레이션이 쉽다.
-- 장애 기록(OMS-14)은 따로 테이블을 두지 않고 `status_history`(주문 쪽)와 `alert`(로봇 쪽)로 남긴다. 장애의 시계열 상세는 InfluxDB.
+- 장애 기록(OMS-14)은 따로 테이블을 두지 않고 `status_history`(주문 쪽)와 `alert`(로봇 쪽)로 남긴다. 장애의 시계열 상세는 로그 DB.
 - 재고 초과 거절은 거절된 주문을 `orders`에 넣지 않고 알림 횟수로만 남긴다.
 - 마감을 취소해도 실사 행을 남긴다 (토의자 A는 버리자고 함). 원장이 취소된 마감의 행을 가리킬 수 없으므로 재고에 섞일 길이 없다.
 - (11-20) 통신 규칙 #21 · #37의 `trip.submitted_at`은 새 칸을 만들지 않고 `trip.created_at`(운반 건을 만든 접수 시각, 되돌려도 바뀌지 않음)으로 쓴다. contract에서는 `submitted_at`이라는 이름으로 내보낸다.
@@ -624,7 +640,7 @@ trip 1 ─ 1 trip_dispatch
 
 - `design/db/order_db.dbml`: 원본. 테이블 · 칼럼 노트에 기능 ID를 적는다.
 - `design/db/order_db.sql`: `dbml2sql --postgres`로 만든 DDL. 손으로 고치지 않는다.
-- `design/db/order_db_extra.sql`: DBML로 표현하지 못하는 것만 손으로 쓴다 — 부분 UNIQUE 인덱스(`WHERE`), 여러 칼럼 CHECK(4.3 CHECK, `qty_placed + qty_missing <= qty_ordered`, `stock_close` 상태 · 시각 등), 생성 칼럼(`diff_qty`), 원장 트리거(잠금 · 마감 중 막기 · 바로잡기 확인 · 재고 반영) · UPDATE/DELETE 금지 트리거, 마감 확정 검사 트리거, `v_in_flight` 뷰, `ws_event` 넣기 · `NOTIFY` 트리거. 적용 순서는 `order_db.sql` → `order_db_extra.sql`. 같은 규칙을 DBML 테이블 노트에도 적어 ERD 그림에 보이게 한다 ※
+- `design/db/order_db_extra.sql`: DBML로 표현하지 못하는 것만 손으로 쓴다 — 부분 UNIQUE 인덱스(`WHERE`), 여러 칼럼 CHECK(4.3 CHECK, `qty_placed + qty_missing <= qty_ordered`, `stock_close` 상태 · 시각 등), 생성 칼럼(`diff_qty`), 원장 트리거(잠금 · 마감 중 막기 · 바로잡기 확인 · 재고 반영) · UPDATE/DELETE 금지 트리거, 마감 확정 검사 트리거, `v_in_flight` · `v_close_blocking` 뷰, `ws_event` 넣기 · `NOTIFY` 트리거. 적용 순서는 `order_db.sql` → `order_db_extra.sql`. 같은 규칙을 DBML 테이블 노트에도 적어 ERD 그림에 보이게 한다 ※
 - 검증: 빈 PostgreSQL에 두 파일을 차례로 적용해 오류가 없는지 확인하고, 마감 중 입고 거절 · 바로잡기 · 확정 검사 · 재확인을 SQL로 시험한다.
 - 제출 PNG: `design/exports/`에 제출 이름 규칙으로.
 - 버전 v1.0부터 `design/README.md` 현재 문서 표 · CHANGELOG에 함께 기록 (기존 관리 규칙). DBML 맨 위 `Project` 노트에도 버전을 적는다.
