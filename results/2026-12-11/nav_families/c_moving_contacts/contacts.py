@@ -39,9 +39,17 @@ def at_or_before(times, t):
     return max(bisect_right(times, t) - 1, 0)
 
 
+def at_or_after(times, t):
+    """times[k] >= t인 가장 작은 k(없으면 마지막)."""
+    return min(bisect_left(times, t), len(times) - 1)
+
+
 def velocity(track, times, t):
-    """track: [(t, x, y, ...)]. [t - VEL_DT, t] 사이 평균 속도 벡터(t 뒤 자료는 쓰지 않는다)."""
-    a, b = at_or_before(times, t - VEL_DT), at_or_before(times, t)
+    """track: [(t, x, y, ...)]. [t - VEL_DT, t] 안의 첫 표본과 마지막 표본 사이 평균 속도 벡터.
+    창 밖 표본(t 뒤, t - VEL_DT 앞)은 쓰지 않는다. 창 안에 표본이 둘 없으면 0."""
+    a, b = at_or_after(times, t - VEL_DT), at_or_before(times, t)
+    if a >= b:
+        return 0.0, 0.0
     dt = track[b][0] - track[a][0]
     if dt <= 0:
         return 0.0, 0.0
@@ -76,7 +84,7 @@ def events(rec, cfg, body, statics):
         shape = mv.to_world(body, x, y, yaw)
         cand = [(min((mv.poly_dist(shape, r) for r in statics), default=math.inf), "진열대 · 벽", None)]
         if mlist and mtrack:
-            k = nearest(mtimes, t)
+            k = nearest(mtimes, t)  # 접촉 찾기는 metrics.body_clearance와 같은 표본 고르기(본 표와 같은 사건)
             for n, m, pose in zip(names, mlist, mtrack[k][1:], strict=False):
                 cand.append((mv.poly_dist(shape, mv.mover_shape(m, tuple(pose))), n, (m, pose)))
         d, who, info = min(cand, key=lambda c: c[0])
@@ -84,14 +92,14 @@ def events(rec, cfg, body, statics):
             rvx, rvy = velocity(truth, ttimes, t)
             rspeed = math.hypot(rvx, rvy)
             prior = max_speed_before(truth, ttimes, i)
-            c = rec["cmd"][nearest(ctimes, t)] if ctimes else [t, None, None]
+            c = rec["cmd"][at_or_before(ctimes, t)] if ctimes else [t, None, None]  # 접촉 때까지 마지막 명령
             ev = {"t_leg": round(t - rec["t_start"], 2), "who": who, "d_m": round(d, 4),
                   "robot_x": round(x, 3), "robot_y": round(y, 3), "robot_yaw_deg": round(math.degrees(yaw), 1),
                   "robot_speed": round(rspeed, 3), "robot_max_speed_prev_0.5s": round(prior, 3),
                   "robot_stopped": prior < STOP_V, "cmd_vx": c[1], "cmd_wz": c[2]}
             if info is not None:
-                m, pose = info
-                k = nearest(mtimes, t)
+                m, _ = info
+                pose = mover_pose_before(mtrack, mtimes, names.index(who), t)
                 trk = [(mm[0], *mm[1 + names.index(who)]) for mm in mtrack]
                 ovx, ovy = velocity(trk, mtimes, t)
                 side, ang = side_of(x, y, yaw, pose[0], pose[1])
@@ -112,9 +120,14 @@ def events(rec, cfg, body, statics):
     return out
 
 
+def mover_pose_before(mtrack, mtimes, idx, t):
+    """대역 idx의 t 이하 마지막 자세(다가간 방향 · 쪽은 접촉 뒤 자세로 구하지 않는다)."""
+    return tuple(mtrack[at_or_before(mtimes, t)][1 + idx])
+
+
 def max_speed_before(truth, ttimes, i):
-    """접촉 표본 i 전 STOP_LOOKBACK_S 동안 이웃한 참 자세 사이 속도의 최댓값(접촉 뒤 자료는 쓰지 않는다)."""
-    j0 = at_or_before(ttimes, truth[i][0] - STOP_LOOKBACK_S)
+    """접촉 표본 i와 그 전 STOP_LOOKBACK_S 창 안의 이웃한 참 자세 사이 속도의 최댓값(창 밖 자료는 쓰지 않는다)."""
+    j0 = at_or_after(ttimes, truth[i][0] - STOP_LOOKBACK_S)
     best = 0.0
     for j in range(j0 + 1, i + 1):
         dt = truth[j][0] - truth[j - 1][0]

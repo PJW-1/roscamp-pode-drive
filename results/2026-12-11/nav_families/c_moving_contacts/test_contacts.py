@@ -32,7 +32,27 @@ def test_short_burst_before_contact_is_seen():
     assert c.max_speed_before(truth, times, 25) > c.STOP_V
 
 
+def test_window_start_excludes_earlier_sample():
+    # 표본이 0.79 · 0.81 · 1.0 s에 있고 0.79 → 0.81 사이에만 움직였다. 창 [0.8, 1.0]에는 움직임이 없다
+    truth = [(0.79, 0.0, 0.0, 0.0), (0.81, 0.01, 0.0, 0.0), (1.0, 0.01, 0.0, 0.0)]
+    times = [r[0] for r in truth]
+    assert c.velocity(truth, times, 1.0) == (0.0, 0.0)
+    # 정지 판정도 같다: 창 [0.5, 1.0] 밖(0.49 → 0.51)의 움직임은 세지 않는다
+    truth = [(0.49, 0.0, 0.0, 0.0), (0.51, 0.01, 0.0, 0.0), (0.75, 0.01, 0.0, 0.0), (1.0, 0.01, 0.0, 0.0)]
+    times = [r[0] for r in truth]
+    assert c.max_speed_before(truth, times, 3) < c.STOP_V
+
+
+def test_mover_pose_is_not_after_contact():
+    # 대역 표본이 0.98 · 1.02 s에 있고 접촉은 1.0 s: 다가간 방향은 0.98 s 자세로 구한다
+    mtrack = [(0.98, (1.0, 0.0, 0.0)), (1.02, (2.0, 0.0, 0.0))]
+    mtimes = [m[0] for m in mtrack]
+    assert c.mover_pose_before(mtrack, mtimes, 0, 1.0) == (1.0, 0.0, 0.0)
+
+
 if __name__ == "__main__":
     test_stopped_ignores_motion_after_contact()
     test_short_burst_before_contact_is_seen()
-    print("2 passed")
+    test_window_start_excludes_earlier_sample()
+    test_mover_pose_is_not_after_contact()
+    print("4 passed")
