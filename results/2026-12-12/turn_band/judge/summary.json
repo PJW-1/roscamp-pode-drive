@@ -1,52 +1,52 @@
 {
- "grade": "판정 못 함",
+ "grade": "미달",
  "items": {
   "유효 판": [
-   null,
-   "A3g 0 · TB 0판(각 5판이어야 함)"
+   true,
+   "각 5판"
   ],
   "TB 성공 5/5(조임)": [
-   null,
-   "0/0"
+   true,
+   "5/5"
   ],
   "가던 중 제자리 회전 < A3g": [
-   null,
-   "모름(A3g None, TB None)"
+   true,
+   "TB 14 · A3g 25"
   ],
   "0.5 s 넘는 멈춤 < A3g": [
-   null,
-   "A3g 멈춤 0(TB 0), 받아들일지는 사용자 결정"
+   false,
+   "TB 7 · A3g 2"
   ],
   "닿음 0": [
-   true,
-   "TB 0"
+   false,
+   "TB 2"
   ],
   "몸 최소 거리 ≥ A3g − 0.005": [
-   null,
-   "모름"
+   true,
+   "TB 0.001 · A3g 0.000 m"
   ],
   "구간 시간 ≤ A3g": [
-   null,
-   "모름"
+   true,
+   "TB 29.89 · A3g 37.69 s"
   ]
  },
  "A3g": {
-  "n": 0,
-  "ok": 0,
-  "turns": null,
-  "stops": 0,
-  "collisions": 0,
-  "gap_min": null,
-  "time_mean": null
+  "n": 5,
+  "ok": 5,
+  "turns": 25,
+  "stops": 2,
+  "collisions": 5,
+  "gap_min": 0.0,
+  "time_mean": 37.69200000000002
  },
  "TB": {
-  "n": 0,
-  "ok": 0,
-  "turns": null,
-  "stops": 0,
-  "collisions": 0,
-  "gap_min": null,
-  "time_mean": null
+  "n": 5,
+  "ok": 5,
+  "turns": 14,
+  "stops": 7,
+  "collisions": 2,
+  "gap_min": 0.0007964511569678034,
+  "time_mean": 29.894400000000008
  },
  "merge": {
   "dropped": "[]",
@@ -55,5 +55,156 @@
   "legs_without_rtf": "0",
   "unknown_rtf": "[]"
  },
- "legs": []
+ "legs": [
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g",
+   "repeat": 0,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 35.228,
+   "turns_in_drive": 4,
+   "stops_over_0p5": 0,
+   "collisions": 1,
+   "body_min_m": 0.0,
+   "turn_s": 10.268000000000004,
+   "stop_s": 4.560000000000011,
+   "rtf": 0.9998898728934809
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g",
+   "repeat": 1,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 39.74000000000001,
+   "turns_in_drive": 5,
+   "stops_over_0p5": 0,
+   "collisions": 1,
+   "body_min_m": 0.0,
+   "turn_s": 12.912000000000035,
+   "stop_s": 3.7719999999999914,
+   "rtf": 0.9999616489545023
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g",
+   "repeat": 2,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 19.22800000000001,
+   "turns_in_drive": 1,
+   "stops_over_0p5": 0,
+   "collisions": 0,
+   "body_min_m": 0.02887935429718841,
+   "turn_s": 4.375999999999976,
+   "stop_s": 1.6039999999999281,
+   "rtf": 0.9998165263876616
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g",
+   "repeat": 3,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 46.77600000000001,
+   "turns_in_drive": 9,
+   "stops_over_0p5": 0,
+   "collisions": 2,
+   "body_min_m": 0.0037682084242879332,
+   "turn_s": 19.371999999999957,
+   "stop_s": 3.383999999999901,
+   "rtf": 0.9999887583784819
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g",
+   "repeat": 4,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 47.488000000000056,
+   "turns_in_drive": 6,
+   "stops_over_0p5": 2,
+   "collisions": 1,
+   "body_min_m": 0.004873026179764484,
+   "turn_s": 16.696000000000026,
+   "stop_s": 4.836000000000126,
+   "rtf": 0.9999335195816714
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g_tb",
+   "repeat": 0,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 43.86,
+   "turns_in_drive": 7,
+   "stops_over_0p5": 4,
+   "collisions": 1,
+   "body_min_m": 0.0007964511569678034,
+   "turn_s": 16.643999999999977,
+   "stop_s": 5.352000000000018,
+   "rtf": 0.9999686912447394
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g_tb",
+   "repeat": 1,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 34.06800000000001,
+   "turns_in_drive": 3,
+   "stops_over_0p5": 2,
+   "collisions": 0,
+   "body_min_m": 0.005227832687357825,
+   "turn_s": 10.192000000000007,
+   "stop_s": 3.7200000000000557,
+   "rtf": 0.9999071594361749
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g_tb",
+   "repeat": 2,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 18.927999999999997,
+   "turns_in_drive": 1,
+   "stops_over_0p5": 0,
+   "collisions": 0,
+   "body_min_m": 0.012982518938106612,
+   "turn_s": 4.4879999999999995,
+   "stop_s": 1.032000000000039,
+   "rtf": 0.9998288650381852
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g_tb",
+   "repeat": 3,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 19.82800000000003,
+   "turns_in_drive": 1,
+   "stops_over_0p5": 1,
+   "collisions": 0,
+   "body_min_m": 0.019831985492752557,
+   "turn_s": 5.2719999999999345,
+   "stop_s": 1.4640000000001123,
+   "rtf": 0.999835564919061
+  },
+  {
+   "controller": "FollowPathMPPI_G_settle_A3_e_f_g_tb",
+   "repeat": 4,
+   "source": "TB_drop",
+   "status": "SUCCEEDED",
+   "ok": true,
+   "time_s": 32.78800000000001,
+   "turns_in_drive": 2,
+   "stops_over_0p5": 0,
+   "collisions": 1,
+   "body_min_m": 0.0027285647458771267,
+   "turn_s": 9.744000000000256,
+   "stop_s": 1.7839999999998781,
+   "rtf": 0.999896110617234
+  }
+ ]
 }

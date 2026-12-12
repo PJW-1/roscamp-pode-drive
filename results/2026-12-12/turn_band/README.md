@@ -43,3 +43,28 @@
 - 옛 덮어쓰기(6829075d8): 합친 파일에 YAML 앵커 · 별칭 토큰이 18개 남았다. controller_server는 `Couldn't parse params file ... Will not support aliasing at line 463`으로 죽었다. Gazebo 판의 오류와 같다.
 - 고친 덮어쓰기(8d280bfa5 이후): 별칭 토큰 0개, `unconfigured [1]` → configure `Transitioning successful` → `inactive [2]`. 로그: `Created controller : FollowPathMPPI_G_settle_A3_e_f_g_tb of type nav2_rotation_shim_controller::RotationShimController`, `Created internal controller for rotation shimming: FollowPathMPPI_G_settle_A3_e_f_g_tb of type pode_turn_band::TurnBandShim`.
 - 확인하지 않은 것: activate와 실제 주행(costmap TF가 없음), Gazebo에서 Nav2 전체가 뜨는지. 확인 스크립트는 저장소에 넣지 않았다(창 3 scratchpad `w3_tb_headless.sh`). 띄운 controller_server는 도메인으로 골라 내렸고 남은 것은 없다.
+
+## Gazebo 한 번 (12-12 13:11 ~ 13:21, 사용자 11:45 승인, 칸 1, 도메인 92)
+
+- 사용자 12-12 11:45 지시 A: 도구 결함 두 고침(도메인 92, YAML 별칭 제거, fee38259d) 뒤 한 번 다시 돌리는 것을 승인. 판 전 기준(설계 문서 2절)은 그대로 두었다. 이번에도 실패하면 더 고치지 않고 멈추기로 했다. 월요일에는 쓰지 않는다.
+- 판 전 확인(12:0x): `isolation.problems()` 통과(도메인 92), `run_tb.sh check`의 `check_setup: OK` · `tb_check: OK`. 설치본 `~/gg_build/turnband/install/.../nav_overrides/mppi_turnband.yaml`은 이 worktree 파일을 가리키는 링크이고 별칭 0개다. 앞 시도 기록은 `~/gz_runs/turn_band_2026-12-12_try2_alias`로 옮겼다.
+- 명령: `TB_COMMIT=fee38259d GZ_WATCH_WIN_MB=2048 bash run_tb.sh run && bash run_tb.sh judge`. 13:11:19 칸 잡음 → 13:21:05 사슬 끝(rc 0). 칸 가드 pre ok · post clean. 원자료 `~/gz_runs/turn_band_2026-12-12`(WSL).
+- `chain.log`의 "commit -dirty"는 사슬이 WSL git으로 커밋을 읽지 못해 빈 값이 찍힌 것이다(WSL git은 Windows worktree를 못 읽음). 돈 커밋은 `commits_tb.txt`의 fee38259d이고, 판 전 worktree에 바뀐 파일은 없었다.
+- 유효 판: 두 controller 각 5판, 모두 실시간 비 1.000. 뺀 판 · 보충 판 없음.
+
+### 판정: 미달 (`judge/summary.md`)
+
+| 항목 | 판정 | TB | A3g |
+|---|---|---|---|
+| TB 성공 5/5(조임) | 채움 | 5/5 | 5/5 |
+| 가던 중 제자리 회전 < A3g | 채움 | 14 | 25 |
+| 0.5 s 넘는 멈춤 < A3g | **못 채움** | 7 | 2 |
+| 닿음 0 | **못 채움** | 2 | (5) |
+| 몸 최소 거리 ≥ A3g − 0.005 m | 채움 | 0.001 | 0.000 |
+| 구간 시간 ≤ A3g | 채움 | 평균 29.89 s | 평균 37.69 s |
+
+- 판별(sim 초): A3g 35.2 · 39.7 · 19.2 · 46.8 · 47.5, TB 43.9 · 34.1 · 18.9 · 19.8 · 32.8. 0.5 s 넘는 멈춤은 TB 0판 4 · 1판 2 · 3판 1, A3g는 4판 2뿐이다. 닿음은 TB 0판 · 4판 1씩, A3g는 0 · 1 · 4판 1씩, 3판 2다.
+- 참고(판정 항목 아님, `judge/summary.json`의 판별 값 합): 제자리 회전 시간 합 TB 46.3 s · A3g 63.6 s, 멈춤 시간 합 TB 13.4 s · A3g 18.2 s. TB는 0.5 s 넘는 멈춤이 더 잦았지만 멈춘 시간의 합은 더 짧았다.
+- 확인한 것: 이 장면에서 TB는 가던 중 제자리 회전 · 구간 시간 · 닿음이 A3g보다 적거나 짧았다. 그러나 판 전 기준의 "0.5 s 넘는 멈춤 < A3g"와 "닿음 0"을 채우지 못해 등급은 미달이다. A3g도 5판 중 4판에서 닿았고 몸 최소 거리가 0.000 m라, 이 장면(좁은 틈 costmap a1)은 기준 controller도 닿는 장면이다.
+- 추측: TB의 원호 검사가 감속 구간에서 회전 대신 멈춤을 고르는 때가 있어 0.5 s 넘는 멈춤이 늘었을 수 있다. 판 기록만으로는 확인하지 않았다.
+- 사용자 지시대로 여기서 멈춘다. 기준 · 장면 · 코드는 바꾸지 않았고, 다시 돌리지 않는다. TB는 기본 꺼짐 그대로이며 실물에 넣지 않는다.
