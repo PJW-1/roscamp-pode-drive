@@ -1,0 +1,55 @@
+{
+ "run": "/home/pjw/gz_runs/tuck1212/tuck/4_tuck",
+ "n_truth": {
+  "pode1": 8781,
+  "pode2": 8781,
+  "pode3": 8781
+ },
+ "tucks": [],
+ "robot_unmatched": {
+  "pode1": 0.0,
+  "pode2": 0.0
+ },
+ "laps_end": [
+  [
+   315.5,
+   "1 laps done, stays at P-1"
+  ]
+ ],
+ "cleaner_shelf_min": [
+  0.02820690975092599,
+  250.596
+ ],
+ "cleaner_wall_min": [
+  0.023999999999999917,
+  1.7280000000000002
+ ],
+ "cleaner_robot_min": [
+  0.09694357684283786,
+  "pode1",
+  115.776
+ ],
+ "closed": {
+  "ok": true,
+  "why": "집에 섬",
+  "orders_done": true,
+  "timed_out": false,
+  "clean_stuck": 0,
+  "last_clean_event": [
+   315.5,
+   "CLEAN_LAPS_END",
+   "1 laps done, stays at P-1"
+  ],
+  "cmds_after": 0,
+  "last_state": "IDLE",
+  "last_truth_xy": [
+   0.129905357369183,
+   0.13735980221685298
+  ],
+  "home_dist_m": 0.03865062646702638
+ },
+ "c3": true,
+ "c3_why": "",
+ "valid": false,
+ "verdict": "붙어 서기 없음"
+}
