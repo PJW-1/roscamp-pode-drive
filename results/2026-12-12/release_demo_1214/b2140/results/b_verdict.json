@@ -1,0 +1,58 @@
+{
+ "scenes": {
+  "r5df0": {
+   "verdict": "PASS",
+   "runs": [
+    {
+     "run": 1,
+     "verdict": "PASS",
+     "reasons": [],
+     "undetermined": null
+    },
+    {
+     "run": 2,
+     "verdict": "PASS",
+     "reasons": [],
+     "undetermined": null
+    }
+   ]
+  },
+  "r6pk0": {
+   "verdict": "FAIL",
+   "runs": [
+    {
+     "run": 1,
+     "verdict": "PASS",
+     "reasons": [],
+     "undetermined": null
+    },
+    {
+     "run": 2,
+     "verdict": "FAIL",
+     "reasons": [
+      "h4:clean_stuck_sum_0"
+     ],
+     "undetermined": null
+    }
+   ]
+  },
+  "r5def": {
+   "verdict": "UNDETERMINED",
+   "runs": [
+    {
+     "run": 1,
+     "verdict": "UNDETERMINED",
+     "reasons": [],
+     "undetermined": "no DONE (invalid 3 times or stopped)"
+    },
+    {
+     "run": 2,
+     "verdict": "MISSING",
+     "reasons": null,
+     "undetermined": null
+    }
+   ]
+  }
+ },
+ "e_b_part_pass": false
+}

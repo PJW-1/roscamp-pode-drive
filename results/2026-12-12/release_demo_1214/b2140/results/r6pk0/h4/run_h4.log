@@ -1,0 +1,14 @@
+2026-12-12 22:55:00 h4 start: N=1 first=1 build=/home/pjw/gg_build/r1214/release/src/install domain=87 partition=ngc_h4_381999 chain=b2140_347896
+2026-12-12 22:55:00 1_on try 1 start
+2026-12-12 23:03:03 1_on try 1 check rc=3 {"run": "1_on", "invalid": ["real-time factor 0.877 (< 0.9 or missing)"]}
+2026-12-12 23:03:03 1_on try 2 start
+2026-12-12 23:10:23 1_on try 2 check rc=0 {"run": "1_on", "invalid": []}
+2026-12-12 23:10:23 h4 judged 1 runs rc=1 -> /home/pjw/gz_runs/r1214/b2140/r6pk0/h4/judge.txt
+2026-12-12 23:10:23 h4 judge error rc=1 (see judge.err)
+2026-12-12 23:10:23 h4 end status=3
+2026-12-12 23:10:26 h4 start: N=1 first=2 build=/home/pjw/gg_build/r1214/release/src/install domain=87 partition=ngc_h4_394552 chain=b2140_347896
+2026-12-12 23:10:26 2_on try 1 start
+2026-12-12 23:18:17 2_on try 1 check rc=0 {"run": "2_on", "invalid": []}
+2026-12-12 23:18:17 h4 judged 2 runs rc=1 -> /home/pjw/gz_runs/r1214/b2140/r6pk0/h4/judge.txt
+2026-12-12 23:18:17 h4 judge error rc=1 (see judge.err)
+2026-12-12 23:18:17 h4 end status=3

@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/b2140/ngc/h4/h4_judge.py", line 245, in <module>
+    main()
+  File "/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/b2140/ngc/h4/h4_judge.py", line 228, in main
+    import analyze_h4  # noqa: E402 - 원본 그대로(analyze_gz.py · o_in_wait.py도 원본 자리에서)
+    ^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'analyze_h4'

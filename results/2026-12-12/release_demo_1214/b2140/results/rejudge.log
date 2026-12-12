@@ -1,0 +1,7 @@
+2026-12-12 23:11:29 r6pk0 run 1 rejudged: {"variant": "r6pk0", "reasons": [], "undetermined": null, "record": {"cleaner_o_in_s": 75.4, "o_in_sum_item": true, "orders_shipped": 8, "rtf": 0.92, "wall_shelf_gap_m": 0.0239, "met": false, "q2_gap_m": null, "whole_run_min_gap_m": 0.1031, "dock": {"docked": {"WORK": 8, "OUTBOUND": 8, "P-2": 2, "P-3": 1}, "dock_front": {"W_F": 8, "O_F": 8, "E-2": 3, "E-3": 1}, "dock_failed": 0, "robot_isolated": 0, "goal_retry_dock": 0, "goal_retry_other": 0, "dock_reapproach": 0, "no_source": 0, "x_cm_max": 9.0, "d1_bad": []}}, "verdict": "PASS"}
+2026-12-12 23:19:03 r6pk0 run 2 rejudged: {"variant": "r6pk0", "reasons": ["h4:clean_stuck_sum_0"], "undetermined": null, "record": {"cleaner_o_in_s": 74.4, "o_in_sum_item": true, "orders_shipped": 8, "rtf": 0.921, "wall_shelf_gap_m": 0.0229, "met": false, "q2_gap_m": 0.256, "whole_run_min_gap_m": 0.0303, "dock": {"docked": {"WORK": 8, "OUTBOUND": 8, "P-2": 3, "P-3": 1}, "dock_front": {"W_F": 8, "O_F": 8, "E-2": 3, "E-3": 1}, "dock_failed": 0, "robot_isolated": 0, "goal_retry_dock": 0, "goal_retry_other": 0, "dock_reapproach": 0, "no_source": 0, "x_cm_max": 7.8, "d1_bad": []}}, "verdict": "FAIL"}
+r5df0 PASS run1 PASS  | run2 PASS 
+r6pk0 FAIL run1 PASS  | run2 FAIL ['h4:clean_stuck_sum_0']
+r5def UNDETERMINED run1 MISSING  | run2 MISSING 
+E (B part: r5df0 and r6pk0 both PASS): no
+2026-12-12 23:44:16 r5def run 1 judged by hand (queue killed): {"variant": "r5def", "reasons": [], "undetermined": "no DONE (invalid 3 times or stopped)", "record": {}, "verdict": "UNDETERMINED"}

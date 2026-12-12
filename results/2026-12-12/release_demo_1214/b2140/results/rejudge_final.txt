@@ -1,0 +1,4 @@
+r5df0 PASS run1 PASS  | run2 PASS 
+r6pk0 FAIL run1 PASS  | run2 FAIL ['h4:clean_stuck_sum_0']
+r5def UNDETERMINED run1 MISSING  | run2 MISSING 
+E (B part: r5df0 and r6pk0 both PASS): no

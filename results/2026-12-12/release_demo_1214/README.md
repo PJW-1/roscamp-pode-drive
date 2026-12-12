@@ -334,3 +334,24 @@ MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1
 ### 10.5 0.10 기록용 판 (아직 돌지 않음)
 
 - 0.10의 청소 로봇 plan_keep 끔 × 동기화 H4 1판은 21:2x 현재 돌지 않았다. 15:00 잠금 순서 4번 안에서 창 1(cartq 3판, 사용자 20:10 지시) · 창 3(A3g + Smac 2D, 사용자 20:10 지시)이 먼저 칸 1을 쓰고, 그 뒤에 돈다. 결과는 이 절에 더한다.
+- **갈음(21:4x):** 0.12의 `r6pk0`(같은 실행기 줄, Gazebo에 닿는 파일이 같은 트리)으로 갈음했다. 결과는 11절.
+
+## 11. 결과: 0.12 실물 설정 Gazebo (`d71384f17`, 판정 뒤에 더함, 0.12 기준은 바꾸지 않음)
+
+- 판: 12-12 22:41:15 칸 1을 잡음(pid 347896) ~ 23:43:41 `r5def` 1판이 끝나 잠금이 풀림. 원기록은 `b2140/results/`(bag은 뺌), 판정 `b2140/results/b_verdict.json` · 판마다 `b2140/results/<장면>_run<번호>.json`.
+- **21:40 지시 E의 B 몫: 아니다**(`e_b_part_pass` false). `r5df0` 합격, `r6pk0` 불합격.
+
+| 장면 | 판정 | 1판 | 2판 |
+|---|---|---|---|
+| `r5df0` R5, `dock_front: false` | **합격** | 합격. 출고 8/8, 최소 틈 0.217 m, 놓기 최소 0.103 m, RTF 0.967(첫 시도는 RTF 0.805로 무효, 같은 번호로 다시 잼. 그때 창 2가 헤드리스 회귀와 main 시험을 같이 돌려 부하 평균이 23이었다. 22:47에 헤드리스를 껐다) | 합격. 8/8, 0.221 m, 0.105 m, RTF 0.963 |
+| `r6pk0` R6, `cleaner_plan_keep:=false` | **불합격** | 합격. 출고 8/8, 판 전체 최소 0.103 m, 벽 · 진열대 0.0239 m, 청소 O_IN 앞 75.4 s(기록), RTF 0.920(첫 시도 RTF 0.877로 무효, 같은 번호로 다시 잼. 그때 창 2 main 시험(nice 10)이 같이 돌았다. 다른 창이 그때 무엇을 돌렸는지는 확인하지 않았다) | 불합격(`h4:clean_stuck_sum_0`). 8/8, 판 전체 최소 0.030 m, 벽 · 진열대 0.0229 m, Q2 틈 0.256 m, O_IN 앞 74.4 s, RTF 0.921 |
+| `r5def` R5, 시뮬 기본 | **판정 불가**(1판 판정 불가, 2판 없음) | 판정 불가: 회귀 R5(10.2절)와 같은 W 출구 멈춤이 다시 났다. pode2가 WORK 도킹(x −6.4 · y −6.6 cm) 뒤 O_IN 우회 출구(`ORDER_SENT pode2-14: base to O_IN`)를 받았고, NavFn이 "(1.83, 0.41) → (1.65, 0.55) 계획 실패(tolerance 0.05)"를 8번 냈다. pode2는 RECOVERING → BLOCKED(sim 62.1 s, truth (1.824, 0.420), AMCL (1.832, 0.412)). 그 뒤 `BLOCK_CONFIRMED (1.96, 0.39) still blocked`가 280줄 나왔고, launch는 실행기 상한 25분(23:43:19 INT)에 끊겨 `events.csv` · `DONE`이 없다. WORK 도킹 끝 x −6.3 ~ −6.4 · y −6.6 ~ −7.5 cm(2번) | 돌지 않음(아래 판 큐 사고) |
+
+- **`r5df0` 설정이 먹었는지 [확인]:** 두 판 모두 `params_check.txt` = `params diff {'dock_front': (True, False)}`, `events.csv`의 `DOCK_FRONT` 0, 출처 없는 도크 사건 0. D1은 0.12대로 판정에서 뺐다(`d1_raw`로 남김).
+- **기록만: WORK 도킹 끝(`launch.log` `DOCKED at WORK`) [확인]:** `r5df0` 1판 8번 x −0.7 ~ −1.8 cm · y −3.6 ~ −5.2 cm, 방향 0°. 회귀(`dock_front` 켬, 10.2절)의 x −5.3 ~ −7.1 · y −5.7 ~ −7.4 cm보다 W에 가깝다. Nav2 `failed to plan`: `r5df0` 두 판 0, `r6pk0` 두 판 0.
+- **`r6pk0` 청소 로봇 길 유지 끔 [확인]:** `pk_evidence.txt`는 grep 무늬가 맞지 않아 비었다. 대신 launch.log의 `podeN.plan_keep]` 줄이 두 판 모두 pode1 · pode2뿐이다(회귀 R6 `b1/h4/1_on`에는 pode3도 있음).
+- **`r6pk0` 2판 `CLEAN_STUCK` [확인, 재생]:** `a2140/r6/why_stuck.py`로 `fleet_record.jsonl`을 release 트리 코드에 다시 돌렸다(`replay same: True line 0 inputs 12261`, 출력 `b2140/r6pk0_run2_why_stuck.txt`). pode3(청소)는 남쪽 통로 (0.838, 0.208) → (0.917, 0.195)에서 "pode1에게 비킬 곳이 없어 집으로"(사건 233.548 s)를 냈다. 집 다리는 O_IN · GAP_S · E-1 · P-1(가운데 진열대 틈 → y 0.537 → E-1)이었고, 거절 이유가 "does not leave pode1's base"(232.2 ~ 237.3) → "pode1 stands near"(241.6) → "E-2 is held by pode2"(246.3 ~ 261.6) → "pode2 stands near"(264.1) → "does not leave pode1's base"(266.9)로 바뀌다 269.27에 허락되었다(재생 시계, 약 37 s). STUCK 순간 pode1 (0.376, 0.215) E-2 · P-2 · E-3 · Q2 쥠(Q2로 감), pode2 (0.337, 0.847) O_F · O 쥠. 288.4에 집 칸으로 들어갔다. 회귀 R6 1판 STUCK 1(a2140 2절 3번: 233.7 s, 남쪽 통로 동쪽, 같은 우회 길, 같은 거절 차례)과 같은 모양이다.
+- **판 큐 사고 [확인]:** 23:2x에 Claude Code가 메모리 부족으로 큐를 띄운 바깥 셸(b_start.sh → run_b.sh)을 껐다. 그때 돌던 `r5def` 1판의 `run_g4.sh`는 고아로 남아 판을 끝까지 돌았고, 칸 1 잠금(물려받은 fd)은 그 판이 끝날 때 풀렸다. `run_b.sh`가 없어 `r5def` 1판의 판정과 2판은 큐가 하지 않았다. `r5def` 1판은 23:44에 `run_b.sh`와 같은 차례(`dock_check.py` → `rel_gz_judge.py run g4` → `b_judge.py run r5def` → `final`)로 손으로 판정했다(`rejudge.log`). 2판은 시스템 안내(메모리 부족으로 끈 명령을 스스로 다시 띄우지 않음)대로 돌지 않았다. `r5def`는 E에 들지 않는 기록용이고, 물으려던 것("시뮬 기본에서 R5 멈춤이 다시 나는가")은 1판으로 답이 나왔다: 동기화 트리의 시뮬 기본 R5 2판(회귀 R5 · `r5def` 1판) 모두 같은 자리에서 멈췄고, `dock_front` 끔 2판(`r5df0`)은 모두 끝났다. 원인 설명(a2140 1절)은 여전히 추측이다(costmap 기록 없음).
+- **판정 도구 사고:** 0.12 "판 뒤 도구 고침" 줄(키트 사본 `h4_judge.py` import 실패 → `rejudge_h4.sh`로 원본 판정기). Codex 검토 세 번: 1회차 [확정] 둘(돌고 있는 큐와 겹쳐 씀, 종합을 다시 만들지 않음) → `54e164a1a`, 2회차 [확정] 둘(큐가 일찍 끝나면 종합 없음, `tee`가 종합 쓰기 실패를 가림) → `26c2700f5`, 그리고 큐 종합과의 경쟁은 운영 순서(큐는 `r6pk0` 판정 뒤 `r5def` 두 판을 더 돌고 종합을 씀)로 고치지 않음. 3회차 [확정] 하나(`rejudge.log`에 쓰기 실패가 끝 코드에 안 나옴)는 판정 파일과 무관한 로그라 고치지 않았다.
+- **②에 얹은 ZoneWorld 커밋 확인(21:40 지시 C):** `d71384f17` 빌드 트리에서 `sim/fake_robots/test/test_world_cleaner.py` 13 passed(23:45, 창 1이 `0cb3a0378`에서 4건 실패를 알려 와 확인). 같은 10개를 얹은 main `c30ae0094`에서는 `fake_robots` 1352 · `pode_fsm` 748 · `fleet_gz_sim` 699 passed(main `results/2026-12-12/zoneworld_tests_main/`).
+- **헤드리스 R0 ~ R4 다시 돌기(`d71384f17`):** 22:37에 처음부터 다시 시작한 판은 R1 빌드 25개 · R0 합격 · R4 세 경우 합격(lock 70 s · put_empty 116 s · take_full 102 s) 뒤, R2 도중 22:47에 창 2가 껐다(같이 돈 Gazebo 판의 RTF가 0.805로 떨어져서). 23:45부터 nice 19로 처음부터 다시 돈다. 결과는 이 절에 더한다.
