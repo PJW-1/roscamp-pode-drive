@@ -28,6 +28,7 @@ def test_safety_values_are_not_loosened():
     assert p.max_angular_side <= 0.15 and p.max_angular_park <= 0.25
     assert p.odom_timeout_s <= 0.5 and p.image_timeout_s <= 0.3
     assert p.forward_tol_m <= 0.005 and p.lateral_tol_m <= 0.005
+    assert p.no_motion_window_s <= 1.0 and p.no_motion_ratio >= 0.3
 
 
 def test_parse_dock_markers():

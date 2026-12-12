@@ -24,7 +24,13 @@ from rclpy.exceptions import ParameterUninitializedException
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import (
+    DurabilityPolicy,
+    HistoryPolicy,
+    QoSProfile,
+    ReliabilityPolicy,
+    qos_profile_sensor_data,
+)
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import CameraInfo, Image
 
@@ -54,6 +60,13 @@ def image_to_bgr(msg):
     rows = np.frombuffer(bytes(msg.data), np.uint8).reshape(msg.height, msg.step)
     return rows[:, : msg.width * 3].reshape(msg.height, msg.width, 3)
 
+
+# cmd_vel: reliable · volatile · depth 1(사용자 결정 2026-12-13, 처리기록 30 · 31절).
+# 받는 쪽(bringup · cmd_watchdog)이 reliable이라 best_effort는 연결이 안 된다. depth 1로 망이
+# 끊겼다 이어질 때 다시 보내는 옛 명령을 마지막 1개로 줄인다(완전히 없애지는 못함).
+CMD_VEL_QOS = QoSProfile(reliability=ReliabilityPolicy.RELIABLE,
+                         durability=DurabilityPolicy.VOLATILE,
+                         history=HistoryPolicy.KEEP_LAST, depth=1)
 
 class DockServer(Node):
     def __init__(self, **kwargs):
@@ -90,7 +103,7 @@ class DockServer(Node):
         self.create_subscription(Odometry, "odom", self._on_odom, qos_profile_sensor_data,
                                  callback_group=MutuallyExclusiveCallbackGroup())
         # 발행자는 만들어 두지만 메시지는 목표 실행 중에만 낸다(R11)
-        self._cmd_pub = self.create_publisher(Twist, "cmd_vel", 10)
+        self._cmd_pub = self.create_publisher(Twist, "cmd_vel", CMD_VEL_QOS)
         self._debug_pub = (self.create_publisher(Image, "dock/debug_image", 1)
                            if self.params.debug_image else None)
 

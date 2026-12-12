@@ -39,6 +39,10 @@ class DockParams:
     odom_timeout_s: float = 0.5
     image_timeout_s: float = 0.3              # FRAME_TIMEOUT · MARKER_TIMEOUT
     goal_timeout_s: float = 120.0
+    # NO_MOTION(사용자 결정 2026-12-13, 처리기록 30 · 31절):
+    # 움직이라는 명령이 이어지는데 odom이 안 움직이면 실패
+    no_motion_window_s: float = 1.0
+    no_motion_ratio: float = 0.3
     camera_offset_x_m: float = 0.0
     control_hz: float = 20.0
     debug_image: bool = False

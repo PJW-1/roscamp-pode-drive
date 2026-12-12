@@ -23,6 +23,9 @@ TOO_CLOSE = "TOO_CLOSE"
 HEADING_ERROR = "HEADING_ERROR"
 NOT_STOPPED = "NOT_STOPPED"
 CANCELED = "CANCELED"
+# R9 표에 없는 내부 로그 사유. Dock 액션 결과는 success=false만이고 인터페이스는 안 바꾼다
+# (사용자 결정 2026-12-13)
+NO_MOTION = "NO_MOTION"   # 움직이라는 명령이 이어지는데 odom이 안 움직임(망 한쪽 단절 · 바퀴 막힘)
 
 # ---- 단계 이름 (R12) ----
 SEARCH = "SEARCH"
@@ -115,6 +118,19 @@ class GoalLock:
 
 
 @dataclass
+class _MotionWindow:
+    """NO_MOTION 감시 구간: 같은 단계 · 같은 부호의 움직이라는 명령이 이어지는 동안."""
+    key: tuple          # (단계, v 부호 또는 0, w 부호 또는 0)
+    start: float        # 시작 시각
+    x0: float           # 시작 odom 자세
+    y0: float
+    yaw0: float
+    last: float         # 마지막으로 더한 시각
+    exp_d: float = 0.0  # 기대 직진 거리 Σ|v|dt (|v| >= min_linear일 때만)
+    exp_th: float = 0.0  # 기대 회전 각 Σ|w|dt (|w| >= min_angular일 때만)
+
+
+@dataclass
 class _Plan:
     """R8: 마지막 측정으로 정한 이상적 끝 자세(odom 좌표).
 
@@ -159,6 +175,8 @@ class DockFsm:
         self._measured_stamp: float | None = None
         if params.dry_run:
             self.phase = MEASURE
+        # NO_MOTION 감시 구간(_motion_guard)
+        self._mg: _MotionWindow | None = None
 
     # ================= 바깥에서 부르는 것 =================
     def step(self, now: float, odom: Odom | None, frame: Frame | None,
@@ -187,7 +205,51 @@ class DockFsm:
         if self._pending is not None:          # 이번 주기에 성공함(SETTLE이 이미 0을 냄)
             self.result, self._pending = self._pending, None
             return Step(None, self.phase, self.result)
-        return Step(self._limit(cmd), self.phase, None)
+        cmd = self._limit(cmd)
+        if not self._motion_guard(now, odom, cmd):
+            self._fail(NO_MOTION)
+            return self._stopping()
+        return Step(cmd, self.phase, None)
+
+    # ================= NO_MOTION 감시 (처리기록 30 · 31절) =================
+    def _motion_guard(self, now: float, odom: Odom | None, cmd: Command | None) -> bool:
+        """움직이라는 명령이 window 동안 이어졌는데 odom 이동이 기대의 ratio 미만이면 False.
+
+        움직이라는 명령: |v| >= min_linear 또는 |w| >= min_angular(지금 코드의 속도 하한).
+        이보다 작은 명령(영상 다가가기의 미세 보정, 모터 분해능 근처)은 세지 않고 구간을 닫는다.
+        직진은 odom 이동 거리 hypot(dx, dy), 회전은 |wrap(dyaw)|로 본다. 둘 중 하나라도 기대의
+        ratio 이상이면 움직인 것으로 보고 구간을 지금 시각에서 다시 연다(window씩 굴러감).
+        """
+        p = self.p
+        eps = 1e-9
+        drive_v = cmd is not None and abs(cmd.v) >= p.min_linear - eps
+        drive_w = cmd is not None and abs(cmd.w) >= p.min_angular - eps
+        if odom is None or not (drive_v or drive_w):
+            self._mg = None
+            return True
+        key = (self.phase,
+               math.copysign(1.0, cmd.v) if drive_v else 0.0,
+               math.copysign(1.0, cmd.w) if drive_w else 0.0)
+        w = self._mg
+        if w is None or w.key != key:
+            self._mg = _MotionWindow(key, now, odom.x, odom.y, odom.yaw, now)
+            return True
+        dt = now - w.last
+        w.last = now
+        if drive_v:
+            w.exp_d += abs(cmd.v) * dt
+        if drive_w:
+            w.exp_th += abs(cmd.w) * dt
+        if now - w.start < p.no_motion_window_s - eps:
+            return True
+        moved_d = math.hypot(odom.x - w.x0, odom.y - w.y0)
+        moved_th = abs(g.wrap(odom.yaw - w.yaw0))
+        moved = ((w.exp_d > 0.0 and moved_d >= p.no_motion_ratio * w.exp_d)
+                 or (w.exp_th > 0.0 and moved_th >= p.no_motion_ratio * w.exp_th))
+        if not moved:
+            return False
+        self._mg = _MotionWindow(key, now, odom.x, odom.y, odom.yaw, now)
+        return True
 
     # ================= 끝내기 =================
     def _fail(self, reason: str) -> None:

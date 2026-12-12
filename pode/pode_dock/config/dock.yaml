@@ -46,6 +46,11 @@
     odom_timeout_s: 0.5
     image_timeout_s: 0.3
     goal_timeout_s: 120.0
+    # 명령했는데 안 움직임(NO_MOTION, 망 한쪽 단절 뒤 재출발 막기): 움직이라는 명령
+    # (|v| >= min_linear 또는 |w| >= min_angular)이 window 동안 이어졌는데 odom 이동이
+    # 기대 이동량 x ratio보다 작으면 실패. 처리기록 30 · 31절
+    no_motion_window_s: 1.0
+    no_motion_ratio: 0.3
     rotate_timeout_s: 30.0
     move_timeout_s: 30.0
     final_align_timeout_s: 15.0
