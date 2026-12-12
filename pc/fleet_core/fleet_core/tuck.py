@@ -9,6 +9,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from .coverage import FOOTPRINT
+
 Point = tuple[float, float]
 
 # ---- 운반 로봇 Nav2 global costmap을 본뜬 값 ----
@@ -30,6 +32,10 @@ LEAD_M = 0.08  # 옆으로 붙으며 나아가는 거리의 하한
 SLOPE = 1.5  # 나아가는 거리 / 옆으로 가는 거리
 STRAIGHT_M = 0.05  # 붙은 뒤 통로와 나란히 서려고 더 가는 거리
 STEP_M = 0.01  # 길을 검사하는 간격
+# ---- 설 자리에서 제자리로 돌 때(떠나며 다음 줄로 돌 때) 몸과 벽 · 막힌 것 사이 ----
+TURN_CLEAR_M = 0.02  # 이만큼은 남아야 그 자리에 선다(통로 양쪽 면과 통로 끝 벽 · 진열대 끝 모두)
+TURN_STEP_DEG = 1  # 도는 각을 보는 간격
+TURN_REACH_M = max(math.hypot(x, y) for x, y in FOOTPRINT)  # 돌 때 몸이 닿는 가장 먼 거리(뒤 모서리 0.0845)
 _EPS = 1e-9
 
 
@@ -93,11 +99,58 @@ def clear(solids, box, pts, radius: float) -> bool:
     return True
 
 
+def _inside(q: Point, poly) -> bool:
+    hit = False
+    for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1], strict=True):
+        if (ay > q[1]) != (by > q[1]) and q[0] < ax + (q[1] - ay) * (bx - ax) / (by - ay):
+            hit = not hit
+    return hit
+
+
+def _seg_gap(q: Point, a: Point, b: Point) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy)
+
+
+def turn_gap(solids, box, spot: Point, enough: float = TURN_CLEAR_M) -> float:
+    """spot에서 0 ~ 359도(TURN_STEP_DEG 간격)로 돌 때 몸(FOOTPRINT)과 바깥 벽(box 네 변) · 막힌 사각형 사이 가장 작은 거리.
+
+    벽은 넘으면 음수, 사각형은 겹치면 0이다. 몸이 닿을 수 있는 거리(TURN_REACH_M + enough) 밖의 것은 보지 않고,
+    그것만 남으면 그 거리를 낸다. 그래서 enough보다 작은지 가리는 데 쓴다.
+    """
+    reach = TURN_REACH_M + enough
+    near = [r for r in solids if _gap(spot, r) < reach]
+    walls = [k for k, d in enumerate((spot[0] - box[0], spot[1] - box[1], box[2] - spot[0], box[3] - spot[1]))
+             if d < reach]
+    worst = reach
+    if not near and not walls:
+        return worst
+    for deg in range(0, 360, TURN_STEP_DEG):
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        poly = [(spot[0] + c * x - s * y, spot[1] + s * x + c * y) for x, y in FOOTPRINT]
+        for x, y in poly:
+            for k in walls:
+                worst = min(worst, (x - box[0], y - box[1], box[2] - x, box[3] - y)[k])
+        for rect in near:
+            x0, y0, x1, y1 = rect
+            corners = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+            if (any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in poly)
+                    or any(_inside(q, poly) for q in corners)):
+                return min(worst, 0.0)
+            worst = min(worst, min(_gap(v, rect) for v in poly),
+                        min(_seg_gap(q, a, b) for a, b in zip(poly, poly[1:] + poly[:1], strict=True)
+                            for q in corners))
+    return worst
+
+
 def plan(solids, box, here: Point, yaw: float, axis: int, *, clear: float, radius: float,
          rows: int, max_width: float = AISLE_MAX_M) -> Tuck | None:
     """here에서 통로(방향 axis)의 좌표가 큰 쪽 면에 clear만큼 띄워 나란히 설 자리. 없으면 None.
 
     옆에 남는 칸이 rows보다 적으면 없다. 몸 방향 쪽으로 나아가며 붙는다.
+    설 자리에서 제자리로 돌 때 몸이 통로 양쪽 면 · 통로 끝 벽 · 진열대 끝에 TURN_CLEAR_M보다 가까워지면 없다
+    (떠나며 다음 줄로 돌 때 닿는다. 통로 끝에 가까운 자리는 당기지 않고 버린다).
     """
     lo, hi = faces(solids, box, here, axis, AISLE_LOOK_M)
     if not _EPS < hi - lo <= max_width + _EPS:
@@ -119,6 +172,8 @@ def plan(solids, box, here: Point, yaw: float, axis: int, *, clear: float, radiu
     s2 = s1 + f * STRAIGHT_M
     pts = [here, point(s1, line), point(s2, line)] if lead else [here, point(s2, line)]
     if not _clear(solids, box, pts, radius):
+        return None
+    if turn_gap(solids, box, pts[-1]) < TURN_CLEAR_M - _EPS:
         return None
     heading = (0.0 if f > 0 else math.pi) if axis == 0 else f * math.pi / 2
     return Tuck(pts[-1], heading, tuple(pts), point(s2 + f * lead, across), left)
