@@ -51,12 +51,16 @@
    - **이 문서의 손 명령(6.2 · 8.2)도 청소 로봇에 `PLAN_KEEP=0`을 준다.** 아래 명령은 이미 그렇게 고쳤다.
    - **로봇 쪽 파일이 바뀌었다:** `real_pode.launch.py`가 길 유지를 끄면 pode_fsm에 planner의 `plan`을 읽게 한다. 그래야 청소 로봇의 Nav2 구간 길(MovePlan)이 관제에 간다.
      그래서 1214b로 바꾸면 세 대 모두 배포를 다시 해야 한다(README 1.2절, [사용자 확인]). 옛 배포에서 `PLAN_KEEP=0`을 주면 길 보고가 끊긴다.
-   - 확인(청소 로봇을 띄운 뒤):
+   - 확인 1(6.2 · 8.2에서 청소 로봇을 띄운 뒤):
      ```bash
      ssh $CL_H 'grep -c move_plan_source_topic ~/nav2fleet_real/real_pode.launch.py'            # 1 이상(새 배포)
      ros2 param get /$CL/pode_fsm move_plan_source_topic                                       # String value is: plan
      ros2 node list | grep -c "^/$CL/plan_keep$"                                               # 0(청소 로봇 길 유지 노드 없음)
-     ros2 param get /pode1/pode_fsm move_plan_source_topic                                     # String value is: plan_kept(운반 로봇은 그대로)
+     ```
+   - 확인 2(7단계에서 `robots.sh start`로 세 대를 띄운 뒤, 운반 로봇은 그대로 켬인지): 6단계에는 운반 로봇이 꺼져 있어 이 확인을 하지 않는다.
+     ```bash
+     for r in pode1 pode3; do ros2 param get /$r/pode_fsm move_plan_source_topic; done          # 두 줄 모두 String value is: plan_kept
+     ros2 param get /$CL/pode_fsm move_plan_source_topic                                       # String value is: plan(청소 로봇)
      ```
    - 시뮬에서는 `gz.launch.py cleaner_plan_keep:=false`다(기본 true는 지금과 같음). 창 2의 1214b Gazebo 회귀는 기본값으로 돌고, 끈 상태의 Gazebo는 위 7번의 5판이 봤다.
    - **Gazebo에서 아무도 보지 않은 조합:** 7번의 5판은 팀 dev 동기화가 없는 트리(a56a91a0e, 옛 main 바탕)에서 돌았다. 창 2 1214b 회귀는 청소 로봇 길 유지를 켠 채 돈다.
