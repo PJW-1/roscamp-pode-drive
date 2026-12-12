@@ -59,14 +59,28 @@ PY
 one t_default ""
 one t_laps0 0
 
-# 거절: sed가 못 바꾸는 꼴(콜론 뒤 공백 둘)이면 사본에 dock_front가 켜진 채 남는다 → 확인이 막고 launch를 부르지 않아야 한다
+# 이상한 꼴(콜론 뒤 공백 둘): 지킬 약속은 "dock_front가 켜진 사본으로는 launch하지 않는다"이다.
+# 멈추면(끝 코드 0 아님) launch를 부르지 않았어야 하고, 띄웠으면 넘긴 사본을 진짜 load_params로 읽어 dock_front가 꺼져 있어야 한다
+# (이 키트의 fleet.sh는 sed가 못 바꿔 확인에서 멈추고, 시연 프로필 키트의 fleet_params.sh는 이 꼴도 고쳐 쓴다)
 sed -i -E 's/^dock_front: true/dock_front:  true/' "$r/pc/fleet_core/fleet_core/data/fleet_params.yaml"
-git -C "$r" -c user.name=t -c user.email=t@t commit -qam t2 || { echo "준비 실패: 거절 칸"; exit 1; }
-rm -f "$root/argv_t_refuse"
-FAKE_ARGV=$root/argv_t_refuse TAG=t_refuse ROBOTS="pode1 pode2 pode3" OUT=$root/runs \
-  bash "$r/tools/real_pode/transport_cleaner/fleet.sh" > "$root/log_t_refuse" 2>&1; rc=$?
-[ "$rc" != 0 ] && ok "t_refuse: dock_front가 켜진 사본이면 fleet.sh rc $rc" || bad "t_refuse: 켜진 사본인데 rc 0"
-[ ! -e "$root/argv_t_refuse" ] && ok "t_refuse: launch를 부르지 않음" || bad "t_refuse: launch를 불렀다"
-grep -q "dock_front가 켜져 있다" "$root/log_t_refuse" && ok "t_refuse: 거절 까닭이 찍힘" || bad "t_refuse: 거절 까닭 없음: $(tail -3 "$root/log_t_refuse")"
+git -C "$r" -c user.name=t -c user.email=t@t commit -qam t2 || { echo "준비 실패: 이상한 꼴 칸"; exit 1; }
+rm -f "$root/argv_t_odd"
+FAKE_ARGV=$root/argv_t_odd TAG=t_odd ROBOTS="pode1 pode2 pode3" OUT=$root/runs \
+  bash "$r/tools/real_pode/transport_cleaner/fleet.sh" > "$root/log_t_odd" 2>&1; rc=$?
+if [ "$rc" != 0 ]; then
+  [ ! -e "$root/argv_t_odd" ] && ok "t_odd: 멈춤(rc $rc), launch를 부르지 않음" || bad "t_odd: rc $rc인데 launch를 불렀다"
+  grep -q "dock_front" "$root/log_t_odd" && ok "t_odd: 멈춘 까닭에 dock_front가 찍힘" || bad "t_odd: 멈춘 까닭 없음: $(tail -3 "$root/log_t_odd")"
+elif [ -e "$root/argv_t_odd" ]; then
+  sent=$(sed -n 's/^params_file:=//p' "$root/argv_t_odd")
+  if [ -n "$sent" ] && python3 -c 'import sys
+from fleet_core.common.params import load_params
+sys.exit(0 if load_params(sys.argv[1]).dock_front is False else 1)' "$sent"; then
+    ok "t_odd: 띄웠고 넘긴 사본의 dock_front는 꺼짐"
+  else
+    bad "t_odd: dock_front가 켜진 사본으로 launch했다($sent)"
+  fi
+else
+  bad "t_odd: rc 0인데 launch 인자가 없다"
+fi
 [ "$fail" = 0 ] && echo "test_fleet_dock: PASS" || echo "test_fleet_dock: FAIL"
 exit "$fail"
