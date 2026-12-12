@@ -1,0 +1,1 @@
+stopped early: real-time factor 0.50 at sim 189 s (load avg 33 from other windows' niced headless jobs); would be invalid (< 0.9)

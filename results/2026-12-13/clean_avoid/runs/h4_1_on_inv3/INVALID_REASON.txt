@@ -1,0 +1,1 @@
+invalid: real-time factor 0.876 (judge), 4th attempt 00:33:32; batch stopped after two invalid in a row

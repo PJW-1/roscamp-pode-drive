@@ -1,0 +1,12 @@
+[1_on] start 2026-12-13T00:17:13+09:00 full build=/home/pjw/gg_build/rs1210/ca1213b/src/install domain=76 partition=ca_h4_1_519 kit=unknown
+launch: ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true cleaners:=pode3 gui:=false rviz:=none fleet_record:=true cleaner_follow_wall:=false cleaner_plan_keep:=false fleet_params_file:=/home/pjw/gz_runs/ca1213/h4/1_on/h4_fleet_params.yaml result_dir:=/home/pjw/gz_runs/ca1213/h4/1_on
+params src /home/pjw/gg_build/rs1210/ca1213b/src/build/fleet_core/fleet_core/data/fleet_params.yaml diff {'clean_edge_every': (0, 1), 'clean_edge_corner_radius_m': (0, 0.12), 'clean_max_laps': (0, 1), 'clean_avoid': (False, True)}
+clean_edge_every: 1           # 이 바퀴 수마다 줄을 다 쓴 뒤 벽을 따라 가장자리 한 바퀴를 돈다(FollowWall, 계획 6-1). 0이면 돌지 않는다(기본, 실물 줄자 확인 전)
+clean_edge_corner_radius_m: 0.12  # 가장자리 다리에서 두 바깥 벽의 가장자리 선이 만나는 안쪽 모서리 점을 이 반지름(m) 원호로 보낸다(gap4 계획 8.2). 0이면 꺾인 점(기본). 0이 아니면 0.10~0.15만 받는다
+clean_max_laps: 1             # 이만큼 바퀴를 마치면 집에 서서 다음 바퀴를 시작하지 않는다(CLEAN_LAPS_END). 0이면 끝없이 돈다. 관제를 띄운 동안 세고, 다시 띄우거나 reinstate면 처음부터 센다
+clean_avoid: true             # true면 청소 줄 위 장애물을 청소 로봇 전역 비용 지도의 치명 칸으로 보고 닿기 전에 멈추고, 같은 줄 너머 첫 빈자리로 돌아가 줄을 잇는다(clean_avoid.py). 기본 끔
+2026-12-13T00:22:45+09:00 stop_ca: runner=519 launch=690 bag=691 mover= domain=76 partition=ca_h4_1_519
+launch still alive 60 s after SIGINT: stopping the whole group
+2026-12-13T00:24:17+09:00 stop_ca: runner 519 still alive 90 s after TERM: stopping its launch, bag and mover first
+2026-12-13T00:24:31+09:00 stop_ca: KILL runner 519
+2026-12-13T00:24:31+09:00 stop_ca: done, left in domain 76: 

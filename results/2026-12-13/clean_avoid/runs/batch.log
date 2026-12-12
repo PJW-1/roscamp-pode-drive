@@ -1,0 +1,64 @@
+2026-12-12T23:44:43+09:00 installed feature numbers differ from README 1.1: batch stops
+2026-12-12T23:45:12+09:00 batch start build=ca1213b sha=2cced99804204164b142c3e4b7c5a8215cde4639 kit=/home/pjw/gg_build/rs1210/ca1213b/src/results/2026-12-13/clean_avoid kit_from=9b142395d93207bf2af6c920538c3bb193ebdc97
+2026-12-12T23:45:12+09:00 s1 1 start (domain 76, try 1)
+2026-12-12T23:50:29+09:00 s1 1 rc=4 ": 12.13, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}, {"span": [1, 0.588, 0.413, 0.138, 0.413], "gap_t": 12.3, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}], "unparsed_span_events": 0, "solid_min_gap": 0.0101, "stands_over": []}} 
+2026-12-12T23:50:29+09:00 s2 1 start (domain 75, try 1)
+2026-12-12T23:52:45+09:00 s1_2 not run: s1_1에서 원인 확인: 줄 0의 모든 점이 금지 구역에서 0.185 m 안이라 돌아가는 다리가 우회 띠 규칙으로 늘 거절됨(결정적 기하, 같은 결과)
+2026-12-12T23:52:46+09:00 s1_3 not run: s1_1에서 원인 확인: 줄 0의 모든 점이 금지 구역에서 0.185 m 안이라 돌아가는 다리가 우회 띠 규칙으로 늘 거절됨(결정적 기하, 같은 결과)
+2026-12-12T23:55:31+09:00 s2 1 rc=4 ": 50.61, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}, {"span": [7, 1.663, 0.537, 1.163, 0.537], "gap_t": 50.8, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}], "unparsed_span_events": 0, "solid_min_gap": 0.0179, "stands_over": []}} 
+2026-12-12T23:55:31+09:00 s3 1 start (domain 76, try 1)
+2026-12-12T23:55:44+09:00 s2_2 not run: s2_1에서 원인 확인: 줄 6의 모든 점이 북쪽 금지 구역 (0.5, 0.794, 1.574, 0.98)에서 0.185 m 안이라 돌아가는 다리가 우회 띠 규칙으로 늘 거절됨(결정적 기하, 같은 결과)
+2026-12-12T23:55:45+09:00 s2_3 not run: s2_1에서 원인 확인: 줄 6의 모든 점이 북쪽 금지 구역 (0.5, 0.794, 1.574, 0.98)에서 0.185 m 안이라 돌아가는 다리가 우회 띠 규칙으로 늘 거절됨(결정적 기하, 같은 결과)
+2026-12-13T00:00:08+09:00 s3 1 rc=0 ": 13.42, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}, {"span": [1, 0.588, 0.413, 0.138, 0.413], "gap_t": 13.8, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}], "unparsed_span_events": 0, "solid_min_gap": 0.0194, "stands_over": []}} 
+2026-12-13T00:00:08+09:00 s1 2 already judged, skip
+2026-12-13T00:00:08+09:00 s2 2 already judged, skip
+2026-12-13T00:00:08+09:00 s3 2 start (domain 75, try 1)
+2026-12-13T00:04:50+09:00 s3 2 rc=0 t": 13.12, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}, {"span": [1, 0.588, 0.413, 0.138, 0.413], "gap_t": 13.3, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}], "unparsed_span_events": 0, "solid_min_gap": 0.019, "stands_over": []}} 
+2026-12-13T00:04:50+09:00 s1 3 already judged, skip
+2026-12-13T00:04:50+09:00 s2 3 already judged, skip
+2026-12-13T00:04:50+09:00 s3 3 start (domain 76, try 1)
+2026-12-13T00:09:33+09:00 s3 3 rc=0 ": 13.22, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}, {"span": [1, 0.588, 0.413, 0.138, 0.413], "gap_t": 13.4, "retries": 1, "retries_before_gap": 0, "skipped": 1, "skipped_after_retry": 1}], "unparsed_span_events": 0, "solid_min_gap": 0.0178, "stands_over": []}} 
+2026-12-13T00:09:33+09:00 h4 1 start (domain 75, try 1)
+2026-12-13T00:17:05+09:00 h4 1 invalid: WSL down at 00:10:01 (Hyper-V host compute service crash), moved to 1_on_inv1
+2026-12-13T00:17:06+09:00 batch start build=ca1213b sha=2cced99804204164b142c3e4b7c5a8215cde4639 kit=/home/pjw/gg_build/rs1210/ca1213b/src/results/2026-12-13/clean_avoid kit_from=9b142395d93207bf2af6c920538c3bb193ebdc97
+2026-12-13T00:17:06+09:00 s1 1 already judged, skip
+2026-12-13T00:17:06+09:00 s2 1 already judged, skip
+2026-12-13T00:17:06+09:00 s3 1 already judged, skip
+2026-12-13T00:17:06+09:00 s1 2 already judged, skip
+2026-12-13T00:17:06+09:00 s2 2 already judged, skip
+2026-12-13T00:17:06+09:00 s3 2 already judged, skip
+2026-12-13T00:17:06+09:00 s1 3 already judged, skip
+2026-12-13T00:17:06+09:00 s2 3 already judged, skip
+2026-12-13T00:17:06+09:00 s3 3 already judged, skip
+2026-12-13T00:17:06+09:00 h4 1 start (domain 76, try 1)
+2026-12-13T00:24:34+09:00 h4 1 invalid: stopped early, rtf 0.50 under other windows' load, moved to 1_on_inv2
+2026-12-13T00:25:19+09:00 batch start build=ca1213b sha=2cced99804204164b142c3e4b7c5a8215cde4639 kit=/home/pjw/gg_build/rs1210/ca1213b/src/results/2026-12-13/clean_avoid kit_from=9b142395d93207bf2af6c920538c3bb193ebdc97
+2026-12-13T00:25:19+09:00 s1 1 already judged, skip
+2026-12-13T00:25:19+09:00 s2 1 already judged, skip
+2026-12-13T00:25:19+09:00 s3 1 already judged, skip
+2026-12-13T00:25:19+09:00 s1 2 already judged, skip
+2026-12-13T00:25:19+09:00 s2 2 already judged, skip
+2026-12-13T00:25:19+09:00 s3 2 already judged, skip
+2026-12-13T00:25:19+09:00 s1 3 already judged, skip
+2026-12-13T00:25:19+09:00 s2 3 already judged, skip
+2026-12-13T00:25:19+09:00 s3 3 already judged, skip
+2026-12-13T00:25:19+09:00 h4 1 start (domain 76, try 1)
+2026-12-13T00:33:32+09:00 h4 1 rc=5 {"run": "1_on", "scene": "h4", "verdict": "invalid", "why": ["real-time factor 0.873 (< 0.9 or missing)"]} 
+2026-12-13T00:33:32+09:00 moved to /home/pjw/gz_runs/ca1213/h4/1_on_inv1, run again
+2026-12-13T00:33:32+09:00 h4 1 start (domain 75, try 2)
+2026-12-13T00:43:58+09:00 h4 1 rc=5 {"run": "1_on", "scene": "h4", "verdict": "invalid", "why": ["real-time factor 0.876 (< 0.9 or missing)"]} 
+2026-12-13T00:43:58+09:00 h4 1 invalid twice in a row: batch stops
+2026-12-13T01:56:25+09:00 h4 1 4th attempt moved to 1_on_inv3 before a re-run in the next lock slot
+2026-12-13T02:22:20+09:00 batch start build=ca1213b sha=2cced99804204164b142c3e4b7c5a8215cde4639 kit=/home/pjw/gg_build/rs1210/ca1213b/src/results/2026-12-13/clean_avoid kit_from=9b142395d93207bf2af6c920538c3bb193ebdc97
+2026-12-13T02:22:20+09:00 s1 1 already judged, skip
+2026-12-13T02:22:20+09:00 s2 1 already judged, skip
+2026-12-13T02:22:20+09:00 s3 1 already judged, skip
+2026-12-13T02:22:20+09:00 s1 2 already judged, skip
+2026-12-13T02:22:20+09:00 s2 2 already judged, skip
+2026-12-13T02:22:20+09:00 s3 2 already judged, skip
+2026-12-13T02:22:20+09:00 s1 3 already judged, skip
+2026-12-13T02:22:20+09:00 s2 3 already judged, skip
+2026-12-13T02:22:20+09:00 s3 3 already judged, skip
+2026-12-13T02:22:20+09:00 h4 1 start (domain 76, try 1)
+2026-12-13T02:33:10+09:00 h4 1 rc=0 to": 554.0, "silent_s": 20.1, "at": [0.132, 0.327], "last_event": "CLEAN_LINE_WAIT", "announced": true}], "clean_stuck": 0, "n_truth": 15710, "avoid_counts": {"CLEAN_AVOID_STOP": 0, "CLEAN_AVOID_AROUND": 0, "CLEAN_AVOID_GAP": 0, "CLEAN_AVOID_RETRY": 0, "CLEAN_SKIPPED": 0, "CLEAN_LEG_REFUSED": 0}}}} 
+2026-12-13T02:33:10+09:00 batch done

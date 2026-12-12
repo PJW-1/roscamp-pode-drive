@@ -1,0 +1,1 @@
+{"run": "1_on", "scene": "h4", "verdict": "invalid", "why": ["real-time factor 0.876 (< 0.9 or missing)"]}

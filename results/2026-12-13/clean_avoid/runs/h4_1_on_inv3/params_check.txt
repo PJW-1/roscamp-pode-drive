@@ -1,0 +1,1 @@
+params src /home/pjw/gg_build/rs1210/ca1213b/src/build/fleet_core/fleet_core/data/fleet_params.yaml diff {'clean_edge_every': (0, 1), 'clean_edge_corner_radius_m': (0, 0.12), 'clean_max_laps': (0, 1), 'clean_avoid': (False, True)}

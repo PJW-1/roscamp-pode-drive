@@ -1,0 +1,1 @@
+WSL went down 2026-12-13 00:10:01 (Windows: Hyper-V host compute service terminated unexpectedly); run killed 28 s after start
