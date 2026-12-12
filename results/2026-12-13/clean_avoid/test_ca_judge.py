@@ -388,3 +388,12 @@ def test_h4_missing_dock_or_o_in_value_is_undetermined():
     import h4ca_judge as hj
     r = hj.combine({"items": H4_ITEMS}, {}, None, CLEANER)
     assert r["verdict"] == "undetermined" and cj.exit_code(r["verdict"]) == 5
+
+def test_objects_can_be_placed_before_the_cleaner_reaches_their_line(plan_lines):
+    # 바퀴 시작 자리 P-1, 나가는 길 E-1, 물체 줄의 시작점 모두에서 놓을 수 있어야 한다(놓기가 늦어도 줄 앞에서 놓임)
+    for sc in cs.SCENES.values():
+        for o in sc.objects:
+            for p in ((0.12, 0.103), (0.12, 0.24), plan_lines[o.line][0]):
+                assert math.dist(p, o.xy) > cs.SPAWN_CLEAR, (o.name, p)
+            x0, y0, x1, y1 = o.rect()
+            assert cs.SPAWN_CLEAR > 0.0844 + math.hypot(x1 - x0, y1 - y0) / 2

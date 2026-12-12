@@ -20,7 +20,10 @@ from dataclasses import dataclass
 LIMIT_S = 900.0  # 판 상한(시뮬 초)
 END_AFTER_S = 3.0  # CLEAN_LAPS_END 뒤 이만큼 더 기록하고 끝낸다
 CLEANER = "pode3"
-SPAWN_CLEAR = 0.35  # 놓기 전에 청소 로봇 중심이 물체 중심에서 이만큼 밖(옛 board_mover와 같다)
+# 놓기 전에 청소 로봇 중심이 물체 중심에서 이만큼 밖. 옛 board_mover는 0.35였으나 S1 상자는 P-1에서 0.36 m라 그 값이면
+# 놓기가 조금만 늦어도 로봇이 줄 0을 지난 뒤에야 놓인다. 0.25는 몸 반경 0.085 + 물체 반대각 0.078보다 크고, P-1 · E-1 ·
+# 줄 0 시작점(물체 중심에서 0.28 m 이상)에서도 놓인다
+SPAWN_CLEAR = 0.25
 SCENARIO = "v7_cleaner_alone.yaml"  # 이 폴더의 파일
 TRIGGER = "CLEAN_LAP_START"
 
