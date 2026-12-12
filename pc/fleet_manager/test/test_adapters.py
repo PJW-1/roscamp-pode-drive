@@ -568,9 +568,9 @@ def test_costmap_runs_packs_lethal_cells_row_by_row():
     msg.info.origin.orientation.w = 1.0
     msg.data = [100, 100, 0, -1, 99, 100, 100, 100]
     assert adapters.costmap_runs(msg) == (0.01, -0.15, -0.2, 4, 2, [(0, 2), (5, 3)])
-    msg.header.frame_id = "pode3/map"
+    msg.header.frame_id = "/map"
     assert adapters.costmap_runs(msg)[5] == [(0, 2), (5, 3)]
-    for frame in ("odom", "", "pode3/odom"):
+    for frame in ("odom", "", "pode3/odom", "pode3/map", "other/map"):
         msg.header.frame_id = frame
         with pytest.raises(ValueError):
             adapters.costmap_runs(msg)

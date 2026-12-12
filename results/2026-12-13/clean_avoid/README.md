@@ -49,7 +49,7 @@
 
 - a. 접촉 0: 판 전체에서 pode3의 참 자세 발자국과 놓인 물체, 진열대, 벽 사이 최소 틈이 0보다 크다. 발자국은 lap 도구와 같은 `fleet_core.coverage.FOOTPRINT`다. 물체를 놓은 때부터 판 끝까지(첫 표본 앞 틈도 포함) 참 자세 간격이 0.5 s를 넘으면 판정하지 못한다. 이 비교는 반올림하지 않은 값으로 한다.
 - b. 물체 앞 정지: 물체의 줄에 `CLEAN_AVOID_STOP`이 물체와 닿기 전에 있다. 그 사건의 lethal 점은 물체에서 0.10 m 안이어야 한다. 그 순간 몸과 물체의 틈은 0보다 크다.
-- c. 같은 줄 잇기(S1, S2): 그 줄의 `CLEAN_AVOID_AROUND` 뒤에 `CLEAN_SENT line k`가 있고, 그 뒤에 `CLEAN_LINE_DONE line k`가 있다. 그 `CLEAN_SENT`부터 그 `CLEAN_LINE_DONE`까지의 참 자세 가운데, 중심이 줄 위(옆으로 0.05 m 안)에 있으면서 물체 너머 면에 몸 뒤 길이 0.076을 더한 곳보다 줄 방향으로 더 나간 표본이 하나 이상 있다. 돌아가는 다리 동안(`CLEAN_AVOID_AROUND` ~ `CLEAN_SENT`) 지난 것은 세지 않는다. 돌아가는 다리는 너머 면에서 약 0.12 m 나간 복귀점에서 끝나므로, 다시 보낸 줄 다리는 그 복귀점부터 줄 위를 달린다.
+- c. 같은 줄 잇기(S1, S2): 그 줄의 `CLEAN_AVOID_AROUND` 뒤에 `CLEAN_SENT line k`가 있고, 그 뒤에 `CLEAN_LINE_DONE line k`가 있다. 그 `CLEAN_SENT`부터 그 `CLEAN_LINE_DONE`까지의 참 자세 가운데, 중심이 줄 위(옆으로 0.05 m 안)에 있으면서 물체 너머 면에 몸 뒤 길이 0.076을 더한 곳 이상으로 줄 방향으로 나간 표본이 하나 이상 있다. 돌아가는 다리 동안(`CLEAN_AVOID_AROUND` ~ `CLEAN_SENT`) 지난 것은 세지 않는다. 돌아가는 다리는 너머 면에서 약 0.12 m 나간 복귀점에서 끝나므로, 다시 보낸 줄 다리는 그 복귀점부터 줄 위를 달린다.
 - d. 건너뛴 구간(S3): 물체 줄에 `CLEAN_AVOID_GAP`이 있다. 기록된 건너뛴 구간마다 같은 구간의 `CLEAN_AVOID_RETRY`가 정확히 하나 있고, 그것은 그 구간의 첫 `CLEAN_AVOID_GAP` 뒤에 있다. 또 같은 구간의 `CLEAN_SKIPPED`가 정확히 하나 있고, 그것은 그 `CLEAN_AVOID_RETRY` 뒤에 있다. `CLEAN_AVOID_RETRY`가 `CLEAN_AVOID_GAP`보다 앞서거나 `CLEAN_SKIPPED`가 둘 이상이면 못 지킨 것이다. 구간은 줄 번호와 두 끝 좌표로 맞추고(0.002 m 안), 같은 구간의 `CLEAN_AVOID_GAP`이 여러 번 나와도 한 구간으로 센다.
 - e. `CLEAN_LAPS_END`가 있다.
 - f. `CLEAN_LAP_START`부터 `CLEAN_LAPS_END`까지, pode3 사건 없이 10 s 넘게 선 일이 없다. 선 것은 참 속도 0.01 m/s 아래이고 yaw 속도 0.05 rad/s 아래인 것이다.

@@ -221,6 +221,23 @@ def test_s3_needs_a_gap_on_the_object_line():
     assert cj.judge(facts("s3", seq, ev))["items"]["d_retry_once_then_skipped"] is False
 
 
+
+def test_s3_gap_must_reach_the_line_end():
+    seq, ev = s3_run()
+    ev = [(t, c, s, d.replace("-(0.588, 0.312)", "-(0.400, 0.312)")) for t, c, s, d in ev]
+    assert cj.judge(facts("s3", seq, ev))["items"]["d_retry_once_then_skipped"] is False
+
+
+def test_s3_events_at_the_same_time_are_not_in_order():
+    seq, ev = s3_run()
+    t_gap = next(t for t, c, _, _ in ev if c == "CLEAN_AVOID_GAP")
+    same_gap = [(t_gap if c == "CLEAN_AVOID_RETRY" else t, c, s, d) for t, c, s, d in ev]
+    assert cj.judge(facts("s3", seq, same_gap))["items"]["d_retry_once_then_skipped"] is False
+    t_retry = next(t for t, c, _, _ in ev if c == "CLEAN_AVOID_RETRY")
+    same_retry = [(t_retry if c == "CLEAN_SKIPPED" else t, c, s, d) for t, c, s, d in ev]
+    assert cj.judge(facts("s3", seq, same_retry))["items"]["d_retry_once_then_skipped"] is False
+
+
 # ---- e · f · g ----
 def test_no_laps_end_fails_e_and_f_is_not_judged():
     seq, ev = s1_run()

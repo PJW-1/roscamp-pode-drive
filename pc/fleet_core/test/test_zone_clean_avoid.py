@@ -300,7 +300,19 @@ def test_a_free_spot_must_lie_inside_the_costmap():
     part = LethalMap(RES, full.ox + i0 * RES, full.oy, i1 - i0, full.height, cells, w.now)
     m = w.t._robots[CLEANER_NAME]
     assert w.t._avoid_free(m, part, w.job.segs[k], 0.30) is None
-    assert w.t._avoid_free(m, full, w.job.segs[k], 0.30) is not None
+    s_full = w.t._avoid_free(m, full, w.job.segs[k], 0.30)
+    assert s_full is not None
+    # 빈자리 중심은 지도 안이어도 몸 + 여유 원 일부가 지도 밖이면 고르지 않는다
+    q = w.at(a, b, s_full)
+    edge = q[0] + u[0] * 0.05
+    x0, x1 = sorted((a[0] - u[0] * 0.05, edge))
+    i0 = max(0, math.floor((x0 - full.ox) / RES))
+    i1 = min(full.width, math.ceil((x1 - full.ox) / RES))
+    cells = frozenset((j * (i1 - i0) + (i - i0)) for i in range(i0, i1) for j in range(full.height)
+                      if j * full.width + i in full.cells)
+    short = LethalMap(RES, full.ox + i0 * RES, full.oy, i1 - i0, full.height, cells, w.now)
+    assert short.inside(q)
+    assert w.t._avoid_free(m, short, w.job.segs[k], 0.30) != s_full
 
 
 def _retry_ready(w):

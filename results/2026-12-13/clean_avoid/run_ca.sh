@@ -61,13 +61,15 @@ t0=$(date +%s)
 # 감시 도구와 bag을 launch 앞에 띄운다(첫 CLEAN_LAP_START를 놓치지 않게, 12-11 lap 도구와 같다). 잠금 fd는 넘기지 않는다
 setsid python3 "$HERE/ca_mover.py" --run "$RUN" --out "$OUT" > "$OUT/ca_mover.log" 2>&1 7>&- &
 wpid=$!
+echo "mover $wpid" >> "$OUT/pids.txt"
 # shellcheck disable=SC2086
 setsid ros2 bag record -o "$OUT/bag" -s mcap $TOPICS > "$OUT/bag.log" 2>&1 7>&- &
 bpid=$!
+echo "bag $bpid" >> "$OUT/pids.txt"
 sleep 5
 setsid "${LAUNCH[@]}" "${ARGS[@]}" > "$OUT/launch.log" 2>&1 7>&- &
 lpid=$!
-printf 'mover %s\nbag %s\nlaunch %s\n' "$wpid" "$bpid" "$lpid" >> "$OUT/pids.txt"
+echo "launch $lpid" >> "$OUT/pids.txt"
 say "[$RUN] started: mover $wpid bag $bpid launch $lpid"
 echo "# t_s mem_available_mb" > "$OUT/mem.txt"
 why=""

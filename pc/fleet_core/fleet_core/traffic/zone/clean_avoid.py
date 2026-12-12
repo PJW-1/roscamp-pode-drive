@@ -226,8 +226,9 @@ class CleanAvoid:
             cell = plan.grid.cell(q)
             if cell is None or not plan.free[cell[1], cell[0]]:
                 continue
-            # 비용 지도가 덮지 않는 곳은 비었는지 모른다
-            if not lmap.inside(q):
+            # 비용 지도가 덮지 않는 곳은 비었는지 모른다: 몸 + 여유 원이 통째로 지도 안이어야 한다
+            if not (lmap.inside((q[0] - reach, q[1] - reach))
+                    and lmap.inside((q[0] + reach, q[1] + reach))):
                 continue
             if self._avoid_lethal(m, lmap, q, reach, robots=False) is None:
                 return s

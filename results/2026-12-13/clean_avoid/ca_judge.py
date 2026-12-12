@@ -163,7 +163,8 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
     for o in sc.objects:
         placed, pose, err = object_state(mover, o, single)
         row = {"name": o.name, "line": o.line, "xy": list(o.xy), "placed": placed, "model_xy": pose, "model_err": err,
-               "min_gap": None, "inside": False, "first_contact": None, "stop": None, "around": None}
+               "min_gap": None, "inside": False, "first_contact": None, "stop": None, "around": None,
+               "line_end": None if lines is None else list(lines[o.line][1])}
         if placed is not None and pose is not None:
             rect = gc.box_rect(pose, o.half, o.half_y)
             least = math.inf
@@ -240,8 +241,8 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
         rts = [t for t, k in retries if same_span(k, g)]
         sks = [t for t, k in skips if same_span(k, g)]
         spans.append({"span": list(g), "gap_t": round(t_gap, 2), "retries": len(rts),
-                      "retries_before_gap": sum(1 for t in rts if t < t_gap), "skipped": len(sks),
-                      "skipped_after_retry": sum(1 for t in sks if len(rts) == 1 and t >= rts[0])})
+                      "retries_before_gap": sum(1 for t in rts if t <= t_gap), "skipped": len(sks),
+                      "skipped_after_retry": sum(1 for t in sks if len(rts) == 1 and t > rts[0])})
     f["spans"] = spans
     f["unparsed_span_events"] = sum(1 for _, c, _, d in mine if c in ("CLEAN_AVOID_GAP", "CLEAN_AVOID_RETRY",
                                                                       "CLEAN_SKIPPED") and span_key(d) is None)
@@ -315,11 +316,18 @@ def judge(f) -> dict:
         it["d_retry_once_then_skipped"] = "n/a"
     else:
         it["c_continue_line"] = "n/a"
-        on_line = all(any(s["span"][0] == o["line"] for s in f["spans"]) for o in f["objects"])
-        it["d_retry_once_then_skipped"] = (on_line and bool(f["spans"]) and f["unparsed_span_events"] == 0
-                                           and all(s["retries"] == 1 and s["retries_before_gap"] == 0
-                                                   and s["skipped"] == 1 and s["skipped_after_retry"] == 1
-                                                   for s in f["spans"]))
+        # 물체 줄에서 남은 부분을 줄 끝까지 건너뛴 구간이 있어야 한다(구간 끝이 줄 끝, 0.002 m 안)
+        def to_end(o):
+            end = o.get("line_end")
+            if end is None:
+                return None
+            return any(s["span"][0] == o["line"] and math.dist(s["span"][3:5], end) <= COORD_TOL_M
+                       for s in f["spans"])
+        on_line = _all(to_end(o) for o in f["objects"])
+        pairs_ok = (bool(f["spans"]) and f["unparsed_span_events"] == 0
+                    and all(s["retries"] == 1 and s["retries_before_gap"] == 0
+                            and s["skipped"] == 1 and s["skipped_after_retry"] == 1 for s in f["spans"]))
+        it["d_retry_once_then_skipped"] = False if not pairs_ok or on_line is False else on_line
     it["e_laps_end"] = f["laps_end"] is not None
     it["f_no_silent_stand_over_10s"] = None if f["laps_end"] is None or f["lap_start"] is None else not f["stands_over"]
     it["g_clean_stuck_0"] = f["clean_stuck"] == 0

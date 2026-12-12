@@ -53,8 +53,8 @@ if runner_ok; then
     stop_members "$launch" 60 launch
     stop_members "$bag" 30
     stop_members "$mover" 30
-    log "KILL runner $runner"
-    kill -KILL "$runner"
+    # 기다리는 동안 실행기가 끝나 PID가 남에게 다시 쓰였을 수 있다: 신원을 다시 보고 KILL한다
+    if runner_ok; then log "KILL runner $runner"; kill -KILL "$runner"; fi
   fi
 elif [ -n "$runner" ] && kill -0 "$runner" 2>/dev/null; then
   log "PID $runner is no longer this run's runner, not signalled: $(cmd "$runner")"
