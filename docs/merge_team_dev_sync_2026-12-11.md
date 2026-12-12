@@ -160,7 +160,9 @@
 - 헤드리스 근거(서브에이전트 실행, 기록은 WSL `~/gg_build/realpark/headless_real` · `headless_default`, 창 2가 로그를 다시 셈): `pc.launch.py use_fake:=true fake_robots:=none dock_wait_robots:="pode1 pode2 pode3" map_file:=v7` + `real_three_orders` 사본, 가짜 로봇 셋은 자체 Dock 서버 이름을 바꿔 PC 대역이 모든 Dock을 받게 함(DOCK_STUB=1과 같은 효과).
   - `params_file:=fleet_params_real.yaml`: `scenario PASS: shipped 4 … in 145 s`, 대역 거절("not a station") 0, `DOCK_FRONT` 0, 후진 주차 끝(`RETREAT_DONE`) 줄 6, 격리 0.
   - 기본 파일(`dock_front: true`): `scenario FAIL: shipped 4 … in 1800 s`, 대역 거절 9, `DOCK_FRONT` 34, 격리 15, 후진 주차 0.
-- **남은 위험:** `fleet_params_real.yaml`을 기본으로 읽는 launch · 스크립트가 없다. `pc.launch.py` 머리의 실물 실행 예시에도 `params_file`이 없다. 개인 실물 키트는 `fleet.sh`가 기본 파일 사본에 `dock_front: false`를 써서 피한다(`fleet_params.sh`, 대역 모드에서 `DOCK_FRONT=true`는 거절). 팀 PR 부록 4번에 적었다. launch 기본을 바꿀지는 팀 공용 파일이라 사용자 결정으로 남긴다.
+- **남은 위험과 키트 고침:** `fleet_params_real.yaml`을 기본으로 읽는 launch · 스크립트가 없다. `pc.launch.py` 머리의 실물 실행 예시에도 `params_file`이 없다. launch 기본을 바꿀지는 팀 공용 파일이라 사용자 결정으로 남긴다(팀 PR 부록 4번).
+  - 처음 적은 "개인 키트는 사본에 `dock_front: false`를 써서 피한다"는 release 쪽(`da6927333`의 `fleet_params.sh`, 대역 모드에서 `DOCK_FRONT=true` 거절)에만 맞았다. 이 브랜치와 main의 `tools/real_pode/transport_cleaner/fleet.sh`는 기본 파일에서 `clean_max_laps`만 바꾸고 다른 키의 변경을 거절했다. 그래서 이 동기화를 main에 넣으면 main 키트로 띄운 실물 판의 주차가 `Dock(P-x)` 거절로 깨진다(Codex 검토 [확정], 창 2가 코드로 확인).
+  - 고침(이 브랜치): `fleet.sh`가 사본의 `dock_front: true`를 `false`로 바꾸고, 확인 코드가 `clean_max_laps` · `dock_front` 밖의 변경과 켜진 `dock_front`를 거절한다. 시험 `tools/real_pode/transport_cleaner/test_fleet_dock.sh`(임시 저장소 + 가짜 ros2 + 진짜 `load_params`): 고치기 전 FAIL(사본 `dock_front: true`), 고친 뒤 PASS 8/8. release를 다시 만들 때는 release의 `fleet.sh` · `fleet_params.sh`가 이 일을 하므로 충돌이 나면 release 쪽을 쓴다.
 - [추측] 실물 로봇의 후진 주차(Retreat)는 개인 main과 같은 길이다. 이번에 실물로 보지는 않았다.
 
 ## 1. 병합과 판 뒤에 더한 고침
