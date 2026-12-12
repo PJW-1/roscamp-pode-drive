@@ -310,6 +310,7 @@ def main(argv=None) -> int:
     with ProcessPoolExecutor(max_workers=args.jobs or None) as pool:
         runs = list(pool.map(_run, tasks))
     by = {c: [r for r in runs if r["condition"] == c] for c in conditions}
+    base = {ON: by[OFF]} if ON in conditions else {}  # 켬 판정이 견줄 같은 seed 꺼짐 판
     text = [map_line({LAYOUT}, {}), ""]
     code = 0
     if args.compare_baseline:
@@ -321,7 +322,6 @@ def main(argv=None) -> int:
             text += ["", f"기준 {args.baseline}과 다른 seed: {len(diff)}", *diff]
             code = 1 if diff else 0
     else:
-        base = {ON: by[OFF]} if ON in conditions else {}
         for c in conditions:
             text += [markdown(c, sets[c], by[c], base.get(c)), ""]
         judged = ON if ON in conditions else OFF

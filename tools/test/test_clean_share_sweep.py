@@ -1,4 +1,5 @@
 """clean_share_sweep의 순수 계산: 몸 틈, 옆 지나감, 끝 코드, 지문."""
+import json
 import math
 import sys
 from pathlib import Path
@@ -111,7 +112,7 @@ def test_verdict_fails_when_the_world_stops_more_bodies_than_with_it_off():
     assert not verdict([run(guard_stops=1), run(guard_stops=1)], off)
 
 
-def test_main_exit_code_follows_the_on_condition(monkeypatch):
+def test_main_exit_code_follows_the_on_condition(monkeypatch, tmp_path):
     import clean_share_sweep as css
 
     def fake(args):
@@ -150,6 +151,10 @@ def test_main_exit_code_follows_the_on_condition(monkeypatch):
         css.main(["--seeds", "1", "--on", "clean_share_width_m=0.5"])
     with pytest.raises(SystemExit):
         css.main(["--seeds", "1", "--on", "clean_share=false"])
+    # 꺼짐 지문 모드도 json을 쓴다
+    out = tmp_path / "before.json"
+    assert css.main(["--compare-baseline", "--seeds", "1", "2", "--json", str(out)]) == 0
+    assert [r["seed"] for r in json.loads(out.read_text(encoding="utf-8"))["runs"]] == [1, 2]
     # 켬 판만 돌려 guard_stops 비교를 건너뛸 수 없다
     with pytest.raises(SystemExit):
         css.main(["-c", "on", "--seeds", "3", "--on", "clean_share=true"])
