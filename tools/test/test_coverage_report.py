@@ -295,7 +295,10 @@ def test_help_runs_from_checkout():
 # ---- 시뮬 녹화 명령 ----
 def test_sim_record_adds_truth_and_clock_to_the_real_topics(tmp_path):
     real = (TOOLS / "real_pode" / "bag_record.sh").read_text(encoding="utf-8")
-    real_topics = re.search(r'"\^/\$1/\(([^)]*)\)\$"', real).group(1).split("|")
+    # bag_record.sh는 기본 토픽을 topics='...' 한 줄에 두고(스위치로 더 붙임) 명령 줄은 "^/$1/($3)$"로 그 변수를 쓴다.
+    # 명령 줄의 글자를 읽으면 "$3"이 토픽 이름으로 읽히므로 기본 목록 줄을 읽는다
+    real_topics = re.search(r"^\s*topics='([^']*)'", real, re.M).group(1).split("|")
+    assert "scan" in real_topics and not any(t.startswith("$") for t in real_topics), real_topics
     fake = tmp_path / "bin"
     fake.mkdir()
     (fake / "ros2").write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$FAKE_DIR/ros2.args"\n')
