@@ -184,7 +184,7 @@
 - **R0:** 창 1의 plan_keep 고침이 바꾼 `robots.sh` · `test_robots.sh`를 포함해, release 트리에 있는 키트 시험을 그대로 돈다. 관제 파라미터 사본의 다른 키는 0.8과 같은 넷이어야 한다(plan_keep은 로봇 쪽 스위치라 관제 파라미터 사본에 들지 않는다고 본다. 창 1 커밋이 관제 키를 더해 사본이 달라지면 기준대로 불합격으로 적는다).
 - **R4:** 동기화로 수동 출고가 들어왔으므로 `09793918e`의 R4(NOT_IMPLEMENTED)와 달리 실제로 판정된다.
 - **R6:** 청소 로봇 O_IN 앞 초는 0.2대로 기록만 한다. 11:45 지시의 "191.6 s 넘으면 막힘"은 판정 항목에 넣지 않고(`09793918e`와 같은 잣대), 넘으면 보고에 따로 적는다.
-- **결과 폴더:** 헤드리스 `~/gg_build/r1214`(지난 `09793918e` 결과는 이 브랜치 `headless/`에 있고, 판을 시작하면 지워진다), Gazebo `~/gz_runs/r1214/b1`. 도메인 · 잠금 · 가드는 0.1 그대로(Gazebo는 15:00 잠금 순서 3번, 칸 1).
+- **결과 폴더:** 헤드리스 `~/gg_build/r1214`(지난 `09793918e` 결과는 이 브랜치 `headless/`에 있고, 판을 시작하면 지워진다), Gazebo `~/gz_runs/r1214/b1`, 종합 표 이 폴더 `verdict_b/`(`rel_judge.py final ~/gg_build/r1214 ~/gz_runs/r1214/b1`). 도메인 · 잠금 · 가드는 0.1 그대로(Gazebo는 15:00 잠금 순서 3번, 칸 1). `REL_GZ_ON_FAIL`을 빈 값으로 주면 기본(stop)이다.
 
 **알려진 한계(판 전):**
 - 0.8의 한계 그대로(Gazebo는 `dock_front` 켬 + 시뮬 도크 대역, 실물은 `dock_front` 끔 + PC 대역).
@@ -213,6 +213,8 @@ MSYS_NO_PATHCONV=1 wsl -e env REL_GZ_ON_FAIL=continue bash /mnt/c/Users/pjw/ros2
 
 ```bash
 MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts/rel_judge.py final ~/gg_build/r1214 ~/gz_runs/r1214/a1 --out /mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/verdict'
+# 0.9(release/demo-1214b): Gazebo 폴더 b1, 종합 표는 verdict_b에(09793918e의 verdict/는 그대로 둔다)
+MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts/rel_judge.py final ~/gg_build/r1214 ~/gz_runs/r1214/b1 --out /mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/verdict_b'
 ```
 
 - `rel_gz.sh`는 시작 전에 칸 잠금 파일이 두 칸 가운데 하나이고 이 셸이 쥐었는지, 빌드 소스 HEAD가 `REL`이고 `install/.built_head`가 같은지, 창 3 실행기가 고친 것(도메인 환경 변수 · `stop_launch`)인지, `R`이 새 폴더인지 본다. 하나라도 아니면 시작하지 않는다.
