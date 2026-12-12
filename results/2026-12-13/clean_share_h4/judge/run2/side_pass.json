@@ -1,0 +1,609 @@
+{
+ "events": [
+  {
+   "t": 77.51,
+   "carrier": "pode1",
+   "dist_m": 0.375,
+   "carrier_xy": [
+    0.192,
+    0.656
+   ],
+   "cleaner_xy": [
+    0.14,
+    0.285
+   ],
+   "carrier_mps": 0.04,
+   "cleaner_mps": 0.05,
+   "in_west": true,
+   "cleaner_on_line": true,
+   "carrier_moving": true,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": true
+  }
+ ],
+ "candidates": [
+  {
+   "t": 0.04,
+   "carrier": "pode2",
+   "dist_m": 0.26,
+   "carrier_xy": [
+    0.38,
+    0.103
+   ],
+   "cleaner_xy": [
+    0.12,
+    0.103
+   ],
+   "carrier_mps": null,
+   "cleaner_mps": null,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": false,
+   "cleaner_moving": false,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 25.78,
+   "carrier": "pode2",
+   "dist_m": 0.224,
+   "carrier_xy": [
+    0.38,
+    0.103
+   ],
+   "cleaner_xy": [
+    0.405,
+    0.325
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.12,
+   "in_west": false,
+   "cleaner_on_line": true,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [
+    26.4
+   ],
+   "side_pass": false
+  },
+  {
+   "t": 27.86,
+   "carrier": "pode2",
+   "dist_m": 0.24,
+   "carrier_xy": [
+    0.38,
+    0.103
+   ],
+   "cleaner_xy": [
+    0.491,
+    0.316
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.023,
+   "in_west": false,
+   "cleaner_on_line": true,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [
+    26.4
+   ],
+   "side_pass": false
+  },
+  {
+   "t": 30.38,
+   "carrier": "pode2",
+   "dist_m": 0.321,
+   "carrier_xy": [
+    0.38,
+    0.194
+   ],
+   "cleaner_xy": [
+    0.48,
+    0.499
+   ],
+   "carrier_mps": 0.003,
+   "cleaner_mps": 0.0,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": false,
+   "cleaner_moving": false,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 32.72,
+   "carrier": "pode2",
+   "dist_m": 0.256,
+   "carrier_xy": [
+    0.519,
+    0.246
+   ],
+   "cleaner_xy": [
+    0.48,
+    0.499
+   ],
+   "carrier_mps": 0.081,
+   "cleaner_mps": 0.0,
+   "in_west": true,
+   "cleaner_on_line": false,
+   "carrier_moving": true,
+   "cleaner_moving": false,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 77.51,
+   "carrier": "pode1",
+   "dist_m": 0.375,
+   "carrier_xy": [
+    0.192,
+    0.656
+   ],
+   "cleaner_xy": [
+    0.14,
+    0.285
+   ],
+   "carrier_mps": 0.04,
+   "cleaner_mps": 0.05,
+   "in_west": true,
+   "cleaner_on_line": true,
+   "carrier_moving": true,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": true
+  },
+  {
+   "t": 80.75,
+   "carrier": "pode1",
+   "dist_m": 0.354,
+   "carrier_xy": [
+    0.379,
+    0.398
+   ],
+   "cleaner_xy": [
+    0.136,
+    0.14
+   ],
+   "carrier_mps": 0.12,
+   "cleaner_mps": 0.0,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": true,
+   "cleaner_moving": false,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 94.61,
+   "carrier": "pode2",
+   "dist_m": 0.361,
+   "carrier_xy": [
+    0.365,
+    0.807
+   ],
+   "cleaner_xy": [
+    0.212,
+    0.48
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.029,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [
+    94.5,
+    94.6
+   ],
+   "side_pass": false
+  },
+  {
+   "t": 101.3,
+   "carrier": "pode2",
+   "dist_m": 0.381,
+   "carrier_xy": [
+    0.189,
+    0.658
+   ],
+   "cleaner_xy": [
+    0.161,
+    0.278
+   ],
+   "carrier_mps": 0.032,
+   "cleaner_mps": 0.001,
+   "in_west": true,
+   "cleaner_on_line": false,
+   "carrier_moving": true,
+   "cleaner_moving": false,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 103.43,
+   "carrier": "pode2",
+   "dist_m": 0.372,
+   "carrier_xy": [
+    0.281,
+    0.557
+   ],
+   "cleaner_xy": [
+    0.148,
+    0.209
+   ],
+   "carrier_mps": 0.12,
+   "cleaner_mps": 0.05,
+   "in_west": true,
+   "cleaner_on_line": false,
+   "carrier_moving": true,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 128.23,
+   "carrier": "pode1",
+   "dist_m": 0.238,
+   "carrier_xy": [
+    0.353,
+    0.832
+   ],
+   "cleaner_xy": [
+    0.368,
+    0.594
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.12,
+   "in_west": false,
+   "cleaner_on_line": true,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [
+    127.61
+   ],
+   "side_pass": false
+  },
+  {
+   "t": 139.72,
+   "carrier": "pode1",
+   "dist_m": 0.3,
+   "carrier_xy": [
+    0.353,
+    0.832
+   ],
+   "cleaner_xy": [
+    0.187,
+    0.582
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.023,
+   "in_west": false,
+   "cleaner_on_line": true,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [
+    138.7
+   ],
+   "side_pass": false
+  },
+  {
+   "t": 168.01,
+   "carrier": "pode2",
+   "dist_m": 0.342,
+   "carrier_xy": [
+    0.351,
+    0.833
+   ],
+   "cleaner_xy": [
+    0.587,
+    0.586
+   ],
+   "carrier_mps": 0.021,
+   "cleaner_mps": 0.098,
+   "in_west": false,
+   "cleaner_on_line": true,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [
+    167.0
+   ],
+   "side_pass": false
+  },
+  {
+   "t": 178.34,
+   "carrier": "pode1",
+   "dist_m": 0.286,
+   "carrier_xy": [
+    1.82,
+    0.431
+   ],
+   "cleaner_xy": [
+    1.625,
+    0.64
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.015,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": false,
+   "cleaner_moving": false,
+   "clean_yield_near": [
+    178.3
+   ],
+   "side_pass": false
+  },
+  {
+   "t": 181.15,
+   "carrier": "pode1",
+   "dist_m": 0.254,
+   "carrier_xy": [
+    1.851,
+    0.554
+   ],
+   "cleaner_xy": [
+    1.604,
+    0.613
+   ],
+   "carrier_mps": 0.12,
+   "cleaner_mps": 0.066,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": true,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 185.04,
+   "carrier": "pode2",
+   "dist_m": 0.352,
+   "carrier_xy": [
+    1.33,
+    0.176
+   ],
+   "cleaner_xy": [
+    1.345,
+    0.528
+   ],
+   "carrier_mps": 0.12,
+   "cleaner_mps": 0.12,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": true,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 193.82,
+   "carrier": "pode1",
+   "dist_m": 0.35,
+   "carrier_xy": [
+    0.691,
+    0.887
+   ],
+   "cleaner_xy": [
+    0.702,
+    0.537
+   ],
+   "carrier_mps": 0.12,
+   "cleaner_mps": 0.0,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": true,
+   "cleaner_moving": false,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 264.71,
+   "carrier": "pode2",
+   "dist_m": 0.264,
+   "carrier_xy": [
+    0.454,
+    0.252
+   ],
+   "cleaner_xy": [
+    0.312,
+    0.476
+   ],
+   "carrier_mps": 0.098,
+   "cleaner_mps": 0.12,
+   "in_west": true,
+   "cleaner_on_line": false,
+   "carrier_moving": true,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 324.58,
+   "carrier": "pode2",
+   "dist_m": 0.346,
+   "carrier_xy": [
+    0.354,
+    0.838
+   ],
+   "cleaner_xy": [
+    0.619,
+    0.616
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.023,
+   "in_west": false,
+   "cleaner_on_line": true,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [
+    324.2
+   ],
+   "side_pass": false
+  },
+  {
+   "t": 335.16,
+   "carrier": "pode2",
+   "dist_m": 0.265,
+   "carrier_xy": [
+    0.44,
+    0.419
+   ],
+   "cleaner_xy": [
+    0.629,
+    0.605
+   ],
+   "carrier_mps": 0.12,
+   "cleaner_mps": 0.0,
+   "in_west": true,
+   "cleaner_on_line": true,
+   "carrier_moving": true,
+   "cleaner_moving": false,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 339.95,
+   "carrier": "pode2",
+   "dist_m": 0.346,
+   "carrier_xy": [
+    0.621,
+    0.259
+   ],
+   "cleaner_xy": [
+    0.629,
+    0.605
+   ],
+   "carrier_mps": 0.023,
+   "cleaner_mps": 0.0,
+   "in_west": true,
+   "cleaner_on_line": true,
+   "carrier_moving": false,
+   "cleaner_moving": false,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 343.66,
+   "carrier": "pode2",
+   "dist_m": 0.346,
+   "carrier_xy": [
+    0.622,
+    0.188
+   ],
+   "cleaner_xy": [
+    0.415,
+    0.466
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.12,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 345.78,
+   "carrier": "pode1",
+   "dist_m": 0.263,
+   "carrier_xy": [
+    0.376,
+    0.108
+   ],
+   "cleaner_xy": [
+    0.211,
+    0.313
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.115,
+   "in_west": false,
+   "cleaner_on_line": true,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": false
+  },
+  {
+   "t": 351.32,
+   "carrier": "pode1",
+   "dist_m": 0.239,
+   "carrier_xy": [
+    0.376,
+    0.108
+   ],
+   "cleaner_xy": [
+    0.147,
+    0.174
+   ],
+   "carrier_mps": 0.0,
+   "cleaner_mps": 0.05,
+   "in_west": false,
+   "cleaner_on_line": false,
+   "carrier_moving": false,
+   "cleaner_moving": true,
+   "clean_yield_near": [],
+   "side_pass": false
+  }
+ ],
+ "unseen_s": {
+  "pode1": 0.0,
+  "pode2": 0.0
+ },
+ "thresholds": {
+  "west": [
+   0.0,
+   0.654,
+   0.2,
+   0.754
+  ],
+  "west_lines": [
+   [
+    [
+     0.138,
+     0.312
+    ],
+    [
+     0.588,
+     0.312
+    ]
+   ],
+   [
+    [
+     0.138,
+     0.413
+    ],
+    [
+     0.588,
+     0.413
+    ]
+   ],
+   [
+    [
+     0.138,
+     0.588
+    ],
+    [
+     0.638,
+     0.588
+    ]
+   ],
+   [
+    [
+     0.138,
+     0.663
+    ],
+    [
+     0.588,
+     0.663
+    ]
+   ]
+  ],
+  "line_tol_m": 0.03,
+  "near_m": 0.4,
+  "local_win_s": 1.0,
+  "carrier_min_mps": 0.03,
+  "cleaner_min_mps": 0.02,
+  "speed_half_s": 0.25,
+  "yield_win_s": 2.0
+ }
+}

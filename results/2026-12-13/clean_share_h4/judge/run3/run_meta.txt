@@ -1,0 +1,11 @@
+[run3] start 2026-12-13T02:15:07+09:00 clean_share build=/home/pjw/gg_build/cs1213/install domain=95 partition=cs1213_6991 slot=/home/pjw/ros2camp/.heavy_run.lock
+{"run": 3, "domain": 95, "partition": "cs1213_6991", "tool_commit": null, "tool_dirty": false, "install": "/home/pjw/gg_build/cs1213/install", "install_built_head": "d56e6036ae4ca8ea8f6b9ba93296a68296a1f4ff", "fleet_core_params_module": "/home/pjw/gg_build/cs1213/install/fleet_core/lib/python3.12/site-packages/fleet_core/common/params.py", "params_source": "/home/pjw/gg_build/cs1213/install/fleet_core/lib/python3.12/site-packages/fleet_core/data/fleet_params.yaml", "params_source_sha256": "9572299c2ed6d761abe4ea499fcc9186955dc4f56e6213b864bb45a61f4fb203", "params_file": "/home/pjw/gz_runs/clean_share_h4_2026-12-13/run3/cs_fleet_params.yaml", "params_sha256": "85f8bf5acf30b8176ed2447cabea7925207d4b990366788fce4a3b010f34c26d", "launch_args": ["layout:=v7", "scenario:=gz_v7", "sim_dock_stub:=true", "cleaners:=pode3", "gui:=false", "rviz:=none", "fleet_record:=true", "cleaner_follow_wall:=false", "cleaner_plan_keep:=false", "fleet_params_file:=/home/pjw/gz_runs/clean_share_h4_2026-12-13/run3/cs_fleet_params.yaml", "result_dir:=/home/pjw/gz_runs/clean_share_h4_2026-12-13/run3"]}
+{"params_module": "/home/pjw/gg_build/cs1213/install/fleet_core/lib/python3.12/site-packages/fleet_core/common/params.py", "diff": {"clean_max_laps": [0, 1], "clean_share": [false, true]}}
+[run3] scenario finished (summary.json) at 363s
+[run3] launch exit 1 after 375s 2026-12-13T02:21:22+09:00
+[run3] file summary.json ok
+[run3] file safety.json ok
+[run3] file events.csv ok
+[run3] file fleet_check.json ok
+[run3] pode_fsm ends: died 0, finished cleanly 3
+[guard] post: clean (WSL 15302 MB, Windows 20486 MB)

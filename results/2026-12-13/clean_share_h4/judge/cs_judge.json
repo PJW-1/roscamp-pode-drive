@@ -1,0 +1,201 @@
+{
+ "verdict": "fail",
+ "fail": [
+  "run1: clean_stuck_sum_0",
+  "run2: clean_stuck_sum_0",
+  "all runs: clean_stuck_sum_0"
+ ],
+ "undecidable": [],
+ "rerun": [],
+ "no_feature": [],
+ "feature_runs": 3,
+ "runs": [
+  {
+   "run": "run1",
+   "status": "valid",
+   "invalid_why": [],
+   "items": {
+    "contact_0_in_meetings": true,
+    "meeting_gap_over_0.034": true,
+    "orders_8_of_8": true,
+    "clean_stuck_sum_0": false,
+    "wall_shelf_gap_over_0": true,
+    "whole_run_touch_0": true,
+    "all_robots_idle": true,
+    "pode_fsm_deaths_0": true
+   },
+   "dock": {
+    "D1": true,
+    "D2": true,
+    "D3": true
+   },
+   "blocked": false,
+   "time_record": {
+    "cleaner_o_in_s": 48.4,
+    "time_reasons": [],
+    "cleaner_o_in_sum_le_274.5": true
+   },
+   "side_pass_n": 1,
+   "feature": true,
+   "undetermined": [],
+   "side_pass_events": [
+    {
+     "t": 106.74,
+     "carrier": "pode2",
+     "dist_m": 0.292,
+     "carrier_xy": [
+      0.316,
+      0.529
+     ],
+     "cleaner_xy": [
+      0.148,
+      0.291
+     ],
+     "carrier_mps": 0.12,
+     "cleaner_mps": 0.026,
+     "in_west": true,
+     "cleaner_on_line": true,
+     "carrier_moving": true,
+     "cleaner_moving": true,
+     "clean_yield_near": [],
+     "side_pass": true
+    }
+   ]
+  },
+  {
+   "run": "run2",
+   "status": "valid",
+   "invalid_why": [],
+   "items": {
+    "contact_0_in_meetings": true,
+    "meeting_gap_over_0.034": true,
+    "orders_8_of_8": true,
+    "clean_stuck_sum_0": false,
+    "wall_shelf_gap_over_0": true,
+    "whole_run_touch_0": true,
+    "all_robots_idle": true,
+    "pode_fsm_deaths_0": true
+   },
+   "dock": {
+    "D1": true,
+    "D2": true,
+    "D3": true
+   },
+   "blocked": false,
+   "time_record": {
+    "cleaner_o_in_s": 55.6,
+    "time_reasons": [],
+    "cleaner_o_in_sum_le_274.5": true
+   },
+   "side_pass_n": 1,
+   "feature": true,
+   "undetermined": [],
+   "side_pass_events": [
+    {
+     "t": 77.51,
+     "carrier": "pode1",
+     "dist_m": 0.375,
+     "carrier_xy": [
+      0.192,
+      0.656
+     ],
+     "cleaner_xy": [
+      0.14,
+      0.285
+     ],
+     "carrier_mps": 0.04,
+     "cleaner_mps": 0.05,
+     "in_west": true,
+     "cleaner_on_line": true,
+     "carrier_moving": true,
+     "cleaner_moving": true,
+     "clean_yield_near": [],
+     "side_pass": true
+    }
+   ]
+  },
+  {
+   "run": "run3",
+   "status": "valid",
+   "invalid_why": [],
+   "items": {
+    "contact_0_in_meetings": true,
+    "meeting_gap_over_0.034": true,
+    "orders_8_of_8": true,
+    "clean_stuck_sum_0": true,
+    "wall_shelf_gap_over_0": true,
+    "whole_run_touch_0": true,
+    "all_robots_idle": true,
+    "pode_fsm_deaths_0": true
+   },
+   "dock": {
+    "D1": true,
+    "D2": true,
+    "D3": true
+   },
+   "blocked": false,
+   "time_record": {
+    "cleaner_o_in_s": 98.6,
+    "time_reasons": [
+     "time:cleaner_o_in_s>95.8"
+    ],
+    "cleaner_o_in_sum_le_274.5": true
+   },
+   "side_pass_n": 1,
+   "feature": true,
+   "undetermined": [],
+   "side_pass_events": [
+    {
+     "t": 114.23,
+     "carrier": "pode2",
+     "dist_m": 0.307,
+     "carrier_xy": [
+      0.272,
+      0.583
+     ],
+     "cleaner_xy": [
+      0.156,
+      0.299
+     ],
+     "carrier_mps": 0.12,
+     "cleaner_mps": 0.026,
+     "in_west": true,
+     "cleaner_on_line": true,
+     "carrier_moving": true,
+     "cleaner_moving": true,
+     "clean_yield_near": [],
+     "side_pass": true
+    }
+   ]
+  }
+ ],
+ "three_runs": {
+  "scene": "h4",
+  "summary": true,
+  "verdict": "fail",
+  "items": {
+   "contact_0_in_meetings": true,
+   "meeting_gap_over_0.034": true,
+   "orders_8_of_8": true,
+   "clean_stuck_sum_0": false,
+   "cleaner_o_in_sum_le_274.5": true,
+   "wall_shelf_gap_over_0": true,
+   "whole_run_touch_0": true,
+   "all_robots_idle": true,
+   "pode_fsm_deaths_0": true
+  },
+  "runs": 3,
+  "met_runs": 0,
+  "cleaner_o_in_sum_s": 202.6
+ },
+ "eight_items": [
+  "contact_0_in_meetings",
+  "meeting_gap_over_0.034",
+  "orders_8_of_8",
+  "clean_stuck_sum_0",
+  "wall_shelf_gap_over_0",
+  "whole_run_touch_0",
+  "all_robots_idle",
+  "pode_fsm_deaths_0"
+ ]
+}
