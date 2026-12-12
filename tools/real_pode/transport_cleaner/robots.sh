@@ -5,6 +5,7 @@
 #                         # (IDLE_TIMEOUT 기본 90 s 안에 IDLE이 안 되면 거기서 멈추고 0이 아닌 값으로 끝난다. 켠 로봇은 그대로 둔다)
 #                         # PARALLEL=1 robots.sh start TAG 는 예전처럼 세 대를 동시에 켠다
 #                         # LOC_TRUST=0 robots.sh start TAG 는 세 대 모두 시작 자리 확인(loc_trust, 기본 켬)을 끈다
+#                         # 청소 로봇(CLEANER)은 길 유지(PLAN_KEEP)를 끈 채 켠다. CLEANER_PLAN_KEEP=1이면 켠 채(운반 로봇과 같게)
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
 # HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다)
@@ -57,7 +58,8 @@ each() {
 # 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
 # 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
 start_one() {
-  local ns=$1
+  local ns=$1 pk=
+  [ "$ns" = "$CLEANER" ] && pk=$CK
   "${SSH[@]}" "${HOST[$ns]}" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
     stopped() { local s r=1; [ -e logs/estop.log ] || [ -L logs/estop.log ] || return 1
       [ -f logs/estop.log ] || return 0; exec 7< logs/estop.log || return 0
@@ -66,7 +68,7 @@ start_one() {
     if stopped; then echo '이 시작보다 새 정지 기록이 있어 출발하지 않음'; exit 3; fi
     ./bag_record.sh start $ns $TAG 8>&- || exit 1
     if stopped; then echo '정지 기록이 있어 출발하지 않음'; ./bag_record.sh stop 8>&-; exit 3; fi
-    ${LT}DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
+    ${LT}${pk}DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
       || { ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 1; }
     if stopped; then echo '정지 기록이 있어 내림'; ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 3; fi
     nohup python3 cpu_log.py --out logs/cpu_$TAG.csv --match component_container --match pode_fsm \
@@ -171,6 +173,13 @@ case ${1:-} in
       ''|1) LT= ;;
       0) LT='LOC_TRUST=0 ' ;;
       *) echo "bad LOC_TRUST: use 0 (or unset/1)"; exit 2 ;;
+    esac
+    # 청소 로봇 start.sh 명령에만 PLAN_KEEP=0을 붙여 Nav2 goal 길 유지를 끈다(12-12 사용자 결정: 다시 보낸
+    # goal에 오래된 지킨 길이 와 진열대 모서리에 닿음). CLEANER_PLAN_KEEP=1이면 붙이지 않는다
+    case ${CLEANER_PLAN_KEEP-} in
+      ''|0) CK='PLAN_KEEP=0 ' ;;
+      1) CK= ;;
+      *) echo "bad CLEANER_PLAN_KEEP: use 1 (or unset/0)"; exit 2 ;;
     esac
     place
     if [ "${PARALLEL:-}" = 1 ]; then
