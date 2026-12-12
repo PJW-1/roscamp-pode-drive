@@ -11,7 +11,8 @@ ROS(rosbag2_py)와 설치본을 source하고 돌린다. 항목(모두 지켜야 
 - 도크 D1 ~ D3: team_dev_sync/g4/dock_check.py(events.csv).
 - 막힘: 청소 로봇 O_IN 앞 초(h4_judge의 cleaner_o_in_s, o_in_wait.py가 시뮬 245 s까지 셈)가 191.6 s 이하.
   h4_judge.py 자체에는 이 항목이 없다(세 판 합 274.5 s 항목뿐). team_dev_sync g4_judge.run_h4와 같은 값 · 같은 비교.
-- 청소 로봇 a: pode3 참 자세 발자국과 벽 · 진열대 최소 틈 > 0, 판 전체(이 판에는 놓는 물체가 없다).
+- 청소 로봇 a: pode3 참 자세 발자국과 벽 · 진열대 최소 틈 > 0, 판 전체(이 판에는 놓는 물체가 없다). CLEAN_LAP_START(없으면 첫
+  사건)부터 판 끝까지 참 자세 간격(첫 표본 앞 틈 포함)이 0.5 s를 넘으면 판정 못 함.
 - 청소 로봇 e: CLEAN_LAPS_END가 있다. g: CLEAN_STUCK 0(h4 clean_stuck_sum_0과 같은 셈을 bag 사건으로 한 번 더).
 - 청소 로봇 f(H4 판): CLEAN_LAP_START ~ CLEAN_LAPS_END에서 사건 없이 10 s 넘게 선 구간 가운데, 그 구간 시작(+0.5 s) 전 마지막
   pode3 사건이 알린 기다림(ANNOUNCED_WAIT: CLEAN_LINE_WAIT · CLEAN_LINE_DEFERRED · CLEAN_AT_HOME · CLEAN_YIELD)이 아닌 것이 0.
@@ -93,8 +94,11 @@ def cleaner_facts(run: Path) -> dict:
     lap_start = next((t for t, c, _, _ in mine if c == "CLEAN_LAP_START"), None)
     laps_end = next((t for t, c, _, _ in mine if c == "CLEAN_LAPS_END"), None)
     t_end = max([s[0] for s in seq[-1:]] + [e[0] for e in events[-1:]], default=None)
+    # 참 자세 끊김: CLEAN_LAP_START(없으면 첫 사건)부터 판 끝까지, 첫 표본 앞 틈도 센다
+    t_from = lap_start if lap_start is not None else (events[0][0] if events else None)
     return {"solid_min_gap": min((solid(x, y, yaw) for _, x, y, yaw in seq), default=None),
-            "truth_max_gap": None if not seq else cj.max_gap([s[0] for s in seq], seq[0][0], t_end),
+            "truth_max_gap": (None if not seq or t_from is None or t_end is None
+                              else cj.max_gap([s[0] for s in seq], t_from, t_end)),
             "laps_end": laps_end, "lap_start": lap_start,
             "silent_stands": None if lap_start is None or laps_end is None else
             silent_stands(seq, lap_start, laps_end, mine),
