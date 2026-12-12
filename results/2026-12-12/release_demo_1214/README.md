@@ -209,6 +209,26 @@
 - **더함(21:2x, 판 전, 회귀 R2를 본 뒤):** 창 1의 `fix/corner-arc-ref-1214b` `e21041ecb`도 같은 새 끝에 넣는다. R2의 `fleet_core` `test_coverage_edge.py::test_default_plan_is_the_plan_from_before_the_corner_arc[v7]` 실패는 `95590d6e8`의 기준 파일(원호 전 계획)이 동기화 전 P-1 (0.12, 0.10)으로 만들어졌기 때문이다(소스만 바꿔 돈 결과: `95590d6e8` 통과, `18ea6d86b`부터 실패). 고침은 기준 파일의 v7 `home` 한 값과 시험 주석 한 줄이다. 그래서 확인 1의 허용 파일에 `pc/fleet_core/test/data/coverage_plan_before_corner_arc.json` · `pc/fleet_core/test/test_coverage_edge.py`를 더하고, 확인 4로 같은 사본에서 `pc/fleet_core`의 `python3 -m pytest -q test/test_coverage_edge.py` 실패 0을 더한다.
 - **넣지 않는 것:** R2의 `fake_robots` `test_world_cleaner` 4건과 `pode_fsm` `test_ros_no_motion` 1건은 12-11 G2에 적힌 ZoneWorld `dock_front` 문제이고, 고침은 팀 PR 브랜치 `fix/zoneworld-dock-front-2026-12-11`에만 있다(15:00 지시 목록 밖, 팀에 낼 PR 거리). 새 끝에서도 이 5건은 실패로 남고, 그대로 적는다.
 
+### 0.12 실물 설정 Gazebo 여섯 판 (사용자 12-12 21:40 지시 B, 21:5x, 판 전)
+
+- **왜:** 사용자가 ②(release/demo-1214b)를 1순위로 두고, 일요일에 고를 근거로 "실물 설정에서도 R5 · R6이 되는지"를 보게 했다. 회귀 R5 · R6(0.9)은 시뮬 기본(`dock_front` 켬, 청소 로봇 `plan_keep` 켬)으로만 돌았다.
+- **트리:** `release/demo-1214b` 새 끝 `d71384f17` = `0cb3a0378` + 21:40 지시 C의 ZoneWorld 시험 · 시뮬 세계 커밋 열 개(팀 PR 브랜치 `fix/zoneworld-dock-front-2026-12-11`에서 cherry-pick, 주차 y 0.103 `9e7a8cc09`는 뺌). `7a7a03f93`과의 차이 13파일은 시험, 헤드리스 세계(`sim/fake_robots`의 `fake_pode_node.py` · `dock_front.py` · `world/`), 원호 기준 파일, `real_pode.launch.py`(0.11)뿐이다. Gazebo launch는 `fake_robots`에서 `scenario` · `battery` · `common`과 가짜 팔만 쓰고 바뀐 파일은 쓰지 않는다(`grep`, 이 절 판 전). 빌드는 `rel_headless.sh d71384f17`이 만든 `~/gg_build/r1214/release/src/install`이다(헤드리스 R0 ~ R4도 그 실행이 같은 커밋으로 다시 잰다. 앞 실행의 폴더는 `~/gg_build/r1214_7a7a03f93`으로 옮겨 둠).
+- **판(차례대로, 칸 1, 창 3 잠금 5번 다음):** E에 쓰는 두 장면을 먼저 돈다.
+  1. `r5df0` R5 2판, `dock_front: false`(월요일 실물 설정). 실행기 `b2140/ngc/g4/run_g4.sh`는 release 트리 사본에 `G4_DOCK_FRONT=false` 스위치 하나만 더했다. 판마다 설치본 `fleet_params.yaml`에서 `dock_front`만 false로 바꾼 사본을 만들고, 진짜 `load_params`로 다른 키가 그것뿐인지 본 뒤(`params_check.txt`), `fleet_params_file:=`로 준다. 도메인 86.
+  2. `r6pk0` R6 2판, `cleaner_plan_keep:=false`(월요일 실물 설정). 실행기 `b2140/ngc/h4/run_h4.sh`는 0.10 사본과 같은 줄 하나만 더했다. 도메인 87.
+  3. `r5def` R5 2판, 시뮬 기본(0.9 R5와 같음, `b2140/ngc/g4/run_g4.sh` 스위치 없음).
+  - 띄우기: `b2140/run_b.sh d71384f17`(칸 1을 스스로 잡고, 차 있으면 75로 끝남). 결과 `~/gz_runs/r1214/b2140/`.
+- **판정(0.9 그대로, 한 곳만 바꿈):**
+  - 판마다 `scripts/rel_gz_judge.py run`(0.9: R5는 `judge_gz` 여섯 항목 + D1 ~ D3, R6은 `h4_judge` 기능 항목 여덟 + D1 ~ D3, 시간은 기록만) 뒤 `b2140/b_judge.py run`.
+  - **바꾼 곳, `r5df0`의 D1:** D1(WORK · OUTBOUND의 `DOCKED`마다 앞 자리 `DOCK_FRONT`)은 앞 자리를 끈 설정에서는 만들어질 수 없다. 0.4의 앞 예(`dock_front`가 없는 트리에서 D1 뺌)처럼 판정에서 빼고 원래 값은 `d1_raw`로 남긴다. 대신 설정이 실제로 먹었는지를 판정에 넣는다: `DOCK_FRONT` 사건 0(하나라도 있으면 불합격), `params_check.txt`에 `dock_front` true→false 한 키만 다르다는 줄(없으면 판정 불가). D2 · D3과 여섯 항목은 그대로다.
+  - 판: 판정 불가가 있으면 판정 불가, 이유가 있으면 불합격, 아니면 합격.
+  - 장면: 두 판 모두 합격이어야 합격, 한 판이라도 불합격이면 불합격, 그 밖은 판정 불가. 0.9처럼 떨어진 뒤 다시 돌지 않는다(두 판 고정). 무효 판(RTF 등)은 실행기 규칙대로 같은 번호로 다시 잰다.
+  - 21:40 지시 E의 B 몫: `r5df0` · `r6pk0` 두 장면이 모두 합격(`b_verdict.json`의 `e_b_part_pass`). `r5def`는 E에 넣지 않고 R5 멈춤이 시뮬 기본에서 다시 나는지 보는 기록이다.
+- **멈춤:** 판정이 떨어져도 다음 판으로 간다(15:00 규칙). 판을 돌 수 없음(실행기 끝 코드가 판정 밖)은 같은 판을 한 번 더 띄우고, 또 그러면 멈춘다(같은 실패 두 번).
+- **기록만:** WORK · OUTBOUND 도킹 끝 어긋남(`dock.txt`), Nav2 `failed to plan` 줄 수(`launch.log`), 청소 로봇 O_IN 앞 초, 청소 로봇이 길 유지 없이 떴는지(`pk_evidence.txt`와 launch.log를 판 뒤에 사람이 본다).
+- **0.10은 이것으로 갈음한다:** 0.10 기록용 판(`cleaner_plan_keep:=false` × 동기화 트리 H4 1판)은 `r6pk0`과 실행기 줄이 같고, 트리는 Gazebo에 닿는 파일이 같다. 그래서 따로 돌지 않는다.
+- **판 전 확인:** `b2140/test_b_judge.py` 10개 통과. 돌연변이 둘(`DOCK_FRONT` 사건을 불합격으로 세지 않음, 장면에서 불합격을 보지 않음)은 각각 시험 1개 · 2개가 잡았다. `bash -n` 통과.
+
 ## 1. 실행 명령
 
 헤드리스(잠금 없음. 12-11 합친 트리 기준 빌드 4분, 전체 시험 1시간 20분 남짓, G3 8분. Git Bash에서):
