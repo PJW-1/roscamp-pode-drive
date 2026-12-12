@@ -79,7 +79,8 @@ def yield_times(rec: list, carrier: str) -> list[float]:
 
 
 def local_minima(ts: list, ds: list) -> list[int]:
-    """ds[i]가 앞뒤 LOCAL_WIN_S 안에서 가장 작은 i(같은 값이 이어지면 첫 것만). None은 건너뛴다."""
+    """ds[i]가 앞뒤 LOCAL_WIN_S 안에서 가장 작은 i(같은 값이 이어지면 첫 것만).
+    창 안에 거리를 모르는 표본(None: 참 자세가 MAX_GAP_S보다 비었다)이 있으면 극소로 보지 않는다(세지 않는 쪽)."""
     out, lo, n = [], 0, len(ts)
     for i in range(n):
         if ds[i] is None:
@@ -90,7 +91,7 @@ def local_minima(ts: list, ds: list) -> list[int]:
         j = lo
         while j < n and ts[j] <= ts[i] + LOCAL_WIN_S:
             d = ds[j]
-            if d is not None and (d < ds[i] or (d == ds[i] and j < i)):
+            if d is None or d < ds[i] or (d == ds[i] and j < i):
                 ok = False
                 break
             j += 1

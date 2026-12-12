@@ -74,8 +74,13 @@ launch_args_known() {  # 설치본 gz.launch.py에 쓰는 인자 이름이 모�
   return $miss
 }
 params_src() { python3 -c "from fleet_core.common.params import DEFAULT_PARAMS; print(DEFAULT_PARAMS)"; }
-# make_params <만들 파일>: 0 만듦, 3 설치본에 clean_share 필드 없음, 그 밖 실패
-make_params() { python3 "$MY/make_params.py" "$(params_src)" "$1"; }
+core_in_build() {  # 가져오는 fleet_core가 지정 설치본 안의 것인가(ros_env 뒤)
+  local f
+  f=$(python3 -c "import fleet_core; print(fleet_core.__file__)" 2>/dev/null)
+  case $f in "$BUILD_DIR"*) return 0 ;; *) echo "fleet_core '$f' is not inside $BUILD_DIR"; return 1 ;; esac
+}
+# make_params <만들 파일>: 0 만듦, 3 설치본에 clean_share 필드 없음, 4 설치본 밖의 fleet_core, 그 밖 실패
+make_params() { core_in_build || return 4; python3 "$MY/make_params.py" "$(params_src)" "$1"; }
 
 if [ "$DRY" = 1 ]; then
   LOG=/dev/null

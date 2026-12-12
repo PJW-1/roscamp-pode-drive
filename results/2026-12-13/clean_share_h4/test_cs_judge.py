@@ -174,3 +174,39 @@ def test_fixture_run_marked_invalid_by_the_runner_is_invalid(tmp_path):
     (tmp_path / "run1" / "INVALID").write_text('{"invalid": ["MEMSTOP"]}\n', encoding="utf-8")
     r = cj.judge_run(tmp_path / "run1", FakeAnalysis({}))
     assert r["status"] == "invalid" and r["invalid_why"] == ['{"invalid": ["MEMSTOP"]}']
+
+
+def test_fail_is_certain_when_the_unknown_run_cannot_reach_two_feature_runs():
+    v = cj.verdict([run("run1", feature=False), run("run2", feature=False),
+                    run("run3", feature=None, side_pass_n=None)], three())
+    assert v["verdict"] == "fail" and "at most 1 of 3" in v["fail"][0]
+    # 두 판이 모를 때는 아직 판정 못 함이다
+    v = cj.verdict([run("run1", feature=False), run("run2", feature=None, side_pass_n=None),
+                    run("run3", status="invalid")], three(n=2))
+    assert v["verdict"] == "undecidable"
+
+
+def test_blocked_from_the_analysed_time_even_when_g4_judge_could_not_judge():
+    over = cj.g4_judge.H4_O_IN_BLOCKED + 0.1
+    assert cj.blocked_of(over, {"reasons": [], "undetermined": "domain mismatch"}) is True
+    assert cj.blocked_of(80.0, {"reasons": [], "undetermined": "domain mismatch"}) is None
+    assert cj.blocked_of(80.0, {"reasons": []}) is False
+    assert cj.blocked_of(None, {"reasons": [cj.BLOCKED]}) is True
+    assert cj.blocked_of(None, {"reasons": []}) is None
+
+
+def test_a_tool_error_in_one_run_leaves_the_others_judged(tmp_path, monkeypatch):
+    real = cj.judge_run
+
+    def flaky(d, analysis):
+        if d.name == "run2":
+            raise RuntimeError("dock_check broke")
+        return {**run(d.name), "items": {**GOOD, "orders_8_of_8": False}} if d.name == "run1" else run(d.name)
+    monkeypatch.setattr(cj, "judge_run", flaky)
+    try:
+        v, runs, _ = cj.judge(tmp_path, analysis=object())
+    finally:
+        monkeypatch.setattr(cj, "judge_run", real)
+    assert runs[1]["undetermined"] == ["tool error: RuntimeError('dock_check broke')"]
+    assert v["verdict"] == "fail" and "run1: orders_8_of_8" in v["fail"]
+

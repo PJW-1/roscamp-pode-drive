@@ -82,6 +82,18 @@ class RealAnalysis:
         return row, self.truths.get(bag), rec
 
 
+def blocked_of(t, g4: dict):
+    """O_IN 막힘: g4_judge가 막힘 까닭을 냈거나, 분석한 O_IN 앞 초가 문턱을 넘으면 True.
+    g4_judge가 판정을 못 했고(도메인 정보 등) 초가 문턱 안이면 None. 초를 모르면 None."""
+    if BLOCKED in g4.get("reasons", []):
+        return True
+    if not isinstance(t, (int, float)):
+        return None
+    if t > g4_judge.H4_O_IN_BLOCKED:
+        return True
+    return None if g4.get("undetermined") else False
+
+
 def judge_run(d: Path, analysis) -> dict:
     """한 판. analysis(d) -> (h4_judge 판 줄, 참 자세 또는 None, fleet_record 줄)."""
     out = {"run": d.name, "status": None, "invalid_why": [], "items": {}, "dock": {}, "blocked": None,
@@ -116,7 +128,7 @@ def judge_run(d: Path, analysis) -> dict:
     if g4.get("undetermined"):
         out["undetermined"].append(f"g4_judge: {g4['undetermined']}")
     t = row.get("cleaner_o_in_s")
-    out["blocked"] = (BLOCKED in g4.get("reasons", [])) if isinstance(t, (int, float)) else None
+    out["blocked"] = blocked_of(t, g4)
     out["time_record"] = {"cleaner_o_in_s": t, "time_reasons": [k for k in g4.get("reasons", [])
                                                                  if h4_merge_gate.is_time(k)],
                           "cleaner_o_in_sum_le_274.5": one["items"].get("cleaner_o_in_sum_le_274.5")}
@@ -161,6 +173,11 @@ def verdict(runs: list[dict], three: dict | None) -> dict:
             und += [f"all runs: {k} not judged" for k in EIGHT if items.get(k) not in (True, False)]
     no_feature = [r["run"] for r in valid if r["feature"] is False]
     seen = sum(r["feature"] is True for r in valid)
+    # 아직 모르는 판(유효 판의 판정 못 함 · 다시 돌릴 판 · 없는 판)이 모두 기능을 보여도 모자라면 이미 불합격이다
+    could = seen + sum(r["feature"] is None for r in valid) + (len(RUNS) - len(valid))
+    if could < FEATURE_MIN_RUNS:
+        fail.append(f"feature seen in {seen} of {len(valid)} runs and at most {could} of {len(RUNS)} "
+                    f"(needs {FEATURE_MIN_RUNS})")
     if fail:
         v = "fail"
     elif und:
@@ -192,9 +209,19 @@ def table(runs: list[dict], res: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def judge_run_safe(d: Path, analysis) -> dict:
+    """judge_run. 도구 오류(dock_check · g4_judge · side_pass 등)는 그 판만 판정 못 함으로 두고 다른 판은 판정한다."""
+    try:
+        return judge_run(d, analysis)
+    except Exception as exc:
+        return {"run": d.name, "status": "valid", "invalid_why": [], "items": {}, "dock": {}, "blocked": None,
+                "time_record": {}, "side_pass_n": None, "feature": None,
+                "undetermined": [f"tool error: {exc!r}"]}
+
+
 def judge(root: Path, analysis=None) -> tuple[dict, list[dict], dict | None]:
     analysis = analysis or RealAnalysis()
-    runs = [judge_run(root / f"run{i}", analysis) for i in RUNS]
+    runs = [judge_run_safe(root / f"run{i}", analysis) for i in RUNS]
     rows = [r["row"] for r in runs if "row" in r]
     three = None
     if rows and len(rows) == sum(r["status"] == "valid" for r in runs):

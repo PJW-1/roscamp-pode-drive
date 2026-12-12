@@ -106,3 +106,10 @@ def test_two_separate_meetings_are_two_events():
     tr["pode3"] = tr["pode3"] + cleaner_back
     ev = sp.detect(tr, [])["events"]
     assert [round(e["t"]) for e in ev] == [10, 30]
+
+
+def test_a_minimum_next_to_a_truth_gap_is_not_counted():
+    sc = scene()
+    # 최접근(t 10.0) 바로 뒤 1 s 동안 운반 로봇 참 자세가 빠졌다(그 사이가 더 가까웠을 수 있다)
+    sc["pode1"] = [p for p in sc["pode1"] if not (10.0 < p[0] < 11.0)]
+    assert sp.detect(sc, [])["events"] == []
