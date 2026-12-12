@@ -58,5 +58,15 @@ PY
 }
 one t_default ""
 one t_laps0 0
+
+# 거절: sed가 못 바꾸는 꼴(콜론 뒤 공백 둘)이면 사본에 dock_front가 켜진 채 남는다 → 확인이 막고 launch를 부르지 않아야 한다
+sed -i -E 's/^dock_front: true/dock_front:  true/' "$r/pc/fleet_core/fleet_core/data/fleet_params.yaml"
+git -C "$r" -c user.name=t -c user.email=t@t commit -qam t2 || { echo "준비 실패: 거절 칸"; exit 1; }
+rm -f "$root/argv_t_refuse"
+FAKE_ARGV=$root/argv_t_refuse TAG=t_refuse ROBOTS="pode1 pode2 pode3" OUT=$root/runs \
+  bash "$r/tools/real_pode/transport_cleaner/fleet.sh" > "$root/log_t_refuse" 2>&1; rc=$?
+[ "$rc" != 0 ] && ok "t_refuse: dock_front가 켜진 사본이면 fleet.sh rc $rc" || bad "t_refuse: 켜진 사본인데 rc 0"
+[ ! -e "$root/argv_t_refuse" ] && ok "t_refuse: launch를 부르지 않음" || bad "t_refuse: launch를 불렀다"
+grep -q "dock_front가 켜져 있다" "$root/log_t_refuse" && ok "t_refuse: 거절 까닭이 찍힘" || bad "t_refuse: 거절 까닭 없음: $(tail -3 "$root/log_t_refuse")"
 [ "$fail" = 0 ] && echo "test_fleet_dock: PASS" || echo "test_fleet_dock: FAIL"
 exit "$fail"
