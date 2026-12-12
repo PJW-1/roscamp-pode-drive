@@ -1,0 +1,17 @@
+2026-12-12 12:33:40 pre: ok (WSL 13327 MB, Windows 15185 MB)
+2026-12-12 12:40:01 post: gz/ros2/nav2 processes outside this chain (left alone): 30078:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 30834:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 
+2026-12-12 12:40:01 post: clean (WSL 15164 MB, Windows 17143 MB)
+2026-12-12 12:40:15 pre: ok (WSL 15163 MB, Windows 17092 MB)
+2026-12-12 12:49:19 post: gz/ros2/nav2 processes outside this chain (left alone): 30078:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 30834:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 
+2026-12-12 12:49:20 post: clean (WSL 15158 MB, Windows 17301 MB)
+2026-12-12 12:49:38 pre: ok (WSL 15165 MB, Windows 17066 MB)
+2026-12-12 12:55:45 post: gz/ros2/nav2 processes outside this chain (left alone): 30078:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 30834:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 
+2026-12-12 12:55:45 post: clean (WSL 15168 MB, Windows 17419 MB)
+2026-12-12 12:55:59 pre: ok (WSL 15168 MB, Windows 17078 MB)
+2026-12-12 13:02:14 post: gz/ros2/nav2 processes outside this chain (left alone): 30078:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 30834:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 
+2026-12-12 13:02:14 post: clean (WSL 15165 MB, Windows 17199 MB)
+2026-12-12 13:02:26 pre: ok (WSL 15166 MB, Windows 17004 MB)
+2026-12-12 13:08:35 post: gz/ros2/nav2 processes outside this chain (left alone): 30078:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 30834:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 
+2026-12-12 13:08:35 post: clean (WSL 15162 MB, Windows 16954 MB)
+2026-12-12 13:08:46 post: gz/ros2/nav2 processes outside this chain (left alone): 30078:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 30834:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 
+2026-12-12 13:08:47 post: clean (WSL 15163 MB, Windows 16920 MB)

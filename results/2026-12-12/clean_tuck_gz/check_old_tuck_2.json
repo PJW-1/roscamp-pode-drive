@@ -1,0 +1,114 @@
+{
+ "run": "/home/pjw/gz_runs/ngc1211_tuck/tuck/2_tuck",
+ "n_truth": {
+  "pode1": 8909,
+  "pode2": 8909,
+  "pode3": 8909
+ },
+ "tucks": [
+  {
+   "goal_id": 77,
+   "sent_t": 191.9,
+   "target": [
+    1.0277987075100594,
+    0.27799999999999997,
+    3.141592653589793
+   ],
+   "carrier": "pode2",
+   "end": "결과",
+   "ok": true,
+   "result_t": 194.1,
+   "next_t": 233.4,
+   "scene_corner": true,
+   "stand": [
+    194.1,
+    233.4
+   ],
+   "leave": [
+    233.4,
+    237.24
+   ],
+   "gap_stand": 0.025498798208204967,
+   "gap_stand_t": 194.292,
+   "gap_leave": 0.0011829175248117428,
+   "gap_leave_t": 235.476,
+   "gap_approach": 0.02699480991066484,
+   "gap_approach_t": 194.076,
+   "c1": false,
+   "window2": [
+    191.9,
+    297.24
+   ],
+   "carrier_came": true,
+   "carrier_closest_m": 0.2945,
+   "carrier_crossed_t": 255.96,
+   "carrier_site_gap": 0.027635995364938215,
+   "carrier_cleaner_gap": null,
+   "carrier_blocked_spans": [],
+   "carrier_blocked_longest_s": 0.0,
+   "c2": true,
+   "c2_why": ""
+  },
+  {
+   "goal_id": 95,
+   "sent_t": 243.9,
+   "target": [
+    1.2064356550611615,
+    0.27799999999999997,
+    3.141592653589793
+   ],
+   "carrier": "pode2",
+   "end": "결과",
+   "ok": true,
+   "result_t": 247.604,
+   "next_t": 247.604,
+   "scene_corner": false,
+   "stand": [
+    247.604,
+    247.604
+   ],
+   "leave": [
+    247.604,
+    250.596
+   ],
+   "gap_stand": null,
+   "gap_stand_t": null,
+   "gap_leave": 0.0005444549846784219,
+   "gap_leave_t": 248.508,
+   "gap_approach": 0.027411349597027516,
+   "gap_approach_t": 246.96,
+   "c1": false,
+   "window2": [
+    243.9,
+    310.596
+   ],
+   "carrier_came": true,
+   "carrier_closest_m": 0.2922,
+   "carrier_crossed_t": 264.132,
+   "carrier_site_gap": 0.027635995364938215,
+   "carrier_cleaner_gap": 0.18362288547705682,
+   "carrier_blocked_spans": [],
+   "carrier_blocked_longest_s": 0.0,
+   "c2": true,
+   "c2_why": ""
+  }
+ ],
+ "laps_end": [],
+ "cleaner_shelf_min": [
+  0.0005444549846784219,
+  248.508
+ ],
+ "cleaner_wall_min": [
+  0.023999999999999917,
+  1.7280000000000002
+ ],
+ "cleaner_robot_min": [
+  0.09082547379307071,
+  "pode1",
+  120.78
+ ],
+ "c3": false,
+ "c3_why": "CLEAN_LAPS_END 없음",
+ "valid": true,
+ "verdict": "불합격"
+}

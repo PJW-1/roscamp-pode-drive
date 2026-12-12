@@ -1,0 +1,9 @@
+[4_tuck] start 2026-12-12T12:55:59+09:00 tuck build=/home/pjw/gg_build/tuck1212/install domain=89 partition=tuck1212_82534 slot=/home/pjw/ros2camp/.heavy_run.lock
+[4_tuck] scenario finished (summary.json) at 325s
+[4_tuck] launch exit 1 after 335s 2026-12-12T13:01:34+09:00
+[4_tuck] file summary.json ok
+[4_tuck] file safety.json ok
+[4_tuck] file events.csv ok
+[4_tuck] file fleet_check.json ok
+[guard] post: gz/ros2/nav2 processes outside this chain (left alone): 30078:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 30834:bash -c until ! pgrep -f view_cartq_loop.sh >/dev/null; do s; 
+[guard] post: clean (WSL 15165 MB, Windows 17199 MB)

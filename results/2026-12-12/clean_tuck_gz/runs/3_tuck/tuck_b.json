@@ -1,0 +1,82 @@
+{
+ "run": "/home/pjw/gz_runs/tuck1212/tuck/3_tuck",
+ "n_truth": {
+  "pode1": 8533,
+  "pode2": 8533,
+  "pode3": 8533
+ },
+ "tucks": [
+  {
+   "goal_id": 87,
+   "sent_t": 217.808,
+   "target": [
+    1.2339024940892502,
+    0.258,
+    3.141592653589793
+   ],
+   "carrier": "pode1",
+   "end": "결과",
+   "ok": true,
+   "result_t": 219.8,
+   "next_t": 221.9,
+   "scene_corner": false,
+   "stand": [
+    219.8,
+    221.9
+   ],
+   "leave": [
+    221.9,
+    226.584
+   ],
+   "gap_stand": 0.05975977984286229,
+   "gap_stand_t": 220.248,
+   "gap_leave": 0.04576785626812513,
+   "gap_leave_t": 223.92,
+   "gap_approach": 0.05593017808541689,
+   "gap_approach_t": 219.132,
+   "c1": true,
+   "window2": [
+    217.808,
+    286.584
+   ],
+   "carrier_came": false,
+   "carrier_closest_m": 0.4625,
+   "carrier_crossed_t": null,
+   "carrier_site_gap": 0.0201408913060932,
+   "carrier_cleaner_gap": null,
+   "carrier_blocked_spans": [],
+   "carrier_blocked_longest_s": 0.0,
+   "carrier_state_samples": 343,
+   "carrier_unmatched": 0.0,
+   "c2": true,
+   "c2_why": "해당 없음(가장 가까이 0.46 m)"
+  }
+ ],
+ "robot_unmatched": {
+  "pode1": 0.0,
+  "pode2": 0.0
+ },
+ "laps_end": [
+  [
+   306.016,
+   "1 laps done, stays at P-1"
+  ]
+ ],
+ "cleaner_shelf_min": [
+  0.042149061752142475,
+  238.608
+ ],
+ "cleaner_wall_min": [
+  0.023999999999999917,
+  1.7280000000000002
+ ],
+ "cleaner_robot_min": [
+  0.08895065543766338,
+  "pode1",
+  114.444
+ ],
+ "c3": true,
+ "c3_why": "",
+ "valid": true,
+ "verdict": "합격"
+}
