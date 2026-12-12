@@ -66,7 +66,7 @@ def test_carrier_outside_the_west_box_is_not_counted():
 
 
 def test_cleaner_off_the_cleaning_lines_is_not_counted():
-    # y 0.45는 상자 안이지만 가장 가까운 줄(0.413 · 0.488)에서 0.037 m: 0.03 밖
+    # y 0.45는 상자 안이지만 가장 가까운 줄 0.413에서 0.037 m: 0.03 밖
     r = sp.detect(scene(cy=0.45), [])
     c = r["candidates"][0]
     assert r["events"] == [] and c["in_west"] is True and c["cleaner_on_line"] is False
@@ -77,7 +77,9 @@ def test_cleaner_within_0_03_of_a_line_counts():
 
 
 def test_cleaner_past_the_line_end_is_off_the_line():
-    assert sp.on_line(0.613, 0.488) and not sp.on_line(0.613 + 0.031, 0.488)
+    assert sp.on_line(0.638, 0.588) and not sp.on_line(0.638 + 0.031, 0.588)
+    # 줄 2(y 0.488)는 넓은 곳 줄이 아니다
+    assert not sp.on_line(0.40, 0.488)
     assert not sp.on_line(0.10, 0.312)  # 줄 서쪽 끝 0.138에서 0.038
 
 
