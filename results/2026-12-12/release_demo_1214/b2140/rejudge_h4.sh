@@ -29,7 +29,8 @@ j=$(python3 "$KIT/scripts/rel_gz_judge.py" run h4 "$d" 87) || { echo "rel_gz_jud
 echo "$j" > "$ROOT/r6pk0_run$i.raw.json"
 python3 "$S/b_judge.py" run r6pk0 "$ROOT/r6pk0_run$i.raw.json" "$d" > "$ROOT/r6pk0_run$i.json" || { echo "b_judge error"; exit 3; }
 echo "$(date '+%F %T') r6pk0 run $i rejudged: $(cat "$ROOT/r6pk0_run$i.json")" | tee -a "$ROOT/rejudge.log"
-# run_b.sh가 이미 종합을 썼으면 다시 만든다(아직이면 run_b.sh가 끝에 이 파일들로 쓴다)
-if [ -e "$ROOT/b_verdict.json" ]; then
-  python3 "$S/b_judge.py" final "$ROOT" --json "$ROOT/b_verdict.json" | tee -a "$ROOT/rejudge.log"
-fi
+# 종합을 늘 다시 쓴다(run_b.sh가 아직 돌면 끝에 같은 파일들로 다시 쓰고, 일찍 끝났어도 종합이 남는다).
+# 끝 코드 0 · 3 · 4는 판정, 그 밖은 도구 오류다
+python3 "$S/b_judge.py" final "$ROOT" --json "$ROOT/b_verdict.json" > "$ROOT/rejudge_final.txt"; frc=$?
+tee -a "$ROOT/rejudge.log" < "$ROOT/rejudge_final.txt"
+case $frc in 0|3|4) ;; *) echo "b_judge final error rc=$frc"; exit 3 ;; esac
