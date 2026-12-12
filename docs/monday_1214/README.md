@@ -142,6 +142,8 @@ FAKE_ARMS=none TAG=1214_demo ./fleet.sh          # 4단계가 실물 팔로 통�
   - 배포 여부는 사용자가 정한다.
 - 실물 마커 도킹이 없다는 것(0절 1)은 팀에 알린다(팀 PR 부록).
 
+- 디벨롭 목록(월요일 끔) — `clean_share`(넓은 곳에서 청소 로봇이 앞 띠만 쥠, 창 3): 12-13 02:22 Gazebo H4 3판 관문 불합격(판 1 · 2 CLEAN_STUCK 1씩, 남쪽 통로 줄 12의 집 다리 거절. 안전 항목 · 출고 8/8 · 옆 지나감 기능은 세 판 모두 채움). release에 넣지 않았고 기본값 `clean_share: false` 그대로 끈다. 근거: `feat/clean-share-1213` 8bf6b3fab `results/2026-12-13/clean_share_h4/README.md`.
+
 ### 6.1 release `09793918e`에 맞춰 본 것 (12-12, 창 2)
 
 `cleaner.md` 10절 · `nav.md` 9절의 "확인 필요"를 release 트리 파일로 맞춰 본 결과다.
