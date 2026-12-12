@@ -20,7 +20,7 @@ FOOTPRINT 뒤 모서리(회전 중심 `base_footprint`에서 0.0845 m)가 남쪽
 
 시뮬과 실물은 같은 값(0.05)을 쓴다(`test_the_sim_and_real_params_tuck_with_the_same_gap`).
 `git grep clean_tuck_clear_m`로 본 나머지 0.03은 `results/2026-12-02/cleaner_h4/gz/fleet_params_h4_*.yaml`뿐이다.
-지난 판의 기록이라 고치지 않았다. launch · 도구에는 따로 박힌 값이 없다(tuck.py는 `clear` 인자로만 받는다).
+지난 판의 기록이라 고치지 않았다. launch에는 따로 박힌 값이 없다(tuck.py는 `clear` 인자로만 받는다). Gazebo 시연 도구 `tools/aisle_pass_stage.py`의 기본 자리 y 0.278과 `docs/청소_로봇.md`의 3 cm · 0.278 안내는 0.258 · 5 cm로 고쳤다(Codex 검토 지적).
 
 ## 시험
 
