@@ -45,7 +45,6 @@ A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
 SCENE_DIR = HERE.parent / "scenes"
 REPS = 5
 TOL_M = 0.005  # 몸 최소 거리: Smac 2D ≥ NavFn − 이 값
-EPS = 1e-9  # 0.005 경계를 부동소수점 오차 없이 비교
 CODE = {"후보": 0, "후보 아님": 1, "판정 불가": 2}
 AHEAD = re.compile(r"\[(\d+\.\d+)\]")  # "collision ahead" 줄의 첫 [벽시계 초]
 
@@ -100,6 +99,17 @@ def leg_row(rec, cfg, body, statics, corners, warns):
     return m
 
 
+def cart_covered(rec) -> bool:
+    """카트 위치 기록이 잰 구간 전체를 덮는가(gz_summary.truth_covered와 같은 빈틈 문턱). 구간 밖 표본은
+    metrics.body_clearance가 가장 가까운 자리로 끌어다 쓰므로, 덮지 못하면 카트 거리 · 접촉을 모른다."""
+    t0, t1 = rec["t_start"], rec["t_end"]
+    ts = [m[0] for m in rec.get("movers") or [] if t0 <= m[0] <= t1]
+    if not ts:
+        return False
+    gaps = [ts[0] - t0, t1 - ts[-1], *(b - a for a, b in zip(ts, ts[1:], strict=False))]
+    return max(gaps) <= gz.TRUTH_GAP_S
+
+
 def valid_leg(rec) -> bool:
     """4절 유효 판: 실시간 비가 있고 ≥ 0.9이며 참 자세가 잰 구간 전체를 덮는다."""
     x = a4.rtf(rec)
@@ -138,7 +148,9 @@ def cell_rows(root: Path, scene: str, setting: str, scene_dir: Path = SCENE_DIR)
     rows = []
     for rec, src in used:
         m = leg_row(rec, cfg, body, statics, corners, warns[src])
-        m["cart_missing"] = has_cart and m["cart_min_m"] is None
+        m["cart_missing"] = has_cart and (m["cart_min_m"] is None or not cart_covered(rec))
+        if m["cart_missing"]:  # 카트 궤적을 모르면 카트 거리와 몸 거리(접촉)도 모른다
+            m["cart_min_m"] = m["contact"] = None
         m.update(source=src, scene=scene, setting=setting)
         rows.append(m)
     return rows, info
@@ -199,11 +211,15 @@ def safety(s: dict, n: dict):
         fails.append(f"10 s 멈춤 {s['blocked']}번")
     for key, name in (("cart_min", "카트"), ("corner_min", "모서리")):
         a, b = s[key], n[key]
+        if key == "cart_min" and (s["cart_missing"] or n["cart_missing"]):
+            # 궤적이 없는 판의 카트 거리는 모르므로, 남은 판의 최솟값으로 미달을 확정하지 않는다
+            unknown.append(f"카트 궤적 없는 판(Smac 2D {s['cart_missing']}, NavFn {n['cart_missing']})")
+            continue
         if a is None and b is None:
             continue  # 카트가 없는 장면
         if a is None or b is None:
             unknown.append(f"{name} 거리 없음(Smac 2D {a}, NavFn {b})")
-        elif a < b - TOL_M - EPS:
+        elif a < b - TOL_M:
             # NavFn 판이 더 있으면 NavFn 최솟값이 내려갈 수 있어, NavFn 5판일 때만 확정
             (fails if n["n"] >= REPS else unknown).append(f"{name} Smac 2D {a:.3f} < NavFn {b:.3f} − 0.005")
     return (False if fails else (None if unknown else True)), fails, unknown

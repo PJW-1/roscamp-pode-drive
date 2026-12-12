@@ -69,9 +69,10 @@ def test_distance_tolerance_edge(key):
     c[("e3q2_cart_side", N)]["rows"][0] = row(turns=1, **{"cart": 0.05, "corner": 0.05, key: 0.020})
     c[("e3q2_cart_side", S)]["rows"][3] = row(time=19.0, **{"cart": 0.05, "corner": 0.05, key: 0.015})
     assert verdict(c) == "후보"  # 0.015 = 0.020 − 0.005, 경계는 채움
-    c[("e3q2_cart_side", S)]["rows"][3] = row(time=19.0, **{"cart": 0.05, "corner": 0.05, key: 0.0149})
-    res = jd.judge(c)
-    assert (res["verdict"], res["safety"]["e3q2_cart_side"]["ok"]) == ("후보 아님", False)
+    for low in (0.0149, 0.0149999995):  # 0.005를 조금이라도 넘게 줄면 미달(허용 오차 없음)
+        c[("e3q2_cart_side", S)]["rows"][3] = row(time=19.0, **{"cart": 0.05, "corner": 0.05, key: low})
+        res = jd.judge(c)
+        assert (res["verdict"], res["safety"]["e3q2_cart_side"]["ok"]) == ("후보 아님", False)
 
 
 def test_turns_strictly_fewer():
@@ -144,6 +145,14 @@ def test_missing_cart_track_is_undecidable():
     c[("tb_drop", N)]["rows"][1] = row(turns=1, cart=None, cart_missing=True)
     res = jd.judge(c)
     assert res["verdict"] == "판정 불가" and any("카트 궤적" in x for x in res["undecidable"])
+
+
+def test_navfn_missing_cart_track_does_not_confirm_a_cart_distance_failure():
+    c = base()  # 카트 궤적이 없는 NavFn 판의 카트 거리는 모른다: 나머지 4판 최솟값으로 미달을 확정하지 않는다
+    c[("tb_drop", N)]["rows"][1] = row(turns=1, cart=None, cart_missing=True)
+    c[("tb_drop", S)]["rows"][0] = row(time=19.0, cart=0.04)
+    res = jd.judge(c)
+    assert (res["verdict"], res["safety"]["tb_drop"]["ok"]) == ("판정 불가", None)
 
 
 def test_navfn_short_distance_failure_is_not_final():
@@ -277,3 +286,21 @@ def test_folder_early_stop_and_missing_compute(tmp_path, open_arena):
     (d / "DONE").unlink()
     (d / "EARLY_STOP").touch()
     assert jd.main(["--root", str(root), "--out", str(out)]) == 1
+
+
+def test_folder_cart_track_outside_the_leg_counts_as_missing(tmp_path, open_arena):
+    root = tmp_path / "sim"
+    make_root(root)
+    out = tmp_path / "out"
+    p = root / "tb_drop__smac2d" / "legs" / f"tb_drop_{jd.A3G}_2.json"
+    r = json.loads(p.read_text(encoding="utf-8"))
+    r["movers"] = [[r["t_start"] - 1.0] + r["movers"][0][1:]]  # 카트 위치가 구간 앞 한 점뿐
+    p.write_text(json.dumps(r), encoding="utf-8")
+    assert jd.main(["--root", str(root), "--out", str(out)]) == 2
+    rows, _ = jd.cell_rows(root, "tb_drop", S)
+    assert rows[2]["cart_missing"] and rows[2]["cart_min_m"] is None and rows[2]["contact"] is None
+    r["movers"] = [m for m in fake_rec("tb_drop", 2)["movers"] if m[0] < r["t_end"] - 1.0]  # 구간 끝 1 s가 빔
+    p.write_text(json.dumps(r), encoding="utf-8")
+    assert jd.main(["--root", str(root), "--out", str(out)]) == 2
+    p.write_text(json.dumps(fake_rec("tb_drop", 2)), encoding="utf-8")
+    assert jd.main(["--root", str(root), "--out", str(out)]) == 0
