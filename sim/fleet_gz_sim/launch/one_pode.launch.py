@@ -29,6 +29,10 @@ ARGS = {
                               " 비면 경기장의 마스크"),
     "still_pode": ("", "x,y,yaw: 서 있기만 하는 둘째 Pode(pode_still)를 놓는다. 비면 없음"),
     "nav_overrides": ("", "Nav2 설정 위에 덮을 yaml 파일(시뮬 전용, 비교용). 비면 없음"),
+    "cmd_response": ("", "시뮬 전용. 비면 끔. v_delay=0.03,v_tau=0.05,w_delay=0.02,w_tau=0.06,"
+                         "v_deadband=0 형식(초, m/s; 적지 않은 키는 0)이면 /<ns>/cmd_vel을"
+                         " 지연+1차 응답으로 거른 /<ns>/cmd_vel_gz를 Gazebo에 넘긴다"
+                         "(feat/turn-band-shim-2026-12-12에서 옮김)"),
     "obstacles": ("", "상자를 놓았다 치우는 일정(fleet_gz_sim/obstacles의 이름이나 파일)"),
     "lidar_noise": ("", "라이다 거리 잡음 표준편차(m, 비교용). 비면 모델 기본값 0.02"),
     "scan_filter": ("true", "좁은 띠 안에서 벽·진열대에 붙은 라이다 점을 costmap에서 지우는 거르개"
@@ -122,8 +126,10 @@ def _start(context):
     obstacles_file = obstacles_path(value("obstacles"), launch_parts.share("fleet_gz_sim"))
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다
+    response = launch_parts.cmd_response_nodes(ns, value("cmd_response"))
     actions = [*launch_parts.world(on["gui"], arena.world),
-               launch_parts.bridge([ns]),
+               launch_parts.bridge([ns], cmd_response=bool(response)),
+               *response,
                *launch_parts.pode(ns, x, y, yaw, nav_map=arena.nav_map,
                                    nav_map_fine=arena.nav_map_fine,
                                    keepout_mask=((mask_file or arena.keepout_mask)

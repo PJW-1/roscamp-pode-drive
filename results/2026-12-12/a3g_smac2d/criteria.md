@@ -1,0 +1,84 @@
+# A3g + NavFn / Smac 2D Gazebo 판 전 기준 (12-12 창 3)
+
+판을 돌기 전에 이 문서를 커밋한다. 결과를 본 뒤에는 기준을 바꾸지 않는다. 바꿔야 하면 9절에 시각 · 까닭과 함께 적고, 바뀐 기준으로 낸 판정은 따로 적는다.
+
+## 1. 목적과 결과 쓰는 법
+
+- 사용자 12-12 20:10 지시(집 PC 잠금 5번, 월요일 5단계 근거). `exp/smac2d-2026-12-10`의 Gazebo 비교는 controller가 RPP로 고정이었고(Smac 2D 후보: 구간 시간 합 50.6 ≤ 51.5 s, 제자리 회전 합 593 ≤ 616°), 시연 controller A3g와 Smac 2D를 함께 돌린 적은 없다. A3g의 "멈칫"은 가던 중 제자리 회전이고 Gazebo에서도 나온다(감속 회전 구간 판에서 A3g 25번).
+- 이 판은 A3g + Smac 2D가 A3g + NavFn보다 안전을 잃지 않으면서, 가던 중 제자리 회전을 줄이고 구간 시간을 늘리지 않는지 본다.
+- 결과 쓰는 법:
+  - **후보**이면 `docs/monday_1214/nav_1214b.md`(1214b 판) 5단계를 A3g + Smac 2D 한 칸으로 적는다.
+  - **후보 아님 · 판정 불가**이면 5단계는 건너뛰고 NavFn 그대로라고 적는다.
+  - 어느 쪽이든 결과 표를 붙여 창 2에 넘긴다. main 병합 · 실물 · 배포는 하지 않는다.
+
+## 2. 트리와 실행 틀
+
+- 시험하는 코드: `release/demo-1214b`의 코드 커밋 **823741704**(README 맨 위: 7a7a03f93은 그 위에 README만 고침). 이 브랜치 `exp/a3g-smac2d-gz-2026-12-12`는 823741704에서 갈라졌고, `pode/` · `tools/real_pode/` · 지도는 손대지 않는다.
+- controller는 A3g(`FollowPathMPPI_G_settle_A3_e_f_g`) 하나로 고정한다. 계획기만 NavFn / Smac 2D로 바꾼다. 두 설정의 값은 1214b 실물 스위치에서 그대로 뽑는다:
+  - `scripts/make_overrides.py`가 `tools/real_pode/make_params.py`의 `write_params(speed 0.12, nav_ctl a3g, planner navfn|smac2d)`(= `start.sh`의 `NAV_CTL=a3g NAV_PLANNER=...`)로 실물 사본을 만들고, 그 사본의 controller 목록 · A3g 블록 · 전역 계획기 `GridBased` 블록만 `overrides/a3g_navfn.yaml` · `a3g_smac2d.yaml`로 옮긴다. 나머지 Nav2 값은 시뮬 설정(`sim_nav_params`) 그대로다.
+  - A3g 블록은 감속 회전 구간 판의 시뮬 A3g(`mppi_a3h.yaml`)와 같은 값이다(사슬 RotationShim → TimingShim → DelayCompShim → MPPI).
+  - 시뮬은 덮어쓰기를 깊이 합치므로(`launch_parts.merge`) Smac 2D 칸의 `GridBased`에 NavFn 전용 키 `use_astar: false`가 남는다. Smac 2D는 이 키를 읽지 않는다. 실물 사본에는 이 키가 없다.
+- 시험 도구(시뮬 · 벤치 전용, 로봇 코드 아님)는 감속 회전 구간 판(`feat/turn-band-shim-2026-12-12`)의 것을 옮겼다. 그 판과 같은 조건으로 A3g의 멈칫을 재려는 것이다.
+  - `tools/nav_bench/` 전체(돌아가기 controller `back_controller`, 칸 실행 `tune_cell.sh` 등). 여기에 `exp/smac2d-2026-12-10`의 `static_always`(서 있는 장애물을 판 사이에도 둠) 한 가지를 더했다.
+  - 명령 응답 모형 `cmd_response`(지연 + 1차 응답, `sim/fleet_gz_sim/fleet_gz_sim/cmd_response.py` · `cmd_response_node.py`와 `one_pode.launch.py` · `launch_parts.py`의 연결). 인자를 비우면 꺼지고, 그때는 823741704와 같은 launch가 된다.
+  - 사슬 실행기 `results/2026-12-09/mppi_v2/scripts/v2_chain.sh`, 집 PC 환경 · 판 전 확인 `results/2026-12-11/mppi_a3h/scripts/home_env.sh` · `precheck_home.sh`, 판정 도우미 `results/2026-12-03/mppi_a4/sim/a4_analyze.py`, `results/2026-12-12/turn_band/scripts/tb_judge.py`, `results/2026-12-10/smac2d/gz/gz_summary.py`.
+
+## 3. 판 조건
+
+- 장면 여섯(`scenes/`, `scripts/make_a3g_scenes.py`가 만든다):
+  - smac2d 비교 장면 다섯 `e3q2_cart_aisle`, `me_q2`, `e3q2_cart_side`, `oo_oi`, `oi_me`: `exp/smac2d-2026-12-10`의 장면 파일에서 controllers만 A3g로 바꾸고, 돌아가기를 RPP(`FollowPathGoal`)로 두고, 이 벤치에 없는 기록 키 둘(`record_kept`, `record_costmap`)을 뺐다. 출발 · goal · 장애물 · 판정 값 · `static_always`는 그대로다.
+  - 감속 회전 구간 판 장면 `tb_drop`: controllers만 A3g 하나로 줄였다.
+- 설정 둘: NavFn(`a3g_navfn.yaml`), Smac 2D(`a3g_smac2d.yaml`). 칸 = 장면 × 설정, 칸마다 launch 한 번에 A3g 5판.
+- 순서(`plan.txt`): 장면 순서는 위와 같다. 장면마다 앞 설정을 바꾼다(첫 장면 Smac 2D → NavFn, 둘째 NavFn → Smac 2D, …).
+- 공통 조건(`scripts/run.sh`): 명령 응답 모형 `v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072`(v2_chain.sh RESP, 감속 회전 구간 판과 같음), 전역 1 cm 지도(`nav_map_variant:=a1`), 라이다 잡음 0.003, `mppi_auto:=false`, 길 유지 노드 켬(1214b 운반 로봇 기본), 잰 구간 뒤 출발점으로 돌아가기는 RPP(재지 않음), ROS 도메인 92, localhost만, 칸 1 잠금(`~/ros2camp/.heavy_run.lock`)을 차례대로 기다려 쥔다.
+- 판 전 확인(`scripts/check.py`, 통과해야 시작): 다섯 패키지가 이 설치본에서 오고 `nav2_smac_planner`가 깔려 있다. 설치본의 시뮬 launch · Nav2 설정이 작업 트리와 같다. 덮어쓰기 · 장면이 만드는 스크립트의 결과와 같다. 덮어쓰기를 합친 controller 목록 끝이 A3g이고, 계획기 플러그인이 설정대로이며, 두 설정의 A3g 블록이 같다.
+
+## 4. 유효 판과 다시 돌기
+
+- 유효 판: 실시간 비 ≥ 0.9(`a4_analyze.rtf`, 감속 회전 구간 판과 같은 계산)이고 메모리 가드가 멈추지 않은 판.
+- 무효 판은 같은 번호로 다시 돈다: 그 칸의 모자란 수만큼 `<칸>_r1` 줄을 든 계획 파일로 다시 돌고(`AS_PLAN`), 판정은 앞 칸의 유효 판에 `<칸>_r1`의 유효 판을 번호 순으로 채운다(`a4_analyze.merge_cell`).
+- 멈춤(사용자 12-12 15:00 공통 규칙): 불합격은 기록하고 뒤 칸은 이어서 돈다. 같은 일에서 같은 실패가 두 번(도구 · 안전)일 때만 멈춘다. 사슬 실행기의 멈춤(불완전 launch 두 번, 메모리 가드, 판 전 확인 실패)도 그대로 둔다.
+- 사슬 실행기의 조기 종료(칸의 앞 3판이 모두 같은 실패면 그 칸을 끊음)는 그대로 둔다. 조기 종료한 칸의 판은 유효 판이고, 그 칸은 성공 5/5를 채우지 못한 것으로 본다.
+
+## 5. 지표 (판마다, 잰 구간 A3g 판만)
+
+- 성공: 벤치 결과 `SUCCEEDED`이고 `tools/nav_bench/metrics.leg_metrics`의 `ok`.
+- 접촉: 참 자세(`/pode1/sim/truth`)의 몸 다각형(`metrics.footprint()`)과 진열대 · 벽 · 장애물 상자 사이 최소 거리(`leg_metrics`의 `body_min_m`)가 **0 m 이하**인 판.
+- 10 s 멈춤: 10 s 동안 0.05 m를 못 움직인 일(`leg_metrics`의 막힘, 장면 파일 `blocked_window_s` · `blocked_move_m`).
+- 카트까지 몸 최소 거리: `gz_summary.cart_min`(그 장면의 장애물 상자까지). 장애물이 없는 장면은 없음.
+- 모서리까지 몸 최소 거리: `gz_summary.corner_min`(진열대 모서리 점까지).
+- 가던 중 제자리 회전 횟수: `tb_judge.in_drive_turns`(TimingShim `compute_ms`로 나눈 회전 조각 가운데 가는 중 · 그 밖이고, 출발 자리에서 0.05 m 밖에서 시작한 것. 출발 · 도착 회전은 뺀다). 감속 회전 구간 판과 같은 셈이다.
+- 구간 시간: `leg_metrics`의 `time_s`.
+- 기록만(판정에 쓰지 않음): 0.5 s 넘는 멈춤 수(`tb_judge.long_stops`), collision ahead 멈춤 수(칸 launch 로그의 "collision ahead" 줄 덩어리, `gz_summary`와 같은 셈. A3g 구간에서 그 줄이 나올 때만 0이 아님), 5 mm 안 근접 사건 수(`leg_metrics`의 `collisions`, 감속 회전 구간 판의 "닿음"), 제자리 회전 시간 합, 장애물 10 ~ 15 cm 옆 속도(`results/2026-12-11/mppi_a3h/scripts/clearance_speed.py`의 정의).
+
+## 6. 판정
+
+A3g + Smac 2D를 **후보**로 보려면 아래 셋을 모두 채워야 한다.
+
+1. **안전**: 장면 여섯 모두에서 Smac 2D 칸이
+   - 유효 5판 모두 성공,
+   - 접촉 0판,
+   - 10 s 멈춤 0번,
+   - 카트(있는 장면) · 모서리까지 몸 최소 거리(5판의 최솟값)가 같은 장면 NavFn 칸의 최솟값보다 0.005 m 넘게 줄지 않음(Smac 2D ≥ NavFn − 0.005).
+2. **멈칫**: 가던 중 제자리 회전 횟수의 여섯 장면 30판 합이 Smac 2D < NavFn.
+3. **시간**: 장면마다 성공한 유효 판의 구간 시간 평균을 여섯 장면 더한 값이 Smac 2D ≤ NavFn.
+
+- NavFn 칸의 실패(성공 < 5, 접촉, 10 s 멈춤)는 기록만 한다. 다만 NavFn 칸에 성공 판이 하나도 없으면 3번은 판정 불가다.
+- **판정 불가**: 어느 칸이든 유효 판 5개를 채우지 못함(조기 종료한 Smac 2D 칸은 1번 실패로 본다), 회전 횟수를 셀 `compute_ms`가 없는 판이 있음, 위 3번의 경우.
+- 1번이 하나라도 안 되면 2 · 3번과 상관없이 **후보 아님**이다. 1번을 채우고 2 · 3번 가운데 하나라도 안 되면 후보 아님이다.
+- 판정 도구는 `scripts/judge.py`이고, 판을 돌기 전에 이 기준대로 만들어 커밋한다. 끝 코드: 0 후보, 1 후보 아님, 2 판정 불가.
+
+## 7. 집 PC 규칙
+
+- 창 3은 잠금 순서 5번(창 2 1214b 회귀 → 창 1 cartq 옛 길 3판 다음)에만 칸 1을 쓴다. 빌드는 칸 2(`heavy_slot.sh`, nice 19, 코어 0-3).
+- 로봇 접속 · 배포 · main 병합 · 팀 저장소 push는 하지 않는다. 끝나도 컴퓨터는 켜 둔다.
+
+## 8. 한계
+
+- 시뮬 쪽 시험 도구(명령 응답 모형, 벤치)는 1214b에 없던 것을 옮긴 것이다. 로봇 코드는 823741704 그대로지만, Gazebo의 A3g 동작은 이 도구의 응답 모형에 기댄다.
+- 로봇 한 대, 길 유지 노드 켬, 돌아가기는 RPP다. 관제 · 다른 로봇과의 만남은 보지 않는다.
+- 판 수는 장면마다 설정당 5판이다. 작은 차이(예: 회전 몇 번)는 우연일 수 있다.
+
+## 9. 기준 바꾼 기록
+
+(없음)
