@@ -42,15 +42,17 @@ if [ -n "${DRY_RUN:-}" ]; then
   echo "DRY: python3 $HERE/h4ca_judge.py $OUT --json $OUT/judge.json"
   exit 0
 fi
-[ -e "$OUT" ] && { echo "$OUT exists: not starting (move it aside to run again)"; exit 2; }
 need_install || exit 1
-mkdir -p "$OUT" || exit 1
+# 판 폴더를 -p 없이 만들어 이미 있으면(같은 판을 동시에 부른 것 포함) 잠금을 쥐기 전에 멈춘다
+mkdir -p "$(dirname "$OUT")" || exit 1
+mkdir "$OUT" 2>/dev/null || { echo "$OUT exists or cannot be made: not starting (move it aside to run again)"; exit 2; }
 LOG=$OUT/run_h4_ca.log
-printf 'runner %s\ndomain %s\n' "$$" "$DOMAIN" > "$OUT/pids.txt"
+printf 'runner %s %s\ndomain %s\n' "$$" "$(start_time $$)" "$DOMAIN" > "$OUT/pids.txt"
 trap 'say "signal: stopping"; stop_all "$OUT"; heavy_unlock; exit 130' INT TERM HUP
 heavy_lock || exit 1
 fail() { say "$*"; echo "setup failed: $*" >> "$OUT/run_meta.txt"; heavy_unlock; exit 1; }
 ros_env "$DOMAIN" "ca_h4_${NUM}_$$" > /dev/null || fail "ros env failed"
+echo "partition $GZ_PARTITION" >> "$OUT/pids.txt"
 band=$(python3 -c "import fleet_core.common.params as p; print(p.load_params().clean_band_from_plan)" 2>&1)
 [ "$band" = True ] || fail "installed default clean_band_from_plan is not True ($band)"
 precheck "$DOMAIN" > "$OUT/precheck.txt" 2>&1 || fail "precheck failed: $(tail -n 1 "$OUT/precheck.txt")"

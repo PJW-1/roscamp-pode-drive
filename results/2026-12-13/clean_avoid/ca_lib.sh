@@ -16,6 +16,9 @@ LOCK_FD=7
 LOCK_HELD=""
 lpid=""; bpid=""; wpid=""
 
+# /proc/<pid>/stat의 시작 시각(부팅 뒤 클록 틱). PID가 다른 프로세스에 다시 쓰였는지 stop_ca.sh가 견준다
+start_time() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20; }
+
 say() { echo "$(date '+%F %T') $*" | tee -a "${LOG:-/dev/null}"; }
 
 need_install() {

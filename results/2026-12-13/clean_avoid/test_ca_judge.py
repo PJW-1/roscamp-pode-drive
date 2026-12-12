@@ -183,7 +183,7 @@ def test_s2_cart_in_the_aisle():
 
 
 # ---- S3 ----
-def s3_run(retries=1, skipped=True):
+def s3_run(retries=1, skipped=True, skipped_n=1, retry_before_gap=False):
     seq = path([(0.1375, 0.3125, 1.0), (0.25, 0.3125, 2.0), (0.25, 0.45, 2.0)])
     t_stop = at_x(seq, 0.25) + 0.2
     span = "line 0 (0.250, 0.312)-(0.588, 0.312)"
@@ -193,8 +193,11 @@ def s3_run(retries=1, skipped=True):
     t = seq[-1][0] - 1.0
     for i in range(retries):
         ev.append((t + 0.1 * i, "CLEAN_AVOID_RETRY", "pode3", f"{span}: tries again at the end of the lap"))
+    if retry_before_gap:
+        ev.append((t_stop + 0.1, "CLEAN_AVOID_RETRY", "pode3", f"{span}: tries again at the end of the lap"))
     if skipped:
-        ev.append((t + 0.5, "CLEAN_SKIPPED", "pode3", f"{span}: still blocked"))
+        for i in range(skipped_n):
+            ev.append((t + 0.5 + 0.1 * i, "CLEAN_SKIPPED", "pode3", f"{span}: still blocked"))
     ev.append((seq[-1][0], "CLEAN_LAPS_END", "pode3", "1 laps"))
     return seq, ev
 
@@ -422,3 +425,54 @@ def test_objects_can_be_placed_before_the_cleaner_reaches_their_line(plan_lines)
                 assert math.dist(p, o.xy) > cs.SPAWN_CLEAR, (o.name, p)
             x0, y0, x1, y1 = o.rect()
             assert cs.SPAWN_CLEAR > 0.0844 + math.hypot(x1 - x0, y1 - y0) / 2
+
+
+# ---- Codex 지적 고침(12-13) ----
+def test_c_does_not_count_passing_during_the_go_around_leg():
+    # 돌아가는 다리에서만 너머(0.44 + 0.076 = 0.516)를 지나고, 다시 보낸 줄 다리는 0.50에서 끝난다
+    seq = path([(0.1375, 0.3125, 1.5), (0.20, 0.3125, 1.0), (0.20, 0.45), (0.56, 0.45), (0.56, 0.3125),
+                (0.50, 0.3125, 1.0)])
+    t_stop = at_x(seq, 0.20) + 0.2
+    t_back = next(t for t, x, *_ in seq if t > t_stop and x <= 0.50 + 1e-9 and t > at_x(seq, 0.56))
+    ev = [(0.0, "CLEAN_LAP_START", "pode3", "lap 1"),
+          (t_stop, "CLEAN_AVOID_STOP", "pode3", "line 0: lethal ahead at (0.360, 0.312), stops at (0.200, 0.312)"),
+          (t_stop + 0.5, "CLEAN_AVOID_AROUND", "pode3",
+           "line 0: goes around to (0.500, 0.312), skips (0.200, 0.312)-(0.500, 0.312)"),
+          (t_back, "CLEAN_SENT", "pode3", "line 0 to clean_line_0, holds []"),
+          (t_back + 0.5, "CLEAN_LINE_DONE", "pode3", "line 0 (1/14)"),
+          (seq[-1][0], "CLEAN_LAPS_END", "pode3", "1 laps")]
+    f = facts("s1", seq, ev)
+    assert f["objects"][0]["around"]["passed_beyond"] is False
+    assert cj.judge(f)["items"]["c_continue_line"] is False
+
+
+def test_d_fails_on_a_retry_before_the_gap():
+    seq, ev = s3_run(retry_before_gap=True, retries=0)
+    assert cj.judge(facts("s3", seq, ev))["items"]["d_retry_once_then_skipped"] is False
+
+
+def test_d_fails_on_a_duplicate_skipped():
+    seq, ev = s3_run(skipped_n=2)
+    assert cj.judge(facts("s3", seq, ev))["items"]["d_retry_once_then_skipped"] is False
+
+
+def test_d_fails_when_skipped_comes_before_the_retry():
+    seq, ev = s3_run()
+    ev = [(t - 2.0 if c == "CLEAN_SKIPPED" else t, c, s, d) for t, c, s, d in ev]
+    assert cj.judge(facts("s3", seq, ev))["items"]["d_retry_once_then_skipped"] is False
+
+
+def test_a_counts_the_truth_hole_before_the_first_sample_after_placement():
+    seq, ev = s1_run()
+    late = [s for s in seq if s[0] >= 2.0]  # 놓은 때 1.0 s, 첫 표본 2.0 s
+    j = cj.judge(facts("s1", late, ev))
+    assert j["items"]["a_contact_0"] is None and j["verdict"] == "undetermined"
+
+
+def test_a_compares_the_unrounded_truth_gap():
+    seq, ev = s1_run()
+    hole = [s for s in seq if not 3.0 < s[0] < 3.45]
+    hole = [(t + 0.0004 if t >= 3.45 else t, *rest) for t, *rest in hole]
+    f = facts("s1", hole, ev)
+    assert f["truth_max_gap"] > cj.TRUTH_GAP_S and round(f["truth_max_gap"], 3) <= cj.TRUTH_GAP_S
+    assert cj.judge(f)["items"]["a_contact_0"] is None

@@ -6,7 +6,8 @@
 # 한 판: precheck(도메인 빔) → 관제 파라미터 사본(설치본 + ca_scenes.PARAMS 네 키) → ca_mover.py · bag · ros2 launch →
 #   ca_mover가 끝내면(CLEAN_LAPS_END 3 s 뒤 또는 시뮬 900 s) launch에만 SIGINT → bag 끔 → ca_judge.py.
 #   벽시계 상한 CA_WALL_LIMIT_S(기본 1500 s), 메모리 MemAvailable < 1500 MB면 MEMSTOP(무효).
-#   pids.txt에 실행기 PID와 launch · bag · ca_mover 묶음 번호를 적는다(stop_ca.sh가 읽는다).
+#   pids.txt에 실행기 PID · 시작 시각, 도메인, GZ_PARTITION, launch · bag · ca_mover 묶음 번호를 적는다(stop_ca.sh가 읽는다).
+#   실행기는 launch가 일찍 끝나도 다시 띄우지 않는다(한 번 부를 때 한 판).
 # 끝 코드: ca_judge.py 그대로(0 합격, 4 불합격, 5 무효 · 도구 오류), 1 설정 · precheck · 잠금 실패, 2 사용법.
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # shellcheck disable=SC1091
@@ -34,16 +35,17 @@ if [ -n "${DRY_RUN:-}" ]; then
   echo "DRY: python3 $HERE/ca_judge.py $OUT --json $OUT/judge.json"
   exit 0
 fi
-[ -e "$OUT" ] && { echo "$OUT exists: not starting (move it aside to run again)"; exit 2; }
 need_install || exit 1
-mkdir -p "$OUT" || exit 1
+# 판 폴더를 -p 없이 만들어 이미 있으면(같은 판을 동시에 부른 것 포함) 잠금을 쥐기 전에 멈춘다
+mkdir -p "$(dirname "$OUT")" || exit 1
+mkdir "$OUT" 2>/dev/null || { echo "$OUT exists or cannot be made: not starting (move it aside to run again)"; exit 2; }
 LOG=$OUT/run_ca.log
-echo "runner $$" > "$OUT/pids.txt"
-echo "domain $DOMAIN" >> "$OUT/pids.txt"
+printf 'runner %s %s\ndomain %s\n' "$$" "$(start_time $$)" "$DOMAIN" > "$OUT/pids.txt"
 trap 'say "signal: stopping"; stop_all "$OUT"; heavy_unlock; exit 130' INT TERM HUP
 heavy_lock || exit 1
 fail() { say "$*"; echo "setup failed: $*" >> "$OUT/run_meta.txt"; heavy_unlock; exit 1; }
 ros_env "$DOMAIN" "ca_${RUN}_$$" > /dev/null || fail "ros env failed"
+echo "partition $GZ_PARTITION" >> "$OUT/pids.txt"
 precheck "$DOMAIN" > "$OUT/precheck.txt" 2>&1 || fail "precheck failed: $(tail -n 1 "$OUT/precheck.txt")"
 make_params "$OUT/fleet_params.yaml" > "$OUT/params_check.txt" 2>&1 || fail "params: $(tail -n 2 "$OUT/params_check.txt")"
 launch_arg_declared cleaner_plan_keep >> "$OUT/params_check.txt" 2>&1 || fail "installed gz.launch.py has no cleaner_plan_keep"

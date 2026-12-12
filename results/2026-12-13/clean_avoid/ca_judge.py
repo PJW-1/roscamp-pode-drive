@@ -7,13 +7,16 @@
 장면은 판 폴더 이름 <장면>_<번호>에서 읽는다(--scene이 있으면 그것). ROS(rosbag2_py)와 fleet_core가 있어야 한다(설치본을 source).
 항목(모두 지켜야 합격. True 지킴 · False 못 지킴 · None 판정 못 함):
   a 접촉 0: 판 전체 참 자세 발자국(fleet_core.coverage.FOOTPRINT, lap 도구와 같음)과 놓인 물체 · 진열대 · 벽 사이 최소 틈 > 0,
-    물체 모서리가 몸 안에 들지 않음. 참 자세 간격이 TRUTH_GAP_S를 넘는데 접촉을 못 봤으면 판정 못 함.
+    물체 모서리가 몸 안에 들지 않음. 물체를 놓은 때(없으면 CLEAN_LAP_START)부터 판 끝까지(첫 표본 앞 틈 포함) 참 자세
+    간격이 TRUTH_GAP_S를 넘는데 접촉을 못 봤으면 판정 못 함(반올림하지 않은 값으로 견준다).
   b 물체 앞 정지: 물체마다, 놓인 뒤 그 물체 줄의 CLEAN_AVOID_STOP(lethal 점이 물체에서 LETHAL_NEAR_M 안)이 그 물체와 첫 접촉보다
     먼저 있고, 그 순간 몸과 물체 틈 > 0.
   c 돌아가 같은 줄 잇기(S1 · S2): 그 줄의 CLEAN_AVOID_AROUND 뒤에 CLEAN_SENT "line k ..."와 그 뒤 CLEAN_LINE_DONE "line k (...)"가
-    있고, AROUND부터 그 LINE_DONE까지 참 자세 중심이 줄 위(옆 어긋남 ≤ LAT_TOL_M)에서 물체 너머 면 + 몸 뒤 길이(0.076)를 지난다.
-  d 건너뛴 구간(S3): 물체 줄에 CLEAN_AVOID_GAP이 있고, 기록된 건너뛴 구간(CLEAN_AVOID_GAP, 줄 · 두 끝이 같으면 하나)마다
-    CLEAN_AVOID_RETRY가 정확히 하나, 그 뒤 CLEAN_SKIPPED가 있다(줄 번호와 두 끝 좌표가 COORD_TOL_M 안에서 같은 것).
+    있고, 그 CLEAN_SENT부터 그 LINE_DONE까지의 참 자세 가운데 중심이 줄 위(옆 어긋남 ≤ LAT_TOL_M)에서 물체 너머 면 + 몸 뒤
+    길이(0.076)를 지난 표본이 있다(돌아가는 다리 동안 지난 것은 세지 않는다).
+  d 건너뛴 구간(S3): 물체 줄에 CLEAN_AVOID_GAP이 있고, 기록된 건너뛴 구간(CLEAN_AVOID_GAP, 줄 · 두 끝이 COORD_TOL_M 안에서
+    같으면 하나)마다 CLEAN_AVOID_RETRY가 정확히 하나이며 그 구간의 첫 GAP 뒤에 있고, CLEAN_SKIPPED가 정확히 하나이며 그 RETRY
+    뒤에 있다. RETRY가 GAP보다 앞서거나 SKIPPED가 둘 이상이면 못 지킴.
   e CLEAN_LAPS_END가 있다.
   f CLEAN_LAP_START부터 CLEAN_LAPS_END까지 pode3 사건 없이 STAND_MAX_S 넘게 선 일 0(참 속도 < STILL_V, |yaw 속도| < STILL_W).
   g CLEAN_STUCK 0.
@@ -154,7 +157,6 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
     f["avoid_events"] = [[round(t, 2), c, d] for t, c, _, d in mine
                          if c.startswith("CLEAN_AVOID_") or c in ("CLEAN_SKIPPED", "CLEAN_LEG_REFUSED")]
     t_end = max([s[0] for s in seq[-1:]] + [e[0] for e in events[-1:]], default=None)
-    f["truth_max_gap"] = None if not seq else round(max_gap([s[0] for s in seq], seq[0][0], t_end), 3)
     single = len(sc.objects) == 1
     track = gc.Track(seq)
     objs = []
@@ -174,7 +176,6 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                 if (g <= 0 or ins) and row["first_contact"] is None:
                     row["first_contact"] = t
             row["min_gap"] = None if least == math.inf else least
-            row["truth_max_gap"] = max_gap([s[0] for s in seq], placed, t_end) if t_end is not None else math.inf
             # b: 놓인 뒤 그 줄 STOP 가운데 lethal 점이 이 물체 가까이인 첫 것
             for t, c, _, d in mine:
                 got = ev_line(d, STOP_RE) if c == "CLEAN_AVOID_STOP" else None
@@ -199,15 +200,16 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                     (t for t, c, _, d in mine if c == "CLEAN_LINE_DONE" and t > t_s
                      and (d or "").startswith(f"line {o.line} (")), None)
                 passed = None
-                if lines is not None:
+                # 다시 보낸 줄 다리(CLEAN_SENT ~ CLEAN_LINE_DONE) 동안만 본다. 돌아가는 다리는 복귀점(너머 면 + 약 0.12 m)에서
+                # 끝나므로 그 다리 중에 지난 것은 줄을 이은 것으로 세지 않는다
+                if lines is not None and t_s is not None and t_d is not None:
                     a, b = lines[o.line]
                     L = math.dist(a, b)
                     ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
                     corners = [(rect[0], rect[1]), (rect[0], rect[3]), (rect[2], rect[1]), (rect[2], rect[3])]
                     far = max((px - a[0]) * ux + (py - a[1]) * uy for px, py in corners)
-                    t_last = t_d if t_d is not None else (t_end if t_end is not None else math.inf)
                     passed = False
-                    for t, x, y, _ in track.between(t_a, t_last):
+                    for t, x, y, _ in track.between(t_s, t_d):
                         along = (x - a[0]) * ux + (y - a[1]) * uy
                         lat = -(x - a[0]) * uy + (y - a[1]) * ux
                         if along >= far + rear_len(fp) and abs(lat) <= LAT_TOL_M:
@@ -216,21 +218,30 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                 row["around"] = {"t": round(t_a, 2), "sent_again": t_s, "line_done": t_d, "passed_beyond": passed}
         objs.append(row)
     f["objects"] = objs
+    # a의 참 자세 끊김: 물체를 놓은 때(없으면 CLEAN_LAP_START, 그것도 없으면 첫 사건)부터 판 끝까지, 첫 표본 앞 틈도 센다
+    placed_ts = [o["placed"] for o in objs if o["placed"] is not None]
+    t_from = min(placed_ts) if placed_ts else f["lap_start"] if f["lap_start"] is not None else \
+        (events[0][0] if events else None)
+    f["truth_window"] = [t_from, t_end]
+    f["truth_max_gap"] = (None if not seq or t_from is None or t_end is None
+                          else max_gap([s[0] for s in seq], t_from, t_end))
     # d: 건너뛴 구간
-    gaps, retries, skips = [], [], []
+    gaps, retries, skips = [], [], []  # gaps: (첫 GAP 시각, 구간)
     for t, c, _, d in mine:
         k = span_key(d) if c in ("CLEAN_AVOID_GAP", "CLEAN_AVOID_RETRY", "CLEAN_SKIPPED") else None
-        if c == "CLEAN_AVOID_GAP" and k is not None and not any(same_span(k, g) for g in gaps):
-            gaps.append(k)
+        if c == "CLEAN_AVOID_GAP" and k is not None and not any(same_span(k, g) for _, g in gaps):
+            gaps.append((t, k))
         elif c == "CLEAN_AVOID_RETRY" and k is not None:
             retries.append((t, k))
         elif c == "CLEAN_SKIPPED" and k is not None:
             skips.append((t, k))
     spans = []
-    for g in gaps:
+    for t_gap, g in gaps:
         rts = [t for t, k in retries if same_span(k, g)]
-        sks = [t for t, k in skips if same_span(k, g) and rts and t >= rts[0]]
-        spans.append({"span": list(g), "retries": len(rts), "skipped_after_retry": len(sks)})
+        sks = [t for t, k in skips if same_span(k, g)]
+        spans.append({"span": list(g), "gap_t": round(t_gap, 2), "retries": len(rts),
+                      "retries_before_gap": sum(1 for t in rts if t < t_gap), "skipped": len(sks),
+                      "skipped_after_retry": sum(1 for t in sks if len(rts) == 1 and t >= rts[0])})
     f["spans"] = spans
     f["unparsed_span_events"] = sum(1 for _, c, _, d in mine if c in ("CLEAN_AVOID_GAP", "CLEAN_AVOID_RETRY",
                                                                       "CLEAN_SKIPPED") and span_key(d) is None)
@@ -306,7 +317,8 @@ def judge(f) -> dict:
         it["c_continue_line"] = "n/a"
         on_line = all(any(s["span"][0] == o["line"] for s in f["spans"]) for o in f["objects"])
         it["d_retry_once_then_skipped"] = (on_line and bool(f["spans"]) and f["unparsed_span_events"] == 0
-                                           and all(s["retries"] == 1 and s["skipped_after_retry"] >= 1
+                                           and all(s["retries"] == 1 and s["retries_before_gap"] == 0
+                                                   and s["skipped"] == 1 and s["skipped_after_retry"] == 1
                                                    for s in f["spans"]))
     it["e_laps_end"] = f["laps_end"] is not None
     it["f_no_silent_stand_over_10s"] = None if f["laps_end"] is None or f["lap_start"] is None else not f["stands_over"]

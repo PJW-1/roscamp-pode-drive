@@ -15,6 +15,13 @@
 - 판 끝: `CLEAN_LAPS_END` 3 s 뒤, 또는 시뮬 900 s. bag에 `/central/events`, `/pode3/sim/truth`(참 자세), state, cmd_vel, odom, plan, global costmap, scan을 적는다.
 - H4 장면: 운반 pode1 · pode2와 청소 pode3, `scenario:=gz_v7`(주문 8건), 같은 네 키의 사본, `cleaner_plan_keep:=false`. 그 밖은 12-11 `run_h4.sh`와 같다.
 
+#### 알려진 한계
+
+- clean_avoid는 청소 격자 바닥 위의 치명 칸만 장애물로 본다. 청소 격자 바닥은 로봇 중심이 설 수 있는 칸으로, 벽 · 진열대 · 금지 구역에서 0.113 m 깎아 낸 곳이다. 그래서 물체가 통째로 그 깎인 띠 안에 있으면 clean_avoid는 그것을 보지 않는다. 그런 물체는 Nav2 자체의 충돌 검사와 지금의 BLOCKED 흐름이 맡는다.
+- 다른 로봇에서 `near_m` 0.30 m 안의 칸은 장애물로 보지 않는다.
+- 비용 지도가 없거나 받은 지 3 s가 넘었으면 clean_avoid는 아무것도 하지 않고 예전 동작을 따른다.
+- 돌아가는 다리의 쥐기 검사는 지금의 우회(detour)와 같이 복귀점까지 곧은 선을 본다. Nav2가 실제로 짜는 경로를 보지는 않는다.
+
 ### 1.2 장면
 
 물체는 첫 `CLEAN_LAP_START` 뒤, 청소 로봇 중심이 물체 중심에서 0.25 m 밖일 때 놓고 판 동안 치우지 않는다. 높이는 0.25 m(라이다보다 높다).
@@ -40,10 +47,10 @@
 
 모두 지켜야 그 판이 합격이다.
 
-- a. 접촉 0: 판 전체에서 pode3의 참 자세 발자국과 놓인 물체, 진열대, 벽 사이 최소 틈이 0보다 크다. 발자국은 lap 도구와 같은 `fleet_core.coverage.FOOTPRINT`다.
+- a. 접촉 0: 판 전체에서 pode3의 참 자세 발자국과 놓인 물체, 진열대, 벽 사이 최소 틈이 0보다 크다. 발자국은 lap 도구와 같은 `fleet_core.coverage.FOOTPRINT`다. 물체를 놓은 때부터 판 끝까지(첫 표본 앞 틈도 포함) 참 자세 간격이 0.5 s를 넘으면 판정하지 못한다. 이 비교는 반올림하지 않은 값으로 한다.
 - b. 물체 앞 정지: 물체의 줄에 `CLEAN_AVOID_STOP`이 물체와 닿기 전에 있다. 그 사건의 lethal 점은 물체에서 0.10 m 안이어야 한다. 그 순간 몸과 물체의 틈은 0보다 크다.
-- c. 같은 줄 잇기(S1, S2): 그 줄의 `CLEAN_AVOID_AROUND` 뒤에 `CLEAN_SENT line k`가 있고, 그 뒤에 `CLEAN_LINE_DONE line k`가 있다. 그 사이 참 자세 중심이 줄 위(옆으로 0.05 m 안)에서 물체 너머 면에 몸 뒤 길이 0.076을 더한 곳을 지난다.
-- d. 건너뛴 구간(S3): 물체 줄에 `CLEAN_AVOID_GAP`이 있다. 기록된 건너뛴 구간마다 `CLEAN_AVOID_RETRY`가 정확히 하나 있고, 그 뒤에 같은 구간의 `CLEAN_SKIPPED`가 있다. 구간은 줄 번호와 두 끝 좌표로 맞춘다(0.002 m 안).
+- c. 같은 줄 잇기(S1, S2): 그 줄의 `CLEAN_AVOID_AROUND` 뒤에 `CLEAN_SENT line k`가 있고, 그 뒤에 `CLEAN_LINE_DONE line k`가 있다. 그 `CLEAN_SENT`부터 그 `CLEAN_LINE_DONE`까지의 참 자세 가운데, 중심이 줄 위(옆으로 0.05 m 안)에 있으면서 물체 너머 면에 몸 뒤 길이 0.076을 더한 곳보다 줄 방향으로 더 나간 표본이 하나 이상 있다. 돌아가는 다리 동안(`CLEAN_AVOID_AROUND` ~ `CLEAN_SENT`) 지난 것은 세지 않는다. 돌아가는 다리는 너머 면에서 약 0.12 m 나간 복귀점에서 끝나므로, 다시 보낸 줄 다리는 그 복귀점부터 줄 위를 달린다.
+- d. 건너뛴 구간(S3): 물체 줄에 `CLEAN_AVOID_GAP`이 있다. 기록된 건너뛴 구간마다 같은 구간의 `CLEAN_AVOID_RETRY`가 정확히 하나 있고, 그것은 그 구간의 첫 `CLEAN_AVOID_GAP` 뒤에 있다. 또 같은 구간의 `CLEAN_SKIPPED`가 정확히 하나 있고, 그것은 그 `CLEAN_AVOID_RETRY` 뒤에 있다. `CLEAN_AVOID_RETRY`가 `CLEAN_AVOID_GAP`보다 앞서거나 `CLEAN_SKIPPED`가 둘 이상이면 못 지킨 것이다. 구간은 줄 번호와 두 끝 좌표로 맞추고(0.002 m 안), 같은 구간의 `CLEAN_AVOID_GAP`이 여러 번 나와도 한 구간으로 센다.
 - e. `CLEAN_LAPS_END`가 있다.
 - f. `CLEAN_LAP_START`부터 `CLEAN_LAPS_END`까지, pode3 사건 없이 10 s 넘게 선 일이 없다. 선 것은 참 속도 0.01 m/s 아래이고 yaw 속도 0.05 rad/s 아래인 것이다.
 - g. `CLEAN_STUCK`이 0이다.
@@ -56,9 +63,9 @@
 - 12-11 `h4_judge.py`의 한 판 기능 항목 여덟을 그대로 쓴다: 만남 접촉 0, 만남 틈 0.034 m 초과, 출고 8/8, `CLEAN_STUCK` 0, 벽 · 진열대 틈 0 초과, 판 전체 로봇 사이 접촉 0, 모든 로봇 IDLE, pode_fsm 죽음 0.
 - 도크 D1 ~ D3(`team_dev_sync/g4/dock_check.py`): 앞 자리에서 들어감, 도크 실패 0, WORK · OUTBOUND 도킹 각 8 이상.
 - 막힘: 청소 로봇이 O_IN 앞에 선 시간이 191.6 s 이하다. `h4_judge.py`에는 이 항목이 없어서(세 판 합 274.5 s 시간 항목뿐) `h4ca_judge.py`가 같은 값 `cleaner_o_in_s`로 더했다. team_dev_sync `g4_judge.py`와 같은 비교다. 이 값은 시뮬 245 s까지만 센다.
-- 청소 로봇 a(벽 · 진열대 틈 0 초과, 놓는 물체 없음), e(`CLEAN_LAPS_END`), g(`CLEAN_STUCK` 0)를 더한다.
+- 청소 로봇 a(벽 · 진열대 틈 0 초과, 놓는 물체 없음), e(`CLEAN_LAPS_END`), g(`CLEAN_STUCK` 0)를 더한다. a의 참 자세 간격은 `CLEAN_LAP_START`부터 판 끝까지 본다.
+- 청소 로봇 f(알리지 않은 섬 0): `CLEAN_LAP_START`부터 `CLEAN_LAPS_END`까지 pode3 사건 없이 10 s 넘게 선 구간마다, 그 구간이 시작하기 직전(0.5 s 여유) 마지막 pode3 사건을 본다. 그 사건이 기다림을 알린 사건(`CLEAN_LINE_WAIT`, `CLEAN_LINE_DEFERRED`, `CLEAN_AT_HOME`, `CLEAN_YIELD`)이 아닌 구간이 하나도 없어야 한다. H4에는 운반 로봇을 기다리는 설계된 기다림이 있어서, 청소 장면의 f를 그대로 쓰면 정상 동작에도 걸린다. 12-12 `s1212h4b` 3_on(합격 판)에서는 사건 없이 10 s 넘게 선 구간이 5번 나왔고, 모두 그런 사건 뒤였다(줄 기다림 20 s 세 번, 집 기다림, 비켜 선 뒤 멈춤 14.5 s). 알린 기다림까지 센 구간 수는 적기만 한다.
 - 시간 항목(O_IN 앞 합 274.5 s)은 적기만 한다.
-- 청소 장면 f(사건 없이 10 s 넘게 섬)는 H4에서는 적기만 한다. H4에는 운반 로봇을 기다리는 설계된 기다림(`CLEAN_LINE_WAIT` 뒤 최대 20 s, 비켜 선 뒤 기다림)이 있어 사건 없이 10 s 넘게 서는 것이 정상 동작에도 나오기 때문이다(창 1의 범위 해석, 보고에 적음).
 
 ### 1.5 합격
 
@@ -76,10 +83,10 @@
 | `run_ca.sh` | 청소 장면 한 판. `CA_INSTALL=<install> bash run_ca.sh <s1/s2/s3> <번호> <도메인>`, 판 폴더 `~/gz_runs/ca1213/<장면>_<번호>` |
 | `run_h4_ca.sh` | H4 한 판. `CA_INSTALL=<install> bash run_h4_ca.sh <번호> <도메인>`, 판 폴더 `~/gz_runs/ca1213/h4/<번호>_on` |
 | `ca_lib.sh` | 두 실행기의 공통 함수(잠금, ROS 환경, precheck, 파라미터 사본, 끄기) |
-| `stop_ca.sh` | 판을 밖에서 멈춤: 실행기 → launch → bag · mover → 그 도메인에 남은 bag · launch · gz sim 차례 |
+| `stop_ca.sh` | 판을 밖에서 멈춤. 저장한 PID가 이 판 것인지 먼저 본다. 실행기에 TERM을 보내고 90 s 기다린다. 그래도 살아 있으면 launch, bag, mover를 먼저 끄고 실행기를 KILL한다. 끝으로 그 도메인에 남은 bag · launch · gz sim을 PID와 명령 줄을 찍고 끈다 |
 | `ca_judge.py` · `h4ca_judge.py` | 판 하나 판정, JSON 한 줄, 끝 코드 0 · 4 · 5 |
 | `test_ca_judge.py` | 만든 자료로 판정 시험, 실제 v7 계획으로 장면 자리 시험(ROS 없이) |
 
-- 실행기는 판마다 무거운 작업 잠금(`~/ros2camp/.heavy_run.lock`)을 스스로 쥐고(기다림, `CA_LOCK_WAIT_S`로 상한) 판 끝에 놓는다. 판 폴더가 이미 있으면 시작하지 않는다.
+- 실행기는 판마다 무거운 작업 잠금(`~/ros2camp/.heavy_run.lock`)을 스스로 쥐고(기다림, `CA_LOCK_WAIT_S`로 상한) 판 끝에 놓는다. 판 폴더는 잠금을 쥐기 전에 `-p` 없는 `mkdir`로 만들고, 이미 있으면 시작하지 않는다. 실행기는 판을 다시 띄우지 않는다.
 - 도메인은 70 ~ 99만 받고, 판 앞에 그 도메인이 비었는지 본다. 다른 세션이 86, 87, 92를 쓰니 겹치지 않게 고른다.
 - `DRY_RUN=1`이면 판 폴더, launch 명령, bag 토픽, 물체 계획만 찍는다.
