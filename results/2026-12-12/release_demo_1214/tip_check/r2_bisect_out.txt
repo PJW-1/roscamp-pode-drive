@@ -1,3 +1,9 @@
+# first run (21:1x, stopped after 852ccde26 by pkill; lines copied from the task output)
+823741704 | world_cleaner: 4 failed, 9 passed in 48.80s | coverage_edge: 1 failed, 1 passed, 28 deselected in 2.31s | no_motion: 1 failed in 41.02s
+09793918e | world_cleaner: 13 passed in 34.70s | coverage_edge: 2 passed, 28 deselected in 3.64s | no_motion: 1 passed in 40.42s
+64a17e711 | world_cleaner: 4 failed, 9 passed in 26.03s | coverage_edge: 23 deselected in 0.11s | no_motion: 1 failed in 39.25s
+852ccde26 | world_cleaner: 4 failed, 9 passed in 32.23s | coverage_edge: 23 deselected in 0.17s | no_motion: 1 failed in 39.69s
+# second run (21:2x)
 18ea6d86b | world_cleaner: 4 failed, 9 passed in 32.57s | coverage_edge: 1 failed, 1 passed, 28 deselected in 1.51s | no_motion: 1 failed in 39.63s
 95590d6e8 | world_cleaner: 13 passed in 22.12s | coverage_edge: 2 passed, 28 deselected in 1.86s | no_motion: 1 passed in 39.55s
 done
