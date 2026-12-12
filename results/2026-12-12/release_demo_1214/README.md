@@ -228,7 +228,8 @@
 - **판 전 고침(21:4x, Codex 검토 셋, 판을 돌기 전):** 위 D1 대체에 출처 검사를 남기고 `DOCK_FRONT`를 `events.csv`에서 직접 셈, R5 실행기 끝 코드 1을 "돌 수 없음"으로, `r5def`의 스위치를 비움. 시험 13개 통과.
 - **기록만:** WORK · OUTBOUND 도킹 끝 어긋남(`dock.txt`), Nav2 `failed to plan` 줄 수(`launch.log`), 청소 로봇 O_IN 앞 초, 청소 로봇이 길 유지 없이 떴는지(`pk_evidence.txt`와 launch.log를 판 뒤에 사람이 본다).
 - **0.10은 이것으로 갈음한다:** 0.10 기록용 판(`cleaner_plan_keep:=false` × 동기화 트리 H4 1판)은 `r6pk0`과 실행기 줄이 같고, 트리는 Gazebo에 닿는 파일이 같다. 그래서 따로 돌지 않는다.
-- **판 전 확인:** `b2140/test_b_judge.py` 10개 통과(고친 뒤 13개). 돌연변이 둘(`DOCK_FRONT` 사건을 불합격으로 세지 않음, 장면에서 불합격을 보지 않음)은 각각 시험 1개 · 2개가 잡았다. `bash -n` 통과.
+- **판 전 확인:** `b2140/test_b_judge.py` 10개 통과(고친 뒤 13개).
+- **판 뒤 도구 고침(23:1x, 기준은 그대로):** 키트 사본 `b2140/ngc/h4/h4_judge.py`는 저장소 뿌리를 자기 위치에서 세어 `results/2026-12-02/cleaner_h4/gz/analyze_h4.py`를 찾는데, 키트 안에서는 깊이가 달라 `ModuleNotFoundError`로 끝났다. 그래서 `r6pk0` 1판이 "판정 불가(judge_one.jsonl 없음)"가 되었다. 판은 유효하다(DONE, 실시간 비율 검사 통과). 판정기는 release 트리 원본과 바이트까지 같으므로, `b2140/rejudge_h4.sh <번호>`로 원본 자리의 같은 판정기를 써서 `h4_judge` → `rel_gz_judge.py run h4` → `b_judge.py run r6pk0`를 run_b.sh와 같은 차례로 다시 돈다(두 파일이 같은지 `cmp`로 먼저 본다). 돌고 있는 `run_b.sh`는 고치지 않았다(bash가 도는 스크립트를 이어 읽음). 같은 결함이 0.10 사본(`extra_pk0/ngc`)에도 있었지만 그 판은 돌지 않았다. `r6pk0` 2판도 같은 식으로 다시 판정한다. 길 유지 끔 확인(`pk_evidence.txt`의 grep 무늬가 맞지 않아 비어 있음)은 launch.log의 `podeN.plan_keep]` 줄로 본다: `r6pk0` 1판은 pode1 · pode2뿐, 회귀 R6 1판(`b1/h4/1_on`)은 pode3도 있다. 돌연변이 둘(`DOCK_FRONT` 사건을 불합격으로 세지 않음, 장면에서 불합격을 보지 않음)은 각각 시험 1개 · 2개가 잡았다. `bash -n` 통과.
 
 ## 1. 실행 명령
 
