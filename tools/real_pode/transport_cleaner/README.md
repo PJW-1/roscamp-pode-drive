@@ -39,11 +39,12 @@ TAG=1204_tc_1 ./fleet.sh         # 관제. 주문 4건이 20 s부터 20 s 간격
   - 다음 로봇을 켜기 전에 앞 로봇의 정지 기록을 ssh로 본다. 이 시작 뒤의 정지 기록이 있거나, ssh가 실패하거나, `logs`를 읽지 못하면 남은 로봇을 켜지 않는다.
   - `PARALLEL=1 ./robots.sh start TAG`는 예전처럼 세 대를 동시에, 상태 확인 없이 켠다. `stop`은 그대로 세 대를 동시에 내린다.
   - `LOC_TRUST=0 ./robots.sh start TAG`는 세 대 모두 시작 자리 확인(`loc_trust`, 12-07부터 기본 켬)을 끈다. ssh는 PC 환경 변수를 넘기지 않으므로 robots.sh가 로봇의 `start.sh` 명령 앞에 붙인다. `0` · `1` · 빈 값 말고는 아무 로봇도 켜지 않고 2로 끝난다.
+  - 청소 로봇(`CLEANER`)은 Nav2 goal 길 유지(`pode_plan_keep`)를 끈 채 뜬다(12-12 사용자 결정): robots.sh가 그 로봇의 `start.sh` 명령 앞에만 `PLAN_KEEP=0`을 붙인다. 운반 로봇 둘은 그대로 켬. 시뮬에서 청소 로봇이 같은 goal을 다시 보냈을 때 56 s 전에 지킨 길이 돌아와 진열대 모서리에 닿았다(`results/2026-12-12/cartq_view/README.md`, 브랜치 `feat/rotate-safe-2026-12-10`). 청소 로봇도 켜려면 `CLEANER_PLAN_KEEP=1 ./robots.sh start TAG`(설정 파일에도 적을 수 있고 명령행 값이 앞선다). `0` · `1` · 빈 값 말고는 아무 로봇도 켜지 않고 2로 끝난다.
   - 앞 로봇을 확인한 뒤 다음 로봇의 시작이 닿기 전(ssh 한 번 사이)에 그 로봇에 정지가 먼저 닿아도, 이 시작은 정지보다 먼저 부른 것이라 출발하지 않는다(정지 기록 규칙).
   - 남은 빈틈: 정지 기록 확인이 원격에서 `CLEAR`를 찍은 뒤 ssh가 0이 아닌 값으로 끝나도 진행한다(`CLEAR`는 기록을 읽은 뒤에만 찍는다).
 - 관제를 띄우기 전에 세 대가 모두 IDLE이고 위치 추정이 섰는지 봅니다(RViz: `../rviz_pc.sh`). 자리가 어긋났으면 `/<로봇>/initialpose`로 다시 맞춥니다.
 - 로봇은 세 대 모두 `DOCK_STUB=1`로 뜨고, 관제는 `dock_wait_robots`에 세 대를 모두 넣습니다. 청소 로봇을 빼면 관제가 그 로봇의 보고를 버립니다(`ROBOT_NOT_REPORTING`).
-- 청소 로봇은 운반 로봇과 같은 `start.sh`로 뜹니다(RPP, FollowWall 꺼짐). 청소 여부는 관제의 `cleaners` 인자로만 정해집니다.
+- 청소 로봇은 운반 로봇과 같은 `start.sh`로 뜹니다(RPP, FollowWall 꺼짐). 다른 점은 길 유지를 끈 것(`PLAN_KEEP=0`, 위)뿐이고, 청소 여부는 관제의 `cleaners` 인자로 정해집니다.
 - 관제를 내리면 로봇은 `HEARTBEAT_LOST`로 섭니다(정해진 동작).
 
 ## 3. 켜지는 것

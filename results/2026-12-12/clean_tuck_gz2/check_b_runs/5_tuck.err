@@ -1,0 +1,2 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it

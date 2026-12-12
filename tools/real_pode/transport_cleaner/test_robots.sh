@@ -23,8 +23,8 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 [[ $cmd == *"bag_record.sh start"* ]] && sleep "${FAKE_START_ARRIVE:-0}"   # 시작 명령만 늦게 닿게 한다
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
-# 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION bash -c "$cmd"
+# 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -582,7 +582,29 @@ env -u HOSTS PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/ro.conf" bash 
 check "설정 파일 주석의 읽기 전용 이름(BASHOPTS=)에도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" \
   "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
-# 51. 앞뒤 비교: 새 키를 주지 않으면 로봇에 보내는 원격 명령이 BASE_REV의 robots.sh와 같다(시각 T0만 지움)
+# 60~63. 청소 로봇은 길 유지(PLAN_KEEP)를 끈다(12-12 사용자 결정): 그 로봇 start.sh 명령에만 PLAN_KEEP=0.
+# CLEANER_PLAN_KEEP=1이면 붙이지 않는다. 그 밖의 값은 아무 로봇도 켜지 않는다
+pk() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/plan_keep" 2>/dev/null || echo none) "; done; echo "${out% }"; }
+setup; PLAN_KEEP=1 run start t60 > "$root/out" 2>&1; rc=$?
+check "기본(청소 pode2)은 청소 로봇에만 PLAN_KEEP=0, PC의 PLAN_KEEP는 안 넘어감(rc $rc, $(pk))" "$([ $rc = 0 ] && [ "$(pk)" = "unset 0 unset" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; CLEANER=pode3 run start t60b > "$root/out" 2>&1; rc=$?
+check "CLEANER=pode3이면 pode3에만 PLAN_KEEP=0(rc $rc, $(pk))" "$([ $rc = 0 ] && [ "$(pk)" = "unset unset 0" ] && echo 0 || echo 1)"
+CLEANER=pode3 run stop > /dev/null 2>&1
+setup; PARALLEL=1 CLEANER_PLAN_KEEP=0 run start t61 > "$root/out" 2>&1; rc=$?
+check "PARALLEL=1 · CLEANER_PLAN_KEEP=0도 청소 로봇에만 PLAN_KEEP=0(rc $rc, $(pk))" "$([ $rc = 0 ] && [ "$(pk)" = "unset 0 unset" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; CLEANER_PLAN_KEEP=1 run start t62 > "$root/out" 2>&1; rc=$?
+check "CLEANER_PLAN_KEEP=1이면 어느 로봇에도 PLAN_KEEP를 넘기지 않는다(rc $rc, $(pk))" "$([ $rc = 0 ] && [ "$(pk)" = "unset unset unset" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+for bad in yes 2 false " 0"; do
+  setup; CLEANER_PLAN_KEEP=$bad run start t63 > "$root/out" 2>&1; rc=$?
+  check "잘못된 CLEANER_PLAN_KEEP('$bad')는 아무 로봇도 켜지 않는다(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
+done
+
+# 51. 앞뒤 비교: 새 키를 주지 않으면 로봇에 보내는 원격 명령이 BASE_REV의 robots.sh와 같다(시각 T0만 지움).
+#     단 청소 로봇(기본 pode2 = robot-b)의 start.sh 명령에는 기본으로 "PLAN_KEEP=0 "이 붙는다(60~63, 12-12 사용자 결정).
+#     그 한 토막만 지운 뒤 같아야 하고, 그 토막은 청소 로봇 명령에만 있어야 한다
 BASE_REV=${BASE_REV:-}   # 앞뒤 비교는 줄 때만(예: BASE_REV=a3b81e005, 시연 프로필을 넣기 전 main)
 repo0=$(git -C "$here" rev-parse --show-toplevel)
 if [ -n "$BASE_REV" ] && git -C "$repo0" cat-file -e "$BASE_REV:tools/real_pode/transport_cleaner/robots.sh" 2>/dev/null; then
@@ -599,10 +621,14 @@ if [ -n "$BASE_REV" ] && git -C "$repo0" cat-file -e "$BASE_REV:tools/real_pode/
     done
     same=0
     for h in "${H[@]}"; do
-      cmp -s <(sed -E 's/[0-9]{18,19}/T0/g' "$root/cmd_old.$h") <(sed -E 's/[0-9]{18,19}/T0/g' "$root/cmd_new.$h") || same=1
+      cmp -s <(sed -E 's/[0-9]{18,19}/T0/g' "$root/cmd_old.$h") \
+        <(sed -E 's/[0-9]{18,19}/T0/g; s/PLAN_KEEP=0 DOCK_STUB=1 /DOCK_STUB=1 /' "$root/cmd_new.$h") || same=1
+      n=$(grep -c 'PLAN_KEEP=0 DOCK_STUB=1 ' "$root/cmd_new.$h")
+      if [ "$h" = robot-b ]; then [ "$n" = 1 ] || same=1; else [ "$n" = 0 ] || same=1; fi
+      ! grep -q 'PLAN_KEEP' "$root/cmd_old.$h" || same=1
       [ -s "$root/cmd_new.$h" ] || same=1
     done
-    check "새 키 없이는 원격 명령이 $BASE_REV와 같다($m, start · stop, ssh $(cat "$root"/cmd_new.* | grep -c '^---$')번)" "$same"
+    check "새 키 없이는 원격 명령이 $BASE_REV와 같다(청소 로봇의 PLAN_KEEP=0 한 토막만 다름, $m, start · stop, ssh $(cat "$root"/cmd_new.* | grep -c '^---$')번)" "$same"
   done
 else
   echo "건너뜀: 앞뒤 비교(BASE_REV가 없거나 이 저장소에 없음: '$BASE_REV'. BASE_REV=<커밋>을 주면 그 커밋의 robots.sh와 비교)"

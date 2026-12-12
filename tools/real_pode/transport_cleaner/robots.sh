@@ -6,6 +6,7 @@
 #                         # PARALLEL=1 robots.sh start TAG 는 예전처럼 세 대를 동시에 켠다
 #                         # LOC_TRUST=0 robots.sh start TAG 는 세 대 모두 시작 자리 확인(loc_trust, 기본 켬)을 끈다
 #                         # NAV_CTL · NAV_PLANNER · LOCAL_INFLATION을 주면 운반 로봇 start.sh 명령 앞에 붙인다(청소 로봇은 CLEANER_NAV=1일 때만)
+#                         # 청소 로봇(CLEANER)은 길 유지(PLAN_KEEP)를 끈 채 켠다. CLEANER_PLAN_KEEP=1이면 켠 채(운반 로봇과 같게)
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
 # HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다)
@@ -96,10 +97,11 @@ nav_pre_one() {
 }
 
 start_one() {
-  local ns=$1 chk=
+  local ns=$1 chk= pk=
   nav_env "$ns"
   # 스위치를 넘길 때만 사전 확인을 한 번 더 한다(사전 확인과 시작 사이에 묶음이 바뀌어도)
   [ -n "$NVK" ] && chk=$(nav_chk)
+  [ "$ns" = "$CLEANER" ] && pk=$CK
   "${SSH[@]}" "${HOST[$ns]}" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
     stopped() { local s r=1; [ -e logs/estop.log ] || [ -L logs/estop.log ] || return 1
       [ -f logs/estop.log ] || return 0; exec 7< logs/estop.log || return 0
@@ -108,7 +110,7 @@ start_one() {
     if stopped; then echo '이 시작보다 새 정지 기록이 있어 출발하지 않음'; exit 3; fi$chk
     ./bag_record.sh start $ns $TAG 8>&- || exit 1
     if stopped; then echo '정지 기록이 있어 출발하지 않음'; ./bag_record.sh stop 8>&-; exit 3; fi
-    ${LT}${NV}DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
+    ${LT}${NV}${pk}DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
       || { ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 1; }
     if stopped; then echo '정지 기록이 있어 내림'; ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 3; fi
     nohup python3 cpu_log.py --out logs/cpu_$TAG.csv --match component_container --match pode_fsm \
@@ -220,6 +222,13 @@ case ${1:-} in
     [[ -z ${LOCAL_INFLATION-} || ${LOCAL_INFLATION} =~ ^[0-9]+(\.[0-9]+)?,[0-9]+(\.[0-9]+)?$ ]] \
       || { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> e.g. 100,0.0875 (or unset)"; exit 2; }
     case ${CLEANER_NAV-} in ''|0|1) ;; *) echo "bad CLEANER_NAV: use 1 (or unset/0)"; exit 2 ;; esac
+    # 청소 로봇 start.sh 명령에만 PLAN_KEEP=0을 붙여 Nav2 goal 길 유지를 끈다(12-12 사용자 결정: 다시 보낸
+    # goal에 오래된 지킨 길이 와 진열대 모서리에 닿음). CLEANER_PLAN_KEEP=1이면 붙이지 않는다
+    case ${CLEANER_PLAN_KEEP-} in
+      ''|0) CK='PLAN_KEEP=0 ' ;;
+      1) CK= ;;
+      *) echo "bad CLEANER_PLAN_KEEP: use 1 (or unset/0)"; exit 2 ;;
+    esac
     place
     # 관제 params 사전 확인: fleet.sh가 같은 키로 거절할 판이면 로봇을 켜지 않는다(임시 파일에 만들어 보고 지운다)
     ptmp=$(mktemp) || exit 2

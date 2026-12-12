@@ -536,3 +536,17 @@ def test_the_stand_in_hosts_a_plan_keep_node_for_every_robot_when_asked(ros):
     finally:
         for each in (node, *keepers):
             each.destroy_node()
+
+
+def test_the_stand_in_leaves_out_the_keepers_of_the_skipped_robots(ros):
+    """plan_keep_skip에 적은 로봇(청소 로봇)은 길 유지 노드를 두지 않는다. 기본은 빈 값."""
+    pytest.importorskip("pode_plan_keep")
+    from fleet_gz_sim.stand_in_node import plan_keep_nodes
+    node = stand_in(ros, use_sim_time=True, plan_keep_nodes=True, plan_keep_skip="pode3")
+    keepers = plan_keep_nodes(node)
+    try:
+        assert [k.get_fully_qualified_name() for k in keepers] == [
+            "/pode1/plan_keep", "/pode2/plan_keep"]
+    finally:
+        for each in (node, *keepers):
+            each.destroy_node()

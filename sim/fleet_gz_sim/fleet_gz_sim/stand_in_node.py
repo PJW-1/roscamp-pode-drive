@@ -70,6 +70,7 @@ class SimStandIn(Node):
         self.declare_parameter("peer_lane_robots", "")
         self.declare_parameter("peer_lane_m", 0.0)
         self.declare_parameter("plan_keep_nodes", False)  # main()이 읽는다
+        self.declare_parameter("plan_keep_skip", "")  # 길 유지 노드를 두지 않을 로봇(쉼표)
         if stub:  # 무엇보다 먼저: 격리된 Gazebo 실행 밖에서는 도크를 받지 않는다
             require_dock_stub_allowed(bool(self.get_parameter("use_sim_time").value),
                                       os.environ, rmw=rclpy.get_rmw_implementation_identifier(),
@@ -294,11 +295,14 @@ def peer_nodes(node) -> list:
 
 
 def plan_keep_nodes(node) -> list:
-    """node의 plan_keep_nodes가 참이면 로봇마다의 길 유지 노드(pode_plan_keep), 아니면 빈 목록."""
+    """node의 plan_keep_nodes가 참이면 로봇마다의 길 유지 노드(pode_plan_keep), 아니면 빈 목록.
+    plan_keep_skip에 적은 로봇(길 유지를 끈 청소 로봇)은 뺀다."""
     if not node.get_parameter("plan_keep_nodes").value:
         return []
     from pode_plan_keep.node import make_fleet
-    return make_fleet(list(node.get_parameter("robots").value), True,
+    skip = set(filter(None, node.get_parameter("plan_keep_skip").value.split(",")))
+    robots = [r for r in node.get_parameter("robots").value if r not in skip]
+    return make_fleet(robots, True,
                       node.get_parameter("use_sim_time").value, node.context)
 
 

@@ -217,7 +217,7 @@ def _need_launch():
 
 
 def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState",
-                 loc_trust="true"):
+                 loc_trust="true", plan_keep="true"):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -232,7 +232,8 @@ def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type
     ctx.launch_configurations.update(
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
         horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
-        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall, loc_trust=loc_trust)
+        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall, loc_trust=loc_trust,
+        plan_keep=plan_keep)
     return mod._fsm(ctx), ctx
 
 
@@ -1669,3 +1670,17 @@ def test_launch_hands_loc_trust_to_pode_fsm(value):
     given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
              for k, v in include.launch_arguments}
     assert given["loc_trust"] == value
+
+
+@pytest.mark.parametrize("keep, topic", [("true", "plan_kept"), ("false", "plan")])
+def test_launch_hands_pode_fsm_the_plan_topic_of_the_keeper_setting(keep, topic):
+    """plan_keep:=false(PLAN_KEEP=0, 키트 청소 로봇)면 길 유지 노드가 없어 plan_kept가 나오지 않는다.
+    pode_fsm은 그때 planner의 plan을 읽어야 nav_goal 구간 길(MovePlan)을 관제에 보고한다(시뮬 launch_parts와 같다)."""
+    _need_launch()
+    from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    acts, ctx = _fsm_actions("false", plan_keep=keep)
+    include = next(a for a in acts if isinstance(a, IncludeLaunchDescription))
+    given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
+             for k, v in include.launch_arguments}
+    assert given["move_plan_source_topic"] == topic
