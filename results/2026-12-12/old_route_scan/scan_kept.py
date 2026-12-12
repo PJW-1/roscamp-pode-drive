@@ -650,8 +650,9 @@ def main(argv=None) -> int:
         w.writeheader()
         for row in rows:
             w.writerow({k: row.get(k) for k in COLUMNS})
-    print(json.dumps({"events": len(rows)}))
-    return 0
+    errors = sum(1 for row in rows if str(row.get("method", "")).startswith("error:"))
+    print(json.dumps({"events": len(rows), "errors": errors}))
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

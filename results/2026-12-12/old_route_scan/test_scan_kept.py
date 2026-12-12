@@ -1,6 +1,7 @@
 """scan_kept.py의 순수 함수 시험(ROS · bag 없이). 실행: python3 test_scan_kept.py"""
 
 import math
+import os
 
 import scan_kept as sk
 
@@ -166,6 +167,20 @@ def test_densify():
     pts = sk.densify([(0.0, 0.0), (1.0, 0.0)], n=4)
     assert pts == [(0.0, 0.0), (0.25, 0.0), (0.5, 0.0), (0.75, 0.0), (1.0, 0.0)]
     assert sk.densify([]) == []
+
+
+def test_main_fails_when_a_run_breaks():
+    """한 판이 깨지면 표는 끝까지 쓰되 끝 상태는 1이다(재실행자가 빈 결과를 정상으로 읽지 않게)."""
+    import csv
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "o.csv")
+        rc = sk.main(["--out", out, os.path.join(d, "no_such_run", "launch.log")])
+        assert rc == 1, rc
+        with open(out, encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        assert rows[0]["method"].startswith("error:"), rows
 
 
 if __name__ == "__main__":
