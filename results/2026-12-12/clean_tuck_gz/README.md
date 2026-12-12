@@ -16,6 +16,7 @@
 
 - 트리: `fix/clean-tuck-clear-1212`(main a3b81e005 + 붙어 서기 틈 0.05) 끝 커밋. 판 전에 이 README를 커밋한 SHA가 곧 판의 트리다.
   빌드는 그 커밋을 `git archive`로 풀어 `~/gg_build/tuck1212/install`에 만든다(`build_tuck.sh <sha>`, `built_commit.txt`에 SHA).
+  실제 빌드는 8af297af2다. 그 뒤 판 전 커밋은 이 폴더의 README · `run_tuck_b.sh`만 바꿨다(제품 코드 같음).
 - 실행기: `run_tuck_b.sh`(이 폴더). analysis/clean-tuck-2026-12-11 918a97ac8의 `run_tuck.sh`를 복사해 바꾼 것이다. 장면 · 실행 인자는 그 실행기(= H4 장면)와 같다.
   - `gz_v7`, 운반 pode1 · pode2 + 청소 pode3, `sim_dock_stub:=true`, `cleaner_follow_wall:=false`, headless, 도메인 89, 칸 1만(`HEAVY_SLOT_ONLY=1`).
   - 바꾼 것 하나: `fleet_params_file`로 설치본 `fleet_params.yaml`에서 **`clean_max_laps`만 0 → 1**로 바꾼 사본을 준다(월요일 시연 값, `docs/monday_1214/cleaner.md`).
@@ -25,6 +26,8 @@
   앞선 판에서 붙어 서기(성공)가 난 빈도는 좁은 틈 판 4판 중 2판이었다.
 - 무효 판(실행기의 `h4_judge.py --check`: fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 또는 없음)은 같은 번호로 한 번 더 돈다.
   같은 까닭 종류로 두 번 무효면 실행기가 멈춘다(같은 실패 두 번 규칙, 끝 코드 4).
+- 판 중 가드 감시자가 메모리 부족으로 판을 멈춘 판(`R/guard/memstop_*` 표지가 그 판 동안 새로 생김)도 무효다(까닭 종류 memstop).
+  옛 `h4_judge.py --check`는 이것을 못 잡아(918a97ac8 결과 문서 "알려진 한계", 창 2 12-12 알림) 실행기가 표지 수를 판 앞뒤로 센다. 판을 돌기 전에 더했다.
 - 새 동작은 없다. 안전 검사를 느슨하게 하지 않는다. 제품 코드는 지시 A의 값 바꿈 하나뿐이다.
 
 ### 1.3 유효 판
