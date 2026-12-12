@@ -1,0 +1,5 @@
+tip 53d3e4890fb929dfbbee03c7e9256eac3bfd821f
+check2 test_real_pode: 203 passed in 281.84s (0:04:41)
+check3 test_robots: 실패 0
+check4 test_coverage_edge: 30 passed in 5.02s
+done

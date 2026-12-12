@@ -283,7 +283,7 @@ MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1
 
 ### 10.1 R2 다시도 실패한 8건
 
-소스만 바꿔 돈 갈래 확인(창 2, 21:2x): R1 빌드의 install(`7a7a03f93`)을 메시지 · C++ 노드로 쓰고, 커밋마다 Python 패키지 소스만 바꿔 같은 시험을 돌렸다(`ament` share 자료는 install 것을 읽었을 수 있다는 한계가 있다). `09793918e` · `95590d6e8`은 셋 모두 통과, `823741704`(1214b 코드)는 셋 모두 실패.
+소스만 바꿔 돈 갈래 확인(창 2, 21:2x, 요약 줄 `tip_check/r2_bisect_out.txt` · 스크립트 `tip_check/r2_bisect.sh`, pytest 원로그는 남기지 않았다): R1 빌드의 install(`7a7a03f93`)을 메시지 · C++ 노드로 쓰고, 커밋마다 Python 패키지 소스만 바꿔 같은 시험을 돌렸다(`ament` share 자료는 install 것을 읽었을 수 있다는 한계가 있다). `09793918e` · `95590d6e8`은 셋 모두 통과, `823741704`(1214b 코드)는 셋 모두 실패.
 
 1. **`fake_robots` `test_world_cleaner` 4건 + `pode_fsm` `test_ros_no_motion::test_zone_goals_give_the_same_sequences_as_fake_pode` 1건 [확정]:** `852ccde26`(= `a3b81e005` + 동기화)부터 실패한다. 그러니 새 개인 main `64a17e711`에도 있다. 12-11 동기화 기록(`docs/merge_team_dev_sync_2026-12-11.md` 2.2절 · 2.5절 2번)에 이미 적힌 것이다: 헤드리스 세계 ZoneWorld가 팀 #61의 `dock_front` 앞 자리 도킹을 흉내 내지 못한다(`world/apply.py` `DOCK_NEAR_M` 0.05, W_F는 W에서 0.064 m). 고침은 팀 PR 브랜치 `fix/zoneworld-dock-front-2026-12-11`에만 있고, 12-11 G2 다시 판에서 그 고침을 합친 트리는 이 5건이 통과했다. 시뮬 시험 세계의 문제이고 로봇 코드는 아니다. 15:00 지시 목록 밖이라 release에 넣지 않았다.
 2. **`fleet_core` `test_coverage_edge.py::test_default_plan_is_the_plan_from_before_the_corner_arc[v7]` 1건 [확정]:** 다른 값은 `home` [0.12, 0.103] ≠ [0.12, 0.1] 하나다. 창 1 `95590d6e8`의 기준 파일이 동기화 전 P-1로 만들어졌다. `95590d6e8` 통과, `18ea6d86b`(새 main + `95590d6e8`)부터 실패. 고침 창 1 `e21041ecb`(시험 자료만), 0.11로 새 끝에 넣음.
@@ -293,7 +293,7 @@ MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1
 
 - 판이 끝나지 않았다. launch가 약 1078 s(벽시계) 뒤 실행기 상한에 끊겨(`launch rc=143`) `events.csv` · 요약이 없고, 도크 판정은 "no single events.csv"로 판정 불가, G4 항목 4 · 5 · 6은 값 없음으로 실패다. RTF 0.992.
 - [확정] 판이 시작되고 약 60 s 뒤 WORK에 도킹한 pode1이 O_IN으로 가는 길을 NavFn이 "(1.83, 0.41) → (1.65, 0.55) 계획 실패(tolerance 0.05)"로 8번 내지 못했고, pode1은 RECOVERING → BLOCKED가 되었다. 관제는 W 출구 다섯 이음(Q1→W, Q1→W_F, W_F→M_E, W→W_X, W→M_E)을 (1.91, 0.41) 막힘으로 표시하고 pode1을 W로 물렸다. 그 뒤로 판이 끝날 때까지 "BLOCK_CONFIRMED (1.91, 0.41) still blocked"만 5 s마다 나왔다. pode3은 Q1, pode2는 P-1에서 WORK가 비기를 기다렸다.
-- [확정] 1214b의 시뮬 WORK 도킹 끝 자리는 x −5.8 ~ −6.5 cm · y −5.8 ~ −7.3 cm다(이 판 2번, 같은 코드의 H4 3판 12번). `09793918e` R5는 x −0.2 ~ −0.9 cm · y −3.5 ~ −4.5 cm였다. 시뮬은 `dock_front` 기본 true(팀 #61)라 W_F에서 대역 도크로 들어가고, 대역은 로봇을 옮기지 않는다(`dock_stand_in.py`, 허용 0.15 m). H4 3판은 같은 끝 자리에서도 계획 실패가 0이었다.
+- [확정] 동기화가 들어간 트리의 시뮬 WORK 도킹 끝 자리는 x −5.3 ~ −7.1 cm · y −5.7 ~ −7.4 cm다(이 R5 2번, 이 회귀 R6 2판 16번, `f2e2149a4` H4 3판 24번, 모두 `launch.log`의 `DOCKED at WORK`). `09793918e`(`gz_a1/`)의 R5 · R6은 x −1.1 ~ +0.5 cm · y −3.0 ~ −5.7 cm였다(16번). 시뮬은 `dock_front` 기본 true(팀 #61)라 W_F에서 대역 도크로 들어가고, 대역은 로봇을 옮기지 않는다(`dock_stand_in.py`, 허용 0.15 m). NavFn 길 짜기 실패(`failed to plan`)는 이 R5에서 8번, 이 회귀 R6 1판에서 1번((1.73, 0.34) → Q2 (1.66, 0.15)), R6 2판과 `f2e2149a4` H4 3판에서 0번이었다.
 - [추측] W_F 근처에 선 로봇에서 M_E로 나가는 길이 costmap에서 막힌다. 실물 키트는 `dock_front`를 끄므로 이 시뮬 도킹 흐름은 실물과 다르다. 원인은 가르지 않았다.
 
 ### 10.3 R6 간헐
@@ -306,5 +306,9 @@ MSYS_NO_PATHCONV=1 wsl -e bash -c 'python3 /mnt/c/Users/pjw/ros2camp/wt/relkit-1
 
 - 새 끝 `0cb3a0378`(`53d3e4890` = `7a7a03f93` + 창 1 `959a88d48` + 창 1 `e21041ecb`, 그 위 README 설명 한 커밋). push함.
 - 확인 1 [확정]: `git diff --stat 7a7a03f93 53d3e4890`은 `tools/real_pode/real_pode.launch.py` · `tools/test/test_real_pode.py` · `pc/fleet_core/test/data/coverage_plan_before_corner_arc.json` · `pc/fleet_core/test/test_coverage_edge.py` 넷뿐이다(4 files, +21 −3).
-- 확인 2 ~ 4 [확정](깨끗한 WSL 사본 `~/gg_build/r1214b_tip`, R1 빌드 install, 도메인 39, 잠금 `~/.s1211_pinned.lock`): `test_real_pode.py` 203 passed, `test_robots.sh`(BASE_REV=a3b81e005) 실패 0, `test_coverage_edge.py` 30 passed. 그래서 새 끝을 후보로 올린다.
+- 확인 2 ~ 4 [확정](기록 `tip_check/tip_check.out`, 돌린 스크립트 `tip_check/tip_check.sh`. 깨끗한 WSL 사본 `~/gg_build/r1214b_tip`, R1 빌드 install, 도메인 39, 잠금 `~/.s1211_pinned.lock`): `test_real_pode.py` 203 passed, `test_robots.sh`(BASE_REV=a3b81e005) 실패 0, `test_coverage_edge.py` 30 passed. 그래서 새 끝을 후보로 올린다.
 - 새 끝에서도 10.1의 1번(ZoneWorld 5건)은 실패로 남는다. 새 끝으로 R0 ~ R7을 다시 돌지는 않았다(바뀐 파일이 Gazebo · 헤드리스 장면이 쓰지 않는 launch 파일과 시험뿐이라서).
+
+### 10.5 0.10 기록용 판 (아직 돌지 않음)
+
+- 0.10의 청소 로봇 plan_keep 끔 × 동기화 H4 1판은 21:3x 현재 돌지 않았다. 15:00 잠금 순서 4번 안에서 창 1(cartq 3판, 사용자 20:10 지시) · 창 3(A3g + Smac 2D, 사용자 20:10 지시)이 먼저 칸 1을 쓰고, 그 뒤에 돈다. 결과는 이 절에 더한다.
