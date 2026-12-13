@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
-from .geometry import inside
-from .model import NAV_GOAL, SHARED
+from .geometry import inside, segment_rect_distance
+from .model import DOCK, NAV_GOAL, SHARED
 
 # ---- 금지 사각형 계산과 격자 채우기 ----
 BODY_HALF_WIDTH_M = 0.06
@@ -55,6 +56,21 @@ def dock_openings(site, pad: float = BODY_HALF_WIDTH_M) -> list[tuple[str, tuple
     return opened
 
 
+# ---- 지나가기 허락(keepout_dynamic): Nav2 goal 선의 몸 띠가 덧댄 dock 구역에 닿는가 ----
+# 몸 띠 반폭은 몸 반폭 + pad(계획기가 곧은 선에서 비켜 가는 여유). 방향이 있는 급행(lane)은 보지 않는다
+def crossed_zones(site, points, pad: float = BODY_HALF_WIDTH_M) -> list[str]:
+    reach = BODY_HALF_WIDTH_M + pad
+    found = []
+    for zone in sorted(site.zones.values(), key=lambda z: z.id):
+        if zone.kind != DOCK:
+            continue
+        grown = [(x0 - pad, y0 - pad, x1 + pad, y1 + pad) for x0, y0, x1, y1 in zone.rects]
+        if any(segment_rect_distance(a, b, rect) < reach
+               for a, b in pairwise(points) for rect in grown):
+            found.append(zone.id)
+    return found
+
+
 def keepout_openings(site, pad: float = BODY_HALF_WIDTH_M) -> list[tuple]:
     return [rect for _, rect in dock_openings(site, pad)]
 
@@ -71,12 +87,13 @@ def _leaving(rect, start, end) -> tuple[float, float]:
 
 
 # ---- 마스크 생성과 PGM 변환 ----
+# held: 이 로봇이 쥔 구역(keepout_dynamic). 그 구역과 덧댄 띠는 열어 둔다. 비면 정적 마스크와 같다
 def mask(site, width: int, height: int, resolution: float, origin,
-         pad: float = BODY_HALF_WIDTH_M) -> list[list[bool]]:
+         pad: float = BODY_HALF_WIDTH_M, held=()) -> list[list[bool]]:
     openings = dock_openings(site, pad)
     grid = filled(list(getattr(site, "keepout_extra", ())), width, height, resolution, origin)
     for zone in sorted(site.zones.values(), key=lambda z: z.id):
-        if zone.kind == SHARED:
+        if zone.kind == SHARED or zone.id in held:
             continue
         closed = filled([(x0 - pad, y0 - pad, x1 + pad, y1 + pad) for x0, y0, x1, y1 in zone.rects],
                         width, height, resolution, origin)
@@ -86,6 +103,11 @@ def mask(site, width: int, height: int, resolution: float, origin,
             for i, (is_shut, is_gap) in enumerate(zip(shut, gap, strict=True)):
                 row[i] = row[i] or (is_shut and not is_gap)
     return grid
+
+
+# OccupancyGrid data: 원점 줄부터, 막힌 칸 100 · 열린 칸 0 (map_server가 정적 PGM을 읽은 값과 같다)
+def occupancy(grid) -> list[int]:
+    return [100 if closed else 0 for row in grid for closed in row]
 
 
 def pgm(grid) -> bytes:

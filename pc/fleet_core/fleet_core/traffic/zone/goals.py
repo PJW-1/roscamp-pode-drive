@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 from fleet_core.fleet_map import AT_DOCK, LANE, NAV_GOAL, SHARED, WAIT, Edge, shortest_path
+from fleet_core.fleet_map.keepout import crossed_zones
 from fleet_core.traffic.mission import TO_OUTBOUND, TO_PARK, TO_WORK
 
 from .base import HERE
@@ -255,16 +256,56 @@ class Goals:
             if self.lanes.refusal(m.name, lane, want, now, self._rivals(m, lane, lanes[lane])):
                 return want
         empty = [lane for lane in entered if not grants.holders(lane)]
-        if not grants.take(m.name, zones, nodes, lanes):
+        crossing = self._crossing(m, route.edges[start:end], zones)
+        if not grants.take(m.name, [*zones, *crossing], nodes, lanes):
             return want
         route.granted = end
         self._stop_wanting(m)
         for lane in empty:
             self._lane_set(m, lane, want, now)
+        across = f" (crossing {'+'.join(crossing)})" if crossing else ""
         self._event("INFO", "ZONE_GRANTED",
-                    f"{'+'.join(zones)} to {route.edges[end - 1].b}", m.name)
+                    f"{'+'.join(zones)} to {route.edges[end - 1].b}{across}", m.name)
         self._detours.note(m, route)
         return None
+
+    # ---- 지나가기 허락(keepout_dynamic): Nav2 goal 선 옆 dock 구역을 그 구간과 함께 쥔다 ----
+    # 비어 있고 곧 쓸 로봇이 없을 때만. 아니면 기다리지 않고 지금처럼(마스크 닫힌 채) 간다
+    def _crossing(self, m, edges, zones) -> list[str]:
+        if not self.params.keepout_dynamic or m.name in self._cleaners:
+            return []
+        found = []
+        for edge in edges:
+            if edge.mode != NAV_GOAL:
+                continue
+            for zone in crossed_zones(self.site, edge.points):
+                if zone not in zones and zone not in found and self._crossing_free(m, zone):
+                    found.append(zone)
+        return found
+
+    def _crossing_free(self, m, zone: str) -> bool:
+        site, grants = self.site, self.grants
+        if grants.holders(zone):
+            return False
+        if any(zone in items for name, items in grants.waiting().items() if name != m.name):
+            return False
+        if any(zone in want.zones for name, want in self._wants.items() if name != m.name):
+            return False
+        # 그 구역에 도크가 있는 작업대: 가는 중이거나 줄 선 로봇, 아직 로봇을 못 받은 호출
+        stations = {s.id for s in site.stations.values() if site.nodes[s.dock].zone == zone}
+        if self._work in stations and self._open_calls:
+            return False
+        for other in self._robots.values():
+            if other is m:
+                continue
+            if other.dest in stations and other.phase in (TO_WORK, TO_OUTBOUND):
+                return False
+            if other.docking_to and site.nodes[other.docking_to].zone == zone:
+                return False
+            route = other.route
+            if route is not None and any(zone in edge.zones for edge in route.edges[route.done:]):
+                return False
+        return True
 
     # ---- 청소 로봇이 잡을 수 없는 구역과 지점(dock, lane) ----
     def _barred(self, zones, nodes) -> bool:
