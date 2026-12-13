@@ -24,6 +24,7 @@ from .yard_retreat import yard_retreat
 # ---- 막힌 상태와 시작 시각 기록 ----
 class Blocked:
     def _watch_blocked(self, m, now: float) -> None:
+        self._dock_exit_watch(m, now)
         ep = m.watch.blocked
         self._note_self_recovery(m, now)
         p = self.params
@@ -60,7 +61,11 @@ class Blocked:
                 ep.rear_noted = False
             elif not behind:
                 ep.rear_noted = False
-                self._mark_blocked(m, now, None if other is not None else point)
+                exit_edge = self._dock_exit(m)
+                if exit_edge is not None:  # 도크 출구 계획 실패: 그 로봇에게 그 다리만 닫는다
+                    self._dock_exit_failed(m, exit_edge, now, point)
+                else:
+                    self._mark_blocked(m, now, None if other is not None else point)
             elif waited >= p.blocked_timeout_s:
                 self._event("ERROR", "GOAL_FAILED",
                             f"blocked for {waited:.0f} s with {behind} behind it"
