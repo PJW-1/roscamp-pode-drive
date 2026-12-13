@@ -42,6 +42,9 @@ ARGS = {
                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
     "sim_amcl": ("real", "AMCL 값: real(기본, 비어도)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
                          " 시뮬 값(z_hit 0.95 등, 옛 판을 다시 잴 때만). 그 밖이면 멈춘다"),
+    "goal_controller": ("", "운반 로봇(cleaners에 없는 로봇)의 Nav2 goal controller. 비면 기본. 블록 이름이면"
+                            " pode_nav_config의 nav_ctl_blocks.yaml 블록(예: FollowPathMPPI_G_settle_A3_e_f_g)을"
+                            " 더해 그것으로 몬다. 청소 로봇은 그대로. 블록에 없는 이름이면 멈춘다"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
@@ -445,6 +448,8 @@ def _start(context):
                  if value(f"fsm_{name}").strip()}
     amcl_offsets = amcl_offsets_of(value("amcl_start_offset"), robots)
     sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
+    goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
+    cleaner_names = set(value("cleaners").split())
     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
                launch_parts.bridge(robots)]
     for robot, (x, y, yaw) in poses.items():
@@ -471,7 +476,8 @@ def _start(context):
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
                                       follow_wall=robot in walls, fsm_extra=fsm_extra,
-                                      amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl)
+                                      amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl,
+                                      goal_controller="" if robot in cleaner_names else goal_controller)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
