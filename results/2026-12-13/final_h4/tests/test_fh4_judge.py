@@ -234,3 +234,64 @@ def test_o_in_item_fails_when_counted_over_and_is_undetermined_when_gaps_could_h
     assert fj.o_in_item(75.4, 90.1, 150.0) is None          # 보지 못한 시간이 막힘을 숨길 수 있음
     assert fj.o_in_item(75.4, 90.1, None) is None
     assert fj.o_in_item(None, 90.1, 0.0) is None
+
+
+def _ev(t, code, robot, detail=""):
+    return {"t": t, "out": "EventOut", "level": "WARN", "code": code, "detail": detail, "robot": robot}
+
+
+def _order(t, robot, mode, end_node):
+    return {"t": t, "out": "MoveOrderCmd", "robot": robot, "base": [{"seq_id": 1, "mode": mode, "end_node": end_node}]}
+
+
+def test_dock_exit_check_needs_a_fixed_leg_and_leaving_the_dock_after_each_plan_fail():
+    # 사건이 없으면 지킴(기록 0건)
+    ok, rec = fj.dock_exit_check([_order(5.0, "pode1", "nav_goal", "M_E")])
+    assert ok is True and rec == []
+    good = [_ev(100.0, "DOCK_EXIT_PLAN_FAIL", "pode1", "W->M_E shut for it"), _ev(100.0, "REROUTE", "pode1"),
+            _order(99.0, "pode1", "nav_goal", "M_E"),            # 사건 앞 명령은 보지 않는다
+            _order(100.2, "pode2", "nav_goal", "Q1"),            # 다른 로봇
+            _order(100.5, "pode1", "follow_path", "W_X"),
+            _ev(104.0, "DOCK_EXIT_REOPENED", "pode1", "W->M_E left W")]
+    ok, rec = fj.dock_exit_check(good)
+    assert ok is True and rec[0]["first_leg_mode"] == "follow_path" and rec[0]["left_dock"] is True
+    # 다음 명령이 다시 계획기 다리
+    bad_leg = [r if not (r.get("out") == "MoveOrderCmd" and r["t"] == 100.5) else _order(100.5, "pode1", "nav_goal", "M_E")
+               for r in good]
+    assert fj.dock_exit_check(bad_leg)[0] is False
+    # 도크를 떠나지 못하고 기한으로 다시 열림
+    timeout = [r if r.get("code") != "DOCK_EXIT_REOPENED" else _ev(130.0, "DOCK_EXIT_REOPENED", "pode1", "W->M_E after 30 s")
+               for r in good]
+    assert fj.dock_exit_check(timeout)[0] is False
+    # 그 뒤 명령이 없음
+    assert fj.dock_exit_check([r for r in good if not (r.get("out") == "MoveOrderCmd" and r["t"] > 100)])[0] is False
+
+
+def test_dock_front_value_line_is_checked_per_scene():
+    pc = "params diff {{}}\nparams clean_avoid True\nparams dock_front {}\n"
+    assert fj.dock_front_ok(pc.format("True"), "dock")[0] is True
+    assert fj.dock_front_ok(pc.format("False"), None)[0] is True
+    assert fj.dock_front_ok(pc.format("False"), "s2")[0] is True
+    assert fj.dock_front_ok(pc.format("False"), "dock")[0] is False
+    assert fj.dock_front_ok(pc.format("True"), None)[0] is False
+    assert fj.dock_front_ok("params diff {}\n", "dock")[0] is False
+
+
+def test_dock_scene_params_match_ignores_only_dock_front():
+    want = {"diff": {"dock_front": [True, False], "clean_avoid": [False, True], "dock_exit_replan": [False, True]}}
+    got_dock = 'params diff {"clean_avoid": [false, true], "dock_exit_replan": [false, true]}\n'
+    assert fj.params_match(got_dock, want, scene="dock")[0] is True
+    assert fj.params_match(got_dock, want)[0] is False          # 1 ~ 5판은 dock_front 차이가 있어야
+    worse = 'params diff {"dock_exit_replan": [false, true]}\n'
+    assert fj.params_match(worse, want, scene="dock")[0] is False
+
+
+def test_final_has_a_dock_group(tmp_path):
+    h4 = tmp_path / "h4"
+    for n, v in ((1, "PASS"), (2, "PASS"), (3, "PASS"), (4, "PASS"), (5, "PASS"), (6, "PASS"), (7, "FAIL")):
+        d = h4 / f"{n}_on"
+        d.mkdir(parents=True)
+        (d / "fh4.json").write_text(json.dumps({"verdict": v, "items": {}}), encoding="utf-8")
+    out = fj.final(h4)
+    assert out["plain"]["decision"] == "PASS" and out["cart"]["decision"] == "PASS"
+    assert out["dock"]["decision"] == "FAIL" and out["dock"]["runs"] == {6: "PASS", 7: "FAIL"}

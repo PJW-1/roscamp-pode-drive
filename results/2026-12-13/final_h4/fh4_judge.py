@@ -4,12 +4,15 @@
   fh4_judge.py run <판 폴더> --src <빌드 소스 트리> --want <R0 params_check.json> [--scene s2] [--json out]
       한 판 → JSON {"verdict": PASS | FAIL | UNDETERMINED | INVALID, "items": {...}, "why": [...], "record": {...}}
       끝 코드 0 PASS, 4 FAIL, 3 UNDETERMINED, 5 INVALID(다시 돌 판), 2 사용법
+      --scene dock: 마커 도킹 미리 보기 판(사용자 12-13 23:45). 관제 사본은 월요일 사본에서 dock_front만 true.
+        DOCK_FRONT 0 대신 D1, 그리고 DOCK_EXIT_PLAN_FAIL마다 그 뒤 고정 길로 도크를 떠났나를 본다
   fh4_judge.py final <판 뿌리>/h4 [--json out]
-      장애물 없는 판(1 ~ 3_on)과 카트 판(4 ~ 5_on)의 장면 판정 → 끝 코드 0 둘 다 PASS, 4 FAIL 있음, 3 그 밖
+      장애물 없는 판(1 ~ 3_on) · 카트 판(4 ~ 5_on) · 도킹 판(6 ~ 7_on)의 장면 판정
+      → 끝 코드는 앞의 둘(마지막 H4 C)로만: 0 둘 다 PASS, 4 FAIL 있음, 3 그 밖. 도킹 판 판정은 따로 적는다
 
 숫자는 빌드 소스 트리의 원본 도구가 낸다(고치지 않고 그 자리에서 돈다):
   h4_judge.py(results/2026-12-11/narrow_gap_costmap/scripts/h4): --check(무효), 판 행 · 항목
-  dock_check.py(results/2026-12-11/team_dev_sync/g4): D2 · D3
+  dock_check.py(results/2026-12-11/team_dev_sync/g4): D2 · D3(도킹 판은 D1도)
   h4_obj_judge.py(이 폴더, 창 1 ae4fdb0a1): 카트 판의 a · b · i · e
 여기서 더 세는 것: 끝 상태(robots.csv · fleet_robots.csv), DOCK_FRONT 줄 수(events.csv), CLEAN_STUCK 기록.
 """
@@ -35,15 +38,18 @@ CART_END_TOL_S = 3.0     # 카트 기록이 판 끝에서 이 안까지 있어�
 O_IN_STEP_S = 1.0        # 청소 로봇 상태 표본 사이가 이보다 길면 그 사이는 "보지 못한 시간"으로 센다(평소 약 0.2 s)
 O_IN_MIN_S = 3.0         # 원본 o_in_wait.MIN_S: 이보다 짧게 선 구간은 원본이 버린다
 CLEAN_AVOID_LINE = re.compile(r"^params clean_avoid (\S+)\s*$", re.M)
+DOCK_FRONT_LINE = re.compile(r"^params dock_front (\S+)\s*$", re.M)
 O_IN_BLOCKED_S = 191.6   # 사용자 12-13 18:30: 청소 로봇이 O_IN 앞에 이보다 오래 서 있으면 막힘
 FRESH_S = 5.0            # 끝 상태로 볼 robots.csv 줄은 판 끝에서 이 안
 MOVED_M = 0.05           # CLEAN_STUCK 뒤 이만큼 움직이면 "움직임"
 PLAIN = (1, 2, 3)
 CART = (4, 5)
+DOCK = (6, 7)
 # 판정 항목(README 2절). 값 True 지킴 · False 못 지킴 · None 판정 못 함
 ITEMS = ("orders_8_of_8", "contact_0", "all_robots_idle_end", "pode_fsm_deaths_0", "dock_D2", "dock_D3",
          "dock_front_0", "clean_stuck_0", "cleaner_o_in_le_191.6")
 CART_ITEMS = ("cart_stop_before_touch", "keepout_body_0", "laps_end")
+DOCK_ITEMS = ("dock_D1", "dock_exit_fixed_after_plan_fail")  # 도킹 판은 dock_front_0 대신
 
 
 def _rows(p: Path) -> list[dict]:
@@ -123,8 +129,9 @@ def clean_stuck_record(events_rows: list[dict], robots_rows: list[dict]) -> list
 PARAMS_DIFF = re.compile(r"^params diff (\{.*\})\s*$", re.M)
 
 
-def params_match(params_check: str, want: dict) -> tuple[bool, str, dict | None]:
-    """판의 사본이 설치본과 다른 키 · 새 값이 R0 사본(월요일 프로필)의 차이와 같은가."""
+def params_match(params_check: str, want: dict, scene: str | None = None) -> tuple[bool, str, dict | None]:
+    """판의 사본이 설치본과 다른 키 · 새 값이 R0 사본(월요일 프로필)의 차이와 같은가.
+    도킹 판은 dock_front만 빼고 같아야 한다(dock_front 값은 dock_front_ok가 본다)."""
     m = PARAMS_DIFF.search(params_check)
     if not m:
         return False, "no 'params diff' line in params_check.txt", None
@@ -132,9 +139,47 @@ def params_match(params_check: str, want: dict) -> tuple[bool, str, dict | None]
     want_diff = want.get("diff") or {}
     got_new = {k: v[1] for k, v in got.items()}
     want_new = {k: v[1] for k, v in want_diff.items()}
+    if scene == "dock":
+        got_new.pop("dock_front", None)
+        want_new.pop("dock_front", None)
     if got_new != want_new:
         return False, f"params diff {got_new} != R0 {want_new}", got
     return True, "", got
+
+
+def dock_front_ok(params_check: str, scene: str | None) -> tuple[bool, str]:
+    """판이 실제로 읽은 사본의 dock_front 값(run_fh4.sh가 찍은 "params dock_front <값>"): 도킹 판은 True, 그 밖은 False."""
+    m = DOCK_FRONT_LINE.search(params_check)
+    if not m:
+        return False, "no 'params dock_front' line in params_check.txt"
+    want = "True" if scene == "dock" else "False"
+    if m.group(1) != want:
+        return False, f"dock_front should be {want} for scene {scene or 'none'}, the run's params copy loads {m.group(1)}"
+    return True, ""
+
+
+def dock_exit_check(record: list[dict]) -> tuple[bool, list[dict]]:
+    """DOCK_EXIT_PLAN_FAIL마다(관제 기록 순서): 그 로봇에게 그 뒤 처음 보낸 MoveOrderCmd의 첫 다리가 고정 길(nav_goal 아님)이고,
+    그 로봇의 다음 DOCK_EXIT_REOPENED가 "left <도크>"(도크를 떠나서 다시 엶)인가. 사건이 없으면 지킴."""
+    out = []
+    for i, r in enumerate(record):
+        if r.get("out") != "EventOut" or r.get("code") != "DOCK_EXIT_PLAN_FAIL":
+            continue
+        robot, t = r.get("robot"), float(r.get("t", 0))
+        rec = {"t": t, "robot": robot, "detail": r.get("detail"), "first_leg_mode": None, "first_leg_end": None,
+               "reopened": None, "left_dock": False}
+        later = [x for x in record[i + 1:] if x.get("robot") == robot and float(x.get("t", 0)) >= t]
+        order = next((x for x in later if x.get("out") == "MoveOrderCmd"), None)
+        if order and order.get("base"):
+            rec["first_leg_mode"], rec["first_leg_end"] = order["base"][0].get("mode"), order["base"][0].get("end_node")
+        reopen = next((x for x in later if x.get("out") == "EventOut"
+                       and x.get("code") in ("DOCK_EXIT_REOPENED", "DOCK_EXIT_PLAN_FAIL")), None)
+        if reopen and reopen.get("code") == "DOCK_EXIT_REOPENED":
+            rec["reopened"] = reopen.get("detail")
+            rec["left_dock"] = " left " in f" {reopen.get('detail') or ''}"
+        out.append(rec)
+    ok = all(x["first_leg_mode"] not in (None, "nav_goal") and x["left_dock"] for x in out)
+    return ok, out
 
 
 def clean_avoid_ok(params_check: str, mode: str) -> tuple[bool, str]:
@@ -242,7 +287,7 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
         out["invalid"].append(f"h4_judge --check rc={rc}: {(so + se).strip()[-300:]}")
     # 설정 확인(판정 못 함 사유): 월요일 관제 파라미터, 운반 로봇 A3g, 실물 AMCL 값
     try:
-        ok, why, got = params_match((run / "params_check.txt").read_text(encoding="utf-8"), want)
+        ok, why, got = params_match((run / "params_check.txt").read_text(encoding="utf-8"), want, scene)
     except OSError as e:
         ok, why, got = False, f"params_check.txt: {e}", None
     out["record"]["params_diff"] = got
@@ -254,6 +299,9 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
         pc_text = ""
     ok, why = clean_avoid_ok(pc_text, clean_avoid)
     out["record"]["clean_avoid_expected"] = clean_avoid
+    if not ok:
+        out["setup"].append(why)
+    ok, why = dock_front_ok(pc_text, scene)
     if not ok:
         out["setup"].append(why)
     try:
@@ -329,11 +377,14 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
         out["record"]["end_state"] = rec
         out["why"] += why
         # events.csv가 비면(사건 기록 없음) DOCK_FRONT 0을 보일 수 없다
-        items["dock_front_0"] = None if not events_rows else dock_front_count(events_rows) == 0
+        if scene != "dock":
+            items["dock_front_0"] = None if not events_rows else dock_front_count(events_rows) == 0
         out["record"]["dock_front_rows"] = dock_front_count(events_rows)
         out["record"]["clean_stuck"] = clean_stuck_record(events_rows, robots_rows)
     else:
-        items["all_robots_idle_end"] = items["dock_front_0"] = None
+        items["all_robots_idle_end"] = None
+        if scene != "dock":
+            items["dock_front_0"] = None
     # D2 · D3(지난 판정의 dock.json을 읽지 않게 지우고 다시 쓴다)
     (run / "dock.json").unlink(missing_ok=True)
     rc, so, se = _run([sys.executable, str(src / DOCK_CHECK), str(run), "--json", str(run / "dock.json")])
@@ -342,12 +393,25 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
         ditems = dock.get("items") or {}
     except (OSError, ValueError):
         dock, ditems = {}, {}
-    for k in ("D2", "D3"):
+    for k in ("D1", "D2", "D3") if scene == "dock" else ("D2", "D3"):
         v = [val for name, val in ditems.items() if name.split(" ")[0] == k]
         items[f"dock_{k}"] = v[0] if len(v) == 1 and isinstance(v[0], bool) else None
     out["record"]["dock"] = dock.get("record")
+    if scene == "dock":
+        # 도크 출구 계획 실패(dock_exit_replan) 뒤 고정 길로 떠났나
+        try:
+            fr = _json_lines((run / "fleet_record.jsonl").read_text(encoding="utf-8"))
+        except OSError:
+            fr = None
+        if fr:
+            ok, rec = dock_exit_check(fr)
+            items["dock_exit_fixed_after_plan_fail"] = ok
+            out["record"]["dock_exit_plan_fail"] = rec
+        else:
+            items["dock_exit_fixed_after_plan_fail"] = None
+            out["setup"].append("no fleet_record.jsonl for the dock exit check")
     # 카트 판
-    if scene:
+    if scene == "s2":
         (run / "obj.json").unlink(missing_ok=True)
         rc, so, se = _run([sys.executable, str(HERE / "h4_obj_judge.py"), str(run), "--scene", scene,
                            "--json", str(run / "obj.json")])
@@ -411,7 +475,7 @@ def final(h4: Path) -> dict:
             runs[int(d.name.split("_")[0])] = json.loads((d / "fh4.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
-    return {"plain": scene_verdict(runs, PLAIN), "cart": scene_verdict(runs, CART),
+    return {"plain": scene_verdict(runs, PLAIN), "cart": scene_verdict(runs, CART), "dock": scene_verdict(runs, DOCK),
             "reasons": {n: [k for k, v in r.get("items", {}).items() if v is False] for n, r in runs.items()}}
 
 
@@ -422,7 +486,7 @@ def main(argv=None) -> int:
     r.add_argument("run", type=Path)
     r.add_argument("--src", type=Path, required=True)
     r.add_argument("--want", type=Path, required=True)
-    r.add_argument("--scene", choices=("s2",))
+    r.add_argument("--scene", choices=("s2", "dock"))
     r.add_argument("--clean-avoid", choices=("on", "off"), required=True,
                    help="월요일 프로필이 clean_avoid를 켜야 하나(창 1 A3 합격으로 release · 프로필에 들어감)")
     r.add_argument("--json", type=Path)

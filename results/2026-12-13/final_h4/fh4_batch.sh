@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 마지막 H4 묶음(창 2, 사용자 12-13 18:30 지시 C, 칸 1 잠금 순서 맨 끝): release/demo-1214b 끝 빌드로
-#   R0(월요일 프로필로 관제 파라미터 사본) → 장애물 없는 H4 1 ~ 3_on → 카트(s2) H4 4 ~ 5_on → 종합.
-#   FH4_CLEAN_AVOID=on|off MSYS_NO_PATHCONV=1 wsl -e bash <이 스크립트> <REL 커밋> [첫 번호=1] [끝 번호=5]
+#   R0(월요일 프로필로 관제 파라미터 사본) → 장애물 없는 H4 1 ~ 3_on → 카트(s2) H4 4 ~ 5_on
+#   → 마커 도킹 미리 보기 H4 6 ~ 7_on(사본에서 dock_front만 true, 시뮬 도킹 대역, 사용자 12-13 23:45) → 종합.
+#   FH4_CLEAN_AVOID=on|off MSYS_NO_PATHCONV=1 wsl -e bash <이 스크립트> <REL 커밋> [첫 번호=1] [끝 번호=7]
 #   FH4_CLEAN_AVOID: 창 1 A3가 합격해 clean_avoid가 release와 월요일 프로필에 들어갔으면 on, 아니면 off(판정기가 사본과 대조).
 #   (Windows에서 부를 때는 WSLENV=FH4_CLEAN_AVOID/u도 준다)
 # 빌드: ~/gg_build/r1214/release/src(merge_check.sh가 그 커밋으로 만든 것, install/.built_head = REL)를 쓴다.
@@ -9,10 +10,10 @@
 #   넘기지 않는다).
 # 판마다 run_fh4.sh가 무거운 작업 잠금(칸 1)을 쥐고 놓는다. 무효 판(끝 코드 5)은 옮겨 두고 같은 번호를 다시(세 번까지).
 # 판을 돌 수 없음(1 · 2 · 그 밖)은 한 번 더 띄우고, 또 그러면 멈춘다(같은 실패 두 번, 사용자 12-13 18:30).
-# 끝 코드: fh4_judge.py final(0 둘 다 PASS, 4 FAIL 있음, 3 그 밖), 1 설정 문제 · 멈춤
+# 끝 코드: fh4_judge.py final(1 ~ 5판으로: 0 둘 다 PASS, 4 FAIL 있음, 3 그 밖. 도킹 판은 final.json에 따로), 1 설정 문제 · 멈춤
 # ROS setup이 빈 변수를 읽으므로 set -u를 쓰지 않는다
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
-REL=$1; FIRST=${2:-1}; LAST=${3:-5}
+REL=$1; FIRST=${2:-1}; LAST=${3:-7}
 [ -n "$REL" ] || { echo "usage: fh4_batch.sh <release commit> [first=1] [last=5]"; exit 1; }
 case "$FIRST$LAST" in *[!0-9]*) echo "first and last must be numbers"; exit 1 ;; esac
 KIT=${KIT:-/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts}
@@ -54,19 +55,29 @@ fi
 export FH4_PARAMS=$ROOT/r0/fleet_params_demo_1214.yaml FH4_WANT=$ROOT/r0/params_check.json
 export CA_INSTALL=$INSTALL CA_RUNS=$ROOT CA_LOCK_WAIT_S=0
 [ -s "$FH4_PARAMS" ] && [ -s "$FH4_WANT" ] || { say "no R0 params copy in $ROOT/r0: stop"; exit 1; }
+# 도킹 판 사본: 월요일 사본에서 dock_front 줄 하나만 true로(다른 줄이 바뀌거나 그 줄이 없으면 멈춤)
+DOCK_PARAMS=$ROOT/r0/fleet_params_dock.yaml
+sed -E 's/^dock_front:[[:space:]]*false([[:space:]]|$)/dock_front: true\1/' "$FH4_PARAMS" > "$DOCK_PARAMS"
+nd=$(diff "$FH4_PARAMS" "$DOCK_PARAMS" | grep -c '^>')
+if [ "$nd" != 1 ] || ! diff "$FH4_PARAMS" "$DOCK_PARAMS" | grep -qE '^> dock_front: true'; then
+  say "dock params copy: expected one changed dock_front line, got $nd: stop"; exit 1
+fi
 # 묶음이 신호를 받으면 도는 판 실행기에 TERM을 넘겨(실행기 trap이 판을 끈다) 끝날 때까지 기다린 뒤 끝낸다.
 # 실행기는 빌드 잠금 fd 8을 물려받아, 묶음이 먼저 죽어도 판이 끝날 때까지 빌드를 다시 만들지 못한다
 rpid=""
 trap 'say "batch signal: stopping run $rpid"; [ -n "$rpid" ] && { kill -TERM "$rpid" 2>/dev/null; wait "$rpid"; }; exit 130' INT TERM HUP
 cannot=0
 for n in $(seq "$FIRST" "$LAST"); do
-  scene=""; [ "$n" -ge 4 ] && scene=s2
+  scene=""; params=$FH4_PARAMS
+  [ "$n" -ge 4 ] && scene=s2
+  [ "$n" -ge 6 ] && { scene=dock; params=$DOCK_PARAMS; }
+  [ "$n" -ge 8 ] && { say "run number $n is past the plan (1 ~ 7): stop"; exit 1; }
   out=$ROOT/h4/${n}_on
   if [ -s "$out/fh4.json" ]; then say "${n}_on judged before, skip"; continue; fi
   [ -e "$out" ] && { mv -T "$out" "$out.aborted_$(date +%m%d_%H%M%S)" || { say "cannot move $out aside: stop"; exit 1; }; }
   for try in 1 2 3; do
     say "${n}_on try $try start (scene ${scene:-none})"
-    bash "$HERE/run_fh4.sh" "$n" "$DOMAIN" $scene &
+    FH4_PARAMS=$params bash "$HERE/run_fh4.sh" "$n" "$DOMAIN" $scene &
     rpid=$!
     wait "$rpid"; rc=$?
     rpid=""
@@ -83,5 +94,5 @@ for n in $(seq "$FIRST" "$LAST"); do
   done
 done
 python3 "$HERE/fh4_judge.py" final "$ROOT/h4" --json "$ROOT/final.json" | tee -a "$LOG"; fin=${PIPESTATUS[0]}
-say "fh4 batch end final=$fin (0 both scenes PASS, 4 FAIL, 3 otherwise)"
+say "fh4 batch end final=$fin (runs 1 ~ 5: 0 both scenes PASS, 4 FAIL, 3 otherwise; dock runs 6 ~ 7 in final.json \"dock\")"
 exit "$fin"

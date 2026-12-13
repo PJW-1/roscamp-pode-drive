@@ -17,10 +17,10 @@
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # shellcheck disable=SC1091
 . "$HERE/ca_lib.sh"
-{ [ $# = 2 ] || [ $# = 3 ]; } || { echo "usage: run_fh4.sh <run number> <domain 70..99> [s2]"; exit 2; }
+{ [ $# = 2 ] || [ $# = 3 ]; } || { echo "usage: run_fh4.sh <run number> <domain 70..99> [s2|dock]"; exit 2; }
 NUM=$1; DOMAIN=$2; SCENE=${3:-}
 case $NUM in ''|*[!0-9]*) echo "run number must be a number"; exit 2 ;; esac
-case $SCENE in ""|s2) ;; *) echo "scene must be empty or s2 (got '$SCENE')"; exit 2 ;; esac
+case $SCENE in ""|s2|dock) ;; *) echo "scene must be empty, s2 or dock (got '$SCENE')"; exit 2 ;; esac
 domain_ok "$DOMAIN" || exit 2
 [ -f "${FH4_PARAMS:-}" ] || { echo "FH4_PARAMS must be the Monday fleet params copy (got '${FH4_PARAMS:-}')"; exit 2; }
 [ -f "${FH4_WANT:-}" ] || { echo "FH4_WANT must be the R0 params_check.json (got '${FH4_WANT:-}')"; exit 2; }
@@ -48,7 +48,7 @@ TOPICS="/central/events /pode1/state /pode2/state /pode3/state
 if [ -n "${DRY_RUN:-}" ]; then
   echo "DRY: out $OUT (refuse if it exists), heavy lock $HEAVY_LOCK, domain $DOMAIN, install ${CA_INSTALL:-<unset>}"
   echo "DRY: params $FH4_PARAMS want $FH4_WANT"
-  [ -n "$SCENE" ] && echo "DRY: python3 $HERE/ca_mover.py --run ${SCENE}_${NUM} --out $OUT --hold"
+  [ "$SCENE" = s2 ] && echo "DRY: python3 $HERE/ca_mover.py --run ${SCENE}_${NUM} --out $OUT --hold"
   echo "DRY: ros2 bag record -o $OUT/bag -s mcap" $TOPICS
   echo "DRY: ${LAUNCH[*]}"
   echo "DRY: python3 $HERE/ca_amcl_params.py --out $OUT"
@@ -87,6 +87,8 @@ print("params src", p.DEFAULT_PARAMS)
 print("params diff " + json.dumps(diff, sort_keys=True))
 # 판이 실제로 읽는 clean_avoid 값(빌드에 키가 없으면 MISSING). fh4_judge.py가 FH4_CLEAN_AVOID와 대조한다
 print("params clean_avoid", getattr(p.load_params(sys.argv[1]), "clean_avoid", "MISSING"))
+# 판이 실제로 읽는 dock_front 값: 도킹 판(scene dock)만 True여야 한다(fh4_judge.py dock_front_ok)
+print("params dock_front", p.load_params(sys.argv[1]).dock_front)
 PY
 for arg in cleaner_plan_keep goal_controller; do
   launch_arg_declared "$arg" >> "$OUT/params_check.txt" 2>&1 || fail "installed gz.launch.py has no $arg"
@@ -105,7 +107,7 @@ t0=$(date +%s)
 } >> "$OUT/run_meta.txt"
 env | grep -E '^(ROS_|GZ_|RMW_|GALLIUM)' | sort > "$OUT/env.txt"
 cd "$OUT" || fail "cd $OUT"
-if [ -n "$SCENE" ]; then
+if [ "$SCENE" = s2 ]; then
   # 카트는 첫 pode3 CLEAN_LAP_START 뒤 청소 로봇이 0.25 m 밖일 때 놓는다. launch와 함께 띄운다(창 1 12-13)
   setsid python3 "$HERE/ca_mover.py" --run "${SCENE}_${NUM}" --out "$OUT" --hold > "$OUT/ca_mover.log" 2>&1 7>&- 8>&- &
   wpid=$!

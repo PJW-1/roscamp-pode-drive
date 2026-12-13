@@ -6,10 +6,11 @@
 
 - 빌드: 그때 `release/demo-1214b` 끝 커밋. `merge_check.sh <끝 커밋> final`이 `~/gg_build/r1214/release/src`에 만든 빌드(`install/.built_head` = 끝 커밋)를 쓴다.
 - 월요일 설정을 모두 건다.
-  - 관제 파라미터: 실물 키트가 월요일 프로필(`tools/real_pode/transport_cleaner/demo_1214.conf`)로 만드는 사본 그대로(키트 `r0_profile.sh`가 만들고 `r0_params_check.py`가 검사). 지금 프로필의 바뀐 키: `dock_front` false, `dock_exit_replan` true, `clean_edge_every` 1, `clean_edge_corner_radius_m` 0.12, `clean_max_laps` 1. `clean_avoid`는 창 1 A3가 합격해 release와 프로필에 들어갔을 때만 켜진다.
+  - 관제 파라미터: 실물 키트가 월요일 프로필(`tools/real_pode/transport_cleaner/demo_1214.conf`)로 만드는 사본 그대로(키트 `r0_profile.sh`가 만들고 `r0_params_check.py`가 검사). 지금(사용자 12-13 23:45 결정 뒤) 프로필의 바뀐 키: `dock_front` false, `dock_exit_replan` true, `clean_avoid` true, `clean_edge_every` 0, `clean_edge_corner_radius_m` 0, `clean_max_laps` 1. 가장자리 바퀴는 창 1 동쪽 벽 고침이 판에서 합격해 release에 들어가면 1(원호 0.12)로 되돌리고 고침 스위치를 켠다. 마지막 H4는 그때의 프로필 값으로 돈다(R0가 그 값을 사본으로 만든다).
   - launch: `cleaner_plan_keep:=false`(청소 로봇 길 유지 끔), `goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g`(운반 로봇 Nav2 goal을 A3g로, 청소 로봇은 그대로), `wheel_shape:=real`(실물 폭 바퀴), `sim_amcl`은 기본(실물 AMCL 값).
   - 장면: `layout:=v7 scenario:=gz_v7 sim_dock_stub:=true cleaners:=pode3 cleaner_follow_wall:=false`, headless. 운반 pode1 · pode2 + 청소 pode3, 주문 8건.
-- 판: 장애물 없는 H4 3판(`1_on` ~ `3_on`) + 청소 줄 6 위에 카트를 둔 H4 2판(`4_on` · `5_on`).
+- 판: 장애물 없는 H4 3판(`1_on` ~ `3_on`) + 청소 줄 6 위에 카트를 둔 H4 2판(`4_on` · `5_on`) + 마커 도킹 미리 보기 H4 2판(`6_on` · `7_on`, 사용자 12-13 23:45).
+  - 도킹 판: 관제 사본은 R0 사본에서 `dock_front` 줄 하나만 true로 바꾼 것(`fh4_batch.sh`가 만들고 다른 줄이 바뀌면 멈춤). 그래서 `dock_exit_replan` · `clean_avoid` 등 나머지는 월요일 값 그대로다. 도킹은 시뮬 대역(`sim_dock_stub:=true`, 모든 판 공통). 실물 마커 도킹 노드가 오면 켤 설정을 미리 보는 판이고, 장애물은 없다.
   - 카트: 창 1 s2 자리와 크기(중심 (1.413, 0.638), 0.12 x 0.10 x 0.25 m, yaw 0, `ca_scenes.py` `SCENES["s2"]`). 첫 pode3 `CLEAN_LAP_START` 뒤 청소 로봇이 0.25 m 밖일 때 놓고 판 끝까지 둔다(`ca_mover.py --hold`).
   - 카트는 고정 길에서 0.244 m 떨어져 있다(가장 가까운 길 `express`, `fleet_map_v7.yaml`). 다만 12-13 W 출구 판(G4)에서 운반 로봇의 Nav2 다리가 카트 중심 7.7 cm 안을 지나간 적이 있어, 카트 때문에 운반 로봇이 돌아가거나 출고 · 만남 항목이 달라질 수 있다(창 1도 같은 주의를 전했다).
 - 실행: 칸 1 잠금 순서 맨 끝(창 3 라티스 뒤, 창 3이 멈추면 창 1 B3 뒤). `FH4_CLEAN_AVOID=on|off WSLENV=FH4_CLEAN_AVOID/u MSYS_NO_PATHCONV=1 wsl -e bash fh4_batch.sh <끝 커밋>`. 이어 돌 때는 같은 커밋 · 같은 기대로 만든 뿌리만 받는다. 판마다 `run_fh4.sh`가 칸 1을 쥐고 놓는다. ROS 도메인 88.
@@ -18,7 +19,7 @@
 
 판정은 `fh4_judge.py run`(판마다)과 `fh4_judge.py final`(장면)이 한다. 항목 값은 지킴 · 못 지킴 · 판정 못 함.
 
-### 2.1 판마다(다섯 판 모두, 사용자 지시의 "H4 기능 항목")
+### 2.1 판마다(일곱 판 모두, 사용자 지시의 "H4 기능 항목". 도킹 판은 DOCK_FRONT 0 대신 2.6)
 
 | 항목 | 정의 | 출처 |
 |---|---|---|
@@ -55,20 +56,35 @@
 ### 2.4 무효 · 판정 못 함
 
 - 무효(같은 번호를 다시, 세 번까지): 원본 `h4_judge.py --check`(fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 · 칸 가드 멈춤), 카트 판은 `h4_obj_judge.py` 무효(카트를 놓은 기록 없음, 카트 자세 0.01 m 밖 등)와 카트를 판 끝까지 두지 못함(`ca_mover.jsonl`에 판 끝 3 s 앞의 remove · end 기록이 있거나, 마지막 카트 자세 기록이 판 끝보다 3 s 넘게 이름. 판 끝은 robots.csv 끝과 물체 판정기의 참 자세 창 끝 가운데 늦은 것. 놓기 답이 늦어 ok false로 적혀도 그 뒤 카트 자세 기록이 있으면 놓인 것으로 본다).
-- 판정 못 함(설정을 보이지 못함): 판의 관제 파라미터가 R0 사본(월요일 프로필)과 다른 키 · 값, 판이 실제로 읽은 사본의 `clean_avoid` 값이 묶음에 준 기대와 다름(`FH4_CLEAN_AVOID` on이면 True, off면 False 또는 빌드에 키 없음. `run_fh4.sh`가 load_params로 찍은 `params clean_avoid` 줄), 판에서 읽은 goal controller가 A3g가 아님(묶음은 A3g만 받음), `ctl_probe.json`이 ok가 아님(운반 로봇 `controller_plugins` 끝이 A3g이고 행동 트리 사본의 기본 controller가 A3g, 청소 로봇에는 A3g가 없고 트리가 길 유지 없는 기본 트리), launch 줄에 `wheel_shape:=real`이 없음, 세 로봇(`/pode1/amcl` · `/pode2/amcl` · `/pode3/amcl`) 가운데 하나라도 z_hit · z_rand가 실물 값이 아니거나 못 읽음, 원본 판정기 출력 없음.
+- 판정 못 함(설정을 보이지 못함): 판의 관제 파라미터가 R0 사본(월요일 프로필)과 다른 키 · 값(도킹 판은 `dock_front`를 빼고), `params dock_front` 값이 판 종류와 맞지 않음(2.6), 판이 실제로 읽은 사본의 `clean_avoid` 값이 묶음에 준 기대와 다름(`FH4_CLEAN_AVOID` on이면 True, off면 False 또는 빌드에 키 없음. `run_fh4.sh`가 load_params로 찍은 `params clean_avoid` 줄), 판에서 읽은 goal controller가 A3g가 아님(묶음은 A3g만 받음), `ctl_probe.json`이 ok가 아님(운반 로봇 `controller_plugins` 끝이 A3g이고 행동 트리 사본의 기본 controller가 A3g, 청소 로봇에는 A3g가 없고 트리가 길 유지 없는 기본 트리), launch 줄에 `wheel_shape:=real`이 없음, 세 로봇(`/pode1/amcl` · `/pode2/amcl` · `/pode3/amcl`) 가운데 하나라도 z_hit · z_rand가 실물 값이 아니거나 못 읽음, 원본 판정기 출력 없음.
 - 판을 돌 수 없음(실행기 설정 · precheck · 잠금 실패)은 한 번 더 띄우고, 또 그러면 멈춘다(같은 도구 실패 두 번).
 
 ### 2.5 장면 판정
 
 - 장애물 없는 장면: 1 ~ 3_on 세 판 모두 합격이면 합격, 한 판이라도 못 지킴이면 불합격, 그 밖은 판정 못 함.
 - 카트 장면: 4_on · 5_on 두 판 모두 합격이면 합격(같은 규칙).
+- 도킹 장면: 6_on · 7_on 두 판 모두 합격이면 합격(같은 규칙). `final`의 끝 코드는 앞의 두 장면(사용자 18:30 지시 C의 다섯 판)으로만 정하고, 도킹 장면은 `final.json`의 `dock`에 따로 적는다.
 - 판정은 기록이고, 불합격이어도 다음 일을 계속한다(사용자 12-13 18:30).
+
+### 2.6 도킹 판(6_on · 7_on)
+
+사용자 12-13 23:45: "H4 기능 항목에 D1 · D2 · D3를 더하고, DOCK_EXIT_PLAN_FAIL이 나면 그 뒤 고정 길로 나갔는지를 본다."
+
+| 항목 | 정의 | 출처 |
+|---|---|---|
+| (2.1 항목) | DOCK_FRONT 0을 뺀 2.1의 모든 항목 | 2.1 |
+| D1 | WORK · OUTBOUND의 DOCKED마다 같은 로봇의 바로 앞 도크 사건이 DOCK_FRONT이고 그 앞 자리 · 도크가 W_F · W 또는 O_F · O | 원본 `dock_check.py` |
+| D2 · D3 | 2.1과 같다 | 원본 `dock_check.py` |
+| 출구 계획 실패 뒤 고정 길 | 관제 기록의 `DOCK_EXIT_PLAN_FAIL`마다: 그 로봇에게 그 뒤 처음 보낸 MoveOrderCmd의 첫 다리가 `nav_goal`이 아니고(고정 길), 그 로봇의 다음 `DOCK_EXIT_REOPENED`가 `left <도크>`(도크를 떠나서 다시 엶)이다. 기한이 지나 다시 열렸거나(`after N s`), 다시 열림 없이 판이 끝났거나, 다음 명령이 없으면 못 지킴. 사건이 없으면 지킴(갇힘이 안 생긴 것, 사건 수는 기록) | `fh4_judge.py dock_exit_check` |
+
+- 판정 못 함에 더하는 것: 판이 실제로 읽은 사본의 `dock_front` 값(`run_fh4.sh`가 찍은 `params dock_front` 줄)이 도킹 판은 True, 1 ~ 5판은 False가 아님. 도킹 판의 관제 파라미터 차이는 `dock_front`를 빼고 R0 사본과 같아야 한다.
+- 12-13 17시 W 출구 판(G4 2판)에서는 갇힘이 안 생겨 이 고침이 0회 작동했다. 이번에도 사건이 없으면 "고침이 작동했을 때 고정 길로 나감"은 보이지 못한 것이고, 보고에 그렇게 적는다.
 
 - 판정기 검토(Codex 네 번, 고침 넷 `9a0f409a7` · `987b7eb7c` · `4844a760b` · 이 커밋): 4회차 [확정] 둘 가운데 "보지 못한 시간 옆 짧은 정지"는 사용자 결정 (가)로 고쳤고(시험만, 재검토 없음), "빈틈 이중 셈"은 보수적인 쪽이라 그대로 둔다. 3회차의 "관제 기록 · bag · mover · robots.csv가 모두 실제 판 끝보다 일찍 끊기면 카트 유지와 판 끝을 보장하지 못한다"는 고치지 않았다. 판 끝은 시나리오 모니터가 끝낸 시각(robots.csv 끝)으로 정하고, 그보다 늦은 bag · mover 기록이 있으면 그 끝까지 넓힌다. 이 넷과 따로 판 끝을 알려 주는 기록이 판 폴더에 없다.
 
 ## 3. 파일
 
-- `fh4_batch.sh`: 묶음(R0 → 다섯 판 → 종합).
+- `fh4_batch.sh`: 묶음(R0 → 일곱 판 → 종합).
 - `run_fh4.sh`: 한 판. 창 1 `clean_avoid/run_h4_ca.sh`(ae4fdb0a1)에서 옮겼다.
 - `fh4_judge.py`: 판정. `tests/test_fh4_judge.py`.
 - `ctl_probe.py`: 판 중에 로봇마다 goal controller 설정을 읽는다.
