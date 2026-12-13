@@ -418,3 +418,41 @@ def test_the_step_checks_the_driven_path_not_the_raw_answer(monkeypatch):
     _answer(w, _s1_north(w))
     assert "CLEAN_AVOID_AROUND" not in _codes(w)
     assert f"the planned path touches the keepout {KEEPOUT_S1}" in _gap_event(w).detail
+
+
+
+# ---- Codex 12-13 20:23 재검토 지적 ----
+def test_the_time_limits_hold_while_the_meeting_watch_acts():
+    # 만남 감시가 계속 참(붙어 서서 기다림 등)이어도 묻기 · 답 상한은 지나면 건너뛴다
+    w = _world()
+    _stop_and_ask(w, 0, S1_BOX)
+    w.t._clean_watch_meeting = lambda m, job, now: True
+    for _ in range(int(w.params.clean_avoid_path_timeout_s / 0.1) + 3):
+        w.step()
+    assert f"the planner did not answer in {w.params.clean_avoid_path_timeout_s:g} s" in _gap_event(w).detail
+    assert w.job.avoid_plan is None
+    # 묻기 전(정착 기다림)에도 같다
+    w = _world()
+    _stop_on(w, 0, S1_BOX)
+    w.t._clean_watch_meeting = lambda m, job, now: True
+    for _ in range(int((w.params.arrival_settle_s + w.params.clean_avoid_path_timeout_s) / 0.1) + 3):
+        w.step()
+    assert not _asks(w) and "did not settle to ask the planner" in _gap_event(w).detail
+
+
+def test_it_does_not_ask_after_the_ask_deadline():
+    # 마감(정착 + 답 상한)까지 모드가 맞지 않다가 그 뒤에 맞아도 묻지 않고 건너뛴다
+    w = _world()
+    _stop_on(w, 0, S1_BOX)
+    m = w.t._robots[CLEANER_NAME]
+    m.mode_wait = True
+    ask_by = w.job.avoid_plan.ask_by
+    while w.now <= ask_by - 0.05:
+        w.t._avoid_plan_step(m, w.job, w.now)  # 모드 대기 중에는 걸음이 묻지 않는다
+        w.now += 0.1
+    m.mode_wait = False
+    w.now = ask_by + 0.01
+    w.t._avoid_plan_step(m, w.job, w.now)
+    w.out += w.t.take_output()
+    assert not _asks(w)
+    assert "did not settle to ask the planner" in _gap_event(w).detail

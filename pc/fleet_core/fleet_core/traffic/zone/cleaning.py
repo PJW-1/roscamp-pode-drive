@@ -303,10 +303,10 @@ class Cleaning(CleanAvoid):
             return
         if job.avoid_plan is not None:
             # 묻는 동안에도 만남 감시는 돈다. 비키기 다리를 보내면 _clean_send가 묻던 다리를 건너뛴 구간으로 둔다.
-            # 비키는 중이면 묻기를 잇지 않는다(상한 ask_by · 답 쓰는 상한이 그대로 센다)
-            if m.goal is None and self._clean_watch_meeting(m, job, now):
-                return
-            self._avoid_plan_step(m, job, now)
+            # 비키는 중이면 묻지도 답을 쓰지도 않지만 시간 상한(ask_by · 답 상한 · 답 쓰는 상한)은 그대로 센다
+            hold = m.goal is None and self._clean_watch_meeting(m, job, now)
+            if job.avoid_plan is not None:
+                self._avoid_plan_step(m, job, now, hold=hold)
             return
         if m.goal is not None or now < m.retry_at:
             return
