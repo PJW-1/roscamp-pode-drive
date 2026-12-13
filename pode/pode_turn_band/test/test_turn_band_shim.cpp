@@ -520,6 +520,37 @@ TEST_F(TurnBandTest, AngleFromThePointNearestTheRobot)
   EXPECT_NEAR(o.twist.linear.x, lineV(a), 1e-6);
 }
 
+// 가장 가까운 점은 몸과 첫 점의 거리 + sampling_m만큼의 길 안에서만 찾는다: 길이 몸 옆으로 되돌아와도
+// 아직 가지 않은 뒤 구간으로 건너뛰지 않는다(Codex 12-13 16:4x)
+TEST_F(TurnBandTest, NearestPointSkipsALaterStretchThatPassesByTheRobot)
+{
+  makeOn();
+  // 지금 구간은 y = -0.02를 따라 동쪽. 길은 크게 돌아 나중에 y = x + 0.005 대각선(45°)으로 로봇 바로 옆을 지난다.
+  // 경로 전체에서 찾으면 대각선 점(0, 0.005)을 골라 46° 띠 명령을 내고, 지금 구간에서 찾으면 각이 -8° 안팎이라 안쪽에 넘긴다
+  std::vector<std::array<double, 2>> pts;
+  for (int i = 0; i <= 13; ++i) {pts.push_back({-0.05 + 0.05 * i, -0.02});}   // 동쪽, (0.60, -0.02)까지
+  for (int j = 1; j <= 8; ++j) {pts.push_back({0.60, -0.02 + 0.05 * j});}     // 북쪽, (0.60, 0.38)까지
+  for (int i = 1; i <= 18; ++i) {pts.push_back({0.60 - 0.05 * i, 0.38});}     // 서쪽, (-0.30, 0.38)까지
+  for (int j = 1; j <= 13; ++j) {pts.push_back({-0.30, 0.38 - 0.05 * j});}    // 남쪽, (-0.30, -0.27)까지
+  for (int i = 0; i <= 10; ++i) {                                              // 북동쪽 대각선
+    const double x = -0.25 + 0.05 * i;
+    pts.push_back({x, x + 0.005});
+  }
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "odom";
+  for (const auto & q : pts) {
+    geometry_msgs::msg::PoseStamped s;
+    s.header.frame_id = "odom";
+    s.pose.position.x = q[0];
+    s.pose.position.y = q[1];
+    s.pose.orientation.w = 1.0;
+    path.poses.push_back(s);
+  }
+  shim_->setPlan(path);
+  const auto o = shim_->computeVelocityCommands(pose(), vel(1.0), nullptr);
+  EXPECT_TRUE(passed(o));
+}
+
 // 속도 한계도 구간 v를 자른다
 TEST_F(TurnBandTest, SpeedLimitCapsBand)
 {

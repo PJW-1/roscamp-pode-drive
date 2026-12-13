@@ -319,10 +319,23 @@ bool TurnBandShim::bandCommand(
       return false;
     }
   }
+  // 가장 가까운 점은 경로 첫 점부터 (몸과 첫 점의 거리 + sampling_m)만큼의 길 안에서만 찾는다. 길이 몸 옆으로 되돌아오거나
+  // 스스로 엇갈려도 아직 가지 않은 뒤 구간으로 건너뛰지 않게 한다(Codex 12-13 16:4x)
+  const auto & start = poses.front().pose.position;
+  const double reach =
+    std::hypot(start.x - here.pose.position.x, start.y - here.pose.position.y) + p_.sampling_m;
   std::size_t near = 0;
   double best = std::numeric_limits<double>::infinity();
+  double along = 0.0;
   for (std::size_t i = 0; i < poses.size(); ++i) {
     const auto & q = poses[i].pose.position;
+    if (i > 0) {
+      const auto & r = poses[i - 1].pose.position;
+      along += std::hypot(q.x - r.x, q.y - r.y);
+      if (along > reach) {
+        break;
+      }
+    }
     const double d = std::hypot(q.x - here.pose.position.x, q.y - here.pose.position.y);
     if (d < best) {
       best = d;
