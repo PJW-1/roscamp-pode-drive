@@ -15,7 +15,7 @@
 
 | 순서 | 할 일 | 꼭 | 절 |
 |---|---|---|---|
-| 0 | 배포(PC 빌드, 로봇 세 대 배포 · 빌드 · md5 확인) | 꼭 | 이 파일 1절 |
+| 0 | 배포(PC 빌드, 로봇 세 대 배포 · 빌드 · md5 확인) + 경로 보고(MovePlan) 확인 | 꼭 | 이 파일 1절(경로 보고는 1.3) |
 | 1 | RPP 한 바퀴 | 꼭 | `nav_1214b.md` 1 (①은 `nav.md`) |
 | 2 | A3g 재확인 | 꼭 | `nav_1214b.md` 2 |
 | 2b | TB 비교 칸(`NAV_CTL=tb`, TB 키트와 TB 고침이 ② `7911073e2`에 들어감, 사용자 12-13 18:30). 월요일 기본은 A3g 그대로 | 순서대로 | `nav_1214b.md` 2b |
@@ -98,6 +98,24 @@ $K/transport_cleaner/md5_check.sh HEAD pinky@<pode1 주소> pinky@<pode2 주소>
 - 통과: 세 대 모두 빌드 실패 0, `md5_check.sh`가 세 대 모두 "같음".
 - 떨어지면: 그 로봇에 `deploy.sh`를 한 번 더 한다(네트워크 · 디스크 확인). 그래도 안 되면 3 · 4 · 6 · 7단계는 하지 않는다. 키트가 로봇 세 대를 요구한다(`robots.sh` 35행 "HOSTS는 로봇 셋이어야 한다"). 1 · 2단계(`nav.md`, 한 대씩)만 한다.
 - A3g를 쓰려면 `pode_delay_comp` 패키지가 로봇에 깔려야 한다(창 3 `feat/demo-nav-1214`의 deploy.sh가 보냄). `nav.md` 0절과 9절 확인 목록을 본다.
+
+### 1.3 경로 보고(H4, MovePlan) 확인 (사용자 12-13 23:45)
+
+로봇 세 대와 관제를 띄운 뒤 한 번 본다. 로봇의 `pode_fsm`은 주문의 Nav2 goal 구간을 가는 동안 Nav2가 짠 경로를 `/<로봇>/move_plan`(`fleet_interfaces/msg/MovePlan`, reliable)으로 관제에 알린다(구간 첫 경로, 0.05 m 넘게 바뀔 때 1 s에 한 번까지, 그대로여도 10 s마다, 구간 끝에 빈 경로). 관제는 이 경로로 청소 로봇 비키기 띠와 ETA 첫 구간을 짠다.
+
+```bash
+# PC, ros2 명령 터미널(경로는 ② worktree)
+cd ~/ros2camp/wt/release-1214b && SUPER=1 source tools/real_pode/pc_env.sh
+# (1) 서 있을 때도 된다: 로봇마다 알리는 쪽이 하나
+for r in pode1 pode2 pode3; do echo "$r: $(ros2 topic info /$r/move_plan | grep 'Publisher count')"; done
+# (2) 첫 주문이 나가 운반 로봇이 움직이는 동안(구간 시작 뒤 10 s 안): 경로 점이 찍힌다
+ros2 topic echo /pode1/move_plan --qos-reliability reliable --once --field points | head -4
+```
+
+- 기대: (1) 세 줄 모두 `Publisher count: 1`. (2) `- x: ...` 꼴의 점이 찍힌다(Nav2 goal 구간이 아닐 때, 예를 들어 도킹 · 고정 길 다리이거나 서 있으면 아무것도 오지 않는 것이 맞다).
+- (1)이 `0`이면 그 로봇의 `pode_fsm`이 안 떴거나 `move_plan_report`가 꺼진 것이다. 토픽이 아예 없으면 이 터미널이 `pc_env.sh`(도메인 6, discovery server 슈퍼 클라이언트)를 읽지 않은 것이다.
+- 안 들어와도 시연은 돈다. 다만 관제는 그 로봇의 지금 다리를 **곧은 선 띠**로 보고(`pc/fleet_core/fleet_core/traffic/zone/cleaning.py` `_clean_way`), ETA 첫 구간도 곧은 선 길이로 센다. 그래서 청소 로봇 비키기(H4)가 실제 경로와 덜 맞고 ETA가 덜 맞는다. 이 되돌아감은 사건 · 로그를 남기지 않으므로 이 확인으로만 안다. 그 로봇 이름과 (1) · (2) 출력을 적어 둔다.
+- 근거(release 코드): 토픽 `interfaces/fleet_interfaces/contract.yaml` 71행, 알리기 `pode/pode_fsm/pode_fsm/node.py` 129 · 195행과 `plan_report.py` 20 ~ 22행, 관제 받기 `pc/fleet_manager/fleet_manager/fleet_manager_node.py` `_on_move_plan`.
 
 ## 2. bag 녹화와 올리기 (모든 단계 공통)
 
