@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """D4 판정: 12-12 judge.py를 그대로 쓰고, 비교 설정만 Smac 2D 칸(__smac2d) 대신 Lattice 칸(__lattice)으로 바꾼다.
   python3 judge_lattice.py --root <__navfn 칸과 __lattice 칸이 함께 있는 폴더> --out <결과 폴더>
-판정 규칙 · 문턱은 judge.py 그대로다. 보고 글의 'Smac 2D'는 'Lattice'로 바꿔 쓴다."""
+판정 규칙 · 문턱 · 끝 코드는 judge.py 그대로다. summary.md · summary.json의 'Smac 2D'는 'Lattice'로 바꿔 쓴다."""
 import sys
 from pathlib import Path
 
@@ -15,5 +15,17 @@ judge.LABEL = {judge.NAVFN: "A3g + NavFn", judge.SMAC: "A3g + Lattice"}
 _report = judge.report
 judge.report = lambda cells, res: _report(cells, res).replace("Smac 2D", "Lattice")
 
+
+
+def main(argv=None) -> int:
+    rc = judge.main(argv)
+    args = sys.argv[1:] if argv is None else argv
+    if "--out" in args:  # summary.json의 사유 글도 Lattice로(판정 값은 이 글과 무관)
+        f = Path(args[args.index("--out") + 1]) / "summary.json"
+        if f.exists():
+            f.write_text(f.read_text(encoding="utf-8").replace("Smac 2D", "Lattice"), encoding="utf-8")
+    return rc
+
+
 if __name__ == "__main__":
-    raise SystemExit(judge.main())
+    raise SystemExit(main())

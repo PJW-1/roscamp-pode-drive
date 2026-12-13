@@ -7,7 +7,8 @@
 (3) 설치본 nav2_params.yaml에 덮어쓰기를 시뮬처럼 깊이 합치면: GridBased가 GoalRelaxPlanner, 안쪽이
     SmacPlannerLattice, relax_heading true, keep_heading_points가 E-1 ~ E-3, lattice_filepath 파일이 있고,
     A3g 블록이 12-12 NavFn 칸(= C의 NavFn 칸)과 같고, 전역 costmap footprint가 14점 다각형이다.
-(4) 조각 파일의 grid_resolution이 0.01(판의 전역 지도 a1 = 1 cm)이다.
+(4) 조각 파일이 diff · 회전 반경 0.05 · 해상도 0.01(판의 전역 지도 a1 = 1 cm) · 16방향이다.
+(3)과 (4)의 값은 README 1절 값을 이 파일에 따로 적어 비교한다(생성기와 D2 원본이 함께 바뀌어도 잡음).
 12-12 check.py(설치본 · 모델 · 장면)와 C의 cond_check.py(바퀴 · AMCL 기본값)는 run.sh check가 먼저 돌린다.
 """
 import argparse
@@ -27,6 +28,15 @@ import make_override as mo  # noqa: E402
 from check import merge  # noqa: E402
 
 A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
+# README 1절에 적은 값(생성기와 D2 원본이 함께 바뀌어도 잡도록 따로 적어 둔다)
+WANT_GRID = {"plugin": "pode_goal_relax::GoalRelaxPlanner", "inner_plugin": "nav2_smac_planner::SmacPlannerLattice",
+             "relax_heading": True, "keep_heading_points": [0.12, 0.24, 0.38, 0.24, 0.64, 0.24],
+             "keep_heading_radius": 0.05, "rotation_penalty": 0.5, "analytic_expansion_max_length": 0.0,
+             "allow_reverse_expansion": False, "tolerance": 0.05, "allow_unknown": True, "smooth_path": True}
+WANT_FP = [[0.040, 0.021], [0.036, 0.031], [0.029, 0.056], [-0.029, 0.056], [-0.049, 0.049], [-0.071, 0.042],
+           [-0.076, 0.037], [-0.076, -0.037], [-0.071, -0.042], [-0.049, -0.049], [-0.029, -0.056], [0.029, -0.056],
+           [0.036, -0.031], [0.040, -0.021]]
+WANT_PRIMS = {"motion_model": "diff", "turning_radius": 0.05, "grid_resolution": 0.01, "num_of_headings": 16}
 
 
 def prefix(pkg: str) -> str:
@@ -54,26 +64,28 @@ def main(argv=None) -> int:
     base = next((inst / "pode_nav_config").rglob("nav2_params.yaml"))
     merged = merge(yaml.safe_load(base.read_text(encoding="utf-8")), ovr)
     g = merged["planner_server"]["ros__parameters"]["GridBased"]
-    want = {"plugin": "pode_goal_relax::GoalRelaxPlanner", "inner_plugin": "nav2_smac_planner::SmacPlannerLattice",
-            "relax_heading": True, "keep_heading_points": mo.E_NODES}
-    for k, v in want.items():
+    for k, v in WANT_GRID.items():
         if g.get(k) != v:
             bad.append(f"merged GridBased.{k} is {g.get(k)!r}, not {v!r}")
     prims = Path(g.get("lattice_filepath", ""))
     if not prims.is_file():
         bad.append(f"lattice_filepath {prims} is not a file")
     else:
-        res = json.loads(prims.read_text(encoding="utf-8"))["lattice_metadata"]["grid_resolution"]
-        if abs(res - 0.01) > 1e-9:
-            bad.append(f"primitive grid_resolution {res} is not 0.01")
+        meta = json.loads(prims.read_text(encoding="utf-8"))["lattice_metadata"]
+        for k, v in WANT_PRIMS.items():
+            if meta.get(k) != v:
+                bad.append(f"primitive {k} is {meta.get(k)!r}, not {v!r}")
     nav = merge(yaml.safe_load(base.read_text(encoding="utf-8")),
                 yaml.safe_load(mo.NAVFN.read_text(encoding="utf-8")))
     ctl, ctl_nav = merged["controller_server"]["ros__parameters"], nav["controller_server"]["ros__parameters"]
     if ctl["controller_plugins"][-1] != A3G or ctl[A3G] != ctl_nav[A3G]:
         bad.append("A3g block differs from the 12-12 NavFn cell")
-    fp = yaml.safe_load(merged["global_costmap"]["global_costmap"]["ros__parameters"].get("footprint", "[]"))
-    if len(fp) != 14:
-        bad.append(f"global footprint has {len(fp)} points, not 14")
+    gc = merged["global_costmap"]["global_costmap"]["ros__parameters"]
+    fp = yaml.safe_load(gc.get("footprint", "[]"))
+    if fp != WANT_FP:
+        bad.append(f"global footprint {fp} is not the 14-point body polygon of README 1")
+    if gc.get("footprint_padding") != 0.005:
+        bad.append(f"global footprint_padding is {gc.get('footprint_padding')!r}, not 0.005")
     for b in bad:
         print("BAD", b)
     print("d_check ok" if not bad else f"d_check failed ({len(bad)})")

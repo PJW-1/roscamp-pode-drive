@@ -9,6 +9,8 @@
 #                       # 12-12 판정(judge_lattice.py) → ../judge/
 # 환경 변수(괄호는 기본): LG_BUILD(~/gg_build/latgz) LG_ROOT(~/gz_runs/lattice_gz_2026-12-13) LG_DOMAIN(94)
 #   LG_COMMIT(Windows git으로 구해 넘김) C_ROOT(~/gz_runs/a3g_smac2d_real_2026-12-13): NavFn 비교 칸이 있는 C 판 폴더
+#   C_BUILD(~/gg_build/smacreal): C 판 설치본(C 조건 표를 다시 낼 때 씀)
+#   LG_PLAN(plan_d4.txt): D4 무효 판을 보충할 때 <칸>_r1 줄만 든 계획 파일을 준다(12-12 criteria.md 4절, README 2.1)
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
@@ -20,6 +22,7 @@ LG_ROOT=${LG_ROOT:-$HOME/gz_runs/lattice_gz_2026-12-13}
 LG_DOMAIN=${LG_DOMAIN:-94}
 LG_COMMIT=${LG_COMMIT:-unknown}
 C_ROOT=${C_ROOT:-$HOME/gz_runs/a3g_smac2d_real_2026-12-13}
+C_BUILD=${C_BUILD:-$HOME/gg_build/smacreal}
 unset GIT_DIR GIT_WORK_TREE
 env_on() { set +u; source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; [ -f "$LG_BUILD/install/local_setup.bash" ] && source "$LG_BUILD/install/local_setup.bash"; set -u; export ROS_DOMAIN_ID=$LG_DOMAIN; }
 
@@ -66,7 +69,7 @@ case "${1:-}" in
     ;;
   d4)
     export TUNE_LAUNCH_EXTRA="$EXTRA"
-    chain "$HERE/../plan_d4.txt" "$LG_ROOT/d4"
+    chain "${LG_PLAN:-$HERE/../plan_d4.txt}" "$LG_ROOT/d4"
     ;;
   judge)
     env_on
@@ -74,6 +77,15 @@ case "${1:-}" in
     python3 "$HERE/d_conditions.py" table --root "$LG_ROOT/d4" --install "$LG_BUILD/install" > "$out/conditions.md"; crc=$?
     cat "$out/conditions.md"
     [ $crc = 0 ] || { echo "conditions mismatch: no verdict (README 2.3)" >&2; exit 3; }
+    # C의 NavFn 비교 칸: C 판이 끝났고(모든 __navfn 칸 DONE) C 조건 표에 어긋난 칸이 없어야 판정한다(README 1절 D4)
+    python3 "$SC/record_conditions.py" table --root "$C_ROOT" --install "$C_BUILD/install" > "$out/c_conditions.md"; ccrc=$?
+    [ $ccrc = 0 ] || { echo "C conditions mismatch: no verdict (see $out/c_conditions.md)" >&2; exit 3; }
+    nav=0
+    for d in "$C_ROOT"/sim/*__navfn; do
+      [ -d "$d" ] || continue; nav=$((nav + 1))
+      [ -e "$d/DONE" ] || { echo "C cell $(basename "$d") not finished: no verdict" >&2; exit 3; }
+    done
+    [ $nav = 6 ] || { echo "C has $nav __navfn cells, not 6: no verdict" >&2; exit 3; }
     # 판정 폴더: C 판의 NavFn 칸과 이 판의 Lattice 칸을 한 폴더에 링크로 모은다(칸 폴더는 바꾸지 않음)
     J=$LG_ROOT/judge_root; rm -rf "$J"; mkdir -p "$J"
     for d in "$C_ROOT"/sim/*__navfn* "$LG_ROOT"/d4/sim/*__lattice*; do [ -d "$d" ] && ln -s "$d" "$J/$(basename "$d")"; done
