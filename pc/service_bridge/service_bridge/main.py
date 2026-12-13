@@ -1,4 +1,5 @@
 # ---- 브리지 실행: 웹(uvicorn, 메인 스레드)과 BridgeNode(실행기, 뒷 스레드)를 한 프로세스로 (설계 6.1) ----
+import logging
 import os
 import signal
 import threading
@@ -58,6 +59,23 @@ def _web_address() -> tuple[str, int]:
             int(os.environ.get("IPONIC_WEB_PORT", str(DEFAULT_WEB_PORT))))
 
 
+# ---- Python 로그 설정 ----
+def _setup_logging() -> None:
+    """`service_bridge` 로거를 INFO로 stderr에 내보낸다(여러 번 불려도 핸들러는 하나).
+
+    설정이 없으면 루트에 핸들러가 없어 WARNING 이상만 나가고 Hello · central 감시의 INFO가 버려진다.
+    ROS 로그와 눈으로 맞춰 읽히게 형식을 비슷하게 한다. propagate는 꺼서 중복 출력을 막는다.
+    """
+    lg = logging.getLogger("service_bridge")
+    lg.setLevel(logging.INFO)
+    lg.propagate = False
+    if not any(getattr(h, "_bridge_handler", False) for h in lg.handlers):
+        h = logging.StreamHandler()
+        h.setFormatter(logging.Formatter("[%(levelname)s] [%(asctime)s] [%(name)s]: %(message)s"))
+        h._bridge_handler = True
+        lg.addHandler(h)
+
+
 # ---- SIGTERM ----
 class _Terminated(Exception):
     pass
@@ -77,6 +95,7 @@ def _spin(executor: MultiThreadedExecutor) -> None:
 
 
 def main(args=None):
+    _setup_logging()
     # 신호(SIGINT · SIGTERM)는 메인 스레드의 uvicorn이 받는다
     rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
     signal.signal(signal.SIGTERM, _on_sigterm)

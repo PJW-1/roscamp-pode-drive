@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 
+from fleet_core.common.comm_log import NULL_COMM_LOG
 from fleet_interfaces.srv import SubmitTrip
 from psycopg_pool import ConnectionPool
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
@@ -40,9 +41,10 @@ class Dispatcher:
     """
 
     def __init__(self, node: Node, pool: ConnectionPool, contract,
-                 can_dispatch: Callable[[], bool] = lambda: True):
+                 can_dispatch: Callable[[], bool] = lambda: True, *, comm=NULL_COMM_LOG):
         """can_dispatch: central이 RUNNING이고 신선한지(어느 스레드에서 불려도 되는 함수)."""
         self._node = node
+        self._comm = comm
         self._can_dispatch = can_dispatch
         self._pool = pool
         self._contract = contract
@@ -109,7 +111,7 @@ class Dispatcher:
             if wait > 0:
                 self._due = time.monotonic() + wait
                 return
-        if not self._client.service_is_ready():
+        if not self._comm.ready(self._client, "submit_trip"):
             # 켜진 뒤 첫 TICK_SEC은 디스커버리 전일 수 있다: 세지 않고 다음 확인을 기다린다
             if time.monotonic() - self._started_at < TICK_SEC:
                 return
@@ -118,6 +120,8 @@ class Dispatcher:
         self._trip_id = item.trip_id
         self._sent_at = time.monotonic()
         self._future = self._client.call_async(convert.submit_request(item))
+        self._comm.sent(self._future, "submit_trip", ref=item.trip_id,
+                        limit_ms=int(REPLY_TIMEOUT_SEC * 1000))
         self._future.add_done_callback(lambda _f: self._guard.trigger())
 
     # ---- 응답 (_tick 안, DB 짧은 트랜잭션 하나). 버린 요청의 늦은 응답은 _future가 아니라 무시됨 ----
@@ -146,6 +150,7 @@ class Dispatcher:
         future, trip_id = self._future, self._trip_id
         self._future = None
         self._client.remove_pending_request(future)
+        self._comm.dropped(future, "TIMEOUT")
         self._fail(trip_id, "TIMEOUT")
 
     # ---- 실패 기록과 다음 시각 ----

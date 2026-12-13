@@ -3,5 +3,5 @@ string node                  # "fleet"
 string boot_id               # UUID, 기록용
 ---
 bool accepted
-uint32 epoch                 # DB가 늘려 준 정수. 직전 epoch의 배정됨 ~ 운반 중 건은 브리지가 HELD(FLEET_RESTART)로 씀
+uint32 epoch                 # DB가 늘려 준 정수. 직전 epoch 건: 배정됨 → 접수됨, 담는 중 · 로봇 있는 일시 중지 · 운반 중 → HELD(FLEET_RESTART), 재배정 대기는 그대로 (F-14)
 string reason

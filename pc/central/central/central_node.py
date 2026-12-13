@@ -6,6 +6,7 @@ import uuid
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
+from fleet_core.common.comm_log import CommLog
 from fleet_core.common.contract import load_contract, to_ros_qos
 from fleet_interfaces.msg import CentralState, Order, OrderBoard, OrderItem, SystemMode
 from fleet_interfaces.srv import ListOpenTrips, ReportOrder, SetRunMode, SubmitTrip
@@ -41,6 +42,9 @@ class CentralNode(Node):
         self._board = Board()
         self._life = Lifecycle(self._board, uuid.uuid4().hex)
         self._mode = ""
+        # 통신 로그: 시스템 모드는 /system/mode를 받기 전에는 UNKNOWN
+        self._comm = CommLog(
+            self, mode=lambda: self._mode or "UNKNOWN", boot_id=self._life.boot_id)
         self._mode_seen = False
         self._pending = None  # 보낸 뒤 답을 기다리는 목록 요청(future)
         self._pending_since = 0.0
@@ -142,7 +146,7 @@ class CentralNode(Node):
     def _sync_step(self) -> None:
         now = time.monotonic()
         if self._life.state == CONNECTING:
-            ready = self._list_client.service_is_ready()
+            ready = self._comm.ready(self._list_client, "list_board_trips")
             if self._life.ready_to_sync(ready, self._mode_seen):
                 self.get_logger().info("브리지 목록 서비스와 system mode 확인: SYNCING")
                 self._publish_state()
@@ -160,13 +164,16 @@ class CentralNode(Node):
         if self._pending is not None:
             if now - self._pending_since > LIST_TIMEOUT_SEC:
                 # 늦은 답은 무시한다(요청을 버림)
-                self._list_client.remove_pending_request(self._pending)
-                self._pending = None
+                late, self._pending = self._pending, None
+                self._list_client.remove_pending_request(late)
+                self._comm.dropped(late, "TIMEOUT")
                 self._schedule_retry(now, "목록 응답 시간 초과")
             return
         if now >= self._next_call_at:
             self._pending = self._list_client.call_async(ListOpenTrips.Request(epoch=0))
             self._pending_since = now
+            self._comm.sent(self._pending, "list_board_trips",
+                            limit_ms=int(LIST_TIMEOUT_SEC * 1000))
             self._pending.add_done_callback(self._on_list_done)
 
     def _schedule_retry(self, now: float, why: str) -> None:
@@ -223,6 +230,14 @@ class CentralNode(Node):
         self._pub.publish(OrderBoard(
             run_mode=self._run_mode, orders=orders,
             stamp=self.get_clock().now().to_msg()))
+
+    def destroy_node(self):
+        comm = getattr(self, "_comm", None)  # 생성자가 중간에 실패해도 안전하게
+        try:
+            if comm is not None:
+                comm.close()
+        finally:
+            super().destroy_node()  # 쓰기 스레드를 비운 뒤 노드를 없앤다
 
 
 # ---- 실행 ----

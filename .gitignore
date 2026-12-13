@@ -25,6 +25,7 @@ bags/
 
 # DB 비밀번호 파일 (design/db/DB_접속_안내.md 참고)
 design/db/secrets/
+design/logdb/secrets/
 
 # 가짜 시나리오 실행 결과 (tools/sim/run_scenarios.sh 출력 폴더)
 out_scenarios/

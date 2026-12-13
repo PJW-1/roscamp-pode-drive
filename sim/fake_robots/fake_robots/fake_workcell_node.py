@@ -14,6 +14,7 @@ import uuid
 from collections import Counter
 
 import rclpy
+from fleet_core.common.commands import REJECT_NOT_READY
 from fleet_core.common.contract import to_ros_qos
 from fleet_interfaces.action import FillBasket
 from fleet_interfaces.msg import ArmState, OrderItem
@@ -75,9 +76,9 @@ class _Run:
 class FakeWorkcellNode(Node):
     def __init__(self, parameter_overrides=None, **kwargs):
         super().__init__("fake_workcell", parameter_overrides=parameter_overrides, **kwargs)
-        # true면 실물 Phody처럼 두 팔 모드가 UNKNOWN이거나 서로 다를 때 담기를 MODE_MISMATCH로 끝낸다.
-        # 가짜 실행에는 /system/mode를 내는 브리지가 없어 기본은 false
-        self.declare_parameter("mode_gate", False)
+        # true면 실물 Phody처럼 두 팔 모드가 UNKNOWN이거나 서로 다를 때
+        # 담기를 MODE_MISMATCH로 끝낸다(IR-72)
+        self.declare_parameter("mode_gate", True)
         self._mode_gate = bool(self.get_parameter("mode_gate").value)
         contract = load_contract_param(self)
         site = load_site_param(self)
@@ -206,6 +207,15 @@ class FakeWorkcellNode(Node):
                 self._state[arm] = STATE_ERROR
 
     def _on_fault_resolved(self, arm, request, response):
+        response.request_id = request.request_id
+        with self._admin_lock:
+            forced = ERROR in self._admin[arm].forced_values
+        if forced:
+            # 실물 Phody처럼 강제 ERROR 키가 남아 있으면 풀지 않고 팔 상태도 그대로 둔다(F-25)
+            response.accepted = False
+            response.reason = REJECT_NOT_READY
+            response.detail = "forced ERROR; clear first"
+            return response
         with self._state_lock:
             self._resolved_n[arm] += 1
             self._error_until[arm] = 0.0

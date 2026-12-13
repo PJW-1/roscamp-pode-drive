@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces.msg")
 
+from action_msgs.msg import GoalStatus  # noqa: E402
 from conftest import CONTRACT, wait_until, write_scenario  # noqa: E402
 from fake_robots.nav_speed import nav_speed_mps  # noqa: E402
 from fake_robots.pode_retreat import REVERSE_SPEED_MPS  # noqa: E402
@@ -66,10 +67,12 @@ class Probe:
         return fut.result()
 
 
-def start(harness, tmp_path, heartbeat_timeout_s=0.0, node=None, clock=1.0, **scenario):
+def start(harness, tmp_path, heartbeat_timeout_s=0.0, node=None, clock=1.0, mode="NORMAL",
+          **scenario):
     """여기엔 FMS가 없으니 기본적으로 로봇은 FMS 소식을 기다리지 않는다. node: 노드 파라미터.
 
     clock이 1이 아니면 /clock을 그 배율로 내고 로봇은 시뮬 시간을 쓴다(하트비트는 실제 시간).
+    mode: 관제처럼 목표 전에 보낼 운영 모드(IR-72). None이면 보내지 않는다.
     """
     from fake_robots.fake_pode_node import FakePodeNode
     # 시험 좌표는 d2(SITE)라 지도도 d2로 준다. 기본 배치는 v7이다
@@ -82,7 +85,10 @@ def start(harness, tmp_path, heartbeat_timeout_s=0.0, node=None, clock=1.0, **sc
             speed_factor=clock, rate_hz=400.0)))
         values["use_sim_time"] = True
     harness.add(FakePodeNode(parameter_overrides=harness.params(**values)))
-    return Probe(harness)
+    probe = Probe(harness)
+    if mode is not None:
+        assert _set_mode(probe, mode, "start-mode").accepted
+    return probe
 
 
 def result_of(handle, timeout=15.0):
@@ -97,10 +103,14 @@ def test_move_to_publishes_state_feedback_and_succeeds(harness, tmp_path):
     assert p.states[-1][1].robot_id == "pode1" and p.states[-1][1].state == RobotState.STATE_IDLE
     handle = p.goal("O_Q")
     assert handle.accepted
-    res = result_of(handle).result
+    end = time.monotonic() + move_wait(path_m("P-1", "O_Q"))
+    res = result_of(handle, end - time.monotonic()).result
     assert res.success is True
-    last = p.states[-1][1]
     x, y = SITE.node_pose("O_Q")
+    # 결과보다 늦게 닿는 보고가 있다. 같은 기한 안에서 끝 자리 보고를 기다린다
+    assert wait_until(lambda: math.dist((p.states[-1][1].pose.x, p.states[-1][1].pose.y),
+                                        (x, y)) < 1e-3, max(end - time.monotonic(), 0.0))
+    last = p.states[-1][1]
     assert (last.pose.x, last.pose.y) == pytest.approx((x, y), abs=1e-3)
     assert any(s.state == RobotState.STATE_MOVING for _, s in p.states)
     assert p.feedback
@@ -282,16 +292,34 @@ def test_a_late_report_says_where_the_robot_was_when_it_was_measured(harness, tm
     p = start(harness, tmp_path, robots={"pode1": {
         "start": "P-1", "speed_scale": 0.83, "pose_noise_m": 0.0, "report_delay_s": 1.0}})
     truth = truth_of(p)
+    got = []  # (받은 시각, 보고). 시각은 로봇 stamp와 같은 ROS 시계
+    p.node.create_subscription(
+        RobotState, CONTRACT_OBJ.name("robot_state", pode="pode1"),
+        lambda m: got.append((p.node.get_clock().now().nanoseconds / 1e9, m)),
+        to_ros_qos(CONTRACT_OBJ.qos("robot_state")))
     assert wait_until(lambda: p.states and truth, 5.0)
     p.goal("N_W")
-    assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_MOVING, 5.0)
-    assert wait_until(lambda: p.states[-1][1].pose.x != SITE.node_pose("P-1")[0], 5.0)
-    time.sleep(0.5)  # 지연 내내 최고 속도로 움직인다
-    told, now = p.states[-1][1], truth[-1]
+    x0 = SITE.node_pose("P-1")[0]
+
+    def moving():
+        return [(w, s) for w, s in got
+                if s.state == RobotState.STATE_MOVING and s.pose.x != x0]
+    # 0.5초 고정 대기 대신 움직이는 보고가 열 개 넘게 모이기를 기다린다
+    assert wait_until(lambda: len(moving()) > 10, 5.0)
+    told = moving()[-1][1]
+    assert wait_until(lambda: stamp_s(truth[-1]) >= stamp_s(told) + 1.0, 3.0)
+
+    def truth_at(when):
+        return min(truth, key=lambda m: abs(stamp_s(m) - when))
+    then = truth_at(stamp_s(told))
+    assert abs(stamp_s(then) - stamp_s(told)) < 0.01
+    # 보고 자세는 잰 때(stamp)의 진실 자세다
+    assert (told.pose.x, told.pose.y) == pytest.approx((then.pose.x, then.pose.y), abs=1e-6)
+    now = truth_at(stamp_s(told) + 1.0)  # 보고가 닿을 때(지연 1 s 뒤)의 진실 자세
     gap = ((told.pose.x - now.pose.x) ** 2 + (told.pose.y - now.pose.y) ** 2) ** 0.5
     assert gap == pytest.approx(0.1, abs=0.04)  # 속도 * 지연
-    age = (p.node.get_clock().now().nanoseconds / 1e9
-           - (told.stamp.sec + told.stamp.nanosec / 1e9))
+    # 받는 쪽이 밀린 몫은 빼려고 가장 덜 늦게 받은 보고로 잰다
+    age = min(w - stamp_s(s) for w, s in moving())
     assert age == pytest.approx(1.0, abs=0.3)
 
 
@@ -300,10 +328,14 @@ def test_reports_measured_during_a_comm_loss_never_come(harness, tmp_path):
         "start": "P-1", "speed_scale": 0.83, "pose_noise_m": 0.0, "report_delay_s": 1.0}},
         faults=[{"at_s": 2.0, "robot": "pode1", "type": "comm_loss", "duration_s": 2.0}])
     assert wait_until(lambda: p.states, 5.0)
-    assert wait_until(lambda: time.monotonic() - p.states[-1][0] > 0.5, 6.0), "never went silent"
-    back = len(p.states)
-    assert wait_until(lambda: len(p.states) > back, 6.0), "never came back"
-    came = p.states[back][1].stamp
+
+    def gap_at():
+        # 받는 쪽이 밀린 빈틈과 가르려고, 로봇이 잰 시각(stamp)이 건너뛴 자리를 찾는다
+        stamps = [stamp_s(s) for _, s in p.states]
+        return next((i + 1 for i, (a, b) in enumerate(zip(stamps, stamps[1:], strict=False))
+                     if b - a > 2.5), None)
+    assert wait_until(lambda: gap_at() is not None, 12.0), "never went silent and came back"
+    came = p.states[gap_at()][1].stamp
     # 통신은 시계 첫 틱 4초 뒤에 돌아온다. 그 전에 잰 값은 사라진다.
     first = p.states[0][1].stamp
     assert (came.sec + came.nanosec / 1e9) - (first.sec + first.nanosec / 1e9) > 2.5
@@ -386,6 +418,39 @@ def test_a_dock_reports_its_dock_id_as_the_current_goal(harness, tmp_path):
     assert {s.current_goal for _, s in p.states if s.state == RobotState.STATE_DOCKING} == {"WORK"}
 
 
+def test_a_dock_fails_as_often_as_the_scenario_says_at_that_station(harness, tmp_path):
+    """S7-6: dock.fails의 수만큼 그 스테이션 도킹이 success=false로 끝나고, 그 뒤와 다른 스테이션은 성공."""
+    p = start(harness, tmp_path,
+              dock={"duration_s": 0.3, "error_cm": 1.0, "fails": {"pode1": {"WORK": 1}}})
+
+    def dock(dock_id):
+        fut = p.dock.send_goal_async(Dock.Goal(dock_id=dock_id))
+        assert wait_until(fut.done, 5.0) and fut.result().accepted
+        return result_of(fut.result()).result.success
+
+    assert [dock("OUTBOUND"), dock("WORK"), dock("WORK")] == [True, False, True]
+
+
+def test_a_dock_whose_cancel_is_waiting_neither_ends_nor_uses_up_a_failure(harness, tmp_path):
+    """취소를 받은 Dock은 끝 시각이 지나도 _tick이 끝내지 않는다. 끝내기는 실행 쪽이 CANCELED로 한다."""
+    from types import SimpleNamespace
+
+    from fake_robots.fake_pode_node import FakePodeNode
+    from fake_robots.pode_goal import _Goal
+    scenario = write_scenario(tmp_path, dock={"duration_s": 0.0, "error_cm": 1.0,
+                                              "fails": {"pode1": {"WORK": 1}}})
+    node = harness.add(FakePodeNode(parameter_overrides=harness.params(
+        robot_id="pode1", scenario_file=scenario, state_rate_hz=20.0, heartbeat_timeout_s=0.0,
+        map_file="d2")))
+    goal = _Goal("dock", SimpleNamespace(is_cancel_requested=True))
+    goal.target_id, goal.end_at = "WORK", 0.0
+    with node._lock:
+        node._active = goal
+    time.sleep(0.5)  # 타이머의 _tick이 여러 번 돈다
+    assert not goal.done.is_set()
+    assert node._dock_fails_left == {"WORK": 1}
+
+
 # ---- 하트비트 ----
 
 SLOW = {"pode1": {"start": "P-1", "speed_scale": 0.83, "pose_noise_m": 0.0}}
@@ -415,13 +480,22 @@ def test_a_move_stops_when_no_heartbeat_comes(harness, tmp_path):
     assert wait_until(lambda: p.states, 5.0)
     truth = watch_truth(p)
     sent = time.monotonic()
+    sent_ros = p.node.get_clock().now().nanoseconds / 1e9  # 로봇 stamp와 같은 시계
     handle = p.goal("O_Q")
     assert handle.accepted, "the goal itself shows somebody is there"
     res = result_of(handle, 5.0).result
-    took = time.monotonic() - sent
     assert res.success is False and res.reason == MoveTo.Result.REASON_HEARTBEAT_LOST
-    assert BEAT_TIMEOUT_S * 0.8 <= took <= BEAT_TIMEOUT_S + 1.0, took
     assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_IDLE, 2.0)
+    # 멈춘 때는 로봇이 잰 시각(stamp)으로 본다.
+    # 아래 한계는 보내기 전 시각(목표 접수보다 이르다)부터,
+    # 위 한계는 목표를 받은 뒤 첫 보고부터 잰다.
+    # 어느 쪽도 받는 쪽이 밀린 몫 때문에 넘지 않는다
+    after = [s for w, s in p.states if w >= sent]
+    go = next(i for i, s in enumerate(after) if s.state == RobotState.STATE_MOVING)
+    stop = next(s for s in after[go:] if s.state == RobotState.STATE_IDLE)
+    assert BEAT_TIMEOUT_S * 0.8 <= stamp_s(stop) - sent_ros, stamp_s(stop) - sent_ros
+    took = stamp_s(stop) - stamp_s(after[go])
+    assert took <= BEAT_TIMEOUT_S + 1.0, took
     mark = time.monotonic()
     assert wait_until(lambda: truth and truth[-1][0] > mark + 0.3, 3.0)
     stopped = [(x, y) for when, x, y in truth if when >= mark]
@@ -663,6 +737,45 @@ BACKUP_MPS = RecoveryParams().backup_speed_mps
 RECOVERY_S = 2 * (1.0 + 0.15 / BACKUP_MPS + 0.15 / TOP) + 1.0
 
 
+# 물체는 시나리오 시각 대신 로봇이 간 거리를 보고 시험이 사건으로 띄운다.
+# 시각으로 띄우면 목표가 늦게 갈 때(느린 PC) 로봇이 덜 간 자리에서 만난다.
+# 기다리는 시간은 예전 시각 고장과 같다
+GO = "TEST_OBSTACLE"
+# 5 s 물체를 만나는 자리. 0.38 m를 넘으면 후진이 0.15 m로 차서(간 거리 - 0.23 m) 두 시도가
+# 물체가 사라진 뒤 1 s 안에 끝나지 않는다. 그래서 BLOCKED 없이 다시 간다. 늦게 만나도 같다
+FIRST_M = 0.45
+
+
+def blocked_after(code=GO, duration_s=60.0):
+    """사건 code를 받으면 바로 나타나는 물체."""
+    return {"at_s": 0.0, "robot": "pode1", "type": "blocked", "duration_s": duration_s,
+            "after_event": code}
+
+
+class Trigger:
+    """시험이 내는 관제 사건. 로봇 구독이 붙은 뒤에 보낸다(volatile이라 먼저 보내면 사라진다)."""
+
+    def __init__(self, p):
+        from fleet_interfaces.msg import FleetEvent
+        self._msg = FleetEvent
+        self._pub = p.node.create_publisher(FleetEvent, CONTRACT_OBJ.name("events"),
+                                            to_ros_qos(CONTRACT_OBJ.qos("events")))
+        assert wait_until(lambda: self._pub.get_subscription_count() > 0, 10.0)
+
+    def when(self, ready, timeout, code=GO):
+        assert wait_until(ready, timeout), f"never ready for {code}"
+        self._pub.publish(self._msg(source="pode1", code=code))
+
+
+def went(truth, metres):
+    """진실 자세로 시작점에서 목표 쪽으로 metres 넘게 갔다."""
+    return lambda: bool(truth) and along(truth[-1:])[0] >= metres
+
+
+def stamp_s(msg):
+    return msg.stamp.sec + msg.stamp.nanosec / 1e9
+
+
 def runs(states):
     """연달아 같은 상태를 하나로."""
     out = []
@@ -715,13 +828,14 @@ def ended(handle):
 def test_a_persistent_obstacle_gives_two_recovering_attempts_then_blocked(harness, tmp_path):
     """명세 3~5번: 1 s 서면 RECOVERING, 0.15 m 후진 뒤 다시 가서 또 서면 두 번째 시도,
     그래도 서면 BLOCKED. 목표는 끝내지 않는다."""
-    p = start(harness, tmp_path, robots=LONG, faults=[
-        {"at_s": BLOCK_AT_S, "robot": "pode1", "type": "blocked", "duration_s": 60.0}])
+    p = start(harness, tmp_path, robots=LONG, faults=[blocked_after()])
     truth = watch_truth(p)
+    go = Trigger(p)
     assert wait_until(lambda: p.states, 5.0)
     handle = p.goal("O_Q")
+    go.when(went(truth, 0.6), BLOCK_AT_S)
     assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_BLOCKED,
-                      BLOCK_AT_S + RECOVERY_S * MOVE_MARGIN + START_S)
+                      RECOVERY_S * MOVE_MARGIN + START_S)
     seen = runs(states_since(p))
     assert seen[seen.index(RobotState.STATE_MOVING):] == [
         RobotState.STATE_MOVING, RECOVERING, RobotState.STATE_BLOCKED]
@@ -729,9 +843,15 @@ def test_a_persistent_obstacle_gives_two_recovering_attempts_then_blocked(harnes
     assert back_ups(d) == 2
     assert max(d) > 0.4, "too near the start: it would back up less than 0.15 m"
     assert dip_depths(d) == pytest.approx([0.15, 0.15], abs=0.02)
-    span = [w for w, s in p.states if s.state == RECOVERING]
+    # 로봇이 잰 시각(stamp)으로 본다. 받은 시각은 실행기가 밀린 만큼 늘어난다.
+    # 위 한계는 RECOVERING 보고의 처음과 끝(안쪽), 아래 한계는 앞뒤 보고(바깥쪽)로 잰다
+    seen = [s for _, s in p.states]
+    rec = [i for i, s in enumerate(seen) if s.state == RECOVERING]
+    inner = stamp_s(seen[rec[-1]]) - stamp_s(seen[rec[0]])
+    outer = stamp_s(seen[rec[-1] + 1]) - stamp_s(seen[rec[0] - 1])
     # 후진 0.15 m(0.08 m/s), 되돌아가기(주행 속도), 1 s 서기를 두 번
-    assert span[-1] - span[0] == pytest.approx(RECOVERY_S - 1.0, abs=0.8)
+    assert inner <= RECOVERY_S - 1.0 + 0.8, inner
+    assert outer >= RECOVERY_S - 1.0 - 0.8, outer
     assert not ended(handle), "the goal is held, not ended"
 
 
@@ -743,11 +863,20 @@ def test_an_obstacle_at_the_path_start_gives_no_back_up(harness, tmp_path):
     truth = watch_truth(p)
     assert wait_until(lambda: p.states, 5.0)
     sent = time.monotonic()
+    sent_ros = p.node.get_clock().now().nanoseconds / 1e9  # 로봇 stamp와 같은 시계
     p.goal("O_Q")
     assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_BLOCKED, 8.0)
-    assert time.monotonic() - sent == pytest.approx(3.0, abs=0.6)
-    assert runs(states_since(p, sent)) == [
-        RobotState.STATE_MOVING, RECOVERING, RobotState.STATE_BLOCKED]
+    # BLOCKED 첫 보고까지 로봇이 잰 시각(stamp)으로. 아래 한계는 보내기 전 시각부터,
+    # 위 한계는 목표를 받은 뒤 첫 보고부터 잰다
+    after = [s for w, s in p.states if w >= sent and s.state != RobotState.STATE_IDLE]
+    blocked = stamp_s(next(s for s in after if s.state == RobotState.STATE_BLOCKED))
+    assert blocked - sent_ros >= 3.0 - 0.6, blocked - sent_ros
+    assert blocked - stamp_s(after[0]) <= 3.0 + 0.6, blocked - stamp_s(after[0])
+    # 목표를 받기 전에 잰 IDLE 보고가 보낸 뒤에 닿을 수 있다. 그 앞머리만 빼고 순서를 본다
+    seen = runs(states_since(p, sent))
+    go = seen.index(RobotState.STATE_MOVING)
+    assert set(seen[:go]) <= {RobotState.STATE_IDLE}, seen
+    assert seen[go:] == [RobotState.STATE_MOVING, RECOVERING, RobotState.STATE_BLOCKED]
     assert {(x, y) for _, x, y in truth} == {SITE.node_pose("P-1")}
 
 
@@ -764,22 +893,25 @@ def test_no_back_up_into_a_robot_behind(harness, tmp_path):
     """명세 3번: 다른 로봇이 뒤로 후진 거리 + 반지름 안에 있으면 후진하지 않는다. 시도는 센다."""
     from fake_robots.common import TRUTH_TOPIC
     robots = {**LONG, "pode2": {"start": "P-3"}}  # 시나리오의 다른 로봇만 본다
-    p = start(harness, tmp_path, robots=robots, faults=[
-        {"at_s": BLOCK_AT_S, "robot": "pode1", "type": "blocked", "duration_s": 60.0}])
+    p = start(harness, tmp_path, robots=robots, faults=[blocked_after()])
     truth = watch_truth(p)
+    go = Trigger(p)
     other = p.node.create_publisher(RobotState, TRUTH_TOPIC.format(robot="pode2"),
                                     to_ros_qos(CONTRACT_OBJ.qos("robot_state")))
-    assert wait_until(lambda: p.states, 5.0)
-    p.goal("O_Q")
-    x, y = stood(p, truth, timeout=BLOCK_AT_S + START_S)
-    assert p.states[-1][1].state == RobotState.STATE_MOVING, "too late: already recovering"
-    assert max(along(truth)) > 0.4, "too near the start: it would back up less than 0.15 m"
+    assert wait_until(lambda: p.states and truth, 5.0)
     (x0, y0), (x1, y1) = SITE.node_pose("P-1"), SITE.node_pose("O_Q")
     n = math.dist((x0, y0), (x1, y1))
-    bx, by = x - 0.25 * (x1 - x0) / n, y - 0.25 * (y1 - y0) / n  # 후진 끝에서 0.10 m
-    p.node.create_timer(0.05, lambda: other.publish(RobotState(
-        robot_id="pode2", pose=Pose2D(x=bx, y=by))))
+
+    def follow():
+        # 다른 로봇이 처음부터 0.25 m 뒤를 따라온다. 서면 후진 끝에서 0.10 m다
+        _, x, y = truth[-1]
+        other.publish(RobotState(robot_id="pode2", pose=Pose2D(
+            x=x - 0.25 * (x1 - x0) / n, y=y - 0.25 * (y1 - y0) / n)))
+    p.node.create_timer(0.05, follow)
+    p.goal("O_Q")
+    go.when(went(truth, 0.6), BLOCK_AT_S + START_S)
     assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_BLOCKED, 10.0)
+    assert max(along(truth)) > 0.4, "too near the start: it would back up less than 0.15 m"
     assert RECOVERING in states_since(p)
     assert back_ups(along(truth)) == 0, "it backed up into the robot behind"
 
@@ -814,12 +946,20 @@ def test_after_the_obstacle_goes_it_resumes_says_moving_and_arrives(harness, tmp
 
 def test_attempts_reset_after_the_robot_gets_three_tenths_of_a_metre_on(harness, tmp_path):
     """두 시도를 쓴 뒤 0.3 m 넘게 가면 다음 물체에서 다시 RECOVERING부터 한다(명세 6번)."""
+    # 예전 시각 고장(3초에 5초, 13초에 2초)과 같은 자리: 두 번째는 첫 자리에서 0.6 m 더 간 뒤
     p = start(harness, tmp_path, robots=LONG, faults=[
-        {"at_s": 3.0, "robot": "pode1", "type": "blocked", "duration_s": 5.0},
-        {"at_s": 13.0, "robot": "pode1", "type": "blocked", "duration_s": 2.0}])
+        blocked_after(GO, 5.0), blocked_after(GO + "_2", 2.0)])
     truth = watch_truth(p)
+    go = Trigger(p)
     assert wait_until(lambda: p.states, 5.0)
-    assert result_of(p.goal("O_Q"), 40.0).result.success is True
+    handle = p.goal("O_Q")
+    end = time.monotonic() + 40.0  # 예전처럼 모두 합쳐 40 s
+
+    def left():
+        return max(end - time.monotonic(), 0.0)
+    go.when(went(truth, FIRST_M), left())
+    go.when(went(truth, FIRST_M + 0.6), left(), code=GO + "_2")
+    assert result_of(handle, left()).result.success is True
     seen = runs(states_since(p))
     assert RobotState.STATE_BLOCKED not in seen
     assert seen[seen.index(RobotState.STATE_MOVING):] == [
@@ -866,13 +1006,17 @@ def test_a_replacing_goal_during_recovering_cancels_the_old_one(harness, tmp_pat
 
 
 def test_heartbeat_loss_during_recovering_stops_everything(harness, tmp_path):
-    p = start(harness, tmp_path, heartbeat_timeout_s=BEAT_TIMEOUT_S, robots=LONG, faults=[
-        {"at_s": 3.0, "robot": "pode1", "type": "blocked", "duration_s": 60.0}])
+    p = start(harness, tmp_path, heartbeat_timeout_s=BEAT_TIMEOUT_S, robots=LONG,
+              faults=[blocked_after()])
     truth = watch_truth(p)
+    go = Trigger(p)
     timer = beat(p)
     assert wait_until(lambda: p.states, 5.0)
     handle = p.goal("O_Q")
-    assert wait_until(lambda: p.states[-1][1].state == RECOVERING, 10.0)
+    end = time.monotonic() + 10.0  # 예전처럼 모두 합쳐 10 s
+    go.when(went(truth, FIRST_M), end - time.monotonic())
+    assert wait_until(lambda: p.states[-1][1].state == RECOVERING,
+                      max(end - time.monotonic(), 0.0))
     timer.cancel()
     res = result_of(handle, 5.0).result
     assert (res.success, res.reason) == (False, MoveTo.Result.REASON_HEARTBEAT_LOST)
@@ -1149,7 +1293,7 @@ def _set_mode(p, mode, request_id=""):
 
 
 def test_mode_starts_unknown_and_set_mode_normal_shows_in_state(harness, tmp_path):
-    p = start(harness, tmp_path)
+    p = start(harness, tmp_path, mode=None)
     assert wait_until(lambda: p.states, 5.0)
     assert p.states[-1][1].mode == "UNKNOWN"
     res = _set_mode(p, "NORMAL", "r1")
@@ -1158,7 +1302,7 @@ def test_mode_starts_unknown_and_set_mode_normal_shows_in_state(harness, tmp_pat
 
 
 def test_set_mode_rejects_an_unknown_mode(harness, tmp_path):
-    p = start(harness, tmp_path)
+    p = start(harness, tmp_path, mode=None)
     res = _set_mode(p, "FAST", "r2")
     assert not res.accepted and res.reason == "MODE_MISMATCH" and "FAST" in res.detail
     assert wait_until(lambda: p.states, 5.0)
@@ -1166,16 +1310,37 @@ def test_set_mode_rejects_an_unknown_mode(harness, tmp_path):
 
 
 def test_set_mode_answers_a_repeated_request_id_the_same(harness, tmp_path):
-    p = start(harness, tmp_path)
+    p = start(harness, tmp_path, mode=None)
     first = _set_mode(p, "TEST", "same")
     again = _set_mode(p, "BOGUS", "same")
     assert first.accepted and again.accepted and again.reason == first.reason
     assert wait_until(lambda: p.states and p.states[-1][1].mode == "TEST", 5.0)
 
 
+def test_a_move_or_dock_before_set_mode_ends_with_mode_mismatch_in_place(harness, tmp_path):
+    """IR-72: 모드를 받기 전 주행 · 도킹 목표는 움직이지 않고 MODE_MISMATCH로 끝낸다."""
+    p = start(harness, tmp_path, mode=None)
+    assert wait_until(lambda: p.states, 5.0)
+    handle = p.goal("O_Q")
+    assert handle.accepted
+    out = result_of(handle, 5.0)
+    assert out.status == GoalStatus.STATUS_ABORTED
+    assert (out.result.success, out.result.reason) == (False, "MODE_MISMATCH")
+    fut = p.dock.send_goal_async(Dock.Goal(dock_id="WORK"))
+    assert wait_until(fut.done, 5.0)
+    out = result_of(fut.result(), 5.0)
+    assert out.status == GoalStatus.STATUS_ABORTED and out.result.success is False
+    assert {s.state for _, s in p.states} == {RobotState.STATE_IDLE}
+    last = p.states[-1][1]
+    assert math.dist((last.pose.x, last.pose.y), SITE.node_pose("P-1")) < 1e-3
+    assert _set_mode(p, "NORMAL", "m1").accepted
+    assert p.goal("O_Q").accepted
+    assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_MOVING, 5.0)
+
+
 def test_state_carries_the_admin_fields_like_pode_fsm(harness, tmp_path):
     """실물 pode_fsm처럼 켜질 때 만든 boot_id, 잠김, 강제 없음, 마지막으로 받은 요청 번호를 싣는다."""
-    p = start(harness, tmp_path)
+    p = start(harness, tmp_path, mode=None)
     assert wait_until(lambda: p.states, 5.0)
     first = p.states[-1][1]
     assert len(first.boot_id) == 36 and first.lock and list(first.forced) == []

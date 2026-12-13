@@ -88,7 +88,11 @@ class ManagerRoute:
     def _release_manual_ready(self) -> None:
         for robot, item in list(self._manual_waiting.items()):
             if not self.arm.in_manual_ship(robot):
-                del self._manual_waiting[robot]  # 치움 · 격리로 잊은 로봇
+                # 다시 투입(ArmResetCmd forget)으로 팔 쪽 수동 출고를 잊은 로봇. 격리는 이 갈래로 오지
+                # 않는다: 붙잡기는 일부러 남겨 치움 · 다시 투입에서 풀고(manager), 팔 쪽 표시는 다시 투입에서
+                # 지운다(12-10 정함)
+                del self._manual_waiting[robot]
+                self.traffic.set_manual_hold(robot, False)
                 continue
             if self.arm.swap_running(robot):
                 continue
@@ -98,6 +102,6 @@ class ManagerRoute:
                 self._manual_done.setdefault(robot, set()).add(item.order_id)
             self.arm.end_manual_ship(robot)
             self._route(ArmResetCmd(robot))
-            self.traffic.on_release(robot)
+            self.traffic.end_manual_hold(robot)  # 붙잡기를 풀고 출고 호출을 거두어 대기 자리로
             result = " ".join(v for v in (item.order_id, item.result) if v)
             self._out.append(EventOut("INFO", MANUAL_SHIP_DONE, result or "no order", robot))

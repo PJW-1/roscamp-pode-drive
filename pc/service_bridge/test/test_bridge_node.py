@@ -125,6 +125,30 @@ def test_list_board_trips_server_answers_after_db(spin, pool, conn, seeded):
     assert res.trips[0].status == "RECEIVED"
 
 
+def test_list_open_trips_server_answers_after_db(spin, pool, conn, seeded):
+    """/bridge/list_open_trips는 Hello로 받은 세대 번호로 부르면 목록을, 다른 번호면 INVALID_REQUEST를 준다 (C-01)."""
+    ids = []
+    for kind in ("mentos", "mygummy"):
+        _, trip = insert_trip(conn, seeded["account_id"], {kind: 1})
+        conn.execute("INSERT INTO trip_dispatch (trip_id) VALUES (%s)", (trip,))
+        ids.append(trip)
+    bridge = BridgeNode(pool, parameter_overrides=_mode("TEST"))
+    peer = rclpy.create_node("bridge_test_peer")
+    spin(bridge, peer)
+    hello = _call(peer.create_client(Hello, "/bridge/hello"),
+                  Hello.Request(node="fleet", boot_id="b1"))
+    assert hello.accepted is True
+    client = peer.create_client(ListOpenTrips, "/bridge/list_open_trips")
+
+    res = _call(client, ListOpenTrips.Request(epoch=hello.epoch))
+    assert res.accepted is True
+    assert [t.trip_id for t in res.trips] == ids
+
+    res = _call(client, ListOpenTrips.Request(epoch=hello.epoch + 1))
+    assert res.accepted is False and res.reason == "INVALID_REQUEST"
+    assert list(res.trips) == []
+
+
 def test_no_servers_until_db_ready(spin):
     dead = make_pool("postgresql://postgres:x@127.0.0.1:1/none", open=False)
     dead.open(wait=False)

@@ -37,12 +37,13 @@ Table stock_ledger {
   entry_type text [not null, note: "CHECK IN ('INBOUND','OUTBOUND','SHIP','CLOSE_ADJUST','SPOT_ADJUST')"]
   change_qty integer [not null, note: '≠ 0. 늘면 +, 줄면 −']
   qty_after integer [not null, note: '트리거가 채움. CHECK >= 0']
-  reason text [note: "입고: REGULAR · ADDITIONAL · INPUT_ERROR · OTHER / 반출: DAMAGED · EXPIRED · INPUT_ERROR · OTHER"]
+  reason text [note: "입고: REGULAR · ADDITIONAL · INPUT_ERROR · OTHER / 반출: DAMAGED · EXPIRED · LOST · INPUT_ERROR · OTHER"]
   corrects_ledger_id bigint [unique, ref: - stock_ledger.ledger_id, note: '사유 INPUT_ERROR일 때만, 반드시 (바로잡는 원래 기록)']
   trip_id text [ref: > trip.trip_id, note: 'SHIP일 때 반드시']
   count_id bigint [ref: > stock_count.count_id, note: 'CLOSE_ADJUST · SPOT_ADJUST일 때 반드시']
   account_id bigint [ref: > account.account_id, note: '관리자가 넣은 기록']
   note text [note: '사유 OTHER면 필수']
+  request_id text [unique, note: '반출 API의 Idempotency-Key. 같은 키는 한 번만 (NULL 허용)']
   created_at timestamptz [not null, default: `now()`]
   Note: '''
   재고 변동 기록 (OMS-06 · 08 · 15 · 18, SCR-18 · 19)

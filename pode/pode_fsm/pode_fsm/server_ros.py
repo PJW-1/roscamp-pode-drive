@@ -11,7 +11,7 @@ from fleet_interfaces.action import Dock, MoveTo, Retreat
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 
 from pode_fsm.geometry import pose_here
-from pode_fsm.no_motion import DOCK, dock_phase, dock_warning
+from pode_fsm.no_motion import DOCK, dock_phase, dock_phases_between, dock_warning
 from pode_fsm.order_ros import order_goal
 
 # ---- 피드백 주기, 액션별 결과 형식, goal 대기 슬롯 ----
@@ -144,8 +144,10 @@ class GoalServers:
         # ---- goal 상태 정하고 결과 메시지 돌려주기 ----
         with self._lock:
             self._slots.pop(key, None)
-        if kind == "dock" and self._nm is not None and slot.success and phase != "DONE":
-            handle.publish_feedback(Dock.Feedback(phase="DONE"))
+        if kind == "dock" and self._nm is not None and slot.success:
+            # 루프가 늦게 돌아 건너뛴 단계까지 차례대로 내고 DONE으로 끝낸다
+            for step in dock_phases_between(phase, "DONE"):
+                handle.publish_feedback(Dock.Feedback(phase=step))
         if slot.success:
             handle.succeed()
         elif handle.is_cancel_requested:
@@ -161,15 +163,17 @@ class GoalServers:
             self._node.get_logger().warn(f"dock failed: {slot.reason}")
         return Dock.Result(success=slot.success)
 
-    # ---- 동작 없음 도킹 단계 피드백: 바뀔 때만 보낸다 ----
+    # ---- 동작 없음 도킹 단계 피드백: 바뀔 때만, 건너뛴 단계도 차례대로 보낸다 ----
     def _dock_phase(self, handle, slot: _Slot, key, last: str) -> str:
         with self._lock:
             if not self._fsm.is_running(key):
                 return last
         now_phase = dock_phase(time.monotonic() - slot.since, self._nm.p.dock_s)
-        if now_phase != last and now_phase != "DONE":
-            handle.publish_feedback(Dock.Feedback(phase=now_phase))
-            return now_phase
+        for phase in dock_phases_between(last, now_phase):
+            if phase == "DONE":  # DONE은 결과 직전에 낸다
+                break
+            handle.publish_feedback(Dock.Feedback(phase=phase))
+            last = phase
         return last
 
 

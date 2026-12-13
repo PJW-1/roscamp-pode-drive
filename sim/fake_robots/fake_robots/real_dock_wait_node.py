@@ -20,7 +20,13 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 
 from fake_robots.common import load_contract_param, load_scenario_param, load_site_param
-from fake_robots.dock_wait import dock_done, dock_outcome, dock_phase, pose_fresh
+from fake_robots.dock_wait import (
+    dock_done,
+    dock_outcome,
+    dock_phase,
+    dock_phases_between,
+    pose_fresh,
+)
 
 STEP_S = 0.02
 DUPLICATE_CHECK_S = 3.0  # 같은 이름의 dock 서버를 찾는 주기
@@ -176,9 +182,9 @@ class RealDockWaitNode(Node):
                 return ended
             elapsed = time.monotonic() - start
             now_phase = dock_phase(elapsed, self._duration)
-            if now_phase != phase:
-                phase = now_phase
-                handle.publish_feedback(Dock.Feedback(phase=phase))
+            for step in dock_phases_between(phase, now_phase):
+                handle.publish_feedback(Dock.Feedback(phase=step))
+                phase = step
             if dock_done(elapsed, self._duration):
                 break
             time.sleep(STEP_S)

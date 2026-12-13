@@ -1,6 +1,5 @@
 """주문 코어 강제 출고(팔 고장 보류)와 로봇 치움 (pseudocode.md 5장, 설계 v2.4)."""
 from fleet_core.common.commands import (
-    CANCELED,
     HELD,
     PARTIAL,
     TRIP_RECEIVED,
@@ -13,7 +12,6 @@ from fleet_core.common.commands import (
     DispatchCmd,
     EventOut,
     OrderRecord,
-    ReleaseCmd,
     ReportOrderCmd,
     ReportTripCmd,
 )
@@ -53,20 +51,14 @@ def test_force_ship_on_an_arm_fault_hold_while_filling_ships_what_was_placed():
     assert ReportOrderCmd("T-1", "r1", PARTIAL, {"A": 1}, {"A": 1}, "") in o.take_output()
 
 
-def test_force_ship_with_nothing_placed_cancels():
-    """담은 것이 없으면 force_partial 0개처럼 취소(OPERATOR_ABORT)로 끝내는지 지킨다
-    (Q-27, 2026-12-05. 그 전에는 접수됨으로 되돌림)."""
+def test_force_ship_with_nothing_placed_is_refused():
+    """담은 것이 없는 담는 중 보류는 거절하고 보류 · 로봇 연결을 그대로 두는지 지킨다(C-04 P1-3:
+    관리자 0개는 바구니 · 쥔 상품 확인 창이 있는 force_partial로 모음)."""
     o = fault_while_filling()
-    assert o.on_force_ship("T-1") == (True, "")
-    assert o.take_output() == [
-        ArmResetCmd("r1"),
-        ReportOrderCmd("T-1", "r1", CANCELED, {}, {"A": 2},
-                       "nothing could be placed, missing {'A': 2}",
-                       end_reason="OPERATOR_ABORT"),
-        ReleaseCmd("r1")]
-    assert o.order_of("r1") == ""
-    assert o._robots["r1"].stage == "" and o._holds == {}
-    assert "T-1" in o._final
+    assert o.on_force_ship("T-1") == (False, "ORDER_STATE")
+    assert o.take_output() == []
+    assert "T-1" in o._holds and o._robots["r1"].held == "ARM_FAULT"
+    assert o.order_of("r1") == "T-1"
 
 
 def test_force_ship_on_a_swap_hold_resets_the_arm_and_swaps_again():

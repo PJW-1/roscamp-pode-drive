@@ -81,7 +81,7 @@ def test_stock_sorted(conn, seeded):
     # N-05: 상품 코드 · 이름을 같이 싣는다
     names = dict(conn.execute("SELECT product_id, name FROM product").fetchall())
     for i in s["items"]:
-        assert set(i) == {"product_id", "kind", "name", "stock_qty"}
+        assert set(i) == {"product_id", "kind", "name", "stock_qty", "available_qty"}
         assert seeded["products"][i["kind"]] == i["product_id"]
         assert i["name"] == names[i["product_id"]]
 
@@ -92,6 +92,17 @@ def test_snapshots_share_stock_shape(conn, seeded):
     assert customer_snapshot(conn, acc, "NORMAL", "RUN")["stock"] == stock(conn)
     snap = admin_snapshot(conn, "NORMAL", [], "RUNNING", RunModeView("RUN", True))
     assert snap["stock"] == stock(conn)
+
+
+def test_stock_available_qty(conn, seeded):
+    """품목마다 가용(available_qty)을 더 싣는다. stock_qty는 DB 재고 그대로 (C-03 설계 4-3)."""
+    _place(conn, seeded, "tester", "k1", (("mentos", 3),))
+    acc = seeded["accounts"]["tester"]
+    for s in (stock(conn), customer_snapshot(conn, acc, "NORMAL", "RUN")["stock"],
+              admin_snapshot(conn, "NORMAL", [], "RUNNING", RunModeView("RUN", True))["stock"]):
+        got = {i["kind"]: (i["stock_qty"], i["available_qty"]) for i in s["items"]}
+        assert got["mentos"] == (20, 17)
+        assert got["mygummy"] == (20, 20)
 
 
 def test_customer_snapshot_only_own_orders(conn, seeded):
@@ -214,6 +225,23 @@ def test_admin_snapshot_trip_hold_reason(conn, seeded):
     _, ev = conn.execute("SELECT type, data FROM ws_event WHERE type='trip_changed' AND data->>'trip_id'=%s "
                          "ORDER BY seq DESC LIMIT 1", (tid,)).fetchone()
     assert trip["hold_reason"] == "FLEET_RESTART" == ev["hold_reason"]
+    assert trip == ev
+
+
+def test_admin_snapshot_trip_pause_reason(conn, seeded):
+    res = _place(conn, seeded, "tester", "k1")
+    tid = res.trip_ids[0]
+    with conn.transaction():
+        conn.execute("UPDATE trip SET status='FILLING_PAUSE' WHERE trip_id=%s", (tid,))
+        conn.execute("INSERT INTO status_history (order_id, trip_id, from_status, to_status, reason, actor) "
+                     "VALUES (%s, %s, 'FILLING', 'FILLING_PAUSE', 'OUT_OF_STOCK', 'SYSTEM')",
+                     (res.order_id, tid))
+    snap = admin_snapshot(conn, "NORMAL", [], "RUNNING", RunModeView("RUN", True))
+    trip, = [t for t in snap["trips"] if t["trip_id"] == tid]
+    _, ev = conn.execute("SELECT type, data FROM ws_event WHERE type='trip_changed' AND data->>'trip_id'=%s "
+                         "ORDER BY seq DESC LIMIT 1", (tid,)).fetchone()
+    assert trip["pause_reason"] == "OUT_OF_STOCK" == ev["pause_reason"]
+    assert trip["hold_reason"] is None
     assert trip == ev
 
 

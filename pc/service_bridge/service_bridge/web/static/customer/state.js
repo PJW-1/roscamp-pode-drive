@@ -21,7 +21,9 @@ export function initialState(accountId) {
 // ---- 도우미 ----
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const namesOf = (s) => Object.fromEntries(s.products.map(p => [p.product_id, productName(p)]));
-const stockOf = (s, id) => { const p = s.products.find(x => x.product_id === id); return p ? p.stock_qty : 0; };
+// 고객이 담을 수 있는 수 = 가용(DB 재고 − 끝나지 않은 주문이 잡은 수, C-03 설계 4-5). 없으면(옛 브리지) stock_qty
+const availOf = (p) => (p.available_qty ?? p.stock_qty);
+const stockOf = (s, id) => { const p = s.products.find(x => x.product_id === id); return p ? availOf(p) : 0; };
 const sumCart = (cart) => Object.values(cart).reduce((a, b) => a + b, 0);
 
 // 고른 수량을 재고 안으로 낮춤. 하나라도 바뀌면 changed
@@ -36,7 +38,7 @@ function clampCart(s) {
 }
 
 function normalizeProducts(items) {
-  return (items || []).map(p => ({ product_id: p.product_id, kind: p.kind, name: p.name, stock_qty: p.stock_qty }));
+  return (items || []).map(p => ({ product_id: p.product_id, kind: p.kind, name: p.name, stock_qty: p.stock_qty, available_qty: p.available_qty }));
 }
 
 function noticeOf(data) {
@@ -80,7 +82,7 @@ export function applyMessage(s, msg) {
     const products = s.products.map(p => ({ ...p }));
     for (const it of (data.items || [])) {
       const p = products.find(x => x.product_id === it.product_id);
-      if (p) { p.stock_qty = it.stock_qty; if (it.name != null) p.name = it.name; if (it.kind != null) p.kind = it.kind; }
+      if (p) { p.stock_qty = it.stock_qty; p.available_qty = it.available_qty; if (it.name != null) p.name = it.name; if (it.kind != null) p.kind = it.kind; }
       else products.push(normalizeProducts([it])[0]);
     }
     return { state: clampCart({ ...s, products }), effects: [] };
@@ -96,7 +98,7 @@ export function setQty(s, productId, qty) {
   const p = s.products.find(x => x.product_id === productId);
   if (!p) return s;
   const others = sumCart(s.cart) - (s.cart[productId] || 0);
-  const limit = Math.max(0, Math.min(p.stock_qty, s.maxItems - others));
+  const limit = Math.max(0, Math.min(availOf(p), s.maxItems - others));
   const n = Math.max(0, Math.min(Math.trunc(Number(qty)) || 0, limit));
   if (n === (s.cart[productId] || 0)) return s;
   const cart = { ...s.cart };
@@ -163,7 +165,8 @@ export function applyResponse(s, resp, sentBody) {
     const cart = { ...next.cart };
     for (const it of ((body.detail && body.detail.items) || [])) {
       const p = products.find(x => x.product_id === it.product_id);
-      if (p) p.stock_qty = it.stock_qty;
+      // 거절 본문의 stock_qty 자리는 가용(core/intake.py): 보이는 수 · 상한을 그 수로
+      if (p) p.available_qty = it.stock_qty;
       const n = Math.min(cart[it.product_id] || 0, it.stock_qty);
       if (n > 0) cart[it.product_id] = n; else delete cart[it.product_id];
     }
@@ -199,10 +202,11 @@ export function productView(s) {
   return s.products
     .map(p => {
       const qty = s.cart[p.product_id] || 0;
+      const avail = availOf(p);
       return {
-        productId: p.product_id, name: productName(p), kind: p.kind, stock: p.stock_qty,
-        soldOut: p.stock_qty <= 0, qty,
-        canInc: qty < p.stock_qty && total < s.maxItems, canDec: qty > 0,
+        productId: p.product_id, name: productName(p), kind: p.kind, stock: avail,
+        soldOut: avail <= 0, qty,
+        canInc: qty < avail && total < s.maxItems, canDec: qty > 0,
       };
     })
     .filter(v => v.name.includes(s.query));

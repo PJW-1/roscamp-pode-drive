@@ -184,6 +184,67 @@ def test_out_of_stock_rejects_and_counts_low_stock(conn, seeded):
     assert rows[0][2]["reject_count"] == 2 and rows[0][2]["last_rejected_at"]
 
 
+def _lower(conn, pid, to):
+    """원장 반출로 재고를 to까지 낮춘다 (seeded 재고 20)."""
+    conn.execute("INSERT INTO stock_ledger (product_id, entry_type, change_qty, reason) "
+                 "VALUES (%s, 'OUTBOUND', %s, 'DAMAGED')", (pid, to - 20))
+
+
+def test_out_of_stock_uses_available(conn, seeded):
+    # 재고 10, 끝나지 않은 운반 건이 8개를 잡음 → 가용 2. 3개는 거절(본문에 가용 2), 2개는 통과
+    pid = seeded["products"]["mentos"]
+    _lower(conn, pid, 10)
+    assert isinstance(place_order(conn, _req(seeded, [("mentos", 4)]), "a"), PlaceOk)
+    assert isinstance(place_order(conn, _req(seeded, [("mentos", 4)]), "b"), PlaceOk)
+    res = place_order(conn, _req(seeded, [("mentos", 3)]), "c")
+    assert (res.status, res.code) == (422, "OUT_OF_STOCK")
+    assert res.detail == {"items": [{"product_id": pid, "qty": 3, "stock_qty": 2}]}
+    assert _count(conn, "orders") == 2 and _count(conn, "trip") == 2
+    assert isinstance(place_order(conn, _req(seeded, [("mentos", 2)]), "d"), PlaceOk)
+
+
+def test_out_of_stock_lists_only_short_products(conn, seeded):
+    # 두 상품 중 모자란 것만 거절 본문에 (요청 품목 순서)
+    p = seeded["products"]
+    _lower(conn, p["choco_bar"], 1)
+    res = place_order(conn, _req(seeded, [("mentos", 2), ("choco_bar", 2)]), "k")
+    assert (res.status, res.code) == (422, "OUT_OF_STOCK")
+    assert res.detail == {"items": [{"product_id": p["choco_bar"], "qty": 2, "stock_qty": 1}]}
+
+
+def test_concurrent_orders_do_not_oversell(seeded, test_db):
+    # 가용 3에 2개 주문 둘: A가 커밋하기 전에 B가 시작해도 하나만 통과한다(R2).
+    # B는 A가 커밋할 때까지 기다리고, 그 뒤 A의 운반 건까지 세어 거절한다.
+    # 지금은 7002(주문 번호, 커밋까지 쥠)가 접수를 이미 한 줄로 세우므로 B는 7002에서 기다리고,
+    # 이 시험은 상품별 자문 잠금(7003, product_id)이 있든 없든 통과한다. 그 잠금이 실제로 막는 것은
+    # 접수 대 반출(PR ②)이다
+    from conftest import _dsn
+    pid = seeded["products"]["mentos"]
+    a = psycopg.connect(_dsn(test_db), autocommit=True)
+    b = psycopg.connect(_dsn(test_db), autocommit=True)
+    try:
+        _lower(a, pid, 3)
+        # 시험이 멈추지 않게 B의 잠금 대기에 한도를 둔다
+        b.execute("SET lock_timeout = '5s'")
+        out = []
+        with a.transaction():  # place_order의 트랜잭션이 SAVEPOINT가 되어 바깥이 커밋 전으로 남음
+            assert isinstance(place_order(a, _req(seeded, [("mentos", 2)]), "A"), PlaceOk)
+            t = threading.Thread(target=lambda: out.append(
+                place_order(b, _req(seeded, [("mentos", 2)]), "B")))
+            t.start()
+            time.sleep(0.5)
+            assert t.is_alive()  # A의 잠금에서 기다리는 중
+        t.join(10)
+        assert not t.is_alive()
+    finally:
+        a.close()
+        b.close()
+    assert len(out) == 1
+    res = out[0]
+    assert (res.status, res.code) == (422, "OUT_OF_STOCK")
+    assert res.detail == {"items": [{"product_id": pid, "qty": 2, "stock_qty": 1}]}
+
+
 def test_over_max_items(conn, seeded):
     res = place_order(conn, _req(seeded, [("mentos", 5), ("choco_bar", 4)]), "k")
     assert (res.status, res.code) == (422, "OVER_MAX_ITEMS")

@@ -17,16 +17,19 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.errors import LockNotAvailable, QueryCanceled
 from psycopg_pool import ConnectionPool, PoolTimeout, TooManyRequests
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from service_bridge.core import snapshot
 from service_bridge.core.events import Outgoing, envelope, read_event, route
-from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, AdminCommandIn,
-                                                check_key, place_command, read_command)
+from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, MISSING_QTY_MAX,
+                                                AdminCommandIn, check_key, kinds_of_products,
+                                                place_command, read_command)
 from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
                                         place_order)
 from service_bridge.core.run_mode import INITIAL_VIEW, RUN_MODES, RunModeView, set_run_mode
-from service_bridge.core.types import OrderLine, OrderRequest, PlaceError, PlaceOk
+from service_bridge.core.stock import check_outbound, outbound, read_available
+from service_bridge.core.types import (OrderLine, OrderRequest, OutboundRequest, PlaceError,
+                                       PlaceOk)
 from service_bridge.web.hub import Client, Hub
 from service_bridge.web.listener import run_listener
 
@@ -108,6 +111,13 @@ class _Item(BaseModel):
     qty: int
 
 
+class _MissingItem(BaseModel):
+    """관리 명령 mark_missing 줄. TripCommand에 int32로 실리므로 qty 상한을 둔다(넘으면 400)."""
+    model_config = ConfigDict(strict=True)
+    product_id: int
+    qty: int = Field(le=MISSING_QTY_MAX)
+
+
 class _OrderBody(BaseModel):
     model_config = ConfigDict(strict=True)
     account_id: int
@@ -127,6 +137,18 @@ class _CommandBody(BaseModel):
     robot_id: str | None = None
     via: Literal["button", "script"] = "button"
     confirm: dict | None = None
+    mark_missing: list[_MissingItem] | None = None  # resume_fill 전용
+
+
+class _OutboundBody(BaseModel):
+    """재고 반출 본문(C-03 설계 4-3). 한 요청 = 한 상품."""
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+    product_id: int
+    qty: int
+    reason: str                   # LOST · DAMAGED · EXPIRED · OTHER
+    note: str | None = None
+    trip_id: str | None = None    # [보충 불가]에서 온 반출이면 그 운반 건
 
 
 def create_app(pool: ConnectionPool, dsn: str, mode: str,
@@ -165,6 +187,43 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
 
     hub = Hub(build_snapshot)
 
+    # ---- stock 다시 보내기: 접수 뒤 · trip_changed 사건 뒤 (C-03 설계 4-3) ----
+    # 가용은 운반 건이 끝나거나(취소 · 출고) 못 담은 수가 바뀔 때 늘어난다. 요청은 이벤트 루프에서만 받고
+    # 일꾼 하나가 차례로 읽고 보낸다(늦게 읽은 값이 먼저 보낸 값 뒤에 가지 않게). 일꾼이 도는 동안 온
+    # 요청은 한 번 더 읽기로 묶고, 지난번 보낸 값과 같으면 보내지 않는다(같은 접수의 사건이 여럿이어도 한 번)
+    # closing: 끝내는 중이면 새 일꾼을 띄우지 않는다
+    stock_push = {"dirty": False, "task": None, "sent": None, "closing": False}
+
+    def _read_stock() -> dict:
+        with pool.connection() as conn:
+            return snapshot.stock(conn)
+
+    async def _stock_worker() -> None:
+        try:
+            while stock_push["dirty"]:
+                stock_push["dirty"] = False
+                try:
+                    data = await asyncio.to_thread(_read_stock)
+                    if data == stock_push["sent"]:
+                        continue
+                    msg = envelope("stock", data, _now())
+                    await hub.deliver([Outgoing("admin", None, msg),
+                                       Outgoing("customer", None, msg)])
+                    stock_push["sent"] = data
+                except Exception:
+                    # 다음 요청(접수 · 사건) 때 다시 읽는다
+                    log.exception("stock 보내기 실패")
+        finally:
+            stock_push["task"] = None
+
+    def request_stock() -> None:
+        """stock을 다시 보내 달라고 한다. 이벤트 루프 스레드에서만 부른다."""
+        if stock_push["closing"]:
+            return
+        stock_push["dirty"] = True
+        if stock_push["task"] is None:
+            stock_push["task"] = asyncio.create_task(_stock_worker())
+
     # ---- LISTEN이 받은 사건 하나: 읽기 → 나누기 → 보내기 ----
     def _read(seq: int):
         with pool.connection() as conn:
@@ -186,6 +245,9 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             log.warning("ws_event seq %d 줄이 없음", seq)
             return
         event_type, data = row
+        if event_type == "trip_changed":
+            # 가용이 바뀌었을 수 있다: 같은 때 여러 사건이 와도 한 번 읽어 보낸다
+            request_stock()
         outgoings = route(event_type, seq, data, _now())
         if not outgoings:
             log.debug("보내지 않는 사건 %s seq %d", event_type, seq)
@@ -234,12 +296,19 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             yield
         finally:
             stop.set()
+            # 끝내는 동안 들어온 사건 · 접수가 새 stock 일꾼을 띄우지 않게 먼저 막는다
+            stock_push["closing"] = True
             hub.close_all()
             ticker.cancel()
             try:
                 await asyncio.wait_for(listener, 2)
             except (TimeoutError, asyncio.CancelledError):
                 pass
+            # 리스너가 멈춘 뒤 남은 일꾼을 거둔다
+            pending_stock = stock_push["task"]
+            if pending_stock is not None:
+                pending_stock.cancel()
+                await asyncio.gather(pending_stock, return_exceptions=True)
             await asyncio.gather(ticker, return_exceptions=True)
             robots.bind(None)
             central.bind(None)
@@ -309,14 +378,10 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         return {"order_id": res.order_id, "status": "RECEIVED", "trip_ids": list(res.trip_ids)}
 
     def _send_stock() -> None:
-        # 접수는 이미 커밋됨: 재고 보내기 실패가 202를 바꾸지 않게 로그만 남긴다
+        # 접수는 이미 커밋됨: 재고 보내기 실패가 202를 바꾸지 않게 로그만 남긴다.
+        # 요청 스레드(FastAPI 스레드 풀)에서 이벤트 루프의 일꾼에게 넘긴다(읽기 · 보내기는 일꾼이 함)
         try:
-            with pool.connection() as conn:
-                data = snapshot.stock(conn)
-            msg = envelope("stock", data, _now())
-            # 요청 스레드(FastAPI 스레드 풀)에서 이벤트 루프로 넘겨 보낸다
-            anyio.from_thread.run(hub.deliver, [Outgoing("admin", None, msg),
-                                                Outgoing("customer", None, msg)])
+            anyio.from_thread.run_sync(request_stock)
         except Exception:
             log.exception("주문 뒤 stock 보내기 실패")
 
@@ -334,11 +399,17 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         target = getattr(body, spec.target_field)
         if not target:
             raise ApiError(PlaceError(400, "BAD_REQUEST", f"{spec.target_field}가 없음"))
-        req = AdminCommandIn(command, idempotency_key, body.account_id, target,
-                             body.via, body.confirm)
+        if body.mark_missing is not None and command != "resume_fill":
+            raise ApiError(PlaceError(400, "BAD_REQUEST", "mark_missing은 resume_fill에만 쓴다"))
         try:
             with pool.connection() as conn:
-                current_account(conn, req.account_id, ADMIN_ROLES)
+                current_account(conn, body.account_id, ADMIN_ROLES)
+                kinds = kinds_of_products(
+                    conn, [(i.product_id, i.qty) for i in body.mark_missing or []])
+                if isinstance(kinds, PlaceError):
+                    raise ApiError(kinds)
+            req = AdminCommandIn(command, idempotency_key, body.account_id, target,
+                                 body.via, body.confirm, kinds)
             with pool.connection() as conn:
                 res = place_command(conn, req)
         except BUSY_ERRORS:
@@ -378,6 +449,45 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         applied = (not out.changed
                    and run_mode.latest() == RunModeView(out.run_mode, True))
         return {"run_mode": out.run_mode, "changed": out.changed, "applied": applied}
+
+    # ---- POST /api/admin/stock/outbound · GET /api/admin/stock/available (C-03 설계 4-3, PR ②) ----
+    @app.post("/api/admin/stock/outbound")
+    def post_stock_outbound(body: _OutboundBody,
+                            idempotency_key: str | None = Header(default=None)):
+        # fleet을 거치지 않고 동기로 끝낸다. 시험 모드도 받는다(관리 명령과 같음)
+        error = check_key(idempotency_key)
+        if error:
+            raise ApiError(error)
+        req = OutboundRequest(body.account_id, body.product_id, body.qty, body.reason,
+                              body.note, body.trip_id)
+        error = check_outbound(req)
+        if error:
+            raise ApiError(error)
+        try:
+            with pool.connection() as conn:
+                current_account(conn, body.account_id, ADMIN_ROLES)
+            with pool.connection() as conn:
+                res = outbound(conn, req, idempotency_key)
+        except BUSY_ERRORS:
+            raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
+                           {"Retry-After": "1"}) from None
+        if isinstance(res, PlaceError):
+            raise ApiError(res)
+        if not res.replayed:
+            # 재고 · 가용이 줄었다: 관리자 · 고객에 stock을 다시 보낸다(다시 온 요청은 쓴 것이 없음)
+            _send_stock()
+        return {"ledger_id": res.ledger_id, "stock_qty": res.stock_qty,
+                "available_qty": res.available_qty}
+
+    @app.get("/api/admin/stock/available")
+    def get_stock_available(product_id: int):
+        # 반출 창이 다시 읽을 때. 화면 표시용이라 잠그지 않는다
+        with pool.connection() as conn:
+            view = read_available(conn, product_id)
+        if view is None:
+            raise ApiError(PlaceError(404, "UNKNOWN_PRODUCT", "모르는 상품",
+                                      {"product_id": product_id}))
+        return view
 
     @app.get("/api/admin/commands/{request_id}")
     def get_admin_command(request_id: str):

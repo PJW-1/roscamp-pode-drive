@@ -31,6 +31,7 @@ CREATE TABLE "stock_ledger" (
   "count_id" bigint,
   "account_id" bigint,
   "note" text,
+  "request_id" text UNIQUE,
   "created_at" timestamptz NOT NULL DEFAULT (now())
 );
 
@@ -223,7 +224,7 @@ COMMENT ON COLUMN "stock_ledger"."change_qty" IS '≠ 0. 늘면 +, 줄면 −';
 
 COMMENT ON COLUMN "stock_ledger"."qty_after" IS '트리거가 채움. CHECK >= 0';
 
-COMMENT ON COLUMN "stock_ledger"."reason" IS '입고: REGULAR · ADDITIONAL · INPUT_ERROR · OTHER / 반출: DAMAGED · EXPIRED · INPUT_ERROR · OTHER';
+COMMENT ON COLUMN "stock_ledger"."reason" IS '입고: REGULAR · ADDITIONAL · INPUT_ERROR · OTHER / 반출: DAMAGED · EXPIRED · LOST · INPUT_ERROR · OTHER';
 
 COMMENT ON COLUMN "stock_ledger"."corrects_ledger_id" IS '사유 INPUT_ERROR일 때만, 반드시 (바로잡는 원래 기록)';
 
@@ -234,6 +235,8 @@ COMMENT ON COLUMN "stock_ledger"."count_id" IS 'CLOSE_ADJUST · SPOT_ADJUST일 �
 COMMENT ON COLUMN "stock_ledger"."account_id" IS '관리자가 넣은 기록';
 
 COMMENT ON COLUMN "stock_ledger"."note" IS '사유 OTHER면 필수';
+
+COMMENT ON COLUMN "stock_ledger"."request_id" IS '반출 API의 Idempotency-Key. 같은 키는 한 번만 (NULL 허용)';
 
 COMMENT ON TABLE "orders" IS '주문 (OMS-04 · 05 · 10, SCR-04 · 07). 상태는 운반 건들의 요약';
 

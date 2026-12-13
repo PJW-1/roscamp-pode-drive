@@ -19,6 +19,8 @@ from test_ros_pode import (  # noqa: E402
     FAST_CLOCK,
     MOVE_MARGIN,
     SITE,
+    START_S,
+    TOP,
     move_wait,
     path_m,
     result_of,
@@ -31,6 +33,7 @@ PASS_M = PARAMS["nav_pass_m"]
 TURN_RPS = PARAMS["nav_turn_rps"]
 ROBOT = {"pode1": {"start": "P-1", "speed_scale": 1.0, "pose_noise_m": 0.0, "stop_error_m": 0.0}}
 NODES = {1: "N_W", 2: "N_E"}
+SLOW_CLOCK = 0.25  # 소식 주기 시험의 시뮬 시계 배율
 
 
 def turn_wait(rad):
@@ -62,10 +65,11 @@ def watch_truth_yaw(p):
     from fleet_core.common.contract import to_ros_qos
     from fleet_interfaces.msg import RobotState
     from test_ros_pode import CONTRACT_OBJ
-    seen = []
+    seen = []  # (로봇이 잰 시각, x, y, 방향). 시각은 시뮬 초라 받는 쪽이 밀려도 그대로다
     p.node.create_subscription(
         RobotState, TRUTH_TOPIC.format(robot="pode1"),
-        lambda m: seen.append((time.monotonic(), m.pose.x, m.pose.y, m.pose.theta)),
+        lambda m: seen.append((m.stamp.sec + m.stamp.nanosec / 1e9, m.pose.x, m.pose.y,
+                               m.pose.theta)),
         to_ros_qos(CONTRACT_OBJ.qos("robot_state")))
     return seen
 
@@ -90,16 +94,32 @@ def test_the_last_nav_goal_segment_goes_to_its_end_and_turns_there(harness, tmp_
     end = SITE.node_pose("N_W")
     handle = nav_order(p, [nav_seg(1, yaw=math.pi)])
     wait = move_wait(path_m("P-1", "N_W"), clock=FAST_CLOCK) + turn_wait(math.pi)
+    deadline = time.monotonic() + wait
     res = result_of(handle, wait).result
-    done = time.monotonic()
     assert res.success is True
+
+    def facing(yaw):
+        return abs(math.remainder(yaw - math.pi, math.tau)) < 1e-6
+    # 결과보다 늦게 닿는 진실 자세가 있다. 같은 기한 안에서 기다린다
+    assert wait_until(lambda: facing(seen[-1][3]), max(deadline - time.monotonic(), 0.0))
     at_end = [(w, yaw) for w, x, y, yaw in seen if math.dist((x, y), end) < 1e-6]
-    assert at_end and abs(math.remainder(at_end[-1][1] - math.pi, math.tau)) < 1e-6
+    assert at_end and facing(at_end[-1][1])
     approach = math.atan2(end[1] - SITE.node_pose("P-1")[1], end[0] - SITE.node_pose("P-1")[0])
     turn_s = abs(math.remainder(math.pi - approach, math.tau)) / TURN_RPS
-    stood = (done - at_end[0][0]) * FAST_CLOCK
-    assert stood == pytest.approx(turn_s, abs=0.6), "it did not turn at nav_turn_rps"
-    assert len({round(yaw, 3) for _, yaw in at_end}) > 10, "it turned at once"
+    # 돈 시간은 로봇이 잰 시각(시뮬 stamp)으로 본다. 위 한계는 끝에 선 첫 표본부터 다 돌기 전
+    # 마지막 표본까지(안쪽), 아래 한계는 끝에 닿기 전 마지막 표본부터 다 돈 첫 표본까지(바깥쪽)
+    arrived, arrived_yaw = max((w, yaw) for w, x, y, yaw in seen if w < at_end[0][0])
+    # 도는 중 표본이 없으면(받는 쪽이 밀려 건너뜀) 안쪽은 0이다.
+    # 한꺼번에 돌았는지는 아래 속도로 본다
+    turning = [w for w, yaw in at_end if not facing(yaw)]
+    inner = turning[-1] - at_end[0][0] if turning else 0.0
+    outer = next(w for w, yaw in at_end if facing(yaw)) - arrived
+    assert inner <= turn_s + 0.6 and outer >= turn_s - 0.6, \
+        f"it did not turn at nav_turn_rps: {inner:.2f} .. {outer:.2f} vs {turn_s:.2f}"
+    # 한꺼번에 돌지 않는다: 끝에 닿은 뒤 지난 시간 동안 nav_turn_rps로 돌 수 있는 만큼만 돌았다
+    for w, yaw in at_end:
+        turned = abs(math.remainder(yaw - arrived_yaw, math.tau))
+        assert turned <= TURN_RPS * (w - arrived) + 1e-3, "it turned at once"
 
 
 def test_a_nav_goal_move_turns_to_its_target_heading(harness, tmp_path):
@@ -117,16 +137,27 @@ def test_a_nav_goal_move_turns_to_its_target_heading(harness, tmp_path):
 
 
 def test_progress_feedback_runs_on_sim_time(harness, tmp_path):
-    """FEEDBACK_PERIOD_S는 시뮬 초다. 시계가 4배면 실제 1초에 소식이 4배로 온다."""
+    """FEEDBACK_PERIOD_S는 시뮬 초다. 시계를 4분의 1로 늦추면 소식도 실제 초로 4배 드물게 온다.
+
+    느린 시계로 보는 까닭: 부하는 소식을 줄이기만 한다. 빠른 시계에서 '충분히 잦다'를 보면 부하로
+    틀리고, 느린 시계에서 '시뮬 주기보다 잦지 않다'를 보면 부하로 틀리지 않는다. 실제 초로 돌았다면
+    소식이 시뮬 0.05 s마다 온다. 소식 사이 시뮬 시간은 남은 거리가 준 만큼 ÷ 속도로 잰다.
+    """
+    from fake_robots.fake_pode_node import CONTROL_RATE_HZ
     from fake_robots.pode_goals import FEEDBACK_PERIOD_S
-    p = start(harness, tmp_path, clock=FAST_CLOCK, robots=ROBOT)
+    p = start(harness, tmp_path, clock=SLOW_CLOCK, robots=ROBOT)
     assert wait_until(lambda: p.states, 5.0)
     p.goal("P-3")
-    assert wait_until(lambda: p.feedback, 5.0)
-    first = len(p.feedback)
-    time.sleep(1.0)
-    per_wall_s = len(p.feedback) - first
-    assert per_wall_s >= 0.6 * FAST_CLOCK / FEEDBACK_PERIOD_S, per_wall_s
+
+    def gaps():
+        d = [f.feedback.distance_remaining for f in p.feedback]
+        return [(a - b) / TOP for a, b in zip(d, d[1:], strict=False) if a - b > 1e-6]
+    assert wait_until(lambda: len(gaps()) >= 5, 6 * FEEDBACK_PERIOD_S / SLOW_CLOCK + START_S)
+    seen = sorted(gaps())
+    # 거리는 틱(시뮬 1/CONTROL_RATE_HZ s)마다 바뀐다. 그 몫만큼 짧게 보일 수 있다
+    assert seen[len(seen) // 2] >= FEEDBACK_PERIOD_S - 1.0 / CONTROL_RATE_HZ - 1e-6, seen
+    per_sim_s = len(seen) / sum(seen)
+    assert per_sim_s >= 0.6 / FEEDBACK_PERIOD_S, per_sim_s
 
 
 def test_a_segment_heading_reads_the_full_quaternion():

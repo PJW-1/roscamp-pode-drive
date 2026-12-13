@@ -17,7 +17,7 @@ WORK = "W"  # 작업 도크(WORK_DOCK)
 LANE = "N_E"  # 마당 안, 출고 도크와 주차 자리 사이
 
 
-def scenario(faults=(), orders=("O-1", "O-2", "O-3"), **expect):
+def scenario(faults=(), orders=("O-1", "O-2", "O-3"), site=SITE, **expect):
     return parse_scenario({
         "seed": 1, "speed_factor": 1.0, "timeout_s": 100,
         "stock": {"arm_left": {"A": 9}, "arm_right": {"C": 9}},
@@ -28,7 +28,7 @@ def scenario(faults=(), orders=("O-1", "O-2", "O-3"), **expect):
         },
         "faults": list(faults),
         "expect": expect,
-    }, SITE)
+    }, site)
 
 
 def judge(**expect):
@@ -818,6 +818,31 @@ def test_a_docked_robot_is_not_parked():
     put(j, 1.0, "pode2", OUT, "IDLE")
     ship(j, "O-1", "O-2", "O-3")
     assert not j.finished(2.0)
+
+
+def test_a_robot_that_docked_into_its_parking_spot_is_parked():
+    """주차 마커 도킹(S7-4) 뒤에는 Dock 성공으로 DOCKED 상태로 쉰다."""
+    for off, parked in ((0.049, True), (0.137, False)):  # 0.137: v7 칸 입구
+        j = judge()
+        x, y = at(WAITING[0])
+        put(j, 1.0, "pode1", (x, y + off), "DOCKED")
+        put(j, 1.0, "pode2", WAITING[1], "IDLE")
+        ship(j, "O-1", "O-2", "O-3")
+        assert j.finished(2.0) is parked, off
+
+
+def test_a_robot_standing_at_a_bay_entrance_is_not_parked_yet():
+    """v7 칸 입구 E-n(도크 앞 자리)은 칸에서 0.137 m라 0.15 m 안이지만, 거기 선 로봇은 아직 칸에 들지 않았다."""
+    v7 = load_fleet_map("v7")
+    # 칸 입구 노드 위는 아니다. 칸에서 0.08 m 모자라게 선 로봇(입구까지 0.057 m)은 주차다
+    for place, parked in (("E-1", False), ((0.13, 0.24), False), ("P-1", True),
+                          ((0.12, 0.183), True)):
+        j = ScenarioJudge(v7, scenario(site=v7), margin_m=0.13, grace_s=1.0)
+        x, y = v7.node_pose(place) if isinstance(place, str) else place
+        j.on_robot_state(1.0, "pode1", x, y, "IDLE")
+        j.on_robot_state(1.0, "pode2", *v7.node_pose("P-2"), "IDLE")
+        ship(j, "O-1", "O-2", "O-3")
+        assert j.finished(2.0) is parked, place
 
 
 def test_timeout_finishes_and_fails_when_finishing_was_expected():

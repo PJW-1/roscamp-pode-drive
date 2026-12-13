@@ -1,11 +1,20 @@
 """끝나지 않은 운반 건 목록 core 시험 (시험 DB, 설계 6.3)."""
+import logging
+import threading
 import time
 
+import psycopg
 import pytest
+from psycopg import errors
+from conftest import _dsn
+from test_reports import D
 
-from service_bridge.core.board_trips import list_board_trips
+from service_bridge.core import board_trips
+from service_bridge.core.board_trips import BoardTripsOut, list_board_trips, list_open_trips
 from service_bridge.core.db import make_pool
 from service_bridge.core.dispatch import record_ack
+from service_bridge.core.hello import apply_hello
+from service_bridge.core.types import HelloIn, HelloOut
 from service_bridge.tools.trips import insert_trip
 
 
@@ -85,3 +94,113 @@ def test_db_error_gives_not_accepted(test_db):
     p.close()
     out = list_board_trips(p, _deadline())
     assert out.accepted is False and out.reason == "DB_ERROR" and out.trips == []
+
+
+# ---- fleet용 목록: 세대 번호 확인 (C-01) ----
+def test_open_trips_match_board_trips_when_epoch_matches(pool, conn, seeded):
+    assert apply_hello(pool, HelloIn("fleet", "b1"), D()) == HelloOut(True, 1)
+    a = _trip(conn, seeded, {"mentos": 2})
+    _trip(conn, seeded, {"mygummy": 1})
+    record_ack(conn, a, True, "")
+
+    out = list_open_trips(pool, 1, D())
+
+    assert out.accepted is True and out.reason == ""
+    assert len(out.trips) == 2
+    assert out.trips == list_board_trips(pool, _deadline()).trips
+
+
+@pytest.mark.parametrize("asked", [0, 2])
+def test_open_trips_reject_other_epoch(pool, conn, seeded, log_of, asked):
+    apply_hello(pool, HelloIn("fleet", "b1"), D())
+    _trip(conn, seeded, {"mentos": 1})
+    with log_of("service_bridge.core.board_trips", logging.WARNING) as caplog:
+        out = list_open_trips(pool, asked, D())
+    assert out == BoardTripsOut(False, [], "INVALID_REQUEST")
+    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(lines) == 1 and str(asked) in lines[0] and "1" in lines[0]
+
+
+def test_open_trips_reject_without_session(pool, conn, seeded, log_of):
+    _trip(conn, seeded, {"mentos": 1})
+    with log_of("service_bridge.core.board_trips", logging.WARNING) as caplog:
+        out = list_open_trips(pool, 1, D())
+    assert out == BoardTripsOut(False, [], "INVALID_REQUEST")
+    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(lines) == 1 and "없음" in lines[0]
+
+
+def test_hello_waits_for_list_that_holds_the_session(pool, conn, seeded, test_db, monkeypatch):
+    """목록이 세션 줄을 FOR SHARE로 잡고 있는 동안 Hello는 기다린다."""
+    apply_hello(pool, HelloIn("fleet", "b1"), D())
+    _trip(conn, seeded, {"mentos": 1})
+    real = board_trips._read
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(c):
+        entered.set()
+        assert release.wait(10)
+        return real(c)
+
+    monkeypatch.setattr(board_trips, "_read", slow)
+    result = {}
+    t_list = threading.Thread(
+        target=lambda: result.update(list=list_open_trips(pool, 1, time.monotonic() + 20)))
+    t_list.start()
+    assert entered.wait(5)
+    t_hello = threading.Thread(
+        target=lambda: result.update(hello=apply_hello(pool, HelloIn("fleet", "b2"),
+                                                       time.monotonic() + 20)))
+    t_hello.start()
+    t_hello.join(0.5)
+    assert t_hello.is_alive()          # 목록이 줄을 잡고 있어 Hello가 기다림
+    release.set()
+    t_list.join(10)
+    t_hello.join(10)
+    assert result["list"].accepted is True and len(result["list"].trips) == 1
+    assert result["hello"] == HelloOut(True, 2)
+
+
+def test_list_waits_for_uncommitted_hello_then_rejects_old_epoch(pool, conn, seeded, test_db,
+                                                                 monkeypatch):
+    """Hello가 세션 줄을 바꾸고 커밋하기 전에 온 목록은 기다렸다가 40001을 받고, 다시 시도해 거절된다.
+
+    잠금 대기에 들어간 것을 보고 바로 커밋해 lock_timeout(500ms)보다 먼저 풀어 주므로 55P03 경로가 아니다.
+    첫 시도가 SerializationFailure였음도 단언한다.
+    """
+    apply_hello(pool, HelloIn("fleet", "b1"), D())
+    _trip(conn, seeded, {"mentos": 1})
+    seen = []
+    real_guarded = board_trips.run_tx_guarded
+
+    def spy(p, fn, deadline, on_error):
+        def wrapped(c):
+            try:
+                return fn(c)
+            except Exception as e:
+                seen.append(type(e))
+                raise
+        return real_guarded(p, wrapped, deadline, on_error)
+
+    monkeypatch.setattr(board_trips, "run_tx_guarded", spy)
+    result = {}
+    with psycopg.connect(_dsn(test_db)) as other:
+        other.execute("SELECT epoch FROM bridge_session WHERE node = 'fleet' FOR UPDATE")
+        other.execute("UPDATE bridge_session SET epoch = 2 WHERE node = 'fleet'")
+        t = threading.Thread(
+            target=lambda: result.update(out=list_open_trips(pool, 1, time.monotonic() + 20)))
+        t.start()
+        stop = time.monotonic() + 5
+        while time.monotonic() < stop:   # 목록 연결이 줄 잠금을 기다리는 것을 확인
+            if conn.execute("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                            "AND query LIKE '%FOR SHARE%'").fetchone():
+                break
+            time.sleep(0.01)
+        else:
+            pytest.fail("목록이 잠금 대기에 들어가지 않음")
+        assert t.is_alive()
+        other.commit()       # lock_timeout 500ms 안에 풀어 준다
+    t.join(10)
+    assert not t.is_alive()
+    assert seen == [errors.SerializationFailure]   # 55P03이 아니라 40001 경로
+    assert result["out"] == BoardTripsOut(False, [], "INVALID_REQUEST")   # DB_ERROR가 아님

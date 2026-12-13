@@ -10,10 +10,11 @@
 | `order_db.dbml` | **원본 (v1.2, 2026-12-03).** 테이블 17개, 노트에 기능 ID · 값 목록. ERD 그림과 DDL을 여기서 만든다 |
 | `order_db.sql` | `dbml2sql`로 만든 DDL. **손으로 고치지 않는다** |
 | `order_db.dbdiagram` | dbdiagram.io 표 배치(위치만). 같은 화면에서 DBML과 함께 불러와 ERD 배치를 되살린다. v1.1에서 더한 `ws_event` · `bridge_session`과 `trip_dispatch` · `run_state`는 아직 위치가 없다 |
-| `order_db_extra.sql` | DBML로 못 쓰는 것: CHECK · 부분 UNIQUE · 생성 칼럼 · 원장 · 마감 트리거 · `v_in_flight` · 재확인 함수 · NOTIFY(주문 · 운반 건 · 알림 사건은 커밋 때 마지막 값으로 `ws_event`에 넣음) · 처음 설정 값 |
+| `order_db_extra.sql` | DBML로 못 쓰는 것: CHECK · 부분 UNIQUE · 생성 칼럼 · 원장 · 마감 트리거 · `v_in_flight` · `v_close_blocking` · 재확인 함수 · NOTIFY(주문 · 운반 건 · 알림 사건은 커밋 때 마지막 값으로 `ws_event`에 넣음) · 처음 설정 값 |
 | `compose.yaml` | 시험용 PostgreSQL 16 (127.0.0.1:55432만 열림, 비밀번호는 `secrets/` 파일, 내리면 데이터 사라짐) |
 | `tools/gen_sql.sh` | Docker(`node:20-alpine`)로 `@dbml/cli` 12.1.0의 `dbml2sql` 실행 |
 | `tests/` | pytest 시험 |
+| `migrate/` | 이미 있는 DB에 적용하는 변경 SQL(날짜 순). 새로 만드는 DB는 필요 없음. `2026-12-08-admin-action-abort-trip.sql`: `admin_action.action` CHECK에 `ABORT_TRIP` 추가(C-04). `2026-12-09-c03-trip-notify.sql`: `fn_notify_change`를 바꿔 운반 건 사건 조건(로봇 · 보고 번호) · `pause_reason` 추가(C-03). `2026-12-09-c03-stock-outbound.sql`(위 파일과 순서 무관): 원장 반출 사유에 `LOST` 더하고 `stock_ledger.request_id`(UNIQUE) 칼럼 추가(C-03 ②). `2026-12-10-admin-action-manual-ship.sql`: 같은 CHECK에 `MANUAL_SHIP` 추가(C-05, 배포 순서 DB → 브리지 → fleet). `2026-12-10-c15-close-blocking.sql`(순서 무관): 뷰 `v_close_blocking` 추가(C-15, 두 번 돌려도 됨) |
 
 DB에 적용하는 순서: `order_db.sql` → `order_db_extra.sql`.
 

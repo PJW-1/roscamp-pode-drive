@@ -17,6 +17,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy  # noqa: E
 from service_bridge.core.intake import place_order  # noqa: E402
 from service_bridge.core.types import OrderLine, OrderRequest  # noqa: E402
 from service_bridge.ros.bridge_node import BridgeNode  # noqa: E402
+from conftest import comm_lines  # noqa: E402
 
 DOMAIN = 59
 
@@ -119,7 +120,7 @@ def _bridge(pool, **kw):
     return BridgeNode(pool, parameter_overrides=[Parameter("mode", value="TEST")], **kw)
 
 
-def test_sends_in_order_one_at_a_time(spin, pool, conn, seeded):
+def test_sends_in_order_one_at_a_time(spin, pool, conn, seeded, comm_dir):
     a = _place(conn, seeded, [("mentos", 5)], "k1")   # 운반 건 2개
     b = _place(conn, seeded, [("choco_bar", 1)], "k2")
     central = FakeCentral(delay=0.2)
@@ -132,6 +133,11 @@ def test_sends_in_order_one_at_a_time(spin, pool, conn, seeded):
     assert central.max_active == 1
     assert _until(lambda: conn.execute(
         "select count(*) from trip_dispatch where central_acked_at is null").fetchone()[0] == 0, 3)
+    bridge.destroy_node()  # 쓰기 스레드를 비워 파일에 모두 남긴다
+    lines = [x for x in comm_lines(comm_dir) if x["name"] == "submit_trip"]
+    assert [x["ref"] for x in lines] == want
+    assert all(x["result"] == "OK" and x["limit_ms"] == 2000 and x["system_mode"] == "TEST"
+               for x in lines)
 
 
 def test_head_blocks_followers(spin, pool, conn, seeded):
@@ -176,7 +182,7 @@ def test_rejection_is_final(spin, pool, conn, seeded):
     assert central.received == list(res.trip_ids)
 
 
-def test_timeout_records_failure(spin, pool, conn, seeded):
+def test_timeout_records_failure(spin, pool, conn, seeded, comm_dir):
     res = _place(conn, seeded, [("choco_bar", 1)], "k1")
     central = FakeCentral(delay=3.0)
     bridge = _bridge(pool)
@@ -185,9 +191,13 @@ def test_timeout_records_failure(spin, pool, conn, seeded):
          "where trip_id = %s")
     assert _until(lambda: conn.execute(q, (res.trip_ids[0],)).fetchone()[:2] == (1, "TIMEOUT"), 6)
     assert conn.execute(q, (res.trip_ids[0],)).fetchone()[2] is None
+    bridge.destroy_node()
+    lines = [x for x in comm_lines(comm_dir)
+             if x["name"] == "submit_trip" and x["result"] == "TIMEOUT"]
+    assert lines and all(x["ms"] >= 2000 for x in lines)
 
 
-def test_no_service_records_failure(spin, pool, conn, seeded):
+def test_no_service_records_failure(spin, pool, conn, seeded, comm_dir):
     res = _place(conn, seeded, [("choco_bar", 1)], "k1")
     central = FakeCentral(serve=False)
     bridge = _bridge(pool)
@@ -195,6 +205,9 @@ def test_no_service_records_failure(spin, pool, conn, seeded):
     assert _until(lambda: conn.execute(
         "select last_result from trip_dispatch where trip_id = %s",
         (res.trip_ids[0],)).fetchone() == ("NO_SERVICE",), 4)
+    bridge.destroy_node()
+    assert [x for x in comm_lines(comm_dir)
+            if x["name"] == "submit_trip" and x["result"] == "NOT_READY"]
 
 
 def test_robots_callback(spin, pool):
