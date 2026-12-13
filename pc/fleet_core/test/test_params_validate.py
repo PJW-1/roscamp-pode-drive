@@ -135,9 +135,10 @@ def test_an_edge_gap_outside_3_to_6_cm_is_refused(tmp_path, gap):
         load_params(write(tmp_path, {**SHIPPED, "clean_edge_gap_m": gap}))
 
 
-def test_replace_also_checks_the_edge_gap():
+@pytest.mark.parametrize("gap", [0.02, 0.061, True, float("nan"), float("inf"), "0.045"])
+def test_replace_also_checks_the_edge_gap(gap):
     with pytest.raises(ValueError, match="clean_edge_gap_m"):
-        replace(load_params(), clean_edge_gap_m=0.02)
+        replace(load_params(), clean_edge_gap_m=gap)
 
 
 # ---- clean_max_laps: 기본 0(끝없이), 키 없는 옛 파일도 0 ----
