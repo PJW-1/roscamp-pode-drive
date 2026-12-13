@@ -173,7 +173,7 @@ def _start(context):
                                          "obstacles_file": obstacles_file, "map_file": layout}]))
     still = still_pose(value("still_pode"))
     if still is not None:
-        actions += launch_parts.model(STILL, *still)
+        actions += launch_parts.model(STILL, *still, wheel_shape=value("wheel_shape"))
     return actions
 
 
