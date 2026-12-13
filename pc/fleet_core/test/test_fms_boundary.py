@@ -32,6 +32,9 @@ TRAFFIC_VOCABULARY = {
     "MoveOrderCmd", "NO_ROBOT", "RetreatCmd", "RobotIsolated", "SegmentOut", "ZoneView",
     # 막힘 처리 보완: 관제가 로봇에게 묻는 CheckClear와 그 답
     "BLOCKED_AT", "CLEAR", "CheckClearCmd", "NO_ANSWER",
+    # clean_avoid_path_check(사용자 12-13 18:30 지시 B1): 관제가 청소 로봇 planner에 길을 묻는 명령. 답은
+    # FleetManager.on_plan_path로 돌아온다
+    "PlanPathCmd",
 }
 
 

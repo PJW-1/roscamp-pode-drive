@@ -9,7 +9,8 @@ from dataclasses import dataclass, replace
 from itertools import pairwise
 
 from fleet_core.common.commands import PlanPathCmd
-from fleet_core.coverage import FOOTPRINT
+from fleet_core.coverage import FOOTPRINT, rounded
+from fleet_core.fleet_map.fleet_map import TURN_RADIUS_M
 from fleet_core.fleet_map.geometry import point_rect_distance, segment_rect_distance
 from fleet_core.fleet_map.keepout import keepout_rects
 
@@ -17,6 +18,12 @@ from fleet_core.fleet_map.keepout import keepout_rects
 PATH_STEP_M = 0.01  # 길을 따라 이 간격으로 걷는다(전역 비용 지도 칸 2.5 cm보다 잘게)
 TURN_STEP_RAD = math.radians(5)  # 처음 · 끝 제자리 돌기를 이 간격으로 본다(뒤 모서리 0.0845 m에서 7 mm)
 BODY_REACH_M = max(math.hypot(x, y) for x, y in FOOTPRINT)  # 몸 중심에서 가장 먼 꼭짓점(뒤 모서리 0.0845)
+# 이웃한 두 표본 사이에서 몸 위 점이 움직이는 거리의 반(곧은 걸음 1 cm, 제자리 돌기 5°에서 가장 먼 꼭짓점의 호).
+# 표본마다 여유에 이만큼 더해 보면 표본 사이 어디서도 여유가 지켜진다(틈은 점 위치에 대해 1-립시츠)
+SAMPLE_SLACK_M = max(PATH_STEP_M, BODY_REACH_M * TURN_STEP_RAD) / 2
+PLAN_ANSWER_USE_S = 1.0  # 받은 답은 이 안에 써야 한다(보류 등으로 늦게 쓰면 건너뛴다)
+PLAN_MOVED_M = 0.02  # 물은 때보다 이만큼 넘게 움직였으면 답을 쓰지 않는다
+PLAN_TURNED_RAD = math.radians(5)
 
 
 # ---- 치명 칸만 담은 비용 지도: 칸 번호 j * width + i ----
@@ -167,8 +174,16 @@ def body_rect_gap(poly, rect) -> float:
                for a, b in zip(poly, poly[1:] + poly[:1], strict=True))
 
 
+def driven_path(pts) -> list:
+    """로봇(pode_fsm)이 실제로 따라갈 길: 받은 꺾은선의 모서리를 turn_radius_m(0.10)으로 둥글게 깎은 것
+    (pode_fsm geometry.joined_rest와 같은 계산, fleet_core.coverage.rounded)."""
+    return rounded(pts, TURN_RADIUS_M)
+
+
 def path_touch(poses, rects, lmap, margin: float) -> str:
-    """자세들 가운데 몸 + margin이 rects(금지 사각형)나 lmap 치명 칸(칸 사각형)에 닿는 첫 것의 까닭, 없으면 ""."""
+    """자세들 가운데 몸 + margin이 rects(금지 사각형)나 lmap 치명 칸(칸 사각형)에 닿는 첫 것의 까닭, 없으면 "".
+    표본 사이 움직임(SAMPLE_SLACK_M)만큼 더 엄하게 본다."""
+    margin = margin + SAMPLE_SLACK_M
     reach = BODY_REACH_M + margin
     for x, y, yaw in poses:
         poly = None
@@ -193,7 +208,6 @@ def path_touch(poses, rects, lmap, margin: float) -> str:
 # ---- 길을 묻고 기다리는 돌아가는 다리 하나 ----
 @dataclass
 class AvoidPlan:
-    plan_id: int
     line: int
     s0: float
     s_back: float
@@ -202,8 +216,12 @@ class AvoidPlan:
     yaw: float
     nodes: tuple  # 띠 안 지도 지점(쥐기 규칙 그대로)
     why: str
-    deadline: float
+    ask_by: float  # 이때까지 묻지 못하면(취소 정착 전 · 다른 goal) 건너뛴다
+    plan_id: int | None = None  # 물은 뒤에 정한다
+    deadline: float | None = None  # 답을 기다리는 상한(물은 때 + clean_avoid_path_timeout_s)
+    pose: tuple | None = None  # 물을 때 자세 (x, y, yaw)
     answer: tuple | None = None  # (점들, 까닭)
+    answered_at: float | None = None
 
 
 # ---- 청소 실행부(Cleaning)에 섞는 믹스인: 멈춤, 너머 빈자리로 돌아가기, 건너뛴 구간, 바퀴 끝 다시 시도 ----
@@ -371,13 +389,20 @@ class CleanAvoid:
 
     # ---- clean_avoid_path_check: planner에 길을 묻고(PlanPathCmd) 답을 기다린다 ----
     def _avoid_plan_ask(self, m, job, k, s0, s_back, start, back, leg, why) -> None:
+        """묻기를 걸어 둔다. 줄 goal을 방금 거뒀으므로 로봇이 서도록 취소 정착(settle_until)이 지난 뒤에 묻는다
+        (_avoid_plan_step). 정착 + 답 상한 안에 묻지 못하면 건너뛴다."""
         p = self.params
-        plan_id = self._next_goal_id()
-        job.avoid_plan = AvoidPlan(plan_id, k, s0, s_back, start, back, leg.end_yaw, leg.nodes,
-                                   why, self._clock() + p.clean_avoid_path_timeout_s)
-        self._out.append(PlanPathCmd(m.name, plan_id, back[0], back[1], leg.end_yaw))
-        self._event("INFO", "CLEAN_AVOID_PLAN", f"line {self._avoid_line_no(job, k)}: asks the "
-                    f"planner for a path to ({back[0]:.3f}, {back[1]:.3f}), stands still up to "
+        job.avoid_plan = AvoidPlan(k, s0, s_back, start, back, leg.end_yaw, leg.nodes, why,
+                                   self._clock() + p.arrival_settle_s + p.clean_avoid_path_timeout_s)
+
+    def _avoid_plan_send(self, m, job, ask, now: float) -> None:
+        p = self.params
+        ask.plan_id = self._next_goal_id()
+        ask.deadline = now + p.clean_avoid_path_timeout_s
+        ask.pose = (m.x, m.y, m.yaw)
+        self._out.append(PlanPathCmd(m.name, ask.plan_id, ask.back[0], ask.back[1], ask.yaw))
+        self._event("INFO", "CLEAN_AVOID_PLAN", f"line {self._avoid_line_no(job, ask.line)}: asks the "
+                    f"planner for a path to ({ask.back[0]:.3f}, {ask.back[1]:.3f}), stands still up to "
                     f"{p.clean_avoid_path_timeout_s:g} s", m.name)
 
     def on_plan_path(self, robot, plan_id, points, reason: str = "") -> None:
@@ -385,18 +410,40 @@ class CleanAvoid:
         시간 상한을 넘겨 온 답은 버린다(그 걸음에 건너뛴다)."""
         job = getattr(self, "_cleaners", {}).get(robot)
         ask = job.avoid_plan if job is not None else None
-        if ask is None or ask.plan_id != plan_id or ask.answer is not None:
+        if ask is None or ask.plan_id is None or ask.plan_id != plan_id or ask.answer is not None:
             return
-        if self._clock() > ask.deadline:
+        now = self._clock()
+        if now > ask.deadline:
             return
-        ask.answer = (list(points), reason)
+        ask.answer, ask.answered_at = (list(points), reason), now
+
+    def _avoid_plan_stale(self, m, ask, now: float) -> str:
+        """받은 답을 지금 써도 되는지. 늦게 쓰거나(보류 등) 물은 뒤 움직였으면 까닭."""
+        if now - ask.answered_at > PLAN_ANSWER_USE_S:
+            return f"the planner answer is stale ({now - ask.answered_at:.1f} s old)"
+        x, y, yaw = ask.pose
+        turned = abs(math.atan2(math.sin(m.yaw - yaw), math.cos(m.yaw - yaw)))
+        if math.dist((m.x, m.y), (x, y)) > PLAN_MOVED_M or turned > PLAN_TURNED_RAD:
+            return "the planner answer is stale (the cleaner moved after asking)"
+        return ""
 
     def _avoid_plan_step(self, m, job, now: float) -> None:
-        """답이 왔거나 시간이 지났으면 검사해 보내거나 건너뛴다. 아니면 그대로 선다."""
+        """묻기 전이면 정착을 기다려 묻고, 물은 뒤면 답이 왔거나 시간이 지났을 때 검사해 보내거나 건너뛴다.
+        아니면 그대로 선다."""
         from .cleaning import DETOUR, Detour
         ask, p = job.avoid_plan, self.params
+        if ask.plan_id is None:
+            if m.goal is None and not m.mode_wait and now >= m.settle_until:
+                self._avoid_plan_send(m, job, ask, now)
+            elif now > ask.ask_by:
+                job.avoid_plan = None
+                self._avoid_plan_skip(m, job, ask, "the go-around leg is refused: the cleaner did not "
+                                      "settle to ask the planner")
+            return
         if ask.answer is None and now <= ask.deadline:
             return
+        if m.mode_wait and ask.answer is not None and now - ask.answered_at <= PLAN_ANSWER_USE_S:
+            return  # 모드가 맞기 전에는 보내지 않는다. 상한 안에 맞지 않으면 늦은 답으로 건너뛴다
         job.avoid_plan = None
         points, reason = ask.answer or (None, "")
         lmap = self._avoid_map(m)
@@ -404,12 +451,15 @@ class CleanAvoid:
             refusal = f"the planner did not answer in {p.clean_avoid_path_timeout_s:g} s"
         elif not points:
             refusal = f"the planner gave no path ({reason or 'failed'})"
+        elif (stale := self._avoid_plan_stale(m, ask, now)):
+            refusal = stale
         elif lmap is None:
             refusal = "no fresh costmap to check the planned path"
         else:
             pts = [(m.x, m.y), *points]
-            refusal = path_touch(path_poses(pts, m.yaw, ask.yaw), keepout_rects(self.site, 0.0),
-                                 lmap, p.clean_avoid_path_margin_m)
+            # 로봇이 실제로 따라갈 길(모서리를 둥글게 깎은 것)로 본다
+            refusal = path_touch(path_poses(driven_path(pts), m.yaw, ask.yaw),
+                                 keepout_rects(self.site, 0.0), lmap, p.clean_avoid_path_margin_m)
         if not refusal:
             leg = self._leg(DETOUR, f"clean_detour_{ask.line}", pts, ask.yaw, ask.line)
             # 쥐기는 길 둘레 지점(clean_reach_m)에 곧은 띠 안 지점을 더한 것(줄이지 않는다)
