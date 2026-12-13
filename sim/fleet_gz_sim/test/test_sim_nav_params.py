@@ -559,15 +559,31 @@ def test_goal_controller_keeps_the_block_speed_when_no_cap_is_given(tmp_path):
     assert sim["controller_server"]["ros__parameters"][A3G] == _block()
 
 
-def test_an_empty_goal_controller_leaves_the_params_byte_for_byte(tmp_path):
+def test_an_empty_goal_controller_adds_no_block_and_matches_the_default_call(tmp_path):
+    blocks = yaml.safe_load(BLOCKS.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
+    base = yaml.safe_load(NAV.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
     for speed in (None, 0.10):
         a = _sim(NAV, tmp_path / "a.yaml", max_speed=speed)
         b = _sim(NAV, tmp_path / "b.yaml", max_speed=speed, goal_controller="")
         assert a.read_bytes() == b.read_bytes()
+        controllers = yaml.safe_load(b.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
+        # 블록 이름은 설정에도 목록에도 없고, 목록은 실물 목록 + 시뮬 자동 MPPI뿐이다(고치기 전과 같은 목록)
+        assert not set(blocks) & (set(controllers) | set(controllers["controller_plugins"]))
+        assert controllers["controller_plugins"] == [*base["controller_plugins"], "FollowPathMPPI"]
 
 
 def test_an_unknown_or_repeated_goal_controller_stops(tmp_path):
-    with pytest.raises(ValueError, match="FollowPathNope"):
+    with pytest.raises(ValueError, match="is not a block of"):
         _sim(NAV, tmp_path / "x.yaml", goal_controller="FollowPathNope")
-    with pytest.raises(ValueError, match="FollowPathMPPI"):
-        _sim(NAV, tmp_path / "y.yaml", goal_controller="FollowPathMPPI")
+    # 블록 이름이 base에 이미 있으면(설정만, 목록만) 멈춘다: 없는 이름 검사를 지나 중복 검사에 닿는다
+    for where in ("block", "list"):
+        data = yaml.safe_load(NAV.read_text(encoding="utf-8"))
+        controllers = data["controller_server"]["ros__parameters"]
+        if where == "block":
+            controllers[A3G] = _block()
+        else:
+            controllers["controller_plugins"] = [*controllers["controller_plugins"], A3G]
+        base = tmp_path / f"base_{where}.yaml"
+        base.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        with pytest.raises(ValueError, match="is already in"):
+            _sim(base, tmp_path / f"y_{where}.yaml", goal_controller=A3G)
