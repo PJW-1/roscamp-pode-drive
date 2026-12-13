@@ -4,6 +4,8 @@
 
 인용 표기: `브랜치:경로:줄`. 브랜치는 모두 `PJW-1/roscamp-pode-drive`의 `origin/` 아래다(이 PC 사본 `C:\Users\pjw\ros2camp\pode-drive`에서 `git show`로 읽음, fetch는 하지 않음). `[추측]`은 기록으로 확인하지 못한 짐작이다. `[계산]`은 기록의 숫자로 이 메모에서 셈한 값이다.
 
+브랜치를 적지 않은 `results/2026-12-09/…` · `results/2026-12-10/…` · `docs/lattice_마무리_2026-12-10.md` 인용은 모두 `origin/feat/lattice-hall-2026-12-09`에 있다(12-13 Codex 검토 뒤 `git cat-file`로 확인).
+
 ## 0. 한 줄 요약
 
 - 지난 Lattice(1 ~ 4차, 12-09 ~ 12-10)는 S자 길이 진열대 모서리에 닿아 미달로 닫혔다(`feat/lattice-hall-2026-12-09:docs/lattice_마무리_2026-12-10.md:8-9`).
@@ -60,7 +62,7 @@ Lattice 블록은 `with_planner`가 만든다(`feat/lattice-hall-2026-12-09:pode
 | 전역 inflation | `inflation_radius` 0.15, `cost_scaling_factor` 15.0 | 같은 파일 `:385-386` |
 | local costmap 칸 | 0.025 m(그때) | 같은 파일 `:320` |
 
-- Smac은 중심 칸 값이 "몸 외접원 비용"보다 낮으면 외곽선을 보지 않고 통과시키고, 높으면 다각형 외곽선 칸을 본다. 지난 판 진단 도구가 이 규칙을 흉내 냈다(`results/2026-12-09/lattice_prep/diag_detour.py:9-10`, `results/2026-12-09/lattice_prep/README.md:95`). Nav2 `jazzy` 코드에서는 `setFootprint(..., costmap_ros->getUseRadius(), findCircumscribedCost(...))`이고, 다각형인지 원인지는 costmap의 `getUseRadius()`가 정한다. 방향은 72칸으로 미리 계산한 몸을 쓴다(`GridCollisionChecker(_costmap_ros, 72u, node)`).
+- Smac은 중심 칸 값이 "몸 외접원 비용"보다 낮으면 외곽선을 보지 않고 통과시키고, 높으면 다각형 외곽선 칸을 본다. 지난 판 진단 도구는 이 생략 없이 늘 외곽선 칸을 보는 근사 검사다(`results/2026-12-09/lattice_prep/diag_detour.py:7-9`). 그래서 자세 하나하나의 판정은 Smac과 다를 수 있다고 그 판이 적었다(`results/2026-12-09/lattice_prep/README.md:95`). Nav2 `jazzy` 코드에서는 `setFootprint(..., costmap_ros->getUseRadius(), findCircumscribedCost(...))`이고, 다각형인지 원인지는 costmap의 `getUseRadius()`가 정한다. 방향은 72칸으로 미리 계산한 몸을 쓴다(`GridCollisionChecker(_costmap_ros, 72u, node)`).
 
 ### 1.4 이 메모에서 확인한 Nav2 Jazzy 이름
 
@@ -69,7 +71,7 @@ Lattice 블록은 `with_planner`가 만든다(`feat/lattice-hall-2026-12-09:pode
 - **`goal_heading_mode`, `allow_primitive_interpolation`, `coarse_search_resolution`, `cost_travel_multiplier`는 이 파일에 없다.** `cost_travel_multiplier`는 Smac 2D 파라미터다(12-12 Smac 2D 판이 2.0으로 씀, `exp/a3g-smac2d-gz-2026-12-12:results/2026-12-12/a3g_smac2d/README.md:12`). `goal_heading_mode`와 `allow_primitive_interpolation`은 Jazzy 뒤 판(Kilted · Rolling)에 있는 것으로 안다. [추측] 로봇과 PC에 깔린 Jazzy 바이너리 판이 GitHub 브랜치 끝과 같은지는 보지 않았다. 확인 방법: `ros2 param list /pode1/planner_server | grep GridBased`.
 - 같은 날 `node_lattice.cpp`(jazzy)에서 비용 계산을 읽었다:
   - 제자리 회전 조각(`trajectory_length < 1e-4`): `rotation_penalty * (1.0 + cost_penalty * normalized_cost)`.
-  - 이동 조각: 길이를 칸 수로 바꾼 값(`trajectory_length / grid_resolution`) × (`1 - retrospective_penalty` + `cost_penalty * normalized_cost`). `normalized_cost` = 칸 값 / 252.
+  - 이동 조각: 길이를 칸 수로 바꾼 값(`trajectory_length / grid_resolution`) × (`travel_distance_reward` + `cost_penalty * normalized_cost`). `normalized_cost` = 칸 값 / 252. `travel_distance_reward`는 `1 - retrospective_penalty`로 본다([추측], 이 식의 정의 줄은 보지 않음). 곧은 조각은 이 값 그대로이고, 굽는 조각은 앞 조각과 같은 쪽으로 돌면 `non_straight_penalty`(1.05)를, 반대쪽이면 `non_straight_penalty + change_penalty`를 곱한다. 후진이면 `reverse_penalty`를 더 곱한다(12-13 Codex 검토 뒤 jazzy `node_lattice.cpp` `getTraversalCost` 299 ~ 344줄로 확인). 아래 2.2 계산은 곧은 조각과 제자리 회전만 쓴다.
   - 해석적 확장은 후진이 없으면 Dubins다(지난 판도 같은 것을 적음, `results/2026-12-09/lattice_prep/README.md:116`).
 - 운용 제약(지난 판에서 확인): 한 planner_server에 Lattice를 둘 이상 올리면 움직임 표가 `static`이라 값이 섞이고, 실행 중 `lattice_filepath`를 바꾸면 옛 조각이 남는다(`results/2026-12-09/lattice_prep/README.md:146-147`). 갈래마다 새로 띄워야 한다.
 
@@ -79,7 +81,7 @@ Lattice 블록은 `with_planner`가 만든다(`feat/lattice-hall-2026-12-09:pode
 
 1. **S자가 난 다리는 M_E→Q2다.** M_E (1.645, 0.55), 방향 값 없음 → 출발 방향은 다리 방향(약 −88°, 남쪽). Q2 (1.66, 0.15), `yaw_deg: 0`(동쪽)(`origin/main:pc/fleet_core/fleet_core/data/fleet_map_v7.yaml:93,98`, 출발 방향 규칙은 `exp/a3g-smac2d-gz-2026-12-12:results/2026-12-11/narrow_gap_costmap/headless/plan_compare.py`의 `legs()`, 출발 −88°는 `results/2026-12-10/lattice_gz3/README.md:65`).
 2. **길 모양:** "동쪽으로 나갔다가 남서쪽으로 꺾인 뒤, 도착 방향 0°에 맞추려고 다시 동쪽으로 감아 들어간다"(`feat/lattice-hall-2026-12-09:results/2026-12-10/lattice_gz3/README.md:35`). 4차 판 1의 첫 계획 점은 (1.697, 0.416) → (1.659, 0.287) → (1.598, 0.232) → (1.593, 0.178) → Q2 0°였고, 로봇은 −161° 쪽으로 돌며 내려가다 남동 모서리 (1.574, 0.364)에 닿았다(`results/2026-12-10/lattice_gz4/README.md:40`).
-3. **S자는 반지름 0.05 조각에서 나왔다.** 같은 장면을 반지름 0.15 조각(해석적 확장 끔, padding 0)으로 돈 2차는 접촉 0, 5판 통과였다(`results/2026-12-09/lattice_gz/summary.md`의 M_E→Q2 행, `results/2026-12-10/lattice_gz3/README.md:37`).
+3. **S자 접촉은 반지름 0.05 조각에서 났다.** 같은 장면을 반지름 0.15 조각(해석적 확장 끔, padding 0)으로 돈 2차는 접촉 0, 5판 통과였다. 다만 기록은 접촉이 없었다고만 하고, 그때 길이 S자였는지는 적지 않았다(`results/2026-12-09/lattice_gz/summary.md`의 M_E→Q2 행, `results/2026-12-10/lattice_gz3/README.md:37`).
 4. **padding을 0 → 0.01로 올려도 막지 못했다**(`docs/lattice_마무리_2026-12-10.md:22,109`). 컨트롤러를 MPPI A3f로 바꾸면 5판 중 3판이 북동 모서리 (1.574, 0.404)에 닿았다(`exp/lattice-mppi-a3f-2026-12-10`, `docs/lattice_마무리_2026-12-10.md:83-93`).
 5. **회전 값:** Nav2 기본 `rotation_penalty` 5.0에서는 다섯 다리가 제자리에서 돌지 않고 크게 돌았다(E-2→E-3이 동쪽 0.98 m까지 갔다 옴). 0.5로 낮추자 다섯이 NavFn 수준이 됐다(`results/2026-12-09/lattice_prep/README.md:192`).
 6. **최소 회전 반지름:** O_OUT→O_IN의 U자 고리는 벌점 넷을 바꿔도 줄지 않고 반지름 0.05 조각에서만 사라졌다(`results/2026-12-09/lattice_prep/README.md:112`, Gazebo 3차 `results/2026-12-10/lattice_gz3/README.md:29`).
@@ -88,18 +90,18 @@ Lattice 블록은 `with_planner`가 만든다(`feat/lattice-hall-2026-12-09:pode
 
 ### 2.2 계산으로 본 것
 
-- [계산] 1.4의 비용식으로 빈 곳(칸 값 0)에서 90° 제자리 회전 = 회전 조각 4개 × `rotation_penalty`. 0.5이면 2.0이고, 이동 1칸 값이 0.985이므로 직진 약 2칸이다. 2.5 cm 칸에서 약 5 cm, **1 cm 칸에서 약 2 cm** 값이다. 같은 `rotation_penalty`라도 칸이 작아지면 회전이 상대적으로 비싸진다.
+- [계산] 1.4의 비용식으로 빈 곳(칸 값 0)에서 90° 제자리 회전 = 회전 조각 4개 × `rotation_penalty`. 0.5이면 2.0이고, 이동 1칸 값이 0.985이므로 직진 약 2칸이다. 2.5 cm 칸에서 약 5 cm, **1 cm 칸에서 약 2 cm** 값이다. 같은 `rotation_penalty`라도 칸이 작아지면 실제 이동 거리에 견준 회전 값이 **싸진다**(12-13 Codex 검토로 방향을 고침). 3.2의 칸별 값(1 cm 0.5, 2.5 cm 0.2)은 이 둘을 실제 거리로 비슷하게 맞추려는 것이다.
 - [계산] 5.0이면 90°가 약 20칸(2.5 cm 칸에서 0.51 m), 180°가 약 1.0 m 값이다. 기록 5의 "동쪽 0.98 m까지 갔다 옴"과 크기가 맞는다.
 - [계산] 칸 값이 높은 곳(벽 · 진열대 가까이)에서는 회전 값에 최대 `1 + 2.0 × 1` = 3배가 붙는다. Q2는 x 1.66이고 기록 7의 벽 칸 x 1.738까지 0.078 m라 inflation 안이다.
-- [계산] Q2에서 남쪽(−90°) → 동쪽(0°)으로 제자리에서 돌면 14점 몸의 x 최대는 1.723 m, y 최소는 0.087 m다. 벽 칸 x 1.738보다 1.5 cm 안쪽이라 몸 모양으로는 Q2에서 돌 수 있다.
+- [계산] Q2에서 남쪽(−90°) → 동쪽(0°)으로 제자리에서 돌면 14점 몸의 x 최대는 1.723 m, y 최소는 0.087 m다. 벽 칸 x 1.738보다 1.5 cm 안쪽이다. 이것은 그 벽 하나에 대한 계산이다: 회전하는 동안의 다른 장애물, 지도 칸 면적, padding은 넣지 않았으므로 Q2에서 돌 수 있다고 확정하지 않는다([추측], D2 헤드리스 표의 몸 다각형 최소 거리로 확인할 것).
 
 ### 2.3 원인 짐작
 
-- [추측] 주된 원인은 "도착 방향 0° 칸을 꼭 맞춰야 한다"는 조건과 Q2 주변의 높은 칸 값이 겹친 것이다. Q2에서 제자리로 돌면 inflation 속 회전 값(최대 3배)을 치르고, 반지름 0.05 조각이면 서쪽 빈 곳으로 호를 그려 돌아 들어오는 값이 그보다 싸거나 비슷해진다. 반지름 0.15에서는 그 호가 너무 커서 이 S자가 나오지 않았다(기록 3과 맞음). 탐색이 실제로 두 길에 매긴 값은 재지 않았다.
+- [추측] 주된 원인은 "도착 방향 0° 칸을 꼭 맞춰야 한다"는 조건과 Q2 주변의 높은 칸 값이 겹친 것이다. Q2에서 제자리로 돌면 inflation 속 회전 값(최대 3배)을 치르고, 반지름 0.05 조각이면 서쪽 빈 곳으로 호를 그려 돌아 들어오는 값이 그보다 싸거나 비슷해진다. 반지름 0.15에서는 그 호가 너무 커서 이 S자가 나오지 않았을 수 있다(기록 3은 접촉이 없었다는 것만 말하므로 길 모양은 모른다). 탐색이 실제로 두 길에 매긴 값은 재지 않았다.
 - [추측] `smooth_path`(기본 true)의 다듬기가 제자리 회전 꺾임을 호로 펴서 S자를 키웠을 수 있다. 지난 판은 다듬기 전 길을 남기지 않았다.
 - [추측] 16방향 칸이 고르지 않아(26.57°, 63.43° 등) 다리 방향과 칸이 어긋나면 지그재그가 생길 수 있다. M_E→Q2(거의 −90°)에는 크게 해당하지 않는다.
 - 위 셋을 가르는 진단은 4절 3번이다.
-- 확인한 것: 접촉은 S자의 서쪽으로 꺾이는 자리에서 났고(기록 2), RPP · MPPI가 그 길에서 몇 mm만 벗어나도 닿을 만큼 길이 모서리에 붙어 있었다(4차 성공 판도 0.5 ~ 2.6 cm, `docs/lattice_마무리_2026-12-10.md:98`).
+- 확인한 것: 접촉은 S자의 서쪽으로 꺾이는 자리에서 났다(기록 2). RPP 판(3차)은 계획이 padding 0으로 모서리에 1 cm까지 붙어 RPP가 몇 mm만 벗어나도 한계 아래로 들어갔다(`results/2026-12-10/lattice_gz3/README.md:36`). 4차 성공 판도 모서리를 0.5 ~ 2.6 cm로 스쳤다(`docs/lattice_마무리_2026-12-10.md:98`). MPPI 판의 실패는 다르다: 계획의 동쪽 볼록한 부분을 따르지 않고 곧장 남쪽 · 남서쪽으로 내려가 북동 모서리에 닿았고, 그 판들의 첫 계획은 모서리에서 9 ~ 12 cm 떨어져 있었다(`docs/lattice_마무리_2026-12-10.md:93`).
 
 ## 3. 무엇을 바꾸나 (제안값과 까닭)
 
@@ -147,7 +149,7 @@ Lattice 블록은 `with_planner`가 만든다(`feat/lattice-hall-2026-12-09:pode
   | GAP_S | −7.4° | 나눈 goal 중간점(`via: true`) | `:94` |
 
   방향이 없는 노드(O_OUT, M_E, W_X 등)는 헤드리스 도구가 다리 방향을 쓴다(`plan_compare.py`의 `_yaw`). 실물 관제가 이 노드에 어떤 방향을 보내는지는 이 메모에서 확인하지 못했다(5절 질문 3).
-- 제안 G1(첫 판): **Lattice로 계획할 때만, 계획에 넣는 goal 방향을 "출발점 → 도착점 방향"(다리 방향)으로 바꾸고, 받은 길의 마지막 자세에 원래 goal 방향을 다시 적는다.** 그러면 계획기는 도착 방향 때문에 S자를 그릴 까닭이 없고, RPP는 길 끝 자세의 방향으로 제자리에서 맞춘다. 코드가 든다: 행동 트리의 ComputePathToPose 앞뒤에 붙는 작은 노드나 planner 감싸개 중 하나. [추측] RPP가 끝에서 맞추는 방향은 받은 길 마지막 자세의 방향이다(지난 판 기록에는 없음, 코드로 확인할 것).
+- 제안 G1(첫 판): **Lattice로 계획할 때만, 계획에 넣는 goal 방향을 "출발점 → 도착점 방향"(다리 방향)으로 바꾸고, 받은 길의 마지막 자세에 원래 goal 방향을 다시 적는다.** 그러면 계획기는 도착 방향 때문에 S자를 그릴 까닭이 없고, RPP는 길 끝 자세의 방향으로 제자리에서 맞춘다. 코드가 든다: 행동 트리의 ComputePathToPose 앞뒤에 붙는 작은 노드나 planner 감싸개 중 하나. [추측] RPP가 끝에서 맞추는 방향은 받은 길 마지막 자세의 방향이다(지난 판 기록에는 없음, 코드로 확인할 것). 12-13 D3 · D4 Gazebo 판의 controller는 사용자 지시대로 A3g다(RotationShim → MPPI 사슬). A3g가 끝 방향을 맞추는지도 판에서 확인한다. **G1의 한계(12-13 Codex 검토):** G1은 방향을 푸는 것이 아니라 다른 도착 방향(다리 방향)을 강제한다. 그래서 S자가 없어져도 원래 도착 방향만이 원인이었다고 단정할 수 없다. 또 끝 자세의 방향만 다시 적으면, 그 방향까지의 제자리 회전은 전역 계획의 충돌 검사에 들어가지 않는다. 끝 회전 자리의 몸 다각형 여유를 따로 재야 한다(D2 표의 몸 최소 거리에 끝 회전을 넣는다).
 - 제안 G2(갈래): G1에서 E-1 ~ E-3만 원래 방향으로 계획한다. 도킹 입구는 다음 동작이 마커 도킹이라, 곧게 들어오는 길이 도킹에 유리한지 본다. 다만 RPP가 어차피 끝에서 맞추므로 꼭 필요한 근거는 기록에 없다.
 - 헤드리스 진단은 코드 없이 할 수 있다: 판 도구에서 goal 방향을 다리 방향으로 바꿔 ComputePathToPose를 부르면 G1의 길을 그대로 본다.
 
@@ -155,14 +157,14 @@ Lattice 블록은 `with_planner`가 만든다(`feat/lattice-hall-2026-12-09:pode
 
 | 항목 | 제안 | 까닭 |
 |---|---|---|
-| 전역 몸 | **14점 다각형**(`global_footprint:=poly`, 지난 브랜치 함수 그대로) | main 전역 몸은 0.056 정사각형 + padding 0.01 = 반변 0.066 m다(`origin/main:pode/pode_nav_config/params/nav2_params.yaml:359,361`). 실제 몸 뒤쪽은 x −0.076이라([계산] 뒤 모서리 (−0.076, ±0.037)) 이 정사각형이 뒤 1 cm를 덮지 못하고, 앞(실제 +0.040)은 2.6 cm 넘게 덮는다. Lattice는 몸을 돌려 가며 보므로 실제 모양이 맞다 |
-| 전역 padding | **0.005**(첫 판), 갈래 0과 0.01 | 0.186 m 급행 띠에서 몸 폭 0.112 + 2 × padding이 남는 여유: 0.005면 한쪽 3.2 cm, 0.01이면 2.7 cm([계산]). 4차 0.01도 S자 접촉은 못 막았으니(2.1의 4), padding으로 모서리를 막기보다 S자 자체를 없애는 쪽이 먼저다 |
-| inflation | `inflation_radius` 0.15 그대로 | Smac은 중심 칸 값이 외접원 비용 이상일 때만 다각형을 본다(1.3). 외접 반지름 0.0845 + padding보다 inflation이 커야 그 비용이 0보다 크다. 0.15면 맞는다 |
+| 전역 몸 | **14점 다각형**(`global_footprint:=poly`, 지난 브랜치 함수 그대로). 판에서 실제로 들어간 footprint와 `inflation_radius`를 읽어 남긴다(다각형으로 보는지는 costmap의 `getUseRadius()`와 중심 칸 값이 정한다, 1.3) | main 전역 몸은 0.056 정사각형 + padding 0.01 = 반변 0.066 m다(`origin/main:pode/pode_nav_config/params/nav2_params.yaml:359,361`). 실제 몸 뒤쪽은 x −0.076이라([계산] 뒤 모서리 (−0.076, ±0.037)) 이 정사각형이 뒤 1 cm를 덮지 못하고, 앞(실제 +0.040)은 2.6 cm 넘게 덮는다. Lattice는 몸을 돌려 가며 보므로 실제 모양이 맞다 |
+| 전역 padding | **0.005**(첫 판), 갈래 0과 0.01 | 0.186 m 급행 띠에서 몸 폭 0.112 + 2 × padding이 남는 여유: 0.005면 한쪽 3.2 cm, 0.01이면 2.7 cm([계산], 몸 폭 방향만 본 어림). padding은 다각형을 모든 방향으로 같은 거리만큼 평행으로 넓히지 않고 꼭짓점을 x · y 부호 쪽으로 옮긴다(`results/2026-12-09/lattice_prep/diag_detour.py:53-56`의 근사와 같은 뜻으로 봄, [추측]). 4차 0.01도 S자 접촉은 못 막았으니(2.1의 4), padding으로 모서리를 막기보다 S자 자체를 없애는 쪽이 먼저다 |
+| inflation | `inflation_radius` 0.15 그대로 | Smac은 중심 칸 값이 외접원 비용 이상일 때만 다각형을 본다(1.3). 외접 반지름(padding 없이 0.0845, padding을 넣으면 꼭짓점 이동에 따라 조금 커짐)보다 inflation이 커야 그 비용이 0보다 크다. 0.15면 맞는다 |
 | 충돌 판정 칸 | L1 1 cm | 2.5 cm 칸에서는 모서리가 한 칸 가까이 부풀거나 덜 칠해졌다(`docs/lattice_마무리_2026-12-10.md:120,127`) |
 
 ### 3.5 이번에 바꾸지 않는 것
 
-- 컨트롤러(RPP)와 local costmap. 계획기만 바꿔서 원인을 가른다.
+- 컨트롤러와 local costmap. 계획기만 바꿔서 원인을 가른다. 지난 판은 RPP(1 ~ 4차)와 MPPI A3f였고, 12-13 D3 · D4 Gazebo 판은 사용자 지시대로 A3g로 고정한다.
 - 청소 로봇은 Lattice 대상에서 빠진다(지난 브랜치가 거절, `pode_nav_params.py:150-152`).
 
 ## 4. 다음 단계 확인 목록

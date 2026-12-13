@@ -1,0 +1,21 @@
+# D2 헤드리스(README 1.4 규칙)로 고른 갈래 L1. goal 방향 규칙: g2 (g2 = E-1 · E-2 · E-3만 원래 방향, 그 밖은 출발 → 도착 방향을 보냄)
+# lattice_filepath는 이 PC WSL 경로다. Gazebo 판에서 쓸 자리로 바꾼다
+planner_server:
+  ros__parameters:
+    GridBased:
+      plugin: nav2_smac_planner::SmacPlannerLattice
+      lattice_filepath: /mnt/c/Users/pjw/ros2camp/wt/lattice-1213/results/2026-12-13/lattice_headless/primitives/diff_r005_res001.json
+      rotation_penalty: 0.5
+      analytic_expansion_max_length: 0.0
+      allow_reverse_expansion: false
+      tolerance: 0.05
+      allow_unknown: true
+      smooth_path: true
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      footprint: '[[0.040, 0.021], [0.036, 0.031], [0.029, 0.056], [-0.029, 0.056],
+        [-0.049, 0.049], [-0.071, 0.042], [-0.076, 0.037], [-0.076, -0.037], [-0.071,
+        -0.042], [-0.049, -0.049], [-0.029, -0.056], [0.029, -0.056], [0.036, -0.031],
+        [0.040, -0.021]]'
+      footprint_padding: 0.005

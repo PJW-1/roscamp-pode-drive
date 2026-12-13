@@ -1,0 +1,4 @@
+label,scene,leg,start,goal,i,ok,error_code,error_msg,plan_ms,wall_ms,length_m,poses,goal_yaw_sent_deg,goal_yaw_deg
+navfn,cart_side,E-3->Q2,E-3,Q2,0,True,0,,2.071,11.46,1.111,221,0.0,0.0
+navfn,cart_side,E-3->Q2,E-3,Q2,1,True,0,,0.587,7.73,1.111,221,0.0,0.0
+navfn,cart_side,E-3->Q2,E-3,Q2,2,True,0,,0.516,9.03,1.111,221,0.0,0.0

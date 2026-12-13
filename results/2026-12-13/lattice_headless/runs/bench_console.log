@@ -1,0 +1,25 @@
+start 2026-12-13 19:08:07
+2026-12-13 19:08:07 heavy slot .heavy_run.lock2 taken by pid 148141: bash run.sh 3
+cart_side: rect (0.799, 0.264, 0.919, 0.364), map 228x128, cells 143
+cart_aisle: rect (0.8, 0.0875, 0.92, 0.1875), map 228x128, cells 132
+navfn.map rc=0 active_s 4.0
+navfn.cart_side rc=0 active_s 5.5
+navfn.cart_aisle rc=0 active_s 5.6
+L1.map rc=0 active_s 8.7
+L1.cart_side rc=0 active_s 5.6
+L1.cart_aisle rc=0 active_s 5.5
+L1s.map rc=0 active_s 5.4
+L1s.cart_side rc=0 active_s 6.9
+L1s.cart_aisle rc=0 active_s 5.4
+L1r.map rc=0 active_s 8.9
+L1r.cart_side rc=0 active_s 8.0
+L1r.cart_aisle rc=0 active_s 5.6
+L1g0.map rc=0 active_s 5.6
+L1g0.cart_side rc=0 active_s 4.6
+L1g0.cart_aisle rc=0 active_s 5.8
+# D2 헤드리스 길 비교 요약
+
+원자료 `runs/`, 끝까지 돈 판: 예. 정의는 README 1.3.
+
+## 갈래 합계
+
