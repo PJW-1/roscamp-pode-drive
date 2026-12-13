@@ -33,6 +33,7 @@ A3G = "FollowPathMPPI_G_settle_A3_e_f_g"  # 월요일 운반 로봇 goal control
 O_IN_DIR = Path("results/2026-12-02/cleaner_h4/gz")  # 원본 o_in_wait.py(빌드 소스 트리)
 CART_END_TOL_S = 3.0     # 카트 기록이 판 끝에서 이 안까지 있어야 "판 끝까지 둠"
 O_IN_STEP_S = 1.0        # 청소 로봇 상태 표본 사이가 이보다 길면 그 사이는 "보지 못한 시간"으로 센다(평소 약 0.2 s)
+O_IN_MIN_S = 3.0         # 원본 o_in_wait.MIN_S: 이보다 짧게 선 구간은 원본이 버린다
 CLEAN_AVOID_LINE = re.compile(r"^params clean_avoid (\S+)\s*$", re.M)
 O_IN_BLOCKED_S = 191.6   # 사용자 12-13 18:30: 청소 로봇이 O_IN 앞에 이보다 오래 서 있으면 막힘
 FRESH_S = 5.0            # 끝 상태로 볼 robots.csv 줄은 판 끝에서 이 안
@@ -193,12 +194,16 @@ def o_in_whole_run(src: Path, run: Path) -> tuple[float | None, list, int]:
 
 
 def o_in_unobserved(times: list[float], run_start: float | None, run_end: float | None) -> float | None:
-    """판 안에서 청소 로봇 상태를 보지 못한 시간의 합: 판 시작 → 첫 표본, O_IN_STEP_S 넘는 표본 사이, 마지막 표본 → 판 끝.
-    판 시작 · 끝은 관제 기록과 robots.csv(시나리오 모니터, 따로 쓰는 파일) 가운데 바깥쪽. 표본이 둘 미만이면 None."""
+    """판 안에서 청소 로봇 상태를 보지 못한 시간의 상한: 판 시작 → 첫 표본, 표본 사이, 마지막 표본 → 판 끝 가운데
+    O_IN_STEP_S 넘는 구간마다 그 길이와 양옆 O_IN_MIN_S씩(원본이 버린 짧은 정지가 그 구간과 이어져 셀 만큼 길어질 수 있다,
+    Codex 4회차 · 사용자 12-13 (가)). 판 시작 · 끝은 관제 기록과 robots.csv(시나리오 모니터, 따로 쓰는 파일) 가운데 바깥쪽.
+    원본이 이미 정지로 센 빈틈도 다시 더하므로 상한은 보수적이다(기준을 지킨 판이 판정 못 함이 될 수는 있어도 거짓 합격은 없다).
+    표본이 둘 미만이면 None."""
     if len(times) < 2 or run_start is None or run_end is None:
         return None
-    gaps = [b - a for a, b in zip(times, times[1:]) if b - a > O_IN_STEP_S]
-    return round(max(0.0, times[0] - run_start) + sum(gaps) + max(0.0, run_end - times[-1]), 3)
+    spans = [times[0] - run_start] + [b - a for a, b in zip(times, times[1:])] + [run_end - times[-1]]
+    spans = [g for g in spans if g > O_IN_STEP_S]
+    return round(sum(spans) + 2 * O_IN_MIN_S * len(spans), 3)
 
 
 def o_in_item(orig: float | None, whole: float | None, unobserved: float | None) -> bool | None:

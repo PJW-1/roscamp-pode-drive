@@ -215,15 +215,20 @@ def test_o_in_whole_run_uses_the_original_count_without_the_245_s_cut(tmp_path):
 
 def test_o_in_unobserved_time_counts_start_middle_and_end_gaps():
     times = [11.5 + 0.2 * i for i in range(100)]            # 11.5 .. 31.3, 0.2 s 간격
-    assert fj.o_in_unobserved(times, 0.0, 31.3) == 11.5      # 기동 중 첫 표본까지
-    assert fj.o_in_unobserved(times, 0.0, 341.3) == 11.5 + 310.0   # 기록이 31.3에서 끊김, 판은 341.3까지
-    holed = [t for t in times if not 15.0 < t < 25.0]       # 가운데 10 s 비움
-    assert abs(fj.o_in_unobserved(holed, 11.5, 31.3) - 10.2) < 1e-6
+    # 보지 못한 구간(1 s 넘는 것)마다 양옆에 원본이 버리는 짧은 정지 3 s씩을 더한다(사용자 12-13 (가))
+    assert fj.o_in_unobserved(times, 0.0, 31.3) == 11.5 + 6.0          # 기동 중 첫 표본까지
+    assert fj.o_in_unobserved(times, 0.0, 341.3) == 11.5 + 6.0 + 310.0 + 6.0   # 기록이 31.3에서 끊김
+    holed = [t for t in times if not 15.0 < t < 25.0]                   # 가운데 10 s 비움
+    assert abs(fj.o_in_unobserved(holed, 11.5, 31.3) - (10.2 + 6.0)) < 1e-6
+    assert fj.o_in_unobserved(times, 11.0, 31.8) == 0.0                 # 1 s 안의 끝 빈틈은 평소 간격
     assert fj.o_in_unobserved([5.0], 0.0, 10.0) is None
 
 
 def test_o_in_item_fails_when_counted_over_and_is_undetermined_when_gaps_could_hide_a_block():
-    assert fj.o_in_item(75.4, 90.1, 11.5) is True           # 12-12 r6pk0 판 1 값
+    assert fj.o_in_item(75.4, 90.1, 11.5 + 6.0) is True     # 12-12 r6pk0 판 1 값
+    # Codex 4회차 예: 190 s를 셈, 마지막 2.8 s 정지(원본은 버림) 뒤 1.6 s 못 봄 → 실제 194.4 s일 수 있다
+    unobs = fj.o_in_unobserved([0.2 * i for i in range(951)], 0.0, 190.0 + 1.6)
+    assert unobs == 1.6 + 6.0 and fj.o_in_item(185.0, 190.0, unobs) is None
     assert fj.o_in_item(75.4, 200.0, 0.0) is False          # 245 s 뒤에 막힘
     assert fj.o_in_item(195.0, 195.0, 0.0) is False
     assert fj.o_in_item(75.4, 90.1, 150.0) is None          # 보지 못한 시간이 막힘을 숨길 수 있음
