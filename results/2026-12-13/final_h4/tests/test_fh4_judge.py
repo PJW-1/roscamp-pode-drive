@@ -60,7 +60,8 @@ def test_clean_stuck_record_stand_time_and_self_resolution():
           {"time_s": "75", "source": "pode3", "code": "CLEAN_SENT"},
           {"time_s": "60", "source": "pode1", "code": "CLEAN_SENT"}]
     rec = fj.clean_stuck_record(ev, track)
-    assert rec == [{"t": 55.0, "stand_s": 15.0, "self_resolved": True, "next_clean_event": "CLEAN_SENT"}]
+    assert rec == [{"t": 55.0, "stand_s": 15.0, "moved_t": 70.0, "self_resolved": True,
+                    "next_clean_event": "CLEAN_SENT", "next_clean_event_t": 75.0}]
 
 
 def test_clean_stuck_that_never_moves_is_not_resolved():
@@ -145,3 +146,57 @@ def test_ctl_probe_reads_every_default_controller_in_a_tree():
     xml = ('<ControllerSelector selected_controller="{c}" default_controller="FollowPath" topic_name="a"/>'
            f'<ControllerSelector selected_controller="{{g}}" default_controller="{A3G}" topic_name="b"/>')
     assert cp.tree_defaults(xml) == ["FollowPath", A3G]
+
+
+def test_clean_avoid_must_match_the_expectation():
+    on = {"clean_avoid": [False, True], "dock_front": [True, False]}
+    off = {"dock_front": [True, False]}
+    assert fj.clean_avoid_ok(on, "on")[0] is True and fj.clean_avoid_ok(off, "off")[0] is True
+    assert fj.clean_avoid_ok(off, "on")[0] is False   # A3 합격인데 프로필이 켜지 않음
+    assert fj.clean_avoid_ok(on, "off")[0] is False   # 꺼야 하는데 켜짐
+    assert fj.clean_avoid_ok(None, "off")[0] is False
+
+
+def _mover(end=None, remove=None, last_model=340.0, place=True):
+    rows = [{"t": 0.0, "ev": "start"}]
+    if place:
+        rows.append({"t": 9.8, "ev": "place", "name": "ca_cart", "ok": True})
+    rows += [{"t": float(t), "ev": "model", "name": "ca_cart"} for t in range(10, int(last_model) + 1, 10)]
+    if end is not None:
+        rows.append({"t": end, "ev": "end", "why": "laps_end"})
+    if remove is not None:
+        rows.append({"t": remove, "ev": "remove", "name": "ca_cart", "ok": True})
+    return rows
+
+
+def test_the_cart_must_stay_until_the_run_end():
+    assert fj.cart_held(_mover(), 341.3)[0] is True
+    # 판 끝에 mover를 끈 기록(end · remove)은 괜찮다
+    assert fj.cart_held(_mover(end=341.0, remove=341.0), 341.3)[0] is True
+    # 판 중간에 끝나 카트를 치움(--hold가 안 걸림 등)
+    ok, why, _ = fj.cart_held(_mover(end=213.4, remove=213.4, last_model=210), 341.3)
+    assert ok is False and "before the run end" in why
+    # 카트 자세 기록이 판 끝보다 한참 앞에서 끊김(mover가 죽음)
+    ok, why, _ = fj.cart_held(_mover(last_model=200), 341.3)
+    assert ok is False and "last cart pose record" in why
+    assert fj.cart_held(_mover(place=False), 341.3)[0] is False
+    assert fj.cart_held(_mover(), None)[0] is None
+
+
+def test_o_in_whole_run_uses_the_original_count_without_the_245_s_cut(tmp_path):
+    src = tmp_path / "src"
+    mod = src / fj.O_IN_DIR
+    mod.mkdir(parents=True)
+    # 원본과 같은 서명의 가짜: until을 넘겨받는지 본다
+    (mod / "o_in_wait.py").write_text(
+        "def cleaner_wait_s(rec, cleaners, until=245.0):\n"
+        "    return (999.0 if until == float('inf') else 1.0), [('until', until)]\n", encoding="utf-8")
+    run = tmp_path / "run"
+    run.mkdir()
+    lines = [{"cleaners": ["pode3"]}, {"t": 1.0, "in": "on_robot_state", "args": ["pode3", 0.5, 0.6]},
+             {"t": 2.0, "in": "on_robot_state", "args": ["pode1", 0.5, 0.6]}]
+    (run / "fleet_record.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
+    sys.modules.pop("o_in_wait", None)
+    total, parts, n = fj.o_in_whole_run(src, run)
+    sys.modules.pop("o_in_wait", None)
+    assert total == 999.0 and parts == [("until", float("inf"))] and n == 1

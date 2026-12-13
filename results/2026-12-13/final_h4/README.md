@@ -12,7 +12,7 @@
 - 판: 장애물 없는 H4 3판(`1_on` ~ `3_on`) + 청소 줄 6 위에 카트를 둔 H4 2판(`4_on` · `5_on`).
   - 카트: 창 1 s2 자리와 크기(중심 (1.413, 0.638), 0.12 x 0.10 x 0.25 m, yaw 0, `ca_scenes.py` `SCENES["s2"]`). 첫 pode3 `CLEAN_LAP_START` 뒤 청소 로봇이 0.25 m 밖일 때 놓고 판 끝까지 둔다(`ca_mover.py --hold`).
   - 카트는 고정 길에서 0.244 m 떨어져 있다(가장 가까운 길 `express`, `fleet_map_v7.yaml`). 다만 12-13 W 출구 판(G4)에서 운반 로봇의 Nav2 다리가 카트 중심 7.7 cm 안을 지나간 적이 있어, 카트 때문에 운반 로봇이 돌아가거나 출고 · 만남 항목이 달라질 수 있다(창 1도 같은 주의를 전했다).
-- 실행: 칸 1 잠금 순서 맨 끝(창 3 라티스 뒤). `MSYS_NO_PATHCONV=1 wsl -e bash fh4_batch.sh <끝 커밋>`. 판마다 `run_fh4.sh`가 칸 1을 쥐고 놓는다. ROS 도메인 88.
+- 실행: 칸 1 잠금 순서 맨 끝(창 3 라티스 뒤, 창 3이 멈추면 창 1 B3 뒤). `FH4_CLEAN_AVOID=on|off WSLENV=FH4_CLEAN_AVOID/u MSYS_NO_PATHCONV=1 wsl -e bash fh4_batch.sh <끝 커밋>`. 이어 돌 때는 같은 커밋 · 같은 기대로 만든 뿌리만 받는다. 판마다 `run_fh4.sh`가 칸 1을 쥐고 놓는다. ROS 도메인 88.
 
 ## 2. 판 전 기준(판을 돌리기 전에 적음, 결과를 본 뒤 바꾸지 않음)
 
@@ -29,10 +29,10 @@
 | D2 · D3 | 도크 실패 0(DOCK_FAILED · 도크 GOAL_RETRY · DOCK_REAPPROACH · ROBOT_ISOLATED), WORK · OUTBOUND DOCKED 각 8 이상 | 원본 `dock_check.py` |
 | DOCK_FRONT 0 | events.csv의 `DOCK_FRONT` 줄 0(`dock_front` 끔 확인). events.csv가 비면 판정 못 함 | 여기서 셈 |
 | CLEAN_STUCK 0 | 판의 CLEAN_STUCK 0 | `h4_judge.py` `clean_stuck_sum_0` |
-| 청소 로봇 O_IN 앞 막힘 없음 | 청소 로봇이 O_IN 앞에 선 초 ≤ 191.6 s | `h4_judge.py` 판 행 `cleaner_o_in_s` |
+| 청소 로봇 O_IN 앞 막힘 없음 | 청소 로봇이 O_IN 앞에 선 초 ≤ 191.6 s. 원본 값(시뮬 245 s까지)과 같은 셈을 판 끝까지 한 값 둘 다. 청소 로봇 상태 표본이 없으면 판정 못 함 | `h4_judge.py` 판 행 `cleaner_o_in_s` + 원본 `o_in_wait.cleaner_wait_s`(판 끝까지) |
 
 - 주 1: 키트 `rel_gz_judge`와 G4 판정기의 "all robots IDLE"은 시작 때 `wait_ready`가 찍는 줄만 본다(12-13 창 2가 찾은 빈틈). 그래서 끝 상태를 따로 센다. `fleet_robots.csv`는 바뀔 때만 찍어 판이 IDLE 순간 끝나면 마지막 바뀜이 빠질 수 있으므로(12-12 r6pk0 판 1: pode3 마지막 줄 MOVING, robots.csv는 IDLE) fsm_state는 기록만 하고 fault만 본다. 원본의 launch 줄 항목도 기록한다.
-- CLEAN_STUCK은 위처럼 판정하고, 사건마다 시각 · 선 시간(그 자리에서 0.05 m 넘게 움직일 때까지) · 스스로 풀렸나(움직였고 그 뒤 CLEAN_STUCK이 아닌 청소 사건이 있음)를 기록한다.
+- CLEAN_STUCK은 위처럼 판정하고, 사건마다 시각 · 선 시간(그 자리에서 0.05 m 넘게 움직일 때까지) · 움직인 시각 · 스스로 풀렸나(움직였고 그 뒤 CLEAN_STUCK이 아닌 청소 사건이 있음) · 그 다음 청소 사건 이름과 시각을 기록한다. "스스로 풀렸나"는 기록이고, 뜻은 사건 이름과 두 시각으로 읽는다.
 
 ### 2.2 카트 판(4_on · 5_on)에 더하는 것
 
@@ -54,8 +54,8 @@
 
 ### 2.4 무효 · 판정 못 함
 
-- 무효(같은 번호를 다시, 세 번까지): 원본 `h4_judge.py --check`(fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 · 칸 가드 멈춤), 카트 판은 `h4_obj_judge.py` 무효(카트를 놓은 기록 없음, 카트 자세 0.01 m 밖 등).
-- 판정 못 함(설정을 보이지 못함): 판의 관제 파라미터가 R0 사본(월요일 프로필)과 다른 키 · 값, `ctl_probe.json`이 ok가 아님(운반 로봇 `controller_plugins` 끝이 A3g이고 행동 트리 사본의 기본 controller가 A3g, 청소 로봇에는 A3g가 없고 트리가 길 유지 없는 기본 트리), launch 줄에 `wheel_shape:=real`이 없음, `/pode3/amcl`의 z_hit · z_rand가 실물 값이 아니거나 못 읽음, 원본 판정기 출력 없음.
+- 무효(같은 번호를 다시, 세 번까지): 원본 `h4_judge.py --check`(fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 · 칸 가드 멈춤), 카트 판은 `h4_obj_judge.py` 무효(카트를 놓은 기록 없음, 카트 자세 0.01 m 밖 등)와 카트를 판 끝까지 두지 못함(`ca_mover.jsonl`에 판 끝 3 s 앞의 remove · end 기록이 있거나, 마지막 카트 자세 기록이 판 끝보다 3 s 넘게 이름).
+- 판정 못 함(설정을 보이지 못함): 판의 관제 파라미터가 R0 사본(월요일 프로필)과 다른 키 · 값, `clean_avoid`가 묶음에 준 기대(`FH4_CLEAN_AVOID` on이면 사본이 false→true로 켬, off면 바꾸지 않음)와 다름, 판에서 읽은 goal controller가 A3g가 아님(묶음은 A3g만 받음), `ctl_probe.json`이 ok가 아님(운반 로봇 `controller_plugins` 끝이 A3g이고 행동 트리 사본의 기본 controller가 A3g, 청소 로봇에는 A3g가 없고 트리가 길 유지 없는 기본 트리), launch 줄에 `wheel_shape:=real`이 없음, 세 로봇(`/pode1/amcl` · `/pode2/amcl` · `/pode3/amcl`) 가운데 하나라도 z_hit · z_rand가 실물 값이 아니거나 못 읽음, 원본 판정기 출력 없음.
 - 판을 돌 수 없음(실행기 설정 · precheck · 잠금 실패)은 한 번 더 띄우고, 또 그러면 멈춘다(같은 도구 실패 두 번).
 
 ### 2.5 장면 판정

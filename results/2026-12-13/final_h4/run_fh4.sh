@@ -11,7 +11,8 @@
 # 그대로인 것: cleaner_plan_keep:=false, 바퀴(CA_WHEEL), AMCL 읽기(ca_amcl_params.py), 판 끝 조건(summary.json · 출고 8건 +
 #   첫 CLEAN_LAP_DONE 뒤 140 s · 벽시계 1500 s · MemAvailable < 1500 MB면 MEMSTOP), 무거운 작업 잠금을 판마다 쥐고 놓음.
 # 사용(WSL): CA_INSTALL=<install> CA_RUNS=<뿌리> FH4_PARAMS=<yaml> FH4_GOAL=<블록> FH4_WANT=<R0 params_check.json>
-#            [CA_WHEEL=real] bash run_fh4.sh <번호> <도메인 70..99> [s2]      판 폴더 $CA_RUNS/h4/<번호>_on
+#            FH4_CLEAN_AVOID=on|off [CA_WHEEL=real] bash run_fh4.sh <번호> <도메인 70..99> [s2]   판 폴더 $CA_RUNS/h4/<번호>_on
+# 판 프로세스(launch · bag · mover · 읽기 도구)에는 fd 7(칸 1 잠금)과 fd 8(fh4_batch.sh의 빌드 잠금)을 넘기지 않는다.
 # 끝 코드: fh4_judge.py run 그대로(0 합격, 4 불합격, 3 판정 못 함, 5 무효), 1 설정 · precheck · 잠금 실패, 2 사용법.
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # shellcheck disable=SC1091
@@ -24,6 +25,7 @@ domain_ok "$DOMAIN" || exit 2
 [ -f "${FH4_PARAMS:-}" ] || { echo "FH4_PARAMS must be the Monday fleet params copy (got '${FH4_PARAMS:-}')"; exit 2; }
 [ -f "${FH4_WANT:-}" ] || { echo "FH4_WANT must be the R0 params_check.json (got '${FH4_WANT:-}')"; exit 2; }
 [ -n "${FH4_GOAL:-}" ] || { echo "FH4_GOAL must be a goal controller block name"; exit 2; }
+case ${FH4_CLEAN_AVOID:-} in on|off) ;; *) echo "FH4_CLEAN_AVOID must be on or off (got '${FH4_CLEAN_AVOID:-}')"; exit 2 ;; esac
 LIMIT_S=1500
 SUMMARY_WAIT_S=120
 OUT=$CA_RUNS/h4/${NUM}_on
@@ -51,7 +53,8 @@ if [ -n "${DRY_RUN:-}" ]; then
   echo "DRY: ${LAUNCH[*]}"
   echo "DRY: python3 $HERE/ca_amcl_params.py --out $OUT"
   echo "DRY: python3 $HERE/ctl_probe.py --out $OUT --goal $FH4_GOAL"
-  echo "DRY: python3 $HERE/fh4_judge.py run $OUT --src <install>/.. --want $FH4_WANT${SCENE:+ --scene $SCENE}"
+  echo "DRY: python3 $HERE/ca_amcl_params.py --node /pode1/amcl --out $OUT/amcl_pode1 (and pode2)"
+  echo "DRY: python3 $HERE/fh4_judge.py run $OUT --src <install>/.. --want $FH4_WANT --clean-avoid $FH4_CLEAN_AVOID${SCENE:+ --scene $SCENE}"
   exit 0
 fi
 need_install || exit 1
@@ -62,7 +65,9 @@ mkdir "$OUT" 2>/dev/null || { echo "$OUT exists or cannot be made: not starting 
 LOG=$OUT/run_fh4.log
 printf 'runner %s %s\ndomain %s\n' "$$" "$(start_time $$)" "$DOMAIN" > "$OUT/pids.txt"
 ppid_probe=""
-trap 'say "signal: stopping"; stop_all "$OUT"; kill "${apid:-}" "${ppid_probe:-}" 2>/dev/null; heavy_unlock; exit 130' INT TERM HUP
+amcl_more=""
+# shellcheck disable=SC2086
+trap 'say "signal: stopping"; stop_all "$OUT"; kill "${apid:-}" "${ppid_probe:-}" $amcl_more 2>/dev/null; heavy_unlock; exit 130' INT TERM HUP
 heavy_lock || exit 1
 fail() { say "$*"; echo "setup failed: $*" >> "$OUT/run_meta.txt"; heavy_unlock; exit 1; }
 ros_env "$DOMAIN" "fh4_${NUM}_$$" > /dev/null || fail "ros env failed"
@@ -100,19 +105,26 @@ env | grep -E '^(ROS_|GZ_|RMW_|GALLIUM)' | sort > "$OUT/env.txt"
 cd "$OUT" || fail "cd $OUT"
 if [ -n "$SCENE" ]; then
   # 카트는 첫 pode3 CLEAN_LAP_START 뒤 청소 로봇이 0.25 m 밖일 때 놓는다. launch와 함께 띄운다(창 1 12-13)
-  setsid python3 "$HERE/ca_mover.py" --run "${SCENE}_${NUM}" --out "$OUT" --hold > "$OUT/ca_mover.log" 2>&1 7>&- &
+  setsid python3 "$HERE/ca_mover.py" --run "${SCENE}_${NUM}" --out "$OUT" --hold > "$OUT/ca_mover.log" 2>&1 7>&- 8>&- &
   wpid=$!
   echo "mover $wpid" >> "$OUT/pids.txt"
 fi
-setsid "${LAUNCH[@]}" > "$OUT/launch.log" 2>&1 7>&- &
+setsid "${LAUNCH[@]}" > "$OUT/launch.log" 2>&1 7>&- 8>&- &
 lpid=$!
 # shellcheck disable=SC2086
-setsid ros2 bag record -o "$OUT/bag" -s mcap $TOPICS > "$OUT/bag.log" 2>&1 7>&- &
+setsid ros2 bag record -o "$OUT/bag" -s mcap $TOPICS > "$OUT/bag.log" 2>&1 7>&- 8>&- &
 bpid=$!
 printf 'bag %s\nlaunch %s\n' "$bpid" "$lpid" >> "$OUT/pids.txt"
-setsid python3 "$HERE/ca_amcl_params.py" --out "$OUT" > "$OUT/amcl_params.log" 2>&1 7>&- &
+setsid python3 "$HERE/ca_amcl_params.py" --out "$OUT" > "$OUT/amcl_params.log" 2>&1 7>&- 8>&- &
 apid=$!
-setsid python3 "$HERE/ctl_probe.py" --out "$OUT" --goal "$FH4_GOAL" > "$OUT/ctl_probe.log" 2>&1 7>&- &
+# 운반 로봇의 AMCL도 실물 값인지(Codex 12-13: pode3만 보면 운반 로봇 설정 오류를 놓친다)
+amcl_more=""
+for r in pode1 pode2; do
+  mkdir -p "$OUT/amcl_$r"
+  setsid python3 "$HERE/ca_amcl_params.py" --node "/$r/amcl" --out "$OUT/amcl_$r" > "$OUT/amcl_$r/amcl_params.log" 2>&1 7>&- 8>&- &
+  amcl_more="$amcl_more $!"
+done
+setsid python3 "$HERE/ctl_probe.py" --out "$OUT" --goal "$FH4_GOAL" > "$OUT/ctl_probe.log" 2>&1 7>&- 8>&- &
 ppid_probe=$!
 printf 'amcl_params %s\nctl_probe %s\n' "$apid" "$ppid_probe" >> "$OUT/pids.txt"
 say "[${NUM}_on] started: mover ${wpid:-none} bag $bpid launch $lpid"
@@ -151,7 +163,7 @@ wait "$lpid"; rc=$?
 echo "[${NUM}_on] launch exit $rc after $(( $(date +%s) - t0 ))s $(date -Is)" | tee -a "$OUT/run_meta.txt"
 # 물체를 놓은 판은 mover를 먼저 끈다(stop_all 차례: mover → launch → bag). mover는 끝 기록을 쓰고 카트를 치운다
 stop_all "$OUT"
-for pid in "$apid" "$ppid_probe"; do
+for pid in "$apid" "$ppid_probe" $amcl_more; do
   kill -0 "$pid" 2>/dev/null && { kill "$pid"; echo "[${NUM}_on] reader $pid still running at the end: stopped" >> "$OUT/run_meta.txt"; }
 done
 echo "[${NUM}_on] amcl $(head -c 700 "$OUT/amcl_params.json" 2>/dev/null || echo 'not read')" >> "$OUT/run_meta.txt"
@@ -163,7 +175,7 @@ echo "[${NUM}_on] pode_fsm ends: died $(grep -cE 'pode_fsm_node-[0-9]+\]: proces
 left=$(leftover_in_domain "$DOMAIN")
 [ -n "$left" ] && { echo "[${NUM}_on] left in domain $DOMAIN after stop: $left" >> "$OUT/run_meta.txt"; say "leftover: $left"; }
 heavy_unlock
-jargs=(run "$OUT" --src "$SRC" --want "$FH4_WANT")
+jargs=(run "$OUT" --src "$SRC" --want "$FH4_WANT" --clean-avoid "$FH4_CLEAN_AVOID")
 [ -n "$SCENE" ] && jargs+=(--scene "$SCENE")
 python3 "$HERE/fh4_judge.py" "${jargs[@]}" --json "$OUT/fh4.json" > "$OUT/fh4.txt" 2> "$OUT/fh4.err"; jrc=$?
 say "[${NUM}_on] judge rc=$jrc $(tail -n 1 "$OUT/fh4.txt" | head -c 600)"

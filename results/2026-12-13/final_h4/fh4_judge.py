@@ -29,6 +29,9 @@ H4_JUDGE = Path("results/2026-12-11/narrow_gap_costmap/scripts/h4/h4_judge.py")
 DOCK_CHECK = Path("results/2026-12-11/team_dev_sync/g4/dock_check.py")
 ROBOTS = ("pode1", "pode2", "pode3")
 CLEANER = "pode3"
+A3G = "FollowPathMPPI_G_settle_A3_e_f_g"  # 월요일 운반 로봇 goal controller(demo_1214.conf NAV_CTL=a3g)
+O_IN_DIR = Path("results/2026-12-02/cleaner_h4/gz")  # 원본 o_in_wait.py(빌드 소스 트리)
+CART_END_TOL_S = 3.0     # 카트 기록이 판 끝에서 이 안까지 있어야 "판 끝까지 둠"
 O_IN_BLOCKED_S = 191.6   # 사용자 12-13 18:30: 청소 로봇이 O_IN 앞에 이보다 오래 서 있으면 막힘
 FRESH_S = 5.0            # 끝 상태로 볼 robots.csv 줄은 판 끝에서 이 안
 MOVED_M = 0.05           # CLEAN_STUCK 뒤 이만큼 움직이면 "움직임"
@@ -104,10 +107,13 @@ def clean_stuck_record(events_rows: list[dict], robots_rows: list[dict]) -> list
             continue
         _, x0, y0 = before[-1]
         moved = next((p[0] for p in track if p[0] > t and math.hypot(p[1] - x0, p[2] - y0) > MOVED_M), None)
-        later = [c for tt, c in clean_ev if tt > t and c != "CLEAN_STUCK"]
+        later = [(tt, c) for tt, c in clean_ev if tt > t and c != "CLEAN_STUCK"]
+        # 기록만: 움직였고 다음 청소 사건이 CLEAN_STUCK이 아님. 읽는 사람이 사건 이름과 두 시각으로 뜻을 판단한다
         out.append({"t": round(t, 3), "stand_s": None if moved is None else round(moved - t, 1),
+                    "moved_t": None if moved is None else round(moved, 3),
                     "self_resolved": moved is not None and bool(later),
-                    "next_clean_event": later[0] if later else None})
+                    "next_clean_event": later[0][1] if later else None,
+                    "next_clean_event_t": round(later[0][0], 3) if later else None})
     return out
 
 
@@ -128,6 +134,54 @@ def params_match(params_check: str, want: dict) -> tuple[bool, str, dict | None]
     return True, "", got
 
 
+def clean_avoid_ok(got: dict | None, mode: str) -> tuple[bool, str]:
+    """mode on: 사본이 clean_avoid를 false→true로 바꿈. off: clean_avoid를 바꾸지 않음(기본 false 그대로 또는 키 없음)."""
+    if got is None:
+        return False, "params diff not read"
+    ca = got.get("clean_avoid")
+    if mode == "on" and ca != [False, True]:
+        return False, f"clean_avoid should be turned on by the profile, params diff shows {ca}"
+    if mode == "off" and ca is not None:
+        return False, f"clean_avoid should stay off, params diff shows {ca}"
+    return True, ""
+
+
+def cart_held(mover: list[dict], end_t: float | None) -> tuple[bool | None, str, dict]:
+    """카트를 놓은 뒤 판 끝(robots.csv 끝 시뮬 시각)까지 두었나: 놓기 ok, 판 끝 CART_END_TOL_S 앞에 remove · end 기록 없음,
+    마지막 model 기록이 판 끝 CART_END_TOL_S 안."""
+    place = [r for r in mover if r.get("ev") == "place" and r.get("ok")]
+    models = [float(r["t"]) for r in mover if r.get("ev") == "model"]
+    early = [r for r in mover if r.get("ev") in ("remove", "end") and end_t is not None
+             and float(r.get("t", 0)) < end_t - CART_END_TOL_S]
+    rec = {"placed_t": place[0].get("t") if place else None, "last_model_t": max(models) if models else None,
+           "early_end": [(r.get("ev"), r.get("t"), r.get("why")) for r in early]}
+    if end_t is None:
+        return None, "run end unknown", rec
+    if not place:
+        return False, "cart never placed", rec
+    if early:
+        return False, f"cart removed or mover ended before the run end ({end_t}): {rec['early_end']}", rec
+    if not models or max(models) < end_t - CART_END_TOL_S:
+        return False, f"last cart pose record {rec['last_model_t']} more than {CART_END_TOL_S} s before the run end {end_t}", rec
+    return True, "", rec
+
+
+def o_in_whole_run(src: Path, run: Path) -> tuple[float | None, list, int]:
+    """원본 o_in_wait.cleaner_wait_s를 판 끝까지(until 없음). (합 초, 구간, 청소 로봇 상태 표본 수)."""
+    sys.path.insert(0, str(src / O_IN_DIR))
+    try:
+        import o_in_wait
+    finally:
+        sys.path.pop(0)
+    rec = [json.loads(x) for x in (run / "fleet_record.jsonl").read_text(encoding="utf-8").splitlines()
+           if x.startswith("{")]
+    cleaners = set(rec[0].get("cleaners") or [CLEANER]) if rec else {CLEANER}
+    rec = [r for r in rec if "t" in r]
+    n = sum(1 for r in rec if r.get("in") == "on_robot_state" and r["args"][0] in cleaners)
+    total, parts = o_in_wait.cleaner_wait_s(rec, cleaners, until=float("inf"))
+    return total, parts, n
+
+
 def combine(items: dict, setup_why: list[str], invalid_why: list[str]) -> str:
     if invalid_why:
         return "INVALID"
@@ -143,7 +197,7 @@ def _run(cmd: list[str]) -> tuple[int, str, str]:
     return p.returncode, p.stdout, p.stderr
 
 
-def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
+def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: str) -> dict:
     out = {"run": run.name, "scene": scene or "none", "items": {}, "why": [], "setup": [], "invalid": [],
            "record": {}}
     h4 = src / H4_JUDGE
@@ -158,6 +212,10 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
     out["record"]["params_diff"] = got
     if not ok:
         out["setup"].append(why)
+    ok, why = clean_avoid_ok(got, clean_avoid)
+    out["record"]["clean_avoid_expected"] = clean_avoid
+    if not ok:
+        out["setup"].append(why)
     try:
         ctl = json.loads((run / "ctl_probe.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -166,13 +224,20 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
                             "vx_max": {r: (v or {}).get("goal_vx_max") for r, v in (ctl.get("robots") or {}).items()}}
     if ctl.get("status") != "ok":
         out["setup"].append(f"goal controller probe {ctl.get('status')}: {ctl.get('checks')}")
-    try:
-        amcl = json.loads((run / "amcl_params.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        amcl = {}
-    out["record"]["amcl_match"] = amcl.get("match")
-    if amcl.get("match") is not True:
-        out["setup"].append(f"AMCL values not the real ones or not read: {amcl.get('why') or amcl.get('differ')}")
+    if ctl.get("goal") != A3G:
+        out["setup"].append(f"goal controller probed is {ctl.get('goal')}, not {A3G}")
+    # AMCL: 세 로봇 모두 실물 값(z_hit · z_rand). pode3은 판 폴더, 운반 로봇은 amcl_<로봇>/ 아래(run_fh4.sh)
+    out["record"]["amcl_match"] = {}
+    for robot, path in (("pode3", run / "amcl_params.json"), ("pode1", run / "amcl_pode1" / "amcl_params.json"),
+                        ("pode2", run / "amcl_pode2" / "amcl_params.json")):
+        try:
+            amcl = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            amcl = {}
+        out["record"]["amcl_match"][robot] = amcl.get("match")
+        if amcl.get("match") is not True or amcl.get("node") != f"/{robot}/amcl":
+            out["setup"].append(f"{robot} AMCL values not the real ones or not read: "
+                                f"{amcl.get('node')} {amcl.get('why') or amcl.get('differ')}")
     meta = (run / "run_meta.txt").read_text(encoding="utf-8", errors="replace") if (run / "run_meta.txt").exists() else ""
     wheel = re.search(r"wheel_shape:=(\w+)", meta)
     out["record"]["wheel_shape"] = wheel.group(1) if wheel else "launch default"
@@ -194,8 +259,18 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
     items["contact_0"] = False if False in c else None if None in c else True
     items["pode_fsm_deaths_0"] = h4_items.get("pode_fsm_deaths_0")
     items["clean_stuck_0"] = h4_items.get("clean_stuck_sum_0")
-    o_in = row.get("cleaner_o_in_s")
-    items["cleaner_o_in_le_191.6"] = None if o_in is None else o_in <= O_IN_BLOCKED_S
+    o_in = row.get("cleaner_o_in_s")  # 원본: 시뮬 245 s까지
+    try:
+        whole, parts, n = o_in_whole_run(src, run)
+    except (OSError, ValueError, KeyError, IndexError, ImportError) as e:
+        whole, parts, n = None, [], 0
+        out["setup"].append(f"O_IN whole-run count failed: {e!r}")
+    out["record"]["cleaner_o_in_whole_run"] = {"s": whole, "parts": parts, "cleaner_state_samples": n}
+    # 원본 값(245 s까지)과 판 끝까지 센 값 둘 다 191.6 s 이하. 청소 로봇 상태 표본이 없으면 판정 못 함
+    if o_in is None or whole is None or n == 0:
+        items["cleaner_o_in_le_191.6"] = None
+    else:
+        items["cleaner_o_in_le_191.6"] = o_in <= O_IN_BLOCKED_S and whole <= O_IN_BLOCKED_S
     # 끝 상태 · DOCK_FRONT · CLEAN_STUCK 기록
     try:
         robots_rows, fleet_rows = _rows(run / "robots.csv"), _rows(run / "fleet_robots.csv")
@@ -214,7 +289,8 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
         out["record"]["clean_stuck"] = clean_stuck_record(events_rows, robots_rows)
     else:
         items["all_robots_idle_end"] = items["dock_front_0"] = None
-    # D2 · D3
+    # D2 · D3(지난 판정의 dock.json을 읽지 않게 지우고 다시 쓴다)
+    (run / "dock.json").unlink(missing_ok=True)
     rc, so, se = _run([sys.executable, str(src / DOCK_CHECK), str(run), "--json", str(run / "dock.json")])
     try:
         dock = json.loads((run / "dock.json").read_text(encoding="utf-8"))
@@ -227,6 +303,7 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
     out["record"]["dock"] = dock.get("record")
     # 카트 판
     if scene:
+        (run / "obj.json").unlink(missing_ok=True)
         rc, so, se = _run([sys.executable, str(HERE / "h4_obj_judge.py"), str(run), "--scene", scene,
                            "--json", str(run / "obj.json")])
         try:
@@ -245,6 +322,19 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
         f = obj.get("facts") or {}
         out["record"]["object"] = {"verdict": obj.get("verdict"), "items": oi,
                                    "min_gap": [o.get("min_gap") for o in f.get("objects") or []]}
+        # 카트를 판 끝까지 두었나(못 두었으면 카트 장면이 아니므로 무효, 판정 못 함이면 설정 사유)
+        try:
+            mover = [json.loads(x) for x in (run / "ca_mover.jsonl").read_text(encoding="utf-8").splitlines()
+                     if x.strip()]
+        except (OSError, ValueError):
+            mover = []
+        end_t = (out["record"].get("end_state") or {}).get("end_t")
+        held, why, rec = cart_held(mover, end_t)
+        out["record"]["cart_held"] = rec
+        if held is False:
+            out["invalid"].append(f"cart not held to the end: {why}")
+        elif held is None:
+            out["setup"].append(f"cart hold unknown: {why}")
     # 기록만(사용자 목록 밖 · 시간 항목)
     out["record"].update({
         "h4_all_robots_idle_launch_line": h4_items.get("all_robots_idle"),
@@ -284,6 +374,8 @@ def main(argv=None) -> int:
     r.add_argument("--src", type=Path, required=True)
     r.add_argument("--want", type=Path, required=True)
     r.add_argument("--scene", choices=("s2",))
+    r.add_argument("--clean-avoid", choices=("on", "off"), required=True,
+                   help="월요일 프로필이 clean_avoid를 켜야 하나(창 1 A3 합격으로 release · 프로필에 들어감)")
     r.add_argument("--json", type=Path)
     f = sub.add_parser("final")
     f.add_argument("h4", type=Path)
@@ -291,7 +383,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "run":
         want = json.loads(a.want.read_text(encoding="utf-8"))
-        out = judge_run(a.run, a.src, want, a.scene)
+        out = judge_run(a.run, a.src, want, a.scene, a.clean_avoid)
         code = {"PASS": 0, "FAIL": 4, "UNDETERMINED": 3, "INVALID": 5}[out["verdict"]]
     else:
         out = final(a.h4)
