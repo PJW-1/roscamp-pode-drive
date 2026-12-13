@@ -288,12 +288,18 @@ Gazebo A3 s2 판과 같은 자리 · 크기다: 줄 6(y 0.6375) 위 (1.413, 0.63
 
 1. 6.0에서 `TAG=1214_s6_ca2`로 정하고, 물건을 놓은 뒤 6.1 ~ 6.3을 다시 한다(파일 이름이 TAG를 따르므로 판 1과 겹치지 않는다).
 2. 청소 로봇이 줄 6을 달릴 때 한 사람이 물건 옆에서 본다. 물건에 닿을 것 같으면 0.4절 1번 뒤 `robots.sh stop`이 아니라 0.4절 2번(스택 내림)을 친다. 그 판은 닿음으로 센다.
+3. **바퀴 끝 다시 시도 전에 물건을 치운다**(README 5.1 "줄 시작 옆 주의", 12-14). 줄 6(Gazebo에서는 줄 7도)에 `CLEAN_AVOID_STOP`과 `CLEAN_AVOID_GAP line … retries at the end of the lap`(줄의 남은 부분을 건너뜀)이 나오고 청소 로봇이 물건이 있는 가운데 통로를 떠나면 물건을 치운다. 다시 시도(`CLEAN_AVOID_RETRY`)는 줄 14개를 모두 닦은 뒤(가장자리 바퀴를 켜면 그 뒤) 나오므로 치울 시간은 넉넉하다. 그러면 다시 시도는 빈 줄을 닦는다.
+   - 까닭: Gazebo B3 s1b 3판(12-14)에서 다시 시도 다리가 멈춘 자리에서 줄 시작으로 되돌아갔다가 거의 반대로 꺾였고, 로봇이 그 모서리를 잘라 상자에 9.4 mm 닿았다(관제 멈춤은 0.65 s 늦음, `feat/clean-avoid-path-1213` README 3.3절). 줄 6 물건도 서쪽 끝에서 줄 시작까지 0.19 m라 같은 꼴이다.
+   - 물건을 치우지 못한 채 그 줄에 `CLEAN_AVOID_RETRY`가 뜨고 청소 로봇이 줄 시작 쪽으로 가기 시작하면 바로 0.4절 1번 → 2번으로 세운다. 그 판은 통과로 보지 않는다.
+   - 첫 바퀴의 건너뛰기 사건은 `CLEAN_AVOID_GAP`이다. `CLEAN_SKIPPED`는 다시 시도가 또 막혔을 때 나오므로, `CLEAN_SKIPPED`를 기다렸다 치우면 늦다.
 
 판정(`ev $OUT/fleet_$TAG.jsonl`):
 
-- **통과: 물건 · 벽 · 진열대 닿음 0, `CLEAN_AVOID_STOP line 6: ...`가 물건 앞에서 나옴, `CLEAN_LAPS_END`, `CLEAN_STUCK` 0.**
-  - Gazebo A3 s2 판에서는 `CLEAN_AVOID_STOP` 뒤 줄 6 · 7의 남은 부분이 `CLEAN_AVOID_GAP`으로 건너뛰어졌고, 바퀴 끝에 `CLEAN_AVOID_RETRY`로 다시 해 본 뒤 물건이 그대로라 `CLEAN_SKIPPED`가 됐다(두 판 모두 멈춘 자리 틈 0.11 m). 실물에서도 이 순서면 정상이다.
-- 같이 적을 것: 멈춘 자리(`stops at`)와 물건 앞면 사이 거리(줄자), 건너뛴 줄과 구간, `CLEAN_AVOID_AROUND` 수.
+- **통과: 물건 · 벽 · 진열대 닿음 0, `CLEAN_AVOID_STOP line 6: ...`가 물건 앞에서 나옴, 건너뛴 줄(줄 6, Gazebo에서는 줄 7도)의 남은 부분이 `CLEAN_AVOID_GAP`으로 건너뛰어짐, 물건을 치운 뒤 `CLEAN_AVOID_RETRY` 다음에 다시 보낸 줄(`CLEAN_SENT line 14` …)이 모두 `CLEAN_LINE_DONE line 14 (…)` …로 끝나고 `CLEAN_SKIPPED`가 없음, `CLEAN_LAPS_END`, `CLEAN_STUCK` 0.**
+  - 다시 보낸 구간은 새 줄 번호(14부터)로 나간다. Gazebo A3 s1b 1판에서는 다시 시도한 줄 4가 `CLEAN_SENT line 17` → `CLEAN_LINE_DONE line 17 (12/18)`로 끝났다.
+  - Gazebo A3 s2 판은 물건을 그대로 두어, 바퀴 끝 다시 시도가 또 막혀 `CLEAN_SKIPPED`가 됐다(두 판 모두 멈춘 자리 틈 0.11 m, 닿음 없음). 다시 시도 전에 치우는 흐름(빈 줄 닦기)은 Gazebo에서 물건을 치우며 돌려 보지 않았다.
+  - `CLEAN_LAP_DONE`의 `skipped [...]`는 `CLEAN_SKIPPED`가 있어도 빈칸일 수 있다(다시 시도 구간을 세는 방식). `CLEAN_SKIPPED`는 사건 줄로 따로 센다.
+- 같이 적을 것: 멈춘 자리(`stops at`)와 물건 앞면 사이 거리(줄자), 건너뛴 줄과 구간, 물건을 치운 시각(마지막 `CLEAN_AVOID_GAP` 뒤 몇 초), `CLEAN_AVOID_AROUND` 수.
 - **떨어지면:** `CLEAN_AVOID_STOP` 없이 물건에 다가가 닿을 뻔했으면(비용 지도에 물건이 늦게 들어옴), 7단계에서도 줄 위 물건을 피하지 못한다는 뜻이다. 사용자에게 알리고, 시연 판에서 물건을 둘지 사용자가 정한다. 닿지 않고 `BLOCKED_WAIT`로 섰다가 풀렸으면 통과로 보지 않고 적는다.
 
 ## 7. 시연 한 판 중 청소 쪽 확인할 것
@@ -317,7 +323,7 @@ Gazebo A3 s2 판과 같은 자리 · 크기다: 줄 6(y 0.6375) 위 (1.413, 0.63
 | `CLEAN_HOME goes home to P-1: cannot yield to <로봇>: no place out of its way` | 비킬 자리가 없으면 집에 갔다가 다시 나온다(정상 동작, Gazebo 판마다 0 ~ 3번) | 같은 판에서 다섯 번 넘게 되풀이되면 적어 둔다. 바퀴 끝(`CLEAN_LAPS_END`)이 그만큼 늦어진다 |
 | `CLEAN_STUCK` | 0 | **60 s 기다린다. 그 안에 풀리지 않으면 아래 "청소 로봇 손으로 옮기기"를 한다**(사용자 12-13 18:30, 아래 "풀렸다"의 뜻). 5번 넘게 되풀이되면 `robots.sh stop`으로 멈추고 판을 그만둔다(12-10 실행서 5.3절 멈추는 규칙과 같다) |
 | 청소 로봇이 도크 지점(W · O · E-x · P-x) 옆에 사건 없이 서 있음 | 비키거나 집에 가는 중이면 몇 초 안에 다시 움직인다 | **10 s 넘게 서 있으면 아래 "청소 로봇 손으로 옮기기"를 한다**(사용자 12-12 21:50, 0절 8번의 소리 없는 멈춤일 수 있음) |
-| `CLEAN_AVOID_STOP` · `CLEAN_AVOID_GAP` · `CLEAN_AVOID_RETRY` · `CLEAN_SKIPPED` | 청소 줄 위 물건 앞에서 멈추고(`CLEAN_AVOID_STOP`), 줄의 남은 부분을 건너뛰고(`GAP`), 바퀴 끝에 다시 해 본 뒤(`RETRY`), 물건이 그대로면 뺀다(`SKIPPED`). 6.5절과 같은 순서 | `clean_avoid`는 로봇 중심에서 줄 앞 0.20 m 안(앞 범퍼에서 약 16 cm)에 물건이 들어오면 멈춘다. 그보다 가까워졌는데도 `CLEAN_AVOID_STOP` 없이 계속 다가가면 0.4절 1번 뒤 `robots.sh stop`. 물건이 없는 자리에서 `CLEAN_AVOID_STOP`이 나오면 그 줄 · 자리를 적어 둔다. `CLEAN_AVOID=false`로 돌 때는 이 사건들이 나오지 않는다 |
+| `CLEAN_AVOID_STOP` · `CLEAN_AVOID_GAP` · `CLEAN_AVOID_RETRY` · `CLEAN_SKIPPED` | 청소 줄 위 물건 앞에서 멈추고(`CLEAN_AVOID_STOP`), 줄의 남은 부분을 건너뛰고(`GAP`), 바퀴 끝에 다시 해 본 뒤(`RETRY`), 물건이 그대로면 뺀다(`SKIPPED`). 월요일에는 `GAP` 뒤 다시 시도 전에 물건을 치운다(6.5절 3번). 6.5절과 같은 순서 | `clean_avoid`는 로봇 중심에서 줄 앞 0.20 m 안(앞 범퍼에서 약 16 cm)에 물건이 들어오면 멈춘다. 그보다 가까워졌는데도 `CLEAN_AVOID_STOP` 없이 계속 다가가면 0.4절 1번 뒤 `robots.sh stop`. 물건이 없는 자리에서 `CLEAN_AVOID_STOP`이 나오면 그 줄 · 자리를 적어 둔다. `CLEAN_AVOID=false`로 돌 때는 이 사건들이 나오지 않는다 |
 | 로봇끼리 · 벽 · 진열대 · 청소 줄 위 물건 닿음 | 0 | 닿을 것 같으면 0.4절 1번 뒤 `robots.sh stop`. 그 판은 닿음으로 센다 |
 
 **청소 로봇 손으로 옮기기(사용자 12-12 21:50, 12-13 18:30 고침, 창 1 · 창 2 같은 규칙):** 언제 옮기나:
