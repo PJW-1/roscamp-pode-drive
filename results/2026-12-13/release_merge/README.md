@@ -57,4 +57,4 @@
 
 ## 6. 합치기 확인 스크립트 고침(Codex 12-13)
 
-- `scripts/merge_check.sh` · `scripts/r2_only.sh`는 `PY`와 `GT`가 둘 다 비면 시험 없이 R2 PASS를 적을 수 있었다. 이제 둘 다 비면 아무것도 하지 않고 끝 코드 1로 거절한다. 지금까지의 확인(gzgoal · wheel · tb2)은 summary 첫 줄에 시험 목록이 적혀 있어 빈 목록으로 돈 것이 아니다.
+- `scripts/merge_check.sh` · `scripts/r2_only.sh`는 `PY`와 `GT`가 둘 다 비면(공백만 든 경우 포함) 시험 없이 R2 PASS를 적을 수 있었다. 이제 두 목록의 시험 항목이 하나도 없으면 아무것도 하지 않고 끝 코드 1로 거절한다. 지금까지의 확인(gzgoal · wheel · tb2)은 summary 첫 줄에 시험 목록이 적혀 있어 빈 목록으로 돈 것이 아니다.

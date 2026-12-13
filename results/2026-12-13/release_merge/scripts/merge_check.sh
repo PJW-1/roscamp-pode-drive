@@ -8,7 +8,10 @@
 # 끝 코드: 0 셋 다 통과, 4 하나라도 실패, 1 설정 문제
 REL=$1 TAG=$2
 [ -n "$REL" ] && [ -n "$TAG" ] || { echo "usage: merge_check.sh <commit> <tag>"; exit 1; }
-[ -n "$PY$GT" ] || { echo "PY and GT are both empty: no R2 suite to run, refused"; exit 1; }
+# 시험 항목 수(공백으로 나눈 낱말)를 센다: 공백만 든 PY · GT도 빈 목록이다
+n_items() { echo $#; }
+# shellcheck disable=SC2086
+[ "$(set -f; n_items $PY $GT)" -gt 0 ] || { echo "PY and GT have no R2 suite to run, refused"; exit 1; }
 KIT=/mnt/c/Users/pjw/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts
 B=$HOME/gg_build/r1214
 W=$B/release
