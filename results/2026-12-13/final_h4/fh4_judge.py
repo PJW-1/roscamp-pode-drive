@@ -69,10 +69,14 @@ def _json_lines(text: str) -> list[dict]:
     return out
 
 
-def end_state(robots_rows: list[dict], fleet_rows: list[dict]) -> tuple[bool | None, list[str], dict]:
+def end_state(robots_rows: list[dict], fleet_rows: list[dict],
+              events_rows: list[dict] | None = None) -> tuple[bool | None, list[str], dict]:
     """끝에 모든 로봇이 IDLE인가. robots.csv(로봇이 낸 state, 로봇마다 1 s 안 간격)의 로봇마다 마지막 줄이 IDLE이고 그 줄이
     판 끝(가장 늦은 시각)에서 FRESH_S 안이어야 한다. fleet_robots.csv(바뀔 때만 찍음, 판이 IDLE 순간 끝나면 마지막 바뀜이
-    빠질 수 있다)는 마지막 fault가 NONE인지만 보고 fsm_state는 기록한다."""
+    빠질 수 있다)는 마지막 fault가 NONE인지만 보고 fsm_state는 기록한다.
+    청소 로봇만 예외 하나(12-14 마지막 H4 1판): 판은 청소 로봇의 CLEAN_LAPS_END(바퀴를 다 돌고 주차 칸에 섬) 순간 끝나므로
+    robots.csv가 그 뒤 IDLE 줄을 놓칠 수 있다. 마지막 줄이 IDLE이 아니어도 그 줄 뒤에(같은 시각 포함) 그 로봇의
+    CLEAN_LAPS_END가 있고 그 사건이 판 끝에서 FRESH_S 안이면 IDLE로 보고 idle_by에 적는다. 운반 로봇에는 이 예외가 없다."""
     why, rec = [], {}
     if not robots_rows:
         return None, ["robots.csv empty"], rec
@@ -87,7 +91,14 @@ def end_state(robots_rows: list[dict], fleet_rows: list[dict]) -> tuple[bool | N
         if last is None:
             why.append(f"{robot}: no robots.csv row")
         elif last["state"] != "IDLE":
-            why.append(f"{robot}: ends {last['state']}")
+            laps = [float(e["time_s"]) for e in (events_rows or [])
+                    if e.get("source") == robot and e.get("code") == "CLEAN_LAPS_END"
+                    and float(e["time_s"]) >= float(last["time_s"]) and end_t - float(e["time_s"]) <= FRESH_S]
+            if robot == CLEANER and laps:
+                rec[robot]["idle_by"] = (f"CLEAN_LAPS_END at {laps[-1]:.3f} (robots.csv last row {last['state']} "
+                                         f"at {float(last['time_s']):.3f})")
+            else:
+                why.append(f"{robot}: ends {last['state']}")
         elif end_t - float(last["time_s"]) > FRESH_S:
             why.append(f"{robot}: last row {end_t - float(last['time_s']):.1f} s before the end")
         if flast is not None and (flast["fault"] or "NONE") != "NONE":
@@ -375,7 +386,7 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
         robots_rows = fleet_rows = events_rows = None
         out["setup"].append(f"cannot read robots/fleet_robots/events csv: {e}")
     if robots_rows is not None:
-        ok, why, rec = end_state(robots_rows, fleet_rows)
+        ok, why, rec = end_state(robots_rows, fleet_rows, events_rows)
         items["all_robots_idle_end"] = ok
         out["record"]["end_state"] = rec
         out["why"] += why

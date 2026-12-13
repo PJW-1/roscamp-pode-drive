@@ -66,32 +66,59 @@ def verdict(robots: dict, goal: str, carriers: list[str], cleaners: list[str]) -
     return {"status": status, "checks": checks}
 
 
-def read_params(node, node_name: str, names: list[str], wait_s: float):
+def _service_ask(node, node_name: str, deadline: float):
+    """node_name/get_parameters에 묻는 함수(names -> 값 목록 · 답 없으면 None)와 까닭. 서비스가 마감까지 안 뜨면 (None, 까닭)."""
     import rclpy
     from rcl_interfaces.srv import GetParameters
     from rclpy.parameter import parameter_value_to_python
     cli = node.create_client(GetParameters, f"{node_name}/get_parameters")
-    deadline = time.monotonic() + wait_s
     while not cli.wait_for_service(timeout_sec=2.0):
         if time.monotonic() > deadline:
-            return None, f"{node_name}/get_parameters not up in {wait_s:.0f} s"
-    fut = cli.call_async(GetParameters.Request(names=names))
-    rclpy.spin_until_future_complete(node, fut, timeout_sec=15.0)
-    res = fut.result()
-    if res is None:
-        return None, f"{node_name}: no reply in 15 s"
-    return {k: parameter_value_to_python(v) for k, v in zip(names, res.values)}, ""
+            return None, f"{node_name}/get_parameters not up"
+
+    def ask(names):
+        fut = cli.call_async(GetParameters.Request(names=names))
+        rclpy.spin_until_future_complete(node, fut, timeout_sec=15.0)
+        res = fut.result()
+        return None if res is None else [parameter_value_to_python(v) for v in res.values]
+    return ask, ""
 
 
-def read_robot(node, robot: str, goal: str, wait_s: float) -> dict:
-    rec = {}
-    got, why = read_params(node, f"/{robot}/controller_server",
-                           ["controller_plugins", f"{goal}.plugin", f"{goal}.vx_max"], wait_s)
+def read_params(node, node_name: str, names: list[str], wait_s: float, ask=None,
+                sleep=time.sleep, clock=time.monotonic):
+    """names를 한 번에 읽는다. rclcpp 파라미터 서비스는 하나라도 선언 안 된 이름이 있으면 빈 답을 준다. Nav2는 플러그인
+    파라미터와 트리 경로를 configure 때 선언하므로, 답이 모자라면 2 s마다 다시 묻다가 wait_s가 지나면 (None, 까닭)을 준다
+    (12-14 마지막 H4 1 · 2판: 모자란 답을 그대로 읽어 KeyError로 죽음)."""
+    deadline = clock() + wait_s
+    if ask is None:
+        ask, why = _service_ask(node, node_name, deadline)
+        if ask is None:
+            return None, f"{why} in {wait_s:.0f} s"
+    while True:
+        values = ask(names)
+        if values is not None and len(values) == len(names):
+            return dict(zip(names, values)), ""
+        why = (f"{node_name}: no reply in 15 s" if values is None else
+               f"{node_name}: {len(values)} of {len(names)} parameters answered (not declared) for {wait_s:.0f} s")
+        if clock() > deadline:
+            return None, why
+        sleep(2.0)
+
+
+def read_robot(node, robot: str, goal: str, wait_s: float, read=read_params) -> dict:
+    """controller_plugins를 먼저 읽고, 그 목록에 goal이 있을 때만 goal 블록 값을 읽는다(청소 로봇에는 그 블록이 없어
+    물으면 빈 답이 온다). 그다음 행동 트리 경로와 그 파일의 default_controller 값들."""
+    cs = f"/{robot}/controller_server"
+    got, why = read(node, cs, ["controller_plugins"], wait_s)
     if got is None:
         return {"why": why}
-    rec.update(controller_plugins=got["controller_plugins"], goal_plugin=got[f"{goal}.plugin"],
-               goal_vx_max=got[f"{goal}.vx_max"])
-    got, why = read_params(node, f"/{robot}/bt_navigator", ["default_nav_to_pose_bt_xml"], wait_s)
+    rec = {"controller_plugins": got["controller_plugins"]}
+    if goal in list(got["controller_plugins"] or []):
+        g, why = read(node, cs, [f"{goal}.plugin", f"{goal}.vx_max"], wait_s)
+        if g is None:
+            return {**rec, "why": why}
+        rec.update(goal_plugin=g[f"{goal}.plugin"], goal_vx_max=g[f"{goal}.vx_max"])
+    got, why = read(node, f"/{robot}/bt_navigator", ["default_nav_to_pose_bt_xml"], wait_s)
     if got is None:
         return {**rec, "why": why}
     path = got["default_nav_to_pose_bt_xml"]

@@ -311,3 +311,77 @@ def test_dock_exit_check_sees_every_fresh_order_until_the_robot_leaves():
     # 떠난 뒤의 명령만 있음: 어떤 명령으로 떠났는지 모른다
     late = ev + left + [_order(111.0, "pode1", "follow_path", "W_X")]
     assert fj.dock_exit_check(late)[0] is False
+
+
+def _lap_ev(t, robot, code, detail=""):
+    return {"time_s": str(t), "level": "INFO", "source": robot, "code": code, "detail": detail}
+
+
+def test_cleaner_moving_in_the_last_row_passes_when_its_laps_end_after_that_row():
+    # 12-14 마지막 H4 1판: 판이 pode3 CLEAN_LAPS_END(360.212) 순간 끝나 robots.csv 마지막 줄(360.056)이 MOVING이었다
+    rows = _end_rows(t=360.5, states=("IDLE", "IDLE", "MOVING"))
+    ev = [_lap_ev(360.212, "pode3", "CLEAN_LAPS_END", "1 laps done, stays at P-1")]
+    ok, why, rec = fj.end_state(rows, [], ev)
+    assert ok is True and why == []
+    assert rec["pode3"]["idle_by"].startswith("CLEAN_LAPS_END at 360.212")
+    # 사건이 없거나, 사건 뒤에 또 움직인 줄이 있거나, 다른 로봇의 사건이면 지금처럼 불합격
+    assert fj.end_state(rows, [], [])[0] is False
+    later = rows + [_r(361.0, "pode3", "MOVING")]
+    assert fj.end_state(later, [], ev)[0] is False
+    assert fj.end_state(rows, [], [_lap_ev(360.212, "pode2", "CLEAN_LAPS_END")])[0] is False
+    # 운반 로봇은 이 예외가 없다
+    rows = _end_rows(t=360.5, states=("MOVING", "IDLE", "IDLE"))
+    assert fj.end_state(rows, [], [_lap_ev(360.212, "pode1", "CLEAN_LAPS_END")])[0] is False
+    # 사건이 판 끝보다 FRESH_S 넘게 이르면(그 뒤 줄이 없을 리 없다) 받지 않는다
+    rows = _end_rows(t=100.0, states=("IDLE", "IDLE", "IDLE"))[:2] + [_r(80.0, "pode3", "MOVING")]
+    assert fj.end_state(rows, [], [_lap_ev(80.5, "pode3", "CLEAN_LAPS_END")])[0] is False
+
+
+class _FakeParams:
+    """read_params 대역: 노드마다 선언된 파라미터. 하나라도 선언 안 됐으면 빈 답(rclcpp ParameterService와 같다)."""
+
+    def __init__(self, declared):
+        self.declared, self.asked = declared, []
+
+    def __call__(self, node, node_name, names, wait_s):
+        self.asked.append((node_name, tuple(names)))
+        have = self.declared.get(node_name, {})
+        if not all(n in have for n in names):
+            return None, f"{node_name}: 0 of {len(names)} parameters answered"
+        return {n: have[n] for n in names}, ""
+
+
+def test_ctl_probe_asks_the_block_params_only_where_the_block_is_loaded(tmp_path):
+    tree = tmp_path / cp.PLAIN_TREE
+    tree.write_text('<x default_controller="FollowPath"/><x default_controller="FollowPathGoal"/>', encoding="utf-8")
+    fake = _FakeParams({"/pode3/controller_server": {"controller_plugins": BASE},
+                        "/pode3/bt_navigator": {"default_nav_to_pose_bt_xml": str(tree)}})
+    rec = cp.read_robot(None, "pode3", A3G, 1.0, read=fake)
+    assert "why" not in rec and rec["controller_plugins"] == BASE and rec.get("goal_plugin") is None
+    assert all(f"{A3G}." not in n for _, names in fake.asked for n in names)
+    assert cp.check_robot(rec, A3G, False) == (True, "")
+    fake = _FakeParams({"/pode1/controller_server": {"controller_plugins": BASE + [A3G],
+                                                      f"{A3G}.plugin": "nav2_mppi_controller::MPPIController",
+                                                      f"{A3G}.vx_max": 0.12}})
+    rec = cp.read_robot(None, "pode1", A3G, 1.0, read=fake)
+    assert rec["goal_plugin"] and rec["goal_vx_max"] == 0.12 and "why" in rec   # 트리는 못 읽음
+    assert cp.check_robot(rec, A3G, True)[0] is None
+
+
+def test_read_params_waits_for_a_full_answer_then_gives_up_without_crashing():
+    answers = [[], ["a"], ["a", "b"]]
+    t = [0.0]
+
+    def clock():
+        return t[0]
+
+    def sleep(s):
+        t[0] += s
+
+    got, why = cp.read_params(None, "/n", ["x", "y"], 10.0, ask=lambda names: answers.pop(0),
+                              sleep=sleep, clock=clock)
+    assert got == {"x": "a", "y": "b"} and why == ""
+    got, why = cp.read_params(None, "/n", ["x", "y"], 5.0, ask=lambda names: [], sleep=sleep, clock=clock)
+    assert got is None and "0 of 2" in why
+    got, why = cp.read_params(None, "/n", ["x"], 5.0, ask=lambda names: None, sleep=sleep, clock=clock)
+    assert got is None and "no reply" in why
