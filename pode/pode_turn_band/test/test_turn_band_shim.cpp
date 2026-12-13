@@ -1,6 +1,7 @@
 // TurnBandShim 시험: 설계 docs/turn_band_shim_2026-12-12.md 3절
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -476,6 +477,46 @@ TEST_F(TurnBandTest, AngleFromSampledPoint)
   const auto v = vel(1.0);
   const auto o = shim_->computeVelocityCommands(p, v, nullptr);
   const double a = std::atan2(pts[3][1], pts[3][0]) * 180.0 / M_PI;
+  EXPECT_NEAR(o.twist.linear.x, lineV(a), 1e-6);
+}
+
+// 길을 받은 뒤 로봇이 나아가 경로 첫 점이 몸 뒤에 남아도, 각은 몸에 가장 가까운 점부터 0.15 m 간 점으로 잰다
+// (Codex 12-13 16:1x: 첫 점 기준이면 다음 길이 올 때까지 지나온 점을 본다. Gazebo 판 구간마다 0.9 ~ 2.1 s)
+TEST_F(TurnBandTest, AngleFromThePointNearestTheRobot)
+{
+  makeOn();
+  // (-0.5, 0)에서 (0.10, 0)까지 똑바로, 그 뒤 70° 쪽. 로봇은 (0, 0): 첫 점 기준 점(-0.35, 0)은 몸 뒤라 구간 밖
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "odom";
+  std::vector<std::array<double, 2>> pts;
+  for (double x = -0.5; x <= 0.10 + 1e-9; x += 0.05) {
+    pts.push_back({x, 0.0});
+  }
+  for (int i = 1; i <= 6; ++i) {
+    pts.push_back({0.10 + 0.05 * i * std::cos(deg(70.0)), 0.05 * i * std::sin(deg(70.0))});
+  }
+  for (const auto & q : pts) {
+    geometry_msgs::msg::PoseStamped s;
+    s.header.frame_id = "odom";
+    s.pose.position.x = q[0];
+    s.pose.position.y = q[1];
+    s.pose.orientation.w = 1.0;
+    path.poses.push_back(s);
+  }
+  shim_->setPlan(path);
+  const auto o = shim_->computeVelocityCommands(pose(), vel(1.0), nullptr);
+  // 가장 가까운 점 (0, 0)에서 0.15 m 이상 떨어진 첫 점
+  std::array<double, 2> want = pts.back();
+  for (const auto & q : pts) {
+    if (q[0] > -1e-9 && std::hypot(q[0], q[1]) >= 0.15) {
+      want = q;
+      break;
+    }
+  }
+  const double a = std::atan2(want[1], want[0]) * 180.0 / M_PI;
+  ASSERT_GT(a, 29.0);  // 기본 구간 29 ~ 75°(lineV)
+  ASSERT_LT(a, 75.0);
+  EXPECT_FALSE(passed(o));
   EXPECT_NEAR(o.twist.linear.x, lineV(a), 1e-6);
 }
 
