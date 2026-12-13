@@ -104,16 +104,18 @@ $K/transport_cleaner/md5_check.sh HEAD pinky@<pode1 주소> pinky@<pode2 주소>
 로봇 세 대와 관제를 띄운 뒤 한 번 본다. 로봇의 `pode_fsm`은 주문의 Nav2 goal 구간을 가는 동안 Nav2가 짠 경로를 `/<로봇>/move_plan`(`fleet_interfaces/msg/MovePlan`, reliable)으로 관제에 알린다(구간 첫 경로, 0.05 m 넘게 바뀔 때 1 s에 한 번까지, 그대로여도 10 s마다, 구간 끝에 빈 경로). 관제는 이 경로로 청소 로봇 비키기 띠와 ETA 첫 구간을 짠다.
 
 ```bash
-# PC, ros2 명령 터미널(경로는 ② worktree)
-cd ~/ros2camp/wt/release-1214b && SUPER=1 source tools/real_pode/pc_env.sh
-# (1) 서 있을 때도 된다: 로봇마다 알리는 쪽이 하나
+# PC, ros2 명령 터미널(② worktree의 0단계 빌드를 읽게 한다. 이 줄이 없으면 pc_env.sh는 ~/ros2camp/nav2fleet_ws를 읽는다)
+cd ~/ros2camp/wt/release-1214b && export NAV2FLEET_WS_SETUP=$PWD/install/setup.bash && SUPER=1 source tools/real_pode/pc_env.sh
+# (1) 서 있을 때도 된다: 로봇마다 알리는 쪽이 하나(로봇이 보내는지)
 for r in pode1 pode2 pode3; do echo "$r: $(ros2 topic info /$r/move_plan | grep 'Publisher count')"; done
-# (2) 첫 주문이 나가 운반 로봇이 움직이는 동안(구간 시작 뒤 10 s 안): 경로 점이 찍힌다
-ros2 topic echo /pode1/move_plan --qos-reliability reliable --once --field points | head -4
+# (2) 첫 주문들이 나가 두 운반 로봇이 Nav2 goal 다리(예: E-3 -> Q2 남쪽 통로)를 한 번씩 달린 뒤: 관제 코어가 받은 경로 보고 수
+F=~/iponic_runs/transport_cleaner/fleet_<TAG>.jsonl      # <TAG>는 fleet.sh를 띄울 때 준 TAG(키트 OUT을 바꿨으면 그 폴더)
+for r in pode1 pode2 pode3; do echo "$r: $(grep -c "\"in\": \"on_move_plan\", \"args\": \[\"$r\"" "$F")"; done
 ```
 
-- 기대: (1) 세 줄 모두 `Publisher count: 1`. (2) `- x: ...` 꼴의 점이 찍힌다(Nav2 goal 구간이 아닐 때, 예를 들어 도킹 · 고정 길 다리이거나 서 있으면 아무것도 오지 않는 것이 맞다).
+- 기대: (1) 세 줄 모두 `Publisher count: 1`. (2) 두 운반 로봇은 1 이상. 청소 로봇은 0이어도 된다(청소 다리는 고정 길이라 Nav2 goal로 돌아갈 때만 보낸다).
 - (1)이 `0`이면 그 로봇의 `pode_fsm`이 안 떴거나 `move_plan_report`가 꺼진 것이다. 토픽이 아예 없으면 이 터미널이 `pc_env.sh`(도메인 6, discovery server 슈퍼 클라이언트)를 읽지 않은 것이다.
+- (1)이 1인데 (2)가 0이면 관제가 그 로봇을 닿을 수 없는 로봇으로 보고 버렸거나(`fleet_manager_node.py` `_on_move_plan`의 `_reachable`), 아직 Nav2 goal 다리를 달리지 않은 것이다. (2)는 관제 코어가 받았는지까지 본다. 받은 보고가 주문 · 다리 번호가 맞지 않아 코어 안에서 버려졌는지(`order_answers.py`)는 이 확인으로 알 수 없다.
 - 안 들어와도 시연은 돈다. 다만 관제는 그 로봇의 지금 다리를 **곧은 선 띠**로 보고(`pc/fleet_core/fleet_core/traffic/zone/cleaning.py` `_clean_way`), ETA 첫 구간도 곧은 선 길이로 센다. 그래서 청소 로봇 비키기(H4)가 실제 경로와 덜 맞고 ETA가 덜 맞는다. 이 되돌아감은 사건 · 로그를 남기지 않으므로 이 확인으로만 안다. 그 로봇 이름과 (1) · (2) 출력을 적어 둔다.
 - 근거(release 코드): 토픽 `interfaces/fleet_interfaces/contract.yaml` 71행, 알리기 `pode/pode_fsm/pode_fsm/node.py` 129 · 195행과 `plan_report.py` 20 ~ 22행, 관제 받기 `pc/fleet_manager/fleet_manager/fleet_manager_node.py` `_on_move_plan`.
 
@@ -186,6 +188,8 @@ FAKE_ARMS=none TAG=1214_demo ./fleet.sh          # 4단계가 실물 팔로 통�
 - **운영 규칙: 고정 길 위에 물건을 두지 않는다(사용자 12-13 16:05).** 고정 길은 지도에 선으로 그려 로봇이 그 선을 따라가는 길이고, 실물 키트는 이 길의 로봇 쪽 충돌 검사를 끈다(아래 5.1 지도의 빨간 선과 분홍 띠). 월요일(`dock_front: false`)에 쓰는 것: 대기 줄 Q2 → Q1, WORK 들어가기 Q1 → W, WORK 나가기 W → W_X, 급행 W_X → O_X → O, 출고 들어가기 O_IN → O, 출고 나가기 O → O_OUT, 주차 칸 들어가기 E-x → P-x(후진), 주차 칸 나가기 P-x → E-x. 도크 앞 자리(W_F · O_F)를 지나는 길(Q1 → W_F, W_F → M_E, O_X → O_F, O_IN → O_F, O_F → O_OUT)은 월요일에 쓰지 않지만 마커 도킹으로 바꿀 때를 위해 비워 둔다. 시연 전에 이 길 위에 상자 · 가방 · 공구가 없는지 보고, 시연 중에도 올려 두지 않는다.
   - 까닭: W 출구 고침(`dock_exit_replan`, 켜면)은 W에서 계획기 출구가 막힌 로봇을 고정 길로 보내고, 그때 장애물 점 둘레 이음을 막힘 표시하지 않으며 다른 로봇에게 묻는 확인(CheckClear)도 하지 않는다. 그 막힘이 실제로는 물건 때문이었다면 다른 로봇이 그 둘레 길을 받을 수 있다. 로봇 쪽 주행 충돌 검사와 keepout은 그대로다.
 - **운영 규칙: 청소 줄 위 물건은 조건을 지켜서만 둔다(`clean_avoid` 켬, 사용자 12-13 23:45).** 청소 줄 다리도 충돌 검사가 꺼진 고정 길 주행이다. 그 대신 관제 `clean_avoid`(기본 띠 0.185 m)가 청소 로봇 비용 지도에서 줄 위 물건을 보고 닿기 전에 세운 뒤, 그 줄의 남은 부분을 건너뛰고 바퀴 끝에 한 번 다시 해 본다(또 막히면 `CLEAN_SKIPPED`). Gazebo에서는 돌아가기가 한 번도 허락되지 않았으므로 월요일에도 "멈춤 → 건너뜀"으로 본다. 물건은 (1) 고정 길 분홍 띠 · 회색 금지 구역에 조금도 걸치지 않고, (2) 청소 줄 위 한가운데에 통째로 둔다(초록 띠 가장자리, 벽 · 진열대 옆 틈에 둔 물건은 `clean_avoid`가 보지 못해 닿을 수 있다). 자리는 5.1의 표를 따른다. 창 1 A3 불합격(12-13)은 가장자리 바퀴의 동쪽 벽 문제였고 `clean_avoid` 항목은 5판 모두 합격이었다(사용자 결정의 까닭).
+  - **`clean_avoid`가 세우지 못하는 때(코드 `clean_avoid.py`):** (a) 청소 로봇 전역 비용 지도가 없거나 3 s보다 오래됐을 때(감시를 끈다, `cleaner_1214b.md` 6.2의 비용 지도 확인 줄로 미리 본다), (b) 다른 로봇이 0.30 m 안에 있을 때 그 둘레 칸, (c) 줄 다리와 집으로 가는 다리가 아닐 때(다른 로봇을 비키는 `CLEAN_YIELD` 다리 등). 이때도 청소 다리는 충돌 검사가 꺼진 고정 길 주행이라 물건에 닿을 수 있다.
+  - 그래서 물건을 둔 동안에는 사람 한 명이 청소 로봇 옆에서 지켜본다. 청소 로봇이 물건 쪽으로 0.20 m 안까지 서지 않고 다가가면 `cleaner_1214b.md`의 멈춤 줄(`cmd_vel` 한순간 멈춤, 급할 때는 전원 스위치)로 세우고, 물건을 치운 뒤 "청소 로봇 손으로 옮기기" 절차로 이어 간다.
 - **운영 규칙: 남쪽 통로 대응(사용자 12-13 18:30).** 청소 로봇이 남쪽 통로 줄(12 · 13) 등에서 멈췄을 때:
   - `CLEAN_STUCK`이 나오면 **60 s 기다린다.** 그 안에 스스로 풀려 다시 움직이면 그대로 둔다. 60 s가 지나도 서 있으면 `cleaner_1214b.md`의 "청소 로봇 손으로 옮기기"(멈춘 뒤 들어서 0.20 m 넘게 떨어진 바닥 표시에 놓고 위치 다시 잡기)를 한다.
   - 청소 로봇이 도크 지점(W · O · E-x · P-x) 옆에 **사건 없이 10 s** 서 있으면 기다리지 않고 **바로** 같은 방법으로 옮긴다(소리 없는 멈춤은 기다려도 풀리지 않는다, `cleaner_1214b.md` 0절 8번).
