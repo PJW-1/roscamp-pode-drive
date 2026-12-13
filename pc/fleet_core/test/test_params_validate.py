@@ -44,7 +44,12 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
-                                  "clean_edge_corner_radius_m", "dock_exit_replan"})
+                                  "clean_edge_corner_radius_m", "dock_exit_replan",
+                                  # clean_avoid(12-13): 실물 파일(fleet_params_real.yaml)에는 없어도 끔으로 읽힌다
+                                  "clean_avoid", "clean_avoid_look_m", "clean_avoid_margin_m",
+                                  "clean_avoid_map_age_s", "clean_avoid_costmap_topic",
+                                  # 돌아가는 다리 띠 반폭(12-13 14:30): 없으면 0(다른 우회 띠와 같은 반폭)
+                                  "clean_avoid_detour_half_m"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
@@ -184,7 +189,9 @@ def test_zero_is_an_error_where_zero_does_not_mean_off(tmp_path, key):
 def test_zero_means_off_keys_are_the_documented_ones():
     assert ZERO_MEANS_OFF == frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s",
                                         "start_limit_s", "battery_low_pct", "nav_pass_m",
-                                        "nav_turn_rps", "clean_edge_corner_radius_m"})
+                                        "nav_turn_rps", "clean_edge_corner_radius_m",
+                                        # 0이면 다른 우회 띠와 같은 반폭(12-13 14:30)
+                                        "clean_avoid_detour_half_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

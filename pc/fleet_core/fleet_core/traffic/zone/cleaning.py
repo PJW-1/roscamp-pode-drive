@@ -24,6 +24,7 @@ from fleet_core.traffic.mission import (
     PARKED,
 )
 
+from .clean_avoid import CleanAvoid
 from .robots import Goal
 from .routes import heading, retreat_command
 
@@ -62,6 +63,7 @@ class Detour:
     s_back: float
     moves: int = 0
     trail: list = field(default_factory=list)
+    avoid: bool = False  # clean_avoid가 비용 지도로 정한 복귀점
 
 
 # ---- 청소 로봇 한 대의 바퀴 기록 ----
@@ -124,6 +126,11 @@ class CleanJob:
     edge_skipped: list = field(default_factory=list)
     edge_lap: int = 0
     edge_trail: tuple | None = None
+    # clean_avoid: 바퀴 끝에 다시 볼 건너뛴 구간 (원래 줄, 시작점, 끝점), 다시 봤는지,
+    # 다시 시도 줄 번호 -> (원래 줄, 시작점, 끝점)
+    avoid_gaps: list = field(default_factory=list)
+    avoid_retried: bool = False
+    avoid_retry: dict = field(default_factory=dict)
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -266,7 +273,7 @@ def _ahead(here, edges, limit: float) -> list:
     return out
 
 
-class Cleaning:
+class Cleaning(CleanAvoid):
     # ---- 역할 조회와 운반 로봇에 닫힌 집 자리 ----
     def role(self, robot) -> str:
         return CLEANER if robot in self._cleaners else TRANSPORT
@@ -384,6 +391,7 @@ class Cleaning:
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
         self._edge_reset(job)
+        self._avoid_reset(job)
         job.stage = OUT if at_home and plan.out_edge is not None else LINES
         m.phase = CLEANING
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
@@ -423,6 +431,9 @@ class Cleaning:
                     if self._edge_due(job):
                         job.stage = EDGE
                         return None
+                    # clean_avoid: 건너뛴 구간을 바퀴 끝에 한 번 다시 보낸다
+                    if self._avoid_retry_start(m, job):
+                        continue
                     # 못 한 줄이나 빈틈이 남았으면 집에 가지 않고 그것부터 다음 바퀴를 돈다.
                     # 한 tick에 한 번만 넘긴다(모든 줄이 바로 포기되면 집으로). 바퀴 수를 마쳤으면 집으로
                     if ((job.skipped or job.gaps) and not job.homing and job.lap_since < now
@@ -487,6 +498,7 @@ class Cleaning:
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
         self._edge_reset(job)
+        self._avoid_reset(job)
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
                     f"({len(job.segs) - count} gaps), first {first}", m.name)
 
@@ -1384,6 +1396,7 @@ class Cleaning:
             job.skipped.append(k)
             self._event("WARN", "CLEAN_LINE_SKIPPED", f"line {k} gives up this lap after "
                         f"{count - 1} deferrals: {why}", m.name)
+            self._avoid_retry_refused(m, job, k, why)
             return
         job.waiting.append(k)
         self._event("INFO", "CLEAN_LINE_DEFERRED", f"line {k} ({count}): {why}", m.name)
@@ -1473,6 +1486,8 @@ class Cleaning:
                         f"({job.stuck_count} times)", m.name)
         elif leg.kind in (LINE, DETOUR):
             job.leg = None
+            if self._avoid_failed(m, job, leg, reason or "failed"):
+                return
             if leg.kind == DETOUR:
                 job.detour = None
                 self._event("WARN", "CLEAN_DETOUR_FAILED", f"line {leg.line}: {reason}", m.name)
@@ -1584,6 +1599,9 @@ class Cleaning:
         if job.arrival_by is not None:
             self._clean_arrival(m, job, now)
             return
+        # clean_avoid: 앞 몸 자리에 지도에 없는 치명 칸이 보이면 BLOCKED를 기다리지 않고 멈춘다
+        if self._avoid_watch(m, job, now):
+            return
         # BLOCKED 보고 때부터 센다. 스스로 비키는 중(RECOVERING)이면 세지 않는다
         if m.report.robot_state != BLOCKED or job.goal_id is None or not self.running:
             job.blocked_since = job.blocked_at = None
@@ -1603,10 +1621,12 @@ class Cleaning:
         why = f"blocked for {self.params.clean_blocked_s:.0f} s"
         if leg.kind == LINE:
             job.leg = None
-            self._clean_detour(m, job, leg.line, why)
+            if not self._avoid_blocked(m, job, leg.line, why):
+                self._clean_detour(m, job, leg.line, why)
         elif leg.kind == DETOUR:
             job.leg = None
-            self._clean_detour_again(m, job, why)
+            if not self._avoid_failed(m, job, leg, why):
+                self._clean_detour_again(m, job, why)
         elif leg.kind == EDGE:
             # 가장자리에서는 우회하지 않는다: 미루고 지나온 선을 따라 물러난다
             job.leg = None
@@ -1748,7 +1768,9 @@ class Cleaning:
     def _clean_rejoin(self, m, job, leg) -> None:
         d, job.detour = job.detour, None
         k = leg.line
-        if d is not None:
+        if d is not None and d.avoid:
+            self._avoid_note_gaps(m, job, k, d)
+        elif d is not None:
             self._clean_note_gaps(m, job, k, d)
         a, b = job.segs[k]
         here = d.back if d is not None else a
@@ -1818,4 +1840,5 @@ class Cleaning:
                 "done": list(job.done), "deferred": sorted(job.waiting),
                 "skipped": sorted(job.skipped), "lines": len(job.segs), "gaps": len(job.gaps),
                 "yields": job.yields, "stuck": job.stuck_count,
-                "edges": len(self._clean_plan.edges), "edges_done": list(job.edge_done)}
+                "edges": len(self._clean_plan.edges), "edges_done": list(job.edge_done),
+                "avoid_gaps": len(job.avoid_gaps)}
