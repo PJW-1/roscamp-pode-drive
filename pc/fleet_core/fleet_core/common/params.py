@@ -18,7 +18,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
-                       "clean_edge_corner_radius_m"})
+                       "clean_edge_corner_radius_m", "dock_exit_replan"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -125,6 +125,9 @@ class FleetParams:
     clear_confirm: int = 2
     blocked_retry_max_s: float = 300.0
     plan_split: bool = False  # 해결안 B: 지도 splits대로 Nav2 goal을 둘로 나눈다. 기록 호환: 끔
+    # 도크 출구 계획 실패(12-13): 도크 노드 위에서 계획기 출구 다리가 막히면 그 로봇에게 그 다리만 닫고
+    # 표시 · 물러나기 · CheckClear 없이 다른 길로. 기록 호환: 끔
+    dock_exit_replan: bool = False
     report_max_in_flight: int = 4
     report_retry_max_s: float = 10.0
     clean_reach_m: float = 0.18
