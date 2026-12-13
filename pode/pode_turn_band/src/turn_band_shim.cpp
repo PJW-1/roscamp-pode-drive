@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <stdexcept>
 
 #include "nav2_costmap_2d/cost_values.hpp"
@@ -36,6 +37,14 @@ double TurnBandShim::bandSpeed(const Params & p, double abs_angle)
 {
   if (!(abs_angle >= p.min_rad && abs_angle <= p.max_rad)) {
     return -1.0;
+  }
+  if (p.knee_rad > 0.0) {  // 꺾인 직선(사용자 12-13 15:20)
+    if (abs_angle <= p.knee_rad) {
+      const double g = (abs_angle - p.min_rad) / (p.knee_rad - p.min_rad);
+      return p.v_max - (p.v_max - p.knee_v) * g;
+    }
+    const double g = (abs_angle - p.knee_rad) / (p.max_rad - p.knee_rad);
+    return p.knee_v - (p.knee_v - p.v_min) * g;
   }
   const double f = (abs_angle - p.min_rad) / (p.max_rad - p.min_rad);
   if (p.shape == 1.0) {
@@ -101,6 +110,9 @@ void TurnBandShim::configure(
     p_.v_max = num("v_max", 0.12);
     p_.v_min = num("v_min", 0.03);
     p_.shape = num("shape", 1.0);
+    const double knee_deg = num("knee_deg", 0.0);  // 0이면 끔
+    p_.knee_rad = knee_deg * M_PI / 180.0;
+    p_.knee_v = num("knee_v", std::numeric_limits<double>::quiet_NaN());  // 켤 때는 꼭 준다
     p_.w = num("w", 1.0);
     p_.check_s = num("check_s", 1.0);
     p_.goal_dist_m = num("goal_dist_m", 0.2);
@@ -124,6 +136,17 @@ void TurnBandShim::configure(
     }
     if (!(p_.shape >= 1.0 && p_.shape <= 5.0)) {
       bad("turn_band_shape must be in [1, 5]");
+    }
+    if (knee_deg != 0.0) {
+      if (!(knee_deg > min_deg && knee_deg < max_deg)) {
+        bad("turn_band_knee_deg must be 0 (off) or between turn_band_min_deg and turn_band_max_deg");
+      }
+      if (!(p_.knee_v >= p_.v_min && p_.knee_v <= p_.v_max)) {
+        bad("turn_band_knee_v must be in [turn_band_v_min, turn_band_v_max] when the knee is on");
+      }
+      if (p_.shape != 1.0) {
+        bad("turn_band_shape must be 1 when turn_band_knee_deg is on");
+      }
     }
     if (!(p_.w > 0.0 && p_.w <= 5.0)) {
       bad("turn_band_w must be in (0, 5]");
@@ -168,10 +191,10 @@ void TurnBandShim::configure(
     // 실제로 읽은 숫자를 판 뒤에 확인할 수 있다
     char msg[512];
     std::snprintf(msg, sizeof(msg),
-      "%s: turn band for %s on (%.1f~%.1f deg, v %.3f~%.3f m/s, shape p %.2f, w %.2f rad/s, "
+      "%s: turn band for %s on (%.1f~%.1f deg, v %.3f~%.3f m/s, shape p %.2f, knee %.1f deg v %.3f, w %.2f rad/s, "
       "check %.2f s, goal skip %.2f m, sample %.2f m, accel %.2f rad/s^2)",
       name.c_str(), inner_type.c_str(), p_.min_rad * 180.0 / M_PI, p_.max_rad * 180.0 / M_PI,
-      p_.v_max, p_.v_min, p_.shape, p_.w, p_.check_s, p_.goal_dist_m, p_.sampling_m,
+      p_.v_max, p_.v_min, p_.shape, p_.knee_rad * 180.0 / M_PI, p_.knee_v, p_.w, p_.check_s, p_.goal_dist_m, p_.sampling_m,
       p_.max_angular_accel);
     if (summary_warn_) {
       RCLCPP_WARN(logger_, "%s", msg);

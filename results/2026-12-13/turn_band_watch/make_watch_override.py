@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """보기 판 덮어쓰기 만들기(사용자 12-13 14:00 지시 2). 판정하는 판이 아니고 Gazebo로 보기만 한다.
   python3 make_watch_override.py --out <파일>      # 환경 값 TB_MIN_DEG · TB_MAX_DEG · TB_V_MAX · TB_V_MIN · TB_W · TB_CHECK_S · TB_SHAPE
+                                                 #       · TB_KNEE_DEG · TB_KNEE_V
 - 어제 판 덮어쓰기 sim/fleet_gz_sim/nav_overrides/mppi_turnband.yaml의 사본에서 _tb 블록의 숫자 일곱만 바꾼다(turn_band_shape는 사본에 없어 더한다).
   TB_MAX_DEG는 바깥 RotationShim 문턱(angular_dist_threshold)도 같이 바꾼다(플러그인이 둘이 같기를 요구한다).
 - 숫자는 실수로 쓴다(플러그인이 as_double로 읽어 정수면 죽는다). 범위는 플러그인 검사와 같다.
@@ -27,7 +28,9 @@ A3G, TB = tb_check.A3G, tb_check.TB
 # 환경 이름 → (플러그인 키 꼬리, 어제 값)
 ENV = {"TB_MIN_DEG": ("min_deg", 29.0), "TB_MAX_DEG": ("max_deg", 75.0), "TB_V_MAX": ("v_max", 0.12),
        "TB_V_MIN": ("v_min", 0.03), "TB_W": ("w", 1.0), "TB_CHECK_S": ("check_s", 1.0),
-       "TB_SHAPE": ("shape", 1.0)}  # 곡선 지수(사용자 12-13 14:45): 어제 판 플러그인에는 없어 1(직선)과 같다
+       "TB_SHAPE": ("shape", 1.0),  # 곡선 지수(사용자 12-13 14:45): 어제 판 플러그인에는 없어 1(직선)과 같다
+       # 꺾인 직선(사용자 12-13 15:20): knee_deg 0이면 끔. 켜면 min → knee에서 v_max → knee_v, knee → max에서 knee_v → v_min
+       "TB_KNEE_DEG": ("knee_deg", 0.0), "TB_KNEE_V": ("knee_v", 0.0)}
 OTHER_TB_ENV = {"TB_COMMIT", "TB_BUILD", "TB_ROOT", "TB_DOMAIN", "TB_SLOT", "TB_SCENE", "TB_AMCL"}  # 숫자가 아닌 TB_ 이름
 # AMCL(사용자 12-13 15:00 · 15:20): real(기본)은 SIM_AMCL이 덮는 키들을 실물 값으로 다시 덮고, sim은 SIM_AMCL 그대로다
 AMCL_MODES = ("sim", "real")
@@ -84,6 +87,13 @@ def numbers(env) -> dict[str, float]:
         raise ValueError("TB_CHECK_S must be in (0, 5]")
     if not (1.0 <= n["shape"] <= 5.0):
         raise ValueError("TB_SHAPE must be in [1, 5]")
+    if n["knee_deg"] != 0.0:  # 플러그인 configure와 같은 조건
+        if not (n["min_deg"] < n["knee_deg"] < n["max_deg"]):
+            raise ValueError("TB_KNEE_DEG must be 0 (off) or between TB_MIN_DEG and TB_MAX_DEG")
+        if not (n["v_min"] <= n["knee_v"] <= n["v_max"]):
+            raise ValueError("TB_KNEE_V must be in [TB_V_MIN, TB_V_MAX] when TB_KNEE_DEG is on")
+        if n["shape"] != 1.0:
+            raise ValueError("TB_SHAPE must be 1 when TB_KNEE_DEG is on")
     return n
 
 
@@ -153,6 +163,12 @@ def shape_of(path: Path) -> float:
     return float(tb.get("turn_band_shape", 1.0))
 
 
+def knee_of(path: Path) -> tuple[float, float]:
+    """덮어쓰기 파일 _tb 블록의 (turn_band_knee_deg, turn_band_knee_v). 키가 없으면 (0, 0) = 끔."""
+    tb = yaml.safe_load(path.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][TB]
+    return float(tb.get("turn_band_knee_deg", 0.0)), float(tb.get("turn_band_knee_v", 0.0))
+
+
 def amcl_check(path: Path, mode: str, after: str | None = None) -> tuple[bool, str]:
     """판 중 읽기 파일(watch_tb.sh amcl_read)을 기대 값과 맞춘다. 여섯 키를 다 읽은 묶음마다 'set <시각> 키=값 ...' 한 줄이다.
     다 읽은 묶음이 하나 이상이고, 모든 묶음이 기대 값과 같아야 통과(launch를 다시 띄운 새 노드도 맞아야 함). 값은 유한해야 한다.
@@ -200,6 +216,8 @@ def main(argv=None) -> int:
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--out", type=Path)
     g.add_argument("--shape-of", type=Path, help="쓴 파일의 곡선 지수를 'repr %%.2f'로 찍는다(watch_tb.sh 확인용)")
+    g.add_argument("--knee-of", type=Path,
+                   help="쓴 파일의 꺾인 직선을 'repr(knee_deg) %%.1f deg v %%.3f'로 찍는다(watch_tb.sh 확인용)")
     g.add_argument("--amcl-check", nargs=2, metavar=("PARAMS_TXT", "MODE"),
                    help="판 중에 읽은 /pode1/amcl 값이 MODE(sim | real) 값과 같은지")
     g.add_argument("--amcl-base-errors", type=Path, metavar="INSTALLED_NAV2_PARAMS",
@@ -214,6 +232,10 @@ def main(argv=None) -> int:
         ok, text = amcl_check(Path(a.amcl_check[0]), a.amcl_check[1], after=a.after)
         print("amcl params:", text)
         return 0 if ok else 1
+    if a.knee_of:
+        k, kv = knee_of(a.knee_of)
+        print(repr(k), "%.1f deg v %.3f" % (k, kv))  # 뒤쪽은 플러그인 configure 줄(C printf)과 같은 꼴
+        return 0
     if a.shape_of:
         p = shape_of(a.shape_of)
         print(repr(p), "%.2f" % p)  # %.2f는 플러그인 로그(C printf)와 같은 반올림

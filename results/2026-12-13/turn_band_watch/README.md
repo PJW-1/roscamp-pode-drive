@@ -245,3 +245,33 @@ real로 바꿈, sim은 TB_AMCL=sim으로 고름). 칸 이름에 `_amclreal` · `
 Codex 2회차(`~/codex-review.md` "TB watch real AMCL reader fixes (round 2)") 확정 3건: 기준 보충이 판단 방향을 바꾼 것은 README에서 거뒀다
 (532d324cd). launch를 다시 띄운 칸은 앞 launch 로그가 끝난 시각 뒤의 묶음을 요구하고(`--after`), 설치본 amcl 블록 비교는 키 · 자료형 · 값을
 모두 본다 — 이 둘은 판 뒤에 고쳤고 위 두 칸 기록으로 다시 돌려 통과를 확인했다.
+
+## 12-13 15:20 지시: 꺾인 직선 속도 모양(turn_band_knee_deg · turn_band_knee_v)
+
+고침(TB 플러그인, 기본 꺼짐 그대로): `turn_band_knee_deg`(기본 0 = 끔)와 `turn_band_knee_v`. 켜면 구간 속도는 min_deg → knee_deg에서
+v_max → knee_v로 직선, knee_deg → max_deg에서 knee_v → v_min으로 직선이다. 켰을 때 min < knee < max, v_min ≤ knee_v ≤ v_max가
+아니거나 turn_band_shape가 1이 아니면 configure에서 실패한다. 다른 TB 숫자처럼 켰을 때만 선언 · 읽는다. 원호 검사 · 회전 w ·
+구간 경계 · 바깥 RotationShim은 그대로다. 단위 시험(먼저 씀): knee 0이면 지금 직선과 비트까지 같음, min 20 · knee 30 · knee_v 0.06 ·
+max 75에서 25° 0.090 · 30° 0.060 · 40° 0.053 · 50° 0.047 · 60° 0.040 · 75° 0.030(±0.001), 범위 밖 값은 configure 실패.
+watch_tb.sh에 TB_KNEE_DEG · TB_KNEE_V를 더했고, 켰으면 판 전에 설치본 플러그인이 knee를 아는지, 판 뒤에 configure 줄의
+`knee 30.0 deg v 0.060`을 확인한다. 빌드는 build_tbshape.sh(칸 2, nice 19, 작업자 1)로 했다.
+
+구간 속도 비교(v_max 0.12 · v_min 0.03 · max 75°, m/s):
+
+| 각 | 20° 직선 | 20° p 2 | 20° knee 30 · 0.06 |
+|---|---|---|---|
+| 25° | 0.112 | 0.104 | 0.090 |
+| 30° | 0.104 | 0.090 | 0.060 |
+| 40° | 0.087 | 0.067 | 0.053 |
+| 50° | 0.071 | 0.049 | 0.047 |
+| 60° | 0.055 | 0.037 | 0.040 |
+
+### 판 전 기준(판을 돌리기 전에 커밋)
+
+- 보기 판이라 합격 · 불합격은 정하지 않는다.
+- 판: 칸 1을 창 1 clean_avoid 판이 모두 끝난 뒤 다시 잡고, pre 장면 · 화면 켬 · TB_AMCL=real(이제 기본)로
+  `TB_SCENE=pre TB_MIN_DEG=20 TB_KNEE_DEG=30 TB_KNEE_V=0.06 watch_tb.sh tb` 두 판. 띄우기 전에 사용자에게 알린다.
+- 판마다 한 줄: 구간 시간, 가던 중 제자리 회전, 0.5 s 넘는 멈춤, 몸 최소와 5 mm 안 사건, 길 뒤집힘, AMCL 방향 오차 최대.
+- 비교로 같은 조건(pre · 실물 AMCL)의 A3g 두 판(watch_a3g_pre_amclreal_1213_150649)과 20° p 2 두 판
+  (watch_tb_pre_amclreal_1213_150840) 줄을 표 아래에 붙인다.
+- 유효 판: AMCL 값 확인 OK(launch를 다시 띄웠으면 새 launch 뒤 묶음 포함), 플러그인 knee 확인 OK, 실시간 비 0.9 이상.

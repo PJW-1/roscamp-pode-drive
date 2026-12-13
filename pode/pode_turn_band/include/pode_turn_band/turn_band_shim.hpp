@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -32,6 +33,8 @@ public:
     double v_max{0.12};
     double v_min{0.03};
     double shape{1.0};  // 곡선 지수 p: v = v_min + (v_max - v_min)(1 - t)^p, 1이면 직선
+    double knee_rad{0.0};  // 꺾인 직선: 0이면 끔. 켜면 min → knee에서 v_max → knee_v, knee → max에서 knee_v → v_min
+    double knee_v{std::numeric_limits<double>::quiet_NaN()};
     double w{1.0};
     double check_s{1.0};
     double goal_dist_m{0.2};
@@ -60,6 +63,7 @@ public:
 
   // 구간 속도: |a|(rad)가 [min, max] 안이면 v, 밖이면 음수. t = (|a| - min) / (max - min)일 때
   // v = v_min + (v_max - v_min)(1 - t)^shape. shape 1이면 지금까지의 직선식을 그대로 쓴다(출력이 비트까지 같음)
+  // knee_rad > 0이면 꺾인 직선(shape는 1만): min → knee에서 v_max → knee_v, knee → max에서 knee_v → v_min
   static double bandSpeed(const Params & p, double abs_angle);
 
 protected:

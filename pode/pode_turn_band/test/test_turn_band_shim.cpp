@@ -315,7 +315,7 @@ TEST(BandSpeed, KneeLines)
   EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(30.0)), 0.06, 1e-12);
   EXPECT_LT(TurnBandShim::bandSpeed(p, deg(19.9)), 0.0);
   EXPECT_LT(TurnBandShim::bandSpeed(p, deg(75.1)), 0.0);
-  double last = 1.0;
+  double last = TurnBandShim::bandSpeed(p, deg(20.0));
   for (double a = 20.0; a <= 75.0; a += 0.25) {  // 꺾이는 곳에서도 이어지고, 각이 커지면 느려지기만
     const double v = TurnBandShim::bandSpeed(p, deg(a));
     EXPECT_LE(v, last + 1e-12) << a;
