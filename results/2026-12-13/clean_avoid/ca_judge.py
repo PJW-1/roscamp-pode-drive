@@ -174,6 +174,24 @@ def stands(seq, t0, t1, ev_times):
     return out
 
 
+def plan_waits(mine) -> list:
+    """길 검사(clean_avoid_path_check) 기록: CLEAN_AVOID_PLAN(물음)마다 같은 줄의 다음 CLEAN_AVOID_AROUND(보냄) ·
+    CLEAN_AVOID_GAP(건너뜀)까지 걸린 시간 [물은 시각, 줄, 판단까지 s, 판단 사건]. 판단이 없으면 None.
+    관제는 답을 받은 다음 걸음에 판단하므로 planner 답까지 시간의 위쪽 값이다."""
+    out = []
+    for i, (t, c, _, d) in enumerate(mine):
+        if c != "CLEAN_AVOID_PLAN":
+            continue
+        m = re.match(r"^line (\d+): ", d)
+        k = int(m.group(1)) if m else None
+        nxt = next(((t2, c2) for t2, c2, _, d2 in mine[i + 1:]
+                    if c2 in ("CLEAN_AVOID_AROUND", "CLEAN_AVOID_GAP")
+                    and re.match(rf"^line {k}\b", d2)), None) if k is not None else None
+        out.append([round(t, 2), k, None if nxt is None else round(nxt[0] - t, 2),
+                    None if nxt is None else nxt[1]])
+    return out
+
+
 def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, lines=None, solid_gap=None, fp=None,
              keepout=None):
     """truth: [(t, x, y, yaw)] 청소 로봇, events: [(t, code, source, detail)], pairs: [(받은 시각, 시뮬 시각)],
@@ -193,8 +211,9 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
     f["lap_time"] = None if f["lap_start"] is None or f["lap_done"] is None else round(f["lap_done"] - f["lap_start"], 1)
     f["clean_stuck"] = sum(1 for e in mine if e[1] == "CLEAN_STUCK")
     f["counts"] = {c: sum(1 for e in mine if e[1] == c) for c in
-                   ("CLEAN_AVOID_STOP", "CLEAN_AVOID_AROUND", "CLEAN_AVOID_GAP", "CLEAN_AVOID_RETRY", "CLEAN_SKIPPED",
-                    "CLEAN_LEG_REFUSED", "BLOCKED_WAIT", "CLEAN_LINE_DONE")}
+                   ("CLEAN_AVOID_STOP", "CLEAN_AVOID_PLAN", "CLEAN_AVOID_AROUND", "CLEAN_AVOID_GAP",
+                    "CLEAN_AVOID_RETRY", "CLEAN_SKIPPED", "CLEAN_LEG_REFUSED", "BLOCKED_WAIT", "CLEAN_LINE_DONE")}
+    f["plan_waits"] = plan_waits(mine)
     f["avoid_events"] = [[round(t, 2), c, d] for t, c, _, d in mine
                          if c.startswith("CLEAN_AVOID_") or c in ("CLEAN_SKIPPED", "CLEAN_LEG_REFUSED")]
     # 판 끝: 마지막 참 자세 · 사건 · mover 끝 기록 가운데 늦은 것(참 자세가 판 끝 전에 끊기면 a · i 판정 못 함)
