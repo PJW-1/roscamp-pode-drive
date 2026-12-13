@@ -254,6 +254,19 @@ def test_one_pode_passes_plan_keep_to_nav2(one):
     assert (nav["plan_keep"], nav["plan_keep_node"]) == ("false", "true")
 
 
+@pytest.mark.parametrize("text, mode", [(None, "real"), ("real", "real"), ("legacy", "legacy")])
+def test_the_sim_amcl_switch_reaches_pode(one, monkeypatch, text, mode):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    from fleet_gz_sim import launch_parts
+    seen = {}
+    monkeypatch.setattr(launch_parts, "pode", lambda *a, **kw: seen.update(kw) or [])
+    assert one.ARGS["sim_amcl"][0] == "real"
+    run(one, **({} if text is None else {"sim_amcl": text}))
+    assert seen["sim_amcl"] == mode
+    with pytest.raises(ValueError, match="sim_amcl"):
+        run(one, sim_amcl="old")
+
+
 # ---- 켜는 순서(G12): 새 순서가 기본, 예전 순서와 늦은 길 유지 노드는 시험용 ----
 def test_one_pode_passes_the_start_order_switches_to_nav2(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
