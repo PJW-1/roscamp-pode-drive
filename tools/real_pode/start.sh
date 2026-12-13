@@ -13,8 +13,10 @@
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
 # 시연 묶음(12-14, 모두 기본 꺼짐. 비우면 지금과 같다. docs/demo_nav_1214.md):
-#   Nav2 goal controller는 NAV_CTL=rpp|a3g|a3h1 start.sh ...  (a3h1은 A3g · A3h1을 다 넣고 A3g로 시작.
-#   a3g · a3h1은 nav2_mppi_controller · pode_timing_shim · pode_delay_comp이 깔려 있어야)
+#   Nav2 goal controller는 NAV_CTL=rpp|a3g|a3h1|tb start.sh ...  (a3h1은 A3g · A3h1을 다 넣고 A3g로 시작.
+#   tb는 A3g · TB(감속 회전 20° 2제곱)를 다 넣고 TB로 시작, A3g로는 controller 선택 토픽으로 되돌린다.
+#   a3g · a3h1 · tb는 nav2_mppi_controller · pode_timing_shim · pode_delay_comp이, tb는 pode_turn_band도 깔려 있어야.
+#   tb인데 pode_turn_band가 없으면 띄우지 않고 1로 끝낸다)
 #   12-10 도구가 넘기는 MPPI_A3=g는 NAV_CTL=a3g와 같다(둘을 함께 주면 거절)
 #   전역 계획기는 NAV_PLANNER=navfn|smac2d start.sh ...  (smac2d는 운반 로봇만, nav2_smac_planner가 깔려 있어야)
 #   local costmap 팽창은 LOCAL_INFLATION=<cost_scaling_factor>,<inflation_radius> start.sh ...  (예: 100,0.0875)
@@ -142,11 +144,13 @@ if [ -n "${MPPI_A3:-}" ]; then
   navctl=a3g
 fi
 # NAV_CTL은 Nav2 goal controller다. 비었거나 rpp면 지금과 같고(FollowPathGoal), a3g면 A3g 블록을,
-# a3h1이면 A3g · A3h1 블록을 params에 더하고 Nav2 goal을 A3g로 시작한다. 그 밖의 값은 거절한다
+# a3h1이면 A3g · A3h1 블록을 params에 더하고 Nav2 goal을 A3g로 시작한다. tb면 A3g · TB 블록을 더하고
+# Nav2 goal을 TB로 시작한다. 그 밖의 값은 거절한다
 case $navctl in
   ''|rpp) goal= ;;
   a3g|a3h1) goal=FollowPathMPPI_G_settle_A3_e_f_g ;;
-  *) echo "bad NAV_CTL: use rpp, a3g or a3h1 (or unset)"; exit 2 ;;
+  tb) goal=FollowPathMPPI_G_settle_A3_e_f_g_tb ;;
+  *) echo "bad NAV_CTL: use rpp, a3g, a3h1 or tb (or unset)"; exit 2 ;;
 esac
 # 한 번에 시험 controller 하나: MPPI=1과는 NAV_CTL 값과 상관없이 함께 받지 않는다
 if [ -n "$navctl" ] && [ -n "$mppi" ]; then
@@ -195,6 +199,14 @@ if [ -z "$nomo" ]; then
   [ $rc -eq 0 ] || { [ $rc -eq 2 ] && exit 2; exit 1; }
 fi
 source env.sh || exit 1
+# tb는 pode_turn_band가 이 로봇에 빌드돼 있어야 한다(따로 빌드한다, deploy.sh). 없으면 configure에서 죽기 전에 멈춘다
+if [ "$navctl" = tb ]; then
+  tbpkg=
+  IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+  for p in "${prefixes[@]}"; do [ -f "$p/share/pode_turn_band/package.xml" ] && tbpkg=$p; done
+  [ -n "$tbpkg" ] || { echo "NAV_CTL=tb needs pode_turn_band built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select pode_turn_band); not started. Use NAV_CTL=a3g instead"; exit 1; }
+fi
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
 # launch에는 잠금 fd를 넘기지 않는다
@@ -237,4 +249,5 @@ else
   echo "started (speed $speed m/s, group $(cat logs/launch.pid)), log $PWD/$log"
   [ -z "$rlp" ] || echo "rl policy $rlp loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)"
   [ -z "$goal" ] || echo "nav ctl $navctl: Nav2 goals start with $goal (FollowPathGoal stays selectable)"
+  [ "$navctl" != tb ] || echo "nav ctl tb: FollowPathMPPI_G_settle_A3_e_f_g is loaded too; switch back with the controller selector topic"
 fi
