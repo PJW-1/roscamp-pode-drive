@@ -51,9 +51,9 @@ want = {"clean_avoid": False, "clean_avoid_look_m": 0.20, "clean_avoid_margin_m"
 if sys.argv[2] == "path":  # 길 검사 키는 설치본 기본(끔, 여유 0.03, 상한 2.0 s)이어야 하고 사본이 스위치만 켠다
     want.update({"clean_avoid_path_check": False, "clean_avoid_path_margin_m": 0.03,
                  "clean_avoid_path_timeout_s": 2.0, "clean_avoid_path_action": "/{robot}/compute_path_to_pose"})
-bad = {k: d.get(k) for k, v in want.items() if d.get(k) != v}
 if sys.argv[2] == "edge":  # 가장자리 틈 키는 설치본 기본(0 = coverage 3 cm)이어야 하고 사본이 0.045로 바꾼다
     want["clean_edge_gap_m"] = 0
+bad = {k: d.get(k) for k, v in want.items() if d.get(k) != v}
 if sys.argv[2] in ("skip", "edge") and d.get("clean_avoid_path_check", False) is not False:
     bad["clean_avoid_path_check"] = d.get("clean_avoid_path_check")
 if "clean_stuck_on_refusal" in d:

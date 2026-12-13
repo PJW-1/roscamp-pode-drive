@@ -1160,8 +1160,10 @@ def test_edge_mode_good_run_passes_with_the_edge_items_only():
     j = cj.judge(f, "edge")
     assert j["verdict"] == "pass", j
     assert tuple(j["items"]) == cj.EDGE_ITEMS
-    assert f["edge_done"] == [4, 4, ""] and f["lines_done"] == [14, 14, ""] and f["covered"] == 0.986
-    assert f["edge_window"][0] < f["edge_window"][1]
+    assert f["edge_done"] == [4, 4, ""] and f["lines_done"] == [14, 14, "", 0] and f["covered"] == 0.986
+    assert f["edge_window"][0] < f["edge_window"][1] and f["clean_skipped"] == 0
+    # 남동 벽 모서리(1.98, 0)와 로봇 중심 최소 거리(원호 주행 기록): 이 가짜 길은 (1.879, 0.101)을 지난다
+    assert f["se_corner_min_dist"] == pytest.approx(math.hypot(0.101, 0.101), abs=0.01)
 
 
 def test_edge_mode_wall_touch_at_the_east_end_fails_a_and_is_located():
@@ -1180,10 +1182,21 @@ def test_edge_mode_needs_every_edge_leg(edge):
 
 
 @pytest.mark.parametrize("lap", [None, LAP_OK.replace("14/14", "13/14"), LAP_OK.replace("skipped []", "skipped [5]"),
-                                 LAP_OK.replace("14/14", "12/12")])
+                                 LAP_OK.replace("14/14", "12/12"), LAP_OK.replace("14/14", "15/15"),
+                                 LAP_OK.replace("0 gaps", "1 gaps"), "lap 1 in 200.0 s: 14/14 lines"])
 def test_edge_mode_needs_every_line(lap):
     seq, ev = e0_run(lap=lap)
     assert cj.judge(e0_facts(seq, ev), "edge")["items"]["j_lines_all"] is False
+
+
+def test_edge_mode_a_skipped_span_fails_j_even_with_every_line_counted():
+    """다시 시도 구간을 일부 닦고 나머지를 포기하면(CLEAN_SKIPPED) 줄 수는 다 찰 수 있다: 그래도 j 불합격."""
+    seq, ev = e0_run()
+    t = ev[-1][0] - 2.0
+    ev = sorted([*ev, (t, "CLEAN_SKIPPED", "pode3", "line 6 (1.163, 0.638)-(1.663, 0.638): lethal ahead")],
+                key=lambda e: e[0])
+    f = e0_facts(seq, ev)
+    assert f["clean_skipped"] == 1 and cj.judge(f, "edge")["items"]["j_lines_all"] is False
 
 
 def test_edge_mode_stuck_or_silent_stand_fails():
@@ -1201,12 +1214,13 @@ def test_other_modes_do_not_change_with_the_edge_facts():
 
 def test_h4_edge_items_only_in_edge_mode():
     import h4ca_judge as hj
-    ok = {**CLEANER, "edge_done": [4, 4, ""], "lines_done": [14, 14, ""]}
+    ok = {**CLEANER, "edge_done": [4, 4, ""], "lines_done": [14, 14, "", 0], "clean_skipped": 0}
     plain = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 120.0}, DOCK_ITEMS, ok)
     assert "cleaner:h_edge_legs_all" not in plain["items"]
     r = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 120.0}, DOCK_ITEMS, ok, edge=True)
     assert r["verdict"] == "pass" and r["items"]["cleaner:h_edge_legs_all"] is True
     assert r["items"]["cleaner:j_lines_all"] is True
-    for change in ({"edge_done": [3, 4, "2"]}, {"edge_done": None}, {"lines_done": [13, 14, ""]}):
+    for change in ({"edge_done": [3, 4, "2"]}, {"edge_done": None}, {"lines_done": [13, 14, "", 0]},
+                   {"lines_done": [14, 14, "", 1]}, {"clean_skipped": 1}):
         r = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 120.0}, DOCK_ITEMS, {**ok, **change}, edge=True)
         assert r["verdict"] == "fail"
