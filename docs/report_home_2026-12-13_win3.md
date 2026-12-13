@@ -139,7 +139,10 @@
 ## 13. 다른 창 문서
 
 - 창 2(release · 월요일 한 장): 브랜치 `docs/monday-readme-1214`의 `docs/monday_1214/final_1214.md`(D 최종 한 장 + 6절 "창 2 작업 기록": 브랜치 · 끝 SHA 표, 한 일과 숫자, 사고, 정할 것, 학원 PC에서 이어 할 명령). 월요일 한 장 본문은 같은 브랜치 `docs/monday_1214/README.md`. 끝 커밋은 창 2 끝 알림을 받으면 적는다.
-- 창 1(청소 · FSM): 끝 알림을 받으면 적는다.
+- 창 1(청소 · FSM, 12-14 01:32 끝): 종합 보고 브랜치 `docs/home-2026-12-13-win1` `a2f25fabb`의 `docs/report_home_2026-12-14_win1.md`(판정 · 끝 SHA 표 · 이어 할 명령 · 사용자 결정 넷 · 학원 확인 순서). 결과 README 셋:
+  - A3 clean_avoid 건너뛰기 6판: `feat/clean-avoid-only-1213` `6dc164f8e` `results/2026-12-13/clean_avoid_skip/README.md` — 판 전 기준으로는 불합격(s2 1판 동쪽 벽 0.7 mm, clean_avoid와 무관), 사용자 결정으로 월요일 clean_avoid 켬(release 코드 `4dd5aec36`).
+  - B3 길 검사 8판: `feat/clean-avoid-path-1213` `3d943903a` `results/2026-12-13/clean_avoid_path/README.md` — 불합격, 넣지 않음.
+  - 가장자리 틈 0.045 고침: `feat/clean-edge-gap-1214` `7750b5d49` `results/2026-12-14/clean_edge_gap/README.md` — 불합격(e0 4판 동쪽 벽 2.2 mm), 월요일 가장자리 끔 · 원호 0 그대로.
 
 ## 14. 마무리 · 컴퓨터 종료
 
