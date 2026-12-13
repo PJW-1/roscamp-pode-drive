@@ -889,3 +889,32 @@ def test_no_empty_default_argument_shadows_a_pode_fsm_launch_argument(gz):
     assert "follow_watch_s" in fsm_args
     empty = {name for name, (default, _) in gz.ARGS.items() if default == ""}
     assert not empty & fsm_args
+
+
+# ---- 운반 로봇의 Nav2 goal controller(A3g 블록) ----
+
+A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
+
+
+def _goal_args(actions) -> dict:
+    return {launch_args(nav)["namespace"]: launch_args(nav)["goal_controller"]
+            for nav in includes(actions, "nav2.launch.py")}
+
+
+def test_goal_controller_goes_to_the_carriers_only_and_not_the_cleaner(made):
+    args = _goal_args(run(made, goal_controller=A3G, cleaners="pode3"))
+    assert args == {"pode1": A3G, "pode2": A3G, "pode3": ""}
+    for nav in includes(run(made, goal_controller=A3G, cleaners="pode3"), "nav2.launch.py"):
+        controllers = _controllers(launch_args(nav)["params_file"])
+        assert (A3G in controllers) == (launch_args(nav)["namespace"] != "pode3")
+
+
+def test_no_robot_gets_a_goal_controller_when_the_argument_is_empty(made):
+    assert made.ARGS["goal_controller"][0] == ""
+    assert _goal_args(run(made)) == {"pode1": "", "pode2": "", "pode3": ""}
+    assert _goal_args(run(made, cleaners="pode3")) == {"pode1": "", "pode2": "", "pode3": ""}
+
+
+def test_a_misspelt_goal_controller_stops_the_launch(made):
+    with pytest.raises(ValueError, match="goal_controller"):
+        run(made, goal_controller="FollowPathMPPI_G_settle_A3_e_f")

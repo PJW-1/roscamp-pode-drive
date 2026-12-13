@@ -525,3 +525,49 @@ def test_pode_with_an_unknown_avoidance_package_stops(tmp_path, monkeypatch):
     from ament_index_python.packages import PackageNotFoundError
     with pytest.raises(PackageNotFoundError):
         _nav_args(tmp_path, monkeypatch, avoidance_package="no_such_avoidance_package")
+
+
+# ---- 운반 로봇 goal controller(nav_ctl_blocks.yaml의 블록) ----
+
+BLOCKS = REPO / "pode" / "pode_nav_config" / "params" / "nav_ctl_blocks.yaml"
+A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
+
+
+def _block(name=A3G) -> dict:
+    return yaml.safe_load(BLOCKS.read_text(encoding="utf-8"))["controller_server"][
+        "ros__parameters"][name]
+
+
+def test_goal_controller_adds_the_block_and_the_name_with_the_speed_cap(tmp_path):
+    base = _sim(NAV, tmp_path / "plain.yaml", max_speed=0.10)
+    out = _sim(NAV, tmp_path / "a3g.yaml", max_speed=0.10, goal_controller=A3G)
+    plain, sim = (yaml.safe_load(p.read_text(encoding="utf-8")) for p in (base, out))
+    controllers = sim["controller_server"]["ros__parameters"]
+    assert controllers["controller_plugins"][-1] == A3G
+    assert controllers["controller_plugins"][:-1] == plain["controller_server"][
+        "ros__parameters"]["controller_plugins"]
+    assert controllers[A3G] == {**_block(), "vx_max": 0.10}
+    # 블록과 목록 말고는 그대로
+    del controllers[A3G]
+    controllers["controller_plugins"].pop()
+    assert sim == plain
+
+
+def test_goal_controller_keeps_the_block_speed_when_no_cap_is_given(tmp_path):
+    sim = yaml.safe_load(_sim(NAV, tmp_path / "x.yaml", goal_controller=A3G)
+                         .read_text(encoding="utf-8"))
+    assert sim["controller_server"]["ros__parameters"][A3G] == _block()
+
+
+def test_an_empty_goal_controller_leaves_the_params_byte_for_byte(tmp_path):
+    for speed in (None, 0.10):
+        a = _sim(NAV, tmp_path / "a.yaml", max_speed=speed)
+        b = _sim(NAV, tmp_path / "b.yaml", max_speed=speed, goal_controller="")
+        assert a.read_bytes() == b.read_bytes()
+
+
+def test_an_unknown_or_repeated_goal_controller_stops(tmp_path):
+    with pytest.raises(ValueError, match="FollowPathNope"):
+        _sim(NAV, tmp_path / "x.yaml", goal_controller="FollowPathNope")
+    with pytest.raises(ValueError, match="FollowPathMPPI"):
+        _sim(NAV, tmp_path / "y.yaml", goal_controller="FollowPathMPPI")
