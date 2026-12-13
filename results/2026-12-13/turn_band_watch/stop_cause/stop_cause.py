@@ -109,6 +109,7 @@ def in_band(a_rad):
     return a_rad is not None and BAND_DEG[0] <= abs(math.degrees(a_rad)) <= BAND_DEG[1]
 
 
+NAMES = {"mppi": "MPPI", "rot": "v=0", "other": "TB 구간", "zero": "0 · 0"}
 TB_ROTATE_TOTAL = 9  # launch_1.out 끝 줄 rotate_cycles(TB 5판 합계). README 참고
 
 
@@ -120,13 +121,13 @@ def guess_source(labels, deg_true, deg_est, rot_run):
         return "MPPI", "멈춤 안 명령 모두 compute_ms와 맞음(TB가 안쪽으로 넘김)"
     if c["rot"] < len(labels) / 2:
         return "섞임", repr(dict(c))
-    over = f"이어진 v=0 명령 {rot_run}개 > TB 제자리 회전 5판 합계 {TB_ROTATE_TOTAL}"
+    over = (f"compute_ms 없는 v=0은 RotationShim 또는 TB 제자리 회전, TB 제자리 회전은 5판 합계 {TB_ROTATE_TOTAL}주기라 "
+            f"이어진 v=0 명령 {rot_run}개 중 TB 몫은 많아야 {TB_ROTATE_TOTAL}개")
     angs = [abs(x) for x in (deg_true, deg_est) if x is not None]
     if angs and min(angs) > BAND_DEG[1]:
-        return "RotationShim", f"compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, {over}"
+        return "대부분 RotationShim", f"shim 각 참값 · 추정 자세 모두 > 75°, {over}"
     if angs and max(angs) > BAND_DEG[1]:
-        return "RotationShim(경계)", (f"compute_ms 없는 v=0, shim 각이 참값 {deg_true}° · 추정 자세 {deg_est}°로 75° 양쪽, "
-                                      f"TB 제자리 회전이 섞였어도 최대 {TB_ROTATE_TOTAL}주기, {over}")
+        return "대부분 RotationShim(경계)", (f"shim 각이 참값 {deg_true}° · 추정 자세 {deg_est}°로 75° 양쪽, {over}")
     return "RotationShim 또는 TB 제자리 회전", f"shim 각 {deg_true}° · {deg_est}°가 75° 안인데 v=0, {over}"
 
 
@@ -195,6 +196,7 @@ def stop_rows(rec, cfg, body, statics, est=()):
             "pre_w_mean": None if not pre else round(sum(c[2] for c, _ in pre) / len(pre), 3),
             "pre_last": None if not pre else [round(pre[-1][0][1], 3), round(pre[-1][0][2], 3)],
             "pre_labels": dict(collections.Counter(lab for _, lab in pre)),
+            "pre_tb_last": next(([round(c[1], 3), round(c[2], 3)] for c, lab in reversed(pre) if lab == "other"), None),
             "stop_labels": dict(collections.Counter(labels[i:j + 1])), "rot_run": rot_run,
             "stop_w_first_last": [round(cmd[i][2], 3), round(cmd[j][2], 3)],
             "turned_deg": round(math.degrees(wrap(pose_end[2] - pose[2])), 1),
@@ -235,14 +237,17 @@ def main(argv=None):
     yn = (lambda b: "안" if b else "밖")
     f = (lambda x: "-" if x is None else f"{x}")
     L = ["| # | 판 | 시작 sim s | 길이 s | 판단 시각 s (plan_kept 받은 뒤 s) | shim 각 ° 참값 · 추정 자세 (구간) | "
-         "앞 0.10~0.20 m 각 ° 참값 · 추정 자세 (구간) | 직전 0.3 s v · w 평균 (끝 값) | 멈춤 안 w 처음 → 끝 | 몸이 돈 각 ° · 간 거리 m | "
-         "카트 m | 진열대 · 벽 m | 출처 추정 | 근거 |",
-         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+         "바로 앞 plan_kept shim 각 ° (추정 자세) | 앞 0.10~0.20 m 각 ° 참값 · 추정 자세 (구간) | "
+         "직전 0.3 s cmd_vel 전체 v · w 평균 (끝 값) {출처별 수} | 직전 0.3 s TB 구간 명령 마지막 v · w | 원호 검사(멈춤별) | "
+         "멈춤 안 w 처음 → 끝 | 몸이 돈 각 ° · 간 거리 m | 카트 m | 진열대 · 벽 m | 출처 추정 | 근거 |",
+         "|" + "---|" * 17]
+    tbcmd = (lambda x: "없음" if x is None else f"{x[0]} · {x[1]}")
+    labs = (lambda d: ", ".join(f"{NAMES.get(k, k)} {v}" for k, v in d.items()))
     for n, r in enumerate(rows, 1):
         L.append(f"| {n} | {r['repeat']} | {r['t_start']:.2f} | {r['dur_s']:.2f} | {r['t_decide']:.2f} ({f(r['kept_age_s'])}) | "
                  f"{f(r['shim_deg'])} · {f(r['shim_est_deg'])} ({yn(r['shim_in_band'])} · {yn(r['shim_est_in_band'])}) | {f(r['shim_prev_kept_deg'])} | "
                  f"{f(r['ahead_deg'])} · {f(r['ahead_est_deg'])} ({yn(r['ahead_in_band'])} · {yn(r['ahead_est_in_band'])}) | {f(r['pre_v_mean'])} · {f(r['pre_w_mean'])} "
-                 f"({f(r['pre_last'])}) | {r['stop_w_first_last'][0]} → {r['stop_w_first_last'][1]} | "
+                 f"({f(r['pre_last'])}) {{{labs(r['pre_labels'])}}} | {tbcmd(r.get('pre_tb_last'))} | 모름 | {r['stop_w_first_last'][0]} → {r['stop_w_first_last'][1]} | "
                  f"{r['turned_deg']} · {r['moved_m']} | {f(r['cart_m'])} | {r['shelf_m']} | {r['source']} | {r['source_why']} |")
     C = ["| 판 | 찾은 수 | tb_judge.long_stops | summary.json |", "|---|---|---|---|"]
     C += [f"| {c['repeat']} | {c['found']} | {c['long_stops']} | {c['summary']} |" for c in check]
@@ -253,7 +258,13 @@ def main(argv=None):
          "앞 각 = 몸에 가장 가까운 길 위 점에서 길 따라 0.10 m · 0.20 m 두 점을 잇는 방향.",
          "- 참값 = sim/truth, 추정 자세 = bag tf map→odom ∘ odom→base_footprint(controller가 쓴 자세, est_pose.json). "
          "구간 = 29 ~ 75°.",
-         "- 직전 0.3 s = 멈춤 시작 앞 0.3 s 명령(cmd_vel). 거리 = nav2 footprint와 카트 · 경기장 사각형(참값 자세).", ""]
+         "- 직전 0.3 s = 멈춤 시작 앞 0.3 s 명령(cmd_vel). 출처는 shim_metrics.label_cmds: MPPI(compute_ms와 맞음), "
+         "v=0(compute 없음 · v 정확히 0: RotationShim 또는 TB 제자리 회전), TB 구간(compute 없음 · v ≠ 0). "
+         "거리 = nav2 footprint와 카트 · 경기장 사각형(참값 자세).",
+         "- 원호 검사(멈춤별) = 주기마다 기록되지 않아 모름. 5판 합계만 있음(launch_1.out:196): band 262 · slowed 82 · "
+         "rotate 9 · blocked 0. blocked 0은 네 시도가 모두 막힌 주기가 없다는 뜻이고, 앞 시도가 막혀 줄인 주기"
+         "(slowed 82, rotate 9)는 있었다.", ""]
+
     (a.out / "stop_cause.md").write_text("\n".join(H + C + [""] + L) + "\n", encoding="utf-8")
     print("\n".join(C + [""] + L))
     bad = [c for c in check if not (c["found"] == c["long_stops"] == c["summary"])]

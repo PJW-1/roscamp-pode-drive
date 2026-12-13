@@ -71,9 +71,10 @@ def test_shim_angle_is_tb_point():
 
 def test_guess_source():
     assert sc.guess_source(["mppi"] * 5, 10.0, 12.0, 0)[0] == "MPPI"
-    assert sc.guess_source(["rot"] * 12, 80.0, 120.0, 20)[0] == "RotationShim"
-    assert sc.guess_source(["rot"] * 12, 100.0, None, 20)[0] == "RotationShim"
-    assert sc.guess_source(["rot"] * 12, 60.0, 120.0, 20)[0] == "RotationShim(경계)"
+    assert sc.guess_source(["rot"] * 12, 80.0, 120.0, 20)[0] == "대부분 RotationShim"
+    assert sc.guess_source(["rot"] * 12, 100.0, None, 20)[0] == "대부분 RotationShim"
+    assert sc.guess_source(["rot"] * 12, 60.0, 120.0, 20)[0] == "대부분 RotationShim(경계)"
+    assert "많아야 9" in sc.guess_source(["rot"] * 12, 80.0, 120.0, 20)[1]
     assert sc.guess_source(["rot"] * 12, 60.0, 50.0, 20)[0].startswith("RotationShim 또는")
 
 
@@ -90,6 +91,16 @@ def test_stop_rows_on_fake_leg():
     r = rows[0]
     assert r["t_decide"] == 0.5 and math.isclose(r["kept_age_s"], 0.05, abs_tol=1e-9)
     assert r["shim_deg"] == 180.0 and r["shim_prev_kept_deg"] == 0.0
-    assert r["source"] == "RotationShim" and r["rot_run"] == 14
+    assert r["source"] == "대부분 RotationShim" and r["rot_run"] == 14
     assert r["pre_labels"] == {"mppi": 6} and r["pre_v_mean"] == 0.1
     assert 0.4 < r["shelf_m"] < 0.5 and r["cart_m"] is None
+
+
+def test_table_header_separator_and_rows_have_the_same_columns():
+    """머리글 · 구분 줄 · 데이터 줄의 열 수가 같아야 값이 제 열에 읽힌다(Codex 지적: 한 열씩 밀렸음)."""
+    md = (Path(__file__).resolve().parent / "stop_cause.md").read_text(encoding="utf-8").splitlines()
+    i = next(k for k, line in enumerate(md) if line.startswith("| # |"))
+    rows = [line for line in md[i + 2:] if line.startswith("| ")]
+    n = len(md[i].strip().strip("|").split(" | "))
+    assert md[i + 1].count("---") == n
+    assert rows and all(len(r.strip().strip("|").split(" | ")) == n for r in rows)

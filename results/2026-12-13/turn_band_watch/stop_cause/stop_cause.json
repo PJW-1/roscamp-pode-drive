@@ -66,6 +66,7 @@
    "pre_labels": {
     "mppi": 5
    },
+   "pre_tb_last": null,
    "stop_labels": {
     "rot": 13
    },
@@ -78,8 +79,8 @@
    "moved_m": 0.0024,
    "cart_m": 0.028,
    "shelf_m": 0.041,
-   "source": "RotationShim",
-   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 21개 > TB 제자리 회전 5판 합계 9"
+   "source": "대부분 RotationShim",
+   "source_why": "shim 각 참값 · 추정 자세 모두 > 75°, compute_ms 없는 v=0은 RotationShim 또는 TB 제자리 회전, TB 제자리 회전은 5판 합계 9주기라 이어진 v=0 명령 21개 중 TB 몫은 많아야 9개"
   },
   {
    "repeat": 0,
@@ -116,6 +117,7 @@
     "mppi": 2,
     "rot": 3
    },
+   "pre_tb_last": null,
    "stop_labels": {
     "rot": 14
    },
@@ -128,8 +130,8 @@
    "moved_m": 0.0002,
    "cart_m": 0.037,
    "shelf_m": 0.032,
-   "source": "RotationShim(경계)",
-   "source_why": "compute_ms 없는 v=0, shim 각이 참값 69.2° · 추정 자세 135.3°로 75° 양쪽, TB 제자리 회전이 섞였어도 최대 9주기, 이어진 v=0 명령 62개 > TB 제자리 회전 5판 합계 9"
+   "source": "대부분 RotationShim(경계)",
+   "source_why": "shim 각이 참값 69.2° · 추정 자세 135.3°로 75° 양쪽, compute_ms 없는 v=0은 RotationShim 또는 TB 제자리 회전, TB 제자리 회전은 5판 합계 9주기라 이어진 v=0 명령 62개 중 TB 몫은 많아야 9개"
   },
   {
    "repeat": 0,
@@ -165,6 +167,10 @@
    "pre_labels": {
     "other": 5
    },
+   "pre_tb_last": [
+    0.033,
+    -0.337
+   ],
    "stop_labels": {
     "rot": 12
    },
@@ -177,8 +183,8 @@
    "moved_m": 0.004,
    "cart_m": 0.084,
    "shelf_m": 0.079,
-   "source": "RotationShim",
-   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 78개 > TB 제자리 회전 5판 합계 9"
+   "source": "대부분 RotationShim",
+   "source_why": "shim 각 참값 · 추정 자세 모두 > 75°, compute_ms 없는 v=0은 RotationShim 또는 TB 제자리 회전, TB 제자리 회전은 5판 합계 9주기라 이어진 v=0 명령 78개 중 TB 몫은 많아야 9개"
   },
   {
    "repeat": 0,
@@ -214,6 +220,7 @@
    "pre_labels": {
     "mppi": 5
    },
+   "pre_tb_last": null,
    "stop_labels": {
     "rot": 14
    },
@@ -226,8 +233,8 @@
    "moved_m": 0.0054,
    "cart_m": 0.04,
    "shelf_m": 0.046,
-   "source": "RotationShim",
-   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 71개 > TB 제자리 회전 5판 합계 9"
+   "source": "대부분 RotationShim",
+   "source_why": "shim 각 참값 · 추정 자세 모두 > 75°, compute_ms 없는 v=0은 RotationShim 또는 TB 제자리 회전, TB 제자리 회전은 5판 합계 9주기라 이어진 v=0 명령 71개 중 TB 몫은 많아야 9개"
   },
   {
    "repeat": 1,
@@ -263,6 +270,7 @@
    "pre_labels": {
     "mppi": 6
    },
+   "pre_tb_last": null,
    "stop_labels": {
     "mppi": 1,
     "rot": 10
@@ -276,8 +284,8 @@
    "moved_m": 0.0012,
    "cart_m": 0.04,
    "shelf_m": 0.049,
-   "source": "RotationShim",
-   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 68개 > TB 제자리 회전 5판 합계 9"
+   "source": "대부분 RotationShim",
+   "source_why": "shim 각 참값 · 추정 자세 모두 > 75°, compute_ms 없는 v=0은 RotationShim 또는 TB 제자리 회전, TB 제자리 회전은 5판 합계 9주기라 이어진 v=0 명령 68개 중 TB 몫은 많아야 9개"
   },
   {
    "repeat": 1,
@@ -313,6 +321,7 @@
    "pre_labels": {
     "mppi": 6
    },
+   "pre_tb_last": null,
    "stop_labels": {
     "mppi": 12
    },
@@ -363,6 +372,10 @@
     "other": 3,
     "rot": 2
    },
+   "pre_tb_last": [
+    0.05,
+    0.365
+   ],
    "stop_labels": {
     "rot": 14
    },
@@ -375,8 +388,8 @@
    "moved_m": 0.0007,
    "cart_m": 0.057,
    "shelf_m": 0.075,
-   "source": "RotationShim",
-   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 50개 > TB 제자리 회전 5판 합계 9"
+   "source": "대부분 RotationShim",
+   "source_why": "shim 각 참값 · 추정 자세 모두 > 75°, compute_ms 없는 v=0은 RotationShim 또는 TB 제자리 회전, TB 제자리 회전은 5판 합계 9주기라 이어진 v=0 명령 50개 중 TB 몫은 많아야 9개"
   }
  ]
 }
