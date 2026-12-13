@@ -84,10 +84,10 @@ Gazebo 칸 1 차례(모든 창 같음): 창 3 실물 폭 바퀴 확인 → 창 1
 | 2. 가던 중 제자리 회전 합 Lattice < NavFn | **못 채움** | 29 | 11 |
 | 3. 장면별 평균 구간 시간 합 Lattice ≤ NavFn | 채움 | 81.96 s | 82.73 s |
 
-- 1번 실패 1판: e3q2_cart_aisle 판 2가 5.5 s에 ABORTED. 출발 자세 (0.77, 0.24)에서 계획기가 `"Start occupied"`를 냈다(`d4/sim/e3q2_cart_aisle__lattice/e3q2_cart_aisle/launch_1.out` 156행, bench.out 11행). 라티스는 14점 몸 다각형 + padding 0.005 전체로 출발 자세를 검사하므로, 카트 옆 1 ~ 2 cm 자리(그 판 몸 최소 0.013 m)에서 길을 못 낸다. D2 헤드리스의 W→M_E 실패(START_OCCUPIED, 2.4절 한계)와 같은 종류다. NavFn은 중심 한 칸으로 계획해서 같은 자리에서 실패하지 않았다.
+- 1번 실패 1판: e3q2_cart_aisle 판 2가 5.5 s에 ABORTED. 출발 자세 (0.77, 0.24)에서 계획기가 `"Start occupied"`를 냈다(`d4/sim/e3q2_cart_aisle__lattice/e3q2_cart_aisle/launch_1.out` 156행, bench.out 11행). 라티스는 14점 몸 다각형 + padding 0.005 전체로 출발 자세를 검사하므로, 카트 옆 1 ~ 2 cm 자리(그 판 몸 최소 0.013 m)에서 길을 못 낸다. D2 헤드리스의 W→M_E 실패(START_OCCUPIED, 2.4절 한계)와 같은 종류다. NavFn은 중심 한 칸으로 계획해서 같은 자리에서 실패하지 않았다. 같은 칸에서 판 사이 출발점으로 돌아가는 다리도 다섯 번 중 세 번(판 0 · 2 · 3 뒤, 출발 (0.82, 0.27) · (0.88, …) · (0.77, …)) 같은 `"Start occupied"`로 길을 못 냈다(launch_1.out 109 · 216 · 249행).
 - 1번 10 s 멈춤: oo_oi 판 2(12.90 s, 회전 시간 8.44 s). 같은 장면의 NavFn 칸에도 10 s 멈춤 1번(판 1, 15.15 s, 회전 10.40 s)이 있지만, 기준은 Lattice 칸만 본다(12-12 criteria.md 6절).
 - 1번의 거리 여유는 여섯 장면 모두 채웠다. 카트 거리는 세 카트 장면 모두 Lattice가 NavFn 이상이다(e3q2_cart_aisle 0.013 / 0.011, e3q2_cart_side 0.027 / 0.019, tb_drop 0.014 / 0.013 m). 접촉 · 5 mm 사건 · collision ahead는 모두 0.
-- 2번 회전 장면별(Lattice / NavFn): e3q2_cart_aisle 2 / 0, me_q2 8 / 7, e3q2_cart_side 3 / 1, oo_oi 4 / 1, oi_me 1 / 0, tb_drop 11 / 2. 여섯 장면 모두 Lattice가 같거나 많고, 차이의 절반 넘게가 tb_drop에서 나왔다.
+- 2번 회전 장면별(Lattice / NavFn): e3q2_cart_aisle 2 / 0, me_q2 8 / 7, e3q2_cart_side 3 / 1, oo_oi 4 / 1, oi_me 1 / 0, tb_drop 11 / 2. 여섯 장면 모두 Lattice가 많고, 차이 18 가운데 절반(9)이 tb_drop에서 나왔다.
 - 3번은 0.77 s(0.9 %) 차이로 채웠다. 장면별로는 me_q2(8.28 / 9.69) · e3q2_cart_side(13.89 / 15.49)가 빠르고, e3q2_cart_aisle(17.91 / 15.68, 성공 4판 평균)이 느리며, 나머지 셋은 0.1 s 안이다.
 - 0.5 s 멈춤(기록만): Lattice 8 · NavFn 7.
 
