@@ -419,6 +419,12 @@ def with_nav_ctl(text: str, key: str, blocks_src, speed: float) -> str:
     for name in names:
         if name not in src:
             raise RuntimeError(f"{blocks_src}: no block {name}")
+        # 감속 회전 띠(TurnBandShim)의 속도는 MPPI vx_max를 거치지 않고 바로 나간다. --speed를 낮추면 띠가
+        # 그보다 빨리 달리므로 띠 v_max와 같은 속도에서만 받는다(Codex 12-13 16:1x)
+        band = src[name].get("turn_band_v_max")
+        if band is not None and abs(float(speed) - float(band)) > 1e-9:
+            raise ValueError(f"--nav-ctl {key} drives its turn band up to turn_band_v_max {band} m/s "
+                             f"whatever --speed says: use --speed {band} (got {speed})")
         blocks += _ctl_block(src_lines, name, speed, blocks_src)
     base = yaml.safe_load(text)
     ctl = base[CTL[0]][CTL[1]]

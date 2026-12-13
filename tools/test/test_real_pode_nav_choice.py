@@ -115,8 +115,8 @@ def test_the_block_file_holds_a3g_a3h1_and_tb_only():
 
 def test_tb_block_is_a3g_with_only_the_turn_band_keys_changed():
     g, tb = _flat(_blocks()[A3G]), _flat(_blocks()[TB])
-    diff = {k: v for k, v in tb.items() if g.get(k) != v}
-    assert diff == TB_DIFF
+    diff = {k: v for k, v in tb.items() if g.get(k) != v or type(g.get(k)) is not type(v)}
+    assert diff == TB_DIFF  # A3g와 같은 키는 값과 타입이 모두 같다(1 대 1.0도 다름으로 친다)
     assert set(g) <= set(tb)  # A3g 키는 하나도 빠지지 않는다
     # 숫자는 정수가 아닌 실수로(플러그인은 double로 선언한다), 켜기는 bool
     for k, v in TB_DIFF.items():
@@ -167,11 +167,27 @@ def test_a3g_and_a3h1_copies_ignore_the_tb_block(tmp_path, name):
     assert new_nav2 == old_nav2
 
 
-def test_tb_vx_max_follows_the_speed_in_both_blocks(tmp_path):
-    nav2, _ = _mp().write_params(0.1, tmp_path, nav_ctl="tb")
+# 띠 속도(turn_band_v_max 0.12)는 MPPI vx_max를 거치지 않고 바로 나간다: --speed를 낮추면 띠가 그보다 빨리 달리므로
+# tb는 띠 v_max와 같은 속도에서만 받는다(Codex 12-13 16:1x)
+@pytest.mark.parametrize("speed", [0.1, 0.05, 0.119])
+def test_tb_refuses_a_speed_other_than_the_band_v_max(tmp_path, speed):
+    with pytest.raises(ValueError, match="turn_band_v_max"):
+        _mp().write_params(speed, tmp_path / "out", nav_ctl="tb")
+    assert not (tmp_path / "out").exists()
+
+
+def test_tb_at_the_band_speed_keeps_both_vx_max(tmp_path):
+    nav2, _ = _mp().write_params(0.12, tmp_path, nav_ctl="tb")
     data = yaml.safe_load(nav2.read_text(encoding="utf-8"))[CTL[0]][CTL[1]]
-    assert data[A3G]["vx_max"] == 0.1 and data[TB]["vx_max"] == 0.1
-    assert data[TB]["turn_band_v_max"] == 0.12  # 띠 속도는 블록 값 그대로(--speed를 따르지 않는다)
+    assert data[A3G]["vx_max"] == 0.12 and data[TB]["vx_max"] == 0.12
+    assert data[TB]["turn_band_v_max"] == 0.12
+
+
+def test_cli_tb_at_a_lower_speed_exits_2(tmp_path):
+    run = subprocess.run([sys.executable, str(KIT / "make_params.py"), "--speed", "0.1", "--out",
+                          str(tmp_path / "out"), "--nav-ctl", "tb"], capture_output=True, text=True)
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "turn_band_v_max" in run.stderr and not (tmp_path / "out").exists()
 
 
 def test_nav_ctl_vx_max_follows_the_speed(tmp_path):

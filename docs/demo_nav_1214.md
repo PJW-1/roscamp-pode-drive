@@ -56,6 +56,7 @@ A3g 블록이 쓰는 다른 것: TimingShim 파라미터(`timed_controller` · `
 ## 5. 로봇에서 필요한 것 (확인하지 않음)
 
 - 배포(`deploy.sh`)하면 `pode_delay_comp`도 가고, 로봇에서 빌드해야 한다. a3g · a3h1에는 `nav2_mppi_controller`가 있어야 한다(12-10 실물 A3g 판에서 썼다).
+- tb는 속도 0.12(start.sh 다섯째 인자를 비우거나 0.12)에서만 뜬다. 감속 회전 띠의 속도(`turn_band_v_max` 0.12)는 MPPI `vx_max`를 거치지 않고 바로 나가므로, 낮은 속도를 주면 띠가 그보다 빨리 달린다. 그래서 `make_params.py`가 다른 속도의 tb를 거절하고(끝 코드 2) start.sh는 아무것도 띄우지 않는다.
 - tb는 `pode_turn_band`를 따로 빌드한다: `cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band` 다음에 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`. 둘째 빌드가 실패해도 첫째(나머지 패키지)와 `NAV_CTL=a3g`는 그대로다. 둘째가 실패한 로봇에는 옛 `pode_turn_band` 설치본이 남아 있을 수 있으므로 `NAV_CTL=tb`를 쓰지 않고 A3g로 간다(start.sh는 설치본이 있는지만 본다).
 - 헤드리스 확인(12-13, PC WSL, 로봇 아님): `make_params.py --speed 0.12 --nav-ctl tb` 사본에 `with_avoidance`를 적용한 파일로 controller_server만 띄워 configure가 성공했고, 로그에 TurnBandShim이 `20.0~75.0 deg, v 0.120~0.030 m/s, shape p 2.00`으로, 안쪽이 TimingShim → DelayCompShim → MPPI로 만들어졌다.
 - smac2d에는 `nav2_smac_planner`가 있어야 한다. 로봇에 깔려 있는지는 이 작업에서 보지 않았다.
