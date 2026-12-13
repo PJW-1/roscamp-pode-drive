@@ -82,7 +82,8 @@ make_params() {
     [ -n "$key" ] || continue
     grep -qE "^$key:" "$out" || { echo "params: $key not in $src (build the branch that adds it)"; return 1; }
     sed -i -E "s/^$key: *[^ #]+( +#|\$)/$key: $val\1/" "$out"
-    grep -qE "^$key: $val( |\$)" "$out" || { echo "params: $key not set to $val"; return 1; }
+    # 값의 점은 글자 그대로([.]): 0.115가 0x115 같은 줄과 맞지 않게
+    grep -qE "^$key: ${val//./[.]}( |\$)" "$out" || { echo "params: $key not set to $val"; return 1; }
   done < <(python3 -c "import sys; sys.path.insert(0, '$CA_DIR'); import ca_scenes as c
 print('\n'.join(f'{k} {v}' for k, v in c.PARAMS.items()))")
   python3 - "$src" "$out" "$CA_DIR" <<'PY'

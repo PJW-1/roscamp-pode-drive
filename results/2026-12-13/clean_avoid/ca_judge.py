@@ -20,9 +20,17 @@
   e CLEAN_LAPS_END가 있다.
   f CLEAN_LAP_START부터 CLEAN_LAPS_END까지 pode3 사건 없이 STAND_MAX_S 넘게 선 일 0(참 속도 < STILL_V, |yaw 속도| < STILL_W).
   g CLEAN_STUCK 0.
+  i 몸이 금지 구역에 들어간 일 0(12-13 14:45 지시로 더함): CLEAN_LAP_START(없으면 첫 사건)부터 판 끝까지 참 자세 발자국
+    (FOOTPRINT)과 keepout 지도의 금지 구역 사이 틈 > 0. 금지 구역은 keepout_rects(v7, 0.0) = 공유가 아닌 구역 사각형 넷과
+    keepout_extra(남쪽 주차 칸 사이 둘)를 넓히지 않은 꼴(Nav2 마스크는 이것을 로봇 중심용으로 0.06 m 넓힌 것이라 몸에는
+    이 꼴을 쓴다). 집 칸 예외: 중심이 P-1 ~ E-1 선분에서 HOME_BAY_M(0.08) 안이고 주차 칸 사이 사각형에만 든 표본은 세지
+    않고 keepout_home_bay_*에 적는다(12-13 판 모두 P-1에 들고 기다리고 나올 때 몸 모서리가 최대 0.0226 m 들었다). 그 구간
+    참 자세 간격이 TRUTH_GAP_S를 넘으면(들어간 표본이 없을 때) 판정 못 함.
+  S1 새 장면(s1b)은 물체 하나가 줄 1 · 2 · 3을 막아 b · c를 세 줄마다 본다(Obj.more_lines).
   h 유효(rs_judge와 같은 규칙): 실시간 비(참 자세 header 시각 / bag 받은 시각) ≥ 0.9, 물체 모델 자세가 기록되고 놓을 자리와
     0.01 m 안, 판 끝 까닭이 laps_end 또는 limit, run_meta.txt에 MEMSTOP 없음. 무효면 끝 코드 5와 까닭.
-기록만: CLEAN_AVOID_* · CLEAN_LEG_REFUSED · CLEAN_SKIPPED 수와 문구, 바퀴 시간, 물체 · 고체 최소 틈, 긴 섬.
+기록만: CLEAN_AVOID_* · CLEAN_LEG_REFUSED · CLEAN_SKIPPED 수와 문구, 바퀴 시간, 물체 · 고체 최소 틈, 긴 섬,
+  몸과 금지 구역 최소 틈 · 그 자리, 돌아가는 다리 수와 다리마다 최소 틈(around_legs), 집 칸 예외로 뺀 표본과 깊이.
 """
 from __future__ import annotations
 
@@ -48,6 +56,11 @@ RTF_MIN = 0.9
 POSE_TOL = 0.01  # box_judge.POSE_TOL과 같다
 TRUTH_GAP_S = 0.5  # rs_judge와 같다
 LETHAL_NEAR_M = 0.10
+KEEPOUT_NEAR_M = 0.12  # 중심 틈 − 몸 반경이 이 안이면 몸 다각형으로 잰다
+# 집 칸 예외: 중심이 P-1 ~ E-1 선분에서 이 안일 때 주차 칸 사이 사각형(keepout_extra)에만 든 것은 세지 않는다.
+# 12-13 판(s1_1 · s2_1 · s3_1 ~ 3 · h4 1_on · 1_on_inv3)에서 든 표본은 모두 (0.19, 0, 0.31, 0.2) 하나, 중심 거리 최대 0.0611,
+# 깊이 최대 0.0226(판 전에 잰 값, 이번 판 결과 아님)
+HOME_BAY_M = 0.08
 LAT_TOL_M = 0.05
 COORD_TOL_M = 0.002  # 문구 좌표는 소수 셋째 자리
 STAND_MAX_S = 10.0
@@ -56,7 +69,7 @@ STILL_W = 0.05
 SPEED_WIN_S = 0.2
 VALID_ENDS = ("laps_end", "limit")
 ITEMS = ("a_contact_0", "b_stop_before", "c_continue_line", "d_retry_once_then_skipped", "e_laps_end",
-         "f_no_silent_stand_over_10s", "g_clean_stuck_0")
+         "f_no_silent_stand_over_10s", "g_clean_stuck_0", "i_keepout_body_0")
 
 NUM = r"(-?[\d.]+)"
 PT = rf"\({NUM}, {NUM}\)"
@@ -135,9 +148,11 @@ def stands(seq, t0, t1, ev_times):
     return out
 
 
-def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, lines=None, solid_gap=None, fp=None):
+def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, lines=None, solid_gap=None, fp=None,
+             keepout=None):
     """truth: [(t, x, y, yaw)] 청소 로봇, events: [(t, code, source, detail)], pairs: [(받은 시각, 시뮬 시각)],
-    mover: ca_mover.jsonl 줄들, lines: 청소 줄 [(a, b)], solid_gap(x, y, yaw) -> 벽 · 진열대 몸 틈(겹치면 0)."""
+    mover: ca_mover.jsonl 줄들, lines: 청소 줄 [(a, b)], solid_gap(x, y, yaw) -> 벽 · 진열대 몸 틈(겹치면 0),
+    keepout: keepout_gaps_fn() 꼴(없으면 i 판정 못 함)."""
     fp = fp or gc.footprint()
     sc = cs.SCENES[scene]
     seq = sorted(truth)
@@ -164,7 +179,7 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
         placed, pose, err = object_state(mover, o, single)
         row = {"name": o.name, "line": o.line, "xy": list(o.xy), "placed": placed, "model_xy": pose, "model_err": err,
                "min_gap": None, "inside": False, "first_contact": None, "stop": None, "around": None,
-               "line_end": None if lines is None else list(lines[o.line][1])}
+               "line_end": None if lines is None else list(lines[o.line][1]), "more": {}}
         if placed is not None and pose is not None:
             rect = gc.box_rect(pose, o.half, o.half_y)
             least = math.inf
@@ -177,46 +192,52 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                 if (g <= 0 or ins) and row["first_contact"] is None:
                     row["first_contact"] = t
             row["min_gap"] = None if least == math.inf else least
-            # b: 놓인 뒤 그 줄 STOP 가운데 lethal 점이 이 물체 가까이인 첫 것
-            for t, c, _, d in mine:
-                got = ev_line(d, STOP_RE) if c == "CLEAN_AVOID_STOP" else None
-                if got is None or got[0] != o.line or t < placed:
-                    continue
-                lx, ly = got[1][0], got[1][1]
-                if cs.rect_point_gap(rect, (lx, ly)) > LETHAL_NEAR_M:
-                    continue
-                q = track.at(t, TRUTH_GAP_S)
-                gap = None if q is None else gc.box_gap(rect, q[1], q[2], q[3], fp)
-                row["stop"] = {"t": round(t, 2), "lethal": [lx, ly], "stops_at": got[1][2:4],
-                               "gap": None if gap is None else round(gap[0], 4),
-                               "inside": None if gap is None else gap[1]}
-                break
-            # c: 그 줄 AROUND 뒤 같은 줄 다시 보냄 · 줄 끝남 · 너머 지남
-            t_a = next((t for t, c, _, d in mine if c == "CLEAN_AVOID_AROUND" and t >= placed
-                        and (ev_line(d, AROUND_RE) or (None,))[0] == o.line), None)
-            if t_a is not None:
-                t_s = next((t for t, c, _, d in mine if c == "CLEAN_SENT" and t > t_a
-                            and (d or "").startswith(f"line {o.line} ")), None)
-                t_d = None if t_s is None else next(
-                    (t for t, c, _, d in mine if c == "CLEAN_LINE_DONE" and t > t_s
-                     and (d or "").startswith(f"line {o.line} (")), None)
-                passed = None
-                # 다시 보낸 줄 다리(CLEAN_SENT ~ CLEAN_LINE_DONE) 동안만 본다. 돌아가는 다리는 복귀점(너머 면 + 약 0.12 m)에서
-                # 끝나므로 그 다리 중에 지난 것은 줄을 이은 것으로 세지 않는다
-                if lines is not None and t_s is not None and t_d is not None:
-                    a, b = lines[o.line]
-                    L = math.dist(a, b)
-                    ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
-                    corners = [(rect[0], rect[1]), (rect[0], rect[3]), (rect[2], rect[1]), (rect[2], rect[3])]
-                    far = max((px - a[0]) * ux + (py - a[1]) * uy for px, py in corners)
-                    passed = False
-                    for t, x, y, _ in track.between(t_s, t_d):
-                        along = (x - a[0]) * ux + (y - a[1]) * uy
-                        lat = -(x - a[0]) * uy + (y - a[1]) * ux
-                        if along >= far + rear_len(fp) and abs(lat) <= LAT_TOL_M:
-                            passed = True
-                            break
-                row["around"] = {"t": round(t_a, 2), "sent_again": t_s, "line_done": t_d, "passed_beyond": passed}
+
+            def line_facts(line):
+                stop, around = None, None
+                # b: 놓인 뒤 그 줄 STOP 가운데 lethal 점이 이 물체 가까이인 첫 것
+                for t, c, _, d in mine:
+                    got = ev_line(d, STOP_RE) if c == "CLEAN_AVOID_STOP" else None
+                    if got is None or got[0] != line or t < placed:
+                        continue
+                    lx, ly = got[1][0], got[1][1]
+                    if cs.rect_point_gap(rect, (lx, ly)) > LETHAL_NEAR_M:
+                        continue
+                    q = track.at(t, TRUTH_GAP_S)
+                    gap = None if q is None else gc.box_gap(rect, q[1], q[2], q[3], fp)
+                    stop = {"t": round(t, 2), "lethal": [lx, ly], "stops_at": got[1][2:4],
+                            "gap": None if gap is None else round(gap[0], 4),
+                            "inside": None if gap is None else gap[1]}
+                    break
+                # c: 그 줄 AROUND 뒤 같은 줄 다시 보냄 · 줄 끝남 · 너머 지남
+                t_a = next((t for t, c, _, d in mine if c == "CLEAN_AVOID_AROUND" and t >= placed
+                            and (ev_line(d, AROUND_RE) or (None,))[0] == line), None)
+                if t_a is not None:
+                    t_s = next((t for t, c, _, d in mine if c == "CLEAN_SENT" and t > t_a
+                                and (d or "").startswith(f"line {line} ")), None)
+                    t_d = None if t_s is None else next(
+                        (t for t, c, _, d in mine if c == "CLEAN_LINE_DONE" and t > t_s
+                         and (d or "").startswith(f"line {line} (")), None)
+                    passed = None
+                    # 다시 보낸 줄 다리(CLEAN_SENT ~ CLEAN_LINE_DONE) 동안만 본다. 돌아가는 다리는 복귀점(너머 면 + 약
+                    # 0.12 m)에서 끝나므로 그 다리 중에 지난 것은 줄을 이은 것으로 세지 않는다
+                    if lines is not None and t_s is not None and t_d is not None:
+                        a, b = lines[line]
+                        L = math.dist(a, b)
+                        ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                        corners = [(rect[0], rect[1]), (rect[0], rect[3]), (rect[2], rect[1]), (rect[2], rect[3])]
+                        far = max((px - a[0]) * ux + (py - a[1]) * uy for px, py in corners)
+                        passed = False
+                        for t, x, y, _ in track.between(t_s, t_d):
+                            along = (x - a[0]) * ux + (y - a[1]) * uy
+                            lat = -(x - a[0]) * uy + (y - a[1]) * ux
+                            if along >= far + rear_len(fp) and abs(lat) <= LAT_TOL_M:
+                                passed = True
+                                break
+                    around = {"t": round(t_a, 2), "sent_again": t_s, "line_done": t_d, "passed_beyond": passed}
+                return stop, around
+            row["stop"], row["around"] = line_facts(o.line)
+            row["more"] = {str(k): dict(zip(("stop", "around"), line_facts(k))) for k in o.more_lines}
         objs.append(row)
     f["objects"] = objs
     # a의 참 자세 끊김: 물체를 놓은 때(없으면 CLEAN_LAP_START, 그것도 없으면 첫 사건)부터 판 끝까지, 첫 표본 앞 틈도 센다
@@ -250,6 +271,11 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
     f["solid_min_gap"] = None
     if solid_gap is not None and seq:
         f["solid_min_gap"] = min(solid_gap(x, y, yaw) for _, x, y, yaw in seq)
+    # i: 몸과 금지 구역(바퀴 시작, 없으면 첫 사건부터 판 끝까지)
+    k_from = f["lap_start"] if f["lap_start"] is not None else (events[0][0] if events else None)
+    f.update(keepout_facts(seq, mine, keepout, k_from, t_end) if keepout is not None and k_from is not None
+             else {"keepout_min_gap": None, "keepout_inside_samples": 0, "keepout_truth_max_gap": None,
+                   "around_legs": []})
     # f: 사건 없이 선 일
     f["stands_over"] = []
     if f["lap_start"] is not None and f["laps_end"] is not None:
@@ -257,6 +283,104 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
         f["stands_over"] = [{"from": round(s, 2), "to": round(e, 2), "silent_s": round(q, 1), "at": w}
                             for s, e, q, w in stands(seq, f["lap_start"], f["laps_end"], ev_t) if q > STAND_MAX_S]
     return f
+
+
+def keepout_gaps_fn():
+    """-> gaps(x, y, yaw): 금지 구역 사각형마다 몸 발자국과의 최소 틈(겹치면 0). gaps.rects, gaps.extra(keepout_extra 번호).
+    금지 구역은 fleet map의 keepout_rects(v7, 0.0): 공유가 아닌 구역 사각형(OUT_DOCK · EXPRESS · J_E · WORK_DOCK)과
+    keepout_extra(남쪽 주차 칸 사이 둘)를 넓히지 않은 것. Nav2 keepout 지도(arena_v7_keepout.pgm)의 막힌 칸은 이것을 로봇
+    중심용으로 0.06 m 넓힌 것(keepout_extra는 그대로)이라, 몸으로 견주면 평소 줄(줄 4는 OUT_DOCK과 몸 틈 0.0465)에서도 걸린다."""
+    from fleet_core.fleet_map import load_fleet_map
+    from fleet_core.fleet_map.keepout import keepout_rects
+    site = load_fleet_map("v7")
+    rects = [tuple(r) for r in keepout_rects(site, 0.0)]
+    extra_set = {tuple(r) for r in getattr(site, "keepout_extra", ())}
+    polys = [[(a, b), (c, b), (c, d), (a, d)] for a, b, c, d in rects]
+    fp = gc.footprint()
+    reach = max(math.hypot(x, y) for x, y in fp)
+
+    def gaps(x, y, yaw):
+        out, poly = [], None
+        for (a, b, c, d), rp in zip(rects, polys):
+            centre = math.hypot(max(a - x, 0.0, x - c), max(b - y, 0.0, y - d))
+            if centre - reach > KEEPOUT_NEAR_M:
+                out.append(centre - reach)  # 멀면 근삿값(실제보다 작다)
+                continue
+            poly = poly or gc.body_poly(x, y, yaw, fp)
+            out.append(gc.poly_gap(poly, rp))
+        return out
+    gaps.rects = rects
+    gaps.extra = frozenset(i for i, r in enumerate(rects) if r in extra_set)
+    gaps.home = tuple((site.nodes[n].x, site.nodes[n].y) for n in ("P-1", "E-1"))
+    return gaps
+
+
+def overlap_depth(poly, rect) -> float:
+    """겹친 깊이(기록용 근삿값): 사각형 안에 든 몸 꼭짓점의 사각형 변까지 거리와, 몸 안에 든 사각형 모서리의 몸 변까지
+    거리 가운데 큰 것."""
+    x0, y0, x1, y1 = rect
+    d = 0.0
+    for px, py in poly:
+        if x0 < px < x1 and y0 < py < y1:
+            d = max(d, min(px - x0, x1 - px, py - y0, y1 - py))
+    edges = list(zip(poly, poly[1:] + poly[:1]))
+    for c in ((x0, y0), (x0, y1), (x1, y0), (x1, y1)):
+        if gc.in_poly(poly, c):
+            d = max(d, min(gc.seg_point_gap(c, p, q) for p, q in edges))
+    return d
+
+
+def keepout_facts(seq, mine, gaps, t_from=None, t_end=None) -> dict:
+    """i 항목 사실. seq 참 자세 [(t, x, y, yaw)], mine 청소 로봇 사건 [(t, code, source, detail)], gaps: keepout_gaps_fn().
+    t_from(없으면 처음)부터 센다. 중심이 집 칸 길(gaps.home = P-1 ~ E-1 선분)에서 HOME_BAY_M 안이고 keepout_extra(주차 칸
+    사이)에만 든 표본은 세지 않고 keepout_home_bay_*에 적는다(12-13 판 모두 P-1에 들고 기다리고 나올 때 몸 모서리가
+    최대 0.0226 m 들었다, clean_avoid와 관계없는 이전 동작). 돌아가는 다리(CLEAN_AVOID_AROUND부터 그 뒤 첫 CLEAN_SENT ·
+    CLEAN_DETOUR_FAILED · CLEAN_AVOID_AROUND 앞까지)마다 최소 틈을 적는다."""
+    ev = sorted((t, c, d or "") for t, c, _, d in mine)
+    home = getattr(gaps, "home", None)
+    out = {"keepout_min_gap": None, "keepout_min_at": None, "keepout_inside_samples": 0, "keepout_first_inside": None,
+           "keepout_max_depth": 0.0, "keepout_home_bay_samples": 0, "keepout_home_bay_max_depth": 0.0,
+           "keepout_min_gap_off_home": None, "keepout_min_off_home_at": None,
+           "keepout_truth_max_gap": None, "around_legs": []}
+    pts = []
+    for t, x, y, w in seq:
+        if t_from is not None and t < t_from:
+            continue
+        g = gaps(x, y, w)
+        m = min(g)
+        pts.append((t, m))
+        if out["keepout_min_gap"] is None or m < out["keepout_min_gap"]:
+            out["keepout_min_gap"], out["keepout_min_at"] = m, [round(t, 2), round(x, 3), round(y, 3)]
+        # 집 칸 예외 자리에서는 주차 칸 사이 사각형을 빼고 견준 최소 틈(기록)
+        at_home = home is not None and gc.seg_point_gap((x, y), home[0], home[1]) <= HOME_BAY_M
+        off = min([v for i, v in enumerate(g) if not (at_home and i in gaps.extra)], default=None)
+        if off is not None and (out["keepout_min_gap_off_home"] is None or off < out["keepout_min_gap_off_home"]):
+            out["keepout_min_gap_off_home"], out["keepout_min_off_home_at"] = off, [round(t, 2), round(x, 3), round(y, 3)]
+        hit = [i for i, v in enumerate(g) if v <= 0]
+        if not hit:
+            continue
+        poly = gc.body_poly(x, y, w)
+        depth = max(overlap_depth(poly, gaps.rects[i]) for i in hit)
+        if at_home and all(i in gaps.extra for i in hit):
+            out["keepout_home_bay_samples"] += 1
+            out["keepout_home_bay_max_depth"] = max(out["keepout_home_bay_max_depth"], depth)
+        else:
+            out["keepout_inside_samples"] += 1
+            out["keepout_max_depth"] = max(out["keepout_max_depth"], depth)
+            if out["keepout_first_inside"] is None:
+                out["keepout_first_inside"] = [round(t, 2), round(x, 3), round(y, 3),
+                                               [list(gaps.rects[i]) for i in hit]]
+    if seq and t_from is not None and t_end is not None:
+        out["keepout_truth_max_gap"] = max_gap([s[0] for s in seq], t_from, t_end)
+    for i, (ta, c, _) in enumerate(ev):
+        if c != "CLEAN_AVOID_AROUND":
+            continue
+        tb = next((t for t, c2, _ in ev[i + 1:]
+                   if c2 in ("CLEAN_SENT", "CLEAN_DETOUR_FAILED", "CLEAN_AVOID_AROUND")), None)
+        leg = [m for t, m in pts if t >= ta and (tb is None or t < tb)]
+        out["around_legs"].append({"from": round(ta, 2), "to": None if tb is None else round(tb, 2),
+                                   "min_gap": min(leg) if leg else None, "samples": len(leg)})
+    return out
 
 
 def invalid(f) -> list[str]:
@@ -295,15 +419,20 @@ def judge(f) -> dict:
                or f["truth_max_gap"] is None or f["truth_max_gap"] > TRUTH_GAP_S)
     it["a_contact_0"] = False if obj_bad or solid_bad else None if unknown else True
 
+    def judged(o):  # 물체의 판정 줄마다 (첫 접촉, 그 줄 사실)
+        yield o["first_contact"], o
+        for x in (o.get("more") or {}).values():
+            yield o["first_contact"], x
+
     # b
-    def stop_ok(o):
+    def stop_ok(first_contact, o):
         s = o["stop"]
         if s is None:
             return False
-        if o["first_contact"] is not None and s["t"] >= o["first_contact"]:
+        if first_contact is not None and s["t"] >= first_contact:
             return False
         return None if s["gap"] is None else (s["gap"] > 0 and not s["inside"])
-    it["b_stop_before"] = _all(stop_ok(o) for o in f["objects"])
+    it["b_stop_before"] = _all(stop_ok(fc, x) for o in f["objects"] for fc, x in judged(o))
 
     # c · d
     def around_ok(o):
@@ -312,7 +441,7 @@ def judge(f) -> dict:
             return False
         return a["passed_beyond"]
     if sc.around:
-        it["c_continue_line"] = _all(around_ok(o) for o in f["objects"])
+        it["c_continue_line"] = _all(around_ok(x) for o in f["objects"] for _, x in judged(o))
         it["d_retry_once_then_skipped"] = "n/a"
     else:
         it["c_continue_line"] = "n/a"
@@ -331,6 +460,9 @@ def judge(f) -> dict:
     it["e_laps_end"] = f["laps_end"] is not None
     it["f_no_silent_stand_over_10s"] = None if f["laps_end"] is None or f["lap_start"] is None else not f["stands_over"]
     it["g_clean_stuck_0"] = f["clean_stuck"] == 0
+    tg = f.get("keepout_truth_max_gap")
+    it["i_keepout_body_0"] = (False if f.get("keepout_inside_samples") else
+                              None if f.get("keepout_min_gap") is None or tg is None or tg > TRUTH_GAP_S else True)
     v = _all(x for x in it.values() if x != "n/a")
     verdict = {True: "pass", False: "fail", None: "undetermined"}[v]
     why = [k for k, x in it.items() if x is None]
@@ -349,7 +481,7 @@ def load(run_dir: Path, scene: str) -> dict:
     memstop = meta.exists() and "MEMSTOP" in meta.read_text(encoding="utf-8", errors="replace")
     return facts_of(scene, truth[cs.CLEANER], events, pairs, mover, end_why=ends[-1] if ends else None,
                     memstop=memstop, lines=[(a, b) for a, b, *_ in gc.clean_plan().lines],
-                    solid_gap=gc.solid_gap_fn())
+                    solid_gap=gc.solid_gap_fn(), keepout=keepout_gaps_fn())
 
 
 def _clean(v):

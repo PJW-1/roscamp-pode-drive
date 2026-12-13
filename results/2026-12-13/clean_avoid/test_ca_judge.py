@@ -12,7 +12,10 @@ import ca_scenes as cs  # noqa: E402
 
 LINE0 = ((0.1375, 0.3125), (0.5875, 0.3125))
 LINE6 = ((1.1625, 0.6375), (1.6625, 0.6375))
-LINES = {0: LINE0, 6: LINE6}
+LINE1 = ((0.5875, 0.4125), (0.1375, 0.4125))
+LINE2 = ((0.1375, 0.4875), (0.6125, 0.4875))
+LINE3 = ((0.6375, 0.5875), (0.1375, 0.5875))
+LINES = {0: LINE0, 1: LINE1, 2: LINE2, 3: LINE3, 6: LINE6}
 
 
 def lines():
@@ -91,8 +94,17 @@ def s1_run(stop_x=0.20, contact=False, sent_again=True, done=True, beyond=True, 
     return seq, sorted(ev, key=lambda e: e[0])
 
 
+class FarKeepout:
+    """금지 구역과 늘 0.1 m 떨어진 가짜(금지 구역을 보지 않는 시험용)."""
+    rects, extra = [(9.0, 9.0, 9.1, 9.1)], frozenset()
+
+    def __call__(self, x, y, yaw):
+        return [0.1]
+
+
 def facts(scene, seq, ev, mov=None, **kw):
     obj = cs.SCENES[scene].objects[0]
+    kw.setdefault("keepout", FarKeepout())
     return cj.facts_of(scene, seq, ev, pairs(seq), mov or mover(obj), end_why="laps_end",
                        lines=lines(), solid_gap=lambda x, y, yaw: 0.1, **kw)
 
@@ -342,14 +354,35 @@ def test_scene_lines_match_the_v7_plan(plan_lines):
             assert min(a[0], b[0]) < o.xy[0] < max(a[0], b[0])
 
 
+def _band_hits(o, plan_lines, half=0.056):
+    """물체가 걸리는 줄: 줄 중심에서 half(기본 몸 반폭 0.056) 띠 안."""
+    x0, y0, x1, y1 = o.rect()
+    return [k for k, (a, b) in enumerate(plan_lines) if abs(a[1] - b[1]) < 1e-9
+            and min(a[0], b[0]) - 0.08 <= x1 and x0 <= max(a[0], b[0]) + 0.08
+            and y0 < a[1] + half and y1 > a[1] - half]
+
+
 def test_s1_s3_objects_touch_only_their_own_line_band(plan_lines):
     for name in ("s1", "s3"):
         o = cs.SCENES[name].objects[0]
-        x0, y0, x1, y1 = o.rect()
-        hit = [k for k, (a, b) in enumerate(plan_lines) if abs(a[1] - b[1]) < 1e-9
-               and min(a[0], b[0]) - 0.08 <= x1 and x0 <= max(a[0], b[0]) + 0.08
-               and y0 < a[1] + 0.056 and y1 > a[1] - 0.056]
-        assert hit == [o.line], (name, hit)
+        assert _band_hits(o, plan_lines) == [o.line], name
+
+
+def test_new_s1_box_blocks_lines_1_to_3_and_stays_clear_of_lines_0_and_4(plan_lines):
+    o = cs.SCENES["s1b"].objects[0]
+    assert o.rect() == pytest.approx((0.335, 0.4475, 0.415, 0.5275))
+    assert (o.line, o.more_lines) == (2, (1, 3))
+    # 몸 띠(반폭 0.056)에는 줄 1 · 2, clean_avoid 감지 원(몸 반지름 0.085 + 칸 반 0.0125)에는 줄 1 · 2 · 3
+    assert _band_hits(o, plan_lines) == [1, 2]
+    assert _band_hits(o, plan_lines, 0.0975) == [1, 2, 3]
+    # 줄 0 · 4는 감지(몸 0.085 + 칸 0.025)에서 확실히 밖: 면과 줄 사이 0.13 m 이상
+    x0, y0, x1, y1 = o.rect()
+    assert y0 - plan_lines[0][0][1] >= 0.13 and plan_lines[4][0][1] - y1 >= 0.13
+
+
+def test_only_the_new_s1_may_sit_near_o_in():
+    assert {k: sc.near_ok for k, sc in cs.SCENES.items() if sc.near_ok} == {"s1b": ("O_IN",)}
+    assert all(set(sc.near_ok) <= set(cs.NON_SHARED) for sc in cs.SCENES.values())
 
 
 def test_free_spot_beyond_only_in_around_scenes(plan_lines):
@@ -357,21 +390,25 @@ def test_free_spot_beyond_only_in_around_scenes(plan_lines):
     rear = cj.rear_len(FOOTPRINT)
     for sc in cs.SCENES.values():
         o = sc.objects[0]
-        a, b = plan_lines[o.line]
-        far = o.rect()[2] if b[0] > a[0] else -o.rect()[0]
-        end = b[0] if b[0] > a[0] else -b[0]
-        assert (far + rear < end) == sc.around
+        for k in (o.line, *o.more_lines):
+            a, b = plan_lines[k]
+            far = o.rect()[2] if b[0] > a[0] else -o.rect()[0]
+            end = b[0] if b[0] > a[0] else -b[0]
+            assert (far + rear < end) == sc.around, k
 
 
 def test_objects_and_stop_spots_keep_off_non_shared_nodes(plan_lines):
     for sc in cs.SCENES.values():
         for o in sc.objects:
-            a, b = plan_lines[o.line]
             x0, y0, x1, y1 = o.rect()
-            stop = (x0 - 0.25, a[1]) if b[0] > a[0] else (x1 + 0.25, a[1])  # 멈출 자리 쪽 끝(앞 0.25 m)
-            for n, p in cs.NON_SHARED.items():
-                assert cs.rect_point_gap(o.rect(), p) > cs.HOLD_CLEAR_M, (o.name, n)
-                assert math.dist(stop, p) > cs.HOLD_CLEAR_M, (o.name, n)
+            for k in (o.line, *o.more_lines):
+                a, b = plan_lines[k]
+                stop = (x0 - 0.25, a[1]) if b[0] > a[0] else (x1 + 0.25, a[1])  # 멈출 자리 쪽 끝(앞 0.25 m)
+                for n, p in cs.NON_SHARED.items():
+                    if n in sc.near_ok:
+                        continue
+                    assert cs.rect_point_gap(o.rect(), p) > cs.HOLD_CLEAR_M, (o.name, k, n)
+                    assert math.dist(stop, p) > cs.HOLD_CLEAR_M, (o.name, k, n)
 
 
 # ---- H4(h4ca_judge.combine) ----
@@ -381,7 +418,8 @@ H4_ITEMS = {"contact_0_in_meetings": True, "meeting_gap_over_0.034": True, "orde
 DOCK_ITEMS = {"D1 every WORK/OUTBOUND dock comes from its front spot": True, "D2 no dock failure": True,
               "D3 DOCKED at WORK >= 8 and at OUTBOUND >= 8": True}
 CLEANER = {"solid_min_gap": 0.02, "truth_max_gap": 0.1, "laps_end": 500.0, "clean_stuck": 0,
-           "silent_stands": [{"announced": True}]}
+           "silent_stands": [{"announced": True}], "keepout_min_gap": 0.03, "keepout_inside_samples": 0,
+           "keepout_truth_max_gap": 0.1}
 
 
 def test_h4_time_item_is_recorded_only_and_good_run_passes():
@@ -435,10 +473,13 @@ def test_h4_missing_dock_or_o_in_value_is_undetermined():
     assert r["verdict"] == "undetermined" and cj.exit_code(r["verdict"]) == 5
 
 def test_objects_can_be_placed_before_the_cleaner_reaches_their_line(plan_lines):
-    # 바퀴 시작 자리 P-1, 나가는 길 E-1, 물체 줄의 시작점 모두에서 놓을 수 있어야 한다(놓기가 늦어도 줄 앞에서 놓임)
+    # 바퀴 시작 자리 P-1, 나가는 길 E-1, 그리고 물체가 막는 첫 줄(바퀴 차례)에 들기 직전 자리(첫 줄이 0이면 그 시작점,
+    # 아니면 앞 줄의 끝점) 모두에서 놓을 수 있어야 한다(놓기가 늦어도 막힌 줄 앞에서 놓임)
     for sc in cs.SCENES.values():
         for o in sc.objects:
-            for p in ((0.12, 0.103), (0.12, 0.24), plan_lines[o.line][0]):
+            first = min(_band_hits(o, plan_lines, 0.0975))
+            before = plan_lines[0][0] if first == 0 else plan_lines[first - 1][1]
+            for p in ((0.12, 0.103), (0.12, 0.24), before):
                 assert math.dist(p, o.xy) > cs.SPAWN_CLEAR, (o.name, p)
             x0, y0, x1, y1 = o.rect()
             assert cs.SPAWN_CLEAR > 0.0844 + math.hypot(x1 - x0, y1 - y0) / 2
@@ -503,14 +544,15 @@ def test_scene_env_adds_only_the_detour_half_and_the_gui():
     assert "gui:=false" in base_args and "rviz:=none" in base_args
     params, args = cs.apply_env({"CA_DETOUR_HALF": "0.115"})
     assert params == {**base_params, "clean_avoid_detour_half_m": "0.115"} and args == base_args
-    for good in ("0", "1", "0.2", "10.5"):
+    for good in ("0", "1", "0.2", "10.5", "999.999999", "0.000001"):
         assert cs.apply_env({"CA_DETOUR_HALF": good})[0]["clean_avoid_detour_half_m"] == good
     params, args = cs.apply_env({"CA_GUI": "1"})
     assert params == base_params
     assert [a for a in args if a not in base_args] == ["gui:=true", "rviz:=pode3"]
     assert len(args) == len(base_args)
     # 평범한 소수만: sed 뒤 grep(확장 정규식)과 YAML이 같은 수로 읽는 꼴
-    for bad in ("x", "-0.1", "nan", "+0.115", "1e-1", ".115", "0.115 ", "08", "010", "00.115"):
+    for bad in ("x", "-0.1", "nan", "+0.115", "1e-1", ".115", "0.115 ", "08", "010", "00.115",
+                "1000", "0." + "0" * 400 + "1", "1" + "0" * 400, "0.1234567"):
         with pytest.raises(ValueError):
             cs.apply_env({"CA_DETOUR_HALF": bad})
 
@@ -529,3 +571,149 @@ def test_scene_env_base_ignores_the_env_the_module_was_loaded_with(monkeypatch):
         monkeypatch.delenv("CA_DETOUR_HALF")
         monkeypatch.delenv("CA_GUI")
         importlib.reload(cs)
+
+
+# ---- 새 S1(s1b, 12-13 14:45 지시): 상자 하나가 줄 1 · 2 · 3을 막는다 ----
+def _leg(k, stop_at, back, side_y, hold=1.0):
+    """줄 k: 시작에서 멈추고 side_y로 돌아 복귀점 back에서 같은 줄을 끝까지 잇는다. (점들, 사건 만들기)."""
+    a, b = LINES[k]
+    return [(a[0], a[1], hold), (a[0], side_y), (back, side_y), (back, a[1], 0.5), (b[0], b[1], 0.5)]
+
+
+def s1b_run(skip=(), no_resend=()):
+    """줄 1(서) → 2(동) → 3(서). 줄마다 시작에서 멈추고 돌아 복귀점에서 다시 보내고 끝낸다."""
+    plan = {1: (0.212, 0.33), 2: (0.563, 0.37), 3: (0.212, 0.66)}
+    pts, marks = [(0.5875, 0.3125, 1.0)], []
+    for k in (1, 2, 3):
+        a, b = LINES[k]
+        back, side = plan[k]
+        start = len(pts)
+        pts += _leg(k, a, back, side)
+        marks.append((k, start))
+    seq = path(pts)
+    ev = [(0.0, "CLEAN_LAP_START", "pode3", "lap 1, 14 lines (0 gaps)")]
+    t_end = seq[-1][0]
+    for k in (1, 2, 3):
+        a, b = LINES[k]
+        back = plan[k][0]
+        t_a = next(t for t, x, y, _ in seq if abs(x - a[0]) < 1e-6 and abs(y - a[1]) < 1e-6)
+        ev += [(t_a, "CLEAN_SENT", "pode3", f"line {k} to clean_line_{k}, holds []")]
+        if k in skip:
+            continue
+        lx = 0.415 if b[0] < a[0] else 0.335
+        ev += [(t_a + 0.3, "CLEAN_AVOID_STOP", "pode3",
+                f"line {k}: lethal ahead at ({lx:.3f}, {a[1]:.3f}), stops at ({a[0]:.3f}, {a[1]:.3f})"),
+               (t_a + 0.6, "CLEAN_AVOID_AROUND", "pode3",
+                f"line {k}: goes around to ({back:.3f}, {a[1]:.3f}), skips ({a[0]:.3f}, {a[1]:.3f})-"
+                f"({back:.3f}, {a[1]:.3f})")]
+        t_back = next(t for t, x, y, _ in seq if t > t_a + 0.6 and abs(x - back) < 1e-6 and abs(y - a[1]) < 1e-6)
+        if k not in no_resend:
+            ev.append((t_back, "CLEAN_SENT", "pode3", f"line {k} to clean_line_{k}, holds []"))
+        t_done = next(t for t, x, y, _ in seq if t > t_back and abs(x - b[0]) < 1e-6 and abs(y - b[1]) < 1e-6)
+        ev.append((t_done, "CLEAN_LINE_DONE", "pode3", f"line {k} ({k}/14)"))
+    ev += [(t_end, "CLEAN_LAP_DONE", "pode3", "lap 1"), (t_end, "CLEAN_LAPS_END", "pode3", "1 laps")]
+    return seq, sorted(ev, key=lambda e: e[0])
+
+
+def test_new_s1_good_run_passes_on_all_three_lines():
+    seq, ev = s1b_run()
+    f = facts("s1b", seq, ev)
+    r = cj.judge(f)
+    assert r["verdict"] == "pass", r
+    o = f["objects"][0]
+    assert o["line"] == 2 and sorted(o["more"]) == ["1", "3"]
+    assert all(x["around"]["passed_beyond"] for x in o["more"].values()) and o["around"]["passed_beyond"]
+
+
+@pytest.mark.parametrize("k", [1, 2, 3])
+def test_new_s1_each_blocked_line_must_stop_and_continue(k):
+    seq, ev = s1b_run(skip=(k,))
+    r = cj.judge(facts("s1b", seq, ev))
+    assert r["verdict"] == "fail" and r["items"]["b_stop_before"] is False and r["items"]["c_continue_line"] is False
+    seq, ev = s1b_run(no_resend=(k,))
+    r = cj.judge(facts("s1b", seq, ev))
+    assert r["verdict"] == "fail" and r["items"]["b_stop_before"] is True and r["items"]["c_continue_line"] is False
+
+
+# ---- i 청소 로봇 몸이 금지 구역에 들어간 일 0(참 자세 + keepout 지도의 금지 구역, 넓히지 않은 꼴) ----
+@pytest.fixture(scope="module")
+def keepout():
+    return cj.keepout_gaps_fn()
+
+
+def test_keepout_rects_are_the_unpadded_v7_zones_and_the_bay_dividers(keepout):
+    assert sorted(keepout.rects) == sorted([(0.5, 0.794, 1.574, 0.98), (1.574, 0.77, 1.98, 0.98),
+                                            (0.0, 0.765, 0.5, 0.98), (1.78, 0.395, 1.98, 0.63),
+                                            (0.19, 0.0, 0.31, 0.2), (0.45, 0.0, 0.57, 0.2)])
+    assert sorted(keepout.rects[i] for i in keepout.extra) == [(0.19, 0.0, 0.31, 0.2), (0.45, 0.0, 0.57, 0.2)]
+    assert keepout.home == ((0.12, 0.103), (0.12, 0.24))  # P-1, E-1
+    # 줄 4(y 0.6625)를 동쪽으로 가는 몸은 OUT_DOCK(y 0.765)에 닿지 않는다(0.765 − 0.6625 − 0.056 = 0.0465)
+    assert min(keepout(0.30, 0.6625, 0.0)) == pytest.approx(0.0465, abs=1e-3)
+    assert min(keepout(0.30, 0.72, 0.0)) == 0.0
+
+
+def test_new_s1_good_run_keeps_off_the_keepout_and_records_each_go_around_leg(keepout):
+    seq, ev = s1b_run()
+    f = facts("s1b", seq, ev, keepout=keepout)
+    r = cj.judge(f)
+    assert r["verdict"] == "pass" and r["items"]["i_keepout_body_0"] is True, r
+    assert f["keepout_inside_samples"] == 0 and f["keepout_min_gap"] > 0
+    assert len(f["around_legs"]) == 3 and all(x["min_gap"] > 0 and x["samples"] > 0 for x in f["around_legs"])
+
+
+def test_body_in_a_keepout_zone_fails_i(keepout):
+    seq, ev = s1b_run()
+    t = seq[-1][0]
+    seq = seq + [(t + 0.05, 0.30, 0.72, 0.0)]  # 몸 앞 · 옆이 OUT_DOCK(y 0.765 ~)에 든다
+    r = cj.judge(facts("s1b", seq, ev, keepout=keepout))
+    assert r["verdict"] == "fail" and r["items"]["i_keepout_body_0"] is False
+
+
+def _corner(seq, x, y=0.224, n=40):
+    """seq 끝에 몸 모서리가 주차 칸 사이 사각형에 드는 자세(yaw 90도) n개. x 0.155면 P-1 옆(0.19, 0 ~ 0.31, 0.2)에
+    12-13 판의 꼴로 든다."""
+    t = seq[-1][0]
+    return seq + [(t + 0.05 * i, x, y, math.radians(90)) for i in range(1, n + 1)]
+
+
+def test_home_bay_corner_over_the_bay_divider_is_recorded_not_counted(keepout):
+    seq, ev = s1b_run()
+    f = facts("s1b", _corner(seq, 0.155), ev, keepout=keepout)
+    assert f["keepout_inside_samples"] == 0 and f["keepout_home_bay_samples"] == 40
+    assert 0.0 < f["keepout_home_bay_max_depth"] < 0.03
+    assert f["keepout_min_gap"] == 0.0 and f["keepout_min_gap_off_home"] > 0.0
+    assert cj.judge(f)["items"]["i_keepout_body_0"] is True
+
+
+def test_a_bay_divider_away_from_the_home_bay_fails_i(keepout):
+    seq, ev = s1b_run()
+    f = facts("s1b", _corner(seq, 0.42), ev, keepout=keepout)  # (0.45, 0 ~ 0.57, 0.2)에 든다, P-1 ~ E-1에서 0.30 m
+    assert f["keepout_inside_samples"] == 40 and f["keepout_home_bay_samples"] == 0
+    assert f["keepout_first_inside"][3] == [[0.45, 0.0, 0.57, 0.2]]
+    assert cj.judge(f)["items"]["i_keepout_body_0"] is False
+
+
+def test_home_bay_exception_covers_only_the_bay_dividers():
+    class Near:  # P-1 옆이지만 keepout_extra가 아닌 사각형에 든다고 하는 가짜
+        rects, extra, home = [(0.19, 0.0, 0.31, 0.2)], frozenset(), ((0.12, 0.103), (0.12, 0.24))
+
+        def __call__(self, x, y, yaw):
+            return [0.0 if y < 0.25 and x < 0.2 else 0.1]
+    seq, ev = s1b_run()
+    f = facts("s1b", _corner(seq, 0.155), ev, keepout=Near())
+    assert f["keepout_inside_samples"] == 40 and cj.judge(f)["items"]["i_keepout_body_0"] is False
+
+
+def test_i_is_undetermined_with_a_truth_hole_after_the_lap_start(keepout):
+    seq, ev = s1b_run()
+    seq = [s for s in seq if not 5.0 < s[0] < 6.0]
+    r = cj.judge(facts("s1b", seq, ev, keepout=keepout))
+    assert r["items"]["i_keepout_body_0"] is None and r["verdict"] == "undetermined"
+
+
+def test_h4_keepout_item_fails_or_is_undetermined():
+    import h4ca_judge as hj
+    for change, want in (({"keepout_inside_samples": 3}, "fail"), ({"keepout_min_gap": None}, "undetermined"),
+                         ({"keepout_truth_max_gap": 0.6}, "undetermined")):
+        r = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 100.0}, DOCK_ITEMS, {**CLEANER, **change})
+        assert r["verdict"] == want and r["items"]["cleaner:i_keepout_body_0"] is not True, change

@@ -14,6 +14,9 @@ ROS(rosbag2_py)와 설치본을 source하고 돌린다. 항목(모두 지켜야 
 - 청소 로봇 a: pode3 참 자세 발자국과 벽 · 진열대 최소 틈 > 0, 판 전체(이 판에는 놓는 물체가 없다). CLEAN_LAP_START(없으면 첫
   사건)부터 판 끝까지 참 자세 간격(첫 표본 앞 틈 포함)이 0.5 s를 넘으면 판정 못 함.
 - 청소 로봇 e: CLEAN_LAPS_END가 있다. g: CLEAN_STUCK 0(h4 clean_stuck_sum_0과 같은 셈을 bag 사건으로 한 번 더).
+- 청소 로봇 i(12-13 14:45 지시로 더함): 몸이 금지 구역에 들어간 일 0. ca_judge.keepout_facts와 같다(참 자세 발자국과
+  keepout_rects(v7, 0.0), 중심이 P-1 ~ E-1 선분에서 0.08 m 안일 때 주차 칸 사이에만 든 것은 기록만). CLEAN_LAP_START(없으면 첫 사건)부터 판 끝까지,
+  그 사이 참 자세 간격이 0.5 s를 넘으면 판정 못 함.
 - 청소 로봇 f(H4 판): CLEAN_LAP_START ~ CLEAN_LAPS_END에서 사건 없이 10 s 넘게 선 구간 가운데, 그 구간 시작(+0.5 s) 전 마지막
   pode3 사건이 알린 기다림(ANNOUNCED_WAIT: CLEAN_LINE_WAIT · CLEAN_LINE_DEFERRED · CLEAN_AT_HOME · CLEAN_YIELD)이 아닌 것이 0.
   청소 장면의 f(사건 없이 10 s 넘게 선 일 0)를 그대로 쓰면 운반 로봇을 기다리는 설계된 기다림에도 걸린다(12-12 s1212h4b 3_on,
@@ -75,6 +78,9 @@ def combine(h4_total: dict, h4_row: dict, dock_items: dict | None, cleaner: dict
                                                 None if solid is None or gap is None or gap > cj.TRUTH_GAP_S else True)
     items["cleaner:e_laps_end"] = cleaner.get("laps_end") is not None
     items["cleaner:g_clean_stuck_0"] = cleaner.get("clean_stuck") == 0
+    kg, ktg = cleaner.get("keepout_min_gap"), cleaner.get("keepout_truth_max_gap")
+    items["cleaner:i_keepout_body_0"] = (False if cleaner.get("keepout_inside_samples") else
+                                         None if kg is None or ktg is None or ktg > cj.TRUTH_GAP_S else True)
     st = cleaner.get("silent_stands")
     items["cleaner:f_no_unannounced_stand_over_10s"] = (None if st is None else
                                                         not any(not x["announced"] for x in st))
@@ -96,7 +102,9 @@ def cleaner_facts(run: Path) -> dict:
     t_end = max([s[0] for s in seq[-1:]] + [e[0] for e in events[-1:]], default=None)
     # 참 자세 끊김: CLEAN_LAP_START(없으면 첫 사건)부터 판 끝까지, 첫 표본 앞 틈도 센다
     t_from = lap_start if lap_start is not None else (events[0][0] if events else None)
-    return {"solid_min_gap": min((solid(x, y, yaw) for _, x, y, yaw in seq), default=None),
+    keep = (cj.keepout_facts(seq, mine, cj.keepout_gaps_fn(), t_from, t_end) if t_from is not None and t_end is not None
+            else {"keepout_min_gap": None, "keepout_inside_samples": 0, "keepout_truth_max_gap": None})
+    return {**keep, "solid_min_gap": min((solid(x, y, yaw) for _, x, y, yaw in seq), default=None),
             "truth_max_gap": (None if not seq or t_from is None or t_end is None
                               else cj.max_gap([s[0] for s in seq], t_from, t_end)),
             "laps_end": laps_end, "lap_start": lap_start,
