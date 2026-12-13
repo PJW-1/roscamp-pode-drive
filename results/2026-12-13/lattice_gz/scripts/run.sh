@@ -83,15 +83,16 @@ case "${1:-}" in
     nav=0
     for d in "$C_ROOT"/sim/*__navfn; do
       [ -d "$d" ] || continue; nav=$((nav + 1))
-      [ -e "$d/DONE" ] || { echo "C cell $(basename "$d") not finished: no verdict" >&2; exit 3; }
+      [ -e "$d/DONE" ] || [ -e "$d/EARLY_STOP" ] || { echo "C cell $(basename "$d") not finished: no verdict" >&2; exit 3; }
     done
     [ $nav = 6 ] || { echo "C has $nav __navfn cells, not 6: no verdict" >&2; exit 3; }
     # 판정 폴더: C 판의 NavFn 칸과 이 판의 Lattice 칸을 한 폴더에 링크로 모은다(칸 폴더는 바꾸지 않음)
     J=$LG_ROOT/judge_root; rm -rf "$J"; mkdir -p "$J"
-    # 링크하는 칸(보충 칸 _r1 포함)은 모두 끝난 칸(DONE)이어야 한다: 도는 중 · 끊긴 칸의 기록으로 판정하지 않음
+    # 링크하는 칸(보충 칸 _r1 포함)은 모두 끝난 칸이어야 한다(DONE, 또는 12-12 4절대로 판정에 쓰는 조기 종료
+    # EARLY_STOP — v2_chain.sh는 조기 종료 칸에 DONE을 쓰지 않는다): 도는 중 · 끊긴 칸의 기록으로 판정하지 않음
     for d in "$C_ROOT"/sim/*__navfn* "$LG_ROOT"/d4/sim/*__lattice*; do
       [ -d "$d" ] || continue
-      [ -e "$d/DONE" ] || { echo "cell $(basename "$d") not finished: no verdict" >&2; exit 3; }
+      [ -e "$d/DONE" ] || [ -e "$d/EARLY_STOP" ] || { echo "cell $(basename "$d") not finished: no verdict" >&2; exit 3; }
       ln -s "$d" "$J/$(basename "$d")"
     done
     python3 "$HERE/judge_lattice.py" --root "$J" --out "$out"
