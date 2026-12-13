@@ -371,11 +371,32 @@ class R0Params(unittest.TestCase):
         self.assertEqual(r["verdict"], "FAIL")
         self.assertIs(r["items"]["only the demo keys differ"], False)
 
-    def test_edge_lap_turned_on_fails_until_the_fix_passes(self):
-        # 가장자리 바퀴 고침이 합격하기 전에는 1(그리고 원호 0.12)이면 불합격
-        r = self.run_check(self.DEMO.replace("clean_edge_every: 0", "clean_edge_every: 1")
-                           .replace("clean_edge_corner_radius_m: 0  #", "clean_edge_corner_radius_m: 0.12  #"))
-        self.assertEqual(r["verdict"], "FAIL")
+    def test_each_wrong_value_alone_fails(self):
+        # 키마다 하나씩만 틀린 사본: 어느 한 값 검사가 빠져도 이 시험이 잡는다
+        for old, new in (("clean_edge_every: 0", "clean_edge_every: 1"),
+                         ("clean_edge_corner_radius_m: 0  #", "clean_edge_corner_radius_m: 0.12  #"),
+                         ("dock_front: false", "dock_front: true"),
+                         ("clean_max_laps: 1", "clean_max_laps: 2"),
+                         ("dock_exit_replan: true", "dock_exit_replan: false"),
+                         ("clean_avoid: true", "clean_avoid: false")):
+            with self.subTest(new=new):
+                self.assertIn(old, self.DEMO)
+                r = self.run_check(self.DEMO.replace(old, new))
+                self.assertEqual(r["verdict"], "FAIL", r)
+                self.assertIs(r["items"]["values are the demo values"], False)
+
+    def test_a_source_already_at_the_demo_value_fails(self):
+        # 원본이 이미 월요일 값이면 프로필이 그 키를 바꾸지 않은 것(MUST_CHANGE): 사본은 같아도 불합격
+        for old, new in (("dock_front: true", "dock_front: false"),
+                         ("dock_exit_replan: false", "dock_exit_replan: true"),
+                         ("clean_avoid: false", "clean_avoid: true")):
+            with self.subTest(source=new):
+                d = Path(tempfile.mkdtemp())
+                (d / "a.yaml").write_text(self.SRC.replace(old, new))
+                (d / "b.yaml").write_text(self.DEMO)
+                r = r0_params_check.check(d / "a.yaml", d / "b.yaml", fake_load)
+                self.assertEqual(r["verdict"], "FAIL", r)
+                self.assertIs(r["items"]["dock_front, dock_exit_replan, clean_avoid actually change"], False)
 
 
 class RelJudge(unittest.TestCase):
