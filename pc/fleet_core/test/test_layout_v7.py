@@ -36,7 +36,8 @@ BODY_HALF_M = 0.056          # local footprint 반폭(nav2_params)
 RELEASE_GAP_M = 0.135  # footprint_radius_m 0.085 + release_margin_m 0.05
 NODE_CLEAR_M = 0.20
 # 도크 자리는 도킹 마커 표(dock_markers)에서 나온 도킹 끝 자리다(S7-3). 고정 경로 줄은 그대로 둔다
-W_LINE_X = 1.86        # W로 드나드는 고정 경로의 남북 줄
+W_LINE_X = 1.86        # W에서 급행으로 나가는 고정 경로의 남북 줄
+W_IN_X = 1.84          # W로 드는 원호 끝 남북 줄(12-14 1.86에서 서쪽으로 2 cm, 원호 중 동쪽 벽 닿음)
 DOCK_W = (1.887, 0.495)
 DOCK_O = (0.285, 0.887)  # 급행 줄(LANE_Y)보다 5 mm 북쪽
 PARK_Y = 0.103
@@ -131,7 +132,8 @@ def test_v7_work_queue_is_two_spots_entered_at_q2(site):
     for x, y in turns:
         assert min(1.98 - x, y) >= WALL_NAV_M - 1e-9, (x, y)
     # 앞자리는 W로 드는 원호 위에서 원호 방향을 보고, 두 자리 사이는 노드 놓는 거리보다 멀다
-    assert math.dist(q1, q2) > load_params().node_clear_m + 0.015
+    # 12-14: 원호를 2 cm 서쪽으로 옮겨 Q1-Q2가 0.2188에서 0.2017로 줄었다(여유 0.015를 뺐다)
+    assert math.dist(q1, q2) > load_params().node_clear_m
     # Q2에 선 로봇과 앞자리 로봇의 몸이 겹치지 않는다
     yaw1 = site.nodes["Q1"].yaw
     c, s = math.cos(yaw1), math.sin(yaw1)
@@ -385,11 +387,11 @@ def test_v7_w_entry_is_one_wide_arc_through_q1(site):
     q_step, work_in = site.edge("Q2", "Q1"), site.edge("Q1", "W")
     q2, q1, w = site.node_pose("Q2"), site.node_pose("Q1"), site.node_pose("W")
     route_ = list(q_step.points) + list(work_in.points[1:])
-    centre = (W_LINE_X - W_ENTRY_R, q2[1] + W_ENTRY_R)
+    centre = (W_IN_X - W_ENTRY_R, q2[1] + W_ENTRY_R)
     # Q2에서 원호 시작까지 동쪽으로, 원호 끝에서 남북 줄로 곧게. W는 그 줄 끝에서 도킹 끝 자리만큼 동쪽이다
     assert route_[1] == pytest.approx((centre[0], q2[1]), abs=1e-4), route_[1]
-    assert route_[-2] == pytest.approx((W_LINE_X, centre[1]), abs=1e-4), route_[-2]
-    assert 0.0 < w[0] - W_LINE_X <= 0.03 and route_[-1] == w
+    assert route_[-2] == pytest.approx((W_IN_X, centre[1]), abs=1e-4), route_[-2]
+    assert 0.0 < w[0] - W_IN_X <= 0.05 and route_[-1] == w
     arc = route_[1:-1]
     for p in arc:
         assert math.dist(p, centre) == pytest.approx(W_ENTRY_R, abs=1e-3), p
@@ -402,10 +404,11 @@ def test_v7_w_entry_is_one_wide_arc_through_q1(site):
     assert q1 in q_step.points and q_step.points[-1] == q1
     # 앞자리는 WORK_DOCK을 쥐지 않는다
     assert site.distance_to_zone(*q1, "WORK_DOCK") >= RELEASE_GAP_M - 1e-9
-    # 길 끝에서 2 cm 못 미쳐 서도 Q2를 놓는다
+    # 12-14 원호를 2 cm 서쪽으로 옮긴 대가: Q1에 바로 서면 Q2를 놓지만(위), 길 끝에서 2 cm 못 미쳐 서면
+    # Q2까지 0.185라 node_clear_m(0.20) 안이어서 Q2를 쥔 채 기다린다(옮기기 전 0.2028)
     at = math.atan2(q1[1] - centre[1], q1[0] - centre[0]) - 0.02 / W_ENTRY_R
     short = (centre[0] + W_ENTRY_R * math.cos(at), centre[1] + W_ENTRY_R * math.sin(at))
-    assert math.dist(short, q2) >= load_params().node_clear_m, short
+    assert math.dist(short, q2) == pytest.approx(0.185, abs=0.002), short
     # 몸과 AMCL 동쪽 벽의 최소 거리는 원호 80도 근처다(남북 줄 끝까지)
     east, _, _ = _body_gaps(route_[:-1], 1.60)
     assert east >= 0.045, east

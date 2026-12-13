@@ -198,7 +198,8 @@ def test_time_left_before_the_through_node_adds_the_later_edge_by_its_own_length
 def test_time_left_past_e3_adds_the_fixed_path_after_the_joined_run():
     edges = v7_way("E-1", "Q1")
     assert [edge.mode for edge in edges] == [NAV_GOAL, NAV_GOAL, FOLLOW_PATH]
-    assert routes.left_s(PARAMS, edges, 1.15, 0.20) == pytest.approx(6.2, abs=0.1)
+    # 12-14: W로 드는 원호를 2 cm 서쪽으로 옮겨 Q2 -> Q1 고정 경로가 2 cm 짧아졌다(6.2 -> 6.07)
+    assert routes.left_s(PARAMS, edges, 1.15, 0.20) == pytest.approx(6.07, abs=0.1)
     assert routes.left_s(PARAMS, edges, 1.15, 0.20) == pytest.approx(
         math.dist((1.15, 0.20), (1.66, 0.15)) / NAV + edges[2].length / PARAMS.follow_speed_mps)
 
