@@ -36,14 +36,14 @@
 
 - 넣을 것: 창 3 커밋 `7af9af742` · `0baa380b1`(Gazebo 바퀴 충돌 모양 `wheel_shape:=real`, 바퀴 포함 폭 0.112 m = 실물). 시뮬 파일만 바뀐다(로봇 · 관제 코드 그대로).
 - 창 3 Gazebo 확인(사용자 지시 B2, `results/2026-12-13/real_wheel/README.md`, main `033e9ce71`): one_pode real 2판 · disc 2판, 모두 유효(RTF 0.981 ~ 1.000). 기준 1(판 중 robot_description의 바퀴 모양이 real) 통과, 기준 2(직진 · 원호 · 느린 회전 · 빠른 회전의 참 자세 · odom 오차 · 최고 속도가 disc와 허용 안에서 같음) 통과 → 합격.
-- 합치기: `merge/release-1214b-wheel`에 cherry-pick `2e6f29d25` · `d7c59eb6e`(`baf712580` 위). 시뮬 바퀴 파일은 main `600317d06`과 바이트까지 같다.
+- 합치기: `merge/release-1214b-wheel`에 cherry-pick `54207091b` · `d7c59eb6e`(`baf712580` 위). 시뮬 바퀴 파일은 main `600317d06`과 바이트까지 같다.
 - 확인(18:59 ~ 19:05, `~/gg_build/r1214/merge_wheel/summary.txt`): R1 PASS(25 패키지, 4분 16초), R0 PASS, R2 `fleet_gz_sim` 764 통과 → `merge_check wheel d7c59eb6e R1 PASS R0 PASS R2 PASS`.
 - release: `baf712580` → `d7c59eb6e`(fast-forward).
 
 ## 4. 창 3 TB 키트 다시(`feat/tb-real-kit-1213` `6643bdac0`) — 합격, 넣음
 
 - 1절 불합격 뒤 창 3이 키트 브랜치에서 시험을 고쳤다: `85331f2cf`(RL 배포 시험이 TB 키트 패키지를 앎), `6643bdac0`(Codex 지적으로 예외를 좁힘). 창 3 확인: `85331f2cf`에서 `tools/test` 669 통과 · 40 건너뜀 · 실패 0, `6643bdac0`에서 RL 시험 파일 99 통과, Codex 결함 없음.
-- **느슨해진 곳(이름을 밝힘):** `test_real_pode_rl.py`는 `--packages-select`가 든 배포 줄을 모두 RL 줄로 보고 WITH_RL 블록 밖이면 실패시켰다. 이제 `pode_turn_band` 하나만 고르는 빌드 줄(`--packages-select pode_turn_band` 바로 뒤가 옵션이나 줄 끝, 정규식 `TB_BUILD_LINE`)은 RL 줄로 보지 않는다. 그런 줄도 WITH_RL 블록 밖이어야 하고 `pode_rl_controller`가 없어야 한다(시험이 확인). 다른 패키지를 함께 고르거나 `pode_turn_band_x` 같은 이름은 여전히 RL 줄로 본다(시험 7개). 까닭: TB 키트가 배포 목록에 `pode/pode_turn_band`를 더하고 그 패키지만 따로 빌드하는 안내 줄을 넣었다(RL과 관계없는 줄). 기본 배포 호출을 견주는 옛 패키지 목록에도 `pode_turn_band`가 더해졌다.
+- **느슨해진 곳(이름을 밝힘):** `test_real_pode_rl.py`는 `--packages-select`가 든 배포 줄을 모두 RL 줄로 보고 WITH_RL 블록 밖이면 실패시켰다. 이제 `--packages-select pode_turn_band` 바로 뒤가 `--`로 시작하는 옵션이거나 줄 끝인 빌드 줄(정규식 `TB_BUILD_LINE`)은 RL 줄로 보지 않는다. 그런 줄도 WITH_RL 블록 밖이어야 하고 `pode_rl_controller`가 없어야 한다(시험이 확인). `--packages-select pode_turn_band other_package`나 `pode_turn_band_x`는 여전히 RL 줄로 본다(시험 7개). **예외가 기록보다 넓은 점(Codex 12-13):** 옵션 뒤는 보지 않으므로 `--packages-select pode_turn_band --packages-select other_package` 같은 줄도 예외가 된다. 지금 `deploy.sh`에서 `pode_turn_band`를 고르는 줄은 86행 안내 줄 하나뿐이라(`--parallel-workers 1 --cmake-args ...`) 지금 배포에는 닿지 않는다. 좁히는 일은 시험 주인인 창 3에 넘겼다(release 시험 코드는 그대로). 까닭: TB 키트가 배포 목록에 `pode/pode_turn_band`를 더하고 그 패키지만 따로 빌드하는 안내 줄을 넣었다(RL과 관계없는 줄). 기본 배포 호출을 견주는 옛 패키지 목록에도 `pode_turn_band`가 더해졌다.
 - 합치기: `merge/release-1214b-tb2` `7911073e2` = `d7c59eb6e` + `6643bdac0` `--no-ff` merge(바뀐 파일 19개, `transport_cleaner/README.md`는 자동 merge). `demo_1214.conf`의 `NAV_CTL=a3g` 그대로(월요일 기본 A3g, TB는 2b 비교 칸에서 `NAV_CTL=tb`).
 - 확인(`~/gg_build/r1214/merge_tb2/summary.txt`, 커밋 `7911073e2`):
   - R1 PASS(19:12, 26 패키지 `pode_turn_band` 포함, 5분 31초), R0 PASS(19:14).
@@ -54,3 +54,7 @@
 
 - 창 1 A3 묶음(`~/gz_runs/cs1213`, 빌드 `a50a9b443`, 바퀴 real): s1b 1 · s1b 2 · s2 2 · s3 1 합격, **s2 1 불합격**(`s2_1/judge.json`: `a_contact_0` false, `solid_min_gap` 0.0 = 청소 로봇이 벽에 닿음. 창 1 설명: 가장자리 바퀴 동쪽 끝에서 동쪽 벽 밖 0.7 mm. 카트와 사이 0.099 m). H4 1판은 사용자 일시정지(20:37)로 도중에 껐다.
 - 판정: 사용자 조건("A3 합격 시")을 채우지 못해 넣지 않는다. 월요일 `clean_avoid`는 꺼짐(지금 release 기본), 운영 규칙 "청소 줄 위에도 물건을 두지 않는다"를 그대로 둔다. 마지막 H4는 `FH4_CLEAN_AVOID=off`로 돈다.
+
+## 6. 합치기 확인 스크립트 고침(Codex 12-13)
+
+- `scripts/merge_check.sh` · `scripts/r2_only.sh`는 `PY`와 `GT`가 둘 다 비면 시험 없이 R2 PASS를 적을 수 있었다. 이제 둘 다 비면 아무것도 하지 않고 끝 코드 1로 거절한다. 지금까지의 확인(gzgoal · wheel · tb2)은 summary 첫 줄에 시험 목록이 적혀 있어 빈 목록으로 돈 것이 아니다.

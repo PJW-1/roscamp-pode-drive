@@ -2,6 +2,7 @@
 # merge_check.sh의 R2만 다시 돈다(12-13 일시정지로 R2 pytest가 끊긴 뒤). R1 · R0는 같은 커밋에서 이미 통과했어야 하고,
 # 빌드 트리가 그 커밋 그대로여야 한다(HEAD · install/.built_head 둘 다 REL). nice 19(칸 1 Gazebo 판의 실시간 비를 지키려고).
 REL=$1 TAG=$2
+[ -n "$PY$GT" ] || { echo "PY and GT are both empty: no R2 suite to run, refused"; exit 1; }
 B=$HOME/gg_build/r1214; SRC=$B/release/src; M=$B/merge_$TAG; S=$M/summary.txt
 LOCK_PIN=$HOME/.s1211_pinned.lock
 exec 9> "$B/.rel_headless.lock"
