@@ -169,3 +169,74 @@ def test_runner_usage_on_unknown_word(tmp_path):
 def test_release_without_holder_is_harmless(tmp_path):
     r = _sh("release", root=tmp_path)
     assert r.returncode == 0 and "no holder" in r.stdout
+
+
+def test_default_threshold_is_the_base_value_exactly(tmp_path):
+    out = tmp_path / "w.yaml"
+    mw.write(mw.numbers({}), out)
+    base = mw.tb_check.blocks(mw.BASE)[TB]["angular_dist_threshold"]
+    assert mw.tb_check.blocks(out)[TB]["angular_dist_threshold"] == base  # 1.309, 다시 셈한 1.308997이 아님
+
+
+def test_follow_waits_for_a_fresh_last_leg(tmp_path, monkeypatch):
+    """END가 있어도 1 s 안에 쓰인 마지막 기록을 건너뛰고 끝내지 않는다."""
+    import json as _json
+    legs = tmp_path / "legs"
+    legs.mkdir()
+    (tmp_path / "END").touch()
+    (legs / "a.json").write_text(_json.dumps(_rec()), encoding="utf-8")  # 방금 씀
+    monkeypatch.setattr(wl, "leg_line", lambda rec, scene: "줄")
+    monkeypatch.setattr(wl.time, "sleep", lambda s: None)
+    out = tmp_path / "lines.txt"
+    wl.main(["--legs", str(legs), "--scene", "x", "--follow", "--until", str(tmp_path / "END"), "--out", str(out)])
+    assert out.read_text(encoding="utf-8").splitlines() == ["줄"]
+
+
+def test_follow_retries_a_leg_that_fails_to_parse_once(tmp_path, monkeypatch):
+    import json as _json
+    import os
+    legs = tmp_path / "legs"
+    legs.mkdir()
+    f = legs / "a.json"
+    f.write_text("{", encoding="utf-8")  # 아직 다 안 쓴 파일
+    old = f.stat().st_mtime - 5
+    os.utime(f, (old, old))
+    (tmp_path / "END").touch()
+    calls = {"n": 0}
+
+    def fake_sleep(s):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            f.write_text(_json.dumps(_rec()), encoding="utf-8")
+            os.utime(f, (old, old))
+
+    monkeypatch.setattr(wl, "leg_line", lambda rec, scene: "줄")
+    monkeypatch.setattr(wl.time, "sleep", fake_sleep)
+    out = tmp_path / "lines.txt"
+    wl.main(["--legs", str(legs), "--scene", "x", "--follow", "--until", str(tmp_path / "END"), "--out", str(out)])
+    assert out.read_text(encoding="utf-8").splitlines() == ["줄"]
+
+
+def test_no_lock_bypass_variable_is_left():
+    assert "WATCH_NO_LOCK" not in (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+
+
+def test_runner_runs_setup_check_before_launch():
+    s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+    assert s.index('mppi_a3h/scripts/check_setup.py" --install') < s.index('nav_bench/tune_cell.sh" "$cell"')
+
+
+def test_release_refuses_while_a_watch_run_is_going(tmp_path):
+    import os
+    (tmp_path / "run.pid").write_text(str(os.getpid()), encoding="utf-8")  # 살아 있는 프로세스
+    r = _sh("release", root=tmp_path)
+    assert r.returncode == 1 and "release after it ends" in r.stdout
+
+
+def test_hold_pid_of_another_process_is_not_a_holder(tmp_path):
+    import os
+    (tmp_path / "hold.pid").write_text(str(os.getpid()), encoding="utf-8")  # pytest: watch_tb_hold가 아님
+    r = _sh("release", root=tmp_path)
+    assert r.returncode == 0 and "no holder" in r.stdout
+    r = _sh("tb", root=tmp_path)
+    assert r.returncode == 1 and "not held" in r.stdout

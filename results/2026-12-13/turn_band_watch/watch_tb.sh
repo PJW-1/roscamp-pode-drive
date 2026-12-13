@@ -13,6 +13,7 @@
 # 다른 것은 gui:=true rviz:=true와 bag을 남기지 않는 것뿐이다. 구간 사이에는 bench_node가 RPP로 출발점에 돌아간다(재지 않음).
 # 구간이 끝날 때마다 한 줄(watch_line.py)을 찍고 <칸>/lines.txt에 남긴다. 숫자를 바꾸려면 끝난 뒤 새 값으로 다시 부른다.
 set -u
+main() {
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
 TB_BUILD=${TB_BUILD:-$HOME/gg_build/turnband}
@@ -27,12 +28,20 @@ TB=${A3G}_tb
 RESP=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072  # v2_chain.sh와 같다
 mkdir -p "$WATCH_ROOT"
 say() { echo "$(date '+%F %T') $*" | tee -a "$WATCH_ROOT/watch.log"; }
-held() {  # 내 쥐는 프로세스가 살아 있고 칸 1이 잠겨 있다
-  local p
+RUN_LOCK=$WATCH_ROOT/run.lock
+RUN_PID=$WATCH_ROOT/run.pid
+holder() {  # 쥐는 프로세스: pid 파일의 프로세스가 watch_tb_hold이고 칸 1 잠금 파일을 열어 쥐고 있다
+  local p fd
   p=$(cat "$HOLD_PID" 2>/dev/null) || return 1
-  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && grep -q "watch_tb_hold" "/proc/$p/cmdline" 2>/dev/null || return 1
-  ! flock -n "$SLOT1" true
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null || return 1
+  [ "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" = "watch_tb_hold infinity " ] || return 1
+  for fd in /proc/$p/fd/*; do
+    [ "$(readlink -f "$fd" 2>/dev/null)" = "$(readlink -f "$SLOT1")" ] && { echo "$p"; return 0; }
+  done
+  return 1
 }
+held() { holder > /dev/null && ! flock -n "$SLOT1" true; }
+running() { local r; r=$(cat "$RUN_PID" 2>/dev/null) && [ -n "$r" ] && kill -0 "$r" 2>/dev/null; }
 case "${1:-}" in
   hold)
     held && { say "slot 1 already held by this watcher (pid $(cat "$HOLD_PID"))"; exit 0; }
@@ -41,8 +50,8 @@ case "${1:-}" in
       'echo $$ > "$0"; exec -a watch_tb_hold sleep infinity' "$HOLD_PID" 2>> "$WATCH_ROOT/watch.log"
     ;;
   release)
-    p=$(cat "$HOLD_PID" 2>/dev/null)
-    if [ -n "$p" ] && kill -0 "$p" 2>/dev/null && grep -q "watch_tb_hold" "/proc/$p/cmdline" 2>/dev/null; then
+    running && { say "a watch run is going (pid $(cat "$RUN_PID")): release after it ends"; exit 1; }
+    if p=$(holder); then
       kill "$p"; rm -f "$HOLD_PID"; say "slot 1 released"
     else
       say "no holder to release"
@@ -50,7 +59,10 @@ case "${1:-}" in
     ;;
   tb|a3g)
     case $1 in tb) CTL=$TB ;; a3g) CTL=$A3G ;; esac
-    held || [ "${WATCH_NO_LOCK:-0}" = 1 ] || { say "slot 1 is not held by this watcher: run 'watch_tb.sh hold' first"; exit 1; }
+    held || { say "slot 1 is not held by this watcher: run 'watch_tb.sh hold' first"; exit 1; }
+    exec {rl}>>"$RUN_LOCK"
+    flock -n "$rl" || { say "another watch run is going: one at a time"; exit 1; }
+    echo $$ > "$RUN_PID"
     set +u; source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; source "$TB_BUILD/install/local_setup.bash"; set -u
     export ROS_DOMAIN_ID=$WATCH_DOMAIN
     # 남의 gz sim이 돌면 tune_cell.sh가 끝날 때까지 기다린다(cell.out에 적음)
@@ -59,6 +71,8 @@ case "${1:-}" in
     cell=watch_${1}_$(date +%m%d_%H%M%S)
     RUN=$WATCH_ROOT/$cell
     mkdir -p "$RUN"
+    python3 "$REPO/results/2026-12-11/mppi_a3h/scripts/check_setup.py" --install "$TB_BUILD/install" > "$RUN/check_setup.txt" 2>&1 \
+      || { cat "$RUN/check_setup.txt"; say "check_setup failed: stop"; exit 1; }
     python3 "$REPO/results/2026-12-12/turn_band/scripts/tb_check.py" --install "$TB_BUILD/install" > "$RUN/tb_check.txt" 2>&1 \
       || { cat "$RUN/tb_check.txt"; say "tb_check failed: stop"; exit 1; }
     python3 "$HERE/make_watch_override.py" --out "$RUN/watch_override.yaml" | tee "$RUN/override.txt"
@@ -72,8 +86,13 @@ case "${1:-}" in
       "$RUN/watch_override.yaml" > "$RUN/cell.out" 2>&1
     rc=$?
     touch "$RUN/END"; wait $lp
+    rm -f "$RUN_PID"
     say "$cell end rc=$rc ($(wc -l < "$RUN/lines.txt" 2>/dev/null || echo 0) legs, see $RUN)"
-    exit $rc
+    return $rc
     ;;
-  *) sed -n '2,15p' "$0"; exit 2 ;;
+  *) sed -n '2,15p' "$0"; return 2 ;;
 esac
+}
+# 함수 전체를 먼저 읽으므로 도는 중에 이 파일을 고쳐도 안전하다
+main "$@"
+exit $?

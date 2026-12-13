@@ -93,26 +93,34 @@ def main(argv=None) -> int:
     ap.add_argument("--until", type=Path, help="--follow에서 이 파일이 생기고 새 기록이 없으면 끝")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
-    seen: dict[Path, int] = {}
+    seen: set[Path] = set()
+    tries: dict[Path, int] = {}
     while True:
-        fresh = False
+        pending = False  # 아직 찍지 못한 기록(막 쓰였거나 읽기에 실패해 다시 볼 것)
         for f in sorted(a.legs.glob("*.json"), key=lambda x: x.stat().st_mtime) if a.legs.is_dir() else []:
-            size = f.stat().st_size
-            if f in seen or size == 0:
+            if f in seen:
                 continue
-            if a.follow and time.time() - f.stat().st_mtime < 1.0:
-                continue  # 아직 쓰는 중일 수 있다
-            seen[f] = size
-            fresh = True
+            if f.stat().st_size == 0 or (a.follow and time.time() - f.stat().st_mtime < 1.0):
+                pending = True  # 아직 쓰는 중일 수 있다
+                continue
             try:
-                line = leg_line(json.loads(f.read_text(encoding="utf-8")), a.scene)
+                rec = json.loads(f.read_text(encoding="utf-8"))
+            except ValueError:
+                tries[f] = tries.get(f, 0) + 1
+                if a.follow and tries[f] < 5:
+                    pending = True  # 다 쓰기 전에 읽었을 수 있다: 다음 순회에 다시
+                    continue
+                rec = None
+            seen.add(f)
+            try:
+                line = leg_line(rec, a.scene) if rec is not None else f"{f.name}: 읽기 실패(JSON)"
             except Exception as e:  # 보기용: 한 기록이 틀려도 다음 줄은 찍는다
                 line = f"{f.name}: 계산 실패 {type(e).__name__}: {e}"
             print(line, flush=True)
             if a.out:
                 with a.out.open("a", encoding="utf-8") as o:
                     o.write(line + "\n")
-        if not a.follow or (a.until and a.until.exists() and not fresh):
+        if not a.follow or (a.until and a.until.exists() and not pending):
             return 0
         time.sleep(2.0)
 
