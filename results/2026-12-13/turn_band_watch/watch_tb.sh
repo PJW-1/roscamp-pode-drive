@@ -110,10 +110,10 @@ case "${1:-}" in
       say "TB_SHAPE=$shape but $TB_BUILD has no turn_band_shape plugin (build_tbshape.sh): stop"; exit 1
     fi
     # 꺾인 직선도 같다: 켰으면(knee_deg != 0) 그것을 읽는 플러그인이어야 한다(사용자 12-13 15:20)
-    read -r knee knee2 < <(python3 "$HERE/make_watch_override.py" --knee-of "$RUN/watch_override.yaml") \
+    read -r knee < <(python3 "$HERE/make_watch_override.py" --knee-of "$RUN/watch_override.yaml") \
       || { say "cannot read turn_band_knee_deg: stop"; exit 1; }
     if [ "$1" = tb ] && [ "$knee" != 0.0 ] && \
-      ! grep -aq 'knee %.1f deg v %.3f' "$TB_BUILD/install/pode_turn_band/lib/libpode_turn_band_plugin.so"; then
+      ! grep -aq 'knee %.3f deg v %.4f' "$TB_BUILD/install/pode_turn_band/lib/libpode_turn_band_plugin.so"; then
       say "TB_KNEE_DEG=$knee but $TB_BUILD has no turn_band_knee plugin (build_tbshape.sh): stop"; exit 1
     fi
     say "$cell: $(tail -1 "$RUN/override.txt" | sed 's/.*yaml //') scene $TB_SCENE controller $CTL repeats $REPEATS domain $WATCH_DOMAIN"
@@ -163,8 +163,9 @@ case "${1:-}" in
       if [ "$shape" != 1.0 ]; then  # p 1은 어제 플러그인(키를 모름)으로도 같은 출력이라 확인하지 않는다
         case "$cfg" in *"shape p $shape2,"*) ;; *) say "plugin shape check failed: want p $shape2"; rc=1 ;; esac
       fi
-      if [ "$knee" != 0.0 ]; then
-        case "$cfg" in *"knee $knee2,"*) ;; *) say "plugin knee check failed: want knee $knee2"; rc=1 ;; esac
+      # knee는 플러그인의 라디안 왕복과 printf 꼴을 그대로 따라 맞춘다(끔이면 통과, Codex 12-13 15:2x)
+      if ! kc=$(python3 "$HERE/make_watch_override.py" --knee-log-check "$RUN/watch_override.yaml" "$cfg"); then
+        say "plugin knee check failed: $kc"; rc=1
       fi
     fi
     if [ -d "$RUN/$SCEN/bag" ]; then

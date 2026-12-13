@@ -191,7 +191,7 @@ void TurnBandShim::configure(
     // 실제로 읽은 숫자를 판 뒤에 확인할 수 있다
     char msg[512];
     std::snprintf(msg, sizeof(msg),
-      "%s: turn band for %s on (%.1f~%.1f deg, v %.3f~%.3f m/s, shape p %.2f, knee %.1f deg v %.3f, w %.2f rad/s, "
+      "%s: turn band for %s on (%.1f~%.1f deg, v %.3f~%.3f m/s, shape p %.2f, knee %.3f deg v %.4f, w %.2f rad/s, "
       "check %.2f s, goal skip %.2f m, sample %.2f m, accel %.2f rad/s^2)",
       name.c_str(), inner_type.c_str(), p_.min_rad * 180.0 / M_PI, p_.max_rad * 180.0 / M_PI,
       p_.v_max, p_.v_min, p_.shape, p_.knee_rad * 180.0 / M_PI, p_.knee_v, p_.w, p_.check_s, p_.goal_dist_m, p_.sampling_m,

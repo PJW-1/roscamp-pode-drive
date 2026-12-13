@@ -88,6 +88,8 @@ def numbers(env) -> dict[str, float]:
     if not (1.0 <= n["shape"] <= 5.0):
         raise ValueError("TB_SHAPE must be in [1, 5]")
     if n["knee_deg"] != 0.0:  # 플러그인 configure와 같은 조건
+        if env.get("TB_KNEE_V") in (None, ""):  # 플러그인처럼 꼭 준다(v_min 0이면 기본 0이 범위를 통과하므로, Codex 12-13 15:2x)
+            raise ValueError("TB_KNEE_V must be given when TB_KNEE_DEG is on")
         if not (n["min_deg"] < n["knee_deg"] < n["max_deg"]):
             raise ValueError("TB_KNEE_DEG must be 0 (off) or between TB_MIN_DEG and TB_MAX_DEG")
         if not (n["v_min"] <= n["knee_v"] <= n["v_max"]):
@@ -169,6 +171,16 @@ def knee_of(path: Path) -> tuple[float, float]:
     return float(tb.get("turn_band_knee_deg", 0.0)), float(tb.get("turn_band_knee_v", 0.0))
 
 
+def knee_log_errors(cfg: str, path: Path) -> list[str]:
+    """플러그인 configure 줄(cfg)에 덮어쓰기 파일의 knee가 찍혔는지. 끔(0)이면 확인하지 않는다(어제 플러그인도 같은 출력).
+    플러그인은 각을 라디안으로 바꿔 쥐고 로그에 다시 도로 바꿔 찍으므로, 같은 순서로 계산해 같은 printf 꼴로 맞춘다."""
+    k, kv = knee_of(path)
+    if k == 0.0:
+        return []
+    want = "knee %.3f deg v %.4f," % ((k * math.pi / 180.0) * 180.0 / math.pi, kv)
+    return [] if want in cfg else [f"want '{want[:-1]}' in the configure line"]
+
+
 def amcl_check(path: Path, mode: str, after: str | None = None) -> tuple[bool, str]:
     """판 중 읽기 파일(watch_tb.sh amcl_read)을 기대 값과 맞춘다. 여섯 키를 다 읽은 묶음마다 'set <시각> 키=값 ...' 한 줄이다.
     다 읽은 묶음이 하나 이상이고, 모든 묶음이 기대 값과 같아야 통과(launch를 다시 띄운 새 노드도 맞아야 함). 값은 유한해야 한다.
@@ -216,8 +228,9 @@ def main(argv=None) -> int:
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--out", type=Path)
     g.add_argument("--shape-of", type=Path, help="쓴 파일의 곡선 지수를 'repr %%.2f'로 찍는다(watch_tb.sh 확인용)")
-    g.add_argument("--knee-of", type=Path,
-                   help="쓴 파일의 꺾인 직선을 'repr(knee_deg) %%.1f deg v %%.3f'로 찍는다(watch_tb.sh 확인용)")
+    g.add_argument("--knee-of", type=Path, help="쓴 파일의 turn_band_knee_deg를 repr로 찍는다(watch_tb.sh 확인용, 0.0 = 끔)")
+    g.add_argument("--knee-log-check", nargs=2, metavar=("OVERRIDE", "CONFIGURE_LINE"),
+                   help="플러그인 configure 줄에 덮어쓰기 파일의 knee가 찍혔는지(끔이면 통과)")
     g.add_argument("--amcl-check", nargs=2, metavar=("PARAMS_TXT", "MODE"),
                    help="판 중에 읽은 /pode1/amcl 값이 MODE(sim | real) 값과 같은지")
     g.add_argument("--amcl-base-errors", type=Path, metavar="INSTALLED_NAV2_PARAMS",
@@ -233,9 +246,12 @@ def main(argv=None) -> int:
         print("amcl params:", text)
         return 0 if ok else 1
     if a.knee_of:
-        k, kv = knee_of(a.knee_of)
-        print(repr(k), "%.1f deg v %.3f" % (k, kv))  # 뒤쪽은 플러그인 configure 줄(C printf)과 같은 꼴
+        print(repr(knee_of(a.knee_of)[0]))
         return 0
+    if a.knee_log_check:
+        err = knee_log_errors(a.knee_log_check[1], Path(a.knee_log_check[0]))
+        print("plugin knee:", "OK" if not err else "FAIL " + "; ".join(err))
+        return 1 if err else 0
     if a.shape_of:
         p = shape_of(a.shape_of)
         print(repr(p), "%.2f" % p)  # %.2f는 플러그인 로그(C printf)와 같은 반올림

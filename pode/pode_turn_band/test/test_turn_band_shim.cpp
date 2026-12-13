@@ -313,13 +313,15 @@ TEST(BandSpeed, KneeLines)
   }
   EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(20.0)), 0.12, 1e-12);
   EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(30.0)), 0.06, 1e-12);
+  EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(30.0) + 1e-9), 0.06, 1e-9);  // 꺾이는 곳 양쪽이 이어진다(Codex 12-13 15:2x)
+  EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(30.0) - 1e-9), 0.06, 1e-9);
   EXPECT_LT(TurnBandShim::bandSpeed(p, deg(19.9)), 0.0);
   EXPECT_LT(TurnBandShim::bandSpeed(p, deg(75.1)), 0.0);
   double last = TurnBandShim::bandSpeed(p, deg(20.0));
   for (double a = 20.0; a <= 75.0; a += 0.25) {  // 꺾이는 곳에서도 이어지고, 각이 커지면 느려지기만
     const double v = TurnBandShim::bandSpeed(p, deg(a));
     EXPECT_LE(v, last + 1e-12) << a;
-    EXPECT_LE(last - v, 0.0016) << a;  // 0.25°마다 많아야 0.06/10 · 0.25 = 0.0015 내려감
+    EXPECT_LE(last - v, 0.0015 + 1e-12) << a;  // 0.25°마다 많아야 (0.12 - 0.06)/10 · 0.25 = 0.0015 내려감
     last = v;
   }
 }
@@ -567,6 +569,11 @@ TEST(Configure, RejectsBadParameters)
   EXPECT_THROW(attempt({inner, on, knee40, {n + ".turn_band_knee_v", 0.13}}), std::runtime_error);
   EXPECT_THROW(attempt({inner, on, knee40, {n + ".turn_band_knee_v", 0.02}}), std::runtime_error);
   EXPECT_THROW(attempt({inner, on, knee40}), std::runtime_error);  // knee_v를 주지 않음
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_THROW(attempt({inner, on, {n + ".turn_band_knee_deg", nan}, kv06}), std::runtime_error);
+  EXPECT_THROW(attempt({inner, on, knee40, {n + ".turn_band_knee_v", nan}}), std::runtime_error);
+  EXPECT_NO_THROW(attempt({inner, on, knee40, {n + ".turn_band_knee_v", 0.03}}));  // = v_min
+  EXPECT_NO_THROW(attempt({inner, on, knee40, {n + ".turn_band_knee_v", 0.12}}));  // = v_max
   EXPECT_THROW(attempt({inner, on, knee40, kv06, {n + ".turn_band_shape", 2.0}}), std::runtime_error);
   // 바깥 RotationShim 문턱이 구간 위 끝(75°)과 다르면 틈이 생긴다
   EXPECT_THROW(attempt({inner, on}, 0.5), std::runtime_error);

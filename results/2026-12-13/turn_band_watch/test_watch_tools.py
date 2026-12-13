@@ -92,6 +92,7 @@ def test_alias_in_a_file_is_refused(tmp_path):
     {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30", "TB_KNEE_V": "0.13"},   # knee_v > v_max
     {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30", "TB_KNEE_V": "0.02"},   # knee_v < v_min
     {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30"},                        # knee_v 없음(0 < v_min)
+    {"TB_MIN_DEG": "20", "TB_V_MIN": "0", "TB_KNEE_DEG": "30"},       # knee_v 없음(v_min 0이어도, 플러그인처럼 꼭 준다)
     {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30", "TB_KNEE_V": "0.06", "TB_SHAPE": "2"},  # knee는 shape 1만
 ])
 def test_bad_numbers_are_refused(env):
@@ -632,12 +633,49 @@ def test_knee_goes_into_the_tb_block_as_floats(tmp_path):
     import subprocess
     r = subprocess.run([sys.executable, str(HERE / "make_watch_override.py"), "--knee-of", str(out)],
                        capture_output=True, text=True)
-    assert r.returncode == 0 and r.stdout.strip() == "30.0 30.0 deg v 0.060", r
+    assert r.returncode == 0 and r.stdout.strip() == "30.0", r
+
+
+def _cfg(knee: str) -> str:
+    return ("turn band for pode_timing_shim::TimingShim on (20.0~75.0 deg, v 0.120~0.030 m/s, shape p 1.00, "
+            f"{knee}, w 1.00 rad/s, check 1.00 s)")
+
+
+@pytest.mark.parametrize("deg, v, good", [
+    (30.0, 0.06, "knee 30.000 deg v 0.0600"),
+    (74.95, 0.06, "knee 74.950 deg v 0.0600"),   # 라디안 왕복을 플러그인처럼 해서 맞춘다
+    (30.04, 0.0604, "knee 30.040 deg v 0.0604"),
+])
+def test_knee_log_check_matches_the_plugin_line(tmp_path, deg, v, good):
+    out = tmp_path / "o.yaml"
+    mw.write(mw.numbers({"TB_MIN_DEG": "20", "TB_KNEE_DEG": str(deg), "TB_KNEE_V": str(v)}), out)
+    assert mw.knee_log_errors(_cfg(good), out) == []
+    for bad in ("knee 30.000 deg v 0.0610", "knee 30.100 deg v 0.0600", "knee 0.000 deg v 0.0600"):
+        if bad != good:
+            assert mw.knee_log_errors(_cfg(bad), out), bad
+    assert mw.knee_log_errors("", out)  # configure 줄이 없으면 실패
+    assert mw.knee_log_errors(_cfg("knee nan deg v nan"), out)
+
+
+def test_knee_log_check_is_quiet_when_the_knee_is_off(tmp_path):
+    out = tmp_path / "o.yaml"
+    mw.write(mw.numbers({}), out)
+    assert mw.knee_log_errors("", out) == []  # 꺼져 있으면 어제 플러그인(knee를 모름)도 같은 출력
+
+
+def test_knee_log_check_cli_exit_codes(tmp_path):
+    import subprocess
+    out = tmp_path / "o.yaml"
+    mw.write(mw.numbers({"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30", "TB_KNEE_V": "0.06"}), out)
+    cmd = [sys.executable, str(HERE / "make_watch_override.py"), "--knee-log-check", str(out)]
+    assert subprocess.run(cmd + [_cfg("knee 30.000 deg v 0.0600")], capture_output=True).returncode == 0
+    assert subprocess.run(cmd + [_cfg("knee 30.000 deg v 0.0610")], capture_output=True).returncode == 1
 
 
 def test_runner_checks_the_knee_like_the_shape():
     s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
     assert '--knee-of "$RUN/watch_override.yaml"' in s
-    assert "'knee %.1f deg v %.3f'" in s
+    assert "'knee %.3f deg v %.4f'" in s
+    assert '--knee-log-check "$RUN/watch_override.yaml" "$cfg"' in s
     i = s.index("plugin knee check failed")
     assert "rc=1" in s[i:i + 120]
