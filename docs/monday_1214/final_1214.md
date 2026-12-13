@@ -133,6 +133,8 @@
 
 ### 6.5 이어 할 명령 (학원 PC)
 
+월요일 배포만 할 때는 README 0단계(1.1 PC 빌드 · 1.2 로봇)로 충분하다. 아래 1) ~ 3)은 개발 도구이고 **집 PC 경로가 박혀 있다:** `r0_profile.sh` 15행 · `full_tests_rel.sh` 23행(`source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh`, ROS와 의존 꾸러미 환경), `merge_check.sh` 15행 `KIT` · 19행 `REPO`, `fh4_batch.sh`의 `KIT` · `W6_ENV`(환경 변수로 바꿀 수 있음). 학원 PC에서는 그 PC의 환경 파일을 같은 경로에 두거나 위 줄들을 고친 뒤 쓴다.
+
 ```bash
 # 0) 배포 트리(README 1.1): 코드가 4dd5aec36인지
 cd ~/ros2camp/pode-drive && git fetch origin
@@ -154,7 +156,7 @@ git worktree add ~/ros2camp/wt/final-h4 origin/test/final-h4-1213
 KIT=~/ros2camp/wt/relkit-1214/results/2026-12-12/release_demo_1214/scripts W6_ENV=<ROS · 의존 꾸러미 환경 파일> \
   FH4_CLEAN_AVOID=on nohup bash ~/ros2camp/wt/final-h4/results/2026-12-13/final_h4/fh4_batch.sh 4dd5aec36 > ~/fh4.out 2>&1 &
 #    판 기준은 그 README 2절, 결과 기록은 4절. 집 PC의 3 ~ 7판만 이어 돌릴 때는
-#    FH4_ROOT=~/gz_runs/r1214/final_h4_4dd5aec36_b ... fh4_batch.sh 4dd5aec36 3 7
+#    FH4_ROOT=~/gz_runs/r1214/final_h4_4dd5aec36_b ... fh4_batch.sh 4dd5aec36 3 7   (그 판 폴더는 집 PC WSL에만 있다. 다른 PC에서는 1판부터 7판을 새로 돈다)
 #    판 하나가 시나리오 상한(1800 s)까지 서 있으면 Gazebo 메모리를 먼저 본다(시뮬 1000 s에 12 GB)
 #    KIT · W6_ENV 기본값은 집 PC 경로(/mnt/c/Users/pjw/...)다. 판 폴더는 ~/gz_runs/r1214/final_h4_<커밋>
 ```
