@@ -1,0 +1,382 @@
+{
+ "check": [
+  {
+   "repeat": 0,
+   "found": 4,
+   "long_stops": 4,
+   "summary": 4
+  },
+  {
+   "repeat": 1,
+   "found": 2,
+   "long_stops": 2,
+   "summary": 2
+  },
+  {
+   "repeat": 2,
+   "found": 0,
+   "long_stops": 0,
+   "summary": 0
+  },
+  {
+   "repeat": 3,
+   "found": 1,
+   "long_stops": 1,
+   "summary": 1
+  },
+  {
+   "repeat": 4,
+   "found": 0,
+   "long_stops": 0,
+   "summary": 0
+  }
+ ],
+ "stops": [
+  {
+   "repeat": 0,
+   "t_start": 84.748,
+   "dur_s": 0.648,
+   "pose": [
+    0.817,
+    0.51,
+    21.0
+   ],
+   "goal_m": 0.829,
+   "t_decide": 84.748,
+   "kept_t": 84.66,
+   "kept_age_s": 0.088,
+   "shim_deg": 102.1,
+   "shim_in_band": false,
+   "shim_est_deg": 164.3,
+   "shim_est_in_band": false,
+   "ahead_deg": 141.5,
+   "ahead_in_band": false,
+   "ahead_est_deg": -176.0,
+   "ahead_est_in_band": false,
+   "shim_at_start_deg": 102.1,
+   "shim_prev_kept_deg": 25.0,
+   "est_yaw_err_deg": -46.7,
+   "pre_n": 5,
+   "pre_v_mean": -0.037,
+   "pre_w_mean": -0.324,
+   "pre_last": [
+    -0.031,
+    -0.321
+   ],
+   "pre_labels": {
+    "mppi": 5
+   },
+   "stop_labels": {
+    "rot": 13
+   },
+   "rot_run": 21,
+   "stop_w_first_last": [
+    -0.165,
+    0.274
+   ],
+   "turned_deg": -0.8,
+   "moved_m": 0.0024,
+   "cart_m": 0.028,
+   "shelf_m": 0.041,
+   "source": "RotationShim",
+   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 21개 > TB 제자리 회전 5판 합계 9"
+  },
+  {
+   "repeat": 0,
+   "t_start": 87.376,
+   "dur_s": 0.72,
+   "pose": [
+    0.815,
+    0.51,
+    32.5
+   ],
+   "goal_m": 0.831,
+   "t_decide": 87.376,
+   "kept_t": 87.192,
+   "kept_age_s": 0.184,
+   "shim_deg": 69.2,
+   "shim_in_band": true,
+   "shim_est_deg": 135.3,
+   "shim_est_in_band": false,
+   "ahead_deg": 136.3,
+   "ahead_in_band": false,
+   "ahead_est_deg": 164.4,
+   "ahead_est_in_band": false,
+   "shim_at_start_deg": 69.2,
+   "shim_prev_kept_deg": 141.4,
+   "est_yaw_err_deg": -38.1,
+   "pre_n": 5,
+   "pre_v_mean": -0.009,
+   "pre_w_mean": -0.391,
+   "pre_last": [
+    0.0,
+    -0.306
+   ],
+   "pre_labels": {
+    "mppi": 2,
+    "rot": 3
+   },
+   "stop_labels": {
+    "rot": 14
+   },
+   "rot_run": 62,
+   "stop_w_first_last": [
+    -0.241,
+    0.293
+   ],
+   "turned_deg": -1.3,
+   "moved_m": 0.0002,
+   "cart_m": 0.037,
+   "shelf_m": 0.032,
+   "source": "RotationShim(경계)",
+   "source_why": "compute_ms 없는 v=0, shim 각이 참값 69.2° · 추정 자세 135.3°로 75° 양쪽, TB 제자리 회전이 섞였어도 최대 9주기, 이어진 v=0 명령 62개 > TB 제자리 회전 5판 합계 9"
+  },
+  {
+   "repeat": 0,
+   "t_start": 92.196,
+   "dur_s": 0.58,
+   "pose": [
+    0.68,
+    0.542,
+    170.6
+   ],
+   "goal_m": 0.965,
+   "t_decide": 92.196,
+   "kept_t": 92.128,
+   "kept_age_s": 0.068,
+   "shim_deg": 169.0,
+   "shim_in_band": false,
+   "shim_est_deg": 173.6,
+   "shim_est_in_band": false,
+   "ahead_deg": 169.0,
+   "ahead_in_band": false,
+   "ahead_est_deg": 170.8,
+   "ahead_est_in_band": false,
+   "shim_at_start_deg": 169.0,
+   "shim_prev_kept_deg": -82.1,
+   "est_yaw_err_deg": -2.6,
+   "pre_n": 5,
+   "pre_v_mean": 0.05,
+   "pre_w_mean": -0.256,
+   "pre_last": [
+    0.033,
+    -0.337
+   ],
+   "pre_labels": {
+    "other": 5
+   },
+   "stop_labels": {
+    "rot": 12
+   },
+   "rot_run": 78,
+   "stop_w_first_last": [
+    -0.087,
+    0.275
+   ],
+   "turned_deg": -1.2,
+   "moved_m": 0.004,
+   "cart_m": 0.084,
+   "shelf_m": 0.079,
+   "source": "RotationShim",
+   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 78개 > TB 제자리 회전 5판 합계 9"
+  },
+  {
+   "repeat": 0,
+   "t_start": 104.728,
+   "dur_s": 0.72,
+   "pose": [
+    0.775,
+    0.521,
+    152.3
+   ],
+   "goal_m": 0.87,
+   "t_decide": 104.728,
+   "kept_t": 104.704,
+   "kept_age_s": 0.024,
+   "shim_deg": -165.0,
+   "shim_in_band": false,
+   "shim_est_deg": -159.0,
+   "shim_est_in_band": false,
+   "ahead_deg": -151.5,
+   "ahead_in_band": false,
+   "ahead_est_deg": -149.8,
+   "ahead_est_in_band": false,
+   "shim_at_start_deg": -165.0,
+   "shim_prev_kept_deg": -22.5,
+   "est_yaw_err_deg": -2.3,
+   "pre_n": 5,
+   "pre_v_mean": 0.072,
+   "pre_w_mean": 0.342,
+   "pre_last": [
+    0.077,
+    0.343
+   ],
+   "pre_labels": {
+    "mppi": 5
+   },
+   "stop_labels": {
+    "rot": 14
+   },
+   "rot_run": 71,
+   "stop_w_first_last": [
+    0.171,
+    -0.3
+   ],
+   "turned_deg": 0.8,
+   "moved_m": 0.0054,
+   "cart_m": 0.04,
+   "shelf_m": 0.046,
+   "source": "RotationShim",
+   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 71개 > TB 제자리 회전 5판 합계 9"
+  },
+  {
+   "repeat": 1,
+   "t_start": 150.548,
+   "dur_s": 0.588,
+   "pose": [
+    0.787,
+    0.513,
+    9.9
+   ],
+   "goal_m": 0.858,
+   "t_decide": 150.628,
+   "kept_t": 150.576,
+   "kept_age_s": 0.052,
+   "shim_deg": 127.2,
+   "shim_in_band": false,
+   "shim_est_deg": 173.2,
+   "shim_est_in_band": false,
+   "ahead_deg": 160.3,
+   "ahead_in_band": false,
+   "ahead_est_deg": -165.9,
+   "ahead_est_in_band": false,
+   "shim_at_start_deg": -16.0,
+   "shim_prev_kept_deg": 15.9,
+   "est_yaw_err_deg": -34.5,
+   "pre_n": 6,
+   "pre_v_mean": -0.017,
+   "pre_w_mean": -0.2,
+   "pre_last": [
+    -0.007,
+    -0.201
+   ],
+   "pre_labels": {
+    "mppi": 6
+   },
+   "stop_labels": {
+    "mppi": 1,
+    "rot": 10
+   },
+   "rot_run": 68,
+   "stop_w_first_last": [
+    -0.199,
+    0.271
+   ],
+   "turned_deg": -0.2,
+   "moved_m": 0.0012,
+   "cart_m": 0.04,
+   "shelf_m": 0.049,
+   "source": "RotationShim",
+   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 68개 > TB 제자리 회전 5판 합계 9"
+  },
+  {
+   "repeat": 1,
+   "t_start": 160.7,
+   "dur_s": 0.6,
+   "pose": [
+    0.668,
+    0.519,
+    -21.2
+   ],
+   "goal_m": 0.978,
+   "t_decide": 160.7,
+   "kept_t": 160.04,
+   "kept_age_s": 0.66,
+   "shim_deg": 9.9,
+   "shim_in_band": false,
+   "shim_est_deg": 13.4,
+   "shim_est_in_band": false,
+   "ahead_deg": 11.5,
+   "ahead_in_band": false,
+   "ahead_est_deg": 12.9,
+   "ahead_est_in_band": false,
+   "shim_at_start_deg": 9.9,
+   "shim_prev_kept_deg": 15.3,
+   "est_yaw_err_deg": -0.9,
+   "pre_n": 6,
+   "pre_v_mean": 0.002,
+   "pre_w_mean": -0.24,
+   "pre_last": [
+    0.006,
+    -0.203
+   ],
+   "pre_labels": {
+    "mppi": 6
+   },
+   "stop_labels": {
+    "mppi": 12
+   },
+   "rot_run": 0,
+   "stop_w_first_last": [
+    -0.187,
+    -0.127
+   ],
+   "turned_deg": -5.9,
+   "moved_m": 0.0007,
+   "cart_m": 0.13,
+   "shelf_m": 0.06,
+   "source": "MPPI",
+   "source_why": "멈춤 안 명령 모두 compute_ms와 맞음(TB가 안쪽으로 넘김)"
+  },
+  {
+   "repeat": 3,
+   "t_start": 415.52,
+   "dur_s": 0.68,
+   "pose": [
+    0.733,
+    0.563,
+    58.9
+   ],
+   "goal_m": 0.912,
+   "t_decide": 415.52,
+   "kept_t": 415.332,
+   "kept_age_s": 0.188,
+   "shim_deg": -87.3,
+   "shim_in_band": false,
+   "shim_est_deg": -85.7,
+   "shim_est_in_band": false,
+   "ahead_deg": -63.1,
+   "ahead_in_band": true,
+   "ahead_est_deg": -62.9,
+   "ahead_est_in_band": true,
+   "shim_at_start_deg": -87.3,
+   "shim_prev_kept_deg": -48.1,
+   "est_yaw_err_deg": -0.2,
+   "pre_n": 5,
+   "pre_v_mean": 0.032,
+   "pre_w_mean": 0.386,
+   "pre_last": [
+    0.0,
+    0.309
+   ],
+   "pre_labels": {
+    "other": 3,
+    "rot": 2
+   },
+   "stop_labels": {
+    "rot": 14
+   },
+   "rot_run": 50,
+   "stop_w_first_last": [
+    0.241,
+    -0.282
+   ],
+   "turned_deg": 2.0,
+   "moved_m": 0.0007,
+   "cart_m": 0.057,
+   "shelf_m": 0.075,
+   "source": "RotationShim",
+   "source_why": "compute_ms 없는 v=0, shim 각 참값 · 추정 자세 모두 > 75°, 이어진 v=0 명령 50개 > TB 제자리 회전 5판 합계 9"
+  }
+ ]
+}
