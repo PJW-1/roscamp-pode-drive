@@ -252,3 +252,14 @@ def test_one_pode_passes_plan_keep_to_nav2(one):
     assert (nav["plan_keep"], nav["plan_keep_node"]) == ("true", "true")
     nav = nav_arguments(run(one, plan_keep="false"))
     assert (nav["plan_keep"], nav["plan_keep_node"]) == ("false", "true")
+
+
+# ---- 바퀴 충돌 모양: 기본은 지금처럼 제조사 구, disc는 얇은 원판(pode_model.py) ----
+@pytest.mark.parametrize("text, shape", [(None, "sphere"), ("sphere", "sphere"), ("disc", "disc")])
+def test_the_wheel_shape_reaches_pode(one, monkeypatch, text, shape):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    from fleet_gz_sim import launch_parts
+    seen = {}
+    monkeypatch.setattr(launch_parts, "pode", lambda *a, **kw: seen.update(kw) or [])
+    run(one, **({} if text is None else {"wheel_shape": text}))
+    assert seen["wheel_shape"] == shape
