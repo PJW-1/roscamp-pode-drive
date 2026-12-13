@@ -33,6 +33,9 @@ ARGS = {
     "nav_overrides": ("", "Nav2 설정 위에 덮을 yaml 파일(시뮬 전용, 비교용). 비면 없음"),
     "obstacles": ("", "상자를 놓았다 치우는 일정(fleet_gz_sim/obstacles의 이름이나 파일)"),
     "lidar_noise": ("", "라이다 거리 잡음 표준편차(m, 비교용). 비면 모델 기본값 0.02"),
+    "wheel_shape": ("real", "바퀴 충돌 모양: real(기본)은 실물 폭(바퀴 바깥면 y ±0.056 m, 바닥은 원판만"
+                           " 닿는다), sphere는 제조사 모델(반지름 0.028 m 구라 몸 옆으로 2 cm 넓다),"
+                           " disc는 구동 바퀴 간격 자리의 얇은 원판(pode_model.py)"),
     "scan_filter": ("true", "좁은 띠 안에서 벽·진열대에 붙은 라이다 점을 costmap에서 지우는 거르개"
                             "(pode_scan_filter). false면 띄우지 않는다(비교용)"),
     "wall_band_m": ("0.05", "스캔 거르개: 벽·진열대에서 이만큼 안의 점을 지운다(m)."
@@ -144,7 +147,8 @@ def _start(context):
                                    plan_keep_delay_s=float(value("plan_keep_delay_s")),
                                    auto_mppi=auto_mppi in ("true", "1"), sim_amcl=sim_amcl,
                                    lidar_noise=(float(value("lidar_noise"))
-                                                if value("lidar_noise") else None))]
+                                                if value("lidar_noise") else None),
+                                   wheel_shape=value("wheel_shape"))]
     if aisle in ("true", "1"):
         actions.append(launch_parts.aisle_first(ns))
     if obstacles_file:
