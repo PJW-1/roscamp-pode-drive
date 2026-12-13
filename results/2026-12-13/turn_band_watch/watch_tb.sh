@@ -9,7 +9,7 @@
 #   TB_SHAPE(1, 사용자 12-13 14:45): 구간 속도 곡선 지수 p, 1 ~ 5. v = v_min + (v_max - v_min)(1 - t)^p, 1이면 어제 직선
 # 장면: TB_SCENE=pre(기본, 사용자 12-13 14:2x: 카트를 처음부터 (0.90, 0.645)에 놓아 둠, scenes/tb_pre.yaml)
 #   또는 TB_SCENE=drop(어제 판 장면: 로봇 x 0.62를 넘으면 카트가 통로로 미끄러져 들어옴)
-# AMCL: TB_AMCL=sim(기본, launch_parts.SIM_AMCL이 실물 값을 덮은 그대로) 또는 real(사용자 12-13 15:00: SIM_AMCL이 덮는 여섯 키를
+# AMCL: TB_AMCL=real(기본, 사용자 12-13 15:20) 또는 sim(launch_parts.SIM_AMCL이 실물 값을 덮은 그대로). real은 SIM_AMCL이 덮는 여섯 키를
 #   실물 nav2_params.yaml 값으로 다시 덮음, 덮어쓰기 파일의 amcl 블록). 어느 쪽이든 판이 도는 중에 /pode1/amcl 값을 읽어
 #   <칸>/amcl_params.txt에 남기고, 기대 값과 다르면 칸을 실패로 끝낸다(amcl param check failed)
 # 짧은 기록: /pode1/plan · plan_kept · amcl_pose · sim/truth · cmd_vel · tf를 <칸>/<장면>/bag에 남기고, controller 로그는
@@ -33,7 +33,7 @@ REPEATS=${REPEATS:-2}
 SLOT1=$HOME/ros2camp/.heavy_run.lock
 HOLD_PID=$WATCH_ROOT/hold.pid
 TB_SCENE=${TB_SCENE:-pre}
-export TB_AMCL=${TB_AMCL:-sim}
+export TB_AMCL=${TB_AMCL:-real}  # 사용자 12-13 15:20: 카트 같은 지도 밖 물체가 있는 보기 판은 real이 기본(두 장면 모두 카트가 있다)
 case $TB_SCENE in
   pre) SCENE=$HERE/scenes/tb_pre.yaml; SCEN=tb_pre ;;
   drop) SCENE=$REPO/results/2026-12-12/turn_band/scenes/tb_drop.yaml; SCEN=tb_drop ;;
@@ -85,7 +85,7 @@ case "${1:-}" in
     # 남의 gz sim이 돌면 tune_cell.sh가 끝날 때까지 기다린다(cell.out에 적음)
     bash "$REPO/results/2026-12-11/mppi_a3h/scripts/precheck_home.sh" "$WATCH_DOMAIN" > /dev/null 2>&1 \
       || { say "precheck failed on domain $WATCH_DOMAIN (real topics?): stop"; exit 1; }
-    tag=; [ "$TB_AMCL" = sim ] || tag=_amcl$TB_AMCL
+    tag=_amcl$TB_AMCL
     cell=watch_${1}_${TB_SCENE}${tag}_$(date +%m%d_%H%M%S)
     RUN=$WATCH_ROOT/$cell
     mkdir -p "$RUN"
@@ -138,7 +138,11 @@ case "${1:-}" in
     rc=$?
     touch "$RUN/END"; wait $lp
     kill $ap 2>/dev/null; wait $ap 2>/dev/null
-    if python3 "$HERE/make_watch_override.py" --amcl-check "$RUN/amcl_params.txt" "$TB_AMCL" > "$RUN/amcl_check.txt" 2>&1; then
+    # launch를 다시 띄웠으면 앞 launch 로그가 끝난 시각 뒤에 읽은 묶음이 있어야 새 노드를 확인한 것이다(Codex 2회차 지적 1)
+    mapfile -t logs < <(ls -v "$RUN/$SCEN"/launch_*.out 2>/dev/null)  # $1(tb · a3g)은 아래에서 쓰므로 건드리지 않는다
+    after=; if [ ${#logs[@]} -gt 1 ]; then prev=${logs[${#logs[@]}-2]}; after=$(date -r "$prev" +%T); fi
+    if python3 "$HERE/make_watch_override.py" --amcl-check "$RUN/amcl_params.txt" "$TB_AMCL" ${after:+--after "$after"} \
+      > "$RUN/amcl_check.txt" 2>&1; then
       say "$(cat "$RUN/amcl_check.txt") (TB_AMCL=$TB_AMCL)"
     else
       say "amcl param check failed: $(tail -1 "$RUN/amcl_check.txt")"; rc=1

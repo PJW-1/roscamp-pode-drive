@@ -491,9 +491,9 @@ def test_amcl_real_writes_the_real_block_and_passes(tmp_path):
 def test_amcl_sim_writes_no_block(tmp_path):
     out = tmp_path / "o.yaml"
     n = mw.numbers({})
-    mw.write(n, out)
+    mw.write(n, out, amcl="sim")
     assert "amcl" not in yaml.safe_load(out.read_text())
-    assert mw.errors(out, n) == []
+    assert mw.errors(out, n, amcl="sim") == []
     assert any("amcl" in e for e in mw.errors(out, n, amcl="real"))
 
 
@@ -506,8 +506,12 @@ def test_amcl_block_changes_are_reported(tmp_path):
     assert any("amcl" in e for e in mw.errors(out, n, amcl="sim"))
 
 
+def test_runner_default_amcl_is_real():
+    assert "export TB_AMCL=${TB_AMCL:-real}" in (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+
+
 def test_amcl_mode_must_be_sim_or_real():
-    assert mw.amcl_mode({}) == "sim" and mw.amcl_mode({"TB_AMCL": "real"}) == "real"
+    assert mw.amcl_mode({}) == "real" and mw.amcl_mode({"TB_AMCL": "sim"}) == "sim"  # 사용자 12-13 15:20: real이 기본
     with pytest.raises(ValueError):
         mw.amcl_mode({"TB_AMCL": "Real"})
     mw.numbers({"TB_AMCL": "real"})  # 숫자가 아닌 TB_ 이름으로 받아 준다
@@ -549,6 +553,34 @@ def test_amcl_param_check(tmp_path):
 def test_amcl_param_check_fails_when_any_set_differs(tmp_path):
     # launch를 다시 띄워 새 노드가 다른 값을 가지면, 앞 묶음이 맞아도 실패(Codex 지적 1)
     assert not mw.amcl_check(_param_file(tmp_path, REAL6, mw.sim_amcl()), "real")[0]
+
+
+def test_amcl_param_check_after_a_relaunch_needs_a_set_from_the_new_launch(tmp_path):
+    # launch를 다시 띄우면 앞 launch 로그가 끝난 시각(after) 뒤에 읽은 묶음이 있어야 한다(Codex 2회차 지적 1)
+    p = tmp_path / "amcl_params.txt"
+    line = "set {} " + " ".join(f"{k}={v}" for k, v in REAL6.items()) + "\n"
+    p.write_text(line.format("15:09:22") + line.format("15:11:05"))
+    assert mw.amcl_check(p, "real")[0]
+    assert not mw.amcl_check(p, "real", after="15:11:50")[0]
+    p.write_text(line.format("15:09:22") + line.format("15:12:15"))
+    assert mw.amcl_check(p, "real", after="15:11:50")[0]
+
+
+def test_installed_amcl_block_compare_is_strict_about_types_and_keys(tmp_path):
+    text = mw.NAV2.read_text(encoding="utf-8")
+    p = tmp_path / "n.yaml"
+    p.write_text(text.replace("do_beamskip: false", "do_beamskip: 0"), encoding="utf-8")
+    assert mw.amcl_base_errors(p)  # False == 0이지만 자료형이 다르다
+    p.write_text(text.replace("    lambda_short: 0.1\n", "    lambda_short: null\n"), encoding="utf-8")
+    assert mw.amcl_base_errors(p)
+    p.write_text(text.replace("    lambda_short: 0.1\n", ""), encoding="utf-8")
+    assert mw.amcl_base_errors(p)
+
+
+def test_runner_passes_the_relaunch_time_to_the_amcl_check():
+    s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+    assert 'date -r "$prev" +%T' in s and '--after "$after"' in s
+    assert "\n    set -- " not in s  # $1(tb · a3g)을 덮지 않는다
 
 
 def test_amcl_param_check_refuses_nan(tmp_path):

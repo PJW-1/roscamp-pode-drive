@@ -29,14 +29,14 @@ ENV = {"TB_MIN_DEG": ("min_deg", 29.0), "TB_MAX_DEG": ("max_deg", 75.0), "TB_V_M
        "TB_V_MIN": ("v_min", 0.03), "TB_W": ("w", 1.0), "TB_CHECK_S": ("check_s", 1.0),
        "TB_SHAPE": ("shape", 1.0)}  # 곡선 지수(사용자 12-13 14:45): 어제 판 플러그인에는 없어 1(직선)과 같다
 OTHER_TB_ENV = {"TB_COMMIT", "TB_BUILD", "TB_ROOT", "TB_DOMAIN", "TB_SLOT", "TB_SCENE", "TB_AMCL"}  # 숫자가 아닌 TB_ 이름
-# AMCL(사용자 12-13 15:00): sim(기본)은 launch_parts.SIM_AMCL이 실물 값을 덮은 그대로, real은 그 키들을 실물 값으로 다시 덮는다
+# AMCL(사용자 12-13 15:00 · 15:20): real(기본)은 SIM_AMCL이 덮는 키들을 실물 값으로 다시 덮고, sim은 SIM_AMCL 그대로다
 AMCL_MODES = ("sim", "real")
 NAV2 = REPO / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
 LAUNCH_PARTS = REPO / "sim" / "fleet_gz_sim" / "fleet_gz_sim" / "launch_parts.py"
 
 
 def amcl_mode(env) -> str:
-    mode = env.get("TB_AMCL") or "sim"
+    mode = env.get("TB_AMCL") or "real"  # 사용자 12-13 15:20: 지도 밖 물체가 있는 보기 판은 real이 기본
     if mode not in AMCL_MODES:
         raise ValueError(f"TB_AMCL={mode!r}: use sim or real")
     return mode
@@ -92,7 +92,7 @@ class _NoAlias(yaml.SafeDumper):
         return True
 
 
-def write(n: dict[str, float], out: Path, amcl: str = "sim") -> None:
+def write(n: dict[str, float], out: Path, amcl: str = "real") -> None:
     data = yaml.safe_load(BASE.read_text(encoding="utf-8"))
     tb = data["controller_server"]["ros__parameters"][TB]
     for key, v in n.items():
@@ -110,7 +110,7 @@ def write(n: dict[str, float], out: Path, amcl: str = "sim") -> None:
     out.write_text(head + yaml.dump(data, Dumper=_NoAlias, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
-def errors(path: Path, n: dict[str, float], amcl: str = "sim") -> list[str]:
+def errors(path: Path, n: dict[str, float], amcl: str = "real") -> list[str]:
     err = tb_check.alias_errors(path)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     base = yaml.safe_load(BASE.read_text(encoding="utf-8"))
@@ -153,15 +153,16 @@ def shape_of(path: Path) -> float:
     return float(tb.get("turn_band_shape", 1.0))
 
 
-def amcl_check(path: Path, mode: str) -> tuple[bool, str]:
+def amcl_check(path: Path, mode: str, after: str | None = None) -> tuple[bool, str]:
     """판 중 읽기 파일(watch_tb.sh amcl_read)을 기대 값과 맞춘다. 여섯 키를 다 읽은 묶음마다 'set <시각> 키=값 ...' 한 줄이다.
-    다 읽은 묶음이 하나 이상이고, 모든 묶음이 기대 값과 같아야 통과(launch를 다시 띄운 새 노드도 맞아야 함). 값은 유한해야 한다."""
+    다 읽은 묶음이 하나 이상이고, 모든 묶음이 기대 값과 같아야 통과(launch를 다시 띄운 새 노드도 맞아야 함). 값은 유한해야 한다.
+    after('HH:MM:SS', 같은 날): launch를 다시 띄웠을 때 앞 launch 로그가 끝난 시각. 그 뒤에 읽은 묶음이 하나 이상 있어야 한다."""
     want = expected_amcl(mode)
     sets = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.startswith("set "):
             continue
-        got = {}
+        got = {"_t": line.split()[1] if len(line.split()) > 1 else ""}
         for tok in line.split()[2:]:
             k, _, v = tok.partition("=")
             try:
@@ -175,6 +176,8 @@ def amcl_check(path: Path, mode: str) -> tuple[bool, str]:
             g = got.get(k)
             if g is None or not math.isfinite(g) or abs(g - float(v)) > 1e-9:
                 bad.append(f"set {i + 1} {k}={g}")
+    if after is not None and not any(g["_t"] >= after for g in sets):
+        bad.append(f"no complete set after {after} (the relaunch)")
     ok = bool(sets) and not bad
     last = " ".join(f"{k}={sets[-1].get(k)}" for k in want) if sets else "no complete set"
     head = "OK" if ok else f"FAIL (want {mode} {want}; {', '.join(bad) or 'no complete set'})"
@@ -185,7 +188,10 @@ def amcl_base_errors(installed: Path) -> list[str]:
     """설치본 nav2_params.yaml의 amcl 블록이 저장소 실물 블록과 같은지(launch는 설치본을 바탕으로 쓴다). 다른 키 목록."""
     a = yaml.safe_load(installed.read_text(encoding="utf-8"))["amcl"]["ros__parameters"]
     b = yaml.safe_load(NAV2.read_text(encoding="utf-8"))["amcl"]["ros__parameters"]
-    return [f"{k}: installed {a.get(k)!r}, repo {b.get(k)!r}" for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+    # 키가 있는지 · 자료형 · 값을 모두 본다(False == 0, 없는 키와 null을 같게 보지 않게, Codex 2회차 지적 3)
+    miss = object()
+    return [f"{k}: installed {a.get(k, '(none)')!r}, repo {b.get(k, '(none)')!r}" for k in sorted(set(a) | set(b))
+            if type(a.get(k, miss)) is not type(b.get(k, miss)) or a.get(k, miss) != b.get(k, miss)]
 
 
 def main(argv=None) -> int:
@@ -198,13 +204,14 @@ def main(argv=None) -> int:
                    help="판 중에 읽은 /pode1/amcl 값이 MODE(sim | real) 값과 같은지")
     g.add_argument("--amcl-base-errors", type=Path, metavar="INSTALLED_NAV2_PARAMS",
                    help="설치본 nav2_params.yaml의 amcl 블록이 저장소 실물 블록과 같은지")
+    ap.add_argument("--after", metavar="HH:MM:SS", help="--amcl-check: 이 시각 뒤에 읽은 묶음이 있어야 함(launch 다시 띄움)")
     a = ap.parse_args(argv)
     if a.amcl_base_errors:
         err = amcl_base_errors(a.amcl_base_errors)
         print("amcl base:", "OK" if not err else "FAIL " + "; ".join(err), a.amcl_base_errors)
         return 1 if err else 0
     if a.amcl_check:
-        ok, text = amcl_check(Path(a.amcl_check[0]), a.amcl_check[1])
+        ok, text = amcl_check(Path(a.amcl_check[0]), a.amcl_check[1], after=a.after)
         print("amcl params:", text)
         return 0 if ok else 1
     if a.shape_of:
