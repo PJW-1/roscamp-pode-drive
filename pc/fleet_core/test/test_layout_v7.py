@@ -264,7 +264,8 @@ def test_v7_routes(site):
     way = shortest_path(site, "W", "O")
     assert [edge.b for edge in way] == ["W_X", "O_X", "O"]
     assert all(edge.mode == FOLLOW_PATH for edge in way)
-    assert "EXPRESS" in way[1].zones and way[2].zones == ("EXPRESS", "OUT_DOCK")
+    # 12-14부터 OUT_DOCK 동쪽 끝이 0.42라 O_X에서 O로 가는 길은 그 사이 HALL 띠를 지난다
+    assert "EXPRESS" in way[1].zones and way[2].zones == ("EXPRESS", "HALL", "OUT_DOCK")
     # WORK에서 나가는 길은 급행 들머리 W_X(고정 경로)와 넓은 곳 M_E(Nav2 goal) 둘이다
     exit_ = site.nodes["W_X"]
     # W_X는 원호의 50도 점이다(원호 시험)
@@ -297,7 +298,7 @@ def test_v7_routes(site):
     o, o_in, o_out = (site.node_pose(n) for n in ("O", "O_IN", "O_OUT"))
     assert o_out[0] < o[0] < o_in[0]
     # O_IN은 OUT_DOCK 놓기 여유 안에서 가장 위, 동쪽 끝 안쪽이다
-    assert o_in[:2] == pytest.approx((0.49, 0.625))
+    assert o_in[:2] == pytest.approx((0.41, 0.64))  # 12-14 OUT_DOCK을 줄여 옮김(전 (0.49, 0.625))
     first = into.points[1]
     heading = math.degrees(math.atan2(first[1] - o_in[1], first[0] - o_in[0]))
     assert math.degrees(site.nodes["O_IN"].yaw) == pytest.approx(heading, abs=2.0)
@@ -490,8 +491,9 @@ def test_v7_outbound_waits_at_the_west_end_of_the_express_too(site):
     assert spot.y == pytest.approx(LANE_Y)
     # 진열대 위 면에서 몸 반폭 밖이다(서쪽만 보고 선다)
     assert point_rect_distance(SHELVES[0], spot.x, spot.y) > BODY_HALF_M
-    # HALL 띠에서 0.098 떨어져 있다
-    assert spot.x == pytest.approx(0.71)
+    # 진열대 A 서쪽 끝 위에 서고(12-14 전 0.71), 진열대 서쪽 HALL 띠에서 0.108 떨어져 있다
+    assert spot.x == pytest.approx(0.66)
+    assert site.distance_to_zone(spot.x, spot.y, "HALL") == pytest.approx(0.1076, abs=5e-4)
     assert 0.09 < site.distance_to_zone(spot.x, spot.y, "HALL") < RELEASE_GAP_M
     # 선 로봇의 몸은 HALL에 들지 않고 급행으로 오는 길도 HALL을 쥐지 않는다
     assert site.distance_to_zone(spot.x, spot.y, "HALL") > 0.085
@@ -509,7 +511,7 @@ def test_v7_outbound_waits_at_the_west_end_of_the_express_too(site):
     gaps = {name: min(point_segment_distance(site.node_pose("O_X"), a, b)
                       for a, b in pairwise(site.edge(*pair).points))
             for name, pair in (("out_in", ("O_IN", "O")), ("out_out", ("O", "O_OUT")))}
-    assert gaps["out_in"] == pytest.approx(0.293, abs=1e-3), gaps
+    assert gaps["out_in"] == pytest.approx(0.260, abs=1e-3), gaps  # 12-14 O_X를 0.66으로(전 0.293)
     assert gaps["out_out"] > gaps["out_in"] >= 2 * BODY_CIRCLE_M + 0.01, gaps
 
 
@@ -544,7 +546,7 @@ def test_v7_global_costmap_keeps_a_way_between_the_south_shelf_end_and_work(site
 def test_v7_north_wall_is_the_slam_measurement_and_the_express_stays_open(site):
     """북쪽 벽에 붙은 구역은 지도 벽 0.98까지고 급행 줄 경로 점은 모두 띠 안쪽이다."""
     assert site.bounds()[3] == NORTH_WALL_Y
-    assert site.node_pose("O") == DOCK_O and site.node_pose("O_X") == (0.71, LANE_Y)
+    assert site.node_pose("O") == DOCK_O and site.node_pose("O_X") == (0.66, LANE_Y)
     # 줄은 실측 띠 가운데보다 1 cm 안쪽으로 남쪽이다
     middle = (REAL_NORTH_WALL_Y + SHELVES[0][3]) / 2
     assert middle == pytest.approx(0.887) and 0 < middle - LANE_Y < 0.01
@@ -562,11 +564,12 @@ def test_v7_north_wall_is_the_slam_measurement_and_the_express_stays_open(site):
     # 구역은 진열대 면을 따른다
     assert [r[1] for r in site.zones["EXPRESS"].rects] == [SHELVES[0][3]]
     # 띠는 진열대 끝에서 몸 반폭 안까지다
-    # 진열대 A 옆 y 범위의 서쪽 HALL은 두 띠뿐이고, 아래 띠는 서쪽 벽부터, 위 띠는 OUT_DOCK 동쪽 끝부터다
+    # 진열대 A 옆 y 범위의 서쪽 HALL은 두 띠뿐이고, 아래 띠는 서쪽 벽부터 OUT_DOCK 동쪽 끝까지 OUT_DOCK 밑,
+    # 위 띠는 OUT_DOCK 동쪽 끝부터 진열대 면까지다(12-14 OUT_DOCK을 줄인 뒤)
     west = sorted(list(r) for r in site.zones["HALL"].rects
                   if r[1] < SHELVES[0][3] and r[3] > SHELVES[0][1] and r[0] < SHELVES[0][0])
     out_dock = site.zones["OUT_DOCK"].rects[0]
-    assert west == [[0.0, SHELVES[0][1], 0.598, out_dock[1]], [out_dock[2], out_dock[1], 0.598, SHELVES[0][3]]]
+    assert west == [[0.0, SHELVES[0][1], out_dock[2], out_dock[1]], [out_dock[2], SHELVES[0][1], 0.598, SHELVES[0][3]]]
     # 동쪽은 진열대 A 동쪽 끝부터 벽까지 한 띠이고 J_E 아래 끝에 닿는다
     east = [list(r) for r in site.zones["HALL"].rects
             if r[1] < SHELVES[0][3] and r[3] > SHELVES[0][1] and r[2] > SHELVES[0][2]]
@@ -586,7 +589,7 @@ def test_v7_express_runs_straight_on_the_lane_from_the_arc_to_o(site):
     """O_X와 O의 방향, 급행 두 edge의 점, 원호 끝부터 O까지 곧은 줄을 본다."""
     into, out = site.edge("W_X", "O_X"), site.edge("O_X", "O")
     w_x, o_x, o = site.node_pose("W_X"), site.node_pose("O_X"), site.node_pose("O")
-    assert w_x == (1.8028, 0.8446) and o_x == (0.71, LANE_Y) and o == DOCK_O
+    assert w_x == (1.8028, 0.8446) and o_x == (0.66, LANE_Y) and o == DOCK_O
     assert math.degrees(site.nodes["O_X"].yaw) == pytest.approx(180.0)
     assert math.degrees(site.nodes["O"].yaw) == pytest.approx(180.0)
     assert list(into.points) == [w_x, *EXPRESS_ARC, o_x]

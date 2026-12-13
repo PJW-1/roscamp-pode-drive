@@ -33,7 +33,7 @@ KIT_MAP_SHA256 = {
     "arena_v7_a.pgm": "c81b10325779080bfcc38970dbc7d84e63eeff39e1e1fdc8a3380e09b2ecc8df",
     "arena_v7_a1.pgm": "feac937f80c535fdd37d1397181b57a69a721f662285fca957c7e8d7aceb4e51",
     "arena_v7_fine.pgm": "feac937f80c535fdd37d1397181b57a69a721f662285fca957c7e8d7aceb4e51",
-    "arena_v7_keepout.pgm": "9e1d0a7d4e51246283e0dfde283c5a29d9798928bc1617b16c7e89d61fce49cd",
+    "arena_v7_keepout.pgm": "8e59cd4225bfc7c05d86e8374a1fc46b343a82407c0cb66e6d78698d6e937bd6",
     "arena_real_slam.pgm": "553e4be9dee15d25f480b5b5dfbb29c94b8f9d981cf7859d4f6a213ec78643d1",
 }
 
