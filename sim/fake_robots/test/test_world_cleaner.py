@@ -105,7 +105,9 @@ def test_alone_every_edge_leg_is_done():
 @pytest.fixture(scope="module")
 def obstacle_run():
     w = ZoneWorld(layout="v7", seed=1, robots={CLEANER: "P-1"}, cleaners=(CLEANER,), orders=[],
-                  injections=[Obstacle(0.35, 0.5875, 0.05)])  # 서쪽 넓은 곳 넷째 줄 위
+                  injections=[Obstacle(0.40, 0.5125, 0.05)])  # 서쪽 넓은 곳 셋째 줄 위
+    # 12-14 OUT_DOCK을 줄여 서쪽 넓은 곳 줄을 다시 짠 뒤(줄 y 0.5125 · 0.5875가 0.075 간격) 전 자리 (0.35, 0.5875)는
+    # 두 줄을 함께 막아 우회가 늘 돌아올 점을 못 찾는다(CLEAN_GAP 0). 우회 · 빈틈이 다시 나오는 셋째 줄 (0.40, 0.5125)로 옮겼다
     w.run_until(lambda: _laps(w, 1), 600)
     w.run_until(lambda: any(e.code == "CLEAN_LAP_START" and "lap 2" in e.detail
                             for _, e in w.events), 60)
