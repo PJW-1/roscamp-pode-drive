@@ -104,10 +104,14 @@ def object_state(mover, obj, single):
     tries = [r["t"] for r in mover if r.get("ev") == "place" and mine(r)]
     oks = [r["t"] for r in mover if r.get("ev") == "place" and r.get("ok") and mine(r)]
     models = [r for r in mover if r.get("ev") == "model" and mine(r) and tries and r["t"] >= tries[0]]
-    # 놓인 시각: 상자가 있었다는 증거(ok 놓기나 첫 시도 뒤 모델 기록)가 있으면 첫 놓기 요청 시각. 상자는 요청 전에 생길 수
-    # 없고, create 답이 늦어 ok false로 적혀도 생길 수 있으며(12-13 s1b_1: 9.756에 생김, ok는 62.75), 답을 기다리는 동안
-    # (최대 5 s) mover는 모델 기록을 남기지 못한다. 그래서 가장 이른 시각부터 접촉 · STOP을 본다
-    placed = tries[0] if (oks or models) else None
+    # 놓인 시각: 첫 모델 기록 직전(같은 시각 포함)의 놓기 요청. 상자는 요청 전에 생길 수 없고, 답을 기다리는 동안(최대 5 s)
+    # mover는 모델 기록을 남기지 못한다(그동안 노드 시계도 요청 때 값에 머문다). create 답이 늦어 ok false로 적혀도 상자는
+    # 생길 수 있고(12-13 s1b_1: 9.752 요청, 9.756에 생김, ok는 62.75의 다시 놓기), 정말 실패한 첫 시도 뒤 다시 놓아 생긴
+    # 상자는 그 다시 놓기부터 있다. 모델 기록이 없으면 첫 ok 놓기, 둘 다 없으면 놓이지 않음
+    if models:
+        placed = max(t for t in tries if t <= models[0]["t"])
+    else:
+        placed = oks[0] if oks else None
     err = max((math.hypot(r["x"] - obj.xy[0], r["y"] - obj.xy[1]) for r in models), default=None)
     return placed, ((models[0]["x"], models[0]["y"]) if models else None), err
 

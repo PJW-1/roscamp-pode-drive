@@ -907,3 +907,19 @@ def test_a_failed_create_with_no_box_seen_is_not_placed():
     box = cs.SCENES["s1"].objects[0]
     mov = [{"t": 0.05, "ev": "place", "name": box.name, "ok": False, "x": box.xy[0], "y": box.xy[1]}]
     assert cj.object_state(mov, box, True)[0] is None
+
+
+
+def test_a_truly_failed_first_try_does_not_own_the_time_before_the_retry():
+    # Codex 12-13 15:41: 첫 시도가 정말 실패하고(모델 기록 없음) 한참 뒤 다시 놓아 성공했으면, 그 사이 로봇이 그 자리를
+    # 지난 것은 상자와 닿은 것이 아니다. 놓인 시각은 첫 모델 기록 직전의 놓기 요청이다
+    seq, ev = s1_run(contact=True)
+    box = cs.SCENES["s1"].objects[0]
+    t_retry = at_x(seq, 0.36) + 2.0
+    mov = [{"t": 0.05, "ev": "place", "name": box.name, "ok": False, "x": box.xy[0], "y": box.xy[1]},
+           {"t": t_retry, "ev": "place", "name": box.name, "ok": True, "x": box.xy[0], "y": box.xy[1]},
+           {"t": t_retry, "ev": "model", "name": box.name, "x": box.xy[0], "y": box.xy[1], "z": 0.0},
+           {"ev": "end", "why": "laps_end"}]
+    f = facts("s1", seq, ev, mov)
+    assert f["objects"][0]["placed"] == t_retry
+    assert cj.judge(f)["items"]["a_contact_0"] is True
