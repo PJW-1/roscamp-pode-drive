@@ -293,10 +293,11 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
 
 
 def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
-          wheel_shape: str = pode_model.SPHERE) -> list:
+          wheel_shape: str = pode_model.REAL) -> list:
     """Pode 모델만(robot_state_publisher와 Gazebo에 놓기). Nav2와 pode_fsm은 없다.
     lidar_noise: 라이다 거리 잡음 표준편차(m). None이면 모델 기본값(0.02).
-    wheel_shape: 바퀴 충돌 모양. sphere는 제조사 모델 그대로, disc는 구동 바퀴 간격 자리의 얇은 원판(pode_model.py).
+    wheel_shape: 바퀴 충돌 모양. real(기본)은 실물 폭 0.112 m(바닥은 원판만 닿는다), sphere는 제조사 모델 그대로,
+      disc는 구동 바퀴 간격 자리의 얇은 원판(pode_model.py).
     """
     if wheel_shape not in pode_model.SHAPES:
         raise ValueError(f"wheel_shape must be one of {pode_model.SHAPES}, got {wheel_shape!r}")
@@ -327,7 +328,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
-          plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
+          plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
           auto_mppi: bool = True, follow_wall: bool = False,
           fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None,

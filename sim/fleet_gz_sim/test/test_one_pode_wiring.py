@@ -254,6 +254,19 @@ def test_one_pode_passes_plan_keep_to_nav2(one):
     assert (nav["plan_keep"], nav["plan_keep_node"]) == ("false", "true")
 
 
+# ---- 바퀴 충돌 모양: 기본은 실물 폭(real), sphere · disc는 고를 수 있다(pode_model.py) ----
+@pytest.mark.parametrize("text, shape", [(None, "real"), ("real", "real"), ("disc", "disc"),
+                                         ("sphere", "sphere")])
+def test_the_wheel_shape_reaches_pode(one, monkeypatch, text, shape):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    from fleet_gz_sim import launch_parts
+    seen = {}
+    monkeypatch.setattr(launch_parts, "pode", lambda *a, **kw: seen.update(kw) or [])
+    assert one.ARGS["wheel_shape"][0] == "real"
+    run(one, **({} if text is None else {"wheel_shape": text}))
+    assert seen["wheel_shape"] == shape
+
+
 @pytest.mark.parametrize("text, mode", [(None, "real"), ("real", "real"), ("legacy", "legacy")])
 def test_the_sim_amcl_switch_reaches_pode(one, monkeypatch, text, mode):
     need("pinky_description", "pode_nav_config", "pode_fsm")
