@@ -36,7 +36,6 @@ class DockExit:
                     f"{edge.a}->{edge.b} shut for it until it leaves {edge.a} or {limit:.0f} s pass, "
                     f"at ({m.x:.2f}, {m.y:.2f}){seen}; no marks, no backing out", m.name)
         self._cancel_goal(m)
-        m.watch.blocked.since = None
         self._event("INFO", "REROUTE", f"another way to {m.route.goal}", m.name)
         self._drop_route(m)
 

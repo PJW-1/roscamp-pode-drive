@@ -56,6 +56,7 @@ class Blocked:
         if exit_edge is not None:  # 도크 출구 계획 실패: 비키기 · 표시 · 물러나기 없이 그 로봇에게 그 다리만 닫는다
             ep.rear_noted = False
             self._dock_exit_failed(m, exit_edge, now, self._obstacle_point(m))
+            ep.since = None
         elif not backing and waited >= p.blocked_mark_s:
             behind = self._behind_on_the_way_back(m)
             point = self._obstacle_point(m) if not behind else None
