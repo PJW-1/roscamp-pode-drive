@@ -114,8 +114,9 @@ ARGS = {
     "peer_lane_m": ("", "선 청소 로봇(cleaners)의 몸에서 보는 로봇 쪽으로 global costmap에만 늘여 찍는 띠 길이(m)."
                         " 계획이 옆줄로 일찍 옮겨 몸 옆을 통로와 나란히 지난다. 0이면 없음."
                         " 비면 cleaners가 있을 때 0.30, 없으면 0"),
-    "wheel_shape": ("", "바퀴 충돌 모양: sphere는 제조사 모델(반지름 0.028 m 구라 몸 옆으로 2 cm 넓다),"
-                        " disc는 구동 바퀴 간격 자리의 얇은 원판(몸 안쪽). 비면 cleaners가 있을 때 disc, 없으면 sphere"),
+    "wheel_shape": ("", "바퀴 충돌 모양: real은 실물 폭(바퀴 바깥면 y ±0.056 m, 바닥은 원판만 닿는다),"
+                        " sphere는 제조사 모델(반지름 0.028 m 구라 몸 옆으로 2 cm 넓다), disc는 구동 바퀴"
+                        " 간격 자리의 얇은 원판(몸 안쪽). 비면 real"),
     "lidar_noise": ("", "라이다 거리 잡음 표준편차(m). 실물(서 있는 pode2의 scan)에서 잰 값은 0.001~0.002."
                         " 비면 cleaners가 있을 때 0.003, 없으면 모델 기본값 0.02"),
     "scan_filter_aisles": ("", "true면 스캔 거르개의 띠에 진열대 옆 좁은 통로(폭 0.45 m 이하)도 넣는다:"
@@ -124,7 +125,7 @@ ARGS = {
 }
 # 청소 로봇이 있으면 운반 로봇이 붙어 선 청소 로봇 옆을 나란히 지난다: 인자가 비었을 때 (그때 값, 아닐 때 값)
 PASS_DEFAULTS = {"peer_standing_shape": ("footprint", "disc"), "peer_lane_m": ("0.30", "0.0"),
-                 "wheel_shape": ("disc", "sphere"), "lidar_noise": ("0.003", "0.02"),
+                 "wheel_shape": ("real", "real"), "lidar_noise": ("0.003", "0.02"),
                  "scan_filter_aisles": ("true", "false")}
 ARMS = "arm_left arm_right arm_ship"
 
