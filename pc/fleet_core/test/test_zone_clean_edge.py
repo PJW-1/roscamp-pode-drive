@@ -42,6 +42,80 @@ def test_the_default_corner_radius_keeps_the_plan_of_the_shipped_coverage():
     assert [list(map(tuple, leg)) for leg in plan.edges] == [list(map(tuple, leg)) for leg in ref.edges]
 
 
+# ---- clean_edge_gap_m(12-14): 가장자리 선을 벽에서 더 떼어 선 위 제자리 회전이 벽에 닿지 않게 ----
+def _wall_dist(site, p):
+    """점에서 바깥 벽과 진열대(시뮬 진열대 포함) 사각형까지 가장 가까운 거리."""
+    x0, y0, x1, y1 = site.bounds()
+    d = min(p[0] - x0, x1 - p[0], p[1] - y0, y1 - p[1])
+    for a, b, c, e in (*site.shelves, *site.sim_shelves):
+        d = min(d, math.hypot(max(a - p[0], 0, p[0] - c), max(b - p[1], 0, p[1] - e)))
+    return d
+
+
+def _along(leg, step=0.005):
+    pts = [tuple(p[:2]) for p in leg]
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int(math.dist(a, b) / step))
+        out += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+    return out + [pts[-1]]
+
+
+def _gap_world(gap, corner=0.0):
+    return World(params=replace(load_params(), clean_edge_every=1, clean_edge_gap_m=gap,
+                                clean_edge_corner_radius_m=corner))
+
+
+def test_the_default_edge_gap_is_the_coverage_gap_of_3_cm():
+    """키 0(기본)은 지금 계획 그대로: coverage 기본 틈 3 cm, 가장자리 선은 벽에서 반폭 + 3 cm = 0.086 m."""
+    plan = _world().t._clean_plan
+    assert plan.params.edge_gap_m == plan.cov.EDGE_GAP_M == 0.03
+    near = min(_wall_dist(World().site, p) for leg in plan.edges for p in _along(leg))
+    assert near == pytest.approx(plan.cov.body_half_width() + 0.03, abs=1e-6)
+
+
+@pytest.mark.parametrize("corner", [0.0, 0.12])
+def test_a_wider_edge_gap_leaves_room_to_turn_on_the_edge_line(corner):
+    """틈 4.5 cm면 가장자리 선 위 어느 자세에서 제자리로 돌아도 몸(FOOTPRINT 가장 먼 꼭짓점)이 벽 · 진열대에
+    닿지 않는다(여유 1.65 cm). 기본 3 cm에서는 여유가 0.15 cm뿐이라 12-13 Gazebo s2 1판 동쪽 끝 회전에서 닿았다."""
+    reach = max(math.hypot(x, y) for x, y in World().t._clean_plan.cov.FOOTPRINT)
+    for gap, room in ((0.0, 0.0015), (0.045, 0.0165)):
+        w = _gap_world(gap, corner)
+        near = min(_wall_dist(w.site, p) for leg in w.t._clean_plan.edges for p in _along(leg))
+        assert near - reach == pytest.approx(room, abs=5e-4)
+
+
+@pytest.mark.parametrize("corner", [0.0, 0.12])
+def test_a_wider_edge_gap_changes_only_the_edge_legs(corner):
+    """줄 14개 · 집 · 출발점 · 붙어 서기 입력(진열대 · 지도 상자 · 몸 반지름) · 원호 반지름은 그대로고, 가장자리
+    다리 4개는 하나도 버려지지 않으며 다리마다 끝점(재연결 점)도 그대로다. 바뀌는 것은 벽을 따라가는 선과, 선에
+    들어가는 비스듬한 구간이 달라져 다리 0 · 1이 함께 쓰는 시작점이 한 칸(2.5 cm) 옮겨지는 것뿐이다."""
+    now, wide = _gap_world(0.0, corner).t._clean_plan, _gap_world(0.045, corner).t._clean_plan
+    assert wide.params.edge_gap_m == 0.045
+    assert replace(wide.params, edge_gap_m=0.03) == now.params
+    assert wide.params.edge_corner_radius_m == corner
+    assert wide.lines == now.lines and len(wide.lines) == 14
+    assert (wide.start, wide.home, wide.solids) == (now.start, now.home, now.solids)
+    assert wide.grid.box == now.grid.box and (wide.free == now.free).all()
+    assert len(wide.edges) == len(now.edges) == 4
+    assert not wide.cov.make_plan(World().site, replace(wide.params)).edge_dropped
+    for a, b in zip(wide.edges, now.edges):
+        assert tuple(a[-1][:2]) == tuple(b[-1][:2])
+        assert math.dist(a[0][:2], b[0][:2]) <= now.params.grid_m + 1e-9
+    assert wide.edges != now.edges
+
+
+def test_a_wider_edge_gap_keeps_the_corner_arc():
+    """원호 0.12를 켜면 틈 4.5 cm에서도 2번 다리의 벽-벽 모서리 꺾인 점(반폭 + 틈 = 0.101 m 안쪽)이 원호로 바뀐다."""
+    sharp, arc = _gap_world(0.045).t._clean_plan, _gap_world(0.045, 0.12).t._clean_plan
+    x0, y0, x1, y1 = World().site.bounds()
+    off = sharp.cov.body_half_width() + 0.045
+    corner = (x1 - off, y0 + off)
+    assert any(math.dist(p[:2], corner) < 1e-3 for p in sharp.edges[2])
+    assert not any(math.dist(p[:2], corner) < 1e-3 for p in arc.edges[2])
+    assert [arc.edges[k] for k in (0, 1, 3)] == [sharp.edges[k] for k in (0, 1, 3)]
+
+
 def _lines_done(w):
     """나가기를 끝내고 줄을 모두 쓴 것으로 둔다. 다음 tick에 가장자리로 간다."""
     w.step()
@@ -115,10 +189,10 @@ def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
 
 
 # ---- 실물 12-04 판 설정(clean_edge_every 1, clean_max_laps 1): 가장자리 뒤 집에 서고 다음 바퀴 없음 ----
-@pytest.mark.parametrize("corner", [0.0, 0.12])
-def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap(corner):
+@pytest.mark.parametrize("corner, gap", [(0.0, 0.0), (0.12, 0.0), (0.12, 0.045)])
+def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap(corner, gap):
     w = World(params=replace(load_params(), clean_edge_every=1, clean_max_laps=1,
-                             clean_edge_corner_radius_m=corner))
+                             clean_edge_corner_radius_m=corner, clean_edge_gap_m=gap))
     job = _lines_done(w)
     plan = w.t._clean_plan
     finished = set()

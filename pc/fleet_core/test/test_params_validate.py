@@ -49,7 +49,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_avoid", "clean_avoid_look_m", "clean_avoid_margin_m",
                                   "clean_avoid_map_age_s", "clean_avoid_costmap_topic",
                                   # 돌아가는 다리 띠 반폭(12-13 14:30): 없으면 0(다른 우회 띠와 같은 반폭)
-                                  "clean_avoid_detour_half_m"})
+                                  "clean_avoid_detour_half_m",
+                                  # 가장자리 틈(12-14): 없으면 0(coverage 기본 3 cm)
+                                  "clean_edge_gap_m"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
@@ -108,6 +110,34 @@ def test_a_corner_radius_of_0_or_10_to_15_cm_loads(tmp_path, radius):
 def test_a_corner_radius_outside_10_to_15_cm_is_refused(tmp_path, radius):
     with pytest.raises(ValueError, match="clean_edge_corner_radius_m"):
         load_params(write(tmp_path, {**SHIPPED, "clean_edge_corner_radius_m": radius}))
+
+
+# ---- clean_edge_gap_m: 가장자리 선의 몸 옆-벽 틈(12-14 동쪽 끝 회전 고침)은 기본 0 = coverage 기본 3 cm ----
+def test_the_shipped_file_keeps_the_coverage_edge_gap():
+    assert SHIPPED["clean_edge_gap_m"] == 0
+    assert load_params().clean_edge_gap_m == 0
+    assert FIELDS["clean_edge_gap_m"].default == 0
+
+
+def test_an_old_file_without_the_edge_gap_reads_as_0(tmp_path):
+    assert load_params(write(tmp_path, without("clean_edge_gap_m"))).clean_edge_gap_m == 0
+
+
+@pytest.mark.parametrize("gap", [0, 0.0, 0.03, 0.045, 0.06])
+def test_an_edge_gap_of_0_or_3_to_6_cm_loads(tmp_path, gap):
+    params = load_params(write(tmp_path, {**SHIPPED, "clean_edge_gap_m": gap}))
+    assert params.clean_edge_gap_m == gap
+
+
+@pytest.mark.parametrize("gap", [0.01, 0.029, 0.061, 0.1, -0.045, True, float("nan"), float("inf")])
+def test_an_edge_gap_outside_3_to_6_cm_is_refused(tmp_path, gap):
+    with pytest.raises(ValueError, match="clean_edge_gap_m"):
+        load_params(write(tmp_path, {**SHIPPED, "clean_edge_gap_m": gap}))
+
+
+def test_replace_also_checks_the_edge_gap():
+    with pytest.raises(ValueError, match="clean_edge_gap_m"):
+        replace(load_params(), clean_edge_gap_m=0.02)
 
 
 # ---- clean_max_laps: 기본 0(끝없이), 키 없는 옛 파일도 0 ----
@@ -191,7 +221,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         "start_limit_s", "battery_low_pct", "nav_pass_m",
                                         "nav_turn_rps", "clean_edge_corner_radius_m",
                                         # 0이면 다른 우회 띠와 같은 반폭(12-13 14:30)
-                                        "clean_avoid_detour_half_m"})
+                                        "clean_avoid_detour_half_m",
+                                        # 0이면 coverage 기본 틈 3 cm(12-14)
+                                        "clean_edge_gap_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))
