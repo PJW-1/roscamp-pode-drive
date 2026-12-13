@@ -1848,9 +1848,11 @@ class Cleaning(CleanAvoid):
         job = self._cleaners.get(robot)
         if job is None:
             return {}
-        return {"lap": job.lap, "stage": job.stage, "line": job.leg.line if job.leg else -1,
+        view = {"lap": job.lap, "stage": job.stage, "line": job.leg.line if job.leg else -1,
                 "done": list(job.done), "deferred": sorted(job.waiting),
                 "skipped": sorted(job.skipped), "lines": len(job.segs), "gaps": len(job.gaps),
                 "yields": job.yields, "stuck": job.stuck_count,
-                "edges": len(self._clean_plan.edges), "edges_done": list(job.edge_done),
-                "avoid_gaps": len(job.avoid_gaps)}
+                "edges": len(self._clean_plan.edges), "edges_done": list(job.edge_done)}
+        if self.params.clean_avoid:  # 끄면 조회 결과도 release와 같다
+            view["avoid_gaps"] = len(job.avoid_gaps)
+        return view

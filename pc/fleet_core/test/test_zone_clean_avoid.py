@@ -237,6 +237,32 @@ def test_a_box_on_the_way_home_stops_and_hands_over_to_a_nav2_goal():
     assert back.target_id
 
 
+def test_a_home_leg_refused_without_end_stays_back_with_no_stuck_or_refusal_event():
+    # release와 같아야 한다: 소리 없는 멈춤 (가)(CLEAN_LEG_REFUSED · clean_stuck_on_refusal)는 이 브랜치에 없다
+    w = _world()
+    job, m = w.job, w.t._robots[CLEANER_NAME]
+    w.to_line()
+    w.t._cancel_goal(m)
+    job.goal_id, job.leg = None, None
+    job.queue, job.waiting, job.stage = [], [], BACK
+    w.state[CLEANER_NAME] = "IDLE"
+    # 집 다리를 늘 거절하게 만든다
+    w.t._clean_admit = lambda m_, leg, leaving="": (leg, "W is in WORK_DOCK, not a shared zone")
+    for _ in range(round((w.params.clean_stuck_s + 1.0) / 0.1)):
+        w.step()
+    codes = _codes(w)
+    assert "CLEAN_STUCK" not in codes
+    assert "CLEAN_LEG_REFUSED" not in codes
+    assert job.stage == BACK and job.stage != LINES
+
+
+def test_the_clean_view_has_no_avoid_field_when_the_switch_is_off():
+    w = World(params=replace(load_params(), clean_avoid=False))
+    assert "avoid_gaps" not in w.t.clean_view(CLEANER_NAME)
+    w = _world()
+    assert w.t.clean_view(CLEANER_NAME)["avoid_gaps"] == 0
+
+
 # ---- Codex 검토(12-12 23:05) 뒤 더한 시험 ----
 def _u(a, b):
     span = math.dist(a, b)
