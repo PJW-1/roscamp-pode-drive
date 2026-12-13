@@ -762,9 +762,46 @@ def test_stop_time_is_compared_unrounded():
 def test_centre_in_the_nav2_keepout_mask_is_recorded(keepout):
     assert keepout.mask_closed(0.30, 0.72) and not keepout.mask_closed(0.30, 0.6625)
     assert keepout.mask_closed(0.25, 0.10)  # 주차 칸 사이(넓히지 않음)
+    # 연속 사각형(EXPRESS 0.794 − 0.06 = 0.734) 밖이어도 그 경계가 걸친 0.01 m 칸은 지도에서 막혀 있다(Codex 12-13 15:18)
+    assert keepout.mask_closed(1.0, 0.732) and not keepout.mask_closed(1.0, 0.725)
     seq, ev = s1b_run()
     f = facts("s1b", seq, ev, keepout=keepout)
     assert f["keepout_mask_centre_samples"] == 0
     t = seq[-1][0]
     f = facts("s1b", seq + [(t + 0.05, 0.30, 0.72, 0.0)], ev, keepout=keepout)
     assert f["keepout_mask_centre_samples"] == 1
+
+
+
+def _s1_boundary(stop_t, around_dt=None, contact=True):
+    """s1(줄 0, 상자 x 0.36 ~): 3.004에 앞면 틈 0.005, 3.008에 닿는다(contact). STOP을 stop_t에, AROUND를 stop_t + around_dt에."""
+    seq = path([(0.1375, 0.3125, 1.0), (0.30, 0.3125)])
+    t = seq[-1][0]
+    seq = [s for s in seq if s[0] < 3.0] + [(3.004, 0.315, 0.3125, 0.0)]
+    seq += [(3.008, 0.325 if contact else 0.315, 0.3125, 0.0)] + [(3.008 + 0.05 * i, 0.315, 0.3125, 0.0) for i in range(1, 20)]
+    ev = [(0.0, "CLEAN_LAP_START", "pode3", "lap 1"), (0.5, "CLEAN_SENT", "pode3", "line 0 to clean_line_0, holds []"),
+          (stop_t, "CLEAN_AVOID_STOP", "pode3", "line 0: lethal ahead at (0.360, 0.312), stops at (0.315, 0.312)")]
+    if around_dt is not None:
+        ev.append((stop_t + around_dt, "CLEAN_AVOID_AROUND", "pode3",
+                   "line 0: goes around to (0.550, 0.312), skips (0.315, 0.312)-(0.550, 0.312)"))
+    return seq, sorted(ev, key=lambda e: e[0])
+
+
+def test_b_orders_stop_and_first_contact_unrounded():
+    # STOP 3.0055 < 접촉 3.008: 둘째 자리로 반올림하면 3.01 >= 3.008이 되어 뒤집힌다
+    seq, ev = _s1_boundary(3.0055)
+    f = facts("s1", seq, ev)
+    assert f["objects"][0]["first_contact"] == 3.008
+    assert cj.judge(f)["items"]["b_stop_before"] is True
+    seq, ev = _s1_boundary(3.0085)  # 접촉 뒤 STOP
+    assert cj.judge(facts("s1", seq, ev))["items"]["b_stop_before"] is False
+
+
+def test_c_counts_an_around_at_the_same_time_but_not_just_before_the_stop():
+    # 둘 다 둘째 자리 반올림이 같은 구간(5.00): AROUND 5.0011 < STOP 5.0049는 세지 않고, 같은 시각은 센다
+    seq, ev = _s1_boundary(5.0049, around_dt=-0.0038, contact=False)
+    assert cj.facts_of("s1", seq, ev, pairs(seq), mover(cs.SCENES["s1"].objects[0]), end_why="laps_end", lines=lines(),
+                       solid_gap=lambda x, y, yaw: 0.1, keepout=FarKeepout())["objects"][0]["around"] is None
+    seq, ev = _s1_boundary(5.0049, around_dt=0.0, contact=False)
+    f = facts("s1", seq, ev)
+    assert f["objects"][0]["around"] is not None and f["objects"][0]["around"]["t"] == 5.0049

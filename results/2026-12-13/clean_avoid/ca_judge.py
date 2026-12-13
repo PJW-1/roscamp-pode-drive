@@ -313,28 +313,34 @@ def keepout_gaps_fn():
             poly = poly or gc.body_poly(x, y, yaw, fp)
             out.append(gc.poly_gap(poly, rp))
         return out
-    # Nav2 keepout 지도(arena_v7_keepout.pgm)와 같은 꼴: keepout_extra + 공유 아닌 구역 사각형을 0.06 넓히고 도크 입구를 연 것
-    from fleet_core.fleet_map.keepout import BODY_HALF_WIDTH_M, dock_openings
-    from fleet_core.fleet_map.model import SHARED
-    pad = BODY_HALF_WIDTH_M
-    zone_boxes = [(z.id, [(a - pad, b - pad, c + pad, d + pad) for a, b, c, d in z.rects])
-                  for z in sorted(site.zones.values(), key=lambda z: z.id) if z.kind != SHARED]
-    opens = dock_openings(site, pad)
-
-    def inside(r, x, y):
-        return r[0] <= x <= r[2] and r[1] <= y <= r[3]
-
-    def mask_closed(x, y):
-        """로봇 중심 (x, y)가 Nav2 keepout 지도의 막힌 곳인가(기록용)."""
-        if any(inside(r, x, y) for r in extra_set):
-            return True
-        return any(any(inside(r, x, y) for r in boxes)
-                   and not any(inside(r, x, y) for zid, r in opens if zid == z) for z, boxes in zone_boxes)
+    # Nav2 keepout 지도: 시뮬이 Nav2에 주는 그 PGM(0.01 m 칸, 막힌 칸 0)을 그대로 읽는다(기록용)
+    mask_closed = keepout_mask_fn()
     gaps.mask_closed = mask_closed
     gaps.rects = rects
     gaps.extra = frozenset(i for i, r in enumerate(rects) if r in extra_set)
     gaps.home = tuple((site.nodes[n].x, site.nodes[n].y) for n in ("P-1", "E-1"))
     return gaps
+
+
+KEEPOUT_MAP = REPO / "sim" / "fleet_gz_sim" / "maps" / "arena_v7_keepout"
+
+
+def keepout_mask_fn(stem=KEEPOUT_MAP):
+    """-> closed(x, y): 로봇 중심이 Nav2 keepout 지도(<stem>.pgm · .yaml, 0 = 막힌 칸)의 막힌 칸인가. 지도 밖은 False."""
+    import yaml
+    meta = yaml.safe_load(stem.with_suffix(".yaml").read_text(encoding="utf-8"))
+    data = stem.with_suffix(".pgm").read_bytes()
+    from fleet_core.fleet_map.keepout import pgm_size
+    width, height = pgm_size(data)
+    pixels = data[len(data) - width * height:]
+    res, (ox, oy) = float(meta["resolution"]), meta["origin"][:2]
+
+    def closed(x, y):
+        i, j = math.floor((x - ox) / res), math.floor((y - oy) / res)
+        if not (0 <= i < width and 0 <= j < height):
+            return False
+        return pixels[(height - 1 - j) * width + i] == 0  # PGM은 위 줄(큰 y)부터
+    return closed
 
 
 def overlap_depth(poly, rect) -> float:
