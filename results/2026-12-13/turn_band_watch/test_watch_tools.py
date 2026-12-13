@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 import make_watch_override as mw  # noqa: E402
 import watch_line as wl  # noqa: E402
@@ -313,3 +314,69 @@ def test_hold_pid_of_another_process_is_not_a_holder(tmp_path):
     assert r.returncode == 0 and "no holder" in r.stdout
     r = _sh("tb", root=tmp_path)
     assert r.returncode == 1 and "not held" in r.stdout
+
+
+# ---- 12-13 14:2x 지시: pre 장면, 짧은 기록, 더한 줄 ----
+
+def test_scene_env_name_is_not_refused():
+    assert mw.numbers({"TB_SCENE": "drop"})["min_deg"] == 29.0
+
+
+def test_pre_scene_is_drop_with_a_standing_cart():
+    pre = wl.mv.load(HERE / "scenes" / "tb_pre.yaml")
+    drop = wl.mv.load(REPO_ROOT / "results" / "2026-12-12" / "turn_band" / "scenes" / "tb_drop.yaml")
+    cart = pre["movers"]["tb_cart"]
+    assert cart.speed == 0.0 and cart.path == ((0.90, 0.645),) and cart.size == drop["movers"]["tb_cart"].size
+    assert wl.mv.pose_at(cart, 0.0)[:2] == (0.90, 0.645)
+    assert drop["movers"]["tb_cart"].path[-1][:2] == (0.9001, 0.645) or drop["movers"]["tb_cart"].path[1] == (0.90, 0.645)
+    same = {k: v for k, v in pre.items() if k not in ("movers", "scenarios", "cart_seen_wait_s")}
+    assert same == {k: v for k, v in drop.items() if k not in ("movers", "scenarios")}
+    assert pre["scenarios"] == {"tb_pre": ["tb_cart"]} and pre["cart_seen_wait_s"] == 10.0
+
+
+def test_runner_scene_choice_and_bag_topics():
+    s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+    assert 'TB_SCENE=${TB_SCENE:-pre}' in s
+    for topic in ("plan", "plan_kept", "amcl_pose", "sim/truth", "cmd_vel", "tf"):
+        assert topic in s.split("BENCH_BAG_REGEX=")[1].split()[0], topic
+
+
+def _kept_rec():
+    rec = _rec()
+    # 로봇은 3.0 ~ 3.8 s에 x 0.79에 서 있다. 동쪽 길 → 3.0 s에 서쪽(뒤)으로 도는 길(뒤집힘) → 4.0 s에 조금 꺾인 서쪽 길(아님)
+    east = [[0.79 + 0.05 * i, 0.58] for i in range(10)]
+    west = [[0.79 - 0.05 * i, 0.58] for i in range(10)]
+    west_bent = [[0.79 - 0.05 * i, 0.58 + 0.02 * i] for i in range(10)]
+    rec["kept"] = [[0.5, east], [3.0, west], [4.0, west_bent]]
+    return rec
+
+
+def test_flip_counts_a_new_path_that_jumps_over_60_degrees():
+    import watch_detail as wd
+    rec = _kept_rec()
+    fl = wd.flips(rec, rec["truth"])
+    assert len(fl) == 1 and round(fl[0][0], 1) == 3.0 and abs(fl[0][2]) > 170
+
+
+def test_amcl_error_max_uses_truth_at_the_same_time():
+    import watch_detail as wd
+    rec = _rec()
+    amcl = [[1.0, math.radians(10.0)], [2.0, math.radians(-25.0)], [9.0, math.radians(90.0)]]  # 9 s는 구간 밖
+    err, n = wd.amcl_err_max(rec, amcl)
+    assert n == 2 and round(err) == -25
+
+
+def test_who_stopped_names():
+    import watch_detail as wd
+    base = {"source": "대부분 RotationShim", "stop_labels": {"rot": 12}, "stop_w_first_last": [-0.2, 0.27]}
+    assert wd.who_stopped(base) == "RotationShim 방향 뒤집기"
+    assert wd.who_stopped({**base, "stop_w_first_last": [0.2, 0.27]}) == "RotationShim"
+    assert wd.who_stopped({"source": "MPPI", "stop_labels": {"mppi": 12}, "stop_w_first_last": [0.1, 0.1]}) == "MPPI"
+    assert wd.who_stopped({"source": "섞임", "stop_labels": {"other": 8, "rot": 4}, "stop_w_first_last": [0.1, 0.1]}) == "TB"
+
+
+def test_who_stopped_without_tb_has_no_tb_turn():
+    import watch_detail as wd
+    row = {"source": "RotationShim 또는 TB 제자리 회전", "stop_labels": {"rot": 12}, "stop_w_first_last": [0.2, 0.25]}
+    assert wd.who_stopped(row, tb=False) == "RotationShim"
+    assert wd.who_stopped(row, tb=True) == "RotationShim 또는 TB 제자리 회전"

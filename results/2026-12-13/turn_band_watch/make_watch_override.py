@@ -26,7 +26,7 @@ A3G, TB = tb_check.A3G, tb_check.TB
 # 환경 이름 → (플러그인 키 꼬리, 어제 값)
 ENV = {"TB_MIN_DEG": ("min_deg", 29.0), "TB_MAX_DEG": ("max_deg", 75.0), "TB_V_MAX": ("v_max", 0.12),
        "TB_V_MIN": ("v_min", 0.03), "TB_W": ("w", 1.0), "TB_CHECK_S": ("check_s", 1.0)}
-OTHER_TB_ENV = {"TB_COMMIT", "TB_BUILD", "TB_ROOT", "TB_DOMAIN", "TB_SLOT"}  # run_tb.sh가 쓰는 다른 이름
+OTHER_TB_ENV = {"TB_COMMIT", "TB_BUILD", "TB_ROOT", "TB_DOMAIN", "TB_SLOT", "TB_SCENE"}  # 숫자가 아닌 TB_ 이름
 
 
 def numbers(env) -> dict[str, float]:

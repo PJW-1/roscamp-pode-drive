@@ -6,6 +6,11 @@
 #   bash watch_tb.sh release    # 쥔 칸 1을 놓는다(사용자가 "끝"이라고 할 때)
 # 숫자는 환경 값으로 바꾼다(괄호는 어제 판 값): TB_MIN_DEG(29) TB_MAX_DEG(75, 바깥 RotationShim 문턱도 같이)
 #   TB_V_MAX(0.12) TB_V_MIN(0.03) TB_W(1.0) TB_CHECK_S(1.0). 예: TB_V_MIN=0.05 TB_MAX_DEG=60 bash watch_tb.sh tb
+# 장면: TB_SCENE=pre(기본, 사용자 12-13 14:2x: 카트를 처음부터 (0.90, 0.645)에 놓아 둠, scenes/tb_pre.yaml)
+#   또는 TB_SCENE=drop(어제 판 장면: 로봇 x 0.62를 넘으면 카트가 통로로 미끄러져 들어옴)
+# 짧은 기록: /pode1/plan · plan_kept · amcl_pose · sim/truth · cmd_vel · tf를 <칸>/<장면>/bag에 남기고, controller 로그는
+#   <칸>/<장면>/launch_1.out에 남는다. 칸이 끝나면 watch_detail.py가 구간마다 한 줄을 더 찍는다(멈춤의 시각 · 각 · 낸 쪽,
+#   길 뒤집힘 수, AMCL 방향 오차 최대).
 # 그 밖: REPEATS(2, 사용자 "두 판 정도") WATCH_DOMAIN(92) WATCH_ROOT(~/gz_runs/turn_band_watch_2026-12-13)
 #   TB_BUILD(~/gg_build/turnband: 어제 판 설치본, 플러그인 코드는 이 브랜치와 같음)
 # 조건은 어제 판(results/2026-12-12/turn_band)과 같다: 장면 tb_drop.yaml(로봇 x 0.62를 넘으면 카트가 통로로 들어옴),
@@ -22,7 +27,12 @@ WATCH_DOMAIN=${WATCH_DOMAIN:-92}
 REPEATS=${REPEATS:-2}
 SLOT1=$HOME/ros2camp/.heavy_run.lock
 HOLD_PID=$WATCH_ROOT/hold.pid
-SCENE=$REPO/results/2026-12-12/turn_band/scenes/tb_drop.yaml
+TB_SCENE=${TB_SCENE:-pre}
+case $TB_SCENE in
+  pre) SCENE=$HERE/scenes/tb_pre.yaml; SCEN=tb_pre ;;
+  drop) SCENE=$REPO/results/2026-12-12/turn_band/scenes/tb_drop.yaml; SCEN=tb_drop ;;
+  *) echo "TB_SCENE must be pre or drop, got '$TB_SCENE'" >&2; exit 2 ;;
+esac
 A3G=FollowPathMPPI_G_settle_A3_e_f_g
 TB=${A3G}_tb
 RESP=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072  # v2_chain.sh와 같다
@@ -69,7 +79,7 @@ case "${1:-}" in
     # 남의 gz sim이 돌면 tune_cell.sh가 끝날 때까지 기다린다(cell.out에 적음)
     bash "$REPO/results/2026-12-11/mppi_a3h/scripts/precheck_home.sh" "$WATCH_DOMAIN" > /dev/null 2>&1 \
       || { say "precheck failed on domain $WATCH_DOMAIN (real topics?): stop"; exit 1; }
-    cell=watch_${1}_$(date +%m%d_%H%M%S)
+    cell=watch_${1}_${TB_SCENE}_$(date +%m%d_%H%M%S)
     RUN=$WATCH_ROOT/$cell
     mkdir -p "$RUN"
     python3 "$REPO/results/2026-12-11/mppi_a3h/scripts/check_setup.py" --install "$TB_BUILD/install" > "$RUN/check_setup.txt" 2>&1 \
@@ -78,16 +88,23 @@ case "${1:-}" in
       || { cat "$RUN/tb_check.txt"; say "tb_check failed: stop"; exit 1; }
     python3 "$HERE/make_watch_override.py" --out "$RUN/watch_override.yaml" | tee "$RUN/override.txt"
     [ "${PIPESTATUS[0]}" = 0 ] || { say "override check failed: stop"; exit 1; }
-    say "$cell: $(tail -1 "$RUN/override.txt" | sed 's/.*yaml //') controller $CTL repeats $REPEATS domain $WATCH_DOMAIN"
+    say "$cell: $(tail -1 "$RUN/override.txt" | sed 's/.*yaml //') scene $TB_SCENE controller $CTL repeats $REPEATS domain $WATCH_DOMAIN"
     python3 "$HERE/watch_line.py" --legs "$RUN/legs" --scene "$SCENE" --follow --until "$RUN/END" --parent $$ \
       --out "$RUN/lines.txt" {rl}>&- &
     lp=$!
-    ODOM_HZ=30 ANGULAR_ACCEL=20 BENCH_BAG_REGEX= TUNE_LOCK= TUNE_OUT_ROOT=$WATCH_ROOT \
+    ODOM_HZ=30 ANGULAR_ACCEL=20 TUNE_LOCK= TUNE_OUT_ROOT=$WATCH_ROOT \
+      BENCH_BAG_REGEX='^/pode1/(plan|plan_kept|amcl_pose|sim/truth|cmd_vel|tf|tf_static)$' \
       TUNE_LAUNCH_EXTRA="nav_map_variant:=a1 gui:=true rviz:=true" \
-      bash "$REPO/tools/nav_bench/tune_cell.sh" "$cell" "$WATCH_DOMAIN" "$SCENE" tb_drop "$CTL" "$REPEATS" "$RESP" \
+      bash "$REPO/tools/nav_bench/tune_cell.sh" "$cell" "$WATCH_DOMAIN" "$SCENE" "$SCEN" "$CTL" "$REPEATS" "$RESP" \
       "$RUN/watch_override.yaml" > "$RUN/cell.out" 2>&1
     rc=$?
     touch "$RUN/END"; wait $lp
+    if [ -d "$RUN/$SCEN/bag" ]; then
+      python3 "$HERE/watch_detail.py" --legs "$RUN/legs" --bag "$RUN/$SCEN/bag" --scene "$SCENE" --out "$RUN/lines.txt" \
+        2> "$RUN/detail.err" || say "watch_detail failed, see $RUN/detail.err"
+    else
+      say "no bag in $RUN/$SCEN: detail lines skipped"
+    fi
     say "$cell end rc=$rc ($(wc -l < "$RUN/lines.txt" 2>/dev/null || echo 0) legs, see $RUN)"
     return $rc
     ;;
