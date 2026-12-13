@@ -210,9 +210,10 @@ def test_the_refuge_wait_holds_while_a_transport_is_about_to_pass_the_way_out():
 
 
 # ---- (f) 비키기: 운반 로봇이 가는 쪽으로 앞서 달아나지 않는다 ----
-# 위 통로 서쪽 끝: pode1은 M_E -> O_IN 위 (0.9, 0.598)에서 서쪽으로 오고(6 s 띠가 O_IN까지),
-# 청소 로봇은 O_IN 옆 (0.438, 0.613)에 서 있다
-YIELD_AT = (0.438, 0.613)
+# 위 통로 서쪽 끝: pode1은 M_E -> O_IN 위 (0.9, 0.604)에서 서쪽으로 오고(6 s 띠가 O_IN까지),
+# 청소 로봇은 O_IN 옆 (0.358, 0.628)에 서 있다(12-14 O_IN을 (0.41, 0.64)로 옮겨 같은 상대 자리로 옮김,
+# 전 O_IN (0.49, 0.625) · 청소 (0.438, 0.613) · pode1 (0.9, 0.598))
+YIELD_AT = (0.358, 0.628)
 
 
 def _coming_west(mode):
@@ -221,7 +222,7 @@ def _coming_west(mode):
     w.step()
     t, site = w.t, w.site
     me, other = t._robots[CLEANER_NAME], t._robots["pode1"]
-    other.x, other.y = 0.9, 0.598
+    other.x, other.y = 0.9, 0.604
     other.route = Route("O_IN", [site.edge("M_E", "O_IN")])
     me.yaw = 0.0
     return w, me, other
