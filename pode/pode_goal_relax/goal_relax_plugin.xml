@@ -1,0 +1,5 @@
+<library path="pode_goal_relax_plugin">
+  <class type="pode_goal_relax::GoalRelaxPlanner" base_class_type="nav2_core::GlobalPlanner">
+    <description>Wraps another global planner and, for goals that do not need one, plans into the start-to-goal bearing instead of the goal heading</description>
+  </class>
+</library>
