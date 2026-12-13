@@ -16,3 +16,18 @@ def test_import_leaves_the_12_12_judge_alone():
     assert judge_lattice.judge is not judge
     assert judge_lattice.judge.SMAC == "lattice"
     assert judge_lattice.judge.SETTINGS == (judge.NAVFN, "lattice")
+
+
+def test_label_and_report_of_the_12_12_judge_stay():
+    assert judge.LABEL == {judge.NAVFN: "A3g + NavFn", "smac2d": "A3g + Smac 2D"}
+    assert judge.report is not judge_lattice.judge.report
+    assert judge.report.__module__ == "judge"
+
+
+def test_lattice_first_then_judge_in_a_fresh_process():
+    import subprocess
+    code = ("import sys; sys.path[:0] = [r'%s', r'%s']; import judge_lattice, judge; "
+            "assert judge.SMAC == 'smac2d', judge.SMAC; assert judge.LABEL['smac2d'] == 'A3g + Smac 2D'; "
+            "assert judge_lattice.judge.SMAC == 'lattice'" % (HERE, S12))
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr

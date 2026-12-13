@@ -28,3 +28,14 @@ def test_reads_two_runs_per_cell_and_restores_judge(tmp_path, monkeypatch):
     assert d3_table.main(["--root", str(tmp_path)]) == 0
     assert seen == [2, 2]  # 두 칸 모두 2판 기준으로 읽는다
     assert d3_table.judge.REPS == before == 5  # 12-12 판정기 값은 그대로 남는다
+
+
+def test_restores_judge_reps_when_reading_fails(tmp_path, monkeypatch):
+    def broken_cell_rows(root, scene, setting, scene_dir):
+        raise RuntimeError("bag read failed")
+
+    monkeypatch.setattr(d3_table.judge, "cell_rows", broken_cell_rows)
+    before = d3_table.judge.REPS
+    with pytest.raises(RuntimeError):
+        d3_table.main(["--root", str(tmp_path)])
+    assert d3_table.judge.REPS == before == 5
