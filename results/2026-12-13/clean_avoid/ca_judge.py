@@ -101,7 +101,8 @@ AROUND_RE = re.compile(rf"^line (\d+): goes around to {PT}(?: along the planned 
 SPAN_RE = re.compile(rf"^line (\d+) {PT}-{PT}")  # GAP · RETRY · SKIPPED 머리
 SENT_LINE_RE = re.compile(r"^line (\d+) to ")  # CLEAN_SENT 줄 다리
 EDGE_DONE_RE = re.compile(r"^lap \d+: (\d+)/(\d+) edge legs, skipped \[(.*)\]$")  # cleaning.py CLEAN_EDGE_DONE
-LAP_DONE_RE = re.compile(r"^lap \d+ in [\d.]+ s: (\d+)/(\d+) lines, \d+ deferrals, skipped \[(.*?)\]")  # CLEAN_LAP_DONE
+LAP_DONE_RE = re.compile(r"^lap \d+ in [\d.]+ s: (\d+)/(\d+) lines, \d+ deferrals, skipped \[(.*?)\], (\d+) gaps")  # CLEAN_LAP_DONE
+V7_SE_CORNER = (1.98, 0.0)  # v7 지도 남동 벽 모서리(가장자리 다리 2가 원호로 도는 곳)
 COVERED_RE = re.compile(r"covered ([\d.]+) of the clean grid")
 
 
@@ -184,21 +185,28 @@ def stands(seq, t0, t1, ev_times):
 
 def edge_facts(mine, seq, solid_gap) -> dict:
     """가장자리 바퀴 사실(사용자 12-14 가장자리 틈 고침 판, H4 판정기도 쓴다). mine: 청소 로봇 사건 [(t, code, source, detail)].
-    edge_done · lines_done: 첫 CLEAN_EDGE_DONE · CLEAN_LAP_DONE 글의 [끝낸 수, 전체, 건너뛴 목록 글](글이 없거나 꼴이 다르면 None).
-    edge_window: 첫 가장자리 CLEAN_SENT("edge ")부터 첫 CLEAN_EDGE_DONE까지. 그 동안 몸과 벽 · 진열대 최소 틈과 그 자리."""
+    edge_done: 첫 CLEAN_EDGE_DONE 글의 [끝낸 수, 전체, 건너뛴 목록 글], lines_done: 첫 CLEAN_LAP_DONE 글의 [끝낸 줄, 전체,
+    건너뛴 목록 글, 빈틈 수](글이 없거나 꼴이 다르면 None). clean_skipped: CLEAN_SKIPPED 수.
+    edge_window: 첫 가장자리 CLEAN_SENT("edge ")부터 첫 CLEAN_EDGE_DONE까지. 그 동안 몸과 벽 · 진열대 최소 틈과 그 자리,
+    남동 벽 모서리와 로봇 중심 최소 거리(기록만: 원호 0.12를 따르면 꺾인 점을 지날 때보다 약 0.05 m 멀다)."""
     def first(code, rx):
         d = next((d for _, c, _, d in mine if c == code), None)
         m = rx.match(d or "")
-        return None if m is None else [int(m.group(1)), int(m.group(2)), m.group(3).strip()]
+        if m is None:
+            return None
+        return [int(m.group(1)), int(m.group(2)), m.group(3).strip(), *(int(g) for g in m.groups()[3:])]
     lap = next((d for _, c, _, d in mine if c == "CLEAN_LAP_DONE"), None)
     cov = COVERED_RE.search(lap or "")
     out = {"edge_done": first("CLEAN_EDGE_DONE", EDGE_DONE_RE), "lines_done": first("CLEAN_LAP_DONE", LAP_DONE_RE),
            "covered": None if cov is None else float(cov.group(1)),
-           "edge_window": None, "edge_solid_min_gap": None, "edge_min_at": None}
+           "clean_skipped": sum(1 for _, c, _, _ in mine if c == "CLEAN_SKIPPED"),
+           "edge_window": None, "edge_solid_min_gap": None, "edge_min_at": None, "se_corner_min_dist": None}
     t0 = next((t for t, c, _, d in mine if c == "CLEAN_SENT" and (d or "").startswith("edge ")), None)
     t1 = next((t for t, c, _, _ in mine if c == "CLEAN_EDGE_DONE"), None)
     if t0 is not None and t1 is not None and t1 > t0:
         out["edge_window"] = [round(t0, 2), round(t1, 2)]
+        out["se_corner_min_dist"] = min((math.dist((x, y), V7_SE_CORNER) for t, x, y, _ in seq if t0 <= t <= t1),
+                                        default=None)
         if solid_gap is not None:
             inside = [(solid_gap(x, y, yaw), t, x, y) for t, x, y, yaw in seq if t0 <= t <= t1]
             if inside:
@@ -208,10 +216,12 @@ def edge_facts(mine, seq, solid_gap) -> dict:
 
 
 def edge_items(f) -> dict:
-    """h: 가장자리 다리를 모두 끝내고 건너뛴 다리 없음(v7 4개). j: 줄을 모두 끝내고 건너뛴 줄 없음(v7 14개 이상, 다시 시도 줄 포함)."""
+    """h: 가장자리 다리를 모두 끝내고 건너뛴 다리 없음(v7 4개). j: v7 줄 14개를 모두 끝내고(다시 시도 줄이 더해지지 않음)
+    건너뛴 줄 · 남은 빈틈 · CLEAN_SKIPPED가 없다."""
     e, ln = f.get("edge_done"), f.get("lines_done")
     return {"h_edge_legs_all": e is not None and e[0] == e[1] == V7_EDGE_LEGS and e[2] == "",
-            "j_lines_all": ln is not None and ln[0] == ln[1] and ln[1] >= V7_LINES and ln[2] == ""}
+            "j_lines_all": (ln is not None and ln[0] == ln[1] == V7_LINES and ln[2] == "" and ln[3] == 0
+                            and f.get("clean_skipped") == 0)}
 
 
 def plan_waits(mine) -> list:
