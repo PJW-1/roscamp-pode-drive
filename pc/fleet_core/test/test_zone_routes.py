@@ -232,7 +232,8 @@ def test_time_left_on_a_fixed_path_or_a_retreat_is_unchanged():
     fixed = v7_way("Q2", "W")
     assert [edge.mode for edge in fixed] == [FOLLOW_PATH, FOLLOW_PATH]
     # W가 측면 도킹 끝 자리(x 1.887)라 마지막 구간이 0.0038 m 길다(S7-3)
-    assert routes.left_s(PARAMS, fixed, 1.75, 0.16) == pytest.approx(3.190947273612224)
+    # 12-14: W로 드는 원호를 2 cm 서쪽으로 옮겼다(3.190947273612224 -> 3.074226596566489)
+    assert routes.left_s(PARAMS, fixed, 1.75, 0.16) == pytest.approx(3.074226596566489)
     back = [V7.edge("E-3", "P-3")]
     assert back[0].mode == RETREAT
     assert routes.left_s(PARAMS, back, 0.64, 0.18) == pytest.approx(1.54)  # P-3 y 0.103
@@ -242,7 +243,8 @@ def test_time_left_on_a_fixed_path_or_a_retreat_is_unchanged():
 
 def test_the_distance_along_a_fixed_path_is_unchanged():
     q_step = v7_way("Q2", "W")[0]
-    assert routes.along(q_step, 1.75, 0.16) == pytest.approx(0.09082939335088909, abs=1e-12)
-    assert routes.along(q_step, 1.8202, 0.2107) == pytest.approx(
-        0.17810845532961123, abs=1e-12), "on a bend point the earlier piece is taken"
+    # 12-14: W로 드는 원호를 2 cm 서쪽으로 옮겼다(꺾는 점 (1.8202, 0.2107) -> (1.8002, 0.2107))
+    assert routes.along(q_step, 1.75, 0.16) == pytest.approx(0.08896681245778407, abs=1e-12)
+    assert routes.along(q_step, 1.8002, 0.2107) == pytest.approx(
+        0.15810845532961124, abs=1e-12), "on a bend point the earlier piece is taken"
     assert routes.along(V7.edge("E-3", "P-3"), 0.64, 0.18) == pytest.approx(0.06, abs=1e-12)
