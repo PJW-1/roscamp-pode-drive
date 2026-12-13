@@ -473,7 +473,12 @@ setup; CLEANER=pode3 NAV_CTL=a3h1 run start t47 > "$root/out" 2>&1; rc=$?
 check "CLEANER=pode3이면 pode3이 빠진다(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "a3h1 unset unset|a3h1 unset unset|unset unset unset|" ] && echo 0 || echo 1)"
 CLEANER=pode3 run stop > /dev/null 2>&1
-for bad in "NAV_CTL=dwb" "NAV_CTL=A3G" "NAV_PLANNER=astar" "LOCAL_INFLATION=100" "LOCAL_INFLATION=a,b" \
+# NAV_CTL=tb(감속 회전 20° 2제곱, 사용자 12-13 15:40)도 운반 로봇에 그대로 넘긴다
+setup; NAV_CTL=tb run start t47b > "$root/out" 2>&1; rc=$?
+check "NAV_CTL=tb도 운반 로봇에만 넘긴다(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "tb unset unset|unset unset unset|tb unset unset|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+for bad in "NAV_CTL=dwb" "NAV_CTL=A3G" "NAV_CTL=TB" "NAV_PLANNER=astar" "LOCAL_INFLATION=100" "LOCAL_INFLATION=a,b" \
     "LOCAL_INFLATION=100,0.1;touch_x" "LOCAL_INFLATION=100,0.1 " "CLEANER_NAV=yes"; do
   setup; rm -f "$root"/ssh_log.*
   env "$bad" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
@@ -644,6 +649,8 @@ git -C "$repo" archive "$rev" interfaces/fleet_interfaces pode/pode_fsm pode/pod
   pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim | tar -x -C "$h/nav2fleet_ws/src"
 git -C "$repo" cat-file -e "$rev:pode/pode_delay_comp" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_delay_comp | tar -x -C "$h/nav2fleet_ws/src"   # deploy.sh처럼
+git -C "$repo" cat-file -e "$rev:pode/pode_turn_band" 2>/dev/null \
+  && git -C "$repo" archive "$rev" pode/pode_turn_band | tar -x -C "$h/nav2fleet_ws/src"    # deploy.sh처럼(12-13 15:40)
 git -C "$repo" archive "$rev" tools/real_pode | tar -x -C "$root/x" && cp -a "$root/x/tools/real_pode/." "$h/nav2fleet_real/"
 PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
 check "md5_check 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
@@ -662,6 +669,17 @@ if git -C "$repo" cat-file -e "$rev:pode/pode_delay_comp" 2>/dev/null; then
   check "md5_check: pode_delay_comp까지 깔리면 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
 else
   echo "건너뜀: 커밋에 pode_delay_comp가 없다"
+fi
+# 21. 커밋에 pode_turn_band(NAV_CTL=tb용, deploy.sh가 보냄)가 있으면 md5_check도 본다: 로봇에 없으면 다름, 있으면 같음
+if git -C "$repo" cat-file -e "$rev:pode/pode_turn_band" 2>/dev/null; then
+  rm -rf "$h/nav2fleet_ws/src/pode/pode_turn_band"
+  PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
+  check "md5_check가 로봇에 없는 pode_turn_band를 잡는다(rc $rc)" "$([ $rc != 0 ] && echo 0 || echo 1)"
+  git -C "$repo" archive "$rev" pode/pode_turn_band | tar -x -C "$h/nav2fleet_ws/src"
+  PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
+  check "md5_check: pode_turn_band까지 깔리면 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
+else
+  echo "건너뜀: 커밋에 pode_turn_band가 없다"
 fi
 
 echo "실패 $fails"

@@ -20,6 +20,21 @@ sys.path.insert(0, str(KIT))
 
 A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
 A3H1 = "FollowPathMPPI_G_settle_A3_e_f_g_h1"
+TB = "FollowPathMPPI_G_settle_A3_e_f_g_tb"  # 감속 회전 20° 2제곱(사용자 12-13 15:40), 시뮬 블록과 같은 이름
+# TB 블록이 A3g와 다른 키 전부(사용자 12-13 15:40). 나머지 TB 숫자는 플러그인 기본값을 실수로 적는다
+TB_DIFF = {
+    ("angular_dist_threshold",): 1.309,
+    ("primary_controller",): "pode_turn_band::TurnBandShim",
+    ("turn_band_inner_controller",): "pode_timing_shim::TimingShim",
+    ("turn_band_enabled",): True,
+    ("turn_band_min_deg",): 20.0,
+    ("turn_band_shape",): 2.0,
+    ("turn_band_max_deg",): 75.0,
+    ("turn_band_v_max",): 0.12,
+    ("turn_band_v_min",): 0.03,
+    ("turn_band_w",): 1.0,
+    ("turn_band_check_s",): 1.0,
+}
 CTL = ("controller_server", "ros__parameters")
 LOCAL_INFL = ("local_costmap", "local_costmap", "ros__parameters", "inflation_layer")
 
@@ -75,9 +90,13 @@ def _blocks():
     return yaml.safe_load(BLOCKS_SRC.read_text(encoding="utf-8"))[CTL[0]][CTL[1]]
 
 
-def test_the_block_file_holds_a3g_and_a3h1_only():
+def _alias_tokens(text: str) -> int:
+    return sum(isinstance(t, (yaml.AnchorToken, yaml.AliasToken)) for t in yaml.scan(text))
+
+
+def test_the_block_file_holds_a3g_a3h1_and_tb_only():
     blocks = _blocks()
-    assert sorted(blocks) == [A3G, A3H1]
+    assert sorted(blocks) == [A3G, A3H1, TB]
     g = blocks[A3G]
     # 사슬: RotationShim -> TimingShim -> DelayCompShim -> MPPI
     assert g["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
@@ -94,8 +113,29 @@ def test_the_block_file_holds_a3g_and_a3h1_only():
     assert g["CostCritic"]["cost_weight"] == 1.0
 
 
+def test_tb_block_is_a3g_with_only_the_turn_band_keys_changed():
+    g, tb = _flat(_blocks()[A3G]), _flat(_blocks()[TB])
+    diff = {k: v for k, v in tb.items() if g.get(k) != v}
+    assert diff == TB_DIFF
+    assert set(g) <= set(tb)  # A3g 키는 하나도 빠지지 않는다
+    # 숫자는 정수가 아닌 실수로(플러그인은 double로 선언한다), 켜기는 bool
+    for k, v in TB_DIFF.items():
+        assert type(tb[k]) is type(v), k
+    # 사슬: RotationShim -> TurnBandShim -> TimingShim -> DelayCompShim -> MPPI
+    assert tb[("plugin",)] == "nav2_rotation_shim_controller::RotationShimController"
+    assert tb[("timed_controller",)] == "pode_delay_comp::DelayCompShim"
+    assert tb[("inner_controller",)] == "nav2_mppi_controller::MPPIController"
+    assert "turn_band_knee_deg" not in _blocks()[TB]  # 꺾인 직선은 끔(플러그인 기본 0)
+
+
+def test_the_block_file_and_the_tb_copy_have_no_yaml_aliases(tmp_path):
+    assert _alias_tokens(BLOCKS_SRC.read_text(encoding="utf-8")) == 0  # rcl은 별칭 있는 params 파일을 거절한다
+    nav2, _ = _write(tmp_path, nav_ctl="tb")
+    assert _alias_tokens(nav2.decode("utf-8")) == 0
+
+
 # a3h1은 같은 launch에서 A3g와 번갈아 도는 기록 칸이라 두 블록을 다 넣는다(RPP FollowPathGoal도 그대로)
-@pytest.mark.parametrize("name, blocks", [("a3g", [A3G]), ("a3h1", [A3G, A3H1])])
+@pytest.mark.parametrize("name, blocks", [("a3g", [A3G]), ("a3h1", [A3G, A3H1]), ("tb", [A3G, TB])])
 def test_nav_ctl_adds_only_its_blocks_and_list_entries(tmp_path, name, blocks):
     nav2, avoid = _write(tmp_path, nav_ctl=name)
     base_nav2, base_avoid = _write(tmp_path / "base")
@@ -108,6 +148,30 @@ def test_nav_ctl_adds_only_its_blocks_and_list_entries(tmp_path, name, blocks):
     want = {(*CTL, block, *k): v for block in blocks for k, v in _flat(_blocks()[block]).items()}
     assert {k: v[1] for k, v in changed.items()} == want
     assert all(v[0] is None for v in changed.values())  # 새 키뿐, 바뀐 옛 키 없음
+
+
+# TB 블록을 더해도 a3g · a3h1 사본은 TB 블록이 없던 블록 파일로 만든 것과 바이트까지 같다
+@pytest.mark.parametrize("name", ["a3g", "a3h1"])
+def test_a3g_and_a3h1_copies_ignore_the_tb_block(tmp_path, name):
+    text = BLOCKS_SRC.read_text(encoding="utf-8")
+    lines = text.splitlines(keepends=True)
+    start = lines.index(f"    {TB}:\n")
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or lines[end].startswith("      ")):
+        end += 1
+    old = tmp_path / "old_blocks.yaml"
+    old.write_text("".join(lines[:start] + lines[end:]), encoding="utf-8")
+    assert TB not in yaml.safe_load(old.read_text(encoding="utf-8"))[CTL[0]][CTL[1]]
+    new_nav2, _ = _write(tmp_path / "new", nav_ctl=name)
+    old_nav2, _ = _write(tmp_path / "old", nav_ctl=name, blocks_src=old)
+    assert new_nav2 == old_nav2
+
+
+def test_tb_vx_max_follows_the_speed_in_both_blocks(tmp_path):
+    nav2, _ = _mp().write_params(0.1, tmp_path, nav_ctl="tb")
+    data = yaml.safe_load(nav2.read_text(encoding="utf-8"))[CTL[0]][CTL[1]]
+    assert data[A3G]["vx_max"] == 0.1 and data[TB]["vx_max"] == 0.1
+    assert data[TB]["turn_band_v_max"] == 0.12  # 띠 속도는 블록 값 그대로(--speed를 따르지 않는다)
 
 
 def test_nav_ctl_vx_max_follows_the_speed(tmp_path):
@@ -178,7 +242,7 @@ def test_all_three_choices_together(tmp_path):
 # ---- 잘못된 값은 거절한다(아무것도 쓰지 않는다) ----
 @pytest.mark.parametrize("kw", [
     {"nav_ctl": "mppi"}, {"nav_ctl": "A3G"}, {"nav_ctl": "a3h2"}, {"nav_ctl": "RPP"},
-    {"nav_ctl": "a3g "},
+    {"nav_ctl": "a3g "}, {"nav_ctl": "TB"}, {"nav_ctl": "tb "}, {"nav_ctl": "turnband"},
     {"planner": "lattice"}, {"planner": "NavFn"}, {"planner": "smac"},
     {"local_inflation": "100"}, {"local_inflation": "100,0.1,3"}, {"local_inflation": "a,b"},
     {"local_inflation": "-1,0.1"}, {"local_inflation": "100,-0.1"}, {"local_inflation": "0,0.1"},
@@ -191,6 +255,7 @@ def test_all_three_choices_together(tmp_path):
     {"local_inflation": "1000,0.0875"}, {"local_inflation": "130,0.0875"},
     # 한 번에 시험 controller 하나
     {"nav_ctl": "a3g", "rl_policy": "store_arena_acd3"},
+    {"nav_ctl": "tb", "rl_policy": "store_arena_acd3"},
 ])
 def test_bad_choices_are_refused(tmp_path, kw):
     with pytest.raises(ValueError):
@@ -260,7 +325,7 @@ def test_cli_writes_the_choices(tmp_path):
 
 
 # ---- start.sh: 한 줄로 고르기 ----
-def _start(tmp_path, args=("pode1", "0.12", "0.10", "1.5708"), **env_vars):
+def _start(tmp_path, args=("pode1", "0.12", "0.10", "1.5708"), tb_installed=True, **env_vars):
     """start.sh는 진짜, make_params · ros2는 받은 인자를 적는 대역."""
     kit = tmp_path / "kit"
     kit.mkdir()
@@ -275,7 +340,12 @@ def _start(tmp_path, args=("pode1", "0.12", "0.10", "1.5708"), **env_vars):
     seen = tmp_path / "ros2.args"
     (fake / "ros2").write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{seen}"\n')
     (fake / "ros2").chmod(0o755)
-    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}")
+    # NAV_CTL=tb는 pode_turn_band가 깔려 있어야 띄운다: 대역 설치 경로(share/pode_turn_band/package.xml)
+    prefix = tmp_path / "prefix"
+    if tb_installed:
+        (prefix / "share" / "pode_turn_band").mkdir(parents=True)
+        (prefix / "share" / "pode_turn_band" / "package.xml").write_text("<package/>\n")
+    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", AMENT_PREFIX_PATH=str(prefix))
     for key in ("PEER_ROBOTS", "DOCK_STUB", "FIXED_LINE_CHECK", "NO_MOTION", "PLAN_KEEP",
                 "LOC_TRUST", "RL_POLICY", "RL_SCAN_MASK", "RL_SCAN_MASK_FILL", "CLEANER", "MPPI",
                 "NAV_CTL", "NAV_PLANNER", "LOCAL_INFLATION", "MPPI_A3"):
@@ -316,6 +386,30 @@ def test_start_nav_ctl_adds_the_blocks_and_drives_nav2_goals_with_a3g(tmp_path, 
     assert params == OLD_PARAMS + ["--nav-ctl", value]
     assert launch == OLD_ARGV + [f"goal_controller:={A3G}"]
     assert A3G in run.stdout
+
+
+# tb는 A3g · TB 블록을 다 넣고 Nav2 goal을 TB로 시작한다. A3g로는 controller 선택 토픽으로 되돌린다
+def test_start_nav_ctl_tb_drives_nav2_goals_with_the_tb_block(tmp_path):
+    run, params, launch = _start(tmp_path, NAV_CTL="tb")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert params == OLD_PARAMS + ["--nav-ctl", "tb"]
+    assert launch == OLD_ARGV + [f"goal_controller:={TB}"]
+    assert TB in run.stdout and A3G in run.stdout
+
+
+def test_start_nav_ctl_tb_needs_the_turn_band_package(tmp_path):
+    run, params, launch = _start(tmp_path, tb_installed=False, NAV_CTL="tb")
+    assert run.returncode == 1, run.stdout + run.stderr
+    assert "pode_turn_band" in run.stdout and "NAV_CTL=a3g" in run.stdout
+    time.sleep(0.3)
+    assert launch == []
+
+
+@pytest.mark.parametrize("value", ["a3g", "a3h1", "rpp", ""])
+def test_start_other_choices_do_not_need_the_turn_band_package(tmp_path, value):
+    run, params, launch = _start(tmp_path, tb_installed=False, NAV_CTL=value)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert launch[:len(OLD_ARGV)] == OLD_ARGV
 
 
 # ---- 12-10 도구(run_a3.sh · run_a3g.sh)가 넘기는 MPPI_A3=g는 NAV_CTL=a3g와 같은 뜻 ----
@@ -397,7 +491,8 @@ def test_start_all_three(tmp_path):
 @pytest.mark.parametrize("env, word", [
     ({"NAV_CTL": "mppi"}, "bad NAV_CTL"), ({"NAV_CTL": "A3G"}, "bad NAV_CTL"),
     ({"NAV_CTL": "a3h2"}, "bad NAV_CTL"), ({"NAV_CTL": "1"}, "bad NAV_CTL"),
-    ({"NAV_CTL": " a3g"}, "bad NAV_CTL"),
+    ({"NAV_CTL": " a3g"}, "bad NAV_CTL"), ({"NAV_CTL": "TB"}, "bad NAV_CTL"),
+    ({"NAV_CTL": "tb2"}, "bad NAV_CTL"),
     ({"NAV_PLANNER": "lattice"}, "bad NAV_PLANNER"), ({"NAV_PLANNER": "SMAC2D"}, "bad NAV_PLANNER"),
     ({"LOCAL_INFLATION": "100"}, "bad LOCAL_INFLATION"),
     ({"LOCAL_INFLATION": "100,0.1,3"}, "bad LOCAL_INFLATION"),
@@ -410,6 +505,10 @@ def test_start_all_three(tmp_path):
     ({"MPPI": "1", "NAV_CTL": "a3g"}, "NAV_CTL"), ({"MPPI": "1", "NAV_CTL": "rpp"}, "NAV_CTL"),
     ({"RL_POLICY": "store_arena_acd3", "NAV_CTL": "a3g"}, "NAV_CTL"),
     ({"CLEANER": "1", "NAV_CTL": "a3h1"}, "NAV_CTL"),
+    ({"MPPI": "1", "NAV_CTL": "tb"}, "NAV_CTL"),
+    ({"RL_POLICY": "store_arena_acd3", "NAV_CTL": "tb"}, "NAV_CTL"),
+    ({"CLEANER": "1", "NAV_CTL": "tb"}, "NAV_CTL"),
+    ({"MPPI_A3": "g", "NAV_CTL": "tb"}, "MPPI_A3"),
     ({"CLEANER": "1", "NAV_PLANNER": "smac2d"}, "NAV_PLANNER"),
 ])
 def test_start_refuses_bad_choices(tmp_path, env, word):
@@ -432,6 +531,23 @@ def test_launch_passes_goal_controller_to_nav2_with_an_empty_default():
     assert re.search(r'DeclareLaunchArgument\("goal_controller", default_value=""', nav2)
 
 
+def test_deploy_sends_the_turn_band_package_and_builds_it_apart():
+    import re
+    text = (KIT / "deploy.sh").read_text(encoding="utf-8")
+    packages = re.search(r"^packages=\(([^)]*)\)", text, re.M).group(1).split()
+    assert "pode/pode_turn_band" in packages
+    assert (ROOT / "pode" / "pode_turn_band" / "package.xml").is_file()
+    # 로봇 빌드: 나머지를 먼저(TB 빼고), TB는 따로. TB가 실패해도 나머지와 NAV_CTL=a3g는 그대로다
+    assert "colcon build --packages-skip pode_turn_band" in text
+    assert "colcon build --packages-select pode_turn_band" in text
+    assert text.index("--packages-skip pode_turn_band") < text.index("--packages-select pode_turn_band")
+
+
+def test_md5_check_looks_at_the_turn_band_package_when_the_commit_has_it():
+    text = (KIT / "transport_cleaner" / "md5_check.sh").read_text(encoding="utf-8")
+    assert '"$rev:pode/pode_turn_band"' in text and "pkgs+=(pode/pode_turn_band)" in text
+
+
 def test_deploy_sends_the_delay_comp_package():
     import re
     text = (KIT / "deploy.sh").read_text(encoding="utf-8")
@@ -440,7 +556,8 @@ def test_deploy_sends_the_delay_comp_package():
     assert (ROOT / "pode" / "pode_delay_comp" / "package.xml").is_file()
 
 
-@pytest.mark.parametrize("env", [{"NAV_CTL": "a3g"}, {"NAV_CTL": "rpp"}, {"NAV_PLANNER": "smac2d"},
+@pytest.mark.parametrize("env", [{"NAV_CTL": "a3g"}, {"NAV_CTL": "rpp"}, {"NAV_CTL": "tb"},
+                                 {"NAV_PLANNER": "smac2d"},
                                  {"NAV_PLANNER": "navfn"}, {"LOCAL_INFLATION": "100,0.0875"},
                                  {"MPPI_A3": "g"}])
 def test_no_motion_refuses_the_nav_choices(tmp_path, env):

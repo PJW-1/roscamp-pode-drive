@@ -33,7 +33,7 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
 ## 첫 실행 순서 (한 대, 0.12 m/s)
 
 1. PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>` (커밋된 것만 간다).
-2. 로봇에서 `cd ~/nav2fleet_ws && colcon build`.
+2. 로봇에서 `cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band` 다음에 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`. 둘째는 `NAV_CTL=tb`(감속 회전)용 `pode_turn_band`만 따로 빌드한다. 실패해도 첫째와 `NAV_CTL=a3g`는 그대로다(그때는 tb를 쓰지 않는다).
 3. 로봇을 아는 자리에 놓는다. 예: P-1 = (0.12, 0.103), 북쪽(yaw 1.5708). 주차 마커 도킹이 끝나는 자리다(관제 지도 v7 `dock_markers`).
 4. 로봇 옆에 들어 올릴 사람을 둔다.
 5. PC에서 디스커버리 서버를 먼저 켜 둔다(`tools/real_pode/discovery_server.sh`). 기본 설정의 `start.sh`는 서버에 붙으므로 서버가 없으면 로봇과 PC가 서로 못 찾는다. 서버를 안 쓰려면 로봇과 PC 양쪽 모두 `DISCOVERY_SERVER=off`로 한다. 자세한 것은 아래 "디스커버리 서버 (기본)".
@@ -75,7 +75,7 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
 - 서버 아래에서는 도메인 번호로 갈라지지 않는다. 같은 서버에 붙은 다른 도메인끼리도 보인다.
 - `ROS_DISCOVERY_SERVER`를 `~/.bashrc`에 넣지 않는다. Gazebo 시뮬은 이 변수가 있으면 띄우지 않는다(`sim/fleet_gz_sim/fleet_gz_sim/isolation.py`의 `FAST_DDS_VARIABLES`).
 - 로봇에서 ros2 명령을 손으로 칠 때는 먼저 `source ~/nav2fleet_real/env.sh`.
-- `deploy.sh`는 패키지도 보내므로 배포 뒤 로봇마다 `cd ~/nav2fleet_ws && colcon build`(위 "첫 실행 순서" 2번).
+- `deploy.sh`는 패키지도 보내므로 배포 뒤 로봇마다 위 "첫 실행 순서" 2번의 두 빌드.
 
 ## Gazebo와 다른 실물 기본값
 
@@ -154,7 +154,7 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
    shim도 있어야 한다: `ros2 pkg prefix nav2_rotation_shim_controller`. 없으면 `sudo apt install ros-jazzy-nav2-rotation-shim-controller`.
    두 controller가 함께 실리므로 shim이 없으면 `FollowPathRLAlone`도 못 쓰고 controller_server가 뜨지 못한다고 본다(로봇에서 확인하지 않았다).
 3. PC(저장소 루트): `WITH_RL=1 tools/real_pode/deploy.sh pinky@<로봇 주소>`. 끝에 `pode_rl_controller` 빌드 결과가 나온다.
-4. 로봇: 나머지 패키지 빌드 `cd ~/nav2fleet_ws && colcon build` (평소와 같다).
+4. 로봇: 나머지 패키지 빌드(평소와 같다, 위 "첫 실행 순서" 2번의 두 빌드).
 5. 로봇: bag을 먼저 켜고 RL을 더해 시작한다.
    ```bash
    ~/nav2fleet_real/bag_record.sh start pode1 <판 이름>
