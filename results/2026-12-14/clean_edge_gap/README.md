@@ -17,7 +17,8 @@
 ## 1. 고침 (브랜치 `feat/clean-edge-gap-1214`, 바탕 `origin/merge/release-1214b-ca` 4dd5aec36)
 
 - 코드 커밋 b137d75fa: 관제 키 `clean_edge_gap_m`(fleet_params.yaml). **0이면 지금 그대로**(coverage 기본 0.03, 계획이 바뀌지 않음, 키 없는 옛 파일도 0). 0이 아니면 0.03 ~ 0.06만 받는다(불리언 · NaN · 무한대 거절, `replace()`도 검사). 켜는 값은 **0.045**다.
-- 계획만 바꾼다(관제 PC). 로봇 배포는 필요 없다(가장자리 다리는 RPP가 관제 경로를 따라간다).
+- 고침 커밋 e209f8b07(Codex 지적): 가장자리에서 멈췄을 때 지나온 선을 따라 후진할지 가리는 `on_edge()` 문턱(벽에서 0.103 m 미만)이 고정이라, 0.101 m 선에서는 선 밖 2 mm만 벗어나도 후진을 건너뛰었다. 문턱을 틈과 같이 옮긴다(기본 틈이면 0.103 그대로, 0.045면 0.118).
+- 계획만 바꾼다(관제 PC). 로봇 배포는 필요 없다(가장자리 다리는 RPP가 관제 경로를 따라간다). `coverage.py --write`가 만드는 `coverage_v7.yaml`과 그림 도구는 기본 틈으로 그린다(관제는 그 파일을 읽지 않고 런타임에 계획을 만든다).
 - v7 계획 계산(원호 0과 0.12 모두):
 
 | 틈 | 가장자리 선과 벽 · 진열대 거리 | 제자리 회전 여유(거리 − 0.0845) | 가장자리 다리 | 버린 다리 | 줄 |
@@ -36,7 +37,7 @@
 - 판: 청소 로봇 혼자(`v7_cleaner_alone.yaml`, pode3가 P-1에서 출발, 주문 없음, 물체 없음) **e0 1 ~ 5**, 그 뒤 **H4 1판**(운반 pode1 · pode2 + 청소 pode3, `gz_v7` 주문 8건). 묶음 `results/2026-12-13/clean_avoid/run_skip_batch.sh <빌드> real edge`.
 - 관제 사본 값(설치본 fleet_params.yaml에서 이 다섯 키만 바꾼다, 월요일 프로필이 되돌릴 값 + 고침 켬): `clean_avoid: true`, `clean_edge_every: 1`, `clean_edge_corner_radius_m: 0.12`, `clean_max_laps: 1`, `clean_edge_gap_m: 0.045`. 그 밖은 설치본 기본(clean_avoid 띠 0 = 0.185 m).
 - 시뮬: 새 시뮬 AMCL(설치본 기본 `real`, 판마다 `/pode3/amcl`의 z_hit · z_rand가 실물 값 0.5 · 0.5인지 읽음), 실물 폭 바퀴(`wheel_shape:=real`), headless, `cleaner_follow_wall:=false`(RPP), `cleaner_plan_keep:=false`. A3 판과 같다.
-- 빌드: 판 빌드 브랜치 `exp/clean-edge-gap-runs-1214`(이 브랜치 + `feat/clean-avoid-only-1213`의 판 도구 폴더 `results/2026-12-13/clean_avoid`). 묶음 시작 때 설치본의 `clean_edge_gap_m` 기본이 0인지, 판마다 관제 사본의 값이 0.045인지 본다(다르면 도구 실패).
+- 빌드: 판 빌드 브랜치 `exp/clean-edge-gap-runs-1214`(이 브랜치 + `feat/clean-avoid-only-1213`의 판 도구 폴더 `results/2026-12-13/clean_avoid`, 판 도구 끝 007d2d301). 묶음 시작 때 설치본의 `clean_edge_gap_m` 기본이 0인지 보고(키가 없거나 0이 아니면 묶음을 시작하지 않는다), 판마다 관제 사본의 값이 0.045인지와 판정 모드가 `edge`인지 본다(다르면 도구 실패).
 
 ### 2.2 판정 항목 (판마다 모두 지켜야 그 판 합격, 6판 모두 합격해야 고침 합격)
 
@@ -44,23 +45,25 @@
 
 | 항목 | 뜻 | 사용자 기준 |
 |---|---|---|
-| a | 참 자세 발자국과 벽 · 진열대 최소 틈 > 0, 판 전체(동쪽 끝 회전 포함). 가장자리 구간(첫 가장자리 다리 보냄 ~ `CLEAN_EDGE_DONE`)의 최소 틈과 그 자리도 적는다 | 벽 · 진열대 몸 겹침 0 |
+| a | 참 자세 표본마다 발자국(`FOOTPRINT`)과 벽 · 진열대 최소 틈 > 0, 판의 모든 표본(동쪽 끝 회전 포함). 참 자세 끊김은 `CLEAN_LAP_START`부터 판 끝까지 보고 0.5 s를 넘으면 판정 못 함. 표본 사이 순간은 보지 못한다(A3와 같은 한계). 가장자리 구간(첫 가장자리 다리 보냄 ~ `CLEAN_EDGE_DONE`)의 최소 틈과 그 자리도 적는다 | 벽 · 진열대 몸 겹침 0 |
 | h | `CLEAN_EDGE_DONE lap 1: 4/4 edge legs, skipped []` | 가장자리 바퀴 끝냄 |
 | e | `CLEAN_LAPS_END`가 있다 | 가장자리 바퀴 끝냄(집까지) |
 | g | `CLEAN_STUCK` 0 | CLEAN_STUCK 0 |
-| j | `CLEAN_LAP_DONE`의 줄이 모두 끝나고(`14/14 lines`) 건너뛴 줄 없음(`skipped []`) | 다른 줄 동작 지금과 같음 |
+| j | `CLEAN_LAP_DONE`이 `14/14 lines`(다시 시도 줄이 더해지지 않음), `skipped []`, `0 gaps`이고 `CLEAN_SKIPPED`가 0 | 다른 줄 동작 지금과 같음 |
 | f | 바퀴 동안 사건 없이 10 s 넘게 선 일 0 | (A3 항목 그대로) |
 | i | 몸이 금지 구역에 들어간 일 0(집 칸 예외는 A3 정의) | (A3 항목 그대로) |
 
-H4 판(`h4ca_judge.py --mode edge`): 12-13 A3 H4 판 항목 그대로(h4 기능 여덟, 도크 D1 ~ D3, 청소 로봇 O_IN 앞 191.6 s 이하, 청소 로봇 a · e · g · i · f) + 청소 로봇 h · j. 12-13 A3 H4 판(가장자리 틈 3 cm)은 모두 합격했고 `14/14 lines` · `edge 4/4`였다. H4의 만남 항목(만남 접촉 0 · 만남 틈 > 0.034)이 붙어 서기 동작을 본다.
+H4 판(`h4ca_judge.py --mode edge`): 12-13 A3 H4 판 항목 그대로(h4 기능 여덟, 도크 D1 ~ D3, 청소 로봇 O_IN 앞 191.6 s 이하, 청소 로봇 a · e · g · i · f) + 청소 로봇 h · j. 12-13 A3 H4 판(가장자리 틈 3 cm)은 모두 합격했고 `14/14 lines, 4 deferrals, skipped [], 0 gaps` · `edge 4/4`였다.
 
-판 밖에서 본 것(단위 시험): "붙어 서기 · 원호 0.12 동작은 지금과 같음"은 1절의 계획 비교 시험으로 본다(`test_a_wider_edge_gap_changes_only_the_edge_legs`, `test_a_wider_edge_gap_keeps_the_corner_arc`, `test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap[0.12-0.045]`).
+**판정 항목으로 보지 못하는 것(사용자 기준 "붙어 서기 · 원호 0.12 동작은 지금과 같음")**:
+- 붙어 서기: 혼자 판에는 다른 로봇이 없고, H4의 만남 항목(만남 접촉 0 · 만남 틈 > 0.034)은 만남이 없으면 그냥 합격이라 붙어 서기가 일어났는지 · 같은지를 가리지 못한다. 그래서 코드 사실로 본다: 붙어 서기는 가장자리 틈을 읽지 않고, 그 입력(진열대 · 지도 상자 · 몸 반지름 · 빈칸)이 틈 0.045에서도 같다(`test_a_wider_edge_gap_changes_only_the_edge_legs`). H4 판 뒤에 붙어 서기 · 비키기 사건 수를 사건 기록에서 세어 A3 H4 판과 나란히 적는다(판정 밖).
+- 원호 0.12 주행: 계획에 원호가 들어가는지는 단위 시험이 본다(`test_a_wider_edge_gap_keeps_the_corner_arc`, `test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap[0.12-0.045]`, 이 시험은 이동 명령을 끝점에서 바로 끝낸 것으로 친다). 판에서는 가장자리 구간에 로봇 중심이 남동 벽 모서리 (1.98, 0)에 가장 가까이 간 거리(`se_corner_min_dist`)를 기록만 한다. 원호를 따르면 꺾인 점(0.101, 0.101 안쪽, 거리 0.143)을 지날 때보다 약 0.05 m 멀다.
 
-기록만(판정 밖): 가장자리 구간 최소 틈과 자리, 바퀴 시간, 덮은 비율(`covered`), clean_avoid 사건 수(물체가 없으니 0이어야 하고, 나오면 줄 · 자리를 적는다).
+기록만(판정 밖): 가장자리 구간 최소 틈과 자리, `se_corner_min_dist`, 바퀴 시간, 덮은 비율(`covered`), clean_avoid 사건 수(물체가 없으니 0이어야 하고, 나오면 줄 · 자리를 적는다).
 
 ### 2.3 무효와 멈춤 (A3 묶음과 같다)
 
-- 실시간 비 < 0.9, 판 끝이 mover가 아님, AMCL 값을 못 읽음은 무효(끝 코드 5): 폴더를 옮기고 같은 판을 다시 돈다.
+- 무효(끝 코드 5): 폴더를 옮기고 같은 판을 다시 돈다. 청소 혼자 판은 실시간 비 < 0.9, 판 끝이 mover가 아님(`CLEAN_LAPS_END` 3 s 뒤나 시뮬 900 s가 아님), 물체 없음이라 물체 자리 조건은 없다. H4 판은 `h4_judge.py --check`(fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 또는 없음 · 가드 멈춤). 둘 다 판 안에 AMCL 값을 못 읽으면 무효.
 - 같은 도구 · 안전 실패(MEMSTOP, 벽시계 상한)가 묶음에서 두 번이면 묶음을 멈춘다(사용자 12-13 18:30). 불합격 판은 적고 다음 판으로 간다.
 
 ### 2.4 판 뒤
