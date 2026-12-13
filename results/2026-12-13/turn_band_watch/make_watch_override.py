@@ -45,6 +45,26 @@ def amcl_mode(env) -> str:
     return mode
 
 
+# B2 몸 여유(사용자 12-13 15:55): local costmap footprint_padding. 비면 덮지 않는다(nav2_params.yaml 0.0 그대로)
+PAD_ENV = "WATCH_LOCAL_PAD"
+PAD_MAX = 0.02
+LOCAL = ("local_costmap", "local_costmap", "ros__parameters")
+
+
+def local_pad(env) -> float | None:
+    """WATCH_LOCAL_PAD(m). 비면 None, 숫자가 아니거나 [0, 0.02] 밖이면 ValueError."""
+    raw = env.get(PAD_ENV, "")
+    if raw in (None, ""):
+        return None
+    try:
+        v = float(raw)
+    except ValueError:
+        raise ValueError(f"{PAD_ENV}={raw!r} is not a number") from None
+    if not (math.isfinite(v) and 0.0 <= v <= PAD_MAX):
+        raise ValueError(f"{PAD_ENV}={raw!r} must be in [0, {PAD_MAX}]")
+    return v
+
+
 def sim_amcl() -> dict:
     """launch_parts.SIM_AMCL(시뮬이 실물 AMCL에 덮는 값). launch 모듈 없이 읽으려고 소스에서 값만 꺼낸다."""
     for node in ast.parse(LAUNCH_PARTS.read_text(encoding="utf-8")).body:
@@ -104,7 +124,7 @@ class _NoAlias(yaml.SafeDumper):
         return True
 
 
-def write(n: dict[str, float], out: Path, amcl: str = "real") -> None:
+def write(n: dict[str, float], out: Path, amcl: str = "real", pad: float | None = None) -> None:
     data = yaml.safe_load(BASE.read_text(encoding="utf-8"))
     tb = data["controller_server"]["ros__parameters"][TB]
     for key, v in n.items():
@@ -118,11 +138,14 @@ def write(n: dict[str, float], out: Path, amcl: str = "real") -> None:
     if amcl == "real":  # nav_overrides는 SIM_AMCL 뒤에 합쳐지므로(launch_parts.sim_nav_params) 실물 값이 이긴다
         data["amcl"] = {"ros__parameters": real_amcl()}
         head += "# TB_AMCL=real: amcl은 SIM_AMCL 대신 실물 nav2_params.yaml 값\n"
+    if pad is not None:  # nav_overrides는 깊게 합쳐지므로 이 키 하나만 바뀐다(launch_parts.merge)
+        data[LOCAL[0]] = {LOCAL[1]: {LOCAL[2]: {"footprint_padding": float(pad)}}}
+        head += f"# {PAD_ENV}: local costmap footprint_padding {float(pad):g} m(B2 몸 여유 보기 판)\n"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(head + yaml.dump(data, Dumper=_NoAlias, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
-def errors(path: Path, n: dict[str, float], amcl: str = "real") -> list[str]:
+def errors(path: Path, n: dict[str, float], amcl: str = "real", pad: float | None = None) -> list[str]:
     err = tb_check.alias_errors(path)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     base = yaml.safe_load(BASE.read_text(encoding="utf-8"))
@@ -148,9 +171,14 @@ def errors(path: Path, n: dict[str, float], amcl: str = "real") -> list[str]:
     want_amcl = {"ros__parameters": real_amcl()} if amcl == "real" else None
     if data.get("amcl") != want_amcl:
         err.append(f"amcl block is {data.get('amcl')!r}, want {want_amcl!r} (TB_AMCL={amcl})")
+    want_local = None if pad is None else {LOCAL[1]: {LOCAL[2]: {"footprint_padding": float(pad)}}}
+    got_local = data.get(LOCAL[0])
+    if got_local != want_local or (pad is not None and type(
+            got_local[LOCAL[1]][LOCAL[2]]["footprint_padding"]) is not float):
+        err.append(f"local_costmap block is {got_local!r}, want {want_local!r} ({PAD_ENV}={pad})")
     rest = {k: v for k, v in p.items() if k != TB}
     base_rest = {k: v for k, v in base["controller_server"]["ros__parameters"].items() if k != TB}
-    if rest != base_rest or {k: v for k, v in data.items() if k not in ("controller_server", "amcl")} != {
+    if rest != base_rest or {k: v for k, v in data.items() if k not in ("controller_server", "amcl", LOCAL[0])} != {
             k: v for k, v in base.items() if k != "controller_server"}:
         err.append(f"the file differs from {BASE.name} outside {TB}")
     for c in (A3G, TB, "FollowPathGoal"):
@@ -212,6 +240,21 @@ def amcl_check(path: Path, mode: str, after: str | None = None) -> tuple[bool, s
     return ok, f"{head} {len(sets)} sets, last: {last}"
 
 
+def pad_check(path: Path, pad: float) -> tuple[bool, str]:
+    """판 중 읽기 파일(watch_tb.sh pad_read: 'set <시각> footprint_padding=<값>')이 모두 pad와 같은지. 하나 이상 있어야 한다."""
+    vals = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("set ") and "footprint_padding=" in line:
+            try:
+                vals.append(float(line.split("footprint_padding=")[1].split()[0]))
+            except ValueError:
+                vals.append(float("nan"))
+    bad = [v for v in vals if not (math.isfinite(v) and abs(v - pad) <= 1e-9)]
+    ok = bool(vals) and not bad
+    head = "OK" if ok else f"FAIL (want {pad:g}; got {bad or 'no read'})"
+    return ok, f"{head} {len(vals)} reads, last {vals[-1] if vals else None}"
+
+
 def amcl_base_errors(installed: Path) -> list[str]:
     """설치본 nav2_params.yaml의 amcl 블록이 저장소 실물 블록과 같은지(launch는 설치본을 바탕으로 쓴다). 다른 키 목록."""
     a = yaml.safe_load(installed.read_text(encoding="utf-8"))["amcl"]["ros__parameters"]
@@ -235,6 +278,8 @@ def main(argv=None) -> int:
                    help="판 중에 읽은 /pode1/amcl 값이 MODE(sim | real) 값과 같은지")
     g.add_argument("--amcl-base-errors", type=Path, metavar="INSTALLED_NAV2_PARAMS",
                    help="설치본 nav2_params.yaml의 amcl 블록이 저장소 실물 블록과 같은지")
+    g.add_argument("--pad-check", nargs=2, metavar=("PAD_TXT", "PAD"),
+                   help="판 중에 읽은 local footprint_padding이 모두 PAD와 같은지")
     ap.add_argument("--after", metavar="HH:MM:SS", help="--amcl-check: 이 시각 뒤에 읽은 묶음이 있어야 함(launch 다시 띄움)")
     a = ap.parse_args(argv)
     if a.amcl_base_errors:
@@ -244,6 +289,10 @@ def main(argv=None) -> int:
     if a.amcl_check:
         ok, text = amcl_check(Path(a.amcl_check[0]), a.amcl_check[1], after=a.after)
         print("amcl params:", text)
+        return 0 if ok else 1
+    if a.pad_check:
+        ok, text = pad_check(Path(a.pad_check[0]), float(a.pad_check[1]))
+        print("local pad:", text)
         return 0 if ok else 1
     if a.knee_of:
         print(repr(knee_of(a.knee_of)[0]))
@@ -259,14 +308,15 @@ def main(argv=None) -> int:
     try:
         n = numbers(os.environ)
         mode = amcl_mode(os.environ)
+        pad = local_pad(os.environ)
     except ValueError as e:
         print("watch override:", e)
         return 1
-    write(n, a.out, amcl=mode)
-    err = errors(a.out, n, amcl=mode)
+    write(n, a.out, amcl=mode, pad=pad)
+    err = errors(a.out, n, amcl=mode, pad=pad)
     for e in err:
         print("watch override:", e)
-    print("watch override:", "OK" if not err else "FAIL", a.out, " ".join(f"{k}={v:g}" for k, v in n.items()), f"amcl={mode}")
+    print("watch override:", "OK" if not err else "FAIL", a.out, " ".join(f"{k}={v:g}" for k, v in n.items()), f"amcl={mode}" + ("" if pad is None else f" local_pad={pad:g}"))
     return 1 if err else 0
 
 

@@ -17,6 +17,10 @@
 # 짧은 기록: /pode1/plan · plan_kept · amcl_pose · sim/truth · cmd_vel · tf를 <칸>/<장면>/bag에 남기고, controller 로그는
 #   <칸>/<장면>/launch_<시도>.out에 남는다. 칸이 끝나면 watch_detail.py가 구간마다 한 줄을 더 찍는다(멈춤의 시각 · 각 · 낸 쪽,
 #   길 뒤집힘 수, AMCL 방향 오차 최대).
+# 바퀴: WHEEL_SHAPE=sphere(기본, 제조사 구 바퀴 폭 0.153 m) 또는 disc(얇은 원판 폭 0.098 m, one_pode.launch.py wheel_shape).
+#   판 중 robot_description을 읽어 <칸>/robot_description.txt에 남기고, 바퀴 모양이 다르면 칸을 실패로 끝낸다(wheel check failed)
+# 몸 여유: WATCH_LOCAL_PAD=<m>(비면 덮지 않음 = nav2_params.yaml 0.0, B2 사용자 12-13 15:55). 덮어쓰기에 local costmap
+#   footprint_padding을 넣고, 판 중 /pode1/local_costmap/local_costmap 값을 읽어 <칸>/pad_params.txt에 남겨 다르면 실패
 # 그 밖: REPEATS(2, 사용자 "두 판 정도") WATCH_DOMAIN(92) WATCH_ROOT(~/gz_runs/turn_band_watch_2026-12-13)
 #   TB_BUILD(~/gg_build/tbshape: build_tbshape.sh가 어제 판 설치본 ~/gg_build/turnband를 복사하고 곡선 지수가 든
 #   pode_turn_band만 다시 빌드한 것. p 1이면 출력이 어제 플러그인과 같다. 어제 설치본으로 돌리려면 TB_BUILD=~/gg_build/turnband)
@@ -35,6 +39,9 @@ REPEATS=${REPEATS:-2}
 SLOT1=$HOME/ros2camp/.heavy_run.lock
 HOLD_PID=$WATCH_ROOT/hold.pid
 TB_SCENE=${TB_SCENE:-pre}
+WHEEL_SHAPE=${WHEEL_SHAPE:-sphere}
+case $WHEEL_SHAPE in sphere|disc) ;; *) echo "WHEEL_SHAPE must be sphere or disc, got '$WHEEL_SHAPE'" >&2; exit 2 ;; esac
+export WATCH_LOCAL_PAD=${WATCH_LOCAL_PAD:-}
 export TB_AMCL=${TB_AMCL:-real}  # 사용자 12-13 15:20: 카트 같은 지도 밖 물체가 있는 보기 판은 real이 기본(두 장면 모두 카트가 있다)
 case $TB_SCENE in
   pre) SCENE=$HERE/scenes/tb_pre.yaml; SCEN=tb_pre ;;
@@ -88,6 +95,8 @@ case "${1:-}" in
     bash "$REPO/results/2026-12-11/mppi_a3h/scripts/precheck_home.sh" "$WATCH_DOMAIN" > /dev/null 2>&1 \
       || { say "precheck failed on domain $WATCH_DOMAIN (real topics?): stop"; exit 1; }
     tag=_amcl$TB_AMCL
+    [ "$WHEEL_SHAPE" = sphere ] || tag=${tag}_wheel$WHEEL_SHAPE
+    [ -z "$WATCH_LOCAL_PAD" ] || tag=${tag}_pad$WATCH_LOCAL_PAD
     cell=watch_${1}_${TB_SCENE}${tag}_$(date +%m%d_%H%M%S)
     RUN=$WATCH_ROOT/$cell
     mkdir -p "$RUN"
@@ -116,7 +125,7 @@ case "${1:-}" in
       ! grep -aq 'knee %.3f deg v %.4f' "$TB_BUILD/install/pode_turn_band/lib/libpode_turn_band_plugin.so"; then
       say "TB_KNEE_DEG=$knee but $TB_BUILD has no turn_band_knee plugin (build_tbshape.sh): stop"; exit 1
     fi
-    say "$cell: $(tail -1 "$RUN/override.txt" | sed 's/.*yaml //') scene $TB_SCENE controller $CTL repeats $REPEATS domain $WATCH_DOMAIN"
+    say "$cell: $(tail -1 "$RUN/override.txt" | sed 's/.*yaml //') scene $TB_SCENE controller $CTL repeats $REPEATS domain $WATCH_DOMAIN wheel $WHEEL_SHAPE"
     python3 "$HERE/watch_line.py" --legs "$RUN/legs" --scene "$SCENE" --follow --until "$RUN/END" --parent $$ \
       --out "$RUN/lines.txt" {rl}>&- &
     lp=$!
@@ -139,14 +148,54 @@ case "${1:-}" in
     }
     amcl_read > "$RUN/amcl_params.txt" 2>&1 {rl}>&- &
     ap=$!
+    desc_read() {  # 판 중 robot_description 한 번(띄우는 데 시간이 걸리므로 5 s마다 다시 시도)
+      local v
+      while :; do
+        v=$(timeout 20 ros2 param get --no-daemon --spin-time 3 /pode1/robot_state_publisher robot_description 2>&1)
+        case "$v" in *"<robot"*) echo "$v"; return 0 ;; esac
+        sleep 5
+      done
+    }
+    desc_read > "$RUN/robot_description.txt" 2>&1 {rl}>&- &
+    dp=$!
+    pp=
+    if [ -n "$WATCH_LOCAL_PAD" ]; then
+      pad_read() {  # 판이 도는 중 10 s마다 local footprint_padding(launch를 다시 띄우면 새 노드도 읽힌다)
+        local v
+        while :; do
+          v=$(timeout 20 ros2 param get --no-daemon --spin-time 3 /pode1/local_costmap/local_costmap footprint_padding 2>&1 | tail -1)
+          case "$v" in *"value is: "*) echo "set $(date '+%T') footprint_padding=${v##*value is: }" ;; esac
+          sleep 10
+        done
+      }
+      pad_read > "$RUN/pad_params.txt" 2>&1 {rl}>&- &
+      pp=$!
+    fi
     ODOM_HZ=30 ANGULAR_ACCEL=20 TUNE_LOCK= TUNE_OUT_ROOT=$WATCH_ROOT \
       BENCH_BAG_REGEX='^/pode1/(plan|plan_kept|amcl_pose|sim/truth|cmd_vel|tf|tf_static)$' \
-      TUNE_LAUNCH_EXTRA="nav_map_variant:=a1 gui:=true rviz:=true" \
+      TUNE_LAUNCH_EXTRA="nav_map_variant:=a1 gui:=true rviz:=true wheel_shape:=$WHEEL_SHAPE" \
       bash "$REPO/tools/nav_bench/tune_cell.sh" "$cell" "$WATCH_DOMAIN" "$SCENE" "$SCEN" "$CTL" "$REPEATS" "$RESP" \
       "$RUN/watch_override.yaml" > "$RUN/cell.out" 2>&1
     rc=$?
     touch "$RUN/END"; wait $lp
     kill $ap 2>/dev/null; wait $ap 2>/dev/null
+    kill $dp 2>/dev/null; wait $dp 2>/dev/null
+    [ -z "$pp" ] || { kill $pp 2>/dev/null; wait $pp 2>/dev/null; }
+    # 바퀴 모양: sphere면 반지름 0.028 구가 둘, disc면 길이 0.0015 원통이 둘이고 구는 없다(planner/watch_planner.sh와 같다)
+    nsph=$(grep -o 'sphere radius="0.028"' "$RUN/robot_description.txt" 2>/dev/null | wc -l)
+    ndisc=$(grep -o 'length="0.0015"' "$RUN/robot_description.txt" 2>/dev/null | wc -l)
+    case $WHEEL_SHAPE in
+      sphere) [ "$nsph" -ge 2 ] && [ "$ndisc" = 0 ] ;;
+      disc) [ "$nsph" = 0 ] && [ "$ndisc" -ge 2 ] ;;
+    esac && say "wheel check: OK $WHEEL_SHAPE (sphere 0.028 x$nsph, disc 0.0015 x$ndisc)" \
+      || { say "wheel check failed: want $WHEEL_SHAPE, robot_description has sphere 0.028 x$nsph, disc 0.0015 x$ndisc"; rc=1; }
+    if [ -n "$WATCH_LOCAL_PAD" ]; then
+      if python3 "$HERE/make_watch_override.py" --pad-check "$RUN/pad_params.txt" "$WATCH_LOCAL_PAD" > "$RUN/pad_check.txt" 2>&1; then
+        say "$(cat "$RUN/pad_check.txt")"
+      else
+        say "local pad check failed: $(tail -1 "$RUN/pad_check.txt")"; rc=1
+      fi
+    fi
     # launch를 다시 띄웠으면 앞 launch 로그가 끝난 시각 뒤에 읽은 묶음이 있어야 새 노드를 확인한 것이다(Codex 2회차 지적 1)
     mapfile -t logs < <(ls -v "$RUN/$SCEN"/launch_*.out 2>/dev/null)  # $1(tb · a3g)은 아래에서 쓰므로 건드리지 않는다
     after=; if [ ${#logs[@]} -gt 1 ]; then prev=${logs[${#logs[@]}-2]}; after=$(date -r "$prev" +%T); fi

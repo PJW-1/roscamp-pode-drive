@@ -679,3 +679,58 @@ def test_runner_checks_the_knee_like_the_shape():
     assert '--knee-log-check "$RUN/watch_override.yaml" "$cfg"' in s
     i = s.index("plugin knee check failed")
     assert "rc=1" in s[i:i + 120]
+
+
+# ---- B2 몸 여유(사용자 12-13 15:55): local costmap footprint_padding을 덮어쓰기에 넣고 판 중 값을 확인 ----
+def test_local_pad_is_off_unless_given():
+    assert mw.local_pad({}) is None
+    assert mw.local_pad({"WATCH_LOCAL_PAD": ""}) is None
+
+
+@pytest.mark.parametrize("raw", ["-0.001", "0.0201", "x", "nan", "inf"])
+def test_bad_local_pad_is_refused(raw):
+    with pytest.raises(ValueError):
+        mw.local_pad({"WATCH_LOCAL_PAD": raw})
+
+
+@pytest.mark.parametrize("pad", [0.005, 0.01, 0.0])
+def test_local_pad_goes_into_the_local_costmap_only(tmp_path, pad):
+    n = mw.numbers({})
+    out = tmp_path / "o.yaml"
+    mw.write(n, out, amcl="real", pad=pad)
+    data = yaml.safe_load(out.read_text(encoding="utf-8"))
+    got = data["local_costmap"]["local_costmap"]["ros__parameters"]
+    assert got == {"footprint_padding": pad} and type(got["footprint_padding"]) is float
+    assert "global_costmap" not in data
+    assert mw.errors(out, n, amcl="real", pad=pad) == []
+    assert mw.errors(out, n, amcl="real", pad=None) != []  # 덮어쓰기에 있는데 요청하지 않았으면 걸린다
+    assert mw.errors(out, n, amcl="real", pad=pad + 0.001) != []
+
+
+def test_no_pad_writes_no_local_costmap(tmp_path):
+    n = mw.numbers({})
+    out = tmp_path / "o.yaml"
+    mw.write(n, out, amcl="real")
+    assert "local_costmap" not in yaml.safe_load(out.read_text(encoding="utf-8"))
+    assert mw.errors(out, n, amcl="real") == []
+    assert mw.errors(out, n, amcl="real", pad=0.005) != []
+
+
+def test_pad_check_needs_every_read_to_match(tmp_path):
+    f = tmp_path / "pad.txt"
+    f.write_text("set 16:30:00 footprint_padding=0.005\nset 16:30:10 footprint_padding=0.005\n", encoding="utf-8")
+    assert mw.pad_check(f, 0.005)[0]
+    assert not mw.pad_check(f, 0.01)[0]
+    f.write_text("set 16:30:00 footprint_padding=0.005\nset 16:30:10 footprint_padding=0.0\n", encoding="utf-8")
+    assert not mw.pad_check(f, 0.005)[0]
+    f.write_text("", encoding="utf-8")
+    assert not mw.pad_check(f, 0.005)[0]
+
+
+def test_runner_passes_wheel_shape_and_checks_it_and_the_pad():
+    s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+    assert "WHEEL_SHAPE=${WHEEL_SHAPE:-sphere}" in s
+    assert 'wheel_shape:=$WHEEL_SHAPE' in s.split("TUNE_LAUNCH_EXTRA=")[1].split("\n")[0]
+    assert "wheel check failed" in s and "robot_description" in s
+    assert "/pode1/local_costmap/local_costmap footprint_padding" in s
+    assert "--pad-check" in s
