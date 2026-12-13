@@ -1,70 +1,77 @@
 #!/usr/bin/env python3
 """기록(fleet_record.jsonl)을 그 판의 코드로 재생해, 청소 로봇이 집 가는 다리를 거절당한 채 서 있던
-가장 긴 시간을 잰다. 이벤트 이름에 기대지 않고 _clean_admit 거절을 직접 본다.
+가장 긴 시간을 잰다. 이벤트 이름에 기대지 않고 _clean_admit 거절과 청소 로봇이 보고한 위치를 직접 본다.
 
     python3 aisle_stand.py <run_dir> --tree <소스 루트> [--cleaner pode3]
         [--box x0 y0 x1 y1] [--json out.json]
+선 구간: 집 다리(BACK · BAY_IN · BACK_NAV)가 거절된 때 시작해, 집 다리가 통과하거나, 청소 로봇에게 움직임
+명령(MoveCmd · RetreatCmd)이 간 뒤 그 명령 때 자리에서 MOVE_M(0.05 m)보다 멀리 움직였다고 보고한 때 끝난다.
+명령 없이 밀린 것(앞 다리 관성 · 위치 잡음)과 움직이지 못한 명령(거절 · 실패)은 끝으로 치지 않는다.
+기록 끝까지 안 끝나면 기록 끝 시각에서 닫는다(open). 시작 자리가 --box 안이면 in_region.
+재생이 같음: 잘린 줄이 없고, 첫 줄(파라미터 헤더)부터 모든 줄과 줄 수가 같다. 아니면 측정 무효.
 종료 코드: 재생이 같으면 0, 다르면 2(측정 무효), 사용법·입출력 오류 1.
 """
 from __future__ import annotations
 
 import argparse
-import bisect
 import importlib.util
 import json
+import math
 import re
 import sys
 from pathlib import Path
 
 DEFAULT_BOX = (0.30, 0.05, 1.95, 0.33)
-MOTION_OUTS = ("MoveCmd", "RetreatCmd")  # 청소 로봇이 움직이게 하는 명령
+MOVE_M = 0.05  # 명령 때 자리에서 이보다 멀리 가면 움직인 것
+MOTION_OUTS = ("MoveCmd", "RetreatCmd")  # 청소 로봇을 움직이게 하는 명령
 
 
 def in_box(x, y, box) -> bool:
     return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
 
-def group_episodes(admits, cmd_times, box, record_end=None) -> list[dict]:
-    """집 가는 다리의 admit 기록으로 '서 있던 구간'을 묶는다.
+def group_episodes(events, box, record_end=None, move_m=MOVE_M) -> list[dict]:
+    """재생 차례대로 쌓은 사건으로 '서 있던 구간'을 묶는다.
 
-    admits: (t, kind, target, why, x, y) 시간순, 집 다리만. why가 ""면 통과.
-    cmd_times: 청소 로봇에게 간 움직임 명령 시각. 같은 시각의 admit 뒤에 온 것으로 본다
-    (명령은 admit이 통과 · 거절을 낸 같은 호출 안에서 나간다).
-    record_end: 기록 마지막 시각.
-
-    구간은 거절된 집 다리에서 시작해, 집 다리가 통과하거나 청소 로봇에게 움직임 명령이 갈 때 끝난다.
-    거절 사이 틈은 구간을 끊지 않는다: 청소 로봇은 goal이 없을 때만 다리를 고르므로, 명령 없이는
-    거절 사이에도 그 자리에 서 있다. 기록 끝까지 안 끝나면 record_end에서 닫고 open으로 둔다.
+    events: 재생 차례의 ("admit", t, kind, target, why, x, y)(집 다리만, why ""면 통과),
+            ("pose", t, x, y)(청소 로봇이 보고한 위치), ("cmd", t)(청소 로봇에게 간 움직임 명령).
+    구간은 거절된 집 다리에서 시작해, 집 다리가 통과하거나, 구간 안에서 명령이 간 뒤 그 명령 때 위치에서
+    move_m보다 멀리 간 위치 보고에서 끝난다. 거절 사이 틈은 구간을 끊지 않는다.
+    기록 끝까지 안 끝나면 record_end(없으면 마지막 거절)에서 open으로 닫는다.
     """
-    cmds = sorted(cmd_times)
     episodes: list[dict] = []
     cur = None
-
-    def command_in(lo, hi):
-        """lo 이상 hi 미만인 첫 명령 시각, 없으면 None."""
-        i = bisect.bisect_left(cmds, lo)
-        return cmds[i] if i < len(cmds) and cmds[i] < hi else None
+    here = None  # 마지막으로 보고한 위치
 
     def close(end_t, why_end, open_=False):
         nonlocal cur
         cur["end"], cur["ended_by"], cur["open"] = end_t, why_end, open_
-        cur["duration"] = round(end_t - cur["start"], 3)
+        cur["duration"] = end_t - cur["start"]
+        for k in ("anchor", "last"):
+            cur.pop(k, None)
         episodes.append(cur)
         cur = None
 
-    for t, kind, target, why, x, y in admits:
-        if cur is not None:
-            c = command_in(cur["last"], t)
-            if c is not None:
-                close(c, "command")
-            elif not why:
-                close(t, "admitted")
-                continue
+    for ev in events:
+        if ev[0] == "pose":
+            _, t, x, y = ev
+            here = (x, y)
+            if cur is not None and cur["anchor"] is not None and math.dist(here, cur["anchor"]) > move_m:
+                close(t, "moved")
+            continue
+        if ev[0] == "cmd":
+            if cur is not None:
+                cur["commands"] += 1
+                cur["anchor"] = here if here is not None else (cur["x"], cur["y"])
+            continue
+        _, t, kind, target, why, x, y = ev
         if not why:
+            if cur is not None:
+                close(t, "admitted")
             continue
         if cur is None:
-            cur = {"start": t, "last": t, "x": x, "y": y, "in_region": in_box(x, y, box),
-                   "reasons": [{"why": why, "first": t, "last": t}]}
+            cur = {"start": t, "last": t, "x": x, "y": y, "in_region": in_box(x, y, box), "anchor": None,
+                   "commands": 0, "reasons": [{"why": why, "first": t, "last": t}]}
             continue
         cur["last"] = t
         r = cur["reasons"][-1]
@@ -73,14 +80,8 @@ def group_episodes(admits, cmd_times, box, record_end=None) -> list[dict]:
         else:
             cur["reasons"].append({"why": why, "first": t, "last": t})
     if cur is not None:
-        c = command_in(cur["last"], float("inf"))
-        if c is not None:
-            close(c, "command")
-        else:
-            end = record_end if record_end is not None and record_end > cur["last"] else cur["last"]
-            close(end, "end_of_record", open_=True)
-    for e in episodes:
-        del e["last"]
+        end = record_end if record_end is not None and record_end > cur["last"] else cur["last"]
+        close(end, "end_of_record", open_=True)
     return episodes
 
 
@@ -127,66 +128,72 @@ def measure(run_dir, tree, cleaner="pode3", box=DEFAULT_BOX) -> dict:
 
     home_kinds = {cl.BACK, cl.BAY_IN, cl.BACK_NAV}
     rec = Path(run_dir) / "fleet_record.jsonl"
-    lines, entries, _cut = rp._read(rec)
+    lines, entries, cut = rp._read(rec)
     head, *rest = entries
     now = [0.0]
-    admits = []
+    events = []  # 재생 차례 그대로
     original = cl.Cleaning._clean_admit
 
     def admit(self, m, leg, leaving=""):
         out = original(self, m, leg, leaving)
         if m.name == cleaner and leg.kind in home_kinds:
-            admits.append((now[0], leg.kind, leg.target, out[1] or "", m.x, m.y))
+            events.append(("admit", now[0], leg.kind, leg.target, out[1] or "", m.x, m.y))
         return out
 
     cl.Cleaning._clean_admit = admit
     try:
         core = rp.start_core(head, lambda: now[0])
         produced: list[str] = []
-        core.record_to(produced.append)
+
+        def keep(line: str) -> None:
+            produced.append(line)
+            if '"out"' in line:
+                o = json.loads(line)
+                if o.get("out") in MOTION_OUTS and o.get("robot") == cleaner:
+                    events.append(("cmd", now[0]))
+
+        core.record_to(keep)
         for e in rest:
             if "in" in e:
                 now[0] = e["t"]
-                getattr(core, e["in"])(*rp._arguments(e))
+                args = rp._arguments(e)
+                if e["in"] == "on_robot_state" and args and args[0] == cleaner:
+                    events.append(("pose", e["t"], float(args[1]), float(args[2])))
+                getattr(core, e["in"])(*args)
     finally:
         cl.Cleaning._clean_admit = original
 
-    first_diff = next((i for i, (a, b) in enumerate(zip(lines[1:], produced[1:]), start=2)
-                       if a != b), None)
+    first_diff = next((i for i, (a, b) in enumerate(zip(lines, produced), start=1) if a != b), None)
     if first_diff is None and len(lines) != len(produced):
         first_diff = min(len(lines), len(produced)) + 1
-    same = first_diff is None
-    cmd_times = []
-    for line in produced[1:]:
-        o = json.loads(line)
-        if o.get("out") in MOTION_OUTS and o.get("robot") == cleaner:
-            cmd_times.append(o["t"])
+    same = first_diff is None and not cut
     record_end = max((e["t"] for e in rest if "t" in e), default=None)
-    eps = group_episodes(admits, cmd_times, box, record_end)
+    eps = group_episodes(events, box, record_end)
     result = {"run_dir": str(run_dir), "tree": str(tree), "cleaner": cleaner, "box": list(box),
               "replay_same": same, "record_lines": len(lines), "produced_lines": len(produced),
-              "first_diff_line": first_diff, "record_end_t": record_end,
+              "first_diff_line": first_diff, "record_cut": bool(cut), "record_end_t": record_end,
               "episodes": eps,
               "max_stand_in_region_s": max((e["duration"] for e in eps if e["in_region"]), default=0.0),
               "max_stand_any_s": max((e["duration"] for e in eps), default=0.0),
               # 짧은 명령으로 끊긴 구간이 되풀이되는지 보려고 합도 남긴다(기록용)
-              "sum_stand_in_region_s": round(sum(e["duration"] for e in eps if e["in_region"]), 3)}
+              "sum_stand_in_region_s": sum(e["duration"] for e in eps if e["in_region"])}
     result.update(parse_events(entries[1:], cleaner))
     return result
 
 
 def summary(r) -> str:
     out = [f"replay_same={r['replay_same']} record_lines={r['record_lines']} "
-           f"produced_lines={r['produced_lines']} first_diff_line={r['first_diff_line']}"]
+           f"produced_lines={r['produced_lines']} first_diff_line={r['first_diff_line']} "
+           f"record_cut={r['record_cut']}"]
     if not r["replay_same"]:
         out.append("MEASUREMENT INVALID: the replay differs from the record")
     for e in r["episodes"]:
         rs = e["reasons"]
-        out.append(f"  stand {e['start']:.2f} -> {e['end']:.2f} = {e['duration']:.2f} s "
+        out.append(f"  stand {e['start']:.2f} -> {e['end']:.2f} = {e['duration']:.3f} s "
                    f"in_region={e['in_region']} open={e['open']} ended_by={e['ended_by']} "
                    f"at ({e['x']:.3f}, {e['y']:.3f}) reasons: {rs[0]['why']!r} .. {rs[-1]['why']!r}")
     lap = r["first_lap_done"]
-    out.append(f"max_stand_in_region_s={r['max_stand_in_region_s']:.2f} "
+    out.append(f"max_stand_in_region_s={r['max_stand_in_region_s']:.3f} "
                f"sum_stand_in_region_s={r['sum_stand_in_region_s']:.2f} "
                f"max_stand_any_s={r['max_stand_any_s']:.2f} CLEAN_STUCK={len(r['clean_stuck'])}")
     out.append(f"first lap done t={lap['t'] if lap else None} "

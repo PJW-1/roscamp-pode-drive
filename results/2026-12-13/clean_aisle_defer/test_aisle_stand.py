@@ -13,11 +13,15 @@ OUT = (0.5, 0.4)
 
 
 def adm(t, why="", pos=IN, kind="back"):
-    return (t, kind, "E-1", why, pos[0], pos[1])
+    return ("admit", t, kind, "E-1", why, pos[0], pos[1])
+
+
+def pose(t, pos=IN):
+    return ("pose", t, pos[0], pos[1])
 
 
 def test_ended_by_admit():
-    eps = a.group_episodes([adm(10, "x"), adm(11, "x"), adm(12.5, "y"), adm(13)], [], BOX)
+    eps = a.group_episodes([adm(10, "x"), adm(11, "x"), adm(12.5, "y"), adm(13)], BOX)
     assert len(eps) == 1
     e = eps[0]
     assert (e["start"], e["end"], e["duration"], e["open"]) == (10, 13, 3, False)
@@ -25,50 +29,74 @@ def test_ended_by_admit():
     assert [(r["why"], r["first"], r["last"]) for r in e["reasons"]] == [("x", 10, 11), ("y", 12.5, 12.5)]
 
 
-def test_ended_by_command():
-    eps = a.group_episodes([adm(10, "x"), adm(11, "x"), adm(12, "x")], [11.5], BOX, 100)
-    assert [(e["start"], e["end"], e["ended_by"]) for e in eps] == [
-        (10, 11.5, "command"), (12, 100, "end_of_record")]
+def cmd(t):
+    return ("cmd", t)
 
 
-def test_command_at_same_time_comes_after_admit():
-    # 233.74의 거절 뒤 같은 호출에서 명령이 나가면, 그 거절은 앞 구간에 속한다
-    eps = a.group_episodes([adm(10, "x"), adm(11, "x"), adm(12.5, "x"), adm(13)], [11, 12.5], BOX)
-    assert [(e["start"], e["end"]) for e in eps] == [(10, 11), (12.5, 12.5)]
+def test_ended_by_moving_after_a_command():
+    moved = (IN[0] + 0.06, IN[1])
+    eps = a.group_episodes([pose(9), adm(10, "x"), pose(10.5), adm(11, "x"), cmd(11), pose(11.5, moved),
+                            adm(12, "x"), adm(13)], BOX, 100)
+    assert [(e["start"], e["end"], e["ended_by"]) for e in eps] == [(10, 11.5, "moved"), (12, 13, "admitted")]
 
 
-def test_command_after_last_refusal():
-    eps = a.group_episodes([adm(10, "x"), adm(11, "x")], [12.0], BOX)
-    assert eps[0]["end"] == 12.0 and not eps[0]["open"]
+def test_drift_without_a_command_does_not_end_the_stand():
+    # 앞 다리 관성으로 7 cm 밀려도 명령이 없으면 서 있는 것이다(clean_share 1판 264.79)
+    drift = (IN[0] + 0.07, IN[1])
+    eps = a.group_episodes([pose(9), adm(10, "x"), pose(10.5, drift), adm(11, "x"), adm(20)], BOX)
+    assert len(eps) == 1 and (eps[0]["start"], eps[0]["end"]) == (10, 20)
+
+
+def test_a_failed_command_or_a_small_shift_does_not_end_the_stand():
+    near = (IN[0] + 0.04, IN[1])
+    eps = a.group_episodes([pose(9), adm(10, "x"), cmd(11), pose(12, near), adm(15, "x"), pose(18, IN), adm(20)], BOX)
+    assert len(eps) == 1 and (eps[0]["start"], eps[0]["end"]) == (10, 20) and eps[0]["commands"] == 1
+
+
+def test_the_move_is_measured_from_where_the_command_found_the_robot():
+    drift = (IN[0] + 0.07, IN[1])
+    back = (IN[0] + 0.03, IN[1])
+    eps = a.group_episodes([pose(9), adm(10, "x"), pose(10.5, drift), cmd(11), pose(12, back), adm(13)], BOX)
+    assert len(eps) == 1 and eps[0]["ended_by"] == "admitted"
+
+
+def test_poses_before_the_first_refusal_do_not_matter():
+    eps = a.group_episodes([pose(9, OUT), adm(10, "x"), adm(12)], BOX)
+    assert (eps[0]["start"], eps[0]["end"]) == (10, 12)
 
 
 def test_a_gap_between_refusals_does_not_end_the_stand():
-    # 명령 없이는 청소 로봇이 서 있다(r6pk0 2.06 s 틈): 한 구간으로 잰다
-    eps = a.group_episodes([adm(10, "x"), adm(11, "x"), adm(13.5, "y"), adm(30, "y"), adm(31)], [], BOX)
+    # 명령 · 움직임 없이는 청소 로봇이 서 있다(r6pk0 2.06 s 틈): 한 구간으로 잰다
+    eps = a.group_episodes([adm(10, "x"), adm(11, "x"), adm(13.5, "y"), adm(30, "y"), adm(31)], BOX)
     assert len(eps) == 1
     assert (eps[0]["start"], eps[0]["end"], eps[0]["ended_by"], eps[0]["duration"]) == (10, 31, "admitted", 21)
 
 
 def test_open_at_end():
-    eps = a.group_episodes([adm(10, "x"), adm(11, "x")], [], BOX)
+    eps = a.group_episodes([adm(10, "x"), adm(11, "x")], BOX)
     assert eps[0]["open"] and eps[0]["ended_by"] == "end_of_record" and eps[0]["duration"] == 1
-    eps = a.group_episodes([adm(10, "x"), adm(11, "x")], [], BOX, record_end=20)
+    eps = a.group_episodes([adm(10, "x"), adm(11, "x")], BOX, record_end=20)
     assert eps[0]["open"] and eps[0]["end"] == 20 and eps[0]["duration"] == 10
 
 
+def test_durations_are_not_rounded():
+    eps = a.group_episodes([adm(10.0, "x"), adm(15.0004)], BOX)
+    assert eps[0]["duration"] > 5.0
+
+
 def test_reasons_order_and_repeat():
-    eps = a.group_episodes([adm(1, "a"), adm(2, "b"), adm(3, "a"), adm(4)], [], BOX)
+    eps = a.group_episodes([adm(1, "a"), adm(2, "b"), adm(3, "a"), adm(4)], BOX)
     assert [r["why"] for r in eps[0]["reasons"]] == ["a", "b", "a"]
 
 
 def test_region():
-    eps = a.group_episodes([adm(1, "a", OUT), adm(2), adm(5, "a", IN), adm(6)], [], BOX)
+    eps = a.group_episodes([adm(1, "a", OUT), adm(2), adm(5, "a", IN), adm(6)], BOX)
     assert [e["in_region"] for e in eps] == [False, True]
     assert (eps[0]["x"], eps[0]["y"]) == OUT
 
 
 def test_admit_only_makes_no_episode():
-    assert a.group_episodes([adm(1), adm(2)], [], BOX) == []
+    assert a.group_episodes([adm(1), adm(2), pose(3)], BOX) == []
 
 
 def test_parse_events():
@@ -128,6 +156,18 @@ def test_integration_b1():
     r = _run(CASES[1])
     assert r["replay_same"]
     inr = [e for e in r["episodes"] if e["in_region"]]
-    assert any(abs(e["start"] - 235.3) < 0.15 and abs(e["end"] - 252.61) < 0.15 for e in inr)
+    # 233.74의 짧은 명령이 청소 로봇을 5 cm 넘게 움직였는지에 따라 232.81에서 시작할 수도 있다
+    assert any(e["start"] <= 235.4 and abs(e["end"] - 252.61) < 0.15 for e in inr)
     out = [e for e in r["episodes"] if not e["in_region"] and abs(e["start"] - 305.4) < 0.15]
     assert out and out[0]["x"] == pytest.approx(0.522, abs=0.01) and out[0]["y"] == pytest.approx(0.371, abs=0.01)
+
+
+def test_integration_a_cut_record_is_not_the_same(tmp_path):
+    # 마지막 줄이 잘린 기록은 재생이 같아도 측정 무효다
+    tree, run = CASES[0]
+    if not (tree / "tools" / "replay.py").exists() or not (run / "fleet_record.jsonl").exists():
+        pytest.skip("tree or record not available")
+    text = (run / "fleet_record.jsonl").read_text(encoding="utf-8")
+    (tmp_path / "fleet_record.jsonl").write_text(text[: len(text) - 20], encoding="utf-8")
+    r = a.measure(tmp_path, tree)
+    assert r["record_cut"] and not r["replay_same"]
