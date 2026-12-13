@@ -16,8 +16,16 @@ Nav2 keepout 지도와 Nav2 충돌 검사, 0.18 m 쥐기 규칙, 다른 다리(�
 ### 1.1 설정
 
 - 코드와 판 도구: 이 README가 든 커밋(feat/clean-avoid-1213). 관제 기능 코드는 69582b048(빌드 ca1213e)과 같고, 그 뒤 커밋은
-  파라미터 시험 목록과 판 도구(`../clean_avoid/`)만 바꾼다. 판은 이 커밋을 `git archive`로 푼 고정 사본
-  `~/gg_build/rs1210/ca1213n`을 빌드해 돌고, 판 도구도 그 사본 안의 것을 쓴다.
+  파라미터 시험 목록, 판 도구(`../clean_avoid/`), 아래 AMCL cherry-pick만 바꾼다. 판은 f77e191da를 `git archive`로 푼 고정 사본
+  `~/gg_build/rs1210/ca1213n`에 그 뒤 바뀐 파일(`sim/fleet_gz_sim`과 판 도구만)을 이 커밋 내용으로 넣고 `fleet_gz_sim`만 다시
+  빌드해 돈다(사본의 `PATCHED_TO` · `PATCHED_FILES`). 판 도구도 그 사본 안의 것을 쓴다.
+- **AMCL 실물 값**(사용자 12-13 15:25 결정): 창 2의 `fix/sim-amcl-real-2026-12-13` 두 커밋(8beece459 · 7262c27a6)을 cherry-pick했다
+  (이 브랜치에서 483ed4d3d · 47a59f90c). 시뮬 AMCL이 옛 SIM_AMCL(z_hit 0.95, z_rand 0.05, max_beams 120, laser_max_range 12.0,
+  update_min_d 0.05, update_min_a 0.05)로 덮지 않고 실물 `pode_nav_config/params/nav2_params.yaml` AMCL 블록을 그대로 쓴다
+  (z_hit 0.5, z_rand 0.5, max_beams 60, laser_max_range 100.0, update_min_d 0.15, update_min_a 0.1. launch 인자 `sim_amcl`의
+  기본 real, 판은 이 인자를 주지 않는다). 판마다 launch 뒤 `ca_amcl_params.py`가 `/pode3/amcl`의 여섯 값을 읽어
+  `amcl_params.json`과 `run_meta.txt`에 적는다(설치본 nav2_params.yaml 값과 나란히). z_hit · z_rand가 실물 값과 다르면 설정 오류로
+  묶음을 멈추고, 판 안에 못 읽으면 그 판은 무효(다시 잰다)다. 나머지 넷은 기록만 한다.
 - 새 키 `clean_avoid_detour_half_m`: clean_avoid가 켜졌을 때 돌아가는 다리의 금지 구역 띠 검사에만 쓴다. 0(기본)이면 다른
   우회 띠와 같은 `footprint_radius_m + clean_detour_margin_m / 2`(지금 0.185)를 쓴다. 띠 안 지도 지점 쥐기는 그대로 0.185다.
   0이 아니면 `footprint_radius_m`(0.085) 이상이어야 한다.
@@ -111,12 +119,14 @@ Nav2 keepout 지도와 Nav2 충돌 검사, 0.18 m 쥐기 규칙, 다른 다리(�
 ### 1.5 판과 합격
 
 - 보기 판 1판(판정하지 않음): `s1b`를 `CA_GUI=1`(Gazebo 창 + pode3 Nav2 rviz)로 돈다. 판 폴더 `~/gz_runs/ca1213n_view/`.
-  띄운 뒤 사용자에게 볼 자리(줄 1 · 2 · 3마다 멈춤 → 돌아가기 → 같은 줄 잇기)를 알린다.
+  띄운 뒤 사용자에게 볼 자리(줄 1 · 2 · 3마다 멈춤 → 돌아가기 → 같은 줄 잇기)를 알린다. 이 판은 AMCL 결정 전인
+  12-13 15:16:57 ~ 15:20:22에 **옛 SIM_AMCL로 돌았다**(빌드 ca1213n f77e191da, 판 도구 dc63f70a0). 판정 판 결과에 넣지 않는다.
 - 판정 판 8판: 새 S1 3판, S2 3판, S3 1판(회귀), H4 1판. 판 폴더 `~/gz_runs/ca1213n/`. 차례는 s1b 1, s2 1, s1b 2, s2 2, s1b 3,
   s2 3, s3 1, H4 1이다. 8판이 모두 합격해야 관문 합격이다.
 - 무효 판(끝 코드 5: 실시간 비 0.9 미만, 물체 자세 어긋남, MEMSTOP, 판정 못 함 등)은 폴더를 `<판>_invN`으로 옮기고 같은 번호로
   다시 돈다. 불합격으로 세지 않는다. 같은 판이 두 번 잇달아 무효이거나, 실행기 설정 · precheck · 잠금 실패(끝 코드 1)가 나면 묶음을
-  멈추고 보고한다. 불합격(끝 코드 4)은 기록하고 다음 판으로 간다.
+  멈추고 보고한다. 불합격(끝 코드 4)은 기록하고 다음 판으로 간다. AMCL 값 규칙은 1.1절(z_hit · z_rand가 실물 값과 다르면 멈춤,
+  못 읽으면 그 판 무효).
 - 시간 값(바퀴 시간, O_IN 앞 합)은 적기만 한다.
 - Gazebo는 무거운 실행 잠금(`~/ros2camp/.heavy_run.lock`)을 실행기가 판마다 쥐고 놓는다. 창 3이 칸 1을 놓은 뒤 시작한다.
 
@@ -129,4 +139,6 @@ Nav2 keepout 지도와 Nav2 충돌 검사, 0.18 m 쥐기 규칙, 다른 다리(�
   뒤만 셈, STOP 시각을 반올림하지 않고 견줌, 중심-keepout 지도 기록 더함, 먼 곳 근삿값 문턱 0.12 → 0.30.
 - `h4ca_judge.py`: 청소 로봇 i.
 - `ca_lib.sh`: 파라미터 값 확인 grep에서 점을 글자 그대로 본다.
-- `test_ca_judge.py`: 위 모두의 시험(68개).
+- `ca_amcl_params.py`(새): 판 중 `/pode3/amcl` 여섯 값을 읽어 설치본 실물 설정과 견준다. 두 실행기가 launch 뒤 띄운다.
+- `ca_judge.py`(검토 2회차 뒤): 중심-keepout 지도 기록이 Nav2가 받는 PGM(0.01 m 칸)을 그대로 읽는다.
+- `test_ca_judge.py`: 위 모두의 시험(71개).
