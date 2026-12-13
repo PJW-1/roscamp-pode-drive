@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from dataclasses import dataclass
 
 LIMIT_S = 900.0  # 판 상한(시뮬 초)
@@ -36,18 +37,24 @@ LAUNCH_ARGS = ("layout:=v7", "monitor:=false", "sim_dock_stub:=true", "cleaners:
                "rviz:=none", "fleet_record:=true", "cleaner_follow_wall:=false", "cleaner_plan_keep:=false")
 
 
+# 12-13 판 값. apply_env는 늘 이것에서 시작한다(모듈을 읽을 때의 환경과 관계없이)
+BASE_PARAMS, BASE_LAUNCH_ARGS = dict(PARAMS), LAUNCH_ARGS
+# CA_DETOUR_HALF는 평범한 소수만(예 0.115): 실행기의 sed 뒤 grep(확장 정규식)과 YAML이 같은 수로 읽는 꼴
+PLAIN_DECIMAL = re.compile(r"[0-9]+(\.[0-9]+)?")
+
+
 def apply_env(env=os.environ) -> tuple[dict, tuple]:
-    """띠 반폭 판(12-13 14:30 지시)용. 둘 다 없으면 위 PARAMS · LAUNCH_ARGS 그대로(12-13 판과 같다).
+    """띠 반폭 판(12-13 14:30 지시)용. 둘 다 없으면 BASE_PARAMS · BASE_LAUNCH_ARGS 그대로(12-13 판과 같다).
 
     CA_DETOUR_HALF: 다섯째 키 clean_avoid_detour_half_m을 이 값으로 바꾼다(돌아가는 다리 띠 검사 반폭).
-    CA_GUI=1: Gazebo 창과 pode3 Nav2 rviz를 띄운다(보기 판, 판정하지 않음).
+    CA_GUI=1: 청소 장면 실행기(run_ca.sh)에서만 Gazebo 창과 pode3 Nav2 rviz를 띄운다(보기 판, 판정하지 않음).
+      H4 실행기(run_h4_ca.sh)는 launch 인자를 따로 적으므로 이 값을 보지 않는다.
     """
-    params, args = dict(PARAMS), LAUNCH_ARGS
+    params, args = dict(BASE_PARAMS), BASE_LAUNCH_ARGS
     half = env.get("CA_DETOUR_HALF", "")
     if half:
-        value = float(half)  # 숫자가 아니면 여기서 멈춘다
-        if not math.isfinite(value) or value < 0:
-            raise ValueError(f"CA_DETOUR_HALF must be a finite number >= 0, got {half!r}")
+        if not PLAIN_DECIMAL.fullmatch(half):
+            raise ValueError(f"CA_DETOUR_HALF must be a plain decimal like 0.115, got {half!r}")
         params["clean_avoid_detour_half_m"] = half
     if env.get("CA_GUI", "") == "1":
         args = tuple("gui:=true" if a == "gui:=false" else "rviz:=pode3" if a == "rviz:=none" else a

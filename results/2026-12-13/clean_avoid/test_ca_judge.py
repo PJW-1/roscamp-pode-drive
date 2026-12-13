@@ -507,6 +507,23 @@ def test_scene_env_adds_only_the_detour_half_and_the_gui():
     assert params == base_params
     assert [a for a in args if a not in base_args] == ["gui:=true", "rviz:=pode3"]
     assert len(args) == len(base_args)
-    for bad in ("x", "-0.1", "nan"):
+    # 평범한 소수만: sed 뒤 grep(확장 정규식)과 YAML이 같은 수로 읽는 꼴
+    for bad in ("x", "-0.1", "nan", "+0.115", "1e-1", ".115", "0.115 "):
         with pytest.raises(ValueError):
             cs.apply_env({"CA_DETOUR_HALF": bad})
+
+
+def test_scene_env_base_ignores_the_env_the_module_was_loaded_with(monkeypatch):
+    import importlib
+    monkeypatch.setenv("CA_DETOUR_HALF", "0.115")
+    monkeypatch.setenv("CA_GUI", "1")
+    loaded = importlib.reload(cs)
+    try:
+        assert loaded.PARAMS["clean_avoid_detour_half_m"] == "0.115"
+        params, args = loaded.apply_env({})
+        assert "clean_avoid_detour_half_m" not in params
+        assert "gui:=false" in args and "rviz:=none" in args
+    finally:
+        monkeypatch.delenv("CA_DETOUR_HALF")
+        monkeypatch.delenv("CA_GUI")
+        importlib.reload(cs)
