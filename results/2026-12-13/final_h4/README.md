@@ -75,7 +75,7 @@
 | (2.1 항목) | DOCK_FRONT 0을 뺀 2.1의 모든 항목 | 2.1 |
 | D1 | WORK · OUTBOUND의 DOCKED마다 같은 로봇의 바로 앞 도크 사건이 DOCK_FRONT이고 그 앞 자리 · 도크가 W_F · W 또는 O_F · O | 원본 `dock_check.py` |
 | D2 · D3 | 2.1과 같다 | 원본 `dock_check.py` |
-| 출구 계획 실패 뒤 고정 길 | 관제 기록의 `DOCK_EXIT_PLAN_FAIL`마다: 그 로봇에게 그 뒤 처음 보낸 MoveOrderCmd의 첫 다리가 `nav_goal`이 아니고(고정 길), 그 로봇의 다음 `DOCK_EXIT_REOPENED`가 `left <도크>`(도크를 떠나서 다시 엶)이다. 기한이 지나 다시 열렸거나(`after N s`), 다시 열림 없이 판이 끝났거나, 다음 명령이 없으면 못 지킴. 사건이 없으면 지킴(갇힘이 안 생긴 것, 사건 수는 기록) | `fh4_judge.py dock_exit_check` |
+| 출구 계획 실패 뒤 고정 길 | 관제 기록의 `DOCK_EXIT_PLAN_FAIL`마다: 그 로봇의 다음 `DOCK_EXIT_REOPENED`가 `left <도크>`(도크를 떠나서 다시 엶)이고, 사건부터 그 다시 열림까지 그 로봇에게 보낸 새 MoveOrderCmd(`stitch_node` 없음 = 지금 자리에서 시작하는 명령)가 하나 이상이며 그 모두의 첫 다리가 `nav_goal`이 아니다(고정 길). 이어 붙인 명령(`stitch_node` 있음)은 출구 다리가 아니라 보지 않는다. 기한이 지나 다시 열렸거나(`after N s`), 다시 열림 없이 판이 끝났거나, 떠나기 전 새 명령이 없으면 못 지킴(Codex 12-13: 첫 명령만 보면 떠나기 전에 계획기 다리로 바뀐 경우를 놓친다). 사건이 없으면 지킴(갇힘이 안 생긴 것, 사건 수는 기록) | `fh4_judge.py dock_exit_check` |
 
 - 판정 못 함에 더하는 것: 판이 실제로 읽은 사본의 `dock_front` 값(`run_fh4.sh`가 찍은 `params dock_front` 줄)이 도킹 판은 True, 1 ~ 5판은 False가 아님. 도킹 판의 관제 파라미터 차이는 `dock_front`를 빼고 R0 사본과 같아야 한다.
 - 12-13 17시 W 출구 판(G4 2판)에서는 갇힘이 안 생겨 이 고침이 0회 작동했다. 이번에도 사건이 없으면 "고침이 작동했을 때 고정 길로 나감"은 보이지 못한 것이고, 보고에 그렇게 적는다.

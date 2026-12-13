@@ -240,8 +240,9 @@ def _ev(t, code, robot, detail=""):
     return {"t": t, "out": "EventOut", "level": "WARN", "code": code, "detail": detail, "robot": robot}
 
 
-def _order(t, robot, mode, end_node):
-    return {"t": t, "out": "MoveOrderCmd", "robot": robot, "base": [{"seq_id": 1, "mode": mode, "end_node": end_node}]}
+def _order(t, robot, mode, end_node, stitch=""):
+    return {"t": t, "out": "MoveOrderCmd", "robot": robot, "stitch_node": stitch,
+            "base": [{"seq_id": 1, "mode": mode, "end_node": end_node}]}
 
 
 def test_dock_exit_check_needs_a_fixed_leg_and_leaving_the_dock_after_each_plan_fail():
@@ -254,7 +255,7 @@ def test_dock_exit_check_needs_a_fixed_leg_and_leaving_the_dock_after_each_plan_
             _order(100.5, "pode1", "follow_path", "W_X"),
             _ev(104.0, "DOCK_EXIT_REOPENED", "pode1", "W->M_E left W")]
     ok, rec = fj.dock_exit_check(good)
-    assert ok is True and rec[0]["first_leg_mode"] == "follow_path" and rec[0]["left_dock"] is True
+    assert ok is True and rec[0]["fresh_orders"] == [["follow_path", "W_X"]] and rec[0]["left_dock"] is True
     # 다음 명령이 다시 계획기 다리
     bad_leg = [r if not (r.get("out") == "MoveOrderCmd" and r["t"] == 100.5) else _order(100.5, "pode1", "nav_goal", "M_E")
                for r in good]
@@ -295,3 +296,18 @@ def test_final_has_a_dock_group(tmp_path):
     out = fj.final(h4)
     assert out["plain"]["decision"] == "PASS" and out["cart"]["decision"] == "PASS"
     assert out["dock"]["decision"] == "FAIL" and out["dock"]["runs"] == {6: "PASS", 7: "FAIL"}
+
+
+def test_dock_exit_check_sees_every_fresh_order_until_the_robot_leaves():
+    ev = [_ev(100.0, "DOCK_EXIT_PLAN_FAIL", "pode1", "W->M_E shut for it")]
+    left = [_ev(110.0, "DOCK_EXIT_REOPENED", "pode1", "W->M_E left W")]
+    # 첫 명령은 고정 길이지만 떠나기 전 새 명령(이음 없음)이 계획기 다리: 못 지킴
+    swap = ev + [_order(100.5, "pode1", "follow_path", "W_X"), _order(104.0, "pode1", "nav_goal", "M_E")] + left
+    assert fj.dock_exit_check(swap)[0] is False
+    # 떠나기 전 이어 붙인 명령(stitch_node 있음)은 출구 다리가 아니므로 보지 않는다
+    stitch = ev + [_order(100.5, "pode1", "follow_path", "W_X"), _order(104.0, "pode1", "nav_goal", "Q2", stitch="O_X")] + left
+    ok, rec = fj.dock_exit_check(stitch)
+    assert ok is True and rec[0]["fresh_orders"] == [["follow_path", "W_X"]]
+    # 떠난 뒤의 명령만 있음: 어떤 명령으로 떠났는지 모른다
+    late = ev + left + [_order(111.0, "pode1", "follow_path", "W_X")]
+    assert fj.dock_exit_check(late)[0] is False

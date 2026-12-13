@@ -159,26 +159,29 @@ def dock_front_ok(params_check: str, scene: str | None) -> tuple[bool, str]:
 
 
 def dock_exit_check(record: list[dict]) -> tuple[bool, list[dict]]:
-    """DOCK_EXIT_PLAN_FAIL마다(관제 기록 순서): 그 로봇에게 그 뒤 처음 보낸 MoveOrderCmd의 첫 다리가 고정 길(nav_goal 아님)이고,
-    그 로봇의 다음 DOCK_EXIT_REOPENED가 "left <도크>"(도크를 떠나서 다시 엶)인가. 사건이 없으면 지킴."""
+    """DOCK_EXIT_PLAN_FAIL마다(관제 기록 순서): 그 로봇의 다음 DOCK_EXIT_REOPENED가 "left <도크>"(도크를 떠나서 다시 엶)이고,
+    사건부터 그 다시 열림까지 그 로봇에게 보낸 새 MoveOrderCmd(stitch_node 없음 = 지금 자리에서 시작하는 명령)가 하나 이상이며
+    그 모두의 첫 다리가 고정 길(nav_goal 아님)인가. 이어 붙인 명령(stitch_node 있음)은 출구 다리가 아니라 보지 않는다.
+    사건이 없으면 지킴."""
     out = []
     for i, r in enumerate(record):
         if r.get("out") != "EventOut" or r.get("code") != "DOCK_EXIT_PLAN_FAIL":
             continue
         robot, t = r.get("robot"), float(r.get("t", 0))
-        rec = {"t": t, "robot": robot, "detail": r.get("detail"), "first_leg_mode": None, "first_leg_end": None,
-               "reopened": None, "left_dock": False}
-        later = [x for x in record[i + 1:] if x.get("robot") == robot and float(x.get("t", 0)) >= t]
-        order = next((x for x in later if x.get("out") == "MoveOrderCmd"), None)
-        if order and order.get("base"):
-            rec["first_leg_mode"], rec["first_leg_end"] = order["base"][0].get("mode"), order["base"][0].get("end_node")
-        reopen = next((x for x in later if x.get("out") == "EventOut"
-                       and x.get("code") in ("DOCK_EXIT_REOPENED", "DOCK_EXIT_PLAN_FAIL")), None)
-        if reopen and reopen.get("code") == "DOCK_EXIT_REOPENED":
-            rec["reopened"] = reopen.get("detail")
-            rec["left_dock"] = " left " in f" {reopen.get('detail') or ''}"
+        rec = {"t": t, "robot": robot, "detail": r.get("detail"), "fresh_orders": [], "reopened": None,
+               "left_dock": False}
+        for x in record[i + 1:]:
+            if x.get("robot") != robot or float(x.get("t", 0)) < t:
+                continue
+            if x.get("out") == "EventOut" and x.get("code") in ("DOCK_EXIT_REOPENED", "DOCK_EXIT_PLAN_FAIL"):
+                if x.get("code") == "DOCK_EXIT_REOPENED":
+                    rec["reopened"] = x.get("detail")
+                    rec["left_dock"] = " left " in f" {x.get('detail') or ''}"
+                break
+            if x.get("out") == "MoveOrderCmd" and not x.get("stitch_node") and x.get("base"):
+                rec["fresh_orders"].append([x["base"][0].get("mode"), x["base"][0].get("end_node")])
         out.append(rec)
-    ok = all(x["first_leg_mode"] not in (None, "nav_goal") and x["left_dock"] for x in out)
+    ok = all(x["left_dock"] and x["fresh_orders"] and all(m != "nav_goal" for m, _ in x["fresh_orders"]) for x in out)
     return ok, out
 
 
