@@ -119,10 +119,12 @@ class Progress:
                 zones.update(edge.zones)
             nodes.update(edge.b for edge in edges)
             if self.params.keepout_dynamic:  # 지나가기로 쥔 구역은 그 Nav2 goal 구간을 끝낼 때까지
-                held = self.grants.held_by(m.name)
+                # 도킹하려고 쥔 구역은 지금 규칙대로 놓는다: O_OUT -> Q2 선은 OUT_DOCK 옆에서 시작해
+                # 지나가기 검사에 걸리고, 그대로 두면 Q2에 닿을 때까지 쥐어 다음 로봇을 15 s 더 세웠다(12-14 통합 판)
+                m.crossing.intersection_update(self.grants.held_by(m.name))
                 for edge in edges:
                     if edge.mode == NAV_GOAL:
-                        zones.update(z for z in crossed_zones(self.site, edge.points) if z in held)
+                        zones.update(z for z in crossed_zones(self.site, edge.points) if z in m.crossing)
         return zones, nodes
 
     # ---- 지나온 구역과 노드 놓기 ----

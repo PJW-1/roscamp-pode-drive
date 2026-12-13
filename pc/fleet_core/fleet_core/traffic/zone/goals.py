@@ -260,6 +260,9 @@ class Goals:
         if not grants.take(m.name, [*zones, *crossing], nodes, lanes):
             return want
         route.granted = end
+        # 지나가기로 쥔 구역만 적는다. 길이 지나는 구역으로 다시 쥐면 지나가기가 아니다
+        m.crossing.difference_update(zones)
+        m.crossing.update(crossing)
         self._stop_wanting(m)
         for lane in empty:
             self._lane_set(m, lane, want, now)

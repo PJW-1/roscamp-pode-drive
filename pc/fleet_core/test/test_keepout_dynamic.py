@@ -129,6 +129,20 @@ def test_on_a_robot_going_to_work_keeps_its_crossing_into_its_own_dock():
     assert granted(w)[0] == "HALL to Q2 (crossing WORK_DOCK)"
 
 
+@pytest.mark.parametrize("dynamic", [False, True])
+def test_a_dock_zone_held_to_dock_is_released_as_today_not_kept_for_the_next_nav_goal(dynamic):
+    """12-14 통합 판: O를 떠난 로봇이 OUT_DOCK을 Q2에 닿을 때까지 쥐어 O_X의 다음 로봇이 15 s 더 기다렸다.
+    O_OUT -> Q2 Nav2 goal 선이 OUT_DOCK 옆에서 시작해 지나가기 규칙에 걸렸다. 그 규칙은 지나가기로 쥔 구역만 본다."""
+    w = world(on() if dynamic else load_params(), starts={"pode1": "O", "pode2": "P-1", "pode3": "P-2"})
+    assert "OUT_DOCK" in w.traffic.grants.held_by("pode1")
+    w.call("WORK", "pode1")
+    bot = w.bots["pode1"]
+    assert w.run_until(lambda: "OUT_DOCK" not in w.traffic.grants.held_by("pode1"), 60.0)
+    # 놓는 때는 Q2로 가는 Nav2 goal 구간 앞쪽(아래 통로 서쪽)이다
+    assert bot.x < 1.0, (bot.x, bot.y)
+    assert not any("crossing" in d for d in granted(w))
+
+
 # ---- 쥔 로봇이 있거나 곧 쓸 로봇이 있으면 지나가기 없이 지금처럼 ----
 
 def _ask(w, robot="pode1"):
