@@ -55,6 +55,7 @@ sed '1a dock_front: true              # 시험용' "$root/plain.yaml" > "$root/d
 sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/dock.yaml" > "$root/full.yaml"
 sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
+grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
 
@@ -66,7 +67,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
 }
-for y in plain dock full edge1 badspace nokey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+for y in plain dock full edge1 badspace nokey noca; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
 [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
 mkrepo real "$real_yaml" "$root/newkit"
 
@@ -77,7 +78,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u FAKE_ARMS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -190,6 +191,26 @@ check "원본에 dock_exit_replan 키가 없으면 DOCK_EXIT_REPLAN=true 거절"
 go nokey
 check "키가 없는 원본도 DOCK_EXIT_REPLAN이 비면 그대로 돈다(rc $rc)" "$(started && ! grep -q '^dock_exit_replan' "$P" && echo 0 || echo 1)"
 
+# 3c. CLEAN_AVOID(청소 줄 위 물건 돌아가기, 사용자 12-13 23:45 월요일 켬)
+grep -q '^clean_avoid: false' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_avoid: false가 없다"; exit 1; }
+go plain
+check "CLEAN_AVOID가 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
+  "$(started && [ "$(key clean_avoid)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && ! grep -q 'clean_avoid' <<< "$O" && echo 0 || echo 1)"
+go plain CLEAN_AVOID=true
+check "CLEAN_AVOID=true를 쓰고 바뀐 줄은 둘(rc $rc)" \
+  "$(started && [ "$(key clean_avoid)" = true ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && grep -q 'clean_avoid=true' <<< "$O" && echo 0 || echo 1)"
+go plain CLEAN_AVOID=false
+check "CLEAN_AVOID=false를 쓴다(rc $rc)" \
+  "$(started && [ "$(key clean_avoid)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && grep -q 'clean_avoid=false' <<< "$O" && echo 0 || echo 1)"
+for v in yes 1 True; do
+  go plain CLEAN_AVOID=$v
+  check "CLEAN_AVOID=$v 거절" "$(refused plain && echo 0 || echo 1)"
+done
+go noca CLEAN_AVOID=true
+check "원본에 clean_avoid 키가 없으면 CLEAN_AVOID=true 거절" "$(refused noca && grep -q 'clean_avoid 키가 없다' <<< "$O" && echo 0 || echo 1)"
+go noca
+check "키가 없는 원본도 CLEAN_AVOID가 비면 그대로 돈다(rc $rc)" "$(started && ! grep -q '^clean_avoid:' "$P" && echo 0 || echo 1)"
+
 # 4. FAKE_ARMS
 for a in none arm_ship "arm_left arm_right" "arm_right arm_left arm_ship"; do
   go plain FAKE_ARMS="$a"
@@ -204,13 +225,14 @@ done
 
 # 5. PROFILE(demo_1214.conf)
 go full PROFILE="$here/demo_1214.conf"
-check "demo_1214.conf: dock_front false, 가장자리 1, 원호 0.12, 도크 출구 고침 켬, dock_wait, 가짜 팔 기본(rc $rc)" \
-  "$(started && [ "$(key dock_front)" = false ] && [ "$(key clean_edge_every)" = 1 ] && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] \
-     && [ "$(key dock_exit_replan)" = true ] \
+check "demo_1214.conf: dock_front false, 가장자리 0, 원호 0, 도크 출구 고침 켬, clean_avoid 켬, dock_wait, 가짜 팔 기본(rc $rc)" \
+  "$(started && [ "$(key dock_front)" = false ] && [ "$(key clean_edge_every)" = 0 ] && [ "$(key clean_edge_corner_radius_m)" = 0 ] \
+     && [ "$(key dock_exit_replan)" = true ] && [ "$(key clean_avoid)" = true ] \
      && has 'dock_wait_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
-go full PROFILE="$here/demo_1214.conf" CLEAN_CORNER_R=0 FAKE_ARMS=none
-check "명령행 값이 프로필보다 앞선다(원호 0, 실물 팔, rc $rc)" \
-  "$(started && [ "$(key clean_edge_corner_radius_m)" = 0 ] && has 'fake_arms:=none' && echo 0 || echo 1)"
+go full PROFILE="$here/demo_1214.conf" CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12 CLEAN_AVOID=false FAKE_ARMS=none
+check "명령행 값이 프로필보다 앞선다(가장자리 1, 원호 0.12, clean_avoid 끔, 실물 팔, rc $rc)" \
+  "$(started && [ "$(key clean_edge_every)" = 1 ] && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] && [ "$(key clean_avoid)" = false ] \
+     && has 'fake_arms:=none' && echo 0 || echo 1)"
 go plain PROFILE="$here/demo_1214.conf"
 check "원호 코드가 없는 트리에서 demo_1214.conf는 거절" "$(refused plain && echo 0 || echo 1)"
 go plain PROFILE="$root/no_such.conf"
