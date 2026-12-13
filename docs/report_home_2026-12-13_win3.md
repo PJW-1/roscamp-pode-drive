@@ -23,7 +23,7 @@
 - **일시정지:** 사용자 "전체적으로 일시정지"(12-13 20:37쯤) → "계속이어서해"(23:05쯤). 세 창에 전파했다. 그동안 창 3 D 빌드를 죽이고 다시 빌드했다(23:06:56 끝).
 - **12-14 00:47:** "전체적으로 쭉 진행하고 마무리 push까지 되면 컴퓨터 종료, 다른 pane 확인하고 종료, 선택은 추천대로." 창 1 · 2에 전파했고, 종료는 창 3이 맡는다(14절).
 - **12-14 01:1x:** "결과 디테일하게 보고 및 기록 push, 내일 학원에서 빠진 것 없이 확인하고 개발 진행 가능하게." 창 1 · 2에 전파했다. 이 문서가 창 3 몫이다.
-- **칸 1(Gazebo) 실제 순서:** 창 3 B2(12-13 18:5x) → 창 1 A3 clean_avoid → (일시정지) → 창 3 C(23:08 ~ 23:59) → 창 1 A3 H4 재판 · B3 8판(00:00 ~ 00:52) → 창 1 가장자리 틈 판(00:52 ~, 사용자가 B3 다음으로 넣음) → 창 3 D3 · D4 → 창 2 마지막 H4.
+- **칸 1(Gazebo) 실제 순서:** 창 3 B2(12-13 18:5x) → 창 1 A3 clean_avoid → (일시정지) → 창 3 C(23:08 ~ 23:59) → 창 1 A3 H4 재판 · B3 8판(00:00 ~ 00:52) → 창 1 가장자리 틈 판(00:52 ~, 사용자가 B3 다음으로 넣음) → 창 3 D3 · D4 → 창 2 마지막 H4(12-14 01:54 시작, 이 문서를 쓸 때 진행 중 · 결과는 창 2 문서와 14절).
 
 ## 2. A 실물 TB 키트
 
@@ -35,11 +35,11 @@
 - **느슨해진 기준(이름 붙여 보고):** RL 배포 줄 검사에서 `--packages-select pode_turn_band` 단독 빌드 줄 하나만 예외로 뺐다. 이유: deploy.sh가 TB 패키지를 따로 빌드하라고 알리는 줄이 RL 배포 금지 검사에 걸렸기 때문이다. 다른 줄은 그대로 검사한다.
 - 확인: rpp · a3g · a3h1 · 비움 출력이 `7c9fd2652`와 바이트 같음(16조합), 헤드리스 configure 통과, WSL 따로 clone에서 pytest 365 통과 · 21 건너뜀, `test_robots.sh` 실패 0.
 - **release 합치기(창 2):** 코드 `7911073e2` = `d7c59eb6e` + `6643bdac0`(--no-ff). R1 26 패키지 · R0 · R2(tools/test 728 통과 · 1 건너뜀, pode_nav_config 201, pode_turn_band gtest 26/26) 통과. `demo_1214.conf`는 `NAV_CTL=a3g` 그대로.
-- 그 뒤 release 코드는 `4dd5aec36`(clean_avoid 기본 띠, 창 2 12-14 00:4x)까지 나아갔다. **`7911073e2..4dd5aec36`에는 로봇 쪽 변경이 없다**(`pode/` · deploy.sh · start.sh · make_params.py diff 0). 그래서 아래 8절 배포 절차가 그대로 맞다.
+- 그 뒤 release 코드는 `4dd5aec36`(clean_avoid 기본 띠, 창 2 12-14 00:4x)까지 나아갔다. `7911073e2..4dd5aec36`에서 **로봇이 빌드하는 패키지(`pode/`)와 `start.sh` · `make_params.py` · `deploy.sh`는 바뀌지 않았다**(diff 0). 다만 `tools/real_pode/transport_cleaner/`(demo_1214.conf · fleet_params.sh · 시험)는 바뀌었고, deploy.sh는 키트(`tools/real_pode/`) 전체를 로봇 `~/nav2fleet_real/`에 복사한다. 그래서 로봇에 놓이는 파일 전체가 `7911073e2` 때와 같지는 않다: 배포는 늘 지금 release 트리에서 하고 `kit_check.sh`로 그 트리와 견준다. 8절의 빌드 · SOURCE_COMMIT 절차 자체는 그대로다.
 
 ## 3. B 실물 폭 바퀴(시뮬)
 
-- 발견(12-13 15:55): Gazebo 바퀴 충돌 모양 기본이 반지름 0.028 구라 바퀴 포함 몸 폭이 15.3 cm였다(실물 · Nav2 발자국 11.2 cm). 12-12 · 12-13 카트 판의 닿음은 모두 "구 바퀴가 카트 모서리에 걸림 → 몸이 명령보다 빨리 돎 → AMCL 오차" 순서였다(`exp/turn-band-watch-1213` README).
+- 발견(12-13 15:55): Gazebo 바퀴 충돌 모양 기본이 반지름 0.028 구라 바퀴 포함 몸 폭이 15.3 cm였다(실물 · Nav2 발자국 11.2 cm). 확인한 12-12 e3q2_cart_aisle 판 넷에서는 "몸이 명령보다 빨리 밀려 돎 → AMCL 오차" 순서였다(`exp/turn-band-watch-1213` README A1절). 밀린 까닭을 구 바퀴가 카트에 닿은 것으로 보는 근거는 계산(참 자세와 충돌 모양으로 낸 껍질 틈)뿐이고, Gazebo 접촉 기록이 없어 실제 접촉 위치는 확인하지 못했다. 모든 카트 판에 일반화한 결론은 아니다.
 - 고침: `wheel_shape:=real`(실물 폭 원통, 바퀴 포함 폭 0.1120 m)을 시뮬 기본으로(`7af9af742` · `0baa380b1`, 서 있는 Pode도 같은 모양).
 - **B2 판정 합격**(`results/2026-12-13/real_wheel/README.md`, main): real · disc 각 2판 유효(RTF 0.981 ~ 1.000), 기준 1(모양) · 기준 2(22개 값이 disc와 허용 안에서 같음) 모두 채움.
 - 넣은 곳: main `c2eef9ba1`(사용자 미리 승인), release `d7c59eb6e`(창 2). 로봇 코드와 무관하다.
@@ -108,7 +108,7 @@
 - `docs/monday-nav-1214c` `040aabe65` · `31ebc7eda`(origin/docs/monday-readme-1214 위). 창 2가 `a7d51ab84` · `7c9a0c2cf`로 cherry-pick, README 60행도 같은 모양으로(`2c5a95561`).
 - **로봇 `SOURCE_COMMIT`은 deploy.sh가 쓰지 않는다.** release · main · release/demo-1214 어디에도 쓰는 코드가 없고, 실행서 2절(`docs/real-runbook-2026-12-10` 211 ~ 213행)의 `ssh <R> "echo <SHA> > ~/nav2fleet_ws/src/SOURCE_COMMIT"` 줄이 쓴다. `<SHA>`는 배포한 worktree의 `git rev-parse --short=8 HEAD`다. release 브랜치 끝은 기록 커밋으로 계속 바뀌므로, 배포 때 적은 값과 견주고 코드는 README 60행 확인 줄(`git merge-base --is-ancestor <코드 커밋> HEAD && git diff --stat <코드 커밋> HEAD -- . ':!results' ':!docs'`)로 본다.
 - **로봇 빌드는 두 단계, TB 빌드는 배포 사슬 밖:** 사슬 안에는 `colcon build --packages-skip pode_turn_band`만 두고, 사슬이 끝난 뒤 따로 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF || echo "TB 빌드 실패: 2b 칸 건너뜀"`. 한 줄 `colcon build`로 하면 TB 빌드가 실패할 때 `&&` 사슬이 SOURCE_COMMIT 쓰기와 kit_check를 건너뛴다(Codex 지적). 명령 블록은 `nav_1214b.md` 1절 준비.
-- 2b 비교 칸(`NAV_CTL=tb`)은 `--speed 0.12`에서만 뜬다(다르면 make_params가 거절). TB 빌드가 실패한 로봇에서는 start.sh가 `NAV_CTL=tb`를 띄우지 않고 1로 끝난다 → 2b만 건너뛴다.
+- 2b 비교 칸(`NAV_CTL=tb`)은 `--speed 0.12`에서만 뜬다(다르면 make_params가 거절). **TB 빌드(2단계)가 실패한 로봇은 2b를 건너뛴다.** start.sh는 `AMENT_PREFIX_PATH`에 `pode_turn_band/package.xml`이 있는지만 보므로, 옛 설치본이 남아 있으면 새 빌드가 실패해도 `NAV_CTL=tb`를 띄울 수 있다. 빌드 실패를 봤다면 설치 흔적과 상관없이 2b를 돌지 않는다.
 
 ## 9. 12-13 낮에 한 다른 일(색인)
 
@@ -124,7 +124,8 @@
 
 ## 10. 느슨해진 기준 · 사고 · 한계
 
-- **느슨해진 기준:** A의 RL 배포 줄 검사 예외 하나(2절). C · D의 판 전 바꿈은 모두 조이기다(C README 4절, D README 4절). 그 밖에 안전 검사를 푼 것 없음.
+- **느슨해진 기준(창 3):** A의 RL 배포 줄 검사 예외 하나(2절). C · D의 판 전 바꿈은 모두 조이기다(C README 4절, D README 4절). 그 밖에 창 3이 안전 검사를 푼 것 없음.
+- **느슨해진 기준 · 한계(창 1, 월요일에 켜는 clean_avoid 관련):** 창 1 보고 `docs/report_home_2026-12-13_win1.md` 3.4절. H4에서 청소 로봇이 기다림을 알린 사건 뒤에는 사건 없이 10 s 넘게 서 있어도 통과로 센다(기다림 시간 상한 없음). clean_avoid는 벽 · 진열대 · 금지 구역에서 0.113 m 띠 안의 물체와 다른 로봇 둘레 0.30 m 안의 물체를 보지 않고, 비용 지도가 끊기거나 늦으면 멈추지 않고 지금 동작으로 돌아간다.
 - **사고 · 실수와 고침:**
   - Codex 검토를 포그라운드 Bash에서 `&`로 띄움 → PID로 지켜봄. 그 뒤 늘 background로.
   - D2 `summary.md`가 Windows python 출력으로 CP949가 됨 → `PYTHONIOENCODING=utf-8`로 다시 만들고 CR 지움.
@@ -150,16 +151,20 @@
 1. **확인 순서:** `docs/monday-readme-1214`의 `docs/monday_1214/README.md` 맨 위 "지금 ② 끝"(코드 커밋) → 주행 절 `nav_1214b.md` → 이 문서 8절의 배포 · 빌드 · SOURCE_COMMIT.
 2. **주행 칸:** 기본 A3g(`NAV_CTL=a3g`). 2b TB 비교 칸은 `NAV_CTL=tb`, `--speed 0.12`. 5단계는 NavFn(4절).
 3. **결과 다시 보기(학원 PC, 원자료 없이):** C는 `git show origin/exp/a3g-smac2d-real-1213:results/2026-12-13/a3g_smac2d_real/judge/summary.md`. 원자료(bag)는 집 PC WSL `~/gz_runs/`에만 있다.
-4. **판 다시 돌리기(집 PC):** C `AS_COMMIT=<sha> bash results/2026-12-13/a3g_smac2d_real/scripts/run.sh run|judge`(wt/smacreal-1213), D `LG_COMMIT=<sha> bash results/2026-12-13/lattice_gz/scripts/run.sh check|d3|d4|judge`(wt/latgz-1213), 보충은 `LG_PLAN=<_r1 줄만 든 파일>`.
+4. **판 다시 돌리기(집 PC):** 동작마다 따로 친다. 새 판은 기본 결과 폴더(끝난 칸은 건너뜀)가 아니라 새 폴더를 준다.
+   - C(wt/smacreal-1213): `AS_COMMIT=<sha> AS_ROOT=~/gz_runs/<새 폴더> bash results/2026-12-13/a3g_smac2d_real/scripts/run.sh run`, 그다음 같은 `AS_ROOT`로 `... run.sh judge`.
+   - D(wt/latgz-1213): `LG_COMMIT=<sha> LG_ROOT=~/gz_runs/<새 폴더> C_ROOT=<비교할 C 판 폴더> bash results/2026-12-13/lattice_gz/scripts/run.sh check`, 이어서 같은 변수로 `run.sh d3`, `run.sh d4`, `run.sh judge`를 한 줄씩.
+   - 무효 판 보충: `AS_PLAN` · `LG_PLAN`에 `<칸>_r1` 줄만 든 계획 파일(12-12 criteria.md 4절).
 
 ## 13. 다른 창 문서
 
-- 창 2(release · 월요일 한 장): 브랜치 `docs/monday-readme-1214`의 `docs/monday_1214/final_1214.md`(D 최종 한 장 + 6절 "창 2 작업 기록": 브랜치 · 끝 SHA 표, 한 일과 숫자, 사고, 정할 것, 학원 PC에서 이어 할 명령). 월요일 한 장 본문은 같은 브랜치 `docs/monday_1214/README.md`. 끝 커밋은 창 2 끝 알림을 받으면 적는다.
+- 창 2(release · 월요일 한 장): 창 2가 알린 경로 `docs/monday-readme-1214`의 `docs/monday_1214/final_1214.md`(12-14 02:2x 확인 때 아직 push 안 됨, 창 2 끝 알림 뒤 다시 확인해 14절에 적는다)(D 최종 한 장 + 6절 "창 2 작업 기록": 브랜치 · 끝 SHA 표, 한 일과 숫자, 사고, 정할 것, 학원 PC에서 이어 할 명령). 월요일 한 장 본문은 같은 브랜치 `docs/monday_1214/README.md`. 끝 커밋은 창 2 끝 알림을 받으면 적는다.
 - 창 1(청소 · FSM, 12-14 01:32 끝): 종합 보고 브랜치 `docs/home-2026-12-13-win1` `a2f25fabb`의 `docs/report_home_2026-12-14_win1.md`(판정 · 끝 SHA 표 · 이어 할 명령 · 사용자 결정 넷 · 학원 확인 순서). 결과 README 셋:
   - A3 clean_avoid 건너뛰기 6판: `feat/clean-avoid-only-1213` `6dc164f8e` `results/2026-12-13/clean_avoid_skip/README.md` — 판 전 기준으로는 불합격(s2 1판 동쪽 벽 0.7 mm, clean_avoid와 무관), 사용자 결정으로 월요일 clean_avoid 켬(release 코드 `4dd5aec36`).
   - B3 길 검사 8판: `feat/clean-avoid-path-1213` `3d943903a` `results/2026-12-13/clean_avoid_path/README.md` — 불합격, 넣지 않음.
   - 가장자리 틈 0.045 고침: `feat/clean-edge-gap-1214` `7750b5d49` `results/2026-12-14/clean_edge_gap/README.md` — 불합격(e0 4판 동쪽 벽 2.2 mm), 월요일 가장자리 끔 · 원호 0 그대로.
+  - **월요일 운영 주의(창 1):** 청소 줄 위 물건은 첫 바퀴 건너뛰기(`CLEAN_AVOID_GAP`)가 나오고 청소 로봇이 그 통로를 떠난 뒤, 바퀴 끝 다시 시도(`CLEAN_AVOID_RETRY`) 전에 치운다(`cleaner_1214b.md` 6.5절 3번). 까닭: Gazebo B3 s1b 3판에서 다시 시도 다리가 상자에 9.4 mm 닿았다(창 1 보고 4.3절).
 
 ## 14. 마무리 · 컴퓨터 종료
 
-(마지막에 채운다)
+(12-14 02:2x 기준 아직 안 끝남: 창 2 마지막 H4가 도는 중이다. 창 2 끝 알림 뒤 pane · WSL 확인, push 확인, 종료 시각을 여기에 적는다.)
