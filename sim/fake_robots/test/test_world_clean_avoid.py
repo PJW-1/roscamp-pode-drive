@@ -12,13 +12,15 @@ import re
 import pytest
 from fake_robots.world import Obstacle
 from fake_robots.world.world import ZoneWorld
+from fleet_core.fleet_map import load_fleet_map
 
 CLEANER = "pode3"
 RES = 0.025
 
 
 def _costmap(w, obstacles):
-    x0, y0, x1, y1 = w.manager.traffic._clean_plan.grid.box
+    # 청소 격자 상자는 지도 경계(coverage.CleanGrid.box = site.bounds()). 교통 층 안쪽은 읽지 않는다(test_fms_boundary)
+    x0, y0, x1, y1 = load_fleet_map("v7").bounds()
     ox, oy = x0 - 0.05, y0 - 0.05
     width, height = math.ceil((x1 - x0 + 0.1) / RES), math.ceil((y1 - y0 + 0.1) / RES)
     cells = []
