@@ -2,12 +2,18 @@
 """D4 판정: 12-12 judge.py를 그대로 쓰고, 비교 설정만 Smac 2D 칸(__smac2d) 대신 Lattice 칸(__lattice)으로 바꾼다.
   python3 judge_lattice.py --root <__navfn 칸과 __lattice 칸이 함께 있는 폴더> --out <결과 폴더>
 판정 규칙 · 문턱 · 끝 코드는 judge.py 그대로다. summary.md · summary.json의 'Smac 2D'는 'Lattice'로 바꿔 쓴다."""
+import importlib.util
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPO / "results/2026-12-12/a3g_smac2d/scripts"))
-import judge  # noqa: E402
+_J = REPO / "results/2026-12-12/a3g_smac2d/scripts/judge.py"
+sys.path.insert(0, str(_J.parent))
+# judge.py를 자기 사본으로 읽는다: 아래 값 바꾸기가 같은 프로세스의 `import judge`(12-12 시험 등)에 새지 않게
+_spec = importlib.util.spec_from_file_location("judge_for_lattice", _J)
+judge = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = judge
+_spec.loader.exec_module(judge)
 
 judge.SMAC = "lattice"
 judge.SETTINGS = (judge.NAVFN, judge.SMAC)
