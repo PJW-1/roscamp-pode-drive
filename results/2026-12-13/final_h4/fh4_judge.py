@@ -32,6 +32,8 @@ CLEANER = "pode3"
 A3G = "FollowPathMPPI_G_settle_A3_e_f_g"  # 월요일 운반 로봇 goal controller(demo_1214.conf NAV_CTL=a3g)
 O_IN_DIR = Path("results/2026-12-02/cleaner_h4/gz")  # 원본 o_in_wait.py(빌드 소스 트리)
 CART_END_TOL_S = 3.0     # 카트 기록이 판 끝에서 이 안까지 있어야 "판 끝까지 둠"
+O_IN_GAP_S = 5.0         # 청소 로봇 상태 표본 사이 공백 · 마지막 표본과 기록 끝 사이가 이보다 길면 O_IN 판정 못 함
+CLEAN_AVOID_LINE = re.compile(r"^params clean_avoid (\S+)\s*$", re.M)
 O_IN_BLOCKED_S = 191.6   # 사용자 12-13 18:30: 청소 로봇이 O_IN 앞에 이보다 오래 서 있으면 막힘
 FRESH_S = 5.0            # 끝 상태로 볼 robots.csv 줄은 판 끝에서 이 안
 MOVED_M = 0.05           # CLEAN_STUCK 뒤 이만큼 움직이면 "움직임"
@@ -134,23 +136,27 @@ def params_match(params_check: str, want: dict) -> tuple[bool, str, dict | None]
     return True, "", got
 
 
-def clean_avoid_ok(got: dict | None, mode: str) -> tuple[bool, str]:
-    """mode on: 사본이 clean_avoid를 false→true로 바꿈. off: clean_avoid를 바꾸지 않음(기본 false 그대로 또는 키 없음)."""
-    if got is None:
-        return False, "params diff not read"
-    ca = got.get("clean_avoid")
-    if mode == "on" and ca != [False, True]:
-        return False, f"clean_avoid should be turned on by the profile, params diff shows {ca}"
-    if mode == "off" and ca is not None:
-        return False, f"clean_avoid should stay off, params diff shows {ca}"
+def clean_avoid_ok(params_check: str, mode: str) -> tuple[bool, str]:
+    """판이 실제로 읽은 사본의 clean_avoid 값(run_fh4.sh가 load_params로 찍은 "params clean_avoid <값>")이 기대와 같은가.
+    on: True. off: False, 또는 빌드에 키가 없음(MISSING)."""
+    m = CLEAN_AVOID_LINE.search(params_check)
+    if not m:
+        return False, "no 'params clean_avoid' line in params_check.txt"
+    val = m.group(1)
+    if mode == "on" and val != "True":
+        return False, f"clean_avoid should be on, the run's params copy loads {val}"
+    if mode == "off" and val not in ("False", "MISSING"):
+        return False, f"clean_avoid should be off, the run's params copy loads {val}"
     return True, ""
 
 
 def cart_held(mover: list[dict], end_t: float | None) -> tuple[bool | None, str, dict]:
-    """카트를 놓은 뒤 판 끝(robots.csv 끝 시뮬 시각)까지 두었나: 놓기 ok, 판 끝 CART_END_TOL_S 앞에 remove · end 기록 없음,
-    마지막 model 기록이 판 끝 CART_END_TOL_S 안."""
-    place = [r for r in mover if r.get("ev") == "place" and r.get("ok")]
-    models = [float(r["t"]) for r in mover if r.get("ev") == "model"]
+    """카트를 놓은 뒤 판 끝(시뮬 시각, judge_run이 robots.csv 끝과 물체 판정기의 참 자세 창 끝 가운데 늦은 것)까지 두었나:
+    놓임(ok 놓기, 또는 놓기 요청 뒤 모델 기록: create 답이 늦어 ok false로 적혀도 생길 수 있다, ca_judge.object_state),
+    판 끝 CART_END_TOL_S 앞에 remove · end 기록 없음, 마지막 model 기록이 판 끝 CART_END_TOL_S 안."""
+    tries = [float(r["t"]) for r in mover if r.get("ev") == "place"]
+    models = [float(r["t"]) for r in mover if r.get("ev") == "model" and tries and float(r["t"]) >= tries[0]]
+    place = [r for r in mover if r.get("ev") == "place" and (r.get("ok") or models)]
     early = [r for r in mover if r.get("ev") in ("remove", "end") and end_t is not None
              and float(r.get("t", 0)) < end_t - CART_END_TOL_S]
     rec = {"placed_t": place[0].get("t") if place else None, "last_model_t": max(models) if models else None,
@@ -177,9 +183,13 @@ def o_in_whole_run(src: Path, run: Path) -> tuple[float | None, list, int]:
            if x.startswith("{")]
     cleaners = set(rec[0].get("cleaners") or [CLEANER]) if rec else {CLEANER}
     rec = [r for r in rec if "t" in r]
-    n = sum(1 for r in rec if r.get("in") == "on_robot_state" and r["args"][0] in cleaners)
+    times = [float(r["t"]) for r in rec if r.get("in") == "on_robot_state" and r["args"][0] in cleaners]
     total, parts = o_in_wait.cleaner_wait_s(rec, cleaners, until=float("inf"))
-    return total, parts, n
+    last_t = float(rec[-1]["t"]) if rec else None
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    cover = {"samples": len(times), "max_gap_s": round(max(gaps), 3) if gaps else None,
+             "last_sample_t": times[-1] if times else None, "record_last_t": last_t}
+    return total, parts, cover
 
 
 def combine(items: dict, setup_why: list[str], invalid_why: list[str]) -> str:
@@ -212,7 +222,11 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
     out["record"]["params_diff"] = got
     if not ok:
         out["setup"].append(why)
-    ok, why = clean_avoid_ok(got, clean_avoid)
+    try:
+        pc_text = (run / "params_check.txt").read_text(encoding="utf-8")
+    except OSError:
+        pc_text = ""
+    ok, why = clean_avoid_ok(pc_text, clean_avoid)
     out["record"]["clean_avoid_expected"] = clean_avoid
     if not ok:
         out["setup"].append(why)
@@ -261,13 +275,16 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
     items["clean_stuck_0"] = h4_items.get("clean_stuck_sum_0")
     o_in = row.get("cleaner_o_in_s")  # 원본: 시뮬 245 s까지
     try:
-        whole, parts, n = o_in_whole_run(src, run)
+        whole, parts, cover = o_in_whole_run(src, run)
     except (OSError, ValueError, KeyError, IndexError, ImportError) as e:
-        whole, parts, n = None, [], 0
+        whole, parts, cover = None, [], {"samples": 0}
         out["setup"].append(f"O_IN whole-run count failed: {e!r}")
-    out["record"]["cleaner_o_in_whole_run"] = {"s": whole, "parts": parts, "cleaner_state_samples": n}
-    # 원본 값(245 s까지)과 판 끝까지 센 값 둘 다 191.6 s 이하. 청소 로봇 상태 표본이 없으면 판정 못 함
-    if o_in is None or whole is None or n == 0:
+    out["record"]["cleaner_o_in_whole_run"] = {"s": whole, "parts": parts, **cover}
+    # 원본 값(245 s까지)과 판 끝까지 센 값 둘 다 191.6 s 이하. 청소 로봇 상태 표본이 판 끝까지 이어지지 않으면
+    # (표본 둘 미만, 표본 사이 공백 또는 마지막 표본 뒤 기록 끝까지가 O_IN_GAP_S 넘음) 판정 못 함
+    covered = (cover.get("samples", 0) >= 2 and cover["max_gap_s"] <= O_IN_GAP_S
+               and cover["record_last_t"] - cover["last_sample_t"] <= O_IN_GAP_S)
+    if o_in is None or whole is None or not covered:
         items["cleaner_o_in_le_191.6"] = None
     else:
         items["cleaner_o_in_le_191.6"] = o_in <= O_IN_BLOCKED_S and whole <= O_IN_BLOCKED_S
@@ -328,7 +345,11 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
                      if x.strip()]
         except (OSError, ValueError):
             mover = []
-        end_t = (out["record"].get("end_state") or {}).get("end_t")
+        # 판 끝: robots.csv 끝과 물체 판정기의 참 자세 창 끝(참 자세 · 사건 · mover 기록 가운데 가장 늦은 것) 가운데 늦은 것
+        ends = [(out["record"].get("end_state") or {}).get("end_t"), ((f.get("truth_window") or [None, None])[1])]
+        ends = [float(e) for e in ends if isinstance(e, (int, float))]
+        end_t = max(ends) if ends else None
+        out["record"]["cart_run_end_t"] = end_t
         held, why, rec = cart_held(mover, end_t)
         out["record"]["cart_held"] = rec
         if held is False:

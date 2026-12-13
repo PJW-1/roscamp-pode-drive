@@ -85,6 +85,8 @@ a, b = asdict(p.load_params(p.DEFAULT_PARAMS)), asdict(p.load_params(sys.argv[1]
 diff = {k: [a[k], b[k]] for k in a if a[k] != b[k]}
 print("params src", p.DEFAULT_PARAMS)
 print("params diff " + json.dumps(diff, sort_keys=True))
+# 판이 실제로 읽는 clean_avoid 값(빌드에 키가 없으면 MISSING). fh4_judge.py가 FH4_CLEAN_AVOID와 대조한다
+print("params clean_avoid", getattr(p.load_params(sys.argv[1]), "clean_avoid", "MISSING"))
 PY
 for arg in cleaner_plan_keep goal_controller; do
   launch_arg_declared "$arg" >> "$OUT/params_check.txt" 2>&1 || fail "installed gz.launch.py has no $arg"

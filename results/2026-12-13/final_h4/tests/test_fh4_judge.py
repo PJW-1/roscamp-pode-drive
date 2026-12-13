@@ -148,13 +148,16 @@ def test_ctl_probe_reads_every_default_controller_in_a_tree():
     assert cp.tree_defaults(xml) == ["FollowPath", A3G]
 
 
-def test_clean_avoid_must_match_the_expectation():
-    on = {"clean_avoid": [False, True], "dock_front": [True, False]}
-    off = {"dock_front": [True, False]}
-    assert fj.clean_avoid_ok(on, "on")[0] is True and fj.clean_avoid_ok(off, "off")[0] is True
-    assert fj.clean_avoid_ok(off, "on")[0] is False   # A3 합격인데 프로필이 켜지 않음
-    assert fj.clean_avoid_ok(on, "off")[0] is False   # 꺼야 하는데 켜짐
-    assert fj.clean_avoid_ok(None, "off")[0] is False
+def test_clean_avoid_must_match_the_value_the_run_loads():
+    pc = "params diff {{}}\nparams clean_avoid {}\n"
+    assert fj.clean_avoid_ok(pc.format("True"), "on")[0] is True
+    assert fj.clean_avoid_ok(pc.format("False"), "off")[0] is True
+    assert fj.clean_avoid_ok(pc.format("MISSING"), "off")[0] is True    # 키가 없는 빌드는 꺼짐
+    assert fj.clean_avoid_ok(pc.format("False"), "on")[0] is False      # A3 합격인데 프로필이 켜지 않음
+    assert fj.clean_avoid_ok(pc.format("MISSING"), "on")[0] is False    # 켜야 하는데 빌드에 키가 없음
+    # 설치본 기본이 이미 true면 사본 diff에 키가 없어도 실제 값은 True: off 기대와 다르다
+    assert fj.clean_avoid_ok(pc.format("True"), "off")[0] is False
+    assert fj.clean_avoid_ok("params diff {}\n", "off")[0] is False   # 값 줄이 없으면 보이지 못함
 
 
 def _mover(end=None, remove=None, last_model=340.0, place=True):
@@ -180,6 +183,12 @@ def test_the_cart_must_stay_until_the_run_end():
     ok, why, _ = fj.cart_held(_mover(last_model=200), 341.3)
     assert ok is False and "last cart pose record" in why
     assert fj.cart_held(_mover(place=False), 341.3)[0] is False
+    # create 답이 늦어 ok false로 적혀도 그 뒤 모델 기록이 있으면 놓인 것(ca_judge.object_state와 같다)
+    late = [r if r.get("ev") != "place" else {**r, "ok": False} for r in _mover()]
+    assert fj.cart_held(late, 341.3)[0] is True
+    # 놓기 요청만 있고 모델 기록이 없으면 놓이지 않음
+    only_try = [r for r in late if r.get("ev") != "model"]
+    assert fj.cart_held(only_try, 341.3)[0] is False
     assert fj.cart_held(_mover(), None)[0] is None
 
 
@@ -197,6 +206,7 @@ def test_o_in_whole_run_uses_the_original_count_without_the_245_s_cut(tmp_path):
              {"t": 2.0, "in": "on_robot_state", "args": ["pode1", 0.5, 0.6]}]
     (run / "fleet_record.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
     sys.modules.pop("o_in_wait", None)
-    total, parts, n = fj.o_in_whole_run(src, run)
+    total, parts, cover = fj.o_in_whole_run(src, run)
     sys.modules.pop("o_in_wait", None)
-    assert total == 999.0 and parts == [("until", float("inf"))] and n == 1
+    assert total == 999.0 and parts == [("until", float("inf"))]
+    assert cover == {"samples": 1, "max_gap_s": None, "last_sample_t": 1.0, "record_last_t": 2.0}
