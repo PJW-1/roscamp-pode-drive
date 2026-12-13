@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 from fleet_core.fleet_map import NAV_GOAL, RETREAT
+from fleet_core.fleet_map.keepout import crossed_zones
 from fleet_core.traffic.mission import (
     AT_STATION,
     COMM_LOST,
@@ -117,6 +118,11 @@ class Progress:
             for edge in edges[1:]:
                 zones.update(edge.zones)
             nodes.update(edge.b for edge in edges)
+            if self.params.keepout_dynamic:  # 지나가기로 쥔 구역은 그 Nav2 goal 구간을 끝낼 때까지
+                held = self.grants.held_by(m.name)
+                for edge in edges:
+                    if edge.mode == NAV_GOAL:
+                        zones.update(z for z in crossed_zones(self.site, edge.points) if z in held)
         return zones, nodes
 
     # ---- 지나온 구역과 노드 놓기 ----

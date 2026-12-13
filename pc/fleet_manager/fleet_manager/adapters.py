@@ -35,7 +35,7 @@ from fleet_interfaces.srv import (
     TripCommand,
 )
 from geometry_msgs.msg import Pose, PoseStamped
-from nav_msgs.msg import Path
+from nav_msgs.msg import OccupancyGrid, Path
 
 # ---- 공통 상수와 시간·주문 품목 변환 ----
 SOURCE = "fleet_manager"
@@ -169,6 +169,20 @@ def costmap_runs(msg, lethal: int = 100) -> tuple:
         runs.append((start, count))
     return (float(info.resolution), float(info.origin.position.x), float(info.origin.position.y),
             int(info.width), int(info.height), runs)
+
+
+# ---- 움직이는 keepout 마스크(keepout_dynamic): map 틀, 회전 없는 원점. 칸 값은 map_server가 정적 PGM에서 읽은 값(100 · 0) ----
+def keepout_mask_msg(masks, data, now: float) -> OccupancyGrid:
+    msg = OccupancyGrid()
+    msg.header.frame_id = "map"
+    msg.header.stamp = to_time(now)
+    msg.info.map_load_time = to_time(now)
+    msg.info.resolution = masks.resolution
+    msg.info.width, msg.info.height = masks.width, masks.height
+    msg.info.origin.position.x, msg.info.origin.position.y = masks.origin
+    msg.info.origin.orientation.w = 1.0
+    msg.data = data
+    return msg
 
 
 def robot_report_id(msg) -> str:

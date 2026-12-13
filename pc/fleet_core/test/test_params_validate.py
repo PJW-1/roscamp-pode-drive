@@ -45,6 +45,7 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
                                   "clean_edge_corner_radius_m", "dock_exit_replan",
+                                  "keepout_dynamic",
                                   # clean_avoid(12-13): 실물 파일(fleet_params_real.yaml)에는 없어도 끔으로 읽힌다
                                   "clean_avoid", "clean_avoid_look_m", "clean_avoid_margin_m",
                                   "clean_avoid_map_age_s", "clean_avoid_costmap_topic",

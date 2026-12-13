@@ -84,6 +84,7 @@ from fleet_manager.admin import (
 )
 from fleet_manager.goal_tracker import GoalTracker
 from fleet_manager.inbox import Inbox
+from fleet_manager.keepout_masks import KeepoutMasks
 from fleet_manager.mode_sync import ModeSync
 from fleet_manager.order_goals import apply_overrides
 from fleet_manager.report_queue import (
@@ -155,6 +156,8 @@ class FleetManagerNode(Node):
         self.declare_parameter("tick_hz", 10.0)
         self.declare_parameter("robots_hz", 5.0)  # 팀 명세 F-11: /fleet/robots 5 Hz 안팎
         self.declare_parameter("cleaners", "")  # 청소 로봇 이름(띄어 쓰거나 쉼표). 비면 모두 운반
+        # keepout_dynamic: 로봇마다 낼 마스크의 크기 · 해상도 · 원점을 읽을 정적 마스크 yaml(Nav2 keepout_mask와 같은 파일)
+        self.declare_parameter("keepout_mask", "")
         # 관리 명령 (W-30 · W-31, Q-09 잠정 값)
         self.declare_parameter("admin_cache_size", 256)
         self.declare_parameter("admin_cache_s", 600.0)
@@ -220,6 +223,7 @@ class FleetManagerNode(Node):
         self._tick_period_s = 1.0 / self.get_parameter("tick_hz").value
         self._slow_warned_at = -math.inf
         self._create_interfaces(robots)
+        self._setup_keepout(robots)
         self.create_timer(self._tick_period_s, self._on_tick, callback_group=self._core_group)
         self.create_timer(1.0 / robots_hz, self._publish_robots, callback_group=self._core_group)
         self._silent_until = (time.monotonic() + params.heartbeat_timeout_s
@@ -341,6 +345,31 @@ class FleetManagerNode(Node):
             self.create_service(TripCommand, name(key), partial(self._on_trip_command, key),
                                 callback_group=core)
         self._create_admin_interfaces()
+
+    # ---- 움직이는 keepout(keepout_dynamic): /<로봇>/keepout_filter_mask, 로봇은 keepout_from_fleet:=true ----
+    def _setup_keepout(self, robots) -> None:
+        self._keepout = None
+        if not self.core.params.keepout_dynamic:
+            return
+        mask_yaml = self.get_parameter("keepout_mask").value
+        if not mask_yaml:
+            raise ValueError("keepout_dynamic needs the keepout_mask parameter (the static mask yaml)")
+        self._keepout = KeepoutMasks(self.site, mask_yaml, robots)
+        # map_server와 같은 QoS: 늦게 붙은 Nav2 KeepoutFilter도 마지막 마스크를 받는다
+        qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                         durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self._keepout_pubs = {robot: self.create_publisher(
+            OccupancyGrid, f"/{robot}/keepout_filter_mask", qos) for robot in robots}
+        self._publish_keepout()
+
+    def _publish_keepout(self) -> None:
+        if self._keepout is None:
+            return
+        grants = self.core.traffic.zones  # 허락 기록(ZoneGrants)
+        for robot, (held, data) in self._keepout.changed(grants.held_by).items():
+            self._keepout_pubs[robot].publish(adapters.keepout_mask_msg(self._keepout, data,
+                                                                        self._now()))
+            self.get_logger().info(f"keepout mask for {robot}: open {sorted(held)}")
 
     # ---- 관리 명령: 판단, 같은 번호, 로봇 부르기 (W-30 ~ W-34) ----
     def _setup_admin(self, robots) -> None:
@@ -848,7 +877,9 @@ class FleetManagerNode(Node):
             self._sync_modes(time.monotonic())
             self._check_arms_lost()
             self._check_dock_servers(time.monotonic())
-            for command in self.core.tick():
+            commands = self.core.tick()
+            self._publish_keepout()  # 쥔 구역이 바뀐 마스크를 그 이동 명령보다 먼저 낸다
+            for command in commands:
                 self._dispatch(command, now)
             # 코어가 낸 취소 · 타임아웃을 먼저 처리한 뒤 보낸다
             self._release_arm_goals()

@@ -21,6 +21,7 @@ from launch.substitutions import (
     AndSubstitution,
     LaunchConfiguration,
     NotEqualsSubstitution,
+    NotSubstitution,
     OrSubstitution,
     PythonExpression,
 )
@@ -138,7 +139,7 @@ class WithOverlays(Substitution):
         avoidance = _read(perform_substitutions(context, self._avoidance))
         vision = perform_substitutions(context, self._vision).lower() == "true"
         with_avoidance(data, avoidance, vision)
-        if perform_substitutions(context, self._mask):
+        if perform_substitutions(context, self._mask) == "true":
             merge(data, _read(SHARE / "params" / "keepout.yaml"))
         if perform_substitutions(context, self._strips).strip():
             merge(data, _read(SHARE / "params" / "scan_filter.yaml"))
@@ -165,7 +166,12 @@ class WithOverlays(Substitution):
 def generate_launch_description():
     arg = LaunchConfiguration
     namespace = arg("namespace")
-    keepout = IfCondition(NotEqualsSubstitution(arg("keepout_mask"), ""))
+    # keepout 필터: 마스크 파일을 주거나 관제가 마스크를 내면(keepout_from_fleet). 관제가 내면 마스크 서버는 띄우지 않는다
+    mask_given = NotEqualsSubstitution(arg("keepout_mask"), "")
+    from_fleet = Flag("keepout_from_fleet", arg("keepout_from_fleet"))
+    keepout_on = OrSubstitution(mask_given, from_fleet)
+    keepout = IfCondition(keepout_on)
+    mask_served = IfCondition(AndSubstitution(mask_given, NotSubstitution(from_fleet)))
     filtered = IfCondition(NotEqualsSubstitution(arg("narrow_strips"), ""))
     peers_on = Flag("peer_obstacles", arg("peer_obstacles"))
     wall_on = Flag("follow_wall", arg("follow_wall"))
@@ -175,7 +181,7 @@ def generate_launch_description():
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
     params = ParameterFile(RewrittenYaml(
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
-                                                           arg("keepout_mask"), vision,
+                                                           keepout_on, vision,
                                                            arg("narrow_strips"), peers_on,
                                                            wall_on, mppi_on,
                                                            arg("goal_controller")),
@@ -248,13 +254,14 @@ def generate_launch_description():
     ]
     keepout_nodes = [
         ("nav2_map_server", "map_server", "nav2_map_server::MapServer", "keepout_mask_server",
-         [{"yaml_filename": arg("keepout_mask")}], keepout),
+         [{"yaml_filename": arg("keepout_mask")}], mask_served),
         ("nav2_map_server", "costmap_filter_info_server",
          "nav2_map_server::CostmapFilterInfoServer", "costmap_filter_info_server", [], keepout),
     ]
     managers = [("lifecycle_manager_localization", LOCALIZATION, None, None),
                 ("lifecycle_manager_navigation", NAVIGATION, None, nav_autostart)]
-    keepout_manager = [("lifecycle_manager_keepout", KEEPOUT, keepout, None)]
+    keepout_manager = [("lifecycle_manager_keepout", KEEPOUT, mask_served, None),
+                       ("lifecycle_manager_keepout", KEEPOUT[1:], IfCondition(from_fleet), None)]
 
     # ---- 노드를 프로세스·컴포넌트로 만드는 헬퍼 ----
     def processes(nodes):
@@ -348,6 +355,11 @@ def generate_launch_description():
         DeclareLaunchArgument("keepout_mask", default_value="",
                               description="급행·도크 구역 keepout 마스크 yaml(map_server 형식)."
                                           " 비면 keepout 필터와 그 서버를 띄우지 않는다"),
+        DeclareLaunchArgument("keepout_from_fleet", default_value="false",
+                              description="true면 keepout 마스크를 관제(keepout_dynamic)가"
+                                          " /<로봇>/keepout_filter_mask로 낸다: 마스크 서버 없이"
+                                          " keepout 필터와 costmap_filter_info_server만 띄운다."
+                                          " keepout_mask는 읽지 않는다"),
         DeclareLaunchArgument("vision_obstacles", default_value="false",
                               description="true면 두 costmap의 장애물 층에"
                                           " /<로봇>/vision_obstacles(PointCloud2)를 더한다"),
