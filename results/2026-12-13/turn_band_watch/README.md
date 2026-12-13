@@ -177,3 +177,27 @@ Codex 재검토(2회차, `~/codex-review.md` "TB curve exponent review fixes (ro
    지금 이름은 28 · 38자다. 로그 줄만의 문제이고 동작은 같다.
 3. watch_tb.sh의 shape 검사 · build_tbshape.sh의 시험 실패 전파를 시험이 글자로만 확인한다(행동 시험 아님). 실제 칸에서는 p 3을
    도는 중 파라미터 조회로 확인했고, 어제 설치본 거부는 실제로 돌려 끝 코드 2를 봤다.
+
+## 12-13 15:00 지시: 시뮬 AMCL 값 확인 판 — 판 전 기준 (판을 띄우기 전에 커밋)
+
+가설(사용자): 시뮬은 `launch_parts.SIM_AMCL`(z_hit 0.95 · z_rand 0.05 · max_beams 120 · laser_max_range 12.0 · update_min_d 0.05 ·
+update_min_a 0.05)로 실물 AMCL(`pode/pode_nav_config/params/nav2_params.yaml`: z_hit 0.5 · z_rand 0.5 · max_beams 60 ·
+laser_max_range 100.0 · update_min_d 0.15 · update_min_a 0.1)을 덮는다. z_rand가 낮으면 지도에 없는 카트에 맞은 빔을 강하게 벌주어
+카트 옆에서 방향이 틀어진다.
+
+방법: `TB_AMCL=real`이면 덮어쓰기 파일에 `amcl` 블록으로 SIM_AMCL의 여섯 키를 실물 값으로 다시 덮는다(nav_overrides는 SIM_AMCL 뒤에
+합쳐진다: `sim_nav_params` 202 · 207행, 시험 `test_merged_launch_params_carry_the_real_amcl`). laser_max_range는 지시의 다섯 키에 없지만
+SIM_AMCL이 덮는 키라 "실물 블록과 같게"에 따라 같이 돌린다. 제품 기본값과 다른 실행기는 그대로다. 판이 도는 중에
+`ros2 param get --no-daemon /pode1/amcl <키>`로 여섯 값을 읽어 `<칸>/amcl_params.txt`에 남기고, 기대 값과 다르면 칸을 실패로 끝낸다.
+
+판: pre 장면, 화면 켬, TB_AMCL=real. A3g 두 판 → TB_MIN_DEG=20 TB_SHAPE=2 두 판. 보기 판이라 합격 · 불합격은 정하지 않는다.
+
+확인 기준(사용자 지시 그대로, 판 전 고정):
+- 네 판 모두 AMCL 방향 오차 최대 ≤ 5° → "SIM_AMCL이 원인일 가능성이 크다"
+- 한 판이라도 > 20° → "원인이 아니거나 이것만은 아니다"
+- 그 밖 → "모름"
+- AMCL 방향 오차 최대는 watch_detail.py가 잰 값이다(잰 구간 안, amcl_pose header 시각에 가장 가까운 sim/truth와 비교).
+- 셈에 넣는 판: 그 칸의 amcl_params.txt가 위 실물 여섯 값과 같고(amcl param check OK), 실시간 비 ≥ 0.9(어제 판 기준 2.2절과 같음).
+  아니면 그 판은 무효로 적고 기준 판단에서 뺀다. 네 판이 모두 들지 않으면 "모름"이다.
+- 비교(판단에는 안 씀): 같은 pre 장면의 sim AMCL 판 — A3g `watch_a3g_pre_1213_143052` 두 판(−2 · −2°),
+  20° p 2 `watch_tb_pre_1213_144838` 두 판(−3 · −39°).

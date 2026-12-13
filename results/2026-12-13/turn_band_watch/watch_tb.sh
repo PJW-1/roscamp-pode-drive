@@ -9,6 +9,9 @@
 #   TB_SHAPE(1, 사용자 12-13 14:45): 구간 속도 곡선 지수 p, 1 ~ 5. v = v_min + (v_max - v_min)(1 - t)^p, 1이면 어제 직선
 # 장면: TB_SCENE=pre(기본, 사용자 12-13 14:2x: 카트를 처음부터 (0.90, 0.645)에 놓아 둠, scenes/tb_pre.yaml)
 #   또는 TB_SCENE=drop(어제 판 장면: 로봇 x 0.62를 넘으면 카트가 통로로 미끄러져 들어옴)
+# AMCL: TB_AMCL=sim(기본, launch_parts.SIM_AMCL이 실물 값을 덮은 그대로) 또는 real(사용자 12-13 15:00: SIM_AMCL이 덮는 여섯 키를
+#   실물 nav2_params.yaml 값으로 다시 덮음, 덮어쓰기 파일의 amcl 블록). 어느 쪽이든 판이 도는 중에 /pode1/amcl 값을 읽어
+#   <칸>/amcl_params.txt에 남기고, 기대 값과 다르면 칸을 실패로 끝낸다(amcl param check failed)
 # 짧은 기록: /pode1/plan · plan_kept · amcl_pose · sim/truth · cmd_vel · tf를 <칸>/<장면>/bag에 남기고, controller 로그는
 #   <칸>/<장면>/launch_<시도>.out에 남는다. 칸이 끝나면 watch_detail.py가 구간마다 한 줄을 더 찍는다(멈춤의 시각 · 각 · 낸 쪽,
 #   길 뒤집힘 수, AMCL 방향 오차 최대).
@@ -30,6 +33,7 @@ REPEATS=${REPEATS:-2}
 SLOT1=$HOME/ros2camp/.heavy_run.lock
 HOLD_PID=$WATCH_ROOT/hold.pid
 TB_SCENE=${TB_SCENE:-pre}
+export TB_AMCL=${TB_AMCL:-sim}
 case $TB_SCENE in
   pre) SCENE=$HERE/scenes/tb_pre.yaml; SCEN=tb_pre ;;
   drop) SCENE=$REPO/results/2026-12-12/turn_band/scenes/tb_drop.yaml; SCEN=tb_drop ;;
@@ -81,7 +85,8 @@ case "${1:-}" in
     # 남의 gz sim이 돌면 tune_cell.sh가 끝날 때까지 기다린다(cell.out에 적음)
     bash "$REPO/results/2026-12-11/mppi_a3h/scripts/precheck_home.sh" "$WATCH_DOMAIN" > /dev/null 2>&1 \
       || { say "precheck failed on domain $WATCH_DOMAIN (real topics?): stop"; exit 1; }
-    cell=watch_${1}_${TB_SCENE}_$(date +%m%d_%H%M%S)
+    tag=; [ "$TB_AMCL" = sim ] || tag=_amcl$TB_AMCL
+    cell=watch_${1}_${TB_SCENE}${tag}_$(date +%m%d_%H%M%S)
     RUN=$WATCH_ROOT/$cell
     mkdir -p "$RUN"
     python3 "$REPO/results/2026-12-11/mppi_a3h/scripts/check_setup.py" --install "$TB_BUILD/install" > "$RUN/check_setup.txt" 2>&1 \
@@ -102,6 +107,20 @@ case "${1:-}" in
     python3 "$HERE/watch_line.py" --legs "$RUN/legs" --scene "$SCENE" --follow --until "$RUN/END" --parent $$ \
       --out "$RUN/lines.txt" {rl}>&- &
     lp=$!
+    # 판이 도는 중 /pode1/amcl 값을 읽어 남긴다(SIM_AMCL이 덮는 여섯 키). 노드가 뜰 때까지 기다린다(240 s까지)
+    amcl_read() {
+      local end=$((SECONDS + 240)) k
+      until timeout 15 ros2 param get --no-daemon /pode1/amcl z_hit > /dev/null 2>&1; do
+        [ $SECONDS -lt $end ] || { echo "no /pode1/amcl within 240 s"; return 1; }
+        sleep 3
+      done
+      echo "# $(date '+%F %T') ros2 param get --no-daemon /pode1/amcl <키>"
+      for k in z_hit z_rand max_beams laser_max_range update_min_d update_min_a; do
+        echo "$k $(timeout 15 ros2 param get --no-daemon /pode1/amcl "$k" 2>&1 | tail -1)"
+      done
+    }
+    amcl_read > "$RUN/amcl_params.txt" 2>&1 {rl}>&- &
+    ap=$!
     ODOM_HZ=30 ANGULAR_ACCEL=20 TUNE_LOCK= TUNE_OUT_ROOT=$WATCH_ROOT \
       BENCH_BAG_REGEX='^/pode1/(plan|plan_kept|amcl_pose|sim/truth|cmd_vel|tf|tf_static)$' \
       TUNE_LAUNCH_EXTRA="nav_map_variant:=a1 gui:=true rviz:=true" \
@@ -109,6 +128,12 @@ case "${1:-}" in
       "$RUN/watch_override.yaml" > "$RUN/cell.out" 2>&1
     rc=$?
     touch "$RUN/END"; wait $lp
+    kill $ap 2>/dev/null; wait $ap 2>/dev/null
+    if python3 "$HERE/make_watch_override.py" --amcl-check "$RUN/amcl_params.txt" "$TB_AMCL" > "$RUN/amcl_check.txt" 2>&1; then
+      say "$(cat "$RUN/amcl_check.txt") (TB_AMCL=$TB_AMCL)"
+    else
+      say "amcl param check failed: $(tail -1 "$RUN/amcl_check.txt")"; rc=1
+    fi
     if [ "$1" = tb ]; then  # 플러그인이 실제로 읽은 숫자(configure 줄, 마지막 launch 시도의 로그)
       lo=$(ls -v "$RUN/$SCEN"/launch_*.out 2>/dev/null | tail -1)
       cfg=$(grep -m1 -o 'turn band for [^ ]* on (.*)' "$lo" 2>/dev/null)

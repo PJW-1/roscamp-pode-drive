@@ -464,3 +464,93 @@ def test_build_script_does_not_reuse_old_test_results():
 def test_runner_reads_the_exit_with_the_main_call():
     lines = [x for x in (HERE / "watch_tb.sh").read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]
     assert lines[-1] == 'main "$@"; exit $?'  # 도는 중에 파일을 고쳐도 끝난 뒤 엉뚱한 줄을 읽지 않게
+
+
+# ---- 실물 AMCL 값 판(사용자 12-13 15:00) ----
+
+REAL6 = {"z_hit": 0.5, "z_rand": 0.5, "max_beams": 60, "laser_max_range": 100.0, "update_min_d": 0.15,
+         "update_min_a": 0.1}
+
+
+def test_amcl_keys_are_the_sim_overrides_and_real_values_come_from_nav2_params():
+    assert mw.sim_amcl() == {"z_hit": 0.95, "z_rand": 0.05, "max_beams": 120, "laser_max_range": 12.0,
+                             "update_min_d": 0.05, "update_min_a": 0.05}
+    real = mw.real_amcl()
+    assert real == REAL6 and isinstance(real["max_beams"], int)
+
+
+def test_amcl_real_writes_the_real_block_and_passes(tmp_path):
+    out = tmp_path / "o.yaml"
+    n = mw.numbers({})
+    mw.write(n, out, amcl="real")
+    data = yaml.safe_load(out.read_text())
+    assert data["amcl"] == {"ros__parameters": REAL6}
+    assert mw.errors(out, n, amcl="real") == []
+
+
+def test_amcl_sim_writes_no_block(tmp_path):
+    out = tmp_path / "o.yaml"
+    n = mw.numbers({})
+    mw.write(n, out)
+    assert "amcl" not in yaml.safe_load(out.read_text())
+    assert mw.errors(out, n) == []
+    assert any("amcl" in e for e in mw.errors(out, n, amcl="real"))
+
+
+def test_amcl_block_changes_are_reported(tmp_path):
+    out = tmp_path / "o.yaml"
+    n = mw.numbers({})
+    mw.write(n, out, amcl="real")
+    out.write_text(out.read_text().replace("z_rand: 0.5", "z_rand: 0.4"))
+    assert any("amcl" in e for e in mw.errors(out, n, amcl="real"))
+    assert any("amcl" in e for e in mw.errors(out, n, amcl="sim"))
+
+
+def test_amcl_mode_must_be_sim_or_real():
+    assert mw.amcl_mode({}) == "sim" and mw.amcl_mode({"TB_AMCL": "real"}) == "real"
+    with pytest.raises(ValueError):
+        mw.amcl_mode({"TB_AMCL": "Real"})
+    mw.numbers({"TB_AMCL": "real"})  # 숫자가 아닌 TB_ 이름으로 받아 준다
+
+
+def test_merged_launch_params_carry_the_real_amcl(tmp_path):
+    for d in ("sim/fleet_gz_sim", "pc/fleet_core"):  # 이 worktree의 소스로(설치본 아님)
+        sys.path.insert(0, str(mw.REPO / d))
+    from fleet_gz_sim import launch_parts as lp
+    out = tmp_path / "o.yaml"
+    mw.write(mw.numbers({}), out, amcl="real")
+    avoid = mw.REPO / "pode" / lp.AVOIDANCE_PACKAGE / lp.AVOIDANCE_FILE
+    merged = lp.sim_nav_params(mw.REPO / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml",
+                               tmp_path / "m.yaml", overrides=yaml.safe_load(out.read_text()), avoidance=avoid)
+    amcl = yaml.safe_load(Path(merged).read_text())["amcl"]["ros__parameters"]
+    assert {k: amcl[k] for k in REAL6} == REAL6
+    sim = lp.sim_nav_params(mw.REPO / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml",
+                            tmp_path / "s.yaml", avoidance=avoid)
+    assert {k: yaml.safe_load(Path(sim).read_text())["amcl"]["ros__parameters"][k] for k in REAL6} == mw.sim_amcl()
+
+
+def _param_file(tmp_path, values):
+    kind = {int: "Integer", float: "Double"}
+    lines = [f"{k} {kind[type(v)]} value is: {v}" for k, v in values.items()]
+    p = tmp_path / "amcl_params.txt"
+    p.write_text("\n".join(lines) + "\n")
+    return p
+
+
+def test_amcl_param_check(tmp_path):
+    ok, _ = mw.amcl_check(_param_file(tmp_path, REAL6), "real")
+    assert ok
+    assert not mw.amcl_check(_param_file(tmp_path, {**REAL6, "z_rand": 0.05}), "real")[0]
+    assert not mw.amcl_check(_param_file(tmp_path, {k: v for k, v in REAL6.items() if k != "z_hit"}), "real")[0]
+    assert mw.amcl_check(_param_file(tmp_path, mw.sim_amcl()), "sim")[0]
+    bad = tmp_path / "amcl_params.txt"
+    bad.write_text("no /pode1/amcl within 240 s\n")
+    assert not mw.amcl_check(bad, "real")[0]
+
+
+def test_runner_reads_amcl_params_during_the_run():
+    s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+    assert "ros2 param get --no-daemon /pode1/amcl" in s
+    assert '--amcl-check "$RUN/amcl_params.txt" "$TB_AMCL"' in s
+    i = s.index("say \"amcl param check failed")
+    assert "rc=1" in s[i:i + 80]

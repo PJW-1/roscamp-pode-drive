@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import math
 import sys
 from pathlib import Path
@@ -27,7 +28,36 @@ A3G, TB = tb_check.A3G, tb_check.TB
 ENV = {"TB_MIN_DEG": ("min_deg", 29.0), "TB_MAX_DEG": ("max_deg", 75.0), "TB_V_MAX": ("v_max", 0.12),
        "TB_V_MIN": ("v_min", 0.03), "TB_W": ("w", 1.0), "TB_CHECK_S": ("check_s", 1.0),
        "TB_SHAPE": ("shape", 1.0)}  # 곡선 지수(사용자 12-13 14:45): 어제 판 플러그인에는 없어 1(직선)과 같다
-OTHER_TB_ENV = {"TB_COMMIT", "TB_BUILD", "TB_ROOT", "TB_DOMAIN", "TB_SLOT", "TB_SCENE"}  # 숫자가 아닌 TB_ 이름
+OTHER_TB_ENV = {"TB_COMMIT", "TB_BUILD", "TB_ROOT", "TB_DOMAIN", "TB_SLOT", "TB_SCENE", "TB_AMCL"}  # 숫자가 아닌 TB_ 이름
+# AMCL(사용자 12-13 15:00): sim(기본)은 launch_parts.SIM_AMCL이 실물 값을 덮은 그대로, real은 그 키들을 실물 값으로 다시 덮는다
+AMCL_MODES = ("sim", "real")
+NAV2 = REPO / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
+LAUNCH_PARTS = REPO / "sim" / "fleet_gz_sim" / "fleet_gz_sim" / "launch_parts.py"
+
+
+def amcl_mode(env) -> str:
+    mode = env.get("TB_AMCL") or "sim"
+    if mode not in AMCL_MODES:
+        raise ValueError(f"TB_AMCL={mode!r}: use sim or real")
+    return mode
+
+
+def sim_amcl() -> dict:
+    """launch_parts.SIM_AMCL(시뮬이 실물 AMCL에 덮는 값). launch 모듈 없이 읽으려고 소스에서 값만 꺼낸다."""
+    for node in ast.parse(LAUNCH_PARTS.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "SIM_AMCL" for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise ValueError(f"no SIM_AMCL in {LAUNCH_PARTS}")
+
+
+def real_amcl() -> dict:
+    """SIM_AMCL이 덮는 키들의 실물 값(nav2_params.yaml amcl 블록, 타입 그대로: max_beams는 정수)."""
+    real = yaml.safe_load(NAV2.read_text(encoding="utf-8"))["amcl"]["ros__parameters"]
+    return {k: real[k] for k in sim_amcl()}
+
+
+def expected_amcl(mode: str) -> dict:
+    return real_amcl() if mode == "real" else sim_amcl()
 
 
 def numbers(env) -> dict[str, float]:
@@ -62,7 +92,7 @@ class _NoAlias(yaml.SafeDumper):
         return True
 
 
-def write(n: dict[str, float], out: Path) -> None:
+def write(n: dict[str, float], out: Path, amcl: str = "sim") -> None:
     data = yaml.safe_load(BASE.read_text(encoding="utf-8"))
     tb = data["controller_server"]["ros__parameters"][TB]
     for key, v in n.items():
@@ -73,11 +103,14 @@ def write(n: dict[str, float], out: Path) -> None:
     head = ("# 보기 판 덮어쓰기(results/2026-12-13/turn_band_watch/make_watch_override.py가 만듦, 판정용 아님).\n"
             f"# mppi_turnband.yaml 사본에서 {TB}의 숫자만 바꿈: "
             + ", ".join(f"{k} {v:g}" for k, v in n.items()) + "\n")
+    if amcl == "real":  # nav_overrides는 SIM_AMCL 뒤에 합쳐지므로(launch_parts.sim_nav_params) 실물 값이 이긴다
+        data["amcl"] = {"ros__parameters": real_amcl()}
+        head += "# TB_AMCL=real: amcl은 SIM_AMCL 대신 실물 nav2_params.yaml 값\n"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(head + yaml.dump(data, Dumper=_NoAlias, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
-def errors(path: Path, n: dict[str, float]) -> list[str]:
+def errors(path: Path, n: dict[str, float], amcl: str = "sim") -> list[str]:
     err = tb_check.alias_errors(path)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     base = yaml.safe_load(BASE.read_text(encoding="utf-8"))
@@ -100,9 +133,12 @@ def errors(path: Path, n: dict[str, float]) -> list[str]:
     extra = sorted(k for k in set(tb) | set(ref[A3G]) if k not in allowed and tb.get(k) != ref[A3G].get(k))
     if extra:
         err.append(f"{TB} differs from A3g outside the turn band keys: {extra}")
+    want_amcl = {"ros__parameters": real_amcl()} if amcl == "real" else None
+    if data.get("amcl") != want_amcl:
+        err.append(f"amcl block is {data.get('amcl')!r}, want {want_amcl!r} (TB_AMCL={amcl})")
     rest = {k: v for k, v in p.items() if k != TB}
     base_rest = {k: v for k, v in base["controller_server"]["ros__parameters"].items() if k != TB}
-    if rest != base_rest or {k: v for k, v in data.items() if k != "controller_server"} != {
+    if rest != base_rest or {k: v for k, v in data.items() if k not in ("controller_server", "amcl")} != {
             k: v for k, v in base.items() if k != "controller_server"}:
         err.append(f"the file differs from {BASE.name} outside {TB}")
     for c in (A3G, TB, "FollowPathGoal"):
@@ -117,27 +153,50 @@ def shape_of(path: Path) -> float:
     return float(tb.get("turn_band_shape", 1.0))
 
 
+def amcl_check(path: Path, mode: str) -> tuple[bool, str]:
+    """판이 도는 중 'ros2 param get /pode1/amcl <키>'로 남긴 줄('<키> Double value is: 0.5')을 기대 값과 맞춘다."""
+    got = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, _, rest = line.partition(" ")
+        if " value is: " in rest:
+            try:
+                got[key] = float(rest.rsplit(" value is: ", 1)[1])
+            except ValueError:
+                pass
+    want = expected_amcl(mode)
+    bad = [k for k, v in want.items() if k not in got or abs(got[k] - float(v)) > 1e-9]
+    text = " ".join(f"{k}={got.get(k, 'none')}" for k in want)
+    return (not bad), ("OK " if not bad else f"FAIL (want {mode} {want}) ") + text
+
+
 def main(argv=None) -> int:
     import os
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--out", type=Path)
     g.add_argument("--shape-of", type=Path, help="쓴 파일의 곡선 지수를 'repr %%.2f'로 찍는다(watch_tb.sh 확인용)")
+    g.add_argument("--amcl-check", nargs=2, metavar=("PARAMS_TXT", "MODE"),
+                   help="판 중에 읽은 /pode1/amcl 값이 MODE(sim | real) 값과 같은지")
     a = ap.parse_args(argv)
+    if a.amcl_check:
+        ok, text = amcl_check(Path(a.amcl_check[0]), a.amcl_check[1])
+        print("amcl params:", text)
+        return 0 if ok else 1
     if a.shape_of:
         p = shape_of(a.shape_of)
         print(repr(p), "%.2f" % p)  # %.2f는 플러그인 로그(C printf)와 같은 반올림
         return 0
     try:
         n = numbers(os.environ)
+        mode = amcl_mode(os.environ)
     except ValueError as e:
         print("watch override:", e)
         return 1
-    write(n, a.out)
-    err = errors(a.out, n)
+    write(n, a.out, amcl=mode)
+    err = errors(a.out, n, amcl=mode)
     for e in err:
         print("watch override:", e)
-    print("watch override:", "OK" if not err else "FAIL", a.out, " ".join(f"{k}={v:g}" for k, v in n.items()))
+    print("watch override:", "OK" if not err else "FAIL", a.out, " ".join(f"{k}={v:g}" for k, v in n.items()), f"amcl={mode}")
     return 1 if err else 0
 
 
