@@ -40,6 +40,7 @@ PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가�
 YIELD_TRIES = 40  # 비킬 점 후보 가운데 A* 경로를 찾아 볼 개수(가까운 순)
 # ---- 겹침 검사 대상(clean_hold_check, clean_base_check): 전부, 가까운 앞쪽만, 끔 ----
 ALL, AHEAD, OFF = "all", "ahead", "off"
+PREDICT = "predict"  # clean_conflict: 운반 로봇이 곧 지날 띠로 본다
 
 
 # ---- 보낼 goal 하나: 나가기, 줄, 돌아오기, 집 자리 후진 ----
@@ -113,6 +114,8 @@ class CleanJob:
     stuck_count: int = 0
     yields: int = 0
     gaps_seen: dict = field(default_factory=dict)
+    # predict: 로봇마다 (마지막으로 움직였다고 본 시각, 그때 자리)
+    motion: dict = field(default_factory=dict)
     # 붙어 서기: 설 자리(tuck.Tuck), 붙기 전에 가던 줄, 붙어 준 운반 로봇, 닿으면 쓸 복귀 계획
     tuck: tuck.Tuck | None = None
     tuck_line: int = -1
@@ -307,7 +310,8 @@ class Cleaning(CleanAvoid):
         if job.stage == HOME:
             if job.refuge:
                 # 피난 뒤: 잠시 쉬고 바퀴를 새로 시작하지 않고 남은 줄로 나간다
-                if now < job.home_until:
+                # predict: 나가는 길이 운반 로봇이 곧 지날 띠에서 벗어나면 바로 나간다
+                if now < job.home_until and not self._clean_way_out_free(m):
                     return
                 job.refuge = False
                 job.stage = OUT if self._clean_plan.out_edge is not None else LINES
@@ -448,6 +452,14 @@ class Cleaning(CleanAvoid):
             k = job.queue[0]
             if job.wait_line == k and now < job.wait_check_at:
                 return None
+            if self._predicting():
+                # predict: 맨 앞 줄이 겹치면 기다리지 않고 지금 겹치지 않는 첫 줄을 보낸다(줄 순서는 그대로)
+                leg = self._clean_scan(m, job)
+                if leg is not None:
+                    job.queue.remove(leg.line)
+                    job.wait_line = job.wait_since = None
+                    return leg
+                # 보낼 줄이 없으면 아래에서 맨 앞 줄을 지금 규칙대로 기다리고, 다 기다리면 미룬다
             leg = self._line_leg(m, job, k)
             if leg is None:
                 why = "the joined path is not clear after rounding"
@@ -463,6 +475,31 @@ class Cleaning(CleanAvoid):
             if not why:
                 return leg
             self._clean_defer(m, job, k, why)
+
+    def _clean_scan(self, m, job):
+        """predict: 줄 목록 순서대로 지금 보낼 수 있는 첫 줄의 다리(쥐기까지 마침). 없으면 None.
+
+        건너뛴 줄은 목록에 그대로 두고 미룸으로 세지 않는다. 길이 없거나 공유 구역 밖을 지나는 줄은
+        여기서 건너뛰고, 맨 앞에 오면 _clean_line이 지금 규칙대로 미룬다."""
+        passed = []
+        for k in list(job.queue):
+            # 줄 자체가 겹치면 A* 길을 찾지 않는다(보낼 다리는 이 줄을 품는다)
+            why = self._clean_predict_conflict(m, self._leg(LINE, "", list(job.segs[k]), None, k))
+            leg = None
+            if not why:
+                leg = self._line_leg(m, job, k)
+                if leg is None or self._clean_off_floor(leg):
+                    continue
+                leg, why = self._clean_admit(m, leg)
+            if why:
+                passed.append((k, why))
+                continue
+            if passed:
+                first, reason = passed[0]
+                self._event("INFO", "CLEAN_LINE_LATER", f"line {k} before "
+                            f"{[i for i, _ in passed]}: line {first}: {reason}", m.name)
+            return leg
+        return None
 
     def _clean_off_floor(self, leg) -> bool:
         """다리가 공유 구역이 아닌 지점을 지난다(R1): 기다려도 풀리지 않는다."""
@@ -678,7 +715,13 @@ class Cleaning(CleanAvoid):
         why = self._clean_conflict(m, leg, leaving)
         if why:
             return leg, why
-        if self.params.clean_hold_check != ALL or leaving:
+        if self._predicting():
+            # predict: 남이 쥐거나 기다리는 지점은 쥐지 않고 지난다(운반 로봇을 지금보다 더 막지 않는다)
+            held = self.grants.node_holder
+            wanted = {n for o in self._robots.values() if o is not m for n in self._wanted(o)}
+            leg = replace(leg, nodes=tuple(n for n in leg.nodes if held(n) == m.name
+                                           or (held(n) == "" and n not in wanted)))
+        elif self.params.clean_hold_check != ALL or leaving:
             held = self.grants.node_holder
             leg = replace(leg, nodes=tuple(n for n in leg.nodes if held(n) in ("", m.name)))
         return leg, self._clean_take(m, leg)
@@ -688,6 +731,8 @@ class Cleaning(CleanAvoid):
         """leaving: 집으로 피하는 다리가 비켜 주는 운반 로봇. 그 로봇이 청소 로봇이 쥔 지점을
         기다리는 것은 막지 않는다(떠나면 놓는다). 띠와 그 로봇의 base는 다리가 가로지르거나 곧
         벗어나지 않거나 벗어난 뒤 다시 닿으면 막는다. 남이 쥔 지점은 다리가 다가갈 때만 막는다."""
+        if self._predicting():
+            return self._clean_predict_conflict(m, leg, leaving)
         site, grants, reach = self.site, self.grants, self.params.clean_conflict_reach_m
         for node in leg.nodes:
             zone = site.nodes[node].zone
@@ -816,14 +861,97 @@ class Cleaning(CleanAvoid):
     def _band_reach(self) -> float:
         return self.params.clean_yield_band_m / 2 + self.params.footprint_radius_m
 
-    def _ways_meet(self, pts, band) -> bool:
+    def _ways_meet(self, pts, band, reach: float | None = None) -> bool:
         """다리와 띠의 만남. 보내기 검사와 같은 거리(clean_conflict_reach_m)로 봐서 보낸 다리가 곧바로 만나지 않는다."""
-        reach = self.params.clean_conflict_reach_m
+        reach = self.params.clean_conflict_reach_m if reach is None else reach
         if len(pts) < 2 or len(band) < 2:
             one, other = (pts, band) if len(pts) == 1 else (band, pts)
             return _path_gap(one[0], other) <= reach
         return any(_segments_gap(a, b, c, d) <= reach
                    for a, b in pairwise(pts) for c, d in pairwise(band))
+
+    # ---- 움직임 예측(clean_conflict predict): 운반 로봇이 곧 지날 띠와 서 있는 로봇 ----
+    def _predicting(self) -> bool:
+        return self.params.clean_conflict == PREDICT
+
+    def _clean_strip(self, other) -> list:
+        """운반 로봇이 clean_predict_s 안에 지날 꺾은선. 지금 자리에서 시작해 남은 route를 따라
+        (지금 nav_goal 조각은 보고받은 Nav2 경로로) clean_predict_s x 주행 속도에서 자른다.
+        지나간 길은 들지 않으므로 지나간 로봇은 다음 검사에서 겹치지 않는다. route가 없으면 지금 자리 한 점."""
+        p, here, route = self.params, (other.x, other.y), other.route
+        edges = list(route.edges[route.done:]) if route is not None else []
+        nav = self._nav_way(other) if route is not None else None
+        if nav is not None and nav[0] >= route.done:
+            edges = [_Way(tuple(nav[1])), *route.edges[nav[0]:]]
+        limit = p.clean_predict_s * max(p.nav_speed_mps, p.follow_speed_mps)
+        pts = [here]
+        for q in _ahead(here, edges, limit):
+            if math.dist(pts[-1], q) > 1e-9:
+                pts.append(tuple(q))
+        return pts
+
+    def _predict_reach(self) -> float:
+        """선 청소 로봇이 띠에서 이 안이면 만난다: 보내기 거리와 만남 띠 반폭 + 몸 반지름 가운데 큰 값."""
+        return max(self.params.clean_predict_reach_m, self._band_reach())
+
+    def _standing(self, m, other) -> bool:
+        """other가 clean_still_s 동안 clean_still_m보다 덜 움직였는가. 처음 보는 로봇은 서 있다고 본다."""
+        motion, now, here = self._cleaners[m.name].motion, self._clock(), (other.x, other.y)
+        seen = motion.get(other.name)
+        if seen is None or math.dist(seen[1], here) > self.params.clean_still_m:
+            motion[other.name] = (-math.inf if seen is None else now, here)
+        return now - motion[other.name][0] >= self.params.clean_still_s
+
+    def _clean_predict_conflict(self, m, leg, leaving: str = "") -> str:
+        """predict 겹침: 공유 구역 밖 지점, 서 있는 로봇 옆, 운반 로봇이 clean_predict_s 안에 지날 띠.
+        남이 쥔 공유 지점과 남이 기다리는 지점만으로는 막지 않는다(_clean_admit가 쥐지 않고 지나게 한다).
+        leaving: 집으로 피하는 다리가 비켜 주는 운반 로봇. 그 띠에서는 곧 벗어나고 다시 닿지 않아야 한다."""
+        site, p = self.site, self.params
+        for node in leg.nodes:
+            zone = site.nodes[node].zone
+            if zone is None or site.zones[zone].kind != SHARED:
+                return f"{node} is in {zone}, not a shared zone"
+        for other in self._robots.values():
+            if other is m or not other.placed or other.health.fault == OUT_OF_SERVICE:
+                continue
+            if (self._standing(m, other)
+                    and _path_gap((other.x, other.y), leg.points) <= p.clean_conflict_reach_m):
+                return f"{other.name} stands near"
+            strip = self._clean_strip(other)
+            if other.name == leaving:
+                if len(strip) >= 2 and not self._leaves_band(leg.points, strip):
+                    return f"does not leave {other.name}'s way"
+                continue
+            if self._ways_meet(leg.points, strip, p.clean_predict_reach_m):
+                return f"meets {other.name}'s next {p.clean_predict_s:g} s"
+        return ""
+
+    def _clean_way_out_free(self, m) -> bool:
+        """predict: 집 자리에서 나가는 길이 어느 운반 로봇의 곧 지날 띠에도 닿지 않는가. hold면 늘 False."""
+        if not self._predicting():
+            return False
+        plan = self._clean_plan
+        if plan.out_edge is None:
+            return True
+        return not self._clean_predict_conflict(m, self._out_leg(m))
+
+    def _clean_travel(self, m, other) -> tuple:
+        """운반 로봇이 청소 로봇 둘레에서 가는 방향(단위 벡터): 남은 길에서 청소 로봇에 가장 가까운 구간. 없으면 몸 방향."""
+        band = self._clean_band(other, full=True) or [(other.x, other.y)]
+        here = (m.x, m.y)
+        segs = [(a, b) for a, b in pairwise(band) if math.dist(a, b) > 1e-9]
+        if not segs:
+            return (math.cos(other.yaw), math.sin(other.yaw))
+        a, b = min(segs, key=lambda s: point_segment_distance(here, s[0], s[1]))
+        span = math.dist(a, b)
+        return ((b[0] - a[0]) / span, (b[1] - a[1]) / span)
+
+    def _along_its_way(self, here, end, u) -> bool:
+        """predict: here에서 end로 가는 것이 운반 로봇이 가는 쪽으로 옆보다 더 가는가(그 앞으로 달아남)."""
+        if not self._predicting():
+            return False
+        dx, dy = end[0] - here[0], end[1] - here[1]
+        return dx * u[0] + dy * u[1] > abs(dy * u[0] - dx * u[1]) + 1e-9
 
     def _clean_meeting(self, m, job):
         """만난 운반 로봇과 까닭. 기다리는 지점을 쥠, 서 있으면 띠 안의 자리, 달리면 남은 다리, 다가오는 운반 로봇."""
@@ -847,6 +975,17 @@ class Cleaning(CleanAvoid):
             if met is not None:
                 continue
             wanted = [n for n in self._wanted(other) if n in held]
+            if self._predicting():
+                # predict: 쥔 지점을 기다리는 것(서로 기다림)과 곧 지날 띠만 본다
+                strip = self._clean_strip(other)
+                if wanted:
+                    met, why = other, f"{other.name} waits for {wanted} it holds"
+                elif not moving and _path_gap(here, strip) <= self._predict_reach():
+                    met, why = other, f"stands in {other.name}'s next {p.clean_predict_s:g} s"
+                elif moving and self._ways_meet(self._clean_rest(m, job), strip,
+                                                p.clean_predict_reach_m):
+                    met, why = other, f"its way meets {other.name}'s next {p.clean_predict_s:g} s"
+                continue
             band = self._clean_band(other)
             if wanted:
                 met, why = other, f"{other.name} waits for {wanted} it holds"
@@ -949,6 +1088,12 @@ class Cleaning(CleanAvoid):
             leg = None
         how = "backs up" if leg is not None else "goes"
         if leg is None:
+            leg = (self._clean_yield_leg(m, other, ahead_ok=False) if self._predicting()
+                   else self._clean_yield_leg(m, other))
+        if leg is None and self._predicting():
+            # predict: 옆으로 비킬 곳이 없을 때만 운반 로봇이 가는 쪽으로 앞서 가며 붙거나 비킨다(집보다 가깝다)
+            if not at_spot and self._clean_tuck(m, job, other, why, line, ahead_ok=True):
+                return True
             leg = self._clean_yield_leg(m, other)
         refusal = "no place out of its way" if leg is None else self._clean_take(m, leg)
         if refusal:
@@ -991,9 +1136,10 @@ class Cleaning(CleanAvoid):
         return (job.tuck is not None and job.goal_id is None
                 and math.dist((m.x, m.y), job.tuck.spot) <= self.params.arrival_tolerance_m)
 
-    def _clean_tuck(self, m, job, other, why: str, line: int) -> bool:
-        """붙어 서러 가면 True. 같은 운반 로봇에게는 한 번만 붙는다(못 가면 원래 비키기로)."""
-        found = None if job.tuck_for == other.name else self._clean_tuck_leg(m, other)
+    def _clean_tuck(self, m, job, other, why: str, line: int, ahead_ok: bool = False) -> bool:
+        """붙어 서러 가면 True. 같은 운반 로봇에게는 한 번만 붙는다(못 가면 원래 비키기로).
+        ahead_ok: predict에서 운반 로봇이 가는 쪽으로 앞서 가며 붙는 자리도 쓴다."""
+        found = None if job.tuck_for == other.name else self._clean_tuck_leg(m, other, ahead_ok)
         if found is None or self._clean_take(m, found[0]):
             return False
         leg, spot = found
@@ -1004,7 +1150,7 @@ class Cleaning(CleanAvoid):
                     f"{spot.spot[1]:.3f}), {spot.rows} rows left beside: {why}", m.name)
         return True
 
-    def _clean_tuck_leg(self, m, other):
+    def _clean_tuck_leg(self, m, other, ahead_ok: bool = False):
         """통로의 좌표가 큰 쪽 면에 붙어 통로와 나란히 서는 다리와 설 자리. 없으면 None."""
         plan, p, site = self._clean_plan, self.params, self.site
         if p.clean_tuck_rows <= 0:
@@ -1017,11 +1163,13 @@ class Cleaning(CleanAvoid):
         coming = set(self._wanted(other)) | {
             getattr(edge, "b", None) for edge in (route.edges[route.done:] if route else ())}
         along_x = abs(math.cos(m.yaw)) >= abs(math.sin(m.yaw))
+        u = self._clean_travel(m, other) if self._predicting() and not ahead_ok else None
         for axis in ((0, 1) if along_x else (1, 0)):
             spot = tuck.plan(plan.solids, plan.grid.box, here, m.yaw, axis,
                              clear=p.clean_tuck_clear_m, radius=plan.params.robot_radius_m,
                              rows=p.clean_tuck_rows)
-            if spot is None:
+            # predict: 운반 로봇이 가는 쪽으로 앞서 가며 붙는 자리는 쓰지 않는다(비킬 점에서 옆으로 비킨다)
+            if spot is None or (u is not None and self._along_its_way(here, spot.spot, u)):
                 continue
             pts = list(spot.path)
             # 가는 길이 운반 로봇이나 다른 로봇에 가까우면 쓰지 않는다
@@ -1106,6 +1254,11 @@ class Cleaning(CleanAvoid):
     def _clear_of(self, m, other) -> bool:
         """지금 자리가 그 로봇의 띠 밖이고 그 로봇이 기다리는 지점을 쥐지 않았는가."""
         here = (m.x, m.y)
+        if self._predicting():
+            # predict: 곧 지날 띠만 본다. 지나간 로봇은 띠가 앞으로 가므로 바로 벗어난다
+            if _path_gap(here, self._clean_strip(other)) <= self._predict_reach():
+                return False
+            return not set(self._wanted(other)) & set(self.grants.nodes_of(m.name))
         band = self._clean_band(other, full=True) or [(other.x, other.y)]
         if _path_gap(here, band) <= self._band_reach():
             return False
@@ -1137,14 +1290,18 @@ class Cleaning(CleanAvoid):
         for other in others:
             if other.route is None:
                 continue
-            band = self._clean_band(other, full=True)
-            if band is not None and _path_gap(here, band) <= reach:
+            # predict: 남은 길 전체가 아니라 곧 지날 띠에 서 있을 때만 미리 비킨다
+            band = (self._clean_strip(other) if self._predicting()
+                    else self._clean_band(other, full=True))
+            if band is not None and _path_gap(here, band) <= (
+                    self._predict_reach() if self._predicting() else reach):
                 self._clean_make_way(m, other, f"waits on {other.name}'s way to "
                                      f"{other.route.goal}")
                 return
 
-    def _clean_yield_leg(self, m, other):
-        """청소 격자에서 띠와 떨어진, 가는 길이 가장 짧은 점까지 A* 다리. 운반 로봇 앞을 가로지르면 쓰지 않는다."""
+    def _clean_yield_leg(self, m, other, ahead_ok: bool = True):
+        """청소 격자에서 띠와 떨어진, 가는 길이 가장 짧은 점까지 A* 다리. 운반 로봇 앞을 가로지르면 쓰지 않는다.
+        predict에서 ahead_ok가 아니면 운반 로봇이 가는 쪽으로 앞서 가는 자리는 보지 않는다."""
         plan, p, site = self._clean_plan, self.params, self.site
         here, pos = (m.x, m.y), (other.x, other.y)
         band = self._clean_band(other, full=True) or [pos]
@@ -1160,6 +1317,11 @@ class Cleaning(CleanAvoid):
                         if math.isfinite(steps[j, i])
                         for q in [(float(plan.grid.xs[i]), float(plan.grid.ys[j]))])
         spots = [q for _, _, q in ranked]
+        if self._predicting():
+            # predict: 운반 로봇이 가는 쪽으로 앞서 가는 자리는 옆으로 비키는 자리가 없을 때만 본다
+            u = self._clean_travel(m, other)
+            spots = ([q for q in spots if not self._along_its_way(here, q, u)]
+                     + ([q for q in spots if self._along_its_way(here, q, u)] if ahead_ok else []))
         rest = [o for o in self._robots.values() if o is not m and o is not other and o.placed]
         body, start_gap = 2 * p.footprint_radius_m, math.dist(here, pos)
         tries = 0
@@ -1217,6 +1379,10 @@ class Cleaning(CleanAvoid):
         band = self._clean_band(other, full=True) or [pos]
         need = self._band_reach() + p.clean_yield_margin_m
         back = (-math.cos(m.yaw), -math.sin(m.yaw))
+        # predict: 후진이 운반 로봇이 가는 쪽으로 앞서 달아나는 것이면 하지 않는다(비킬 점으로 옆으로 간다)
+        if self._predicting() and self._along_its_way(
+                here, (here[0] + back[0], here[1] + back[1]), self._clean_travel(m, other)):
+            return None
         rest = [o for o in self._robots.values() if o is not m and o is not other and o.placed]
         step = plan.grid.res
         for n in range(1, math.floor(p.clean_backup_max_m / step + 1e-9) + 1):

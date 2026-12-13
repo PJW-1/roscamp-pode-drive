@@ -49,7 +49,10 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_avoid", "clean_avoid_look_m", "clean_avoid_margin_m",
                                   "clean_avoid_map_age_s", "clean_avoid_costmap_topic",
                                   # 돌아가는 다리 띠 반폭(12-13 14:30): 없으면 0(다른 우회 띠와 같은 반폭)
-                                  "clean_avoid_detour_half_m"})
+                                  "clean_avoid_detour_half_m",
+                                  # 움직임 예측 판정(12-14): 없으면 hold(지금 규칙)
+                                  "clean_conflict", "clean_predict_s", "clean_predict_reach_m",
+                                  "clean_still_s", "clean_still_m"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 

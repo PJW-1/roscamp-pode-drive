@@ -1,0 +1,268 @@
+"""청소 줄 겹침의 움직임 예측(clean_conflict predict): 쥔 지점 대신 운반 로봇이 곧 지날 띠로 본다.
+
+교통 층(ZoneTraffic)만 v7 지도로 세우고 보고와 결과를 손으로 넣는다(test_zone_cleaning의 World).
+운반 pode1은 E-2 -> E-3 -> Q2로 동쪽으로 가고, 청소 로봇은 나가기를 끝내 출발점(0.1375, 0.2875)에 있다.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+
+import pytest
+from fleet_core.common.params import load_params
+from fleet_core.traffic.zone.cleaning import HOME, LINE, LINES, YIELD
+from fleet_core.traffic.zone.routes import Route
+from test_zone_cleaning import CLEANER_NAME, World
+from test_zone_clean_conflict import _traffic
+
+# 아래 통로 동쪽 줄 13(0.66 -> 1.26, y 0.2375)과 그 아래 줄 12. 줄 2(y 0.4875)는 E-2 · E-3 통로에서 멀다
+EAST, BELOW, FREE = 13, 12, 2
+
+
+def _params(mode):
+    return replace(load_params(), clean_conflict=mode)
+
+
+def _out_done(mode):
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, params=_params(mode))
+    w.step()
+    out = w.moves()[-1]
+    w.pos[CLEANER_NAME] = (out.x, out.y)
+    w.report()
+    w.finish(out.goal_id)
+    assert w.job.stage == LINES
+    return w
+
+
+def _drive_east(w, x0=0.38, steps=3):
+    """pode1이 E-2에서 동쪽으로 달린다(2 cm씩). 남은 route는 E-2 -> E-3 -> Q2."""
+    site, m = w.site, w.t._robots["pode1"]
+    m.route = Route("Q2", [site.edge("E-2", "E-3"), site.edge("E-3", "Q2")])
+    for i in range(steps):
+        w.pos["pode1"] = (x0 + 0.02 * i, 0.24)
+        w.step()
+    return m
+
+
+def _lines_sent(w):
+    return [e for e in w.events("CLEAN_SENT") if e.detail.startswith("line ")]
+
+
+def test_default_is_hold_and_unknown_modes_are_refused():
+    assert load_params().clean_conflict == "hold"
+    with pytest.raises(ValueError):
+        _params("guess")
+
+
+# ---- (a) 쥔 공유 지점은 그것만으로 막지 않는다 ----
+@pytest.mark.parametrize(("mode", "why"), [("hold", "E-2 is held by pode1"), ("predict", "")])
+def test_a_node_held_far_from_its_holder(mode, why):
+    t, me, other, leg = _traffic(clean_conflict=mode)
+    assert t.grants.take("pode1", [], ["E-2"])  # pode1은 Q2에 서 있다: E-2에서 1.3 m
+    assert t._clean_conflict(me, leg) == why
+    sent, refusal = t._clean_admit(me, leg)
+    if mode == "predict":
+        # 보내되 남이 쥔 지점은 쥐지 않는다
+        assert refusal == "" and sent.nodes == ()
+    else:
+        assert refusal == why
+    assert t.grants.node_holder("E-2") == "pode1"
+
+
+def test_predict_does_not_take_a_node_another_robot_waits_for():
+    t, me, other, leg = _traffic(clean_conflict="predict")
+    t.grants.note_waiting("pode1", ("E-2",))
+    sent, refusal = t._clean_admit(me, leg)
+    assert refusal == "" and sent.nodes == ()
+    assert t.grants.node_holder("E-2") == ""
+
+
+def test_predict_still_refuses_a_node_outside_the_shared_zones():
+    t, me, other, leg = _traffic(clean_conflict="predict")
+    leg = replace(leg, nodes=("W",))
+    assert t._clean_conflict(me, leg) == "W is in WORK_DOCK, not a shared zone"
+
+
+# ---- (b) 서 있는 로봇만 "stands near" ----
+def test_only_a_standing_robot_stands_near():
+    t, me, other, leg = _traffic(clean_conflict="predict")
+    now = [0.0]
+    t._clock = lambda: now[0]
+    other.x, other.y = 0.38, 0.47  # 다리에서 0.17 m, route가 없어 띠는 이 한 점(0.20 안)
+    t._clean_strip = lambda o: [(5.0, 5.0)]  # 띠는 멀리 두고 서 있음만 본다
+    t._cleaners["pode3"].motion.clear()  # tick이 Q2에서 본 기록을 지운다
+    assert t._clean_conflict(me, leg) == "pode1 stands near"  # 처음 보면 서 있다고 본다
+    now[0], other.x = 0.5, 0.42  # 0.5 s에 4 cm: 달린다
+    assert t._clean_conflict(me, leg) == ""
+    now[0] = 0.5 + t.params.clean_still_s  # 그 자리에 clean_still_s 서 있다
+    assert t._clean_conflict(me, leg) == "pode1 stands near"
+
+
+# ---- (c)(d) 곧 지날 띠에 닿는 줄은 건너뛰고 다른 줄을 보낸다 ----
+def test_the_strip_runs_from_the_robot_along_its_route_for_predict_s():
+    w = _out_done("predict")
+    m = _drive_east(w)
+    strip = w.t._clean_strip(m)
+    p = w.params
+    assert strip[0] == (m.x, m.y)
+    length = sum(math.dist(a, b) for a, b in zip(strip, strip[1:]))
+    assert length == pytest.approx(p.clean_predict_s * max(p.nav_speed_mps, p.follow_speed_mps))
+    assert strip[1] == w.site.node_pose("E-3")
+
+
+def test_a_line_crossing_a_moving_robots_strip_is_passed_over_for_a_free_line():
+    w = _out_done("predict")
+    job = w.job
+    job.queue = [EAST, BELOW, FREE] + [k for k in job.queue if k not in (EAST, BELOW, FREE)]
+    _drive_east(w)
+    sent = _lines_sent(w)
+    assert sent and sent[0].detail.startswith(f"line {FREE} ")
+    later = w.events("CLEAN_LINE_LATER")
+    assert later and later[0].detail.startswith(f"line {FREE} before [{EAST}, {BELOW}")
+    assert f"meets pode1's next {w.params.clean_predict_s:g} s" in later[0].detail
+    # 건너뛴 줄은 순서 그대로 남고 미룸으로 세지 않는다
+    assert job.queue[:2] == [EAST, BELOW]
+    assert not job.deferrals and not w.events("CLEAN_LINE_WAIT")
+
+
+def test_hold_waits_in_front_of_the_first_line_instead():
+    w = _out_done("hold")
+    job = w.job
+    job.queue = [EAST, BELOW, FREE] + [k for k in job.queue if k not in (EAST, BELOW, FREE)]
+    _drive_east(w)
+    assert not _lines_sent(w)
+    waits = w.events("CLEAN_LINE_WAIT")
+    assert waits and waits[0].detail.startswith(f"line {EAST}: ")
+
+
+# ---- (e) 지나가면 바로 간다 ----
+def test_the_wait_ends_as_soon_as_the_robot_has_passed():
+    w = _out_done("predict")
+    job = w.job
+    job.queue = [EAST, BELOW]
+    m = _drive_east(w)
+    assert not _lines_sent(w)
+    waits = w.events("CLEAN_LINE_WAIT")
+    assert waits and waits[0].detail == f"line {EAST}: meets pode1's next 6 s"
+    # pode1이 줄 13 동쪽 끝을 지나 Q2 앞에 왔다(E-3 -> Q2 위)
+    m.route.done = 1
+    passed_at = w.now
+    x = 1.51
+    while not _lines_sent(w) and w.now < passed_at + w.params.clean_wait_check_s + 0.15:
+        w.pos["pode1"] = (x, 0.16)
+        x = min(x + 0.012, 1.66)
+        w.step()
+    # 다음 다시 보기(clean_wait_check_s 안)에서 바로 보낸다
+    sent = _lines_sent(w)
+    assert sent and sent[0].detail.startswith(f"line {EAST} ")
+    assert not job.deferrals
+
+
+def test_nothing_free_for_wait_max_defers_as_today():
+    w = _out_done("predict")
+    job = w.job
+    job.queue = [EAST, BELOW]
+    m = _drive_east(w)
+    for _ in range(round(w.params.clean_wait_max_s / 0.1) + 5):
+        w.pos["pode1"] = (0.44, 0.24)  # 그 자리에서 달리는 것처럼 띠는 그대로
+        m.route.done = 0
+        w.step()
+    deferred = w.events("CLEAN_LINE_DEFERRED")
+    assert deferred and deferred[0].detail.startswith(f"line {EAST} (1): ")
+
+
+def _at_refuge(mode):
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, params=_params(mode))
+    w.step()
+    job = w.job
+    w.out.clear()
+    job.stage, job.refuge = HOME, True
+    job.home_until = w.now + w.params.clean_yield_wait_s
+    w.t._robots[CLEANER_NAME].goal = None
+    job.goal_id = None
+    return w
+
+
+@pytest.mark.parametrize(("mode", "leaves"), [("hold", False), ("predict", True)])
+def test_the_refuge_wait_ends_when_the_way_out_is_free(mode, leaves):
+    w = _at_refuge(mode)
+    w.step()
+    w.step()
+    assert bool(w.events("CLEAN_SENT")) is leaves
+    assert (w.job.stage != HOME) is leaves
+
+
+def test_the_refuge_wait_holds_while_a_transport_is_about_to_pass_the_way_out():
+    w = _at_refuge("predict")
+    site, m = w.site, w.t._robots["pode1"]
+    # pode1이 E-2에서 E-1(나가는 길 끝 옆)로 온다
+    m.route = Route("E-1", [site.edge("E-2", "E-1")])
+    for x in (0.38, 0.36, 0.34):
+        w.pos["pode1"] = (x, 0.24)
+        w.step()
+    assert not w.events("CLEAN_SENT") and w.job.stage == HOME
+    m.route.done = 1  # 지나서 E-1에 섰다가 떠났다
+    m.route = None
+    w.pos["pode1"] = site.node_pose("P-3")
+    w.step()
+    w.step()
+    assert w.events("CLEAN_SENT")
+
+
+# ---- (f) 비키기: 운반 로봇이 가는 쪽으로 앞서 달아나지 않는다 ----
+# 위 통로 서쪽 끝: pode1은 M_E -> O_IN 위 (0.9, 0.598)에서 서쪽으로 오고(6 s 띠가 O_IN까지),
+# 청소 로봇은 O_IN 옆 (0.438, 0.613)에 서 있다
+YIELD_AT = (0.438, 0.613)
+
+
+def _coming_west(mode):
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, params=_params(mode))
+    w.pos[CLEANER_NAME] = YIELD_AT
+    w.step()
+    t, site = w.t, w.site
+    me, other = t._robots[CLEANER_NAME], t._robots["pode1"]
+    other.x, other.y = 0.9, 0.598
+    other.route = Route("O_IN", [site.edge("M_E", "O_IN")])
+    me.yaw = 0.0
+    return w, me, other
+
+
+def _along_aside(w, me, other, end):
+    u = w.t._clean_travel(me, other)
+    dx, dy = end[0] - me.x, end[1] - me.y
+    return dx * u[0] + dy * u[1], abs(dy * u[0] - dx * u[1])
+
+
+def test_the_yield_spot_is_aside_not_ahead_of_the_transport():
+    w, me, other = _coming_west("hold")
+    along, aside = _along_aside(w, me, other, w.t._clean_yield_leg(me, other).points[-1])
+    assert along > aside  # 지금 규칙: 길을 따라 서쪽으로 앞서 간다
+    w, me, other = _coming_west("predict")
+    along, aside = _along_aside(w, me, other, w.t._clean_yield_leg(me, other).points[-1])
+    assert along <= aside
+    # 비키기 전체에서도 옆으로 간다(후진은 서쪽이라 하지 않는다)
+    assert w.t._clean_backup_leg(me, other) is None
+    assert w.t._clean_make_way(me, other, "test")
+    assert w.job.leg.kind == YIELD
+    along, aside = _along_aside(w, me, other, w.job.leg.points[-1])
+    assert along <= aside
+
+
+def test_backing_up_along_its_way_is_refused_in_predict_only():
+    for mode, refused in (("hold", False), ("predict", True)):
+        w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, params=_params(mode))
+        w.step()
+        t, site = w.t, w.site
+        me, other = t._robots[CLEANER_NAME], t._robots["pode1"]
+        other.x, other.y = site.node_pose("E-3")
+        other.route = Route("Q2", [site.edge("E-3", "Q2")])
+        me.x, me.y, me.yaw = 1.0, 0.22, math.pi  # 마주 본다: 후진은 동쪽, 운반 로봇이 가는 쪽
+        u = t._clean_travel(me, other)
+        assert u[0] > 0.99
+        assert t._along_its_way((me.x, me.y), (me.x + 1.0, me.y), u) is refused
+
+
+def test_a_line_leg_is_still_kind_line():
+    w = _out_done("predict")
+    _drive_east(w)
+    assert w.job.leg is not None and w.job.leg.kind == LINE and w.job.leg.line == FREE
