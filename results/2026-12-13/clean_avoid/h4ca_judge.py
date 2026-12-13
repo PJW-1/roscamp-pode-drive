@@ -112,8 +112,8 @@ def cleaner_facts(run: Path) -> dict:
             silent_stands(seq, lap_start, laps_end, mine),
             "clean_stuck": sum(1 for e in mine if e[1] == "CLEAN_STUCK"), "n_truth": len(seq),
             "avoid_counts": {c: sum(1 for e in mine if e[1] == c) for c in
-                             ("CLEAN_AVOID_STOP", "CLEAN_AVOID_AROUND", "CLEAN_AVOID_GAP", "CLEAN_AVOID_RETRY",
-                              "CLEAN_SKIPPED", "CLEAN_LEG_REFUSED")}}
+                             ("CLEAN_AVOID_STOP", "CLEAN_AVOID_PLAN", "CLEAN_AVOID_AROUND", "CLEAN_AVOID_GAP",
+                              "CLEAN_AVOID_RETRY", "CLEAN_SKIPPED", "CLEAN_LEG_REFUSED")}}
 
 
 def run_h4_judge(run: Path) -> tuple[dict, dict]:

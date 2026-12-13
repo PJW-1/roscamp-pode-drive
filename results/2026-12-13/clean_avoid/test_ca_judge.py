@@ -1082,3 +1082,25 @@ def test_scene_env_turns_on_the_path_check_only_with_1():
     for bad in ("true", "yes", "2", " 1"):
         with pytest.raises(ValueError):
             cs.apply_env({"CA_PATH_CHECK": bad})
+
+
+
+# ---- 길 검사 기록(12-13 B3, 판정 아님) ----
+def test_plan_waits_pair_each_ask_with_the_next_decision_on_its_line():
+    mine = [(10.0, "CLEAN_AVOID_STOP", "pode3", "line 1: lethal ahead at (0.400, 0.412), stops at (0.200, 0.412)"),
+            (11.1, "CLEAN_AVOID_PLAN", "pode3", "line 1: asks the planner for a path to (0.600, 0.412), stands still up to 2 s"),
+            (11.4, "CLEAN_AVOID_GAP", "pode3", "line 12 (0.1, 0.9)-(0.2, 0.9), 0.10 m: x, retries at the end of the lap"),
+            (11.6, "CLEAN_AVOID_AROUND", "pode3", "line 1: goes around to (0.600, 0.412) along the planned path (40 points), "
+                                                 "skips (0.200, 0.412)-(0.600, 0.412)"),
+            (20.0, "CLEAN_AVOID_PLAN", "pode3", "line 6: asks the planner for a path to (1.560, 0.637), stands still up to 2 s"),
+            (22.1, "CLEAN_AVOID_GAP", "pode3", "line 6 (1.180, 0.637)-(1.860, 0.637), 0.68 m: the go-around leg is "
+                                              "refused: the planner did not answer in 2 s, retries at the end of the lap"),
+            (30.0, "CLEAN_AVOID_PLAN", "pode3", "line 9: asks the planner for a path to (1.0, 0.8), stands still up to 2 s")]
+    assert cj.plan_waits(mine) == [[11.1, 1, 0.5, "CLEAN_AVOID_AROUND"], [20.0, 6, 2.1, "CLEAN_AVOID_GAP"],
+                                   [30.0, 9, None, None]]
+
+
+def test_facts_count_the_planner_asks():
+    seq, ev = s1_run()
+    f = facts("s1", seq, ev)
+    assert f["counts"]["CLEAN_AVOID_PLAN"] == 0 and f["plan_waits"] == []
