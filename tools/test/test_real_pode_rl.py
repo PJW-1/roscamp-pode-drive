@@ -26,6 +26,8 @@ OLD_PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_c
                 "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
                 "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
                 "pode/pode_delay_comp")
+# TB 키트(사용자 12-13 15:40)가 기본 배포에 더한 패키지: RL이 아니다
+KIT_PACKAGES = ("pode/pode_turn_band",)
 
 sys.path.insert(0, str(KIT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -421,8 +423,13 @@ def test_deploy_rl_lines_are_behind_with_rl():
     for i, line in enumerate(text.splitlines()):
         if line.lstrip().startswith("#") or line in defs:
             continue
-        if re.search(r"rl_pkg|rl_yaml|onnxruntime|pode_rl_controller|--packages-select", line):
+        # --packages-select는 RL 빌드 줄로 본다. TB 키트가 안내하는 pode_turn_band 빌드 줄 하나만 RL이 아니다
+        tb_build = re.search(r"--packages-select pode_turn_band(\s|$)", line)
+        if re.search(r"rl_pkg|rl_yaml|onnxruntime|pode_rl_controller", line) or (
+                "--packages-select" in line and not tb_build):
             assert i in rows, f"deploy.sh:{i + 1} reaches RL outside the WITH_RL block: {line}"
+        if tb_build:
+            assert "pode_rl_controller" not in line and i not in rows, line
     # 기본 패키지 목록에는 RL이 없다
     assert "pode_rl_controller" not in re.search(r"^packages=\(([^)]*)\)", text, re.M).group(1)
 
@@ -480,7 +487,7 @@ def test_deploy_default_touches_no_rl(tmp_path, extra):
     want = ["ssh pinky@robot mkdir -p ~/nav2fleet_ws/src/interfaces ~/nav2fleet_ws/src/pode "
             "~/nav2fleet_real"]
     want += [f"rsync -a --no-times --checksum --delete TMP/{pkg}/ pinky@robot:~/nav2fleet_ws/src/{pkg}/"
-             for pkg in OLD_PACKAGES]
+             for pkg in OLD_PACKAGES + KIT_PACKAGES]
     want.append("rsync -a TMP/tools/real_pode/ pinky@robot:~/nav2fleet_real/")
     assert got == want
 
