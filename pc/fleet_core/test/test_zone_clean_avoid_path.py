@@ -16,7 +16,7 @@ from fleet_core.common.commands import EventOut, MoveCmd, PlanPathCmd
 from fleet_core.common.params import DEFAULT_PARAMS, load_params
 from fleet_core.fleet_map import load_fleet_map
 from fleet_core.manager import FleetManager
-from fleet_core.traffic.zone.clean_avoid import path_poses, path_touch
+from fleet_core.traffic.zone.clean_avoid import SAMPLE_SLACK_M, path_poses, path_touch
 from test_zone_clean_avoid import S1_BOX, S2_CART, _codes, _feed, _gap_event, _stop_on
 from test_zone_cleaning import CLEANER_NAME, World
 
@@ -30,6 +30,16 @@ def _world(**over):
 
 def _asks(w):
     return [o for o in w.out if isinstance(o, PlanPathCmd)]
+
+
+def _stop_and_ask(w, k, rect):
+    """줄 k에서 rect 앞에 멈추고, 취소 뒤 정착 시간(arrival_settle_s)이 지나 planner에 물을 때까지 걸음을 잇는다."""
+    a, b = _stop_on(w, k, rect)
+    stopped = w.now
+    while not _asks(w):
+        assert w.now - stopped < w.params.arrival_settle_s + 0.5, "never asked the planner"
+        w.step()
+    return a, b
 
 
 def _answer(w, points, reason=""):
@@ -57,12 +67,23 @@ def _s1_south(w):
 def test_the_margin_boundary_is_three_centimetres_in_front_of_the_body():
     # 몸 앞 변은 x 0.040(y -0.021 ~ 0.021). 그 앞 0.03 안이면 닿고, 넘으면 닿지 않는다
     pose = [(0.0, 0.0, 0.0)]
-    for gap, touches in ((0.029, True), (0.030, True), (0.031, False)):
+    # 표본 사이에서 몸이 움직이는 만큼(SAMPLE_SLACK_M)을 더해 본다: 표본 사이 어디서도 여유 0.03이 지켜진다
+    edge = 0.03 + SAMPLE_SLACK_M
+    for gap, touches in ((edge - 0.001, True), (edge, True), (edge + 0.001, False)):
         rect = (0.040 + gap, -0.01, 0.30, 0.01)
         assert bool(path_touch(pose, [rect], None, 0.03)) == touches, gap
     # 돌린 몸: 북쪽을 보면 앞 변이 y 0.040
-    assert path_touch([(0.0, 0.0, math.pi / 2)], [(-0.01, 0.069, 0.01, 0.2)], None, 0.03)
-    assert not path_touch([(0.0, 0.0, math.pi / 2)], [(-0.01, 0.071, 0.01, 0.2)], None, 0.03)
+    assert path_touch([(0.0, 0.0, math.pi / 2)], [(-0.01, 0.040 + edge - 0.001, 0.01, 0.2)], None, 0.03)
+    assert not path_touch([(0.0, 0.0, math.pi / 2)], [(-0.01, 0.040 + edge + 0.001, 0.01, 0.2)], None, 0.03)
+
+
+def test_the_slack_covers_the_largest_move_between_samples():
+    # 표본 사이 몸 위 점이 움직이는 거리의 반: 곧은 걸음 1 cm, 제자리 돌기 5°(가장 먼 꼭짓점 0.0845 m)
+    poses = path_poses([(0.0, 0.0), (0.30, 0.0), (0.30, 0.30)], math.pi, -math.pi / 2)
+    from fleet_core.traffic.zone.clean_avoid import body_at
+    worst = max(max(math.dist(p, q) for p, q in zip(body_at(*a), body_at(*b), strict=True))
+                for a, b in zip(poses, poses[1:], strict=False))
+    assert worst / 2 <= SAMPLE_SLACK_M + 1e-9
 
 
 def test_a_rect_inside_the_body_touches():
@@ -81,7 +102,7 @@ def test_path_poses_turn_in_place_at_both_ends_and_walk_in_small_steps():
 # ---- 길이 닿지 않으면 그 길을 따라가는 다리로 보낸다 ----
 def test_a_clear_planned_path_is_sent_as_a_follow_path_leg():
     w = _world()
-    a, b = _stop_on(w, 0, S1_BOX)
+    a, b = _stop_and_ask(w, 0, S1_BOX)
     codes = _codes(w)
     # 띠 검사(0.185)는 줄 0을 거절하지만, 길 검사는 띠를 보지 않고 planner에 묻는다
     assert "CLEAN_AVOID_STOP" in codes and "CLEAN_AVOID_PLAN" in codes
@@ -120,7 +141,7 @@ def test_a_clear_planned_path_is_sent_as_a_follow_path_leg():
 # ---- 닿으면 건너뛴다 ----
 def test_a_path_into_the_parking_keepout_is_skipped():
     w = _world()
-    _stop_on(w, 0, S1_BOX)
+    _stop_and_ask(w, 0, S1_BOX)
     _answer(w, _s1_south(w))
     codes = _codes(w)
     assert "CLEAN_AVOID_AROUND" not in codes and not w.moves("nav_goal")
@@ -132,7 +153,7 @@ def test_a_path_into_the_parking_keepout_is_skipped():
 
 def test_a_path_through_a_lethal_cell_is_skipped():
     w = _world()
-    _stop_on(w, 0, S1_BOX)
+    _stop_and_ask(w, 0, S1_BOX)
     ask = _asks(w)[-1]
     # 줄 위를 곧게 지나 상자를 뚫는 길
     _answer(w, [w.pos[CLEANER_NAME], (ask.x, ask.y)])
@@ -144,7 +165,7 @@ def test_a_path_through_a_lethal_cell_is_skipped():
 # ---- planner가 실패하거나 늦으면 건너뛴다 ----
 def test_a_planner_failure_skips_the_rest_of_the_line():
     w = _world()
-    _stop_on(w, 0, S1_BOX)
+    _stop_and_ask(w, 0, S1_BOX)
     _answer(w, [], "ABORTED")
     assert "CLEAN_AVOID_AROUND" not in _codes(w)
     assert "the planner gave no path (ABORTED)" in _gap_event(w).detail
@@ -152,10 +173,10 @@ def test_a_planner_failure_skips_the_rest_of_the_line():
 
 def test_no_answer_in_time_skips_and_a_late_answer_is_dropped():
     w = _world()
-    _stop_on(w, 0, S1_BOX)
+    _stop_and_ask(w, 0, S1_BOX)
     ask = _asks(w)[-1]
     limit = w.params.clean_avoid_path_timeout_s
-    started = w.now
+    started = w.now - 0.1  # 물은 걸음 시각
     while w.now - started < limit - 0.15:
         w.step()
         assert "CLEAN_AVOID_GAP" not in _codes(w)
@@ -171,7 +192,7 @@ def test_no_answer_in_time_skips_and_a_late_answer_is_dropped():
 
 def test_an_answer_for_another_request_is_ignored():
     w = _world()
-    _stop_on(w, 0, S1_BOX)
+    _stop_and_ask(w, 0, S1_BOX)
     ask = _asks(w)[-1]
     w.t.on_plan_path(CLEANER_NAME, ask.plan_id + 1000, _s1_north(w), "")
     w.step()
@@ -182,7 +203,7 @@ def test_an_answer_for_another_request_is_ignored():
 
 def test_another_leg_sent_while_asking_drops_the_ask_as_a_gap():
     w = _world()
-    _stop_on(w, 0, S1_BOX)
+    _stop_and_ask(w, 0, S1_BOX)
     m, job = w.t._robots[CLEANER_NAME], w.job
     leg = w.t._line_leg(m, job, job.queue[0])
     w.t._clean_send(m, job, leg)
@@ -194,7 +215,7 @@ def test_another_leg_sent_while_asking_drops_the_ask_as_a_gap():
 
 def test_an_old_costmap_at_answer_time_skips():
     w = _world()
-    _stop_on(w, 0, S1_BOX)
+    _stop_and_ask(w, 0, S1_BOX)
     # 답을 볼 때 비용 지도가 clean_avoid_map_age_s보다 오래됐다
     _feed(w, [S1_BOX], at=w.now - w.params.clean_avoid_map_age_s - 0.5)
     _answer(w, _s1_north(w))
@@ -225,6 +246,8 @@ def test_switched_off_keeps_the_strip_check_and_asks_no_planner():
 def test_the_path_check_does_nothing_while_clean_avoid_is_off():
     w = World(params=replace(load_params(), clean_avoid_path_check=True))
     _stop_on(w, 6, S2_CART)
+    for _ in range(20):
+        w.step()
     assert not _asks(w)
     assert not any(c.startswith("CLEAN_AVOID") for c in _codes(w))
 
@@ -232,7 +255,7 @@ def test_the_path_check_does_nothing_while_clean_avoid_is_off():
 def test_the_retry_line_still_gives_up_without_asking():
     # 바퀴 끝 다시 시도 줄에서 또 막히면 묻지 않고 CLEAN_SKIPPED(지금 흐름 그대로)
     w = _world()
-    _stop_on(w, 0, S1_BOX)
+    _stop_and_ask(w, 0, S1_BOX)
     _answer(w, _s1_south(w))
     job = w.job
     job.queue, job.waiting = [], []
@@ -292,3 +315,106 @@ def test_plan_path_cmd_is_a_plain_output():
     cmd = PlanPathCmd("pode3", 4, 0.5, 0.3, 0.0)
     assert not isinstance(cmd, (MoveCmd, EventOut))
     assert (cmd.robot, cmd.plan_id, cmd.x, cmd.y, cmd.yaw) == ("pode3", 4, 0.5, 0.3, 0.0)
+
+
+
+# ---- Codex 12-13 19:15 지적 ----
+def test_the_check_uses_the_rounded_path_the_robot_drives():
+    # 로봇(pode_fsm)은 받은 길의 모서리를 turn_radius_m 0.10으로 둥글게 깎아 따라간다. 꺾은선은 비켜 가도 깎은 안쪽이
+    # 금지 사각형에 닿으면 건너뛴다
+    from fleet_core.coverage import rounded
+    from fleet_core.fleet_map.fleet_map import TURN_RADIUS_M
+    pts = [(0.0, 0.0), (0.40, 0.0), (0.40, 0.40)]
+    # 깎은 호(중심 (0.30, 0.10), 반지름 0.10)는 모서리 (0.40, 0.0)에서 이등분선을 따라 0.041 안쪽을 지난다. 이등분선 위
+    # 모서리에서 0.131인 점: 두 변에서 0.0926(몸 반폭 0.056 + 여유 0.03 + 표본 여유 0.005 = 0.091 밖), 모서리 제자리
+    # 돌기(뒤 모서리 0.0845 + 0.035 = 0.1195) 밖이라 꺾은선은 닿지 않고, 호에서는 0.0895라 닿는다
+    t = 0.131
+    px, py = 0.40 - t / math.sqrt(2), t / math.sqrt(2)
+    rect = (px, py, px + 0.0001, py + 0.0001)
+    poly_hit = path_touch(path_poses(pts, 0.0, math.pi / 2), [rect], None, 0.03)
+    round_hit = path_touch(path_poses(rounded(pts, TURN_RADIUS_M), 0.0, math.pi / 2), [rect], None, 0.03)
+    assert not poly_hit and round_hit
+    from fleet_core.traffic.zone.clean_avoid import driven_path
+    assert driven_path(pts) == rounded(pts, TURN_RADIUS_M)
+
+
+def test_it_asks_only_after_the_cancel_settles():
+    # 멈추며 줄 goal을 거둔 뒤 arrival_settle_s 동안은 묻지 않는다(로봇이 아직 움직이고 있을 수 있다)
+    w = _world()
+    _stop_on(w, 0, S1_BOX)
+    m = w.t._robots[CLEANER_NAME]
+    assert not _asks(w) and m.goal is None
+    while w.now < m.settle_until - 1e-9:
+        assert not _asks(w)
+        w.step()
+    w.step()
+    assert _asks(w) and "CLEAN_AVOID_PLAN" in _codes(w)
+
+
+def test_it_skips_when_it_cannot_ask_in_time():
+    # 정착을 기다리다 다른 goal이 살아 있어 묻지 못한 채 상한(정착 + 답 상한)을 넘으면 건너뛴다
+    w = _world()
+    _stop_on(w, 0, S1_BOX)
+    m = w.t._robots[CLEANER_NAME]
+    m.settle_until = w.now + 100.0
+    for _ in range(int((w.params.arrival_settle_s + w.params.clean_avoid_path_timeout_s) / 0.1) + 3):
+        w.step()
+    assert not _asks(w)
+    assert "did not settle to ask the planner" in _gap_event(w).detail
+    assert w.job.avoid_plan is None
+
+
+def test_an_answer_used_late_is_stale():
+    # 제때 받은 답이라도 쓰지 못하고 1 s 넘게 지나면(보류 등) 건너뛴다
+    w = _world()
+    _stop_and_ask(w, 0, S1_BOX)
+    ask = _asks(w)[-1]
+    m = w.t._robots[CLEANER_NAME]
+    w.t.on_plan_path(CLEANER_NAME, ask.plan_id, _s1_north(w), "")
+    w.now += 1.5  # 걸음 없이 시간만 지남(보류)
+    w.step()
+    assert "CLEAN_AVOID_AROUND" not in _codes(w)
+    assert "the planner answer is stale" in _gap_event(w).detail
+    assert m.goal is None or m.goal.target != "clean_detour_0"
+
+
+def test_an_answer_after_the_robot_moved_is_stale():
+    w = _world()
+    _stop_and_ask(w, 0, S1_BOX)
+    ask = _asks(w)[-1]
+    path = _s1_north(w)
+    x, y = w.pos[CLEANER_NAME]
+    w.pos[CLEANER_NAME] = (x - 0.05, y)
+    w.step()
+    w.t.on_plan_path(CLEANER_NAME, ask.plan_id, path, "")
+    w.step()
+    assert "CLEAN_AVOID_AROUND" not in _codes(w)
+    assert "the planner answer is stale" in _gap_event(w).detail
+
+
+def test_the_meeting_watch_runs_while_asking():
+    # 묻는 동안에도 만남 감시가 돈다. 비키기 다리를 보내면 묻던 다리는 건너뛴 구간으로 둔다
+    w = _world()
+    _stop_and_ask(w, 0, S1_BOX)
+    seen = []
+    orig = w.t._clean_watch_meeting
+
+    def spy(m, job, now):
+        seen.append(now)
+        return orig(m, job, now)
+    w.t._clean_watch_meeting = spy
+    w.step()
+    assert seen and w.job.avoid_plan is not None
+
+
+
+def test_the_step_checks_the_driven_path_not_the_raw_answer(monkeypatch):
+    # 걸음은 planner 답이 아니라 driven_path(로봇이 따라갈 둥근 길)를 검사한다: driven_path가 금지 구역을 지나면 건너뛴다
+    import fleet_core.traffic.zone.clean_avoid as ca
+    w = _world()
+    _stop_and_ask(w, 0, S1_BOX)
+    south = _s1_south(w)
+    monkeypatch.setattr(ca, "driven_path", lambda pts: south)
+    _answer(w, _s1_north(w))
+    assert "CLEAN_AVOID_AROUND" not in _codes(w)
+    assert f"the planned path touches the keepout {KEEPOUT_S1}" in _gap_event(w).detail
