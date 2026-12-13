@@ -193,3 +193,31 @@ def test_the_dead_end_rule_can_be_turned_off(dead_end, why):
     a, b = w.job.segs[POCKET]
     leg = w.t._leg(LINE, f"clean_line_{POCKET}", [(me.x, me.y), a, b], None, POCKET)
     assert w.t._clean_predict_conflict(me, leg) == why
+
+
+# ---- Codex 검토(12-14): 갇힌 로봇도 도크 안에 서 있으면 막고, 멈춘 빠져나가기는 집 다리보다 먼저 잇는다 ----
+def test_a_robot_waiting_for_q1_still_blocks_when_it_stands_in_the_dock():
+    w = _trap(GAP_PATH)
+    t, other = w.t, w.t._robots["pode1"]
+    other.x, other.y = w.site.node_pose("W")
+    me = t._robots[CLEANER_NAME]
+    me.x, me.y = TRAP
+    leg, why = t._clean_escape_leg(me, w.job)
+    assert leg is None and why == "pode1 is in WORK_DOCK"
+
+
+def test_an_interrupted_escape_resumes_before_a_home_leg():
+    w = _trap(GAP_PATH)
+    _run(w, 1.0)
+    move = _escape_moves(w)[0]
+    mid = (1.677, 0.42)
+    w.pos[CLEANER_NAME] = mid
+    w.step()
+    w.finish(move.goal_id, success=False, reason="NAV_ABORTED")
+    t, job = w.t, w.job
+    homes = []
+    t._back_leg = lambda m, j, leaving="": homes.append(1) or t._leg(BACK, "E-1", [(m.x, m.y), (1.45, 0.5375)], None)
+    _run(w, w.params.move_retry_wait_s + 0.5)
+    assert len(_escape_moves(w)) == 2 and job.leg.kind == ESCAPE
+    assert not homes
+    assert t.grants.node_holder("Q1") == CLEANER_NAME

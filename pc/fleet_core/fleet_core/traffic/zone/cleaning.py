@@ -309,6 +309,9 @@ class Cleaning(CleanAvoid):
             return
         if self._clean_watch_meeting(m, job, now):
             return
+        # 멈춘 빠져나가기는 집 다리보다 먼저 잇는다(집 다리가 나가면 틈 안에서 Q1을 놓는다)
+        if job.homing and job.leg is not None and job.leg.kind == ESCAPE and self._clean_escape(m, job):
+            return
         if job.stage == HOME:
             if job.refuge:
                 # 피난 뒤: 잠시 쉬고 바퀴를 새로 시작하지 않고 남은 줄로 나간다
@@ -1503,10 +1506,10 @@ class Cleaning(CleanAvoid):
                                         for a, b in pairwise(pts)) > p.clean_yield_band_m:
                 continue
             for o in others:
-                if o.name in trapped:
-                    continue
-                wanted = self.grants.waiting().get(o.name, ())
-                if (o.name in self.grants.holders(zone.id) or zone.id in wanted
+                # 갇힌 로봇은 도크를 쥐거나 기다려도 막지 않는다(곧 Q1로 온다). 도크 안에 서 있으면 막는다
+                wanted = () if o.name in trapped else self.grants.waiting().get(o.name, ())
+                if (o.name not in trapped and o.name in self.grants.holders(zone.id)
+                        or zone.id in wanted
                         or any(n in site.nodes and site.nodes[n].zone == zone.id for n in wanted)
                         or site.distance_to_zone(o.x, o.y, zone.id) <= p.footprint_radius_m):
                     return None, f"{o.name} is in {zone.id}"
