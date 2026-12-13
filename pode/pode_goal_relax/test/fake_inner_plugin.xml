@@ -1,0 +1,5 @@
+<library path="pode_goal_relax_test_fake">
+  <class type="pode_goal_relax_test::FakeInnerPlanner" base_class_type="nav2_core::GlobalPlanner">
+    <description>Test only: returns [start, received goal, received goal]</description>
+  </class>
+</library>
