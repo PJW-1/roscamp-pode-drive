@@ -14,7 +14,7 @@
 | D1 라티스 설계 메모 | 끝 | `exp/lattice-redo-1213` `b057fb7a7` | 아니오(디벨롭) |
 | D2 라티스 헤드리스 | 고른 갈래 L1이 관문 못 채움(실패 2 · S자 11) | `exp/lattice-redo-1213` `f4e2a26c6` | 아니오 |
 | goal relax 플러그인 | 끝(D3 · D4에서 씀) | `exp/goal-relax-1213` `d30b18f4e` | 아니오 |
-| D3 · D4 라티스 Gazebo | D3 4판 모두 성공(보기 판), D4 **후보 아님**(출발 점유 오류 실패 1판 · 10 s 멈춤 1 · 회전 29 대 11) | `exp/lattice-gz-1213` `4a1c08cba` | 아니오(디벨롭 기록) |
+| D3 · D4 라티스 Gazebo | D3 4판 모두 성공(보기 판), D4 **후보 아님**(출발 점유 오류 실패 1판 · 10 s 멈춤 1 · 회전 29 대 11) | `exp/lattice-gz-1213` `97231cee3` | 아니오(디벨롭 기록) |
 | 월요일 주행 시트 고침 | 끝(창 2가 합침) | `docs/monday-nav-1214c` `31ebc7eda` → `docs/monday-readme-1214` | 예: 배포 · 빌드 절차 |
 
 ## 1. 받은 지시와 칸 1 순서
@@ -85,7 +85,7 @@
 
 ## 7. D3 · D4 결과
 
-- 기록: `exp/lattice-gz-1213` `4a1c08cba`, `results/2026-12-13/lattice_gz/README.md` 5절, 원문 `judge/summary.md` · `summary.json` · `conditions.md` · `c_conditions.md` · `d3_table.md`. 원자료 WSL `~/gz_runs/lattice_gz_2026-12-13`.
+- 기록: `exp/lattice-gz-1213` `97231cee3`, `results/2026-12-13/lattice_gz/README.md` 5절, 원문 `judge/summary.md` · `summary.json` · `conditions.md` · `c_conditions.md` · `d3_table.md`. 원자료 WSL `~/gz_runs/lattice_gz_2026-12-13`.
 - 판: 12-14 01:28:04 ~ 01:53:40, 칸 1, 도메인 94, 8칸 모두 rc 0. 판정 01:53:56 ~ 01:54:25(칸 2). NavFn 비교 칸은 C 판의 칸.
 - **D3 보기 판(화면 켬, 판정 아님):** tb_pre 15.82 · 13.66 s, e3q2_cart_aisle 15.63 · 11.94 s, 네 판 모두 성공 · 접촉 0 · 가던 중 회전 0 · 실시간 비 1.000. e3q2_cart_aisle 판 1의 카트 거리 0.009 m가 D 판 전체에서 가장 가깝다(5 mm 사건 아님).
 - **D4 판정: 후보 아님**(judge 끝 코드 1).
@@ -159,7 +159,7 @@
 
 ## 13. 다른 창 문서
 
-- 창 2(release · 월요일 한 장): 창 2가 알린 경로 `docs/monday-readme-1214`의 `docs/monday_1214/final_1214.md`(12-14 02:2x 확인 때 아직 push 안 됨, 창 2 끝 알림 뒤 다시 확인해 14절에 적는다)(D 최종 한 장 + 6절 "창 2 작업 기록": 브랜치 · 끝 SHA 표, 한 일과 숫자, 사고, 정할 것, 학원 PC에서 이어 할 명령). 월요일 한 장 본문은 같은 브랜치 `docs/monday_1214/README.md`. 끝 커밋은 창 2 끝 알림을 받으면 적는다.
+- 창 2(release · 월요일 한 장): 창 2가 알린 경로 `docs/monday-readme-1214`의 `docs/monday_1214/final_1214.md`(12-14 02:08 확인 때 아직 push 안 됨, 창 2 끝 알림 뒤 다시 확인해 14절에 적는다)(D 최종 한 장 + 6절 "창 2 작업 기록": 브랜치 · 끝 SHA 표, 한 일과 숫자, 사고, 정할 것, 학원 PC에서 이어 할 명령). 월요일 한 장 본문은 같은 브랜치 `docs/monday_1214/README.md`. 끝 커밋은 창 2 끝 알림을 받으면 적는다.
 - 창 1(청소 · FSM, 12-14 01:32 끝): 종합 보고 브랜치 `docs/home-2026-12-13-win1` `a2f25fabb`의 `docs/report_home_2026-12-14_win1.md`(판정 · 끝 SHA 표 · 이어 할 명령 · 사용자 결정 넷 · 학원 확인 순서). 결과 README 셋:
   - A3 clean_avoid 건너뛰기 6판: `feat/clean-avoid-only-1213` `6dc164f8e` `results/2026-12-13/clean_avoid_skip/README.md` — 판 전 기준으로는 불합격(s2 1판 동쪽 벽 0.7 mm, clean_avoid와 무관), 사용자 결정으로 월요일 clean_avoid 켬(release 코드 `4dd5aec36`).
   - B3 길 검사 8판: `feat/clean-avoid-path-1213` `3d943903a` `results/2026-12-13/clean_avoid_path/README.md` — 불합격, 넣지 않음.
@@ -168,4 +168,4 @@
 
 ## 14. 마무리 · 컴퓨터 종료
 
-(12-14 02:2x 기준 아직 안 끝남: 창 2 마지막 H4가 도는 중이다. 창 2 끝 알림 뒤 pane · WSL 확인, push 확인, 종료 시각을 여기에 적는다.)
+(12-14 02:08 기준 아직 안 끝남: 창 2 마지막 H4가 도는 중이다. 창 2 끝 알림 뒤 pane · WSL 확인, push 확인, 종료 시각을 여기에 적는다.)
