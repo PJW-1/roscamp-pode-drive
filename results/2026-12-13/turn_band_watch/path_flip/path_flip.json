@@ -1,0 +1,344 @@
+{
+ "flips": [
+  {
+   "n": 1,
+   "repeat": 0,
+   "t_start": 84.748,
+   "t_decide": 84.748,
+   "kept_t": 84.66,
+   "plan_t": 84.552,
+   "plan_eq_kept_m": 0.0,
+   "prev_kept_t": 83.516,
+   "yaw_err_amcl_deg": -46.0,
+   "amcl_age_s": 0.048,
+   "yaw_err_est_kept_deg": -46.6,
+   "yaw_err_est_decide_deg": -46.7,
+   "pos_err_est_m": 0.055,
+   "decision": {
+    "t": 84.66,
+    "bag_seq": 480,
+    "verdict": "blocked",
+    "why": "the kept route is blocked at (0.91, 0.50) cost 99",
+    "had_kept": true,
+    "took_new": true,
+    "new_m": 2.119,
+    "old_m": 0.791
+   },
+   "look_again": "other",
+   "cart": [
+    0.9,
+    0.645
+   ],
+   "old_route": "카트 남쪽 틈",
+   "old_cross_y": [
+    0.494
+   ],
+   "new_route": "남쪽 진열대 아래",
+   "new_cross_y": [
+    0.165
+   ],
+   "old_len_m": 0.791,
+   "new_len_m": 2.119,
+   "one_way_new_to_old_m": 0.405,
+   "hausdorff_m": 0.405,
+   "changed": true,
+   "shim_new_true_deg": 102.1,
+   "shim_new_est_deg": 164.3,
+   "shim_old_true_deg": -21.1,
+   "shim_old_est_deg": 25.0,
+   "true_vs_est_deg": 62.2,
+   "verdict": "카트 반대편으로 도는 길(다른 길)",
+   "verdict_why": "다른 길이고 참 자세로도 102.1° > 75°(추정 자세 164.3°)",
+   "block": {
+    "point": [
+     0.91,
+     0.5
+    ],
+    "cost": 99,
+    "costmap_t": 83.492,
+    "costmap_cell": "9",
+    "point_to_cart_m": 0.095,
+    "lethal_near": [
+     0.975,
+     0.505
+    ],
+    "lethal_near_to_point_m": 0.065,
+    "lethal_near_to_real_m": 0.091,
+    "yaw_err_max_deg": -49.2,
+    "lethal_near_to_believed_cart_m": 0.0
+   }
+  },
+  {
+   "n": 2,
+   "repeat": 0,
+   "t_start": 87.376,
+   "t_decide": 87.376,
+   "kept_t": 87.192,
+   "plan_t": 87.032,
+   "plan_eq_kept_m": 0.0,
+   "prev_kept_t": 85.996,
+   "yaw_err_amcl_deg": -38.2,
+   "amcl_age_s": 0.068,
+   "yaw_err_est_kept_deg": -39.6,
+   "yaw_err_est_decide_deg": -38.1,
+   "pos_err_est_m": 0.067,
+   "decision": {
+    "t": 87.188,
+    "bag_seq": 495,
+    "verdict": "same",
+    "why": "",
+    "had_kept": true,
+    "took_new": true,
+    "new_m": 2.145,
+    "old_m": 2.119
+   },
+   "look_again": "same",
+   "cart": [
+    0.9,
+    0.645
+   ],
+   "old_route": "남쪽 진열대 아래",
+   "old_cross_y": [
+    0.151
+   ],
+   "new_route": "남쪽 진열대 아래",
+   "new_cross_y": [
+    0.142
+   ],
+   "old_len_m": 2.119,
+   "new_len_m": 2.145,
+   "one_way_new_to_old_m": 0.032,
+   "hausdorff_m": 0.032,
+   "changed": false,
+   "shim_new_true_deg": 69.2,
+   "shim_new_est_deg": 135.3,
+   "shim_old_true_deg": 82.6,
+   "shim_old_est_deg": 141.4,
+   "true_vs_est_deg": 66.1,
+   "verdict": "AMCL이 틀려 같은 길이 뒤로 보임",
+   "verdict_why": "같은 길, 참 자세 69.2° ≤ 75° < 추정 자세 135.3°",
+   "block": null
+  },
+  {
+   "n": 3,
+   "repeat": 0,
+   "t_start": 92.196,
+   "t_decide": 92.196,
+   "kept_t": 92.128,
+   "plan_t": 92.04,
+   "plan_eq_kept_m": 0.0,
+   "prev_kept_t": 91.024,
+   "yaw_err_amcl_deg": -2.7,
+   "amcl_age_s": 0.504,
+   "yaw_err_est_kept_deg": -1.9,
+   "yaw_err_est_decide_deg": -2.0,
+   "pos_err_est_m": 0.006,
+   "decision": {
+    "t": 92.128,
+    "bag_seq": 541,
+    "verdict": "shorter",
+    "why": "the new plan is clearly shorter",
+    "had_kept": true,
+    "took_new": true,
+    "new_m": 1.033,
+    "old_m": 2.004
+   },
+   "look_again": "other",
+   "cart": [
+    0.9,
+    0.645
+   ],
+   "old_route": "남쪽 진열대 아래",
+   "old_cross_y": [
+    0.141
+   ],
+   "new_route": "카트 남쪽 틈",
+   "new_cross_y": [
+    0.48
+   ],
+   "old_len_m": 2.004,
+   "new_len_m": 1.033,
+   "one_way_new_to_old_m": 0.294,
+   "hausdorff_m": 0.343,
+   "changed": true,
+   "shim_new_true_deg": 169.0,
+   "shim_new_est_deg": 172.9,
+   "shim_old_true_deg": -85.1,
+   "shim_old_est_deg": -80.3,
+   "true_vs_est_deg": 3.9,
+   "verdict": "카트 반대편으로 도는 길(다른 길)",
+   "verdict_why": "다른 길이고 참 자세로도 169.0° > 75°(추정 자세 172.9°)",
+   "block": null
+  },
+  {
+   "n": 4,
+   "repeat": 0,
+   "t_start": 104.728,
+   "t_decide": 104.728,
+   "kept_t": 104.704,
+   "plan_t": 104.62,
+   "plan_eq_kept_m": 0.0,
+   "prev_kept_t": 103.592,
+   "yaw_err_amcl_deg": -2.6,
+   "amcl_age_s": 0.088,
+   "yaw_err_est_kept_deg": -2.3,
+   "yaw_err_est_decide_deg": -2.3,
+   "pos_err_est_m": 0.013,
+   "decision": {
+    "t": 104.704,
+    "bag_seq": 652,
+    "verdict": "same",
+    "why": "",
+    "had_kept": true,
+    "took_new": true,
+    "new_m": 0.915,
+    "old_m": 1.988
+   },
+   "look_again": "same",
+   "cart": [
+    0.9,
+    0.645
+   ],
+   "old_route": "남쪽 진열대 아래",
+   "old_cross_y": [
+    0.141
+   ],
+   "new_route": "카트 남쪽 틈",
+   "new_cross_y": [
+    0.489
+   ],
+   "old_len_m": 1.988,
+   "new_len_m": 0.915,
+   "one_way_new_to_old_m": 0.173,
+   "hausdorff_m": 0.355,
+   "changed": true,
+   "shim_new_true_deg": -165.0,
+   "shim_new_est_deg": -159.0,
+   "shim_old_true_deg": -17.9,
+   "shim_old_est_deg": -22.5,
+   "true_vs_est_deg": 6.0,
+   "verdict": "카트 반대편으로 도는 길(다른 길)",
+   "verdict_why": "다른 길이고 참 자세로도 -165.0° > 75°(추정 자세 -159.0°)",
+   "block": null
+  },
+  {
+   "n": 5,
+   "repeat": 1,
+   "t_start": 150.548,
+   "t_decide": 150.628,
+   "kept_t": 150.576,
+   "plan_t": 150.468,
+   "plan_eq_kept_m": 0.0,
+   "prev_kept_t": 149.392,
+   "yaw_err_amcl_deg": -34.0,
+   "amcl_age_s": 0.164,
+   "yaw_err_est_kept_deg": -34.5,
+   "yaw_err_est_decide_deg": -34.5,
+   "pos_err_est_m": 0.037,
+   "decision": {
+    "t": 150.576,
+    "bag_seq": 951,
+    "verdict": "blocked",
+    "why": "the kept route is blocked at (0.89, 0.49) cost 99",
+    "had_kept": true,
+    "took_new": true,
+    "new_m": 2.071,
+    "old_m": 0.834
+   },
+   "look_again": "other",
+   "cart": [
+    0.9,
+    0.645
+   ],
+   "old_route": "카트 남쪽 틈",
+   "old_cross_y": [
+    0.492
+   ],
+   "new_route": "남쪽 진열대 아래",
+   "new_cross_y": [
+    0.152
+   ],
+   "old_len_m": 0.834,
+   "new_len_m": 2.071,
+   "one_way_new_to_old_m": 0.392,
+   "hausdorff_m": 0.392,
+   "changed": true,
+   "shim_new_true_deg": 127.2,
+   "shim_new_est_deg": 173.2,
+   "shim_old_true_deg": -14.7,
+   "shim_old_est_deg": 15.9,
+   "true_vs_est_deg": 46.0,
+   "verdict": "카트 반대편으로 도는 길(다른 길)",
+   "verdict_why": "다른 길이고 참 자세로도 127.2° > 75°(추정 자세 173.2°)",
+   "block": {
+    "point": [
+     0.89,
+     0.49
+    ],
+    "cost": 99,
+    "costmap_t": 149.492,
+    "costmap_cell": "9",
+    "point_to_cart_m": 0.105,
+    "lethal_near": [
+     0.945,
+     0.535
+    ],
+    "lethal_near_to_point_m": 0.071,
+    "lethal_near_to_real_m": 0.06,
+    "yaw_err_max_deg": -34.0,
+    "lethal_near_to_believed_cart_m": 0.0
+   }
+  },
+  {
+   "n": 7,
+   "repeat": 3,
+   "t_start": 415.52,
+   "t_decide": 415.52,
+   "kept_t": 415.332,
+   "plan_t": 415.28,
+   "plan_eq_kept_m": 0.0,
+   "prev_kept_t": 414.212,
+   "yaw_err_amcl_deg": -1.2,
+   "amcl_age_s": 0.0,
+   "yaw_err_est_kept_deg": -0.3,
+   "yaw_err_est_decide_deg": -0.2,
+   "pos_err_est_m": 0.006,
+   "decision": {
+    "t": 415.332,
+    "bag_seq": 2815,
+    "verdict": "same",
+    "why": "",
+    "had_kept": true,
+    "took_new": true,
+    "new_m": 0.979,
+    "old_m": 0.951
+   },
+   "look_again": "same",
+   "cart": [
+    0.9,
+    0.645
+   ],
+   "old_route": "카트 남쪽 틈",
+   "old_cross_y": [
+    0.575
+   ],
+   "new_route": "카트 남쪽 틈",
+   "new_cross_y": [
+    0.495
+   ],
+   "old_len_m": 0.951,
+   "new_len_m": 0.979,
+   "one_way_new_to_old_m": 0.081,
+   "hausdorff_m": 0.081,
+   "changed": false,
+   "shim_new_true_deg": -87.3,
+   "shim_new_est_deg": -85.7,
+   "shim_old_true_deg": -50.0,
+   "shim_old_est_deg": -48.1,
+   "true_vs_est_deg": 1.6,
+   "verdict": "둘 다 아님(같은 길, 참 자세로도 > 75°)",
+   "verdict_why": "같은 길, 참 자세 -87.3° · 추정 자세 -85.7° 모두 > 75°",
+   "block": null
+  }
+ ]
+}
