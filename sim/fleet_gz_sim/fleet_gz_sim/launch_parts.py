@@ -203,13 +203,33 @@ def avoidance_file(package: str = AVOIDANCE_PACKAGE) -> Path:
     return share(package) / AVOIDANCE_FILE
 
 
+NAV_CTL_BLOCKS = Path("params") / "nav_ctl_blocks.yaml"
+
+
+def nav_ctl_blocks() -> dict:
+    """시연 묶음의 Nav2 goal controller 블록(pode_nav_config/params/nav_ctl_blocks.yaml): 이름 -> 설정."""
+    text = (share("pode_nav_config") / NAV_CTL_BLOCKS).read_text(encoding="utf-8")
+    return yaml.safe_load(text)["controller_server"]["ros__parameters"]
+
+
+def goal_controller_of(text: str) -> str:
+    """goal_controller 인자를 블록 이름으로. 비면 비고, 블록에 없는 이름이면 멈춘다(오타가 그냥 지나가지 않게)."""
+    name = text.strip()
+    if name and name not in nav_ctl_blocks():
+        raise ValueError(f"goal_controller {text!r} is not a block of {NAV_CTL_BLOCKS}: "
+                         + ", ".join(nav_ctl_blocks()))
+    return name
+
+
 def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
                    max_speed: float | None = None, overrides: dict | None = None,
                    fixed_line_check: bool = True, avoidance: Path | None = None,
-                   auto_mppi: bool = True) -> Path:
+                   auto_mppi: bool = True, goal_controller: str = "") -> Path:
     """base(실물 Nav2 설정)에 시뮬 값을 덮어 out에 쓴다. base는 바꾸지 않는다.
     덮는 것: FollowPathGoal(회피 파일), AMCL(amcl을 줄 때만, 비면 실물 블록 그대로), overrides, controller 충돌 검사(fixed_line_check가 거짓일 때만 고정 경로 셋을 끔), max_speed 속도 상한.
     auto_mppi: 거짓이면 FollowPathMPPI를 목록에 저절로 더하지 않는다(10 Hz MPPI 단계 묶음).
+    goal_controller: 주면 nav_ctl_blocks.yaml의 같은 이름 블록을 controller_server에 더하고 controller_plugins 끝에 붙인다
+      (실물 키트 make_params.py --nav-ctl과 같다). vx_max는 max_speed(None이면 블록 값). 없는 이름이거나 이미 있으면 멈춘다.
     """
     data = yaml.safe_load(base.read_text(encoding="utf-8"))
     if GOAL_CONTROLLER not in data["controller_server"]["ros__parameters"] and avoidance:
@@ -228,6 +248,18 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
     missing = [name for name in CONTROLLERS if name not in controllers]
     if missing:
         raise ValueError(f"{base} has no controller {', '.join(missing)}")
+    if goal_controller:
+        blocks = nav_ctl_blocks()
+        if goal_controller not in blocks:
+            raise ValueError(f"goal_controller {goal_controller!r} is not a block of "
+                             f"{NAV_CTL_BLOCKS}: {', '.join(blocks)}")
+        if goal_controller in controllers or goal_controller in controllers["controller_plugins"]:
+            raise ValueError(f"goal_controller {goal_controller!r} is already in {base}")
+        block = copy.deepcopy(blocks[goal_controller])
+        if max_speed is not None:
+            block["vx_max"] = float(max_speed)
+        controllers[goal_controller] = block
+        controllers["controller_plugins"] = [*controllers["controller_plugins"], goal_controller]
     # FollowPathGoal은 RPP가 아닐 수 있어, 아래 두 RPP 키는 다른 플러그인에 넣지 않는다(속도 상한은 회피 파일이 지킨다)
     names = [name for name in CONTROLLERS
              if name != GOAL_CONTROLLER or "desired_linear_vel" in controllers[name]]
@@ -299,7 +331,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           auto_mppi: bool = True, follow_wall: bool = False,
           fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None,
-          sim_amcl: str = SIM_AMCL_REAL) -> list:
+          sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "") -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -315,6 +347,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
     sim_amcl: real(기본)이면 실물 AMCL 값, legacy면 12-13 전 시뮬 값(LEGACY_SIM_AMCL).
+    goal_controller: Nav2 goal을 모는 controller 블록 이름(sim_nav_params()). 비면 pode_nav_config 기본.
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -344,13 +377,15 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",
                 "plan_keep_delay_s": str(float(plan_keep_delay_s)),
+                "goal_controller": goal_controller,
                 "params_file": str(sim_nav_params(
                     nav / "params" / "nav2_params.yaml",
                     Path(tempfile.gettempdir()) / f"nav2_params_sim_{ns}_{os.getpid()}.yaml",
                     amcl=SIM_AMCL_VALUES[sim_amcl_of(sim_amcl)],
                     max_speed=nav_max_speed, overrides=nav_overrides,
                     fixed_line_check=fixed_line_check,
-                    avoidance=avoidance_file(avoidance_package), auto_mppi=auto_mppi)),
+                    avoidance=avoidance_file(avoidance_package), auto_mppi=auto_mppi,
+                    goal_controller=goal_controller)),
             }.items()),
     ]
     if fsm:
