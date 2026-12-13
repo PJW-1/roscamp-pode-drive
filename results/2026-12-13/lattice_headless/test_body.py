@@ -72,3 +72,16 @@ def test_body_poses_sweep_ends():
     bp = body.body_poses(poses, math.pi / 2, math.pi)
     assert abs(bp[0][2] - math.pi / 2) < 1e-9 and abs(bp[-1][2] - math.pi) < 1e-9
     assert all(abs(t) < 1e-9 for x, y, t, m in bp if 0.0 < x < 0.3)
+
+
+def test_a_thin_wedge_through_a_cell_counts_as_overlap():
+    """칸 꼭짓점 · 9표본점이 다각형 밖이고 다각형 꼭짓점도 칸 밖인데 변이 칸을 지나가는 겹침."""
+    import numpy as np
+    import body
+    grid = body.Grid.__new__(body.Grid)
+    grid.res, grid.ox, grid.oy = 0.01, 0.0, 0.0
+    grid.occ = np.zeros((20, 20), dtype=bool)
+    grid.occ[10, 10] = True                      # 칸 가운데 (0.105, 0.105)
+    # 왼쪽에서 칸을 꿰뚫고 오른쪽 밖에 끝이 있는 가는 쐐기(폭 1 mm): 칸의 표본점 9개는 모두 밖
+    fp = np.array([[-0.05, 0.1043], [0.13, 0.1048], [-0.05, 0.1053]]) - [0.105, 0.105]
+    assert body.polygon_gap(grid, fp, 0.105, 0.105, 0.0) == 0.0

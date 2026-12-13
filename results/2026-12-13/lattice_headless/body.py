@@ -177,6 +177,22 @@ def _point_seg(px, py, ax, ay, bx, by):
     return np.hypot(px - (ax + t * dx), py - (ay + t * dy))
 
 
+def _seg_hits_boxes(ax, ay, bx, by, cx, cy, half) -> bool:
+    """선분 A-B가 가운데 (cx, cy) · 반폭 half인 정사각형 하나라도와 만나는지(slab 방법)."""
+    t0 = np.zeros(cx.shape)
+    t1 = np.ones(cx.shape)
+    for a, d, c in ((ax, bx - ax, cx), (ay, by - ay, cy)):
+        lo, hi = c - half - a, c + half - a
+        if abs(d) < 1e-15:
+            ok = (lo <= 0.0) & (hi >= 0.0)
+            t0 = np.where(ok, t0, 2.0)
+            continue
+        u, v = lo / d, hi / d
+        t0 = np.maximum(t0, np.minimum(u, v))
+        t1 = np.minimum(t1, np.maximum(u, v))
+    return bool((t0 <= t1).any())
+
+
 def polygon_gap(grid: Grid, fp: np.ndarray, x: float, y: float, yaw: float) -> float:
     """자세 (x, y, yaw)의 다각형에서 가장 가까운 막힌 칸(정사각형)까지 거리 m. 겹치면 0, 멀면 GAP_CAP_M."""
     radius = float(np.hypot(fp[:, 0], fp[:, 1]).max())
@@ -192,6 +208,12 @@ def polygon_gap(grid: Grid, fp: np.ndarray, x: float, y: float, yaw: float) -> f
     sy = (cells[:, None, 1] + offs[None, :, 1]).ravel()
     if _inside(sx, sy, poly).any():
         return 0.0
+    # 다각형 변이 칸 정사각형을 지나가면 겹침(꼭짓점이 모두 서로 밖인 겹침도 잡는다)
+    n = len(poly)
+    for k in range(n):
+        a, b = poly[k], poly[(k + 1) % n]
+        if _seg_hits_boxes(a[0], a[1], b[0], b[1], cells[:, 0], cells[:, 1], half):
+            return 0.0
     # 다각형 꼭짓점 -> 칸 정사각형
     dx = np.maximum(np.abs(poly[:, None, 0] - cells[None, :, 0]) - half, 0.0)
     dy = np.maximum(np.abs(poly[:, None, 1] - cells[None, :, 1]) - half, 0.0)
@@ -202,7 +224,6 @@ def polygon_gap(grid: Grid, fp: np.ndarray, x: float, y: float, yaw: float) -> f
     corners = offs[[0, 2, 6, 8]]
     kx = (cells[:, None, 0] + corners[None, :, 0]).ravel()
     ky = (cells[:, None, 1] + corners[None, :, 1]).ravel()
-    n = len(poly)
     for k in range(n):
         a, b = poly[k], poly[(k + 1) % n]
         best = min(best, float(_point_seg(kx, ky, a[0], a[1], b[0], b[1]).min()))

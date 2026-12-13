@@ -150,11 +150,16 @@ def choose(tot: dict) -> tuple[str, str]:
     return best, note
 
 
-def gate(t: dict) -> list[tuple[str, bool, str]]:
+def gate(t: dict) -> list[tuple[str, bool | None, str]]:
+    # 길이 없는 다리는 틈 · 길이를 못 잰다: 그 다리가 있으면 "모든 다리" 두 관문은 판정 못 함(None)이다
+    some = t["legs"] - t["legs_no_path"]
+    every = None if t["legs_no_path"] else True
     return [("실패 0", t["fail"] == 0, str(t["fail"])),
             ("S자 합 0", t["s"] == 0, f"{t['s']:g}"),
-            (f"모든 다리 몸 틈 ≥ {GAP_BAR} m", t["gap_lt"] == 0, f"{t['gap_lt']}개 미달, 최소 {t['gap_min']:.4f}"),
-            (f"모든 다리 길이 ≤ NavFn + {DLEN_BAR} m", t["dlen_gt"] == 0, f"{t['dlen_gt']}개 넘음"),
+            (f"모든 다리 몸 틈 ≥ {GAP_BAR} m", False if t["gap_lt"] else every,
+             f"길 있는 {some}다리 가운데 {t['gap_lt']}개 미달, 최소 {t['gap_min']:.4f}, 길 없는 다리 {t['legs_no_path']}"),
+            (f"모든 다리 길이 ≤ NavFn + {DLEN_BAR} m", False if t["dlen_gt"] else every,
+             f"길 있는 {some}다리 가운데 {t['dlen_gt']}개 넘음, 길 없는 다리 {t['legs_no_path']}"),
             (f"p95 ≤ {P95_BAR:g} ms", t["p95"] <= P95_BAR, f"{t['p95']:.1f} ms")]
 
 
@@ -187,7 +192,7 @@ def main(folder: Path) -> int:
     out += ["", "## 고른 갈래(README 1.4)", "",
             f"{note} S자 합 → 몸 틈 < 0.015 다리 수 → NavFn 대비 길이 차 합 순서로 고른 갈래: **{best}**.", "",
             "| 관문 | 채움 | 값 |", "|---|---|---|"]
-    out += [f"| {name} | {'예' if ok else '아니오'} | {val} |" for name, ok, val in g]
+    out += [f"| {name} | {'판정 못 함' if ok is None else '예' if ok else '아니오'} | {val} |" for name, ok, val in g]
     leg_names = list(dict.fromkeys(leg for _, leg in legs))
     for title, col, nd in (("S자 수", "s_count", 0), ("몸 최소 틈 m", "gap_m", 4),
                            ("몸 최소 틈(가운데) m", "gap_mid_m", 4), ("길이 m", "length_m", 3),
