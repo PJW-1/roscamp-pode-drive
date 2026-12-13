@@ -184,3 +184,29 @@ def test_final_malformed_judgement_is_undetermined(tmp_path):
     assert res["verdict"] == "PASS"
     (root / "root" / "on_run5.json").write_text('{"verdict": "PASS"}', encoding="utf-8")
     assert j.final(root / "root")["verdict"] == "UNDETERMINED"
+
+
+def test_no_lap_in_an_incomplete_record_is_undetermined(tmp_path):
+    out = one(tmp_path, s=stand(lap=False, complete=False))
+    assert out["verdict"] == "UNDETERMINED" and "first_lap_not_done" not in out["reasons"]
+
+
+def test_final_baseline_skips_an_off_run_that_failed_and_was_undetermined(tmp_path):
+    # 재생이 다르고(판정 못 함) 접촉으로 불합격인 끔 판은 FAIL이지만 바탕에 쓰지 않는다
+    res = _write_final(tmp_path, [stand(same=False, ship=100), stand(ship=330), stand(ship=330)], [stand(ship=361)] * 5,
+                       off_raws={1: raw(["h4:contact_0_in_meetings"])})
+    assert res["off_used"] == ["2_off", "3_off"] and res["verdict"] == "FAIL"
+
+
+def test_final_a_stored_undetermined_without_its_reason_is_malformed(tmp_path):
+    root = tmp_path / "x"
+    root.mkdir()
+    assert _write_final(root, [stand()] * 3, [stand()] * 5)["verdict"] == "PASS"
+    p = root / "root" / "on_run2.json"
+    r = json.loads(p.read_text(encoding="utf-8"))
+    r["verdict"] = "UNDETERMINED"
+    p.write_text(json.dumps(r), encoding="utf-8")
+    assert j.final(root / "root")["verdict"] == "UNDETERMINED"
+    del r["undetermined"]
+    p.write_text(json.dumps(r), encoding="utf-8")
+    assert j.final(root / "root")["verdict"] == "UNDETERMINED"

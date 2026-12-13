@@ -173,23 +173,24 @@ def test_integration_a_cut_record_is_not_the_same(tmp_path):
     assert r["record_cut"] and not r["replay_same"]
 
 
-def test_last_event_time(tmp_path):
-    p = tmp_path / "events.csv"
-    assert a.last_event_time(p) is None
-    p.write_text("time_s,level,source,code,detail\n0.0,NOTE,x,A,y\n370.7,INFO,pode3,B,z\n", encoding="utf-8")
-    assert a.last_event_time(p) == 370.7
-    p.write_text("time_s,level,source,code,detail\n", encoding="utf-8")
-    assert a.last_event_time(p) is None
+def test_scenario_end(tmp_path):
+    assert a.scenario_end(tmp_path) is None
+    (tmp_path / "summary.json").write_text('{"duration_s": 370.8}', encoding="utf-8")
+    assert a.scenario_end(tmp_path) == 370.8
+    (tmp_path / "summary.json").write_text('{"duration_s": NaN}', encoding="utf-8")
+    assert a.scenario_end(tmp_path) is None
+    (tmp_path / "summary.json").write_text('[1]', encoding="utf-8")
+    assert a.scenario_end(tmp_path) is None
 
 
 def test_integration_a_record_cut_at_a_line_boundary_is_incomplete(tmp_path):
-    # 줄 경계에서 잘린 기록은 재생이 같아도 events.csv 끝까지 없으므로 측정 무효다
+    # 줄 경계에서 잘린 기록은 재생이 같아도 시나리오 끝(summary.json)까지 없으므로 측정 무효다
     tree, run = CASES[0]
     if not (tree / "tools" / "replay.py").exists() or not (run / "fleet_record.jsonl").exists():
         pytest.skip("tree or record not available")
     lines = (run / "fleet_record.jsonl").read_text(encoding="utf-8").splitlines(keepends=True)
     (tmp_path / "fleet_record.jsonl").write_text("".join(lines[: len(lines) // 2]), encoding="utf-8")
-    (tmp_path / "events.csv").write_text((run / "events.csv").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "summary.json").write_text((run / "summary.json").read_text(encoding="utf-8"), encoding="utf-8")
     r = a.measure(tmp_path, tree)
     assert r["replay_same"] and not r["record_complete"]
     full = a.measure(run, tree)

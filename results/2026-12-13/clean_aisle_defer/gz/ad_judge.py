@@ -21,7 +21,7 @@ stand.json은 aisle_stand.py --json 출력(그 판의 빌드 소스로 기록을
     5 s 이하이면 실제 길이를 모르므로 판정 못 함.
   - L: 첫 바퀴 끝(CLEAN_LAP_DONE)이 있음. K: 포기한 줄 0(CLEAN_LINE_SKIPPED 0, 첫 바퀴 skipped 빈 목록)
 종합:
-  - 끔 바탕: 판정 못 함이 아니고, 출고 8/8을 어기지 않았고, 첫 바퀴 시간 · 마지막 출고 시각 · CLEAN_STUCK 수가 모두 있는
+  - 끔 바탕: 판정 못 함 까닭이 하나도 없고(불합격과 함께인 것 포함), 출고 8/8을 어기지 않았고, 첫 바퀴 시간 · 마지막 출고 시각 · CLEAN_STUCK 수가 모두 있는
     끔 판만 쓴다(세 평균 모두 같은 판 집합). 그런 판이 OFF_MIN(2)판보다 적으면 판정 못 함.
   - 켬 판마다: T1 첫 바퀴 시간 <= 끔 평균 + 60 s, T2 마지막 출고 시각 <= 끔 평균 + 30 s
   - G: 켬 판의 판당 CLEAN_STUCK 평균 <= 끔 바탕 판의 판당 평균
@@ -156,7 +156,11 @@ def judge_run(mode: str, raw, stand, run_dir: Path) -> dict:
                 und.append("an aisle stand is still open at the end of the record")
         skipped_n = rec["line_skipped_count"]
         if "first_lap_done" in st and lap is None:
-            reasons.append("first_lap_not_done")
+            # 기록이 판 끝까지 없으면 첫 바퀴가 기록 뒤에 끝났을 수 있다
+            if st.get("record_complete") is True:
+                reasons.append("first_lap_not_done")
+            else:
+                und.append("no first lap in an incomplete record")
         elif not isinstance(lap, dict) or not isinstance(lap.get("skipped"), list):
             und.append("first lap detail missing")
         elif lap["skipped"]:
@@ -177,7 +181,9 @@ def mean(xs):
 
 def _run_ok(r) -> bool:
     return (isinstance(r, dict) and r.get("verdict") in VERDICTS and isinstance(r.get("reasons"), list)
-            and isinstance(r.get("record"), dict) and isinstance(r.get("run"), str))
+            and isinstance(r.get("record"), dict) and isinstance(r.get("run"), str)
+            and "undetermined" in r and (r["undetermined"] is None or isinstance(r["undetermined"], str))
+            and (r["verdict"] == "UNDETERMINED") == (not r["reasons"] and bool(r["undetermined"])))
 
 
 def _params_check(root: Path, runs: dict) -> str | None:
@@ -224,7 +230,8 @@ def final(root: Path) -> dict:
 
     def base_ok(r):
         rec = r["record"]
-        return (r["verdict"] != "UNDETERMINED" and "h4:orders_8_of_8" not in r["reasons"]
+        # 판정 못 함 까닭이 있는 판(불합격과 함께여도)은 바탕에 쓰지 않는다
+        return (not r["undetermined"] and rec.get("replay_valid") is True and "h4:orders_8_of_8" not in r["reasons"]
                 and num(rec.get("lap_s")) is not None and num(rec.get("last_shipped_t")) is not None
                 and count(rec.get("clean_stuck")) is not None)
 

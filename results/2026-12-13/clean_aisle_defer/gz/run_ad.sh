@@ -44,6 +44,15 @@ done
 # 빌드 소스 전체가 $full 내용과 같은지(권한 · 소유자 · 시각 차이만 허용, 내용 · 크기 · 없는 파일 · 종류 차이는 멈춤)
 bad=$(git -C "$G" archive "$full" | tar -d -C "$SRC" 2>&1 | grep -vE ': (Mode|Uid|Gid|Mod time) differs$' | head -5)
 [ -z "$bad" ] || { echo "build source $SRC differs from $full: $bad"; exit 1; }
+# 설치본(--symlink-install)의 fleet_core가 위에서 확인한 소스 파일을 가리키는지(바뀐 관제 코드가 이 패키지에 있다)
+( source "$W6_ENV" >/dev/null 2>&1 && source "$BUILD_DIR/local_setup.bash" >/dev/null 2>&1 && python3 - "$SRC" <<'PY'
+import os, sys
+import fleet_core, fleet_core.common.params as p, fleet_core.traffic.zone.cleaning as cl
+src = os.path.realpath(sys.argv[1]) + "/"
+bad = [f for f in (fleet_core.__file__, p.__file__, cl.__file__, p.DEFAULT_PARAMS) if not os.path.realpath(f).startswith(src)]
+sys.exit(f"installed fleet_core files outside the build source: {bad}" if bad else 0)
+PY
+) || { echo "installed fleet_core is not the verified build source"; exit 1; }
 # kit은 시작할 때마다 커밋에서 새로 푼다(남은 폴더의 내용을 믿지 않는다)
 rm -rf "$KIT"; mkdir -p "$KIT"
 git -C "$G" archive "$KIT_SHA" results/2026-12-12/release_demo_1214 results/2026-12-11 results/2026-12-02/cleaner_h4 \
