@@ -7,92 +7,92 @@ keepout rects (pad 0):
    (0.45, 0.0, 0.57, 0.2)
 
 == lines ==
-line  0 (0.1375,0.3125)->(0.5875,0.3125) span 0.450 dmin 0.1125 near (0.19, 0.0, 0.31, 0.2)
+line  0 (0.1375,0.3125)->(0.5875,0.3125) span 0.450 dmin centre 0.1125 body 0.0275 near (0.19, 0.0, 0.31, 0.2)
     half 0.185: NONE
     half 0.155: NONE
     half 0.135: NONE
-    half 0.115: PART 0.00-0.03,0.20-0.29 [min clear 0.1158]
-line  1 (0.5875,0.4125)->(0.1375,0.4125) span 0.450 dmin 0.2125 near (0.45, 0.0, 0.57, 0.2)
-    half 0.185: ALL [min clear 0.2125]
-    half 0.155: ALL [min clear 0.2125]
-    half 0.135: ALL [min clear 0.2125]
-    half 0.115: ALL [min clear 0.2125]
-line  2 (0.1375,0.4875)->(0.6125,0.4875) span 0.475 dmin 0.2775 near (0.0, 0.765, 0.5, 0.98)
-    half 0.185: ALL [min clear 0.2775]
-    half 0.155: ALL [min clear 0.2775]
-    half 0.135: ALL [min clear 0.2775]
-    half 0.115: ALL [min clear 0.2775]
-line  3 (0.6375,0.5875)->(0.1375,0.5875) span 0.500 dmin 0.1775 near (0.0, 0.765, 0.5, 0.98)
-    half 0.185: PART 0.00-0.09 [min clear 0.1851]
-    half 0.155: ALL [min clear 0.1775]
-    half 0.135: ALL [min clear 0.1775]
-    half 0.115: ALL [min clear 0.1775]
-line  4 (0.1375,0.6625)->(0.5875,0.6625) span 0.450 dmin 0.1025 near (0.0, 0.765, 0.5, 0.98)
+    half 0.115: PART 0.000-0.025,0.200-0.285 [min clear centre 0.1158, body 0.0308]
+line  1 (0.5875,0.4125)->(0.1375,0.4125) span 0.450 dmin centre 0.2125 body 0.1275 near (0.45, 0.0, 0.57, 0.2)
+    half 0.185: ALL [min clear centre 0.2125, body 0.1275]
+    half 0.155: ALL [min clear centre 0.2125, body 0.1275]
+    half 0.135: ALL [min clear centre 0.2125, body 0.1275]
+    half 0.115: ALL [min clear centre 0.2125, body 0.1275]
+line  2 (0.1375,0.4875)->(0.6125,0.4875) span 0.475 dmin centre 0.2775 body 0.1925 near (0.0, 0.765, 0.5, 0.98)
+    half 0.185: ALL [min clear centre 0.2775, body 0.1925]
+    half 0.155: ALL [min clear centre 0.2775, body 0.1925]
+    half 0.135: ALL [min clear centre 0.2775, body 0.1925]
+    half 0.115: ALL [min clear centre 0.2775, body 0.1925]
+line  3 (0.6375,0.5875)->(0.1375,0.5875) span 0.500 dmin centre 0.1775 body 0.0925 near (0.0, 0.765, 0.5, 0.98)
+    half 0.185: PART 0.000-0.085 [min clear centre 0.1851, body 0.1001]
+    half 0.155: ALL [min clear centre 0.1775, body 0.0925]
+    half 0.135: ALL [min clear centre 0.1775, body 0.0925]
+    half 0.115: ALL [min clear centre 0.1775, body 0.0925]
+line  4 (0.1375,0.6625)->(0.5875,0.6625) span 0.450 dmin centre 0.1025 body 0.0175 near (0.0, 0.765, 0.5, 0.98)
     half 0.185: NONE
     half 0.155: NONE
     half 0.135: NONE
-    half 0.115: PART 0.42-0.45 [min clear 0.1152]
-line  5 (0.6625,0.6375)->(1.1625,0.6375) span 0.500 dmin 0.1565 near (0.5, 0.794, 1.574, 0.98)
+    half 0.115: PART 0.415-0.450 [min clear centre 0.1152, body 0.0302]
+line  5 (0.6625,0.6375)->(1.1625,0.6375) span 0.500 dmin centre 0.1565 body 0.0715 near (0.5, 0.794, 1.574, 0.98)
     half 0.185: NONE
-    half 0.155: ALL [min clear 0.1565]
-    half 0.135: ALL [min clear 0.1565]
-    half 0.115: ALL [min clear 0.1565]
-line  6 (1.1625,0.6375)->(1.6625,0.6375) span 0.500 dmin 0.1177 near (1.78, 0.395, 1.98, 0.63)
+    half 0.155: ALL [min clear centre 0.1565, body 0.0715]
+    half 0.135: ALL [min clear centre 0.1565, body 0.0715]
+    half 0.115: ALL [min clear centre 0.1565, body 0.0715]
+line  6 (1.1625,0.6375)->(1.6625,0.6375) span 0.500 dmin centre 0.1177 body 0.0327 near (1.78, 0.395, 1.98, 0.63)
     half 0.185: NONE
-    half 0.155: PART 0.00-0.33 [min clear 0.1556]
-    half 0.135: PART 0.00-0.39 [min clear 0.1351]
-    half 0.115: ALL [min clear 0.1177]
-line  7 (1.6625,0.5375)->(1.1625,0.5375) span 0.500 dmin 0.1175 near (1.78, 0.395, 1.98, 0.63)
-    half 0.185: PART 0.07-0.50 [min clear 0.1875]
-    half 0.155: PART 0.04-0.50 [min clear 0.1575]
-    half 0.135: PART 0.02-0.50 [min clear 0.1375]
-    half 0.115: ALL [min clear 0.1175]
-line  8 (1.1625,0.5375)->(0.6625,0.5375) span 0.500 dmin 0.2565 near (0.5, 0.794, 1.574, 0.98)
-    half 0.185: ALL [min clear 0.2565]
-    half 0.155: ALL [min clear 0.2565]
-    half 0.135: ALL [min clear 0.2565]
-    half 0.115: ALL [min clear 0.2565]
-line  9 (1.2625,0.2375)->(1.8625,0.2375) span 0.600 dmin 0.1575 near (1.78, 0.395, 1.98, 0.63)
-    half 0.185: PART 0.00-0.42 [min clear 0.1852]
-    half 0.155: ALL [min clear 0.1575]
-    half 0.135: ALL [min clear 0.1575]
-    half 0.115: ALL [min clear 0.1575]
-line 10 (1.8625,0.2875)->(1.6625,0.2875) span 0.200 dmin 0.1075 near (1.78, 0.395, 1.98, 0.63)
+    half 0.155: PART 0.000-0.330 [min clear centre 0.1556, body 0.0706]
+    half 0.135: PART 0.000-0.385 [min clear centre 0.1351, body 0.0501]
+    half 0.115: ALL [min clear centre 0.1177, body 0.0327]
+line  7 (1.6625,0.5375)->(1.1625,0.5375) span 0.500 dmin centre 0.1175 body 0.0325 near (1.78, 0.395, 1.98, 0.63)
+    half 0.185: PART 0.070-0.500 [min clear centre 0.1875, body 0.1025]
+    half 0.155: PART 0.040-0.500 [min clear centre 0.1575, body 0.0725]
+    half 0.135: PART 0.020-0.500 [min clear centre 0.1375, body 0.0525]
+    half 0.115: ALL [min clear centre 0.1175, body 0.0325]
+line  8 (1.1625,0.5375)->(0.6625,0.5375) span 0.500 dmin centre 0.2565 body 0.1715 near (0.5, 0.794, 1.574, 0.98)
+    half 0.185: ALL [min clear centre 0.2565, body 0.1715]
+    half 0.155: ALL [min clear centre 0.2565, body 0.1715]
+    half 0.135: ALL [min clear centre 0.2565, body 0.1715]
+    half 0.115: ALL [min clear centre 0.2565, body 0.1715]
+line  9 (1.2625,0.2375)->(1.8625,0.2375) span 0.600 dmin centre 0.1575 body 0.0725 near (1.78, 0.395, 1.98, 0.63)
+    half 0.185: PART 0.000-0.420 [min clear centre 0.1852, body 0.1002]
+    half 0.155: ALL [min clear centre 0.1575, body 0.0725]
+    half 0.135: ALL [min clear centre 0.1575, body 0.0725]
+    half 0.115: ALL [min clear centre 0.1575, body 0.0725]
+line 10 (1.8625,0.2875)->(1.6625,0.2875) span 0.200 dmin centre 0.1075 body 0.0225 near (1.78, 0.395, 1.98, 0.63)
     half 0.185: NONE
-    half 0.155: PART 0.19-0.20 [min clear 0.1556]
-    half 0.135: PART 0.16-0.20 [min clear 0.1355]
-    half 0.115: PART 0.12-0.20 [min clear 0.1156]
-line 11 (1.8625,0.1375)->(1.2875,0.1375) span 0.575 dmin 0.2575 near (1.78, 0.395, 1.98, 0.63)
-    half 0.185: ALL [min clear 0.2575]
-    half 0.155: ALL [min clear 0.2575]
-    half 0.135: ALL [min clear 0.2575]
-    half 0.115: ALL [min clear 0.2575]
-line 12 (1.2875,0.1375)->(0.6875,0.1375) span 0.600 dmin 0.1175 near (0.45, 0.0, 0.57, 0.2)
-    half 0.185: PART 0.00-0.53 [min clear 0.1875]
-    half 0.155: PART 0.00-0.56 [min clear 0.1575]
-    half 0.135: PART 0.00-0.58 [min clear 0.1375]
-    half 0.115: ALL [min clear 0.1175]
-line 13 (0.6625,0.2375)->(1.2625,0.2375) span 0.600 dmin 0.0998 near (0.45, 0.0, 0.57, 0.2)
-    half 0.185: PART 0.09-0.60 [min clear 0.1863]
-    half 0.155: PART 0.06-0.60 [min clear 0.1570]
-    half 0.135: PART 0.04-0.60 [min clear 0.1377]
-    half 0.115: PART 0.02-0.60 [min clear 0.1186]
+    half 0.155: PART 0.195-0.200 [min clear centre 0.1556, body 0.0706]
+    half 0.135: PART 0.165-0.200 [min clear centre 0.1355, body 0.0505]
+    half 0.115: PART 0.125-0.200 [min clear centre 0.1156, body 0.0306]
+line 11 (1.8625,0.1375)->(1.2875,0.1375) span 0.575 dmin centre 0.2575 body 0.1725 near (1.78, 0.395, 1.98, 0.63)
+    half 0.185: ALL [min clear centre 0.2575, body 0.1725]
+    half 0.155: ALL [min clear centre 0.2575, body 0.1725]
+    half 0.135: ALL [min clear centre 0.2575, body 0.1725]
+    half 0.115: ALL [min clear centre 0.2575, body 0.1725]
+line 12 (1.2875,0.1375)->(0.6875,0.1375) span 0.600 dmin centre 0.1175 body 0.0325 near (0.45, 0.0, 0.57, 0.2)
+    half 0.185: PART 0.000-0.530 [min clear centre 0.1875, body 0.1025]
+    half 0.155: PART 0.000-0.560 [min clear centre 0.1575, body 0.0725]
+    half 0.135: PART 0.000-0.580 [min clear centre 0.1375, body 0.0525]
+    half 0.115: ALL [min clear centre 0.1175, body 0.0325]
+line 13 (0.6625,0.2375)->(1.2625,0.2375) span 0.600 dmin centre 0.0998 body 0.0148 near (0.45, 0.0, 0.57, 0.2)
+    half 0.185: PART 0.090-0.600 [min clear centre 0.1863, body 0.1013]
+    half 0.155: PART 0.060-0.600 [min clear centre 0.1570, body 0.0720]
+    half 0.135: PART 0.040-0.600 [min clear centre 0.1377, body 0.0527]
+    half 0.115: PART 0.020-0.600 [min clear centre 0.1186, body 0.0336]
 
 == scenes (12-13 stop pose, s_back from the README pre-run calc) ==
 line0 ((0.1375, 0.3125), (0.5875, 0.3125)) line6 ((1.1625, 0.6375000000000001), (1.6625, 0.6375000000000001)) line7 ((1.6625, 0.5375), (1.1625, 0.5375))
 S1 line0 (12-13 stop): strip [(0.128, 0.244), (0.1375, 0.3125), (0.5655, 0.3125)]
     min centre gap 0.0760 to (0.19, 0.0, 0.31, 0.2) (body edge -0.0090) -> 0.185:REFUSED  0.155:REFUSED  0.135:REFUSED  0.115:REFUSED
-    nodes gripped: ['E-1(zone HALL, shared, strip 0.009, leg 0.009)', 'E-2(zone HALL, shared, strip 0.073, leg 0.043)', 'E-3(zone HALL, shared, strip 0.104, leg 0.104)', 'P-1(zone HALL, shared, strip 0.141, leg 0.141)', 'P-2(zone HALL, shared, strip 0.210, leg 0.178)']
+    nodes gripped (strip 0.185 / leg 0.18, every half): ['E-1(zone HALL, shared, strip 0.009, leg 0.009)', 'E-2(zone HALL, shared, strip 0.073, leg 0.043)', 'E-3(zone HALL, shared, strip 0.104, leg 0.104)', 'P-1(zone HALL, shared, strip 0.141, leg 0.141)', 'P-2(zone HALL, shared, strip 0.210, leg 0.178)']
     non-shared gripped (refuses): none
 S1 line0 (line part only): strip [(0.1375, 0.3125), (0.5655, 0.3125)]
     min centre gap 0.1125 to (0.19, 0.0, 0.31, 0.2) (body edge +0.0275) -> 0.185:REFUSED  0.155:REFUSED  0.135:REFUSED  0.115:REFUSED
-    nodes gripped: ['E-1(zone HALL, shared, strip 0.075, leg 0.075)', 'E-2(zone HALL, shared, strip 0.073, leg 0.073)', 'E-3(zone HALL, shared, strip 0.104, leg 0.104)']
+    nodes gripped (strip 0.185 / leg 0.18, every half): ['E-1(zone HALL, shared, strip 0.075, leg 0.075)', 'E-2(zone HALL, shared, strip 0.073, leg 0.073)', 'E-3(zone HALL, shared, strip 0.104, leg 0.104)']
     non-shared gripped (refuses): none
 S2 line6 (12-13 stop): strip [(1.118, 0.637), (1.1625, 0.6375), (1.6055, 0.6375)]
     min centre gap 0.1325 to (1.574, 0.77, 1.98, 0.98) (body edge +0.0475) -> 0.185:REFUSED  0.155:REFUSED  0.135:REFUSED  0.115:OK
-    nodes gripped: ['M_E(zone HALL, shared, strip 0.096, leg 0.096)']
+    nodes gripped (strip 0.185 / leg 0.18, every half): ['M_E(zone HALL, shared, strip 0.096, leg 0.096)']
     non-shared gripped (refuses): none
 S2 line7 (12-13 stop, not judged): strip [(1.133, 0.637), (1.6625, 0.5375), (1.24, 0.5375)]
     min centre gap 0.1175 to (1.78, 0.395, 1.98, 0.63) (body edge +0.0325) -> 0.185:REFUSED  0.155:REFUSED  0.135:REFUSED  0.115:OK
-    nodes gripped: ['M_E(zone HALL, shared, strip 0.009, leg 0.405)', 'W_F(zone WORK_DOCK, dock, strip 0.183, leg 0.594)']
+    nodes gripped (strip 0.185 / leg 0.18, every half): ['M_E(zone HALL, shared, strip 0.009, leg 0.405)', 'W_F(zone WORK_DOCK, dock, strip 0.183, leg 0.594)']
     non-shared gripped (refuses): ['W_F(zone WORK_DOCK, dock, strip 0.183, leg 0.594)']
