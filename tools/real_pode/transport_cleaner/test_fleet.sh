@@ -56,6 +56,7 @@ sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/do
 sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
+sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
 
@@ -67,7 +68,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
 }
-for y in plain dock full edge1 badspace nokey noca; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+for y in plain dock full edge1 badspace nokey noca caon; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
 [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
 mkrepo real "$real_yaml" "$root/newkit"
 
@@ -199,6 +200,18 @@ check "CLEAN_AVOID가 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
 go plain CLEAN_AVOID=true
 check "CLEAN_AVOID=true를 쓰고 바뀐 줄은 둘(rc $rc)" \
   "$(started && [ "$(key clean_avoid)" = true ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && grep -q 'clean_avoid=true' <<< "$O" && echo 0 || echo 1)"
+# 값 뒤(주석)는 원본 줄 그대로
+tail_of() { grep -E '^clean_avoid:' "$1" | sed -E 's/^clean_avoid: *[a-z]+//'; }
+check "CLEAN_AVOID=true가 clean_avoid 줄의 주석을 그대로 둔다" \
+  "$([ -n "$(tail_of "$root/plain.yaml")" ] && [ "$(tail_of "$P")" = "$(tail_of "$root/plain.yaml")" ] && echo 0 || echo 1)"
+# 원본이 켜져 있으면 false가 실제로 끈다(빈 값은 원본 그대로 켜진 채)
+grep -q '^clean_avoid: true' "$root/caon.yaml" || { echo "준비 실패: caon.yaml에 clean_avoid: true가 없다"; exit 1; }
+go caon CLEAN_AVOID=false
+check "원본이 true면 CLEAN_AVOID=false가 끈다(바뀐 줄 둘, rc $rc)" \
+  "$(started && [ "$(key clean_avoid)" = false ] && [ "$(ndiff "$root/caon.yaml")" = 2 ] && grep -q 'clean_avoid=false' <<< "$O" \
+     && [ "$(tail_of "$P")" = "$(tail_of "$root/caon.yaml")" ] && echo 0 || echo 1)"
+go caon
+check "원본이 true면 빈 CLEAN_AVOID는 켜진 채 둔다(rc $rc)" "$(started && [ "$(key clean_avoid)" = true ] && echo 0 || echo 1)"
 go plain CLEAN_AVOID=false
 check "CLEAN_AVOID=false를 쓴다(rc $rc)" \
   "$(started && [ "$(key clean_avoid)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && grep -q 'clean_avoid=false' <<< "$O" && echo 0 || echo 1)"
