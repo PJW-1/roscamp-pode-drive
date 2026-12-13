@@ -12,8 +12,9 @@ scan_mask_deg 한 줄씩을 더한다.
 --rl-scan-mask-fill을 더 주면 그 줄 다음에 scan_mask_fill: true 한 줄씩을 더한다.
 시연 묶음(12-14, 모두 기본 꺼짐. 안 주면 지금과 바이트까지 같다):
 --nav-ctl a3g는 pode_nav_config/params/nav_ctl_blocks.yaml의 A3g 블록을, a3h1은 A3g · A3h1 두 블록을
-controller 목록 끝에 더한다(rpp는 지금 그대로). Nav2 goal을 어느 블록으로 모는지는 launch 인자
-goal_controller다(start.sh가 둘 다 A3g로 준다. a3h1 칸은 controller 선택 토픽으로 A3h1로 바꾼다).
+controller 목록 끝에 더한다(rpp는 지금 그대로). tb는 A3g · TB(감속 회전 20° 2제곱) 두 블록을 더한다.
+Nav2 goal을 어느 블록으로 모는지는 launch 인자 goal_controller다(start.sh가 a3g · a3h1은 A3g로, tb는 TB로 준다.
+a3h1 칸은 controller 선택 토픽으로 A3h1로, tb 칸은 같은 토픽으로 A3g로 되돌린다).
 --planner smac2d는 전역 계획기 GridBased를 Smac 2D로 바꾼다(navfn은 지금 그대로).
 --local-inflation F,R은 local costmap inflation_layer의 cost_scaling_factor · inflation_radius만 덮는다.
 """
@@ -277,8 +278,10 @@ def with_rl(text: str, policy: str, rl_src: Path, scan_mask=None, fill=False) ->
 CTL_BLOCKS_REL = Path("pode") / "pode_nav_config" / "params" / "nav_ctl_blocks.yaml"
 A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
 A3H1 = "FollowPathMPPI_G_settle_A3_e_f_g_h1"
-# 더하는 블록. rpp는 지금 그대로(FollowPathGoal)라 없다. a3h1은 A3g와 번갈아 도는 기록 칸이라 둘 다 넣는다
-NAV_CTLS = {"rpp": (), "a3g": (A3G,), "a3h1": (A3G, A3H1)}
+TB = "FollowPathMPPI_G_settle_A3_e_f_g_tb"  # 감속 회전 20° 2제곱(사용자 12-13 15:40), pode_turn_band가 깔려 있어야
+# 더하는 블록. rpp는 지금 그대로(FollowPathGoal)라 없다. a3h1은 A3g와 번갈아 도는 기록 칸이라 둘 다 넣는다.
+# tb도 같은 launch에서 A3g로 되돌릴 수 있게 둘 다 넣는다(Nav2 goal은 TB로 시작, start.sh)
+NAV_CTLS = {"rpp": (), "a3g": (A3G,), "a3h1": (A3G, A3H1), "tb": (A3G, TB)}
 PLANNERS = ("navfn", "smac2d")
 PLANNER_ID = "GridBased"  # 행동 트리와 길 유지 노드가 부르는 이름은 그대로 둔다
 # Smac 2D: exp/smac2d-2026-12-10 pode/pode_nav_config/launch/pode_nav_params.py의 SMAC2D 그대로.
@@ -407,7 +410,7 @@ def _ctl_block(src_lines, name: str, speed: float, blocks_src) -> list:
 
 
 def with_nav_ctl(text: str, key: str, blocks_src, speed: float) -> str:
-    """실물 사본에 key(a3g · a3h1)의 블록을 더한다. vx_max만 speed로 바꾸고 다른 줄은 그대로 둔다."""
+    """실물 사본에 key(a3g · a3h1 · tb)의 블록을 더한다. vx_max만 speed로 바꾸고 다른 줄은 그대로 둔다."""
     names = list(NAV_CTLS[key])
     src_text = Path(blocks_src).read_text(encoding="utf-8")
     src = yaml.safe_load(src_text)[CTL[0]][CTL[1]]
@@ -416,6 +419,12 @@ def with_nav_ctl(text: str, key: str, blocks_src, speed: float) -> str:
     for name in names:
         if name not in src:
             raise RuntimeError(f"{blocks_src}: no block {name}")
+        # 감속 회전 띠(TurnBandShim)의 속도는 MPPI vx_max를 거치지 않고 바로 나간다. --speed를 낮추면 띠가
+        # 그보다 빨리 달리므로 띠 v_max와 같은 속도에서만 받는다(Codex 12-13 16:1x)
+        band = src[name].get("turn_band_v_max")
+        if band is not None and abs(float(speed) - float(band)) > 1e-9:
+            raise ValueError(f"--nav-ctl {key} drives its turn band up to turn_band_v_max {band} m/s "
+                             f"whatever --speed says: use --speed {band} (got {speed})")
         blocks += _ctl_block(src_lines, name, speed, blocks_src)
     base = yaml.safe_load(text)
     ctl = base[CTL[0]][CTL[1]]
@@ -576,7 +585,7 @@ def main(argv=None) -> int:
                              "--rl-scan-mask가 있어야 한다(기본: 끔)")
     parser.add_argument("--nav-ctl", metavar="NAME",
                         help="시연 묶음 controller: rpp(지금 그대로) | a3g(A3g 블록) | "
-                             "a3h1(A3g · A3h1 블록). 기본: 더하지 않음")
+                             "a3h1(A3g · A3h1 블록) | tb(A3g · TB 블록). 기본: 더하지 않음")
     parser.add_argument("--planner", metavar="NAME",
                         help="전역 계획기: navfn(지금 그대로) | smac2d. 기본: 그대로")
     parser.add_argument("--local-inflation", metavar="F,R",

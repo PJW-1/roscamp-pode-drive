@@ -217,7 +217,7 @@ case ${1:-} in
       *) echo "bad LOC_TRUST: use 0 (or unset/1)"; exit 2 ;;
     esac
     # 주행 스위치(로봇 start.sh의 환경 변수): 아무 로봇도 켜기 전에 PC에서 값을 확인한다
-    case ${NAV_CTL-} in ''|rpp|a3g|a3h1) ;; *) echo "bad NAV_CTL: use rpp, a3g or a3h1 (or unset)"; exit 2 ;; esac
+    case ${NAV_CTL-} in ''|rpp|a3g|a3h1|tb) ;; *) echo "bad NAV_CTL: use rpp, a3g, a3h1 or tb (or unset)"; exit 2 ;; esac
     case ${NAV_PLANNER-} in ''|navfn|smac2d) ;; *) echo "bad NAV_PLANNER: use navfn or smac2d (or unset)"; exit 2 ;; esac
     [[ -z ${LOCAL_INFLATION-} || ${LOCAL_INFLATION} =~ ^[0-9]+(\.[0-9]+)?,[0-9]+(\.[0-9]+)?$ ]] \
       || { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> e.g. 100,0.0875 (or unset)"; exit 2; }
