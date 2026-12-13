@@ -416,3 +416,51 @@ def test_band_comes_from_the_controller_block(tmp_path):
     mw.write(mw.numbers({"TB_MIN_DEG": "20"}), out)
     assert wd.band_for({"controller": TB}, out) == (20.0, pytest.approx(75.0, abs=0.01))
     assert wd.band_for({"controller": A3G}, out) == (0.0, pytest.approx(28.648, abs=0.01))
+
+
+# ---- 곡선 지수 확인(Codex 검토 12-13 14:5x) ----
+
+def test_shape_of_reads_the_exact_value(tmp_path):
+    out = tmp_path / "o.yaml"
+    mw.write(mw.numbers({"TB_SHAPE": "1.000004"}), out)
+    assert mw.shape_of(out) == 1.000004  # 출력 줄(:g)은 1로 반올림하므로 그것으로 판단하지 않는다
+    import subprocess
+    r = subprocess.run([sys.executable, str(HERE / "make_watch_override.py"), "--shape-of", str(out)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.split() == ["1.000004", "1.00"], r
+
+
+def test_shape_of_a_default_file_is_one(tmp_path):
+    out = tmp_path / "o.yaml"
+    mw.write(mw.numbers({}), out)
+    assert mw.shape_of(out) == 1.0
+
+
+def test_runner_checks_the_exact_shape_and_the_last_launch_log():
+    s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+    assert '--shape-of "$RUN/watch_override.yaml"' in s
+    assert 'launch_*.out' in s and 'launch_1.out' not in s
+    i = s.index("plugin shape check failed")
+    assert "rc=1" in s[i:i + 120]  # 맞지 않으면 칸의 끝 코드를 실패로
+
+
+def test_build_script_refuses_to_build_into_yesterdays_install(tmp_path):
+    import os
+    import subprocess
+    src = tmp_path / "turnband"
+    src.mkdir()
+    env = {**os.environ, "SHAPE_SRC": str(src), "TB_BUILD": str(tmp_path / "x" / ".." / "turnband")}
+    r = subprocess.run(["bash", str(HERE / "build_tbshape.sh")], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 2 and "refuse" in r.stdout + r.stderr, r
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["turnband"]
+
+
+def test_build_script_does_not_reuse_old_test_results():
+    s = (HERE / "build_tbshape.sh").read_text(encoding="utf-8")
+    assert 'rm -rf "$2/build/pode_turn_band/test_results"' in s
+    assert "|| true" not in s
+
+
+def test_runner_reads_the_exit_with_the_main_call():
+    lines = [x for x in (HERE / "watch_tb.sh").read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]
+    assert lines[-1] == 'main "$@"; exit $?'  # 도는 중에 파일을 고쳐도 끝난 뒤 엉뚱한 줄을 읽지 않게

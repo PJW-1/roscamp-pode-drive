@@ -111,11 +111,23 @@ def errors(path: Path, n: dict[str, float]) -> list[str]:
     return err
 
 
+def shape_of(path: Path) -> float:
+    """덮어쓰기 파일 _tb 블록의 turn_band_shape(반올림하지 않은 값). 키가 없으면 플러그인 기본값 1.0."""
+    tb = yaml.safe_load(path.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"][TB]
+    return float(tb.get("turn_band_shape", 1.0))
+
+
 def main(argv=None) -> int:
     import os
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, required=True)
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--out", type=Path)
+    g.add_argument("--shape-of", type=Path, help="쓴 파일의 곡선 지수를 'repr %%.2f'로 찍는다(watch_tb.sh 확인용)")
     a = ap.parse_args(argv)
+    if a.shape_of:
+        p = shape_of(a.shape_of)
+        print(repr(p), "%.2f" % p)  # %.2f는 플러그인 로그(C printf)와 같은 반올림
+        return 0
     try:
         n = numbers(os.environ)
     except ValueError as e:

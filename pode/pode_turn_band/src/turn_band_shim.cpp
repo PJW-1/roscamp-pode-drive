@@ -164,12 +164,20 @@ void TurnBandShim::configure(
   inner_->configure(parent, name, tf, costmap_ros);
 
   if (enabled_) {
-    RCLCPP_INFO(logger_,
+    // 요약 줄과 같은 단계로 찍는다: summary_level warn이면 controller_server가 warn 로그일 때도 launch 로그에 남아
+    // 실제로 읽은 숫자를 판 뒤에 확인할 수 있다
+    char msg[512];
+    std::snprintf(msg, sizeof(msg),
       "%s: turn band for %s on (%.1f~%.1f deg, v %.3f~%.3f m/s, shape p %.2f, w %.2f rad/s, "
       "check %.2f s, goal skip %.2f m, sample %.2f m, accel %.2f rad/s^2)",
       name.c_str(), inner_type.c_str(), p_.min_rad * 180.0 / M_PI, p_.max_rad * 180.0 / M_PI,
       p_.v_max, p_.v_min, p_.shape, p_.w, p_.check_s, p_.goal_dist_m, p_.sampling_m,
       p_.max_angular_accel);
+    if (summary_warn_) {
+      RCLCPP_WARN(logger_, "%s", msg);
+    } else {
+      RCLCPP_INFO(logger_, "%s", msg);
+    }
   } else {
     RCLCPP_INFO(logger_, "%s: turn band for %s off (pass-through)", name.c_str(),
       inner_type.c_str());

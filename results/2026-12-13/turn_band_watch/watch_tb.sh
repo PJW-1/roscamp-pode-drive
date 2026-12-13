@@ -10,7 +10,7 @@
 # 장면: TB_SCENE=pre(기본, 사용자 12-13 14:2x: 카트를 처음부터 (0.90, 0.645)에 놓아 둠, scenes/tb_pre.yaml)
 #   또는 TB_SCENE=drop(어제 판 장면: 로봇 x 0.62를 넘으면 카트가 통로로 미끄러져 들어옴)
 # 짧은 기록: /pode1/plan · plan_kept · amcl_pose · sim/truth · cmd_vel · tf를 <칸>/<장면>/bag에 남기고, controller 로그는
-#   <칸>/<장면>/launch_1.out에 남는다. 칸이 끝나면 watch_detail.py가 구간마다 한 줄을 더 찍는다(멈춤의 시각 · 각 · 낸 쪽,
+#   <칸>/<장면>/launch_<시도>.out에 남는다. 칸이 끝나면 watch_detail.py가 구간마다 한 줄을 더 찍는다(멈춤의 시각 · 각 · 낸 쪽,
 #   길 뒤집힘 수, AMCL 방향 오차 최대).
 # 그 밖: REPEATS(2, 사용자 "두 판 정도") WATCH_DOMAIN(92) WATCH_ROOT(~/gz_runs/turn_band_watch_2026-12-13)
 #   TB_BUILD(~/gg_build/tbshape: build_tbshape.sh가 어제 판 설치본 ~/gg_build/turnband를 복사하고 곡선 지수가 든
@@ -91,8 +91,10 @@ case "${1:-}" in
     python3 "$HERE/make_watch_override.py" --out "$RUN/watch_override.yaml" | tee "$RUN/override.txt"
     [ "${PIPESTATUS[0]}" = 0 ] || { say "override check failed: stop"; exit 1; }
     # 곡선 지수가 1이 아니면 그것을 읽는 플러그인이어야 한다(어제 플러그인은 모르는 키를 조용히 넘긴다)
-    shape=$(sed -n 's/.* shape=\([^ ]*\).*/\1/p' "$RUN/override.txt" | tail -1)
-    if [ "$1" = tb ] && [ "$shape" != 1 ] && \
+    # 출력 줄의 shape는 반올림된 값이라 쓰지 않고, 쓴 파일에서 정확한 값을 읽는다(Codex 검토 12-13 14:5x)
+    read -r shape shape2 < <(python3 "$HERE/make_watch_override.py" --shape-of "$RUN/watch_override.yaml") \
+      || { say "cannot read turn_band_shape: stop"; exit 1; }
+    if [ "$1" = tb ] && [ "$shape" != 1.0 ] && \
       ! grep -aq 'shape p %.2f' "$TB_BUILD/install/pode_turn_band/lib/libpode_turn_band_plugin.so"; then
       say "TB_SHAPE=$shape but $TB_BUILD has no turn_band_shape plugin (build_tbshape.sh): stop"; exit 1
     fi
@@ -107,10 +109,13 @@ case "${1:-}" in
       "$RUN/watch_override.yaml" > "$RUN/cell.out" 2>&1
     rc=$?
     touch "$RUN/END"; wait $lp
-    if [ "$1" = tb ]; then  # 플러그인이 실제로 읽은 숫자(configure 줄)
-      cfg=$(grep -m1 -o 'turn band for [^ ]* on (.*)' "$RUN/$SCEN/launch_1.out" 2>/dev/null)
-      say "plugin: ${cfg:-no configure line}"
-      case "$cfg" in *"shape p $(printf %.2f "$shape")"*) ;; *) say "plugin shape check failed: want p $shape" ;; esac
+    if [ "$1" = tb ]; then  # 플러그인이 실제로 읽은 숫자(configure 줄, 마지막 launch 시도의 로그)
+      lo=$(ls -v "$RUN/$SCEN"/launch_*.out 2>/dev/null | tail -1)
+      cfg=$(grep -m1 -o 'turn band for [^ ]* on (.*)' "$lo" 2>/dev/null)
+      say "plugin: ${cfg:-no configure line} (${lo##*/})"
+      if [ "$shape" != 1.0 ]; then  # p 1은 어제 플러그인(키를 모름)으로도 같은 출력이라 확인하지 않는다
+        case "$cfg" in *"shape p $shape2,"*) ;; *) say "plugin shape check failed: want p $shape2"; rc=1 ;; esac
+      fi
     fi
     if [ -d "$RUN/$SCEN/bag" ]; then
       python3 "$HERE/watch_detail.py" --legs "$RUN/legs" --bag "$RUN/$SCEN/bag" --scene "$SCENE" \
@@ -125,6 +130,6 @@ case "${1:-}" in
   *) sed -n '2,15p' "$0"; return 2 ;;
 esac
 }
-# 함수 전체를 먼저 읽으므로 도는 중에 이 파일을 고쳐도 안전하다
-main "$@"
-exit $?
+# 함수 전체를 먼저 읽고, 부르는 줄과 exit도 한 줄이라 main이 돌기 전에 다 읽힌다: 도는 중에 이 파일을 고쳐도
+# 끝난 뒤 바뀐 파일의 엉뚱한 자리를 읽지 않는다(12-13 14:52 칸에서 main과 exit가 두 줄이라 그렇게 됐다)
+main "$@"; exit $?
