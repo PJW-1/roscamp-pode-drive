@@ -3,12 +3,14 @@
 
     r0_params_check.py <원본 fleet_params.yaml> <사본> [--json <파일>]   끝 코드 0 합격, 4 불합격
 
-합격: 사본이 load_params를 지나고, 원본과 값이 다른 키가 정확히 dock_front · clean_edge_every ·
-clean_edge_corner_radius_m · clean_max_laps · dock_exit_replan 안이며, dock_front false · clean_edge_every 1 ·
-clean_edge_corner_radius_m 0.12 · clean_max_laps 1 · dock_exit_replan true이고, clean_max_laps 밖의 넷은 실제로 원본과 다르다
-(원본이 이미 그 값이면 프로필이 아무것도 바꾸지 않은 것). dock_exit_replan은 release `ccb6c0993`(12-13 17시)부터 프로필이 켠다.
+합격: 사본이 load_params를 지나고, 원본과 값이 다른 키가 정확히 아래 WANT의 키 안이며, 값이 WANT와 같고, MUST_CHANGE의 셋
+(dock_front · dock_exit_replan · clean_avoid)은 실제로 원본과 다르다(원본이 이미 그 값이면 프로필이 아무것도 바꾸지 않은 것).
+월요일 값(사용자 12-13 23:45): dock_front false · clean_edge_every 0 · clean_edge_corner_radius_m 0 · clean_max_laps 1 ·
+dock_exit_replan true · clean_avoid true. 가장자리 바퀴는 창 1 동쪽 끝 벽 고침이 판에서 합격하기 전까지 0(원호도 0)이라
+원본 기본값과 같아 "실제로 바뀜"에서 뺐다(값이 0인지는 그대로 본다). 고침이 들어가면 1 · 0.12로 되돌리고 MUST_CHANGE에 다시 넣는다.
+dock_exit_replan은 release `ccb6c0993`(12-13 17시)부터, clean_avoid는 release clean_avoid 합치기(12-13 밤)부터 프로필이 켠다.
 clean_max_laps 1은 fleet_params.sh가 CLEAN_MAX_LAPS가 비었을 때 쓰는 값이다(demo_1214.conf는 이 키를 주지 않는다).
-줄 단위 비교도 한다: 줄 수가 같고, 바뀐 줄의 키가 위 넷 안이다.
+줄 단위 비교도 한다: 줄 수가 같고, 바뀐 줄의 키가 WANT 안이다.
 """
 from __future__ import annotations
 
@@ -17,9 +19,9 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-WANT = {"dock_front": False, "clean_edge_every": 1, "clean_edge_corner_radius_m": 0.12, "clean_max_laps": 1,
-        "dock_exit_replan": True}
-MUST_CHANGE = ("dock_front", "clean_edge_every", "clean_edge_corner_radius_m", "dock_exit_replan")
+WANT = {"dock_front": False, "clean_edge_every": 0, "clean_edge_corner_radius_m": 0.0, "clean_max_laps": 1,
+        "dock_exit_replan": True, "clean_avoid": True}
+MUST_CHANGE = ("dock_front", "dock_exit_replan", "clean_avoid")
 
 
 def same(got, want) -> bool:
@@ -45,7 +47,7 @@ def check(src: Path, copy: Path, load_params) -> dict:
     out["diff"] = diff
     out["items"]["only the demo keys differ"] = set(diff) <= set(WANT)
     out["items"]["values are the demo values"] = all(same(b.get(k), v) for k, v in WANT.items())
-    out["items"]["dock_front, clean_edge_every, corner radius, dock_exit_replan actually change"] = all(k in diff for k in MUST_CHANGE)
+    out["items"]["dock_front, dock_exit_replan, clean_avoid actually change"] = all(k in diff for k in MUST_CHANGE)
     la = src.read_text(encoding="utf-8").splitlines()
     lb = copy.read_text(encoding="utf-8").splitlines()
     changed = [y.split(":", 1)[0] for x, y in zip(la, lb) if x != y]

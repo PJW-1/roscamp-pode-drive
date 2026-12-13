@@ -327,6 +327,7 @@ class P:
     clean_edge_corner_radius_m: float = 0.0
     clean_max_laps: int = 0
     dock_exit_replan: bool = False
+    clean_avoid: bool = False
     other: int = 5
 
 
@@ -340,8 +341,12 @@ def fake_load(path):
 
 
 class R0Params(unittest.TestCase):
+    # 원본(release fleet_params.yaml 모양): 가장자리 0 · 원호 0 · clean_avoid 끔이 기본
     SRC = ("dock_front: true  # a\nclean_edge_every: 0  # b\nclean_edge_corner_radius_m: 0  # c\n"
-           "clean_max_laps: 0  # d\ndock_exit_replan: false  # e\nother: 5\n")
+           "clean_max_laps: 0  # d\ndock_exit_replan: false  # e\nclean_avoid: false  # f\nother: 5\n")
+    # 월요일 프로필(사용자 12-13 23:45): clean_avoid 켬, 가장자리 바퀴 0 · 원호 0(원본 그대로)
+    DEMO = ("dock_front: false  # a\nclean_edge_every: 0  # b\nclean_edge_corner_radius_m: 0  # c\n"
+            "clean_max_laps: 1  # d\ndock_exit_replan: true  # e\nclean_avoid: true  # f\nother: 5\n")
 
     def run_check(self, copy_text):
         d = Path(tempfile.mkdtemp())
@@ -350,24 +355,26 @@ class R0Params(unittest.TestCase):
         return r0_params_check.check(d / "a.yaml", d / "b.yaml", fake_load)
 
     def test_demo_copy_passes(self):
-        r = self.run_check("dock_front: false  # a\nclean_edge_every: 1  # b\nclean_edge_corner_radius_m: 0.12  # c\n"
-                           "clean_max_laps: 1  # d\ndock_exit_replan: true  # e\nother: 5\n")
+        r = self.run_check(self.DEMO)
         self.assertEqual(r["verdict"], "PASS", r)
 
     def test_dock_exit_left_off_fails(self):
-        r = self.run_check("dock_front: false  # a\nclean_edge_every: 1  # b\nclean_edge_corner_radius_m: 0.12  # c\n"
-                           "clean_max_laps: 1  # d\ndock_exit_replan: false  # e\nother: 5\n")
+        r = self.run_check(self.DEMO.replace("dock_exit_replan: true", "dock_exit_replan: false"))
+        self.assertEqual(r["verdict"], "FAIL")
+
+    def test_clean_avoid_left_off_fails(self):
+        r = self.run_check(self.DEMO.replace("clean_avoid: true", "clean_avoid: false"))
         self.assertEqual(r["verdict"], "FAIL")
 
     def test_other_key_changed_fails(self):
-        r = self.run_check("dock_front: false\nclean_edge_every: 1\nclean_edge_corner_radius_m: 0.12\nclean_max_laps: 1\n"
-                           "dock_exit_replan: true\nother: 6\n")
+        r = self.run_check(self.DEMO.replace("other: 5", "other: 6"))
         self.assertEqual(r["verdict"], "FAIL")
         self.assertIs(r["items"]["only the demo keys differ"], False)
 
-    def test_corner_not_set_fails(self):
-        r = self.run_check("dock_front: false\nclean_edge_every: 1\nclean_edge_corner_radius_m: 0\nclean_max_laps: 1\n"
-                           "dock_exit_replan: true\nother: 5\n")
+    def test_edge_lap_turned_on_fails_until_the_fix_passes(self):
+        # 가장자리 바퀴 고침이 합격하기 전에는 1(그리고 원호 0.12)이면 불합격
+        r = self.run_check(self.DEMO.replace("clean_edge_every: 0", "clean_edge_every: 1")
+                           .replace("clean_edge_corner_radius_m: 0  #", "clean_edge_corner_radius_m: 0.12  #"))
         self.assertEqual(r["verdict"], "FAIL")
 
 
