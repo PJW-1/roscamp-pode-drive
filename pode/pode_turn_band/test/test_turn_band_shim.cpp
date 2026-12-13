@@ -552,9 +552,9 @@ TEST_F(TurnBandTest, NearestPointSkipsALaterStretchThatPassesByTheRobot)
   EXPECT_TRUE(passed(o));
 }
 
-// 경로가 map, 로봇이 odom일 때(Gazebo · 실물과 같은 틀): 길 첫 점에 선 로봇은 옛 규칙과 같은 점을 보고 띠를 낸다
-// (12-13 18:0x Gazebo 판에서 고친 TB의 band_cycles가 0이라 확인)
-TEST_F(TurnBandTest, PathInMapRobotInOdomStillGivesTheBand)
+// 경로가 map, 로봇이 odom일 때(Gazebo · 실물과 같은 틀): 가장 가까운 점은 로봇을 map으로 옮겨 찾아야 한다.
+// 로봇은 경로 중간에 있어, 옮기지 않거나 거꾸로 옮기면 첫 점을 골라 몸 뒤를 보고 안쪽에 넘긴다(Codex 12-13 18:1x)
+TEST_F(TurnBandTest, PathInMapRobotInOdomFindsTheNearestPointInMap)
 {
   makeOn();
   geometry_msgs::msg::TransformStamped t;
@@ -564,15 +564,37 @@ TEST_F(TurnBandTest, PathInMapRobotInOdomStillGivesTheBand)
   t.transform.translation.y = 0.6;
   t.transform.rotation.w = 1.0;
   tf_->setTransform(t, "test", true);
-  auto path = plan(50.0, 2.0, "map");
-  for (auto & q : path.poses) {
-    q.pose.position.x += 0.5;
-    q.pose.position.y += 0.6;
+  // map에서 (0, 0.6) → (0.6, 0.6) 직선, 그 뒤 70° 쪽. 로봇은 odom (0, 0) = map (0.5, 0.6)
+  std::vector<std::array<double, 2>> pts;
+  for (int i = 0; i <= 12; ++i) {pts.push_back({0.05 * i, 0.6});}
+  for (int i = 1; i <= 6; ++i) {
+    pts.push_back({0.6 + 0.05 * i * std::cos(deg(70.0)), 0.6 + 0.05 * i * std::sin(deg(70.0))});
+  }
+  nav_msgs::msg::Path path;
+  path.header.frame_id = "map";
+  for (const auto & q : pts) {
+    geometry_msgs::msg::PoseStamped s;
+    s.header.frame_id = "map";
+    s.pose.position.x = q[0];
+    s.pose.position.y = q[1];
+    s.pose.orientation.w = 1.0;
+    path.poses.push_back(s);
   }
   shim_->setPlan(path);
   const auto o = shim_->computeVelocityCommands(pose(), vel(1.0), nullptr);
+  // map에서 몸에 가장 가까운 점 (0.5, 0.6)부터 0.15 m 이상 떨어진 첫 점
+  std::array<double, 2> want = pts.back();
+  for (std::size_t i = 11; i < pts.size(); ++i) {
+    if (std::hypot(pts[i][0] - 0.5, pts[i][1] - 0.6) >= 0.15) {
+      want = pts[i];
+      break;
+    }
+  }
+  const double a = std::atan2(want[1] - 0.6, want[0] - 0.5) * 180.0 / M_PI;
+  ASSERT_GT(a, 29.0);
+  ASSERT_LT(a, 75.0);
   EXPECT_FALSE(passed(o));
-  EXPECT_NEAR(o.twist.linear.x, lineV(50.0), 1e-6);
+  EXPECT_NEAR(o.twist.linear.x, lineV(a), 1e-6);
 }
 
 // 속도 한계도 구간 v를 자른다
