@@ -116,10 +116,10 @@ clean_conflict_reach_m: 0.18  # 청소 경로가 다른 로봇의 지금 자리�
 clean_hold_check: all         # 남이 쥔 지점 보기: all(전부) / ahead(그 로봇에서 clean_conflict_ahead_m 안만) / off. 안 보는 지점은 쥐지 않는다
 clean_base_check: all         # 남의 쥔 base 보기: all(전부) / ahead(지금 위치부터 base를 따라 clean_conflict_ahead_m까지) / off
 clean_conflict_ahead_m: 1.0   # ahead일 때 보는 앞 거리. 비킬 길은 운반 로봇 길의 첫 구간과 이 거리 안을 가로지르지 않는다
-clean_conflict: hold           # 청소 줄 겹침 판정: hold(지금 규칙: 남이 쥔 지점 · 근처 로봇 · base로 막고 맨 앞 줄 앞에서 기다림) / predict(운반 로봇이 clean_predict_s 안에 지날 띠로 보고, 겹치면 다음 줄부터 보낸다. 쥔 공유 지점과 기다리는 지점만으로는 막지 않는다)
+clean_conflict: hold           # 청소 줄 겹침 판정: hold(지금 규칙: 남이 쥔 지점 · 근처 로봇 · base로 막고 맨 앞 줄 앞에서 기다림) / predict(운반 로봇이 clean_predict_s 안에 지날 띠로 보고, 겹치면 다음 줄부터 보낸다. 쥔 공유 지점과 기다리는 지점만으로는 막지 않는다. 끝이 운반 로봇의 남은 길 위인 줄은 그 로봇의 base로 본다)
 clean_predict_s: 6.0          # predict: 운반 로봇 지금 자리부터 남은 route(보고받은 Nav2 경로 포함)를 따라 이 시간 x 주행 속도(nav_speed_mps · follow_speed_mps 중 큰 값)까지 띠를 그린다
 clean_predict_reach_m: 0.20   # predict: 청소 다리가 그 띠에서 이 안을 지나면 겹친다(몸 지름 + 여유). 비키기와 비킨 뒤 끝냄도 이 띠로 본다
-clean_still_s: 1.0            # predict: 이 시간 동안 clean_still_m보다 덜 움직인 로봇만 서 있다고 본다. 서 있는 로봇만 clean_conflict_reach_m 안에서 막는다(달리는 로봇은 띠와 costmap peer 층이 맡는다)
+clean_still_s: 1.0            # predict: 이 시간 동안 clean_still_m보다 덜 움직인 로봇만 서 있다고 본다. 서 있는 로봇과 비켜 주는 상대 로봇은 clean_conflict_reach_m 안에서 막는다(다른 달리는 로봇은 띠와 costmap peer 층이 맡는다)
 clean_still_m: 0.03           # predict: 위 시간 동안 이 거리보다 덜 움직이면 서 있다
 clean_yield_band_m: 0.30      # 만남 띠 폭(몸 지름 + 여유): 선 청소 로봇이 운반 로봇 띠 중심선에서 반폭 + 몸 반지름 안이면 만나고, 비킬 점은 그 밖에서 고른다. 달리는 다리는 clean_conflict_reach_m으로 본다
 clean_yield_margin_m: 0.05    # 비킬 점은 띠에서 반폭 + 몸 반지름보다 이만큼 더 떨어진 곳(Nav2 xy_goal_tolerance와 같게): 덜 가서 멈춰도 띠 밖

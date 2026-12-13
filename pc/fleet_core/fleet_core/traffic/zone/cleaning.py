@@ -1242,12 +1242,27 @@ class Cleaning(CleanAvoid):
                 return f"{other.name} stands near"
             strip = self._clean_strip(other)
             if other.name == leaving:
+                # 비켜 주는 로봇은 달려도 그 지금 자리 옆으로 지나지 않는다(hold의 stands near와 같은 거리).
+                # 띠를 벗어나는 다리라도 오는 로봇 앞을 가로지르면 닿는다(12-14 통합 판 2: 0.12 m)
+                if _path_gap((other.x, other.y), leg.points) <= p.clean_conflict_reach_m:
+                    return f"passes near {other.name}"
                 if len(strip) >= 2 and not self._leaves_band(leg.points, strip):
                     return f"does not leave {other.name}'s way"
                 continue
             if self._ways_meet(leg.points, strip, p.clean_predict_reach_m):
                 return f"meets {other.name}'s next {p.clean_predict_s:g} s"
+            # 끝이 그 로봇의 남은 길 위인 청소 줄은 그 로봇이 쥔 base로 본다(hold와 같다). 6 s 띠로는
+            # 줄을 마치고 빠져나갈 때까지 오는지 모른다: Q1 · Q2 옆 구석처럼 나가는 길이 그 로봇의
+            # 길뿐인 곳에서 줄을 마치면 그 로봇이 와서 선 동안 갇힌다(12-14 통합 판 2 · 3)
+            if (leg.kind in (LINE, DETOUR) and self._ends_on_its_way(leg, other)
+                    and self._base_near(other, leg.points, p.clean_conflict_reach_m)):
+                return f"ends on {other.name}'s way, its base passes near"
         return ""
+
+    def _ends_on_its_way(self, leg, other) -> bool:
+        """다리 끝이 그 로봇의 남은 route 전체로 그린 띠(반폭 + 몸 반지름) 안인가."""
+        band = self._clean_band(other, full=True)
+        return bool(band) and _path_gap(leg.points[-1], band) <= self._band_reach()
 
     def _clean_way_out_free(self, m) -> bool:
         """predict: 집 자리에서 나가는 길이 어느 운반 로봇의 곧 지날 띠에도 닿지 않는가. hold면 늘 False."""
