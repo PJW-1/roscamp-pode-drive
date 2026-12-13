@@ -1034,3 +1034,40 @@ def test_unknown_mode_is_refused_and_main_reads_the_env(tmp_path, monkeypatch):
     assert cj.main([str(run), "--json", str(tmp_path / "j.json")]) == 5  # bag 없음: 도구 오류
     out = json.loads((tmp_path / "j.json").read_text(encoding="utf-8"))
     assert out["mode"] == "skip" and out["verdict"] == "tool_error"
+
+
+PATH_AROUND = "line 0: goes around to (0.550, 0.312) along the planned path (23 points), skips"
+
+
+def _path_text(ev):
+    return [(t, c, r, d.replace("line 0: goes around to (0.550, 0.312), skips", PATH_AROUND)
+             if c == "CLEAN_AVOID_AROUND" else d) for t, c, r, d in ev]
+
+
+def test_around_re_reads_the_planned_path_text():
+    assert cj.ev_line(PATH_AROUND + " (0.200, 0.312)-(0.550, 0.312)", cj.AROUND_RE)[0] == 0
+
+
+def test_path_mode_judges_c_and_keeps_the_skip_items():
+    seq, ev = s1_run()
+    j = cj.judge(facts("s1", seq, _path_text(ev)), "path")
+    assert j["mode"] == "path" and set(j["items"]) == set(cj.PATH_ITEMS), j
+    assert j["items"]["c_continue_line"] is True and j["verdict"] == "pass", j
+    assert "c_continue_line" not in j["record"] and j["record"]["d_old"] == "n/a"
+    seq, ev = s1_run(beyond=False)
+    j = cj.judge(facts("s1", seq, _path_text(ev)), "path")
+    assert j["items"]["c_continue_line"] is False and j["verdict"] == "fail"
+    # 건너뛰기 모드는 같은 판을 c 기록만으로 합격시킨다
+    assert cj.judge(facts("s1", seq, _path_text(ev)), "skip")["verdict"] == "pass"
+
+
+def test_path_mode_fails_c_when_the_go_around_is_refused():
+    seq, ev = s1_skip_run()
+    j = cj.judge(facts("s1", seq, ev), "path")
+    assert j["items"]["c_continue_line"] is False and j["items"]["d_gaps_retried"] is True and j["verdict"] == "fail"
+
+
+def test_path_mode_s3_has_no_c():
+    seq, ev = s3_run()
+    j = cj.judge(facts("s3", seq, _with_retry_send(ev)), "path")
+    assert j["items"]["c_continue_line"] == "n/a" and j["verdict"] == "pass", j

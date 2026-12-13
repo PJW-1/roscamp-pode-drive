@@ -40,6 +40,10 @@
   segs 끝에 붙어 그 번호를 받는다)의 서로 다른 K가 구간 수 이상이다(구간과 K를 하나씩 맞추지는 않는다). 구간 문구를 못 읽은
   GAP · RETRY · SKIPPED가 있으면 못 지킴. 건너뛴 구간이 없으면 지킴(구간 수는 record에 적는다). S3의 옛 d(줄 끝까지 건너뛰고
   다시 시도 뒤 SKIPPED 하나)는 record.d_old에 적기만 한다.
+
+길 검사 모드(--mode path, 사용자 12-13 18:30 지시 B3, clean_avoid_path_check 판): 건너뛰기 모드 항목에 c(돌아가 같은 줄
+  잇기, S1 · S2)를 판정 항목으로 되살린다. d_gaps_retried · d_old 기록은 건너뛰기 모드와 같다. 길 검사 판의
+  CLEAN_AVOID_AROUND 문구("goes around to (x, y) along the planned path (N points), skips ...")도 c에서 읽는다.
 """
 from __future__ import annotations
 
@@ -80,14 +84,15 @@ SPEED_WIN_S = 0.2
 VALID_ENDS = ("laps_end", "limit")
 ITEMS = ("a_contact_0", "b_stop_before", "c_continue_line", "d_retry_once_then_skipped", "e_laps_end",
          "f_no_silent_stand_over_10s", "g_clean_stuck_0", "i_keepout_body_0")
-MODES = ("around", "skip")
+MODES = ("around", "skip", "path")
 SKIP_ITEMS = ("a_contact_0", "b_stop_before", "d_gaps_retried", "e_laps_end", "f_no_silent_stand_over_10s",
               "g_clean_stuck_0", "i_keepout_body_0")
+PATH_ITEMS = (*SKIP_ITEMS[:2], "c_continue_line", *SKIP_ITEMS[2:])
 
 NUM = r"(-?[\d.]+)"
 PT = rf"\({NUM}, {NUM}\)"
 STOP_RE = re.compile(rf"^line (\d+): lethal ahead at {PT}, stops at {PT}")
-AROUND_RE = re.compile(rf"^line (\d+): goes around to {PT}, skips {PT}-{PT}")
+AROUND_RE = re.compile(rf"^line (\d+): goes around to {PT}(?: along the planned path \(\d+ points\))?, skips {PT}-{PT}")
 SPAN_RE = re.compile(rf"^line (\d+) {PT}-{PT}")  # GAP · RETRY · SKIPPED 머리
 SENT_LINE_RE = re.compile(r"^line (\d+) to ")  # CLEAN_SENT 줄 다리
 
@@ -520,9 +525,10 @@ def judge(f, mode: str = "around") -> dict:
                             and s["skipped"] == 1 and s["skipped_after_retry"] == 1 for s in f["spans"]))
         it["d_retry_once_then_skipped"] = False if not pairs_ok or on_line is False else on_line
     record = {}
-    if mode == "skip":
-        # c는 기록만. 건너뛴 구간은 모든 장면에서 d_gaps_retried(사용자 A2 문구), S3의 옛 d는 기록만
-        record["c_continue_line"] = it.pop("c_continue_line")
+    if mode in ("skip", "path"):
+        # skip은 c를 기록만, path는 c를 판정(B3). 건너뛴 구간은 모든 장면에서 d_gaps_retried(사용자 A2 문구), S3의 옛 d는 기록만
+        if mode == "skip":
+            record["c_continue_line"] = it.pop("c_continue_line")
         record["d_old"] = it.pop("d_retry_once_then_skipped")
         record["spans"] = len(f["spans"])
         record["retry_sends"] = f.get("retry_sends")
