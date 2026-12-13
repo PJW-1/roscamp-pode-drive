@@ -148,3 +148,46 @@ def test_on_a_dock_with_no_other_way_out_is_marked_as_before():
     world, _ = at_work(on(), express_shut=False, site=site)
     assert world.run_until(lambda: "ZONE_MARKED_BLOCKED" in world.codes("pode1"), 60.0)
     assert "DOCK_EXIT_PLAN_FAIL" not in world.codes()
+
+
+# ---- Codex 1회차: 규칙은 계약대로 좁다 ----
+
+@pytest.mark.parametrize("switch", [False, True])
+def test_a_robot_at_the_point_is_not_asked_to_yield_first_when_on(switch):
+    """켜면 장애물 점에 다른 로봇이 보여도 비키기(물러나기)보다 출구 판단이 먼저다. 끄면 지금처럼 비키기가 먼저다."""
+    world, _ = at_work(on() if switch else None)
+    asked = []
+    world.traffic._robot_at = lambda m, point: robot(world, "pode2")
+    world.traffic._yield_to_robot = lambda m, other, now: asked.append(other.name) or False
+    world.run(15.0)
+    if switch:
+        assert not asked
+        assert "DOCK_EXIT_PLAN_FAIL" in world.codes("pode1")
+        assert "RETREAT_START" not in world.codes("pode1")
+    else:
+        assert asked and asked[0] == "pode2"
+        assert "DOCK_EXIT_PLAN_FAIL" not in world.codes()
+
+
+def test_on_only_a_live_blocked_report_is_a_dock_exit():
+    """오래 이어진 자가 복구(SELF_RECOVERING)도 막힘 일화로 세지만, 출구 판단은 지금 BLOCKED 보고일 때만이다.
+    (하네스에서는 자가 복구가 self_recovery_limit_s에 닿기 전에 정체 감시가 goal을 끝내 판단 함수를 바로 본다.)"""
+    world, _ = at_work(on())
+    assert world.run_until(lambda: "BLOCKED_WAIT" in world.codes("pode1"), 10.0)
+    m = robot(world)
+    assert world.traffic._dock_exit(m) is m.route.edges[m.route.done]
+    m.report.robot_state = "SELF_RECOVERING"
+    assert world.traffic._dock_exit(m) is None
+
+
+def test_on_a_split_first_piece_that_is_not_a_map_leg_is_not_a_dock_exit():
+    from fleet_core.fleet_map import NAV_GOAL, Edge
+    world, _ = at_work(on())
+    assert world.run_until(lambda: "BLOCKED_WAIT" in world.codes("pode1"), 10.0)
+    m = robot(world)
+    route = m.route
+    assert world.traffic._dock_exit(m) is route.edges[route.done]
+    w, via = world.site.node_pose("W"), (1.75, 0.53)
+    route.edges[route.done] = Edge("W", "VIA", NAV_GOAL, "", (w, via), ("WORK_DOCK", "HALL"),
+                                   math.dist(w, via))
+    assert world.traffic._dock_exit(m) is None

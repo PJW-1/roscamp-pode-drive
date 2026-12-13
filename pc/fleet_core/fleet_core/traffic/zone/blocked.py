@@ -52,7 +52,11 @@ class Blocked:
         # ---- 기다린 시간에 따라 양보, 막힘 표시, 실패 결정 ----
         waited = now - ep.since
         backing = self._mode(m) == RETREAT
-        if not backing and waited >= p.blocked_mark_s:
+        exit_edge = self._dock_exit(m) if not backing and waited >= p.blocked_mark_s else None
+        if exit_edge is not None:  # 도크 출구 계획 실패: 비키기 · 표시 · 물러나기 없이 그 로봇에게 그 다리만 닫는다
+            ep.rear_noted = False
+            self._dock_exit_failed(m, exit_edge, now, self._obstacle_point(m))
+        elif not backing and waited >= p.blocked_mark_s:
             behind = self._behind_on_the_way_back(m)
             point = self._obstacle_point(m) if not behind else None
             other = self._robot_at(m, point) if point is not None else None
@@ -61,11 +65,7 @@ class Blocked:
                 ep.rear_noted = False
             elif not behind:
                 ep.rear_noted = False
-                exit_edge = self._dock_exit(m)
-                if exit_edge is not None:  # 도크 출구 계획 실패: 그 로봇에게 그 다리만 닫는다
-                    self._dock_exit_failed(m, exit_edge, now, point)
-                else:
-                    self._mark_blocked(m, now, None if other is not None else point)
+                self._mark_blocked(m, now, None if other is not None else point)
             elif waited >= p.blocked_timeout_s:
                 self._event("ERROR", "GOAL_FAILED",
                             f"blocked for {waited:.0f} s with {behind} behind it"

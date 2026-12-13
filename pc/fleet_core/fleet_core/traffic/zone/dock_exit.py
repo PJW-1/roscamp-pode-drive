@@ -6,17 +6,21 @@
 from __future__ import annotations
 
 from fleet_core.fleet_map import AT_DOCK, NAV_GOAL
+from fleet_core.traffic.mission import BLOCKED
 
 
 class DockExit:
-    # ---- 켜져 있고, 도크 노드 위에서 그 도크를 떠나는 계획기 다리이며, 도크에 다른 출구가 있으면 그 다리 ----
+    # ---- 켜져 있고, 지금 BLOCKED이며, 도크 노드 위에서 그 도크를 떠나는 지도의 계획기 다리이고, 도크에 다른 출구가
+    # 있으면 그 다리. 오래 이어진 자가 복구와 나눈 goal의 첫 조각(지도에 없는 이음)은 지금처럼 막힘 표시 ----
     def _dock_exit(self, m):
         route = m.route
-        if not self.params.dock_exit_replan or route is None or route.done >= len(route.edges):
+        if (not self.params.dock_exit_replan or m.report.robot_state != BLOCKED
+                or route is None or route.done >= len(route.edges)):
             return None
         edge, site = route.edges[route.done], self.site
         if (edge.mode != NAV_GOAL or not edge.a or edge.a not in site.nodes
-                or site.nodes[edge.a].kind != AT_DOCK or m.node != edge.a or not self._on_node(m)):
+                or site.nodes[edge.a].kind != AT_DOCK or site.edge(edge.a, edge.b) is not edge
+                or m.node != edge.a or not self._on_node(m)):
             return None
         # 다른 출구가 없으면 닫을 수 없다(갈 길이 없어진다): 지금처럼 막힘 표시
         if not any(other.a == edge.a and other.b != edge.b for other in site.edges()):
