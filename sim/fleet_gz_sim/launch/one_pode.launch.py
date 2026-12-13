@@ -22,8 +22,8 @@ ARGS = {
     "fsm": ("true", "pode_fsm(move_to, retreat, dock, state)"),
     "heartbeat_timeout_s": ("1.5", "pode_fsm heartbeat 끊김 판정. 0이면 서지 않는다"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
-    "sim_amcl": ("real", "AMCL 값: real(기본)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
-                         " 시뮬 값(z_hit 0.95 등, 옛 판을 다시 잴 때만)"),
+    "sim_amcl": ("real", "AMCL 값: real(기본, 비어도)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
+                         " 시뮬 값(z_hit 0.95 등, 옛 판을 다시 잴 때만). 그 밖이면 멈춘다"),
     "nav_max_speed": ("", "controller들의 최고 속도(m/s), 0.05~단일 출처."
                           " 비면 pode_nav_config/params/nav_speed.yaml(0.12)"),
     "keepout": ("true", "false면 global costmap keepout 필터를 띄우지 않는다(비교용)"),
