@@ -77,7 +77,7 @@
 
 ### 3.2 결과
 
-**Gazebo(칸 1, 12-13 16:47:34 ~ 16:57:11, 빌드 `2bd692d6d`): 두 판 모두 PASS → 장면 합격.** 판정기를 고친 뒤 다시 판정해도 두 판 모두 PASS(1차 17:2x `rejudge_dx.sh`, 2차 17:4x 창 1 판 중이라 WSL 프로세스를 띄우지 않으려고 Windows Python으로 `dx_judge.judge`만 다시 돌림, 키트 판정 몫은 원래 판정 파일 값). 결과는 판 폴더 옆 `r5dx_run<i>.rejudge.json`. 끝 상태는 두 판 모두 pode1 ~ 3이 `state` IDLE · `fsm_state` IDLE · `fault` NONE이고, 마지막 줄은 판 끝에서 0.9 s 안(run1 260.2 ~ 260.4 s, run2 257.6 ~ 258.1 s), 자리는 주차 칸(y 0.08 ~ 0.19)이다.
+**Gazebo(칸 1, 12-13 16:47:34 ~ 16:57:11, 빌드 `2bd692d6d`): 두 판 모두 PASS → 장면 합격.** 판정기를 고친 뒤 다시 판정해도 두 판 모두 PASS(1차 17:10 무렵 `rejudge_dx.sh`(커밋 `c6db8c7d4` 17:11 직전), 2차 17:13 무렵(커밋 `36c5952d6` 17:14 직전) 창 1 판 중이라 WSL 프로세스를 띄우지 않으려고 Windows Python으로 `dx_judge.judge`만 다시 돌림, 키트 판정 몫은 원래 판정 파일 값). 결과는 판 폴더 옆 `r5dx_run<i>.rejudge.json`. 끝 상태는 두 판 모두 pode1 ~ 3이 `state` IDLE · `fsm_state` IDLE · `fault` NONE이고, 마지막 줄은 판 끝에서 0.9 s 안(run1 260.2 ~ 260.4 s, run2 257.6 ~ 258.1 s), 자리는 주차 칸(y 0.08 ~ 0.19)이다.
 
 - release에 들어간 코드는 `67e3045b6`이다. Gazebo 빌드 `2bd692d6d`와의 코드 차이는 한 줄을 옮긴 것뿐이다: `m.watch.blocked.since = None`을 `dock_exit.py`에서 빼고 `blocked.py`의 호출 자리에서 `ep.since = None`(`ep = m.watch.blocked`, `blocked.py:28`)으로 한다. 사이에 부르는 `_event` · `_drop_route`는 `watch.blocked`를 건드리지 않아(`_drop_route`는 `watch.wait`만 비움, `base.py:199`) 동작은 같다. 나머지 차이는 시험(`2c57751fe` · `67e3045b6`)뿐이다.
 
