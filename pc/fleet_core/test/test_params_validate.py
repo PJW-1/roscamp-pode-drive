@@ -52,7 +52,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_avoid_detour_half_m",
                                   # 움직임 예측 판정(12-14): 없으면 hold(지금 규칙)
                                   "clean_conflict", "clean_predict_s", "clean_predict_reach_m",
-                                  "clean_still_s", "clean_still_m"})
+                                  "clean_still_s", "clean_still_m",
+                                  # 막다른 줄 규칙 끄기 · 틈 빠져나가기(12-14): 없으면 켬 · 끔
+                                  "clean_predict_dead_end", "clean_escape_path"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 

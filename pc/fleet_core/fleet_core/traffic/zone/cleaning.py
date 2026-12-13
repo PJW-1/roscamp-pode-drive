@@ -7,7 +7,7 @@ from itertools import pairwise
 
 from fleet_core import tuck
 from fleet_core.common.commands import MoveCmd
-from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED, Edge
+from fleet_core.fleet_map import DOCK, FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED, Edge
 from fleet_core.fleet_map.geometry import (
     point_segment_distance,
     segment_rect_distance,
@@ -33,11 +33,13 @@ CLEANER, TRANSPORT = "cleaner", "transport"
 HOME, OUT, LINES, BACK, BAY_IN = "home", "out", "lines", "back", "bay_in"
 LINE, DETOUR, BACK_NAV, YIELD = "line", "detour", "back_nav", "yield"
 EDGE, EDGE_BACK = "edge", "edge_back"  # 가장자리 한 바퀴 단계·다리, 가장자리에서 물러나는 후진
+ESCAPE = "escape"  # 집으로 갈 길이 없을 때 clean_escape_path로 빠져나가는 다리(시뮬 전용)
 EDGE_OFF_M = 0.01  # 원 검사 거리보다 이만큼 넘게 벽에 붙어 있으면 가장자리 선 위로 본다
 BACKUP = "clean_backup"  # 비키기 다리 가운데 후진으로 보내는 것의 목표 이름
 TUCK = "clean_tuck"  # 비키기 다리 가운데 통로 한쪽 면으로 붙어 서는 것의 목표 이름
 PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가면 기다림을 끝낸다
 YIELD_TRIES = 40  # 비킬 점 후보 가운데 A* 경로를 찾아 볼 개수(가까운 순)
+ESCAPE_NEAR_M = 0.30  # 빠져나가기 길(clean_escape_path) 첫 점에서 이 안에 선 청소 로봇만 그 길로 간다
 # ---- 겹침 검사 대상(clean_hold_check, clean_base_check): 전부, 가까운 앞쪽만, 끔 ----
 ALL, AHEAD, OFF = "all", "ahead", "off"
 PREDICT = "predict"  # clean_conflict: 운반 로봇이 곧 지날 띠로 본다
@@ -324,6 +326,8 @@ class Cleaning(CleanAvoid):
             self._clean_send(m, job, leg)
         else:
             if job.homing:
+                if self._clean_escape(m, job):
+                    return
                 self._clean_note_stuck(m, job, now)
             self._clean_idle_meeting(m, job)
 
@@ -931,7 +935,8 @@ class Cleaning(CleanAvoid):
             # 끝이 그 로봇의 남은 길 위인 청소 줄은 그 로봇이 쥔 base로 본다(hold와 같다). 6 s 띠로는
             # 줄을 마치고 빠져나갈 때까지 오는지 모른다: Q1 · Q2 옆 구석처럼 나가는 길이 그 로봇의
             # 길뿐인 곳에서 줄을 마치면 그 로봇이 와서 선 동안 갇힌다(12-14 통합 판 2 · 3)
-            if (leg.kind in (LINE, DETOUR) and self._ends_on_its_way(leg, other)
+            if (p.clean_predict_dead_end and leg.kind in (LINE, DETOUR)
+                    and self._ends_on_its_way(leg, other)
                     and self._base_near(other, leg.points, p.clean_conflict_reach_m)):
                 return f"ends on {other.name}'s way, its base passes near"
         return ""
@@ -1441,11 +1446,87 @@ class Cleaning(CleanAvoid):
             return True
         leg = self._clean_ready(m, self._back_leg(m, job, leaving), leaving)
         if leg is None:
+            if self._clean_escape(m, job):
+                return True
             self._clean_note_stuck(m, job, self._clock())
             return False
         job.stuck_since, job.stuck_noted = None, False
         self._clean_send(m, job, leg)
         return True
+
+    # ---- 틈 빠져나가기(시뮬 전용, clean_escape_path): 집으로 갈 다리를 못 보낼 때만 ----
+    def _clean_escape(self, m, job) -> bool:
+        """빠져나가기 다리를 보냈으면 True. 길이 없거나 막히면 아무것도 하지 않는다(지금 동작)."""
+        if not self.params.clean_escape_path or m.mode_wait or not self.running:
+            return False
+        leg, _ = self._clean_escape_leg(m, job)
+        if leg is None or self._clean_take(m, leg):
+            return False
+        held = set(self.grants.nodes_of(m.name))
+        who = [o.name for o in self._robots.values() if set(self._wanted(o)) & held]
+        end = leg.points[-1]
+        job.stuck_since, job.stuck_noted = None, False
+        self._event("INFO", "CLEAN_ESCAPE", f"escapes through the gap to ({end[0]:.3f}, "
+                    f"{end[1]:.3f}){' for ' + ', '.join(who) if who else ''}: "
+                    f"cannot go home to {job.home}", m.name)
+        self._clean_send(m, job, leg)
+        return True
+
+    def _clean_escape_leg(self, m, job) -> tuple:
+        """(다리, 못 가는 까닭). 첫 점 둘레에서는 청소 격자로 첫 점까지 간 뒤 길을 따르고,
+        멈춘 빠져나가기 다리는 선 자리부터 남은 길을 잇는다. 둘레 도크에 로봇이 있거나, 로봇에 지금보다
+        clean_conflict_reach_m 안으로 다가가거나, 운반 로봇이 곧 지날 띠에 닿으면 가지 않는다.
+        청소 로봇이 쥔 지점을 기다리는 로봇(갇힌 운반 로봇)은 도크와 띠 검사에서 뺀다."""
+        p, site, plan, here = self.params, self.site, self._clean_plan, (m.x, m.y)
+        path = [tuple(q) for q in p.clean_escape_path]
+        if job.leg is not None and job.leg.kind == ESCAPE:
+            pts = self._clean_rest(m, job)
+        elif math.dist(here, path[0]) <= ESCAPE_NEAR_M:
+            try:
+                sent, _ = plan.way(here, path[0])
+            except ValueError:
+                return None, "no way to the start of the escape path"
+            pts = [here, *sent, *path[1:]]
+        else:
+            return None, "far from the start of the escape path"
+        leg = self._leg(ESCAPE, "clean_escape", pts, None)
+        pts = leg.points
+        if len(pts) < 2:
+            return None, "already at the end of the escape path"
+        held = set(self.grants.nodes_of(m.name))
+        others = [o for o in self._robots.values() if o is not m and o.placed
+                  and o.health.fault != OUT_OF_SERVICE]
+        trapped = {o.name for o in others if set(self._wanted(o)) & held}
+        # (a) 길 둘레 도크: 쥐거나, 기다리거나, 그 안에 서거나 도킹 중인 로봇이 있으면 가지 않는다
+        for zone in site.zones.values():
+            if zone.kind != DOCK or min(segment_rect_distance(a, b, r) for r in zone.rects
+                                        for a, b in pairwise(pts)) > p.clean_yield_band_m:
+                continue
+            for o in others:
+                if o.name in trapped:
+                    continue
+                wanted = self.grants.waiting().get(o.name, ())
+                if (o.name in self.grants.holders(zone.id) or zone.id in wanted
+                        or any(n in site.nodes and site.nodes[n].zone == zone.id for n in wanted)
+                        or site.distance_to_zone(o.x, o.y, zone.id) <= p.footprint_radius_m):
+                    return None, f"{o.name} is in {zone.id}"
+        for o in others:
+            pos = (o.x, o.y)
+            # (b) 지금보다(또는 clean_conflict_reach_m 안으로) 다가가지 않는다. 멀어지는 것은 가깝게 시작해도 된다
+            if _path_gap(pos, pts) < min(math.dist(here, pos), p.clean_conflict_reach_m) - 1e-6:
+                return None, f"passes near {o.name}"
+            # (c) 가는 곳이 있는 로봇이 곧 지날 띠
+            strip = self._clean_strip(o)
+            if (o.name not in trapped and len(strip) >= 2
+                    and self._ways_meet(pts, strip, p.clean_predict_reach_m)):
+                return None, f"meets {o.name}'s next {p.clean_predict_s:g} s"
+        # (d) 공유 구역 지점만 지나고, 남이 쥔 지점은 쥐지 않는다
+        for node in leg.nodes:
+            zone = site.nodes[node].zone
+            if zone is None or site.zones[zone].kind != SHARED:
+                return None, f"{node} is in {zone}, not a shared zone"
+        return replace(leg, nodes=tuple(n for n in leg.nodes
+                                        if self.grants.node_holder(n) in ("", m.name))), ""
 
     def _clean_note_stuck(self, m, job, now: float) -> None:
         if job.stuck_since is None:
@@ -1647,6 +1728,8 @@ class Cleaning(CleanAvoid):
             self._tuck_drop(job)
         self._clear_goal(m)
         job.goal_id, job.arrival_by = None, None
+        if success and leg is not None and leg.kind == ESCAPE:
+            job.leg = None  # 다 빠져나왔다: 아래에서 쥔 지점을 놓는다
         self._clean_release(m, job, ended=True)
         if success:
             job.leg = None
@@ -1698,6 +1781,8 @@ class Cleaning(CleanAvoid):
             if leg.target == TUCK:
                 self._tuck_arrived(m, job)
             return
+        elif leg.kind == ESCAPE:
+            return  # 집으로 가기는 그대로: 다음 차례에 닿은 자리에서 집 다리를 새로 짠다
         elif leg.kind == BACK and self._clean_plan.in_edge is not None:
             job.stage = BAY_IN
         elif job.homing and (job.queue or job.waiting or job.skipped or job.gaps
@@ -2001,9 +2086,13 @@ class Cleaning(CleanAvoid):
         """몸이 둘레에 든 지점은 기록하고, 들었다 나온 지점은 놓는다. goal이 끝나면 둘레 밖은 모두 놓는다.
         그 지점 둘레를 지나야만 나갈 수 있는 막다른 자리에서는 놓지 않는다(놓으면 남이 입구에 선다)."""
         reach, here, plan = self.params.clean_reach_m, (m.x, m.y), self._clean_plan
+        # 빠져나가기 다리는 끝까지 쥔다(멈추거나 실패해도): 틈 옆 원호로 운반 로봇이 들지 않게 한다
+        keep = job.leg is not None and job.leg.kind == ESCAPE
         for node in self.grants.nodes_of(m.name):
             if self._gap(m, node) <= reach:
                 job.entered.add(node)
+            elif keep:
+                continue
             elif node in job.entered or ended:
                 if plan is not None and plan.shut_in(here, self.site.node_pose(node), reach):
                     # 막다른 자리를 벗어난 첫 보고에서 놓는다

@@ -25,7 +25,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
                        "clean_conflict", "clean_predict_s", "clean_predict_reach_m",
-                       "clean_still_s", "clean_still_m"})
+                       "clean_still_s", "clean_still_m", "clean_predict_dead_end",
+                       "clean_escape_path"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -155,6 +156,10 @@ class FleetParams:
     # predict: clean_still_s 동안 clean_still_m보다 덜 움직인 로봇만 서 있다고 보고 "stands near"로 막는다
     clean_still_s: float = 1.0
     clean_still_m: float = 0.03
+    # predict: 끝이 운반 로봇의 남은 길 위인 청소 줄을 그 로봇의 base로 본다(막다른 줄 규칙). 끄면 띠만 본다(옛 동작)
+    clean_predict_dead_end: bool = True
+    # 시뮬 전용: 집으로 갈 길이 없을 때 빠져나갈 꺾은선 [[x, y], ...]. 비면 끔(기본)
+    clean_escape_path: list = field(default_factory=list)
     clean_yield_band_m: float = 0.30
     clean_yield_margin_m: float = 0.05
     # 운반 로봇이 보고한 실제 Nav2 경로로 띠를 그린다
@@ -233,6 +238,9 @@ class FleetParams:
                              f">= footprint_radius_m {body!r}, got {half!r}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
+        if not _escape_path_ok(self.clean_escape_path):
+            raise ValueError("clean_escape_path must be [] (off) or two or more [x, y] points, "
+                             f"got {self.clean_escape_path!r}")
         for name in ("clean_hold_check", "clean_base_check"):
             if getattr(self, name) not in CLEAN_CHECK_MODES:
                 raise ValueError(f"{name} must be one of {CLEAN_CHECK_MODES}, "
@@ -275,6 +283,16 @@ def _finite(value) -> bool:
         return False
 
 
+def _escape_path_ok(path) -> bool:
+    """빈 목록이거나 유한한 숫자 두 개짜리 점이 둘 이상인 목록."""
+    if not isinstance(path, list):
+        return False
+    return not path or len(path) >= 2 and all(
+        isinstance(q, list) and len(q) == 2
+        and all(isinstance(v, (int, float)) and not isinstance(v, bool) and _finite(v) for v in q)
+        for q in path)
+
+
 # ---- 타입 검사: 불리언·문자열은 숫자가 아니고, 실수는 유한 ----
 def check_types(data: dict, source="params") -> None:
     for f in fields(FleetParams):
@@ -285,6 +303,8 @@ def check_types(data: dict, source="params") -> None:
             ok = isinstance(value, dict) and all(
                 isinstance(k, str) and isinstance(v, (int, float)) and not isinstance(v, bool)
                 and _finite(v) and v > 0 for k, v in value.items())
+        elif f.name == "clean_escape_path":
+            ok = _escape_path_ok(value)
         elif f.type == "bool":
             ok = isinstance(value, bool)
         elif f.type == "str":
