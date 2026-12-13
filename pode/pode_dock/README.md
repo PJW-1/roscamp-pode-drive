@@ -199,38 +199,74 @@ ros2 action send_goal /pode3/dock fleet_interfaces/action/Dock "{dock_id: WORK}"
 
 ## 7. 실제 관제 연동 방법
 
-`도킹_문제정의` 3.3의 방법입니다. 관제(PC) → `/podeN/dock` ← `dock_server`(PC).
+`도킹_문제정의` 3.3의 구성이며, 관제 쪽 구현은 dev `d5016dd`(2026-12-10) 기준입니다. 관제(PC) → `/podeN/dock` ← `dock_server`(PC).
+
+### 7.1 띄우기
 
 1. 로봇은 `DOCK_STUB=1`로 띄웁니다(`tools/real_pode/start.sh`). 로봇 쪽 `pode_fsm` Dock 서버가 `/<ns>/dock_fsm`으로 비켜 납니다.
-2. 관제 launch(`pc.launch.py`)에서 이 로봇을 `dock_wait_robots`에 **넣지 않습니다**. 넣으면 PC 대역 `real_dock_wait`가 `/podeN/dock`을 차지합니다.
-3. PC에서 `camera_rx`와 `dock_server`를 그 로봇 이름 공간으로 띄웁니다. 이때 `dock_markers`를 도크 배치에 맞게 줍니다.
-4. 관제를 띄우기 전과 첫 목표 전에 `ros2 action info /podeN/dock`을 확인합니다.
-   - `Action servers: 1`이고 노드가 `/podeN/dock_server`여야 합니다. 아니면 시작하지 않습니다.
-   - `dock_server`에는 같은 이름 서버를 찾는 감시가 없습니다. 이 확인이 유일한 중복 방지입니다.
-5. 관제는 Dock 서버가 보여야 그 로봇 보고를 받습니다(`fleet_manager` `_reachable`).
+2. PC에서 `camera_rx`를 그 로봇 이름 공간으로 띄웁니다(2.2).
+3. 관제를 `dock_node_robots`와 함께 띄웁니다.
+   ```bash
+   ros2 launch iponic_bringup pc.launch.py ... robots:="pode1 pode2 pode3" dock_node_robots:="pode3"
+   ```
+   - `pc.launch.py`가 `dock_node_robots`의 로봇마다 이 패키지의 `dock.launch.py robot:=podeN`을 띄웁니다.
+   - 같은 로봇을 `dock_wait_robots`(PC 대역)에 같이 적거나 가짜 Pode로 띄우면 launch가 거절합니다. Dock 서버가 둘이 되는 것을 막는 장치입니다(S7-5).
+   - 이때 `dock.launch.py`에는 `robot`만 넘어가므로 `config/dock.yaml` 기본값으로 뜹니다(`dock_markers` 비어 있음, `dry_run: false`).
+4. 실물 도킹 노드를 붙일 때는 관제 파라미터 `dock_front: true`로 둡니다. 실물 파라미터(`fleet_params_real.yaml`) 기본값은 false입니다.
+5. 첫 목표 전에 `ros2 action info /podeN/dock`을 확인합니다. `Action servers: 1`이고 노드가 `/podeN/dock_server`여야 합니다.
+   - 도킹 중에는 CLI를 새로 띄우지 않습니다(2.4).
+6. 관제는 Dock 서버가 보여야 그 로봇 보고를 받습니다(`fleet_manager` `_reachable`).
 
-관제 쪽 동작(지금 코드, S7에서 확인):
+### 7.2 관제가 도킹을 부르는 방식 (`dock_front: true`)
+
+- **마커 배치:** 지도(`fleet_map_v7.yaml`)의 `dock_markers` 표에서 도크마다 정합니다.
+
+  | 도크 | `dock_id`(goal) | 마커 | 종류 | 앞 자리 |
+  |---|---|---|---|---|
+  | W | `WORK` | ID 1 | 측면 도킹, 동쪽 벽 | `W_F`(로봇 중심~벽 0.15 m) |
+  | O | `OUTBOUND` | ID 1 | 측면 도킹, 북쪽 벽 | `O_F`(0.15 m) |
+  | P-1 ~ P-3 | `P-1` ~ `P-3` | ID 2 | 주차, 남쪽 벽 | `E-1` ~ `E-3` |
+
+  - 도크 자리와 앞 자리는 이 표와 이 패키지의 거리 기본값(`id1_wall_gap_m` 0.06, `target_forward_side_m` 0.10, `target_forward_park_m` 0.15, `reverse_distance_m` 0.08)으로 계산합니다.
+  - 지도 쪽 `camera_m`은 0.033입니다.
+  - 이 값들이 바뀌면 지도 표도 같이 고쳐야 합니다.
+- **순서**
+  1. 관제가 앞 자리까지 주행합니다.
+  2. 마커 쪽(15° 안)으로 돌았는지 봅니다. 아니면 `NOT_FACING_MARKER`로 한 번 실패로 치고 다시 돕니다.
+  3. `DOCK_FRONT` 이벤트 → Dock goal(`dock_id` = 역 이름 또는 주차 칸 이름)
+- **진행(STALLED 해결 방향):**
+  - 관제가 Dock feedback(`phase`)을 받습니다(`on_dock_feedback`). 새 단계가 오면 멈춤 시계를 다시 셉니다.
+  - 멈춤 한도 `dock_stall_s`는 130 s로, 이 노드의 `goal_timeout_s` 120 s보다 깁니다.
+  - 관제 시험(`test_params_timing`)이 "`dock_stall_s` > 120 s"를 지킵니다.
+  - 이 노드는 단계가 바뀔 때마다 feedback을 냅니다. S6 실측으로 한 단계가 가장 오래 걸린 것은 `TURN_SIDE` 12.7 s였습니다.
+
+### 7.3 결과에 따른 관제 동작 (S7 `dry_run`으로 확인한 것 + 최신 코드)
 
 | 경우 | 관제 |
 |---|---|
-| 성공 | `DOCKED` 이벤트(오차 글로 남김) → 다음 단계(WORK면 팔 담기, OUTBOUND면 출고) |
-| 실패(`success=false`) | `GOAL_RETRY` 2 s 뒤 다시 도킹(`move_retry_limit` 2) → 넘으면 `GOAL_FAILED` · 로봇 격리(도크 구역 쥔 채) |
+| 성공 | `DOCKED` 이벤트(오차는 글로만 남김) → WORK면 팔 담기, OUTBOUND면 출고, 주차 칸이면 `PARKED` |
+| 실패(`success=false`) | `GOAL_RETRY` 뒤 다시 Dock(`move_retry_limit` 2) → 넘으면 `GOAL_FAILED` · 로봇 격리(도크 구역 쥔 채). `dock_front`면 앞 자리에서 그대로 다시 부릅니다(물러났다 다시 들어오기 없음) |
 | 거절 | 실패 한 번으로 셈 |
 | 결과 잃음 | 30 s 동안 상태 · 자세로 판정(도크 지점 0.15 m · 15° 안이면 성공) |
-| 15 s 제자리 | 목표 취소 → `STALLED` → 다시 시도(아래 I-1) |
+| 단계 변화 없이 130 s | 목표 취소 → `STALLED` → 다시 시도 |
+
+S7 시험(처리기록 36절)은 그 시점 관제 코드(merge-base `7e09c4b`, `dock_stall_s` 15 s, 앞 자리 없음)와 `dry_run`으로 했습니다. 최신 관제(`dock_front`, feedback)와 실제 주행을 함께 보는 것은 **전체 시스템 통합 시험**으로 남겼습니다.
 
 ---
 
-## 8. 팀 통합 때 확인할 사항 (I-1 ~ I-6, 이 패키지에서 구현하지 않음)
+## 8. 팀 통합 때 확인할 사항 (이 패키지에서 구현하지 않음)
 
-| # | 항목 | 내용 |
+| # | 항목 | 상태 · 확인할 것 |
 |---|---|---|
-| I-1 | 관제 멈춤 감시와 도킹 시간 충돌 | 관제 `dock_stall_s` 15 s · `stall_move_m` 5 cm. S6 실측 odom에 적용하면 5회 모두 약 29 s(`MOVE_SIDE`)에 끊깁니다(도킹 중 5 cm 미만 구간 최장 18.1 s). 관제 쪽에서 feedback으로 살아 있음을 보거나 값을 도킹 시간 제한과 맞춰야 합니다 |
-| I-2 | `OUTBOUND` 마커 매핑 | 관제는 출고 도크에서도 `/podeN/dock`을 부릅니다. `dock_markers`에 없으면 가장 정면 마커로 도킹합니다. 출고 도크 마커 ID와 배치를 정해 launch에서 줘야 합니다 |
-| I-3 | 결과 오차를 관제가 안 봄 | `success=true`면 오차 크기와 상관없이 다음 단계로 갑니다. 허용 오차 판정은 `dock_server`에만 있습니다 |
-| I-4 | 실패 이유가 관제에 안 감 | Dock 결과에 이유 칸이 없습니다(바꾸려면 인터페이스 변경 절차) |
-| I-5 | 도킹 실패 때 물러나지 않음 | v7 지도 W에 RETREAT 간선이 없어 제자리에서 다시 시도합니다 |
-| I-6 | 도크 지점 · 마커 · 지도 W/O 좌표 미정 | `도킹_진짜_문제정의` 3.1. 마커는 W에서 목표 거리 + 5 cm보다 멀어야 하고(가까우면 `TOO_CLOSE`), ID 2는 마커를 등지고 끝납니다 |
+| I-1 | 관제 멈춤 감시와 도킹 시간 | **dev에서 해결 방향이 들어옴**: `dock_stall_s` 130 s, feedback마다 다시 셈. 15 s 그대로였다면 S6 5회 모두 약 29 s에 끊겼습니다(5 cm 미만 구간 최장 18.1 s). 통합 시험에서 실제로 `STALLED`가 없는지 확인 |
+| I-2 | 마커 선택 규칙 | 지도 표는 `WORK` · `OUTBOUND` → ID 1, `P-n` → ID 2입니다. 하지만 `pc.launch.py`가 `dock_markers`를 넘기지 않아 이 노드는 **가장 정면의 마커**(R3)를 고릅니다. 앞 자리에서 마커를 보고 서므로 보통 맞지만, 다른 마커가 함께 보이면 엉뚱한 마커를 고를 수 있습니다. 지도 표와 같은 짝(`["WORK:1", "OUTBOUND:1", "P-1:2", "P-2:2", "P-3:2"]`)을 launch로 넘길지 정해야 합니다 |
+| I-3 | 결과 오차를 관제가 안 봄 | 그대로입니다. `success=true`면 오차 크기와 상관없이 다음 단계로 가고, 허용 오차 판정은 이 노드에만 있습니다 |
+| I-4 | 실패 이유가 관제에 안 감 | 그대로입니다. Dock 결과에 이유 칸이 없고, 바꾸려면 인터페이스 변경 절차(IR-90)를 밟아야 합니다 |
+| I-5 | 도킹 실패 뒤 다시 하기 | `dock_front`에서는 의도적으로 앞 자리에서 그대로 다시 부릅니다(`dock_front_fail_retry` 시나리오). 같은 자리에서 같은 이유로 세 번 실패할 수 있습니다 |
+| I-6 | 도크 · 마커 · 지도 좌표 | **dev 지도 표로 정해짐**(7.2). 실제 벽 · 마커 위치가 표와 맞는지 현장에서 확인 |
+| I-7 | 카메라 위치(offset) 차이 | 지도 `camera_m` 0.033 m와 이 노드 `camera_offset_x_m` 0.0 m(`dock.yaml`, "자로 재서 넣음")이 다릅니다. 노드 동작(마커 기준 제어)은 바뀌지 않지만, 결과 오차 추정(R8)과 지도의 도크 자리 계산 기준이 어긋납니다. 실측해서 한쪽 값을 정해야 합니다 |
+| I-8 | 앞 자리 출발 거리 | W · O 앞 자리(벽~로봇 중심 0.15 m)에서 카메라~마커는 약 0.117 m입니다. ID 1은 0.095 m보다 가까우면 `TOO_CLOSE`이므로 여유가 약 2 cm뿐입니다. P-n 앞 자리(E-n)는 약 0.207 m로, ID 2 기준 0.145 m보다 약 6 cm 여유가 있습니다. **S6은 0.33 m 출발만 검증했습니다.** 앞 자리 출발은 통합 시험에서 처음 확인합니다 |
+| I-9 | contract 검사 주의(W1) 7건 | 토픽 이름을 contract 키 없이 직접 씁니다. 실패는 아니고, 코드는 아직 고치지 않았습니다. 9.1 참고 |
 
 ---
 
@@ -251,6 +287,28 @@ ros2 action send_goal /pode3/dock fleet_interfaces/action/Dock "{dock_id: WORK}"
 
 ---
 
+- **간헐 실패 시험 1건(코드 안 고침, PR 전에 고칠 것):** `test_dock_server.py::test_process_signal_during_goal_sends_zero[SIGTERM]`
+  - CI와 같은 환경(`tools/ci/run_ros_local.sh`, 도메인 42)에서 merge 뒤 6번 중 3번, merge 전 코드(`708526c`)에서도 8번 중 2번 실패했습니다.
+  - 실패 모양: 0 속도 6번은 정상으로 나가지만, 끄는 단계에서 `terminate called without an active exception`으로 abort(종료 코드 −6)됩니다.
+  - rclpy `destroy_node`가 액션 서버를 남기는 문제와 같은 종류로 보입니다(팀원 브랜치 `fix/node-test-action-teardown`과 비슷).
+
+### 9.1 contract 검사 주의(W1) 7건 (코드 안 고침)
+
+`tools/ci/check_contract.py`에서 심각은 0건입니다. 주의 W1은 CI에서 실패로 치지 않습니다(`docs/CI_안내.md`).
+
+| 파일:줄 | 이름 | 비고 |
+|---|---|---|
+| `pode_dock/dock_server.py:107` | `camera/image_raw` 구독 | `camera_rx`와 주고받는 로봇 이름 공간 토픽 |
+| `pode_dock/dock_server.py:110` | `camera/camera_info` 구독 | 같음 |
+| `pode_dock/dock_server.py:117` | `dock/debug_image` 발행 | 기본 꺼짐, 사람이 보는 디버그용 |
+| `pode_dock/aruco_probe.py:61` · `:63` | `camera/camera_info` · `camera/image_raw` 구독 | 측정 도구 |
+| `pode_vision/camera_rx.py:68` · `:69` | `camera/image_raw` · `camera/camera_info` 발행 | 영상 받는 노드 |
+
+- 정리 방향(결정 필요): 두 가지 중 하나입니다.
+  - (가) `camera/image_raw` · `camera/camera_info`를 contract에 넣고 키로 찾기: 인터페이스 변경이라 명세 · 버전을 같이 고쳐야 합니다(IR-90).
+  - (나) 로봇 안 · PC 한 곳에서만 쓰는 이름으로 보고 `docs/CI_안내.md`의 "남아 있는 주의" 표에 올리기
+- `cmd_vel` · `odom`은 ROS 표준 이름이라 검사에서 빠집니다.
+
 ## 10. 시험
 
 ```bash
@@ -261,6 +319,7 @@ ruff check pode/pode_dock pode/pode_vision
 ```
 
 - 노드 시험(`test_dock_server.py`)은 ROS 도메인을 따로 잡아 돕니다.
+- PR 전에는 CI와 같은 환경으로 `bash tools/ci/run_ros_local.sh pode_dock pode_vision`을 돌립니다(`docs/CI_안내.md` 4-3). 9절의 간헐 실패 1건을 참고하세요.
 - 실물 측정 도구 사용 예: `python3 test/cam_timing_probe.py --robot pode3 --duration 60 [--csv out.csv]`
 
 ### S1 확인 다시 하기 (문서 S1 · S8 기준)
