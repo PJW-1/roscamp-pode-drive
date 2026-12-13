@@ -167,6 +167,7 @@ class Robot:
     attempts: int = 0
     dock_tries: int = 0
     docking_to: str = ""  # 도크 앞 자리에서 Dock으로 들어갈 도크(지도 노드). 그동안 그 노드와 구역을 쥔다 (S7-2)
+    crossing: set = field(default_factory=set)  # 지나가기로 쥔 dock 구역(keepout_dynamic). 그 Nav2 goal 구간 동안 쥔다
     front_misses: int = 0  # 도크 앞 자리에서 마커 쪽을 보지 못한 횟수(회전 '도착한 셈'에도 이어 센다)
     retry_at: float = 0.0
     settle_until: float = 0.0
