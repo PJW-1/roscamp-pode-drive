@@ -4,14 +4,13 @@
 
 그림: `obstacle_map_v7.png`. 축은 미터이고 실제 비율대로 그렸다. Gazebo 없이 코드와 지도 파일만 읽어 그렸다.
 
-- 읽은 코드: release/demo-1214b `6cfd95b08`(월요일 코드). 다만 그 커밋에는 `clean_avoid`가 아직 없다. `clean_avoid`는
-  `feat/clean-avoid-only-1213`의 `4a90b4b4e`(기능) · `f47c62b61`(고침)에서 읽었다. 이 둘은 창 2가 release에 합칠 예정이다
-  (`results/2026-12-13/clean_avoid_skip/README.md` 머리말, 커밋 `eeec3424a`).
-- 월요일 설정으로 가정한 값: `dock_front: false`(`demo_1214.conf:15`, `fleet_params_real.yaml:94`), 고정 길 충돌 검사 꺼짐
+- 읽은 코드: release/demo-1214b `de767e4fa`(코드 커밋 `4dd5aec36`, 12-14 00:4x). `clean_avoid`(창 1 `4a90b4b4e` · `f47c62b61`)는
+  이 커밋에 합쳐졌고(합치기 기록 `results/2026-12-13/release_merge/README.md` 7절), `demo_1214.conf`가 켠다. 그림도 이 트리로 다시 그렸다.
+- 월요일 설정으로 가정한 값: `dock_front: false`(`demo_1214.conf`, `fleet_params_real.yaml:94`), 고정 길 충돌 검사 꺼짐
   (`FIXED_LINE_CHECK`를 주지 않음), `clean_avoid: true`, `clean_avoid_detour_half_m: 0`(= 0.185 m), 가장자리 바퀴 끔
-  (`CLEAN_EDGE_EVERY=0`). **지금 `demo_1214.conf:19`에는 아직 `CLEAN_EDGE_EVERY=1`이 들어 있다.** 가장자리 바퀴를 끄지 않으면
-  벽을 따라 도는 가장자리 다리(남쪽 벽 y 0.086, 동쪽 벽 x 1.894, 서쪽 벽 x 0.086)도 장애물을 두면 안 되는 고정 길이 된다.
-  그림에는 이 다리를 그리지 않았다.
+  (`CLEAN_EDGE_EVERY=0`, 지금 프로필 값). 창 1 가장자리 바퀴 고침이 판에서 합격하면 프로필이 가장자리 1로 돌아간다. 그때는
+  벽을 따라 도는 가장자리 다리(남쪽 벽 y 0.086, 동쪽 벽 x 1.894, 서쪽 벽 x 0.086, 틈 0.045면 벽에서 조금 더 안쪽)도 장애물을 두면 안 되는
+  고정 길이 된다. 그림에는 이 다리를 그리지 않았다.
 - 다시 그리기: `python docs/monday_1214/obstacle_map/draw_obstacle_map.py --tree <release/demo-1214b 체크아웃>`.
   이 스크립트는 아래 숫자(교차 거리, 시험 자리 거리)도 함께 출력한다.
 
@@ -68,8 +67,7 @@
 
 ## 5. 확인하지 못한 것
 
-- 월요일 release에 `clean_avoid`가 합쳐졌는지, `CLEAN_EDGE_EVERY=0`이 프로필에 들어갔는지는 이 트리(`6cfd95b08`)에서 볼 수 없다.
-  이 지도는 둘 다 들어간다고 가정했다.
+- (12-14 00:4x 고침) `clean_avoid` 합치기와 `CLEAN_EDGE_EVERY=0`은 release `de767e4fa`에 들어 있다. 가장자리 바퀴가 1로 돌아가면 위 머리말대로 벽 쪽 띠가 늘어난다.
 - Nav2 계획기가 실제로 짜는 길은 그리지 못했다. 파선은 이음의 두 끝을 곧게 이은 것이다. 청소 로봇의 줄 사이 이동도 실행 때
   A*로 다시 찾으므로 그림과 조금 다를 수 있다.
 - 분홍 띠 밖 5 cm 권장 여유는 잰 값이 아니다. 실물 추적 오차는 이 작업에서 재지 않았다.
