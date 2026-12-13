@@ -267,6 +267,18 @@ def test_the_wheel_shape_reaches_pode(one, monkeypatch, text, shape):
     assert seen["wheel_shape"] == shape
 
 
+@pytest.mark.parametrize("text, shape", [(None, "real"), ("sphere", "sphere")])
+def test_the_standing_pode_gets_the_same_wheels(one, monkeypatch, text, shape):
+    """still_pode도 같은 바퀴다: 옛 판을 sphere로 다시 잴 때 서 있는 로봇만 실물 폭이 되지 않는다."""
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    from fleet_gz_sim import launch_parts
+    models = []
+    monkeypatch.setattr(launch_parts, "pode", lambda *a, **kw: [])
+    monkeypatch.setattr(launch_parts, "model", lambda *a, **kw: models.append((a, kw)) or [])
+    run(one, still_pode="1.0,0.6,0.0", **({} if text is None else {"wheel_shape": text}))
+    assert [(a[0], kw.get("wheel_shape")) for a, kw in models] == [(one.STILL, shape)]
+
+
 @pytest.mark.parametrize("text, mode", [(None, "real"), ("real", "real"), ("legacy", "legacy")])
 def test_the_sim_amcl_switch_reaches_pode(one, monkeypatch, text, mode):
     need("pinky_description", "pode_nav_config", "pode_fsm")

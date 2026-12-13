@@ -139,8 +139,8 @@ def test_real_wheels_reach_the_real_width_and_only_the_disc_touches_the_floor():
         inner_m, outer_m, radius = _span(ring, JOINT_Y, side)
         # 고리는 원판 자리에서 실물 바깥면(사용자가 잰 폭 0.112 m의 절반)까지다
         assert inner_m == pytest.approx(half) and outer_m == pytest.approx(0.056)
-        # 바퀴 축 높이는 바퀴 반지름(0.028)이다. 고리 밑은 바닥에서 1 mm 넘게 뜬다
-        assert 0.028 - radius > 0.001 and radius > 0.025
+        # 바퀴 축 높이는 바퀴 반지름(0.028)이다. 고리 밑은 바닥에서 2 mm 뜬다
+        assert pode_model.RING_CLEAR_M == 0.002 and radius == pytest.approx(0.028 - 0.002)
         outer.append(outer_m)
     assert sum(outer) == pytest.approx(0.112)
     old = ET.fromstring(before)
