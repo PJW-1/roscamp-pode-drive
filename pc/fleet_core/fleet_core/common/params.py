@@ -13,6 +13,9 @@ COMM_LOSS_POLICIES = ("stop", "base_end")
 CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # clean_avoid가 켜져 있어야 하는 앞 막힘 검사 스위치(12-17)
 CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_hold", "clean_avoid_sweep")
+# 청소 줄 겹침 판정: hold(쥔 지점 · 남의 자리 · base로 막고 맨 앞 줄을 기다림),
+# predict(운반 로봇이 몇 초 안에 지날 띠로 보고 겹치면 다른 줄부터)
+CLEAN_CONFLICT_MODES = ("hold", "predict")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
@@ -27,7 +30,9 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
                        "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
                        *CLEAN_AVOID_MORE,
-                       "eta_profile"})
+                       "eta_profile",
+                       "clean_conflict", "clean_predict_s", "clean_predict_reach_m",
+                       "clean_still_s", "clean_still_m"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -155,6 +160,14 @@ class FleetParams:
     clean_hold_check: str = "all"
     clean_base_check: str = "all"
     clean_conflict_ahead_m: float = 1.0
+    # 청소 줄 겹침 판정(CLEAN_CONFLICT_MODES). 기록 호환: hold
+    clean_conflict: str = "hold"
+    # predict: 운반 로봇 지금 자리부터 남은 길을 따라 이 시간 x 주행 속도까지 그린 띠. 다리가 띠에서 reach 안이면 겹침
+    clean_predict_s: float = 6.0
+    clean_predict_reach_m: float = 0.20
+    # predict: clean_still_s 동안 clean_still_m보다 덜 움직인 로봇만 서 있다고 보고 "stands near"로 막는다
+    clean_still_s: float = 1.0
+    clean_still_m: float = 0.03
     clean_yield_band_m: float = 0.30
     clean_yield_margin_m: float = 0.05
     # 운반 로봇이 보고한 실제 Nav2 경로로 띠를 그린다
@@ -279,6 +292,9 @@ class FleetParams:
             if getattr(self, name) not in CLEAN_CHECK_MODES:
                 raise ValueError(f"{name} must be one of {CLEAN_CHECK_MODES}, "
                                  f"got {getattr(self, name)!r}")
+        if self.clean_conflict not in CLEAN_CONFLICT_MODES:
+            raise ValueError(f"clean_conflict must be one of {CLEAN_CONFLICT_MODES}, "
+                             f"got {self.clean_conflict!r}")
         ratio = self.nav_eta_speed_ratio
         if (isinstance(ratio, bool) or not isinstance(ratio, (int, float))
                 or not _finite(ratio) or not 0.0 < ratio <= 1.0):
