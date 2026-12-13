@@ -1,0 +1,73 @@
+# 마지막 H4 (사용자 12-13 18:30 지시 C, 창 2)
+
+판정과 끝 커밋은 판이 끝나면 맨 위 "결과" 절에 적는다(아직 판 전).
+
+## 1. 무엇을 돌리나
+
+- 빌드: 그때 `release/demo-1214b` 끝 커밋. `merge_check.sh <끝 커밋> final`이 `~/gg_build/r1214/release/src`에 만든 빌드(`install/.built_head` = 끝 커밋)를 쓴다.
+- 월요일 설정을 모두 건다.
+  - 관제 파라미터: 실물 키트가 월요일 프로필(`tools/real_pode/transport_cleaner/demo_1214.conf`)로 만드는 사본 그대로(키트 `r0_profile.sh`가 만들고 `r0_params_check.py`가 검사). 지금 프로필의 바뀐 키: `dock_front` false, `dock_exit_replan` true, `clean_edge_every` 1, `clean_edge_corner_radius_m` 0.12, `clean_max_laps` 1. `clean_avoid`는 창 1 A3가 합격해 release와 프로필에 들어갔을 때만 켜진다.
+  - launch: `cleaner_plan_keep:=false`(청소 로봇 길 유지 끔), `goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g`(운반 로봇 Nav2 goal을 A3g로, 청소 로봇은 그대로), `wheel_shape:=real`(실물 폭 바퀴), `sim_amcl`은 기본(실물 AMCL 값).
+  - 장면: `layout:=v7 scenario:=gz_v7 sim_dock_stub:=true cleaners:=pode3 cleaner_follow_wall:=false`, headless. 운반 pode1 · pode2 + 청소 pode3, 주문 8건.
+- 판: 장애물 없는 H4 3판(`1_on` ~ `3_on`) + 청소 줄 6 위에 카트를 둔 H4 2판(`4_on` · `5_on`).
+  - 카트: 창 1 s2 자리와 크기(중심 (1.413, 0.638), 0.12 x 0.10 x 0.25 m, yaw 0, `ca_scenes.py` `SCENES["s2"]`). 첫 pode3 `CLEAN_LAP_START` 뒤 청소 로봇이 0.25 m 밖일 때 놓고 판 끝까지 둔다(`ca_mover.py --hold`).
+  - 카트는 고정 길에서 0.244 m 떨어져 있다(가장 가까운 길 `express`, `fleet_map_v7.yaml`). 다만 12-13 W 출구 판(G4)에서 운반 로봇의 Nav2 다리가 카트 중심 7.7 cm 안을 지나간 적이 있어, 카트 때문에 운반 로봇이 돌아가거나 출고 · 만남 항목이 달라질 수 있다(창 1도 같은 주의를 전했다).
+- 실행: 칸 1 잠금 순서 맨 끝(창 3 라티스 뒤). `MSYS_NO_PATHCONV=1 wsl -e bash fh4_batch.sh <끝 커밋>`. 판마다 `run_fh4.sh`가 칸 1을 쥐고 놓는다. ROS 도메인 88.
+
+## 2. 판 전 기준(판을 돌리기 전에 적음, 결과를 본 뒤 바꾸지 않음)
+
+판정은 `fh4_judge.py run`(판마다)과 `fh4_judge.py final`(장면)이 한다. 항목 값은 지킴 · 못 지킴 · 판정 못 함.
+
+### 2.1 판마다(다섯 판 모두, 사용자 지시의 "H4 기능 항목")
+
+| 항목 | 정의 | 출처 |
+|---|---|---|
+| 출고 8/8 | fleet_record의 SHIPPED 8건 | 원본 `h4_judge.py` `orders_8_of_8` |
+| 접촉 0 | 만남 구간 접촉 0 그리고 판 전체 로봇 사이 접촉 0(참 자세 Nav2 발자국, 세 쌍) | `h4_judge.py` `contact_0_in_meetings` · `whole_run_touch_0` |
+| 모든 로봇 IDLE | 판 끝에 세 로봇의 `robots.csv` 마지막 줄이 IDLE이고 판 끝에서 5 s 안, `fleet_robots.csv` 마지막 fault가 NONE | 여기서 셈(아래 주 1) |
+| pode_fsm 죽음 0 | launch.log의 `pode_fsm_node-N]: process has died` 0 | `h4_judge.py` `pode_fsm_deaths_0` |
+| D2 · D3 | 도크 실패 0(DOCK_FAILED · 도크 GOAL_RETRY · DOCK_REAPPROACH · ROBOT_ISOLATED), WORK · OUTBOUND DOCKED 각 8 이상 | 원본 `dock_check.py` |
+| DOCK_FRONT 0 | events.csv의 `DOCK_FRONT` 줄 0(`dock_front` 끔 확인) | 여기서 셈 |
+| CLEAN_STUCK 0 | 판의 CLEAN_STUCK 0 | `h4_judge.py` `clean_stuck_sum_0` |
+| 청소 로봇 O_IN 앞 막힘 없음 | 청소 로봇이 O_IN 앞에 선 초 ≤ 191.6 s | `h4_judge.py` 판 행 `cleaner_o_in_s` |
+
+- 주 1: 키트 `rel_gz_judge`와 G4 판정기의 "all robots IDLE"은 시작 때 `wait_ready`가 찍는 줄만 본다(12-13 창 2가 찾은 빈틈). 그래서 끝 상태를 따로 센다. `fleet_robots.csv`는 바뀔 때만 찍어 판이 IDLE 순간 끝나면 마지막 바뀜이 빠질 수 있으므로(12-12 r6pk0 판 1: pode3 마지막 줄 MOVING, robots.csv는 IDLE) fsm_state는 기록만 하고 fault만 본다. 원본의 launch 줄 항목도 기록한다.
+- CLEAN_STUCK은 위처럼 판정하고, 사건마다 시각 · 선 시간(그 자리에서 0.05 m 넘게 움직일 때까지) · 스스로 풀렸나(움직였고 그 뒤 CLEAN_STUCK이 아닌 청소 사건이 있음)를 기록한다.
+
+### 2.2 카트 판(4_on · 5_on)에 더하는 것
+
+창 1 `h4_obj_judge.py`(feat/clean-avoid-only-1213 ae4fdb0a1, 이 폴더에 사본)가 낸다.
+
+| 항목 | 정의 |
+|---|---|
+| 청소 로봇 닿기 전 멈춤 | `a_object_contact_0`(pode3 참 자세 발자국과 카트 사이 틈 > 0) 그리고 `b_stop_before`(줄 6의 CLEAN_AVOID_STOP이 첫 접촉보다 먼저, 그 순간 틈 > 0) |
+| 몸 금지 구역 0 | `i_keepout_body_0`(CLEAN_LAP_START부터 판 끝까지 발자국과 금지 구역 틈 > 0) |
+| 바퀴 끝 | `e_laps_end`(pode3 CLEAN_LAPS_END가 있음) |
+
+- `clean_avoid`가 꺼진 빌드라면(A3 불합격) CLEAN_AVOID_STOP이 나오지 않으므로 "닿기 전 멈춤"은 못 지킴이 된다. 그 결과도 그대로 적는다.
+
+### 2.3 기록만(판정하지 않음)
+
+- 시간 항목(사용자 지시): 판 길이, 청소 로봇 O_IN 앞 초의 합, 운반 왕복 시간.
+- 사용자 목록 밖의 원본 `h4_judge.py` 항목: 벽 · 진열대 최소 틈(`wall_shelf_gap_over_0`), 만남 최소 틈 > 0.034 m(`meeting_gap_over_0.034`), launch 줄의 all robots IDLE. 앞서 키트 r6pk0 판정(12-12)은 이 셋도 판정했다. 이번에는 사용자가 적은 목록대로 판정하고 셋은 값을 적는다.
+- 판 전체 최소 틈, 실시간 비, 카트 최소 틈, controller 확인 값(`vx_max`).
+
+### 2.4 무효 · 판정 못 함
+
+- 무효(같은 번호를 다시, 세 번까지): 원본 `h4_judge.py --check`(fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 · 칸 가드 멈춤), 카트 판은 `h4_obj_judge.py` 무효(카트를 놓은 기록 없음, 카트 자세 0.01 m 밖 등).
+- 판정 못 함(설정을 보이지 못함): 판의 관제 파라미터가 R0 사본(월요일 프로필)과 다른 키 · 값, `ctl_probe.json`이 ok가 아님(운반 로봇 `controller_plugins` 끝이 A3g이고 행동 트리 사본의 기본 controller가 A3g, 청소 로봇에는 A3g 없음), `/pode3/amcl`의 z_hit · z_rand가 실물 값이 아니거나 못 읽음, 원본 판정기 출력 없음.
+- 판을 돌 수 없음(실행기 설정 · precheck · 잠금 실패)은 한 번 더 띄우고, 또 그러면 멈춘다(같은 도구 실패 두 번).
+
+### 2.5 장면 판정
+
+- 장애물 없는 장면: 1 ~ 3_on 세 판 모두 합격이면 합격, 한 판이라도 못 지킴이면 불합격, 그 밖은 판정 못 함.
+- 카트 장면: 4_on · 5_on 두 판 모두 합격이면 합격(같은 규칙).
+- 판정은 기록이고, 불합격이어도 다음 일을 계속한다(사용자 12-13 18:30).
+
+## 3. 파일
+
+- `fh4_batch.sh`: 묶음(R0 → 다섯 판 → 종합).
+- `run_fh4.sh`: 한 판. 창 1 `clean_avoid/run_h4_ca.sh`(ae4fdb0a1)에서 옮겼다.
+- `fh4_judge.py`: 판정. `tests/test_fh4_judge.py`.
+- `ctl_probe.py`: 판 중에 로봇마다 goal controller 설정을 읽는다.
+- 창 1 도구 사본(ae4fdb0a1): `ca_lib.sh` · `ca_scenes.py` · `ca_judge.py` · `h4_obj_judge.py` · `ca_amcl_params.py` 그대로, `ca_mover.py`는 `--hold` 하나만 더했다.

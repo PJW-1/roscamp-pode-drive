@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""마지막 H4 판 중에 로봇마다 Nav2 goal controller 설정을 읽는다(창 2, 사용자 12-13 18:30 지시 C "운반 로봇 Nav2 goal을 A3g로").
+
+    python3 ctl_probe.py --out <판 폴더> --goal <블록 이름> [--carriers pode1,pode2] [--cleaners pode3] [--wait-s 300]
+    python3 ctl_probe.py --status <판 폴더>/ctl_probe.json     # ok · bad · unread를 찍는다(끝 코드 0 · 4 · 3)
+
+판 셸 환경(ROS_DOMAIN_ID 등)에서 돈다. 로봇마다
+  /<r>/controller_server: controller_plugins, <goal>.plugin, <goal>.vx_max
+  /<r>/bt_navigator: default_nav_to_pose_bt_xml → 그 파일(같은 PC의 /tmp 사본)에서 default_controller="..." 값 모두
+를 읽어 ctl_probe.json에 적는다. 판정(ok):
+  운반 로봇: controller_plugins 끝이 goal, <goal>.plugin이 비지 않음, 트리의 default_controller에 goal이 꼭 한 번 있고
+            "FollowPathGoal"은 없음(nav2.launch.py BtXml이 FollowPathGoal 기본값 하나만 goal로 바꾼다)
+  청소 로봇: controller_plugins와 트리 어디에도 goal이 없음(gz.launch.py가 cleaners에는 goal_controller를 넘기지 않는다)
+못 읽은 것이 있으면 unread(판정 못 함)다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+SELECTOR = re.compile(r'default_controller="([^"]*)"')
+BASE_GOAL = "FollowPathGoal"
+
+
+def tree_defaults(text: str) -> list[str]:
+    return SELECTOR.findall(text)
+
+
+def check_robot(rec: dict, goal: str, carrier: bool) -> tuple[bool | None, str]:
+    """rec: read_robot()가 만든 것. (True 맞음 · False 틀림 · None 못 읽음, 까닭)."""
+    plugins = rec.get("controller_plugins")
+    defaults = rec.get("tree_defaults")
+    if plugins is None or defaults is None:
+        return None, rec.get("why") or "not read"
+    plugins = list(plugins)
+    if carrier:
+        if not plugins or plugins[-1] != goal:
+            return False, f"controller_plugins {plugins} does not end with {goal}"
+        if not rec.get("goal_plugin"):
+            return False, f"{goal}.plugin is not set"
+        if defaults.count(goal) != 1 or BASE_GOAL in defaults:
+            return False, f"tree default controllers {defaults}: want {goal} once and no {BASE_GOAL}"
+        return True, ""
+    if goal in plugins or goal in defaults:
+        return False, f"cleaner has {goal} (plugins {plugins}, tree {defaults})"
+    return True, ""
+
+
+def verdict(robots: dict, goal: str, carriers: list[str], cleaners: list[str]) -> dict:
+    checks = {}
+    for r in carriers + cleaners:
+        ok, why = check_robot(robots.get(r) or {}, goal, r in carriers)
+        checks[r] = {"ok": ok, "why": why}
+    oks = [c["ok"] for c in checks.values()]
+    status = "bad" if False in oks else "unread" if None in oks else "ok"
+    return {"status": status, "checks": checks}
+
+
+def read_params(node, node_name: str, names: list[str], wait_s: float):
+    import rclpy
+    from rcl_interfaces.srv import GetParameters
+    from rclpy.parameter import parameter_value_to_python
+    cli = node.create_client(GetParameters, f"{node_name}/get_parameters")
+    deadline = time.monotonic() + wait_s
+    while not cli.wait_for_service(timeout_sec=2.0):
+        if time.monotonic() > deadline:
+            return None, f"{node_name}/get_parameters not up in {wait_s:.0f} s"
+    fut = cli.call_async(GetParameters.Request(names=names))
+    rclpy.spin_until_future_complete(node, fut, timeout_sec=15.0)
+    res = fut.result()
+    if res is None:
+        return None, f"{node_name}: no reply in 15 s"
+    return {k: parameter_value_to_python(v) for k, v in zip(names, res.values)}, ""
+
+
+def read_robot(node, robot: str, goal: str, wait_s: float) -> dict:
+    rec = {}
+    got, why = read_params(node, f"/{robot}/controller_server",
+                           ["controller_plugins", f"{goal}.plugin", f"{goal}.vx_max"], wait_s)
+    if got is None:
+        return {"why": why}
+    rec.update(controller_plugins=got["controller_plugins"], goal_plugin=got[f"{goal}.plugin"],
+               goal_vx_max=got[f"{goal}.vx_max"])
+    got, why = read_params(node, f"/{robot}/bt_navigator", ["default_nav_to_pose_bt_xml"], wait_s)
+    if got is None:
+        return {**rec, "why": why}
+    path = got["default_nav_to_pose_bt_xml"]
+    rec["tree"] = path
+    try:
+        rec["tree_defaults"] = tree_defaults(Path(path).read_text(encoding="utf-8"))
+    except (OSError, TypeError) as e:
+        rec["why"] = f"cannot read tree {path}: {e}"
+    return rec
+
+
+def status(path: Path) -> str:
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "unread"
+    return d.get("status") if d.get("status") in ("ok", "bad", "unread") else "unread"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--status", type=Path)
+    ap.add_argument("--goal")
+    ap.add_argument("--carriers", default="pode1,pode2")
+    ap.add_argument("--cleaners", default="pode3")
+    ap.add_argument("--wait-s", type=float, default=300.0)
+    a = ap.parse_args(argv)
+    if a.status:
+        st = status(a.status)
+        print(st)
+        return {"ok": 0, "bad": 4}.get(st, 3)
+    if a.out is None or not a.goal:
+        ap.error("--out and --goal (or --status)")
+    carriers = [r for r in a.carriers.split(",") if r]
+    cleaners = [r for r in a.cleaners.split(",") if r]
+    import rclpy
+    rclpy.init()
+    node = rclpy.create_node(f"fh4_ctl_probe_{os.getpid()}")
+    t0 = time.time()
+    try:
+        robots = {r: read_robot(node, r, a.goal, a.wait_s) for r in carriers + cleaners}
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+    rec = {"goal": a.goal, "carriers": carriers, "cleaners": cleaners, "robots": robots,
+           **verdict(robots, a.goal, carriers, cleaners), "read_after_s": round(time.time() - t0, 1)}
+    (a.out / "ctl_probe.json").write_text(json.dumps(rec, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(rec, ensure_ascii=False))
+    return {"ok": 0, "bad": 4}.get(rec["status"], 3)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
