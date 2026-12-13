@@ -27,7 +27,7 @@
 | 모든 로봇 IDLE | 판 끝에 세 로봇의 `robots.csv` 마지막 줄이 IDLE이고 판 끝에서 5 s 안, `fleet_robots.csv` 마지막 fault가 NONE | 여기서 셈(아래 주 1) |
 | pode_fsm 죽음 0 | launch.log의 `pode_fsm_node-N]: process has died` 0 | `h4_judge.py` `pode_fsm_deaths_0` |
 | D2 · D3 | 도크 실패 0(DOCK_FAILED · 도크 GOAL_RETRY · DOCK_REAPPROACH · ROBOT_ISOLATED), WORK · OUTBOUND DOCKED 각 8 이상 | 원본 `dock_check.py` |
-| DOCK_FRONT 0 | events.csv의 `DOCK_FRONT` 줄 0(`dock_front` 끔 확인) | 여기서 셈 |
+| DOCK_FRONT 0 | events.csv의 `DOCK_FRONT` 줄 0(`dock_front` 끔 확인). events.csv가 비면 판정 못 함 | 여기서 셈 |
 | CLEAN_STUCK 0 | 판의 CLEAN_STUCK 0 | `h4_judge.py` `clean_stuck_sum_0` |
 | 청소 로봇 O_IN 앞 막힘 없음 | 청소 로봇이 O_IN 앞에 선 초 ≤ 191.6 s | `h4_judge.py` 판 행 `cleaner_o_in_s` |
 
@@ -55,7 +55,7 @@
 ### 2.4 무효 · 판정 못 함
 
 - 무효(같은 번호를 다시, 세 번까지): 원본 `h4_judge.py --check`(fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 · 칸 가드 멈춤), 카트 판은 `h4_obj_judge.py` 무효(카트를 놓은 기록 없음, 카트 자세 0.01 m 밖 등).
-- 판정 못 함(설정을 보이지 못함): 판의 관제 파라미터가 R0 사본(월요일 프로필)과 다른 키 · 값, `ctl_probe.json`이 ok가 아님(운반 로봇 `controller_plugins` 끝이 A3g이고 행동 트리 사본의 기본 controller가 A3g, 청소 로봇에는 A3g 없음), `/pode3/amcl`의 z_hit · z_rand가 실물 값이 아니거나 못 읽음, 원본 판정기 출력 없음.
+- 판정 못 함(설정을 보이지 못함): 판의 관제 파라미터가 R0 사본(월요일 프로필)과 다른 키 · 값, `ctl_probe.json`이 ok가 아님(운반 로봇 `controller_plugins` 끝이 A3g이고 행동 트리 사본의 기본 controller가 A3g, 청소 로봇에는 A3g가 없고 트리가 길 유지 없는 기본 트리), launch 줄에 `wheel_shape:=real`이 없음, `/pode3/amcl`의 z_hit · z_rand가 실물 값이 아니거나 못 읽음, 원본 판정기 출력 없음.
 - 판을 돌 수 없음(실행기 설정 · precheck · 잠금 실패)은 한 번 더 띄우고, 또 그러면 멈춘다(같은 도구 실패 두 번).
 
 ### 2.5 장면 판정

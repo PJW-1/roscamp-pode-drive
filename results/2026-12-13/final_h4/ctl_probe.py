@@ -10,7 +10,8 @@
 를 읽어 ctl_probe.json에 적는다. 판정(ok):
   운반 로봇: controller_plugins 끝이 goal, <goal>.plugin이 비지 않음, 트리의 default_controller에 goal이 꼭 한 번 있고
             "FollowPathGoal"은 없음(nav2.launch.py BtXml이 FollowPathGoal 기본값 하나만 goal로 바꾼다)
-  청소 로봇: controller_plugins와 트리 어디에도 goal이 없음(gz.launch.py가 cleaners에는 goal_controller를 넘기지 않는다)
+  청소 로봇: controller_plugins와 트리 어디에도 goal이 없음(gz.launch.py가 cleaners에는 goal_controller를 넘기지 않는다),
+            트리가 길 유지 없는 기본 트리(PLAIN_TREE, cleaner_plan_keep:=false)
 못 읽은 것이 있으면 unread(판정 못 함)다.
 """
 from __future__ import annotations
@@ -25,6 +26,8 @@ from pathlib import Path
 
 SELECTOR = re.compile(r'default_controller="([^"]*)"')
 BASE_GOAL = "FollowPathGoal"
+# 길 유지를 끈 청소 로봇(cleaner_plan_keep:=false)은 nav2.launch.py BT_DEFAULT 트리를 그대로 쓴다(길 유지 트리는 ..._keep.xml)
+PLAIN_TREE = "navigate_to_pose_w_replanning_and_recovery_goal.xml"
 
 
 def tree_defaults(text: str) -> list[str]:
@@ -48,6 +51,8 @@ def check_robot(rec: dict, goal: str, carrier: bool) -> tuple[bool | None, str]:
         return True, ""
     if goal in plugins or goal in defaults:
         return False, f"cleaner has {goal} (plugins {plugins}, tree {defaults})"
+    if Path(str(rec.get("tree"))).name != PLAIN_TREE:
+        return False, f"cleaner tree {rec.get('tree')} is not the plain {PLAIN_TREE} (plan keep not off?)"
     return True, ""
 
 

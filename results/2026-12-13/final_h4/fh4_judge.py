@@ -176,6 +176,8 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
     meta = (run / "run_meta.txt").read_text(encoding="utf-8", errors="replace") if (run / "run_meta.txt").exists() else ""
     wheel = re.search(r"wheel_shape:=(\w+)", meta)
     out["record"]["wheel_shape"] = wheel.group(1) if wheel else "launch default"
+    if out["record"]["wheel_shape"] != "real":  # 월요일 설정: 실물 폭 바퀴(launch 줄에 wheel_shape:=real)
+        out["setup"].append(f"wheel_shape is {out['record']['wheel_shape']}, not real")
     # H4 원본 판정(한 판)
     rc, so, se = _run([sys.executable, str(h4), str(run)])
     lines = _json_lines(so)
@@ -206,7 +208,8 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None) -> dict:
         items["all_robots_idle_end"] = ok
         out["record"]["end_state"] = rec
         out["why"] += why
-        items["dock_front_0"] = dock_front_count(events_rows) == 0
+        # events.csv가 비면(사건 기록 없음) DOCK_FRONT 0을 보일 수 없다
+        items["dock_front_0"] = None if not events_rows else dock_front_count(events_rows) == 0
         out["record"]["dock_front_rows"] = dock_front_count(events_rows)
         out["record"]["clean_stuck"] = clean_stuck_record(events_rows, robots_rows)
     else:

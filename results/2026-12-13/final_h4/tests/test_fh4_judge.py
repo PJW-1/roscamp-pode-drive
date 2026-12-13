@@ -110,8 +110,13 @@ def test_final_reads_each_run_folder(tmp_path):
     assert out["reasons"][5] == ["laps_end"]
 
 
-def _robot(plugins, defaults, plugin="pode_timing_shim::TimingShim"):
-    return {"controller_plugins": plugins, "goal_plugin": plugin, "tree_defaults": defaults}
+def _robot(plugins, defaults, plugin="pode_timing_shim::TimingShim",
+           tree="/tmp/nav2_tree_goal_x.xml"):
+    return {"controller_plugins": plugins, "goal_plugin": plugin, "tree_defaults": defaults, "tree": tree}
+
+
+PLAIN = "/s/pode_nav_config/bt/" + cp.PLAIN_TREE
+KEEP = "/s/pode_nav_config/bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"
 
 
 BASE = ["FollowPath", "FollowPathThrough", "FollowPathReverse", "FollowPathGoal", "FollowPathMPPI"]
@@ -120,13 +125,16 @@ BASE = ["FollowPath", "FollowPathThrough", "FollowPathReverse", "FollowPathGoal"
 def test_ctl_probe_carriers_must_drive_goals_with_the_block_and_the_cleaner_must_not():
     good = {"pode1": _robot(BASE + [A3G], ["FollowPath", A3G]),
             "pode2": _robot(BASE + [A3G], ["FollowPath", A3G]),
-            "pode3": _robot(BASE, ["FollowPath", "FollowPathGoal"], plugin=None)}
+            "pode3": _robot(BASE, ["FollowPath", "FollowPathGoal"], plugin=None, tree=PLAIN)}
     assert cp.verdict(good, A3G, ["pode1", "pode2"], ["pode3"])["status"] == "ok"
+    # 청소 로봇이 길 유지 트리(cleaner_plan_keep가 안 걸림)
+    kept = {**good, "pode3": _robot(BASE, ["FollowPath", "FollowPathGoal"], plugin=None, tree=KEEP)}
+    assert cp.verdict(kept, A3G, ["pode1", "pode2"], ["pode3"])["status"] == "bad"
     # 트리가 바뀌지 않음(FollowPathGoal 그대로)
     bad = {**good, "pode2": _robot(BASE + [A3G], ["FollowPath", "FollowPathGoal"])}
     assert cp.verdict(bad, A3G, ["pode1", "pode2"], ["pode3"])["status"] == "bad"
     # 청소 로봇이 블록을 받음
-    bad = {**good, "pode3": _robot(BASE + [A3G], ["FollowPath", "FollowPathGoal"])}
+    bad = {**good, "pode3": _robot(BASE + [A3G], ["FollowPath", "FollowPathGoal"], tree=PLAIN)}
     assert cp.verdict(bad, A3G, ["pode1", "pode2"], ["pode3"])["status"] == "bad"
     # 못 읽음
     unread = {**good, "pode1": {"why": "not up"}}
