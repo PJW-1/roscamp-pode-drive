@@ -257,7 +257,9 @@ def main() -> int:
     ax.grid(True, lw=0.3, color="#bbbbbb")
     ax.set_xlabel("x (m)")
     ax.set_ylabel("y (m)")
-    ax.set_title(f"v7 arena, where a demo obstacle may go (Monday 12-14 settings) - code {head.split()[0]}")
+    ax.set_title(f"v7 arena, where a demo obstacle may go (Monday 12-14 settings) - code {head.split()[0]}\n"
+                 "ASSUMES clean_avoid merged and ON, and CLEAN_EDGE_EVERY=0. If either is missing, "
+                 "put NO obstacle on cleaning lines either.", color="black")
     legend = [
         Patch(fc=COL["keepout"], alpha=0.55, label="keepout mask (Nav2 may not plan) - NO obstacle"),
         Patch(fc=COL["fixed"], alpha=0.35,
