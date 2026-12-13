@@ -5,7 +5,8 @@
     끝 코드: 0 합격, 4 불합격, 5 도구 오류 · 무효 판 · 판정 못 함(까닭을 JSON "why"에)
 
 판 폴더에는 bag(/central/events, /pode3/sim/truth)과 ca_mover.jsonl(`ca_mover.py --run <장면>_<번호>`가 쓴 것)이 있어야 한다.
-H4 실행기는 summary.json으로 판을 끝내므로 mover의 end 기록이 없어도 판정한다(판 끝은 마지막 참 자세 · 사건 · mover 기록).
+H4 실행기는 summary.json으로 판을 끝내므로 mover의 end 기록이 없어도 판정한다(판 끝은 마지막 참 자세 · 사건 · mover 기록,
+with_mover_end). 멈춘 순간 틈은 ca_judge와 같이 소수 넷째 자리로 반올림한 값으로 본다(0.00005 m 미만은 0, 엄한 쪽).
 H4 기능 항목(출고 · 만남 · 도크 · 운반 로봇 틈 등)은 이 판정기가 보지 않는다. 같은 판을 h4ca_judge.py 등으로 따로 판정한다.
 
 항목(True 지킴 · False 못 지킴 · None 판정 못 함). 정의는 ca_judge.py와 같은 셈을 쓴다(facts_of):
@@ -84,6 +85,25 @@ def judge(f) -> dict:
     return {"verdict": verdict, "items": it, "why": [f"{k} not judged" for k, x in it.items() if x is None]}
 
 
+def with_mover_end(f, seq, events, mover, keepout) -> dict:
+    """facts_of는 판 끝을 마지막 참 자세 · 사건 · mover end 기록으로 잡는다. H4에는 end 기록이 없으므로, mover의 다른 기록
+    (model · event 등) 시각이 그보다 늦으면 판 끝을 거기까지 늘려 참 자세 간격(a)과 금지 구역 셈(i)을 다시 한다(bag이 먼저
+    끊긴 판의 참 자세 구멍을 놓치지 않게)."""
+    t_mv = max((r["t"] for r in mover if isinstance(r.get("t"), (int, float))), default=None)
+    t_from, t_end = f["truth_window"]
+    f["mover_last_t"] = t_mv
+    if t_mv is None or t_end is None or t_mv <= t_end:
+        return f
+    seq = sorted(seq)
+    f["truth_window"] = [t_from, t_mv]
+    f["truth_max_gap"] = None if not seq or t_from is None else cj.max_gap([s[0] for s in seq], t_from, t_mv)
+    mine = [e for e in events if e[2] == cs.CLEANER]
+    k_from = f["lap_start"] if f["lap_start"] is not None else (events[0][0] if events else None)
+    if keepout is not None and k_from is not None:
+        f.update(cj.keepout_facts(seq, mine, keepout, k_from, t_mv))
+    return f
+
+
 def load(run_dir: Path, scene: str) -> dict:
     gc = cj.gc
     truth, events, pairs = gc.load_bag(run_dir, [cs.CLEANER], cs.CLEANER)
@@ -91,9 +111,11 @@ def load(run_dir: Path, scene: str) -> dict:
     ends = [r.get("why") for r in mover if r.get("ev") == "end"]
     meta = run_dir / "run_meta.txt"
     memstop = meta.exists() and "MEMSTOP" in meta.read_text(encoding="utf-8", errors="replace")
-    return cj.facts_of(scene, truth[cs.CLEANER], events, pairs, mover, end_why=ends[-1] if ends else None,
-                       memstop=memstop, lines=[(a, b) for a, b, *_ in gc.clean_plan().lines],
-                       solid_gap=None, keepout=cj.keepout_gaps_fn())
+    keepout = cj.keepout_gaps_fn()
+    f = cj.facts_of(scene, truth[cs.CLEANER], events, pairs, mover, end_why=ends[-1] if ends else None,
+                    memstop=memstop, lines=[(a, b) for a, b, *_ in gc.clean_plan().lines],
+                    solid_gap=None, keepout=keepout)
+    return with_mover_end(f, truth[cs.CLEANER], events, mover, keepout)
 
 
 def main(argv=None) -> int:

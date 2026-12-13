@@ -86,3 +86,27 @@ def test_main_reports_a_tool_error_without_a_bag_or_mover(tmp_path):
     assert out["verdict"] == "tool_error" and "no bag" in out["why"][0]
     (run / "bag").mkdir()
     assert hj.main([str(run), "--scene", "s2"]) == 5
+
+
+def test_a_mover_record_after_the_last_bag_sample_extends_the_run_end():
+    # bag이 먼저 끊기고 mover 기록이 더 이어지면 그 사이 참 자세 구멍으로 a · i를 판정하지 못해야 한다
+    seq, ev = t.s1_run()
+    obj = cs.SCENES["s1"].objects[0]
+    t_last = seq[-1][0]
+    mov = no_end(t.mover(obj)) + [{"t": t_last + 5.0, "ev": "event", "code": "CLEAN_LAP_DONE"}]
+    f = facts("s1", seq, ev, mov=mov)
+    assert hj.judge(f)["verdict"] == "pass"  # facts_of만으로는 구멍을 못 본다
+    f = hj.with_mover_end(f, seq, ev, mov, t.FarKeepout())
+    assert f["truth_window"][1] == t_last + 5.0 and f["truth_max_gap"] >= 5.0 - 1e-9
+    j = hj.judge(f)
+    assert j["items"]["a_object_contact_0"] is None and j["items"]["i_keepout_body_0"] is None
+    assert j["verdict"] == "undetermined"
+
+
+def test_mover_records_inside_the_run_change_nothing():
+    seq, ev = t.s1_run()
+    obj = cs.SCENES["s1"].objects[0]
+    f = facts("s1", seq, ev)
+    before = dict(f)
+    f = hj.with_mover_end(f, seq, ev, no_end(t.mover(obj)), t.FarKeepout())
+    assert f["truth_window"] == before["truth_window"] and hj.judge(f)["verdict"] == "pass"
