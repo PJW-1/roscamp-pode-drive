@@ -68,5 +68,6 @@
 - 확인 `merge_check.sh 4dd5aec36 ca`(`~/gg_build/r1214/merge_ca/summary.txt`, 셸에 `CLEAN_AVOID=false` · `DOCK_EXIT_REPLAN=false`를 둔 채 돌려 R0의 지우기도 확인):
   - R1 PASS(23:51, 26 패키지, 3분 17초), R0 PASS(23:53, 사본 차이 `dock_front` · `dock_exit_replan` · `clean_max_laps` · `clean_avoid` 넷, 키트 시험 둘 끝 코드 0).
   - R2(바뀐 곳: `fleet_core` · `fleet_manager` 코드, `fake_robots` 시험, 키트): `fleet_core` 전체 2489 통과 · 5 xfailed(00:00), `fleet_manager` 전체 434 통과(00:16), `fake_robots` `test_world_clean_avoid.py` 3 통과(00:17). 키트 시험은 R0가 돈다. C++ 변경이 없어 gtest는 없다.
-  - `cleaning.py`가 바뀌므로 `fake_robots` 세계 시험 전체도 같은 빌드에서 R2로 더 돌렸다(`scripts/r2_only.sh`, nice 19): 결과는 아래 줄.
+  - `cleaning.py`가 바뀌므로 `fake_robots` 세계 시험 전체도 같은 빌드에서 R2로 더 돌렸다(`scripts/r2_only.sh`, nice 19): 1355 통과 · 1 건너뜀 · 30 xfailed(00:38, 20분 19초). 건너뛴 하나는 로그(`-q`)에 이름이 없어 어느 시험인지 확인하지 못했다(이 묶음의 건너뛰기는 배치에 해당 없는 상황 · 소스 트리 전용 도구 · 도메인 조건 셋뿐이다).
+- release: `6cfd95b08` → `4dd5aec36`(fast-forward) → 이 기록 커밋. **월요일 코드 커밋은 `4dd5aec36`.**
 - Codex: 키트 범위 [확정] 3건(false 시험이 이미 false인 원본을 씀 · 주석 보존 시험 없음 · "비움(끔)" 문구) → `4dd5aec36`로 고침, 재검토 결함 없음. R0 범위 [확정] 3건(셸 값 · 한꺼번에 바꾼 시험 · README 두 기준) → `d7f806eff`로 고침, 재검토 결함 없음.
