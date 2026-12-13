@@ -4,7 +4,7 @@
 > - `clean_avoid` 켬(기본 띠 0.185 m, 건너뛰기 모드). 사용자가 12-13 23:45에 정했고, 창 2가 `release/demo-1214b`에 넣었다(코드 4dd5aec36).
 > - 가장자리 바퀴는 끄고 원호는 0이다(`demo_1214.conf` `CLEAN_EDGE_EVERY=0` · `CLEAN_CORNER_R=0`). 오늘 밤 만든 가장자리 틈 고침이 Gazebo에서 불합격해서 이 값을 그대로 둔다(5절).
 > - 길 검사(B)는 Gazebo B3에서 불합격해 넣지 않는다(4절).
-> - **운영 주의:** 청소 줄 위 물건은 첫 바퀴 건너뛰기(`CLEAN_AVOID_GAP`)를 보여 준 뒤, 바퀴 끝 다시 시도(`CLEAN_AVOID_RETRY`) 전에 치운다. 다시 시도 다리가 물건에 닿은 판이 있다(4.3절, 월요일 README 5.1 · `cleaner_1214b.md` 6.5절에 반영됨).
+> - **운영 주의:** 청소 줄 위 물건은 첫 바퀴 건너뛰기(`CLEAN_AVOID_GAP`)가 나오고 **청소 로봇이 물건이 있는 통로를 떠난 뒤**, 바퀴 끝 다시 시도(`CLEAN_AVOID_RETRY`) 전에 치운다(`cleaner_1214b.md` 6.5절 3번). 다시 시도 다리가 물건에 닿은 판이 있다(4.3절, 월요일 README 5.1 · `cleaner_1214b.md` 6.5절에 반영됨).
 
 이 문서만 읽고 내일 학원에서 확인 · 개발을 이어 갈 수 있게 썼다. 판 원본(bag · 판정 json)은 집 PC WSL `~/gz_runs/`에만 있다. 판정 수치와 근거는 저장소의 판별 README에 옮겨 두었다(9절 목록).
 
@@ -136,6 +136,7 @@ planner에 20번 물었고 19번 거절했다(답은 모두 0.2 s 안). 거절 �
 - 12-13 19:20 · 20:37 사용자 일시정지 두 번(판 도중 끔). A3 s2 2 첫 판 실시간 비 0.815 무효(그때 전체 시험과 다른 창 시험이 겹침).
 - 12-14 00:45: 가장자리 판 사슬(`eg_seq.sh`)이 옛 코드(30fb8cd9d)로 빌드하지 않게, B3가 끝나기 전에 멈추고 4f4e7e9ff 커밋 뒤 다시 띄웠다(00:52:56). 칸 1 순서는 그대로였다.
 - 시험 실수 둘(커밋 전에 바로잡음): 새 시험에서 `take_output()`을 빼 사건 확인이 빈 채 통과할 뻔함, "다리 시작점 그대로" 가정이 틀림(다리 0 · 1 시작점이 2.5 cm 옮겨짐).
+- Codex 문서 검토(이 보고, 한 번): [확정] 4건 고침(물건 치우는 때 · edge-gap 고침이 기본 틈에서도 동작을 바꿈 · 같은 빌드 이름 재실행이 옛 판정을 다시 씀 · 대조 스크립트 위치). 문서라 다시 검토하지 않는다.
 - Codex 판단 검토(가장자리 틈 결과, 한 번): [확정] 2건, "AMCL 어긋남이 넘침을 키웠다"는 단정과 "모서리 거리로 원호를 따랐다"는 판정을 "유력 · 기록만"으로 고쳤다(7750b5d49, 문서라 다시 검토하지 않음).
 - 설명 정정 둘: (1) C3 첫 보고가 가장자리를 FollowWall로 가정했다가 RPP로 정정. (2) e0 1 최소 틈 1 mm를 "AMCL x가 참보다 3 cm 작아서"로 추정했다가, bag 대조로 그 순간 AMCL x가 오히려 1.0 ~ 1.4 cm 크고 끝점 허용 거리 안에서 선 밖 자리 그대로 돈 것임을 확인해 정정.
 - Codex 세 번 규칙: on_edge 변경에서 세 번째 검토 뒤에도 결함을 확인해 고치지 않고 사용자에게 물었다(00:4x 답: 1번).
@@ -145,7 +146,7 @@ planner에 20번 물었고 19번 거절했다(답은 모두 0.2 s 안). 거절 �
 1. **가장자리 바퀴 동쪽 벽(원호 출구 넘침):** 다음 고침 후보(가장자리 틈 README 3.3절). (a) 남동 원호 반지름을 키우거나 원호 뒤 직선 구간을 길게 두어 RPP가 선에 붙은 뒤 끝 구간에 들게 하기, (b) 동쪽 다리만 벽에서 더 떼기(틈 0.06 상한, 회전 여유 31.5 mm, 다만 e0 4 넘침 3.5 ~ 4 cm보다 작음), (c) 다리 2 끝에서 돌기 전에 선으로 돌아오게 하기(끝점 허용 거리를 줄이거나 끝 구간을 따로 보냄). 어느 것이든 Gazebo 판(이번과 같은 5 + 1판)으로 본다. 월요일에는 가장자리 끔.
 2. **다시 시도 다리 닿음(4.3절):** 세 후보 가운데 고를지, 월요일 운영 규칙(치우기)으로만 갈지.
 3. **길 검사(B):** 여유 0.03 검사로는 NavFn 길을 거의 통과시키지 못한다. 여유를 줄일지, 다른 planner(Smac 등)를 쓸지, B를 접을지.
-4. `feat/clean-edge-gap-1214`(기본 꺼짐 키, on_edge 고침 포함)를 main에 넣을지. 기본 꺼짐이라 동작은 바뀌지 않는다. 지금은 넣지 않았다.
+4. `feat/clean-edge-gap-1214`를 main에 넣을지. 틈 키는 기본 꺼짐이지만, 함께 든 on_edge 고침 4f4e7e9ff는 **틈과 관계없이** 가장자리에서 멈췄을 때의 후진 조건을 바꾼다(받은 다리 선에서 3 cm 밖이면 후진하지 않음, 기본 틈 0.03에서도 동쪽 줄 끝 1.8775처럼 다르게 움직이는 자리가 있음). 그래서 넣으면 가장자리 바퀴를 켠 판의 동작이 바뀔 수 있고, 넣기 전에 넓은 시험과 판이 필요하다. 지금은 넣지 않았다.
 
 ## 9. 기록 위치 · 끝 SHA · 다음에 이어 할 명령
 
@@ -164,11 +165,15 @@ planner에 20번 물었고 19번 거절했다(답은 모두 0.2 s 안). 거절 �
 # 판 빌드 브랜치 커밋을 고정 사본으로 풀어 빌드한다: git archive <sha> → ~/gg_build/rs1210/<이름>/src → colcon build
 # (집 PC는 저장소 밖 스크립트 C:/Users/pjw/ros2camp/wt/tuck-scripts-1212/b2/build_cartq.sh <sha> <이름>, 가장자리 틈은 같은 폴더 eg_build.sh <sha>)
 # 판 묶음: 빌드 사본 안의 판 도구로 돈다. 세 번째 인자: skip(A) · path(B) · edge(가장자리 틈)
+# <이름>은 매번 새 이름으로 한다. 묶음은 같은 이름의 판 폴더에 판정이 있으면 그 판을 건너뛰고(빌드 SHA는 비교하지 않음),
+# 옛 결과를 새 코드의 결과로 잘못 읽게 된다
 bash ~/gg_build/rs1210/<이름>/src/results/2026-12-13/clean_avoid/run_skip_batch.sh <이름> real edge
 # 한 판 다시 판정
 python3 ~/gg_build/rs1210/<이름>/src/results/2026-12-13/clean_avoid/ca_judge.py ~/gz_runs/<이름>/e0_1 --mode edge
-# AMCL과 참 자세 대조(가장자리 틈 README의 runs/amcl_vs_truth.py)
+# AMCL과 참 자세 대조 · 동쪽 벽 깊이: 스크립트는 feat/clean-edge-gap-1214에만 있다(판 빌드 588e8a842와 이 보고 브랜치에는 없음)
+# 그 브랜치 worktree에서 ROS 환경(rosbag2_py)을 source한 뒤
 python3 results/2026-12-14/clean_edge_gap/runs/amcl_vs_truth.py ~/gz_runs/<이름>/e0_4 128 136
+python3 results/2026-12-14/clean_edge_gap/runs/east_depth.py ~/gz_runs/<이름>/e0_4 110 165
 ```
 
 - 판 묶음은 칸 1 잠금을 잡는다. 다른 창 판과 겹치지 않게 차례를 먼저 정한다.
@@ -178,7 +183,7 @@ python3 results/2026-12-14/clean_edge_gap/runs/amcl_vs_truth.py ~/gz_runs/<이�
 
 1. 월요일 문서 `docs/monday_1214/README.md` · `cleaner_1214b.md`를 `origin/docs/monday-readme-1214`(e2381af7c 이후)에서 읽는다. 청소 쪽은 `cleaner_1214b.md` 0.1 ~ 0.4절(준비 · `ev` · 끔 확인 · 멈춤 명령) → 6절(1 ~ 6단계) → 7절(시연 판) 순서다.
 2. release 트리(`release/demo-1214b` 7c4bb9a9d)에 clean_avoid가 켜져 있는지 본다: `demo_1214.conf`의 `CLEAN_AVOID=true` · `CLEAN_EDGE_EVERY=0` · `CLEAN_CORNER_R=0`, `fleet.sh` 시작 줄 params 요약의 `clean_avoid=true` · `clean_edge_every=0`.
-3. 6.5절 청소 줄 위 물건 판: 첫 바퀴 `CLEAN_AVOID_STOP` → `CLEAN_AVOID_GAP`이 나오면 **다시 시도 전에 물건을 치운다.** 판 뒤 `ev`로 다시 보낸 줄(14번부터)의 `CLEAN_SENT` · `CLEAN_LINE_DONE`과 `CLEAN_SKIPPED` 0을 본다.
+3. 6.5절 청소 줄 위 물건 판: 첫 바퀴 `CLEAN_AVOID_STOP` → `CLEAN_AVOID_GAP`이 나오고 청소 로봇이 물건이 있는 통로를 떠나면 **다시 시도 전에 물건을 치운다.** 판 뒤 `ev`로 다시 보낸 줄(14번부터)의 `CLEAN_SENT` · `CLEAN_LINE_DONE`과 `CLEAN_SKIPPED` 0을 본다.
 4. 가장자리 바퀴는 켜지 않는다. 동쪽 벽 고침을 이어 가려면 8절 1번에서 방법을 고른 뒤, 가장자리 틈 README 3.3절 후보로 같은 판(e0 5판 + H4 1판)을 다시 돈다.
 5. 사용자가 정할 것은 8절 네 가지다.
 
