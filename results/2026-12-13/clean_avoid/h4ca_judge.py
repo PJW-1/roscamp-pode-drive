@@ -21,12 +21,15 @@ ROS(rosbag2_py)와 설치본을 source하고 돌린다. 항목(모두 지켜야 
   pode3 사건이 알린 기다림(ANNOUNCED_WAIT: CLEAN_LINE_WAIT · CLEAN_LINE_DEFERRED · CLEAN_AT_HOME · CLEAN_YIELD)이 아닌 것이 0.
   청소 장면의 f(사건 없이 10 s 넘게 선 일 0)를 그대로 쓰면 운반 로봇을 기다리는 설계된 기다림에도 걸린다(12-12 s1212h4b 3_on,
   합격 판에서 5번: 줄 기다림 20 s 세 번 · 집 기다림 · 비켜 서서 멈춤 14.5 s). 그 그대로의 개수는 record에 적기만 한다.
+- 가장자리 틈 고침 판(사용자 12-14, 판정 모드 edge: --mode edge 또는 환경 CA_JUDGE_MODE=edge): 청소 로봇 h(가장자리 다리 모두,
+  건너뛴 다리 없음)와 j(줄 모두, 건너뛴 줄 없음)를 더한다(ca_judge.edge_items). 12-13 A3 H4 판은 14/14 lines · edge 4/4였다.
 무효(h4_judge.py --check: fleet_record 없음 · MEMSTOP · 실시간 비 < 0.9 또는 없음 · 가드 멈춤)면 끝 코드 5.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -62,7 +65,7 @@ def silent_stands(seq, t0, t1, mine):
     return out
 
 
-def combine(h4_total: dict, h4_row: dict, dock_items: dict | None, cleaner: dict) -> dict:
+def combine(h4_total: dict, h4_row: dict, dock_items: dict | None, cleaner: dict, edge: bool = False) -> dict:
     """h4_judge 한 판 종합 줄 · 판 줄, dock_check 항목, 청소 로봇 사실 -> 항목과 판정."""
     items = {f"h4:{k}": v for k, v in (h4_total.get("items") or {}).items() if k not in H4_TIME_ITEMS}
     record = {f"h4:{k}": v for k, v in (h4_total.get("items") or {}).items() if k in H4_TIME_ITEMS}
@@ -86,6 +89,9 @@ def combine(h4_total: dict, h4_row: dict, dock_items: dict | None, cleaner: dict
                                                         not any(not x["announced"] for x in st))
     if st is not None:
         record["cleaner:silent_stands_over_10s"] = len(st)
+    if edge:
+        items.update({f"cleaner:{k}": v for k, v in cj.edge_items(cleaner).items()})
+        record["cleaner:edge_solid_min_gap"] = cleaner.get("edge_solid_min_gap")
     v = cj._all(items.values())
     verdict = {True: "pass", False: "fail", None: "undetermined"}[v]
     return {"verdict": verdict, "items": items, "record": {**record, "cleaner_o_in_s": t},
@@ -104,7 +110,8 @@ def cleaner_facts(run: Path) -> dict:
     t_from = lap_start if lap_start is not None else (events[0][0] if events else None)
     keep = (cj.keepout_facts(seq, mine, cj.keepout_gaps_fn(), t_from, t_end) if t_from is not None and t_end is not None
             else {"keepout_min_gap": None, "keepout_inside_samples": 0, "keepout_truth_max_gap": None})
-    return {**keep, "solid_min_gap": min((solid(x, y, yaw) for _, x, y, yaw in seq), default=None),
+    return {**keep, **cj.edge_facts(mine, seq, solid),
+            "solid_min_gap": min((solid(x, y, yaw) for _, x, y, yaw in seq), default=None),
             "truth_max_gap": (None if not seq or t_from is None or t_end is None
                               else cj.max_gap([s[0] for s in seq], t_from, t_end)),
             "laps_end": laps_end, "lap_start": lap_start,
@@ -133,8 +140,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("run", type=Path)
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--mode", choices=cj.MODES, default=os.environ.get("CA_JUDGE_MODE") or "around",
+                    help="edge면 청소 로봇 가장자리 항목 h · j를 더한다. 다른 모드는 항목이 같다")
     a = ap.parse_args(argv)
-    out = {"run": a.run.name, "scene": "h4"}
+    out = {"run": a.run.name, "scene": "h4", "mode": a.mode}
     try:
         p = subprocess.run([sys.executable, str(H4_JUDGE), "--check", str(a.run)], capture_output=True, text=True)
         check = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
@@ -148,7 +157,7 @@ def main(argv=None) -> int:
             dock = dock_check.main(a.run)
             cleaner = cleaner_facts(a.run)
             out.update(combine(total, row, dock.get("items") if dock.get("verdict") in ("PASS", "FAIL") else None,
-                               cleaner))
+                               cleaner, edge=a.mode == "edge"))
             out["facts"] = {"h4_row": row, "dock": dock.get("record", dock.get("why")), "cleaner": cleaner}
     except Exception as exc:  # 도구 오류는 끝 코드 5로
         out.update(verdict="tool_error", why=[repr(exc)])

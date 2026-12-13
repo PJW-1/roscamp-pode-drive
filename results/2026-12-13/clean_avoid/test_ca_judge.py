@@ -390,6 +390,8 @@ def test_free_spot_beyond_only_in_around_scenes(plan_lines):
     from fleet_core.coverage import FOOTPRINT
     rear = cj.rear_len(FOOTPRINT)
     for sc in cs.SCENES.values():
+        if not sc.objects:  # e0(가장자리 틈 고침 판)에는 물체가 없다
+            continue
         o = sc.objects[0]
         for k in (o.line, *o.more_lines):
             a, b = plan_lines[k]
@@ -1104,3 +1106,107 @@ def test_facts_count_the_planner_asks():
     seq, ev = s1_run()
     f = facts("s1", seq, ev)
     assert f["counts"]["CLEAN_AVOID_PLAN"] == 0 and f["plan_waits"] == []
+
+
+# ---- 가장자리 틈 고침 판(사용자 12-14): 물체 없는 장면 e0, 판정 모드 edge, CA_EDGE_GAP ----
+EDGE_OK = "lap 1: 4/4 edge legs, skipped []"
+LAP_OK = ("lap 1 in 200.0 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.986 of the clean grid, "
+          "at P-1, edge 4/4")
+
+
+def e0_run(edge=EDGE_OK, lap=LAP_OK, stuck=False, stand_s=0.0):
+    """청소 로봇 혼자, 물체 없음: 줄을 쓰고(동쪽으로) 가장자리 다리 2에서 동쪽 벽 가까이 (1.879, 0.2175)까지 간 뒤 집."""
+    seq = path([(0.1375, 0.3125, 1.0), (0.5875, 0.3125), (1.5, 0.1375, 0.5), (1.879, 0.101),
+                (1.879, 0.2175, 0.5 + stand_s), (1.8625, 0.2875), (1.0, 0.3, 0.5)])
+    t_edge = at_x(seq, 1.5) - 0.1
+    t_end = seq[-1][0]
+    ev = [(0.0, "CLEAN_LAP_START", "pode3", "lap 1, 14 lines (0 gaps)"),
+          (0.5, "CLEAN_SENT", "pode3", "line 0 to clean_line_0, holds []"),
+          (t_edge, "CLEAN_SENT", "pode3", "edge 2 to clean_edge_2, holds []")]
+    if edge is not None:
+        ev.append((t_end - 1.0, "CLEAN_EDGE_DONE", "pode3", edge))
+    if stuck:
+        ev.append((t_end - 0.5, "CLEAN_STUCK", "pode3", "cannot go home to P-1 for 60 s, stands still (1 times)"))
+    if lap is not None:
+        ev.append((t_end - 0.1, "CLEAN_LAP_DONE", "pode3", lap))
+    ev.append((t_end, "CLEAN_LAPS_END", "pode3", "1 laps done, stays at P-1"))
+    return seq, sorted(ev, key=lambda e: e[0])
+
+
+def e0_facts(seq, ev, solid=lambda x, y, yaw: 0.1, **kw):
+    kw.setdefault("keepout", FarKeepout())
+    return cj.facts_of("e0", seq, ev, pairs(seq), [{"t": seq[-1][0], "ev": "end", "why": "laps_end"}],
+                       end_why="laps_end", lines=lines(), solid_gap=solid, **kw)
+
+
+def test_e0_is_a_scene_without_objects():
+    assert cs.parse_run("e0_3") == ("e0", 3)
+    assert cs.SCENES["e0"].objects == ()
+
+
+def test_ca_edge_gap_sets_only_the_edge_gap_key():
+    base, _ = cs.apply_env({})
+    params, _ = cs.apply_env({"CA_EDGE_GAP": "0.045"})
+    assert params == {**base, "clean_edge_gap_m": "0.045"}
+    assert "clean_edge_gap_m" not in base
+    for bad in ("0,045", "4.5cm", ".045", "-0.045"):
+        with pytest.raises(ValueError, match="CA_EDGE_GAP"):
+            cs.apply_env({"CA_EDGE_GAP": bad})
+
+
+def test_edge_mode_good_run_passes_with_the_edge_items_only():
+    seq, ev = e0_run()
+    f = e0_facts(seq, ev)
+    j = cj.judge(f, "edge")
+    assert j["verdict"] == "pass", j
+    assert tuple(j["items"]) == cj.EDGE_ITEMS
+    assert f["edge_done"] == [4, 4, ""] and f["lines_done"] == [14, 14, ""] and f["covered"] == 0.986
+    assert f["edge_window"][0] < f["edge_window"][1]
+
+
+def test_edge_mode_wall_touch_at_the_east_end_fails_a_and_is_located():
+    seq, ev = e0_run()
+    f = e0_facts(seq, ev, solid=lambda x, y, yaw: 0.0 if x > 1.87 else 0.1)
+    j = cj.judge(f, "edge")
+    assert j["items"]["a_contact_0"] is False and j["verdict"] == "fail"
+    assert f["edge_solid_min_gap"] == 0.0 and f["edge_min_at"][1] > 1.87
+
+
+@pytest.mark.parametrize("edge", [None, "lap 1: 3/4 edge legs, skipped [2]", "lap 1: 4/4 edge legs, skipped [2]",
+                                  "lap 1: 3/3 edge legs, skipped []"])
+def test_edge_mode_needs_every_edge_leg(edge):
+    seq, ev = e0_run(edge=edge)
+    assert cj.judge(e0_facts(seq, ev), "edge")["items"]["h_edge_legs_all"] is False
+
+
+@pytest.mark.parametrize("lap", [None, LAP_OK.replace("14/14", "13/14"), LAP_OK.replace("skipped []", "skipped [5]"),
+                                 LAP_OK.replace("14/14", "12/12")])
+def test_edge_mode_needs_every_line(lap):
+    seq, ev = e0_run(lap=lap)
+    assert cj.judge(e0_facts(seq, ev), "edge")["items"]["j_lines_all"] is False
+
+
+def test_edge_mode_stuck_or_silent_stand_fails():
+    seq, ev = e0_run(stuck=True)
+    assert cj.judge(e0_facts(seq, ev), "edge")["items"]["g_clean_stuck_0"] is False
+    seq, ev = e0_run(stand_s=11.0)
+    assert cj.judge(e0_facts(seq, ev), "edge")["items"]["f_no_silent_stand_over_10s"] is False
+
+
+def test_other_modes_do_not_change_with_the_edge_facts():
+    seq, ev = s1_run()
+    j = cj.judge(facts("s1", seq, ev))
+    assert "h_edge_legs_all" not in j["items"] and "j_lines_all" not in j["items"]
+
+
+def test_h4_edge_items_only_in_edge_mode():
+    import h4ca_judge as hj
+    ok = {**CLEANER, "edge_done": [4, 4, ""], "lines_done": [14, 14, ""]}
+    plain = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 120.0}, DOCK_ITEMS, ok)
+    assert "cleaner:h_edge_legs_all" not in plain["items"]
+    r = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 120.0}, DOCK_ITEMS, ok, edge=True)
+    assert r["verdict"] == "pass" and r["items"]["cleaner:h_edge_legs_all"] is True
+    assert r["items"]["cleaner:j_lines_all"] is True
+    for change in ({"edge_done": [3, 4, "2"]}, {"edge_done": None}, {"lines_done": [13, 14, ""]}):
+        r = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 120.0}, DOCK_ITEMS, {**ok, **change}, edge=True)
+        assert r["verdict"] == "fail"

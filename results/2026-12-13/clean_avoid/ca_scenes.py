@@ -51,6 +51,8 @@ def apply_env(env=os.environ) -> tuple[dict, tuple]:
     CA_DETOUR_HALF: 다섯째 키 clean_avoid_detour_half_m을 이 값으로 바꾼다(돌아가는 다리 띠 검사 반폭).
     CA_PATH_CHECK=1: clean_avoid_path_check를 켠다(사용자 12-13 18:30 지시 B3, 돌아가는 다리를 planner 길로 검사). 0이나
       빈 값이면 키를 넣지 않는다(설치본 기본 끔). 그 밖의 값은 거절한다.
+    CA_EDGE_GAP: 가장자리 틈 고침 판(사용자 12-14). 키 clean_edge_gap_m을 이 값으로 더한다(평범한 소수만, 예 0.045).
+      빈 값이면 키를 넣지 않는다(설치본 기본 0 = coverage 기본 3 cm). 범위(0.03 ~ 0.06)는 관제가 params를 읽을 때 본다.
     CA_GUI=1: 청소 장면 실행기(run_ca.sh)에서만 Gazebo 창과 pode3 Nav2 rviz를 띄운다(보기 판, 판정하지 않음).
       H4 실행기(run_h4_ca.sh)는 launch 인자를 따로 적으므로 이 값을 보지 않는다.
     """
@@ -65,6 +67,11 @@ def apply_env(env=os.environ) -> tuple[dict, tuple]:
         params["clean_avoid_path_check"] = "true"
     elif path not in ("", "0"):
         raise ValueError(f"CA_PATH_CHECK must be 1, 0 or empty, got {path!r}")
+    gap = env.get("CA_EDGE_GAP", "")
+    if gap:
+        if not PLAIN_DECIMAL.fullmatch(gap):
+            raise ValueError(f"CA_EDGE_GAP must be a plain decimal like 0.045, got {gap!r}")
+        params["clean_edge_gap_m"] = gap
     if env.get("CA_GUI", "") == "1":
         args = tuple("gui:=true" if a == "gui:=false" else "rviz:=pode3" if a == "rviz:=none" else a
                      for a in args)
@@ -128,6 +135,9 @@ SCENES = {
     #   쥐기 규칙이 거절하지 않는다. 0.25 m 규칙(12-12 창 1이 정한 것, 사용자 지시 아님)은 서쪽 홀 줄 1 ~ 3에서 지킬 수 없어 뺀다.
     "s1b": Scene((Obj("ca_box", (0.375, 0.4875), 0.04, 0.04, 2, more_lines=(1, 3)),), True,
                  "box on line 2 (also blocks lines 1 and 3), open west hall", near_ok=("O_IN",)),
+    # E0 가장자리 틈 고침 판(사용자 12-14): 물체 없이 한 바퀴(줄 14개 → 가장자리 다리 4개 → 집). 판정 모드 edge.
+    #   12-13 A3 s2 1판은 가장자리 다리 2 끝(동쪽 벽) 제자리 회전에서 몸이 벽에 0.7 mm 들어갔다(틈 3 cm 선, 여유 1.5 mm).
+    "e0": Scene((), False, "no object: one lap with the edge lap (edge gap fix, 12-14)"),
 }
 
 # 쥐기 규칙이 판정 대상이 되지 않게 물체 · 멈출 자리와 떨어뜨릴 지점과 거리(시험 test_ca_judge가 본다)

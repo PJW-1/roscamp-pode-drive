@@ -62,7 +62,7 @@ CODE=$(git -C "$HERE" rev-parse HEAD 2>/dev/null || echo unknown)
   echo "[$RUN] start $(date -Is) scene=$SCENE domain=$DOMAIN partition=$GZ_PARTITION install=$CA_INSTALL kit=$CODE"
   echo "launch: ${LAUNCH[*]} ${ARGS[*]}"
   cat "$OUT/params_check.txt"
-  grep -E "^clean_(avoid|edge_every|edge_corner_radius_m|max_laps):" "$OUT/fleet_params.yaml"
+  grep -E "^clean_(avoid|edge_every|edge_corner_radius_m|max_laps|edge_gap_m):" "$OUT/fleet_params.yaml"
 } >> "$OUT/run_meta.txt"
 env | grep -E '^(ROS_|GZ_|RMW_|GALLIUM)' | sort > "$OUT/env.txt"
 t0=$(date +%s)

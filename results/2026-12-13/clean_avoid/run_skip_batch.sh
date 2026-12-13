@@ -3,7 +3,10 @@
 # s1b 1, s2 1, s1b 2, s2 2, s3 1, H4 1. clean_avoid 켬, clean_avoid_detour_half_m은 설치본 기본(0 -> 0.185) 그대로.
 # 길 검사 모드(path, 사용자 12-13 18:30 지시 B3, 기준 ../clean_avoid_path/README.md): clean_avoid_path_check도 켜고
 #   (CA_PATH_CHECK=1), 판정 모드 path로 s1b 1 ~ 3, s2 1 ~ 3, s3 1, H4 1을 돈다.
-# 사용: bash run_skip_batch.sh <빌드 이름> <바퀴 real|disc> [skip|path(기본 skip)]
+# 가장자리 틈 고침 모드(edge, 사용자 12-14 지시, 기준 ../../2026-12-14/clean_edge_gap/README.md): 관제 사본에
+#   clean_edge_gap_m 0.045(CA_EDGE_GAP)를 더하고, 판정 모드 edge로 물체 없는 e0 1 ~ 5, H4 1을 돈다(H4도 판정 모드를 본다).
+#   빌드 설치본에는 clean_edge_gap_m 키가 기본 0으로 있어야 한다.
+# 사용: bash run_skip_batch.sh <빌드 이름> <바퀴 real|disc> [skip|path|edge(기본 skip)]
 #   빌드는 ~/gg_build/rs1210/<이름>/src(git archive로 푼 고정 사본, install 포함). 판 도구도 그 사본 안의 것을 쓴다.
 #   판 폴더 ~/gz_runs/<빌드 이름>, 묶음 기록 ~/gz_runs/<빌드 이름>_batch.log. 실행기가 판마다 무거운 작업 잠금을 쥐고 놓는다.
 # 멈춤(사용자 12-13 18:30: "멈추는 경우는 같은 도구 · 안전 실패가 두 번일 때뿐"): 실패를 종류별로 센다. 같은 종류가 묶음에서
@@ -22,12 +25,14 @@ NAME=${1:?build name}
 WHEEL=${2:?wheel real or disc}
 MODE=${3:-skip}
 case $WHEEL in real|disc) ;; *) echo "wheel must be real or disc, got $WHEEL"; exit 2 ;; esac
-case $MODE in skip|path) ;; *) echo "mode must be skip or path, got $MODE"; exit 2 ;; esac
+case $MODE in skip|path|edge) ;; *) echo "mode must be skip, path or edge, got $MODE"; exit 2 ;; esac
+EDGE_GAP=0.045  # edge 모드의 판 값(사용자 12-14: 방법 3, 가장자리 틈 0.045 m)
 SRC=$HOME/gg_build/rs1210/$NAME/src
 KIT=$SRC/results/2026-12-13/clean_avoid
 export CA_INSTALL=$SRC/install CA_RUNS=$HOME/gz_runs/$NAME CA_JUDGE_MODE=$MODE CA_WHEEL=$WHEEL
-unset CA_GUI CA_DETOUR_HALF CA_PATH_CHECK
+unset CA_GUI CA_DETOUR_HALF CA_PATH_CHECK CA_EDGE_GAP
 [ "$MODE" = path ] && export CA_PATH_CHECK=1
+[ "$MODE" = edge ] && export CA_EDGE_GAP=$EDGE_GAP
 LOG=$HOME/gz_runs/${NAME}_batch.log
 declare -A FAILS=()
 mkdir -p "$CA_RUNS"
@@ -47,7 +52,9 @@ if sys.argv[2] == "path":  # 길 검사 키는 설치본 기본(끔, 여유 0.03
     want.update({"clean_avoid_path_check": False, "clean_avoid_path_margin_m": 0.03,
                  "clean_avoid_path_timeout_s": 2.0, "clean_avoid_path_action": "/{robot}/compute_path_to_pose"})
 bad = {k: d.get(k) for k, v in want.items() if d.get(k) != v}
-if sys.argv[2] == "skip" and d.get("clean_avoid_path_check", False) is not False:
+if sys.argv[2] == "edge":  # 가장자리 틈 키는 설치본 기본(0 = coverage 3 cm)이어야 하고 사본이 0.045로 바꾼다
+    want["clean_edge_gap_m"] = 0
+if sys.argv[2] in ("skip", "edge") and d.get("clean_avoid_path_check", False) is not False:
     bad["clean_avoid_path_check"] = d.get("clean_avoid_path_check")
 if "clean_stuck_on_refusal" in d:
     bad["clean_stuck_on_refusal"] = "present (the silent-stop part must not be in this build)"
@@ -116,25 +123,34 @@ runner_kind() {  # $1 판 폴더, $2 끝 코드 -> 실행기 실패 종류(run_m
   elif grep -q "^setup failed: " "$m" 2>/dev/null; then echo "tool:setup_$(grep -m1 '^setup failed: ' "$m" | awk '{print $3}' | tr -cd 'A-Za-z0-9_')"
   else echo "tool:runner_rc$2"; fi
 }
-switch_ok() {  # $1 판 폴더, $2 종류 -> 판 관제 파라미터 사본의 clean_avoid_path_check(YAML로 읽음)가 이 묶음 모드와 맞는가
+switch_ok() {  # $1 판 폴더, $2 종류 -> 판 관제 파라미터 사본의 clean_avoid_path_check · clean_edge_gap_m(YAML로 읽음)이
+  # 이 묶음 모드와 맞는가(edge 모드: 가장자리 틈이 EDGE_GAP, 다른 모드: 키가 없거나 0)
   local pf=$1/fleet_params.yaml; [ "$2" = h4 ] && pf=$1/h4_fleet_params.yaml
-  python3 - "$pf" "$MODE" <<'PY'
-import sys, yaml
+  python3 - "$pf" "$MODE" "$EDGE_GAP" <<'PY'
+import math, sys, yaml
 try:
-    on = (yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}).get("clean_avoid_path_check", False)
+    d = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
 except Exception:
     sys.exit(1)
-sys.exit(0 if (on is True) == (sys.argv[2] == "path") else 1)
+on, gap = d.get("clean_avoid_path_check", False), d.get("clean_edge_gap_m", 0)
+if isinstance(gap, bool) or not isinstance(gap, (int, float)):
+    sys.exit(1)
+gap_ok = math.isclose(gap, float(sys.argv[3]), abs_tol=1e-9) if sys.argv[2] == "edge" else gap == 0
+sys.exit(0 if (on is True) == (sys.argv[2] == "path") and gap_ok else 1)
 PY
+}
+mode_ok() {  # $1 판 폴더, $2 종류 -> 판정 모드가 이 묶음 모드인가(H4 판정기는 edge 모드에서만 모드를 가린다)
+  [ "$2" = h4 ] && [ "$MODE" != edge ] && return 0
+  [ "$(judge_field "$1" mode)" = "$MODE" ]
 }
 settings_ok() {  # $1 판 폴더, $2 종류 -> 이 묶음 설정(바퀴, 판정 모드)으로 돈 판이고 안전 실패 표시가 없는가
   [ -z "$(safety_of "$1")" ] || return 1
   grep -q "wheel_shape:=$WHEEL" "$1/run_meta.txt" 2>/dev/null || return 1
   # 길 검사 모드면 그 판 관제 파라미터 사본에 스위치가 켜져 있어야 하고, 건너뛰기 모드면 켜져 있지 않아야 한다
   switch_ok "$1" "$2" || return 1
-  [ "$2" = h4 ] || [ "$(judge_field "$1" mode)" = "$MODE" ]
+  mode_ok "$1" "$2"
 }
-run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
+run_one() {  # $1 종류(s1b|s2|s3|e0|h4) $2 번호
   local kind=$1 num=$2 out rc v m
   if [ "$kind" = h4 ]; then out=$CA_RUNS/h4/${num}_on; else out=$CA_RUNS/${kind}_$num; fi
   if [ -e "$out" ]; then
@@ -172,10 +188,10 @@ run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
       fi
       # 판을 돈 실행기 · 장면 도구는 빌드 사본의 것이다. 사본이 CA_PATH_CHECK를 모르는 옛 도구면 스위치가 꺼진 채 돈다
       if ! switch_ok "$out" "$kind"; then
-        fail_kind tool:switch "$kind $num param copy clean_avoid_path_check does not match mode $MODE" || return 1
+        fail_kind tool:switch "$kind $num param copy clean_avoid_path_check or clean_edge_gap_m does not match mode $MODE" || return 1
         move_aside "$out" fail; continue
       fi
-      if [ "$kind" != h4 ] && [ "$m" != "$MODE" ]; then
+      if ! mode_ok "$out" "$kind"; then
         fail_kind tool:mode "$kind $num judged in mode $m, not $MODE" || return 1
         move_aside "$out" fail; continue
       fi
@@ -189,10 +205,14 @@ run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
     esac
   done
 }
-NUMS="1 2"; [ "$MODE" = path ] && NUMS="1 2 3"
-for n in $NUMS; do
-  for s in s1b s2; do run_one "$s" "$n" || exit 1; done
-done
-run_one s3 1 || exit 1
+if [ "$MODE" = edge ]; then
+  for n in 1 2 3 4 5; do run_one e0 "$n" || exit 1; done
+else
+  NUMS="1 2"; [ "$MODE" = path ] && NUMS="1 2 3"
+  for n in $NUMS; do
+    for s in s1b s2; do run_one "$s" "$n" || exit 1; done
+  done
+  run_one s3 1 || exit 1
+fi
 run_one h4 1 || exit 1
 say "batch done (failures by kind: $(for k in "${!FAILS[@]}"; do printf '%s=%s ' "$k" "${FAILS[$k]}"; done))"

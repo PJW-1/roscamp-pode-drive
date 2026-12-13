@@ -72,7 +72,7 @@ t0=$(date +%s)
   echo "[${NUM}_on] start $(date -Is) full build=$CA_INSTALL domain=$DOMAIN partition=$GZ_PARTITION kit=$CODE"
   echo "launch: ${LAUNCH[*]}"
   cat "$OUT/params_check.txt"
-  grep -E "^clean_(avoid|edge_every|edge_corner_radius_m|max_laps):" "$OUT/h4_fleet_params.yaml"
+  grep -E "^clean_(avoid|edge_every|edge_corner_radius_m|max_laps|edge_gap_m):" "$OUT/h4_fleet_params.yaml"
 } >> "$OUT/run_meta.txt"
 env | grep -E '^(ROS_|GZ_|RMW_|GALLIUM)' | sort > "$OUT/env.txt"
 cd "$OUT" || fail "cd $OUT"

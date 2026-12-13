@@ -84,10 +84,15 @@ SPEED_WIN_S = 0.2
 VALID_ENDS = ("laps_end", "limit")
 ITEMS = ("a_contact_0", "b_stop_before", "c_continue_line", "d_retry_once_then_skipped", "e_laps_end",
          "f_no_silent_stand_over_10s", "g_clean_stuck_0", "i_keepout_body_0")
-MODES = ("around", "skip", "path")
+MODES = ("around", "skip", "path", "edge")
 SKIP_ITEMS = ("a_contact_0", "b_stop_before", "d_gaps_retried", "e_laps_end", "f_no_silent_stand_over_10s",
               "g_clean_stuck_0", "i_keepout_body_0")
 PATH_ITEMS = (*SKIP_ITEMS[:2], "c_continue_line", *SKIP_ITEMS[2:])
+# 가장자리 틈 고침 판(사용자 12-14, 물체 없는 e0 · H4): 물체 항목 b · c · d 대신 가장자리 다리 모두(h)와 줄 모두(j)
+EDGE_ITEMS = ("a_contact_0", "e_laps_end", "f_no_silent_stand_over_10s", "g_clean_stuck_0", "h_edge_legs_all",
+              "i_keepout_body_0", "j_lines_all")
+V7_EDGE_LEGS = 4  # v7 계획 가장자리 다리 수(틈 0.03 ~ 0.06에서 같다)
+V7_LINES = 14  # v7 계획 청소 줄 수
 
 NUM = r"(-?[\d.]+)"
 PT = rf"\({NUM}, {NUM}\)"
@@ -95,6 +100,9 @@ STOP_RE = re.compile(rf"^line (\d+): lethal ahead at {PT}, stops at {PT}")
 AROUND_RE = re.compile(rf"^line (\d+): goes around to {PT}(?: along the planned path \(\d+ points\))?, skips {PT}-{PT}")
 SPAN_RE = re.compile(rf"^line (\d+) {PT}-{PT}")  # GAP · RETRY · SKIPPED 머리
 SENT_LINE_RE = re.compile(r"^line (\d+) to ")  # CLEAN_SENT 줄 다리
+EDGE_DONE_RE = re.compile(r"^lap \d+: (\d+)/(\d+) edge legs, skipped \[(.*)\]$")  # cleaning.py CLEAN_EDGE_DONE
+LAP_DONE_RE = re.compile(r"^lap \d+ in [\d.]+ s: (\d+)/(\d+) lines, \d+ deferrals, skipped \[(.*?)\]")  # CLEAN_LAP_DONE
+COVERED_RE = re.compile(r"covered ([\d.]+) of the clean grid")
 
 
 def ev_line(detail, rx):
@@ -174,6 +182,38 @@ def stands(seq, t0, t1, ev_times):
     return out
 
 
+def edge_facts(mine, seq, solid_gap) -> dict:
+    """가장자리 바퀴 사실(사용자 12-14 가장자리 틈 고침 판, H4 판정기도 쓴다). mine: 청소 로봇 사건 [(t, code, source, detail)].
+    edge_done · lines_done: 첫 CLEAN_EDGE_DONE · CLEAN_LAP_DONE 글의 [끝낸 수, 전체, 건너뛴 목록 글](글이 없거나 꼴이 다르면 None).
+    edge_window: 첫 가장자리 CLEAN_SENT("edge ")부터 첫 CLEAN_EDGE_DONE까지. 그 동안 몸과 벽 · 진열대 최소 틈과 그 자리."""
+    def first(code, rx):
+        d = next((d for _, c, _, d in mine if c == code), None)
+        m = rx.match(d or "")
+        return None if m is None else [int(m.group(1)), int(m.group(2)), m.group(3).strip()]
+    lap = next((d for _, c, _, d in mine if c == "CLEAN_LAP_DONE"), None)
+    cov = COVERED_RE.search(lap or "")
+    out = {"edge_done": first("CLEAN_EDGE_DONE", EDGE_DONE_RE), "lines_done": first("CLEAN_LAP_DONE", LAP_DONE_RE),
+           "covered": None if cov is None else float(cov.group(1)),
+           "edge_window": None, "edge_solid_min_gap": None, "edge_min_at": None}
+    t0 = next((t for t, c, _, d in mine if c == "CLEAN_SENT" and (d or "").startswith("edge ")), None)
+    t1 = next((t for t, c, _, _ in mine if c == "CLEAN_EDGE_DONE"), None)
+    if t0 is not None and t1 is not None and t1 > t0:
+        out["edge_window"] = [round(t0, 2), round(t1, 2)]
+        if solid_gap is not None:
+            inside = [(solid_gap(x, y, yaw), t, x, y) for t, x, y, yaw in seq if t0 <= t <= t1]
+            if inside:
+                g, t, x, y = min(inside)
+                out["edge_solid_min_gap"], out["edge_min_at"] = g, [round(t, 2), round(x, 4), round(y, 4)]
+    return out
+
+
+def edge_items(f) -> dict:
+    """h: 가장자리 다리를 모두 끝내고 건너뛴 다리 없음(v7 4개). j: 줄을 모두 끝내고 건너뛴 줄 없음(v7 14개 이상, 다시 시도 줄 포함)."""
+    e, ln = f.get("edge_done"), f.get("lines_done")
+    return {"h_edge_legs_all": e is not None and e[0] == e[1] == V7_EDGE_LEGS and e[2] == "",
+            "j_lines_all": ln is not None and ln[0] == ln[1] and ln[1] >= V7_LINES and ln[2] == ""}
+
+
 def plan_waits(mine) -> list:
     """길 검사(clean_avoid_path_check) 기록: CLEAN_AVOID_PLAN(물음)마다 같은 줄의 다음 CLEAN_AVOID_AROUND(보냄) ·
     CLEAN_AVOID_GAP(건너뜀)까지 걸린 시간 [물은 시각, 줄, 판단까지 s, 판단 사건]. 판단이 없으면 None.
@@ -214,6 +254,7 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                    ("CLEAN_AVOID_STOP", "CLEAN_AVOID_PLAN", "CLEAN_AVOID_AROUND", "CLEAN_AVOID_GAP",
                     "CLEAN_AVOID_RETRY", "CLEAN_SKIPPED", "CLEAN_LEG_REFUSED", "BLOCKED_WAIT", "CLEAN_LINE_DONE")}
     f["plan_waits"] = plan_waits(mine)
+    f.update(edge_facts(mine, seq, solid_gap))
     f["avoid_events"] = [[round(t, 2), c, d] for t, c, _, d in mine
                          if c.startswith("CLEAN_AVOID_") or c in ("CLEAN_SKIPPED", "CLEAN_LEG_REFUSED")]
     # 판 끝: 마지막 참 자세 · 사건 · mover 끝 기록 가운데 늦은 것(참 자세가 판 끝 전에 끊기면 a · i 판정 못 함)
@@ -510,6 +551,9 @@ def judge(f, mode: str = "around") -> dict:
         for x in (o.get("more") or {}).values():
             yield o["first_contact"], x
 
+    if mode == "edge":  # 물체 항목(b · c · d) 없이 a · e · f · g · i와 가장자리 h · j
+        return _common_items(f, it, mode, {**edge_items(f)}, EDGE_ITEMS)
+
     # b
     def stop_ok(first_contact, o):
         s = o["stop"]
@@ -557,12 +601,20 @@ def judge(f, mode: str = "around") -> dict:
                                         and s["skipped"] <= 1 and s["skipped_after_retry"] == s["skipped"]
                                         for s in f["spans"])
                                 and (not f["spans"] or (sends is not None and len(sends) >= len(f["spans"]))))
+    return _common_items(f, it, mode, {}, None, record)
+
+
+def _common_items(f, it, mode, extra, order, record=None) -> dict:
+    """e · f · g · i를 더하고(extra 항목도) 판정한다. order가 있으면 항목을 그 순서로."""
     it["e_laps_end"] = f["laps_end"] is not None
     it["f_no_silent_stand_over_10s"] = None if f["laps_end"] is None or f["lap_start"] is None else not f["stands_over"]
     it["g_clean_stuck_0"] = f["clean_stuck"] == 0
     tg = f.get("keepout_truth_max_gap")
     it["i_keepout_body_0"] = (False if f.get("keepout_inside_samples") else
                               None if f.get("keepout_min_gap") is None or tg is None or tg > TRUTH_GAP_S else True)
+    it.update(extra)
+    if order is not None:
+        it = {k: it[k] for k in order}
     v = _all(x for x in it.values() if x != "n/a")
     verdict = {True: "pass", False: "fail", None: "undetermined"}[v]
     why = [k for k, x in it.items() if x is None]
