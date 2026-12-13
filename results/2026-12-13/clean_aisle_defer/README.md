@@ -118,6 +118,16 @@ H4 기능 항목 가운데 `clean_stuck_sum_0`(CLEAN_STUCK 0건)은 판마다 �
 - 알려진 한계: 움직임 명령이 실패한 뒤 위치 추정이 5 cm 넘게 튀면 구간을 일찍 끝낼 수 있다(측정이 짧아지는 쪽).
 - 반올림하지 않은 값으로 판정한다(5.0004 s는 5 s를 넘는다).
 
+### 2.5 정식 판정은 묶음 뒤 `gz/rejudge.sh`
+
+판 중 판정(`run_ad.sh`)은 아래 두 까닭으로 모든 판이 판정 못 함이 될 수 있다. 그래서 묶음이 끝난 뒤
+`gz/rejudge.sh <마지막 판 도구 커밋>`으로 모든 판을 다시 판정하고, 그 결과(`ROOT/rejudge_<커밋>/ad_verdict.json`)를 정식 판정으로 쓴다.
+판 · 기준은 바꾸지 않는다.
+- 창 2 kit 안 h4_judge.py 사본은 저장소 뿌리를 자기 깊이로 세어 analyze_h4를 못 찾는다(창 2 r6pk0 판과 같은 일, 창 2 `rejudge_h4.sh`와 같은 풀이).
+  빌드 소스(release 트리)의 같은 판정기를 쓴다. kit 사본과 바이트까지 같은지 확인한다.
+- 칸 가드가 판 끝에 "묶음 밖 프로세스" 명령 줄을 바이트로 잘라 run_meta.txt에 적어, 한글이 잘리면 판정기가 UTF-8로 못 읽는다.
+  판 폴더는 고치지 않고, 판마다 그림자 폴더에 원본 파일을 symlink로 걸고 run_meta.txt만 깨진 바이트를 U+FFFD로 바꾼 사본을 둔다.
+
 ## 3. 합격하면 · 불합격하면
 
 - 합격(사용자 16:15 미리 승인): release/demo-1214b에 넣고(창 2 변경을 fetch한 뒤 합침), demo_1214.conf에서 스위치를 켠다.
@@ -162,7 +172,7 @@ H4 기능 항목 가운데 `clean_stuck_sum_0`(CLEAN_STUCK 0건)은 판마다 �
 
 - `test/test_zone_clean_aisle.py` 27개 통과(기본 꺼짐, 꺼짐이면 들어감, 일이 있으면 미룸, 없으면 들어감,
   상한이 지나면 들어감, 일이 오락가락해도 상한을 다시 세지 않음, OUT_OF_SERVICE 운반 로봇은 세지 않음 등).
-- `test_aisle_stand.py` 19개, `gz/test_ad_judge.py` 23개 통과.
+- `test_aisle_stand.py` 19개, `gz/test_ad_judge.py` 25개 통과.
 - Codex 검토: 29b8c3e93에 일곱 건(P1 넷 · P2 셋). 고친 것과 남긴 것은 4.5에 적는다.
 
 ### 4.5 Codex 지적 처리 (29b8c3e93)

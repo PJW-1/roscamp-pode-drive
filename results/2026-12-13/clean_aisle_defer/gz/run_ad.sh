@@ -45,7 +45,8 @@ done
 bad=$(git -C "$G" archive "$full" | tar -d -C "$SRC" 2>&1 | grep -vE ': (Mode|Uid|Gid|Mod time) differs$' | head -5)
 [ -z "$bad" ] || { echo "build source $SRC differs from $full: $bad"; exit 1; }
 # 설치본(--symlink-install)의 fleet_core가 위에서 확인한 소스 파일을 가리키는지(바뀐 관제 코드가 이 패키지에 있다)
-( source "$W6_ENV" >/dev/null 2>&1 && source "$BUILD_DIR/local_setup.bash" >/dev/null 2>&1 && python3 - "$SRC" <<'PY'
+# 작업 폴더의 fleet_core를 먼저 읽지 않게 /tmp에서, 스크립트 폴더를 경로에 넣지 않는 -P로 돈다
+( cd /tmp && source "$W6_ENV" >/dev/null 2>&1 && source "$BUILD_DIR/local_setup.bash" >/dev/null 2>&1 && python3 -P - "$SRC" <<'PY'
 import os, sys
 import fleet_core, fleet_core.common.params as p, fleet_core.traffic.zone.cleaning as cl
 src = os.path.realpath(sys.argv[1]) + "/"
@@ -63,6 +64,9 @@ NGC=$B2/ngc
 J=$KIT/results/2026-12-12/release_demo_1214/scripts/rel_gz_judge.py
 DOCK=$KIT/results/2026-12-11/team_dev_sync/g4/dock_check.py
 STAND=$SRC/results/2026-12-13/clean_aisle_defer/aisle_stand.py
+# kit 안 h4_judge.py 사본은 저장소 뿌리를 자기 깊이로 세어 analyze_h4를 못 찾는다: 빌드 소스(release 트리)의 같은 판정기를 쓴다
+HJ=$SRC/results/2026-12-11/narrow_gap_costmap/scripts/h4/h4_judge.py
+cmp -s "$HJ" "$NGC/h4/h4_judge.py" || { echo "release tree h4_judge.py differs from the kit copy"; exit 1; }
 AJ=$HERE/ad_judge.py
 cp "$HERE/run_h4_ad.sh" "$NGC/h4/run_h4_ad.sh" || exit 1
 for f in "$J" "$DOCK" "$STAND" "$AJ" "$NGC/h4/run_h4_ad.sh" "$NGC/h4/h4_judge.py" "$NGC/common.sh"; do
@@ -97,7 +101,7 @@ run_one() {  # $1 off|on $2 번호. 0 판정함, 1 돌 수 없음, 3 판정 도�
   say "$name runner rc=$rc"
   if [ -e "$dir/DONE" ]; then
     rm -f "$dir/judge_one.jsonl"
-    judge_env python3 "$NGC/h4/h4_judge.py" "$dir" > "$dir/judge_one.jsonl" 2> "$dir/judge_one.err"
+    judge_env python3 "$HJ" "$dir" > "$dir/judge_one.jsonl" 2> "$dir/judge_one.err"
     say "$name h4_judge rc=$?"
   fi
   if [ -d "$dir" ]; then

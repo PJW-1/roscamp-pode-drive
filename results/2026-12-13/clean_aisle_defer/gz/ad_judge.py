@@ -156,8 +156,8 @@ def judge_run(mode: str, raw, stand, run_dir: Path) -> dict:
                 und.append("an aisle stand is still open at the end of the record")
         skipped_n = rec["line_skipped_count"]
         if "first_lap_done" in st and lap is None:
-            # 기록이 판 끝까지 없으면 첫 바퀴가 기록 뒤에 끝났을 수 있다
-            if st.get("record_complete") is True:
+            # 기록이 판 끝까지 없거나 재생이 다르면 첫 바퀴가 없다는 것을 믿지 않는다
+            if valid:
                 reasons.append("first_lap_not_done")
             else:
                 und.append("no first lap in an incomplete record")
@@ -183,7 +183,7 @@ def _run_ok(r) -> bool:
     return (isinstance(r, dict) and r.get("verdict") in VERDICTS and isinstance(r.get("reasons"), list)
             and isinstance(r.get("record"), dict) and isinstance(r.get("run"), str)
             and "undetermined" in r and (r["undetermined"] is None or isinstance(r["undetermined"], str))
-            and (r["verdict"] == "UNDETERMINED") == (not r["reasons"] and bool(r["undetermined"])))
+            and r["verdict"] == ("FAIL" if r["reasons"] else "UNDETERMINED" if r["undetermined"] else "PASS"))
 
 
 def _params_check(root: Path, runs: dict) -> str | None:
@@ -249,8 +249,14 @@ def final(root: Path) -> dict:
         rec = r["record"]
         rr = {"run": r["run"], "reasons": list(r["reasons"]),
               "undetermined": [r["undetermined"]] if r.get("undetermined") else []}
-        if r["verdict"] == "FAIL" and not rr["reasons"]:
-            rr["undetermined"].append("FAIL without reasons")
+        # 판정 파일의 기록 값으로 S와 재생 유효성을 다시 본다(한 판 판정과 같은 규칙)
+        if rec.get("replay_valid") is not True:
+            rr["undetermined"].append("replay not valid")
+        stand_s = num(rec.get("max_stand_in_region_s"))
+        if stand_s is None:
+            rr["undetermined"].append("no aisle stand measure")
+        elif stand_s > STAND_MAX_S and not any(x.startswith("aisle_stand_") for x in rr["reasons"]):
+            rr["reasons"].append(f"aisle_stand_{stand_s:.3f}s_over_{STAND_MAX_S:g}")
         lap = num(rec.get("lap_s"))
         if lap is None:
             if "first_lap_not_done" not in rr["reasons"]:

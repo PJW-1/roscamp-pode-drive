@@ -210,3 +210,30 @@ def test_final_a_stored_undetermined_without_its_reason_is_malformed(tmp_path):
     del r["undetermined"]
     p.write_text(json.dumps(r), encoding="utf-8")
     assert j.final(root / "root")["verdict"] == "UNDETERMINED"
+
+
+def test_no_lap_with_a_replay_that_differs_is_undetermined(tmp_path):
+    out = one(tmp_path, s=stand(lap=False, same=False))
+    assert out["verdict"] == "UNDETERMINED" and "first_lap_not_done" not in out["reasons"]
+
+
+def test_final_rejects_a_stored_fail_without_reasons_and_rechecks_the_stand(tmp_path):
+    root = tmp_path / "x"
+    root.mkdir()
+    assert _write_final(root, [stand()] * 3, [stand()] * 5)["verdict"] == "PASS"
+    p = root / "root" / "off_run1.json"
+    r = json.loads(p.read_text(encoding="utf-8"))
+    r["verdict"] = "FAIL"
+    p.write_text(json.dumps(r), encoding="utf-8")
+    res = j.final(root / "root")
+    assert res["verdict"] == "UNDETERMINED" and res["off_runs"] == 2
+    r["verdict"] = "PASS"
+    p.write_text(json.dumps(r), encoding="utf-8")
+    p = root / "root" / "on_run1.json"
+    r = json.loads(p.read_text(encoding="utf-8"))
+    r["record"] = {k: r["record"][k] for k in ("lap_s", "last_shipped_t", "clean_stuck")}
+    p.write_text(json.dumps(r), encoding="utf-8")
+    assert j.final(root / "root")["verdict"] == "UNDETERMINED"
+    r["record"].update({"replay_valid": True, "max_stand_in_region_s": 9.0})
+    p.write_text(json.dumps(r), encoding="utf-8")
+    assert j.final(root / "root")["verdict"] == "FAIL"
