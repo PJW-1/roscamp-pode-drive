@@ -97,7 +97,7 @@ def _rviz_config(ns: str) -> str:
 
 # 시뮬 AMCL(sim_amcl 인자). real(기본)이면 실물 nav2_params.yaml의 AMCL 블록을 그대로 쓴다.
 # laser_max_range(실물 100.0)도 남기지 않는다: AMCL은 scan의 range_max(시뮬 라이다 12.0)와
-# 이 값 가운데 작은 것을 쓰므로 시뮬에서도 12.0이다.
+# 이 값 가운데 작은 것을 쓰므로 시뮬에서도 옛 값과 같은 12.0이다.
 # legacy는 12-13 15시 전 시뮬 판의 값(옛 판을 다시 잴 때만). 지도 밖 카트 옆에서 방향이
 # 22 ~ 50° 틀어졌고 실물 값은 3.4° 이하였다(exp/turn-band-watch-1213 README).
 SIM_AMCL_REAL, SIM_AMCL_LEGACY = "real", "legacy"

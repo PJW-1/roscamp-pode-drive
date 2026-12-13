@@ -40,8 +40,8 @@ ARGS = {
     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
     "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
-    "sim_amcl": ("real", "AMCL 값: real(기본)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
-                         " 시뮬 값(z_hit 0.95 등, 옛 판을 다시 잴 때만)"),
+    "sim_amcl": ("real", "AMCL 값: real(기본, 비어도)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
+                         " 시뮬 값(z_hit 0.95 등, 옛 판을 다시 잴 때만). 그 밖이면 멈춘다"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
