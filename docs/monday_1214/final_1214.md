@@ -89,7 +89,7 @@
 | `release/demo-1214b` | `7c4bb9a9d` (코드 `4dd5aec36`) | 월요일 배포 트리. 합치기 기록 `results/2026-12-13/release_merge/README.md` 1 ~ 7절, 합치기 도구 `scripts/merge_check.sh` · `r2_only.sh` |
 | `merge/release-1214b-ca` | `7c4bb9a9d` | `clean_avoid` 합치기 작업 브랜치(release와 같음, 지워도 됨) |
 | `test/release-demo-1214b-kit` | `d7f806eff` | R0 프로필 검사(`r0_profile.sh` · `r0_params_check.py` WANT · MUST_CHANGE, 시험 35개) |
-| `test/final-h4-1213` | `b31de58ff` | 마지막 H4 도구(`results/2026-12-13/final_h4/`: `fh4_batch.sh` · `run_fh4.sh` · `fh4_judge.py` · `ctl_probe.py`, 시험 26개)와 결과(README 4절). 판 폴더는 WSL `~/gz_runs/r1214/final_h4_4dd5aec36`(첫 시도) · `..._b`(둘째 시도) |
+| `test/final-h4-1213` | `49b45c454` | 마지막 H4 도구(`results/2026-12-13/final_h4/`: `fh4_batch.sh` · `run_fh4.sh` · `fh4_judge.py` · `ctl_probe.py`, 시험 26개)와 결과(README 4절). 판 폴더는 WSL `~/gz_runs/r1214/final_h4_4dd5aec36`(첫 시도) · `..._b`(둘째 시도) |
 | `docs/monday-readme-1214` | (이 문서 커밋) | 월요일 문서: `README.md` · `nav_1214b.md` · `cleaner_1214b.md` · `obstacle_map/` · 이 장 |
 | (로컬만) `merge/release-1214b-edge` | `62376ff99` | 가장자리 틈 0.045 합치기 준비(키트 `CLEAN_EDGE_GAP` 키, 시험 98개). 창 1 고침 불합격으로 push 안 함 |
 | (로컬만) `test/release-demo-1214b-kit-edge` | `1d60ccef6` | 위에 맞춘 R0 기준(edge 1 · corner 0.12 · gap 0.045). push 안 함 |
