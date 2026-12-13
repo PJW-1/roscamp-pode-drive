@@ -308,6 +308,18 @@ def test_the_pocket_line_goes_while_the_transport_has_not_taken_the_way_there():
     assert w.t._clean_predict_conflict(me, leg) == ""
 
 
+@pytest.mark.parametrize(("granted", "sent"), [(2, False), (0, True)])
+def test_the_line_scan_holds_the_pocket_line_to_the_base_only(granted, sent):
+    """줄 고르기(_clean_scan)와 보내기(_clean_admit)도 같은 규칙: Q2까지 쥔 pode1이 오면 줄 10을 보내지 않는다."""
+    w = _out_done("predict")
+    w.pos[CLEANER_NAME] = w.job.segs[9][1]
+    w.job.queue = [POCKET] + [k for k in w.job.queue if k != POCKET]
+    _bound_for_w(w, granted)
+    assert any(e.detail.startswith(f"line {POCKET} ") for e in _lines_sent(w)) is sent
+    why = [o.detail for o in w.out if getattr(o, "code", "").startswith("CLEAN_LINE")]
+    assert any("ends on pode1's way, its base passes near" in d for d in why) is not sent
+
+
 def test_the_pocket_line_goes_when_no_transport_is_bound_there():
     w = _out_done("predict")
     w.job.queue = [POCKET, FREE] + [k for k in w.job.queue if k not in (POCKET, FREE)]
