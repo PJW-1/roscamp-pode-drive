@@ -93,6 +93,10 @@ case "${1:-}" in
       || { cat "$RUN/check_setup.txt"; say "check_setup failed: stop"; exit 1; }
     python3 "$REPO/results/2026-12-12/turn_band/scripts/tb_check.py" --install "$TB_BUILD/install" > "$RUN/tb_check.txt" 2>&1 \
       || { cat "$RUN/tb_check.txt"; say "tb_check failed: stop"; exit 1; }
+    # launch는 설치본 nav2_params.yaml을 바탕으로 쓴다: 그 amcl 블록이 저장소 실물 블록과 같아야 TB_AMCL=real이 "실물과 같게"다
+    python3 "$HERE/make_watch_override.py" --amcl-base-errors \
+      "$TB_BUILD/install/pode_nav_config/share/pode_nav_config/params/nav2_params.yaml" > "$RUN/amcl_base.txt" 2>&1 \
+      || { cat "$RUN/amcl_base.txt"; say "installed amcl block differs from the repo: stop"; exit 1; }
     python3 "$HERE/make_watch_override.py" --out "$RUN/watch_override.yaml" | tee "$RUN/override.txt"
     [ "${PIPESTATUS[0]}" = 0 ] || { say "override check failed: stop"; exit 1; }
     # 곡선 지수가 1이 아니면 그것을 읽는 플러그인이어야 한다(어제 플러그인은 모르는 키를 조용히 넘긴다)
@@ -107,16 +111,21 @@ case "${1:-}" in
     python3 "$HERE/watch_line.py" --legs "$RUN/legs" --scene "$SCENE" --follow --until "$RUN/END" --parent $$ \
       --out "$RUN/lines.txt" {rl}>&- &
     lp=$!
-    # 판이 도는 중 /pode1/amcl 값을 읽어 남긴다(SIM_AMCL이 덮는 여섯 키). 노드가 뜰 때까지 기다린다(240 s까지)
+    # 판이 도는 중 /pode1/amcl 값(SIM_AMCL 여섯 키)을 칸이 끝날 때까지 10 s마다 되풀이해 읽는다(키마다 3번까지 다시 시도).
+    # 여섯 키를 다 읽은 묶음만 'set <시각> 키=값 ...' 한 줄로 남긴다. launch를 다시 띄우면 새 노드도 읽힌다(Codex 12-13 15:0x)
     amcl_read() {
-      local end=$((SECONDS + 240)) k
-      until timeout 15 ros2 param get --no-daemon /pode1/amcl z_hit > /dev/null 2>&1; do
-        [ $SECONDS -lt $end ] || { echo "no /pode1/amcl within 240 s"; return 1; }
-        sleep 3
-      done
-      echo "# $(date '+%F %T') ros2 param get --no-daemon /pode1/amcl <키>"
-      for k in z_hit z_rand max_beams laser_max_range update_min_d update_min_a; do
-        echo "$k $(timeout 15 ros2 param get --no-daemon /pode1/amcl "$k" 2>&1 | tail -1)"
+      local k v i line
+      while :; do
+        line=
+        for k in z_hit z_rand max_beams laser_max_range update_min_d update_min_a; do
+          for i in 1 2 3; do
+            v=$(timeout 20 ros2 param get --no-daemon --spin-time 3 /pode1/amcl "$k" 2>&1 | tail -1)
+            case "$v" in *"value is: "*) break ;; esac
+          done
+          case "$v" in *"value is: "*) line="$line $k=${v##*value is: }" ;; *) line=; break ;; esac
+        done
+        [ -n "$line" ] && echo "set $(date '+%T')$line"
+        sleep 10
       done
     }
     amcl_read > "$RUN/amcl_params.txt" 2>&1 {rl}>&- &

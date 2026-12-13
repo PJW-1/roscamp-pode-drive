@@ -154,19 +154,38 @@ def shape_of(path: Path) -> float:
 
 
 def amcl_check(path: Path, mode: str) -> tuple[bool, str]:
-    """판이 도는 중 'ros2 param get /pode1/amcl <키>'로 남긴 줄('<키> Double value is: 0.5')을 기대 값과 맞춘다."""
-    got = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        key, _, rest = line.partition(" ")
-        if " value is: " in rest:
-            try:
-                got[key] = float(rest.rsplit(" value is: ", 1)[1])
-            except ValueError:
-                pass
+    """판 중 읽기 파일(watch_tb.sh amcl_read)을 기대 값과 맞춘다. 여섯 키를 다 읽은 묶음마다 'set <시각> 키=값 ...' 한 줄이다.
+    다 읽은 묶음이 하나 이상이고, 모든 묶음이 기대 값과 같아야 통과(launch를 다시 띄운 새 노드도 맞아야 함). 값은 유한해야 한다."""
     want = expected_amcl(mode)
-    bad = [k for k, v in want.items() if k not in got or abs(got[k] - float(v)) > 1e-9]
-    text = " ".join(f"{k}={got.get(k, 'none')}" for k in want)
-    return (not bad), ("OK " if not bad else f"FAIL (want {mode} {want}) ") + text
+    sets = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("set "):
+            continue
+        got = {}
+        for tok in line.split()[2:]:
+            k, _, v = tok.partition("=")
+            try:
+                got[k] = float(v)
+            except ValueError:
+                got[k] = None
+        sets.append(got)
+    bad = []
+    for i, got in enumerate(sets):
+        for k, v in want.items():
+            g = got.get(k)
+            if g is None or not math.isfinite(g) or abs(g - float(v)) > 1e-9:
+                bad.append(f"set {i + 1} {k}={g}")
+    ok = bool(sets) and not bad
+    last = " ".join(f"{k}={sets[-1].get(k)}" for k in want) if sets else "no complete set"
+    head = "OK" if ok else f"FAIL (want {mode} {want}; {', '.join(bad) or 'no complete set'})"
+    return ok, f"{head} {len(sets)} sets, last: {last}"
+
+
+def amcl_base_errors(installed: Path) -> list[str]:
+    """설치본 nav2_params.yaml의 amcl 블록이 저장소 실물 블록과 같은지(launch는 설치본을 바탕으로 쓴다). 다른 키 목록."""
+    a = yaml.safe_load(installed.read_text(encoding="utf-8"))["amcl"]["ros__parameters"]
+    b = yaml.safe_load(NAV2.read_text(encoding="utf-8"))["amcl"]["ros__parameters"]
+    return [f"{k}: installed {a.get(k)!r}, repo {b.get(k)!r}" for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
 
 
 def main(argv=None) -> int:
@@ -177,7 +196,13 @@ def main(argv=None) -> int:
     g.add_argument("--shape-of", type=Path, help="쓴 파일의 곡선 지수를 'repr %%.2f'로 찍는다(watch_tb.sh 확인용)")
     g.add_argument("--amcl-check", nargs=2, metavar=("PARAMS_TXT", "MODE"),
                    help="판 중에 읽은 /pode1/amcl 값이 MODE(sim | real) 값과 같은지")
+    g.add_argument("--amcl-base-errors", type=Path, metavar="INSTALLED_NAV2_PARAMS",
+                   help="설치본 nav2_params.yaml의 amcl 블록이 저장소 실물 블록과 같은지")
     a = ap.parse_args(argv)
+    if a.amcl_base_errors:
+        err = amcl_base_errors(a.amcl_base_errors)
+        print("amcl base:", "OK" if not err else "FAIL " + "; ".join(err), a.amcl_base_errors)
+        return 1 if err else 0
     if a.amcl_check:
         ok, text = amcl_check(Path(a.amcl_check[0]), a.amcl_check[1])
         print("amcl params:", text)

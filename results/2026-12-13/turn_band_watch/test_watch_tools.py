@@ -529,28 +529,52 @@ def test_merged_launch_params_carry_the_real_amcl(tmp_path):
     assert {k: yaml.safe_load(Path(sim).read_text())["amcl"]["ros__parameters"][k] for k in REAL6} == mw.sim_amcl()
 
 
-def _param_file(tmp_path, values):
-    kind = {int: "Integer", float: "Double"}
-    lines = [f"{k} {kind[type(v)]} value is: {v}" for k, v in values.items()]
+def _param_file(tmp_path, *sets, extra=""):
+    """판 중 읽기 파일: 여섯 키를 다 읽은 묶음마다 'set <시각> 키=값 ...' 한 줄(Codex 12-13 15:0x 뒤 형식)."""
     p = tmp_path / "amcl_params.txt"
-    p.write_text("\n".join(lines) + "\n")
+    p.write_text("".join("set 15:00:00 " + " ".join(f"{k}={v}" for k, v in vals.items()) + "\n" for vals in sets)
+                 + extra)
     return p
 
 
 def test_amcl_param_check(tmp_path):
-    ok, _ = mw.amcl_check(_param_file(tmp_path, REAL6), "real")
-    assert ok
+    assert mw.amcl_check(_param_file(tmp_path, REAL6), "real")[0]
+    assert mw.amcl_check(_param_file(tmp_path, REAL6, REAL6), "real")[0]
     assert not mw.amcl_check(_param_file(tmp_path, {**REAL6, "z_rand": 0.05}), "real")[0]
     assert not mw.amcl_check(_param_file(tmp_path, {k: v for k, v in REAL6.items() if k != "z_hit"}), "real")[0]
     assert mw.amcl_check(_param_file(tmp_path, mw.sim_amcl()), "sim")[0]
-    bad = tmp_path / "amcl_params.txt"
-    bad.write_text("no /pode1/amcl within 240 s\n")
-    assert not mw.amcl_check(bad, "real")[0]
+    assert not mw.amcl_check(_param_file(tmp_path), "real")[0]  # 다 읽은 묶음이 없으면 실패
+
+
+def test_amcl_param_check_fails_when_any_set_differs(tmp_path):
+    # launch를 다시 띄워 새 노드가 다른 값을 가지면, 앞 묶음이 맞아도 실패(Codex 지적 1)
+    assert not mw.amcl_check(_param_file(tmp_path, REAL6, mw.sim_amcl()), "real")[0]
+
+
+def test_amcl_param_check_refuses_nan(tmp_path):
+    assert not mw.amcl_check(_param_file(tmp_path, {**REAL6, "z_hit": "nan"}), "real")[0]
+    assert not mw.amcl_check(_param_file(tmp_path, {**REAL6, "z_hit": "inf"}), "real")[0]
+
+
+def test_installed_amcl_block_must_equal_the_repo_one(tmp_path):
+    good = tmp_path / "nav2_params.yaml"
+    good.write_text(mw.NAV2.read_text(encoding="utf-8"), encoding="utf-8")
+    assert mw.amcl_base_errors(good) == []
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(mw.NAV2.read_text(encoding="utf-8").replace("sigma_hit: 0.05", "sigma_hit: 0.2"), encoding="utf-8")
+    assert mw.amcl_base_errors(bad)
+
+
+def test_amcl_error_is_printed_with_one_decimal():
+    import watch_detail as wd
+    assert wd.fmt_err(5.4) == "+5.4" and wd.fmt_err(-20.04) == "-20.0" and wd.fmt_err(None) == "?"
 
 
 def test_runner_reads_amcl_params_during_the_run():
     s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
-    assert "ros2 param get --no-daemon /pode1/amcl" in s
+    assert "ros2 param get --no-daemon --spin-time 3 /pode1/amcl" in s
+    assert "while :; do" in s and 'echo "set ' in s  # 칸이 끝날 때까지 되풀이해 읽고, 다 읽은 묶음만 남긴다
+    assert "--amcl-base-errors" in s
     assert '--amcl-check "$RUN/amcl_params.txt" "$TB_AMCL"' in s
     i = s.index("say \"amcl param check failed")
     assert "rc=1" in s[i:i + 80]

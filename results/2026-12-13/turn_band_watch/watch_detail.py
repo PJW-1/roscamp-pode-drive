@@ -123,6 +123,11 @@ def flips(rec, poses):
     return out
 
 
+def fmt_err(err):
+    """AMCL 방향 오차를 소수 한 자리로(판 전 기준 5° · 20° 경계를 정수 반올림으로 흐리지 않게, Codex 12-13 15:0x)."""
+    return "?" if err is None else f"{err:+.1f}"
+
+
 def amcl_err_max(rec, amcl):
     t0, t1 = rec["t_start"], rec["t_end"]
     truth = tj.within(rec["truth"], t0, t1)
@@ -170,7 +175,7 @@ def detail_line(rec, scene, est, amcl, override):
     return (f"{who} 판 {rec.get('repeat')} 더: 멈춤 {len(rows)}" + (f" [{stops}]" if rows else "")
             + f" · 길 뒤집힘 {cnt(fe)}(참 자세로 {cnt(ft)})"
             + (" [" + "; ".join(f"{s:.1f} s {a0:.0f}°→{a1:.0f}°" for s, a0, a1 in fe) + "]" if fe else "")
-            + f" · AMCL 방향 오차 최대 {'?' if err is None else f'{err:+.0f}'}°(amcl_pose {n_amcl}개)")
+            + f" · AMCL 방향 오차 최대 {fmt_err(err)}°(amcl_pose {n_amcl}개)")
 
 
 def main(argv=None) -> int:
