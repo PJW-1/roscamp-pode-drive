@@ -92,4 +92,10 @@ A2 README 1.5와 같다(`h4ca_judge.py`). H4에는 물체가 없어 길 검사�
 
 ## 3. 판정 판 결과
 
+- 빌드(판 전, 23:07): `~/gg_build/rs1210/cp1213` = `exp/clean-avoid-path-runs-1213` 5bf79e632. 1.1에 적은 커밋 뒤에 Codex
+  2회차 고침 4c84068ea(비키는 중에도 시간 상한을 셈, 묻기 마감을 먼저 봄. 3회차 검토 결함 없음)와 판정기 기록 1bdc3f943이
+  들어 있다. 설치본 기본값: 길 검사 꺼짐, 여유 0.03, 상한 2.0 s, 액션 `/{robot}/compute_path_to_pose`, 시뮬 AMCL real, 표본
+  여유 0.005 m. 이 설치본으로 fleet_manager node 배선 · adapters 시험 125개가 통과했다.
+- 차례: 창 3 C(Smac 2D) 판 뒤에 A3 H4 재판과 이어서 돈다(`b2/cp_seq.sh`).
+
 (판이 끝나면 적는다.)
