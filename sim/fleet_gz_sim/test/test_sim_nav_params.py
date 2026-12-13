@@ -35,7 +35,8 @@ def _amcl(data: dict) -> dict:
 
 
 def test_sim_params_change_only_the_mppi_entry_and_leave_the_real_file(tmp_path):
-    """기본 시뮬 설정은 AMCL까지 실물 설정과 같다(MPPI 목록 한 줄만 다르다)."""
+    """sim_nav_params()의 기본값(amcl 없음, fixed_line_check 참)은 AMCL까지 실물 설정과 같다(MPPI 목록 한 줄만
+    다르다). launch 기본값은 고정 경로 충돌 검사도 끈다(fixed_line_collision_check, AMCL과 무관)."""
     before = NAV.read_bytes(), AVOIDANCE.read_bytes()
     out = _sim(NAV, tmp_path / "nav2_sim.yaml")
     assert (NAV.read_bytes(), AVOIDANCE.read_bytes()) == before
@@ -64,7 +65,7 @@ def test_legacy_sim_amcl_changes_only_its_six_amcl_keys(tmp_path):
 
 def test_the_real_laser_max_range_still_reads_the_whole_sim_lidar():
     """AMCL은 scan range_max와 laser_max_range 가운데 작은 것을 쓴다. 실물 값은 시뮬 라이다보다 길어
-    시뮬에서도 라이다 끝(12.0 m)까지 읽으므로 이 키를 시뮬 값으로 남기지 않는다."""
+    시뮬에서도 그 한계가 옛 값과 같은 12.0 m이므로 이 키를 시뮬 값으로 남기지 않는다."""
     lidar_max = float(re.search(r"<max>([^<]+)</max>", URDF.read_text(encoding="utf-8")).group(1))
     assert lidar_max == pytest.approx(12.0)
     assert _amcl(_base())["laser_max_range"] >= lidar_max
