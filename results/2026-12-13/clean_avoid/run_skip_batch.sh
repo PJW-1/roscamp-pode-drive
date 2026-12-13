@@ -6,10 +6,12 @@
 #   판 폴더 ~/gz_runs/cs1213, 묶음 기록 ~/gz_runs/cs1213_batch.log. 실행기가 판마다 무거운 작업 잠금을 쥐고 놓는다.
 # 멈춤(사용자 12-13 18:30: "멈추는 경우는 같은 도구 · 안전 실패가 두 번일 때뿐"): 실패를 종류별로 센다. 같은 종류가 묶음에서
 #   두 번째면 멈춘다. 첫 번째면 그 판 폴더를 옮기고(<판>_failN · <판>_invN) 같은 판을 다시 돈다. 종류:
-#   도구: tool:judge_error(판정기 tool_error), tool:mode(청소 장면 판정 모드가 skip이 아님), tool:runner_rc<끝 코드>(1 · 2: 설정 ·
-#     precheck · 잠금 · 사용법), tool:amcl_differ(z_hit · z_rand가 실물 값과 다름)
+#   도구: tool:judge_error(판정기 tool_error), tool:mode(청소 장면 판정 모드가 skip이 아님), tool:amcl_differ(z_hit · z_rand가
+#     실물 값과 다름), 실행기 끝 코드 1 · 2는 run_meta.txt 까닭 줄로 나눈다(tool:precheck, tool:params, tool:setup_<첫 낱말>,
+#     tool:runner_rc<끝 코드>: 잠금 · 사용법처럼 까닭 줄이 없는 것)
+#   측정(무효 판, 끝 코드 5. 판을 잴 수 없었던 도구 실패로 센다): tool:invalid_rtf, tool:invalid_end, tool:invalid_pose,
+#     tool:invalid_amcl_unread, tool:invalid_undetermined, tool:invalid_other
 #   안전: safety:memstop, safety:wall_limit(run_meta.txt). 이 판은 판정과 상관없이 무효로 다룬다
-#   무효(끝 코드 5)의 까닭: invalid:rtf, invalid:end, invalid:pose, invalid:amcl_unread, invalid:undetermined, invalid:other
 #   예외 하나: 묶음 시작 전 설치본 확인(기능 수치 · 시뮬 AMCL 기본)이 틀리면 바로 멈춘다(다시 해도 같은 결과, 판을 돌 수 없음).
 #   불합격(4)은 적고 다음 판으로 간다.
 set -u
@@ -81,16 +83,30 @@ import json, sys
 try:
     d = json.load(open(sys.argv[1], encoding="utf-8"))
 except Exception:
-    print("invalid:other"); sys.exit()
+    print("tool:invalid_other"); sys.exit()
 w = " ".join(d.get("why") or [])
 v = d.get("verdict")
-kind = ("invalid:rtf" if "RTF" in w or "real-time factor" in w else "invalid:end" if "did not end" in w
-        else "invalid:pose" if "pose not recorded" in w else "invalid:undetermined" if v == "undetermined"
-        else "invalid:other")
+kind = ("tool:invalid_rtf" if "RTF" in w or "real-time factor" in w else "tool:invalid_end" if "did not end" in w
+        else "tool:invalid_pose" if "pose not recorded" in w else "tool:invalid_undetermined" if v == "undetermined"
+        else "tool:invalid_other")
 print(kind)
 PY
 }
-settings_ok() {  # $1 판 폴더, $2 종류 -> 이 묶음 설정(바퀴, 판정 모드)으로 돈 판인가
+safety_of() {  # $1 판 폴더 -> safety:memstop · safety:wall_limit · 빈 줄
+  if grep -q "MEMSTOP" "$1/run_meta.txt" 2>/dev/null; then echo safety:memstop
+  elif grep -qE "stop at the .* limit|wall limit" "$1/run_meta.txt" 2>/dev/null; then echo safety:wall_limit
+  else echo ""; fi
+}
+runner_kind() {  # $1 판 폴더, $2 끝 코드 -> 실행기 실패 종류(run_meta.txt 까닭 줄)
+  local m=$1/run_meta.txt
+  if grep -q "AMCL differ" "$m" 2>/dev/null; then echo tool:amcl_differ
+  elif grep -q "^setup failed: precheck" "$m" 2>/dev/null; then echo tool:precheck
+  elif grep -q "^setup failed: params" "$m" 2>/dev/null; then echo tool:params
+  elif grep -q "^setup failed: " "$m" 2>/dev/null; then echo "tool:setup_$(grep -m1 '^setup failed: ' "$m" | awk '{print $3}' | tr -cd 'A-Za-z0-9_')"
+  else echo "tool:runner_rc$2"; fi
+}
+settings_ok() {  # $1 판 폴더, $2 종류 -> 이 묶음 설정(바퀴, 판정 모드)으로 돈 판이고 안전 실패 표시가 없는가
+  [ -z "$(safety_of "$1")" ] || return 1
   grep -q "wheel_shape:=$WHEEL" "$1/run_meta.txt" 2>/dev/null || return 1
   [ "$2" = h4 ] || [ "$(judge_field "$1" mode)" = skip ]
 }
@@ -112,9 +128,7 @@ run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
     else bash "$KIT/run_ca.sh" "$kind" "$num" "$dom"; rc=$?; fi
     say "$kind $num rc=$rc $(tail -c 300 "$out/judge.txt" 2>/dev/null | tr '\n' ' ')"
     # 안전 실패: 판정과 상관없이 무효로 다룬다(H4 판정기는 벽시계 상한을 보지 않는다)
-    local safety=""
-    grep -q "MEMSTOP" "$out/run_meta.txt" 2>/dev/null && safety=safety:memstop
-    grep -qE "stop at the .* limit|wall limit" "$out/run_meta.txt" 2>/dev/null && safety=safety:wall_limit
+    local safety; safety=$(safety_of "$out")
     if [ -n "$safety" ]; then
       fail_kind "$safety" "$kind $num $(grep -E 'MEMSTOP|limit' "$out/run_meta.txt" | head -1)" || return 1
       move_aside "$out" inv; continue
@@ -124,7 +138,7 @@ run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
         differ) fail_kind tool:amcl_differ "$kind $num AMCL z_hit or z_rand differ from the real config" || return 1
                 move_aside "$out" fail; continue ;;
         unread) if [ "$rc" != 5 ]; then rc=5; say "$kind $num AMCL values not read in the run: counted invalid"; fi
-                fail_kind invalid:amcl_unread "$kind $num" || return 1
+                fail_kind tool:invalid_amcl_unread "$kind $num" || return 1
                 move_aside "$out" inv; continue ;;
       esac
       v=$(judge_field "$out" verdict); m=$(judge_field "$out" mode)
@@ -141,7 +155,7 @@ run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
       0|4) return 0 ;;
       5) fail_kind "$(invalid_kind "$out")" "$kind $num $(judge_field "$out" why)" || return 1
          move_aside "$out" inv ;;
-      *) fail_kind "tool:runner_rc$rc" "$kind $num runner exit $rc (setup, precheck, lock or usage)" || return 1
+      *) fail_kind "$(runner_kind "$out" "$rc")" "$kind $num runner exit $rc $(grep -m1 -E '^setup failed|AMCL differ' "$out/run_meta.txt" 2>/dev/null)" || return 1
          [ -e "$out" ] && move_aside "$out" fail ;;
     esac
   done
