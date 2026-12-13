@@ -116,6 +116,19 @@ def test_a_wider_edge_gap_keeps_the_corner_arc():
     assert [arc.edges[k] for k in (0, 1, 3)] == [sharp.edges[k] for k in (0, 1, 3)]
 
 
+@pytest.mark.parametrize("gap", [0.0, 0.045, 0.06])
+def test_on_the_edge_follows_the_edge_line_of_the_gap(gap):
+    """가장자리에서 멈췄을 때 지나온 선을 따라 후진할지(on_edge)는 그 틈의 가장자리 선에서 잰다: 선에서 방 쪽으로 1.6 cm
+    안은 가장자리 위, 2 cm 밖은 아니다. 기본 틈 3 cm에서는 지금 값(벽에서 0.103 m 미만) 그대로다."""
+    plan = _gap_world(gap).t._clean_plan
+    off = plan.cov.body_half_width() + (gap or 0.03)
+    x = 1.0  # 남쪽 벽 가운데(진열대에서 먼 곳)
+    assert plan.on_edge((x, off)) and plan.on_edge((x, off + 0.016))
+    assert not plan.on_edge((x, off + 0.02))
+    if gap == 0.0:
+        assert plan.on_edge((x, 0.1029)) and not plan.on_edge((x, 0.1031))
+
+
 def _lines_done(w):
     """나가기를 끝내고 줄을 모두 쓴 것으로 둔다. 다음 tick에 가장자리로 간다."""
     w.step()
@@ -302,8 +315,9 @@ def _on_the_edge(w):
     return job, cmd, pts
 
 
-def test_blocked_on_the_edge_backs_off_along_the_edge_then_tries_again():
-    w = _world()
+@pytest.mark.parametrize("gap", [0.0, 0.045])
+def test_blocked_on_the_edge_backs_off_along_the_edge_then_tries_again(gap):
+    w = _gap_world(gap)
     job, cmd, pts = _on_the_edge(w)
     w.state[CLEANER_NAME] = "BLOCKED"
     for _ in range(round((w.params.clean_blocked_s + 0.3) / 0.1)):

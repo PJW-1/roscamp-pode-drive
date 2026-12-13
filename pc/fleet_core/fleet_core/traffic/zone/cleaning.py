@@ -143,6 +143,8 @@ class CleanPlan:
             edge_corner_radius_m=edge_corner_radius_m,
             edge_gap_m=edge_gap_m or coverage.EDGE_GAP_M))
         self.params = plan.params
+        # on_edge 문턱: 틈을 넓히면 가장자리 선이 벽에서 그만큼 멀어지므로 문턱도 같이 옮긴다(기본 틈이면 EDGE_OFF_M 그대로)
+        self.edge_off = EDGE_OFF_M - (plan.params.edge_gap_m - coverage.EDGE_GAP_M)
         self.grid = plan.grid
         # 출발점에서 닿는 빈칸만 쓴다(진열대 모서리 옆에 홀로 남은 칸은 뺀다)
         self.free = coverage.reached(plan.grid.free, plan.grid.cell(plan.start))
@@ -179,8 +181,9 @@ class CleanPlan:
         return self.cov.edge_clear(self.grid, pts, self.params, self.followed)
 
     def on_edge(self, here) -> bool:
-        """원 검사 거리보다 EDGE_OFF_M 넘게 벽 쪽에 있다: 그 자리에서 돌거나 다시 잇지 않는다."""
-        return self.cov.segment_slack(self.grid, here, here) < -EDGE_OFF_M
+        """원 검사 거리보다 edge_off 넘게 벽 쪽에 있다: 그 자리에서 돌거나 다시 잇지 않는다.
+        기본 틈 3 cm면 벽에서 0.103 m 미만(가장자리 선 0.086 + 0.017), 틈을 넓히면 선과 같이 멀어진다."""
+        return self.cov.segment_slack(self.grid, here, here) < -self.edge_off
 
     # ---- 지금 자리에서 빈칸마다 청소 격자 위로 가는 거리(칸 단위) ----
     def steps(self, here):
