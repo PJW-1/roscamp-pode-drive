@@ -63,6 +63,9 @@ ARGS = {
     "nav_max_speed": ("", "controller들의 최고 속도(m/s), 0.05~단일 출처."
                           " 비면 pode_nav_config/params/nav_speed.yaml(0.12)"),
     "keepout": ("true", "false면 Nav2 global costmap의 keepout 필터를 띄우지 않는다(비교용)"),
+    "keepout_from_fleet": ("false", "true면 keepout 마스크를 관제가 로봇마다 쥔 구역을 열어 낸다(움직이는"
+                                    " keepout). 관제 파라미터 keepout_dynamic도 true여야 하고, 다르면 멈춘다."
+                                    " keepout:=false와 함께 쓰지 않는다"),
     "nav_pass_through": ("true", "잠금 경계에서 끝나는 이동(final_goal 거짓)을 접근 감속 없는 둘째"
                                 " RPP(FollowPathThrough)로. false면 모두 FollowPath(둘 다 뜬다)"),
     "scenario_seed": ("", "시나리오 random 블록을 풀 seed(정수). 비면 파일의 seed"),
@@ -250,6 +253,18 @@ def params_file_of(value: str) -> str:
     return str(path)
 
 
+def keepout_check(keepout: bool, from_fleet: bool, params_file: str) -> None:
+    """keepout_from_fleet와 관제 keepout_dynamic은 같아야 한다: 다르면 마스크를 둘이 내거나(map_server와
+    관제) 아무도 내지 않는다."""
+    from fleet_core.common.params import load_params
+    dynamic = load_params(params_file or None).keepout_dynamic
+    if from_fleet and not keepout:
+        raise ValueError("keepout_from_fleet:=true needs keepout:=true")
+    if from_fleet != dynamic:
+        raise ValueError(f"keepout_from_fleet:={str(from_fleet).lower()} but the fleet params have"
+                         f" keepout_dynamic: {str(dynamic).lower()}; set both the same")
+
+
 def seed_of(text: str) -> int | None:
     """scenario_seed: ""는 파일의 seed. 오타가 조용히 파일의 seed가 되지 않게 한다."""
     if not text.strip():
@@ -303,11 +318,13 @@ def params_for(params_file: str, result_dir: str, battery_low_pct: str = "") -> 
 def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
           layout: str, params_file: str = "", obstacles_file: str = "", check: bool = True,
           scenario_seed: int | None = None, use_order_model: bool | None = None,
-          record: str = "", cleaners: str = "", bridge: bool = True) -> list:
+          record: str = "", cleaners: str = "", bridge: bool = True,
+          keepout_mask: str = "") -> list:
     """진짜 관제와 가짜 작업셀, 출고 팔, central, 모니터, 장애물(있으면). 모두 Gazebo 시계.
     record: 관제 기록 파일(비면 안 남김). layout: map_file(배치 이름). scenario_seed, use_order_model: None이면 넘기지 않는다.
     cleaners: 관제 노드 파라미터 cleaners(청소 로봇 이름). 비면 넘기지 않는다.
     bridge: 가짜 central과 함께 브리지 대역(fake_bridge_node)을 띄울지.
+    keepout_mask: 관제 노드 파라미터 keepout_mask(keepout_dynamic 마스크의 크기 · 원점). 비면 넘기지 않는다.
     """
     from fake_robots.common import split_fake_arms
     from fleet_core.fleet_map import load_fleet_map
@@ -325,7 +342,8 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
                                  "params_file": params_file, **map_file,
                                  **({} if use_order_model is None
                                     else {"use_order_model": use_order_model}),
-                                 **({"cleaners": cleaners} if cleaners else {})}])]
+                                 **({"cleaners": cleaners} if cleaners else {}),
+                                 **({"keepout_mask": keepout_mask} if keepout_mask else {})}])]
     workcell, _, swap_arms = split_fake_arms(ARMS, load_fleet_map(layout))
     if workcell:
         actions.append(fake("fake_workcell_node", "fake_workcell"))
@@ -412,6 +430,7 @@ def _start(context):
     check = flag(value("fleet_check"), "fleet_check")
     through = flag(value("nav_pass_through"), "nav_pass_through")
     keepout = flag(value("keepout"), "keepout")
+    from_fleet = flag(value("keepout_from_fleet"), "keepout_from_fleet")
     fixed_check = flag(value("fixed_line_collision_check"), "fixed_line_collision_check")
     strips = (narrow_strips(site, float(value("wall_band_m")),
                             aisles=flag(passing("scan_filter_aisles"), "scan_filter_aisles"))
@@ -429,6 +448,7 @@ def _start(context):
         raise ValueError("cleaner_plan_keep:=false with nav_bt_xml: the given tree goes to the cleaner too; give one of them")
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
                              value("battery_low_pct"))
+    keepout_check(keepout, from_fleet, params_file)  # 마스크를 내는 쪽이 둘이거나 없으면 Gazebo 전에 멈춘다
     max_speed = launch_parts.speed_of(value("nav_max_speed"))
     nav_overrides = overrides_of(value("nav_overrides"))
     rl = rl_overrides_of(value("nav_rl"))
@@ -457,6 +477,7 @@ def _start(context):
         actions += launch_parts.pode(robot, x, y, yaw,
                                       nav_map=arena.nav_map, nav_map_fine=arena.nav_map_fine,
                                       keepout_mask=arena.keepout_mask if keepout else "",
+                                      keepout_from_fleet=from_fleet,
                                       heartbeat_timeout_s=value("heartbeat_timeout_s"),
                                       nav_log_level=value("nav_log_level"),
                                       rviz=robot == value("rviz"), dock_aside=stub,
@@ -510,7 +531,8 @@ def _start(context):
             return []
         return fleet(scenario_file, robots, value("result_dir"), monitor, layout,
                      params_file, obstacles_file, check, scenario_seed, order, record,
-                     LaunchConfiguration("cleaners", default="").perform(context), bridge)
+                     LaunchConfiguration("cleaners", default="").perform(context), bridge,
+                     arena.keepout_mask if from_fleet else "")
 
     actions += [wait, RegisterEventHandler(OnProcessExit(target_action=wait, on_exit=after_wait))]
     return actions

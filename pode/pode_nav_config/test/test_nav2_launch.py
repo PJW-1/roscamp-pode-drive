@@ -293,6 +293,35 @@ def test_the_keepout_servers_are_brought_up_by_their_own_lifecycle_manager():
     assert plugins["keepout_mask_server"] == "nav2_map_server::MapServer"
 
 
+# ---- keepout_from_fleet: 마스크는 관제(keepout_dynamic)가 낸다. 마스크 서버 없이 필터와 정보 서버만 ----
+
+@pytest.mark.parametrize("mask", [None, MASK])
+def test_a_fleet_mask_starts_the_filter_and_its_info_server_but_no_mask_server(mask):
+    _, found = _expand("false", keepout_mask=mask, keepout_from_fleet="true")
+    nodes = {n.node_name.rsplit("/", 1)[1]: n for n, _ in found}
+    assert list(nodes) == NAMES + ["costmap_filter_info_server", "lifecycle_manager_keepout"]
+    glob = _global_costmap(nodes["planner_server"])
+    assert glob["filters"] == ["keepout_filter"]
+    assert glob["keepout_filter"]["filter_info_topic"] == "/pode1/costmap_filter_info"
+    info = _param_files(nodes["costmap_filter_info_server"])["pode1"][
+        "costmap_filter_info_server"]["ros__parameters"]
+    assert info["mask_topic"] == "/pode1/keepout_filter_mask"
+
+
+def test_a_fleet_mask_brings_up_only_the_info_server_when_composed():
+    _, [(container, requests)] = _expand("true", keepout_from_fleet="true")
+    params = {r.node_name: _params(r) for r in requests}
+    assert [r.node_name for r in requests] == NAMES + ["costmap_filter_info_server",
+                                                       "lifecycle_manager_keepout"]
+    assert params["lifecycle_manager_keepout"]["node_names"] == ["costmap_filter_info_server"]
+    assert _global_costmap(container)["filters"] == ["keepout_filter"]
+
+
+def test_keepout_from_fleet_false_is_the_static_mask_as_before():
+    _, found = _expand("false", keepout_mask=MASK, keepout_from_fleet="false")
+    assert [n.node_name.rsplit("/", 1)[1] for n, _ in found] == NAMES + KEEPOUT_NAMES
+
+
 def test_the_composed_container_carries_the_keepout_filter_for_the_costmap_sub_node():
     _, [(container, _)] = _expand("true", keepout_mask=MASK)
     assert _global_costmap(container)["filters"] == ["keepout_filter"]

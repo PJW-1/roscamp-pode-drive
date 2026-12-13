@@ -194,6 +194,45 @@ def test_keepout_can_be_left_off_for_a_comparison(made):
     assert [nav["keepout_mask"] for nav in navs] == ["", "", ""]
 
 
+# ---- 움직이는 keepout: 관제(keepout_dynamic)가 마스크를 내고 Nav2는 필터만(keepout_from_fleet) ----
+def dynamic_params(tmp_path, on=True) -> str:
+    from fleet_core.common.params import DEFAULT_PARAMS
+    text = DEFAULT_PARAMS.read_text(encoding="utf-8")
+    assert "keepout_dynamic: false" in text
+    path = tmp_path / "fleet_params_dynamic.yaml"
+    path.write_text(text.replace("keepout_dynamic: false", f"keepout_dynamic: {str(on).lower()}"),
+                    encoding="utf-8")
+    return str(path)
+
+
+def test_by_default_the_static_mask_serves_and_the_fleet_gets_no_mask(made):
+    actions = run(made, layout="v7")
+    navs = [launch_args(i) for i in includes(actions, "nav2.launch.py")]
+    assert [nav["keepout_from_fleet"] for nav in navs] == ["false"] * 3
+    [manager] = nodes(after_wait(actions), "fleet_manager_node")
+    assert "keepout_mask" not in params(manager)
+
+
+def test_keepout_from_fleet_hands_the_mask_geometry_to_the_fleet(made, tmp_path):
+    actions = run(made, layout="v7", keepout_from_fleet="true",
+                  fleet_params_file=dynamic_params(tmp_path))
+    navs = [launch_args(i) for i in includes(actions, "nav2.launch.py")]
+    assert [nav["keepout_from_fleet"] for nav in navs] == ["true"] * 3
+    [manager] = nodes(after_wait(actions), "fleet_manager_node")
+    assert params(manager)["keepout_mask"].endswith("maps/arena_v7_keepout.yaml")
+    assert Path(params(manager)["keepout_mask"]).is_file()
+
+
+@pytest.mark.parametrize("over", [{"keepout_from_fleet": "true"},
+                                  {"keepout_from_fleet": "true", "keepout": "false", "on": True},
+                                  {"on": True}])
+def test_the_fleet_and_the_robots_must_agree_on_who_serves_the_mask(made, tmp_path, over):
+    over = dict(over)
+    on = over.pop("on", False)
+    with pytest.raises(ValueError, match="keepout"):
+        run(made, layout="v7", fleet_params_file=dynamic_params(tmp_path, on), **over)
+
+
 # ---- 가운데 통로 갈래: 5 cm 지도 대신 고른 지도, global costmap 덮어쓰기 ----
 @pytest.mark.parametrize("variant", ["a", "b", "ab", "a1"])
 def test_nav_map_variant_gives_every_robot_that_costmap_map_only(made, variant):

@@ -319,6 +319,7 @@ def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
 
 
 def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: str = "",
+          keepout_from_fleet: bool = False,
           heartbeat_timeout_s="1.5", nav_log_level="warn", fsm=True, rviz=False,
           dock_aside=False, nav_composition=False, through_controller_id=THROUGH_CONTROLLER,
           nav_max_speed: float | None = None, battery_topic: str = "",
@@ -335,6 +336,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "") -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
+    keepout_from_fleet: 참이면 keepout 마스크를 관제(keepout_dynamic)가 낸다(Nav2는 마스크 서버 없이 필터만).
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
     narrow_strips, wall_band_m: 스캔 거르개 좁은 띠(비면 거르개 없음). peer_layer: 다른 로봇 몸을 costmap에 찍는 층(임시).
     plan_keep: 참(기본)이면 Nav2 goal을 다시 계획할 때 비슷한 다른 길로 바꾸지 않는다(pode_plan_keep). plan_keep_node가 거짓이면 그 노드를 sim_stand_in이 낸다.
@@ -364,6 +366,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
             launch_arguments={
                 "namespace": ns, "use_sim_time": "true",
                 "map": nav_map, "map_fine": nav_map_fine, "keepout_mask": keepout_mask,
+                "keepout_from_fleet": "true" if keepout_from_fleet else "false",
                 "initial_x": start[0], "initial_y": start[1], "initial_yaw": start[2],
                 "log_level": nav_log_level,
                 "narrow_strips": narrow_strips, "wall_band_m": str(wall_band_m),
