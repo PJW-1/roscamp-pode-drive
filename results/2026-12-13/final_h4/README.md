@@ -119,6 +119,6 @@
 
 ### 4.3 이어 할 것 (학원 또는 다음 집 판)
 
-- 3 ~ 7판: 같은 빌드(`4dd5aec36`)로 `FH4_ROOT=~/gz_runs/r1214/final_h4_4dd5aec36_b FH4_CLEAN_AVOID=on bash fh4_batch.sh 4dd5aec36 3 7`(이어 돌기는 같은 커밋 · 같은 clean_avoid 기대인지 확인한다). 장애물 없는 장면은 이미 불합격이므로, 2판을 다시 돌린다면 기록에 "다시 돈 판"으로 따로 적는다.
+- 3 ~ 7판(**집 PC에서만**: 판 폴더 `final_h4_4dd5aec36_b`는 집 PC WSL에만 있다. 다른 PC에서는 그 PC의 빌드와 환경으로 1 ~ 7판을 새 폴더에 다시 돌린다. 그때 `KIT`(키트 R0 스크립트 폴더)와 `W6_ENV`(ROS · 의존 꾸러미 환경 파일)를 그 PC 경로로 주고, 키트 `r0_profile.sh` 15행의 `w6_env.sh` 경로도 그 PC에 맞춘다): 같은 빌드(`4dd5aec36`)로 `FH4_ROOT=~/gz_runs/r1214/final_h4_4dd5aec36_b FH4_CLEAN_AVOID=on bash fh4_batch.sh 4dd5aec36 3 7`(이어 돌기는 같은 커밋 · 같은 clean_avoid 기대인지 확인한다). 장애물 없는 장면은 이미 불합격이므로, 2판을 다시 돌린다면 기록에 "다시 돈 판"으로 따로 적는다.
 - 2판 도킹 실패 원인: bag(`2_on/bag`)에서 44 ~ 70 s의 두 운반 로봇 참 자세 · AMCL 자세 · 도킹 대역 응답을 본다.
 - 묶음은 Windows 셸 없이 WSL 안에서 `nohup`/`setsid`로 띄우고, 판 하나가 상한까지 서 있으면 메모리를 먼저 본다(Gazebo가 시뮬 1000 s에 12 GB).
