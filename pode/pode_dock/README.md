@@ -287,10 +287,7 @@ S7 시험(처리기록 36절)은 그 시점 관제 코드(merge-base `7e09c4b`, 
 
 ---
 
-- **간헐 실패 시험 1건(코드 안 고침, PR 전에 고칠 것):** `test_dock_server.py::test_process_signal_during_goal_sends_zero[SIGTERM]`
-  - CI와 같은 환경(`tools/ci/run_ros_local.sh`, 도메인 42)에서 merge 뒤 6번 중 3번, merge 전 코드(`708526c`)에서도 8번 중 2번 실패했습니다.
-  - 실패 모양: 0 속도 6번은 정상으로 나가지만, 끄는 단계에서 `terminate called without an active exception`으로 abort(종료 코드 −6)됩니다.
-  - rclpy `destroy_node`가 액션 서버를 남기는 문제와 같은 종류로 보입니다(팀원 브랜치 `fix/node-test-action-teardown`과 비슷).
+- **SIGTERM 시험 간헐 실패(고침, `50c1bd0`):** `test_process_signal_during_goal_sends_zero`의 abort는 `dock_server`가 아니라 시험 클라이언트 프로세스의 정리 문제였습니다(daemon 스레드가 rclpy 안에 남은 채 종료). 시험 헬퍼 `close()`에서 스레드를 기다리고 액션 클라이언트를 지우게 고쳤습니다. 고친 뒤 반복 185번 중 1번 실패가 있었고, 그 1번은 출력을 남기지 못해 원인을 모릅니다(그 뒤 연속 160번 통과).
 
 ### 9.1 contract 검사 주의(W1) 7건 (코드 안 고침)
 
@@ -319,7 +316,7 @@ ruff check pode/pode_dock pode/pode_vision
 ```
 
 - 노드 시험(`test_dock_server.py`)은 ROS 도메인을 따로 잡아 돕니다.
-- PR 전에는 CI와 같은 환경으로 `bash tools/ci/run_ros_local.sh pode_dock pode_vision`을 돌립니다(`docs/CI_안내.md` 4-3). 9절의 간헐 실패 1건을 참고하세요.
+- PR 전에는 CI와 같은 환경으로 `bash tools/ci/run_ros_local.sh pode_dock pode_vision`을 돌립니다(`docs/CI_안내.md` 4-3).
 - 실물 측정 도구 사용 예: `python3 test/cam_timing_probe.py --robot pode3 --duration 60 [--csv out.csv]`
 
 ### S1 확인 다시 하기 (문서 S1 · S8 기준)
