@@ -5,8 +5,9 @@
 # 바꿔야 한다. 그 파일들은 빌드 소스에 옮겨 둔다(ad_patch.sh). 이 실행기는 둘 다 확인한 뒤에만 돈다.
 # 칸 1(~/ros2camp/.heavy_run.lock)을 기다려 쥔다(AD_LOCK_WAIT=0이면 차 있을 때 75로 끝난다).
 # 판 차례: 끔 1 → 켬 1 → 켬 2 → 끔 2 → 켬 3 → 켬 4 → 끔 3 → 켬 5(같은 빌드, 같은 장면, 시각에 따른 치우침을 섞는다).
-# 실행기는 창 2 kit 커밋 KIT_SHA의 b2140 H4 실행기 사본(run_h4_ad.sh: 파라미터 사본만 바꿈)이다. kit은 그 커밋을
-# git archive로 KIT 폴더에 풀어 고정하고, run_h4_ad.sh만 이 빌드 소스에서 그 안의 b2140/ngc/h4/에 넣는다.
+# 실행기는 창 2 kit 커밋 KIT_SHA의 b2140 H4 실행기 사본(run_h4_ad.sh: 파라미터 사본만 바꿈)이다. kit은 시작할 때마다
+# 그 커밋을 git archive로 KIT 폴더에 새로 풀고, run_h4_ad.sh만 이 빌드 소스에서 그 안의 b2140/ngc/h4/에 넣는다.
+# 빌드 소스는 BUILD_SHA로 빌드했어야 하고, 소스 트리 전체가 판 도구 커밋 내용과 같아야 한다(tar --compare).
 # 판마다: h4_judge.py(judge_one.jsonl) → dock_check.py(dock.json) → rel_gz_judge.py run h4(raw)
 #        → aisle_stand.py(빌드 소스로 재생) → ad_judge.py run. 불합격 · 판정 못 함이어도 다음 판으로 간다.
 # 판을 돌 수 없음(실행기 끝 코드가 0 · 3 · 4 밖)은 같은 판을 한 번 더 띄우고, 또 그러면 멈춘다(같은 실패 두 번).
@@ -17,6 +18,7 @@ HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 REL=$1
 [ -n "$REL" ] || { echo "usage: run_ad.sh <commit>"; exit 1; }
 KIT_SHA=a20c966e7
+BUILD_SHA=bfc7797da  # README 2.1의 빌드(관제 코드 커밋)
 L=$HOME/ros2camp/.heavy_run.lock
 G=/mnt/c/Users/pjw/ros2camp/pode-drive
 ROOT=${ROOT:-$HOME/gz_runs/aisle1213}
@@ -30,19 +32,23 @@ ORDER=(off on on off on on off on)
 [ "$HERE" = "$SRC/results/2026-12-13/clean_aisle_defer/gz" ] || { echo "run this from the build source copy ($SRC)"; exit 1; }
 full=$(git -C "$G" rev-parse --verify "$REL^{commit}") || exit 1
 built=$(cat "$SRC/../SHA" 2>/dev/null)
-[ -n "$built" ] && [ "$(cat "$BUILD_DIR/.built_head" 2>/dev/null)" = "$built" ] \
+[ "$built" = "$(git -C "$G" rev-parse --verify "$BUILD_SHA^{commit}")" ] \
+  || { echo "build source commit '$built' is not BUILD_SHA $BUILD_SHA"; exit 1; }
+[ "$(cat "$BUILD_DIR/.built_head" 2>/dev/null)" = "$built" ] \
   || { echo "build $BUILD_DIR was not made from the build source commit ($built)"; exit 1; }
 git -C "$G" merge-base --is-ancestor "$built" "$full" || { echo "$full does not contain the build commit $built"; exit 1; }
 for f in $(git -C "$G" diff --name-only "$built" "$full"); do
   case $f in results/2026-12-13/clean_aisle_defer/*) ;; *) echo "change after the build outside the kit: $f"; exit 1 ;; esac
   git -C "$G" show "$full:$f" | cmp -s - "$SRC/$f" || { echo "build source $f is not the $full copy"; exit 1; }
 done
-if [ ! -e "$KIT/DONE" ]; then
-  rm -rf "$KIT"; mkdir -p "$KIT"
-  git -C "$G" archive "$KIT_SHA" results/2026-12-12/release_demo_1214 results/2026-12-11 results/2026-12-02/cleaner_h4 \
-    | tar -x -C "$KIT" || { echo "kit archive failed"; exit 1; }
-  echo "$(git -C "$G" rev-parse "$KIT_SHA")" > "$KIT/DONE"
-fi
+# 빌드 소스 전체가 $full 내용과 같은지(권한 · 소유자 · 시각 차이만 허용, 내용 · 크기 · 없는 파일 · 종류 차이는 멈춤)
+bad=$(git -C "$G" archive "$full" | tar -d -C "$SRC" 2>&1 | grep -vE ': (Mode|Uid|Gid|Mod time) differs$' | head -5)
+[ -z "$bad" ] || { echo "build source $SRC differs from $full: $bad"; exit 1; }
+# kit은 시작할 때마다 커밋에서 새로 푼다(남은 폴더의 내용을 믿지 않는다)
+rm -rf "$KIT"; mkdir -p "$KIT"
+git -C "$G" archive "$KIT_SHA" results/2026-12-12/release_demo_1214 results/2026-12-11 results/2026-12-02/cleaner_h4 \
+  | tar -x -C "$KIT" || { echo "kit archive failed"; exit 1; }
+git -C "$G" rev-parse "$KIT_SHA" > "$KIT/DONE"
 B2=$KIT/results/2026-12-12/release_demo_1214/b2140
 NGC=$B2/ngc
 J=$KIT/results/2026-12-12/release_demo_1214/scripts/rel_gz_judge.py

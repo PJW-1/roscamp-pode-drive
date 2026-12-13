@@ -9,12 +9,15 @@
 명령 없이 밀린 것(앞 다리 관성 · 위치 잡음)과 움직이지 못한 명령(거절 · 실패)은 끝으로 치지 않는다.
 기록 끝까지 안 끝나면 기록 끝 시각에서 닫는다(open). 시작 자리가 --box 안이면 in_region.
 재생이 같음: 잘린 줄이 없고, 첫 줄(파라미터 헤더)부터 모든 줄과 줄 수가 같다. 아니면 측정 무효.
-종료 코드: 재생이 같으면 0, 다르면 2(측정 무효), 사용법·입출력 오류 1.
+기록이 판 끝까지 있음(record_complete): 기록 끝 시각이 events.csv 끝 시각 - 2 s 이상이다. 아니면 측정 무효
+(줄 경계에서 잘린 기록은 재생 비교로 알 수 없다).
+종료 코드: 재생이 같고 기록이 판 끝까지 있으면 0, 아니면 2(측정 무효), 사용법·입출력 오류 1.
 """
 from __future__ import annotations
 
 import argparse
 import importlib.util
+import csv
 import json
 import math
 import re
@@ -24,6 +27,17 @@ from pathlib import Path
 DEFAULT_BOX = (0.30, 0.05, 1.95, 0.33)
 MOVE_M = 0.05  # 명령 때 자리에서 이보다 멀리 가면 움직인 것
 MOTION_OUTS = ("MoveCmd", "RetreatCmd")  # 청소 로봇을 움직이게 하는 명령
+RECORD_SLACK_S = 2.0  # 기록 끝이 events.csv 끝보다 이만큼까지 앞서도 판 끝까지 있는 것으로 본다
+
+
+def last_event_time(path: Path):
+    """events.csv(time_s 열)의 마지막 시각. 없거나 못 읽으면 None."""
+    try:
+        with path.open(encoding="utf-8", newline="") as f:
+            ts = [float(r["time_s"]) for r in csv.DictReader(f) if r.get("time_s")]
+    except (OSError, ValueError, KeyError, csv.Error):
+        return None
+    return max(ts) if ts else None
 
 
 def in_box(x, y, box) -> bool:
@@ -168,10 +182,15 @@ def measure(run_dir, tree, cleaner="pode3", box=DEFAULT_BOX) -> dict:
         first_diff = min(len(lines), len(produced)) + 1
     same = first_diff is None and not cut
     record_end = max((e["t"] for e in rest if "t" in e), default=None)
+    events_end = last_event_time(Path(run_dir) / "events.csv")
+    # 줄 경계에서 잘린 기록은 재생이 같아도 모른다: scenario_monitor가 따로 쓴 events.csv 끝까지 기록이 있어야 한다
+    complete = (record_end is not None and events_end is not None
+                and record_end >= events_end - RECORD_SLACK_S)
     eps = group_episodes(events, box, record_end)
     result = {"run_dir": str(run_dir), "tree": str(tree), "cleaner": cleaner, "box": list(box),
               "replay_same": same, "record_lines": len(lines), "produced_lines": len(produced),
               "first_diff_line": first_diff, "record_cut": bool(cut), "record_end_t": record_end,
+              "events_end_t": events_end, "record_complete": complete,
               "episodes": eps,
               "max_stand_in_region_s": max((e["duration"] for e in eps if e["in_region"]), default=0.0),
               "max_stand_any_s": max((e["duration"] for e in eps), default=0.0),
@@ -184,9 +203,12 @@ def measure(run_dir, tree, cleaner="pode3", box=DEFAULT_BOX) -> dict:
 def summary(r) -> str:
     out = [f"replay_same={r['replay_same']} record_lines={r['record_lines']} "
            f"produced_lines={r['produced_lines']} first_diff_line={r['first_diff_line']} "
-           f"record_cut={r['record_cut']}"]
+           f"record_cut={r['record_cut']} record_end_t={r['record_end_t']} events_end_t={r['events_end_t']} "
+           f"record_complete={r['record_complete']}"]
     if not r["replay_same"]:
         out.append("MEASUREMENT INVALID: the replay differs from the record")
+    if not r["record_complete"]:
+        out.append("MEASUREMENT INVALID: the record stops before events.csv ends (or no events.csv)")
     for e in r["episodes"]:
         rs = e["reasons"]
         out.append(f"  stand {e['start']:.2f} -> {e['end']:.2f} = {e['duration']:.3f} s "
@@ -220,7 +242,7 @@ def main(argv=None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 1
     print(summary(r))
-    return 0 if r["replay_same"] else 2
+    return 0 if r["replay_same"] and r["record_complete"] else 2
 
 
 if __name__ == "__main__":
