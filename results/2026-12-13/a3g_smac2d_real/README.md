@@ -31,7 +31,7 @@
   - `run.sh`는 두 값을 기본값에 기대지 않고 `TUNE_LAUNCH_EXTRA="nav_map_variant:=a1 wheel_shape:=real sim_amcl:=real"`로 적어 준다.
 - 판 전 확인(`scripts/run.sh check`, 통과해야 시작): 12-12 `check.py`(설치본이 이 트리와 같음, xacro 각가속도 · odom, 덮어쓰기 · 장면이 만드는 스크립트 결과와 같음, 계획기 플러그인 · A3g 블록) + `scripts/cond_check.py`(바퀴 모양 도구가 이 트리 파일이고 기본이 real, 설치본 `one_pode.launch.py`의 `wheel_shape` · `sim_amcl` 기본이 real, 설치본 xacro를 real 바퀴로 바꾸면 폭 0.112 m, `sim_amcl` real은 AMCL 덮어쓰기가 빔).
 - **판 중 조건 기록(이 판에서 더함, 조임):** `scripts/record_conditions.py watch`가 사슬과 함께 돌며, 칸마다 돌고 있는 launch에서 `GridBased.plugin`, `/pode1/robot_description`의 바퀴 충돌 모양, `ros2 param dump /pode1/amcl`을 읽어 `$AS_ROOT/conditions/<칸>.json`에 남긴다. 계획기가 칸 이름과 맞을 때만 기록한다.
-  - 기록이 있는 칸에서 바퀴가 실물 폭이 아니거나(`conditions.wheel_verdict`: 바퀴마다 원통 둘, 폭 0.112 ± 0.001 m), 옛 시뮬 AMCL 키 여섯(`conditions.LEGACY_KEYS`)이 실물 블록과 다르면 **그 칸은 무효**이고 `<칸>_r1`로 다시 돈다(12-12 4절의 다시 돌기와 같은 길).
+  - 기록이 있는 칸에서 바퀴가 실물 폭이 아니거나(`conditions.wheel_verdict`: 바퀴마다 원통 둘, 원통 축이 바퀴 축과 나란함, 폭 0.112 ± 0.001 m), 옛 시뮬 AMCL 키 여섯(`conditions.LEGACY_KEYS`)이 실물 블록과 다르거나, 계획기가 칸 이름과 다르면 **그 칸은 무효**다. 그 칸 폴더를 `$AS_ROOT/badcond_<칸>_<시각>`으로 옮기고, 같은 이름으로 5판 전체를 다시 돈다(사슬은 없는 칸만 돈다). `run.sh judge`는 조건 표에 어긋난 칸이 있으면 판정을 내지 않고 끝 코드 3으로 끝난다(12-12 판정 도구는 조건 기록을 읽지 않으므로 그 앞에서 막는다).
   - 기록이 없는 칸(읽기 도구 실패)은 판 전 확인으로 대신하고, 결과에 "기록 없음"으로 적는다(판정에 쓰지 않음).
   - 실물 블록과 다른 다른 AMCL 키(예: 시작 자세, `use_sim_time`)는 기록만 한다.
 
@@ -51,6 +51,13 @@ AS_COMMIT=$(git -C C:/Users/pjw/ros2camp/wt/smacreal-1213 rev-parse --short HEAD
 - 설치본 `~/gg_build/smacreal`(12-13 18:49 ~ 18:53 빌드, 14개 패키지, `--symlink-install`), 원자료 `~/gz_runs/a3g_smac2d_real_2026-12-13/`.
 - 칸 1 잠금 순서(사용자 12-13 18:30): 창 3 실물 폭 바퀴 확인 → 창 1 clean_avoid 기본 띠 판 → **창 3 이 판** → 창 1 돌아가기 고침 판 → 창 3 라티스 → 창 2 마지막 H4.
 
-## 4. 결과
+## 4. 판 전에 바꾼 것(판을 하나도 돌기 전, 12-13 Codex 판 전 검토 반영)
+
+- 조건 기록기가 늘 떠 있는 ROS 노드를 두어, 사슬의 칸 앞 확인(도메인에 노드가 보이면 멈춤)을 막을 수 있었다. 이제 짧은 `ros2` CLI 호출만 쓰고, 판이 뜬 동안(시작 뒤 240 s 안, end 줄 없음, AMCL active)에만 읽는다.
+- 판 구분을 새 폴더가 아니라 `runs.txt`의 start 줄(칸 이름 + 시작 시각)로 바꿨다. 같은 이름으로 다시 만든 칸도 새 판으로 본다. 읽기 앞뒤로 같은 판 · 같은 계획기인지 다시 본다.
+- 조건이 어긋난 칸을 판정에서 빼는 길을 위 2.2처럼 정했다(처음 글은 `_r1`로 다시 돈다고 했지만, 12-12 판정 도구는 원래 칸이 5판이면 `_r1`을 쓰지 않는다).
+- 바퀴 판정에 원통 축 방향(관절 · 충돌 rpy)을 넣었다(조임).
+
+## 5. 결과
 
 (판 뒤에 적는다)

@@ -9,32 +9,56 @@ from __future__ import annotations
 import math
 import xml.etree.ElementTree as ET
 
+AXIS_TOL = 1e-3  # 원통 축이 몸 y축과 이만큼 안에서 나란해야 폭 계산이 맞다
+
 REAL_WIDTH_M = 0.112
 WIDTH_TOL_M = 0.001
 LEGACY_KEYS = ("z_hit", "z_rand", "max_beams", "laser_max_range", "update_min_d", "update_min_a")
 # laser_max_range는 실물 100.0이고 옛 시뮬 12.0이었다. 지금 시뮬은 실물 블록 그대로라 100.0이어야 한다
 
 
+def rpy_matrix(rpy) -> list:
+    """URDF rpy(고정 축 x → y → z)를 회전 행렬로: R = Rz(yaw) · Ry(pitch) · Rx(roll)."""
+    r, p, y = rpy
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    return [[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+            [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+            [-sp, cp * sr, cp * cr]]
+
+
+def matmul(a, b) -> list:
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _rpy(origin) -> tuple:
+    return tuple(float(v) for v in (origin.get("rpy", "0 0 0") if origin is not None else "0 0 0").split())
+
+
 def wheel_collisions(urdf: str) -> dict:
-    """바퀴 링크마다 충돌 모양 목록(B2 wheel_probe.py와 같은 셈): 종류, 반지름, 길이, 몸 기준 |y| 안쪽 · 바깥쪽."""
+    """바퀴 링크마다 충돌 모양 목록(B2 wheel_probe.py와 같은 셈): 종류, 반지름, 길이, 몸 기준 |y| 안쪽 · 바깥쪽.
+    원통은 축 방향(관절 rpy와 충돌 rpy를 합친 회전으로 본 몸 틀의 z축)의 y 성분 axis_y도 남긴다.
+    관절 rpy는 링크 안 충돌 원점의 y를 옮기는 데에도 쓴다."""
     root = ET.fromstring(urdf)
     out = {}
     for name in ("l_wheel", "r_wheel"):
-        joint_y = 0.0
+        joint_y, joint_r = 0.0, rpy_matrix((0.0, 0.0, 0.0))
         for joint in root.iter("joint"):
             child, origin = joint.find("child"), joint.find("origin")
             if child is not None and child.get("link") == name and origin is not None:
                 joint_y = float(origin.get("xyz", "0 0 0").split()[1])
+                joint_r = rpy_matrix(_rpy(origin))
         link = next((link for link in root.iter("link") if link.get("name") == name), None)
         shapes = []
         for c in (link.findall("collision") if link is not None else []):
             origin = c.find("origin")
-            y = joint_y + (float(origin.get("xyz", "0 0 0").split()[1]) if origin is not None else 0.0)
+            local = [float(v) for v in (origin.get("xyz", "0 0 0") if origin is not None else "0 0 0").split()]
+            y = joint_y + sum(joint_r[1][k] * local[k] for k in range(3))
+            rot = matmul(joint_r, rpy_matrix(_rpy(origin)))
             g = c.find("geometry")
             cyl, ball = g.find("cylinder"), g.find("sphere")
             if cyl is not None:
                 r, half = float(cyl.get("radius")), float(cyl.get("length")) / 2
-                shapes.append({"type": "cylinder", "radius": r, "length": 2 * half,
+                shapes.append({"type": "cylinder", "radius": r, "length": 2 * half, "axis_y": round(rot[1][2], 6),
                                "y_in": round(abs(y) - half, 6), "y_out": round(abs(y) + half, 6)})
             elif ball is not None:
                 r = float(ball.get("radius"))
@@ -55,6 +79,9 @@ def wheel_verdict(wheels: dict) -> tuple[bool, float | None, str]:
     kinds = [[s["type"] for s in v] for v in wheels.values()]
     if any(k != ["cylinder", "cylinder"] for k in kinds):
         return False, width, f"want two cylinders per wheel, got {kinds}"
+    tilted = [s.get("axis_y") for v in wheels.values() for s in v if abs(abs(s.get("axis_y", 0.0)) - 1.0) > AXIS_TOL]
+    if tilted:
+        return False, width, f"cylinder axis is not along the wheel axle (axis_y {tilted})"
     if abs(width - REAL_WIDTH_M) > WIDTH_TOL_M:
         return False, width, f"width {width} is not {REAL_WIDTH_M} +- {WIDTH_TOL_M}"
     return True, width, "real"

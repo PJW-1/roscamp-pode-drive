@@ -62,10 +62,12 @@ case "${1:-}" in
     ;;
   judge)
     env_on
-    python3 "$S12/judge.py" --root "$AS_ROOT/sim" --out "$HERE/../judge"; rc=$?
-    python3 "$HERE/record_conditions.py" table --root "$AS_ROOT" > "$HERE/../judge/conditions.md"
+    mkdir -p "$HERE/../judge"
+    # 조건이 어긋난 칸이 있으면 판정하지 않는다(README 2.2): 그 칸 폴더를 옮기고 같은 이름으로 5판을 다시 돈다
+    python3 "$HERE/record_conditions.py" table --root "$AS_ROOT" > "$HERE/../judge/conditions.md"; crc=$?
     cat "$HERE/../judge/conditions.md"
-    exit $rc
+    [ $crc = 0 ] || { echo "conditions mismatch: no verdict (move the cell aside and rerun it, README 2.2)" >&2; exit 3; }
+    python3 "$S12/judge.py" --root "$AS_ROOT/sim" --out "$HERE/../judge"
     ;;
   *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

@@ -22,6 +22,19 @@ def test_real_wheels_pass_and_disc_fails():
     assert not ok and abs(width - 0.0976) < 1e-6 and "two cylinders" in why
 
 
+def test_a_cylinder_not_along_the_axle_fails():
+    text = urdf(True).replace('<origin xyz="0 0 0" rpy="1.5708 0 0"/>', '<origin xyz="0 0 0" rpy="0 0 0"/>', 1)
+    ok, _, why = c.wheel_verdict(c.wheel_collisions(text))
+    assert not ok and "axle" in why
+
+
+def test_a_joint_rotation_moves_the_collision_y():
+    # 관절이 x축으로 180° 돌면 링크 안 y가 뒤집힌다: 고리 원점 y가 반대쪽이 되어 폭이 줄어든다
+    text = urdf(True).replace('<origin xyz="0 0.04805 0"/>', '<origin xyz="0 0.04805 0" rpy="3.14159265 0 0"/>')
+    ok, width, _ = c.wheel_verdict(c.wheel_collisions(text))
+    assert not ok and width < 0.112 - 0.001
+
+
 def test_missing_wheels_fail():
     assert c.wheel_verdict(c.wheel_collisions("<robot name='p'/>"))[0] is False
 
@@ -44,3 +57,34 @@ def test_params_of_dump_flattens_the_node_block():
     dump = {"/pode1/amcl": {"ros__parameters": {"z_hit": 0.5, "qos_overrides": {"a": {"b": 1}}}}}
     assert c.params_of_dump(dump) == {"z_hit": 0.5, "qos_overrides.a.b": 1}
     assert c.params_of_dump({"pode1/amcl": {"ros__parameters": {"x": 1}}}) == {"x": 1}
+
+
+def test_current_attempt_picks_the_latest_start_and_sees_its_end(tmp_path):
+    import record_conditions as rc
+    a, b = tmp_path / "x__navfn", tmp_path / "y__smac2d"
+    a.mkdir(); b.mkdir()
+    (a / "runs.txt").write_text("x start 2026-12-13T20:00:00+09:00 avail 1MB\nx end 2026-12-13T20:05:00+09:00\n")
+    (b / "runs.txt").write_text("y start 2026-12-13T20:06:00+09:00 avail 1MB\n")
+    cell, start, _, ended = rc.current_attempt(tmp_path)
+    assert (cell, start, ended) == ("y__smac2d", "2026-12-13T20:06:00+09:00", False)
+    # 같은 이름으로 다시 만든 칸: 새 start 줄이 새 판이다
+    (a / "runs.txt").write_text("x start 2026-12-13T20:10:00+09:00 avail 1MB\n")
+    assert rc.current_attempt(tmp_path)[:2] == ("x__navfn", "2026-12-13T20:10:00+09:00")
+    (a / "runs.txt").write_text("x start 2026-12-13T20:10:00+09:00 avail 1MB\nx end 2026-12-13T20:15:00+09:00\n")
+    assert rc.current_attempt(tmp_path)[3] is True
+
+
+def test_table_flags_a_mismatched_cell(tmp_path, capsys):
+    import json
+    import record_conditions as rc
+    for cell, ok in (("s__navfn", True), ("s__smac2d", False), ("t__navfn", None)):
+        (tmp_path / "sim" / cell).mkdir(parents=True)
+        if ok is None:
+            continue
+        (tmp_path / "conditions").mkdir(exist_ok=True)
+        rec = {"cell": cell, "attempt_start": "t", "planner_plugin": rc.want_plugin(cell), "wheel_ok": True,
+               "wheel_width_m": 0.112, "amcl_ok": ok, "amcl_diff_from_real": {} if ok else {"z_hit": [0.95, 0.5]}}
+        (tmp_path / "conditions" / f"{cell}.json").write_text(json.dumps(rec))
+    assert rc.table(tmp_path) == 1
+    out = capsys.readouterr().out
+    assert "조건이 어긋난 칸: s__smac2d" in out and "| t__navfn |  | 기록 없음" in out
