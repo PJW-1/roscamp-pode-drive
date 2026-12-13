@@ -503,12 +503,14 @@ def test_scene_env_adds_only_the_detour_half_and_the_gui():
     assert "gui:=false" in base_args and "rviz:=none" in base_args
     params, args = cs.apply_env({"CA_DETOUR_HALF": "0.115"})
     assert params == {**base_params, "clean_avoid_detour_half_m": "0.115"} and args == base_args
+    for good in ("0", "1", "0.2", "10.5"):
+        assert cs.apply_env({"CA_DETOUR_HALF": good})[0]["clean_avoid_detour_half_m"] == good
     params, args = cs.apply_env({"CA_GUI": "1"})
     assert params == base_params
     assert [a for a in args if a not in base_args] == ["gui:=true", "rviz:=pode3"]
     assert len(args) == len(base_args)
     # 평범한 소수만: sed 뒤 grep(확장 정규식)과 YAML이 같은 수로 읽는 꼴
-    for bad in ("x", "-0.1", "nan", "+0.115", "1e-1", ".115", "0.115 "):
+    for bad in ("x", "-0.1", "nan", "+0.115", "1e-1", ".115", "0.115 ", "08", "010", "00.115"):
         with pytest.raises(ValueError):
             cs.apply_env({"CA_DETOUR_HALF": bad})
 

@@ -40,7 +40,8 @@ LAUNCH_ARGS = ("layout:=v7", "monitor:=false", "sim_dock_stub:=true", "cleaners:
 # 12-13 판 값. apply_env는 늘 이것에서 시작한다(모듈을 읽을 때의 환경과 관계없이)
 BASE_PARAMS, BASE_LAUNCH_ARGS = dict(PARAMS), LAUNCH_ARGS
 # CA_DETOUR_HALF는 평범한 소수만(예 0.115): 실행기의 sed 뒤 grep(확장 정규식)과 YAML이 같은 수로 읽는 꼴
-PLAIN_DECIMAL = re.compile(r"[0-9]+(\.[0-9]+)?")
+# 맨 앞 0은 하나만(YAML은 08을 문자열로, 010을 8진수로 읽는다)
+PLAIN_DECIMAL = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]+)?")
 
 
 def apply_env(env=os.environ) -> tuple[dict, tuple]:
