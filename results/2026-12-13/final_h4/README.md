@@ -89,3 +89,36 @@
 - `fh4_judge.py`: 판정. `tests/test_fh4_judge.py`.
 - `ctl_probe.py`: 판 중에 로봇마다 goal controller 설정을 읽는다.
 - 창 1 도구 사본(ae4fdb0a1): `ca_lib.sh` · `ca_scenes.py` · `ca_judge.py` · `h4_obj_judge.py` · `ca_amcl_params.py` 그대로, `ca_mover.py`는 `--hold` 하나만 더했다.
+
+## 4. 결과 (12-14 새벽, 창 2) — 끝나지 않음: 1판 합격, 2판 불합격, 3 ~ 7판 못 돌림
+
+빌드 `~/gg_build/r1214/release/src` = `4dd5aec36`(merge_check ca 판이 만든 것, `.built_head` 같음), 도메인 88, `FH4_CLEAN_AVOID=on`, `CA_WHEEL=real`, R0 PASS(두 시도 모두).
+
+### 4.1 첫 시도 (`~/gz_runs/r1214/final_h4_4dd5aec36`, 01:54 ~ 02:05) — 도구 결함으로 멈춤
+
+- 1판(장애물 없음): 판정 rc 4. 원인 둘 다 도구였다.
+  - `ctl_probe.py`가 `KeyError: 'controller_plugins'`로 죽어 goal controller를 확인하지 못했다(설정 "probe unread"). rclcpp 파라미터 서비스는 물은 이름 가운데 하나라도 선언되지 않았으면 빈 답을 주는데(청소 로봇에는 A3g 블록이 없고, Nav2는 플러그인 값을 configure 때 선언), 탐침이 그 답을 그대로 읽었다.
+  - `all_robots_idle_end` False: 판은 청소 로봇의 `CLEAN_LAPS_END`(360.212 s) 순간 끝나는데 `robots.csv` 마지막 pode3 줄은 그보다 0.156 s 앞의 MOVING이었다.
+  - 고친 판정기로 다시 보면 판 항목 9개 모두 True, 설정 "probe unread"만 남아 판정 못 함.
+- 2판: 같은 탐침 KeyError → "같은 도구 실패 두 번"(사용자 12-13 18:30 지시)이라 02:05:48에 묶음을 멈췄다.
+- 고침: `6aa0514ab`(탐침은 controller_plugins를 먼저 읽고 goal이 있을 때만 블록 값을 물음, 모자란 답은 2 s마다 다시 물음, 마감 300 s 뒤 "못 읽음"; 판정기는 청소 로봇 끝 사건 예외), `912ed1afd`(Codex 1회차 [확정] 둘: 판 끝을 사건 기록까지 넣어 잡음, 끝 사건이 그 로봇의 마지막 사건이고 마지막 줄 뒤 5 s 안). Codex 2회차 결함 없음. 시험 26개.
+  - **느슨해진 잣대:** `all_robots_idle_end`에서 청소 로봇만, 마지막 줄이 IDLE이 아니어도 위 조건의 `CLEAN_LAPS_END`가 있으면 IDLE로 본다(근거를 `idle_by`에 적음). 까닭: 판이 그 사건 순간 끝나 IDLE 줄을 기록할 틈이 없다.
+  - 고치지 않은 Codex 지적: 탐침 한 번 묻기(최대 15 s)만큼 마감을 넘길 수 있음(시험으로 한계 고정), `vx_max` 빈 값(기록만 하는 값).
+
+### 4.2 둘째 시도 (`~/gz_runs/r1214/final_h4_4dd5aec36_b`, 02:10 ~ 02:36)
+
+| 판 | 결과 | 숫자 |
+|---|---|---|
+| 1_on 장애물 없음 | **합격**(rc 0, 최종 판정기 `912ed1afd`로 다시 봐도 합격, `fh4_final_judge.json`) | 출고 8/8, 접촉 0, pode_fsm 죽음 0, CLEAN_STUCK 0, 모두 IDLE(pode3는 `CLEAN_LAPS_END` 361.508 s), DOCK_FRONT 0, D2 · D3 통과(도킹 W 8 · O 8, 실패 0, x 최대 3.4 cm), 탐침 ok(7.5 s, 운반 A3g · 청소 A3g 없음 · 길 유지 없는 트리), AMCL 실물 값 3대 일치, 바퀴 real, rtf 1.0. 기록만: 판 361.6 s, 청소 O_IN 앞 106.7 s, Q2 만남 틈 0.1995 m, 판 전체 최소 틈 0.0911 m, **벽 · 진열대 최소 틈 −2.3 mm**(2.3절 기록 항목), 청소 한 바퀴 14/14줄 · 덮은 비율 0.910 |
+| 2_on 장애물 없음 | **불합격**(판 전 기준: 출고 8/8 아님, 격리 2). 판정기는 돌지 못함(아래) | pode1이 W에 도킹(31.7 s, 오차 x 3.1 cm · y −9.5 cm, 다른 판은 y −3 ~ −5 cm) → 44.96 s 운반 로봇끼리 0.093 m(1판은 0.205 m) → pode2 W `DOCK_FAILED` 3번 → 61.1 s `ROBOT_ISOLATED`, pode1 O `DOCK_FAILED` 3번 → 69.4 s `ROBOT_ISOLATED` → `NO_ROBOT_AVAILABLE`. 묶인 주문 1(1판 8), 도킹 성공 1(1판 16). 청소 로봇은 400.8 s에 한 바퀴 끝(11/14줄, 줄 9 · 10 · 11은 "Q1을 pode2가 쥠"으로 건너뜀). 원인은 확인 못 함([추측]: 가까이 붙으며 자세가 흐트러짐, bag `2_on/bag`) |
+| 3_on ~ 7_on | **못 돌림** | 아래 사고 |
+
+장면 판정(2.5절): 장애물 없는 장면은 2판 불합격으로 **불합격**. 카트 장면(4 · 5판) · 도킹 미리 보기(6 · 7판)는 **판정 못 함**(돌지 않음).
+
+**사고(02:2x ~ 02:36):** 2판이 격리 뒤 시나리오 상한(1800 s)까지 서 있는 동안 `gz sim`이 12 GB까지 커졌고(시뮬 약 1000 s), Windows 메모리가 모자라 Claude Code가 묶음을 띄운 Windows 쪽 셸을 껐다("메모리가 다시 모자랄 수 있으니 요청받기 전에는 다시 시작하지 말 것"). 창 2가 02:36에 2판 `run_fh4.sh`에 TERM을 보내 Gazebo를 내렸고(결과는 이미 정해짐), 그 뒤 묶음(`fh4_batch.sh`)도 기록 없이 끝났다(표준 출력을 받던 셸이 없어 쓰기에서 죽은 것으로 봄, [추측]). 안내에 따라 묶음을 다시 띄우지 않았다. 2판 폴더에는 판 끝 파일(`robots.csv` · `events.csv` · `summary.json`)이 없다.
+
+### 4.3 이어 할 것 (학원 또는 다음 집 판)
+
+- 3 ~ 7판: 같은 빌드(`4dd5aec36`)로 `FH4_ROOT=~/gz_runs/r1214/final_h4_4dd5aec36_b FH4_CLEAN_AVOID=on bash fh4_batch.sh 4dd5aec36 3 7`(이어 돌기는 같은 커밋 · 같은 clean_avoid 기대인지 확인한다). 장애물 없는 장면은 이미 불합격이므로, 2판을 다시 돌린다면 기록에 "다시 돈 판"으로 따로 적는다.
+- 2판 도킹 실패 원인: bag(`2_on/bag`)에서 44 ~ 70 s의 두 운반 로봇 참 자세 · AMCL 자세 · 도킹 대역 응답을 본다.
+- 묶음은 Windows 셸 없이 WSL 안에서 `nohup`/`setsid`로 띄우고, 판 하나가 상한까지 서 있으면 메모리를 먼저 본다(Gazebo가 시뮬 1000 s에 12 GB).
