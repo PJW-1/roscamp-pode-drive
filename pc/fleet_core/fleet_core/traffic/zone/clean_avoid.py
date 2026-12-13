@@ -427,23 +427,24 @@ class CleanAvoid:
             return "the planner answer is stale (the cleaner moved after asking)"
         return ""
 
-    def _avoid_plan_step(self, m, job, now: float) -> None:
+    def _avoid_plan_step(self, m, job, now: float, hold: bool = False) -> None:
         """묻기 전이면 정착을 기다려 묻고, 물은 뒤면 답이 왔거나 시간이 지났을 때 검사해 보내거나 건너뛴다.
-        아니면 그대로 선다."""
+        아니면 그대로 선다. hold(만남 감시가 비키는 중)면 묻지도 답을 쓰지도 않지만 상한은 센다."""
         from .cleaning import DETOUR, Detour
         ask, p = job.avoid_plan, self.params
         if ask.plan_id is None:
-            if m.goal is None and not m.mode_wait and now >= m.settle_until:
-                self._avoid_plan_send(m, job, ask, now)
-            elif now > ask.ask_by:
+            if now > ask.ask_by:  # 상한이 먼저다: 지난 뒤에 조건이 맞아도 묻지 않는다
                 job.avoid_plan = None
                 self._avoid_plan_skip(m, job, ask, "the go-around leg is refused: the cleaner did not "
                                       "settle to ask the planner")
+            elif not hold and m.goal is None and not m.mode_wait and now >= m.settle_until:
+                self._avoid_plan_send(m, job, ask, now)
             return
         if ask.answer is None and now <= ask.deadline:
             return
-        if m.mode_wait and ask.answer is not None and now - ask.answered_at <= PLAN_ANSWER_USE_S:
-            return  # 모드가 맞기 전에는 보내지 않는다. 상한 안에 맞지 않으면 늦은 답으로 건너뛴다
+        if ((hold or m.mode_wait) and ask.answer is not None
+                and now - ask.answered_at <= PLAN_ANSWER_USE_S):
+            return  # 비키는 중 · 모드가 맞기 전에는 보내지 않는다. 상한 안에 풀리지 않으면 늦은 답으로 건너뛴다
         job.avoid_plan = None
         points, reason = ask.answer or (None, "")
         lmap = self._avoid_map(m)
