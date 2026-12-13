@@ -117,6 +117,8 @@ clean_predict_s: 6.0          # predict: 운반 로봇 지금 자리부터 남�
 clean_predict_reach_m: 0.20   # predict: 청소 다리가 그 띠에서 이 안을 지나면 겹친다(몸 지름 + 여유). 비키기와 비킨 뒤 끝냄도 이 띠로 본다
 clean_still_s: 1.0            # predict: 이 시간 동안 clean_still_m보다 덜 움직인 로봇만 서 있다고 본다. 서 있는 로봇과 비켜 주는 상대 로봇은 clean_conflict_reach_m 안에서 막는다(다른 달리는 로봇은 띠와 costmap peer 층이 맡는다)
 clean_still_m: 0.03           # predict: 위 시간 동안 이 거리보다 덜 움직이면 서 있다
+clean_predict_dead_end: true  # predict: 끝이 운반 로봇의 남은 길 위인 청소 줄을 그 로봇의 base로 본다(막다른 줄 규칙). false면 띠만 본다(옛 동작, Gazebo에서 구석에 갇히는 판을 만들 때)
+clean_escape_path: []         # 시뮬 전용: 집으로 갈 다리를 못 보낼 때 첫 점 0.30 m 안이면 그 점까지 청소 격자로 간 뒤 이 꺾은선 [[x, y], ...]으로 빠져나간다(둘레 도크에 로봇이 없고 운반 로봇이 곧 지나지 않을 때만, 다리 끝까지 쥔 지점을 쥔다). 비면 끔(기본). v7 예: [[1.675, 0.3375], [1.677, 0.47], [1.60, 0.5375], [1.45, 0.5375]]
 clean_yield_band_m: 0.30      # 만남 띠 폭(몸 지름 + 여유): 선 청소 로봇이 운반 로봇 띠 중심선에서 반폭 + 몸 반지름 안이면 만나고, 비킬 점은 그 밖에서 고른다. 달리는 다리는 clean_conflict_reach_m으로 본다
 clean_yield_margin_m: 0.05    # 비킬 점은 띠에서 반폭 + 몸 반지름보다 이만큼 더 떨어진 곳(Nav2 xy_goal_tolerance와 같게): 덜 가서 멈춰도 띠 밖
 clean_band_from_plan: true    # 켜면 운반 로봇이 nav_goal 조각에서 보고한 실제 Nav2 경로(move_plan)로 띠의 첫 구간을 그린다. 끄거나 쓸 경로가 없으면 곧은 선
