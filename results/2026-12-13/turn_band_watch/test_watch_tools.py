@@ -20,7 +20,17 @@ A3G = mw.A3G
 
 def test_defaults_are_yesterdays_numbers():
     n = mw.numbers({})
-    assert n == {"min_deg": 29.0, "max_deg": 75.0, "v_max": 0.12, "v_min": 0.03, "w": 1.0, "check_s": 1.0}
+    assert n == {"min_deg": 29.0, "max_deg": 75.0, "v_max": 0.12, "v_min": 0.03, "w": 1.0, "check_s": 1.0,
+                 "shape": 1.0}
+
+
+def test_shape_goes_into_the_tb_block_as_float(tmp_path):
+    out = tmp_path / "o.yaml"
+    n = mw.numbers({"TB_MIN_DEG": "20", "TB_SHAPE": "2"})
+    mw.write(n, out)
+    assert mw.errors(out, n) == []
+    tb = yaml.safe_load(out.read_text())["controller_server"]["ros__parameters"][mw.TB]
+    assert tb["turn_band_shape"] == 2.0 and isinstance(tb["turn_band_shape"], float)
 
 
 def test_env_numbers_go_into_the_tb_block_as_floats(tmp_path):
@@ -73,6 +83,9 @@ def test_alias_in_a_file_is_refused(tmp_path):
     {"TB_W": "0"},
     {"TB_CHECK_S": "6"},
     {"TB_V_MAX": "abc"},
+    {"TB_SHAPE": "0.99"},              # 곡선 지수는 1 ~ 5(플러그인 검사와 같음)
+    {"TB_SHAPE": "5.01"},
+    {"TB_SHAPE": "nan"},
 ])
 def test_bad_numbers_are_refused(env):
     with pytest.raises(ValueError):

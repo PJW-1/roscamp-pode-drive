@@ -216,6 +216,7 @@ TEST_F(TurnBandTest, DisabledIgnoresNumericParameters)
 {
   const std::string n = kName;
   EXPECT_NO_THROW(make({{n + ".turn_band_v_max", std::string("oops")},
+      {n + ".turn_band_shape", std::string("oops")},
       {n + ".angular_dist_threshold", 0.5}}));
 }
 
@@ -237,6 +238,61 @@ TEST_F(TurnBandTest, SpeedFollowsAngle)
   EXPECT_TRUE(passed(at(75.01)));  // 75° 넘음: 바깥 RotationShim 몫
   EXPECT_TRUE(passed(at(120.0)));
   EXPECT_TRUE(passed(at(5.0)));
+}
+
+// 곡선 지수 p(turn_band_shape, 사용자 12-13 14:45): v = v_min + (v_max - v_min)(1 - t)^p
+TEST(BandSpeed, ShapeOneIsTheLineBitForBit)
+{
+  pode_turn_band::TurnBandShim::Params p;
+  p.min_rad = deg(29.0);
+  p.max_rad = deg(75.0);
+  EXPECT_EQ(p.shape, 1.0);  // 기본값
+  for (double a = 29.0; a <= 75.0; a += 0.25) {
+    const double f = (deg(a) - p.min_rad) / (p.max_rad - p.min_rad);
+    EXPECT_EQ(pode_turn_band::TurnBandShim::bandSpeed(p, deg(a)), p.v_max - (p.v_max - p.v_min) * f) << a;
+  }
+}
+
+TEST(BandSpeed, ShapeCurves)
+{
+  using pode_turn_band::TurnBandShim;
+  TurnBandShim::Params p;
+  p.min_rad = deg(20.0);
+  p.max_rad = deg(75.0);
+  const double want2[4] = {0.090, 0.067, 0.049, 0.037};
+  const double want3[4] = {0.079, 0.053, 0.039, 0.032};
+  for (int i = 0; i < 4; ++i) {
+    p.shape = 2.0;
+    EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(30.0 + 10.0 * i)), want2[i], 1e-3) << "p 2, " << 30 + 10 * i;
+    p.shape = 3.0;
+    EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(30.0 + 10.0 * i)), want3[i], 1e-3) << "p 3, " << 30 + 10 * i;
+  }
+  for (double s : {1.0, 2.0, 3.0, 5.0}) {
+    p.shape = s;
+    EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(20.0)), 0.12, 1e-12) << s;
+    EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(75.0)), 0.03, 1e-12) << s;
+    EXPECT_LT(TurnBandShim::bandSpeed(p, deg(19.9)), 0.0) << s;
+    EXPECT_LT(TurnBandShim::bandSpeed(p, deg(75.1)), 0.0) << s;
+    double last = 1.0;
+    for (double a = 20.0; a <= 75.0; a += 0.5) {  // 각이 커지면 느려지기만 하고 [v_min, v_max] 안
+      const double v = TurnBandShim::bandSpeed(p, deg(a));
+      EXPECT_LE(v, last) << s << ", " << a;
+      EXPECT_GE(v, 0.03 - 1e-12);
+      EXPECT_LE(v, 0.12 + 1e-12);
+      last = v;
+    }
+  }
+}
+
+// 노드 파라미터로 켠 곡선이 명령 속도에 들어간다
+TEST_F(TurnBandTest, ShapeFromParameter)
+{
+  const std::string n = kName;
+  make({{n + ".turn_band_enabled", true}, {n + ".turn_band_min_deg", 20.0},
+      {n + ".turn_band_shape", 2.0}});
+  const double t = (40.0 - 20.0) / 55.0;
+  EXPECT_NEAR(at(40.0).twist.linear.x, 0.03 + 0.09 * (1.0 - t) * (1.0 - t), 1e-6);
+  EXPECT_TRUE(passed(at(19.9)));
 }
 
 TEST(BandSpeed, Line)
@@ -444,6 +500,12 @@ TEST(Configure, RejectsBadParameters)
   EXPECT_THROW(attempt({inner, on, {n + ".turn_band_v_min", 0.2}}), std::runtime_error);
   EXPECT_THROW(attempt({inner, on, {n + ".turn_band_w", 0.0}}), std::runtime_error);
   EXPECT_THROW(attempt({inner, on, {n + ".turn_band_check_s", 0.0}}), std::runtime_error);
+  // 곡선 지수는 1 ~ 5만
+  EXPECT_THROW(attempt({inner, on, {n + ".turn_band_shape", 0.99}}), std::runtime_error);
+  EXPECT_THROW(attempt({inner, on, {n + ".turn_band_shape", 5.01}}), std::runtime_error);
+  EXPECT_THROW(attempt({inner, on, {n + ".turn_band_shape", std::nan("")}}), std::runtime_error);
+  EXPECT_NO_THROW(attempt({inner, on, {n + ".turn_band_shape", 1.0}}));
+  EXPECT_NO_THROW(attempt({inner, on, {n + ".turn_band_shape", 5.0}}));
   // 바깥 RotationShim 문턱이 구간 위 끝(75°)과 다르면 틈이 생긴다
   EXPECT_THROW(attempt({inner, on}, 0.5), std::runtime_error);
   EXPECT_NO_THROW(attempt({inner, on}, 1.309));
