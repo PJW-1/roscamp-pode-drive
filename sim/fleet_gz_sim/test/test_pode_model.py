@@ -112,16 +112,88 @@ def test_a_model_without_the_drive_wheel_separation_is_refused():
         pode_model.thin_wheels(urdf)
 
 
-def test_the_launch_default_keeps_the_maker_wheels():
+def _collisions(root, name):
+    link = next(link for link in root.iter("link") if link.get("name") == name)
+    return link.findall("collision")
+
+
+def _span(collision, joint_y, side):
+    """충돌 원통이 몸 기준으로 차지하는 |y| 구간(안쪽, 바깥쪽)과 반지름."""
+    origin, cylinder = collision.find("origin"), collision.find("geometry/cylinder")
+    assert [float(v) for v in origin.get("rpy").split()] == pytest.approx([math.pi / 2, 0, 0])
+    centre = abs(side * joint_y + float(origin.get("xyz").split()[1]))
+    half = float(cylinder.get("length")) / 2
+    return centre - half, centre + half, float(cylinder.get("radius"))
+
+
+def test_real_wheels_reach_the_real_width_and_only_the_disc_touches_the_floor():
+    before = _urdf()
+    disc = ET.fromstring(pode_model.thin_wheels(before))
+    root = ET.fromstring(pode_model.real_wheels(before))
+    half = float(next(root.iter("wheel_separation")).text) / 2
+    outer = []
+    for name, side in zip(pode_model.WHEELS, (1, -1)):
+        floor, ring = _collisions(root, name)
+        # 바닥에 닿는 원판은 disc와 한 글자도 다르지 않다: 접지와 주행 기록이 같다
+        assert ET.tostring(floor) == ET.tostring(_collisions(disc, name)[0])
+        inner_m, outer_m, radius = _span(ring, JOINT_Y, side)
+        # 고리는 원판 자리에서 실물 바깥면(사용자가 잰 폭 0.112 m의 절반)까지다
+        assert inner_m == pytest.approx(half) and outer_m == pytest.approx(0.056)
+        # 바퀴 축 높이는 바퀴 반지름(0.028)이다. 고리 밑은 바닥에서 1 mm 넘게 뜬다
+        assert 0.028 - radius > 0.001 and radius > 0.025
+        outer.append(outer_m)
+    assert sum(outer) == pytest.approx(0.112)
+    old = ET.fromstring(before)
+    assert [link.get("name") for link in root.iter("link")] == [
+        link.get("name") for link in old.iter("link")]
+    assert len(list(root.iter("joint"))) == len(list(old.iter("joint")))
+    assert len(list(root.iter("plugin"))) == len(list(old.iter("plugin")))
+
+
+def test_real_wheels_on_a_toy_model_go_to_their_own_side():
+    root = ET.fromstring(pode_model.real_wheels(_toy("ball+", "ball-")))
+    for name, side in zip(pode_model.WHEELS, (1, -1)):
+        floor, ring = _collisions(root, name)
+        assert _span(floor, 0.04055, side)[0] == pytest.approx(0.04805 - pode_model.DISC_WIDTH_M / 2)
+        assert _span(ring, 0.04055, side)[:2] == pytest.approx((0.04805, 0.056))
+        y = float(ring.find("origin").get("xyz").split()[1])
+        assert math.copysign(1, 0.04055 * side + y) == side
+
+
+def test_a_real_face_inside_the_disc_is_refused(monkeypatch):
+    monkeypatch.setattr(pode_model, "REAL_HALF_M", 0.0485)
+    with pytest.raises(ValueError, match="real"):
+        pode_model.real_wheels(_toy("ball+", "ball-"))
+
+
+@pytest.mark.parametrize("shape, rings", [("sphere", 0), ("disc", 0), ("real", 1)])
+def test_the_command_line_picks_the_shape(monkeypatch, capsys, shape, rings):
+    toy = _toy("ball+", "ball-")
+    monkeypatch.setattr(pode_model.subprocess, "run",
+                        lambda *a, **kw: type("Done", (), {"stdout": toy})())
+    pode_model.main([shape, "pode_sim.urdf.xacro", "name:=pode1"])
+    root = ET.fromstring(capsys.readouterr().out)
+    left = _collisions(root, "l_wheel")
+    assert len(left) == 1 + rings
+    assert (left[0].find("geometry/sphere") is not None) == (shape == "sphere")
+    with pytest.raises(SystemExit):
+        pode_model.main(["cube", "pode_sim.urdf.xacro"])
+
+
+def test_the_launch_default_is_the_real_width():
+    import inspect
+
     from fleet_gz_sim import launch_parts
 
-    assert launch_parts.model.__defaults__[-1] == pode_model.SPHERE
+    assert pode_model.SHAPES == ("sphere", "disc", "real")
+    assert launch_parts.model.__defaults__[-1] == pode_model.REAL
+    assert inspect.signature(launch_parts.pode).parameters["wheel_shape"].default == pode_model.REAL
     with pytest.raises(ValueError):
         launch_parts.model("pode1", 0, 0, 0, wheel_shape="cube")
 
 
 def test_the_fleet_launch_picks_the_passing_values_by_the_cleaners():
-    """청소 로봇이 있으면 원판 바퀴, 선 로봇 발자국, 띠 0.30 m, 실물에서 잰 라이다 잡음, 통로 스캔 띠. 없으면 예전 값. 준 값은 그대로 쓴다."""
+    """바퀴는 늘 실물 폭. 청소 로봇이 있으면 선 로봇 발자국, 띠 0.30 m, 실물에서 잰 라이다 잡음, 통로 스캔 띠. 없으면 예전 값. 준 값은 그대로 쓴다."""
     import importlib.util
 
     path = Path(__file__).resolve().parents[1] / "launch" / "gz.launch.py"
@@ -129,10 +201,11 @@ def test_the_fleet_launch_picks_the_passing_values_by_the_cleaners():
     gz = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gz)
     assert [gz.ARGS[name][0] for name in gz.PASS_DEFAULTS] == ["", "", "", "", ""]
+    # 바퀴는 청소 로봇이 있든 없든 실물 폭(사용자 12-13 18:30: 시뮬을 실물에 맞춘다)
     assert [gz.pass_value(name, "", "pode3") for name in gz.PASS_DEFAULTS] == [
-        "footprint", "0.30", "disc", "0.003", "true"]
+        "footprint", "0.30", "real", "0.003", "true"]
     assert [gz.pass_value(name, " ", "") for name in gz.PASS_DEFAULTS] == [
-        "disc", "0.0", "sphere", "0.02", "false"]
+        "disc", "0.0", "real", "0.02", "false"]
     # 청소 로봇이 없을 때의 라이다 잡음은 모델 기본값과 같다
     xacro = ET.parse(XACRO).getroot()
     arg = next(e for e in xacro.iter() if e.tag.endswith("arg") and e.get("name") == "lidar_noise")

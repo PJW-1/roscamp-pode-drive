@@ -276,11 +276,12 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
 
 
 def model(ns: str, x, y, yaw, lidar_noise: float | None = None,
-          wheel_shape: str = pode_model.SPHERE, *, angular_accel: float | None = None,
+          wheel_shape: str = pode_model.REAL, *, angular_accel: float | None = None,
           odom_hz: float | None = None) -> list:
     """Pode 모델만(robot_state_publisher와 Gazebo에 놓기). Nav2와 pode_fsm은 없다.
     lidar_noise: 라이다 거리 잡음 표준편차(m). None이면 모델 기본값(0.02).
-    wheel_shape: 바퀴 충돌 모양. sphere는 제조사 모델 그대로, disc는 구동 바퀴 간격 자리의 얇은 원판(pode_model.py).
+    wheel_shape: 바퀴 충돌 모양. real(기본)은 실물 폭 0.112 m(바닥은 원판만 닿는다), sphere는 제조사 모델 그대로,
+      disc는 구동 바퀴 간격 자리의 얇은 원판(pode_model.py).
     angular_accel: DiffDrive 각가속도 한계(rad/s², 0보다 커야). None이면 모델 기본(선속도와 같은 2.0).
     odom_hz: DiffDrive odom · odom TF 주기(Hz, 0보다 커야). None이면 플러그인 기본(50 Hz).
     (angular_accel · odom_hz는 시뮬 전용 시험 도구, feat/turn-band-shim-2026-12-12에서 옮김)
@@ -322,7 +323,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           avoidance_package: str = AVOIDANCE_PACKAGE, vision_stand_in: bool = False,
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
-          plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
+          plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
           auto_mppi: bool = True, follow_wall: bool = False,
           fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None,
