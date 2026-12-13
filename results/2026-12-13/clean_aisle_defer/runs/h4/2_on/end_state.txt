@@ -1,0 +1,1 @@
+2_on duration_s 310.5 {"robots.csv": {"pode3": [310.5, "IDLE"], "pode1": [310.5, "IDLE"], "pode2": [310.5, "IDLE"]}, "fleet_robots.csv": {"arm_left": [250.4, "IDLE"], "arm_right": [250.4, "IDLE"], "arm_ship": [284.8, "IDLE"], "pode1": [281.2, "IDLE"], "pode2": [301.2, "IDLE"], "pode3": [307.8, "MOVING"]}}

@@ -1,0 +1,74 @@
+11.816,INFO,pode3,CLEAN_LAP_START,"lap 1, 14 lines (0 gaps)"
+11.828000000000001,INFO,pode3,CLEAN_SENT,"out to clean_start, holds ['E-1', 'P-1']"
+13.404000000000002,INFO,pode3,CLEAN_LINE_WAIT,line 0: E-3 is held by pode1
+22.520000000000003,INFO,pode3,CLEAN_SENT,"line 0 to clean_line_0, holds ['E-1', 'E-2', 'E-3', 'P-1']"
+26.232000000000003,INFO,pode3,CLEAN_YIELD,"goes for pode2 to (0.413, 0.537): pode2 waits for ['E-2', 'E-3'] it holds"
+26.244000000000003,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_IN', 'E-2']"
+30.308000000000003,INFO,pode3,CLEAN_LINE_WAIT,line 0: E-2 is held by pode2
+42.816,INFO,pode3,CLEAN_SENT,"line 0 to clean_line_0, holds ['O_IN', 'E-2', 'E-3']"
+51.008,INFO,pode3,CLEAN_LINE_DONE,line 0 (1/14)
+51.016000000000005,INFO,pode3,CLEAN_SENT,"line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']"
+58.504000000000005,INFO,pode3,CLEAN_LINE_DONE,line 1 (2/14)
+58.512,INFO,pode3,CLEAN_SENT,"line 2 to clean_line_2, holds ['O_IN', 'O_OUT']"
+64.64800000000001,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (0.613, 0.638): its way meets pode1's way"
+64.652,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_IN']"
+68.004,INFO,pode3,CLEAN_LINE_WAIT,line 2: pode1's base passes near
+83.608,INFO,pode3,CLEAN_SENT,"line 2 to clean_line_2, holds ['O_IN']"
+87.232,INFO,pode3,CLEAN_YIELD,"goes for pode2 to (0.638, 0.613): its way meets pode2's way"
+87.236,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_IN']"
+90.504,INFO,pode3,CLEAN_LINE_WAIT,line 2: pode2's base passes near
+104.912,INFO,pode3,CLEAN_SENT,"line 2 to clean_line_2, holds ['O_IN']"
+114.22000000000001,INFO,pode3,CLEAN_LINE_DONE,line 2 (3/14)
+114.224,INFO,pode3,CLEAN_SENT,"line 3 to clean_line_3, holds ['O_IN', 'O_OUT']"
+121.504,INFO,pode3,CLEAN_LINE_DONE,line 3 (4/14)
+121.51200000000001,INFO,pode3,CLEAN_SENT,"line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"
+125.91600000000001,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (0.438, 0.488): pode1 waits for ['O_OUT'] it holds"
+125.924,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_IN', 'O_OUT']"
+128.044,INFO,pode3,CLEAN_YIELD,"gives up the way to (0.438, 0.488) for pode1: its way changed, that point is in it"
+128.048,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (0.562, 0.688): stands in pode1's way"
+128.048,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_IN']"
+132.30800000000002,INFO,pode3,CLEAN_LINE_WAIT,line 4: O_OUT is held by pode1
+133.32000000000002,INFO,pode3,CLEAN_YIELD,"backs up for pode2 to (0.545, 0.581): waits on pode2's way to O"
+133.33200000000002,INFO,pode3,CLEAN_SENT,"yield to clean_backup, holds ['O_IN']"
+134.524,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (0.588, 0.638): stands in pode1's way"
+134.52800000000002,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_IN']"
+147.544,INFO,pode3,CLEAN_SENT,"line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"
+148.608,INFO,pode3,CLEAN_LINE_DONE,line 4 (5/14)
+148.62,INFO,pode3,CLEAN_SENT,"line 5 to clean_line_5, holds ['O_IN']"
+153.61200000000002,INFO,pode3,CLEAN_LINE_DONE,line 5 (6/14)
+153.61200000000002,INFO,pode3,CLEAN_SENT,"line 6 to clean_line_6, holds ['M_E']"
+158.21200000000002,INFO,pode3,CLEAN_LINE_DONE,line 6 (7/14)
+158.22,INFO,pode3,CLEAN_SENT,"line 7 to clean_line_7, holds ['M_E']"
+165.604,INFO,pode3,CLEAN_LINE_DONE,line 7 (8/14)
+165.61200000000002,INFO,pode3,CLEAN_SENT,"line 8 to clean_line_8, holds []"
+170.11200000000002,INFO,pode3,CLEAN_LINE_DONE,line 8 (9/14)
+170.116,INFO,pode3,CLEAN_LINE_DEFERRED,"lines [9, 10, 11, 12, 13] (aisle): pode2's way passes the aisle"
+170.12,INFO,pode3,CLEAN_SENT,"back to E-1, holds ['O_IN', 'E-1', 'E-2', 'P-1']"
+179.208,INFO,pode3,CLEAN_SENT,"bay_in to P-1, holds ['E-1', 'P-1']"
+182.30800000000002,INFO,pode3,CLEAN_AT_HOME,"waits at P-1 for the aisle, 5 aisle lines held in lap 1"
+182.312,INFO,pode3,CLEAN_AISLE_WAIT_END,leaves P-1 for the aisle after 0 s (0 s since the first wait in lap 1): clear
+182.316,INFO,pode3,CLEAN_SENT,"out to clean_start, holds ['E-1', 'P-1']"
+183.86800000000002,INFO,pode3,CLEAN_SENT,"line 9 to clean_line_9, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'E-1', 'E-2', 'P-1']"
+202.812,INFO,pode3,CLEAN_LINE_DONE,line 9 (10/14)
+202.828,INFO,pode3,CLEAN_SENT,"line 10 to clean_line_10, holds ['Q1', 'Q2']"
+204.84400000000002,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (1.137, 0.463): pode1 waits for ['Q2'] it holds"
+204.84400000000002,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['GAP_S', 'Q1', 'Q2']"
+214.436,INFO,pode3,CLEAN_LINE_WAIT,line 10: Q2 is held by pode1
+222.228,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (1.137, 0.488): stands in pode1's way"
+222.228,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds []"
+235.17200000000003,INFO,pode3,CLEAN_LINE_DEFERRED,line 10 (1): Q2 is held by pode2
+235.17600000000002,INFO,pode3,CLEAN_LINE_WAIT,line 11: Q2 is held by pode2
+253.54000000000002,INFO,pode3,CLEAN_YIELD,"goes for pode2 to (1.137, 0.288): stands in pode2's way"
+253.55200000000002,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['GAP_S']"
+258.62,INFO,pode3,CLEAN_SENT,"line 11 to clean_line_11, holds ['GAP_S', 'Q1', 'Q2']"
+267.516,INFO,pode3,CLEAN_LINE_DONE,line 11 (11/14)
+267.53200000000004,INFO,pode3,CLEAN_SENT,"line 12 to clean_line_12, holds ['GAP_S', 'E-3', 'P-3']"
+272.624,INFO,pode3,CLEAN_LINE_DONE,line 12 (12/14)
+272.636,INFO,pode3,CLEAN_SENT,"line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']"
+280.82,INFO,pode3,CLEAN_LINE_DONE,line 13 (13/14)
+280.836,INFO,pode3,CLEAN_SENT,"line 10 to clean_line_10, holds ['GAP_S', 'Q1', 'Q2']"
+290.49600000000004,INFO,pode3,CLEAN_LINE_DONE,line 10 (14/14)
+301.08000000000004,INFO,pode3,CLEAN_SENT,"back to E-1, holds ['O_IN', 'GAP_S', 'Q1', 'Q2', 'E-1', 'E-2', 'P-1']"
+322.308,INFO,pode3,CLEAN_SENT,"bay_in to P-1, holds ['E-1', 'P-1']"
+325.144,INFO,pode3,CLEAN_LAP_DONE,"lap 1 in 313.3 s: 14/14 lines, 1 deferrals, skipped [], 0 gaps, covered 0.935 of the clean grid, at P-1"
+325.15200000000004,INFO,pode3,CLEAN_LAPS_END,"1 laps done, stays at P-1"

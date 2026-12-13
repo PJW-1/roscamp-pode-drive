@@ -1,0 +1,103 @@
+2026-12-13 16:58:27 pre: ok (WSL 13570 MB, Windows 12855 MB)
+2026-12-13 17:04:57 post: gz/ros2/nav2 processes outside this chain (left alone): 190515:bash /tmp/tmp.X8ulUHEtMR/bin/ssh -o BatchMode=yes -o Connect
+    stopped() { local s r=1; [ -e logs/estop.log ] || [ -L l
+      [ -f logs/estop.log ] || return 0; exec 7< logs/estop.
+      while read -r s <&7 || [ -n "$s" ]; do [[ $s =~ ^[0-9]
+    exec 8> logs/start.gate && flock 8 || exit 1
+    if stopped; then echo '이 시작보다 새 정지 기�
+    ./bag_record.sh start pode1 t20 8>&- || exit 1
+    if stopped; then echo '정지 기록이 있어 출발하
+    DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh pod
+    if stopped; then echo '정지 기록이 있어 내림'; 
+    nohup python3 cpu_log.py --out logs/cpu_t20.csv --match 
+    echo $! > logs/cpu.pid
+    echo 'pode1 시작' ; 190517:bash /tmp/tmp.X8ulUHEtMR/bin/ssh -o BatchMode=yes -o Connect
+    stopped() { local s r=1; [ -e logs/estop.log ] || [ -L l
+      [ -f logs/estop.log ] || return 0; exec 7< logs/estop.
+      while read -r s <&7 || [ -n "$s" ]; do [[ $s =~ ^[0-9]
+    exec 8> logs/start.gate && flock 8 || exit 1
+    if stopped; then echo '이 시작보다 새 정지 기�
+    ./bag_record.sh start pode2 t20 8>&- || exit 1
+    if stopped; then echo '정지 기록이 있어 출발하
+    PLAN_KEEP=0 DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./
+    if stopped; then echo '정지 기록이 있어 내림'; 
+    nohup python3 cpu_log.py --out logs/cpu_t20.csv --match 
+    echo $! > logs/cpu.pid
+    echo 'pode2 시작' ; 190518:bash /tmp/tmp.X8ulUHEtMR/bin/ssh -o BatchMode=yes -o Connect
+    stopped() { local s r=1; [ -e logs/estop.log ] || [ -L l
+      [ -f logs/estop.log ] || return 0; exec 7< logs/estop.
+      while read -r s <&7 || [ -n "$s" ]; do [[ $s =~ ^[0-9]
+    exec 8> logs/start.gate && flock 8 || exit 1
+    if stopped; then echo '이 시작보다 새 정지 기�
+    ./bag_record.sh start pode3 t20 8>&- || exit 1
+    if stopped; then echo '정지 기록이 있어 출발하
+    DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh pod
+    if stopped; then echo '정지 기록이 있어 내림'; 
+    nohup python3 cpu_log.py --out logs/cpu_t20.csv --match 
+    echo $! > logs/cpu.pid
+    echo 'pode3 시작' ; 
+2026-12-13 17:04:58 post: clean (WSL 15170 MB, Windows 12615 MB)
+2026-12-13 17:04:58 post: gz/ros2/nav2 processes outside this chain (left alone): 190515:bash /tmp/tmp.X8ulUHEtMR/bin/ssh -o BatchMode=yes -o Connect
+    stopped() { local s r=1; [ -e logs/estop.log ] || [ -L l
+      [ -f logs/estop.log ] || return 0; exec 7< logs/estop.
+      while read -r s <&7 || [ -n "$s" ]; do [[ $s =~ ^[0-9]
+    exec 8> logs/start.gate && flock 8 || exit 1
+    if stopped; then echo '이 시작보다 새 정지 기�
+    ./bag_record.sh start pode1 t20 8>&- || exit 1
+    if stopped; then echo '정지 기록이 있어 출발하
+    DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh pod
+    if stopped; then echo '정지 기록이 있어 내림'; 
+    nohup python3 cpu_log.py --out logs/cpu_t20.csv --match 
+    echo $! > logs/cpu.pid
+    echo 'pode1 시작' ; 190517:bash /tmp/tmp.X8ulUHEtMR/bin/ssh -o BatchMode=yes -o Connect
+    stopped() { local s r=1; [ -e logs/estop.log ] || [ -L l
+      [ -f logs/estop.log ] || return 0; exec 7< logs/estop.
+      while read -r s <&7 || [ -n "$s" ]; do [[ $s =~ ^[0-9]
+    exec 8> logs/start.gate && flock 8 || exit 1
+    if stopped; then echo '이 시작보다 새 정지 기�
+    ./bag_record.sh start pode2 t20 8>&- || exit 1
+    if stopped; then echo '정지 기록이 있어 출발하
+    PLAN_KEEP=0 DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./
+    if stopped; then echo '정지 기록이 있어 내림'; 
+    nohup python3 cpu_log.py --out logs/cpu_t20.csv --match 
+    echo $! > logs/cpu.pid
+    echo 'pode2 시작' ; 190518:bash /tmp/tmp.X8ulUHEtMR/bin/ssh -o BatchMode=yes -o Connect
+    stopped() { local s r=1; [ -e logs/estop.log ] || [ -L l
+      [ -f logs/estop.log ] || return 0; exec 7< logs/estop.
+      while read -r s <&7 || [ -n "$s" ]; do [[ $s =~ ^[0-9]
+    exec 8> logs/start.gate && flock 8 || exit 1
+    if stopped; then echo '이 시작보다 새 정지 기�
+    ./bag_record.sh start pode3 t20 8>&- || exit 1
+    if stopped; then echo '정지 기록이 있어 출발하
+    DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh pod
+    if stopped; then echo '정지 기록이 있어 내림'; 
+    nohup python3 cpu_log.py --out logs/cpu_t20.csv --match 
+    echo $! > logs/cpu.pid
+    echo 'pode3 시작' ; 
+2026-12-13 17:04:59 post: clean (WSL 15168 MB, Windows 12697 MB)
+2026-12-13 17:05:11 pre: ok (WSL 15170 MB, Windows 13030 MB)
+2026-12-13 17:11:41 post: clean (WSL 15184 MB, Windows 10927 MB)
+2026-12-13 17:11:42 post: clean (WSL 15179 MB, Windows 10929 MB)
+2026-12-13 17:11:55 pre: ok (WSL 15186 MB, Windows 11088 MB)
+2026-12-13 17:16:21 watch: low memory during a run (Windows 4488 MB, WSL 10841 MB): stopping this run
+2026-12-13 17:16:22 clear: 24 process(es): 206764:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch fleet_gz_sim; 206765:/usr/bin/python3 /opt/ros/jazzy/bin/ros2 bag record -o /home; 206814:gz sim -r -s -v 2 /home/pjw/gg_build/rs1210/aisle1213/src/in; 206815:/opt/ros/jazzy/lib/ros_gz_bridge/parameter_bridge /clock@ros; 206816:/opt/ros/jazzy/lib/robot_state_publisher/robot_state_publish; 206818:/opt/ros/jazzy/lib/rclcpp_components/component_container_iso; 206819:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 206820:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 206821:/opt/ros/jazzy/lib/robot_state_publisher/robot_state_publish; 206823:/opt/ros/jazzy/lib/rclcpp_components/component_container_iso; 206824:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 206825:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 206826:/opt/ros/jazzy/lib/robot_state_publisher/robot_state_publish; 206828:/opt/ros/jazzy/lib/rclcpp_components/component_container_iso; 206829:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 206832:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 206835:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 207366:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 207367:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 207368:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 207369:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 207370:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 207371:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 207372:/usr/bin/python3 /home/pjw/gg_build/rs1210/aisle1213/src/ins; 
+2026-12-13 17:16:40 post: clean (WSL 15186 MB, Windows 7264 MB)
+2026-12-13 17:16:45 pre: low memory, try 1/10 (WSL 15187 MB < 12000 or Windows 8040 MB < 10000): drop caches, wait 60s
+2026-12-13 17:17:51 pre: ok (WSL 15286 MB, Windows 17054 MB)
+2026-12-13 17:24:04 post: clean (WSL 15275 MB, Windows 18606 MB)
+2026-12-13 17:24:04 post: clean (WSL 15270 MB, Windows 18614 MB)
+2026-12-13 17:24:20 pre: ok (WSL 15276 MB, Windows 18613 MB)
+2026-12-13 17:30:43 post: clean (WSL 15259 MB, Windows 18782 MB)
+2026-12-13 17:30:43 post: clean (WSL 15262 MB, Windows 18776 MB)
+2026-12-13 17:30:56 pre: ok (WSL 15270 MB, Windows 18782 MB)
+2026-12-13 17:38:43 post: clean (WSL 15260 MB, Windows 18526 MB)
+2026-12-13 17:38:44 post: clean (WSL 15258 MB, Windows 18519 MB)
+2026-12-13 17:38:54 pre: ok (WSL 15267 MB, Windows 18522 MB)
+2026-12-13 17:45:11 post: clean (WSL 15259 MB, Windows 18424 MB)
+2026-12-13 17:45:11 post: clean (WSL 15259 MB, Windows 18420 MB)
+2026-12-13 17:45:22 pre: ok (WSL 15265 MB, Windows 18490 MB)
+2026-12-13 17:51:37 post: clean (WSL 15259 MB, Windows 18257 MB)
+2026-12-13 17:51:38 post: clean (WSL 15258 MB, Windows 18265 MB)
+2026-12-13 17:51:49 pre: ok (WSL 15263 MB, Windows 18262 MB)
+2026-12-13 18:00:59 post: clean (WSL 15251 MB, Windows 18032 MB)
+2026-12-13 18:01:00 post: clean (WSL 15250 MB, Windows 18027 MB)

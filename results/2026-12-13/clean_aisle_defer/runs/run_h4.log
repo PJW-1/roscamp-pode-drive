@@ -1,0 +1,50 @@
+2026-12-13 16:58:21 h4 start: N=1 first=1 build=/home/pjw/gg_build/rs1210/aisle1213/src/install domain=88 partition=ngc_h4_169001 chain=aisle1213_168520
+2026-12-13 16:58:21 1_off try 1 start
+2026-12-13 17:04:58 1_off try 1 check rc=0 {"run": "1_off", "invalid": []}
+2026-12-13 17:04:58 h4 judged 1 runs rc=1 -> /home/pjw/gz_runs/aisle1213/h4/judge.txt
+2026-12-13 17:04:58 h4 judge error rc=1 (see judge.err)
+2026-12-13 17:04:58 h4 end status=3
+2026-12-13 17:05:06 h4 start: N=1 first=1 build=/home/pjw/gg_build/rs1210/aisle1213/src/install domain=88 partition=ngc_h4_192914 chain=aisle1213_168520
+2026-12-13 17:05:06 1_on try 1 start
+2026-12-13 17:11:41 1_on try 1 check rc=0 {"run": "1_on", "invalid": []}
+2026-12-13 17:11:41 h4 judged 1 runs rc=1 -> /home/pjw/gz_runs/aisle1213/h4/judge.txt
+2026-12-13 17:11:41 h4 judge error rc=1 (see judge.err)
+2026-12-13 17:11:41 h4 end status=3
+2026-12-13 17:11:50 h4 start: N=1 first=2 build=/home/pjw/gg_build/rs1210/aisle1213/src/install domain=88 partition=ngc_h4_206459 chain=aisle1213_168520
+2026-12-13 17:11:50 2_on try 1 start
+2026-12-13 17:16:40 2_on try 1 check rc=3 {"run": "2_on", "invalid": ["MEMSTOP", "guard watcher stopped the run at 2026-12-13 17:16:21"]}
+2026-12-13 17:16:40 2_on try 2 start
+2026-12-13 17:24:04 2_on try 2 check rc=0 {"run": "2_on", "invalid": []}
+2026-12-13 17:24:04 h4 judged 2 runs rc=1 -> /home/pjw/gz_runs/aisle1213/h4/judge.txt
+2026-12-13 17:24:04 h4 judge error rc=1 (see judge.err)
+2026-12-13 17:24:04 h4 end status=3
+2026-12-13 17:24:15 h4 start: N=1 first=2 build=/home/pjw/gg_build/rs1210/aisle1213/src/install domain=88 partition=ngc_h4_214295 chain=aisle1213_168520
+2026-12-13 17:24:15 2_off try 1 start
+2026-12-13 17:30:43 2_off try 1 check rc=0 {"run": "2_off", "invalid": []}
+2026-12-13 17:30:43 h4 judged 2 runs rc=1 -> /home/pjw/gz_runs/aisle1213/h4/judge.txt
+2026-12-13 17:30:43 h4 judge error rc=1 (see judge.err)
+2026-12-13 17:30:43 h4 end status=3
+2026-12-13 17:30:51 h4 start: N=1 first=3 build=/home/pjw/gg_build/rs1210/aisle1213/src/install domain=88 partition=ngc_h4_217285 chain=aisle1213_168520
+2026-12-13 17:30:51 3_on try 1 start
+2026-12-13 17:38:43 3_on try 1 check rc=0 {"run": "3_on", "invalid": []}
+2026-12-13 17:38:43 h4 judged 3 runs rc=1 -> /home/pjw/gz_runs/aisle1213/h4/judge.txt
+2026-12-13 17:38:43 h4 judge error rc=1 (see judge.err)
+2026-12-13 17:38:43 h4 end status=3
+2026-12-13 17:38:49 h4 start: N=1 first=4 build=/home/pjw/gg_build/rs1210/aisle1213/src/install domain=88 partition=ngc_h4_220614 chain=aisle1213_168520
+2026-12-13 17:38:49 4_on try 1 start
+2026-12-13 17:45:11 4_on try 1 check rc=0 {"run": "4_on", "invalid": []}
+2026-12-13 17:45:11 h4 judged 4 runs rc=1 -> /home/pjw/gz_runs/aisle1213/h4/judge.txt
+2026-12-13 17:45:11 h4 judge error rc=1 (see judge.err)
+2026-12-13 17:45:11 h4 end status=3
+2026-12-13 17:45:17 h4 start: N=1 first=3 build=/home/pjw/gg_build/rs1210/aisle1213/src/install domain=88 partition=ngc_h4_223595 chain=aisle1213_168520
+2026-12-13 17:45:17 3_off try 1 start
+2026-12-13 17:51:37 3_off try 1 check rc=0 {"run": "3_off", "invalid": []}
+2026-12-13 17:51:37 h4 judged 3 runs rc=1 -> /home/pjw/gz_runs/aisle1213/h4/judge.txt
+2026-12-13 17:51:37 h4 judge error rc=1 (see judge.err)
+2026-12-13 17:51:37 h4 end status=3
+2026-12-13 17:51:44 h4 start: N=1 first=5 build=/home/pjw/gg_build/rs1210/aisle1213/src/install domain=88 partition=ngc_h4_226578 chain=aisle1213_168520
+2026-12-13 17:51:44 5_on try 1 start
+2026-12-13 18:00:59 5_on try 1 check rc=0 {"run": "5_on", "invalid": []}
+2026-12-13 18:00:59 h4 judged 5 runs rc=1 -> /home/pjw/gz_runs/aisle1213/h4/judge.txt
+2026-12-13 18:00:59 h4 judge error rc=1 (see judge.err)
+2026-12-13 18:00:59 h4 end status=3

@@ -1,0 +1,48 @@
+2026-12-13 16:58:19 slot 1 taken by pid 168520 (aisle1213) tools=e7d0e344ba0e743cecfcc5c790456c259eb34584 build=bfc7797da9dccb8403690f49c2cafb8fe124e32c at /home/pjw/gg_build/rs1210/aisle1213/src/install kit=a20c966e7f8a0dc02fcdfa23ba9f4cd712834a19
+2026-12-13 17:04:59 off_run1 runner rc=3
+2026-12-13 17:05:00 off_run1 h4_judge rc=1
+2026-12-13 17:05:00 off_run1 dock rc=1
+2026-12-13 17:05:05 off_run1 aisle_stand rc=0 max_stand_in_region_s=3.604 sum_stand_in_region_s=3.60 max_stand_any_s=13.30 CLEAN_STUCK=0
+2026-12-13 17:05:05 off_run1 judged: {"mode": "off", "run": "1_off", "record": {"h4_clean_stuck_sum_0_raw": true, "d1_raw": true, "dock_front_events": 0, "replay_valid": true, "max_stand_in_region_s": 3.604000000000042, "sum_stand_in_region_s": 3.604000000000042, "clean_stuck": 0, "lap_s": 308.8, "lap_lines": [14, 14], "lap_skipped": [], "line_skipped_count": 0, "aisle_deferrals": 0, "shipped": 8, "last_shipped_t": 289.808}, "reasons": [], "undetermined": "h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count", "verdict": "UNDETERMINED"}
+2026-12-13 17:11:42 on_run1 runner rc=3
+2026-12-13 17:11:43 on_run1 h4_judge rc=1
+2026-12-13 17:11:43 on_run1 dock rc=1
+2026-12-13 17:11:49 on_run1 aisle_stand rc=0 max_stand_in_region_s=10.592 sum_stand_in_region_s=10.59 max_stand_any_s=10.59 CLEAN_STUCK=0
+2026-12-13 17:11:49 on_run1 judged: {"mode": "on", "run": "1_on", "record": {"h4_clean_stuck_sum_0_raw": true, "d1_raw": true, "dock_front_events": 0, "replay_valid": true, "max_stand_in_region_s": 10.592000000000041, "sum_stand_in_region_s": 10.592000000000041, "clean_stuck": 0, "lap_s": 313.3, "lap_lines": [14, 14], "lap_skipped": [], "line_skipped_count": 0, "aisle_deferrals": 1, "shipped": 8, "last_shipped_t": 286.004}, "reasons": ["aisle_stand_10.592s_over_5"], "undetermined": "h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count", "verdict": "FAIL"}
+2026-12-13 17:24:04 on_run2 runner rc=3
+2026-12-13 17:24:06 on_run2 h4_judge rc=1
+2026-12-13 17:24:06 on_run2 dock rc=1
+2026-12-13 17:24:14 on_run2 aisle_stand rc=0 max_stand_in_region_s=13.724 sum_stand_in_region_s=13.72 max_stand_any_s=18.00 CLEAN_STUCK=0
+2026-12-13 17:24:14 on_run2 judged: {"mode": "on", "run": "2_on", "record": {"h4_clean_stuck_sum_0_raw": true, "d1_raw": true, "dock_front_events": 0, "replay_valid": true, "max_stand_in_region_s": 13.72399999999999, "sum_stand_in_region_s": 13.72399999999999, "clean_stuck": 0, "lap_s": 299.4, "lap_lines": [14, 14], "lap_skipped": [], "line_skipped_count": 0, "aisle_deferrals": 1, "shipped": 8, "last_shipped_t": 284.5}, "reasons": ["aisle_stand_13.724s_over_5"], "undetermined": "h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count", "verdict": "FAIL"}
+2026-12-13 17:30:43 off_run2 runner rc=3
+2026-12-13 17:30:44 off_run2 h4_judge rc=1
+2026-12-13 17:30:44 off_run2 dock rc=1
+2026-12-13 17:30:50 off_run2 aisle_stand rc=0 max_stand_in_region_s=3.572 sum_stand_in_region_s=3.57 max_stand_any_s=13.20 CLEAN_STUCK=0
+2026-12-13 17:30:50 off_run2 judged: {"mode": "off", "run": "2_off", "record": {"h4_clean_stuck_sum_0_raw": true, "d1_raw": true, "dock_front_events": 0, "replay_valid": true, "max_stand_in_region_s": 3.5720000000000027, "sum_stand_in_region_s": 3.5720000000000027, "clean_stuck": 0, "lap_s": 308.3, "lap_lines": [14, 14], "lap_skipped": [], "line_skipped_count": 0, "aisle_deferrals": 0, "shipped": 8, "last_shipped_t": 286.004}, "reasons": [], "undetermined": "h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count", "verdict": "UNDETERMINED"}
+2026-12-13 17:38:44 on_run3 runner rc=3
+2026-12-13 17:38:45 on_run3 h4_judge rc=1
+2026-12-13 17:38:45 on_run3 dock rc=1
+2026-12-13 17:38:48 on_run3 aisle_stand rc=0 max_stand_in_region_s=0.000 sum_stand_in_region_s=0.00 max_stand_any_s=14.40 CLEAN_STUCK=0
+2026-12-13 17:38:48 on_run3 judged: {"mode": "on", "run": "3_on", "record": {"h4_clean_stuck_sum_0_raw": true, "d1_raw": true, "dock_front_events": 0, "replay_valid": true, "max_stand_in_region_s": 0.0, "sum_stand_in_region_s": 0.0, "clean_stuck": 0, "lap_s": 395.8, "lap_lines": [13, 14], "lap_skipped": ["13"], "line_skipped_count": 1, "aisle_deferrals": 1, "shipped": 8, "last_shipped_t": 271.0}, "reasons": ["lines_skipped"], "undetermined": "h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count", "verdict": "FAIL"}
+2026-12-13 17:45:11 on_run4 runner rc=3
+2026-12-13 17:45:12 on_run4 h4_judge rc=1
+2026-12-13 17:45:12 on_run4 dock rc=1
+2026-12-13 17:45:16 on_run4 aisle_stand rc=0 max_stand_in_region_s=7.692 sum_stand_in_region_s=7.69 max_stand_any_s=7.69 CLEAN_STUCK=0
+2026-12-13 17:45:16 on_run4 judged: {"mode": "on", "run": "4_on", "record": {"h4_clean_stuck_sum_0_raw": true, "d1_raw": true, "dock_front_events": 0, "replay_valid": true, "max_stand_in_region_s": 7.692000000000007, "sum_stand_in_region_s": 7.692000000000007, "clean_stuck": 0, "lap_s": 306.0, "lap_lines": [14, 14], "lap_skipped": [], "line_skipped_count": 0, "aisle_deferrals": 1, "shipped": 8, "last_shipped_t": 282.604}, "reasons": ["aisle_stand_7.692s_over_5"], "undetermined": "h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count", "verdict": "FAIL"}
+2026-12-13 17:51:38 off_run3 runner rc=3
+2026-12-13 17:51:38 off_run3 h4_judge rc=1
+2026-12-13 17:51:38 off_run3 dock rc=1
+2026-12-13 17:51:43 off_run3 aisle_stand rc=0 max_stand_in_region_s=3.700 sum_stand_in_region_s=3.70 max_stand_any_s=12.70 CLEAN_STUCK=0
+2026-12-13 17:51:43 off_run3 judged: {"mode": "off", "run": "3_off", "record": {"h4_clean_stuck_sum_0_raw": true, "d1_raw": true, "dock_front_events": 0, "replay_valid": true, "max_stand_in_region_s": 3.6999999999999886, "sum_stand_in_region_s": 3.6999999999999886, "clean_stuck": 0, "lap_s": 304.0, "lap_lines": [14, 14], "lap_skipped": [], "line_skipped_count": 0, "aisle_deferrals": 0, "shipped": 8, "last_shipped_t": 287.004}, "reasons": [], "undetermined": "h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count", "verdict": "UNDETERMINED"}
+2026-12-13 18:01:00 on_run5 runner rc=3
+2026-12-13 18:01:01 on_run5 h4_judge rc=1
+2026-12-13 18:01:01 on_run5 dock rc=1
+2026-12-13 18:01:04 on_run5 aisle_stand rc=0 max_stand_in_region_s=0.000 sum_stand_in_region_s=0.00 max_stand_any_s=14.50 CLEAN_STUCK=0
+2026-12-13 18:01:04 on_run5 judged: {"mode": "on", "run": "5_on", "record": {"h4_clean_stuck_sum_0_raw": true, "d1_raw": true, "dock_front_events": 0, "replay_valid": true, "max_stand_in_region_s": 0.0, "sum_stand_in_region_s": 0.0, "clean_stuck": 0, "lap_s": 477.2, "lap_lines": [12, 14], "lap_skipped": ["12", "13"], "line_skipped_count": 2, "aisle_deferrals": 1, "shipped": 8, "last_shipped_t": 273.404}, "reasons": ["lines_skipped"], "undetermined": "h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count", "verdict": "FAIL"}
+{"off_runs": 3, "on_runs": 5, "reasons": [], "undetermined": ["0 usable off runs for the baseline, 2 needed", "CLEAN_STUCK means not available"], "off_used": [], "off_lap_mean_s": null, "off_last_shipped_mean_t": null, "off_stuck_per_run": null, "on_stuck_per_run": 0.0, "verdict": "FAIL"}
+1_on FAIL ['aisle_stand_10.592s_over_5'] ['h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count']
+2_on FAIL ['aisle_stand_13.724s_over_5'] ['h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count']
+3_on FAIL ['lines_skipped'] ['h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count']
+4_on FAIL ['aisle_stand_7.692s_over_5'] ['h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count']
+5_on FAIL ['lines_skipped'] ['h4: judge_one.jsonl missing, invalid or without a summary line; dock record has no no_source count']
+2026-12-13 18:01:04 aisle1213 end final=4 (0 합격, 4 불합격, 3 판정 못 함); slot 1 released

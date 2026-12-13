@@ -1,0 +1,9 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.065 m from EXPRESS, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express_front from O_X to O_F passes 0.065 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_front from O_IN to O_F passes 0.079 m from EXPRESS, inside the body radius 0.085, but does not list it
+replay_same=True record_lines=15154 produced_lines=15154 first_diff_line=None record_cut=False record_end_t=489.2 scenario_end_t=488.40000000000003 record_complete=True
+  stand 144.40 -> 145.50 = 1.100 s in_region=False open=False ended_by=admitted at (0.706, 0.545) reasons: "pode1's base passes near" .. "pode1's base passes near"
+  stand 154.60 -> 169.10 = 14.496 s in_region=False open=False ended_by=admitted at (0.583, 0.604) reasons: "pode2's base passes near" .. "pode2's base passes near"
+max_stand_in_region_s=0.000 sum_stand_in_region_s=0.00 max_stand_any_s=14.50 CLEAN_STUCK=0
+first lap done t=488.208 skipped=2 deferred=8 (aisle 1) shipped=8 last_shipped_t=273.404

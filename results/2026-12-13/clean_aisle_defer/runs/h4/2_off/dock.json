@@ -1,0 +1,112 @@
+{
+ "verdict": "FAIL",
+ "items": {
+  "D1 every WORK/OUTBOUND dock comes from its front spot": false,
+  "D2 no dock failure (DOCK_FAILED, dock GOAL_RETRY, DOCK_REAPPROACH, ROBOT_ISOLATED all 0)": true,
+  "D3 DOCKED at WORK >= 8 and at OUTBOUND >= 8": true
+ },
+ "events": "/home/pjw/gz_runs/aisle1213/rejudge_68e655d9d501/h4/2_off/events.csv",
+ "record": {
+  "docked": {
+   "WORK": 8,
+   "OUTBOUND": 8
+  },
+  "dock_front": {},
+  "dock_failed": 0,
+  "robot_isolated": 0,
+  "goal_retry_dock": 0,
+  "goal_retry_other": 1,
+  "dock_reapproach": 0,
+  "no_source": 0,
+  "x_cm_max": 4.3,
+  "d1_bad": [
+   {
+    "row": 31,
+    "robot": "pode1",
+    "at": "WORK",
+    "prev": null
+   },
+   {
+    "row": 53,
+    "robot": "pode2",
+    "at": "WORK",
+    "prev": [
+     "DOCK_QUEUED",
+     "WORK is busy, waits at Q1"
+    ]
+   },
+   {
+    "row": 58,
+    "robot": "pode1",
+    "at": "OUTBOUND",
+    "prev": [
+     "DOCKED",
+     "at WORK: x 0.4 cm, y -3.1 cm, yaw 0.0 deg"
+    ]
+   },
+   {
+    "row": 86,
+    "robot": "pode2",
+    "at": "OUTBOUND",
+    "prev": [
+     "DOCK_QUEUED",
+     "OUTBOUND is busy, waits at O_X"
+    ]
+   },
+   {
+    "row": 111,
+    "robot": "pode1",
+    "at": "WORK",
+    "prev": [
+     "DOCKED",
+     "at OUTBOUND: x 0.0 cm, y -0.6 cm, yaw 0.0 deg"
+    ]
+   },
+   {
+    "row": 132,
+    "robot": "pode2",
+    "at": "WORK",
+    "prev": [
+     "DOCK_QUEUED",
+     "WORK is busy, waits at Q2"
+    ]
+   },
+   {
+    "row": 152,
+    "robot": "pode1",
+    "at": "OUTBOUND",
+    "prev": [
+     "DOCKED",
+     "at WORK: x 0.7 cm, y -3.5 cm, yaw 0.0 deg"
+    ]
+   },
+   {
+    "row": 179,
+    "robot": "pode2",
+    "at": "OUTBOUND",
+    "prev": [
+     "DOCK_QUEUED",
+     "OUTBOUND is busy, waits at O_X"
+    ]
+   },
+   {
+    "row": 199,
+    "robot": "pode1",
+    "at": "WORK",
+    "prev": [
+     "DOCKED",
+     "at OUTBOUND: x -2.7 cm, y -0.1 cm, yaw 0.0 deg"
+    ]
+   },
+   {
+    "row": 219,
+    "robot": "pode2",
+    "at": "WORK",
+    "prev": [
+     "DOCK_QUEUED",
+     "WORK is busy, waits at Q2"
+    ]
+   }
+  ]
+ }
+}

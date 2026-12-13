@@ -1,0 +1,62 @@
+{
+ "off_runs": 3,
+ "on_runs": 5,
+ "reasons": [],
+ "undetermined": [],
+ "off_used": [
+  "1_off",
+  "2_off",
+  "3_off"
+ ],
+ "off_lap_mean_s": 307.03333333333336,
+ "off_last_shipped_mean_t": 287.60533333333336,
+ "off_stuck_per_run": 0.0,
+ "on": [
+  {
+   "run": "1_on",
+   "reasons": [
+    "aisle_stand_10.592s_over_5"
+   ],
+   "undetermined": [],
+   "verdict": "FAIL"
+  },
+  {
+   "run": "2_on",
+   "reasons": [
+    "h4:wall_shelf_gap_over_0",
+    "aisle_stand_13.724s_over_5"
+   ],
+   "undetermined": [],
+   "verdict": "FAIL"
+  },
+  {
+   "run": "3_on",
+   "reasons": [
+    "h4:wall_shelf_gap_over_0",
+    "lines_skipped",
+    "lap_395.8s_over_off_mean_307.0+60"
+   ],
+   "undetermined": [],
+   "verdict": "FAIL"
+  },
+  {
+   "run": "4_on",
+   "reasons": [
+    "aisle_stand_7.692s_over_5"
+   ],
+   "undetermined": [],
+   "verdict": "FAIL"
+  },
+  {
+   "run": "5_on",
+   "reasons": [
+    "lines_skipped",
+    "lap_477.2s_over_off_mean_307.0+60"
+   ],
+   "undetermined": [],
+   "verdict": "FAIL"
+  }
+ ],
+ "on_stuck_per_run": 0.0,
+ "verdict": "FAIL"
+}

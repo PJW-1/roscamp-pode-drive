@@ -1,0 +1,48 @@
+tools 68e655d9d5018a3dfd8baf8652013211863429f7
+h4_judge /home/pjw/gg_build/rs1210/aisle1213/src/results/2026-12-11/narrow_gap_costmap/scripts/h4/h4_judge.py (same bytes as the kit copy)
+/home/pjw/gz_runs/aisle1213/h4/1_off/run_meta.txt: 3 bad byte runs replaced
+off_run1 h4_judge rc=4
+off_run1 dock rc=1
+off_run1 stand rc=0 max_stand_in_region_s=3.604 sum_stand_in_region_s=3.60 max_stand_any_s=13.30 CLEAN_STUCK=0
+off_run1 FAIL ['h4:wall_shelf_gap_over_0'] None
+/home/pjw/gz_runs/aisle1213/h4/2_off/run_meta.txt: 0 bad byte runs replaced
+off_run2 h4_judge rc=4
+off_run2 dock rc=1
+off_run2 stand rc=0 max_stand_in_region_s=3.572 sum_stand_in_region_s=3.57 max_stand_any_s=13.20 CLEAN_STUCK=0
+off_run2 FAIL ['h4:wall_shelf_gap_over_0'] None
+/home/pjw/gz_runs/aisle1213/h4/3_off/run_meta.txt: 0 bad byte runs replaced
+off_run3 h4_judge rc=4
+off_run3 dock rc=1
+off_run3 stand rc=0 max_stand_in_region_s=3.700 sum_stand_in_region_s=3.70 max_stand_any_s=12.70 CLEAN_STUCK=0
+off_run3 FAIL ['h4:wall_shelf_gap_over_0'] None
+/home/pjw/gz_runs/aisle1213/h4/1_on/run_meta.txt: 0 bad byte runs replaced
+on_run1 h4_judge rc=0
+on_run1 dock rc=1
+on_run1 stand rc=0 max_stand_in_region_s=10.592 sum_stand_in_region_s=10.59 max_stand_any_s=10.59 CLEAN_STUCK=0
+on_run1 FAIL ['aisle_stand_10.592s_over_5'] None
+/home/pjw/gz_runs/aisle1213/h4/2_on/run_meta.txt: 0 bad byte runs replaced
+on_run2 h4_judge rc=4
+on_run2 dock rc=1
+on_run2 stand rc=0 max_stand_in_region_s=13.724 sum_stand_in_region_s=13.72 max_stand_any_s=18.00 CLEAN_STUCK=0
+on_run2 FAIL ['h4:wall_shelf_gap_over_0', 'aisle_stand_13.724s_over_5'] None
+/home/pjw/gz_runs/aisle1213/h4/3_on/run_meta.txt: 0 bad byte runs replaced
+on_run3 h4_judge rc=4
+on_run3 dock rc=1
+on_run3 stand rc=0 max_stand_in_region_s=0.000 sum_stand_in_region_s=0.00 max_stand_any_s=14.40 CLEAN_STUCK=0
+on_run3 FAIL ['h4:wall_shelf_gap_over_0', 'lines_skipped'] None
+/home/pjw/gz_runs/aisle1213/h4/4_on/run_meta.txt: 0 bad byte runs replaced
+on_run4 h4_judge rc=0
+on_run4 dock rc=1
+on_run4 stand rc=0 max_stand_in_region_s=7.692 sum_stand_in_region_s=7.69 max_stand_any_s=7.69 CLEAN_STUCK=0
+on_run4 FAIL ['aisle_stand_7.692s_over_5'] None
+/home/pjw/gz_runs/aisle1213/h4/5_on/run_meta.txt: 0 bad byte runs replaced
+on_run5 h4_judge rc=0
+on_run5 dock rc=1
+on_run5 stand rc=0 max_stand_in_region_s=0.000 sum_stand_in_region_s=0.00 max_stand_any_s=14.50 CLEAN_STUCK=0
+on_run5 FAIL ['lines_skipped'] None
+{"off_runs": 3, "on_runs": 5, "reasons": [], "undetermined": [], "off_used": ["1_off", "2_off", "3_off"], "off_lap_mean_s": 307.03333333333336, "off_last_shipped_mean_t": 287.60533333333336, "off_stuck_per_run": 0.0, "on_stuck_per_run": 0.0, "verdict": "FAIL"}
+1_on FAIL ['aisle_stand_10.592s_over_5'] 
+2_on FAIL ['h4:wall_shelf_gap_over_0', 'aisle_stand_13.724s_over_5'] 
+3_on FAIL ['h4:wall_shelf_gap_over_0', 'lines_skipped', 'lap_395.8s_over_off_mean_307.0+60'] 
+4_on FAIL ['aisle_stand_7.692s_over_5'] 
+5_on FAIL ['lines_skipped', 'lap_477.2s_over_off_mean_307.0+60'] 
