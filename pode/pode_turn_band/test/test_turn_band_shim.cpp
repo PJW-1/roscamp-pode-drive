@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "geometry_msgs/msg/transform_stamped.hpp"
 #include "nav2_costmap_2d/costmap_2d_ros.hpp"
 #include "pode_turn_band/turn_band_shim.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -549,6 +550,29 @@ TEST_F(TurnBandTest, NearestPointSkipsALaterStretchThatPassesByTheRobot)
   shim_->setPlan(path);
   const auto o = shim_->computeVelocityCommands(pose(), vel(1.0), nullptr);
   EXPECT_TRUE(passed(o));
+}
+
+// 경로가 map, 로봇이 odom일 때(Gazebo · 실물과 같은 틀): 길 첫 점에 선 로봇은 옛 규칙과 같은 점을 보고 띠를 낸다
+// (12-13 18:0x Gazebo 판에서 고친 TB의 band_cycles가 0이라 확인)
+TEST_F(TurnBandTest, PathInMapRobotInOdomStillGivesTheBand)
+{
+  makeOn();
+  geometry_msgs::msg::TransformStamped t;
+  t.header.frame_id = "map";
+  t.child_frame_id = "odom";
+  t.transform.translation.x = 0.5;
+  t.transform.translation.y = 0.6;
+  t.transform.rotation.w = 1.0;
+  tf_->setTransform(t, "test", true);
+  auto path = plan(50.0, 2.0, "map");
+  for (auto & q : path.poses) {
+    q.pose.position.x += 0.5;
+    q.pose.position.y += 0.6;
+  }
+  shim_->setPlan(path);
+  const auto o = shim_->computeVelocityCommands(pose(), vel(1.0), nullptr);
+  EXPECT_FALSE(passed(o));
+  EXPECT_NEAR(o.twist.linear.x, lineV(50.0), 1e-6);
 }
 
 // 속도 한계도 구간 v를 자른다
