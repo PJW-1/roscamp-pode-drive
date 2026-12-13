@@ -7,6 +7,7 @@
 #   2 실행기가 90 s 뒤에도 살아 있으면: launch 묶음(launch에 INT → 60 s → TERM → 5 s → KILL), bag · mover 묶음
 #     (INT → 30 s → TERM → 5 s → KILL)을 먼저 끄고, 그다음에야 실행기를 KILL한다(Gazebo가 살아 있는 채 잠금이 풀리지 않게).
 #     묶음 안의 프로세스는 환경 GZ_PARTITION이 이 판 값인 것만 신호한다(PID가 남에게 다시 쓰였으면 건너뛰고 적는다).
+#   2b AMCL 리더(ca_amcl_params.py, 실행기가 setsid로 띄움, 잠금 fd 없음): 이 판 GZ_PARTITION이고 명령 줄이 맞으면 TERM.
 #   3 남은 ros2 bag record · ros2 launch · gz sim 가운데 환경 ROS_DOMAIN_ID가 이 판 도메인인 것: PID와 명령 줄을 찍고 INT → 10 s → KILL.
 # 다른 도메인 프로세스는 건드리지 않는다. 판정은 하지 않는다(판 폴더는 그대로 둔다).
 [ -f "${1:-}/pids.txt" ] || { echo "usage: stop_ca.sh <run folder with pids.txt>"; exit 2; }
@@ -16,7 +17,7 @@ get() { awk -v k="$1" -v f="${2:-2}" '$1 == k {print $f}' "$P" | tail -n 1; }
 start_time() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20; }
 cmd() { tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | cut -c1-200; }
 log() { echo "$(date -Is) stop_ca: $*" >> "$RUN_DIR/run_meta.txt"; echo "$*"; }
-runner=$(get runner); runner_t=$(get runner 3); launch=$(get launch); bag=$(get bag); mover=$(get mover)
+runner=$(get runner); runner_t=$(get runner 3); launch=$(get launch); bag=$(get bag); mover=$(get mover); amcl=$(get amcl_params)
 dom=$(get domain); part=$(get partition)
 case $dom in [7-9][0-9]) ;; *) echo "bad domain '$dom' in $P"; exit 2 ;; esac
 log "runner=$runner launch=$launch bag=$bag mover=$mover domain=$dom partition=$part"
@@ -62,6 +63,13 @@ fi
 stop_members "$launch" 60 launch
 stop_members "$bag" 30
 stop_members "$mover" 30
+if [ -n "$amcl" ] && kill -0 "$amcl" 2>/dev/null; then
+  case $(cmd "$amcl") in
+    *ca_amcl_params.py*) if mine "$amcl"; then log "TERM amcl reader $amcl"; kill -TERM "$amcl"
+                         else log "amcl reader $amcl is not of this run, not signalled"; fi ;;
+    *) log "PID $amcl is no longer this run's amcl reader, not signalled: $(cmd "$amcl")" ;;
+  esac
+fi
 
 in_domain() {
   local p

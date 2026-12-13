@@ -826,3 +826,39 @@ def test_amcl_record_matches_only_on_z_hit_and_z_rand(tmp_path):
     assert match is True and differ == {"max_beams": [120, 60]}
     assert ap.compare(dict(real, z_rand=0.5000000001), real)[0] is True
     assert ap.compare(None, real) == (None, {})
+
+
+
+def _real6():
+    return {"z_hit": 0.5, "z_rand": 0.5, "max_beams": 60, "laser_max_range": 100.0, "update_min_d": 0.15, "update_min_a": 0.1}
+
+
+def test_amcl_not_set_counts_as_not_read_not_as_a_match():
+    # Codex 12-13 15:28: Jazzy parameter_value_to_python은 NOT_SET을 None으로 준다
+    import ca_amcl_params as ap
+    real = _real6()
+    assert ap.compare(dict(real, z_rand=None), real)[0] is None
+    assert ap.compare(dict(real, z_hit=None), dict(real, z_hit=None))[0] is None
+    assert ap.compare(dict(real, max_beams=None), real)[0] is True
+
+
+def test_amcl_reference_must_hold_the_named_real_values():
+    # 기준 YAML 자체가 옛 값이면 시뮬과 기준이 같이 바뀌어 거짓 일치가 된다(Codex 12-13 15:28)
+    import ca_amcl_params as ap
+    old = dict(_real6(), z_hit=0.95, z_rand=0.05)
+    match, differ = ap.compare(dict(old), old)
+    assert match is False and differ == {"z_hit": [0.95, 0.5], "z_rand": [0.05, 0.5]}
+    assert ap.NAMED == {"z_hit": 0.5, "z_rand": 0.5}
+
+
+def test_amcl_status_of_a_run_folder(tmp_path):
+    import json as js
+    import ca_amcl_params as ap
+    f = tmp_path / "amcl_params.json"
+    assert ap.status(f) == "unread"
+    f.write_text("{bad", encoding="utf-8")
+    assert ap.status(f) == "unread"
+    for match, want in ((True, "match"), (False, "differ"), (None, "unread")):
+        f.write_text(js.dumps({"match": match}), encoding="utf-8")
+        assert ap.status(f) == want
+    assert ap.main(["--status", str(f)]) == 4

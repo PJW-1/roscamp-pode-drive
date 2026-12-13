@@ -10,6 +10,7 @@
 #   pids.txt에 실행기 PID · 시작 시각, 도메인, GZ_PARTITION, launch · bag · ca_mover 묶음 번호를 적는다(stop_ca.sh가 읽는다).
 #   실행기는 launch가 일찍 끝나도 다시 띄우지 않는다(한 번 부를 때 한 판).
 # 끝 코드: ca_judge.py 그대로(0 합격, 4 불합격, 5 무효 · 도구 오류), 1 설정 · precheck · 잠금 실패, 2 사용법.
+#   AMCL(README 1.1): 판 안에 /pode3/amcl 값을 못 읽었으면 0 · 4를 5로, z_hit · z_rand가 실물 값과 다르면 1로 바꾼다.
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # shellcheck disable=SC1091
 . "$HERE/ca_lib.sh"
@@ -99,4 +100,10 @@ left=$(leftover_in_domain "$DOMAIN")
 heavy_unlock
 python3 "$HERE/ca_judge.py" "$OUT" --json "$OUT/judge.json" > "$OUT/judge.txt" 2> "$OUT/judge.err"; rc=$?
 say "[$RUN] judge rc=$rc $(head -c 400 "$OUT/judge.txt")"
+am=$(python3 "$HERE/ca_amcl_params.py" --status "$OUT/amcl_params.json" 2>/dev/null)
+case $am in  # README 1.1: z_hit · z_rand가 실물 값과 다르면 설정 실패(1), 판 안에 못 읽었으면 무효(5)
+  match) ;;
+  differ) say "[$RUN] AMCL z_hit or z_rand differ from the real values: setup failure (exit 1)"; echo "[$RUN] AMCL differ: exit 1" >> "$OUT/run_meta.txt"; rc=1 ;;
+  *) if [ "$rc" = 0 ] || [ "$rc" = 4 ]; then say "[$RUN] AMCL values not read in the run: invalid (exit 5)"; echo "[$RUN] AMCL not read: exit 5" >> "$OUT/run_meta.txt"; rc=5; fi ;;
+esac
 exit $rc

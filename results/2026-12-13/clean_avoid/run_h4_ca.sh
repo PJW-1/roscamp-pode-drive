@@ -11,6 +11,7 @@
 # 사용(WSL): CA_INSTALL=<install> bash run_h4_ca.sh <번호> <도메인 70..99>   판 폴더 $CA_RUNS/h4/<번호>_on
 #   (h4_judge.py가 판 폴더 이름 첫 마디를 번호로 읽는다)
 # 끝 코드: h4ca_judge.py 그대로(0 합격, 4 불합격, 5 무효 · 도구 오류), 1 설정 · precheck · 잠금 실패, 2 사용법.
+#   AMCL(README 1.1): 판 안에 /pode3/amcl 값을 못 읽었으면 0 · 4를 5로, z_hit · z_rand가 실물 값과 다르면 1로 바꾼다.
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # shellcheck disable=SC1091
 . "$HERE/ca_lib.sh"
@@ -125,4 +126,10 @@ left=$(leftover_in_domain "$DOMAIN")
 heavy_unlock
 python3 "$HERE/h4ca_judge.py" "$OUT" --json "$OUT/judge.json" > "$OUT/judge.txt" 2> "$OUT/judge.err"; jrc=$?
 say "[${NUM}_on] judge rc=$jrc $(tail -n 1 "$OUT/judge.txt" | head -c 400)"
+am=$(python3 "$HERE/ca_amcl_params.py" --status "$OUT/amcl_params.json" 2>/dev/null)
+case $am in  # README 1.1: z_hit · z_rand가 실물 값과 다르면 설정 실패(1), 판 안에 못 읽었으면 무효(5)
+  match) ;;
+  differ) say "[${NUM}_on] AMCL z_hit or z_rand differ from the real values: setup failure (exit 1)"; echo "[${NUM}_on] AMCL differ: exit 1" >> "$OUT/run_meta.txt"; jrc=1 ;;
+  *) if [ "$jrc" = 0 ] || [ "$jrc" = 4 ]; then say "[${NUM}_on] AMCL values not read in the run: invalid (exit 5)"; echo "[${NUM}_on] AMCL not read: exit 5" >> "$OUT/run_meta.txt"; jrc=5; fi ;;
+esac
 exit $jrc
