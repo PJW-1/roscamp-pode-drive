@@ -8,7 +8,8 @@
 #   판 폴더 ~/gz_runs/<빌드 이름>, 묶음 기록 ~/gz_runs/<빌드 이름>_batch.log. 실행기가 판마다 무거운 작업 잠금을 쥐고 놓는다.
 # 멈춤(사용자 12-13 18:30: "멈추는 경우는 같은 도구 · 안전 실패가 두 번일 때뿐"): 실패를 종류별로 센다. 같은 종류가 묶음에서
 #   두 번째면 멈춘다. 첫 번째면 그 판 폴더를 옮기고(<판>_failN · <판>_invN) 같은 판을 다시 돈다. 종류:
-#   도구: tool:judge_error(판정기 tool_error), tool:mode(청소 장면 판정 모드가 이 묶음 모드가 아님), tool:amcl_differ(z_hit · z_rand가
+#   도구: tool:judge_error(판정기 tool_error), tool:mode(청소 장면 판정 모드가 이 묶음 모드가 아님), tool:switch(판 파라미터
+#     사본의 clean_avoid_path_check가 이 묶음 모드와 다름), tool:amcl_differ(z_hit · z_rand가
 #     실물 값과 다름), 실행기 끝 코드 1 · 2는 run_meta.txt 까닭 줄로 나눈다(tool:precheck, tool:params, tool:setup_<첫 낱말>,
 #     tool:runner_rc<끝 코드>: 잠금 · 사용법처럼 까닭 줄이 없는 것)
 #   측정(무효 판, 끝 코드 5. 판을 잴 수 없었던 도구 실패로 센다): tool:invalid_rtf, tool:invalid_end, tool:invalid_pose,
@@ -115,14 +116,22 @@ runner_kind() {  # $1 판 폴더, $2 끝 코드 -> 실행기 실패 종류(run_m
   elif grep -q "^setup failed: " "$m" 2>/dev/null; then echo "tool:setup_$(grep -m1 '^setup failed: ' "$m" | awk '{print $3}' | tr -cd 'A-Za-z0-9_')"
   else echo "tool:runner_rc$2"; fi
 }
+switch_ok() {  # $1 판 폴더, $2 종류 -> 판 관제 파라미터 사본의 clean_avoid_path_check(YAML로 읽음)가 이 묶음 모드와 맞는가
+  local pf=$1/fleet_params.yaml; [ "$2" = h4 ] && pf=$1/h4_fleet_params.yaml
+  python3 - "$pf" "$MODE" <<'PY'
+import sys, yaml
+try:
+    on = (yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}).get("clean_avoid_path_check", False)
+except Exception:
+    sys.exit(1)
+sys.exit(0 if (on is True) == (sys.argv[2] == "path") else 1)
+PY
+}
 settings_ok() {  # $1 판 폴더, $2 종류 -> 이 묶음 설정(바퀴, 판정 모드)으로 돈 판이고 안전 실패 표시가 없는가
   [ -z "$(safety_of "$1")" ] || return 1
   grep -q "wheel_shape:=$WHEEL" "$1/run_meta.txt" 2>/dev/null || return 1
   # 길 검사 모드면 그 판 관제 파라미터 사본에 스위치가 켜져 있어야 하고, 건너뛰기 모드면 켜져 있지 않아야 한다
-  local pf=$1/fleet_params.yaml; [ "$2" = h4 ] && pf=$1/h4_fleet_params.yaml
-  [ -f "$pf" ] || return 1
-  if [ "$MODE" = path ]; then grep -qE "^clean_avoid_path_check: true( |\$)" "$pf" || return 1
-  else ! grep -qE "^clean_avoid_path_check: true( |\$)" "$pf" || return 1; fi
+  switch_ok "$1" "$2" || return 1
   [ "$2" = h4 ] || [ "$(judge_field "$1" mode)" = "$MODE" ]
 }
 run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
@@ -159,6 +168,11 @@ run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
       v=$(judge_field "$out" verdict); m=$(judge_field "$out" mode)
       if [ "$v" = tool_error ]; then
         fail_kind tool:judge_error "$kind $num $(judge_field "$out" why)" || return 1
+        move_aside "$out" fail; continue
+      fi
+      # 판을 돈 실행기 · 장면 도구는 빌드 사본의 것이다. 사본이 CA_PATH_CHECK를 모르는 옛 도구면 스위치가 꺼진 채 돈다
+      if ! switch_ok "$out" "$kind"; then
+        fail_kind tool:switch "$kind $num param copy clean_avoid_path_check does not match mode $MODE" || return 1
         move_aside "$out" fail; continue
       fi
       if [ "$kind" != h4 ] && [ "$m" != "$MODE" ]; then
