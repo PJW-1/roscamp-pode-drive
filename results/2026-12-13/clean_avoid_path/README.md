@@ -17,8 +17,10 @@
   청소 로봇 Nav2 planner에 복귀점까지 길을 묻는다(`CLEAN_AVOID_PLAN` 사건, 그동안 선 자리에 선다). 받은 길을 로봇(pode_fsm)이
   실제로 따라갈 꼴(모서리를 `turn_radius_m` 0.10으로 둥글게 깎은 길)로 바꾸고, 그 위 자세마다(1 cm 간격, 꺾임 · 처음 · 끝
   제자리 돌기는 5°마다) Nav2 local costmap 발자국(`coverage.FOOTPRINT`) + 0.03 m + 표본 사이 움직임 0.005 m가
-  `keepout_rects(v7, 0.0)`이나 청소 로봇 global costmap 치명 칸에 닿는지 본다. 닿지 않으면 그 길을 FollowPath 다리로 보낸다
-  (`CLEAN_AVOID_AROUND ... along the planned path (N points)`). 닿거나, planner가 실패하거나, 2 s 안에 답이 없거나, 답을
+  `keepout_rects(v7, 0.0)`이나 청소 로봇 global costmap 치명 칸에 닿는지 본다. 닿지 않으면 그 길을 FollowPath 다리로
+  만들어 기존 보내기 검사(`_clean_admit`: 다른 로봇과의 충돌 · 지점 쥐기)를 거친 뒤 보낸다(`CLEAN_AVOID_AROUND ... along the
+  planned path (N points)`). 그 기존 검사에서 거절돼도 길이 깨끗한 채로 건너뛰므로, 판 결과의 GAP 까닭을 길 검사 실패로 읽지
+  않는다(GAP 문구에 거절 까닭이 그대로 붙는다). 길이 닿거나, planner가 실패하거나, 2 s 안에 답이 없거나, 답을
   1 s 넘게 쓰지 못했거나 물은 뒤 로봇이 2 cm · 5° 넘게 움직였으면 남은 줄을 건너뛰고 바퀴 끝에 다시 시도한다(A와 같은
   `CLEAN_AVOID_GAP` · `RETRY`). 묻는 동안에도 운반 로봇과의 만남 감시는 돈다.
 - 시험: 길 검사 31, 청소 시험 묶음 751 · 경계 20, 헤드리스 5, adapters 통과. node 배선 시험은 옛 base 설치본 계약과 맞지 않아
@@ -57,13 +59,15 @@ A2 README 1.4의 a · b · d_gaps_retried · e · f · g · i · h를 그대로 
   동안 참 자세가 물체 너머(물체 먼 면 + 몸 뒤 길이)를 줄 위(옆 오차 안)에서 지난다. 12-13 c 정의 그대로다. 길 검사 판의
   AROUND 문구(`... along the planned path (N points), skips ...`)도 읽는다. s1b는 줄 1 · 2 · 3, s2는 줄 6을 본다. S3는 너머 빈자리가
   없어 c가 해당 없음이다.
-- 기록만: `CLEAN_AVOID_PLAN` 수, planner 답까지 걸린 시간, 길 검사 거절 까닭(금지 구역 · 치명 칸 · planner 실패 · 시간 상한),
-  돌아가는 다리마다 몸과 금지 구역 최소 틈, 나머지는 A2 README 1.4의 기록 항목.
+- 기록만: `CLEAN_AVOID_PLAN` 수(`judge.json`의 `facts.counts`), 물음마다 같은 줄의 다음 AROUND · GAP까지 걸린 시간
+  (`facts.plan_waits` = [물은 시각, 줄, 판단까지 s, 판단 사건]. 관제는 답을 받은 다음 걸음에 판단하므로 planner 답 시간의 위쪽
+  값이다), 거절 까닭(금지 구역 · 치명 칸 · planner 실패 · 시간 상한 · 늦은 답 · 기존 보내기 검사, `facts.avoid_events`의 GAP 문구),
+  돌아가는 다리마다 몸과 금지 구역 최소 틈, 나머지는 A2 README 1.4의 기록 항목. 판정기 `1bdc3f943`부터 뽑는다.
 
 ### 1.5 H4 항목
 
-A2 README 1.5와 같다(`h4ca_judge.py`). H4에는 물체가 없어 길 검사가 쓰이지 않을 것으로 본다. 쓰였는지(`CLEAN_AVOID_PLAN` 수)는
-기록한다.
+A2 README 1.5와 같다(`h4ca_judge.py`). H4에는 물체가 없어 길 검사가 쓰이지 않을 것으로 본다. 쓰였는지(`CLEAN_AVOID_PLAN` 수,
+`judge.json`의 `avoid_counts`)는 기록한다.
 
 ### 1.6 판과 합격
 
