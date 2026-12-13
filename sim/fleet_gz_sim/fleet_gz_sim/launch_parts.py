@@ -95,9 +95,23 @@ def _rviz_config(ns: str) -> str:
     return str(out)
 
 
-# 시뮬에서만 쓰는 AMCL 값(실물 설정은 그대로). 지도와 맞는 빔을 더 믿고 빔 수와 갱신 빈도를 올린다.
-SIM_AMCL = {"z_hit": 0.95, "z_rand": 0.05, "max_beams": 120, "laser_max_range": 12.0,
-            "update_min_d": 0.05, "update_min_a": 0.05}
+# 시뮬 AMCL(sim_amcl 인자). real(기본)이면 실물 nav2_params.yaml의 AMCL 블록을 그대로 쓴다.
+# laser_max_range(실물 100.0)도 남기지 않는다: AMCL은 scan의 range_max(시뮬 라이다 12.0)와
+# 이 값 가운데 작은 것을 쓰므로 시뮬에서도 12.0이다.
+# legacy는 12-13 15시 전 시뮬 판의 값(옛 판을 다시 잴 때만). 지도 밖 카트 옆에서 방향이
+# 22 ~ 50° 틀어졌고 실물 값은 3.4° 이하였다(exp/turn-band-watch-1213 README).
+SIM_AMCL_REAL, SIM_AMCL_LEGACY = "real", "legacy"
+LEGACY_SIM_AMCL = {"z_hit": 0.95, "z_rand": 0.05, "max_beams": 120, "laser_max_range": 12.0,
+                   "update_min_d": 0.05, "update_min_a": 0.05}
+SIM_AMCL_VALUES = {SIM_AMCL_REAL: {}, SIM_AMCL_LEGACY: LEGACY_SIM_AMCL}
+
+
+def sim_amcl_of(text: str) -> str:
+    """sim_amcl 인자를 real이나 legacy로. 비면 real, 그 밖이면 멈춘다(오타가 옛 값으로 바뀌지 않게)."""
+    mode = text.strip().lower() or SIM_AMCL_REAL
+    if mode not in SIM_AMCL_VALUES:
+        raise ValueError(f"sim_amcl must be {SIM_AMCL_REAL} or {SIM_AMCL_LEGACY}, got {text!r}")
+    return mode
 
 # Nav2 controller 넷(pode_nav_config): 잠금 경계 경로, Retreat 경로, nav_goal(bt_navigator)용.
 THROUGH_CONTROLLER = "FollowPathThrough"
@@ -194,14 +208,14 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
                    fixed_line_check: bool = True, avoidance: Path | None = None,
                    auto_mppi: bool = True) -> Path:
     """base(실물 Nav2 설정)에 시뮬 값을 덮어 out에 쓴다. base는 바꾸지 않는다.
-    덮는 것: FollowPathGoal(회피 파일), AMCL(SIM_AMCL), overrides, controller 충돌 검사(fixed_line_check가 거짓일 때만 고정 경로 셋을 끔), max_speed 속도 상한.
+    덮는 것: FollowPathGoal(회피 파일), AMCL(amcl을 줄 때만, 비면 실물 블록 그대로), overrides, controller 충돌 검사(fixed_line_check가 거짓일 때만 고정 경로 셋을 끔), max_speed 속도 상한.
     auto_mppi: 거짓이면 FollowPathMPPI를 목록에 저절로 더하지 않는다(10 Hz MPPI 단계 묶음).
     """
     data = yaml.safe_load(base.read_text(encoding="utf-8"))
     if GOAL_CONTROLLER not in data["controller_server"]["ros__parameters"] and avoidance:
         data["controller_server"]["ros__parameters"][GOAL_CONTROLLER] = yaml.safe_load(
             Path(avoidance).read_text(encoding="utf-8"))[GOAL_CONTROLLER_KEY]
-    data["amcl"]["ros__parameters"].update(SIM_AMCL if amcl is None else amcl)
+    data["amcl"]["ros__parameters"].update(amcl or {})
     replaced = replaced_mappings(data, overrides or {})
     if replaced:
         raise ValueError("nav_overrides may not replace a mapping with a non-mapping: "
@@ -284,7 +298,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.SPHERE,
           auto_mppi: bool = True, follow_wall: bool = False,
           fsm_extra: dict | None = None,
-          amcl_offset: tuple[float, float, float] | None = None) -> list:
+          amcl_offset: tuple[float, float, float] | None = None,
+          sim_amcl: str = SIM_AMCL_REAL) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -299,6 +314,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     wheel_shape: 바퀴 충돌 모양(model()). auto_mppi: sim_nav_params().
     follow_wall: 청소 로봇. Nav2에 FollowWall을 더하고 pode_fsm의 앞 경로를 모두 그것으로(계획 6-1).
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
+    sim_amcl: real(기본)이면 실물 AMCL 값, legacy면 12-13 전 시뮬 값(LEGACY_SIM_AMCL).
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -331,6 +347,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "params_file": str(sim_nav_params(
                     nav / "params" / "nav2_params.yaml",
                     Path(tempfile.gettempdir()) / f"nav2_params_sim_{ns}_{os.getpid()}.yaml",
+                    amcl=SIM_AMCL_VALUES[sim_amcl_of(sim_amcl)],
                     max_speed=nav_max_speed, overrides=nav_overrides,
                     fixed_line_check=fixed_line_check,
                     avoidance=avoidance_file(avoidance_package), auto_mppi=auto_mppi)),

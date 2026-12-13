@@ -40,6 +40,8 @@ ARGS = {
     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
     "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
+    "sim_amcl": ("real", "AMCL 값: real(기본)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
+                         " 시뮬 값(z_hit 0.95 등, 옛 판을 다시 잴 때만)"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
@@ -442,6 +444,7 @@ def _start(context):
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
     amcl_offsets = amcl_offsets_of(value("amcl_start_offset"), robots)
+    sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
                launch_parts.bridge(robots)]
     for robot, (x, y, yaw) in poses.items():
@@ -468,7 +471,7 @@ def _start(context):
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
                                       follow_wall=robot in walls, fsm_extra=fsm_extra,
-                                      amcl_offset=amcl_offsets.get(robot))
+                                      amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
