@@ -53,7 +53,7 @@
 ## 5. 창 1 `clean_avoid` 기본 띠(A3) — 불합격, 넣지 않음
 
 - 창 1 A3 묶음(`~/gz_runs/cs1213`, 빌드 `a50a9b443`, 바퀴 real): s1b 1 · s1b 2 · s2 2 · s3 1 합격, **s2 1 불합격**(`s2_1/judge.json`: `a_contact_0` false, `solid_min_gap` 0.0 = 청소 로봇이 벽에 닿음. 창 1 설명: 가장자리 바퀴 동쪽 끝에서 동쪽 벽 밖 0.7 mm. 카트와 사이 0.099 m). H4 1판은 사용자 일시정지(20:37)로 도중에 껐다.
-- 판정: 사용자 조건("A3 합격 시")을 채우지 못해 넣지 않는다. 월요일 `clean_avoid`는 꺼짐(지금 release 기본), 운영 규칙 "청소 줄 위에도 물건을 두지 않는다"를 그대로 둔다. 마지막 H4는 `FH4_CLEAN_AVOID=off`로 돈다.
+- 판정: 사용자 조건("A3 합격 시")을 채우지 못해 넣지 않는다. 월요일 `clean_avoid`는 꺼짐(지금 release 기본), 운영 규칙 "청소 줄 위에도 물건을 두지 않는다"를 그대로 둔다. 마지막 H4는 `FH4_CLEAN_AVOID=off`로 돈다. **(12-13 23:45 사용자 결정으로 이 절 전체가 7절로 바뀌었다: `clean_avoid` 켬, 마지막 H4는 `FH4_CLEAN_AVOID=on`.)**
 
 ## 6. 합치기 확인 스크립트 고침(Codex 12-13)
 
@@ -61,8 +61,8 @@
 
 ## 7. 창 1 `clean_avoid` 기본 띠 — 사용자 결정(12-13 23:45)으로 넣음
 
-- 사용자 12-13 23:45: "clean_avoid(기본 띠)는 월요일에 켠다(사용자 결정). A3 불합격은 가장자리 바퀴 동쪽 끝 벽 문제 때문이고, clean_avoid 항목은 5판 모두 합격이었다. feat/clean-avoid-only-1213의 clean_avoid 기능만 release/demo-1214b에 넣고(소리 없는 멈춤 (가)는 뺀다) demo_1214.conf에서 켠다." 가장자리 바퀴는 "창 1 고침이 판에서 합격하기 전까지 CLEAN_EDGE_EVERY=0". 그래서 5절의 "넣지 않음"은 이 절로 바뀐다.
-- 코드(cherry-pick -x): `5e9dc1dbe`(원본 `4a90b4b4e` 기능, 관제 스위치 `clean_avoid` 기본 false) · `d61f8a5ee`(원본 `f47c62b61`, 꺼져 있을 때 청소 계획을 release와 같게) · `9fb3e260d`(원본 `f21c6daad`, 시뮬 시험). `feat/clean-avoid-only-1213`에서 `6cfd95b08` 뒤의 코드 커밋은 이 셋뿐이고, 소리 없는 멈춤 (가)는 그 브랜치에 들어 있지 않다.
+- 사용자 12-13 23:45: "clean_avoid(기본 띠)는 월요일에 켠다(사용자 결정). A3 불합격은 가장자리 바퀴 동쪽 끝 벽 문제 때문이고, clean_avoid 항목은 5판 모두 합격이었다. feat/clean-avoid-only-1213의 clean_avoid 기능만 release/demo-1214b에 넣고(소리 없는 멈춤 (가)는 뺀다) demo_1214.conf에서 켠다." 가장자리 바퀴는 "창 1 고침이 판에서 합격하기 전까지 CLEAN_EDGE_EVERY=0". 그래서 5절의 "넣지 않음"과 "마지막 H4는 `FH4_CLEAN_AVOID=off`"는 이 절로 바뀐다: 마지막 H4는 `FH4_CLEAN_AVOID=on`으로 돈다(판정기가 판의 사본에서 읽은 `clean_avoid` True와 대조한다).
+- 코드(cherry-pick -x): `5e9dc1dbe`(원본 `4a90b4b4e` 기능, 관제 스위치 `clean_avoid` 기본 false) · `d61f8a5ee`(원본 `f47c62b61`, 꺼져 있을 때 청소 계획을 release와 같게) · `9fb3e260d`(원본 `f21c6daad`, 시뮬 시험). `feat/clean-avoid-only-1213`에서 `6cfd95b08` 뒤에 제품 코드와 그 시뮬 시험(`pc/` · `sim/` · `tools/` 아래)을 바꾼 커밋은 이 셋뿐이다. 그 밖의 커밋은 `results/2026-12-13/clean_avoid/` 아래 판 도구(판정기 · 실행 스크립트, 예: `7b90bfe99` · `6fe4b52f6`)와 판 기록이라 release에 넣지 않았다(시험 키트). 소리 없는 멈춤 (가)는 그 브랜치에 들어 있지 않다.
 - 키트: `7d2e373fc`(시험 먼저: 고치기 전 66 통과 · 7 실패) · `983a0d9c5`(`CLEAN_AVOID` 프로필 키: `true|false`만 받고, 원본에 `clean_avoid` 줄이 없으면 거절, 환경 값이 프로필보다 앞섬) · `4dd5aec36`(Codex 고침: 원본이 true일 때 `CLEAN_AVOID=false`가 실제로 끄는지, 주석이 남는지 시험. 끄는 대안은 빈 값이 아니라 `false`). `demo_1214.conf`: `CLEAN_AVOID=true`, `CLEAN_EDGE_EVERY=0`, `CLEAN_CORNER_R=0`(가장자리 바퀴가 꺼져 있으면 키트가 원호 0만 받는다. 되돌릴 때 1 · 0.12). 키트 `test_fleet.sh` 76 통과 · 실패 0(WSL clone).
 - R0 키트(`test/release-demo-1214b-kit` `7e93b1d53` · `d7f806eff`): 기대값 `dock_front` false · `clean_edge_every` 0 · `clean_edge_corner_radius_m` 0 · `clean_max_laps` 1 · `dock_exit_replan` true · `clean_avoid` true. `r0_profile.sh`가 셸의 `DOCK_EXIT_REPLAN` · `CLEAN_AVOID` · `CLEANER_PLAN_KEEP`도 지우고 읽는다(Codex: 셸 값이 남으면 거짓 합격 · 거짓 불합격). **느슨해진 잣대:** "원본과 실제로 달라야 하는 키"에서 `clean_edge_every` · `clean_edge_corner_radius_m`을 뺐다(이제 원본 기본값 0과 같기 때문. 값이 0인지는 그대로 본다). 남은 셋(`dock_front` · `dock_exit_replan` · `clean_avoid`)은 하나씩 빠져도 시험이 잡는다(`tests/test_judges.py` 35 통과).
 - 확인 `merge_check.sh 4dd5aec36 ca`(`~/gg_build/r1214/merge_ca/summary.txt`, 셸에 `CLEAN_AVOID=false` · `DOCK_EXIT_REPLAN=false`를 둔 채 돌려 R0의 지우기도 확인):
