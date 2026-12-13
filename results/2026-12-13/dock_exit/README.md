@@ -69,13 +69,17 @@
 - 빌드: `~/gg_build/r1214/release`의 `2bd692d6d`. 최종 커밋 `67e3045b6`과의 관제 코드 차이는 `blocked.py`의 `ep.since = None` 한 줄 자리(`dock_exit.py` 안에서 `blocked.py` 호출 자리로)뿐이다. 그 사이 호출(`_cancel_goal` · 사건 · `_drop_route`)은 막힘 일화를 읽지 않으며, Codex 3회차도 결함 없음이었다. 다시 빌드하면 함께 도는 헤드리스 확인이 쓰는 설치본이 지워져서, 판은 이 빌드로 돈다.
 - 판마다 합격 기준(모두 만족해야 PASS):
   1. 키트 `rel_gz_judge.py run g4`(= `b_judge.py`의 `r5def`와 같음): judge_gz 여섯 항목(모든 로봇 IDLE로 끝남, `START_POSE_SUSPECT` 0, `Error loading XML` 0, `pode_fsm_node` 죽음 없음, 출고 8/8 · 부분 0 · 보류 0, 접촉 0) + dock_check D1 ~ D3.
+  - **판 뒤에 알게 된 것(Codex 12-13 17시 지적, 확인함):** 1의 "모든 로봇 IDLE로 끝남"은 실제로는 끝 상태를 보지 않는다. 판정기는 `launch.log`에 `all robots IDLE` 줄이 있는지만 보는데, 그 줄은 시작 전 준비 확인(`wait_ready`, `sim/fleet_gz_sim/fleet_gz_sim/stand_in_node.py:354`)이 찍는다(이번 두 판에서도 137행 · 135행에 한 번씩). 키트에서 물려받은 빈틈이라 키트는 고치지 않았고, 끝 상태 확인은 2(`dx_judge.py`)에 더했다.
   2. `scripts/dx_judge.py`: `DOCK_EXIT_PLAN_FAIL`이 났으면 그 로봇의 다음 `ZONE_GRANTED`가 고정 출구 구역 `J_E`를 지나고(고정 길로 나감), 이어서 `DOCK_EXIT_REOPENED ... left W`가 오며, 그 사이 그 로봇의 `ZONE_MARKED_BLOCKED`가 없다. `DOCK_EXIT_PLAN_FAIL`이 없으면 이 항목은 해당 없음이고 기록에 `not_triggered`로 남긴다.
+     - 판 뒤 더함(Codex 지적, 시험 `scripts/tests/test_dx_judge.py` 8개, 옛 판정기에서 6개 실패): (a) 끝 상태: `robots.csv`의 로봇마다 마지막 `state`가 IDLE이고 `fleet_robots.csv` 마지막 줄이 `fsm_state` IDLE · `fault` NONE. (b) `DOCK_EXIT_REOPENED`가 고정 출구 허가보다 늦게 온다. (c) 실패 뒤 `robots.csv` 궤적이 M_E 0.12 m 안보다 먼저 W_X 0.15 m 안에 닿는다(실제로 고정 길로 감). 끝난 판은 `scripts/rejudge_dx.sh`로 다시 판정한다(`r5dx_run<i>.rejudge.json`, 원래 판정 파일은 둠).
 - 장면 합격: 두 판 모두 PASS. 하나라도 FAIL이면 불합격이고, release에 넣지 않고 보고한다(사용자 지시 4).
 - 기록만(판정 아님): `DOCK_EXIT_PLAN_FAIL` 수와 자리, `W->W_X`를 막힘 표시한 수(`fixed_exit_marked`), 운반 왕복 시간.
 
 ### 3.2 결과
 
-**Gazebo(칸 1, 12-13 16:47:34 ~ 16:57:11, 빌드 `2bd692d6d`): 두 판 모두 PASS → 장면 합격.**
+**Gazebo(칸 1, 12-13 16:47:34 ~ 16:57:11, 빌드 `2bd692d6d`): 두 판 모두 PASS → 장면 합격.** 판정기를 고친 뒤 `rejudge_dx.sh`로 다시 판정해도 두 판 모두 PASS(17:2x). 끝 상태는 두 판 모두 pode1 ~ 3이 `state` IDLE · `fsm_state` IDLE · `fault` NONE이고, 주차 칸(y 0.08 ~ 0.19)에 서 있다.
+
+- release에 들어간 코드는 `67e3045b6`이다. Gazebo 빌드 `2bd692d6d`와의 코드 차이는 한 줄을 옮긴 것뿐이다: `m.watch.blocked.since = None`을 `dock_exit.py`에서 빼고 `blocked.py`의 호출 자리에서 `ep.since = None`(`ep = m.watch.blocked`, `blocked.py:28`)으로 한다. 사이에 부르는 `_event` · `_drop_route`는 `watch.blocked`를 건드리지 않아(`_drop_route`는 `watch.wait`만 비움, `base.py:199`) 동작은 같다. 나머지 차이는 시험(`2c57751fe` · `67e3045b6`)뿐이다.
 
 | 판 | judge_gz 여섯 항목 + D1 ~ D3 | 출고 | 접촉 · 가장 가까운 틈 | 실시간 비율 | 운반 왕복 | `DOCK_EXIT_PLAN_FAIL` | `W->W_X` 막힘 표시 |
 |---|---|---|---|---|---|---|---|
