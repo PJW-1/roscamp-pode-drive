@@ -20,7 +20,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "clean_avoid", "clean_avoid_look_m",
                        "clean_avoid_margin_m", "clean_avoid_map_age_s",
-                       "clean_avoid_costmap_topic", "clean_stuck_on_refusal"})
+                       "clean_avoid_costmap_topic", "clean_stuck_on_refusal",
+                       "clean_avoid_detour_half_m"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -188,6 +189,10 @@ class FleetParams:
     clean_avoid_margin_m: float = 0.03  # 너머 빈자리: 몸 반지름 + 이만큼 안에 치명 칸이 없어야 한다
     clean_avoid_map_age_s: float = 3.0  # 비용 지도가 이보다 오래되면 피하기를 하지 않는다(지금 흐름)
     clean_avoid_costmap_topic: str = "/{robot}/global_costmap/costmap"  # 관제 노드가 구독할 이름
+    # 돌아가는 다리(CLEAN_AVOID_AROUND)의 금지 구역 띠 검사 반폭. 기본은 다른 우회 띠와 같은
+    # footprint_radius_m + clean_detour_margin_m / 2(0.185). 띠 안 지도 지점 쥐기, 다른 다리 띠,
+    # BLOCKED 뒤 우회는 이 값을 쓰지 않는다. 몸 반지름보다 작게 둘 수 없다
+    clean_avoid_detour_half_m: float = 0.185
     # 켜면 바퀴 끝 집 다리(BACK · BAY_IN)가 쥐기 규칙으로 거절될 때도 clean_stuck_s 뒤 CLEAN_STUCK을 낸다.
     # 거절 사유 사건(CLEAN_LEG_REFUSED)은 스위치와 관계없이 늘 남긴다. 기본 끔
     clean_stuck_on_refusal: bool = False
@@ -205,6 +210,11 @@ class FleetParams:
                 and not 0.10 <= corner <= 0.15):
             raise ValueError("clean_edge_corner_radius_m must be 0 (off) or in [0.10, 0.15], "
                              f"got {corner!r}")
+        half, body = self.clean_avoid_detour_half_m, self.footprint_radius_m
+        if (all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (half, body))
+                and half < body):
+            raise ValueError(f"clean_avoid_detour_half_m must be >= footprint_radius_m {body!r}, "
+                             f"got {half!r}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
         for name in ("clean_hold_check", "clean_base_check"):

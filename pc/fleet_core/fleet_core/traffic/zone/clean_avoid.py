@@ -244,10 +244,12 @@ class CleanAvoid:
                         k)
         half = p.footprint_radius_m + p.clean_detour_margin_m / 2
         strip = [(m.x, m.y), start, back]
+        # 띠 안 지도 지점 쥐기는 다른 우회와 같은 반폭(쥐기 규칙 그대로)
         leg = replace(leg, nodes=tuple(dict.fromkeys(
             (*leg.nodes, *(name for name in self.site.nodes
                            if _path_gap(self.site.node_pose(name), strip) <= half)))))
-        refusal = self._strip_refusal(strip, half)
+        # 금지 구역 띠 검사만 이 다리 전용 반폭(기본은 위 half와 같은 0.185)
+        refusal = self._strip_refusal(strip, p.clean_avoid_detour_half_m)
         if not refusal:
             leg, refusal = self._clean_admit(m, leg)
         if refusal:

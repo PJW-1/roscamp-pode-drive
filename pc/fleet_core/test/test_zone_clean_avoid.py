@@ -7,8 +7,10 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
+import pytest
+
 from fleet_core.common.commands import CancelCmd, EventOut
-from fleet_core.common.params import load_params
+from fleet_core.common.params import DEFAULT_PARAMS, load_params
 from fleet_core.traffic.zone.clean_avoid import LethalMap, unknown_lethal, walk
 from fleet_core.traffic.zone.cleaning import BACK, LINES
 from test_zone_cleaning import CLEANER_NAME, World
@@ -357,3 +359,105 @@ def test_a_refused_retry_line_is_not_carried_to_the_next_lap():
     w.out += w.t.take_output()
     assert idx not in w.job.skipped
     assert _codes(w).count("CLEAN_SKIPPED") == 1
+
+
+# ---- 12-13 14:30 사용자 결정: 돌아가는 다리(CLEAN_AVOID_AROUND)의 금지 구역 띠 검사만
+# clean_avoid_detour_half_m으로 좁힐 수 있다. 띠 안 지점 쥐기, 다른 다리 띠, BLOCKED 우회는 그대로 ----
+# 12-13 Gazebo 장면의 물체(ca_scenes.py): S1 줄 0 위 상자, S2 줄 6 위 카트
+S1_BOX = (0.36, 0.24, 0.44, 0.32)
+S2_CART = (1.353, 0.588, 1.473, 0.688)
+CANDIDATE_HALVES = (0.185, 0.155, 0.135, 0.115)
+
+
+def _gap_event(w):
+    return next(o for o in w.out if isinstance(o, EventOut) and o.code == "CLEAN_AVOID_GAP")
+
+
+def _stop_on(w, k, rect):
+    """줄 k 시작에 서서 rect를 비용 지도로 받는다(멈추고 돌아가기를 판단한 상태)."""
+    k_, a, b, line = w.to_line(k)
+    assert k_ == k
+    _feed(w, [rect])
+    w.step()
+    return a, b
+
+
+def test_detour_half_defaults_to_the_old_strip_half_in_both_profiles():
+    for path in (DEFAULT_PARAMS, DEFAULT_PARAMS.with_name("fleet_params_real.yaml")):
+        p = load_params(path)
+        assert p.clean_avoid_detour_half_m == pytest.approx(
+            p.footprint_radius_m + p.clean_detour_margin_m / 2)
+        assert p.clean_avoid_detour_half_m == pytest.approx(0.185)
+
+
+def test_detour_half_below_the_body_radius_is_refused():
+    p = load_params()
+    replace(p, clean_avoid_detour_half_m=p.footprint_radius_m)
+    with pytest.raises(ValueError, match="clean_avoid_detour_half_m"):
+        replace(p, clean_avoid_detour_half_m=p.footprint_radius_m - 0.001)
+
+
+def test_s2_cart_go_around_is_refused_at_the_old_half_and_sent_when_narrowed():
+    for half, sent in ((None, False), (0.135, False), (0.115, True)):
+        w = _world() if half is None else _world(clean_avoid_detour_half_m=half)
+        a, b = _stop_on(w, 6, S2_CART)
+        assert math.dist(a, (1.1625, 0.6375)) < 1e-9 and math.dist(b, (1.6625, 0.6375)) < 1e-9
+        codes = _codes(w)
+        assert "CLEAN_AVOID_STOP" in codes
+        assert ("CLEAN_AVOID_AROUND" in codes) == sent, (half, codes)
+        if sent:
+            nav = w.moves("nav_goal")[-1]
+            # 같은 줄 위, 카트 너머(몸 반지름 + 여유 밖) 복귀점
+            assert abs(nav.y - a[1]) < 1e-6
+            assert nav.x >= S2_CART[2] + w.params.footprint_radius_m
+            assert w.job.detour is not None and w.job.detour.avoid and w.job.detour.line == 6
+        else:
+            assert "the detour strip touches the keepout" in _gap_event(w).detail
+
+
+def test_s1_box_go_around_stays_refused_at_every_candidate_half():
+    # 줄 0은 남쪽 주차 칸 사이 금지 구역에서 0.1125 m: 후보 네 값 모두 띠 검사가 거절한다
+    for half in CANDIDATE_HALVES:
+        w = _world(clean_avoid_detour_half_m=half)
+        a, b = _stop_on(w, 0, S1_BOX)
+        assert math.dist(a, (0.1375, 0.3125)) < 1e-9 and math.dist(b, (0.5875, 0.3125)) < 1e-9
+        codes = _codes(w)
+        assert "CLEAN_AVOID_STOP" in codes and "CLEAN_AVOID_AROUND" not in codes, (half, codes)
+        assert "the detour strip touches the keepout (0.19, 0.0, 0.31, 0.2)" in _gap_event(w).detail
+
+
+def test_narrowed_half_is_unused_while_clean_avoid_is_off():
+    w = World(params=replace(load_params(), clean_avoid_detour_half_m=0.115))
+    assert not w.params.clean_avoid
+    _stop_on(w, 6, S2_CART)
+    assert not any(c.startswith("CLEAN_AVOID") for c in _codes(w))
+
+
+def test_narrowed_half_does_not_reach_the_blocked_detour():
+    # BLOCKED 뒤 기존 우회(_clean_go_around)는 원래 반폭 0.185로 본다: 같은 줄 6 띠를 거절한다
+    w = _world(clean_avoid_detour_half_m=0.115)
+    k, a, b, line = w.to_line(6)
+    m = w.t._robots[CLEANER_NAME]
+    m.x, m.y = a
+    w.t._clean_cancel(m, w.job)
+    w.job.leg = None
+    w.t._clean_go_around(m, w.job, k, 0.0, 0.443, None, "blocked")
+    w.out += w.t.take_output()
+    codes = _codes(w)
+    assert "CLEAN_DETOUR" not in codes
+    failed = next(o for o in w.out if isinstance(o, EventOut) and o.code == "CLEAN_DETOUR_FAILED")
+    assert "the detour strip touches the keepout" in failed.detail
+
+
+def test_narrowed_half_keeps_the_grip_rule():
+    # 줄 7 시작(1.6625, 0.5375)은 WORK_DOCK 구역에서 0.1175 m: 0.115면 띠 검사는 지나지만,
+    # 띠 0.185 m 안에 든 W_F(WORK_DOCK, 공용 아님)를 쥐어야 해서 쥐기 규칙이 그대로 거절한다
+    for half, why in ((None, "the detour strip touches the keepout"),
+                      (0.115, "W_F is in WORK_DOCK, not a shared zone")):
+        w = _world() if half is None else _world(clean_avoid_detour_half_m=half)
+        k, a, b, line = w.to_line(7)
+        _feed(w, [_box(w.at(a, b, 0.30))])
+        w.step()
+        codes = _codes(w)
+        assert "CLEAN_AVOID_STOP" in codes and "CLEAN_AVOID_AROUND" not in codes, (half, codes)
+        assert why in _gap_event(w).detail, (half, _gap_event(w).detail)
