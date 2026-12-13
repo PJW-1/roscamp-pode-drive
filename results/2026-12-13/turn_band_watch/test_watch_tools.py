@@ -1,0 +1,171 @@
+"""보기 실행기 도구 시험: 덮어쓰기 생성 · 별칭 · 숫자 반영, 판마다 한 줄."""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import make_watch_override as mw  # noqa: E402
+import watch_line as wl  # noqa: E402
+
+TB = mw.TB
+A3G = mw.A3G
+
+
+def test_defaults_are_yesterdays_numbers():
+    n = mw.numbers({})
+    assert n == {"min_deg": 29.0, "max_deg": 75.0, "v_max": 0.12, "v_min": 0.03, "w": 1.0, "check_s": 1.0}
+
+
+def test_env_numbers_go_into_the_tb_block_as_floats(tmp_path):
+    env = {"TB_MIN_DEG": "35", "TB_MAX_DEG": "60", "TB_V_MAX": "0.10", "TB_V_MIN": "0.05", "TB_W": "0.8",
+           "TB_CHECK_S": "0.7"}
+    out = tmp_path / "w.yaml"
+    n = mw.numbers(env)
+    mw.write(n, out)
+    tb = mw.tb_check.blocks(out)[TB]
+    assert tb["turn_band_min_deg"] == 35.0 and isinstance(tb["turn_band_min_deg"], float)
+    assert tb["turn_band_max_deg"] == 60.0 and isinstance(tb["turn_band_max_deg"], float)
+    assert tb["turn_band_v_max"] == 0.10 and tb["turn_band_v_min"] == 0.05
+    assert tb["turn_band_w"] == 0.8 and tb["turn_band_check_s"] == 0.7
+    assert tb["angular_dist_threshold"] == pytest.approx(math.radians(60.0), abs=1e-6)
+    assert mw.errors(out, n) == []
+
+
+def test_default_file_keeps_yesterdays_values_and_passes(tmp_path):
+    out = tmp_path / "w.yaml"
+    n = mw.numbers({})
+    mw.write(n, out)
+    tb = mw.tb_check.blocks(out)[TB]
+    base = mw.tb_check.blocks(mw.BASE)[TB]
+    assert tb["angular_dist_threshold"] == pytest.approx(base["angular_dist_threshold"], abs=1e-3)
+    assert mw.tb_check.blocks(out)[A3G] == mw.tb_check.blocks(mw.BASE)[A3G]
+    assert mw.errors(out, n) == []
+
+
+def test_written_file_has_no_yaml_alias(tmp_path):
+    out = tmp_path / "w.yaml"
+    mw.write(mw.numbers({}), out)
+    assert mw.tb_check.alias_errors(out) == []
+    assert "&id" not in out.read_text(encoding="utf-8") and "*id" not in out.read_text(encoding="utf-8")
+
+
+def test_alias_in_a_file_is_refused(tmp_path):
+    out = tmp_path / "w.yaml"
+    mw.write(mw.numbers({}), out)
+    data = yaml.safe_load(out.read_text(encoding="utf-8"))
+    p = data["controller_server"]["ros__parameters"]
+    p[TB]["critics"] = p[A3G]["critics"]  # 같은 객체: dump가 별칭을 만든다
+    out.write_text(yaml.dump(data), encoding="utf-8")
+    assert any("alias" in e for e in mw.errors(out, mw.numbers({})))
+
+
+@pytest.mark.parametrize("env", [
+    {"TB_MIN_DEG": "80"},              # min > max
+    {"TB_MAX_DEG": "190"},
+    {"TB_V_MIN": "0.2"},               # v_min > v_max
+    {"TB_W": "0"},
+    {"TB_CHECK_S": "6"},
+    {"TB_V_MAX": "abc"},
+])
+def test_bad_numbers_are_refused(env):
+    with pytest.raises(ValueError):
+        mw.numbers(env)
+
+
+def test_unknown_tb_env_name_is_refused():
+    with pytest.raises(ValueError):
+        mw.numbers({"TB_VMIN": "0.05"})
+
+
+def test_a_stray_change_outside_the_numbers_is_reported(tmp_path):
+    out = tmp_path / "w.yaml"
+    n = mw.numbers({})
+    mw.write(n, out)
+    data = yaml.safe_load(out.read_text(encoding="utf-8"))
+    data["controller_server"]["ros__parameters"][TB]["vx_max"] = 0.2
+    out.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    assert any("vx_max" in e for e in mw.errors(out, n))
+
+
+def test_numbers_not_matching_the_request_are_reported(tmp_path):
+    out = tmp_path / "w.yaml"
+    mw.write(mw.numbers({}), out)
+    assert any("turn_band_v_min" in e for e in mw.errors(out, mw.numbers({"TB_V_MIN": "0.05"})))
+
+
+# ---- 판마다 한 줄 ----
+
+def _rec(stop_at=(3.0, 3.8), ctl=TB, period=0.05):
+    """가짜 구간: 동쪽으로 0.1 m/s, stop_at 구간에 멈춤 명령, 계산은 20 Hz."""
+    t0, t1 = 0.0, 6.0
+    cmd, truth, compute = [], [], []
+    x = 0.49
+    for k in range(int(round((t1 - t0) / period)) + 1):
+        t = round(t0 + k * period, 6)  # 더해 가면 0.1 단위 오차로 멈춤 시작이 한 칸 밀린다
+        stopped = stop_at[0] <= t < stop_at[1]
+        v = 0.0 if stopped else 0.1
+        cmd.append([t, v, 0.0])
+        truth.append([t, x, 0.58, 0.0])
+        compute.append([t, ctl, 5.0])
+        x += v * period
+    return {"controller": ctl, "repeat": 0, "t_start": t0, "t_end": t1, "cmd": cmd, "truth": truth,
+            "compute": compute, "kept": [[0.0]], "goal": {"x": 1.645, "y": 0.55, "yaw_deg": 0},
+            "status": "SUCCEEDED", "wall_s": 6.0}
+
+
+def test_stop_times_match_the_judge_count():
+    rec = _rec()
+    times = wl.stop_times(rec, 0.3, 0.10)
+    assert [round(s, 2) for s, _ in times] == [3.0]
+    assert round(times[0][1], 2) == 0.8
+    assert len(times) == wl.tb_judge.long_stops(rec, 0.3, 0.10)
+
+
+def test_short_stop_is_not_counted():
+    rec = _rec(stop_at=(3.0, 3.4))
+    assert wl.stop_times(rec, 0.3, 0.10) == []
+
+
+def test_control_hz_from_compute_stamps():
+    assert wl.control_hz(_rec()) == pytest.approx(20.0, rel=1e-3)
+    assert wl.control_hz(_rec(period=0.1)) == pytest.approx(10.0, rel=1e-3)
+
+
+def test_line_has_every_field():
+    rec = _rec()
+    m = {"time_s": 6.0, "body_min_m": 0.0123, "collisions": 0, "ok": True}
+    s = wl.format_line(rec, m, turns=2, stops=wl.stop_times(rec, 0.3, 0.10), rtf=0.98, hz=20.0)
+    for part in ("TB", "판 0", "제자리 회전 2", "0.5 s 멈춤 1 (3.0 s 0.80 s)", "몸 최소 0.012 m", "구간 6.0 s",
+                 "실시간 비 0.98", "제어 20.0 Hz", "성공"):
+        assert part in s, (part, s)
+
+
+# ---- 실행기 ----
+
+def _sh(*args, root, env_extra=None):
+    import os
+    import subprocess
+    env = {**os.environ, "WATCH_ROOT": str(root), **(env_extra or {})}
+    return subprocess.run(["bash", str(HERE / "watch_tb.sh"), *args], env=env, capture_output=True, text=True,
+                          timeout=60)
+
+
+def test_runner_refuses_without_holding_slot_1(tmp_path):
+    r = _sh("tb", root=tmp_path)
+    assert r.returncode == 1 and "not held" in r.stdout
+
+
+def test_runner_usage_on_unknown_word(tmp_path):
+    r = _sh("rpp", root=tmp_path)
+    assert r.returncode == 2 and "watch_tb.sh hold" in r.stdout
+
+
+def test_release_without_holder_is_harmless(tmp_path):
+    r = _sh("release", root=tmp_path)
+    assert r.returncode == 0 and "no holder" in r.stdout
