@@ -28,20 +28,21 @@ TB=${A3G}_tb
 RESP=v_delay=0.03,v_tau=0.065,w_delay=0.03,w_tau=0.072  # v2_chain.sh와 같다
 mkdir -p "$WATCH_ROOT"
 say() { echo "$(date '+%F %T') $*" | tee -a "$WATCH_ROOT/watch.log"; }
+# run.lock: 판(tb · a3g)과 release를 한 줄로 세운다. 판은 이 잠금을 쥔 채로 칸 1을 확인하고 끝까지 돌며,
+# tune_cell.sh 아래 자식(Gazebo · Nav2)도 이 fd를 물려받으므로 부모가 먼저 죽어도 자식이 사는 동안 release는 거절된다.
 RUN_LOCK=$WATCH_ROOT/run.lock
-RUN_PID=$WATCH_ROOT/run.pid
-holder() {  # 쥐는 프로세스: pid 파일의 프로세스가 watch_tb_hold이고 칸 1 잠금 파일을 열어 쥐고 있다
-  local p fd
+holder() {  # 쥐는 프로세스: pid 파일의 프로세스가 watch_tb_hold이고, 칸 1 파일을 연 fd가 그 잠금을 쥐고 있다
+  local p fd    # (fdinfo의 lock: 줄은 그 fd가 잠금의 주인일 때만 나온다: 파일을 열기만 한 프로세스는 아님)
   p=$(cat "$HOLD_PID" 2>/dev/null) || return 1
   [ -n "$p" ] && kill -0 "$p" 2>/dev/null || return 1
   [ "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" = "watch_tb_hold infinity " ] || return 1
   for fd in /proc/$p/fd/*; do
-    [ "$(readlink -f "$fd" 2>/dev/null)" = "$(readlink -f "$SLOT1")" ] && { echo "$p"; return 0; }
+    [ "$(readlink -f "$fd" 2>/dev/null)" = "$(readlink -f "$SLOT1")" ] || continue
+    grep -q "^lock:.*WRITE" "/proc/$p/fdinfo/${fd##*/}" 2>/dev/null && { echo "$p"; return 0; }
   done
   return 1
 }
 held() { holder > /dev/null && ! flock -n "$SLOT1" true; }
-running() { local r; r=$(cat "$RUN_PID" 2>/dev/null) && [ -n "$r" ] && kill -0 "$r" 2>/dev/null; }
 case "${1:-}" in
   hold)
     held && { say "slot 1 already held by this watcher (pid $(cat "$HOLD_PID"))"; exit 0; }
@@ -50,7 +51,8 @@ case "${1:-}" in
       'echo $$ > "$0"; exec -a watch_tb_hold sleep infinity' "$HOLD_PID" 2>> "$WATCH_ROOT/watch.log"
     ;;
   release)
-    running && { say "a watch run is going (pid $(cat "$RUN_PID")): release after it ends"; exit 1; }
+    exec {rl}>>"$RUN_LOCK"
+    flock -n "$rl" || { say "a watch run is going: release after it ends"; exit 1; }
     if p=$(holder); then
       kill "$p"; rm -f "$HOLD_PID"; say "slot 1 released"
     else
@@ -59,10 +61,9 @@ case "${1:-}" in
     ;;
   tb|a3g)
     case $1 in tb) CTL=$TB ;; a3g) CTL=$A3G ;; esac
-    held || { say "slot 1 is not held by this watcher: run 'watch_tb.sh hold' first"; exit 1; }
     exec {rl}>>"$RUN_LOCK"
     flock -n "$rl" || { say "another watch run is going: one at a time"; exit 1; }
-    echo $$ > "$RUN_PID"
+    held || { say "slot 1 is not held by this watcher: run 'watch_tb.sh hold' first"; exit 1; }
     set +u; source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; source "$TB_BUILD/install/local_setup.bash"; set -u
     export ROS_DOMAIN_ID=$WATCH_DOMAIN
     # 남의 gz sim이 돌면 tune_cell.sh가 끝날 때까지 기다린다(cell.out에 적음)
@@ -78,7 +79,8 @@ case "${1:-}" in
     python3 "$HERE/make_watch_override.py" --out "$RUN/watch_override.yaml" | tee "$RUN/override.txt"
     [ "${PIPESTATUS[0]}" = 0 ] || { say "override check failed: stop"; exit 1; }
     say "$cell: $(tail -1 "$RUN/override.txt" | sed 's/.*yaml //') controller $CTL repeats $REPEATS domain $WATCH_DOMAIN"
-    python3 "$HERE/watch_line.py" --legs "$RUN/legs" --scene "$SCENE" --follow --until "$RUN/END" --out "$RUN/lines.txt" &
+    python3 "$HERE/watch_line.py" --legs "$RUN/legs" --scene "$SCENE" --follow --until "$RUN/END" --parent $$ \
+      --out "$RUN/lines.txt" {rl}>&- &
     lp=$!
     ODOM_HZ=30 ANGULAR_ACCEL=20 BENCH_BAG_REGEX= TUNE_LOCK= TUNE_OUT_ROOT=$WATCH_ROOT \
       TUNE_LAUNCH_EXTRA="nav_map_variant:=a1 gui:=true rviz:=true" \
@@ -86,7 +88,6 @@ case "${1:-}" in
       "$RUN/watch_override.yaml" > "$RUN/cell.out" 2>&1
     rc=$?
     touch "$RUN/END"; wait $lp
-    rm -f "$RUN_PID"
     say "$cell end rc=$rc ($(wc -l < "$RUN/lines.txt" 2>/dev/null || echo 0) legs, see $RUN)"
     return $rc
     ;;

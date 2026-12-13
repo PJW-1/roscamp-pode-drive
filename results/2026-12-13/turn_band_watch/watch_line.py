@@ -85,6 +85,17 @@ def leg_line(rec, scene: Path):
     return format_line(rec, m, turns, stops, a4.rtf(rec), control_hz(rec))
 
 
+def _alive(pid: int) -> bool:
+    import os
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--legs", type=Path, required=True)
@@ -92,35 +103,39 @@ def main(argv=None) -> int:
     ap.add_argument("--follow", action="store_true")
     ap.add_argument("--until", type=Path, help="--follow에서 이 파일이 생기고 새 기록이 없으면 끝")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--parent", type=int, help="--follow에서 이 프로세스가 없어지면 남은 기록을 한 번 더 보고 끝")
     a = ap.parse_args(argv)
     seen: set[Path] = set()
     tries: dict[Path, int] = {}
     while True:
+        orphan = a.parent is not None and not _alive(a.parent)
         pending = False  # 아직 찍지 못한 기록(막 쓰였거나 읽기에 실패해 다시 볼 것)
         for f in sorted(a.legs.glob("*.json"), key=lambda x: x.stat().st_mtime) if a.legs.is_dir() else []:
             if f in seen:
                 continue
-            if f.stat().st_size == 0 or (a.follow and time.time() - f.stat().st_mtime < 1.0):
+            if a.follow and not orphan and time.time() - f.stat().st_mtime < 1.0:
                 pending = True  # 아직 쓰는 중일 수 있다
                 continue
             try:
+                if f.stat().st_size == 0:
+                    raise ValueError("empty")
                 rec = json.loads(f.read_text(encoding="utf-8"))
             except ValueError:
                 tries[f] = tries.get(f, 0) + 1
-                if a.follow and tries[f] < 5:
+                if a.follow and not orphan and tries[f] < 5:
                     pending = True  # 다 쓰기 전에 읽었을 수 있다: 다음 순회에 다시
                     continue
                 rec = None
             seen.add(f)
             try:
-                line = leg_line(rec, a.scene) if rec is not None else f"{f.name}: 읽기 실패(JSON)"
+                line = leg_line(rec, a.scene) if rec is not None else f"{f.name}: 읽기 실패(빈 파일이거나 JSON 아님)"
             except Exception as e:  # 보기용: 한 기록이 틀려도 다음 줄은 찍는다
                 line = f"{f.name}: 계산 실패 {type(e).__name__}: {e}"
             print(line, flush=True)
             if a.out:
                 with a.out.open("a", encoding="utf-8") as o:
                     o.write(line + "\n")
-        if not a.follow or (a.until and a.until.exists() and not pending):
+        if not a.follow or orphan or (a.until and a.until.exists() and not pending):
             return 0
         time.sleep(2.0)
 

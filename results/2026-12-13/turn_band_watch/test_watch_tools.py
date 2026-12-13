@@ -226,11 +226,84 @@ def test_runner_runs_setup_check_before_launch():
     assert s.index('mppi_a3h/scripts/check_setup.py" --install') < s.index('nav_bench/tune_cell.sh" "$cell"')
 
 
-def test_release_refuses_while_a_watch_run_is_going(tmp_path):
-    import os
-    (tmp_path / "run.pid").write_text(str(os.getpid()), encoding="utf-8")  # 살아 있는 프로세스
+def _flock_holder(path):
+    """path를 flock으로 쥔 채 기다리는 자식 프로세스(판이 도는 것처럼)."""
+    import subprocess
+    import time as _t
+    p = subprocess.Popen(["bash", "-c", f'exec {{f}}>>"{path}"; flock -n $f && echo ok; exec sleep 60'],
+                         stdout=subprocess.PIPE, text=True)
+    assert p.stdout.readline().strip() == "ok"
+    _t.sleep(0.1)
+    return p
+
+
+def test_release_refuses_while_a_watch_run_holds_run_lock(tmp_path):
+    p = _flock_holder(tmp_path / "run.lock")
+    try:
+        r = _sh("release", root=tmp_path)
+        assert r.returncode == 1 and "release after it ends" in r.stdout
+        r = _sh("tb", root=tmp_path)  # 두 번째 판도 거절
+        assert r.returncode == 1 and "one at a time" in r.stdout
+    finally:
+        p.kill()
+        p.wait()
     r = _sh("release", root=tmp_path)
-    assert r.returncode == 1 and "release after it ends" in r.stdout
+    assert r.returncode == 0 and "no holder" in r.stdout
+
+
+def test_a_sleeper_that_only_opened_slot_1_is_not_a_holder(tmp_path):
+    """명령행이 맞고 칸 1 파일을 열었어도 잠금의 주인이 아니면 holder가 아니다."""
+    import os
+    import subprocess
+    slot = os.path.expanduser("~/ros2camp/.heavy_run.lock")
+    if not os.path.exists(slot):
+        pytest.skip("no slot 1 file")
+    p = subprocess.Popen(["bash", "-c", f'exec 9>>"{slot}"; exec -a watch_tb_hold sleep infinity'])
+    try:
+        import time as _t
+        _t.sleep(0.3)
+        (tmp_path / "hold.pid").write_text(str(p.pid), encoding="utf-8")
+        r = _sh("release", root=tmp_path)
+        assert r.returncode == 0 and "no holder" in r.stdout
+        assert p.poll() is None  # 죽이지 않았다
+    finally:
+        p.kill()
+        p.wait()
+
+
+def test_threshold_follows_a_max_near_the_default(tmp_path):
+    out = tmp_path / "w.yaml"
+    n = mw.numbers({"TB_MAX_DEG": "75.01"})
+    mw.write(n, out)
+    assert mw.tb_check.blocks(out)[TB]["angular_dist_threshold"] == round(math.radians(75.01), 6)
+    assert mw.errors(out, n) == []
+
+
+def test_follow_ends_on_an_empty_leg_file(tmp_path, monkeypatch):
+    import os
+    legs = tmp_path / "legs"
+    legs.mkdir()
+    f = legs / "a.json"
+    f.touch()
+    old = f.stat().st_mtime - 5
+    os.utime(f, (old, old))
+    (tmp_path / "END").touch()
+    monkeypatch.setattr(wl.time, "sleep", lambda s: None)
+    out = tmp_path / "lines.txt"
+    assert wl.main(["--legs", str(legs), "--scene", "x", "--follow", "--until", str(tmp_path / "END"),
+                    "--out", str(out)]) == 0
+    assert "읽기 실패" in out.read_text(encoding="utf-8")
+
+
+def test_follow_ends_when_the_parent_is_gone(tmp_path, monkeypatch):
+    import subprocess
+    p = subprocess.Popen(["true"])
+    p.wait()
+    legs = tmp_path / "legs"
+    legs.mkdir()
+    monkeypatch.setattr(wl.time, "sleep", lambda s: (_ for _ in ()).throw(AssertionError("should not wait")))
+    assert wl.main(["--legs", str(legs), "--scene", "x", "--follow", "--until", str(tmp_path / "END"),
+                    "--parent", str(p.pid)]) == 0
 
 
 def test_hold_pid_of_another_process_is_not_a_holder(tmp_path):

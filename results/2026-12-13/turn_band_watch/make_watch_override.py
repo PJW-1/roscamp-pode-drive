@@ -64,8 +64,8 @@ def write(n: dict[str, float], out: Path) -> None:
     tb = data["controller_server"]["ros__parameters"][TB]
     for key, v in n.items():
         tb["turn_band_" + key] = float(v)
-    # 문턱은 max_deg가 어제 값과 같으면 원본 값(1.309)을 그대로 둔다(플러그인 허용 1e-3 안). 다르면 다시 셈
-    if abs(math.radians(n["max_deg"]) - tb["angular_dist_threshold"]) > 1e-3:
+    # 문턱은 max_deg가 어제 값(75)이면 원본 값(1.309)을 그대로 둔다. 다른 값이면 다시 셈
+    if n["max_deg"] != ENV["TB_MAX_DEG"][1]:
         tb["angular_dist_threshold"] = round(math.radians(n["max_deg"]), 6)
     head = ("# 보기 판 덮어쓰기(results/2026-12-13/turn_band_watch/make_watch_override.py가 만듦, 판정용 아님).\n"
             f"# mppi_turnband.yaml 사본에서 {TB}의 숫자만 바꿈: "
