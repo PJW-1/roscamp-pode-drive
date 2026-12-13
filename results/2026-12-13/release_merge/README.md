@@ -58,3 +58,15 @@
 ## 6. 합치기 확인 스크립트 고침(Codex 12-13)
 
 - `scripts/merge_check.sh` · `scripts/r2_only.sh`는 `PY`와 `GT`가 둘 다 비면(공백만 든 경우 포함) 시험 없이 R2 PASS를 적을 수 있었다. 이제 두 목록의 시험 항목이 하나도 없으면 아무것도 하지 않고 끝 코드 1로 거절한다. 지금까지의 확인(gzgoal · wheel · tb2)은 summary 첫 줄에 시험 목록이 적혀 있어 빈 목록으로 돈 것이 아니다.
+
+## 7. 창 1 `clean_avoid` 기본 띠 — 사용자 결정(12-13 23:45)으로 넣음
+
+- 사용자 12-13 23:45: "clean_avoid(기본 띠)는 월요일에 켠다(사용자 결정). A3 불합격은 가장자리 바퀴 동쪽 끝 벽 문제 때문이고, clean_avoid 항목은 5판 모두 합격이었다. feat/clean-avoid-only-1213의 clean_avoid 기능만 release/demo-1214b에 넣고(소리 없는 멈춤 (가)는 뺀다) demo_1214.conf에서 켠다." 가장자리 바퀴는 "창 1 고침이 판에서 합격하기 전까지 CLEAN_EDGE_EVERY=0". 그래서 5절의 "넣지 않음"은 이 절로 바뀐다.
+- 코드(cherry-pick -x): `5e9dc1dbe`(원본 `4a90b4b4e` 기능, 관제 스위치 `clean_avoid` 기본 false) · `d61f8a5ee`(원본 `f47c62b61`, 꺼져 있을 때 청소 계획을 release와 같게) · `9fb3e260d`(원본 `f21c6daad`, 시뮬 시험). `feat/clean-avoid-only-1213`에서 `6cfd95b08` 뒤의 코드 커밋은 이 셋뿐이고, 소리 없는 멈춤 (가)는 그 브랜치에 들어 있지 않다.
+- 키트: `7d2e373fc`(시험 먼저: 고치기 전 66 통과 · 7 실패) · `983a0d9c5`(`CLEAN_AVOID` 프로필 키: `true|false`만 받고, 원본에 `clean_avoid` 줄이 없으면 거절, 환경 값이 프로필보다 앞섬) · `4dd5aec36`(Codex 고침: 원본이 true일 때 `CLEAN_AVOID=false`가 실제로 끄는지, 주석이 남는지 시험. 끄는 대안은 빈 값이 아니라 `false`). `demo_1214.conf`: `CLEAN_AVOID=true`, `CLEAN_EDGE_EVERY=0`, `CLEAN_CORNER_R=0`(가장자리 바퀴가 꺼져 있으면 키트가 원호 0만 받는다. 되돌릴 때 1 · 0.12). 키트 `test_fleet.sh` 76 통과 · 실패 0(WSL clone).
+- R0 키트(`test/release-demo-1214b-kit` `7e93b1d53` · `d7f806eff`): 기대값 `dock_front` false · `clean_edge_every` 0 · `clean_edge_corner_radius_m` 0 · `clean_max_laps` 1 · `dock_exit_replan` true · `clean_avoid` true. `r0_profile.sh`가 셸의 `DOCK_EXIT_REPLAN` · `CLEAN_AVOID` · `CLEANER_PLAN_KEEP`도 지우고 읽는다(Codex: 셸 값이 남으면 거짓 합격 · 거짓 불합격). **느슨해진 잣대:** "원본과 실제로 달라야 하는 키"에서 `clean_edge_every` · `clean_edge_corner_radius_m`을 뺐다(이제 원본 기본값 0과 같기 때문. 값이 0인지는 그대로 본다). 남은 셋(`dock_front` · `dock_exit_replan` · `clean_avoid`)은 하나씩 빠져도 시험이 잡는다(`tests/test_judges.py` 35 통과).
+- 확인 `merge_check.sh 4dd5aec36 ca`(`~/gg_build/r1214/merge_ca/summary.txt`, 셸에 `CLEAN_AVOID=false` · `DOCK_EXIT_REPLAN=false`를 둔 채 돌려 R0의 지우기도 확인):
+  - R1 PASS(23:51, 26 패키지, 3분 17초), R0 PASS(23:53, 사본 차이 `dock_front` · `dock_exit_replan` · `clean_max_laps` · `clean_avoid` 넷, 키트 시험 둘 끝 코드 0).
+  - R2(바뀐 곳: `fleet_core` · `fleet_manager` 코드, `fake_robots` 시험, 키트): `fleet_core` 전체 2489 통과 · 5 xfailed(00:00), `fleet_manager` 전체 434 통과(00:16), `fake_robots` `test_world_clean_avoid.py` 3 통과(00:17). 키트 시험은 R0가 돈다. C++ 변경이 없어 gtest는 없다.
+  - `cleaning.py`가 바뀌므로 `fake_robots` 세계 시험 전체도 같은 빌드에서 R2로 더 돌렸다(`scripts/r2_only.sh`, nice 19): 결과는 아래 줄.
+- Codex: 키트 범위 [확정] 3건(false 시험이 이미 false인 원본을 씀 · 주석 보존 시험 없음 · "비움(끔)" 문구) → `4dd5aec36`로 고침, 재검토 결함 없음. R0 범위 [확정] 3건(셸 값 · 한꺼번에 바꾼 시험 · README 두 기준) → `d7f806eff`로 고침, 재검토 결함 없음.
