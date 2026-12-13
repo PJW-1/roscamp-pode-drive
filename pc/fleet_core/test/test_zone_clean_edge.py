@@ -350,6 +350,43 @@ def test_blocked_on_the_edge_backs_off_along_the_edge_then_tries_again(gap):
     assert job.edge_trail is None and job.leg is None
 
 
+@pytest.mark.parametrize("gap, x", [(0.0, 1.8775), (0.045, 1.8625), (0.045, 1.8655)])
+def test_a_stop_away_from_the_edge_leg_it_was_sent_does_not_back_off_along_that_leg(gap, x):
+    """다리 2 끝(동쪽 줄 끝 (1.8625, 0.2875)) 근처에서 다리 3(서쪽 벽)을 받고 움직이기 전에 목표가 끊겨도, 그 다리 선에서 먼
+    자리라 다리 3을 거꾸로 따라 후진하지 않는다(벽 문턱 안이어도). Codex 12-14: 틈 0.045면 그 자리에서 CLEAN_STUCK으로 계속 섰다."""
+    w = _gap_world(gap)
+    job = _lines_done(w)
+    plan = w.t._clean_plan
+    here = (x, 0.2875)
+    w.pos[CLEANER_NAME] = here
+    w.report()
+    assert plan.on_edge(here)
+    job.edge_trail = tuple(plan.edges[3])
+    assert not w.t._clean_edge_off(w.t._robots[CLEANER_NAME], job, w.t._clock())
+    w.out += w.t.take_output()
+    assert job.edge_trail is None
+    assert not w.events("CLEAN_STUCK") and not w.events("CLEAN_EDGE_BACK")
+
+
+@pytest.mark.parametrize("gap", [0.0, 0.045])
+def test_a_stop_a_little_inside_the_edge_line_still_backs_off_along_it(gap):
+    """다리 선에서 안쪽으로 1.5 cm(따라가기 오차) 비켜 서도 그 다리 위로 보고 지나온 선을 따라 후진한다."""
+    w = _gap_world(gap)
+    job = _lines_done(w)
+    plan = w.t._clean_plan
+    pts = plan.edges[0]
+    mx, my = _mid_edge(pts)
+    here = (mx, my + 0.015)  # 다리 0은 남쪽 벽을 따라간다: 안쪽은 +y
+    w.pos[CLEANER_NAME] = here
+    w.report()
+    assert plan.on_edge(here)
+    job.edge_trail = tuple(pts)
+    assert w.t._clean_edge_off(w.t._robots[CLEANER_NAME], job, w.t._clock())
+    w.out += w.t.take_output()
+    assert job.leg.kind == EDGE_BACK and math.dist(job.leg.points[-1][:2], pts[0]) < 1e-9
+    assert w.events("CLEAN_EDGE_BACK") and not w.events("CLEAN_STUCK")
+
+
 def test_a_transport_meeting_it_on_the_edge_makes_it_back_off_first():
     w = _world({"pode1": "P-2", CLEANER_NAME: "P-1"})
     job, cmd, pts = _on_the_edge(w)

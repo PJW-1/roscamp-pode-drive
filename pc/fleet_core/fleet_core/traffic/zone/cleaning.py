@@ -34,6 +34,9 @@ HOME, OUT, LINES, BACK, BAY_IN = "home", "out", "lines", "back", "bay_in"
 LINE, DETOUR, BACK_NAV, YIELD = "line", "detour", "back_nav", "yield"
 EDGE, EDGE_BACK = "edge", "edge_back"  # 가장자리 한 바퀴 단계·다리, 가장자리에서 물러나는 후진
 EDGE_OFF_M = 0.01  # 원 검사 거리보다 이만큼 넘게 벽에 붙어 있으면 가장자리 선 위로 본다
+# 받은 가장자리 다리 선에서 이만큼 안에 있어야 그 다리 위로 본다(따라가기 오차 여유). 다리로 가는 길이나 앞 다리의 끝점처럼
+# 벽 가까이지만 그 다리 선에서 먼 자리에서는 그 다리를 거꾸로 따라 후진하지 않는다(Codex 12-14)
+EDGE_TRAIL_NEAR_M = 0.03
 BACKUP = "clean_backup"  # 비키기 다리 가운데 후진으로 보내는 것의 목표 이름
 TUCK = "clean_tuck"  # 비키기 다리 가운데 통로 한쪽 면으로 붙어 서는 것의 목표 이름
 PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가면 기다림을 끝낸다
@@ -579,13 +582,13 @@ class Cleaning(CleanAvoid):
         self._event("INFO", "CLEAN_LINE_DEFERRED", f"edge {k} ({count}): {why}", m.name)
 
     def _clean_edge_off(self, m, job, now: float, why: str = "") -> bool:
-        """가장자리 선 위에 서 있으면 지나온 선을 따라 다리 시작(재연결 점)까지 후진을 보낸다(계획 6-1).
-        보냈거나 보내지 못해 서 있으면 True. 가장자리 위가 아니면 False."""
+        """받은 가장자리 다리 선 위(EDGE_TRAIL_NEAR_M 안, 벽 문턱 안)에 서 있으면 지나온 선을 따라 다리 시작(재연결 점)까지
+        후진을 보낸다(계획 6-1). 보냈거나 보내지 못해 서 있으면 True. 그 다리 위가 아니면 False."""
         trail = job.edge_trail
         here = (m.x, m.y)
         if trail is None:
             return False
-        if not self._clean_plan.on_edge(here):
+        if not self._clean_plan.on_edge(here) or _path_gap(here, trail) > EDGE_TRAIL_NEAR_M:
             job.edge_trail = None
             return False
         if job.goal_id is not None:
