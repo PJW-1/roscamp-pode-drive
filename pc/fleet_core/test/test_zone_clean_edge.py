@@ -129,6 +129,17 @@ def test_on_the_edge_follows_the_edge_line_of_the_gap(gap):
         assert plan.on_edge((x, 0.1029)) and not plan.on_edge((x, 0.1031))
 
 
+@pytest.mark.parametrize("gap", [0.0, 0.045, 0.06])
+def test_on_the_edge_moves_only_along_the_outer_walls(gap):
+    """v7 가장자리 선은 바깥 벽만 따라간다(진열대는 따라가지 않음). 그래서 틈을 넓혀도 진열대 둘레 문턱은 지금 그대로다:
+    가운데 통로 줄 6(y 0.6375, 북쪽 진열대 아래 면 0.754에서 0.1165 m)과 남쪽 진열대 아래 (1.0, 0.24)(0.124 m)는 가장자리 위가 아니다."""
+    plan = _gap_world(gap).t._clean_plan
+    assert not plan.params.edge_shelves
+    assert not plan.on_edge((1.3, 0.6375)) and not plan.on_edge((1.0, 0.24))
+    # 진열대 둘레의 지금 문턱(원 검사 거리 0.113 - 0.01): 북쪽 진열대에서 0.102 m는 가장자리 위, 0.104 m는 아니다
+    assert plan.on_edge((1.3, 0.754 - 0.102)) and not plan.on_edge((1.3, 0.754 - 0.104))
+
+
 def _lines_done(w):
     """나가기를 끝내고 줄을 모두 쓴 것으로 둔다. 다음 tick에 가장자리로 간다."""
     w.step()
