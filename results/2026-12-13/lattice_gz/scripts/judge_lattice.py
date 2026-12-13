@@ -19,9 +19,12 @@ judge.report = lambda cells, res: _report(cells, res).replace("Smac 2D", "Lattic
 
 def main(argv=None) -> int:
     rc = judge.main(argv)
-    args = sys.argv[1:] if argv is None else argv
-    if "--out" in args:  # summary.json의 사유 글도 Lattice로(판정 값은 이 글과 무관)
-        f = Path(args[args.index("--out") + 1]) / "summary.json"
+    import argparse
+    ap = argparse.ArgumentParser(add_help=False)  # judge.py와 같은 규칙으로 --out을 읽는다(--out=경로, 마지막 값)
+    ap.add_argument("--out", type=Path)
+    out = ap.parse_known_args(sys.argv[1:] if argv is None else argv)[0].out
+    if out is not None:  # summary.json의 사유 글도 Lattice로(판정 값은 이 글과 무관)
+        f = out / "summary.json"
         if f.exists():
             f.write_text(f.read_text(encoding="utf-8").replace("Smac 2D", "Lattice"), encoding="utf-8")
     return rc

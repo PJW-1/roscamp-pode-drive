@@ -39,6 +39,13 @@ WANT_FP = [[0.040, 0.021], [0.036, 0.031], [0.029, 0.056], [-0.029, 0.056], [-0.
 WANT_PRIMS = {"motion_model": "diff", "turning_radius": 0.05, "grid_resolution": 0.01, "num_of_headings": 16}
 
 
+def same(a, b) -> bool:
+    """값과 자료형이 모두 같은지(True == 1, 0.0 == 0을 같다고 보지 않음: ROS 파라미터 자료형이 달라짐)."""
+    if isinstance(b, list):
+        return isinstance(a, list) and len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return type(a) is type(b) and a == b
+
+
 def prefix(pkg: str) -> str:
     r = subprocess.run(["ros2", "pkg", "prefix", pkg], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
@@ -65,7 +72,7 @@ def main(argv=None) -> int:
     merged = merge(yaml.safe_load(base.read_text(encoding="utf-8")), ovr)
     g = merged["planner_server"]["ros__parameters"]["GridBased"]
     for k, v in WANT_GRID.items():
-        if g.get(k) != v:
+        if not same(g.get(k), v):
             bad.append(f"merged GridBased.{k} is {g.get(k)!r}, not {v!r}")
     prims = Path(g.get("lattice_filepath", ""))
     if not prims.is_file():
@@ -73,7 +80,7 @@ def main(argv=None) -> int:
     else:
         meta = json.loads(prims.read_text(encoding="utf-8"))["lattice_metadata"]
         for k, v in WANT_PRIMS.items():
-            if meta.get(k) != v:
+            if not same(meta.get(k), v):
                 bad.append(f"primitive {k} is {meta.get(k)!r}, not {v!r}")
     nav = merge(yaml.safe_load(base.read_text(encoding="utf-8")),
                 yaml.safe_load(mo.NAVFN.read_text(encoding="utf-8")))
@@ -82,9 +89,9 @@ def main(argv=None) -> int:
         bad.append("A3g block differs from the 12-12 NavFn cell")
     gc = merged["global_costmap"]["global_costmap"]["ros__parameters"]
     fp = yaml.safe_load(gc.get("footprint", "[]"))
-    if fp != WANT_FP:
+    if not same(fp, WANT_FP):
         bad.append(f"global footprint {fp} is not the 14-point body polygon of README 1")
-    if gc.get("footprint_padding") != 0.005:
+    if not same(gc.get("footprint_padding"), 0.005):
         bad.append(f"global footprint_padding is {gc.get('footprint_padding')!r}, not 0.005")
     for b in bad:
         print("BAD", b)
