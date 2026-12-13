@@ -307,10 +307,31 @@ bool TurnBandShim::bandCommand(
       }
       return s;
     };
-  // RotationShim과 같은 점: 경로 첫 점에서 sampling_m 이상 떨어진 첫 점, 없으면 끝점
-  const auto & first = poses.front().pose.position;
+  // 각을 재는 점: 몸에 가장 가까운 경로 점에서 sampling_m 이상 떨어진 첫 점, 없으면 끝점.
+  // RotationShim은 경로 첫 점에서 재지만 그것은 길을 받은 직후 제자리에서만 쓰기 때문이다. 띠는 달리는 동안 매 주기
+  // 쓰므로, 첫 점에서 재면 다음 길(1 Hz)이 올 때까지 지나온 점을 본다(Codex 12-13 16:1x, Gazebo 판 구간마다 0.9 ~ 2.1 s)
+  geometry_msgs::msg::PoseStamped here;
+  {
+    geometry_msgs::msg::PoseStamped from = pose;
+    if (!toFrame(from, plan_.header.frame_id.empty() ? poses.front().header.frame_id : plan_.header.frame_id,
+      here))
+    {
+      return false;
+    }
+  }
+  std::size_t near = 0;
+  double best = std::numeric_limits<double>::infinity();
+  for (std::size_t i = 0; i < poses.size(); ++i) {
+    const auto & q = poses[i].pose.position;
+    const double d = std::hypot(q.x - here.pose.position.x, q.y - here.pose.position.y);
+    if (d < best) {
+      best = d;
+      near = i;
+    }
+  }
+  const auto & first = poses[near].pose.position;
   std::size_t k = poses.size() - 1;
-  for (std::size_t i = 1; i < poses.size(); ++i) {
+  for (std::size_t i = near + 1; i < poses.size(); ++i) {
     const auto & q = poses[i].pose.position;
     if (std::hypot(q.x - first.x, q.y - first.y) >= p_.sampling_m) {
       k = i;
