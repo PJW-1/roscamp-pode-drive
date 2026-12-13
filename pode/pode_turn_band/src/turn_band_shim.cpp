@@ -38,7 +38,10 @@ double TurnBandShim::bandSpeed(const Params & p, double abs_angle)
     return -1.0;
   }
   const double f = (abs_angle - p.min_rad) / (p.max_rad - p.min_rad);
-  return p.v_max - (p.v_max - p.v_min) * f;
+  if (p.shape == 1.0) {
+    return p.v_max - (p.v_max - p.v_min) * f;
+  }
+  return p.v_min + (p.v_max - p.v_min) * std::pow(1.0 - f, p.shape);
 }
 
 // ---- 수명 주기 ----
@@ -97,6 +100,7 @@ void TurnBandShim::configure(
     p_.max_rad = max_deg * M_PI / 180.0;
     p_.v_max = num("v_max", 0.12);
     p_.v_min = num("v_min", 0.03);
+    p_.shape = num("shape", 1.0);
     p_.w = num("w", 1.0);
     p_.check_s = num("check_s", 1.0);
     p_.goal_dist_m = num("goal_dist_m", 0.2);
@@ -117,6 +121,9 @@ void TurnBandShim::configure(
     }
     if (!(p_.v_min >= 0.0 && p_.v_min <= p_.v_max && p_.v_max <= 1.0)) {
       bad("need 0 <= turn_band_v_min <= turn_band_v_max <= 1");
+    }
+    if (!(p_.shape >= 1.0 && p_.shape <= 5.0)) {
+      bad("turn_band_shape must be in [1, 5]");
     }
     if (!(p_.w > 0.0 && p_.w <= 5.0)) {
       bad("turn_band_w must be in (0, 5]");
@@ -158,10 +165,10 @@ void TurnBandShim::configure(
 
   if (enabled_) {
     RCLCPP_INFO(logger_,
-      "%s: turn band for %s on (%.1f~%.1f deg, v %.3f~%.3f m/s, w %.2f rad/s, check %.2f s, "
-      "goal skip %.2f m, sample %.2f m, accel %.2f rad/s^2)",
+      "%s: turn band for %s on (%.1f~%.1f deg, v %.3f~%.3f m/s, shape p %.2f, w %.2f rad/s, "
+      "check %.2f s, goal skip %.2f m, sample %.2f m, accel %.2f rad/s^2)",
       name.c_str(), inner_type.c_str(), p_.min_rad * 180.0 / M_PI, p_.max_rad * 180.0 / M_PI,
-      p_.v_max, p_.v_min, p_.w, p_.check_s, p_.goal_dist_m, p_.sampling_m,
+      p_.v_max, p_.v_min, p_.shape, p_.w, p_.check_s, p_.goal_dist_m, p_.sampling_m,
       p_.max_angular_accel);
   } else {
     RCLCPP_INFO(logger_, "%s: turn band for %s off (pass-through)", name.c_str(),

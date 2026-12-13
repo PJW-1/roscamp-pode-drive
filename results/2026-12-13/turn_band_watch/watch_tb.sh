@@ -6,13 +6,15 @@
 #   bash watch_tb.sh release    # 쥔 칸 1을 놓는다(사용자가 "끝"이라고 할 때)
 # 숫자는 환경 값으로 바꾼다(괄호는 어제 판 값): TB_MIN_DEG(29) TB_MAX_DEG(75, 바깥 RotationShim 문턱도 같이)
 #   TB_V_MAX(0.12) TB_V_MIN(0.03) TB_W(1.0) TB_CHECK_S(1.0). 예: TB_V_MIN=0.05 TB_MAX_DEG=60 bash watch_tb.sh tb
+#   TB_SHAPE(1, 사용자 12-13 14:45): 구간 속도 곡선 지수 p, 1 ~ 5. v = v_min + (v_max - v_min)(1 - t)^p, 1이면 어제 직선
 # 장면: TB_SCENE=pre(기본, 사용자 12-13 14:2x: 카트를 처음부터 (0.90, 0.645)에 놓아 둠, scenes/tb_pre.yaml)
 #   또는 TB_SCENE=drop(어제 판 장면: 로봇 x 0.62를 넘으면 카트가 통로로 미끄러져 들어옴)
 # 짧은 기록: /pode1/plan · plan_kept · amcl_pose · sim/truth · cmd_vel · tf를 <칸>/<장면>/bag에 남기고, controller 로그는
 #   <칸>/<장면>/launch_1.out에 남는다. 칸이 끝나면 watch_detail.py가 구간마다 한 줄을 더 찍는다(멈춤의 시각 · 각 · 낸 쪽,
 #   길 뒤집힘 수, AMCL 방향 오차 최대).
 # 그 밖: REPEATS(2, 사용자 "두 판 정도") WATCH_DOMAIN(92) WATCH_ROOT(~/gz_runs/turn_band_watch_2026-12-13)
-#   TB_BUILD(~/gg_build/turnband: 어제 판 설치본, 플러그인 코드는 이 브랜치와 같음)
+#   TB_BUILD(~/gg_build/tbshape: build_tbshape.sh가 어제 판 설치본 ~/gg_build/turnband를 복사하고 곡선 지수가 든
+#   pode_turn_band만 다시 빌드한 것. p 1이면 출력이 어제 플러그인과 같다. 어제 설치본으로 돌리려면 TB_BUILD=~/gg_build/turnband)
 # 조건은 어제 판(results/2026-12-12/turn_band)과 같다: 장면 tb_drop.yaml(로봇 x 0.62를 넘으면 카트가 통로로 들어옴),
 # 출발 O_IN → goal M_E, nav_map_variant:=a1, 명령 응답 모형(v2_chain.sh RESP) · 각가속도 20 · odom 30 Hz, lidar 잡음 0.003.
 # 다른 것은 gui:=true rviz:=true와 bag을 남기지 않는 것뿐이다. 구간 사이에는 bench_node가 RPP로 출발점에 돌아간다(재지 않음).
@@ -21,7 +23,7 @@ set -u
 main() {
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
-TB_BUILD=${TB_BUILD:-$HOME/gg_build/turnband}
+TB_BUILD=${TB_BUILD:-$HOME/gg_build/tbshape}
 WATCH_ROOT=${WATCH_ROOT:-$HOME/gz_runs/turn_band_watch_2026-12-13}
 WATCH_DOMAIN=${WATCH_DOMAIN:-92}
 REPEATS=${REPEATS:-2}
@@ -88,6 +90,12 @@ case "${1:-}" in
       || { cat "$RUN/tb_check.txt"; say "tb_check failed: stop"; exit 1; }
     python3 "$HERE/make_watch_override.py" --out "$RUN/watch_override.yaml" | tee "$RUN/override.txt"
     [ "${PIPESTATUS[0]}" = 0 ] || { say "override check failed: stop"; exit 1; }
+    # 곡선 지수가 1이 아니면 그것을 읽는 플러그인이어야 한다(어제 플러그인은 모르는 키를 조용히 넘긴다)
+    shape=$(sed -n 's/.* shape=\([^ ]*\).*/\1/p' "$RUN/override.txt" | tail -1)
+    if [ "$1" = tb ] && [ "$shape" != 1 ] && \
+      ! grep -aq 'shape p %.2f' "$TB_BUILD/install/pode_turn_band/lib/libpode_turn_band_plugin.so"; then
+      say "TB_SHAPE=$shape but $TB_BUILD has no turn_band_shape plugin (build_tbshape.sh): stop"; exit 1
+    fi
     say "$cell: $(tail -1 "$RUN/override.txt" | sed 's/.*yaml //') scene $TB_SCENE controller $CTL repeats $REPEATS domain $WATCH_DOMAIN"
     python3 "$HERE/watch_line.py" --legs "$RUN/legs" --scene "$SCENE" --follow --until "$RUN/END" --parent $$ \
       --out "$RUN/lines.txt" {rl}>&- &
@@ -99,6 +107,11 @@ case "${1:-}" in
       "$RUN/watch_override.yaml" > "$RUN/cell.out" 2>&1
     rc=$?
     touch "$RUN/END"; wait $lp
+    if [ "$1" = tb ]; then  # 플러그인이 실제로 읽은 숫자(configure 줄)
+      cfg=$(grep -m1 -o 'turn band for [^ ]* on (.*)' "$RUN/$SCEN/launch_1.out" 2>/dev/null)
+      say "plugin: ${cfg:-no configure line}"
+      case "$cfg" in *"shape p $(printf %.2f "$shape")"*) ;; *) say "plugin shape check failed: want p $shape" ;; esac
+    fi
     if [ -d "$RUN/$SCEN/bag" ]; then
       python3 "$HERE/watch_detail.py" --legs "$RUN/legs" --bag "$RUN/$SCEN/bag" --scene "$SCENE" \
         --override "$RUN/watch_override.yaml" --out "$RUN/lines.txt" \

@@ -8,7 +8,7 @@ set -eu
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
 SRC=$HOME/gg_build/turnband
-DST=${TB_SHAPE_BUILD:-$HOME/gg_build/tbshape}
+DST=${TB_BUILD:-$HOME/gg_build/tbshape}  # watch_tb.sh와 같은 이름
 if [ ! -d "$DST" ]; then
   cp -a "$SRC" "$DST"
   rm -rf "$DST/build/pode_turn_band" "$DST/install/pode_turn_band"

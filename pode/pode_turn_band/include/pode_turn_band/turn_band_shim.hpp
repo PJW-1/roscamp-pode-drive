@@ -31,6 +31,7 @@ public:
     double max_rad{0.0};
     double v_max{0.12};
     double v_min{0.03};
+    double shape{1.0};  // 곡선 지수 p: v = v_min + (v_max - v_min)(1 - t)^p, 1이면 직선
     double w{1.0};
     double check_s{1.0};
     double goal_dist_m{0.2};
@@ -57,7 +58,8 @@ public:
   void setSpeedLimit(const double & speed_limit, const bool & percentage) override;
   void reset() override;
 
-  // 구간 속도: |a|(rad)가 [min, max] 안이면 직선 보간 v, 밖이면 음수
+  // 구간 속도: |a|(rad)가 [min, max] 안이면 v, 밖이면 음수. t = (|a| - min) / (max - min)일 때
+  // v = v_min + (v_max - v_min)(1 - t)^shape. shape 1이면 지금까지의 직선식을 그대로 쓴다(출력이 비트까지 같음)
   static double bandSpeed(const Params & p, double abs_angle);
 
 protected:
