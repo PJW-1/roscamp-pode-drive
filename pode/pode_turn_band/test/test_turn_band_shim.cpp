@@ -217,6 +217,7 @@ TEST_F(TurnBandTest, DisabledIgnoresNumericParameters)
   const std::string n = kName;
   EXPECT_NO_THROW(make({{n + ".turn_band_v_max", std::string("oops")},
       {n + ".turn_band_shape", std::string("oops")},
+      {n + ".turn_band_knee_deg", std::string("oops")}, {n + ".turn_band_knee_v", std::string("oops")},
       {n + ".angular_dist_threshold", 0.5}}));
 }
 
@@ -282,6 +283,54 @@ TEST(BandSpeed, ShapeCurves)
       last = v;
     }
   }
+}
+
+// 꺾인 직선(turn_band_knee_deg · turn_band_knee_v, 사용자 12-13 15:20): min → knee에서 v_max → knee_v, knee → max에서 knee_v → v_min
+TEST(BandSpeed, KneeOffIsUnchanged)
+{
+  pode_turn_band::TurnBandShim::Params p;
+  p.min_rad = deg(29.0);
+  p.max_rad = deg(75.0);
+  EXPECT_EQ(p.knee_rad, 0.0);  // 기본값 = 끔
+  for (double a = 29.0; a <= 75.0; a += 0.25) {
+    const double f = (deg(a) - p.min_rad) / (p.max_rad - p.min_rad);
+    EXPECT_EQ(pode_turn_band::TurnBandShim::bandSpeed(p, deg(a)), p.v_max - (p.v_max - p.v_min) * f) << a;
+  }
+}
+
+TEST(BandSpeed, KneeLines)
+{
+  using pode_turn_band::TurnBandShim;
+  TurnBandShim::Params p;
+  p.min_rad = deg(20.0);
+  p.max_rad = deg(75.0);
+  p.knee_rad = deg(30.0);
+  p.knee_v = 0.06;
+  const double at_deg[6] = {25.0, 30.0, 40.0, 50.0, 60.0, 75.0};
+  const double want[6] = {0.090, 0.060, 0.053, 0.047, 0.040, 0.030};
+  for (int i = 0; i < 6; ++i) {
+    EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(at_deg[i])), want[i], 1e-3) << at_deg[i];
+  }
+  EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(20.0)), 0.12, 1e-12);
+  EXPECT_NEAR(TurnBandShim::bandSpeed(p, deg(30.0)), 0.06, 1e-12);
+  EXPECT_LT(TurnBandShim::bandSpeed(p, deg(19.9)), 0.0);
+  EXPECT_LT(TurnBandShim::bandSpeed(p, deg(75.1)), 0.0);
+  double last = 1.0;
+  for (double a = 20.0; a <= 75.0; a += 0.25) {  // 꺾이는 곳에서도 이어지고, 각이 커지면 느려지기만
+    const double v = TurnBandShim::bandSpeed(p, deg(a));
+    EXPECT_LE(v, last + 1e-12) << a;
+    EXPECT_LE(last - v, 0.0016) << a;  // 0.25°마다 많아야 0.06/10 · 0.25 = 0.0015 내려감
+    last = v;
+  }
+}
+
+TEST_F(TurnBandTest, KneeFromParameter)
+{
+  const std::string n = kName;
+  make({{n + ".turn_band_enabled", true}, {n + ".turn_band_min_deg", 20.0},
+      {n + ".turn_band_knee_deg", 30.0}, {n + ".turn_band_knee_v", 0.06}});
+  EXPECT_NEAR(at(40.0).twist.linear.x, 0.06 - 0.03 * 10.0 / 45.0, 1e-6);
+  EXPECT_NEAR(at(25.0).twist.linear.x, 0.09, 1e-6);
 }
 
 // 노드 파라미터로 켠 곡선이 명령 속도에 들어간다
@@ -476,6 +525,7 @@ TEST_F(TurnBandTest, SummaryCountsBandCycles)
 }
 
 // 잘못된 파라미터는 configure에서 실패
+using rparam = rclcpp::Parameter;
 TEST(Configure, RejectsBadParameters)
 {
   const std::string n = kName;
@@ -506,6 +556,18 @@ TEST(Configure, RejectsBadParameters)
   EXPECT_THROW(attempt({inner, on, {n + ".turn_band_shape", std::nan("")}}), std::runtime_error);
   EXPECT_NO_THROW(attempt({inner, on, {n + ".turn_band_shape", 1.0}}));
   EXPECT_NO_THROW(attempt({inner, on, {n + ".turn_band_shape", 5.0}}));
+  // 꺾인 직선: 켜면(knee_deg > 0) min < knee < max, v_min <= knee_v <= v_max, shape 1만
+  const rparam knee40{n + ".turn_band_knee_deg", 40.0};
+  const rparam kv06{n + ".turn_band_knee_v", 0.06};
+  EXPECT_NO_THROW(attempt({inner, on, knee40, kv06}));
+  EXPECT_NO_THROW(attempt({inner, on, {n + ".turn_band_knee_deg", 0.0}, {n + ".turn_band_shape", 2.0}}));
+  EXPECT_THROW(attempt({inner, on, {n + ".turn_band_knee_deg", 29.0}, kv06}), std::runtime_error);  // = min
+  EXPECT_THROW(attempt({inner, on, {n + ".turn_band_knee_deg", 75.0}, kv06}), std::runtime_error);  // = max
+  EXPECT_THROW(attempt({inner, on, {n + ".turn_band_knee_deg", -5.0}, kv06}), std::runtime_error);
+  EXPECT_THROW(attempt({inner, on, knee40, {n + ".turn_band_knee_v", 0.13}}), std::runtime_error);
+  EXPECT_THROW(attempt({inner, on, knee40, {n + ".turn_band_knee_v", 0.02}}), std::runtime_error);
+  EXPECT_THROW(attempt({inner, on, knee40}), std::runtime_error);  // knee_v를 주지 않음
+  EXPECT_THROW(attempt({inner, on, knee40, kv06, {n + ".turn_band_shape", 2.0}}), std::runtime_error);
   // 바깥 RotationShim 문턱이 구간 위 끝(75°)과 다르면 틈이 생긴다
   EXPECT_THROW(attempt({inner, on}, 0.5), std::runtime_error);
   EXPECT_NO_THROW(attempt({inner, on}, 1.309));

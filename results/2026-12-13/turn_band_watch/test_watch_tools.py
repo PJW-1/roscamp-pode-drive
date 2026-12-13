@@ -21,7 +21,7 @@ A3G = mw.A3G
 def test_defaults_are_yesterdays_numbers():
     n = mw.numbers({})
     assert n == {"min_deg": 29.0, "max_deg": 75.0, "v_max": 0.12, "v_min": 0.03, "w": 1.0, "check_s": 1.0,
-                 "shape": 1.0}
+                 "shape": 1.0, "knee_deg": 0.0, "knee_v": 0.0}
 
 
 def test_shape_goes_into_the_tb_block_as_float(tmp_path):
@@ -86,6 +86,13 @@ def test_alias_in_a_file_is_refused(tmp_path):
     {"TB_SHAPE": "0.99"},              # 곡선 지수는 1 ~ 5(플러그인 검사와 같음)
     {"TB_SHAPE": "5.01"},
     {"TB_SHAPE": "nan"},
+    {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "20", "TB_KNEE_V": "0.06"},   # knee = min
+    {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "75", "TB_KNEE_V": "0.06"},   # knee = max
+    {"TB_KNEE_DEG": "-5", "TB_KNEE_V": "0.06"},
+    {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30", "TB_KNEE_V": "0.13"},   # knee_v > v_max
+    {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30", "TB_KNEE_V": "0.02"},   # knee_v < v_min
+    {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30"},                        # knee_v 없음(0 < v_min)
+    {"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30", "TB_KNEE_V": "0.06", "TB_SHAPE": "2"},  # knee는 shape 1만
 ])
 def test_bad_numbers_are_refused(env):
     with pytest.raises(ValueError):
@@ -610,3 +617,27 @@ def test_runner_reads_amcl_params_during_the_run():
     assert '--amcl-check "$RUN/amcl_params.txt" "$TB_AMCL"' in s
     i = s.index("say \"amcl param check failed")
     assert "rc=1" in s[i:i + 80]
+
+
+# ---- 꺾인 직선(사용자 12-13 15:20) ----
+
+def test_knee_goes_into_the_tb_block_as_floats(tmp_path):
+    out = tmp_path / "o.yaml"
+    n = mw.numbers({"TB_MIN_DEG": "20", "TB_KNEE_DEG": "30", "TB_KNEE_V": "0.06"})
+    mw.write(n, out)
+    assert mw.errors(out, n) == []
+    tb = yaml.safe_load(out.read_text())["controller_server"]["ros__parameters"][mw.TB]
+    assert (tb["turn_band_knee_deg"], tb["turn_band_knee_v"]) == (30.0, 0.06)
+    assert all(isinstance(tb[k], float) for k in ("turn_band_knee_deg", "turn_band_knee_v"))
+    import subprocess
+    r = subprocess.run([sys.executable, str(HERE / "make_watch_override.py"), "--knee-of", str(out)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "30.0 30.0 deg v 0.060", r
+
+
+def test_runner_checks_the_knee_like_the_shape():
+    s = (HERE / "watch_tb.sh").read_text(encoding="utf-8")
+    assert '--knee-of "$RUN/watch_override.yaml"' in s
+    assert "'knee %.1f deg v %.3f'" in s
+    i = s.index("plugin knee check failed")
+    assert "rc=1" in s[i:i + 120]
