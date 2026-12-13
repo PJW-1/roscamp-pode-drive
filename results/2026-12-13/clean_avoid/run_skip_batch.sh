@@ -1,12 +1,14 @@
 #!/bin/bash
 # 기본 띠 "건너뛰기 모드" 판정 묶음(사용자 12-13 18:30 지시 A2 · A3, 기준 ../clean_avoid_skip/README.md 1절):
 # s1b 1, s2 1, s1b 2, s2 2, s3 1, H4 1. clean_avoid 켬, clean_avoid_detour_half_m은 설치본 기본(0 -> 0.185) 그대로.
-# 사용: bash run_skip_batch.sh <빌드 이름> <바퀴 real|disc>
+# 길 검사 모드(path, 사용자 12-13 18:30 지시 B3, 기준 ../clean_avoid_path/README.md): clean_avoid_path_check도 켜고
+#   (CA_PATH_CHECK=1), 판정 모드 path로 s1b 1 ~ 3, s2 1 ~ 3, s3 1, H4 1을 돈다.
+# 사용: bash run_skip_batch.sh <빌드 이름> <바퀴 real|disc> [skip|path(기본 skip)]
 #   빌드는 ~/gg_build/rs1210/<이름>/src(git archive로 푼 고정 사본, install 포함). 판 도구도 그 사본 안의 것을 쓴다.
-#   판 폴더 ~/gz_runs/cs1213, 묶음 기록 ~/gz_runs/cs1213_batch.log. 실행기가 판마다 무거운 작업 잠금을 쥐고 놓는다.
+#   판 폴더 ~/gz_runs/<빌드 이름>, 묶음 기록 ~/gz_runs/<빌드 이름>_batch.log. 실행기가 판마다 무거운 작업 잠금을 쥐고 놓는다.
 # 멈춤(사용자 12-13 18:30: "멈추는 경우는 같은 도구 · 안전 실패가 두 번일 때뿐"): 실패를 종류별로 센다. 같은 종류가 묶음에서
 #   두 번째면 멈춘다. 첫 번째면 그 판 폴더를 옮기고(<판>_failN · <판>_invN) 같은 판을 다시 돈다. 종류:
-#   도구: tool:judge_error(판정기 tool_error), tool:mode(청소 장면 판정 모드가 skip이 아님), tool:amcl_differ(z_hit · z_rand가
+#   도구: tool:judge_error(판정기 tool_error), tool:mode(청소 장면 판정 모드가 이 묶음 모드가 아님), tool:amcl_differ(z_hit · z_rand가
 #     실물 값과 다름), 실행기 끝 코드 1 · 2는 run_meta.txt 까닭 줄로 나눈다(tool:precheck, tool:params, tool:setup_<첫 낱말>,
 #     tool:runner_rc<끝 코드>: 잠금 · 사용법처럼 까닭 줄이 없는 것)
 #   측정(무효 판, 끝 코드 5. 판을 잴 수 없었던 도구 실패로 센다): tool:invalid_rtf, tool:invalid_end, tool:invalid_pose,
@@ -17,12 +19,15 @@
 set -u
 NAME=${1:?build name}
 WHEEL=${2:?wheel real or disc}
+MODE=${3:-skip}
 case $WHEEL in real|disc) ;; *) echo "wheel must be real or disc, got $WHEEL"; exit 2 ;; esac
+case $MODE in skip|path) ;; *) echo "mode must be skip or path, got $MODE"; exit 2 ;; esac
 SRC=$HOME/gg_build/rs1210/$NAME/src
 KIT=$SRC/results/2026-12-13/clean_avoid
-export CA_INSTALL=$SRC/install CA_RUNS=$HOME/gz_runs/cs1213 CA_JUDGE_MODE=skip CA_WHEEL=$WHEEL
-unset CA_GUI CA_DETOUR_HALF
-LOG=$HOME/gz_runs/cs1213_batch.log
+export CA_INSTALL=$SRC/install CA_RUNS=$HOME/gz_runs/$NAME CA_JUDGE_MODE=$MODE CA_WHEEL=$WHEEL
+unset CA_GUI CA_DETOUR_HALF CA_PATH_CHECK
+[ "$MODE" = path ] && export CA_PATH_CHECK=1
+LOG=$HOME/gz_runs/${NAME}_batch.log
 declare -A FAILS=()
 mkdir -p "$CA_RUNS"
 say() { echo "$(date -Is) $*" | tee -a "$LOG"; }
@@ -30,14 +35,19 @@ say() { echo "$(date -Is) $*" | tee -a "$LOG"; }
 # 판 전 기준(README 1.1)의 기능 수치가 설치본 기본값과 같은지 본다(사본은 네 키만 바꾼다). (가)의 키는 없어야 한다
 PARAMS=$(bash -c 'source /opt/ros/jazzy/setup.bash >/dev/null 2>&1; source "$1/setup.bash" >/dev/null 2>&1
   python3 -c "import fleet_core.common.params as p; print(p.DEFAULT_PARAMS)"' _ "$CA_INSTALL")
-python3 - "$PARAMS" <<'PY' || { say "installed feature numbers differ from README 1.1: batch stops"; exit 1; }
+python3 - "$PARAMS" "$MODE" <<'PY' || { say "installed feature numbers differ from README 1.1: batch stops"; exit 1; }
 import sys, yaml
 d = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
 want = {"clean_avoid": False, "clean_avoid_look_m": 0.20, "clean_avoid_margin_m": 0.03,
         "clean_avoid_map_age_s": 3.0, "footprint_radius_m": 0.085,
         "clean_avoid_costmap_topic": "/{robot}/global_costmap/costmap", "clean_avoid_detour_half_m": 0.0,
         "clean_detour_margin_m": 0.20}
+if sys.argv[2] == "path":  # 길 검사 키는 설치본 기본(끔, 여유 0.03, 상한 2.0 s)이어야 하고 사본이 스위치만 켠다
+    want.update({"clean_avoid_path_check": False, "clean_avoid_path_margin_m": 0.03,
+                 "clean_avoid_path_timeout_s": 2.0, "clean_avoid_path_action": "/{robot}/compute_path_to_pose"})
 bad = {k: d.get(k) for k, v in want.items() if d.get(k) != v}
+if sys.argv[2] == "skip" and d.get("clean_avoid_path_check", False) is not False:
+    bad["clean_avoid_path_check"] = d.get("clean_avoid_path_check")
 if "clean_stuck_on_refusal" in d:
     bad["clean_stuck_on_refusal"] = "present (the silent-stop part must not be in this build)"
 print("feature numbers", "ok" if not bad else f"differ {bad}", sys.argv[1])
@@ -47,7 +57,7 @@ AM=$(bash -c 'source /opt/ros/jazzy/setup.bash >/dev/null 2>&1; source "$1/setup
   python3 -c "import fleet_gz_sim.launch_parts as l; m = l.sim_amcl_of(\"\"); print(m, l.SIM_AMCL_VALUES[m])"' _ "$CA_INSTALL" 2>&1)
 [ "$AM" = "real {}" ] || { say "installed sim AMCL default is not real with no override ($AM): batch stops"; exit 1; }
 say "installed sim AMCL default: $AM"
-say "batch start build=$NAME sha=$(cat "$HOME/gg_build/rs1210/$NAME/SHA" 2>/dev/null) kit=$KIT wheel=$WHEEL judge_mode=$CA_JUDGE_MODE"
+say "batch start build=$NAME sha=$(cat "$HOME/gg_build/rs1210/$NAME/SHA" 2>/dev/null) kit=$KIT wheel=$WHEEL judge_mode=$CA_JUDGE_MODE path_check=${CA_PATH_CHECK:-0}"
 dom=75
 amcl_state() {  # $1 판 폴더 -> match · differ · unread. 읽은 z_hit · z_rand를 실물 값(0.5 · 0.5)과 직접 견준다
   python3 - "$1/amcl_params.json" <<'PY'
@@ -108,7 +118,12 @@ runner_kind() {  # $1 판 폴더, $2 끝 코드 -> 실행기 실패 종류(run_m
 settings_ok() {  # $1 판 폴더, $2 종류 -> 이 묶음 설정(바퀴, 판정 모드)으로 돈 판이고 안전 실패 표시가 없는가
   [ -z "$(safety_of "$1")" ] || return 1
   grep -q "wheel_shape:=$WHEEL" "$1/run_meta.txt" 2>/dev/null || return 1
-  [ "$2" = h4 ] || [ "$(judge_field "$1" mode)" = skip ]
+  # 길 검사 모드면 그 판 관제 파라미터 사본에 스위치가 켜져 있어야 하고, 건너뛰기 모드면 켜져 있지 않아야 한다
+  local pf=$1/fleet_params.yaml; [ "$2" = h4 ] && pf=$1/h4_fleet_params.yaml
+  [ -f "$pf" ] || return 1
+  if [ "$MODE" = path ]; then grep -qE "^clean_avoid_path_check: true( |\$)" "$pf" || return 1
+  else ! grep -qE "^clean_avoid_path_check: true( |\$)" "$pf" || return 1; fi
+  [ "$2" = h4 ] || [ "$(judge_field "$1" mode)" = "$MODE" ]
 }
 run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
   local kind=$1 num=$2 out rc v m
@@ -146,8 +161,8 @@ run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
         fail_kind tool:judge_error "$kind $num $(judge_field "$out" why)" || return 1
         move_aside "$out" fail; continue
       fi
-      if [ "$kind" != h4 ] && [ "$m" != skip ]; then
-        fail_kind tool:mode "$kind $num judged in mode $m, not skip" || return 1
+      if [ "$kind" != h4 ] && [ "$m" != "$MODE" ]; then
+        fail_kind tool:mode "$kind $num judged in mode $m, not $MODE" || return 1
         move_aside "$out" fail; continue
       fi
     fi
@@ -160,7 +175,8 @@ run_one() {  # $1 종류(s1b|s2|s3|h4) $2 번호
     esac
   done
 }
-for n in 1 2; do
+NUMS="1 2"; [ "$MODE" = path ] && NUMS="1 2 3"
+for n in $NUMS; do
   for s in s1b s2; do run_one "$s" "$n" || exit 1; done
 done
 run_one s3 1 || exit 1

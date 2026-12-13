@@ -1071,3 +1071,14 @@ def test_path_mode_s3_has_no_c():
     seq, ev = s3_run()
     j = cj.judge(facts("s3", seq, _with_retry_send(ev)), "path")
     assert j["items"]["c_continue_line"] == "n/a" and j["verdict"] == "pass", j
+
+
+def test_scene_env_turns_on_the_path_check_only_with_1():
+    base_params, base_args = cs.apply_env({})
+    params, args = cs.apply_env({"CA_PATH_CHECK": "1"})
+    assert params == {**base_params, "clean_avoid_path_check": "true"} and args == base_args
+    assert cs.apply_env({"CA_PATH_CHECK": "0"})[0] == base_params
+    assert cs.apply_env({"CA_PATH_CHECK": ""})[0] == base_params
+    for bad in ("true", "yes", "2", " 1"):
+        with pytest.raises(ValueError):
+            cs.apply_env({"CA_PATH_CHECK": bad})
