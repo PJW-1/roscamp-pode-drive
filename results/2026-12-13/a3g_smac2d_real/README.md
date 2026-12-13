@@ -86,11 +86,12 @@ AS_COMMIT=$(git -C C:/Users/pjw/ros2camp/wt/smacreal-1213 rev-parse --short HEAD
 |---|---|---|
 | 판정 | 후보 아님 | 후보 아님 |
 | Smac 2D 실패 · 접촉 · 10 s 멈춤 | 2판 · 1판 · 4번(e3q2_cart_aisle 2, tb_drop 2) | 0 · 0 · 0 |
+| NavFn 실패 · 접촉 · 10 s 멈춤 | 1판 · 0 · 6번(e3q2_cart_aisle 4, tb_drop 2) | 0 · 0 · 2번(oo_oi 1, tb_drop 1) |
 | 1번을 못 채운 장면 | e3q2_cart_aisle(실패 · 접촉 · 모서리 0.000), e3q2_cart_side(모서리 0.069 < 0.071), tb_drop(10 s 멈춤) | e3q2_cart_side(카트 1 mm 모자람), oi_me(모서리 1 mm 모자람) |
 | 가던 중 회전 합 Smac 2D / NavFn | 51 / 46 | 14 / 11 |
 | 시간 합 Smac 2D / NavFn | 88.31 / 91.42 s | 76.57 / 82.73 s |
 
-새 시뮬 조건에서 두 계획기 모두 회전이 1/4 안팎으로 줄고 시간도 짧아졌다. 12-12에 Smac 2D만 겪던 실패 · 접촉 · 멈춤은 사라졌다. 그래도 판정을 가르는 두 기준(1번 여유 5 mm, 2번 회전 수)에서 Smac 2D가 NavFn을 넘지 못했다.
+새 시뮬 조건에서 두 계획기 모두 회전이 1/4 안팎으로 줄고 시간도 짧아졌다. 실패는 두 계획기 모두 0이 됐고(12-12 Smac 2D 2판 · NavFn 1판), 12-12에 Smac 2D에만 있던 접촉 1판도 사라졌다. 10 s 멈춤은 Smac 2D가 4번에서 0번, NavFn이 6번에서 2번으로 줄었다. 그래도 판정을 가르는 두 기준(1번 여유 5 mm, 2번 회전 수)에서 Smac 2D가 NavFn을 넘지 못했다.
 
 ### 5.3 판 기록 확인
 
