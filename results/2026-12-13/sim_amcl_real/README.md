@@ -49,7 +49,7 @@
 
 ## 로봇 · 실물 관제 코드가 그대로인지
 
-`git diff --stat 360fcf30c..7262c27a6`과 `git diff --stat d71384f17..7c9fd2652`는 둘 다 `sim/fleet_gz_sim`의 여섯 파일만 보인다(`launch_parts.py`, `launch/gz.launch.py`, `launch/one_pode.launch.py`, 시험 셋). `pode/` · `pc/` · 실물 설정 파일은 바뀌지 않았다. main 쪽에는 이 README와 `docs/STATUS.md`가 더해진다.
+`git diff --stat 360fcf30c..7262c27a6`과 `git diff --stat d71384f17..7c9fd2652`는 둘 다 `sim/fleet_gz_sim`의 여섯 파일만 보인다(`launch_parts.py`, `launch/gz.launch.py`, `launch/one_pode.launch.py`, 시험 셋). `pode/` · `pc/` · 실물 설정 파일은 바뀌지 않았다. main 쪽에는 `docs/STATUS.md`와 이 폴더(README, 시험 스크립트 `amcl_test.sh` · `amcl_both.sh`, 시험 출력과 요약 여덟)가 더해진다.
 
 ## Codex 검토
 
