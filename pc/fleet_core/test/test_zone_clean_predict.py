@@ -10,7 +10,7 @@ from dataclasses import replace
 
 import pytest
 from fleet_core.common.params import load_params
-from fleet_core.traffic.zone.cleaning import HOME, LINE, LINES, YIELD
+from fleet_core.traffic.zone.cleaning import BACK, HOME, LINE, LINES, YIELD
 from fleet_core.traffic.zone.routes import Route
 from test_zone_cleaning import CLEANER_NAME, World
 from test_zone_clean_conflict import _traffic
@@ -267,3 +267,71 @@ def test_a_line_leg_is_still_kind_line():
     w = _out_done("predict")
     _drive_east(w)
     assert w.job.leg is not None and w.job.leg.kind == LINE and w.job.leg.line == FREE
+
+
+# ---- (g) 끝에서 갇히는 줄: Q1 · Q2 옆 구석(12-14 통합 판 2 · 3) ----
+# 줄 10은 (1.8625, 0.2875) -> (1.6625, 0.2875). 구석에서 나가는 길은 아래 통로(서쪽)뿐이라,
+# 운반 로봇이 Q2에 서면 청소 로봇은 비킬 곳도 집으로 갈 길도 없다
+POCKET = 10
+
+
+def _bound_for_w(w, granted):
+    """pode1이 E-2에서 동쪽으로 달려 W로 간다. 남은 route E-2 -> E-3 -> Q2 -> Q1 -> W, 앞 granted 구간을 쥐었다."""
+    site, m = w.site, w.t._robots["pode1"]
+    m.route = Route("W", [site.edge("E-2", "E-3"), site.edge("E-3", "Q2"), site.edge("Q2", "Q1"),
+                          site.edge("Q1", "W")], granted=granted)
+    for i in range(3):
+        w.pos["pode1"] = (0.38 + 0.02 * i, 0.24)
+        w.step()
+    return m
+
+
+def _at_line_9_end(granted):
+    """줄 9를 마치고 그 끝(1.8625, 0.2375)에 섰다. 다음 줄 10은 구석 안이라 옮겨 가는 길이 없다."""
+    w = _out_done("predict")
+    w.pos[CLEANER_NAME] = w.job.segs[9][1]
+    m = _bound_for_w(w, granted)
+    me = w.t._robots[CLEANER_NAME]
+    a, b = w.job.segs[POCKET]
+    return w, me, m, w.t._leg(LINE, f"clean_line_{POCKET}", [(me.x, me.y), a, b], None, POCKET)
+
+
+def test_a_line_ending_on_a_transports_way_is_held_to_its_base_in_predict():
+    w, me, m, leg = _at_line_9_end(granted=2)  # pode1은 Q2까지 쥐었다
+    # 6 s 띠는 구석에 닿지 않는다: 띠만 보면 줄 10을 보낸다(12-14 판 3에서 그렇게 갇혔다)
+    assert not w.t._ways_meet(leg.points, w.t._clean_strip(m), w.params.clean_predict_reach_m)
+    assert w.t._clean_predict_conflict(me, leg) == "ends on pode1's way, its base passes near"
+
+
+def test_the_pocket_line_goes_while_the_transport_has_not_taken_the_way_there():
+    w, me, m, leg = _at_line_9_end(granted=0)  # 아직 아무 구간도 쥐지 않았다: 띠만 본다
+    assert w.t._clean_predict_conflict(me, leg) == ""
+
+
+def test_the_pocket_line_goes_when_no_transport_is_bound_there():
+    w = _out_done("predict")
+    w.job.queue = [POCKET, FREE] + [k for k in w.job.queue if k not in (POCKET, FREE)]
+    w.step()
+    w.step()
+    sent = _lines_sent(w)
+    assert sent and sent[0].detail.startswith(f"line {POCKET} ")
+
+
+# ---- (h) 비켜 주는 로봇이 달려도 그 옆으로는 지나지 않는다(12-14 통합 판 2: 0.12 m 닿음) ----
+def test_a_way_out_does_not_pass_beside_the_moving_transport_it_leaves():
+    t, me, other, _ = _traffic(clean_conflict="predict")
+    site, now = t.site, [0.0]
+    t._clock = lambda: now[0]
+    me.x, me.y = 1.695, 0.292  # 줄 10 끝 옆
+    other.route = Route("W", [site.edge("E-3", "Q2"), site.edge("Q2", "Q1"), site.edge("Q1", "W")],
+                        granted=3)
+    leg = t._leg(BACK, "E-1", [(me.x, me.y), site.node_pose("GAP_S"), site.node_pose("E-2")], None)
+    other.x, other.y = 1.531, 0.113  # 다리에서 0.16 m
+    t._cleaners["pode3"].motion.clear()
+    assert t._clean_predict_conflict(me, leg, "pode1") == "pode1 stands near"  # 처음 보면 서 있다
+    now[0], other.x = 0.5, 1.571  # 0.5 s에 4 cm: Q2로 달린다
+    assert not t._standing(me, other)
+    assert t._clean_predict_conflict(me, leg, "pode1") == "passes near pode1"
+    # 다리에서 먼 로봇은 이 까닭으로 막지 않는다(가운데 통로, 다리에서 0.3 m 넘게)
+    now[0], other.x, other.y = 1.0, 0.90, 0.55
+    assert t._clean_predict_conflict(me, leg, "pode1") != "passes near pode1"
