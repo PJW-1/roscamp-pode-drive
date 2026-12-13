@@ -365,7 +365,7 @@ class FleetManagerNode(Node):
     def _publish_keepout(self) -> None:
         if self._keepout is None:
             return
-        grants = self.core.traffic.grants
+        grants = self.core.traffic.zones  # 허락 기록(ZoneGrants)
         for robot, (held, data) in self._keepout.changed(grants.held_by).items():
             self._keepout_pubs[robot].publish(adapters.keepout_mask_msg(self._keepout, data,
                                                                         self._now()))
