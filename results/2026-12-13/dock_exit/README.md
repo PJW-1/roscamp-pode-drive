@@ -86,6 +86,7 @@
 | run1 | PASS(도킹 WORK 8 · OUTBOUND 8, 실패 0, 격리 0) | 8/8 | 0 · 0.233 m | 0.99 | 260.5 s | 0 | 0 |
 | run2 | PASS | 8/8 | 0 · 0.223 m | 0.993 | 258.1 s | 0 | 0 |
 
+- "접촉 0"은 로봇끼리의 틈(`safety.json`)이다. 벽 · 진열대 틈은 재지 않았다: G4 실행기 판에는 bag(참 자세 `/<로봇>/sim/truth`)과 `fleet_record.jsonl`이 없고, `robots.csv`는 AMCL 보고 위치라 쓸 수 없다. 창 1이 같은 바탕(release `7c9fd2652` + 새 시뮬 AMCL + 실물 설정)의 남쪽 통로 끔 3판에서 운반 로봇의 벽 틈 0 이하(북쪽 급행 줄 y ≈ 0.93에서 −0.8 · −7.2 mm, 동쪽 벽 x ≈ 1.93에서 −7.2 mm)를 보았다(`feat/clean-aisle-defer-1213` `95e5a8d5c`, `results/2026-12-13/clean_aisle_defer/README.md` 5.5절). 이 2판에도 있었는지는 모른다.
 - 판 폴더 `~/gz_runs/r1214/dx1213/r5dx/g4/run1` · `run2`, 판 기록 `~/gz_runs/r1214/dx1213/run_dx.log`, 파라미터 사본 확인 `params_check.txt`: `params diff {'dock_exit_replan': (False, True)}`.
 - **주의: 두 판 모두 W 출구 갇힘 조건이 생기지 않아 고침이 한 번도 작동하지 않았다(`DOCK_EXIT_PLAN_FAIL` 0).** 그래서 이 Gazebo 결과가 보여 주는 것은 "스위치를 켜도 평소 흐름(출고 8/8, 접촉 0, 모두 IDLE)이 그대로"라는 것까지다. 고침이 작동하는 경로는 단위 시험(2절)으로만 확인했다.
   - W에서 계획기 출구(`W -> M_E -> O_IN`)를 받은 것은 두 판에 두 번씩, 모두 네 번이고, 네 번 다 계획에 성공했다(`launch.log`의 계획 실패 문구 0). 나머지 출발 열두 번은 고정 길(`J_E` 지남)이었다.
