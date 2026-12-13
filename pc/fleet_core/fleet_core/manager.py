@@ -24,8 +24,8 @@ from fleet_core.common.commands import (
 )
 from fleet_core.common.validate import (
     checked,
-    force_ship_problem,
     clear_problem,
+    force_ship_problem,
     obstacle_of,
     plan_problem,
     pose_problem,
@@ -144,6 +144,27 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self.traffic.on_work_seen(bool(self._board))
         self.arm.on_run_mode(run_mode)
         self.orchestrator.on_order_board(run_mode, self._board)
+        self._pump()
+
+    # ---- clean_avoid: 청소 로봇 전역 비용 지도의 치명 칸(줄 단위 묶음) ----
+    def on_costmap(self, robot, res, ox, oy, width, height, runs) -> None:
+        self._input("on_costmap", robot, res, ox, oy, width, height, runs)
+        if self._robot_refused("costmap", robot):
+            return
+        on_costmap = getattr(self.traffic, "on_costmap", None)
+        if on_costmap is None:
+            return
+        from fleet_core.traffic.zone.clean_avoid import LethalMap
+        try:
+            lmap = LethalMap.from_runs(res, ox, oy, width, height, runs, self._time)
+        except (TypeError, ValueError) as error:
+            self._topic_rejected(("costmap", text(robot)), str(error), "costmap dropped", robot)
+            return
+        if lmap.res <= 0 or lmap.width <= 0 or lmap.height <= 0:
+            self._topic_rejected(("costmap", text(robot)), "bad grid size", "costmap dropped", robot)
+            return
+        self._topic_rejected(("costmap", text(robot)), "", "costmap dropped", robot)
+        on_costmap(robot, lmap)
         self._pump()
 
     def on_move_result(self, robot, goal_id, success, reason, last_done_seq=0) -> None:
