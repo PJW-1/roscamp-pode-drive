@@ -1,6 +1,7 @@
 // 시험 전용 가짜 planner: 받은 목표를 [start, 받은 목표, 받은 목표] 길로 돌려준다.
 // 가운데 점은 GoalRelaxPlanner가 건드리지 않으므로 시험이 받은 목표를 볼 수 있다.
 // <name>.fake_empty가 true면 빈 길, <name>.fake_throw가 true면 PlannerException을 던진다.
+// 받은 cancel_checker를 부르고, 참이면 길 header.frame_id를 "cancelled"로 바꿔 시험이 전달을 볼 수 있게 한다.
 #include <memory>
 #include <string>
 
@@ -32,7 +33,7 @@ public:
   void deactivate() override {}
   nav_msgs::msg::Path createPlan(
     const geometry_msgs::msg::PoseStamped & start, const geometry_msgs::msg::PoseStamped & goal,
-    std::function<bool()>) override
+    std::function<bool()> cancel_checker) override
   {
     if (throw_) {
       throw nav2_core::NoValidPathCouldBeFound("fake failure");
@@ -41,6 +42,9 @@ public:
     path.header = goal.header;
     if (!empty_) {
       path.poses = {start, goal, goal};
+    }
+    if (cancel_checker && cancel_checker()) {
+      path.header.frame_id = "cancelled";
     }
     return path;
   }

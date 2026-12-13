@@ -121,13 +121,18 @@ nav_msgs::msg::Path GoalRelaxPlanner::createPlan(
   relaxed.pose.orientation.z = std::sin(bearing / 2.0);
   relaxed.pose.orientation.w = std::cos(bearing / 2.0);
 
-  // 같은 목표로 다시 짜는 동안은 한 번만, 목표가 빠르게 바뀌어도 1 초에 한 번까지
-  if (!logged_any_ || last_logged_goal_.pose != goal.pose) {
-    RCLCPP_INFO_THROTTLE(logger_, *clock_, 1000,
+  // 같은 목표로 다시 짜는 동안은 한 번만, 목표가 빠르게 바뀌어도 1 초에 한 번까지.
+  // 1 초 안이라 못 적은 목표는 last_logged_goal_로 삼지 않는다: 그 목표로 다시 짤 때 1 초가 지났으면 적는다
+  const rclcpp::Time now = clock_->now();
+  if ((!logged_any_ || last_logged_goal_.pose != goal.pose) &&
+    (!logged_any_ || (now - last_log_time_).seconds() >= 1.0))
+  {
+    RCLCPP_INFO(logger_,
       "%s: relaxing goal heading at (%.3f, %.3f): planning into bearing %.3f rad, "
       "path end keeps the goal orientation", name_.c_str(), goal.pose.position.x,
       goal.pose.position.y, bearing);
     last_logged_goal_ = goal;
+    last_log_time_ = now;
     logged_any_ = true;
   }
 

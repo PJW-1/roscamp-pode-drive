@@ -66,6 +66,16 @@ rclcpp::Parameter relaxOn() {return rclcpp::Parameter(std::string(kName) + ".rel
 
 }  // namespace
 
+TEST(GoalRelax, CancelCheckerReachesTheInnerPlanner)
+{
+  for (bool relax : {false, true}) {
+    Rig rig({rclcpp::Parameter(std::string(kName) + ".relax_heading", relax)});
+    EXPECT_EQ(rig.planner->createPlan(pose(0, 0, 0), pose(1, 1, -2.0), [] {return true;}).header.frame_id,
+      "cancelled") << "relax " << relax;
+    EXPECT_EQ(rig.plan(pose(0, 0, 0), pose(1, 1, -2.0)).header.frame_id, "map") << "relax " << relax;
+  }
+}
+
 TEST(GoalRelax, RelaxOffPassesGoalUnchanged)
 {
   Rig rig({});

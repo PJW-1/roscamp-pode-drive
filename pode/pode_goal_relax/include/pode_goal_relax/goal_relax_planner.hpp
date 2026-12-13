@@ -62,6 +62,7 @@ protected:
   bool frame_warned_{false};
   bool logged_any_{false};
   geometry_msgs::msg::PoseStamped last_logged_goal_;
+  rclcpp::Time last_log_time_;
 };
 
 }  // namespace pode_goal_relax
