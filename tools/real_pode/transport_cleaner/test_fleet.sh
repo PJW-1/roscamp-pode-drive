@@ -204,8 +204,9 @@ done
 
 # 5. PROFILE(demo_1214.conf)
 go full PROFILE="$here/demo_1214.conf"
-check "demo_1214.conf: dock_front false, 가장자리 1, 원호 0.12, dock_wait, 가짜 팔 기본(rc $rc)" \
+check "demo_1214.conf: dock_front false, 가장자리 1, 원호 0.12, 도크 출구 고침 켬, dock_wait, 가짜 팔 기본(rc $rc)" \
   "$(started && [ "$(key dock_front)" = false ] && [ "$(key clean_edge_every)" = 1 ] && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] \
+     && [ "$(key dock_exit_replan)" = true ] \
      && has 'dock_wait_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
 go full PROFILE="$here/demo_1214.conf" CLEAN_CORNER_R=0 FAKE_ARMS=none
 check "명령행 값이 프로필보다 앞선다(원호 0, 실물 팔, rc $rc)" \
