@@ -148,8 +148,17 @@ class Harness:
         return [(v, w) for t, v, w in self.cmds if t0 <= t <= t1]
 
     def close(self):
+        # 가짜 센서 · spin 스레드가 끝난 뒤에 지운다. daemon 스레드가 rclpy 안에 있는 채로
+        # 프로세스가 끝나면 종료 처리에서 abort(terminate called … / stderr 잠금)가 났다(SIGTERM 시험)
         self._stop.set()
+        feeder = getattr(self, "_feeder", None)
+        if feeder is not None:
+            feeder.join(timeout=2.0)
         self.executor.shutdown(timeout_sec=2.0)
+        self._spin.join(timeout=2.0)
+        # rclpy destroy_node는 액션 클라이언트를 남긴다(fleet_manager 시험 conftest와 같은 문제)
+        for client in self.clients:
+            client.destroy()
         for node in (self.server, self.tester, self.sim):
             if node is not None:
                 node.destroy_node()
@@ -474,6 +483,7 @@ class _ClientOnly(Harness):
         self.cmds = []
         self.tester.create_subscription(Twist, "cmd_vel", self._on_cmd, 10)
         self.client = ActionClient(self.tester, Dock, "dock")
+        self.clients = [self.client]
         self.odom_on = self.image_on = self.info_on = True
         self.image_delay = 0.0
         self.frozen_stamp = None
@@ -485,8 +495,10 @@ class _ClientOnly(Harness):
                                                       qos_profile_sensor_data)
         self.executor = MultiThreadedExecutor(num_threads=4, context=self.ctx)
         self.executor.add_node(self.tester)
-        threading.Thread(target=self.executor.spin, daemon=True).start()
-        threading.Thread(target=self._feed, daemon=True).start()
+        self._spin = threading.Thread(target=self.executor.spin, daemon=True)
+        self._spin.start()
+        self._feeder = threading.Thread(target=self._feed, daemon=True)
+        self._feeder.start()
 
 
 # ================= 닫힌 고리 가짜 로봇: dry_run=false 전체 경로 (실물 아님) =================
