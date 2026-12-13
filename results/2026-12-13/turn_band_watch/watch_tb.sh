@@ -100,12 +100,13 @@ case "${1:-}" in
     rc=$?
     touch "$RUN/END"; wait $lp
     if [ -d "$RUN/$SCEN/bag" ]; then
-      python3 "$HERE/watch_detail.py" --legs "$RUN/legs" --bag "$RUN/$SCEN/bag" --scene "$SCENE" --out "$RUN/lines.txt" \
+      python3 "$HERE/watch_detail.py" --legs "$RUN/legs" --bag "$RUN/$SCEN/bag" --scene "$SCENE" \
+        --override "$RUN/watch_override.yaml" --out "$RUN/lines.txt" \
         2> "$RUN/detail.err" || say "watch_detail failed, see $RUN/detail.err"
     else
       say "no bag in $RUN/$SCEN: detail lines skipped"
     fi
-    say "$cell end rc=$rc ($(wc -l < "$RUN/lines.txt" 2>/dev/null || echo 0) legs, see $RUN)"
+    say "$cell end rc=$rc ($(grep -c ': 제자리 회전' "$RUN/lines.txt" 2>/dev/null || echo 0) legs, see $RUN)"
     return $rc
     ;;
   *) sed -n '2,15p' "$0"; return 2 ;;

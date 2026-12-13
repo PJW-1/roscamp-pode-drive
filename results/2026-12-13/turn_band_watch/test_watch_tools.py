@@ -380,3 +380,26 @@ def test_who_stopped_without_tb_has_no_tb_turn():
     row = {"source": "RotationShim 또는 TB 제자리 회전", "stop_labels": {"rot": 12}, "stop_w_first_last": [0.2, 0.25]}
     assert wd.who_stopped(row, tb=False) == "RotationShim"
     assert wd.who_stopped(row, tb=True) == "RotationShim 또는 TB 제자리 회전"
+
+
+def test_flip_does_not_count_a_straight_path_the_robot_has_moved_along():
+    """Codex 지적: 앞 길의 처음부터 재면 이미 지나간 점을 뒤로 본다. 같은 직선을 다시 받으면 뒤집힘이 아니다."""
+    import watch_detail as wd
+    rec = _rec()
+    line = [[0.49 + 0.05 * i, 0.58] for i in range(30)]
+    later = [[0.85 + 0.05 * i, 0.58] for i in range(20)]
+    rec["kept"] = [[0.1, line], [4.5, later]]  # 4.5 s에 로봇은 x 약 0.86: 앞 길의 0.15 m 점(0.64)은 이미 지남
+    assert wd.flips(rec, rec["truth"]) == []
+
+
+def test_flip_count_is_unknown_without_poses():
+    import watch_detail as wd
+    assert wd.flips(_kept_rec(), []) is None
+
+
+def test_band_comes_from_the_controller_block(tmp_path):
+    import watch_detail as wd
+    out = tmp_path / "w.yaml"
+    mw.write(mw.numbers({"TB_MIN_DEG": "20"}), out)
+    assert wd.band_for({"controller": TB}, out) == (20.0, pytest.approx(75.0, abs=0.01))
+    assert wd.band_for({"controller": A3G}, out) == (0.0, pytest.approx(28.648, abs=0.01))
