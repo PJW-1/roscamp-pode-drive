@@ -496,3 +496,31 @@ def test_the_verdict_can_pick_corridor_legs_by_the_real_track_and_skips_absent_l
         w.writerows(rows)
     unknown, _ = run("--truth-band")
     assert unknown.endswith("| 판정 불가 |")
+
+
+# ---- 카트가 전역 costmap에 보였는지(12-11 A3h, cart_seen_wait_s) ----
+def _grid(cells, res=0.01, w=60, h=60):
+    """0 ~ 0.6 m 칸. cells = {(x, y): 값}."""
+    data = [0] * (w * h)
+    for (x, y), v in cells.items():
+        data[math.floor(y / res) * w + math.floor(x / res)] = v
+    return res, 0.0, 0.0, w, h, data
+
+
+CART = mv.rect(0.20, 0.20, 0.32, 0.30)
+SHELF = mv.rect(0.10, 0.30, 0.40, 0.34)  # 카트 북쪽 면에 붙은 진열대
+
+
+def test_a_cart_is_seen_when_a_lethal_cell_sits_on_its_box():
+    assert not mv.seen_in_grid(CART, _grid({}))
+    assert mv.seen_in_grid(CART, _grid({(0.25, 0.205): 100}))
+    assert not mv.seen_in_grid(CART, _grid({(0.25, 0.205): 99}))  # 내접(99)은 장애물 칸이 아니다
+    assert mv.seen_in_grid(CART, _grid({(0.195, 0.25): 100}))  # 한 칸 바깥(칸 경계)도 센다
+    assert not mv.seen_in_grid(CART, _grid({(0.15, 0.25): 100}))
+
+
+def test_the_shelf_cells_next_to_the_cart_do_not_count_as_the_cart():
+    shelf_cells = {(x / 100, 0.305): 100 for x in range(10, 40)}
+    assert mv.seen_in_grid(CART, _grid(shelf_cells))  # 진열대를 모르면 진열대 칸을 카트로 본다
+    assert not mv.seen_in_grid(CART, _grid(shelf_cells), [SHELF])
+    assert mv.seen_in_grid(CART, _grid({**shelf_cells, (0.25, 0.205): 100}), [SHELF])  # 남쪽 면이 보임

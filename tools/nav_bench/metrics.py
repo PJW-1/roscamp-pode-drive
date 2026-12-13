@@ -8,6 +8,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import movers as mv  # noqa: E402
+import shim_metrics as sm  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 NAV2 = ROOT / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
@@ -227,24 +228,31 @@ def leg_metrics(rec, cfg, body, statics, missed=None):
     dts = sorted(b[0] - a[0] for a, b in zip(cmd, cmd[1:], strict=False))
     clear = body_clearance(truth, body, statics, movers, rec["movers"])
     scans = [s[1] for s in within(rec["scan_min"], t0, t1) if s[1] is not None]
-    goal = cfg["goal"]
+    goal = rec.get("goal") or cfg["goal"]
+    start = rec.get("start_cfg") or cfg["start"]
     end_err = math.dist(truth[-1][1:3], (goal["x"], goal["y"])) if truth else None
+    end_yaw = None if not truth else (
+        (truth[-1][3] - math.radians(goal["yaw_deg"]) + math.pi) % (2 * math.pi) - math.pi)
+    stalls, stall_s = sm.stall_far(truth, (goal["x"], goal["y"]), cfg["blocked_window_s"],
+                                   cfg["blocked_move_m"])
     ok = rec["status"] == "SUCCEEDED" and end_err is not None and end_err <= cfg["arrive_m"]
     plan_pts = [pt for _, pts in within(rec.get("plans", []), t0, t1) for pt in pts]
     plan_ok = in_band(plan_pts, cfg["corridor_band"])
     truth_ok = in_band([p[1:3] for p in truth], cfg["corridor_band"])
-    err = start_error(rec["start_pose"], cfg["start"]) if rec.get("start_pose") else (None, None)
+    err = start_error(rec["start_pose"], start) if rec.get("start_pose") else (None, None)
     perr = path_error(truth, within(rec.get("plans", []), t0, t1))
     acc, jerk = w_rates(cmd, cfg.get("cmd_period_s", 0.05))
     walls = rec.get("wall_t0"), rec.get("wall_t1")
     return {
-        "scenario": rec["scenario"], "controller": rec["controller"], "repeat": rec["repeat"],
+        "scenario": rec["scenario"], "leg": rec.get("leg", ""), "controller": rec["controller"],
+        "repeat": rec["repeat"], "chained": rec.get("chained", False),
         "plan_in_band": plan_ok, "truth_in_band": truth_ok,
         "in_corridor": bool(plan_ok) and bool(truth_ok),
         "start_err_m": err[0], "start_err_deg": err[1], "replaced": rec.get("replaced", False),
         "start_ok": rec.get("start_ok"),
         **time_split(cmd, t0, t1, cfg["turn_wz"]),
-        "status": rec["status"], "ok": ok, "end_err_m": end_err,
+        "status": rec["status"], "ok": ok, "end_err_m": end_err, "end_yaw_err_rad": end_yaw,
+        "stall_far": stalls, "stall_far_s": stall_s,
         "retried": rec.get("retried", False), "pose_errors": rec.get("pose_errors", 0),
         "time_s": rec["t_end"] - rec["t_start"],
         "path_m": path_length(truth),
@@ -261,6 +269,7 @@ def leg_metrics(rec, cfg, body, statics, missed=None):
         "missed_loops": None if missed is None or None in walls else
         count_between(missed, *walls),
         "rtf": (t1 - t0) / rec["wall_s"] if rec.get("wall_s") else None,
+        **sm.leg_shim(rec, (goal["x"], goal["y"]), t0, t1),
     }
 
 

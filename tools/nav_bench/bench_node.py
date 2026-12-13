@@ -10,14 +10,14 @@ import rclpy
 from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
 from nav2_msgs.action import NavigateToPose
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import OccupancyGrid, Odometry
 from nav_msgs.msg import Path as NavPath
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
-from std_msgs.msg import String
+from std_msgs.msg import Float32, String
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import metrics as mt  # noqa: E402
@@ -90,6 +90,8 @@ class Bench(Node):
         self.last_t = None
         self.gz = GzNode()
         self.world = cfg["world"]
+        # 장면 선택(기본 끔, exp/smac2d-2026-12-10에서 옮김): 서 있는 장애물을 판 사이에도 둔다
+        self.static_always = bool(cfg.get("static_always", False))
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.select_pub = self.create_publisher(String, f"/{ns}/controller_selector", latched)
@@ -100,6 +102,16 @@ class Bench(Node):
         self.create_subscription(Twist, f"/{ns}/cmd_vel", self._on_cmd, 50)
         self.create_subscription(LaserScan, f"/{ns}/scan", self._on_scan, qos_profile_sensor_data)
         self.create_subscription(NavPath, f"/{ns}/plan", self._on_plan, 10)
+        # controller가 받는 경로(pode_plan_keep)와 TimingShim 호출 시각(MPPI 후보만 냄)
+        self.create_subscription(NavPath, f"/{ns}/plan_kept", self._on_kept, 10)
+        for ctl in cfg["controllers"]:
+            self.create_subscription(Float32, f"/{ns}/{ctl}/compute_ms",
+                                     lambda m, c=ctl: self._on_compute(c, m), 50)
+        # cart_seen_wait_s(장면 파일, 없으면 끔): 정적 장애물이 전역 costmap에 보일 때까지 goal을 늦춘다(최대 그 sim 초)
+        self.gcm = None
+        if cfg.get("cart_seen_wait_s"):
+            self.statics = mt.arena_rects()
+            self.create_subscription(OccupancyGrid, f"/{ns}/global_costmap/costmap", self._on_gcm, latched)
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
@@ -140,7 +152,8 @@ class Bench(Node):
     def place(self, on: bool):
         for i, m in enumerate(self.active):
             self.travelled[m.name] = 0.0
-            self.poses[m.name] = mv.pose_at(m, 0.0) if on else self._park(i)
+            stay = self.static_always and m.speed == 0.0  # 서 있는 장애물은 치우지 않는다
+            self.poses[m.name] = mv.pose_at(m, 0.0) if on or stay else self._park(i)
         self.moving = on
         self.push_poses()
 
@@ -173,10 +186,41 @@ class Bench(Node):
             pts = [[q.pose.position.x, q.pose.position.y] for q in msg.poses]
             self.rec["plans"].append([self.now(), pts])
 
+    def _on_kept(self, msg):
+        if self.rec is not None and msg.poses:
+            pts = [[q.pose.position.x, q.pose.position.y] for q in msg.poses]
+            self.rec["kept"].append([self.now(), pts])
+
+    def _on_compute(self, ctl, msg):
+        if self.rec is not None:
+            self.rec["compute"].append([self.now(), ctl, msg.data])
+
     def _on_scan(self, msg):
         if self.rec is not None:
             valid = [r for r in msg.ranges if msg.range_min <= r <= msg.range_max]
             self.rec["scan_min"].append([self.now(), min(valid) if valid else None])
+
+    def _on_gcm(self, msg):
+        info = msg.info
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9  # 받은 때가 아니라 만든 때(sim 시각)
+        self.gcm = (stamp, (info.resolution, info.origin.position.x, info.origin.position.y,
+                                 info.width, info.height, msg.data))
+
+    def wait_seen(self):
+        """cart_seen_wait_s가 있으면 놓은 뒤 받은 전역 costmap에 정적 장애물이 모두 보일 때까지 기다린다.
+        (기다린 sim 초, 모두 보였는지). 설정이 없으면 (None, None)."""
+        limit = self.cfg.get("cart_seen_wait_s")
+        statics = [m for m in self.active if m.speed == 0.0]
+        if not limit or not statics:
+            return None, None
+        t0 = self.now()
+        shapes = [mv.mover_shape(m, mv.pose_at(m, 0.0)) for m in statics]
+        while rclpy.ok() and self.now() - t0 < limit:
+            if self.gcm is not None and self.gcm[0] >= t0 and all(
+                    mv.seen_in_grid(s, self.gcm[1], self.statics) for s in shapes):
+                return self.now() - t0, True
+            rclpy.spin_once(self, timeout_sec=0.05)
+        return self.now() - t0, False
 
     def wait(self, sim_s):
         end = self.now() + sim_s
@@ -213,21 +257,32 @@ class Bench(Node):
             return "TIMEOUT", sent, self.now()
         return STATUS.get(result.result().status, str(result.result().status)), sent, self.now()
 
-    def leg(self, controller, repeat):
+    def leg(self, controller, repeat, leg=None, chained=False):
         cfg = self.cfg
+        leg = leg or {"name": "", "start": cfg["start"], "goal": cfg["goal"]}
+        start, goal = leg["start"], leg["goal"]
         self.pose_errors = 0
         self.place(False)
         self.select(controller)
-        replaced = self.start_off()
-        if replaced:
-            self.teleport_to_start()
+        if leg.get("teleport"):
+            # 정확한 출발 자세가 필요한 장면(예: e3_side): 매번 옮긴다
+            replaced = True
+            self.teleport_to(start)
+        elif chained:
+            # 앞 구간이 끝난 자리에서 그대로 출발(실물 laps.sh처럼)
+            replaced = False
+        else:
+            replaced = self.start_off(start)
+            if replaced:
+                self.teleport_to(start)
         start_pose = self.pose()
-        start_ok = not self.start_off()
+        start_ok = chained or not self.start_off(start)
         self.place(True)
         self.wait(0.5)
+        seen_s, seen = self.wait_seen()
         self.rec = self.new_rec()
         cpu0, wall0, clock0 = cpu_seconds(self.ctl_pid), time.monotonic(), time.time()
-        status, t0, t1 = self.go(cfg["goal"], cfg["leg_timeout_s"])
+        status, t0, t1 = self.go(goal, cfg["leg_timeout_s"])
         retried = False
         if status == "ABORTED" and t1 - t0 < cfg["flake_s"] and not self._moved(self.rec):
             retried = True
@@ -235,7 +290,7 @@ class Bench(Node):
             self.place(True)
             self.wait(0.5)
             cpu0, wall0, clock0 = cpu_seconds(self.ctl_pid), time.monotonic(), time.time()
-            status, t0, t1 = self.go(cfg["goal"], cfg["leg_timeout_s"])
+            status, t0, t1 = self.go(goal, cfg["leg_timeout_s"])
         cpu1, wall1, clock1 = cpu_seconds(self.ctl_pid), time.monotonic(), time.time()
         rec, self.rec = self.rec, None
         self.place(False)
@@ -245,26 +300,30 @@ class Bench(Node):
         rec.update({"scenario": self.scenario, "controller": controller, "repeat": repeat,
                     "status": status, "t_start": t0, "t_end": t1, "retried": retried,
                     "pose_errors": self.pose_errors, "start_pose": start_pose,
-                    "replaced": replaced, "start_ok": start_ok,
+                    "replaced": replaced, "start_ok": start_ok, "chained": chained,
+                    "leg": leg["name"], "start_cfg": start, "goal": goal,
                     "movers_names": [m.name for m in self.active],
                     "cpu_s": None if cpu0 is None or cpu1 is None else cpu1 - cpu0,
                     "wall_s": wall1 - wall0, "wall_t0": clock0, "wall_t1": clock1,
-                    "ctl_pid": self.ctl_pid})
-        name = f"{self.scenario}_{controller}_{repeat}.json"
+                    "ctl_pid": self.ctl_pid, "cart_seen_s": seen_s, "cart_seen": seen})
+        tag = f"{self.scenario}_{leg['name']}" if leg["name"] else self.scenario
+        name = f"{tag}_{controller}_{repeat}.json"
         (self.out / name).write_text(json.dumps(rec), encoding="utf-8")
         self.get_logger().info(f"leg {name}: {status} {t1 - t0:.1f} s")
         return status
 
     @staticmethod
     def new_rec():
-        return {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": []}
+        return {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": [], "kept": [],
+                "compute": []}
 
     def pose(self):
         return None if self.robot is None else [*self.robot, self.robot_yaw]
 
-    def start_off(self):
+    def start_off(self, start=None):
         pose = self.pose()
-        return pose is None or mt.pose_off(pose, self.cfg["start"], self.cfg["start_tol_m"],
+        start = start or self.cfg["start"]
+        return pose is None or mt.pose_off(pose, start, self.cfg["start_tol_m"],
                                            self.cfg["start_tol_deg"])
 
     def _moved(self, rec):
@@ -277,17 +336,21 @@ class Bench(Node):
                 self.poses[m.name] = mv.pose_at(m, 0.0)
         self.push_poses()
 
-    def back(self):
-        self.select(self.cfg["controllers"][0])
+    def back(self, start=None):
+        start = start or self.cfg["start"]
+        # 돌아가기는 재지 않는다. back_controller가 없으면 목록의 첫 controller
+        self.select(self.cfg.get("back_controller") or self.cfg["controllers"][0])
         for _ in range(3):
-            status, t0, t1 = self.go(self.cfg["start"], self.cfg["leg_timeout_s"])
+            status, t0, t1 = self.go(start, self.cfg["leg_timeout_s"])
             if status == "SUCCEEDED":
                 return True
             self.get_logger().warn(f"back to the start: {status} after {t1 - t0:.1f} s")
-        return self.teleport_to_start()
+        return self.teleport_to(start)
 
     def teleport_to_start(self):
-        st = self.cfg["start"]
+        return self.teleport_to(self.cfg["start"])
+
+    def teleport_to(self, st):
         z, w = quat(math.radians(st["yaw_deg"]))
         req = Pose_V()
         p = req.pose.add()
@@ -310,7 +373,7 @@ class Bench(Node):
             self.wait(1.0)
         self.resets += 1
         self.get_logger().warn(f"teleported to the start (reset {self.resets})")
-        return not self.start_off()
+        return not self.start_off(st)
 
 
 # ---- 실행 ----
@@ -331,13 +394,21 @@ def main(argv=None):
     node.wait(1.0)
     node.spawn()
     node.place(False)
+    legs = mv.legs_of(cfg)
     done = 0
     try:
         for r in range(repeats):
             order = mt.run_order(r, cfg["controllers"])
             for ctl in order:
-                node.leg(ctl, r)
-                if not node.back():
+                prev_ok = False
+                for leg in legs:
+                    chained = bool(leg.get("chain")) and prev_ok
+                    if leg.get("chain") and not prev_ok and not leg.get("teleport"):
+                        # 앞 구간이 실패했으면 이 구간 출발점으로 먼저 돌아간다(재지 않음)
+                        node.back(leg["start"])
+                    prev_ok = node.leg(ctl, r, leg, chained) == "SUCCEEDED"
+                first = legs[0]
+                if not first.get("teleport") and not node.back(first["start"]):
                     node.get_logger().error("could not return or reset to the start, stop")
                     raise SystemExit(2)
             done += 1
