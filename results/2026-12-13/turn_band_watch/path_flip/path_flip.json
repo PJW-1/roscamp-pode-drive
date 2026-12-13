@@ -47,7 +47,7 @@
    "shim_old_true_deg": -21.1,
    "shim_old_est_deg": 25.0,
    "true_vs_est_deg": 62.2,
-   "verdict": "카트 반대편으로 도는 길(다른 길)",
+   "verdict": "다른 길(카트 남쪽 틈 ↔ 진열대 아래 우회)",
    "verdict_why": "다른 길이고 참 자세로도 102.1° > 75°(추정 자세 164.3°)",
    "block": {
     "point": [
@@ -115,7 +115,7 @@
    "shim_old_true_deg": 82.6,
    "shim_old_est_deg": 141.4,
    "true_vs_est_deg": 66.1,
-   "verdict": "AMCL이 틀려 같은 길이 뒤로 보임",
+   "verdict": "같은 길, 추정 자세로만 75° 넘음(AMCL 오차 탓으로 추정)",
    "verdict_why": "같은 길, 참 자세 69.2° ≤ 75° < 추정 자세 135.3°",
    "block": null
   },
@@ -166,7 +166,7 @@
    "shim_old_true_deg": -85.1,
    "shim_old_est_deg": -80.3,
    "true_vs_est_deg": 3.9,
-   "verdict": "카트 반대편으로 도는 길(다른 길)",
+   "verdict": "다른 길(카트 남쪽 틈 ↔ 진열대 아래 우회)",
    "verdict_why": "다른 길이고 참 자세로도 169.0° > 75°(추정 자세 172.9°)",
    "block": null
   },
@@ -217,7 +217,7 @@
    "shim_old_true_deg": -17.9,
    "shim_old_est_deg": -22.5,
    "true_vs_est_deg": 6.0,
-   "verdict": "카트 반대편으로 도는 길(다른 길)",
+   "verdict": "다른 길(카트 남쪽 틈 ↔ 진열대 아래 우회)",
    "verdict_why": "다른 길이고 참 자세로도 -165.0° > 75°(추정 자세 -159.0°)",
    "block": null
   },
@@ -268,7 +268,7 @@
    "shim_old_true_deg": -14.7,
    "shim_old_est_deg": 15.9,
    "true_vs_est_deg": 46.0,
-   "verdict": "카트 반대편으로 도는 길(다른 길)",
+   "verdict": "다른 길(카트 남쪽 틈 ↔ 진열대 아래 우회)",
    "verdict_why": "다른 길이고 참 자세로도 127.2° > 75°(추정 자세 173.2°)",
    "block": {
     "point": [
