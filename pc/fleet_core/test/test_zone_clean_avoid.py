@@ -12,7 +12,7 @@ import pytest
 from fleet_core.common.commands import CancelCmd, EventOut
 from fleet_core.common.params import DEFAULT_PARAMS, load_params
 from fleet_core.traffic.zone.clean_avoid import LethalMap, unknown_lethal, walk
-from fleet_core.traffic.zone.cleaning import BACK, LINES
+from fleet_core.traffic.zone.cleaning import BACK, LINE, LINES, _path_gap
 from test_zone_cleaning import CLEANER_NAME, World
 
 RES = 0.025
@@ -382,26 +382,49 @@ def _stop_on(w, k, rect):
     return a, b
 
 
-def test_detour_half_defaults_to_the_old_strip_half_in_both_profiles():
+def _spy_halves(w):
+    """띠 검사(_strip_refusal)에 넘어간 반폭을 모은다."""
+    seen, orig = [], w.t._strip_refusal
+
+    def spy(strip, half):
+        seen.append(half)
+        return orig(strip, half)
+    w.t._strip_refusal = spy
+    return seen
+
+
+def test_detour_half_is_off_by_default_in_both_profiles():
     for path in (DEFAULT_PARAMS, DEFAULT_PARAMS.with_name("fleet_params_real.yaml")):
-        p = load_params(path)
-        assert p.clean_avoid_detour_half_m == pytest.approx(
-            p.footprint_radius_m + p.clean_detour_margin_m / 2)
-        assert p.clean_avoid_detour_half_m == pytest.approx(0.185)
+        assert load_params(path).clean_avoid_detour_half_m == 0
 
 
-def test_detour_half_below_the_body_radius_is_refused():
+def test_without_the_key_the_go_around_strip_uses_the_old_half_even_with_other_margins():
+    # 0(기본)이면 다른 우회 띠와 같은 footprint_radius_m + clean_detour_margin_m / 2를 그때 값으로 쓴다
+    for margin, want in ((0.20, 0.185), (0.30, 0.235)):
+        w = _world(clean_detour_margin_m=margin)
+        seen = _spy_halves(w)
+        _stop_on(w, 6, S2_CART)
+        assert seen and all(h == pytest.approx(want) for h in seen), (margin, seen)
+
+
+def test_detour_half_must_be_a_finite_number_not_below_the_body_radius():
     p = load_params()
+    replace(p, clean_avoid_detour_half_m=0.0)
     replace(p, clean_avoid_detour_half_m=p.footprint_radius_m)
-    with pytest.raises(ValueError, match="clean_avoid_detour_half_m"):
-        replace(p, clean_avoid_detour_half_m=p.footprint_radius_m - 0.001)
+    for bad in (p.footprint_radius_m - 0.001, -0.1, False, True, float("nan"), float("inf"), "0.115"):
+        with pytest.raises(ValueError, match="clean_avoid_detour_half_m"):
+            replace(p, clean_avoid_detour_half_m=bad)
+    # 몸 반지름이 0.185보다 큰 설정도 키를 주지 않으면 불러진다
+    replace(p, footprint_radius_m=0.20)
 
 
 def test_s2_cart_go_around_is_refused_at_the_old_half_and_sent_when_narrowed():
     for half, sent in ((None, False), (0.135, False), (0.115, True)):
         w = _world() if half is None else _world(clean_avoid_detour_half_m=half)
+        seen = _spy_halves(w)
         a, b = _stop_on(w, 6, S2_CART)
         assert math.dist(a, (1.1625, 0.6375)) < 1e-9 and math.dist(b, (1.6625, 0.6375)) < 1e-9
+        assert seen == [pytest.approx(0.185 if half is None else half)]
         codes = _codes(w)
         assert "CLEAN_AVOID_STOP" in codes
         assert ("CLEAN_AVOID_AROUND" in codes) == sent, (half, codes)
@@ -441,8 +464,10 @@ def test_narrowed_half_does_not_reach_the_blocked_detour():
     m.x, m.y = a
     w.t._clean_cancel(m, w.job)
     w.job.leg = None
+    seen = _spy_halves(w)
     w.t._clean_go_around(m, w.job, k, 0.0, 0.443, None, "blocked")
     w.out += w.t.take_output()
+    assert seen == [pytest.approx(0.185)]
     codes = _codes(w)
     assert "CLEAN_DETOUR" not in codes
     failed = next(o for o in w.out if isinstance(o, EventOut) and o.code == "CLEAN_DETOUR_FAILED")
@@ -461,3 +486,15 @@ def test_narrowed_half_keeps_the_grip_rule():
         codes = _codes(w)
         assert "CLEAN_AVOID_STOP" in codes and "CLEAN_AVOID_AROUND" not in codes, (half, codes)
         assert why in _gap_event(w).detail, (half, _gap_event(w).detail)
+
+
+def test_narrowed_half_leaves_line_leg_nodes_alone():
+    # 줄 다리가 쥐는 지점(clean_reach_m 0.18)은 키와 관계없다. 줄 9의 GAP_S(0.144 m)처럼 0.115 ~ 0.18
+    # 사이 지점이 있어서, 키가 이 규칙으로 새면 이 시험이 잡는다
+    base, narrow = _world(), _world(clean_avoid_detour_half_m=0.115)
+    site, band = base.t.site, []
+    for k, (a, b) in enumerate(base.t._clean_plan.lines):
+        nodes = base.t._leg(LINE, f"clean_line_{k}", [a, b], 0.0, k).nodes
+        assert nodes == narrow.t._leg(LINE, f"clean_line_{k}", [a, b], 0.0, k).nodes
+        band += [n for n in nodes if 0.115 < _path_gap(site.node_pose(n), [a, b]) <= 0.18]
+    assert "GAP_S" in band

@@ -248,8 +248,8 @@ class CleanAvoid:
         leg = replace(leg, nodes=tuple(dict.fromkeys(
             (*leg.nodes, *(name for name in self.site.nodes
                            if _path_gap(self.site.node_pose(name), strip) <= half)))))
-        # 금지 구역 띠 검사만 이 다리 전용 반폭(기본은 위 half와 같은 0.185)
-        refusal = self._strip_refusal(strip, p.clean_avoid_detour_half_m)
+        # 금지 구역 띠 검사만 이 다리 전용 반폭(0이면 위 half와 같다)
+        refusal = self._strip_refusal(strip, p.clean_avoid_detour_half_m or half)
         if not refusal:
             leg, refusal = self._clean_admit(m, leg)
         if refusal:
