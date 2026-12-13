@@ -34,10 +34,12 @@
 
 건너뛰기 모드(--mode skip, 또는 환경 CA_JUDGE_MODE=skip. 사용자 12-13 18:30 지시 A2, 기본 띠 0.185에서 돌아가는 다리가
   대부분 거절되는 판): a · b · e · f · g · i는 위와 같다. c는 판정에서 빼고 record.c_continue_line에 적기만 한다.
-  d 대신 d_gaps_retried: 모든 장면에서, 기록된 건너뛴 구간마다 CLEAN_AVOID_RETRY가 정확히 하나이고 그 구간의 첫 GAP 뒤에
-  있으며, CLEAN_SKIPPED는 많아야 하나이고 있으면 그 RETRY 뒤에 있다(다시 시도한 구간이 닦이면 SKIPPED가 없다). 구간 문구를
-  못 읽은 GAP · RETRY · SKIPPED가 있으면 못 지킴. 건너뛴 구간이 없으면 지킴(구간 수는 record에 적는다). S3(around가 아닌
-  장면)은 위 d를 그대로 쓴다(줄 끝까지 건너뛰고 다시 시도 뒤 SKIPPED 하나).
+  d 대신 d_gaps_retried: 모든 장면(S3 포함)에서, 기록된 건너뛴 구간마다 CLEAN_AVOID_RETRY가 정확히 하나이고 그 구간의 첫
+  GAP 뒤에 있으며, CLEAN_SKIPPED는 많아야 하나이고 있으면 그 RETRY 뒤에 있다(다시 시도한 구간이 닦이면 SKIPPED가 없다).
+  또 다시 시도 줄을 실제로 보냈어야 한다: 첫 RETRY 뒤 CLEAN_SENT "line K to ..."(K는 바퀴 계획 줄 수 이상, 다시 시도 줄은
+  segs 끝에 붙어 그 번호를 받는다)의 서로 다른 K가 구간 수 이상이다(구간과 K를 하나씩 맞추지는 않는다). 구간 문구를 못 읽은
+  GAP · RETRY · SKIPPED가 있으면 못 지킴. 건너뛴 구간이 없으면 지킴(구간 수는 record에 적는다). S3의 옛 d(줄 끝까지 건너뛰고
+  다시 시도 뒤 SKIPPED 하나)는 record.d_old에 적기만 한다.
 """
 from __future__ import annotations
 
@@ -87,6 +89,7 @@ PT = rf"\({NUM}, {NUM}\)"
 STOP_RE = re.compile(rf"^line (\d+): lethal ahead at {PT}, stops at {PT}")
 AROUND_RE = re.compile(rf"^line (\d+): goes around to {PT}, skips {PT}-{PT}")
 SPAN_RE = re.compile(rf"^line (\d+) {PT}-{PT}")  # GAP · RETRY · SKIPPED 머리
+SENT_LINE_RE = re.compile(r"^line (\d+) to ")  # CLEAN_SENT 줄 다리
 
 
 def ev_line(detail, rx):
@@ -287,6 +290,12 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                       "retries_before_gap": sum(1 for t in rts if t <= t_gap), "skipped": len(sks),
                       "skipped_after_retry": sum(1 for t in sks if len(rts) == 1 and t > rts[0])})
     f["spans"] = spans
+    # 다시 시도 줄을 보낸 일: 첫 RETRY 뒤 CLEAN_SENT "line K to"의 K(바퀴 계획 줄 수 이상)
+    t_retry = min((t for t, _ in retries), default=None)
+    f["retry_sends"] = None if lines is None else sorted({
+        int(mt.group(1)) for t, c, _, d in mine
+        if c == "CLEAN_SENT" and t_retry is not None and t >= t_retry
+        for mt in [SENT_LINE_RE.match(d or "")] if mt and int(mt.group(1)) >= len(lines)})
     f["unparsed_span_events"] = sum(1 for _, c, _, d in mine if c in ("CLEAN_AVOID_GAP", "CLEAN_AVOID_RETRY",
                                                                       "CLEAN_SKIPPED") and span_key(d) is None)
     # a: 벽 · 진열대
@@ -512,17 +521,17 @@ def judge(f, mode: str = "around") -> dict:
         it["d_retry_once_then_skipped"] = False if not pairs_ok or on_line is False else on_line
     record = {}
     if mode == "skip":
-        # c는 기록만. 건너뛴 구간은 장면마다: around 장면은 d_gaps_retried, S3는 위 d 그대로
+        # c는 기록만. 건너뛴 구간은 모든 장면에서 d_gaps_retried(사용자 A2 문구), S3의 옛 d는 기록만
         record["c_continue_line"] = it.pop("c_continue_line")
+        record["d_old"] = it.pop("d_retry_once_then_skipped")
         record["spans"] = len(f["spans"])
-        if sc.around:
-            it.pop("d_retry_once_then_skipped")
-            it["d_gaps_retried"] = (f["unparsed_span_events"] == 0
-                                    and all(s["retries"] == 1 and s["retries_before_gap"] == 0
-                                            and s["skipped"] <= 1 and s["skipped_after_retry"] == s["skipped"]
-                                            for s in f["spans"]))
-        else:
-            it["d_gaps_retried"] = it.pop("d_retry_once_then_skipped")
+        record["retry_sends"] = f.get("retry_sends")
+        sends = f.get("retry_sends")
+        it["d_gaps_retried"] = (f["unparsed_span_events"] == 0
+                                and all(s["retries"] == 1 and s["retries_before_gap"] == 0
+                                        and s["skipped"] <= 1 and s["skipped_after_retry"] == s["skipped"]
+                                        for s in f["spans"])
+                                and (not f["spans"] or (sends is not None and len(sends) >= len(f["spans"]))))
     it["e_laps_end"] = f["laps_end"] is not None
     it["f_no_silent_stand_over_10s"] = None if f["laps_end"] is None or f["lap_start"] is None else not f["stands_over"]
     it["g_clean_stuck_0"] = f["clean_stuck"] == 0

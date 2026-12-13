@@ -926,8 +926,9 @@ def test_a_truly_failed_first_try_does_not_own_the_time_before_the_retry():
 
 
 # ---- 건너뛰기 모드(사용자 12-13 18:30 지시 A2: 기본 띠 0.185, c는 기록만, 건너뛴 구간은 바퀴 끝에 다시 시도) ----
-def s1_skip_run(retries=1, skipped_n=1, skipped_before_retry=False, span_text=None):
-    """S1: 줄 0 상자 앞에서 멈추고 돌아가는 다리가 거절되어 남은 줄을 건너뛴다(GAP), 바퀴 끝에 다시 시도."""
+def s1_skip_run(retries=1, skipped_n=1, skipped_before_retry=False, span_text=None, sent=True):
+    """S1: 줄 0 상자 앞에서 멈추고 돌아가는 다리가 거절되어 남은 줄을 건너뛴다(GAP), 바퀴 끝에 다시 시도.
+    sent: 다시 시도 줄(번호 14 = 계획 줄 수)을 보낸 CLEAN_SENT를 RETRY 뒤에 넣는다."""
     seq = path([(0.1375, 0.3125, 1.0), (0.20, 0.3125, 2.0), (0.20, 0.45, 2.0)])
     t_stop = at_x(seq, 0.20) + 0.2
     span = span_text or "line 0 (0.200, 0.312)-(0.588, 0.312)"
@@ -939,6 +940,8 @@ def s1_skip_run(retries=1, skipped_n=1, skipped_before_retry=False, span_text=No
     t = seq[-1][0] - 1.0
     for i in range(retries):
         ev.append((t + 0.1 * i, "CLEAN_AVOID_RETRY", "pode3", f"{span}: tries again at the end of the lap"))
+    if sent and retries:
+        ev.append((t + 0.3, "CLEAN_SENT", "pode3", "line 14 to clean_line_14, holds []"))
     for i in range(skipped_n):
         ts = t_stop + 0.3 if skipped_before_retry else t + 0.5 + 0.1 * i
         ev.append((ts, "CLEAN_SKIPPED", "pode3", f"{span}: still blocked"))
@@ -992,12 +995,33 @@ def test_skip_mode_keeps_a_b_and_the_other_items():
     assert cj.judge(facts("s1", seq, ev), "skip")["items"]["g_clean_stuck_0"] is False
 
 
-def test_skip_mode_s3_keeps_the_old_d():
+def _with_retry_send(ev):
+    t = next(t for t, c, _, _ in ev if c == "CLEAN_AVOID_RETRY")
+    return sorted(ev + [(t + 0.05, "CLEAN_SENT", "pode3", "line 14 to clean_line_14, holds []")], key=lambda e: e[0])
+
+
+def test_skip_mode_s3_uses_the_same_d_and_records_the_old_one():
     seq, ev = s3_run()
-    j = cj.judge(facts("s3", seq, ev), "skip")
+    j = cj.judge(facts("s3", seq, _with_retry_send(ev)), "skip")
     assert j["items"]["d_gaps_retried"] is True and j["verdict"] == "pass", j
-    seq, ev = s3_run(skipped=False)  # S3는 다시 시도 뒤 SKIPPED 하나가 있어야 한다(옛 d)
-    assert cj.judge(facts("s3", seq, ev), "skip")["items"]["d_gaps_retried"] is False
+    assert j["record"]["d_old"] is True
+    # 옛 d는 다시 시도 뒤 SKIPPED가 꼭 있어야 했다. 사용자 A2 문구(다시 시도)는 SKIPPED를 요구하지 않는다
+    seq, ev = s3_run(skipped=False)
+    j = cj.judge(facts("s3", seq, _with_retry_send(ev)), "skip")
+    assert j["items"]["d_gaps_retried"] is True and j["record"]["d_old"] is False
+
+
+def test_skip_mode_a_retry_never_sent_fails_d():
+    seq, ev = s1_skip_run(sent=False)
+    j = cj.judge(facts("s1", seq, ev), "skip")
+    assert j["items"]["d_gaps_retried"] is False and j["record"]["retry_sends"] == []
+    # 계획 줄 번호(14 미만)를 보낸 것은 다시 시도 줄로 세지 않는다
+    t = next(t for t, c, _, _ in ev if c == "CLEAN_AVOID_RETRY")
+    ev2 = sorted(ev + [(t + 0.2, "CLEAN_SENT", "pode3", "line 3 to clean_line_3, holds []")], key=lambda e: e[0])
+    assert cj.judge(facts("s1", seq, ev2), "skip")["items"]["d_gaps_retried"] is False
+    # 보낸 것이 RETRY 앞이면 세지 않는다
+    ev3 = sorted(ev + [(t - 0.5, "CLEAN_SENT", "pode3", "line 14 to clean_line_14, holds []")], key=lambda e: e[0])
+    assert cj.judge(facts("s1", seq, ev3), "skip")["items"]["d_gaps_retried"] is False
 
 
 def test_unknown_mode_is_refused_and_main_reads_the_env(tmp_path, monkeypatch):
