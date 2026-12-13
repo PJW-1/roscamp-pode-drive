@@ -7,12 +7,13 @@
 #   CLEAN_EDGE_EVERY 비면 그대로. 주면 0 이상의 정수를 clean_edge_every에 쓴다(이 바퀴 수마다 가장자리 한 바퀴)
 #   CLEAN_CORNER_R  비면 그대로. 주면 SRC에 clean_edge_corner_radius_m 키가 있어야 하고 0 또는 0.10~0.15.
 #                   0이 아니면 가장자리 바퀴가 있어야 한다(CLEAN_EDGE_EVERY, 비면 SRC의 clean_edge_every가 1 이상)
+#   DOCK_EXIT_REPLAN 비면 그대로. true 또는 false면 SRC의 dock_exit_replan 키에 쓴다(키가 없으면 거절). Gazebo 합격 뒤에만 true
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
 # 성공하면 0과 함께 PARAM_KEYS("키=값 ..." 바꾼 키), DOCK_ARG(launch 인자 이름), ARMS_ARG(fake_arms 인자 또는 빈 값),
 # PARAM_NOTE(시작 줄에 찍을 요약)를 둔다. 거절하면 이유를 stderr에 쓰고 0이 아닌 값
 make_params() {
   local src=$1 out=$2 laps=${CLEAN_MAX_LAPS:-1} df=${DOCK_FRONT:-} mode=${DOCK_MODE:-wait} r=${CLEAN_CORNER_R:-}
-  local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-}
+  local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-} der=${DOCK_EXIT_REPLAN:-}
   PARAM_KEYS= DOCK_ARG= ARMS_ARG= PARAM_NOTE=
   [[ $laps =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_MAX_LAPS: $laps (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
   case $df in ''|false|true) ;; *) echo "bad DOCK_FRONT: use false or true (or unset)" >&2; return 2 ;; esac
@@ -50,6 +51,12 @@ make_params() {
     PARAM_KEYS+=" clean_edge_every=$edge"
   else
     edge=$(sed -nE 's/^clean_edge_every: *([0-9]+)( .*)?$/\1/p' "$src" | head -1)
+  fi
+  if [ -n "$der" ]; then
+    case $der in true|false) ;; *) echo "bad DOCK_EXIT_REPLAN: $der (true 또는 false)" >&2; return 2 ;; esac
+    grep -Eq '^dock_exit_replan: *[a-z]+( |$)' "$src" || { echo "DOCK_EXIT_REPLAN 거절: $src에 dock_exit_replan 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^dock_exit_replan: *[a-z]+( |\$)/dock_exit_replan: $der\\1/")
+    PARAM_KEYS+=" dock_exit_replan=$der"
   fi
   if [ -n "$r" ]; then
     grep -q '^clean_edge_corner_radius_m:' "$src" \

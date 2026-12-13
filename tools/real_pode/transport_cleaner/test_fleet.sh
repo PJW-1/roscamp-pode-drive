@@ -54,6 +54,7 @@ grep -vE '^(dock_front|clean_edge_corner_radius_m):' "$real_yaml" > "$root/plain
 sed '1a dock_front: true              # 시험용' "$root/plain.yaml" > "$root/dock.yaml"
 sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/dock.yaml" > "$root/full.yaml"
 sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
+grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
 
@@ -65,7 +66,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
 }
-for y in plain dock full edge1 badspace; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+for y in plain dock full edge1 badspace nokey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
 [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
 mkrepo real "$real_yaml" "$root/newkit"
 
@@ -76,7 +77,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u FAKE_ARMS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -168,6 +169,26 @@ for e in x -1 1.5; do
   go plain CLEAN_EDGE_EVERY=$e
   check "CLEAN_EDGE_EVERY=$e 거절" "$(refused plain && echo 0 || echo 1)"
 done
+
+# 3b. DOCK_EXIT_REPLAN
+grep -q '^dock_exit_replan: false' "$root/plain.yaml" || { echo "준비 실패: 원본에 dock_exit_replan: false가 없다"; exit 1; }
+go plain
+check "DOCK_EXIT_REPLAN이 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
+  "$(started && [ "$(key dock_exit_replan)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && ! grep -q 'dock_exit_replan' <<< "$O" && echo 0 || echo 1)"
+go plain DOCK_EXIT_REPLAN=true
+check "DOCK_EXIT_REPLAN=true를 쓰고 바뀐 줄은 둘(rc $rc)" \
+  "$(started && [ "$(key dock_exit_replan)" = true ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && grep -q 'dock_exit_replan=true' <<< "$O" && echo 0 || echo 1)"
+go plain DOCK_EXIT_REPLAN=false
+check "DOCK_EXIT_REPLAN=false를 쓴다(rc $rc)" \
+  "$(started && [ "$(key dock_exit_replan)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && grep -q 'dock_exit_replan=false' <<< "$O" && echo 0 || echo 1)"
+for v in 1 yes True TRUE 0; do
+  go plain DOCK_EXIT_REPLAN=$v
+  check "DOCK_EXIT_REPLAN=$v 거절" "$(refused plain && echo 0 || echo 1)"
+done
+go nokey DOCK_EXIT_REPLAN=true
+check "원본에 dock_exit_replan 키가 없으면 DOCK_EXIT_REPLAN=true 거절" "$(refused nokey && grep -q 'dock_exit_replan 키가 없다' <<< "$O" && echo 0 || echo 1)"
+go nokey
+check "키가 없는 원본도 DOCK_EXIT_REPLAN이 비면 그대로 돈다(rc $rc)" "$(started && ! grep -q '^dock_exit_replan' "$P" && echo 0 || echo 1)"
 
 # 4. FAKE_ARMS
 for a in none arm_ship "arm_left arm_right" "arm_right arm_left arm_ship"; do
