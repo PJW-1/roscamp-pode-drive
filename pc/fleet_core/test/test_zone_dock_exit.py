@@ -169,6 +169,19 @@ def test_a_robot_at_the_point_is_not_asked_to_yield_first_when_on(switch):
         assert "DOCK_EXIT_PLAN_FAIL" not in world.codes()
 
 
+@pytest.mark.parametrize("switch", [False, True])
+def test_a_robot_behind_does_not_hold_the_dock_exit_when_on(switch):
+    """켜면 되돌아갈 길 뒤에 로봇이 있어도 출구 판단이 먼저다(물러나지 않으므로). 끄면 지금처럼 RETREAT_WAIT로 기다린다."""
+    world, _ = at_work(on() if switch else None)
+    world.traffic._behind_on_the_way_back = lambda m: "pode2"
+    world.run(15.0)
+    codes = world.codes("pode1")
+    if switch:
+        assert "DOCK_EXIT_PLAN_FAIL" in codes and "RETREAT_WAIT" not in codes
+    else:
+        assert "RETREAT_WAIT" in codes and "DOCK_EXIT_PLAN_FAIL" not in codes
+
+
 def test_on_only_a_live_blocked_report_is_a_dock_exit():
     """오래 이어진 자가 복구(SELF_RECOVERING)도 막힘 일화로 세지만, 출구 판단은 지금 BLOCKED 보고일 때만이다.
     (하네스에서는 자가 복구가 self_recovery_limit_s에 닿기 전에 정체 감시가 goal을 끝내 판단 함수를 바로 본다.)"""
