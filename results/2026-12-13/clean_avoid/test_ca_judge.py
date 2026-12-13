@@ -876,7 +876,7 @@ def test_box_seen_in_place_before_the_first_ok_place_counts_as_placed():
            {"t": t_late, "ev": "place", "name": box.name, "ok": True, "x": box.xy[0], "y": box.xy[1]},
            {"ev": "end", "why": "laps_end"}]
     f = facts("s1b", seq, ev, mov)
-    assert f["objects"][0]["placed"] == 0.054
+    assert f["objects"][0]["placed"] == 0.05  # 첫 놓기 요청(상자를 본 증거가 있으므로)
     r = cj.judge(f)
     assert r["verdict"] == "pass", r
 
@@ -886,3 +886,24 @@ def test_a_late_model_record_does_not_move_placed_after_the_ok_place():
     mov = [{"t": 1.0, "ev": "place", "name": box.name, "ok": True, "x": box.xy[0], "y": box.xy[1]},
            {"t": 3.4, "ev": "model", "name": box.name, "x": box.xy[0], "y": box.xy[1], "z": 0.0}]
     assert cj.object_state(mov, box, True)[0] == 1.0
+
+
+
+def test_contact_while_the_create_call_blocks_counts():
+    # Codex 12-13 15:38: create 답을 기다리는 동안(최대 5 s) mover는 model을 적지 못한다. 그 사이 닿았다 떨어지면
+    # 첫 model 기록부터 보는 판정은 놓친다. 놓인 시각은 상자가 있었다는 증거가 있을 때 첫 놓기 요청 시각이다
+    seq, ev = s1_run(contact=True)
+    box = cs.SCENES["s1"].objects[0]
+    t_touch = at_x(seq, 0.36)
+    mov = [{"t": 0.05, "ev": "place", "name": box.name, "ok": False, "x": box.xy[0], "y": box.xy[1]},
+           {"t": t_touch + 2.0, "ev": "model", "name": box.name, "x": box.xy[0], "y": box.xy[1], "z": 0.0},
+           {"ev": "end", "why": "laps_end"}]
+    f = facts("s1", seq, ev, mov)
+    assert f["objects"][0]["placed"] == 0.05
+    assert cj.judge(f)["items"]["a_contact_0"] is False
+
+
+def test_a_failed_create_with_no_box_seen_is_not_placed():
+    box = cs.SCENES["s1"].objects[0]
+    mov = [{"t": 0.05, "ev": "place", "name": box.name, "ok": False, "x": box.xy[0], "y": box.xy[1]}]
+    assert cj.object_state(mov, box, True)[0] is None

@@ -104,10 +104,10 @@ def object_state(mover, obj, single):
     tries = [r["t"] for r in mover if r.get("ev") == "place" and mine(r)]
     oks = [r["t"] for r in mover if r.get("ev") == "place" and r.get("ok") and mine(r)]
     models = [r for r in mover if r.get("ev") == "model" and mine(r) and tries and r["t"] >= tries[0]]
-    # 놓인 시각: 첫 ok 놓기와 첫 모델 기록(첫 시도 뒤) 가운데 이른 것. create 답이 늦어 ok false로 적혀도 상자는 생길 수 있고,
-    # 같은 이름으로 다시 놓으면 Gazebo는 만들지 않으면서 참을 돌려준다(12-13 s1b_1: 9.756에 생김, ok는 62.75)
-    seen = oks[:1] + [r["t"] for r in models[:1]]
-    placed = min(seen) if seen else None
+    # 놓인 시각: 상자가 있었다는 증거(ok 놓기나 첫 시도 뒤 모델 기록)가 있으면 첫 놓기 요청 시각. 상자는 요청 전에 생길 수
+    # 없고, create 답이 늦어 ok false로 적혀도 생길 수 있으며(12-13 s1b_1: 9.756에 생김, ok는 62.75), 답을 기다리는 동안
+    # (최대 5 s) mover는 모델 기록을 남기지 못한다. 그래서 가장 이른 시각부터 접촉 · STOP을 본다
+    placed = tries[0] if (oks or models) else None
     err = max((math.hypot(r["x"] - obj.xy[0], r["y"] - obj.xy[1]) for r in models), default=None)
     return placed, ((models[0]["x"], models[0]["y"]) if models else None), err
 
