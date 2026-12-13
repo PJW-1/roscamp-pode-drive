@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import math
+import re
 import xml.etree.ElementTree as ET
 
 AXIS_TOL = 1e-3  # 원통 축이 몸 y축과 이만큼 안에서 나란해야 폭 계산이 맞다
@@ -114,3 +115,24 @@ def params_of_dump(dump: dict, node: str = "/pode1/amcl") -> dict:
                 flat[key] = v
     walk("", block)
     return flat
+
+
+LAUNCH_PID = re.compile(r"All log files can be found below \S+-(\d+)\s*$")
+
+
+def launch_pid(text: str) -> int | None:
+    """ros2 launch 출력 첫 줄들의 로그 폴더 이름 끝 숫자 = launch 프로세스 pid(= 시뮬 Nav2 설정 파일 이름의 pid)."""
+    for line in text.splitlines()[:20]:
+        m = LAUNCH_PID.search(line)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def nav_params_verdict(params: dict, base_amcl: dict, want_plugin: str | None) -> dict:
+    """launch가 실제로 넘긴 시뮬 Nav2 설정(dict)에서 AMCL · 계획기를 본다."""
+    running = params.get("amcl", {}).get("ros__parameters", {})
+    amcl_ok, diff = amcl_verdict(running, base_amcl)
+    plugin = params.get("planner_server", {}).get("ros__parameters", {}).get("GridBased", {}).get("plugin")
+    return {"amcl_ok": amcl_ok, "amcl_legacy_keys": {k: running.get(k) for k in LEGACY_KEYS},
+            "amcl_diff_from_real": diff, "planner_plugin": plugin, "planner_ok": plugin == want_plugin}

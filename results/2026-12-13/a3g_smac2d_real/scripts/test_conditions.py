@@ -59,32 +59,49 @@ def test_params_of_dump_flattens_the_node_block():
     assert c.params_of_dump({"pode1/amcl": {"ros__parameters": {"x": 1}}}) == {"x": 1}
 
 
-def test_current_attempt_picks_the_latest_start_and_sees_its_end(tmp_path):
-    import record_conditions as rc
-    a, b = tmp_path / "x__navfn", tmp_path / "y__smac2d"
-    a.mkdir(); b.mkdir()
-    (a / "runs.txt").write_text("x start 2026-12-13T20:00:00+09:00 avail 1MB\nx end 2026-12-13T20:05:00+09:00\n")
-    (b / "runs.txt").write_text("y start 2026-12-13T20:06:00+09:00 avail 1MB\n")
-    cell, start, _, ended = rc.current_attempt(tmp_path)
-    assert (cell, start, ended) == ("y__smac2d", "2026-12-13T20:06:00+09:00", False)
-    # 같은 이름으로 다시 만든 칸: 새 start 줄이 새 판이다
-    (a / "runs.txt").write_text("x start 2026-12-13T20:10:00+09:00 avail 1MB\n")
-    assert rc.current_attempt(tmp_path)[:2] == ("x__navfn", "2026-12-13T20:10:00+09:00")
-    (a / "runs.txt").write_text("x start 2026-12-13T20:10:00+09:00 avail 1MB\nx end 2026-12-13T20:15:00+09:00\n")
-    assert rc.current_attempt(tmp_path)[3] is True
+
+LOG = "[INFO] [launch]: All log files can be found below /home/pjw/.ros/log/2026-12-13-18-50-16-181611-DESKTOP-X-{pid}\n"
+BASE = {"z_hit": 0.5, "z_rand": 0.5, "max_beams": 60, "laser_max_range": 100.0, "update_min_d": 0.15,
+        "update_min_a": 0.1}
 
 
-def test_table_flags_a_mismatched_cell(tmp_path, capsys):
-    import json
+def test_launch_pid_reads_the_log_folder_number():
+    assert c.launch_pid("x\n" + LOG.format(pid=81428)) == 81428
+    assert c.launch_pid("no log line") is None
+
+
+def make_cell(root, tmp, cell, tries, amcl, plugin):
+    import yaml
+    scene = root / "sim" / cell / "s"
+    scene.mkdir(parents=True)
+    for n, pid in tries:
+        (scene / f"launch_{n}.out").write_text(LOG.format(pid=pid))
+        params = {"amcl": {"ros__parameters": amcl}, "planner_server": {"ros__parameters": {"GridBased": {"plugin": plugin}}}}
+        (tmp / f"nav2_params_sim_pode1_{pid}.yaml").write_text(yaml.safe_dump(params))
+
+
+def test_table_uses_the_last_try_and_flags_mismatches(tmp_path, capsys):
     import record_conditions as rc
-    for cell, ok in (("s__navfn", True), ("s__smac2d", False), ("t__navfn", None)):
-        (tmp_path / "sim" / cell).mkdir(parents=True)
-        if ok is None:
-            continue
-        (tmp_path / "conditions").mkdir(exist_ok=True)
-        rec = {"cell": cell, "attempt_start": "t", "planner_plugin": rc.want_plugin(cell), "wheel_ok": True,
-               "wheel_width_m": 0.112, "amcl_ok": ok, "amcl_diff_from_real": {} if ok else {"z_hit": [0.95, 0.5]}}
-        (tmp_path / "conditions" / f"{cell}.json").write_text(json.dumps(rec))
-    assert rc.table(tmp_path) == 1
+    tmp = tmp_path / "tmp"; tmp.mkdir()
+    legacy = dict(BASE, z_hit=0.95)
+    # 칸 a: try 1(옛 값) 뒤 try 2(실물 값) - 벤치는 try 2를 썼으므로 맞음
+    make_cell(tmp_path, tmp, "a__navfn", [(1, 101), (2, 102)], BASE, rc.PLUGIN["navfn"])
+    (tmp / "nav2_params_sim_pode1_101.yaml").write_text((tmp / "nav2_params_sim_pode1_101.yaml").read_text().replace("0.5", "0.95", 1))
+    make_cell(tmp_path, tmp, "b__smac2d", [(1, 201)], legacy, rc.PLUGIN["smac2d"])   # 옛 AMCL: 어긋남
+    make_cell(tmp_path, tmp, "c__navfn", [(1, 301)], BASE, rc.PLUGIN["smac2d"])       # 계획기가 칸 이름과 다름
+    copied = rc.copy_params(tmp_path, tmp)
+    assert len(copied) == 4 and all((tmp_path / n).exists() for n in copied)
+    real = urdf(True)
+    assert rc.table(tmp_path, BASE, read_desc=lambda bag: real, tmp=tmp) == 1
     out = capsys.readouterr().out
-    assert "조건이 어긋난 칸: s__smac2d" in out and "| t__navfn |  | 기록 없음" in out
+    assert "조건이 어긋난 칸: b__smac2d, c__navfn" in out and "| a__navfn | 2 · 102 |" in out
+    # /tmp가 사라져도 복사본으로 읽는다
+    for f in tmp.iterdir():
+        f.unlink()
+    assert rc.table(tmp_path, BASE, read_desc=lambda bag: real, tmp=tmp) == 1
+    # bag에 robot_description이 없으면 못 읽은 것으로만 적고 어긋남으로 치지 않는다
+    rows = rc.cell_rows(tmp_path, BASE, read_desc=lambda bag: None, tmp=tmp)
+    assert all("robot_description" in r["missing"] for r in rows)
+    disc = urdf(False)
+    assert rc.table(tmp_path, BASE, read_desc=lambda bag: disc, tmp=tmp) == 1
+    assert "a__navfn" in capsys.readouterr().out.split("조건이 어긋난 칸:")[1]
