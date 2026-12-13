@@ -18,7 +18,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "skip_cancel_before_move", "eta_from_plan",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
-                       "clean_edge_corner_radius_m"})
+                       "clean_edge_corner_radius_m", "clean_aisle_defer", "clean_aisle_box",
+                       "clean_aisle_bays", "clean_aisle_wait_max_s"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -159,6 +160,16 @@ class FleetParams:
     clean_edge_corner_radius_m: float = 0.0
     # 이만큼 바퀴를 마치면 집에 선다(0이면 끝없이)
     clean_max_laps: int = 0
+    # 남쪽 통로 미루기(12-13 사용자 결정 방법 ①). 켜면 청소 로봇이 통로 밖에서 통로 줄(두 끝이 모두
+    # clean_aisle_box 안)로 처음 들어가기 전에, 곧 통로를 지날 운반 일이 있는지 본다: 남은 경로가 상자를 지나는
+    # 운반 로봇, 또는 clean_aisle_bays 칸에 경로 없이 서 있는데 배차 · 호출 · 열린 호출이 있는 운반 로봇.
+    # 있으면 통로 줄을 모두 미루고(미룸 상한에 세지 않음) 다른 줄을 먼저 하고, 통로 줄만 남으면 집에서 기다린다.
+    # 집에서 clean_aisle_wait_max_s를 넘기면 일이 있어도 들어간다. 통로 안에서는 다음 줄을 검사하지 않는다.
+    # 상자 기본값은 v7 남쪽 통로(x0, y0, x1, y1). 기본 끔(키 없는 옛 파일도)
+    clean_aisle_defer: bool = False
+    clean_aisle_box: tuple = (0.55, 0.05, 1.95, 0.30)
+    clean_aisle_bays: tuple = ("P-2", "P-3")
+    clean_aisle_wait_max_s: float = 60.0
     # 켜면 첫 운영 상태(주문 보드)를 받기 전에는 바퀴를 시작하지 않는다
     clean_wait_run_mode: bool = False
     # 켜면 주문판에 첫 주문이 보이기 전에는 바퀴를 시작하지 않는다
@@ -182,6 +193,11 @@ class FleetParams:
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
+        # yaml · 기록에서 온 목록은 튜플로 둔다(고정 dataclass라 값이 바뀌지 않게)
+        for name in ("clean_aisle_box", "clean_aisle_bays"):
+            value = getattr(self, name)
+            if isinstance(value, list):
+                object.__setattr__(self, name, tuple(value))
         if self.comm_loss_policy not in COMM_LOSS_POLICIES:
             raise ValueError(f"comm_loss_policy must be one of {COMM_LOSS_POLICIES}, "
                              f"got {self.comm_loss_policy!r}")
@@ -240,6 +256,20 @@ def check_types(data: dict, source="params") -> None:
         if f.name not in data:
             continue
         value = data[f.name]
+        if f.name == "clean_aisle_box":
+            ok = (isinstance(value, (list, tuple)) and len(value) == 4
+                  and all(isinstance(v, (int, float)) and not isinstance(v, bool) and _finite(v)
+                          for v in value)
+                  and value[0] < value[2] and value[1] < value[3])
+            if not ok:
+                raise ValueError(f"{source}: clean_aisle_box must be [x0, y0, x1, y1] with x0 < x1 "
+                                 f"and y0 < y1, got {value!r}")
+            continue
+        if f.name == "clean_aisle_bays":
+            ok = isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value)
+            if not ok:
+                raise ValueError(f"{source}: clean_aisle_bays must be a list of node names, got {value!r}")
+            continue
         if f.name == "swap_timeout_by_arm":
             ok = isinstance(value, dict) and all(
                 isinstance(k, str) and isinstance(v, (int, float)) and not isinstance(v, bool)

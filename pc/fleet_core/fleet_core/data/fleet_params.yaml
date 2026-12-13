@@ -126,6 +126,10 @@ clean_tuck_lane_m: 0.30       # 선 청소 로봇에서 운반 로봇 쪽으로 
 clean_edge_every: 0           # 이 바퀴 수마다 줄을 다 쓴 뒤 벽을 따라 가장자리 한 바퀴를 돈다(FollowWall, 계획 6-1). 0이면 돌지 않는다(기본, 실물 줄자 확인 전)
 clean_edge_corner_radius_m: 0  # 가장자리 다리에서 두 바깥 벽의 가장자리 선이 만나는 안쪽 모서리 점을 이 반지름(m) 원호로 보낸다(gap4 계획 8.2). 0이면 꺾인 점(기본). 0이 아니면 0.10~0.15만 받는다
 clean_max_laps: 0             # 이만큼 바퀴를 마치면 집에 서서 다음 바퀴를 시작하지 않는다(CLEAN_LAPS_END). 0이면 끝없이 돈다. 관제를 띄운 동안 세고, 다시 띄우거나 reinstate면 처음부터 센다
+clean_aisle_defer: false      # true면 청소 로봇이 통로 밖에서 남쪽 통로 줄(두 끝이 모두 clean_aisle_box 안)로 처음 들어가기 전에, 남은 경로가 상자를 지나는 운반 로봇이나 clean_aisle_bays 칸에 서서 배차 · 호출 · 열린 호출이 있는 운반 로봇이 있으면 통로 줄을 모두 미루고(CLEAN_LINE_DEFERRED "(aisle)", 미룸 상한에 세지 않음) 다른 줄을 먼저 한다. 통로 줄만 남으면 집에서 기다리고 clean_aisle_wait_max_s가 지나면 그래도 들어간다(CLEAN_AISLE_WAIT_END). 통로 줄을 한 번 보내면 그 바퀴에는 다시 보지 않는다. 기본 끔(12-13 남쪽 통로 CLEAN_STUCK 방법 ①)
+clean_aisle_box: [0.55, 0.05, 1.95, 0.30]  # 남쪽 통로 상자 [x0, y0, x1, y1] (m, v7 지도). clean_aisle_defer가 켜졌을 때만 쓴다
+clean_aisle_bays: [P-2, P-3]  # 통로 쪽 운반 로봇 칸. 여기 경로 없이 선 운반 로봇은 배차 · 호출 · 열린 호출이 있으면 곧 통로를 지날 것으로 본다
+clean_aisle_wait_max_s: 60.0  # 미룬 통로 줄만 남아 집에서 기다리는 상한(s). 넘으면 운반 일이 있어도 통로에 들어간다
 clean_wait_run_mode: false     # true면 첫 운영 상태(/central/orders run_mode)를 받기 전에는 바퀴를 시작하지 않는다. false면 받기 전에도 RUN으로 본다
 clean_wait_first_order: false  # true면 주문판(/central/orders)에 첫 주문이 보이기 전에는 바퀴를 시작하지 않고 집에서 기다린다(CLEAN_WAIT_ORDER). 한 번 보면 주문판이 비어도 다시 기다리지 않는다
 skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔

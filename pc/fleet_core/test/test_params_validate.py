@@ -44,7 +44,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
-                                  "clean_edge_corner_radius_m"})
+                                  "clean_edge_corner_radius_m", "clean_aisle_defer",
+                                  "clean_aisle_box", "clean_aisle_bays", "clean_aisle_wait_max_s"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
@@ -207,9 +208,12 @@ RECORD_COMPAT = {"idle_watch_s", "silent_limit_s", "start_limit_s", "nav_pass_m"
 
 def test_code_defaults_match_the_shipped_file_except_record_compat_watches():
     """FleetParams(**fields)로 바로 만들 때(tools/replay.py의 옛 기록)의 기본값. 0이 '끔'인 감시는 그 키가 없는 옛 기록을 감시 없이 재생하려고 0이다."""
+    def same(code, shipped):  # yaml 목록은 코드 기본값 튜플과 같은 값이다(clean_aisle_box 등)
+        return code == (tuple(shipped) if isinstance(shipped, list) else shipped)
+
     differ = {name: (f.default, SHIPPED[name]) for name, f in FIELDS.items()
               if f.default is not dataclasses.MISSING and name in SHIPPED
-              and f.default != SHIPPED[name]}
+              and not same(f.default, SHIPPED[name])}
     assert set(differ) == RECORD_COMPAT
     assert all(FIELDS[name].default == 0.0 for name in RECORD_COMPAT)
     assert RECORD_COMPAT <= ZERO_MEANS_OFF

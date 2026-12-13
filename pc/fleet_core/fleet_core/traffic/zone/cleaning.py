@@ -124,6 +124,11 @@ class CleanJob:
     edge_skipped: list = field(default_factory=list)
     edge_lap: int = 0
     edge_trail: tuple | None = None
+    # 남쪽 통로 미루기(clean_aisle_defer): 미룬 통로 줄, 집에서 통로를 기다리기 시작한 시각,
+    # 이 바퀴에는 통로를 다시 보지 않음(통로 줄을 한 번 보냈거나 기다림 상한을 넘김)
+    aisle_held: list = field(default_factory=list)
+    aisle_home_since: float | None = None
+    aisle_go: bool = False
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -216,6 +221,33 @@ def _segments_gap(a, b, c, d) -> float:
                point_segment_distance(c, a, b), point_segment_distance(d, a, b))
 
 
+def _in_box(p, box) -> bool:
+    return box[0] <= p[0] <= box[2] and box[1] <= p[1] <= box[3]
+
+
+def _crosses_box(pts, box) -> bool:
+    """꺾은선이 상자 안을 지나거나 상자 안에 점이 있다(선분마다 Liang-Barsky 자르기)."""
+    if any(_in_box(p, box) for p in pts):
+        return True
+    for (x0, y0), (x1, y1) in pairwise(pts):
+        dx, dy, lo, hi = x1 - x0, y1 - y0, 0.0, 1.0
+        for q, r in ((-dx, x0 - box[0]), (dx, box[2] - x0), (-dy, y0 - box[1]), (dy, box[3] - y0)):
+            if q == 0:
+                if r < 0:
+                    break
+                continue
+            t = r / q
+            if q < 0:
+                lo = max(lo, t)
+            else:
+                hi = min(hi, t)
+            if lo > hi:
+                break
+        else:
+            return True
+    return False
+
+
 def _path_gap(point, pts) -> float:
     if len(pts) == 1:
         return math.dist(point, pts[0])
@@ -298,7 +330,10 @@ class Cleaning:
         if self._clean_watch_meeting(m, job, now):
             return
         if job.stage == HOME:
-            if job.refuge:
+            if job.aisle_home_since is not None:
+                if not self._clean_aisle_leave(m, job, now):
+                    return
+            elif job.refuge:
                 # 피난 뒤: 잠시 쉬고 바퀴를 새로 시작하지 않고 남은 줄로 나간다
                 if now < job.home_until:
                     return
@@ -383,6 +418,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
+        job.aisle_held, job.aisle_home_since, job.aisle_go = [], None, False
         self._edge_reset(job)
         job.stage = OUT if at_home and plan.out_edge is not None else LINES
         m.phase = CLEANING
@@ -420,8 +456,16 @@ class Cleaning:
         while True:
             if not job.queue:
                 if not job.waiting:
+                    # 미룬 통로 줄만 남았다: 일이 없어졌으면 들어가고, 아니면 가장자리를 먼저 돌거나
+                    # 집에서 기다린다(바퀴를 넘기거나 끝내지 않는다)
+                    if job.aisle_held and not self._aisle_busy(m):
+                        job.queue, job.aisle_held = job.aisle_held, []
+                        continue
                     if self._edge_due(job):
                         job.stage = EDGE
+                        return None
+                    if job.aisle_held:
+                        job.stage = BACK
                         return None
                     # 못 한 줄이나 빈틈이 남았으면 집에 가지 않고 그것부터 다음 바퀴를 돈다.
                     # 한 tick에 한 번만 넘긴다(모든 줄이 바로 포기되면 집으로). 바퀴 수를 마쳤으면 집으로
@@ -435,6 +479,8 @@ class Cleaning:
                     return None
                 job.queue, job.waiting = sorted(job.waiting), []
             k = job.queue[0]
+            if self._clean_aisle_hold(m, job, k):
+                continue
             if job.wait_line == k and now < job.wait_check_at:
                 return None
             leg = self._line_leg(m, job, k)
@@ -450,6 +496,8 @@ class Cleaning:
             job.queue.pop(0)
             job.wait_line = job.wait_since = None
             if not why:
+                if self.params.clean_aisle_defer and self._aisle_line(job, k):
+                    job.aisle_go = True  # 통로에 들어갔다: 이 바퀴에는 다시 보지 않는다
                 return leg
             self._clean_defer(m, job, k, why)
 
@@ -486,6 +534,7 @@ class Cleaning:
         job.detour = None
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
+        job.aisle_held, job.aisle_home_since, job.aisle_go = [], None, False
         self._edge_reset(job)
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
                     f"({len(job.segs) - count} gaps), first {first}", m.name)
@@ -1504,12 +1553,88 @@ class Cleaning:
             return
         elif leg.kind == BACK and self._clean_plan.in_edge is not None:
             job.stage = BAY_IN
-        elif job.homing and (job.queue or job.waiting or job.skipped or job.gaps
+        elif job.aisle_held and not (job.queue or job.waiting or (
+                self._edge_due(job) and (job.edge_queue or job.edge_waiting))):
+            # 미룬 통로 줄만 남았다: 피난(나갔다 다시 돌아오기) 대신 집에서 통로를 기다린다
+            self._clean_aisle_rest(m, job)
+        elif job.homing and (job.queue or job.waiting or job.skipped or job.gaps or job.aisle_held
                              or (self._edge_due(job) and (job.edge_queue or job.edge_waiting))):
             self._clean_refuge(m, job)
         else:
             job.homing = False
             self._clean_lap_done(m, job)
+
+    # ---- 남쪽 통로 미루기(clean_aisle_defer, 12-13 사용자 결정 방법 ①) ----
+    def _aisle_box(self) -> tuple:
+        return tuple(self.params.clean_aisle_box)
+
+    def _aisle_line(self, job, k: int) -> bool:
+        """줄 k의 두 끝이 모두 통로 상자 안이다."""
+        box = self._aisle_box()
+        return all(_in_box(p, box) for p in job.segs[k])
+
+    def _aisle_busy(self, m) -> str:
+        """곧 통로를 지날 운반 일이 있으면 그 까닭, 없으면 "".
+
+        남은 경로(받지 않은 구간과 기다리는 지점까지)가 통로 상자를 지나는 운반 로봇, 또는 통로 쪽 칸
+        (clean_aisle_bays)에 경로 없이 서 있는데 배차 · 열린 호출 응답 · 열린 호출이 있는 운반 로봇.
+        """
+        box, bays = self._aisle_box(), set(self.params.clean_aisle_bays)
+        for other in self._robots.values():
+            if other.name == m.name or other.name in self._cleaners or not other.placed:
+                continue
+            way = self._clean_way(other, full=True)
+            if other.route is not None or other.goal is not None:
+                if way is not None and _crosses_box(way[0], box):
+                    return f"{other.name}'s way passes the aisle"
+                continue
+            if other.node in bays and (other.dispatch or other.called or self._open_calls):
+                return f"{other.name} at {other.node} has work ahead"
+        return ""
+
+    def _clean_aisle_hold(self, m, job, k: int) -> bool:
+        """통로 밖에서 통로 줄 k로 들어가기 전: 곧 통로를 지날 운반 일이 있으면 통로 줄을 모두 미룬다.
+
+        미룬 줄은 미룸 상한(clean_defer_limit)에 세지 않는다. 통로 안에서는 보지 않는다.
+        """
+        if (not self.params.clean_aisle_defer or job.aisle_go or not self._aisle_line(job, k)
+                or _in_box((m.x, m.y), self._aisle_box())):
+            return False
+        why = self._aisle_busy(m)
+        if not why:
+            return False
+        held = [i for i in job.queue if self._aisle_line(job, i)]
+        job.queue = [i for i in job.queue if i not in held]
+        job.aisle_held += held
+        if job.wait_line in held:
+            job.wait_line = job.wait_since = None
+        self._event("INFO", "CLEAN_LINE_DEFERRED", f"lines {held} (aisle): {why}", m.name)
+        return True
+
+    def _clean_aisle_rest(self, m, job) -> None:
+        """미룬 통로 줄만 남아 집에 닿음: 바퀴는 끝내지 않고 통로를 기다린다."""
+        job.homing, job.refuge = False, False
+        job.stage = HOME
+        job.aisle_home_since = self._clock()
+        m.node, m.off_node = job.home, None
+        m.phase = PARKED
+        self._event("INFO", "CLEAN_AT_HOME", f"waits at {job.home} for the aisle, "
+                    f"{len(job.aisle_held)} aisle lines held in lap {job.lap}", m.name)
+
+    def _clean_aisle_leave(self, m, job, now: float) -> bool:
+        """집에서 통로를 기다리는 중: 일이 없어지거나 clean_aisle_wait_max_s가 지나면 나간다."""
+        why = self._aisle_busy(m)
+        waited = now - job.aisle_home_since
+        if why and waited < self.params.clean_aisle_wait_max_s:
+            return False
+        self._event("INFO", "CLEAN_AISLE_WAIT_END", f"leaves {job.home} for the aisle after "
+                    f"{waited:.0f} s: {why or 'clear'}", m.name)
+        job.queue, job.aisle_held = [*job.aisle_held, *job.queue], []
+        job.aisle_home_since = None
+        job.aisle_go = bool(why)
+        job.stage = OUT if self._clean_plan.out_edge is not None else LINES
+        m.phase = CLEANING
+        return True
 
     def _clean_refuge(self, m, job) -> None:
         """피난으로 집 자리에 닿음: 바퀴는 끝내지 않고 남은 줄을 쥔 채 잠시 쉰다."""
