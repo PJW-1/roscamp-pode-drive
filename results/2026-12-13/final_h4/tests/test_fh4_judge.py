@@ -335,6 +335,18 @@ def test_cleaner_moving_in_the_last_row_passes_when_its_laps_end_after_that_row(
     # 사건이 판 끝보다 FRESH_S 넘게 이르면(그 뒤 줄이 없을 리 없다) 받지 않는다
     rows = _end_rows(t=100.0, states=("IDLE", "IDLE", "IDLE"))[:2] + [_r(80.0, "pode3", "MOVING")]
     assert fj.end_state(rows, [], [_lap_ev(80.5, "pode3", "CLEAN_LAPS_END")])[0] is False
+    # 사건이 마지막 줄보다 한참 늦으면(판 끝은 사건까지 넣어 잡는다) 받지 않고, 운반 로봇의 오래된 줄도 늦은 끝으로 걸린다
+    rows = _end_rows(t=100.5, states=("IDLE", "IDLE", "MOVING"))
+    ok, why, rec = fj.end_state(rows, [], [_lap_ev(200.0, "pode3", "CLEAN_LAPS_END")])
+    assert ok is False and "pode3: ends MOVING" in why and any(w.startswith("pode1: last row") for w in why)
+    assert rec["end_t"] == 200.0
+    # 끝 사건 뒤에 그 로봇의 다른 사건(새 바퀴 등)이 있으면 받지 않는다
+    rows = _end_rows(t=100.5, states=("IDLE", "IDLE", "MOVING"))
+    ev = [_lap_ev(101.0, "pode3", "CLEAN_LAPS_END"), _lap_ev(102.0, "pode3", "CLEAN_SENT", "line 0 to clean_line_0")]
+    assert fj.end_state(rows, [], ev)[0] is False
+    # 같은 시각의 CLEAN_LAP_DONE은 끝 사건 앞에 찍혀도 된다
+    ev = [_lap_ev(101.0, "pode3", "CLEAN_LAP_DONE"), _lap_ev(101.0, "pode3", "CLEAN_LAPS_END")]
+    assert fj.end_state(rows, [], ev)[0] is True
 
 
 class _FakeParams:
@@ -384,4 +396,14 @@ def test_read_params_waits_for_a_full_answer_then_gives_up_without_crashing():
     got, why = cp.read_params(None, "/n", ["x", "y"], 5.0, ask=lambda names: [], sleep=sleep, clock=clock)
     assert got is None and "0 of 2" in why
     got, why = cp.read_params(None, "/n", ["x"], 5.0, ask=lambda names: None, sleep=sleep, clock=clock)
+    assert got is None and "no reply" in why
+    # 묻기 자체가 시간을 쓰면(답 없음 15 s) 마감을 넘겨 다시 묻지 않는다
+    t[0], n = 0.0, [0]
+
+    def slow(names):
+        n[0] += 1
+        t[0] += 15.0
+        return None
+    got, why = cp.read_params(None, "/n", ["x"], 20.0, ask=slow, sleep=sleep, clock=clock)
+    assert got is None and n[0] == 2 and t[0] <= 20.0 + 15.0 + 2.0
     assert got is None and "no reply" in why

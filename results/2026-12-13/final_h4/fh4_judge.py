@@ -76,11 +76,14 @@ def end_state(robots_rows: list[dict], fleet_rows: list[dict],
     빠질 수 있다)는 마지막 fault가 NONE인지만 보고 fsm_state는 기록한다.
     청소 로봇만 예외 하나(12-14 마지막 H4 1판): 판은 청소 로봇의 CLEAN_LAPS_END(바퀴를 다 돌고 주차 칸에 섬) 순간 끝나므로
     robots.csv가 그 뒤 IDLE 줄을 놓칠 수 있다. 마지막 줄이 IDLE이 아니어도 그 줄 뒤에(같은 시각 포함) 그 로봇의
-    CLEAN_LAPS_END가 있고 그 사건이 판 끝에서 FRESH_S 안이면 IDLE로 보고 idle_by에 적는다. 운반 로봇에는 이 예외가 없다."""
+    CLEAN_LAPS_END가 FRESH_S 안에 있고, 그것이 그 로봇의 마지막 사건이며(뒤에 새 바퀴 등이 없음) 판 끝(사건 기록 포함)에서
+    FRESH_S 안이면 IDLE로 보고 idle_by에 적는다. 운반 로봇에는 이 예외가 없다."""
     why, rec = [], {}
     if not robots_rows:
         return None, ["robots.csv empty"], rec
-    end_t = max(float(r["time_s"]) for r in robots_rows)
+    # 판 끝은 robots.csv와 사건 기록 가운데 늦은 쪽(사건만 늦게 남은 판에서 오래된 줄을 최신으로 보지 않게)
+    end_t = max([float(r["time_s"]) for r in robots_rows]
+                + [float(e["time_s"]) for e in (events_rows or []) if e.get("time_s")])
     for robot in ROBOTS:
         mine = [r for r in robots_rows if r["robot"] == robot]
         fl = [r for r in fleet_rows if r["robot"] == robot]
@@ -91,9 +94,12 @@ def end_state(robots_rows: list[dict], fleet_rows: list[dict],
         if last is None:
             why.append(f"{robot}: no robots.csv row")
         elif last["state"] != "IDLE":
-            laps = [float(e["time_s"]) for e in (events_rows or [])
-                    if e.get("source") == robot and e.get("code") == "CLEAN_LAPS_END"
-                    and float(e["time_s"]) >= float(last["time_s"]) and end_t - float(e["time_s"]) <= FRESH_S]
+            mine_ev = [e for e in (events_rows or []) if e.get("source") == robot]
+            tail = mine_ev[-1] if mine_ev else None
+            # 그 로봇의 마지막 사건이 CLEAN_LAPS_END이고, 마지막 줄 바로 뒤(FRESH_S 안)이며 판 끝에서 FRESH_S 안
+            laps = ([float(tail["time_s"])] if tail is not None and tail.get("code") == "CLEAN_LAPS_END"
+                    and 0.0 <= float(tail["time_s"]) - float(last["time_s"]) <= FRESH_S
+                    and end_t - float(tail["time_s"]) <= FRESH_S else [])
             if robot == CLEANER and laps:
                 rec[robot]["idle_by"] = (f"CLEAN_LAPS_END at {laps[-1]:.3f} (robots.csv last row {last['state']} "
                                          f"at {float(last['time_s']):.3f})")
