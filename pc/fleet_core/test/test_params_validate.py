@@ -190,7 +190,9 @@ def test_zero_is_an_error_where_zero_does_not_mean_off(tmp_path, key):
 def test_zero_means_off_keys_are_the_documented_ones():
     assert ZERO_MEANS_OFF == frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s",
                                         "start_limit_s", "battery_low_pct", "nav_pass_m",
-                                        "nav_turn_rps", "clean_edge_corner_radius_m"})
+                                        "nav_turn_rps", "clean_edge_corner_radius_m",
+                                        # 0이면 다른 우회 띠와 같은 반폭(12-13 14:30)
+                                        "clean_avoid_detour_half_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))
