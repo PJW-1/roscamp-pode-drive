@@ -4,6 +4,7 @@
 #   판 폴더 $CA_RUNS/<장면>_<번호>(기본 ~/gz_runs/ca1213/s1_1). 폴더가 이미 있으면 시작하지 않는다(다시 돌 때는 옮기고 부른다).
 #   무거운 작업 잠금(HEAVY_LOCK)을 판마다 이 실행기가 쥐고(기다림) 판 끝에 놓는다. 그 밖의 환경 변수는 ca_lib.sh 머리말.
 # 한 판: precheck(도메인 빔) → 관제 파라미터 사본(설치본 + ca_scenes.PARAMS 네 키) → ca_mover.py · bag · ros2 launch →
+#   launch 뒤 ca_amcl_params.py가 /pode3/amcl 값을 amcl_params.json에 적는다.
 #   ca_mover가 끝내면(CLEAN_LAPS_END 3 s 뒤 또는 시뮬 900 s) launch에만 SIGINT → bag 끔 → ca_judge.py.
 #   벽시계 상한 CA_WALL_LIMIT_S(기본 1500 s), 메모리 MemAvailable < 1500 MB면 MEMSTOP(무효).
 #   pids.txt에 실행기 PID · 시작 시각, 도메인, GZ_PARTITION, launch · bag · ca_mover 묶음 번호를 적는다(stop_ca.sh가 읽는다).
@@ -32,6 +33,7 @@ if [ -n "${DRY_RUN:-}" ]; then
   python3 "$HERE/ca_mover.py" --run "$RUN" --dry-run | sed 's/^/DRY:   /'
   echo "DRY: ros2 bag record -o $OUT/bag -s mcap" $TOPICS
   echo "DRY: ${LAUNCH[*]} ${ARGS[*]}"
+  echo "DRY: python3 $HERE/ca_amcl_params.py --out $OUT"
   echo "DRY: python3 $HERE/ca_judge.py $OUT --json $OUT/judge.json"
   exit 0
 fi
@@ -41,7 +43,7 @@ mkdir -p "$(dirname "$OUT")" || exit 1
 mkdir "$OUT" 2>/dev/null || { echo "$OUT exists or cannot be made: not starting (move it aside to run again)"; exit 2; }
 LOG=$OUT/run_ca.log
 printf 'runner %s %s\ndomain %s\n' "$$" "$(start_time $$)" "$DOMAIN" > "$OUT/pids.txt"
-trap 'say "signal: stopping"; stop_all "$OUT"; heavy_unlock; exit 130' INT TERM HUP
+trap 'say "signal: stopping"; stop_all "$OUT"; kill "${apid:-}" 2>/dev/null; heavy_unlock; exit 130' INT TERM HUP
 heavy_lock || exit 1
 fail() { say "$*"; echo "setup failed: $*" >> "$OUT/run_meta.txt"; heavy_unlock; exit 1; }
 ros_env "$DOMAIN" "ca_${RUN}_$$" > /dev/null || fail "ros env failed"
@@ -70,6 +72,10 @@ sleep 5
 setsid "${LAUNCH[@]}" "${ARGS[@]}" > "$OUT/launch.log" 2>&1 7>&- &
 lpid=$!
 echo "launch $lpid" >> "$OUT/pids.txt"
+# /pode3/amcl 파라미터(z_hit · z_rand 등)를 판 중에 읽어 amcl_params.json에 적는다(사용자 12-13 15:25, 기록 · 실물 값 확인)
+setsid python3 "$HERE/ca_amcl_params.py" --out "$OUT" > "$OUT/amcl_params.log" 2>&1 7>&- &
+apid=$!
+echo "amcl_params $apid" >> "$OUT/pids.txt"
 say "[$RUN] started: mover $wpid bag $bpid launch $lpid"
 echo "# t_s mem_available_mb" > "$OUT/mem.txt"
 why=""
@@ -86,6 +92,8 @@ done
 echo "[$RUN] end after $(( $(date +%s) - t0 ))s $(date -Is): $why" >> "$OUT/run_meta.txt"
 say "[$RUN] $why, stopping"
 stop_all "$OUT"
+kill -0 "$apid" 2>/dev/null && { kill "$apid"; echo "[$RUN] amcl params reader still running at the end: stopped" >> "$OUT/run_meta.txt"; }
+echo "[$RUN] amcl $(head -c 700 "$OUT/amcl_params.json" 2>/dev/null || echo 'not read')" >> "$OUT/run_meta.txt"
 left=$(leftover_in_domain "$DOMAIN")
 [ -n "$left" ] && { echo "[$RUN] left in domain $DOMAIN after stop: $left" >> "$OUT/run_meta.txt"; say "leftover: $left"; }
 heavy_unlock

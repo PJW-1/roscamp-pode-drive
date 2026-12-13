@@ -805,3 +805,24 @@ def test_c_counts_an_around_at_the_same_time_but_not_just_before_the_stop():
     seq, ev = _s1_boundary(5.0049, around_dt=0.0, contact=False)
     f = facts("s1", seq, ev)
     assert f["objects"][0]["around"] is not None and f["objects"][0]["around"]["t"] == 5.0049
+
+
+
+def test_amcl_record_matches_only_on_z_hit_and_z_rand(tmp_path):
+    import ca_amcl_params as ap
+    nav = tmp_path / "nav2_params.yaml"
+    nav.write_text("amcl:\n  ros__parameters:\n    z_hit: 0.5\n    z_rand: 0.5\n    max_beams: 60\n"
+                   "    laser_max_range: 100.0\n    update_min_d: 0.15\n    update_min_a: 0.1\n", encoding="utf-8")
+    real = ap.expected_from(nav)
+    assert real == {"z_hit": 0.5, "z_rand": 0.5, "max_beams": 60, "laser_max_range": 100.0,
+                    "update_min_d": 0.15, "update_min_a": 0.1}
+    assert ap.compare(dict(real), real) == (True, {})
+    # 옛 SIM_AMCL(12-13 보기 판까지): z_hit 0.95 · z_rand 0.05 → 다름
+    old = {"z_hit": 0.95, "z_rand": 0.05, "max_beams": 120, "laser_max_range": 12.0, "update_min_d": 0.05, "update_min_a": 0.05}
+    match, differ = ap.compare(old, real)
+    assert match is False and differ["z_hit"] == [0.95, 0.5] and set(differ) == set(ap.KEYS)
+    # 빔 수 등만 다르면 기록만 하고 match는 참
+    match, differ = ap.compare(dict(real, max_beams=120), real)
+    assert match is True and differ == {"max_beams": [120, 60]}
+    assert ap.compare(dict(real, z_rand=0.5000000001), real)[0] is True
+    assert ap.compare(None, real) == (None, {})

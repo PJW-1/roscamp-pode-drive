@@ -39,6 +39,7 @@ if [ -n "${DRY_RUN:-}" ]; then
   echo "DRY: out $OUT (refuse if it exists), heavy lock $HEAVY_LOCK, domain $DOMAIN, install ${CA_INSTALL:-<unset>}"
   echo "DRY: ros2 bag record -o $OUT/bag -s mcap" $TOPICS
   echo "DRY: ${LAUNCH[*]}"
+  echo "DRY: python3 $HERE/ca_amcl_params.py --out $OUT"
   echo "DRY: python3 $HERE/h4ca_judge.py $OUT --json $OUT/judge.json"
   exit 0
 fi
@@ -48,7 +49,7 @@ mkdir -p "$(dirname "$OUT")" || exit 1
 mkdir "$OUT" 2>/dev/null || { echo "$OUT exists or cannot be made: not starting (move it aside to run again)"; exit 2; }
 LOG=$OUT/run_h4_ca.log
 printf 'runner %s %s\ndomain %s\n' "$$" "$(start_time $$)" "$DOMAIN" > "$OUT/pids.txt"
-trap 'say "signal: stopping"; stop_all "$OUT"; heavy_unlock; exit 130' INT TERM HUP
+trap 'say "signal: stopping"; stop_all "$OUT"; kill "${apid:-}" 2>/dev/null; heavy_unlock; exit 130' INT TERM HUP
 heavy_lock || exit 1
 fail() { say "$*"; echo "setup failed: $*" >> "$OUT/run_meta.txt"; heavy_unlock; exit 1; }
 ros_env "$DOMAIN" "ca_h4_${NUM}_$$" > /dev/null || fail "ros env failed"
@@ -75,6 +76,10 @@ lpid=$!
 setsid ros2 bag record -o "$OUT/bag" -s mcap $TOPICS > "$OUT/bag.log" 2>&1 7>&- &
 bpid=$!
 printf 'bag %s\nlaunch %s\n' "$bpid" "$lpid" >> "$OUT/pids.txt"
+# /pode3/amcl 파라미터(z_hit · z_rand 등)를 판 중에 읽어 amcl_params.json에 적는다(사용자 12-13 15:25, 기록 · 실물 값 확인)
+setsid python3 "$HERE/ca_amcl_params.py" --out "$OUT" > "$OUT/amcl_params.log" 2>&1 7>&- &
+apid=$!
+echo "amcl_params $apid" >> "$OUT/pids.txt"
 say "[${NUM}_on] started: bag $bpid launch $lpid"
 echo "# t_s mem_available_mb" > "$OUT/mem.txt"
 done_at=; sum_at=
@@ -110,6 +115,8 @@ done
 wait "$lpid"; rc=$?
 echo "[${NUM}_on] launch exit $rc after $(( $(date +%s) - t0 ))s $(date -Is)" | tee -a "$OUT/run_meta.txt"
 stop_all "$OUT"
+kill -0 "$apid" 2>/dev/null && { kill "$apid"; echo "[${NUM}_on] amcl params reader still running at the end: stopped" >> "$OUT/run_meta.txt"; }
+echo "[${NUM}_on] amcl $(head -c 700 "$OUT/amcl_params.json" 2>/dev/null || echo 'not read')" >> "$OUT/run_meta.txt"
 for fn in summary.json safety.json events.csv fleet_check.json; do
   if [ -s "$OUT/$fn" ]; then echo "[${NUM}_on] file $fn ok"; else echo "[${NUM}_on] file $fn MISSING"; fi
 done | tee -a "$OUT/run_meta.txt"
