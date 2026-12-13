@@ -167,6 +167,23 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         on_costmap(robot, lmap)
         self._pump()
 
+    # ---- clean_avoid_path_check: PlanPathCmd의 답(planner가 준 길 [(x, y), ...], 빈 목록이면 길 없음과 까닭) ----
+    def on_plan_path(self, robot, plan_id, points, reason="") -> None:
+        self._input("on_plan_path", robot, plan_id, points, reason)
+        if self._robot_refused("plan path", robot):
+            return
+        on_plan_path = getattr(self.traffic, "on_plan_path", None)
+        if on_plan_path is None:
+            return
+        try:
+            pts = [(float(p[0]), float(p[1])) for p in points]
+            if any(len(p) != 2 for p in points) or not all(map(math.isfinite, sum(pts, ()))):
+                raise ValueError
+        except (TypeError, ValueError, IndexError):
+            pts, reason = [], "bad path"
+        on_plan_path(robot, plan_id, pts, text(reason))
+        self._pump()
+
     def on_move_result(self, robot, goal_id, success, reason, last_done_seq=0) -> None:
         self._input("on_move_result", robot, goal_id, success, reason, last_done_seq)
         if not self._robot_refused("move result", robot):

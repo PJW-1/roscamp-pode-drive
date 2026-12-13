@@ -22,6 +22,7 @@ from fleet_core.common.commands import (
     FillCmd,
     MoveCmd,
     MoveOrderCmd,
+    PlanPathCmd,
     ReportOrderCmd,
     ReportTripCmd,
     RetreatCmd,
@@ -262,6 +263,7 @@ class FleetManagerNode(Node):
         self._dock = {}
         self._retreat = {}
         self._check_clear = {}
+        self._plan = {}
         for robot in robots:
             self.create_subscription(
                 RobotState, name("robot_state", pode=robot),
@@ -287,6 +289,13 @@ class FleetManagerNode(Node):
                 self.create_subscription(OccupancyGrid, topic,
                                          partial(self._post, self._on_costmap, robot), qos,
                                          callback_group=inbox)
+                # 돌아가는 다리 길 검사: 청소 로봇 Nav2 planner(ComputePathToPose) 액션
+                if self.core.params.clean_avoid_path_check:
+                    from nav2_msgs.action import ComputePathToPose
+                    self._plan[robot] = ActionClient(
+                        self, ComputePathToPose,
+                        self.core.params.clean_avoid_path_action.format(robot=robot),
+                        callback_group=inbox)
         for arm in self.contract.placeholders.get("arm", []):
             self.create_subscription(
                 ArmState, name("arm_state", arm=arm), partial(self._post_arm_state, arm),
@@ -1033,6 +1042,8 @@ class FleetManagerNode(Node):
                 self._arm_goal_or_hold(command)
             case CheckClearCmd():
                 self._ask_clear(command)
+            case PlanPathCmd():
+                self._ask_plan(command)
             case CancelCmd():
                 if not self._drop_held_arm_goal(command):
                     self._goals.cancel((command.robot, command.goal_id), now)
@@ -1225,6 +1236,41 @@ class FleetManagerNode(Node):
             self.get_logger().warning(f"check_clear on {command.robot} got no reply: {exc}")
             answer = NO_ANSWER
         self.core.on_clear_check(command.robot, command.check_id, answer)
+
+    # ---- clean_avoid_path_check: 청소 로봇 planner에 길을 묻는다. 답(실패 포함)은 받은 편지함을 거쳐 코어로.
+    # 답을 기다리는 시간 상한은 코어가 센다(clean_avoid_path_timeout_s) ----
+    def _ask_plan(self, command) -> None:
+        client = self._plan.get(command.robot)
+        if client is None or not client.server_is_ready():
+            self.core.on_plan_path(command.robot, command.plan_id, [], "the planner is not up")
+            return
+        try:
+            future = client.send_goal_async(adapters.plan_goal(command))
+        except Exception as exc:
+            self.get_logger().warning(
+                f"compute_path_to_pose on {command.robot} was not sent: {exc}")
+            self.core.on_plan_path(command.robot, command.plan_id, [], f"not sent: {exc}")
+            return
+        future.add_done_callback(partial(self._post, self._plan_accepted, command))
+
+    def _plan_accepted(self, command, future) -> None:
+        try:
+            handle = future.result()
+        except Exception as exc:
+            self.core.on_plan_path(command.robot, command.plan_id, [], f"not sent: {exc}")
+            return
+        if not handle.accepted:
+            self.core.on_plan_path(command.robot, command.plan_id, [], "the planner refused")
+            return
+        handle.get_result_async().add_done_callback(
+            partial(self._post, self._plan_answered, command))
+
+    def _plan_answered(self, command, future) -> None:
+        try:
+            points, reason = adapters.plan_result(future.result())
+        except Exception as exc:
+            points, reason = [], f"no result: {exc}"
+        self.core.on_plan_path(command.robot, command.plan_id, points, reason)
 
     def _log_event(self, event) -> None:
         text = f"{event.code} {event.detail}"

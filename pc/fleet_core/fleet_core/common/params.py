@@ -20,7 +20,9 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
-                       "clean_avoid_costmap_topic", "clean_avoid_detour_half_m"})
+                       "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
+                       "clean_avoid_path_check", "clean_avoid_path_margin_m",
+                       "clean_avoid_path_timeout_s", "clean_avoid_path_action"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -195,6 +197,15 @@ class FleetParams:
     # footprint_radius_m + clean_detour_margin_m / 2(지금 0.185)를 쓴다. 띠 안 지도 지점 쥐기, 다른 다리 띠,
     # BLOCKED 뒤 우회는 이 값을 쓰지 않는다. 0이 아니면 몸 반지름보다 작게 둘 수 없다
     clean_avoid_detour_half_m: float = 0.0
+    # 켜면 돌아가는 다리를 보내기 전에 청소 로봇 planner(ComputePathToPose)로 복귀점까지 길을 받아, 길 위 자세마다
+    # 몸 다각형(coverage.FOOTPRINT) + clean_avoid_path_margin_m이 금지 구역 · 치명 칸에 닿는지 본다. 닿지 않으면
+    # 그 길을 따라가게 보내고, 닿거나 planner가 실패 · 늦으면 건너뛴다. 켜면 곧은 띠 검사는 하지 않는다. 기본 끔
+    clean_avoid_path_check: bool = False
+    clean_avoid_path_margin_m: float = 0.03  # 몸 다각형 둘레 여유
+    # planner 답을 기다리는 상한(그동안 청소 로봇은 선 자리에 서 있다). Nav2 planner_server는 비용 지도 갱신을
+    # costmap_update_timeout(1.0 s)까지 기다린 뒤 짜므로 그보다 1 s 길게 둔다. 넘으면 건너뛴다
+    clean_avoid_path_timeout_s: float = 2.0
+    clean_avoid_path_action: str = "/{robot}/compute_path_to_pose"  # 관제 노드가 부를 액션 이름
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):

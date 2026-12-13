@@ -11,6 +11,7 @@ from fleet_core.common.commands import (
     FillCmd,
     MoveCmd,
     MoveOrderCmd,
+    PlanPathCmd,
     ReportOrderCmd,
     ReportTripCmd,
     RetreatCmd,
@@ -20,7 +21,7 @@ from fleet_core.common.commands import (
 from ..dock_front import DOCK_AT_M, dock_node, dock_way
 from .avoid import Avoidance
 from .invariants import COMMAND, Violation
-from .nav_goal import NavGoalRun
+from .nav_goal import NavGoalRun, plan_around
 from .obstacle_view import clear_answer
 from .order_run import OrderRun, refusal
 from .runs import MOVE, DockRun, FollowRun, Result, RetreatRun
@@ -59,6 +60,8 @@ class Commands:
             self._order(item)
         elif isinstance(item, CheckClearCmd):
             self._check_clear(item, r)
+        elif isinstance(item, PlanPathCmd):
+            self._plan_path(item, r)
         else:
             self._violation(f"unknown output {item!r}")
 
@@ -70,6 +73,19 @@ class Commands:
                               self.schedule.objects_now(self.t), self.site.sim_shelves,
                               self.params.check_range_m)
         self.queued_checks.append((cmd.robot, cmd.check_id, answer))
+
+    def _plan_path(self, cmd, r) -> None:
+        """ComputePathToPose 흉내(clean_avoid_path_check): 지금 자리에서 길을 짜 다음 걸음에 돌려준다.
+        fake_planner(로봇, 출발, 목표)가 있으면 그 길을 쓰고, 없으면 다른 로봇 · 물체를 피한 가짜 planner 길."""
+        if r is None or r.removed or not r.comm_up:
+            return  # 답이 없다. 관제는 시간 상한 뒤 건너뛴다
+        goal = (cmd.x, cmd.y)
+        if self.fake_planner is not None:
+            way = self.fake_planner(cmd.robot, r.pose, goal)
+        else:
+            way = plan_around(self.space, self.radius, r.pose, goal, *self.bodies(r))
+        self.queued_plans.append((cmd.robot, cmd.plan_id, list(way or []),
+                                  "" if way else "no path"))
 
     def _violation(self, detail, robot="") -> None:
         self.invariants.violations.append(Violation(self.t, COMMAND, detail, robot))

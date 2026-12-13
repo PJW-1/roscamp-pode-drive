@@ -70,6 +70,17 @@ class CheckClearCmd:
     radius_m: float
 
 
+# ---- clean_avoid_path_check: 청소 로봇 planner(ComputePathToPose)에 지금 자리에서 (x, y, yaw)까지 길을 묻는다.
+# 답은 FleetManager.on_plan_path(robot, plan_id, 점들, 까닭)로 돌아온다 ----
+@dataclass(frozen=True)
+class PlanPathCmd:
+    robot: str
+    plan_id: int
+    x: float
+    y: float
+    yaw: float
+
+
 # ---- 막힘 지점 확인 답, 장애물 종류, 로봇단 교착 처리 단계 상수 ----
 CLEAR = "clear"
 BLOCKED_AT = "blocked"

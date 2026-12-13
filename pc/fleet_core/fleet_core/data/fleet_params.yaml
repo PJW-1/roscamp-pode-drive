@@ -141,3 +141,7 @@ clean_avoid_margin_m: 0.03     # 너머 빈자리는 몸 반지름 + 이만큼 �
 clean_avoid_map_age_s: 3.0     # 비용 지도가 이보다 오래되면 피하기를 하지 않고 지금 흐름(BLOCKED 기다림 뒤 우회)으로 둔다
 clean_avoid_costmap_topic: "/{robot}/global_costmap/costmap"  # clean_avoid가 켜졌을 때 관제 노드가 청소 로봇마다 구독할 이름
 clean_avoid_detour_half_m: 0.0  # clean_avoid 돌아가는 다리의 금지 구역 띠 검사 반폭만. 0이면 다른 우회 띠와 같은 footprint_radius_m + clean_detour_margin_m / 2(지금 0.185). 띠 안 지점 쥐기 · 다른 다리 띠 · BLOCKED 우회는 그대로
+clean_avoid_path_check: false  # true면 돌아가는 다리를 보내기 전에 청소 로봇 planner로 복귀점까지 길을 받아 길 위 몸 다각형 + 여유가 금지 구역 · 치명 칸에 닿는지 본다. 안 닿으면 그 길을 따라가게(follow_path) 보내고, 닿거나 planner가 실패 · 늦으면 건너뛴다. 켜면 곧은 띠 검사 대신 쓴다. 기본 끔
+clean_avoid_path_margin_m: 0.03  # 길 검사의 몸 다각형(Nav2 local costmap 발자국) 둘레 여유
+clean_avoid_path_timeout_s: 2.0  # planner 답을 기다리는 상한(planner_server costmap_update_timeout 1.0 s + 1 s). 그동안 청소 로봇은 서 있고, 넘으면 건너뛴다
+clean_avoid_path_action: "/{robot}/compute_path_to_pose"  # 길 검사를 켰을 때 관제 노드가 청소 로봇마다 부를 Nav2 planner 액션 이름

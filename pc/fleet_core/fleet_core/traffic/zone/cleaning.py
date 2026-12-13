@@ -51,6 +51,7 @@ class Leg:
     nodes: tuple
     end_yaw: float | None = None
     line: int = -1
+    follow: bool = False  # clean_avoid_path_check: DETOUR도 받은 길(points)을 따라가게(follow_path) 보낸다
 
 
 # ---- 우회 하나: 진행점, 복귀점, 받은 위치 ----
@@ -131,6 +132,8 @@ class CleanJob:
     avoid_gaps: list = field(default_factory=list)
     avoid_retried: bool = False
     avoid_retry: dict = field(default_factory=dict)
+    # clean_avoid_path_check: 답을 기다리는 planner 요청(clean_avoid.AvoidPlan). 그동안 청소 로봇은 서 있다
+    avoid_plan: object = None
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -297,6 +300,10 @@ class Cleaning(CleanAvoid):
                 self._clean_arrival(m, job, now)
             else:
                 self._clean_watch_meeting(m, job, now)
+            return
+        if job.avoid_plan is not None:
+            if m.goal is None:
+                self._avoid_plan_step(m, job, now)
             return
         if m.goal is not None or now < m.retry_at:
             return
@@ -1405,6 +1412,11 @@ class Cleaning(CleanAvoid):
     def _clean_send(self, m, job, leg) -> None:
         if m.mode_wait:
             return  # 모드가 맞기 전에는 청소 goal을 내지 않는다. 맞은 뒤 다음 차례에 다시 고른다 (RQ-F2)
+        if job.avoid_plan is not None:
+            # 길을 묻는 동안 다른 다리를 보내면 묻던 돌아가는 다리는 건너뛴 것으로 둔다(바퀴 끝에 다시 본다)
+            ask, job.avoid_plan = job.avoid_plan, None
+            self._avoid_plan_skip(m, job, ask, f"{leg.kind} {leg.target} was sent while asking "
+                                  "the planner")
         goal_id = self._next_goal_id()
         self._tuck_drop(job)
         if leg.kind in (BAY_IN, EDGE_BACK) or leg.target == BACKUP:
@@ -1416,7 +1428,7 @@ class Cleaning(CleanAvoid):
                             sum(math.dist(a, b) for a, b in pairwise(pts)))
             self._out.append(retreat_command(self.params, m.name, goal_id, [edge], m.x, m.y))
             mode = RETREAT
-        elif leg.kind in (DETOUR, BACK_NAV):
+        elif leg.kind in (DETOUR, BACK_NAV) and not leg.follow:
             (x, y), yaw = leg.points[-1], leg.end_yaw
             # controller는 goal마다 고르지 않는다(청소 로봇 Nav2 설정이 정한다)
             self._out.append(MoveCmd(m.name, goal_id, leg.target, x, y, yaw, (), True, NAV_GOAL,

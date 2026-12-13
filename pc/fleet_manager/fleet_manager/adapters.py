@@ -171,6 +171,30 @@ def costmap_runs(msg, lethal: int = 100) -> tuple:
             int(info.width), int(info.height), runs)
 
 
+# ---- clean_avoid_path_check: 청소 로봇 Nav2 planner(ComputePathToPose)에 묻고 받기 ----
+def plan_goal(cmd):
+    """PlanPathCmd -> ComputePathToPose.Goal. 출발은 planner가 TF로 보는 지금 자리(use_start 끔),
+    planner_id는 비워 Nav2 기본(GridBased, NavFn)을 쓴다. nav2_msgs는 길 검사를 켰을 때만 읽는다."""
+    from nav2_msgs.action import ComputePathToPose
+
+    goal = ComputePathToPose.Goal(use_start=False, planner_id="")
+    goal.goal = _stamped(cmd.x, cmd.y, cmd.yaw)
+    return goal
+
+
+def plan_result(response) -> tuple[list[tuple[float, float]], str]:
+    """결과 -> (map 틀 길의 점들, 까닭). 성공이 아니거나 map 틀이 아니거나 비면 빈 목록과 까닭."""
+    status, result = response.status, response.result
+    if status != GoalStatus.STATUS_SUCCEEDED:
+        name = REASON_OF_STATUS.get(status, f"status {status}")
+        return [], f"{name}, error code {getattr(result, 'error_code', '?')}"
+    frame = result.path.header.frame_id
+    if frame not in ("map", "/map"):
+        return [], f"path frame {frame!r} is not map"
+    points = [(float(p.pose.position.x), float(p.pose.position.y)) for p in result.path.poses]
+    return points, "" if points else "empty path"
+
+
 def robot_report_id(msg) -> str:
     return msg.robot_id
 

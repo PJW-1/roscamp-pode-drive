@@ -578,3 +578,51 @@ def test_costmap_runs_packs_lethal_cells_row_by_row():
     msg.info.origin.orientation.z = 0.7
     with pytest.raises(ValueError):
         adapters.costmap_runs(msg)
+
+
+# ---- clean_avoid_path_check: 청소 로봇 planner(ComputePathToPose)에 묻고 받기 ----
+def test_plan_goal_asks_from_the_robot_pose_to_the_return_point():
+    from fleet_core.common.commands import PlanPathCmd
+    from nav2_msgs.action import ComputePathToPose
+
+    goal = adapters.plan_goal(PlanPathCmd("pode3", 4, 0.5625, 0.3125, math.pi / 2))
+    assert isinstance(goal, ComputePathToPose.Goal)
+    # 출발은 planner가 TF로 본 지금 자리, planner는 Nav2 기본(GridBased)
+    assert goal.use_start is False and goal.planner_id == ""
+    assert goal.goal.header.frame_id == "map"
+    p = goal.goal.pose
+    assert (p.position.x, p.position.y) == (0.5625, 0.3125)
+    assert 2.0 * math.atan2(p.orientation.z, p.orientation.w) == pytest.approx(math.pi / 2)
+
+
+def _plan_response(status, frame="map", points=((0.1, 0.2), (0.3, 0.4)), error_code=0):
+    from geometry_msgs.msg import PoseStamped
+    from nav2_msgs.action import ComputePathToPose
+
+    result = ComputePathToPose.Result()
+    result.path.header.frame_id = frame
+    for x, y in points:
+        pose = PoseStamped()
+        pose.pose.position.x, pose.pose.position.y = x, y
+        result.path.poses.append(pose)
+    if hasattr(result, "error_code"):
+        result.error_code = error_code
+    return SimpleNamespace(status=status, result=result)
+
+
+def test_plan_result_gives_the_points_of_a_map_path():
+    got = adapters.plan_result(_plan_response(GoalStatus.STATUS_SUCCEEDED))
+    assert got == ([(0.1, 0.2), (0.3, 0.4)], "")
+    got = adapters.plan_result(_plan_response(GoalStatus.STATUS_SUCCEEDED, frame="/map"))
+    assert got[0] == [(0.1, 0.2), (0.3, 0.4)]
+
+
+def test_plan_result_without_a_map_path_is_no_path_with_the_reason():
+    points, reason = adapters.plan_result(_plan_response(GoalStatus.STATUS_ABORTED,
+                                                         error_code=204))
+    assert points == [] and "ABORTED" in reason
+    points, reason = adapters.plan_result(_plan_response(GoalStatus.STATUS_SUCCEEDED,
+                                                         frame="odom"))
+    assert points == [] and "odom" in reason
+    points, reason = adapters.plan_result(_plan_response(GoalStatus.STATUS_SUCCEEDED, points=()))
+    assert points == [] and reason == "empty path"

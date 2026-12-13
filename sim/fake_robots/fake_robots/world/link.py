@@ -46,6 +46,8 @@ class Link:
         self.queued_arm: list = []
         self._held: list = []  # 끊긴 채 스스로 선 로봇의 결과. 이어지면 낸다
         self.queued_checks: list = []  # 다음 걸음에 낼 CheckClear 답 (로봇, 번호, 답)
+        self.queued_plans: list = []  # 다음 걸음에 낼 planner 답 (로봇, 번호, 점들, 까닭)
+        self.fake_planner = None  # 시험이 넣는 planner 흉내(로봇, 출발, 목표) -> 점들 · None
         self._early: list = []
         self._late: list = []
         self._lines = {name: _Delay(r.profile.report_delay_s) for name, r in self.robots.items()}
@@ -108,6 +110,10 @@ class Link:
         for name, check_id, answer in checks:
             if self._reachable(name):
                 self.manager.on_clear_check(name, check_id, answer)
+        plans, self.queued_plans = self.queued_plans, []
+        for name, plan_id, points, reason in plans:
+            if self._reachable(name):
+                self.manager.on_plan_path(name, plan_id, points, reason)
         arms, self.queued_arm = self.queued_arm, []
         for job, reason in arms:
             if isinstance(job.cmd, FillCmd):

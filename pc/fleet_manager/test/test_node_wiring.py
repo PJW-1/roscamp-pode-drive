@@ -981,3 +981,98 @@ def test_a_robot_that_refuses_the_mode_gets_no_new_trip(graph):
     publish(graph, "RUN", {"A": 1})
     time.sleep(3.0)
     assert graph.fills == []
+
+
+# ---- clean_avoid_path_check: PlanPathCmd는 청소 로봇 planner goal이 되고 답은 core.on_plan_path로 ----
+def _plan_answer(status, points):
+    from geometry_msgs.msg import PoseStamped
+    from nav2_msgs.action import ComputePathToPose
+
+    result = ComputePathToPose.Result()
+    result.path.header.frame_id = "map"
+    for x, y in points:
+        pose = PoseStamped()
+        pose.pose.position.x, pose.pose.position.y = x, y
+        result.path.poses.append(pose)
+    return SimpleNamespace(status=status, result=result)
+
+
+def test_a_plan_path_command_goes_to_the_planner_and_its_path_back_to_the_core():
+    from action_msgs.msg import GoalStatus
+    from fleet_core.common.commands import PlanPathCmd
+    from nav2_msgs.action import ComputePathToPose
+
+    rclpy.init(args=["--ros-args", "-p", "robots:=[pode3]", "-p", "cleaners:=pode3"])
+    node = FleetManagerNode()
+    try:
+        node.core = MagicMock()
+        client = MagicMock()
+        node._plan["pode3"] = client
+        cmd = PlanPathCmd("pode3", 11, 0.5625, 0.3125, 0.0)
+        node._dispatch(cmd, 1.0)
+        (goal,), _ = client.send_goal_async.call_args
+        assert isinstance(goal, ComputePathToPose.Goal)
+        assert (goal.goal.pose.position.x, goal.goal.pose.position.y) == (0.5625, 0.3125)
+        # 수락 → 결과: 받은 편지함(_post)을 거쳐 코어로
+        handle = MagicMock(accepted=True)
+        node._plan_accepted(cmd, SimpleNamespace(result=lambda: handle))
+        handle.get_result_async.assert_called_once()
+        node._plan_answered(cmd, SimpleNamespace(result=lambda: _plan_answer(
+            GoalStatus.STATUS_SUCCEEDED, [(0.14, 0.31), (0.56, 0.31)])))
+        node.core.on_plan_path.assert_called_once_with("pode3", 11, [(0.14, 0.31), (0.56, 0.31)],
+                                                       "")
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def test_a_plan_path_the_planner_cannot_take_comes_back_as_no_path():
+    from fleet_core.common.commands import PlanPathCmd
+
+    rclpy.init(args=["--ros-args", "-p", "robots:=[pode3]", "-p", "cleaners:=pode3"])
+    node = FleetManagerNode()
+    try:
+        node.core = MagicMock()
+        cmd = PlanPathCmd("pode3", 12, 0.5, 0.3, 0.0)
+        # 길 검사를 끈 노드에는 planner 클라이언트가 없다: 묻지 않고 길 없음
+        assert "pode3" not in node._plan
+        node._dispatch(cmd, 1.0)
+        client = MagicMock()
+        client.server_is_ready.return_value = False
+        node._plan["pode3"] = client
+        node._dispatch(cmd, 1.0)
+        client.send_goal_async.assert_not_called()
+        node._plan_accepted(cmd, SimpleNamespace(result=lambda: MagicMock(accepted=False)))
+
+        def broken():
+            raise RuntimeError("gone")
+        node._plan_accepted(cmd, SimpleNamespace(result=broken))
+        node._plan_answered(cmd, SimpleNamespace(result=broken))
+        calls = node.core.on_plan_path.call_args_list
+        assert [c.args[:3] for c in calls] == [("pode3", 12, [])] * 5
+        assert all(c.args[3] for c in calls)
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def test_the_planner_client_is_made_for_each_cleaner_only_when_the_path_check_is_on(tmp_path):
+    import yaml
+    from fleet_core.common.params import DEFAULT_PARAMS
+    data = yaml.safe_load(DEFAULT_PARAMS.read_text(encoding="utf-8"))
+    for on in (False, True):
+        path = tmp_path / f"path_check_{on}.yaml"
+        path.write_text(yaml.safe_dump({**data, "clean_avoid": True,
+                                        "clean_avoid_path_check": on}), encoding="utf-8")
+        rclpy.init(args=["--ros-args", "-p", "robots:=[pode1, pode3]", "-p", "cleaners:=pode3",
+                         "-p", f"params_file:={path}"])
+        try:
+            node = FleetManagerNode()
+            try:
+                assert sorted(node._plan) == (["pode3"] if on else [])
+                if on:
+                    assert node._plan["pode3"]._action_name == "/pode3/compute_path_to_pose"
+            finally:
+                node.destroy_node()
+        finally:
+            rclpy.shutdown()
