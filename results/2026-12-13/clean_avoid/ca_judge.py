@@ -104,7 +104,10 @@ def object_state(mover, obj, single):
     tries = [r["t"] for r in mover if r.get("ev") == "place" and mine(r)]
     oks = [r["t"] for r in mover if r.get("ev") == "place" and r.get("ok") and mine(r)]
     models = [r for r in mover if r.get("ev") == "model" and mine(r) and tries and r["t"] >= tries[0]]
-    placed = oks[0] if oks else next((r["t"] for r in models), None)
+    # 놓인 시각: 첫 ok 놓기와 첫 모델 기록(첫 시도 뒤) 가운데 이른 것. create 답이 늦어 ok false로 적혀도 상자는 생길 수 있고,
+    # 같은 이름으로 다시 놓으면 Gazebo는 만들지 않으면서 참을 돌려준다(12-13 s1b_1: 9.756에 생김, ok는 62.75)
+    seen = oks[:1] + [r["t"] for r in models[:1]]
+    placed = min(seen) if seen else None
     err = max((math.hypot(r["x"] - obj.xy[0], r["y"] - obj.xy[1]) for r in models), default=None)
     return placed, ((models[0]["x"], models[0]["y"]) if models else None), err
 

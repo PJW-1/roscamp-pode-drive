@@ -862,3 +862,27 @@ def test_amcl_status_of_a_run_folder(tmp_path):
         f.write_text(js.dumps({"match": match}), encoding="utf-8")
         assert ap.status(f) == want
     assert ap.main(["--status", str(f)]) == 4
+
+
+
+def test_box_seen_in_place_before_the_first_ok_place_counts_as_placed():
+    # 12-13 s1b_1: 첫 create가 5 s 안에 답하지 않아 ok false로 적혔지만 상자는 9.756에 제자리에 생겼다. 다시 놓기(62.75)는
+    # Gazebo가 이미 있는 이름이라 만들지 않았는데도 참을 돌려주었다. 놓인 시각은 상자를 처음 본 때여야 한다
+    seq, ev = s1b_run()
+    box = cs.SCENES["s1b"].objects[0]
+    t_late = seq[-1][0] - 1.0
+    mov = [{"t": 0.05, "ev": "place", "name": box.name, "ok": False, "x": box.xy[0], "y": box.xy[1]},
+           {"t": 0.054, "ev": "model", "name": box.name, "x": box.xy[0], "y": box.xy[1], "z": 0.0},
+           {"t": t_late, "ev": "place", "name": box.name, "ok": True, "x": box.xy[0], "y": box.xy[1]},
+           {"ev": "end", "why": "laps_end"}]
+    f = facts("s1b", seq, ev, mov)
+    assert f["objects"][0]["placed"] == 0.054
+    r = cj.judge(f)
+    assert r["verdict"] == "pass", r
+
+
+def test_a_late_model_record_does_not_move_placed_after_the_ok_place():
+    box = cs.SCENES["s1b"].objects[0]
+    mov = [{"t": 1.0, "ev": "place", "name": box.name, "ok": True, "x": box.xy[0], "y": box.xy[1]},
+           {"t": 3.4, "ev": "model", "name": box.name, "x": box.xy[0], "y": box.xy[1], "z": 0.0}]
+    assert cj.object_state(mov, box, True)[0] == 1.0
