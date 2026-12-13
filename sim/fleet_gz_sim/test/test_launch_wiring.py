@@ -355,6 +355,28 @@ def test_nav_overrides_lays_a_yaml_file_over_every_robots_nav2_params(made, tmp_
         run(made, nav_overrides=str(tmp_path / "missing.yaml"))
 
 
+def _amcl(path) -> dict:
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))["amcl"]["ros__parameters"]
+
+
+def test_every_robot_runs_the_real_amcl_values_unless_legacy_is_asked(made):
+    """시뮬 AMCL은 실물 nav2_params.yaml 블록 그대로가 기본이다. legacy는 12-13 전 시뮬 값."""
+    from fleet_gz_sim import launch_parts
+    real = yaml.safe_load((launch_parts.share("pode_nav_config") / "params" / "nav2_params.yaml")
+                          .read_text(encoding="utf-8"))["amcl"]["ros__parameters"]
+    assert made.ARGS["sim_amcl"][0] == "real"
+    for asked in ({}, {"sim_amcl": "real"}):
+        navs = includes(run(made, **asked), "nav2.launch.py")
+        assert len(navs) == 3
+        assert all(_amcl(launch_args(nav)["params_file"]) == real for nav in navs)
+    navs = includes(run(made, sim_amcl="legacy"), "nav2.launch.py")
+    assert len(navs) == 3
+    for nav in navs:
+        assert _amcl(launch_args(nav)["params_file"]) == {**real, **launch_parts.LEGACY_SIM_AMCL}
+    with pytest.raises(ValueError, match="sim_amcl"):
+        run(made, sim_amcl="old")
+
+
 MPPI = "nav2_mppi_controller::MPPIController"
 SWAP = {"controller_server": {"ros__parameters": {"FollowPathGoal": {"plugin": MPPI}}}}
 DOTTED = {"controller_server": {"ros__parameters": {"FollowPathGoal.plugin": MPPI}}}

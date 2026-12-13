@@ -1,4 +1,5 @@
-"""시뮬 전용 Nav2 파라미터: AMCL은 시뮬 값, 모든 controller가 충돌 검사, 속도 상한은 앞으로 가는 controller 전부, 실물 파일은 그대로."""
+"""시뮬 전용 Nav2 파라미터: AMCL은 실물 값(legacy면 옛 시뮬 값), 모든 controller가 충돌 검사, 속도 상한은 앞으로 가는 controller 전부, 실물 파일은 그대로."""
+import re
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ NAV = REPO / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
 SPEED_FILE = REPO / "pode" / "pode_nav_config" / "params" / "nav_speed.yaml"
 # 회피 담당의 파일(기본 회피 패키지)
 AVOIDANCE = REPO / "pode" / "pode_avoidance" / "params" / "avoidance.yaml"
+URDF = REPO / "sim" / "fleet_gz_sim" / "urdf" / "pode_sim.urdf.xacro"
 
 
 def _sim(base, out, **kw):
@@ -32,31 +34,52 @@ def _amcl(data: dict) -> dict:
     return data["amcl"]["ros__parameters"]
 
 
-def test_sim_params_change_amcl_and_the_mppi_entry_only_and_leave_the_real_file(tmp_path):
+def test_sim_params_change_only_the_mppi_entry_and_leave_the_real_file(tmp_path):
+    """기본 시뮬 설정은 AMCL까지 실물 설정과 같다(MPPI 목록 한 줄만 다르다)."""
     before = NAV.read_bytes(), AVOIDANCE.read_bytes()
     out = _sim(NAV, tmp_path / "nav2_sim.yaml")
     assert (NAV.read_bytes(), AVOIDANCE.read_bytes()) == before
     base, sim = _base(), yaml.safe_load(out.read_text(encoding="utf-8"))
     base["controller_server"]["ros__parameters"]["controller_plugins"].append("FollowPathMPPI")
-    assert {k: v for k, v in sim.items() if k != "amcl"} == {
-        k: v for k, v in base.items() if k != "amcl"}
-    for key, value in launch_parts.SIM_AMCL.items():
-        assert _amcl(sim)[key] == value, key
-    untouched = set(_amcl(base)) - set(launch_parts.SIM_AMCL)
-    assert {k: _amcl(sim)[k] for k in untouched} == {k: _amcl(base)[k] for k in untouched}
+    assert sim == base
     # nav2.launch.py가 로봇마다 채운다
     assert "<robot_namespace>" in out.read_text(encoding="utf-8")
 
 
-def test_sim_amcl_trusts_the_scan_more_than_the_real_config():
-    """시뮬 AMCL 값은 지도 맞춤을 더 믿고 빔을 늘리고 갱신을 자주 한다."""
-    base, sim = _amcl(yaml.safe_load(NAV.read_text(encoding="utf-8"))), launch_parts.SIM_AMCL
-    assert sim["z_rand"] < base["z_rand"] and sim["z_hit"] > base["z_hit"]
-    assert sim["z_hit"] + sim["z_rand"] == pytest.approx(1.0)
-    assert sim["max_beams"] > base["max_beams"]
-    assert sim["update_min_d"] < base["update_min_d"]
-    assert sim["update_min_a"] < base["update_min_a"]
-    assert sim["laser_max_range"] == pytest.approx(12.0)  # 시뮬 라이다의 <max>
+def test_legacy_sim_amcl_changes_only_its_six_amcl_keys(tmp_path):
+    """legacy는 12-13 15시 전 시뮬 판의 값 그대로다(옛 판을 다시 잴 때)."""
+    assert launch_parts.LEGACY_SIM_AMCL == {
+        "z_hit": 0.95, "z_rand": 0.05, "max_beams": 120, "laser_max_range": 12.0,
+        "update_min_d": 0.05, "update_min_a": 0.05}
+    base = _base()
+    sim = yaml.safe_load(_sim(NAV, tmp_path / "old.yaml", amcl=launch_parts.LEGACY_SIM_AMCL)
+                         .read_text(encoding="utf-8"))
+    base["controller_server"]["ros__parameters"]["controller_plugins"].append("FollowPathMPPI")
+    assert {k: v for k, v in sim.items() if k != "amcl"} == {
+        k: v for k, v in base.items() if k != "amcl"}
+    assert {k: _amcl(sim)[k] for k in launch_parts.LEGACY_SIM_AMCL} == launch_parts.LEGACY_SIM_AMCL
+    untouched = set(_amcl(base)) - set(launch_parts.LEGACY_SIM_AMCL)
+    assert {k: _amcl(sim)[k] for k in untouched} == {k: _amcl(base)[k] for k in untouched}
+
+
+def test_the_real_laser_max_range_still_reads_the_whole_sim_lidar():
+    """AMCL은 scan range_max와 laser_max_range 가운데 작은 것을 쓴다. 실물 값은 시뮬 라이다보다 길어
+    시뮬에서도 라이다 끝(12.0 m)까지 읽으므로 이 키를 시뮬 값으로 남기지 않는다."""
+    lidar_max = float(re.search(r"<max>([^<]+)</max>", URDF.read_text(encoding="utf-8")).group(1))
+    assert lidar_max == pytest.approx(12.0)
+    assert _amcl(_base())["laser_max_range"] >= lidar_max
+
+
+@pytest.mark.parametrize("text, mode", [("", "real"), ("real", "real"), (" REAL ", "real"),
+                                        ("legacy", "legacy"), ("Legacy", "legacy")])
+def test_sim_amcl_switch_reads_real_or_legacy(text, mode):
+    assert launch_parts.sim_amcl_of(text) == mode
+
+
+@pytest.mark.parametrize("text", ["sim", "old", "true", "lagacy"])
+def test_a_misspelt_sim_amcl_stops(text):
+    with pytest.raises(ValueError, match="sim_amcl"):
+        launch_parts.sim_amcl_of(text)
 
 
 def _need(*packages):
@@ -74,12 +97,14 @@ def test_each_pode_starts_nav2_with_the_sim_params(tmp_path, monkeypatch):
     from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
     monkeypatch.setattr(launch_parts.tempfile, "gettempdir", lambda: str(tmp_path))
     context = launch.LaunchContext()
+    real = _amcl(yaml.safe_load((launch_parts.share("pode_nav_config") / "params"
+                                 / "nav2_params.yaml").read_text(encoding="utf-8")))
 
     def text(value):
         return perform_substitutions(context, normalize_to_list_of_substitutions(value))
 
-    for ns in ("pode1", "pode2"):
-        includes = [a for a in launch_parts.pode(ns, 0.5, 0.5, 0.0, fsm=False, **MAPS)
+    def amcl_of(ns, **kw):
+        includes = [a for a in launch_parts.pode(ns, 0.5, 0.5, 0.0, fsm=False, **MAPS, **kw)
                     if isinstance(a, IncludeLaunchDescription)]
         args = [{text(k): text(v) for k, v in a.launch_arguments} for a in includes]
         nav = next(a for a in args if "map_fine" in a)
@@ -87,8 +112,15 @@ def test_each_pode_starts_nav2_with_the_sim_params(tmp_path, monkeypatch):
         assert path.parent == tmp_path
         # launch 프로세스마다 파일 하나: 같은 로봇 이름의 시뮬 둘이 나누지 않는다
         assert ns in path.name and str(launch_parts.os.getpid()) in path.name
-        amcl = _amcl(yaml.safe_load(path.read_text(encoding="utf-8")))
-        assert {k: amcl[k] for k in launch_parts.SIM_AMCL} == launch_parts.SIM_AMCL
+        return _amcl(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+    for ns in ("pode1", "pode2"):
+        assert amcl_of(ns) == real  # 기본은 실물 AMCL 블록 그대로
+        assert amcl_of(ns, sim_amcl="real") == real
+        old = amcl_of(ns, sim_amcl="legacy")
+        assert old == {**real, **launch_parts.LEGACY_SIM_AMCL}
+    with pytest.raises(ValueError, match="sim_amcl"):
+        launch_parts.pode("pode1", 0.5, 0.5, 0.0, fsm=False, sim_amcl="lagacy", **MAPS)
 
 
 def test_one_pode_sends_lock_boundary_paths_to_the_through_rpp_by_default(tmp_path, monkeypatch):
@@ -344,12 +376,17 @@ def test_the_rl_controller_gets_the_same_speed_cap_as_rpp_and_mppi(tmp_path):
 
 
 def test_overrides_win_over_the_sim_amcl_values(tmp_path):
-    """nav_overrides로 AMCL 값도 바꿀 수 있다(위치 추정을 조사할 때 쓴다)."""
-    overrides = {"amcl": {"ros__parameters": {"z_hit": 0.5}}}
+    """nav_overrides로 AMCL 값도 바꿀 수 있다(위치 추정을 조사할 때 쓴다). 실물 값 위에도, legacy 위에도."""
+    overrides = {"amcl": {"ros__parameters": {"z_hit": 0.7}}}
+    real = _amcl(_base())
     sim = yaml.safe_load(_sim(NAV, tmp_path / "a.yaml", overrides=overrides)
                          .read_text(encoding="utf-8"))
-    assert _amcl(sim)["z_hit"] == 0.5
-    assert _amcl(sim)["max_beams"] == launch_parts.SIM_AMCL["max_beams"]
+    assert _amcl(sim)["z_hit"] == 0.7
+    assert _amcl(sim)["max_beams"] == real["max_beams"]
+    old = yaml.safe_load(_sim(NAV, tmp_path / "b.yaml", overrides=overrides,
+                              amcl=launch_parts.LEGACY_SIM_AMCL).read_text(encoding="utf-8"))
+    assert _amcl(old)["z_hit"] == 0.7
+    assert _amcl(old)["max_beams"] == launch_parts.LEGACY_SIM_AMCL["max_beams"]
 
 
 def test_the_fixed_line_check_can_be_turned_off_and_the_yard_check_stays_on(tmp_path):
