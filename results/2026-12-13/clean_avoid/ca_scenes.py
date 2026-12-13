@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 
 LIMIT_S = 900.0  # 판 상한(시뮬 초)
@@ -33,6 +34,28 @@ PARAMS = {"clean_avoid": "true", "clean_edge_every": "1", "clean_edge_corner_rad
 # launch 인자(scenario · fleet_params_file · result_dir는 실행기가 더한다)
 LAUNCH_ARGS = ("layout:=v7", "monitor:=false", "sim_dock_stub:=true", "cleaners:=pode3", "gui:=false",
                "rviz:=none", "fleet_record:=true", "cleaner_follow_wall:=false", "cleaner_plan_keep:=false")
+
+
+def apply_env(env=os.environ) -> tuple[dict, tuple]:
+    """띠 반폭 판(12-13 14:30 지시)용. 둘 다 없으면 위 PARAMS · LAUNCH_ARGS 그대로(12-13 판과 같다).
+
+    CA_DETOUR_HALF: 다섯째 키 clean_avoid_detour_half_m을 이 값으로 바꾼다(돌아가는 다리 띠 검사 반폭).
+    CA_GUI=1: Gazebo 창과 pode3 Nav2 rviz를 띄운다(보기 판, 판정하지 않음).
+    """
+    params, args = dict(PARAMS), LAUNCH_ARGS
+    half = env.get("CA_DETOUR_HALF", "")
+    if half:
+        value = float(half)  # 숫자가 아니면 여기서 멈춘다
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"CA_DETOUR_HALF must be a finite number >= 0, got {half!r}")
+        params["clean_avoid_detour_half_m"] = half
+    if env.get("CA_GUI", "") == "1":
+        args = tuple("gui:=true" if a == "gui:=false" else "rviz:=pode3" if a == "rviz:=none" else a
+                     for a in args)
+    return params, args
+
+
+PARAMS, LAUNCH_ARGS = apply_env()
 
 
 @dataclass(frozen=True)

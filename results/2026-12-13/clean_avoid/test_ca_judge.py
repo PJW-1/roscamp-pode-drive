@@ -493,3 +493,20 @@ def test_a_compares_the_unrounded_truth_gap():
     f = facts("s1", hole, ev)
     assert f["truth_max_gap"] > cj.TRUTH_GAP_S and round(f["truth_max_gap"], 3) <= cj.TRUTH_GAP_S
     assert cj.judge(f)["items"]["a_contact_0"] is None
+
+
+# ---- 띠 반폭 판(12-13 14:30): 환경 변수가 없으면 12-13 판 그대로 ----
+def test_scene_env_adds_only_the_detour_half_and_the_gui():
+    base_params, base_args = cs.apply_env({})
+    assert base_params == {"clean_avoid": "true", "clean_edge_every": "1",
+                           "clean_edge_corner_radius_m": "0.12", "clean_max_laps": "1"}
+    assert "gui:=false" in base_args and "rviz:=none" in base_args
+    params, args = cs.apply_env({"CA_DETOUR_HALF": "0.115"})
+    assert params == {**base_params, "clean_avoid_detour_half_m": "0.115"} and args == base_args
+    params, args = cs.apply_env({"CA_GUI": "1"})
+    assert params == base_params
+    assert [a for a in args if a not in base_args] == ["gui:=true", "rviz:=pode3"]
+    assert len(args) == len(base_args)
+    for bad in ("x", "-0.1", "nan"):
+        with pytest.raises(ValueError):
+            cs.apply_env({"CA_DETOUR_HALF": bad})
