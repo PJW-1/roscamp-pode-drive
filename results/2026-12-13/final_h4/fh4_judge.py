@@ -32,7 +32,7 @@ CLEANER = "pode3"
 A3G = "FollowPathMPPI_G_settle_A3_e_f_g"  # 월요일 운반 로봇 goal controller(demo_1214.conf NAV_CTL=a3g)
 O_IN_DIR = Path("results/2026-12-02/cleaner_h4/gz")  # 원본 o_in_wait.py(빌드 소스 트리)
 CART_END_TOL_S = 3.0     # 카트 기록이 판 끝에서 이 안까지 있어야 "판 끝까지 둠"
-O_IN_GAP_S = 5.0         # 청소 로봇 상태 표본 사이 공백 · 마지막 표본과 기록 끝 사이가 이보다 길면 O_IN 판정 못 함
+O_IN_STEP_S = 1.0        # 청소 로봇 상태 표본 사이가 이보다 길면 그 사이는 "보지 못한 시간"으로 센다(평소 약 0.2 s)
 CLEAN_AVOID_LINE = re.compile(r"^params clean_avoid (\S+)\s*$", re.M)
 O_IN_BLOCKED_S = 191.6   # 사용자 12-13 18:30: 청소 로봇이 O_IN 앞에 이보다 오래 서 있으면 막힘
 FRESH_S = 5.0            # 끝 상태로 볼 robots.csv 줄은 판 끝에서 이 안
@@ -185,11 +185,32 @@ def o_in_whole_run(src: Path, run: Path) -> tuple[float | None, list, int]:
     rec = [r for r in rec if "t" in r]
     times = [float(r["t"]) for r in rec if r.get("in") == "on_robot_state" and r["args"][0] in cleaners]
     total, parts = o_in_wait.cleaner_wait_s(rec, cleaners, until=float("inf"))
-    last_t = float(rec[-1]["t"]) if rec else None
-    gaps = [b - a for a, b in zip(times, times[1:])]
-    cover = {"samples": len(times), "max_gap_s": round(max(gaps), 3) if gaps else None,
-             "last_sample_t": times[-1] if times else None, "record_last_t": last_t}
+    cover = {"samples": len(times), "first_sample_t": times[0] if times else None,
+             "last_sample_t": times[-1] if times else None,
+             "record_first_t": float(rec[0]["t"]) if rec else None, "record_last_t": float(rec[-1]["t"]) if rec else None,
+             "times": times}
     return total, parts, cover
+
+
+def o_in_unobserved(times: list[float], run_start: float | None, run_end: float | None) -> float | None:
+    """판 안에서 청소 로봇 상태를 보지 못한 시간의 합: 판 시작 → 첫 표본, O_IN_STEP_S 넘는 표본 사이, 마지막 표본 → 판 끝.
+    판 시작 · 끝은 관제 기록과 robots.csv(시나리오 모니터, 따로 쓰는 파일) 가운데 바깥쪽. 표본이 둘 미만이면 None."""
+    if len(times) < 2 or run_start is None or run_end is None:
+        return None
+    gaps = [b - a for a, b in zip(times, times[1:]) if b - a > O_IN_STEP_S]
+    return round(max(0.0, times[0] - run_start) + sum(gaps) + max(0.0, run_end - times[-1]), 3)
+
+
+def o_in_item(orig: float | None, whole: float | None, unobserved: float | None) -> bool | None:
+    """O_IN 막힘 항목. 원본 값(245 s까지)이나 판 끝까지 센 값이 191.6 s를 넘으면 실패. 아니면 보지 못한 시간을 모두
+    O_IN 앞에 서 있었다고 쳐도(판 끝까지 센 값 + 보지 못한 시간) 191.6 s 이하일 때만 합격, 넘으면 판정 못 함."""
+    if orig is None or whole is None:
+        return None
+    if orig > O_IN_BLOCKED_S or whole > O_IN_BLOCKED_S:
+        return False
+    if unobserved is None or whole + unobserved > O_IN_BLOCKED_S:
+        return None
+    return True
 
 
 def combine(items: dict, setup_why: list[str], invalid_why: list[str]) -> str:
@@ -279,15 +300,17 @@ def judge_run(run: Path, src: Path, want: dict, scene: str | None, clean_avoid: 
     except (OSError, ValueError, KeyError, IndexError, ImportError) as e:
         whole, parts, cover = None, [], {"samples": 0}
         out["setup"].append(f"O_IN whole-run count failed: {e!r}")
-    out["record"]["cleaner_o_in_whole_run"] = {"s": whole, "parts": parts, **cover}
-    # 원본 값(245 s까지)과 판 끝까지 센 값 둘 다 191.6 s 이하. 청소 로봇 상태 표본이 판 끝까지 이어지지 않으면
-    # (표본 둘 미만, 표본 사이 공백 또는 마지막 표본 뒤 기록 끝까지가 O_IN_GAP_S 넘음) 판정 못 함
-    covered = (cover.get("samples", 0) >= 2 and cover["max_gap_s"] <= O_IN_GAP_S
-               and cover["record_last_t"] - cover["last_sample_t"] <= O_IN_GAP_S)
-    if o_in is None or whole is None or not covered:
-        items["cleaner_o_in_le_191.6"] = None
-    else:
-        items["cleaner_o_in_le_191.6"] = o_in <= O_IN_BLOCKED_S and whole <= O_IN_BLOCKED_S
+    # 판 시작 · 끝: 관제 기록과 robots.csv(시나리오 모니터) 가운데 바깥쪽(같은 시뮬 시계)
+    try:
+        rt = [float(r["time_s"]) for r in _rows(run / "robots.csv")]
+    except (OSError, ValueError, KeyError):
+        rt = []
+    starts = [x for x in (cover.get("record_first_t"), min(rt, default=None)) if x is not None]
+    ends = [x for x in (cover.get("record_last_t"), max(rt, default=None)) if x is not None]
+    unobs = o_in_unobserved(cover.get("times") or [], min(starts, default=None), max(ends, default=None))
+    cover.pop("times", None)
+    out["record"]["cleaner_o_in_whole_run"] = {"s": whole, "parts": parts, "unobserved_s": unobs, **cover}
+    items["cleaner_o_in_le_191.6"] = o_in_item(o_in, whole, unobs)
     # 끝 상태 · DOCK_FRONT · CLEAN_STUCK 기록
     try:
         robots_rows, fleet_rows = _rows(run / "robots.csv"), _rows(run / "fleet_robots.csv")
