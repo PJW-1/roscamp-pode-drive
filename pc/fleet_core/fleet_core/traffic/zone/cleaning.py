@@ -128,6 +128,7 @@ class CleanJob:
     # 이 바퀴에는 통로를 다시 보지 않음(통로 줄을 한 번 보냈거나 기다림 상한을 넘김)
     aisle_held: list = field(default_factory=list)
     aisle_home_since: float | None = None
+    aisle_home_first: float | None = None  # 이 바퀴 첫 집 기다림 시작(상한은 여기부터 센다)
     aisle_go: bool = False
 
 
@@ -419,6 +420,7 @@ class Cleaning:
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
         job.aisle_held, job.aisle_home_since, job.aisle_go = [], None, False
+        job.aisle_home_first = None
         self._edge_reset(job)
         job.stage = OUT if at_home and plan.out_edge is not None else LINES
         m.phase = CLEANING
@@ -535,6 +537,7 @@ class Cleaning:
         job.retry_at = 0.0
         job.wait_line = job.wait_since = None
         job.aisle_held, job.aisle_home_since, job.aisle_go = [], None, False
+        job.aisle_home_first = None
         self._edge_reset(job)
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
                     f"({len(job.segs) - count} gaps), first {first}", m.name)
@@ -1581,7 +1584,8 @@ class Cleaning:
         """
         box, bays = self._aisle_box(), set(self.params.clean_aisle_bays)
         for other in self._robots.values():
-            if other.name == m.name or other.name in self._cleaners or not other.placed:
+            if (other.name == m.name or other.name in self._cleaners or not other.placed
+                    or other.health.fault == OUT_OF_SERVICE):
                 continue
             way = self._clean_way(other, full=True)
             if other.route is not None or other.goal is not None:
@@ -1603,6 +1607,14 @@ class Cleaning:
         why = self._aisle_busy(m)
         if not why:
             return False
+        now = self._clock()
+        if (job.aisle_home_first is not None
+                and now - job.aisle_home_first >= self.params.clean_aisle_wait_max_s):
+            # 집에서 나간 뒤 일이 다시 생겨도 상한을 처음부터 다시 세지 않는다: 이 바퀴 첫 집 기다림부터 넘었으면 들어간다
+            job.aisle_go = True
+            self._event("INFO", "CLEAN_AISLE_WAIT_END", f"enters the aisle {now - job.aisle_home_first:.0f} s "
+                        f"after the first wait at {job.home} in lap {job.lap}: {why}", m.name)
+            return False
         held = [i for i in job.queue if self._aisle_line(job, i)]
         job.queue = [i for i in job.queue if i not in held]
         job.aisle_held += held
@@ -1616,19 +1628,22 @@ class Cleaning:
         job.homing, job.refuge = False, False
         job.stage = HOME
         job.aisle_home_since = self._clock()
+        if job.aisle_home_first is None:
+            job.aisle_home_first = job.aisle_home_since
         m.node, m.off_node = job.home, None
         m.phase = PARKED
         self._event("INFO", "CLEAN_AT_HOME", f"waits at {job.home} for the aisle, "
                     f"{len(job.aisle_held)} aisle lines held in lap {job.lap}", m.name)
 
     def _clean_aisle_leave(self, m, job, now: float) -> bool:
-        """집에서 통로를 기다리는 중: 일이 없어지거나 clean_aisle_wait_max_s가 지나면 나간다."""
+        """집에서 통로를 기다리는 중: 일이 없어지거나, 이 바퀴 첫 집 기다림부터 clean_aisle_wait_max_s가 지나면 나간다."""
         why = self._aisle_busy(m)
-        waited = now - job.aisle_home_since
-        if why and waited < self.params.clean_aisle_wait_max_s:
+        waited, total = now - job.aisle_home_since, now - job.aisle_home_first
+        if why and total < self.params.clean_aisle_wait_max_s:
             return False
         self._event("INFO", "CLEAN_AISLE_WAIT_END", f"leaves {job.home} for the aisle after "
-                    f"{waited:.0f} s: {why or 'clear'}", m.name)
+                    f"{waited:.0f} s ({total:.0f} s since the first wait in lap {job.lap}): "
+                    f"{why or 'clear'}", m.name)
         job.queue, job.aisle_held = [*job.aisle_held, *job.queue], []
         job.aisle_home_since = None
         job.aisle_go = bool(why)

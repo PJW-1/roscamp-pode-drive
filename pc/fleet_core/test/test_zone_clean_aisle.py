@@ -253,6 +253,45 @@ def test_waiting_at_home_leaves_as_soon_as_the_work_is_gone():
     assert len(ends) == 1 and "clear" in ends[0].detail
 
 
+def test_work_that_comes_and_goes_cannot_restart_the_wait_cap():
+    # 집에서 "clear"로 나간 뒤 통로에 들기 전에 일이 다시 생겨도, 상한은 이 바퀴 첫 집 기다림부터 센다
+    w = _world(clean_aisle_wait_max_s=3.0)
+    aisle = _only_aisle_left_with_work(w)
+    w.step()
+    _home(w)
+    w.step()
+    assert w.job.stage == HOME
+    w.t.on_dispatch_cancel(41)
+    w.out += w.t.take_output()
+    for _ in range(3):
+        w.step()
+    assert w.job.stage != HOME
+    out = w.moves()[-1]
+    for _ in range(40):  # 나가는 동안 상한(첫 집 기다림부터 3 s)이 지난다
+        w.step()
+    _work_for_pode1(w)
+    w.pos[CLEANER_NAME] = (out.x, out.y)
+    w.report()
+    w.finish(out.goal_id)
+    w.step()
+    assert len(_aisle_deferrals(w)) == 1  # 다시 미루지 않는다
+    assert w.job.aisle_go and w.job.aisle_held == []
+    assert w.job.queue[0] in aisle or _sent_line(w) in aisle
+    ends = w.events("CLEAN_AISLE_WAIT_END")
+    assert len(ends) == 2 and "pode1" in ends[1].detail
+
+
+def test_an_out_of_service_carrier_at_a_bay_does_not_count():
+    from fleet_core.traffic.mission import OUT_OF_SERVICE
+    w = _world()
+    _out_done(w)
+    w.t._open_calls.append(77)
+    pode1 = w.t._robots["pode1"]
+    assert "pode1" in w.t._aisle_busy(w.t._robots[CLEANER_NAME])
+    pode1.health.fault = OUT_OF_SERVICE
+    assert w.t._aisle_busy(w.t._robots[CLEANER_NAME]) == ""
+
+
 def test_a_new_lap_forgets_the_held_lines():
     w = _world()
     aisle = _only_aisle_left_with_work(w)
@@ -260,6 +299,7 @@ def test_a_new_lap_forgets_the_held_lines():
     assert w.job.aisle_held == aisle
     w.t._clean_start_lap(w.t._robots[CLEANER_NAME], w.job, w.now)
     assert w.job.aisle_held == [] and w.job.aisle_home_since is None and not w.job.aisle_go
+    assert w.job.aisle_home_first is None
 
 
 def _yaml_with(tmp_path, **extra):
