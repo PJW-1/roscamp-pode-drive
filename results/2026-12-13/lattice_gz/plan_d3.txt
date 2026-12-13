@@ -1,0 +1,4 @@
+# D3 보기 판(사용자 12-13 18:30 D3): pre 카트 장면 · 통로 카트 장면 x A3g + Lattice 2판, 화면 켬(run.sh d3)
+# 줄: 칸 장면파일 장면 "controller들" 판수 덮어쓰기파일
+tb_pre__lattice results/2026-12-13/lattice_gz/scenes/tb_pre.yaml tb_pre "FollowPathMPPI_G_settle_A3_e_f_g" 2 results/2026-12-13/lattice_gz/overrides/a3g_lattice.yaml
+e3q2_cart_aisle__lattice results/2026-12-12/a3g_smac2d/scenes/e3q2_cart_aisle.yaml e3q2_cart_aisle "FollowPathMPPI_G_settle_A3_e_f_g" 2 results/2026-12-13/lattice_gz/overrides/a3g_lattice.yaml

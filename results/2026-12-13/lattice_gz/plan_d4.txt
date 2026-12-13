@@ -1,0 +1,8 @@
+# D4 정식 판(사용자 12-13 18:30 D4): C와 같은 장면 여섯 x A3g + Lattice 5판. NavFn 비교 칸은 C 판의 칸을 쓴다(README 2절)
+# 줄: 칸 장면파일 장면 "controller들" 판수 덮어쓰기파일
+e3q2_cart_aisle__lattice results/2026-12-12/a3g_smac2d/scenes/e3q2_cart_aisle.yaml e3q2_cart_aisle "FollowPathMPPI_G_settle_A3_e_f_g" 5 results/2026-12-13/lattice_gz/overrides/a3g_lattice.yaml
+me_q2__lattice results/2026-12-12/a3g_smac2d/scenes/me_q2.yaml me_q2 "FollowPathMPPI_G_settle_A3_e_f_g" 5 results/2026-12-13/lattice_gz/overrides/a3g_lattice.yaml
+e3q2_cart_side__lattice results/2026-12-12/a3g_smac2d/scenes/e3q2_cart_side.yaml e3q2_cart_side "FollowPathMPPI_G_settle_A3_e_f_g" 5 results/2026-12-13/lattice_gz/overrides/a3g_lattice.yaml
+oo_oi__lattice results/2026-12-12/a3g_smac2d/scenes/oo_oi.yaml oo_oi "FollowPathMPPI_G_settle_A3_e_f_g" 5 results/2026-12-13/lattice_gz/overrides/a3g_lattice.yaml
+oi_me__lattice results/2026-12-12/a3g_smac2d/scenes/oi_me.yaml oi_me "FollowPathMPPI_G_settle_A3_e_f_g" 5 results/2026-12-13/lattice_gz/overrides/a3g_lattice.yaml
+tb_drop__lattice results/2026-12-12/a3g_smac2d/scenes/tb_drop.yaml tb_drop "FollowPathMPPI_G_settle_A3_e_f_g" 5 results/2026-12-13/lattice_gz/overrides/a3g_lattice.yaml
