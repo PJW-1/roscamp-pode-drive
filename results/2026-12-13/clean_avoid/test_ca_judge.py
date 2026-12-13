@@ -53,10 +53,11 @@ def at_x(seq, x, after=0.0):
     return next(t for t, px, _, _ in seq if t >= after and px >= x)
 
 
-def mover(obj, t=1.0, dx=0.0):
+def mover(obj, t=1.0, dx=0.0, end_t=None):
+    """end_t: mover가 판을 끝낸 시뮬 시각(없으면 끝 줄에 시각을 적지 않는다)."""
+    end = {"ev": "end", "why": "laps_end"} if end_t is None else {"t": end_t, "ev": "end", "why": "laps_end"}
     return [{"t": t, "ev": "place", "name": obj.name, "ok": True, "x": obj.xy[0], "y": obj.xy[1]},
-            {"t": t + 0.05, "ev": "model", "name": obj.name, "x": obj.xy[0] + dx, "y": obj.xy[1], "z": 0.0},
-            {"t": 1000.0, "ev": "end", "why": "laps_end"}]
+            {"t": t + 0.05, "ev": "model", "name": obj.name, "x": obj.xy[0] + dx, "y": obj.xy[1], "z": 0.0}, end]
 
 
 def pairs(seq):
@@ -580,7 +581,7 @@ def _leg(k, stop_at, back, side_y, hold=1.0):
     return [(a[0], a[1], hold), (a[0], side_y), (back, side_y), (back, a[1], 0.5), (b[0], b[1], 0.5)]
 
 
-def s1b_run(skip=(), no_resend=()):
+def s1b_run(skip=(), no_resend=(), stop_late=()):
     """줄 1(서) → 2(동) → 3(서). 줄마다 시작에서 멈추고 돌아 복귀점에서 다시 보내고 끝낸다."""
     plan = {1: (0.212, 0.33), 2: (0.563, 0.37), 3: (0.212, 0.66)}
     pts, marks = [(0.5875, 0.3125, 1.0)], []
@@ -601,11 +602,12 @@ def s1b_run(skip=(), no_resend=()):
         if k in skip:
             continue
         lx = 0.415 if b[0] < a[0] else 0.335
-        ev += [(t_a + 0.3, "CLEAN_AVOID_STOP", "pode3",
+        ev += [(t_a + 0.3 if k not in stop_late else t_end - 0.5, "CLEAN_AVOID_STOP", "pode3",
                 f"line {k}: lethal ahead at ({lx:.3f}, {a[1]:.3f}), stops at ({a[0]:.3f}, {a[1]:.3f})"),
                (t_a + 0.6, "CLEAN_AVOID_AROUND", "pode3",
                 f"line {k}: goes around to ({back:.3f}, {a[1]:.3f}), skips ({a[0]:.3f}, {a[1]:.3f})-"
-                f"({back:.3f}, {a[1]:.3f})")]
+                f"({back:.3f}, {a[1]:.3f})"),
+               (t_a + 0.6, "CLEAN_SENT", "pode3", f"detour {k} to clean_detour_{k}, holds []")]
         t_back = next(t for t, x, y, _ in seq if t > t_a + 0.6 and abs(x - back) < 1e-6 and abs(y - a[1]) < 1e-6)
         if k not in no_resend:
             ev.append((t_back, "CLEAN_SENT", "pode3", f"line {k} to clean_line_{k}, holds []"))
@@ -717,3 +719,52 @@ def test_h4_keepout_item_fails_or_is_undetermined():
                          ({"keepout_truth_max_gap": 0.6}, "undetermined")):
         r = hj.combine({"items": H4_ITEMS}, {"cleaner_o_in_s": 100.0}, DOCK_ITEMS, {**CLEANER, **change})
         assert r["verdict"] == want and r["items"]["cleaner:i_keepout_body_0"] is not True, change
+
+
+
+# ---- Codex 지적 고침(12-13 15시, f77e191da 검토) ----
+def test_go_around_leg_record_spans_the_leg_past_its_own_detour_send(keepout):
+    seq, ev = s1b_run()
+    f = facts("s1b", seq, ev, keepout=keepout)
+    sent = sorted(t for t, c, _, d in ev if c == "CLEAN_SENT" and d.startswith("line "))
+    for leg in f["around_legs"]:
+        # 다리는 다시 보낸 줄(CLEAN_SENT line k)에서 끝나고, 그 사이 옆으로 도는 표본이 다 든다
+        assert leg["to"] in [round(t, 2) for t in sent] and leg["samples"] > 40, leg
+        assert leg["min_gap"] is not None and leg["min_gap"] > 0
+
+
+def test_truth_ending_before_the_mover_end_leaves_a_and_i_undetermined(keepout):
+    seq, ev = s1b_run()
+    obj = cs.SCENES["s1b"].objects[0]
+    end = seq[-1][0]
+    r = cj.judge(facts("s1b", seq, ev, mov=mover(obj, end_t=end), keepout=keepout))
+    assert r["verdict"] == "pass", r
+    r = cj.judge(facts("s1b", seq, ev, mov=mover(obj, end_t=end + 2.0), keepout=keepout))
+    assert r["items"]["i_keepout_body_0"] is None and r["items"]["a_contact_0"] is None
+    assert r["verdict"] == "undetermined"
+
+
+def test_a_stop_logged_after_the_go_around_does_not_count_for_c():
+    seq, ev = s1b_run(stop_late=(2,))
+    f = facts("s1b", seq, ev)
+    r = cj.judge(f)
+    assert r["items"]["c_continue_line"] is False and f["objects"][0]["around"] is None
+
+
+def test_stop_time_is_compared_unrounded():
+    seq, ev = s1b_run()
+    ev = [(e[0] + 0.0004, *e[1:]) if e[1] == "CLEAN_AVOID_STOP" else e for e in ev]
+    f = facts("s1b", seq, ev)
+    stop_t = min(e[0] for e in ev if e[1] == "CLEAN_AVOID_STOP" and e[3].startswith("line 1:"))
+    assert f["objects"][0]["more"]["1"]["stop"]["t"] == stop_t
+
+
+def test_centre_in_the_nav2_keepout_mask_is_recorded(keepout):
+    assert keepout.mask_closed(0.30, 0.72) and not keepout.mask_closed(0.30, 0.6625)
+    assert keepout.mask_closed(0.25, 0.10)  # 주차 칸 사이(넓히지 않음)
+    seq, ev = s1b_run()
+    f = facts("s1b", seq, ev, keepout=keepout)
+    assert f["keepout_mask_centre_samples"] == 0
+    t = seq[-1][0]
+    f = facts("s1b", seq + [(t + 0.05, 0.30, 0.72, 0.0)], ev, keepout=keepout)
+    assert f["keepout_mask_centre_samples"] == 1

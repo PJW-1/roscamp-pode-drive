@@ -56,7 +56,7 @@ RTF_MIN = 0.9
 POSE_TOL = 0.01  # box_judge.POSE_TOL과 같다
 TRUTH_GAP_S = 0.5  # rs_judge와 같다
 LETHAL_NEAR_M = 0.10
-KEEPOUT_NEAR_M = 0.12  # 중심 틈 − 몸 반경이 이 안이면 몸 다각형으로 잰다
+KEEPOUT_NEAR_M = 0.30  # 중심 틈 − 몸 반경이 이 안이면 몸 다각형으로 잰다(밖이면 하한 근삿값, 기록에만 영향)
 # 집 칸 예외: 중심이 P-1 ~ E-1 선분에서 이 안일 때 주차 칸 사이 사각형(keepout_extra)에만 든 것은 세지 않는다.
 # 12-13 판(s1_1 · s2_1 · s3_1 ~ 3 · h4 1_on · 1_on_inv3)에서 든 표본은 모두 (0.19, 0, 0.31, 0.2) 하나, 중심 거리 최대 0.0611,
 # 깊이 최대 0.0226(판 전에 잰 값, 이번 판 결과 아님)
@@ -171,7 +171,9 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                     "CLEAN_LEG_REFUSED", "BLOCKED_WAIT", "CLEAN_LINE_DONE")}
     f["avoid_events"] = [[round(t, 2), c, d] for t, c, _, d in mine
                          if c.startswith("CLEAN_AVOID_") or c in ("CLEAN_SKIPPED", "CLEAN_LEG_REFUSED")]
-    t_end = max([s[0] for s in seq[-1:]] + [e[0] for e in events[-1:]], default=None)
+    # 판 끝: 마지막 참 자세 · 사건 · mover 끝 기록 가운데 늦은 것(참 자세가 판 끝 전에 끊기면 a · i 판정 못 함)
+    mover_end = [r["t"] for r in mover if r.get("ev") == "end" and isinstance(r.get("t"), (int, float))]
+    t_end = max([s[0] for s in seq[-1:]] + [e[0] for e in events[-1:]] + mover_end[-1:], default=None)
     single = len(sc.objects) == 1
     track = gc.Track(seq)
     objs = []
@@ -205,13 +207,15 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                         continue
                     q = track.at(t, TRUTH_GAP_S)
                     gap = None if q is None else gc.box_gap(rect, q[1], q[2], q[3], fp)
-                    stop = {"t": round(t, 2), "lethal": [lx, ly], "stops_at": got[1][2:4],
+                    stop = {"t": t, "lethal": [lx, ly], "stops_at": got[1][2:4],
                             "gap": None if gap is None else round(gap[0], 4),
                             "inside": None if gap is None else gap[1]}
                     break
                 # c: 그 줄 AROUND 뒤 같은 줄 다시 보냄 · 줄 끝남 · 너머 지남
-                t_a = next((t for t, c, _, d in mine if c == "CLEAN_AVOID_AROUND" and t >= placed
-                            and (ev_line(d, AROUND_RE) or (None,))[0] == line), None)
+                # 멈춤 → 돌아가기: 그 줄의 STOP 뒤(같은 시각 포함) AROUND만 센다
+                t_a = None if stop is None else next(
+                    (t for t, c, _, d in mine if c == "CLEAN_AVOID_AROUND" and t >= stop["t"]
+                     and (ev_line(d, AROUND_RE) or (None,))[0] == line), None)
                 if t_a is not None:
                     t_s = next((t for t, c, _, d in mine if c == "CLEAN_SENT" and t > t_a
                                 and (d or "").startswith(f"line {line} ")), None)
@@ -234,7 +238,7 @@ def facts_of(scene, truth, events, pairs, mover, end_why=None, memstop=False, li
                             if along >= far + rear_len(fp) and abs(lat) <= LAT_TOL_M:
                                 passed = True
                                 break
-                    around = {"t": round(t_a, 2), "sent_again": t_s, "line_done": t_d, "passed_beyond": passed}
+                    around = {"t": t_a, "sent_again": t_s, "line_done": t_d, "passed_beyond": passed}
                 return stop, around
             row["stop"], row["around"] = line_facts(o.line)
             row["more"] = {str(k): dict(zip(("stop", "around"), line_facts(k))) for k in o.more_lines}
@@ -309,6 +313,24 @@ def keepout_gaps_fn():
             poly = poly or gc.body_poly(x, y, yaw, fp)
             out.append(gc.poly_gap(poly, rp))
         return out
+    # Nav2 keepout 지도(arena_v7_keepout.pgm)와 같은 꼴: keepout_extra + 공유 아닌 구역 사각형을 0.06 넓히고 도크 입구를 연 것
+    from fleet_core.fleet_map.keepout import BODY_HALF_WIDTH_M, dock_openings
+    from fleet_core.fleet_map.model import SHARED
+    pad = BODY_HALF_WIDTH_M
+    zone_boxes = [(z.id, [(a - pad, b - pad, c + pad, d + pad) for a, b, c, d in z.rects])
+                  for z in sorted(site.zones.values(), key=lambda z: z.id) if z.kind != SHARED]
+    opens = dock_openings(site, pad)
+
+    def inside(r, x, y):
+        return r[0] <= x <= r[2] and r[1] <= y <= r[3]
+
+    def mask_closed(x, y):
+        """로봇 중심 (x, y)가 Nav2 keepout 지도의 막힌 곳인가(기록용)."""
+        if any(inside(r, x, y) for r in extra_set):
+            return True
+        return any(any(inside(r, x, y) for r in boxes)
+                   and not any(inside(r, x, y) for zid, r in opens if zid == z) for z, boxes in zone_boxes)
+    gaps.mask_closed = mask_closed
     gaps.rects = rects
     gaps.extra = frozenset(i for i, r in enumerate(rects) if r in extra_set)
     gaps.home = tuple((site.nodes[n].x, site.nodes[n].y) for n in ("P-1", "E-1"))
@@ -335,12 +357,13 @@ def keepout_facts(seq, mine, gaps, t_from=None, t_end=None) -> dict:
     t_from(없으면 처음)부터 센다. 중심이 집 칸 길(gaps.home = P-1 ~ E-1 선분)에서 HOME_BAY_M 안이고 keepout_extra(주차 칸
     사이)에만 든 표본은 세지 않고 keepout_home_bay_*에 적는다(12-13 판 모두 P-1에 들고 기다리고 나올 때 몸 모서리가
     최대 0.0226 m 들었다, clean_avoid와 관계없는 이전 동작). 돌아가는 다리(CLEAN_AVOID_AROUND부터 그 뒤 첫 CLEAN_SENT ·
-    CLEAN_DETOUR_FAILED · CLEAN_AVOID_AROUND 앞까지)마다 최소 틈을 적는다."""
+    CLEAN_DETOUR_FAILED · CLEAN_AVOID_AROUND 앞까지, 다리 자신의 CLEAN_SENT "detour ..."는 건너뜀)마다 최소 틈을 적는다.
+    keepout_mask_centre_samples: 로봇 중심이 Nav2 keepout 지도(0.06 넓힌 꼴)의 막힌 곳에 든 표본 수(기록만)."""
     ev = sorted((t, c, d or "") for t, c, _, d in mine)
     home = getattr(gaps, "home", None)
     out = {"keepout_min_gap": None, "keepout_min_at": None, "keepout_inside_samples": 0, "keepout_first_inside": None,
            "keepout_max_depth": 0.0, "keepout_home_bay_samples": 0, "keepout_home_bay_max_depth": 0.0,
-           "keepout_min_gap_off_home": None, "keepout_min_off_home_at": None,
+           "keepout_min_gap_off_home": None, "keepout_min_off_home_at": None, "keepout_mask_centre_samples": 0,
            "keepout_truth_max_gap": None, "around_legs": []}
     pts = []
     for t, x, y, w in seq:
@@ -349,6 +372,8 @@ def keepout_facts(seq, mine, gaps, t_from=None, t_end=None) -> dict:
         g = gaps(x, y, w)
         m = min(g)
         pts.append((t, m))
+        if hasattr(gaps, "mask_closed") and gaps.mask_closed(x, y):
+            out["keepout_mask_centre_samples"] += 1
         if out["keepout_min_gap"] is None or m < out["keepout_min_gap"]:
             out["keepout_min_gap"], out["keepout_min_at"] = m, [round(t, 2), round(x, 3), round(y, 3)]
         # 집 칸 예외 자리에서는 주차 칸 사이 사각형을 빼고 견준 최소 틈(기록)
@@ -375,8 +400,10 @@ def keepout_facts(seq, mine, gaps, t_from=None, t_end=None) -> dict:
     for i, (ta, c, _) in enumerate(ev):
         if c != "CLEAN_AVOID_AROUND":
             continue
-        tb = next((t for t, c2, _ in ev[i + 1:]
-                   if c2 in ("CLEAN_SENT", "CLEAN_DETOUR_FAILED", "CLEAN_AVOID_AROUND")), None)
+        # 관제는 AROUND와 같은 걸음에 다리 자신의 CLEAN_SENT "detour k ..."를 낸다: 그 다음 보낸 다리까지
+        tb = next((t for t, c2, d2 in ev[i + 1:]
+                   if (c2 == "CLEAN_SENT" and not d2.startswith("detour "))
+                   or c2 in ("CLEAN_DETOUR_FAILED", "CLEAN_AVOID_AROUND")), None)
         leg = [m for t, m in pts if t >= ta and (tb is None or t < tb)]
         out["around_legs"].append({"from": round(ta, 2), "to": None if tb is None else round(tb, 2),
                                    "min_gap": min(leg) if leg else None, "samples": len(leg)})

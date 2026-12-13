@@ -74,8 +74,8 @@ Nav2 keepout 지도와 Nav2 충돌 검사, 0.18 m 쥐기 규칙, 다른 다리(�
 - a ~ h: 12-13 README 1.3 그대로다(접촉 0, 물체 앞 정지, 같은 줄 잇기, 건너뛴 구간, `CLEAN_LAPS_END`, 사건 없이 10 s 넘게 선 일 0,
   `CLEAN_STUCK` 0, 유효).
 - 새 S1의 b · c: 판정 줄(줄 2와 줄 1 · 3)마다 따로 본다. 줄마다 그 줄의 `CLEAN_AVOID_STOP`(lethal 점이 상자에서 0.10 m 안)이
-  상자와 첫 접촉보다 먼저 있고 그 순간 몸 틈이 0보다 크다(b). 줄마다 그 줄의 `CLEAN_AVOID_AROUND` 뒤 `CLEAN_SENT line k`와
-  `CLEAN_LINE_DONE line k`가 있고, 다시 보낸 줄 다리 동안 중심이 줄 위(옆 0.05 m 안)에서 상자 너머 면 + 몸 뒤 0.076을 지난
+  상자와 첫 접촉보다 먼저 있고 그 순간 몸 틈이 0보다 크다(b, 시각은 반올림하지 않고 견준다). 줄마다 그 STOP 뒤(같은 시각 포함)
+  그 줄의 `CLEAN_AVOID_AROUND`, 그 뒤 `CLEAN_SENT line k`와 `CLEAN_LINE_DONE line k`가 있고(멈춤 → 돌아가기 → 잇기 차례), 다시 보낸 줄 다리 동안 중심이 줄 위(옆 0.05 m 안)에서 상자 너머 면 + 몸 뒤 0.076을 지난
   표본이 있다(c). 세 줄 가운데 하나라도 못 지키면 그 항목을 못 지킨 것이다.
 - **i. 청소 로봇 몸이 금지 구역에 들어간 일 0**(12-13 14:45 지시로 더함): `CLEAN_LAP_START`부터 판 끝까지, pode3 참 자세
   (`/pode3/sim/truth`)의 발자국(`fleet_core.coverage.FOOTPRINT`, a와 같은 몸)과 금지 구역 사이 틈이 늘 0보다 크다.
@@ -89,10 +89,16 @@ Nav2 keepout 지도와 Nav2 충돌 검사, 0.18 m 쥐기 규칙, 다른 다리(�
     최대 0.0611 m였다. clean_avoid와 띠 반폭이 생기기 전부터 있던 동작이고, 이 예외가 없으면 여덟 판 가운데 일곱 판이 i를 못
     지킨다(못 지키지 않은 1_on_inv2는 무효 판이다).
     **이것은 지시("몸이 금지 구역에 들어간 일 0")를 좁혀 읽은 것이다.** 사용자가 판 전에 다르게 정하면 그에 따른다.
-  - 그 구간 참 자세 간격이 0.5 s를 넘으면(든 표본이 없을 때) 판정하지 못한다(끝 코드 5).
+  - 그 구간 참 자세 간격이 0.5 s를 넘으면(든 표본이 없을 때) 판정하지 못한다. 판 끝은 마지막 참 자세 · 사건 · mover 끝 기록
+    가운데 늦은 것이다(참 자세가 판 끝 전에 끊긴 것도 잡는다. a의 참 자세 간격도 같은 판 끝을 쓴다).
 - 기록만(판마다): 몸과 금지 구역 최소 틈과 그 자리(집 칸 예외 자리를 뺀 최소 틈도), 돌아가는 다리 수와 다리마다 최소 틈
-  (`CLEAN_AVOID_AROUND`부터 그 뒤 첫 `CLEAN_SENT` · `CLEAN_DETOUR_FAILED` · `CLEAN_AVOID_AROUND` 앞까지), 집 칸 예외로 뺀
-  표본 수와 깊이, `CLEAN_AVOID_*` · `CLEAN_LEG_REFUSED` · `CLEAN_SKIPPED` 수와 문구, 바퀴 시간, S2 줄 7 결과.
+  (`CLEAN_AVOID_AROUND`부터 그 뒤 첫 `CLEAN_SENT`(다리 자신의 `CLEAN_SENT detour k`는 건너뜀) · `CLEAN_DETOUR_FAILED` ·
+  `CLEAN_AVOID_AROUND` 앞까지), 집 칸 예외로 뺀 표본 수와 깊이, 로봇 중심이 Nav2 keepout 지도(0.06 넓힌 꼴, 도크 입구 열림)의
+  막힌 곳에 든 표본 수(지시 문구를 "중심과 keepout 지도"로 읽을 때의 값), `CLEAN_AVOID_*` · `CLEAN_LEG_REFUSED` · `CLEAN_SKIPPED` 수와 문구, 바퀴 시간, S2 줄 7 결과.
+
+판정: 항목 가운데 하나라도 못 지킨 것(False)이 있으면 불합격(끝 코드 4)이다. 못 지킨 것이 없고 판정 못 한 항목(None)이 있으면
+끝 코드 5(무효와 같이 다시 잰다)다. 그래서 참 자세 구멍으로 a나 i를 판정 못 해도 다른 항목을 못 지켰으면 불합격이다(12-13 판정기와
+같은 규칙, 12-13 README 1.3 끝 문장의 "a를 판정하지 못하면 끝 코드 5"는 다른 항목을 모두 지켰을 때다).
 
 판정기는 12-13 판 다섯을 다시 판정해도 12-13 판정과 같다(s1_1 · s2_1 c 불합격, s3_1 · s3_2 합격, H4 1_on 합격). 새 항목 i는 다섯
 모두 지킴이고 돌아가는 다리는 없다(12-13 판에는 돌아간 일이 없었다).
@@ -118,7 +124,9 @@ Nav2 keepout 지도와 Nav2 충돌 검사, 0.18 m 쥐기 규칙, 다른 다리(�
 
 - `ca_scenes.py`: `CA_DETOUR_HALF`(다섯째 키, 평범한 소수만: 정수 세 자리 · 소수 여섯 자리까지, 앞자리 0 하나), `CA_GUI`(run_ca.sh에만),
   장면 `s1b`, `Obj.more_lines`(판정 줄 더하기), `Scene.near_ok`(O_IN 예외).
-- `ca_judge.py`: 판정 줄마다 b · c, 항목 i(`keepout_gaps_fn`, `keepout_facts`), 기록 값.
+- `ca_judge.py`: 판정 줄마다 b · c, 항목 i(`keepout_gaps_fn`, `keepout_facts`), 기록 값. Codex 검토(f77e191da) 뒤 판 전에 고침:
+  돌아가는 다리 기록 창이 다리 자신의 `CLEAN_SENT detour`에서 닫히던 것, 판 끝에 mover 끝 기록을 더함, AROUND는 그 줄 STOP
+  뒤만 셈, STOP 시각을 반올림하지 않고 견줌, 중심-keepout 지도 기록 더함, 먼 곳 근삿값 문턱 0.12 → 0.30.
 - `h4ca_judge.py`: 청소 로봇 i.
 - `ca_lib.sh`: 파라미터 값 확인 grep에서 점을 글자 그대로 본다.
-- `test_ca_judge.py`: 위 모두의 시험(63개).
+- `test_ca_judge.py`: 위 모두의 시험(68개).
