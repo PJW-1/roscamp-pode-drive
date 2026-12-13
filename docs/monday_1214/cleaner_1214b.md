@@ -104,7 +104,7 @@ ros2 topic echo /central/events 2> /dev/null | grep --line-buffered -E '^(source
 ```bash
 ev() {  # ev <관제 기록 jsonl>: 청소 사건 수와 판정에 쓰는 줄
   python3 - "$1" <<'PY'
-import collections, json, sys
+import collections, json, re, sys
 rows = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8") if '"EventOut"' in line]
 t0 = rows[0]["t"] if rows else 0.0  # 실물(벽시계) 기록의 t는 epoch라 첫 사건부터 잰 초로 찍는다
 n = collections.Counter(r["code"] for r in rows)
@@ -116,7 +116,9 @@ for code in ("CLEAN_LAP_START", "CLEAN_EDGE_LEG_DONE", "CLEAN_EDGE_DONE", "CLEAN
 for r in rows:
     if r["code"] in ("CLEAN_EDGE_DONE", "CLEAN_LAP_DONE", "CLEAN_LAPS_END", "CLEAN_STUCK",
                      "CLEAN_NOT_HOME", "CLEAN_HOME_TAKEN", "CLEAN_AVOID_STOP", "CLEAN_AVOID_AROUND",
-                     "CLEAN_AVOID_GAP", "CLEAN_AVOID_RETRY", "CLEAN_SKIPPED"):
+                     "CLEAN_AVOID_GAP", "CLEAN_AVOID_RETRY", "CLEAN_SKIPPED") or (
+            r["code"] in ("CLEAN_SENT", "CLEAN_LINE_DONE")  # 바퀴 끝 다시 시도 줄(v7 줄 0 ~ 13 뒤 14번부터)
+            and int((re.match(r"line (\d+)", r["detail"]) or [0, -1])[1]) >= 14):
         print(f'{r["t"] - t0:8.1f} {r.get("robot", "")} {r["code"]}: {r["detail"]}')
 PY
 }
@@ -296,7 +298,7 @@ Gazebo A3 s2 판과 같은 자리 · 크기다: 줄 6(y 0.6375) 위 (1.413, 0.63
 판정(`ev $OUT/fleet_$TAG.jsonl`):
 
 - **통과: 물건 · 벽 · 진열대 닿음 0, `CLEAN_AVOID_STOP line 6: ...`가 물건 앞에서 나옴, 건너뛴 줄(줄 6, Gazebo에서는 줄 7도)의 남은 부분이 `CLEAN_AVOID_GAP`으로 건너뛰어짐, 물건을 치운 뒤 `CLEAN_AVOID_RETRY` 다음에 다시 보낸 줄(`CLEAN_SENT line 14` …)이 모두 `CLEAN_LINE_DONE line 14 (…)` …로 끝나고 `CLEAN_SKIPPED`가 없음, `CLEAN_LAPS_END`, `CLEAN_STUCK` 0.**
-  - 다시 보낸 구간은 새 줄 번호(14부터)로 나간다. Gazebo A3 s1b 1판에서는 다시 시도한 줄 4가 `CLEAN_SENT line 17` → `CLEAN_LINE_DONE line 17 (12/18)`로 끝났다.
+  - 다시 보낸 구간은 새 줄 번호(14부터)로 나간다. `ev`는 이 줄들의 `CLEAN_SENT` · `CLEAN_LINE_DONE`만 찍는다(첫 바퀴 줄 0 ~ 13은 찍지 않음). Gazebo A3 s1b 1판에서는 다시 시도한 줄 4가 `CLEAN_SENT line 17` → `CLEAN_LINE_DONE line 17 (12/18)`로 끝났다.
   - Gazebo A3 s2 판은 물건을 그대로 두어, 바퀴 끝 다시 시도가 또 막혀 `CLEAN_SKIPPED`가 됐다(두 판 모두 멈춘 자리 틈 0.11 m, 닿음 없음). 다시 시도 전에 치우는 흐름(빈 줄 닦기)은 Gazebo에서 물건을 치우며 돌려 보지 않았다.
   - `CLEAN_LAP_DONE`의 `skipped [...]`는 `CLEAN_SKIPPED`가 있어도 빈칸일 수 있다(다시 시도 구간을 세는 방식). `CLEAN_SKIPPED`는 사건 줄로 따로 센다.
 - 같이 적을 것: 멈춘 자리(`stops at`)와 물건 앞면 사이 거리(줄자), 건너뛴 줄과 구간, 물건을 치운 시각(마지막 `CLEAN_AVOID_GAP` 뒤 몇 초), `CLEAN_AVOID_AROUND` 수.
