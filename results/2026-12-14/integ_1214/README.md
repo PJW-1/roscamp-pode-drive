@@ -260,7 +260,7 @@ HALL 서쪽 띠: [0.0, 0.754, 0.42, 0.785], [0.42, 0.754, 0.598, 0.794], [0.42, 
   ```
   빠져나가기는 `esc_after.sh`의 export 두 줄 뒤 `esc_r0.sh` + `esc_batch.sh`(4판).
 - 이 스크립트들은 집 PC에서 판을 돌린 기록이다. 다른 PC에서 쓰려면 고칠 곳: `S=`(집 PC 임시 폴더 `/mnt/c/Users/pjw/AppData/Local/Temp/claude/...`를 이 scripts 폴더로), `run_fh4x.sh`의 `HERE`(final-h4 worktree 경로), `integ_env.sh` · `integ_build.sh`의 `w6_env.sh`와 release underlay(`~/gg_build/r1214/release`, release/demo-1214b 4dd5aec36 빌드), `integ_r0.sh`의 `SRC`(월요일 사본: 이 폴더 `r0/base/`에 넣어 둠). 묶음마다 실제로 쓴 파라미터 사본과 기대 diff는 `r0/<묶음>/`.
-- `scripts/integ_build.sh`는 판에 쓴 사본에 빌드 실패 검사를 더한 것이다(판에 쓴 네 빌드는 모두 "4 packages finished"를 확인했다).
+- `scripts/integ_build.sh`는 판에 쓴 사본에 빌드 실패 검사를 더한 것이다(판에 쓴 네 빌드 integ 005e37dcf · integ2 342beb351 → 28452525e · integ3 232a9b83a는 colcon events.log에서 네 패키지 모두 rc 0을 확인했다).
 - 판정기: final-h4 worktree의 `results/2026-12-13/final_h4/fh4_judge.py`(브랜치 test/final-h4-1213, 끝 49b45c454, push됨). `run_fh4x.sh`의 `HERE`가 그 경로를 가리킨다.
 - 분석: `batch_table.sh <TAG>`(판마다 한 줄), `stuckall.py <판>...`(CLEAN_STUCK · CLEAN_ESCAPE 자리), `planpeek.py <판> <robot> <t0> <t1>`(전역 경로가 W 옆 틈을 지나는지), `rel.py`(도크 구역 놓은 자리), `ho.py`(출고 넘겨주기), `cartnear.py <판> <x> <y>`(어느 로봇이 그 점에 가장 가까이 갔나).
 - 판 폴더(집 PC WSL `~/gz_runs/r1214/`): integ_1214a · integ_1214b_hold · integ_1214c_predict · integ_1214d_escape, 기준 final_h4_4dd5aec36(_b) · final_h4_wentry_*. 판 폴더는 커서 저장소에 넣지 않았다(bag 포함). 이 문서의 숫자는 그 폴더에서 읽었다.
