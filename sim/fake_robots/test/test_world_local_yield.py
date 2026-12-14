@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "pode" / "pode_fsm"))
 
+from fake_robots.world.table import run_situation  # noqa: E402
 from fleet_core.common.commands import MoveCmd, MoveOrderCmd, SegmentOut  # noqa: E402
 from pode_fsm.params import FsmParams  # noqa: E402
 from world_helpers import nav, place, quiet_world  # noqa: E402
