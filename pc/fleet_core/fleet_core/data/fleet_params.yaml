@@ -60,6 +60,12 @@ retreat_speed_mps: 0.05       # 후진(Retreat) 속도
 nav_pass_m: 0.12              # 넓은 구역 ETA: 끝 노드 이만큼 앞에서 다음 조각으로 넘어간다(pode_fsm pass_m와 같게). 0이면 끔
 nav_turn_rps: 1.0             # 넓은 구역 ETA: 끝에서 끝 방향으로 도는 각속도. 0이면 끔
 nav_goal_tolerance_m: 0.05    # 넓은 구역 ETA: 끝 노드에서 이만큼 안이면 이미 닿은 것으로 본다
+eta_profile: rpp              # ETA 프로필(Nav2 goal controller). 위 nav_eta_speed_ratio · nav_turn_rps · nav_goal_tolerance_m이 rpp 값이다. 다른 이름이면 eta_profiles의 그 값으로 덮는다(docs/eta_profile.md)
+eta_profiles:                 # rpp 밖 프로필. 고른 프로필에 빈 값(null)이 있으면 관제가 시작하지 않는다
+  mppi:                       # 아직 재지 않음. MPPI로 바꿀 때 재어 채운다
+    nav_eta_speed_ratio: null
+    nav_turn_rps: null
+    nav_goal_tolerance_m: null
 footprint_radius_m: 0.085     # Nav2 발자국의 반 대각선
 release_margin_m: 0.05        # 보고 중심이 뒤 구역에서 footprint_radius_m + 이 값 넘게 벗어나면 구역을 놓는다
 node_clear_m: 0.20            # 뒤 지점에서 이만큼 멀어지면 그 지점을 놓는다
