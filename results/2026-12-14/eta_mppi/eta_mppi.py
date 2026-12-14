@@ -63,14 +63,22 @@ def read_robot_values(root):
 
 
 def verdict_line(base: str, n_runs: int, n_clean: int, n_turn: int) -> str:
-    """criteria.md 3절: 판 수 → 깨끗한 조각 수 → eta_rpp.decide 순서. 회전 조각이 모자라면 덧붙인다."""
+    """criteria.md 3절: 판 수 → 깨끗한 조각 수 → eta_rpp.decide 순서. 회전 조각이 모자라면 어느 판정에도 덧붙인다."""
     if n_runs < 3:
-        return base
-    if n_clean < MIN_CLEAN_LEGS:
-        return f"UNMEASURED: clean nav_goal legs {n_clean} < {MIN_CLEAN_LEGS}"
+        line = base
+    elif n_clean < MIN_CLEAN_LEGS:
+        line = f"UNMEASURED: clean nav_goal legs {n_clean} < {MIN_CLEAN_LEGS}"
+    else:
+        line = base
     if n_turn < E.TURN_MIN_LEGS:
-        return f"{base} (nav_turn_rps not measured: {n_turn} turn legs < {E.TURN_MIN_LEGS}, rpp 1.0 used)"
-    return base
+        line += f" (nav_turn_rps not measured: {n_turn} turn legs < {E.TURN_MIN_LEGS}, rpp 1.0 used)"
+    return line
+
+
+def no_run_line(excluded: dict) -> str:
+    """쓸 수 있는 판이 없을 때의 판정 줄(3판 아래라 판정 못 함)."""
+    why = "; ".join(f"{k}: {v}" for k, v in excluded.items())
+    return f"**판정: UNDETERMINED: only 0 usable run(s), the criteria need 3 or more ({why})**"
 
 
 def parse_run(text):
@@ -121,7 +129,7 @@ def main() -> int:
             continue
         data[name] = (rec, code, ends, poses, smp)
     if not data:
-        print("no usable run:", excluded)
+        print(no_run_line(excluded))
         return 3
     legs = []
     for name, (_, _, ends, poses, smp) in data.items():

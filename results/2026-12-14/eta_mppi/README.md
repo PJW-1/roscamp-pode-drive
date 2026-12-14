@@ -1,6 +1,7 @@
 # MPPI(A3g) ETA 프로필 값 재기 결과 (2026-12-14, 실물 기록 재생)
 
 기준: 같은 폴더 `criteria.md`(29ffca612, 분석 전에 커밋). 분석: `eta_mppi.py`(97eb9cc17, 분석 전에 커밋), 결과 표 `analysis/table.md`, 숫자 `analysis/result.json`.
+분석 뒤 Codex 지적으로 판정 줄 두 곳을 고쳤다(회전 조각 부족 표시를 모든 판정에 붙임, 쓸 판이 0개일 때도 판정 줄을 냄). 고친 코드로 다시 돌려 표와 숫자가 똑같음을 확인했다.
 
 **판정: 재지 못함 (UNMEASURED: clean nav_goal legs 19 < 30).** `eta_profiles.mppi`는 빈 값(null) 그대로 두고, 기본 `eta_profile: rpp`도 그대로다.
 

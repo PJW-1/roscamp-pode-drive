@@ -8,7 +8,7 @@ import eta_mppi as M  # noqa: E402
 
 def test_fewer_than_three_runs_keeps_the_undetermined_line():
     base = "UNDETERMINED: only 2 usable run(s), the criteria need 3 or more"
-    assert M.verdict_line(base, 2, 10, 0) == base
+    assert M.verdict_line(base, 2, 10, 5) == base
 
 
 def test_fewer_than_thirty_clean_legs_is_unmeasured():
@@ -27,3 +27,18 @@ def test_too_few_turn_legs_is_noted():
 def test_parse_run_splits_at_the_last_at():
     name, rec, code = M.parse_run("s3=/a/b@c/rec.jsonl@/src/x")
     assert (name, str(rec), str(code)) == ("s3", "/a/b@c/rec.jsonl", "/src/x")
+
+
+def test_too_few_turn_legs_is_noted_even_when_unmeasured():
+    line = M.verdict_line("KEEP 1.0 / 1.0 / 0.05: x", 3, 19, 4)
+    assert line.startswith("UNMEASURED") and "nav_turn_rps not measured" in line
+
+
+def test_too_few_turn_legs_is_noted_even_with_too_few_runs():
+    line = M.verdict_line("UNDETERMINED: only 2 usable run(s), the criteria need 3 or more", 2, 10, 0)
+    assert line.startswith("UNDETERMINED") and "nav_turn_rps not measured" in line
+
+
+def test_no_usable_run_still_gives_a_verdict_line():
+    line = M.no_run_line({"s3": "replay differs"})
+    assert line.startswith("**판정: UNDETERMINED: only 0 usable run(s)") and "s3: replay differs" in line
