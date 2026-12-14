@@ -65,12 +65,14 @@ from fleet_interfaces.srv import (
     SetPause,
     TripCommand,
 )
+from nav_msgs.msg import OccupancyGrid
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.action import ActionClient
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.clock import Clock, ClockType
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.utilities import remove_ros_args
 from std_msgs.msg import Header
 
@@ -112,7 +114,6 @@ from fleet_manager.robot_calls import (
     CallParams,
     RobotCalls,
 )
-
 
 SLOW_TICK_WARN_S = 5.0  # 느린 틱 경고 사이 최소 간격
 GATE_MODE = "mode"  # 배정을 닫는 이유: /system/mode를 아직 못 받음 (RQ-F2)
@@ -205,6 +206,7 @@ class FleetManagerNode(Node):
         for text in timing_warnings(params):
             self.get_logger().warning(text)
         cleaners = str(self.get_parameter("cleaners").value).replace(",", " ").split()
+        self._cleaners = list(cleaners)
         self.core = FleetManager(self.site, params, robots, self._now, cleaners)
         self._record_file = None
         if record:
@@ -317,6 +319,14 @@ class FleetManagerNode(Node):
                                                 callback_group=inbox)
             self._check_clear[robot] = self.create_client(
                 CheckClear, name("check_clear", pode=robot), callback_group=inbox)
+            # clean_avoid: 청소 로봇의 Nav2 전역 비용 지도(map 틀, transient local로 내보냄)
+            if self.core.params.clean_avoid and robot in self._cleaners:
+                topic = self.core.params.clean_avoid_costmap_topic.format(robot=robot)
+                qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                                 durability=DurabilityPolicy.TRANSIENT_LOCAL)
+                self.create_subscription(OccupancyGrid, topic,
+                                         partial(self._post, self._on_costmap, robot), qos,
+                                         callback_group=inbox)
         for arm in self.contract.placeholders.get("arm", []):
             self.create_subscription(
                 ArmState, name("arm_state", arm=arm), partial(self._post_arm_state, arm),
@@ -455,6 +465,14 @@ class FleetManagerNode(Node):
             handler(*args)
 
     # ---- 받은 사건 처리: 큐에서 꺼낸 뒤 코어 그룹에서만 돈다 ----
+    def _on_costmap(self, robot, msg) -> None:
+        try:
+            grid = adapters.costmap_runs(msg)
+        except ValueError as exc:
+            self.get_logger().warning(f"costmap of {robot} dropped: {exc}")
+            return
+        self.core.on_costmap(robot, *grid)
+
     def _on_robot_state(self, robot, msg: RobotState) -> None:
         # 첫 위치: 켜진 뒤 LOCALIZING이 아닌 첫 보고. 침묵 · 도달 검사 전에 본다 (F-18).
         # 바구니 확인 대기는 "켜진 순간 어디 있었나"로 가르므로 첫 값만 두고 뒤에 움직여도 바꾸지 않는다.

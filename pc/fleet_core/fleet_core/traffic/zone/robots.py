@@ -124,6 +124,7 @@ class Avoid:
     detour: tuple | None = None
     robot_yield_at: float | None = None
     behind_since: float | None = None
+    exit_shut: tuple | None = None  # ((도크, 나가는 노드), 기한): 이 로봇에게만 닫은 계획기 출구 다리(dock_exit_replan)
 
 
 # ---- 감시마다의 일화 기록 ----

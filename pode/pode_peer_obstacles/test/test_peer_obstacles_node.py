@@ -169,8 +169,9 @@ def test_the_sweep_scan_clears_all_around_the_robot(running):
     turn = scan.angle_increment * len(scan.ranges)
     assert turn == pytest.approx(2.0 * math.pi, rel=1e-6)
     assert scan.range_max > 3.0, "longer than the layer's raytrace range (3 m)"
-    # 3 m 밖 둘레에서도 빔 사이가 local costmap 한 칸(0.025 m)보다 좁다
+    # 3 m 밖 둘레에서도 빔 사이가 2.5 cm보다 좁고, local 창(2 m) 모서리 1.42 m에서는 local 칸(1.25 cm)보다 좁다
     assert 3.0 * scan.angle_increment < 0.025
+    assert math.hypot(1.0, 1.0) * scan.angle_increment < 0.0125
 
 
 def test_the_sweep_is_stamped_a_little_in_the_past(running):

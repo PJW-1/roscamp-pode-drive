@@ -1,4 +1,6 @@
 """TRAFFIC_CONTRACT 7절 불변식: 가짜 grants를 넣어 위반을 모으는지 본다."""
+import copy
+import dataclasses
 import math
 
 from fake_robots.world.invariants import (
@@ -14,6 +16,7 @@ from fake_robots.world.invariants import (
 )
 from fake_robots.world.recording import FakeGrants
 from fake_robots.world.robot import SimRobot
+from fake_robots.world.table import run_situation
 from fleet_core.common.commands import MoveCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
@@ -95,6 +98,40 @@ def test_standing_in_a_lane_or_junction_unless_blocked():
     for k in range(1, 60):
         _check(inv, None, robots, t=k * 0.1, quiet={"pode2": True})
     assert [(v.code, v.robot) for v in inv.violations] == [(STANDING, "pode1")]
+
+
+def _stand(site, node, seconds=7.0):
+    inv = Invariants(site, PARAMS)
+    robots = {"pode1": SimRobot("pode1", *site.node_pose(node))}
+    for k in range(1, int(seconds * 10)):
+        _check(inv, None, robots, t=k * 0.1)
+    return [v.code for v in inv.violations if v.robot == "pode1"]
+
+
+def test_standing_on_a_dock_or_its_front_spot_is_no_junction():
+    """#61의 도킹 전용 앞 자리(W_F · O_F)는 pass 지점이지만 지나가는 점이 아니다.
+    그래서 도크 구역(WORK_DOCK · OUT_DOCK)은 갈림목이 아니다(store_situations와 같은 목록)."""
+    v7 = load_fleet_map("v7")
+    assert {"W_F", "O_F"} <= v7.front_only
+    for node in ("W", "W_F", "O", "O_F"):
+        assert STANDING not in _stand(v7, node), node
+
+
+def test_standing_at_a_real_junction_is_still_flagged():
+    v7 = load_fleet_map("v7")
+    assert v7.nodes["W_X"].zone == "J_E" and "W_X" not in v7.front_only
+    assert _stand(v7, "W_X") == [STANDING]
+    # 같은 구역에 앞 자리가 함께 있어도, 지나가는 pass 지점이 있으면 그 구역은 갈림목이다
+    both = copy.copy(v7)
+    both.nodes = {**v7.nodes, "W_X_F": dataclasses.replace(v7.nodes["W_X"], id="W_X_F")}
+    both.front_only = v7.front_only | {"W_X_F"}
+    assert _stand(both, "W_X") == [STANDING]
+
+
+def test_hall_obstacle_on_v7_has_no_standing_in_a_dock_zone():
+    """#61 뒤 W에 도킹해 선 로봇이 WORK_DOCK의 I5로 잡히던 판(씨드 11)."""
+    failures = run_situation("hall_obstacle", "v7", 11).failures
+    assert [f for f in failures if STANDING in str(f) and "_DOCK" in str(f)] == []
 
 
 def test_a_robot_creeping_slowly_through_the_lane_is_not_standing():

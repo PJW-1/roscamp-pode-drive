@@ -21,7 +21,7 @@
 | `discovery_server.sh` | PC에서 실행한다. ROS를 읽고 `fastdds discovery -i 0 -p 11811`을 앞에서 돌린다. 끌 때는 Ctrl+C(이 도구는 sh, python, 서버 프로그램이 겹쳐 있어서 PID 하나에 TERM을 보내면 서버가 남을 수 있다) |
 | `rviz_pc.sh` | PC에서 `tools/real_pode/rviz_pc.sh pode1 pode2`로 RViz를 띄운다. 안에서 `SUPER=1`로 `pc_env.sh`를 읽는다. `DISCOVERY_SERVER=off tools/real_pode/rviz_pc.sh ...`도 된다. `RVIZ_MODE`로 창을 고른다: 비우면 `all`(전체 창과 로봇별 창), `overview`는 전체 창만, `robots`는 로봇별 창만 |
 | `deploy.sh ROBOT_HOST` | PC에서: 커밋된 HEAD의 패키지를 `ROBOT:~/nav2fleet_ws/src/<저장소 경로>/`에, 이 폴더(지도 포함)를 `ROBOT:~/nav2fleet_real/`에 복사한다. 빌드와 실행은 하지 않는다 |
-| `maps/` | AMCL(`map_fine`)의 기본은 도면 1 cm 지도 `arena_v7_fine`이다(2026-11-25부터, 시뮬과 같다. 근거 `docs/report_2026-11-25_amcl_map_replay.md`). `arena_real_slam`은 옛 실물 SLAM 지도(0.5 cm, 2026-11-17)로, 되돌릴 때 `map_fine:=`로 준다. 나머지는 실측 진열대로 그린 v7 지도다(개인 레포의 시뮬 도구 `fleet_gz_sim.arena --layout v7 --real`로 만들어 복사했다. 팀 레포에는 이 도구가 없다): `arena_v7_a`(전역 costmap 2.5 cm, 2026-11-17 결정), `arena_v7_keepout`, `arena_v7_fine`(1 cm 도면 지도, AMCL 기본), `arena_v7_a1`(1 cm costmap 후보, `arena_v7_a`와 같은 칠하기 규칙이라 그림은 `arena_v7_fine`과 같다. 2026-11-24 추가, launch 기본값은 그대로). `arena_v7`(5 cm)은 비교용으로 남긴다. 진열대는 2026-11-25 줄자 값으로 그렸다: 좌표는 벽 아래 단차 면 기준이고, lidar 높이 벽 면에서 잰 값에서 단차 0.006을 뺐다. A x 0.654~1.574, y 0.754~0.794, 남쪽 둘 x 0.704~1.014와 1.264~1.574, y 0.364~0.404(두께 모두 4 cm). 급행 줄은 y 0.882다(`docs/report_2026-11-25_arena_step_tape.md`) |
+| `maps/` | AMCL(`map_fine`)의 기본은 도면 1 cm 지도 `arena_v7_fine`이다(2026-11-25부터, 시뮬과 같다. 근거 `docs/report_2026-11-25_amcl_map_replay.md`). `arena_real_slam`은 옛 실물 SLAM 지도(0.5 cm, 2026-11-17)로, 되돌릴 때 `map_fine:=`로 준다. 나머지는 실측 진열대로 그린 v7 지도다(개인 레포의 시뮬 도구 `fleet_gz_sim.arena --layout v7 --real`로 만들어 복사했다. 팀 레포에는 이 도구가 없다): `arena_v7_a1`(전역 costmap 1 cm, 2026-12-11부터 launch 기본값. 좁은 틈 costmap. `arena_v7_a`와 같은 칠하기 규칙이라 그림은 `arena_v7_fine`과 같다), `arena_v7_a`(옛 전역 costmap 2.5 cm, 되돌릴 때 `map:=`로 준다), `arena_v7_keepout`, `arena_v7_fine`(1 cm 도면 지도, AMCL 기본). `arena_v7`(5 cm)은 비교용으로 남긴다. 진열대는 2026-11-25 줄자 값으로 그렸다: 좌표는 벽 아래 단차 면 기준이고, lidar 높이 벽 면에서 잰 값에서 단차 0.006을 뺐다. A x 0.654~1.574, y 0.754~0.794, 남쪽 둘 x 0.704~1.014와 1.264~1.574, y 0.364~0.404(두께 모두 4 cm). 급행 줄은 y 0.882다(`docs/report_2026-11-25_arena_step_tape.md`) |
 
 ## 왜 속도 사본이 따로 있나
 
@@ -33,7 +33,7 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
 ## 첫 실행 순서 (한 대, 0.12 m/s)
 
 1. PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>` (커밋된 것만 간다).
-2. 로봇에서 `cd ~/nav2fleet_ws && colcon build`.
+2. 로봇에서 `cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band` 다음에 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`. 둘째는 `NAV_CTL=tb`(감속 회전)용 `pode_turn_band`만 따로 빌드한다. 실패해도 첫째와 `NAV_CTL=a3g`는 그대로다(그때는 tb를 쓰지 않는다).
 3. 로봇을 아는 자리에 놓는다. 예: P-1 = (0.12, 0.103), 북쪽(yaw 1.5708). 주차 마커 도킹이 끝나는 자리다(관제 지도 v7 `dock_markers`).
 4. 로봇 옆에 들어 올릴 사람을 둔다.
 5. PC에서 디스커버리 서버를 먼저 켜 둔다(`tools/real_pode/discovery_server.sh`). 기본 설정의 `start.sh`는 서버에 붙으므로 서버가 없으면 로봇과 PC가 서로 못 찾는다. 서버를 안 쓰려면 로봇과 PC 양쪽 모두 `DISCOVERY_SERVER=off`로 한다. 자세한 것은 아래 "디스커버리 서버 (기본)".
@@ -75,7 +75,7 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
 - 서버 아래에서는 도메인 번호로 갈라지지 않는다. 같은 서버에 붙은 다른 도메인끼리도 보인다.
 - `ROS_DISCOVERY_SERVER`를 `~/.bashrc`에 넣지 않는다. Gazebo 시뮬은 이 변수가 있으면 띄우지 않는다(`sim/fleet_gz_sim/fleet_gz_sim/isolation.py`의 `FAST_DDS_VARIABLES`).
 - 로봇에서 ros2 명령을 손으로 칠 때는 먼저 `source ~/nav2fleet_real/env.sh`.
-- `deploy.sh`는 패키지도 보내므로 배포 뒤 로봇마다 `cd ~/nav2fleet_ws && colcon build`(위 "첫 실행 순서" 2번).
+- `deploy.sh`는 패키지도 보내므로 배포 뒤 로봇마다 위 "첫 실행 순서" 2번의 두 빌드.
 
 ## Gazebo와 다른 실물 기본값
 

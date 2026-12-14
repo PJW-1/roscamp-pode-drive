@@ -7,7 +7,9 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
-from fleet_core.common.commands import CancelCmd, RetreatCmd
+import pytest
+
+from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.traffic.zone.cleaning import BACK, BAY_IN, EDGE, EDGE_BACK, LINES
 from test_zone_cleaning import CLEANER_NAME, World
@@ -16,6 +18,28 @@ from test_zone_cleaning import CLEANER_NAME, World
 def _world(starts=None):
     """가장자리 한 바퀴를 켠 세계(기본 파일은 clean_edge_every 0 = 끔)."""
     return World(starts, params=replace(load_params(), clean_edge_every=1))
+
+
+def test_the_fleet_corner_radius_rounds_the_wall_corner_of_the_edge_leg():
+    """clean_edge_corner_radius_m(gap4 계획 8.2)을 주면 2번 다리의 벽-벽 모서리 점만 원호로.
+    기본 0은 지금 경로 그대로(목표 틈 3 cm에서 모서리 점은 (1.894, 0.086))."""
+    base = replace(load_params(), clean_edge_every=1)
+    sharp = World(params=base).t._clean_plan
+    arc = World(params=replace(base, clean_edge_corner_radius_m=0.12)).t._clean_plan
+    assert sharp.params.edge_corner_radius_m == 0.0 and arc.params.edge_corner_radius_m == 0.12
+    corner = (1.894, 0.086)
+    assert any(math.dist(p, corner) < 1e-3 for p in sharp.edges[2])
+    assert not any(math.dist(p, corner) < 1e-3 for p in arc.edges[2])
+    assert arc.lines == sharp.lines
+    assert [arc.edges[k] for k in (0, 1, 3)] == [sharp.edges[k] for k in (0, 1, 3)]
+
+
+def test_the_default_corner_radius_keeps_the_plan_of_the_shipped_coverage():
+    """기본 설정(키 0)의 청소 계획은 원호를 모르는 coverage.make_plan(site)와 같다."""
+    plan = _world().t._clean_plan
+    ref = plan.cov.make_plan(World().site)
+    assert plan.params.edge_corner_radius_m == 0.0
+    assert [list(map(tuple, leg)) for leg in plan.edges] == [list(map(tuple, leg)) for leg in ref.edges]
 
 
 def _lines_done(w):
@@ -88,6 +112,37 @@ def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
     w.step()
     assert w.events("CLEAN_EDGE_DONE") and job.stage == BACK
     assert len(_edge_sent(w)) == len(plan.edges)
+
+
+# ---- 실물 12-04 판 설정(clean_edge_every 1, clean_max_laps 1): 가장자리 뒤 집에 서고 다음 바퀴 없음 ----
+@pytest.mark.parametrize("corner", [0.0, 0.12])
+def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap(corner):
+    w = World(params=replace(load_params(), clean_edge_every=1, clean_max_laps=1,
+                             clean_edge_corner_radius_m=corner))
+    job = _lines_done(w)
+    plan = w.t._clean_plan
+    finished = set()
+    for _ in range(200):
+        w.step()
+        if w.events("CLEAN_LAP_DONE"):
+            break
+        cmds = [o for o in w.out if isinstance(o, (MoveCmd, RetreatCmd)) and o.robot == CLEANER_NAME
+                and o.goal_id not in finished]
+        for cmd in cmds:
+            finished.add(cmd.goal_id)
+            if isinstance(cmd, RetreatCmd) and not cmd.path:
+                w.pos[CLEANER_NAME] = w.site.node_pose(job.home)
+            else:
+                w.pos[CLEANER_NAME] = cmd.path[-1][:2] if cmd.path else (cmd.x, cmd.y)
+            w.report()
+            w.finish(cmd.goal_id)
+    assert w.events("CLEAN_EDGE_DONE") and len(_edge_sent(w)) == len(plan.edges)
+    assert len(w.events("CLEAN_LAP_DONE")) == 1
+    n = len(w.moves())
+    for _ in range(20):
+        w.step()
+    assert len(w.events("CLEAN_LAP_START")) == 1 and len(w.moves()) == n
+    assert len(w.events("CLEAN_LAPS_END")) == 1
 
 
 # ---- 못 한 줄이 남은 바퀴도 가장자리를 돈 뒤 다음 바퀴를 그 줄부터 ----

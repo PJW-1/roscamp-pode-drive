@@ -22,9 +22,14 @@ class Goals:
         now, p, site, grants = self._clock(), self.params, self.site, self.grants
         barred = m.name in self._cleaners
         front_only = getattr(site, "front_only", frozenset())
+        shut = self._shut_exit(m, now)
 
         def cost(edge) -> float:
-            if self._blocked.get((edge.a, edge.b), 0.0) > now:
+            if self._blocked.get((edge.a, edge.b), 0.0) > now or (edge.a, edge.b) == shut:
+                return math.inf
+            # 도킹 전용 앞 자리는 지나가지 않는다: 서 있던 로봇만 빠져나가고, 끄면 들어가지도 않는다 (S7-2)
+            if (edge.a in front_only and edge.a != m.node) or (
+                    edge.b in front_only and not p.dock_front):
                 return math.inf
             # 도킹 전용 앞 자리는 지나가지 않는다: 서 있던 로봇만 빠져나가고, 끄면 들어가지도 않는다 (S7-2)
             if (edge.a in front_only and edge.a != m.node) or (

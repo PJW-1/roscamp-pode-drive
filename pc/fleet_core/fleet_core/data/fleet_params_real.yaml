@@ -103,6 +103,8 @@ check_interval_s: 5.0         # 한 표시에 이만큼마다 한 번을 넘게 
 clear_confirm: 2              # clear 답이 이만큼 이어지면 표시를 지운다(BLOCK_CLEARED)
 blocked_retry_max_s: 300.0    # 다시 막히면 다음 지우기까지 시간을 두 배로, 이 값까지
 plan_split: false             # 해결안 B: 켜면 지도 splits의 출발 자리에서 가는 Nav2 goal을 중간 지점을 거쳐 둘로 나눈다. 기본 끔
+dock_exit_replan: false       # 켜면 도크 노드 위에서 계획기 출구 다리(W -> M_E)가 막힌 로봇에게 그 다리만 닫고(떠나거나 blocked_retry_max_s 뒤 다시 엶)
+                              # 막힘 표시 · 물러나기 · CheckClear 없이 고정 길(W -> W_X)로 다시 고른다. 기본 끔(12-13)
 # 청소 로봇(cleaners). 모두 제안값이다
 clean_reach_m: 0.18           # 청소 경로에서 이 안의 지도 지점을 다리에 넣어 쥐고 구역 검사를 하며, 몸이 이 밖으로 나간 지점은 놓는다(몸 지름 + 여유). 다른 로봇 검사는 clean_conflict_reach_m
 clean_blocked_s: 2.0          # 청소 로봇이 줄에서 BLOCKED로 이만큼 서 있으면 우회하거나 미룬다
@@ -126,7 +128,7 @@ clean_wait_max_s: 20.0       # 다음 줄이 운반 로봇과 겹치면 다른 �
 clean_wait_check_s: 1.0      # 기다리는 동안 다음 줄을 이 간격으로 다시 본다
 clean_backup_max_m: 0.30     # 운반 로봇 길을 막으면 먼저 몸 방향 그대로 이만큼 안에서 후진해 띠 밖으로 빠진다. 안 되면 비킬 점으로 간다
 clean_tuck_rows: 3            # 좁은 통로에서 운반 로봇 길을 막으면 좌표가 큰 쪽 면으로 붙어 선다: 옆에 운반 로봇 Nav2 계획이 지날 칸(2.5 cm)이 이만큼 남을 때만. 0이면 붙지 않는다
-clean_tuck_clear_m: 0.03      # 붙어 설 때 몸 옆면과 벽·진열대 면 사이 틈
+clean_tuck_clear_m: 0.05      # 붙어 설 때 몸 옆면과 벽·진열대 면 사이 틈
 clean_tuck_wait_s: 30.0       # 붙어 선 뒤에도 같은 운반 로봇과 처음 만난 때부터 이만큼 지나도록 만나면 집 자리로 간다
 clean_tuck_lane_m: 0.30       # 선 청소 로봇에서 운반 로봇 쪽으로 costmap에 늘여 찍히는 띠 길이(gz.launch peer_lane_m과 같게). 띠가 운반 로봇이 갈 지점을 덮는 자리에는 붙지 않는다
 clean_edge_every: 0           # 이 바퀴 수마다 줄을 다 쓴 뒤 벽을 따라 가장자리 한 바퀴를 돈다(FollowWall, 계획 6-1). 0이면 돌지 않는다(기본, 실물 줄자 확인 전)

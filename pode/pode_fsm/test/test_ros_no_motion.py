@@ -317,9 +317,13 @@ def zone_steps(fleet):
     out["retreat_straight"] = finish(fleet, fleet.send(Retreat.Goal(distance_m=0.03,
                                                                     speed_mps=0.05),
                                                        fleet.retreat))
-    # 가짜 Pode는 도크 앞 자리에서 마커를 봐야 도킹한다(S7). 이미 선 주차 칸 P-1이면 그 자리에서 끝난다
-    out["dock"] = finish(fleet, fleet.send(Dock.Goal(dock_id="P-1"), fleet.dock))
-    out["after_dock"] = finish(fleet, fleet.send(follow_goal("P-1", "E-1")))
+    # 도크 앞 자리(S7-2): FakePode는 W_F에서 마커(동쪽)를 보고 선 때만 도킹한다(#61)
+    out["to_queue"] = finish(fleet, fleet.send(nav_goal("Q2")), "Q2")
+    to_front = follow_goal("Q2", "Q1", "W_F")
+    to_front.target_pose.theta = SITE.fronts["W"].yaw
+    out["to_front"] = finish(fleet, fleet.send(to_front), "W_F")
+    out["dock"] = finish(fleet, fleet.send(Dock.Goal(dock_id="WORK"), fleet.dock))
+    out["after_dock"] = finish(fleet, fleet.send(follow_goal("W", "M_E")))
     return out
 
 
@@ -390,7 +394,7 @@ def test_zone_goals_give_the_same_sequences_as_fake_pode(rclpy_session, tmp_path
     assert fake["retreat_straight"]["result"] == (True, "")
     assert fake["dock"]["result"] == (True,)
     assert fake["dock"]["states"] == ["IDLE", "DOCKING", "DOCKED"]
-    assert fake["dock"]["goal"] == ["P-1"]
+    assert fake["dock"]["goal"] == ["WORK"]
     assert fake["after_dock"]["states"][:2] == ["DOCKED", "MOVING"]
     # 피드백 묶음: 이동 중에는 (0, False, "") 하나뿐
     assert fake["follow"]["feedback"] == [(0, False, "")]
