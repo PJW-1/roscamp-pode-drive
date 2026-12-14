@@ -1,0 +1,11 @@
+# 5단계 공용 환경: 3단계와 같은 키트 · PC 빌드 · 프로필. TAG와 NAV_CTL은 판마다 명령행에서 준다
+cd ~/ros2camp/wt/c-1214-pc || return 1
+export NAV2FLEET_WS_SETUP=$HOME/ros2camp/wt/c-1214/install/setup.bash
+SUPER=1 source tools/real_pode/pc_env.sh || return 1
+export HOSTS="pode2=pinky@192.168.0.201 pode1=pinky@192.168.0.200 pode3=pinky@192.168.0.202" CLEANER=pode2
+export PROFILE=$PWD/tools/real_pode/transport_cleaner/demo_1214.conf
+K=$PWD/tools/real_pode/transport_cleaner
+case "${TAG:-}:${NAV_CTL:-}" in
+  1214_s5_rpp*:rpp|1214_s5_a3g*:a3g) export NAV_CTL ;;
+  *) echo "멈춤: TAG와 NAV_CTL을 짝으로 준다(TAG=1214_s5_rpp NAV_CTL=rpp 또는 TAG=1214_s5_a3g NAV_CTL=a3g)"; return 1 ;;
+esac
