@@ -25,8 +25,8 @@ from fleet_core.traffic.mission import (
 )
 
 from .clean_avoid import CleanAvoid
-from .robots import Goal
-from .routes import heading, retreat_command
+from .robots import ORDER, Goal
+from .routes import Route, heading, retreat_command
 
 # ---- 역할과 바퀴 단계 ----
 CLEANER, TRANSPORT = "cleaner", "transport"
@@ -298,6 +298,11 @@ class Cleaning(CleanAvoid):
             else:
                 self._clean_watch_meeting(m, job, now)
             return
+        if self._clean_routed(m.name):
+            # 경로 다리(clean_route_legs): 운반 로봇처럼 order를 늘린다. 결과는 운반 쪽이 받는다
+            if m.result_lost_at is None and m.goal.mode == ORDER:
+                self._extend_order(m)
+            return
         if m.goal is not None or now < m.retry_at:
             return
         if self._clean_edge_off(m, job, now):
@@ -318,8 +323,11 @@ class Cleaning(CleanAvoid):
         if leg is not None:
             job.stuck_since, job.stuck_noted = None, False
             self._clean_send(m, job, leg)
+        elif self._clean_routed(m.name):
+            job.stuck_since, job.stuck_noted = None, False
         else:
-            if job.homing:
+            # 집으로 가는 다리가 계속 안 나가면 피난(homing)이 아니어도 알린다
+            if job.homing or job.stage in (BACK, BAY_IN):
                 self._clean_note_stuck(m, job, now)
             self._clean_idle_meeting(m, job)
 
@@ -417,7 +425,11 @@ class Cleaning(CleanAvoid):
             leg = self._clean_line(m, job, now)
             if leg is not None or job.stage != BACK:
                 return leg
-        if job.stage == BACK:
+        if job.stage == BACK and self.params.clean_route_legs:
+            self._clean_route(m, job)
+            if job.stage == BACK:
+                return None
+        elif job.stage == BACK:
             leaving = job.escape_from if job.homing else ""
             return self._clean_ready(m, self._back_leg(m, job, leaving), leaving)
         if job.stage == BAY_IN:
@@ -660,6 +672,39 @@ class Cleaning(CleanAvoid):
     def _bay_leg(self, m):
         edge = self._clean_plan.in_edge
         return self._leg(BAY_IN, edge.b, [(m.x, m.y), *edge.points[1:]], None)
+
+    # ---- 경로 다리(clean_route_legs): 집 칸 입구까지 운반 로봇처럼 노드 길을 쥐고 Nav2 goal로 ----
+    def _clean_routed(self, robot) -> bool:
+        """청소 로봇이 경로 다리 goal(운반 로봇과 같은 MOVE · RETREAT)을 달린다."""
+        m = self._robots.get(robot)
+        return (self.params.clean_route_legs and robot in self._cleaners and m is not None
+                and m.goal is not None and m.goal.kind != CLEAN)
+
+    def _clean_route(self, m, job) -> bool:
+        """서 있는 청소 로봇: 입구에 닿았으면 집 칸 들어가기로 넘기고, 아니면 길을 새로 짜서
+        다음 구간을 쥐고 보낸다. 남이 쥐어 못 쥐면 기다린다(ZONE_WAIT). 보냈으면 True."""
+        plan = self._clean_plan
+        entry = plan.in_edge.a if plan.in_edge is not None else plan.home
+        self._drop_route(m)
+        # 지난 길에서 쥔 노드는 놓는다(몸이 둘레에 든 것과 막다른 자리는 남는다)
+        self._clean_release(m, job, ended=True)
+        if self._gap(m, entry) <= self.params.arrival_tolerance_m:
+            self._stop_wanting(m)
+            job.back_nav = False
+            self._clean_leg_done(m, job, Leg(BACK, entry, ((m.x, m.y),), ()))
+            return False
+        edges = self._way(m, entry)
+        if not edges:
+            return False
+        route = Route(entry, edges)
+        want = self._take(m, route)
+        if want is not None:
+            self._wants[m.name] = want
+            self._note_wait(m, want)
+            return False
+        m.route = route
+        self._send(m)
+        return m.goal is not None
 
     def _leg(self, kind, target, pts, end_yaw, line=-1) -> Leg:
         out = [tuple(pts[0])]
@@ -907,6 +952,11 @@ class Cleaning(CleanAvoid):
             return False
         if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK) and job.goal_id is not None:
             return True
+        if self._clean_routed(m.name):
+            # 경로 다리를 거두고 비킨다. 집으로 가기는 다음 차례에 길을 다시 짠다
+            self._cancel_goal(m)
+            self._drop_route(m)
+            self._clean_release(m, job, ended=True)
         if job.homing:
             return job.goal_id is not None or self._clean_yield_on_the_way_home(m, job, other, why)
         # 붙어 서서 기다리는 것은 옆으로 지나갈 로봇에게만이다. 쥔 지점을 기다리는 로봇에게는 비킨다
@@ -1257,6 +1307,12 @@ class Cleaning(CleanAvoid):
         job.escape_from = leaving
         self._event("WARN", "CLEAN_HOME", f"goes home to {job.home}: {why}", m.name)
         if self._clean_edge_off(m, job, self._clock(), " on the way home"):
+            return True
+        if self.params.clean_route_legs:
+            if not self._clean_route(m, job) and job.stage == BACK:
+                self._clean_note_stuck(m, job, self._clock())
+                return False
+            job.stuck_since, job.stuck_noted = None, False
             return True
         leg = self._clean_ready(m, self._back_leg(m, job, leaving), leaving)
         if leg is None:

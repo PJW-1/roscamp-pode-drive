@@ -111,6 +111,8 @@ class Watch:
             if c.name not in self._cleaners or not c.available or not c.placed:
                 continue
             for a in moving:
+                if a is c:
+                    continue  # 경로 다리를 달리는 청소 로봇 자신
                 spots = ((a.x, a.y), (c.x, c.y))
                 if math.dist(*spots) > p.near_m:
                     continue

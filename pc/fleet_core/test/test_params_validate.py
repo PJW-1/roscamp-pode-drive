@@ -49,7 +49,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_avoid", "clean_avoid_look_m", "clean_avoid_margin_m",
                                   "clean_avoid_map_age_s", "clean_avoid_costmap_topic",
                                   # 돌아가는 다리 띠 반폭(12-13 14:30): 없으면 0(다른 우회 띠와 같은 반폭)
-                                  "clean_avoid_detour_half_m"})
+                                  "clean_avoid_detour_half_m",
+                                  # 집 다리를 노드 길로(12-14): 없으면 끔
+                                  "clean_route_legs"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 

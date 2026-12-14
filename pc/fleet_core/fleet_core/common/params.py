@@ -20,7 +20,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
-                       "clean_avoid_costmap_topic", "clean_avoid_detour_half_m"})
+                       "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
+                       "clean_route_legs"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -195,6 +196,9 @@ class FleetParams:
     # footprint_radius_m + clean_detour_margin_m / 2(지금 0.185)를 쓴다. 띠 안 지도 지점 쥐기, 다른 다리 띠,
     # BLOCKED 뒤 우회는 이 값을 쓰지 않는다. 0이 아니면 몸 반지름보다 작게 둘 수 없다
     clean_avoid_detour_half_m: float = 0.0
+    # 켜면 청소 로봇의 집 다리(BACK · BACK_NAV)를 운반 로봇처럼 지도 노드 길(route)로 쥐고 Nav2 goal로 보낸다.
+    # 남이 쥔 노드는 기다리거나 다른 길로 다시 짠다. 청소 줄과 집 칸 들어가기는 그대로. 기본 끔
+    clean_route_legs: bool = False
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
