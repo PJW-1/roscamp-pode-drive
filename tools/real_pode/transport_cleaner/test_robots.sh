@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u BAG_COSTMAP bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u BAG_COSTMAP -u AISLE_FIRST bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -514,7 +514,7 @@ if ! grep -q '^clean_edge_corner_radius_m:' "$repo_yaml"; then
   check "원호 코드 없는 트리에서 demo_1214.conf는 로봇을 켜기 전에 거절(rc $rc)" \
     "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && grep -q '모서리 원호 코드가 없다' "$root/out" && echo 0 || echo 1)"
 fi
-setup; CLEAN_EDGE_EVERY= CLEAN_CORNER_R= PROFILE="$here/demo_1214.conf" run start t50d > "$root/out" 2>&1; rc=$?
+setup; CLEAN_EDGE_EVERY= CLEAN_CORNER_R= CLEAN_DOCK= PROFILE="$here/demo_1214.conf" run start t50d > "$root/out" 2>&1; rc=$?
 check "demo_1214.conf(원호 끔): 운반 로봇만 NAV_CTL=a3g(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|unset unset unset|a3g unset unset|" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
@@ -690,6 +690,60 @@ check "프로필의 BAG_COSTMAP=1을 따른다(rc $rc)" "$([ $rc = 0 ] && [ "$(b
 setup
 BAG_COSTMAP=0 PROFILE="$root/bc.prof" run start t61g > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
 check "명령행 BAG_COSTMAP=0이 프로필보다 앞선다(rc $rc)" "$([ $rc = 0 ] && [ "$(bc robot-b)" = unset ] && echo 0 || echo 1)"
+
+# 62. AISLE_FIRST(12-15): 1이면 운반 로봇 start.sh에만 붙는다(청소 로봇은 CLEANER_NAV=1이어도 안 받음). 0 · 빈 값은 안 붙임. 틀린 값은 아무 로봇도 안 켬
+aisle() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/aisle" 2>/dev/null || echo none)|"; done; echo "$out"; }
+setup; run start t62 > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "AISLE_FIRST가 없으면 로봇에 넘기지 않는다(rc $rc, $(aisle))" "$([ $rc = 0 ] && [ "$(aisle)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+setup; AISLE_FIRST=0 run start t62a > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "AISLE_FIRST=0도 넘기지 않는다(rc $rc, $(aisle))" "$([ $rc = 0 ] && [ "$(aisle)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+setup; AISLE_FIRST=1 run start t62b > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "AISLE_FIRST=1은 운반 로봇(pode1 · pode3)에만 넘긴다(rc $rc, $(aisle))" \
+  "$([ $rc = 0 ] && [ "$(aisle)" = "1|unset|1|" ] && grep -q 'pode1 시작 (AISLE_FIRST=1)' "$root/out" && grep -q '통로 먼저 1(운반 로봇만)' "$root/out" && echo 0 || echo 1)"
+setup; PARALLEL=1 CLEANER_NAV=1 AISLE_FIRST=1 NAV_CTL=rpp run start t62c > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "CLEANER_NAV=1이어도 청소 로봇은 AISLE_FIRST를 안 받는다(rc $rc, $(aisle), $(nav))" \
+  "$([ $rc = 0 ] && [ "$(aisle)" = "1|unset|1|" ] && [ "$(nav)" = "rpp unset unset|rpp unset unset|rpp unset unset|" ] && echo 0 || echo 1)"
+setup; CLEANER=pode3 AISLE_FIRST=1 run start t62d > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "CLEANER=pode3이면 pode1 · pode2에 넘긴다(rc $rc, $(aisle))" "$([ $rc = 0 ] && [ "$(aisle)" = "1|1|unset|" ] && echo 0 || echo 1)"
+for bad in 2 yes true -1 01; do
+  setup; rm -f "$root"/ssh_log.*; AISLE_FIRST=$bad FAKE_LOG="$root/ssh_log" run start t62e > "$root/out" 2>&1; rc=$?
+  check "틀린 AISLE_FIRST($bad)는 아무 로봇도 안 켜고 ssh도 안 부른다(rc $rc)" \
+    "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && grep -q 'bad AISLE_FIRST' "$root/out" && echo 0 || echo 1)"
+done
+setup; sed -i 's/AISLE_FIRST/AISLE_X/g' "$k1/start.sh"
+AISLE_FIRST=1 run start t62f > "$root/out" 2>&1; rc=$?
+check "start.sh가 AISLE_FIRST를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" \
+  "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 AISLE_FIRST를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; sed -i 's/AISLE_FIRST/AISLE_X/g' "$k2/start.sh"
+AISLE_FIRST=1 run start t62g > /dev/null 2>&1; rc=$?
+check "청소 로봇 start.sh에만 스위치가 없으면 AISLE_FIRST=1도 켠다(rc $rc, $(aisle))" "$([ $rc = 0 ] && [ "$(aisle)" = "1|unset|1|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+printf 'AISLE_FIRST=1\n' > "$root/af.prof"
+setup; PROFILE="$root/af.prof" run start t62h > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "프로필의 AISLE_FIRST=1을 따른다(rc $rc, $(aisle))" "$([ $rc = 0 ] && [ "$(aisle)" = "1|unset|1|" ] && echo 0 || echo 1)"
+setup; AISLE_FIRST=0 PROFILE="$root/af.prof" run start t62i > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "명령행 AISLE_FIRST=0이 프로필보다 앞선다(rc $rc, $(aisle))" "$([ $rc = 0 ] && [ "$(aisle)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+
+# 63. 관제 스위치가 사전 확인(make_params + 진짜 load_params)에서 거절되면 아무 로봇도 안 켠다(ssh도 안 부름)
+for sw in ETA_PROFILE=mppi ETA_PROFILE=x CLEAN_ROUTE_LEGS=1 CLEAN_SKIP_PARKED=yes CLEAN_WAIT_NEAR_M=-1 CLEAN_DOCK=true; do
+  setup; rm -f "$root"/ssh_log.*; env "$sw" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 bash "$target" start t63 > "$root/out" 2>&1; rc=$?
+  check "$sw는 로봇을 켜기 전에 거절(rc $rc)" "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && grep -q '관제 params 확인이 거절함' "$root/out" && echo 0 || echo 1)"
+done
+if grep -q '^eta_profile:' "$repo_yaml"; then
+  setup
+  ETA_PROFILE=mppi run start t63b > "$root/out" 2>&1
+  check "ETA_PROFILE=mppi는 load_params 거절 이유를 찍는다" "$(grep -q 'load_params 거절' "$root/out" && echo 0 || echo 1)"
+fi
+setup; ETA_PROFILE=rpp CLEAN_ROUTE_LEGS=true CLEAN_SKIP_PARKED=true CLEAN_WAIT_NEAR_M=0 run start t63c > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "ETA rpp · 새 관제 스위치를 줘도 시작한다(rc $rc)" "$([ $rc = 0 ] && grep -q 'eta_profile=rpp' "$root/out" && grep -q 'clean_route_legs=true' "$root/out" && echo 0 || echo 1)"
+# 프로필 demo_1214.conf: 내일 값
+setup; PROFILE="$here/demo_1214.conf" run start t63d > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "demo_1214.conf 그대로 시작한다: 관제 스위치 · a3g · 통로 먼저 0(rc $rc, $(nav), $(aisle))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|unset unset unset|a3g unset unset|" ] && [ "$(aisle)" = "unset|unset|unset|" ] \
+     && grep -q 'dock_node_robots' "$root/out" && grep -q 'clean_home_dock=true' "$root/out" && grep -q 'clean_route_legs=true' "$root/out" \
+     && grep -q 'clean_skip_parked=true' "$root/out" && grep -q 'clean_wait_near_m=0' "$root/out" && grep -q 'eta_profile=rpp' "$root/out" \
+     && echo 0 || echo 1)"
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh
