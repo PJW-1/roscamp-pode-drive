@@ -935,3 +935,51 @@ def test_a_mppi_timed_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="mppi_timed must be true or false"):
         _expand("false", mppi_timed="1")
+
+
+# ---- 시연 묶음(12-14) goal_controller: Nav2 goal을 params에 있는 다른 controller로 ----
+A3G = "FollowPathMPPI_G_settle_A3_e_f_g"
+
+
+def _params_with(tmp_path, name):
+    """패키지 nav2_params.yaml에 name 블록(FollowPath 사본)과 목록 항목을 더한 사본."""
+    data = yaml.safe_load((PKG / "params" / "nav2_params.yaml").read_text(encoding="utf-8"))
+    server = data["controller_server"]["ros__parameters"]
+    server["controller_plugins"] = [*server["controller_plugins"], name]
+    server[name] = dict(server["FollowPath"])
+    path = tmp_path / "nav2_params.yaml"
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    return str(path)
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_without_goal_controller_the_tree_is_the_package_file(value):
+    more = {} if value is None else {"goal_controller": value}
+    _, found = _expand("false", **more)
+    tree = _bt_xml(found)
+    assert Path(tree).parent.name == "bt"
+    assert _selector(tree) == "FollowPathGoal"
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+@pytest.mark.parametrize("keep", ["false", "true"])
+def test_goal_controller_drives_nav2_goals_with_the_named_block(tmp_path, composition, keep):
+    _, found = _expand(composition, plan_keep=keep, params_file=_params_with(tmp_path, A3G),
+                       goal_controller=A3G)
+    tree = _bt_xml(found)
+    assert _selector(tree) == A3G
+    keep_server = 'server_name="compute_path_keep"' in Path(tree).read_text(encoding="utf-8")
+    assert keep_server is (keep == "true")
+
+
+def test_a_goal_controller_missing_from_the_params_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="goal_controller"):
+        _expand("false", goal_controller=A3G)
+
+
+def test_goal_controller_and_mppi_timed_together_stop_the_launch(tmp_path):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="goal_controller"):
+        _expand("false", params_file=_params_with(tmp_path, A3G), goal_controller=A3G,
+                mppi_timed="true")
