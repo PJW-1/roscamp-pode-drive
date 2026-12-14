@@ -42,8 +42,10 @@ def departures(robot_dir, tag, rob):
         m = deserialize_message(data, get_message(types[f'/{rob}/state']))
         p = (m.pose.x, m.pose.y)
         inside = math.hypot(p[0] - 0.31, p[1] - 0.90) < 0.08
-        if anchor is not None and math.dist(p, anchor[0]) < 0.005:
-            if inside and ts - anchor[1] >= 1.0:
+        if not inside:
+            anchor = None  # 머문 시간은 O 둘레 안에서만 센다
+        elif anchor is not None and math.dist(p, anchor[0]) < 0.005:
+            if ts - anchor[1] >= 1.0:
                 still = ts
         else:
             anchor = (p, ts)
