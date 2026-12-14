@@ -20,6 +20,8 @@
 #   12-10 도구가 넘기는 MPPI_A3=g는 NAV_CTL=a3g와 같다(둘을 함께 주면 거절)
 #   전역 계획기는 NAV_PLANNER=navfn|smac2d start.sh ...  (smac2d는 운반 로봇만, nav2_smac_planner가 깔려 있어야)
 #   local costmap 팽창은 LOCAL_INFLATION=<cost_scaling_factor>,<inflation_radius> start.sh ...  (예: 100,0.0875)
+#   통로 먼저는 AISLE_FIRST=1 start.sh ...  (운반 로봇만. 전역 장애물 층을 끈 채 통로로 가 보고 막히면 켠다.
+#   pode_aisle_first가 깔려 있어야. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -40,7 +42,7 @@ if [ -n "$nomo" ]; then
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI; do
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -127,6 +129,17 @@ case $mppi in
   1) mppi=true ;;
   *) echo "bad MPPI: use 1 (or unset/0)"; exit 2 ;;
 esac
+# AISLE_FIRST는 1이면 통로 먼저(aisle_first:=true), 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+aisle=${AISLE_FIRST:-0}
+case $aisle in
+  0) aisle= ;;
+  1) aisle=true ;;
+  *) echo "bad AISLE_FIRST: use 1 (or unset/0)"; exit 2 ;;
+esac
+# 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
+if [ -n "$aisle" ] && [ -n "$wall" ]; then
+  echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
 # 청소 로봇은 Nav2 goal로 달리지 않아 잴 것이 없다
 if [ -n "$mppi" ] && [ -n "$wall" ]; then
   echo "MPPI=1 does not take CLEANER=1 (the cleaner drives no Nav2 goal)"; exit 2
@@ -224,9 +237,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${11}" ] || extra+=(mppi_timed:=true)
   [ -z "${12}" ] || extra+=(loc_trust:="${12}")
   [ -z "${13}" ] || extra+=(goal_controller:="${13}")
+  [ -z "${14}" ] || extra+=(aisle_first:=true)
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
@@ -249,5 +263,6 @@ else
   echo "started (speed $speed m/s, group $(cat logs/launch.pid)), log $PWD/$log"
   [ -z "$rlp" ] || echo "rl policy $rlp loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)"
   [ -z "$goal" ] || echo "nav ctl $navctl: Nav2 goals start with $goal (FollowPathGoal stays selectable)"
+  [ -z "$aisle" ] || echo "aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)"
   [ "$navctl" != tb ] || echo "nav ctl tb: FollowPathMPPI_G_settle_A3_e_f_g is loaded too; switch back with the controller selector topic"
 fi

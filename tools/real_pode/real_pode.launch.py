@@ -37,7 +37,8 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller")
+             "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
+             "aisle_first")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -139,6 +140,10 @@ def generate_launch_description():
                                           " 있어야. start.sh NAV_CTL이 준다)"),
         DeclareLaunchArgument("loc_trust", default_value="true",
                               description="시작 자리 확인(pode_fsm). false면 끈다"),
+        DeclareLaunchArgument("aisle_first", default_value="false",
+                              description="true면 통로 먼저: 전역 costmap 장애물 층을 끈 채"
+                                          " 통로로 가 보고, 5 s 동안 0.05 m 못 가면 켜서"
+                                          " 돌아간다(pode_aisle_first가 깔려 있어야)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         # ---- 제조사 bringup ----
         GroupAction([

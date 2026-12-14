@@ -983,3 +983,72 @@ def test_goal_controller_and_mppi_timed_together_stop_the_launch(tmp_path):
     with pytest.raises((ValueError, SubstitutionFailure), match="goal_controller"):
         _expand("false", params_file=_params_with(tmp_path, A3G), goal_controller=A3G,
                 mppi_timed="true")
+
+
+# ---- 통로 먼저(aisle_first): 기본 끔. 켜면 전역 장애물 층을 끄고 pode_aisle_first 노드를 띄운다 ----
+def _aisle_first(found):
+    return [n for n, _ in found if n.node_name == "/pode1/aisle_first"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_without_aisle_first_no_node_and_the_global_obstacle_layer_stays_on(value, composition):
+    more = {} if value is None else {"aisle_first": value}
+    _, found = _expand(composition, **more)
+    assert not _aisle_first(found)
+    if composition == "false":
+        planner = [n for n, _ in found][NAMES.index("planner_server")]
+        assert _global_costmap(planner)["obstacle_layer"]["enabled"] is True
+
+
+def test_aisle_first_turns_off_only_the_global_obstacle_layer_and_starts_the_node():
+    _, plain = _expand("false")
+    _, found = _expand("false", aisle_first="true")
+    [node] = _aisle_first(found)
+    assert node.node_package == "pode_aisle_first" and node.node_executable == "aisle_first"
+    assert node.expanded_remapping_rules == [("/tf", "tf"), ("/tf_static", "tf_static")]
+    planner = [n for n, _ in found][NAMES.index("planner_server")]
+    aisle = _param_files(planner)["pode1"]
+    before = _param_files([n for n, _ in plain][NAMES.index("planner_server")])["pode1"]
+    layer = aisle["global_costmap"]["global_costmap"]["ros__parameters"]["obstacle_layer"]
+    assert layer["enabled"] is False
+    layer["enabled"] = True
+    assert aisle == before  # 다른 값은 모두 같다(지역 costmap의 장애물 층 포함)
+    assert aisle["local_costmap"]["local_costmap"]["ros__parameters"]["obstacle_layer"][
+        "enabled"] is True
+
+
+def test_the_composed_global_costmap_gets_aisle_first_too():
+    _, found = _expand("true", aisle_first="true")
+    assert len(_aisle_first(found)) == 1
+    [container] = [n for n, _ in found if isinstance(n, ComposableNodeContainer)]
+    assert _global_costmap(container)["obstacle_layer"]["enabled"] is False
+
+
+def test_an_aisle_first_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="aisle_first must be true or false"):
+        _expand("false", aisle_first="yes")
+
+
+@pytest.mark.parametrize("sim_time", ["true", "false"])
+def test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time(sim_time):
+    # 노드 파라미터 파일에는 전역 파라미터가 보이지 않으므로(훑기만 하는 이 시험 방식), 노드가 놓인 무리에
+    # PushROSNamespace(namespace)와 SetParameter(use_sim_time)가 노드보다 앞에 있는지 본다
+    from launch.utilities import perform_substitutions
+    from launch_ros.actions import PushRosNamespace, SetParameter
+    context = launch.LaunchContext()
+    context.launch_configurations.update({"namespace": "pode3", "use_sim_time": sim_time})
+
+    def is_aisle(action):
+        return isinstance(action, Node) and action.node_package == "pode_aisle_first"
+
+    groups = [e.get_sub_entities() for e in _launch_description().entities
+              if isinstance(e, launch.actions.GroupAction)]
+    [subs] = [s for s in groups if any(is_aisle(a) for a in s)]
+    before = subs[:next(i for i, a in enumerate(subs) if is_aisle(a))]
+    [ns] = [a for a in before if isinstance(a, PushRosNamespace)]
+    assert perform_substitutions(context, ns.namespace) == "pode3"
+    params = {perform_substitutions(context, a.name): perform_substitutions(context, a.value)
+              for a in before if isinstance(a, SetParameter)}
+    assert params == {"use_sim_time": sim_time}
