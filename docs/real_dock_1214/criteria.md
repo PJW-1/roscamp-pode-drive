@@ -6,11 +6,20 @@ PC 대역이 아니라 실제 마커 도킹 노드(`pode_dock`)로 끝까지 하
 - 시험 단계: 실물(이 기능은 카메라 · 마커 · 실제 바닥이 있어야 확인된다. 팀원 단독 도킹 시험은 끝났고, 관제와 함께 도는 것은 처음)
 - PC: 팀 저장소 로컬 브랜치 `test/dock-real-2026-12-14`(89e84cde0와 같은 트리, ff7b1a85b) 빌드본 `~/gg_build/dock-test-1214`
 - 로봇: C(`8e95427a`) 그대로, `robots.sh`가 `DOCK_STUB=1`로 띄움
-- 프로필: `demo_1214.conf` 위에 `DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1`만 덮어씀
+- 프로필: `demo_1214.conf` 위에 `DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1`, 그리고 사용자 수정으로 `NAV_CTL=rpp`를 덮어씀
 - `clean_route_legs`: 이 트리에 키가 없어 꺼짐(지금 동작)
 - 도킹 노드: 키트가 세 대 모두 띄운다(`dock_node_robots:=pode1 pode2 pode3`). `camera_rx`도 세 대 모두 띄운다
 - PC 망 설정: PC 프로세스(camera_rx, 관제 · 도킹 노드, bag, CLI)에만 Fast DDS SHM 16 MB 프로필(`shm16.xml`)을 준다.
   기본 설정에서 영상 수신이 7.6 ~ 9.6 Hz였고, 이 프로필로 세 대 모두 17.2 Hz, 최대 간격 0.07 s였다(팀원 시험 조건과 같음)
+
+## 판 전 사용자 수정(12-14 16:5x, 관제를 띄우기 전)
+
+- 출고(O)는 오른쪽으로 90° 돌지 않는다. 급행에서 서쪽으로 와 정면(서쪽 벽)의 ArUco ID 3을 보고 그대로 도킹한다.
+  팀 브랜치 로컬 커밋 da3a25ff8: 관제 마커 표에 ID 3(정면 도킹, 카메라~마커 0.18 m에서 끝, 돌지 않음)을 더하고
+  O를 `wall: west, at: 0.887, front_m: 0.285`로 옮겼다. O 끝 자리 (0.213, 0.887), 앞 자리 O_F (0.285, 0.887), 둘 다 서쪽 보기.
+  마커 y(0.887)는 급행 줄 높이로 둔 값이고 현장에서 재지 않았다(도킹 노드는 마커를 보고 옆을 맞춘다)
+- 주행은 RPP(`NAV_CTL=rpp`, 시연 프로필 a3g 위에 덮어씀)
+- 판정 표의 "도킹 O"는 ID 3 정면 도킹으로 읽는다
 
 ## 판 전에 알고 있는 것
 
