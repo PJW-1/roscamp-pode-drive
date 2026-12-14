@@ -119,8 +119,6 @@ REVERSE_CONTROLLER = "FollowPathReverse"
 GOAL_CONTROLLER = "FollowPathGoal"
 # 비교용 Nav2 goal MPPI(ControllerSelector로 고를 때만 씀). 속도 상한은 vx_max
 MPPI_CONTROLLER = "FollowPathMPPI"
-# RL 주행 정책(nav_overrides로만 띄움). 속도 상한은 max_linear_vel
-RL_PLUGIN = "pode_rl_controller::FollowPathRL"
 # ---- 회피 패키지 ----
 AVOIDANCE_PACKAGE = "pode_avoidance"
 AVOIDANCE_FILE = Path("params") / "avoidance.yaml"
@@ -282,12 +280,6 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
             if "time_steps" in mppi:
                 capped["time_steps"] = round(int(mppi["time_steps"]) * own / capped["vx_max"])
             controllers[MPPI_CONTROLLER] = capped
-        for name, rl in list(controllers.items()):
-            if isinstance(rl, dict) and RL_PLUGIN in (rl.get("plugin"),
-                                                      rl.get("primary_controller")):
-                own = float(rl.get("max_linear_vel", 0.0))
-                top = min(own, float(max_speed)) if own > 0 else float(max_speed)
-                controllers[name] = {**rl, "max_linear_vel": top}
     out.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return out
 

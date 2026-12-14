@@ -98,13 +98,6 @@ ARGS = {
     "cleaner_plan_keep": ("true", "false면 청소 로봇(cleaners)만 길 유지를 끈다(Nav2 기본 트리, pode_fsm은"
                                    " plan, 길 유지 노드 없음). 운반 로봇은 plan_keep을 따른다."
                                    " 기본 true: plan_keep 그대로(12-12 cartq: 다시 보낸 goal에 56 s 전 길)"),
-    "nav_rl": ("", "로봇마다 RL controller 둘을 더한다(비교용): FollowPathRL은 RotationShim으로"
-                   " 감싼 정책, FollowPathRLAlone은 감싸지 않은 정책. rl과 rl_shim은 같은 설정"
-                   " nav_overrides/follow_path_rl.yaml(정책 store_arena_4b), rl_acd3은 정책만"
-                   " store_arena_acd3, rl_demohist는 정책만 store_arena_demohist,"
-                   " rl_std는 정책만 store_arena_std, rl_demohist2는 정책만 store_arena_demohist2,"
-                   " rl_demohistsym은 정책만 store_arena_demohistsym."
-                   " Nav2 goal에 쓰려면 controller 선택 토픽으로 고른다. 비면 없음"),
     "nav_bt_xml": ("", "로봇마다 navigate_to_pose 행동 트리(pode_nav_config/bt의 파일 이름이나 절대"
                        " 경로, 비교용). 비면 plan_keep에 따라 기본 트리나 길 유지 트리"),
     "nav_overrides": ("", "로봇마다 Nav2 설정 위에 깊이 덮을 yaml 파일(주행 값 비교용). 비면 없음."
@@ -147,27 +140,6 @@ def flag(text: str, name: str) -> bool:
     if value not in ("true", "false", "1", "0"):
         raise ValueError(f"{name} must be true or false, got {text!r}")
     return value in ("true", "1")
-
-
-# RL 기본은 shim으로 감싼 정책이라 설정 파일은 하나다. rl_shim은 예전 명령이 돌게 남긴 같은 뜻
-RL_FILES = {"rl": "follow_path_rl.yaml", "rl_shim": "follow_path_rl.yaml",
-            "rl_acd3": "follow_path_rl_acd3.yaml",  # rl_acd3: 정책만 store_arena_acd3
-            "rl_demohist": "follow_path_rl_demohist.yaml",  # 정책만 store_arena_demohist
-            "rl_std": "follow_path_rl_std.yaml",  # 정책만 store_arena_std
-            "rl_demohist2": "follow_path_rl_demohist2.yaml",  # 정책만 store_arena_demohist2
-            "rl_demohistsym": "follow_path_rl_demohistsym.yaml"}  # 정책만 store_arena_demohistsym
-
-
-def rl_overrides_of(choice: str) -> dict | None:
-    """launch 인자 nav_rl: 비면 None, RL_FILES의 이름이면 저장소의 그 RL 설정 파일(nav_overrides의
-    plugin 막음은 사용자 파일에만 건다. 이 파일은 새 controller FollowPathRL, FollowPathRLAlone만 더한다)."""
-    choice = choice.strip()
-    if not choice:
-        return None
-    if choice not in RL_FILES:
-        raise ValueError(f"nav_rl must be one of {sorted(RL_FILES)} or empty, got {choice!r}")
-    path = launch_parts.share("fleet_gz_sim") / "nav_overrides" / RL_FILES[choice]
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 def bt_xml_of(name: str) -> str:
@@ -431,16 +403,6 @@ def _start(context):
                              value("battery_low_pct"))
     max_speed = launch_parts.speed_of(value("nav_max_speed"))
     nav_overrides = overrides_of(value("nav_overrides"))
-    rl = rl_overrides_of(value("nav_rl"))
-    if rl is not None:
-        # 사용자가 controller 목록을 주었으면 그 목록 뒤에 RL controller 둘만 더한다
-        mine = ((nav_overrides or {}).get("controller_server") or {}).get(
-            "ros__parameters", {}).get("controller_plugins")
-        if mine is not None:
-            rl["controller_server"]["ros__parameters"]["controller_plugins"] = (
-                list(mine) + [name for name in ["FollowPathRL", "FollowPathRLAlone"]
-                              if name not in mine])
-        nav_overrides = launch_parts.merge(nav_overrides or {}, rl)
     late = late_of(value("nav_late"), poses)
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)
