@@ -1,0 +1,4 @@
+1214_s5_rpp2  pode1 움직인   107 s | cmd_vel p50   50 p95   59 최대   171 ms | amcl_pose p50  300 p95 1308 최대 134603 ms | scan p50  101 p95  106 최대   112 ms | odom p50   33 p95   40 최대    57 ms |
+1214_s5_rpp2  pode3 움직인   100 s | cmd_vel p50   50 p95   57 최대   287 ms | amcl_pose p50  299 p95 1307 최대 68691 ms | scan p50  101 p95  106 최대   113 ms | odom p50   33 p95   39 최대    50 ms |
+1214_s5_a3g   pode1 움직인   106 s | cmd_vel p50   50 p95   66 최대   260 ms | amcl_pose p50  301 p95 1310 최대 138545 ms | scan p50  101 p95  107 최대   117 ms | odom p50   34 p95   41 최대    59 ms |
+1214_s5_a3g   pode3 움직인   106 s | cmd_vel p50   50 p95   64 최대   320 ms | amcl_pose p50  296 p95 1592 최대 64404 ms | scan p50  101 p95  106 최대   115 ms | odom p50   33 p95   40 최대    54 ms |

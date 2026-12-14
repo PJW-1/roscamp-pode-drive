@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# 3단계 다시(세 대, clean_route_legs 켬): 관제만 feat/clean-route-legs-2026-12-14 cdc4fcb0의 fleet_core(덧씌운 설치)로 띄운다.
+# params는 3단계 키트가 만든 시연 프로필 params에 clean_route_legs: true 한 줄만 더한다. 인자는 키트 fleet.sh와 같다
+set -o pipefail
+source ~/real_1214/step3r/env.sh || exit 1          # c-1214-pc, pc_env(SUPER), HOSTS, TAG
+source ~/ros2camp/wt/c-1214-pc/tools/real_pode/pc_env.sh || exit 1   # 관제는 SUPER 없이
+source ~/real_1214/step3r/install_route/setup.bash || exit 1
+OUT=~/iponic_runs/transport_cleaner
+BASE=$OUT/fleet_params_1214_s3.yaml; P=$OUT/fleet_params_$TAG.yaml
+[ -e "$P" ] && { echo "멈춤: $P가 이미 있다. TAG를 바꾼다"; exit 1; }
+cat "$BASE" > "$P" && echo "clean_route_legs: true        # 12-14 3단계 다시: 청소 로봇 집 다리를 노드 길 + Nav2 goal로" >> "$P" \
+  || { rm -f "$P"; echo "멈춤: params를 못 만듦"; exit 1; }
+python3 - "$BASE" "$P" <<'PY' || { rm -f "$P"; echo "멈춤: params 확인 실패"; exit 1; }
+import sys, fleet_core
+from dataclasses import asdict
+from fleet_core.common.params import load_params
+a, b = asdict(load_params(sys.argv[1])), asdict(load_params(sys.argv[2]))
+diff = {k for k in a if a[k] != b[k]}
+print("fleet_core", fleet_core.__file__, "| 3단계 params와 다른 키", sorted(diff))
+assert diff == {"clean_route_legs"} and b["clean_route_legs"] is True
+assert fleet_core.__file__.startswith("/home/ane/real_1214/step3r/install_route/"), "덧씌운 fleet_core가 아니다"
+PY
+( set -C; : > "$OUT/fleet_$TAG.jsonl" ) 2>/dev/null || { rm -f "$P"; echo "멈춤: fleet_$TAG.jsonl이 이미 있다"; exit 1; }
+echo "== $(date +%T) 관제 $TAG (fleet_core cdc4fcb0 덧씌움, 로봇 $(echo ${HOSTS} | sed 's/=[^ ]*//g'), domain $ROS_DOMAIN_ID)"
+exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
+  robots:="pode2 pode1 pode3" cleaners:=pode2 map_file:=v7 scenario:=real_three_orders monitor:=false \
+  dock_wait_robots:="pode2 pode1 pode3" params_file:="$P" record:="$OUT/fleet_$TAG.jsonl" \
+  result_dir:="$OUT/result_$TAG"
