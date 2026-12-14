@@ -493,8 +493,9 @@ for case in "|unset unset unset" "KEEP_TIMED=0|unset unset unset" "KEEP_TIMED=1|
   setup; env ${case%%|*} PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
     bash "$target" start t48k > "$root/out" 2>&1; rc=$?
   lab=${case%%|*}
+  said=0; [[ $lab == *KEEP_TIMED=1* ]] && { grep -q '^길 유지 시간 조건: KEEP_TIMED=1' "$root/out" || said=1; }
   check "${lab:-스위치 없음}: 시간 조건은 ${case#*|}(rc $rc, $(kt))" \
-    "$([ $rc = 0 ] && [ "$(kt)" = "${case#*|}" ] && echo 0 || echo 1)"
+    "$([ $rc = 0 ] && [ "$(kt)" = "${case#*|}" ] && [ $said = 0 ] && echo 0 || echo 1)"
   run stop > /dev/null 2>&1
 done
 # 로봇의 start.sh가 그 스위치를 모르면(스위치 없는 묶음) 사전 확인에서 멈춰 어느 로봇도 켜지 않는다(먼저 켜는 청소 로봇도)
