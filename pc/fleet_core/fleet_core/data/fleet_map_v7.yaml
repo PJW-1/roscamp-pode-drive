@@ -92,7 +92,8 @@ nodes:
   O_IN: {x: 0.41, y: 0.64, kind: wait, yaw_deg: 92.37}
   # 급행 서쪽 끝 출고 대기 자리. 선 로봇이 급행을 쥐고, 출고가 비면 O로 들어간다.
   O_X: {x: 0.66, y: 0.882, kind: wait, yaw_deg: 180}
-  O_OUT: {x: 0.18, y: 0.64, kind: fork}
+  # 12-14: 꺾는 점과 함께 동쪽으로 2 cm 옮겼다(3대 다시 판에서 O를 나와 꺾다 서쪽 벽에 닿음)
+  O_OUT: {x: 0.20, y: 0.64, kind: fork}
   # 가운데 통로 동쪽 끝 우회 지점
   M_E: {x: 1.645, y: 0.55, kind: fork}
   # 남쪽 진열대 틈 아래 중간 지점(해결안 B). 나눈 goal에만 쓰고, 지도 이음은 Q2와만 있다
@@ -127,7 +128,7 @@ paths:  # 고정 경로(FollowPath 선). [x, y]는 꺾는 점
   out_front: {points: [O_IN, [0.42, 0.78], O_F]}
   front_out_o: {points: [O_F, O_OUT]}                  # 앞 자리에서 도킹하지 않고 떠날 때만
   # 출고에서 나오기: 후진 없이 서쪽으로 갔다가 남쪽으로 꺾어 O_OUT으로
-  out_out: {points: [O, [0.18, 0.854], O_OUT]}
+  out_out: {points: [O, [0.20, 0.854], O_OUT]}
   bay_in_1: {points: [E-1, P-1], reverse: true}        # 충전 칸: 후진으로 들어가 북쪽을 보고 선다(도크 앞 자리를 끈 때)
   bay_in_2: {points: [E-2, P-2], reverse: true}
   bay_in_3: {points: [E-3, P-3], reverse: true}
