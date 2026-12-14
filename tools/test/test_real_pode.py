@@ -418,8 +418,8 @@ def test_start_refuses_a_bad_keep_timed(tmp_path, extra, said):
 
 
 def test_real_launch_declares_plan_keep_timed_default_false():
-    _need_launch()
     import importlib.util
+    _need_launch()
     from launch.actions import DeclareLaunchArgument
     spec = importlib.util.spec_from_file_location("real_pode_launch", KIT / "real_pode.launch.py")
     module = importlib.util.module_from_spec(spec)

@@ -156,6 +156,15 @@ class Timed:
         else:
             self._left = self._clean_since = None
 
+    def answered(self, look, verdict, rest, now_s):
+        """답을 돌려준 요청만 알린다(rest = 그때의 남은 길)."""
+        if look == SAME:
+            self.same()
+        elif look not in (OFF, OTHER):
+            self.fresh()
+        elif verdict != KEEP:
+            self.changed(verdict, rest, now_s)
+
     # ---- ② 떠난 길의 남은 부분(return_s 동안만) ----
     def left_rest(self, robot, now_s):
         if self._left is None or now_s - self._left[1] >= self.timing.return_s:
@@ -200,3 +209,35 @@ class Timed:
         if verdict == SHORTER and any(distance_to(new, s[:2]) <= t.memory_m for s in self.spots):
             return KEEP, REMEMBERED
         return verdict, None
+
+
+# ---- 요청 하나의 판정(노드와 bag 재생이 같이 쓴다) ----
+@dataclass(frozen=True)
+class Choice:
+    look: str  # first_look 결과
+    verdict: str  # FRESH · SAME이면 그대로, KEEP이면 남은 길을 돌려줌, 그 밖은 새 길로 바꿈
+    start: int  # 남은 길이 시작하는 지켜 둔 길의 점
+    found: object  # 남은 길 막힘(OPEN · UNKNOWN · (x, y, 값))
+    note: str | None  # 시간 조건이 바꿈을 막은 까닭(HELD · NO_RETURN · REMEMBERED)
+
+
+def choose(kept, kept_goal, new, goal, grid, grid_old: bool, now_s: float,
+           rules: Rules = DEFAULT, blocked_cost: int = 99, timed=None) -> Choice:
+    look, start = first_look(kept, kept_goal, new, goal, rules)
+    if look not in (OFF, OTHER):
+        return Choice(look, look, start, UNKNOWN, None)
+    rest = kept[start:]
+    found = UNKNOWN
+    if look == OFF:
+        verdict = OFF
+    else:
+        found = UNKNOWN if grid_old else check_route(grid, rest, blocked_cost)
+        valid = None if found == UNKNOWN else found == OPEN
+        verdict = second_look(rest, new, valid, rules)
+    note = None
+    if timed is not None:
+        left = timed.left_rest(new[0], now_s)
+        left_found = (UNKNOWN if left is None or grid_old
+                      else check_route(grid, left, blocked_cost))
+        verdict, note = timed.judge(verdict, found, new, now_s, left_found)
+    return Choice(look, verdict, start, found, note)

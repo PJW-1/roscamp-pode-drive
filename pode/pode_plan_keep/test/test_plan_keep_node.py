@@ -359,9 +359,9 @@ def test_timed_does_not_go_back_through_a_spot_that_was_blocked(ros):
 
 
 def test_a_change_counts_only_when_answered_and_a_failure_forgets_it(ros):
-    from pode_plan_keep.route import BLOCKED
+    from pode_plan_keep.route import BLOCKED, OTHER
     keeper, _, _ = ros(Parameter("timed", value=True))
-    keeper._remember(as_path(EAST), GOAL, (BLOCKED, [(0.0, 0.0), (1.0, 0.0)]))
+    keeper._remember(as_path(EAST), GOAL, (OTHER, BLOCKED, [(0.0, 0.0), (1.0, 0.0)]))
     assert keeper.timed.left_rest((0.0, 0.0), keeper._now()) is not None
     keeper._remember(None, None)  # planner 실패 · 오류: 지켜 둔 길과 함께 잊는다
     assert keeper.timed.left_rest((0.0, 0.0), keeper._now()) is None

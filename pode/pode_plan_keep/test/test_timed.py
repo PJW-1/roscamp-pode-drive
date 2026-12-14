@@ -18,6 +18,7 @@ from pode_plan_keep.route import (
     UNKNOWN,
     Timed,
     Timing,
+    choose,
 )
 
 STEP = 0.05
@@ -192,3 +193,39 @@ def test_verdicts_other_than_blocked_and_shorter_pass_through():
     timed = Timed(TIMING)
     for verdict in (KEEP, OFF, "silent"):
         assert timed.judge(verdict, OPEN, NORTH, 10.0) == (verdict, None)
+
+
+# ---- choose: 노드와 bag 재생이 같이 쓰는 요청 하나의 판정 ----
+def _grid(cells=()):
+    from pode_plan_keep.route import Grid
+    data = [0] * (40 * 40)
+    for x, y in cells:
+        data[math.floor((y + 0.525) / 0.05) * 40 + math.floor((x + 0.525) / 0.05)] = 99
+    return Grid(-0.525, -0.525, 0.0, 0.05, 40, 40, data)
+
+
+def test_choose_without_timing_is_the_old_rule():
+    got = choose(EAST, GOAL, NORTH, GOAL, _grid([(0.51, 0.01)]), False, 10.0)
+    assert (got.look, got.verdict, got.note) == ("other", BLOCKED, None)
+    assert got.found[:2] == pytest.approx((0.5, 0.0))
+    got = choose(EAST, GOAL, NORTH, GOAL, _grid(), False, 10.0)
+    assert (got.verdict, got.found) == (KEEP, OPEN)
+    got = choose(EAST, GOAL, NORTH, GOAL, _grid([(0.51, 0.01)]), True, 10.0)  # 묵은 격자
+    assert (got.verdict, got.found) == ("silent", UNKNOWN)
+    assert choose(EAST, GOAL, EAST, GOAL, None, False, 10.0).verdict == "same"
+
+
+def test_choose_with_timing_holds_then_reports_the_change():
+    timed = Timed(TIMING)
+    grid = _grid([(0.51, 0.01)])
+    around = line((0.0, 0.0), (0.0, 1.4), (1.0, 1.4), GOAL)  # 2.8 m(격자 안), EAST는 2.0 m
+    got = choose(EAST, GOAL, around, GOAL, grid, False, 10.0, timed=timed)
+    assert (got.verdict, got.note) == (KEEP, HELD)
+    timed.answered(got.look, got.verdict, EAST[got.start:], 10.0)
+    got = choose(EAST, GOAL, around, GOAL, grid, False, 12.0, timed=timed)
+    assert (got.verdict, got.note) == (BLOCKED, None)
+    timed.answered(got.look, got.verdict, EAST[got.start:], 12.0)
+    # 깜빡임이 꺼져 더 짧은 EAST가 다시 나와도 떠난 길이 hold_s 동안 깨끗해야 한다
+    got = choose(around, GOAL, EAST, GOAL, _grid(), False, 13.0, timed=timed)
+    assert (got.verdict, got.note) == (KEEP, NO_RETURN)
+    assert choose(around, GOAL, EAST, GOAL, _grid(), False, 13.0).verdict == SHORTER  # 끄면 바로
