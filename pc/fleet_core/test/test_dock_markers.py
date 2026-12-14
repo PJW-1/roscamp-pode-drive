@@ -5,13 +5,14 @@ import math
 import pytest
 import yaml
 from fleet_core.fleet_map import FleetMap, FleetMapError, load_fleet_map
-from fleet_core.fleet_map.markers import PARK, SIDE, _Dist, _end_pose
+from fleet_core.fleet_map.markers import FRONT, PARK, SIDE, _Dist, _end_pose
 
 V7 = load_fleet_map("v7")
 RAW = yaml.safe_load(V7.source_text)
 # 도킹 노드 기본값(aruco_parking_integrated): 측면은 카메라~벽 0.06, 옆으로 0.03, 주차는 카메라~마커 0.15에서 0.08 후진
+# 정면 주차(ID 3)는 카메라~마커 0.18에서 끝난다(target_forward_front_m)
 DIST = _Dist(camera_m=0.033, wall_m=0.06, step_m=0.03, approach_m=0.10, park_camera_m=0.15,
-             reverse_m=0.08)
+             reverse_m=0.08, front_camera_m=0.18)
 
 
 def with_markers(change):
@@ -35,8 +36,16 @@ def test_a_parking_dock_ends_straight_out_of_the_marker_facing_away():
     assert (x, y) == pytest.approx((0.12, 0.103)) and math.degrees(yaw) == pytest.approx(90.0)
 
 
+def test_a_front_dock_ends_straight_out_of_the_marker_facing_it():
+    # 서쪽 벽 마커(안쪽 방향 동쪽): 카메라~마커 0.18 + 카메라 0.033, 마커를 본다(서쪽)
+    x, y, yaw = _end_pose(DIST, FRONT, 0.0, 0.0, 0.887)
+    assert (x, y) == pytest.approx((0.213, 0.887))
+    assert abs(math.remainder(yaw - math.pi, math.tau)) < 1e-9
+
+
 def test_the_v7_docks_are_where_docking_ends():
-    for name, pose, yaw in (("W", (1.887, 0.495), 90.0), ("O", (0.285, 0.887), 180.0),
+    # 12-14 사용자: 출고(O)는 서쪽 벽 정면 마커 ID 3. 급행에서 서쪽으로 와 앞 자리에서 돌지 않고 도킹한다
+    for name, pose, yaw in (("W", (1.887, 0.495), 90.0), ("O", (0.213, 0.887), 180.0),
                             ("P-1", (0.12, 0.103), 90.0), ("P-3", (0.64, 0.103), 90.0)):
         assert V7.node_pose(name) == pytest.approx(pose), name
         assert abs(math.remainder(math.radians(yaw) - V7.nodes[name].yaw, math.tau)) < 1e-9
@@ -44,7 +53,8 @@ def test_the_v7_docks_are_where_docking_ends():
 
 def test_made_fronts_stand_on_the_marker_line_at_front_m():
     assert V7.node_pose("W_F") == pytest.approx((1.98 - 0.15, 0.465))
-    assert V7.node_pose("O_F") == pytest.approx((0.315, 0.98 - 0.15))
+    assert V7.node_pose("O_F") == pytest.approx((0.285, 0.887))
+    assert abs(math.remainder(V7.nodes["O_F"].yaw - math.pi, math.tau)) < 1e-9
     assert V7.nodes["W_F"].zone == "WORK_DOCK" and V7.nodes["O_F"].zone == "OUT_DOCK"
 
 
@@ -57,7 +67,8 @@ def test_moving_a_marker_moves_its_dock_and_front():
 
 
 @pytest.mark.parametrize("change, match", [
-    (lambda m: m["docks"]["W"].update(id=3), "id must be"),
+    (lambda m: m["docks"]["W"].update(id=4), "id must be"),
+    (lambda m: m["docks"]["O"].update(front_m=0.20), "closer than the docking start"),
     (lambda m: m["docks"]["W"].update(wall="up"), "wall must be"),
     (lambda m: m["docks"]["W"].update(kind="fork"), "kind must be"),
     (lambda m: m["docks"]["W"].update(at="x"), "at must be"),
