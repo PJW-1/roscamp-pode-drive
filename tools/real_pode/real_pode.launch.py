@@ -37,7 +37,7 @@ PARAMS = HERE / "params"
 NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-             "follow_wall", "mppi_timed", "bt_after_plan_keep")
+             "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -54,6 +54,10 @@ def _fsm(context):
     cap = horizon_cap(value("horizon_cap_mps"), value("params_file"))
     given = {name: FIXED.get(name) or LaunchConfiguration(name) for name in FSM_ARGS}
     given["horizon_cap_mps"] = cap
+    # 길 유지(plan_keep)를 끄면 plan_kept를 낼 노드가 없다. nav_goal 구간 길 보고는 planner의 plan을 읽는다(시뮬과 같다).
+    # plan_keep을 선언하지 않고 _fsm만 부르는 launch는 기본(켬)과 같다
+    keep = context.launch_configurations.get("plan_keep", "true")
+    given["move_plan_source_topic"] = "plan_kept" if keep.strip().lower() == "true" else "plan"
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""
@@ -88,8 +92,8 @@ def generate_launch_description():
         DeclareLaunchArgument("initial_x", default_value="0.12"),
         DeclareLaunchArgument("initial_y", default_value="0.10"),
         DeclareLaunchArgument("initial_yaw", default_value="1.5708"),
-        # costmap 지도(2.5 cm)
-        DeclareLaunchArgument("map", default_value=str(MAPS / "arena_v7_a.yaml")),
+        # costmap 지도(1 cm, 좁은 틈 costmap. 옛 2.5 cm는 map:=.../arena_v7_a.yaml)
+        DeclareLaunchArgument("map", default_value=str(MAPS / "arena_v7_a1.yaml")),
         # 위치 추정은 도면 1 cm 지도(시뮬과 같다). 옛 SLAM 지도는 map_fine:=.../arena_real_slam.yaml
         DeclareLaunchArgument("map_fine", default_value=str(MAPS / "arena_v7_fine.yaml")),
         DeclareLaunchArgument("keepout_mask", default_value=str(MAPS / "arena_v7_keepout.yaml"),
@@ -129,6 +133,10 @@ def generate_launch_description():
                               description="true면 MPPI 측정: Nav2 goal을 FollowPathMPPI(L1 +"
                                           " TimingShim)로(nav2_mppi_controller와"
                                           " pode_timing_shim이 깔려 있어야)"),
+        DeclareLaunchArgument("goal_controller", default_value="",
+                              description="비면 지금과 같다(FollowPathGoal). 주면 Nav2 goal을 그"
+                                          " controller로 시작한다(params_file의 controller 목록에"
+                                          " 있어야. start.sh NAV_CTL이 준다)"),
         DeclareLaunchArgument("loc_trust", default_value="true",
                               description="시작 자리 확인(pode_fsm). false면 끈다"),
         DeclareLaunchArgument("log_level", default_value="warn"),
