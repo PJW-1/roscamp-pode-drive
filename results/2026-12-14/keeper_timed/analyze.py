@@ -6,7 +6,6 @@ import sys
 from collections import Counter, defaultdict
 
 import numpy as np
-
 from keeper_replay import CHANGES, replay
 from route_8e95427a import check_route, distance_to
 
@@ -112,7 +111,7 @@ def flicker(d, rows, blocked_pts):
         edges = np.flatnonzero(np.diff(s)) + 1
         bounds = np.concatenate([[0], edges, [len(s)]])
         ons, offs = [], []
-        for a, b in zip(bounds[:-1], bounds[1:]):
+        for a, b in zip(bounds[:-1], bounds[1:], strict=True):
             if a == 0 or b == len(s):
                 continue
             (ons if s[a] else offs).append(t[b] - t[a])
@@ -220,7 +219,7 @@ def main(src):
     print("| 칸 | 바꿈 수 | 판정 |")
     print("|---|---|---|")
     cells = defaultdict(list)
-    for k, c in all_changes:
+    for _k, c in all_changes:
         x, y = c["where"]
         cells[(math.floor(x / CELL_M) * CELL_M, math.floor(y / CELL_M) * CELL_M)].append(c["verdict"])
     for (x, y), v in sorted(cells.items(), key=lambda kv: -len(kv[1])):

@@ -5,8 +5,20 @@ import math
 from dataclasses import dataclass
 
 import route_8e95427a as route
-from route_8e95427a import (BLOCKED, KEEP, OFF, OPEN, OTHER, Grid, Rules, check_route,
-                            first_look, length, second_look, stale)
+from route_8e95427a import (
+    BLOCKED,
+    KEEP,
+    OFF,
+    OPEN,
+    OTHER,
+    Grid,
+    Rules,
+    check_route,
+    first_look,
+    length,
+    second_look,
+    stale,
+)
 
 COSTMAP_TIMEOUT_S = 3.0
 BLOCKED_COST = 99
