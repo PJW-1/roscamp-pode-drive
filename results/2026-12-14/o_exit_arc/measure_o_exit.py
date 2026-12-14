@@ -4,7 +4,6 @@
 몸은 Nav2 발자국 다각형, 벽은 서쪽 x = 0(단차 면) · 북쪽 y = 0.98.
 쓰기: python3 measure_o_exit.py <bag 폴더 상위(A3D/robot)> <관제 기록 폴더>
 """
-import json
 import math
 import sys
 
@@ -29,44 +28,31 @@ def yaw(q):
 
 
 def departures(robot_dir, tag, rob):
-    """state에서 O에 서 있다가(2 s 넘게) 떠나 O_OUT 근처(y < 0.665, x < 0.26)에 닿는 구간들."""
+    """O 둘레 8 cm 안에서 마지막으로 서 있던 순간(앞 표본에서 2 mm 안)부터 O_OUT 근처(y < 0.665, x < 0.30)까지.
+    O를 떠나 8 cm 원을 벗어나는 때마다 한 구간이다."""
     r = rosbag2_py.SequentialReader()
     r.open(rosbag2_py.StorageOptions(uri=f'{robot_dir}/{tag}_{rob}', storage_id='mcap'),
            rosbag2_py.ConverterOptions('cdr', 'cdr'))
     types = {t.name: t.type for t in r.get_all_topics_and_types()}
     r.set_filter(rosbag2_py.StorageFilter(topics=[f'/{rob}/state']))
-    out, since, last_at, start = [], None, None, None
+    out, prev, still, start = [], None, None, None
     while r.has_next():
         _, data, t = r.read_next()
         ts = t / 1e9
         m = deserialize_message(data, get_message(types[f'/{rob}/state']))
-        at_o = math.hypot(m.pose.x - 0.31, m.pose.y - 0.90) < 0.08
-        if at_o:
-            since = since or ts
-            last_at = ts
-        elif since and last_at - since > 2.0 and start is None:
-            start = last_at
-        if not at_o and start is None:
-            since = None
-        if start and m.pose.y < 0.665 and m.pose.x < 0.26:
+        p = (m.pose.x, m.pose.y)
+        inside = math.hypot(p[0] - 0.31, p[1] - 0.90) < 0.08
+        if inside and prev is not None and math.dist(p, prev) < 0.002:
+            still = ts
+        if start is None and not inside and still is not None and ts - still < 10:
+            start = still
+        if start is not None and p[1] < 0.665 and p[0] < 0.30:
             out.append((start, ts))
-            start, since = None, None
-        elif start and ts - start > 15:
-            start, since = None, None
+            start, still = None, None
+        elif start is not None and ts - start > 15:
+            start, still = None, None
+        prev = p
     return out
-
-
-def leg_window(rec, oid, rob):
-    t0 = t1 = None
-    for line in open(rec):
-        e = json.loads(line)
-        if e.get('out') == 'MoveOrderCmd' and e.get('order_id') == oid:
-            t0 = e['t']
-        if t0 and e.get('out') == 'EventOut' and e.get('robot') == rob and e['t'] > t0 \
-                and e['code'] == 'SEGMENT_DONE' and 'O_OUT' in e.get('detail', ''):
-            t1 = e['t']
-            break
-    return t0, t1
 
 
 def main(robot_dir, rec_dir):

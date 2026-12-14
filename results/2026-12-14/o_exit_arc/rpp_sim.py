@@ -88,8 +88,8 @@ def run(route_pts, start):
     return worst, cmin, north, t, stall
 
 
-def arc_route(r, line_x=None, steps=6):
-    """O에서 서쪽 보기로 시작해 반지름 r로 남쪽까지 도는 원호, 그 뒤 O_OUT까지."""
+def arc_route(r, steps=6):
+    """O에서 서쪽 보기로 시작해 반지름 r로 남쪽까지 도는 원호, 그 끝에서 O_OUT(0.18, 0.64)으로 곧게(기울어짐)."""
     cx, cy = O[0], O[1] - r
     pts = [O] + [(cx - r * math.sin(a), cy + r * math.cos(a))
                  for a in (math.pi / 2 * i / steps for i in range(1, steps + 1))]
@@ -98,7 +98,12 @@ def arc_route(r, line_x=None, steps=6):
 
 SHAPES = {'지금 [O, (0.18, 0.854), O_OUT]': [O, (0.18, 0.854), O_OUT]}
 for r in (0.07, 0.08, 0.09, 0.10, 0.105):
-    SHAPES[f'원호 r {r:.3f} (내려가는 줄 x {O[0] - r:.3f})'] = arc_route(r)
+    SHAPES[f'원호 r {r:.3f} (끝 x {O[0] - r:.3f} -> O_OUT 0.18)'] = arc_route(r)
+
+# 사용자 결정(12-14 오후): Q1 · Q2처럼 꺾는 점과 O_OUT을 함께 동쪽으로 2 cm
+SHIFT = {'지금: 꺾는 점 (0.18, 0.854), O_OUT (0.18, 0.64)': [O, (0.18, 0.854), (0.18, 0.64)],
+         '꺾는 점만 +2 cm, O_OUT 그대로': [O, (0.20, 0.854), (0.18, 0.64)],
+         '꺾는 점 · O_OUT 둘 다 +2 cm(채택)': [O, (0.20, 0.854), (0.20, 0.64)]}
 
 if __name__ == '__main__':
     print('길 모양 | 몸~서쪽 벽 최소 틈(5번: 3단계 4 + 이번) | 중심 최소 x | 몸~북쪽 벽 최소 | 다리 시간 · 제자리 회전 시간(최대)')
@@ -107,3 +112,10 @@ if __name__ == '__main__':
         print(f"{name:36s} | {' '.join(f'{g * 100:5.1f}' for g, *_ in res)} cm | "
               f"{min(c for _, c, *_ in res):.3f} | {min(n for _, _, n, *_ in res) * 100:4.1f} cm | "
               f"{max(t for *_, t, _ in res):4.1f} s · {max(s for *_, s in res):3.1f} s")
+    print()
+    print('2 cm 옮기기 | 몸~서쪽 벽 최소 틈(5번) | 중심 최소 x | 다리 시간')
+    for name, pts in SHIFT.items():
+        O_OUT = pts[-1]
+        res = [run(pts, (sx, sy, math.radians(sh))) for _, _, sx, sy, sh in STARTS]
+        print(f"{name:40s} | {' '.join(f'{g * 100:5.1f}' for g, *_ in res)} cm | "
+              f"{min(c for _, c, *_ in res):.3f} | {max(t for *_, t, _ in res):4.1f} s")
