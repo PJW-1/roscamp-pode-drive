@@ -305,6 +305,8 @@ class Cleaning(CleanAvoid):
             return
         if m.goal is not None or now < m.retry_at:
             return
+        if self.params.clean_route_legs and now < m.avoid.yield_until:
+            return  # 경로 다리를 거두고 비켜 선 동안은 다시 보내지 않는다
         if self._clean_edge_off(m, job, now):
             return
         if self._clean_watch_meeting(m, job, now):
@@ -686,8 +688,9 @@ class Cleaning(CleanAvoid):
         plan = self._clean_plan
         entry = plan.in_edge.a if plan.in_edge is not None else plan.home
         self._drop_route(m)
-        # 지난 길에서 쥔 노드는 놓는다(몸이 둘레에 든 것과 막다른 자리는 남는다)
+        # 지난 길에서 쥔 노드와 구역은 놓는다(몸이 둘레에 든 것, 막다른 자리, 바닥 구역은 남는다)
         self._clean_release(m, job, ended=True)
+        self._clean_zones_left(m)
         if self._gap(m, entry) <= self.params.arrival_tolerance_m:
             self._stop_wanting(m)
             job.back_nav = False
@@ -705,6 +708,14 @@ class Cleaning(CleanAvoid):
         m.route = route
         self._send(m)
         return m.goal is not None
+
+    def _clean_zones_left(self, m) -> None:
+        """바닥 구역 말고 몸이 벗어난 구역을 놓는다(경로 다리가 쥔 것)."""
+        site, floor = self.site, self._clean_plan.floor
+        gap = self.params.footprint_radius_m + self.params.release_margin_m
+        for zone in self.grants.held_by(m.name):
+            if zone != floor and site.distance_to_zone(m.x, m.y, zone) >= gap - 1e-9:
+                self.grants.release_zone(m.name, zone)
 
     def _leg(self, kind, target, pts, end_yaw, line=-1) -> Leg:
         out = [tuple(pts[0])]
@@ -957,6 +968,8 @@ class Cleaning(CleanAvoid):
             self._cancel_goal(m)
             self._drop_route(m)
             self._clean_release(m, job, ended=True)
+            self._clean_zones_left(m)
+            m.avoid.yield_until = now + p.near_stuck_s
         if job.homing:
             return job.goal_id is not None or self._clean_yield_on_the_way_home(m, job, other, why)
         # 붙어 서서 기다리는 것은 옆으로 지나갈 로봇에게만이다. 쥔 지점을 기다리는 로봇에게는 비킨다
@@ -1646,6 +1659,15 @@ class Cleaning(CleanAvoid):
         job = self._cleaners[m.name]
         # 바깥에서 거둔 goal(STOP, 멈춤 감시)은 도착 판정과 막힘 처리에 쓰지 않는다
         self._clean_reap(m, job)
+        if self._clean_routed(m.name):
+            # 경로 다리: 운반 로봇처럼 진행 · 지나온 구역과 노드 놓기 · 막힘을 본다
+            self._track(m)
+            if m.result_lost_at is None:
+                self._release_behind(m)
+            self._watch_outside(m)
+            if m.result_lost_at is None:
+                self._watch_blocked(m, now)
+            return
         self._clean_release(m, job, ended=False)
         self._watch_outside(m)
         leg = job.leg

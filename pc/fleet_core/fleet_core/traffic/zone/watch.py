@@ -94,6 +94,8 @@ class Watch:
                 spots = ((a.x, a.y), (b.x, b.y))
                 if math.dist(*spots) > p.near_m or not (roams(a) and roams(b)):
                     continue
+                if a.name in self._cleaners or b.name in self._cleaners:
+                    continue  # 경로 다리의 청소 로봇은 아래 청소 쪽 비키기가 맡는다
                 key = (a.name, b.name)
                 seen.add(key)
                 since, before = self._near.get(key, (now, spots))
