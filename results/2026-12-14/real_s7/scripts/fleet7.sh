@@ -12,6 +12,7 @@ echo "9fe919fea4fcae09eca4854b534ffb9c02c0a799ed3e7ef84c437688744bd95d  $BASE" |
 # 덧씌운 fleet_core가 d2c7a43f 내용 그대로인지(작업 폴더가 그 커밋과 같고, 설치본이 작업 폴더와 같다)
 W=~/ros2camp/wt/clean-wait-1214
 git -C $W diff --quiet d2c7a43f3 -- pc/fleet_core || { echo "멈춤: 작업 폴더 fleet_core가 d2c7a43f와 다르다"; exit 1; }
+[ -z "$(git -C $W status --porcelain --ignored -- pc/fleet_core | grep -v __pycache__)" ] || { echo "멈춤: 작업 폴더 fleet_core에 커밋 밖 파일이 있다"; exit 1; }
 diff -rq -x __pycache__ -x '*.md' $W/pc/fleet_core/fleet_core ~/real_1214/step7/install_cw/fleet_core/lib/python3.12/site-packages/fleet_core \
   || { echo "멈춤: 설치된 fleet_core가 d2c7a43f와 다르다"; exit 1; }
 [ -e "$P" ] && { echo "멈춤: $P가 이미 있다. TAG를 바꾼다"; exit 1; }
