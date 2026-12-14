@@ -61,7 +61,8 @@ def _dists(raw: dict) -> _Dist:
                  _length(side, "approach_m", "dock_markers side"),
                  _length(park, "camera_m", "dock_markers park"),
                  _length(park, "reverse_m", "dock_markers park"),
-                 _length(front, "camera_m", "dock_markers front"))
+                 # 정면(ID 3) 거리는 ID 3 도크가 있을 때만 쓴다(그 전에 기록한 지도는 front가 없다)
+                 _length(front, "camera_m", "dock_markers front") if front else math.nan)
 
 
 # ---- 도킹이 끝나는 자리: 도킹 노드 기본값으로 계산(마커 기준) ----
@@ -74,6 +75,7 @@ def _end_pose(d: _Dist, marker: int, normal: float, mx: float, my: float):
         out, tx, ty = d.wall_m + d.camera_m, math.sin(normal), -math.cos(normal)
         return mx + out * nx + d.step_m * tx, my + out * ny + d.step_m * ty, normal - math.pi / 2
     if marker == FRONT:
+        _need_front(d)
         out = d.front_camera_m + d.camera_m
         return mx + out * nx, my + out * ny, normal + math.pi
     out = d.park_camera_m + d.camera_m - d.reverse_m
@@ -81,7 +83,14 @@ def _end_pose(d: _Dist, marker: int, normal: float, mx: float, my: float):
 
 
 # 도킹을 시작할 수 있는 가장 가까운 로봇 중심~마커 거리(앞 자리는 이보다 멀어야 한다)
+def _need_front(d: _Dist) -> None:
+    if math.isnan(d.front_camera_m):
+        raise FleetMapError("dock_markers front: camera_m is needed for an ID 3 dock")
+
+
 def _start(d: _Dist, marker: int) -> float:
+    if marker == FRONT:
+        _need_front(d)
     gap = {SIDE: d.approach_m, PARK: d.park_camera_m, FRONT: d.front_camera_m}[marker]
     return gap + d.camera_m
 

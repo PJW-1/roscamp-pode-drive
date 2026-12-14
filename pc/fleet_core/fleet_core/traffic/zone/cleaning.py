@@ -28,10 +28,12 @@ from fleet_core.traffic.mission import (
 
 from .clean_avoid import CleanAvoid
 from .robots import ORDER, Goal
-from .routes import Route, heading, retreat_command
+from .routes import Route, free_edge, heading, retreat_command
 
 # 집 칸 마커 도킹이 이만큼 실패하면 그 바퀴는 후진 다리로 들어간다
 HOME_DOCK_TRIES = 2
+# 경로 다리로 온 청소 로봇이 집 칸 도킹 전에 입구에 바로 섰다고 보는 거리(가짜 Pode 앞 자리 규칙과 같다)
+HOME_FRONT_M = 0.05
 
 # ---- 역할과 바퀴 단계 ----
 CLEANER, TRANSPORT = "cleaner", "transport"
@@ -121,6 +123,7 @@ class CleanJob:
     # 집 칸 마커 도킹: 이번 바퀴 실패 수, 보낸 BAY_IN이 도킹인지
     home_dock_fails: int = 0
     home_docking: bool = False
+    home_turned: bool = False  # 이번 집 칸 도킹 전에 입구에 바로 서는 goal을 보냈다
     stuck_count: int = 0
     yields: int = 0
     gaps_seen: dict = field(default_factory=dict)
@@ -757,6 +760,17 @@ class Cleaning(CleanAvoid):
         return (front is not None and front.node == plan.in_edge.a
                 and job.home_dock_fails < HOME_DOCK_TRIES)
 
+    def _home_turn(self, m, job) -> bool:
+        """경로 다리 집 칸 도킹 전: 입구에서 HOME_FRONT_M 넘게 떨어졌거나 마커 쪽과 FRONT_FACING_RAD 넘게
+        틀어졌으면 True. 도킹 한 번에 한 번만(보낸 뒤에도 틀어지면 그대로 Dock을 부른다)."""
+        from .goals import FRONT_FACING_RAD  # goals가 base를 거쳐 이 모듈을 가져오므로 여기서
+
+        if not self._docks_home(job) or job.home_turned:
+            return False
+        front = self.site.fronts[self._clean_plan.home]
+        off = abs(math.remainder(m.yaw - front.yaw, math.tau)) > FRONT_FACING_RAD
+        return off or self._gap(m, front.node) > HOME_FRONT_M
+
     def _bay_leg(self, m):
         edge = self._clean_plan.in_edge
         return self._leg(BAY_IN, edge.b, [(m.x, m.y), *edge.points[1:]], None)
@@ -776,14 +790,20 @@ class Cleaning(CleanAvoid):
         self._drop_route(m)
         # 지난 길에서 쥔 노드와 구역은 놓는다(몸이 둘레에 든 것, 막다른 자리, 바닥 구역은 남는다)
         self._clean_release(m, job, ended=True)
-        if self._gap(m, entry) <= self.params.arrival_tolerance_m:
+        at_entry = self._gap(m, entry) <= self.params.arrival_tolerance_m
+        if at_entry and self._home_turn(m, job):
+            # 입구 둘레에 섰지만 바로 서지 않았거나 마커 쪽을 보지 않는다: 한 번 입구에 바로 서게 보낸다
+            job.home_turned = True
+            edges = [free_edge(self.site, m.x, m.y, entry)]
+        elif at_entry:
             self._stop_wanting(m)
             job.back_nav = False
             self._clean_leg_done(m, job, Leg(BACK, entry, ((m.x, m.y),), ()))
             return False
-        edges = self._way(m, entry)
-        if not edges:
-            return False
+        else:
+            edges = self._way(m, entry)
+            if not edges:
+                return False
         # 집 칸 마커 도킹이면 입구(앞 자리)에서 마커 쪽을 보고 선다(운반 로봇 주차와 같다)
         route = Route(entry, edges, face=plan.home if self._docks_home(job) else "")
         want = self._take(m, route)
@@ -1639,7 +1659,7 @@ class Cleaning(CleanAvoid):
             m.attempts = 0
             m.not_sent_warned = False
             if leg.kind == BAY_IN:
-                job.home_dock_fails, job.home_docking = 0, False
+                job.home_dock_fails, job.home_docking, job.home_turned = 0, False, False
             self._clean_leg_done(m, job, leg)
         elif leg.kind == BAY_IN and job.home_docking and reason != HEARTBEAT_LOST:
             self._home_dock_failed(m, job, reason)
@@ -1669,7 +1689,7 @@ class Cleaning(CleanAvoid):
     def _home_dock_failed(self, m, job, reason: str) -> None:
         """집 칸 도킹 실패(다른 칸에 들어간 것 포함): 앞 자리로 돌아가 마커를 보고 다시 부른다.
         HOME_DOCK_TRIES번 실패하면 그 바퀴는 후진 다리로 들어간다."""
-        job.leg, job.home_docking = None, False
+        job.leg, job.home_docking, job.home_turned = None, False, False
         job.home_dock_fails += 1
         job.stage = BACK
         m.retry_at = self._clock() + self.params.clean_retry_s

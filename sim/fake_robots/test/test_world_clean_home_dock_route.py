@@ -44,3 +44,23 @@ def test_back_leg_home_dock_unchanged():
     codes, facing, _ = _lap({"clean_route_legs": False}, 1)
     assert "CLEAN_HOME_DOCK_FAILED" not in codes
     assert facing and all(abs(math.remainder(math.radians(f) + math.pi / 2, math.tau)) < math.radians(15) for f in facing)
+
+
+# 12-14 통합 판 설정(두 바퀴, ② 켬, clean_avoid · dock_exit_replan 켬): 바퀴를 막 시작해 입구 둘레(0.15 m 안)에서
+# 집으로 돌아갈 때, 입구에 바로 서지 않고 북쪽을 본 채 Dock P-1을 보내 두 번 실패했다(seed 2 · 4, I4_COMMAND)
+FULL = {"clean_max_laps": 2, "clean_route_legs": True, "clean_skip_parked": True,
+        "clean_avoid": True, "dock_exit_replan": True}
+
+
+@pytest.mark.parametrize("seed", [2, 4])
+def test_route_legs_home_dock_from_near_the_entry_stands_on_it_first(seed):
+    w = ZoneWorld(layout="v7", seed=seed, robots={"pode1": "P-2", "pode2": "P-1", "pode3": "P-3"},
+                  cleaners=("pode2",), overrides={**BASE, **FULL})
+    while w.t < 900:
+        w.step()
+        if sum(1 for _, e in w.events if e.robot == "pode2" and e.code == "CLEAN_LAP_DONE") >= 2:
+            break
+    codes = [e.code for _, e in w.events if e.robot == "pode2"]
+    assert codes.count("CLEAN_LAP_DONE") == 2
+    assert "CLEAN_HOME_DOCK_FAILED" not in codes
+    assert not w.violations, w.violations

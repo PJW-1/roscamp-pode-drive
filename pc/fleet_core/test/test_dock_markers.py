@@ -90,3 +90,11 @@ def test_a_made_front_may_not_reuse_a_node_name():
     data = with_markers(lambda m: m["docks"]["W"].update(front="Q1"))
     with pytest.raises(FleetMapError, match="Q1"):
         FleetMap(data)
+
+
+
+
+def test_an_id_3_dock_needs_the_front_distance():
+    """front 거리는 ID 3 도크가 있을 때만 요구한다(front가 없는 예전 지도 재생은 test_world_clean_route_legs가 본다)."""
+    with pytest.raises(FleetMapError, match="ID 3"):
+        FleetMap(with_markers(lambda m: m.pop("front")))
