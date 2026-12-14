@@ -358,13 +358,13 @@ num_eq() {
   [[ $1 =~ ^-?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$ ]] \
     && awk -v a="$1" -v b="$2" 'BEGIN { d = a - b; exit !(d < 1e-9 && d > -1e-9) }'
 }
-# 행동 트리 파일($1, 로봇. PC_SIM이면 PC)에 기본 controller $2가 꼭 한 번. 사본 이름은 키트마다 다르다
+# 행동 트리 파일($1, 로봇. PC_SIM이면 PC)의 default_controller 값이 꼭 하나이고 $2. 사본 이름은 키트마다 다르다
 tree_ctl() {
-  local n
+  local out
   [[ $1 =~ ^[A-Za-z0-9_./-]+$ ]] || return 1
-  if sim; then n=$(grep -cF "default_controller=\"$2\"" "$1" 2> /dev/null)
-  else n=$(rs "grep -cF 'default_controller=\"$2\"' '$1'" 2> /dev/null); fi
-  [ "$n" = 1 ]
+  if sim; then out=$(grep -oE 'default_controller="[^"]*"' "$1" 2> /dev/null) || return 1
+  else out=$(rs "grep -oE 'default_controller=\"[^\"]*\"' '$1'" 2> /dev/null) || return 1; fi
+  [ "$out" = "default_controller=\"$2\"" ]
 }
 pcheck() {  # 칸 노드 변수 방식 기대. 방식: num(수로 같음) str(같음) in(목록에 모두) base(파일 이름 앞) end(끝) same(빈칸 빼고 같음) tree(행동 트리 기본 controller) rec(적기만)
   local cell=$1 node=$2 name=$3 how=$4 want=$5 raw ok=1 w

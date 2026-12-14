@@ -428,8 +428,7 @@ case "$cmd" in
     read -r -a T <<< "${FAKE_TEMPS:-50.0}"; k=$i; [ $k -lt ${#T[@]} ] || k=$((${#T[@]} - 1))
     echo "temp=${T[$k]}'C"; echo "throttled=0x0" ;;
   *SOURCE_COMMIT*) echo abc ;;
-  *default_controller=*) ctl=$(sed -n 's/.*default_controller="\([^"]*\)".*/\1/p' <<< "$cmd")
-    if [ "$ctl" = "${FAKE_TREE_CTL:-FollowPathMPPI_G_settle_A3_e_f}" ]; then echo 1; else echo 0; exit 1; fi ;;
+  *default_controller=*) bash -c "${cmd#*; }"; rc=$?; exit ${FAKE_TREE_RC:-$rc} ;;
 esac
 exit 0
 '''
@@ -466,7 +465,7 @@ case "$*" in
       *.angular_disengage_threshold) echo "Double value is: 0.2" ;;
       *.max_angular_accel) echo "Double value is: ${FAKE_ACC:-3.2}" ;;
       *.angular_dist_threshold) echo "Double value is: 0.25" ;;
-      default_nav_to_pose_bt_xml) echo "String value is: ${FAKE_TREE_PATH:-/tmp/x/nav2_tree_mppi_a3f_123.xml}" ;;
+      default_nav_to_pose_bt_xml) echo "String value is: $FAKE_TREE_PATH" ;;
       GridBased.plugin) if [ "$(cat $S/planner)" = lattice ]; then echo "String value is: nav2_smac_planner::SmacPlannerLattice"
         else echo "String value is: nav2_navfn_planner::NavfnPlanner"; fi ;;
       GridBased.lattice_filepath) echo "String value is: /home/p/nav2fleet_ws/params/lattice/diff_r005_res0025.json" ;;
@@ -482,6 +481,17 @@ FAKE_SS = '#!/bin/bash\necho "UNCONN 0 0 0.0.0.0:11811 0.0.0.0:*"\n'
 FAKE_SLEEP = '#!/bin/bash\necho "sleep $*" >> @S@/calls.log\nexit 0\n'
 
 
+BT_KEEP = HERE.parents[3] / "pode/pode_nav_config/bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml"
+
+
+def _tree(path, ctl, extra=""):
+    """키트가 만드는 행동 트리 사본: 길 유지 트리에서 기본 FollowPathGoal만 ctl로(tree_with_goal_controller와 같다)"""
+    text = BT_KEEP.read_text()
+    assert text.count('default_controller="FollowPathGoal"') == 1
+    path.write_text(text.replace('default_controller="FollowPathGoal"', f'default_controller="{ctl}"') + extra)
+    return str(path)
+
+
 def _fake_robot(tmp_path, tag="dup"):
     fake = tmp_path / "bin"
     fake.mkdir()
@@ -493,7 +503,8 @@ def _fake_robot(tmp_path, tag="dup"):
     return {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "OUT_DIR": str(tmp_path / "runs"),
             "FETCH_DIR": str(tmp_path / "robot"), "TAG": tag, "MPPI_A3": "f", "RVIZ": "0",
             "ROBOT_HOST": "pinky@fake.invalid", "ROS_SETUP": str(tmp_path / "ros_setup.bash"),
-            "NAV2FLEET_WS_SETUP": str(tmp_path / "none.bash"), "DISCOVERY_SERVER": "off", "RUN_ID": "r9"}
+            "NAV2FLEET_WS_SETUP": str(tmp_path / "none.bash"), "DISCOVERY_SERVER": "off", "RUN_ID": "r9",
+            "FAKE_TREE_PATH": _tree(tmp_path / "nav2_tree_mppi_a3f_123.xml", "FollowPathMPPI_G_settle_A3_e_f")}
 
 
 def _run(tmp_path, **extra):
@@ -611,7 +622,7 @@ def _tree_row(tmp_path):
 
 
 def test_wrong_tree_or_variant_stops(tmp_path):
-    run, calls = _run(tmp_path, FAKE_TREE_CTL="FollowPathMPPI_G_settle_A3_e")
+    run, calls = _run(tmp_path, FAKE_TREE_PATH=_tree(tmp_path / "t.xml", "FollowPathMPPI_G_settle_A3_e"))
     assert run.returncode == 1 and "default_nav_to_pose_bt_xml" in run.stdout
     assert not [c for c in calls if "send_goal" in c]
     assert _tree_row(tmp_path)["ok"] == "0"
@@ -619,24 +630,52 @@ def test_wrong_tree_or_variant_stops(tmp_path):
 
 def test_tree_checked_by_content_on_the_robot_not_by_name(tmp_path):
     # release 키트는 행동 트리 사본 이름이 nav2_tree_goal_이다. 내용(기본 controller)이 맞으면 돈다
-    run, calls = _run(tmp_path, BLOCKS="1", FAKE_TREE_PATH="/tmp/nav2_tree_goal_ab12.xml")
+    tree = _tree(tmp_path / "nav2_tree_goal_ab12.xml", "FollowPathMPPI_G_settle_A3_e_f")
+    run, calls = _run(tmp_path, BLOCKS="1", FAKE_TREE_PATH=tree)
     assert run.returncode == 0, run.stdout + run.stderr
     asks = [c for c in calls if _remote(c) and "default_controller=" in c]
     # 칸 변수 확인마다 한 번, 그 칸 goal 전에
     assert len(asks) == run.stdout.count("변수 확인") >= 1
-    assert all("""grep -cF 'default_controller="FollowPathMPPI_G_settle_A3_e_f"' '/tmp/nav2_tree_goal_ab12.xml'"""
-               in a for a in asks)
+    assert all(f"""grep -oE 'default_controller="[^"]*"' '{tree}'""" in a for a in asks)
     first_goal = next(i for i, c in enumerate(calls) if c.startswith("ros2 action send_goal"))
     assert calls.index(asks[0]) < first_goal
     row = _tree_row(tmp_path)
-    assert row["value"] == "/tmp/nav2_tree_goal_ab12.xml" and row["ok"] == "1"
+    assert row["value"] == tree and row["ok"] == "1"
 
 
 def test_release_name_with_the_default_tree_stops(tmp_path):
-    run, calls = _run(tmp_path, FAKE_TREE_PATH="/tmp/nav2_tree_goal_ab12.xml", FAKE_TREE_CTL="FollowPathGoal")
+    run, calls = _run(tmp_path, FAKE_TREE_PATH=_tree(tmp_path / "nav2_tree_goal_ab12.xml", "FollowPathGoal"))
     assert run.returncode == 1 and "default_nav_to_pose_bt_xml" in run.stdout
     assert not [c for c in calls if "send_goal" in c]
     assert _tree_row(tmp_path)["ok"] == "0"
+
+
+def test_a3_name_only_in_a_comment_beside_the_default_tree_stops(tmp_path):
+    # 블록 이름이 주석에만 있고 기본값은 FollowPathGoal: 값이 둘이라 멈춘다(줄 수가 아니라 값을 본다)
+    tree = _tree(tmp_path / "nav2_tree_goal_ab12.xml", "FollowPathGoal",
+                 '<!-- default_controller="FollowPathMPPI_G_settle_A3_e_f" -->\n')
+    run, calls = _run(tmp_path, FAKE_TREE_PATH=tree)
+    assert run.returncode == 1 and "default_nav_to_pose_bt_xml" in run.stdout
+    assert not [c for c in calls if "send_goal" in c]
+
+
+def test_two_defaults_on_one_line_stop(tmp_path):
+    tree = _tree(tmp_path / "nav2_tree_goal_ab12.xml", "FollowPathMPPI_G_settle_A3_e_f",
+                 '<x default_controller="FollowPathMPPI_G_settle_A3_e_f" default_controller="FollowPathGoal"/>\n')
+    run, calls = _run(tmp_path, FAKE_TREE_PATH=tree)
+    assert run.returncode == 1 and not [c for c in calls if "send_goal" in c]
+
+
+def test_failed_robot_grep_stops_even_with_the_right_output(tmp_path):
+    # 맞는 줄을 찍고도 ssh가 실패하면(연결 끊김 255) 멈춘다
+    run, calls = _run(tmp_path, FAKE_TREE_RC="255")
+    assert run.returncode == 1 and "default_nav_to_pose_bt_xml" in run.stdout
+    assert not [c for c in calls if "send_goal" in c]
+
+
+def test_missing_tree_file_stops(tmp_path):
+    run, calls = _run(tmp_path, FAKE_TREE_PATH=str(tmp_path / "gone.xml"))
+    assert run.returncode == 1 and not [c for c in calls if "send_goal" in c]
 
 
 def test_tree_path_with_odd_characters_stops_without_asking_the_robot(tmp_path):
