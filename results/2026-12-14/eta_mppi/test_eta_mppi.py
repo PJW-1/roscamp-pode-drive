@@ -57,3 +57,20 @@ def test_a_plain_record_is_used_where_it_is(tmp_path):
     rec = tmp_path / "fleet_x.jsonl"
     rec.write_text("{}\n", encoding="utf-8")
     assert M.plain_record(rec, tmp_path / "work", "s9") == rec
+
+
+def test_a_name_given_twice_is_refused():
+    import pytest
+    runs = [("s3", None, None), ("s3", None, None)]
+    with pytest.raises(SystemExit, match="s3"):
+        M.check_names(runs, [])
+
+
+def test_a_reference_run_cannot_share_a_name_with_a_run():
+    import pytest
+    with pytest.raises(SystemExit, match="s5"):
+        M.check_names([("s5", None, None)], [("s5", None, None)])
+
+
+def test_distinct_names_pass():
+    M.check_names([("a", None, None), ("b", None, None)], [("c", None, None)])

@@ -100,6 +100,17 @@ def plain_record(rec: Path, work: Path, name: str) -> Path:
     return out
 
 
+def check_names(runs, refs) -> None:
+    """판 이름은 --run · --ref를 통틀어 하나씩이어야 한다(임시 기록 · 표본 열쇠가 이름으로 갈린다)."""
+    seen, dup = set(), []
+    for name, _, _ in list(runs) + list(refs):
+        if name in seen:
+            dup.append(name)
+        seen.add(name)
+    if dup:
+        raise SystemExit(f"run names must be unique across --run and --ref: {', '.join(dup)}")
+
+
 def head_values(rec):
     head = json.loads(rec.open(encoding="utf-8").readline())["params"]
     return {k: head.get(k) for k in E.PROFILE_KEYS}, head["nav_speed_mps"], head["nav_pass_m"]
@@ -122,6 +133,8 @@ def main() -> int:
         return worker(a)
     tol_yaml, rps_yaml = read_robot_values(a.robot_code)
     runs = [parse_run(x) for x in a.run]
+    refs = [parse_run(x) for x in a.ref]
+    check_names(runs, refs)
     tmp = Path(tempfile.mkdtemp(prefix="eta_mppi_"))
 
     # 1차: 지금 값(기록 params)으로 재생, 재기
@@ -262,7 +275,7 @@ def main() -> int:
 
     # 참고 판: 지금 값의 오차만
     refs = []
-    for name, rec, code in (parse_run(x) for x in a.ref):
+    for name, rec, code in refs:
         rec = plain_record(rec, tmp, name)
         c, sp, pm = head_values(rec)
         same, smp, ends, poses, why_r = run_worker(name, rec, code, {"current": c}, tmp)
