@@ -1,0 +1,62 @@
+== 1214_s3 pode3 O 출발 명령 13:00:08
+  + 0.0s ZONE_GRANTED OUT_DOCK+HALL to P-2
+  + 0.0s MoveOrderCmd goal 31 update 0 stitch '' base seq 1 follow_path -> O_OUT 길 [[0.285, 0.887], [0.18, 0.854], [0.18, 0.64]] | horizon ['E-2', 'P-2']
+  + 0.0s ORDER_SENT pode3-31: base to O_OUT, horizon to P-2
+  + 4.4s ZONE_GRANTED HALL to Q2
+  + 4.4s STANDBY_LEFT W is free, drops the way to P-2
+  + 4.4s MoveOrderCmd goal 33 update 1 stitch 'O_OUT' base seq 2 nav_goal -> Q2 | horizon ['Q1', 'W']
+  + 4.4s ORDER_UPDATED pode3-31 update 1: base to Q2
+  + 5.8s SEGMENT_DONE pode3-31 seq 1 (follow_path) to O_OUT
+  state 최소 x 0.095 (+4.4 s, y 0.707)
+== 1214_s3 pode1 O 출발 명령 13:00:31
+  + 0.0s ZONE_GRANTED OUT_DOCK+HALL to P-2
+  + 0.0s MoveOrderCmd goal 39 update 0 stitch '' base seq 1 follow_path -> O_OUT 길 [[0.285, 0.887], [0.18, 0.854], [0.18, 0.64]] | horizon ['E-2', 'P-2']
+  + 0.0s ORDER_SENT pode1-39: base to O_OUT, horizon to P-2
+  + 4.3s MoveOrderCmd goal 41 update 1 stitch 'O_OUT' base seq 2 nav_goal -> E-2 | horizon []
+  + 4.3s ORDER_UPDATED pode1-39 update 1: base to P-2
+  + 5.0s SEGMENT_DONE pode1-39 seq 1 (follow_path) to O_OUT
+  + 7.5s ZONE_GRANTED HALL to Q2
+  + 7.5s DOCK_QUEUED WORK is busy, waits at Q2
+  + 7.5s STANDBY_LEFT W is free, drops the way to P-2
+  + 7.5s CancelCmd goal 41
+  + 7.5s MoveOrderCmd goal 42 update 0 stitch '' base seq 1 nav_goal -> Q2 | horizon ['Q1', 'W']
+  + 7.5s ORDER_SENT pode1-42: base to Q2, horizon to W
+  state 최소 x 0.127 (+4.3 s, y 0.688)
+== 1214_s3 pode3 O 출발 명령 13:01:16
+  + 0.0s ZONE_GRANTED OUT_DOCK+HALL to P-2
+  + 0.0s MoveOrderCmd goal 57 update 0 stitch '' base seq 1 follow_path -> O_OUT 길 [[0.285, 0.887], [0.18, 0.854], [0.18, 0.64]] | horizon []
+  + 0.0s ORDER_SENT pode3-57: base to P-2
+  + 4.5s SEGMENT_DONE pode3-57 seq 1 (follow_path) to O_OUT
+  + 9.9s LOCAL_YIELD wait
+  +10.3s LOCAL_YIELD ends MOVING after 0 s
+  +12.6s SEGMENT_DONE pode3-57 seq 2 (nav_goal) to E-2
+  state 최소 x 0.136 (+4.7 s, y 0.675)
+== 1214_s3 pode1 O 출발 명령 13:01:44
+  + 0.0s ZONE_GRANTED OUT_DOCK+HALL to P-3
+  + 0.0s MoveOrderCmd goal 68 update 0 stitch '' base seq 1 follow_path -> O_OUT 길 [[0.285, 0.887], [0.18, 0.854], [0.18, 0.64]] | horizon []
+  + 0.0s ORDER_SENT pode1-68: base to P-3
+  + 5.0s SEGMENT_DONE pode1-68 seq 1 (follow_path) to O_OUT
+  +13.6s SEGMENT_DONE pode1-68 seq 2 (nav_goal) to E-3
+  state 최소 x 0.126 (+4.5 s, y 0.681)
+== 1214_s3r pode3 O 출발 명령 15:00:16
+  + 0.0s ZONE_GRANTED OUT_DOCK+HALL to Q2
+  + 0.0s MoveOrderCmd goal 30 update 0 stitch '' base seq 1 follow_path -> O_OUT 길 [[0.285, 0.887], [0.18, 0.854], [0.18, 0.64]] | horizon ['Q1', 'W']
+  + 0.0s ORDER_SENT pode3-30: base to Q2, horizon to W
+  + 6.7s SEGMENT_DONE pode3-30 seq 1 (follow_path) to O_OUT
+  + 7.8s LOCAL_YIELD wait
+  + 9.7s LOCAL_YIELD ends BLOCKED after 2 s
+  + 9.7s BLOCKED_WAIT stands before something on the way to Q2
+  state 최소 x 0.035 (+5.1 s, y 0.774)
+== 1214_s5_rpp pode3 O 출발 명령 15:51:24
+  + 0.0s ZONE_GRANTED OUT_DOCK+HALL to P-2
+  + 0.0s MoveOrderCmd goal 30 update 0 stitch '' base seq 1 follow_path -> O_OUT 길 [[0.285, 0.887], [0.2, 0.854], [0.2, 0.64]] | horizon ['E-2', 'P-2']
+  + 0.0s ORDER_SENT pode3-30: base to O_OUT, horizon to P-2
+  + 4.6s ZONE_GRANTED HALL to Q2
+  + 4.6s STANDBY_LEFT W is free, drops the way to P-2
+  + 4.6s MoveOrderCmd goal 32 update 1 stitch 'O_OUT' base seq 2 nav_goal -> Q2 | horizon ['Q1', 'W']
+  + 4.6s ORDER_UPDATED pode3-30 update 1: base to Q2
+  + 9.7s SEGMENT_DONE pode3-30 seq 1 (follow_path) to O_OUT
+  +11.0s LOCAL_YIELD wait
+  +13.0s LOCAL_YIELD ends BLOCKED after 2 s
+  +13.0s BLOCKED_WAIT stands before something on the way to Q2
+  state 최소 x 0.106 (+4.8 s, y 0.85)

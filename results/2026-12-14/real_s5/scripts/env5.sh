@@ -3,6 +3,8 @@ cd ~/ros2camp/wt/c-1214-pc || return 1
 export NAV2FLEET_WS_SETUP=$HOME/ros2camp/wt/c-1214/install/setup.bash
 SUPER=1 source tools/real_pode/pc_env.sh || return 1
 export HOSTS="pode2=pinky@192.168.0.201 pode1=pinky@192.168.0.200 pode3=pinky@192.168.0.202" CLEANER=pode2
+# SWAP_P23=1: 판 1 끝 자리(pode3 P-2, pode1 P-3) 그대로 시작한다(robots.sh는 HOSTS 순서대로 P-2 · P-3을 준다)
+[ "${SWAP_P23:-}" = 1 ] && export HOSTS="pode2=pinky@192.168.0.201 pode3=pinky@192.168.0.202 pode1=pinky@192.168.0.200"
 export PROFILE=$PWD/tools/real_pode/transport_cleaner/demo_1214.conf
 K=$PWD/tools/real_pode/transport_cleaner
 # 청소 로봇은 NAV_CTL을 받지 않는다(두 판 모두 RPP)
