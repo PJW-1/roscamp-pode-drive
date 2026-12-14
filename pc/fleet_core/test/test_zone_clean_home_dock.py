@@ -206,3 +206,20 @@ def test_a_lost_home_dock_is_cancelled_before_going_back():
     assert [c.goal_id for c in cancels] == [dock.goal_id]
     assert w.events("CLEAN_HOME_DOCK_FAILED")
     assert w.job.stage == "back"
+
+
+def test_route_legs_marks_the_turn_only_when_the_goal_is_sent(monkeypatch):
+    """경로 다리: 입구 둘레에서 마커 쪽을 보지 않은 채 바로 서기 goal을 쥐지 못하면(기다림) 표시를 남기지 않아,
+    다음 단계에서 Dock으로 건너뛰지 않고 다시 바로 서기를 시도한다(Codex 12-14)."""
+    w = HomeDockWorld()
+    w.params = replace(w.params, clean_route_legs=True)
+    w.t = ZoneTraffic(w.site, w.params, list(w.starts), lambda: w.now, cleaners=(CLEANER_NAME,))
+    w.step()
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    front = w.site.fronts[w.t._clean_plan.home]
+    x, y = w.site.node_pose(front.node)
+    m.x, m.y, m.yaw = x + 0.08, y, front.yaw + math.pi  # 둘레 안이지만 5 cm 밖, 반대쪽을 봄
+    monkeypatch.setattr(type(w.t), "_take", lambda self, m, route: ("WAIT", route.goal))
+    monkeypatch.setattr(type(w.t), "_note_wait", lambda self, m, want: None)
+    assert w.t._clean_route(m, job) is False
+    assert job.home_turned is False

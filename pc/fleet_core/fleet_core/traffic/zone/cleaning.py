@@ -791,9 +791,9 @@ class Cleaning(CleanAvoid):
         # 지난 길에서 쥔 노드와 구역은 놓는다(몸이 둘레에 든 것, 막다른 자리, 바닥 구역은 남는다)
         self._clean_release(m, job, ended=True)
         at_entry = self._gap(m, entry) <= self.params.arrival_tolerance_m
-        if at_entry and self._home_turn(m, job):
+        turning = at_entry and self._home_turn(m, job)
+        if turning:
             # 입구 둘레에 섰지만 바로 서지 않았거나 마커 쪽을 보지 않는다: 한 번 입구에 바로 서게 보낸다
-            job.home_turned = True
             edges = [free_edge(self.site, m.x, m.y, entry)]
         elif at_entry:
             self._stop_wanting(m)
@@ -813,6 +813,8 @@ class Cleaning(CleanAvoid):
             return False
         m.route = route
         self._send(m)
+        if turning and m.goal is not None:
+            job.home_turned = True  # 보냈을 때만(쥐지 못해 기다리면 다음 단계에서 다시 바로 서기를 시도)
         return m.goal is not None
 
     def _clean_zones_left(self, m) -> None:
