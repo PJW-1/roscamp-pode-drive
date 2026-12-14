@@ -73,7 +73,11 @@ class AisleFirst(Node):
         if not self.wait_timeout_s > 0.0:
             raise ValueError(f"people_wait_timeout_s must be > 0, got {self.wait_timeout_s}")
         self.ops = []  # 차례로 낼 요청: ("set", bool) 또는 ("clear",)
-        self.inflight = None  # (요청, future)
+        self.inflight = None  # (요청, future, 보낸 시각)
+        # 응답이 이만큼 안 오면 그 요청을 버리고 다시 낸다(응답 유실에 묶이지 않게)
+        self.request_timeout_s = float(declare("request_timeout_s", 2.0).value)
+        if not self.request_timeout_s > 0.0:
+            raise ValueError(f"request_timeout_s must be > 0, got {self.request_timeout_s}")
         self.tf = Buffer()
         self.tf_listener = TransformListener(self.tf, self)
         self.set_client = self.create_client(SetParameters, SET_PARAMETERS)
@@ -149,12 +153,17 @@ class AisleFirst(Node):
 
     def _send(self):
         if self.inflight is not None:
-            op, future = self.inflight
+            op, future, sent = self.inflight
             if not future.done():
-                return
-            self.inflight = None
-            if self._succeeded(op, future) and self.ops and self.ops[0] == op:
-                self.ops.pop(0)
+                if 0.0 <= self.now_s() - sent < self.request_timeout_s:  # 시계가 되돌면 다시 낸다
+                    return
+                self.get_logger().warn(f"aisle_first: {op} timed out, retrying")
+                future.cancel()
+                self.inflight = None
+            else:
+                self.inflight = None
+                if self._succeeded(op, future) and self.ops and self.ops[0] == op:
+                    self.ops.pop(0)
         if not self.ops:
             return
         op = self.ops[0]
@@ -165,7 +174,7 @@ class AisleFirst(Node):
             future = client.call_async(ClearEntireCostmap.Request())
         else:
             future = client.call_async(SetParameters.Request(parameters=[_enabled(op[1])]))
-        self.inflight = (op, future)
+        self.inflight = (op, future, self.now_s())
 
     def _succeeded(self, op, future) -> bool:
         if future.exception() is not None or future.result() is None:

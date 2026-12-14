@@ -128,3 +128,7 @@
 - `pode/pode_nav_config/launch/nav2.launch.py`(`aisle_first` 인자 · 노드), `pode/pode_nav_config/launch/pode_nav_params.py`(`with_aisle_first`), `pode/pode_nav_config/package.xml`(exec_depend `pode_aisle_first`). pode_nav_config 다시 빌드.
 - `tools/real_pode/start.sh`(`AISLE_FIRST=1|0`), `tools/real_pode/real_pode.launch.py`(`aisle_first` 인자 → nav2), `tools/real_pode/deploy.sh`(패키지 목록에 `pode/pode_aisle_first`), `tools/real_pode/README.md`.
 - 켜는 법: 운반 로봇만 `AISLE_FIRST=1 NAV_CTL=a3g start.sh ...`(키트 스위치는 다른 갈래의 `robots.sh`가 붙인다). 비우거나 0이면 지금과 같다.
+
+## 8. 판 뒤 코드 고침 (Codex 지적 1)
+
+- 판 뒤에 `pode_aisle_first/node.py`에 요청 응답 시간 한도(`request_timeout_s` 2.0 s, 넘으면 WARN 뒤 다시 냄)를 더했다. 응답이 유실되면 그 뒤 층 끄기 요청을 영영 못 내던 결함이다. 판(커밋 `21ae1ec33`의 코드)에서는 층 요청 실패 · 거절 WARN이 0번이라 이 길을 타지 않았다. 그래서 위 판정은 고친 코드에도 그대로 둔다(정상 길은 바뀌지 않음, 단위 시험 35개 통과). 배포는 고친 코드로 한다.

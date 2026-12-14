@@ -326,3 +326,43 @@ def test_an_empty_people_wait_topic_subscribes_to_nothing(ros):
         assert node.waiting is False
     finally:
         node.destroy_node()
+
+
+def test_a_request_without_an_answer_is_sent_again_after_the_timeout(ros):
+    # 응답이 끝내 안 오는 요청에 묶여 다음 요청(층 끄기)을 영영 못 내면 안 된다
+    from rclpy.task import Future
+
+    from pode_aisle_first.node import AisleFirst
+    calls = []
+    fake = rclpy.create_node("fake_costmap", namespace=NAMESPACE)
+
+    def on_set(request, response):
+        calls.append(("set", request.parameters[0].value.bool_value))
+        response.results = [SetParametersResult(successful=True)]
+        return response
+
+    fake.create_service(SetParameters, "global_costmap/global_costmap/set_parameters", on_set)
+    node = AisleFirst(namespace=NAMESPACE, parameter_overrides=[
+        Parameter("tick_s", value=0.05), Parameter("request_timeout_s", value=0.3)])
+    executor = SingleThreadedExecutor()
+    executor.add_node(fake)
+    executor.add_node(node)
+    try:
+        assert spin_until(executor, node.set_client.service_is_ready, 5.0)
+        # 응답이 유실된 켜기 요청이 걸려 있고, 그 사이 끄기로 바뀌었다
+        node.inflight = (("set", True), Future(), node.now_s())
+        node.ops = [("set", False)]
+        assert spin_until(executor, lambda: calls, 5.0)
+        assert calls == [("set", False)]
+        assert spin_until(executor, lambda: not node.ops, 5.0)
+    finally:
+        executor.shutdown()
+        node.destroy_node()
+        fake.destroy_node()
+
+
+def test_a_request_timeout_that_is_not_positive_is_refused(ros):
+    from pode_aisle_first.node import AisleFirst
+    with pytest.raises(ValueError, match="request_timeout_s"):
+        AisleFirst(namespace=NAMESPACE, parameter_overrides=[
+            Parameter("request_timeout_s", value=0.0)])
