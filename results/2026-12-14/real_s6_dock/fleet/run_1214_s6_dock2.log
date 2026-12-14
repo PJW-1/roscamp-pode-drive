@@ -1,0 +1,1 @@
+16:57:03 == 1214_s6_dock2 관제 시작 (commit da3a25ff8, 로봇 pode1 pode2 pode3, 청소 pode2, params /home/ane/iponic_runs/transport_cleaner/fleet_params_1214_s6_dock2.yaml, domain 6, params clean_max_laps=1 dock_front=true clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_edge_corner_radius_m=0, 도킹 dock_node_robots, 가짜 팔 기본(arm_left arm_right arm_ship))

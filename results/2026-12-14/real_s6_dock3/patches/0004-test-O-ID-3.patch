@@ -1,0 +1,80 @@
+From f2edff3cb5c475447f2311a65d7d9ad58dbdacc2 Mon Sep 17 00:00:00 2001
+From: PJW-1 <pjw14423@gmail.com>
+Date: Mon, 14 Dec 2026 17:31:47 +0900
+Subject: [PATCH 4/4] =?UTF-8?q?test:=20=EC=B6=9C=EA=B3=A0=20O=EB=A5=BC=20?=
+ =?UTF-8?q?=EC=84=9C=EC=AA=BD=20=EC=A0=95=EB=A9=B4(ID=203)=EC=9C=BC?=
+ =?UTF-8?q?=EB=A1=9C=20=EB=B0=94=EA=BE=BC=20=EA=B8=B0=EB=8C=80=EA=B0=92?=
+ =?UTF-8?q?=EA=B3=BC=20=EB=8F=84=ED=82=B9=20=EB=85=B8=EB=93=9C=20=EA=B8=B0?=
+ =?UTF-8?q?=EB=B3=B8=EA=B0=92=EC=9D=84=20=EC=8B=A4=EB=AC=BC=20=EC=84=A4?=
+ =?UTF-8?q?=EC=A0=95=EC=97=90=20=EB=A7=9E=EC=B6=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- test_zone_dock_front: O 앞 자리 방향 90° → 180°(da3a25ff8 계약 변경), 각도는 한 바퀴 차이로 비교
+- pode_dock params.py 기본값을 dock.yaml과 같게(dock_markers 짝, approach_forward_front_m 0.13). test_yaml_matches_params_table이 둘이 같기를 요구
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ pc/fleet_core/test/test_zone_dock_front.py | 9 +++++----
+ pode/pode_dock/pode_dock/params.py         | 6 ++++--
+ 2 files changed, 9 insertions(+), 6 deletions(-)
+
+diff --git a/pc/fleet_core/test/test_zone_dock_front.py b/pc/fleet_core/test/test_zone_dock_front.py
+index 428fc5cc3..e082ddea1 100644
+--- a/pc/fleet_core/test/test_zone_dock_front.py
++++ b/pc/fleet_core/test/test_zone_dock_front.py
+@@ -12,7 +12,7 @@ from zone_harness import Harness
+ 
+ ORDER_MODEL = pytest.mark.parametrize("order_model", [False, True])
+ STATIONS = pytest.mark.parametrize("station, dock, front, yaw_deg", [
+-    ("WORK", "W", "W_F", 0.0), ("OUTBOUND", "O", "O_F", 90.0)])
++    ("WORK", "W", "W_F", 0.0), ("OUTBOUND", "O", "O_F", 180.0)])
+ 
+ 
+ def front_world(order_model=False, starts=None, dock_front=True):
+@@ -43,9 +43,9 @@ def test_the_v7_map_gives_each_marker_dock_a_front_and_a_dock_id():
+     for dock, edge in site.dock_ins.items():
+         assert (edge.a, edge.b, edge.mode) == (site.fronts[dock].node, dock, DOCK_IN)
+         assert edge not in list(site.edges()), "도킹 구간은 지도의 길이 아니다"
+-    # 앞 자리에서 오른쪽으로 돌면(마커 쪽) 측면 마커를 정면에 본다: 작업대는 동쪽, 출고는 북쪽
++    # 작업대는 앞 자리에서 오른쪽으로 돌면 측면 마커(동쪽)를 본다. 출고는 서쪽 벽 정면 마커(ID 3)를 바로 본다
+     assert math.degrees(site.fronts["W"].yaw) == pytest.approx(0.0)
+-    assert math.degrees(site.fronts["O"].yaw) == pytest.approx(90.0)
++    assert abs(math.degrees(site.fronts["O"].yaw)) == pytest.approx(180.0)
+     for spot in site.parking:
+         assert math.degrees(site.fronts[spot].yaw) == pytest.approx(-90.0), "주차 마커는 남쪽 벽"
+ 
+@@ -68,7 +68,8 @@ def test_a_call_stops_at_the_front_facing_the_marker_then_docks(order_model, sta
+     docks = world.sent(DockCmd, "pode1")
+     assert [c.dock_id for c in docks] == [station]
+     last = last_leg_before(world, "pode1", docks[0].goal_id)
+-    assert last.target_id == front and math.degrees(last.yaw) == pytest.approx(yaw_deg)
++    assert last.target_id == front
++    assert math.remainder(last.yaw - math.radians(yaw_deg), math.tau) == pytest.approx(0.0, abs=1e-9)
+     assert dock not in [leg.target_id for leg in world.legs("pode1")], "도크 자리로는 몰지 않는다"
+     assert world.view("pode1")["node"] == dock
+     assert world.codes("pode1").count("DOCK_FRONT") == 1
+diff --git a/pode/pode_dock/pode_dock/params.py b/pode/pode_dock/pode_dock/params.py
+index abfba19c3..75b9006d2 100644
+--- a/pode/pode_dock/pode_dock/params.py
++++ b/pode/pode_dock/pode_dock/params.py
+@@ -14,11 +14,13 @@ MARKER_IDS = (1, 2, 3)  # 1 측면 도킹, 2 주차, 3 전면 주차
+ @dataclass(frozen=True)
+ class DockParams:
+     # ---- 도킹 문서 4.3 ----
+-    dock_markers: list = field(default_factory=list)  # ["WORK:1", "OUTBOUND:3"] 꼴
++    # 관제 지도 표(fleet_map_v7 dock_markers)와 같은 짝. ["WORK:1", "OUTBOUND:3"] 꼴
++    dock_markers: list = field(default_factory=lambda: ["WORK:1", "OUTBOUND:3", "P-1:2", "P-2:2",
++                                                        "P-3:2"])
+     marker_length_m: float = 0.05
+     target_forward_side_m: float = 0.10       # ID 1 TARGET_FORWARD
+     target_forward_park_m: float = 0.15       # ID 2 TARGET_FORWARD
+-    approach_forward_front_m: float = 0.10    # ID3_APPROACH_FORWARD
++    approach_forward_front_m: float = 0.13    # ID3_APPROACH_FORWARD
+     target_forward_front_m: float = 0.18      # ID3_TARGET_FORWARD
+     front_side_skip_tol_m: float = 0.005      # ID3_SIDE_SKIP_TOLERANCE
+     forward_tol_m: float = 0.005
+-- 
+2.43.0
+

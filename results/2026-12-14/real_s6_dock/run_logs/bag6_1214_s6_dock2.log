@@ -1,0 +1,7 @@
+[WARN] [ros2bag]: Positional "topics" argument deprecated. Please use optional "--topics" argument instead.
+[INFO] [1797234597.576478467] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1797234597.576986034] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1797234597.580955737] [rosbag2_recorder]: Starting recording to '/home/ane/real_1214/step6/bag_pc_1214_s6_dock2'
+[INFO] [1797234597.583019448] [rosbag2_recorder]: Listening for topics...
+[INFO] [1797234597.583047767] [rosbag2_recorder]: Recording...
+[INFO] [1797234597.583048723] [rosbag2_recorder]: Topics discovery started.

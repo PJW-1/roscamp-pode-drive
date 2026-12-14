@@ -1,0 +1,9 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-14-17-33-00-235755-ane-GP75-Leopard-10SEK-525887
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [camera_rx-1]: process started with pid [525940]
+[camera_rx-1] [INFO] [1797237181.631458899] [pode1.camera_rx]: robot=pode1 udp_port=4000 640x480 calibration=/home/ane/gg_build/dock-test-1214/install/pode_vision/share/pode_vision/calib/pode1.npz frame_id=camera_optical_frame
+[camera_rx-1] [INFO] [1797237181.632309495] [pode1.camera_rx]: pipeline: udpsrc port=4000 reuse=false caps="application/x-rtp,media=video,encoding-name=H264,payload=96" ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR,width=640,height=480 ! appsink max-buffers=1 drop=true sync=false
+[camera_rx-1] [WARN] [1797237182.584804282] [pode1.camera_rx]: no image yet for 1.0 s on udp port 4000 (frames so far: 0)
+[camera_rx-1] [WARN] [1797237183.585044889] [pode1.camera_rx]: no image yet for 2.0 s on udp port 4000 (frames so far: 0)
+[camera_rx-1] [ WARN:0@2.778] global ./modules/videoio/src/cap_gstreamer.cpp (1405) open OpenCV | GStreamer warning: Cannot query video position: status=1, value=28, duration=-1
+[camera_rx-1] [INFO] [1797237183.665063236] [pode1.camera_rx]: receiving on udp port 4000

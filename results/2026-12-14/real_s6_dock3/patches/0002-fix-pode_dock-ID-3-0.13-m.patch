@@ -1,0 +1,45 @@
+From 79f79e86d3714b239f648a6b4dadfdff6c26f5dd Mon Sep 17 00:00:00 2001
+From: PJW-1 <pjw14423@gmail.com>
+Date: Mon, 14 Dec 2026 17:23:33 +0900
+Subject: [PATCH 2/4] =?UTF-8?q?fix(pode=5Fdock):=20=EC=8B=A4=EB=AC=BC=20?=
+ =?UTF-8?q?=ED=8C=90=20=EC=84=A4=EC=A0=95=20=E2=80=94=20=EB=8F=84=ED=81=AC?=
+ =?UTF-8?q?=EB=B3=84=20=EB=A7=88=EC=BB=A4=20=EB=B2=88=ED=98=B8=20=EC=A7=9D?=
+ =?UTF-8?q?=EA=B3=BC=20ID=203=20=EB=8B=A4=EA=B0=80=EA=B0=80=EA=B8=B0=200.1?=
+ =?UTF-8?q?3=20m?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- dock_markers를 관제 지도 표와 같은 짝으로 채워 다른 칸 마커로 들어가지 않게 한다
+- approach_forward_front_m 0.10 → 0.13: 12-14 실물에서 pode3가 0.105 ~ 0.109 m에서 ID 3 마커를 놓쳤다
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ pode/pode_dock/config/dock.yaml | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/pode/pode_dock/config/dock.yaml b/pode/pode_dock/config/dock.yaml
+index 128fb8542..ba3423c91 100644
+--- a/pode/pode_dock/config/dock.yaml
++++ b/pode/pode_dock/config/dock.yaml
+@@ -7,14 +7,14 @@
+     # ---- 도크와 마커 ----
+     # dock_id와 마커 ID의 짝. 예: ["WORK:1", "OUTBOUND:3"]
+     # 비어 있거나 목록에 없는 dock_id면 ID 1 · 2 · 3 중 가장 정면의 마커를 쓴다(R3).
+-    # TODO(5.1): 도크별 마커 배치표가 정해지면 채운다
+-    dock_markers: []
++    # 관제 지도 표(fleet_map_v7 dock_markers)와 같은 짝. 다른 칸 마커로 들어가지 않게 한다
++    dock_markers: ["WORK:1", "OUTBOUND:3", "P-1:2", "P-2:2", "P-3:2"]
+     marker_length_m: 0.05
+ 
+     # ---- 목표 거리와 허용 오차 ----
+     target_forward_side_m: 0.10      # ID 1 측면 도킹 다가가기 끝 거리
+     target_forward_park_m: 0.15      # ID 2 주차 목표 거리
+-    approach_forward_front_m: 0.10   # ID 3 전면 주차에서 옆 위치를 재는 거리
++    approach_forward_front_m: 0.13   # ID 3 정면 도킹에서 옆 위치를 재는 거리
+     target_forward_front_m: 0.18     # ID 3 전면 주차 끝 거리
+     front_side_skip_tol_m: 0.005     # ID 3 옆 이동 건너뛰기
+     forward_tol_m: 0.005
+-- 
+2.43.0
+
