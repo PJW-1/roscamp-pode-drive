@@ -106,15 +106,21 @@ def test_going_back_needs_the_left_route_clean_for_hold_s():
 
 def test_a_blink_on_the_left_route_restarts_its_clean_clock():
     timed = _left_east_by_block(10.0)
-    nb = (0.0, 0.5, 99)  # 바꾼 길 NORTH의 막힘
     timed.judge(KEEP, OPEN, EAST, 11.0, left_found=OPEN)
-    # 12.0: NORTH가 막히기 시작, 떠난 길 EAST도 다시 깜빡임
-    assert timed.judge(BLOCKED, nb, EAST, 12.0, left_found=CART) == (KEEP, HELD)
-    assert timed.judge(BLOCKED, nb, EAST, 13.0, left_found=OPEN) == (KEEP, HELD)
-    # 14.0: NORTH 막힘은 hold를 넘겼지만 EAST는 13.0부터만 깨끗
-    assert timed.judge(BLOCKED, nb, EAST, 14.0, left_found=OPEN) == (KEEP, NO_RETURN)
-    assert timed.judge(BLOCKED, nb, EAST, 14.9, left_found=OPEN) == (KEEP, NO_RETURN)
-    assert timed.judge(BLOCKED, nb, EAST, 15.0, left_found=OPEN) == (BLOCKED, None)
+    timed.judge(KEEP, OPEN, EAST, 12.0, left_found=CART)  # 떠난 길이 다시 깜빡임
+    assert timed.judge(SHORTER, OPEN, EAST, 13.0, left_found=OPEN) == (KEEP, NO_RETURN)
+    assert timed.judge(SHORTER, OPEN, EAST, 14.9, left_found=OPEN) == (KEEP, NO_RETURN)
+    # 15.0: 13.0부터 2 s 깨끗(②는 풀림), 막혔던 자리 기억(③)은 남음
+    assert timed.judge(SHORTER, OPEN, EAST, 15.0, left_found=OPEN) == (KEEP, REMEMBERED)
+
+
+def test_a_real_block_on_the_new_route_goes_back_after_hold_s():
+    # 안전: 지금 길이 hold_s 넘게 막히면 떠난 길이 막 깨끗해졌어도 바로 바꾼다(반응 hold_s + 1 s 안)
+    timed = _left_east_by_block(10.0)
+    nb = (0.0, 0.5, 99)
+    assert timed.judge(BLOCKED, nb, EAST, 11.0, left_found=OPEN) == (KEEP, HELD)
+    assert timed.judge(BLOCKED, nb, EAST, 12.5, left_found=CART) == (KEEP, HELD)
+    assert timed.judge(BLOCKED, nb, EAST, 13.0, left_found=OPEN) == (BLOCKED, None)
 
 
 def test_after_return_s_the_usual_rules_come_back():

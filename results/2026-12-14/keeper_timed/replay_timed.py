@@ -36,16 +36,16 @@ def _grid(g):
 
 
 def _same(a, b, rules=route.DEFAULT):
-    """b가 a와 같은 길(로봇 둘레 off_route_m 밖의 점이 모두 same_route_m 안)."""
-    if len(a) < 2 or len(b) < 2:
+    """b가 a와 같은 길: b의 모든 점이 a에서 same_route_m 안(기준 문구 그대로)."""
+    if len(a) < 2 or not b:
         return False
-    far = [p for p in b if math.dist(p, b[0]) > rules.off_route_m]
-    return bool(far) and max(distance_to(a, p) for p in far) < rules.same_route_m
+    return max(distance_to(a, p) for p in b) < rules.same_route_m
 
 
 # ---- 재생 하나 ----
 def replay(d, timing=None, plans=None):
-    """plans: [(t, 점들)]. 없으면 bag의 plan. 돌려준 길과 판정을 요청마다 남긴다."""
+    """plans: [(t, 점들 또는 None)]. None은 planner 실패(노드처럼 지켜 둔 길과 시간 상태를 잊음).
+    없으면 bag의 plan. 돌려준 길과 판정을 요청마다 남긴다."""
     timed = Timed(timing) if timing is not None else None
     grids = d["grid"]
     gi = -1
@@ -54,6 +54,13 @@ def replay(d, timing=None, plans=None):
     for t, new in (plans if plans is not None else [(p["t"], p["pts"]) for p in d["plan"]]):
         while gi + 1 < len(grids) and grids[gi + 1]["t"] <= t:
             gi += 1
+        if new is None:
+            kept, kept_goal = [], None
+            if timed is not None:
+                timed.fresh()
+            rows.append(dict(t=t, look="failed", verdict="failed", note=None, out=None, left=[],
+                             new=None, found=route.UNKNOWN, blocked=None))
+            continue
         grid = _grid(grids[gi]) if gi >= 0 else None
         old = grid is not None and stale(grids[gi]["t"], t, COSTMAP_TIMEOUT_S)
         goal = new[-1]
@@ -62,15 +69,39 @@ def replay(d, timing=None, plans=None):
         out = rest if got.verdict == KEEP else new
         if timed is not None:
             timed.answered(got.look, got.verdict, rest, t)
+        # 돌려준 길의 막힘: 묵은 격자 · 격자 없음은 관찰 없음(None)
         returned = check_route(grid, out) if grid is not None and not old else route.UNKNOWN
+        blocked = None if returned == route.UNKNOWN else isinstance(returned, tuple)
         rows.append(dict(t=t, look=got.look, verdict=got.verdict, note=got.note, out=out,
-                         left=rest, new=new, blocked=isinstance(returned, tuple)))
+                         left=rest, new=new, found=got.found, blocked=blocked))
         kept, kept_goal = (out, kept_goal) if got.verdict == KEEP else (new, goal)
     return rows
 
 
 # ---- 기준 항목 ----
+def _spans(rows, gap_s=None):
+    """돌려준 길이 막힌 채 이어진 구간 [(길이 s, 끝까지 열린 채인지)]. 관찰 없음(None)은 건너뛴다.
+    gap_s를 주면 그보다 긴 요청 틈에서 끊는다(기록용)."""
+    spans, start, last = [], None, None
+    for r in rows:
+        if r["blocked"] is None:
+            continue
+        if start is not None and gap_s is not None and r["t"] - last > gap_s:
+            spans.append((last - start, False))
+            start = None
+        if r["blocked"] and start is None:
+            start = r["t"]
+        elif not r["blocked"] and start is not None:
+            spans.append((r["t"] - start, False))
+            start = None
+        last = r["t"]
+    if start is not None:
+        spans.append((last - start, True))
+    return spans
+
+
 def judge(rows, hold_s):
+    limit = hold_s + 1.0
     changes = [r for r in rows if r["verdict"] in CHANGES]
     flips = 0
     for i, a in enumerate(changes):
@@ -80,53 +111,48 @@ def judge(rows, hold_s):
             if _same(a["left"], b["new"]):
                 flips += 1
                 break
-    # 돌려준 길이 막힌 채 이어진 구간(요청 시각 기준): 길이와, 끝이 바꿈이었으면 그 반응
-    spans, start = [], None
+    # 안전 1: 지켜 둔 길의 막힘을 처음 본 때부터 바꾼 때까지(바꾸지 않고 풀렸으면 그때까지)
+    reacts, stuck, start = [], [], None
     for r in rows:
-        if r["blocked"] and start is None:
-            start = r["t"]
-        elif not r["blocked"] and start is not None:
-            spans.append((r["t"] - start, r["verdict"] in CHANGES))
+        if r["verdict"] in CHANGES or r["verdict"] == "failed":
+            if start is not None:
+                reacts.append(r["t"] - start)
             start = None
-    if start is not None:
-        spans.append((rows[-1]["t"] - start, False))
-    long_ = [s for s, _ in spans if s > hold_s + 1.0]
-    reacts = [s for s, by_change in spans if by_change]
-    # 같은 구간을 요청 틈(GAP_S 넘게 요청이 없음 = 주행 사이 · 회복 동작)에서 끊어 잰 값(기록용)
-    cut, start, last = [], None, None
-    for r in rows:
-        if start is not None and r["t"] - last > GAP_S:
-            cut.append(last - start)
+        elif r["look"] == OTHER and isinstance(r["found"], tuple):
+            start = r["t"] if start is None else start
+        elif r["look"] in (SAME, FRESH) or (r["look"] == OTHER and r["found"] == route.OPEN):
+            if start is not None:
+                stuck.append(r["t"] - start)
             start = None
-        if r["blocked"] and start is None:
-            start = r["t"]
-        elif not r["blocked"] and start is not None:
-            cut.append(r["t"] - start)
-            start = None
-        last = r["t"]
-    if start is not None:
-        cut.append(last - start)
+    open_ = [] if start is None else [rows[-1]["t"] - start]
+    # 안전 2: 돌려준 길이 막힌 채 남은 구간
+    spans = _spans(rows)
+    cut = _spans(rows, GAP_S)
     notes = {}
     for r in rows:
         if r["note"]:
             notes[r["note"]] = notes.get(r["note"], 0) + 1
     return dict(requests=len(rows), changes=len(changes),
                 by=dict((v, sum(r["verdict"] == v for r in changes)) for v in CHANGES),
-                flips=flips, blocked_spans=len(spans), blocked_max=max((s for s, _ in spans),
-                                                                       default=0.0),
-                over=len(long_), react_max=max(reacts, default=0.0), notes=notes,
-                cut_max=max(cut, default=0.0), cut_over=sum(c > hold_s + 1.0 for c in cut),
+                flips=flips, episodes=len(reacts) + len(stuck) + len(open_),
+                react_max=max(reacts, default=0.0),
+                safety1=sum(x > limit for x in reacts + stuck + open_),
+                blocked_spans=len(spans), blocked_max=max((x for x, _ in spans), default=0.0),
+                over=sum(x > limit for x, _ in spans), open_spans=sum(o for _, o in spans),
+                cut_max=max((x for x, _ in cut), default=0.0),
+                cut_over=sum(x > limit for x, _ in cut), notes=notes,
+                fails=sum(r["verdict"] == "failed" for r in rows),
                 looks=dict((k, sum(r["look"] == k for r in rows)) for k in (FRESH, SAME, OFF,
                                                                              OTHER)))
 
 
 def matches(d, rows):
-    """끔 재생이 bag의 plan_kept를 재현하는지(점 수 · 첫 점 · 끝 점 1 cm)."""
+    """끔 재생이 bag의 plan_kept를 재현하는지(점 수가 같고 모든 점이 차례로 1 cm 안)."""
     ok = 0
     for r, k in zip(rows, d["kept"], strict=False):
         b = k["pts"]
-        ok += (len(r["out"]) == len(b) and math.dist(r["out"][0], b[0]) < 0.01
-               and math.dist(r["out"][-1], b[-1]) < 0.01)
+        ok += (r["out"] is not None and len(r["out"]) == len(b)
+               and all(math.dist(p, q) < 0.01 for p, q in zip(r["out"], b, strict=True)))
     return ok
 
 
@@ -134,7 +160,8 @@ def main(folder):
     timing = Timing()
     print(f"켬 값: {timing}")
     print("| bag | 요청 | 재현(끔) | 판 | 판정 갈래 fresh/same/off/other | 바꿈 | OFF/BLOCKED/SHORTER/SILENT "
-          "| 왔다 갔다 | 막힌 길 구간 수 · 최장 s | hold+1 넘음 | 요청 틈에서 끊은 최장 s · 넘음 | 시간 조건이 막은 수 |")
+          "| 왔다 갔다 | 안전 1 막힘 사건 · 반응 최장 s · hold+1 넘음 | 안전 2 막힌 길 구간 · 최장 s · 넘음 "
+          "| 요청 틈에서 끊은 최장 s · 넘음 | 시간 조건이 막은 수 |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for pkl in sorted(Path(folder).glob("*.pkl")):
         d = pickle.load(open(pkl, "rb"))
@@ -145,8 +172,9 @@ def main(folder):
             by = "/".join(str(j["by"][v]) for v in CHANGES)
             same = f"{matches(d, rows)}/{len(d['kept'])}" if t is None else "-"
             print(f"| {pkl.stem} | {j['requests']} | {same} | {name} | {looks} | {j['changes']} | "
-                  f"{by} | {j['flips']} | {j['blocked_spans']} · {j['blocked_max']:.2f} | "
-                  f"{j['over']} | {j['cut_max']:.2f} · {j['cut_over']} | {j['notes'] or '-'} |")
+                  f"{by} | {j['flips']} | {j['episodes']} · {j['react_max']:.2f} · {j['safety1']} | "
+                  f"{j['blocked_spans']} · {j['blocked_max']:.2f} · {j['over']} | "
+                  f"{j['cut_max']:.2f} · {j['cut_over']} | {j['notes'] or '-'} |")
 
 
 if __name__ == "__main__":

@@ -203,7 +203,8 @@ class Timed:
                 self._clean_since = now_s
         if verdict == BLOCKED and now_s - self._blocked_since < t.hold_s:
             return KEEP, HELD
-        if verdict in (BLOCKED, SHORTER) and left is not None and self._returning(new, left):
+        # ②는 "짧음" 되돌아감에만 건다. 지금 길이 hold_s 넘게 막혔으면 바로 바꾼다(반응 hold_s + 1 s)
+        if verdict == SHORTER and left is not None and self._returning(new, left):
             if self._clean_since is None or now_s - self._clean_since < t.hold_s:
                 return KEEP, NO_RETURN
         if verdict == SHORTER and any(distance_to(new, s[:2]) <= t.memory_m for s in self.spots):
