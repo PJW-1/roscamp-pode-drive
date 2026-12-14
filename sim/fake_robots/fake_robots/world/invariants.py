@@ -42,8 +42,10 @@ class Invariants:
         # 3번: 쥐지 않은 공유 구역에 있는 로봇 -> (구역, 자리가 있게 된 시각 또는 None)
         self._shared_since: dict[str, tuple[str, float | None]] = {}
         self.shared_outside = 0  # 쥐지 않은 공유 구역에 들어간 횟수("구역 밖" 지표)
-        # 갈림목: pass 지점이 있는 구역
-        self._junctions = {n.zone for n in site.nodes.values() if n.kind == PASS}
+        # 갈림목: pass 지점이 있는 구역. 도킹 전용 앞 자리(W_F)는 지나가는 점이 아니다
+        made = getattr(site, "front_only", frozenset())
+        self._junctions = {n.zone for n in site.nodes.values()
+                           if n.kind == PASS and n.id not in made}
         self._lanes = [z for z in site.zones.values() if z.kind == LANE]
         self._docks = [z.id for z in site.zones.values() if z.kind == DOCK]
 
