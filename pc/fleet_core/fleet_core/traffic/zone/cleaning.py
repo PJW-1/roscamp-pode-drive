@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 from itertools import pairwise
 
 from fleet_core import tuck
-from fleet_core.common.commands import MoveCmd
+from fleet_core.common.commands import DockCmd, MoveCmd
 from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED, Edge
 from fleet_core.fleet_map.geometry import (
     point_segment_distance,
@@ -19,6 +19,7 @@ from fleet_core.traffic.mission import (
     BLOCKED,
     CLEAN,
     CLEANING,
+    DOCK,
     HEARTBEAT_LOST,
     NOT_AT_TARGET,
     OUT_OF_SERVICE,
@@ -28,6 +29,9 @@ from fleet_core.traffic.mission import (
 from .clean_avoid import CleanAvoid
 from .robots import ORDER, Goal
 from .routes import Route, heading, retreat_command
+
+# 집 칸 마커 도킹이 이만큼 실패하면 그 바퀴는 후진 다리로 들어간다
+HOME_DOCK_TRIES = 2
 
 # ---- 역할과 바퀴 단계 ----
 CLEANER, TRANSPORT = "cleaner", "transport"
@@ -114,6 +118,9 @@ class CleanJob:
     held_try_at: float = 0.0  # 쥔 지점을 기다리는 경로 없는 로봇에게 비키기를 다시 볼 시각
     stuck_since: float | None = None
     stuck_noted: bool = False
+    # 집 칸 마커 도킹: 이번 바퀴 실패 수, 보낸 BAY_IN이 도킹인지
+    home_dock_fails: int = 0
+    home_docking: bool = False
     stuck_count: int = 0
     yields: int = 0
     gaps_seen: dict = field(default_factory=dict)
@@ -721,6 +728,8 @@ class Cleaning(CleanAvoid):
     # ---- 집으로 가는 다리: 남이 쥔 지점이 길을 막으면 그런 지점들을 돌아가는 길로 바꾼다 ----
     def _home_leg(self, m, to, tail, target, leaving: str):
         plan, here, yaw = self._clean_plan, (m.x, m.y), self.site.nodes[target].yaw
+        if self._docks_home(self._cleaners[m.name]) and target == plan.in_edge.a:
+            yaw = self.site.fronts[plan.home].yaw  # 집 앞 자리에서 마커를 보고 선다
         leg = self._leg(BACK, target, [*plan.way(here, to)[0], *tail], yaw)
         if not any(self._held_against(m, node, leg.points, leaving) for node in leg.nodes):
             return leg
@@ -737,6 +746,16 @@ class Cleaning(CleanAvoid):
         except ValueError:
             return leg
         return self._leg(BACK, target, [*sent, *tail], yaw)
+
+    def _docks_home(self, job) -> bool:
+        """집 칸에 마커 도킹으로 들어가나: 스위치 · dock_front가 켜졌고 집 앞 자리가 후진 다리 시작점이며,
+        이번 바퀴에 도킹이 HOME_DOCK_TRIES번 실패하지 않았을 때."""
+        plan = self._clean_plan
+        if not (self.params.clean_home_dock and self.params.dock_front) or plan.in_edge is None:
+            return False
+        front = self.site.fronts.get(plan.home)
+        return (front is not None and front.node == plan.in_edge.a
+                and job.home_dock_fails < HOME_DOCK_TRIES)
 
     def _bay_leg(self, m):
         edge = self._clean_plan.in_edge
@@ -1540,7 +1559,13 @@ class Cleaning(CleanAvoid):
             return  # 모드가 맞기 전에는 청소 goal을 내지 않는다. 맞은 뒤 다음 차례에 다시 고른다 (RQ-F2)
         goal_id = self._next_goal_id()
         self._tuck_drop(job)
-        if leg.kind in (BAY_IN, EDGE_BACK) or leg.target == BACKUP:
+        job.home_docking = False
+        if leg.kind == BAY_IN and self._docks_home(job):
+            # 집 칸 마커 도킹: 앞 자리에서 마커를 보고 선 채 Dock을 부른다(운반 로봇 주차와 같다)
+            self._out.append(DockCmd(m.name, goal_id, self.site.dock_ids[self._clean_plan.home]))
+            job.home_docking = True
+            mode = DOCK
+        elif leg.kind in (BAY_IN, EDGE_BACK) or leg.target == BACKUP:
             if leg.kind == BAY_IN:
                 edge = self._clean_plan.in_edge
             else:
@@ -1577,18 +1602,26 @@ class Cleaning(CleanAvoid):
         job = self._cleaners[m.name]
         if not self._live(m, job, goal_id) or job.arrival_by is not None:
             return
-        far = math.dist((m.x, m.y), job.leg.points[-1]) > self.params.arrival_tolerance_m
-        if success and far:
+        far = math.dist((m.x, m.y), job.leg.points[-1]) > self._arrive_tol(job)
+        # 집 칸 도킹 결과는 앞 자리 보고 뒤에 올 수 있다: 새 보고로 칸 안에 섰는지 본다
+        if success and (far or job.home_docking):
             # 운반 로봇과 같다: 끝에서 먼 성공은 도착 보고를 arrival_settle_s 기다린다
             job.arrival_by = self._clock() + self.params.arrival_settle_s
             m.heard_since_success = False
             return
         self._clean_end(m, job, success, reason)
 
+    def _arrive_tol(self, job) -> float:
+        """도착 허용 거리. 집 칸 도킹은 앞 자리보다 칸에 가까워야 한다(앞 자리 ~ 칸 거리의 절반)."""
+        if job.home_docking:
+            plan = self._clean_plan
+            return math.dist(self.site.node_pose(plan.in_edge.a), self.site.node_pose(plan.home)) / 2
+        return self.params.arrival_tolerance_m
+
     def _clean_arrival(self, m, job, now: float) -> None:
         """성공 뒤 도착 기다림: 끝 둘레에서 새 보고가 오면 끝내고, 시간이 지나면 실패로 본다."""
         if (m.heard_since_success
-                and math.dist((m.x, m.y), job.leg.points[-1]) <= self.params.arrival_tolerance_m):
+                and math.dist((m.x, m.y), job.leg.points[-1]) <= self._arrive_tol(job)):
             self._clean_end(m, job, True, "")
         elif now >= job.arrival_by:
             self._clean_end(m, job, False, NOT_AT_TARGET)
@@ -1604,7 +1637,11 @@ class Cleaning(CleanAvoid):
             job.leg = None
             m.attempts = 0
             m.not_sent_warned = False
+            if leg.kind == BAY_IN:
+                job.home_dock_fails, job.home_docking = 0, False
             self._clean_leg_done(m, job, leg)
+        elif leg.kind == BAY_IN and job.home_docking and reason != HEARTBEAT_LOST:
+            self._home_dock_failed(m, job, reason)
         elif reason == HEARTBEAT_LOST:
             m.retry_at = self._clock() + self.params.move_retry_wait_s
         elif leg.kind == EDGE:
@@ -1627,6 +1664,20 @@ class Cleaning(CleanAvoid):
             self._clean_defer(m, job, leg.line, reason or "failed")
         else:
             self._goal_failed(m, reason or "failed")
+
+    def _home_dock_failed(self, m, job, reason: str) -> None:
+        """집 칸 도킹 실패(다른 칸에 들어간 것 포함): 앞 자리로 돌아가 마커를 보고 다시 부른다.
+        HOME_DOCK_TRIES번 실패하면 그 바퀴는 후진 다리로 들어간다."""
+        job.leg, job.home_docking = None, False
+        job.home_dock_fails += 1
+        job.stage = BACK
+        m.retry_at = self._clock() + self.params.clean_retry_s
+        self._event("WARN", "CLEAN_HOME_DOCK_FAILED", f"{reason or 'failed'} "
+                    f"({job.home_dock_fails}/{HOME_DOCK_TRIES}), goes back to "
+                    f"{self._clean_plan.in_edge.a}", m.name)
+        if job.home_dock_fails >= HOME_DOCK_TRIES:
+            self._event("WARN", "CLEAN_HOME_DOCK_FALLBACK", f"backs into "
+                        f"{self._clean_plan.home} this lap", m.name)
 
     def _clean_leg_done(self, m, job, leg) -> None:
         if leg.kind == OUT:

@@ -80,6 +80,10 @@ class Results:
 
     def on_dock_result(self, robot, goal_id, success, error_x_cm=0.0, error_y_cm=0.0,
                        error_yaw_deg=0.0) -> None:
+        if robot in self._cleaners:
+            # 청소 로봇 집 칸 마커 도킹(clean_home_dock). 끝 자리는 도착 확인이 본다
+            self._clean_result(self._robots[robot], goal_id, success, "" if success else "DOCK_FAILED")
+            return
         m = self._active(robot, goal_id, DOCK)
         if m is None or self._past_unknown(m):
             return

@@ -136,6 +136,7 @@ queue_spot_wait: false         # true면 줄 아닌 스테이션(출고)의 가�
 queue_spot_soon_s: 10.0        # 그 자리를 쥔 로봇이 지나가며 그 자리에 닿을 ETA가 이 안이면 곧 비워진다고 본다
 queue_spot_wait_max_s: 20.0    # 이만큼 기다려도 안 비면 지금 규칙(빈 대기 자리, 주차)으로 간다
 clean_avoid: false             # true면 청소 줄 위 장애물을 청소 로봇 전역 비용 지도의 치명 칸으로 보고 닿기 전에 멈추고, 같은 줄 너머 첫 빈자리로 돌아가 줄을 잇는다(clean_avoid.py). 기본 끔
+clean_home_dock: false         # true면 청소 로봇도 집 칸(P-1)에 마커 도킹으로 들어간다(dock_front일 때만, 두 번 실패하면 그 바퀴는 후진 다리). 기본 끔
 clean_avoid_look_m: 0.20       # 로봇 중심에서 다리를 따라 이만큼 앞까지 몸 자리(footprint_radius_m)에 치명 칸이 있으면 멈춘다
 clean_avoid_margin_m: 0.03     # 너머 빈자리는 몸 반지름 + 이만큼 안에 치명 칸이 없는 자리
 clean_avoid_map_age_s: 3.0     # 비용 지도가 이보다 오래되면 피하기를 하지 않고 지금 흐름(BLOCKED 기다림 뒤 우회)으로 둔다

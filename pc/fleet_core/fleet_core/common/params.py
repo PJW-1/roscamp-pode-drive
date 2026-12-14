@@ -21,7 +21,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
-                       "clean_route_legs", "clean_wait_near_m", "clean_skip_parked"})
+                       "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
+                       "clean_home_dock"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -115,6 +116,7 @@ class FleetParams:
     retreat_clear_m: float = 0.20
     use_order_model: bool = True
     dock_front: bool = True  # 도크 앞 자리에서 마커를 보고 Dock (S7-2). 끄면 도크 자리까지 몰고 간다
+    clean_home_dock: bool = False  # 청소 로봇도 집 칸에 마커 도킹으로 들어간다(dock_front일 때만). 끄면 후진 다리
     lookahead_s: float = 2.0
     standby_lookahead_s: float = 0.5
     comm_base_hold_extra_s: float = 3.0
