@@ -133,8 +133,8 @@ def main() -> int:
         return worker(a)
     tol_yaml, rps_yaml = read_robot_values(a.robot_code)
     runs = [parse_run(x) for x in a.run]
-    refs = [parse_run(x) for x in a.ref]
-    check_names(runs, refs)
+    ref_runs = [parse_run(x) for x in a.ref]
+    check_names(runs, ref_runs)
     tmp = Path(tempfile.mkdtemp(prefix="eta_mppi_"))
 
     # 1차: 지금 값(기록 params)으로 재생, 재기
@@ -275,7 +275,7 @@ def main() -> int:
 
     # 참고 판: 지금 값의 오차만
     refs = []
-    for name, rec, code in refs:
+    for name, rec, code in ref_runs:
         rec = plain_record(rec, tmp, name)
         c, sp, pm = head_values(rec)
         same, smp, ends, poses, why_r = run_worker(name, rec, code, {"current": c}, tmp)
