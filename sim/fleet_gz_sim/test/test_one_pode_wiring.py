@@ -348,6 +348,16 @@ def test_one_pode_passes_aisle_first_to_nav2(one):
     assert nav_arguments(run(one, aisle_first="true"))["aisle_first"] == "true"
 
 
+def test_the_goal_controller_reaches_pode_and_a_typo_stops(one, monkeypatch):
+    # 시연 controller(A3g)로 통로 먼저 판을 돌 때 쓴다. 비면 기본, 블록에 없으면 멈춘다
+    default, _ = pode_call(one, monkeypatch)
+    assert default["goal_controller"] == ""
+    a3g, _ = pode_call(one, monkeypatch, goal_controller="FollowPathMPPI_G_settle_A3_e_f_g")
+    assert a3g["goal_controller"] == "FollowPathMPPI_G_settle_A3_e_f_g"
+    with pytest.raises(ValueError, match="goal_controller"):
+        pode_call(one, monkeypatch, goal_controller="FollowPathMPPI_G")
+
+
 def test_the_aisle_first_node_runs_in_the_robot_namespace_with_sim_time(one):
     # nav2.launch.py는 aisle_first 노드를 namespace와 use_sim_time이 걸린 무리 안에 띄운다
     # (pode_nav_config test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time).

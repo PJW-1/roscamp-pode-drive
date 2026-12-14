@@ -1549,6 +1549,22 @@ def test_no_motion_start_refuses_aisle_first(tmp_path):
     assert "NO_MOTION" in run.stdout + run.stderr
 
 
+def test_start_refuses_aisle_first_on_the_cleaner(tmp_path):
+    # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
+    run, args = _start_args(tmp_path, {"AISLE_FIRST": "1", "CLEANER": "1"})
+    assert run.returncode == 2 and "AISLE_FIRST=1 does not take CLEANER=1" in run.stdout
+    assert args is None and "params ok" not in run.stdout
+
+
+def test_start_passes_aisle_first_with_the_demo_controller(tmp_path):
+    # 시연 묶음(NAV_CTL=a3g)과 함께: 두 인자가 다 launch에 간다
+    run, args = _start_args(tmp_path, {"AISLE_FIRST": "1", "NAV_CTL": "a3g"})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "aisle_first:=true" in args
+    assert "goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g" in args
+    assert "aisle first on" in run.stdout
+
+
 def test_launch_declares_aisle_first_default_false_and_passes_it_to_nav2():
     import importlib.util
     _need_launch()
