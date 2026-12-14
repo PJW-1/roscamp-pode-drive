@@ -690,7 +690,6 @@ class Cleaning(CleanAvoid):
         self._drop_route(m)
         # 지난 길에서 쥔 노드와 구역은 놓는다(몸이 둘레에 든 것, 막다른 자리, 바닥 구역은 남는다)
         self._clean_release(m, job, ended=True)
-        self._clean_zones_left(m)
         if self._gap(m, entry) <= self.params.arrival_tolerance_m:
             self._stop_wanting(m)
             job.back_nav = False
@@ -710,12 +709,9 @@ class Cleaning(CleanAvoid):
         return m.goal is not None
 
     def _clean_zones_left(self, m) -> None:
-        """바닥 구역 말고 몸이 벗어난 구역을 놓는다(경로 다리가 쥔 것)."""
-        site, floor = self.site, self._clean_plan.floor
-        gap = self.params.footprint_radius_m + self.params.release_margin_m
-        for zone in self.grants.held_by(m.name):
-            if zone != floor and site.distance_to_zone(m.x, m.y, zone) >= gap - 1e-9:
-                self.grants.release_zone(m.name, zone)
+        """경로 다리가 쥔 구역을 운반 로봇과 같은 기준으로 놓는다. 바닥 구역은 남긴다."""
+        if m.result_lost_at is None and self._may_release(m):
+            self._release_zones(m, {self._clean_plan.floor})
 
     def _leg(self, kind, target, pts, end_yaw, line=-1) -> Leg:
         out = [tuple(pts[0])]
@@ -968,7 +964,6 @@ class Cleaning(CleanAvoid):
             self._cancel_goal(m)
             self._drop_route(m)
             self._clean_release(m, job, ended=True)
-            self._clean_zones_left(m)
             m.avoid.yield_until = now + p.near_stuck_s
         if job.homing:
             return job.goal_id is not None or self._clean_yield_on_the_way_home(m, job, other, why)
@@ -1322,6 +1317,8 @@ class Cleaning(CleanAvoid):
         if self._clean_edge_off(m, job, self._clock(), " on the way home"):
             return True
         if self.params.clean_route_legs:
+            if self._clock() < m.avoid.yield_until:
+                return True  # 비켜 선 동안은 기다렸다가 _clean_step이 길을 짠다
             if not self._clean_route(m, job) and job.stage == BACK:
                 self._clean_note_stuck(m, job, self._clock())
                 return False
@@ -1668,6 +1665,8 @@ class Cleaning(CleanAvoid):
             if m.result_lost_at is None:
                 self._watch_blocked(m, now)
             return
+        if self.params.clean_route_legs:
+            self._clean_zones_left(m)  # 끝나거나 거둔 경로 다리가 쥔 구역을 선 자리에서 놓는다
         self._clean_release(m, job, ended=False)
         self._watch_outside(m)
         leg = job.leg

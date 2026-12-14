@@ -99,3 +99,71 @@ def test_near_a_stuck_transport_the_route_leg_yields_and_waits():
     for _ in range(round((w.params.near_stuck_s - 1.0) / 0.1)):
         w.step()
     assert len(_orders(w)) == sent
+
+
+def _settled(w):
+    """거둔 뒤 자리 잡는 시간과 연속 확인 수만큼의 걸음 수."""
+    return round(w.params.arrival_settle_s / 0.1) + w.params.release_confirm_samples + 1
+
+
+def test_a_route_leg_stopped_gives_back_its_zones_while_standing():
+    w, m, order = _routed()
+    t = w.t
+    assert t.grants.force(CLEANER_NAME, ["WORK_DOCK"], [])
+    t.on_run_mode("STOP")
+    w.out += t.take_output()
+    w.state[CLEANER_NAME] = "IDLE"
+    for _ in range(_settled(w)):
+        w.step()
+    assert _cancelled(w, order.goal_id) and len(_orders(w)) == 1
+    assert t.grants.held_by(CLEANER_NAME) == (t._clean_plan.floor,)
+
+
+def test_a_failed_route_leg_gives_back_its_zones_before_it_is_sent_again():
+    w, m, order = _routed()
+    t = w.t
+    assert t.grants.force(CLEANER_NAME, ["WORK_DOCK"], [])
+    w.state[CLEANER_NAME] = "IDLE"
+    t.on_move_result(CLEANER_NAME, order.goal_id, False, "NAV_ABORTED", 0)
+    w.out += t.take_output()
+    assert _settled(w) * 0.1 < w.params.move_retry_wait_s
+    for _ in range(_settled(w)):
+        w.step()
+    assert len(_orders(w)) == 1
+    assert t.grants.held_by(CLEANER_NAME) == (t._clean_plan.floor,)
+
+
+def test_a_route_leg_keeps_a_zone_within_zone_clear_m():
+    # 놓는 거리는 운반 로봇과 같다: zone_clear_m이 있으면 그 거리 안의 구역은 쥔 채 둔다
+    w, m, order = _routed()
+    t = w.t
+    near = t.site.distance_to_zone(*EAST, "WORK_DOCK") + 0.5
+    t.params = w.params = replace(t.params, zone_clear_m=near)
+    assert t.grants.force(CLEANER_NAME, ["WORK_DOCK"], [])
+    w.state[CLEANER_NAME] = "IDLE"
+    t.on_move_result(CLEANER_NAME, order.goal_id, False, "NAV_ABORTED", 0)
+    w.out += t.take_output()
+    for _ in range(round((t.params.move_retry_wait_s + 0.5) / 0.1)):
+        w.step()
+        if len(_orders(w)) > 1:
+            break
+    assert len(_orders(w)) == 2
+    assert "WORK_DOCK" in t.grants.held_by(CLEANER_NAME)
+
+
+def test_going_home_after_a_long_meeting_waits_out_the_yield():
+    # 만남 한도를 넘겨 집으로 가는 갈래도 비켜 선 동안(yield_until)은 경로를 다시 보내지 않는다
+    w, m, order = _routed(starts={CLEANER_NAME: "P-1", "pode1": "P-2"})
+    t, job = w.t, w.job
+    other = t._robots["pode1"]
+    w.pos["pode1"] = (EAST[0] - 0.2, EAST[1])
+    w.step()
+    job.yield_for, job.yield_since = "pode1", w.now - w.params.clean_yield_wait_s - 1.0
+    t._clean_make_way(m, other, "test")
+    w.out += t.take_output()
+    assert _cancelled(w, order.goal_id)
+    assert len(_orders(w)) == 1 and m.goal is None
+    until = m.avoid.yield_until
+    while w.now < until - 0.05:
+        w.step()
+        assert len(_orders(w)) == 1
