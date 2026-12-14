@@ -1,0 +1,34 @@
+CLEAN_LAP_START      1
+CLEAN_EDGE_LEG_DONE  0
+CLEAN_EDGE_DONE      0
+CLEAN_LAP_DONE       1
+CLEAN_LAPS_END       1
+CLEAN_STUCK          0
+CLEAN_HOME           0
+CLEAN_LINE_SKIPPED   0
+CLEAN_DETOUR_FAILED  0
+CLEAN_YIELD          0
+CLEAN_NOT_HOME       0
+CLEAN_HOME_TAKEN     0
+BLOCKED_WAIT         0
+NO_START             0
+GOAL_NOT_SENT        0
+CLEAN_AVOID_STOP     5
+CLEAN_AVOID_AROUND   3
+CLEAN_AVOID_GAP      1
+CLEAN_AVOID_RETRY    1
+CLEAN_SKIPPED        1
+    70.2 pode2 CLEAN_AVOID_STOP: line 9: lethal ahead at (1.325, 0.155), stops at (1.154, 0.299)
+    70.2 pode2 CLEAN_AVOID_AROUND: line 9: goes around to (1.475, 0.238), skips (1.263, 0.238)-(1.475, 0.238)
+    75.5 pode2 CLEAN_AVOID_STOP: line 9: lethal ahead at (1.385, 0.185), stops at (1.434, 0.248)
+    75.5 pode2 CLEAN_AVOID_AROUND: line 9: goes around to (1.525, 0.238), skips (1.475, 0.238)-(1.525, 0.238)
+    88.6 pode2 CLEAN_AVOID_STOP: line 11: lethal ahead at (1.385, 0.135), stops at (1.674, 0.182)
+    88.6 pode2 CLEAN_AVOID_GAP: line 11 (1.674, 0.138)-(1.288, 0.138), 0.39 m: no free spot beyond, retries at the end of the lap
+    89.0 pode2 CLEAN_AVOID_STOP: line 12: lethal ahead at (1.385, 0.135), stops at (1.669, 0.170)
+    89.0 pode2 CLEAN_AVOID_AROUND: line 12: goes around to (1.188, 0.138), skips (1.288, 0.138)-(1.188, 0.138)
+   109.9 pode2 CLEAN_AVOID_RETRY: line 11 (1.674, 0.138)-(1.288, 0.138): tries again at the end of the lap
+   109.9 pode2 CLEAN_SENT: line 14 to clean_line_14, holds ['GAP_S', 'Q2']
+   110.1 pode2 CLEAN_AVOID_STOP: line 11: lethal ahead at (1.345, 0.135), stops at (1.226, 0.237)
+   110.1 pode2 CLEAN_SKIPPED: line 11 (1.674, 0.138)-(1.288, 0.138): lethal ahead
+   134.2 pode2 CLEAN_LAP_DONE: lap 1 in 134.2 s: 14/15 lines, 0 deferrals, skipped [], 0 gaps, covered 0.926 of the clean grid, at P-1
+   134.2 pode2 CLEAN_LAPS_END: 1 laps done, stays at P-1

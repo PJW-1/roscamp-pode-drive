@@ -1,4 +1,4 @@
-# 12-14 학원 실물: 1번 지시(1 · 2 · 2b단계)와 3단계 결과
+# 12-14 학원 실물: 1번 지시(1 · 2 · 2b단계)와 3 · 4단계 결과
 
 이 문서는 12-14(월) 학원 실물 판에서 사용자의 "1번 지시"(nav_1214b.md 1 · 2 · 2b절을 pode2 혼자 돈다)의 결과를 모은다.
 0단계(배포)도 짧게 적는다. 같은 폴더의 `step*/README.md`가 단계별 원본 기록이다.
@@ -9,6 +9,7 @@
 - 2단계 A3g 재확인: **A3g 채택(사용자 판단)**. 미리 정한 기준 4(회전 시간 ≤ RPP + 1.0 s)는 넘었지만, RPP가 목표 방향을 크게 지나쳐(두 판 합 18.3° 대 A3g 6.1°) 사용자가 A3g를 더 낫다고 봤다. 시연 프로필 `demo_1214.conf`는 이미 `NAV_CTL=a3g`.
 - 2b TB 비교: **TB 탈락(사용자 판단)**. 감속 띠가 켜질 때 곧은 길을 S자로 간다. 원인은 아래 "TB S자 분석".
 - 3단계 도킹 W · O + 주차(세 대): 주문 4건 출고, **도킹 8번 모두 성공**(재시도 · 실패 0), 운반 둘 P-2 · P-3 주차. 접촉 여부는 사용자 눈(답 기다림). **청소 로봇은 집으로 못 돌아오고 섰다**(관제 결함 후보, `step3/README.md`).
+- 4단계 청소 로봇 혼자 한 바퀴 + 줄 위 물건(2단계 장애물 그대로): 줄 9 · 11 · 12에서 닿기 전에 멈추고 돌아가거나 건너뜀, 바퀴 끝 다시 시도도 막혀 `CLEAN_SKIPPED`, 134.2 s 만에 P-1 귀환, `CLEAN_STUCK` 0. 사용자 "잘 된다"(`step4/README.md`).
 
 ## 코드 · 로봇
 
@@ -117,6 +118,13 @@ TB를 다시 볼 때의 고칠 곳(위 가설이 맞을 때. 지금은 하지 �
 - 사용자 관찰 "멈춰 있는 시간이 너무 길다(5 ~ 10 s면 충분)": 기다림 타이머가 아니라 위의 끝없는 거절이다. 장애물 앞에서 선 뒤 다시 보기는 이미 5 s(`clean_retry_s`).
 - 자세한 표 · 파일: `step3/README.md`.
 
+## 4단계: 청소 로봇 혼자 한 바퀴 + 줄 위 물건, `1214_s4_ca2`
+
+- `cleaner_1214b.md` 6.5절(판 2) 절차, 지금 코드. 물건은 줄 6 상자 대신 2단계 장애물 그대로(사용자), 다시 시도 전에 치우지 않음, 판 1(물건 없음)은 하지 않음.
+- `CLEAN_AVOID_STOP` 5(줄 9 둘 · 11 · 12 · 다시 시도 11), `CLEAN_AVOID_AROUND` 3, `CLEAN_AVOID_GAP` 1, `CLEAN_SKIPPED` 1, `CLEAN_STUCK` 0, `BLOCKED_WAIT` 0. `CLEAN_LAP_DONE lap 1 in 134.2 s: 14/15 lines ... covered 0.926 ..., at P-1`.
+- 집 길이 장애물을 지나지 않아 3단계 집 복귀 막힘은 이 판에서 나올 자리가 없었다.
+- 자세한 표: `step4/README.md`.
+
 ## 느슨하게 한 것(모두 사용자 결정)
 
 - 2단계 칸마다 3묶음 → 2묶음.
@@ -126,13 +134,13 @@ TB를 다시 볼 때의 고칠 곳(위 가설이 맞을 때. 지금은 하지 �
 ## 남은 것
 
 - 2단계 · 2b 판 중 접촉 없음(사용자 확인).
-- `stop.sh`가 `pode_fsm_node` · `joint_state_publisher`를 남기는 일이 오늘 네 번 있었다(세 번은 pid로 내림, 3단계는 stop 직후 세 대 모두 "launch 돎"으로 남았고 13:10:35 다시 볼 때 세 대 "스택 없음": `step3/recheck_after_stop.log`. 판 앞마다 `pode_ps`로 다시 본다). 키트 결함 후보.
+- `stop.sh`가 `pode_fsm_node` · `joint_state_publisher`를 남기는 일이 오늘 네 번 있었다(세 번은 pid로 내림, 3단계는 stop 직후 세 대 모두 "launch 돎"으로 남았고 13:10:35 다시 볼 때 세 대 "스택 없음": `step3/recheck_after_stop.log`. 판 앞마다 `pode_ps`로 다시 본다). 키트 결함 후보. 4단계 `stop.sh`도 rc 1(다섯 번째).
 - 3단계 주차 중 접촉 여부(사용자 눈) 답 없음.
 - 청소 로봇 집 복귀 막힘(back_nav 다리가 주차 자리 P-2 · P-3에 걸림): 고칠지 사용자 결정.
 - RPP는 19 cm 틈에서 간헐로 선다. 시연은 A3g라 Nav2 goal 구간은 A3g가 맡지만, `FollowPathGoal`을 쓰는 곳이 남아 있으면 같은 멈춤이 날 수 있다.
-- 다음: 4단계(청소 한 바퀴 + 줄 6에 물건).
+- 청소 로봇 이동 다리를 운반 로봇처럼(Nav2 goal + 노드 route) 바꾸는 고침: 사용자 결정으로 진행 중(기본 꺼짐 스위치, 브랜치 `feat/clean-route-legs-2026-12-14`).
 
 ## 파일
 
-- `step0/` 배포 · md5 · 경로 보고 기록, `step1/` · `step2/` · `step2b/` · `step3/` 단계별 README · 판 스크립트 · 실행 로그, `step2b/s_curve.py` S자 분석 스크립트, `step3/replay_stuck.py` 청소 로봇 막힘 재생.
+- `step0/` 배포 · md5 · 경로 보고 기록, `step1/` · `step2/` · `step2b/` · `step3/` · `step4/` 단계별 README · 판 스크립트 · 실행 로그, `step2b/s_curve.py` S자 분석 스크립트, `step3/replay_stuck.py` 청소 로봇 막힘 재생.
 - `runs/` legs · params · 실행 로그 · 시작 판정 로그, `summary/` 칸 요약 CSV · 장애물 옆 속도(`*_clearance.md`) · 회전 · 멈춤(`*_turns.csv`), `motion/` bag에서 뽑은 cmd_vel · odom · amcl · scan_min · selector CSV, `robot/` 로봇 launch 로그 · CPU 기록(3단계는 `robot/1214_s3/`), `runs/fleet_1214_s3.jsonl` 3단계 관제 기록, `judge.log` 시작 판정 줄.
