@@ -1,0 +1,31 @@
+== fleet_1214_s5_rpp2 스위치 끔
+바꾼 값 없음
+기록과 같다
+== fleet_1214_s5_a3g 스위치 끔
+바꾼 값 없음
+기록과 같다
+== fleet_1214_s3 스위치 끔
+바꾼 값 없음
+6209번째 줄에서 처음 달라짐(13:01:51)
+  기록: {"t": 1797220911.8962288, "in": "on_robot_state", "args": ["pode1", 0.2911867148606007, 0.5131970556759824, -0.7513472526857645, "MOVING", 73.91000366210938, "pode1"]}
+  새로: {"t": 1797220911.8018715, "out": "EventOut", "level": "WARN", "code": "CLEAN_STUCK", "detail": "cannot go home to P-1 for 5 s, stands still (1 times)", "robot": "pode2"}
+  13:01:51 CLEAN_STUCK cannot go home to P-1 for 5 s, stands still (1 times)
+  13:01:58 CLEAN_SENT back to E-1, holds ['GAP_S', 'Q2', 'E-1', 'E-2', 'P-1']
+  13:01:58 CLEAN_AVOID_STOP back to E-1: lethal ahead at (1.395, 0.145), stops at (1.665, 0.150), goes on by a Nav2 goal
+  13:02:08 CLEAN_STUCK cannot go home to P-1 for 5 s, stands still (2 times)
+== rpp2 clean_wait_near_m=0.5
+바꾼 값 {'clean_wait_near_m': 0.5}
+기록과 같다
+== a3g clean_skip_parked=true
+바꾼 값 {'clean_skip_parked': True}
+6581번째 줄에서 처음 달라짐(16:13:09)
+  기록: {"t": 1797232389.2011492, "in": "on_robot_state", "args": ["pode3", 0.38114888501027533, 0.10870775209508761, 1.3946989301025847, "IDLE", 59.70000076293945, "pode3"]}
+  새로: {"t": 1797232389.1018324, "out": "EventOut", "level": "WARN", "code": "CLEAN_LINE_SKIPPED", "detail": "line 15 gives up this lap at once: E-3 is held by pode1 (pode1 is parked)", "robot": "pode2"}
+  16:13:09 CLEAN_LINE_SKIPPED line 15 gives up this lap at once: E-3 is held by pode1 (pode1 is parked)
+  16:13:09 CLEAN_SKIPPED line 12 (1.288, 0.138)-(0.688, 0.138): E-3 is held by pode1 (pode1 is parked)
+  16:13:09 ZONE_GRANTED HALL to E-1
+  16:13:09 ORDER_SENT pode2-60: base to E-1
+  16:13:14 NO_START move goal 60 to E-1: moved less than 0.02 m in 5 s
+  16:13:21 GOAL_STALLED move goal 60 open, no movement for 12 s
+  16:13:21 GOAL_RETRY STALLED, attempt 1
+  16:13:23 ZONE_GRANTED HALL to E-1

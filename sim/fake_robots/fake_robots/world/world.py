@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import random
+from contextlib import contextmanager
 from dataclasses import replace
 
 from fleet_core.common.params import load_params
@@ -50,12 +51,15 @@ class ZoneWorld(Commands, Link):
     def __init__(self, layout="d2", seed=1, params=None, overrides=None, robots=None,
                  orders=None, injections=(), imperfect=None, manager_factory=default_manager,
                  stock=None, arm_s_per_item=2.0, swap_step_s=2.0, dock_s=2.0, run_mode="RUN",
-                 avoid_mode=PERFECT, avoid_settings=None, local_yield=False, cleaners=()):
+                 avoid_mode=PERFECT, avoid_settings=None, local_yield=False, cleaners=(),
+                 rng_per_robot=False):
         self.site = load_fleet_map(layout) if isinstance(layout, str) else layout
         params = params or load_params()
         self.params = replace(params, traffic_mode="zones", **(overrides or {}))
         self.seed = seed
         self.rng = random.Random(seed)
+        # 켜면 걸음 · goal 끝 · 위치 표본이 로봇마다 따로 뽑는다(한 로봇의 뽑기가 남의 흔들림을 바꾸지 않음)
+        self._robot_rngs = {} if rng_per_robot else None
         self.imperfect = Imperfections() if imperfect is None else imperfect
         # 로봇은 관제가 믿는 속도(params.nav_speed_mps)가 아니라 단일 출처 x 배율로 간다
         self.top_speed_mps = nav_speed_mps()
@@ -241,18 +245,19 @@ class ZoneWorld(Commands, Link):
             run = r.run
             if r.removed or run is None:
                 continue
-            if isinstance(run, OrderRun) and stops_for_lost_contact(self.params, r, self.t):
-                result = run.done(False, HEARTBEAT_LOST)  # 멈춘 로봇도 heartbeat 끊김은 안다
-            elif r.stuck and run.kind != DOCK:
-                run.stuck_s = getattr(run, "stuck_s", 0.0) + DT
-                if run.stuck_s >= STUCK_TIMEOUT_S - 1e-9:
-                    r.run = None
-                    self._finished(name, Result(run.kind, run.goal_id, False, "TIMEOUT"))
-                continue
-            elif self.ladder is not None:
-                result = self.ladder.step(self, r, run)
-            else:
-                result = run.step(self, r)
+            with self.rng_of(name):
+                if isinstance(run, OrderRun) and stops_for_lost_contact(self.params, r, self.t):
+                    result = run.done(False, HEARTBEAT_LOST)  # 멈춘 로봇도 heartbeat 끊김은 안다
+                elif r.stuck and run.kind != DOCK:
+                    run.stuck_s = getattr(run, "stuck_s", 0.0) + DT
+                    if run.stuck_s >= STUCK_TIMEOUT_S - 1e-9:
+                        r.run = None
+                        self._finished(name, Result(run.kind, run.goal_id, False, "TIMEOUT"))
+                    continue
+                elif self.ladder is not None:
+                    result = self.ladder.step(self, r, run)
+                else:
+                    result = run.step(self, r)
             if result is not None:
                 r.run = None
                 if isinstance(run, OrderRun):
@@ -263,6 +268,21 @@ class ZoneWorld(Commands, Link):
             elif isinstance(run, OrderRun):
                 self._feedback(name, run)
                 self._plan_report(name, run)
+
+    @contextmanager
+    def rng_of(self, name):
+        """rng_per_robot면 이 블록 동안 self.rng를 그 로봇의 난수로 바꿔 둔다. 끄면 아무것도 안 한다."""
+        if self._robot_rngs is None:
+            yield
+            return
+        shared = self.rng
+        if name not in self._robot_rngs:
+            self._robot_rngs[name] = random.Random(f"{self.seed}-{name}")
+        self.rng = self._robot_rngs[name]
+        try:
+            yield
+        finally:
+            self.rng = shared
 
     def clear_to(self, r, new) -> bool:
         """r이 지금 자리에서 new까지 곧게 가는 동안 다른 로봇 몸에 닿지 않는다

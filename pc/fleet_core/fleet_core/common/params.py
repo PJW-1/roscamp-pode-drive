@@ -21,11 +21,13 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
-                       "clean_route_legs"})
+                       "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
+                       "clean_home_dock"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
-                            "clean_edge_corner_radius_m", "clean_avoid_detour_half_m"})
+                            "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
+                            "clean_wait_near_m"})
 # 값의 단위를 나타내는 키 끝말
 MEASURE_SUFFIXES = ("_s", "_m", "_mps", "_rps", "_pct", "_deg")
 # Pode 기본 blocked_after_s(계약에 없어 값을 따로 적는다)
@@ -114,6 +116,7 @@ class FleetParams:
     retreat_clear_m: float = 0.20
     use_order_model: bool = True
     dock_front: bool = True  # 도크 앞 자리에서 마커를 보고 Dock (S7-2). 끄면 도크 자리까지 몰고 간다
+    clean_home_dock: bool = False  # 청소 로봇도 집 칸에 마커 도킹으로 들어간다(dock_front일 때만). 끄면 후진 다리
     lookahead_s: float = 2.0
     standby_lookahead_s: float = 0.5
     comm_base_hold_extra_s: float = 3.0
@@ -199,6 +202,12 @@ class FleetParams:
     # 켜면 청소 로봇의 집 다리(BACK · BACK_NAV)를 운반 로봇처럼 지도 노드 길(route)로 쥐고 Nav2 goal로 보낸다.
     # 남이 쥔 노드는 기다리거나 다른 길로 다시 짠다. 청소 줄과 집 칸 들어가기는 그대로. 기본 끔
     clean_route_legs: bool = False
+    # 다음 줄을 막는 지점을 쥔 운반 로봇이 그 지점에서 이 거리(m)보다 멀면 서서 기다리지 않고 뒤의 빈 줄부터 보낸다.
+    # 막힌 줄은 맨 앞에 남고, 빈 줄이 없으면 전처럼 기다린다. 0이면 끔(기본)
+    clean_wait_near_m: float = 0.0
+    # 켜면 줄을 막는 운반 로봇이 주문 없이 주차해 있을 때(PARKED, 주차 칸, 경로 · goal · 배차 · 호출 없음)
+    # 기다리지 않고 이 바퀴에서 그 줄을 바로 넘긴다. 기본 끔
+    clean_skip_parked: bool = False
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
@@ -222,6 +231,10 @@ class FleetParams:
                 and half < body):
             raise ValueError(f"clean_avoid_detour_half_m must be 0 (same as the other detour strips) or "
                              f">= footprint_radius_m {body!r}, got {half!r}")
+        near = self.clean_wait_near_m
+        if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
+                or near < 0):
+            raise ValueError(f"clean_wait_near_m must be a finite number >= 0 (0 = off), got {near!r}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
         for name in ("clean_hold_check", "clean_base_check"):

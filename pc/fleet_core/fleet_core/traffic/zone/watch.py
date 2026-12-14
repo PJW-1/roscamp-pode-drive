@@ -24,11 +24,13 @@ class Watch:
     def _watch_stall(self, m, now: float) -> None:
         p = self.params
         waiting = m.move_order is not None and m.move_order.waiting
+        # 청소 로봇 집 칸 도킹은 goal 종류가 CLEAN이고 mode가 DOCK이다
+        docking = m.goal is not None and DOCK in (m.goal.kind, m.goal.mode)
         rests = m.report.robot_state in (BLOCKED, SELF_RECOVERING)
         # 서비스 정지(PAUSE)에도 운반은 이어지므로 멈춤 감시는 계속 (팔 관제 합의 ⑦)
         if (m.goal is None or self._run_mode not in (RUN, PAUSE) or m.arrival_by is not None
                 or waiting
-                or (rests and m.goal.kind != DOCK) or m.report.robot_state == LOCALIZING
+                or (rests and not docking) or m.report.robot_state == LOCALIZING
                 or self._clean_waits_arrival(m)):
             self._reset_stall(m)
             return
@@ -36,7 +38,7 @@ class Watch:
         if ep.xy is None or math.dist(ep.xy, here) >= p.stall_move_m:
             ep.xy, ep.since = here, now
             return
-        limit = p.dock_stall_s if m.goal.kind == DOCK else p.stall_s
+        limit = p.dock_stall_s if docking else p.stall_s
         if now - ep.since < limit:
             return
         self._event("WARN", "GOAL_STALLED",
