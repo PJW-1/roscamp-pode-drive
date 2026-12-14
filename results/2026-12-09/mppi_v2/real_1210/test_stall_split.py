@@ -98,3 +98,15 @@ def test_check_skip_requires_known_idx():
     ss.check_skip("t", {"9"}, ["8", "9"])
     with pytest.raises(ValueError):
         ss.check_skip("t", {"99"}, ["8", "9"])
+
+
+def test_overshoot_bound_body_turn_and_bound():
+    import math
+    import overshoot_bound as ob
+    assert abs(ob.body_turn([0.1, 0.3, 0.2, -0.2]) - 0.3) < 1e-9
+    assert abs(ob.body_turn([3.1, -3.1]) - (2 * math.pi - 6.2)) < 1e-9
+    assert ob.bounded(3.0, 0.5) == 0.5 and ob.bounded(0.2, 0.5) == 0.2
+    assert ob.scene_of("FollowPathGoal") == "RPP" and ob.scene_of("FollowPathMPPI_G_settle_A3_e_f_g") == "A3g"
+    assert ob.back_turn([0.0, 0.1, 0.2, 0.3]) < 1e-9
+    assert abs(ob.back_turn([0.0, 0.2, 0.1, 0.3]) - 0.1) < 1e-9
+    assert abs(ob.back_turn([3.1, -3.1, 3.1]) - (2 * math.pi - 6.2)) < 1e-9

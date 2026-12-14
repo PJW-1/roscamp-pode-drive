@@ -1,15 +1,17 @@
 # MPPI v2 시뮬 결과: goal 앞 멈춤과 느린 회전 (2026-12-09 ~ 12-10)
 
-## 지금 상태 · 남은 일 · 집 PC에서 이어 하는 법 (12-10 밤, 학원 PC 이번 주 마지막)
+## 지금 상태 · 남은 일 · 집 PC에서 이어 하는 법 (12-10 밤, 12-14 덧붙임)
+
+- **12-14 덧붙임:** 월요일 A3g 실물 재확인이 끝났다. 판 전 기준 4(turn_s)는 넘었지만 사용자가 A3g를 쓰기로 정했다(12:3x, 기준 4는 판 뒤 사용자 결정으로 적용 안 함). 같은 도구로 나눈 표와 확인 · 추측은 `docs/mppi_summary_2026-12-10.md` 9.4절, 표는 `real_1210/a3g_1214*`에 있다. 요점: shim 중간 회전이 다시 났고(0.5 rad 넘는 새 경로 11개 가운데 10개), 사용자 판단 근거였던 RPP cart 지나침 50.8°는 몸이 돈 양이 아닌 한 값(173.5°) 때문이다.
 
 - **지금 상태:** 브랜치 `exp/mppi-v2-2026-12-09`(push됨, main에 병합하지 않음). 시뮬 단계는 모두 끝났다(A3e · A3f는 V4s_hall 회전으로 미달, 막힌 칸 원인 확인 판 끝). 실물 판정(실물 세션 `exp/mppi-a3-real-2026-12-10`)은 A3f 미달로 시연 RPP + NavFn, A3g는 거르기 판 통과(4e5b70bf). 정리는 `docs/mppi_summary_2026-12-10.md`(0절 결론, 9절 A3g), 실물 bag 나누기는 `real_1210/`(A3f 표 `stall_split.md`, A3g 표 `a3g/stall_split.md`).
 - **돌고 있는 것:** 없다. 이 세션의 Gazebo · ROS 노드 · 사슬 · 잠금 대기 프로세스는 모두 꺼져 있다(12-10 21시대 확인, 도메인 88 프로세스 없음). 무거운 작업 잠금은 이 세션이 쥐고 있지 않다.
 - **남은 일:**
-  1. 월요일(12-14) A3g 실물 재확인(실물 세션 규칙: 2바퀴 이상). 그 판 bag을 `real_1210/stall_split.py`로 나눠 정리 문서 9.3절 항목(중간 회전 0번인지, 0.5를 넘는 새 경로, MPPI가 몰 때 머리 차이)을 본다.
+  1. (12-14 끝남) 월요일 A3g 실물 재확인 판 bag 나누기 → 정리 문서 9.4절.
   2. 주말: V4s_hall 장치를 고친 재시험(아래 "다음에 볼 것" 첫 줄). 잠금 줄에는 넣지 않았다.
   3. 보지 않은 것: 원인 확인 판 A3f 판 7의 75 s 정지, 사슬 검토 지적 둘(아래 "A3e · A3f 준비 코드 검토 지적").
 - **집 PC에서 이어 하는 법:**
-  - `git fetch origin && git switch exp/mppi-v2-2026-12-09`(또는 worktree). 도구 시험: `cd results/2026-12-09/mppi_v2/real_1210 && source /opt/ros/jazzy/setup.bash && python3 -m pytest -q test_stall_split.py`(13개), `cd ../scripts && python3 -m pytest -q`(분석 · 막힌 칸 도구, 109개).
+  - `git fetch origin && git switch exp/mppi-v2-2026-12-09`(또는 worktree). 도구 시험: `cd results/2026-12-09/mppi_v2/real_1210 && source /opt/ros/jazzy/setup.bash && python3 -m pytest -q test_stall_split.py`(14개), `cd ../scripts && python3 -m pytest -q`(분석 · 막힌 칸 도구, 109개).
   - 원자료는 git 밖이라 학원 PC에만 있다: 시뮬 `~/gz_runs/mppi_v2_2026-12-09/`(1.6 GB, 도메인 88 칸들), 실물 `~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot` · `runs`(423 MB, 실물 세션 것). 표를 다시 만들려면 이 폴더를 같은 자리로 복사한다. 숫자만 볼 때는 git의 `summary.md` · `stall_split.md` · JSON으로 충분하다.
   - 시뮬 칸을 새로 돌리려면 아래 "다시 돌리려면" 절(빌드 `~/gg_build/mppi-v2/install`을 집 PC에서 다시 빌드, 도메인은 남과 겹치지 않게).
 

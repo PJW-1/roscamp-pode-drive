@@ -1,4 +1,4 @@
-# 12-10 실물 MPPI(A3f) 멈칫 나누기 (판정 밖, 사용자 지시 12-10 20:3x)
+# 실물 MPPI 멈칫 나누기: 12-10 A3f · A3g, 12-14 A3g 재확인 (판정 밖, 사용자 지시 12-10 20:3x)
 
 실물 판정 판 두 개(`1210_navfn_a3f_abba`, `1210_navfn_a3f_once`)의 bag · 구간 CSV · launch 로그 · CPU 기록을 읽기만 해서 셌다. 실물 기록 폴더(`~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real`, 브랜치 `exp/mppi-a3-real-2026-12-10` f285bdd0)는 고치지 않았다. 결론과 해석은 `docs/mppi_summary_2026-12-10.md`에 있다.
 
@@ -6,7 +6,8 @@
 
 - `stall_split.py`: 나누는 도구. `stall_split.md` · `stall_split.json`을 쓴다.
 - `cell_summary_f285bdd0.py`: 실물 판 요약 도구 사본(f285bdd0 그대로). 구간 창 · 넘김 · 지나침 · turn_s · 자세 계산을 이 사본에서 그대로 부른다.
-- `test_stall_split.py`: 단위 시험(`python3 -m pytest -q test_stall_split.py`).
+- `overshoot_bound.py`: 넘김마다 판정 정의 지나침을 넘김 뒤 1.5 s 몸 회전으로 묶은 상한과 되돌아 돈 양을 쓴다(`stall_split.json`을 읽고 bag에서 자세를 다시 읽는다). 12-14 표는 `a3g_1214_bound/`.
+- `test_stall_split.py`: 단위 시험(`python3 -m pytest -q test_stall_split.py`, 14개).
 
 ## 정의 (12-02 실물 분석 `rotshim_timeline.py`와 같음)
 
@@ -35,10 +36,16 @@ python3 stall_split.py --root $R \
   --run 1210_navfn_a3g_abba robot/launch_204454.log FollowPathMPPI_G_settle_A3_e_f_g \
   --exclude 1210_navfn_a3g_abba:9,10,11,12 \
   --out a3g
+
+# 12-14 A3g 재확인(실물 세션 기록 ~/real_1214/step2/README.md): 판마다 따로, 그다음 지나침 상한
+C=FollowPathMPPI_G_settle_A3_e_f_g
+python3 stall_split.py --root $R --run 1214_navfn_a3g_abba robot/launch_115516.log $C --out a3g_1214
+python3 stall_split.py --root $R --run 1214_navfn_a3g_abba_rs robot/launch_122008.log $C --out a3g_1214_rs
+python3 overshoot_bound.py --root $R --run 1214_navfn_a3g_abba a3g_1214 --run 1214_navfn_a3g_abba_rs a3g_1214_rs --out a3g_1214_bound
 ```
 
 - 판마다 따로 돌린다. 여러 판을 한 번에 주면 같은 controller(특히 RPP `FollowPathGoal`)의 구간이 한 줄로 합쳐진다.
-- 원자료(bag 423 MB, 로그, CPU 기록)는 실물 세션 worktree에서 git 밖(`robot/` · `runs/`)에 있어 학원 PC에만 있다. 집 PC에서 다시 돌리려면 그 두 폴더를 같은 자리로 복사한다. 결과 표(`stall_split.md` · `a3g/stall_split.md`)와 JSON은 git에 있다.
+- 원자료(12-10 bag 423 MB, 12-14 bag 두 판 약 210 MB, 로그, CPU 기록)는 실물 세션 worktree에서 git 밖(`robot/` · `runs/`)에 있어 학원 PC에만 있다. 집 PC에서 다시 돌리려면 그 두 폴더를 같은 자리로 복사한다. 결과 표(`stall_split.md` · `a3g/` · `a3g_1214/` · `a3g_1214_rs/` · `a3g_1214_bound/`)와 JSON은 git에 있다.
 
 - 구간 CSV(`runs/legs_<TAG>.csv`)의 줄 수와 bag의 goal 수가 다르면 `cell_summary.map_legs`가 멈춘다(짝짓지 않음).
 - launch 로그는 판마다 실물 세션 `runs/launch_<TAG>_navfn.txt`에 적힌 경로의 것을 쓴다.
