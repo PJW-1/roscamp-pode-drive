@@ -1,0 +1,6 @@
+pinky@192.168.0.200: 8e95427a temp=58.9'C throttled=0x80000 up 5 hours, 31 minutes 
+  pode_ps rc 0 판정: 스택 없음
+pinky@192.168.0.201: 8e95427a temp=60.3'C throttled=0x0 up 5 hours, 31 minutes 
+  pode_ps rc 0 판정: 스택 없음
+pinky@192.168.0.202: 8e95427a temp=60.3'C throttled=0x0 up 5 hours, 31 minutes 
+  pode_ps rc 0 판정: 스택 없음

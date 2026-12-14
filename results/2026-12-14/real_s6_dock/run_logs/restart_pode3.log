@@ -1,0 +1,13 @@
+== 16:55:03 pode3만 내림(Nav2 시작 응답 없음 216 s)
+still alive after 20 s: 33685 joint_state_pub 
+stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s6_dock2
+판정: 우리 스택 없음, 그 밖의 ROS 프로세스 있음(사람이 보고 정한다)
+-- 우리 그룹이 남아 다시 봄 1 (4 s): 판정: 스택 없음
+pode_down rc 0
+== 16:55:42 pode3 다시 띄움(robots.sh start_one과 같은 명령)
+recording /pode3 to /home/pinky/nav2fleet_real/bags/1214_s6_dock2_p3 (pid 35182), log logs/bag_1214_s6_dock2_p3.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 35279), log /home/pinky/nav2fleet_real/logs/launch_165549.log
+pode3 state=LOCALIZING (42 s)
+pode3 state=IDLE (47 s)
