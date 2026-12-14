@@ -1,0 +1,504 @@
+From dee75d3b06a25053dbff376e0d674a6c3257bcc3 Mon Sep 17 00:00:00 2001
+From: PJW-1 <pjw14423@gmail.com>
+Date: Mon, 14 Dec 2026 17:23:33 +0900
+Subject: [PATCH 1/4] =?UTF-8?q?feat(fleet=5Fcore):=20=EC=B2=AD=EC=86=8C=20?=
+ =?UTF-8?q?=EB=A1=9C=EB=B4=87=20=EC=A7=91=20=EC=B9=B8(P-1)=20=EB=A7=88?=
+ =?UTF-8?q?=EC=BB=A4=20=EB=8F=84=ED=82=B9=20=EC=8A=A4=EC=9C=84=EC=B9=98=20?=
+ =?UTF-8?q?clean=5Fhome=5Fdock?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 켜면(dock_front일 때만) 집 다리가 E-1에서 마커 쪽(남쪽)을 보고 서고, 후진 다리 대신 Dock P-1을 부른다
+- 도킹 결과 뒤 새 보고로 칸 안(앞 자리 ~ 칸 거리의 절반)에 섰는지 본다. 다른 칸이나 앞 자리면 실패
+- 실패하면 E-1로 돌아가 다시 부르고, 두 번 실패하면 그 바퀴는 후진 다리로 들어간다
+- 기본 끔. 키트 CLEAN_DOCK(true는 DOCK_MODE=node일 때만)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ pc/fleet_core/fleet_core/common/params.py     |   4 +-
+ .../fleet_core/data/fleet_params.yaml         |   1 +
+ .../fleet_core/traffic/zone/cleaning.py       |  61 ++++++-
+ .../fleet_core/traffic/zone/results.py        |   4 +
+ .../test/test_zone_clean_home_dock.py         | 167 ++++++++++++++++++
+ tools/real_pode/transport_cleaner/conf.sh     |   2 +-
+ .../transport_cleaner/fleet_params.sh         |  12 +-
+ .../real_pode/transport_cleaner/test_fleet.sh |  25 ++-
+ 8 files changed, 266 insertions(+), 10 deletions(-)
+ create mode 100644 pc/fleet_core/test/test_zone_clean_home_dock.py
+
+diff --git a/pc/fleet_core/fleet_core/common/params.py b/pc/fleet_core/fleet_core/common/params.py
+index 41adcf209..062364bf1 100644
+--- a/pc/fleet_core/fleet_core/common/params.py
++++ b/pc/fleet_core/fleet_core/common/params.py
+@@ -20,7 +20,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
+                        "swap_timeout_by_arm", "report_retry_max_s",
+                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
+                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
+-                       "clean_avoid_costmap_topic", "clean_avoid_detour_half_m"})
++                       "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
++                       "clean_home_dock"})
+ # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
+ ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
+                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
+@@ -113,6 +114,7 @@ class FleetParams:
+     retreat_clear_m: float = 0.20
+     use_order_model: bool = True
+     dock_front: bool = True  # 도크 앞 자리에서 마커를 보고 Dock (S7-2). 끄면 도크 자리까지 몰고 간다
++    clean_home_dock: bool = False  # 청소 로봇도 집 칸에 마커 도킹으로 들어간다(dock_front일 때만). 끄면 후진 다리
+     lookahead_s: float = 2.0
+     standby_lookahead_s: float = 0.5
+     comm_base_hold_extra_s: float = 3.0
+diff --git a/pc/fleet_core/fleet_core/data/fleet_params.yaml b/pc/fleet_core/fleet_core/data/fleet_params.yaml
+index 04c35211d..a13b2c647 100644
+--- a/pc/fleet_core/fleet_core/data/fleet_params.yaml
++++ b/pc/fleet_core/fleet_core/data/fleet_params.yaml
+@@ -131,6 +131,7 @@ queue_spot_wait: false         # true면 줄 아닌 스테이션(출고)의 가
+ queue_spot_soon_s: 10.0        # 그 자리를 쥔 로봇이 지나가며 그 자리에 닿을 ETA가 이 안이면 곧 비워진다고 본다
+ queue_spot_wait_max_s: 20.0    # 이만큼 기다려도 안 비면 지금 규칙(빈 대기 자리, 주차)으로 간다
+ clean_avoid: false             # true면 청소 줄 위 장애물을 청소 로봇 전역 비용 지도의 치명 칸으로 보고 닿기 전에 멈추고, 같은 줄 너머 첫 빈자리로 돌아가 줄을 잇는다(clean_avoid.py). 기본 끔
++clean_home_dock: false         # true면 청소 로봇도 집 칸(P-1)에 마커 도킹으로 들어간다(dock_front일 때만, 두 번 실패하면 그 바퀴는 후진 다리). 기본 끔
+ clean_avoid_look_m: 0.20       # 로봇 중심에서 다리를 따라 이만큼 앞까지 몸 자리(footprint_radius_m)에 치명 칸이 있으면 멈춘다
+ clean_avoid_margin_m: 0.03     # 너머 빈자리는 몸 반지름 + 이만큼 안에 치명 칸이 없는 자리
+ clean_avoid_map_age_s: 3.0     # 비용 지도가 이보다 오래되면 피하기를 하지 않고 지금 흐름(BLOCKED 기다림 뒤 우회)으로 둔다
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+index 82ce1d3a2..a148fde7b 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
+ from itertools import pairwise
+ 
+ from fleet_core import tuck
+-from fleet_core.common.commands import MoveCmd
++from fleet_core.common.commands import DockCmd, MoveCmd
+ from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED, Edge
+ from fleet_core.fleet_map.geometry import (
+     point_segment_distance,
+@@ -18,6 +18,7 @@ from fleet_core.traffic.mission import (
+     BLOCKED,
+     CLEAN,
+     CLEANING,
++    DOCK,
+     HEARTBEAT_LOST,
+     NOT_AT_TARGET,
+     OUT_OF_SERVICE,
+@@ -28,6 +29,9 @@ from .clean_avoid import CleanAvoid
+ from .robots import Goal
+ from .routes import heading, retreat_command
+ 
++# 집 칸 마커 도킹이 이만큼 실패하면 그 바퀴는 후진 다리로 들어간다
++HOME_DOCK_TRIES = 2
++
+ # ---- 역할과 바퀴 단계 ----
+ CLEANER, TRANSPORT = "cleaner", "transport"
+ HOME, OUT, LINES, BACK, BAY_IN = "home", "out", "lines", "back", "bay_in"
+@@ -110,6 +114,9 @@ class CleanJob:
+     held_try_at: float = 0.0  # 쥔 지점을 기다리는 경로 없는 로봇에게 비키기를 다시 볼 시각
+     stuck_since: float | None = None
+     stuck_noted: bool = False
++    # 집 칸 마커 도킹: 이번 바퀴 실패 수, 보낸 BAY_IN이 도킹인지
++    home_dock_fails: int = 0
++    home_docking: bool = False
+     stuck_count: int = 0
+     yields: int = 0
+     gaps_seen: dict = field(default_factory=dict)
+@@ -640,6 +647,8 @@ class Cleaning(CleanAvoid):
+     # ---- 집으로 가는 다리: 남이 쥔 지점이 길을 막으면 그런 지점들을 돌아가는 길로 바꾼다 ----
+     def _home_leg(self, m, to, tail, target, leaving: str):
+         plan, here, yaw = self._clean_plan, (m.x, m.y), self.site.nodes[target].yaw
++        if self._docks_home(self._cleaners[m.name]) and target == plan.in_edge.a:
++            yaw = self.site.fronts[plan.home].yaw  # 집 앞 자리에서 마커를 보고 선다
+         leg = self._leg(BACK, target, [*plan.way(here, to)[0], *tail], yaw)
+         if not any(self._held_against(m, node, leg.points, leaving) for node in leg.nodes):
+             return leg
+@@ -657,6 +666,16 @@ class Cleaning(CleanAvoid):
+             return leg
+         return self._leg(BACK, target, [*sent, *tail], yaw)
+ 
++    def _docks_home(self, job) -> bool:
++        """집 칸에 마커 도킹으로 들어가나: 스위치 · dock_front가 켜졌고 집 앞 자리가 후진 다리 시작점이며,
++        이번 바퀴에 도킹이 HOME_DOCK_TRIES번 실패하지 않았을 때."""
++        plan = self._clean_plan
++        if not (self.params.clean_home_dock and self.params.dock_front) or plan.in_edge is None:
++            return False
++        front = self.site.fronts.get(plan.home)
++        return (front is not None and front.node == plan.in_edge.a
++                and job.home_dock_fails < HOME_DOCK_TRIES)
++
+     def _bay_leg(self, m):
+         edge = self._clean_plan.in_edge
+         return self._leg(BAY_IN, edge.b, [(m.x, m.y), *edge.points[1:]], None)
+@@ -1407,7 +1426,13 @@ class Cleaning(CleanAvoid):
+             return  # 모드가 맞기 전에는 청소 goal을 내지 않는다. 맞은 뒤 다음 차례에 다시 고른다 (RQ-F2)
+         goal_id = self._next_goal_id()
+         self._tuck_drop(job)
+-        if leg.kind in (BAY_IN, EDGE_BACK) or leg.target == BACKUP:
++        job.home_docking = False
++        if leg.kind == BAY_IN and self._docks_home(job):
++            # 집 칸 마커 도킹: 앞 자리에서 마커를 보고 선 채 Dock을 부른다(운반 로봇 주차와 같다)
++            self._out.append(DockCmd(m.name, goal_id, self.site.dock_ids[self._clean_plan.home]))
++            job.home_docking = True
++            mode = DOCK
++        elif leg.kind in (BAY_IN, EDGE_BACK) or leg.target == BACKUP:
+             if leg.kind == BAY_IN:
+                 edge = self._clean_plan.in_edge
+             else:
+@@ -1444,18 +1469,26 @@ class Cleaning(CleanAvoid):
+         job = self._cleaners[m.name]
+         if not self._live(m, job, goal_id) or job.arrival_by is not None:
+             return
+-        far = math.dist((m.x, m.y), job.leg.points[-1]) > self.params.arrival_tolerance_m
+-        if success and far:
++        far = math.dist((m.x, m.y), job.leg.points[-1]) > self._arrive_tol(job)
++        # 집 칸 도킹 결과는 앞 자리 보고 뒤에 올 수 있다: 새 보고로 칸 안에 섰는지 본다
++        if success and (far or job.home_docking):
+             # 운반 로봇과 같다: 끝에서 먼 성공은 도착 보고를 arrival_settle_s 기다린다
+             job.arrival_by = self._clock() + self.params.arrival_settle_s
+             m.heard_since_success = False
+             return
+         self._clean_end(m, job, success, reason)
+ 
++    def _arrive_tol(self, job) -> float:
++        """도착 허용 거리. 집 칸 도킹은 앞 자리보다 칸에 가까워야 한다(앞 자리 ~ 칸 거리의 절반)."""
++        if job.home_docking:
++            plan = self._clean_plan
++            return math.dist(self.site.node_pose(plan.in_edge.a), self.site.node_pose(plan.home)) / 2
++        return self.params.arrival_tolerance_m
++
+     def _clean_arrival(self, m, job, now: float) -> None:
+         """성공 뒤 도착 기다림: 끝 둘레에서 새 보고가 오면 끝내고, 시간이 지나면 실패로 본다."""
+         if (m.heard_since_success
+-                and math.dist((m.x, m.y), job.leg.points[-1]) <= self.params.arrival_tolerance_m):
++                and math.dist((m.x, m.y), job.leg.points[-1]) <= self._arrive_tol(job)):
+             self._clean_end(m, job, True, "")
+         elif now >= job.arrival_by:
+             self._clean_end(m, job, False, NOT_AT_TARGET)
+@@ -1471,7 +1504,11 @@ class Cleaning(CleanAvoid):
+             job.leg = None
+             m.attempts = 0
+             m.not_sent_warned = False
++            if leg.kind == BAY_IN:
++                job.home_dock_fails, job.home_docking = 0, False
+             self._clean_leg_done(m, job, leg)
++        elif leg.kind == BAY_IN and job.home_docking and reason != HEARTBEAT_LOST:
++            self._home_dock_failed(m, job, reason)
+         elif reason == HEARTBEAT_LOST:
+             m.retry_at = self._clock() + self.params.move_retry_wait_s
+         elif leg.kind == EDGE:
+@@ -1495,6 +1532,20 @@ class Cleaning(CleanAvoid):
+         else:
+             self._goal_failed(m, reason or "failed")
+ 
++    def _home_dock_failed(self, m, job, reason: str) -> None:
++        """집 칸 도킹 실패(다른 칸에 들어간 것 포함): 앞 자리로 돌아가 마커를 보고 다시 부른다.
++        HOME_DOCK_TRIES번 실패하면 그 바퀴는 후진 다리로 들어간다."""
++        job.leg, job.home_docking = None, False
++        job.home_dock_fails += 1
++        job.stage = BACK
++        m.retry_at = self._clock() + self.params.clean_retry_s
++        self._event("WARN", "CLEAN_HOME_DOCK_FAILED", f"{reason or 'failed'} "
++                    f"({job.home_dock_fails}/{HOME_DOCK_TRIES}), goes back to "
++                    f"{self._clean_plan.in_edge.a}", m.name)
++        if job.home_dock_fails >= HOME_DOCK_TRIES:
++            self._event("WARN", "CLEAN_HOME_DOCK_FALLBACK", f"backs into "
++                        f"{self._clean_plan.home} this lap", m.name)
++
+     def _clean_leg_done(self, m, job, leg) -> None:
+         if leg.kind == OUT:
+             job.stage = LINES
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/results.py b/pc/fleet_core/fleet_core/traffic/zone/results.py
+index f495c1f2d..e6139358f 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/results.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/results.py
+@@ -80,6 +80,10 @@ class Results:
+ 
+     def on_dock_result(self, robot, goal_id, success, error_x_cm=0.0, error_y_cm=0.0,
+                        error_yaw_deg=0.0) -> None:
++        if robot in self._cleaners:
++            # 청소 로봇 집 칸 마커 도킹(clean_home_dock). 끝 자리는 도착 확인이 본다
++            self._clean_result(self._robots[robot], goal_id, success, "" if success else "DOCK_FAILED")
++            return
+         m = self._active(robot, goal_id, DOCK)
+         if m is None or self._past_unknown(m):
+             return
+diff --git a/pc/fleet_core/test/test_zone_clean_home_dock.py b/pc/fleet_core/test/test_zone_clean_home_dock.py
+new file mode 100644
+index 000000000..066933456
+--- /dev/null
++++ b/pc/fleet_core/test/test_zone_clean_home_dock.py
+@@ -0,0 +1,167 @@
++"""청소 로봇 집 칸 마커 도킹(clean_home_dock): 집 앞 자리(E-1)에서 마커를 보고 선 뒤 Dock P-1을 부른다.
++
++스위치를 끄면(기본) 예전처럼 E-1 → P-1 후진 다리(RETREAT)로 들어간다.
++도킹이 두 번 실패하면 그 바퀴는 후진 다리로 들어간다.
++"""
++from __future__ import annotations
++
++import math
++from dataclasses import replace
++
++import pytest
++from fleet_core.common.commands import DockCmd, RetreatCmd
++from fleet_core.common.params import load_params
++from fleet_core.traffic.zone.controller import ZoneTraffic
++from test_zone_cleaning import CLEANER_NAME, World
++
++
++class HomeDockWorld(World):
++    def __init__(self, home_dock=True, dock_front=True):
++        super().__init__()
++        self.params = replace(load_params(), dock_front=dock_front, clean_home_dock=home_dock)
++        self.t = ZoneTraffic(self.site, self.params, list(self.starts), lambda: self.now,
++                             cleaners=(CLEANER_NAME,))
++
++    def docks(self):
++        return [o for o in self.out if isinstance(o, DockCmd) and o.robot == CLEANER_NAME]
++
++    def retreats(self):
++        return [o for o in self.out if isinstance(o, RetreatCmd) and o.robot == CLEANER_NAME]
++
++    def dock_result(self, goal_id, success=True):
++        self.t.on_dock_result(CLEANER_NAME, goal_id, success, 0.1, 0.2, 0.3)
++        self.out += self.t.take_output()
++
++
++def to_back(w):
++    """줄 하나를 끝내고 남은 줄 없이 집으로 가는 BACK 다리를 받는다."""
++    k, a, b, line = w.to_line()
++    w.job.queue, w.job.waiting = [], []
++    w.job.edge_lap = w.job.lap  # 가장자리는 이미 돌았다
++    w.job.back_nav = False
++    w.pos[CLEANER_NAME] = b
++    w.finish(line.goal_id)
++    w.step()
++    assert w.job.leg.kind == "back"
++    return w.moves()[-1]
++
++
++def to_bay(w):
++    back = to_back(w)
++    w.pos[CLEANER_NAME] = (back.x, back.y)
++    w.finish(back.goal_id)
++    w.step()
++    assert w.job.leg.kind == "bay_in"
++    return back
++
++
++def test_the_switch_is_off_by_default():
++    assert load_params().clean_home_dock is False
++
++
++def test_the_back_leg_ends_at_e1_facing_the_parking_marker():
++    w = HomeDockWorld()
++    back = to_back(w)
++    assert back.target_id == "E-1"
++    assert math.degrees(back.yaw) == pytest.approx(math.degrees(w.site.fronts["P-1"].yaw))
++    assert math.degrees(back.yaw) == pytest.approx(-90.0), "주차 마커는 남쪽 벽"
++
++
++def test_without_the_switch_the_back_leg_keeps_the_e1_heading():
++    w = HomeDockWorld(home_dock=False)
++    back = to_back(w)
++    assert math.degrees(back.yaw) == pytest.approx(math.degrees(w.site.nodes["E-1"].yaw))
++
++
++def test_the_bay_leg_calls_dock_p1_instead_of_backing_in():
++    w = HomeDockWorld()
++    to_bay(w)
++    assert [d.dock_id for d in w.docks()] == ["P-1"]
++    assert w.retreats() == []
++    assert w.job.goal_id == w.docks()[-1].goal_id
++    assert w.events("CLEAN_SENT")[-1].detail.startswith("bay_in")
++
++
++@pytest.mark.parametrize("home_dock, dock_front", [(False, True), (True, False)])
++def test_switch_off_or_no_dock_front_backs_in_as_before(home_dock, dock_front):
++    w = HomeDockWorld(home_dock=home_dock, dock_front=dock_front)
++    to_bay(w)
++    assert w.docks() == []
++    assert len(w.retreats()) == 1
++
++
++def test_a_dock_at_p1_ends_the_lap_at_home():
++    w = HomeDockWorld()
++    to_bay(w)
++    dock = w.docks()[-1]
++    w.pos[CLEANER_NAME] = w.site.node_pose("P-1")
++    w.dock_result(dock.goal_id)
++    w.step()
++    assert w.events("CLEAN_LAP_DONE"), "P-1에 들어오면 바퀴를 끝낸다"
++
++
++def test_a_failed_dock_goes_back_to_e1_and_docks_again_then_backs_in():
++    w = HomeDockWorld()
++    to_bay(w)
++    for tries in (1, 2):
++        dock = w.docks()[-1]
++        w.dock_result(dock.goal_id, success=False)
++        assert len(w.events("CLEAN_HOME_DOCK_FAILED")) == tries
++        assert w.job.stage == "back", "앞 자리로 다시 가서 마커를 본다"
++        w.now += w.params.clean_retry_s
++        w.step()
++        back = w.moves()[-1]
++        assert back.target_id == "E-1"
++        w.pos[CLEANER_NAME] = (back.x, back.y)
++        w.finish(back.goal_id)
++        w.step()
++        if tries == 1:
++            assert math.degrees(back.yaw) == pytest.approx(-90.0)
++            assert len(w.docks()) == 2, "한 번 실패하면 Dock을 한 번 더 부른다"
++    # 두 번 실패하면 이 바퀴는 후진 다리로 들어간다
++    assert len(w.docks()) == 2
++    assert len(w.retreats()) == 1
++    assert w.events("CLEAN_HOME_DOCK_FALLBACK")
++
++
++def test_a_dock_that_ends_in_another_bay_counts_as_a_failure():
++    w = HomeDockWorld()
++    to_bay(w)
++    dock = w.docks()[-1]
++    w.pos[CLEANER_NAME] = w.site.node_pose("P-2")  # 다른 칸 마커로 들어갔다
++    w.dock_result(dock.goal_id)
++    for _ in range(int(w.params.arrival_settle_s / 0.1) + 5):
++        w.step()
++    assert not w.events("CLEAN_LAP_DONE")
++    assert w.events("CLEAN_HOME_DOCK_FAILED")
++    assert w.job.stage == "back"
++
++
++def test_a_lap_that_docked_home_resets_the_failure_count():
++    w = HomeDockWorld()
++    to_bay(w)
++    w.dock_result(w.docks()[-1].goal_id, success=False)
++    assert w.job.home_dock_fails == 1
++    w.now += w.params.clean_retry_s
++    w.step()
++    back = w.moves()[-1]
++    w.pos[CLEANER_NAME] = (back.x, back.y)
++    w.finish(back.goal_id)
++    w.step()
++    w.pos[CLEANER_NAME] = w.site.node_pose("P-1")
++    w.dock_result(w.docks()[-1].goal_id)
++    w.step()
++    assert w.events("CLEAN_LAP_DONE")
++    assert w.job.home_dock_fails == 0
++
++
++def test_a_dock_success_while_still_at_the_front_is_not_an_arrival():
++    """E-1 ~ P-1(0.137 m)이 운반 도착 허용(0.15 m)보다 짧다: 앞 자리에 선 채의 성공은 도착이 아니다."""
++    w = HomeDockWorld()
++    to_bay(w)
++    assert math.dist(w.site.node_pose("E-1"), w.site.node_pose("P-1")) < w.params.arrival_tolerance_m
++    w.dock_result(w.docks()[-1].goal_id)
++    for _ in range(int(w.params.arrival_settle_s / 0.1) + 5):
++        w.step()
++    assert not w.events("CLEAN_LAP_DONE")
++    assert w.events("CLEAN_HOME_DOCK_FAILED")
+diff --git a/tools/real_pode/transport_cleaner/conf.sh b/tools/real_pode/transport_cleaner/conf.sh
+index 6280fc178..e1c862788 100644
+--- a/tools/real_pode/transport_cleaner/conf.sh
++++ b/tools/real_pode/transport_cleaner/conf.sh
+@@ -13,7 +13,7 @@ _tc_names=$(for _f in "$_tc_conf" "$_tc_prof"; do
+   [ -f "$_f" ] && grep -v '^[[:space:]]*#' "$_f" | grep -oE '(^|[^A-Za-z0-9_])[A-Z_][A-Z0-9_]*=' | sed -E 's/^[^A-Z_]//; s/=$//'
+   done)
+ _tc_keep=$(for _v in HOSTS CLEANER ROBOTS OUT NAV2FLEET_WS_SETUP CLEAN_MAX_LAPS LOC_TRUST \
+-    DOCK_FRONT DOCK_MODE ALLOW_DOCK_NODE CLEAN_EDGE_EVERY CLEAN_CORNER_R DOCK_EXIT_REPLAN CLEAN_AVOID FAKE_ARMS NAV_CTL NAV_PLANNER LOCAL_INFLATION CLEANER_NAV CLEANER_PLAN_KEEP \
++    DOCK_FRONT DOCK_MODE ALLOW_DOCK_NODE CLEAN_EDGE_EVERY CLEAN_CORNER_R DOCK_EXIT_REPLAN CLEAN_AVOID CLEAN_DOCK FAKE_ARMS NAV_CTL NAV_PLANNER LOCAL_INFLATION CLEANER_NAV CLEANER_PLAN_KEEP \
+     $_tc_names; do
+   [ -n "${!_v+x}" ] && printf '%s=%q\n' "$_v" "${!_v}"; done)
+ _tc_rc=0
+diff --git a/tools/real_pode/transport_cleaner/fleet_params.sh b/tools/real_pode/transport_cleaner/fleet_params.sh
+index ddafcd7ff..9349502e9 100644
+--- a/tools/real_pode/transport_cleaner/fleet_params.sh
++++ b/tools/real_pode/transport_cleaner/fleet_params.sh
+@@ -9,12 +9,13 @@
+ #                   0이 아니면 가장자리 바퀴가 있어야 한다(CLEAN_EDGE_EVERY, 비면 SRC의 clean_edge_every가 1 이상)
+ #   DOCK_EXIT_REPLAN 비면 그대로. true 또는 false면 SRC의 dock_exit_replan 키에 쓴다(키가 없으면 거절). Gazebo 합격 뒤에만 true
+ #   CLEAN_AVOID     비면 그대로. true 또는 false면 SRC의 clean_avoid 키에 쓴다(키가 없으면 거절, 청소 줄 위 물건 돌아가기)
++#   CLEAN_DOCK      비면 그대로. true 또는 false면 SRC의 clean_home_dock 키에 쓴다(키가 없으면 거절). true는 DOCK_MODE=node일 때만(청소 집 칸 마커 도킹)
+ #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
+ # 성공하면 0과 함께 PARAM_KEYS("키=값 ..." 바꾼 키), DOCK_ARG(launch 인자 이름), ARMS_ARG(fake_arms 인자 또는 빈 값),
+ # PARAM_NOTE(시작 줄에 찍을 요약)를 둔다. 거절하면 이유를 stderr에 쓰고 0이 아닌 값
+ make_params() {
+   local src=$1 out=$2 laps=${CLEAN_MAX_LAPS:-1} df=${DOCK_FRONT:-} mode=${DOCK_MODE:-wait} r=${CLEAN_CORNER_R:-}
+-  local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-} der=${DOCK_EXIT_REPLAN:-} ca=${CLEAN_AVOID:-}
++  local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-} der=${DOCK_EXIT_REPLAN:-} ca=${CLEAN_AVOID:-} chd=${CLEAN_DOCK:-}
+   PARAM_KEYS= DOCK_ARG= ARMS_ARG= PARAM_NOTE=
+   [[ $laps =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_MAX_LAPS: $laps (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
+   case $df in ''|false|true) ;; *) echo "bad DOCK_FRONT: use false or true (or unset)" >&2; return 2 ;; esac
+@@ -65,6 +66,15 @@ make_params() {
+     sedargs+=(-e "s/^clean_avoid: *[a-z]+( |\$)/clean_avoid: $ca\\1/")
+     PARAM_KEYS+=" clean_avoid=$ca"
+   fi
++  if [ -n "$chd" ]; then
++    case $chd in true|false) ;; *) echo "bad CLEAN_DOCK: $chd (true 또는 false)" >&2; return 2 ;; esac
++    grep -Eq '^clean_home_dock: *[a-z]+( |$)' "$src" || { echo "CLEAN_DOCK 거절: $src에 clean_home_dock 키가 없다" >&2; return 2; }
++    if [ "$chd" = true ] && [ "$mode" != node ]; then
++      echo "CLEAN_DOCK=true 거절: 청소 로봇 집 칸 도킹은 도킹 노드(DOCK_MODE=node)가 받는다" >&2; return 2
++    fi
++    sedargs+=(-e "s/^clean_home_dock: *[a-z]+( |\$)/clean_home_dock: $chd\\1/")
++    PARAM_KEYS+=" clean_home_dock=$chd"
++  fi
+   if [ -n "$r" ]; then
+     grep -q '^clean_edge_corner_radius_m:' "$src" \
+       || { echo "CLEAN_CORNER_R 거절: 이 트리에는 모서리 원호 코드가 없다($src에 clean_edge_corner_radius_m 없음)" >&2; return 2; }
+diff --git a/tools/real_pode/transport_cleaner/test_fleet.sh b/tools/real_pode/transport_cleaner/test_fleet.sh
+index c0f464e55..6c1fd3e18 100644
+--- a/tools/real_pode/transport_cleaner/test_fleet.sh
++++ b/tools/real_pode/transport_cleaner/test_fleet.sh
+@@ -56,6 +56,7 @@ sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/do
+ sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
+ grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
+ grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
++grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
+ sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
+ sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
+ grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
+@@ -68,7 +69,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
+   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
+   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
+ }
+-for y in plain dock full edge1 badspace nokey noca caon; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
++for y in plain dock full edge1 badspace nokey noca caon nochd; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+ [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
+ mkrepo real "$real_yaml" "$root/newkit"
+ 
+@@ -79,7 +80,7 @@ go() {
+   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
+   [ "$tag" = - ] || targ=(TAG="$tag")
+   rm -f "$root/argv"
+-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u FAKE_ARMS \
++  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u CLEAN_DOCK -u FAKE_ARMS \
+     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
+     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
+     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
+@@ -224,6 +225,26 @@ check "원본에 clean_avoid 키가 없으면 CLEAN_AVOID=true 거절" "$(refuse
+ go noca
+ check "키가 없는 원본도 CLEAN_AVOID가 비면 그대로 돈다(rc $rc)" "$(started && ! grep -q '^clean_avoid:' "$P" && echo 0 || echo 1)"
+ 
++# 3d. CLEAN_DOCK(청소 집 칸 마커 도킹, 사용자 12-14). true는 DOCK_MODE=node일 때만
++grep -q '^clean_home_dock: false' "$root/dock.yaml" || { echo "준비 실패: 원본에 clean_home_dock: false가 없다"; exit 1; }
++go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1
++check "CLEAN_DOCK가 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
++  "$(started && [ "$(key clean_home_dock)" = false ] && ! grep -q 'clean_home_dock' <<< "$O" && echo 0 || echo 1)"
++go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1 CLEAN_DOCK=true
++check "DOCK_MODE=node에서 CLEAN_DOCK=true를 쓴다(rc $rc)" \
++  "$(started && [ "$(key clean_home_dock)" = true ] && grep -q 'clean_home_dock=true' <<< "$O" && echo 0 || echo 1)"
++go dock CLEAN_DOCK=true
++check "DOCK_MODE=node가 아니면 CLEAN_DOCK=true 거절" "$(refused dock && grep -q 'DOCK_MODE=node' <<< "$O" && echo 0 || echo 1)"
++go dock CLEAN_DOCK=false
++check "CLEAN_DOCK=false는 대역 모드에서도 쓴다(rc $rc)" \
++  "$(started && [ "$(key clean_home_dock)" = false ] && grep -q 'clean_home_dock=false' <<< "$O" && echo 0 || echo 1)"
++for v in yes 1 True; do
++  go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1 CLEAN_DOCK=$v
++  check "CLEAN_DOCK=$v 거절" "$(refused dock && echo 0 || echo 1)"
++done
++go nochd DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1 CLEAN_DOCK=true
++check "원본에 clean_home_dock 키가 없으면 CLEAN_DOCK=true 거절" "$(refused nochd && grep -q 'clean_home_dock 키가 없다' <<< "$O" && echo 0 || echo 1)"
++
+ # 4. FAKE_ARMS
+ for a in none arm_ship "arm_left arm_right" "arm_right arm_left arm_ship"; do
+   go plain FAKE_ARMS="$a"
+-- 
+2.43.0
+
