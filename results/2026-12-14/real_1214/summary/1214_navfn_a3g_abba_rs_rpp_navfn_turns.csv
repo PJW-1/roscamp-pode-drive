@@ -1,0 +1,9 @@
+idx,kind,구간,controller,turns,pieces_all,piece_s,stops,note
+5,trip,O_OUT→E-3,FollowPathGoal,0,1,0.24900007247924805,0,
+6,cart,E-3→Q2,FollowPathGoal,1,1,0.30100011825561523,0,
+7,return,Q2→E-3,FollowPathGoal,1,3,0.6470000743865967,0,
+8,trip,E-3→O_OUT,FollowPathGoal,0,1,0.15199995040893555,0,
+9,trip,O_OUT→E-3,FollowPathGoal,0,3,0.10100007057189941,0,
+10,cart,E-3→Q2,FollowPathGoal,0,1,0.09299993515014648,0,
+11,return,Q2→E-3,FollowPathGoal,1,3,0.8999998569488525,0,
+12,trip,E-3→O_OUT,FollowPathGoal,0,1,0.16299986839294434,0,

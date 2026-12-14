@@ -1,0 +1,5 @@
+idx,kind,구간,controller,상태 CSV/bag,끝 거리 m,성공,turn_s,10 s 멈춤,지나침 평균 (잰 수),keeper 바꿈 (출발 직후),카트 최소 거리 m,카트 옆 통과,t0,t1
+1,trip,O_OUT→E-3,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.015,예,4.5,아니오,10.7° (2),모름,0.110,,1797216511.689,1797216522.546
+2,cart,E-3→Q2,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.041,예,3.8,아니오,1.6° (4),모름,0.043,예,1797216525.049,1797216539.243
+3,return,Q2→E-3,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.027,예,5.5,아니오,3.8° (7),모름,0.031,,1797216541.159,1797216556.802
+4,trip,E-3→O_OUT,FollowPathGoal,SUCCEEDED/SUCCEEDED,0.048,예,1.4,아니오,0.0° (2),모름,0.098,,1797216558.670,1797216566.081

@@ -1,0 +1,3 @@
+controller_plugins = String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal'] 
+GridBased.plugin = String value is: nav2_navfn_planner::NavfnPlanner 
+inflation_layer.inflation_radius = Double value is: 0.15 
