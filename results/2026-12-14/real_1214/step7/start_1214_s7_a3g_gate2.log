@@ -1,0 +1,12 @@
+== 17:17:42 판 앞 상태
+pinky@192.168.0.201: 8e95427a temp=60.8'C throttled=0x80000  배터리 50.2 % 7.206 V
+  pode_ps 0
+  식힘 확인: 60.8 °C, throttled 0x80000, load1 0.09
+pinky@192.168.0.200: 8e95427a temp=60.3'C throttled=0x80000  배터리 26.6 % 7.022 V
+  pode_ps 0
+  식힘 확인: 58.9 °C, throttled 0x80000, load1 0.13
+pinky@192.168.0.202: 8e95427a temp=63.7'C throttled=0x80000  배터리 95.0 % 7.561 V
+  pode_ps 0
+  식힘 확인: 62.3 °C, throttled 0x80000, load1 0.11
+  덜 식었다
+멈춤: 스택이나 ROS 프로세스가 남았거나 덜 식은 로봇이 있다
