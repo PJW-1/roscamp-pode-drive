@@ -1527,11 +1527,19 @@ def test_deploy_copies_the_timing_shim_package():
 
 
 # ---- 통로 먼저: AISLE_FIRST=1 -> aisle_first:=true (기본 끔) ----
+def _aisle_pkg(tmp_path):
+    """pode_aisle_first가 빌드된 대역 설치 경로(share/pode_aisle_first/package.xml)."""
+    prefix = tmp_path / "aisle_prefix"
+    (prefix / "share" / "pode_aisle_first").mkdir(parents=True)
+    (prefix / "share" / "pode_aisle_first" / "package.xml").write_text("<package/>\n")
+    return {"AMENT_PREFIX_PATH": str(prefix)}
+
+
 @pytest.mark.parametrize("extra, want", [({}, []), ({"AISLE_FIRST": ""}, []),
                                          ({"AISLE_FIRST": "0"}, []),
                                          ({"AISLE_FIRST": "1"}, ["aisle_first:=true"])])
 def test_start_aisle_first(tmp_path, extra, want):
-    run, args = _start_args(tmp_path, extra)
+    run, args = _start_args(tmp_path, {**_aisle_pkg(tmp_path), **extra})
     assert run.returncode == 0, run.stdout + run.stderr
     assert [a for a in args if a.startswith("aisle_first:=")] == want
 
@@ -1558,11 +1566,19 @@ def test_start_refuses_aisle_first_on_the_cleaner(tmp_path):
 
 def test_start_passes_aisle_first_with_the_demo_controller(tmp_path):
     # 시연 묶음(NAV_CTL=a3g)과 함께: 두 인자가 다 launch에 간다
-    run, args = _start_args(tmp_path, {"AISLE_FIRST": "1", "NAV_CTL": "a3g"})
+    run, args = _start_args(tmp_path, {"AISLE_FIRST": "1", "NAV_CTL": "a3g", **_aisle_pkg(tmp_path)})
     assert run.returncode == 0, run.stdout + run.stderr
     assert "aisle_first:=true" in args
     assert "goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g" in args
     assert "aisle first on" in run.stdout
+
+
+@pytest.mark.parametrize("extra", [{}, {"AMENT_PREFIX_PATH": "/nonexistent"}])
+def test_start_aisle_first_needs_the_package_built(tmp_path, extra):
+    # pode_aisle_first가 이 로봇에 빌드돼 있지 않으면 launch 전에 멈춘다(ros2 안 부름)
+    run, args = _start_args(tmp_path, {"AISLE_FIRST": "1", **extra})
+    assert run.returncode == 1 and "needs pode_aisle_first" in run.stdout, run.stdout + run.stderr
+    assert args is None
 
 
 def test_launch_declares_aisle_first_default_false_and_passes_it_to_nav2():

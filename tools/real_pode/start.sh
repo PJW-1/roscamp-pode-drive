@@ -220,6 +220,14 @@ if [ "$navctl" = tb ]; then
   [ -n "$tbpkg" ] || { echo "NAV_CTL=tb needs pode_turn_band built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select pode_turn_band); not started. Use NAV_CTL=a3g instead"; exit 1; }
 fi
+# 통로 먼저는 pode_aisle_first가 이 로봇에 빌드돼 있어야 한다(deploy.sh가 보냄). 없으면 launch 전에 멈춘다
+if [ -n "$aisle" ]; then
+  afpkg=
+  IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+  for p in "${prefixes[@]}"; do [ -f "$p/share/pode_aisle_first/package.xml" ] && afpkg=$p; done
+  [ -n "$afpkg" ] || { echo "AISLE_FIRST=1 needs pode_aisle_first built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select pode_aisle_first); not started. Use AISLE_FIRST=0 instead"; exit 1; }
+fi
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
 # launch에는 잠금 fd를 넘기지 않는다
