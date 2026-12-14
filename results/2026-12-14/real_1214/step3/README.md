@@ -35,7 +35,7 @@
 
 ## 내리기
 
-- 관제 Ctrl+C 뒤 `robots.sh stop`: 세 대 모두 `joint_state_publisher`가 20 s 넘게 남아 "내리기 실패"로 끝났다(키트 결함, 오늘 네 번째). 잠시 뒤 다시 보니 세 대 모두 "스택 없음".
+- 관제 Ctrl+C 뒤 `robots.sh stop`(13:05): 세 대 모두 `joint_state_publisher`가 20 s 넘게 남아 "내리기 실패"로 끝났고, 바로 뒤 `robots.sh status`는 세 대 모두 "launch 돎"이었다(`stop_1214_s3.log`, 키트 결함, 오늘 네 번째). 약 1분 뒤 `pode_ps`는 세 대 "스택 없음"(pode1의 남은 pid 20807은 손으로 내리려 할 때 이미 없었다), 13:10:35 다시 본 `robots.sh status`는 세 대 "launch 없음" · `pode_ps` "스택 없음"(`recheck_after_stop.log`). 다음 판 앞에도 `pode_ps`로 다시 본다.
 
 ## 파일
 

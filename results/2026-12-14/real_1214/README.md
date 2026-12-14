@@ -126,7 +126,7 @@ TB를 다시 볼 때의 고칠 곳(위 가설이 맞을 때. 지금은 하지 �
 ## 남은 것
 
 - 2단계 · 2b 판 중 접촉 없음(사용자 확인).
-- `stop.sh`가 `pode_fsm_node` · `joint_state_publisher`를 남기는 일이 오늘 네 번 있었다(세 번은 pid로 내림, 3단계는 세 대 모두 20 s 넘게 남았다가 스스로 끝남). 키트 결함 후보.
+- `stop.sh`가 `pode_fsm_node` · `joint_state_publisher`를 남기는 일이 오늘 네 번 있었다(세 번은 pid로 내림, 3단계는 stop 직후 세 대 모두 "launch 돎"으로 남았고 13:10:35 다시 볼 때 세 대 "스택 없음": `step3/recheck_after_stop.log`. 판 앞마다 `pode_ps`로 다시 본다). 키트 결함 후보.
 - 3단계 주차 중 접촉 여부(사용자 눈) 답 없음.
 - 청소 로봇 집 복귀 막힘(back_nav 다리가 주차 자리 P-2 · P-3에 걸림): 고칠지 사용자 결정.
 - RPP는 19 cm 틈에서 간헐로 선다. 시연은 A3g라 Nav2 goal 구간은 A3g가 맡지만, `FollowPathGoal`을 쓰는 곳이 남아 있으면 같은 멈춤이 날 수 있다.

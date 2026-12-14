@@ -1,0 +1,1157 @@
+Reading additional input from stdin...
+OpenAI Codex v0.166.0
+--------
+workdir: /home/ane/ros2camp/wt/real-1214-rec
+model: gpt-6.1-terra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a272bd-d10c-71a2-9296-6642807e6653
+--------
+user
+Review depth: light risk 0.09 confidence 0.91; not skipped: diff cut to fit the classifier (scope 21959529..75acf90f). Keep this review short: report only defects that would break behaviour or safety; skip style and coverage notes; at most 5 findings.
+read only; do not modify files; do not run tests, builds or other commands that write. results/2026-12-14/real_1214/step3/README.md 와 맨 위 README.md 3단계 절은 12-14 실물 3단계(세 대, 도킹 W · O + 주차) 결과 기록이다. 볼 것: (1) 숫자 · 결론이 같은 폴더의 runs/fleet_1214_s3.jsonl · step3/judge3_1214_s3.txt · step3/start_1214_s3.log · step3/stop_1214_s3.log 와 맞는지, (2) 청소 로봇이 집으로 못 돌아온 원인 판단(back_nav 다리가 P-2 · P-3에 걸려 _clean_conflict가 매번 거절, CLEAN_STUCK은 homing일 때만)이 ~/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/cleaning.py(_back_leg 627행 근처, _clean_step 292행, _clean_note_stuck) · clean_avoid.py(_avoid_watch 139~170행) 코드와 맞는지, step3/replay_stuck.py가 그 판단을 제대로 재현하는지, (3) 독자가 잘못 행동하게 만들 곳. 결함이 없으면 그렇다고만 말한다. 지적마다 [확정]/[추측]과 file:line.
+codex
+지정된 두 문서의 수치와 결론을 원본 기록 및 당시 코드와 대조하고, 재현 스크립트가 원인 판단을 뒷받침하는지 읽기 전용으로 확인하겠습니다. 검토 범위는 동작이나 안전에 영향을 줄 결함으로 제한합니다.
+exec
+/bin/bash -lc "git diff 21959529 75acf90f -- README.md results/2026-12-14/real_1214/step3/README.md && nl -ba results/2026-12-14/real_1214/step3/README.md && rg -n -A100 -B5 '3단계' README.md" in /home/ane/ros2camp/wt/real-1214-rec
+ exited 1 in 0ms:
+diff --git a/results/2026-12-14/real_1214/step3/README.md b/results/2026-12-14/real_1214/step3/README.md
+new file mode 100644
+index 000000000..354c760d0
+--- /dev/null
++++ b/results/2026-12-14/real_1214/step3/README.md
+@@ -0,0 +1,44 @@
++# 3단계: 도킹 W · O + 주차(세 대), `1214_s3`
++
++- 판 기준: Monday README 3절(`docs/monday-readme-1214` 2c69a3e1, 판 전 커밋). 통과 = 도킹 실패 0(`GOAL_RETRY` · `GOAL_FAILED`의 `DOCK_FAILED`, `ROBOT_ISOLATED` 모두 0), 주차한 로봇이 진열대 · 벽에 닿지 않음, 모든 로봇 IDLE로 끝남.
++- 코드: 로봇 C `8e95427a`(세 대 md5 같음), PC 키트 `fix/kit-two-robots-1214` `39ef22a2`, 시연 프로필 `demo_1214.conf`(A3g, NavFn, `DOCK_MODE=wait`, `CLEAN_AVOID=true`, bag costmap 켬), 관제 시나리오 `real_three_orders`(주문 4건, 가짜 팔), 청소 한 바퀴 같이.
++- 시작 자리: 청소 pode2 P-1, 운반 pode1 P-2(오늘 0단계로 배포), pode3 P-3. 장애물은 2단계 자리 그대로 셋.
++- 판 앞: pode1 84.7 % 71.1 °C(throttled 0x80000 = 부팅 뒤 온도 상한에 닿은 적 있음, 지금 깎임 아님), pode2 65.9 % 59.4 °C, pode3 90.4 % 60.8 °C. 세 대 IDLE(pode1 시작 자리 score 0.98 at P-2), `move_plan` 알리는 쪽 1 · 1 · 1, bag costmap 구독 4 · 4 · 4줄.
++
++## 결과(12:58:52 관제 시작 ~ 13:05:07 관제 멈춤)
++
++| 시각 | 로봇 | 사건 |
++|---|---|---|
++| 12:59:32 | pode3 | W 도킹 x −0.1, y −4.4 cm |
++| 12:59:54 | pode1 | W 도킹 x 0.6, y −5.6 cm (Q1에서 W 기다린 뒤) |
++| 13:00:00 | pode3 | O 도킹 x 4.8, y −0.5 cm |
++| 13:00:23 | pode1 | O 도킹 x 3.2, y 1.2 cm (O_X에서 기다린 뒤) |
++| 13:00:43 | pode3 | W 도킹 x −0.4, y −3.3 cm |
++| 13:01:08 | pode3 | O 도킹 x 4.0, y 0.5 cm |
++| 13:01:12 | pode1 | W 도킹 x −0.2, y −2.6 cm |
++| 13:01:32 | pode3 | P-2에 섬(RETREAT_DONE) |
++| 13:01:36 | pode1 | O 도킹 x 4.8, y 0.9 cm |
++| 13:02:00 | pode1 | P-3에 섬 |
++
++- 주문 R-001 ~ R-004 모두 SHIPPED. 도킹 8번 모두 성공, `GOAL_RETRY` · `GOAL_FAILED` · `ROBOT_ISOLATED` 0(`judge3_1214_s3.txt`). 길 비키기 `LOCAL_YIELD` 2번(둘 다 0 s), 도크 줄서기 `DOCK_QUEUED` 4번.
++- 주차 중 접촉: 사용자 눈(답 기다림).
++- 끝 상태: 세 대 IDLE. 다만 **청소 로봇 pode2는 집(P-1)에 돌아오지 못하고 (1.665, 0.150)에 섰다**(아래).
++
++## 청소 로봇이 집으로 못 돌아옴(관제 결함 후보)
++
++- 청소 13/14줄 끝냄. 장애물 앞 멈춤(`CLEAN_AVOID_STOP`) 6번, 돌아가기 3번, 줄 11은 바퀴 끝 다시 시도에서도 막혀 (1.683, 0.138)까지만 하고 건너뜀(13:01:46). 여기까지는 `CLEAN_AVOID` 설계대로.
++- 13:01:58 집으로 가는 다리가 다시 장애물 (1.395, 0.145) 앞에서 멈춤 → 관제가 "출발점까지 Nav2 goal로 이어 간다"(back_nav)로 바꿈. 그 뒤 13:05:07 관제를 멈출 때까지 **아무 명령도 보내지 않았다**(약 3분).
++- 원인(기록 재생으로 확인, `replay_stuck.py` → `replay_stuck_1214_s3.txt`): `cleaning.py` `_back_leg`의 back_nav 다리는 지금 자리 (1.665, 0.15)에서 출발점 (0.138, 0.288)까지 곧은 선이고, 그 선 둘레 지점에 P-2 · P-3가 들어간다. 운반 로봇이 P-2 · P-3에 주차해 있어 `_clean_conflict`가 `'P-2 is held by pode3'`로 매번 거절한다. 운반 로봇은 움직이지 않으니 끝나지 않는다. 보통 집 다리(`_home_leg`)는 남이 쥔 지점을 돌아가는 길로 다시 짜지만 back_nav 다리는 그러지 않는다.
++- 경고가 없었던 까닭: `CLEAN_STUCK`은 `job.homing`(집 피난)일 때만 낸다. 바퀴를 마치고 돌아가는 길은 `homing=False`라 조용히 섰다.
++- 사용자 관찰(13:0x): "건너뛰는 건 좋은데 멈춰 있는 시간이 너무 길다. 5 ~ 10 s면 충분". 실제로는 기다림 타이머가 아니라 끝없는 거절이다. 장애물 앞 멈춤 뒤 다시 보기는 이미 `clean_retry_s` 5 s다. 13:00:15 ~ 13:01:10의 약 55 s 멈춤은 장애물이 아니라 Q1 · Q2를 운반 로봇이 쥐고 있어 줄을 미룬 것(`CLEAN_LINE_WAIT` · `CLEAN_LINE_DEFERRED`)이다.
++- 고칠 곳 제안(아직 안 함, 사용자 결정): back_nav 다리도 `_home_leg`처럼 남이 쥔 지점을 돌아가는 길로 다시 짜기, back_nav로 서 있어도 `CLEAN_STUCK` 내기. 오늘 기록을 그대로 시험으로 쓴다.
++
++## 내리기
++
++- 관제 Ctrl+C 뒤 `robots.sh stop`: 세 대 모두 `joint_state_publisher`가 20 s 넘게 남아 "내리기 실패"로 끝났다(키트 결함, 오늘 네 번째). 잠시 뒤 다시 보니 세 대 모두 "스택 없음".
++
++## 파일
++
++- `env.sh` · `start.sh` · `fleet_run.sh`(띄우기), `judge3.py`(관제 기록 집계, Codex 지적 반영: 도킹 실패를 detail로 셈), `replay_stuck.py`(재생).
++- `start_1214_s3.log` · `stop_1214_s3.log` · `fleet_1214_s3.out`(관제 창) · `judge3_1214_s3.txt` · `replay_stuck_1214_s3.txt` · `codex_scripts.log`.
++- 관제 기록: `../runs/fleet_1214_s3.jsonl` · `../runs/fleet_params_1214_s3.yaml` · `../runs/run_1214_s3.log`. 로봇 launch 로그 · CPU: `../robot/1214_s3/`. bag 원본은 학원 PC `$A3D/robot/1214_s3_<로봇>`에만.
+     1	# 3단계: 도킹 W · O + 주차(세 대), `1214_s3`
+     2	
+     3	- 판 기준: Monday README 3절(`docs/monday-readme-1214` 2c69a3e1, 판 전 커밋). 통과 = 도킹 실패 0(`GOAL_RETRY` · `GOAL_FAILED`의 `DOCK_FAILED`, `ROBOT_ISOLATED` 모두 0), 주차한 로봇이 진열대 · 벽에 닿지 않음, 모든 로봇 IDLE로 끝남.
+     4	- 코드: 로봇 C `8e95427a`(세 대 md5 같음), PC 키트 `fix/kit-two-robots-1214` `39ef22a2`, 시연 프로필 `demo_1214.conf`(A3g, NavFn, `DOCK_MODE=wait`, `CLEAN_AVOID=true`, bag costmap 켬), 관제 시나리오 `real_three_orders`(주문 4건, 가짜 팔), 청소 한 바퀴 같이.
+     5	- 시작 자리: 청소 pode2 P-1, 운반 pode1 P-2(오늘 0단계로 배포), pode3 P-3. 장애물은 2단계 자리 그대로 셋.
+     6	- 판 앞: pode1 84.7 % 71.1 °C(throttled 0x80000 = 부팅 뒤 온도 상한에 닿은 적 있음, 지금 깎임 아님), pode2 65.9 % 59.4 °C, pode3 90.4 % 60.8 °C. 세 대 IDLE(pode1 시작 자리 score 0.98 at P-2), `move_plan` 알리는 쪽 1 · 1 · 1, bag costmap 구독 4 · 4 · 4줄.
+     7	
+     8	## 결과(12:58:52 관제 시작 ~ 13:05:07 관제 멈춤)
+     9	
+    10	| 시각 | 로봇 | 사건 |
+    11	|---|---|---|
+    12	| 12:59:32 | pode3 | W 도킹 x −0.1, y −4.4 cm |
+    13	| 12:59:54 | pode1 | W 도킹 x 0.6, y −5.6 cm (Q1에서 W 기다린 뒤) |
+    14	| 13:00:00 | pode3 | O 도킹 x 4.8, y −0.5 cm |
+    15	| 13:00:23 | pode1 | O 도킹 x 3.2, y 1.2 cm (O_X에서 기다린 뒤) |
+    16	| 13:00:43 | pode3 | W 도킹 x −0.4, y −3.3 cm |
+    17	| 13:01:08 | pode3 | O 도킹 x 4.0, y 0.5 cm |
+    18	| 13:01:12 | pode1 | W 도킹 x −0.2, y −2.6 cm |
+    19	| 13:01:32 | pode3 | P-2에 섬(RETREAT_DONE) |
+    20	| 13:01:36 | pode1 | O 도킹 x 4.8, y 0.9 cm |
+    21	| 13:02:00 | pode1 | P-3에 섬 |
+    22	
+    23	- 주문 R-001 ~ R-004 모두 SHIPPED. 도킹 8번 모두 성공, `GOAL_RETRY` · `GOAL_FAILED` · `ROBOT_ISOLATED` 0(`judge3_1214_s3.txt`). 길 비키기 `LOCAL_YIELD` 2번(둘 다 0 s), 도크 줄서기 `DOCK_QUEUED` 4번.
+    24	- 주차 중 접촉: 사용자 눈(답 기다림).
+    25	- 끝 상태: 세 대 IDLE. 다만 **청소 로봇 pode2는 집(P-1)에 돌아오지 못하고 (1.665, 0.150)에 섰다**(아래).
+    26	
+    27	## 청소 로봇이 집으로 못 돌아옴(관제 결함 후보)
+    28	
+    29	- 청소 13/14줄 끝냄. 장애물 앞 멈춤(`CLEAN_AVOID_STOP`) 6번, 돌아가기 3번, 줄 11은 바퀴 끝 다시 시도에서도 막혀 (1.683, 0.138)까지만 하고 건너뜀(13:01:46). 여기까지는 `CLEAN_AVOID` 설계대로.
+    30	- 13:01:58 집으로 가는 다리가 다시 장애물 (1.395, 0.145) 앞에서 멈춤 → 관제가 "출발점까지 Nav2 goal로 이어 간다"(back_nav)로 바꿈. 그 뒤 13:05:07 관제를 멈출 때까지 **아무 명령도 보내지 않았다**(약 3분).
+    31	- 원인(기록 재생으로 확인, `replay_stuck.py` → `replay_stuck_1214_s3.txt`): `cleaning.py` `_back_leg`의 back_nav 다리는 지금 자리 (1.665, 0.15)에서 출발점 (0.138, 0.288)까지 곧은 선이고, 그 선 둘레 지점에 P-2 · P-3가 들어간다. 운반 로봇이 P-2 · P-3에 주차해 있어 `_clean_conflict`가 `'P-2 is held by pode3'`로 매번 거절한다. 운반 로봇은 움직이지 않으니 끝나지 않는다. 보통 집 다리(`_home_leg`)는 남이 쥔 지점을 돌아가는 길로 다시 짜지만 back_nav 다리는 그러지 않는다.
+    32	- 경고가 없었던 까닭: `CLEAN_STUCK`은 `job.homing`(집 피난)일 때만 낸다. 바퀴를 마치고 돌아가는 길은 `homing=False`라 조용히 섰다.
+    33	- 사용자 관찰(13:0x): "건너뛰는 건 좋은데 멈춰 있는 시간이 너무 길다. 5 ~ 10 s면 충분". 실제로는 기다림 타이머가 아니라 끝없는 거절이다. 장애물 앞 멈춤 뒤 다시 보기는 이미 `clean_retry_s` 5 s다. 13:00:15 ~ 13:01:10의 약 55 s 멈춤은 장애물이 아니라 Q1 · Q2를 운반 로봇이 쥐고 있어 줄을 미룬 것(`CLEAN_LINE_WAIT` · `CLEAN_LINE_DEFERRED`)이다.
+    34	- 고칠 곳 제안(아직 안 함, 사용자 결정): back_nav 다리도 `_home_leg`처럼 남이 쥔 지점을 돌아가는 길로 다시 짜기, back_nav로 서 있어도 `CLEAN_STUCK` 내기. 오늘 기록을 그대로 시험으로 쓴다.
+    35	
+    36	## 내리기
+    37	
+    38	- 관제 Ctrl+C 뒤 `robots.sh stop`: 세 대 모두 `joint_state_publisher`가 20 s 넘게 남아 "내리기 실패"로 끝났다(키트 결함, 오늘 네 번째). 잠시 뒤 다시 보니 세 대 모두 "스택 없음".
+    39	
+    40	## 파일
+    41	
+    42	- `env.sh` · `start.sh` · `fleet_run.sh`(띄우기), `judge3.py`(관제 기록 집계, Codex 지적 반영: 도킹 실패를 detail로 셈), `replay_stuck.py`(재생).
+    43	- `start_1214_s3.log` · `stop_1214_s3.log` · `fleet_1214_s3.out`(관제 창) · `judge3_1214_s3.txt` · `replay_stuck_1214_s3.txt` · `codex_scripts.log`.
+    44	- 관제 기록: `../runs/fleet_1214_s3.jsonl` · `../runs/fleet_params_1214_s3.yaml` · `../runs/run_1214_s3.log`. 로봇 launch 로그 · CPU: `../robot/1214_s3/`. bag 원본은 학원 PC `$A3D/robot/1214_s3_<로봇>`에만.
+
+exec
+/bin/bash -lc 'cat results/2026-12-14/real_1214/step3/start_1214_s3.log results/2026-12-14/real_1214/step3/stop_1214_s3.log' in /home/ane/ros2camp/wt/real-1214-rec
+ succeeded in 0ms:
+== 12:56:00 판 앞 상태
+pinky@192.168.0.201: 8e95427a temp=59.4'C throttled=0x0  배터리 65.9 % 7.331 V
+  pode_ps 0
+pinky@192.168.0.200: 8e95427a temp=71.1'C throttled=0x80000  배터리 84.7 % 7.471 V
+  pode_ps 0
+pinky@192.168.0.202: 8e95427a temp=60.8'C throttled=0x0  배터리 90.4 % 7.525 V
+  pode_ps 0
+== 12:56:09 robots.sh start 1214_s3 (PROFILE demo_1214.conf, domain 6)
+관제 params 확인: params clean_max_laps=1 dock_front=false clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_edge_corner_radius_m=0, 도킹 dock_wait_robots, 가짜 팔 기본(arm_left arm_right arm_ship)
+주행 스위치: NAV_CTL=a3g NAV_PLANNER=기본 LOCAL_INFLATION=기본, 청소 로봇 pode2 안 받음(CLEANER_NAV=1이면 받음), bag costmap 켬
+[pode2] recording /pode2 to /home/pinky/nav2fleet_real/bags/1214_s3 (pid 25684), log logs/bag_1214_s3.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] started (speed 0.12 m/s, group 25782), log /home/pinky/nav2fleet_real/logs/launch_125616.log
+[pode2] pode2 시작
+[pode2] IDLE
+[pode1] recording /pode1 to /home/pinky/nav2fleet_real/bags/1214_s3 (pid 20644), log logs/bag_1214_s3.log
+[pode1] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode1] make_params: fixed-line check off
+[pode1] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode1] started (speed 0.12 m/s, group 20762), log /home/pinky/nav2fleet_real/logs/launch_125652.log
+[pode1] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode1] pode1 시작 (NAV_CTL=a3g)
+[pode1] IDLE
+[pode3] recording /pode3 to /home/pinky/nav2fleet_real/bags/1214_s3 (pid 15632), log logs/bag_1214_s3.log
+[pode3] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode3] make_params: fixed-line check off
+[pode3] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode3] started (speed 0.12 m/s, group 15786), log /home/pinky/nav2fleet_real/logs/launch_125750.log
+[pode3] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode3] pode3 시작 (NAV_CTL=a3g)
+[pode3] IDLE
+== 12:58:42 robots.sh start rc 0
+[pode1] launch 돎, bag 돎, cpu_log 돎
+[pode2] launch 돎, bag 돎, cpu_log 돎
+[pode3] launch 돎, bag 돎, cpu_log 돎
+== 12:58:43 경로 보고 (1)
+pode2: Publisher count: 1  state IDLE
+pode1: Publisher count: 1  state IDLE
+pode3: Publisher count: 1  state IDLE
+== 12:58:52 bag costmap 구독 줄
+pinky@192.168.0.201: 4줄
+pinky@192.168.0.200: 4줄
+pinky@192.168.0.202: 4줄
+rc 0
+[pode3] still alive after 20 s: 15830 joint_state_pub 
+[pode3] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode3] group 15786 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode3] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s3
+[pode3] 내리기 실패
+[pode1] still alive after 20 s: 20807 joint_state_pub 
+[pode1] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode1] group 20762 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode1] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s3
+[pode1] 내리기 실패
+[pode2] still alive after 20 s: 25820 joint_state_pub 
+[pode2] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode2] group 25782 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode2] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s3
+[pode2] 내리기 실패
+stop rc 1
+[pode3] launch 돎, bag 없음, cpu_log 없음
+[pode3] bash: line 3: logs/bag.pid: No such file or directory
+[pode2] bash: line 3: logs/bag.pid: No such file or directory
+[pode2] launch 돎, bag 없음, cpu_log 없음
+[pode1] bash: line 3: logs/bag.pid: No such file or directory
+[pode1] launch 돎, bag 없음, cpu_log 없음
+
+exec
+/bin/bash -lc 'cat results/2026-12-14/real_1214/step3/judge3_1214_s3.txt results/2026-12-14/real_1214/step3/replay_stuck_1214_s3.txt; nl -ba results/2026-12-14/real_1214/step3/replay_stuck.py' in /home/ane/ros2camp/wt/real-1214-rec
+ succeeded in 0ms:
+code 수: {'CLEAN_AVOID_AROUND': 3, 'CLEAN_AVOID_GAP': 1, 'CLEAN_AVOID_RETRY': 1, 'CLEAN_AVOID_STOP': 6, 'CLEAN_LAP_START': 1, 'CLEAN_LINE_DEFERRED': 2, 'CLEAN_LINE_DONE': 13, 'CLEAN_LINE_WAIT': 3, 'CLEAN_SENT': 28, 'CLEAN_SKIPPED': 1, 'CLEAN_YIELD': 4, 'DOCKED': 8, 'DOCK_QUEUED': 4, 'LANE_DIRECTION_SET': 4, 'LOCAL_YIELD': 4, 'ORDER_BOUND': 4, 'ORDER_SENT': 11, 'ORDER_UPDATED': 14, 'RETREAT_DONE': 2, 'SEGMENT_DONE': 30, 'STANDBY_LEFT': 2, 'ZONE_GRANTED': 24}
+주문 마지막 상태: {'R-001': 'SHIPPED', 'R-002': 'SHIPPED', 'R-003': 'SHIPPED', 'R-004': 'SHIPPED'}
+1797220770.798202 pode1 DOCK_QUEUED  WORK is busy, waits at Q1
+1797220772.5982668 pode3 DOCKED  at WORK: x -0.1 cm, y -4.4 cm, yaw 0.0 deg
+1797220794.3978775 pode1 DOCKED  at WORK: x 0.6 cm, y -5.6 cm, yaw 0.0 deg
+1797220800.897583 pode3 DOCKED  at OUTBOUND: x 4.8 cm, y -0.5 cm, yaw 0.0 deg
+1797220802.599602 pode1 DOCK_QUEUED  OUTBOUND is busy, waits at O_X
+1797220823.1972446 pode1 DOCKED  at OUTBOUND: x 3.2 cm, y 1.2 cm, yaw 0.0 deg
+1797220838.7969978 pode1 DOCK_QUEUED  WORK is busy, waits at Q2
+1797220843.5973914 pode3 DOCKED  at WORK: x -0.4 cm, y -3.3 cm, yaw 0.0 deg
+1797220868.596549 pode3 DOCKED  at OUTBOUND: x 4.0 cm, y 0.5 cm, yaw 0.0 deg
+1797220872.2976296 pode1 DOCKED  at WORK: x -0.2 cm, y -2.6 cm, yaw 0.0 deg
+1797220876.4965994 pode1 DOCK_QUEUED  OUTBOUND is busy, waits at O_X
+1797220896.5984113 pode1 DOCKED  at OUTBOUND: x 4.8 cm, y 0.9 cm, yaw 0.0 deg
+도킹 실패: GOAL_RETRY(DOCK_FAILED) 0 · GOAL_FAILED(DOCK_FAILED) 0 · ROBOT_ISOLATED 0
+재시도 전체: GOAL_RETRY 0 (REJECTED 0 는 줄을 보고 이동 · 도크를 가린다) · GOAL_FAILED 0
+DOCKED: {'WORK': 4, 'OUTBOUND': 4, 'P-1': 0, 'P-2': 0, 'P-3': 0}
+마지막 입력 시각 1797221106.9980683 | 로봇 pode2 (1.665, 0.15) phase CLEANING
+job {'stage': 'back', 'homing': False, 'back_nav': True, 'goal_id': None, 'leg': None, 'stuck_since': None}
+돌아가기 다리 back_nav clean_start [(1.665, 0.15), (0.138, 0.288)] ('GAP_S', 'Q2', 'E-1', 'E-2', 'E-3', 'P-2', 'P-3')
+거절 이유: 'P-2 is held by pode3'
+다음 다리: None
+     1	#!/usr/bin/env python3
+     2	"""3단계 관제 기록을 ROS 없이 재생하고, 청소 로봇이 집으로 가지 못한 까닭(돌아가기 Nav2 다리의 거절 이유)을 찍는다.
+     3	    python3 replay_stuck.py <c-1214-pc 경로> <fleet_1214_s3.jsonl> [청소 로봇]"""
+     4	import sys
+     5	
+     6	repo, rec = sys.argv[1], sys.argv[2]
+     7	who = sys.argv[3] if len(sys.argv) > 3 else "pode2"
+     8	sys.path[:0] = [f"{repo}/tools", f"{repo}/pc/fleet_core"]
+     9	import replay as R  # noqa: E402
+    10	
+    11	_, entries, _ = R._read(rec)
+    12	head, *rest = entries
+    13	now = [0.0]
+    14	core = R.start_core(head, lambda: now[0])
+    15	for e in rest:
+    16	    if "in" in e:
+    17	        now[0] = e["t"]
+    18	        getattr(core, e["in"])(*R._arguments(e))
+    19	tr = next(v for v in vars(core).values() if hasattr(v, "_clean_plan"))
+    20	m, job = tr._robots[who], tr._cleaners[who]
+    21	print("마지막 입력 시각", now[0], "| 로봇", who, (round(m.x, 3), round(m.y, 3)), "phase", m.phase)
+    22	print("job", {k: getattr(job, k) for k in ("stage", "homing", "back_nav", "goal_id", "leg", "stuck_since")})
+    23	leg = tr._back_leg(m, job)
+    24	print("돌아가기 다리", leg.kind, leg.target, [tuple(round(c, 3) for c in p) for p in leg.points], leg.nodes)
+    25	print("거절 이유:", repr(tr._clean_conflict(m, leg, "")))
+    26	print("다음 다리:", tr._clean_next(m, job, now[0]))
+
+exec
+/bin/bash -lc "nl -ba pc/fleet_core/fleet_core/traffic/zone/cleaning.py | sed -n '270,370p;590,720p'; nl -ba pc/fleet_core/fleet_core/traffic/zone/clean_avoid.py | sed -n '110,190p'; rg -n '_clean_note_stuck|_clean_conflict|_home_leg|back_nav' pc/fleet_core/fleet_core/traffic/zone" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+   270	            break
+   271	        out.append(p)
+   272	        left -= d
+   273	    return out
+   274	
+   275	
+   276	class Cleaning(CleanAvoid):
+   277	    # ---- 역할 조회와 운반 로봇에 닫힌 집 자리 ----
+   278	    def role(self, robot) -> str:
+   279	        return CLEANER if robot in self._cleaners else TRANSPORT
+   280	
+   281	    def _reserved(self, m) -> frozenset:
+   282	        return frozenset() if m.name in self._cleaners else self._homes
+   283	
+   284	    def _join_role(self, m) -> None:
+   285	        if not self._cleaners:
+   286	            return
+   287	        m.sent_priority = self._priority(m)
+   288	        if m.name in self._cleaners:
+   289	            self._cleaners[m.name] = CleanJob(self._clean_plan.home)
+   290	
+   291	    # ---- 한 걸음: 이어지는 goal을 보거나 다음 goal을 보낸다 ----
+   292	    def _clean_step(self, m) -> None:
+   293	        job, now = self._cleaners[m.name], self._clock()
+   294	        self._clean_reap(m, job)
+   295	        if job.goal_id is not None:
+   296	            if job.arrival_by is not None:
+   297	                self._clean_arrival(m, job, now)
+   298	            else:
+   299	                self._clean_watch_meeting(m, job, now)
+   300	            return
+   301	        if m.goal is not None or now < m.retry_at:
+   302	            return
+   303	        if self._clean_edge_off(m, job, now):
+   304	            return
+   305	        if self._clean_watch_meeting(m, job, now):
+   306	            return
+   307	        if job.stage == HOME:
+   308	            if job.refuge:
+   309	                # 피난 뒤: 잠시 쉬고 바퀴를 새로 시작하지 않고 남은 줄로 나간다
+   310	                if now < job.home_until:
+   311	                    return
+   312	                job.refuge = False
+   313	                job.stage = OUT if self._clean_plan.out_edge is not None else LINES
+   314	                m.phase = CLEANING
+   315	            elif not self._clean_start_lap(m, job, now):
+   316	                return
+   317	        leg = self._clean_next(m, job, now)
+   318	        if leg is not None:
+   319	            job.stuck_since, job.stuck_noted = None, False
+   320	            self._clean_send(m, job, leg)
+   321	        else:
+   322	            if job.homing:
+   323	                self._clean_note_stuck(m, job, now)
+   324	            self._clean_idle_meeting(m, job)
+   325	
+   326	    # ---- 결과 없이 거둔 goal(멈춤, STOP, 통신 복구) 정리: 도착 대기도 함께 끝낸다 ----
+   327	    def _clean_reap(self, m, job) -> None:
+   328	        if job.goal_id is None or (m.goal is not None and m.goal.id == job.goal_id):
+   329	            return
+   330	        if job.leg is not None and job.leg.target == TUCK:
+   331	            self._tuck_drop(job)
+   332	        job.goal_id, job.arrival_by = None, None
+   333	        job.blocked_since = job.blocked_at = None
+   334	        self._clean_release(m, job, ended=True)
+   335	
+   336	    def _clean_on_stop(self) -> None:
+   337	        for name, job in self._cleaners.items():
+   338	            self._clean_reap(self._robots[name], job)
+   339	
+   340	    def _clean_waits_arrival(self, m) -> bool:
+   341	        job = self._cleaners.get(m.name)
+   342	        return job is not None and job.arrival_by is not None
+   343	
+   344	    # ---- 바퀴 시작: 집 자리에서 나가거나 격자 위에서 바로 줄로 ----
+   345	    def _clean_laps_done(self, job) -> bool:
+   346	        """clean_max_laps 바퀴를 마쳤다(0이면 끝없음)."""
+   347	        limit = self.params.clean_max_laps
+   348	        return limit > 0 and job.lap >= limit
+   349	
+   350	    def _clean_placed(self, m, job) -> bool:
+   351	        """집 자리나 청소 격자 위에 있다. 아니면 CLEAN_NOT_HOME을 한 번 알리고 False."""
+   352	        plan = self._clean_plan
+   353	        at_home = self._gap(m, job.home) <= self.params.arrival_tolerance_m
+   354	        cell = plan.grid.cell((m.x, m.y))
+   355	        on_grid = cell is not None and plan.free[cell[1], cell[0]]
+   356	        if not (at_home or on_grid):
+   357	            if not job.not_home_warned:
+   358	                job.not_home_warned = True
+   359	                self._event("WARN", "CLEAN_NOT_HOME", f"at ({m.x:.2f}, {m.y:.2f}), neither at "
+   360	                            f"{job.home} nor on the clean grid, waits", m.name)
+   361	            return False
+   362	        return True
+   363	
+   364	    def _clean_start_lap(self, m, job, now: float) -> bool:
+   365	        plan = self._clean_plan
+   366	        if self.params.clean_wait_run_mode and not self._run_mode_seen:
+   367	            return False
+   368	        if self.params.clean_wait_first_order and not self._work_seen:
+   369	            if not self._clean_placed(m, job):
+   370	                return False
+   590	            job.stuck_count += 1
+   591	            self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge: {refusal}, stands "
+   592	                        f"still ({job.stuck_count} times)", m.name)
+   593	            return True
+   594	        self._event("INFO", "CLEAN_YIELD" if why else "CLEAN_EDGE_BACK",
+   595	                    f"backs off the edge to ({trail[0][0]:.3f}, {trail[0][1]:.3f}){why}", m.name)
+   596	        self._clean_send(m, job, leg)
+   597	        return True
+   598	
+   599	    def _edge_note(self, job) -> str:
+   600	        if not self._clean_plan.edges or job.edge_lap != job.lap:
+   601	            return ""
+   602	        return f", edge {len(job.edge_done)}/{len(self._clean_plan.edges)}"
+   603	
+   604	    def _clean_ready(self, m, leg, leaving: str = ""):
+   605	        leg, why = self._clean_admit(m, leg, leaving)
+   606	        return None if why else leg
+   607	
+   608	    # ---- 다리 만들기 ----
+   609	    def _line_leg(self, m, job, k: int):
+   610	        plan = self._clean_plan
+   611	        a, b = job.segs[k]
+   612	        if job.tuck_line == k and self._tucked(m, job):
+   613	            # 붙어 선 자리에서는 줄 앞쪽 복귀점으로 비스듬히 돌아간다
+   614	            here = (m.x, m.y)
+   615	            if (tuck.clear(plan.solids, plan.grid.box, [here, a], plan.params.robot_radius_m)
+   616	                    and (math.dist(a, b) <= 1e-6 or plan.clear([a, b]))):
+   617	                return self._leg(LINE, f"clean_line_{k}", [here, a, b], None, k)
+   618	        sent, checked = plan.way((m.x, m.y), a)
+   619	        if not plan.clear([*checked, b]):
+   620	            return None
+   621	        return self._leg(LINE, f"clean_line_{k}", [*sent, b], None, k)
+   622	
+   623	    def _out_leg(self, m):
+   624	        plan = self._clean_plan
+   625	        pts = [(m.x, m.y), *plan.out_edge.points[1:], plan.start]
+   626	        return self._leg(OUT, "clean_start", pts, None)
+   627	
+   628	    def _back_leg(self, m, job, leaving: str = ""):
+   629	        plan, site = self._clean_plan, self.site
+   630	        # 돌아오는 길이 막혔으면 출발점까지 Nav2 goal로 돌아간다
+   631	        if job.back_nav and math.dist((m.x, m.y), plan.start) > self.params.arrival_tolerance_m:
+   632	            end = site.node_pose(plan.in_edge.a) if plan.in_edge else site.node_pose(plan.home)
+   633	            return self._leg(BACK_NAV, "clean_start", [(m.x, m.y), plan.start],
+   634	                             heading(plan.start, end) if plan.start != end else 0.0)
+   635	        if plan.in_edge is None:
+   636	            return self._home_leg(m, site.node_pose(plan.home), [], plan.home, leaving)
+   637	        entry = plan.in_edge.a
+   638	        return self._home_leg(m, plan.start, [site.node_pose(entry)], entry, leaving)
+   639	
+   640	    # ---- 집으로 가는 다리: 남이 쥔 지점이 길을 막으면 그런 지점들을 돌아가는 길로 바꾼다 ----
+   641	    def _home_leg(self, m, to, tail, target, leaving: str):
+   642	        plan, here, yaw = self._clean_plan, (m.x, m.y), self.site.nodes[target].yaw
+   643	        leg = self._leg(BACK, target, [*plan.way(here, to)[0], *tail], yaw)
+   644	        if not any(self._held_against(m, node, leg.points, leaving) for node in leg.nodes):
+   645	            return leg
+   646	        gap = self.params.clean_reach_m + self.params.clean_yield_margin_m
+   647	        away = []
+   648	        for node in self.site.nodes:
+   649	            pose = self.site.node_pose(node)
+   650	            # 서 있는 자리나 끝 구간 옆 지점은 돌아갈 수 없다
+   651	            if (self._held_against(m, node, leg.points, "") and math.dist(pose, here) > gap
+   652	                    and _path_gap(pose, [to, *tail]) > gap):
+   653	                away.append((pose, gap))
+   654	        try:
+   655	            sent, _ = plan.way(here, to, away)
+   656	        except ValueError:
+   657	            return leg
+   658	        return self._leg(BACK, target, [*sent, *tail], yaw)
+   659	
+   660	    def _bay_leg(self, m):
+   661	        edge = self._clean_plan.in_edge
+   662	        return self._leg(BAY_IN, edge.b, [(m.x, m.y), *edge.points[1:]], None)
+   663	
+   664	    def _leg(self, kind, target, pts, end_yaw, line=-1) -> Leg:
+   665	        out = [tuple(pts[0])]
+   666	        for p in pts[1:]:
+   667	            if math.dist(out[-1], p) > 1e-6:
+   668	                out.append(tuple(p))
+   669	        reach = self.params.clean_reach_m
+   670	        # 만든 도크 앞 자리(W_F 등)는 뺀다: 공유 지점(Q1 등)으로만 들어가고, 거기 선 로봇은 옆 로봇 검사가 본다 (S7-2)
+   671	        made = getattr(self.site, "front_only", frozenset())
+   672	        nodes = tuple(name for name in self.site.nodes if name not in made
+   673	                      and _path_gap(self.site.node_pose(name), out) <= reach)
+   674	        return Leg(kind, target, tuple(out), nodes, end_yaw, line)
+   675	
+   676	    # ---- 겹침 검사와 쥐기: 볼 대상이 아닌 남의 지점은 다리에서 빼고 쥐지 않는다 ----
+   677	    def _clean_admit(self, m, leg, leaving: str = "") -> tuple:
+   678	        why = self._clean_conflict(m, leg, leaving)
+   679	        if why:
+   680	            return leg, why
+   681	        if self.params.clean_hold_check != ALL or leaving:
+   682	            held = self.grants.node_holder
+   683	            leg = replace(leg, nodes=tuple(n for n in leg.nodes if held(n) in ("", m.name)))
+   684	        return leg, self._clean_take(m, leg)
+   685	
+   686	    # ---- 겹침 검사: 막힌 구역, 남이 쥔 지점, 남의 자리와 base ----
+   687	    def _clean_conflict(self, m, leg, leaving: str = "") -> str:
+   688	        """leaving: 집으로 피하는 다리가 비켜 주는 운반 로봇. 그 로봇이 청소 로봇이 쥔 지점을
+   689	        기다리는 것은 막지 않는다(떠나면 놓는다). 띠와 그 로봇의 base는 다리가 가로지르거나 곧
+   690	        벗어나지 않거나 벗어난 뒤 다시 닿으면 막는다. 남이 쥔 지점은 다리가 다가갈 때만 막는다."""
+   691	        site, grants, reach = self.site, self.grants, self.params.clean_conflict_reach_m
+   692	        for node in leg.nodes:
+   693	            zone = site.nodes[node].zone
+   694	            if zone is None or site.zones[zone].kind != SHARED:
+   695	                return f"{node} is in {zone}, not a shared zone"
+   696	            if self._held_against(m, node, leg.points, leaving):
+   697	                return f"{node} is held by {grants.node_holder(node)}"
+   698	        for other in self._robots.values():
+   699	            if other is m or not other.placed or other.health.fault == OUT_OF_SERVICE:
+   700	                continue
+   701	            if _path_gap((other.x, other.y), leg.points) <= reach:
+   702	                return f"{other.name} stands near"
+   703	            escape = other.name == leaving
+   704	            if escape:
+   705	                base = self._base_line(other)
+   706	                if len(base) >= 2 and not self._leaves_band(leg.points, base):
+   707	                    return f"does not leave {other.name}'s base"
+   708	            elif self._base_near(other, leg.points, reach):
+   709	                return f"{other.name}'s base passes near"
+   710	            # 운반 로봇의 만남 띠(4-6)에 닿거나 그 로봇이 기다리는 지점을 지나는 다리는 보내지 않는다
+   711	            wanted = [n for n in self._wanted(other) if n in leg.nodes
+   712	                      and not (escape and grants.node_holder(n) == m.name)]
+   713	            if wanted:
+   714	                return f"{other.name} waits for {wanted}"
+   715	            if escape:
+   716	                band = self._clean_band(other)
+   717	                if band is not None and not self._leaves_band(leg.points, band):
+   718	                    return f"does not leave {other.name}'s way"
+   719	                continue
+   720	            band = self._clean_band(other) if self._band_on_legs() else None
+   110	        """청소 로봇의 전역 비용 지도(치명 칸만)를 받는다."""
+   111	        self.__dict__.setdefault("_avoid_maps", {})[robot] = lmap
+   112	
+   113	    def _avoid_map(self, m) -> LethalMap | None:
+   114	        if not self.params.clean_avoid or m.name not in self._cleaners:
+   115	            return None
+   116	        lmap = self.__dict__.get("_avoid_maps", {}).get(m.name)
+   117	        if lmap is None or self._clock() - lmap.at > self.params.clean_avoid_map_age_s:
+   118	            return None
+   119	        return lmap
+   120	
+   121	    def _avoid_robots(self, m) -> list:
+   122	        """다른 로봇 둘레(near_m)의 칸은 뺀다: 로봇끼리는 교통 규칙(양보 · 비켜 서기)이 맡는다."""
+   123	        return [((o.x, o.y), self.params.near_m) for o in self._robots.values()
+   124	                if o is not m and o.placed]
+   125	
+   126	    def _avoid_floor(self, c) -> bool:
+   127	        plan = self._clean_plan
+   128	        cell = plan.grid.cell(c)
+   129	        return cell is not None and bool(plan.free[cell[1], cell[0]])
+   130	
+   131	    def _avoid_lethal(self, m, lmap, q, reach, robots=True):
+   132	        return unknown_lethal(lmap, q, reach, self._avoid_floor,
+   133	                              self._avoid_robots(m) if robots else ())
+   134	
+   135	    def _avoid_point(self, seg, s) -> tuple:
+   136	        a, u, _ = self._axis(seg)
+   137	        return (a[0] + u[0] * s, a[1] + u[1] * s)
+   138	
+   139	    # ---- 줄 · 집 다리를 달리는 동안: 앞 몸 자리에 지도에 없는 치명 칸이 보이면 멈춘다 ----
+   140	    def _avoid_watch(self, m, job, now: float) -> bool:
+   141	        from .cleaning import BACK, LINE
+   142	        leg = job.leg
+   143	        if (leg is None or job.goal_id is None or job.arrival_by is not None
+   144	                or leg.kind not in (LINE, BACK)):
+   145	            return False
+   146	        lmap = self._avoid_map(m)
+   147	        if lmap is None:
+   148	            return False
+   149	        p, pts = self.params, list(leg.points)
+   150	        if len(pts) < 2:
+   151	            return False
+   152	        here = project(pts, (m.x, m.y))
+   153	        end = min(here + p.clean_avoid_look_m, length(pts))
+   154	        hit = None
+   155	        for _, q in walk(pts, here, end, self._clean_plan.grid.res):
+   156	            hit = self._avoid_lethal(m, lmap, q, p.footprint_radius_m)
+   157	            if hit is not None:
+   158	                break
+   159	        if hit is None:
+   160	            return False
+   161	        self._clean_cancel(m, job)
+   162	        job.leg = None
+   163	        where = f"lethal ahead at ({hit[0]:.3f}, {hit[1]:.3f}), stops at ({m.x:.3f}, {m.y:.3f})"
+   164	        if leg.kind == BACK:
+   165	            # 집 다리: 출발점까지 Nav2 goal로 돌아가는 지금 흐름(back_nav)으로 넘긴다
+   166	            job.back_nav = True
+   167	            m.retry_at = now + p.clean_retry_s
+   168	            self._event("INFO", "CLEAN_AVOID_STOP", f"back to {leg.target}: {where}, "
+   169	                        "goes on by a Nav2 goal", m.name)
+   170	            return True
+   171	        self._event("INFO", "CLEAN_AVOID_STOP", f"line {self._avoid_line_no(job, leg.line)}: "
+   172	                    f"{where}", m.name)
+   173	        self._avoid_after_stop(m, job, leg.line, hit, "lethal ahead", lmap)
+   174	        return True
+   175	
+   176	    # ---- 줄에서 BLOCKED로 섰을 때(비용 지도가 늦었을 때 등): 켬이고 지도가 있으면 같은 처리 ----
+   177	    def _avoid_blocked(self, m, job, k: int, why: str) -> bool:
+   178	        lmap = self._avoid_map(m)
+   179	        if lmap is None:
+   180	            return False
+   181	        a, u, span = self._axis(job.segs[k])
+   182	        s = min(max(self._along(a, u, (m.x, m.y)), 0.0), span)
+   183	        hit = None
+   184	        for _, q in walk([a, (a[0] + u[0] * span, a[1] + u[1] * span)], s,
+   185	                         min(s + self.params.clean_block_look_m, span), self._clean_plan.grid.res):
+   186	            hit = self._avoid_lethal(m, lmap, q, self.params.footprint_radius_m)
+   187	            if hit is not None:
+   188	                break
+   189	        if hit is None:
+   190	            seen = m.report.obstacle
+pc/fleet_core/fleet_core/traffic/zone/clean_avoid.py:165:            # 집 다리: 출발점까지 Nav2 goal로 돌아가는 지금 흐름(back_nav)으로 넘긴다
+pc/fleet_core/fleet_core/traffic/zone/clean_avoid.py:166:            job.back_nav = True
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:34:LINE, DETOUR, BACK_NAV, YIELD = "line", "detour", "back_nav", "yield"
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:95:    back_nav: bool = False
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:323:                self._clean_note_stuck(m, job, now)
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:455:                why = self._clean_conflict(m, leg)
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:535:                why = self._clean_conflict(m, leg)
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:631:        if job.back_nav and math.dist((m.x, m.y), plan.start) > self.params.arrival_tolerance_m:
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:636:            return self._home_leg(m, site.node_pose(plan.home), [], plan.home, leaving)
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:638:        return self._home_leg(m, plan.start, [site.node_pose(entry)], entry, leaving)
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:641:    def _home_leg(self, m, to, tail, target, leaving: str):
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:678:        why = self._clean_conflict(m, leg, leaving)
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:687:    def _clean_conflict(self, m, leg, leaving: str = "") -> str:
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1254:        job.homing, job.stage, job.back_nav = True, BACK, False
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1263:            self._clean_note_stuck(m, job, self._clock())
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1269:    def _clean_note_stuck(self, m, job, now: float) -> None:
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1515:            job.back_nav = False
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1642:            job.back_nav = leg.kind in (BACK, BACK_NAV)
+
+exec
+/bin/bash -lc "git diff 21959529 75acf90f --stat; git diff 21959529 75acf90f -- README.md; rg -n -i '1214_s3|3단계|세 대' README.md" in /home/ane/ros2camp/wt/real-1214-rec
+ succeeded in 0ms:
+ results/2026-12-14/real_1214/README.md             |    26 +-
+ .../real_1214/robot/1214_s3/pode1_cpu_1214_s3.csv  | 36454 +++++++++++++++++
+ .../robot/1214_s3/pode1_launch_125652.log          |   122 +
+ .../real_1214/robot/1214_s3/pode2_cpu_1214_s3.csv  | 39079 +++++++++++++++++++
+ .../robot/1214_s3/pode2_launch_125616.log          |    64 +
+ .../real_1214/robot/1214_s3/pode3_cpu_1214_s3.csv  | 31852 +++++++++++++++
+ .../robot/1214_s3/pode3_launch_125750.log          |   124 +
+ .../2026-12-14/real_1214/runs/fleet_1214_s3.jsonl  | 11463 ++++++
+ .../real_1214/runs/fleet_params_1214_s3.yaml       |   143 +
+ results/2026-12-14/real_1214/runs/run_1214_s3.log  |     1 +
+ .../2026-12-14/real_1214/step0/deploy_pode1.log    |    45 +
+ .../2026-12-14/real_1214/step0/md5_check_pode1.log |     5 +
+ results/2026-12-14/real_1214/step3/README.md       |    44 +
+ .../2026-12-14/real_1214/step3/codex_scripts.log   |  1767 +
+ results/2026-12-14/real_1214/step3/env.sh          |     8 +
+ .../2026-12-14/real_1214/step3/fleet_1214_s3.out   |   207 +
+ results/2026-12-14/real_1214/step3/fleet_run.sh    |     5 +
+ results/2026-12-14/real_1214/step3/judge3.py       |    39 +
+ .../2026-12-14/real_1214/step3/judge3_1214_s3.txt  |    17 +
+ results/2026-12-14/real_1214/step3/replay_stuck.py |    26 +
+ .../real_1214/step3/replay_stuck_1214_s3.txt       |     5 +
+ results/2026-12-14/real_1214/step3/start.sh        |    22 +
+ .../2026-12-14/real_1214/step3/start_1214_s3.log   |    45 +
+ .../2026-12-14/real_1214/step3/stop_1214_s3.log    |    22 +
+ 24 files changed, 121579 insertions(+), 6 deletions(-)
+144:관제 화면(`rviz:=fleet`, 기본)은 로봇마다 base를 굵은 실선으로, horizon을 반투명 점선으로 그린다. 위 그림은 Gazebo 세 대 경기(D2, order 모델 켬)를 시작하고 110초 뒤의 화면이다. pode1(파랑)의 base가 N_E에서 X_E로, pode2(초록)의 base가 P-3에서 W_Q 쪽으로 보인다. 이 순간에는 horizon이 짧아 잘 보이지 않고, 처음 카메라 자리 때문에 경기장 서쪽 끝이 잘렸다.
+151:| Pode: MoveTo `mode`(`follow_path`, `nav_goal`), Retreat, keepout 필터, 비전 장애물 자리(기본 꺼짐) | 충돌 검사를 켠 채 고정 경로 주행: 한 대는 구간마다 3/3으로 통과하지만 세 대 경기는 끝나지 않는다. 그래서 시뮬레이션의 기본은 끔이다(`fixed_line_collision_check`, 작업 기록 10.14절) |
+153:| 측정: 머리 없는 세계 90번, Gazebo 세 대 경기 11판(작업 기록 4절) | Gazebo 세 대 경기의 안정성: 관제를 고친 뒤 장애물 없는 네 판 가운데 두 판만 주문 8건을 끝냈다. 마당에서 로봇의 몸이 닿고, 위치 추정이 흐른 뒤 격리되는 판이 있다 |
+
+exec
+/bin/bash -lc 'head -n 4 results/2026-12-14/real_1214/runs/fleet_1214_s3.jsonl; tail -n 12 results/2026-12-14/real_1214/runs/fleet_1214_s3.jsonl; cat results/2026-12-14/real_1214/step3/judge3.py' in /home/ane/ros2camp/wt/real-1214-rec
+ succeeded in 0ms:
+{"recorded": true, "robots": ["pode2", "pode1", "pode3"], "cleaners": ["pode2"], "params": {"basket_capacity": 4, "robot_radius_m": 0.08, "release_margin_extra_m": 0.05, "release_distance_m": 0.2, "release_confirm_samples": 3, "lane_error_warn_m": 0.15, "move_retry_limit": 2, "move_retry_wait_s": 2.0, "arrival_tolerance_m": 0.15, "arrival_settle_s": 1.0, "startup_wait_s": 10.0, "comm_timeout_s": 3.0, "heartbeat_period_s": 0.5, "heartbeat_timeout_s": 1.5, "recover_check_s": 1.0, "arm_cancel_wait_s": 5.0, "robot_timeout_settle_s": 30.0, "arm_retry_wait_s": 2.0, "fill_timeout_s": 1200.0, "swap_timeout_s": 60.0, "cancel_retry_s": 1.0, "cancel_warn_after": 38, "report_retry_s": 1.0, "zone_wait_warn_s": 60.0, "deadlock_grace_s": 5.0, "score_same_call": -4.0, "score_distance_weight": 0.91, "priority_at_station": 200, "priority_has_cargo": 100, "input_pose_margin_m": 1.0, "stall_s": 12.0, "stall_move_m": 0.05, "dock_stall_s": 130.0, "blocked_mark_s": 10.0, "blocked_timeout_s": 60.0, "blocked_reset_m": 0.3, "blocked_reset_s": 20.0, "idle_watch_s": 10.0, "battery_low_pct": 0.0, "battery_charged_pct": 80.0, "dispatch_retry_wait_s": 2.0, "dispatch_retry_limit": 3, "self_recovery_limit_s": 45.0, "traffic_mode": "zones", "nav_speed_mps": 0.12, "nav_eta_speed_ratio": 1.0, "follow_speed_mps": 0.12, "retreat_speed_mps": 0.05, "nav_pass_m": 0.12, "nav_turn_rps": 1.0, "nav_goal_tolerance_m": 0.05, "footprint_radius_m": 0.085, "release_margin_m": 0.05, "zone_clear_m": 0.0, "node_clear_m": 0.2, "lane_follow_gap_s": 4.0, "lane_hysteresis_s": 5.0, "lane_handover_s": 30.0, "dock_wait_estimate_s": 30.0, "blocked_retry_s": 60.0, "near_m": 0.3, "near_stuck_s": 5.0, "outside_zone_m": 0.05, "outside_zone_samples": 5, "pose_jump_window_s": 2.0, "pose_jump_m": 0.15, "pose_jump_quiet_s": 5.0, "redock_wait_s": 10.0, "lost_dock_reach_m": 0.15, "lost_dock_yaw_deg": 15.0, "retreat_clear_m": 0.2, "use_order_model": true, "dock_front": false, "lookahead_s": 2.0, "standby_lookahead_s": 0.5, "comm_base_hold_extra_s": 3.0, "comm_loss_policy": "stop", "silent_limit_s": 60.0, "start_limit_s": 5.0, "blocked_by_position": true, "obstacle_look_m": 0.3, "check_range_m": 0.6, "check_radius_m": 0.1, "check_interval_s": 5.0, "clear_confirm": 2, "blocked_retry_max_s": 300.0, "plan_split": false, "dock_exit_replan": true, "report_max_in_flight": 4, "report_retry_max_s": 10.0, "clean_reach_m": 0.18, "clean_blocked_s": 2.0, "clean_retry_s": 5.0, "clean_defer_limit": 3, "clean_detour_margin_m": 0.2, "clean_block_look_m": 0.5, "clean_conflict_reach_m": 0.18, "clean_hold_check": "all", "clean_base_check": "all", "clean_conflict_ahead_m": 1.0, "clean_yield_band_m": 0.3, "clean_yield_margin_m": 0.05, "clean_band_from_plan": true, "clean_plan_max_age_s": 60.0, "clean_plan_off_m": 0.15, "clean_yield_near_m": 0.3, "clean_yield_wait_s": 10.0, "clean_stuck_s": 5.0, "clean_wait_max_s": 20.0, "clean_wait_check_s": 1.0, "clean_backup_max_m": 0.3, "clean_tuck_rows": 3, "clean_tuck_clear_m": 0.05, "clean_tuck_wait_s": 30.0, "clean_tuck_lane_m": 0.3, "clean_edge_every": 0, "clean_edge_corner_radius_m": 0, "clean_max_laps": 1, "clean_wait_run_mode": false, "clean_wait_first_order": false, "bridge_reply_limit_s": 3.0, "bridge_retry_first_s": 1.0, "bridge_retry_max_s": 10.0, "bridge_max_in_flight": 4, "skip_cancel_before_move": false, "eta_from_plan": true, "queue_spot_wait": false, "queue_spot_soon_s": 10.0, "queue_spot_wait_max_s": 20.0, "swap_timeout_by_arm": {}, "clean_avoid": true, "clean_avoid_look_m": 0.2, "clean_avoid_margin_m": 0.03, "clean_avoid_map_age_s": 3.0, "clean_avoid_costmap_topic": "/{robot}/global_costmap/costmap", "clean_avoid_detour_half_m": 0.0}, "map": "# \ubc30\uce58 v7: \ubcbd \uc548\ucabd 1.98 x 0.98 m \uacbd\uae30\uc7a5. \uc9c4\uc5f4\ub300 3\uac1c\uc640 \ucda9\uc804 \uce78\ub9c9\uc774 2\uac1c.\n# \uae09\ud589 \uc904\uc740 y 0.882\uc774\uace0 \uc9c0\ub3c4 \ubcbd\uc740 0.98\uc774\ub2e4. \uc9c4\uc5f4\ub300 \uc11c\ucabd HALL \ub760\ub294 x 0.598\uae4c\uc9c0\ub9cc \ub298\ub9b0\ub2e4.\n#\n#   y\n#  0.98 +-------------+-----------------------------------+----------+\n#       |  O OUT_DOCK | O_X          EXPRESS  <-----------|      J_E |  \uae09\ud589 \uc904 y 0.882, O_X \uae09\ud589 \uc11c\ucabd \ub05d \ub300\uae30\n# 0.785 +-------------+      +============================+          |  \uc9c4\uc5f4\ub300 A y 0.754~0.794, x 0.654~1.574\n#       |                    |          \uc9c4\uc5f4\ub300 A          |     W_X  |  (1.803, 0.845) \uc6d0\ud638 \uc704, \uae09\ud589 \ub4e4\uba38\ub9ac\n# 0.754 |                    +============================+          |\n#       | O_OUT    O_IN            \uac00\uc6b4\ub370 \ud1b5\ub85c                   M_E    |  y 0.64 \ucd9c\uace0\uc758 \ub450 \uc810, M_E y 0.55\n#       |                                                         [W]|  WORK (1.887, 0.495), \ubd81\ucabd \ubcf4\uae30\n# 0.404 |                +===========+   \ud2c8   +===========+          |  \uc9c4\uc5f4\ub300 y 0.364~0.404, x 0.704~1.014, 1.264~1.574\n#       | E-1   E-2   E-3          \ub0a8\ucabd \ud1b5\ub85c                       Q1 |  y 0.24~0.26, \uce78 \uc785\uad6c\uc640 \uc904 \uc55e\uc790\ub9ac\n#       | P-1 | P-2 | P-3                                  Q2  -^    |  y 0.10 \ucda9\uc804 \uce78, y 0.15 \uc904 \uc785\uad6c\n#  0    +-----+-----+-----+--------------------------------------------+\n#       0    0.25  0.51                                       1.574 1.78  1.98  x\n#\n# \uad6c\uc5ed: \uae09\ud589 \ub760(EXPRESS)\uc640 \ub3c4\ud06c(WORK_DOCK, OUT_DOCK)\ub9cc \uc7a0\uadf8\uace0 HALL\uc774 \ub098\uba38\uc9c0 \ubc14\ub2e5 \uc804\ubd80\ub2e4.\n# HALL\uc5d0\uc11c \ub85c\ubd07\ub07c\ub9ac\ub294 Nav2\uac00 \ud53c\ud558\ubbc0\ub85c peer_obstacles\ub97c \ucf1c\uc57c \ud55c\ub2e4(\uc2e4\ubb3c nav2.launch.py \uae30\ubcf8\uac12\uc740 false).\n# \ud750\ub984: \ucda9\uc804 \uce78 -> \uc785\uad6c E -> \ub0a8\ucabd \ud1b5\ub85c -> \uc904 \uc785\uad6c Q2 -> \uc55e\uc790\ub9ac Q1 -> WORK -> \ubd81\ucabd W_X -> \uae09\ud589 -> O_X -> OUTBOUND -> O_OUT.\n# \ucd9c\uace0\uac00 \ub9c9\ud788\uba74 W -> M_E -> O_IN -> OUTBOUND \uc6b0\ud68c\ub85c\ub97c \uc4f4\ub2e4. \uc11c\ub294 \uc9c0\uc810\uc740 \ub3c4\ud06c\uc640 \uae09\ud589 \ub760\uc5d0\uc11c 0.135 \uc774\uc0c1 \ub5a8\uc5b4\ub728\ub9b0\ub2e4.\nname: arena_v7\nbounds: [0.0, 0.0, 1.98, 0.98]\n# \uc88c\ud45c\ub294 \ubcbd \uc544\ub798 \ub2e8\ucc28 \uba74 \uae30\uc900\uc774\ub2e4(bounds 0.98 x 1.98). lidar \ub192\uc774\uc758 \ubcbd \uba74\uc740 \ub2e8\ucc28\ubcf4\ub2e4 0.006 \ubc14\uae65\uc774\uace0, 1 cm \uc9c0\ub3c4\uc5d0\uc11c\ub294 \uac19\uc740 \ubcbd \uce78\uc5d0 \ub4e0\ub2e4.\n# 2026-11-25 \uc904\uc790(lidar \ub192\uc774, \ubcbd \uba74\uc5d0\uc11c, \ub2e8\ucc28 0.006\uc744 \ube7c\uc11c \ub123\uc74c): \ub0a8\ucabd \ud1b5\ub85c 0.37, \uac00\uc6b4\ub370 \ud1b5\ub85c 0.35, \ub450\uaed8 0.04, \uae09\ud589 \uc57d 0.20,\n# \uc9c4\uc5f4\ub300 A \uc11c\ucabd \ub05d 0.66, \ub0a8\ucabd \uc11c\ucabd \uc9c4\uc5f4\ub300 \uc11c\ucabd \ub05d 0.71, \ub0a8\ucabd \uc9c4\uc5f4\ub300 \uae38\uc774 0.31, \ud2c8 0.25. A\uc640 \ub0a8\ucabd \ub3d9\ucabd \uc9c4\uc5f4\ub300 \ub3d9\ucabd \ub05d\uc740 \ud55c \uc904.\nshelves:\n  - [0.654, 0.754, 1.574, 0.794]     # \ubd81\ucabd \uae34 \uc9c4\uc5f4\ub300 A(\uae09\ud589 \ub0a8\ucabd)\n  - [0.704, 0.364, 1.014, 0.404]     # \ub0a8\ucabd \uc9c4\uc5f4\ub300, \uc11c\ucabd\n  - [1.264, 0.364, 1.574, 0.404]     # \ub0a8\ucabd \uc9c4\uc5f4\ub300, \ub3d9\ucabd\n  # \ucda9\uc804 \uce78\ub9c9\uc774. 5 cm \uc9c0\ub3c4 \uce78 \uacbd\uacc4\uc5d0 \uac78\uccd0\ub3c4 \uce78\uc744 \ub2e4 \uce60\ud55c\ub2e4(\uc704\uce58 \ucd94\uc815\uc740 1 cm \uc9c0\ub3c4\ub97c \uc4f4\ub2e4)\n  - [0.24, 0.0, 0.26, 0.10]\n  - [0.50, 0.0, 0.52, 0.10]\n# \uc2dc\ubbac \uc804\uc6a9 \uc9c4\uc5f4\ub300(shelves\uc640 \uac19\uc740 \uc21c\uc11c, \uac19\uc740 \uac1c\uc218). \uc9c0\uae08\uc740 shelves\uc640 \uac19\ub2e4.\nsim_shelves:\n  - [0.654, 0.754, 1.574, 0.794]\n  - [0.704, 0.364, 1.014, 0.404]\n  - [1.264, 0.364, 1.574, 0.404]\n  - [0.24, 0.0, 0.26, 0.10]\n  - [0.50, 0.0, 0.52, 0.10]\n# Nav2 \uacc4\ud68d\ub9cc \ub9c9\ub294 \uc0ac\uac01\ud615(\uad6c\uc5ed\uc774 \uc544\ub2c8\ub77c \uc950\uc9c0 \uc54a\ub294\ub2e4). \uce78\ub9c9\uc774 1, 2 \uc704 \ub05d\uc744 \uae01\uc9c0 \uc54a\uac8c \ub9c9\ub294\ub2e4.\n# \ub0a8\ucabd \uc9c4\uc5f4\ub300 \uc0ac\uc774 \uac74\ub118 \ud2c8\uc740 \uc9c0\ub984\uae38\uc774\ub77c \ub9c9\uc9c0 \uc54a\ub294\ub2e4.\nkeepout_extra: [[0.19, 0.0, 0.31, 0.20], [0.45, 0.0, 0.57, 0.20]]\n# \uccad\uc18c \uc601\uc5ed. \uccad\uc18c \ub85c\ubd07\uc740 \ud55c \uc601\uc5ed\uc758 \uc904\uc744 \ub2e4 \uc4f4 \ub4a4 \ub2e4\uc74c \uc601\uc5ed\uc73c\ub85c \uac04\ub2e4. \uc5b4\ub290 \uc0ac\uac01\ud615\uc5d0\ub3c4 \ub4e4\uc9c0 \uc54a\uc740 \ubc14\ub2e5\uc740 \ub9c8\uc9c0\ub9c9 \uc601\uc5ed\uc774 \ub41c\ub2e4.\nclean_regions:\n  - [0.0, 0.0, 0.65, 0.98]     # \uc9c4\uc5f4\ub300 \uc11c\ucabd \ub113\uc740 \uacf3\n  - [0.65, 0.3675, 1.98, 0.98] # \uc704 \ud1b5\ub85c(\uac00\uc6b4\ub370 \ud1b5\ub85c)\n  - [0.65, 0.0, 1.98, 0.3675]  # \uc544\ub798 \ud1b5\ub85c(\ub0a8\ucabd \ud1b5\ub85c)\nzones:\n  # \ub113\uc740 \ubc14\ub2e5 \uc804\ubd80. \uc9c4\uc5f4\ub300 \uc790\ub9ac\ub294 \uc5b4\ub290 \uad6c\uc5ed\ub3c4 \uc544\ub2c8\ub2e4\n  HALL:\n    kind: shared\n    capacity: 3\n    rects: [[0.0, 0.0, 1.98, 0.395], [0.0, 0.395, 1.78, 0.63], [0.0, 0.63, 1.98, 0.754],\n            [0.0, 0.754, 0.42, 0.785], [0.42, 0.754, 0.598, 0.794], [1.574, 0.754, 1.98, 0.77],\n            [0.42, 0.794, 0.50, 0.98]]\n  # \ub3c4\ud06c\uc640 \uae09\ud589 \uad6c\uc5ed. W\uc5d0 \uc120 \ub85c\ubd07\uc740 HALL \ud55c \uc790\ub9ac\ub97c \uc954\ub2e4\n  WORK_DOCK: {kind: dock, rects: [[1.78, 0.395, 1.98, 0.63]]}\n  J_E: {kind: dock, rects: [[1.574, 0.77, 1.98, 0.98]]}             # \uae09\ud589 \ub3d9\ucabd \uc785\uad6c, \ud55c \ub300\n  EXPRESS: {kind: lane, capacity: 2, rects: [[0.50, 0.794, 1.574, 0.98]]}\n  # 12-14: O\uc5d0 \uc120 \ubab8(x 0.20~0.37, y 0.80~0.97)\uacfc \uae09\ud589 \uc904\ub85c \ub4e4\uc5b4\uc624\ub294 \ubab8\ub9cc \ub0a8\uacbc\ub2e4(\uc804 [0.0, 0.765, 0.50, 0.98]).\n  # \ub0a8\ucabd \ub05d\uc740 O\uc5d0\uc11c HALL\uae4c\uc9c0 0.10\uc774 \ub0a8\ub294 0.785, \ub3d9\ucabd \ub05d\uc740 O \ubab8 \ub3d9\ucabd \ub05d + 5 cm. \ub3d9\ucabd\uc758 \ube48 \ub760(x 0.42~0.50)\ub294 HALL\uc774\ub2e4.\n  # \ub098\uac00\ub294 \ub85c\ubd07\uc774 2 cm \uc77c\ucc0d \ub193\uace0, \ub300\uae30 \ub85c\ubd07\uc740 5 cm \uac00\uae4c\uc774 \uc120\ub2e4(O_X\ub294 \uc9c4\uc5f4\ub300 A \uc11c\ucabd \ub05d \uc704\uae4c\uc9c0\ub9cc)\n  OUT_DOCK: {kind: dock, rects: [[0.0, 0.785, 0.42, 0.98]]}\n# \ub3c4\ud0b9 \ub9c8\ucee4(S7-2 \u00b7 3 \u00b7 4). \ub9c8\ucee4 \uc790\ub9ac\uc640 \uac70\ub9ac \uc22b\uc790\ub294 \uc5ec\uae30\uc11c\ub9cc \uace0\uce5c\ub2e4.\n# \ub3c4\ud06c \uc790\ub9ac(W \u00b7 O \u00b7 P-n)\ub294 \ub3c4\ud0b9\uc774 \ub05d\ub098\ub294 \uc790\ub9ac\uc774\uace0, \uc55e \uc790\ub9ac(front)\ub294 \ub85c\ubd07\uc774 \uc11c\uc11c \ub9c8\ucee4\ub97c \uc815\uba74\uc73c\ub85c \ubcf4\ub294 \uc790\ub9ac\ub2e4.\n# \ub458 \ub2e4 \uc774 \ud45c\ub85c \uacc4\uc0b0\ud574 nodes\uc5d0 \ub354\ud55c\ub2e4(nodes\uc5d0\ub294 \uc801\uc9c0 \uc54a\ub294\ub2e4). \uad00\uc81c\ub294 \uc55e \uc790\ub9ac\uae4c\uc9c0 \uac00\uc11c \ub9c8\ucee4 \ucabd\uc73c\ub85c \ub3c8 \ub4a4 Dock\uc744 \ubd80\ub978\ub2e4.\n# \uac70\ub9ac\ub294 \ub3c4\ud0b9 \ub178\ub4dc(pode_dock dock.yaml) \uae30\ubcf8\uac12\uc774\ub2e4. \ub3c4\ud0b9 \ub178\ub4dc \uac12\uc774 \ubc14\ub00c\uba74 \uc5ec\uae30\ub97c \uac19\uc774 \uace0\uce5c\ub2e4.\ndock_markers:\n  camera_m: 0.033       # \uce74\uba54\ub77c\uac00 \ud68c\uc804 \uc911\uc2ec\ubcf4\ub2e4 \uc55e\uc120 \uac70\ub9ac(pinky_description: 0.020 + 0.015 cos 8\u00b0 - 0.0121 sin 8\u00b0)\n  side:                 # ID 1 \uce21\uba74 \ub3c4\ud0b9: \ub05d\uc740 \ubcbd\uc5d0\uc11c wall_m + camera_m, \uc67c\ucabd\uc73c\ub85c \ub3cc\uc544 step_m \uac04 \uc790\ub9ac\n    wall_m: 0.06        # \uce74\uba54\ub77c~\ubcbd (id1_wall_gap_m)\n    step_m: 0.03        # \ub9c8\uc9c0\ub9c9 \uc606 \uc774\ub3d9 (ID1_SIDE_EXTRA_M)\n    approach_m: 0.10    # \ub2e4\uac00\uac00\uae30 \ub05d \uce74\uba54\ub77c~\ub9c8\ucee4 (target_forward_side_m). \uc55e \uc790\ub9ac\ub294 \uc774\ubcf4\ub2e4 \uba40\uc5b4\uc57c \ud55c\ub2e4\n  park:                 # ID 2 \uc8fc\ucc28: \ub05d\uc740 \ubcbd\uc5d0\uc11c camera_m + camera_m(\uc704) - reverse_m, \ubcbd \ubc18\ub300\ucabd\uc744 \ubcf8\ub2e4\n    camera_m: 0.15      # \ub2e4\uac00\uac00\uae30 \ub05d \uce74\uba54\ub77c~\ub9c8\ucee4 (target_forward_park_m)\n    reverse_m: 0.08     # 180\u00b0 \ub3c8 \ub4a4 \ud6c4\uc9c4 (reverse_distance_m)\n  # wall: \ub9c8\ucee4\ub97c \ubd99\uc778 \ubcbd, at: \uadf8 \ubcbd\uc744 \ub530\ub77c \uc7b0 \ub9c8\ucee4 \uc911\uc2ec, front_m: \uc55e \uc790\ub9ac \ub85c\ubd07 \uc911\uc2ec~\ubcbd(\uc5c6\uc73c\uba74 front \ub178\ub4dc\ub97c \uadf8\ub300\ub85c \uc4f4\ub2e4)\n  docks:\n    W: {id: 1, kind: dock, wall: east, at: 0.465, front: W_F, front_m: 0.15}       # WORK: \ubd81\ucabd\uc73c\ub85c \uc624\ub2e4 \uc6b0\ud68c\uc804\n    O: {id: 1, kind: dock, wall: north, at: 0.315, front: O_F, front_m: 0.15}      # OUTBOUND: \uc11c\ucabd\uc73c\ub85c \uc624\ub2e4 \uc6b0\ud68c\uc804\n    P-1: {id: 2, kind: parking, wall: south, at: 0.12, front: E-1}                 # \ucda9\uc804 \uce78: \uc785\uad6c\uc5d0\uc11c \ub0a8\ucabd\uc744 \ubcf8\ub2e4\n    P-2: {id: 2, kind: parking, wall: south, at: 0.38, front: E-2}\n    P-3: {id: 2, kind: parking, wall: south, at: 0.64, front: E-3}\nnodes:\n  # \uace0\uc815 \uacbd\ub85c\uc640 \ub3c4\ud06c\ub294 \ubcbd\uc5d0\uc11c 2 cm \uc548\ucabd\uc774\ub2e4. \uae09\ud589 \uc904\uc740 \uc9c4\uc5f4\ub300 A \ubd81\ucabd \uba74\uc5d0\uc11c 0.088, \ubd81\ucabd \ubcbd\uc5d0\uc11c 0.098 \ub5a8\uc5b4\uc9c4\ub2e4(\ub760 \uac00\uc6b4\ub370 0.887\ubcf4\ub2e4 0.5 cm \ub0a8\ucabd).\n  # W (1.887, 0.495) \ubd81\ucabd \ubcf4\uae30, O (0.285, 0.887) \uc11c\ucabd \ubcf4\uae30, P-n (x, 0.103) \ubd81\ucabd \ubcf4\uae30, \uc55e \uc790\ub9ac W_F (1.83, 0.465) \u00b7 O_F (0.315, 0.83)\ub294 dock_markers\uac00 \ub9cc\ub4e0\ub2e4\n  # \uae09\ud589 \ub4e4\uba38\ub9ac: W\uc5d0\uc11c \ubd81\ucabd\uc73c\ub85c \ub098\uc640 \ub3c4\ub294 \uc6d0\ud638\uc758 50\ub3c4 \uc810. WORK_DOCK\uc5d0\uc11c 0.2 \uc774\uc0c1 \ub5a8\uc5b4\uc9c4\ub2e4.\n  W_X: {x: 1.8028, y: 0.8446, kind: pass}\n  # \ucd9c\uace0\ub85c \ub4e4\uc5b4\uac00\ub294 \uc810(O_IN)\uacfc \ub098\uac00\ub294 \uc810(O_OUT). \ub3c4\ud06c keepout \ubc16\uc774\uace0 OUT_DOCK\uc5d0\uc11c 0.135 \uc774\uc0c1\uc774\ub2e4.\n  # O_IN\uc740 \uae09\ud589\uc73c\ub85c \uc624\uc9c0 \uc54a\ub294 \ub85c\ubd07\uc758 \ucd9c\uace0 \ub300\uae30 \uc790\ub9ac\ub2e4. \uc11c\ub294 \ubc29\ud5a5\uc740 out_in \uccab \uad6c\uac04 \ubc29\ud5a5\uc774\ub2e4.\n  O_IN: {x: 0.41, y: 0.64, kind: wait, yaw_deg: 92.37}\n  # \uae09\ud589 \uc11c\ucabd \ub05d \ucd9c\uace0 \ub300\uae30 \uc790\ub9ac. \uc120 \ub85c\ubd07\uc774 \uae09\ud589\uc744 \uc950\uace0, \ucd9c\uace0\uac00 \ube44\uba74 O\ub85c \ub4e4\uc5b4\uac04\ub2e4.\n  O_X: {x: 0.66, y: 0.882, kind: wait, yaw_deg: 180}\n  O_OUT: {x: 0.18, y: 0.64, kind: fork}\n  # \uac00\uc6b4\ub370 \ud1b5\ub85c \ub3d9\ucabd \ub05d \uc6b0\ud68c \uc9c0\uc810\n  M_E: {x: 1.645, y: 0.55, kind: fork}\n  # \ub0a8\ucabd \uc9c4\uc5f4\ub300 \ud2c8 \uc544\ub798 \uc911\uac04 \uc9c0\uc810(\ud574\uacb0\uc548 B). \ub098\ub208 goal\uc5d0\ub9cc \uc4f0\uace0, \uc9c0\ub3c4 \uc774\uc74c\uc740 Q2\uc640\ub9cc \uc788\ub2e4\n  GAP_S: {x: 1.12, y: 0.22, kind: fork, yaw_deg: -7.4, via: true}\n  # WORK \ub300\uae30 \uc904: \uc55e\uc790\ub9ac Q1(W\ub85c \ub4dc\ub294 \uc6d0\ud638 \uc704), \uc904 \uc785\uad6c Q2(\ub0a8\ub3d9 \uad6c\uc11d). \ud750\ub984\uc740 Q2 -> Q1 -> W \ud55c \ubc29\ud5a5\uc774\ub2e4.\n  # 12-14: \uc6d0\ud638\uc640 \ub0a8\ubd81 \uc904\uc744 \uc11c\ucabd\uc73c\ub85c 2 cm \uc62e\uacbc\ub2e4(H4 2\ud310 \u00b7 \ubcf4\uae30 \ud310\uc5d0\uc11c \uc6d0\ud638 \uc911 \ub3d9\ucabd \ubcbd\uc5d0 \ub2ff\uc74c). Q2\uc640 W\ub294 \uadf8\ub300\ub85c\n  Q1: {x: 1.8291, y: 0.26, kind: wait, yaw_deg: 69.3}\n  Q2: {x: 1.66, y: 0.15, kind: wait, yaw_deg: 0}\n  # \ucda9\uc804 \uce78(P-n)\uc740 dock_markers\uac00 \ub9cc\ub4e0\ub2e4. \uc8fc\ucc28 \ub9c8\ucee4 \ub3c4\ud0b9\uc73c\ub85c \ub4e4\uc5b4\uac00\uace0(\uc785\uad6c E\uac00 \uc55e \uc790\ub9ac), \uc55e\uc73c\ub85c \uace7\uac8c \ub098\uc628\ub2e4.\n  # \ub3c4\ud06c \uc55e \uc790\ub9ac\ub97c \ub044\uba74(dock_front: false) \uc785\uad6c E\uc5d0\uc11c \ubd81\ucabd\uc744 \ubcf4\uace0 \uace7\uac8c \ud6c4\uc9c4\ud574 \ub4e4\uc5b4\uac04\ub2e4\n  # \uce78 \uc785\uad6c. through: \uc774\uc5b4\uc9c4 Nav2 goal\uc744 \uc774 \uc9c0\uc810\uc744 \uac70\uccd0 \ud55c goal\ub85c \ud569\uce5c\ub2e4\n  E-1: {x: 0.12, y: 0.24, kind: fork, yaw_deg: 90, through: true}\n  E-2: {x: 0.38, y: 0.24, kind: fork, yaw_deg: 90, through: true}\n  E-3: {x: 0.64, y: 0.24, kind: fork, yaw_deg: 90, through: true}\npaths:  # \uace0\uc815 \uacbd\ub85c(FollowPath \uc120). [x, y]\ub294 \uaebe\ub294 \uc810\n  # \uc904 \uc785\uad6c\uc5d0\uc11c W\ub85c: Q2 \uc904\uacfc W \uc904\uc5d0 \uc811\ud558\ub294 \uc6d0\ud638(\ubc18\uc9c0\ub984 0.17)\n  q_step: {points: [Q2, [1.67, 0.15], [1.6995, 0.1526], [1.7281, 0.1603], [1.755, 0.1728],\n                    [1.7793, 0.1898], [1.8002, 0.2107], [1.8172, 0.235], Q1]}\n  work_in: {points: [Q1, [1.8372, 0.2895], [1.84, 0.32], W]}  # \uc6d0\ud638 \ub05d\uc5d0\uc11c W\uae4c\uc9c0 \ubd81\ucabd\uc73c\ub85c \uace7\uac8c(\ub3c4\ud06c \uc55e \uc790\ub9ac\ub97c \ub048 \ub54c)\n  # \ub3c4\ud06c \uc55e \uc790\ub9ac(S7-2): \ubd81\ucabd\uc73c\ub85c \uc624\ub2e4 W_F\uc5d0\uc11c \ub3d9\ucabd \ubcbd \ub9c8\ucee4 \ucabd\uc73c\ub85c \uc6b0\ud68c\uc804\ud574 Dock\uc744 \ubd80\ub978\ub2e4\n  work_front: {points: [Q1, [1.835, 0.33], [1.822, 0.40], W_F]}\n  front_out_w: {points: [W_F, M_E]}                    # \uc55e \uc790\ub9ac\uc5d0\uc11c \ub3c4\ud0b9\ud558\uc9c0 \uc54a\uace0 \ub5a0\ub0a0 \ub54c\ub9cc\n  # \uae09\ud589\uc73c\ub85c \ub098\uac00\uae30: \ubd81\ucabd\uc73c\ub85c \uace7\uac8c \uc6d0\ud638 \uc55e\uae4c\uc9c0 \uac04 \ub4a4 W_X\ub85c\n  work_out: {points: [W, [1.86, 0.722], [1.8576, 0.7498], [1.8504, 0.7767], [1.8386, 0.802], [1.8226, 0.8248],\n                      W_X]}\n  # \uae09\ud589: \ucd9c\uace0\ub85c \uac08 \ub54c\ub9cc, \uc11c\ucabd \ud55c \ubc29\ud5a5. O_X\uc5d0\uc11c \ub04a\uaca8 \ucd9c\uace0\uac00 \ubc14\uc058\uba74 O_X\uc5d0\uc11c \uae30\ub2e4\ub9b0\ub2e4\n  express: {points: [W_X, [1.78, 0.8606], [1.7547, 0.8724], [1.7278, 0.8796], [1.7, 0.882], O_X, O]}\n  # \ub113\uc740 \uacf3\uc5d0\uc11c \ucd9c\uace0\ub85c(\uae09\ud589\uc73c\ub85c \uc624\uc9c0 \uc54a\ub294 \ub85c\ubd07). \uaebe\ub294 \uc810\uc740 OUT_DOCK \uc548\uc774\ub2e4\n  out_in: {points: [O_IN, [0.40, 0.882], O]}\n  # \ub3c4\ud06c \uc55e \uc790\ub9ac(S7-2): \uc11c\ucabd\uc73c\ub85c \uc624\ub2e4 O_F\uc5d0\uc11c \ubd81\ucabd \ubcbd \ub9c8\ucee4 \ucabd\uc73c\ub85c \uc6b0\ud68c\uc804\ud574 Dock\uc744 \ubd80\ub978\ub2e4\n  express_front: {points: [O_X, [0.50, 0.882], [0.42, 0.845], O_F]}\n  out_front: {points: [O_IN, [0.42, 0.78], O_F]}\n  front_out_o: {points: [O_F, O_OUT]}                  # \uc55e \uc790\ub9ac\uc5d0\uc11c \ub3c4\ud0b9\ud558\uc9c0 \uc54a\uace0 \ub5a0\ub0a0 \ub54c\ub9cc\n  # \ucd9c\uace0\uc5d0\uc11c \ub098\uc624\uae30: \ud6c4\uc9c4 \uc5c6\uc774 \uc11c\ucabd\uc73c\ub85c \uac14\ub2e4\uac00 \ub0a8\ucabd\uc73c\ub85c \uaebe\uc5b4 O_OUT\uc73c\ub85c\n  out_out: {points: [O, [0.18, 0.854], O_OUT]}\n  bay_in_1: {points: [E-1, P-1], reverse: true}        # \ucda9\uc804 \uce78: \ud6c4\uc9c4\uc73c\ub85c \ub4e4\uc5b4\uac00 \ubd81\ucabd\uc744 \ubcf4\uace0 \uc120\ub2e4(\ub3c4\ud06c \uc55e \uc790\ub9ac\ub97c \ub048 \ub54c)\n  bay_in_2: {points: [E-2, P-2], reverse: true}\n  bay_in_3: {points: [E-3, P-3], reverse: true}\n  bay_out_1: {points: [P-1, E-1]}                      # \uc55e\uc73c\ub85c \uace7\uac8c \ub098\uc628\ub2e4\n  bay_out_2: {points: [P-2, E-2]}\n  bay_out_3: {points: [P-3, E-3]}\nnav:  # Nav2 goal \uc774\uc74c(HALL \uc548). keepout, \uc9c4\uc5f4\ub300, \uc11c \uc788\ub294 \ub85c\ubd07\uc5d0 \ub108\ubb34 \uac00\uae4c\uc6b4 \uc30d\uc740 \uc787\uc9c0 \uc54a\ub294\ub2e4\n  - {nodes: [E-1, E-2, E-3]}\n  - {nodes: [E-3, Q2]}\n  - {nodes: [O_OUT, E-1]}\n  - {nodes: [O_OUT, E-2]}\n  - {nodes: [O_OUT, E-3]}\n  - {nodes: [O_IN, E-1]}\n  - {nodes: [O_IN, E-2]}\n  - {nodes: [O_OUT, O_IN]}                             # \uc6b0\ud68c\ub85c\ub85c \uac00\ub294 \uc774\uc74c\n  - {nodes: [O_IN, M_E]}                               # \uc6b0\ud68c\ub85c: \uac00\uc6b4\ub370 \ud1b5\ub85c\n  - {nodes: [M_E, Q2]}\n  # WORK\uc5d0\uc11c \ub113\uc740 \uacf3\uc73c\ub85c \ud480\ub824 \ub098\uac00\uae30: \ud55c \ubc29\ud5a5 Nav2 goal. extra_m\uc740 \uae38 \uace0\ub974\uae30\uc5d0\ub9cc \ub354\ud558\ub294 \uc81c\uc790\ub9ac \ub3cc\uae30 \uac12\uc774\ub2e4\n  - {nodes: [W, M_E], leave_dock: true, extra_m: 0.3}\n  - {nodes: [GAP_S, Q2]}                               # \ub098\ub208 goal\uc758 \ub458\uc9f8 \uc870\uac01(splits)\n# \ub098\ub208 goal(\ud574\uacb0\uc548 B, plan_split\uc774 \ucf1c\uc84c\uc744 \ub54c\ub9cc): from \uc0ac\uac01\ud615\uc5d0\uc11c to\ub85c \uac00\ub294 Nav2 goal\uc744 via\ub97c \uac70\uccd0 \ub458\ub85c \ubcf4\ub0b8\ub2e4\n# \uc0ac\uac01\ud615\uc740 \ub450 \uae38\uc758 NavFn \ube44\uc6a9\uc774 15 % \uc548\uc73c\ub85c \ube44\uc2b7\ud55c \uc790\ub9ac\ub2e4(\uadfc\uac70 docs/plan_flip_2026-11-24/two_ways.py)\nsplits:\n  - {to: Q2, via: GAP_S, from: [[0.75, 0.404, 1.20, 0.803], [0.0, 0.404, 0.40, 0.803]]}\n  - {to: Q2, via: M_E, from: [[0.40, 0.51, 0.75, 0.803], [0.575, 0.404, 0.75, 0.51]]}\nstations:\n  WORK: {dock: W, queue: [Q1, Q2], line: true, server: workcell, arms: [arm_left, arm_right], action: fill}\n  # \ub300\uae30 \uc790\ub9ac \ub458 \uc911 \uae38 \uac12\uc774 \uc2fc \ucabd\uc73c\ub85c \uac04\ub2e4(W\uc5d0\uc11c\ub294 \uae09\ud589 \ub05d O_X, \ub113\uc740 \uacf3\uc5d0\uc11c\ub294 O_IN)\n  OUTBOUND: {dock: O, queue: [O_IN, O_X], server: arm_ship, arms: [arm_ship], action: swap}\nparking: [P-1, P-2, P-3]\n"}
+{"t": 1797220731.4795847, "in": "set_dispatch_gate", "args": [["mode"]]}
+{"t": 1797220731.4796646, "in": "set_mode_wait", "args": ["pode2", true]}
+{"t": 1797220731.4797027, "in": "set_mode_wait", "args": ["pode1", true]}
+{"t": 1797221106.5977292, "in": "tick", "args": []}
+{"t": 1797221106.6964304, "in": "tick", "args": []}
+{"t": 1797221106.796167, "in": "on_robot_state", "args": ["pode3", 0.3887760883511704, 0.11896665440155366, 1.461893896165629, "IDLE", 84.69000244140625, "pode3"]}
+{"t": 1797221106.797017, "in": "on_robot_state", "args": ["pode2", 1.664532979222049, 0.15043420697256762, -2.587164616201116, "IDLE", 40.779998779296875, "pode2"]}
+{"t": 1797221106.797474, "in": "on_robot_state", "args": ["pode1", 0.6295845619917846, 0.12660246437249378, 1.8018561722238964, "IDLE", 71.9000015258789, "pode1"]}
+{"t": 1797221106.7977135, "in": "on_order_board", "args": ["RUN", []]}
+{"t": 1797221106.797894, "in": "tick", "args": []}
+{"t": 1797221106.8963244, "in": "tick", "args": []}
+{"t": 1797221106.9972215, "in": "on_robot_state", "args": ["pode3", 0.38877832138335, 0.1189872423996435, 1.4623248793214347, "IDLE", 84.69000244140625, "pode3"]}
+{"t": 1797221106.997498, "in": "on_robot_state", "args": ["pode2", 1.664515382016352, 0.1504232895346943, -2.58673363304531, "IDLE", 40.779998779296875, "pode2"]}
+{"t": 1797221106.9978955, "in": "on_robot_state", "args": ["pode1", 0.6295845619917846, 0.12660246437249378, 1.8018561722238964, "IDLE", 71.9000015258789, "pode1"]}
+{"t": 1797221106.9980683, "in": "tick", "args": []}
+#!/usr/bin/env python3
+"""3단계 관제 기록 집계: 통과 = 도킹 실패(GOAL_RETRY/GOAL_FAILED의 detail DOCK_FAILED) · ROBOT_ISOLATED 0, 끝 상태는 따로 본다.
+관제는 도킹 실패를 code가 아니라 GOAL_RETRY · GOAL_FAILED의 detail("DOCK_FAILED, attempt n")로 남긴다(redock.py _dock_failed).
+detail이 REJECTED인 재시도는 이동 · 도크 어느 쪽인지 detail만으로 모르므로 줄을 보고 손으로 가린다."""
+import collections, json, sys
+
+KEY = {"DOCKED", "DOCK_FAILED", "GOAL_RETRY", "GOAL_FAILED", "ROBOT_ISOLATED", "PARKED", "DOCK_QUEUED",
+       "BLOCKED_WAIT", "NAV_CMD_LOST", "STALL", "RECOVERING"}
+codes, status, lines = collections.Counter(), {}, []
+for raw in open(sys.argv[1]):
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        continue
+    stack = [d]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, dict):
+            c = x.get("code")
+            if isinstance(c, str):
+                codes[c] += 1
+                if c in KEY or "FAIL" in c or "ISOLAT" in c:
+                    lines.append((x.get("t") or x.get("stamp") or d.get("t") or d.get("time"), x.get("robot_id") or x.get("robot"),
+                                  c, x.get("station_id") or x.get("dock_id") or "", x.get("detail") or ""))
+            if "order_id" in x and isinstance(x.get("status"), str):
+                status[x["order_id"]] = x["status"]
+            stack.extend(x.values())
+        elif isinstance(x, list):
+            stack.extend(x)
+print("code 수:", dict(sorted(codes.items())))
+print("주문 마지막 상태:", status)
+for l in lines:
+    print(*l)
+det = lambda c, w: sum(1 for l in lines if l[2] == c and w in str(l[4]))
+print("도킹 실패: GOAL_RETRY(DOCK_FAILED)", det("GOAL_RETRY", "DOCK_FAILED"), "· GOAL_FAILED(DOCK_FAILED)", det("GOAL_FAILED", "DOCK_FAILED"),
+      "· ROBOT_ISOLATED", codes.get("ROBOT_ISOLATED", 0))
+print("재시도 전체: GOAL_RETRY", codes.get("GOAL_RETRY", 0), "(REJECTED", det("GOAL_RETRY", "REJECTED"), "는 줄을 보고 이동 · 도크를 가린다)",
+      "· GOAL_FAILED", codes.get("GOAL_FAILED", 0))
+print("DOCKED:", {w: det("DOCKED", "at " + w + ":") for w in ("WORK", "OUTBOUND", "P-1", "P-2", "P-3")})
+
+exec
+/bin/bash -lc "nl -ba pc/fleet_core/fleet_core/traffic/zone/cleaning.py | sed -n '400,465p;1235,1295p'; rg -n 'CLEAN_STUCK' pc/fleet_core" in /home/ane/ros2camp/wt/c-1214-pc
+exec
+/bin/bash -lc "git diff 21959529 75acf90f -- results/2026-12-14/real_1214/README.md; nl -ba results/2026-12-14/real_1214/README.md | sed -n '1,180p'; rg -n '스택 없음|LOCAL_YIELD|CLEAN_STUCK' results/2026-12-14/real_1214/step3 results/2026-12-14/real_1214/runs/fleet_1214_s3.jsonl" in /home/ane/ros2camp/wt/real-1214-rec
+ succeeded in 0ms:
+   400	
+   401	    # ---- 단계별 다음 goal ----
+   402	    def _clean_next(self, m, job, now: float):
+   403	        if job.stage == OUT:
+   404	            return self._clean_ready(m, self._out_leg(m))
+   405	        if job.stage == LINES:
+   406	            # 결과 없이 끝난 줄·우회(유실, 못 보냄, 거절, heartbeat 끊김, STOP)는 진행점부터 맨 앞에 다시 둔다
+   407	            self._clean_requeue(m, job)
+   408	            leg = self._clean_line(m, job, now)
+   409	            if leg is not None or job.stage not in (BACK, EDGE):
+   410	                return leg
+   411	        if job.stage == EDGE:
+   412	            self._clean_requeue(m, job)
+   413	            leg = self._clean_edge(m, job, now)
+   414	            if leg is not None or job.stage == EDGE:
+   415	                return leg
+   416	            # 가장자리를 끝내면 포기한 줄로 다음 바퀴를 잇거나 집으로
+   417	            leg = self._clean_line(m, job, now)
+   418	            if leg is not None or job.stage != BACK:
+   419	                return leg
+   420	        if job.stage == BACK:
+   421	            leaving = job.escape_from if job.homing else ""
+   422	            return self._clean_ready(m, self._back_leg(m, job, leaving), leaving)
+   423	        if job.stage == BAY_IN:
+   424	            return self._clean_ready(m, self._bay_leg(m))
+   425	        return None
+   426	
+   427	    def _clean_line(self, m, job, now: float):
+   428	        while True:
+   429	            if not job.queue:
+   430	                if not job.waiting:
+   431	                    if self._edge_due(job):
+   432	                        job.stage = EDGE
+   433	                        return None
+   434	                    # clean_avoid: 건너뛴 구간을 바퀴 끝에 한 번 다시 보낸다
+   435	                    if self._avoid_retry_start(m, job):
+   436	                        continue
+   437	                    # 못 한 줄이나 빈틈이 남았으면 집에 가지 않고 그것부터 다음 바퀴를 돈다.
+   438	                    # 한 tick에 한 번만 넘긴다(모든 줄이 바로 포기되면 집으로). 바퀴 수를 마쳤으면 집으로
+   439	                    if ((job.skipped or job.gaps) and not job.homing and job.lap_since < now
+   440	                            and not self._clean_laps_done(job)):
+   441	                        self._clean_carry_lap(m, job, now)
+   442	                        continue
+   443	                    job.stage = BACK
+   444	                    return None
+   445	                if now < job.retry_at:
+   446	                    return None
+   447	                job.queue, job.waiting = sorted(job.waiting), []
+   448	            k = job.queue[0]
+   449	            if job.wait_line == k and now < job.wait_check_at:
+   450	                return None
+   451	            leg = self._line_leg(m, job, k)
+   452	            if leg is None:
+   453	                why = "the joined path is not clear after rounding"
+   454	            elif self._clean_off_floor(leg):
+   455	                why = self._clean_conflict(m, leg)
+   456	            else:
+   457	                leg, why = self._clean_admit(m, leg)
+   458	                # 운반 로봇과 겹치면 다른 줄로 건너뛰지 않고 이 줄 앞에서 기다린다
+   459	                if why and self._clean_wait(m, job, k, why, now):
+   460	                    return None
+   461	            job.queue.pop(0)
+   462	            job.wait_line = job.wait_since = None
+   463	            if not why:
+   464	                return leg
+   465	            self._clean_defer(m, job, k, why)
+  1235	                return None
+  1236	            held = [(n, self.grants.node_holder(n)) for n in leg.nodes]
+  1237	            if any(h not in ("", m.name)
+  1238	                   and _path_gap(site.node_pose(n), [here, end])
+  1239	                   < math.dist(site.node_pose(n), here) - 1e-6 for n, h in held):
+  1240	                return None
+  1241	            return replace(leg, nodes=tuple(n for n, h in held if h in ("", m.name)))
+  1242	        return None
+  1243	
+  1244	    def _near_its_node(self, holder: str, node: str) -> bool:
+  1245	        other = self._robots.get(holder)
+  1246	        return other is None or (math.dist((other.x, other.y), self.site.node_pose(node))
+  1247	                                 <= self.params.clean_conflict_ahead_m)
+  1248	
+  1249	    # ---- 집 자리 피난(3-6): 돌아오기 다리로 입구까지 간 뒤 후진. 그 길도 막히면 세우고 경고 ----
+  1250	    def _clean_go_home(self, m, job, why: str, leaving: str = "") -> bool:
+  1251	        if job.goal_id is not None:
+  1252	            self._clean_cancel(m, job)
+  1253	        self._clean_requeue(m, job)
+  1254	        job.homing, job.stage, job.back_nav = True, BACK, False
+  1255	        job.yield_for, job.yield_since, job.tuck_for = "", None, ""
+  1256	        job.yield_way = None
+  1257	        job.escape_from = leaving
+  1258	        self._event("WARN", "CLEAN_HOME", f"goes home to {job.home}: {why}", m.name)
+  1259	        if self._clean_edge_off(m, job, self._clock(), " on the way home"):
+  1260	            return True
+  1261	        leg = self._clean_ready(m, self._back_leg(m, job, leaving), leaving)
+  1262	        if leg is None:
+  1263	            self._clean_note_stuck(m, job, self._clock())
+  1264	            return False
+  1265	        job.stuck_since, job.stuck_noted = None, False
+  1266	        self._clean_send(m, job, leg)
+  1267	        return True
+  1268	
+  1269	    def _clean_note_stuck(self, m, job, now: float) -> None:
+  1270	        if job.stuck_since is None:
+  1271	            job.stuck_since = now
+  1272	        if job.stuck_noted or now - job.stuck_since < self.params.clean_stuck_s:
+  1273	            return
+  1274	        job.stuck_noted = True
+  1275	        job.stuck_count += 1
+  1276	        self._event("WARN", "CLEAN_STUCK", f"cannot go home to {job.home} for "
+  1277	                    f"{now - job.stuck_since:.0f} s, stands still ({job.stuck_count} times)",
+  1278	                    m.name)
+  1279	
+  1280	    # ---- 거둔 줄·우회를 진행점부터 바퀴 목록 맨 앞에 다시 둔다 ----
+  1281	    def _clean_requeue(self, m, job) -> None:
+  1282	        leg, d = job.leg, job.detour
+  1283	        if leg is not None and leg.kind in (EDGE, EDGE_BACK):
+  1284	            # 가장자리 다리는 처음(재연결 점)부터 다시 간다
+  1285	            job.leg = None
+  1286	            k = leg.line
+  1287	            if leg.kind == EDGE and k not in job.edge_done and k not in job.edge_queue:
+  1288	                if k in job.edge_waiting:
+  1289	                    job.edge_waiting.remove(k)
+  1290	                job.edge_queue.insert(0, k)
+  1291	            return
+  1292	        if leg is None or leg.kind not in (LINE, DETOUR):
+  1293	            return
+  1294	        job.leg, job.detour = None, None
+  1295	        k, p = leg.line, self.params
+pc/fleet_core/fleet_core/data/fleet_params.yaml:120:clean_stuck_s: 5.0            # 집 자리로 가는 다리를 이만큼 못 보내면 CLEAN_STUCK 경고를 낸다(미룬 줄 다시 보기 clean_retry_s와 같게)
+pc/fleet_core/fleet_core/data/fleet_params_real.yaml:130:clean_stuck_s: 5.0            # 집 자리로 가는 다리를 이만큼 못 보내면 CLEAN_STUCK 경고를 낸다(미룬 줄 다시 보기 clean_retry_s와 같게)
+pc/fleet_core/test/test_zone_clean_edge.py:323:    assert any("back off the edge" in e.detail for e in w.events("CLEAN_STUCK"))
+pc/fleet_core/test/test_zone_clean_edge.py:335:    assert any("back off the edge" in e.detail for e in w.events("CLEAN_STUCK"))
+pc/fleet_core/test/test_zone_clean_edge.py:347:    assert w.events("CLEAN_STUCK") and job.edge_trail is not None
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:591:            self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge: {refusal}, stands "
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1276:        self._event("WARN", "CLEAN_STUCK", f"cannot go home to {job.home} for "
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1484:            self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge ({reason or 'failed'}), "
+pc/fleet_core/fleet_core/traffic/zone/cleaning.py:1638:            self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge ({why}), stands still "
+pc/fleet_core/test/test_zone_clean_avoid.py:254:    assert "CLEAN_STUCK" not in codes
+pc/fleet_core/test/test_zone_clean_yield.py:124:    stuck = w.events("CLEAN_STUCK")
+
+ succeeded in 0ms:
+diff --git a/results/2026-12-14/real_1214/README.md b/results/2026-12-14/real_1214/README.md
+index b700b2bf7..a0ce12712 100644
+--- a/results/2026-12-14/real_1214/README.md
++++ b/results/2026-12-14/real_1214/README.md
+@@ -1,4 +1,4 @@
+-# 12-14 학원 실물: 1번 지시(1 · 2 · 2b단계) 결과
++# 12-14 학원 실물: 1번 지시(1 · 2 · 2b단계)와 3단계 결과
+ 
+ 이 문서는 12-14(월) 학원 실물 판에서 사용자의 "1번 지시"(nav_1214b.md 1 · 2 · 2b절을 pode2 혼자 돈다)의 결과를 모은다.
+ 0단계(배포)도 짧게 적는다. 같은 폴더의 `step*/README.md`가 단계별 원본 기록이다.
+@@ -8,12 +8,13 @@
+ - 1단계 RPP 한 바퀴: **통과**(여섯 구간 SUCCEEDED, 10 s 멈춤 0).
+ - 2단계 A3g 재확인: **A3g 채택(사용자 판단)**. 미리 정한 기준 4(회전 시간 ≤ RPP + 1.0 s)는 넘었지만, RPP가 목표 방향을 크게 지나쳐(두 판 합 18.3° 대 A3g 6.1°) 사용자가 A3g를 더 낫다고 봤다. 시연 프로필 `demo_1214.conf`는 이미 `NAV_CTL=a3g`.
+ - 2b TB 비교: **TB 탈락(사용자 판단)**. 감속 띠가 켜질 때 곧은 길을 S자로 간다. 원인은 아래 "TB S자 분석".
++- 3단계 도킹 W · O + 주차(세 대): 주문 4건 출고, **도킹 8번 모두 성공**(재시도 · 실패 0), 운반 둘 P-2 · P-3 주차. 접촉 여부는 사용자 눈(답 기다림). **청소 로봇은 집으로 못 돌아오고 섰다**(관제 결함 후보, `step3/README.md`).
+ 
+ ## 코드 · 로봇
+ 
+ - 로봇 코드 C = `8e95427a`(origin/fix/w-entry-west-1214 끝). 이 브랜치는 그 위에 기록만 더한다.
+ - PC 키트: `fix/kit-two-robots-1214` `39ef22a2`(키트가 로봇 둘을 받고 bag에 costmap을 넣는다. 로봇 쪽 코드는 C 그대로).
+-- 로봇: pode2(.201, 청소 역할 · 홈 P-1)만 1 · 2 · 2b에 썼다. pode3(.202)는 0단계 배포만.
++- 로봇: pode2(.201, 청소 역할 · 홈 P-1)만 1 · 2 · 2b에 썼다. pode3(.202)는 0단계 배포 뒤 3단계. pode1(.200)은 12:45 배포 뒤 3단계.
+ - 장애물 3개(사용자 배치, 1 · 2 · 2b 같은 자리). 전역 costmap bag에서 뽑은 자리: (1.35, 0.09) 약 20 × 14 cm, (1.35, 0.33) 약 38 × 15 cm, (0.65, 0.37) 약 3 × 9 cm(`step1/obstacles_from_bag.py`). 앞의 두 개 사이 틈이 약 19 cm(막힘 칸 사이, 전역 1 cm 칸)다.
+ 
+ ## 0단계: 배포
+@@ -22,6 +23,7 @@
+ - `md5_check 8e95427a`: 두 대 같음(222개, 키트 55). pode3에 `nav2_mppi_controller` 설치됨.
+ - 경로 보고(1): pode2 · pode3 모두 `/<ns>/move_plan` Publisher count 1.
+ - pode3는 P-2에서 시작 자리 의심(score 0.00)으로 IDLE이 되지 않았다(로봇이 P-2 북쪽에 없었던 것으로 봄). 1 · 2단계는 pode2만 썼다.
++- pode1(12:45 ~ 12:55): 같은 `deploy_one.sh`로 빌드 1 성공(8분 32초), SOURCE_COMMIT · kit_check 같음, 빌드 2(TB) 성공(46 s). `md5_check 8e95427a`: pode1 · pode2 · pode3 세 대 같음(`step0/deploy_pode1.log`, `step0/md5_check_pode1.log`).
+ - 기록: `step0/`.
+ 
+ ## 1단계: RPP 한 바퀴(통과)
+@@ -105,6 +107,16 @@
+ 
+ TB를 다시 볼 때의 고칠 곳(위 가설이 맞을 때. 지금은 하지 않음, 사용자 결정): w도 v와 같은 비로 줄여 곡률 유지, 20° 문턱에 되돌이(hysteresis), MPPI로 넘길 때 w를 서서히, 앞보기 0.15 m 늘리기.
+ 
++## 3단계: 도킹 W · O + 주차(세 대), `1214_s3`
++
++- 판 기준(Monday README 3절, 판 전 커밋): 도킹 실패 0, 주차 중 진열대 · 벽 접촉 없음, 모든 로봇 IDLE로 끝남.
++- 청소 pode2 P-1, 운반 pode1 P-2 · pode3 P-3, 시연 프로필 `demo_1214.conf`(A3g), 주문 4건(가짜 팔) + 청소 한 바퀴. 장애물은 2단계 자리 그대로.
++- 주문 R-001 ~ R-004 SHIPPED(12:59:32 ~ 13:01:36). 도킹 W 4 · O 4 모두 성공, 오차 x ≤ 4.8 cm · y ≤ 5.6 cm, `GOAL_RETRY` · `GOAL_FAILED` · `ROBOT_ISOLATED` 0. pode3 P-2(13:01:32), pode1 P-3(13:02:00).
++- 기준 1 통과, 기준 3(모두 IDLE) 통과, 기준 2(접촉)는 사용자 답 기다림.
++- **청소 로봇이 집으로 못 돌아옴:** 집 다리가 장애물 앞에서 서자 관제가 "출발점까지 Nav2 goal"로 바꿨는데, 그 다리(곧은 선)가 주차한 운반 로봇이 쥔 P-2 · P-3를 지나 `'P-2 is held by pode3'`로 매번 거절되어 13:01:58 ~ 13:05:07 명령 없이 섰다. 경고(`CLEAN_STUCK`)는 집 피난일 때만 내서 조용했다. 기록 재생으로 확인(`step3/replay_stuck.py`). 고침은 사용자 결정.
++- 사용자 관찰 "멈춰 있는 시간이 너무 길다(5 ~ 10 s면 충분)": 기다림 타이머가 아니라 위의 끝없는 거절이다. 장애물 앞에서 선 뒤 다시 보기는 이미 5 s(`clean_retry_s`).
++- 자세한 표 · 파일: `step3/README.md`.
++
+ ## 느슨하게 한 것(모두 사용자 결정)
+ 
+ - 2단계 칸마다 3묶음 → 2묶음.
+@@ -114,11 +126,13 @@ TB를 다시 볼 때의 고칠 곳(위 가설이 맞을 때. 지금은 하지 
+ ## 남은 것
+ 
+ - 2단계 · 2b 판 중 접촉 없음(사용자 확인).
+-- `stop.sh`가 `pode_fsm_node` · `joint_state_publisher`를 남기는 일이 오늘 세 번 있었다(pid로 내림). 키트 결함 후보.
++- `stop.sh`가 `pode_fsm_node` · `joint_state_publisher`를 남기는 일이 오늘 네 번 있었다(세 번은 pid로 내림, 3단계는 세 대 모두 20 s 넘게 남았다가 스스로 끝남). 키트 결함 후보.
++- 3단계 주차 중 접촉 여부(사용자 눈) 답 없음.
++- 청소 로봇 집 복귀 막힘(back_nav 다리가 주차 자리 P-2 · P-3에 걸림): 고칠지 사용자 결정.
+ - RPP는 19 cm 틈에서 간헐로 선다. 시연은 A3g라 Nav2 goal 구간은 A3g가 맡지만, `FollowPathGoal`을 쓰는 곳이 남아 있으면 같은 멈춤이 날 수 있다.
+-- 다음: 사용자 제안 "W → O 주문 사이클로 2바퀴씩" 비교(계획만, 사용자 결정 기다림).
++- 다음: 4단계(청소 한 바퀴 + 줄 6에 물건).
+ 
+ ## 파일
+ 
+-- `step0/` 배포 · md5 · 경로 보고 기록, `step1/` · `step2/` · `step2b/` 단계별 README · 판 스크립트 · 실행 로그, `step2b/s_curve.py` S자 분석 스크립트.
+-- `runs/` legs · params · 실행 로그 · 시작 판정 로그, `summary/` 칸 요약 CSV · 장애물 옆 속도(`*_clearance.md`) · 회전 · 멈춤(`*_turns.csv`), `motion/` bag에서 뽑은 cmd_vel · odom · amcl · scan_min · selector CSV, `robot/` 로봇 launch 로그 · CPU 기록, `judge.log` 시작 판정 줄.
++- `step0/` 배포 · md5 · 경로 보고 기록, `step1/` · `step2/` · `step2b/` · `step3/` 단계별 README · 판 스크립트 · 실행 로그, `step2b/s_curve.py` S자 분석 스크립트, `step3/replay_stuck.py` 청소 로봇 막힘 재생.
++- `runs/` legs · params · 실행 로그 · 시작 판정 로그, `summary/` 칸 요약 CSV · 장애물 옆 속도(`*_clearance.md`) · 회전 · 멈춤(`*_turns.csv`), `motion/` bag에서 뽑은 cmd_vel · odom · amcl · scan_min · selector CSV, `robot/` 로봇 launch 로그 · CPU 기록(3단계는 `robot/1214_s3/`), `runs/fleet_1214_s3.jsonl` 3단계 관제 기록, `judge.log` 시작 판정 줄.
+     1	# 12-14 학원 실물: 1번 지시(1 · 2 · 2b단계)와 3단계 결과
+     2	
+     3	이 문서는 12-14(월) 학원 실물 판에서 사용자의 "1번 지시"(nav_1214b.md 1 · 2 · 2b절을 pode2 혼자 돈다)의 결과를 모은다.
+     4	0단계(배포)도 짧게 적는다. 같은 폴더의 `step*/README.md`가 단계별 원본 기록이다.
+     5	
+     6	## 한 줄 결론
+     7	
+     8	- 1단계 RPP 한 바퀴: **통과**(여섯 구간 SUCCEEDED, 10 s 멈춤 0).
+     9	- 2단계 A3g 재확인: **A3g 채택(사용자 판단)**. 미리 정한 기준 4(회전 시간 ≤ RPP + 1.0 s)는 넘었지만, RPP가 목표 방향을 크게 지나쳐(두 판 합 18.3° 대 A3g 6.1°) 사용자가 A3g를 더 낫다고 봤다. 시연 프로필 `demo_1214.conf`는 이미 `NAV_CTL=a3g`.
+    10	- 2b TB 비교: **TB 탈락(사용자 판단)**. 감속 띠가 켜질 때 곧은 길을 S자로 간다. 원인은 아래 "TB S자 분석".
+    11	- 3단계 도킹 W · O + 주차(세 대): 주문 4건 출고, **도킹 8번 모두 성공**(재시도 · 실패 0), 운반 둘 P-2 · P-3 주차. 접촉 여부는 사용자 눈(답 기다림). **청소 로봇은 집으로 못 돌아오고 섰다**(관제 결함 후보, `step3/README.md`).
+    12	
+    13	## 코드 · 로봇
+    14	
+    15	- 로봇 코드 C = `8e95427a`(origin/fix/w-entry-west-1214 끝). 이 브랜치는 그 위에 기록만 더한다.
+    16	- PC 키트: `fix/kit-two-robots-1214` `39ef22a2`(키트가 로봇 둘을 받고 bag에 costmap을 넣는다. 로봇 쪽 코드는 C 그대로).
+    17	- 로봇: pode2(.201, 청소 역할 · 홈 P-1)만 1 · 2 · 2b에 썼다. pode3(.202)는 0단계 배포 뒤 3단계. pode1(.200)은 12:45 배포 뒤 3단계.
+    18	- 장애물 3개(사용자 배치, 1 · 2 · 2b 같은 자리). 전역 costmap bag에서 뽑은 자리: (1.35, 0.09) 약 20 × 14 cm, (1.35, 0.33) 약 38 × 15 cm, (0.65, 0.37) 약 3 × 9 cm(`step1/obstacles_from_bag.py`). 앞의 두 개 사이 틈이 약 19 cm(막힘 칸 사이, 전역 1 cm 칸)다.
+    19	
+    20	## 0단계: 배포
+    21	
+    22	- pode2 · pode3 모두 빌드 1(`--packages-skip pode_turn_band`) 실패 0, 빌드 2(`pode_turn_band` 혼자) 성공, kit_check 같음.
+    23	- `md5_check 8e95427a`: 두 대 같음(222개, 키트 55). pode3에 `nav2_mppi_controller` 설치됨.
+    24	- 경로 보고(1): pode2 · pode3 모두 `/<ns>/move_plan` Publisher count 1.
+    25	- pode3는 P-2에서 시작 자리 의심(score 0.00)으로 IDLE이 되지 않았다(로봇이 P-2 북쪽에 없었던 것으로 봄). 1 · 2단계는 pode2만 썼다.
+    26	- pode1(12:45 ~ 12:55): 같은 `deploy_one.sh`로 빌드 1 성공(8분 32초), SOURCE_COMMIT · kit_check 같음, 빌드 2(TB) 성공(46 s). `md5_check 8e95427a`: pode1 · pode2 · pode3 세 대 같음(`step0/deploy_pode1.log`, `step0/md5_check_pode1.log`).
+    27	- 기록: `step0/`.
+    28	
+    29	## 1단계: RPP 한 바퀴(통과)
+    30	
+    31	| 구간 | 시간 | 끝 거리 |
+    32	|---|---|---|
+    33	| P-1 → O_OUT | 8.1 s | - |
+    34	| O_OUT → E-3 | 13.9 s | 0.015 m |
+    35	| E-3 → Q2 | 16.7 s | 0.041 m |
+    36	| Q2 → E-3 | 17.5 s | 0.027 m |
+    37	| E-3 → O_OUT | 9.3 s | 0.048 m |
+    38	| O_OUT → P-1 | 16.9 s | - |
+    39	
+    40	- 10 s 멈춤 0, 0.5 s 넘는 멈춤 7번(모두 goal 사이 1.9 ~ 3.2 s). G11 · G12 합격. 기록: `step1/`.
+    41	
+    42	## 2단계: A3g 재확인
+    43	
+    44	### 첫 판 `1214_navfn_a3g_abba`(끊김)
+    45	
+    46	- ABBA, 칸마다 3묶음 계획. 구간 0 ~ 18 SUCCEEDED, 구간 19(셋째 A3g 묶음의 **return, 도구 기본으로 RPP**)가 ABORTED(41.1 s) → 도구 멈춤.
+    47	- 원인: NavFn 길이 두 장애물 사이 틈(약 19 cm)으로 났고, pode2가 틈 입구 (1.48, 0.20)에서 고개 약 168°로 섰다. 서 있는 자리 몸은 막힘 칸에 안 닿지만, 고개 그대로 4 ~ 8 cm 나가면 남쪽 장애물, 북으로 10 ~ 20° 돌면 12 ~ 24 cm에서 북쪽 장애물에 닿는다. `FollowPathGoal`(RPP, `avoidance.yaml` `use_collision_detection: true`, 앞보기 0.6 s)이 "collision ahead"로 섰고, RPP는 다른 궤적을 찾지 않으므로 다시 짠 같은 길마다 거절 → patience 초과 반복 → BT ABORTED. **A3g 탓이 아니다**(Codex 검토 같은 결론).
+    48	- 1단계에서는 같은 구간을 RPP가 지났다. 12-10 basic2에도 19 cm 틈에서 RPP collision ahead 실패가 있다. 틈에 들어가는 고개에 따라 나는 간헐 멈춤이다.
+    49	- `criteria.md` 90행 "끊긴 칸이 판정 칸이면 그 칸은 미달"을 글자대로 두면 이 판의 A3g 칸은 "미달(끊김)"로 남는다. 판정은 다시 돈 판으로 했다.
+    50	
+    51	### 다시 돈 판 `1214_navfn_a3g_abba_rs`
+    52	
+    53	- 사용자 결정: `RETURN=same`(돌아오기도 칸 controller로), **칸마다 2묶음**("2번씩만해", 12:27. nav_1214b.md 2.2의 3묶음보다 느슨, criteria.md의 "2바퀴 이상"은 채움). 구간 16 끝난 뒤 INT로 멈춤.
+    54	- 판 앞 배터리 63.5 %(충전기 뺀 값), G11 · G12 합격, 판 끝 74.5 °C throttled 0x0. 구간 0 ~ 16 모두 SUCCEEDED.
+    55	
+    56	| 칸 | 장면 | 성공 | turn_s 평균 | 10 s 멈춤 | 지나침 평균 (잰 수) |
+    57	|---|---|---|---|---|---|
+    58	| A3g | trip | 4/4 | 4.62 | 0 | 2.4° (7) |
+    59	| A3g | cart | 2/2 | 4.73 | 0 | 5.4° (4) |
+    60	| RPP | trip | 4/4 | 3.49 | 0 | 17.1° (10) |
+    61	| RPP | cart | 2/2 | 3.25 | 0 | 50.8° (4) |
+    62	
+    63	- 두 판 합(trip · cart): A3g 14구간 지나침 가중 평균 6.1°(15° 넘음 2구간), turn_s 4.63 s / RPP 12구간 18.3°(91.5° 한 구간 빼도 12.2°, 15° 넘음 4구간), turn_s 3.40 s.
+    64	- 미리 정한 기준(criteria.md 1 ~ 5): 1 · 2 · 3 · 5 통과(2 접촉 0은 사용자 확인), **4 넘음**(trip 4.62 > 4.49, cart 4.73 > 4.25. 첫 판도 4.48 > 4.45, 4.82 > 4.31).
+    65	- **사용자 판단: A3g가 RPP보다 낫다 → A3g를 쓴다. 기준 4는 이 판정에서 적용하지 않는다(판 뒤에 바꾼 것).**
+    66	
+    67	### 기록만(판정 밖, nav_1214b.md 0.4절)
+    68	
+    69	| 값 | A3g | RPP | 비교(12-10) |
+    70	|---|---|---|---|
+    71	| 장애물 10 ~ 15 cm 옆 명령 vx(전 방향, goal 앞 0.3 m 뺌) | 0.101 m/s (284) | 0.119 m/s (169) | A3g 0.081 · RPP 0.118 |
+    72	| 가던 중 제자리 회전(trip / cart / return 합) | 3 / 2 / 1 | 0 / 1 / 2 | - |
+    73	| 0.5 s 넘는 멈춤 | 0 | 0 | - |
+    74	| A3g compute_ms | p50 14.1 · p95 26.5 · max 60.5 ms | - | - |
+    75	
+    76	- 배터리: 첫 판 앞 88.9 %(충전기가 꽂혀 있던 것으로 봄), 다시 돈 판 앞 63.5 %.
+    77	- 이 판에서 같이 남은 것: ETA 다시 맞추기용 주행 기록(TT-104) = `runs/legs_*` + bag, 키퍼 시간 조건용 전역 costmap bag(`BAG_COSTMAP=1`), 회피 헛발동을 셀 라이다 기록(bag의 scan). bag 원본은 학원 PC `$A3D/robot/<TAG>`에만 있다(`A3D=~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real`).
+    78	
+    79	## 2b: TB 비교(탈락)
+    80	
+    81	- `1214_tb_a3g`, 사용자 결정으로 2바퀴(문서 3바퀴). 판 앞 63.3 °C, 배터리 51.8 %, 확인 세 줄 통과(A3g · `_tb` 블록 둘, 띠 `20.0~75.0 deg, v 0.120~0.030 m/s, shape p 2.00`, bag plan · amcl_pose 구독 1 · 1).
+    82	- 구간 모두 SUCCEEDED: 1바퀴 12.5 / 17.4 / 17.8 / 10.0 s, 2바퀴 13.5 / 17.5 / 20.0 / 9.7 s.
+    83	- 기록만: 장애물 10 ~ 15 cm 옆 명령 vx 0.084 m/s (302), 가던 중 제자리 회전 0, 0.5 s 멈춤 0.
+    84	- **사용자 판정: TB 탈락**(곧은 길을 S자로 간다).
+    85	
+    86	### TB S자 분석
+    87	
+    88	어디서: 2바퀴째 돌아오기(Q2 → E-3), x 1.40 → 0.70. 길을 세 번 넘나들며 옆으로 ±4 ~ 7 cm, 고개가 길보다 ±30 ~ 45° 틀어졌다(주기 약 4 s ≈ 0.4 m).
+    89	
+    90	| 구간 | 옆 벗어남 최대 | 길 양쪽 넘나듦 | 움직일 때 |w| ≥ 0.8 명령 |
+    91	|---|---|---|---|
+    92	| TB 2바퀴 return | 6.8 cm | 12 | 19 % (48/249) |
+    93	| TB 1바퀴 return | 3.7 cm | 2 | 8 % (15/197) |
+    94	| A3g return 2번 | 2.9 · 2.1 cm | 6 · 9 | 0 % |
+    95	| RPP return 2번 | 4.8 · 2.0 cm | 5 · 2 | 0 % |
+    96	
+    97	같은 return을 A3g로 돌면 옆 1.6 cm, 고개 ±11° 안, v 0.12 그대로, |w| 0.45 이하다.
+    98	
+    99	왜(명령 모양으로 본 해석. 띠가 켜진 순간은 로그에 남지 않았다: launch 로그에 `turn_band ...: band_cycles=` 요약 줄이 없음. 코드 `pode/pode_turn_band/src/turn_band_shim.cpp` 370 ~ 392행):
+   100	1. 띠의 각은 로봇 고개와 "가장 가까운 경로 점에서 0.15 m 앞 점을 향한 방향" 사이 각이다(아래 표의 고개 오차는 경로 방향 기준이라 같은 값이 아니다). 이 각이 20 ~ 75°이고 목표에서 0.20 m 밖이면, 띠는 MPPI 대신 명령을 낼 수 있다: w = 길 쪽으로 최대 1.0 rad/s(가속 한계 3.2 rad/s²), v = 띠 속도(0.12 → 0.03). 그 v로 가는 원호가 막히면 v/2 · v/4 · 0(제자리 회전) 순으로 낮추고, 모두 막히면 MPPI에 넘긴다.
+   101	2. 각이 20° 아래로 내려오면 MPPI에 다시 넘기는데, 그때 로봇은 아직 1 rad/s 가까이 돌고 있다. 고개가 반대쪽으로 넘어가 각이 다시 20°를 넘으면 반대 방향 최대 w로 띠가 다시 켜진다 → 좌우 왕복(S자)이라고 본다.
+   102	3. 느린 v에 최대 w면 도는 반지름이 7 ~ 10 cm다(MPPI는 같은 곳에서 약 30 cm). 앞보기 점이 0.15 m로 가까워 옆으로 3 cm 벗어나면 각이 약 11° 더해진다.
+   103	4. 근거: |w| ≥ 0.8 명령이 TB return에만 있다(A3g · RPP return 0 %). MPPI(A3g) 혼자서는 같은 길에서 이런 w를 내지 않았다. S자 구간에서 v가 0.06 ~ 0.07로 떨어진 곳이 경로 방향 오차 23 ~ 41°인 곳과 겹친다.
+   104	5. return에서 잘 나는 까닭: 이 길이 두 장애물 사이 틈에서 꺾인다(y 0.17 → 0.23 → 0.16). 1바퀴 return은 작게 들어가 한 번으로 끝났다.
+   105	6. 사용자가 말한 "지연"은 위 1 · 2의 속도 깎기 + 최대 w로 설명된다. 안쪽 DelayCompShim의 지연 보정이 더 키웠는지는 확인하지 않았다([추측]).
+   106	7. 위 1 ~ 3은 가설이다. 띠가 켜진 순간을 직접 보려면 띠의 band_cycles를 구간마다 남기거나 TB 블록 토픽을 bag에 넣어야 한다.
+   107	
+   108	TB를 다시 볼 때의 고칠 곳(위 가설이 맞을 때. 지금은 하지 않음, 사용자 결정): w도 v와 같은 비로 줄여 곡률 유지, 20° 문턱에 되돌이(hysteresis), MPPI로 넘길 때 w를 서서히, 앞보기 0.15 m 늘리기.
+   109	
+   110	## 3단계: 도킹 W · O + 주차(세 대), `1214_s3`
+   111	
+   112	- 판 기준(Monday README 3절, 판 전 커밋): 도킹 실패 0, 주차 중 진열대 · 벽 접촉 없음, 모든 로봇 IDLE로 끝남.
+   113	- 청소 pode2 P-1, 운반 pode1 P-2 · pode3 P-3, 시연 프로필 `demo_1214.conf`(A3g), 주문 4건(가짜 팔) + 청소 한 바퀴. 장애물은 2단계 자리 그대로.
+   114	- 주문 R-001 ~ R-004 SHIPPED(12:59:32 ~ 13:01:36). 도킹 W 4 · O 4 모두 성공, 오차 x ≤ 4.8 cm · y ≤ 5.6 cm, `GOAL_RETRY` · `GOAL_FAILED` · `ROBOT_ISOLATED` 0. pode3 P-2(13:01:32), pode1 P-3(13:02:00).
+   115	- 기준 1 통과, 기준 3(모두 IDLE) 통과, 기준 2(접촉)는 사용자 답 기다림.
+   116	- **청소 로봇이 집으로 못 돌아옴:** 집 다리가 장애물 앞에서 서자 관제가 "출발점까지 Nav2 goal"로 바꿨는데, 그 다리(곧은 선)가 주차한 운반 로봇이 쥔 P-2 · P-3를 지나 `'P-2 is held by pode3'`로 매번 거절되어 13:01:58 ~ 13:05:07 명령 없이 섰다. 경고(`CLEAN_STUCK`)는 집 피난일 때만 내서 조용했다. 기록 재생으로 확인(`step3/replay_stuck.py`). 고침은 사용자 결정.
+   117	- 사용자 관찰 "멈춰 있는 시간이 너무 길다(5 ~ 10 s면 충분)": 기다림 타이머가 아니라 위의 끝없는 거절이다. 장애물 앞에서 선 뒤 다시 보기는 이미 5 s(`clean_retry_s`).
+   118	- 자세한 표 · 파일: `step3/README.md`.
+   119	
+   120	## 느슨하게 한 것(모두 사용자 결정)
+   121	
+   122	- 2단계 칸마다 3묶음 → 2묶음.
+   123	- 2단계 기준 4(회전 시간)를 판정에서 뺌(판 뒤).
+   124	- 2b TB 3바퀴 → 2바퀴.
+   125	
+   126	## 남은 것
+   127	
+   128	- 2단계 · 2b 판 중 접촉 없음(사용자 확인).
+   129	- `stop.sh`가 `pode_fsm_node` · `joint_state_publisher`를 남기는 일이 오늘 네 번 있었다(세 번은 pid로 내림, 3단계는 세 대 모두 20 s 넘게 남았다가 스스로 끝남). 키트 결함 후보.
+   130	- 3단계 주차 중 접촉 여부(사용자 눈) 답 없음.
+   131	- 청소 로봇 집 복귀 막힘(back_nav 다리가 주차 자리 P-2 · P-3에 걸림): 고칠지 사용자 결정.
+   132	- RPP는 19 cm 틈에서 간헐로 선다. 시연은 A3g라 Nav2 goal 구간은 A3g가 맡지만, `FollowPathGoal`을 쓰는 곳이 남아 있으면 같은 멈춤이 날 수 있다.
+   133	- 다음: 4단계(청소 한 바퀴 + 줄 6에 물건).
+   134	
+   135	## 파일
+   136	
+   137	- `step0/` 배포 · md5 · 경로 보고 기록, `step1/` · `step2/` · `step2b/` · `step3/` 단계별 README · 판 스크립트 · 실행 로그, `step2b/s_curve.py` S자 분석 스크립트, `step3/replay_stuck.py` 청소 로봇 막힘 재생.
+   138	- `runs/` legs · params · 실행 로그 · 시작 판정 로그, `summary/` 칸 요약 CSV · 장애물 옆 속도(`*_clearance.md`) · 회전 · 멈춤(`*_turns.csv`), `motion/` bag에서 뽑은 cmd_vel · odom · amcl · scan_min · selector CSV, `robot/` 로봇 launch 로그 · CPU 기록(3단계는 `robot/1214_s3/`), `runs/fleet_1214_s3.jsonl` 3단계 관제 기록, `judge.log` 시작 판정 줄.
+results/2026-12-14/real_1214/step3/codex_scripts.log:1063:    13	# 스택 보기 · 내리기: pid 파일이 아니라 ps로 찾는다(0.1절 1번). 끝 코드 0 스택 없음, 1 돎, 3 그 밖의 ROS 프로세스만 있음, 그 밖은 확인 못 함
+results/2026-12-14/real_1214/step3/judge3_1214_s3.txt:1:code 수: {'CLEAN_AVOID_AROUND': 3, 'CLEAN_AVOID_GAP': 1, 'CLEAN_AVOID_RETRY': 1, 'CLEAN_AVOID_STOP': 6, 'CLEAN_LAP_START': 1, 'CLEAN_LINE_DEFERRED': 2, 'CLEAN_LINE_DONE': 13, 'CLEAN_LINE_WAIT': 3, 'CLEAN_SENT': 28, 'CLEAN_SKIPPED': 1, 'CLEAN_YIELD': 4, 'DOCKED': 8, 'DOCK_QUEUED': 4, 'LANE_DIRECTION_SET': 4, 'LOCAL_YIELD': 4, 'ORDER_BOUND': 4, 'ORDER_SENT': 11, 'ORDER_UPDATED': 14, 'RETREAT_DONE': 2, 'SEGMENT_DONE': 30, 'STANDBY_LEFT': 2, 'ZONE_GRANTED': 24}
+results/2026-12-14/real_1214/step3/fleet_1214_s3.out:120:[fleet_manager_node-1] [INFO] [1797220832.299443680] [fleet_manager]: LOCAL_YIELD wait
+results/2026-12-14/real_1214/step3/fleet_1214_s3.out:121:[fleet_manager_node-1] [INFO] [1797220832.598066840] [fleet_manager]: LOCAL_YIELD ends MOVING after 0 s
+results/2026-12-14/real_1214/step3/fleet_1214_s3.out:176:[fleet_manager_node-1] [INFO] [1797220886.598865277] [fleet_manager]: LOCAL_YIELD wait
+results/2026-12-14/real_1214/step3/fleet_1214_s3.out:177:[fleet_manager_node-1] [INFO] [1797220887.000772372] [fleet_manager]: LOCAL_YIELD ends MOVING after 0 s
+results/2026-12-14/real_1214/step3/README.md:23:- 주문 R-001 ~ R-004 모두 SHIPPED. 도킹 8번 모두 성공, `GOAL_RETRY` · `GOAL_FAILED` · `ROBOT_ISOLATED` 0(`judge3_1214_s3.txt`). 길 비키기 `LOCAL_YIELD` 2번(둘 다 0 s), 도크 줄서기 `DOCK_QUEUED` 4번.
+results/2026-12-14/real_1214/step3/README.md:32:- 경고가 없었던 까닭: `CLEAN_STUCK`은 `job.homing`(집 피난)일 때만 낸다. 바퀴를 마치고 돌아가는 길은 `homing=False`라 조용히 섰다.
+results/2026-12-14/real_1214/step3/README.md:34:- 고칠 곳 제안(아직 안 함, 사용자 결정): back_nav 다리도 `_home_leg`처럼 남이 쥔 지점을 돌아가는 길로 다시 짜기, back_nav로 서 있어도 `CLEAN_STUCK` 내기. 오늘 기록을 그대로 시험으로 쓴다.
+results/2026-12-14/real_1214/step3/README.md:38:- 관제 Ctrl+C 뒤 `robots.sh stop`: 세 대 모두 `joint_state_publisher`가 20 s 넘게 남아 "내리기 실패"로 끝났다(키트 결함, 오늘 네 번째). 잠시 뒤 다시 보니 세 대 모두 "스택 없음".
+results/2026-12-14/real_1214/runs/fleet_1214_s3.jsonl:3374:{"t": 1797220832.2978847, "out": "EventOut", "level": "INFO", "code": "LOCAL_YIELD", "detail": "wait", "robot": "pode3"}
+results/2026-12-14/real_1214/runs/fleet_1214_s3.jsonl:3387:{"t": 1797220832.597337, "out": "EventOut", "level": "INFO", "code": "LOCAL_YIELD", "detail": "ends MOVING after 0 s", "robot": "pode3"}
+results/2026-12-14/real_1214/runs/fleet_1214_s3.jsonl:5378:{"t": 1797220886.5979538, "out": "EventOut", "level": "INFO", "code": "LOCAL_YIELD", "detail": "wait", "robot": "pode3"}
+results/2026-12-14/real_1214/runs/fleet_1214_s3.jsonl:5394:{"t": 1797220886.998248, "out": "EventOut", "level": "INFO", "code": "LOCAL_YIELD", "detail": "ends MOVING after 0 s", "robot": "pode3"}
+
+exec
+/bin/bash -lc "nl -ba pc/fleet_core/fleet_core/traffic/zone/cleaning.py | sed -n '550,595p;1240,1290p'; rg -n '스택 없음|LOCAL_YIELD' results/2026-12-14/real_1214/step3/fleet_1214_s3.out results/2026-12-14/real_1214/step3/stop_1214_s3.log; rg -n '스택 없음' results/2026-12-14/real_1214 --glob '"'!*.jsonl'"' --glob '"'!*.csv'"'" in /home/ane/ros2camp/wt/real-1214-rec
+ succeeded in 0ms:
+   550	        try:
+   551	            sent, checked = plan.way((m.x, m.y), pts[0])
+   552	        except ValueError:
+   553	            return None
+   554	        if not plan.clear(checked) or not plan.edge_clear([*checked, *pts[1:]]):
+   555	            return None
+   556	        return self._leg(EDGE, f"clean_edge_{k}", [*sent, *pts[1:]], None, k)
+   557	
+   558	    def _edge_defer(self, m, job, k: int, why: str) -> None:
+   559	        count = job.edge_deferrals.get(k, 0) + 1
+   560	        job.edge_deferrals[k] = count
+   561	        job.retry_at = self._clock() + self.params.clean_retry_s
+   562	        if count > self.params.clean_defer_limit:
+   563	            job.edge_skipped.append(k)
+   564	            self._event("WARN", "CLEAN_LINE_SKIPPED", f"edge {k} gives up this lap after "
+   565	                        f"{count - 1} deferrals: {why}", m.name)
+   566	            return
+   567	        job.edge_waiting.append(k)
+   568	        self._event("INFO", "CLEAN_LINE_DEFERRED", f"edge {k} ({count}): {why}", m.name)
+   569	
+   570	    def _clean_edge_off(self, m, job, now: float, why: str = "") -> bool:
+   571	        """가장자리 선 위에 서 있으면 지나온 선을 따라 다리 시작(재연결 점)까지 후진을 보낸다(계획 6-1).
+   572	        보냈거나 보내지 못해 서 있으면 True. 가장자리 위가 아니면 False."""
+   573	        trail = job.edge_trail
+   574	        here = (m.x, m.y)
+   575	        if trail is None:
+   576	            return False
+   577	        if not self._clean_plan.on_edge(here):
+   578	            job.edge_trail = None
+   579	            return False
+   580	        if job.goal_id is not None:
+   581	            self._clean_cancel(m, job)
+   582	        self._clean_requeue(m, job)
+   583	        i = min(range(len(trail) - 1), key=lambda j: point_segment_distance(here, trail[j],
+   584	                                                                            trail[j + 1]))
+   585	        leg = self._leg(EDGE_BACK, "clean_edge_back", [here, *trail[i::-1]], None)
+   586	        refusal = (None if self._clean_plan.edge_clear(leg.points)
+   587	                   else "the way back does not pass the sweep") or self._clean_take(m, leg)
+   588	        if refusal:
+   589	            m.retry_at = now + self.params.clean_retry_s
+   590	            job.stuck_count += 1
+   591	            self._event("WARN", "CLEAN_STUCK", f"cannot back off the edge: {refusal}, stands "
+   592	                        f"still ({job.stuck_count} times)", m.name)
+   593	            return True
+   594	        self._event("INFO", "CLEAN_YIELD" if why else "CLEAN_EDGE_BACK",
+   595	                    f"backs off the edge to ({trail[0][0]:.3f}, {trail[0][1]:.3f}){why}", m.name)
+  1240	                return None
+  1241	            return replace(leg, nodes=tuple(n for n, h in held if h in ("", m.name)))
+  1242	        return None
+  1243	
+  1244	    def _near_its_node(self, holder: str, node: str) -> bool:
+  1245	        other = self._robots.get(holder)
+  1246	        return other is None or (math.dist((other.x, other.y), self.site.node_pose(node))
+  1247	                                 <= self.params.clean_conflict_ahead_m)
+  1248	
+  1249	    # ---- 집 자리 피난(3-6): 돌아오기 다리로 입구까지 간 뒤 후진. 그 길도 막히면 세우고 경고 ----
+  1250	    def _clean_go_home(self, m, job, why: str, leaving: str = "") -> bool:
+  1251	        if job.goal_id is not None:
+  1252	            self._clean_cancel(m, job)
+  1253	        self._clean_requeue(m, job)
+  1254	        job.homing, job.stage, job.back_nav = True, BACK, False
+  1255	        job.yield_for, job.yield_since, job.tuck_for = "", None, ""
+  1256	        job.yield_way = None
+  1257	        job.escape_from = leaving
+  1258	        self._event("WARN", "CLEAN_HOME", f"goes home to {job.home}: {why}", m.name)
+  1259	        if self._clean_edge_off(m, job, self._clock(), " on the way home"):
+  1260	            return True
+  1261	        leg = self._clean_ready(m, self._back_leg(m, job, leaving), leaving)
+  1262	        if leg is None:
+  1263	            self._clean_note_stuck(m, job, self._clock())
+  1264	            return False
+  1265	        job.stuck_since, job.stuck_noted = None, False
+  1266	        self._clean_send(m, job, leg)
+  1267	        return True
+  1268	
+  1269	    def _clean_note_stuck(self, m, job, now: float) -> None:
+  1270	        if job.stuck_since is None:
+  1271	            job.stuck_since = now
+  1272	        if job.stuck_noted or now - job.stuck_since < self.params.clean_stuck_s:
+  1273	            return
+  1274	        job.stuck_noted = True
+  1275	        job.stuck_count += 1
+  1276	        self._event("WARN", "CLEAN_STUCK", f"cannot go home to {job.home} for "
+  1277	                    f"{now - job.stuck_since:.0f} s, stands still ({job.stuck_count} times)",
+  1278	                    m.name)
+  1279	
+  1280	    # ---- 거둔 줄·우회를 진행점부터 바퀴 목록 맨 앞에 다시 둔다 ----
+  1281	    def _clean_requeue(self, m, job) -> None:
+  1282	        leg, d = job.leg, job.detour
+  1283	        if leg is not None and leg.kind in (EDGE, EDGE_BACK):
+  1284	            # 가장자리 다리는 처음(재연결 점)부터 다시 간다
+  1285	            job.leg = None
+  1286	            k = leg.line
+  1287	            if leg.kind == EDGE and k not in job.edge_done and k not in job.edge_queue:
+  1288	                if k in job.edge_waiting:
+  1289	                    job.edge_waiting.remove(k)
+  1290	                job.edge_queue.insert(0, k)
+results/2026-12-14/real_1214/step3/fleet_1214_s3.out:120:[fleet_manager_node-1] [INFO] [1797220832.299443680] [fleet_manager]: LOCAL_YIELD wait
+results/2026-12-14/real_1214/step3/fleet_1214_s3.out:121:[fleet_manager_node-1] [INFO] [1797220832.598066840] [fleet_manager]: LOCAL_YIELD ends MOVING after 0 s
+results/2026-12-14/real_1214/step3/fleet_1214_s3.out:176:[fleet_manager_node-1] [INFO] [1797220886.598865277] [fleet_manager]: LOCAL_YIELD wait
+results/2026-12-14/real_1214/step3/fleet_1214_s3.out:177:[fleet_manager_node-1] [INFO] [1797220887.000772372] [fleet_manager]: LOCAL_YIELD ends MOVING after 0 s
+results/2026-12-14/real_1214/step2b/run_2b.log:9:판정: 스택 없음
+results/2026-12-14/real_1214/step2b/run_2b.log:74:판정: 우리 스택 없음, 그 밖의 ROS 프로세스 있음(사람이 보고 정한다)
+results/2026-12-14/real_1214/step2b/run_2b.log:75:-- 우리 그룹이 남아 다시 봄 1 (3 s): 판정: 스택 없음
+results/2026-12-14/real_1214/step1/prep_start.log:9:판정: 스택 없음
+results/2026-12-14/real_1214/step1/legs.log:21:판정: 우리 스택 없음, 그 밖의 ROS 프로세스 있음(사람이 보고 정한다)
+results/2026-12-14/real_1214/step1/legs.log:22:-- 우리 그룹이 남아 다시 봄 1 (4 s): 판정: 우리 스택 없음, 그 밖의 ROS 프로세스 있음(사람이 보고 정한다)
+results/2026-12-14/real_1214/step1/legs.log:23:-- 우리 그룹이 남아 다시 봄 2 (7 s): 판정: 스택 없음
+results/2026-12-14/real_1214/step2/README.md:31:- 정리: stop.sh가 pode_fsm_node(pid 20325)를 남김 → pid로 내림, pode_ps "스택 없음"
+results/2026-12-14/real_1214/step0/deploy_pode2.log:12:판정: 스택 없음
+results/2026-12-14/real_1214/step1/README.md:5:- 준비 2: SOURCE_COMMIT 8e95427a, kit_check 같음, pode_ps 스택 없음, 59.9 °C, throttled 0x0, 배터리 87.9 % 7.507 V
+results/2026-12-14/real_1214/step0/deploy_pode3.log:12:판정: 스택 없음
+results/2026-12-14/real_1214/step0/deploy_pode1.log:12:판정: 스택 없음
+results/2026-12-14/real_1214/step3/codex_scripts.log:1063:    13	# 스택 보기 · 내리기: pid 파일이 아니라 ps로 찾는다(0.1절 1번). 끝 코드 0 스택 없음, 1 돎, 3 그 밖의 ROS 프로세스만 있음, 그 밖은 확인 못 함
+results/2026-12-14/real_1214/step3/README.md:38:- 관제 Ctrl+C 뒤 `robots.sh stop`: 세 대 모두 `joint_state_publisher`가 20 s 넘게 남아 "내리기 실패"로 끝났다(키트 결함, 오늘 네 번째). 잠시 뒤 다시 보니 세 대 모두 "스택 없음".
+
+codex
+- [확정] [step3/README.md:38](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/step3/README.md:38)과 [README.md:129](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/README.md:129)은 세 로봇의 스택이 나중에 저절로 종료됐다고 적었지만, [stop_1214_s3.log:16](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/step3/stop_1214_s3.log:16)의 마지막 확인에는 세 대 모두 `launch 돎`으로 나온다. 종료 실패를 해소된 것으로 오인해 프로세스 확인 없이 다음 실물 운전을 시작할 수 있다.
+tokens used
+47,421
+- [확정] [step3/README.md:38](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/step3/README.md:38)과 [README.md:129](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/README.md:129)은 세 로봇의 스택이 나중에 저절로 종료됐다고 적었지만, [stop_1214_s3.log:16](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/step3/stop_1214_s3.log:16)의 마지막 확인에는 세 대 모두 `launch 돎`으로 나온다. 종료 실패를 해소된 것으로 오인해 프로세스 확인 없이 다음 실물 운전을 시작할 수 있다.
+
+--- 최종 답변 (/home/ane/codex-review.md 에도 덧붙임)
+- [확정] [step3/README.md:38](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/step3/README.md:38)과 [README.md:129](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/README.md:129)은 세 로봇의 스택이 나중에 저절로 종료됐다고 적었지만, [stop_1214_s3.log:16](/home/ane/ros2camp/wt/real-1214-rec/results/2026-12-14/real_1214/step3/stop_1214_s3.log:16)의 마지막 확인에는 세 대 모두 `launch 돎`으로 나온다. 종료 실패를 해소된 것으로 오인해 프로세스 확인 없이 다음 실물 운전을 시작할 수 있다.

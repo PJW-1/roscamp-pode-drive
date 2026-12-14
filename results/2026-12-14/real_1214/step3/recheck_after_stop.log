@@ -1,0 +1,10 @@
+== 13:10:35 robots.sh status(다시 확인)
+[pode3] bash: line 3: logs/bag.pid: No such file or directory
+[pode3] launch 없음, bag 없음, cpu_log 없음
+[pode1] bash: line 3: logs/bag.pid: No such file or directory
+[pode1] launch 없음, bag 없음, cpu_log 없음
+[pode2] bash: line 3: logs/bag.pid: No such file or directory
+[pode2] launch 없음, bag 없음, cpu_log 없음
+pinky@192.168.0.200 pode_ps: 판정: 스택 없음
+pinky@192.168.0.201 pode_ps: 판정: 스택 없음
+pinky@192.168.0.202 pode_ps: 판정: 스택 없음
