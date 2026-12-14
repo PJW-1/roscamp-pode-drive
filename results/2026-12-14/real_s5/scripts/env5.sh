@@ -5,6 +5,8 @@ SUPER=1 source tools/real_pode/pc_env.sh || return 1
 export HOSTS="pode2=pinky@192.168.0.201 pode1=pinky@192.168.0.200 pode3=pinky@192.168.0.202" CLEANER=pode2
 export PROFILE=$PWD/tools/real_pode/transport_cleaner/demo_1214.conf
 K=$PWD/tools/real_pode/transport_cleaner
+# 청소 로봇은 NAV_CTL을 받지 않는다(두 판 모두 RPP)
+[ -z "${CLEANER_NAV:-}" ] || { echo "멈춤: CLEANER_NAV가 있다"; return 1; }
 case "${TAG:-}:${NAV_CTL:-}" in
   1214_s5_rpp*:rpp|1214_s5_a3g*:a3g) export NAV_CTL ;;
   *) echo "멈춤: TAG와 NAV_CTL을 짝으로 준다(TAG=1214_s5_rpp NAV_CTL=rpp 또는 TAG=1214_s5_a3g NAV_CTL=a3g)"; return 1 ;;

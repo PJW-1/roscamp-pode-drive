@@ -7,6 +7,13 @@ source ~/ros2camp/wt/c-1214-pc/tools/real_pode/pc_env.sh || exit 1   # 관제는
 source ~/real_1214/step5/install_route/setup.bash || exit 1
 OUT=~/iponic_runs/transport_cleaner
 BASE=$OUT/fleet_params_1214_s3.yaml; P=$OUT/fleet_params_$TAG.yaml
+# 3단계 params(12:58:48에 만들어짐) 그대로인지
+echo "9fe919fea4fcae09eca4854b534ffb9c02c0a799ed3e7ef84c437688744bd95d  $BASE" | sha256sum -c --quiet || { echo "멈춤: 3단계 params가 바뀌었다"; exit 1; }
+# 덧씌운 fleet_core가 470f1d03 내용 그대로인지(작업 폴더가 그 커밋과 같고, 설치본이 작업 폴더와 같다)
+W=~/ros2camp/wt/real-1214-route-oexit
+git -C $W diff --quiet 470f1d030 -- pc/fleet_core || { echo "멈춤: 작업 폴더 fleet_core가 470f1d03과 다르다"; exit 1; }
+diff -rq -x __pycache__ -x '*.md' $W/pc/fleet_core/fleet_core ~/real_1214/step5/install_route/fleet_core/lib/python3.12/site-packages/fleet_core \
+  || { echo "멈춤: 설치된 fleet_core가 470f1d03과 다르다"; exit 1; }
 [ -e "$P" ] && { echo "멈춤: $P가 이미 있다. TAG를 바꾼다"; exit 1; }
 cat "$BASE" > "$P" && echo "clean_route_legs: true        # 12-14 5단계: 청소 로봇 집 다리를 노드 길 + Nav2 goal로" >> "$P" \
   || { rm -f "$P"; echo "멈춤: params를 못 만듦"; exit 1; }
