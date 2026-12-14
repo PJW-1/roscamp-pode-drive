@@ -757,6 +757,8 @@ git -C "$repo" cat-file -e "$rev:pode/pode_delay_comp" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_delay_comp | tar -x -C "$h/nav2fleet_ws/src"   # deploy.sh처럼
 git -C "$repo" cat-file -e "$rev:pode/pode_turn_band" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_turn_band | tar -x -C "$h/nav2fleet_ws/src"    # deploy.sh처럼(12-13 15:40)
+git -C "$repo" cat-file -e "$rev:pode/pode_aisle_first" 2>/dev/null \
+  && git -C "$repo" archive "$rev" pode/pode_aisle_first | tar -x -C "$h/nav2fleet_ws/src"  # deploy.sh처럼(12-15 판)
 git -C "$repo" archive "$rev" tools/real_pode | tar -x -C "$root/x" && cp -a "$root/x/tools/real_pode/." "$h/nav2fleet_real/"
 PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
 check "md5_check 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
@@ -786,6 +788,18 @@ if git -C "$repo" cat-file -e "$rev:pode/pode_turn_band" 2>/dev/null; then
   check "md5_check: pode_turn_band까지 깔리면 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
 else
   echo "건너뜀: 커밋에 pode_turn_band가 없다"
+fi
+
+# 22. 커밋에 pode_aisle_first(AISLE_FIRST=1용, deploy.sh가 보냄)가 있으면 md5_check도 본다: 로봇에 없으면 다름, 있으면 같음
+if git -C "$repo" cat-file -e "$rev:pode/pode_aisle_first" 2>/dev/null; then
+  rm -rf "$h/nav2fleet_ws/src/pode/pode_aisle_first"
+  PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
+  check "md5_check가 로봇에 없는 pode_aisle_first를 잡는다(rc $rc)" "$([ $rc != 0 ] && echo 0 || echo 1)"
+  git -C "$repo" archive "$rev" pode/pode_aisle_first | tar -x -C "$h/nav2fleet_ws/src"
+  PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
+  check "md5_check: pode_aisle_first까지 깔리면 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
+else
+  echo "건너뜀: 커밋에 pode_aisle_first가 없다"
 fi
 
 echo "실패 $fails"
