@@ -275,6 +275,16 @@ check "프로필의 TAG를 쓴다(rc $rc)" "$(started && [ -e "$root/out_plain/f
 GO_TAG=fromenv go plain PROFILE="$root/tag2.prof"
 check "명령행 TAG가 프로필 TAG보다 앞선다(rc $rc)" "$(started && [ -e "$T" ] && echo 0 || echo 1)"
 
+# 11. 로봇 둘(운반 1 + 청소 1, 12-14): 두 이름으로 띄우고, 하나나 넷이면 거절한다
+go plain ROBOTS="pode2 pode3" CLEANER=pode2
+check "로봇 둘(rc $rc)" "$(started && has 'robots:=pode2 pode3' && has 'cleaners:=pode2' && has 'dock_wait_robots:=pode2 pode3' && echo 0 || echo 1)"
+go plain ROBOTS="pode3 pode2" CLEANER=pode1
+check "거절: 로봇 둘에 없는 CLEANER" "$(refused plain && echo 0 || echo 1)"
+for r in "pode2" "pode1 pode2 pode3 pode4"; do
+  go plain ROBOTS="$r"
+  check "거절: 로봇 '$r'" "$(refused plain && echo 0 || echo 1)"
+done
+
 # 7. 진짜 load_params(저장소 fleet_core, PyYAML): 기본과 가장자리 1이 확인을 지난다
 if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params import load_params; load_params()' 2>/dev/null; then
   PYP="$repo0/pc/fleet_core" go real

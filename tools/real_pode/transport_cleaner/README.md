@@ -10,7 +10,7 @@
 | `demo_1214.conf` | 12-14 시연 프로필(6절) |
 | `fleet_params.sh` | source 전용. `fleet.sh`의 판별 params 사본 · 도킹 인자 · 가짜 팔 인자를 정한다 |
 | `md5_check.sh REV HOST...` | 로봇에 깔린 9개 패키지 소스와 실행 묶음이 커밋 `REV`와 같은지 본다 |
-| `robots.sh start TAG \| stop \| status` | 로봇 셋을 PC에서 ssh로 띄우고 내린다. `stop`은 비상 정지에도 쓴다 |
+| `robots.sh start TAG \| stop \| status` | 로봇 셋(또는 운반 1 + 청소 1의 둘)을 PC에서 ssh로 띄우고 내린다. `stop`은 비상 정지에도 쓴다 |
 | `fleet.sh` | PC 관제를 띄운다(`TAG=<이름> fleet.sh`). 가짜 central · 팔, PC 도킹 대역 |
 | `test_robots.sh` | `robots.sh` · `md5_check.sh` 시험(가짜 ssh, 로봇 · 네트워크 안 씀) |
 | `test_fleet.sh` | `fleet.sh` · `fleet_params.sh` 시험(임시 저장소, 가짜 ros2 · fleet_core, ROS 안 씀) |
@@ -39,6 +39,8 @@ TAG=1204_tc_1 ./fleet.sh         # 관제. 주문 4건이 20 s부터 20 s 간격
   - 다음 로봇을 켜기 전에 앞 로봇의 정지 기록을 ssh로 본다. 이 시작 뒤의 정지 기록이 있거나, ssh가 실패하거나, `logs`를 읽지 못하면 남은 로봇을 켜지 않는다.
   - `PARALLEL=1 ./robots.sh start TAG`는 예전처럼 세 대를 동시에, 상태 확인 없이 켠다. `stop`은 그대로 세 대를 동시에 내린다.
   - `LOC_TRUST=0 ./robots.sh start TAG`는 세 대 모두 시작 자리 확인(`loc_trust`, 12-07부터 기본 켬)을 끈다. ssh는 PC 환경 변수를 넘기지 않으므로 robots.sh가 로봇의 `start.sh` 명령 앞에 붙인다. `0` · `1` · 빈 값 말고는 아무 로봇도 켜지 않고 2로 끝난다.
+  - 로봇 둘(12-14): `HOSTS`(또는 `fleet.sh`의 `ROBOTS`)에 둘만 적으면 청소 로봇은 P-1, 다른 하나는 P-2에 선다. `fleet.sh`의 시나리오(`real_three_orders`)는 둘일 때도 주문 4건을 20 s부터 넣는다.
+  - `BAG_COSTMAP=1 ./robots.sh start TAG`는 로봇마다 bag에 전역 · 지역 costmap(`costmap` · `costmap_updates`)을 더한다(`demo_1214.conf`에 켬). ssh가 PC 환경 변수를 넘기지 않으므로 로봇 `bag_record.sh` 명령 앞에 붙이고, 로봇 `bag_record.sh`가 그 변수를 쓰지 않으면 아무 로봇도 켜지 않는다. `0` · `1` · 빈 값 말고는 2로 끝난다.
   - 청소 로봇(`CLEANER`)은 Nav2 goal 길 유지(`pode_plan_keep`)를 끈 채 뜬다(12-12 사용자 결정): robots.sh가 그 로봇의 `start.sh` 명령 앞에만 `PLAN_KEEP=0`을 붙인다. 운반 로봇 둘은 그대로 켬. 시뮬에서 청소 로봇이 같은 goal을 다시 보냈을 때 56 s 전에 지킨 길이 돌아와 진열대 모서리에 닿았다(`results/2026-12-12/cartq_view/README.md`, 브랜치 `feat/rotate-safe-2026-12-10`). 청소 로봇도 켜려면 `CLEANER_PLAN_KEEP=1 ./robots.sh start TAG`(설정 파일에도 적을 수 있고 명령행 값이 앞선다). `0` · `1` · 빈 값 말고는 아무 로봇도 켜지 않고 2로 끝난다.
   - 앞 로봇을 확인한 뒤 다음 로봇의 시작이 닿기 전(ssh 한 번 사이)에 그 로봇에 정지가 먼저 닿아도, 이 시작은 정지보다 먼저 부른 것이라 출발하지 않는다(정지 기록 규칙).
   - 남은 빈틈: 정지 기록 확인이 원격에서 `CLEAR`를 찍은 뒤 ssh가 0이 아닌 값으로 끝나도 진행한다(`CLEAR`는 기록을 읽은 뒤에만 찍는다).

@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u BAG_COSTMAP bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -44,7 +44,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
     chmod +x "$k"/*.sh
@@ -146,7 +146,8 @@ check "CLEANER=pode3 시작 자리" "$([ "$(args robot-a)" = "pode1 0.38 0.10 1.
 
 # 12. HOSTS가 없거나 틀리면 아무 로봇에도 닿지 않고 2로 끝난다
 setup
-for bad in "" "pode1=pinky@robot-a pode2=pinky@robot-b" "pode1=pinky@robot-a pode1=pinky@robot-b pode3=pinky@robot-c" \
+for bad in "" "pode1=pinky@robot-a" "pode1=pinky@robot-a pode2=pinky@robot-b pode3=pinky@robot-c pode4=pinky@robot-d" \
+    "pode1=pinky@robot-a pode1=pinky@robot-b pode3=pinky@robot-c" \
     "pode1=robot-a pode2=pinky@robot-b pode3=pinky@robot-c" \
     "pode1=pinky@robot-a pode2=pinky@robot-a pode3=pinky@robot-c" \
     "pode1=pinky@robot-a pode2=other@robot-a pode3=pinky@robot-c"; do
@@ -638,6 +639,52 @@ if [ -n "$BASE_REV" ] && git -C "$repo0" cat-file -e "$BASE_REV:tools/real_pode/
 else
   echo "건너뜀: 앞뒤 비교(BASE_REV가 없거나 이 저장소에 없음: '$BASE_REV'. BASE_REV=<커밋>을 주면 그 커밋의 robots.sh와 비교)"
 fi
+
+# 60. 로봇 둘(운반 1 + 청소 1, 12-14): 청소 로봇은 P-1, 다른 하나는 P-2. 두 대 이름만 받고 셋째 로봇에는 닿지 않는다
+TWO="pode2=pinky@robot-b pode3=pinky@robot-c"
+setup
+FAKE_HOSTS=$TWO run start t60 > "$root/out" 2>&1; rc=$?
+FAKE_HOSTS=$TWO run status > "$root/out_s" 2>&1; src=$?
+FAKE_HOSTS=$TWO run stop > /dev/null 2>&1; trc=$?
+check "로봇 둘 시작 자리 · 이름 · 순서(rc $rc/$src/$trc)" "$([ $rc = 0 ] && [ $src = 0 ] && [ $trc = 0 ] \
+  && [ "$(args robot-b)" = "pode2 0.12 0.10 1.5708 pode2,pode3 1" ] \
+  && [ "$(args robot-c)" = "pode3 0.38 0.10 1.5708 pode2,pode3 1" ] \
+  && [ ! -e "$root/robot-a/nav2fleet_real/logs/start_args" ] && [ ! -e "$root/robot-a/nav2fleet_real/logs/stop_called" ] \
+  && [ "$(grep -c 'launch' "$root/out_s")" = 2 ] \
+  && [ "$(cat "$root/order")" = "$(printf 'start pode2\nidle pode2\nstart pode3\nidle pode3')" ] && echo 0 || echo 1)"
+setup
+CLEANER=pode1 FAKE_HOSTS=$TWO run start t60b > "$root/out" 2>&1; rc=$?
+check "로봇 둘에 없는 CLEANER를 거절한다(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
+
+# 61. BAG_COSTMAP: 기본은 로봇 bag_record.sh에 넘기지 않고, 1이면 모든 로봇 bag 명령 앞에 붙인다. 틀린 값은 아무 로봇도 안 켬
+bc() { cat "$root/$1/nav2fleet_real/logs/bag_costmap" 2>/dev/null; }
+setup
+run start t61 > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "BAG_COSTMAP 없으면 bag에 안 넘김(rc $rc)" "$([ $rc = 0 ] && [ "$(bc robot-a)$(bc robot-b)$(bc robot-c)" = unsetunsetunset ] && echo 0 || echo 1)"
+setup
+BAG_COSTMAP=1 run start t61b > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "BAG_COSTMAP=1이면 세 대 bag에 넘김(rc $rc)" "$([ $rc = 0 ] && [ "$(bc robot-a)$(bc robot-b)$(bc robot-c)" = 111 ] \
+  && grep -q 'bag costmap 켬' "$root/out" && echo 0 || echo 1)"
+setup
+BAG_COSTMAP=0 run start t61c > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "BAG_COSTMAP=0이면 안 넘김(rc $rc)" "$([ $rc = 0 ] && [ "$(bc robot-b)" = unset ] && echo 0 || echo 1)"
+for bad in 2 yes; do
+  setup
+  BAG_COSTMAP=$bad run start t61d > /dev/null 2>&1; rc=$?
+  check "틀린 BAG_COSTMAP($bad)은 아무 로봇도 안 켬(rc $rc)" "$([ $rc = 2 ] && none_started && echo 0 || echo 1)"
+done
+setup
+printf '#!/usr/bin/env bash\n# BAG_COSTMAP 없는 옛 묶음\nexit 0\n' > "$root/robot-c/nav2fleet_real/bag_record.sh"
+BAG_COSTMAP=1 run start t61e > "$root/out" 2>&1; rc=$?
+check "bag_record.sh가 BAG_COSTMAP을 안 쓰는 로봇이 있으면 아무 로봇도 안 켬(rc $rc)" \
+  "$([ $rc = 1 ] && none_started && grep -q 'BAG_COSTMAP을 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+setup
+printf 'BAG_COSTMAP=1\n' > "$root/bc.prof"
+PROFILE="$root/bc.prof" run start t61f > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "프로필의 BAG_COSTMAP=1을 따른다(rc $rc)" "$([ $rc = 0 ] && [ "$(bc robot-b)" = 1 ] && echo 0 || echo 1)"
+setup
+BAG_COSTMAP=0 PROFILE="$root/bc.prof" run start t61g > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "명령행 BAG_COSTMAP=0이 프로필보다 앞선다(rc $rc)" "$([ $rc = 0 ] && [ "$(bc robot-b)" = unset ] && echo 0 || echo 1)"
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh
