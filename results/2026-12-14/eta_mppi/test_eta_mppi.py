@@ -74,3 +74,13 @@ def test_a_reference_run_cannot_share_a_name_with_a_run():
 
 def test_distinct_names_pass():
     M.check_names([("a", None, None), ("b", None, None)], [("c", None, None)])
+
+
+def test_two_names_for_one_path_get_two_files(tmp_path):
+    import gzip
+    a, b = tmp_path / "a.jsonl.gz", tmp_path / "b.jsonl.gz"
+    a.write_bytes(gzip.compress(b"A\n"))
+    b.write_bytes(gzip.compress(b"B\n"))
+    pa = M.plain_record(a, tmp_path / "work", "b")
+    pb = M.plain_record(b, tmp_path / "work", "./b")
+    assert pa != pb and pa.read_text() == "A\n" and pb.read_text() == "B\n"

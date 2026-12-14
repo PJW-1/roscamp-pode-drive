@@ -94,10 +94,11 @@ def plain_record(rec: Path, work: Path, name: str) -> Path:
     import gzip
     import shutil
     work.mkdir(parents=True, exist_ok=True)
-    out = work / f"{name}_fleet_record.jsonl"
-    with gzip.open(rec, "rb") as src, out.open("wb") as dst:
+    # 이름은 파일 이름에 쓰지 않는다('b'와 './b'가 한 파일로 풀리지 않게)
+    fd, out = tempfile.mkstemp(dir=work, suffix=".jsonl")
+    with gzip.open(rec, "rb") as src, open(fd, "wb") as dst:
         shutil.copyfileobj(src, dst)
-    return out
+    return Path(out)
 
 
 def check_names(runs, refs) -> None:
