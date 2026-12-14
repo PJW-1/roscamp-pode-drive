@@ -6,7 +6,7 @@
 
 - `stall_split.py`: 나누는 도구. `stall_split.md` · `stall_split.json`을 쓴다.
 - `cell_summary_f285bdd0.py`: 실물 판 요약 도구 사본(f285bdd0 그대로). 구간 창 · 넘김 · 지나침 · turn_s · 자세 계산을 이 사본에서 그대로 부른다.
-- `overshoot_bound.py`: 넘김마다 판정 정의 지나침을 넘김 뒤 1.5 s 몸 회전으로 묶은 상한과 되돌아 돈 양을 쓴다(`stall_split.json`을 읽고 bag에서 자세를 다시 읽는다). 12-14 표는 `a3g_1214_bound/`.
+- `overshoot_bound.py`: 넘김마다 판정 정의 지나침을 넘김 뒤 1.5 s 몸 회전으로 묶은 상한과 되돌아 돈 양(머리 방향을 바꾼 양, 지나침의 상한도 하한도 아닌 참고 값)을 쓴다(`stall_split.json`을 읽고 bag에서 자세를 다시 읽는다). 12-14 표는 `a3g_1214_bound/`.
 - `test_stall_split.py`: 단위 시험(`python3 -m pytest -q test_stall_split.py`, 14개).
 
 ## 정의 (12-02 실물 분석 `rotshim_timeline.py`와 같음)

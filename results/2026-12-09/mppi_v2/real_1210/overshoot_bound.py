@@ -4,6 +4,7 @@
 판정 정의는 경로 표본점 방향과 머리 차이로 재므로, 표본점이 가깝거나 경로가 휘면
 몸이 덜 돌아도 값이 커진다. 기준 방향이 그대로라면 지나침은 그 창에서 몸이 돈
 가장 큰 각도를 넘을 수 없으므로, min(판정 값, 몸 회전 최대)는 몸이 만든 지나침의 상한이다.
+되돌아 돈 양은 창 안에서 머리 방향을 바꾼 양이다. 지나침의 상한도 하한도 아니다.
   source /opt/ros/jazzy/setup.bash
   python3 overshoot_bound.py --root <A3D> --run TAG OUT_DIR [--run ...] --out DIR
 OUT_DIR은 stall_split.py가 그 판에 쓴 출력 폴더(stall_split.json)다.
@@ -23,9 +24,12 @@ STEPS = int(round(cs.WINDOW / cs.GRID_DT))
 
 
 def body_turn(yaws: list[float]) -> float:
-    """첫 값에서 잰 머리 변화의 가장 큰 크기(rad)."""
-    y0 = yaws[0]
-    return max(abs(math.atan2(math.sin(y - y0), math.cos(y - y0))) for y in yaws)
+    """첫 값에서 잰 머리 변화의 가장 큰 크기(rad). 이웃 격자 차이를 풀어 쌓으므로 180°를 넘어도 맞다."""
+    cum, best = 0.0, 0.0
+    for a, b in zip(yaws, yaws[1:]):
+        cum += math.atan2(math.sin(b - a), math.cos(b - a))
+        best = max(best, abs(cum))
+    return best
 
 
 def back_turn(yaws: list[float]) -> float:
@@ -104,8 +108,8 @@ def main() -> None:
     a.out.mkdir(parents=True, exist_ok=True)
     md = ["# 넘김 뒤 지나침: 판정 정의와 몸 회전 상한 (overshoot_bound.py)", "",
           "- 상한 = min(판정 정의 값, 넘김 뒤 1.5 s 동안 map 머리가 넘김 때에서 가장 멀어진 각도). 기준 방향이 그대로면 몸이 만든 지나침은 이 값을 넘지 못한다.",
-          "- 상한이 판정 값보다 작으면 그 차이는 몸이 아니라 기준 방향(표본점 방향)이 움직여 생긴 것이다.",
-          "- 되돌아 돈 양 = (같은 창에서 머리가 지난 각도 합 - 처음과 끝 머리 차이) / 2. 한 방향으로만 돌면 0이고, 지나쳤다가 돌아오면 그만큼 커진다. odom 흔들림이 조금 더해진다(참고 값, 판정 아님).", ""]
+          "- 판정 값이 상한보다 크면, 그 넘김에서는 기준 방향(표본점 방향이나 새 경로)이 움직였다는 뜻이다. 두 값의 차이가 기준 방향이 움직인 양과 같지는 않다.",
+          "- 되돌아 돈 양 = (같은 창에서 머리가 지난 각도 합 - 처음과 끝 머리 차이) / 2. 창 안에서 머리 방향을 바꾼 양이다. 목표를 지나쳐 한 방향으로 계속 돌면 0이고, 지나침과 상관없는 방향 바꿈도 센다. 그래서 지나침의 상한도 하한도 아니다. odom 흔들림이 조금 더해진다(참고 값, 판정 아님).", ""]
     md += ["## 장면별", ""] + table(rows) + ["", "## 판정 정의 15° 이상인 넘김", ""] + detail(rows) + [""]
     (a.out / "overshoot_bound.md").write_text("\n".join(md), encoding="utf-8")
     (a.out / "overshoot_bound.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -110,3 +110,6 @@ def test_overshoot_bound_body_turn_and_bound():
     assert ob.back_turn([0.0, 0.1, 0.2, 0.3]) < 1e-9
     assert abs(ob.back_turn([0.0, 0.2, 0.1, 0.3]) - 0.1) < 1e-9
     assert abs(ob.back_turn([3.1, -3.1, 3.1]) - (2 * math.pi - 6.2)) < 1e-9
+    # 한 방향 270°: 감은 차이로 재면 180° 안으로 줄어든다
+    ys = [math.atan2(math.sin(k * 0.3), math.cos(k * 0.3)) for k in range(16)]
+    assert abs(ob.body_turn(ys) - 4.5) < 1e-9
