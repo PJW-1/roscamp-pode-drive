@@ -1,0 +1,1767 @@
+Reading additional input from stdin...
+OpenAI Codex v0.166.0
+--------
+workdir: /home/ane/ros2camp/wt/c-1214-pc
+model: gpt-6.1-terra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a272b1-8311-78b2-83d3-acb73f26d037
+--------
+user
+read only; do not modify files; do not run tests, builds or other commands that write. ~/real_1214/step3/env.sh · start.sh · fleet_run.sh · judge3.py 는 12-14 실물 3단계(청소 pode2 P-1, 운반 pode1 P-2 · pode3 P-3, 시연 프로필 demo_1214.conf, 키트 tools/real_pode/transport_cleaner/robots.sh · fleet.sh) 띄우기와 관제 기록 집계다. 통과 기준은 Monday README 3절(/tmp/claude-1000/s/523430480376/scratchpad/monday_readme.md 150~166행): 도킹 실패 0(DOCK_FAILED · 도크 GOAL_RETRY · ROBOT_ISOLATED 모두 0), 주차 중 접촉 없음, 모든 로봇 IDLE. 볼 것: 로봇 순서 · 시작 자리가 robots.sh의 HOSTS · CLEANER 규칙과 맞는지, start.sh가 실패를 놓치는 곳, judge3.py가 관제 기록(pc/fleet_core 기록 형식)에서 실패 코드를 놓치거나 잘못 세는 곳. 결함이 없으면 그렇다고만 말한다. 지적마다 [확정]/[추측]과 file:line.
+codex
+읽기 전용으로 스크립트와 기준 문서, 관제 기록 형식을 대조하겠습니다. 확인 가능한 결함만 파일과 줄 번호를 붙여 보고하겠습니다.
+exec
+/bin/bash -lc 'cat docs/개발_규칙.md && cat docs/시험_단계_안내.md && cat docs/설계/통신_규칙.md' in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+# 개발 규칙
+
+1차 연동(웹 · 브리지 · central) 빌드 · 실행 순서를 한 장으로 모은 안내: [1차 연동 실행 안내](1차_연동_실행_안내.html) (브라우저로 열기, 명령의 원본은 이 문서).
+
+## 작업 공간
+
+저장소를 어디에 받을지는 사람마다 다르므로 고정하지 않습니다. 이 문서의 명령은 아래 두 변수를 씁니다. 각자 `~/.bashrc`에 자기 경로로 적어 둡니다.
+
+| 변수 | 뜻 | 예 |
+|---|---|---|
+| `IPONIC_WS` | colcon 작업 공간 (`src/` 위 폴더) | `~/gg_ws`, `~/dev_ws` |
+| `IPONIC_REPO` | 저장소를 받은 폴더 (`$IPONIC_WS/src/` 아래) | `$IPONIC_WS/src/roscamp-repo-2` |
+
+`~/.bashrc` 예 (경로와 도메인 번호는 자기 것으로 바꿈):
+
+```bash
+# ---- iponic 개발 ----
+export IPONIC_WS="$HOME/gg_ws"                       # 내 colcon 작업 공간
+export IPONIC_REPO="$IPONIC_WS/src/roscamp-repo-2"   # 저장소를 받은 곳
+
+source /opt/ros/jazzy/setup.bash   # net_ds.sh도 이 줄을 부름
+[ -f "$IPONIC_WS/install/setup.bash" ] && source "$IPONIC_WS/install/setup.bash"
+
+# 통신 설정은 tools/net/net_ds.sh 하나로 (docs/설계/디스커버리_서버_안내.md 5절).
+# 새 터미널의 기본값은 혼자 하는 시험: 내 도메인 + 내 PC 안에서만, 서버 없음.
+# 도메인 번호는 팀원끼리 겹치지 않게 각자 정함 (예: 41 ~ 49). 6은 쓰지 않음.
+export IPONIC_MY_DOMAIN=43
+iponic_local() { FLEET_DOMAIN_ID=$IPONIC_MY_DOMAIN FLEET_LOCAL=1 source "$IPONIC_REPO/tools/net/net_ds.sh"; }
+iponic_real()  { source "$IPONIC_REPO/tools/net/net_ds.sh"; echo "실물 망: 도메인 6, 서버 $ROS_DISCOVERY_SERVER"; }
+iponic_super() { SUPER=1 source "$IPONIC_REPO/tools/net/net_ds.sh"; ros2 daemon stop; ros2 daemon start; }
+iponic_local
+
+# 자주 쓰는 이동 · 빌드
+alias cdi='cd "$IPONIC_REPO"'
+alias cbi='(cd "$IPONIC_WS" && colcon build --symlink-install) && source "$IPONIC_WS/install/setup.bash"'
+
+# Gazebo 시뮬레이션을 쓰는 사람만 (시뮬 launch와 모델은 이 저장소 밖 작업 공간에 있음)
+# Jazzy의 짝은 Gazebo Harmonic(gz sim)이며, 모델을 못 찾을 때만 모델 폴더를 더함.
+# export GZ_SIM_RESOURCE_PATH="$HOME/<시뮬 작업 공간>/install/<모델 패키지>/share/<모델 패키지>/models${GZ_SIM_RESOURCE_PATH:+:$GZ_SIM_RESOURCE_PATH}"
+# 실물 Pode 시험 도구(tools/real_pode)가 쓰는 Nav2 작업 공간 위치가 기본값과 다를 때
+# export NAV2FLEET_WS_SETUP="$HOME/<경로>/nav2fleet_ws/install/setup.bash"
+
+# 장치 정체(로봇 장치에서만): 저장소 밖 파일에 둠
+[ -f "$HOME/.iponic_env" ] && source "$HOME/.iponic_env"   # 예: export ROBOT_NS=pode1
+```
+
+- `.bashrc`를 고친 뒤에는 `source ~/.bashrc`를 하거나 새 터미널을 엽니다.
+- Gazebo 줄은 주석으로 두었습니다. 이 저장소에는 Gazebo launch가 없고(시뮬은 별도 작업 공간), 환경 변수가 필요한지는 그 시뮬 패키지에 따라 다릅니다. 시뮬 패키지 launch가 모델 경로를 스스로 잡으면 필요 없습니다.
+- 기본값을 혼자 하는 시험으로 두는 이유: 실수로 로봇 네트워크에 명령을 보내지 않게 하려는 것입니다. 실물 망에 붙을 터미널에서만 `iponic_real`을, 전체 그래프를 볼 터미널(`ros2` · RViz)에서는 `iponic_super`를 부릅니다. 바꾼 뒤에는 그 터미널에서 띄운 노드를 다시 띄웁니다.
+- 로봇 · 팔 본체처럼 늘 실물 망에서만 도는 장치는 `iponic_local` 줄 대신 `iponic_real`을 둡니다. systemd로 띄우는 노드는 `.bashrc`를 읽지 않으므로 서비스 안에서 `net_ds.sh`를 `source`합니다.
+
+## 빌드
+
+저장소를 `$IPONIC_WS/src/` 아래에 받은 뒤 장치에 필요한 패키지만 빌드합니다.
+
+```bash
+cd "$IPONIC_WS" && source /opt/ros/jazzy/setup.bash
+colcon build                                                                   # 관제 PC
+colcon build --packages-up-to pode_fsm pode_dock pode_nav_config pode_avoidance pode_peer_obstacles pode_scan_filter iponic_bringup  # 핑키 Pi
+colcon build --packages-up-to arm_control arm_vision iponic_bringup                 # 팔 PC
+source install/setup.bash
+```
+
+핑키 Pi에는 제조사 패키지 `pinky_pro`도 있어야 합니다(`iponic.repos`에 고정한 커밋).
+
+### 주문 처리(브리지) 개발 환경
+
+`service_bridge`는 PostgreSQL(`psycopg`)과 웹(`fastapi` · `uvicorn`)을 씁니다. 시스템 파이썬을 어지럽히지 않도록 ROS 패키지를 그대로 볼 수 있는 공용 가상환경 `~/venv/iponic` 하나를 씁니다. 넣을 패키지와 버전은 `pc/requirements.txt` 한 곳에 적고, 패키지를 더할 때는 이 파일을 고친 뒤 다시 설치합니다.
+
+```bash
+python3 -m venv --system-site-packages ~/venv/iponic
+~/venv/iponic/bin/pip install -r pc/requirements.txt
+```
+
+colcon이 저장소를 찾으려면 `$IPONIC_WS/src/` 아래에 있어야 합니다(없으면 연결).
+
+```bash
+mkdir -p "$IPONIC_WS/src" && ln -s "$IPONIC_REPO" "$IPONIC_WS/src/roscamp-repo-2"
+```
+
+시험은 DB가 떠 있어야 합니다. ROS 없이 `core`만 시험합니다.
+
+DB 접속 · 비밀번호 · DBeaver 준비는 [design/db/DB_접속_안내.md](../design/db/DB_접속_안내.md)를 봅니다.
+
+```bash
+bash tools/db/setup_db_secrets.sh             # 처음 한 번: 비밀번호와 ~/.pg_service.conf 준비 (DB보다 먼저)
+docker compose -f design/db/compose.yaml up -d --force-recreate
+export IFP_PG_DSN=service=ifp_test_admin      # 시험 틀이 쓰는 관리 접속(없으면 pytest가 바로 멈춤)
+~/venv/iponic/bin/python -m pytest pc/service_bridge/test -q
+```
+
+### 비밀번호가 커밋에 들어가지 않게 (gitleaks)
+
+`gitleaks`는 커밋에 비밀번호나 키가 섞였는지 찾아 주는 도구입니다. 설치는 선택이고, 없으면 훅이 경고 한 줄만 내고 커밋은 그대로 됩니다. 설치하면 커밋 직전에 검사해서 걸리면 커밋이 멈춥니다. 규칙은 저장소의 `.gitleaks.toml`입니다(DSN에 `사용자:비밀번호@` 꼴의 값이 들어 있어도 잡음).
+
+설치는 GitHub 릴리스의 실행 파일을 씁니다. `apt install gitleaks`로 받으면 8.16이라 `.gitleaks.toml`을 읽지 못합니다(8.21 이상 필요). 버전은 CI(`.github/workflows/ci.yml`의 `GITLEAKS_VERSION`)와 같게 맞춥니다.
+
+```bash
+V=8.30.1   # ci.yml의 GITLEAKS_VERSION과 같게
+curl -sSfL -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${V}/gitleaks_${V}_linux_x64.tar.gz"
+echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tgz" | sha256sum -c -   # ci.yml의 GITLEAKS_SHA256
+mkdir -p ~/.local/bin && tar xzf /tmp/gitleaks.tgz -C ~/.local/bin gitleaks
+gitleaks version                                          # 8.30.1이 나오면 됨
+git config core.hooksPath tools/git-hooks                 # 훅 켜기 (저장소마다 한 번)
+gitleaks git --redact --config .gitleaks.toml             # 지난 이력 전체를 한 번 검사 (값은 가려서 보임)
+```
+
+CI도 PR마다 같은 검사를 합니다. CI는 그 PR에서 새로 생긴 커밋만 보고, 훅은 커밋하기 전에 막아 줍니다([CI 안내](CI_안내.md)).
+
+이력 검사 결과를 어떻게 처리할지(Q25-1)는 6회차에서 정합니다.
+
+`service_bridge`의 실행(브리지 · 시험 도구)은 `ros2 run`으로 띄우지 않고, 가상환경의 파이썬으로 모듈을 실행합니다(`python -m service_bridge.…`). `ros2 run`이 꼭 필요한 실행이 아니고, `ros2 run`으로는 가상환경의 psycopg를 못 찾기 때문입니다. `--symlink-install`(`cbi`)로 빌드하면 colcon이 `setup.cfg`의 `[build_scripts]`를 무시하고 실행 파일 첫 줄에 `#!/usr/bin/python3`를 박습니다. 그래서 가상환경을 켜도 시스템 파이썬으로 돌아 `ModuleNotFoundError: No module named 'psycopg'`가 납니다. 가상환경이 필요 없는 `central` · 관제 노드 · `ros2 launch`는 그대로 `ros2 run` · `ros2 launch`로 띄웁니다.
+
+ROS와 `install/setup.bash`를 `source`한 **뒤에** 가상환경을 켭니다(모듈은 `install`에서 찾음). `--ros-args`는 `ros2 run` 때와 똑같이 뒤에 붙입니다.
+
+```bash
+source /opt/ros/jazzy/setup.bash && source "$IPONIC_WS/install/setup.bash"
+source ~/venv/iponic/bin/activate
+iponic_local                                   # 개인 도메인 + LOCALHOST
+python -m service_bridge.main --ros-args -p mode:=TEST
+```
+
+브리지 · central을 띄우는 터미널마다 `net_ds.sh`를 `source`합니다(`iponic_real` 또는 `iponic_local`). 브리지는 가상환경을 켠 뒤 같은 터미널에서 합니다.
+
+| 실행 | 명령 |
+|---|---|
+| 브리지(웹 포함) | `python -m service_bridge.main --ros-args -p mode:=NORMAL` |
+| 시험 DB 만들기 | `python -m service_bridge.tools.setup_db` |
+| 주문 보내기 | `python -m service_bridge.tools.order --account 1 --items 3:2,5:1` |
+| WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` |
+| 운반 건 직접 넘기기 | `python -m service_bridge.tools.submit_trip --items A:1,C:1` |
+| fleet 대역 | `python -m service_bridge.tools.fake_fleet` |
+| 기록 노드 | `IPONIC_LOGDB_DSN=service=ifp_log python -m log_recorder.main` |
+| 로그 DB 켜기 | `docker compose -f design/logdb/compose.yaml up -d` (안내: `design/logdb/README.md`, `pc/log_recorder/README.md`) |
+| 로그 받는 서비스 | `python -m log_ingest.server --config /etc/iponic/log_ingest/server.toml` (안내: `pc/log_ingest/README.md`) |
+| 로그 보내는 도구 | `python3 -m log_ingest.sender --config ~/.config/iponic/log_ingest/sender.toml [--once]` |
+
+손으로 한 바퀴 시험(터미널 넷, 모두 위처럼 준비, 저장소 폴더에서):
+
+```bash
+bash tools/db/setup_db_secrets.sh   # 처음 한 번 (DB보다 먼저)
+docker compose -f design/db/compose.yaml up -d --force-recreate   # 처음 한 번
+export IPONIC_DB_DSN=service=ifp_test   # 기본 주소는 없음. 없으면 브리지 · 도구가 바로 멈춤
+python -m service_bridge.tools.setup_db   # IPONIC_DB_DSN의 *_test DB를 지우고 다시 만듦
+python -m service_bridge.main --ros-args -p mode:=TEST     # 브리지 대신 python -m service_bridge.tools.board_trips_stub [--trips FILE.json] [--mode TEST|NORMAL]도 됨(--mode 없으면 TEST)
+ros2 run central central
+python -m service_bridge.tools.fake_fleet     # 매개변수 step_s · duplicate_every_report · missing
+python -m service_bridge.tools.submit_trip --items A:1,C:1
+```
+
+central은 브리지의 `/bridge/list_board_trips`와 `/system/mode`가 보여야 실행 중이 됩니다. 브리지 없이 central이나 가짜 시나리오(`use_fake:=true`)를 돌릴 때는 위 브리지 줄 대신 `board_trips_stub`(DB 없는 브리지 대역. 목록 · `Hello` · `ReportTrip` · `ReportCommand`에 답하고, 새 central `boot_id`마다 `SetRunMode`를 보냄(기본 `RUN`). `/system/mode`는 `--mode TEST|NORMAL`로 정하고 기본은 TEST를 냄. 진짜 브리지와 같은 도메인 금지)을 띄웁니다. central은 목록과 작업 모드를 둘 다 받아야 실행 중이 됩니다. `setup_db`는 seed로 작업 모드를 `RUN`으로 두지만, seed 없이 만든 DB는 `PAUSE`(정지)라 관리자 화면에서 먼저 [작업 시작]을 눌러야 배정 · 주문이 흐릅니다. `setup_db`는 DB 이름이 `_test`로 끝날 때만 돕니다. `fake_fleet`은 관제의 `fleet_manager_node`와 같이 켜지 않습니다.
+
+## 실행
+
+도메인 6은 로봇 네트워크(실물 망)이고, 모든 장치가 디스커버리 서버로 서로 찾습니다(IR-81 · IR-82, [디스커버리 서버 안내](설계/디스커버리_서버_안내.md)). 혼자 시험할 때는 반드시 다른 도메인 · `LOCALHOST` · 서버 없음으로 띄웁니다.
+
+```bash
+FLEET_DOMAIN_ID=43 FLEET_LOCAL=1 source "$IPONIC_REPO/tools/net/net_ds.sh"   # 또는 iponic_local
+ros2 launch iponic_bringup pc.launch.py use_fake:=true scenario:=real_three_orders
+```
+
+`fake_central:=true`(기본)이면 `pc.launch.py`가 가짜 브리지(`fake_robots` `fake_bridge_node`, `/system/mode` TEST)를 같이 띄웁니다(개인 레포 판. 팀 판은 브리지 대역 `board_trips_stub`). `fake_bridge:=false`면 대신 브리지 대역을 띄우고, 둘을 함께 띄우지는 않습니다. 진짜 브리지를 쓰거나 대역을 따로 띄울 때는 `fake_bridge:=false bridge_stub:=false`를 줍니다. 대역도 브리지도 없으면 관제는 `/system/mode`를 받지 못해 5초마다 `MODE_WAIT` 로그만 남기고 배정 · 로봇 목표를 내지 않습니다(IR-73). 모드를 받은 뒤에는 Pode가 모두 그 모드를 보고하거나 2초가 지나면 배정을 엽니다. 그 뒤에도 로봇마다 그 로봇이 같은 모드를 보고할 때까지 그 로봇에는 새 목표를 보내지 않습니다(IR-72).
+
+가짜 시나리오(`real_*` 제외) 전부를 브리지 대역(`board_trips_stub`)과 함께 돌려 판정 줄을 모으려면 `tools/sim/run_scenarios.sh [-j 동시수=3] [-d 시작도메인=81] <결과 폴더> [시나리오...]`를 씁니다(시나리오마다 도메인 하나, 빌드 뒤 실행. 시작 도메인이 브리지 pytest 도메인 93 · 94나 진짜 브리지 도메인과 겹치지 않게 함).
+
+ROS 없이 관제 로직만 시험할 때(저장소 폴더에서). 가상환경의 이름 · 위치는 사람마다 다를 수 있으니 `<내 가상환경 폴더>`에 각자의 폴더를 넣습니다(위 예는 `~/venv/iponic`):
+
+```bash
+cd "$IPONIC_REPO"
+source <내 가상환경 폴더>/bin/activate                # 예: source ~/venv/iponic/bin/activate
+python -m pip install -r requirements-dev.txt  # CI와 같은 버전의 ruff · pytest · numpy · PyYAML
+PYTHONPATH=pc/fleet_core python -m pytest pc/fleet_core/test -q
+```
+
+## 규칙
+
+- 개발 기준 브랜치는 `dev`입니다. 작업 브랜치는 `dev`에서 만들고 PR로 병합합니다. 브랜치 · PR · 버전 규칙은 [브랜치 운영 안내](브랜치_운영_안내.md)를 따릅니다.
+- 브랜치는 `feat/…` `fix/…` `docs/…` `test/…` `refactor/…`, 커밋은 Conventional Commits.
+- 인터페이스 이름·타입·QoS는 `interfaces/fleet_interfaces/contract.yaml`이 원본입니다.
+- 로봇마다 다른 값(초기 위치, 도킹 보정, 카메라 보정, 팔 오프셋 등)은 코드나 브랜치에 두지 않고 `config/robots.yaml`의 그 로봇 항목에 둡니다. 장치가 누구인지는 저장소 밖 `~/.iponic_env`의 `ROBOT_NS`로 정합니다.
+- Python 패키지 `setup.py`에는 `tests_require=['pytest']`를 넣습니다. 없으면 colcon이 시험을 한 건도 돌리지 않습니다.
+
+## 이름 규칙
+
+| 대상 | 규칙 | 예 |
+|---|---|---|
+| 패키지 | snake_case, 앞말은 역할 | `fleet_core`, `pode_fsm` |
+| 실행 파일 | 노드 이름 + `_node` | `fleet_manager_node` |
+| 로봇별 노드 | 이름은 같게, namespace로 구분 | `/pode1/pode_fsm` |
+| 토픽·서비스·액션 | `/{주인}/{무엇}` | `/fleet/zones`, `/pode2/move_to` |
+| 로봇 ID | 소문자 + 번호 | `pode1`, `arm_ship` |
+| 지점·구역 ID | 데이터에만 쓰고 ROS 이름에 넣지 않음 | `P-3`, `WORK` |
+| 타입 | PascalCase, 목록은 `~Array` | `ZoneStateArray` |
+| 상수·이벤트 코드 | UPPER_SNAKE | `STATE_MOVING`, `GOAL_RETRY` |
+| 파라미터 | snake_case + 단위 | `release_distance_m` |
+| launch | `{장치}.launch.py` | `pc.launch.py` |
+| 브랜치 | `feat/` `fix/` `docs/` `test/` `refactor/` (+ 이슈 번호) | `feat/TT-25-report-trip` |
+# 시험 단계 안내: 어느 단계에서 확인할지 고르기
+
+- 정한 날: 2026-12-09 (사용자 지시)
+- 읽는 때: 판(시험 실행)을 설계하거나, 받은 명령에 판이 들어 있을 때 **판 기준을 적기 전에** 먼저 읽는다.
+- 까닭: Gazebo 판이 거의 실시간이라 시간이 많이 든다. 현업처럼 가장 싼 단계에서 먼저 걸러, Gazebo는 꼭 필요한 확인에만 쓴다.
+
+## 1. 원칙
+
+가장 싼 단계에서 먼저 확인하고, 그 단계로 확인할 수 없는 것만 다음 단계로 올린다.
+
+| 순서 | 단계 | 무엇을 확인하나 | 속도 |
+|---|---|---|---|
+| 1 | 단위 시험 | 함수 · 규칙 하나하나 | 몇 초 |
+| 2 | 헤드리스(가짜 로봇, 팀 `tools/sim/run_scenarios.sh`, 개인 헤드리스 판) | 관제 · 교통 · 배정 · 비키기 판단 · 시간 계획 · 재시작 · 모드 | 실시간보다 빠름, 여러 개 동시 |
+| 3 | 로그 재생(rosbag) | 위치 추정 · 인식 · 실물에서 생긴 일 다시 보기 | 빠름 |
+| 4 | Gazebo | Nav2 · 라이다 · 몸 접촉이 결과를 바꾸는 것 | 거의 실시간 |
+| 5 | 실물 | 최종 판정 | 가장 느림 |
+
+## 2. 규칙
+
+1. **관제 로직은 헤드리스로 본판을 돌린다.** 배정 · 구역 · 비키기 판단 · 시간 계획(ETA) · 재시작 · 모드 같은 판단은 헤드리스에서 A/B와 통계를 낸다. Gazebo는 Nav2 · 센서 · 몸 접촉이 결과를 바꾸는 부분만, 마지막 확인 몇 판으로 쓴다.
+2. **Gazebo 장면은 잘게 쪼갠다.** 문제가 한 구간이면 그 구간만 재현하는 짧은 장면을 먼저 쓴다(예: `oe3`, `e3_box`). 주문 8건 전체 게임(fleet8 · gz_v7)은 병합 전 최종 확인에만 쓴다.
+3. **판 수는 일의 무게에 맞춘다.** 새로 적는 기준부터 적용하고, 이미 커밋한 기준은 바꾸지 않는다.
+
+   | 일의 무게 | 칸마다 판 수 |
+   |---|---|
+   | 결정에 쓰는 판(컨트롤러 선택, main 기본값 바꾸기) | 10 |
+   | 작은 고침 확인 | 5 |
+   | 병합 · 동기화 뒤 회귀 확인 | 1 ~ 3 |
+
+4. **조기 종료 규칙을 기준에 같이 적는다.** 예: 앞 3판이 모두 같은 실패면 멈춘다. "같은 실패 두 번이면 멈추고 기록"은 그대로 지킨다.
+5. **Gazebo를 실시간보다 빠르게(RTF > 1) 돌리는 것은 관제 로직 판에만 쓴다.** 컨트롤러 비교(MPPI처럼 계산 시간이 주행 품질에 영향을 주는 것)는 실시간으로 돌린다.
+6. **판 설계 보고에 "왜 이 단계인지" 한 줄을 적는다.** 예: "몸 접촉이 결과를 바꿔 Gazebo", "구역 판단만 보므로 헤드리스".
+
+## 3. 그대로 지키는 것
+
+- 판 전에 기준을 커밋하고, 결과를 본 뒤 바꾸지 않는다.
+- 안전 검사를 느슨하게 하지 않는다.
+- Gazebo는 한 PC에서 한 번에 하나, 메모리 안전장치를 켠다. 학원에서는 다른 ROS 도메인 + localhost로 돌리고, 실물 토픽이 보이면 멈춘다.
+# 통신 규칙
+
+- 버전 v1.13 (2026-12-10). 사람과 AI(Claude · ChatGPT 등)가 **ROS 2 노드 사이 통신 코드를 쓰거나 고칠 때** 따르는 규칙입니다.
+- **적용 범위:** 서비스 브리지 · central · fleet · 로봇 노드(Pode · Phody · Phony) 사이의 토픽 · 서비스 · 액션과 `fleet_interfaces` 정의. 화면 ↔ 웹(HTTP · WS)은 IR-50번대만 적용합니다.
+- **적용 밖:** 화면 디자인, DB 스키마, 영상 전송(ROS 2 밖). 이 작업만 한다면 이 문서는 읽지 않아도 됩니다.
+- 함께 볼 문서: [인터페이스 명세](인터페이스_명세.md)(이름 · 타입 · 정의), [설계 검토 사항](설계_검토_사항.md)(미확정 항목), [개발 규칙](../개발_규칙.md)(빌드 · 실행), [ROS 2 QoS 호환과 통신 안내](ROS2_QoS_통신_안내.md)(이 규칙의 배경 해설과 예제. 다르면 이 문서를 따름), [디스커버리 서버 안내](디스커버리_서버_안내.md)(IR-81 · IR-82의 설정 방법).
+- 규칙 번호 `IR-nn`은 코드 리뷰 · 커밋 메시지에서 그대로 인용합니다. 근거의 "결정 #n"은 검토 기록(커밋 `869c359`의 `docs/통신_규칙_인터페이스_검토.md` 3장)의 번호입니다.
+
+## 요약 (먼저 읽기)
+
+1. 이름 · 타입 · QoS는 `contract.yaml`이 원본이다. 코드에 이름을 직접 쓰지 않는다. (IR-01)
+2. 한 번 보내고 끝나는 토픽은 쓰지 않는다. 요청은 서비스, 결과 보고는 `Report*` 서비스다. (IR-10 ~ IR-12)
+3. 모든 요청 · 보고에 번호를 붙이고, 받는 쪽은 같은 번호를 한 번만 반영한다. (IR-20)
+4. 로봇 명령은 "켜기/끄기 전환"이 아니라 목표 값으로 보낸다. (IR-21)
+5. 서비스는 비동기로 부르고 콜백 그룹을 나눈다. 콜백 안에서 블로킹 호출을 하지 않는다. (IR-30 · IR-31)
+6. 시간 한도 · 다시 보내기는 IR-40 표를 따른다.
+7. 관리 명령은 "접수 응답 + `ReportCommand` 결과 보고" 두 단계다. 시간 초과는 실패가 아니라 "결과 모름"이다. (IR-60 ~ IR-62)
+8. 노드는 다시 켜질 수 있다고 가정한다. 켜지면 지금 상태를 다시 받고 나서 움직인다. (IR-70 ~ IR-73)
+9. 실물 망은 도메인 6 + 디스커버리 서버(`tools/net/net_ds.sh` 한 곳)로 찾는다. 같은 서버면 도메인이 달라도 섞이므로 혼자 하는 시험은 서버 없이 LOCALHOST로 돌리고, 이름은 시스템 전체에서 겹치지 않게 한다. (IR-81 ~ IR-83)
+10. 인터페이스를 바꾸면 `contract.yaml` · 명세 · (필요하면) 이 규칙을 같은 커밋에서 고친다. (IR-90)
+11. [설계 검토 사항](설계_검토_사항.md)에 "열림"인 항목은 짐작해서 구현하지 않고 먼저 묻는다. (IR-92)
+
+## 1. 원본과 이름
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-01 | 토픽 · 서비스 · 액션의 이름 · 타입 · QoS는 `interfaces/fleet_interfaces/contract.yaml`이 원본이다. 노드는 contract에서 읽고, 코드에 이름 문자열을 따로 적지 않는다. 명세 문서와 contract가 다르면 contract를 따르고 문서를 고친다. | 결정 #16 · #17 |
+| IR-02 | 정의는 `fleet_interfaces` 패키지 하나에 둔다. contract 안에서 구역(로봇 ↔ fleet · 브리지 ↔ central · 브리지 ↔ fleet · 상태판 · 알림)을 나누고, 바꾼 구역을 contract 변경 이력에 적는다. | 결정 #17 |
+| IR-03 | 로봇 이름은 `config/robots.yaml` 한 표가 원본이다: `pode1` ~ `pode3`, `arm_left` · `arm_right`(Phody), `arm_ship`(Phony). | 결정 #31 |
+| IR-04 | 운반 건 번호 `trip_id`는 웹이 만든다. fleet 메시지의 칸 이름 `order_id`에는 `trip_id` 값을 넣는다. 상품은 `OrderItem.kind`(상품 코드)로 주고받는다. | 결정 #2 · #35 |
+| IR-05 | 사유 코드는 contract의 사유 코드 표 한 곳에서만 새로 만든다. DB CHECK와 로봇 `detail` 코드도 같은 이름을 쓴다. 바깥(웹 · DB)으로 나가는 취소 철자는 `CANCELLED`다. | 결정 #18 · #37 |
+
+## 2. 메시지 종류별 방식
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-10 | 메시지는 아래 표에서 종류를 먼저 고르고, 그 종류의 방식과 QoS를 쓴다. 토픽마다 따로 정하지 않는다. | 결정 #33 |
+| IR-11 | **한 번 보내고 끝나는 토픽은 쓰지 않는다.** 받는 쪽이 준비되기 전 메시지는 잃는다(사전 시험: 같은 PC에서도 50/50). 한 번 보내야 하는 것은 서비스로, 상태는 주기적으로 다시 보내는 토픽으로 한다. | 사전 시험 L-01 |
+| IR-12 | 결과 · 진행 · 알림 보고는 `Report*` 서비스(`ReportTrip` · `ReportCommand` · `ReportEvent`)로 보낸다. 브리지는 DB에 쓴 뒤 응답한다. | 결정 #18 · #25 · #28 |
+
+| 종류 | 방식 | QoS |
+|---|---|---|
+| 한 번 보내는 요청 | 서비스 + 곧바로 접수 응답 | 서비스 기본 |
+| 결과 · 진행 · 알림 보고 | `Report*` 서비스, 응답 없으면 같은 번호로 다시 (포기하지 않음) | 서비스 기본 |
+| 오래 걸리는 작업 | 액션 | 액션 기본 |
+| 지금 값 (상태판) | 토픽, 바뀔 때와 주기적으로 발행 | LATCHED: reliable · transient_local · depth 1 |
+| 주기 상태 | 토픽, 받는 쪽은 최신 값만 | STATE: best_effort · volatile · depth 5 |
+| 기록용 사건 | 토픽 (WARN 이상은 `ReportEvent`로도) | EVENT: reliable · volatile · depth 50 |
+| 관제 신호 | 토픽, 0.5초 주기, 1.5초 끊기면 로봇이 멈춤 | HEARTBEAT: reliable · volatile · depth 1 |
+| 영상 | ROS 2 밖 (GStreamer, UDP) | — |
+
+## 3. 번호와 중복
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-20 | 모든 요청에 보내는 쪽이 만든 번호(`request_id`, UUID 문자열)를 넣는다. 받는 쪽은 같은 번호를 한 번만 반영하고 같은 결과를 돌려준다. 그래서 "응답이 없으면 같은 번호로 다시 보냄" 한 줄로 재시도가 끝난다. | 결정 #25 · #34 |
+| IR-21 | 로봇 명령은 목표 값으로 보낸다 (`set_lock(locked=true)`). 증감 · 전환 명령을 만들지 않는다. 로봇은 최근 32건의 `request_id`를 60초 기억한다. | 결정 #25 ⑦ |
+| IR-22 | `ReportTrip` 번호는 `(report_epoch, report_n)`이다. fleet은 켜질 때 `Hello`로 `epoch`를 받고, 받기 전에는 `Report*`를 보내지 않는다. `report_n`은 fleet 안에서 1씩 늘린다. | 결정 #18 · #36 |
+| IR-23 | 보고에는 늘 **지금 상태 전체**를 싣는다(상태 · 누적 `placed` · `missing`). 기다리는 보고가 있으면 최신 상태로 바꿔 끼우고 새 `n`을 붙인다. | 결정 #18 · #34 |
+| IR-24 | 웹은 운반 건마다 더 큰 번호만 반영한다. 같거나 더 작은 번호는 아무것도 바꾸지 않고 `DUPLICATE`로 답한다(재전송 · 재시작 이전의 늦은 보고). 번호는 더 크지만 허용되지 않는 전이(주문 DB 설계 5절 "허용 전이")는 덮어쓰지 않고 `LATE_REPORT`로 남긴다. 보고의 `epoch`가 지금 세대와 다르거나 세션이 없으면(다른 세대의 보고) 번호를 보기 전에 아무것도 바꾸지 않고 `LATE_REPORT`(사유 `STALE_EPOCH`)로 남긴다. 판정 순서는 세대 막기 → 번호 비교 → 값 검사 → 전이 검사다. 셋 다 `accepted=true`로 답해 다시 보내지 않게 한다. | 결정 #12 · #18, SB-01 · SB-03 (2026-11-24 확정) |
+| IR-25 | 늦게 온 메시지는 시각이 아니라 번호로 가린다. 상태 값의 순서로도 가리지 않는다(접수됨 복귀가 정상 전이). | 결정 #18 · #36 |
+
+## 4. 구현
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-30 | 서비스는 비동기로 부르고(`call_async`), 응답 콜백은 별도 콜백 그룹(MultiThreadedExecutor)에 둔다. | 결정 #34, 브리지 시험 IT-01 |
+| IR-31 | 콜백 안에서 다른 서비스를 동기로 부르거나 기다리지 않는다. 블로킹 호출이나 DB 락을 잡은 채 응답을 기다리지 않는다. (교착 시험에서 실제로 멈춤) | 결정 #34, IT-01 |
+| IR-32 | 서비스를 부르기 전 `wait_for_service`는 5초 이상 기다린다. | 결정 #34 |
+| IR-33 | 발행 쪽과 구독 쪽은 같은 QoS 프로필을 쓴다. LATCHED 토픽을 구독할 때도 transient_local로 받아야 켜진 뒤 마지막 값을 받는다. | 결정 #33 |
+| IR-34 | 상태 토픽은 주기적으로 다시 보낸다(로봇 상태 초당 5번 안팎). 받는 쪽은 1.5초 넘게 끊겼다가 다시 오면 "다시 연결"로 본다. | 결정 #26 · #30 |
+
+## 5. 시간 한도 · 다시 보내기
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-40 | 아래 표를 따른다. 값은 임시이며 통합 시험 뒤 확정한다(설계 검토 사항). | 결정 #34 · #25 ⑥ |
+| IR-41 | 다시 보낼 때 ±20% 무작위 지연을 두고, 노드별 동시 요청 수에 상한을 둔다. 한도를 넘긴 요청은 클라이언트가 버린다(`remove_pending_request`). | 결정 #34 |
+| IR-42 | 시계는 관제 PC 기준으로 맞춘다(chrony). `stamp`는 보내는 쪽 시각이다. | 결정 #36 |
+
+| 구간 | 응답 한도 | 다시 보내기 | 실패하면 |
+|---|---|---|---|
+| 서비스 준비 대기 | 5초 이상 | — | 연결 안 됨 표시 |
+| 브리지 → central · fleet 요청 | 2초 | 1초 간격, 첫 요청 포함 5번 | 화면에 표시 |
+| fleet → 로봇 관리 명령 | 2초 | 1초 간격, 첫 요청 포함 5번 | 약 15초 뒤 `ReportCommand` UNCONFIRMED (`ROBOT_TIMEOUT`) |
+| 관리 명령 끝 상태 확정 | fleet이 로봇에 처음 요청한 때부터 30초 | 늦은 응답 · `/fleet/robots` 관측으로 한 번만 | TIMEOUT 확정 + 알림 |
+| `Report*` | 3초 | 1 → 2 → 4초, 최대 10초 간격, 포기하지 않음, 같은 운반 건은 순서대로 | 계속 다시 보냄 |
+| `ReportCommand` | `ReportTrip` 값을 따름(3초, 1 → 2 → 4초, 최대 10초 간격, 포기하지 않음). Hello 뒤에만 보내고 IR-41 동시 한도에는 세지 않음 | 〃 | 계속 다시 보냄 |
+| `CheckStock` | 3초 | — | 담기를 시작하지 않고 기다리며 알림 |
+
+## 6. 화면 ↔ 웹 (HTTP · WS)
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-50 | 주문 · 취소 · 관리 명령 요청에는 `Idempotency-Key`를 넣고, 같은 키면 같은 결과(관리 명령은 같은 `request_id`)를 돌려준다. 주문 · 관리 명령은 202 접수 후 결과를 WS 사건으로 보낸다. HTTP 한도 2초. | 결정 #32 · #34 |
+| IR-51 | WS는 "상태"(최신 값만, 순번 없음)와 "사건"(DB 순번 `seq`, `since_seq`로 다시 받기) 두 가지다. 겉모양은 `{type, seq(사건만), ts, data}`. 연결하면 첫 메시지로 스냅샷. | 결정 #32 |
+| IR-52 | 고객 WS에는 자기 주문 · 재고만, 고객 말로 바꿔 보낸다. 내부 상태 말 · 장애 사정은 싣지 않는다. | 결정 #32 |
+
+## 7. 역할과 상태의 주인
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-55 | 운영 DB(주문 · 재고 · 운반 건 · 알림 등)의 주인은 웹이다. central은 운영 DB가 없고 웹과의 창구 · 주문판만 맡는다. 로봇 상태 · 이벤트 로그는 개발과 장애 분석에 쓰도록 운영 DB와 **나눈 로그 DB**에 기록한다. 로그는 짧은 시간에 많이 생기고 ROS 2 토픽 · 서비스를 받아 바로 써야 하므로 운영 DB와 나눈다. 로그 DB의 값으로 운영 상태를 정하거나 바꾸지 않는다(IR-57). 위치 · 종류 · 기록 노드는 Q-22. | 결정 #1 · #24, 사용자 결정 2026-11-25 |
+| IR-56 | 업무 명령(이동 · 도킹 · 담기 · 교환 · 정지 · 이어서 하기)과 관리 명령은 모두 fleet이 로봇에 보낸다. central은 로봇에 직접 명령하지 않는다. | 결정 #24 |
+| IR-57 | 상태의 주인은 하나다. 로봇은 몸 상태(이동 · 도킹 · 충전 · 오류 · 막힘 · 락 등), fleet은 업무 단계와 운반 건 상태를 정하고 `ReportTrip`으로 보고한다. 고객 취소는 웹이 직접 기록한다. 같은 값을 두 곳에서 정하지 않는다. | 결정 #22 · #24 · #29 |
+
+## 8. 관리 명령
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-60 | 관리 명령은 두 단계다. ① 브리지 → fleet 서비스는 fleet 자기 판단만 담아 곧바로 응답(`accepted` · `reason` · `request_id` · `detail`) ② 최종 결과는 fleet → 브리지 `ReportCommand`. 로봇에 보내지 않는 명령도 처리 직후 `ReportCommand`를 한 번 보낸다. | 결정 #25 |
+| IR-61 | fleet이 먼저 판단하고, 로봇 노드가 마지막 안전장치로 한 번 더 판단한다. 로봇의 거절은 서비스 응답으로 받고, 상태 토픽으로 거절을 알리지 않는다. **예외(IR-93, 설계 검토 사항 Q-26, 2026-12-02):** 개발자 강제 종료 `force_partial`(`TripCommand`)을 담는 중이면서 팔 상태를 모를 때(앱 비정상 종료 · 통신 끊김) 받는다. 이때는 팔 쪽의 마지막 판단 없이 fleet이 정한다. 대신 사람의 안전 확인("팔이 멈추고 작업 구역이 빈 것을 확인했다")을 입력으로 받은 뒤에만 보낸다. 추가 권한 조건은 두지 않는다. 팔 상태가 보이는 담는 중은 받지 않는다(앱의 `OPERATOR_ABORT` 길). | 결정 #7 · #25, Q-26, 로드맵 D-05f-1 · D-05f-3(2026-12-01 토의), #5 설계 Q7 |
+| IR-62 | `ROBOT_TIMEOUT`은 실패가 아니라 "결과 모름"(UNCONFIRMED)이다. 늦은 응답이나 `/fleet/robots` 관측으로 끝 상태를 한 번만 정하고, 30초 안에 못 정하면 TIMEOUT으로 확정하고 알린다. | 결정 #25 ⑥ |
+| IR-63 | 시험용 강제 입력(`force`)은 시험 모드에서만 받는다. 정상 운영이면 `NOT_TEST_MODE`로 거절하고 기록한다. | 결정 #13 |
+
+## 9. 재시작과 모드
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-70 | 모든 노드는 다시 켜질 수 있다고 가정하고, 켜지면 지금 값을 다시 받고 나서 움직인다(LATCHED 토픽 + 켜질 때 확인 서비스). central은 켜지면 `CONNECTING`(브리지의 `list_board_trips` 서비스가 보이고 `/system/mode`를 한 번 받을 때까지) → `SYNCING`(끝나지 않은 운반 건 목록을 받아 주문판 세움. 목록과 함께 브리지가 `SetRunMode`로 보내는 작업 모드를 한 번 받아야 다음으로 감, 로드맵 #9) → `RUNNING` 순서를 지키고 `/central/state`로 알리며, `RUNNING`이 되기 전에는 `/central/orders`를 발행하지 않고 `SubmitTrip` · `ReportOrder`를 `accepted=false, reason="NOT_READY"`로 거절한다(브리지는 `NOT_READY`를 실패 횟수에 세지 않고 다시 보내므로, 이 사유 문자열도 규칙의 일부). fleet도 `ReportOrder`의 `NOT_READY`를 실패로 세지 않고 다시 보낸다(D-01, 응답 `reason`, contract 1.3). (2026-11-28 구현, 설계 검토 사항 Q-02 결정) | 결정 #11 · #23, 2026-11-28 central 재시작 설계 6.1 |
+| IR-71 | fleet은 켜지면 `Hello` → `ListOpenTrips`(끝나지 않은 운반 건, 처음 접수 시각 순) → 진행 재개 순서를 지킨다. 브리지는 직전 `epoch`에서 진행 중이던 운반 건을 상태별로 처리한다: 배정됨은 접수됨으로 되돌려 다시 배정하게 하고, 로봇 없는 담기 일시 중지는 그대로 두며, 담는 중 · 로봇 있는 일시 중지 · 운반 중은 보류(`FLEET_RESTART`)로 쓴다(설계 검토 사항 Q-04 결정, F-14). fleet의 `/bridge/list_open_trips`는 새 `epoch`를 실어 부르고, 지금 세대와 다르면 `INVALID_REQUEST`로 거절받는다. central의 `/bridge/list_board_trips`(`epoch=0`)에는 해당하지 않는다. 기억하지 못하는 상태를 짐작해 보고하지 않는다. central도 같은 방식으로 `list_board_trips`(`epoch=0`, 같은 `ListOpenTrips` 타입)로 끝나지 않은 운반 건을 접수 시각 순으로 받아 주문판을 세운 뒤에만 `RUNNING`이 된다. 목록을 못 받으면 1 → 2 → 4 → 8 → 10초(±20%) 간격으로 다시 부르고 포기하지 않는다(`TODO(Q-09)`) (2026-11-28 구현, 설계 검토 사항 Q-02 결정). | 결정 #14 · #24, 2026-11-28 central 재시작 설계 6.1 |
+| IR-72 | 로봇은 켜질 때 모드 `UNKNOWN`(모드를 받기 전 업무 목표는 `MODE_MISMATCH`로 거절), 강제 값 모두 지움, 락은 잠김으로 시작한다. 상태 보고에 `boot_id`를 실어 재시작을 알린다. `MODE_MISMATCH` 거절은 늘 켜 둔다. 그래서 모든 실행(개발 · 실물 시험 포함)에 `/system/mode`가 있어야 하고, 브리지 없이 개발할 때는 가짜 발행기로 낸다. 가짜 발행기는 `board_trips_stub`(`--mode TEST|NORMAL`, 기본 TEST)이다. `MODE_MISMATCH` 거절 늘 켬의 가짜 로봇 쪽(`mode_gate` 기본 true, 가짜 Pode)과 `pode_fsm`(`set_mode`에서만 `MODE_MISMATCH`를 내고 모드를 받기 전 목표는 아직 거절하지 않음)은 6회차 팀원 몫([스프린트 5회차 주문·운영 로드맵](../../reports/스프린트_5회차/주문-운영-로드맵.md) 7장 #10)이고, 그 전까지 가짜 로봇과 `pode_fsm`은 모드를 받기 전 목표를 거절하지 않는다 (2026-12-01 Q-24 결정). | 결정 #26 · #30, Q-24 |
+| IR-73 | 운영 모드의 원본은 브리지 하나다. 브리지가 `/system/mode`(LATCHED)로 내고, fleet · central은 자기 모드를 두지 않고 이 값을 따른다(비교하거나 연결을 거부하지 않는다). 받기 전에는 정상 실행하지 않고 기다리는 중임을 로그 · 상태로 알린다(central은 이미 그렇게 하고, 기다리는 동안 빠진 것(목록 서비스 · system mode)을 로그에 적는다. fleet의 모드 대기는 로드맵 #10 팀원 몫(6회차)이고, 그 전에는 fleet이 모드를 받기 전에도 배정함). fleet은 로봇(Pode · 팔)이 다시 연결될 때와 보고한 모드가 다를 때 `set_mode`를 부른다. 그래도 다르면 Pode는 배정에서 빼고, 팔은 그 작업대로 배차하지 않는다. 이때 사건 `ROBOT_MODE_MISMATCH`(WARN)를 낸다. 알림이 관리자 화면까지 가는 길 중 DB 알림 줄 → WS `alert_raised` · `alert_resolved`는 있다(2026-12-03, 로드맵 #5-2. 브리지 · 웹이 쓴 알림이 보이고, 닫는 버튼은 없음). fleet의 `ReportEvent`를 받아 알림 줄로 쓰는 브리지 쪽 처리는 아직 없고(`/bridge/report_event` 서버 코드 없음), 화면 방식은 Q-08 (2026-12-01 Q-24 결정. 팔 작업대 막기는 PR #28에서 구현(양팔). 출고대 막기 없음(알림만, 출고 팔도 `ROBOT_MODE_MISMATCH` 알림은 냄), 로드맵 8장 L-07). | 결정 #13 · #30, Q-24 |
+
+## 10. 실행 환경
+
+| 번호 | 규칙 | 근거 |
+|---|---|---|
+| IR-80 | ROS 2 Jazzy를 쓴다. | 개발 규칙 |
+| IR-81 | 로봇 네트워크(실물 망)는 `ROS_DOMAIN_ID=6`이고, 모든 노드가 디스커버리 서버로 서로 찾는다(`tools/net/net_ds.sh`). 혼자 하는 시험은 반드시 다른 도메인 · `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` · 서버 없음(`FLEET_LOCAL=1`)으로 띄운다. 여러 PC 통합 시험의 서버는 Q-18. | 개발 규칙, 2026-11-23 실물 시험(서버 없음: 늦게 합류한 Pode 격리 · 먼저 뜬 Pode 38 ~ 55초 멈춤, 서버 있음: 주문 4건 출고) |
+| IR-82 | 디스커버리 서버 목록(순서 = 서버 번호)은 `tools/net/net_ds.sh` 한 곳에서 정하고 모든 장치가 그대로 쓴다. 같은 서버에 붙은 노드는 도메인이 달라도 서로 보이므로, 토픽 · 서비스 · 액션 이름은 도메인과 관계없이 시스템 전체에서 겹치지 않게 한다(팔 스택 이름 공간은 Q-19). | 디스커버리 서버 안내 8절 (C4: 순서가 다르면 못 찾음, 같은 서버 · 다른 도메인이 섞임) |
+| IR-83 | 디스커버리 서버는 노드보다 먼저 켜져 늘 돌아야 한다. fleet PC(0번) · central PC(1번)에서 부팅 때 켠다(systemd). 서버가 모두 꺼진 동안 새로 뜬 노드는 상대를 찾지 못하므로, 노드는 이를 "연결 안 됨"으로 다루고 서버가 돌아오기를 기다린다(IR-32 · IR-70). 이미 찾은 노드끼리는 서버가 꺼져도 통신이 이어진다. | 디스커버리 서버 안내 6절 · 8절 (C2 · C3: 한쪽 서버로 새 노드가 찾음, C10: 두 서버 모두 꺼도 기존 통신 이어짐, C11: 두 서버 모두 꺼지면 새 노드는 못 찾음), Confluence 2절(2026-11-19 PC 시험) |
+
+## 11. 바꾸는 절차
+
+| 번호 | 규칙 |
+|---|---|
+| IR-90 | 인터페이스(이름 · 타입 · 칸 · QoS)를 바꾸면 `contract.yaml`, [인터페이스 명세](인터페이스_명세.md), 필요하면 이 규칙을 **같은 커밋**에서 고친다. 커밋 메시지에 바꾼 인터페이스 이름을 적는다. |
+| IR-91 | 새 사유 코드 · 새 상태 값은 명세의 표에 먼저 더하고 쓴다(IR-05). |
+| IR-92 | [설계 검토 사항](설계_검토_사항.md)에 "열림"인 항목에 걸리는 코드는 짐작해서 구현하지 않는다. 사람(사용자)에게 묻거나, 임시로 구현해야 하면 코드에 `TODO(Q-nn)`을 남긴다. |
+| IR-93 | 이 규칙을 지킬 수 없는 경우는 설계 검토 사항에 항목을 만들고 결정을 받은 뒤 예외로 적는다. 말없이 어기지 않는다. |
+
+## 변경 이력
+
+| 날짜 | 버전 | 내용 |
+|---|---|---|
+| 2026-12-10 | v1.13 | IR-24: 다른 세대의 보고를 번호 비교 전에 `LATE_REPORT`(`STALE_EPOCH`)로 막고 판정 순서를 적음(SB-01 변경, C-01). IR-71: 재시작 때 직전 epoch 건을 F-14 상태별로 처리(배정됨 → 접수됨, 로봇 없는 일시 중지 그대로, 나머지 보류)하고 `ListOpenTrips`의 세대 확인을 적음. contract 1.8(사유 코드 표 `late_report`) |
+| 2026-12-08 | v1.12 | contract 1.7: 관리 명령 `abort_trip` · `manual_ship`과 사건 코드 넷. 새 규칙 없음(IR-20 · IR-21 그대로) |
+| 2026-12-03 | v1.11 | IR-73: 관리자 화면까지 가는 길의 이름을 WS `alert_raised` · `alert_resolved`로 바로잡고, DB 알림 줄 → WS는 구현됨(로드맵 #5-2), `ReportEvent` → 알림 줄 처리는 아직 없음(Q-08)으로 적음 |
+| 2026-12-03 | v1.10 | IR-72: 가짜 발행기는 `board_trips_stub`(`--mode TEST\|NORMAL`, 기본 TEST), 가짜 로봇 · `pode_fsm`의 `MODE_MISMATCH` 거절은 6회차 팀원 몫. IR-73: 팔 작업대 막기는 PR #28 구현(양팔, 출고대 막기 없음), fleet 모드 대기는 6회차 팀원 몫, central은 대기 중 빠진 것을 로그에 적음(로드맵 #10). 최종 검토 보정: 출고 팔 문구(L-07), IR-72에 `pode_fsm` 추가 |
+| 2026-12-03 | v1.9 | IR-70: central `SYNCING` → `RUNNING`은 목록과 작업 모드(`SetRunMode`)를 둘 다 받아야 함(로드맵 #9 (가-2)) |
+| 2026-12-03 | v1.8 | IR-40 표에 `ReportCommand`는 `ReportTrip` 값을 따른다는 줄 추가(fleet 송신 구현, 스프린트 5회차 로드맵 #7). 새 규칙 아님 |
+| 2026-12-02 | v1.7 | IR-61 예외 추가(IR-93, 설계 검토 사항 Q-26): `force_partial`은 담는 중 팔 상태 모름일 때 로봇의 마지막 판단 없이 받고, 안전 확인 입력을 요구함(로드맵 D-05f-1 · D-05f-3). 코드 · contract 변경 없음 |
+| 2026-12-01 | v1.6 | IR-70: `ReportOrder`도 RUNNING 전에는 `NOT_READY`로 거절하고 fleet이 다시 보냄(D-01, contract 1.3 응답 `reason`) |
+| 2026-12-01 | v1.5 | IR-73을 Q-24 결정(스프린트 5회차 로드맵 D-14)대로: 모드 원본은 브리지 하나, fleet · central은 따르기만 하고 비교 · 연결 거부 없음, 받기 전에는 기다림, 모드가 다른 팔은 작업대 배차 막기, `ROBOT_MODE_MISMATCH` 알림. IR-72에 `MODE_MISMATCH` 거절을 늘 켬(가짜 발행기). IR-70 · IR-71의 "제안 구현"을 Q-02 결정으로. IR-70에 `ReportOrder` `NOT_READY` 미구현 표시(contract 1.3 · 로드맵 #2 · #3), IR-73에 fleet 모드 대기는 로드맵 #10 · 관리자 화면 길은 Q-08 표시 |
+| 2026-11-28 | v1.4 | (2026-12-01에 이력만 더함) IR-70 · IR-71: central 단계 `CONNECTING` → `SYNCING` → `RUNNING`, `/central/state`, `list_board_trips`로 주문판 세우기(contract 1.1, `2318ec9`), RUNNING 전 `NOT_READY` 사유 문자열(`9e5bd04`) |
+| 2026-11-25 | v1.3 | IR-55 정정: 웹이 주인인 DB를 운영 DB로 한정하고, 로봇 상태 · 이벤트 로그는 운영 DB와 나눈 로그 DB에 기록 (개발 · 장애 분석용, 빠르고 많은 기록). 남은 것은 설계 검토 사항 Q-22. (v1.2는 IR-24 정정, 별도 PR `docs/sb-confirm`) |
+| 2026-11-24 | v1.2 | IR-24를 SB-01 확정에 맞춤: 같거나 작은 번호는 바꾸지 않고 `DUPLICATE`, 더 큰 번호의 허용되지 않는 전이만 `LATE_REPORT` (서비스 브리지 기술 조사 7장) |
+| 2026-11-24 | v1.1 | 디스커버리 서버 반영: 요약 9번 새로(뒤 번호 하나씩 밀림), IR-81에 서버(실물 망은 서버, 혼자 시험은 서버 없음), IR-82 새로(서버 목록 한 곳 · 이름 겹침 금지), IR-83 새로(서버 먼저 · 늘 켬, 서버가 없을 때 노드 동작). 근거: 디스커버리 서버 안내 |
+| 2026-11-20 | v1.0 | 처음 작성. 통신 규칙 · 인터페이스 검토(결정 #1 ~ #37, 시험 근거)와 인터페이스 명세 초안 v0.1에서 규칙만 모음 |
+
+exec
+/bin/bash -lc "rg -n 'DOCK_FAILED|GOAL_RETRY|ROBOT_ISOLATED|comm_log|event_code' pc/fleet_core tools/real_pode/transport_cleaner" in /home/ane/ros2camp/wt/c-1214-pc
+exec
+/bin/bash -lc 'for f in ~/real_1214/step3/env.sh ~/real_1214/step3/start.sh ~/real_1214/step3/fleet_run.sh ~/real_1214/step3/judge3.py; do nl -ba "$f"; done' in /home/ane/ros2camp/wt/c-1214-pc
+exec
+/bin/bash -lc "nl -ba /tmp/claude-1000/s/523430480376/scratchpad/monday_readme.md | sed -n '130,175p'; nl -ba tools/real_pode/transport_cleaner/robots.sh; nl -ba tools/real_pode/transport_cleaner/fleet.sh" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+pc/fleet_core/test/test_zone_robot_error.py:33:    assert world.codes("pode2").count("ROBOT_ISOLATED") == 1
+pc/fleet_core/test/test_zone_robot_error.py:52:    isolated = [e for e in world.events if e.code == "ROBOT_ISOLATED" and e.robot == "pode1"]
+pc/fleet_core/test/test_zone_robot_error.py:113:    isolated = [e for e in replayed.events if e.code == "ROBOT_ISOLATED" and e.robot == "pode1"]
+pc/fleet_core/fleet_core/traffic/zone/base.py:223:            self._event("ERROR", "ROBOT_ISOLATED", f"{why}; holds {held}", m.name)
+pc/fleet_core/fleet_core/traffic/zone/base.py:232:            self._event("WARN", "GOAL_RETRY", f"{reason}, attempt {m.attempts}", m.name)
+pc/fleet_core/fleet_core/common/comm_log.py:73:        if not node.has_parameter("comm_log"):
+pc/fleet_core/fleet_core/common/comm_log.py:74:            node.declare_parameter("comm_log", True)
+pc/fleet_core/fleet_core/common/comm_log.py:75:        if not node.has_parameter("comm_log_dir"):
+pc/fleet_core/fleet_core/common/comm_log.py:76:            node.declare_parameter("comm_log_dir", DEFAULT_DIR)
+pc/fleet_core/fleet_core/common/comm_log.py:77:        self.enabled = bool(node.get_parameter("comm_log").value)
+pc/fleet_core/fleet_core/common/comm_log.py:78:        self.dir = os.path.expanduser(str(node.get_parameter("comm_log_dir").value))
+pc/fleet_core/fleet_core/common/comm_log.py:80:            node.get_logger().warning("comm log off (comm_log=false)")
+pc/fleet_core/fleet_core/common/comm_log.py:87:            self._writer = threading.Thread(target=self._run, name="comm_log_writer",
+pc/fleet_core/fleet_core/traffic/zone/redock.py:23:    def _dock_failed(self, m, reason: str = "DOCK_FAILED") -> None:
+pc/fleet_core/fleet_core/traffic/zone/redock.py:26:        if reason == "DOCK_FAILED":
+pc/fleet_core/test/test_zone_dock_front.py:95:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode1"), 120.0), world.log[-30:]
+pc/fleet_core/test/test_zone_dock_front.py:127:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode1"), 120.0), world.log[-30:]
+pc/fleet_core/test/test_zone_dock_front.py:200:        assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode1"), 30.0), \
+pc/fleet_core/test/test_zone_dock_front.py:253:    assert "GOAL_RETRY" in world.codes("pode1")
+pc/fleet_core/test/test_zone_dock_front.py:288:    assert world.codes("pode1").count("GOAL_RETRY") == limit
+pc/fleet_core/test/test_zone_dock_front.py:302:    assert "GOAL_RETRY" not in world.codes("pode1") and not world.sent(DockCmd, "pode1")
+pc/fleet_core/test/test_zone_dock_front.py:307:    assert "GOAL_RETRY" not in world.codes("pode1")
+pc/fleet_core/test/test_zone_wait_localizing.py:101:    assert "GOAL_RETRY" not in codes and "GOAL_FAILED" not in codes
+pc/fleet_core/test/test_zone_wait_localizing.py:178:    assert "GOAL_RETRY" in world.codes("pode2")
+pc/fleet_core/test/test_zone_wait_localizing.py:267:    assert "GOAL_RETRY" not in world.codes("pode2")
+pc/fleet_core/test/test_manager.py:259:    core.traffic.on_robot_fault("r2", "DOCK_FAILED")
+pc/fleet_core/test/test_manager.py:260:    assert (status(core, "r2").fault, status(core, "r2").fault_reason) == ("ERROR", "DOCK_FAILED")
+pc/fleet_core/test/test_comm_log.py:1:# ---- comm_log 줄 만들기 시험 (스레드 · 파일 없이) ----
+pc/fleet_core/test/test_comm_log.py:7:from fleet_core.common import comm_log
+pc/fleet_core/test/test_comm_log.py:8:from fleet_core.common.comm_log import NULL_COMM_LOG, CommLog
+pc/fleet_core/test/test_comm_log.py:249:    node = FakeNode({"comm_log": False, "comm_log_dir": "/tmp/x"})
+pc/fleet_core/test/test_comm_log.py:262:    assert node.warnings == ["comm log off (comm_log=false)"]
+pc/fleet_core/test/test_comm_log.py:266:    node = FakeNode({"comm_log": True, "comm_log_dir": "~/somewhere"})
+pc/fleet_core/test/test_comm_log.py:273:    monkeypatch.setattr(comm_log, "DEFAULT_DIR", "/tmp/patched_dir")
+pc/fleet_core/test/test_comm_log.py:276:    assert sorted(node.declared) == ["comm_log", "comm_log_dir"]
+pc/fleet_core/test/test_comm_log.py:277:    assert node.params["comm_log_dir"] == "/tmp/patched_dir"
+pc/fleet_core/test/test_comm_log.py:288:def test_null_comm_log():
+pc/fleet_core/test/test_comm_log.py:323:    node = FakeNode({"comm_log_dir": str(tmp_path / "logs"), **(params or {})})
+pc/fleet_core/test/test_comm_log.py:328:    node = FakeNode({"comm_log_dir": str(tmp_path / "a" / "b")})
+pc/fleet_core/test/test_comm_log.py:343:    log = CommLog(FakeNode({"comm_log_dir": "~/x"}), mode=lambda: "T", boot_id="b1")
+pc/fleet_core/test/test_comm_log.py:350:    monkeypatch.setattr(comm_log, "QUEUE_MAX", 2)
+pc/fleet_core/test/test_comm_log.py:362:    node = FakeNode({"comm_log_dir": str(tmp_path)})
+pc/fleet_core/test/test_comm_log.py:380:    node = FakeNode({"comm_log_dir": str(blocker)})
+pc/fleet_core/test/test_comm_log.py:416:    monkeypatch.setattr(comm_log, "SWEEP_S", 0.05)
+pc/fleet_core/test/test_comm_log.py:421:        clk.move(comm_log.LOST_MIN_S + 1)
+pc/fleet_core/test/test_comm_log.py:504:    log = CommLog(FakeNode({"comm_log_dir": str(tmp_path)}), mode=lambda: "T",
+pc/fleet_core/test/test_zone_situations.py:198:    assert codes.count("GOAL_RETRY") == world.params.move_retry_limit
+pc/fleet_core/test/test_zone_situations.py:199:    assert codes[-2:] == ["GOAL_FAILED", "ROBOT_ISOLATED"]
+pc/fleet_core/test/test_zone_plumbing.py:128:    retry = [e.detail for e in out if isinstance(e, EventOut) and e.code == "GOAL_RETRY"]
+pc/fleet_core/test/test_zone_plumbing.py:145:        if "ROBOT_ISOLATED" in codes:
+pc/fleet_core/test/test_zone_plumbing.py:148:    assert "ROBOT_ISOLATED" in codes, "it still gives up in the end"
+pc/fleet_core/test/test_zone_failures.py:67:    assert world.codes("pode2").count("GOAL_RETRY") == p.move_retry_limit
+pc/fleet_core/test/test_zone_failures.py:68:    assert world.codes("pode2")[-2:] == ["GOAL_FAILED", "ROBOT_ISOLATED"]
+pc/fleet_core/test/test_zone_failures.py:86:    assert "GOAL_RETRY" not in world.codes("pode2")
+pc/fleet_core/test/test_zone_failures.py:97:    assert "GOAL_RETRY" not in world.codes()
+pc/fleet_core/test/test_zone_failures.py:129:    assert world.codes("pode2").count("GOAL_RETRY") == 1 and not isolations(world)
+pc/fleet_core/test/test_zone_failures.py:177:    assert world.codes("pode2")[-2:] == ["GOAL_FAILED", "ROBOT_ISOLATED"]
+pc/fleet_core/test/test_zone_failures.py:203:    assert world.codes("pode2").count("GOAL_RETRY") == 1 and world.result_of(call) is None
+pc/fleet_core/test/test_zone_failures.py:234:    assert world.codes("pode2")[-2:] == ["GOAL_FAILED", "ROBOT_ISOLATED"]
+pc/fleet_core/test/test_zone_failures.py:265:        assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:283:    first = codes.index("GOAL_RETRY")
+pc/fleet_core/test/test_zone_failures.py:284:    assert codes[first:first + 5] == ["GOAL_RETRY", "ZONE_GRANTED", "DOCK_REAPPROACH",
+pc/fleet_core/test/test_zone_failures.py:290:    assert world.run_until(lambda: world.codes("pode2").count("GOAL_RETRY") == 2, 60.0)
+pc/fleet_core/test/test_zone_failures.py:291:    retries = [e.detail for e in world.events if e.code == "GOAL_RETRY"]
+pc/fleet_core/test/test_zone_failures.py:292:    assert retries == ["DOCK_FAILED, attempt 1", "DOCK_FAILED, attempt 2"], "each one counts"
+pc/fleet_core/test/test_zone_failures.py:313:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:326:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:339:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:353:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:364:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:380:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:414:    told = [e.detail for e in world.events if e.code in ("GOAL_RETRY", "GOAL_FAILED")]
+pc/fleet_core/test/test_zone_failures.py:415:    assert told == ["REJECTED, attempt 1", "DOCK_FAILED, attempt 2",
+pc/fleet_core/test/test_zone_failures.py:416:                    "DOCK_FAILED after 3 attempts"]
+pc/fleet_core/test/test_zone_failures.py:424:    told = [e.detail for e in world.events if e.code == "GOAL_RETRY"]
+pc/fleet_core/test/test_zone_failures.py:425:    assert told == ["DOCK_FAILED, attempt 1", "REJECTED, attempt 2"]
+pc/fleet_core/test/test_zone_failures.py:430:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:463:    assert "GOAL_RETRY" not in world.codes()
+pc/fleet_core/test/test_zone_failures.py:477:    assert "GOAL_RETRY" not in codes and "GOAL_FAILED" not in codes
+pc/fleet_core/test/test_zone_failures.py:493:    retry = [e.detail for e in world.events if e.code == "GOAL_RETRY"]
+pc/fleet_core/test/test_zone_failures.py:510:    assert "GOAL_RETRY" not in world.codes()
+pc/fleet_core/test/test_zone_at_target.py:58:    assert "GOAL_RETRY" not in codes, "standing at the end is not a failed attempt"
+pc/fleet_core/test/test_zone_at_target.py:76:    assert "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:86:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:110:    assert "RETREAT_WAIT" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:158:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:174:    assert "GOAL_ENDED_AT_TARGET" in world.codes("pode2") and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:202:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:211:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:219:    assert "GOAL_ENDED_AT_TARGET" not in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:247:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:258:    assert "GOAL_ENDED_AT_TARGET" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:271:    assert "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:298:    assert "GOAL_RETRY" in codes
+pc/fleet_core/test/test_zone_at_target.py:306:    assert "GOAL_ENDED_AT_TARGET" not in codes and "GOAL_RETRY" in codes
+pc/fleet_core/test/test_zone_at_target.py:398:    assert "GOAL_ENDED_AT_TARGET" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:413:    assert "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:421:    assert "GOAL_ENDED_AT_TARGET" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:437:    assert "GOAL_RETRY" not in world.codes("pode1")
+pc/fleet_core/test/test_manual_ship.py:629:    assert "ROBOT_ISOLATED" in codes(out)
+pc/fleet_core/test/test_zone_isolation.py:223:    assert world.codes("pode2").count("ROBOT_ISOLATED") == 1
+pc/fleet_core/test/test_contract.py:127:def test_contract_1_7_lists_the_new_event_codes(contract):
+pc/fleet_core/test/test_zone_move_orders.py:316:    assert "GOAL_STALLED" not in codes and "GOAL_RETRY" not in codes, "not a failed attempt"
+pc/fleet_core/test/test_zone_move_orders.py:376:    assert "GOAL_RETRY" not in codes and "GOAL_STALLED" not in codes
+pc/fleet_core/test/test_zone_move_orders.py:394:    assert "GOAL_ENDED_AT_TARGET" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_move_orders.py:476:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_watch.py:42:    assert [e.detail for e in world.events if e.code == "GOAL_RETRY"] == ["STALLED, attempt 1"]
+pc/fleet_core/test/test_zone_cleaning.py:183:    assert m.attempts == 0 and not w.events("GOAL_RETRY")
+pc/fleet_core/test/test_zone_cleaning.py:492:    assert not w.events("GOAL_RETRY") and not [
+pc/fleet_core/test/test_zone_cleaning.py:510:        assert any("NOT_AT_TARGET" in e.detail for e in w.events("GOAL_RETRY"))
+pc/fleet_core/test/test_zone_result_lost.py:66:    assert "GOAL_STALLED" not in codes and "GOAL_RETRY" not in codes, "nothing else settles it"
+pc/fleet_core/test/test_zone_result_lost.py:70:    assert "ROBOT_ISOLATED" in world.codes("pode2")
+pc/fleet_core/test/test_zone_result_lost.py:97:    assert world.codes("pode2")[-1] == "GOAL_RETRY"
+pc/fleet_core/test/test_zone_result_lost.py:153:    assert world.result_of(call) is None and world.codes("pode2")[-1] == "GOAL_RETRY"
+pc/fleet_core/test/test_zone_result_lost.py:170:    assert world.result_of(call) is None and world.codes("pode2")[-1] == "GOAL_RETRY"
+pc/fleet_core/test/test_zone_result_lost.py:262:    assert "GOAL_RETRY" not in world.codes("pode2")
+pc/fleet_core/test/test_zone_result_lost.py:275:    assert "GOAL_RETRY" in world.codes("pode2")
+pc/fleet_core/test/test_mode_wait.py:9:TROUBLE = ("GOAL_STALLED", "GOAL_RETRY", "GOAL_FAILED", "ROBOT_ISOLATED")
+pc/fleet_core/test/test_zone_clean_yield.py:505:    assert not w.events("GOAL_RETRY")
+
+ succeeded in 0ms:
+     1	# 3단계 공용 환경: 키트는 PC용 브랜치 fix/kit-two-robots-1214, PC 빌드는 C worktree, 시연 프로필
+     2	cd ~/ros2camp/wt/c-1214-pc || exit 1
+     3	export NAV2FLEET_WS_SETUP=$HOME/ros2camp/wt/c-1214/install/setup.bash
+     4	SUPER=1 source tools/real_pode/pc_env.sh || exit 1
+     5	export HOSTS="pode2=pinky@192.168.0.201 pode1=pinky@192.168.0.200 pode3=pinky@192.168.0.202" CLEANER=pode2
+     6	export PROFILE=$PWD/tools/real_pode/transport_cleaner/demo_1214.conf
+     7	K=$PWD/tools/real_pode/transport_cleaner
+     8	TAG=${TAG:-1214_s3}
+     1	#!/usr/bin/env bash
+     2	# 3단계 띄우기: 세 대(청소 pode2 P-1, 운반 pode1 P-2 · pode3 P-3) → 상태 → 경로 보고 (1) → bag costmap 구독. 주문 · 이동 없음
+     3	set -uo pipefail
+     4	source ~/real_1214/step3/env.sh
+     5	source ~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh > /dev/null
+     6	bat() { ssh $1 'cd ~/pinky_pro/build/pinky_bringup/build/lib && python3 -c "from pinky_bringup.pinky_battery import Battery; b = Battery(); print(f\"{b.battery_percentage():.1f} % {b.get_voltage():.3f} V\"); b.close()"'; }
+     7	echo "== $(date +%T) 판 앞 상태"
+     8	ok=1
+     9	for h in $P2 $P1 $P3; do
+    10	  echo "$h: $(ssh $h 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT; vcgencmd measure_temp; vcgencmd get_throttled' | tr '\n' ' ') 배터리 $(bat $h)"
+    11	  pode_ps $h > /dev/null; r=$?; echo "  pode_ps $r"; [ $r = 0 ] || ok=0
+    12	done
+    13	[ $ok = 1 ] || { echo "멈춤: 스택이나 ROS 프로세스가 남은 로봇이 있다"; exit 1; }
+    14	echo "== $(date +%T) robots.sh start $TAG (PROFILE demo_1214.conf, domain $ROS_DOMAIN_ID)"
+    15	$K/robots.sh start $TAG; rc=$?
+    16	echo "== $(date +%T) robots.sh start rc $rc"
+    17	$K/robots.sh status
+    18	echo "== $(date +%T) 경로 보고 (1)"
+    19	for r in pode2 pode1 pode3; do echo "$r: $(timeout 20 ros2 topic info /$r/move_plan 2>&1 | grep -E 'Publisher count|Unknown' | tr '\n' ' ') state $(pode_state $r)"; done
+    20	echo "== $(date +%T) bag costmap 구독 줄"
+    21	for h in $P2 $P1 $P3; do echo "$h: $(ssh $h "grep -oE \"Subscribed to topic '[^']*costmap[^']*'\" ~/nav2fleet_real/logs/bag_$TAG.log | sort -u | wc -l")줄"; done
+    22	exit $rc
+     1	#!/usr/bin/env bash
+     2	# 3단계 관제: 주문 W · O 도킹 → 주차. 모든 로봇이 주차해 IDLE이 되면 Ctrl+C
+     3	source ~/real_1214/step3/env.sh
+     4	echo "== $(date +%T) fleet.sh TAG=$TAG (OUT ${OUT:-~/iponic_runs/transport_cleaner})"
+     5	TAG=$TAG exec $K/fleet.sh
+     1	#!/usr/bin/env python3
+     2	"""3단계 관제 기록 집계: 통과 = DOCK_FAILED · 도크 GOAL_RETRY · ROBOT_ISOLATED 0, 주문 SHIPPED, 끝 상태는 따로 본다."""
+     3	import collections, json, sys
+     4	
+     5	KEY = {"DOCKED", "DOCK_FAILED", "GOAL_RETRY", "ROBOT_ISOLATED", "PARKED", "DOCK_QUEUED",
+     6	       "BLOCKED_WAIT", "NAV_CMD_LOST", "STALL", "RECOVERING"}
+     7	codes, status, lines = collections.Counter(), {}, []
+     8	for raw in open(sys.argv[1]):
+     9	    try:
+    10	        d = json.loads(raw)
+    11	    except ValueError:
+    12	        continue
+    13	    stack = [d]
+    14	    while stack:
+    15	        x = stack.pop()
+    16	        if isinstance(x, dict):
+    17	            c = x.get("code")
+    18	            if isinstance(c, str):
+    19	                codes[c] += 1
+    20	                if c in KEY or "FAIL" in c or "ISOLAT" in c:
+    21	                    lines.append((x.get("t") or x.get("stamp") or d.get("t") or d.get("time"), x.get("robot_id") or x.get("robot"),
+    22	                                  c, x.get("station_id") or x.get("dock_id") or "", x.get("detail") or ""))
+    23	            if "order_id" in x and isinstance(x.get("status"), str):
+    24	                status[x["order_id"]] = x["status"]
+    25	            stack.extend(x.values())
+    26	        elif isinstance(x, list):
+    27	            stack.extend(x)
+    28	print("code 수:", dict(sorted(codes.items())))
+    29	print("주문 마지막 상태:", status)
+    30	for l in lines:
+    31	    print(*l)
+    32	bad = {k: codes[k] for k in codes if k in ("DOCK_FAILED", "ROBOT_ISOLATED") or ("FAIL" in k)}
+    33	print("실패 code:", bad or "없음", "| GOAL_RETRY:", codes.get("GOAL_RETRY", 0))
+
+ succeeded in 0ms:
+   130	ros2 bag record --max-bag-size 90000000 -o bags/<TAG> \
+   131	  /<ns>/scan /<ns>/odom /<ns>/cmd_vel /<ns>/amcl_pose /<ns>/plan /<ns>/tf /<ns>/tf_static /<ns>/state
+   132	```
+   133	
+   134	- 판 뒤 PC로 가져와 GitHub Release에 올린다(개인 저장소 `PJW-1/roscamp-pode-drive`. 팀 저장소에 올리려면 `--repo`만 바꾼다. 어느 쪽에 올릴지는 사용자가 정한다):
+   135	
+   136	```bash
+   137	D=~/real_1214/bags; mkdir -p $D
+   138	for r in pode1=pinky@<pode1 주소> pode2=pinky@<pode2 주소> pode3=pinky@<pode3 주소>; do
+   139	  rsync -a "${r#*=}:nav2fleet_real/bags/<TAG>/" "$D/<TAG>_${r%%=*}/"; done
+   140	gh release view real-1214 --repo PJW-1/roscamp-pode-drive > /dev/null 2>&1 \
+   141	  || gh release create real-1214 --repo PJW-1/roscamp-pode-drive --title "12-14 학원 실물 bag" --notes "release/demo-1214 09793918e"
+   142	for f in $D/<TAG>_*/*; do                       # 조각마다 이름 앞에 판 · 로봇을 붙여 올린다(같은 이름 금지)
+   143	  n="$(basename "$(dirname "$f")")_$(basename "$f")"; cp "$f" "/tmp/$n" && gh release upload real-1214 "/tmp/$n" --repo PJW-1/roscamp-pode-drive && rm "/tmp/$n"
+   144	done
+   145	gh release view real-1214 --repo PJW-1/roscamp-pode-drive | grep -c '^asset'   # 올린 조각 수
+   146	```
+   147	
+   148	- 관제 기록(`OUT`의 `fleet_<TAG>.jsonl` · `run_<TAG>.log` · `result_<TAG>/`)도 같은 방법으로 `<TAG>_pc_` 이름을 붙여 올린다.
+   149	
+   150	## 3. 3단계: 도킹 W · O + 주차 P-1(천천히) · P-2
+   151	
+   152	시연 프로필(`tools/real_pode/transport_cleaner/demo_1214.conf`)로 띄운다. 설정 키와 한 줄 대안은 그 파일과 키트 README의 "월요일 시연 프로필" 절에 있다.
+   153	
+   154	```bash
+   155	cd ~/ros2camp/wt/release-1214/tools/real_pode/transport_cleaner
+   156	export PROFILE=$PWD/demo_1214.conf               # DOCK_MODE=wait, DOCK_FRONT=false, CLEAN_CORNER_R=0.12, NAV_CTL=a3g, NAV_PLANNER=(NavFn)
+   157	SUPER=1 source ../pc_env.sh
+   158	./robots.sh start 1214_s3 && ./robots.sh status  # 청소(P-1) → P-2 → P-3, 앞 로봇 IDLE 뒤 다음. 0이 아니면 아래로 가지 않는다
+   159	TAG=1214_s3 ./fleet.sh                           # 앞 줄이 성공했을 때만. 주문 W · O 도킹 → 주차. 모든 로봇이 주차해 IDLE이 되면 Ctrl+C
+   160	./robots.sh stop && ./robots.sh status           # 셋 모두 "없음"(bag도 여기서 닫힌다)
+   161	```
+   162	
+   163	- `robots.sh start`가 "시작 실패"로 끝나면 `./robots.sh stop && ./robots.sh status`로 세 대를 내린 뒤, 원인을 고치고 **새 TAG**로 다시 시작한다(같은 TAG는 `fleet.sh`가 거절한다: "이미 있다. TAG를 바꾼다").
+   164	- 지켜볼 것: 도크마다 관제 사건 `DOCKED at WORK` · `DOCKED at OUTBOUND`, 주차마다 `PARKED`. P-1(진열대 옆, 12-12 시뮬에서 몸 틈이 거의 0이었던 자리)은 한 사람이 옆에서 보고 닿을 것 같으면 `./robots.sh stop`.
+   165	- 통과: 도킹 실패 0(`DOCK_FAILED` · 도크 `GOAL_RETRY` · `ROBOT_ISOLATED` 모두 0), 주차한 로봇이 진열대 · 벽에 닿지 않음, 모든 로봇 IDLE로 끝남.
+   166	- 떨어지면: 대역 도킹이 15 cm 밖이라 실패하면 그 로봇의 위치 추정부터 다시 맞춘다(`/<ns>/initialpose`). 주차에서 진열대에 닿을 것 같으면 그 판을 멈추고, P-1에 로봇을 손으로 놓은 채 4단계로 간다.
+   167	
+   168	## 4. 4단계: 실물 팔과 운반 왕복
+   169	
+   170	3단계와 같고, 팔만 실물이다. 팔 쪽(JetCobot 세 대)은 팀이 띄운다. 관제는 가짜 팔을 띄우지 않는다.
+   171	
+   172	```bash
+   173	./robots.sh start 1214_s4 && ./robots.sh status  # 3단계 끝에 내렸으므로 다시 켠다(새 TAG). 0이 아니면 아래로 가지 않는다
+   174	FAKE_ARMS=none TAG=1214_s4 ./fleet.sh            # 프로필은 그대로, 팔만 실물. 모든 로봇이 주차해 IDLE이 되면 Ctrl+C
+   175	./robots.sh stop && ./robots.sh status           # 셋 모두 "없음"
+     1	#!/usr/bin/env bash
+     2	# 운반 2 + 청소 1 실물 판의 로봇 셋(또는 운반 1 + 청소 1의 둘)을 PC에서 ssh로 띄우고 내린다(안내: README.md)
+     3	#   robots.sh start TAG   # 로봇마다 bag → start.sh(DOCK_STUB=1, PEER_ROBOTS 셋) → cpu_log
+     4	#                         # 한 대씩: 시작 자리 순서(P-1 청소 → P-2 → P-3). 앞 로봇의 /<ns>/state가 IDLE이 된 뒤에 다음을 켠다
+     5	#                         # (IDLE_TIMEOUT 기본 90 s 안에 IDLE이 안 되면 거기서 멈추고 0이 아닌 값으로 끝난다. 켠 로봇은 그대로 둔다)
+     6	#                         # PARALLEL=1 robots.sh start TAG 는 예전처럼 세 대를 동시에 켠다
+     7	#                         # LOC_TRUST=0 robots.sh start TAG 는 세 대 모두 시작 자리 확인(loc_trust, 기본 켬)을 끈다
+     8	#                         # NAV_CTL · NAV_PLANNER · LOCAL_INFLATION을 주면 운반 로봇 start.sh 명령 앞에 붙인다(청소 로봇은 CLEANER_NAV=1일 때만)
+     9	#                         # 청소 로봇(CLEANER)은 길 유지(PLAN_KEEP)를 끈 채 켠다. CLEANER_PLAN_KEEP=1이면 켠 채(운반 로봇과 같게)
+    10	#                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
+    11	#   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
+    12	#   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
+    13	# HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다). 두 대면 둘만 적는다
+    14	# 시작 자리(v7, 북쪽): 청소 로봇 CLEANER(기본 pode2)는 집 P-1, 나머지 둘은 HOSTS에 적은 순서대로 P-2 · P-3
+    15	# 한 대라도 실패하면(ssh 포함) 0이 아닌 값으로 끝난다. 시험: test_robots.sh
+    16	set -uo pipefail
+    17	T0=$(date +%s%N)   # 부른 때(PC 시계, ns). start · stop의 순서는 이것으로 정한다
+    18	[[ $T0 =~ ^[0-9]{18,19}$ ]] || { echo "date가 숫자(ns)를 내지 않음: '$T0'"; exit 2; }
+    19	here=$(dirname "$(readlink -f "$0")")
+    20	# 프로필은 시작 스위치만 담으므로 start만 읽는다. stop · status(비상 정지)는 프로필을 읽지 않아 깨진 프로필이
+    21	# 닿는 로봇을 바꾸지 못한다(주소는 설정 파일 · 환경). 설정을 다 읽지 못하면 start만 멈추고 stop · status는 계속한다
+    22	[ "${1:-}" = start ] || unset PROFILE
+    23	if ! source "$here/conf.sh"; then
+    24	  [ "${1:-}" = start ] && exit 2
+    25	  echo "경고: 설정을 다 읽지 못했지만 ${1:-} 는 계속한다"
+    26	fi
+    27	source "$here/fleet_params.sh" || exit 2
+    28	declare -A HOST POSE SEEN
+    29	NAMES=()
+    30	[ -n "${HOSTS:-}" ] || { echo "HOSTS가 필요하다: pode1=pinky@<주소> pode2=... pode3=..."; exit 2; }
+    31	for pair in $HOSTS; do
+    32	  ns=${pair%%=*}; h=${pair#*=}
+    33	  [[ $pair == *=* && $ns =~ ^pode[0-9]+$ && $h =~ ^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$ && -z ${HOST[$ns]:-} && -z ${SEEN[${h#*@}]:-} ]] \
+    34	    || { echo "bad HOSTS entry (이름 · 주소는 겹치지 않아야 한다): $pair"; exit 2; }
+    35	  HOST[$ns]=$h; SEEN[${h#*@}]=1; NAMES+=("$ns")
+    36	done
+    37	[[ ${#NAMES[@]} == [23] ]] || { echo "HOSTS는 로봇 둘 또는 셋이어야 한다"; exit 2; }
+    38	CLEANER=${CLEANER:-pode2}
+    39	# 시작 자리는 start만 쓴다. stop · status는 CLEANER가 틀려도 세 대에 닿아야 한다
+    40	place() {
+    41	  [[ $CLEANER =~ ^pode[0-9]+$ && -n ${HOST[$CLEANER]:-} ]] \
+    42	    || { echo "CLEANER($CLEANER)가 HOSTS 안에 있어야 한다"; exit 2; }
+    43	  local spots=("0.38 0.10 1.5708" "0.64 0.10 1.5708") i=0 ns
+    44	  for ns in "${NAMES[@]}"; do
+    45	    if [ "$ns" = "$CLEANER" ]; then POSE[$ns]="0.12 0.10 1.5708"; else POSE[$ns]=${spots[$i]}; i=$((i + 1)); fi
+    46	  done
+    47	}
+    48	PEERS=$(IFS=,; echo "${NAMES[*]}")
+    49	SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5)
+    50	IDLE_TIMEOUT=${IDLE_TIMEOUT:-90}
+    51	IDLE_POLL=${IDLE_POLL:-2}
+    52	
+    53	# 로봇 셋에 같은 일을 동시에 시키고, 한 대라도 실패하면 1
+    54	each() {
+    55	  local ns p pids=() bad=0
+    56	  for ns in "${NAMES[@]}"; do
+    57	    ( "$@" "$ns" 2>&1 | sed "s/^/[$ns] /" ) &
+    58	    pids+=($!)
+    59	  done
+    60	  for p in "${pids[@]}"; do wait "$p" || bad=1; done
+    61	  return $bad
+    62	}
+    63	
+    64	# 순서는 PC 시계의 "부른 때"로 정한다. start는 부른 때 T0(ns)를 들고 가고, stop은 부른 때를 로봇의 logs/estop.log에 한 줄 덧붙인다.
+    65	# start는 T0 이상인 정지 기록이 있으면(정지를 먼저 불렀거나 같은 때) 출발하지 않는다. 로봇에 닿은 순서는 상관없다.
+    66	# 그래서 정지보다 먼저 불렀지만 늦게 닿은 start도, 기다리는 사이에 온 정지도 막히고, 정지 뒤에 부른 start는 새 시작으로 출발한다.
+    67	# start는 정지 기록을 지우거나 옮기지 않는다(덧붙이기만 하므로 엇갈려도 정지가 사라지지 않는다). 같은 PC의 시계만 비교한다.
+    68	# 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
+    69	# 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
+    70	# 로봇 start.sh 앞에 붙일 주행 스위치(NV)와 그 이름(NVK). 운반 로봇만 받고, 청소 로봇은 CLEANER_NAV=1일 때만 받는다.
+    71	# 값은 start에서 [a-z0-9,.]만 남게 확인했으므로 ssh 명령줄에 그대로 넣어도 된다
+    72	nav_env() {
+    73	  local v
+    74	  NV= NVK=
+    75	  [ "$1" = "$CLEANER" ] && [ "${CLEANER_NAV:-}" != 1 ] && return 0
+    76	  for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION; do
+    77	    [ -n "${!v:-}" ] && { NV+="$v=${!v} "; NVK+=" $v"; }
+    78	  done
+    79	  return 0
+    80	}
+    81	
+    82	# 원격 확인 조각: NVK의 이름마다 로봇 start.sh의 주석 아닌 줄이 그 변수를 펼치는지($NAME · ${NAME...}) 본다.
+    83	# 쓰지 않으면 넘긴 값이 조용히 무시되므로(스위치가 없는 묶음) 그 자리에서 1로 끝낸다
+    84	nav_chk() {
+    85	  local v q out=
+    86	  for v in $NVK; do
+    87	    q='\$\{?'"$v"'([^A-Za-z0-9_]|$)'
+    88	    out+="; grep -v '^[[:space:]]*#' start.sh | grep -qE '$q' || { echo '이 로봇의 start.sh는 $v를 쓰지 않는다(스위치가 없는 묶음): 출발하지 않음'; exit 1; }"
+    89	  done
+    90	  printf %s "$out"
+    91	}
+    92	
+    93	# 원격 확인 조각: BAG_COSTMAP을 넘길 때 로봇 bag_record.sh의 주석 아닌 줄이 그 변수를 펼치는지($BAG_COSTMAP · ${BAG_COSTMAP...}) 본다
+    94	# (옛 묶음은 조용히 무시한다)
+    95	bag_chk() {
+    96	  local q='\$\{?BAG_COSTMAP([^A-Za-z0-9_]|$)'
+    97	  [ -n "$BC" ] || return 0
+    98	  printf %s "; grep -v '^[[:space:]]*#' bag_record.sh | grep -qE '$q' || { echo '이 로봇의 bag_record.sh는 BAG_COSTMAP을 쓰지 않는다: 출발하지 않음'; exit 1; }"
+    99	}
+   100	
+   101	# 사전 확인(아무것도 켜지 않음): 이 로봇에 넘길 스위치가 있으면 start.sh · bag_record.sh가 쓰는지 본다
+   102	nav_pre_one() {
+   103	  nav_env "$1"
+   104	  [ -n "$NVK$BC" ] || return 0
+   105	  "${SSH[@]}" "${HOST[$1]}" "cd ~/nav2fleet_real || exit 1$(nav_chk)$(bag_chk)"
+   106	}
+   107	
+   108	start_one() {
+   109	  local ns=$1 chk= pk=
+   110	  nav_env "$ns"
+   111	  # 스위치를 넘길 때만 사전 확인을 한 번 더 한다(사전 확인과 시작 사이에 묶음이 바뀌어도)
+   112	  [ -n "$NVK" ] && chk=$(nav_chk)
+   113	  chk+=$(bag_chk)
+   114	  [ "$ns" = "$CLEANER" ] && pk=$CK
+   115	  "${SSH[@]}" "${HOST[$ns]}" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
+   116	    stopped() { local s r=1; [ -e logs/estop.log ] || [ -L logs/estop.log ] || return 1
+   117	      [ -f logs/estop.log ] || return 0; exec 7< logs/estop.log || return 0
+   118	      while read -r s <&7 || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { r=0; break; }; done; exec 7<&-; return \$r; }
+   119	    exec 8> logs/start.gate && flock 8 || exit 1
+   120	    if stopped; then echo '이 시작보다 새 정지 기록이 있어 출발하지 않음'; exit 3; fi$chk
+   121	    ${BC}./bag_record.sh start $ns $TAG 8>&- || exit 1
+   122	    if stopped; then echo '정지 기록이 있어 출발하지 않음'; ./bag_record.sh stop 8>&-; exit 3; fi
+   123	    ${LT}${NV}${pk}DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
+   124	      || { ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 1; }
+   125	    if stopped; then echo '정지 기록이 있어 내림'; ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 3; fi
+   126	    nohup python3 cpu_log.py --out logs/cpu_$TAG.csv --match component_container --match pode_fsm \
+   127	      > logs/cpu_$TAG.log 2>&1 < /dev/null 8>&- &
+   128	    echo \$! > logs/cpu.pid
+   129	    echo '$ns 시작${NV:+ (${NV% })}'"
+   130	}
+   131	
+   132	# cpu_log는 비대화형 셸에서 SIGINT 무시를 물려받으므로 TERM으로 멈춘다.
+   133	# pid가 이 폴더에서 도는 "python3 cpu_log.py --out logs/cpu_..."일 때만 보낸다
+   134	stop_one() {
+   135	  "${SSH[@]}" "${HOST[$1]}" "t=$T0;"'cd ~/nav2fleet_real || exit 1
+   136	    bad=0
+   137	    # 부른 때를 덧붙인다(O_APPEND 한 번의 쓰기라 다른 정지 · 시작과 엇갈려도 사라지지 않는다)
+   138	    # 앞에 줄바꿈을 넣는다: 파일 끝에 쓰다 끊긴 줄이 있어도 새 시각이 그 줄에 붙어 숫자가 아니게 되지 않는다(읽는 쪽은 빈 줄을 건너뛴다)
+   139	    # 경로가 심볼릭 링크이거나 있는데 보통 파일이 아니면(FIFO면 열기에서 막힌다) 덧붙이지 않고 바로 내린다
+   140	    { mkdir -p logs && [ ! -L logs/estop.log ] && { [ ! -e logs/estop.log ] || [ -f logs/estop.log ]; } \
+   141	      && printf "\n%s\n" "$t" >> logs/estop.log; } || { echo "정지 기록을 못 남김"; bad=1; }
+   142	    # 먼저 바로 내린다(시작이 잠금을 쥐고 오래 걸려도 정지가 늦지 않게)
+   143	    ./stop.sh || echo "첫 내리기 실패(잠금 뒤에 다시 내린다)"
+   144	    # 도는 시작이 있으면 끝나기를 기다린다(시작은 기록을 보고 스스로 그만둔다). 못 잡아도 내리기는 한다
+   145	    { exec 8> logs/start.gate && flock -w 120 8; } || { echo "시작 잠금을 못 잡음"; bad=1; }
+   146	    ./stop.sh 8>&- || bad=1
+   147	    ./bag_record.sh stop 8>&- || bad=1
+   148	    p=$(cat logs/cpu.pid 2>/dev/null)
+   149	    if [[ $p =~ ^[1-9][0-9]*$ ]] && [[ $(ps -o args= -p "$p") == "python3 cpu_log.py --out logs/cpu_"* ]] \
+   150	        && [ "$(readlink "/proc/$p/cwd")" = "$(pwd -P)" ]; then
+   151	      kill -TERM "$p"
+   152	      for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+   153	      if kill -0 "$p" 2>/dev/null; then echo "cpu_log $p 안 멈춤"; bad=1; else rm -f logs/cpu.pid; fi
+   154	    else
+   155	      rm -f logs/cpu.pid
+   156	    fi
+   157	    if [ $bad = 0 ]; then echo 내림; else echo "내리기 실패"; exit 1; fi'
+   158	}
+   159	
+   160	# 로봇의 /<ns>/state 문자열을 출력한다(못 읽으면 빈 문자열). 시험은 가짜 ros2로 바꾼다
+   161	get_state() {
+   162	  timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null \
+   163	    | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "
+   164	}
+   165	
+   166	# 로봇에 이 시작(T0) 이후의 정지 기록이 없다고 확인되면 1, 그 밖(기록 있음, ssh 실패, 읽지 못함)은 0.
+   167	# 기록이 있는지 모를 때도 0이라 다음 로봇을 켜지 않는다: 비상 정지 뒤에 켜는 길을 막는다.
+   168	# 읽는 법은 start_one의 stopped와 같고(열기 실패는 정지), logs 폴더를 읽고 들어갈 수 있을 때만 '기록 없음'을 믿는다
+   169	stop_seen() {
+   170	  local r
+   171	  r=$("${SSH[@]}" "${HOST[$1]}" "L=~/nav2fleet_real/logs; f=\$L/estop.log
+   172	    if [ -e \$f ] || [ -L \$f ]; then
+   173	      [ -f \$f ] && exec 7< \$f || { echo UNKNOWN; exit 0; }
+   174	      while read -r s <&7 || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { echo SET; exit 0; }; done
+   175	      echo CLEAR
+   176	    elif [ -d \$L ] && [ -r \$L ] && [ -x \$L ]; then echo CLEAR; else echo UNKNOWN; fi" 2> /dev/null) || return 0
+   177	  [ "$r" != CLEAR ]
+   178	}
+   179	
+   180	# 한 대씩 켠다. 앞 로봇이 IDLE이 된 뒤에 다음을 켜고, 시간 안에 IDLE이 안 되거나 그 사이 stop이 다녀가면 거기서 멈춘다.
+   181	# 다음 로봇 전에는 이미 켠 로봇을 모두 본다(정지가 일부 로봇에만 닿았어도 남은 로봇을 켜지 않게)
+   182	start_seq() {
+   183	  local ns st t0 done_ns started=() order=("$CLEANER")
+   184	  for ns in "${NAMES[@]}"; do [ "$ns" = "$CLEANER" ] || order+=("$ns"); done
+   185	  for ns in "${order[@]}"; do
+   186	    for done_ns in "${started[@]}"; do
+   187	      if stop_seen "$done_ns"; then
+   188	        echo "[$ns] $done_ns에 이 시작 뒤의 정지 기록이 있거나 확인하지 못해(stop이 다녀갔거나 ssh 실패) 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1
+   189	      fi
+   190	    done
+   191	    ( start_one "$ns" 2>&1 | sed "s/^/[$ns] /" ) || { echo "[$ns] 시작 실패: 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1; }
+   192	    t0=$SECONDS
+   193	    while :; do
+   194	      st=$(get_state "$ns")
+   195	      [ "$st" = IDLE ] && break
+   196	      if [ $((SECONDS - t0)) -ge "$IDLE_TIMEOUT" ]; then
+   197	        echo "[$ns] ${IDLE_TIMEOUT}s 안에 IDLE이 안 됨(마지막 state: ${st:-읽지 못함}). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"
+   198	        [ -z "$st" ] && echo "[$ns] state를 한 번도 읽지 못했다면 이 터미널이 SUPER=1 source tools/real_pode/pc_env.sh를 했는지, ROS_DOMAIN_ID가 로봇과 같은지 본다"
+   199	        return 1
+   200	      fi
+   201	      sleep "$IDLE_POLL"
+   202	    done
+   203	    echo "[$ns] IDLE"
+   204	    started+=("$ns")
+   205	  done
+   206	}
+   207	
+   208	# bag은 bag_record.sh처럼 logs/bag.pid로 본다(작업 폴더와 bag 인자가 같아야 우리 녹화기)
+   209	status_one() {
+   210	  "${SSH[@]}" "${HOST[$1]}" 'cd ~/nav2fleet_real || exit 1; p=$(cat logs/launch.pid 2>/dev/null)
+   211	    c=$(cat logs/cpu.pid 2>/dev/null)
+   212	    echo "launch $([ -n "$p" ] && pgrep -g "$p" > /dev/null && echo 돎 || echo 없음)," \
+   213	      "bag $(read -r b n < logs/bag.pid 2>/dev/null && [[ $b =~ ^[1-9][0-9]*$ ]] \
+   214	        && [ "$(readlink /proc/$b/cwd)" = "$(pwd -P)" ] && tr "\0" "\n" < /proc/$b/cmdline | grep -qxF "bags/$n" \
+   215	        && echo 돎 || echo 없음)," \
+   216	      "cpu_log $([[ $c =~ ^[1-9][0-9]*$ ]] && [[ $(ps -o args= -p "$c") == "python3 cpu_log.py --out logs/cpu_"* ]] && echo 돎 || echo 없음)"'
+   217	}
+   218	
+   219	case ${1:-} in
+   220	  start)
+   221	    TAG=${2:?usage: robots.sh start TAG}
+   222	    [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
+   223	    # LOC_TRUST=0이면 로봇 start.sh 명령에 붙여 시작 자리 확인을 끈다(ssh는 PC 환경 변수를 넘기지 않는다)
+   224	    case ${LOC_TRUST-} in
+   225	      ''|1) LT= ;;
+   226	      0) LT='LOC_TRUST=0 ' ;;
+   227	      *) echo "bad LOC_TRUST: use 0 (or unset/1)"; exit 2 ;;
+   228	    esac
+   229	    # 주행 스위치(로봇 start.sh의 환경 변수): 아무 로봇도 켜기 전에 PC에서 값을 확인한다
+   230	    case ${NAV_CTL-} in ''|rpp|a3g|a3h1|tb) ;; *) echo "bad NAV_CTL: use rpp, a3g, a3h1 or tb (or unset)"; exit 2 ;; esac
+   231	    case ${NAV_PLANNER-} in ''|navfn|smac2d) ;; *) echo "bad NAV_PLANNER: use navfn or smac2d (or unset)"; exit 2 ;; esac
+   232	    [[ -z ${LOCAL_INFLATION-} || ${LOCAL_INFLATION} =~ ^[0-9]+(\.[0-9]+)?,[0-9]+(\.[0-9]+)?$ ]] \
+   233	      || { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> e.g. 100,0.0875 (or unset)"; exit 2; }
+   234	    case ${CLEANER_NAV-} in ''|0|1) ;; *) echo "bad CLEANER_NAV: use 1 (or unset/0)"; exit 2 ;; esac
+   235	    # BAG_COSTMAP=1이면 로봇 bag_record.sh 명령 앞에 붙인다(ssh는 PC 환경 변수를 넘기지 않는다)
+   236	    case ${BAG_COSTMAP-} in
+   237	      ''|0) BC= ;;
+   238	      1) BC='BAG_COSTMAP=1 ' ;;
+   239	      *) echo "bad BAG_COSTMAP: use 1 (or unset/0)"; exit 2 ;;
+   240	    esac
+   241	    # 청소 로봇 start.sh 명령에만 PLAN_KEEP=0을 붙여 Nav2 goal 길 유지를 끈다(12-12 사용자 결정: 다시 보낸
+   242	    # goal에 오래된 지킨 길이 와 진열대 모서리에 닿음). CLEANER_PLAN_KEEP=1이면 붙이지 않는다
+   243	    case ${CLEANER_PLAN_KEEP-} in
+   244	      ''|0) CK='PLAN_KEEP=0 ' ;;
+   245	      1) CK= ;;
+   246	      *) echo "bad CLEANER_PLAN_KEEP: use 1 (or unset/0)"; exit 2 ;;
+   247	    esac
+   248	    place
+   249	    # 관제 params 사전 확인: fleet.sh가 같은 키로 거절할 판이면 로봇을 켜지 않는다(임시 파일에 만들어 보고 지운다)
+   250	    ptmp=$(mktemp) || exit 2
+   251	    make_params "$(readlink -f "$here/../../..")/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$ptmp"; prc=$?
+   252	    rm -f "$ptmp"
+   253	    [ $prc = 0 ] || { echo "관제 params 확인이 거절함(fleet.sh도 같은 이유로 멈춘다): 아무 로봇도 켜지 않음"; exit 2; }
+   254	    echo "관제 params 확인: $PARAM_NOTE"
+   255	    echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
+   256	      "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
+   257	      "bag costmap $([ -n "$BC" ] && echo 켬 || echo 끔)"
+   258	    each nav_pre_one || { echo "주행 · bag 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
+   259	    if [ "${PARALLEL:-}" = 1 ]; then
+   260	      each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; }
+   261	    else
+   262	      # 한 대씩 켜려면 PC에서 /<ns>/state를 읽어야 한다. ros2가 없으면 첫 로봇만 켜고 IDLE_TIMEOUT을 기다리게 되므로 켜기 전에 멈춘다
+   263	      command -v ros2 > /dev/null || { echo "ros2 명령이 없음: IDLE을 볼 수 없어 아무 로봇도 켜지 않음. SUPER=1 source tools/real_pode/pc_env.sh 한 터미널에서 친다"; exit 2; }
+   264	      start_seq || exit 1
+   265	    fi ;;
+   266	  stop) each stop_one ;;
+   267	  status) each status_one ;;
+   268	  *) echo "usage: robots.sh start TAG (한 대씩, PARALLEL=1이면 동시에) | stop | status"; exit 2 ;;
+   269	esac
+     1	#!/usr/bin/env bash
+     2	# 운반 2 + 청소 1 실물 판의 PC 관제(안내: README.md): v7, 가짜 central · 팔(real_three_orders 주문 4건),
+     3	# 도킹은 PC 대역이 세 대 모두 받는다(로봇은 모두 DOCK_STUB=1. 청소 로봇도 도킹 서버가 보여야 관제가 보고를 받는다)
+     4	#   TAG=1204_tc_1 fleet.sh      # robots.sh start로 로봇 셋이 뜬 뒤. Ctrl+C로 끝낸다
+     5	# 설정(conf.sh가 읽는다): HOSTS 또는 ROBOTS(로봇 셋 또는 둘), CLEANER(기본 pode2), CLEAN_MAX_LAPS(기본 1), OUT, NAV2FLEET_WS_SETUP
+     6	#   시연 스위치(비면 지금 동작, 뜻은 fleet_params.sh): DOCK_FRONT, DOCK_MODE, ALLOW_DOCK_NODE, CLEAN_CORNER_R, FAKE_ARMS
+     7	set -o pipefail
+     8	here=$(dirname "$(readlink -f "$0")")
+     9	source "$here/conf.sh" || exit 2
+    10	# TAG는 설정 · 프로필을 읽은 뒤에 확인한다(명령행 TAG가 앞선다)
+    11	TAG=${TAG:?TAG가 필요하다}
+    12	[[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
+    13	source "$here/fleet_params.sh" || exit 2
+    14	REPO=$(git -C "$here" rev-parse --show-toplevel)
+    15	runs=${OUT:-$HOME/iponic_runs/transport_cleaner}
+    16	mkdir -p "$runs" || { echo "기록 폴더를 못 만듦: $runs"; exit 1; }
+    17	say() { echo "$(date +%T) $*" | tee -a "$runs/run_$TAG.log"; }
+    18	die() { say "멈춤: $*"; exit 1; }
+    19	# 로봇 이름: ROBOTS가 없으면 HOSTS에 적은 이름
+    20	names=${ROBOTS:-$(for pair in ${HOSTS:-}; do printf '%s ' "${pair%%=*}"; done)}
+    21	names=$(echo $names)
+    22	cleaner=${CLEANER:-pode2}
+    23	[[ $names =~ ^pode[0-9]+\ pode[0-9]+(\ pode[0-9]+)?$ ]] || die "로봇 둘 또는 셋이 필요하다(HOSTS 또는 ROBOTS): '$names'"
+    24	[ "$(tr ' ' '\n' <<< "$names" | sort -u | wc -l)" = "$(wc -w <<< "$names")" ] || die "같은 로봇 이름이 두 번 있다: '$names'"
+    25	[[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 목록($names)에 없다"
+    26	src="$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml"
+    27	params="$runs/fleet_params_$TAG.yaml"
+    28	# 기본 파일에서 정한 키의 줄만 바꾼 사본을 임시로 만들고 모든 확인을 지난 뒤에만 기록 파일 · params를 만든다
+    29	# (어느 확인이 거절해도 기록 · params가 남지 않아 같은 TAG로 다시 띄울 수 있다)
+    30	tmp=$(mktemp "$runs/.fleet_params_$TAG.XXXXXX") || die "임시 파일을 못 만듦"
+    31	make_params "$src" "$tmp" || { rm -f "$tmp"; die "params 거절 또는 만들기 실패(위 이유)"; }
+    32	source "$REPO/tools/real_pode/pc_env.sh" || { rm -f "$tmp"; die "pc_env.sh"; }
+    33	# 읽어서 확인: 팀 기본값과 다른 키는 바꾼 키뿐이고, 바꾼 키는 요청한 값이다
+    34	python3 - "$tmp" $PARAM_KEYS <<'PY' || { rm -f "$tmp"; die "params 확인 실패(위 이유)"; }
+    35	import sys
+    36	from dataclasses import asdict
+    37	from fleet_core.common.params import load_params
+    38	base, mine = asdict(load_params()), asdict(load_params(sys.argv[1]))
+    39	want = dict(kv.split("=", 1) for kv in sys.argv[2:])
+    40	diff = {k for k in base if base[k] != mine[k]}
+    41	assert diff <= set(want), diff
+    42	for k, v in want.items():
+    43	    got = mine[k]
+    44	    exp = (v == "true") if isinstance(got, bool) else type(got)(v)
+    45	    assert got == exp, (k, got, v)
+    46	PY
+    47	# 같은 TAG로 동시에 띄워도 앞 판의 기록 · 파라미터를 덮지 않게, 기록 파일을 먼저 이 실행만 만든다(set -C)
+    48	( set -C; : > "$runs/fleet_$TAG.jsonl" ) 2>/dev/null || { rm -f "$tmp"; die "$runs/fleet_$TAG.jsonl이 이미 있다. TAG를 바꾼다"; }
+    49	mv -f "$tmp" "$params" || { rm -f "$tmp" "$runs/fleet_$TAG.jsonl"; die "params 옮기기 실패: $params"; }
+    50	arms=()
+    51	[ -n "$ARMS_ARG" ] && arms=(fake_arms:="$ARMS_ARG")
+    52	say "== $TAG 관제 시작 (commit $(git -C "$REPO" rev-parse --short HEAD), 로봇 $names, 청소 $cleaner, params $params, domain $ROS_DOMAIN_ID, $PARAM_NOTE)"
+    53	exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
+    54	  robots:="$names" cleaners:="$cleaner" map_file:=v7 scenario:=real_three_orders monitor:=false \
+    55	  "$DOCK_ARG":="$names" params_file:="$params" record:="$runs/fleet_$TAG.jsonl" \
+    56	  result_dir:="$runs/result_$TAG" "${arms[@]}"
+
+exec
+/bin/bash -lc "nl -ba tools/real_pode/transport_cleaner/robots.sh | sed -n '160,220p'; nl -ba ~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh | head -160; nl -ba tools/real_pode/transport_cleaner/demo_1214.conf" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+   160	# 로봇의 /<ns>/state 문자열을 출력한다(못 읽으면 빈 문자열). 시험은 가짜 ros2로 바꾼다
+   161	get_state() {
+   162	  timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null \
+   163	    | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "
+   164	}
+   165	
+   166	# 로봇에 이 시작(T0) 이후의 정지 기록이 없다고 확인되면 1, 그 밖(기록 있음, ssh 실패, 읽지 못함)은 0.
+   167	# 기록이 있는지 모를 때도 0이라 다음 로봇을 켜지 않는다: 비상 정지 뒤에 켜는 길을 막는다.
+   168	# 읽는 법은 start_one의 stopped와 같고(열기 실패는 정지), logs 폴더를 읽고 들어갈 수 있을 때만 '기록 없음'을 믿는다
+   169	stop_seen() {
+   170	  local r
+   171	  r=$("${SSH[@]}" "${HOST[$1]}" "L=~/nav2fleet_real/logs; f=\$L/estop.log
+   172	    if [ -e \$f ] || [ -L \$f ]; then
+   173	      [ -f \$f ] && exec 7< \$f || { echo UNKNOWN; exit 0; }
+   174	      while read -r s <&7 || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { echo SET; exit 0; }; done
+   175	      echo CLEAR
+   176	    elif [ -d \$L ] && [ -r \$L ] && [ -x \$L ]; then echo CLEAR; else echo UNKNOWN; fi" 2> /dev/null) || return 0
+   177	  [ "$r" != CLEAR ]
+   178	}
+   179	
+   180	# 한 대씩 켠다. 앞 로봇이 IDLE이 된 뒤에 다음을 켜고, 시간 안에 IDLE이 안 되거나 그 사이 stop이 다녀가면 거기서 멈춘다.
+   181	# 다음 로봇 전에는 이미 켠 로봇을 모두 본다(정지가 일부 로봇에만 닿았어도 남은 로봇을 켜지 않게)
+   182	start_seq() {
+   183	  local ns st t0 done_ns started=() order=("$CLEANER")
+   184	  for ns in "${NAMES[@]}"; do [ "$ns" = "$CLEANER" ] || order+=("$ns"); done
+   185	  for ns in "${order[@]}"; do
+   186	    for done_ns in "${started[@]}"; do
+   187	      if stop_seen "$done_ns"; then
+   188	        echo "[$ns] $done_ns에 이 시작 뒤의 정지 기록이 있거나 확인하지 못해(stop이 다녀갔거나 ssh 실패) 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1
+   189	      fi
+   190	    done
+   191	    ( start_one "$ns" 2>&1 | sed "s/^/[$ns] /" ) || { echo "[$ns] 시작 실패: 남은 로봇을 켜지 않음. 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"; return 1; }
+   192	    t0=$SECONDS
+   193	    while :; do
+   194	      st=$(get_state "$ns")
+   195	      [ "$st" = IDLE ] && break
+   196	      if [ $((SECONDS - t0)) -ge "$IDLE_TIMEOUT" ]; then
+   197	        echo "[$ns] ${IDLE_TIMEOUT}s 안에 IDLE이 안 됨(마지막 state: ${st:-읽지 못함}). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)"
+   198	        [ -z "$st" ] && echo "[$ns] state를 한 번도 읽지 못했다면 이 터미널이 SUPER=1 source tools/real_pode/pc_env.sh를 했는지, ROS_DOMAIN_ID가 로봇과 같은지 본다"
+   199	        return 1
+   200	      fi
+   201	      sleep "$IDLE_POLL"
+   202	    done
+   203	    echo "[$ns] IDLE"
+   204	    started+=("$ns")
+   205	  done
+   206	}
+   207	
+   208	# bag은 bag_record.sh처럼 logs/bag.pid로 본다(작업 폴더와 bag 인자가 같아야 우리 녹화기)
+   209	status_one() {
+   210	  "${SSH[@]}" "${HOST[$1]}" 'cd ~/nav2fleet_real || exit 1; p=$(cat logs/launch.pid 2>/dev/null)
+   211	    c=$(cat logs/cpu.pid 2>/dev/null)
+   212	    echo "launch $([ -n "$p" ] && pgrep -g "$p" > /dev/null && echo 돎 || echo 없음)," \
+   213	      "bag $(read -r b n < logs/bag.pid 2>/dev/null && [[ $b =~ ^[1-9][0-9]*$ ]] \
+   214	        && [ "$(readlink /proc/$b/cwd)" = "$(pwd -P)" ] && tr "\0" "\n" < /proc/$b/cmdline | grep -qxF "bags/$n" \
+   215	        && echo 돎 || echo 없음)," \
+   216	      "cpu_log $([[ $c =~ ^[1-9][0-9]*$ ]] && [[ $(ps -o args= -p "$c") == "python3 cpu_log.py --out logs/cpu_"* ]] && echo 돎 || echo 없음)"'
+   217	}
+   218	
+   219	case ${1:-} in
+   220	  start)
+     1	#!/usr/bin/env bash
+     2	PD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive   # 학원 PC의 pode-drive 체크아웃
+     3	WT=/home/ane/ros2camp/wt
+     4	P1=pinky@192.168.0.200; P2=pinky@192.168.0.201; P3=pinky@192.168.0.202
+     5	RB=$WT/rw-runbook-1210   # 이 실행서 브랜치: stack_check.sh, start_judge.py, kit_check.sh, robot_cpu_trim.sh
+     6	OUT=${OUT:-$HOME/real_$(date +%m%d)}; mkdir -p $OUT   # 오늘 기록과 가져온 launch 기록
+     7	SUPER=1 source $WT/rw-main/tools/real_pode/pc_env.sh
+     8	declare -A SSH=([pode1]=$P1 [pode2]=$P2 [pode3]=$P3)
+     9	declare -A SLOT=([pode2]=P-1 [pode1]=P-2 [pode3]=P-3)
+    10	declare -A XY=([P-1]="0.12 0.10" [P-2]="0.38 0.10" [P-3]="0.64 0.10")
+    11	declare -A LOG=()   # 로봇마다 이번 launch 기록 경로(pode_start가 채운다)
+    12	
+    13	# 스택 보기 · 내리기: pid 파일이 아니라 ps로 찾는다(0.1절 1번). 끝 코드 0 스택 없음, 1 돎, 3 그 밖의 ROS 프로세스만 있음, 그 밖은 확인 못 함
+    14	pode_ps()   { timeout -k 2 20 ssh -o ConnectTimeout=5 "$1" bash -s check < $RB/tools/real_pode/stack_check.sh; }
+    15	# pode_down: stop.sh · bag_record.sh stop 뒤 확인. 우리 그룹이 남았다고 나오면(끝 코드 1, 또는 끝 코드 3에 pid 파일 그룹이 살아 있음) 신호는 더 보내지
+    16	# 않고 3 s마다 다시 본다. 다시 보는 조회는 남은 시간 안에서만 기다리므로 모두 30 s(+ 끊기 2 s) 안에 끝난다. 그래도 남으면 그 끝 코드로 실패한다
+    17	pode_down() {
+    18	  local f rc t0 left n=0; f=$(mktemp) || return 2
+    19	  timeout -k 5 90 ssh -o ConnectTimeout=5 "$1" bash -s stop < $RB/tools/real_pode/stack_check.sh | tee "$f"; rc=${PIPESTATUS[0]}; t0=$SECONDS
+    20	  while [ $rc = 1 ] || { [ $rc = 3 ] && grep -q '그룹이 살아 있는데' "$f"; }; do
+    21	    sleep 3; left=$((30 - (SECONDS - t0))); [ $left -ge 1 ] || break
+    22	    timeout -k 2 $left ssh -o ConnectTimeout=5 "$1" bash -s check < $RB/tools/real_pode/stack_check.sh > "$f"; rc=$?; n=$((n + 1))
+    23	    echo "-- 우리 그룹이 남아 다시 봄 $n ($((SECONDS - t0)) s): $(tail -1 "$f")"
+    24	  done
+    25	  [ $rc = 0 ] || [ $n = 0 ] || cat "$f"
+    26	  rm -f "$f"; return $rc
+    27	}
+    28	down_all()  { local r rc=0; for r in "$@"; do echo "-- $r"; pode_down ${SSH[$r]} || rc=1; done; return $rc; }
+    29	
+    30	pode_state() { timeout -k 2 15 ros2 topic echo /$1/state --qos-reliability best_effort --once --timeout 10 2> /dev/null | sed -n 's/^state: *//p'; }
+    31	# pode_wait_idle <로봇> [제한 s, 기본 IDLE_S 또는 60]: 제한 시간까지 2 s 간격으로 본다. 걸린 시간을 찍고, IDLE이 아니면 끝 코드 1
+    32	# (조회 한 번이 응답 없이 최대 15 s 걸리므로 마지막 조회가 제한을 그만큼 넘길 수 있다)
+    33	pode_wait_idle() {
+    34	  local t0=$SECONDS lim=${2:-${IDLE_S:-60}} s
+    35	  while [ $((SECONDS - t0)) -lt $lim ]; do
+    36	    s=$(pode_state $1); echo "$1 state=${s:-응답 없음} ($((SECONDS - t0)) s)"; [ "$s" = IDLE ] && return 0; sleep 2
+    37	  done
+    38	  echo "!!! $1 이 ${lim} s 안에 IDLE이 되지 않았다($((SECONDS - t0)) s). 다음 로봇을 켜지 않는다"; return 1
+    39	}
+    40	# batt_ok <로봇>: 배터리 %를 찍고, 50 % 밑이거나 읽지 못하면 끝 코드 1(스택이 떠 있을 때만 읽힌다)
+    41	batt_ok() {
+    42	  local v; v=$(timeout -k 2 15 ros2 topic echo /$1/battery/percent --once --timeout 10 2> /dev/null | sed -n 's/^data: *//p' | head -1)
+    43	  echo "$1 battery=${v:-못 읽음} %"
+    44	  [ -n "$v" ] && awk -v v="$v" 'BEGIN { exit !(v >= 50) }'
+    45	}
+    46	
+    47	# pode_start <로봇> <x> <y>: 스택이 없을 때만(pode_ps 끝 코드 0) 북쪽 방향으로 띄우고 start.sh가 알려 준 기록 경로를 LOG에 둔다
+    48	pode_start() {
+    49	  local r=$1 out c
+    50	  pode_ps ${SSH[$r]} > $OUT/ps_before_$r.txt; c=$?
+    51	  [ $c = 0 ] || { cat $OUT/ps_before_$r.txt; echo "!!! $r: 띄우지 않는다(pode_ps 끝 코드 $c)"; return 1; }
+    52	  out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 ${SSH[$r]} "cd ~/nav2fleet_real && ./start.sh $r $2 $3 1.5708") || { echo "$out"; echo "!!! $r start.sh 실패"; return 1; }
+    53	  echo "$out"
+    54	  LOG[$r]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
+    55	  [ -n "${LOG[$r]}" ] || { echo "!!! $r: start.sh 출력에 기록 경로가 없다"; return 1; }
+    56	}
+    57	
+    58	# pode_judge <로봇> <이름> <몸이 선 자리> [--swap]: 이번 launch 기록을 가져와 판정하고 결과를 $OUT/judge.log에 더한다
+    59	pode_judge() {
+    60	  local r=$1 tag=$2 slot=$3; shift 3
+    61	  [ -n "${LOG[$r]:-}" ] || { echo "!!! $r: launch 기록 경로를 모른다"; return 2; }
+    62	  timeout -k 2 60 scp -q ${SSH[$r]}:"${LOG[$r]}" $OUT/${tag}_$r.log || { echo "!!! $r 기록을 가져오지 못했다"; return 2; }
+    63	  python3 $RB/tools/real_pode/start_judge.py $OUT/${tag}_$r.log --ns $r --slot $slot "$@" | tee -a $OUT/judge.log
+    64	  return ${PIPESTATUS[0]}
+    65	}
+    66	
+    67	# judge.log에는 시도마다 "== START <이름> ..." 줄과, 로봇마다 "== CELL <이름> <로봇> IDLE=<끝 코드> JUDGE=<끝 코드>" 줄을 남긴다.
+    68	# 한 칸의 합격 = 그 이름의 마지막 START 뒤에 IDLE=0 JUDGE=0인 CELL 줄(3.1절: G12 · G11 합격과 상태 IDLE)
+    69	# jlog: judge.log에 한 줄 더하고 화면에도 찍는다. 쓰지 못하면(디스크 참 등) 끝 코드 1이고 시도를 멈춘다
+    70	jlog() { echo "$*" | tee -a $OUT/judge.log; [ ${PIPESTATUS[1]} = 0 ] || { echo "!!! judge.log에 쓰지 못했다. 시도를 멈춘다"; return 1; }; }
+    71	
+    72	# round5 <회차> <로봇...>: 5단계 한 회차(3.2 · 3.3절). 적은 순서대로 한 대씩 띄우고(앞 로봇 IDLE 뒤 다음) 기록을 판정한다.
+    73	# 하나라도 합격이 아니면 그 자리에서 서고 뒤 로봇은 켜지 않는다. 켠 로봇은 그대로 둔다(출력을 보고 3.1절 규칙대로 정한 뒤 down_all)
+    74	round5() {
+    75	  local n=$1 r s w j; shift
+    76	  jlog "== START s5_n$n $(date +%H:%M:%S) 로봇 $*" || return 1
+    77	  for r in "$@"; do
+    78	    s=${SLOT[$r]}
+    79	    pode_start $r ${XY[$s]} || { jlog "== CELL s5_n$n $r START=실패"; return 1; }
+    80	    pode_wait_idle $r; w=$?
+    81	    pode_judge $r s5_n$n $s; j=$?
+    82	    jlog "== CELL s5_n$n $r IDLE=$w JUDGE=$j" || return 1
+    83	    [ $w = 0 ] && [ $j = 0 ] || { echo "!!! 회차 $n $r: IDLE 끝 코드 $w, 판정 끝 코드 $j. 뒤 로봇은 켜지 않았다" | tee -a $OUT/judge.log; return 1; }
+    84	  done
+    85	  echo "== 회차 $n 끝: 모두 합격" | tee -a $OUT/judge.log
+    86	}
+    87	
+    88	# judge_sum <이름 앞머리> <번호...> -- <로봇...>: 번호 × 로봇마다, 그 이름의 마지막 시도(START)에서 나온 CELL 줄을 보인다.
+    89	# 칸이 없거나(시도가 그 로봇 전에 섬) IDLE=0 JUDGE=0이 아니면 끝 코드 1. 앞선 시도의 합격은 세지 않는다
+    90	judge_sum() {
+    91	  local pre=$1 n r line rc=0 nums=() robots=(); shift
+    92	  while [ $# -gt 0 ] && [ "$1" != -- ]; do nums+=("$1"); shift; done; shift; robots=("$@")
+    93	  for n in "${nums[@]}"; do for r in "${robots[@]}"; do
+    94	    line=$(awk -v t="$pre$n" -v r="$r" '$1 == "==" && $2 == "START" && $3 == t { c = "" }
+    95	      $1 == "==" && $2 == "START" && $3 == t { st = 1 }
+    96	      st && $1 == "==" && $2 == "CELL" && $3 == t && $4 == r { c = $0 } END { print c }' $OUT/judge.log 2> /dev/null)
+    97	    echo "$pre$n $r: ${line:-없음}"
+    98	    [[ $line == *" IDLE=0 JUDGE=0" ]] || rc=1
+    99	  done; done
+   100	  [ $rc = 0 ] && echo "모두 합격" || echo "!!! 빠졌거나 합격이 아닌 칸이 있다"
+   101	  return $rc
+   102	}
+     1	# 12-14(월) 실물 시연 프로필: 운반 2 + 청소 1. 설정 파일(주소 · 청소 로봇) 다음에 읽힌다. 명령행 환경 값이 이 파일보다 앞선다
+     2	# 쓰는 법(저장소 맨 위에서):
+     3	#   PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_pode/transport_cleaner/robots.sh start <TAG>
+     4	#   PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf TAG=<TAG> tools/real_pode/transport_cleaner/fleet.sh
+     5	# 한 줄만 바꿀 때는 명령행에 준다. 예: NAV_CTL=rpp PROFILE=... robots.sh start <TAG>
+     6	#
+     7	# 이 트리에 없는 것(켜지 않음):
+     8	#   - 사람 모형 새 동작: 이 트리에 없다(꺼짐)
+     9	#   - 회전 안전 3회차: 넣지 않았다
+    10	#   - 모서리 원호 0.12는 고정 3 cm 틈에서 headless로만 확인했다. Gazebo 통과 N2는 틈 4 cm + 청소 로봇 AMCL 후보로 돌렸고,
+    11	#     둘 다 이 트리에 없다. clean_edge_every 1에서만 쓰인다
+    12	
+    13	# 도킹(관제): 지금은 PC 대역(dock_wait)뿐이다. 대역은 주차 Dock(P-x)을 중단시키므로 dock_front는 끈다
+    14	DOCK_MODE=wait                # 팀 pode_dock(S4 이후) 들어온 뒤에만 DOCK_MODE=node + ALLOW_DOCK_NODE=1
+    15	DOCK_FRONT=false              # 팀 pode_dock(S4 이후) 들어온 뒤에만 true + DOCK_MODE=node
+    16	# 청소 가장자리 바퀴(관제): 줄 바퀴 이만큼마다 가장자리 한 바퀴. 실물 판에서 가장자리 바퀴는 아직 한 번도 돌린 적이 없다.
+    17	# 실물 키트에서는 청소 로봇의 가장자리 다리도 RPP가 따라간다(robots.sh는 청소 로봇을 CLEANER=1 없이 띄우고,
+    18	# deploy.sh는 pode_follow_wall을 보내지 않는다)
+    19	# 사용자 12-13 23:45: 창 1 가장자리 바퀴 고침(동쪽 끝 벽, 기본 꺼짐 스위치)이 판에서 합격하기 전까지 0. 합격하면 release에 넣고
+    20	# 1로 되돌린 뒤 고침 스위치를 켠다(그때 CLEAN_CORNER_R도 0.12로)
+    21	CLEAN_EDGE_EVERY=0            # 고침 합격 뒤: 1
+    22	# 가장자리 모서리 원호 반지름(m, 관제). 창 1 코드가 없는 트리에서는 fleet.sh가 거절한다. 가장자리 바퀴가 없으면(0) 0만 받는다
+    23	CLEAN_CORNER_R=0              # 가장자리 바퀴가 꺼져 있으면 키트가 0만 받는다. 가장자리 1로 되돌릴 때: 0.12
+    24	# 도크 출구 다리가 막힌 로봇에게 그 다리만 닫는 관제 스위치(dock_exit_replan, W 출구 고침 "가", 사용자 12-13 16:05).
+    25	# Gazebo r5def 장면 스위치 켬 2판 합격(12-13 16:47 ~ 16:57, results/2026-12-13/dock_exit). 다만 두 판 모두 갇힘이 생기지 않아
+    26	# 고침은 한 번도 작동하지 않았다(작동 경로는 단위 시험으로만 확인). 운영 전제: 고정 길 위에 물건을 두지 않는다
+    27	DOCK_EXIT_REPLAN=true         # 대안: 비움(끔, 지금까지의 동작)
+    28	# 청소 줄 위 물건 돌아가기(clean_avoid, 기본 띠 0.185 m · 건너뛰기 모드, 관제). 사용자 12-13 23:45 결정으로 켬: 창 1 A3 5판에서
+    29	# clean_avoid 항목(닿기 전 멈춤 · 건너뛴 구간 다시 시도 · 금지 구역 · 물체 접촉 0)은 모두 합격, 불합격 하나는 가장자리 바퀴 동쪽 끝 벽
+    30	# (results/2026-12-13/clean_avoid_skip, 브랜치 feat/clean-avoid-only-1213)
+    31	CLEAN_AVOID=true              # 대안: CLEAN_AVOID=false(끔. 비우면 원본 fleet_params.yaml 값 그대로)
+    32	# 가짜 팔(관제)
+    33	FAKE_ARMS=                    # 기본(가짜 팔). 4단계 실물 팔: FAKE_ARMS=none
+    34	# 주행(로봇 start.sh, 운반 로봇만. 청소 로봇은 CLEANER_NAV=1일 때만 받는다)
+    35	NAV_CTL=a3g                   # 대안: NAV_CTL=rpp
+    36	NAV_PLANNER=                  # 비면 NavFn. 대안: NAV_PLANNER=smac2d
+    37	LOCAL_INFLATION=              # 비면 지금 값. 대안: LOCAL_INFLATION=100,0.0875 (cost_scaling_factor,inflation_radius)
+    38	# 로봇 bag에 전역 · 지역 costmap(costmap, costmap_updates)을 더한다(robots.sh가 로봇 bag_record.sh 앞에 붙임, 사용자 12-14 08:30)
+    39	BAG_COSTMAP=1                 # 대안: BAG_COSTMAP=0(끔)
+
+exec
+/bin/bash -lc "rg -n 'record|json.dumps|EventOut|asdict' pc/fleet_core/fleet_core | head -100" in /home/ane/ros2camp/wt/c-1214-pc
+exec
+/bin/bash -lc "rg -n 'record.*jsonl|\"events\"|\"code\"|GOAL_RETRY' pc/fleet_core/test tools/sim | head -100" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+pc/fleet_core/test/test_zone_cleaning.py:183:    assert m.attempts == 0 and not w.events("GOAL_RETRY")
+pc/fleet_core/test/test_zone_cleaning.py:492:    assert not w.events("GOAL_RETRY") and not [
+pc/fleet_core/test/test_zone_cleaning.py:510:        assert any("NOT_AT_TARGET" in e.detail for e in w.events("GOAL_RETRY"))
+pc/fleet_core/test/test_zone_situations.py:198:    assert codes.count("GOAL_RETRY") == world.params.move_retry_limit
+pc/fleet_core/test/test_order_flow.py:55:                    and r["code"] == "ORDER_BOUND")
+pc/fleet_core/test/test_order_flow.py:82:    assert any(r.get("out") == "EventOut" and r["code"] == "DOCK_QUEUED" and r["robot"] == "r2"
+pc/fleet_core/test/test_order_flow.py:92:    assert [r["code"] for r in rows if r.get("out") == "EventOut"
+pc/fleet_core/test/test_order_flow.py:93:            and r["code"] == "ORDER_OVER_CAPACITY"] == ["ORDER_OVER_CAPACITY"]
+pc/fleet_core/test/test_zone_move_orders.py:316:    assert "GOAL_STALLED" not in codes and "GOAL_RETRY" not in codes, "not a failed attempt"
+pc/fleet_core/test/test_zone_move_orders.py:376:    assert "GOAL_RETRY" not in codes and "GOAL_STALLED" not in codes
+pc/fleet_core/test/test_zone_move_orders.py:394:    assert "GOAL_ENDED_AT_TARGET" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_move_orders.py:476:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_wait_localizing.py:101:    assert "GOAL_RETRY" not in codes and "GOAL_FAILED" not in codes
+pc/fleet_core/test/test_zone_wait_localizing.py:178:    assert "GOAL_RETRY" in world.codes("pode2")
+pc/fleet_core/test/test_zone_wait_localizing.py:267:    assert "GOAL_RETRY" not in world.codes("pode2")
+pc/fleet_core/test/test_zone_watch.py:42:    assert [e.detail for e in world.events if e.code == "GOAL_RETRY"] == ["STALLED, attempt 1"]
+pc/fleet_core/test/test_zone_failures.py:67:    assert world.codes("pode2").count("GOAL_RETRY") == p.move_retry_limit
+pc/fleet_core/test/test_zone_failures.py:86:    assert "GOAL_RETRY" not in world.codes("pode2")
+pc/fleet_core/test/test_zone_failures.py:97:    assert "GOAL_RETRY" not in world.codes()
+pc/fleet_core/test/test_zone_failures.py:129:    assert world.codes("pode2").count("GOAL_RETRY") == 1 and not isolations(world)
+pc/fleet_core/test/test_zone_failures.py:203:    assert world.codes("pode2").count("GOAL_RETRY") == 1 and world.result_of(call) is None
+pc/fleet_core/test/test_zone_failures.py:265:        assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:283:    first = codes.index("GOAL_RETRY")
+pc/fleet_core/test/test_zone_failures.py:284:    assert codes[first:first + 5] == ["GOAL_RETRY", "ZONE_GRANTED", "DOCK_REAPPROACH",
+pc/fleet_core/test/test_zone_failures.py:290:    assert world.run_until(lambda: world.codes("pode2").count("GOAL_RETRY") == 2, 60.0)
+pc/fleet_core/test/test_zone_failures.py:291:    retries = [e.detail for e in world.events if e.code == "GOAL_RETRY"]
+pc/fleet_core/test/test_zone_failures.py:313:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:326:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:339:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:353:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:364:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:380:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:414:    told = [e.detail for e in world.events if e.code in ("GOAL_RETRY", "GOAL_FAILED")]
+pc/fleet_core/test/test_zone_failures.py:424:    told = [e.detail for e in world.events if e.code == "GOAL_RETRY"]
+pc/fleet_core/test/test_zone_failures.py:430:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode2"), 30.0)
+pc/fleet_core/test/test_zone_failures.py:463:    assert "GOAL_RETRY" not in world.codes()
+pc/fleet_core/test/test_zone_failures.py:477:    assert "GOAL_RETRY" not in codes and "GOAL_FAILED" not in codes
+pc/fleet_core/test/test_zone_failures.py:493:    retry = [e.detail for e in world.events if e.code == "GOAL_RETRY"]
+pc/fleet_core/test/test_zone_failures.py:510:    assert "GOAL_RETRY" not in world.codes()
+pc/fleet_core/test/test_zone_at_target.py:58:    assert "GOAL_RETRY" not in codes, "standing at the end is not a failed attempt"
+pc/fleet_core/test/test_zone_at_target.py:76:    assert "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:86:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:110:    assert "RETREAT_WAIT" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:158:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:174:    assert "GOAL_ENDED_AT_TARGET" in world.codes("pode2") and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:202:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:210:    codes = [e.code for e in world.traffic.take_output() if hasattr(e, "code")]
+pc/fleet_core/test/test_zone_at_target.py:211:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:219:    assert "GOAL_ENDED_AT_TARGET" not in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:247:    assert "GOAL_RETRY" in codes and "GOAL_ENDED_AT_TARGET" not in codes
+pc/fleet_core/test/test_zone_at_target.py:258:    assert "GOAL_ENDED_AT_TARGET" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:271:    assert "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:298:    assert "GOAL_RETRY" in codes
+pc/fleet_core/test/test_zone_at_target.py:306:    assert "GOAL_ENDED_AT_TARGET" not in codes and "GOAL_RETRY" in codes
+pc/fleet_core/test/test_zone_at_target.py:398:    assert "GOAL_ENDED_AT_TARGET" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:413:    assert "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:421:    assert "GOAL_ENDED_AT_TARGET" in codes and "GOAL_RETRY" not in codes
+pc/fleet_core/test/test_zone_at_target.py:437:    assert "GOAL_RETRY" not in world.codes("pode1")
+pc/fleet_core/test/conftest.py:51:             "events": [[e.level, e.code, e.robot, e.detail] for e in w.events],
+pc/fleet_core/test/test_zone_clear_checks.py:54:    [event] = [e for e in t.take_output() if getattr(e, "code", "") == "BLOCK_CLEARED"]
+pc/fleet_core/test/test_zone_clear_checks.py:68:    assert "BLOCK_CONFIRMED" in [getattr(e, "code", "") for e in t.take_output()]
+pc/fleet_core/test/test_zone_result_lost.py:66:    assert "GOAL_STALLED" not in codes and "GOAL_RETRY" not in codes, "nothing else settles it"
+pc/fleet_core/test/test_zone_result_lost.py:97:    assert world.codes("pode2")[-1] == "GOAL_RETRY"
+pc/fleet_core/test/test_zone_result_lost.py:153:    assert world.result_of(call) is None and world.codes("pode2")[-1] == "GOAL_RETRY"
+pc/fleet_core/test/test_zone_result_lost.py:170:    assert world.result_of(call) is None and world.codes("pode2")[-1] == "GOAL_RETRY"
+pc/fleet_core/test/test_zone_result_lost.py:262:    assert "GOAL_RETRY" not in world.codes("pode2")
+pc/fleet_core/test/test_zone_result_lost.py:275:    assert "GOAL_RETRY" in world.codes("pode2")
+pc/fleet_core/test/test_params_validate.py:348:            if e.get("code") == "GOAL_STALLED" and e.get("robot") == "pode1"]
+pc/fleet_core/test/test_params_validate.py:370:    path, recorded = old_stall_record(tmp_path / "old.jsonl")
+pc/fleet_core/test/test_params_validate.py:380:    path, recorded = old_stall_record(tmp_path / "old.jsonl")
+pc/fleet_core/test/test_zone_clean_yield.py:505:    assert not w.events("GOAL_RETRY")
+pc/fleet_core/test/test_mode_wait.py:9:TROUBLE = ("GOAL_STALLED", "GOAL_RETRY", "GOAL_FAILED", "ROBOT_ISOLATED")
+pc/fleet_core/test/test_zone_dock_front.py:95:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode1"), 120.0), world.log[-30:]
+pc/fleet_core/test/test_zone_dock_front.py:127:    assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode1"), 120.0), world.log[-30:]
+pc/fleet_core/test/test_zone_dock_front.py:200:        assert world.run_until(lambda: "GOAL_RETRY" in world.codes("pode1"), 30.0), \
+pc/fleet_core/test/test_zone_dock_front.py:253:    assert "GOAL_RETRY" in world.codes("pode1")
+pc/fleet_core/test/test_zone_dock_front.py:288:    assert world.codes("pode1").count("GOAL_RETRY") == limit
+pc/fleet_core/test/test_zone_dock_front.py:302:    assert "GOAL_RETRY" not in world.codes("pode1") and not world.sent(DockCmd, "pode1")
+pc/fleet_core/test/test_zone_dock_front.py:307:    assert "GOAL_RETRY" not in world.codes("pode1")
+pc/fleet_core/test/test_zone_block_marks.py:203:    assert "INPUT_REJECTED" not in [e.code for e in core.tick() if hasattr(e, "code")]
+pc/fleet_core/test/test_zone_plumbing.py:35:           if getattr(e, "code", "") == "ROBOT_BATTERY_LOW"]
+pc/fleet_core/test/test_zone_plumbing.py:128:    retry = [e.detail for e in out if isinstance(e, EventOut) and e.code == "GOAL_RETRY"]
+
+ succeeded in 0ms:
+pc/fleet_core/fleet_core/manager_route.py:13:    EventOut,
+pc/fleet_core/fleet_core/manager_route.py:107:            self._out.append(EventOut("INFO", MANUAL_SHIP_DONE, result or "no order", robot))
+pc/fleet_core/fleet_core/manager_record.py:5:from dataclasses import asdict, is_dataclass
+pc/fleet_core/fleet_core/manager_record.py:7:from fleet_core.common.commands import EventOut, MoveCmd, MoveOrderCmd, OrderRecord
+pc/fleet_core/fleet_core/manager_record.py:12:def _recordable(value):
+pc/fleet_core/fleet_core/manager_record.py:14:        return asdict(value)
+pc/fleet_core/fleet_core/manager_record.py:18:def _recorded_orders(orders):
+pc/fleet_core/fleet_core/manager_record.py:21:    return [asdict(o) if isinstance(o, OrderRecord)
+pc/fleet_core/fleet_core/manager_record.py:28:    def check_recordable(self) -> None:
+pc/fleet_core/fleet_core/manager_record.py:30:            raise ValueError("a record needs the text of the map, and this map has none")
+pc/fleet_core/fleet_core/manager_record.py:32:    def record_to(self, write) -> None:
+pc/fleet_core/fleet_core/manager_record.py:33:        self.check_recordable()
+pc/fleet_core/fleet_core/manager_record.py:35:            raise RuntimeError("a record has to start before the first input")
+pc/fleet_core/fleet_core/manager_record.py:37:        head = {"recorded": True, "robots": self.traffic.robots}
+pc/fleet_core/fleet_core/manager_record.py:40:        write(json.dumps({**head, "params": asdict(self.params), "map": self.site.source_text}))
+pc/fleet_core/fleet_core/manager_record.py:51:                args = (args[0], _recorded_orders(args[1]))
+pc/fleet_core/fleet_core/manager_record.py:52:            return json.dumps({"t": self._time, "in": method, "args": args}, default=_recordable)
+pc/fleet_core/fleet_core/manager_record.py:54:            return json.dumps({"t": self._time, "in": method,
+pc/fleet_core/fleet_core/manager_record.py:55:                               "unrecordable": type(error).__name__})
+pc/fleet_core/fleet_core/manager_record.py:61:        self._out.append(EventOut("WARN", "INPUT_REJECTED", detail, known))
+pc/fleet_core/fleet_core/manager_record.py:81:            fields = asdict(item)
+pc/fleet_core/fleet_core/manager_record.py:90:            self._write(json.dumps({"t": self._time, kind: type(item).__name__, **fields}))
+pc/fleet_core/fleet_core/common/commands.py:182:class EventOut:
+pc/fleet_core/fleet_core/arm/jobs.py:32:    EventOut,
+pc/fleet_core/fleet_core/arm/jobs.py:598:        self._out.append(EventOut(level, code, detail, robot))
+pc/fleet_core/fleet_core/manager.py:23:    EventOut,
+pc/fleet_core/fleet_core/manager.py:37:from fleet_core.manager_record import ManagerRecord
+pc/fleet_core/fleet_core/manager.py:185:            self._out.append(EventOut("WARN", NAV_CMD_LOST, detail, robot))
+pc/fleet_core/fleet_core/manager.py:187:            self._out.append(EventOut("ERROR", START_POSE_SUSPECT,
+pc/fleet_core/fleet_core/manager.py:190:            self._out.append(EventOut("WARN", START_POSE_RECOVERED, detail, robot))
+pc/fleet_core/fleet_core/manager.py:333:        self._out.append(EventOut("INFO", "ROBOT_REINSTATED",
+pc/fleet_core/fleet_core/manager.py:371:            self._out.append(EventOut("WARN", "ROBOT_LOCK_RELEASED",
+pc/fleet_core/fleet_core/manager.py:374:            self._out.append(EventOut("INFO", "ROBOT_LOCKED", "takes new trips again", name))
+pc/fleet_core/fleet_core/manager.py:425:            self._out.append(EventOut("WARN", "ROBOT_MODE_MISMATCH",
+pc/fleet_core/fleet_core/manager.py:428:            self._out.append(EventOut("INFO", "ROBOT_MODE_MATCHED", "takes new trips again", name))
+pc/fleet_core/fleet_core/common/comm_log.py:127:            data = (json.dumps(line, ensure_ascii=False) + "\n").encode("utf-8")
+pc/fleet_core/fleet_core/traffic/zone/base.py:7:from fleet_core.common.commands import DispatchResult, EventOut, RobotIsolated
+pc/fleet_core/fleet_core/traffic/zone/base.py:111:        self._out.append(EventOut(level, code, detail, robot))
+pc/fleet_core/fleet_core/orders/orchestrator.py:62:    EventOut,
+pc/fleet_core/fleet_core/orders/orchestrator.py:202:        EventOut(WARN, ORDER_OVER_CAPACITY).
+pc/fleet_core/fleet_core/orders/orchestrator.py:225:                self._out.append(EventOut(
+pc/fleet_core/fleet_core/orders/orchestrator.py:236:        낼 수 있는 출력: EventOut(WARN, NO_ROBOT_AVAILABLE).
+pc/fleet_core/fleet_core/orders/orchestrator.py:241:        self._out.append(EventOut("WARN", "NO_ROBOT_AVAILABLE",
+pc/fleet_core/fleet_core/orders/orchestrator.py:249:        낼 수 있는 출력: EventOut(ORDER_BOUND), ReportTripCmd(ASSIGNED), DispatchCmd,
+pc/fleet_core/fleet_core/orders/orchestrator.py:298:        DispatchCmd, CancelDispatchCmd, EventOut.
+pc/fleet_core/fleet_core/orders/orchestrator.py:302:            # 설계 4.5: reason이 있으면 막힘, 비면 풀림. EventOut은 내지 않는다(ArmJobs가 이미 냄).
+pc/fleet_core/fleet_core/orders/orchestrator.py:359:                    self._out.append(EventOut(
+pc/fleet_core/fleet_core/orders/orchestrator.py:687:        낼 수 있는 출력: ArmDropCmd, ReportOrderCmd(HELD), EventOut(ORDER_REQUEUED),
+pc/fleet_core/fleet_core/orders/orchestrator.py:717:                self._out.append(EventOut("INFO", "ORDER_REQUEUED",
+pc/fleet_core/fleet_core/orders/orchestrator.py:749:        낼 수 있는 출력: ArmStopCmd, ArmDropCmd, EventOut(ORDER_REQUEUED), DispatchCmd,
+pc/fleet_core/fleet_core/orders/orchestrator.py:828:        ReportOrderCmd, RobotFaultCmd, EventOut.
+pc/fleet_core/fleet_core/orders/orchestrator.py:884:                self._out.append(EventOut(
+pc/fleet_core/fleet_core/orders/orchestrator.py:890:            self._out.append(EventOut(
+pc/fleet_core/fleet_core/orders/orchestrator.py:1006:        self._out.append(EventOut("INFO", "ORDER_BOUND", order.order_id, robot))
+pc/fleet_core/fleet_core/orders/pseudocode.md:28:| 내는 명령 | DispatchCmd, CancelDispatchCmd, ReleaseCmd, ArmFillCmd, ArmSwapCmd, ArmResetCmd, ReportOrderCmd(HELD일 때 `hold_reason`), RobotFaultCmd(출고 배차 재시도 한도 초과만), ManualShipReleaseCmd(수동 출고 끝 보고 승인 뒤, C-05), EventOut, 그리고 고장 처리용 ArmFailedCmd, ArmStopCmd, ArmDropCmd |
+pc/fleet_core/fleet_core/orders/pseudocode.md:68:       처음 넘을 때 `EventOut(WARN, ORDER_OVER_CAPACITY, "O-xxx: N items exceed the basket capacity of 4")`를 한 번 낸다.
+pc/fleet_core/fleet_core/orders/pseudocode.md:76:       stage를 `FILLING`으로 두고 `EventOut(INFO, ORDER_BOUND, 주문 id, robot)`을 낸다.
+pc/fleet_core/fleet_core/orders/pseudocode.md:82:   - `on_dispatch_feedback`의 phase가 `NO_ROBOT`이면 `EventOut(WARN, NO_ROBOT_AVAILABLE, "[대기 주문 id] wait and no robot can take them")`.
+pc/fleet_core/fleet_core/orders/pseudocode.md:103:     `EventOut(ERROR, DISPATCH_FAILED)`만 내고 끝낸다. 아니면 `EventOut(WARN, DISPATCH_RETRY)`와 새 id로 다시 보낸다.
+pc/fleet_core/fleet_core/orders/pseudocode.md:138:  3. 주문이 묶여 있고 담은 것이 없으면 `EventOut(INFO, ORDER_REQUEUED, ...)`을 내고 주문을 놓는다. 대기 주문으로 돌아간다.
+pc/fleet_core/fleet_core/orders/pseudocode.md:185:  - 담기 실패 결과(`ArmFillResult`)의 `reason == RECOGNITION_ERROR`이면 `EventOut(WARN, RECOGNITION_SHORT, "주문 id: need 품목=수 …, short 품목=수 …", robot)`을 낸다(품목 이름순, 0개 · 1개 이상 모두). need는 담기 요청 때 `b.asked_items`에 둔 `_remaining` 값, short는 결과의 `missing`이다. 이 수는 확정된 뺀 수가 아니라 `b.missing`에 넣지 않는다.
+pc/fleet_core/fleet_core/orders/pseudocode.md:196:  3. 아니면 `EventOut(WARN, ARM_LATE_RESULT, ...)`. 주문 id와 bound가 지금도 같으면
+
+exec
+/bin/bash -lc "nl -ba pc/fleet_core/fleet_core/manager_record.py | sed -n '42,100p'; nl -ba pc/fleet_core/fleet_core/traffic/zone/redock.py | sed -n '1,100p'; nl -ba pc/fleet_core/fleet_core/traffic/zone/base.py | sed -n '200,245p'; nl -ba pc/fleet_core/fleet_core/common/commands.py | sed -n '175,205p'" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+    42	    def _input(self, method, *args) -> None:
+    43	        self._fed = True
+    44	        self._time = self._clock()
+    45	        if self._write:
+    46	            self._write(self._input_line(method, args))
+    47	
+    48	    def _input_line(self, method, args) -> str:
+    49	        try:
+    50	            if method == "on_order_board":
+    51	                args = (args[0], _recorded_orders(args[1]))
+    52	            return json.dumps({"t": self._time, "in": method, "args": args}, default=_recordable)
+    53	        except Exception as error:
+    54	            return json.dumps({"t": self._time, "in": method,
+    55	                               "unrecordable": type(error).__name__})
+    56	
+    57	    # ---- 잘못된 입력 거부 이벤트 내기 ----
+    58	    def _reject(self, detail, robot="") -> None:
+    59	        name = text(robot) if isinstance(robot, str) else ""
+    60	        known = name if name in self.traffic.robots else ""
+    61	        self._out.append(EventOut("WARN", "INPUT_REJECTED", detail, known))
+    62	
+    63	    def _topic_rejected(self, source, problem, what, robot="") -> bool:
+    64	        if not problem:
+    65	            self._rejecting.discard(source)
+    66	            return False
+    67	        if source not in self._rejecting:
+    68	            self._rejecting.add(source)
+    69	            self._reject(f"{what}: {problem}", robot)
+    70	        return True
+    71	
+    72	    def _robot_refused(self, what, robot) -> bool:
+    73	        problem = checked(robot_problem, robot, self.traffic.robots)
+    74	        if problem:
+    75	            self._reject(f"{what} refused: {problem}")
+    76	        return bool(problem)
+    77	
+    78	    # ---- 명령과 출력을 기록 줄로 남기기 ----
+    79	    def _note(self, kind, item) -> None:
+    80	        if self._write:
+    81	            fields = asdict(item)
+    82	            if isinstance(item, MoveCmd) and not item.path:
+    83	                del fields["path"]
+    84	            if isinstance(item, MoveCmd) and item.final_goal:
+    85	                del fields["final_goal"]
+    86	            if isinstance(item, MoveCmd) and item.mode == "follow_path":
+    87	                del fields["mode"]
+    88	            if isinstance(item, (MoveCmd, MoveOrderCmd)) and not item.replaces:
+    89	                del fields["replaces"]
+    90	            self._write(json.dumps({"t": self._time, kind: type(item).__name__, **fields}))
+     1	# ---- 도킹 실패 후 다시 접근 믹스인 ----
+     2	from __future__ import annotations
+     3	
+     4	from fleet_core.fleet_map import FOLLOW_PATH, RETREAT
+     5	
+     6	from .routes import Route
+     7	
+     8	
+     9	# ---- 도크로 들어가는 FOLLOW_PATH 경로 찾기 ----
+    10	def way_in(site, start: str, dock: str) -> list | None:
+    11	    direct = site.edge(start, dock)
+    12	    if direct is not None:
+    13	        return [direct] if direct.mode == FOLLOW_PATH else None
+    14	    for first in site.edges_from(start):
+    15	        second = site.edge(first.b, dock)
+    16	        if first.mode == FOLLOW_PATH and second is not None and second.mode == FOLLOW_PATH:
+    17	            return [first, second]
+    18	    return None
+    19	
+    20	
+    21	class Redock:
+    22	    # ---- 도킹 실패 횟수 기록 ----
+    23	    def _dock_failed(self, m, reason: str = "DOCK_FAILED") -> None:
+    24	        m.dock_tries += 1
+    25	        m.attempts = m.dock_tries - 1
+    26	        if reason == "DOCK_FAILED":
+    27	            m.watch.redock.key, m.watch.redock.since = True, None
+    28	        self._goal_failed(m, reason)
+    29	
+    30	    # ---- 물러났다가 도크로 다시 들어오는 route 만들기 ----
+    31	    def _reapproach(self, m) -> bool:
+    32	        now = self._clock()
+    33	        dock = self.site.stations[m.dest].dock
+    34	        out = next((edge for edge in self.site.edges_from(dock) if edge.mode == RETREAT), None)
+    35	        back = way_in(self.site, out.b, dock) if out is not None else None
+    36	        ep = m.watch.redock
+    37	        if ep.since is None:
+    38	            ep.since = now
+    39	        edges = [out, *back] if back is not None else []
+    40	        marked = any(self._blocked.get((edge.a, edge.b), 0.0) > now for edge in edges)
+    41	        if (not edges or marked or m.node != dock
+    42	                or now - ep.since >= self.params.redock_wait_s):
+    43	            ep.clear()
+    44	            self._stop_wanting(m)
+    45	            return False
+    46	        route = Route(dock, edges)
+    47	        want = self._take(m, route)
+    48	        if want is not None:
+    49	            self._wants[m.name] = want
+    50	            self._note_wait(m, want)
+    51	            return True
+    52	        ep.clear()
+    53	        m.route, m.phase = route, self._leg_of(m.dest)
+    54	        self._event("INFO", "DOCK_REAPPROACH", f"backs to {out.b} and comes in to {dock} again",
+    55	                    m.name)
+    56	        return True
+   200	
+   201	    # ---- 로봇 격리와 goal 실패 재시도 ----
+   202	    def _fail(self, m, reason: str, note: str = "") -> None:
+   203	        # 운행 제외(OUT_OF_SERVICE)인 로봇은 다시 격리하지 않는다 (F-4)
+   204	        if m.health.fault == OUT_OF_SERVICE:
+   205	            return
+   206	        first = m.health.fault != ERROR
+   207	        if first:
+   208	            m.health.fault_xy = (m.x, m.y)
+   209	        m.health.pose_doubt = m.health.pose_doubt or reason == NOT_AT_TARGET
+   210	        m.health.fault = ERROR
+   211	        m.health.fault_reason = reason
+   212	        m.called = False
+   213	        self._stop_wanting(m)
+   214	        if m.dispatch:
+   215	            self._out.append(DispatchResult(m.dispatch.goal_id, False, m.name, reason))
+   216	            m.dispatch = None
+   217	        if first:
+   218	            if m.goal:
+   219	                self._cancel_goal(m)
+   220	            self._out.append(RobotIsolated(m.name, reason))
+   221	            held = list(self.grants.held_by(m.name))
+   222	            why = f"{reason} ({note})" if note else reason
+   223	            self._event("ERROR", "ROBOT_ISOLATED", f"{why}; holds {held}", m.name)
+   224	
+   225	    def _goal_failed(self, m, reason: str) -> None:
+   226	        m.attempts += 1
+   227	        m.retry_at = self._clock() + self.params.move_retry_wait_s
+   228	        if m.attempts > self.params.move_retry_limit:
+   229	            self._event("ERROR", "GOAL_FAILED", f"{reason} after {m.attempts} attempts", m.name)
+   230	            self._fail(m, reason)
+   231	        else:
+   232	            self._event("WARN", "GOAL_RETRY", f"{reason}, attempt {m.attempts}", m.name)
+   175	    placed: dict[str, int]  # 누적
+   176	    missing: dict[str, int]
+   177	    reason: str = ""  # 사유 코드, 이번 주에는 비움
+   178	
+   179	
+   180	# ---- 이벤트 출력과 화면 조회 구조 ----
+   181	@dataclass(frozen=True)
+   182	class EventOut:
+   183	    level: str
+   184	    code: str
+   185	    detail: str
+   186	    robot: str = ""
+   187	
+   188	
+   189	@dataclass(frozen=True)
+   190	class ZoneView:
+   191	    zone_id: str
+   192	    holder: str
+   193	    queue: tuple[str, ...]
+   194	    acquired_at: float | None
+   195	
+   196	
+   197	@dataclass(frozen=True)
+   198	class AssignmentView:
+   199	    robot_id: str
+   200	    order_id: str
+   201	    station_id: str
+   202	    task_type: str
+   203	
+   204	
+   205	@dataclass(frozen=True)
+
+exec
+/bin/bash -lc "rg -n 'ReportOrderCmd|class OrderRecord|on_orders|on_dock|DOCK_FAILED' pc/fleet_core/fleet_core/manager_record.py pc/fleet_core/fleet_core/common/commands.py pc/fleet_core/fleet_core/traffic/zone pc/fleet_core/test/test_order_flow.py | head -90; nl -ba tools/real_pode/pc_env.sh | head -100; nl -ba tools/real_pode/transport_cleaner/conf.sh | head -100" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+pc/fleet_core/fleet_core/common/commands.py:33:class OrderRecord:
+pc/fleet_core/fleet_core/common/commands.py:144:class ReportOrderCmd:
+pc/fleet_core/fleet_core/common/commands.py:161:# ---- 운반 건 진행 보고: 끝 상태는 ReportOrderCmd가 맡는다 ----
+pc/fleet_core/fleet_core/traffic/zone/results.py:74:    def on_dock_feedback(self, robot, goal_id, phase) -> None:
+pc/fleet_core/fleet_core/traffic/zone/results.py:81:    def on_dock_result(self, robot, goal_id, success, error_x_cm=0.0, error_y_cm=0.0,
+pc/fleet_core/fleet_core/traffic/zone/results.py:171:                self.on_dock_result(m.name, m.goal.id, True, *error)
+pc/fleet_core/fleet_core/traffic/zone/redock.py:23:    def _dock_failed(self, m, reason: str = "DOCK_FAILED") -> None:
+pc/fleet_core/fleet_core/traffic/zone/redock.py:26:        if reason == "DOCK_FAILED":
+     1	# PC 터미널 환경: ROS, PC 작업공간, 통신 설정(net.sh). 새 bash 터미널에서 source한다
+     2	#   source tools/real_pode/pc_env.sh                         # 관제(pc.launch.py)
+     3	#   SUPER=1 source tools/real_pode/pc_env.sh                 # ros2 명령 터미널
+     4	#   DISCOVERY_SERVER=off source tools/real_pode/pc_env.sh    # 서버 없이 예전처럼
+     5	# 경로는 ROS_SETUP, NAV2FLEET_WS_SETUP으로 바꿀 수 있다
+     6	# 실패(ROS setup 없음, setup 실패, net.sh 못 읽음)면 1. 작업공간 파일이 없을 때만 알리고 계속한다
+     7	# ROS setup은 정의되지 않은 변수를 읽으므로 nounset을 잠시 끄고, 끝나면 원래 상태로 돌린다
+     8	_pc_u=
+     9	case $- in *u*) _pc_u=1; set +u ;; esac
+    10	_pc_rc=0
+    11	_pc_ros=${ROS_SETUP:-/opt/ros/jazzy/setup.bash}
+    12	_pc_ws=${NAV2FLEET_WS_SETUP:-$HOME/ros2camp/nav2fleet_ws/install/setup.bash}
+    13	_pc_net="$(dirname "${BASH_SOURCE[0]}")/net.sh"
+    14	if [ ! -f "$_pc_ros" ]; then
+    15	  echo "pc_env.sh: 없음 $_pc_ros" >&2; _pc_rc=1
+    16	elif ! source "$_pc_ros"; then
+    17	  echo "pc_env.sh: 실패 $_pc_ros" >&2; _pc_rc=1
+    18	elif [ ! -f "$_pc_ws" ]; then
+    19	  echo "pc_env.sh: 작업공간 없음 $_pc_ws (ROS만 읽었다)" >&2
+    20	elif ! source "$_pc_ws"; then
+    21	  echo "pc_env.sh: 실패 $_pc_ws" >&2; _pc_rc=1
+    22	fi
+    23	if [ "$_pc_rc" = 0 ] && ! { [ -f "$_pc_net" ] && source "$_pc_net"; }; then
+    24	  echo "pc_env.sh: net.sh를 읽지 못했다 $_pc_net" >&2; _pc_rc=1
+    25	fi
+    26	# setup이나 net.sh가 옵션을 바꿨어도 부른 셸의 원래 상태로
+    27	if [ -n "$_pc_u" ]; then set -u; else set +u; fi
+    28	unset _pc_u _pc_ros _pc_ws _pc_net
+    29	# 돌려줄 값을 먼저 펼친 뒤 마지막 보조 변수까지 지운다
+    30	eval "unset _pc_rc; return $_pc_rc"
+     1	# source 전용. 운반 2 + 청소 1 판의 설정 파일을 읽는다(없으면 환경 값만 쓴다)
+     2	#   CONF=<파일> 또는 ~/.config/iponic/transport_cleaner.conf. 틀은 run.conf.example
+     3	#   PROFILE=<파일>이면 설정 파일 다음에 이 파일도 읽는다(시연 프로필, 예: demo_1214.conf). 프로필 값이 설정 파일 값보다 앞선다
+     4	# 이미 환경에 준 값이 두 파일 값보다 앞선다: 아래 목록의 키와, 두 파일의 주석 아닌 줄에 "대문자_이름=" 꼴로 적힌 모든 키
+     5	# (한 줄에 여럿이어도: export A=1 B=2)
+     6	# 프로필이 없거나 못 읽으면 설정 파일까지는 읽은 채 2를 돌려준다(부르는 쪽이 정한다: robots.sh stop · status는 계속)
+     7	_tc_conf=${CONF:-$HOME/.config/iponic/transport_cleaner.conf}
+     8	_tc_prof=${PROFILE:-}
+     9	if [ -n "${CONF:-}" ] && [ ! -e "$_tc_conf" ]; then
+    10	  echo "conf.sh: 설정 파일이 없다: $_tc_conf"; return 2
+    11	fi
+    12	_tc_names=$(for _f in "$_tc_conf" "$_tc_prof"; do
+    13	  [ -f "$_f" ] && grep -v '^[[:space:]]*#' "$_f" | grep -oE '(^|[^A-Za-z0-9_])[A-Z_][A-Z0-9_]*=' | sed -E 's/^[^A-Z_]//; s/=$//'
+    14	  done)
+    15	_tc_keep=$(for _v in HOSTS CLEANER ROBOTS OUT NAV2FLEET_WS_SETUP CLEAN_MAX_LAPS LOC_TRUST \
+    16	    DOCK_FRONT DOCK_MODE ALLOW_DOCK_NODE CLEAN_EDGE_EVERY CLEAN_CORNER_R DOCK_EXIT_REPLAN CLEAN_AVOID FAKE_ARMS NAV_CTL NAV_PLANNER LOCAL_INFLATION CLEANER_NAV CLEANER_PLAN_KEEP \
+    17	    $_tc_names; do
+    18	  [ -n "${!_v+x}" ] && printf '%s=%q\n' "$_v" "${!_v}"; done)
+    19	_tc_rc=0
+    20	if [ -f "$_tc_conf" ]; then
+    21	  # shellcheck disable=SC1090
+    22	  source "$_tc_conf" || { echo "conf.sh: 설정 파일을 못 읽음: $_tc_conf"; _tc_rc=2; }
+    23	fi
+    24	if [ $_tc_rc = 0 ] && [ -n "$_tc_prof" ]; then
+    25	  if [ ! -f "$_tc_prof" ]; then
+    26	    echo "conf.sh: 프로필 파일이 없다: $_tc_prof"; _tc_rc=2
+    27	  else
+    28	    # shellcheck disable=SC1090
+    29	    source "$_tc_prof" || { echo "conf.sh: 프로필 파일을 못 읽음: $_tc_prof"; _tc_rc=2; }
+    30	  fi
+    31	fi
+    32	eval "$_tc_keep"
+    33	unset _tc_keep _tc_names _v _f _tc_conf _tc_prof
+    34	return $_tc_rc
+
+exec
+/bin/bash -lc "nl -ba pc/fleet_core/fleet_core/traffic/zone/results.py | sed -n '75,135p'; nl -ba pc/fleet_core/fleet_core/common/commands.py | sed -n '25,52p;140,162p'; rg -n 'on_order_board|ReportOrderCmd|\"status\"' pc/fleet_core/test/test_order_flow.py pc/fleet_core/fleet_core/manager*.py | head -55; nl -ba tools/real_pode/net.sh | head -50" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+    75	        m = self._active(robot, goal_id, DOCK)
+    76	        if m is None or not phase or phase == m.goal.phase:
+    77	            return
+    78	        m.goal.phase = phase
+    79	        self._reset_stall(m)
+    80	
+    81	    def on_dock_result(self, robot, goal_id, success, error_x_cm=0.0, error_y_cm=0.0,
+    82	                       error_yaw_deg=0.0) -> None:
+    83	        m = self._active(robot, goal_id, DOCK)
+    84	        if m is None or self._past_unknown(m):
+    85	            return
+    86	        self._clear_goal(m)
+    87	        if not success:
+    88	            self._dock_failed(m)
+    89	            return
+    90	        m.attempts = m.dock_tries = 0
+    91	        m.dock_error_m = math.hypot(error_x_cm, error_y_cm) / 100.0
+    92	        if m.docking_to:
+    93	            m.node, m.docking_to = m.docking_to, ""  # 앞 자리에서 도크로 들어왔다 (S7-2)
+    94	        parking = m.node in self.site.parking and m.phase != DOCKING
+    95	        self._event("INFO", "DOCKED", f"at {m.node if parking else m.dest}: x {error_x_cm:.1f} cm,"
+    96	                    f" y {error_y_cm:.1f} cm, yaw {error_yaw_deg:.1f} deg", m.name)
+    97	        if parking:
+    98	            # 주차 마커 도킹(S7-4). 기다리러 들어간 칸(standby)이면 단계를 그대로 둔다
+    99	            if m.phase == TO_PARK:
+   100	                m.phase = PARKED
+   101	            return
+   102	        m.phase = AT_STATION
+   103	        self._finish_dispatch(m, error_x_cm, error_y_cm, error_yaw_deg)
+   104	
+   105	    # ---- goal 거절, 미전송, 잃음 처리 ----
+   106	    def on_goal_rejected(self, robot, goal_id) -> None:
+   107	        if robot in self._cleaners:
+   108	            self._clean_rejected(self._robots[robot], goal_id, "REJECTED")
+   109	            return
+   110	        m = self._active(robot, goal_id, MOVE, RETREAT, DOCK)
+   111	        if m is None or self._update_unclear(m, "the goal was rejected or lost its result"):
+   112	            return
+   113	        if m.goal.kind == DOCK:
+   114	            self._clear_goal(m)
+   115	            self._dock_failed(m, "REJECTED")
+   116	        else:
+   117	            self._move_failed(m, "REJECTED")
+   118	
+   119	    def on_goal_not_sent(self, robot, goal_id) -> None:
+   120	        if robot in self._cleaners:
+   121	            self._clean_not_sent(self._robots[robot], goal_id)
+   122	            return
+   123	        m = self._active(robot, goal_id, MOVE, RETREAT, DOCK)
+   124	        if m is None or self._update_lost(m, "the goal was not sent"):
+   125	            return
+   126	        self._forget_goal(m)
+   127	        m.retry_at = self._clock() + self.params.move_retry_wait_s
+   128	        if not m.not_sent_warned:
+   129	            m.not_sent_warned = True
+   130	            self._event("WARN", "GOAL_NOT_SENT", "the action server is not ready, sends it again",
+   131	                        m.name)
+   132	
+   133	    def on_goal_lost(self, robot, goal_id) -> None:
+   134	        if robot in self._cleaners:
+   135	            self._clean_lost(self._robots[robot], goal_id)
+    25	REJECT_LOCK_RELEASED = "LOCK_RELEASED"
+    26	
+    27	# 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글
+    28	START_POSE_SUSPECT = "START_POSE_SUSPECT"
+    29	START_POSE_RECOVERED = "START_POSE_RECOVERED"
+    30	
+    31	
+    32	@dataclass(frozen=True)
+    33	class OrderRecord:
+    34	    order_id: str
+    35	    items: dict[str, int]
+    36	
+    37	
+    38	# ---- 이동, 물러나기, 막힘 지점 확인 명령 ----
+    39	@dataclass(frozen=True)
+    40	class MoveCmd:
+    41	    robot: str
+    42	    goal_id: int
+    43	    target_id: str
+    44	    x: float
+    45	    y: float
+    46	    yaw: float
+    47	    path: tuple = ()
+    48	    final_goal: bool = True
+    49	    mode: str = "follow_path"
+    50	    priority: int = -1
+    51	    # 취소를 빼고 이 goal로 덮어쓴 앞 이동 goal 번호(skip_cancel_before_move). 못 가면 노드가 취소한다
+    52	    replaces: tuple = field(default=(), repr=False)
+   140	    put_empty: bool
+   141	
+   142	
+   143	@dataclass(frozen=True)
+   144	class ReportOrderCmd:
+   145	    order_id: str
+   146	    robot: str
+   147	    status: str
+   148	    placed: dict[str, int]
+   149	    missing: dict[str, int]
+   150	    detail: str
+   151	    hold_reason: str = ""  # HELD일 때만 채움
+   152	    end_reason: str = ""  # 끝 보고(SHIPPED · PARTIAL · CANCELED)가 개발자 강제 종료 때문이면 OPERATOR_ABORT
+   153	
+   154	
+   155	# 개발자 강제 종료로 담기가 끝났을 때의 이유(팔 쪽 fill_outcome.ABORT와 같은 값)
+   156	OPERATOR_ABORT = "OPERATOR_ABORT"
+   157	# 관리자 force_partial로 일부만 담고 출고했을 때의 끝 보고 이유 (D-05f-4)
+   158	FORCED_PARTIAL = "FORCED_PARTIAL"
+   159	
+   160	
+   161	# ---- 운반 건 진행 보고: 끝 상태는 ReportOrderCmd가 맡는다 ----
+   162	TRIP_ASSIGNED = "ASSIGNED"
+pc/fleet_core/fleet_core/manager_record.py:50:            if method == "on_order_board":
+pc/fleet_core/test/test_order_flow.py:45:    core.on_order_board("RUN", [OrderRecord("T-1", {"A": 1})])
+pc/fleet_core/test/test_order_flow.py:51:    board = kinds.index("on_order_board")
+pc/fleet_core/test/test_order_flow.py:65:    assert rows[trip]["status"] == "ASSIGNED" and rows[trip]["robot"] == pode
+pc/fleet_core/test/test_order_flow.py:75:    core.on_order_board("RUN", [OrderRecord("T-1", {"A": 1}), OrderRecord("T-2", {"B": 1})])
+pc/fleet_core/test/test_order_flow.py:88:    core.on_order_board("RUN", [OrderRecord("T-9", {"A": 5}), OrderRecord("T-1", {"A": 1})])
+pc/fleet_core/fleet_core/manager.py:134:    def on_order_board(self, run_mode, orders) -> None:
+pc/fleet_core/fleet_core/manager.py:135:        self._input("on_order_board", run_mode, orders)
+pc/fleet_core/fleet_core/manager.py:146:        self.orchestrator.on_order_board(run_mode, self._board)
+     1	# 실물 시험 통신 설정. 로봇(env.sh)과 PC(pc_env.sh)가 같이 읽는다
+     2	#   기본: 관제 PC의 디스커버리 서버(192.168.0.252:11811)로 서로 찾는다
+     3	#   DISCOVERY_SERVER=off       서버 없이 예전처럼 멀티캐스트로 찾는다
+     4	#   DISCOVERY_SERVER=IP:PORT   다른 서버
+     5	#   SUPER=1                    전체 그래프를 보는 터미널(ros2 명령, RViz)
+     6	# 다시 source해도 이전 값이 남지 않게 먼저 지운다
+     7	unset ROS_LOCALHOST_ONLY ROS_STATIC_PEERS ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT
+     8	# 로봇 네트워크 도메인은 6(팀 통신 규칙 IR-81). 시험은 6이 아닌 도메인과 LOCALHOST로 돌린다
+     9	export ROS_DOMAIN_ID=6
+    10	export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+    11	export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
+    12	_net_ds=${DISCOVERY_SERVER:-192.168.0.252:11811}
+    13	if [ "$_net_ds" != off ]; then
+    14	  export ROS_DISCOVERY_SERVER=$_net_ds
+    15	  if [ "${SUPER:-0}" = 1 ]; then export ROS_SUPER_CLIENT=TRUE; fi
+    16	fi
+    17	unset _net_ds
+
+codex
+- [확정] [judge3.py:17](/home/ane/real_1214/step3/judge3.py:17)와 [judge3.py:32](/home/ane/real_1214/step3/judge3.py:32)는 `code` 필드만 세므로 도킹 실패를 `DOCK_FAILED` 건수로 집계하지 못합니다. 관제는 실패한 도킹 결과를 받아 `GOAL_RETRY`의 `detail`에 `DOCK_FAILED, attempt …`로 기록하며, 재시도 한도를 넘으면 `GOAL_FAILED`와 `ROBOT_ISOLATED`의 상세에 남깁니다. 따라서 `실패 code: 없음`이라고 나와도 도킹 실패가 있었을 수 있습니다. 근거: [results.py:87](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/results.py:87), [base.py:225](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/base.py:225).
+
+- [확정] [judge3.py:33](/home/ane/real_1214/step3/judge3.py:33)은 모든 `GOAL_RETRY`를 합산합니다. 같은 코드는 이동 실패 재시도에도 쓰이므로, 도크 재시도 0이라는 기준에 대입하면 이동 재시도만 있어도 잘못 불합격으로 읽힐 수 있습니다. 반대로 상세가 `REJECTED`인 도크 재시도는 상세 문자열만으로 도크 여부를 구분할 수 없어 명령·결과 맥락이 필요합니다. 근거: [results.py:106](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/results.py:106).
+
+- [확정] [start.sh:17](/home/ane/real_1214/step3/start.sh:17)은 `robots.sh status` 실패를 확인하지 않고, [start.sh:19](/home/ane/real_1214/step3/start.sh:19)의 경로·상태 조회 실패와 [start.sh:21](/home/ane/real_1214/step3/start.sh:21)의 bag 확인 실패도 종료 코드에 반영하지 않습니다. 마지막에는 시작 명령의 코드만 반환하므로 이후 확인이 실패해도 0으로 끝날 수 있습니다. 특히 bag 조회는 SSH 오류와 구독 0건을 판정하지 않고 출력만 합니다.
+
+- [확정] [start.sh:10](/home/ane/real_1214/step3/start.sh:10)은 원격 버전·온도·배터리 조회가 실패해도 출력만 하고 진행합니다. 이어지는 `pode_ps`만 `ok`에 반영하므로 이 사전 조회 실패는 시작을 막지 않습니다.
+
+- [확정] [start.sh:5](/home/ane/real_1214/step3/start.sh:5)는 보조 환경 파일의 `source` 실패를 검사하지 않습니다. 그 파일은 PC ROS 환경을 다시 읽으므로, 이 단계가 실패해도 스크립트가 계속될 수 있습니다. 근거: [env_rb.sh:7](/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh:7).
+tokens used
+86,641
+- [확정] [judge3.py:17](/home/ane/real_1214/step3/judge3.py:17)와 [judge3.py:32](/home/ane/real_1214/step3/judge3.py:32)는 `code` 필드만 세므로 도킹 실패를 `DOCK_FAILED` 건수로 집계하지 못합니다. 관제는 실패한 도킹 결과를 받아 `GOAL_RETRY`의 `detail`에 `DOCK_FAILED, attempt …`로 기록하며, 재시도 한도를 넘으면 `GOAL_FAILED`와 `ROBOT_ISOLATED`의 상세에 남깁니다. 따라서 `실패 code: 없음`이라고 나와도 도킹 실패가 있었을 수 있습니다. 근거: [results.py:87](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/results.py:87), [base.py:225](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/base.py:225).
+
+- [확정] [judge3.py:33](/home/ane/real_1214/step3/judge3.py:33)은 모든 `GOAL_RETRY`를 합산합니다. 같은 코드는 이동 실패 재시도에도 쓰이므로, 도크 재시도 0이라는 기준에 대입하면 이동 재시도만 있어도 잘못 불합격으로 읽힐 수 있습니다. 반대로 상세가 `REJECTED`인 도크 재시도는 상세 문자열만으로 도크 여부를 구분할 수 없어 명령·결과 맥락이 필요합니다. 근거: [results.py:106](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/results.py:106).
+
+- [확정] [start.sh:17](/home/ane/real_1214/step3/start.sh:17)은 `robots.sh status` 실패를 확인하지 않고, [start.sh:19](/home/ane/real_1214/step3/start.sh:19)의 경로·상태 조회 실패와 [start.sh:21](/home/ane/real_1214/step3/start.sh:21)의 bag 확인 실패도 종료 코드에 반영하지 않습니다. 마지막에는 시작 명령의 코드만 반환하므로 이후 확인이 실패해도 0으로 끝날 수 있습니다. 특히 bag 조회는 SSH 오류와 구독 0건을 판정하지 않고 출력만 합니다.
+
+- [확정] [start.sh:10](/home/ane/real_1214/step3/start.sh:10)은 원격 버전·온도·배터리 조회가 실패해도 출력만 하고 진행합니다. 이어지는 `pode_ps`만 `ok`에 반영하므로 이 사전 조회 실패는 시작을 막지 않습니다.
+
+- [확정] [start.sh:5](/home/ane/real_1214/step3/start.sh:5)는 보조 환경 파일의 `source` 실패를 검사하지 않습니다. 그 파일은 PC ROS 환경을 다시 읽으므로, 이 단계가 실패해도 스크립트가 계속될 수 있습니다. 근거: [env_rb.sh:7](/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh:7).
+
+--- 최종 답변 (/home/ane/codex-review.md 에도 덧붙임)
+- [확정] [judge3.py:17](/home/ane/real_1214/step3/judge3.py:17)와 [judge3.py:32](/home/ane/real_1214/step3/judge3.py:32)는 `code` 필드만 세므로 도킹 실패를 `DOCK_FAILED` 건수로 집계하지 못합니다. 관제는 실패한 도킹 결과를 받아 `GOAL_RETRY`의 `detail`에 `DOCK_FAILED, attempt …`로 기록하며, 재시도 한도를 넘으면 `GOAL_FAILED`와 `ROBOT_ISOLATED`의 상세에 남깁니다. 따라서 `실패 code: 없음`이라고 나와도 도킹 실패가 있었을 수 있습니다. 근거: [results.py:87](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/results.py:87), [base.py:225](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/base.py:225).
+
+- [확정] [judge3.py:33](/home/ane/real_1214/step3/judge3.py:33)은 모든 `GOAL_RETRY`를 합산합니다. 같은 코드는 이동 실패 재시도에도 쓰이므로, 도크 재시도 0이라는 기준에 대입하면 이동 재시도만 있어도 잘못 불합격으로 읽힐 수 있습니다. 반대로 상세가 `REJECTED`인 도크 재시도는 상세 문자열만으로 도크 여부를 구분할 수 없어 명령·결과 맥락이 필요합니다. 근거: [results.py:106](/home/ane/ros2camp/wt/c-1214-pc/pc/fleet_core/fleet_core/traffic/zone/results.py:106).
+
+- [확정] [start.sh:17](/home/ane/real_1214/step3/start.sh:17)은 `robots.sh status` 실패를 확인하지 않고, [start.sh:19](/home/ane/real_1214/step3/start.sh:19)의 경로·상태 조회 실패와 [start.sh:21](/home/ane/real_1214/step3/start.sh:21)의 bag 확인 실패도 종료 코드에 반영하지 않습니다. 마지막에는 시작 명령의 코드만 반환하므로 이후 확인이 실패해도 0으로 끝날 수 있습니다. 특히 bag 조회는 SSH 오류와 구독 0건을 판정하지 않고 출력만 합니다.
+
+- [확정] [start.sh:10](/home/ane/real_1214/step3/start.sh:10)은 원격 버전·온도·배터리 조회가 실패해도 출력만 하고 진행합니다. 이어지는 `pode_ps`만 `ok`에 반영하므로 이 사전 조회 실패는 시작을 막지 않습니다.
+
+- [확정] [start.sh:5](/home/ane/real_1214/step3/start.sh:5)는 보조 환경 파일의 `source` 실패를 검사하지 않습니다. 그 파일은 PC ROS 환경을 다시 읽으므로, 이 단계가 실패해도 스크립트가 계속될 수 있습니다. 근거: [env_rb.sh:7](/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh:7).

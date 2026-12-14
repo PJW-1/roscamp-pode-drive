@@ -1,0 +1,11 @@
+tag,idx,cell,planner,ctl,kind,from,to,cli_s,status,compute_ms
+1214_tb_a3g,0,place,navfn,FollowPathGoal,place,P-1,O_OUT,7.7,SUCCEEDED,hand
+1214_tb_a3g,1,tb_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f_g_tb,trip,O_OUT,E-3,12.5,SUCCEEDED,hand
+1214_tb_a3g,2,tb_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f_g_tb,cart,E-3,Q2,17.4,SUCCEEDED,hand
+1214_tb_a3g,3,tb_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f_g_tb,return,Q2,E-3,17.8,SUCCEEDED,hand
+1214_tb_a3g,4,tb_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f_g_tb,trip,E-3,O_OUT,10.0,SUCCEEDED,hand
+1214_tb_a3g,5,tb_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f_g_tb,trip,O_OUT,E-3,13.5,SUCCEEDED,hand
+1214_tb_a3g,6,tb_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f_g_tb,cart,E-3,Q2,17.5,SUCCEEDED,hand
+1214_tb_a3g,7,tb_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f_g_tb,return,Q2,E-3,20.0,SUCCEEDED,hand
+1214_tb_a3g,8,tb_navfn,navfn,FollowPathMPPI_G_settle_A3_e_f_g_tb,trip,E-3,O_OUT,9.7,SUCCEEDED,hand
+1214_tb_a3g,9,place,navfn,FollowPathGoal,place,O_OUT,P-1,19.8,SUCCEEDED,hand

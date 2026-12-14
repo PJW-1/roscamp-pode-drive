@@ -1,0 +1,43 @@
+== 09:34:45 robots.sh start 1214_s0_plan (PROFILE demo_1214.conf, domain 6)
+관제 params 확인: params clean_max_laps=1 dock_front=false clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_edge_corner_radius_m=0, 도킹 dock_wait_robots, 가짜 팔 기본(arm_left arm_right arm_ship)
+주행 스위치: NAV_CTL=a3g NAV_PLANNER=기본 LOCAL_INFLATION=기본, 청소 로봇 pode2 안 받음(CLEANER_NAV=1이면 받음), bag costmap 켬
+[pode2] recording /pode2 to /home/pinky/nav2fleet_real/bags/1214_s0_plan (pid 7453), log logs/bag_1214_s0_plan.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] started (speed 0.12 m/s, group 7563), log /home/pinky/nav2fleet_real/logs/launch_093453.log
+[pode2] pode2 시작
+[pode2] IDLE
+[pode3] recording /pode3 to /home/pinky/nav2fleet_real/bags/1214_s0_plan (pid 7650), log logs/bag_1214_s0_plan.log
+[pode3] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode3] make_params: fixed-line check off
+[pode3] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode3] started (speed 0.12 m/s, group 7764), log /home/pinky/nav2fleet_real/logs/launch_093525.log
+[pode3] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode3] pode3 시작 (NAV_CTL=a3g)
+[pode3] 90s 안에 IDLE이 안 됨(마지막 state: LOCALIZING). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)
+== 09:36:57 robots.sh start rc 1
+[pode3] launch 돎, bag 돎, cpu_log 돎
+[pode2] launch 돎, bag 돎, cpu_log 돎
+== 09:36:58 경로 보고 (1)
+pode2: Publisher count: 1 Subscription count: 0 
+pode3: Publisher count: 1 Subscription count: 0 
+pode2 state: IDLE
+pode3 state: LOCALIZING
+== 09:37:03 bag costmap 구독 줄(로봇 bag 로그)
+pinky@192.168.0.201: Subscribed to topic '/pode2/global_costmap/costmap' Subscribed to topic '/pode2/global_costmap/costmap_updates' Subscribed to topic '/pode2/local_costmap/costmap' Subscribed to topic '/pode2/local_costmap/costmap_updates' 
+pinky@192.168.0.202: Subscribed to topic '/pode3/global_costmap/costmap' Subscribed to topic '/pode3/global_costmap/costmap_updates' Subscribed to topic '/pode3/local_costmap/costmap' Subscribed to topic '/pode3/local_costmap/costmap_updates' 
+exit 1
+[pode3] still alive after 20 s: 7810 joint_state_pub 
+[pode3] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode3] group 7764 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode3] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s0_plan
+[pode3] 내리기 실패
+[pode2] still alive after 20 s: 7603 joint_state_pub 
+[pode2] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode2] group 7563 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode2] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s0_plan
+[pode2] 내리기 실패
+[pode3] bash: line 3: logs/bag.pid: No such file or directory
+[pode3] launch 돎, bag 없음, cpu_log 없음
+[pode2] bash: line 3: logs/bag.pid: No such file or directory
+[pode2] launch 돎, bag 없음, cpu_log 없음

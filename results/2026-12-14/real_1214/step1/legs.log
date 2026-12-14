@@ -1,0 +1,28 @@
+== 11:48:20 한 바퀴 시작
+11:48:28 P-1 -> O_OUT: SUCCEEDED (8.1 s)
+11:48:42 O_OUT -> E-3: SUCCEEDED (13.9 s)
+11:48:59 E-3 -> Q2: SUCCEEDED (16.7 s)
+11:49:16 Q2 -> E-3: SUCCEEDED (17.5 s)
+11:49:26 E-3 -> O_OUT: SUCCEEDED (9.3 s)
+11:49:43 O_OUT -> P-1: SUCCEEDED (16.9 s)
+== LEGS 1214_rpp_lap rc=0 11:49:43 legs /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/runs/legs_1214_rpp_lap.csv
+== 11:49:43 한 바퀴 끝: 내린다
+-- stop.sh
+still alive after 20 s: 15492 joint_state_pub 
+-- stop.sh 끝 코드 1
+-- bag_record.sh stop
+stopped; bag at /home/pinky/nav2fleet_real/bags/1214_rpp_lap
+-- bag_record.sh 끝 코드 0
+우리 스택: 그룹 없음
+!!! pid 파일: 15467 그룹이 살아 있는데 우리 launch가 아니다(옛 pid 파일이거나 launch만 죽고 자식이 남음). 아래 목록을 본다
+bag 녹화: 없음
+그 밖의 ROS 프로세스: 1개
+  pid 15492 그룹 15467 172초 전 시작: /usr/bin/python3 /opt/ros/jazzy/lib/joint_state_publisher/joint_state_publisher --ros-args -r __node:=joint_state_publisher -r __ns:=/pode2 --params-f
+판정: 우리 스택 없음, 그 밖의 ROS 프로세스 있음(사람이 보고 정한다)
+-- 우리 그룹이 남아 다시 봄 1 (4 s): 판정: 우리 스택 없음, 그 밖의 ROS 프로세스 있음(사람이 보고 정한다)
+-- 우리 그룹이 남아 다시 봄 2 (7 s): 판정: 스택 없음
+pode_down 끝 코드 0
+배터리(판 뒤): 89.0 % 7.513 V
+temp=68.1'C
+throttled=0x0
+exit 0

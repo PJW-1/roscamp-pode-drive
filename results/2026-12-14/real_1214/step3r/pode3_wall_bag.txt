@@ -1,0 +1,213 @@
+  14.01 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.3483607972640966, y=0.93327643330370
+  14.03 odom (+0.789,+0.418)  +100° v +0.001 w -0.01
+  14.23 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+  14.46 odom (+0.789,+0.418)  +100° v -0.001 w +0.01
+  14.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.3483402268178929, y=0.93327404398559
+  14.69 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+  14.90 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+  15.13 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+  15.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.3483402247469193, y=0.93327406171528
+  15.33 odom (+0.789,+0.418)  +100° v -0.001 w +0.01
+  15.56 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+  15.64 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.34831965533620246, y=0.9332716635323
+  15.79 odom (+0.789,+0.418)  +100° v +0.001 w -0.01
+  15.99 odom (+0.789,+0.418)  +100° v -0.001 w -0.01
+  16.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.34834022578240603, y=0.9332740528504
+  16.23 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+  16.38 cmd v +0.060 w +0.48
+  16.43 odom (+0.789,+0.418)  +100° v +0.004 w +0.00
+  16.58 cmd v +0.062 w +0.48
+  16.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.34100431871870157, y=0.9322095965819
+  16.63 cmd v +0.063 w +0.48
+  16.63 odom (+0.787,+0.427)  +104° v +0.060 w +0.48
+  16.69 cmd v +0.066 w +0.48
+  16.72 AMCL (0.353,0.951) -172°
+  16.73 cmd v +0.068 w +0.48
+  16.78 cmd v +0.073 w +0.48
+  16.83 cmd v +0.076 w +0.48
+  16.86 odom (+0.783,+0.442)  +110° v +0.071 w +0.44
+  16.88 cmd v +0.083 w +0.48
+  16.93 cmd v +0.086 w +0.48
+  16.98 cmd v +0.096 w +0.48
+  17.02 AMCL (0.323,0.957) -165°
+  17.03 cmd v +0.102 w +0.48
+  17.08 cmd v +0.110 w +0.48
+  17.10 odom (+0.775,+0.459)  +116° v +0.093 w +0.43
+  17.13 cmd v +0.116 w +0.48
+  17.18 cmd v +0.120 w +0.46
+  17.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.29729815718608127, y=0.9171365574625
+  17.23 cmd v +0.120 w +0.44
+  17.28 cmd v +0.120 w +0.41
+  17.30 odom (+0.764,+0.478)  +122° v +0.113 w +0.45
+  17.32 AMCL (0.299,0.959) -158°
+  17.34 cmd v +0.120 w +0.39
+  17.48 cmd v +0.120 w +0.40
+  17.53 odom (+0.748,+0.501)  +127° v +0.118 w +0.35
+  17.53 cmd v +0.120 w +0.41
+  17.58 cmd v +0.117 w +0.48
+  17.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.2661540050078838, y=0.91030152549463
+  17.64 AMCL (0.263,0.952) -151°
+  17.64 cmd v +0.107 w +0.48
+  17.68 cmd v +0.102 w +0.48
+  17.73 odom (+0.733,+0.519)  +133° v +0.106 w +0.47
+  17.73 cmd v +0.103 w +0.48
+  17.78 cmd v +0.105 w +0.48
+  17.88 cmd v +0.075 w +0.48
+  17.92 AMCL (0.235,0.941) -144°
+  17.93 cmd v +0.064 w +0.48
+  17.96 odom (+0.715,+0.535)  +139° v +0.087 w +0.40
+  17.98 cmd v +0.060 w +0.48
+  18.01 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.22391188294906517, y=0.9008366667358
+  18.08 cmd v +0.061 w +0.48
+  18.13 cmd v +0.062 w +0.48
+  18.18 cmd v +0.061 w +0.48
+  18.19 odom (+0.703,+0.545)  +145° v +0.065 w +0.58
+  18.22 AMCL (0.217,0.934) -138°
+  18.23 cmd v +0.060 w +0.48
+  18.33 cmd v +0.062 w +0.48
+  18.38 cmd v +0.064 w +0.48
+  18.42 AMCL (0.206,0.934) -133°
+  18.43 odom (+0.691,+0.552)  +152° v +0.059 w +0.51
+  18.43 cmd v +0.065 w +0.48
+  18.48 cmd v +0.062 w +0.48
+  18.53 cmd v +0.060 w +0.48
+  18.58 cmd v +0.059 w +0.48
+  18.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.19693328249114844, y=0.8947583551973
+  18.63 cmd v +0.060 w +0.48
+  18.63 odom (+0.680,+0.557)  +157° v +0.058 w +0.48
+  18.69 cmd v +0.062 w +0.48
+  18.72 AMCL (0.180,0.923) -126°
+  18.73 cmd v +0.063 w +0.48
+  18.78 cmd v +0.065 w +0.48
+  18.83 cmd v +0.066 w +0.48
+  18.86 odom (+0.667,+0.562)  +163° v +0.060 w +0.46
+  18.88 cmd v +0.068 w +0.48
+  18.93 cmd v +0.070 w +0.48
+  18.98 cmd v +0.073 w +0.48
+  19.01 AMCL (0.161,0.908) -118°
+  19.03 cmd v +0.075 w +0.48
+  19.08 cmd v +0.077 w +0.48
+  19.10 odom (+0.650,+0.565)  +170° v +0.072 w +0.53
+  19.18 cmd v +0.080 w +0.48
+  19.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.18098249752828, y=0.8752159102643986
+  19.22 AMCL (0.140,0.896) -112°
+  19.23 cmd v +0.082 w +0.48
+  19.28 cmd v +0.079 w +0.48
+  19.33 odom (+0.633,+0.567)  +176° v +0.082 w +0.46
+  19.33 cmd v +0.076 w +0.48
+  19.38 cmd v +0.077 w +0.48
+  19.43 cmd v +0.079 w +0.48
+  19.48 cmd v +0.086 w +0.48
+  19.52 AMCL (0.116,0.876) -104°
+  19.53 cmd v +0.089 w +0.48
+  19.56 odom (+0.615,+0.567)  -177° v +0.082 w +0.46
+  19.58 cmd v +0.076 w +0.48
+  19.63 cmd v +0.068 w +0.48
+  19.69 cmd v +0.067 w +0.48
+  19.72 AMCL (0.077,0.858) -98°
+  19.73 cmd v +0.069 w +0.48
+  19.76 odom (+0.599,+0.566)  -172° v +0.067 w +0.43
+  19.78 cmd v +0.075 w +0.48
+  19.81 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.15424273307438252, y=0.8421538821233
+  19.83 cmd v +0.078 w +0.48
+  19.88 cmd v +0.072 w +0.48
+  19.93 cmd v +0.068 w +0.48
+  19.98 cmd v +0.069 w +0.48
+  19.99 odom (+0.583,+0.562)  -165° v +0.063 w +0.47
+  20.02 AMCL (0.056,0.828) -91°
+  20.03 cmd v +0.073 w +0.48
+  20.08 cmd v +0.065 w +0.48
+  20.13 cmd v +0.060 w +0.48
+  20.18 cmd v +0.061 w +0.48
+  20.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.13023882533731823, y=0.8171777448431
+  20.22 AMCL (0.032,0.816) -85°
+  20.23 cmd v +0.065 w +0.48
+  20.23 odom (+0.568,+0.557)  -158° v +0.063 w +0.51
+  20.28 cmd v +0.072 w +0.48
+  20.33 cmd v +0.076 w +0.48
+  20.38 cmd v +0.062 w +0.48
+  20.43 cmd v +0.055 w +0.48
+  20.46 odom (+0.554,+0.551)  -153° v +0.072 w +0.36
+  20.48 cmd v +0.056 w +0.48
+  20.52 AMCL (0.016,0.801) -78°
+  20.53 cmd v +0.059 w +0.48
+  20.58 cmd v +0.050 w +0.57
+  20.64 cmd v +0.000 w +0.59
+  20.66 odom (+0.544,+0.545)  -148° v +0.049 w +0.46
+  20.69 cmd v +0.000 w +0.62
+  20.73 cmd v +0.000 w +0.78
+  20.78 cmd v +0.000 w +0.77
+  20.81 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.08571311761740302, y=0.7856669761064
+  20.82 AMCL (0.019,0.788) -71°
+  20.83 cmd v +0.000 w +0.80
+  20.88 cmd v +0.000 w +0.86
+  20.89 odom (+0.541,+0.543)  -139° v +0.006 w +0.88
+  20.93 cmd v +0.000 w +1.00
+  21.02 AMCL (0.011,0.793) -65°
+  21.10 odom (+0.541,+0.543)  -128° v +0.002 w +0.95
+  21.18 cmd v +0.120 w +0.14
+  21.22 AMCL (0.011,0.782) -55°
+  21.23 cmd v +0.120 w +0.06
+  21.28 cmd v +0.120 w -0.09
+  21.30 odom (+0.539,+0.539)  -118° v +0.067 w +0.72
+  21.33 cmd v +0.120 w -0.15
+  21.38 cmd v +0.120 w -0.06
+  21.41 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.034863806746490644, y=0.773643477639
+  21.42 AMCL (0.011,0.778) -46°
+  21.43 cmd v +0.120 w +0.03
+  21.48 cmd v +0.120 w +0.07
+  21.53 odom (+0.528,+0.517)  -117° v +0.117 w +0.07
+  21.53 cmd v +0.120 w +0.06
+  21.58 cmd v +0.120 w +0.05
+  21.63 cmd v +0.120 w +0.04
+  21.68 cmd v +0.120 w -0.05
+  21.73 odom (+0.517,+0.495)  -116° v +0.123 w +0.06
+  21.81 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.06523459810481791, y=0.7454473408702
+  21.88 cmd v +0.120 w +0.01
+  21.93 cmd v +0.120 w +0.06
+  21.93 odom (+0.507,+0.474)  -117° v +0.123 w -0.01
+  21.98 cmd v +0.120 w +0.09
+  22.08 cmd v +0.120 w +0.19
+  22.13 cmd v +0.120 w +0.28
+  22.13 odom (+0.496,+0.453)  -116° v +0.120 w +0.11
+  22.18 cmd v +0.120 w +0.30
+  22.22 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.08915404969679436, y=0.7072215237874
+  22.23 cmd v +0.120 w +0.25
+  22.28 cmd v +0.120 w +0.31
+  22.33 cmd v +0.120 w +0.35
+  22.36 odom (+0.484,+0.427)  -113° v +0.118 w +0.22
+  22.38 cmd v +0.120 w +0.39
+  22.43 cmd v +0.111 w +0.37
+  22.49 cmd v +0.101 w +0.34
+  22.53 cmd v +0.097 w +0.32
+  22.56 odom (+0.476,+0.406)  -109° v +0.103 w +0.32
+  22.58 cmd v +0.088 w +0.30
+  22.62 AMCL (0.088,0.694) -41°
+  22.63 cmd v +0.084 w +0.28
+  22.69 cmd v +0.080 w +0.26
+  22.74 cmd v +0.080 w +0.27
+  22.78 cmd v +0.080 w +0.26
+  22.80 odom (+0.470,+0.385)  -105° v +0.090 w +0.35
+  22.81 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.1340118090650355, y=0.66493184261846
+  22.83 cmd v +0.080 w +0.25
+  22.83 cmd v +0.000 w +0.00
+  23.03 AMCL (0.101,0.698) -34°
+  23.04 odom (+0.468,+0.375)  -102° v +0.009 w +0.08
+  23.22 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.14296886625207225, y=0.6593763960438
+  23.26 odom (+0.468,+0.375)  -102° v +0.001 w -0.01
+  23.46 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  23.67 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  23.82 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.11852090625015954, y=0.6711140142692
+  23.91 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  24.13 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  24.36 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  24.42 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.10346029222204361, y=0.6965283963635
+  24.56 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  24.77 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  25.00 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  25.04 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.10346029222204361, y=0.6965283963635
+  25.23 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  25.43 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  25.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.10346029222204361, y=0.6965283963635
+  25.63 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+  25.86 odom (+0.468,+0.375)  -102° v +0.000 w +0.00

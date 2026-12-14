@@ -1,0 +1,7 @@
+still alive after 20 s: 30034 joint_state_pub 
+stop rc 1
+stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s4_ca2
+bag rc 0
+pinky@192.168.0.200 판정: 스택 없음
+pinky@192.168.0.201 판정: 스택 없음
+pinky@192.168.0.202 판정: 스택 없음

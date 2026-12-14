@@ -1,0 +1,574 @@
+Reading additional input from stdin...
+OpenAI Codex v0.166.0
+--------
+workdir: /home/ane/ros2camp/wt/c-1214-pc
+model: gpt-6.1-terra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a272ce-cec9-7ef0-b5ee-c008670a654c
+--------
+user
+read only; do not modify files; do not run tests, builds or other commands that write. ~/real_1214/step4/prep4.sh · fleet4.sh 를 앞선 지적(~/real_1214/step4/codex_scripts.log 끝의 최종 답변)대로 고쳤다: 준비 성공 표지 ready_$TAG, 시나리오 · params 쓰기 실패 검사, bag 실패 때 down, IDLE 90 s 기한, 배터리 50 % 확인, down 뒤 pode_ps. 빌드 트리 지적(c-1214 install)은 두 트리의 pc/ · interfaces/ · sim/ 차이가 0줄이라 그대로 두었고, 관제 Ctrl+C 뒤 내림은 문서 6.3절대로 손으로 한다. 고침이 지적을 해결했는지와 고침이 새로 만든 결함만 본다. 결함이 없으면 그렇다고만 말한다. 지적마다 [확정]/[추측]과 file:line.
+codex
+이전 최종 지적과 수정된 두 스크립트를 읽기 전용으로 대조하겠습니다. 각 지적의 해결 여부와 수정으로 새로 생긴 결함만 확인하고, 시험이나 파일 쓰기는 하지 않겠습니다.
+exec
+/bin/bash -lc 'tail -n 180 ~/real_1214/step4/codex_scripts.log' in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+    46	  start)
+    47	    [ $# -eq 3 ] || usage
+    48	    ns=$2 name=$3
+    49	    [[ $ns =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "bad NAMESPACE: $ns"; exit 2; }
+    50	    [[ $name =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad NAME: $name"; exit 2; }
+    51	    timeout_s=${BAG_START_TIMEOUT_S:-20}
+    52	    [[ $timeout_s =~ ^[1-9][0-9]*$ ]] || { echo "bad BAG_START_TIMEOUT_S: $timeout_s"; exit 2; }
+    53	    topics='scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state'
+    54	    hidden=
+    55	    case ${BAG_IMU:-0} in
+    56	      0) ;;
+    57	      1) topics+='|imu_raw' ;;
+    58	      *) echo "bad BAG_IMU: use 1 (or unset/0)"; exit 2 ;;
+    59	    esac
+    60	    case ${BAG_MPPI_A3:-0} in
+    61	      0) ;;
+    62	      f|e|g) block=FollowPathMPPI_G_settle_A3_e; [ "$BAG_MPPI_A3" = f ] && block+=_f; [ "$BAG_MPPI_A3" = g ] && block+=_f_g
+    63	         topics+="|$block/compute_ms|$block/delay_comp_pred"
+    64	         topics+='|controller_selector|navigate_to_pose/_action/status|plan_keep/decision'
+    65	         hidden=--include-hidden-topics ;;
+    66	      *) echo "bad BAG_MPPI_A3: use f, e or g (or unset/0)"; exit 2 ;;
+    67	    esac
+    68	    case ${BAG_COSTMAP:-0} in
+    69	      0) ;;
+    70	      1) topics+='|global_costmap/costmap|global_costmap/costmap_updates'
+    71	         topics+='|local_costmap/costmap|local_costmap/costmap_updates' ;;
+    72	      *) echo "bad BAG_COSTMAP: use 1 (or unset/0)"; exit 2 ;;
+    73	    esac
+    74	    max_bytes=${BAG_MAX_BYTES-90000000}
+    75	    [[ $max_bytes =~ ^(0|[1-9][0-9]*)$ ]] ||
+    76	      { echo "bad BAG_MAX_BYTES: use bytes like 90000000 (0 = one file)"; exit 2; }
+    77	    split=
+    78	    [ "$max_bytes" = 0 ] || split="--max-bag-size $max_bytes"
+    79	    lock
+    80	    if cur=$(ours); then
+    81	      echo "already recording (pid ${cur% *}, bags/${cur#* }); run bag_record.sh stop first"; exit 1
+    82	    fi
+    83	    [ -e "bags/$name" ] && { echo "bags/$name exists; use another NAME"; exit 1; }
+    84	    SUPER=1 source env.sh || exit 1
+    85	    # 새 세션으로 띄운다. 작업 제어 없이 뒤에서 도는 명령은 SIGINT를 무시하므로 env로 되돌린다
+    86	    # (stop이 SIGINT로 bag을 마무리한다). 잠금 fd는 넘기지 않는다
+    87	    setsid env --default-signal=INT bash -c \
+    88	      'exec ros2 bag record -o "$2" -s mcap $5 $4 -e "^/$1/($3)$"' \
+    89	      _ "$ns" "bags/$name" "$topics" "$hidden" "$split" > "logs/bag_$name.log" 2>&1 < /dev/null 9>&- &
+    90	    pid=$!
+    91	    if ! echo "$pid $name" > logs/bag.pid; then
+    92	      echo "cannot write logs/bag.pid; stopping recorder $pid"
+    93	      signal_and_wait "$pid" INT 10 || signal_and_wait "$pid" TERM 10 || {
+    94	        echo "recorder $pid is still alive; stop it by hand"; exit 1; }
+    95	      exit 1
+    96	    fi
+    97	    # bag 파일이 생기면 녹화기가 준비된 것이다(rosbag2는 첫 메시지 전에 파일을 연다)
+    98	    # 방금 띄운 자식이라 exec 전이어도 놓치지 않게 ours 대신 alive로 본다
+    99	    for _ in $(seq $((timeout_s * 10))); do
+   100	      alive "$pid" || break
+   101	      if compgen -G "bags/$name/*.mcap" > /dev/null; then
+   102	        echo "recording /$ns to $here/bags/$name (pid $pid), log logs/bag_$name.log"; exit 0
+   103	      fi
+   104	      sleep 0.1
+   105	    done
+   106	    if alive "$pid"; then
+   107	      echo "recorder did not open bags/$name in $timeout_s s; stopping it"
+   108	      signal_and_wait "$pid" INT 10 || signal_and_wait "$pid" TERM 10 || {
+   109	        echo "recorder $pid is still alive; stop it by hand"; exit 1; }
+   110	    fi
+   111	    rm -f logs/bag.pid
+   112	    echo "recorder did not start; see $here/logs/bag_$name.log"
+   113	    tail -5 "logs/bag_$name.log"
+   114	    exit 1
+   115	    ;;
+   116	  stop)
+   117	    [ $# -eq 1 ] || usage
+   118	    lock
+   119	    if ! cur=$(ours); then
+   120	      # pid 파일만 남았다: 녹화 중에 죽었으면 bag이 마무리되지 않았을 수 있다
+   121	      name=
+   122	      read -r _ name 2> /dev/null < logs/bag.pid
+   123	      rm -f logs/bag.pid
+   124	      if [[ $name =~ ^[A-Za-z0-9_.-]+$ && -d bags/$name && ! -f bags/$name/metadata.yaml ]]; then
+   125	        echo "recorder for bags/$name is gone and the bag was not finalized; run: ros2 bag reindex bags/$name"
+   126	        exit 1
+   127	      fi
+   128	      echo "not recording"; exit 0
+   129	    fi
+   130	    pid=${cur% *} name=${cur#* }
+   131	    # SIGINT로 멈춰야 bag을 마무리한다(metadata.yaml이 써진다)
+   132	    signal_and_wait "$pid" INT 40 || { echo "still alive after 20 s (pid $pid)"; exit 1; }
+   133	    rm -f logs/bag.pid
+   134	    [ -f "bags/$name/metadata.yaml" ] || {
+   135	      echo "stopped, but bags/$name/metadata.yaml is missing; run: ros2 bag reindex bags/$name"; exit 1; }
+   136	    echo "stopped; bag at $here/bags/$name"
+   137	    ;;
+   138	  *) usage ;;
+   139	esac
+
+exec
+/bin/bash -lc "rg -n 'c-1214|fleet_core|COLCON_CURRENT_PREFIX' /home/ane/ros2camp/wt/c-1214/install/{setup.bash,local_setup.bash,fleet_core/share/fleet_core/package.sh}" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:53:# either use the provided COLCON_CURRENT_PREFIX
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:55:_colcon_package_sh_COLCON_CURRENT_PREFIX="/home/ane/ros2camp/wt/c-1214/install/fleet_core"
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:56:if [ -z "$COLCON_CURRENT_PREFIX" ]; then
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:57:  if [ ! -d "$_colcon_package_sh_COLCON_CURRENT_PREFIX" ]; then
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:58:    echo "The build time path \"$_colcon_package_sh_COLCON_CURRENT_PREFIX\" doesn't exist. Either source a script for a different shell or set the environment variable \"COLCON_CURRENT_PREFIX\" explicitly." 1>&2
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:59:    unset _colcon_package_sh_COLCON_CURRENT_PREFIX
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:62:  COLCON_CURRENT_PREFIX="$_colcon_package_sh_COLCON_CURRENT_PREFIX"
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:64:unset _colcon_package_sh_COLCON_CURRENT_PREFIX
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:81:_colcon_package_sh_source_script "$COLCON_CURRENT_PREFIX/share/fleet_core/hook/pythonpath.sh"
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:82:_colcon_package_sh_source_script "$COLCON_CURRENT_PREFIX/share/fleet_core/hook/ament_prefix_path.sh"
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:83:_colcon_package_sh_source_script "$COLCON_CURRENT_PREFIX/../../build/fleet_core/share/fleet_core/hook/pythonpath_develop.sh"
+/home/ane/ros2camp/wt/c-1214/install/fleet_core/share/fleet_core/package.sh:86:unset COLCON_CURRENT_PREFIX
+/home/ane/ros2camp/wt/c-1214/install/local_setup.bash:7:if [ -z "$COLCON_CURRENT_PREFIX" ]; then
+/home/ane/ros2camp/wt/c-1214/install/local_setup.bash:8:  _colcon_prefix_bash_COLCON_CURRENT_PREFIX="$(builtin cd "`dirname "${BASH_SOURCE[0]}"`" > /dev/null && pwd)"
+/home/ane/ros2camp/wt/c-1214/install/local_setup.bash:10:  _colcon_prefix_bash_COLCON_CURRENT_PREFIX="$COLCON_CURRENT_PREFIX"
+/home/ane/ros2camp/wt/c-1214/install/local_setup.bash:69:_colcon_prefix_bash_prepend_unique_value COLCON_PREFIX_PATH "$_colcon_prefix_bash_COLCON_CURRENT_PREFIX"
+/home/ane/ros2camp/wt/c-1214/install/local_setup.bash:106:_colcon_ordered_commands="$($_colcon_python_executable "$_colcon_prefix_bash_COLCON_CURRENT_PREFIX/_local_setup_util_sh.py" sh bash)"
+/home/ane/ros2camp/wt/c-1214/install/local_setup.bash:121:unset _colcon_prefix_bash_COLCON_CURRENT_PREFIX
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:21:# setting COLCON_CURRENT_PREFIX avoids determining the prefix in the sourced script
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:22:COLCON_CURRENT_PREFIX="/opt/ros/jazzy"
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:23:_colcon_prefix_chain_bash_source_script "$COLCON_CURRENT_PREFIX/local_setup.bash"
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:24:# setting COLCON_CURRENT_PREFIX avoids determining the prefix in the sourced script
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:25:COLCON_CURRENT_PREFIX="/home/ane/pinky_pro/install"
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:26:_colcon_prefix_chain_bash_source_script "$COLCON_CURRENT_PREFIX/local_setup.bash"
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:27:# setting COLCON_CURRENT_PREFIX avoids determining the prefix in the sourced script
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:28:COLCON_CURRENT_PREFIX="/home/ane/ros2_ws/install"
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:29:_colcon_prefix_chain_bash_source_script "$COLCON_CURRENT_PREFIX/local_setup.bash"
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:32:# setting COLCON_CURRENT_PREFIX avoids determining the prefix in the sourced script
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:33:COLCON_CURRENT_PREFIX="$(builtin cd "`dirname "${BASH_SOURCE[0]}"`" > /dev/null && pwd)"
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:34:_colcon_prefix_chain_bash_source_script "$COLCON_CURRENT_PREFIX/local_setup.bash"
+/home/ane/ros2camp/wt/c-1214/install/setup.bash:36:unset COLCON_CURRENT_PREFIX
+
+codex
+- **[확정] 다른 트리의 빌드를 읽습니다.** [env4.sh:6](/home/ane/real_1214/step4/env4.sh:6)은 `c-1214-pc`가 아니라 `c-1214/install/setup.bash`를 지정합니다. 따라서 params 파일은 오늘 PC 트리에서 만들지만, 검증에 쓰는 Python 코드와 관제 실행 코드는 다른 작업공간의 빌드에서 가져옵니다. 두 트리의 코드가 다르면 문서대로 같은 트리의 설정과 코드로 실행한다는 보장이 없습니다.
+
+- **[확정] 준비 실패 후에도 관제를 띄울 수 있습니다.** [prep4.sh:31](/home/ane/real_1214/step4/prep4.sh:31)에서 params 검증이 성공한 뒤 bag 시작, 로봇 시작, IDLE 또는 비용 지도 확인이 실패해도 params 파일은 남습니다. [fleet4.sh:6](/home/ane/real_1214/step4/fleet4.sh:6)은 파일 존재만 확인하므로, 실패한 준비를 성공으로 구분하지 못하고 관제를 실행합니다. 기존 파일이 있다는 이유로 준비가 중단된 경우도 같습니다.
+
+- **[확정] 시나리오와 params 생성 실패를 직접 검사하지 않습니다.** [prep4.sh:7](/home/ane/real_1214/step4/prep4.sh:7)의 시나리오 쓰기와 [prep4.sh:27](/home/ane/real_1214/step4/prep4.sh:27)의 `sed` 실패를 검사하지 않습니다. 특히 시나리오 쓰기가 실패해도 이후 단계로 진행하며, 이전 시나리오가 남아 있다면 그것을 사용할 수 있습니다.
+
+- **[확정] bag 시작 실패 시 녹화기가 남을 수 있습니다.** [prep4.sh:48](/home/ane/real_1214/step4/prep4.sh:48)은 SSH나 bag 시작 실패 시 정리 없이 종료합니다. 원격에서 녹화기를 시작한 뒤 연결이 끊긴 경우 또는 원격 bag 시작 스크립트가 녹화기를 종료하지 못한 경우, 녹화기가 계속 남을 수 있습니다.
+
+- **[확정] IDLE 대기 시간이 90초로 제한되지 않습니다.** [prep4.sh:51](/home/ane/real_1214/step4/prep4.sh:51)은 45회 조회하고 매번 2초를 쉬지만, 각 조회 자체도 최대 15초까지 걸립니다. 따라서 IDLE이 되지 않을 때 문서의 90초보다 훨씬 오래 기다릴 수 있습니다.
+
+- **[확정] 배터리 조건을 확인하지 않습니다.** [prep4.sh:51](/home/ane/real_1214/step4/prep4.sh:51)에서 IDLE과 비용 지도만 확인하고 끝냅니다. 문서 6.2절의 통과 조건인 배터리 50% 이상은 읽거나 확인하지 않습니다. P-1 위치 추정도 스크립트에서 확인하거나 확인을 요구하지 않습니다.
+
+- **[확정] 종료 실패를 확인하지 않고 끝납니다.** [prep4.sh:6](/home/ane/real_1214/step4/prep4.sh:6)의 `down`은 `stop.sh`와 bag 정지의 결과를 확인하지 않고 종료합니다. SSH 실패, 정지 실패 또는 정리 후에도 남은 프로세스를 별도로 확인하지 않으므로 스택이나 녹화기가 남을 수 있습니다.
+
+- **[확정] 관제 시작 실패나 관제 종료 시 로봇 스택과 bag이 남습니다.** [fleet4.sh:8](/home/ane/real_1214/step4/fleet4.sh:8)은 `exec`로 관제를 실행하며 실패·종료 시 정리하지 않습니다. 문서 6.3절의 관제 종료 후 `stop.sh`와 bag 정지는 별도로 수행해야 합니다.
+tokens used
+35,616
+- **[확정] 다른 트리의 빌드를 읽습니다.** [env4.sh:6](/home/ane/real_1214/step4/env4.sh:6)은 `c-1214-pc`가 아니라 `c-1214/install/setup.bash`를 지정합니다. 따라서 params 파일은 오늘 PC 트리에서 만들지만, 검증에 쓰는 Python 코드와 관제 실행 코드는 다른 작업공간의 빌드에서 가져옵니다. 두 트리의 코드가 다르면 문서대로 같은 트리의 설정과 코드로 실행한다는 보장이 없습니다.
+
+- **[확정] 준비 실패 후에도 관제를 띄울 수 있습니다.** [prep4.sh:31](/home/ane/real_1214/step4/prep4.sh:31)에서 params 검증이 성공한 뒤 bag 시작, 로봇 시작, IDLE 또는 비용 지도 확인이 실패해도 params 파일은 남습니다. [fleet4.sh:6](/home/ane/real_1214/step4/fleet4.sh:6)은 파일 존재만 확인하므로, 실패한 준비를 성공으로 구분하지 못하고 관제를 실행합니다. 기존 파일이 있다는 이유로 준비가 중단된 경우도 같습니다.
+
+- **[확정] 시나리오와 params 생성 실패를 직접 검사하지 않습니다.** [prep4.sh:7](/home/ane/real_1214/step4/prep4.sh:7)의 시나리오 쓰기와 [prep4.sh:27](/home/ane/real_1214/step4/prep4.sh:27)의 `sed` 실패를 검사하지 않습니다. 특히 시나리오 쓰기가 실패해도 이후 단계로 진행하며, 이전 시나리오가 남아 있다면 그것을 사용할 수 있습니다.
+
+- **[확정] bag 시작 실패 시 녹화기가 남을 수 있습니다.** [prep4.sh:48](/home/ane/real_1214/step4/prep4.sh:48)은 SSH나 bag 시작 실패 시 정리 없이 종료합니다. 원격에서 녹화기를 시작한 뒤 연결이 끊긴 경우 또는 원격 bag 시작 스크립트가 녹화기를 종료하지 못한 경우, 녹화기가 계속 남을 수 있습니다.
+
+- **[확정] IDLE 대기 시간이 90초로 제한되지 않습니다.** [prep4.sh:51](/home/ane/real_1214/step4/prep4.sh:51)은 45회 조회하고 매번 2초를 쉬지만, 각 조회 자체도 최대 15초까지 걸립니다. 따라서 IDLE이 되지 않을 때 문서의 90초보다 훨씬 오래 기다릴 수 있습니다.
+
+- **[확정] 배터리 조건을 확인하지 않습니다.** [prep4.sh:51](/home/ane/real_1214/step4/prep4.sh:51)에서 IDLE과 비용 지도만 확인하고 끝냅니다. 문서 6.2절의 통과 조건인 배터리 50% 이상은 읽거나 확인하지 않습니다. P-1 위치 추정도 스크립트에서 확인하거나 확인을 요구하지 않습니다.
+
+- **[확정] 종료 실패를 확인하지 않고 끝납니다.** [prep4.sh:6](/home/ane/real_1214/step4/prep4.sh:6)의 `down`은 `stop.sh`와 bag 정지의 결과를 확인하지 않고 종료합니다. SSH 실패, 정지 실패 또는 정리 후에도 남은 프로세스를 별도로 확인하지 않으므로 스택이나 녹화기가 남을 수 있습니다.
+
+- **[확정] 관제 시작 실패나 관제 종료 시 로봇 스택과 bag이 남습니다.** [fleet4.sh:8](/home/ane/real_1214/step4/fleet4.sh:8)은 `exec`로 관제를 실행하며 실패·종료 시 정리하지 않습니다. 문서 6.3절의 관제 종료 후 `stop.sh`와 bag 정지는 별도로 수행해야 합니다.
+
+--- 최종 답변 (/home/ane/codex-review.md 에도 덧붙임)
+- **[확정] 다른 트리의 빌드를 읽습니다.** [env4.sh:6](/home/ane/real_1214/step4/env4.sh:6)은 `c-1214-pc`가 아니라 `c-1214/install/setup.bash`를 지정합니다. 따라서 params 파일은 오늘 PC 트리에서 만들지만, 검증에 쓰는 Python 코드와 관제 실행 코드는 다른 작업공간의 빌드에서 가져옵니다. 두 트리의 코드가 다르면 문서대로 같은 트리의 설정과 코드로 실행한다는 보장이 없습니다.
+
+- **[확정] 준비 실패 후에도 관제를 띄울 수 있습니다.** [prep4.sh:31](/home/ane/real_1214/step4/prep4.sh:31)에서 params 검증이 성공한 뒤 bag 시작, 로봇 시작, IDLE 또는 비용 지도 확인이 실패해도 params 파일은 남습니다. [fleet4.sh:6](/home/ane/real_1214/step4/fleet4.sh:6)은 파일 존재만 확인하므로, 실패한 준비를 성공으로 구분하지 못하고 관제를 실행합니다. 기존 파일이 있다는 이유로 준비가 중단된 경우도 같습니다.
+
+- **[확정] 시나리오와 params 생성 실패를 직접 검사하지 않습니다.** [prep4.sh:7](/home/ane/real_1214/step4/prep4.sh:7)의 시나리오 쓰기와 [prep4.sh:27](/home/ane/real_1214/step4/prep4.sh:27)의 `sed` 실패를 검사하지 않습니다. 특히 시나리오 쓰기가 실패해도 이후 단계로 진행하며, 이전 시나리오가 남아 있다면 그것을 사용할 수 있습니다.
+
+- **[확정] bag 시작 실패 시 녹화기가 남을 수 있습니다.** [prep4.sh:48](/home/ane/real_1214/step4/prep4.sh:48)은 SSH나 bag 시작 실패 시 정리 없이 종료합니다. 원격에서 녹화기를 시작한 뒤 연결이 끊긴 경우 또는 원격 bag 시작 스크립트가 녹화기를 종료하지 못한 경우, 녹화기가 계속 남을 수 있습니다.
+
+- **[확정] IDLE 대기 시간이 90초로 제한되지 않습니다.** [prep4.sh:51](/home/ane/real_1214/step4/prep4.sh:51)은 45회 조회하고 매번 2초를 쉬지만, 각 조회 자체도 최대 15초까지 걸립니다. 따라서 IDLE이 되지 않을 때 문서의 90초보다 훨씬 오래 기다릴 수 있습니다.
+
+- **[확정] 배터리 조건을 확인하지 않습니다.** [prep4.sh:51](/home/ane/real_1214/step4/prep4.sh:51)에서 IDLE과 비용 지도만 확인하고 끝냅니다. 문서 6.2절의 통과 조건인 배터리 50% 이상은 읽거나 확인하지 않습니다. P-1 위치 추정도 스크립트에서 확인하거나 확인을 요구하지 않습니다.
+
+- **[확정] 종료 실패를 확인하지 않고 끝납니다.** [prep4.sh:6](/home/ane/real_1214/step4/prep4.sh:6)의 `down`은 `stop.sh`와 bag 정지의 결과를 확인하지 않고 종료합니다. SSH 실패, 정지 실패 또는 정리 후에도 남은 프로세스를 별도로 확인하지 않으므로 스택이나 녹화기가 남을 수 있습니다.
+
+- **[확정] 관제 시작 실패나 관제 종료 시 로봇 스택과 bag이 남습니다.** [fleet4.sh:8](/home/ane/real_1214/step4/fleet4.sh:8)은 `exec`로 관제를 실행하며 실패·종료 시 정리하지 않습니다. 문서 6.3절의 관제 종료 후 `stop.sh`와 bag 정지는 별도로 수행해야 합니다.
+exec
+/bin/bash -lc 'nl -ba ~/real_1214/step4/prep4.sh; nl -ba ~/real_1214/step4/fleet4.sh; nl -ba ~/real_1214/step4/env4.sh' in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+     1	#!/usr/bin/env bash
+     2	# 4단계 준비: 시나리오 · params(6.1절) → bag → 청소 로봇 띄우기 → IDLE · 비용 지도 확인(6.2절). 실패하면 내리고 멈춘다
+     3	set -uo pipefail
+     4	source ~/real_1214/step4/env4.sh
+     5	SUPER=1 source $K/pc_env.sh || exit 1
+     6	source ~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh > /dev/null || exit 1
+     7	rm -f ~/real_1214/step4/ready_$TAG
+     8	down() {
+     9	  echo "== $(date +%T) 내림: $1"
+    10	  ssh $CL_H 'cd ~/nav2fleet_real && ./stop.sh; ./bag_record.sh stop'; echo "내림 rc $?"
+    11	  pode_ps $CL_H | tail -1; exit 1
+    12	}
+    13	cat > $OUT/cleaner_solo_pode2.yaml <<'YAML'
+    14	# 12-14 4단계: 청소 로봇 pode2 혼자(P-1), 주문 없음. 로봇만 실물이고 central과 팔은 가짜다. 벽시계로 돈다
+    15	map: v7
+    16	seed: 65
+    17	speed_factor: 1.0
+    18	timeout_s: 1800
+    19	stock:
+    20	  arm_left: {mentos: 10, choco_bar: 10, mygummy: 10, choco_ball: 10, bungeo_cake: 10}
+    21	  arm_right: {mentos: 10, choco_bar: 10, mygummy: 10, choco_ball: 10, bungeo_cake: 10}
+    22	orders: []
+    23	robots:
+    24	  pode2: {start: P-1, speed_scale: 1.0, pose_noise_m: 0.03}
+    25	arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+    26	dock: {duration_s: 3.0, error_cm: 1.0}
+    27	faults: []
+    28	expect: {all_orders_finished: true, orders_shipped: 0, orders_partial: 0, orders_held: 0}
+    29	YAML
+    30	[ $? = 0 ] && [ -s $OUT/cleaner_solo_pode2.yaml ] || { echo "멈춤: 시나리오를 못 씀"; exit 1; }
+    31	SRC=$REL/pc/fleet_core/fleet_core/data/fleet_params.yaml
+    32	P=$OUT/fleet_params_$TAG.yaml
+    33	[ -e "$P" ] && { echo "멈춤: $P가 이미 있다. TAG를 바꾼다"; exit 1; }
+    34	sed -E -e "s/^clean_max_laps: [0-9]+( |\$)/clean_max_laps: 1\1/" \
+    35	       -e "s/^clean_edge_every: [0-9]+( |\$)/clean_edge_every: 0\1/" \
+    36	       -e "s/^clean_edge_corner_radius_m: [0-9.]+( |\$)/clean_edge_corner_radius_m: 0\1/" \
+    37	       -e "s/^clean_avoid: [a-z]+( |\$)/clean_avoid: true\1/" "$SRC" > "$P" || { rm -f "$P"; echo "멈춤: params를 못 만듦"; exit 1; }
+    38	python3 - "$SRC" "$P" <<'PY' || { rm -f "$P"; echo "멈춤: params 확인 실패"; exit 1; }
+    39	import sys
+    40	from dataclasses import asdict
+    41	from fleet_core.common.params import load_params
+    42	src, out = sys.argv[1], sys.argv[2]
+    43	base, mine = asdict(load_params(src)), asdict(load_params(out))
+    44	want = {"clean_max_laps": 1, "clean_edge_every": 0, "clean_edge_corner_radius_m": 0.0, "clean_avoid": True}
+    45	diff = {k: mine[k] for k in base if base[k] != mine[k]}
+    46	print("params", out, "| 판 값", {k: mine[k] for k in want}, "| SRC에서 바뀐 키", sorted(diff), "| 띠", mine["clean_avoid_detour_half_m"])
+    47	assert all(mine[k] == v for k, v in want.items())
+    48	assert set(diff) <= set(want)
+    49	assert mine["clean_avoid_detour_half_m"] == 0.0
+    50	PY
+    51	echo "== $(date +%T) 판 앞: $(ssh $CL_H 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT; vcgencmd measure_temp' | tr '\n' ' ')"
+    52	B=$(ssh $CL_H 'cd ~/pinky_pro/build/pinky_bringup/build/lib && python3 -c "from pinky_bringup.pinky_battery import Battery; b = Battery(); print(f\"{b.battery_percentage():.1f}\"); b.close()"')
+    53	echo "배터리 $B %"; python3 -c "import sys; sys.exit(0 if float('$B') >= 50 else 1)" 2>/dev/null || { echo "멈춤: 배터리 50 % 미만이거나 못 읽음"; exit 1; }
+    54	for h in $P1 $P2 $P3; do pode_ps $h > /dev/null || { echo "멈춤: $h에 스택이나 ROS 프로세스가 남았다"; exit 1; }; done
+    55	echo "== $(date +%T) bag"
+    56	ssh $CL_H "cd ~/nav2fleet_real && BAG_COSTMAP=1 ./bag_record.sh start $CL $TAG" || down "bag 시작 실패"
+    57	echo "== $(date +%T) 청소 로봇 띄우기"
+    58	ssh $CL_H "cd ~/nav2fleet_real && PLAN_KEEP=0 DOCK_STUB=1 ./start.sh $CL 0.12 0.10 1.5708" || down "start.sh 실패"
+    59	end=$(( $(date +%s) + 90 )); s=
+    60	while [ $(date +%s) -lt $end ]; do s=$(timeout 12 bash -c "source ~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh >/dev/null; pode_state $CL"); [ "$s" = IDLE ] && break; sleep 2; done
+    61	echo "state: $s"; [ "$s" = IDLE ] || down "90 s 안에 IDLE이 안 됨"
+    62	timeout -k 2 15 ros2 topic echo /$CL/global_costmap/costmap --once --field info 2>/dev/null | grep -E '^(resolution|width|height):' | tee /dev/stderr | wc -l | grep -qx 3 || down "전역 비용 지도를 못 받음(clean_avoid가 피하지 못함)"
+    63	# IDLE은 시작 자리 판정(loc_trust, P-1 슬롯 score)을 지난 뒤에만 된다
+    64	ssh $CL_H "grep -h 'start pose trusted' \$(ls -t ~/nav2fleet_real/logs/launch_*.log | head -1) | tail -1"
+    65	date +%s > ~/real_1214/step4/ready_$TAG
+    66	echo "== $(date +%T) 준비 끝: 관제를 띄운다(관제 Ctrl+C 뒤에는 0.4절 2번으로 손으로 내린다)"
+     1	#!/usr/bin/env bash
+     2	# 4단계 관제(6.3절): 청소 로봇 하나. CLEAN_LAPS_END가 나오면 Ctrl+C
+     3	source ~/real_1214/step4/env4.sh
+     4	source $K/pc_env.sh || exit 1
+     5	P=$OUT/fleet_params_$TAG.yaml
+     6	[ -e ~/real_1214/step4/ready_$TAG ] || { echo "멈춤: prep4.sh가 끝까지 성공하지 않았다(ready_$TAG 없음)"; exit 1; }
+     7	rm -f ~/real_1214/step4/ready_$TAG
+     8	echo "== $(date +%T) 관제 $TAG (commit $(git -C $REL rev-parse --short HEAD))"
+     9	exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
+    10	  robots:=$CL cleaners:=$CL map_file:=v7 scenario:=$OUT/cleaner_solo_pode2.yaml monitor:=false \
+    11	  dock_wait_robots:=$CL params_file:=$P record:=$OUT/fleet_$TAG.jsonl result_dir:=$OUT/result_$TAG
+     1	# 4단계 공용 변수(cleaner_1214b.md 0.1절, release 트리 대신 오늘 PC 트리 c-1214-pc)
+     2	REL=~/ros2camp/wt/c-1214-pc
+     3	K=$REL/tools/real_pode; TC=$K/transport_cleaner
+     4	CL=pode2; CL_H=pinky@192.168.0.201
+     5	OUT=~/iponic_runs/transport_cleaner; mkdir -p $OUT
+     6	export NAV2FLEET_WS_SETUP=$HOME/ros2camp/wt/c-1214/install/setup.bash
+     7	TAG=${TAG:-1214_s4_ca2}
+
+exec
+/bin/bash -lc "rg -n 'pode_ps\\(|pode_state\\(' ~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers ~/ros2camp/wt/c-1214-pc/tools/real_pode; rg -n '6\\.2|P-1|50 ?%|90초|90 초' ~/real_1214/step4 ~/ros2camp/wt/c-1214-pc/tools/real_pode -g '*.md'" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh:14:pode_ps()   { timeout -k 2 20 ssh -o ConnectTimeout=5 "$1" bash -s check < $RB/tools/real_pode/stack_check.sh; }
+/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh:30:pode_state() { timeout -k 2 15 ros2 topic echo /$1/state --qos-reliability best_effort --once --timeout 10 2> /dev/null | sed -n 's/^state: *//p'; }
+/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/deploy_a3g.sh:15:pode_ps()   { timeout -k 2 20 ssh -o ConnectTimeout=5 "$1" bash -s check < $RB/tools/real_pode/stack_check.sh; }
+/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/deploy_a3g.sh:31:pode_state() { timeout -k 2 15 ros2 topic echo /$1/state --qos-reliability best_effort --once --timeout 10 2> /dev/null | sed -n 's/^state: *//p'; }
+/home/ane/ros2camp/wt/c-1214-pc/tools/real_pode/README.md:37:3. 로봇을 아는 자리에 놓는다. 예: P-1 = (0.12, 0.103), 북쪽(yaw 1.5708). 주차 마커 도킹이 끝나는 자리다(관제 지도 v7 `dock_markers`).
+/home/ane/ros2camp/wt/c-1214-pc/tools/real_pode/README.md:100:  띄운다. 바퀴는 돌지 않고, 목표는 정해진 시간 뒤 성공한다. 자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓰고,
+/home/ane/ros2camp/wt/c-1214-pc/tools/real_pode/README.md:153:   인터넷이 없으면 PC에서 `ros-jazzy-onnxruntime-vendor_0.1.1-1noble.20261026.232151_arm64.deb`(packages.ros.org pool)를 받아 scp한 뒤 `sudo apt install ./<deb>`.
+/home/ane/ros2camp/wt/c-1214-pc/tools/real_pode/amcl_replay/README.md:38:- **초기 자세:** 로봇의 `start.sh`처럼 AMCL 파라미터 `initial_pose`로 주고 공분산은 0이다. 모든 지도가 같은 출발 자세를 받는다. O_IN 구간은 사용자가 11-24 21:43에 P-1에서 준 initialpose 뒤 live AMCL의 첫 값(0.116, 0.142, 89.7°)을 쓴다.
+/home/ane/ros2camp/wt/c-1214-pc/tools/real_pode/transport_cleaner/README.md:24:5. 시작 자리(v7, 모두 북쪽): 청소 로봇은 집 **P-1**, 운반 로봇 둘은 `HOSTS`에 적은 순서대로 **P-2 · P-3**에 놓습니다. 청소 로봇이 P-1에 없으면 관제가 `CLEAN_NOT_HOME`으로 청소를 시작하지 않습니다.
+/home/ane/ros2camp/wt/c-1214-pc/tools/real_pode/transport_cleaner/README.md:30:./robots.sh start 1204_tc_1      # 한 대씩: 청소(P-1) → P-2 → P-3, 앞 로봇이 IDLE이 된 뒤 다음. 로봇마다 bag → start.sh → cpu_log
+/home/ane/ros2camp/wt/c-1214-pc/tools/real_pode/transport_cleaner/README.md:37:- `start`는 기본으로 한 대씩 켠다(사용자 규칙 12-06: 로봇은 한 대씩, 앞 로봇이 IDLE이 된 뒤 다음). 순서는 시작 자리 순서(청소 로봇 P-1 → `HOSTS`의 나머지 둘 P-2 · P-3)다. 앞 로봇을 켠 뒤 PC에서 `ros2 topic echo /<로봇>/state --qos-reliability best_effort --once`로 `IDLE`을 읽어야 다음 로봇을 켜므로, `SUPER=1 source tools/real_pode/pc_env.sh`를 한 터미널에서 친다(`ros2`가 없으면 아무 로봇도 켜지 않고 2로 끝난다).
+/home/ane/ros2camp/wt/c-1214-pc/tools/real_pode/transport_cleaner/README.md:42:  - 로봇 둘(12-14): `HOSTS`(또는 `fleet.sh`의 `ROBOTS`)에 둘만 적으면 청소 로봇은 P-1, 다른 하나는 P-2에 선다. `fleet.sh`의 시나리오(`real_three_orders`)는 둘일 때도 주문 4건을 20 s부터 넣는다.
+
+exec
+/bin/bash -lc "nl -ba ~/ros2camp/wt/mppi-a3-real-1210/tools/real_pode/stack_check.sh; rg -n '6\\.2|50 ?%|90 ?초|P-1' ~/real_1214 -g 'cleaner_1214b.md'" in /home/ane/ros2camp/wt/c-1214-pc
+ exited 1 in 0ms:
+nl: /home/ane/ros2camp/wt/mppi-a3-real-1210/tools/real_pode/stack_check.sh: No such file or directory
+
+exec
+/bin/bash -lc "nl -ba ~/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/scripts/wrappers/env_rb.sh; rg --files ~/real_1214 | rg 'cleaner_1214b|stack_check'" in /home/ane/ros2camp/wt/c-1214-pc
+ exited 1 in 0ms:
+     1	#!/usr/bin/env bash
+     2	PD=/home/ane/ros2camp/podedrive_ws/src/roscamp-pode-drive   # 학원 PC의 pode-drive 체크아웃
+     3	WT=/home/ane/ros2camp/wt
+     4	P1=pinky@192.168.0.200; P2=pinky@192.168.0.201; P3=pinky@192.168.0.202
+     5	RB=$WT/rw-runbook-1210   # 이 실행서 브랜치: stack_check.sh, start_judge.py, kit_check.sh, robot_cpu_trim.sh
+     6	OUT=${OUT:-$HOME/real_$(date +%m%d)}; mkdir -p $OUT   # 오늘 기록과 가져온 launch 기록
+     7	SUPER=1 source $WT/rw-main/tools/real_pode/pc_env.sh
+     8	declare -A SSH=([pode1]=$P1 [pode2]=$P2 [pode3]=$P3)
+     9	declare -A SLOT=([pode2]=P-1 [pode1]=P-2 [pode3]=P-3)
+    10	declare -A XY=([P-1]="0.12 0.10" [P-2]="0.38 0.10" [P-3]="0.64 0.10")
+    11	declare -A LOG=()   # 로봇마다 이번 launch 기록 경로(pode_start가 채운다)
+    12	
+    13	# 스택 보기 · 내리기: pid 파일이 아니라 ps로 찾는다(0.1절 1번). 끝 코드 0 스택 없음, 1 돎, 3 그 밖의 ROS 프로세스만 있음, 그 밖은 확인 못 함
+    14	pode_ps()   { timeout -k 2 20 ssh -o ConnectTimeout=5 "$1" bash -s check < $RB/tools/real_pode/stack_check.sh; }
+    15	# pode_down: stop.sh · bag_record.sh stop 뒤 확인. 우리 그룹이 남았다고 나오면(끝 코드 1, 또는 끝 코드 3에 pid 파일 그룹이 살아 있음) 신호는 더 보내지
+    16	# 않고 3 s마다 다시 본다. 다시 보는 조회는 남은 시간 안에서만 기다리므로 모두 30 s(+ 끊기 2 s) 안에 끝난다. 그래도 남으면 그 끝 코드로 실패한다
+    17	pode_down() {
+    18	  local f rc t0 left n=0; f=$(mktemp) || return 2
+    19	  timeout -k 5 90 ssh -o ConnectTimeout=5 "$1" bash -s stop < $RB/tools/real_pode/stack_check.sh | tee "$f"; rc=${PIPESTATUS[0]}; t0=$SECONDS
+    20	  while [ $rc = 1 ] || { [ $rc = 3 ] && grep -q '그룹이 살아 있는데' "$f"; }; do
+    21	    sleep 3; left=$((30 - (SECONDS - t0))); [ $left -ge 1 ] || break
+    22	    timeout -k 2 $left ssh -o ConnectTimeout=5 "$1" bash -s check < $RB/tools/real_pode/stack_check.sh > "$f"; rc=$?; n=$((n + 1))
+    23	    echo "-- 우리 그룹이 남아 다시 봄 $n ($((SECONDS - t0)) s): $(tail -1 "$f")"
+    24	  done
+    25	  [ $rc = 0 ] || [ $n = 0 ] || cat "$f"
+    26	  rm -f "$f"; return $rc
+    27	}
+    28	down_all()  { local r rc=0; for r in "$@"; do echo "-- $r"; pode_down ${SSH[$r]} || rc=1; done; return $rc; }
+    29	
+    30	pode_state() { timeout -k 2 15 ros2 topic echo /$1/state --qos-reliability best_effort --once --timeout 10 2> /dev/null | sed -n 's/^state: *//p'; }
+    31	# pode_wait_idle <로봇> [제한 s, 기본 IDLE_S 또는 60]: 제한 시간까지 2 s 간격으로 본다. 걸린 시간을 찍고, IDLE이 아니면 끝 코드 1
+    32	# (조회 한 번이 응답 없이 최대 15 s 걸리므로 마지막 조회가 제한을 그만큼 넘길 수 있다)
+    33	pode_wait_idle() {
+    34	  local t0=$SECONDS lim=${2:-${IDLE_S:-60}} s
+    35	  while [ $((SECONDS - t0)) -lt $lim ]; do
+    36	    s=$(pode_state $1); echo "$1 state=${s:-응답 없음} ($((SECONDS - t0)) s)"; [ "$s" = IDLE ] && return 0; sleep 2
+    37	  done
+    38	  echo "!!! $1 이 ${lim} s 안에 IDLE이 되지 않았다($((SECONDS - t0)) s). 다음 로봇을 켜지 않는다"; return 1
+    39	}
+    40	# batt_ok <로봇>: 배터리 %를 찍고, 50 % 밑이거나 읽지 못하면 끝 코드 1(스택이 떠 있을 때만 읽힌다)
+    41	batt_ok() {
+    42	  local v; v=$(timeout -k 2 15 ros2 topic echo /$1/battery/percent --once --timeout 10 2> /dev/null | sed -n 's/^data: *//p' | head -1)
+    43	  echo "$1 battery=${v:-못 읽음} %"
+    44	  [ -n "$v" ] && awk -v v="$v" 'BEGIN { exit !(v >= 50) }'
+    45	}
+    46	
+    47	# pode_start <로봇> <x> <y>: 스택이 없을 때만(pode_ps 끝 코드 0) 북쪽 방향으로 띄우고 start.sh가 알려 준 기록 경로를 LOG에 둔다
+    48	pode_start() {
+    49	  local r=$1 out c
+    50	  pode_ps ${SSH[$r]} > $OUT/ps_before_$r.txt; c=$?
+    51	  [ $c = 0 ] || { cat $OUT/ps_before_$r.txt; echo "!!! $r: 띄우지 않는다(pode_ps 끝 코드 $c)"; return 1; }
+    52	  out=$(timeout -k 5 60 ssh -o ConnectTimeout=5 ${SSH[$r]} "cd ~/nav2fleet_real && ./start.sh $r $2 $3 1.5708") || { echo "$out"; echo "!!! $r start.sh 실패"; return 1; }
+    53	  echo "$out"
+    54	  LOG[$r]=$(sed -n 's/.*, log \(\/.*\)$/\1/p' <<< "$out" | tail -1)
+    55	  [ -n "${LOG[$r]}" ] || { echo "!!! $r: start.sh 출력에 기록 경로가 없다"; return 1; }
+    56	}
+    57	
+    58	# pode_judge <로봇> <이름> <몸이 선 자리> [--swap]: 이번 launch 기록을 가져와 판정하고 결과를 $OUT/judge.log에 더한다
+    59	pode_judge() {
+    60	  local r=$1 tag=$2 slot=$3; shift 3
+    61	  [ -n "${LOG[$r]:-}" ] || { echo "!!! $r: launch 기록 경로를 모른다"; return 2; }
+    62	  timeout -k 2 60 scp -q ${SSH[$r]}:"${LOG[$r]}" $OUT/${tag}_$r.log || { echo "!!! $r 기록을 가져오지 못했다"; return 2; }
+    63	  python3 $RB/tools/real_pode/start_judge.py $OUT/${tag}_$r.log --ns $r --slot $slot "$@" | tee -a $OUT/judge.log
+    64	  return ${PIPESTATUS[0]}
+    65	}
+    66	
+    67	# judge.log에는 시도마다 "== START <이름> ..." 줄과, 로봇마다 "== CELL <이름> <로봇> IDLE=<끝 코드> JUDGE=<끝 코드>" 줄을 남긴다.
+    68	# 한 칸의 합격 = 그 이름의 마지막 START 뒤에 IDLE=0 JUDGE=0인 CELL 줄(3.1절: G12 · G11 합격과 상태 IDLE)
+    69	# jlog: judge.log에 한 줄 더하고 화면에도 찍는다. 쓰지 못하면(디스크 참 등) 끝 코드 1이고 시도를 멈춘다
+    70	jlog() { echo "$*" | tee -a $OUT/judge.log; [ ${PIPESTATUS[1]} = 0 ] || { echo "!!! judge.log에 쓰지 못했다. 시도를 멈춘다"; return 1; }; }
+    71	
+    72	# round5 <회차> <로봇...>: 5단계 한 회차(3.2 · 3.3절). 적은 순서대로 한 대씩 띄우고(앞 로봇 IDLE 뒤 다음) 기록을 판정한다.
+    73	# 하나라도 합격이 아니면 그 자리에서 서고 뒤 로봇은 켜지 않는다. 켠 로봇은 그대로 둔다(출력을 보고 3.1절 규칙대로 정한 뒤 down_all)
+    74	round5() {
+    75	  local n=$1 r s w j; shift
+    76	  jlog "== START s5_n$n $(date +%H:%M:%S) 로봇 $*" || return 1
+    77	  for r in "$@"; do
+    78	    s=${SLOT[$r]}
+    79	    pode_start $r ${XY[$s]} || { jlog "== CELL s5_n$n $r START=실패"; return 1; }
+    80	    pode_wait_idle $r; w=$?
+    81	    pode_judge $r s5_n$n $s; j=$?
+    82	    jlog "== CELL s5_n$n $r IDLE=$w JUDGE=$j" || return 1
+    83	    [ $w = 0 ] && [ $j = 0 ] || { echo "!!! 회차 $n $r: IDLE 끝 코드 $w, 판정 끝 코드 $j. 뒤 로봇은 켜지 않았다" | tee -a $OUT/judge.log; return 1; }
+    84	  done
+    85	  echo "== 회차 $n 끝: 모두 합격" | tee -a $OUT/judge.log
+    86	}
+    87	
+    88	# judge_sum <이름 앞머리> <번호...> -- <로봇...>: 번호 × 로봇마다, 그 이름의 마지막 시도(START)에서 나온 CELL 줄을 보인다.
+    89	# 칸이 없거나(시도가 그 로봇 전에 섬) IDLE=0 JUDGE=0이 아니면 끝 코드 1. 앞선 시도의 합격은 세지 않는다
+    90	judge_sum() {
+    91	  local pre=$1 n r line rc=0 nums=() robots=(); shift
+    92	  while [ $# -gt 0 ] && [ "$1" != -- ]; do nums+=("$1"); shift; done; shift; robots=("$@")
+    93	  for n in "${nums[@]}"; do for r in "${robots[@]}"; do
+    94	    line=$(awk -v t="$pre$n" -v r="$r" '$1 == "==" && $2 == "START" && $3 == t { c = "" }
+    95	      $1 == "==" && $2 == "START" && $3 == t { st = 1 }
+    96	      st && $1 == "==" && $2 == "CELL" && $3 == t && $4 == r { c = $0 } END { print c }' $OUT/judge.log 2> /dev/null)
+    97	    echo "$pre$n $r: ${line:-없음}"
+    98	    [[ $line == *" IDLE=0 JUDGE=0" ]] || rc=1
+    99	  done; done
+   100	  [ $rc = 0 ] && echo "모두 합격" || echo "!!! 빠졌거나 합격이 아닌 칸이 있다"
+   101	  return $rc
+   102	}
+
+exec
+/bin/bash -lc 'nl -ba ~/ros2camp/wt/rw-runbook-1210/tools/real_pode/stack_check.sh' in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+     1	#!/usr/bin/env bash
+     2	# 로봇에서 우리 스택(start.sh가 띄운 real_pode.launch.py · pode_fsm.launch.py 프로세스 그룹)과 bag 녹화를
+     3	# pid 파일이 아니라 실제 프로세스 목록(ps)으로 찾는다. 로봇에 두지 않고 PC에서 ssh 표준 입력으로 보낸다:
+     4	#   ssh pinky@192.168.0.201 bash -s check < stack_check.sh   # 보기만 한다
+     5	#   ssh pinky@192.168.0.201 bash -s stop  < stack_check.sh   # stop.sh · bag_record.sh stop 뒤, pid 파일이 놓친
+     6	#                                                            # 우리 launch 그룹과 bag 녹화기도 내리고 다시 본다
+     7	# 까닭: stop.sh · 옛 1.4절 확인은 logs/launch.pid만 믿는다. pid 파일이 없거나 옛것이면 launch가 돌아도
+     8	# "not running" · "스택 없음"이 나온다(12-09 실행서 결함).
+     9	# 우리 그룹 = 명령 줄에 real_pode.launch.py나 pode_fsm.launch.py가 있고 작업 폴더(/proc/PID/cwd)가 이 키트
+    10	# 폴더인 프로세스의 그룹(start.sh가 키트 폴더로 cd한 뒤 setsid로 띄워 launch 프로세스가 그룹 우두머리다).
+    11	# 우리 bag 녹화 = 작업 폴더가 키트 폴더인 ros2 bag record(bag_record.sh와 같은 확인).
+    12	# 그 밖의 ROS 프로세스(팀원 bringup · 녹화, 다른 폴더에서 띄운 launch, launch만 죽고 남은 자식)는 보여 주기만
+    13	# 하고 끄지 않는다. pid 파일 그룹이 살아 있는데 우리 launch가 아니면 그 그룹 전체를 그 밖의 것으로 센다.
+    14	# 끝 코드: 0 우리 그룹 · bag 녹화 없음, 그 밖의 ROS 프로세스도 없음("스택 없음")
+    15	#          1 우리 그룹이나 bag 녹화가 돈다("스택 돎". stop이면 내리지 못했다)
+    16	#          3 우리 것은 없는데 그 밖의 ROS 프로세스가 돈다(사람이 목록을 보고 정한다)
+    17	#          2 확인하지 못했다(인자 오류, 작업 폴더 없음, ps 실패)
+    18	# STACK_CHECK_OTHER_RE: "그 밖의 ROS 프로세스"를 고르는 정규식(시험용으로만 바꾼다)
+    19	mode=${1:-check}
+    20	case $mode in
+    21	  check|stop) ;;
+    22	  *) echo "usage: ssh ROBOT bash -s check|stop < stack_check.sh"; exit 2 ;;
+    23	esac
+    24	cd ~/nav2fleet_real 2> /dev/null || { echo "!!! ~/nav2fleet_real 없음: 확인 못 함"; exit 2; }
+    25	here=$(pwd -P)
+    26	OURS_RE='real_pode[.]launch[.]py|pode_fsm[.]launch[.]py'
+    27	BAG_RE='ros2 bag record'
+    28	OTHER_RE=${STACK_CHECK_OTHER_RE:-'ros2 (launch|run)|/opt/ros/|/install/|component_container|nav2fleet_real'}
+    29	SNAP=
+    30	
+    31	# ps 한 번으로 본다(좀비 제외, -ww: 명령 줄을 자르지 않는다). 줄: pid pgid etimes args
+    32	snap() {
+    33	  SNAP=$(ps -ww -eo pid=,pgid=,stat=,etimes=,args= 2> /dev/null | awk '$3 !~ /^Z/ { s = $1 " " $2 " " $4; $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print s " " $0 }') \
+    34	    || return 1
+    35	  [ -n "$SNAP" ]
+    36	}
+    37	mine() { [ "$(readlink "/proc/$1/cwd" 2> /dev/null)" = "$here" ]; }   # 키트 폴더에서 돈 프로세스인가
+    38	our_groups() {
+    39	  awk -v re="$OURS_RE" '$0 ~ re { print $1, $2 }' <<< "$SNAP" | while read -r p g; do mine "$p" && echo "$g"; done | sort -un
+    40	}
+    41	bag_pids() { awk -v re="$BAG_RE" '$0 ~ re { print $1 }' <<< "$SNAP" | while read -r p; do mine "$p" && echo "$p"; done; }
+    42	in_groups() { awk -v gs=" $* " 'index(gs, " " $2 " ") > 0' <<< "$SNAP"; }
+    43	kitlike() {   # 표준 입력 줄(pid pgid etimes args) 가운데 ROS 프로세스이거나 키트 폴더에서 돈 것이 있는가
+    44	  local p g t args
+    45	  while read -r p g t args; do
+    46	    [[ $args =~ $OTHER_RE ]] && return 0
+    47	    mine "$p" && return 0
+    48	  done
+    49	  return 1
+    50	}
+    51	
+    52	report() {
+    53	  local groups bags pf stale= others g n lead rest
+    54	  groups=$(our_groups | tr '\n' ' '); groups=${groups% }
+    55	  bags=$(bag_pids | tr '\n' ' '); bags=${bags% }
+    56	  for g in $groups; do
+    57	    n=$(in_groups "$g" | wc -l)
+    58	    lead=$(awk -v g="$g" '$1 == g { $1 = $2 = $3 = ""; sub(/^ +/, ""); print; exit }' <<< "$SNAP")
+    59	    [ -n "$lead" ] || lead="(우두머리 $g는 끝남)"
+    60	    echo "우리 스택: 그룹 $g, 프로세스 ${n}개, 우두머리 ${lead:0:150}"
+    61	  done
+    62	  [ -n "$groups" ] || echo "우리 스택: 그룹 없음"
+    63	  pf=$(cat logs/launch.pid 2> /dev/null)
+    64	  if [ -z "$pf" ]; then
+    65	    echo "pid 파일: 없음"
+    66	  elif [[ " $groups " == *" $pf "* ]]; then
+    67	    echo "pid 파일: $pf (위 그룹과 같다)"
+    68	  elif in_groups "$pf" | kitlike; then
+    69	    stale=$pf
+    70	    echo "!!! pid 파일: $pf 그룹이 살아 있는데 우리 launch가 아니다(옛 pid 파일이거나 launch만 죽고 자식이 남음). 아래 목록을 본다"
+    71	  elif [ -n "$(in_groups "$pf")" ]; then
+    72	    echo "pid 파일: $pf (그 번호의 그룹은 ROS · 키트 프로세스가 아니다: 옛 pid 파일)"
+    73	  else
+    74	    echo "pid 파일: $pf (그 그룹은 없다: 옛 pid 파일)"
+    75	  fi
+    76	  if [ -n "$bags" ]; then echo "bag 녹화: pid $bags"; else echo "bag 녹화: 없음"; fi
+    77	  # 그 밖의 ROS 프로세스: 우리 그룹 · bag 밖, ros2 daemon 제외. 우리 것이 아닌 pid 파일 그룹과, 우리 것이 아닌
+    78	  # 같은 launch · bag 녹화(작업 폴더가 다르거나 읽지 못함)는 OTHER_RE와 상관없이 넣는다
+    79	  rest=$(awk -v re="$OTHER_RE" -v ours="$OURS_RE|$BAG_RE" -v gs=" $groups " -v bs=" $bags " -v pf="$stale" \
+    80	    'index(gs, " " $2 " ") == 0 && index(bs, " " $1 " ") == 0 && ($2 == pf || $0 ~ ours || ($0 ~ re && $0 !~ /_ros2_daemon/))' <<< "$SNAP")
+    81	  others=0
+    82	  [ -z "$rest" ] || others=$(wc -l <<< "$rest")
+    83	  echo "그 밖의 ROS 프로세스: ${others}개"
+    84	  [ -z "$rest" ] || awk '{ printf "  pid %s 그룹 %s %s초 전 시작: ", $1, $2, $3; $1 = $2 = $3 = ""; sub(/^ +/, ""); print substr($0, 1, 150) }' <<< "$rest"
+    85	  if [ -n "$groups$bags" ]; then echo "판정: 스택 돎"; return 1; fi
+    86	  if [ "$others" -gt 0 ]; then echo "판정: 우리 스택 없음, 그 밖의 ROS 프로세스 있음(사람이 보고 정한다)"; return 3; fi
+    87	  echo "판정: 스택 없음"; return 0
+    88	}
+    89	
+    90	if [ "$mode" = stop ]; then
+    91	  # 로봇의 stop.sh는 pid 파일 그룹의 명령 줄만 본다. 그 그룹이 살아 있는데 키트 폴더의 우리 launch가 아니면
+    92	  # (pid 번호가 다른 폴더의 같은 launch에 다시 쓰임) stop.sh를 부르지 않는다
+    93	  snap || { echo "!!! ps 실패: 확인 못 함"; exit 2; }
+    94	  pf=$(cat logs/launch.pid 2> /dev/null)
+    95	  if [ -n "$pf" ] && [ -n "$(in_groups "$pf")" ] && ! our_groups | grep -qx -- "$pf"; then
+    96	    echo "-- stop.sh 건너뜀: pid 파일 그룹 $pf는 키트 폴더의 우리 launch가 아니다(아래 목록을 본다)"
+    97	  else
+    98	    echo "-- stop.sh"; ./stop.sh; echo "-- stop.sh 끝 코드 $?"
+    99	  fi
+   100	  echo "-- bag_record.sh stop"; ./bag_record.sh stop; echo "-- bag_record.sh 끝 코드 $?"
+   101	  snap || { echo "!!! ps 실패: 확인 못 함"; exit 2; }
+   102	  left=$(our_groups | tr '\n' ' ')
+   103	  for g in $left; do
+   104	    echo "-- pid 파일이 놓친 우리 그룹 $g에 TERM"
+   105	    kill -TERM -- "-$g" 2> /dev/null
+   106	  done
+   107	  bags=$(bag_pids | tr '\n' ' ')
+   108	  for p in $bags; do
+   109	    echo "-- 남은 bag 녹화기 $p에 INT(bag을 마무리한다)"
+   110	    kill -INT "$p" 2> /dev/null
+   111	  done
+   112	  if [ -n "$left$bags" ]; then
+   113	    for _ in $(seq 40); do
+   114	      snap || break
+   115	      [ -z "$(our_groups)$(bag_pids)" ] && break
+   116	      sleep 0.5
+   117	    done
+   118	  fi
+   119	fi
+   120	snap || { echo "!!! ps 실패: 확인 못 함"; exit 2; }
+   121	report
+
+exec
+/bin/bash -lc "rg -n 'start pose trusted|loc_trust|start_pose_trusted' pc sim | head -55" in /home/ane/ros2camp/wt/c-1214-pc
+ succeeded in 0ms:
+sim/fleet_gz_sim/launch/gz.launch.py:39:    "fsm_loc_trust": ("", "pode_fsm loc_trust(시작 자리 확인 G11). 비면 pode_fsm 기본(true, 켬)"),
+sim/fleet_gz_sim/launch/gz.launch.py:40:    "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
+sim/fleet_gz_sim/launch/gz.launch.py:447:    fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover")
+pc/fleet_core/fleet_core/common/commands.py:27:# 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글
+sim/fleet_gz_sim/test/test_launch_wiring.py:846:def test_loc_trust_args_reach_every_pode_fsm_only_when_given(made):
+sim/fleet_gz_sim/test/test_launch_wiring.py:848:    assert plain and all("loc_trust" not in launch_args(i)
+sim/fleet_gz_sim/test/test_launch_wiring.py:849:                         and "loc_trust_recover" not in launch_args(i) for i in plain)
+sim/fleet_gz_sim/test/test_launch_wiring.py:850:    given = includes(run(made, layout="v7", fsm_loc_trust="true",
+sim/fleet_gz_sim/test/test_launch_wiring.py:851:                         fsm_loc_trust_recover="false"), "pode_fsm.launch.py")
+sim/fleet_gz_sim/test/test_launch_wiring.py:852:    assert given and all(launch_args(i)["loc_trust"] == "true"
+sim/fleet_gz_sim/test/test_launch_wiring.py:853:                         and launch_args(i)["loc_trust_recover"] == "false" for i in given)
+
+codex
+- **[확정] IDLE의 90초 기한이 여전히 지켜지지 않습니다.** [prep4.sh:60](/home/ane/real_1214/step4/prep4.sh:60)은 조회를 시작할 때만 기한을 확인합니다. 기한 직전에 시작한 조회가 최대 12초 걸릴 수 있고, 90초가 지난 뒤 받은 `IDLE`도 성공으로 처리합니다.
+
+- **[확정] 내림 실패를 모두 식별하지 못합니다.** [prep4.sh:10](/home/ane/real_1214/step4/prep4.sh:10)은 두 정지 명령을 `;`로 연결하므로 `stop.sh`가 실패해도 bag 정지가 성공하면 `내림 rc 0`이 나옵니다. [prep4.sh:11](/home/ane/real_1214/step4/prep4.sh:11)은 `pode_ps`의 마지막 출력 줄만 보여 주고 종료 코드는 확인하지 않아, 확인 명령 자체가 실패했을 때도 결과를 명확히 구분하지 못합니다.
+
+- **[확정] 준비 표지의 삭제·쓰기 실패를 검사하지 않습니다.** [prep4.sh:7](/home/ane/real_1214/step4/prep4.sh:7)에서 이전 표지를 지우지 못해도 준비를 계속하므로, 이후 준비가 실패해도 이전 표지로 관제를 띄울 수 있습니다. 또한 [prep4.sh:65](/home/ane/real_1214/step4/prep4.sh:65)에서 표지 쓰기가 실패해도 준비 완료를 출력합니다. [fleet4.sh:7](/home/ane/real_1214/step4/fleet4.sh:7)도 표지를 지우지 못해도 관제를 시작하므로 표지가 재사용될 수 있습니다.
+tokens used
+18,495
+- **[확정] IDLE의 90초 기한이 여전히 지켜지지 않습니다.** [prep4.sh:60](/home/ane/real_1214/step4/prep4.sh:60)은 조회를 시작할 때만 기한을 확인합니다. 기한 직전에 시작한 조회가 최대 12초 걸릴 수 있고, 90초가 지난 뒤 받은 `IDLE`도 성공으로 처리합니다.
+
+- **[확정] 내림 실패를 모두 식별하지 못합니다.** [prep4.sh:10](/home/ane/real_1214/step4/prep4.sh:10)은 두 정지 명령을 `;`로 연결하므로 `stop.sh`가 실패해도 bag 정지가 성공하면 `내림 rc 0`이 나옵니다. [prep4.sh:11](/home/ane/real_1214/step4/prep4.sh:11)은 `pode_ps`의 마지막 출력 줄만 보여 주고 종료 코드는 확인하지 않아, 확인 명령 자체가 실패했을 때도 결과를 명확히 구분하지 못합니다.
+
+- **[확정] 준비 표지의 삭제·쓰기 실패를 검사하지 않습니다.** [prep4.sh:7](/home/ane/real_1214/step4/prep4.sh:7)에서 이전 표지를 지우지 못해도 준비를 계속하므로, 이후 준비가 실패해도 이전 표지로 관제를 띄울 수 있습니다. 또한 [prep4.sh:65](/home/ane/real_1214/step4/prep4.sh:65)에서 표지 쓰기가 실패해도 준비 완료를 출력합니다. [fleet4.sh:7](/home/ane/real_1214/step4/fleet4.sh:7)도 표지를 지우지 못해도 관제를 시작하므로 표지가 재사용될 수 있습니다.
+
+--- 최종 답변 (/home/ane/codex-review.md 에도 덧붙임)
+- **[확정] IDLE의 90초 기한이 여전히 지켜지지 않습니다.** [prep4.sh:60](/home/ane/real_1214/step4/prep4.sh:60)은 조회를 시작할 때만 기한을 확인합니다. 기한 직전에 시작한 조회가 최대 12초 걸릴 수 있고, 90초가 지난 뒤 받은 `IDLE`도 성공으로 처리합니다.
+
+- **[확정] 내림 실패를 모두 식별하지 못합니다.** [prep4.sh:10](/home/ane/real_1214/step4/prep4.sh:10)은 두 정지 명령을 `;`로 연결하므로 `stop.sh`가 실패해도 bag 정지가 성공하면 `내림 rc 0`이 나옵니다. [prep4.sh:11](/home/ane/real_1214/step4/prep4.sh:11)은 `pode_ps`의 마지막 출력 줄만 보여 주고 종료 코드는 확인하지 않아, 확인 명령 자체가 실패했을 때도 결과를 명확히 구분하지 못합니다.
+
+- **[확정] 준비 표지의 삭제·쓰기 실패를 검사하지 않습니다.** [prep4.sh:7](/home/ane/real_1214/step4/prep4.sh:7)에서 이전 표지를 지우지 못해도 준비를 계속하므로, 이후 준비가 실패해도 이전 표지로 관제를 띄울 수 있습니다. 또한 [prep4.sh:65](/home/ane/real_1214/step4/prep4.sh:65)에서 표지 쓰기가 실패해도 준비 완료를 출력합니다. [fleet4.sh:7](/home/ane/real_1214/step4/fleet4.sh:7)도 표지를 지우지 못해도 관제를 시작하므로 표지가 재사용될 수 있습니다.

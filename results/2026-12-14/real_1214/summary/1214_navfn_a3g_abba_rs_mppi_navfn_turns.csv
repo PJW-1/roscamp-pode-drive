@@ -1,0 +1,9 @@
+idx,kind,구간,controller,turns,pieces_all,piece_s,stops,note
+1,trip,O_OUT→E-3,FollowPathMPPI_G_settle_A3_e_f_g,0,0,0,0,
+2,cart,E-3→Q2,FollowPathMPPI_G_settle_A3_e_f_g,1,1,1.2730000019073486,0,
+3,return,Q2→E-3,FollowPathMPPI_G_settle_A3_e_f_g,0,0,0,0,
+4,trip,E-3→O_OUT,FollowPathMPPI_G_settle_A3_e_f_g,1,1,1.0780000686645508,0,
+13,trip,O_OUT→E-3,FollowPathMPPI_G_settle_A3_e_f_g,0,0,0,0,
+14,cart,E-3→Q2,FollowPathMPPI_G_settle_A3_e_f_g,1,1,1.3980000019073486,0,
+15,return,Q2→E-3,FollowPathMPPI_G_settle_A3_e_f_g,1,1,2.1549999713897705,0,
+16,trip,E-3→O_OUT,FollowPathMPPI_G_settle_A3_e_f_g,2,2,2.7309999465942383,0,
