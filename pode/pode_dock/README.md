@@ -333,3 +333,17 @@ ruff check pode/pode_dock pode/pode_vision
    ```bash
    ros2 topic echo /pode1/cmd_vel
    ```
+
+## 11. 개인 저장소로 가져온 팀 커밋
+
+팀 dev와 다시 맞출 때 #67과 겹치는 부분을 이 표로 정리한다.
+
+| 팀 커밋 | 내용 | 가져온 곳 |
+|---|---|---|
+| #67 `2a01ed8be` (팀 dev squash `6c788773b`) | pode_dock S1~S8 + pode_vision S1 | `pode/pode_dock` 전체 |
+| `b92746672` (팀 feat/pode-vision-s2 끝, 팀 dev에 없음) | pode_vision S2 · S3(`005bc920f` · `c0e646d17` · `b28d21c84` · `bb0074148` · `b92746672`) | `pode/pode_vision` 전체, `config/robots.yaml`(udp_port · calibration) |
+| #69 `ea15119d7` (팀 dev, 안에 `71d722037` · `daf38d0a2`, 시험판 머지 `89e84cde0`) | 도킹 노드에 dock.yaml 직접 넘김, include마다 설정 범위 | `pc.launch.py` `_dock_nodes`, `test_launch_args.py` |
+| `79f79e86d` | 실물 dock.yaml: dock_markers 짝, approach_forward_front_m 0.13 | `config/dock.yaml` |
+
+가져오지 않은 것: `f2edff3cb`의 `params.py` 기본값 변경. 실물 값은 dock.yaml로만 넘기고 코드 기본값은 #67 그대로 둔다.
+그래서 `test_params.py`의 `test_yaml_matches_params_table`은 두 키(`SITE_VALUES`)만 실물 값을 본다.
