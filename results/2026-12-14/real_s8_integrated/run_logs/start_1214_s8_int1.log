@@ -1,0 +1,30 @@
+== 20:06:17 판 앞 상태 (TAG 1214_s8_int1, domain 6, NAV_CTL=a3g DOCK_FRONT=true DOCK_MODE=node CLEAN_DOCK=true CLEAN_MAX_LAPS=2 BAG_COSTMAP=0)
+pinky@192.168.0.200: 8e95427a temp=60.3'C throttled=0x0 
+  pode_ps 0
+pinky@192.168.0.201: 8e95427a temp=55.5'C throttled=0xe0000 
+  pode_ps 0
+pinky@192.168.0.202: 8e95427a temp=56.4'C throttled=0x80000 
+  pode_ps 0
+== 20:06:21 robots.sh start 1214_s8_int1
+경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 팀 pode_dock에 dock.launch.py가 없으면 launch가 멈춘다
+관제 params 확인: params clean_max_laps=2 dock_front=true clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_home_dock=true clean_edge_corner_radius_m=0, 도킹 dock_node_robots, 가짜 팔 기본(arm_left arm_right arm_ship)
+주행 스위치: NAV_CTL=a3g NAV_PLANNER=기본 LOCAL_INFLATION=기본, 청소 로봇 pode2 안 받음(CLEANER_NAV=1이면 받음)
+[pode2] recording /pode2 to /home/pinky/nav2fleet_real/bags/1214_s8_int1 (pid 60711), log logs/bag_1214_s8_int1.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] started (speed 0.12 m/s, group 60809), log /home/pinky/nav2fleet_real/logs/launch_200628.log
+[pode2] pode2 시작
+[pode2] IDLE
+[pode1] recording /pode1 to /home/pinky/nav2fleet_real/bags/1214_s8_int1 (pid 2442), log logs/bag_1214_s8_int1.log
+[pode1] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode1] make_params: fixed-line check off
+[pode1] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode1] started (speed 0.12 m/s, group 2604), log /home/pinky/nav2fleet_real/logs/launch_200707.log
+[pode1] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode1] pode1 시작 (NAV_CTL=a3g)
+[pode1] 90s 안에 IDLE이 안 됨(마지막 state: LOCALIZING). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)
+== 20:08:40 robots.sh start rc 1
+[pode3] launch 없음, bag 없음, cpu_log 없음
+[pode3] bash: line 3: logs/bag.pid: No such file or directory
+[pode2] launch 돎, bag 돎, cpu_log 돎
+[pode1] launch 돎, bag 돎, cpu_log 돎

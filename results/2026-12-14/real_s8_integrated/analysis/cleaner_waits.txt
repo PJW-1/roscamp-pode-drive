@@ -1,0 +1,4 @@
+20:17:16.4   6.4 s  line 9: Q1 is held by pode3
+20:17:23.0  14.8 s  line 10: pode3 stands near
+20:18:43.2  20.0 s  line 0: E-3 is held by pode3
+합계 41.2 s, 3번

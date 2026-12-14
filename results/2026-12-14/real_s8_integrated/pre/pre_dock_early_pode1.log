@@ -1,0 +1,7 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-14-20-10-42-003855-ane-GP75-Leopard-10SEK-652935
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [dock_server-1]: process started with pid [652947]
+[dock_server-1] [0m[INFO] [1797246642.933186568] [pode1.dock_server]: dock_server for pode1: action /pode1/dock, dry_run=False, debug_image=False, side_approach=visual, dock_markers=['WORK:1', 'OUTBOUND:3', 'P-1:2', 'P-2:2', 'P-3:2'][0m
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [dock_server-1]: sending signal 'SIGINT' to process[dock_server-1]
+[INFO] [dock_server-1]: process has finished cleanly [pid 652947]
