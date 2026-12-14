@@ -1,0 +1,101 @@
+{
+ "run": "/home/pjw/gz_runs/tuck1212/tuck/1_tuck",
+ "n_truth": {
+  "pode1": 8628,
+  "pode2": 8628,
+  "pode3": 8628
+ },
+ "tucks": [
+  {
+   "goal_id": 90,
+   "sent_t": 221.5,
+   "target": [
+    1.1433257221702562,
+    0.258,
+    3.141592653589793
+   ],
+   "carrier": "pode1",
+   "end": "결과",
+   "ok": true,
+   "result_t": 223.0,
+   "next_t": 226.1,
+   "scene_corner": false,
+   "stand": [
+    223.0,
+    226.1
+   ],
+   "leave": [
+    226.1,
+    229.392
+   ],
+   "gap_stand": 0.0685632239761845,
+   "gap_stand_t": 223.38,
+   "gap_leave": 0.06395820114214021,
+   "gap_leave_t": 229.392,
+   "gap_approach": 0.07380514952856174,
+   "gap_approach_t": 222.984,
+   "c1": true,
+   "window2": [
+    221.5,
+    289.392
+   ],
+   "carrier_came": false,
+   "carrier_closest_m": 0.569,
+   "carrier_crossed_t": null,
+   "carrier_site_gap": 0.02485322017597058,
+   "carrier_cleaner_gap": null,
+   "carrier_blocked_spans": [],
+   "carrier_blocked_longest_s": 0.0,
+   "carrier_state_samples": 346,
+   "carrier_unmatched": 0.0,
+   "c2": true,
+   "c2_why": "해당 없음(가장 가까이 0.57 m)"
+  }
+ ],
+ "robot_unmatched": {
+  "pode1": 0.0,
+  "pode2": 0.0
+ },
+ "laps_end": [
+  [
+   309.808,
+   "1 laps done, stays at P-1"
+  ]
+ ],
+ "cleaner_shelf_min": [
+  0.040714549638709976,
+  129.636
+ ],
+ "cleaner_wall_min": [
+  0.023999999999999917,
+  1.7280000000000002
+ ],
+ "cleaner_robot_min": [
+  0.09751535417005444,
+  "pode1",
+  116.64
+ ],
+ "closed": {
+  "ok": true,
+  "why": "집에 섬",
+  "orders_done": true,
+  "timed_out": false,
+  "clean_stuck": 0,
+  "last_clean_event": [
+   309.808,
+   "CLEAN_LAPS_END",
+   "1 laps done, stays at P-1"
+  ],
+  "cmds_after": 0,
+  "last_state": "IDLE",
+  "last_truth_xy": [
+   0.13659729026870326,
+   0.13357520825320265
+  ],
+  "home_dist_m": 0.03745349988331557
+ },
+ "c3": true,
+ "c3_why": "",
+ "valid": true,
+ "verdict": "합격"
+}

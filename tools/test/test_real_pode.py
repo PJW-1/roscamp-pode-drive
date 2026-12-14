@@ -33,7 +33,7 @@ KIT_MAP_SHA256 = {
     "arena_v7_a.pgm": "c81b10325779080bfcc38970dbc7d84e63eeff39e1e1fdc8a3380e09b2ecc8df",
     "arena_v7_a1.pgm": "feac937f80c535fdd37d1397181b57a69a721f662285fca957c7e8d7aceb4e51",
     "arena_v7_fine.pgm": "feac937f80c535fdd37d1397181b57a69a721f662285fca957c7e8d7aceb4e51",
-    "arena_v7_keepout.pgm": "9e1d0a7d4e51246283e0dfde283c5a29d9798928bc1617b16c7e89d61fce49cd",
+    "arena_v7_keepout.pgm": "8e59cd4225bfc7c05d86e8374a1fc46b343a82407c0cb66e6d78698d6e937bd6",
     "arena_real_slam.pgm": "553e4be9dee15d25f480b5b5dfbb29c94b8f9d981cf7859d4f6a213ec78643d1",
 }
 
@@ -217,7 +217,7 @@ def _need_launch():
 
 
 def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState",
-                 loc_trust="true"):
+                 loc_trust="true", plan_keep="true"):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -232,7 +232,10 @@ def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type
     ctx.launch_configurations.update(
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
         horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
-        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall, loc_trust=loc_trust)
+        params_file="x", dock_aside=dock_aside, follow_wall=follow_wall, loc_trust=loc_trust,
+        plan_keep=plan_keep)
+    if plan_keep is None:  # plan_keep을 선언하지 않은 launch(예: PROBE_LAUNCH)를 흉내 낸다
+        ctx.launch_configurations.pop("plan_keep")
     return mod._fsm(ctx), ctx
 
 
@@ -1207,7 +1210,8 @@ def test_stop_stops_our_group(tmp_path):
 
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
+            "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
+            "pode/pode_delay_comp", "pode/pode_turn_band")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1668,3 +1672,30 @@ def test_launch_hands_loc_trust_to_pode_fsm(value):
     given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
              for k, v in include.launch_arguments}
     assert given["loc_trust"] == value
+
+
+@pytest.mark.parametrize("keep, topic", [("true", "plan_kept"), ("false", "plan")])
+def test_launch_hands_pode_fsm_the_plan_topic_of_the_keeper_setting(keep, topic):
+    """plan_keep:=false(PLAN_KEEP=0, 키트 청소 로봇)면 길 유지 노드가 없어 plan_kept가 나오지 않는다.
+    pode_fsm은 그때 planner의 plan을 읽어야 nav_goal 구간 길(MovePlan)을 관제에 보고한다(시뮬 launch_parts와 같다)."""
+    _need_launch()
+    from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    acts, ctx = _fsm_actions("false", plan_keep=keep)
+    include = next(a for a in acts if isinstance(a, IncludeLaunchDescription))
+    given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
+             for k, v in include.launch_arguments}
+    assert given["move_plan_source_topic"] == topic
+
+
+def test_a_launch_without_the_keeper_argument_keeps_the_kept_plan_topic():
+    """plan_keep을 선언하지 않고 _fsm만 부르는 launch(PROBE_LAUNCH 등)는 79b1141d1 전처럼 plan_kept다.
+    전에는 이 인자를 읽지 않았으므로, 없는 인자로 launch가 깨지면 안 된다."""
+    _need_launch()
+    from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    acts, ctx = _fsm_actions("false", plan_keep=None)
+    include = next(a for a in acts if isinstance(a, IncludeLaunchDescription))
+    given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
+             for k, v in include.launch_arguments}
+    assert given["move_plan_source_topic"] == "plan_kept"

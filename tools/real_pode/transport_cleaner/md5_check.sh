@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 로봇에 깔린 9개 패키지 소스와 실행 묶음(~/nav2fleet_real)이 커밋 REV와 같은지 md5로 본다
+# 로봇에 깔린 9개 패키지(커밋에 있으면 pode_delay_comp · pode_turn_band까지 11개) 소스와 실행 묶음(~/nav2fleet_real)이 커밋 REV와 같은지 md5로 본다
 #   md5_check.sh HEAD pinky@<pode1 주소> pinky@<pode2 주소> pinky@<pode3 주소>
 # 패키지는 파일 목록까지 같아야 한다(deploy.sh가 --delete로 보냄). 목록은 종류 · 경로 · 링크 대상이고, 내용은 일반 파일만 md5로 본다. 실행 묶음은 커밋에 있는 파일만 본다
 set -euo pipefail
@@ -8,6 +8,10 @@ rev=$1; shift
 repo=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
 pkgs=(interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config pode/pode_avoidance
   pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim)
+# deploy.sh가 보내는 A3g용 패키지(pode_delay_comp)는 커밋에 있을 때만 본다(옛 커밋과도 쓸 수 있게)
+git -C "$repo" cat-file -e "$rev:pode/pode_delay_comp" 2>/dev/null && pkgs+=(pode/pode_delay_comp)
+# NAV_CTL=tb용 pode_turn_band도 커밋에 있을 때만 본다(deploy.sh가 보낸다, 사용자 12-13 15:40)
+git -C "$repo" cat-file -e "$rev:pode/pode_turn_band" 2>/dev/null && pkgs+=(pode/pode_turn_band)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 git -C "$repo" archive "$rev" "${pkgs[@]}" tools/real_pode | tar -x -C "$tmp"

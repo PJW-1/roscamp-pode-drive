@@ -24,7 +24,12 @@ RL_NAMES = ("FollowPathRL", "FollowPathRLAlone")
 # RL 선택 전 deploy.sh가 보내던 패키지(기본 배포 비교의 기준)
 OLD_PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
                 "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
-                "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim")
+                "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
+                "pode/pode_delay_comp")
+# TB 키트(사용자 12-13 15:40)가 기본 배포에 더한 패키지: RL이 아니다
+KIT_PACKAGES = ("pode/pode_turn_band",)
+# 키트가 안내하는 pode_turn_band 빌드 줄: --packages-select 뒤가 pode_turn_band 하나이고 바로 다음이 옵션이거나 줄 끝
+TB_BUILD_LINE = re.compile(r"--packages-select pode_turn_band(\s+--|\s*\"?\s*$)")
 
 sys.path.insert(0, str(KIT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -420,10 +425,28 @@ def test_deploy_rl_lines_are_behind_with_rl():
     for i, line in enumerate(text.splitlines()):
         if line.lstrip().startswith("#") or line in defs:
             continue
-        if re.search(r"rl_pkg|rl_yaml|onnxruntime|pode_rl_controller|--packages-select", line):
+        # --packages-select는 RL 빌드 줄로 본다. TB 키트가 안내하는 pode_turn_band 빌드 줄 하나만 RL이 아니다
+        tb_build = TB_BUILD_LINE.search(line)
+        if re.search(r"rl_pkg|rl_yaml|onnxruntime|pode_rl_controller", line) or (
+                "--packages-select" in line and not tb_build):
             assert i in rows, f"deploy.sh:{i + 1} reaches RL outside the WITH_RL block: {line}"
+        if tb_build:
+            assert "pode_rl_controller" not in line and i not in rows, line
     # 기본 패키지 목록에는 RL이 없다
     assert "pode_rl_controller" not in re.search(r"^packages=\(([^)]*)\)", text, re.M).group(1)
+
+
+@pytest.mark.parametrize("line, exempt", [
+    ('echo "  2) colcon build --packages-select pode_turn_band --parallel-workers 1"', True),
+    ("colcon build --packages-select pode_turn_band", True),
+    ('echo "colcon build --packages-select pode_turn_band"', True),
+    ("colcon build --packages-select pode_turn_band pode_rl_controller", False),
+    ("colcon build --packages-select pode_turn_band other_package --parallel-workers 1", False),
+    ("colcon build --packages-select pode_turn_band_x", False),
+    ("colcon build --packages-select pode_rl_controller", False),
+])
+def test_only_a_build_of_pode_turn_band_alone_is_exempt(line, exempt):
+    assert bool(TB_BUILD_LINE.search(line)) is exempt
 
 
 def test_start_rl_lines_are_behind_rl_policy():
@@ -479,7 +502,7 @@ def test_deploy_default_touches_no_rl(tmp_path, extra):
     want = ["ssh pinky@robot mkdir -p ~/nav2fleet_ws/src/interfaces ~/nav2fleet_ws/src/pode "
             "~/nav2fleet_real"]
     want += [f"rsync -a --no-times --checksum --delete TMP/{pkg}/ pinky@robot:~/nav2fleet_ws/src/{pkg}/"
-             for pkg in OLD_PACKAGES]
+             for pkg in OLD_PACKAGES + KIT_PACKAGES]
     want.append("rsync -a TMP/tools/real_pode/ pinky@robot:~/nav2fleet_real/")
     assert got == want
 

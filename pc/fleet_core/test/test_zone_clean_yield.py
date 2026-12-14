@@ -132,7 +132,7 @@ def test_stuck_on_the_way_home_still_yields_to_a_transport_waiting_for_its_node(
     안 비키면 세 대가 서로 기다린다(d2 seed 5 · 9: 청소 N_W, pode1은 N_W를, pode2는 W를 기다림)."""
     w = World({"pode1": "M_E", "pode2": "E-2", CLEANER_NAME: "P-1"})
     t, job, site = w.t, w.job, w.site
-    w.pos[CLEANER_NAME] = (0.59, 0.5875)
+    w.pos[CLEANER_NAME] = (0.51, 0.5875)  # O_IN 둘레 안(12-14 O_IN을 (0.41, 0.64)로 옮겨 전 (0.59, 0.5875)에서 당김)
     for name in w.starts:
         w.report(name)
     assert t.grants.node_holder("O_IN") == CLEANER_NAME
@@ -165,7 +165,7 @@ def test_stuck_on_the_way_home_tries_every_transport_waiting_for_its_nodes(monke
     """쥔 지점을 기다리는 경로 없는 로봇이 둘이면, 앞 로봇에게 비킬 자리가 없어도 뒤 로봇에게 비킨다."""
     w = World({"pode1": "M_E", "pode2": "GAP_S", CLEANER_NAME: "P-1"})
     t, job = w.t, w.job
-    w.pos[CLEANER_NAME] = (0.59, 0.5875)
+    w.pos[CLEANER_NAME] = (0.51, 0.5875)  # O_IN 둘레 안(12-14 O_IN을 (0.41, 0.64)로 옮겨 전 (0.59, 0.5875)에서 당김)
     for name in w.starts:
         w.report(name)
     job.lap, job.stage, job.queue, job.waiting = 1, BACK, [], []
@@ -202,7 +202,7 @@ def test_a_failed_try_for_waiting_transports_waits_clean_retry_s(monkeypatch):
     """기다리는 로봇 모두에게 비킬 자리가 없으면 clean_retry_s 뒤에 다시 모두 본다. 띠로 보는 시도의 간격은 건드리지 않는다."""
     w = World({"pode1": "M_E", "pode2": "GAP_S", CLEANER_NAME: "P-1"})
     t, job = w.t, w.job
-    w.pos[CLEANER_NAME] = (0.59, 0.5875)
+    w.pos[CLEANER_NAME] = (0.51, 0.5875)  # O_IN 둘레 안(12-14 O_IN을 (0.41, 0.64)로 옮겨 전 (0.59, 0.5875)에서 당김)
     for name in w.starts:
         w.report(name)
     job.lap, job.stage, job.queue, job.waiting = 1, BACK, [], []

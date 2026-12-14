@@ -25,7 +25,10 @@
   횟수(서 있는 청소 로봇은 몸 폭 캡슐)라 실제 접촉이 아니고, 청소 로봇이 비켜 서는 H4 장면에서는 옛 코드에서도
   나온다(12-01 H4형 4_on: near 1, 중심 거리 0.134 m).
 출고 수는 G4 항목(주문 8/8) 대신 위 H4 값(fleet_record의 SHIPPED 수)을 쓴다.
-무효(--check): fleet_record.jsonl 없음, run_meta.txt에 MEMSTOP, fleet_check.json 실시간 비 없음 또는 < 0.9
+무효(--check): fleet_record.jsonl 없음, run_meta.txt에 MEMSTOP, fleet_check.json 실시간 비 없음 또는 < 0.9,
+칸 가드 감시자(gz_guard.sh)가 판 중에 판을 멈춤(판 폴더 위 한두 단계의 guard/guard.log에 판 시작 ~ launch 끝 사이
+"watch: low memory during a run" 줄, launch 끝 줄이 없으면 시작 뒤 모든 줄. 12-12 사용자 지시 B(2): 이 검사는
+실행기가 쓴 MEMSTOP 줄만 보았고, 가드가 멈춘 판은 그 줄이 없어 유효로 셌다. clean_tuck 판(run_tuck.sh)도 같은 검사를 쓴다)
 (원본 판 도구에는 무효 규칙이 없다. 실시간 비 기준은 같은 gz_v7 장면의 G4 판정과 같게 했다).
 """
 from __future__ import annotations
@@ -34,8 +37,10 @@ import argparse
 import contextlib
 import io
 import json
+import re
 import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -44,6 +49,41 @@ GAP_MIN_M = 0.034
 O_IN_SUM_MAX_S = 274.5
 SHIPS = 8
 RTF_MIN = 0.9
+GUARD_STOP = "watch: low memory during a run"  # gz_guard.sh 감시자가 판을 멈출 때 guard.log에 쓰는 말
+GUARD_EXIT_SLACK_S = 10  # 감시자 줄은 launch 끝 줄보다 먼저 찍힌다. 시계 읽기 차이만 둔다
+
+
+def guard_stops(run: Path) -> list[str]:
+    """칸 가드 감시자가 이 판이 도는 동안 판을 멈춘 시각들(guard.log 줄 앞 19자).
+
+    판 시작은 run_meta.txt의 "] start <ISO>" 줄, 끝은 마지막 "] launch exit <rc> after <N>s <ISO>" 줄이다.
+    끝 줄이 없으면 시작 뒤의 모든 멈춤을 센다. 시작 줄이 없으면 판 시간을 몰라 run_meta 쪽 검사에 맡긴다(빈 목록).
+    """
+    meta = run / "run_meta.txt"
+    text = meta.read_text(encoding="utf-8", errors="replace") if meta.exists() else ""
+    m = re.search(r"\] start (\S+)", text)
+    if not m:
+        return []
+    try:
+        start = datetime.fromisoformat(m.group(1)).replace(tzinfo=None)
+        ends = re.findall(r"\] launch exit \S+ after \d+s (\S+)", text)
+        end = datetime.fromisoformat(ends[-1]).replace(tzinfo=None) if ends else None
+    except ValueError:
+        return []
+    hits = []
+    for log in (run.parent / "guard" / "guard.log", run.parent.parent / "guard" / "guard.log"):
+        if not log.is_file():
+            continue
+        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            if GUARD_STOP not in line:
+                continue
+            try:
+                t = datetime.strptime(line[:19], "%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                continue
+            if t >= start and (end is None or t <= end + timedelta(seconds=GUARD_EXIT_SLACK_S)):
+                hits.append(line[:19])
+    return hits
 
 
 def invalid(run: Path) -> list[str]:
@@ -57,6 +97,9 @@ def invalid(run: Path) -> list[str]:
     rtf = json.loads(check.read_text()).get("real_time_factor") if check.exists() else None
     if rtf is None or rtf < RTF_MIN:
         why.append(f"real-time factor {rtf} (< {RTF_MIN} or missing)")
+    stops = guard_stops(run)
+    if stops:
+        why.append("guard watcher stopped the run at " + ", ".join(stops))
     return why
 
 

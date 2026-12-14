@@ -1,0 +1,19 @@
+== 1214_s3
+  13:00:15  20.9 s 섬 | line 9: Q2 is held by pode3 | pode3 MOVING (0.20,0.63) 청소 로봇과 1.10 m, Q2까지 1.53 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode3-31 seq 1 (follow_path) to O_OUT @13:00:14
+  13:00:36  20.2 s 섬 | line 10: Q1 is held by pode3 | pode3 MOVING (1.76,0.22) 청소 로봇과 0.51 m, Q1까지 0.08 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode3-31 seq 2 (nav_goal) to Q2 @13:00:33
+  13:00:56  13.7 s 섬 | line 11: Q2 is held by pode1 | pode1 MOVING (1.65,0.57) 청소 로봇과 0.51 m, Q2까지 0.42 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode1-39 seq 1 (follow_path) to O_OUT @13:00:36
+  합계 55 s
+== 1214_s5_rpp2
+  16:03:42  20.3 s 섬 | line 9: Q2 is held by pode3 | pode3 MOVING (0.20,0.63) 청소 로봇과 1.10 m, Q2까지 1.54 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode3-31 seq 1 (follow_path) to O_OUT @16:03:39
+  16:04:02  21.0 s 섬 | line 10: Q1 is held by pode3 | pode3 MOVING (1.74,0.24) 청소 로봇과 0.48 m, Q1까지 0.09 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode3-34 seq 1 (nav_goal) to Q2 @16:03:59
+  16:04:23  12.6 s 섬 | line 11: Q2 is held by pode1 | pode1 MOVING (1.49,0.58) 청소 로봇과 0.39 m, Q2까지 0.46 m | 그 로봇이 한 마지막 일: LOCAL_YIELD ends MOVING after 2 s @16:04:13
+  합계 54 s
+== 1214_s5_a3g
+  16:10:59   8.3 s 섬 | line 9: Q1 is held by pode1 | pode1 MOVING (1.43,0.21) 청소 로봇과 0.79 m, Q1까지 0.40 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode1-11 seq 1 (follow_path) to E-2 @16:10:41
+  16:11:26  21.0 s 섬 | line 9: Q2 is held by pode3 | pode3 MOVING (0.17,0.66) 청소 로봇과 1.32 m, Q2까지 1.58 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode3-28 seq 1 (follow_path) to O_OUT @16:11:26
+  16:11:47  20.8 s 섬 | line 10: Q1 is held by pode3 | pode3 MOVING (1.71,0.22) 청소 로봇과 0.30 m, Q1까지 0.12 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode3-28 seq 2 (nav_goal) to Q2 @16:11:45
+  16:12:08   9.6 s 섬 | line 11: Q1 is held by pode1 | pode1 MOVING (1.65,0.33) 청소 로봇과 0.25 m, Q1까지 0.19 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode1-35 seq 1 (follow_path) to O_OUT @16:11:51
+  16:13:00  20.9 s 섬 | line 15: E-3 is held by pode1 | pode1 MOVING (0.40,0.39) 청소 로봇과 1.06 m, E-3까지 0.28 m | 그 로봇이 한 마지막 일: SEGMENT_DONE pode1-58 seq 1 (follow_path) to O_OUT @16:12:57
+  16:13:26  20.9 s 섬 | line 15: P-3 is held by pode1 | pode1 IDLE (0.64,0.10) 청소 로봇과 0.76 m, P-3까지 0.00 m | 그 로봇이 한 마지막 일: RETREAT_DONE stands at P-3 @16:13:09
+  16:13:52  20.1 s 섬 | line 15: P-3 is held by pode1 | pode1 IDLE (0.64,0.10) 청소 로봇과 0.76 m, P-3까지 0.00 m | 그 로봇이 한 마지막 일: RETREAT_DONE stands at P-3 @16:13:09
+  합계 122 s

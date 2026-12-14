@@ -76,21 +76,31 @@ class Flag(Substitution):
 
 class BtXml(Substitution):
     """bt_xml이 비면 plan_keep에 따라 기본 트리나 길 유지 트리, 주면 그 파일.
-    mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다."""
+    mppi_timed면 그 트리의 사본에서 Nav2 goal의 기본 controller만 FollowPathMPPI로 바꾼다.
+    goal_controller를 주면 같은 방법으로 그 controller로 바꾼다(mppi_timed와 함께는 멈춘다)."""
 
-    def __init__(self, given, keep, mppi):
+    def __init__(self, given, keep, mppi, goal):
         super().__init__()
         self._given = normalize_to_list_of_substitutions(given)
         self._keep = keep
         self._mppi = mppi
+        self._goal = normalize_to_list_of_substitutions(goal)
 
     def perform(self, context) -> str:
         given = perform_substitutions(context, self._given).strip()
         tree = given or str(BT_KEEP if self._keep.perform(context) == "true" else BT_DEFAULT)
-        if self._mppi.perform(context) != "true":
+        controller = MPPI if self._mppi.perform(context) == "true" else None
+        goal = perform_substitutions(context, self._goal).strip()
+        if goal:
+            if controller:
+                raise ValueError("goal_controller cannot be given with mppi_timed:=true"
+                                 " (one test controller at a time)")
+            controller = goal
+        if controller is None:
             return tree
-        text = tree_with_goal_controller(Path(tree).read_text(encoding="utf-8"), MPPI)
-        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix="nav2_tree_mppi_",
+        text = tree_with_goal_controller(Path(tree).read_text(encoding="utf-8"), controller)
+        prefix = "nav2_tree_mppi_" if controller == MPPI else "nav2_tree_goal_"
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", prefix=prefix,
                                          delete=False, encoding="utf-8") as out:
             out.write(text)
         return out.name
@@ -111,8 +121,9 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, goal):
         super().__init__()
+        self._goal = normalize_to_list_of_substitutions(goal)
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
         self._mask = normalize_to_list_of_substitutions(mask)
@@ -138,6 +149,12 @@ class WithOverlays(Substitution):
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
+        # goal_controller는 이 params의 controller 목록에 있어야 한다(없으면 첫 goal에서야 실패한다)
+        goal = perform_substitutions(context, self._goal).strip()
+        plugins = data["controller_server"]["ros__parameters"]["controller_plugins"]
+        if goal and goal not in plugins:
+            raise ValueError(f"goal_controller {goal} is not in controller_plugins {plugins}"
+                             " (make_params.py --nav-ctl adds the demo blocks)")
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", prefix="nav2_overlay_",
                                          delete=False, encoding="utf-8") as out:
             yaml.safe_dump(data, out, sort_keys=False, allow_unicode=True)
@@ -160,7 +177,8 @@ def generate_launch_description():
         source_file=ReplaceString(source_file=WithOverlays(arg("params_file"), avoidance_file,
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
-                                                           wall_on, mppi_on),
+                                                           wall_on, mppi_on,
+                                                           arg("goal_controller")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -225,7 +243,8 @@ def generate_launch_description():
         ("nav2_behaviors", "behavior_server", "behavior_server::BehaviorServer",
          "behavior_server", [], None),
         ("nav2_bt_navigator", "bt_navigator", "nav2_bt_navigator::BtNavigator", "bt_navigator",
-         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on)}], None),
+         [{"default_nav_to_pose_bt_xml": BtXml(arg("bt_xml"), keep, mppi_on,
+                                                     arg("goal_controller"))}], None),
     ]
     keepout_nodes = [
         ("nav2_map_server", "map_server", "nav2_map_server::MapServer", "keepout_mask_server",
@@ -355,6 +374,11 @@ def generate_launch_description():
                                           " 기본 controller를 FollowPathMPPI로 바꾼 트리 사본을"
                                           " 쓴다. nav2_mppi_controller와 pode_timing_shim이"
                                           " 깔려 있어야"),
+        DeclareLaunchArgument("goal_controller", default_value="",
+                              description="비면 트리 그대로(Nav2 goal은 FollowPathGoal). 주면"
+                                          " Nav2 goal의 기본 controller를 그것으로 바꾼 트리 사본을"
+                                          " 쓴다. params의 controller_plugins에 있어야 하고"
+                                          " mppi_timed와 함께는 멈춘다(시연 묶음 12-14)"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),

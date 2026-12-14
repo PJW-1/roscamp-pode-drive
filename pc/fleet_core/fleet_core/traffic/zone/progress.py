@@ -122,13 +122,32 @@ class Progress:
     # ---- 지나온 구역과 노드 놓기 ----
     def _release_behind(self, m, keep_route: bool = True) -> list[str]:
         p, site, grants = self.params, self.site, self.grants
-        held = grants.held_by(m.name)
-        if (self._clock() < m.settle_until
-                or all(site.distance_to_zone(m.x, m.y, zone) > p.outside_zone_m
-                       for zone in held)):
-            m.clear_n.clear()
+        if not self._may_release(m):
             return []
         zones, nodes = self._still_needed(m) if keep_route else (set(), set())
+        released = self._release_zones(m, zones)
+        parked = m.phase == PARKED and m.node in site.parking and self._on_node(m)
+        for node in grants.nodes_of(m.name):
+            clear = node not in nodes and ((parked and node != m.node and self._in_bay(m, node))
+                                           or self._gap(m, node) >= p.node_clear_m)
+            if self._counted(m, NODE_KEY + node, clear):
+                grants.release_node(m.name, node)
+        return released
+
+    # 자리 잡는 중이거나 쥔 구역 안팎이 애매하면 세지 않는다
+    def _may_release(self, m) -> bool:
+        p, site = self.params, self.site
+        if (self._clock() < m.settle_until
+                or all(site.distance_to_zone(m.x, m.y, zone) > p.outside_zone_m
+                       for zone in self.grants.held_by(m.name))):
+            m.clear_n.clear()
+            return False
+        return True
+
+    # 필요한 구역(zones) 말고 놓는 거리 밖 구역을 연속 확인 뒤 놓는다
+    def _release_zones(self, m, zones) -> list[str]:
+        p, site, grants = self.params, self.site, self.grants
+        held = grants.held_by(m.name)
         if m.phase == AT_STATION and m.node in site.nodes and not p.zone_clear_m:
             (x, y), gap = site.node_pose(m.node), p.footprint_radius_m + m.dock_error_m
         elif (m.node in site.nodes and not p.zone_clear_m and not self._leaving(m)
@@ -141,12 +160,6 @@ class Progress:
             clear = zone not in zones and site.distance_to_zone(x, y, zone) >= gap - 1e-9
             if self._counted(m, zone, clear) and grants.release_zone(m.name, zone):
                 released.append(zone)
-        parked = m.phase == PARKED and m.node in site.parking and self._on_node(m)
-        for node in grants.nodes_of(m.name):
-            clear = node not in nodes and ((parked and node != m.node and self._in_bay(m, node))
-                                           or self._gap(m, node) >= p.node_clear_m)
-            if self._counted(m, NODE_KEY + node, clear):
-                grants.release_node(m.name, node)
         return released
 
     # 허락받은 다음 edge가 남았으면 노드를 떠나는 중으로 본다(애매하면 보고 위치로 잰다)

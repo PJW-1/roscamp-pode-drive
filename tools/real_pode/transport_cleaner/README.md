@@ -6,16 +6,19 @@
 | 파일 | 하는 일 |
 |---|---|
 | `run.conf.example` | 설정 틀. 로봇 주소(`HOSTS`), 청소 로봇(`CLEANER`), 청소 바퀴 수(`CLEAN_MAX_LAPS`), 기록 폴더(`OUT`), PC 작업 공간(`NAV2FLEET_WS_SETUP`) |
-| `conf.sh` | source 전용. `CONF=<파일>` 또는 `~/.config/iponic/transport_cleaner.conf`를 읽는다. 환경에 준 값이 파일 값보다 앞선다 |
+| `conf.sh` | source 전용. `CONF=<파일>` 또는 `~/.config/iponic/transport_cleaner.conf`를 읽고, `PROFILE=<파일>`이면 그 다음에 프로필도 읽는다(프로필이 설정 파일보다 앞섬). 환경에 준 값이 두 파일 값보다 앞선다(두 파일에 `대문자_이름=`으로 적힌 모든 키). 프로필이 없거나 틀리면 `robots.sh start` · `fleet.sh`만 멈추고 `robots.sh stop` · `status`는 계속한다 |
+| `demo_1214.conf` | 12-14 시연 프로필(6절) |
+| `fleet_params.sh` | source 전용. `fleet.sh`의 판별 params 사본 · 도킹 인자 · 가짜 팔 인자를 정한다 |
 | `md5_check.sh REV HOST...` | 로봇에 깔린 9개 패키지 소스와 실행 묶음이 커밋 `REV`와 같은지 본다 |
-| `robots.sh start TAG \| stop \| status` | 로봇 셋을 PC에서 ssh로 띄우고 내린다. `stop`은 비상 정지에도 쓴다 |
+| `robots.sh start TAG \| stop \| status` | 로봇 셋(또는 운반 1 + 청소 1의 둘)을 PC에서 ssh로 띄우고 내린다. `stop`은 비상 정지에도 쓴다 |
 | `fleet.sh` | PC 관제를 띄운다(`TAG=<이름> fleet.sh`). 가짜 central · 팔, PC 도킹 대역 |
 | `test_robots.sh` | `robots.sh` · `md5_check.sh` 시험(가짜 ssh, 로봇 · 네트워크 안 씀) |
+| `test_fleet.sh` | `fleet.sh` · `fleet_params.sh` 시험(임시 저장소, 가짜 ros2 · fleet_core, ROS 안 씀) |
 
 ## 1. 준비
 
 1. 설정: `run.conf.example`을 `~/.config/iponic/transport_cleaner.conf`로 복사하고 로봇 주소를 채웁니다. PC에서 세 로봇에 키로 ssh가 돼야 합니다.
-2. 배포: 로봇마다 `tools/real_pode/deploy.sh pinky@<주소>` 뒤 로봇에서 `cd ~/nav2fleet_ws && colcon build --parallel-workers 2`. `MovePlan` 메시지가 생겼으므로 `fleet_interfaces`와 `pode_fsm`이 다시 빌드돼야 합니다.
+2. 배포: 로봇마다 `tools/real_pode/deploy.sh pinky@<주소>` 뒤 로봇에서 `cd ~/nav2fleet_ws && colcon build --parallel-workers 2 --packages-skip pode_turn_band`, 이어서 `NAV_CTL=tb`를 쓸 로봇이면 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`(실패해도 첫째와 `NAV_CTL=a3g`는 그대로, 그때는 tb를 쓰지 않음). `MovePlan` 메시지가 생겼으므로 `fleet_interfaces`와 `pode_fsm`이 다시 빌드돼야 합니다.
 3. 확인: `md5_check.sh HEAD pinky@<pode1 주소> pinky@<pode2 주소> pinky@<pode3 주소>`가 세 대 모두 "같음"이어야 합니다.
 4. PC: 팀 저장소를 `colcon build`한 작업 공간과 디스커버리 서버(`tools/real_pode/discovery_server.sh`, 통신 값은 `tools/real_pode/net.sh`).
 5. 시작 자리(v7, 모두 북쪽): 청소 로봇은 집 **P-1**, 운반 로봇 둘은 `HOSTS`에 적은 순서대로 **P-2 · P-3**에 놓습니다. 청소 로봇이 P-1에 없으면 관제가 `CLEAN_NOT_HOME`으로 청소를 시작하지 않습니다.
@@ -36,11 +39,14 @@ TAG=1204_tc_1 ./fleet.sh         # 관제. 주문 4건이 20 s부터 20 s 간격
   - 다음 로봇을 켜기 전에 앞 로봇의 정지 기록을 ssh로 본다. 이 시작 뒤의 정지 기록이 있거나, ssh가 실패하거나, `logs`를 읽지 못하면 남은 로봇을 켜지 않는다.
   - `PARALLEL=1 ./robots.sh start TAG`는 예전처럼 세 대를 동시에, 상태 확인 없이 켠다. `stop`은 그대로 세 대를 동시에 내린다.
   - `LOC_TRUST=0 ./robots.sh start TAG`는 세 대 모두 시작 자리 확인(`loc_trust`, 12-07부터 기본 켬)을 끈다. ssh는 PC 환경 변수를 넘기지 않으므로 robots.sh가 로봇의 `start.sh` 명령 앞에 붙인다. `0` · `1` · 빈 값 말고는 아무 로봇도 켜지 않고 2로 끝난다.
+  - 로봇 둘(12-14): `HOSTS`(또는 `fleet.sh`의 `ROBOTS`)에 둘만 적으면 청소 로봇은 P-1, 다른 하나는 P-2에 선다. `fleet.sh`의 시나리오(`real_three_orders`)는 둘일 때도 주문 4건을 20 s부터 넣는다.
+  - `BAG_COSTMAP=1 ./robots.sh start TAG`는 로봇마다 bag에 전역 · 지역 costmap(`costmap` · `costmap_updates`)을 더한다(`demo_1214.conf`에 켬). ssh가 PC 환경 변수를 넘기지 않으므로 로봇 `bag_record.sh` 명령 앞에 붙이고, 로봇 `bag_record.sh`가 그 변수를 쓰지 않으면 아무 로봇도 켜지 않는다. `0` · `1` · 빈 값 말고는 2로 끝난다.
+  - 청소 로봇(`CLEANER`)은 Nav2 goal 길 유지(`pode_plan_keep`)를 끈 채 뜬다(12-12 사용자 결정): robots.sh가 그 로봇의 `start.sh` 명령 앞에만 `PLAN_KEEP=0`을 붙인다. 운반 로봇 둘은 그대로 켬. 시뮬에서 청소 로봇이 같은 goal을 다시 보냈을 때 56 s 전에 지킨 길이 돌아와 진열대 모서리에 닿았다(`results/2026-12-12/cartq_view/README.md`, 브랜치 `feat/rotate-safe-2026-12-10`). 청소 로봇도 켜려면 `CLEANER_PLAN_KEEP=1 ./robots.sh start TAG`(설정 파일에도 적을 수 있고 명령행 값이 앞선다). `0` · `1` · 빈 값 말고는 아무 로봇도 켜지 않고 2로 끝난다.
   - 앞 로봇을 확인한 뒤 다음 로봇의 시작이 닿기 전(ssh 한 번 사이)에 그 로봇에 정지가 먼저 닿아도, 이 시작은 정지보다 먼저 부른 것이라 출발하지 않는다(정지 기록 규칙).
   - 남은 빈틈: 정지 기록 확인이 원격에서 `CLEAR`를 찍은 뒤 ssh가 0이 아닌 값으로 끝나도 진행한다(`CLEAR`는 기록을 읽은 뒤에만 찍는다).
 - 관제를 띄우기 전에 세 대가 모두 IDLE이고 위치 추정이 섰는지 봅니다(RViz: `../rviz_pc.sh`). 자리가 어긋났으면 `/<로봇>/initialpose`로 다시 맞춥니다.
 - 로봇은 세 대 모두 `DOCK_STUB=1`로 뜨고, 관제는 `dock_wait_robots`에 세 대를 모두 넣습니다. 청소 로봇을 빼면 관제가 그 로봇의 보고를 버립니다(`ROBOT_NOT_REPORTING`).
-- 청소 로봇은 운반 로봇과 같은 `start.sh`로 뜹니다(RPP, FollowWall 꺼짐). 청소 여부는 관제의 `cleaners` 인자로만 정해집니다.
+- 청소 로봇은 운반 로봇과 같은 `start.sh`로 뜹니다(RPP, FollowWall 꺼짐). 다른 점은 길 유지를 끈 것(`PLAN_KEEP=0`, 위)뿐이고, 청소 여부는 관제의 `cleaners` 인자로 정해집니다.
 - 관제를 내리면 로봇은 `HEARTBEAT_LOST`로 섭니다(정해진 동작).
 
 ## 3. 켜지는 것
@@ -48,7 +54,7 @@ TAG=1204_tc_1 ./fleet.sh         # 관제. 주문 4건이 20 s부터 20 s 간격
 | 항목 | 값 |
 |---|---|
 | 관제 실행 | `pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none robots:="<셋>" cleaners:=<청소 로봇> map_file:=v7 scenario:=real_three_orders monitor:=false dock_wait_robots:="<셋>"` |
-| 관제 파라미터 | 기본 `fleet_params.yaml`에서 `clean_max_laps`만 `CLEAN_MAX_LAPS`(기본 1)로 바꾼 사본을 판마다 `OUT`에 만든다. 1이면 청소 로봇이 한 바퀴 뒤 집에 선다 |
+| 관제 파라미터 | 기본 `fleet_params.yaml`에서 `clean_max_laps`를 `CLEAN_MAX_LAPS`(기본 1)로 바꾼 사본을 판마다 `OUT`에 만든다. 1이면 청소 로봇이 한 바퀴 뒤 집에 선다. 원본에 `dock_front` 키가 있으면 `false`로 쓴다. 그 밖의 키는 6절 스위치를 줄 때만 |
 | 비키기 | `clean_band_from_plan: true`(기본). 운반 로봇이 보고한 경로(`/{pode}/move_plan`)로 청소 로봇이 비킬 띠를 그린다 |
 | 로봇 실행 | `DOCK_STUB=1 PEER_ROBOTS=<셋> ./start.sh <이름> <x> <y> 1.5708` |
 
@@ -70,3 +76,42 @@ TAG=1204_tc_1 ./fleet.sh         # 관제. 주문 4건이 20 s부터 20 s 간격
 - `cpu_log.py` 실행이나 `logs/cpu.pid` 기록이 실패해도 `start`는 성공으로 끝납니다. `status`에서 cpu_log가 "없음"이면 그 판의 CPU 기록이 없습니다.
 - `stop.sh` 뒤에 `joint_state_publisher`가 남는 일이 있었습니다. 남았으면 PID를 확인해 그 PID만 끕니다.
 - 같은 `TAG`의 관제 기록이 있으면 `fleet.sh`가 시작하지 않습니다. 판마다 `TAG`를 바꿉니다.
+
+## 6. 월요일 시연 프로필(demo_1214.conf)
+
+12-14(월) 실물 시연(운반 2 + 청소 1)의 설정을 한 파일에 모았습니다. 새 키를 하나도 주지 않으면 `robots.sh` · `fleet.sh`는 이 프로필을 넣기 전과 같은 명령을 냅니다(`BASE_REV=a3b81e005`를 주고 `test_robots.sh` · `test_fleet.sh`를 돌리면 앞뒤를 비교합니다). 팀 기본 파일(`fleet_params.yaml`)은 바꾸지 않고 판마다 사본만 바꿉니다.
+
+```bash
+# 저장소 맨 위에서. 한 줄만 바꿀 때는 명령행에 준다(명령행 > 프로필 > 설정 파일)
+PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_pode/transport_cleaner/robots.sh start <TAG>
+PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf TAG=<TAG> tools/real_pode/transport_cleaner/fleet.sh
+NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_pode/transport_cleaner/robots.sh start <TAG>
+```
+
+| 키 | 시연 값 | 한 줄 대안 | 왜 |
+|---|---|---|---|
+| `DOCK_MODE` (관제) | `wait` | `node` + `ALLOW_DOCK_NODE=1` (팀 `pode_dock` 들어온 뒤) | 지금 도킹 서버는 PC 대역 `dock_wait_robots`뿐. `node`(`dock_node_robots`)는 `DOCK_FRONT=true`가 있어야 하고, 오늘은 launch가 멈추므로 `ALLOW_DOCK_NODE=1` 없이는 거절 |
+| `DOCK_FRONT` (관제) | `false` | `true` (`DOCK_MODE=node`와 함께만) | 대역은 주차 Dock(P-x)을 중단시켜 로봇이 격리된다. 원본에 `dock_front` 키가 있으면 비었을 때도 `false`로 쓰고, 없으면 파일을 그대로 둔다 |
+| `CLEAN_EDGE_EVERY` (관제) | `0` (사용자 12-13 23:45: 창 1 가장자리 바퀴 동쪽 끝 벽 고침이 판에서 합격하기 전까지) | `1` (고침이 release에 들어가 스위치를 켠 뒤) | 줄 바퀴 이만큼마다 가장자리 한 바퀴. 실물에서는 처음 돌린다. 실물 키트에서는 가장자리 다리도 RPP가 따라간다(`robots.sh`는 청소 로봇을 `CLEANER=1` 없이 띄우고, `deploy.sh`는 `pode_follow_wall`을 보내지 않는다) |
+| `CLEAN_CORNER_R` (관제) | `0` (가장자리 바퀴가 꺼져 있으면 0만 받는다) | `0.12` (가장자리 1로 되돌릴 때) | 가장자리 안쪽 모서리를 원호로. 0 또는 0.10~0.15만. 원본에 `clean_edge_corner_radius_m`가 없으면(창 1 코드가 없는 트리) 거절, 가장자리 바퀴가 0이면 0이 아닌 값은 거절. 0.12는 고정 3 cm 틈 headless로만 확인(Gazebo 통과 N2는 틈 4 cm + 청소 로봇 AMCL 후보, 둘 다 이 트리에 없음) |
+| `DOCK_EXIT_REPLAN` (관제) | `true` (12-13 Gazebo 2판 합격 뒤 켬) | 비움(끔, 지금까지의 동작) | 켜면 도크 노드 위에서 계획기 출구 다리가 막힌 로봇에게 그 다리만 닫는다. `true` · `false`만, 원본에 `dock_exit_replan` 키가 없으면 거절. 비면 파일 그대로 |
+| `CLEAN_AVOID` (관제) | `true` (사용자 12-13 23:45 결정, 기본 띠 0.185 m · 건너뛰기 모드) | `false`(끔. 비우면 원본 값 그대로, release 원본은 false) | 켜면 청소 줄 위 물건 앞에서 닿기 전에 멈추고 같은 줄 너머 빈자리로 돌아가 줄을 잇는다(없으면 남은 줄을 건너뜀). `true` · `false`만, 원본에 `clean_avoid` 키가 없으면 거절. 비면 파일 그대로. 창 1 A3 5판에서 clean_avoid 항목은 모두 합격, 판정 불합격 하나는 가장자리 바퀴 동쪽 끝 벽(`results/2026-12-13/clean_avoid_skip`) |
+| `FAKE_ARMS` (관제) | 비움(가짜 팔 셋) | `none` (4단계 실물 팔) | 주면 `fake_arms:=`로 넘긴다. `none` 하나, 또는 `arm_left` · `arm_right` · `arm_ship` 가운데 몇(왼쪽 · 오른쪽은 함께: fill_basket 서버 하나가 둘을 맡는다) |
+| `NAV_CTL` (로봇) | `a3g` | `rpp` | 운반 로봇 controller. `rpp` · `a3g` · `a3h1` · `tb`만(`tb`는 `pode_turn_band` 빌드가 있어야) |
+| `NAV_PLANNER` (로봇) | 비움(NavFn) | `smac2d` | 운반 로봇 planner. `navfn` · `smac2d`만 |
+| `LOCAL_INFLATION` (로봇) | 비움(지금 값) | `100,0.0875` | local costmap `cost_scaling_factor,inflation_radius` |
+
+- 로봇 쪽 세 키는 ssh가 PC 환경 변수를 넘기지 않으므로 `robots.sh`가 로봇 `start.sh` 명령 앞에 붙인다(`LOC_TRUST`와 같은 방식). 값은 아무 로봇도 켜기 전에 PC에서 확인하고, 틀리면 2로 끝난다. 고른 값은 시작 줄에 찍힌다(`fleet.sh`도 params · 도킹 · 가짜 팔을 시작 줄에 찍는다).
+- 세 키는 **운반 로봇만** 받는다. 창 3의 스위치는 운반 주행용이고 청소 로봇은 줄 · 가장자리를 RPP로 따라가므로, 청소 로봇은 `CLEANER_NAV=1`일 때만 같이 받는다.
+- `robots.sh start`는 아무 로봇도 켜기 전에 두 가지를 먼저 본다. (1) 관제 params: `fleet.sh`와 같은 키로 사본을 임시로 만들어 보고, `fleet.sh`가 거절할 판이면 2로 끝난다. (2) 주행 스위치: 넘길 로봇마다 ssh 한 번씩(동시에) 로봇 `start.sh`의 주석 아닌 줄이 그 변수를 펼치는지(`$NAV_CTL` · `${NAV_CTL...}`) 보고, 한 대라도 없으면(스위치가 없는 묶음, 지금 main) 아무 로봇도 켜지 않는다. 시작할 때도 같은 확인을 한 번 더 한다.
+- 시연 전에 창 3 브랜치가 들어간 묶음을 배포한다. 마찬가지로 `CLEAN_CORNER_R`은 창 1 코드가 들어간 트리에서만 받는다(지금 main에서는 프로필 그대로면 `robots.sh start`도 `fleet.sh`도 거절).
+- `robots.sh stop` · `status`는 프로필을 읽지 않는다(주소는 설정 파일 · 환경). 프로필이 깨져도 비상 정지가 닿는 로봇은 바뀌지 않는다.
+- `fleet.sh`는 모든 확인(진짜 `load_params` 포함)을 지난 뒤에만 기록 파일과 params 사본을 만든다. 거절된 판은 같은 `TAG`로 다시 띄울 수 있다. `TAG`는 설정 · 프로필을 읽은 뒤에 확인한다.
+- 이 트리에 없는 것: 사람 모형 새 동작(꺼짐), 회전 안전 3회차.
+- 알려진 한계: 스위치 확인은 `start.sh` 글자만 본다. 따옴표 안이나 줄 끝 주석에 `$NAV_CTL`이 적혀 있으면 실제로 쓰지 않아도 통과한다.
+- 알려진 한계: 거절된 `fleet.sh` 판도 `run_<TAG>.log`는 남긴다(기록 · params는 없어 같은 `TAG`로 다시 띄울 수 있다).
+
+도킹 사실(12-12):
+- 실물 마커 도킹은 아직 어디에도 없다. 로봇 pode_fsm의 Dock은 늘 실패(DOCK_UNAVAILABLE)하고, 팀 `pode_dock`은 빈 패키지라 `dock_node_robots:=...`면 `dock.launch.py not found`로 멈춘다.
+- PC 대역(`dock_wait_robots`, fake_robots real_dock_wait_node)은 기다린 뒤 자세가 0.15 m 안인지만 보고, 주차 Dock("P-x")은 도킹 자리가 아니라서 중단시킨다.
+- 그래서 `dock_front: false`(주차는 보통 nav goal, W · O 도킹만 대역)로 둔다. 팀 dev 동기화 뒤 `fleet_params.yaml`에 `dock_front: true`(시뮬 기본)가 들어와도 `fleet.sh`가 사본에서 끈다.

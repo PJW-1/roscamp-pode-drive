@@ -10,7 +10,7 @@ host=$1
 repo=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
 packages=(interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config
   pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock
-  pode/pode_plan_keep pode/pode_timing_shim)
+  pode/pode_plan_keep pode/pode_timing_shim pode/pode_delay_comp pode/pode_turn_band)
 kit=tools/real_pode
 # WITH_RL은 1이면 켜고, 비었거나 0이면 끈다. 그 밖의 값은 거절한다
 with_rl=${WITH_RL:-0}
@@ -80,5 +80,7 @@ if [ -n "$with_rl" ]; then
   echo "RL: 시작은 로봇에서 RL_POLICY=<정책 이름> ~/nav2fleet_real/start.sh ..."
 fi
 
-echo "복사 끝. 로봇에서 빌드한다:"
-echo "  cd ~/nav2fleet_ws && colcon build"
+# pode_turn_band(NAV_CTL=tb)는 따로 빌드한다: 그것이 실패해도 나머지 패키지와 NAV_CTL=a3g는 그대로다(사용자 12-13 15:40)
+echo "복사 끝. 로봇에서 두 번 나눠 빌드한다(1이 나머지 전부, 2가 NAV_CTL=tb용. 2가 실패해도 1과 NAV_CTL=a3g는 그대로):"
+echo "  1) cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band"
+echo "  2) cd ~/nav2fleet_ws && MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF"

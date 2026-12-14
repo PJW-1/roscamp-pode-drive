@@ -33,3 +33,59 @@ def test_thin_truth_lists_robots_below_half_of_the_best():
     assert h4_judge.thin_truth({"pode1": 9000, "pode2": 4400, "pode3": 9200}) == ["pode2"]
     assert h4_judge.thin_truth({"pode1": 9000, "pode2": 4700, "pode3": 9200}) == []
     assert h4_judge.thin_truth({}) == ["pode1", "pode2", "pode3"]
+
+
+# ---- 칸 가드 감시자가 판 중에 멈춘 판은 무효(12-12 사용자 지시 B(2), 창 3 보고 12절 7번) ----
+def _guard_run(tmp_path, start="2026-12-12T04:20:00+09:00", exit_at="2026-12-12T04:27:00+09:00"):
+    run = tmp_path / "h4" / "1_on"
+    run.mkdir(parents=True)
+    (run / "fleet_record.jsonl").write_text("{}\n")
+    (run / "fleet_check.json").write_text('{"real_time_factor": 1.0}')
+    meta = f"[1_on] start {start} full build=/x domain=87 partition=p\n"
+    if exit_at:
+        meta += f"[1_on] launch exit 0 after 420s {exit_at}\n"
+    (run / "run_meta.txt").write_text(meta)
+    (tmp_path / "guard").mkdir()
+    return run
+
+
+def _guard_log(tmp_path, *lines):
+    (tmp_path / "guard" / "guard.log").write_text("\n".join(lines) + "\n")
+
+
+def test_a_valid_run_without_guard_stops_has_no_reason(tmp_path):
+    run = _guard_run(tmp_path)
+    _guard_log(tmp_path, "2026-12-12 04:19:50 pre: ok (WSL 15000 MB, Windows 9000 MB)",
+               "2026-12-12 04:27:10 post: clean (WSL 15000 MB, Windows 9000 MB)")
+    assert h4_judge.invalid(run) == []
+
+
+def test_a_guard_stop_inside_the_run_makes_it_invalid(tmp_path):
+    run = _guard_run(tmp_path)
+    _guard_log(tmp_path, "2026-12-12 04:23:09 watch: low memory during a run (Windows 4400 MB, WSL 9000 MB): stopping this run")
+    why = h4_judge.invalid(run)
+    assert any("guard" in w and "04:23:09" in w for w in why), why
+
+
+def test_a_guard_stop_of_another_run_does_not_count(tmp_path):
+    run = _guard_run(tmp_path)
+    _guard_log(tmp_path, "2026-12-12 04:10:00 watch: low memory during a run (Windows 4400 MB, WSL 9000 MB): stopping this run",
+               "2026-12-12 04:40:00 watch: low memory during a run (Windows 4400 MB, WSL 9000 MB): stopping this run")
+    assert h4_judge.invalid(run) == []
+
+
+def test_a_guard_stop_after_start_counts_when_the_run_has_no_exit_line(tmp_path):
+    run = _guard_run(tmp_path, exit_at=None)
+    _guard_log(tmp_path, "2026-12-12 04:40:00 watch: low memory during a run (Windows 4400 MB, WSL 9000 MB): stopping this run")
+    assert any("guard" in w for w in h4_judge.invalid(run))
+
+
+def test_a_run_folder_one_level_under_the_guard_folder_is_also_seen(tmp_path):
+    run = tmp_path / "3_tuck"
+    run.mkdir()
+    (run / "fleet_record.jsonl").write_text("{}\n")
+    (run / "fleet_check.json").write_text('{"real_time_factor": 1.0}')
+    (run / "run_meta.txt").write_text("[3_tuck] start 2026-12-11T23:03:00+09:00 full\n")
+    (tmp_path / "guard").mkdir()
+    _guard_log(tmp_path, "2026-12-11 23:09:01 watch: low memory during a run (Windows 4400 MB, WSL 9000 MB): stopping this run")
+    assert any("guard" in w for w in h4_judge.invalid(run))

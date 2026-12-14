@@ -24,6 +24,7 @@ from .yard_retreat import yard_retreat
 # ---- 막힌 상태와 시작 시각 기록 ----
 class Blocked:
     def _watch_blocked(self, m, now: float) -> None:
+        self._dock_exit_watch(m, now)
         ep = m.watch.blocked
         self._note_self_recovery(m, now)
         p = self.params
@@ -51,7 +52,12 @@ class Blocked:
         # ---- 기다린 시간에 따라 양보, 막힘 표시, 실패 결정 ----
         waited = now - ep.since
         backing = self._mode(m) == RETREAT
-        if not backing and waited >= p.blocked_mark_s:
+        exit_edge = self._dock_exit(m) if not backing and waited >= p.blocked_mark_s else None
+        if exit_edge is not None:  # 도크 출구 계획 실패: 비키기 · 표시 · 물러나기 없이 그 로봇에게 그 다리만 닫는다
+            ep.rear_noted = False
+            self._dock_exit_failed(m, exit_edge, now, self._obstacle_point(m))
+            ep.since = None
+        elif not backing and waited >= p.blocked_mark_s:
             behind = self._behind_on_the_way_back(m)
             point = self._obstacle_point(m) if not behind else None
             other = self._robot_at(m, point) if point is not None else None

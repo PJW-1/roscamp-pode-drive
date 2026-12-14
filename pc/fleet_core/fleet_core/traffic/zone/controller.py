@@ -6,6 +6,7 @@ from .base import ZoneBase
 from .blocked import Blocked
 from .calls import Calls
 from .cleaning import Cleaning
+from .dock_exit import DockExit
 from .drive import Drive
 from .goal_life import GoalLife
 from .goals import Goals
@@ -25,7 +26,7 @@ from .yard_retreat import YardRetreat
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
 class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, OrderAnswers,
-                  Results, Redock, Progress, Placement, Blocked, YardRetreat, Health, Watch,
+                  Results, Redock, Progress, Placement, Blocked, DockExit, YardRetreat, Health, Watch,
                   Backoff, GoalLife, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
     @property
