@@ -35,6 +35,7 @@ from pode_nav_params import (  # noqa: E402
     MPPI,
     merge,
     tree_with_goal_controller,
+    with_aisle_first,
     with_avoidance,
     with_follow_wall,
     with_mppi_timed,
@@ -121,7 +122,8 @@ class AvoidanceFile(Substitution):
 
 
 class WithOverlays(Substitution):
-    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, goal):
+    def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, goal,
+                 aisle_first):
         super().__init__()
         self._goal = normalize_to_list_of_substitutions(goal)
         self._source = normalize_to_list_of_substitutions(source)
@@ -132,6 +134,7 @@ class WithOverlays(Substitution):
         self._peers = normalize_to_list_of_substitutions(peers)
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
         self._mppi = normalize_to_list_of_substitutions(mppi)
+        self._aisle_first = normalize_to_list_of_substitutions(aisle_first)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -149,6 +152,8 @@ class WithOverlays(Substitution):
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
         if perform_substitutions(context, self._mppi) == "true":
             with_mppi_timed(data)
+        if perform_substitutions(context, self._aisle_first) == "true":
+            with_aisle_first(data)
         # goal_controller는 이 params의 controller 목록에 있어야 한다(없으면 첫 goal에서야 실패한다)
         goal = perform_substitutions(context, self._goal).strip()
         plugins = data["controller_server"]["ros__parameters"]["controller_plugins"]
@@ -170,6 +175,7 @@ def generate_launch_description():
     peers_on = Flag("peer_obstacles", arg("peer_obstacles"))
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
+    aisle_on = Flag("aisle_first", arg("aisle_first"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
@@ -178,7 +184,7 @@ def generate_launch_description():
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
                                                            wall_on, mppi_on,
-                                                           arg("goal_controller")),
+                                                           arg("goal_controller"), aisle_on),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -313,6 +319,10 @@ def generate_launch_description():
             Node(package="pode_plan_keep", executable="plan_keep", name="plan_keep",
                  output="screen", arguments=["--ros-args", "--log-level", level],
                  respawn=True)])])]
+    # 모드가 바뀔 때만 INFO 한 줄을 남기므로 log_level을 넘기지 않는다(벤치마크가 그 줄을 찾는다)
+    aisle_first = Node(
+        package="pode_aisle_first", executable="aisle_first", name="aisle_first",
+        output="screen", remappings=TF_REMAPS, condition=IfCondition(aisle_on))
     avoidance = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([FindPackageShare(arg("avoidance_package")),
                                        AVOIDANCE_LAUNCH]),
@@ -379,6 +389,11 @@ def generate_launch_description():
                                           " Nav2 goal의 기본 controller를 그것으로 바꾼 트리 사본을"
                                           " 쓴다. params의 controller_plugins에 있어야 하고"
                                           " mppi_timed와 함께는 멈춘다(시연 묶음 12-14)"),
+        DeclareLaunchArgument("aisle_first", default_value="false",
+                              description="true면 통로 먼저: 전역 costmap 장애물 층을 끈 채"
+                                          " 시작하고, 주행 중 5 s 동안 0.05 m 못 가면"
+                                          " aisle_first 노드(pode_aisle_first)가 층을 켜서"
+                                          " 돌아가게 한다. false면 지금과 같다"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),
@@ -427,6 +442,7 @@ def generate_launch_description():
             SetParameter("use_sim_time", arg("use_sim_time")),
             scan_filter,
             plan_keep,
+            aisle_first,
             avoidance,
         ]),
         OpaqueFunction(function=late_navigation),
