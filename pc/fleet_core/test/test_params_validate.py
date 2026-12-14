@@ -53,7 +53,11 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # 집 다리를 노드 길로(12-14): 없으면 끔
                                   "clean_route_legs",
                                   # 줄 앞 기다림 두 스위치(12-14): 없으면 끔
-                                  "clean_wait_near_m", "clean_skip_parked"})
+                                  "clean_wait_near_m", "clean_skip_parked",
+                                  # 청소 로봇 집 칸 마커 도킹(12-14, 팀 dee75d3b0): 없으면 끔
+                                  "clean_home_dock",
+                                  # ETA 프로필 이름(12-11): 없으면 rpp
+                                  "eta_profile"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 

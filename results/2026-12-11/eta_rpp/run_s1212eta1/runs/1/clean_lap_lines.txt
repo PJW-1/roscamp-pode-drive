@@ -1,0 +1,6 @@
+[fleet_manager_node-20] [INFO] [1797007575.348325265] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-20] [INFO] [1797007867.997117672] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 290.8 s: 14/14 lines, 2 deferrals, skipped [], 0 gaps, covered 0.930 of the clean grid, at P-1
+[fleet_manager_node-20] [INFO] [1797007867.998271672] [fleet_manager]: CLEAN_LAP_START lap 2, 14 lines (0 gaps)
+[ERROR] [scenario_monitor_node-26]: process has died [pid 352333, exit code 1, cmd '/home/pjw/gg_build/eta1211b/src/install/fake_robots/lib/fake_robots/scenario_monitor_node --ros-args -r __node:=scenario_monitor --params-file /tmp/launch_params_4hfa3va0'].
+[INFO] [launch]: process[scenario_monitor_node-26] was required: shutting down launched system
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
