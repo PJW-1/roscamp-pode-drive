@@ -78,4 +78,53 @@
 
 ## 6. 결과와 판정
 
-(판 뒤에 적는다)
+### 6.1 판정: **통과 → 내일(12-15) 운반 로봇 `AISLE_FIRST=1` 켬**
+
+- 5.1 바탕 성립(끈 `f_cart` 5/5, 끈 `h_block` 5/5), 4절 유효성 성립(칸마다 5판, `Rules` 줄은 켠 묶음에만 장면마다 1줄, 실시간 비 최솟값 1.000), 5.2의 1~5 모두 채움.
+  1. `f_cart` 통로 통과: 성공 5/5, 성공이면서 실제 통로 판 5/5, 접촉 0. 켠 칸에서 DETOUR 전환 0번(카트 남쪽 틈을 층 없이 그대로 지남).
+  2. `h_block` 막히면 우회: 성공 5/5, 접촉 0, 우회 성공 5/5(모두 DETOUR ≥ 1, 넓은 곳, 층 요청 실패 WARN 0).
+  3. 우회 비용: 켠 `h_block` 평균 38.98 s − 끈 29.29 s = **+9.68 s**(≤ 15 s). 예전 RPP 판(15.38 s, 문턱 넘음)보다 작다.
+  4. 통로 비용: 켠 `f_cart` 13.60 s − 끈 13.84 s = **−0.24 s**.
+  5. 오감: DETOUR ≥ 3 판 0.
+- 단서(판정에 넣지 않음):
+  - **10 s 멈춤**: 켠 `h_block` 4/5판(사건 4), 끈 `h_block` 1/5판. 켠 판의 `detour on`은 모두 카트 앞(x 0.59~0.64, y 0.57~0.59)에서 "5 s 진척 없음"으로 났다. 멈춘 자리 자체는 이 셈이 따로 내지 않는다(추측: 우회 전 5 s 서 있음과 그 뒤 재계획 · 회전이 10 s 창에 겹침). 실물에서도 막힌 통로 앞에서 몇 초 서 있다가 돌아갈 것으로 본다.
+  - `h_block` r4는 goal 바로 앞(1.68, 0.53)에서 둘째 `detour on`이 났다(A3g가 goal 앞에서 5 s 넘게 0.05 m 못 움직임 → 층 켬). 판은 그대로 성공했다.
+  - 출발점으로 돌아가는 구간(재지 않음)에서도 카트 옆(≈ 1.05~1.11, 0.52~0.57)에서 우회가 났다. 끝나면 다시 통로 모드로 돌아갔다.
+  - 칸마다 5판이라 1판 차이가 판정을 뒤집을 수 있다. 시뮬에는 A3g 명령 응답 모형이 없다(2절 한계). 실물에 켤지는 사용자가 마지막으로 정한다.
+
+### 6.2 칸 표 (`scripts/analyze.py` → `out/cells.md`)
+
+| 칸 | 장면 | 판 | 성공 | 실제 통로 판(성공) | 실제 넓은 곳 판 | 판정 못 함 | 계획 통로 판(참고) | DETOUR ≥ 1 | DETOUR ≥ 3 | 우회 성공 | 접촉 판 | 10 s 멈춤 판(사건) | 시간 평균 s(모든 판) | 시간 평균 ± sd s(성공) | 몸 여유 최솟값 m | 실시간 비 < 0.9 판(최솟값) | 시작 모드 우회 | Rules 줄 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| aisle_off | `f_cart` | 5 | 5/5 | 5 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 0 (0) | 13.84 | 13.84 ± 0.53 | 0.023 | 0 (1.000) | 0 | 0 |
+| aisle_off | `h_block` | 5 | 5/5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 1 (1) | 29.29 | 29.29 ± 5.80 | 0.029 | 0 (1.000) | 0 | 0 |
+| aisle_on | `f_cart` | 5 | 5/5 | 5 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 0 (0) | 13.60 | 13.60 ± 0.54 | 0.017 | 0 (1.000) | 0 | 1 |
+| aisle_on | `h_block` | 5 | 5/5 | 0 | 5 | 0 | 0 | 5 | 0 | 5 | 0 | 4 (4) | 38.98 | 38.98 ± 3.42 | 0.054 | 0 (1.000) | 0 | 1 |
+
+- 판별 줄: `out/legs.txt`, 판정 셈: `out/verdict.txt`, 원 기록 사본: `raw/`(`report.py`의 `legs.csv`, `runs.txt`, `commits.txt`).
+
+```
+4절 유효성: True
+5.1 바탕(끈 칸 성공 ≥ 4/5 둘 다): True
+1 f_cart 통로 통과: True
+2 h_block 막히면 우회: True
+3 우회 비용 38.98 - 29.29 = +9.68 s (≤ 15): True
+4 통로 비용 13.60 - 13.84 = -0.24 s (≤ 15): True
+5 오감(DETOUR ≥ 3 판 ≤ 1, 켠 칸마다): True
+층 요청 실패 WARN(켠 칸 판 수): 0
+판정: 통과(켬)
+```
+
+### 6.3 판 조건 기록
+
+- 판 HEAD `21ae1ec33`(판 전 기준 커밋, 20:47:46), 판 20:48:19 ~ 21:08:15(`raw/commits.txt`, bench rc 0). 셈 스크립트 고침 `e671284a8`(Codex 지적, 20:49:34)은 결과를 보기 전에 커밋했고 `results/` 안만 바꿨다(판에 쓴 코드는 같다).
+- 장면마다 `run_bench.sh` 끝 줄: 끔 `f_cart` 5/5 · `h_block` 5/5, 켬 `f_cart` 5/5 · `h_block` 5/5(`raw/*_runs.txt`). Nav2 다시 띄우기 0번.
+- Gazebo는 `nvidia-smi pmon`에서 `arena_v7.sdf`가 G(그래픽) 프로세스로 GPU에 올라간 것을 확인했다. 도메인 61, 무거운 잠금 `flock ~/ros2camp/.heavy_run.lock` 아래.
+- 판 뒤 `BENCH_RUN` · `GZ_PARTITION=nav_bench_*` 환경을 가진 내 프로세스는 0개였다(`run_bench.sh`가 pid로 내림).
+
+## 7. 로봇 배포 묶음에 들어갈 로봇 쪽 바뀐 파일 (바탕 55eb0192e 대비)
+
+- 새 패키지 `pode/pode_aisle_first/`(전부: `package.xml`, `setup.py`, `setup.cfg`, `resource/`, `pode_aisle_first/{__init__,node,rules}.py`, `test/`, `README.md`). 로봇에서 `colcon build --packages-select pode_aisle_first` 필요.
+- `pode/pode_nav_config/launch/nav2.launch.py`(`aisle_first` 인자 · 노드), `pode/pode_nav_config/launch/pode_nav_params.py`(`with_aisle_first`), `pode/pode_nav_config/package.xml`(exec_depend `pode_aisle_first`). pode_nav_config 다시 빌드.
+- `tools/real_pode/start.sh`(`AISLE_FIRST=1|0`), `tools/real_pode/real_pode.launch.py`(`aisle_first` 인자 → nav2), `tools/real_pode/deploy.sh`(패키지 목록에 `pode/pode_aisle_first`), `tools/real_pode/README.md`.
+- 켜는 법: 운반 로봇만 `AISLE_FIRST=1 NAV_CTL=a3g start.sh ...`(키트 스위치는 다른 갈래의 `robots.sh`가 붙인다). 비우거나 0이면 지금과 같다.

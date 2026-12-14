@@ -1,0 +1,6 @@
+f_cart start 2026-12-14T20:57:20+09:00 avail 9654MB domain 61 args aisle_first:=true goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g mppi_auto:=false  lidar_noise:=0.003
+f_cart: exit 0, bench f_cart: 5/5 repeats, 5 resets
+f_cart end 2026-12-14T21:00:52+09:00
+h_block start 2026-12-14T21:00:52+09:00 avail 9714MB domain 61 args aisle_first:=true goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g mppi_auto:=false  lidar_noise:=0.003
+h_block: exit 0, bench h_block: 5/5 repeats, 5 resets
+h_block end 2026-12-14T21:08:14+09:00
