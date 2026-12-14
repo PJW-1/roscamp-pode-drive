@@ -132,7 +132,7 @@ check "DOCK_FRONT=true(DOCK_MODE wait)는 거절" "$(refused dock && grep -q '�
 go plain DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1
 check "원본에 dock_front가 없으면 DOCK_FRONT=true 거절" "$(refused plain && echo 0 || echo 1)"
 go dock DOCK_FRONT=true DOCK_MODE=node
-check "DOCK_MODE=node는 ALLOW_DOCK_NODE=1 없이 거절" "$(refused dock && grep -q 'dock.launch.py not found' <<< "$O" && echo 0 || echo 1)"
+check "DOCK_MODE=node는 ALLOW_DOCK_NODE=1 없이 거절" "$(refused dock && grep -q 'ALLOW_DOCK_NODE=1로 켠다' <<< "$O" && echo 0 || echo 1)"
 go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1
 check "DOCK_MODE=node + DOCK_FRONT=true + ALLOW_DOCK_NODE=1은 dock_node_robots와 경고(rc $rc)" \
   "$(started && has 'dock_node_robots:=pode1 pode2 pode3' && ! grep -q '^dock_wait_robots' <<< "$A" && [ "$(key dock_front)" = true ] \
@@ -303,10 +303,11 @@ done
 
 # 5. PROFILE(demo_1214.conf)
 go full PROFILE="$here/demo_1214.conf"
-check "demo_1214.conf: dock_front false, 가장자리 0, 원호 0, 도크 출구 고침 켬, clean_avoid 켬, dock_wait, 가짜 팔 기본(rc $rc)" \
-  "$(started && [ "$(key dock_front)" = false ] && [ "$(key clean_edge_every)" = 0 ] && [ "$(key clean_edge_corner_radius_m)" = 0 ] \
-     && [ "$(key dock_exit_replan)" = true ] && [ "$(key clean_avoid)" = true ] \
-     && has 'dock_wait_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
+check "demo_1214.conf(12-15 값): dock_front true, 노드 도킹, 청소 도킹 · 길 다리 · 주차 건너뜀 켬, 기다림 근처 0, ETA rpp, 가장자리 0, 원호 0, 도크 출구 고침 · clean_avoid 켬, 가짜 팔 기본(rc $rc)" \
+  "$(started && [ "$(key dock_front)" = true ] && [ "$(key clean_edge_every)" = 0 ] && [ "$(key clean_edge_corner_radius_m)" = 0 ] \
+     && [ "$(key dock_exit_replan)" = true ] && [ "$(key clean_avoid)" = true ] && [ "$(key clean_home_dock)" = true ] \
+     && [ "$(key clean_route_legs)" = true ] && [ "$(key clean_skip_parked)" = true ] && [ "$(key clean_wait_near_m)" = 0 ] && [ "$(key eta_profile)" = rpp ] \
+     && has 'dock_node_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
 go full PROFILE="$here/demo_1214.conf" CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12 CLEAN_AVOID=false FAKE_ARMS=none
 check "명령행 값이 프로필보다 앞선다(가장자리 1, 원호 0.12, clean_avoid 끔, 실물 팔, rc $rc)" \
   "$(started && [ "$(key clean_edge_every)" = 1 ] && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] && [ "$(key clean_avoid)" = false ] \

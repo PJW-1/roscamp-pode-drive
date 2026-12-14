@@ -33,10 +33,10 @@ make_params() {
     node) DOCK_ARG=dock_node_robots
       [ "$df" = true ] || { echo "DOCK_MODE=node는 DOCK_FRONT=true와 함께만 쓴다" >&2; return 2; }
       if [ "${ALLOW_DOCK_NODE:-}" != 1 ]; then
-        echo "DOCK_MODE=node는 거절: 팀 pode_dock이 아직 빈 패키지라 pc.launch.py가 dock.launch.py not found로 멈춘다." \
-          "pode_dock이 들어온 뒤 ALLOW_DOCK_NODE=1로 켠다" >&2; return 2
+        echo "DOCK_MODE=node는 거절: 도킹 노드(pode_dock dock.launch.py)가 들어간 묶음에서만 쓴다. 이 안전장치는 그 확인을 사람이 하게 하려는 것이다." \
+          "확인했으면 ALLOW_DOCK_NODE=1로 켠다" >&2; return 2
       fi
-      echo "경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 팀 pode_dock에 dock.launch.py가 없으면 launch가 멈춘다" >&2 ;;
+      echo "경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 이 트리에 pode_dock dock.launch.py가 없으면 launch가 멈춘다" >&2 ;;
     *) echo "bad DOCK_MODE: use wait or node" >&2; return 2 ;;
   esac
   # 청소 바퀴 수는 늘 쓴다(지금 동작)
