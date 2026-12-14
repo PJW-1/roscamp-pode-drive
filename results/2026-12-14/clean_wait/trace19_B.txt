@@ -1,0 +1,30 @@
+seed 19 {'clean_route_legs': True, 'clean_wait_near_m': 0.5, 'clean_skip_parked': True}: 주문 끝 243.7
+     0.3 pode1  DOCK_QUEUED            WORK is busy, waits at Q1
+     0.3 pode2  DOCK_QUEUED            WORK is busy, waits at P-3
+     2.2 pode3  CLEAN_LINE_WAIT        line 0: E-2 is held by pode1
+    11.2 pode3  CLEAN_LINE_AHEAD       line 4 before line 0: E-3 is held by pode1, pode1 0.51 m from E-3
+    21.0 pode3  CLEAN_YIELD            backs up for pode2 to (0.467, 0.600): pode2 waits for ['E-3'] it holds
+    21.1 pode2  DOCK_QUEUED            WORK is busy, waits at Q2
+    22.1 pode3  CLEAN_LINE_WAIT        line 0: E-3 is held by pode2
+    31.5 pode2  DOCK_QUEUED            WORK is busy, waits at E-3
+    35.0 pode2  BASE_END_WAIT          stands at Q1, the next stretch is not taken yet
+    51.3 pode2  DOCK_QUEUED            OUTBOUND is busy, waits at O_X
+    60.2 pode1  ZONE_WAIT              waits for O_OUT+E-3+Q2
+    60.2 pode3  CLEAN_YIELD            goes for pode1 to (0.663, 0.613): pode1 waits for ['O_OUT'] it holds
+    71.6 pode1  ZONE_WAIT              waits for Q2
+    74.6 pode2  ZONE_WAIT              waits for M_E
+    74.6 pode3  CLEAN_HOME             goes home to P-1: cannot yield to pode2: no place out of its way
+   109.2 pode2  DOCK_QUEUED            WORK is busy, waits at Q1
+   109.2 pode3  CLEAN_YIELD            backs up for pode2 to (0.126, 0.314): its way meets pode2's way
+   109.7 pode1  DOCK_QUEUED            OUTBOUND is busy, waits at O_X
+   114.2 pode3  CLEAN_LINE_WAIT        line 7: pode2 stands near
+   137.7 pode1  DOCK_QUEUED            WORK is busy, waits at Q1
+   143.9 pode3  CLEAN_YIELD            stops for pode2: pode2 closes in (0.29 m)
+   144.3 pode3  CLEAN_YIELD            stops for pode2: pode2 closes in (0.28 m)
+   150.8 pode3  CLEAN_YIELD            stops for pode1: pode1 closes in (0.30 m)
+   153.4 pode3  CLEAN_LINE_WAIT        line 9: Q2 is held by pode1
+   178.9 pode2  ZONE_WAIT              waits for Q2
+   178.9 pode3  CLEAN_YIELD            goes for pode2 to (1.137, 0.463): pode2 waits for ['Q2'] it holds
+   184.5 pode3  CLEAN_YIELD            gives up the way to (1.137, 0.463) for pode2: its way changed, that point is in it
+   184.6 pode3  CLEAN_LINE_WAIT        line 10: Q2 is held by pode2
+   204.7 pode3  CLEAN_LINE_WAIT        line 11: Q1 is held by pode2
