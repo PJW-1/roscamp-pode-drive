@@ -203,7 +203,7 @@ def test_params_checked_before_each_cell_with_cell_values():
             f"[pc] ros2 param get /pode2/controller_server {b}.angular_disengage_threshold (num 0.2)",
             f"[pc] ros2 param get /pode2/controller_server {b}.max_angular_accel (num {ACC[v]})",
             f"[pc] ros2 param get /pode2/controller_server {b}.angular_dist_threshold (num {SHIM[v]})",
-            f"[pc] ros2 param get /pode2/bt_navigator default_nav_to_pose_bt_xml (base nav2_tree_mppi_a3{v}_)",
+            f"[pc] ros2 param get /pode2/bt_navigator default_nav_to_pose_bt_xml (tree {b})",
         ]
         navfn = common + [
             "[pc] ros2 param get /pode2/planner_server GridBased.plugin (str nav2_navfn_planner::NavfnPlanner)",
@@ -248,7 +248,7 @@ def test_order_temp_bag_cpu_start_drive_cleanup():
     cpu = _at(lines, "cpu_log.py --out logs/cpu_1210_navfn_a3f.csv --interval 1 --match component_container --match pode_fsm")
     before = _at(lines, "[robot] ls -t logs/launch_*.log")
     start = _at(lines, NAVFN_START.format(v="f"))
-    tree = _at(lines, "default_nav_to_pose_bt_xml (base nav2_tree_mppi_a3f_")
+    tree = _at(lines, "default_nav_to_pose_bt_xml (tree FollowPathMPPI_G_settle_A3_e_f)")
     first = _at(lines, "ros2 action send_goal")
     back = max(i for i, ln in enumerate(lines) if "{data: FollowPathGoal}" in ln)
     pause = _at(lines, "{command: 1}")
@@ -428,6 +428,8 @@ case "$cmd" in
     read -r -a T <<< "${FAKE_TEMPS:-50.0}"; k=$i; [ $k -lt ${#T[@]} ] || k=$((${#T[@]} - 1))
     echo "temp=${T[$k]}'C"; echo "throttled=0x0" ;;
   *SOURCE_COMMIT*) echo abc ;;
+  *default_controller=*) ctl=$(sed -n 's/.*default_controller="\([^"]*\)".*/\1/p' <<< "$cmd")
+    if [ "$ctl" = "${FAKE_TREE_CTL:-FollowPathMPPI_G_settle_A3_e_f}" ]; then echo 1; else echo 0; exit 1; fi ;;
 esac
 exit 0
 '''
@@ -464,7 +466,7 @@ case "$*" in
       *.angular_disengage_threshold) echo "Double value is: 0.2" ;;
       *.max_angular_accel) echo "Double value is: ${FAKE_ACC:-3.2}" ;;
       *.angular_dist_threshold) echo "Double value is: 0.25" ;;
-      default_nav_to_pose_bt_xml) echo "String value is: /tmp/x/nav2_tree_mppi_a3${FAKE_TREE:-f}_123.xml" ;;
+      default_nav_to_pose_bt_xml) echo "String value is: ${FAKE_TREE_PATH:-/tmp/x/nav2_tree_mppi_a3f_123.xml}" ;;
       GridBased.plugin) if [ "$(cat $S/planner)" = lattice ]; then echo "String value is: nav2_smac_planner::SmacPlannerLattice"
         else echo "String value is: nav2_navfn_planner::NavfnPlanner"; fi ;;
       GridBased.lattice_filepath) echo "String value is: /home/p/nav2fleet_ws/params/lattice/diff_r005_res0025.json" ;;
@@ -603,9 +605,44 @@ def test_param_mismatch_stops_before_driving_and_cleans_up(tmp_path):
         and rows[-1]["ok"] == "0"
 
 
+def _tree_row(tmp_path):
+    with open(tmp_path / "runs" / "params_dup.csv") as f:
+        return [r for r in csv.DictReader(f) if r["param"] == "default_nav_to_pose_bt_xml"][-1]
+
+
 def test_wrong_tree_or_variant_stops(tmp_path):
-    run, calls = _run(tmp_path, FAKE_TREE="e")
+    run, calls = _run(tmp_path, FAKE_TREE_CTL="FollowPathMPPI_G_settle_A3_e")
     assert run.returncode == 1 and "default_nav_to_pose_bt_xml" in run.stdout
+    assert not [c for c in calls if "send_goal" in c]
+    assert _tree_row(tmp_path)["ok"] == "0"
+
+
+def test_tree_checked_by_content_on_the_robot_not_by_name(tmp_path):
+    # release 키트는 행동 트리 사본 이름이 nav2_tree_goal_이다. 내용(기본 controller)이 맞으면 돈다
+    run, calls = _run(tmp_path, BLOCKS="1", FAKE_TREE_PATH="/tmp/nav2_tree_goal_ab12.xml")
+    assert run.returncode == 0, run.stdout + run.stderr
+    asks = [c for c in calls if _remote(c) and "default_controller=" in c]
+    # 칸 변수 확인마다 한 번, 그 칸 goal 전에
+    assert len(asks) == run.stdout.count("변수 확인") >= 1
+    assert all("""grep -cF 'default_controller="FollowPathMPPI_G_settle_A3_e_f"' '/tmp/nav2_tree_goal_ab12.xml'"""
+               in a for a in asks)
+    first_goal = next(i for i, c in enumerate(calls) if c.startswith("ros2 action send_goal"))
+    assert calls.index(asks[0]) < first_goal
+    row = _tree_row(tmp_path)
+    assert row["value"] == "/tmp/nav2_tree_goal_ab12.xml" and row["ok"] == "1"
+
+
+def test_release_name_with_the_default_tree_stops(tmp_path):
+    run, calls = _run(tmp_path, FAKE_TREE_PATH="/tmp/nav2_tree_goal_ab12.xml", FAKE_TREE_CTL="FollowPathGoal")
+    assert run.returncode == 1 and "default_nav_to_pose_bt_xml" in run.stdout
+    assert not [c for c in calls if "send_goal" in c]
+    assert _tree_row(tmp_path)["ok"] == "0"
+
+
+def test_tree_path_with_odd_characters_stops_without_asking_the_robot(tmp_path):
+    run, calls = _run(tmp_path, FAKE_TREE_PATH="/tmp/x';reboot;'.xml")
+    assert run.returncode == 1 and "default_nav_to_pose_bt_xml" in run.stdout
+    assert not [c for c in calls if _remote(c) and "default_controller=" in c]
     assert not [c for c in calls if "send_goal" in c]
 
 

@@ -358,7 +358,15 @@ num_eq() {
   [[ $1 =~ ^-?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$ ]] \
     && awk -v a="$1" -v b="$2" 'BEGIN { d = a - b; exit !(d < 1e-9 && d > -1e-9) }'
 }
-pcheck() {  # 칸 노드 변수 방식 기대. 방식: num(수로 같음) str(같음) in(목록에 모두) base(파일 이름 앞) end(끝) same(빈칸 빼고 같음) rec(적기만)
+# 행동 트리 파일($1, 로봇. PC_SIM이면 PC)에 기본 controller $2가 꼭 한 번. 사본 이름은 키트마다 다르다
+tree_ctl() {
+  local n
+  [[ $1 =~ ^[A-Za-z0-9_./-]+$ ]] || return 1
+  if sim; then n=$(grep -cF "default_controller=\"$2\"" "$1" 2> /dev/null)
+  else n=$(rs "grep -cF 'default_controller=\"$2\"' '$1'" 2> /dev/null); fi
+  [ "$n" = 1 ]
+}
+pcheck() {  # 칸 노드 변수 방식 기대. 방식: num(수로 같음) str(같음) in(목록에 모두) base(파일 이름 앞) end(끝) same(빈칸 빼고 같음) tree(행동 트리 기본 controller) rec(적기만)
   local cell=$1 node=$2 name=$3 how=$4 want=$5 raw ok=1 w
   if dry; then echo "[pc] ros2 param get $node $name ($how $want)"; pv="$node $name"; return 0; fi
   raw=$(timeout 15 ros2 param get "$node" "$name" 2>&1) \
@@ -371,6 +379,7 @@ pcheck() {  # 칸 노드 변수 방식 기대. 방식: num(수로 같음) str(�
     base) [[ $(basename "$pv") == "$want"* ]] || ok=0 ;;
     end) [[ $pv == *"$want" ]] || ok=0 ;;
     same) [ "${pv//[[:space:]]/}" = "${want//[[:space:]]/}" ] || ok=0 ;;
+    tree) tree_ctl "$pv" "$want" || ok=0 ;;
     rec) ok=rec ;;
   esac
   prow "$cell" "$node" "$name" "$pv" "$ok"
@@ -385,7 +394,7 @@ check_cell() {  # 칸 계획기
   pcheck "$cell" "$cs" "$BLK.angular_disengage_threshold" num 0.2
   pcheck "$cell" "$cs" "$BLK.max_angular_accel" num "$MAX_ACC"
   pcheck "$cell" "$cs" "$BLK.angular_dist_threshold" num "$SHIM_DIST"
-  pcheck "$cell" "/$NS/bt_navigator" default_nav_to_pose_bt_xml base "nav2_tree_mppi_a3${V}_"
+  pcheck "$cell" "/$NS/bt_navigator" default_nav_to_pose_bt_xml tree "$BLK"
   pcheck "$cell" "$ps" GridBased.plugin str "${PLANNER[$L]}"
   if [ "$L" = lattice ]; then
     pcheck "$cell" "$ps" GridBased.lattice_filepath end "$LATTICE_FILE"

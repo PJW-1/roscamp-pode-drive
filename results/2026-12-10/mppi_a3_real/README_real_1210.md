@@ -186,7 +186,9 @@ return 구간(3 · 7 · 15, 모두 RPP)은 판정 밖이다. 성공했고 10 s �
 
 1. **월요일(12-14) 학원, A3g 재확인**: `scripts/wrappers/run_a3g.sh`(P-1, ABBA, 칸마다 3묶음, 배터리 50 % 문턱). pode2의 `~/nav2fleet_ws/src/SOURCE_COMMIT`이 b4b50866이면 배포할 것이 없다. 같은 장애물 3개, 판정 기준 그대로. 통과면 시연 controller를 바꾸고, 미달이면 MPPI는 시연 후보에서 닫는다(criteria.md 규칙).
    - 제안(사용자 판단 대기): 동적 장애물 장면을 두 controller에 같은 구간 · 같은 자리 · 같은 시점으로 넣어 통과 · 멈춘 시간 · 접촉 · 구간 시간을 견준다.
-2. 재확인 뒤 pode2를 main(ab591b4f)으로 되돌린다(실행서 7.5.5, 사용자 말 뒤).
+   - **12-14 더함: release 키트에서 돌리기.** 월요일 순서(`docs/monday-readme-1214`의 `nav_1214b.md` 2절)는 pode2에 `release/demo-1214b`(코드 4dd5aec36)를 올린 채 이 도구를 쓴다. 읽어서 맞춰 본 것(로봇에서는 아직 안 돌림): 그 키트의 `start.sh`는 `MPPI_A3=g`를 `NAV_CTL=a3g`로 받는다. A3g 블록 값 85개와 `nav2_params.yaml`(좁은 틈 costmap 포함)은 b4b50866과 같다. `bag_record.sh`(`BAG_COSTMAP` · `BAG_IMU` · `BAG_MPPI_A3=g`), `cpu_log.py` 옵션, 로봇 폴더 `~/nav2fleet_real`도 같다.
+   - 다른 한 곳: release 키트는 행동 트리 사본 이름을 `nav2_tree_goal_…`로 만든다(12-10 키트는 `nav2_tree_mppi_a3g_…`). 옛 `run_a3.sh`는 이 이름 앞부분을 확인했기 때문에, 첫 칸 goal 전에 "값이 기대와 다르다"로 멈췄을 것이다. 그래서 확인을 **로봇에 있는 그 파일에 `default_controller="<A3 블록>"`이 꼭 한 번 있는지**로 바꿨다(방식 `tree`). 이름 대신 내용을 보므로 기준은 느슨해지지 않았고, 두 키트 모두 이 줄을 쓴다. 시험: `scripts/test_run_a3.py` 61개(새 시험 3개: release 이름 + 맞는 내용이면 돎, release 이름 + 기본 트리면 멈춤, 이상한 경로면 로봇에 묻지 않고 멈춤). PC_SIM 갈래(PC 파일을 grep)는 시험이 없다.
+2. 재확인 뒤 pode2를 main(ab591b4f)으로 되돌린다(실행서 7.5.5, 사용자 말 뒤). 12-14부터는 월요일 순서대로 release 키트가 올라가므로 이 줄은 그 순서를 따른다.
 3. 장애물 옆 감속 원인 확인(위 절): costmap 비용과 cmd_vel을 bag으로 맞춰 본다(학원 PC). 후보는 CostCritic 가중치 낮추기(MPPI만) 또는 local inflation 기울기 3 → 15(RPP도 바뀜). 새 후보(A3h)는 사용자가 정한다.
 4. shim 더 줄이기 후보(문턱 0.5 → 1.0, 도착 방향 맞추기 끄기): 진열대 옆 곡선 회전 접촉 위험을 함께 본다. 사용자가 정한다.
 5. 마지막 한 바퀴(A3g만, 동적 장애물)의 접촉 값을 사용자에게 받는다(`summary/a3g_full_mppi_navfn.csv`는 "사용자 값 기다림").
