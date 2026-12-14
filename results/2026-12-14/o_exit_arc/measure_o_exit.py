@@ -28,36 +28,50 @@ def yaw(q):
 
 
 def departures(robot_dir, tag, rob):
-    """O 둘레 8 cm 안에서 마지막으로 서 있던 순간(앞 표본에서 2 mm 안)부터 O_OUT 근처(y < 0.665, x < 0.30)까지.
-    O를 떠나 8 cm 원을 벗어나는 때마다 한 구간이다."""
+    """O 둘레 8 cm 안에서 마지막으로 1 s 넘게 서 있던 순간(5 mm 안에 머묾)부터 O_OUT 근처(y < 0.665, x < 0.30)까지.
+    O를 떠나 8 cm 원을 벗어나는 때마다 한 구간이다. 60 s 안에 O_OUT 근처에 닿지 않으면 빠진다(main이 도킹 수와 맞춘다)."""
     r = rosbag2_py.SequentialReader()
     r.open(rosbag2_py.StorageOptions(uri=f'{robot_dir}/{tag}_{rob}', storage_id='mcap'),
            rosbag2_py.ConverterOptions('cdr', 'cdr'))
     types = {t.name: t.type for t in r.get_all_topics_and_types()}
     r.set_filter(rosbag2_py.StorageFilter(topics=[f'/{rob}/state']))
-    out, prev, still, start = [], None, None, None
+    out, anchor, still, start = [], None, None, None
     while r.has_next():
         _, data, t = r.read_next()
         ts = t / 1e9
         m = deserialize_message(data, get_message(types[f'/{rob}/state']))
         p = (m.pose.x, m.pose.y)
         inside = math.hypot(p[0] - 0.31, p[1] - 0.90) < 0.08
-        if inside and prev is not None and math.dist(p, prev) < 0.002:
-            still = ts
-        if start is None and not inside and still is not None and ts - still < 10:
+        if anchor is not None and math.dist(p, anchor[0]) < 0.005:
+            if inside and ts - anchor[1] >= 1.0:
+                still = ts
+        else:
+            anchor = (p, ts)
+        if start is None and not inside and still is not None and ts - still < 30:
             start = still
         if start is not None and p[1] < 0.665 and p[0] < 0.30:
             out.append((start, ts))
             start, still = None, None
-        elif start is not None and ts - start > 15:
+        elif start is not None and ts - start > 60:
             start, still = None, None
-        prev = p
     return out
 
 
-def main(robot_dir, rec_dir):
+def o_docks(rec_dir, tag, rob):
+    """관제 기록에서 그 로봇의 O(OUTBOUND) 도킹 수. O를 떠나는 수와 견준다."""
+    n = 0
+    for line in open(f'{rec_dir}/fleet_{tag}.jsonl'):
+        if '"DOCKED"' in line and '"at OUTBOUND' in line and f'"robot": "{rob}"' in line:
+            n += 1
+    return n
+
+
+def main(robot_dir, rec_dir, runs=RUNS):
+    for tag, rob in dict.fromkeys(runs):
+        n, m = o_docks(rec_dir, tag, rob), len(departures(robot_dir, tag, rob))
+        print(f'{tag} {rob}: O 도킹 {n}번, 잰 출발 {m}번' + ('' if n == m else '  <- 수가 다르다(빠지거나 판이 O에서 끝남)'))
     print('다리 | 출발 지도 자세 | 몸~서쪽 벽 최소 틈(state / odom만) | 그때 중심 x · 방향 | 몸~북쪽 벽 최소 틈 | 다리 시간')
-    legs = [(tag, rob, w) for tag, rob in RUNS for w in departures(robot_dir, tag, rob)]
+    legs = [(tag, rob, w) for tag, rob in dict.fromkeys(runs) for w in departures(robot_dir, tag, rob)]
     for tag, rob, (t0, t1) in legs:
         oid = f'{rob}@{t0 % 1000:.0f}'
         r = rosbag2_py.SequentialReader()
@@ -102,4 +116,6 @@ def main(robot_dir, rec_dir):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    # 쓰기: measure_o_exit.py <bag 폴더> <관제 기록 폴더> [TAG:로봇 ...]  (없으면 RUNS)
+    extra = [tuple(a.split(':')) for a in sys.argv[3:]]
+    main(sys.argv[1], sys.argv[2], extra or RUNS)
