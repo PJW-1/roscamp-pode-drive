@@ -42,3 +42,18 @@ def test_too_few_turn_legs_is_noted_even_with_too_few_runs():
 def test_no_usable_run_still_gives_a_verdict_line():
     line = M.no_run_line({"s3": "replay differs"})
     assert line.startswith("**판정: UNDETERMINED: only 0 usable run(s)") and "s3: replay differs" in line
+
+
+def test_a_gzipped_record_is_read_as_the_plain_one(tmp_path):
+    import gzip
+    text = '{"params": {"nav_speed_mps": 0.12}}\n{"t": 1.0}\n'
+    gz = tmp_path / "fleet_record.jsonl.gz"
+    gz.write_bytes(gzip.compress(text.encode("utf-8")))
+    out = M.plain_record(gz, tmp_path / "work", "s9")
+    assert out.suffix == ".jsonl" and out.read_text(encoding="utf-8") == text
+
+
+def test_a_plain_record_is_used_where_it_is(tmp_path):
+    rec = tmp_path / "fleet_x.jsonl"
+    rec.write_text("{}\n", encoding="utf-8")
+    assert M.plain_record(rec, tmp_path / "work", "s9") == rec

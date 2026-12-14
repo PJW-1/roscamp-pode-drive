@@ -1,0 +1,1 @@
+12:58:49 == 1214_s3 관제 시작 (commit 39ef22a21, 로봇 pode2 pode1 pode3, 청소 pode2, params /home/ane/iponic_runs/transport_cleaner/fleet_params_1214_s3.yaml, domain 6, params clean_max_laps=1 dock_front=false clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_edge_corner_radius_m=0, 도킹 dock_wait_robots, 가짜 팔 기본(arm_left arm_right arm_ship))

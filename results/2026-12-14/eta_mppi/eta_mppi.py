@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MPPI(A3g) ETA 프로필 세 값을 12-14 실물 관제 기록 재생으로 잰다. 규칙 · 상수는 12-11 eta_rpp.py 그대로다.
 
-    python3 eta_mppi.py --run s3=<기록.jsonl>@<관제 코드 뿌리> ... --robot-code <로봇 코드 뿌리> \
+    python3 eta_mppi.py --run s3=<기록.jsonl 또는 .jsonl.gz>@<관제 코드 뿌리> ... --robot-code <로봇 코드 뿌리> \
         [--ref s5_rpp2=<기록>@<코드>] [--json out.json] [--scan] [--label "..."] > table.md
 
 기준은 같은 폴더의 criteria.md다. eta_rpp.py와 다른 점
@@ -87,6 +87,19 @@ def parse_run(text):
     return name, Path(rec), Path(code)
 
 
+def plain_record(rec: Path, work: Path, name: str) -> Path:
+    """.gz 기록은 work 아래 풀어 그 길을 준다(저장소에는 gz로 둔다). 아니면 그대로."""
+    if rec.suffix != ".gz":
+        return rec
+    import gzip
+    import shutil
+    work.mkdir(parents=True, exist_ok=True)
+    out = work / f"{name}_fleet_record.jsonl"
+    with gzip.open(rec, "rb") as src, out.open("wb") as dst:
+        shutil.copyfileobj(src, dst)
+    return out
+
+
 def head_values(rec):
     head = json.loads(rec.open(encoding="utf-8").readline())["params"]
     return {k: head.get(k) for k in E.PROFILE_KEYS}, head["nav_speed_mps"], head["nav_pass_m"]
@@ -117,6 +130,7 @@ def main() -> int:
         if not rec.exists():
             excluded[name] = "no record"
             continue
+        rec = plain_record(rec, tmp, name)
         c, sp, pm = head_values(rec)
         if cur is None:
             cur, nav_speed, pass_m = c, sp, pm
@@ -249,6 +263,7 @@ def main() -> int:
     # 참고 판: 지금 값의 오차만
     refs = []
     for name, rec, code in (parse_run(x) for x in a.ref):
+        rec = plain_record(rec, tmp, name)
         c, sp, pm = head_values(rec)
         same, smp, ends, poses, why_r = run_worker(name, rec, code, {"current": c}, tmp)
         if not same:

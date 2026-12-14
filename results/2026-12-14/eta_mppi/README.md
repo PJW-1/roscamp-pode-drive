@@ -51,20 +51,47 @@
 - 키트(`tools/real_pode/transport_cleaner/`)에는 `eta_profile`을 바꾸는 스위치가 없다. 바꾸려면 `fleet_params.sh`에 `CLEAN_AVOID`와 같은 꼴의 스위치(예: `ETA_PROFILE`, 비면 그대로, `rpp` · `mppi`면 `eta_profile` 키에 씀, 키가 없으면 거절)와 `conf.sh` 유지 목록, `test_fleet.sh` 검사가 필요하다.
 - 지금 `mppi` 값이 빈 값이라 `ETA_PROFILE=mppi`로 띄우면 관제가 시작하지 않는다. 스위치는 mppi 값을 채운 뒤에야 쓸모가 있다. 만들지 않았다.
 
-## 5. 다시 돌리기
+## 5. 쓴 자료 (`inputs/`)
+
+판마다 폴더 하나에 분석에 쓴 기록과 그 판의 설정 · 시작 로그를 모았다. 원본은 이 PC `/home/ane/iponic_runs/transport_cleaner/`와 `~/real_1214/step*/`에 있고, 풀어서 원본과 md5가 같음을 확인했다.
+
+| 폴더 | `fleet_record.jsonl.gz` 원본 | 함께 둔 것 | 재생 코드 |
+|---|---|---|---|
+| `inputs/s3` | `fleet_1214_s3.jsonl` | `fleet_params.yaml`, `start.log`(NAV_CTL=a3g), `run.log`(commit 39ef22a21), `env.sh` | `39ef22a21` |
+| `inputs/s5_a3g` | `fleet_1214_s5_a3g.jsonl` | `fleet_params.yaml`, `start.log`(NAV_CTL a3g), `fleet5.sh`(470f1d03 확인) | `470f1d030` |
+| `inputs/s7_a3g` | `fleet_1214_s7_a3g.jsonl` | `fleet_params.yaml`, `start.log`(NAV_CTL a3g), `fleet7.sh`(d2c7a43f 확인) | `d2c7a43f3` |
+| `inputs/s5_rpp2`(참고) | `fleet_1214_s5_rpp2.jsonl` | `fleet_params.yaml`, `start.log`(NAV_CTL=rpp), `fleet5.sh` | `470f1d030` |
+
+- 로봇 코드(tolerance · RotationShim 값을 읽은 곳)는 세 판 모두 C `8e95427ae`다.
+- 로봇 bag은 쓰지 않았다(분석은 관제 기록만 읽는다). 그래서 넣지 않았다.
+
+## 6. 다시 돌리기
 
 ```bash
-# 재생 코드 작업 폴더(분리): git worktree add --detach ~/ros2camp/wt/eta-src-39ef 39ef22a21 (470f1d030, d2c7a43f3도 같게)
-I=/home/ane/iponic_runs/transport_cleaner W=~/ros2camp/wt
-python3 results/2026-12-14/eta_mppi/eta_mppi.py \
-  --run s3=$I/fleet_1214_s3.jsonl@$W/eta-src-39ef --run s5_a3g=$I/fleet_1214_s5_a3g.jsonl@$W/eta-src-470f \
-  --run s7_a3g=$I/fleet_1214_s7_a3g.jsonl@$W/eta-src-d2c7 --ref s5_rpp2=$I/fleet_1214_s5_rpp2.jsonl@$W/eta-src-470f \
+# 저장소 뿌리에서. 재생 코드 작업 폴더(분리)와 로봇 코드 작업 폴더를 먼저 만든다
+for c in 39ef22a21 470f1d030 d2c7a43f3; do git worktree add --detach ~/ros2camp/wt/eta-src-${c:0:4} $c; done
+git worktree add --detach ~/ros2camp/wt/c-1214 8e95427ae   # 이미 있으면 건너뜀
+E=results/2026-12-14/eta_mppi W=~/ros2camp/wt
+python3 $E/eta_mppi.py \
+  --run s3=$E/inputs/s3/fleet_record.jsonl.gz@$W/eta-src-39ef \
+  --run s5_a3g=$E/inputs/s5_a3g/fleet_record.jsonl.gz@$W/eta-src-470f \
+  --run s7_a3g=$E/inputs/s7_a3g/fleet_record.jsonl.gz@$W/eta-src-d2c7 \
+  --ref s5_rpp2=$E/inputs/s5_rpp2/fleet_record.jsonl.gz@$W/eta-src-470f \
   --robot-code $W/c-1214 --scan --json result.json --label "12-14 실물 A3g 3판 재생" > table.md
 ```
 
-- 기록(jsonl)은 이 PC에만 있고 저장소에 넣지 않았다(판마다 1 ~ 3 MB). ROS를 source하지 않고 돌린다.
+- ROS를 source하지 않고 돌린다. `.gz` 기록은 분석이 임시 폴더에 풀어 쓴다.
+- 이 명령(저장소 안 gz 기록)으로 다시 돌린 표 · json이 `analysis/`와 똑같음을 확인했다.
 
-## 6. 다음에 잴 때
+## 7. 기록이 더 들어오면 이어 하기
 
-- 깨끗한 조각 30개를 채우려면 같은 꼴의 A3g 판이 2판쯤 더 필요하다(판마다 6 ~ 7조각). 또는 Nav2 goal 조각이 많은 장면이 필요하다.
-- 시간으로 잰 비율과 MAE가 가장 작은 비율이 다른 까닭(3절 마지막 줄)은 다음 판 전에 방법을 정한다. 12-11 RPP 판에서도 같은 꼴(잰 값 0.86, MAE가 가장 작은 값 0.96)이 있었다.
+1. 새 A3g 판(운반 로봇 `NAV_CTL=a3g`)의 관제 기록을 `inputs/<판 이름>/fleet_record.jsonl.gz`로 넣고, 그 판의 `fleet_params.yaml` · 시작 로그와 **그 판을 돌린 관제 코드 커밋**을 함께 적는다(재생은 그 커밋으로 해야 기록과 같다).
+   - 로봇 bag의 costmap(`BAG_COSTMAP`)은 이 분석에 필요 없다.
+   - 기록 params의 rpp 세 값 · `nav_speed_mps` · `nav_pass_m`이 위 세 판과 다르면 분석이 그 판을 뺀다.
+2. 돌리기 전에 판 목록과 방법 결정을 이 폴더에 새 기준 문서로 커밋한다(`criteria.md`는 바꾸지 않는다). 정할 것:
+   - 판정 규칙은 `criteria.md` 3절 그대로 둘지. 깨끗한 조각 30개를 넘으면 그대로 판정이 난다.
+   - 시간으로 잰 비율과 MAE가 가장 작은 비율이 다른 문제(3절 마지막 줄)를 방법에 반영할지. 12-11 RPP 판에서도 같은 꼴(잰 값 0.86, MAE가 가장 작은 값 0.96)이 있었다.
+3. 위 6절 명령에 `--run <판 이름>=<gz>@<코드 작업 폴더>`를 더해 모든 판을 한 번에 다시 돌린다. 판 하나 빼고 맞추기는 판 수에 맞춰 절반 넘게 나아져야 한다.
+4. 판정이 "바꿈"이면 두 yaml(`fleet_params.yaml`, `fleet_params_real.yaml`)의 `eta_profiles.mppi`를 채운다. 시연에서 mppi 프로필을 쓰려면 4절의 키트 스위치가 따로 필요하다(사용자 결정).
+
+- 깨끗한 조각 30개를 채우려면 지금 꼴의 판(판마다 6 ~ 7조각)이 2판쯤 더 필요하다. Nav2 goal 조각이 많은 장면이면 더 적게 든다.

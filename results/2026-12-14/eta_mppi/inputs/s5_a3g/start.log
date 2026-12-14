@@ -1,0 +1,45 @@
+== 16:07:11 판 앞 상태
+pinky@192.168.0.201: 8e95427a temp=71.1'C throttled=0x0  배터리 5.8 % 6.870 V
+  pode_ps 0
+pinky@192.168.0.200: 8e95427a temp=70.1'C throttled=0x80000  배터리 41.4 % 7.133 V
+  pode_ps 0
+pinky@192.168.0.202: 8e95427a temp=67.6'C throttled=0x0  배터리 69.2 % 7.356 V
+  pode_ps 0
+== 16:07:19 robots.sh start 1214_s5_a3g (PROFILE demo_1214.conf, NAV_CTL a3g, domain 6)
+관제 params 확인: params clean_max_laps=1 dock_front=false clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_edge_corner_radius_m=0, 도킹 dock_wait_robots, 가짜 팔 기본(arm_left arm_right arm_ship)
+주행 스위치: NAV_CTL=a3g NAV_PLANNER=기본 LOCAL_INFLATION=기본, 청소 로봇 pode2 안 받음(CLEANER_NAV=1이면 받음), bag costmap 켬
+[pode2] recording /pode2 to /home/pinky/nav2fleet_real/bags/1214_s5_a3g (pid 39897), log logs/bag_1214_s5_a3g.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] started (speed 0.12 m/s, group 39995), log /home/pinky/nav2fleet_real/logs/launch_160726.log
+[pode2] pode2 시작
+[pode2] IDLE
+[pode1] recording /pode1 to /home/pinky/nav2fleet_real/bags/1214_s5_a3g (pid 33701), log logs/bag_1214_s5_a3g.log
+[pode1] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode1] make_params: fixed-line check off
+[pode1] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode1] started (speed 0.12 m/s, group 33799), log /home/pinky/nav2fleet_real/logs/launch_160800.log
+[pode1] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode1] pode1 시작 (NAV_CTL=a3g)
+[pode1] IDLE
+[pode3] recording /pode3 to /home/pinky/nav2fleet_real/bags/1214_s5_a3g (pid 30079), log logs/bag_1214_s5_a3g.log
+[pode3] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode3] make_params: fixed-line check off
+[pode3] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode3] started (speed 0.12 m/s, group 30173), log /home/pinky/nav2fleet_real/logs/launch_160849.log
+[pode3] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode3] pode3 시작 (NAV_CTL=a3g)
+[pode3] IDLE
+== 16:09:35 robots.sh start rc 0
+[pode2] launch 돎, bag 돎, cpu_log 돎
+[pode1] launch 돎, bag 돎, cpu_log 돎
+[pode3] launch 돎, bag 돎, cpu_log 돎
+== 16:09:36 경로 보고 (1)
+pode2: Publisher count: 1  state IDLE
+pode1: Publisher count: 1  state IDLE
+pode3: Publisher count: 1  state IDLE
+== 16:09:44 bag costmap 구독 줄
+pinky@192.168.0.201: 4줄
+pinky@192.168.0.200: 4줄
+pinky@192.168.0.202: 4줄
+rc 0
