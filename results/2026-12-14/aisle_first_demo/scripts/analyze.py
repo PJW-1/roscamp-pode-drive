@@ -15,6 +15,9 @@ ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/gz_runs/aisle
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "out")
 SCENES = ("f_cart", "h_block")
 LINE = re.compile(r"\[INFO\] \[(\d+\.\d+)\] \[[^\]]*aisle_first\]: aisle_first: (.*)$")
+# 층 켜기 · 끄기 요청이 실패하거나 거절되면 노드가 내는 WARN(node.py _succeeded)
+FAIL = re.compile(r"\[WARN\] \[(\d+\.\d+)\] \[[^\]]*aisle_first\]: aisle_first: .*(failed, retrying|refused)")
+REPEATS = 5
 
 
 def truth(v):
@@ -22,10 +25,13 @@ def truth(v):
 
 
 def modes_of(d, scene):
-    out, rules = [], 0
+    out, rules, fails = [], 0, []
     for path in sorted(glob.glob(f"{ROOT}/{d}/{scene}/launch_*.out")):
         with open(path, errors="replace") as fh:
             for line in fh:
+                f = FAIL.search(line)
+                if f:
+                    fails.append(float(f.group(1)))
                 m = LINE.search(line)
                 if m:
                     msg = m.group(2).strip()
@@ -33,7 +39,7 @@ def modes_of(d, scene):
                         rules += 1
                     else:
                         out.append((float(m.group(1)), msg))
-    return sorted(out), rules
+    return sorted(out), rules, fails
 
 
 def cell(d, scene):
@@ -42,7 +48,7 @@ def cell(d, scene):
         for r in csv.DictReader(fh):
             if r["scenario"] == scene:
                 rows[int(r["repeat"])] = r
-    modes, rules = modes_of(d, scene)
+    modes, rules, fails = modes_of(d, scene)
     legs, lines = [], []
     for fp in sorted(glob.glob(f"{ROOT}/{d}/legs/{scene}_*.json")):
         rec = json.load(open(fp))
@@ -59,12 +65,14 @@ def cell(d, scene):
                "rtf": float(r["rtf"]) if r.get("rtf") else None,
                "body_min_m": float(r["body_min_m"]) if r.get("body_min_m") else None,
                "path_m": float(r["path_m"]) if r.get("path_m") else None,
-               "detour_on": sum(m.startswith("detour on") for _, m in inside), "start_detour": start_detour}
-        leg["detour_ok"] = ok and tib is False and leg["detour_on"] >= 1
+               "detour_on": sum(m.startswith("detour on") for _, m in inside), "start_detour": start_detour,
+               "layer_fail": sum(w0 <= t <= w1 for t in fails)}
+        # 층 요청 실패 WARN이 있는 판은 DETOUR 줄이 있어도 우회 성공으로 세지 않는다
+        leg["detour_ok"] = ok and tib is False and leg["detour_on"] >= 1 and leg["layer_fail"] == 0
         legs.append(leg)
         lines.append(f"{d} {scene} r{rec['repeat']} {rec['status']} t={leg['time_s']:.1f} "
                      f"in_band={tib} detour_on={leg['detour_on']} start_detour={start_detour} "
-                     f"blocked={leg['blocked']} | " + "; ".join(f"{t - w0:.0f}s {m}" for t, m in inside))
+                     f"blocked={leg['blocked']} layer_fail={leg['layer_fail']} | " + "; ".join(f"{t - w0:.0f}s {m}" for t, m in inside))
     return legs, rules, lines
 
 
@@ -100,8 +108,20 @@ def main():
             f"| {(f'{min(bodies):.3f}' if bodies else '-')} "
             f"| {sum(r < 0.9 for r in rtfs)} ({(f'{min(rtfs):.3f}' if rtfs else '-')}) "
             f"| {sum(g['start_detour'] for g in legs)} | {rules[(d, s)]} |")
-    # 판정(5절)
-    v = []
+    # 유효성(4절): 칸마다 5판, 켠 묶음은 Rules 줄 있음 · 끈 묶음은 없음, 실시간 비 0.9 미만 판 < 2
+    v, valid = [], True
+    for (d, s), legs in cells.items():
+        bad = []
+        if len(legs) != REPEATS:
+            bad.append(f"판 {len(legs)} != {REPEATS}")
+        if (rules[(d, s)] > 0) != (d == "aisle_on"):
+            bad.append(f"Rules 줄 {rules[(d, s)]}")
+        if sum(g["rtf"] is not None and g["rtf"] < 0.9 for g in legs) >= 2:
+            bad.append("실시간 비 0.9 미만 ≥ 2판(다시 돌기 대상)")
+        if bad:
+            valid = False
+            v.append(f"유효성 {d} {s}: " + ", ".join(bad))
+    v.append(f"4절 유효성: {valid}")
     off_ok = all(sum(g["ok"] for g in cells[("aisle_off", s)]) >= 4 for s in SCENES)
     v.append(f"5.1 바탕(끈 칸 성공 ≥ 4/5 둘 다): {off_ok}")
     on_f, on_h = cells[("aisle_on", "f_cart")], cells[("aisle_on", "h_block")]
@@ -123,7 +143,9 @@ def main():
     v.append(f"3 우회 비용 {cost['h_block'][0]:.2f} - {cost['h_block'][1]:.2f} = {cost['h_block'][2]:+.2f} s (≤ 15): {c3}")
     v.append(f"4 통로 비용 {cost['f_cart'][0]:.2f} - {cost['f_cart'][1]:.2f} = {cost['f_cart'][2]:+.2f} s (≤ 15): {c4}")
     v.append(f"5 오감(DETOUR ≥ 3 판 ≤ 1, 켠 칸마다): {c5}")
-    v.append(f"판정: {'통과(켬)' if off_ok and c1 and c2 and c3 and c4 and c5 else '미달(끔)'}")
+    v.append(f"층 요청 실패 WARN(켠 칸 판 수): {sum(g['layer_fail'] > 0 for s in SCENES for g in cells[('aisle_on', s)])}")
+    passed = valid and off_ok and c1 and c2 and c3 and c4 and c5
+    v.append(f"판정: {'통과(켬)' if passed else ('판정 못 함 → 미달(끔)' if not valid else '미달(끔)')}")
     with open(os.path.join(OUT, "cells.md"), "w") as fh:
         fh.write("\n".join(rep) + "\n")
     with open(os.path.join(OUT, "verdict.txt"), "w") as fh:
