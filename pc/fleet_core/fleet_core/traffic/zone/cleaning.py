@@ -784,7 +784,8 @@ class Cleaning(CleanAvoid):
         edges = self._way(m, entry)
         if not edges:
             return False
-        route = Route(entry, edges)
+        # 집 칸 마커 도킹이면 입구(앞 자리)에서 마커 쪽을 보고 선다(운반 로봇 주차와 같다)
+        route = Route(entry, edges, face=plan.home if self._docks_home(job) else "")
         want = self._take(m, route)
         if want is not None:
             self._wants[m.name] = want
