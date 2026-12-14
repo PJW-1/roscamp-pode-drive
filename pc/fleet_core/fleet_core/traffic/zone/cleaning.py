@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 
@@ -40,6 +41,9 @@ PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가�
 YIELD_TRIES = 40  # 비킬 점 후보 가운데 A* 경로를 찾아 볼 개수(가까운 순)
 # ---- 겹침 검사 대상(clean_hold_check, clean_base_check): 전부, 가까운 앞쪽만, 끔 ----
 ALL, AHEAD, OFF = "all", "ahead", "off"
+# _clean_conflict가 내는 까닭 중 운반 로봇 이름이 든 두 꼴(줄 앞 기다림 스위치가 읽는다)
+_HELD = re.compile(r"^(?P<node>\S+) is held by (?P<robot>\S+)$")
+_NEAR = re.compile(r"^(?P<robot>\S+) stands near$")
 
 
 # ---- 보낼 goal 하나: 나가기, 줄, 돌아오기, 집 자리 후진 ----
@@ -469,6 +473,17 @@ class Cleaning(CleanAvoid):
                 why = self._clean_conflict(m, leg)
             else:
                 leg, why = self._clean_admit(m, leg)
+                parked = self._parked_blocker(why) if why else ""
+                if parked:
+                    # 주차한 운반 로봇은 다음 주문 전에는 비키지 않는다: 이 바퀴에서 바로 넘긴다
+                    job.queue.pop(0)
+                    job.wait_line = job.wait_since = None
+                    self._clean_skip(m, job, k, f"{why} ({parked} is parked)")
+                    continue
+                if why:
+                    ahead = self._clean_ahead(m, job, k, why)
+                    if ahead is not None:
+                        return ahead
                 # 운반 로봇과 겹치면 다른 줄로 건너뛰지 않고 이 줄 앞에서 기다린다
                 if why and self._clean_wait(m, job, k, why, now):
                     return None
@@ -477,6 +492,58 @@ class Cleaning(CleanAvoid):
             if not why:
                 return leg
             self._clean_defer(m, job, k, why)
+
+    # ---- 줄 앞 기다림의 두 스위치(12-14): 멀리 있는 주인, 주차한 운반 로봇 ----
+    def _clean_ahead(self, m, job, k: int, why: str):
+        """clean_wait_near_m: 줄 k를 막은 지점의 주인이 그 지점에서 멀면 뒤의 빈 줄 하나를 먼저 보낸다.
+        k는 맨 앞에 그대로 둔다. 보낼 줄이 없으면 None(전처럼 k 앞에서 기다린다). 가장자리 다리는 보지 않는다."""
+        near = self.params.clean_wait_near_m
+        hit = _HELD.match(why)
+        if near <= 0 or hit is None:
+            return None
+        node, holder = hit.group("node"), hit.group("robot")
+        other = self._robots.get(holder)
+        if other is None or holder in self._cleaners or node not in self.site.nodes:
+            return None
+        gap = math.dist((other.x, other.y), self.site.node_pose(node))
+        if gap <= near:
+            return None
+        for j in job.queue[1:]:
+            leg = self._line_leg(m, job, j)
+            if leg is None or self._clean_off_floor(leg):
+                continue
+            leg, bad = self._clean_admit(m, leg)
+            if bad:
+                continue
+            job.queue.remove(j)
+            job.wait_line = job.wait_since = None
+            self._event("INFO", "CLEAN_LINE_AHEAD", f"line {j} before line {k}: {why}, "
+                        f"{holder} {gap:.2f} m from {node}", m.name)
+            return leg
+        return None
+
+    def _parked_blocker(self, why: str) -> str:
+        """clean_skip_parked: 줄을 막은 운반 로봇이 주문 없이 주차해 있으면 그 이름, 아니면 "".
+        주차 = PARKED 단계, 주차 칸 위(arrival_tolerance_m 안), 경로 · goal · 배차 · 호출 없음.
+        고장 중인 로봇은 복구로 움직일 수 있어 넘기지 않는다(전처럼 기다린 뒤 미룬다)."""
+        if not self.params.clean_skip_parked:
+            return ""
+        hit = _HELD.match(why) or _NEAR.match(why)
+        name = hit.group("robot") if hit else ""
+        other = self._robots.get(name)
+        if other is None or name in self._cleaners or not other.live:
+            return ""
+        if (other.phase != PARKED or other.route is not None or other.goal is not None
+                or other.dispatch is not None or other.called or other.node not in self.site.parking):
+            return ""
+        gap = math.dist((other.x, other.y), self.site.node_pose(other.node))
+        return name if gap <= self.params.arrival_tolerance_m else ""
+
+    def _clean_skip(self, m, job, k: int, why: str) -> None:
+        """줄 k를 미루지 않고 이 바퀴에서 바로 넘긴다. 못 한 줄은 미루기 상한을 넘긴 줄과 같이 다룬다."""
+        job.skipped.append(k)
+        self._event("WARN", "CLEAN_LINE_SKIPPED", f"line {k} gives up this lap at once: {why}", m.name)
+        self._avoid_retry_refused(m, job, k, why)
 
     def _clean_off_floor(self, leg) -> bool:
         """다리가 공유 구역이 아닌 지점을 지난다(R1): 기다려도 풀리지 않는다."""

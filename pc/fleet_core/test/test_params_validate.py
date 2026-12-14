@@ -51,7 +51,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # 돌아가는 다리 띠 반폭(12-13 14:30): 없으면 0(다른 우회 띠와 같은 반폭)
                                   "clean_avoid_detour_half_m",
                                   # 집 다리를 노드 길로(12-14): 없으면 끔
-                                  "clean_route_legs"})
+                                  "clean_route_legs",
+                                  # 줄 앞 기다림 두 스위치(12-14): 없으면 끔
+                                  "clean_wait_near_m", "clean_skip_parked"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
@@ -193,7 +195,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         "start_limit_s", "battery_low_pct", "nav_pass_m",
                                         "nav_turn_rps", "clean_edge_corner_radius_m",
                                         # 0이면 다른 우회 띠와 같은 반폭(12-13 14:30)
-                                        "clean_avoid_detour_half_m"})
+                                        "clean_avoid_detour_half_m",
+                                        # 0이면 멀리 있는 주인도 줄 앞에서 기다린다(12-14)
+                                        "clean_wait_near_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

@@ -291,7 +291,7 @@ def first_lap(ev):
 
 # ---- 판 하나 ----
 def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None,
-            trace: bool = False) -> dict:
+            trace: bool = False, rng_per_robot: bool = False) -> dict:
     from fake_robots.world.world import ZoneWorld
     from fleet_core.coverage import covered_by
 
@@ -300,7 +300,7 @@ def run_one(name: str, layout: str, kind: str, extra: dict, seed: int, maps=None
         robots[CLEANER] = "P-1"
     kwargs = {"orders": []} if kind == ALONE else {}
     w = ZoneWorld(layout=(maps or {}).get(layout, layout), seed=seed, robots=robots, overrides=dict(extra),
-                  cleaners=() if kind == NO_CLEANER else (CLEANER,), **kwargs)
+                  cleaners=() if kind == NO_CLEANER else (CLEANER,), rng_per_robot=rng_per_robot, **kwargs)
     cleaning = kind != NO_CLEANER
     transports = [n for n in robots if n != CLEANER]
     job = w.traffic._cleaners.get(CLEANER) if cleaning else None
@@ -581,6 +581,8 @@ def main(argv=None) -> int:
                     help="모든 조건에 더할 관제 파라미터(예: clean_band_from_plan=true). 여러 번 줄 수 있다")
     ap.add_argument("--trace", action="store_true",
                     help="STUCK과 5 s 넘는 청소 대기마다 막은 이유와 운반 로봇 상태를 json에 적는다")
+    ap.add_argument("--rng-per-robot", action="store_true",
+                    help="로봇마다 난수를 따로 쓴다(청소 판단만 바꾼 칸끼리 운반 로봇 흔들림을 맞춘다). 기본은 하나를 같이 씀")
     args = ap.parse_args(argv)
     chosen = [c for c in CONDITIONS if c[0] in args.conditions]
     # 지연을 재려면 같은 배치의 청소 없음 판이 있어야 한다
@@ -591,7 +593,7 @@ def main(argv=None) -> int:
     import yaml
     more = {key: yaml.safe_load(value) for key, value in (pair.split("=", 1) for pair in args.sets)}
     chosen = [(*c[:3], {**c[3], **more}) for c in chosen]
-    tasks = [(*c, seed, maps, args.trace) for c in chosen for seed in args.seeds]
+    tasks = [(*c, seed, maps, args.trace, args.rng_per_robot) for c in chosen for seed in args.seeds]
     with ProcessPoolExecutor(max_workers=args.jobs or None) as pool:
         runs = list(pool.map(_run, tasks))
     rows = summarize(runs)
@@ -600,7 +602,7 @@ def main(argv=None) -> int:
     if args.md:
         args.md.write_text(table + "\n", encoding="utf-8")
     if args.json:
-        args.json.write_text(json.dumps({"runs": runs, "rows": rows}, ensure_ascii=False,
+        args.json.write_text(json.dumps({"rng_per_robot": args.rng_per_robot, "runs": runs, "rows": rows}, ensure_ascii=False,
                                         indent=1), encoding="utf-8")
     return 0
 
