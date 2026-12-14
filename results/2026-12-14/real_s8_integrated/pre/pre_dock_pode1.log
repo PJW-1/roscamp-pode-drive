@@ -1,0 +1,4 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-14-20-15-30-749905-ane-GP75-Leopard-10SEK-657668
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [dock_server-1]: process started with pid [657680]
+[dock_server-1] [0m[INFO] [1797246931.888963208] [pode1.dock_server]: dock_server for pode1: action /pode1/dock, dry_run=False, debug_image=False, side_approach=visual, dock_markers=['WORK:1', 'OUTBOUND:3', 'P-1:2', 'P-2:2', 'P-3:2'][0m

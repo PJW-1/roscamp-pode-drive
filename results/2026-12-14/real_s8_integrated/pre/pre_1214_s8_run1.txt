@@ -1,0 +1,28 @@
+== 20:14:42 카메라 hz(기대 약 17)
+pode1 camera 17.211 Hz
+pode2 camera 17.141 Hz
+pode3 camera 17.187 Hz
+== 20:15:12 경로 보고 · 상태
+pode1 move_plan publishers 1 state LOCALIZING
+pode2 move_plan publishers 1 state IDLE
+pode3 move_plan publishers 1 state 
+== 20:15:29 로봇 쪽 Dock 서버(DOCK_STUB=1이면 /podeN/dock_fsm만)
+pode1: /pode1/dock_fsm 
+pode2: /pode2/dock_fsm 
+pode3: /pode3/dock_fsm 
+== 20:15:30 PC dock_server 단독(관제와 같은 dock.launch.py · dock.yaml)으로 /podeN/dock 서버 수
+pode1 /pode1/dock servers 1
+pode2 /pode2/dock servers 1
+pode3 /pode3/dock servers 1
+남음 657668, TERM
+남음 657669, TERM
+남음 657670, TERM
+== 20:15:43 온도 · throttled · 배터리(기록만)
+ssh: connect to host 192.168.0.200 port 22: No route to host
+pinky@192.168.0.200: 
+pinky@192.168.0.201: temp=75.4'C throttled=0xe0000 
+pinky@192.168.0.202: temp=70.6'C throttled=0x80000 
+pode1 battery=못 읽음 %
+pode2 battery=75.58999633789062 %
+pode3 battery=80.30999755859375 %
+== 20:15:57 판 전 확인 통과
