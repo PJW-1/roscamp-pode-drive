@@ -5,7 +5,7 @@
 구간: 청소 로봇의 CLEAN_LINE_WAIT 또는 CLEAN_LINE_DEFERRED(까닭에 로봇 이름이 있는 것)에서 시작해,
 그 청소 로봇의 다음 CLEAN_SENT · CLEAN_LINE_SKIPPED · CLEAN_LINE_WAIT · CLEAN_LINE_DEFERRED · CLEAN_LAP_DONE에서 끝난다(미룸 뒤 다시 보기까지의 시간도 넣는다).
 끝 사건 없이 기록이 끝나면 마지막 입력 시각에서 끝낸다.
-'주차' 셈은 고침 ②가 보는 까닭(`N is held by R`, `R stands near`)만, cleaning.py _parked_blocker와 같은 조건으로 센다.
+'주차' 셈은 고침 ②가 보는 까닭(`N is held by R`, `R stands near`)이고 공유 구역 밖을 지나지 않는 줄만, cleaning.py _parked_blocker와 같은 조건으로 센다.
 재생은 작업 폴더의 fleet_core · tools/replay.py로 하되 둘이 판에 쓴 d2c7a43f와 같을 때만 돌고, 재생 출력이 기록과 한 줄이라도 다르면 판정에 쓰지 않는다고 찍는다.
 """
 from __future__ import annotations
@@ -70,6 +70,11 @@ def main(path: str, cleaner: str = "pode2") -> None:
             return
         why = d["detail"].split(": ", 1)[-1]
         mine = bool(_HELD.match(why) or _NEAR.match(why))   # 고침 ②가 보는 까닭
+        k = re.match(r"line (\d+)", d["detail"])
+        if mine and k:
+            # 공유 구역 밖을 지나는 줄은 고침 ②가 보지 않는다(cleaning.py _clean_line)
+            leg = t._line_leg(t._robots[cleaner], t._cleaners[cleaner], int(k.group(1)))
+            mine = leg is not None and not t._clean_off_floor(leg)
         spot = getattr(o, "node", None)
         on_spot = (spot in t.site.parking and math.dist((o.x, o.y), t.site.node_pose(spot)) <= t.params.arrival_tolerance_m)
         busy = [k for k in ("route", "goal", "dispatch") if getattr(o, k, None) is not None]
