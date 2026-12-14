@@ -7,6 +7,7 @@
 #                         # LOC_TRUST=0 robots.sh start TAG 는 세 대 모두 시작 자리 확인(loc_trust, 기본 켬)을 끈다
 #                         # NAV_CTL · NAV_PLANNER · LOCAL_INFLATION을 주면 운반 로봇 start.sh 명령 앞에 붙인다(청소 로봇은 CLEANER_NAV=1일 때만)
 #                         # 청소 로봇(CLEANER)은 길 유지(PLAN_KEEP)를 끈 채 켠다. CLEANER_PLAN_KEEP=1이면 켠 채(운반 로봇과 같게)
+#                         # KEEP_TIMED=1이면 길 유지 시간 조건을 켠다(NAV_CTL과 같은 로봇에 붙고, 길 유지를 끈 청소 로봇에는 붙이지 않는다)
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
 # HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다)
@@ -72,7 +73,9 @@ nav_env() {
   local v
   NV= NVK=
   [ "$1" = "$CLEANER" ] && [ "${CLEANER_NAV:-}" != 1 ] && return 0
-  for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION; do
+  for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION KEEP_TIMED; do
+    # 길 유지를 끈 청소 로봇에 시간 조건을 붙이면 start.sh가 거절한다
+    [ "$v" = KEEP_TIMED ] && [ "$1" = "$CLEANER" ] && [ -n "${CK:-}" ] && continue
     [ -n "${!v:-}" ] && { NV+="$v=${!v} "; NVK+=" $v"; }
   done
   return 0
@@ -222,6 +225,8 @@ case ${1:-} in
     [[ -z ${LOCAL_INFLATION-} || ${LOCAL_INFLATION} =~ ^[0-9]+(\.[0-9]+)?,[0-9]+(\.[0-9]+)?$ ]] \
       || { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> e.g. 100,0.0875 (or unset)"; exit 2; }
     case ${CLEANER_NAV-} in ''|0|1) ;; *) echo "bad CLEANER_NAV: use 1 (or unset/0)"; exit 2 ;; esac
+    # 길 유지 시간 조건: 1이면 로봇 start.sh에 KEEP_TIMED=1을 붙이고, 비었거나 0이면 붙이지 않는다
+    case ${KEEP_TIMED-} in ''|0) KEEP_TIMED= ;; 1) ;; *) echo "bad KEEP_TIMED: use 1 (or unset/0)"; exit 2 ;; esac
     # 청소 로봇 start.sh 명령에만 PLAN_KEEP=0을 붙여 Nav2 goal 길 유지를 끈다(12-12 사용자 결정: 다시 보낸
     # goal에 오래된 지킨 길이 와 진열대 모서리에 닿음). CLEANER_PLAN_KEEP=1이면 붙이지 않는다
     case ${CLEANER_PLAN_KEEP-} in
@@ -236,7 +241,8 @@ case ${1:-} in
     rm -f "$ptmp"
     [ $prc = 0 ] || { echo "관제 params 확인이 거절함(fleet.sh도 같은 이유로 멈춘다): 아무 로봇도 켜지 않음"; exit 2; }
     echo "관제 params 확인: $PARAM_NOTE"
-    echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
+    echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}" \
+      "KEEP_TIMED=${KEEP_TIMED:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')"
     each nav_pre_one || { echo "주행 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then

@@ -184,6 +184,8 @@ def generate_launch_description():
     log = ["--ros-args", "--log-level", arg("log_level")]
     keep = Flag("plan_keep", arg("plan_keep"))
     keep_node = AndSubstitution(keep, Flag("plan_keep_node", arg("plan_keep_node")))
+    keep_params = [{"timed": ParameterValue(Flag("plan_keep_timed", arg("plan_keep_timed")),
+                                            value_type=bool)}]
 
     # ---- 라이프사이클 매니저 파라미터와 초기 위치 ----
     def manager_params(nodes, autostart=None):
@@ -297,7 +299,7 @@ def generate_launch_description():
     keep_delay = arg("plan_keep_delay_s")
     plan_keep = Node(
         package="pode_plan_keep", executable="plan_keep", name="plan_keep", output="screen",
-        arguments=log, respawn=True,
+        arguments=log, respawn=True, parameters=keep_params,
         condition=IfCondition(AndSubstitution(
             keep_node, PythonExpression(["float('", keep_delay, "') <= 0"]))))
 
@@ -312,7 +314,7 @@ def generate_launch_description():
             PushRosNamespace(ns), SetParameter("use_sim_time", sim),
             Node(package="pode_plan_keep", executable="plan_keep", name="plan_keep",
                  output="screen", arguments=["--ros-args", "--log-level", level],
-                 respawn=True)])])]
+                 respawn=True, parameters=keep_params)])])]
     avoidance = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([FindPackageShare(arg("avoidance_package")),
                                        AVOIDANCE_LAUNCH]),
@@ -398,6 +400,10 @@ def generate_launch_description():
                                           "behavior·bt_navigator를 compute_path_keep 서버가 보인"
                                           " 뒤에 켠다(bt_navigator가 트리를 읽다 실패하지 않게)."
                                           " false면 예전 순서(기다리지 않고 바로 켬)"),
+        DeclareLaunchArgument("plan_keep_timed", default_value="false",
+                              description="plan_keep:=true일 때 true면 길 유지 노드에 시간 조건"
+                                          "(막힘 hold_s · 되돌아감 return_s · 막힌 자리 memory_s)을"
+                                          " 켠다. false(기본)면 지금 규칙 그대로"),
         DeclareLaunchArgument("plan_keep_delay_s", default_value="0",
                               description="시험용(켜는 순서 경합 재현): 0보다 크면 길 유지 노드를"
                                           " 이만큼(초) 늦게 띄운다"),
