@@ -59,7 +59,8 @@ def test_off_a_robot_in_the_middle_aisle_gets_one_goal_to_q2(xy):
     assert first_nav_ends(world) == ["Q2"]
 
 
-@pytest.mark.parametrize("xy", [(1.05, 0.55), (0.80, 0.60), (1.15, 0.48), (0.34, 0.68)])
+# 서쪽 넓은 곳의 점은 12-14 O_IN · O_OUT을 y 0.64로 옮긴 뒤 두 노드에서 0.15 밖인 (0.295, 0.50)으로(전 (0.34, 0.68))
+@pytest.mark.parametrize("xy", [(1.05, 0.55), (0.80, 0.60), (1.15, 0.48), (0.295, 0.50)])
 def test_on_a_robot_where_the_two_ways_tie_goes_by_the_shelf_gap_first(xy):
     world = world_at(xy)
     go_to_work(world)

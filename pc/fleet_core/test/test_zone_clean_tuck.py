@@ -14,7 +14,7 @@ from fleet_core.common.params import load_params
 from fleet_core.traffic.zone.cleaning import LINE, TUCK, YIELD
 from test_zone_cleaning import CLEANER_NAME, World
 
-LINE_Y, TUCK_Y = 0.2375, 0.278  # 남쪽 통로 위쪽 줄, 진열대 면(0.364)에서 몸 옆면을 3 cm 띄운 자리
+LINE_Y, TUCK_Y = 0.2375, 0.258  # 남쪽 통로 위쪽 줄, 진열대 면(0.364)에서 몸 옆면을 5 cm 띄운 자리
 WAY = [(0.64, 0.24), (1.66, 0.15)]  # 운반 로봇 길: E-3에서 Q2로
 S = 0.05  # 줄 시작에서 이만큼 간 자리: 붙어 설 자리가 Q2 둘레 밖이다
 
@@ -111,7 +111,7 @@ def test_after_the_transport_is_gone_the_line_goes_on_from_ahead_of_the_tuck(mon
 
 
 def test_the_skipped_stretch_near_the_tuck_line_counts_as_cleaned(monkeypatch):
-    """줄에서 4.9 cm 옆으로 붙어 지난 구간은 청소 폭(반폭 5.6 cm) 안이라 빈틈으로 남기지 않는다."""
+    """줄에서 2.05 cm 옆으로 붙어 지난 구간은 청소 폭(반폭 5.6 cm) 안이라 빈틈으로 남기지 않는다."""
     w, t, m, other, k, a, b = _on_the_line(monkeypatch)
     assert t._clean_make_way(m, other, "test")
     w.out += t.take_output()
