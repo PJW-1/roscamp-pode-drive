@@ -90,10 +90,12 @@ nav_chk() {
   printf %s "$out"
 }
 
-# 원격 확인 조각: BAG_COSTMAP을 넘길 때 로봇 bag_record.sh의 주석 아닌 줄이 그 변수를 쓰는지 본다(옛 묶음은 조용히 무시한다)
+# 원격 확인 조각: BAG_COSTMAP을 넘길 때 로봇 bag_record.sh의 주석 아닌 줄이 그 변수를 펼치는지($BAG_COSTMAP · ${BAG_COSTMAP...}) 본다
+# (옛 묶음은 조용히 무시한다)
 bag_chk() {
+  local q='\$\{?BAG_COSTMAP([^A-Za-z0-9_]|$)'
   [ -n "$BC" ] || return 0
-  printf %s "; grep -v '^[[:space:]]*#' bag_record.sh | grep -q BAG_COSTMAP || { echo '이 로봇의 bag_record.sh는 BAG_COSTMAP을 쓰지 않는다: 출발하지 않음'; exit 1; }"
+  printf %s "; grep -v '^[[:space:]]*#' bag_record.sh | grep -qE '$q' || { echo '이 로봇의 bag_record.sh는 BAG_COSTMAP을 쓰지 않는다: 출발하지 않음'; exit 1; }"
 }
 
 # 사전 확인(아무것도 켜지 않음): 이 로봇에 넘길 스위치가 있으면 start.sh · bag_record.sh가 쓰는지 본다

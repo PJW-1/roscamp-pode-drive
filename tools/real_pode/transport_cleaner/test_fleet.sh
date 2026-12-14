@@ -280,7 +280,7 @@ go plain ROBOTS="pode2 pode3" CLEANER=pode2
 check "로봇 둘(rc $rc)" "$(started && has 'robots:=pode2 pode3' && has 'cleaners:=pode2' && has 'dock_wait_robots:=pode2 pode3' && echo 0 || echo 1)"
 go plain ROBOTS="pode3 pode2" CLEANER=pode1
 check "거절: 로봇 둘에 없는 CLEANER" "$(refused plain && echo 0 || echo 1)"
-for r in "pode2" "pode1 pode2 pode3 pode4"; do
+for r in "pode2" "pode1 pode2 pode3 pode4" "pode2 pode2" "pode1 pode1 pode2"; do
   go plain ROBOTS="$r"
   check "거절: 로봇 '$r'" "$(refused plain && echo 0 || echo 1)"
 done

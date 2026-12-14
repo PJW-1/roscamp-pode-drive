@@ -679,6 +679,11 @@ BAG_COSTMAP=1 run start t61e > "$root/out" 2>&1; rc=$?
 check "bag_record.sh가 BAG_COSTMAP을 안 쓰는 로봇이 있으면 아무 로봇도 안 켬(rc $rc)" \
   "$([ $rc = 1 ] && none_started && grep -q 'BAG_COSTMAP을 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
 setup
+printf '#!/usr/bin/env bash\necho "old kit: BAG_COSTMAP not supported"\nexit 0\n' > "$root/robot-c/nav2fleet_real/bag_record.sh"
+BAG_COSTMAP=1 run start t61h > "$root/out" 2>&1; rc=$?
+check "BAG_COSTMAP을 글자로만 적고 펼치지 않는 bag_record.sh도 거절한다(rc $rc)" \
+  "$([ $rc = 1 ] && none_started && grep -q 'BAG_COSTMAP을 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+setup
 printf 'BAG_COSTMAP=1\n' > "$root/bc.prof"
 PROFILE="$root/bc.prof" run start t61f > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
 check "프로필의 BAG_COSTMAP=1을 따른다(rc $rc)" "$([ $rc = 0 ] && [ "$(bc robot-b)" = 1 ] && echo 0 || echo 1)"

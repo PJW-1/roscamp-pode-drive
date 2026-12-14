@@ -21,6 +21,7 @@ names=${ROBOTS:-$(for pair in ${HOSTS:-}; do printf '%s ' "${pair%%=*}"; done)}
 names=$(echo $names)
 cleaner=${CLEANER:-pode2}
 [[ $names =~ ^pode[0-9]+\ pode[0-9]+(\ pode[0-9]+)?$ ]] || die "로봇 둘 또는 셋이 필요하다(HOSTS 또는 ROBOTS): '$names'"
+[ "$(tr ' ' '\n' <<< "$names" | sort -u | wc -l)" = "$(wc -w <<< "$names")" ] || die "같은 로봇 이름이 두 번 있다: '$names'"
 [[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 목록($names)에 없다"
 src="$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml"
 params="$runs/fleet_params_$TAG.yaml"
