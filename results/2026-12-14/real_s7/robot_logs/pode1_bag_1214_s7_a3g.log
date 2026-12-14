@@ -1,0 +1,25 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1797236396.312895468] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1797236396.312939283] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1797236396.330169164] [rosbag2_recorder]: Starting recording to 'bags/1214_s7_a3g'
+[INFO] [1797236396.338983235] [rosbag2_recorder]: Listening for topics...
+[INFO] [1797236396.339184200] [rosbag2_recorder]: Recording...
+[INFO] [1797236396.339054643] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1797236408.449565672] [rosbag2_recorder]: Subscribed to topic '/pode1/scan'
+[INFO] [1797236408.660622027] [rosbag2_recorder]: Subscribed to topic '/pode1/tf'
+[INFO] [1797236408.698873891] [rosbag2_recorder]: Subscribed to topic '/pode1/tf_static'
+[INFO] [1797236411.231108489] [rosbag2_recorder]: Subscribed to topic '/pode1/cmd_vel'
+[INFO] [1797236416.319108456] [rosbag2_recorder]: Subscribed to topic '/pode1/plan_kept'
+[INFO] [1797236418.147220123] [rosbag2_recorder]: Subscribed to topic '/pode1/state'
+[INFO] [1797236418.540815854] [rosbag2_recorder]: Subscribed to topic '/pode1/particle_cloud'
+[INFO] [1797236418.617143657] [rosbag2_recorder]: Subscribed to topic '/pode1/amcl_pose'
+[INFO] [1797236418.900082692] [rosbag2_recorder]: Subscribed to topic '/pode1/odom'
+[INFO] [1797236420.261463476] [rosbag2_recorder]: Subscribed to topic '/pode1/local_costmap/costmap'
+[INFO] [1797236420.479091211] [rosbag2_recorder]: Subscribed to topic '/pode1/local_costmap/costmap_updates'
+[INFO] [1797236424.394850491] [rosbag2_recorder]: Subscribed to topic '/pode1/global_costmap/costmap'
+[INFO] [1797236424.546905868] [rosbag2_recorder]: Subscribed to topic '/pode1/global_costmap/costmap_updates'
+[INFO] [1797236425.040265867] [rosbag2_recorder]: Subscribed to topic '/pode1/plan'
+[INFO] [1797236840.925802354] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1797236840.926371036] [rosbag2_recorder]: Pausing recording.
+[INFO] [1797236840.926530331] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797236840.954289907] [rosbag2_recorder]: Recording stopped
+[INFO] [1797236841.085829156] [rosbag2_recorder]: Event publisher thread: Exited

@@ -12,7 +12,8 @@ for h in $P2 $P1 $P3; do
   # 식힘 확인(판 전 기준 0): 온도 62 °C 이하, 지금 스로틀 · 저전압 비트(0xF) 0, 1분 부하 평균 1.0 미만
   read -r tc th l1 <<< "$(ssh $h 'vcgencmd measure_temp | grep -oE "[0-9.]+"; vcgencmd get_throttled | cut -d= -f2; cut -d" " -f1 /proc/loadavg' | tr '\n' ' ')"
   echo "  식힘 확인: ${tc} °C, throttled ${th}, load1 ${l1}"
-  python3 -c "import sys; t, th, l = float('$tc'), int('$th', 16), float('$l1'); sys.exit(0 if t <= 62.0 and th & 0xF == 0 and l < 1.0 else 1)" || { echo "  덜 식었다"; ok=0; }
+  python3 -c "import sys; t, th, l = float('$tc'), int('$th', 16), float('$l1'); sys.exit(0 if t <= 62.0 and th & 0xF == 0 and l < 1.0 else 1)" \
+    || { if [ "${COOL_SKIP:-}" = user ]; then echo "  덜 식었지만 사용자 결정으로 건너뜀(COOL_SKIP=user)"; else echo "  덜 식었다"; ok=0; fi; }
 done
 [ $ok = 1 ] || { echo "멈춤: 스택이나 ROS 프로세스가 남았거나 덜 식은 로봇이 있다"; exit 1; }
 echo "== $(date +%T) robots.sh start $TAG (PROFILE demo_1214.conf, NAV_CTL $NAV_CTL, domain $ROS_DOMAIN_ID)"
