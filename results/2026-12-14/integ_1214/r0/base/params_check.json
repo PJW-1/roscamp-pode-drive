@@ -1,0 +1,38 @@
+{
+ "item": "R0 params",
+ "source": "/home/pjw/gg_build/r1214/release/src/pc/fleet_core/fleet_core/data/fleet_params.yaml",
+ "copy": "/home/pjw/gz_runs/r1214/final_h4_4dd5aec36_b/r0/fleet_params_demo_1214.yaml",
+ "items": {
+  "copy loads with load_params": true,
+  "only the demo keys differ": true,
+  "values are the demo values": true,
+  "dock_front, dock_exit_replan, clean_avoid actually change": true,
+  "same line count, changed lines only the demo keys": true
+ },
+ "diff": {
+  "dock_front": [
+   true,
+   false
+  ],
+  "dock_exit_replan": [
+   false,
+   true
+  ],
+  "clean_max_laps": [
+   0,
+   1
+  ],
+  "clean_avoid": [
+   false,
+   true
+  ]
+ },
+ "changed_lines": [
+  "dock_front",
+  "dock_exit_replan",
+  "clean_max_laps",
+  "clean_avoid"
+ ],
+ "verdict": "PASS",
+ "fleet_core": "/home/pjw/gg_build/r1214/release/src/pc/fleet_core/fleet_core/__init__.py"
+}

@@ -1,0 +1,31 @@
+{
+ "item": "integ R0 params",
+ "copy": "/home/pjw/gz_runs/r1214/integ_1214a/r0/fleet_params_integ.yaml",
+ "diff": {
+  "dock_front": [
+   true,
+   false
+  ],
+  "dock_exit_replan": [
+   false,
+   true
+  ],
+  "clean_max_laps": [
+   0,
+   1
+  ],
+  "clean_avoid": [
+   false,
+   true
+  ],
+  "keepout_dynamic": [
+   false,
+   true
+  ],
+  "clean_conflict": [
+   "hold",
+   "predict"
+  ]
+ },
+ "verdict": "PASS"
+}

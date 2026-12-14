@@ -5,7 +5,10 @@ source $HOME/gg_build/r1214/release/src/install/setup.bash
 O=${O:-$HOME/gg_build/r1214/integ}
 [ -d $O ] && mv $O $O.old.$(date +%H%M%S)
 mkdir -p $O/src && tar -xf "$TAR" -C $O/src || exit 1
-cd $O/src && colcon build --packages-select "$@" 2>&1 | tail -6
+# 빌드가 실패하면 .built_head를 쓰지 않고 멈춘다(12-14 Codex: tail 파이프가 실패를 가렸다. 판에 쓴 사본에는 이 검사가 없었다)
+cd $O/src && colcon build --packages-select "$@" > $O/build.log 2>&1; rc=$?
+tail -6 $O/build.log
+[ $rc = 0 ] || { echo "colcon build failed rc=$rc, see $O/build.log"; exit 1; }
 echo "$HEAD" > $O/src/install/.built_head
 source $O/src/install/local_setup.bash
 python3 -c "import fleet_core; print(fleet_core.__file__)"

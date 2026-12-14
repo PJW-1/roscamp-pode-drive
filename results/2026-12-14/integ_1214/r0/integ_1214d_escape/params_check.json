@@ -1,0 +1,56 @@
+{
+ "item": "escape R0 params",
+ "copy": "/home/pjw/gz_runs/r1214/integ_1214d_escape/r0/fleet_params_integ.yaml",
+ "diff": {
+  "dock_front": [
+   true,
+   false
+  ],
+  "dock_exit_replan": [
+   false,
+   true
+  ],
+  "clean_max_laps": [
+   0,
+   1
+  ],
+  "clean_avoid": [
+   false,
+   true
+  ],
+  "keepout_dynamic": [
+   false,
+   true
+  ],
+  "clean_conflict": [
+   "hold",
+   "predict"
+  ],
+  "clean_predict_dead_end": [
+   true,
+   false
+  ],
+  "clean_escape_path": [
+   [],
+   [
+    [
+     1.675,
+     0.3375
+    ],
+    [
+     1.677,
+     0.47
+    ],
+    [
+     1.6,
+     0.5375
+    ],
+    [
+     1.45,
+     0.5375
+    ]
+   ]
+  ]
+ },
+ "verdict": "PASS"
+}
