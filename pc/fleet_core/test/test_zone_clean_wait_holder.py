@@ -70,6 +70,22 @@ def test_a_far_holder_lets_a_free_line_go_first(monkeypatch):
     assert not w.events("CLEAN_LINE_DEFERRED")
 
 
+def test_a_line_sent_first_passes_the_same_checks_and_takes_its_nodes(monkeypatch):
+    """뒤쪽 후보도 같은 겹침 검사를 거친다: pode1 옆을 지나는 줄 2 · 3은 건너뛰고 빈 줄 5를 보내며, 그 지점을 쥔다."""
+    w = _ready(clean_wait_near_m=0.5)
+    job = w.job
+    job.queue = [LINE_Q2, 2, 3, 5] + [i for i in job.queue if i not in (LINE_Q2, 2, 3, 5)]
+    _hold_q2(w, w.site.node_pose("O_OUT"), monkeypatch)  # pode1이 O_OUT에 서 있어 줄 2 · 3 옆이다
+    _run(w, 1.0)
+    ahead = _ahead(w)
+    assert len(ahead) == 1 and ahead[0].detail.startswith(f"line 5 before line {LINE_Q2}: ")
+    sent = _lines_sent(w)
+    assert len(sent) == 1 and sent[0].detail.startswith("line 5 ")
+    leg = w.job.leg
+    assert leg.line == 5 and set(leg.nodes) <= set(w.t.grants.nodes_of(CLEANER_NAME))
+    assert w.job.queue[:3] == [LINE_Q2, 2, 3] and not w.events("CLEAN_LINE_DEFERRED")
+
+
 def test_the_switch_off_keeps_waiting_for_a_far_holder(monkeypatch):
     w = _ready()
     _head(w, LINE_Q2)

@@ -524,7 +524,8 @@ class Cleaning(CleanAvoid):
 
     def _parked_blocker(self, why: str) -> str:
         """clean_skip_parked: 줄을 막은 운반 로봇이 주문 없이 주차해 있으면 그 이름, 아니면 "".
-        주차 = PARKED 단계, 주차 칸 위(arrival_tolerance_m 안), 경로 · goal · 배차 · 호출 없음."""
+        주차 = PARKED 단계, 주차 칸 위(arrival_tolerance_m 안), 경로 · goal · 배차 · 호출 없음.
+        고장 중인 로봇은 복구로 움직일 수 있어 넘기지 않는다(전처럼 기다린 뒤 미룬다)."""
         if not self.params.clean_skip_parked:
             return ""
         hit = _HELD.match(why) or _NEAR.match(why)
