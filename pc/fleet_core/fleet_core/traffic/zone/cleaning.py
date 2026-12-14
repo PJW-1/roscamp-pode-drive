@@ -1747,6 +1747,9 @@ class Cleaning(CleanAvoid):
         self._clear_goal(m)
         job.goal_id = None
         self._clean_release(m, job, ended=True)
+        if job.home_docking:
+            self._home_dock_failed(m, job, reason)
+            return
         self._goal_failed(m, reason)
 
     def _clean_not_sent(self, m, goal_id) -> None:
@@ -1764,6 +1767,11 @@ class Cleaning(CleanAvoid):
 
     def _clean_lost(self, m, goal_id) -> None:
         job = self._cleaners[m.name]
+        if self._live(m, job, goal_id) and job.home_docking:
+            # 도킹 노드에서 아직 돌 수 있다: 거두고 나서 앞 자리로 돌아간다
+            self._clean_cancel(m, job)
+            self._home_dock_failed(m, job, "DOCK_LOST")
+            return
         if self._live(m, job, goal_id):
             self._clear_goal(m)
             job.goal_id = None

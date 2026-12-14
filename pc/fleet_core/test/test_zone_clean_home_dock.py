@@ -9,7 +9,7 @@ import math
 from dataclasses import replace
 
 import pytest
-from fleet_core.common.commands import DockCmd, RetreatCmd
+from fleet_core.common.commands import CancelCmd, DockCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.traffic.zone.controller import ZoneTraffic
 from test_zone_cleaning import CLEANER_NAME, World
@@ -165,3 +165,44 @@ def test_a_dock_success_while_still_at_the_front_is_not_an_arrival():
         w.step()
     assert not w.events("CLEAN_LAP_DONE")
     assert w.events("CLEAN_HOME_DOCK_FAILED")
+
+
+def test_a_slow_cleaner_dock_waits_the_dock_stall_time_not_the_move_stall_time():
+    """찾기 · 180° 돌기처럼 자리가 그대로인 단계도 도킹이다: 운반 도킹과 같은 dock_stall_s를 쓴다."""
+    w = HomeDockWorld()
+    to_bay(w)
+    dock = w.docks()[-1]
+    for _ in range(int((w.params.stall_s + 3) / 0.1)):
+        w.step()
+    assert not w.events("GOAL_STALLED")
+    assert w.job.goal_id == dock.goal_id
+
+
+def test_a_cleaner_dock_with_no_movement_past_the_dock_stall_time_is_stalled():
+    w = HomeDockWorld()
+    to_bay(w)
+    for _ in range(int((w.params.dock_stall_s + 3) / 0.1)):
+        w.step()
+    assert w.events("GOAL_STALLED")
+
+
+def test_a_rejected_home_dock_counts_as_a_dock_failure():
+    w = HomeDockWorld()
+    to_bay(w)
+    w.t.on_goal_rejected(CLEANER_NAME, w.docks()[-1].goal_id)
+    w.out += w.t.take_output()
+    assert w.events("CLEAN_HOME_DOCK_FAILED")
+    assert w.job.stage == "back"
+
+
+def test_a_lost_home_dock_is_cancelled_before_going_back():
+    """결과를 잃은 도킹은 도킹 노드에서 아직 돌 수 있다: 거두고 나서 앞 자리로 돌아간다."""
+    w = HomeDockWorld()
+    to_bay(w)
+    dock = w.docks()[-1]
+    w.t.on_goal_lost(CLEANER_NAME, dock.goal_id)
+    w.out += w.t.take_output()
+    cancels = [o for o in w.out if isinstance(o, CancelCmd) and o.robot == CLEANER_NAME]
+    assert [c.goal_id for c in cancels] == [dock.goal_id]
+    assert w.events("CLEAN_HOME_DOCK_FAILED")
+    assert w.job.stage == "back"
