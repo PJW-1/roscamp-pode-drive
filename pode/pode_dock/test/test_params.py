@@ -28,6 +28,8 @@ def test_yaml_matches_params_table():
         assert values[name] == SITE_VALUES.get(name, default), name
     DockParams(**values)
     parse_dock_markers(values["dock_markers"])
+    # 코드 기본값은 #67 그대로
+    assert defaults["dock_markers"] == [] and defaults["approach_forward_front_m"] == 0.10
 
 
 def test_safety_values_are_not_loosened():
