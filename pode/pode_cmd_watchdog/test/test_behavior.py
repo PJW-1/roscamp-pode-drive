@@ -101,6 +101,7 @@ def test_no_zero_while_commands_arrive(make, impl):
     for _ in range(30):
         r.send()
         r.spin(0.1)
+    assert r.proc.poll() is None, "watchdog ended"
     assert not r.zeros
 
 
@@ -108,6 +109,7 @@ def test_no_zero_while_commands_arrive(make, impl):
 def test_no_zero_without_commands(make, impl):
     r = make(impl)
     r.spin(1.5)
+    assert r.proc.poll() is None, "watchdog ended"
     assert not r.zeros
 
 
