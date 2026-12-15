@@ -80,4 +80,4 @@
 - `criteria.md`, `rot_judge.py`, `test_rot_judge.py`, `control_s8/`: 판 전 기준 · 판정 · 대조.
 - `scripts/`: `run_rot.sh`(판 하나), `rot_leg.py`(다리 보내기), `robot_patch.py`(로봇 값 바꾸기 · 되돌리기, ssh 표준 입력으로만 돎).
 - `runs/`: 판 로그, 다리 시각, 판정 창, 판정 결과.
-- `robot/1215_rot_a/`: 로봇 bag(mcap 11 MB, 90 MB보다 작아 나누지 않음). `robot/launch_1215_rot_a.log`, `robot/bag_1215_rot_a.log`.
+- `robot/1215_rot_a/1215_rot_a_0.mcap.zst`: 로봇 bag(풀면 mcap 11 MB, 90 MB보다 작아 나누지 않음, 저장소에는 zstd로 줄여 1.4 MB). `zstd -d`로 풀어 `metadata.yaml`과 같은 폴더에 두면 `ros2 bag`으로 읽는다. `robot/launch_1215_rot_a.log`, `robot/bag_1215_rot_a.log`.
