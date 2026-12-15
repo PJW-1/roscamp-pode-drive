@@ -1,0 +1,4 @@
+run,status,secs,end_x,end_y,end_yaw_deg,dist_goal_m,max_x,stops_10s,detour_on,progress_fail,optimizer_fail,clear_cart,clear_pode,clear_cans,clock_offset_s,zigzag
+1,TIMEOUT,92.0,0.959,0.558,14.6,0.686,1.006,4,0,5,3,0.031,0.043,0.336,0.36,0
+2,CANCELED,6.0,0.683,0.556,-19.5,0.962,0.683,0,0,0,0,0.068,0.363,0.646,1.206,0
+3,TIMEOUT,92.1,0.985,0.607,-25.6,0.662,1.017,3,0,4,5,0.000,0.035,0.315,0.351,0

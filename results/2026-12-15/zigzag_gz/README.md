@@ -99,4 +99,4 @@ bash results/2026-12-15/zigzag_gz/scripts/run.sh report  # 셈만 다시
 
 ## 6. 결과
 
-(판 뒤에 적는다)
+돌리지 않았다. 사용자 결정(12-15 저녁): Gazebo 판 대신 바로 실물로 했다. 결과는 `../zigzag_real/README.md` 5절.

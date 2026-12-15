@@ -1,0 +1,55 @@
+17:56:37 == 올림 1215_zz2: pode2 NAV_CTL=a3g AISLE_FIRST=1(stall_s 1e9, 우회 끔) NO_JSP=1, 자리 P-1 (0.12, 0.10, 90°), 커밋 325874c3c
+17:56:37 로봇 온도 temp=59.9'C throttled=0x0 
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1215_zz2 (pid 19846), log logs/bag_1215_zz2.log
+1
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 20076), log /home/pinky/nav2fleet_real/logs/launch_175649.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+17:56:49 Nav2가 뜨기를 기다린다(최대 180 s)
+17:57:19 IDLE
+17:57:21 aisle_first 설치본 되돌림 md5 a8944174468c1503e54c4eed8eec5202
+17:57:21 [aisle_first-8] [INFO] [1797325025.488335896] [pode2.aisle_first]: aisle_first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=1000000000.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait
+17:57:28 배터리 92.12999725341797 % (기록만)
+controller_selector <- FollowPathMPPI_G_settle_A3_e_f_g
+17:57:30 올림 끝
+17:57:44 == 판 1: initialpose P-1
+17:57:51 시작 자세(tf x y yaw): 0.118 0.097 1.5654
+17:57:53 시계 차이(로봇 − PC, s): 0.36 왕복 0.726
+1215_zz2_r1_e1,follow,FollowPath,1797325076.077,1797325077.213,1.1,SUCCEEDED,0.118,0.097,89.7
+controller_selector <- FollowPathMPPI_G_settle_A3_e_f_g
+1215_zz2_r1_oin,nav,(BT),1797325082.642,1797325090.489,7.8,SUCCEEDED,0.119,0.200,89.0
+17:58:15 O_IN 자세(tf): 0.483 0.616 -0.0041
+1215_zz2_r1,nav,(BT),1797325098.540,1797325190.577,92.0,TIMEOUT,0.483,0.616,-0.2
+17:59:50 판 1 다리(O_IN → M_E) 실패(기록, 로봇은 멈춘 자리에 둔다)
+17:59:53 판 1 끝 자세(tf): 0.959 0.558 0.2542
+18:02:16 == 판 2: initialpose P-1
+18:02:24 시작 자세(tf x y yaw): 0.115 0.093 1.5723
+18:02:27 시계 차이(로봇 − PC, s): 1.206 왕복 2.444
+1215_zz2_r2_e1,follow,FollowPath,1797325350.012,1797325351.192,1.2,SUCCEEDED,0.115,0.093,90.1
+controller_selector <- FollowPathMPPI_G_settle_A3_e_f_g
+1215_zz2_r2_oin,nav,(BT),1797325356.608,1797325365.171,8.6,SUCCEEDED,0.118,0.201,87.3
+18:02:50 O_IN 자세(tf): 0.511 0.589 -0.0515
+1215_zz2_r2,nav,(BT),1797325372.776,1797325378.793,6.0,CANCELED,0.511,0.589,-2.9
+18:02:58 판 2 다리(O_IN → M_E) 실패(기록, 로봇은 멈춘 자리에 둔다)
+18:03:10 사용자 '멈춰바': navigate_to_pose · follow_path 취소, cmd_vel 0, 판 2 다리 스크립트 멈춤
+18:05:29 == 판 3: initialpose P-1
+18:05:36 시작 자세(tf x y yaw): 0.119 0.095 1.5671
+18:05:38 시계 차이(로봇 − PC, s): 0.351 왕복 0.708
+1215_zz2_r3_e1,follow,FollowPath,1797325540.776,1797325541.891,1.1,SUCCEEDED,0.119,0.095,89.8
+controller_selector <- FollowPathMPPI_G_settle_A3_e_f_g
+1215_zz2_r3_oin,nav,(BT),1797325546.839,1797325554.282,7.4,SUCCEEDED,0.120,0.202,89.2
+18:05:59 O_IN 자세(tf): 0.485 0.615 -0.0127
+1215_zz2_r3,nav,(BT),1797325561.639,1797325653.777,92.1,TIMEOUT,0.485,0.615,-0.7
+18:07:33 판 3 다리(O_IN → M_E) 실패(기록, 로봇은 멈춘 자리에 둔다)
+18:07:36 판 3 끝 자세(tf): 0.985 0.607 -0.4469
+18:07:58 사용자 '정지해': goal 취소 · cmd_vel 0 (판 3은 이미 시간 초과로 끝난 뒤)
+18:08:31 == 내림 1215_zz2
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_zz2
+stopped
+18:08:40 로봇 ROS 프로세스: 0
+18:08:49 bag 가져옴: robot/1215_zz2
+18:08:50 == 끝 1215_zz2
