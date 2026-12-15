@@ -1,0 +1,7 @@
+nav_lean,turn,states_before,seconds_to_notice
+false,1,active/active/active,4.09
+true,1,active/active/active,4.11
+false,2,active/active/active,4.07
+true,2,active/active/active,4.07
+false,3,active/active/active,4.01
+true,3,active/active/active,3.68

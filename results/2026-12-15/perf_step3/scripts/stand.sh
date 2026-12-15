@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# 서 있기: pode3가 P-3에 선 채 끔 → 켬을 150 s씩. 움직임 없음
+set -uo pipefail
+source "$(dirname "$0")/common.sh"
+pc_env || exit 1
+r=pode3 TAG=${TAG:-1215_s3stand}
+MATCH=(component_container pode_fsm lib/pinky_bringup/bringup battery_publisher robot_state_publisher
+  sllidar_node cmd_watchdog lib/pode_plan_keep/plan_keep lib/pode_peer_obstacles lib/pode_aisle_first
+  gst-launch "bag record" "bin/ros2 launch" cpu_log.py)
+[ "$(busy $r)" = 0 ] || { say "$r에 도는 것이 있음: 시작하지 않음"; exit 1; }
+say "== 서 있기 $(git -C "$KIT" rev-parse --short HEAD), 로봇 $(on $r 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT; vcgencmd measure_temp' | tr '\n' ' ')"
+ds_up
+cell() {  # cell <이름> <더할 스위치>
+  local args= m
+  for m in "${MATCH[@]}"; do args+=" --match '$m'"; done
+  say "== 칸 $1 ${2:-(시연 프로필 그대로)}"
+  on $r "$2 ./bag_record.sh start $r ${TAG}_$1" 2>&1 | tee -a "$LOG"
+  on $r "$2 NAV_CTL=a3g AISLE_FIRST=1 NO_JSP=1 DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh $r 0.64 0.10 1.5708" 2>&1 | tee -a "$LOG"
+  [ "${PIPESTATUS[0]}" = 0 ] && wait_idle $r 180 || return 1
+  camera_up $r; sleep 40
+  on $r "date +%T > logs/s3_$1.start; python3 cpu_log.py --out logs/s3_$1.csv --duration 150$args" > "$RAW/cpu_$1.log" 2>&1
+  for t in tf tf_static odom pose_relay bond bond_navigation; do
+    echo "$1 $t $(timeout 14 ros2 topic hz "/$r/$t" --window 5000 2> /dev/null | grep 'average rate' | tail -1)" | tee -a "$RAW/hz.txt"
+  done
+  on $r "vcgencmd measure_temp; vcgencmd get_throttled; ps -eo pid,pcpu,args --sort=-pcpu | head -25" > "$RAW/ps_$1.txt"
+  scp -q "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/logs/s3_$1.*" "$RAW/"
+  say "칸 $1 끝: state '$(state $r)', csv $(wc -l < "$RAW/s3_$1.csv") 줄"
+}
+down() {
+  on $r "./stop.sh; ./bag_record.sh stop" 2>&1 | tee -a "$LOG"
+  [ "$(on $r "pgrep -fc '[r]eal_pode.launch.py'")" = 0 ]
+}
+rc=0
+cell off "" || rc=1
+down || rc=2
+if [ $rc = 0 ]; then cell on "$LEAN" || rc=1; down || rc=2; fi
+camera_down $r
+mkdir -p "$D/robot"
+for c in off on; do scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/bags/${TAG}_$c" "$D/robot/" 2> /dev/null; done
+python3 "$KIT/tools/perf/cpu_summary.py" "$RAW"/s3_*.csv | tee "$RAW/stand_summary.txt"
+say "== 서 있기 끝 rc $rc, 남은 프로세스 $(busy $r)"
+exit $rc
