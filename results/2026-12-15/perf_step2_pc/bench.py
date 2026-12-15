@@ -87,6 +87,13 @@ def cpu_s(pids):
     return total / TICK
 
 
+def stop(group, sig):
+    try:
+        os.killpg(group, sig)
+    except ProcessLookupError:
+        pass
+
+
 def run_cell(name, inputs, turn, out):
     inputs.empty, *switches = CELLS[name]
     procs = {k: subprocess.Popen(c, start_new_session=True, stdout=subprocess.DEVNULL,
@@ -104,12 +111,13 @@ def run_cell(name, inputs, turn, out):
         out.flush()
     finally:
         for p in procs.values():  # 내가 띄운 세션만 끝낸다
-            os.killpg(p.pid, signal.SIGINT)
+            stop(p.pid, signal.SIGINT)
         for p in procs.values():
             try:
                 p.wait(8)
             except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGKILL)
+                pass
+            stop(p.pid, signal.SIGKILL)  # 겉껍질이 먼저 끝나고 남은 자식까지
         time.sleep(2)
 
 

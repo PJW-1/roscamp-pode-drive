@@ -42,7 +42,7 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "aisle_first", "pose_relay")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
-            "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust", "lean_timers")
+            "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
@@ -60,9 +60,10 @@ def _fsm(context):
     # plan_keep을 선언하지 않고 _fsm만 부르는 launch는 기본(켬)과 같다
     keep = context.launch_configurations.get("plan_keep", "true")
     given["move_plan_source_topic"] = "plan_kept" if keep.strip().lower() == "true" else "plan"
-    # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다
-    relay = value("pose_relay").strip().lower() == "true"
-    given["pose_relay_topic"] = "pose_relay" if relay else ""
+    # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 두 스위치 모두 선언하지 않은 launch에서는 끔
+    relay = context.launch_configurations.get("pose_relay", "false")
+    given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
+    given["lean_timers"] = context.launch_configurations.get("lean_timers", "false")
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""

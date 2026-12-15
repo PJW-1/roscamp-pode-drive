@@ -1,0 +1,1 @@
+[INFO] [1797312366.335335934] [pode3.aisle_first]: aisle_first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=5.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait, pose pose_relay_slow

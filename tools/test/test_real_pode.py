@@ -236,6 +236,9 @@ def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type
         plan_keep=plan_keep, pose_relay=pose_relay, lean_timers=lean_timers)
     if plan_keep is None:  # plan_keep을 선언하지 않은 launch(예: PROBE_LAUNCH)를 흉내 낸다
         ctx.launch_configurations.pop("plan_keep")
+    for name, given in (("pose_relay", pose_relay), ("lean_timers", lean_timers)):
+        if given is None:
+            ctx.launch_configurations.pop(name)
     return mod._fsm(ctx), ctx
 
 
@@ -2061,7 +2064,8 @@ def test_start_lean_switches_off_pass_nothing(tmp_path, value):
 
 @pytest.mark.parametrize("name", LEAN)
 def test_start_passes_each_lean_switch(tmp_path, name):
-    env = {**_built(tmp_path, *LEAN_PACKAGES.values()), name: "1"}
+    # 그 스위치가 쓰는 패키지만 있으면 된다(FSM_LEAN은 새 패키지가 필요 없다)
+    env = {**_built(tmp_path, *[p for k, p in LEAN_PACKAGES.items() if k == name]), name: "1"}
     run, args = _start_args(tmp_path, env)
     assert run.returncode == 0, run.stdout + run.stderr
     assert _lean_args(args) == [LEAN[name]]
@@ -2104,7 +2108,6 @@ def test_launch_lean_arguments_are_off_by_default():
     for name in ("pose_relay", "lean_timers", "watchdog_cpp"):
         assert _declared_default(name) == "false"
     assert "pose_relay" in _constant("NAV2_ARGS")
-    assert "lean_timers" in _constant("FSM_ARGS")
 
 
 def _fsm_given(**kwargs):
@@ -2118,6 +2121,12 @@ def test_launch_gives_the_fsm_the_relay_topic_only_when_on():
     assert _fsm_given()["pose_relay_topic"] == ""
     assert _fsm_given(pose_relay="true")["pose_relay_topic"] == "pose_relay"
     assert _fsm_given(lean_timers="true")["lean_timers"] == "true"
+
+
+def test_fsm_works_in_a_launch_without_the_lean_arguments():
+    # _fsm만 부르는 launch(PROBE_LAUNCH)는 새 인자를 선언하지 않는다: 끔과 같다
+    given = _fsm_given(pose_relay=None, lean_timers=None)
+    assert given["pose_relay_topic"] == "" and given["lean_timers"] == "false"
 
 
 @pytest.mark.parametrize("cpp", ["false", "true"])
