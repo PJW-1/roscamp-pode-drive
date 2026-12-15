@@ -1,0 +1,5 @@
+3946f11ef49f943dd6b4377276845f01  bags/1214_s8_run1/metadata.yaml
+7efd1f24ec3d5d5dc4df8f6abb7c021b  bags/1214_s8_int1/metadata.yaml
+c15e38c2bafd8743e14a8869cb74f54c  bags/1214_s8_int1/1214_s8_int1_0.mcap
+dfa0bf5db4c1f9da8e17249bef6422e2  bags/1214_s8_run1/1214_s8_run1_1.mcap
+f6b7556690765f03062243bca860529d  bags/1214_s8_run1/1214_s8_run1_0.mcap

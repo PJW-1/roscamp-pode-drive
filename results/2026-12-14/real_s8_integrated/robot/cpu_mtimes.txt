@@ -1,0 +1,4 @@
+1797247781 /home/pinky/nav2fleet_real/logs/cpu_1214_s8_run1.csv
+1797246732 /home/pinky/nav2fleet_real/logs/cpu_1214_s8_run1.log
+1797247781 /home/pinky/nav2fleet_real/logs/cpu_1214_s8_run1.csv
+1797246823 /home/pinky/nav2fleet_real/logs/cpu_1214_s8_run1.log

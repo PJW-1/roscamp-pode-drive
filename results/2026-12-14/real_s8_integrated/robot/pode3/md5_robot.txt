@@ -1,0 +1,3 @@
+4baade8c1ce3d31422fb92232a988c20  bags/1214_s8_run1/1214_s8_run1_1.mcap
+5de4f3a604d5764f6c934f9137a158db  bags/1214_s8_run1/1214_s8_run1_0.mcap
+89346dccf4f6587531b07eb46532a96f  bags/1214_s8_run1/metadata.yaml
