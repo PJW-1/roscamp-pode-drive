@@ -2032,7 +2032,7 @@ def test_no_motion_start_refuses_no_joint_states(tmp_path):
 
 # ---- CPU 줄이기 스위치: POSE_RELAY · FSM_LEAN · WATCHDOG_CPP (모두 기본 끔) ----
 LEAN = {"POSE_RELAY": "pose_relay:=true", "FSM_LEAN": "lean_timers:=true",
-        "WATCHDOG_CPP": "watchdog_cpp:=true"}
+        "WATCHDOG_CPP": "watchdog_cpp:=true", "NAV_LEAN": "nav_lean:=true"}
 LEAN_PACKAGES = {"POSE_RELAY": "pode_pose_relay", "WATCHDOG_CPP": "pode_cmd_watchdog"}
 LEAN_PROGRAMS = {"pode_pose_relay": "pose_relay", "pode_cmd_watchdog": "cmd_watchdog"}
 
@@ -2105,9 +2105,9 @@ def test_no_motion_start_refuses_lean_switches(tmp_path, name):
 
 
 def test_launch_lean_arguments_are_off_by_default():
-    for name in ("pose_relay", "lean_timers", "watchdog_cpp"):
+    for name in ("pose_relay", "lean_timers", "watchdog_cpp", "nav_lean"):
         assert _declared_default(name) == "false"
-    assert "pose_relay" in _constant("NAV2_ARGS")
+    assert {"pose_relay", "nav_lean"} <= set(_constant("NAV2_ARGS"))
 
 
 def _fsm_given(**kwargs):
@@ -2150,3 +2150,54 @@ def test_launch_starts_exactly_one_watchdog(cpp):
 
 def test_deploy_copies_the_lean_packages():
     assert {f"pode/{p}" for p in LEAN_PACKAGES.values()} <= set(_deploy_packages())
+
+
+# ---- stop.sh: TERM에 안 끝나는 것 정리 ----
+def _stubborn_group(tmp_path, *names):
+    """launch는 TERM에 끝나고 names는 TERM을 무시하는 그룹. names의 pid 목록을 준다."""
+    shutil.copy(KIT / "stop.sh", tmp_path)
+    (tmp_path / "logs").mkdir()
+    deaf = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(90)"
+    (tmp_path / "group.sh").write_text(
+        "".join(f"{sys.executable} -c '{deaf}' {n} &\necho $! >> {tmp_path}/pids\n" for n in names)
+        + f"exec {sys.executable} -c 'import time; time.sleep(90)' real_pode.launch.py\n")
+    pid = int(subprocess.run(
+        ["bash", "-c", f"setsid bash {tmp_path}/group.sh > /dev/null 2>&1 & echo $!"],
+        capture_output=True, text=True, check=True).stdout)
+    (tmp_path / "logs" / "launch.pid").write_text(str(pid))
+    time.sleep(1.0)
+    return [int(p) for p in (tmp_path / "pids").read_text().split()]
+
+
+def _run_stop(tmp_path):
+    return subprocess.run(["bash", str(tmp_path / "stop.sh")], capture_output=True, text=True,
+                          timeout=60)
+
+
+def _kill_all(pids):
+    for pid in pids:
+        if _alive(pid):
+            os.kill(pid, 9)
+
+
+def test_stop_ends_processes_that_ignore_term(tmp_path):
+    # composition 끔 스택에서 plan_keep · map_server_fine이 TERM 뒤에도 남았다
+    pids = _stubborn_group(tmp_path, "plan_keep", "map_server")
+    try:
+        run = _run_stop(tmp_path)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert "killed" in run.stdout and "plan_keep" in run.stdout
+        assert not any(_alive(p) for p in pids)
+    finally:
+        _kill_all(pids)
+
+
+def test_stop_never_kills_anything_while_the_motor_driver_is_alive(tmp_path):
+    # 바퀴를 모는 bringup이 남았으면 강제로 끝내지 않고(감시 노드도) 실패로 알린다
+    pids = _stubborn_group(tmp_path, "/opt/ws/lib/pinky_bringup/bringup", "cmd_watchdog")
+    try:
+        run = _run_stop(tmp_path)
+        assert run.returncode == 1 and "still alive" in run.stdout, run.stdout + run.stderr
+        assert all(_alive(p) for p in pids)
+    finally:
+        _kill_all(pids)
