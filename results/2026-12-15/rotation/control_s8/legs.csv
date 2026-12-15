@@ -1,0 +1,15 @@
+# 12-14 8단계 pode3 다리. 이름,종류,t0,t1[,gx,gy] (epoch s)
+# 시작 · 끝 정하는 법(관제 기록 fleet_1214_s8_run1.jsonl + bag):
+#  turn 시작 = 그 nav_goal의 첫 /pode3/plan bag 시각(follow_path 동안은 /plan이 안 나온다).
+#    관제 기록의 seq 바뀜(on_move_feedback)보다 0.07~0.2 s 앞이다(로봇 쪽 사건이 먼저).
+#  turn 끝 = 관제 기록 SEGMENT_DONE "seq 2 (nav_goal)" 시각. O3은 SEGMENT_DONE이 없어
+#    ZONE_MARKED_BLOCKED(E-3->Q2) + 목표 취소 시각(goal 79 CANCELED 직전)을 끝으로 둔다.
+#  o_exit 시작 = 관제 MoveOrderCmd(base 1 follow_path O -> O_OUT) 시각, 끝 = 뒤 nav_goal 첫 /plan 시각.
+#  o_exit 목표 = O_OUT (0.20, 0.64). turn 목표 = 그 시각에 가장 최근 받은 /plan 끝점(Q2 또는 E-2).
+a_first_Q2,turn,1797247012.549,1797247026.02
+O1_exit,o_exit,1797247102.91,1797247107.913,0.20,0.64
+O1_Q2,turn,1797247107.913,1797247142.31
+O2_exit,o_exit,1797247221.01,1797247226.635,0.20,0.64
+O2_E2,turn,1797247226.635,1797247234.61
+O3_exit,o_exit,1797247377.61,1797247383.271,0.20,0.64
+O3_Q2,turn,1797247383.271,1797247441.41
