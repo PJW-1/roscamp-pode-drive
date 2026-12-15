@@ -12,6 +12,7 @@ from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.node import Node
 
 from service_bridge.core.central_watch import CentralWatch
+from service_bridge.core.close import record_acks
 from service_bridge.core.run_mode import RunModeSync, read_run_mode
 
 TICK_SEC = 1.0           # DB를 읽는 주기
@@ -64,6 +65,7 @@ class RunModeSender:
             try:
                 with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                     self._want = read_run_mode(conn)
+                    self._record_acks(conn)
             except Exception as e:  # 지난 값을 그대로 쓴다. 한 번도 못 읽었으면 보내지 않는다
                 self._node.get_logger().warning(f"작업 모드 읽기 실패: {e!r}",
                                                 throttle_duration_sec=5.0)
@@ -71,6 +73,18 @@ class RunModeSender:
             self._notify()
         except Exception as e:
             self._node.get_logger().warning(f"작업 모드 보내기 확인 실패: {e!r}",
+                                            throttle_duration_sec=5.0)
+
+    def _record_acks(self, conn) -> None:
+        """central이 RUNNING일 때 반영된 정지 · 재개를 마감에 적는다. 실패는 경고 로그만."""
+        try:
+            running = self._watch.view(time.monotonic()) == "RUNNING"
+            boot = self._watch.current_boot_id()
+            record_acks(conn,
+                        pause_applied=running and self._sync.is_applied(boot, "PAUSE"),
+                        run_applied=running and self._sync.is_applied(boot, "RUN"))
+        except Exception as e:
+            self._node.get_logger().warning(f"마감 반영 기록 실패: {e!r}",
                                             throttle_duration_sec=5.0)
 
     # ---- 0.1 s 확인: DB 없이 답 · 시간 초과 · 다시 보낼 때 ----

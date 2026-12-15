@@ -186,6 +186,33 @@ def _finish(conn: psycopg.Connection, close_id: int, account_id: int, key: str, 
                    recheck_short=tuple((extra_payload or {}).get("recheck_short", ())))
 
 
+def record_acks(conn: psycopg.Connection, *, pause_applied: bool, run_applied: bool) -> None:
+    """central이 정지 · 재개를 반영한 시각을 마감에 적는다(1초 ticker가 부름, 7001 잠금 대상 아님).
+
+    정지: 진행 중 마감의 hold_acked_at이 비었고 DB 작업 모드가 PAUSE일 때만, 한 번.
+    재개: 가장 최근에 끝난 마감의 release_acked_at이 비었고 DB 작업 모드가 RUN이며, 그 마감의
+    CLOSE_CONFIRM · CLOSE_CANCEL 줄보다 뒤에 SERVICE_PAUSE · SERVICE_RESUME 줄이 없을 때만.
+    (끝낸 뒤 관리자가 모드를 바꿨다면 지금의 RUN 반영은 마감 복원 때문이 아니므로 적지 않는다.)
+    """
+    with conn.transaction():
+        if pause_applied:
+            conn.execute(
+                "UPDATE stock_close SET hold_acked_at = now() "
+                "WHERE status = 'IN_PROGRESS' AND hold_acked_at IS NULL "
+                "AND (SELECT run_mode FROM run_state WHERE id = 1) = 'PAUSE'")
+        if run_applied:
+            conn.execute(
+                "UPDATE stock_close c SET release_acked_at = now() "
+                "WHERE c.close_id = (SELECT close_id FROM stock_close WHERE status <> 'IN_PROGRESS' "
+                "                    ORDER BY finished_at DESC, close_id DESC LIMIT 1) "
+                "AND c.release_acked_at IS NULL "
+                "AND (SELECT run_mode FROM run_state WHERE id = 1) = 'RUN' "
+                "AND NOT EXISTS (SELECT 1 FROM admin_action m "
+                "  WHERE m.action IN ('SERVICE_PAUSE', 'SERVICE_RESUME') AND m.action_id > ("
+                "    SELECT max(f.action_id) FROM admin_action f WHERE f.close_id = c.close_id "
+                "    AND f.action IN ('CLOSE_CONFIRM', 'CLOSE_CANCEL')))")
+
+
 def _write_action(conn: psycopg.Connection, action: str, account_id: int, key: str,
                   close_id: int, payload: dict) -> None:
     try:

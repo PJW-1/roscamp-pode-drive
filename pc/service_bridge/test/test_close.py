@@ -13,6 +13,7 @@ from service_bridge.core.close import (
     close_blockers,
     confirm_close,
     open_counting,
+    record_acks,
     save_counts,
     start_close,
 )
@@ -701,3 +702,57 @@ def test_confirm_fits_timeouts(conn, admin, seeded):
     took = time.monotonic() - t0
     assert isinstance(out, CloseOk) and len(out.adjusted) == 10
     assert took < 1.5, took
+
+
+# ---- 정지 · 재개 반영 기록 (C-1b · C-1c) ----
+def _acks(conn, close_id):
+    return conn.execute("SELECT hold_acked_at, release_acked_at FROM stock_close "
+                        "WHERE close_id = %s", (close_id,)).fetchone()
+
+
+def test_record_acks_hold_once(conn, admin):
+    started = start_close(conn, admin, _key(), switching=False)
+    record_acks(conn, pause_applied=True, run_applied=False)
+    first = _acks(conn, started.close_id)[0]
+    assert first is not None
+    record_acks(conn, pause_applied=True, run_applied=False)
+    assert _acks(conn, started.close_id)[0] == first
+
+
+def test_hold_ack_when_started_paused(conn, admin):
+    _set_mode(conn, "PAUSE")
+    started = start_close(conn, admin, _key(), switching=False)
+    assert _acks(conn, started.close_id) == (None, None)
+    record_acks(conn, pause_applied=True, run_applied=False)
+    assert _acks(conn, started.close_id)[0] is not None
+
+
+def test_record_acks_not_when_run(conn, admin):
+    started = start_close(conn, admin, _key(), switching=False)
+    _set_mode(conn, "RUN")
+    record_acks(conn, pause_applied=True, run_applied=False)
+    assert _acks(conn, started.close_id) == (None, None)
+    record_acks(conn, pause_applied=False, run_applied=False)
+    assert _acks(conn, started.close_id) == (None, None)
+
+
+def test_release_ack_after_restore(conn, admin):
+    started = start_close(conn, admin, _key(), switching=False)
+    cancel_close(conn, started.close_id, admin, _key(), None)
+    assert _acks(conn, started.close_id)[1] is None
+    record_acks(conn, pause_applied=False, run_applied=False)
+    assert _acks(conn, started.close_id)[1] is None
+    record_acks(conn, pause_applied=False, run_applied=True)
+    first = _acks(conn, started.close_id)[1]
+    assert first is not None
+    record_acks(conn, pause_applied=False, run_applied=True)
+    assert _acks(conn, started.close_id)[1] == first
+
+
+def test_release_ack_skips_after_manual_mode_change(conn, admin, seeded):
+    started = start_close(conn, admin, _key(), switching=False)
+    cancel_close(conn, started.close_id, admin, _key(), None)
+    set_run_mode(conn, "PAUSE", admin, _key())
+    set_run_mode(conn, "RUN", admin, _key())
+    record_acks(conn, pause_applied=False, run_applied=True)
+    assert _acks(conn, started.close_id)[1] is None
