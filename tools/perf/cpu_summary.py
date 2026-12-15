@@ -8,7 +8,7 @@
 세는 법(바꾸지 않는다):
 - 보드: kind=board 줄의 cpu_pct(4코어 평균, 0~100). 한 코어 단위로는 ×4.
 - 프로세스: kind=proc 줄만 쓴다(한 코어 100 %). kind=thread 줄은 proc 줄을 나눈 것이라
-  더하면 두 번 센다.
+  더하면 두 번 센다. 같은 이름의 프로세스가 여럿이면 같은 표본 시각끼리 더한다.
 - 나머지: 보드 ×4 − 기록된 프로세스 합. cpu_log --match에 없는 프로세스 몫이다.
 - p95: 정렬한 값의 round(0.95 × (n−1))번째(results/2026-12-14/*/scripts/cpu_stats.py와 같음).
 - 소프트 온도 제한 초: throttled 비트 3(0x8)이 선 board 줄 수.
@@ -47,7 +47,14 @@ def load(path):
             board.append((t, float(r["cpu_pct"]), temp, r["throttled"]))
         elif r["kind"] == "proc":
             proc[short(r["name"])].append((t, float(r["cpu_pct"] or 0)))
-    return board, proc
+    # 같은 이름의 프로세스(예: ros2 launch와 ros2 bag)는 같은 표본 시각끼리 더한다
+    summed = {}
+    for name, rows in proc.items():
+        per_t = defaultdict(float)
+        for t, c in rows:
+            per_t[t] += c
+        summed[name] = sorted(per_t.items())
+    return board, summed
 
 
 def stats(board, proc, lo=-1e18, hi=1e18):

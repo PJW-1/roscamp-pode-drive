@@ -1,0 +1,1 @@
+WARNING: topic [/pode3/tf_static] does not appear to be published yet

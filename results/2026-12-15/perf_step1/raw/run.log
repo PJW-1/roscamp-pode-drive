@@ -1,0 +1,110 @@
+12:24:57 == 시작 902946c16
+d1ae9fe7
+temp=56.4'C
+throttled=0x0
+ 12:24:59 up  2:48,  1 user,  load average: 0.00, 0.01, 0.00
+0
+12:24:59 py-spy 설치 시도(/tmp/perf1215/pyspy, 끝나면 지움)
+pip rc 0
+py-spy
+py-spy 0.4.4
+12:25:09 디스커버리 서버 pid 291766
+recording /pode3 to /home/pinky/nav2fleet_real/bags/1215_perf1 (pid 12580), log logs/bag_1215_perf1.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 12718), log /home/pinky/nav2fleet_real/logs/launch_122516.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+12:25:45 state IDLE
+12:25:54 카메라 송출(PC ssh pid 292051): 12994 gst-launch-1.0 -v libcamerasrc ! video/x-raw,width=640,height=480,framerate=15/1 ! videoconvert ! video/x-raw,form
+13066 bash -c cd ~/nav2fleet_real || exit 1; pgrep -af gst-launch | cut -c1-120
+12:25:54 30 s 가라앉히기
+12:26:24 == 재기 stand 150s
+12:28:58 재기 stand 끝: 40651 줄, 시작 12:26:25
+12:28:58 == a 끝
+12:29:29 == 토픽
+12:29:58 tf_static 변환 수 0
+12:29:58 == py-spy
+pode_fsm pid 12751 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r 
+rc 0
+py-spy> Wrote raw flamegraph data to '/tmp/perf1215/pyspy_pode_fsm.txt'. Samples: 6504 Errors: 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+bringup pid 12744 /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/bringup --ros-args -r
+rc 0
+py-spy> Wrote raw flamegraph data to '/tmp/perf1215/pyspy_bringup.txt'. Samples: 836 Errors: 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+plan_keep pid 12748 [plan_keep] <defunct>
+rc 1
+    0: No such file or directory (os error 2)
+    1: No such file or directory (os error 2)
+peer_obstacles 없음
+cmd_watchdog 없음
+battery_publisher 없음
+aisle_first 없음
+12:31:06 == b 끝
+12:31:12 == composition 끔
+not running
+46c46
+< FIXED = {"use_sim_time": "false", "use_composition": "true",
+---
+> FIXED = {"use_sim_time": "false", "use_composition": "false",
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 14864), log /home/pinky/nav2fleet_real/logs/launch_123120.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+12:32:01 state IDLE
+되돌림 md5 같음
+12:32:02 Nav2 프로세스 12개
+12:32:32 == 재기 nocomp 150s
+12:35:07 재기 nocomp 끝: 63601 줄, 시작 12:32:33
+12:35:07 == composition 켬으로 다시
+still alive after 20 s: 14994 map_server 15013 plan_keep 
+already running (group 14864); run stop.sh first
+12:37:35 == composition 켬으로 다시(d)
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 17044), log /home/pinky/nav2fleet_real/logs/launch_123738.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+12:38:09 state IDLE
+12:38:39 == 재기 comp2 90s
+12:40:13 재기 comp2 끝: 24571 줄, 시작 12:38:40
+12:40:13 == py-spy 다시(nonblocking, gil, 50 Hz)
+pode_fsm pid 17085
+rc 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+bringup pid 17078
+rc 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+plan_keep pid 17082
+rc 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+peer_obstacles pid 17084
+rc 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+cmd_watchdog pid 17080
+rc 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+battery_publisher pid 17079
+rc 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+aisle_first pid 17083
+rc 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
+12:44:07 == 정리
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_perf1
+gst 12994 내림
+12:44:16 IMU 칩 ID(/dev/i2c-0 0x28 레지스터 0x00, BNO055면 0xa0): 0xa0
+12:44:27 bag: 79M, 1215_perf1_0.mcap metadata.yaml 
+ls: cannot access '/tmp/perf1215': No such file or directory
+ros=0
+pinky@192.168.0.202 같음: 패키지 253개 항목(목록 md5 af0b0805e550), 실행 묶음 55개, SOURCE_COMMIT d1ae9fe7
+12:44:30 == d 끝(디스커버리 서버 291766는 따로 내림)

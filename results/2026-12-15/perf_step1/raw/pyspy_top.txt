@@ -1,0 +1,95 @@
+=== pode_fsm Samples: 335 0
+표본 326 (활성 비율 21.7 %)
+자기 시간 상위:
+   10.7 %  Executor._take_subscription (rclpy/executors.py:470)
+    5.2 %  Executor.wait_for_ready_callbacks (rclpy/executors.py:877)
+    4.6 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:781)
+    4.0 %  _BaseExitStack.enter_context (contextlib.py:526)
+    2.8 %  EventHandler.add_to_wait_set (rclpy/event_handler.py:124)
+포함 시간 상위(스레드 시작 · spin 같은 바깥 틀은 뺌):
+   65.6 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+   60.7 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   23.3 %  Executor._make_handler.<locals>.handler (rclpy/executors.py)
+   22.4 %  Task.__call__ (rclpy/task.py)
+   22.4 %  Task._execute_coroutine_step (rclpy/task.py)
+=== bringup Samples: 394 0
+표본 382 (활성 비율 25.5 %)
+자기 시간 상위:
+   15.4 %  Publisher.publish (rclpy/publisher.py:70)
+    3.7 %  EventHandler.add_to_wait_set (rclpy/event_handler.py:124)
+    3.1 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:749)
+    2.9 %  Executor.wait_for_ready_callbacks (rclpy/executors.py:877)
+    2.4 %  MutuallyExclusiveCallbackGroup.can_execute (rclpy/callback_groups.py:102)
+포함 시간 상위(스레드 시작 · spin 같은 바깥 틀은 뺌):
+   57.9 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+   52.9 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   33.0 %  Executor._make_handler.<locals>.handler (rclpy/executors.py)
+   31.7 %  Task._execute_coroutine_step (rclpy/task.py)
+   30.9 %  Executor._take_timer.<locals>._execute (rclpy/executors.py)
+=== plan_keep Samples: 11 0
+표본 11 (활성 비율 0.7 %)
+자기 시간 상위:
+   18.2 %  ExitStack.__exit__ (contextlib.py:595)
+    9.1 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:768)
+    9.1 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:841)
+    9.1 %  MutuallyExclusiveCallbackGroup.can_execute (rclpy/callback_groups.py:102)
+    9.1 %  Context.ok (rclpy/context.py:111)
+포함 시간 상위(스레드 시작 · spin 같은 바깥 틀은 뺌):
+   90.9 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   90.9 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+   27.3 %  ExitStack.__exit__ (contextlib.py)
+    9.1 %  MutuallyExclusiveCallbackGroup.can_execute (rclpy/callback_groups.py)
+    9.1 %  Executor.can_execute (rclpy/executors.py)
+=== peer_obstacles Samples: 24 0
+표본 24 (활성 비율 1.6 %)
+자기 시간 상위:
+   25.0 %  Publisher.publish (rclpy/publisher.py:70)
+    8.3 %  Time.seconds_nanoseconds (rclpy/time.py:74)
+    8.3 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:662)
+    4.2 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:704)
+    4.2 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:683)
+포함 시간 상위(스레드 시작 · spin 같은 바깥 틀은 뺌):
+   54.2 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+   54.2 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   45.8 %  Executor._make_handler.<locals>.handler (rclpy/executors.py)
+   45.8 %  await_or_execute (rclpy/executors.py)
+   45.8 %  PeerObstacles.publish (pode_peer_obstacles/node.py)
+=== cmd_watchdog Samples: 35 0
+표본 32 (활성 비율 2.1 %)
+자기 시간 상위:
+   12.5 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:781)
+    9.4 %  _BaseExitStack._push_exit_callback (contextlib.py:549)
+    9.4 %  Executor.wait_for_ready_callbacks (rclpy/executors.py:877)
+    6.2 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:749)
+    6.2 %  _BaseExitStack.enter_context (contextlib.py:528)
+포함 시간 상위(스레드 시작 · spin 같은 바깥 틀은 뺌):
+   90.6 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+   78.1 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   18.8 %  EventHandler.add_to_wait_set (rclpy/event_handler.py)
+   12.5 %  _BaseExitStack.enter_context (contextlib.py)
+    9.4 %  _BaseExitStack._push_exit_callback (contextlib.py)
+=== battery_publisher Samples: 2 0
+표본 2 (활성 비율 0.1 %)
+자기 시간 상위:
+   50.0 %  Node.timers (rclpy/node.py:271)
+   50.0 %  Battery._read_adc_channel (pinky_bringup/pinky_battery.py:27)
+포함 시간 상위(스레드 시작 · spin 같은 바깥 틀은 뺌):
+   50.0 %  Node.timers (rclpy/node.py)
+   50.0 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+   50.0 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   50.0 %  Executor._make_handler.<locals>.handler (rclpy/executors.py)
+   50.0 %  Task.__call__ (rclpy/task.py)
+=== aisle_first Samples: 260 0
+표본 252 (활성 비율 16.8 %)
+자기 시간 상위:
+    6.0 %  Executor._take_subscription (rclpy/executors.py:470)
+    4.4 %  _BaseExitStack.enter_context (contextlib.py:526)
+    4.4 %  Executor.wait_for_ready_callbacks (rclpy/executors.py:877)
+    4.0 %  EventHandler.add_to_wait_set (rclpy/event_handler.py:124)
+    4.0 %  Executor._wait_for_ready_callbacks (rclpy/executors.py:768)
+포함 시간 상위(스레드 시작 · spin 같은 바깥 틀은 뺌):
+   82.5 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+   77.8 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   10.7 %  Executor._make_handler.<locals>.handler (rclpy/executors.py)
+   10.3 %  Task._execute_coroutine_step (rclpy/task.py)
+    9.1 %  _BaseExitStack.enter_context (contextlib.py)

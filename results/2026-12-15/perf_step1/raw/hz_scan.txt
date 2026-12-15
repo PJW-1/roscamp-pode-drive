@@ -1,0 +1,15 @@
+WARNING: topic [/pode3/scan] does not appear to be published yet
+average rate: 10.315
+	min: 0.080s max: 0.105s std dev: 0.00736s window: 12
+average rate: 10.164
+	min: 0.080s max: 0.107s std dev: 0.00636s window: 23
+average rate: 10.110
+	min: 0.080s max: 0.107s std dev: 0.00573s window: 34
+average rate: 10.082
+	min: 0.080s max: 0.108s std dev: 0.00547s window: 45
+average rate: 10.083
+	min: 0.080s max: 0.108s std dev: 0.00555s window: 56
+average rate: 10.063
+	min: 0.080s max: 0.108s std dev: 0.00528s window: 66
+average rate: 10.051
+	min: 0.080s max: 0.108s std dev: 0.00526s window: 77

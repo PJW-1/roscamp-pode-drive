@@ -1,0 +1,6 @@
+py-spy> Sampling process 100 times a second for 30 seconds. Press Control-C to exit.
+
+
+py-spy> Stopped sampling because process exited
+py-spy> Wrote raw flamegraph data to '/tmp/perf1215/pyspy_bringup.txt'. Samples: 836 Errors: 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG

@@ -1,0 +1,56 @@
+=== pode_fsm
+표본 326 (활성 비율 21.7 %)
+자기 시간 상위:
+   29.1 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   10.7 %  Executor._take_subscription (rclpy/executors.py)
+    5.5 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+    5.2 %  _BaseExitStack.enter_context (contextlib.py)
+    4.6 %  EventHandler.add_to_wait_set (rclpy/event_handler.py)
+=== bringup
+표본 382 (활성 비율 25.5 %)
+자기 시간 상위:
+   26.7 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   15.7 %  Publisher.publish (rclpy/publisher.py)
+    6.0 %  EventHandler.add_to_wait_set (rclpy/event_handler.py)
+    3.9 %  Serial.read (serial/serialposix.py)
+    3.1 %  MutuallyExclusiveCallbackGroup.can_execute (rclpy/callback_groups.py)
+=== aisle_first
+표본 252 (활성 비율 16.8 %)
+자기 시간 상위:
+   38.9 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+    6.7 %  Executor._take_subscription (rclpy/executors.py)
+    6.3 %  EventHandler.add_to_wait_set (rclpy/event_handler.py)
+    5.2 %  _BaseExitStack.enter_context (contextlib.py)
+    4.8 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+=== cmd_watchdog
+표본 32 (활성 비율 2.1 %)
+자기 시간 상위:
+   40.6 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   12.5 %  _BaseExitStack.enter_context (contextlib.py)
+   12.5 %  EventHandler.add_to_wait_set (rclpy/event_handler.py)
+    9.4 %  _BaseExitStack._push_exit_callback (contextlib.py)
+    9.4 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)
+=== peer_obstacles
+표본 24 (활성 비율 1.6 %)
+자기 시간 상위:
+   50.0 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   25.0 %  Publisher.publish (rclpy/publisher.py)
+    8.3 %  create_cloud_xyz32 (sensor_msgs_py/point_cloud2.py)
+    8.3 %  Time.seconds_nanoseconds (rclpy/time.py)
+    4.2 %  create_cloud (sensor_msgs_py/point_cloud2.py)
+=== plan_keep
+표본 11 (활성 비율 0.7 %)
+자기 시간 상위:
+   36.4 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   18.2 %  ExitStack.__exit__ (contextlib.py)
+    9.1 %  MutuallyExclusiveCallbackGroup.can_execute (rclpy/callback_groups.py)
+    9.1 %  Context.ok (rclpy/context.py)
+    9.1 %  ActionServer.__exit__ (action/server.py)
+=== battery_publisher
+표본 2 (활성 비율 0.1 %)
+자기 시간 상위:
+   50.0 %  Node.timers (rclpy/node.py)
+   50.0 %  Battery._read_adc_channel (pinky_bringup/pinky_battery.py)
+포함 시간 상위(스레드 시작 · spin 같은 바깥 틀은 뺌):
+   50.0 %  Executor._wait_for_ready_callbacks (rclpy/executors.py)
+   50.0 %  Executor.wait_for_ready_callbacks (rclpy/executors.py)

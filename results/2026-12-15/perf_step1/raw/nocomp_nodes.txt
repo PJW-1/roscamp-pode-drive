@@ -1,0 +1,12 @@
+14993 /opt/ros/jazzy/lib/nav2_map_server/map_server --ros-args --log-level warn --ros-args -r __node:=map_server -r __ns:=/pode3 -p use_sim_
+14994 /opt/ros/jazzy/lib/nav2_map_server/map_server --ros-args --log-level warn --ros-args -r __node:=map_server_fine -r __ns:=/pode3 -p use
+14995 /opt/ros/jazzy/lib/nav2_amcl/amcl --ros-args --log-level warn --ros-args -r __node:=amcl -r __ns:=/pode3 -p use_sim_time:=False --para
+14998 /opt/ros/jazzy/lib/nav2_controller/controller_server --ros-args --log-level warn --ros-args -r __node:=controller_server -r __ns:=/pod
+14999 /opt/ros/jazzy/lib/nav2_planner/planner_server --ros-args --log-level warn --ros-args -r __node:=planner_server -r __ns:=/pode3 -p use
+15000 /opt/ros/jazzy/lib/nav2_behaviors/behavior_server --ros-args --log-level warn --ros-args -r __node:=behavior_server -r __ns:=/pode3 -p
+15001 /opt/ros/jazzy/lib/nav2_bt_navigator/bt_navigator --ros-args --log-level warn --ros-args -r __node:=bt_navigator -r __ns:=/pode3 -p us
+15002 /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager --ros-args --log-level warn --ros-args -r __node:=lifecycle_manager_locali
+15003 /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager --ros-args --log-level warn --ros-args -r __node:=lifecycle_manager_naviga
+15004 /opt/ros/jazzy/lib/nav2_map_server/map_server --ros-args --log-level warn --ros-args -r __node:=keepout_mask_server -r __ns:=/pode3 -p
+15007 /opt/ros/jazzy/lib/nav2_map_server/costmap_filter_info_server --ros-args --log-level warn --ros-args -r __node:=costmap_filter_info_se
+15010 /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager --ros-args --log-level warn --ros-args -r __node:=lifecycle_manager_keepou

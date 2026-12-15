@@ -1,0 +1,46 @@
+py-spy> Sampling process 100 times a second for 30 seconds. Press Control-C to exit.
+
+py-spy> 1.01s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 1.50s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 1.82s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 2.20s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 2.63s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 2.96s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 3.29s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 3.67s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 4.14s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 4.54s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 4.94s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 5.31s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 5.77s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 6.08s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 6.29s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 6.52s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 6.81s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 7.08s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 7.35s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 7.64s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 7.99s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 8.38s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 8.65s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 9.07s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 9.45s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 9.79s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 10.06s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 10.32s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 10.61s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 10.84s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 11.19s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 11.59s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 11.77s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 12.17s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 12.29s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 12.67s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 12.99s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 13.39s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 13.76s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 14.03s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 14.37s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> 14.70s behind in sampling, results may be inaccurate. Try reducing the sampling rate
+py-spy> Wrote raw flamegraph data to '/tmp/perf1215/pyspy_pode_fsm.txt'. Samples: 6504 Errors: 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG
