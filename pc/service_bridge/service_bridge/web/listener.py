@@ -17,8 +17,10 @@ async def run_listener(dsn: str,
                        on_seq: Callable[[int], Awaitable[None]],
                        on_reconnect: Callable[[], Awaitable[None]],
                        stop: asyncio.Event,
-                       on_connect: Callable[[int], None] | None = None) -> None:
+                       on_connect: Callable[[int], None] | None = None,
+                       on_status: Callable[[dict], Awaitable[None]] | None = None) -> None:
     """stop이 설 때까지 LISTEN한다. on_connect(backend_pid)는 붙을 때마다 부른다(시험 · 로그용).
+    on_status(payload)는 순번 없는 상태 알림(stock_close 등, {"t", "id", "status"})을 받는다.
 
     처음 붙기가 곧바로 된 경우만 빼고, 붙은 뒤 on_reconnect()를 부른다(끊긴 동안 사건은 스냅샷이 대신함)."""
     failures = 0
@@ -37,7 +39,7 @@ async def run_listener(dsn: str,
                 resync = True
                 while not stop.is_set():
                     async for n in conn.notifies(timeout=POLL):
-                        await _handle(n.payload, on_seq)
+                        await _handle(n.payload, on_seq, on_status)
                         if stop.is_set():
                             break
                     # notifies는 POLL마다 끝나므로 연결이 살았는지 확인한다
@@ -56,16 +58,24 @@ async def run_listener(dsn: str,
                 pass
 
 
-async def _handle(payload: str, on_seq: Callable[[int], Awaitable[None]]) -> None:
+async def _handle(payload: str, on_seq: Callable[[int], Awaitable[None]],
+                  on_status: Callable[[dict], Awaitable[None]] | None = None) -> None:
     # ---- 사건 하나의 실패는 로그만 남기고 다음 사건으로 (한 건이 전달을 멈추면 안 됨) ----
     try:
-        seq = json.loads(payload).get("seq")
+        data = json.loads(payload)
+        seq = data.get("seq")
     except (ValueError, AttributeError):
         log.error("NOTIFY payload를 못 읽음: %r", payload)
         return
     if seq is None:
-        # 순번 없는 상태 알림(stock_close 등)은 이번 주 보내지 않음
-        log.debug("순번 없는 NOTIFY 건너뜀: %s", payload)
+        # 순번 없는 상태 알림(stock_close 등): ws_event 줄이 없으니 payload를 그대로 넘긴다
+        if on_status is None:
+            log.debug("순번 없는 NOTIFY 건너뜀: %s", payload)
+            return
+        try:
+            await on_status(data)
+        except Exception:
+            log.exception("상태 알림 처리 실패, 다음 알림으로 넘어감: %s", payload)
         return
     try:
         await on_seq(int(seq))

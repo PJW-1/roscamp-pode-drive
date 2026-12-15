@@ -24,8 +24,12 @@ from service_bridge.core.events import Outgoing, envelope, read_event, route
 from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, MISSING_QTY_MAX,
                                                 AdminCommandIn, check_key, kinds_of_products,
                                                 place_command, read_command)
+from service_bridge.core.close import (CloseOk, CountItem, cancel_close, confirm_close,
+                                       open_counting, save_counts, start_close)
+from service_bridge.core.close_view import close_counts, read_close_view
 from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
                                         place_order)
+from service_bridge.core.mode_switch import current_switch
 from service_bridge.core.run_mode import INITIAL_VIEW, RUN_MODES, RunModeView, set_run_mode
 from service_bridge.core.stock import check_outbound, outbound, read_available
 from service_bridge.core.types import (OrderLine, OrderRequest, OutboundRequest, PlaceError,
@@ -36,6 +40,10 @@ from service_bridge.web.listener import run_listener
 log = logging.getLogger("service_bridge.web")
 
 ROBOTS_PERIOD = 0.2   # robots · work_state를 보내는 간격(초). 새 값이 있을 때만 보낸다
+# 마감이 실사 전(WAIT_HOLD · WAITING)이면 이 간격(초)마다 다시 읽는다. 정지 반영 10초 경과(HOLD_SETTLING)는
+# DB 사건 없이 풀리기 때문 (7회차 C-13)
+CLOSE_RECHECK_PERIOD = 1.0
+_CLOSE_RECHECK_PHASES = ("WAIT_HOLD", "WAITING")
 CLOSE_UNKNOWN_ACCOUNT = 4404
 # 화면 파일 폴더 (N-07). 설치본에도 같은 자리에 깔린다(setup.py package_data)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -152,6 +160,56 @@ class _OutboundBody(BaseModel):
     trip_id: str | None = None    # [보충 불가]에서 온 반출이면 그 운반 건
 
 
+# ---- 재고 마감 본문 (7회차 C-13, 명세 3.1). 모르는 칸은 거절 ----
+class _CloseBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+
+
+class _CancelBody(_CloseBody):
+    note: str | None = None
+
+
+class _CountIn(BaseModel):
+    """실사 저장 한 줄. 칸이 없음 · null · 값을 model_fields_set으로 가린다(CountItem)."""
+    model_config = ConfigDict(strict=True, extra="forbid")
+    product_id: int
+    counted_qty: int | None = None
+    reason: str | None = None
+    note: str | None = None
+
+
+class _CountsBody(_CloseBody):
+    items: list[_CountIn]
+
+
+class _AlertResolution(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    alert_id: int
+    resolution: str            # COUNTED_ALREADY · NO_STOCK_IMPACT (core가 검사)
+
+
+class _ConfirmBody(_CloseBody):
+    alerts: list[_AlertResolution] = Field(default_factory=list)
+
+
+def _count_items(items: list[_CountIn]) -> list[CountItem]:
+    """요청 줄을 CountItem으로. 수량 · 사유 · 메모 칸이 하나도 없는 줄은 400(빈 이력 줄을 쓰지 않게)."""
+    out = []
+    for it in items:
+        given = it.model_fields_set
+        if not given & {"counted_qty", "reason", "note"}:
+            raise ApiError(PlaceError(400, "BAD_REQUEST", "바꿀 칸이 없는 줄",
+                                      {"product_id": it.product_id}))
+        out.append(CountItem(it.product_id, "counted_qty" in given, it.counted_qty,
+                             bool(given & {"reason", "note"}), it.reason, it.note))
+    return out
+
+
+def _close_reply(res: CloseOk) -> dict:
+    return {"close_id": res.close_id, "status": res.status, "run_mode": res.run_mode}
+
+
 def create_app(pool: ConnectionPool, dsn: str, mode: str,
                wake_dispatch: Callable[[], None],
                wake_commands: Callable[[], None] = lambda: None,
@@ -164,6 +222,8 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     central = LatestBox("LOST")
     # 브리지가 DB에서 읽은 마지막 작업 모드와 central 반영 여부. 못 읽었으면 PAUSE (설계 4.5)
     run_mode = LatestBox(INITIAL_VIEW)
+    # 가장 최근 마감의 work_state.close (close_view.read_close_view). 처음 값 None, 켜질 때 DB에서 채움
+    close = LatestBox(None)
 
     # ---- 첫 메시지 만들기 (DB 읽기는 스레드로) ----
     def _customer_snapshot(account_id: int) -> dict:
@@ -172,8 +232,10 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
                                               run_mode.latest().run_mode)
 
     def _admin_snapshot(latest: list[dict], central_view: str, run_view: RunModeView) -> dict:
+        # 마감 단계 · 실사 저장 상태는 메모리 상자가 아니라 DB에서 읽는다(재접속 · 재시작 뒤 복원)
         with pool.connection() as conn:
-            return snapshot.admin_snapshot(conn, mode, latest, central_view, run_view)
+            return snapshot.admin_snapshot(conn, mode, latest, central_view, run_view,
+                                           read_close_view(conn), close_counts(conn))
 
     async def build_snapshot(client: Client) -> list[dict]:
         if client.audience == "admin":
@@ -225,6 +287,49 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         if stock_push["task"] is None:
             stock_push["task"] = asyncio.create_task(_stock_worker())
 
+    # ---- 마감 상태 다시 읽기 (7회차 C-13): 재고 일꾼과 같은 모양 ----
+    # 부르는 때: stock_close 알림, trip_changed · alert_raised · alert_resolved 사건, 마감 API 성공,
+    # 켜질 때 · LISTEN 다시 붙을 때, 실사 전 단계의 1초 주기. 지난번 값과 다를 때만 상자를 바꾸고,
+    # 상자 버전이 바뀌면 robots_ticker가 work_state를 다시 보낸다
+    close_push = {"dirty": False, "task": None, "sent": None, "closing": False}
+
+    def _read_close() -> dict | None:
+        with pool.connection() as conn:
+            return read_close_view(conn)
+
+    async def _close_worker() -> None:
+        try:
+            while close_push["dirty"]:
+                close_push["dirty"] = False
+                try:
+                    data = await asyncio.to_thread(_read_close)
+                    if data != close_push["sent"]:
+                        close_push["sent"] = data
+                        close.put(data)
+                except Exception:
+                    # 다음 요청(알림 · 사건 · 1초 주기) 때 다시 읽는다
+                    log.exception("마감 상태 읽기 실패")
+        finally:
+            close_push["task"] = None
+
+    def request_close() -> None:
+        """마감 상태를 다시 읽어 달라고 한다. 이벤트 루프 스레드에서만 부른다."""
+        if close_push["closing"]:
+            return
+        close_push["dirty"] = True
+        if close_push["task"] is None:
+            close_push["task"] = asyncio.create_task(_close_worker())
+
+    async def on_status(payload: dict) -> None:
+        # 순번 없는 상태 알림 (stock_close INSERT · UPDATE, order_db_extra.sql fn_notify_change)
+        if payload.get("t") == "stock_close":
+            request_close()
+
+    async def on_reconnect() -> None:
+        # 끊긴 동안 놓친 마감 알림이 있을 수 있다
+        request_close()
+        await hub.resend_snapshots()
+
     # ---- LISTEN이 받은 사건 하나: 읽기 → 나누기 → 보내기 ----
     def _read(seq: int):
         with pool.connection() as conn:
@@ -237,6 +342,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             # 일시 DB 오류(풀 대기 초과 등): 커밋된 사건을 놓쳤으니 다시 붙을 때처럼 스냅샷으로 맞춘다.
             # 데이터 오류(줄 없음 · 잘못된 data)는 아래처럼 로그만 남기고 다음 사건으로
             log.exception("ws_event seq %d 읽기 실패, 모든 연결에 스냅샷 다시 보냄", seq)
+            request_close()
             try:
                 await hub.resend_snapshots()
             except Exception:
@@ -249,6 +355,9 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         if event_type == "trip_changed":
             # 가용이 바뀌었을 수 있다: 같은 때 여러 사건이 와도 한 번 읽어 보낸다
             request_stock()
+        if event_type in ("trip_changed", "alert_raised", "alert_resolved"):
+            # 마감을 막는 운반 건 · 알림이 바뀌었을 수 있다 (막는 목록 다시 계산)
+            request_close()
         outgoings = route(event_type, seq, data, _now())
         if not outgoings:
             log.debug("보내지 않는 사건 %s seq %d", event_type, seq)
@@ -261,20 +370,31 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     # ---- robots · work_state: 0.2초마다, 바뀌었을 때만 관리자에게 ----
     async def robots_ticker() -> None:
         sent, sent_central, sent_run = robots.version, central.version, run_mode.version
+        sent_close = close.version
         sent_notice = snapshot.customer_notice(mode, run_mode.latest().run_mode)
+        recheck_every = max(1, round(CLOSE_RECHECK_PERIOD / ROBOTS_PERIOD))
+        ticks = 0
         while True:
             await asyncio.sleep(ROBOTS_PERIOD)
+            ticks += 1
+            if ticks % recheck_every == 0:
+                view = close.latest()
+                if view is not None and view["phase"] in _CLOSE_RECHECK_PHASES:
+                    request_close()
             out = []
             if robots.version != sent:
                 sent = robots.version
                 out.append(Outgoing("admin", None, envelope(
                     "robots", {"robots": robots.latest()}, _now())))
-            if central.version != sent_central or run_mode.version != sent_run:
-                # central 상태나 작업 모드가 바뀜: work_state를 다시 보낸다 (재시작 설계 6.4, 로드맵 #9)
-                sent_central, sent_run = central.version, run_mode.version
+            if (central.version != sent_central or run_mode.version != sent_run
+                    or close.version != sent_close):
+                # central 상태 · 작업 모드 · 마감 상태가 바뀜: work_state를 다시 보낸다
+                # (재시작 설계 6.4, 로드맵 #9, 7회차 C-13)
+                sent_central, sent_run, sent_close = central.version, run_mode.version, close.version
                 out.append(Outgoing("admin", None, envelope(
                     "work_state",
-                    snapshot.work_state(mode, central.latest(), run_mode.latest()), _now())))
+                    snapshot.work_state(mode, central.latest(), run_mode.latest(), close.latest()),
+                    _now())))
                 # 고객 안내가 지난번과 다르면 모든 고객에게 (None이면 빈 글로 지움)
                 notice = snapshot.customer_notice(mode, run_mode.latest().run_mode)
                 if notice != sent_notice:
@@ -289,16 +409,20 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         robots.bind(asyncio.get_running_loop())
         central.bind(asyncio.get_running_loop())
         run_mode.bind(asyncio.get_running_loop())
+        close.bind(asyncio.get_running_loop())
         stop = asyncio.Event()
         listener = asyncio.create_task(
-            run_listener(dsn, on_seq, hub.resend_snapshots, stop, on_connect))
+            run_listener(dsn, on_seq, on_reconnect, stop, on_connect, on_status))
         ticker = asyncio.create_task(robots_ticker())
+        # 켜질 때 마감 상태를 DB에서 한 번 읽는다(브리지 재시작 뒤 work_state가 null로 가지 않게)
+        request_close()
         try:
             yield
         finally:
             stop.set()
             # 끝내는 동안 들어온 사건 · 접수가 새 stock 일꾼을 띄우지 않게 먼저 막는다
             stock_push["closing"] = True
+            close_push["closing"] = True
             hub.close_all()
             ticker.cancel()
             try:
@@ -306,19 +430,21 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             except (TimeoutError, asyncio.CancelledError):
                 pass
             # 리스너가 멈춘 뒤 남은 일꾼을 거둔다
-            pending_stock = stock_push["task"]
-            if pending_stock is not None:
-                pending_stock.cancel()
-                await asyncio.gather(pending_stock, return_exceptions=True)
+            for pending in (stock_push["task"], close_push["task"]):
+                if pending is not None:
+                    pending.cancel()
+                    await asyncio.gather(pending, return_exceptions=True)
             await asyncio.gather(ticker, return_exceptions=True)
             robots.bind(None)
             central.bind(None)
             run_mode.bind(None)
+            close.bind(None)
 
     app = FastAPI(title="iponic order intake", lifespan=lifespan)
     app.state.robots = robots
     app.state.central = central
     app.state.run_mode = run_mode
+    app.state.close = close
     app.state.hub = hub
     app.state.listener_pid = None
 
@@ -385,6 +511,13 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             anyio.from_thread.run_sync(request_stock)
         except Exception:
             log.exception("주문 뒤 stock 보내기 실패")
+
+    def _send_close() -> None:
+        # 마감 전이는 이미 커밋됨: 다시 읽기 요청 실패가 202를 바꾸지 않게 로그만 남긴다
+        try:
+            anyio.from_thread.run_sync(request_close)
+        except Exception:
+            log.exception("마감 뒤 마감 상태 다시 읽기 실패")
 
     # ---- POST · GET /api/admin/commands (관리 명령 설계 4.1) ----
     @app.post("/api/admin/commands/{command}", status_code=202)
@@ -454,6 +587,90 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         applied = (not out.changed
                    and run_mode.latest() == RunModeView(out.run_mode, True))
         return {"run_mode": out.run_mode, "changed": out.changed, "applied": applied}
+
+    # ---- 재고 마감 API 다섯 (7회차 C-13, 명세 3.1) ----
+    # 공통: 시험 모드면 처음에 409 TEST_MODE, Idempotency-Key UUID 필수, ADMIN · DEV만, 잠금 대기 초과 503 BUSY.
+    # 웹은 ROS를 부르지 않는다. 새로 쓴 요청만 작업 모드 보내기를 깨우고(시작 · 확정 · 취소) 마감 상태를 다시 읽는다
+    def _close_gate(key: str | None) -> None:
+        # 시험 모드 거절이 가장 먼저(C-9), 그다음 요청 키
+        if mode == "TEST":
+            raise ApiError(PlaceError(409, "TEST_MODE", "시험 모드에서는 마감할 수 없음"))
+        error = check_key(key)
+        if error:
+            raise ApiError(error)
+
+    def _close_run(account_id: int, run: Callable[[psycopg.Connection], object]):
+        try:
+            with pool.connection() as conn:
+                current_account(conn, account_id, ADMIN_ROLES)
+            with pool.connection() as conn:
+                res = run(conn)
+        except BUSY_ERRORS:
+            raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
+                           {"Retry-After": "1"}) from None
+        if isinstance(res, PlaceError):
+            raise ApiError(res)
+        return res
+
+    def _after_close(res, *, run_mode_changed: bool, stock_changed: bool = False) -> None:
+        if res.replayed:
+            return     # 다시 온 요청은 아무것도 쓰지 않았다
+        if run_mode_changed:
+            wake_run_mode()
+        if stock_changed:
+            _send_stock()
+        _send_close()
+
+    @app.post("/api/admin/close", status_code=202)
+    def post_close(body: _CloseBody, idempotency_key: str | None = Header(default=None)):
+        # 모드 전환 중이면 core가 409 CLOSE_BLOCKED MODE_SWITCHING
+        _close_gate(idempotency_key)
+        res = _close_run(body.account_id, lambda conn: start_close(
+            conn, body.account_id, idempotency_key, switching=current_switch() is not None))
+        _after_close(res, run_mode_changed=True)
+        return _close_reply(res)
+
+    @app.post("/api/admin/close/{close_id}/counting", status_code=202)
+    def post_close_counting(close_id: int, body: _CloseBody,
+                            idempotency_key: str | None = Header(default=None)):
+        _close_gate(idempotency_key)
+        res = _close_run(body.account_id, lambda conn: open_counting(
+            conn, close_id, body.account_id, idempotency_key))
+        _after_close(res, run_mode_changed=False)
+        return _close_reply(res)
+
+    @app.put("/api/admin/close/{close_id}/counts", status_code=202)
+    def put_close_counts(close_id: int, body: _CountsBody,
+                         idempotency_key: str | None = Header(default=None)):
+        _close_gate(idempotency_key)
+        items = _count_items(body.items)
+        res = _close_run(body.account_id, lambda conn: save_counts(
+            conn, close_id, body.account_id, idempotency_key, items))
+        _after_close(res, run_mode_changed=False)
+        return {"items": list(res.items)}
+
+    @app.post("/api/admin/close/{close_id}/confirm", status_code=202)
+    def post_close_confirm(close_id: int, body: _ConfirmBody,
+                           idempotency_key: str | None = Header(default=None)):
+        _close_gate(idempotency_key)
+        resolutions = {a.alert_id: a.resolution for a in body.alerts}
+        if len(resolutions) != len(body.alerts):
+            raise ApiError(PlaceError(400, "BAD_REQUEST", "같은 알림이 두 번 있음"))
+        res = _close_run(body.account_id, lambda conn: confirm_close(
+            conn, close_id, body.account_id, idempotency_key, resolutions))
+        # 재고가 조정됐다: 관리자 · 고객에 stock을 다시 보낸다
+        _after_close(res, run_mode_changed=True, stock_changed=True)
+        return {**_close_reply(res), "adjusted": list(res.adjusted),
+                "recheck_short": list(res.recheck_short)}
+
+    @app.post("/api/admin/close/{close_id}/cancel", status_code=202)
+    def post_close_cancel(close_id: int, body: _CancelBody,
+                          idempotency_key: str | None = Header(default=None)):
+        _close_gate(idempotency_key)
+        res = _close_run(body.account_id, lambda conn: cancel_close(
+            conn, close_id, body.account_id, idempotency_key, body.note))
+        _after_close(res, run_mode_changed=True)
+        return _close_reply(res)
 
     # ---- POST /api/admin/stock/outbound · GET /api/admin/stock/available (C-03 설계 4-3, PR ②) ----
     @app.post("/api/admin/stock/outbound")

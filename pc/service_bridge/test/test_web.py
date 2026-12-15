@@ -222,7 +222,7 @@ def test_snapshot_rest(client, seeded):
     assert r.status_code == 200
     # 브리지가 /central/state를 아직 못 받음 = LOST (central 재시작 설계 6.4)
     assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
-                                      "run_mode": "RUN", "run_mode_applied": True}
+                                      "run_mode": "RUN", "run_mode_applied": True, "close": None}
     assert [o["order_id"] for o in r.json()["orders"]] == [oid]
 
 
@@ -240,7 +240,8 @@ def test_ws_first_message_is_snapshot(client, seeded):
     with client.websocket_connect("/ws/admin") as ws:
         m = recv(ws)
         assert m["type"] == "snapshot" and "seq" not in m and m["ts"]
-        assert set(m["data"]) == {"orders", "trips", "robots", "work_state", "stock", "alerts"}
+        assert set(m["data"]) == {"orders", "trips", "robots", "work_state", "stock", "alerts",
+                                  "close_counts"}
     acc = seeded["accounts"]["tester"]
     with client.websocket_connect(f"/ws/customer?account_id={acc}") as ws:
         m = recv(ws)
@@ -291,7 +292,7 @@ def test_customer_test_mode_notice(client_test_mode, seeded):
     with client_test_mode.websocket_connect("/ws/admin") as ws:
         m = recv(ws)
         assert m["data"]["work_state"] == {"system_mode": "TEST", "central": "LOST",
-                                           "run_mode": "RUN", "run_mode_applied": True}
+                                           "run_mode": "RUN", "run_mode_applied": True, "close": None}
         assert drain(ws, 0.2) == []  # 관리자에게는 customer_notice 없음
 
 
@@ -383,7 +384,7 @@ def test_central_change_sends_work_state(client, seeded):
         m = recv_until(wa, "work_state")
         assert "seq" not in m
         assert m["data"] == {"system_mode": "NORMAL", "central": "SYNCING",
-                             "run_mode": "RUN", "run_mode_applied": True}
+                             "run_mode": "RUN", "run_mode_applied": True, "close": None}
         assert drain(wa, 0.4) == []  # 값이 안 바뀌면 다시 안 보냄
         assert drain(wc, 0.1) == []  # 고객 화면에는 central을 보이지 않음
     with client.websocket_connect("/ws/admin") as wa:
@@ -885,7 +886,7 @@ def test_run_mode_change_in_test_mode_keeps_maintenance(client_test_mode, seeded
 def test_admin_work_state_has_run_mode(client, seeded):
     r = client.get("/api/snapshot", params={"view": "admin"})
     assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
-                                      "run_mode": "RUN", "run_mode_applied": True}
+                                      "run_mode": "RUN", "run_mode_applied": True, "close": None}
     with client.websocket_connect("/ws/admin") as wa:
         recv(wa)
         client.app.state.run_mode.put(RunModeView("PAUSE", False))
@@ -1083,3 +1084,321 @@ def test_get_available(client, seeded):
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_PRODUCT")
     r = client.get("/api/admin/stock/available")
     assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+
+
+# ---- 재고 마감 API · work_state.close · 스냅샷 복원 (7회차 C-13, 명세 3.1) ----
+_CLOSE_PATHS = (("post", ""), ("post", "/1/counting"), ("put", "/1/counts"),
+                ("post", "/1/confirm"), ("post", "/1/cancel"))
+
+
+def _close(client, seeded, path="", method="post", key=None, account="admin", body=None, **extra):
+    """마감 API 하나를 부른다. key=""면 키 헤더를 빼고, body를 주면 그대로 보낸다."""
+    if body is None:
+        body = {"account_id": seeded["accounts"][account], **extra}
+        if path.endswith("/counts") and "items" not in extra:
+            body["items"] = [{"product_id": seeded["products"]["mentos"], "counted_qty": 1}]
+    headers = {} if key == "" else {"Idempotency-Key": key or str(uuid.uuid4())}
+    return client.request(method.upper(), f"/api/admin/close{path}", json=body, headers=headers)
+
+
+def _close_rows(conn) -> int:
+    return conn.execute("SELECT count(*) FROM stock_close").fetchone()[0]
+
+
+def _ack_ago(conn, close_id, ago_s):
+    """central이 정지를 반영한 것으로 적고(record_acks), 그 시각을 ago_s초 전으로 고친다."""
+    from service_bridge.core.close import record_acks
+    record_acks(conn, pause_applied=True, run_applied=False)
+    conn.execute("UPDATE stock_close SET hold_acked_at = now() - make_interval(secs => %s) "
+                 "WHERE close_id = %s", (ago_s, close_id))
+
+
+def _close_state(ws, pred, timeout=WAIT):
+    """work_state.close가 pred를 채울 때까지 받는다. 그때의 close."""
+    deadline = time.monotonic() + timeout
+    while True:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise AssertionError("기다리는 work_state.close가 오지 않음")
+        m = recv(ws, left)
+        if m["type"] == "work_state" and pred(m["data"]["close"]):
+            return m["data"]["close"]
+
+
+def _phase(phase):
+    return lambda c: c is not None and c["phase"] == phase
+
+
+def _counting_close(client, conn, seeded) -> int:
+    """API로 마감을 시작하고 정지 반영 11초 전으로 두고 실사를 연다. close_id."""
+    r = _close(client, seeded)
+    assert r.status_code == 202, r.json()
+    cid = r.json()["close_id"]
+    _ack_ago(conn, cid, 11)
+    r = _close(client, seeded, f"/{cid}/counting")
+    assert r.status_code == 202, r.json()
+    return cid
+
+
+def test_close_api_auth_and_key(client, conn, seeded):
+    for method, path in _CLOSE_PATHS:
+        r = _close(client, seeded, path, method, account="tester")
+        assert (r.status_code, r.json()["code"]) == (403, "NOT_ADMIN"), path
+        for key in ("", "abc"):
+            r = _close(client, seeded, path, method, key=key)
+            assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST"), (path, key)
+        r = _close(client, seeded, path, method, body={"account_id": 999999, "items": [
+            {"product_id": 1, "counted_qty": 1}]} if path.endswith("/counts") else {"account_id": 999999})
+        assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_ACCOUNT"), path
+        # 모르는 칸은 거절
+        r = _close(client, seeded, path, method, bogus=1)
+        assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST"), path
+    assert _close_rows(conn) == 0
+    assert client.wake_run.count == 0
+
+
+def test_close_counts_body_rules(client, conn, seeded):
+    cid = _counting_close(client, conn, seeded)
+    pid = seeded["products"]["mentos"]
+    bad_items = (
+        [],                                                     # 빈 목록
+        [{"product_id": [pid], "counted_qty": 1}],              # 상품 번호가 목록
+        [{"product_id": str(pid), "counted_qty": 1}],           # 상품 번호가 글
+        [{"product_id": pid, "counted_qty": 1.5}],              # 수량이 정수가 아님
+        [{"product_id": pid, "counted_qty": True}],             # 수량이 참거짓
+        [{"product_id": pid, "counted_qty": -1}],               # 음수
+        [{"product_id": pid}],                                  # 바꿀 칸이 하나도 없음
+        [{"product_id": pid, "counted_qty": 1, "bogus": 1}],    # 모르는 칸
+        [{"product_id": pid, "reason": "TEST_RUN"}],            # MANUAL에서 받지 않는 사유
+        [{"product_id": pid, "reason": "OTHER"}],               # OTHER는 메모 필수
+    )
+    for items in bad_items:
+        r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
+        assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST"), items
+    assert conn.execute("SELECT count(*) FROM stock_count_history").fetchone()[0] == 0
+    # 칸 없음 · null · 0을 구분한다: 메모만 주면 저장된 수량을 그대로 둔다
+    r = _close(client, seeded, f"/{cid}/counts", "put", items=[{"product_id": pid, "counted_qty": 0}])
+    assert r.status_code == 202
+    assert r.json()["items"] == [{"product_id": pid, "counted": True, "has_diff": True,
+                                  "reason": None, "note": None}]
+    r = _close(client, seeded, f"/{cid}/counts", "put",
+               items=[{"product_id": pid, "reason": "OTHER", "note": "상자 아래"}])
+    assert r.json()["items"][0]["counted"] is True and r.json()["items"][0]["reason"] == "OTHER"
+    r = _close(client, seeded, f"/{cid}/counts", "put", items=[{"product_id": pid, "counted_qty": None}])
+    assert r.json()["items"][0]["counted"] is False
+
+
+def test_close_confirm_body_rules(client, conn, seeded):
+    cid = _counting_close(client, conn, seeded)
+    aid = conn.execute("INSERT INTO alert (level, code, source, message) "
+                       "VALUES ('WARN', 'NEGATIVE_STOCK', 'bridge', '시험') RETURNING alert_id").fetchone()[0]
+    for alerts in ([{"alert_id": aid}], [{"alert_id": str(aid), "resolution": "NO_STOCK_IMPACT"}],
+                   [{"alert_id": aid, "resolution": "NO_STOCK_IMPACT"}] * 2,   # 같은 알림 두 번
+                   [{"alert_id": aid, "resolution": "OTHER"}]):
+        r = _close(client, seeded, f"/{cid}/confirm", alerts=alerts)
+        assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST"), alerts
+
+
+def test_close_api_test_mode_409(client_test_mode, conn, seeded):
+    for method, path in _CLOSE_PATHS:
+        r = _close(client_test_mode, seeded, path, method)
+        assert (r.status_code, r.json()["code"]) == (409, "TEST_MODE"), path
+        # 시험 모드 거절이 먼저: 키가 없어도 TEST_MODE
+        r = _close(client_test_mode, seeded, path, method, key="")
+        assert (r.status_code, r.json()["code"]) == (409, "TEST_MODE"), path
+    assert _close_rows(conn) == 0
+    assert client_test_mode.wake_run.count == 0
+
+
+def test_close_api_busy_is_503(client, seeded, monkeypatch):
+    from service_bridge.web import app as app_mod
+
+    def busy(*_a, **_k):
+        raise psycopg.errors.LockNotAvailable("lock")
+    monkeypatch.setattr(app_mod, "start_close", busy)
+    r = _close(client, seeded)
+    assert (r.status_code, r.json()["code"]) == (503, "BUSY")
+    assert r.headers["Retry-After"] == "1"
+    assert client.wake_run.count == 0
+
+
+def test_close_start_replay_and_closing(client, conn, seeded):
+    key = str(uuid.uuid4())
+    r = _close(client, seeded, key=key)
+    assert r.status_code == 202
+    assert r.json() == {"close_id": r.json()["close_id"], "status": "IN_PROGRESS", "run_mode": "PAUSE"}
+    again = _close(client, seeded, key=key)
+    assert (again.status_code, again.json()) == (202, r.json())
+    assert client.wake_run.count == 1   # 다시 온 요청은 깨우지 않음
+    r = _close(client, seeded)
+    assert (r.status_code, r.json()["code"]) == (409, "CLOSING")
+    r = _close(client, seeded, "/999999/cancel")
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_CLOSE")
+
+
+def test_run_mode_409_closing_during_close(client, conn, seeded):
+    assert _close(client, seeded).status_code == 202
+    for mode in ("RUN", "PAUSE"):
+        r = _run(client, seeded, mode=mode)
+        assert (r.status_code, r.json()["code"]) == (409, "CLOSING"), mode
+    assert conn.execute("SELECT run_mode FROM run_state WHERE id = 1").fetchone()[0] == "PAUSE"
+
+
+def test_order_503_service_paused_during_close(client, conn, seeded):
+    # C-1e: 마감 시작이 작업 모드를 PAUSE로 걸고 브리지를 깨운다 → 브리지가 읽은 PAUSE로 새 주문 거절
+    assert _close(client, seeded).status_code == 202
+    assert client.wake_run.count == 1
+    assert conn.execute("SELECT run_mode FROM run_state WHERE id = 1").fetchone()[0] == "PAUSE"
+    client.app.state.run_mode.put(RunModeView("PAUSE", True))   # 브리지가 DB에서 읽은 값
+    r = _post(client, _body(seeded))
+    assert (r.status_code, r.json()["code"]) == (503, "SERVICE_PAUSED")
+
+
+def test_close_full_flow(client, conn, seeded):
+    products = seeded["products"]
+    with client.websocket_connect("/ws/admin") as wa:
+        assert recv(wa)["data"]["work_state"]["close"] is None
+        r = _close(client, seeded)
+        assert r.status_code == 202
+        cid = r.json()["close_id"]
+        c = _close_state(wa, _phase("WAIT_HOLD"))
+        assert c["close_id"] == cid and c["started_at"] and c["hold_acked_at"] is None
+        assert (c["in_flight"], c["blockers"]) == ([], ["HOLD_NOT_ACKED"])
+
+        _ack_ago(conn, cid, 11)
+        c = _close_state(wa, _phase("WAITING"))
+        assert c["hold_acked_at"] and (c["in_flight"], c["blockers"]) == ([], [])
+
+        r = _close(client, seeded, f"/{cid}/counting")
+        assert r.json() == {"close_id": cid, "status": "IN_PROGRESS", "run_mode": "PAUSE"}
+        c = _close_state(wa, _phase("COUNTING"))
+        assert c["counting_started_at"] and c["blockers"] == ["NOT_COUNTED"]
+
+        items = [{"product_id": pid, "counted_qty": 20} for kind, pid in products.items()
+                 if kind != "mentos"]
+        items.append({"product_id": products["mentos"], "counted_qty": 18, "reason": "LOST"})
+        r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
+        assert r.status_code == 202
+        got = {i["product_id"]: i for i in r.json()["items"]}
+        assert got[products["mentos"]] == {"product_id": products["mentos"], "counted": True,
+                                           "has_diff": True, "reason": "LOST", "note": None}
+        assert got[products["choco_bar"]]["has_diff"] is False
+        # 저장이 막는 까닭을 풀었다: 다시 읽은 막는 목록이 빈다
+        _close_state(wa, lambda c: c is not None and c["phase"] == "COUNTING" and c["blockers"] == [])
+
+        r = _close(client, seeded, f"/{cid}/confirm", alerts=[])
+        assert r.status_code == 202
+        assert r.json() == {"close_id": cid, "status": "CONFIRMED", "run_mode": "RUN",
+                            "adjusted": [{"product_id": products["mentos"], "change_qty": -2}],
+                            "recheck_short": []}
+        assert client.wake_run.count == 2   # 시작 · 확정
+        m = recv_until(wa, "stock")
+        assert {i["product_id"]: i["stock_qty"] for i in m["data"]["items"]}[products["mentos"]] == 18
+        c = _close_state(wa, _phase("CONFIRMED"))
+        assert c["finished_at"] and (c["in_flight"], c["blockers"]) == ([], [])
+    # 끝난 마감은 다음 마감 전까지 그대로 보이고, 저장 상태는 진행 중 마감만
+    snap = client.get("/api/snapshot", params={"view": "admin"}).json()
+    assert snap["work_state"]["close"]["phase"] == "CONFIRMED"
+    assert snap["close_counts"] == []
+
+
+def test_close_cancel_restores_and_wakes(client, conn, seeded):
+    r = _close(client, seeded)
+    cid = r.json()["close_id"]
+    r = _close(client, seeded, f"/{cid}/cancel", note="다시 하기")
+    assert r.status_code == 202
+    assert r.json() == {"close_id": cid, "status": "CANCELLED", "run_mode": "RUN"}
+    assert client.wake_run.count == 2
+    r = _close(client, seeded, f"/{cid}/cancel")
+    assert (r.status_code, r.json()["code"]) == (409, "CLOSE_STATE")
+
+
+def test_close_blocked_detail_matches_view(client, conn, seeded):
+    from service_bridge.tools.trips import insert_trip
+    acc = seeded["account_id"]
+    with client.websocket_connect("/ws/admin") as wa:
+        recv(wa)
+        cid = _close(client, seeded).json()["close_id"]
+        _ack_ago(conn, cid, 11)
+        _close_state(wa, _phase("WAITING"))
+        trip = insert_trip(conn, acc, {"mentos": 1})[1]
+        conn.execute("UPDATE trip SET status = 'ASSIGNED', robot_id = 'pode1' WHERE trip_id = %s",
+                     (trip,))
+        # 재배정 대기(로봇 없는 FILLING_PAUSE, 담은 수 0)는 막지 않는다
+        wait = insert_trip(conn, acc, {"choco_bar": 1})[1]
+        conn.execute("UPDATE trip SET status = 'FILLING_PAUSE', robot_id = NULL WHERE trip_id = %s",
+                     (wait,))
+        r = _close(client, seeded, f"/{cid}/counting")
+        assert (r.status_code, r.json()["code"]) == (409, "CLOSE_BLOCKED")
+        reasons = {x["code"]: x for x in r.json()["detail"]["reasons"]}
+        assert reasons["IN_FLIGHT"]["trip_ids"] == [trip]
+        # 같은 계산: WS work_state.close · 스냅샷이 같은 운반 건을 보인다 (사례 5)
+        c = _close_state(wa, lambda c: c is not None and c["in_flight"] == [trip])
+        assert c["blockers"] == ["IN_FLIGHT"]
+        snap = client.get("/api/snapshot", params={"view": "admin"}).json()
+        assert snap["work_state"]["close"]["in_flight"] == reasons["IN_FLIGHT"]["trip_ids"]
+        # 마지막 운반 건이 끝나면(trip_changed) 막는 목록이 빈다 (사례 8)
+        conn.execute("UPDATE trip SET status = 'CANCELLED', robot_id = NULL WHERE trip_id = %s",
+                     (trip,))
+        c = _close_state(wa, lambda c: c is not None and c["in_flight"] == [])
+        assert c["blockers"] == []
+
+
+def test_snapshot_restores_close(client, conn, pool, seeded):
+    # Review Focus 5: 브리지 재시작 · 재접속 뒤 마감 단계와 실사 저장 상태를 DB에서 되살린다
+    products = seeded["products"]
+    cid = _counting_close(client, conn, seeded)
+    items = [{"product_id": products["mentos"], "counted_qty": 0},
+             {"product_id": products["choco_bar"], "counted_qty": 17, "reason": "DAMAGE_FOUND",
+              "note": "찌그러짐"}]
+    assert _close(client, seeded, f"/{cid}/counts", "put", items=items).status_code == 202
+    before = client.get("/api/snapshot", params={"view": "admin"}).json()
+    assert before["work_state"]["close"]["phase"] == "COUNTING"
+    assert before["close_counts"] == [
+        {"product_id": products["mentos"], "counted": True, "has_diff": True, "reason": None,
+         "note": None},
+        {"product_id": products["choco_bar"], "counted": True, "has_diff": True,
+         "reason": "DAMAGE_FOUND", "note": "찌그러짐"}]
+    # 새로 켠 앱(브리지 재시작): 메모리 상자는 비었어도 스냅샷은 DB에서 같은 값
+    fresh = _make_client(pool, "NORMAL")
+    c2 = next(fresh)
+    try:
+        after = c2.get("/api/snapshot", params={"view": "admin"}).json()
+        assert after["work_state"]["close"] == before["work_state"]["close"]
+        assert after["close_counts"] == before["close_counts"]
+        with c2.websocket_connect("/ws/admin") as wa:
+            first = recv(wa)["data"]
+            assert first["work_state"]["close"] == before["work_state"]["close"]
+            assert first["close_counts"] == before["close_counts"]
+        # 켜질 때 상자도 DB에서 채운다(다음 work_state가 null로 되돌리지 않게)
+        deadline = time.monotonic() + WAIT
+        while c2.app.state.close.latest() != before["work_state"]["close"]:
+            assert time.monotonic() < deadline, c2.app.state.close.latest()
+            time.sleep(0.05)
+    finally:
+        fresh.close()
+
+
+def test_stock_close_notify_pushes_work_state(client, conn, seeded):
+    # API를 거치지 않은 마감 변경도 stock_close 알림(순번 없음)으로 work_state를 다시 보낸다
+    from service_bridge.core.close import start_close
+    admin = seeded["accounts"]["admin"]
+    with client.websocket_connect("/ws/admin") as wa:
+        recv(wa)
+        cid = start_close(conn, admin, str(uuid.uuid4()), switching=False).close_id
+        c = _close_state(wa, _phase("WAIT_HOLD"))
+        assert c["close_id"] == cid
+        _ack_ago(conn, cid, 11)
+        _close_state(wa, _phase("WAITING"))
+
+
+def test_close_ticker_rechecks_settling(client, conn, seeded):
+    # 정지 반영 10초가 지나는 것은 DB 사건이 없다: 1초 주기가 WAIT_HOLD · WAITING일 때 다시 읽는다
+    with client.websocket_connect("/ws/admin") as wa:
+        recv(wa)
+        cid = _close(client, seeded).json()["close_id"]
+        _ack_ago(conn, cid, 8.5)
+        c = _close_state(wa, _phase("WAITING"))
+        assert c["blockers"] == ["HOLD_SETTLING"]
+        c = _close_state(wa, lambda c: c is not None and c["blockers"] == [], timeout=5)
+        assert c["phase"] == "WAITING"

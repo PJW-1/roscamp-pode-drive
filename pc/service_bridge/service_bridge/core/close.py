@@ -448,13 +448,15 @@ def _save(conn: psycopg.Connection, close_id: int, account_id: int, key: str,
             if e.diag.constraint_name == _HISTORY_KEY:
                 raise _KeyRace() from e
             raise
-        out.append(_count_view(it.product_id, counted, reason, note, diff))
+        out.append(count_view(it.product_id, counted, reason, note, diff))
     return CountsOk(tuple(out))
 
 
-def _count_view(pid: int, counted: int | None, reason: str | None, note: str | None,
-                diff: int | None) -> dict:
-    # 블라인드: 장부 수량 · 차이 값은 싣지 않는다
+def count_view(pid: int, counted: int | None, reason: str | None, note: str | None,
+               diff: int | None) -> dict:
+    """실사 저장 한 줄의 화면 모양. PUT .../counts 답과 관리자 스냅샷 close_counts가 함께 쓴다.
+
+    블라인드: 장부 수량 · 차이 값은 싣지 않는다."""
     return {"product_id": pid, "counted": counted is not None, "has_diff": bool(diff),
             "reason": reason, "note": note}
 
@@ -473,7 +475,7 @@ def _replay_counts(conn: psycopg.Connection, close_id: int, account_id: int, key
     now = conn.execute("SELECT product_id, counted_qty, reason, note, diff_qty FROM stock_count "
                        "WHERE close_id = %s AND product_id = ANY(%s) ORDER BY product_id",
                        (close_id, pids)).fetchall()
-    return CountsOk(tuple(_count_view(*r) for r in now), replayed=True)
+    return CountsOk(tuple(count_view(*r) for r in now), replayed=True)
 
 
 # ---- 확정 (C-3 · C-5 · C-6) ----

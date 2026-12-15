@@ -92,15 +92,20 @@ def alerts(conn: psycopg.Connection) -> list[dict]:
 
 
 # ---- 관리자 작업 상태: 스냅샷 안과 WS work_state가 같은 모양 ----
-def work_state(mode: str, central: str, run_mode: RunModeView) -> dict:
-    """run_mode: 브리지가 DB에서 읽은 값과 central 반영 여부 (로드맵 #9)."""
+def work_state(mode: str, central: str, run_mode: RunModeView, close: dict | None = None) -> dict:
+    """run_mode: 브리지가 DB에서 읽은 값과 central 반영 여부 (로드맵 #9).
+    close: 가장 최근 마감(close_view.read_close_view), 없으면 None (7회차 C-13)."""
     return {"system_mode": mode, "central": central,
-            "run_mode": run_mode.run_mode, "run_mode_applied": run_mode.applied}
+            "run_mode": run_mode.run_mode, "run_mode_applied": run_mode.applied, "close": close}
 
 
 def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], central: str,
-                   run_mode: RunModeView) -> dict:
-    """central: 브리지가 본 central 상태 CONNECTING · SYNCING · RUNNING · LOST (재시작 설계 6.4)."""
+                   run_mode: RunModeView, close: dict | None = None,
+                   close_counts: list[dict] | None = None) -> dict:
+    """central: 브리지가 본 central 상태 CONNECTING · SYNCING · RUNNING · LOST (재시작 설계 6.4).
+
+    close · close_counts: 마감 단계와 진행 중 마감의 실사 저장 상태(close_view). 웹은 같은 연결로
+    DB에서 읽어 넘긴다(재접속 · 브리지 재시작 뒤 복원, 7회차 C-13)."""
     params = {"term": list(TERMINAL)}
     orders = _orders(conn, _VISIBLE, params)
     trips = conn.execute(
@@ -111,7 +116,8 @@ def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], cent
                    for oid, st, created, items in orders],
         "trips": [r[0] for r in trips],
         "robots": robots,
-        "work_state": work_state(mode, central, run_mode),
+        "work_state": work_state(mode, central, run_mode, close),
         "stock": stock(conn),
         "alerts": alerts(conn),
+        "close_counts": close_counts or [],
     }
