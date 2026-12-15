@@ -57,7 +57,7 @@ def run_cell(on, params, inputs, watch, rows):
            f"nav_lean:={flag}", f"pose_relay:={flag}"]
     fsm = ["ros2", "launch", "pode_fsm", "pode_fsm.launch.py", f"namespace:={NS[1:]}",
            "loc_trust:=false", "initial_x:=0.64", "initial_y:=0.10", "lean_timers:=false",
-           f"pose_relay_topic:={'pose_relay' if on else ''}"]
+           *(["pose_relay_topic:=pose_relay"] if on else [])]
     group = [subprocess.Popen(c, env=env, start_new_session=True, stdout=log, stderr=log)
              for c in (nav, fsm)]
     try:

@@ -47,7 +47,7 @@ def stand(raw):
 def drive(a):
     board, proc = load(a.csv)
     base, lo, hi = hms(a.log_start), hms(a.t_from), hms(a.t_to)
-    s = stats(board, proc, lo - base, hi - base)
+    s = stats(board, proc, lo - base, hi - base - 1e-3)
     per = Counter()
     for m in MISS.finditer(Path(a.log).read_text(errors="replace")):
         t = time.localtime(float(m.group(1)))

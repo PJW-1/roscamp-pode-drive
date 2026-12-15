@@ -8,7 +8,7 @@ source "$(dirname "$0")/common.sh"
 TAG=${TAG:?TAG} ROBOTS=${ROBOTS:-pode2 pode3}
 export HOSTS=; for r in $ROBOTS; do HOSTS+="$r=pinky@${IP[$r]} "; done
 export HOSTS CLEAN_MAX_LAPS=2 BAG_COSTMAP=0; export ${LEAN?}
-if [ "${1:-}" = fleet ]; then pc_env || exit 1; else SUPER=1 pc_env || exit 1; fi
+if [ "${1:-}" = fleet ]; then unset SUPER; pc_env || exit 1; else SUPER=1 pc_env || exit 1; fi
 give_up() { say "준비 실패($*): 켠 것을 내린다"; TAG=$TAG ROBOTS=$ROBOTS "$SELF" down; exit 1; }
 case ${1:-} in
   up)
