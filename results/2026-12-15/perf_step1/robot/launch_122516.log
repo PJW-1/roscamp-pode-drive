@@ -1,0 +1,259 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-15-12-25-18-264350-raspi-12718
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [12742]
+[INFO] [sllidar_node-2]: process started with pid [12743]
+[INFO] [bringup-3]: process started with pid [12744]
+[INFO] [battery_publisher-4]: process started with pid [12745]
+[INFO] [cmd_watchdog-5]: process started with pid [12746]
+[INFO] [component_container_isolated-6]: process started with pid [12747]
+[INFO] [plan_keep-7]: process started with pid [12748]
+[INFO] [aisle_first-8]: process started with pid [12749]
+[INFO] [peer_obstacles-9]: process started with pid [12750]
+[INFO] [pode_fsm_node-10]: process started with pid [12751]
+[sllidar_node-2] [INFO] [1797305125.498971521] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797305125.532849726] [pode3.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797305126.028925993] [pode3.sllidar_node]: SLLidar S/N: 514DE0F8C2E29AD2C1819FF5A2FC4E1E
+[sllidar_node-2] [INFO] [1797305126.029100528] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797305126.029146861] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797305126.031645893] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797305126.031801966] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797305126.224584591] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[cmd_watchdog-5] [INFO] [1797305129.109410164] [cmd_watchdog]: watching /pode3/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797305132.755691543] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797305132.799317936] [pode3.pinky_bringup]: Wheel radius: 0.027
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797305132.810679997] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797305132.817450750] [pode3.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797305132.831336510] [pode3.pinky_bringup]: 2. Initializing motors...
+[aisle_first-8] [INFO] [1797305132.981568325] [pode3.aisle_first]: aisle_first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=5.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 8.8 s, starting /pode3/lifecycle_manager_navigation
+[bringup-3] [INFO] [1797305133.900417957] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[pode_fsm_node-10] [INFO] [1797305134.894947130] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[bringup-3] [INFO] [1797305134.907177757] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797305134.915840122] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797305134.927808641] [pode3.pinky_bringup]: Initial Encoder read: L=3586, R=1712. Controller is responsive.
+[bringup-3] [INFO] [1797305135.125601034] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-10] [INFO] [1797305135.832101870] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[component_container_isolated-6] [WARN] [1797305138.029869245] [pode3.controller_server]: Parameter controller_server.verbose not found
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1797305140.078915289] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1797305142.686533126] [pode3.pode_fsm]: start pose trusted: score 0.80 over 70 beams at (0.64, 0.10, 90 deg)
+[bringup-3] Traceback (most recent call last):
+[bringup-3]   File "/home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/bringup", line 33, in <module>
+[bringup-3]     sys.exit(load_entry_point('pinky-bringup==0.0.0', 'console_scripts', 'bringup')())
+[bringup-3]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[bringup-3]   File "/home/pinky/pinky_pro/install/pinky_bringup/lib/python3.12/site-packages/pinky_bringup/bringup.py", line 257, in main
+[bringup-3]     rclpy.spin(node)
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[bringup-3]     executor.spin_once()
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[bringup-3]     self._spin_once_impl(timeout_sec)
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 918, in _spin_once_impl
+[bringup-3]     raise handler.exception()
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/task.py", line 286, in _execute_coroutine_step
+[bringup-3]     result = coro.send(None)
+[bringup-3]              ^^^^^^^^^^^^^^^
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 592, in handler
+[bringup-3]     await call_coroutine()
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 454, in _execute
+[bringup-3]     await await_or_execute(tmr.callback)
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 115, in await_or_execute
+[bringup-3]     return callback(*args)
+[bringup-3]            ^^^^^^^^^^^^^^^
+[bringup-3]   File "/home/pinky/pinky_pro/install/pinky_bringup/lib/python3.12/site-packages/pinky_bringup/bringup.py", line 176, in update_and_publish
+[bringup-3]     feedback = self.driver.get_feedback()
+[bringup-3]                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+[bringup-3]   File "/home/pinky/pinky_pro/install/pinky_bringup/lib/python3.12/site-packages/pinky_bringup/dynamixel_driver.py", line 78, in get_feedback
+[bringup-3]     if self.groupBulkRead.txRxPacket() != COMM_SUCCESS:
+[bringup-3]        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/dynamixel_sdk/group_bulk_read.py", line 159, in txRxPacket
+[bringup-3]     result = self.txPacket()
+[bringup-3]              ^^^^^^^^^^^^^^^
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/dynamixel_sdk/group_bulk_read.py", line 90, in txPacket
+[bringup-3]     return self.ph.bulkReadTx(self.port, self.param, len(self.data_dict.keys()) * 5, False)
+[bringup-3]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/dynamixel_sdk/protocol2_packet_handler.py", line 822, in bulkReadTx
+[bringup-3]     result = self.txPacket(port, txpacket)
+[bringup-3]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/dynamixel_sdk/protocol2_packet_handler.py", line 241, in txPacket
+[bringup-3]     port.clearPort()
+[bringup-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/dynamixel_sdk/port_handler.py", line 51, in clearPort
+[bringup-3]     self.ser.flush()
+[bringup-3]   File "/usr/lib/python3/dist-packages/serial/serialposix.py", line 673, in flush
+[bringup-3]     termios.tcdrain(self.fd)
+[bringup-3] termios.error: (4, 'Interrupted system call')
+[ERROR] [bringup-3]: process has died [pid 12744, exit code 1, cmd '/home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/bringup --ros-args -r __ns:=/pode3 --params-file /home/pinky/pinky_pro/install/pinky_bringup/share/pinky_bringup/config/pinky_params.yaml --params-file /tmp/launch_params_7ys0inka --params-file /tmp/launch_params_mm36nndf -r /tf:=tf -r /tf_static:=tf_static'].
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[bringup-3] was required: shutting down launched system
+[INFO] [pode_fsm_node-10]: sending signal 'SIGINT' to process[pode_fsm_node-10]
+[INFO] [peer_obstacles-9]: sending signal 'SIGINT' to process[peer_obstacles-9]
+[INFO] [aisle_first-8]: sending signal 'SIGINT' to process[aisle_first-8]
+[INFO] [plan_keep-7]: sending signal 'SIGINT' to process[plan_keep-7]
+[INFO] [component_container_isolated-6]: sending signal 'SIGINT' to process[component_container_isolated-6]
+[INFO] [cmd_watchdog-5]: sending signal 'SIGINT' to process[cmd_watchdog-5]
+[INFO] [battery_publisher-4]: sending signal 'SIGINT' to process[battery_publisher-4]
+[INFO] [sllidar_node-2]: sending signal 'SIGINT' to process[sllidar_node-2]
+[INFO] [robot_state_publisher-1]: sending signal 'SIGINT' to process[robot_state_publisher-1]
+[robot_state_publisher-1] [INFO] [1797305457.648021255] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_isolated-6] [ERROR] [1797305457.684028053] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[sllidar_node-2] [INFO] [1797305457.804195524] [pode3.sllidar_node]: Stop motor
+[INFO] [sllidar_node-2]: process has finished cleanly [pid 12743]
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[sllidar_node-2] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[cmd_watchdog-5] Traceback (most recent call last):
+[cmd_watchdog-5]   File "/home/pinky/nav2fleet_real/cmd_watchdog.py", line 54, in <module>
+[cmd_watchdog-5]     sys.exit(main(sys.argv))
+[cmd_watchdog-5]              ^^^^^^^^^^^^^^
+[cmd_watchdog-5]   File "/home/pinky/nav2fleet_real/cmd_watchdog.py", line 47, in main
+[cmd_watchdog-5]     rclpy.spin(node)
+[cmd_watchdog-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[cmd_watchdog-5]     executor.spin_once()
+[cmd_watchdog-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[cmd_watchdog-5]     self._spin_once_impl(timeout_sec)
+[cmd_watchdog-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[cmd_watchdog-5]     handler, entity, node = self.wait_for_ready_callbacks(
+[cmd_watchdog-5]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[cmd_watchdog-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[cmd_watchdog-5]     return next(self._cb_iter)
+[cmd_watchdog-5]            ^^^^^^^^^^^^^^^^^^^
+[cmd_watchdog-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 785, in _wait_for_ready_callbacks
+[cmd_watchdog-5]     raise ExternalShutdownException()
+[cmd_watchdog-5] rclpy.executors.ExternalShutdownException
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 12742]
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[robot_state_publisher-1] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[component_container_isolated-6] [WARN] [1797305459.356121364] [pode3.controller_server]: delay_comp FollowPathMPPI_G_settle_A3_e_f_g: calls=0 predicted=0 unknown_cmd=0 stamp_bad=0 horizon_ms_mean=0.0 dyaw_abs_mean=0.0000 predict_us_mean=0.0 predict_us_max=0.0 predict_over_500us=0
+[component_container_isolated-6] [WARN] [1797305459.356310824] [pode3.controller_server]: delay_comp_settle FollowPathMPPI_G_settle_A3_e_f_g: handoffs=0 settles=0 timeouts=0 blocked=0 wait_s_mean=0.000 wait_s_max=0.000 w_start_abs_mean=0.000 w_end_abs_mean=0.000
+[component_container_isolated-6] [WARN] [1797305459.356353879] [pode3.controller_server]: delay_comp_arrive FollowPathMPPI_G_settle_A3_e_f_g: entries=0 arrive_cycles=0 rotate_cycles=0 blocked_cycles=0
+[component_container_isolated-6] [WARN] [1797305459.356582337] [pode3.controller_server]: timing_total FollowPathMPPI_G_settle_A3_e_f_g: n=0 p50=0.00 p95=0.00 max=0.00 over_slow=0 span_s=0.0 slow_ms=50.0
+[peer_obstacles-9] Traceback (most recent call last):
+[peer_obstacles-9]   File "/home/pinky/nav2fleet_ws/install/pode_peer_obstacles/lib/pode_peer_obstacles/peer_obstacles", line 33, in <module>
+[peer_obstacles-9]     sys.exit(load_entry_point('pode-peer-obstacles==0.1.0', 'console_scripts', 'peer_obstacles')())
+[peer_obstacles-9]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[peer_obstacles-9]   File "/home/pinky/nav2fleet_ws/install/pode_peer_obstacles/lib/python3.12/site-packages/pode_peer_obstacles/node.py", line 151, in main
+[peer_obstacles-9]     rclpy.spin(node)
+[peer_obstacles-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[peer_obstacles-9]     executor.spin_once()
+[peer_obstacles-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[peer_obstacles-9]     self._spin_once_impl(timeout_sec)
+[peer_obstacles-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[peer_obstacles-9]     handler, entity, node = self.wait_for_ready_callbacks(
+[peer_obstacles-9]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[peer_obstacles-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[peer_obstacles-9]     return next(self._cb_iter)
+[peer_obstacles-9]            ^^^^^^^^^^^^^^^^^^^
+[peer_obstacles-9]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[component_container_isolated-6] [ERROR] [1797305459.649656860] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[peer_obstacles-9]     wait_set = _rclpy.WaitSet(
+[peer_obstacles-9]                ^^^^^^^^^^^^^^^
+[peer_obstacles-9] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[INFO] [plan_keep-7]: process has finished cleanly [pid 12748]
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[plan_keep-7] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[battery_publisher-4] Traceback (most recent call last):
+[battery_publisher-4]   File "/home/pinky/pinky_pro/install/pinky_bringup/lib/python3.12/site-packages/pinky_bringup/battery_publisher.py", line 44, in main
+[battery_publisher-4]     rclpy.spin(publisher)
+[ERROR] [cmd_watchdog-5]: process has died [pid 12746, exit code 1, cmd 'python3 /home/pinky/nav2fleet_real/cmd_watchdog.py /pode3/cmd_vel'].
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[cmd_watchdog-5] was required: shutting down launched system
+[battery_publisher-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[battery_publisher-4]     executor.spin_once()
+[battery_publisher-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[battery_publisher-4]     self._spin_once_impl(timeout_sec)
+[battery_publisher-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[battery_publisher-4]     handler, entity, node = self.wait_for_ready_callbacks(
+[battery_publisher-4]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[battery_publisher-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[battery_publisher-4]     return next(self._cb_iter)
+[battery_publisher-4]            ^^^^^^^^^^^^^^^^^^^
+[battery_publisher-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 785, in _wait_for_ready_callbacks
+[battery_publisher-4]     raise ExternalShutdownException()
+[battery_publisher-4] rclpy.executors.ExternalShutdownException
+[battery_publisher-4] 
+[battery_publisher-4] During handling of the above exception, another exception occurred:
+[battery_publisher-4] 
+[battery_publisher-4] Traceback (most recent call last):
+[battery_publisher-4]   File "/home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/battery_publisher", line 33, in <module>
+[battery_publisher-4]     sys.exit(load_entry_point('pinky-bringup==0.0.0', 'console_scripts', 'battery_publisher')())
+[battery_publisher-4]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[battery_publisher-4]   File "/home/pinky/pinky_pro/install/pinky_bringup/lib/python3.12/site-packages/pinky_bringup/battery_publisher.py", line 49, in main
+[battery_publisher-4]     rclpy.shutdown()
+[battery_publisher-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 134, in shutdown
+[battery_publisher-4]     _shutdown(context=context)
+[battery_publisher-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/utilities.py", line 82, in shutdown
+[battery_publisher-4]     context.shutdown()
+[battery_publisher-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/context.py", line 129, in shutdown
+[battery_publisher-4]     self.__context.shutdown()
+[battery_publisher-4] rclpy._rclpy_pybind11.RCLError: failed to shutdown: rcl_shutdown already called on the given context, at ./src/rcl/init.c:333
+[INFO] [aisle_first-8]: process has finished cleanly [pid 12749]
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[aisle_first-8] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[component_container_isolated-6] [WARN] [1797305460.534187471] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-6] [WARN] [1797305460.534361801] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-6] [ERROR] [1797305460.534412263] [pode3.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-6] [ERROR] [1797305460.545838448] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[INFO] [pode_fsm_node-10]: process has finished cleanly [pid 12751]
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[pode_fsm_node-10] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[ERROR] [peer_obstacles-9]: process has died [pid 12750, exit code 1, cmd '/home/pinky/nav2fleet_ws/install/pode_peer_obstacles/lib/pode_peer_obstacles/peer_obstacles --ros-args --log-level warn --ros-args -r __node:=peer_obstacles -r __ns:=/pode3 -p use_sim_time:=False -p use_sim_time:=False --params-file /tmp/launch_params_xj1xk8si'].
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[peer_obstacles-9] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[component_container_isolated-6] [WARN] [1797305460.597773943] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-6] [WARN] [1797305460.597855960] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-6] [ERROR] [1797305460.597878404] [pode3.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-6] [ERROR] [1797305460.601932850] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server
+[ERROR] [battery_publisher-4]: process has died [pid 12745, exit code 1, cmd '/home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/battery_publisher --ros-args -r __ns:=/pode3 -r /tf:=tf -r /tf_static:=tf_static'].
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[battery_publisher-4] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running
+[component_container_isolated-6] [WARN] [1797305460.826725434] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-6] [WARN] [1797305460.826809377] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-6] [ERROR] [1797305460.826833024] [pode3.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-6] [WARN] [1797305460.831435257] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-6] [WARN] [1797305460.831547699] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-6] [ERROR] [1797305460.831572495] [pode3.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-6] [WARN] [1797305461.197900027] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-6] [WARN] [1797305461.197972896] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-6] [ERROR] [1797305461.197996674] [pode3.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-6] [ERROR] [1797305461.199703328] [pode3.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-6] [WARN] [1797305461.200631090] [rcl_lifecycle]: No transition matching 2 found for current state cleaningup
+[component_container_isolated-6] [WARN] [1797305461.200697199] [rcl_lifecycle]: No transition matching 2 found for current state cleaningup
+[component_container_isolated-6] [ERROR] [1797305461.200721755] [pode3.bt_navigator]: Unable to start transition 2 from current state cleaningup: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-6] [ERROR] [1797305461.203402614] [pode3.lifecycle_manager_navigation]: Failed to change state for node: bt_navigator
+[component_container_isolated-6] [WARN] [1797305461.439413204] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-6] [WARN] [1797305461.439498924] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-6] [ERROR] [1797305461.439554405] [pode3.behavior_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-6] [WARN] [1797305461.941561511] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-6] [WARN] [1797305461.941639398] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-6] [ERROR] [1797305461.941662861] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[ERROR] [component_container_isolated-6]: process[component_container_isolated-6] failed to terminate '5' seconds after receiving 'SIGINT', escalating to 'SIGTERM'
+[INFO] [component_container_isolated-6]: sending signal 'SIGTERM' to process[component_container_isolated-6]
+[component_container_isolated-6] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [component_container_isolated-6]: process[component_container_isolated-6] failed to terminate '10.0' seconds after receiving 'SIGTERM', escalating to 'SIGKILL'
+[INFO] [component_container_isolated-6]: sending signal 'SIGKILL' to process[component_container_isolated-6]
+[ERROR] [component_container_isolated-6]: process has died [pid 12747, exit code -9, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_vv1044jq -r /tf:=tf -r /tf_static:=tf_static'].
+[INFO] [launch.user]: real_pode: a process ended, shutting everything down
+[INFO] [launch]: process[component_container_isolated-6] was required: shutting down launched system
+[ERROR] [launch]: Caught exception in launch (see debug for traceback): Cannot shutdown a ROS adapter that is not running

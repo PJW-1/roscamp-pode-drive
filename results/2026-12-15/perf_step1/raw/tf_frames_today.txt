@@ -1,0 +1,16 @@
+1215_perf1: 1122 s
+  tf        map -> odom: 7.9/s
+  tf        odom -> base_footprint: 23.8/s
+  tf_static base_footprint -> base_link: 3번
+  tf_static base_link -> caster_mount_link: 3번
+  tf_static base_link -> front_camera_mount: 3번
+  tf_static base_link -> imu_link: 3번
+  tf_static base_link -> ir_l_link: 3번
+  tf_static base_link -> ir_mid_link: 3번
+  tf_static base_link -> ir_r_link: 3번
+  tf_static base_link -> robot_lamp: 3번
+  tf_static base_link -> rplidar_mount: 3번
+  tf_static base_link -> screen_mount: 3번
+  tf_static base_link -> ultrasonic_link: 3번
+  tf_static front_camera_mount -> front_camera_link: 3번
+  tf_static rplidar_mount -> rplidar_link: 3번
