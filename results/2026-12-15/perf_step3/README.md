@@ -1,4 +1,9 @@
-# 12-15 최적화 3단계 결과 (진행 중)
+# 12-15 최적화 3단계 결과 (서 있기로 마무리)
+
+**마무리(사용자 12-15 18:43 · 18:44):** 주행 판은 따로 돌지 않고 서 있기 결과로 3단계를 닫는다. 스위치 다섯 개(`FSM_LEAN` 뺌)는 main에 병합하고 시연 프로필 `tools/real_pode/transport_cleaner/demo_1214.conf`에서 켰다. 그래서 **다음 주행 판이 켠 채 달리는 첫 판**이고, 그 판에서 `plan.md`의 주행 기준 1 ~ 4 · 9 ~ 11을 바꾸지 않고 같이 본다(그 판의 판정과 섞지 않고 따로 적는다). 같이 볼 것: 중계 간격 100 ms 넘은 횟수, launch 로그의 `IS DOWN after not receiving a heartbeat` 줄 0, 주행 품질(O 출발 넘침 · 주문당 시간 · 도킹 오차 · 카메라 초당 장수)을 12-14와 나란히(`docs/perf/quality_impact_1215.md`). 문제가 나오면 그 스위치만 0.
+
+주의: 이 폴더의 `scripts/common.sh`는 시연 프로필을 읽으므로, 지금 main에서 끔 칸을 다시 돌리려면 다섯 스위치를 명령행에서 0으로 줘야 한다.
+내린 직후 다시 띄우면 Nav2가 안 실리던 일은 `start.sh`가 `stop.sh` 뒤 `START_REST_S`(기본 40 s)를 기다리게 고쳤다.
 
 계획과 기준: `plan.md`(판 전 커밋). 로봇 커밋 `9db52cf5`. 켠 스위치는 `NO_JOINT_STATES` · `POSE_RELAY` · `WATCHDOG_CPP` · `NAV_LEAN` · `BAG_LEAN`이고 `FSM_LEAN`은 켜지 않았다(사용자).
 
