@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u BAG_COSTMAP -u AISLE_FIRST bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u BAG_COSTMAP -u AISLE_FIRST -u NO_JSP bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${NO_JSP-unset}" > logs/nojsp; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -725,6 +725,36 @@ check "프로필의 AISLE_FIRST=1을 따른다(rc $rc, $(aisle))" "$([ $rc = 0 ]
 setup; AISLE_FIRST=0 PROFILE="$root/af.prof" run start t62i > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
 check "명령행 AISLE_FIRST=0이 프로필보다 앞선다(rc $rc, $(aisle))" "$([ $rc = 0 ] && [ "$(aisle)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
 
+# 64. NO_JSP(12-15): 1이면 운반 · 청소 로봇 모두의 start.sh에 붙는다. 0 · 빈 값은 안 붙임. 틀린 값은 아무 로봇도 안 켬
+nojsp() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/nojsp" 2>/dev/null || echo none)|"; done; echo "$out"; }
+setup; run start t64 > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "NO_JSP가 없으면 로봇에 넘기지 않는다(rc $rc, $(nojsp))" "$([ $rc = 0 ] && [ "$(nojsp)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+setup; NO_JSP=0 run start t64a > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "NO_JSP=0도 넘기지 않는다(rc $rc, $(nojsp))" "$([ $rc = 0 ] && [ "$(nojsp)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+setup; NO_JSP=1 run start t64b > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "NO_JSP=1은 청소 로봇까지 세 대 모두에 넘긴다(rc $rc, $(nojsp))" \
+  "$([ $rc = 0 ] && [ "$(nojsp)" = "1|1|1|" ] && grep -q 'pode2 시작 (NO_JSP=1)' "$root/out" && grep -q 'joint_state_publisher 끔' "$root/out" && echo 0 || echo 1)"
+setup; PARALLEL=1 NO_JSP=1 AISLE_FIRST=1 NAV_CTL=rpp run start t64c > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "NO_JSP=1은 다른 스위치와 함께도 세 대 모두(rc $rc, $(nojsp), $(aisle), $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nojsp)" = "1|1|1|" ] && [ "$(aisle)" = "1|unset|1|" ] && [ "$(nav)" = "rpp unset unset|unset unset unset|rpp unset unset|" ] && echo 0 || echo 1)"
+for bad in 2 yes true -1 01; do
+  setup; rm -f "$root"/ssh_log.*; NO_JSP=$bad FAKE_LOG="$root/ssh_log" run start t64d > "$root/out" 2>&1; rc=$?
+  check "틀린 NO_JSP($bad)는 아무 로봇도 안 켜고 ssh도 안 부른다(rc $rc)" \
+    "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && grep -q 'bad NO_JSP' "$root/out" && echo 0 || echo 1)"
+done
+for k in "$k1" "$k2"; do
+  setup; sed -i 's/NO_JSP/NO_X/g' "$k/start.sh"
+  NO_JSP=1 run start t64e > "$root/out" 2>&1; rc=$?
+  check "start.sh가 NO_JSP를 모르는 로봇($(basename "$(dirname "$k")"))이 하나라도 있으면 아무 로봇도 안 켠다(rc $rc)" \
+    "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 NO_JSP를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+  run stop > /dev/null 2>&1
+done
+printf 'NO_JSP=1\n' > "$root/nj.prof"
+setup; PROFILE="$root/nj.prof" run start t64f > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "프로필의 NO_JSP=1을 따른다(rc $rc, $(nojsp))" "$([ $rc = 0 ] && [ "$(nojsp)" = "1|1|1|" ] && echo 0 || echo 1)"
+setup; NO_JSP=0 PROFILE="$root/nj.prof" run start t64g > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "명령행 NO_JSP=0이 프로필보다 앞선다(rc $rc, $(nojsp))" "$([ $rc = 0 ] && [ "$(nojsp)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+
 # 63. 관제 스위치가 사전 확인(make_params + 진짜 load_params)에서 거절되면 아무 로봇도 안 켠다(ssh도 안 부름)
 for sw in ETA_PROFILE=mppi ETA_PROFILE=x CLEAN_ROUTE_LEGS=1 CLEAN_SKIP_PARKED=yes CLEAN_WAIT_NEAR_M=-1 CLEAN_DOCK=true; do
   setup; rm -f "$root"/ssh_log.*; env "$sw" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 bash "$target" start t63 > "$root/out" 2>&1; rc=$?
@@ -739,8 +769,8 @@ setup; ETA_PROFILE=rpp CLEAN_ROUTE_LEGS=true CLEAN_SKIP_PARKED=true CLEAN_WAIT_N
 check "ETA rpp · 새 관제 스위치를 줘도 시작한다(rc $rc)" "$([ $rc = 0 ] && grep -q 'eta_profile=rpp' "$root/out" && grep -q 'clean_route_legs=true' "$root/out" && echo 0 || echo 1)"
 # 프로필 demo_1214.conf: 내일 값
 setup; PROFILE="$here/demo_1214.conf" run start t63d > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
-check "demo_1214.conf 그대로 시작한다: 관제 스위치 · a3g · 통로 먼저는 운반 로봇만 1(rc $rc, $(nav), $(aisle))" \
-  "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|unset unset unset|a3g unset unset|" ] && [ "$(aisle)" = "1|unset|1|" ] \
+check "demo_1214.conf 그대로 시작한다: 관제 스위치 · a3g · 통로 먼저는 운반 로봇만 1, jsp 끔은 세 대 모두(rc $rc, $(nav), $(aisle), $(nojsp))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|unset unset unset|a3g unset unset|" ] && [ "$(aisle)" = "1|unset|1|" ] && [ "$(nojsp)" = "1|1|1|" ] \
      && grep -q 'dock_node_robots' "$root/out" && grep -q 'clean_home_dock=true' "$root/out" && grep -q 'clean_route_legs=true' "$root/out" \
      && grep -q 'clean_skip_parked=true' "$root/out" && grep -q 'clean_wait_near_m=0' "$root/out" && grep -q 'eta_profile=rpp' "$root/out" \
      && echo 0 || echo 1)"
