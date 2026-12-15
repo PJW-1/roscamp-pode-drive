@@ -109,13 +109,21 @@ def _bringup_without_jsp():
         launch_arguments={"serial_port": "/dev/ttyS0", "frame_id": "rplidar_link",
                           "inverted": "false", "angle_compensate": "true",
                           "scan_mode": "DenseBoost"}.items())
-    bringup = Node(
-        package="pinky_bringup", executable="bringup",
-        parameters=[PathJoinSubstitution([FindPackageShare("pinky_bringup"), "config",
-                                          "pinky_params.yaml"]),
-                    {"wheel_radius": text(text="0.027")}, {"wheel_separation": text(text="0.0961")}])
+    def bringup(**kwargs):
+        return Node(
+            package="pinky_bringup", executable="bringup",
+            parameters=[PathJoinSubstitution([FindPackageShare("pinky_bringup"), "config",
+                                              "pinky_params.yaml"]),
+                        {"wheel_radius": text(text="0.027")},
+                        {"wheel_separation": text(text="0.0961")}], **kwargs)
+
+    # bringup의 관절 이름은 URDF와 달라, robot_state_publisher가 받으면 빈 tf를 낸다.
+    # 끄면 아무도 안 듣는 이름으로 돌린다
+    joint_states = LaunchConfiguration("bringup_joint_states")
     battery = Node(package="pinky_bringup", executable="battery_publisher")
-    return [rsp, lidar, bringup, battery]
+    return [rsp, lidar, bringup(condition=IfCondition(joint_states)),
+            bringup(condition=UnlessCondition(joint_states),
+                    remappings=[("joint_states", "joint_states_unused")]), battery]
 
 
 def generate_launch_description():
@@ -185,6 +193,10 @@ def generate_launch_description():
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"
                                           " 펼친다(바퀴 · 캐스터 프레임 4개가 빠진다)"),
+        DeclareLaunchArgument("bringup_joint_states", default_value="true",
+                              description="false면 bringup의 joint_states를 아무도 안 듣는 이름으로"
+                                          " 돌린다(빈 tf가 사라진다."
+                                          " joint_state_publisher:=false와 함께만)"),
         # ---- 제조사 bringup ----
         GroupAction([
             PushRosNamespace(ns),

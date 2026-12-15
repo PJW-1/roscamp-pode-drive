@@ -1781,7 +1781,7 @@ PINKY_LIDAR_ARGS = {"serial_port": "/dev/ttyS0", "frame_id": "rplidar_link", "in
                     "angle_compensate": "true", "scan_mode": "DenseBoost"}
 
 
-def _bringup_group(jsp=None):
+def _bringup_group(jsp=None, joint_states="true"):
     """제조사 bringup GroupAction의 안쪽 액션과 그 범위의 문맥(패키지 경로는 대역)."""
     import importlib.util
     _need_launch()
@@ -1797,7 +1797,7 @@ def _bringup_group(jsp=None):
     ld = mod.generate_launch_description()
     group = next(a for a in ld.entities if isinstance(a, GroupAction))
     ctx = LaunchContext()
-    ctx.launch_configurations.update(namespace="pode3")
+    ctx.launch_configurations.update(namespace="pode3", bringup_joint_states=joint_states)
     if jsp is not None:
         ctx.launch_configurations["joint_state_publisher"] = jsp
     return ld, list(group._GroupAction__actions), ctx  # 무리에 적은 액션 그대로(범위 액션 없이)
@@ -1953,3 +1953,74 @@ def test_no_motion_start_accepts_no_jsp_off(tmp_path, value):
     run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", NO_JSP=value)
     assert run.returncode == 0, run.stdout + run.stderr
     assert not any(a.startswith("joint_state_publisher") for a in argv)
+
+
+# ---- bringup 관절 상태 돌리기(NO_JOINT_STATES): 기본 그대로, 1이면 bringup만 아무도 안 듣는 이름으로 낸다 ----
+def _live_nodes(joint_states):
+    from launch.actions import GroupAction
+    from launch_ros.actions import Node
+    _, inner, ctx = _bringup_group("false", joint_states)
+    ctx.launch_configurations["namespace"] = ""
+    rest = []
+    for a in inner:
+        if _on(a, ctx):
+            rest.extend(a._GroupAction__actions if isinstance(a, GroupAction) else [a])
+    return [(a, ctx) for a in rest if isinstance(a, Node) and _on(a, ctx)], ctx
+
+
+def _remaps(node, ctx):
+    return [(_s(ctx, a), _s(ctx, b)) for a, b in node._Node__remappings]
+
+
+def test_launch_declares_bringup_joint_states_default_true():
+    assert _declared_default("bringup_joint_states") == "true"
+
+
+def test_launch_joint_states_true_remaps_nothing():
+    _need_launch()
+    nodes, ctx = _live_nodes("true")
+    assert len(nodes) == 3
+    assert all(_remaps(n, ctx) == [] for n, _ in nodes)
+
+
+def test_launch_joint_states_false_moves_only_the_bringup_topic():
+    _need_launch()
+    nodes, ctx = _live_nodes("false")
+    assert len(nodes) == 3
+    br = _node(nodes, "bringup")
+    assert _remaps(br, ctx) == [("joint_states", "joint_states_unused")]
+    # robot_state_publisher는 joint_states를 그대로 듣는다(받을 것이 없어 빈 tf를 내지 않는다)
+    assert _remaps(_node(nodes, "robot_state_publisher"), ctx) == []
+    # 이름 말고는 같은 bringup이다
+    same, same_ctx = _live_nodes("true")
+    assert _params(br, ctx) == _params(_node(same, "bringup"), same_ctx)
+    assert _s(ctx, br.node_package) == "pinky_bringup"
+
+
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"NO_JSP": "1", "NO_JOINT_STATES": ""}, []), ({"NO_JSP": "1", "NO_JOINT_STATES": "0"}, []),
+    ({"NO_JSP": "1", "NO_JOINT_STATES": "1"}, ["bringup_joint_states:=false"]),
+    ({"NO_JSP": "1", "NO_JOINT_STATES": "1", "CLEANER": "1"}, ["bringup_joint_states:=false"])])
+def test_start_no_joint_states(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("bringup_joint_states:=")] == want
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1", "false"])
+def test_start_refuses_bad_no_joint_states(tmp_path, value):
+    run, args = _start_args(tmp_path, {"NO_JSP": "1", "NO_JOINT_STATES": value})
+    assert run.returncode == 2 and "bad NO_JOINT_STATES" in run.stdout and args is None
+
+
+def test_start_no_joint_states_needs_no_jsp(tmp_path):
+    # jsp가 켜져 있으면 bringup은 제조사 launch 안에 있어 이름을 돌릴 수 없다
+    run, args = _start_args(tmp_path, {"NO_JOINT_STATES": "1"})
+    assert run.returncode == 2 and args is None
+    assert "NO_JOINT_STATES=1 needs NO_JSP=1" in run.stdout
+
+
+def test_no_motion_start_refuses_no_joint_states(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", NO_JOINT_STATES="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take NO_JOINT_STATES" in run.stdout
