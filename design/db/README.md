@@ -70,11 +70,20 @@ docker compose -f design/db/compose.yaml down
 - **백업:** 리허설 · 연동 시험 · 마이그레이션 전에 떠 둡니다. 덤프 파일에는 주문 · 계정 데이터가 들어 있으니 저장소 밖에 둡니다.
 
   ```bash
-  mkdir -p ~/iponic_backup
-  docker exec db-pg-1 pg_dump -U postgres -Fc ifp_test > ~/iponic_backup/ifp_test_$(date +%Y%m%d_%H%M).dump
+  mkdir -p ~/iponic_backup && chmod 700 ~/iponic_backup
+  (umask 077; docker exec db-pg-1 pg_dump -U postgres -Fc ifp_test > ~/iponic_backup/ifp_test_$(date +%Y%m%d_%H%M%S).dump) && echo 백업 성공
   ```
 
-  되살리기(지금 데이터를 덮으므로 먼저 백업): `docker exec -i db-pg-1 pg_restore -U postgres -d ifp_test --clean --if-exists < ~/iponic_backup/<파일>.dump`
+  덤프는 `ifp_test` DB 하나만 담습니다(볼륨 전체가 아님). `백업 성공`이 안 나오면 파일을 믿지 않습니다.
+
+  되살리기는 먼저 빈 DB에 해 보고 확인한 뒤 본 DB에 합니다. `pg_restore`는 기본으로 오류가 나도 계속하므로 `--exit-on-error --single-transaction`을 붙입니다.
+
+  ```bash
+  docker exec db-pg-1 psql -U postgres -c "CREATE DATABASE ifp_restore_test TEMPLATE template0"
+  docker exec -i db-pg-1 pg_restore -U postgres -d ifp_restore_test --exit-on-error --single-transaction < ~/iponic_backup/<파일>.dump && echo 되살리기 성공
+  ```
+
+  본 DB(`ifp_test`)를 되살릴 때는 브리지를 끄고, 지금 데이터를 한 번 더 백업한 뒤 `DROP DATABASE ifp_test WITH (FORCE)` → `CREATE DATABASE ifp_test TEMPLATE template0` → 위 `pg_restore`를 `-d ifp_test`로 합니다. 자세한 순서는 [주문 DB 운영 안내](../../docs/주문_DB_운영_안내.html) 5절.
 - **일부러 비우기:** `docker compose -f design/db/compose.yaml down -v`는 볼륨까지 지웁니다. 다음 `up`은 비밀번호 파일로 새로 시작하고, `setup_db`를 다시 돌립니다.
 - **비밀번호 바꾸기:** 볼륨이 있으면 비밀번호 파일은 다시 읽지 않습니다. [DB_접속_안내.md](DB_접속_안내.md) 5절(`ALTER ROLE`)을 따릅니다.
 
