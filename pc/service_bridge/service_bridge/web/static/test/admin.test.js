@@ -4,6 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
+  closeView, countPayload, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
 import { adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -883,4 +884,108 @@ test("admin: [다시 투입] 보류 건 안내 줄(C3)", () => {
     eq(confirmOf(k).lines.includes(line), false);
   }
   eq(confirmOf("force_ship", null, true).lines.includes(line), false);
+});
+
+// ---- 마감 패널 (C-13, Task 9) ----
+const closeOf = (phase, extra = {}) => ({ close_id: 7, phase, started_at: "2026-12-15T09:00:00+09:00", hold_acked_at: null,
+  counting_started_at: null, finished_at: null, in_flight: [], blockers: [], ...extra });
+const withClose = (close, mode = "NORMAL", run = "RUN") => applyMessage(applyMessage(initialState(),
+  snap({ work_state: { system_mode: mode, central: "RUNNING", run_mode: run, run_mode_applied: true, close }, close_counts: [{ product_id: 1, counted: true, has_diff: true, reason: null, note: null }] })), { type: "noop" });
+
+test("close: 스냅샷과 work_state가 close · close_counts를 넣음", () => {
+  let s = withClose(closeOf("WAITING"));
+  eq(s.close.phase, "WAITING");
+  eq(s.closeCounts.length, 1);
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", close: closeOf("COUNTING") } });
+  eq(s.close.phase, "COUNTING");
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING" } });   // 칸 없음 = 지난 값
+  eq(s.close.phase, "COUNTING");
+  eq(applyMessage(initialState(), snap()).close, null);
+});
+
+test("close: closeView 다섯 단계 버튼", () => {
+  const v = (c, mode) => closeView(withClose(c, mode));
+  const none = v(null);
+  eq([none.phase, none.canStart, none.canOpenCounting, none.canConfirm, none.canCancel], [null, true, false, false, false]);
+  const wh = v(closeOf("WAIT_HOLD", { blockers: ["HOLD_NOT_ACKED"] }));
+  eq([wh.canStart, wh.canOpenCounting, wh.canConfirm, wh.canCancel], [false, false, false, true]);
+  eq(wh.blockerTexts, ["정지 반영을 기다리는 중"]);
+  const w = v(closeOf("WAITING"));
+  eq([w.canStart, w.canOpenCounting, w.canConfirm, w.canCancel], [false, true, false, true]);
+  const c = v(closeOf("COUNTING"));
+  eq([c.canStart, c.canOpenCounting, c.canConfirm, c.canCancel], [false, false, true, true]);
+  const done = v(closeOf("CONFIRMED"));
+  eq([done.canStart, done.canOpenCounting, done.canConfirm, done.canCancel], [true, false, false, false]);
+  eq(v(closeOf("CANCELLED")).canStart, true);
+});
+
+test("close: 시험 모드면 버튼이 모두 꺼지고 안내", () => {
+  const t = closeView(withClose(closeOf("COUNTING"), "TEST"));
+  eq([t.canStart, t.canOpenCounting, t.canConfirm, t.canCancel], [false, false, false, false]);
+  eq(t.testNote, "시험 모드에서는 마감하지 않습니다");
+  eq(closeView(withClose(null, "TEST")).canStart, false);
+  eq(closeView(withClose(null)).testNote, "");
+});
+
+test("close: 기다리는 운반 건과 까닭 글", () => {
+  let s = withClose(closeOf("WAITING", { hold_acked_at: "2026-12-15T09:00:00+09:00", in_flight: [11, 12], blockers: ["HOLD_SETTLING", "IN_FLIGHT", "OPEN_ALERTS"] }));
+  s = applyMessage(s, { type: "trip_changed", data: { ...trip(11, "O-1", "FILLING_PAUSE"), hold_reason: "ARM_FAULT" } });
+  const v = closeView(s, Date.parse("2026-12-15T09:00:03+09:00"));
+  eq(v.waitTrips[0].trip_id, 11);
+  eq(v.waitTrips[0].status, adminStatusText("FILLING_PAUSE"));
+  eq(v.waitTrips[0].reason, "보류 · 팔 장애");
+  eq(v.waitTrips[1], { trip_id: 12, status: null, reason: null });
+  eq(v.blockerTexts, ["늦은 보고를 기다리는 중(7초)", "진행 중인 운반 건이 있음", "처리할 알림이 있음"]);
+  eq(closeView(s, Date.parse("2026-12-15T09:01:00+09:00")).blockerTexts[0], "늦은 보고를 기다리는 중(0초)");
+});
+
+test("close: 까닭 글 전체", () => {
+  const texts = closeView(withClose(closeOf("WAITING", { blockers: ["NOT_COUNTED", "NO_REASON", "STOCK_MOVED", "MODE_SWITCHING"] }))).blockerTexts;
+  eq(texts, ["세지 않은 상품이 있음", "차이 사유가 없음", "센 뒤 재고가 바뀜, 다시 세 주세요", "운영 모드를 바꾸는 중"]);
+});
+
+test("close: countPayload", () => {
+  const r = (product_id, text, extra = {}) => ({ product_id, text, reason: "", note: "", touched: true, ...extra });
+  eq(countPayload([r(1, ""), r(2, "0"), r(3, "5", { reason: "LOST" }), r(4, "9", { touched: false })]),
+    { items: [{ product_id: 1, counted_qty: null }, { product_id: 2, counted_qty: 0 }, { product_id: 3, counted_qty: 5, reason: "LOST" }] });
+  ok(countPayload([r(1, "-1")]).error, "음수");
+  ok(countPayload([r(1, "1.5")]).error, "소수");
+  ok(countPayload([r(1, "3", { reason: "OTHER" })]).error, "OTHER 메모 없음");
+  eq(countPayload([r(1, "3", { reason: "OTHER", note: "상자 터짐" })]).items[0], { product_id: 1, counted_qty: 3, reason: "OTHER", note: "상자 터짐" });
+  ok(countPayload([r(1, "3", { touched: false })]).error, "손댄 줄 없음");
+  ok(countPayload([]).error, "빈 목록");
+});
+
+test("close: recountWarning", () => {
+  eq(RECOUNT_WARN_PRODUCTS, 3);
+  const d = (n) => Array.from({ length: n }, (_, i) => ({ product_id: i, counted: true, has_diff: true }));
+  eq(recountWarning(d(2)), false);
+  eq(recountWarning(d(3)), true);
+  eq(recountWarning([...d(2), { product_id: 9, counted: true, has_diff: false }]), false);
+});
+
+test("close: 마감 중이면 작업 모드 버튼 꺼짐 · 409 CLOSING 글", () => {
+  const s = withClose(closeOf("COUNTING"));
+  eq(runModeButton(s).disabled, true);
+  eq(runModeButton(s).note, "마감 중이라 할 수 없습니다.");
+  ok(!runModeButton(withClose(closeOf("CONFIRMED"))).disabled, "끝난 마감은 켬");
+  ok(!runModeButton(withClose(null)).disabled, "마감 없음은 켬");
+  eq(applyRunModeReply(withClose(null), 409, { code: "CLOSING", message: "m", detail: null }).runModeError, "마감 중이라 할 수 없습니다.");
+  eq(applyRunModeReply(withClose(null), 409, { code: "IDEMPOTENCY_CONFLICT" }).runModeError, "같은 요청이 다른 내용으로 이미 쓰였습니다.");
+});
+
+test("close: confirmAlertRows", () => {
+  const body = { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NOT_COUNTED", product_ids: [1] },
+    { code: "OPEN_ALERTS", alerts: [{ alert_id: 5, code: "NEGATIVE_STOCK", message: "음수" }] }] } };
+  eq(confirmAlertRows(body), [{ alert_id: 5, code: "NEGATIVE_STOCK", message: "음수", resolution: "" }]);
+  eq(confirmAlertRows({ code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NOT_COUNTED" }] } }), []);
+  eq(confirmAlertRows(null), []);
+});
+
+test("close: closeErrorText", () => {
+  eq(closeErrorText(409, { code: "TEST_MODE" }), "시험 모드에서는 마감하지 않습니다");
+  eq(closeErrorText(409, { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "IN_FLIGHT", trip_ids: [1] }, { code: "HOLD_SETTLING", wait_s: 4 }] } }),
+    "진행 중인 운반 건이 있음 · 늦은 보고를 기다리는 중(4초)");
+  ok(closeErrorText(0, null).includes("서버에 닿지"), "망 오류");
+  ok(closeErrorText(400, { code: "BAD_REQUEST" }).includes("BAD_REQUEST") === false, "내부 코드를 화면에 쓰지 않음");
 });

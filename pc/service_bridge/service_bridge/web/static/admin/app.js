@@ -1,11 +1,12 @@
 // ---- 관리자 현황 화면: 상태 하나를 들고, 메시지마다 state.js를 불러 다시 그림 ----
 import { readParams, openSource, makeUuid } from "../common/source.js";
-import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS } from "../common/words.js";
+import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
-  outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "./state.js";
+  outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
+  closeView, countPayload, recountWarning, confirmAlertRows, closeErrorText, RECOUNT_WARN_PRODUCTS, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -377,6 +378,182 @@ async function onRunModeClick() {
   render();
 }
 
+
+// ---- 재고 마감 패널 (C-13). 판단은 state.js(closeView · countPayload · recountWarning · confirmAlertRows) ----
+// cl: {drafts({상품 id: {text, reason, note, touched}}), error, result(확정 답), alertRows(확정이 막혔을 때 알림 줄),
+//   key({sig, key, retry}: 요청 키. 망 오류 · 503 뒤 같은 요청이면 같은 키, 그 밖은 새 키), busy, tableKey}
+const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, tableKey: "", notice: "", countsFor: null };
+const clBtn = (id, text, onclick) => { const b = h("button", "cl-btn", text); b.id = id; b.type = "button"; b.onclick = onclick; return b; };
+
+function buildClosePanel() {
+  const box = $("close-panel");
+  box.append(h("div", "cl-status"), h("div", "cl-note"), h("ul", "cl-list"), h("ul", "cl-blockers"));
+  const btns = h("div", "cl-btns");
+  btns.append(clBtn("cl-start", "마감 시작", onCloseStart), clBtn("cl-open", "실사 열기", onCloseOpen),
+    clBtn("cl-cancel", "마감 취소", onCloseCancel));
+  const count = h("div", "cl-count");
+  count.id = "cl-count";
+  const table = h("table", "ob-table");
+  const head = h("tr");
+  head.append(...["상품", "센 수량", "사유", "메모", "저장 상태"].map(c => h("th", null, c)));
+  const thead = h("thead"); thead.append(head);
+  const body = h("tbody"); body.id = "cl-rows";
+  table.append(thead, body);
+  const warn = h("p", "cl-warn", `차이가 난 상품이 ${RECOUNT_WARN_PRODUCTS}개 이상입니다. 한 번 더 세어 보기를 권합니다.`);
+  warn.id = "cl-warn";
+  const cbtns = h("div", "cl-btns");
+  cbtns.append(clBtn("cl-save", "저장", onCloseSave), clBtn("cl-confirm", "확정", () => onCloseConfirm(null)));
+  count.append(table, warn, cbtns);
+  const result = h("div", "cl-result"); result.id = "cl-result";
+  const err = h("p", "cl-error"); err.id = "cl-error";
+  box.append(btns, count, result, err);
+  $("cl-alert-cancel").onclick = () => { $("cl-alerts").close(); };
+  $("cl-alert-send").onclick = () => {
+    const rows = cl.alertRows;
+    $("cl-alerts").close();
+    onCloseConfirm(rows.map(r => ({ alert_id: r.alert_id, resolution: r.resolution })));
+  };
+}
+
+// 요청 키: 같은 요청(sig)이 망 오류 · 503으로 끝났으면 같은 키로 다시, 그 밖은 새 키
+function closeKey(sig) {
+  if (!(cl.key && cl.key.sig === sig && cl.key.retry)) cl.key = { sig, key: makeUuid(globalThis.crypto), retry: false };
+  return cl.key;
+}
+
+// 마감 요청 하나를 보내고 결과를 돌려줌. 오류면 글을 남기고 null
+async function closeRequest(method, path, body, sig) {
+  if (!source || cl.busy) return null;
+  cl.busy = true; cl.error = ""; renderClose();
+  const k = closeKey(sig);
+  const res = await source.closeCall(method, path, { account_id: accountId, ...body }, k.key);
+  cl.busy = false;
+  k.retry = res.status === 0 || res.status === 503;
+  if (res.status !== 202) { cl.error = closeErrorText(res.status, res.body); renderClose(); return { fail: res }; }
+  cl.error = "";
+  source.reloadSnapshot();   // 단계 · 입력 상태를 바로 맞춤(WS 알림도 오지만 놓쳐도 됨)
+  renderClose();
+  return { ok: res.body };
+}
+
+async function onCloseStart() {
+  if (!window.confirm(CLOSE_START_CONFIRM)) return;
+  cl.result = null; cl.drafts = {};
+  await closeRequest("POST", "", {}, "start");
+}
+async function onCloseOpen() { await closeRequest("POST", `/${s.close.close_id}/counting`, {}, "counting"); }
+async function onCloseCancel() {
+  const memo = window.prompt("마감을 취소합니다. 메모를 남기려면 적어 주세요(비워도 됩니다).", "");
+  if (memo === null) return;
+  const note = memo.trim();
+  await closeRequest("POST", `/${s.close.close_id}/cancel`, note ? { note } : {}, `cancel:${note}`);
+}
+async function onCloseSave() {
+  const rows = (s.products || []).map(p => ({ product_id: p.product_id, ...(cl.drafts[p.product_id] || { text: "", reason: "", note: "", touched: false }) }));
+  const pay = countPayload(rows);
+  if (pay.error) { cl.error = pay.error; renderClose(); return; }
+  const r = await closeRequest("PUT", `/${s.close.close_id}/counts`, pay, `counts:${JSON.stringify(pay)}`);
+  if (r && r.ok) {
+    // 저장한 줄은 다시 보내지 않게 손댐 표시를 내리고, 서버가 알려 준 상태로 바꿈
+    for (const it of pay.items) if (cl.drafts[it.product_id]) cl.drafts[it.product_id].touched = false;
+    s = { ...s, closeCounts: mergeCounts(s.closeCounts, r.ok.items || []) };
+    renderClose();
+  }
+}
+function mergeCounts(old, items) {
+  const by = Object.fromEntries(old.map(c => [c.product_id, c]));
+  for (const c of items) by[c.product_id] = c;
+  return Object.values(by);
+}
+// alerts = null이면 처음 보냄. 열린 알림에 막히면 알림마다 처리 사유를 고르는 창을 열고, 고른 뒤 새 키로 다시 보냄
+async function onCloseConfirm(alerts) {
+  const r = await closeRequest("POST", `/${s.close.close_id}/confirm`, { alerts: alerts || [] }, `confirm:${JSON.stringify(alerts || [])}`);
+  if (!r) return;
+  if (r.ok) { cl.result = { close_id: s.close.close_id, ...r.ok }; renderClose(); return; }
+  const rows = confirmAlertRows(r.fail.body);
+  if (r.fail.status === 409 && rows.length) { cl.error = closeErrorText(r.fail.status, r.fail.body); openAlertDialog(rows); }
+}
+function openAlertDialog(rows) {
+  cl.alertRows = rows;
+  const refresh = () => { $("cl-alert-send").disabled = rows.some(r => !r.resolution); };
+  $("cl-alert-rows").replaceChildren(...rows.map(r => {
+    const row = h("div", "cl-alert-row");
+    const sel = h("select");
+    sel.append(new Option("처리 사유 고르기", ""), ...ALERT_RESOLUTIONS.map(x => new Option(x.label, x.value)));
+    sel.onchange = () => { r.resolution = sel.value; refresh(); };
+    row.append(h("span", "cl-alert-msg", `${alertCodeText(r.code)}: ${r.message}`), sel);
+    return row;
+  }));
+  refresh();
+  $("cl-alerts").showModal();
+}
+
+// 입력 표는 마감 · 단계 · 상품 목록이 바뀔 때만 다시 만든다(입력 중인 칸을 지키려고). 저장 상태 칸은 늘 고침
+function buildCountRows() {
+  const body = $("cl-rows");
+  body.replaceChildren(...s.products.map(p => {
+    const d = cl.drafts[p.product_id] || (cl.drafts[p.product_id] = { text: "", reason: "", note: "", touched: false });
+    const tr = h("tr");
+    tr.dataset.product = String(p.product_id);
+    const qty = h("input", "dlg-num");
+    qty.type = "number"; qty.min = "0"; qty.step = "1"; qty.value = d.text;
+    qty.oninput = () => { d.text = qty.value; d.touched = true; renderClose(); };
+    const why = h("select");
+    why.append(new Option("사유 없음", ""), ...CLOSE_REASONS.map(x => new Option(x.label, x.value)));
+    why.value = d.reason;
+    why.onchange = () => { d.reason = why.value; d.touched = true; renderClose(); };
+    const note = h("input", "cl-note-input");
+    note.type = "text"; note.maxLength = 200; note.value = d.note;
+    note.oninput = () => { d.note = note.value; d.touched = true; renderClose(); };
+    const cells = [h("td", null, productName(p)), h("td"), h("td"), h("td"), h("td", "cl-row-state")];
+    cells[1].append(qty); cells[2].append(why); cells[3].append(note);
+    tr.append(...cells);
+    return tr;
+  }));
+}
+
+function renderClose() {
+  const v = closeView(s);
+  const c = s.close;
+  const phaseText = { WAIT_HOLD: "새 배정을 멈추는 중", WAITING: "진행 중인 작업이 끝나기를 기다리는 중", COUNTING: "실사 중",
+    CONFIRMED: "마감을 마쳤습니다", CANCELLED: "마감을 취소했습니다" };
+  const root = $("close-panel");
+  root.querySelector(".cl-status").textContent = c ? `마감 ${c.close_id} · ${phaseText[c.phase] || ""}` : "진행 중인 마감이 없습니다";
+  root.querySelector(".cl-note").textContent = v.testNote;
+  root.querySelector(".cl-list").replaceChildren(...v.waitTrips.map(t =>
+    h("li", null, [`운반 건 ${t.trip_id}`, t.status, t.reason].filter(Boolean).join(" · "))));
+  root.querySelector(".cl-blockers").replaceChildren(...v.blockerTexts.map(x => h("li", null, x)));
+  const noAcct = accountId === null || !gotState || cl.busy;
+  $("cl-start").disabled = !v.canStart || noAcct;
+  $("cl-open").disabled = !v.canOpenCounting || noAcct;
+  $("cl-cancel").disabled = !v.canCancel || noAcct;
+  const counting = !!c && c.phase === "COUNTING";
+  $("cl-count").hidden = !counting;
+  if (counting) {
+    const key = `${c.close_id}:${s.products.map(p => p.product_id).join(",")}`;
+    if (key !== cl.tableKey) { cl.tableKey = key; buildCountRows(); }
+    const by = Object.fromEntries(s.closeCounts.map(x => [x.product_id, x]));
+    for (const tr of $("cl-rows").querySelectorAll("tr")) {
+      const row = by[tr.dataset.product];
+      tr.querySelector(".cl-row-state").textContent = !row ? "" : [row.counted ? "센 값 저장됨" : "아직 안 셈", row.has_diff ? "차이 있음" : ""].filter(Boolean).join(" · ");
+    }
+    $("cl-warn").hidden = !recountWarning(s.closeCounts);
+    $("cl-save").disabled = !v.canConfirm || noAcct;
+    $("cl-confirm").disabled = !v.canConfirm || noAcct;
+  }
+  const res = $("cl-result");
+  const r = cl.result;
+  const show = !!r && !!c && c.close_id === r.close_id && c.phase === "CONFIRMED";
+  res.hidden = !show;
+  if (show) {
+    res.replaceChildren(h("p", null, `조정한 상품 ${(r.adjusted || []).length}개`),
+      h("p", null, (r.recheck_short || []).length ? `재고가 모자랄 수 있는 대기 주문: ${r.recheck_short.join(", ")}` : "재고가 모자랄 수 있는 대기 주문은 없습니다."));
+  }
+  const err = $("cl-error");
+  err.hidden = !cl.error;
+  err.textContent = cl.error;
+}
+
 // ---- 그리기 ----
 function render() {
   $("conn").className = "conn " + connTone;
@@ -394,14 +571,15 @@ function render() {
   central.className = "mode central " + (cb ? cb.tone : "warn");
 
   const rmb = runModeButton(s);
-  $("run-mode").disabled = !gotState || rmb === null || runModeSending || accountId === null;
+  $("run-mode").disabled = !gotState || rmb === null || runModeSending || accountId === null || !!(rmb && rmb.disabled);
   if (rmb) $("run-mode").textContent = rmb.label;
   const rmBadge = runModeBadge(s);
   $("run-mode-badge").hidden = !gotState || rmBadge === null;
   $("run-mode-badge-text").textContent = rmBadge ? rmBadge.text : "";
   $("run-mode-badge").className = "mode " + (rmBadge ? rmBadge.tone : "warn");
   // 계정이 없으면 버튼이 꺼진 까닭을 보임(명령 버튼과 같은 안내). 보내기 오류가 있으면 그것을 먼저
-  const rmNote = s.runModeError ? `${s.runModeError} 다시 누르세요.`
+  const rmNote = s.runModeError ? (rmb && rmb.disabled ? s.runModeError : `${s.runModeError} 다시 누르세요.`)
+    : rmb && rmb.disabled ? rmb.note
     : (gotState && accountId === null ? "주소에 ?account=번호를 붙여 주세요" : "");
   $("run-mode-error").hidden = !rmNote;
   $("run-mode-error").textContent = rmNote;
@@ -464,6 +642,7 @@ function render() {
 
   $("stock").textContent = s.products.length ? `재고: ${stockLine(s)}` : "";
   $("stock-out").hidden = !gotState || !s.products.length || accountId === null;
+  renderClose();
   refreshDialog();   // 창이 열려 있으면 새 상태로 켜짐 · "보낸 뒤" 글을 다시 셈
   refreshOutbound(); // 반출 창: trip_changed로 뺀 수가 반영되면 가용을 다시 읽고 등록을 켬(R4)
 }
@@ -483,6 +662,7 @@ function onState(st) {
 }
 
 // ---- 시작 ----
+buildClosePanel();
 render();
 $("dlg-check").onchange = refreshDialog;
 $("dlg-send").onclick = sendCommand;

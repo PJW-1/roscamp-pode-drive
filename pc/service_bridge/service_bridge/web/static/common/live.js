@@ -88,6 +88,19 @@ export function createLive({ view, accountId }) {
         return { status: 0, body: null };
       }
     },
+    // 재고 마감(C-13): 다섯 요청 모두 키 필수. path는 /api/admin/close 아래 경로, method는 POST · PUT
+    async closeCall(method, path, body, key) {
+      try {
+        const res = await fetch(apiUrl(`/api/admin/close${path}`), {
+          method,
+          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
     // 재고 반출(C-03 PR ②): 한 요청 = 한 상품, 줄마다 키 하나
     async postOutbound(body, key) {
       try {

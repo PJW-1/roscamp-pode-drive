@@ -130,3 +130,24 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 .a-at { margin-top: 2px; color: var(--sub); font-size: 12px; }
 .t-hold { font-weight: 400; font-size: 12px; color: var(--sub); }
 .t-side { float: right; font-weight: 400; font-size: 12px; color: var(--yellow); }
+
+/* ---- 재고 마감 패널 ---- */
+.close-panel { margin-bottom: 20px; padding: 12px 14px; background: var(--alert); border-radius: 10px; font-size: 13px; }
+.cl-status { font-weight: 700; }
+.cl-note { color: var(--yellow); }
+.cl-note:empty { display: none; }
+.cl-list, .cl-blockers { margin: 6px 0 0; padding-left: 18px; color: var(--sub); }
+.cl-blockers { color: var(--yellow); }
+.cl-list:empty, .cl-blockers:empty { display: none; }
+.cl-btns { display: flex; gap: 8px; margin-top: 10px; }
+.cl-btn { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 13px; cursor: pointer; }
+.cl-btn:disabled { opacity: .45; cursor: not-allowed; }
+#cl-confirm { border-color: #ef4444; font-weight: 700; }
+.cl-count { margin-top: 12px; }
+.cl-note-input { width: 160px; height: 30px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.cl-warn { color: var(--yellow); margin: 8px 0 0; }
+.cl-result { margin-top: 10px; }
+.cl-result p { margin: 2px 0; }
+.cl-error { margin: 8px 0 0; color: var(--red); }
+.cl-alert-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.cl-alert-msg { flex: 1; }

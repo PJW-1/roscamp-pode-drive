@@ -15,7 +15,7 @@ export function initialState() {
   // sentMissing: [보충 불가]가 보낸 뒤 기대하는 qty_missing {상품 id: 수}(missingTarget), 없으면 null
   // phase: sending · waiting · accepted · done · rejected · unknown · error
   return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {}, alerts: [],
-    runMode: null, runModeApplied: false, runModeError: "" };
+    runMode: null, runModeApplied: false, runModeError: "", close: null, closeCounts: [] };
 }
 
 // work_state 칸에서 작업 모드 두 칸을 읽음. 칸이 없으면 지난 값
@@ -42,9 +42,11 @@ export function applyMessage(s, msg) {
         central: (d.work_state && d.work_state.central) || null,
         products: (d.stock && d.stock.items) || [], alerts: d.alerts || [],
         ...runModeOf(s, d.work_state),
+        close: (d.work_state && d.work_state.close) || null, closeCounts: d.close_counts || [],
       };
     case "work_state":  // central 상태가 바뀔 때 브리지가 다시 보냄
-      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...runModeOf(s, d) };
+      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...runModeOf(s, d),
+        close: Object.hasOwn(d, "close") ? d.close : s.close };
     case "order_changed": {
       const old = s.orders[d.order_id] || { order_id: d.order_id };
       return { ...s, orders: { ...s.orders, [d.order_id]: { ...old, status: d.status } } };
@@ -438,7 +440,8 @@ export function centralBadge(s) {
 export function runModeButton(s) {
   if (!Object.hasOwn(RUN_MODE_BUTTON, s.runMode)) return null;
   const pause = s.runMode === "RUN";
-  return { label: RUN_MODE_BUTTON[s.runMode], mode: pause ? "PAUSE" : "RUN", confirm: pause };
+  const b = { label: RUN_MODE_BUTTON[s.runMode], mode: pause ? "PAUSE" : "RUN", confirm: pause };
+  return closing(s) ? { ...b, disabled: true, note: CLOSING_TEXT } : b;   // 진행 중 마감이 있으면 서버도 409 CLOSING
 }
 
 // 배지: 정지 중이면 "서비스 정지", central에 아직 못 알렸으면 "central 반영 대기"를 덧붙임. 둘 다 아니면 null
@@ -463,12 +466,14 @@ const RUN_MODE_ERROR = {
   0: "서버에 닿지 못했습니다.", 503: "서버가 바쁩니다.",
   403: "관리자만 바꿀 수 있습니다.", 404: "계정을 찾지 못했습니다.", 409: "같은 요청이 다른 내용으로 이미 쓰였습니다.",
 };
+const CLOSING_TEXT = "마감 중이라 할 수 없습니다.";
 export function applyRunModeReply(s, status, body) {
   if (status === 202 && body && Object.hasOwn(RUN_MODE_BUTTON, body.run_mode)) {
     // WS work_state가 먼저 와서 이미 같은 값이면 그 쪽 applied를 지킨다(202 본문의 applied:false로 되돌리지 않음)
     const applied = s.runMode === body.run_mode ? s.runModeApplied : !!body.applied;
     return { ...s, runMode: body.run_mode, runModeApplied: applied, runModeError: "" };
   }
+  if (status === 409 && body && body.code === "CLOSING") return { ...s, runModeError: CLOSING_TEXT };
   const why = RUN_MODE_ERROR[status] || `보내지 못했습니다. (${(body && body.code) || status})`;
   return { ...s, runModeError: why };
 }
@@ -532,4 +537,111 @@ export function stockLine(s) {
     const avail = p.available_qty != null && p.available_qty !== p.stock_qty ? ` (가용 ${p.available_qty})` : "";
     return `${productName(p)} ${p.stock_qty}${avail}`;
   }).join(" · ");
+}
+
+// ---- 재고 마감 (7회차 C-13) ----
+export const RECOUNT_WARN_PRODUCTS = 3;   // 차이가 난 상품이 이만큼 이상이면 재실사를 권함(막지 않음, C-10)
+export const CLOSE_SETTLE_SEC = 10;       // 서버 CLOSE_SETTLE_SEC와 같음: 정지 반영 뒤 늦은 보고를 기다리는 시간
+export const CLOSE_REASONS = [            // 실사 사유 고르기. TEST_RUN은 MANUAL에서 받지 않아 없음
+  { value: "COUNT_DIFF", label: "셈 차이" }, { value: "RECOGNITION_ERROR", label: "인식 오류" },
+  { value: "DAMAGE_FOUND", label: "파손 발견" }, { value: "LOST", label: "분실" },
+  { value: "INPUT_ERROR", label: "입력 오류" }, { value: "OTHER", label: "기타" },
+];
+export const ALERT_RESOLUTIONS = [
+  { value: "COUNTED_ALREADY", label: "이미 센 수량에 반영됨" }, { value: "NO_STOCK_IMPACT", label: "재고에 영향 없음" },
+];
+export const CLOSE_START_CONFIRM = "새 배정을 멈추고 진행 중인 작업이 끝나면 실사를 엽니다";
+export const CLOSE_TEST_TEXT = "시험 모드에서는 마감하지 않습니다";
+const BLOCKER_TEXT = {
+  HOLD_NOT_ACKED: "정지 반영을 기다리는 중", IN_FLIGHT: "진행 중인 운반 건이 있음", NOT_COUNTED: "세지 않은 상품이 있음",
+  NO_REASON: "차이 사유가 없음", STOCK_MOVED: "센 뒤 재고가 바뀜, 다시 세 주세요", OPEN_ALERTS: "처리할 알림이 있음",
+  MODE_SWITCHING: "운영 모드를 바꾸는 중",
+};
+const OPEN_PHASES = ["WAIT_HOLD", "WAITING", "COUNTING"];
+
+// 진행 중인 마감이 있는가 (작업 모드를 바꿀 수 없는 때)
+function closing(s) { return !!(s.close && OPEN_PHASES.includes(s.close.phase)); }
+
+function blockerText(code, now, holdAckedAt, waitS) {
+  if (code === "HOLD_SETTLING") {
+    const n = waitS !== undefined ? waitS : Math.max(0, Math.ceil(CLOSE_SETTLE_SEC - (now - Date.parse(holdAckedAt)) / 1000));
+    return `늦은 보고를 기다리는 중(${Number.isFinite(n) ? n : 0}초)`;
+  }
+  return Object.hasOwn(BLOCKER_TEXT, code) ? BLOCKER_TEXT[code] : "";
+}
+
+// 마감 패널의 단계 · 버튼 · 기다리는 운반 건 · 까닭 글. 시험 모드면 버튼 모두 끔
+export function closeView(s, now = Date.now()) {
+  const c = s.close;
+  const phase = c ? c.phase : null;
+  const test = s.mode === "TEST";
+  const open = !test && closing(s);
+  const blockers = (c && c.blockers) || [];
+  const waiting = open && (phase === "WAIT_HOLD" || phase === "WAITING");
+  const waitTrips = waiting ? (c.in_flight || []).map(id => {
+    const t = s.trips[id];
+    return { trip_id: id, status: t ? adminStatusText(t.status) : null,
+      reason: t && t.hold_reason ? holdReasonText(t.hold_reason) : null };
+  }) : [];
+  return {
+    phase, testNote: test ? CLOSE_TEST_TEXT : "",
+    canStart: !test && !closing(s),
+    canOpenCounting: waiting && blockers.length === 0,
+    canConfirm: open && phase === "COUNTING",
+    canCancel: open,
+    waitTrips,
+    blockerTexts: waiting ? blockers.map(b => blockerText(b, now, c.hold_acked_at)).filter(Boolean) : [],
+  };
+}
+
+// 실사 입력 줄 → PUT 본문. 손대지 않은 줄은 빼고, 빈 글은 "아직 안 셈"(null), 0은 센 값 0
+export function countPayload(rows) {
+  const items = [];
+  for (const r of rows) {
+    if (!r.touched) continue;
+    const it = { product_id: r.product_id };
+    const text = String(r.text).trim();
+    if (text === "") it.counted_qty = null;
+    else if (/^\d+$/.test(text) && Number.isSafeInteger(Number(text))) it.counted_qty = Number(text);
+    else return { error: "수량은 0 이상의 정수로 적어 주세요." };
+    if (r.reason) it.reason = r.reason;
+    if (r.reason === "OTHER") {
+      if (!String(r.note).trim()) return { error: "기타 사유는 메모를 적어 주세요." };
+    }
+    if (String(r.note).trim()) it.note = String(r.note).trim();
+    items.push(it);
+  }
+  return items.length ? { items } : { error: "저장할 줄이 없습니다." };
+}
+
+// 차이가 난 상품이 3개 이상이면 재실사 권고
+export function recountWarning(counts) {
+  return (counts || []).filter(c => c.has_diff).length >= RECOUNT_WARN_PRODUCTS;
+}
+
+// 확정이 409 CLOSE_BLOCKED이고 reasons에 OPEN_ALERTS가 있으면 그 알림 줄(처리 사유는 아직 고르지 않음)
+export function confirmAlertRows(body) {
+  const reasons = (body && body.detail && body.detail.reasons) || [];
+  const r = reasons.find(x => x.code === "OPEN_ALERTS");
+  return ((r && r.alerts) || []).map(a => ({ alert_id: a.alert_id, code: a.code, message: a.message, resolution: "" }));
+}
+
+// 마감 요청 실패의 사람 말. 내부 코드는 쓰지 않음
+export function closeErrorText(status, body) {
+  const code = body && body.code;
+  if (status === 0) return "서버에 닿지 못했습니다. 같은 버튼을 다시 누르세요.";
+  if (status === 503) return "서버가 바쁩니다. 같은 버튼을 다시 누르세요.";
+  if (code === "TEST_MODE") return CLOSE_TEST_TEXT;
+  if (code === "CLOSING") return "이미 진행 중인 마감이 있습니다.";
+  if (code === "CLOSE_STATE") return "마감 단계가 맞지 않습니다. 화면을 확인해 주세요.";
+  if (code === "UNKNOWN_CLOSE") return "없는 마감입니다.";
+  if (code === "IDEMPOTENCY_CONFLICT") return "같은 요청이 다른 내용으로 이미 쓰였습니다.";
+  if (code === "CLOSE_BLOCKED") {
+    const reasons = (body.detail && body.detail.reasons) || [];
+    const texts = reasons.map(r => blockerText(r.code, 0, null, r.wait_s)).filter(Boolean);
+    return texts.length ? texts.join(" · ") : "아직 할 수 없습니다.";
+  }
+  if (status === 403) return "관리자만 할 수 있습니다.";
+  if (status === 404) return "계정을 찾지 못했습니다.";
+  return "보내지 못했습니다. 입력을 확인해 주세요.";
 }

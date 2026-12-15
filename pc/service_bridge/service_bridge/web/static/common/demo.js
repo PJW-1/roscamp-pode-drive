@@ -57,6 +57,11 @@ export function createDemo({ view, scene }, clock = realClock) {
       if (!def.postRunMode) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
       return def.postRunMode(ctx, body, key);
     },
+    // 재고 마감: 장면에 맡김. 장면에 없으면 404
+    async closeCall(method, path, body, key) {
+      if (!def.closeCall) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
+      return def.closeCall(ctx, method, path, body, key);
+    },
     // 재고 반출 · 가용 읽기: 장면에 맡김. 장면에 없으면 404
     async postOutbound(body, key) {
       if (!def.postOutbound) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };

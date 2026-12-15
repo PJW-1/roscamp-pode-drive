@@ -30,6 +30,8 @@
     <div class="stock-box"><div id="stock" class="stock"></div><button id="stock-out" class="stock-btn" type="button" hidden></button></div>
   </aside>
   <section class="main">
+    <h2 class="sec">재고 마감</h2>
+    <div id="close-panel" class="close-panel"></div>
     <h2 class="sec">로봇 상태</h2>
     <div id="robots" class="robots"></div>
     <h2 class="sec">주문 진행</h2>
@@ -48,6 +50,17 @@
   <div class="dlg-btns">
     <button id="dlg-cancel" type="button">취소</button>
     <button id="dlg-send" type="button" disabled>보내기</button>
+  </div>
+</dialog>
+<!-- 마감 확정이 열린 알림에 막혔을 때: 알림마다 처리 사유를 고르는 창 -->
+<dialog id="cl-alerts" class="dlg dlg-wide">
+  <h2 class="dlg-title">처리할 알림</h2>
+  <p class="dlg-head">확정하려면 아래 알림을 어떻게 처리할지 골라 주세요. 알림을 처리해도 재고는 바뀌지 않습니다.</p>
+  <div id="cl-alert-rows" class="cl-alert-rows"></div>
+  <p id="cl-alert-error" class="dlg-error" hidden></p>
+  <div class="dlg-btns">
+    <button id="cl-alert-cancel" type="button">닫기</button>
+    <button id="cl-alert-send" type="button" disabled>확정</button>
   </div>
 </dialog>
 <!-- 재고 반출 창 (C-03 PR ②): 글은 app.js가 words.js에서 넣음 -->
