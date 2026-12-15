@@ -26,6 +26,8 @@
 #   청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # bringup 관절 상태 돌리기는 NO_JSP=1 NO_JOINT_STATES=1 start.sh ...  (bringup_joint_states:=false. 빈 tf가 사라진다.
 #   NO_JSP=1일 때만 받는다)
+# CPU 줄이기(모두 기본 끔): POSE_RELAY=1(자세 중계, pode_pose_relay), FSM_LEAN=1(pode_fsm 타이머 하나로),
+#   WATCHDOG_CPP=1(cmd_vel 감시 C++ 판, pode_cmd_watchdog). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -46,7 +48,8 @@ if [ -n "$nomo" ]; then
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST NO_JSP NO_JOINT_STATES; do
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST NO_JSP NO_JOINT_STATES \
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -157,6 +160,18 @@ esac
 if [ -n "$nojs" ] && [ -z "$nojsp" ]; then
   echo "NO_JOINT_STATES=1 needs NO_JSP=1 (the maker launch cannot be remapped alone)"; exit 2
 fi
+# CPU 줄이기 스위치: 1이면 launch 인자를 더하고, 비었거나 0이면 그대로. 그 밖의 값은 거절한다
+lean= leanpkg=
+lean_on() {  # NAME VALUE ARG [PACKAGE]
+  case $2 in
+    0) ;;
+    1) lean+=" $3"; [ -z "${4:-}" ] || leanpkg+=" $1:$4" ;;
+    *) echo "bad $1: use 1 (or unset/0)"; exit 2 ;;
+  esac
+}
+lean_on POSE_RELAY "${POSE_RELAY:-0}" pose_relay:=true pode_pose_relay
+lean_on FSM_LEAN "${FSM_LEAN:-0}" lean_timers:=true
+lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
@@ -249,6 +264,14 @@ if [ -n "$aisle" ]; then
   [ -n "$afpkg" ] || { echo "AISLE_FIRST=1 needs pode_aisle_first built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select pode_aisle_first); not started. Use AISLE_FIRST=0 instead"; exit 1; }
 fi
+# CPU 줄이기용 패키지도 빌드돼 있어야 한다. 없으면 launch 전에 멈춘다
+IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+for need in $leanpkg; do
+  found=
+  for p in "${prefixes[@]}"; do [ -f "$p/share/${need#*:}/package.xml" ] && found=1; done
+  [ -n "$found" ] || { echo "${need%%:*}=1 needs ${need#*:} built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select ${need#*:}); not started"; exit 1; }
+done
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
 # launch에는 잠금 fd를 넘기지 않는다
@@ -269,9 +292,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${14}" ] || extra+=(aisle_first:=true)
   [ -z "${15}" ] || extra+=(joint_state_publisher:="${15}")
   [ -z "${16}" ] || extra+=(bringup_joint_states:="${16}")
+  extra+=(${17})
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" "$lean" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
@@ -297,5 +321,6 @@ else
   [ -z "$aisle" ] || echo "aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)"
   [ -z "$nojsp" ] || echo "no joint_state_publisher: bringup without it (wheel and caster frames are not published)"
   [ -z "$nojs" ] || echo "bringup joint_states moved to an unused name (no empty tf)"
+  [ -z "$lean" ] || echo "cpu lean on:$lean"
   [ "$navctl" != tb ] || echo "nav ctl tb: FollowPathMPPI_G_settle_A3_e_f_g is loaded too; switch back with the controller selector topic"
 fi

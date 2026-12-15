@@ -39,10 +39,10 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
-             "aisle_first")
+             "aisle_first", "pose_relay")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
-            "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
+            "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust", "lean_timers")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
@@ -60,6 +60,9 @@ def _fsm(context):
     # plan_keep을 선언하지 않고 _fsm만 부르는 launch는 기본(켬)과 같다
     keep = context.launch_configurations.get("plan_keep", "true")
     given["move_plan_source_topic"] = "plan_kept" if keep.strip().lower() == "true" else "plan"
+    # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다
+    relay = value("pose_relay").strip().lower() == "true"
+    given["pose_relay_topic"] = "pose_relay" if relay else ""
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""
@@ -189,6 +192,13 @@ def generate_launch_description():
                               description="true면 통로 먼저: 전역 costmap 장애물 층을 끈 채"
                                           " 통로로 가 보고, 5 s 동안 0.05 m 못 가면 켜서"
                                           " 돌아간다(pode_aisle_first가 깔려 있어야)"),
+        DeclareLaunchArgument("pose_relay", default_value="false",
+                              description="true면 C++ 자세 중계(pode_pose_relay)를 띄우고 pode_fsm ·"
+                                          " aisle_first가 /tf · odom 대신 그것을 듣는다"),
+        DeclareLaunchArgument("lean_timers", default_value="false",
+                              description="true면 pode_fsm의 제어 · 상태 · 마커를 타이머 하나로"),
+        DeclareLaunchArgument("watchdog_cpp", default_value="false",
+                              description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"
@@ -214,7 +224,10 @@ def generate_launch_description():
         ]),
         # ---- cmd_vel 감시 ----
         ExecuteProcess(cmd=["python3", str(HERE / "cmd_watchdog.py"), ["/", ns, "/cmd_vel"]],
-                       name="cmd_watchdog", output="screen"),
+                       name="cmd_watchdog", output="screen",
+                       condition=UnlessCondition(arg("watchdog_cpp"))),
+        Node(package="pode_cmd_watchdog", executable="cmd_watchdog", output="screen",
+             arguments=[["/", ns, "/cmd_vel"]], condition=IfCondition(arg("watchdog_cpp"))),
         # ---- Nav2 + AMCL ----
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(nav / "launch" / "nav2.launch.py")),
