@@ -90,3 +90,11 @@ stopped
 stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_on
 stop.sh 0, bag 0
 17:06:59 == 서 있기 끝 rc 0, 남은 프로세스 0
+17:11:45 == 주행 준비 1215_s3drive: pode2 pode3, NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+17:11:46 pode2 9db52cf5 temp=58.4'C throttled=0x0 
+17:11:46 pode3 9db52cf5 temp=55.5'C throttled=0x0 
+17:13:34 pode2 camera 17.123 Hz, state 'IDLE'
+17:13:48 pode3 camera 17.179 Hz, state 'IDLE'
+17:13:48 == 준비 통과
+17:14:14 == 관제 시작 1215_s3drive
+17:15:35 사용자 지시로 모두 내림(pode3은 사용자가 끔)

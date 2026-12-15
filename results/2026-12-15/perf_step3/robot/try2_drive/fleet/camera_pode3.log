@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# 로봇(핑키) 쪽 카메라 송출 (비전 문제정의 4.5, 비전 S3).
+#
+#   camera_tx.sh <PC_IP> [PORT]          # 송출 시작(포그라운드, Ctrl+C로 끝)
+#   camera_tx.sh --print <PC_IP> [PORT]  # 실행하지 않고 파이프라인만 찍음(확인 · 시험용)
+#
+# - PC_IP: 영상을 받을 PC 주소(camera_rx를 띄우는 PC). 기본값을 두지 않는다.
+# - PORT를 생략하면 config/robots.yaml에서 이 로봇(ROBOT_NS)의 udp_port를 읽는다(개발 규칙).
+#   ROBOT_NS는 ~/.iponic_env에 둔다(예: export ROBOT_NS=pode1). robots.yaml 위치는
+#   ROBOTS_FILE, 없으면 $IPONIC_REPO/config/robots.yaml.
+# - 송출 값은 실물에서 확인한 그대로다(처리기록 3절, 도킹 S4 ~ S6, 비전 S2):
+#   libcamerasrc 640x480 15 fps → 하드웨어 인코더 v4l2h264enc 1 Mbps(I 프레임 15) → RTP H.264 pt 96.
+#   받는 쪽(pode_vision calib.pipeline)은 RTP H.264 pt 96, 640x480이다.
+# - v4l2h264enc가 없으면 소프트웨어 인코더로 대신하지 않고 멈춘다(문서 4.5).
+# - 팔 카메라 포트 5001 ~ 5003으로는 보내지 않는다.
+set -euo pipefail
+
+WIDTH=640
+HEIGHT=480
+FPS=15
+BITRATE=1000000
+I_FRAME_PERIOD=15
+ARM_PORTS="5001 5002 5003"
+# libcamerasrc가 이 경로에 있다(핑키 기본). 다른 곳이면 GST_PLUGIN_PATH를 주고 실행한다
+export GST_PLUGIN_PATH="${GST_PLUGIN_PATH:-/usr/local/lib/aarch64-linux-gnu/gstreamer-1.0}"
+
+die() { echo "camera_tx: $*" >&2; exit 2; }
+
+usage() {
+  sed -n '2,6p' "$0" >&2
+  exit 2
+}
+
+print_only=0
+if [ "${1:-}" = "--print" ]; then
+  print_only=1
+  shift
+fi
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
+pc_ip=$1
+port=${2:-}
+[ -n "$pc_ip" ] || usage
+case "$pc_ip" in *[[:space:]]*) die "PC_IP has spaces: '$pc_ip'" ;; esac
+
+# ---- 포트: 인자 또는 robots.yaml의 이 로봇 항목 ----
+if [ -z "$port" ]; then
+  if [ -z "${ROBOT_NS:-}" ] && [ -f "$HOME/.iponic_env" ]; then
+    # shellcheck disable=SC1091
+    . "$HOME/.iponic_env"
+  fi
+  [ -n "${ROBOT_NS:-}" ] || die "PORT not given and ROBOT_NS is not set (put 'export ROBOT_NS=podeN' in ~/.iponic_env)"
+  robots_file=${ROBOTS_FILE:-}
+  if [ -z "$robots_file" ]; then
+    [ -n "${IPONIC_REPO:-}" ] || die "PORT not given and neither ROBOTS_FILE nor IPONIC_REPO is set"
+    robots_file="$IPONIC_REPO/config/robots.yaml"
+  fi
+  [ -f "$robots_file" ] || die "robots file not found: $robots_file"
+  port=$(python3 - "$robots_file" "$ROBOT_NS" <<'PY'
+import sys
+
+import yaml
+
+path, robot = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+    robots = yaml.safe_load(f) or {}
+row = robots.get(robot)
+if not isinstance(row, dict) or row.get("type") != "pode" or "udp_port" not in row:
+    sys.exit(f"camera_tx: {robot!r} has no pode udp_port in {path}")
+print(row["udp_port"])
+PY
+) || exit 2
+fi
+
+case "$port" in ''|*[!0-9]*) die "PORT must be a number: '$port'" ;; esac
+[ "$port" -ge 1 ] && [ "$port" -le 65535 ] || die "PORT out of range: $port"
+for arm in $ARM_PORTS; do
+  [ "$port" -ne "$arm" ] || die "PORT $port is an arm camera port ($ARM_PORTS); Pode must not use it"
+done
+
+pipeline=(
+  libcamerasrc
+  ! "video/x-raw,width=$WIDTH,height=$HEIGHT,framerate=$FPS/1"
+  ! videoconvert
+  ! "video/x-raw,format=I420"
+  ! v4l2h264enc "extra-controls=controls,video_bitrate=$BITRATE,h264_i_frame_period=$I_FRAME_PERIOD"
+  ! "video/x-h264,profile=(string)baseline,level=(string)3.1"
+  ! h264parse
+  ! rtph264pay config-interval=1 pt=96
+  ! udpsink "host=$pc_ip" "port=$port" sync=false
+)
+
+if [ "$print_only" -eq 1 ]; then
+  echo "${pipeline[*]}"
+  exit 0
+fi
+
+# ---- 하드웨어 인코더 · 카메라 소스 확인 (없으면 멈춤, x264로 대신하지 않음) ----
+command -v gst-launch-1.0 >/dev/null || die "gst-launch-1.0 not found (install gstreamer1.0-tools)"
+gst-inspect-1.0 v4l2h264enc >/dev/null 2>&1 \
+  || die "hardware encoder v4l2h264enc not found; not falling back to a software encoder (vision doc 4.5)"
+gst-inspect-1.0 libcamerasrc >/dev/null 2>&1 \
+  || die "libcamerasrc not found (GST_PLUGIN_PATH=$GST_PLUGIN_PATH)"
+
+echo "camera_tx: ${ROBOT_NS:-robot} -> $pc_ip:$port (${WIDT[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #!/usr/bin/env bash
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # 로봇(핑키) 쪽 카메라 송출 (비전 문제정의 4.5, 비전 S3).
+[?2004l[@]}"
+[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #   camera_tx.sh <PC_IP> [PORT]          # 송출 시작(포그라운드, Ctrl+C로 끝)
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #   camera_tx.sh --print <PC_IP> [PORT]  # 실행하지 않고 파이프라인만 찍음(확인 · 시험용)
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # - PC_IP: 영상을 받을 PC 주소(camera_rx를 띄우는 PC). 기본값을  [K두지 않는다.
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # - PORT를 생략하면 config/robots.yaml에서 이 로봇(ROBOT_NS)의 udp_port를 읽는다(개발 규칙).
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #   ROBOT_NS는 ~/.iponic_env에 둔다(예: export ROBOT_NS=pode1). robots.yaml 위치는
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #   ROBOTS_FILE, 없으면 $IPONIC_REPO/config/robots.yaml.
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # - 송출 값은 실물에서 확인한 그대로다(처리기록 3절, 도킹 S4 ~ S6, 비전 S2):
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #   libcamerasrc 640x480 15 fps → 하드웨어 인코더 v4l2h264enc 1 Mbps(I 프레임 15) → RTP H.264 pt 96.
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ #   받는 쪽(pode_vision calib.pipeline)은 RTP H.264 pt 96, 640x480이다.
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # - v4l2h264enc가 없으면 소프트웨어 인코더로 대신하지 않고 멈춘다(문서 4.5).
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # - 팔 카메라 포트 5001 ~ 5003으로는 보내지 않는다.
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ set -euo pipefail
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ WIDTH=640
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ HEIGHT=480
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ FPS=15
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ BITRATE=1000000
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ I_FRAME_PERIOD=15
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ ARM_PORTS="5001 5002 5003"
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # libcamerasrc가 이 경로에 있다(핑키 기본). 다른 곳이면 GST_PLUGIN_PATH를 주고 실행한다
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ export GST_PLUGIN_PATH="${GST_PLUGIN_PATH:-/usr/local/lib/aarch64-linux-gnu/gstreamer-1.0}"
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ die() { echo "camera_tx: $*" >&2; exit 2; }
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ usage() {
+[?2004l[?2004h>   sed -n '2,6p' "$0" >&2
+[?2004l[?2004h>   exit 2
+[?2004l[?2004h> }
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ print_only=0
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ if [ "${1:-}" = "--print" ]; then
+[?2004l[?2004h>   print_only=1
+[?2004l[?2004h>   shift
+[?2004l[?2004h> fi
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ [ $# -ge 1 ] && [ $# -le 2 ] || usage
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ pc_ip=$1
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ port=${2:-}
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ [ -n "$pc_ip" ] || usage
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ case "$pc_ip" in *[[:space:]]*) die "PC_IP has spaces: '$pc_ip'" ;; esac
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # ---- 포트: 인자 또는 robots.yaml의 이 로봇 항목 ----
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ if [ -z "$port" ]; then
+[?2004l[?2004h>   if [ -z "${ROBOT_NS:-}" ] && [ -f "$HOME/.iponic_env" ]; then
+[?2004l[?2004h>     # shellcheck disable=SC1091
+[?2004l[?2004h>     . "$HOME/.iponic_env"
+[?2004l[?2004h>   fi
+[?2004l[?2004h>   [ -n "${ROBOT_NS:-}" ] || die "PORT not given and ROBOT_NS is not set (put 'export ROBOT_NS=podeN' in ~/.iponic_env)"
+[?2004l[?2004h>   robots_file=${ROBOTS_FILE:-}
+[?2004l[?2004h>   if [ -z "$robots_file" ]; then
+[?2004l[?2004h>     [ -n "${IPONIC_REPO:-}" ] || die "PORT not given and neither ROBOTS_FILE nor IPONIC_REPO is set"
+[?2004l[?2004h>     robots_file="$IPONIC_REPO/config/robots.yaml"
+[?2004l[?2004h>   fi
+[?2004l[?2004h>   [ -f "$robots_file" ] || die "robots file not found: $robots_file"
+[?2004l[?2004h>   port=$(python3 - "$robots_file" "$ROBOT_NS" <<'PY'
+[?2004l[?2004h> import sys
+[?2004l[?2004h> 
+[?2004l[?2004h> import yaml
+[?2004l[?2004h> 
+[?2004l[?2004h> path, robot = sys.argv[1], sys.argv[2]
+[?2004l[?2004h> with open(path, encoding="utf-8") as f:
+[?2004l[?2004h>     robots = yaml.safe_load(f) or {}
+[?2004l[?2004h> row = robots.get(robot)
+[?2004l[?2004h> if not isinstance(row, dict) or row.get("type") != "pode" or "udp_port" not in row:
+[?2004l[?2004h>     sys.exit(f"camera_tx: {robot!r} has no pode udp_port in {path}")
+[?2004l[?2004h> print(row["udp_port"])
+[?2004l[?2004h> PY
+[?2004l[?2004h> ) || exit 2
+[?2004l[?2004h> fi
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ case "$port" in ''|*[!0-9]*) die "PORT must be a number: '$port'" ;; esac
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || die "PORT out of range: $port"
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ for arm in $ARM_PORTS; do
+[?2004l[?2004h>   [ "$port" -ne "$arm" ] || die "PORT $port is an arm camera port ($ARM_PORTS); Pode must not use it"
+[?2004l[?2004h> done
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ pipeline=(
+[?2004l[?2004h>   libcamerasrc
+[?2004l[?2004h>   ! "video/x-raw,width=$WIDTH,height=$HEIGHT,framerate=$FPS/1"
+[?2004l[?2004h>   ! videoconvert
+[?2004l[?2004h>   ! "video/x-raw,format=I420"
+[?2004l[?2004h>   ! v4l2h264enc "extra-controls=controls,video_bitrate=$BITRATE,h264_i_frame_period=$I_FRAME_PERIOD"
+[?2004l[?2004h>   ! "video/x-h264,profile=(string)baseline,level=(string)3.1"
+[?2004l[?2004h>   ! h264parse
+[?2004l[?2004h>   ! rtph264pay config-interval=1 pt=96
+[?2004l[?2004h>   ! udpsink "host=$pc_ip" "port=$port" sync=false
+[?2004l[?2004h> )
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ if [ "$print_only" -eq 1 ]; then
+[?2004l[?2004h>   echo "${pipeline[*]}"
+[?2004l[?2004h>   exit 0
+[?2004l[?2004h> fi
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ # ---- 하드웨어 인코더 · 카메라 소스 확인 (없으면 멈춤, x264로 대신하지 않음) ----
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ command -v gst-launch-1.0 >/dev/null || die "gst-launch-1.0 not found (install gstreamer1.0-tools)"
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ gst-inspect-1.0 v4l2h264enc >/dev/null 2>&1 \
+[?2004l[?2004h>   || die "hardware encoder v4l2h264enc not found; not falling back to a software encoder (vision doc 4.5)"
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ gst-inspect-1.0 libcamerasrc >/dev/null 2>&1 \
+[?2004l[?2004h>   || die "libcamerasrc not found (GST_PLUGIN_PATH=$GST_PLUGIN_PATH)"
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ 
+[?2004l[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ echo "camera_tx: ${ROBOT_NS:-robot} -> $pc_ip:$port (${WIDTH}x${HEIGHT} ${FPS} fps, v4l2h264enc $BITRATE bps)" >&2
+[?2004lcamera_tx: robot -> 192.168.0.252:4002 (640x480 15 fps, v4l2h264enc 1000000 bps)
+[?2004h]0;pinky@raspi: ~[01;32mpinky@raspi[00m:[01;34m~[00m$ exec gst-launch-1.0 -v "${pipeline[@]}"
+[?2004lSetting pipeline to PAUSED ...
+[7:36:18.759111453] [31269] [1;32m INFO [1;37mCamera [1;34mcamera_manager.cpp:325 [0mlibcamera v0.3.2+99-1230f78d
+[7:36:18.833567808] [31295] [1;33m WARN [1;37mRPiSdn [1;34msdn.cpp:40 [0mUsing legacy SDN tuning - please consider moving SDN inside rpi.denoise
+[7:36:18.837640933] [31295] [1;32m INFO [1;37mRPI [1;34mvc4.cpp:447 [0mRegistered camera /base/soc/i2c0mux/i2c@1/ov5647@36 to Unicam device /dev/media4 and ISP device /dev/media1
+Pipeline is live and does not need PREROLL ...
+Pipeline is PREROLLED ...
+Setting pipeline to PLAYING ...
+New clock: GstSystemClock
+[7:36:18.846303796] [31298] [1;32m INFO [1;37mCamera [1;34mcamera.cpp:1197 [0mconfiguring streams: (0) 640x480-NV21
+[7:36:18.846970554] [31295] [1;32m INFO [1;37mRPI [1;34mvc4.cpp:622 [0mSensor: /base/soc/i2c0mux/i2c@1/ov5647@36 - Selected sensor format: 640x480-SGBRG10_1X10 - Selected unicam format: 640x480-pGAA
+/GstPipeline:pipeline0/GstLibcameraSrc:libcamerasrc0.GstLibcameraPad:src: caps = video/x-raw, format=(string)NV21, width=(int)640, height=(int)480, colorimetry=(string)bt709, framerate=(fraction)15/1
+/GstPipeline:pipeline0/GstCapsFilter:capsfilter0.GstPad:src: caps = video/x-raw, format=(string)NV21, width=(int)640, height=(int)480, colorimetry=(string)bt709, framerate=(fraction)15/1
+/GstPipeline:pipeline0/GstVideoConvert:videoconvert0.GstPad:src: caps = video/x-raw, width=(int)640, height=(int)480, framerate=(fraction)15/1, format=(string)I420, interlace-mode=(string)progressive, colorimetry=(string)bt709
+/GstPipeline:pipeline0/GstCapsFilter:capsfilter1.GstPad:src: caps = video/x-raw, width=(int)640, height=(int)480, framerate=(fraction)15/1, format=(string)I420, interlace-mode=(string)progressive, colorimetry=(string)bt709
+/GstPipeline:pipeline0/v4l2h264enc:v4l2h264enc0.GstPad:src: caps = video/x-h264, stream-format=(string)byte-stream, alignment=(string)au, level=(string)3.1, profile=(string)baseline, width=(int)640, height=(int)480, pixel-aspect-ratio=(fraction)1/1, framerate=(fraction)15/1, interlace-mode=(string)progressive, colorimetry=(string)bt709
+/GstPipeline:pipeline0/GstCapsFilter:capsfilter2.GstPad:src: caps = video/x-h264, stream-format=(string)byte-stream, alignment=(string)au, level=(string)3.1, profile=(string)baseline, width=(int)640, height=(int)480, pixel-aspect-ratio=(fraction)1/1, framerate=(fraction)15/1, interlace-mode=(string)progressive, colorimetry=(string)bt709
+/GstPipeline:pipeline0/GstH264Parse:h264parse0.GstPad:sink: caps = video/x-h264, stream-format=(string)byte-stream, alignment=(string)au, level=(string)3.1, profile=(string)baseline, width=(int)640, height=(int)480, pixel-aspect-ratio=(fraction)1/1, framerate=(fraction)15/1, interlace-mode=(string)progressive, colorimetry=(string)bt709
+/GstPipeline:pipeline0/GstCapsFilter:capsfilter2.GstPad:sink: caps = video/x-h264, stream-format=(string)byte-stream, alignment=(string)au, level=(string)3.1, profile=(string)baseline, width=(int)640, height=(int)480, pixel-aspect-ratio=(fraction)1/1, framerate=(fraction)15/1, interlace-mode=(string)progressive, colorimetry=(string)bt709
+Redistribute latency...
+/GstPipeline:pipeline0/v4l2h264enc:v4l2h264enc0.GstPad:sink: caps = video/x-raw, width=(int)640, height=(int)480, framerate=(fraction)15/1, format=(string)I420, interlace-mode=(string)progressive, colorimetry=(string)bt709
+/GstPipeline:pipeline0/GstCapsFilter:capsfilter1.GstPad:sink: caps = video/x-raw, width=(int)640, height=(int)480, framerate=(fraction)15/1, format=(string)I420, interlace-mode=(string)progressive, colorimetry=(string)bt709
+/GstPipeline:pipeline0/GstVideoConvert:videoconvert0.GstPad:sink: caps = video/x-raw, format=(string)NV21, width=(int)640, height=(int)480, colorimetry=(string)bt709, framerate=(fraction)15/1
+/GstPipeline:pipeline0/GstCapsFilter:capsfilter0.GstPad:sink: caps = video/x-raw, format=(string)NV21, width=(int)640, height=(int)480, colorimetry=(string)bt709, framerate=(fraction)15/1
+Redistribute latency...
+/GstPipeline:pipeline0/GstH264Parse:h264parse0.GstPad:src: caps = video/x-h264, stream-format=(string)avc, alignment=(string)au, level=(string)3.1, profile=(string)baseline, width=(int)640, height=(int)480, pixel-aspect-ratio=(fraction)1/1, framerate=(fraction)15/1, interlace-mode=(string)progressive, colorimetry=(string)bt709, coded-picture-structure=(string)frame, chroma-format=(string)4:2:0, bit-depth-luma=(uint)8, bit-depth-chroma=(uint)8, parsed=(boolean)true, codec_data=(buffer)0142801fffe100212742801f95a0280f68400000030040000007b820003d090001ab3fbdee01e244d401000528ce025c80
+/GstPipeline:pipeline0/GstRtpH264Pay:rtph264pay0: extensions = <  >
+/GstPipeline:pipeline0/GstRtpH264Pay:rtph264pay0.GstPad:src: caps = application/x-rtp, media=(string)video, clock-rate=(int)90000, encoding-name=(string)H264, packetization-mode=(string)1, sprop-parameter-sets=(string)"J0KAH5WgKA9oQAAAAwBAAAAHuCAAPQkAAas/ve4B4kTU\,KM4CXIA\=", profile-level-id=(string)42801f, profile=(string)baseline, payload=(int)96, ssrc=(uint)731927039, timestamp-offset=(uint)241222764, seqnum-offset=(uint)16040, a-framerate=(string)15
+/GstPipeline:pipeline0/GstUDPSink:udpsink0.GstPad:sink: caps = application/x-rtp, media=(string)video, clock-rate=(int)90000, encoding-name=(string)H264, packetization-mode=(string)1, sprop-parameter-sets=(string)"J0KAH5WgKA9oQAAAAwBAAAAHuCAAPQkAAas/ve4B4kTU\,KM4CXIA\=", profile-level-id=(string)42801f, profile=(string)baseline, payload=(int)96, ssrc=(uint)731927039, timestamp-offset=(uint)241222764, seqnum-offset=(uint)16040, a-framerate=(string)15
+/GstPipeline:pipeline0/GstRtpH264Pay:rtph264pay0.GstPad:sink: caps = video/x-h264, stream-format=(string)avc, alignment=(string)au, level=(string)3.1, profile=(string)baseline, width=(int)640, height=(int)480, pixel-aspect-ratio=(fraction)1/1, framerate=(fraction)15/1, interlace-mode=(string)progressive, colorimetry=(string)bt709, coded-picture-structure=(string)frame, chroma-format=(string)4:2:0, bit-depth-luma=(uint)8, bit-depth-chroma=(uint)8, parsed=(boolean)true, codec_data=(buffer)0142801fffe100212742801f95a0280f68400000030040000007b820003d090001ab3fbdee01e244d401000528ce025c80
+/GstPipeline:pipeline0/GstRtpH264Pay:rtph264pay0: timestamp = 241273210
+/GstPipeline:pipeline0/GstRtpH264Pay:rtph264pay0: seqnum = 16040
+Redistribute latency...
+0:00:00.6 / 99:99:99.0:00:00.7 / 99:99:99.0:00:00.8 / 99:99:99.0:00:00.9 / 99:99:99.0:00:01.0 / 99:99:99.0:00:01.1 / 99:99:99.0:00:01.2 / 99:99:99.0:00:01.3 / 99:99:99.0:00:01.4 / 99:99:99.0:00:01.5 / 99:99:99.0:00:01.6 / 99:99:99.0:00:01.7 / 99:99:99.0:00:01.8 / 99:99:99.0:00:01.9 / 99:99:99.0:00:02.0 / 99:99:99.0:00:02.1 / 99:99:99.0:00:02.2 / 99:99:99.0:00:02.3 / 99:99:99.0:00:02.4 / 99:99:99.0:00:02.5 / 99:99:99.0:00:02.6 / 99:99:99.0:00:02.7 / 99:99:99.0:00:02.8 / 99:99:99.0:00:02.9 / 99:99:99.0:00:03.0 / 99:99:99.0:00:03.1 / 99:99:99.0:00:03.2 / 99:99:99.0:00:03.3 / 99:99:99.0:00:03.4 / 99:99:99.0:00:03.5 / 99:99:99.0:00:03.6 / 99:99:99.0:00:03.7 / 99:99:99.0:00:03.8 / 99:99:99.0:00:03.9 / 99:99:99.0:00:04.0 / 99:99:99.0:00:04.1 / 99:99:99.0:00:04.2 / 99:99:99.0:00:04.3 / 99:99:99.0:00:04.4 / 99:99:99.0:00:04.5 / 99:99:99.0:00:04.6 / 99:99:99.0:00:04.7 / 99:99:99.0:00:04.8 / 99:99:99.0:00:04.9 / 99:99:99.0:00:05.0 / 99:99:99.0:00:05.1 / 99:99:99.0:00:05.2 / 99:99:99.0:00:05.3 / 99:99:99.0:00:05.4 / 99:99:99.0:00:05.5 / 99:99:99.0:00:05.6 / 99:99:99.0:00:05.7 / 99:99:99.0:00:05.8 / 99:99:99.0:00:05.9 / 99:99:99.0:00:06.0 / 99:99:99.0:00:06.2 / 99:99:99.0:00:06.2 / 99:99:99.0:00:06.3 / 99:99:99.0:00:06.4 / 99:99:99.0:00:06.5 / 99:99:99.0:00:06.6 / 99:99:99.0:00:06.7 / 99:99:99.0:00:06.9 / 99:99:99.0:00:06.9 / 99:99:99.0:00:07.0 / 99:99:99.0:00:07.1 / 99:99:99.0:00:07.2 / 99:99:99.0:00:07.3 / 99:99:99.0:00:07.4 / 99:99:99.0:00:07.5 / 99:99:99.0:00:07.6 / 99:99:99.0:00:07.7 / 99:99:99.0:00:07.8 / 99:99:99.0:00:08.0 / 99:99:99.0:00:08.0 / 99:99:99.0:00:08.1 / 99:99:99.0:00:08.2 / 99:99:99.0:00:08.3 / 99:99:99.0:00:08.4 / 99:99:99.0:00:08.5 / 99:99:99.0:00:08.7 / 99:99:99.0:00:08.7 / 99:99:99.0:00:08.8 / 99:99:99.0:00:08.9 / 99:99:99.0:00:09.1 / 99:99:99.0:00:09.1 / 99:99:99.0:00:09.2 / 99:99:99.0:00:09.4 / 99:99:99.0:00:09.5 / 99:99:99.0:00:09.5 / 99:99:99.0:00:09.6 / 99:99:99.0:00:09.8 / 99:99:99.0:00:09.8 / 99:99:99.0:00:09.9 / 99:99:99.0:00:10.1 / 99:99:99.0:00:10.2 / 99:99:99.0:00:10.2 / 99:99:99.0:00:10.3 / 99:99:99.0:00:10.5 / 99:99:99.0:00:10.5 / 99:99:99.0:00:10.6 / 99:99:99.0:00:10.7 / 99:99:99.0:00:10.9 / 99:99:99.0:00:10.9 / 99:99:99.0:00:11.0 / 99:99:99.0:00:11.2 / 99:99:99.0:00:11.3 / 99:99:99.0:00:11.3 / 99:99:99.0:00:11.4 / 99:99:99.0:00:11.6 / 99:99:99.0:00:11.6 / 99:99:99.0:00:11.7 / 99:99:99.0:00:11.9 / 99:99:99.0:00:12.0 / 99:99:99.0:00:12.0 / 99:99:99.0:00:12.1 / 99:99:99.0:00:12.3 / 99:99:99.0:00:12.4 / 99:99:99.0:00:12.4 / 99:99:99.0:00:12.6 / 99:99:99.0:00:12.7 / 99:99:99.0:00:12.7 / 99:99:99.0:00:12.8 / 99:99:99.0:00:13.0 / 99:99:99.0:00:13.1 / 99:99:99.0:00:13.1 / 99:99:99.0:00:13.3 / 99:99:99.0:00:13.4 / 99:99:99.0:00:13.5 / 99:99:99.0:00:13.5 / 99:99:99.0:00:13.7 / 99:99:99.0:00:13.8 / 99:99:99.0:00:13.8 / 99:99:99.0:00:13.9 / 99:99:99.0:00:14.1 / 99:99:99.0:00:14.2 / 99:99:99.0:00:14.2 / 99:99:99.0:00:14.4 / 99:99:99.0:00:14.5 / 99:99:99.0:00:14.6 / 99:99:99.0:00:14.6 / 99:99:99.0:00:14.8 / 99:99:99.0:00:14.9 / 99:99:99.0:00:14.9 / 99:99:99.0:00:15.1 / 99:99:99.0:00:15.2 / 99:99:99.0:00:15.3 / 99:99:99.0:00:15.3 / 99:99:99.0:00:15.5 / 99:99:99.0:00:15.6 / 99:99:99.0:00:15.6 / 99:99:99.0:00:15.8 / 99:99:99.0:00:15.9 / 99:99:99.0:00:16.0 / 99:99:99.0:00:16.1 / 99:99:99.0:00:16.2 / 99:99:99.0:00:16.3 / 99:99:99.0:00:16.4 / 99:99:99.0:00:16.5 / 99:99:99.0:00:16.6 / 99:99:99.0:00:16.7 / 99:99:99.0:00:16.8 / 99:99:99.0:00:16.9 / 99:99:99.0:00:17.0 / 99:99:99.0:00:17.1 / 99:99:99.0:00:17.2 / 99:99:99.0:00:17.3 / 99:99:99.0:00:17.4 / 99:99:99.0:00:17.5 / 99:99:99.0:00:17.6 / 99:99:99.0:00:17.7 / 99:99:99.0:00:17.8 / 99:99:99.0:00:17.8 / 99:99:99.0:00:18.0 / 99:99:99.0:00:18.1 / 99:99:99.0:00:18.2 / 99:99:99.0:00:18.3 / 99:99:99.0:00:18.4 / 99:99:99.0:00:18.5 / 99:99:99.0:00:18.6 / 99:99:99.0:00:18.7 / 99:99:99.0:00:18.8 / 99:99:99.0:00:18.9 / 99:99:99.0:00:19.0 / 99:99:99.0:00:19.1 / 99:99:99.0:00:19.2 / 99:99:99.0:00:19.3 / 99:99:99.0:00:19.4 / 99:99:99.0:00:19.5 / 99:99:99.0:00:19.6 / 99:99:99.0:00:19.7 / 99:99:99.0:00:19.8 / 99:99:99.0:00:19.9 / 99:99:99.0:00:20.0 / 99:99:99.0:00:20.1 / 99:99:99.0:00:20.2 / 99:99:99.0:00:20.3 / 99:99:99.0:00:20.4 / 99:99:99.0:00:20.5 / 99:99:99.0:00:20.6 / 99:99:99.0:00:20.7 / 99:99:99.0:00:20.8 / 99:99:99.0:00:20.9 / 99:99:99.0:00:21.0 / 99:99:99.0:00:21.1 / 99:99:99.0:00:21.2 / 99:99:99.0:00:21.3 / 99:99:99.0:00:21.4 / 99:99:99.0:00:21.5 / 99:99:99.0:00:21.6 / 99:99:99.0:00:21.7 / 99:99:99.0:00:21.8 / 99:99:99.0:00:21.9 / 99:99:99.0:00:22.0 / 99:99:99.0:00:22.1 / 99:99:99.0:00:22.2 / 99:99:99.0:00:22.3 / 99:99:99.0:00:22.4 / 99:99:99.0:00:22.5 / 99:99:99.0:00:22.6 / 99:99:99.0:00:22.7 / 99:99:99.0:00:22.8 / 99:99:99.0:00:22.9 / 99:99:99.0:00:23.0 / 99:99:99.0:00:23.1 / 99:99:99.0:00:23.2 / 99:99:99.0:00:23.3 / 99:99:99.0:00:23.4 / 99:99:99.0:00:23.5 / 99:99:99.0:00:23.6 / 99:99:99.0:00:23.7 / 99:99:99.0:00:23.8 / 99:99:99.0:00:23.9 / 99:99:99.0:00:24.0 / 99:99:99.0:00:24.1 / 99:99:99.0:00:24.2 / 99:99:99.0:00:24.3 / 99:99:99.0:00:24.4 / 99:99:99.0:00:24.5 / 99:99:99.0:00:24.6 / 99:99:99.0:00:24.7 / 99:99:99.0:00:24.8 / 99:99:99.0:00:24.9 / 99:99:99.0:00:25.0 / 99:99:99.0:00:25.1 / 99:99:99.0:00:25.2 / 99:99:99.0:00:25.3 / 99:99:99.0:00:25.4 / 99:99:99.0:00:25.5 / 99:99:99.0:00:25.6 / 99:99:99.0:00:25.7 / 99:99:99.0:00:25.8 / 99:99:99.0:00:25.9 / 99:99:99.0:00:26.0 / 99:99:99.0:00:26.1 / 99:99:99.0:00:26.2 / 99:99:99.0:00:26.3 / 99:99:99.0:00:26.4 / 99:99:99.0:00:26.5 / 99:99:99.0:00:26.6 / 99:99:99.0:00:26.7 / 99:99:99.0:00:26.8 / 99:99:99.0:00:26.9 / 99:99:99.0:00:27.0 / 99:99:99.0:00:27.1 / 99:99:99.0:00:27.2 / 99:99:99.0:00:27.3 / 99:99:99.0:00:27.4 / 99:99:99.0:00:27.5 / 99:99:99.0:00:27.6 / 99:99:99.0:00:27.7 / 99:99:99.0:00:27.9 / 99:99:99.0:00:27.9 / 99:99:99.0:00:28.0 / 99:99:99.0:00:28.1 / 99:99:99.0:00:28.2 / 99:99:99.0:00:28.3 / 99:99:99.0:00:28.4 / 99:99:99.0:00:28.6 / 99:99:99.0:00:28.6 / 99:99:99.0:00:28.7 / 99:99:99.0:00:28.8 / 99:99:99.0:00:28.9 / 99:99:99.0:00:29.0 / 99:99:99.0:00:29.1 / 99:99:99.0:00:29.3 / 99:99:99.0:00:29.3 / 99:99:99.0:00:29.4 / 99:99:99.0:00:29.5 / 99:99:99.0:00:29.7 / 99:99:99.0:00:29.7 / 99:99:99.0:00:29.8 / 99:99:99.0:00:29.9 / 99:99:99.0:00:30.1 / 99:99:99.0:00:30.1 / 99:99:99.0:00:30.2 / 99:99:99.0:00:30.4 / 99:99:99.0:00:30.5 / 99:99:99.0:00:30.5 / 99:99:99.0:00:30.6 / 99:99:99.0:00:30.8 / 99:99:99.0:00:30.8 / 99:99:99.0:00:30.9 / 99:99:99.0:00:31.1 / 99:99:99.0:00:31.2 / 99:99:99.0:00:31.2 / 99:99:99.0:00:31.3 / 99:99:99.0:00:31.5 / 99:99:99.0:00:31.5 / 99:99:99.0:00:31.6 / 99:99:99.0:00:31.8 / 99:99:99.0:00:31.9 / 99:99:99.0:00:31.9 / 99:99:99.0:00:32.0 / 99:99:99.0:00:32.2 / 99:99:99.0:00:32.3 / 99:99:99.0:00:32.3 / 99:99:99.0:00:32.4 / 99:99:99.0:00:32.6 / 99:99:99.0:00:32.7 / 99:99:99.0:00:32.7 / 99:99:99.0:00:32.9 / 99:99:99.0:00:33.0 / 99:99:99.0:00:33.0 / 99:99:99.0:00:33.1 / 99:99:99.0:00:33.3 / 99:99:99.0:00:33.4 / 99:99:99.0:00:33.4 / 99:99:99.0:00:33.6 / 99:99:99.0:00:33.7 / 99:99:99.0:00:33.7 / 99:99:99.0:00:33.8 / 99:99:99.0:00:34.0 / 99:99:99.0:00:34.1 / 99:99:99.0:00:34.1 / 99:99:99.0:00:34.3 / 99:99:99.0:00:34.4 / 99:99:99.0:00:34.5 / 99:99:99.0:00:34.5 / 99:99:99.0:00:34.7 / 99:99:99.0:00:34.8 / 99:99:99.0:00:34.9 / 99:99:99.0:00:35.0 / 99:99:99.0:00:35.1 / 99:99:99.0:00:35.2 / 99:99:99.0:00:35.2 / 99:99:99.0:00:35.4 / 99:99:99.0:00:35.5 / 99:99:99.0:00:35.6 / 99:99:99.0:00:35.6 / 99:99:99.0:00:35.8 / 99:99:99.0:00:35.9 / 99:99:99.0:00:35.9 / 99:99:99.0:00:36.1 / 99:99:99.0:00:36.2 / 99:99:99.0:00:36.3 / 99:99:99.0:00:36.3 / 99:99:99.0:00:36.5 / 99:99:99.0:00:36.6 / 99:99:99.0:00:36.7 / 99:99:99.0:00:36.8 / 99:99:99.0:00:36.9 / 99:99:99.0:00:37.0 / 99:99:99.0:00:37.1 / 99:99:99.0:00:37.2 / 99:99:99.0:00:37.3 / 99:99:99.0:00:37.4 / 99:99:99.0:00:37.5 / 99:99:99.0:00:37.6 / 99:99:99.0:00:37.7 / 99:99:99.0:00:37.8 / 99:99:99.0:00:37.9 / 99:99:99.0:00:38.0 / 99:99:99.0:00:38.1 / 99:99:99.0:00:38.2 / 99:99:99.0:00:38.3 / 99:99:99.0:00:38.4 / 99:99:99.0:00:38.5 / 99:99:99.0:00:38.6 / 99:99:99.0:00:38.7 / 99:99:99.0:00:38.8 / 99:99:99.0:00:38.9 / 99:99:99.0:00:39.0 / 99:99:99.0:00:39.1 / 99:99:99.0:00:39.2 / 99:99:99.0:00:39.3 / 99:99:99.0:00:39.4 / 99:99:99.0:00:39.5 / 99:99:99.0:00:39.6 / 99:99:99.0:00:39.7 / 99:99:99.0:00:39.8 / 99:99:99.0:00:39.9 / 99:99:99.0:00:40.0 / 99:99:99.0:00:40.1 / 99:99:99.0:00:40.2 / 99:99:99.0:00:40.3 / 99:99:99.0:00:40.4 / 99:99:99.0:00:40.5 / 99:99:99.0:00:40.6 / 99:99:99.0:00:40.7 / 99:99:99.0:00:40.8 / 99:99:99.0:00:40.9 / 99:99:99.0:00:41.0 / 99:99:99.0:00:41.1 / 99:99:99.0:00:41.2 / 99:99:99.0:00:41.3 / 99:99:99.0:00:41.4 / 99:99:99.0:00:41.5 / 99:99:99.0:00:41.6 / 99:99:99.0:00:41.7 / 99:99:99.0:00:41.8 / 99:99:99.0:00:41.9 / 99:99:99.0:00:42.0 / 99:99:99.0:00:42.1 / 99:99:99.0:00:42.2 / 99:99:99.0:00:42.3 / 99:99:99.0:00:42.4 / 99:99:99.0:00:42.5 / 99:99:99.0:00:42.6 / 99:99:99.0:00:42.7 / 99:99:99.0:00:42.8 / 99:99:99.0:00:42.9 / 99:99:99.0:00:43.0 / 99:99:99.0:00:43.1 / 99:99:99.0:00:43.2 / 99:99:99.0:00:43.3 / 99:99:99.0:00:43.4 / 99:99:99.0:00:43.5 / 99:99:99.0:00:43.6 / 99:99:99.0:00:43.7 / 99:99:99.0:00:43.8 / 99:99:99.0:00:43.9 / 99:99:99.0:00:44.0 / 99:99:99.0:00:44.1 / 99:99:99.0:00:44.2 / 99:99:99.0:00:44.3 / 99:99:99.0:00:44.4 / 99:99:99.0:00:44.5 / 99:99:99.0:00:44.6 / 99:99:99.0:00:44.7 / 99:99:99.0:00:44.8 / 99:99:99.0:00:44.9 / 99:99:99.0:00:45.0 / 99:99:99.0:00:45.1 / 99:99:99.0:00:45.2 / 99:99:99.0:00:45.3 / 99:99:99.0:00:45.4 / 99:99:99.0:00:45.5 / 99:99:99.0:00:45.6 / 99:99:99.0:00:45.7 / 99:99:99.0:00:45.8 / 99:99:99.0:00:45.9 / 99:99:99.0:00:46.0 / 99:99:99.0:00:46.1 / 99:99:99.0:00:46.2 / 99:99:99.0:00:46.3 / 99:99:99.0:00:46.4 / 99:99:99.0:00:46.5 / 99:99:99.0:00:46.6 / 99:99:99.0:00:46.7 / 99:99:99.0:00:46.8 / 99:99:99.0:00:46.9 / 99:99:99.0:00:47.0 / 99:99:99.0:00:47.1 / 99:99:99.0:00:47.2 / 99:99:99.0:00:47.3 / 99:99:99.0:00:47.4 / 99:99:99.0:00:47.5 / 99:99:99.0:00:47.6 / 99:99:99.0:00:47.8 / 99:99:99.0:00:47.8 / 99:99:99.0:00:47.9 / 99:99:99.0:00:48.0 / 99:99:99.0:00:48.1 / 99:99:99.0:00:48.2 / 99:99:99.0:00:48.3 / 99:99:99.0:00:48.4 / 99:99:99.0:00:48.5 / 99:99:99.0:00:48.6 / 99:99:99.0:00:48.7 / 99:99:99.0:00:48.9 / 99:99:99.0:00:48.9 / 99:99:99.0:00:49.0 / 99:99:99.0:00:49.1 / 99:99:99.0:00:49.2 / 99:99:99.0:00:49.3 / 99:99:99.0:00:49.4 / 99:99:99.0:00:49.6 / 99:99:99.0:00:49.6 / 99:99:99.0:00:49.7 / 99:99:99.0:00:49.8 / 99:99:99.0:00:49.9 / 99:99:99.0:00:50.0 / 99:99:99.0:00:50.1 / 99:99:99.0:00:50.3 / 99:99:99.0:00:50.3 / 99:99:99.0:00:50.4 / 99:99:99.0:00:50.5 / 99:99:99.0:00:50.7 / 99:99:99.0:00:50.7 / 99:99:99.0:00:50.8 / 99:99:99.0:00:51.0 / 99:99:99.0:00:51.1 / 99:99:99.0:00:51.1 / 99:99:99.0:00:51.2 / 99:99:99.0:00:51.4 / 99:99:99.0:00:51.4 / 99:99:99.0:00:51.5 / 99:99:99.0:00:51.6 / 99:99:99.0:00:51.8 / 99:99:99.0:00:51.8 / 99:99:99.0:00:51.9 / 99:99:99.0:00:52.1 / 99:99:99.0:00:52.1 / 99:99:99.0:00:52.2 / 99:99:99.0:00:52.3 / 99:99:99.0:00:52.5 / 99:99:99.0:00:52.5 / 99:99:99.0:00:52.6 / 99:99:99.0:00:52.8 / 99:99:99.0:00:52.9 / 99:99:99.0:00:52.9 / 99:99:99.0:00:53.0 / 99:99:99.0:00:53.2 / 99:99:99.0:00:53.3 / 99:99:99.0:00:53.3 / 99:99:99.0:00:53.5 / 99:99:99.0:00:53.6 / 99:99:99.0:00:53.6 / 99:99:99.0:00:53.7 / 99:99:99.0:00:53.9 / 99:99:99.0:00:54.0 / 99:99:99.0:00:54.0 / 99:99:99.0:00:54.2 / 99:99:99.0:00:54.3 / 99:99:99.0:00:54.4 / 99:99:99.0:00:54.4 / 99:99:99.0:00:54.6 / 99:99:99.0:00:54.7 / 99:99:99.0:00:54.7 / 99:99:99.0:00:54.8 / 99:99:99.0:00:55.0 / 99:99:99.0:00:55.1 / 99:99:99.0:00:55.1 / 99:99:99.0:00:55.3 / 99:99:99.0:00:55.4 / 99:99:99.0:00:55.5 / 99:99:99.0:00:55.5 / 99:99:99.0:00:55.7 / 99:99:99.0:00:55.8 / 99:99:99.0:00:55.8 / 99:99:99.0:00:56.0 / 99:99:99.0:00:56.1 / 99:99:99.0:00:56.2 / 99:99:99.0:00:56.2 / 99:99:99.0:00:56.4 / 99:99:99.0:00:56.5 / 99:99:99.0:00:56.6 / 99:99:99.0:00:56.7 / 99:99:99.0:00:56.8 / 99:99:99.0:00:56.9 / 99:99:99.0:00:56.9 / 99:99:99.0:00:57.1 / 99:99:99.0:00:57.2 / 99:99:99.0:00:57.3 / 99:99:99.0:00:57.3 / 99:99:99.0:00:57.5 / 99:99:99.0:00:57.6 / 99:99:99.0:00:57.7 / 99:99:99.0:00:57.8 / 99:99:99.0:00:57.9 / 99:99:99.0:00:58.0 / 99:99:99.0:00:58.0 / 99:99:99.0:00:58.2 / 99:99:99.0:00:58.3 / 99:99:99.0:00:58.4 / 99:99:99.0:00:58.5 / 99:99:99.0:00:58.6 / 99:99:99.0:00:58.7 / 99:99:99.0:00:58.8 / 99:99:99.0:00:58.9 / 99:99:99.0:00:59.0 / 99:99:99.0:00:59.1 / 99:99:99.0:00:59.2 / 99:99:99.0:00:59.3 / 99:99:99.0:00:59.4 / 99:99:99.0:00:59.5 / 99:99:99.0:00:59.6 / 99:99:99.0:00:59.7 / 99:99:99.Timeout, server 192.168.0.202 not responding.

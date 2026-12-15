@@ -1,0 +1,101 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-15-17-13-10-269998-ane-GP75-Leopard-10SEK-453882
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [camera_rx-1]: process started with pid [453904]
+[camera_rx-1] [INFO] [1797322391.038358129] [pode3.camera_rx]: robot=pode3 udp_port=4002 640x480 calibration=/home/ane/ros2camp/build_demo1215/install/pode_vision/share/pode_vision/calib/pode3.npz frame_id=camera_optical_frame
+[camera_rx-1] [INFO] [1797322391.050187224] [pode3.camera_rx]: pipeline: udpsrc port=4002 reuse=false caps="application/x-rtp,media=video,encoding-name=H264,payload=96" ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR,width=640,height=480 ! appsink max-buffers=1 drop=true sync=false
+[camera_rx-1] [WARN] [1797322392.025160952] [pode3.camera_rx]: no image yet for 1.0 s on udp port 4002 (frames so far: 0)
+[camera_rx-1] [ WARN:0@1.452] global ./modules/videoio/src/cap_gstreamer.cpp (1405) open OpenCV | GStreamer warning: Cannot query video position: status=1, value=15, duration=-1
+[camera_rx-1] [INFO] [1797322392.101813417] [pode3.camera_rx]: receiving on udp port 4002
+[camera_rx-1] [WARN] [1797322448.825319839] [pode3.camera_rx]: no image for 1.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322449.827132395] [pode3.camera_rx]: no image for 2.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322451.025142565] [pode3.camera_rx]: no image for 3.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322452.025146997] [pode3.camera_rx]: no image for 4.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322453.025170082] [pode3.camera_rx]: no image for 5.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322454.225763200] [pode3.camera_rx]: no image for 6.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322455.425488491] [pode3.camera_rx]: no image for 7.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322456.625854826] [pode3.camera_rx]: no image for 8.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322457.825135422] [pode3.camera_rx]: no image for 10.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322458.825280127] [pode3.camera_rx]: no image for 11.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322459.826105960] [pode3.camera_rx]: no image for 12.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322461.025269809] [pode3.camera_rx]: no image for 13.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322462.225153106] [pode3.camera_rx]: no image for 14.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322463.225259824] [pode3.camera_rx]: no image for 15.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322464.425192697] [pode3.camera_rx]: no image for 16.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322465.627207524] [pode3.camera_rx]: no image for 17.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322466.825142597] [pode3.camera_rx]: no image for 19.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322468.025183459] [pode3.camera_rx]: no image for 20.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322469.025152559] [pode3.camera_rx]: no image for 21.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322470.025428843] [pode3.camera_rx]: no image for 22.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322471.225182564] [pode3.camera_rx]: no image for 23.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322472.225197857] [pode3.camera_rx]: no image for 24.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322473.425177036] [pode3.camera_rx]: no image for 25.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322474.625152326] [pode3.camera_rx]: no image for 26.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322475.625147681] [pode3.camera_rx]: no image for 27.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322476.625205000] [pode3.camera_rx]: no image for 28.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322477.627109885] [pode3.camera_rx]: no image for 29.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322478.825143931] [pode3.camera_rx]: no image for 31.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322479.825207482] [pode3.camera_rx]: no image for 32.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322481.025146299] [pode3.camera_rx]: no image for 33.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322482.025254585] [pode3.camera_rx]: no image for 34.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322483.026039669] [pode3.camera_rx]: no image for 35.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322484.225248672] [pode3.camera_rx]: no image for 36.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322485.228134889] [pode3.camera_rx]: no image for 37.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322486.427040117] [pode3.camera_rx]: no image for 38.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322487.625523182] [pode3.camera_rx]: no image for 39.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322488.825273481] [pode3.camera_rx]: no image for 41.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322489.825421800] [pode3.camera_rx]: no image for 42.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322491.025272190] [pode3.camera_rx]: no image for 43.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322492.026228062] [pode3.camera_rx]: no image for 44.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322493.225397752] [pode3.camera_rx]: no image for 45.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322494.225301469] [pode3.camera_rx]: no image for 46.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322495.431142492] [pode3.camera_rx]: no image for 47.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322496.625158926] [pode3.camera_rx]: no image for 48.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322497.825391327] [pode3.camera_rx]: no image for 50.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322498.825227862] [pode3.camera_rx]: no image for 51.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322500.026128997] [pode3.camera_rx]: no image for 52.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322501.226240931] [pode3.camera_rx]: no image for 53.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322502.425355242] [pode3.camera_rx]: no image for 54.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322503.626101450] [pode3.camera_rx]: no image for 55.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322504.825716891] [pode3.camera_rx]: no image for 57.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322506.025241907] [pode3.camera_rx]: no image for 58.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322507.225282713] [pode3.camera_rx]: no image for 59.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322508.225245793] [pode3.camera_rx]: no image for 60.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322509.427148165] [pode3.camera_rx]: no image for 61.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322510.625445768] [pode3.camera_rx]: no image for 62.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322511.827763505] [pode3.camera_rx]: no image for 64.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322513.028129192] [pode3.camera_rx]: no image for 65.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322514.228101937] [pode3.camera_rx]: no image for 66.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322515.425781079] [pode3.camera_rx]: no image for 67.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322516.625147154] [pode3.camera_rx]: no image for 68.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322517.625280960] [pode3.camera_rx]: no image for 69.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322518.626662280] [pode3.camera_rx]: no image for 70.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322519.828114605] [pode3.camera_rx]: no image for 72.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322521.025134504] [pode3.camera_rx]: no image for 73.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322522.025763213] [pode3.camera_rx]: no image for 74.2 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322523.225207071] [pode3.camera_rx]: no image for 75.4 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322524.425390498] [pode3.camera_rx]: no image for 76.6 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322525.625229456] [pode3.camera_rx]: no image for 77.8 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322526.825148435] [pode3.camera_rx]: no image for 79.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322527.826889919] [pode3.camera_rx]: no image for 80.0 s on udp port 4002 (frames so far: 959)
+[camera_rx-1] [WARN] [1797322530.206280848] [pode3.camera_rx]: receive thread still blocked in cap.read() after 2 s (no image); exiting without interpreter teardown
+[camera_rx-1] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[camera_rx-1] Traceback (most recent call last):
+[camera_rx-1]   File "/home/ane/ros2camp/build_demo1215/install/pode_vision/lib/pode_vision/camera_rx", line 33, in <module>
+[camera_rx-1]     sys.exit(load_entry_point('pode-vision==0.1.0', 'console_scripts', 'camera_rx')())
+[camera_rx-1]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[camera_rx-1]   File "/home/ane/ros2camp/build_demo1215/install/pode_vision/lib/python3.12/site-packages/pode_vision/camera_rx.py", line 190, in main
+[camera_rx-1]     rclpy.spin_once(node, timeout_sec=CHECK_PERIOD_S)
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 226, in spin_once
+[camera_rx-1]     executor.spin_once(timeout_sec=timeout_sec)
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[camera_rx-1]     self._spin_once_impl(timeout_sec)
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[camera_rx-1]     handler, entity, node = self.wait_for_ready_callbacks(
+[camera_rx-1]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[camera_rx-1]     return next(self._cb_iter)
+[camera_rx-1]            ^^^^^^^^^^^^^^^^^^^
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 785, in _wait_for_ready_callbacks
+[camera_rx-1]     raise ExternalShutdownException()
+[camera_rx-1] rclpy.executors.ExternalShutdownException
+[ERROR] [camera_rx-1]: process has died [pid 453904, exit code 1, cmd '/home/ane/ros2camp/build_demo1215/install/pode_vision/lib/pode_vision/camera_rx --ros-args -r __node:=camera_rx -r __ns:=/pode3 --params-file /tmp/launch_params_5s623dbp'].

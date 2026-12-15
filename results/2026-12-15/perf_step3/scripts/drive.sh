@@ -36,7 +36,7 @@ case ${1:-} in
   fleet)
     ( export ROS_SUPER_CLIENT=TRUE; t=()
       for r in $ROBOTS; do t+=("/$r/dock/_action/feedback" "/$r/dock/_action/status" "/$r/camera/camera_info" "/$r/state" "/$r/move_plan"); done
-      exec setsid nohup ros2 bag record -s mcap --include-hidden-topics -o "$D/pc_bag_$TAG" "${t[@]}" > "$RAW/pc_bag.log" 2>&1 < /dev/null ) &
+      exec setsid nohup env --default-signal=INT ros2 bag record -s mcap --include-hidden-topics -o "$D/pc_bag_$TAG" "${t[@]}" > "$RAW/pc_bag.log" 2>&1 < /dev/null ) &
     echo $! > "$RAW/pc_bag.pid"
     say "== 관제 시작 $TAG"
     TAG=$TAG exec "$K/fleet.sh" ;;

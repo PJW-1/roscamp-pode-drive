@@ -1,0 +1,24 @@
+[INFO] [1797322443.078588153] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797322443.078676290] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1797322443.105541634] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797322443.105643836] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1797322443.106169404] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797322443.136133842] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797322443.146219772] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797322443.146312761] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1797322443.189098820] [rviz2]: Stereo is NOT SUPPORTED
+[WARN] [1797322443.808987743] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1797322443.809108837] [rviz2]: Trying to create a map of size 228 x 128 using 1 swatches
+[WARN] [1797322443.869190623] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1797322444.169430664] [rviz2]: Trying to create a map of size 228 x 128 using 1 swatches
+[INFO] [1797322444.217189738] [rviz2]: Trying to create a map of size 228 x 128 using 1 swatches
+[INFO] [1797322444.536153705] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1797322443.455 for reason 'discarding message because the queue is full'
+[ERROR] [1797322444.636011172] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1797322444.621115 but the latest data is at time 1797322444.587172, when looking up transform from frame [rplidar_link] to frame [map]
+[INFO] [1797322444.685420930] [rviz2]: Trying to create a map of size 160 x 160 using 1 swatches
+[INFO] [1797322444.700888430] [rviz2]: Trying to create a map of size 160 x 160 using 1 swatches
+[INFO] [1797322453.049180535] [rviz]: Message Filter dropping message: frame 'odom' at time 1797322443.845 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797322453.242261554] [rviz]: Message Filter dropping message: frame 'odom' at time 1797322444.058 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797322485.736062184] [rviz]: Message Filter dropping message: frame 'rplidar_link' at time 1797322443.344 for reason 'discarding message because the queue is full'
+[INFO] [1797322528.207924884] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797322528.207957672] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797322528.207957670] [rclcpp]: signal_handler(SIGINT/SIGTERM)
