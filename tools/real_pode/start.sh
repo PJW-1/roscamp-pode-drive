@@ -162,16 +162,16 @@ if [ -n "$nojs" ] && [ -z "$nojsp" ]; then
 fi
 # CPU 줄이기 스위치: 1이면 launch 인자를 더하고, 비었거나 0이면 그대로. 그 밖의 값은 거절한다
 lean= leanpkg=
-lean_on() {  # NAME VALUE ARG [PACKAGE]
+lean_on() {  # NAME VALUE ARG [PACKAGE/실행 파일]
   case $2 in
     0) ;;
     1) lean+=" $3"; [ -z "${4:-}" ] || leanpkg+=" $1:$4" ;;
     *) echo "bad $1: use 1 (or unset/0)"; exit 2 ;;
   esac
 }
-lean_on POSE_RELAY "${POSE_RELAY:-0}" pose_relay:=true pode_pose_relay
+lean_on POSE_RELAY "${POSE_RELAY:-0}" pose_relay:=true pode_pose_relay/pose_relay
 lean_on FSM_LEAN "${FSM_LEAN:-0}" lean_timers:=true
-lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog
+lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog/cmd_watchdog
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
@@ -267,10 +267,10 @@ fi
 # CPU 줄이기용 패키지도 빌드돼 있어야 한다. 없으면 launch 전에 멈춘다
 IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
 for need in $leanpkg; do
-  found=
-  for p in "${prefixes[@]}"; do [ -f "$p/share/${need#*:}/package.xml" ] && found=1; done
-  [ -n "$found" ] || { echo "${need%%:*}=1 needs ${need#*:} built on this robot (cd ~/nav2fleet_ws &&" \
-    "colcon build --packages-select ${need#*:}); not started"; exit 1; }
+  found= exe=${need#*:} pkg=${need#*:}; pkg=${pkg%/*}
+  for p in "${prefixes[@]}"; do [ -x "$p/lib/$exe" ] && found=1; done
+  [ -n "$found" ] || { echo "${need%%:*}=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select $pkg); not started"; exit 1; }
 done
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid

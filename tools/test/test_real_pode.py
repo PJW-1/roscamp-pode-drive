@@ -2031,14 +2031,19 @@ def test_no_motion_start_refuses_no_joint_states(tmp_path):
 LEAN = {"POSE_RELAY": "pose_relay:=true", "FSM_LEAN": "lean_timers:=true",
         "WATCHDOG_CPP": "watchdog_cpp:=true"}
 LEAN_PACKAGES = {"POSE_RELAY": "pode_pose_relay", "WATCHDOG_CPP": "pode_cmd_watchdog"}
+LEAN_PROGRAMS = {"pode_pose_relay": "pose_relay", "pode_cmd_watchdog": "cmd_watchdog"}
 
 
-def _built(tmp_path, *packages):
-    """packages가 빌드된 대역 설치 경로."""
+def _built(tmp_path, *packages, programs=True):
+    """packages가 빌드된 대역 설치 경로. programs=False면 실행 파일만 없다(빌드가 덜 된 설치)."""
     prefix = tmp_path / "lean_prefix"
     for name in packages:
         (prefix / "share" / name).mkdir(parents=True)
         (prefix / "share" / name / "package.xml").write_text("<package/>\n")
+        if programs:
+            (prefix / "lib" / name).mkdir(parents=True)
+            (prefix / "lib" / name / LEAN_PROGRAMS[name]).write_text("")
+            (prefix / "lib" / name / LEAN_PROGRAMS[name]).chmod(0o755)
     return {"AMENT_PREFIX_PATH": str(prefix)}
 
 
@@ -2079,9 +2084,11 @@ def test_start_refuses_bad_lean_switches(tmp_path, name, value):
     assert "params ok" not in run.stdout
 
 
+@pytest.mark.parametrize("half_built", [False, True])
 @pytest.mark.parametrize("name", LEAN_PACKAGES)
-def test_start_lean_switches_need_their_package_built(tmp_path, name):
-    run, args = _start_args(tmp_path, {name: "1", **_built(tmp_path)})
+def test_start_lean_switches_need_their_package_built(tmp_path, name, half_built):
+    built = _built(tmp_path, *([LEAN_PACKAGES[name]] if half_built else []), programs=False)
+    run, args = _start_args(tmp_path, {name: "1", **built})
     assert run.returncode == 1 and args is None
     assert f"{name}=1 needs {LEAN_PACKAGES[name]}" in run.stdout, run.stdout + run.stderr
 
