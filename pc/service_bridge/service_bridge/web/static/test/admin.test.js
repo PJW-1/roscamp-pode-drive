@@ -928,24 +928,27 @@ test("close: 시험 모드면 버튼이 모두 꺼지고 안내", () => {
 });
 
 test("close: 기다리는 운반 건과 까닭 글", () => {
-  let s = withClose(closeOf("WAITING", { hold_acked_at: "2026-12-15T09:00:00+09:00", in_flight: [11, 12], blockers: ["HOLD_SETTLING", "IN_FLIGHT", "OPEN_ALERTS"] }));
+  let s = withClose(closeOf("WAITING", { hold_acked_at: "2026-12-15T09:00:00+09:00", in_flight: [11, 12], blockers: ["HOLD_SETTLING", "IN_FLIGHT"] }));
   s = applyMessage(s, { type: "trip_changed", data: { ...trip(11, "O-1", "FILLING_PAUSE"), hold_reason: "ARM_FAULT" } });
   const v = closeView(s, Date.parse("2026-12-15T09:00:03+09:00"));
   eq(v.waitTrips[0].trip_id, 11);
   eq(v.waitTrips[0].status, adminStatusText("FILLING_PAUSE"));
   eq(v.waitTrips[0].reason, "보류 · 팔 장애");
   eq(v.waitTrips[1], { trip_id: 12, status: null, reason: null });
-  eq(v.blockerTexts, ["늦은 보고를 기다리는 중(7초)", "진행 중인 운반 건이 있음", "처리할 알림이 있음"]);
+  eq(v.blockerTexts, ["늦은 보고를 기다리는 중(7초)", "진행 중인 운반 건이 있음"]);
   eq(closeView(s, Date.parse("2026-12-15T09:01:00+09:00")).blockerTexts[0], "늦은 보고를 기다리는 중(0초)");
 });
 
 test("close: 까닭 글 전체", () => {
-  const texts = closeView(withClose(closeOf("WAITING", { blockers: ["NOT_COUNTED", "NO_REASON", "STOCK_MOVED", "MODE_SWITCHING"] }))).blockerTexts;
-  eq(texts, ["세지 않은 상품이 있음", "차이 사유가 없음", "센 뒤 재고가 바뀜, 다시 세 주세요", "운영 모드를 바꾸는 중"]);
+  eq(closeView(withClose(closeOf("WAITING", { blockers: ["MODE_SWITCHING"] }))).blockerTexts, ["운영 모드를 바꾸는 중"]);
+  // 확정 쪽 까닭은 서버가 COUNTING 단계에 싣는다
+  const c = closeView(withClose(closeOf("COUNTING", { blockers: ["NOT_COUNTED", "NO_REASON", "STOCK_MOVED", "OPEN_ALERTS"] })));
+  eq(c.blockerTexts, ["세지 않은 상품이 있음", "차이 사유가 없음", "센 뒤 재고가 바뀜, 다시 세 주세요", "처리할 알림이 있음"]);
+  eq(c.canOpenCounting, false);
 });
 
 test("close: countPayload", () => {
-  const r = (product_id, text, extra = {}) => ({ product_id, text, reason: "", note: "", touched: true, ...extra });
+  const r = (product_id, text, extra = {}) => ({ product_id, text, qtyTouched: true, reason: "", note: "", touched: true, ...extra });
   eq(countPayload([r(1, ""), r(2, "0"), r(3, "5", { reason: "LOST" }), r(4, "9", { touched: false })]),
     { items: [{ product_id: 1, counted_qty: null }, { product_id: 2, counted_qty: 0 }, { product_id: 3, counted_qty: 5, reason: "LOST" }] });
   ok(countPayload([r(1, "-1")]).error, "음수");
@@ -953,6 +956,9 @@ test("close: countPayload", () => {
   ok(countPayload([r(1, "3", { reason: "OTHER" })]).error, "OTHER 메모 없음");
   eq(countPayload([r(1, "3", { reason: "OTHER", note: "상자 터짐" })]).items[0], { product_id: 1, counted_qty: 3, reason: "OTHER", note: "상자 터짐" });
   ok(countPayload([r(1, "3", { touched: false })]).error, "손댄 줄 없음");
+  // 수량을 안 건드린 줄은 counted_qty 칸을 뺌(저장된 수량 유지)
+  eq(countPayload([r(1, "", { qtyTouched: false, reason: "LOST" })]), { items: [{ product_id: 1, reason: "LOST" }] });
+  ok(countPayload([r(1, "", { qtyTouched: false })]).error, "수량 · 사유 · 메모 모두 비면 보낼 것 없음");
   ok(countPayload([]).error, "빈 목록");
 });
 

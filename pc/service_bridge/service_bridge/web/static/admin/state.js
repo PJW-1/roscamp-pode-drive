@@ -590,7 +590,7 @@ export function closeView(s, now = Date.now()) {
     canConfirm: open && phase === "COUNTING",
     canCancel: open,
     waitTrips,
-    blockerTexts: waiting ? blockers.map(b => blockerText(b, now, c.hold_acked_at)).filter(Boolean) : [],
+    blockerTexts: open ? blockers.map(b => blockerText(b, now, c.hold_acked_at)).filter(Boolean) : [],
   };
 }
 
@@ -600,15 +600,16 @@ export function countPayload(rows) {
   for (const r of rows) {
     if (!r.touched) continue;
     const it = { product_id: r.product_id };
-    const text = String(r.text).trim();
-    if (text === "") it.counted_qty = null;
-    else if (/^\d+$/.test(text) && Number.isSafeInteger(Number(text))) it.counted_qty = Number(text);
-    else return { error: "수량은 0 이상의 정수로 적어 주세요." };
+    const note = String(r.note || "").trim();
+    if (r.qtyTouched) {   // 수량을 건드린 줄만 counted_qty를 보냄(칸 없음 = 저장된 수량 그대로)
+      const text = String(r.text).trim();
+      if (text === "") it.counted_qty = null;
+      else if (/^\d+$/.test(text) && Number.isSafeInteger(Number(text))) it.counted_qty = Number(text);
+      else return { error: "수량은 0 이상의 정수로 적어 주세요." };
+    } else if (!r.reason && !note) continue;   // 사유 · 메모도 비었으면 바꿀 것이 없음
     if (r.reason) it.reason = r.reason;
-    if (r.reason === "OTHER") {
-      if (!String(r.note).trim()) return { error: "기타 사유는 메모를 적어 주세요." };
-    }
-    if (String(r.note).trim()) it.note = String(r.note).trim();
+    if (r.reason === "OTHER" && !note) return { error: "기타 사유는 메모를 적어 주세요." };
+    if (note) it.note = note;
     items.push(it);
   }
   return items.length ? { items } : { error: "저장할 줄이 없습니다." };

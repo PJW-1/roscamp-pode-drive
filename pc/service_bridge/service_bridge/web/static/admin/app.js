@@ -449,13 +449,13 @@ async function onCloseCancel() {
   await closeRequest("POST", `/${s.close.close_id}/cancel`, note ? { note } : {}, `cancel:${note}`);
 }
 async function onCloseSave() {
-  const rows = (s.products || []).map(p => ({ product_id: p.product_id, ...(cl.drafts[p.product_id] || { text: "", reason: "", note: "", touched: false }) }));
+  const rows = (s.products || []).map(p => ({ product_id: p.product_id, ...(cl.drafts[p.product_id] || { text: "", qtyTouched: false, reason: "", note: "", touched: false }) }));
   const pay = countPayload(rows);
   if (pay.error) { cl.error = pay.error; renderClose(); return; }
   const r = await closeRequest("PUT", `/${s.close.close_id}/counts`, pay, `counts:${JSON.stringify(pay)}`);
   if (r && r.ok) {
     // 저장한 줄은 다시 보내지 않게 손댐 표시를 내리고, 서버가 알려 준 상태로 바꿈
-    for (const it of pay.items) if (cl.drafts[it.product_id]) cl.drafts[it.product_id].touched = false;
+    for (const it of pay.items) if (cl.drafts[it.product_id]) Object.assign(cl.drafts[it.product_id], { touched: false, qtyTouched: false });
     s = { ...s, closeCounts: mergeCounts(s.closeCounts, r.ok.items || []) };
     renderClose();
   }
@@ -492,12 +492,14 @@ function openAlertDialog(rows) {
 function buildCountRows() {
   const body = $("cl-rows");
   body.replaceChildren(...s.products.map(p => {
-    const d = cl.drafts[p.product_id] || (cl.drafts[p.product_id] = { text: "", reason: "", note: "", touched: false });
+    const d = cl.drafts[p.product_id] || (cl.drafts[p.product_id] = { text: "", qtyTouched: false, reason: "", note: "", touched: false });
+    const saved = s.closeCounts.find(x => x.product_id === p.product_id);   // 새로고침 뒤에도 저장된 사유 · 메모를 채움
+    if (saved && !d.touched) { d.reason = saved.reason || ""; d.note = saved.note || ""; }
     const tr = h("tr");
     tr.dataset.product = String(p.product_id);
     const qty = h("input", "dlg-num");
     qty.type = "number"; qty.min = "0"; qty.step = "1"; qty.value = d.text;
-    qty.oninput = () => { d.text = qty.value; d.touched = true; renderClose(); };
+    qty.oninput = () => { d.text = qty.value; d.qtyTouched = true; d.touched = true; renderClose(); };
     const why = h("select");
     why.append(new Option("사유 없음", ""), ...CLOSE_REASONS.map(x => new Option(x.label, x.value)));
     why.value = d.reason;
