@@ -1,0 +1,535 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-14-20-13-44-312484-raspi-51895
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [51937]
+[INFO] [joint_state_publisher-2]: process started with pid [51938]
+[INFO] [sllidar_node-3]: process started with pid [51939]
+[INFO] [bringup-4]: process started with pid [51940]
+[INFO] [battery_publisher-5]: process started with pid [51941]
+[INFO] [cmd_watchdog-6]: process started with pid [51942]
+[INFO] [component_container_isolated-7]: process started with pid [51943]
+[INFO] [plan_keep-8]: process started with pid [51944]
+[INFO] [peer_obstacles-9]: process started with pid [51945]
+[INFO] [pode_fsm_node-10]: process started with pid [51946]
+[robot_state_publisher-1] [INFO] [1797246831.866710438] [pode3.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1797246831.939434495] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-3] [INFO] [1797246832.450049389] [pode3.sllidar_node]: SLLidar S/N: 514DE0F8C2E29AD2C1819FF5A2FC4E1E
+[sllidar_node-3] [INFO] [1797246832.450213479] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797246832.450347958] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797246832.452152821] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797246832.452335170] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1797246832.700582379] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[cmd_watchdog-6] [INFO] [1797246836.805690732] [cmd_watchdog]: watching /pode3/cmd_vel
+[joint_state_publisher-2] [INFO] [1797246838.213022193] [pode3.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[bringup-4] [INFO] [1797246838.651767556] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797246838.879270969] [pode3.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797246838.914307565] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797246838.935470717] [pode3.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797246839.000054434] [pode3.pinky_bringup]: 2. Initializing motors...
+[joint_state_publisher-2] [INFO] [1797246839.130502276] [pode3.joint_state_publisher]: Got description, configuring robot
+[bringup-4] [INFO] [1797246840.114733477] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[bringup-4] [INFO] [1797246841.121302227] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797246841.128036332] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797246841.138306978] [pode3.pinky_bringup]: Initial Encoder read: L=3882, R=756. Controller is responsive.
+[bringup-4] [INFO] [1797246841.464571317] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 11 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[pode_fsm_node-10] [INFO] [1797246843.904085590] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[pode_fsm_node-10] [INFO] [1797246846.066251470] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 15.4 s, starting /pode3/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[component_container_isolated-7] [WARN] [1797246866.629018473] [pode3.controller_server]: Parameter controller_server.verbose not found
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1797246870.987500223] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1797246873.794796150] [pode3.pode_fsm]: start pose trusted: score 0.87 over 67 beams at (0.64, 0.10, 90 deg)
+[component_container_isolated-7] [WARN] [1797247012.644353276] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-7] [WARN] [1797247013.717169418] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=21.32 p95=21.32 max=21.32 over_slow=0 window_s=147.1 slow_ms=50.0 total_n=1
+[component_container_isolated-7] [WARN] [1797247013.718089794] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.9114 Hz.
+[component_container_isolated-7] [WARN] [1797247013.831204290] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.5743 Hz.
+[component_container_isolated-7] [WARN] [1797247014.082612958] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6477 Hz.
+[component_container_isolated-7] [WARN] [1797247015.461967824] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.7070 Hz.
+[component_container_isolated-7] [WARN] [1797247015.567489628] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3873 Hz.
+[component_container_isolated-7] [WARN] [1797247015.629458636] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.1855 Hz.
+[component_container_isolated-7] [WARN] [1797247015.681905793] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1458 Hz.
+[component_container_isolated-7] [WARN] [1797247015.744507681] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.0155 Hz.
+[component_container_isolated-7] [WARN] [1797247015.818050662] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.6354 Hz.
+[component_container_isolated-7] [WARN] [1797247017.371180027] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.1607 Hz.
+[component_container_isolated-7] [WARN] [1797247017.726365937] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.9376 Hz.
+[component_container_isolated-7] [WARN] [1797247018.443337704] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.1944 Hz.
+[component_container_isolated-7] [WARN] [1797247018.698394625] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8720 Hz.
+[component_container_isolated-7] [WARN] [1797247019.403634963] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4312 Hz.
+[component_container_isolated-7] [WARN] [1797247020.107628487] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8012 Hz.
+[component_container_isolated-7] [WARN] [1797247021.500378177] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.3730 Hz.
+[component_container_isolated-7] [WARN] [1797247022.506925212] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0751 Hz.
+[component_container_isolated-7] [WARN] [1797247022.710369672] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9899 Hz.
+[component_container_isolated-7] [WARN] [1797247023.730725544] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=159 p50=20.71 p95=46.45 max=69.22 over_slow=7 window_s=10.0 slow_ms=50.0 total_n=160
+[pode_fsm_node-10] [INFO] [1797247024.026095368] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1797247025.891743839] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [ERROR] [1797247025.945441685] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bringup-4] [WARN] [1797247060.656582411] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[pode_fsm_node-10] [INFO] [1797247080.640466496] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[bringup-4] [WARN] [1797247094.804839431] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[component_container_isolated-7] [WARN] [1797247108.128707029] [pode3.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[component_container_isolated-7] [WARN] [1797247108.145952506] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=45 p50=14.57 p95=21.70 max=27.54 over_slow=0 window_s=84.4 slow_ms=50.0 total_n=205
+[component_container_isolated-7] [WARN] [1797247108.150311208] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.2821 Hz.
+[component_container_isolated-7] [WARN] [1797247108.553963112] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.4465 Hz.
+[component_container_isolated-7] [WARN] [1797247109.433061255] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.2092 Hz.
+[component_container_isolated-7] [WARN] [1797247109.536215063] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6559 Hz.
+[component_container_isolated-7] [WARN] [1797247109.992647459] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2506 Hz.
+[component_container_isolated-7] [WARN] [1797247110.067609417] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.3700 Hz.
+[component_container_isolated-7] [WARN] [1797247111.602822207] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.2812 Hz.
+[component_container_isolated-7] [WARN] [1797247112.919756916] [pode3.planner_server]: GridBased plugin failed to plan from (0.33, 0.49) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247112.920992548] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247113.045889386] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.9800 Hz.
+[component_container_isolated-7] [WARN] [1797247113.148370853] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.7736 Hz.
+[component_container_isolated-7] [WARN] [1797247113.238614944] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.1010 Hz.
+[component_container_isolated-7] [WARN] [1797247113.312069663] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.6524 Hz.
+[component_container_isolated-7] [WARN] [1797247113.330332867] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247113.375719770] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.7843 Hz.
+[component_container_isolated-7] [WARN] [1797247113.536956075] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.6567 Hz.
+[pode_fsm_node-10] [INFO] [1797247113.775543400] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247113.971707357] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.5476 Hz
+[pode_fsm_node-10] [INFO] [1797247114.776616125] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247115.461622158] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4072 Hz.
+[component_container_isolated-7] [WARN] [1797247115.547588213] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.6581 Hz.
+[component_container_isolated-7] [WARN] [1797247116.053990816] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8699 Hz.
+[component_container_isolated-7] [WARN] [1797247116.262983866] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1087 Hz.
+[component_container_isolated-7] [WARN] [1797247116.475934920] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.4350 Hz.
+[component_container_isolated-7] [WARN] [1797247117.326395728] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.7919 Hz.
+[component_container_isolated-7] [WARN] [1797247117.477037267] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.2477 Hz.
+[component_container_isolated-7] [WARN] [1797247117.562803400] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.6972 Hz.
+[component_container_isolated-7] [WARN] [1797247117.644654917] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.2478 Hz.
+[component_container_isolated-7] [WARN] [1797247117.856175380] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.4088 Hz.
+[component_container_isolated-7] [WARN] [1797247117.958536572] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2773 Hz.
+[component_container_isolated-7] [WARN] [1797247118.189592278] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=81 p50=26.48 p95=68.90 max=78.39 over_slow=7 window_s=10.0 slow_ms=50.0 total_n=286
+[component_container_isolated-7] [WARN] [1797247118.274469534] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.2588 Hz.
+[component_container_isolated-7] [WARN] [1797247118.627513658] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.1554 Hz.
+[component_container_isolated-7] [WARN] [1797247121.031138867] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7566 Hz.
+[component_container_isolated-7] [WARN] [1797247121.403627906] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.8557 Hz.
+[component_container_isolated-7] [WARN] [1797247121.628405513] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4424 Hz.
+[component_container_isolated-7] [WARN] [1797247121.681801201] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7892 Hz.
+[component_container_isolated-7] [WARN] [1797247121.935514854] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1568 Hz.
+[component_container_isolated-7] [WARN] [1797247122.545489761] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.8977 Hz.
+[component_container_isolated-7] [WARN] [1797247123.499301458] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9489 Hz.
+[component_container_isolated-7] [WARN] [1797247123.565216964] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.2135 Hz.
+[component_container_isolated-7] [WARN] [1797247123.632667376] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.8674 Hz.
+[component_container_isolated-7] [WARN] [1797247123.726322352] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.7000 Hz.
+[component_container_isolated-7] [WARN] [1797247123.839079004] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.0055 Hz.
+[component_container_isolated-7] [WARN] [1797247123.947736172] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1437 Hz.
+[component_container_isolated-7] [WARN] [1797247124.552646873] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0988 Hz.
+[component_container_isolated-7] [WARN] [1797247125.533369095] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.8538 Hz.
+[component_container_isolated-7] [WARN] [1797247125.588499151] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2050 Hz.
+[component_container_isolated-7] [WARN] [1797247126.930694773] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.4150 Hz.
+[component_container_isolated-7] [WARN] [1797247126.995369926] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.4980 Hz.
+[component_container_isolated-7] [WARN] [1797247127.396048864] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.4023 Hz.
+[component_container_isolated-7] [WARN] [1797247127.602136795] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0944 Hz.
+[component_container_isolated-7] [WARN] [1797247128.404444903] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.2960 Hz.
+[pode_fsm_node-10] [INFO] [1797247128.544946879] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247128.606014783] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5802 Hz.
+[component_container_isolated-7] [WARN] [1797247128.856813574] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.1097 Hz.
+[component_container_isolated-7] [WARN] [1797247129.129041974] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=98 p50=24.97 p95=61.78 max=89.99 over_slow=6 window_s=10.9 slow_ms=50.0 total_n=384
+[component_container_isolated-7] [WARN] [1797247129.131692717] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.4215 Hz.
+[component_container_isolated-7] [WARN] [1797247130.183502603] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4134 Hz.
+[pode_fsm_node-10] [INFO] [1797247130.207188830] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247130.246129931] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.0130 Hz.
+[component_container_isolated-7] [WARN] [1797247131.449165344] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7181 Hz.
+[component_container_isolated-7] [WARN] [1797247131.541146715] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.8948 Hz.
+[component_container_isolated-7] [WARN] [1797247132.799405690] [pode3.planner_server]: GridBased plugin failed to plan from (1.06, 0.58) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247132.799790314] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247132.847892148] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7330 Hz.
+[component_container_isolated-7] [WARN] [1797247132.919771505] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.9503 Hz.
+[component_container_isolated-7] [WARN] [1797247133.226264369] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3224 Hz.
+[component_container_isolated-7] [WARN] [1797247133.249760988] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247133.330295936] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.6193 Hz.
+[component_container_isolated-7] [WARN] [1797247133.560460891] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.7178 Hz.
+[component_container_isolated-7] [WARN] [1797247133.642391857] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.2322 Hz.
+[component_container_isolated-7] [WARN] [1797247133.696877682] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4148 Hz.
+[component_container_isolated-7] [WARN] [1797247134.854178801] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.5596 Hz.
+[component_container_isolated-7] [WARN] [1797247134.925027727] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.1549 Hz.
+[component_container_isolated-7] [WARN] [1797247135.038633984] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.3131 Hz.
+[component_container_isolated-7] [WARN] [1797247136.443645228] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2864 Hz.
+[component_container_isolated-7] [WARN] [1797247137.497303102] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.9777 Hz.
+[component_container_isolated-7] [WARN] [1797247137.571411968] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.5279 Hz.
+[component_container_isolated-7] [WARN] [1797247137.822689743] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6282 Hz.
+[component_container_isolated-7] [WARN] [1797247138.626485569] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7096 Hz.
+[component_container_isolated-7] [WARN] [1797247139.431695156] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2257 Hz.
+[component_container_isolated-7] [WARN] [1797247140.069032361] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=189 p50=23.57 p95=50.77 max=81.48 over_slow=11 window_s=10.9 slow_ms=50.0 total_n=573
+[pode_fsm_node-10] [INFO] [1797247140.475981203] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797247140.590892093] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4344 Hz.
+[component_container_isolated-7] [WARN] [1797247141.077682319] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.37) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247141.077914631] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247141.191842664] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.1800 Hz.
+[component_container_isolated-7] [WARN] [1797247141.259983202] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.7164 Hz.
+[component_container_isolated-7] [WARN] [1797247141.378689803] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.9652 Hz.
+[component_container_isolated-7] [WARN] [1797247141.486738913] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.2746 Hz.
+[component_container_isolated-7] [WARN] [1797247141.495053693] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247141.560057938] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.6742 Hz.
+[component_container_isolated-7] [WARN] [1797247141.616460999] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8469 Hz.
+[component_container_isolated-7] [WARN] [1797247141.818897360] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.6311 Hz.
+[component_container_isolated-7] [WARN] [1797247141.966818969] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 2.2449 Hz
+[pode_fsm_node-10] [INFO] [1797247142.076040471] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[bringup-4] [WARN] [1797247178.856935870] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[pode_fsm_node-10] [INFO] [1797247199.265396570] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[bringup-4] [WARN] [1797247212.854442538] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[pode_fsm_node-10] [INFO] [1797247226.242500673] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797247227.830053889] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=41 p50=17.08 p95=51.73 max=59.84 over_slow=3 window_s=87.8 slow_ms=50.0 total_n=614
+[component_container_isolated-7] [WARN] [1797247227.831066061] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.0203 Hz.
+[component_container_isolated-7] [WARN] [1797247229.137445952] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2150 Hz.
+[component_container_isolated-7] [WARN] [1797247230.589708366] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 24.4416 Hz.
+[component_container_isolated-7] [WARN] [1797247231.342785687] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9538 Hz.
+[component_container_isolated-7] [WARN] [1797247231.655822358] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.3202 Hz.
+[pode_fsm_node-10] [INFO] [1797247233.675825353] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1797247234.331696712] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[bringup-4] [WARN] [1797247275.803353037] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[component_container_isolated-7] [WARN] [1797247277.422292170] [pode3.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[component_container_isolated-7] [WARN] [1797247277.440383184] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=85 p50=17.21 p95=31.72 max=56.29 over_slow=1 window_s=49.6 slow_ms=50.0 total_n=699
+[component_container_isolated-7] [WARN] [1797247278.002960269] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.1488 Hz.
+[component_container_isolated-7] [WARN] [1797247278.585302478] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.4584 Hz.
+[component_container_isolated-7] [WARN] [1797247278.696130976] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.0375 Hz.
+[component_container_isolated-7] [WARN] [1797247279.048789606] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7481 Hz.
+[component_container_isolated-7] [WARN] [1797247279.506827636] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8982 Hz.
+[component_container_isolated-7] [WARN] [1797247279.631948936] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.6535 Hz.
+[component_container_isolated-7] [WARN] [1797247280.590025582] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4405 Hz.
+[component_container_isolated-7] [WARN] [1797247280.843143018] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.9635 Hz.
+[component_container_isolated-7] [WARN] [1797247280.997900002] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 22.0633 Hz.
+[component_container_isolated-7] [WARN] [1797247281.430456522] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.5669 Hz.
+[component_container_isolated-7] [WARN] [1797247281.633491716] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7068 Hz.
+[component_container_isolated-7] [WARN] [1797247282.598471892] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.2901 Hz.
+[component_container_isolated-7] [WARN] [1797247282.685757594] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.4829 Hz.
+[component_container_isolated-7] [WARN] [1797247283.706645406] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.3296 Hz.
+[component_container_isolated-7] [WARN] [1797247284.662594091] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7570 Hz.
+[component_container_isolated-7] [WARN] [1797247284.716901485] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4709 Hz.
+[component_container_isolated-7] [WARN] [1797247285.017179981] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 23.1679 Hz.
+[component_container_isolated-7] [WARN] [1797247285.279191253] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.7808 Hz.
+[component_container_isolated-7] [WARN] [1797247286.590542620] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.5538 Hz.
+[component_container_isolated-7] [WARN] [1797247287.460195375] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=194 p50=21.92 p95=51.83 max=88.92 over_slow=10 window_s=10.0 slow_ms=50.0 total_n=893
+[component_container_isolated-7] [WARN] [1797247287.619202680] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.7805 Hz.
+[component_container_isolated-7] [WARN] [1797247287.819906204] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 22.0315 Hz.
+[component_container_isolated-7] [WARN] [1797247287.985378835] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.3703 Hz.
+[component_container_isolated-7] [WARN] [1797247288.660500549] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.3793 Hz.
+[component_container_isolated-7] [WARN] [1797247290.413459476] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9877 Hz.
+[component_container_isolated-7] [WARN] [1797247291.667078567] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.8701 Hz.
+[component_container_isolated-7] [WARN] [1797247291.743411186] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.1320 Hz.
+[component_container_isolated-7] [WARN] [1797247291.896002258] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7273 Hz.
+[component_container_isolated-7] [WARN] [1797247292.299399101] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.9583 Hz.
+[component_container_isolated-7] [WARN] [1797247293.003941010] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4553 Hz.
+[pode_fsm_node-10] [INFO] [1797247293.080170742] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797247293.969394862] [pode3.planner_server]: GridBased plugin failed to plan from (1.76, 0.41) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247293.969777931] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247294.285484558] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4062 Hz.
+[component_container_isolated-7] [WARN] [1797247294.478549255] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247294.696954636] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6481 Hz.
+[component_container_isolated-7] [WARN] [1797247294.967671510] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.8470 Hz
+[pode_fsm_node-10] [INFO] [1797247295.714485305] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[bringup-4] [WARN] [1797247333.611925154] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[pode_fsm_node-10] [INFO] [1797247352.437507480] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[bringup-4] [WARN] [1797247369.455031867] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[component_container_isolated-7] [WARN] [1797247383.608122068] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.1522 Hz.
+[component_container_isolated-7] [WARN] [1797247384.161899799] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7089 Hz.
+[component_container_isolated-7] [WARN] [1797247384.473629589] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.6603 Hz.
+[component_container_isolated-7] [WARN] [1797247384.718734789] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=155 p50=15.97 p95=42.35 max=89.60 over_slow=7 window_s=97.3 slow_ms=50.0 total_n=1048
+[component_container_isolated-7] [WARN] [1797247384.724372387] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.7302 Hz.
+[component_container_isolated-7] [WARN] [1797247384.778251208] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.6164 Hz.
+[component_container_isolated-7] [WARN] [1797247384.858101785] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.5467 Hz.
+[component_container_isolated-7] [WARN] [1797247385.278671223] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4629 Hz.
+[component_container_isolated-7] [WARN] [1797247386.636161110] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8315 Hz.
+[component_container_isolated-7] [WARN] [1797247386.817584628] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.3846 Hz.
+[component_container_isolated-7] [WARN] [1797247387.075649078] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8618 Hz.
+[component_container_isolated-7] [WARN] [1797247388.226309800] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.9944 Hz.
+[component_container_isolated-7] [WARN] [1797247388.429729605] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8403 Hz.
+[component_container_isolated-7] [WARN] [1797247388.534420786] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0103 Hz.
+[component_container_isolated-7] [WARN] [1797247388.653317108] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.5813 Hz.
+[component_container_isolated-7] [WARN] [1797247388.718209461] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.4471 Hz.
+[component_container_isolated-7] [WARN] [1797247388.831681831] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.9124 Hz.
+[component_container_isolated-7] [WARN] [1797247389.692109999] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1068 Hz.
+[component_container_isolated-7] [WARN] [1797247390.403931637] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2733 Hz.
+[component_container_isolated-7] [WARN] [1797247390.629567320] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.3270 Hz.
+[component_container_isolated-7] [WARN] [1797247390.685357285] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.9768 Hz.
+[component_container_isolated-7] [WARN] [1797247390.790248945] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8021 Hz.
+[component_container_isolated-7] [WARN] [1797247390.857738786] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.8753 Hz.
+[component_container_isolated-7] [WARN] [1797247391.162162764] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5283 Hz.
+[component_container_isolated-7] [WARN] [1797247391.267218793] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.4715 Hz.
+[component_container_isolated-7] [WARN] [1797247391.404649481] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797247391.440035085] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797247391.495840495] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797247391.540169137] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797247391.613762496] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797247392.669310024] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.5624 Hz.
+[component_container_isolated-7] [WARN] [1797247392.720086384] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7527 Hz.
+[pode_fsm_node-10] [INFO] [1797247392.733544997] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247392.972074042] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.8301 Hz.
+[component_container_isolated-7] [WARN] [1797247394.273678267] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.6012 Hz.
+[component_container_isolated-7] [WARN] [1797247394.427137964] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2553 Hz.
+[component_container_isolated-7] [WARN] [1797247394.534084027] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1126 Hz.
+[pode_fsm_node-10] [INFO] [1797247394.678575056] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247395.479075729] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=118 p50=23.21 p95=53.95 max=71.80 over_slow=9 window_s=10.8 slow_ms=50.0 total_n=1166
+[component_container_isolated-7] [WARN] [1797247395.751860578] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.0310 Hz.
+[component_container_isolated-7] [WARN] [1797247395.812911776] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.4305 Hz.
+[component_container_isolated-7] [WARN] [1797247395.882111912] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4871 Hz.
+[component_container_isolated-7] [WARN] [1797247395.935869328] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.6738 Hz.
+[component_container_isolated-7] [WARN] [1797247397.590453841] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9688 Hz.
+[component_container_isolated-7] [WARN] [1797247398.009454238] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.8663 Hz.
+[component_container_isolated-7] [WARN] [1797247399.680071230] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.1066 Hz.
+[component_container_isolated-7] [WARN] [1797247399.773290425] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.7442 Hz.
+[component_container_isolated-7] [WARN] [1797247399.838096207] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.4684 Hz.
+[component_container_isolated-7] [WARN] [1797247399.918123970] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.1942 Hz.
+[component_container_isolated-7] [WARN] [1797247401.688168533] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4434 Hz.
+[component_container_isolated-7] [WARN] [1797247402.518364080] [pode3.planner_server]: GridBased plugin failed to plan from (0.76, 0.54) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247402.518555133] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247402.732377485] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.7871 Hz.
+[component_container_isolated-7] [WARN] [1797247402.831835992] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.0728 Hz.
+[component_container_isolated-7] [WARN] [1797247402.985530041] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.8406 Hz.
+[component_container_isolated-7] [WARN] [1797247403.036549159] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6794 Hz.
+[component_container_isolated-7] [WARN] [1797247403.135049605] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.1735 Hz.
+[component_container_isolated-7] [WARN] [1797247403.161035288] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247403.173666207] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.4937 Hz
+[component_container_isolated-7] [WARN] [1797247404.695112504] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0917 Hz.
+[component_container_isolated-7] [WARN] [1797247404.824935419] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.3674 Hz.
+[component_container_isolated-7] [WARN] [1797247404.888285961] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.8255 Hz.
+[component_container_isolated-7] [WARN] [1797247404.996814321] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1744 Hz.
+[component_container_isolated-7] [WARN] [1797247405.516459720] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=162 p50=22.41 p95=49.48 max=87.90 over_slow=8 window_s=10.0 slow_ms=50.0 total_n=1328
+[component_container_isolated-7] [WARN] [1797247405.704877828] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0915 Hz.
+[component_container_isolated-7] [WARN] [1797247405.809913194] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3394 Hz.
+[component_container_isolated-7] [WARN] [1797247406.418452676] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2889 Hz.
+[component_container_isolated-7] [WARN] [1797247406.971840053] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8962 Hz.
+[component_container_isolated-7] [WARN] [1797247407.073770143] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5347 Hz.
+[component_container_isolated-7] [WARN] [1797247408.326875153] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0270 Hz.
+[component_container_isolated-7] [WARN] [1797247408.434915595] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3349 Hz.
+[component_container_isolated-7] [WARN] [1797247408.692644081] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.7079 Hz.
+[component_container_isolated-7] [WARN] [1797247408.796644016] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.7520 Hz.
+[component_container_isolated-7] [WARN] [1797247409.498719473] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.5959 Hz.
+[component_container_isolated-7] [WARN] [1797247409.615058165] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.3472 Hz.
+[component_container_isolated-7] [WARN] [1797247409.724142316] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0329 Hz.
+[pode_fsm_node-10] [INFO] [1797247409.828545895] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247409.839385022] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.6706 Hz.
+[component_container_isolated-7] [WARN] [1797247409.997429132] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.4356 Hz.
+[pode_fsm_node-10] [INFO] [1797247410.126735963] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-7] [WARN] [1797247410.499340790] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.1924 Hz.
+[component_container_isolated-7] [WARN] [1797247410.955682337] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8494 Hz.
+[component_container_isolated-7] [WARN] [1797247411.665838458] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.7030 Hz.
+[component_container_isolated-7] [WARN] [1797247411.822768175] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 22.3329 Hz.
+[component_container_isolated-7] [WARN] [1797247412.829307093] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5378 Hz.
+[component_container_isolated-7] [WARN] [1797247415.581252287] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=142 p50=24.78 p95=45.22 max=56.82 over_slow=2 window_s=10.1 slow_ms=50.0 total_n=1470
+[component_container_isolated-7] [WARN] [1797247415.844491784] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.9822 Hz.
+[component_container_isolated-7] [WARN] [1797247415.903669378] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.9521 Hz.
+[component_container_isolated-7] [WARN] [1797247416.808903169] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0530 Hz.
+[component_container_isolated-7] [WARN] [1797247416.866071528] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.5617 Hz.
+[component_container_isolated-7] [WARN] [1797247419.734248445] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.3130 Hz.
+[pode_fsm_node-10] [INFO] [1797247423.472051897] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797247424.563944212] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.5950 Hz.
+[component_container_isolated-7] [WARN] [1797247425.594551108] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=149 p50=17.38 p95=36.32 max=57.70 over_slow=2 window_s=10.0 slow_ms=50.0 total_n=1619
+[component_container_isolated-7] [WARN] [1797247425.653305727] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797247428.264376567] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.5347 Hz.
+[pode_fsm_node-10] [INFO] [1797247429.340761120] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247429.366950561] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1501 Hz.
+[component_container_isolated-7] [WARN] [1797247429.968112443] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.7376 Hz.
+[pode_fsm_node-10] [INFO] [1797247431.363889436] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[component_container_isolated-7] [WARN] [1797247431.384798127] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.1107 Hz.
+[component_container_isolated-7] [WARN] [1797247431.585362784] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.2349 Hz.
+[component_container_isolated-7] [WARN] [1797247432.660922965] [pode3.planner_server]: GridBased plugin failed to plan from (1.74, 0.38) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247432.661257147] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247432.802831557] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.5721 Hz.
+[component_container_isolated-7] [WARN] [1797247432.924761855] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.2119 Hz.
+[component_container_isolated-7] [WARN] [1797247433.063654243] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.4697 Hz.
+[component_container_isolated-7] [WARN] [1797247433.172637216] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1942 Hz.
+[component_container_isolated-7] [WARN] [1797247433.191327360] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247433.234729685] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.1534 Hz.
+[component_container_isolated-7] [WARN] [1797247433.275907666] [pode3.planner_server]: GridBased plugin failed to plan from (1.74, 0.40) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247433.276159756] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bringup-4] [WARN] [1797247433.699076770] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[component_container_isolated-7] [WARN] [1797247433.700850749] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247433.966092177] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247433.966365970] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247434.334987941] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247434.955020990] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247434.955437781] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247440.033620778] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247440.033896182] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247440.330288274] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247440.975937299] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247440.976130575] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247441.316814445] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[pode_fsm_node-10] [INFO] [1797247441.474826678] [pode3.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-7] [ERROR] [1797247441.515818571] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[component_container_isolated-7] [WARN] [1797247441.957831176] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247441.958032081] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247442.285844312] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247442.956571592] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247442.956797348] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247443.333515895] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247443.956636253] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247443.956851880] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247444.356151542] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247444.959069906] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247444.959554381] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247450.038398447] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247450.041499706] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247450.373782574] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247450.956265877] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247450.956485301] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247451.291136048] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247451.972627803] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247451.972818375] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247452.296881937] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247452.950755064] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247452.950972191] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247458.028982357] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247458.029201984] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247458.330186310] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247458.965285247] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247458.965533559] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247459.308407546] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247459.953716973] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247459.953950266] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247460.350151018] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247460.961155878] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247460.961408394] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[pode_fsm_node-10] [INFO] [1797247461.872013712] [pode3.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-7] [WARN] [1797247466.035703933] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247466.035935263] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247466.365561879] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247466.964144990] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247466.964409727] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247466.997172184] [pode3.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [ERROR] [1797247466.999254566] [pode3.bt_navigator]: Goal failed
+[pode_fsm_node-10] [INFO] [1797247467.009652237] [pode3.pode_fsm]: navigate_to_pose #7 aborted: 208 
+[pode_fsm_node-10] [INFO] [1797247467.020751233] [pode3.pode_fsm]: goal ended: NAV_ABORTED
+[component_container_isolated-7] [WARN] [1797247469.188658231] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247469.188867340] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247469.542856867] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247469.959827839] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247469.960089780] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247470.271172307] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247470.964185859] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247470.964422893] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247471.313913643] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247471.965991023] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247471.966193113] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247477.026346904] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247477.026862268] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247477.412325885] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247477.965130099] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247477.965372688] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247478.329684191] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247478.962385517] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247478.962607348] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247479.317661222] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247479.959402922] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247479.959619012] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247485.036927737] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247485.037137197] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247485.392655181] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247485.963671962] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247485.963870349] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247486.332021607] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247486.970175990] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247486.970498320] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247487.304842485] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247487.959880555] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.41, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247487.960064812] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[pode_fsm_node-10] [INFO] [1797247489.464683117] [pode3.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-7] [WARN] [1797247493.036924922] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247493.037148438] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247493.397153948] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247493.958146785] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247493.958354856] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247493.993821134] [pode3.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [ERROR] [1797247494.001553597] [pode3.bt_navigator]: Goal failed
+[pode_fsm_node-10] [INFO] [1797247494.008856231] [pode3.pode_fsm]: navigate_to_pose #9 aborted: 208 
+[pode_fsm_node-10] [INFO] [1797247494.013723988] [pode3.pode_fsm]: goal ended: NAV_ABORTED
+[component_container_isolated-7] [WARN] [1797247496.199268414] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247496.199461301] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247496.553680086] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247496.957461017] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247496.957676718] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247497.502885008] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247497.981106714] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247497.981345155] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247498.336544930] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247498.961699614] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247498.961924055] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247504.022913765] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247504.024288767] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247504.362897689] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247504.965985126] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247504.966189439] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247505.324623958] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247505.969354878] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247505.969511765] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247506.267743858] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247506.973433383] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247506.974194078] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247512.053959550] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247512.054169325] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247512.395759236] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247512.967388652] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247512.967712685] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247513.358816578] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247513.959704774] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247513.961041499] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247514.333507578] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247514.966987886] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (0.20, 0.64): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247514.969369820] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[pode_fsm_node-10] [INFO] [1797247516.468042962] [pode3.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-10] [INFO] [1797247516.537182469] [pode3.pode_fsm]: navigate_to_pose #10 canceled: 208 
+[pode_fsm_node-10] [INFO] [1797247516.576195965] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797247516.614469340] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247516.614683653] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[bringup-4] [WARN] [1797247516.846012218] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[component_container_isolated-7] [WARN] [1797247517.076968622] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247517.086706950] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247517.086897003] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247517.426174926] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247517.969334411] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247517.969692721] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247518.331483079] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247518.954302260] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247518.954572998] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247524.056141624] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247524.056379269] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247524.619047213] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247524.958872856] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247524.959067835] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247525.305951561] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247525.976733696] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247525.976975434] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247526.471576878] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247526.974712627] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247526.974966754] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247532.089637080] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247532.089833355] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247532.402290127] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247532.956259683] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247532.956460551] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247533.305543663] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247533.959836394] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247533.960053410] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247534.335788909] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247534.977852786] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247534.978068561] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[pode_fsm_node-10] [INFO] [1797247536.882074630] [pode3.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-7] [WARN] [1797247540.060190796] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247540.060433793] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247540.425288204] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797247540.966861101] [pode3.planner_server]: GridBased plugin failed to plan from (1.75, 0.39) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797247540.967062173] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797247541.016449621] [pode3.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [ERROR] [1797247541.016985319] [pode3.bt_navigator]: Goal failed
+[pode_fsm_node-10] [INFO] [1797247541.029387245] [pode3.pode_fsm]: navigate_to_pose #12 aborted: 208 
+[pode_fsm_node-10] [INFO] [1797247541.037344872] [pode3.pode_fsm]: goal ended: NAV_ABORTED

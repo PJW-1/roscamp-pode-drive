@@ -1,0 +1,119 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-14-20-12-52-029086-raspi-4011
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode1/dock_fsm (PC dock stub must serve /pode1/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [4056]
+[INFO] [joint_state_publisher-2]: process started with pid [4057]
+[INFO] [sllidar_node-3]: process started with pid [4058]
+[INFO] [bringup-4]: process started with pid [4059]
+[INFO] [battery_publisher-5]: process started with pid [4060]
+[INFO] [cmd_watchdog-6]: process started with pid [4061]
+[INFO] [component_container_isolated-7]: process started with pid [4062]
+[INFO] [plan_keep-8]: process started with pid [4063]
+[INFO] [peer_obstacles-9]: process started with pid [4064]
+[INFO] [pode_fsm_node-10]: process started with pid [4065]
+[robot_state_publisher-1] [INFO] [1797246780.511688250] [pode1.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1797246782.265316703] [pode1.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[sllidar_node-3] [INFO] [1797246782.793940782] [pode1.sllidar_node]: SLLidar S/N: CAE7E18DC2E699D6C89792F43044416E
+[sllidar_node-3] [INFO] [1797246782.794145375] [pode1.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797246782.794187618] [pode1.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797246782.795254160] [pode1.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797246782.795474178] [pode1.sllidar_node]: SLLidar health status : OK.
+[cmd_watchdog-6] [INFO] [1797246782.880741787] [cmd_watchdog]: watching /pode1/cmd_vel
+[sllidar_node-3] [INFO] [1797246783.129038105] [pode1.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode1/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[joint_state_publisher-2] [INFO] [1797246786.429888140] [pode1.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[bringup-4] [INFO] [1797246786.681811572] [pode1.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797246786.690708237] [pode1.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797246786.705153020] [pode1.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797246786.711412911] [pode1.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797246786.719209247] [pode1.pinky_bringup]: 2. Initializing motors...
+[joint_state_publisher-2] [INFO] [1797246787.397726795] [pode1.joint_state_publisher]: Got description, configuring robot
+[bringup-4] [INFO] [1797246787.768688216] [pode1.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1797246788.803720647] [pode1.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797246788.828828163] [pode1.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797246788.856430851] [pode1.pinky_bringup]: Initial Encoder read: L=422, R=2285. Controller is responsive.
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 10 s, /pode1/lifecycle_manager_navigation waits
+[bringup-4] [INFO] [1797246789.139911357] [pode1.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[bringup-4] [WARN] [1797246790.457291631] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.51V. Please charge the robot.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[pode_fsm_node-10] [INFO] [1797246791.117011624] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[pode_fsm_node-10] [INFO] [1797246792.619929842] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 14.4 s, starting /pode1/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[bringup-4] [WARN] [1797246795.489198980] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.33V. Please charge the robot.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[bringup-4] [WARN] [1797246800.503885478] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.53V. Please charge the robot.
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[bringup-4] [WARN] [1797246805.450480735] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.52V. Please charge the robot.
+[component_container_isolated-7] [WARN] [1797246807.448871719] [pode1.controller_server]: Parameter controller_server.verbose not found
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[bringup-4] [WARN] [1797246810.474597350] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.48V. Please charge the robot.
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1797246811.445281832] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1797246813.872892050] [pode1.pode_fsm]: start pose trusted: score 0.95 over 60 beams at (0.38, 0.10, 90 deg)
+[bringup-4] [WARN] [1797246815.401157892] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.55V. Please charge the robot.
+[bringup-4] [WARN] [1797246820.382510286] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.60V. Please charge the robot.
+[bringup-4] [WARN] [1797246825.382113338] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.56V. Please charge the robot.
+[bringup-4] [WARN] [1797246830.393318657] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.61V. Please charge the robot.
+[bringup-4] [WARN] [1797246835.398499960] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.59V. Please charge the robot.
+[bringup-4] [WARN] [1797246836.379896892] [pode1.pinky_bringup]: Failed to read motor data. Skipping update cycle.
+[bringup-4] [WARN] [1797246840.508000491] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.53V. Please charge the robot.
+[bringup-4] [WARN] [1797246845.492555067] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.54V. Please charge the robot.
+[bringup-4] [WARN] [1797246850.542512181] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.53V. Please charge the robot.
+[bringup-4] [WARN] [1797246855.461097367] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.50V. Please charge the robot.
+[bringup-4] [WARN] [1797246860.446897259] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.54V. Please charge the robot.
+[bringup-4] [WARN] [1797246865.513076033] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.53V. Please charge the robot.
+[bringup-4] [WARN] [1797246870.465099970] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.50V. Please charge the robot.
+[bringup-4] [WARN] [1797246875.483047066] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.54V. Please charge the robot.
+[bringup-4] [WARN] [1797246880.556921283] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.53V. Please charge the robot.
+[component_container_isolated-7] [ERROR] [1797246882.973222693] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246868.680679, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246883.968294412] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246868.680679, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246884.959923547] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246868.680679, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[bringup-4] [WARN] [1797246885.636953059] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.52V. Please charge the robot.
+[component_container_isolated-7] [ERROR] [1797246885.962842425] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246870.586868, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246886.959755597] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246871.243915, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246887.958596325] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246872.588236, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246888.962930926] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246875.043637, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246889.962401350] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246875.043637, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[bringup-4] [WARN] [1797246890.599139295] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.20V. Please charge the robot.
+[component_container_isolated-7] [ERROR] [1797246890.987280400] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246875.587248, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246891.962763354] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246877.485698, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246892.965923135] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246877.868219, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246893.971715881] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246878.791478, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246894.970269769] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246879.494085, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[bringup-4] [WARN] [1797246895.506499403] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.51V. Please charge the robot.
+[component_container_isolated-7] [ERROR] [1797246895.957555055] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246880.785815, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246896.968527116] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246881.732449, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246897.972256631] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246882.527029, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246898.963935183] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246883.759478, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797246899.958089635] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797246868.633039 but the earliest data is at time 1797246885.580542, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+                        
