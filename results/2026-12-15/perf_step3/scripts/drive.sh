@@ -8,7 +8,7 @@ source "$(dirname "$0")/common.sh"
 TAG=${TAG:?TAG} ROBOTS=${ROBOTS:-pode2 pode3}
 export HOSTS=; for r in $ROBOTS; do HOSTS+="$r=pinky@${IP[$r]} "; done
 export HOSTS CLEAN_MAX_LAPS=2 BAG_COSTMAP=0; export ${LEAN?}
-pc_env || exit 1
+if [ "${1:-}" = fleet ]; then pc_env || exit 1; else SUPER=1 pc_env || exit 1; fi
 give_up() { say "준비 실패($*): 켠 것을 내린다"; TAG=$TAG ROBOTS=$ROBOTS "$SELF" down; exit 1; }
 case ${1:-} in
   up)
@@ -20,14 +20,14 @@ case ${1:-} in
     [ "$rc" = 0 ] || give_up "robots.sh start rc $rc"
     for r in $ROBOTS; do
       camera_up "$r"
-      setsid nohup ros2 launch pode_vision vision.launch.py "robot:=$r" > "$RAW/rx_$r.log" 2>&1 < /dev/null & echo $! > "$RAW/rx_$r.pid"
+      setsid nohup env -u ROS_SUPER_CLIENT ros2 launch pode_vision vision.launch.py "robot:=$r" > "$RAW/rx_$r.log" 2>&1 < /dev/null & echo $! > "$RAW/rx_$r.pid"
     done
     sleep 10
     bad=0
     for r in $ROBOTS; do
       hz=$(timeout 12 ros2 topic hz "/$r/camera/image_raw" --window 40 2>&1 | sed -n 's/^average rate: *//p' | tail -1)
       say "$r camera ${hz:-없음} Hz, state '$(state "$r")'"
-      awk -v h="${hz:-0}" 'BEGIN{exit !(h >= 12 && h <= 19)}' || bad=1
+      awk -v h="${hz:-0}" 'BEGIN{exit !(h >= 15 && h <= 19)}' || bad=1
     done
     list=$(ROS_SUPER_CLIENT=TRUE timeout 20 ros2 action list 2> /dev/null)
     for r in $ROBOTS; do grep -qx "/$r/dock" <<< "$list" && { say "$r: 관제 전부터 /$r/dock 서버가 있다"; bad=1; }; done

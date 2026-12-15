@@ -3,11 +3,11 @@
 #   SPOT="0.38 0.10 1.5708" stand.sh   # 두 대 판(P-2, 기본). 세 대 판이면 P-3: SPOT="0.64 0.10 1.5708"
 set -uo pipefail
 source "$(dirname "$0")/common.sh"
-pc_env || exit 1
+SUPER=1 pc_env || exit 1
 r=pode3 TAG=${TAG:-1215_s3stand} SPOT=${SPOT:-0.38 0.10 1.5708}
 MATCH=(component_container pode_fsm lib/pinky_bringup/bringup battery_publisher robot_state_publisher
   sllidar_node cmd_watchdog lib/pode_plan_keep/plan_keep lib/pode_peer_obstacles lib/pode_aisle_first
-  gst-launch "bag record" "bin/ros2 launch" cpu_log.py)
+  gst-launch "bag record" "bin/ros2 launch")  # cpu_log.py는 python3로 잡혀 감시(파이썬)와 섞이므로 뺀다
 [ "$(busy $r)" = 0 ] || { say "$r에 도는 것이 있음: 시작하지 않음"; exit 1; }
 say "== 서 있기 $(git -C "$KIT" rev-parse --short HEAD), 로봇 $(on $r 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT; vcgencmd measure_temp' | tr '\n' ' ')"
 ds_up

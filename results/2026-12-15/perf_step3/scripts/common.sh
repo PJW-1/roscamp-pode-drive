@@ -13,7 +13,7 @@ LEAN="NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1"
 SSH=(-o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3)
 on() { ssh "${SSH[@]}" "pinky@${IP[$1]}" "cd ~/nav2fleet_real || exit 1; $2"; }  # on <로봇> <명령>
 say() { echo "$(date +%T) $*" | tee -a "$LOG"; }
-pc_env() {  # 관제와 ros2 명령이 쓰는 PC 환경. 중계 메시지 형식은 이 브랜치 작업공간에서 얻는다
+pc_env() {  # PC 환경. ros2 명령 터미널은 전체 그래프를 봐야 하므로 SUPER=1 pc_env로 부른다(관제 · 수신은 그냥). 중계 메시지 형식은 이 브랜치 작업공간에서 얻는다
   cd "$KIT" && source tools/real_pode/pc_env.sh > /dev/null || return 1
   set +u; source ~/ros2camp/wt/cpu-lean-ws/install/pode_pose_relay/share/pode_pose_relay/local_setup.bash; set -u
   [ "${ROS_DOMAIN_ID:-}" = 6 ] || { say "domain ${ROS_DOMAIN_ID:-?}"; return 1; }
