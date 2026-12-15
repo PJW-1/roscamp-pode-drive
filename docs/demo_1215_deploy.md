@@ -16,7 +16,8 @@
 | `pode/pode_nav_config/launch/nav2.launch.py`, `launch/pode_nav_params.py`, `package.xml` | `aisle_first` 인자(기본 false)와 `goal_controller`를 함께 받음, exec_depend `pode_aisle_first` | 빌드 필요 |
 | `pode/pode_dock/**` | 팀 #67 ArUco 도킹 노드 코드와 `config/dock.yaml`(실물 값). 로봇은 이 노드를 띄우지 않는다(`DOCK_MODE=node`이면 PC가 띄움). 빈 패키지였던 것이 바뀌어 md5 목록이 바뀐다 | 빌드(파이썬, 로봇에 opencv 없어도 빌드는 됨) |
 | `tools/real_pode/start.sh` | `AISLE_FIRST` 0 · 1(그 밖 거절), `CLEANER=1` · `NO_MOTION=1`과 함께면 거절, `AISLE_FIRST=1`인데 `pode_aisle_first`가 빌드돼 있지 않으면 launch 전에 1로 멈춤 | 없음 |
-| `tools/real_pode/real_pode.launch.py` | `aisle_first` 인자를 `nav2.launch.py`로 넘김 | 없음 |
+| `pode/pode_nav_config/params/nav_ctl_blocks.yaml` | A3g · A3h1 · TB 블록 `angular_disengage_threshold` 0.2 → 0.4(12-15 실물 회전 넘김 시험 칸 A, 사용자 결정). 로봇은 `start.sh`가 띄울 때 이 파일을 읽는다 | 없음(배포 사본이 바뀜) |
+| `tools/real_pode/real_pode.launch.py` | `aisle_first` 인자를 `nav2.launch.py`로 넘김. `joint_state_publisher` 인자(기본 true): false면 핑키 bringup을 jsp만 빼고 펼친다(로봇에 깔린 핑키 launch와 값 대조, 세 대 md5 같음) | 없음 |
 | `tools/real_pode/deploy.sh` | 보내는 패키지에 `pode/pode_aisle_first` 더함 | 없음 |
 | `tools/real_pode/transport_cleaner/**` | 키트 스위치(`CLEAN_DOCK` · `CLEAN_ROUTE_LEGS` · `CLEAN_WAIT_NEAR_M` · `CLEAN_SKIP_PARKED` · `ETA_PROFILE` · `AISLE_FIRST`), `demo_1214.conf` 12-15 값, `md5_check.sh`가 `pode_aisle_first`도 봄 | 없음(PC에서 씀, 로봇 `~/nav2fleet_real`에도 복사됨) |
 
@@ -54,6 +55,8 @@
 | 패키지 항목 수 · 목록 md5 | 253개 · `306621601c65`(12개 패키지: 9개 + `pode_delay_comp` · `pode_turn_band` · `pode_aisle_first`) |
 | 실행 묶음 파일 수 | 55개 |
 
+- **12-15 낮에 바뀐 것(넘김 문턱 0.4, NO_JSP)이 들어가면 위 값은 바뀐다.** `pode_nav_config`(블록 파일)와 실행 묶음(`real_pode.launch.py` · `start.sh` · 키트)이 바뀌기 때문이다. main 병합 뒤 그 커밋으로 `md5_check.sh`를 돌려 다시 적는다.
+
 ## 5. PC 빌드 · 시험(12-14 밤)
 
 트리 `276700262`(+ 아래 시험 기대값 고침), 도메인 78 · 로컬만, `flock ~/ros2camp/.heavy_run.lock` 아래. 스크립트 `~/ros2camp/build_demo1215/verify.sh`, 로그 `~/ros2camp/build_demo1215/logs/`.
@@ -83,10 +86,13 @@
 | `CLEAN_SKIP_PARKED`(②) | `true` | 주차한 운반 로봇이 막는 줄은 넘김 |
 | `CLEAN_WAIT_NEAR_M`(①) | `0`(끔) | 헤드리스 두 번 미달(운반 지연, 덮은 비율 0.958→0.929) |
 | `ETA_PROFILE` | `rpp` | mppi 값은 실물에서 재지 못함(clean leg 19 < 30) |
+| `NO_JSP` | `1`(세 대 모두) | joint_state_publisher가 바퀴 · 캐스터 프레임 4개만 내고 한 코어의 16.7 %를 쓴다. 내리면 그 프레임만 빠진다(12-15 pode3 확인) |
 | `AISLE_FIRST` | `1`(운반 로봇만) | A3g Gazebo f_cart · h_block 끔 · 켬 5판씩 통과(우회 비용 +9.68 s ≤ 15 s, 통로 비용 −0.24 s, 접촉 0, `results/2026-12-14/aisle_first_demo`) |
 
 ## 7. 판 전에 볼 것(12-14 8단계 판에서 처음 본 것)
 
-- O 출발 서쪽 넘침: 새 O(ID 3 정면) + A3g에서 출발 중 보고 자세 최소 x 0.093(벽 틈 1.3 cm), 넘침 5~11 cm(`results/2026-12-14/real_s8_integrated` README).
+- O 출발 서쪽 넘침: 새 O(ID 3 정면)에서 출발 중 보고 자세 최소 x 0.093(벽 틈 1.3 cm), 넘침 5~11 cm(`results/2026-12-14/real_s8_integrated` README).
+  - 이 고정 길(O → O_OUT)은 A3g가 아니라 RPP(`FollowPath`)가 몬다. 12-15 넘김 문턱 0.4는 이 다리를 바꾸지 않는다.
+- 출발 꺾기: A3g 넘김 문턱 0.4로 12-15 실물 한 판(pode3 E-3 → Q2)에서 넘침 0.0°(대조 29.4°), 되넘김 0이었다. 한 판뿐이다.
 - 청소 로봇 회피: 장애물이 진열대 금지 구역 바로 아래면 돌아가기 띠가 금지 구역에 닿아 거절되고 줄을 건너뛴다. 빈 바닥이면 돌아간다.
 - 판 전 확인에서 단독으로 띄운 dock_server는 프로세스 그룹째 내린다(12-14 판에서 서버가 둘이 됨).
