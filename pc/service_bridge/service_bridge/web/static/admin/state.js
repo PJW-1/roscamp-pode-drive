@@ -582,9 +582,17 @@ export const CLOSE_START_CONFIRM = "새 배정을 멈추고 진행 중인 작업
 export const CLOSE_TEST_TEXT = "시험 모드에서는 마감하지 않습니다";
 const BLOCKER_TEXT = {
   HOLD_NOT_ACKED: "정지 반영을 기다리는 중", IN_FLIGHT: "진행 중인 운반 건이 있음", NOT_COUNTED: "세지 않은 상품이 있음",
-  NO_REASON: "차이 사유가 없음", STOCK_MOVED: "센 뒤 재고가 바뀜, 다시 세 주세요", OPEN_ALERTS: "처리할 알림이 있음",
+  NO_REASON: "차이 사유가 없는 상품이 있음", STOCK_MOVED: "센 뒤 재고가 바뀜", OPEN_ALERTS: "처리할 알림이 있음",
   MODE_SWITCHING: "운영 모드를 바꾸는 중",
 };
+// 확정을 막는 까닭 가운데 실사 표에서 고칠 수 있는 것: 상품 이름을 붙일 때의 말머리와 할 일
+const BLOCKER_PRODUCTS = { NOT_COUNTED: "세지 않은 상품", NO_REASON: "차이 사유가 없는 상품", STOCK_MOVED: "센 뒤 재고가 바뀐 상품" };
+const BLOCKER_ACTION = {
+  NOT_COUNTED: "센 수량을 넣고 [저장]하세요", NO_REASON: "사유를 고르고 [저장]한 뒤 [확정]하세요",
+  STOCK_MOVED: "그 상품을 다시 세어 [저장]하세요",
+};
+export const RECOUNT_WARN_TEXT = `차이가 난 상품이 ${RECOUNT_WARN_PRODUCTS}개 이상입니다. 선반에서 한 번 더 세어 보고, `
+  + "다르면 센 수량을 고쳐 [저장]하세요. 다시 세어도 같으면 차이 난 상품마다 사유를 고르고 [저장]한 뒤 [확정]합니다.";
 const OPEN_PHASES = ["WAIT_HOLD", "WAITING", "COUNTING"];
 
 // 진행 중인 마감이 있는가 (작업 모드를 바꿀 수 없는 때)
@@ -595,7 +603,25 @@ function blockerText(code, now, holdAckedAt, waitS) {
     const n = waitS !== undefined ? waitS : Math.max(0, Math.ceil(CLOSE_SETTLE_SEC - (now - Date.parse(holdAckedAt)) / 1000));
     return `늦은 보고를 기다리는 중(${Number.isFinite(n) ? n : 0}초)`;
   }
-  return Object.hasOwn(BLOCKER_TEXT, code) ? BLOCKER_TEXT[code] : "";
+  if (!Object.hasOwn(BLOCKER_TEXT, code)) return "";
+  return Object.hasOwn(BLOCKER_ACTION, code) ? `${BLOCKER_TEXT[code]} — ${BLOCKER_ACTION[code]}` : BLOCKER_TEXT[code];
+}
+
+// 확정 409의 까닭 한 줄: 상품 번호가 실려 오면 이름과 할 일을 붙임(이름을 모르면 "상품 n")
+function blockedReasonText(r, names) {
+  if (Object.hasOwn(BLOCKER_PRODUCTS, r.code) && (r.product_ids || []).length) {
+    const list = r.product_ids.map(id => (names && names[id]) || `상품 ${id}`).join(", ");
+    return `${BLOCKER_PRODUCTS[r.code]}: ${list} — ${BLOCKER_ACTION[r.code]}`;
+  }
+  return blockerText(r.code, 0, null, r.wait_s);
+}
+
+// 실사 표 한 줄의 저장 상태: 차이가 있으면 사유가 저장됐는지까지
+export function countRowState(row) {
+  if (!row) return "";
+  const parts = [row.counted ? "센 값 저장됨" : "아직 안 셈"];
+  if (row.has_diff) parts.push("차이 있음", row.reason ? "사유 저장됨" : "사유 필요");
+  return parts.join(" · ");
 }
 
 // 마감 패널의 단계 · 버튼 · 기다리는 운반 건 · 까닭 글. 시험 모드면 버튼 모두 끔
@@ -660,7 +686,7 @@ export function confirmAlertRows(body) {
 }
 
 // 마감 요청 실패의 사람 말. 내부 코드는 쓰지 않음
-export function closeErrorText(status, body) {
+export function closeErrorText(status, body, names) {
   const code = body && body.code;
   if (status === 0) return "서버에 닿지 못했습니다. 같은 버튼을 다시 누르세요.";
   if (status === 503) return "서버가 바쁩니다. 같은 버튼을 다시 누르세요.";
@@ -671,7 +697,7 @@ export function closeErrorText(status, body) {
   if (code === "IDEMPOTENCY_CONFLICT") return "같은 요청이 다른 내용으로 이미 쓰였습니다.";
   if (code === "CLOSE_BLOCKED") {
     const reasons = (body.detail && body.detail.reasons) || [];
-    const texts = reasons.map(r => blockerText(r.code, 0, null, r.wait_s)).filter(Boolean);
+    const texts = reasons.map(r => blockedReasonText(r, names)).filter(Boolean);
     return texts.length ? texts.join(" · ") : "아직 할 수 없습니다.";
   }
   if (status === 403) return "관리자만 할 수 있습니다.";

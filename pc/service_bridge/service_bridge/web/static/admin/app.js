@@ -6,7 +6,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, RECOUNT_WARN_PRODUCTS, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -385,6 +385,9 @@ async function onRunModeClick() {
 const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, tableKey: "", tableClose: null, notice: "", countsFor: null };
 const clBtn = (id, text, onclick) => { const b = h("button", "cl-btn", text); b.id = id; b.type = "button"; b.onclick = onclick; return b; };
 
+// 상품 번호 → 화면 이름 (확정이 막힌 까닭에 상품 이름을 붙일 때)
+const productNames = () => Object.fromEntries(s.products.map(p => [p.product_id, productName(p)]));
+
 function buildClosePanel() {
   const box = $("close-panel");
   box.append(h("div", "cl-status"), h("div", "cl-note"), h("ul", "cl-list"), h("ul", "cl-blockers"));
@@ -399,7 +402,7 @@ function buildClosePanel() {
   const thead = h("thead"); thead.append(head);
   const body = h("tbody"); body.id = "cl-rows";
   table.append(thead, body);
-  const warn = h("p", "cl-warn", `차이가 난 상품이 ${RECOUNT_WARN_PRODUCTS}개 이상입니다. 한 번 더 세어 보기를 권합니다.`);
+  const warn = h("p", "cl-warn", RECOUNT_WARN_TEXT);
   warn.id = "cl-warn";
   const cbtns = h("div", "cl-btns");
   cbtns.append(clBtn("cl-save", "저장", onCloseSave), clBtn("cl-confirm", "확정", () => onCloseConfirm(null)));
@@ -429,7 +432,7 @@ async function closeRequest(method, path, body, sig) {
   const res = await source.closeCall(method, path, { account_id: accountId, ...body }, k.key);
   cl.busy = false;
   k.retry = res.status === 0 || res.status === 503;
-  if (res.status !== 202) { cl.error = closeErrorText(res.status, res.body); renderClose(); return { fail: res }; }
+  if (res.status !== 202) { cl.error = closeErrorText(res.status, res.body, productNames()); renderClose(); return { fail: res }; }
   cl.error = "";
   source.reloadSnapshot();   // 단계 · 입력 상태를 바로 맞춤(WS 알림도 오지만 놓쳐도 됨)
   renderClose();
@@ -471,7 +474,7 @@ async function onCloseConfirm(alerts) {
   if (!r) return;
   if (r.ok) { cl.result = { close_id: s.close.close_id, ...r.ok }; renderClose(); return; }
   const rows = confirmAlertRows(r.fail.body);
-  if (r.fail.status === 409 && rows.length) { cl.error = closeErrorText(r.fail.status, r.fail.body); openAlertDialog(rows); }
+  if (r.fail.status === 409 && rows.length) { cl.error = closeErrorText(r.fail.status, r.fail.body, productNames()); openAlertDialog(rows); }
 }
 function openAlertDialog(rows) {
   cl.alertRows = rows;
@@ -540,7 +543,7 @@ function renderClose() {
     const by = Object.fromEntries(s.closeCounts.map(x => [x.product_id, x]));
     for (const tr of $("cl-rows").querySelectorAll("tr")) {
       const row = by[tr.dataset.product];
-      tr.querySelector(".cl-row-state").textContent = !row ? "" : [row.counted ? "센 값 저장됨" : "아직 안 셈", row.has_diff ? "차이 있음" : ""].filter(Boolean).join(" · ");
+      tr.querySelector(".cl-row-state").textContent = countRowState(row);
     }
     $("cl-warn").hidden = !recountWarning(s.closeCounts);
     $("cl-save").disabled = !v.canConfirm || noAcct;

@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
 import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -944,7 +944,8 @@ test("close: 까닭 글 전체", () => {
   eq(closeView(withClose(closeOf("WAITING", { blockers: ["MODE_SWITCHING"] }))).blockerTexts, ["운영 모드를 바꾸는 중"]);
   // 확정 쪽 까닭은 서버가 COUNTING 단계에 싣는다
   const c = closeView(withClose(closeOf("COUNTING", { blockers: ["NOT_COUNTED", "NO_REASON", "STOCK_MOVED", "OPEN_ALERTS"] })));
-  eq(c.blockerTexts, ["세지 않은 상품이 있음", "차이 사유가 없음", "센 뒤 재고가 바뀜, 다시 세 주세요", "처리할 알림이 있음"]);
+  eq(c.blockerTexts, ["세지 않은 상품이 있음 — 센 수량을 넣고 [저장]하세요", "차이 사유가 없는 상품이 있음 — 사유를 고르고 [저장]한 뒤 [확정]하세요",
+    "센 뒤 재고가 바뀜 — 그 상품을 다시 세어 [저장]하세요", "처리할 알림이 있음"]);
   eq(c.canOpenCounting, false);
 });
 
@@ -970,6 +971,7 @@ test("close: countPayload", () => {
 
 test("close: recountWarning", () => {
   eq(RECOUNT_WARN_PRODUCTS, 3);
+  ok(RECOUNT_WARN_TEXT.includes("[저장]") && RECOUNT_WARN_TEXT.includes("[확정]"), "다시 센 뒤 할 일을 알려 줌");
   const d = (n) => Array.from({ length: n }, (_, i) => ({ product_id: i, counted: true, has_diff: true }));
   eq(recountWarning(d(2)), false);
   eq(recountWarning(d(3)), true);
@@ -992,6 +994,24 @@ test("close: confirmAlertRows", () => {
   eq(confirmAlertRows(body), [{ alert_id: 5, code: "NEGATIVE_STOCK", message: "음수", resolution: "" }]);
   eq(confirmAlertRows({ code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NOT_COUNTED" }] } }), []);
   eq(confirmAlertRows(null), []);
+});
+
+test("close: countRowState (사유가 필요한 줄을 알려 줌)", () => {
+  eq(countRowState(undefined), "");
+  eq(countRowState({ counted: false, has_diff: false }), "아직 안 셈");
+  eq(countRowState({ counted: true, has_diff: false }), "센 값 저장됨");
+  eq(countRowState({ counted: true, has_diff: true, reason: null }), "센 값 저장됨 · 차이 있음 · 사유 필요");
+  eq(countRowState({ counted: true, has_diff: true, reason: "DAMAGE_FOUND" }), "센 값 저장됨 · 차이 있음 · 사유 저장됨");
+});
+
+test("close: closeErrorText 확정 막힘에 상품 이름과 할 일", () => {
+  const names = { 2: "자유시간 Mini", 3: "M&M's" };
+  eq(closeErrorText(409, { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NO_REASON", product_ids: [2, 3] }] } }, names),
+    "차이 사유가 없는 상품: 자유시간 Mini, M&M's — 사유를 고르고 [저장]한 뒤 [확정]하세요");
+  eq(closeErrorText(409, { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NOT_COUNTED", product_ids: [7] }] } }, names),
+    "세지 않은 상품: 상품 7 — 센 수량을 넣고 [저장]하세요");
+  eq(closeErrorText(409, { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NO_REASON", product_ids: [2] }] } }),
+    "차이 사유가 없는 상품: 상품 2 — 사유를 고르고 [저장]한 뒤 [확정]하세요");
 });
 
 test("close: closeErrorText", () => {
