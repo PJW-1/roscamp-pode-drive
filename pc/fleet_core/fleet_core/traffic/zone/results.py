@@ -39,6 +39,8 @@ class Results:
 
     def on_move_result(self, robot, goal_id, success, reason, last_done_seq=0) -> None:
         m = self._robots.get(robot)
+        if robot in self._cleaners:
+            self._clean_turn_result(robot, goal_id, success)  # 집 칸 앞 바로 서기 goal이면 결과를 적는다
         if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_result(m, goal_id, success, reason)
             return

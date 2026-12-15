@@ -223,3 +223,56 @@ def test_route_legs_marks_the_turn_only_when_the_goal_is_sent(monkeypatch):
     monkeypatch.setattr(type(w.t), "_note_wait", lambda self, m, want: None)
     assert w.t._clean_route(m, job) is False
     assert job.home_turned is False
+
+
+def _turning():
+    """경로 다리: 입구 둘레(5 cm 밖)에서 마커 반대쪽을 본 청소 로봇."""
+    w = HomeDockWorld()
+    w.params = replace(w.params, clean_route_legs=True)
+    w.t = ZoneTraffic(w.site, w.params, list(w.starts), lambda: w.now, cleaners=(CLEANER_NAME,))
+    w.step()
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    front = w.site.fronts[w.t._clean_plan.home]
+    x, y = w.site.node_pose(front.node)
+    m.x, m.y, m.yaw = x + 0.08, y, front.yaw + math.pi
+    return w, m, job
+
+
+def _turn_result(w, m, success):
+    goal = m.goal.id
+    w.t.on_move_result(CLEANER_NAME, goal, success, "" if success else "NAV_ABORTED")
+    w.out += w.t.take_output()
+    if m.goal is not None and m.goal.id == goal:
+        w.t._clear_goal(m)  # 운반 쪽 재시도 대신 다음 단계를 바로 본다
+
+
+def test_route_legs_turns_again_when_the_turn_goal_fails():
+    """바로 서기 goal이 실패하면 바로 섰다고 보지 않는다: 다음 단계에서 Dock 대신 다시 바로 선다(Codex 12-15).
+    P-1 · P-2 · P-3 마커가 모두 ID 2라 틀어진 채 Dock을 부르면 옆 칸 마커를 볼 수 있다."""
+    w, m, job = _turning()
+    assert w.t._clean_route(m, job) is True
+    _turn_result(w, m, False)
+    assert job.home_turned is False
+    assert w.t._clean_route(m, job) is True  # 다시 바로 서기 goal
+    assert not w.docks()
+
+
+def test_route_legs_docks_after_a_turn_goal_that_succeeded():
+    """바로 서기 goal이 성공하면(여전히 조금 틀어져도) 한 번만 보내고 Dock으로 넘어간다."""
+    w, m, job = _turning()
+    assert w.t._clean_route(m, job) is True
+    _turn_result(w, m, True)
+    assert job.home_turned is True
+    assert w.t._home_turn(m, job) is False
+
+
+def test_route_legs_counts_two_failed_turns_as_a_home_dock_failure():
+    """바로 서기가 두 번 다 실패하면 틀어진 채 Dock을 부르지 않고 집 칸 도킹 실패로 센다."""
+    w, m, job = _turning()
+    for _ in range(2):
+        assert w.t._clean_route(m, job) is True
+        _turn_result(w, m, False)
+    assert w.t._clean_route(m, job) is False
+    w.out += w.t.take_output()
+    assert w.events("CLEAN_HOME_DOCK_FAILED") and not w.docks()
+    assert job.home_dock_fails == 1
