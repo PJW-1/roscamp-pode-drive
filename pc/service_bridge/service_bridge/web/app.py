@@ -78,6 +78,10 @@ def current_account(conn: psycopg.Connection, account_id: int | None,
     return account_id
 
 
+# 마감 상자의 "아직 DB를 읽지 못함". None(마감이 한 번도 없음)과 구분한다 (7회차 C-13 R-02)
+_UNKNOWN = object()
+
+
 # ---- 브리지가 가진 마지막 값 (로봇 상태 · central 상태, 브리지 → 웹) ----
 class LatestBox:
     """마지막 값만 쥔다. put은 어느 스레드에서 불러도 되고, 값은 이벤트 루프 스레드에서 바뀐다."""
@@ -222,8 +226,9 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     central = LatestBox("LOST")
     # 브리지가 DB에서 읽은 마지막 작업 모드와 central 반영 여부. 못 읽었으면 PAUSE (설계 4.5)
     run_mode = LatestBox(INITIAL_VIEW)
-    # 가장 최근 마감의 work_state.close (close_view.read_close_view). 처음 값 None, 켜질 때 DB에서 채움
-    close = LatestBox(None)
+    # 가장 최근 마감의 work_state.close (close_view.read_close_view). 처음엔 "아직 모름"(_UNKNOWN),
+    # 켜질 때 DB에서 채움. 모르는 동안 work_state는 close 칸을 싣지 않는다(화면이 이전 값을 지킴)
+    close = LatestBox(_UNKNOWN)
 
     # ---- 첫 메시지 만들기 (DB 읽기는 스레드로) ----
     def _customer_snapshot(account_id: int) -> dict:
@@ -291,7 +296,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     # 부르는 때: stock_close 알림, trip_changed · alert_raised · alert_resolved 사건, 마감 API 성공,
     # 켜질 때 · LISTEN 다시 붙을 때, 실사 전 단계의 1초 주기. 지난번 값과 다를 때만 상자를 바꾸고,
     # 상자 버전이 바뀌면 robots_ticker가 work_state를 다시 보낸다
-    close_push = {"dirty": False, "task": None, "sent": None, "closing": False}
+    close_push = {"dirty": False, "task": None, "sent": _UNKNOWN, "closing": False}
 
     def _read_close() -> dict | None:
         with pool.connection() as conn:
@@ -379,7 +384,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             ticks += 1
             if ticks % recheck_every == 0:
                 view = close.latest()
-                if view is not None and view["phase"] in _CLOSE_RECHECK_PHASES:
+                if isinstance(view, dict) and view["phase"] in _CLOSE_RECHECK_PHASES:
                     request_close()
             out = []
             if robots.version != sent:
@@ -391,10 +396,12 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
                 # central 상태 · 작업 모드 · 마감 상태가 바뀜: work_state를 다시 보낸다
                 # (재시작 설계 6.4, 로드맵 #9, 7회차 C-13)
                 sent_central, sent_run, sent_close = central.version, run_mode.version, close.version
-                out.append(Outgoing("admin", None, envelope(
-                    "work_state",
-                    snapshot.work_state(mode, central.latest(), run_mode.latest(), close.latest()),
-                    _now())))
+                view = close.latest()
+                state = snapshot.work_state(mode, central.latest(), run_mode.latest(),
+                                            None if view is _UNKNOWN else view)
+                if view is _UNKNOWN:
+                    del state["close"]   # 첫 읽기 전: "마감 없음"(null)과 구분되게 칸을 뺀다
+                out.append(Outgoing("admin", None, envelope("work_state", state, _now())))
                 # 고객 안내가 지난번과 다르면 모든 고객에게 (None이면 빈 글로 지움)
                 notice = snapshot.customer_notice(mode, run_mode.latest().run_mode)
                 if notice != sent_notice:

@@ -6,7 +6,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, RECOUNT_WARN_PRODUCTS, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, RECOUNT_WARN_PRODUCTS, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -417,7 +417,7 @@ function buildClosePanel() {
 
 // 요청 키: 같은 요청(sig)이 망 오류 · 503으로 끝났으면 같은 키로 다시, 그 밖은 새 키
 function closeKey(sig) {
-  if (!(cl.key && cl.key.sig === sig && cl.key.retry)) cl.key = { sig, key: makeUuid(globalThis.crypto), retry: false };
+  cl.key = closeRequestKey(cl.key, sig, () => makeUuid(globalThis.crypto));
   return cl.key;
 }
 
@@ -439,7 +439,7 @@ async function closeRequest(method, path, body, sig) {
 async function onCloseStart() {
   if (!window.confirm(CLOSE_START_CONFIRM)) return;
   cl.result = null; cl.drafts = {};
-  await closeRequest("POST", "", {}, "start");
+  await closeRequest("POST", "", {}, closeStartSig(s.close));
 }
 async function onCloseOpen() { await closeRequest("POST", `/${s.close.close_id}/counting`, {}, "counting"); }
 async function onCloseCancel() {

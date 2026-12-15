@@ -431,6 +431,15 @@ export function outboundKey(prev, body, newKey) {
   return { key: newKey(), sig, done: false };
 }
 
+// 마감 요청 키. 시작 요청의 sig는 마지막으로 본 마감 번호를 담아, 그 마감이 취소 · 확정되는 등 바뀐 뒤에는
+// 망 오류 · 503으로 남은 옛 키를 다시 쓰지 않게 함(옛 키를 다시 보내면 서버가 옛 마감을 되돌려 줌). 7회차 C-13 R-01
+export function closeStartSig(close) { return `start:${close ? close.close_id : "none"}`; }
+// prev = 지난 {sig, key, retry}. 같은 요청이 망 오류 · 503으로 끝났으면 같은 키, 그 밖은 새 키
+export function closeRequestKey(prev, sig, newKey) {
+  if (prev && prev.sig === sig && prev.retry) return prev;
+  return { sig, key: newKey(), retry: false };
+}
+
 // ---- 열린 알림 (보기만): 최근 순, 같은 시각이면 번호 큰 것이 위 ----
 const ALERT_TONE = { ERROR: "bad", WARN: "warn", INFO: "ok" };
 export function alertItems(s) {

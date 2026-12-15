@@ -293,7 +293,8 @@ def test_customer_test_mode_notice(client_test_mode, seeded):
         m = recv(ws)
         assert m["data"]["work_state"] == {"system_mode": "TEST", "central": "LOST",
                                            "run_mode": "RUN", "run_mode_applied": True, "close": None}
-        assert drain(ws, 0.2) == []  # 관리자에게는 customer_notice 없음
+        # 관리자에게는 customer_notice 없음 (첫 마감 읽기가 끝나며 work_state가 한 번 더 올 수 있음, R-02)
+        assert [m["type"] for m in drain(ws, 0.2) if m["type"] != "work_state"] == []
 
 
 def test_stock_sent_after_order(client, conn, seeded):
@@ -1419,3 +1420,30 @@ def test_close_ticker_rechecks_settling(client, conn, seeded):
         assert c["blockers"] == ["HOLD_SETTLING"]
         c = _close_state(wa, lambda c: c is not None and c["blockers"] == [], timeout=5)
         assert c["phase"] == "WAITING"
+
+
+def test_work_state_omits_close_before_first_read(pool, seeded):
+    # R-02: 첫 DB 읽기 전의 "아직 모름"은 close:null(마감 한 번도 없음)로 나가면 안 된다 - 칸을 뺀다
+    from service_bridge.web import app as web_app
+    gen = _make_client(pool, "NORMAL")
+    c = next(gen)
+    try:
+        box = c.app.state.close
+        assert "close" in c.get("/api/snapshot", params={"view": "admin"}).json()["work_state"]
+        with c.websocket_connect("/ws/admin") as wa:
+            recv(wa)
+            deadline = time.monotonic() + WAIT   # 켜질 때의 첫 읽기가 끝나기를 기다린 뒤
+            while box.latest() is web_app._UNKNOWN:
+                assert time.monotonic() < deadline
+                time.sleep(0.05)
+            # 첫 읽기 전 상태로 되돌리고 central 변화로 work_state를 밀어 낸다
+            box.put(web_app._UNKNOWN)
+            c.app.state.central.put("RUNNING")
+            m = recv_until(wa, "work_state")
+            assert "close" not in m["data"]
+            # 읽은 뒤에는 칸이 있다(마감이 한 번도 없으면 null)
+            box.put(None)
+            m = recv_until(wa, "work_state")
+            assert m["data"]["close"] is None
+    finally:
+        gen.close()

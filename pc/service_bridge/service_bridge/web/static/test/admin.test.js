@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
 import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -1028,4 +1028,18 @@ test("close: 마감이 끝나면 작업 모드 낡은 오류를 비움", () => {
   eq(upd("CANCELLED").runModeError, "");
   const other = applyRunModeReply(withClose(closeOf("COUNTING")), 0, null);   // 마감과 무관한 오류도 마감이 끝나면 지움
   eq(applyMessage(other, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", close: closeOf("CONFIRMED") } }).runModeError, "");
+});
+
+test("close: 시작 요청 키는 망 오류 뒤 같은 상태에서만 다시 쓰고, 마감이 바뀌면 새 키 (R-01)", () => {
+  const none = closeStartSig(null);
+  const k1 = closeRequestKey(null, none, () => "K-1");
+  eq(closeRequestKey({ ...k1, retry: true }, closeStartSig(null), () => "K-2").key, "K-1");   // 망 오류 · 503 뒤, 바뀐 것 없음 = 같은 키
+  eq(closeRequestKey({ ...k1, retry: false }, none, () => "K-2").key, "K-2");                 // 끝난 요청 = 새 키
+  // 시작 요청은 저장됐는데 답을 잃음 -> 다른 탭이 그 마감(7)을 취소 -> 이 탭이 취소된 마감을 보고 다시 [마감 시작]
+  const lost = { ...k1, retry: true };
+  const seen = closeStartSig(closeOf("CANCELLED"));
+  ok(seen !== none, "마지막으로 본 마감 번호가 시그에 들어감");
+  eq(closeRequestKey(lost, seen, () => "K-3").key, "K-3");
+  eq(closeRequestKey(lost, closeStartSig(closeOf("CANCELLED", { close_id: 8 })), () => "K-4").key, "K-4");
+  eq(closeStartSig(closeOf("CONFIRMED")), "start:7");
 });
