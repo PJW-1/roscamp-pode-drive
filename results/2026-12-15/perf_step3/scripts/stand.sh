@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# 서 있기: pode3가 시작 자리에 선 채 끔 → 켬을 150 s씩. 움직임 없음
+# 서 있기: 로봇(ROBOT, 기본 pode3)이 시작 자리에 선 채 끔 → 켬을 150 s씩. 움직임 없음
 #   SPOT="0.38 0.10 1.5708" stand.sh   # 두 대 판(P-2, 기본). 세 대 판이면 P-3: SPOT="0.64 0.10 1.5708"
 #   CELLS=on TAG=... stand.sh           # 한 칸만 다시
 # 내린 직후 다시 띄우면 launch가 노드를 찾지 못한다(raw/ds_start_rest.csv). 칸 사이에 REST_S만큼 쉰다
 set -uo pipefail
 source "$(dirname "$0")/common.sh"
 SUPER=1 pc_env || exit 1
-r=pode3 TAG=${TAG:-1215_s3stand} SPOT=${SPOT:-0.38 0.10 1.5708} CELLS=${CELLS:-off on} REST_S=60
+r=${ROBOT:-pode3} TAG=${TAG:-1215_s3stand} SPOT=${SPOT:-0.38 0.10 1.5708} CELLS=${CELLS:-off on} REST_S=60
 MATCH=(component_container pode_fsm lib/pinky_bringup/bringup battery_publisher robot_state_publisher
   sllidar_node cmd_watchdog lib/pode_plan_keep/plan_keep lib/pode_peer_obstacles lib/pode_aisle_first
   gst-launch "bag record" "bin/ros2 launch")  # cpu_log.py는 python3로 잡혀 감시(파이썬)와 섞이므로 뺀다

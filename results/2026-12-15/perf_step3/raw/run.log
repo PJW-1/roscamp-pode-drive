@@ -40,3 +40,20 @@ stopped
 stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand_on
 stop.sh 0, bag 0
 16:08:23 pode3 남은 프로세스 0
+16:53:24 == 서 있기 cbdf52d2e, 로봇 9db52cf5 temp=56.9'C 
+16:53:24 == 칸 on NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+recording /pode3 to /home/pinky/nav2fleet_real/bags/1215_s3stand2_on (pid 29207), log logs/bag_1215_s3stand2_on.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 29349), log /home/pinky/nav2fleet_real/logs/launch_165332.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+bringup joint_states moved to an unused name (no empty tf)
+cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true
+16:53:50 사용자: 서 있기는 pode2로. pode3을 내린다
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand2_on
+stop.sh 0, bag 0
+16:53:55 pode3 남은 프로세스 0
