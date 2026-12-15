@@ -6,7 +6,7 @@ import psycopg
 import pytest
 
 from service_bridge.core.run_mode import (INITIAL_VIEW, RunModeOut, RunModeSync, RunModeView,
-                                           read_run_mode, set_run_mode)
+                                           read_run_mode, set_run_mode, write_run_mode)
 from service_bridge.core.types import PlaceError
 
 
@@ -192,3 +192,56 @@ def test_revert_while_sending_with_no_answer_does_not_stick():
     assert s.on_answer(2, ("b1", "PAUSE"), None) == "stale"
     assert s.is_applied("b1", "RUN") is False
     assert s.next_send(2, "b1", "SYNCING", "RUN") == ("b1", "RUN")
+
+
+# ---- 마감 중 거절과 쓰기 도우미 (C-13) ----
+
+def _start_close(conn, admin) -> int:
+    """IN_PROGRESS 마감 한 줄. 트리거가 7001 배타 보유를 요구하므로 같은 트랜잭션에서 잠근다."""
+    with conn.transaction():
+        conn.execute("select pg_advisory_xact_lock(7001)")
+        return conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'MANUAL') "
+                            "returning close_id", (admin,)).fetchone()[0]
+
+
+def test_run_mode_rejected_while_closing(conn, seeded):
+    admin = seeded["accounts"]["admin"]
+    _start_close(conn, admin)
+    for mode in ("RUN", "PAUSE"):
+        res = set_run_mode(conn, mode, admin, _key())
+        assert isinstance(res, PlaceError)
+        assert (res.status, res.code) == (409, "CLOSING")
+    assert read_run_mode(conn) == "RUN"
+    assert _actions(conn) == []
+
+
+def test_run_mode_replay_wins_over_closing(conn, seeded):
+    admin, key = seeded["accounts"]["admin"], _key()
+    assert set_run_mode(conn, "PAUSE", admin, key) == RunModeOut("PAUSE", True)
+    _start_close(conn, admin)
+    assert set_run_mode(conn, "PAUSE", admin, key) == RunModeOut("PAUSE", True, replayed=True)
+    res = set_run_mode(conn, "RUN", admin, key)       # 같은 키 다른 본문은 마감 중에도 충돌이 먼저
+    assert isinstance(res, PlaceError) and res.code == "IDEMPOTENCY_CONFLICT"
+    assert len(_actions(conn)) == 1
+
+
+def test_write_run_mode_writes_only_on_change(conn, seeded):
+    admin = seeded["accounts"]["admin"]
+    close_id = _start_close(conn, admin)
+    with conn.transaction():
+        conn.execute("select run_mode from run_state where id = 1 for update")
+        assert write_run_mode(conn, "PAUSE", admin, "close", close_id) == "RUN"
+        assert write_run_mode(conn, "PAUSE", admin, "close", close_id) == "PAUSE"   # 같은 값: 줄 없음
+    assert read_run_mode(conn) == "PAUSE"
+    rows = conn.execute("SELECT action, result, request_id, close_id, payload FROM admin_action "
+                        "ORDER BY action_id").fetchall()
+    assert rows == [("SERVICE_PAUSE", "LOCAL", None, close_id,
+                     {"from": "RUN", "to": "PAUSE", "via": "close"})]
+    with conn.transaction():
+        conn.execute("select run_mode from run_state where id = 1 for update")
+        assert write_run_mode(conn, "RUN", admin, "close", close_id) == "PAUSE"
+    rows = conn.execute("SELECT action, close_id, payload FROM admin_action "
+                        "ORDER BY action_id").fetchall()
+    assert [r[0] for r in rows] == ["SERVICE_PAUSE", "SERVICE_RESUME"]
+    assert rows[1][1:] == (close_id, {"from": "PAUSE", "to": "RUN", "via": "close"})
+    assert conn.execute("select updated_by from run_state").fetchone()[0] == admin

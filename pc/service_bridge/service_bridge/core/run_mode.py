@@ -39,12 +39,35 @@ def read_run_mode(conn: psycopg.Connection) -> str:
     return row[0] if row else _DEFAULT
 
 
+def write_run_mode(conn: psycopg.Connection, mode: str, account_id: int | None, via: str,
+                   close_id: int | None = None) -> str:
+    """작업 모드를 바꾸고 admin_action 한 줄을 쓴다. 이전 값을 돌려준다.
+
+    부르는 쪽이 이미 run_state FOR UPDATE를 쥔 트랜잭션 안에서 부른다(여기서 트랜잭션을 열지 않음).
+    값이 바뀔 때만 쓴다. 같으면 아무것도 쓰지 않는다. 요청 키는 싣지 않는다(request_id NULL).
+    """
+    row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1").fetchone()
+    if row is None:
+        raise RuntimeError("run_state 줄이 없음")
+    before = row[0]
+    if before != mode:
+        conn.execute("UPDATE run_state SET run_mode = %s, updated_by = %s WHERE id = 1",
+                     (mode, account_id))
+        conn.execute(
+            "INSERT INTO admin_action (account_id, action, close_id, result, payload) "
+            "VALUES (%s, %s, %s, 'LOCAL', %s)",
+            (account_id, ACTIONS[mode], close_id,
+             Jsonb({"from": before, "to": mode, "via": via})))
+    return before
+
+
 def set_run_mode(conn: psycopg.Connection, mode: str, account_id: int,
                  key: str) -> RunModeOut | PlaceError:
     """작업 모드를 바꾸고 admin_action 한 줄을 남긴다. 트랜잭션은 여기서 연다.
 
     잠금 대기 초과 예외는 그대로 올린다(웹이 503 BUSY로 바꿈). mode · 역할은 보지 않는다(웹 몫).
-    같은 값으로 눌러도 기록은 남긴다(changed=False). #12(마감)도 이 함수를 쓴다.
+    같은 값으로 눌러도 기록은 남긴다(changed=False). 마감 중이면 409 CLOSING.
+    마감(close.py)은 이 함수 대신 write_run_mode를 쓴다.
     """
     try:
         with conn.transaction():
@@ -62,7 +85,10 @@ def _set(conn: psycopg.Connection, mode: str, account_id: int,
     row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE").fetchone()
     found = _replay_or_conflict(conn, mode, account_id, key)
     if found is not None:
-        return found
+        return found     # 같은 키 다시 보냄은 마감 검사보다 먼저: 처음 답을 그대로 낸다
+    # 마감 검사는 행 잠금을 얻은 뒤 별도 SELECT로 읽는다(read committed에서 최신 상태를 보려고)
+    if conn.execute("SELECT 1 FROM stock_close WHERE status = 'IN_PROGRESS'").fetchone():
+        return PlaceError(409, "CLOSING", "마감 중에는 작업 모드를 바꿀 수 없음")
     before = row[0] if row else _DEFAULT
     changed = before != mode
     if row is None:
