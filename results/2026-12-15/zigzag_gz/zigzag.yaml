@@ -1,0 +1,51 @@
+# 지그재그(슬라럼) 장면: 12-09 실물 영상(20261209_204456.mp4)의 중앙 통로 장면을 Gazebo로 옮겼다.
+# 형식은 docs/mppi_light_2026-11-27/gz_demo.yaml(tools/nav_bench)을 그대로 따른다. 판정 값도 그 파일과 같다.
+# 좌표는 map 틀(v7 경기장). 중앙 통로: 북쪽 진열대 A 남쪽 면 y 0.754(x 0.65 ~ 1.55),
+#   남쪽 진열대 북쪽 면 y 0.404(x 0.70 ~ 1.00, 1.30 ~ 1.55), 그 사이 x 약 1.03 ~ 1.27은 남쪽 틈(arena_v7_fine.pgm으로 확인).
+# 영상: 카메라는 북쪽(진열대 A 쪽)에서 남쪽을 본다. 로봇은 서 → 동으로 간다.
+#   카트(북쪽에 붙음) → 서 있는 로봇(남쪽, 틈 앞) → 캔 두 개(북쪽에 붙음). 로봇은 남 → 북 → 남으로 번갈아 지나간다.
+# 위치 · 간격은 영상에서 어림한 값이다. 실물에 맞춰 바꾸려면 movers의 path만 고친다.
+# 라이다 높이는 약 0.125 m라 모든 장애물을 0.20 m 이상으로 둔다.
+
+world: arena
+robot: pode1
+controllers: [FollowPathMPPI_G_settle_A3_e_f_g, FollowPathGoal]  # A3g(시연 MPPI), RPP(참고, run.sh에서 켤 때만 돈다)
+repeats: 5
+leg_timeout_s: 90.0
+flake_s: 3.0
+settle_s: 2.0
+start: {x: 0.49, y: 0.625, yaw_deg: 110}  # O_IN
+goal: {x: 1.645, y: 0.55, yaw_deg: 0}  # M_E. 중앙 통로를 서 → 동으로 지난다
+park: {x: 5.0, y: 5.0}
+
+# 판정(gz_demo.yaml과 같은 값)
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.10
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band: [0.404, 0.754]
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+
+movers:
+  zz_cart:  # 1번: 카트. 진열대 A 남쪽 면에서 2 cm 떨어져 남쪽으로 0.240 m가 남는다(로봇은 남쪽으로 지나감)
+    shape: box
+    size: [0.14, 0.09, 0.20]
+    path: [[0.85, 0.689]]
+    speed: 0.0
+  zz_pode:  # 2번: 서 있는 로봇(Pode 크기). 남쪽 줄(y 0.404)에서 2 cm 떨어져 북쪽으로 0.218 m가 남는다(로봇은 북쪽으로 지나감).
+            # 남쪽 틈(x 약 1.03 ~ 1.27) 앞이라 그 남쪽은 비어 있다(영상과 같다)
+    shape: box
+    size: [0.12, 0.112, 0.20]
+    path: [[1.15, 0.480]]
+    speed: 0.0
+  zz_cans:  # 3번: 캔 두 개를 쌓은 것(지름 약 6.6 cm, 높이 약 25 cm). 진열대 A 남쪽 면에서 2 cm 떨어져 남쪽으로 0.264 m가 남는다
+    shape: cylinder
+    size: [0.033, 0.25]  # 반지름, 높이
+    path: [[1.40, 0.701]]
+    speed: 0.0
+
+scenarios:
+  z_slalom: [zz_cart, zz_pode, zz_cans]  # 장애물 셋을 번갈아 두어 지그재그로만 지나갈 수 있다
