@@ -70,9 +70,13 @@ case $CMD in
     python3 -c "import sys,math;x,y,t=map(float,sys.argv[1:4]);sys.exit(0 if math.hypot(x-$SX,y-$SY)<=0.10 and abs(math.remainder(t-$SYAW,2*math.pi))<=math.radians(20) else 1)" $pose \
       || { say "멈춤: 시작 자세가 O_IN에서 0.10 m · 20° 밖(AMCL이 initialpose를 받지 않음)"; exit 1; }
     # 앞 판에서 켜진 우회가 남아 있으면 이 판은 우회 모드로 시작한다(기준 3절에서 통과가 아님) → 보내지 않는다
-    last=$(rs 'grep -hE "aisle_first: (detour on|back to aisle)" "$(ls -t logs/launch_*.log | head -1)" | tail -1')
+    last=$(rs 'f=$(ls -t logs/launch_*.log | head -1) && test -r "$f" && { grep -hE "aisle_first: (detour on|back to aisle)" "$f" | tail -1; true; }') \
+      || { say "멈춤: 우회 상태를 읽지 못함(ssh · 로그)"; exit 1; }
     case $last in *"detour on"*) say "멈춤: 우회 모드가 켜진 채다($last)"; exit 1 ;; esac
-    say "시계 차이(로봇 − PC, s): $(t0=$(date +%s.%N); r=$(ssh "${SSH[@]}" "$R" 'date +%s.%N'); t1=$(date +%s.%N); python3 -c "print(round($r-($t0+$t1)/2,3), '왕복', round($t1-$t0,3))")"
+    t0=$(date +%s.%N); r=$(ssh "${SSH[@]}" "$R" 'date +%s.%N'); t1=$(date +%s.%N)
+    clk=$(python3 -c "import sys;r,a,b=map(float,sys.argv[1:4]);print(round(r-(a+b)/2,3), '왕복', round(b-a,3))" "$r" "$t0" "$t1" 2>/dev/null) \
+      || { say "멈춤: 시계 차이를 재지 못함"; exit 1; }
+    say "시계 차이(로봇 − PC, s): $clk"
     leg --name "${TAG}_r$N" nav "$GX" "$GY" "$GYAW" || say "판 $N 다리 실패(기록)"
     say "판 $N 끝 자세(tf): $(python3 "$LEG" --ns "$NS" pose 2>/dev/null | tail -1)"
     ;;

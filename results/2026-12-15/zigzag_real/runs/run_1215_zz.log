@@ -9,3 +9,7 @@ nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathG
 aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
 no joint_state_publisher: bringup without it (wheel and caster frames are not published)
 17:48:09 Nav2가 뜨기를 기다린다(최대 180 s)
+17:50:16 (PC 쪽 up을 스크립트 수정 때문에 멈추고 손으로 이음) Nav2 active, aisle_first Rules 줄 있음, pode_fsm LOCALIZING(START_POSE_SUSPECT score 0.05: 로봇이 아직 O_IN에 없음)
+controller_selector <- FollowPathMPPI_G_settle_A3_e_f_g
+배터리 100.0 %
+자세: 0.490 0.625 1.9199
