@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""스위치를 모두 켠 묶음이 PC에서 함께 뜨는지 본다(Nav2 컨테이너 + 자세 중계 + aisle_first + pode_fsm, 가짜 입력).
+"""실물 판에서 켤 묶음(FSM_LEAN은 뺌)이 PC에서 함께 뜨는지 본다(Nav2 컨테이너 + 자세 중계 + aisle_first + pode_fsm, 가짜 입력).
 
     ROS_DOMAIN_ID=75 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 smoke_all.py <결과 csv>
 
@@ -56,7 +56,7 @@ def run_cell(on, params, inputs, watch, rows):
            "initial_yaw:=1.5708", "log_level:=warn", "aisle_first:=true",
            f"nav_lean:={flag}", f"pose_relay:={flag}"]
     fsm = ["ros2", "launch", "pode_fsm", "pode_fsm.launch.py", f"namespace:={NS[1:]}",
-           "loc_trust:=false", "initial_x:=0.64", "initial_y:=0.10", f"lean_timers:={flag}",
+           "loc_trust:=false", "initial_x:=0.64", "initial_y:=0.10", "lean_timers:=false",
            f"pose_relay_topic:={'pose_relay' if on else ''}"]
     group = [subprocess.Popen(c, env=env, start_new_session=True, stdout=log, stderr=log)
              for c in (nav, fsm)]

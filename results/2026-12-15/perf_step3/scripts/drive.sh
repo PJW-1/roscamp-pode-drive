@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 주행 한 판(모든 스위치 켬). 순서: up → fleet(Ctrl+C까지) → down. up이 실패하면 스스로 down까지 한다(다음은 새 TAG로)
+# 주행 한 판(plan.md의 스위치 다섯 켬). 순서: up → fleet(Ctrl+C까지) → down. up이 실패하면 스스로 down까지 한다(다음은 새 TAG로)
 # 시작 자리(키트가 정함): 청소 pode2 P-1, 첫 운반 로봇 P-2, 둘째 운반 로봇 P-3
 #   ROBOTS="pode2 pode3" TAG=1215_s3drive drive.sh up|fleet|down
 set -uo pipefail

@@ -7,8 +7,9 @@
 
 ## 켜는 스위치
 
-`NO_JOINT_STATES=1 POSE_RELAY=1 FSM_LEAN=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1` (나머지는 시연 프로필 `demo_1214.conf` 그대로: A3g, 통로 먼저, jsp 끔)
+`NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1` (나머지는 시연 프로필 `demo_1214.conf` 그대로: A3g, 통로 먼저, jsp 끔)
 
+- `FSM_LEAN`은 켜지 않는다(사용자 12-15, 판 전). PC에서 효과가 회차 차이보다 작았고 상태 보고 간격이 흔들리는 위험만 있다. 아래 목표 값은 바꾸지 않는다. 이 문서의 "모두 켬"은 위 다섯을 뜻한다.
 - 2-2(제조사 코드에서 관절 상태 빼기)는 하지 않는다. 1단계 py-spy로 어림한 몫이 한 코어의 약 2 %라, 미리 정한 기준 3 %에 못 미친다.
 
 ## 순서 (로봇을 한 번 놓고 이어서)

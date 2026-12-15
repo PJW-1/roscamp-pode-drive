@@ -9,7 +9,7 @@ K=$KIT/tools/real_pode/transport_cleaner
 declare -A IP=([pode1]=192.168.0.200 [pode2]=192.168.0.201 [pode3]=192.168.0.202)
 declare -A PORT=([pode1]=4000 [pode2]=4001 [pode3]=4002)
 PC_IP=192.168.0.252
-LEAN="NO_JOINT_STATES=1 POSE_RELAY=1 FSM_LEAN=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1"
+LEAN="NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1"
 SSH=(-o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3)
 on() { ssh "${SSH[@]}" "pinky@${IP[$1]}" "cd ~/nav2fleet_real || exit 1; $2"; }  # on <로봇> <명령>
 say() { echo "$(date +%T) $*" | tee -a "$LOG"; }
