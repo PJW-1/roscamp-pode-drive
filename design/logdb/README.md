@@ -1,6 +1,6 @@
 # 로봇 로그 DB (TimescaleDB)
 
-로그 기록 노드가 쓰는 DB입니다. 운영 시험 DB(`design/db`, 포트 55432, 내리면 사라짐)와 따로 돌며, 데이터는 이름 있는 볼륨 `ifp_logdb_data`에 남습니다.
+로그 기록 노드가 쓰는 DB입니다. 주문 DB(`design/db`, 포트 55432, 볼륨 `ifp_orderdb_data`)와 따로 돌며, 데이터는 이름 있는 볼륨 `ifp_logdb_data`에 남습니다.
 설계는 `docs/설계/로그_기록_서비스_기술_조사.md` 7장(`LG-nn`)을 봅니다.
 
 | 항목 | 값 |

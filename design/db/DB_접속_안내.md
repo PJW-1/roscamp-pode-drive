@@ -23,7 +23,7 @@
 - **컨테이너**: Docker 안에서 도는 DB 프로그램입니다. `docker compose`(v2)를 쓰면 이름이 `db-pg-1`입니다. 다르면 `docker ps`에서 이름을 찾습니다.
 - **DSN**: 접속 문자열입니다. 환경 변수 `IPONIC_DB_DSN`(브리지와 `setup_db`용), `IFP_PG_DSN`(pytest용)에 `service=...`를 넣습니다. **환경 변수**는 터미널이 프로그램에 넘겨 주는 이름표 달린 값입니다.
 - **가상환경** `~/venv/iponic`: 이 프로젝트의 파이썬 패키지(`psycopg` 등)를 모아 둔 곳입니다. 켠 터미널은 프롬프트 맨 앞에 `(iponic)`이 보입니다.
-- **tmpfs**: 디스크가 아니라 메모리에 만든 저장 공간입니다. 시험 DB의 데이터가 여기 있어서 컨테이너를 내리면 사라집니다.
+- **볼륨**: Docker가 컨테이너 밖 디스크에 따로 잡아 두는 저장 공간입니다. 주문 DB 데이터는 볼륨 `ifp_orderdb_data`에 있어서 컨테이너를 내리거나 PC를 다시 켜도 남습니다(7회차부터. 6회차까지는 메모리(tmpfs)라 내리면 사라졌습니다).
 - **권한(600, 644, 700)**: 누가 파일을 읽고 쓸 수 있는지 정하는 숫자입니다. 600은 나만 읽고 쓰기, 644는 나는 읽고 쓰기 + 같은 PC의 다른 계정은 읽기만, 700은 폴더를 나만 열기입니다. 비밀번호 파일은 컨테이너가 읽어야 해서 644이고, 그 폴더가 700이라 다른 계정은 폴더 안에 들어오지 못합니다. 둘 다 정상 값이니 바꾸지 않습니다.
 
 세 파일의 관계입니다.
@@ -208,21 +208,14 @@ cat design/db/secrets/postgres_password
 
 출력은 영문자와 숫자 32자이고, 줄바꿈이 없어 바로 뒤에 프롬프트가 붙어 나옵니다. 프롬프트까지 복사하지 않도록 32자만 드래그합니다. 화면 공유 · 녹화 중에는 치지 않고, 채팅에 붙이지 않습니다.
 
-**변경.** 비밀번호가 새어 나갔거나 바꿔야 할 때만 합니다.
+**변경.** 비밀번호가 새어 나갔거나 바꿔야 할 때만 합니다. 데이터는 지우지 않습니다.
 
-> **경고: 이 절은 DB 안의 모든 데이터를 지웁니다.** 시험 DB는 tmpfs(메모리)에 있어서 DB를 내리면 주문 · 계정 같은 데이터가 모두 사라집니다. 5단계의 `setup_db`가 기본 시험 데이터(계정 1, 상품 5)만 다시 만듭니다. 지우면 안 되는 데이터가 있거나 다른 사람이 이 DB로 시험 중이면 멈추고 팀에 묻습니다.
+DB는 볼륨이 비어 처음 만들 때만 비밀번호 파일을 읽습니다. 그 뒤로는 파일을 바꿔도 DB 비밀번호가 바뀌지 않으므로, 새 파일을 만든 다음 DB 안에서 `ALTER ROLE`로 같은 값을 넣습니다. 이 PC 안(컨테이너 안)에서는 비밀번호 없이 들어갈 수 있어서 옛 비밀번호가 없어도 됩니다.
 
-DB가 비밀번호를 정하는 때는 컨테이너를 처음 만들 때뿐입니다. 그래서 파일만 바꾸면 안 되고, 컨테이너를 `down`으로 지운 뒤 `up`으로 새로 만들어야 새 비밀번호로 시작합니다. (`down` 없이 `up`만 하면 옛 컨테이너가 그대로라 옛 비밀번호가 남습니다. 4단계의 `--force-recreate`는 이 경우를 막는 안전장치입니다.)
-
-1. DB를 내립니다.
+1. DB가 떠 있는지 봅니다. `db-pg-1`이 `Up ...`이면 됩니다(아니면 `docker compose -f design/db/compose.yaml up -d`).
 
    ```bash
-   docker compose -f design/db/compose.yaml down
-   ```
-
-   ```
-    Container db-pg-1  Removed
-    Network db_default  Removed
+   docker ps
    ```
 2. 비밀번호 파일을 지우고, `~/.pgpass`에서 `127.0.0.1:55432:`로 시작하는 줄만 지웁니다. 먼저 `~/.pgpass` 복사본을 만들어 두면 안전합니다(끝나면 지웁니다). 편집기로 그 줄 하나만 지워도 됩니다.
 
@@ -248,21 +241,17 @@ DB가 비밀번호를 정하는 때는 컨테이너를 처음 만들 때뿐입�
    건너뜀: /home/<내계정>/.pg_service.conf 에 [ifp_test_admin] 이미 있음
    ```
 
-   뒤에 "다음에 할 일" 두 줄이 이어서 나옵니다. 처음 두 줄(`만듦` · `더함`)이 모두 있어야 합니다. `건너뜀: ... ~/.pgpass ...`가 보이면 2단계의 `sed`를 빠뜨린 것입니다. 2단계를 하고 비밀번호 파일도 지운 뒤 다시 돌립니다. 서비스 파일의 `건너뜀`은 정상입니다(비밀번호가 없는 파일이라 그대로 둡니다).
-4. DB를 새로 만들어 켭니다.
+   뒤에 "다음에 할 일" 두 줄이 이어서 나오는데, 이 절에서는 치지 않습니다. 처음 두 줄(`만듦` · `더함`)이 모두 있어야 합니다. `건너뜀: ... ~/.pgpass ...`가 보이면 2단계의 `sed`를 빠뜨린 것입니다. 2단계를 하고 비밀번호 파일도 지운 뒤 다시 돌립니다. 서비스 파일의 `건너뜀`은 정상입니다.
+4. 새 비밀번호를 DB에 넣습니다. 명령 줄에 비밀번호가 보이지 않게 파일 내용을 입력으로 넘깁니다.
 
    ```bash
-   docker compose -f design/db/compose.yaml up -d --force-recreate
-   docker ps
+   printf "ALTER ROLE postgres PASSWORD '%s';\n" "$(cat design/db/secrets/postgres_password)" \
+     | docker exec -i db-pg-1 psql -U postgres -q -v ON_ERROR_STOP=1
    ```
 
-   `db-pg-1`이 `Up ...`으로 보이면 됩니다.
-5. 4절 5단계의 `select 1` 명령이 `1`을 낼 때까지 기다립니다. 방금 켰으면 `Connection refused`나 `the database system is starting up`이 나올 수 있고, 몇 초 뒤에 다시 치면 됩니다. `1`이 나오면 시험 DB를 다시 만듭니다(가상환경을 켠 터미널에서).
-
-   ```bash
-   (cd pc/service_bridge && python -m service_bridge.tools.setup_db)
-   ```
-6. 정리하고, DBeaver에 저장해 둔 비밀번호를 새 값으로 바꿉니다(연결 편집 → Password). 옛 비밀번호가 남아 있으면 DBeaver에서 `password authentication failed`가 납니다.
+   아무것도 나오지 않으면 된 것입니다.
+5. 4절 5단계의 `select 1` 명령이 `1`을 내는지 봅니다. `password authentication failed`가 나오면 4단계를 빠뜨린 것입니다.
+6. 정리하고, DBeaver에 저장해 둔 비밀번호를 새 값으로 바꿉니다(연결 편집 → Password). 옛 비밀번호가 남아 있으면 DBeaver에서 `password authentication failed`가 납니다. 브리지처럼 이미 붙어 있던 프로그램은 다시 켤 때 새 비밀번호를 씁니다.
 
    ```bash
    rm ~/.pgpass.bak
@@ -270,9 +259,7 @@ DB가 비밀번호를 정하는 때는 컨테이너를 처음 만들 때뿐입�
 
 중간에 멈췄다면 `~/.pgpass.bak`부터 지웁니다(옛 비밀번호가 들어 있습니다).
 
-끝났는지는 4절 5단계의 `select 1`이 `1`을 내는 것으로 확인합니다.
-
-6회차 운영 DB는 디스크(영속 볼륨)에 저장되므로 이 방법이 아니라 DB 안에서 `ALTER ROLE`로 바꿉니다. 그때 이 절을 고칩니다.
+데이터까지 모두 비우고 새로 시작하려면 `docker compose -f design/db/compose.yaml down -v`로 볼륨을 지운 뒤 `up -d`와 `setup_db`를 합니다. 이때는 비밀번호 파일의 값으로 새로 시작하므로 4단계가 필요 없습니다.
 
 ## 6. DBeaver 연결
 
@@ -350,7 +337,7 @@ DB 포트가 `127.0.0.1`에만 열려 있어서 다른 PC에서는 바로 붙지
 | 증상(화면에 나오는 글자) | 원인 | 고치는 법 |
 |---|---|---|
 | `fe_sendauth: no password supplied`, `WARNING: password file ... has group or world access`, 또는 (psql · DBeaver에서) 비밀번호를 물음 | `.pgpass`가 쓰이지 않습니다. 권한이 넓거나, 줄이 없거나, 호스트 표기가 다릅니다. | `ls -l ~/.pgpass`가 `-rw-------`인지, `cut -d: -f1-4 ~/.pgpass`가 `127.0.0.1:55432:*:postgres`인지 봅니다(3절). |
-| `password authentication failed for user "postgres"` | `.pgpass`의 비밀번호와 DB가 아는 비밀번호가 다릅니다. 비밀번호를 바꾼 뒤 `down` 없이 `up`만 한 경우나, 5절 2단계의 `sed`를 빠뜨린 경우입니다. | 5절을 합니다(시험 데이터가 지워집니다). DBeaver에서만 나면 DBeaver에 저장한 비밀번호부터 새 값으로 바꿉니다. |
+| `password authentication failed for user "postgres"` | `.pgpass`의 비밀번호와 DB가 아는 비밀번호가 다릅니다. 비밀번호 파일을 새로 만들고 5절 4단계(`ALTER ROLE`)를 하지 않은 경우(저장소를 새로 받거나 `git clean -fdx` 뒤 포함)나, 5절 2단계의 `sed`를 빠뜨린 경우입니다. | 5절을 합니다(데이터는 지워지지 않습니다). DBeaver에서만 나면 DBeaver에 저장한 비밀번호부터 새 값으로 바꿉니다. |
 | `비밀번호가 서로 다릅니다` (`setup_db_secrets.sh`) | 비밀번호 파일과 `~/.pgpass`의 `127.0.0.1:55432` 줄 값이 다릅니다. 보통 한쪽만 바꾼 경우입니다. | 어느 쪽이 DB가 쓰는 값인지 정한 뒤 5절대로 둘을 같게 맞춥니다. 값은 화면에 나오지 않습니다. |
 | `definition of service "ifp_test" not found` | `~/.pg_service.conf`에 `[ifp_test]`가 없습니다. | `bash tools/db/setup_db_secrets.sh`를 다시 돌립니다. |
 | `IPONIC_DB_DSN이 없습니다` (브리지 · `setup_db`) | 환경 변수가 없습니다. | 4절 4단계의 `export` 줄을 넣고 새 터미널을 엽니다. |

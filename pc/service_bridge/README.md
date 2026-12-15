@@ -210,10 +210,13 @@ fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> b
 **배포 순서는 DB 먼저, 브리지 나중입니다.** 새 트리거는 마감 전이마다 브리지가 7001 배타 잠금을 먼저 잡았는지 확인하므로, 마이그레이션 뒤에는 옛 브리지로 마감하지 않습니다. 이미 있는 DB에는 마이그레이션을 적용합니다(두 번 돌려도 됩니다. 새 DB는 `order_db.sql` · `order_db_extra.sql`에 이미 들어 있음).
 
 ```bash
-psql "service=ifp_test_admin" -f design/db/migrate/2026-12-16-c13-close.sql
+psql "service=ifp_test" -v ON_ERROR_STOP=1 -f design/db/migrate/2026-12-16-c13-close.sql
+# PC에 psql이 없으면: docker exec -i db-pg-1 psql -U postgres -d ifp_test -v ON_ERROR_STOP=1 < design/db/migrate/2026-12-16-c13-close.sql
 ```
 
-준비: 시험 DB를 `setup_db`로 만들어 `run_state`가 `RUN`인 상태(seed)에서 시작합니다. 브리지(`mode:=NORMAL`) · `central` · `fake_fleet`을 켜고, 관리자 화면(`http://localhost:8000/admin/?account=<관리자 계정 id>`)과 `ws_watch --admin`을 띄웁니다. `psql`로 보는 `SELECT`는 `ifp_test_admin`으로 합니다. 아래 `<close_id>`는 마감 시작 답(또는 화면 위쪽 "마감 n")의 번호입니다. 키(`Idempotency-Key`)는 요청마다 새 UUID(`$(uuidgen)`)를 씁니다.
+주문 DB는 7회차부터 볼륨에 남으므로(`design/db/README.md` "데이터 보관") 마이그레이션 전에 백업을 떠 둡니다.
+
+준비: 시험 DB를 `setup_db`로 만들어 `run_state`가 `RUN`인 상태(seed)에서 시작합니다. 브리지(`mode:=NORMAL`) · `central` · `fake_fleet`을 켜고, 관리자 화면(`http://localhost:8000/admin/?account=<관리자 계정 id>`)과 `ws_watch --admin`을 띄웁니다. `psql`로 보는 `SELECT`는 `service=ifp_test`로 합니다(`ifp_test_admin`은 관리용 `postgres` DB라 주문 표가 없음). 아래 `<close_id>`는 마감 시작 답(또는 화면 위쪽 "마감 n")의 번호입니다. 키(`Idempotency-Key`)는 요청마다 새 UUID(`$(uuidgen)`)를 씁니다.
 
 ```bash
 B=http://localhost:8000; A=<관리자 계정 id>

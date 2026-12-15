@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 시험 DB(design/db/compose.yaml)의 비밀번호와 접속 설정을 만든다.
+# 주문 DB(design/db/compose.yaml)의 비밀번호와 접속 설정을 만든다.
+# 비밀번호 파일은 DB 볼륨이 비어 처음 만들 때만 쓰인다. 이미 있는 DB의 비밀번호 바꾸기는 design/db/DB_접속_안내.md 5절(ALTER ROLE).
 #   design/db/secrets/postgres_password  (폴더 700, 파일 644: 컨테이너 postgres 사용자가 읽어야 함)
 #   ~/.pgpass                            (600)
 #   ~/.pg_service.conf                   ([ifp_test], [ifp_test_admin]. 600)

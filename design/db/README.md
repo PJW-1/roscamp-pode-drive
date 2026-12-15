@@ -11,7 +11,7 @@
 | `order_db.sql` | `dbml2sql`로 만든 DDL. **손으로 고치지 않는다** |
 | `order_db.dbdiagram` | dbdiagram.io 표 배치(위치만). 같은 화면에서 DBML과 함께 불러와 ERD 배치를 되살린다. v1.1에서 더한 `ws_event` · `bridge_session`과 `trip_dispatch` · `run_state` · `stock_count_history`는 아직 위치가 없다 |
 | `order_db_extra.sql` | DBML로 못 쓰는 것: CHECK · 부분 UNIQUE · 생성 칼럼 · 원장 · 마감 트리거 · `v_in_flight` · `v_close_blocking` · `v_reassign_wait` · 재확인 함수 · NOTIFY(주문 · 운반 건 · 알림 사건은 커밋 때 마지막 값으로 `ws_event`에 넣음) · 처음 설정 값 |
-| `compose.yaml` | 시험용 PostgreSQL 16 (127.0.0.1:55432만 열림, 비밀번호는 `secrets/` 파일, 내리면 데이터 사라짐) |
+| `compose.yaml` | PostgreSQL 16 (127.0.0.1:55432만 열림, 비밀번호는 `secrets/` 파일, 데이터는 볼륨 `ifp_orderdb_data`에 남음. 아래 "데이터 보관") |
 | `tools/gen_sql.sh` | Docker(`node:20-alpine`)로 `@dbml/cli` 12.1.0의 `dbml2sql` 실행 |
 | `tests/` | pytest 시험 |
 | `migrate/` | 이미 있는 DB에 적용하는 변경 SQL(날짜 순). 새로 만드는 DB는 필요 없음. `2026-12-08-admin-action-abort-trip.sql`: `admin_action.action` CHECK에 `ABORT_TRIP` 추가(C-04). `2026-12-09-c03-trip-notify.sql`: `fn_notify_change`를 바꿔 운반 건 사건 조건(로봇 · 보고 번호) · `pause_reason` 추가(C-03). `2026-12-09-c03-stock-outbound.sql`(위 파일과 순서 무관): 원장 반출 사유에 `LOST` 더하고 `stock_ledger.request_id`(UNIQUE) 칼럼 추가(C-03 ②). `2026-12-10-admin-action-manual-ship.sql`: 같은 CHECK에 `MANUAL_SHIP` 추가(C-05, 배포 순서 DB → 브리지 → fleet). `2026-12-10-c15-close-blocking.sql`(순서 무관): 뷰 `v_close_blocking` 추가(C-15, 두 번 돌려도 됨). `2026-12-10-c01-trip-hold-view.sql`(c03-trip-notify 뒤): 함수 `trip_event_data`를 더하고 `fn_notify_change`가 부르게 함 — 운반 건 사건 · 스냅샷에 `held_from` · `revived`(C-01 ④, 두 번 돌려도 됨, 배포 순서 DB → 브리지 → fleet, fleet은 C-01 PR 1 포함). `2026-12-10-admin-action-requeue-trip.sql`(`admin-action-manual-ship` 뒤, 두 번 돌려도 됨): 같은 CHECK에 `REQUEUE_TRIP` 추가(C-01 ④, 배포 순서 DB → 브리지 → fleet, fleet은 C-01 PR 1 포함). CHECK를 통째로 다시 만드는 `abort-trip` · `manual-ship` · `requeue-trip` 셋은 이 차례로 돌리고, 앞의 둘을 `requeue-trip` 뒤에 다시 돌리지 않음(옛 목록으로 되돌아가고 `REQUEUE_TRIP` 줄이 있으면 실패). `c01-trip-hold-view` 파일 뒤에 `2026-12-09-c03-trip-notify.sql`을 다시 돌리면 `held_from` · `revived`가 없는 옛 `fn_notify_change`로 되돌아가니 돌리지 않음. `2026-12-16-c13-close.sql`(7회차 C-13, 두 번 돌려도 됨, 배포 순서 DB → 브리지): 마감 7001 선잠금 확인 함수 · 뷰 `v_reassign_wait` · `book_qty` 찍기 트리거 · 표 `stock_count_history` · `admin_action` CHECK에 `CLOSE_COUNTING` · `ALERT_RESOLVE`(CHECK를 통째로 다시 만들므로 `requeue-trip` · `c15-close-blocking` 뒤에 적용. c13 뒤에는 `admin_action` CHECK를 다시 만드는 옛 마이그레이션(`requeue-trip` 등)을 다시 돌리지 않음 — `CLOSE_COUNTING` · `ALERT_RESOLVE`가 빠짐). 새 열 · 표 주석은 `order_db.sql`과 같은 글. |
@@ -51,6 +51,32 @@ uv run --with pytest --with 'psycopg[binary]' pytest design/db/tests -q
 ```bash
 docker compose -f design/db/compose.yaml down
 ```
+
+## 데이터 보관 (7회차 C-13부터)
+
+마감 기록(실사 · 차이 · 원장)을 남기려고 데이터를 이름 있는 볼륨 `ifp_orderdb_data`에 둡니다. `down` · `up`이나 PC를 다시 켜도 데이터가 그대로입니다(컨테이너는 `restart: unless-stopped`라 PC를 켜면 다시 뜸). 6회차까지는 tmpfs라 내리면 비었습니다.
+
+- **바꾸는 날 한 번(tmpfs → 볼륨):** 새 compose로 처음 `up`하면 볼륨이 비어 있으므로 시험 DB를 한 번 다시 만듭니다. 그 전 데이터는 남지 않습니다.
+
+  ```bash
+  docker compose -f design/db/compose.yaml up -d --force-recreate
+  (cd pc/service_bridge && python -m service_bridge.tools.setup_db)
+  ```
+- **스키마 변경:** 이미 있는 DB에는 `migrate/`의 파일을 위 표의 차례대로 적용합니다. `setup_db`는 DB를 지우고 다시 만드므로 기록을 남길 DB에는 쓰지 않습니다. 주문 표는 `ifp_test` DB에 있으니 `ifp_test_admin`(관리용 `postgres` DB)으로 적용하지 않습니다. PC에 `psql`이 없으면 컨테이너 안의 것을 씁니다.
+
+  ```bash
+  docker exec -i db-pg-1 psql -U postgres -d ifp_test -v ON_ERROR_STOP=1 < design/db/migrate/<파일>
+  ```
+- **백업:** 리허설 · 연동 시험 · 마이그레이션 전에 떠 둡니다. 덤프 파일에는 주문 · 계정 데이터가 들어 있으니 저장소 밖에 둡니다.
+
+  ```bash
+  mkdir -p ~/iponic_backup
+  docker exec db-pg-1 pg_dump -U postgres -Fc ifp_test > ~/iponic_backup/ifp_test_$(date +%Y%m%d_%H%M).dump
+  ```
+
+  되살리기(지금 데이터를 덮으므로 먼저 백업): `docker exec -i db-pg-1 pg_restore -U postgres -d ifp_test --clean --if-exists < ~/iponic_backup/<파일>.dump`
+- **일부러 비우기:** `docker compose -f design/db/compose.yaml down -v`는 볼륨까지 지웁니다. 다음 `up`은 비밀번호 파일로 새로 시작하고, `setup_db`를 다시 돌립니다.
+- **비밀번호 바꾸기:** 볼륨이 있으면 비밀번호 파일은 다시 읽지 않습니다. [DB_접속_안내.md](DB_접속_안내.md) 5절(`ALTER ROLE`)을 따릅니다.
 
 ## ERD 그림 (제출용)
 
