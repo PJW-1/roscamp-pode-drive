@@ -366,3 +366,74 @@ def test_a_request_timeout_that_is_not_positive_is_refused(ros):
     with pytest.raises(ValueError, match="request_timeout_s"):
         AisleFirst(namespace=NAMESPACE, parameter_overrides=[
             Parameter("request_timeout_s", value=0.0)])
+
+
+# ---- 자세 중계 모드(pose_relay_topic) ----
+def transform(parent, child, stamp_s, x, y, yaw=0.0):
+    import math
+
+    from geometry_msgs.msg import TransformStamped
+    t = TransformStamped()
+    t.header.frame_id, t.child_frame_id = parent, child
+    t.header.stamp.sec = stamp_s
+    t.transform.translation.x, t.transform.translation.y = x, y
+    t.transform.rotation.z, t.transform.rotation.w = math.sin(yaw / 2), math.cos(yaw / 2)
+    return t
+
+
+def test_by_default_the_position_comes_from_tf_and_no_relay_is_read(ros):
+    from pode_aisle_first.node import AisleFirst
+    node = AisleFirst(namespace=NAMESPACE)
+    try:
+        topics = [s.topic_name for s in node.subscriptions]
+        assert "/tf" in topics and "/tf_static" in topics
+        assert not [t for t in topics if "pose_relay" in t]
+        assert all(s.event_handlers for s in node.subscriptions)  # QoS 이벤트 처리도 예전 그대로
+    finally:
+        node.destroy_node()
+
+
+def test_the_relay_gives_the_same_position_as_tf(ros):
+    relay_msg = pytest.importorskip("pode_pose_relay.msg")
+    from rclpy.qos import QoSProfile
+    from tf2_msgs.msg import TFMessage
+
+    from pode_aisle_first.node import AisleFirst
+    fake = rclpy.create_node("fake_pose", namespace=NAMESPACE)
+    tf_pub = fake.create_publisher(TFMessage, "tf", 100)
+    relay_pub = fake.create_publisher(relay_msg.PoseRelay, "pose_relay_slow", QoSProfile(depth=1))
+    # launch처럼 /tf를 이름공간 안으로 잇는다(다른 시험의 /tf와 섞이지 않게)
+    remap = ["--ros-args", "-r", "/tf:=tf", "-r", "/tf_static:=tf_static"]
+    by_tf = AisleFirst(namespace=NAMESPACE, cli_args=remap)
+    by_relay = AisleFirst(namespace=NAMESPACE, cli_args=remap, parameter_overrides=[
+        Parameter("pose_relay_topic", value="pose_relay_slow")])
+    executor = SingleThreadedExecutor()
+    for node in (fake, by_tf, by_relay):
+        executor.add_node(node)
+    try:
+        topics = [s.topic_name for s in by_relay.subscriptions]
+        assert not [t for t in topics if t.endswith(("/tf", "/tf_static"))]
+        assert not any(s.event_handlers for s in by_relay.subscriptions)
+        assert spin_until(executor, lambda: tf_pub.get_subscription_count() and
+                          relay_pub.get_subscription_count(), 5.0)
+        assert by_tf.position() is None and by_relay.position() is None  # 입력이 없으면 모른다
+        stored = []
+        keep = by_relay.tf.set_transform
+        by_relay.tf.set_transform = lambda t, who: (stored.append(t), keep(t, who))
+        # AMCL은 앞선 시각으로 낸다: 둘의 시각이 달라도 같은 값이어야 한다
+        for map_s, odom_s, x in ((10, 10, 0.3), (12, 11, 0.5), (12, 12, 0.9)):
+            both = (transform("map", "odom", map_s, 1.0, 2.0, 0.5 + 0.1 * map_s),
+                    transform("odom", "base_footprint", odom_s, x, -0.1))
+            before = by_tf.position()
+            tf_pub.publish(TFMessage(transforms=both))
+            relay_pub.publish(relay_msg.PoseRelay(map_to_odom=both[0], odom_to_base=both[1]))
+            assert spin_until(executor, lambda: by_tf.position() not in (None, before) and
+                              by_relay.position() == by_tf.position(), 5.0)
+        # 시각이 같은 변환(마지막 map -> odom)은 다시 넣지 않는다
+        assert [(t.child_frame_id, t.header.stamp.sec) for t in stored] == [
+            ("odom", 10), ("base_footprint", 10), ("odom", 12), ("base_footprint", 11),
+            ("base_footprint", 12)]
+    finally:
+        executor.shutdown()
+        for node in (by_tf, by_relay, fake):
+            node.destroy_node()

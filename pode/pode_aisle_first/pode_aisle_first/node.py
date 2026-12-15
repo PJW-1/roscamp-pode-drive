@@ -5,6 +5,7 @@
 people_wait(std_msgs/Bool)가 true인 동안은 사람을 기다리는 중으로 보고 진척 시간을 세지 않는다.
 받은 적이 없거나 마지막 메시지가 people_wait_timeout_s(2.0 s)보다 오래되면 기다림이 없는 것과 같다.
 people_wait_topic을 비우면 구독하지 않는다.
+pose_relay_topic을 주면 TF 대신 그 토픽(pode_pose_relay/PoseRelay)에서 위치를 받는다.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from rcl_interfaces.msg import Parameter as ParameterMsg
 from rcl_interfaces.msg import ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.duration import Duration
+from rclpy.event_handler import SubscriptionEventCallbacks
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -50,6 +52,8 @@ def _enabled(value: bool) -> ParameterMsg:
 
 
 class AisleFirst(Node):
+    _relay = False  # 자세 중계 모드(pose_relay_topic을 줬을 때)
+
     def __init__(self, **kwargs):
         super().__init__("aisle_first", **kwargs)
         declare = self.declare_parameter
@@ -79,7 +83,14 @@ class AisleFirst(Node):
         if not self.request_timeout_s > 0.0:
             raise ValueError(f"request_timeout_s must be > 0, got {self.request_timeout_s}")
         self.tf = Buffer()
-        self.tf_listener = TransformListener(self.tf, self)
+        relay = declare("pose_relay_topic", "").value
+        if relay:
+            from pode_pose_relay.msg import PoseRelay  # 이 패키지가 없어도 기본 모드는 돈다
+            self._relay = True
+            self._relay_stamps = {}  # 변환마다 마지막으로 넣은 시각
+            self.create_subscription(PoseRelay, relay, self._on_relay, 1)
+        else:
+            self.tf_listener = TransformListener(self.tf, self)
         self.set_client = self.create_client(SetParameters, SET_PARAMETERS)
         self.clear_client = self.create_client(ClearEntireCostmap, CLEAR)
         self.create_subscription(Path, PLAN, self._on_plan, 10)
@@ -92,7 +103,14 @@ class AisleFirst(Node):
             self.create_subscription(Bool, people_wait, self._on_people_wait, 10)
         self.create_timer(float(declare("tick_s", 0.2).value), self.tick)
         self.get_logger().info(f"aisle_first: {self.rules}, {self.global_frame} -> "
-                               f"{self.base_frame}, people_wait {people_wait or 'off'}")
+                               f"{self.base_frame}, people_wait {people_wait or 'off'}"
+                               + (f", pose {relay}" if relay else ""))
+
+    def create_subscription(self, *args, event_callbacks=None, **kwargs):
+        # 중계 모드: QoS 이벤트 처리기를 꺼서 깨어날 때마다 wait set에 들어가는 실체를 줄인다
+        if event_callbacks is None and self._relay:
+            event_callbacks = SubscriptionEventCallbacks(use_default_callbacks=False)
+        return super().create_subscription(*args, event_callbacks=event_callbacks, **kwargs)
 
     def now_s(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
@@ -124,6 +142,13 @@ class AisleFirst(Node):
         if goal_id is not None and goal_id != self.goal_id:
             self.goal_id = goal_id
             self.new_goal = True
+
+    def _on_relay(self, msg):
+        for t in (msg.map_to_odom, msg.odom_to_base):
+            # 시각이 같은 변환을 다시 넣으면 tf2가 매번 경고한다
+            if self._relay_stamps.get(t.child_frame_id) != t.header.stamp:
+                self._relay_stamps[t.child_frame_id] = t.header.stamp
+                self.tf.set_transform(t, "pose_relay")
 
     def position(self):
         try:
