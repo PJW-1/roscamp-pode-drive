@@ -260,7 +260,7 @@ def _turn(leg, r):
         return r
     p = leg.pose_at(tv)
     if p is not None:
-        e = leg.err(*p)
+        e = leg.err(tv, *p[1:])  # 계획은 넘김 시각 기준
         r['yaw_h_deg'] = math.degrees(p[3])
         if e:
             r['psi_h_deg'] = math.degrees(e[1])
