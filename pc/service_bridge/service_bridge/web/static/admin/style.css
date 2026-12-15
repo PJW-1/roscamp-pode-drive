@@ -145,6 +145,7 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 #cl-confirm { border-color: #ef4444; font-weight: 700; }
 .cl-count { margin-top: 12px; }
 .cl-note-input { width: 160px; height: 30px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.cl-guide { color: var(--sub); margin: 0 0 8px; }
 .cl-warn { color: var(--yellow); margin: 8px 0 0; }
 .cl-result { margin-top: 10px; }
 .cl-result p { margin: 2px 0; }

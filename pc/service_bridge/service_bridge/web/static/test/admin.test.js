@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
 import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -1062,4 +1062,23 @@ test("close: 시작 요청 키는 망 오류 뒤 같은 상태에서만 다시 �
   eq(closeRequestKey(lost, seen, () => "K-3").key, "K-3");
   eq(closeRequestKey(lost, closeStartSig(closeOf("CANCELLED", { close_id: 8 })), () => "K-4").key, "K-4");
   eq(closeStartSig(closeOf("CONFIRMED")), "start:7");
+});
+
+test("close: 실사 안내는 직접 세기 · 0의 뜻 · 저장 → 확정 순서를 알려 줌", () => {
+  ok(COUNT_GUIDE_TEXT.includes("직접 세어"), "선반에서 직접 셈");
+  ok(COUNT_GUIDE_TEXT.includes("0은"), "0의 뜻");
+  ok(COUNT_GUIDE_TEXT.includes("[저장]") && COUNT_GUIDE_TEXT.includes("[확정]"), "할 일 순서");
+});
+
+test("close: closeConfirmText 확정 전에 재고가 바뀔 상품을 보여 줌", () => {
+  const names = { 1: "미니멘토스", 2: "자유시간 Mini", 3: "M&M's" };
+  const counts = [{ product_id: 1, counted: true, has_diff: true }, { product_id: 2, counted: true, has_diff: false },
+    { product_id: 3, counted: true, has_diff: true }];
+  eq(closeConfirmText(counts, names, 0),
+    "마감을 확정하면 차이가 난 상품 2개(미니멘토스, M&M's)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+  eq(closeConfirmText([{ product_id: 2, counted: true, has_diff: false }], names, 0),
+    "차이가 난 상품이 없어 재고는 바뀌지 않습니다. 마감을 확정할까요?");
+  eq(closeConfirmText([{ product_id: 9, counted: true, has_diff: true }], names, 2),
+    "저장하지 않은 입력이 2줄 있습니다. 확정에는 저장한 값만 쓰입니다.\n"
+    + "마감을 확정하면 차이가 난 상품 1개(상품 9)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
 });

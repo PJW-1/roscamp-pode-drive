@@ -593,6 +593,20 @@ const BLOCKER_ACTION = {
 };
 export const RECOUNT_WARN_TEXT = `차이가 난 상품이 ${RECOUNT_WARN_PRODUCTS}개 이상입니다. 선반에서 한 번 더 세어 보고, `
   + "다르면 센 수량을 고쳐 [저장]하세요. 다시 세어도 같으면 차이 난 상품마다 사유를 고르고 [저장]한 뒤 [확정]합니다.";
+// 실사 표 위 안내: 장부 수량은 보여 주지 않으므로(블라인드) 무엇을 적는지와 순서를 알려 줌
+export const COUNT_GUIDE_TEXT = "선반에 있는 상품을 직접 세어 그 개수를 적습니다. 장부 수량은 일부러 보여 주지 않습니다. "
+  + "0은 선반에 하나도 없을 때만 적습니다. 다 적으면 [저장]하고, \"차이 있음\"이 뜬 상품은 다시 세어 보거나 사유를 고른 뒤 [확정]합니다.";
+
+// [확정] 전 확인 글: 재고가 바뀔 상품(저장된 차이)과 저장하지 않은 입력 줄 수
+export function closeConfirmText(counts, names, unsaved) {
+  const lines = [];
+  if (unsaved > 0) lines.push(`저장하지 않은 입력이 ${unsaved}줄 있습니다. 확정에는 저장한 값만 쓰입니다.`);
+  const diff = (counts || []).filter(c => c.has_diff).map(c => (names && names[c.product_id]) || `상품 ${c.product_id}`);
+  if (!diff.length) lines.push("차이가 난 상품이 없어 재고는 바뀌지 않습니다. 마감을 확정할까요?");
+  else lines.push(`마감을 확정하면 차이가 난 상품 ${diff.length}개(${diff.join(", ")})의 재고가 센 수량으로 바뀝니다.`,
+    "선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+  return lines.join("\n");
+}
 const OPEN_PHASES = ["WAIT_HOLD", "WAITING", "COUNTING"];
 
 // 진행 중인 마감이 있는가 (작업 모드를 바꿀 수 없는 때)

@@ -6,7 +6,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -405,8 +405,8 @@ function buildClosePanel() {
   const warn = h("p", "cl-warn", RECOUNT_WARN_TEXT);
   warn.id = "cl-warn";
   const cbtns = h("div", "cl-btns");
-  cbtns.append(clBtn("cl-save", "저장", onCloseSave), clBtn("cl-confirm", "확정", () => onCloseConfirm(null)));
-  count.append(table, warn, cbtns);
+  cbtns.append(clBtn("cl-save", "저장", onCloseSave), clBtn("cl-confirm", "확정", onCloseConfirmClick));
+  count.append(h("p", "cl-guide", COUNT_GUIDE_TEXT), table, warn, cbtns);
   const result = h("div", "cl-result"); result.id = "cl-result";
   const err = h("p", "cl-error"); err.id = "cl-error";
   box.append(btns, count, result, err);
@@ -469,6 +469,12 @@ function mergeCounts(old, items) {
   return Object.values(by);
 }
 // alerts = null이면 처음 보냄. 열린 알림에 막히면 알림마다 처리 사유를 고르는 창을 열고, 고른 뒤 새 키로 다시 보냄
+// [확정]: 재고가 바뀔 상품을 보여 주고 확인을 받은 뒤 보냄(알림 처리 뒤 다시 보낼 때는 묻지 않음)
+function onCloseConfirmClick() {
+  const unsaved = Object.values(cl.drafts).filter(d => d.touched).length;
+  if (!window.confirm(closeConfirmText(s.closeCounts, productNames(), unsaved))) return;
+  onCloseConfirm(null);
+}
 async function onCloseConfirm(alerts) {
   const r = await closeRequest("POST", `/${s.close.close_id}/confirm`, { alerts: alerts || [] }, `confirm:${JSON.stringify(alerts || [])}`);
   if (!r) return;
