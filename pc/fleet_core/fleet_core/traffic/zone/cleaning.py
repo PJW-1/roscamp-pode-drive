@@ -828,9 +828,12 @@ class Cleaning(CleanAvoid):
 
     def _clean_turn_result(self, robot, goal_id, success) -> None:
         """경로 다리 바로 서기 goal의 결과: 성공했을 때만 바로 섰다고 본다. 실패하면 다음 단계에서 다시 바로 선다."""
-        job = self._cleaners.get(robot)
-        if job is not None and job.home_turn_goal is not None and job.home_turn_goal == goal_id:
-            job.home_turn_goal, job.home_turned = None, bool(success)
+        job, m = self._cleaners.get(robot), self._robots.get(robot)
+        if job is None or job.home_turn_goal is None or job.home_turn_goal != goal_id:
+            return
+        # 지금 달리는 goal의 결과만 믿는다(비키기 등으로 거둔 goal의 늦은 결과는 버린다)
+        live = m is not None and m.goal is not None and m.goal.id == goal_id
+        job.home_turn_goal, job.home_turned = None, bool(success) and live
 
     def _clean_zones_left(self, m) -> None:
         """경로 다리가 쥔 구역을 운반 로봇과 같은 기준으로 놓는다. 바닥 구역은 남긴다."""

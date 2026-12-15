@@ -226,7 +226,7 @@ def test_route_legs_marks_the_turn_only_when_the_goal_is_sent(monkeypatch):
 
 
 def _turning():
-    """경로 다리: 입구 둘레(5 cm 밖)에서 마커 반대쪽을 본 청소 로봇."""
+    """경로 다리: 집으로 오다(BACK) 입구 둘레(5 cm 밖)에서 마커 반대쪽을 보고 선 청소 로봇."""
     w = HomeDockWorld()
     w.params = replace(w.params, clean_route_legs=True)
     w.t = ZoneTraffic(w.site, w.params, list(w.starts), lambda: w.now, cleaners=(CLEANER_NAME,))
@@ -235,6 +235,7 @@ def _turning():
     front = w.site.fronts[w.t._clean_plan.home]
     x, y = w.site.node_pose(front.node)
     m.x, m.y, m.yaw = x + 0.08, y, front.yaw + math.pi
+    job.stage = "back"
     return w, m, job
 
 
@@ -264,6 +265,23 @@ def test_route_legs_docks_after_a_turn_goal_that_succeeded():
     _turn_result(w, m, True)
     assert job.home_turned is True
     assert w.t._home_turn(m, job) is False
+    # 다음 단계는 집 칸 들어가기: 입구 다리를 마치고, 다음 tick에 Dock을 부른다
+    assert w.t._clean_route(m, job) is False
+    assert job.stage == "bay_in"
+    w.out += w.t.tick()
+    assert w.docks()
+
+
+def test_route_legs_ignores_a_late_result_of_a_withdrawn_turn_goal():
+    """비키기 등으로 거둔 바로 서기 goal의 늦은 성공 결과는 바로 섰다고 보지 않는다(Codex 12-15)."""
+    w, m, job = _turning()
+    assert w.t._clean_route(m, job) is True
+    old = m.goal.id
+    w.t._clear_goal(m)  # 다른 goal로 바뀌거나 거둬졌다
+    w.t.on_move_result(CLEANER_NAME, old, True, "")
+    w.out += w.t.take_output()
+    assert job.home_turned is False and job.home_turn_goal is None
+    assert w.t._home_turn(m, job) is True  # 다시 바로 서야 한다
 
 
 def test_route_legs_counts_two_failed_turns_as_a_home_dock_failure():
