@@ -57,3 +57,36 @@ stopped
 stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand2_on
 stop.sh 0, bag 0
 16:53:55 pode3 남은 프로세스 0
+16:54:58 == 서 있기 11f4de1d5, 로봇 9db52cf5 temp=53.5'C 
+16:54:58 == 칸 off (시연 프로필 그대로)
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_off (pid 12054), log logs/bag_1215_s3stand_p2_off.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 12202), log /home/pinky/nav2fleet_real/logs/launch_165506.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+16:55:33 pode2 IDLE
+17:00:17 칸 off 끝: state 'IDLE', csv 40651 줄
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_off
+stop.sh 0, bag 0
+17:00:23 다음 칸 전에 60 s 쉼
+17:01:23 == 칸 on NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_on (pid 13158), log logs/bag_1215_s3stand_p2_on.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 13298), log /home/pinky/nav2fleet_real/logs/launch_170131.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+bringup joint_states moved to an unused name (no empty tf)
+cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true
+17:02:03 pode2 IDLE
+17:06:42 칸 on 끝: state 'IDLE', csv 40651 줄
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_on
+stop.sh 0, bag 0
+17:06:59 == 서 있기 끝 rc 0, 남은 프로세스 0
