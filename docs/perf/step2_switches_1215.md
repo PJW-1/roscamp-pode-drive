@@ -56,7 +56,7 @@
 |---|---|
 | `pode_fsm` 전체 | 757 통과, 6 건너뜀(옛 레인 지도용이라 전부터 건너뛰던 것) |
 | `pode_pose_relay` · `pode_cmd_watchdog` · `pode_aisle_first` · `pode_nav_config` | 6 · 18 · 37 · 219 통과 |
-| `tools/test`의 `test_real_pode` · `test_real_pode_rl` · `test_bag_record` | 작업공간 없이 431 통과 · 3 건너뜀. 작업공간을 연결하니 건너뛰던 시험에서 결함이 나와 고침(아래) |
+| `tools/test`의 `test_real_pode` · `test_real_pode_rl` · `test_bag_record` | 작업공간을 연결해 435 통과, 건너뜀 0. 그 전에는 작업공간 없이 돌려 3건을 건너뛰었고, 거기서 결함이 나와 고쳤다(아래) |
 | `transport_cleaner/test_robots.sh` | 179 통과, 실패 0 |
 | `tools/ci/check_contract.py` | 심각 0 |
 
