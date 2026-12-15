@@ -21,4 +21,6 @@ fi
 if pgrep -g "$pid" > /dev/null; then
   echo "still alive after 20 s: $(pgrep -g "$pid" -l | tr '\n' ' ')"; exit 1
 fi
+# 내린 시각: start.sh가 바로 다시 띄우지 않고 START_REST_S만큼 쉬는 데 쓴다
+date +%s > logs/stopped_at
 echo "stopped"

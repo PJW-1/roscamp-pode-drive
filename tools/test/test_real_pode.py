@@ -399,6 +399,72 @@ def test_start_refuses_bad_plan_keep(tmp_path):
     assert args is None
 
 
+# ---- start.sh: stop.sh가 내린 지 START_REST_S가 안 됐으면 기다렸다 띄운다(12-15 내린 직후 다시 띄우기 실패) ----
+def _start_after_stop(tmp_path, ago, extra, stop_during=None):
+    """logs/stopped_at을 ago초 전으로 두고 진짜 start.sh를 돌린다. stop_during초 뒤 정지 기록을 덧붙인다."""
+    kit = tmp_path / "kit"
+    (kit / "logs").mkdir(parents=True)
+    for name in ("start.sh", "env.sh", "net.sh"):
+        shutil.copy(KIT / name, kit)
+    (kit / "make_params.py").write_text("print('params ok')\n")
+    if ago is not None:
+        (kit / "logs/stopped_at").write_text(f"{int(time.time()) - ago}\n")
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    seen = tmp_path / "ros2.args"
+    (fake / "ros2").write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{seen}"\n')
+    (fake / "ros2").chmod(0o755)
+    env = {"PATH": f"{fake}:/usr/bin:/bin", **_robot_home(tmp_path), **extra}
+    proc = subprocess.Popen(["bash", str(kit / "start.sh"), "pode1", "0.12", "0.10", "1.5708"],
+                            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    t0 = time.monotonic()
+    if stop_during is not None:
+        time.sleep(stop_during)
+        with open(kit / "logs/estop.log", "a") as f:
+            f.write(f"\n{int(time.time())}\n")
+    out, _ = proc.communicate(timeout=30)
+    took = time.monotonic() - t0
+    for _ in range(50):
+        if seen.exists() and seen.read_text().strip():
+            break
+        time.sleep(0.1)
+    return proc.returncode, out, took, seen.exists()
+
+
+def test_start_waits_out_the_rest_after_a_recent_stop(tmp_path):
+    # 기록은 초 단위라 실제로 기다리는 시간은 2 ~ 3 s
+    rc, out, took, launched = _start_after_stop(tmp_path, 0, {"START_REST_S": "3"})
+    assert rc == 0, out
+    assert "waiting" in out
+    assert took >= 1.8
+    assert launched
+
+
+@pytest.mark.parametrize("ago, extra", [(None, {}), (100, {}), (0, {"START_REST_S": "0"}),
+                                        (-50, {"START_REST_S": "3"})])
+def test_start_does_not_wait(tmp_path, ago, extra):
+    # 기록 없음 · 오래전 · 끔 · 시계가 거꾸로 간 기록은 기다리지 않는다
+    rc, out, took, launched = _start_after_stop(tmp_path, ago, extra)
+    assert rc == 0, out
+    assert "waiting" not in out
+    assert launched
+
+
+def test_start_gives_up_when_a_stop_is_recorded_while_waiting(tmp_path):
+    rc, out, took, launched = _start_after_stop(tmp_path, 0, {"START_REST_S": "20"}, stop_during=1.0)
+    assert rc == 3, out
+    assert "not started" in out
+    assert took < 10
+    assert not launched
+
+
+def test_start_refuses_bad_rest(tmp_path):
+    rc, out, _, launched = _start_after_stop(tmp_path, None, {"START_REST_S": "1.5"})
+    assert rc == 2
+    assert "bad START_REST_S" in out
+    assert not launched
+
+
 def test_launch_default_does_not_wrap_fsm():
     _need_launch()
     from launch.actions import GroupAction, IncludeLaunchDescription

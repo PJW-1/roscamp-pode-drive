@@ -28,6 +28,7 @@
 #   NO_JSP=1일 때만 받는다)
 # CPU 줄이기(모두 기본 끔): POSE_RELAY=1(자세 중계, pode_pose_relay), FSM_LEAN=1(pode_fsm 타이머 하나로),
 #   WATCHDOG_CPP=1(cmd_vel 감시 C++ 판, pode_cmd_watchdog), NAV_LEAN=1(Nav2 bond 배달 줄이기). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다
+# stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -273,6 +274,25 @@ for need in $leanpkg; do
   [ -n "$found" ] || { echo "${need%%:*}=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select $pkg); not started"; exit 1; }
 done
+# 내린 바로 뒤에 다시 띄우면 launch가 Nav2 컨테이너를 못 찾아 노드가 하나도 안 실리는 일이 있다
+# (12-15 pode2: 쉼 0 s 8번 중 4번, 40 s 쉼 6번 모두 뜸. results/2026-12-15/perf_step3/raw/ds_start_rest.csv).
+# stop.sh가 실제로 내렸을 때 남긴 시각(logs/stopped_at)에서 START_REST_S(기본 40 s, 0이면 안 기다림)가 지나지 않았으면 남은 만큼 기다린다.
+# 기다리는 동안 정지 기록(logs/estop.log)이 늘면 출발하지 않는다(robots.sh stop이 다녀간 것)
+rest=${START_REST_S:-40}
+[[ $rest =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad START_REST_S: use whole seconds (0 = no wait)"; exit 2; }
+st=$(cat logs/stopped_at 2>/dev/null)
+if [ "$rest" -gt 0 ] && [[ $st =~ ^[0-9]+$ ]]; then
+  since=$(( $(date +%s) - st ))
+  if [ "$since" -ge 0 ] && [ "$since" -lt "$rest" ]; then
+    echo "last stop was ${since}s ago: waiting $((rest - since))s before launch (START_REST_S=$rest)"
+    e0=$(stat -c %s logs/estop.log 2>/dev/null || echo 0)
+    while [ $(( $(date +%s) - st )) -lt "$rest" ]; do
+      sleep 1
+      [ "$(stat -c %s logs/estop.log 2>/dev/null || echo 0)" = "$e0" ] \
+        || { echo "a stop was recorded while waiting: not started"; exit 3; }
+    done
+  fi
+fi
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
 # launch에는 잠금 fd를 넘기지 않는다
