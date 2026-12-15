@@ -45,6 +45,9 @@ class SwitchState:
     started_at: float
 
 
+_current: SwitchState | None = None   # 진행 중인 전환 (전환 쪽이 채울 때까지 None, 7회차 C-1a)
+
+
 def current_switch():
     """지금 진행 중인 전환 상태를 돌려준다. 없으면 None. (마감 설계 9-1 ①)
 
@@ -57,7 +60,7 @@ def current_switch():
     - 둘 자리(브리지 프로세스 안 · DB)는 C-15 나머지 구현 때 정한다. DB에 두면 스키마가 바뀌므로 7회차 DB 층
       고침(마감 설계 9-4)과 함께 본다. 브리지가 다시 켜지면 전환 상태를 잃는지도 그때 적는다.
     """
-    raise NotImplementedError("C-15 나머지: 전환 상태 자리")
+    return _current
 
 
 def begin_switch(conn, to_mode: str, account_id: int):

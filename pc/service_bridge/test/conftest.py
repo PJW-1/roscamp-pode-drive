@@ -68,6 +68,20 @@ def conn(test_db):
 
 
 @pytest.fixture
+def conn_factory(test_db):
+    """같은 시험 DB에 연결을 더 연다(autocommit). 시험이 끝나면 모두 닫는다."""
+    opened = []
+
+    def make() -> psycopg.Connection:
+        c = psycopg.connect(_dsn(test_db), autocommit=True)
+        opened.append(c)
+        return c
+    yield make
+    for c in opened:
+        c.close()
+
+
+@pytest.fixture
 def seeded(conn):
     """USER 계정 하나와 시험 상품 다섯 개(재고 20, seed.PRODUCTS). setup_db와 같은 seed."""
     return seed(conn)

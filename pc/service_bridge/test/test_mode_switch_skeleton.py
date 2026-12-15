@@ -3,7 +3,6 @@ import pytest
 from service_bridge.core import mode_switch as ms
 
 STEPS = [
-    (ms.current_switch, ()),
     (ms.begin_switch, (None, "TEST", 1)),
     (ms.pause_for_switch, (None, 1)),
     (ms.switch_waiting, (None, "RUNNING", True)),
@@ -19,3 +18,7 @@ STEPS = [
 def test_every_step_is_not_implemented_yet(fn, args):
     with pytest.raises(NotImplementedError):
         fn(*args)
+
+
+def test_current_switch_is_none_by_default():
+    assert ms.current_switch() is None
