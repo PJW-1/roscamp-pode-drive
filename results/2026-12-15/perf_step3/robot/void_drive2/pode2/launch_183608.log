@@ -1,0 +1,72 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-15-18-36-09-785779-raspi-22373
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [22409]
+[INFO] [sllidar_node-2]: process started with pid [22410]
+[INFO] [bringup-3]: process started with pid [22411]
+[INFO] [battery_publisher-4]: process started with pid [22412]
+[INFO] [cmd_watchdog-5]: process started with pid [22413]
+[INFO] [component_container_isolated-6]: process started with pid [22414]
+[INFO] [peer_obstacles-7]: process started with pid [22415]
+[INFO] [pode_fsm_node-8]: process started with pid [22416]
+[sllidar_node-2] [INFO] [1797327375.233928646] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[cmd_watchdog-5] [INFO] [1797327375.287039920] [cmd_watchdog]: watching /pode2/cmd_vel
+[robot_state_publisher-1] [INFO] [1797327375.389076046] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797327375.747947222] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-2] [INFO] [1797327375.748094849] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797327375.748135607] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797327375.750978295] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797327375.751116182] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797327376.015235893] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797327379.775352460] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797327379.782698028] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797327379.786102983] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797327379.790929375] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797327379.797850598] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797327380.845102951] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/pose_relay' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797327381.853689725] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797327381.857910462] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797327381.868115846] [pode2.pinky_bringup]: Initial Encoder read: L=14, R=2990. Controller is responsive.
+[bringup-3] [INFO] [1797327382.096754291] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-8] [INFO] [1797327382.445292123] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-8] [INFO] [1797327384.001548684] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[pode_fsm_node-8] [INFO] [1797327387.513876783] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-8] [INFO] [1797327390.431313474] [pode2.pode_fsm]: start pose trusted: score 0.80 over 41 beams at (0.12, 0.10, 90 deg)
+[pode_fsm_node-8] [INFO] [1797327538.342208361] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327538.566305401] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327538.738810914] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327538.964290576] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327549.784132814] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327564.971456652] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327565.159669894] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327565.372132502] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327565.536548962] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327565.740134586] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327565.938596250] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327566.136376852] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327566.356834868] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327566.572011982] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327568.765196317] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327568.961006048] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327569.171114978] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797327569.334990985] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797327569.687674834] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-6] [WARN] [1797327571.714072440] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.59) to (0.12, 0.24): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797327571.714309288] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797327571.839162146] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0305 Hz.
+[component_container_isolated-6] [WARN] [1797327572.013738622] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797327572.606254463] [pode2.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.4969 Hz

@@ -98,3 +98,13 @@ stop.sh 0, bag 0
 17:13:48 == 준비 통과
 17:14:14 == 관제 시작 1215_s3drive
 17:15:35 사용자 지시로 모두 내림(pode3은 사용자가 끔)
+18:35:59 == 주행 준비 1215_s3drive2: pode2 pode3, NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+18:36:00 pode2 9db52cf5 temp=55.5'C throttled=0x0 
+18:36:01 pode3 9db52cf5 temp=37.9'C throttled=0x0 
+18:37:59 pode2 camera 17.180 Hz, state 'IDLE'
+18:38:13 pode3 camera 17.178 Hz, state 'IDLE'
+18:38:14 == 준비 통과
+18:38:15 == 관제 시작 1215_s3drive2
+18:44:27 pode2 남은 프로세스 0, bag 20M
+18:44:35 pode3 남은 프로세스 0, bag 14M
+18:44:35 == 내림 끝
