@@ -1773,3 +1773,183 @@ def test_a_launch_without_the_keeper_argument_keeps_the_kept_plan_topic():
     given = {k: perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
              for k, v in include.launch_arguments}
     assert given["move_plan_source_topic"] == "plan_kept"
+
+
+# ---- joint_state_publisher 끄기(12-15): 기본 켬, false면 bringup을 jsp만 빼고 펼친다 ----
+# 핑키 bringup_robot.launch.xml · upload_robot.launch.py(실물 pode3에서 읽음)의 값. false 펼침은 이 값과 같아야 한다
+PINKY_LIDAR_ARGS = {"serial_port": "/dev/ttyS0", "frame_id": "rplidar_link", "inverted": "false",
+                    "angle_compensate": "true", "scan_mode": "DenseBoost"}
+
+
+def _bringup_group(jsp=None):
+    """제조사 bringup GroupAction의 안쪽 액션과 그 범위의 문맥(패키지 경로는 대역)."""
+    import importlib.util
+    _need_launch()
+    from launch import LaunchContext
+    from launch.actions import GroupAction
+    from launch.substitutions import TextSubstitution
+    spec = importlib.util.spec_from_file_location("real_pode_launch_jsp", KIT / "real_pode.launch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.get_package_share_directory = lambda name: "/nonexistent/" + name
+    if hasattr(mod, "FindPackageShare"):
+        mod.FindPackageShare = lambda name: TextSubstitution(text="/share/" + name)
+    ld = mod.generate_launch_description()
+    group = next(a for a in ld.entities if isinstance(a, GroupAction))
+    ctx = LaunchContext()
+    ctx.launch_configurations.update(namespace="pode3")
+    if jsp is not None:
+        ctx.launch_configurations["joint_state_publisher"] = jsp
+    return ld, list(group._GroupAction__actions), ctx  # 무리에 적은 액션 그대로(범위 액션 없이)
+
+
+def _where(include, ctx):
+    from launch.utilities import perform_substitutions
+    src = include.launch_description_source
+    return perform_substitutions(ctx, src._LaunchDescriptionSource__location)
+
+
+def _on(action, ctx):
+    return action.condition is None or action.condition.evaluate(ctx)
+
+
+def test_launch_declares_joint_state_publisher_default_true():
+    assert _declared_default("joint_state_publisher") == "true"
+
+
+def test_launch_jsp_true_keeps_the_bringup_include_as_it_was():
+    _need_launch()
+    from launch.actions import IncludeLaunchDescription, SetLaunchConfiguration
+    from launch.utilities import perform_substitutions
+    from launch_ros.actions import Node, PushRosNamespace, SetRemap
+    _, inner, ctx = _bringup_group("true")
+    live = [a for a in inner if _on(a, ctx)]
+    assert [type(a) for a in live] == [PushRosNamespace, SetRemap, SetRemap, SetLaunchConfiguration,
+                                       IncludeLaunchDescription]
+    inc = live[-1]
+    assert _where(inc, ctx) == "/nonexistent/pinky_bringup/launch/bringup_robot.launch.xml"
+    assert list(inc.launch_arguments) == []
+    assert perform_substitutions(ctx, live[3].name) == "namespace"
+    assert perform_substitutions(ctx, live[3].value) == ""
+    assert not any(isinstance(a, Node) for a in live)
+
+
+def _s(ctx, value):
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    return None if value is None else perform_substitutions(ctx, normalize_to_list_of_substitutions(value))
+
+
+def _node(nodes, executable):
+    ctx = nodes[0][1]
+    hit = [n for n, _ in nodes if _s(ctx, n.node_executable) == executable]
+    assert len(hit) == 1, executable
+    return hit[0]
+
+
+def _params(node, ctx):
+    """Node 파라미터를 launch_ros가 노드에 넘기는 값으로 푼다(robot_description은 xacro 명령 글자로)."""
+    from launch.substitutions import Command
+    from launch.utilities import perform_substitutions
+    from launch_ros.utilities import evaluate_parameters
+    out = []
+    for p in node._Node__parameters:
+        if isinstance(p, dict):
+            p = dict(p)
+            for key in [k for k in p if _s(ctx, list(k)) == "robot_description"]:
+                (cmd,) = p.pop(key)
+                assert isinstance(cmd, Command)
+                out.append({"robot_description(cmd)": perform_substitutions(ctx, cmd.command)})
+        out.extend(evaluate_parameters(ctx, [p]))
+    return out
+
+
+def test_launch_jsp_false_expands_the_bringup_without_jsp():
+    _need_launch()
+    from launch.actions import GroupAction, IncludeLaunchDescription, SetLaunchConfiguration
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    from launch_ros.actions import Node, PushRosNamespace, SetRemap
+    _, inner, ctx = _bringup_group("false")
+    live = [a for a in inner if _on(a, ctx)]
+    # 범위(이름공간 · tf remap · namespace "")는 그대로, bringup xml은 넣지 않는다
+    assert [type(a) for a in live[:4]] == [PushRosNamespace, SetRemap, SetRemap, SetLaunchConfiguration]
+    live[3].execute(ctx)  # 무리 안의 namespace ""를 문맥에 건다(launch가 펼친 것보다 먼저 한다)
+    assert ctx.launch_configurations["namespace"] == ""
+    rest = []
+    for a in live[4:]:  # 펼친 것이 범위 없는 무리면 그 안을 본다
+        if isinstance(a, GroupAction):
+            assert a._GroupAction__scoped is False
+            rest.extend(a._GroupAction__actions)
+        else:
+            rest.append(a)
+    rest = [a for a in rest if _on(a, ctx)]
+    includes = [a for a in rest if isinstance(a, IncludeLaunchDescription)]
+    nodes = [(a, ctx) for a in rest if isinstance(a, Node)]
+    assert len(includes) == 1 and len(nodes) == 3 and len(rest) == 4
+    # 라이다
+    lidar = includes[0]
+    assert _where(lidar, ctx) == "/share/sllidar_ros2/launch/sllidar_c1_launch.py"
+    got = {perform_substitutions(ctx, normalize_to_list_of_substitutions(k)):
+           perform_substitutions(ctx, normalize_to_list_of_substitutions(v))
+           for k, v in lidar.launch_arguments}
+    assert got == PINKY_LIDAR_ARGS
+    # jsp 없음
+    exes = sorted(_s(ctx, n.node_executable) for n, _ in nodes)
+    assert exes == ["battery_publisher", "bringup", "robot_state_publisher"]
+    # robot_state_publisher: upload_robot.launch.py(namespace "", is_sim false, cam_tilt_deg 0)와 같은 값
+    rsp = _node(nodes, "robot_state_publisher")
+    assert _s(ctx, rsp.node_package) == "robot_state_publisher"
+    assert _s(ctx, rsp._Node__node_name) == "robot_state_publisher"
+    assert _s(ctx, rsp._Node__node_namespace) == ""
+    assert _params(rsp, ctx) == [
+        {"robot_description(cmd)": "xacro /share/pinky_description/urdf/robot.urdf.xacro"
+                                   " namespace:= is_sim:=false cam_tilt_deg:=0"},
+        {"ignore_timestamp": False, "use_sim_time": False, "frame_prefix": ""}]
+    # bringup: params 파일 다음에 바퀴 두 값(xml이 넘기는 순서 · 형)
+    br = _node(nodes, "bringup")
+    assert _s(ctx, br.node_package) == "pinky_bringup"
+    assert br._Node__node_name is None and br._Node__node_namespace is None
+    params = _params(br, ctx)
+    assert params[1:] == [{"wheel_radius": 0.027}, {"wheel_separation": 0.0961}]
+    assert len(params) == 3 and str(params[0]) == "/share/pinky_bringup/config/pinky_params.yaml"
+    bat = _node(nodes, "battery_publisher")
+    assert _s(ctx, bat.node_package) == "pinky_bringup"
+    assert bat._Node__node_name is None and bat._Node__parameters == []
+
+
+def test_launch_jsp_false_keeps_shutdown_and_the_rest_of_the_launch():
+    _need_launch()
+    from launch.actions import RegisterEventHandler
+    ld_t, _, _ = _bringup_group("true")
+    ld_f, _, _ = _bringup_group("false")
+    assert [type(a) for a in ld_t.entities] == [type(a) for a in ld_f.entities]
+    assert any(isinstance(a, RegisterEventHandler) for a in ld_f.entities)
+
+
+@pytest.mark.parametrize("extra, want", [({}, []), ({"NO_JSP": ""}, []), ({"NO_JSP": "0"}, []),
+                                         ({"NO_JSP": "1"}, ["joint_state_publisher:=false"]),
+                                         ({"NO_JSP": "1", "CLEANER": "1"},
+                                          ["joint_state_publisher:=false"])])
+def test_start_no_jsp(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("joint_state_publisher:=")] == want
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1", "false"])
+def test_start_refuses_bad_no_jsp(tmp_path, value):
+    run, args = _start_args(tmp_path, {"NO_JSP": value})
+    assert run.returncode == 2 and "bad NO_JSP" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+def test_no_motion_start_refuses_no_jsp(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", NO_JSP="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take NO_JSP" in run.stdout
+
+
+@pytest.mark.parametrize("value", ["", "0"])
+def test_no_motion_start_accepts_no_jsp_off(tmp_path, value):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", NO_JSP=value)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert not any(a.startswith("joint_state_publisher") for a in argv)

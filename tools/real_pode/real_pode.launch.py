@@ -18,14 +18,15 @@ from launch.actions import (
     SetLaunchConfiguration,
     Shutdown,
 )
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import (
     AnyLaunchDescriptionSource,
     PythonLaunchDescriptionSource,
 )
-from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import PushRosNamespace, SetParameter, SetRemap
+from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution, TextSubstitution
+from launch_ros.actions import Node, PushRosNamespace, SetParameter, SetRemap
+from launch_ros.substitutions import FindPackageShare
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -79,6 +80,42 @@ def _fsm(context):
         scoped.append(SetParameter("controller_id", FOLLOW_WALL))
     out.append(GroupAction([*scoped, include]) if scoped else include)
     return out
+
+
+def _bringup_without_jsp():
+    """핑키 bringup_robot.launch.xml을 joint_state_publisher만 빼고 펼친다(값은 원본과 같다).
+
+    jsp는 바퀴 · 캐스터 프레임 4개만 내고 한 코어의 16.7 %를 쓴다(12-15 실물 pode3).
+    """
+    text = TextSubstitution
+    # upload_robot.launch.py의 robot_state_publisher(namespace "", is_sim false, cam_tilt_deg 0)
+    rsp = Node(
+        package="robot_state_publisher", executable="robot_state_publisher",
+        name="robot_state_publisher", namespace=LaunchConfiguration("namespace"),
+        parameters=[{
+            "ignore_timestamp": False,
+            "use_sim_time": text(text="false"),
+            "robot_description": Command([
+                "xacro ",
+                PathJoinSubstitution([FindPackageShare("pinky_description"), "urdf/robot.urdf.xacro"]),
+                " namespace:=", text(text=""),
+                " is_sim:=", text(text="false"),
+                " cam_tilt_deg:=", text(text="0")]),
+            "frame_prefix": [text(text="")],
+        }])
+    lidar = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(PathJoinSubstitution(
+            [FindPackageShare("sllidar_ros2"), "launch", "sllidar_c1_launch.py"])),
+        launch_arguments={"serial_port": "/dev/ttyS0", "frame_id": "rplidar_link",
+                          "inverted": "false", "angle_compensate": "true",
+                          "scan_mode": "DenseBoost"}.items())
+    bringup = Node(
+        package="pinky_bringup", executable="bringup",
+        parameters=[PathJoinSubstitution([FindPackageShare("pinky_bringup"), "config",
+                                          "pinky_params.yaml"]),
+                    {"wheel_radius": text(text="0.027")}, {"wheel_separation": text(text="0.0961")}])
+    battery = Node(package="pinky_bringup", executable="battery_publisher")
+    return [rsp, lidar, bringup, battery]
 
 
 def generate_launch_description():
@@ -145,6 +182,9 @@ def generate_launch_description():
                                           " 통로로 가 보고, 5 s 동안 0.05 m 못 가면 켜서"
                                           " 돌아간다(pode_aisle_first가 깔려 있어야)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
+        DeclareLaunchArgument("joint_state_publisher", default_value="true",
+                              description="false면 제조사 bringup을 joint_state_publisher만 빼고"
+                                          " 펼친다(바퀴 · 캐스터 프레임 4개가 빠진다)"),
         # ---- 제조사 bringup ----
         GroupAction([
             PushRosNamespace(ns),
@@ -154,7 +194,11 @@ def generate_launch_description():
             # namespace를 붙인다). 우리 값이 그리로 새면 안 된다
             SetLaunchConfiguration("namespace", ""),
             IncludeLaunchDescription(AnyLaunchDescriptionSource(
-                str(bringup / "launch" / "bringup_robot.launch.xml"))),
+                str(bringup / "launch" / "bringup_robot.launch.xml")),
+                condition=IfCondition(arg("joint_state_publisher"))),
+            # 같은 범위 안에서 펼친다(scoped=False: 위 이름공간 · remap · namespace ""를 그대로 쓴다)
+            GroupAction(_bringup_without_jsp(), scoped=False,
+                        condition=UnlessCondition(arg("joint_state_publisher"))),
         ]),
         # ---- cmd_vel 감시 ----
         ExecuteProcess(cmd=["python3", str(HERE / "cmd_watchdog.py"), ["/", ns, "/cmd_vel"]],

@@ -8,6 +8,7 @@
 #                         # NAV_CTL · NAV_PLANNER · LOCAL_INFLATION을 주면 운반 로봇 start.sh 명령 앞에 붙인다(청소 로봇은 CLEANER_NAV=1일 때만)
 #                         # 청소 로봇(CLEANER)은 길 유지(PLAN_KEEP)를 끈 채 켠다. CLEANER_PLAN_KEEP=1이면 켠 채(운반 로봇과 같게)
 #                         # AISLE_FIRST=1이면 운반 로봇 start.sh 명령 앞에 AISLE_FIRST=1을 붙인다(청소 로봇은 안 받음, 로봇 start.sh의 스위치)
+#                         # NO_JSP=1이면 운반 · 청소 로봇 모두의 start.sh 명령 앞에 NO_JSP=1을 붙인다(joint_state_publisher 끔)
 #                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
@@ -75,6 +76,8 @@ nav_env() {
   NV= NVK=
   # AISLE_FIRST는 운반 로봇만 받는다(CLEANER_NAV와 상관없음). 1일 때만 붙인다
   [ "$1" != "$CLEANER" ] && [ "${AISLE_FIRST:-}" = 1 ] && { NV+="AISLE_FIRST=1 "; NVK+=" AISLE_FIRST"; }
+  # NO_JSP는 청소 로봇까지 모두 받는다. 1일 때만 붙인다
+  [ "${NO_JSP:-}" = 1 ] && { NV+="NO_JSP=1 "; NVK+=" NO_JSP"; }
   [ "$1" = "$CLEANER" ] && [ "${CLEANER_NAV:-}" != 1 ] && return 0
   for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION; do
     [ -n "${!v:-}" ] && { NV+="$v=${!v} "; NVK+=" $v"; }
@@ -237,6 +240,8 @@ case ${1:-} in
     case ${CLEANER_NAV-} in ''|0|1) ;; *) echo "bad CLEANER_NAV: use 1 (or unset/0)"; exit 2 ;; esac
     # AISLE_FIRST: 운반 로봇 start.sh의 통로 먼저 스위치(로봇 start.sh가 AISLE_FIRST=1|0을 받는다)
     case ${AISLE_FIRST-} in ''|0|1) ;; *) echo "bad AISLE_FIRST: use 0 or 1 (or unset)"; exit 2 ;; esac
+    # NO_JSP: 로봇 start.sh의 joint_state_publisher 끄기 스위치(운반 · 청소 로봇 모두)
+    case ${NO_JSP-} in ''|0|1) ;; *) echo "bad NO_JSP: use 0 or 1 (or unset)"; exit 2 ;; esac
     # BAG_COSTMAP=1이면 로봇 bag_record.sh 명령 앞에 붙인다(ssh는 PC 환경 변수를 넘기지 않는다)
     case ${BAG_COSTMAP-} in
       ''|0) BC= ;;
@@ -275,7 +280,7 @@ PY
     echo "관제 params 확인: $PARAM_NOTE"
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
-      "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), bag costmap $([ -n "$BC" ] && echo 켬 || echo 끔)"
+      "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([ -n "$BC" ] && echo 켬 || echo 끔)"
     each nav_pre_one || { echo "주행 · bag 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then
       each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; }
