@@ -1,0 +1,2 @@
+name,kind,t0,t1,dur_s,rot,rot_start,rot_s,rot_dir,handover,yaw_h_deg,psi_h_deg,over_deg,over_at,wob_n,wob_max_deg,hes_n,hes_max_s,hes_at,stop10_n,rerot_n,rerot_at,gap_cm,gap_x,gap_th_deg,line_west_cm,line_east_cm,line_wob
+1215_rot_a_q2,turn,1797297626.453,1797297638.085,11.63,있음,0.13,2.24,-,2.37,5.99,-4.80,0.00,,0,0.00,0,0.00,,0,0,,,,,,,

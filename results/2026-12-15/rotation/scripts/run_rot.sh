@@ -44,17 +44,17 @@ finish() {
     rs './bag_record.sh stop' 2>&1 | tee -a "$log"
     rs './stop.sh' 2>&1 | tee -a "$log"
     sleep 2
-    # stop.sh 뒤에 남은 ROS 프로세스는 pid로 내린다(이름 패턴으로 죽이지 않는다)
+    # stop.sh 뒤에 남은 ROS 프로세스(--ros-args · ros2 launch가 붙은 것만)는 pid로 내린다.
+    # 로봇 시스템 서비스(battery_buzzer 등)는 건드리지 않는다
     left=$(ssh "${SSH[@]}" "$R" 'bash -s' <<'EOS'
-ps -eo pid=,args= | grep -E "ros2|nav2|pode_|_node|component_container|joint_state|robot_state|sllidar|bringup|battery" \
-  | grep -vE "grep|bash -s|bash -c|sshd" | awk '{print $1}' | tr '\n' ' '
+ps -eo pid=,args= | grep -E -- "--ros-args|ros2 launch" | grep -vE "grep|bash -s|bash -c|sshd" | awk '{print $1}' | tr '\n' ' '
 EOS
 )
     if [ -n "${left// /}" ]; then
       say "stop.sh 뒤 남음: $left → TERM, 5 s 뒤 KILL"
       rs "kill -TERM $left 2>/dev/null; sleep 5; kill -KILL $left 2>/dev/null; true"
     fi
-    say "로봇 ROS 프로세스: $(rs 'ps -eo args= | grep -cE "[r]os2|[n]av2|[p]ode_|[c]omponent_container|[s]llidar"')"
+    say "로봇 ROS 프로세스: $(rs 'ps -eo args= | grep -cE -- "[-]-ros-args|[r]os2 launch"')"
     rs "ls -t logs/launch_*.log | head -1" > "$runs/launch_name_$TAG.txt"
     scp -q "${SSH[@]}" "$R:nav2fleet_real/$(cat "$runs/launch_name_$TAG.txt")" "$here/../robot/launch_$TAG.log"
     scp -rq "${SSH[@]}" "$R:nav2fleet_real/bags/$TAG" "$here/../robot/" && say "bag 가져옴: robot/$TAG"

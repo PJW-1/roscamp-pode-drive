@@ -6,7 +6,7 @@
   rot_leg.py --ns pode3 select FollowPathGoal
 
 고정 길은 pode_fsm과 같은 모양으로 만든다(core._send_rest: joined_rest 반지름 0.10 · 이음 0.02 / 3.0, 5 cm 간격).
-결과 줄: name,kind,controller,t0,t1,secs,status,x0,y0,yaw0_deg (시작 자세는 map 기준 AMCL).
+결과 줄: name,kind,controller,t0,t1,secs,status,x0,y0,yaw0_deg (시작 자세는 tf map → base_footprint).
 """
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ from nav_msgs.msg import Path as PathMsg
 from rclpy.action import ActionClient
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
+from tf2_msgs.msg import TFMessage
+from tf2_ros import Buffer
 
 REPO = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO / "pode" / "pode_fsm"))
@@ -63,12 +65,38 @@ class Leg:
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.node.create_subscription(PoseWithCovarianceStamped, f"/{ns}/amcl_pose", self._on_amcl, latched)
+        # 자세는 tf(map → base_footprint)로 읽는다. amcl_pose는 움직여야 새로 나와 늦다
+        self.tf = Buffer()
+        self.node.create_subscription(TFMessage, f"/{ns}/tf", lambda m: self._on_tf(m, False), 50)
+        static = QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE,
+                            durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.node.create_subscription(TFMessage, f"/{ns}/tf_static", lambda m: self._on_tf(m, True), static)
         self.sel = self.node.create_publisher(String, f"/{ns}/controller_selector", latched)
 
     def _on_amcl(self, msg):
         q = msg.pose.pose.orientation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         self.amcl = (msg.pose.pose.position.x, msg.pose.pose.position.y, yaw)
+
+    def _on_tf(self, msg, static):
+        for t in msg.transforms:
+            if static:
+                self.tf.set_transform_static(t, "rot_leg")
+            else:
+                self.tf.set_transform(t, "rot_leg")
+
+    def tf_pose(self, secs=10.0):
+        end = time.monotonic() + secs
+        while time.monotonic() < end:
+            rclpy.spin_once(self.node, timeout_sec=0.05)
+            try:
+                t = self.tf.lookup_transform("map", "base_footprint", rclpy.time.Time())
+            except Exception:  # noqa: BLE001 - 아직 tf가 덜 옴
+                continue
+            q = t.transform.rotation
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            return (t.transform.translation.x, t.transform.translation.y, yaw)
+        raise RuntimeError(f"no tf map -> base_footprint on /{self.ns}/tf in {secs} s")
 
     def spin_for(self, secs):
         end = time.monotonic() + secs
@@ -140,7 +168,7 @@ def main(argv=None):
             leg.select(a.controller)
             print(f"controller_selector <- {a.controller}")
             return 0
-        here = leg.wait_amcl()
+        here = leg.tf_pose()
         if a.kind == "pose":
             print(f"{here[0]:.3f} {here[1]:.3f} {here[2]:.4f}")
             return 0
