@@ -18,18 +18,19 @@
 | 장면 | 사용자가 `../zigzag_gz/README.md` 장면 표 자리에 카트 · 서 있는 로봇(꺼진 Pode) · 캔 두 개를 둔다. 실제 자리는 재지 않았다 |
 | 판 사이 | 사용자가 로봇을 O_IN에 손으로 되돌려 놓고, `initialpose`로 O_IN 자세를 다시 준다. 스택은 내리지 않는다 |
 | 기록 | 로봇 bag(`BAG_MPPI_A3=g`, `/pode2/` scan · odom · cmd_vel · plan · tf · state 등), 로봇 launch 로그, PC 다리 시각 csv |
-| 판 수 | 먼저 1판. 더 돌지는 사용자가 결과를 보고 정한다 |
+| 판 수 | 먼저 1판. 더 돌지는 사용자가 결과를 보고 정한다(12-15 회전 시험과 같은 방식). 1판으로는 "이 장면에서 한 번 됐다 · 안 됐다"까지만 말하고, Gazebo 기준의 4/5 같은 비율 판정은 하지 않는다 |
 
 ## 3. 지표 (판마다)
 
 | 지표 | 어디서 | 뜻 |
 |---|---|---|
-| 결과 | PC 다리 csv | Nav2 SUCCEEDED인가 |
+| 결과 | PC 다리 csv · bag tf | Nav2 SUCCEEDED이면서 끝 자리(tf)가 M_E에서 0.10 m 안(Gazebo 기준과 같은 값, 실물이라 정답 위치 대신 AMCL tf) |
 | 접촉 | 사용자 눈 | 몸이 장애물 · 진열대에 닿았나(실물에는 정답 위치가 없어 몸 여유를 재지 않는다) |
 | 10 s 멈춤 | bag tf(map → base_footprint) | 10 s 동안 0.05 m보다 덜 움직인 사건 수 |
-| 우회 켬 | 로봇 launch 로그 | 다리 창 안의 `aisle_first: detour on` 줄 수와 그 자리 |
+| 우회 켬 | 로봇 launch 로그 | 다리 창 안의 `aisle_first: detour on` 줄 수와 그 자리. 다리 창은 PC 시각이라, 판마다 잰 로봇 − PC 시계 차이로 옮겨 맞춘다 |
 | 시간 | PC 다리 csv | goal 보냄 → 결과 |
-| 끝 자리 | bag tf | M_E와의 거리(기록만) |
+
+판을 보내기 전에 `run_zz.sh leg`가 막는 것(판정 못 하는 판을 만들지 않음): `aisle_first: Rules` 줄 없음(`up`에서 확인), initialpose 실패, 시작 자세가 O_IN에서 0.10 m · 20° 밖, 앞 판의 우회 모드가 켜진 채.
 
 **지그재그 통과(판마다)** = SUCCEEDED · 접촉 0 · 10 s 멈춤 0 · 우회 켬 0. Gazebo 기준의 "통로 띠 안"과 몸 여유는 실물에서 잴 수 없어 뺐다(기록만, bag tf 궤적).
 

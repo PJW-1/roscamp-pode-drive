@@ -33,6 +33,7 @@ case $CMD in
     n=$(rs 'ps -eo args= | grep -cE "[r]os2 launch|[c]omponent_container|[p]ode_fsm"')
     [ "$n" = 0 ] || { say "멈춤: 로봇에 스택이 돈다($n)"; exit 1; }
     rs "BAG_MPPI_A3=g SUPER=1 ./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$log"
+    [ "${PIPESTATUS[0]}" = 0 ] || { say "멈춤: bag 시작 실패"; exit 1; }
     sleep 3
     rs "NAV_CTL=a3g AISLE_FIRST=1 NO_JSP=1 ./start.sh $NS $SX $SY $SYAW" 2>&1 | tee -a "$log"
     [ "${PIPESTATUS[0]}" = 0 ] || { say "멈춤: start.sh 실패"; exit 1; }
@@ -46,7 +47,9 @@ case $CMD in
     done
     [ $ok = 1 ] || { say "멈춤: 180 s 안에 IDLE이 아님(${st:-없음})"; exit 1; }
     say "IDLE"
-    rs 'grep -h "aisle_first: Rules" "$(ls -t logs/launch_*.log | head -1)" | tail -1' 2>&1 | tee -a "$log"
+    rules=$(rs 'grep -h "aisle_first: Rules" "$(ls -t logs/launch_*.log | head -1)" | tail -1')
+    [ -n "$rules" ] || { say "멈춤: aisle_first 노드가 뜨지 않음(Rules 줄 없음)"; exit 1; }
+    say "$rules"
     say "배터리 $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1) % (기록만)"
     leg select "$BLK" || { say "멈춤: controller_selector"; exit 1; }
     say "올림 끝"
@@ -59,10 +62,17 @@ case $CMD in
     timeout 15 ros2 topic pub --once -w 1 "/$NS/initialpose" geometry_msgs/msg/PoseWithCovarianceStamped \
       "{header: {frame_id: map}, pose: {pose: {position: {x: $SX, y: $SY}, orientation: {z: $qz, w: $qw}},
         covariance: [0.0025,0,0,0,0,0, 0,0.0025,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0.0076]}}" \
-      > /dev/null 2>&1 || say "initialpose 보내기 실패(기록)"
+      > /dev/null 2>&1 || { say "멈춤: initialpose 보내기 실패"; exit 1; }
     sleep 3
     leg select "$BLK" > /dev/null
-    say "rot_leg 시작 자세(tf): $(python3 "$LEG" --ns "$NS" pose 2>/dev/null | tail -1)"
+    pose=$(python3 "$LEG" --ns "$NS" pose 2>/dev/null | tail -1)
+    say "시작 자세(tf x y yaw): $pose"
+    python3 -c "import sys,math;x,y,t=map(float,sys.argv[1:4]);sys.exit(0 if math.hypot(x-$SX,y-$SY)<=0.10 and abs(math.remainder(t-$SYAW,2*math.pi))<=math.radians(20) else 1)" $pose \
+      || { say "멈춤: 시작 자세가 O_IN에서 0.10 m · 20° 밖(AMCL이 initialpose를 받지 않음)"; exit 1; }
+    # 앞 판에서 켜진 우회가 남아 있으면 이 판은 우회 모드로 시작한다(기준 3절에서 통과가 아님) → 보내지 않는다
+    last=$(rs 'grep -hE "aisle_first: (detour on|back to aisle)" "$(ls -t logs/launch_*.log | head -1)" | tail -1')
+    case $last in *"detour on"*) say "멈춤: 우회 모드가 켜진 채다($last)"; exit 1 ;; esac
+    say "시계 차이(로봇 − PC, s): $(t0=$(date +%s.%N); r=$(ssh "${SSH[@]}" "$R" 'date +%s.%N'); t1=$(date +%s.%N); python3 -c "print(round($r-($t0+$t1)/2,3), '왕복', round($t1-$t0,3))")"
     leg --name "${TAG}_r$N" nav "$GX" "$GY" "$GYAW" || say "판 $N 다리 실패(기록)"
     say "판 $N 끝 자세(tf): $(python3 "$LEG" --ns "$NS" pose 2>/dev/null | tail -1)"
     ;;

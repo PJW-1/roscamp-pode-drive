@@ -1,0 +1,11 @@
+17:47:56 == 올림 1215_zz: pode2 NAV_CTL=a3g AISLE_FIRST=1 NO_JSP=1, 자리 O_IN (0.49, 0.625, 110°), 커밋 5a9217426
+17:47:58 로봇 온도 temp=60.3'C throttled=0x0 
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1215_zz (pid 17473), log logs/bag_1215_zz.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 17614), log /home/pinky/nav2fleet_real/logs/launch_174809.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+17:48:09 Nav2가 뜨기를 기다린다(최대 180 s)
