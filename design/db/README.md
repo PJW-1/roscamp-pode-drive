@@ -7,14 +7,14 @@
 
 | 파일 | 내용 |
 |---|---|
-| `order_db.dbml` | **원본 (v1.2, 2026-12-03).** 테이블 17개, 노트에 기능 ID · 값 목록. ERD 그림과 DDL을 여기서 만든다 |
+| `order_db.dbml` | **원본 (v1.3, 2026-12-15).** 테이블 18개, 노트에 기능 ID · 값 목록. ERD 그림과 DDL을 여기서 만든다 |
 | `order_db.sql` | `dbml2sql`로 만든 DDL. **손으로 고치지 않는다** |
-| `order_db.dbdiagram` | dbdiagram.io 표 배치(위치만). 같은 화면에서 DBML과 함께 불러와 ERD 배치를 되살린다. v1.1에서 더한 `ws_event` · `bridge_session`과 `trip_dispatch` · `run_state`는 아직 위치가 없다 |
-| `order_db_extra.sql` | DBML로 못 쓰는 것: CHECK · 부분 UNIQUE · 생성 칼럼 · 원장 · 마감 트리거 · `v_in_flight` · `v_close_blocking` · 재확인 함수 · NOTIFY(주문 · 운반 건 · 알림 사건은 커밋 때 마지막 값으로 `ws_event`에 넣음) · 처음 설정 값 |
+| `order_db.dbdiagram` | dbdiagram.io 표 배치(위치만). 같은 화면에서 DBML과 함께 불러와 ERD 배치를 되살린다. v1.1에서 더한 `ws_event` · `bridge_session`과 `trip_dispatch` · `run_state` · `stock_count_history`는 아직 위치가 없다 |
+| `order_db_extra.sql` | DBML로 못 쓰는 것: CHECK · 부분 UNIQUE · 생성 칼럼 · 원장 · 마감 트리거 · `v_in_flight` · `v_close_blocking` · `v_reassign_wait` · 재확인 함수 · NOTIFY(주문 · 운반 건 · 알림 사건은 커밋 때 마지막 값으로 `ws_event`에 넣음) · 처음 설정 값 |
 | `compose.yaml` | 시험용 PostgreSQL 16 (127.0.0.1:55432만 열림, 비밀번호는 `secrets/` 파일, 내리면 데이터 사라짐) |
 | `tools/gen_sql.sh` | Docker(`node:20-alpine`)로 `@dbml/cli` 12.1.0의 `dbml2sql` 실행 |
 | `tests/` | pytest 시험 |
-| `migrate/` | 이미 있는 DB에 적용하는 변경 SQL(날짜 순). 새로 만드는 DB는 필요 없음. `2026-12-08-admin-action-abort-trip.sql`: `admin_action.action` CHECK에 `ABORT_TRIP` 추가(C-04). `2026-12-09-c03-trip-notify.sql`: `fn_notify_change`를 바꿔 운반 건 사건 조건(로봇 · 보고 번호) · `pause_reason` 추가(C-03). `2026-12-09-c03-stock-outbound.sql`(위 파일과 순서 무관): 원장 반출 사유에 `LOST` 더하고 `stock_ledger.request_id`(UNIQUE) 칼럼 추가(C-03 ②). `2026-12-10-admin-action-manual-ship.sql`: 같은 CHECK에 `MANUAL_SHIP` 추가(C-05, 배포 순서 DB → 브리지 → fleet). `2026-12-10-c15-close-blocking.sql`(순서 무관): 뷰 `v_close_blocking` 추가(C-15, 두 번 돌려도 됨). `2026-12-10-c01-trip-hold-view.sql`(c03-trip-notify 뒤): 함수 `trip_event_data`를 더하고 `fn_notify_change`가 부르게 함 — 운반 건 사건 · 스냅샷에 `held_from` · `revived`(C-01 ④, 두 번 돌려도 됨, 배포 순서 DB → 브리지 → fleet, fleet은 C-01 PR 1 포함). `2026-12-10-admin-action-requeue-trip.sql`(`admin-action-manual-ship` 뒤, 두 번 돌려도 됨): 같은 CHECK에 `REQUEUE_TRIP` 추가(C-01 ④, 배포 순서 DB → 브리지 → fleet, fleet은 C-01 PR 1 포함). CHECK를 통째로 다시 만드는 `abort-trip` · `manual-ship` · `requeue-trip` 셋은 이 차례로 돌리고, 앞의 둘을 `requeue-trip` 뒤에 다시 돌리지 않음(옛 목록으로 되돌아가고 `REQUEUE_TRIP` 줄이 있으면 실패). `c01-trip-hold-view` 파일 뒤에 `2026-12-09-c03-trip-notify.sql`을 다시 돌리면 `held_from` · `revived`가 없는 옛 `fn_notify_change`로 되돌아가니 돌리지 않음 |
+| `migrate/` | 이미 있는 DB에 적용하는 변경 SQL(날짜 순). 새로 만드는 DB는 필요 없음. `2026-12-08-admin-action-abort-trip.sql`: `admin_action.action` CHECK에 `ABORT_TRIP` 추가(C-04). `2026-12-09-c03-trip-notify.sql`: `fn_notify_change`를 바꿔 운반 건 사건 조건(로봇 · 보고 번호) · `pause_reason` 추가(C-03). `2026-12-09-c03-stock-outbound.sql`(위 파일과 순서 무관): 원장 반출 사유에 `LOST` 더하고 `stock_ledger.request_id`(UNIQUE) 칼럼 추가(C-03 ②). `2026-12-10-admin-action-manual-ship.sql`: 같은 CHECK에 `MANUAL_SHIP` 추가(C-05, 배포 순서 DB → 브리지 → fleet). `2026-12-16-c13-close.sql`(7회차 C-13, 두 번 돌려도 됨, 배포 순서 DB → 브리지): 마감 7001 선잠금 확인 함수 · 뷰 `v_reassign_wait` · `book_qty` 찍기 트리거 · 표 `stock_count_history` · `admin_action` CHECK에 `CLOSE_COUNTING` · `ALERT_RESOLVE`(CHECK를 통째로 다시 만들므로 위 `requeue-trip`까지 돌린 뒤에 돌림). `2026-12-10-c15-close-blocking.sql`(순서 무관): 뷰 `v_close_blocking` 추가(C-15, 두 번 돌려도 됨). `2026-12-10-c01-trip-hold-view.sql`(c03-trip-notify 뒤): 함수 `trip_event_data`를 더하고 `fn_notify_change`가 부르게 함 — 운반 건 사건 · 스냅샷에 `held_from` · `revived`(C-01 ④, 두 번 돌려도 됨, 배포 순서 DB → 브리지 → fleet, fleet은 C-01 PR 1 포함). `2026-12-10-admin-action-requeue-trip.sql`(`admin-action-manual-ship` 뒤, 두 번 돌려도 됨): 같은 CHECK에 `REQUEUE_TRIP` 추가(C-01 ④, 배포 순서 DB → 브리지 → fleet, fleet은 C-01 PR 1 포함). CHECK를 통째로 다시 만드는 `abort-trip` · `manual-ship` · `requeue-trip` 셋은 이 차례로 돌리고, 앞의 둘을 `requeue-trip` 뒤에 다시 돌리지 않음(옛 목록으로 되돌아가고 `REQUEUE_TRIP` 줄이 있으면 실패). `c01-trip-hold-view` 파일 뒤에 `2026-12-09-c03-trip-notify.sql`을 다시 돌리면 `held_from` · `revived`가 없는 옛 `fn_notify_change`로 되돌아가니 돌리지 않음 |
 
 DB에 적용하는 순서: `order_db.sql` → `order_db_extra.sql`.
 
@@ -64,8 +64,8 @@ docker compose -f design/db/compose.yaml down
 
 - 재고(`product.stock_qty`)는 `stock_ledger`에 기록을 넣을 때만 바뀝니다. 직접 UPDATE하면 거절합니다. 원장 기록은 고치거나 지울 수 없고 반대 기록으로 바로잡습니다.
 - 마감 중에는 반출 · 수시 조정을 받지 않고, 입고는 실사를 연 뒤부터 받지 않습니다.
-- 실사는 central 배정 보류 반영 + 진행 중 운반 건 0일 때만 열고, 확정은 모든 상품 실사 · 차이 사유가 있어야 됩니다.
-- **마감 확정은 한 트랜잭션에서 `SELECT pg_advisory_xact_lock(7001)`을 먼저 잡고** `book_qty` 기록 → 차이만 `CLOSE_ADJUST` → `status = 'CONFIRMED'` 순으로 합니다. 잠금 없이 넣은 `CLOSE_ADJUST`는 거절되고, 확정 순간 재고가 센 수량과 다르면 확정이 거절됩니다. 끝난 마감은 `release_acked_at`만 적을 수 있습니다.
+- 실사는 central 배정 보류 반영 + 막는 운반 건 0(`v_close_blocking`에서 재배정 대기 `v_reassign_wait`를 뺀 것)일 때만 열고, 확정은 모든 상품 실사 · 차이 사유가 있어야 됩니다.
+- **마감 시작 · 실사 열기 · 확정 · 취소는 앱이 트랜잭션 첫 문장에서 `SELECT pg_advisory_xact_lock(7001)`을 먼저 잡습니다.** 트리거(`fn_assert_lock_7001`)는 쥐었는지만 확인하고, 잠금 없이 오면 거절합니다(`hold_acked_at` · `release_acked_at`만 바꾸는 갱신은 제외). 확정은 차이만 `CLOSE_ADJUST` → `status = 'CONFIRMED'` 순입니다. `book_qty`는 확정 때가 아니라 **실사 저장 때 트리거(`tg_stock_count_stamp`)가 찍고**(앱 값 무시, 같은 수량으로 다시 저장해도 다시 찍음), 저장 이력은 `stock_count_history`에 남습니다. 잠금 없이 넣은 `CLOSE_ADJUST`는 거절되고, 확정 순간 재고가 센 수량과 다르면 확정이 거절됩니다. 끝난 마감은 `release_acked_at`만 적을 수 있습니다.
 - `fn_recheck_rejects()`는 마감 뒤 재고를 다시 확인해 거절할 주문을 돌려줍니다 (취소 기록은 웹 서비스가).
 - 주문 · 운반 건 · 알림이 생기거나 상태가 바뀌면 `ws_event`에 한 줄(사건 순번 `seq`) 넣고 같은 트랜잭션에서 `ifp_events` 채널로 알립니다. 웹 서비스가 `ws_event`에 직접 넣은 사건도 같이 알립니다. 마감은 순번 없이 알리기만 합니다.
 - 같은 번호는 한 줄만: `orders.idem_key`, `alert.event_id`, `admin_action.request_id` (UNIQUE). 보고 반영 규칙(`(report_epoch, report_n)` 비교)은 웹 서비스 `apply_report`가 합니다 (설계 문서 5절).

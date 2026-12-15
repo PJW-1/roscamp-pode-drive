@@ -1050,8 +1050,10 @@ def test_outbound_errors(client, conn, seeded, case, status, code):
     elif case == "over_available":
         body["qty"] = 21
     elif case == "closing":
-        conn.execute("INSERT INTO stock_close (started_by, close_kind) VALUES (%s, 'MANUAL')",
-                     (seeded["accounts"]["admin"],))
+        with conn.transaction():
+            conn.execute("select pg_advisory_xact_lock(7001)")     # 마감 시작은 7001 배타를 먼저 잡는다 (C-13)
+            conn.execute("INSERT INTO stock_close (started_by, close_kind) VALUES (%s, 'MANUAL')",
+                         (seeded["accounts"]["admin"],))
     r = _outbound(client, body, headers=headers)
     assert (r.status_code, r.json()["code"]) == (status, code)
     if case == "over_available":
