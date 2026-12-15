@@ -68,12 +68,13 @@
 | 묶음 | 결과 |
 |---|---|
 | `pode_fsm` 전체 | 757 통과, 6 건너뜀(옛 레인 지도용이라 전부터 건너뛰던 것) |
-| `pode_pose_relay` · `pode_cmd_watchdog` · `pode_aisle_first` · `pode_nav_config` | 6 · 18 · 37 · 219 통과 |
-| `tools/test`의 `test_real_pode` · `test_real_pode_rl` · `test_bag_record` | 작업공간을 연결해 435 통과, 건너뜀 0. 그 전에는 작업공간 없이 돌려 3건을 건너뛰었고, 거기서 결함이 나와 고쳤다(아래) |
-| `transport_cleaner/test_robots.sh` | 179 통과, 실패 0 |
+| `pode_pose_relay` · `pode_cmd_watchdog` · `pode_aisle_first` · `pode_nav_config` | 6 · 18 · 37 · 223 통과(`NAV_LEAN`까지) |
+| `tools/test`의 `test_real_pode` · `_rl` · `_nav_choice` · `test_bag_record` | 작업공간을 연결해 579 통과, 건너뜀 0(`NAV_LEAN` · `stop.sh`까지) |
+| `transport_cleaner/test_robots.sh` | 실패 0 |
+| PC 합동 확인(`results/2026-12-15/perf_step2_pc/smoke_all.py`, 가짜 입력, 움직임 없음) | 끔 · 켬 모두 FSM `IDLE`, 상태 5.0 Hz, Nav2 active. 켬에서 중계 20.0 Hz, 가장 긴 간격 56 ms. `FSM_LEAN`은 뺀 실물 판 조합이다 |
 | `tools/ci/check_contract.py` | 심각 0 |
 
-느슨하게 한 기준은 없다. Codex 검토는 코드 3회(2-1 · 감시 · bag, 중계 · FSM · 키트, 고친 부분)다. 확인한 결함(감시 시험이 프로세스가 죽어도 통과함, `start.sh`가 실행 파일 없이도 빌드된 것으로 봄, `FSM_LEAN` 시험이 새 패키지 없는 경우를 보지 않음)은 고쳤다. 작업공간을 연결해 돌린 시험에서는 `real_pode.launch.py`의 `_fsm`만 부르는 launch가 새 인자를 선언하지 않으면 깨지는 결함을 찾아 고쳤다(없으면 끔으로 읽음). 실물 주행은 아직 하지 않았다.
+느슨하게 한 기준은 둘이다. `stop.sh`가 20 s 뒤 남은 프로세스를 강제로 끝낸다(전에는 실패로만 알렸다. 제조사 bringup이 남으면 지금도 그대로 실패한다). `NAV_LEAN`을 켜면 bond 박동이 0.1 → 0.5 s다(끊김 판단 4.0 s는 같다). Codex 검토는 코드 3회(2-1 · 감시 · bag, 중계 · FSM · 키트, 고친 부분)다. 확인한 결함(감시 시험이 프로세스가 죽어도 통과함, `start.sh`가 실행 파일 없이도 빌드된 것으로 봄, `FSM_LEAN` 시험이 새 패키지 없는 경우를 보지 않음)은 고쳤다. 작업공간을 연결해 돌린 시험에서는 `real_pode.launch.py`의 `_fsm`만 부르는 launch가 새 인자를 선언하지 않으면 깨지는 결함을 찾아 고쳤다(없으면 끔으로 읽음). 실물 주행은 아직 하지 않았다.
 
 ## 카메라 색 변환 제안 (2-9, 팀원에게 보낼 글)
 
