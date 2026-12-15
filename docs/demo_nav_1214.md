@@ -47,7 +47,7 @@ start.sh는 `make_params.py`가 값을 거절(코드 2)하면 이제 exit 2로 �
 | `bag_record.sh`의 `BAG_COSTMAP=1` · `BAG_MPPI_A3` · `BAG_IMU`와 그 시험 | `e1b30b50`의 `tools/real_pode/bag_record.sh` · `tools/test/test_bag_record.py` 그대로(마지막으로 바꾼 커밋 `b4b50866`, BAG_COSTMAP은 `a9305be9`). main의 두 파일은 갈라진 뒤 바뀌지 않아 더하기만이다 |
 | `bag_record.sh`의 `BAG_MAX_BYTES` | 이 브랜치에서 새로 씀(사용자 12-12 지시 "월요일 bag은 `--max-bag-size 90000000`으로 잘라 녹화"). 기본 90000000이면 `ros2 bag record`에 `--max-bag-size 90000000`을 붙이고, 0이면 붙이지 않는다(옛 명령 줄). 숫자 아님 · 음수 · 빈 값 · 앞자리 0은 거절(exit 2). **기본 명령 줄이 바뀐다**: `-s mcap` 다음에 `--max-bag-size 90000000`이 들어간다(사용자 지시라 기본이 자르는 쪽) |
 
-A3g 블록이 쓰는 다른 것: TimingShim 파라미터(`timed_controller` · `summary_period_s` · `slow_ms` · `summary_level`)는 main의 `pode_timing_shim`이 이미 받는다(그 패키지는 main과 12-10 브랜치가 같다). DelayCompShim 파라미터(`inner_controller` · `delay_comp_*`)는 들여온 패키지가 받는다. 플러그인 xml은 패키지 안 `delay_comp_plugin.xml`. RotationShim의 `angular_disengage_threshold`는 12-10 실물 판에서 쓴 값 그대로다.
+A3g 블록이 쓰는 다른 것: TimingShim 파라미터(`timed_controller` · `summary_period_s` · `slow_ms` · `summary_level`)는 main의 `pode_timing_shim`이 이미 받는다(그 패키지는 main과 12-10 브랜치가 같다). DelayCompShim 파라미터(`inner_controller` · `delay_comp_*`)는 들여온 패키지가 받는다. 플러그인 xml은 패키지 안 `delay_comp_plugin.xml`. RotationShim의 `angular_disengage_threshold`는 0.4 rad(23°)다. 12-10 실물 판 값은 0.2였는데, 12-15 실물 회전 넘김 시험 칸 A에서 넘침이 29.4° → 0.0°로 줄어 사용자가 0.4로 정했다(`test/rotation-1215` `results/2026-12-15/rotation/README.md`). A3h1 · TB 블록도 같은 값이다(A3g에서 정한 키만 다른 블록).
 
 ## 4. 12-10 키트와 같은가 (MPPI_A3=g 대 NAV_CTL=a3g)
 

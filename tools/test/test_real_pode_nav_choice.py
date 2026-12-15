@@ -111,6 +111,11 @@ def test_the_block_file_holds_a3g_a3h1_and_tb_only():
     assert diff == {("CostCritic", "cost_weight"): 0.5}
     assert set(_flat(blocks[A3H1])) == set(_flat(g))
     assert g["CostCritic"]["cost_weight"] == 1.0
+    # 회전 단계는 남은 각 0.4 rad(23°)에서 MPPI로 넘긴다(12-15 실물 칸 A, results/2026-12-15/rotation).
+    # 회전 속도 1.0 rad/s, 시작 문턱 0.5 rad는 그대로
+    assert g["angular_disengage_threshold"] == 0.4
+    assert g["rotate_to_heading_angular_vel"] == 1.0
+    assert g["angular_dist_threshold"] == 0.5
 
 
 def test_tb_block_is_a3g_with_only_the_turn_band_keys_changed():
