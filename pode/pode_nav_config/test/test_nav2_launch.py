@@ -1052,3 +1052,56 @@ def test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time(sim_time
     params = {perform_substitutions(context, a.name): perform_substitutions(context, a.value)
               for a in before if isinstance(a, SetParameter)}
     assert params == {"use_sim_time": sim_time}
+
+
+# ---- 자세 중계(pose_relay): 기본 끔. 켜면 중계 노드를 더하고 aisle_first가 그 토픽을 듣는다 ----
+def _names(found):
+    """띄우는 노드 이름. 컨테이너는 안의 컴포넌트 이름까지."""
+    return [(n.node_name, [r.node_name for r in requests]) for n, requests in found]
+
+
+def _relay_topic(found):
+    [node] = _aisle_first(found)
+    return _param_files(node)[node.node_name]["ros__parameters"]["pose_relay_topic"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_pose_relay_the_nodes_stay_the_same(value):
+    more = {} if value is None else {"pose_relay": value}
+    _, found = _expand("false", aisle_first="true", **more)
+    assert _names(found) == [(f"/pode1/{n}", []) for n in NAMES + ["aisle_first"]]
+    assert _relay_topic(found) == ""
+    _, found = _expand("true", aisle_first="true", **more)
+    assert _names(found) == [("/pode1/nav2_container", NAMES), ("/pode1/aisle_first", [])]
+    assert _relay_topic(found) == ""
+
+
+def test_pose_relay_adds_one_component_to_the_container():
+    _, found = _expand("true", aisle_first="true", pose_relay="true")
+    assert _names(found) == [("/pode1/nav2_container", NAMES + ["pose_relay"]),
+                             ("/pode1/aisle_first", [])]
+    requests = found[0][1]
+    relay = requests[-1]
+    assert (relay.package_name, relay.plugin_name) == (
+        "pode_pose_relay", "pode_pose_relay::PoseRelayNode")
+    assert relay.node_namespace == "/pode1"
+    assert list(relay.remap_rules) == ["/tf:=tf", "/tf_static:=tf_static"]
+    managed = [_params(r).get("node_names", []) for r in requests]
+    assert not any("pose_relay" in names for names in managed)
+    assert _relay_topic(found) == "pose_relay_slow"
+
+
+def test_pose_relay_without_composition_starts_one_process():
+    _, found = _expand("false", aisle_first="true", pose_relay="true")
+    assert _names(found) == [(f"/pode1/{n}", []) for n in NAMES + ["pose_relay", "aisle_first"]]
+    relay = found[len(NAMES)][0]
+    assert (relay.node_package, relay.node_executable) == ("pode_pose_relay", "pose_relay")
+    assert relay.expanded_remapping_rules == [("/tf", "tf"), ("/tf_static", "tf_static")]
+    assert _relay_topic(found) == "pose_relay_slow"
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_a_pose_relay_switch_that_is_not_true_or_false_stops_the_launch(composition):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="pose_relay must be true or false"):
+        _expand(composition, pose_relay="yes")
