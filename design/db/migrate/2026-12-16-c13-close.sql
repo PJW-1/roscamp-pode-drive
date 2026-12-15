@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS stock_count_history (
 CREATE UNIQUE INDEX IF NOT EXISTS stock_count_history_request_id_product_id_idx ON stock_count_history (request_id, product_id);
 COMMENT ON TABLE stock_count_history IS '실사 저장 이력 (U5, 7회차 마감). 저장 한 번 = 상품마다 한 줄, request_id는 Idempotency-Key';
 COMMENT ON COLUMN stock_count.book_qty IS '장부 수량 (마감은 실사 저장 때 트리거가 찍음, 수시 조정은 저장 순간). CHECK >= 0';
+-- order_db.sql(dbml 생성본)과 같은 글. COMMENT ON은 덮어쓰므로 두 번 돌려도 같다
+COMMENT ON TABLE stock_close IS '마감 (OMS-18, CEN-13, SCR-18). 확정 검사 트리거: 모든 상품 실사 · 차이 사유 · 막는 운반 건 0(재배정 대기 제외)';
+COMMENT ON COLUMN stock_count_history.counted_qty IS '그때 저장한 센 수량';
+COMMENT ON COLUMN stock_count_history.book_qty IS '그때 트리거가 찍은 장부 수량';
+COMMENT ON COLUMN stock_count_history.reason IS '그때 저장한 사유';
+COMMENT ON COLUMN stock_count_history.note IS '그때 저장한 메모';
+COMMENT ON COLUMN stock_count_history.account_id IS '저장한 관리자';
+COMMENT ON COLUMN stock_count_history.request_id IS '실사 저장 요청의 Idempotency-Key. 한 번의 저장 = 상품마다 한 줄이 같은 키';
 
 -- 재배정 대기 (7회차 C-13, 설계 2절): 로봇 없는 FILLING_PAUSE이고 담은 수가 0인 운반 건.
 -- 아무것도 담지 않았고 맡은 로봇도 없어 마감을 막을 까닭이 없다. 트리거 · 브리지 blocking.py · 409 · 화면이 이 뷰 한 곳을 읽는다.
