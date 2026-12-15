@@ -13,3 +13,11 @@ no joint_state_publisher: bringup without it (wheel and caster frames are not pu
 controller_selector <- FollowPathMPPI_G_settle_A3_e_f_g
 배터리 100.0 %
 자세: 0.490 0.625 1.9199
+17:53:37 사용자 지시로 aisle_first 노드(pid 17739)만 내림: 우회 끔, 전역 장애물 층은 launch에서 꺼진 채
+17:56:16 사고: aisle_first를 내리자 real_pode.launch.py가 스택 전체를 내렸다(launch 로그 57행 'process[aisle_first-8] was required'). 로봇은 멈춘 채, 다리는 보내지 않았다. 이 TAG는 판 없이 닫는다
+17:56:17 == 내림 1215_zz
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_zz
+not running
+17:56:22 로봇 ROS 프로세스: 0
+17:56:26 bag 가져옴: robot/1215_zz
+17:56:26 == 끝 1215_zz

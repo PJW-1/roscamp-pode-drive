@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 지그재그 실물 판(12-15, pode2 한 대, A3g + 통로 먼저). 기준 ../README.md
-#   run_zz.sh up TAG      # bag 켬 → start.sh(O_IN 자세) → IDLE 기다림 → A3g 선택
+#   run_zz.sh up TAG      # bag 켬 → aisle_first stall_s를 잠깐 1e9로(우회 끔) → start.sh(P-1 자세) → IDLE → 원본 되돌림 → A3g 선택
 #   run_zz.sh leg TAG N   # (로봇을 P-1에 둔 뒤) initialpose P-1 → 고정 길 E-1 → A3g O_IN → [판정] A3g M_E. 우회 끔(aisle_first 노드 내림)
 #   run_zz.sh down TAG    # bag 끔 → stop.sh → 남은 ROS 프로세스 정리 → bag · launch 로그 가져오기
 # 다리 보내기는 회전 시험 도구(../../rotation/scripts/rot_leg.py)를 그대로 쓴다.
@@ -16,6 +16,11 @@ GX=1.645 GY=0.55 GYAW=0        # M_E
 here=$(dirname "$(readlink -f "$0")")
 REPO=$(cd "$here/../../../.." && pwd)
 LEG=$REPO/results/2026-12-15/rotation/scripts/rot_leg.py
+# 우회 끔(사용자 12-15): aisle_first 노드는 stall_s를 시작할 때만 읽는다(실행 중 바꾸는 콜백 없음). 노드를 내리면
+# real_pode.launch.py가 스택 전체를 내린다(12-15 17:52 실제로 내려감). 그래서 로봇 설치본 기본값을 띄우는 동안만 1e9로 둔다
+AF=nav2fleet_ws/install/pode_aisle_first/lib/python3.12/site-packages/pode_aisle_first/node.py
+AF_MD5=a8944174468c1503e54c4eed8eec5202
+restore_af() { rs "[ -f /tmp/zz1215_node.py ] && cp -p /tmp/zz1215_node.py ~/$AF && rm /tmp/zz1215_node.py; md5sum ~/$AF | cut -c1-32" ; }
 runs=$here/../runs
 mkdir -p "$runs" "$here/../robot"
 log=$runs/run_$TAG.log
@@ -29,28 +34,34 @@ leg() { python3 "$LEG" --ns "$NS" --csv "$legs" "$@" 2>&1 | tee -a "$log"; retur
 
 case $CMD in
   up)
-    say "== 올림 $TAG: $NS NAV_CTL=a3g AISLE_FIRST=1 NO_JSP=1, 자리 O_IN ($SX, $SY, 110°), 커밋 $(git -C "$REPO" rev-parse --short HEAD)"
+    say "== 올림 $TAG: $NS NAV_CTL=a3g AISLE_FIRST=1(stall_s 1e9, 우회 끔) NO_JSP=1, 자리 P-1 ($PX, $PY, 90°), 커밋 $(git -C "$REPO" rev-parse --short HEAD)"
     say "로봇 온도 $(rs 'vcgencmd measure_temp; vcgencmd get_throttled' | tr '\n' ' ')"
     n=$(rs 'ps -eo args= | grep -cE "[r]os2 launch|[c]omponent_container|[p]ode_fsm"')
     [ "$n" = 0 ] || { say "멈춤: 로봇에 스택이 돈다($n)"; exit 1; }
     rs "BAG_MPPI_A3=g SUPER=1 ./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$log"
     [ "${PIPESTATUS[0]}" = 0 ] || { say "멈춤: bag 시작 실패"; exit 1; }
     sleep 3
-    rs "NAV_CTL=a3g AISLE_FIRST=1 NO_JSP=1 ./start.sh $NS $SX $SY $SYAW" 2>&1 | tee -a "$log"
-    [ "${PIPESTATUS[0]}" = 0 ] || { say "멈춤: start.sh 실패"; exit 1; }
+    m=$(rs "md5sum ~/$AF | cut -c1-32")
+    [ "$m" = "$AF_MD5" ] || { say "멈춤: aisle_first 설치본 md5가 배포 값과 다르다($m)"; exit 1; }
+    rs "cp -p ~/$AF /tmp/zz1215_node.py && sed -i 's/declare(\"stall_s\", 5.0)/declare(\"stall_s\", 1.0e9)/' ~/$AF && grep -c 'stall_s\", 1.0e9' ~/$AF" | tee -a "$log"
+    [ "${PIPESTATUS[0]}" = 0 ] || { say "멈춤: stall_s 바꾸기 실패"; restore_af | tee -a "$log"; exit 1; }
+    rs "NAV_CTL=a3g AISLE_FIRST=1 NO_JSP=1 ./start.sh $NS $PX $PY $PYAW" 2>&1 | tee -a "$log"
+    [ "${PIPESTATUS[0]}" = 0 ] || { say "멈춤: start.sh 실패"; restore_af | tee -a "$log"; exit 1; }
     say "Nav2가 뜨기를 기다린다(최대 180 s)"
     ok=0; end=$((SECONDS + 180))
     while [ $SECONDS -lt $end ]; do
       st=$(timeout 8 ros2 topic echo "/$NS/state" --once --qos-reliability best_effort --field state 2> /dev/null | head -1)
-      rs 'grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"' && { say "멈춤: launch 로그에 실패 줄"; exit 1; }
+      rs 'grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"' && { say "멈춤: launch 로그에 실패 줄"; restore_af | tee -a "$log"; exit 1; }
       [ "$st" = IDLE ] && { ok=1; break; }
       sleep 4
     done
-    [ $ok = 1 ] || { say "멈춤: 180 s 안에 IDLE이 아님(${st:-없음})"; exit 1; }
+    [ $ok = 1 ] || { say "멈춤: 180 s 안에 IDLE이 아님(${st:-없음})"; restore_af | tee -a "$log"; exit 1; }
     say "IDLE"
     rules=$(rs 'grep -h "aisle_first: Rules" "$(ls -t logs/launch_*.log | head -1)" | tail -1')
-    [ -n "$rules" ] || { say "멈춤: aisle_first 노드가 뜨지 않음(Rules 줄 없음)"; exit 1; }
+    say "aisle_first 설치본 되돌림 md5 $(restore_af)"
+    [ "$(rs "md5sum ~/$AF | cut -c1-32")" = "$AF_MD5" ] || { say "멈춤: aisle_first 원본 되돌림 실패"; exit 1; }
     say "$rules"
+    case $rules in *"stall_s=1000000000.0"*) ;; *) say "멈춤: 뜬 aisle_first의 stall_s가 1e9가 아니다(우회가 켜질 수 있음)"; exit 1 ;; esac
     say "배터리 $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2>&1 | head -1) % (기록만)"
     leg select "$BLK" || { say "멈춤: controller_selector"; exit 1; }
     say "올림 끝"
@@ -69,9 +80,11 @@ case $CMD in
     say "시작 자세(tf x y yaw): $pose"
     python3 -c "import sys,math;x,y,t=map(float,sys.argv[1:4]);sys.exit(0 if math.hypot(x-$PX,y-$PY)<=0.10 and abs(math.remainder(t-$PYAW,2*math.pi))<=math.radians(20) else 1)" $pose \
       || { say "멈춤: 시작 자세가 P-1에서 0.10 m · 20° 밖(AMCL이 initialpose를 받지 않음)"; exit 1; }
-    # 우회 끔(사용자 12-15): 전역 장애물 층을 켜는 aisle_first 노드가 내려가 있어야 한다(층은 launch에서 꺼진 채)
-    n=$(rs 'ps -eo args= | grep -c "[p]ode_aisle_first/aisle_first"') || { say "멈춤: aisle_first 확인 못 함"; exit 1; }
-    [ "$n" = 0 ] || { say "멈춤: aisle_first 노드가 떠 있다(우회가 켜질 수 있음)"; exit 1; }
+    # 우회 끔(사용자 12-15): 뜬 aisle_first가 stall_s 1e9이고, 층을 켠 적(detour on)이 없어야 한다(층은 launch에서 꺼진 채)
+    af=$(rs 'f=$(ls -t logs/launch_*.log | head -1) && test -r "$f" && { grep -h "aisle_first: Rules" "$f" | tail -1; grep -c "aisle_first: detour on" "$f"; true; }') \
+      || { say "멈춤: aisle_first 상태를 읽지 못함"; exit 1; }
+    case $af in *"stall_s=1000000000.0"*) ;; *) say "멈춤: aisle_first stall_s가 1e9가 아니다"; exit 1 ;; esac
+    [ "$(echo "$af" | tail -1)" = 0 ] || { say "멈춤: 전역 장애물 층이 켜진 적이 있다(detour on)"; exit 1; }
     t0=$(date +%s.%N); r=$(ssh "${SSH[@]}" "$R" 'date +%s.%N'); t1=$(date +%s.%N)
     clk=$(python3 -c "import sys;r,a,b=map(float,sys.argv[1:4]);print(round(r-(a+b)/2,3), '왕복', round(b-a,3))" "$r" "$t0" "$t1" 2>/dev/null) \
       || { say "멈춤: 시계 차이를 재지 못함"; exit 1; }
