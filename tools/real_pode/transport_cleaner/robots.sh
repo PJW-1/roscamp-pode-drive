@@ -9,7 +9,7 @@
 #                         # 청소 로봇(CLEANER)은 길 유지(PLAN_KEEP)를 끈 채 켠다. CLEANER_PLAN_KEEP=1이면 켠 채(운반 로봇과 같게)
 #                         # AISLE_FIRST=1이면 운반 로봇 start.sh 명령 앞에 AISLE_FIRST=1을 붙인다(청소 로봇은 안 받음, 로봇 start.sh의 스위치)
 #                         # NO_JSP=1이면 운반 · 청소 로봇 모두의 start.sh 명령 앞에 NO_JSP=1을 붙인다(joint_state_publisher 끔)
-#                         # NO_JOINT_STATES · POSE_RELAY · FSM_LEAN · WATCHDOG_CPP=1도 같다(CPU 줄이기). BAG_LEAN=1은 bag_record.sh 앞에 붙인다
+#                         # NO_JOINT_STATES · POSE_RELAY · FSM_LEAN · WATCHDOG_CPP · NAV_LEAN=1도 같다(CPU 줄이기). BAG_LEAN=1은 bag_record.sh 앞에 붙인다
 #                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
@@ -71,7 +71,7 @@ each() {
 # 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
 # 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
 # 청소 로봇까지 모든 로봇의 start.sh에 1일 때만 붙이는 스위치
-ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP"
+ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN"
 # 로봇 start.sh 앞에 붙일 주행 스위치(NV)와 그 이름(NVK). 운반 로봇만 받고, 청소 로봇은 CLEANER_NAV=1일 때만 받는다.
 # 값은 start에서 [a-z0-9,.]만 남게 확인했으므로 ssh 명령줄에 그대로 넣어도 된다
 nav_env() {
@@ -298,7 +298,7 @@ PY
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
-      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} BAG_LEAN=${BAG_LEAN:-0}"
+      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}"
     each nav_pre_one || { echo "주행 · bag 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then
       each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; }

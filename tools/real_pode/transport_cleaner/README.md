@@ -109,7 +109,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `AISLE_FIRST` (로봇) | `1` (A3g Gazebo 20판 통과, results/2026-12-14/aisle_first_demo) | `0` | 운반 로봇 `start.sh`의 통로 먼저 스위치. 로봇에 `pode_aisle_first`가 빌드돼 있어야 하고, 없으면 로봇 `start.sh`가 띄우지 않고 1로 끝난다. `1`일 때만 운반 로봇 명령 앞에 `AISLE_FIRST=1`을 붙이고 청소 로봇에는 붙이지 않는다(`CLEANER_NAV=1`이어도). `0` · `1` 말고는 아무 로봇도 켜기 전에 거절. 로봇 `start.sh`가 이 변수를 쓰지 않으면 `1`일 때 아무 로봇도 켜지 않는다 |
 | `NO_JSP` (로봇) | `1` (12-15 실물 pode3: jsp는 바퀴 · 캐스터 프레임 4개만 내고 한 코어의 16.7 %를 씀) | `0` | 로봇 `start.sh`의 joint_state_publisher 끄기 스위치(`joint_state_publisher:=false`, 제조사 bringup을 jsp만 빼고 펼친다). `1`일 때만 운반 · 청소 로봇 **모두**의 명령 앞에 `NO_JSP=1`을 붙인다. `0` · `1` 말고는 아무 로봇도 켜기 전에 거절. 로봇 `start.sh`가 이 변수를 쓰지 않으면 `1`일 때 아무 로봇도 켜지 않는다 |
 | `BAG_COSTMAP` (로봇) | `0` (12-15) | `1` | 켜면 로봇 bag에 costmap을 더한다 |
-| `NO_JOINT_STATES` · `POSE_RELAY` · `FSM_LEAN` · `WATCHDOG_CPP` (로봇) | 비움(끔) | `1` | CPU 줄이기 스위치(`docs/perf/optimization_plan_1215.md`). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. `NO_JOINT_STATES=1`은 `NO_JSP=1`과 함께만. 뜻은 `tools/real_pode/README.md` |
+| `NO_JOINT_STATES` · `POSE_RELAY` · `FSM_LEAN` · `WATCHDOG_CPP` · `NAV_LEAN` (로봇) | 비움(끔) | `1` | CPU 줄이기 스위치(`docs/perf/optimization_plan_1215.md`). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. `NO_JOINT_STATES=1`은 `NO_JSP=1`과 함께만. 뜻은 `tools/real_pode/README.md` |
 | `BAG_LEAN` (로봇) | 비움(끔) | `1` | 로봇 bag에서 `particle_cloud`를 뺀다 |
 
 - 로봇 쪽 `NAV_*` · `LOCAL_INFLATION` · `AISLE_FIRST` · `NO_JSP`는 ssh가 PC 환경 변수를 넘기지 않으므로 `robots.sh`가 로봇 `start.sh` 명령 앞에 붙인다(`LOC_TRUST`와 같은 방식). 값은 아무 로봇도 켜기 전에 PC에서 확인하고, 틀리면 2로 끝난다. 고른 값은 시작 줄에 찍힌다(`fleet.sh`도 params · 도킹 · 가짜 팔을 시작 줄에 찍는다).

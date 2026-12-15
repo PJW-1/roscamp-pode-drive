@@ -39,7 +39,7 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
-             "aisle_first", "pose_relay")
+             "aisle_first", "pose_relay", "nav_lean")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -196,6 +196,9 @@ def generate_launch_description():
         DeclareLaunchArgument("pose_relay", default_value="false",
                               description="true면 C++ 자세 중계(pode_pose_relay)를 띄우고 pode_fsm ·"
                                           " aisle_first가 /tf · odom 대신 그것을 듣는다"),
+        DeclareLaunchArgument("nav_lean", default_value="false",
+                              description="true면 Nav2 bond 토픽을 manager마다 나누고 노드 박동을"
+                                          " 0.5 s로(끊김 판단 4.0 s는 그대로)"),
         DeclareLaunchArgument("lean_timers", default_value="false",
                               description="true면 pode_fsm의 제어 · 상태 · 마커를 타이머 하나로"),
         DeclareLaunchArgument("watchdog_cpp", default_value="false",
