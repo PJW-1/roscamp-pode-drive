@@ -94,7 +94,7 @@ def test_cancel_restores_run(conn, admin):
     assert [r[1] for r in rows] == ["SERVICE_PAUSE", "CLOSE_START", "SERVICE_RESUME", "CLOSE_CANCEL"]
     assert rows[2][0] < rows[3][0]
     assert rows[3][2] == key
-    assert rows[3][3] == {"run_mode_before": "PAUSE", "run_mode_after": "RUN"}
+    assert rows[3][3] == {"run_mode_before": "RUN", "run_mode_after": "RUN"}
     assert conn.execute("SELECT status, finished_by, finished_at IS NOT NULL, release_acked_at, note "
                         "FROM stock_close").fetchone() == ("CANCELLED", admin, True, None, "그만")
     # 같은 키 다시: 처음 답
@@ -133,7 +133,9 @@ def test_cancel_from_paused_acks_release_now(conn, admin):
     assert out == CloseOk(started.close_id, "CANCELLED", "PAUSE")
     assert read_run_mode(conn) == "PAUSE"
     assert conn.execute("SELECT release_acked_at IS NOT NULL FROM stock_close").fetchone()[0]
-    assert [r[1] for r in _actions(conn)] == ["CLOSE_START", "CLOSE_CANCEL"]
+    rows = _actions(conn)
+    assert [r[1] for r in rows] == ["CLOSE_START", "CLOSE_CANCEL"]
+    assert rows[1][3] == {"run_mode_before": "PAUSE", "run_mode_after": "PAUSE"}
 
 
 def test_cancel_unknown_and_finished_and_ops_resume(conn, admin):
@@ -144,15 +146,27 @@ def test_cancel_unknown_and_finished_and_ops_resume(conn, admin):
     n = len(_actions(conn))
     out = cancel_close(conn, started.close_id, admin, _key(), None)
     assert isinstance(out, PlaceError) and (out.status, out.code) == (409, "CLOSE_STATE")
-    assert out.detail == {"phase": "CANCELLED"}
+    assert out.detail == {"phase": "CANCELLED", "close_kind": "MANUAL"}
     assert len(_actions(conn)) == n
+
+
+@pytest.mark.parametrize("acked,counting,phase", [
+    (False, False, "WAIT_HOLD"), (True, False, "WAITING"), (True, True, "COUNTING")])
+def test_cancel_non_manual_is_close_state(conn, admin, acked, counting, phase):
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(7001)")
-        ops = conn.execute("INSERT INTO stock_close (close_kind) VALUES ('OPS_RESUME') "
+        ops = conn.execute("INSERT INTO stock_close (close_kind, started_by) VALUES ('OPS_RESUME', NULL) "
                            "RETURNING close_id").fetchone()[0]
+        if acked:
+            conn.execute("UPDATE stock_close SET hold_acked_at = now() WHERE close_id = %s", (ops,))
+        if counting:
+            conn.execute("UPDATE stock_close SET counting_started_at = now() WHERE close_id = %s", (ops,))
     out = cancel_close(conn, ops, admin, _key(), None)
-    assert isinstance(out, PlaceError) and (out.code, out.detail) == (
-        "CLOSE_STATE", {"phase": "OPS_RESUME"})
+    assert isinstance(out, PlaceError) and (out.status, out.code) == (409, "CLOSE_STATE")
+    assert out.detail == {"phase": phase, "close_kind": "OPS_RESUME"}
+    assert _actions(conn) == []
+    assert conn.execute("SELECT status FROM stock_close").fetchone()[0] == "IN_PROGRESS"
+    assert read_run_mode(conn) == "RUN"
 
 
 def _wait_lock_waiters(conn, n, timeout=5.0):

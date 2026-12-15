@@ -92,39 +92,53 @@ def _cancel(conn: psycopg.Connection, close_id: int, account_id: int, key: str,
     found = replay_or_conflict(conn, "CLOSE_CANCEL", account_id, key, close_id)
     if found is not None:
         return found
-    row = conn.execute("SELECT status, close_kind FROM stock_close WHERE close_id = %s FOR UPDATE",
-                       (close_id,)).fetchone()
+    row = conn.execute("SELECT status, close_kind, hold_acked_at, counting_started_at "
+                       "FROM stock_close WHERE close_id = %s FOR UPDATE", (close_id,)).fetchone()
     if row is None:
         return PlaceError(404, "UNKNOWN_CLOSE", "없는 마감 번호")
-    status, kind = row
+    status, kind, hold_acked_at, counting_started_at = row
     if status != "IN_PROGRESS":
-        return PlaceError(409, "CLOSE_STATE", "이미 끝난 마감", {"phase": status})
-    if kind == "OPS_RESUME":
-        return PlaceError(409, "CLOSE_STATE", "운영 재개 마감은 취소할 수 없음", {"phase": kind})
+        return PlaceError(409, "CLOSE_STATE", "이미 끝난 마감", {"phase": status, "close_kind": kind})
+    if kind != "MANUAL":   # 마감 API는 MANUAL만 다룬다(TEST_ENTRY · OPS_RESUME은 C-13b)
+        return PlaceError(409, "CLOSE_STATE", "이 마감은 여기서 취소할 수 없음",
+                          {"phase": close_phase(status, hold_acked_at, counting_started_at),
+                           "close_kind": kind})
     return _finish(conn, close_id, account_id, key, "CANCELLED", note)
+
+
+def close_phase(status: str, hold_acked_at, counting_started_at) -> str:
+    """마감 단계 다섯 값: WAIT_HOLD · WAITING · COUNTING(진행 중), CONFIRMED · CANCELLED(끝남)."""
+    if status != "IN_PROGRESS":
+        return status
+    if hold_acked_at is None:
+        return "WAIT_HOLD"
+    return "COUNTING" if counting_started_at is not None else "WAITING"
 
 
 def _finish(conn: psycopg.Connection, close_id: int, account_id: int, key: str, status: str,
             note: str | None, extra_payload: dict | None = None) -> CloseOk | PlaceError:
-    """취소 · 확정의 공통 꼬리. 7001 배타 잠금을 쥔 트랜잭션 안에서 부른다.
+    """취소 · 확정의 공통 꼬리.
+
+    전제: 7001 배타를 쥐고, stock_close 행을 FOR UPDATE로 먼저 잡은 트랜잭션 안(잠금 순서 7001 → stock_close → run_state).
 
     작업 모드를 시작 전 값으로 되돌리고(SERVICE_RESUME 줄이 먼저 생김) stock_close를 한 번에 갱신한 뒤
     admin_action CLOSE_CONFIRM | CLOSE_CANCEL을 마지막에 쓴다(Task 7의 줄 번호 비교가 이 순서에 기댄다).
-    payload run_mode_before = 끝내기 직전 run_state 값, run_mode_after = 되돌린 값.
+    payload run_mode_before = CLOSE_START의 run_mode_before(마감 시작 전 모드), run_mode_after = 끝낸 뒤 run_state 값.
     """
-    current = conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE").fetchone()[0]
+    conn.execute("SELECT 1 FROM run_state WHERE id = 1 FOR UPDATE")
     start = conn.execute(
         "SELECT payload->>'run_mode_before' FROM admin_action "
         "WHERE close_id = %s AND action = 'CLOSE_START'", (close_id,)).fetchone()
-    # 시작 줄이 없는 마감(운영 재개)은 작업 모드를 건드리지 않는다
-    restore = start[0] if start and start[0] else current
+    if start is None or not start[0]:   # MANUAL 마감은 늘 시작 줄이 있다(API로는 닿지 않음)
+        raise RuntimeError(f"CLOSE_START 줄이 없는 마감: {close_id}")
+    restore = start[0]
     write_run_mode(conn, restore, account_id, "close", close_id)
     conn.execute(
         "UPDATE stock_close SET status = %s, finished_at = now(), finished_by = %s, note = %s, "
         "release_acked_at = CASE WHEN %s = 'PAUSE' THEN now() ELSE release_acked_at END "
         "WHERE close_id = %s", (status, account_id, note, restore, close_id))
     action = "CLOSE_CONFIRM" if status == "CONFIRMED" else "CLOSE_CANCEL"
-    payload = {"run_mode_before": current, "run_mode_after": restore, **(extra_payload or {})}
+    payload = {"run_mode_before": restore, "run_mode_after": restore, **(extra_payload or {})}
     _write_action(conn, action, account_id, key, close_id, payload)
     return CloseOk(close_id, status, restore,
                    adjusted=tuple((extra_payload or {}).get("adjusted", ())),
