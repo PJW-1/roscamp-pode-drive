@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# 서 있기: pode3가 P-3에 선 채 끔 → 켬을 150 s씩. 움직임 없음
+# 서 있기: pode3가 시작 자리에 선 채 끔 → 켬을 150 s씩. 움직임 없음
+#   SPOT="0.38 0.10 1.5708" stand.sh   # 두 대 판(P-2, 기본). 세 대 판이면 P-3: SPOT="0.64 0.10 1.5708"
 set -uo pipefail
 source "$(dirname "$0")/common.sh"
 pc_env || exit 1
-r=pode3 TAG=${TAG:-1215_s3stand}
+r=pode3 TAG=${TAG:-1215_s3stand} SPOT=${SPOT:-0.38 0.10 1.5708}
 MATCH=(component_container pode_fsm lib/pinky_bringup/bringup battery_publisher robot_state_publisher
   sllidar_node cmd_watchdog lib/pode_plan_keep/plan_keep lib/pode_peer_obstacles lib/pode_aisle_first
   gst-launch "bag record" "bin/ros2 launch" cpu_log.py)
@@ -15,7 +16,8 @@ cell() {  # cell <이름> <더할 스위치>
   for m in "${MATCH[@]}"; do args+=" --match '$m'"; done
   say "== 칸 $1 ${2:-(시연 프로필 그대로)}"
   on $r "$2 ./bag_record.sh start $r ${TAG}_$1" 2>&1 | tee -a "$LOG"
-  on $r "$2 NAV_CTL=a3g AISLE_FIRST=1 NO_JSP=1 DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh $r 0.64 0.10 1.5708" 2>&1 | tee -a "$LOG"
+  [ "${PIPESTATUS[0]}" = 0 ] || { say "bag 시작 실패: 스택을 띄우지 않음"; return 1; }
+  on $r "$2 NAV_CTL=a3g AISLE_FIRST=1 NO_JSP=1 DOCK_STUB=1 PEER_ROBOTS=pode1,pode2,pode3 ./start.sh $r $SPOT" 2>&1 | tee -a "$LOG"
   [ "${PIPESTATUS[0]}" = 0 ] && wait_idle $r 180 || return 1
   camera_up $r; sleep 40
   on $r "date +%T > logs/s3_$1.start; python3 cpu_log.py --out logs/s3_$1.csv --duration 150$args" > "$RAW/cpu_$1.log" 2>&1
@@ -27,8 +29,10 @@ cell() {  # cell <이름> <더할 스위치>
   say "칸 $1 끝: state '$(state $r)', csv $(wc -l < "$RAW/s3_$1.csv") 줄"
 }
 down() {
-  on $r "./stop.sh; ./bag_record.sh stop" 2>&1 | tee -a "$LOG"
-  [ "$(on $r "pgrep -fc '[r]eal_pode.launch.py'")" = 0 ]
+  on $r './stop.sh; a=$?; ./bag_record.sh stop; b=$?; echo "stop.sh $a, bag $b"; [ $a = 0 ] && [ $b = 0 ]' 2>&1 | tee -a "$LOG"
+  [ "${PIPESTATUS[0]}" = 0 ] || { say "내리기 실패: 다음 칸으로 가지 않음"; return 1; }
+  local n; n=$(on $r "ps -eo args | grep -cE '[-]-ros-args|[r]os2 launch|[r]os2 bag'")
+  [ "$n" = 0 ] || { say "ROS 프로세스가 남음('$n'): 다음 칸으로 가지 않음"; return 1; }
 }
 rc=0
 cell off "" || rc=1
@@ -38,5 +42,6 @@ camera_down $r
 mkdir -p "$D/robot"
 for c in off on; do scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/bags/${TAG}_$c" "$D/robot/" 2> /dev/null; done
 python3 "$KIT/tools/perf/cpu_summary.py" "$RAW"/s3_*.csv | tee "$RAW/stand_summary.txt"
-say "== 서 있기 끝 rc $rc, 남은 프로세스 $(busy $r)"
+n=$(busy $r); [ "$n" = 0 ] || rc=2
+say "== 서 있기 끝 rc $rc, 남은 프로세스 $n"
 exit $rc
