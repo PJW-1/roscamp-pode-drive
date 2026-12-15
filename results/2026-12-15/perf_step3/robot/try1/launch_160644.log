@@ -1,0 +1,54 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-15-16-06-46-196683-raspi-27617
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [27645]
+[INFO] [sllidar_node-2]: process started with pid [27646]
+[INFO] [bringup-3]: process started with pid [27647]
+[INFO] [battery_publisher-4]: process started with pid [27648]
+[INFO] [cmd_watchdog-5]: process started with pid [27649]
+[INFO] [component_container_isolated-6]: process started with pid [27650]
+[INFO] [plan_keep-7]: process started with pid [27651]
+[INFO] [aisle_first-8]: process started with pid [27652]
+[INFO] [peer_obstacles-9]: process started with pid [27653]
+[INFO] [pode_fsm_node-10]: process started with pid [27654]
+[robot_state_publisher-1] [INFO] [1797318413.914174389] [pode3.robot_state_publisher]: Robot initialized
+[cmd_watchdog-5] [INFO] [1797318413.989579775] [cmd_watchdog]: watching /pode3/cmd_vel
+[sllidar_node-2] [INFO] [1797318414.220410842] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-2] [INFO] [1797318414.758722543] [pode3.sllidar_node]: SLLidar S/N: 514DE0F8C2E29AD2C1819FF5A2FC4E1E
+[sllidar_node-2] [INFO] [1797318414.758882225] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797318414.758947057] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797318414.759700357] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797318414.759856742] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797318415.361076542] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[bringup-3] [INFO] [1797318417.805940733] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797318417.815006815] [pode3.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797318417.819569373] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797318417.823601035] [pode3.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797318417.831784466] [pode3.pinky_bringup]: 2. Initializing motors...
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[bringup-3] [INFO] [1797318418.869882021] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[aisle_first-8] [INFO] [1797318419.282633695] [pode3.aisle_first]: aisle_first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=5.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait, pose pose_relay_slow
+[bringup-3] [INFO] [1797318419.877363855] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797318419.880762547] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797318419.885371235] [pode3.pinky_bringup]: Initial Encoder read: L=3425, R=1199. Controller is responsive.
+[bringup-3] [INFO] [1797318420.001175313] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-10] [INFO] [1797318420.597288674] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-10] [INFO] [1797318421.828782468] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 10 s, /pode3/lifecycle_manager_navigation waits
+[bringup-3] [WARN] [1797318426.995927204] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 15 s, /pode3/lifecycle_manager_navigation waits
+[bringup-3] [WARN] [1797318431.994588937] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 20 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 25 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 30 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 35 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 40 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 45 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 50 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 55 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 60 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 65 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 70 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 75 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 80 s, /pode3/lifecycle_manager_navigation waits

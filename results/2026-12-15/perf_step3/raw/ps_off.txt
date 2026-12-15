@@ -1,0 +1,27 @@
+temp=70.1'C
+throttled=0x0
+    PID %CPU COMMAND
+  27171  500 ps -eo pid,pcpu,args --sort=-pcpu
+  26261  104 /opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_nu280e6y -r /tf:=tf -r /tf_static:=tf_static
+  26258 33.6 /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/bringup --ros-args -r __ns:=/pode3 --params-file /home/pinky/pinky_pro/install/pinky_bringup/share/pinky_bringup/config/pinky_params.yaml --params-file /tmp/launch_params_vewkz5b_ --params-file /tmp/launch_params_an3_rmk0 -r /tf:=tf -r /tf_static:=tf_static
+  26265 31.7 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode3 --params-file /tmp/launch_params_1ri9w41n -r /pode3/dock:=/pode3/dock_fsm -r /tf:=tf -r /tf_static:=tf_static
+  26257 22.0 /home/pinky/pinky_pro/install/sllidar_ros2/lib/sllidar_ros2/sllidar_node --ros-args -r __node:=sllidar_node -r __ns:=/pode3 --params-file /tmp/launch_params_r43i93g3 -r /tf:=tf -r /tf_static:=tf_static
+  26263 21.0 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_aisle_first/lib/pode_aisle_first/aisle_first --ros-args -r __node:=aisle_first -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_knvab5d3 -r /tf:=tf -r /tf_static:=tf_static
+  27168 20.0 bash -c cd ~/nav2fleet_real || exit 1; vcgencmd measure_temp; vcgencmd get_throttled; ps -eo pid,pcpu,args --sort=-pcpu | head -25
+  26507 15.7 gst-launch-1.0 -v libcamerasrc ! video/x-raw,width=640,height=480,framerate=15/1 ! videoconvert ! video/x-raw,format=I420 ! v4l2h264enc extra-controls=controls,video_bitrate=1000000,h264_i_frame_period=15 ! video/x-h264,profile=(string)baseline,level=(string)3.1 ! h264parse ! rtph264pay config-interval=1 pt=96 ! udpsink host=192.168.0.252 port=4002 sync=false
+  27125 13.3 sshd: pinky [priv]
+  26089 12.7 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 bag record -o bags/1215_s3stand_off -s mcap --max-bag-size 90000000 -e ^/pode3/(scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state)$
+  27167  9.0 sshd: pinky@notty
+  26260  4.7 python3 /home/pinky/nav2fleet_real/cmd_watchdog.py /pode3/cmd_vel
+  26264  3.3 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_peer_obstacles/lib/pode_peer_obstacles/peer_obstacles --ros-args --log-level warn --ros-args -r __node:=peer_obstacles -r __ns:=/pode3 -p use_sim_time:=False -p use_sim_time:=False --params-file /tmp/launch_params_gm2_oxrf
+  26256  3.1 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args -r __node:=robot_state_publisher -r __ns:=/pode3 --params-file /tmp/launch_params_zvkpl6zn -r /tf:=tf -r /tf_static:=tf_static
+  26231  3.0 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch ./real_pode.launch.py namespace:=pode3 initial_x:=0.38 initial_y:=0.10 initial_yaw:=1.5708 peer_obstacles:=true peer_robots:=pode1,pode2,pode3 dock_aside:=true plan_keep:=true goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g aisle_first:=true joint_state_publisher:=false
+  26508  2.9 [kworker/u8:2-flush-179:0]
+  26262  1.8 /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_plan_keep/lib/pode_plan_keep/plan_keep --ros-args --log-level warn --ros-args -r __node:=plan_keep -r __ns:=/pode3 -p use_sim_time:=False
+  26259  1.2 /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/battery_publisher --ros-args -r __ns:=/pode3 -r /tf:=tf -r /tf_static:=tf_static
+  25797  0.8 [kworker/u8:0-events_unbound]
+  25789  0.6 [kworker/u9:2-brcmf_wq/mmc1:0001:1]
+  25566  0.5 [kworker/u8:4-events_unbound]
+  26506  0.3 sshd: pinky@pts/0
+  25813  0.3 /usr/lib/systemd/systemd --user
+  26541  0.2 [kworker/1:3-events]

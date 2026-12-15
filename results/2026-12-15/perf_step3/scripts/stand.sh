@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # 서 있기: pode3가 시작 자리에 선 채 끔 → 켬을 150 s씩. 움직임 없음
 #   SPOT="0.38 0.10 1.5708" stand.sh   # 두 대 판(P-2, 기본). 세 대 판이면 P-3: SPOT="0.64 0.10 1.5708"
+#   CELLS=on TAG=... stand.sh           # 한 칸만 다시
+# 내린 직후 다시 띄우면 launch가 노드를 찾지 못한다(raw/ds_start_rest.csv). 칸 사이에 REST_S만큼 쉰다
 set -uo pipefail
 source "$(dirname "$0")/common.sh"
 SUPER=1 pc_env || exit 1
-r=pode3 TAG=${TAG:-1215_s3stand} SPOT=${SPOT:-0.38 0.10 1.5708}
+r=pode3 TAG=${TAG:-1215_s3stand} SPOT=${SPOT:-0.38 0.10 1.5708} CELLS=${CELLS:-off on} REST_S=60
 MATCH=(component_container pode_fsm lib/pinky_bringup/bringup battery_publisher robot_state_publisher
   sllidar_node cmd_watchdog lib/pode_plan_keep/plan_keep lib/pode_peer_obstacles lib/pode_aisle_first
   gst-launch "bag record" "bin/ros2 launch")  # cpu_log.py는 python3로 잡혀 감시(파이썬)와 섞이므로 뺀다
@@ -34,13 +36,17 @@ down() {
   local n; n=$(on $r "ps -eo args | grep -cE '[-]-ros-args|[r]os2 launch|[r]os2 bag'")
   [ "$n" = 0 ] || { say "ROS 프로세스가 남음('$n'): 다음 칸으로 가지 않음"; return 1; }
 }
-rc=0
-cell off "" || rc=1
-down || rc=2
-if [ $rc = 0 ]; then cell on "$LEAN" || rc=1; down || rc=2; fi
+rc=0 n=0
+for c in $CELLS; do
+  [ $rc = 0 ] || break
+  [ $n = 0 ] || { say "다음 칸 전에 $REST_S s 쉼"; sleep $REST_S; }
+  n=$((n + 1))
+  cell "$c" "$([ "$c" = on ] && echo "$LEAN")" || rc=1
+  down || rc=2
+done
 camera_down $r
 mkdir -p "$D/robot"
-for c in off on; do scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/bags/${TAG}_$c" "$D/robot/" 2> /dev/null; done
+for c in $CELLS; do scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/bags/${TAG}_$c" "$D/robot/" 2> /dev/null; done
 python3 "$KIT/tools/perf/cpu_summary.py" "$RAW"/s3_*.csv | tee "$RAW/stand_summary.txt"
 n=$(busy $r); [ "$n" = 0 ] || rc=2
 say "== 서 있기 끝 rc $rc, 남은 프로세스 $n"
