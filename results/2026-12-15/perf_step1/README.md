@@ -68,7 +68,7 @@
 | global_costmap/costmap | 0.7 | costmap_updates 0 |
 | plan · plan_kept · amcl_pose · particle_cloud | 0 | 서 있고 goal이 없어서 |
 
-- 빈 tf 15 Hz: bringup의 joint_states 이름은 `left_wheel_joint` · `right_wheel_joint`인데 URDF는 `l_wheel_joint` · `r_wheel_joint`라 robot_state_publisher가 변환 없는 tf를 낸다. tf를 듣는 모든 노드를 깨운다.
+- 빈 tf 15 Hz: bringup의 joint_states 이름은 `left_wheel_joint` · `right_wheel_joint`인데 URDF는 `l_wheel_joint` · `r_wheel_joint`다. 그래서 robot_state_publisher가 변환 없는 tf를 내는 것으로 추정한다(joint_states를 끊어 보는 2-1 판에서 확인한다). 빈 tf도 tf를 듣는 모든 노드를 깨운다.
 - jsp를 끄면 바퀴 · 캐스터 프레임 4개(l_wheel, r_wheel, caster_roate_link, caster_wheel)가 빠진다. 8단계 bag(jsp 켬)에는 각 12.2/s로 있었고 오늘 bag에는 없다. 나머지 프레임은 같다.
 
 ## 3. 파이썬 노드 함수별 (py-spy 0.4.4, 30 s씩)
@@ -95,7 +95,7 @@
 | cmd_watchdog | 100 % | |
 | peer_obstacles | 54.2 % | `publish` 45.8 |
 
-- 파이썬 노드의 CPU는 대부분 토픽이 올 때마다 rclpy가 대기 목록을 다시 만드는 비용이다. 깨어나는 횟수(tf 55 · odom 30 Hz 등)와 구독 · 타이머 개수에 비례한다.
+- 파이썬이 GIL을 쥔 시간의 대부분은 rclpy 실행기(대기 목록 만들기 · 깨어남 · 메시지 받기)였다. GIL 밖의 C 코드 · DDS 스레드는 이 표본에 없으므로 프로세스 CPU 전체를 나눈 값은 아니다. 깨어나는 횟수(tf 55 · odom 30 Hz 등)와 구독 · 타이머 개수가 늘수록 커진다고 추정한다(횟수를 바꿔 잰 적은 없다).
 
 ## 4. Nav2 노드별 CPU (composition 끔, 150 s, 12:32:33 ~)
 
@@ -117,7 +117,7 @@
 | map_server_fine | 9.2 | 10.0 |
 | **합** | **154.4** | |
 
-- 컨테이너 한 프로세스(99.0)보다 55 크다. 프로세스마다 DDS 참가자 · 실행기가 따로 생기기 때문이다. 일이 거의 없는 map_server도 9 %대라, 이 바닥값을 빼고 노드 사이 크기 순서로만 읽는다.
+- 컨테이너 한 프로세스(99.0)보다 55 크다. 프로세스마다 DDS 참가자 · 실행기가 따로 생기는 몫으로 추정한다(따로 재지 않았다). 일이 거의 없는 map_server도 9 %대라, 이 바닥값을 빼고 노드 사이 크기 순서로만 읽는다.
 - 같은 판의 다른 프로세스: bringup 31.9, FSM 31.6, aisle_first 20.2, 카메라 16.6, 라이다 14.8(1 · 5의 22와 다름, 까닭 모름), bag 8.3.
 
 ## 5. composition 켬으로 되돌린 뒤 (90 s, 12:38:40 ~)

@@ -1,5 +1,5 @@
 # 12-15 최적화 2-1 · 2-7 재기 공용 값(pode3 한 대, 움직임 없음)
-R=pinky@192.168.0.202; NS=pode3; TAG=1215_perf2
+R=pinky@192.168.0.202; NS=pode3; TAG=1215_perf2b
 KIT=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)  # 이 브랜치
 TK=/tmp/perf2/kit; TKC=/tmp/perf2/kit_nobond  # 로봇의 임시 키트(배포된 ~/nav2fleet_real은 건드리지 않는다)
 D=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd); RAW=$D/raw; mkdir -p "$RAW"
