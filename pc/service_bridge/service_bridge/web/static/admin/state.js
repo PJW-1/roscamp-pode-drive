@@ -28,14 +28,21 @@ function runModeOf(s, ws) {
   };
 }
 
+// 마감이 진행 중에서 끝남(확정 · 취소)으로 바뀌면 작업 모드 낡은 오류를 비움
+function clearedRunModeError(prevClose, nextClose, err) {
+  const wasOpen = !!prevClose && OPEN_PHASES.includes(prevClose.phase);
+  const ended = !!nextClose && (nextClose.phase === "CONFIRMED" || nextClose.phase === "CANCELLED");
+  return wasOpen && ended ? "" : err;
+}
+
 const byId = (list, key) => Object.fromEntries((list || []).map(x => [x[key], x]));
 
 // ---- 서버 메시지 반영 ----
 export function applyMessage(s, msg) {
   const d = msg.data || {};
   switch (msg.type) {
-    case "snapshot":
-      return {
+    case "snapshot": {
+      const snap = {
         commands: s.commands,   // 다시 연결돼도 기다리던 명령 표시는 남김
         orders: byId(d.orders, "order_id"), trips: byId(d.trips, "trip_id"),
         robots: d.robots || [], mode: d.work_state ? d.work_state.system_mode : null,
@@ -44,9 +51,14 @@ export function applyMessage(s, msg) {
         ...runModeOf(s, d.work_state),
         close: (d.work_state && d.work_state.close) || null, closeCounts: d.close_counts || [],
       };
-    case "work_state":  // central 상태가 바뀔 때 브리지가 다시 보냄
-      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...runModeOf(s, d),
-        close: Object.hasOwn(d, "close") ? d.close : s.close };
+      return { ...snap, runModeError: clearedRunModeError(s.close, snap.close, snap.runModeError) };
+    }
+    case "work_state": {  // central 상태가 바뀔 때 브리지가 다시 보냄
+      const close = Object.hasOwn(d, "close") ? d.close : s.close;
+      const m = runModeOf(s, d);
+      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...m,
+        runModeError: clearedRunModeError(s.close, close, m.runModeError), close };
+    }
     case "order_changed": {
       const old = s.orders[d.order_id] || { order_id: d.order_id };
       return { ...s, orders: { ...s.orders, [d.order_id]: { ...old, status: d.status } } };
@@ -539,6 +551,13 @@ export function stockLine(s) {
   }).join(" · ");
 }
 
+// 재고 줄 글(화면용). 실사 중에는 수를 숨김(C-8): 센 사람이 장부 수에 끌리지 않게
+export const STOCK_HIDDEN_TEXT = "실사 중에는 재고 수를 숨깁니다";
+export function stockText(s) {
+  if (!s.products.length) return "";
+  return `재고: ${s.close && s.close.phase === "COUNTING" ? STOCK_HIDDEN_TEXT : stockLine(s)}`;
+}
+
 // ---- 재고 마감 (7회차 C-13) ----
 export const RECOUNT_WARN_PRODUCTS = 3;   // 차이가 난 상품이 이만큼 이상이면 재실사를 권함(막지 않음, C-10)
 export const CLOSE_SETTLE_SEC = 10;       // 서버 CLOSE_SETTLE_SEC와 같음: 정지 반영 뒤 늦은 보고를 기다리는 시간
@@ -581,7 +600,7 @@ export function closeView(s, now = Date.now()) {
   const waitTrips = waiting ? (c.in_flight || []).map(id => {
     const t = s.trips[id];
     return { trip_id: id, status: t ? adminStatusText(t.status) : null,
-      reason: t && t.hold_reason ? holdReasonText(t.hold_reason) : null };
+      reason: t ? (t.hold_reason ? holdReasonText(t.hold_reason) : t.pause_reason ? pauseReasonText(t.pause_reason) : null) : null };
   }) : [];
   return {
     phase, testNote: test ? CLOSE_TEST_TEXT : "",
@@ -594,7 +613,12 @@ export function closeView(s, now = Date.now()) {
   };
 }
 
-// 실사 입력 줄 → PUT 본문. 손대지 않은 줄은 빼고, 빈 글은 "아직 안 셈"(null), 0은 센 값 0
+// 입력 표의 마감 번호가 지난번과 다르면(다른 탭 · curl로 새 마감이 시작됨) 앞 마감 입력을 버림
+export function keepDrafts(drafts, prevCloseId, closeId) {
+  return prevCloseId === closeId ? drafts : {};
+}
+
+// 실사 입력 줄 → PUT 본문. 손대지 않은 줄은 빼고, 사유 · 메모는 건드린 줄만 둘 다 보내고(없으면 null), 빈 글은 "아직 안 셈"(null), 0은 센 값 0
 export function countPayload(rows) {
   const items = [];
   for (const r of rows) {
@@ -606,10 +630,9 @@ export function countPayload(rows) {
       if (text === "") it.counted_qty = null;
       else if (/^\d+$/.test(text) && Number.isSafeInteger(Number(text))) it.counted_qty = Number(text);
       else return { error: "수량은 0 이상의 정수로 적어 주세요." };
-    } else if (!r.reason && !note) continue;   // 사유 · 메모도 비었으면 바꿀 것이 없음
-    if (r.reason) it.reason = r.reason;
+    } else if (!r.pairTouched) continue;   // 수량도 사유 · 메모도 안 건드렸으면 바꿀 것이 없음
     if (r.reason === "OTHER" && !note) return { error: "기타 사유는 메모를 적어 주세요." };
-    if (note) it.note = note;
+    if (r.pairTouched) { it.reason = r.reason || null; it.note = note || null; }   // 사유 · 메모는 한 쌍: 건드렸으면 둘 다 보냄
     items.push(it);
   }
   return items.length ? { items } : { error: "저장할 줄이 없습니다." };

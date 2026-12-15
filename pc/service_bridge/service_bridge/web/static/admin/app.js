@@ -1,12 +1,12 @@
 // ---- 관리자 현황 화면: 상태 하나를 들고, 메시지마다 state.js를 불러 다시 그림 ----
 import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName } from "../common/words.js";
-import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
+import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, countPayload, recountWarning, confirmAlertRows, closeErrorText, RECOUNT_WARN_PRODUCTS, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
+  closeView, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, RECOUNT_WARN_PRODUCTS, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -380,9 +380,9 @@ async function onRunModeClick() {
 
 
 // ---- 재고 마감 패널 (C-13). 판단은 state.js(closeView · countPayload · recountWarning · confirmAlertRows) ----
-// cl: {drafts({상품 id: {text, reason, note, touched}}), error, result(확정 답), alertRows(확정이 막혔을 때 알림 줄),
+// cl: {drafts({상품 id: {text, reason, note, touched, qtyTouched, pairTouched}}), error, result(확정 답), alertRows(확정이 막혔을 때 알림 줄),
 //   key({sig, key, retry}: 요청 키. 망 오류 · 503 뒤 같은 요청이면 같은 키, 그 밖은 새 키), busy, tableKey}
-const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, tableKey: "", notice: "", countsFor: null };
+const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, tableKey: "", tableClose: null, notice: "", countsFor: null };
 const clBtn = (id, text, onclick) => { const b = h("button", "cl-btn", text); b.id = id; b.type = "button"; b.onclick = onclick; return b; };
 
 function buildClosePanel() {
@@ -449,13 +449,13 @@ async function onCloseCancel() {
   await closeRequest("POST", `/${s.close.close_id}/cancel`, note ? { note } : {}, `cancel:${note}`);
 }
 async function onCloseSave() {
-  const rows = (s.products || []).map(p => ({ product_id: p.product_id, ...(cl.drafts[p.product_id] || { text: "", qtyTouched: false, reason: "", note: "", touched: false }) }));
+  const rows = (s.products || []).map(p => ({ product_id: p.product_id, ...(cl.drafts[p.product_id] || { text: "", qtyTouched: false, reason: "", note: "", touched: false, pairTouched: false }) }));
   const pay = countPayload(rows);
   if (pay.error) { cl.error = pay.error; renderClose(); return; }
   const r = await closeRequest("PUT", `/${s.close.close_id}/counts`, pay, `counts:${JSON.stringify(pay)}`);
   if (r && r.ok) {
     // 저장한 줄은 다시 보내지 않게 손댐 표시를 내리고, 서버가 알려 준 상태로 바꿈
-    for (const it of pay.items) if (cl.drafts[it.product_id]) Object.assign(cl.drafts[it.product_id], { touched: false, qtyTouched: false });
+    for (const it of pay.items) if (cl.drafts[it.product_id]) Object.assign(cl.drafts[it.product_id], { touched: false, qtyTouched: false, pairTouched: false });
     s = { ...s, closeCounts: mergeCounts(s.closeCounts, r.ok.items || []) };
     renderClose();
   }
@@ -492,7 +492,7 @@ function openAlertDialog(rows) {
 function buildCountRows() {
   const body = $("cl-rows");
   body.replaceChildren(...s.products.map(p => {
-    const d = cl.drafts[p.product_id] || (cl.drafts[p.product_id] = { text: "", qtyTouched: false, reason: "", note: "", touched: false });
+    const d = cl.drafts[p.product_id] || (cl.drafts[p.product_id] = { text: "", qtyTouched: false, reason: "", note: "", touched: false, pairTouched: false });
     const saved = s.closeCounts.find(x => x.product_id === p.product_id);   // 새로고침 뒤에도 저장된 사유 · 메모를 채움
     if (saved && !d.touched) { d.reason = saved.reason || ""; d.note = saved.note || ""; }
     const tr = h("tr");
@@ -503,10 +503,10 @@ function buildCountRows() {
     const why = h("select");
     why.append(new Option("사유 없음", ""), ...CLOSE_REASONS.map(x => new Option(x.label, x.value)));
     why.value = d.reason;
-    why.onchange = () => { d.reason = why.value; d.touched = true; renderClose(); };
+    why.onchange = () => { d.reason = why.value; d.pairTouched = true; d.touched = true; renderClose(); };
     const note = h("input", "cl-note-input");
     note.type = "text"; note.maxLength = 200; note.value = d.note;
-    note.oninput = () => { d.note = note.value; d.touched = true; renderClose(); };
+    note.oninput = () => { d.note = note.value; d.pairTouched = true; d.touched = true; renderClose(); };
     const cells = [h("td", null, productName(p)), h("td"), h("td"), h("td"), h("td", "cl-row-state")];
     cells[1].append(qty); cells[2].append(why); cells[3].append(note);
     tr.append(...cells);
@@ -533,7 +533,10 @@ function renderClose() {
   $("cl-count").hidden = !counting;
   if (counting) {
     const key = `${c.close_id}:${s.products.map(p => p.product_id).join(",")}`;
-    if (key !== cl.tableKey) { cl.tableKey = key; buildCountRows(); }
+    if (key !== cl.tableKey) {
+      cl.drafts = keepDrafts(cl.drafts, cl.tableClose, c.close_id);   // 새 마감이면 앞 마감 입력을 버림
+      cl.tableClose = c.close_id; cl.tableKey = key; buildCountRows();
+    }
     const by = Object.fromEntries(s.closeCounts.map(x => [x.product_id, x]));
     for (const tr of $("cl-rows").querySelectorAll("tr")) {
       const row = by[tr.dataset.product];
@@ -580,8 +583,8 @@ function render() {
   $("run-mode-badge-text").textContent = rmBadge ? rmBadge.text : "";
   $("run-mode-badge").className = "mode " + (rmBadge ? rmBadge.tone : "warn");
   // 계정이 없으면 버튼이 꺼진 까닭을 보임(명령 버튼과 같은 안내). 보내기 오류가 있으면 그것을 먼저
-  const rmNote = s.runModeError ? (rmb && rmb.disabled ? s.runModeError : `${s.runModeError} 다시 누르세요.`)
-    : rmb && rmb.disabled ? rmb.note
+  const rmNote = rmb && rmb.disabled ? rmb.note   // 마감 중이면 그 안내가 낡은 오류보다 먼저
+    : s.runModeError ? `${s.runModeError} 다시 누르세요.`
     : (gotState && accountId === null ? "주소에 ?account=번호를 붙여 주세요" : "");
   $("run-mode-error").hidden = !rmNote;
   $("run-mode-error").textContent = rmNote;
@@ -642,7 +645,7 @@ function render() {
     al.append(e);
   }
 
-  $("stock").textContent = s.products.length ? `재고: ${stockLine(s)}` : "";
+  $("stock").textContent = stockText(s);
   $("stock-out").hidden = !gotState || !s.products.length || accountId === null;
   renderClose();
   refreshDialog();   // 창이 열려 있으면 새 상태로 켜짐 · "보낸 뒤" 글을 다시 셈

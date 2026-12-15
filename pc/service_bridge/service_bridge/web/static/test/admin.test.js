@@ -4,9 +4,9 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, countPayload, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText,
+  closeView, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
-import { adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
+import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -929,11 +929,12 @@ test("close: 시험 모드면 버튼이 모두 꺼지고 안내", () => {
 
 test("close: 기다리는 운반 건과 까닭 글", () => {
   let s = withClose(closeOf("WAITING", { hold_acked_at: "2026-12-15T09:00:00+09:00", in_flight: [11, 12], blockers: ["HOLD_SETTLING", "IN_FLIGHT"] }));
-  s = applyMessage(s, { type: "trip_changed", data: { ...trip(11, "O-1", "FILLING_PAUSE"), hold_reason: "ARM_FAULT" } });
+  s = applyMessage(s, { type: "trip_changed", data: { ...trip(11, "O-1", "FILLING_PAUSE"), pause_reason: "ARM_FAULT" } });
   const v = closeView(s, Date.parse("2026-12-15T09:00:03+09:00"));
   eq(v.waitTrips[0].trip_id, 11);
   eq(v.waitTrips[0].status, adminStatusText("FILLING_PAUSE"));
-  eq(v.waitTrips[0].reason, "보류 · 팔 장애");
+  eq(v.waitTrips[0].reason, pauseReasonText("ARM_FAULT"));
+  ok(v.waitTrips[0].reason, "담기 일시 중지 사유가 보임");
   eq(v.waitTrips[1], { trip_id: 12, status: null, reason: null });
   eq(v.blockerTexts, ["늦은 보고를 기다리는 중(7초)", "진행 중인 운반 건이 있음"]);
   eq(closeView(s, Date.parse("2026-12-15T09:01:00+09:00")).blockerTexts[0], "늦은 보고를 기다리는 중(0초)");
@@ -949,16 +950,21 @@ test("close: 까닭 글 전체", () => {
 
 test("close: countPayload", () => {
   const r = (product_id, text, extra = {}) => ({ product_id, text, qtyTouched: true, reason: "", note: "", touched: true, ...extra });
-  eq(countPayload([r(1, ""), r(2, "0"), r(3, "5", { reason: "LOST" }), r(4, "9", { touched: false })]),
-    { items: [{ product_id: 1, counted_qty: null }, { product_id: 2, counted_qty: 0 }, { product_id: 3, counted_qty: 5, reason: "LOST" }] });
+  eq(countPayload([r(1, ""), r(2, "0"), r(3, "5", { pairTouched: true, reason: "LOST" }), r(4, "9", { touched: false })]),
+    { items: [{ product_id: 1, counted_qty: null }, { product_id: 2, counted_qty: 0 }, { product_id: 3, counted_qty: 5, reason: "LOST", note: null }] });
   ok(countPayload([r(1, "-1")]).error, "음수");
   ok(countPayload([r(1, "1.5")]).error, "소수");
-  ok(countPayload([r(1, "3", { reason: "OTHER" })]).error, "OTHER 메모 없음");
-  eq(countPayload([r(1, "3", { reason: "OTHER", note: "상자 터짐" })]).items[0], { product_id: 1, counted_qty: 3, reason: "OTHER", note: "상자 터짐" });
+  ok(countPayload([r(1, "3", { pairTouched: true, reason: "OTHER" })]).error, "OTHER 메모 없음");
+  eq(countPayload([r(1, "3", { pairTouched: true, reason: "OTHER", note: "상자 터짐" })]).items[0], { product_id: 1, counted_qty: 3, reason: "OTHER", note: "상자 터짐" });
   ok(countPayload([r(1, "3", { touched: false })]).error, "손댄 줄 없음");
-  // 수량을 안 건드린 줄은 counted_qty 칸을 뺌(저장된 수량 유지)
-  eq(countPayload([r(1, "", { qtyTouched: false, reason: "LOST" })]), { items: [{ product_id: 1, reason: "LOST" }] });
-  ok(countPayload([r(1, "", { qtyTouched: false })]).error, "수량 · 사유 · 메모 모두 비면 보낼 것 없음");
+  // 수량을 안 건드린 줄은 counted_qty 칸을 뺌(저장된 수량 유지). 사유 · 메모는 한 쌍이라 건드렸으면 두 칸을 함께 보냄
+  eq(countPayload([r(1, "", { qtyTouched: false, pairTouched: true, reason: "LOST" })]), { items: [{ product_id: 1, reason: "LOST", note: null }] });
+  eq(countPayload([r(1, "", { qtyTouched: false, pairTouched: true })]), { items: [{ product_id: 1, reason: null, note: null }] });   // 사유 없음 · 빈 메모로 지움
+  eq(countPayload([r(1, "", { qtyTouched: false, pairTouched: true, note: "메모만" })]), { items: [{ product_id: 1, reason: null, note: "메모만" }] });
+  eq(countPayload([r(1, "4", { pairTouched: true, reason: "LOST" })]).items[0], { product_id: 1, counted_qty: 4, reason: "LOST", note: null });
+  // 사유 · 메모를 건드리지 않은 줄은 두 칸 다 뺌(저장된 값이 채워져 있어도)
+  eq(countPayload([r(1, "4", { reason: "LOST", note: "저장된 메모" })]).items[0], { product_id: 1, counted_qty: 4 });
+  ok(countPayload([r(1, "", { qtyTouched: false })]).error, "아무것도 건드리지 않았으면 보낼 것 없음");
   ok(countPayload([]).error, "빈 목록");
 });
 
@@ -994,4 +1000,32 @@ test("close: closeErrorText", () => {
     "진행 중인 운반 건이 있음 · 늦은 보고를 기다리는 중(4초)");
   ok(closeErrorText(0, null).includes("서버에 닿지"), "망 오류");
   ok(closeErrorText(400, { code: "BAD_REQUEST" }).includes("BAD_REQUEST") === false, "내부 코드를 화면에 쓰지 않음");
+});
+
+test("close: 새 마감이면 앞 마감 입력을 버림 (keepDrafts)", () => {
+  const d = { 1: { text: "5", touched: true } };
+  eq(keepDrafts(d, 7, 7), d);
+  eq(keepDrafts(d, 7, 8), {});
+  eq(keepDrafts(d, null, 8), {});
+});
+
+test("close: 실사 중에는 재고 수를 숨김 (stockText)", () => {
+  const stock = { type: "stock", data: { items: [{ product_id: 1, name: "미니멘토스", stock_qty: 12, available_qty: 12 }] } };
+  let s = applyMessage(withClose(closeOf("COUNTING")), stock);
+  eq(stockText(s), "재고: 실사 중에는 재고 수를 숨깁니다");
+  for (const ph of ["WAIT_HOLD", "WAITING", "CONFIRMED", "CANCELLED"]) eq(stockText(applyMessage(withClose(closeOf(ph)), stock)), "재고: 미니멘토스 12");
+  eq(stockText(applyMessage(withClose(null), stock)), "재고: 미니멘토스 12");
+  eq(stockText(initialState()), "");   // 상품 없음
+});
+
+test("close: 마감이 끝나면 작업 모드 낡은 오류를 비움", () => {
+  const err = (s) => applyRunModeReply(s, 409, { code: "CLOSING" });
+  let s = err(withClose(closeOf("COUNTING")));
+  eq(s.runModeError, "마감 중이라 할 수 없습니다.");
+  const upd = (ph) => applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", close: closeOf(ph) } });
+  eq(upd("COUNTING").runModeError, "마감 중이라 할 수 없습니다.");   // 아직 진행 중
+  eq(upd("CONFIRMED").runModeError, "");
+  eq(upd("CANCELLED").runModeError, "");
+  const other = applyRunModeReply(withClose(closeOf("COUNTING")), 0, null);   // 마감과 무관한 오류도 마감이 끝나면 지움
+  eq(applyMessage(other, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", close: closeOf("CONFIRMED") } }).runModeError, "");
 });

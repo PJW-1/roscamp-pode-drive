@@ -1188,6 +1188,23 @@ def test_close_counts_body_rules(client, conn, seeded):
     assert r.json()["items"][0]["counted"] is False
 
 
+def test_close_counts_reason_note_pair_null(client, conn, seeded):
+    """사유 · 메모는 한 쌍: null을 보내면 둘 다 지워지고, 칸이 없으면 그대로(C-8)."""
+    cid = _counting_close(client, conn, seeded)
+    pid = seeded["products"]["mentos"]
+    r = _close(client, seeded, f"/{cid}/counts", "put",
+               items=[{"product_id": pid, "counted_qty": 0, "reason": "LOST", "note": "상자 아래"}])
+    assert r.status_code == 202
+    r = _close(client, seeded, f"/{cid}/counts", "put", items=[{"product_id": pid, "counted_qty": 0}])
+    assert (r.json()["items"][0]["reason"], r.json()["items"][0]["note"]) == ("LOST", "상자 아래")
+    r = _close(client, seeded, f"/{cid}/counts", "put",
+               items=[{"product_id": pid, "reason": None, "note": "메모만"}])
+    assert r.status_code == 202
+    assert (r.json()["items"][0]["reason"], r.json()["items"][0]["note"]) == (None, "메모만")
+    r = _close(client, seeded, f"/{cid}/counts", "put", items=[{"product_id": pid, "reason": None, "note": None}])
+    assert (r.json()["items"][0]["reason"], r.json()["items"][0]["note"]) == (None, None)
+
+
 def test_close_confirm_body_rules(client, conn, seeded):
     cid = _counting_close(client, conn, seeded)
     aid = conn.execute("INSERT INTO alert (level, code, source, message) "
