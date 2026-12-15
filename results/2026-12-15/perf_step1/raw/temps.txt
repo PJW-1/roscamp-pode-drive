@@ -1,0 +1,6 @@
+12:26:58 temp=65.7'C throttled=0x0
+12:28:21 temp=67.2'C throttled=0x0
+12:33:07 temp=76.9'C throttled=0x0
+12:34:31 temp=76.9'C throttled=0x0
+12:39:13 temp=75.0'C throttled=0x0
+12:40:06 temp=75.0'C throttled=0x0

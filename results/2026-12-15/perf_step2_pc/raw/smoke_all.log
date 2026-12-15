@@ -1,0 +1,86 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-15-15-40-38-146856-ane-GP75-Leopard-10SEK-429724
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-15-15-40-38-150173-ane-GP75-Leopard-10SEK-429723
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [pode_fsm_node-1]: process started with pid [429731]
+[INFO] [component_container_isolated-1]: process started with pid [429746]
+[INFO] [plan_keep-2]: process started with pid [429747]
+[INFO] [aisle_first-3]: process started with pid [429748]
+[aisle_first-3] [INFO] [1797316839.237986402] [pode3.aisle_first]: aisle_first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=5.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait, pose pose_relay_slow
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[pode_fsm_node-1] [INFO] [1797316839.327667734] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/pose_relay' in container '/pode3/nav2_container'
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 0.5 s, starting /pode3/lifecycle_manager_navigation
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-1] [INFO] [1797316844.101796385] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [aisle_first-3]: sending signal 'SIGINT' to process[aisle_first-3]
+[INFO] [aisle_first-3]: process has finished cleanly [pid 429748]
+[INFO] [plan_keep-2]: process has finished cleanly [pid 429747]
+[INFO] [component_container_isolated-1]: sending signal 'SIGINT' to process[component_container_isolated-1]
+[component_container_isolated-1] [ERROR] [1797316907.903816838] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-1] [WARN] [1797316908.016935773] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1797316908.016953438] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1797316908.016958825] [pode3.map_server_fine]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1797316908.017185036] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server_fine
+[component_container_isolated-1] [WARN] [1797316908.017310291] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1797316908.017318731] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1797316908.017321146] [pode3.map_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1797316908.017472982] [pode3.lifecycle_manager_localization]: Failed to change state for node: map_server
+[component_container_isolated-1] [WARN] [1797316908.029217452] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1797316908.029229517] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1797316908.029232634] [pode3.map_server_fine]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [WARN] [1797316908.029370426] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1797316908.029377621] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1797316908.029380293] [pode3.map_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1797316908.064717210] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-1] [WARN] [1797316908.290944673] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-1] [WARN] [1797316908.290963716] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[component_container_isolated-1] [ERROR] [1797316908.290966639] [pode3.planner_server]: Unable to start transition 4 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1797316908.291197023] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-1] [WARN] [1797316908.291325327] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1797316908.291336178] [rcl_lifecycle]: No transition matching 4 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1797316908.291338850] [pode3.controller_server]: Unable to start transition 4 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1797316908.291578920] [pode3.lifecycle_manager_navigation]: Failed to change state for node: controller_server
+[component_container_isolated-1] [WARN] [1797316908.343937304] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-1] [WARN] [1797316908.343970508] [rcl_lifecycle]: No transition matching 2 found for current state deactivating
+[component_container_isolated-1] [ERROR] [1797316908.343973702] [pode3.planner_server]: Unable to start transition 2 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] [ERROR] [1797316908.344133448] [pode3.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-1] [WARN] [1797316908.344242405] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [WARN] [1797316908.344251038] [rcl_lifecycle]: No transition matching 2 found for current state unconfigured
+[component_container_isolated-1] [ERROR] [1797316908.344254378] [pode3.controller_server]: Unable to start transition 2 from current state unconfigured: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-1] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [component_container_isolated-1]: process has died [pid 429746, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_709r9hfn -r /tf:=tf -r /tf_static:=tf_static'].
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [pode_fsm_node-1]: sending signal 'SIGINT' to process[pode_fsm_node-1]
+[pode_fsm_node-1] Traceback (most recent call last):
+[pode_fsm_node-1]   File "/home/ane/ros2camp/wt/cpu-lean-ws/install/pode_fsm/lib/pode_fsm/pode_fsm_node", line 33, in <module>
+[pode_fsm_node-1]     sys.exit(load_entry_point('pode-fsm==0.1.0', 'console_scripts', 'pode_fsm_node')())
+[pode_fsm_node-1]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[pode_fsm_node-1]   File "/home/ane/ros2camp/wt/cpu-lean-ws/install/pode_fsm/lib/python3.12/site-packages/pode_fsm/node.py", line 903, in main
+[pode_fsm_node-1]     node.destroy_node()
+[pode_fsm_node-1]   File "/home/ane/ros2camp/wt/cpu-lean-ws/install/pode_fsm/lib/python3.12/site-packages/pode_fsm/node.py", line 363, in destroy_node
+[pode_fsm_node-1]     self._inputs.destroy()
+[pode_fsm_node-1]   File "/home/ane/ros2camp/wt/cpu-lean-ws/install/pode_fsm/lib/python3.12/site-packages/pode_fsm/node.py", line 877, in destroy
+[pode_fsm_node-1]     self._side.destroy()
+[pode_fsm_node-1]   File "/home/ane/ros2camp/wt/cpu-lean-ws/install/pode_fsm/lib/python3.12/site-packages/pode_fsm/node.py", line 814, in destroy
+[pode_fsm_node-1]     self.node.destroy_node()
+[pode_fsm_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1956, in destroy_node
+[pode_fsm_node-1]     self.destroy_publisher(self._publishers[0])
+[pode_fsm_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1836, in destroy_publisher
+[pode_fsm_node-1]     publisher.destroy()
+[pode_fsm_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 105, in destroy
+[pode_fsm_node-1]     self.__publisher.destroy_when_not_in_use()
+[pode_fsm_node-1] KeyboardInterrupt
+[ERROR] [pode_fsm_node-1]: process has died [pid 429731, exit code -2, cmd '/home/ane/ros2camp/wt/cpu-lean-ws/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode3 --params-file /tmp/launch_params_b2iskwfd -r /tf:=tf -r /tf_static:=tf_static'].

@@ -1,0 +1,26 @@
+== pode_fsm
+표본 326
+   67.8 %  (실행기: 대기 목록 만들기 · 깨어남 처리)
+   26.4 %  (실행기: 그 밖)
+    3.1 %  PodeFsmNode._publish_state
+    2.1 %  PodeFsmNode._tick
+    0.6 %  PodeFsmNode._log_state
+== bringup
+표본 382
+   56.8 %  (실행기: 대기 목록 만들기 · 깨어남 처리)
+   30.4 %  Pinky.update_and_publish
+   11.5 %  (실행기: 그 밖)
+    1.3 %  Pinky._publish_joint_states
+== aisle_first
+표본 252
+   83.7 %  (실행기: 대기 목록 만들기 · 깨어남 처리)
+   15.9 %  (실행기: 그 밖)
+    0.4 %  AisleFirst.tick
+== peer_obstacles
+표본 24
+   54.2 %  (실행기: 대기 목록 만들기 · 깨어남 처리)
+   45.8 %  PeerObstacles.publish
+== cmd_watchdog
+표본 32
+   90.6 %  (실행기: 대기 목록 만들기 · 깨어남 처리)
+    9.4 %  (실행기: 그 밖)

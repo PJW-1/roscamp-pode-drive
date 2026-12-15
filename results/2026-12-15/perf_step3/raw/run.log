@@ -1,0 +1,92 @@
+15:39:22 == 배포 9db52cf5249017195b189e45c756b6b7e3c18556 → pode3 pode2
+15:43:07 pode3 빌드: Summary: 13 packages finished [3min 14s] 
+15:43:08 pode2 빌드: Summary: 15 packages finished [3min 16s] 
+9db52cf5249017195b189e45c756b6b7e3c18556: 패키지 266개 항목(목록 md5 b6a9e025a31c), 실행 묶음 55개
+pinky@192.168.0.202 같음: 패키지 266개 항목(목록 md5 b6a9e025a31c), 실행 묶음 55개, SOURCE_COMMIT d1ae9fe7
+pinky@192.168.0.201 같음: 패키지 266개 항목(목록 md5 b6a9e025a31c), 실행 묶음 55개, SOURCE_COMMIT d1ae9fe7
+15:43:13 == 배포 끝
+15:43:40 SOURCE_COMMIT 9db52cf5 기록(pode2 · pode3), 디스커버리 서버는 14:09에 띄운 328323을 이어 씀
+16:01:09 == 서 있기 356788efc, 로봇 9db52cf5 temp=56.0'C 
+16:01:09 == 칸 off (시연 프로필 그대로)
+recording /pode3 to /home/pinky/nav2fleet_real/bags/1215_s3stand_off (pid 26089), log logs/bag_1215_s3stand_off.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 26231), log /home/pinky/nav2fleet_real/logs/launch_160116.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+16:01:45 pode3 IDLE
+16:06:30 칸 off 끝: state 'IDLE', csv 40801 줄
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand_off
+stop.sh 0, bag 0
+16:06:37 == 칸 on NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+recording /pode3 to /home/pinky/nav2fleet_real/bags/1215_s3stand_on (pid 27473), log logs/bag_1215_s3stand_on.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 27617), log /home/pinky/nav2fleet_real/logs/launch_160644.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+bringup joint_states moved to an unused name (no empty tf)
+cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true
+16:08:15 켬 칸: launch가 컨테이너를 찾지 못해 Nav2 노드가 하나도 안 실림(60 s 넘게). 손으로 내린다
+16:08:16
+0
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 80 s, /pode3/lifecycle_manager_navigation waits
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand_on
+stop.sh 0, bag 0
+16:08:23 pode3 남은 프로세스 0
+16:53:24 == 서 있기 cbdf52d2e, 로봇 9db52cf5 temp=56.9'C 
+16:53:24 == 칸 on NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+recording /pode3 to /home/pinky/nav2fleet_real/bags/1215_s3stand2_on (pid 29207), log logs/bag_1215_s3stand2_on.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 29349), log /home/pinky/nav2fleet_real/logs/launch_165332.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+bringup joint_states moved to an unused name (no empty tf)
+cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true
+16:53:50 사용자: 서 있기는 pode2로. pode3을 내린다
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand2_on
+stop.sh 0, bag 0
+16:53:55 pode3 남은 프로세스 0
+16:54:58 == 서 있기 11f4de1d5, 로봇 9db52cf5 temp=53.5'C 
+16:54:58 == 칸 off (시연 프로필 그대로)
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_off (pid 12054), log logs/bag_1215_s3stand_p2_off.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 12202), log /home/pinky/nav2fleet_real/logs/launch_165506.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+16:55:33 pode2 IDLE
+17:00:17 칸 off 끝: state 'IDLE', csv 40651 줄
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_off
+stop.sh 0, bag 0
+17:00:23 다음 칸 전에 60 s 쉼
+17:01:23 == 칸 on NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_on (pid 13158), log logs/bag_1215_s3stand_p2_on.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 13298), log /home/pinky/nav2fleet_real/logs/launch_170131.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+bringup joint_states moved to an unused name (no empty tf)
+cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true
+17:02:03 pode2 IDLE
+17:06:42 칸 on 끝: state 'IDLE', csv 40651 줄
+stopped
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_s3stand_p2_on
+stop.sh 0, bag 0
+17:06:59 == 서 있기 끝 rc 0, 남은 프로세스 0

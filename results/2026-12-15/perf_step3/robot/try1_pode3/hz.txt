@@ -1,0 +1,6 @@
+off tf average rate: 55.077
+off tf_static 
+off odom average rate: 30.004
+off pose_relay 
+off bond average rate: 179.437
+off bond_navigation 

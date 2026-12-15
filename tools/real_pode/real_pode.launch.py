@@ -39,7 +39,7 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
-             "aisle_first")
+             "aisle_first", "pose_relay", "nav_lean")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -60,6 +60,10 @@ def _fsm(context):
     # plan_keep을 선언하지 않고 _fsm만 부르는 launch는 기본(켬)과 같다
     keep = context.launch_configurations.get("plan_keep", "true")
     given["move_plan_source_topic"] = "plan_kept" if keep.strip().lower() == "true" else "plan"
+    # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 두 스위치 모두 선언하지 않은 launch에서는 끔
+    relay = context.launch_configurations.get("pose_relay", "false")
+    given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
+    given["lean_timers"] = context.launch_configurations.get("lean_timers", "false")
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""
@@ -109,13 +113,21 @@ def _bringup_without_jsp():
         launch_arguments={"serial_port": "/dev/ttyS0", "frame_id": "rplidar_link",
                           "inverted": "false", "angle_compensate": "true",
                           "scan_mode": "DenseBoost"}.items())
-    bringup = Node(
-        package="pinky_bringup", executable="bringup",
-        parameters=[PathJoinSubstitution([FindPackageShare("pinky_bringup"), "config",
-                                          "pinky_params.yaml"]),
-                    {"wheel_radius": text(text="0.027")}, {"wheel_separation": text(text="0.0961")}])
+    def bringup(**kwargs):
+        return Node(
+            package="pinky_bringup", executable="bringup",
+            parameters=[PathJoinSubstitution([FindPackageShare("pinky_bringup"), "config",
+                                              "pinky_params.yaml"]),
+                        {"wheel_radius": text(text="0.027")},
+                        {"wheel_separation": text(text="0.0961")}], **kwargs)
+
+    # bringup의 관절 이름은 URDF와 달라, robot_state_publisher가 받으면 빈 tf를 낸다.
+    # 끄면 아무도 안 듣는 이름으로 돌린다
+    joint_states = LaunchConfiguration("bringup_joint_states")
     battery = Node(package="pinky_bringup", executable="battery_publisher")
-    return [rsp, lidar, bringup, battery]
+    return [rsp, lidar, bringup(condition=IfCondition(joint_states)),
+            bringup(condition=UnlessCondition(joint_states),
+                    remappings=[("joint_states", "joint_states_unused")]), battery]
 
 
 def generate_launch_description():
@@ -181,10 +193,24 @@ def generate_launch_description():
                               description="true면 통로 먼저: 전역 costmap 장애물 층을 끈 채"
                                           " 통로로 가 보고, 5 s 동안 0.05 m 못 가면 켜서"
                                           " 돌아간다(pode_aisle_first가 깔려 있어야)"),
+        DeclareLaunchArgument("pose_relay", default_value="false",
+                              description="true면 C++ 자세 중계(pode_pose_relay)를 띄우고 pode_fsm ·"
+                                          " aisle_first가 /tf · odom 대신 그것을 듣는다"),
+        DeclareLaunchArgument("nav_lean", default_value="false",
+                              description="true면 Nav2 bond 토픽을 manager마다 나누고 노드 박동을"
+                                          " 0.5 s로(끊김 판단 4.0 s는 그대로)"),
+        DeclareLaunchArgument("lean_timers", default_value="false",
+                              description="true면 pode_fsm의 제어 · 상태 · 마커를 타이머 하나로"),
+        DeclareLaunchArgument("watchdog_cpp", default_value="false",
+                              description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"
                                           " 펼친다(바퀴 · 캐스터 프레임 4개가 빠진다)"),
+        DeclareLaunchArgument("bringup_joint_states", default_value="true",
+                              description="false면 bringup의 joint_states를 아무도 안 듣는 이름으로"
+                                          " 돌린다(빈 tf가 사라진다."
+                                          " joint_state_publisher:=false와 함께만)"),
         # ---- 제조사 bringup ----
         GroupAction([
             PushRosNamespace(ns),
@@ -202,7 +228,10 @@ def generate_launch_description():
         ]),
         # ---- cmd_vel 감시 ----
         ExecuteProcess(cmd=["python3", str(HERE / "cmd_watchdog.py"), ["/", ns, "/cmd_vel"]],
-                       name="cmd_watchdog", output="screen"),
+                       name="cmd_watchdog", output="screen",
+                       condition=UnlessCondition(arg("watchdog_cpp"))),
+        Node(package="pode_cmd_watchdog", executable="cmd_watchdog", output="screen",
+             arguments=[["/", ns, "/cmd_vel"]], condition=IfCondition(arg("watchdog_cpp"))),
         # ---- Nav2 + AMCL ----
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(nav / "launch" / "nav2.launch.py")),

@@ -1,0 +1,39 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-15-15-16-17-503357-ane-GP75-Leopard-10SEK-393164
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [map_server-1]: process started with pid [393180]
+[INFO] [map_server-2]: process started with pid [393181]
+[INFO] [amcl-3]: process started with pid [393182]
+[INFO] [controller_server-4]: process started with pid [393183]
+[INFO] [planner_server-5]: process started with pid [393184]
+[INFO] [behavior_server-6]: process started with pid [393191]
+[INFO] [bt_navigator-7]: process started with pid [393194]
+[INFO] [lifecycle_manager-8]: process started with pid [393198]
+[INFO] [lifecycle_manager-9]: process started with pid [393200]
+[INFO] [map_server-10]: process started with pid [393201]
+[INFO] [costmap_filter_info_server-11]: process started with pid [393226]
+[INFO] [lifecycle_manager-12]: process started with pid [393274]
+[INFO] [plan_keep-13]: process started with pid [393275]
+[costmap_filter_info_server-11] [INFO] [1797315378.009334438] [costmap_filter_info_server]: This is costmap filter info publisher
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 0.5 s, starting /pode3/lifecycle_manager_navigation
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[lifecycle_manager-9] [ERROR] [1797315406.349825950] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER planner_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [plan_keep-13]: sending signal 'SIGINT' to process[plan_keep-13]
+[INFO] [map_server-10]: process has finished cleanly [pid 393201]
+[INFO] [costmap_filter_info_server-11]: process has finished cleanly [pid 393226]
+[INFO] [map_server-2]: process has finished cleanly [pid 393181]
+[INFO] [lifecycle_manager-12]: process has finished cleanly [pid 393274]
+[INFO] [map_server-1]: process has finished cleanly [pid 393180]
+[INFO] [lifecycle_manager-8]: process has finished cleanly [pid 393198]
+[INFO] [behavior_server-6]: process has finished cleanly [pid 393191]
+[INFO] [amcl-3]: process has finished cleanly [pid 393182]
+[INFO] [bt_navigator-7]: process has finished cleanly [pid 393194]
+[INFO] [plan_keep-13]: process has finished cleanly [pid 393275]
+[INFO] [lifecycle_manager-9]: sending signal 'SIGINT' to process[lifecycle_manager-9]
+[INFO] [planner_server-5]: sending signal 'SIGINT' to process[planner_server-5]
+[INFO] [controller_server-4]: sending signal 'SIGINT' to process[controller_server-4]
+[ERROR] [planner_server-5]: process has died [pid 393184, exit code -2, cmd '/opt/ros/jazzy/lib/nav2_planner/planner_server --ros-args --log-level warn --ros-args -r __node:=planner_server -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_rv8hmppp -r /tf:=tf -r /tf_static:=tf_static'].
+[bt_navigator-7] [ERROR] [1797315406.376794904] [pode3.bt_navigator]: Failed to finish transition 4. Current state is now: inactive (Could not publish transition: publisher's context is invalid, at ./src/rcl/publisher.c:423, at ./src/rcl_lifecycle.c:368)
+[ERROR] [controller_server-4]: process has died [pid 393183, exit code -2, cmd '/opt/ros/jazzy/lib/nav2_controller/controller_server --ros-args --log-level warn --ros-args -r __node:=controller_server -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_rv8hmppp -r /tf:=tf -r /tf_static:=tf_static'].
+[lifecycle_manager-9] [ERROR] [1797315408.377390695] [pode3.lifecycle_manager_navigation]: Failed to change state for node: bt_navigator. Exception: bt_navigator/get_state service client: async_send_request failed.
+[INFO] [lifecycle_manager-9]: process has finished cleanly [pid 393200]

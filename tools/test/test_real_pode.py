@@ -217,7 +217,7 @@ def _need_launch():
 
 
 def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState",
-                 loc_trust="true", plan_keep="true"):
+                 loc_trust="true", plan_keep="true", pose_relay="false", lean_timers="false"):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -233,9 +233,12 @@ def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
         horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
         params_file="x", dock_aside=dock_aside, follow_wall=follow_wall, loc_trust=loc_trust,
-        plan_keep=plan_keep)
+        plan_keep=plan_keep, pose_relay=pose_relay, lean_timers=lean_timers)
     if plan_keep is None:  # plan_keep을 선언하지 않은 launch(예: PROBE_LAUNCH)를 흉내 낸다
         ctx.launch_configurations.pop("plan_keep")
+    for name, given in (("pose_relay", pose_relay), ("lean_timers", lean_timers)):
+        if given is None:
+            ctx.launch_configurations.pop(name)
     return mod._fsm(ctx), ctx
 
 
@@ -1211,7 +1214,8 @@ def test_stop_stops_our_group(tmp_path):
 PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_config",
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
             "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
-            "pode/pode_delay_comp", "pode/pode_turn_band", "pode/pode_aisle_first")
+            "pode/pode_delay_comp", "pode/pode_turn_band", "pode/pode_aisle_first",
+            "pode/pode_pose_relay", "pode/pode_cmd_watchdog")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1781,7 +1785,7 @@ PINKY_LIDAR_ARGS = {"serial_port": "/dev/ttyS0", "frame_id": "rplidar_link", "in
                     "angle_compensate": "true", "scan_mode": "DenseBoost"}
 
 
-def _bringup_group(jsp=None):
+def _bringup_group(jsp=None, joint_states="true"):
     """제조사 bringup GroupAction의 안쪽 액션과 그 범위의 문맥(패키지 경로는 대역)."""
     import importlib.util
     _need_launch()
@@ -1797,7 +1801,7 @@ def _bringup_group(jsp=None):
     ld = mod.generate_launch_description()
     group = next(a for a in ld.entities if isinstance(a, GroupAction))
     ctx = LaunchContext()
-    ctx.launch_configurations.update(namespace="pode3")
+    ctx.launch_configurations.update(namespace="pode3", bringup_joint_states=joint_states)
     if jsp is not None:
         ctx.launch_configurations["joint_state_publisher"] = jsp
     return ld, list(group._GroupAction__actions), ctx  # 무리에 적은 액션 그대로(범위 액션 없이)
@@ -1953,3 +1957,247 @@ def test_no_motion_start_accepts_no_jsp_off(tmp_path, value):
     run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", NO_JSP=value)
     assert run.returncode == 0, run.stdout + run.stderr
     assert not any(a.startswith("joint_state_publisher") for a in argv)
+
+
+# ---- bringup 관절 상태 돌리기(NO_JOINT_STATES): 기본 그대로, 1이면 bringup만 아무도 안 듣는 이름으로 낸다 ----
+def _live_nodes(joint_states):
+    from launch.actions import GroupAction
+    from launch_ros.actions import Node
+    _, inner, ctx = _bringup_group("false", joint_states)
+    ctx.launch_configurations["namespace"] = ""
+    rest = []
+    for a in inner:
+        if _on(a, ctx):
+            rest.extend(a._GroupAction__actions if isinstance(a, GroupAction) else [a])
+    return [(a, ctx) for a in rest if isinstance(a, Node) and _on(a, ctx)], ctx
+
+
+def _remaps(node, ctx):
+    return [(_s(ctx, a), _s(ctx, b)) for a, b in node._Node__remappings]
+
+
+def test_launch_declares_bringup_joint_states_default_true():
+    assert _declared_default("bringup_joint_states") == "true"
+
+
+def test_launch_joint_states_true_remaps_nothing():
+    _need_launch()
+    nodes, ctx = _live_nodes("true")
+    assert len(nodes) == 3
+    assert all(_remaps(n, ctx) == [] for n, _ in nodes)
+
+
+def test_launch_joint_states_false_moves_only_the_bringup_topic():
+    _need_launch()
+    nodes, ctx = _live_nodes("false")
+    assert len(nodes) == 3
+    br = _node(nodes, "bringup")
+    assert _remaps(br, ctx) == [("joint_states", "joint_states_unused")]
+    # robot_state_publisher는 joint_states를 그대로 듣는다(받을 것이 없어 빈 tf를 내지 않는다)
+    assert _remaps(_node(nodes, "robot_state_publisher"), ctx) == []
+    # 이름 말고는 같은 bringup이다
+    same, same_ctx = _live_nodes("true")
+    assert _params(br, ctx) == _params(_node(same, "bringup"), same_ctx)
+    assert _s(ctx, br.node_package) == "pinky_bringup"
+
+
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"NO_JSP": "1", "NO_JOINT_STATES": ""}, []), ({"NO_JSP": "1", "NO_JOINT_STATES": "0"}, []),
+    ({"NO_JSP": "1", "NO_JOINT_STATES": "1"}, ["bringup_joint_states:=false"]),
+    ({"NO_JSP": "1", "NO_JOINT_STATES": "1", "CLEANER": "1"}, ["bringup_joint_states:=false"])])
+def test_start_no_joint_states(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("bringup_joint_states:=")] == want
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1", "false"])
+def test_start_refuses_bad_no_joint_states(tmp_path, value):
+    run, args = _start_args(tmp_path, {"NO_JSP": "1", "NO_JOINT_STATES": value})
+    assert run.returncode == 2 and "bad NO_JOINT_STATES" in run.stdout and args is None
+
+
+def test_start_no_joint_states_needs_no_jsp(tmp_path):
+    # jsp가 켜져 있으면 bringup은 제조사 launch 안에 있어 이름을 돌릴 수 없다
+    run, args = _start_args(tmp_path, {"NO_JOINT_STATES": "1"})
+    assert run.returncode == 2 and args is None
+    assert "NO_JOINT_STATES=1 needs NO_JSP=1" in run.stdout
+
+
+def test_no_motion_start_refuses_no_joint_states(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", NO_JOINT_STATES="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take NO_JOINT_STATES" in run.stdout
+
+
+# ---- CPU 줄이기 스위치: POSE_RELAY · FSM_LEAN · WATCHDOG_CPP (모두 기본 끔) ----
+LEAN = {"POSE_RELAY": "pose_relay:=true", "FSM_LEAN": "lean_timers:=true",
+        "WATCHDOG_CPP": "watchdog_cpp:=true", "NAV_LEAN": "nav_lean:=true"}
+LEAN_PACKAGES = {"POSE_RELAY": "pode_pose_relay", "WATCHDOG_CPP": "pode_cmd_watchdog"}
+LEAN_PROGRAMS = {"pode_pose_relay": "pose_relay", "pode_cmd_watchdog": "cmd_watchdog"}
+
+
+def _built(tmp_path, *packages, programs=True):
+    """packages가 빌드된 대역 설치 경로. programs=False면 실행 파일만 없다(빌드가 덜 된 설치)."""
+    prefix = tmp_path / "lean_prefix"
+    for name in packages:
+        (prefix / "share" / name).mkdir(parents=True)
+        (prefix / "share" / name / "package.xml").write_text("<package/>\n")
+        if programs:
+            (prefix / "lib" / name).mkdir(parents=True)
+            (prefix / "lib" / name / LEAN_PROGRAMS[name]).write_text("")
+            (prefix / "lib" / name / LEAN_PROGRAMS[name]).chmod(0o755)
+    return {"AMENT_PREFIX_PATH": str(prefix)}
+
+
+def _lean_args(args):
+    names = {a.split(":=")[0] for a in LEAN.values()}
+    return [a for a in args if a.split(":=")[0] in names]
+
+
+@pytest.mark.parametrize("value", [None, "", "0"])
+def test_start_lean_switches_off_pass_nothing(tmp_path, value):
+    run, args = _start_args(tmp_path, {} if value is None else {k: value for k in LEAN})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _lean_args(args) == []
+
+
+@pytest.mark.parametrize("name", LEAN)
+def test_start_passes_each_lean_switch(tmp_path, name):
+    # 그 스위치가 쓰는 패키지만 있으면 된다(FSM_LEAN은 새 패키지가 필요 없다)
+    env = {**_built(tmp_path, *[p for k, p in LEAN_PACKAGES.items() if k == name]), name: "1"}
+    run, args = _start_args(tmp_path, env)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _lean_args(args) == [LEAN[name]]
+
+
+def test_start_passes_all_lean_switches_with_the_demo_ones_and_the_cleaner(tmp_path):
+    env = {**_built(tmp_path, *LEAN_PACKAGES.values()), **{k: "1" for k in LEAN},
+           "NO_JSP": "1", "NO_JOINT_STATES": "1", "CLEANER": "1"}
+    run, args = _start_args(tmp_path, env)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert sorted(_lean_args(args)) == sorted(LEAN.values())
+    assert "follow_wall:=true" in args and "bringup_joint_states:=false" in args
+
+
+@pytest.mark.parametrize("name", LEAN)
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1"])
+def test_start_refuses_bad_lean_switches(tmp_path, name, value):
+    run, args = _start_args(tmp_path, {name: value})
+    assert run.returncode == 2 and f"bad {name}" in run.stdout and args is None
+    assert "params ok" not in run.stdout
+
+
+@pytest.mark.parametrize("half_built", [False, True])
+@pytest.mark.parametrize("name", LEAN_PACKAGES)
+def test_start_lean_switches_need_their_package_built(tmp_path, name, half_built):
+    built = _built(tmp_path, *([LEAN_PACKAGES[name]] if half_built else []), programs=False)
+    run, args = _start_args(tmp_path, {name: "1", **built})
+    assert run.returncode == 1 and args is None
+    assert f"{name}=1 needs {LEAN_PACKAGES[name]}" in run.stdout, run.stdout + run.stderr
+
+
+@pytest.mark.parametrize("name", LEAN)
+def test_no_motion_start_refuses_lean_switches(tmp_path, name):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], **{"NO_MOTION": "1", name: "1"})
+    assert run.returncode == 2 and argv == []
+    assert f"NO_MOTION=1 does not take {name}" in run.stdout
+
+
+def test_launch_lean_arguments_are_off_by_default():
+    for name in ("pose_relay", "lean_timers", "watchdog_cpp", "nav_lean"):
+        assert _declared_default(name) == "false"
+    assert {"pose_relay", "nav_lean"} <= set(_constant("NAV2_ARGS"))
+
+
+def _fsm_given(**kwargs):
+    from launch.actions import IncludeLaunchDescription
+    acts, ctx = _fsm_actions("false", **kwargs)
+    inc = next(a for a in acts if isinstance(a, IncludeLaunchDescription))
+    return {_s(ctx, k): _s(ctx, v) for k, v in inc.launch_arguments}
+
+
+def test_launch_gives_the_fsm_the_relay_topic_only_when_on():
+    assert _fsm_given()["pose_relay_topic"] == ""
+    assert _fsm_given(pose_relay="true")["pose_relay_topic"] == "pose_relay"
+    assert _fsm_given(lean_timers="true")["lean_timers"] == "true"
+
+
+def test_fsm_works_in_a_launch_without_the_lean_arguments():
+    # _fsm만 부르는 launch(PROBE_LAUNCH)는 새 인자를 선언하지 않는다: 끔과 같다
+    given = _fsm_given(pose_relay=None, lean_timers=None)
+    assert given["pose_relay_topic"] == "" and given["lean_timers"] == "false"
+
+
+@pytest.mark.parametrize("cpp", ["false", "true"])
+def test_launch_starts_exactly_one_watchdog(cpp):
+    _need_launch()
+    from launch.actions import ExecuteProcess
+    from launch_ros.actions import Node
+    ld, _, ctx = _bringup_group("false")
+    ctx.launch_configurations["watchdog_cpp"] = cpp
+    python = [a for a in ld.entities if isinstance(a, ExecuteProcess) and not isinstance(a, Node)
+              and "cmd_watchdog.py" in " ".join(_s(ctx, c) for c in a.cmd)]
+    native = [a for a in ld.entities if isinstance(a, Node)
+              and _s(ctx, a.node_executable) == "cmd_watchdog"]
+    assert (len(python), len(native)) == (1, 1)
+    assert (_on(python[0], ctx), _on(native[0], ctx)) == (cpp == "false", cpp == "true")
+    assert _s(ctx, native[0].node_package) == "pode_cmd_watchdog"
+    # 두 판이 같은 토픽을 본다
+    assert _s(ctx, python[0].cmd[-1]) == "/pode3/cmd_vel"
+    assert [_s(ctx, a) for a in native[0]._Node__arguments] == ["/pode3/cmd_vel"]
+
+
+def test_deploy_copies_the_lean_packages():
+    assert {f"pode/{p}" for p in LEAN_PACKAGES.values()} <= set(_deploy_packages())
+
+
+# ---- stop.sh: TERM에 안 끝나는 것 정리 ----
+def _stubborn_group(tmp_path, *names):
+    """launch는 TERM에 끝나고 names는 TERM을 무시하는 그룹. names의 pid 목록을 준다."""
+    shutil.copy(KIT / "stop.sh", tmp_path)
+    (tmp_path / "logs").mkdir()
+    deaf = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(90)"
+    (tmp_path / "group.sh").write_text(
+        "".join(f"{sys.executable} -c '{deaf}' {n} &\necho $! >> {tmp_path}/pids\n" for n in names)
+        + f"exec {sys.executable} -c 'import time; time.sleep(90)' real_pode.launch.py\n")
+    pid = int(subprocess.run(
+        ["bash", "-c", f"setsid bash {tmp_path}/group.sh > /dev/null 2>&1 & echo $!"],
+        capture_output=True, text=True, check=True).stdout)
+    (tmp_path / "logs" / "launch.pid").write_text(str(pid))
+    time.sleep(1.0)
+    return [int(p) for p in (tmp_path / "pids").read_text().split()]
+
+
+def _run_stop(tmp_path):
+    return subprocess.run(["bash", str(tmp_path / "stop.sh")], capture_output=True, text=True,
+                          timeout=60)
+
+
+def _kill_all(pids):
+    for pid in pids:
+        if _alive(pid):
+            os.kill(pid, 9)
+
+
+def test_stop_ends_processes_that_ignore_term(tmp_path):
+    # composition 끔 스택에서 plan_keep · map_server_fine이 TERM 뒤에도 남았다
+    pids = _stubborn_group(tmp_path, "plan_keep", "map_server")
+    try:
+        run = _run_stop(tmp_path)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert "killed" in run.stdout and "plan_keep" in run.stdout
+        assert not any(_alive(p) for p in pids)
+    finally:
+        _kill_all(pids)
+
+
+def test_stop_never_kills_anything_while_the_motor_driver_is_alive(tmp_path):
+    # 바퀴를 모는 bringup이 남았으면 강제로 끝내지 않고(감시 노드도) 실패로 알린다
+    pids = _stubborn_group(tmp_path, "/opt/ws/lib/pinky_bringup/bringup", "cmd_watchdog")
+    try:
+        run = _run_stop(tmp_path)
+        assert run.returncode == 1 and "still alive" in run.stdout, run.stdout + run.stderr
+        assert all(_alive(p) for p in pids)
+    finally:
+        _kill_all(pids)

@@ -31,6 +31,7 @@
 | `goal_change_m` | 0.20 | action 상태를 받은 적이 없을 때: `plan`의 끝점이 이보다 멀리 옮겨지면 새 goal로 본다 |
 | `people_wait_topic` | `people_wait` | 사람 기다림 신호(`std_msgs/Bool`). 비우면 구독하지 않는다 |
 | `people_wait_timeout_s` | 2.0 | 마지막 `people_wait`가 이보다 오래되면 거짓으로 본다. 0 이하는 거절한다 |
+| `pose_relay_topic` | (빈 값) | 비면 `/tf`에서 위치를 받는다. 주면 그 토픽(`pode_pose_relay/PoseRelay`)에서 받는다(launch `pose_relay:=true`면 `pose_relay_slow`) |
 | `tick_s` | 0.2 | 규칙을 돌리는 주기(s) |
 | `request_timeout_s` | 2.0 | 층 켜기 · 끄기 · 지우기 요청의 응답이 이보다 늦으면 버리고 다시 낸다(WARN `timed out, retrying`). 0 이하는 거절한다 |
 

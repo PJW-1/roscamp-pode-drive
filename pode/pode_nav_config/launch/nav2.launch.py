@@ -49,6 +49,12 @@ LOCALIZATION = ["map_server", "map_server_fine", "amcl"]
 NAVIGATION = ["controller_server", "planner_server", "behavior_server", "bt_navigator"]
 KEEPOUT = ["keepout_mask_server", "costmap_filter_info_server"]
 TF_REMAPS = [("/tf", "tf"), ("/tf_static", "tf_static")]
+# bond는 manager와 노드가 서로 살아 있는지 보는 신호다. 모두가 토픽 하나를 같이 들어 배달 수가
+# (노드 + manager)의 제곱으로 는다. nav_lean은 manager마다 토픽을 나누고 노드 박동만 늘린다.
+# 끊김 판단(bond_timeout, Nav2 기본 4.0 s)은 그대로다
+BOND_TOPICS = {"bond_localization": LOCALIZATION, "bond_navigation": NAVIGATION,
+               "bond_keepout": KEEPOUT}
+BOND_PERIOD_S = 0.5  # Nav2 기본은 0.1
 AVOIDANCE_PACKAGE = "pode_avoidance"
 AVOIDANCE_PARAMS = Path("params") / "avoidance.yaml"
 AVOIDANCE_LAUNCH = "/launch/avoidance.launch.py"
@@ -176,6 +182,8 @@ def generate_launch_description():
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
     aisle_on = Flag("aisle_first", arg("aisle_first"))
+    relay_on = Flag("pose_relay", arg("pose_relay"))
+    lean_on = Flag("nav_lean", arg("nav_lean"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
@@ -262,39 +270,66 @@ def generate_launch_description():
                 ("lifecycle_manager_navigation", NAVIGATION, None, nav_autostart)]
     keepout_manager = [("lifecycle_manager_keepout", KEEPOUT, keepout, None)]
 
-    # ---- 노드를 프로세스·컴포넌트로 만드는 헬퍼 ----
-    def processes(nodes):
+    # ---- 노드를 프로세스·컴포넌트로 만드는 헬퍼. lean이면 bond 설정을 더한다 ----
+    def bond_remap(names, lean):
+        return [("bond", t) for t, group in BOND_TOPICS.items() if lean and names[0] in group]
+
+    def bond_params(lean):
+        return [{"bond_heartbeat_period": BOND_PERIOD_S}] if lean else []
+
+    def processes(nodes, lean):
         return [Node(package=package, executable=executable, name=name, output="screen",
-                     parameters=[params, *extra], remappings=TF_REMAPS, arguments=log,
-                     condition=cond)
+                     parameters=[params, *extra, *bond_params(lean)], arguments=log,
+                     remappings=TF_REMAPS + bond_remap([name], lean), condition=cond)
                 for package, executable, _, name, extra, cond in nodes]
 
-    def manager_processes(entries):
+    def manager_processes(entries, lean):
         return [Node(package="nav2_lifecycle_manager", executable="lifecycle_manager",
                      name=name, output="screen", arguments=log,
+                     remappings=bond_remap(nodes, lean),
                      parameters=[manager_params(nodes, auto)], condition=cond)
                 for name, nodes, cond, auto in entries]
 
-    def components(nodes):
+    def components(nodes, lean):
         return [ComposableNode(package=package, plugin=plugin, name=name,
-                               parameters=[params, *extra], remappings=TF_REMAPS,
-                               condition=cond)
+                               parameters=[params, *extra, *bond_params(lean)],
+                               remappings=TF_REMAPS + bond_remap([name], lean), condition=cond)
                 for package, _, plugin, name, extra, cond in nodes]
 
-    def manager_components(entries):
+    def manager_components(entries, lean):
         return [ComposableNode(package="nav2_lifecycle_manager",
                                plugin="nav2_lifecycle_manager::LifecycleManager", name=name,
+                               remappings=bond_remap(nodes, lean),
                                parameters=[manager_params(nodes, auto)], condition=cond)
                 for name, nodes, cond, auto in entries]
 
+    # ---- 자세 중계(pode_pose_relay): 수명 주기 노드가 아니라 manager 목록에 넣지 않는다 ----
+    relay_process = Node(
+        package="pode_pose_relay", executable="pose_relay", name="pose_relay", output="screen",
+        arguments=log, remappings=TF_REMAPS, condition=IfCondition(relay_on))
+    relay_component = ComposableNode(
+        package="pode_pose_relay", plugin="pode_pose_relay::PoseRelayNode", name="pose_relay",
+        remappings=TF_REMAPS, condition=IfCondition(relay_on))
+
     # ---- 컴포넌트 컨테이너와 보조 노드 ----
-    container = ComposableNodeContainer(
-        name="nav2_container", namespace="", package="rclcpp_components",
-        executable="component_container_isolated", output="screen", arguments=log,
-        parameters=[params], remappings=TF_REMAPS,
-        composable_node_descriptions=(components(nav_nodes) + manager_components(managers)
-                                      + components(keepout_nodes)
-                                      + manager_components(keepout_manager)))
+    def container(context):
+        lean = lean_on.perform(context) == "true"
+        return [ComposableNodeContainer(
+            name="nav2_container", namespace="", package="rclcpp_components",
+            executable="component_container_isolated", output="screen", arguments=log,
+            parameters=[params], remappings=TF_REMAPS,
+            composable_node_descriptions=(components(nav_nodes, lean)
+                                          + manager_components(managers, lean)
+                                          + components(keepout_nodes, lean)
+                                          + manager_components(keepout_manager, lean)
+                                          + [relay_component]))]
+
+    def separate(context):
+        lean = lean_on.perform(context) == "true"
+        return [*processes(nav_nodes, lean), *manager_processes(managers, lean),
+                *processes(keepout_nodes, lean), *manager_processes(keepout_manager, lean),
+                relay_process]
+
     scan_filter = Node(
         package="pode_scan_filter", executable="scan_filter", name="scan_filter",
         output="screen", arguments=log, remappings=TF_REMAPS, condition=filtered,
@@ -322,7 +357,9 @@ def generate_launch_description():
     # 모드가 바뀔 때만 INFO 한 줄을 남기므로 log_level을 넘기지 않는다(벤치마크가 그 줄을 찾는다)
     aisle_first = Node(
         package="pode_aisle_first", executable="aisle_first", name="aisle_first",
-        output="screen", remappings=TF_REMAPS, condition=IfCondition(aisle_on))
+        output="screen", remappings=TF_REMAPS, condition=IfCondition(aisle_on),
+        parameters=[{"pose_relay_topic": ParameterValue(PythonExpression(
+            ["'pose_relay_slow' if '", relay_on, "' == 'true' else ''"]), value_type=str)}])
     avoidance = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([FindPackageShare(arg("avoidance_package")),
                                        AVOIDANCE_LAUNCH]),
@@ -394,6 +431,14 @@ def generate_launch_description():
                                           " 시작하고, 주행 중 5 s 동안 0.05 m 못 가면"
                                           " aisle_first 노드(pode_aisle_first)가 층을 켜서"
                                           " 돌아가게 한다. false면 지금과 같다"),
+        DeclareLaunchArgument("pose_relay", default_value="false",
+                              description="true면 자세 중계 노드(pode_pose_relay)를 띄우고"
+                                          " aisle_first가 /tf 대신 pose_relay_slow를 듣는다."
+                                          " false면 지금과 같다"),
+        DeclareLaunchArgument("nav_lean", default_value="false",
+                              description="true면 bond 토픽을 lifecycle manager마다 나누고 노드"
+                                          " 박동을 0.5 s로 늘린다(CPU 줄이기. 끊김 판단 4.0 s는"
+                                          " 그대로). false면 Nav2 기본"),
         DeclareLaunchArgument("peer_node", default_value="true",
                               description="false면 peer 층만 넣고 그 노드는"
                                           " 띄우지 않는다(다른 프로세스가 토픽을 낸다)"),
@@ -429,13 +474,12 @@ def generate_launch_description():
         GroupAction([
             PushRosNamespace(namespace),
             SetParameter("use_sim_time", arg("use_sim_time")),
-            *processes(nav_nodes), *manager_processes(managers),
-            *processes(keepout_nodes), *manager_processes(keepout_manager),
+            OpaqueFunction(function=separate),
         ], condition=UnlessCondition(use_composition)),
         GroupAction([
             PushRosNamespace(namespace),
             SetParameter("use_sim_time", arg("use_sim_time")),
-            container,
+            OpaqueFunction(function=container),
         ], condition=IfCondition(use_composition)),
         GroupAction([
             PushRosNamespace(namespace),

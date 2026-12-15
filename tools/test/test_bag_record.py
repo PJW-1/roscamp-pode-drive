@@ -125,6 +125,10 @@ def _a3_topics(v):
     ({"BAG_IMU": "0", "BAG_MPPI_A3": ""}, [], BASE_TOPICS),
     ({"BAG_COSTMAP": "1"}, [], BASE_TOPICS + "|" + COSTMAP_TOPICS),
     ({"BAG_COSTMAP": "0"}, [], BASE_TOPICS),
+    ({"BAG_LEAN": "0"}, [], BASE_TOPICS),
+    ({"BAG_LEAN": "1"}, [], BASE_TOPICS.replace("|particle_cloud", "")),
+    ({"BAG_LEAN": "1", "BAG_COSTMAP": "1"}, [],
+     BASE_TOPICS.replace("|particle_cloud", "") + "|" + COSTMAP_TOPICS),
     ({"BAG_IMU": "1", "BAG_MPPI_A3": "f", "BAG_COSTMAP": "1"}, ["--include-hidden-topics"],
      BASE_TOPICS + "|imu_raw|" + _a3_topics("f") + "|" + COSTMAP_TOPICS),
 ])
@@ -174,7 +178,8 @@ def test_bad_max_bytes_starts_nothing(tmp_path, value):
     assert not (tmp_path / "ros2.args").exists() and not (kit / "logs" / "bag.pid").exists()
 
 
-@pytest.mark.parametrize("name, value", [(n, v) for n in ("BAG_IMU", "BAG_MPPI_A3", "BAG_COSTMAP")
+@pytest.mark.parametrize("name, value", [(n, v) for n in ("BAG_IMU", "BAG_MPPI_A3", "BAG_COSTMAP",
+                                                           "BAG_LEAN")
                                          for v in ("yes", "true", "2", " 1")]
                          + [("BAG_MPPI_A3", v) for v in ("1", "F", "ef", "f;x")])
 def test_bad_imu_or_a3_switch_starts_nothing(tmp_path, name, value):

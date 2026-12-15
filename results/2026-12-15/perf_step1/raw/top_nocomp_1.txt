@@ -1,0 +1,45 @@
+top - 12:33:05 up  2:56,  5 users,  load average: 9.13, 6.75, 3.18
+Tasks: 268 total,   2 running, 266 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 61.0 us, 23.3 sy,  0.0 ni, 15.6 id,  0.1 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   3784.4 total,   1575.8 free,   1162.4 used,   1251.7 buff/cache     
+MiB Swap:   1024.0 total,   1024.0 free,      0.0 used.   2622.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  14990 pinky     20   0 1036308  80400  38992 R  31.6   2.1   0:27.94 bringup
+  15018 pinky     20   0 1808720 110736  46424 S  31.2   2.9   0:30.77 pode_fsm_node
+  15480 pinky     20   0   25776  13440   6400 S  28.9   0.3   0:09.86 python3
+  14998 pinky     20   0 1233012  67712  45056 S  20.6   1.7   0:17.73 controller_serv
+  15016 pinky     20   0 1042900  84528  41444 S  19.8   2.2   0:19.54 aisle_first
+  12994 pinky     20   0  712052  24180  18216 S  16.8   0.6   1:11.74 gst-launch-1.0
+  14989 pinky     20   0  904444  34304  24704 S  15.6   0.9   0:13.74 sllidar_node
+  14999 pinky     20   0 1293960  57220  36560 S  15.2   1.5   0:13.13 planner_server
+  15003 pinky     20   0  980084  40576  28416 S  15.2   1.0   0:12.38 lifecycle_manag
+  15001 pinky     20   0 1018120  65408  46208 S  14.2   1.7   0:12.38 bt_navigator
+  15002 pinky     20   0  914408  40192  28672 S  13.6   1.0   0:11.41 lifecycle_manag
+  14995 pinky     20   0  990164  48000  32896 S  13.4   1.2   0:11.93 amcl
+  15000 pinky     20   0  916120  46976  33280 S  13.2   1.2   0:11.18 behavior_server
+  15010 pinky     20   0  979684  39548  28412 S  11.3   1.0   0:09.67 lifecycle_manag
+  15004 pinky     20   0  884100  46156  33792 S  10.1   1.2   0:09.09 map_server
+  14994 pinky     20   0  884104  46056  33776 S   9.5   1.2   0:08.50 map_server
+  14993 pinky     20   0  884112  46108  33664 S   9.3   1.2   0:08.70 map_server
+  15007 pinky     20   0  885164  45312  33280 S   9.3   1.2   0:08.42 costmap_filter_
+  12580 pinky     20   0 1475876  98580  55164 S   8.3   2.5   1:09.11 ros2
+  14992 pinky     20   0 1024216  71052  37228 S   4.3   1.8   0:05.83 python3
+  11764 root      20   0       0      0      0 I   3.2   0.0   0:07.36 kworker/u8:1-events_unbound
+  11383 root      20   0       0      0      0 I   3.0   0.0   0:09.44 kworker/u8:3-events_unbound
+  13621 root      20   0       0      0      0 I   2.6   0.0   0:03.12 kworker/u8:5-events_unbound
+  14988 pinky     20   0  825816  36536  26680 S   2.4   0.9   0:03.47 robot_state_pub
+  15017 pinky     20   0 1038100  80456  40656 S   2.4   2.1   0:05.28 peer_obstacles
+  11372 root      20   0       0      0      0 I   1.0   0.0   0:06.25 kworker/u8:0-events_unbound
+  11561 root       0 -20       0      0      0 I   1.0   0.0   0:09.53 kworker/u9:3-brcmf_wq/mmc1:0001:1
+  15666 pinky     20   0   15996   5376   3328 R   1.0   0.1   0:00.14 top
+     70 root       1 -19       0      0      0 S   0.6   0.0   0:02.17 vchiq-slot/0
+  15013 pinky     20   0 1118752  86792  41692 S   0.6   2.2   0:04.73 plan_keep
+     17 root      20   0       0      0      0 I   0.4   0.0   0:05.73 rcu_preempt
+    679 root      20   0       0      0      0 S   0.4   0.0   0:02.45 brcmf_wdog/mmc1:0001:1
+  11766 root      20   0       0      0      0 I   0.4   0.0   0:01.11 kworker/2:0-events
+  12993 pinky     20   0   17684   6544   4864 S   0.4   0.2   0:01.72 sshd
+  14398 root      20   0       0      0      0 I   0.4   0.0   0:00.47 kworker/0:1-events
+  14991 pinky     20   0 1025664  72020  36592 S   0.4   1.9   0:02.83 battery_publish
+     74 root       0 -20       0      0      0 I   0.2   0.0   0:02.35 kworker/0:1H-mmc_complete
+    565 root      10 -10       0      0      0 S   0.2   0.0   0:00.87 SMIO

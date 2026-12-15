@@ -1,0 +1,7 @@
+15:01:23 default 1 25.07 ['active', 'active', 'active']
+15:02:31 node_1s 1 15.77 ['active', 'active', 'active']
+15:03:36 off 1 4.37 ['active', 'active', 'active']
+15:04:40 off 2 4.3 ['active', 'active', 'active']
+15:05:44 node_1s 2 14.03 ['active', 'active', 'active']
+15:06:48 default 2 18.2 ['active', 'active', 'active']
+terminate called without an active exception
