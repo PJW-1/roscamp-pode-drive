@@ -3,12 +3,13 @@
 # 시작 자리(키트가 정함): 청소 pode2 P-1, 첫 운반 로봇 P-2, 둘째 운반 로봇 P-3
 #   ROBOTS="pode2 pode3" TAG=1215_s3drive drive.sh up|fleet|down
 set -uo pipefail
+SELF=$(readlink -f "$0")  # pc_env가 작업 폴더를 바꾸므로 먼저 잡는다
 source "$(dirname "$0")/common.sh"
 TAG=${TAG:?TAG} ROBOTS=${ROBOTS:-pode2 pode3}
 export HOSTS=; for r in $ROBOTS; do HOSTS+="$r=pinky@${IP[$r]} "; done
 export HOSTS CLEAN_MAX_LAPS=2 BAG_COSTMAP=0; export ${LEAN?}
 pc_env || exit 1
-give_up() { say "준비 실패($*): 켠 것을 내린다"; "$0" down; exit 1; }
+give_up() { say "준비 실패($*): 켠 것을 내린다"; TAG=$TAG ROBOTS=$ROBOTS "$SELF" down; exit 1; }
 case ${1:-} in
   up)
     for r in $ROBOTS; do n=$(busy "$r"); [ "$n" = 0 ] || { say "$r에 도는 것이 있음('$n'): 시작하지 않음"; exit 1; }; done
