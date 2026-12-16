@@ -113,7 +113,7 @@ fleet_core 전체 시험: 2618개 통과, 12개 실패. 실패 12개는 `../main
 1. **PC 관제 덧씌우기 빌드.** A의 고침은 PC 관제 쪽이다. 공용 `build_real1216`은 다른 세션과 지도 화면이 쓰므로 건드리지 않고, 이 가지의 `fleet_core`만 `~/ros2camp/build_fix1216`에 빌드한다.
    ```bash
    W=$(git rev-parse --show-toplevel); B=~/ros2camp/build_fix1216
-   env -i HOME=$HOME PATH=/usr/bin:/bin LANG=C.UTF-8 bash -c "source /opt/ros/jazzy/setup.bash; source ~/ros2camp/build_real1216/install/setup.bash
+   env -i HOME=$HOME PATH=/usr/bin:/bin LANG=C.UTF-8 bash -c "source /opt/ros/jazzy/setup.bash && source ~/ros2camp/build_real1216/install/setup.bash &&
      colcon --log-base $B/log build --base-paths $W --build-base $B/build --install-base $B/install --packages-select fleet_core --allow-overriding fleet_core"
    ```
    판 도구(`common.sh`)가 `build_fix1216/install/setup.bash`를 읽는다. 이 파일이 `build_real1216`을 먼저 읽고 `fleet_core`만 덧씌운다.

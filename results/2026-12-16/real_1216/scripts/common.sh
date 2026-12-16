@@ -30,11 +30,14 @@ pc_env() {  # PC 환경. ros2 명령 터미널은 전체 그래프를 봐야 하
   cd "$KIT" && source tools/real_pode/pc_env.sh > /dev/null || return 1
   [ "${ROS_DOMAIN_ID:-}" = 6 ] || { say "domain ${ROS_DOMAIN_ID:-?}"; return 1; }
 }
-pc_code() {  # 관제가 쓸 fleet_core의 경로를 찍고, 이 트리의 코드와 다르면 1
-  local p; p=$(python3 -c 'import fleet_core, os; print(os.path.dirname(fleet_core.__file__))' 2> /dev/null)
+pc_code() {  # 관제가 쓸 fleet_core의 경로를 찍는다. build_fix1216의 것이 아니거나 이 커밋의 코드와 다르거나 견주지 못하면 1
+  local p s; p=$(python3 -c 'import fleet_core, os; print(os.path.dirname(fleet_core.__file__))' 2> /dev/null)
   echo "${p:-fleet_core 없음}"
-  [ -n "$p" ] && [ -z "$(git -C "$KIT" status --porcelain -- pc/fleet_core/fleet_core)" ] \
-    && [ -z "$(diff -rq -x __pycache__ -x '*.md' "$KIT/pc/fleet_core/fleet_core" "$p")" ]
+  [[ $p == "$HOME/ros2camp/build_fix1216/install/"* ]] || return 1
+  # 커밋하지 않은 고침이 있으면 기록할 커밋과 코드가 달라진다
+  s=$(git -C "$KIT" status --porcelain -- pc/fleet_core/fleet_core) && [ -z "$s" ] || return 1
+  # 문서(.md)는 설치되지 않는다
+  diff -rq -x __pycache__ -x '*.md' "$KIT/pc/fleet_core/fleet_core" "$p" > /dev/null
 }
 state() { timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null \
     | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "; }
