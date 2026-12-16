@@ -36,7 +36,7 @@ export function adminColumn(status) {
 }
 
 // ---- 작업 상태 ----
-export const MODE_TEXT = { NORMAL: "실행 중", TEST: "시험 모드" };
+export const MODE_TEXT = { NORMAL: "정상 운영", TEST: "시험 모드" };
 
 export function modeText(mode) {
   return Object.hasOwn(MODE_TEXT, mode) ? MODE_TEXT[mode] : mode;

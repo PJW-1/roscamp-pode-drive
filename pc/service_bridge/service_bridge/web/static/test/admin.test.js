@@ -1523,3 +1523,12 @@ test("admin: [운행 복귀 확인] 창 글과 본문", () => {
   eq(sendPayload(initialState(), { command: "confirm_clear", target: "robot", key: "pode1", kind: "confirm_clear", card: { zones: ["HALL"] } }, null, 7).body,
      { account_id: 7, robot_id: "pode1", zone_ids: ["HALL"], via: "button", confirm: true });
 });
+
+test("admin: 팔 카드는 운반 건이 없으면 보조 줄이 비고, Pode는 배터리", () => {
+  const s = applyMessage(initialState(), snap({ robots: [
+    { robot_id: "arm1", kind: "ARM", fsm_state: "IDLE", fault: "NONE", battery: 90, trip_id: null },
+    { robot_id: "pode1", kind: "POD", fsm_state: "IDLE", fault: "NONE", battery: 81.4, trip_id: null },
+    { robot_id: "pode2", kind: "POD", fsm_state: "MOVING", fault: "NONE", battery: 50, trip_id: "O-9-1" },
+  ] }));
+  eq(robotCards(s).map(r => r.sub), ["", "배터리 81%", "O-9-1"]);
+});

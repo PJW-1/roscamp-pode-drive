@@ -20,7 +20,7 @@ test("words: 정상 로봇과 모르는 상태", () => {
   eq(robotWord({fsm_state: "IDLE", fault: "NONE"}), {text: "대기", tone: "ok"});
   eq(robotWord({fsm_state: "XYZ", fault: "NONE"}), {text: "XYZ", tone: "busy"});
 });
-test("words: 작동 방식 말", () => { eq(modeText("NORMAL"), "실행 중"); eq(modeText("TEST"), "시험 모드"); });
+test("words: 작동 방식 말", () => { eq(modeText("NORMAL"), "정상 운영"); eq(modeText("TEST"), "시험 모드"); });
 test("words: central 상태 말 (네 값, 모르는 값은 원래 값)", () => {
   eq(["CONNECTING", "SYNCING", "RUNNING", "LOST"].map(centralText),
      ["central: 연결 중", "central: 주문판 갱신 중", "central: 실행 중", "central: 연결 안 됨"]);
