@@ -154,6 +154,7 @@ class CleanJob:
     # clean_avoid_remember: 계획 줄 번호 -> 기억한 구간들(clean_remember.Kept, 바퀴가 바뀌어도 남는다), 자를 것이 생겼는지,
     # 이 바퀴에서 잘린 뒷부분 줄 번호 -> 원래 줄
     avoid_kept: dict = field(default_factory=dict)
+    avoid_seen: dict = field(default_factory=dict)  # 계획 줄 번호 -> 그 줄 둘레에서 본 물체 칸 {(칸 중심, 칸 반)}, avoid_kept처럼 남는다
     avoid_cut_due: bool = False
     avoid_piece: dict = field(default_factory=dict)
     trimmed: set = field(default_factory=set)  # clean_trim_parked: 이 바퀴에서 주차 로봇에 걸리는 부분을 뺀 줄

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
+from functools import partial
 
 from .clean_remember import CleanRemember
 
@@ -201,6 +202,7 @@ class CleanAvoid(CleanRemember):
     def _avoid_after_stop(self, m, job, k: int, hit, why: str, lmap, cell=None) -> None:
         """cell: 막은 것으로 본 치명 칸. 비용 지도에서 못 찾았으면 None."""
         p = self.params
+        self._seen_note(m, job, job.segs[k], lmap)
         if k in job.avoid_retry:
             # 바퀴 끝 다시 시도에서 또 막히면 돌아가지 않고 그 구간을 포기한다
             self._avoid_give_up(m, job, k, why, cell)
@@ -226,19 +228,25 @@ class CleanAvoid(CleanRemember):
             return
         self._avoid_go(m, job, k, s0, s_back, hit, why, lmap)
 
-    def _avoid_free(self, m, lmap, seg, s_from: float):
-        """줄 위 s_from부터 끝까지 칸 간격으로 걸으며 청소 격자 빈칸이고 몸 + 여유 안에 치명 칸이 없는 첫 자리."""
-        plan, p = self._clean_plan, self.params
+    def _avoid_stands(self, lmap, q) -> bool:
+        """q가 청소 격자 빈칸이고 비용 지도가 덮는 자리인가."""
+        plan, reach = self._clean_plan, self.params.footprint_radius_m + self.params.clean_avoid_margin_m
+        cell = plan.grid.cell(q)
+        if cell is None or not plan.free[cell[1], cell[0]]:
+            return False
+        # 비용 지도가 덮지 않는 곳은 비었는지 모른다: 몸 + 여유 원이 통째로 지도 안이어야 한다
+        return (lmap.inside((q[0] - reach, q[1] - reach))
+                and lmap.inside((q[0] + reach, q[1] + reach)))
+
+    def _avoid_free(self, m, lmap, seg, s_from: float, near=None):
+        """줄 위 s_from부터 끝까지 칸 간격으로 걸으며 청소 격자 빈칸이고 몸 + 여유 안에 치명 칸이 없는 첫 자리.
+        near(점): 지금 지도에는 없어도 피할 자리인가(앞서 본 물체 칸)."""
+        p = self.params
         a, u, span = self._axis(seg)
         reach = p.footprint_radius_m + p.clean_avoid_margin_m
         for s, q in walk([a, (a[0] + u[0] * span, a[1] + u[1] * span)], s_from, span,
-                         plan.grid.res):
-            cell = plan.grid.cell(q)
-            if cell is None or not plan.free[cell[1], cell[0]]:
-                continue
-            # 비용 지도가 덮지 않는 곳은 비었는지 모른다: 몸 + 여유 원이 통째로 지도 안이어야 한다
-            if not (lmap.inside((q[0] - reach, q[1] - reach))
-                    and lmap.inside((q[0] + reach, q[1] + reach))):
+                         self._clean_plan.grid.res):
+            if not self._avoid_stands(lmap, q) or (near is not None and near(q)):
                 continue
             if self._avoid_lethal(m, lmap, q, reach, robots=False) is None:
                 return s
@@ -330,12 +338,16 @@ class CleanAvoid(CleanRemember):
             cell = next((c for c in known if any(math.dist(c, q) <= body + res / 2 for q in way)), None)
         if cell is None:
             return None
-        s_back = self._avoid_free(m, lmap, seg, 0.0) if lmap is not None else 0.0
+        a, u, span = self._axis(seg)
+        if lmap is None:
+            s_back = self._kept_back(job, seg)
+            s_back = s_back if s_back <= span else None
+        else:
+            line = self._kept_place(seg)[0] if known else None
+            s_back = self._avoid_free(m, lmap, seg, 0.0, partial(self._seen_near, job, line) if known else None)
         if s_back is None:
-            if not known:
-                return None
-            s_back = 0.0
-        a, u, _ = self._axis(seg)
+            # 기억한 구간 너머에 설 자리가 없으면 goal을 보내지 않는다(_avoid_transit_refused가 남은 부분을 내려놓는다)
+            return (leg, Detour(k, a, a, 0.0, None, avoid=True, hit=cell), leg) if known else None
         back = self._avoid_point(seg, s_back)
         around = self._leg(DETOUR, f"clean_detour_{k}",
                            self._avoid_way(m, lmap, back) if nav2 else [(m.x, m.y), back],
@@ -349,17 +361,21 @@ class CleanAvoid(CleanRemember):
 
     def _avoid_transit_refused(self, m, job, d) -> bool:
         """clean_nav2_avoid가 꺼져 있으면 기억한 구간을 건너는 다리도 지금 우회처럼 금지 구역 띠로 본다.
-        거절이면 그 줄을 내려놓고 True."""
+        기억한 구간 너머에 설 자리가 없을 때(s_back이 None)도 같다. 거절이면 그 줄을 내려놓고 True."""
         p = self.params
-        if p.clean_nav2_avoid:
+        if d.s_back is None:
+            why = "no free spot beyond"
+        elif p.clean_nav2_avoid:
             return False
-        refusal = self._strip_refusal([(m.x, m.y), d.back], p.clean_avoid_detour_half_m
-                                      or p.footprint_radius_m + p.clean_detour_margin_m / 2)
-        if not refusal:
-            return False
-        why = f"the go-around leg is refused: {refusal}"
+        else:
+            refusal = self._strip_refusal([(m.x, m.y), d.back], p.clean_avoid_detour_half_m
+                                          or p.footprint_radius_m + p.clean_detour_margin_m / 2)
+            if not refusal:
+                return False
+            why = f"the go-around leg is refused: {refusal}"
         if d.line in job.avoid_retry:
-            self._avoid_give_up(m, job, d.line, why, d.hit)
+            # 설 자리를 주차한 운반 로봇이 막았을 수도 있다: 그때는 기억하지 않는다
+            self._avoid_give_up(m, job, d.line, why, d.hit if d.s_back is not None else None)
             return True
         self._avoid_gap(m, job, d.line, 0.0, self._axis(job.segs[d.line])[2], why)
         self._avoid_drop(m, job, d.line, 0.0)
@@ -424,6 +440,7 @@ class CleanAvoid(CleanRemember):
 
     def _avoid_note_gaps(self, m, job, k: int, d) -> None:
         """돌아간 뒤: 건너뛴 구간 가운데 덜 닦인 곳을 바퀴 끝 다시 시도 구간으로 남긴다."""
+        self._seen_note(m, job, job.segs[k], self._avoid_map(m))
         if d.s_back <= d.s0:
             return
         for p0, p1 in self._uncovered(job.segs[k], d):
