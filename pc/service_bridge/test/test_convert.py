@@ -5,7 +5,7 @@ pytest.importorskip("fleet_interfaces")
 
 from builtin_interfaces.msg import Time  # noqa: E402
 from fleet_interfaces.msg import OrderItem, RobotStatus, RobotStatusArray  # noqa: E402
-from fleet_interfaces.srv import (ForceInput, Reinstate, ReportCommand, ReportEvent,  # noqa: E402
+from fleet_interfaces.srv import (ConfirmClear, ForceInput, Reinstate, ReportCommand, ReportEvent,  # noqa: E402
                                   ReportTrip)
 from service_bridge.ros import convert  # noqa: E402
 
@@ -77,6 +77,13 @@ def test_command_request_reinstate_carries_basket():
     r = convert.command_request("Reinstate", "R", "pode1", basket="NONE")
     assert isinstance(r, Reinstate.Request)
     assert (r.robot_id, r.basket, r.request_id, r.note) == ("pode1", "NONE", "R", "")
+
+
+def test_command_request_confirm_clear_carries_zones():
+    req = convert.command_request("ConfirmClear", "rid-1", "pode2", zone_ids=("HALL", "WORK_DOCK"))
+    assert isinstance(req, ConfirmClear.Request)
+    assert (req.robot_id, list(req.zone_ids), req.request_id) == ("pode2", ["HALL", "WORK_DOCK"], "rid-1")
+    assert req.note == "관리자 화면 운행 복귀 확인"
 
 
 def test_force_input_request_and_robot_mode_forced():

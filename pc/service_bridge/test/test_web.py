@@ -676,6 +676,41 @@ def test_basket_on_other_command_is_400(client, conn, seeded):
     assert client.wake_cmd.count == 0
 
 
+def _assert_rejected(client, conn, r):
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+    assert _admin_actions(conn) == 0
+    assert client.wake_cmd.count == 0
+
+
+def test_confirm_clear_without_zone_ids_is_400(client, conn, seeded):
+    _assert_rejected(client, conn, _cmd(client, seeded, command="confirm_clear", robot_id="pode2"))
+
+
+def test_confirm_clear_nine_zones_is_400(client, conn, seeded):
+    zones = [f"Z{i}" for i in range(1, 10)]
+    _assert_rejected(client, conn, _cmd(client, seeded, command="confirm_clear", robot_id="pode2",
+                                        zone_ids=zones))
+
+
+def test_confirm_clear_lowercase_zone_is_400(client, conn, seeded):
+    _assert_rejected(client, conn, _cmd(client, seeded, command="confirm_clear", robot_id="pode2",
+                                        zone_ids=["hall"]))
+
+
+def test_zone_ids_on_other_command_is_400(client, conn, seeded):
+    _assert_rejected(client, conn, _cmd(client, seeded, command="reinstate", robot_id="pode2",
+                                        basket="EMPTY", zone_ids=["HALL"]))
+
+
+def test_admin_command_confirm_clear_202(client, conn, seeded):
+    r = _cmd(client, seeded, command="confirm_clear", robot_id="pode2",
+             zone_ids=["HALL", "WORK_DOCK"])
+    assert r.status_code == 202
+    assert r.json()["result"] == "SENT" and r.json()["command"] == "confirm_clear"
+    assert _admin_actions(conn) == 1
+    assert client.wake_cmd.count == 1
+
+
 def test_admin_command_reinstate_202(client, conn, seeded):
     key = str(uuid.uuid4())
     r = _cmd(client, seeded, command="reinstate", key=key, robot_id="pode2", basket="NONE")

@@ -8,7 +8,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_interfaces.srv import ForceInput, Reinstate, RobotCommand, TripCommand  # noqa: E402
+from fleet_interfaces.srv import ConfirmClear, ForceInput, Reinstate, RobotCommand, TripCommand  # noqa: E402
 from rclpy.callback_groups import ReentrantCallbackGroup  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
@@ -88,6 +88,10 @@ class FakeFleet:
                                      lambda q, r: self._on("reinstate", q.request_id,
                                                            q.robot_id, q, r),
                                      callback_group=group)
+            self.node.create_service(ConfirmClear, "/fleet/confirm_clear",
+                                     lambda q, r: self._on("confirm_clear", q.request_id,
+                                                           q.robot_id, q, r),
+                                     callback_group=group)
             self.node.create_service(RobotCommand, "/fleet/fault_resolved",
                                      lambda q, r: self._on("fault_resolved", q.request_id,
                                                            q.robot_id, q, r),
@@ -141,13 +145,13 @@ def _trip(conn, seeded, robot="pode2"):
 
 
 def _place(conn, seeded, command="force_partial", target=None, mark_missing=None, basket="",
-           force=None):
+           force=None, zone_ids=None):
     key = str(uuid.uuid4())
     if target is None:
         target = _trip(conn, seeded)
     v = place_command(conn, AdminCommandIn(command, key, seeded["accounts"]["admin"], target,
                                            mark_missing=mark_missing or {}, basket=basket,
-                                           force=force))
+                                           force=force, zone_ids=zone_ids))
     assert not hasattr(v, "code"), v
     return key, target
 
@@ -307,6 +311,17 @@ def test_reinstate_carries_the_basket(spin, pool, conn, seeded):
     assert fleet.received[0][0] == "reinstate"
     assert fleet.requests[0].basket == "EMPTY"
     assert fleet.requests[0].robot_id == "pode1"
+
+
+def test_confirm_clear_carries_the_zones(spin, pool, conn, seeded):
+    key, _ = _place(conn, seeded, "confirm_clear", "pode2", zone_ids=("HALL",))
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[0] == "ACCEPTED", 8)
+    assert fleet.received[0][0] == "confirm_clear"
+    assert list(fleet.requests[0].zone_ids) == ["HALL"]
+    assert fleet.requests[0].robot_id == "pode2"
 
 
 def test_force_input_sent_with_same_values(spin, pool, conn, seeded):

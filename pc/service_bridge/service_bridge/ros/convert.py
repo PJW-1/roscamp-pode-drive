@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from builtin_interfaces.msg import Time
 from fleet_interfaces.msg import OpenTrip, OrderItem, RobotStatusArray
 from fleet_interfaces.srv import (
+    ConfirmClear,
     ForceInput,
     Hello,
     Reinstate,
@@ -101,7 +102,7 @@ def submit_request(item: DispatchItem) -> SubmitTrip.Request:
 # ---- 관리 명령 보내기 (같은 request_id로 다시 보냄, IR-40 · IR-41) ----
 def command_request(srv: str, request_id: str, target: str,
                     mark_missing: dict[str, int] | None = None, basket: str = "",
-                    force: dict | None = None):
+                    force: dict | None = None, zone_ids: tuple[str, ...] = ()):
     if srv == "TripCommand":
         return TripCommand.Request(
             request_id=request_id, trip_id=target,
@@ -110,6 +111,9 @@ def command_request(srv: str, request_id: str, target: str,
         return RobotCommand.Request(request_id=request_id, robot_id=target)
     if srv == "Reinstate":
         return Reinstate.Request(request_id=request_id, robot_id=target, basket=basket)
+    if srv == "ConfirmClear":
+        return ConfirmClear.Request(robot_id=target, zone_ids=list(zone_ids),
+                                    note="관리자 화면 운행 복귀 확인", request_id=request_id)
     if srv == "ForceInput":
         # 시험 강제 입력(TM-13): 접수 때 저장한 {kind, key, value}를 그대로
         f = force or {}

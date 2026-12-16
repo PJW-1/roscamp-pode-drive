@@ -53,6 +53,8 @@ COMMANDS: dict[str, CommandSpec] = {
     "force_ship": CommandSpec("TripCommand", "trip_id", ("FORCE_SHIP",)),
     "requeue_trip": CommandSpec("TripCommand", "trip_id", ("REQUEUE_TRIP",)),
     "reinstate": CommandSpec("Reinstate", "robot_id", ("REINSTATE",), targets=PODES),
+    # 운행 복귀 확인(C-15 보완): 치운 Pode를 알리고 푸는 구역을 담아 /fleet/confirm_clear로. 역할은 reinstate와 같다
+    "confirm_clear": CommandSpec("ConfirmClear", "robot_id", ("CONFIRM_CLEAR",), targets=PODES),
 }
 # ---- 시험 명령 (7회차 C-15 TM-13): 시험 API(POST /api/admin/test/*)만 받는다 ----
 # 일반 관리 명령 경로(POST /api/admin/commands/{command})는 COMMANDS만 읽으므로 시험 명령을 받지 않는다.
@@ -156,6 +158,8 @@ class AdminCommandIn:
     mark_missing: dict[str, int] = field(default_factory=dict)  # kind → 수 (resume_fill 전용)
     basket: str = ""         # reinstate 전용(BASKETS). 비어 있으면 payload에 두지 않음
     force: dict | None = None  # force_input 전용 {kind, key, value}. payload["force"]에 저장
+    # confirm_clear 전용 구역 코드. None이면 payload에 두지 않음, 빈 튜플은 빈 목록으로 둠(둘을 구분)
+    zone_ids: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -263,6 +267,8 @@ def _place(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | 
         payload["basket"] = req.basket
     if req.force is not None:
         payload["force"] = req.force
+    if req.zone_ids is not None:
+        payload["zone_ids"] = list(req.zone_ids)
     try:
         with conn.transaction():  # SAVEPOINT: 충돌해도 바깥 트랜잭션은 산다
             conn.execute(
@@ -293,7 +299,8 @@ def _replay_or_conflict(conn: psycopg.Connection,
     if (row[2] != req.account_id or view.target != req.target
             or payload.get("mark_missing", {}) != req.mark_missing
             or payload.get("basket", "") != req.basket
-            or payload.get("force") != req.force):
+            or payload.get("force") != req.force
+            or payload.get("zone_ids") != (None if req.zone_ids is None else list(req.zone_ids))):
         return conflict
     return view
 
@@ -320,6 +327,7 @@ class SendItem:
     mark_missing: dict[str, int] = field(default_factory=dict)  # kind → 수 (resume_fill)
     basket: str = ""     # reinstate의 바구니 상태(BASKETS)
     force: dict = field(default_factory=dict)  # force_input의 {kind, key, value} (payload에서 다시 읽음)
+    zone_ids: tuple[str, ...] = ()  # confirm_clear가 푸는 구역 (payload에서 다시 읽음)
 
 
 def pending_sends(conn: psycopg.Connection, window_s: float) -> list[SendItem]:
@@ -338,7 +346,8 @@ def pending_sends(conn: psycopg.Connection, window_s: float) -> list[SendItem]:
         payload = payload or {}
         out.append(SendItem(request_id, command, target, expired,
                             dict(payload.get("mark_missing", {})), payload.get("basket", ""),
-                            dict(payload.get("force") or {})))
+                            dict(payload.get("force") or {}),
+                            tuple(payload.get("zone_ids") or ())))
     return out
 
 

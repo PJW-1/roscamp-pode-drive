@@ -413,6 +413,42 @@ def test_reinstate_same_key_other_basket_is_409(conn, seeded, admin):
     assert len(rows(conn)) == 1
 
 
+def test_confirm_clear_is_placed_for_a_pode_with_its_zones(conn, seeded, admin):
+    v = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=("HALL",)))
+    assert (v.command, v.target, v.result) == ("confirm_clear", "pode1", "SENT")
+    assert rows(conn, K1) == [(admin, "CONFIRM_CLEAR", None, None, "pode1", "SENT", None,
+                               {"via": "button", "confirm": None, "zone_ids": ["HALL"]})]
+
+
+def test_confirm_clear_same_key_other_zones_is_409(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=("HALL",)))
+    err = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1",
+                                             zone_ids=("WORK_DOCK",)))
+    assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT")
+
+
+def test_confirm_clear_empty_zones_is_kept(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=()))
+    assert rows(conn, K1)[0][7]["zone_ids"] == []
+    assert pending_sends(conn, 15.0)[0].zone_ids == ()
+    # 같은 키 · 같은 빈 목록은 다시 보냄(replay), 구역이 생기면 충돌
+    again = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=()))
+    assert again.request_id == K1
+    err = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=("HALL",)))
+    assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT")
+
+
+def test_confirm_clear_targets_podes_only(conn, seeded, admin):
+    err = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "arm_left", zone_ids=()))
+    assert (err.status, err.code) == (404, "UNKNOWN_ROBOT")
+
+
+def test_pending_sends_carries_the_zones(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=("HALL",)))
+    items = pending_sends(conn, 15.0)
+    assert [(i.command, i.target, i.zone_ids) for i in items] == [("confirm_clear", "pode1", ("HALL",))]
+
+
 def test_pending_sends_carries_the_basket(conn, seeded, admin):
     place_command(conn, AdminCommandIn("reinstate", K1, admin, "pode1", basket="NONE"))
     assert pending_sends(conn, 15.0) == [SendItem(K1, "reinstate", "pode1", False, {}, "NONE")]

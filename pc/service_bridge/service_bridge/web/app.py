@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import datetime
 import logging
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -54,6 +55,9 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 BUSY_ERRORS = (LockNotAvailable, PoolTimeout, TooManyRequests, QueryCanceled)
 # 전환 절차(다른 스레드)가 이벤트 루프의 일을 기다리는 한도(초). 리스너 멈춤 대기(2초)보다 길게
 WEB_SWITCH_TIMEOUT = 5.0
+# confirm_clear의 zone_ids: 구역 코드 모양과 최대 개수(명세 3.1)
+ZONE_ID_RE = re.compile(r"[A-Z][A-Z0-9_]{0,31}")
+ZONE_IDS_MAX = 8
 
 
 def _now() -> str:
@@ -168,6 +172,7 @@ class _CommandBody(BaseModel):
     confirm: dict | None = None
     mark_missing: list[_MissingItem] | None = None  # resume_fill 전용
     basket: Literal["EMPTY", "NONE"] | None = None  # reinstate 전용(Reinstate.srv BASKET_*)
+    zone_ids: list[str] | None = None  # confirm_clear 전용(0 ~ 8개, 대문자 구역 코드)
 
 
 # ---- 시험 API 본문 (7회차 C-15 TM-13, 명세 3.1). 모르는 칸은 거절 ----
@@ -671,6 +676,14 @@ def create_app(db: DbHolder,
             raise ApiError(PlaceError(400, "BAD_REQUEST", "reinstate는 basket(EMPTY · NONE)이 필요"))
         if command != "reinstate" and body.basket is not None:
             raise ApiError(PlaceError(400, "BAD_REQUEST", "basket은 reinstate에만 쓴다"))
+        if command == "confirm_clear":
+            zones = body.zone_ids
+            if (zones is None or len(zones) > ZONE_IDS_MAX
+                    or not all(ZONE_ID_RE.fullmatch(z) for z in zones)):
+                raise ApiError(PlaceError(
+                    400, "BAD_REQUEST", "confirm_clear는 zone_ids(0 ~ 8개, 대문자 구역 코드)가 필요"))
+        elif body.zone_ids is not None:
+            raise ApiError(PlaceError(400, "BAD_REQUEST", "zone_ids는 confirm_clear에만 쓴다"))
         pool = db.current().bundle.web_pool
         try:
             with pool.connection() as conn:
@@ -680,7 +693,8 @@ def create_app(db: DbHolder,
                 if isinstance(kinds, PlaceError):
                     raise ApiError(kinds)
             req = AdminCommandIn(command, idempotency_key, body.account_id, target,
-                                 body.via, body.confirm, kinds, body.basket or "")
+                                 body.via, body.confirm, kinds, body.basket or "",
+                                 zone_ids=None if body.zone_ids is None else tuple(body.zone_ids))
             with pool.connection() as conn:
                 res = place_command(conn, req)
         except BUSY_ERRORS:
