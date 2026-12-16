@@ -312,3 +312,48 @@ export const ALERT_CODE_TEXT = {
 export function alertCodeText(code) {
   return Object.hasOwn(ALERT_CODE_TEXT, code) ? ALERT_CODE_TEXT[code] : code;
 }
+
+// ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
+// 화면 글은 모두 여기에 둔다(Ruling F14). 내부 이름 · 전문 용어를 쓰지 않음(words.test.js가 값을 검사)
+export const SWITCH_BUTTON_LABEL = { TEST: "시험 모드로", NORMAL: "정상 운영으로" };   // 키 = 바꿀 모드
+export const SWITCH_MODE_NAME = { NORMAL: "정상 운영", TEST: "시험 모드" };            // 전환 칸의 "출발 → 도착"
+// 확인 창 (설계 3-4가 정한 문구 그대로). 키 = 바꿀 모드
+export const SWITCH_CONFIRM_TEXT = {
+  TEST: "새 주문 접수와 새 배정을 멈춥니다. 진행 중인 작업이 끝나면 시험용 기록으로 바꿉니다.",
+  NORMAL: "시험 작업이 모두 끝나야 바뀝니다. 바뀐 뒤에도 멈춤 상태이니 확인 목록을 본 뒤 [작업 시작]을 누르세요.",
+};
+export const SWITCH_CANCEL_CONFIRM_TEXT = "전환을 그만둡니다. 지금 모드 그대로 멈춤 상태로 남습니다. 확인한 뒤 [작업 시작]을 누르세요.";
+export const TEST_BANNER_TEXT = "시험 모드";
+// 60초 뒤(central · fleet) · ④ 실패(bridge) 때 빠진 쪽과 할 일 (설계 3-3 (라)). 키는 work_state.switch.missing 값
+export const SWITCH_MISSING_TEXT = {
+  central: "주문 처리 프로그램을 다시 켜세요",
+  fleet: "로봇 모드 전환이 끝났는지 확인하지 못했습니다. 알림 목록을 확인하세요",
+  bridge: "모드 전환이 중간에 멈췄습니다. 실행 안내의 '다시 켜기'대로 서버를 다시 켜세요",
+};
+// 단계 글(설계에 문구 없음, 다듬기는 빼는 순서 2번). 표에 없는 단계(마감 자리 ③ · ⑤)는 SWITCH_PHASE_OTHER_TEXT
+export const SWITCH_PHASE_TEXT = {
+  PAUSING: "멈추는 중", WAITING: "진행 중인 작업이 끝나기를 기다리는 중",
+  SWITCHING: "기록을 바꾸는 중", CONFIRMING: "주문 처리와 로봇이 따라오는지 확인하는 중",
+};
+export const SWITCH_PHASE_OTHER_TEXT = "운영 모드를 바꾸는 중";
+// 전환 중 [작업 시작] · 전환 버튼 거절(409 MODE_SWITCHING)
+export const SWITCHING_TEXT = "운영 모드를 바꾸는 중이라 할 수 없습니다.";
+// 전환 요청 실패 글 (명세 3.1 거절 코드). 0 = 서버에 닿지 못함
+export const SWITCH_ERROR_TEXT = {
+  NOT_DEV: "개발자 계정만 할 수 있습니다.", NOT_ADMIN: "관리자만 할 수 있습니다.",
+  UNKNOWN_ACCOUNT: "계정을 찾지 못했습니다.", CLOSING: "마감 중이라 할 수 없습니다.",
+  IDEMPOTENCY_CONFLICT: "같은 요청이 다른 내용으로 이미 쓰였습니다.",
+  BUSY: "서버가 바쁩니다.", NETWORK: "서버에 닿지 못했습니다.", OTHER: "보내지 못했습니다.",
+};
+// 409 SWITCH_UNAVAILABLE의 reason별 글
+export const SWITCH_UNAVAILABLE_TEXT = {
+  NO_TEST_DB: "시험용 기록이 준비되지 않아 바꿀 수 없습니다. 실행 안내를 확인하세요.",
+  TEST_DB_UNREACHABLE: "시험용 기록에 연결하지 못해 바꿀 수 없습니다. 실행 안내를 확인하세요.",
+  SAME_DB: "시험용 기록이 운영 기록과 같은 곳을 가리켜 바꿀 수 없습니다. 실행 안내를 확인하세요.",
+  OTHER: "시험용 기록을 쓸 수 없어 바꿀 수 없습니다. 실행 안내를 확인하세요.",
+};
+// 전환 중 칸 글
+export const SWITCH_PANEL_TEXT = {
+  title: "운영 모드 전환",
+  trip: (tripId) => `운반 건 ${tripId}`,
+};

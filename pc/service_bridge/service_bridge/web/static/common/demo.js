@@ -1,5 +1,5 @@
 // ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · postRunMode · getCommand ·
-//      postOutbound · getAvailable · reloadSnapshot · close) ----
+//      postOutbound · getAvailable · postSystemMode · cancelSystemMode · getSnapshot · reloadSnapshot · close) ----
 import { SCENES } from "./demo_scenes.js";
 
 const realClock = { setTimeout: (fn, ms) => setTimeout(fn, ms), now: () => Date.now() };
@@ -75,6 +75,17 @@ export function createDemo({ view, scene }, clock = realClock) {
       if (!def.getCommand) return { status: 404, body: { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null } };
       return def.getCommand(ctx, requestId);
     },
+    // 운영 모드 전환 · 취소: 장면에 맡김. 장면에 없으면 404
+    async postSystemMode(body, key) {
+      if (!def.postSystemMode) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
+      return def.postSystemMode(ctx, body, key);
+    },
+    async cancelSystemMode(body, key) {
+      if (!def.cancelSystemMode) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
+      return def.cancelSystemMode(ctx, body, key);
+    },
+    // 역할 읽기: 스냅샷 본문 + role(장면의 role, 없으면 ADMIN)
+    async getSnapshot() { return { status: 200, body: { ...snapshot().data, role: def.role || "ADMIN" } }; },
     async reloadSnapshot() { if (!closed) deliver(snapshot()); },
     close() { closed = true; },
   };

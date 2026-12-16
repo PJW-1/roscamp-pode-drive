@@ -5,8 +5,10 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
   closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
-  missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
-import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
+  missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
+  applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner } from "../admin/state.js";
+import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
+  SWITCH_CONFIRM_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, TEST_BANNER_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -1081,4 +1083,142 @@ test("close: closeConfirmText 확정 전에 재고가 바뀔 상품을 보여 �
   eq(closeConfirmText([{ product_id: 9, counted: true, has_diff: true }], names, 2),
     "저장하지 않은 입력이 2줄 있습니다. 확정에는 저장한 값만 쓰입니다.\n"
     + "마감을 확정하면 차이가 난 상품 1개(상품 9)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+});
+
+// ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
+const swOf = (phase, extra = {}) => ({ phase, from: "NORMAL", to: "TEST", blocking: [], paused_applied: false,
+  cancellable: phase === "WAITING", missing: [], ...extra });
+// mode: 운영 모드, sw: work_state.switch, role: 역할 읽기 값, close: 마감 상태
+const modeOf = (mode, { sw = null, role = "DEV", close = null, run_mode = "PAUSE" } = {}) =>
+  applyRole(applyMessage(initialState(), snap({ work_state: { system_mode: mode, central: "RUNNING", run_mode,
+    run_mode_applied: true, close, switch: sw } })), role);
+
+test("switch: applyRole은 ADMIN · DEV만 남기고 그 밖은 null", () => {
+  eq(applyRole(initialState(), "ADMIN").role, "ADMIN");
+  eq(applyRole(initialState(), "DEV").role, "DEV");
+  eq(applyRole(initialState(), "USER").role, null);
+  eq(applyRole(initialState(), undefined).role, null);
+  eq(initialState().role, null);
+});
+
+test("switch: 스냅샷 · work_state가 switch를 담고, 역할은 WS 스냅샷이 지우지 않음", () => {
+  let s = modeOf("NORMAL", { role: "ADMIN" });
+  eq(s.switch, null);
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", switch: swOf("WAITING") } });
+  eq(s.switch, swOf("WAITING"));
+  // switch 칸이 없는 work_state는 지난 값
+  eq(applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING" } }).switch, swOf("WAITING"));
+  s = applyMessage(s, snap({ work_state: { system_mode: "TEST", central: "RUNNING", switch: swOf("CONFIRMING") } }));
+  eq(s.switch.phase, "CONFIRMING");
+  eq(s.role, "ADMIN");   // WS 스냅샷에는 역할이 없음: 읽어 둔 역할 그대로
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "TEST", central: "RUNNING", switch: null } });
+  eq(s.switch, null);
+  // REST 다시 읽기(계정을 붙인 스냅샷)에 role이 실려 오면 그 값
+  eq(applyMessage(s, snap({ role: "DEV" })).role, "DEV");
+});
+
+test("switch: modeButtons — 모드별 버튼 하나, 전환 · 마감 중이면 없음", () => {
+  eq(modeButtons(modeOf("NORMAL")), [{ to: "TEST", label: "시험 모드로", confirmText: SWITCH_CONFIRM_TEXT.TEST }]);
+  eq(modeButtons(modeOf("TEST")), [{ to: "NORMAL", label: "정상 운영으로", confirmText: SWITCH_CONFIRM_TEXT.NORMAL }]);
+  eq(modeButtons(modeOf("NORMAL", { sw: swOf("WAITING") })), []);
+  eq(modeButtons(modeOf("TEST", { sw: swOf("CONFIRMING", { from: "TEST", to: "NORMAL" }) })), []);
+  eq(modeButtons(modeOf("NORMAL", { close: { close_id: 1, phase: "COUNTING", blockers: [] } })), []);
+  eq(modeButtons(modeOf("NORMAL", { close: { close_id: 1, phase: "CONFIRMED", blockers: [] } })).length, 1);   // 끝난 마감은 막지 않음
+  eq(modeButtons(initialState()), []);   // 모드를 아직 모름
+});
+
+test("switch: systemModeRequest 확인 창 글 · 취소면 null", () => {
+  for (const [mode, to] of [["NORMAL", "TEST"], ["TEST", "NORMAL"]]) {
+    let shown = null;
+    eq(systemModeRequest(modeOf(mode), to, (t) => { shown = t; return true; }), { mode: to });
+    eq(shown, SWITCH_CONFIRM_TEXT[to]);
+    eq(systemModeRequest(modeOf(mode), to, () => false), null);
+  }
+  eq(SWITCH_CONFIRM_TEXT.TEST, "새 주문 접수와 새 배정을 멈춥니다. 진행 중인 작업이 끝나면 시험용 기록으로 바꿉니다.");
+  eq(SWITCH_CONFIRM_TEXT.NORMAL, "시험 작업이 모두 끝나야 바뀝니다. 바뀐 뒤에도 멈춤 상태이니 확인 목록을 본 뒤 [작업 시작]을 누르세요.");
+  // 버튼이 없는 방향 · 전환 중이면 묻지도 않고 null
+  let called = 0;
+  eq(systemModeRequest(modeOf("NORMAL"), "NORMAL", () => { called++; return true; }), null);
+  eq(systemModeRequest(modeOf("NORMAL", { sw: swOf("WAITING") }), "TEST", () => { called++; return true; }), null);
+  eq(called, 0);
+});
+
+test("switch: applySystemModeReply 202 · 오류 글", () => {
+  const s0 = modeOf("NORMAL");
+  let s = applySystemModeReply(s0, 202, { system_mode: "NORMAL", switching: swOf("PAUSING"), changed: true });
+  eq(s.switch, swOf("PAUSING")); eq(s.switchError, "");
+  eq(modeButtons(s), []);
+  // WS가 먼저 더 나중 단계를 알렸으면 202 본문으로 되돌리지 않음
+  s = applySystemModeReply(applyMessage(s0, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", switch: swOf("WAITING") } }),
+    202, { system_mode: "NORMAL", switching: swOf("PAUSING"), changed: true });
+  eq(s.switch.phase, "WAITING");
+  eq(applySystemModeReply(s0, 202, { system_mode: "NORMAL", switching: null, changed: false }).switch, null);
+  const err = (status, body) => applySystemModeReply(s0, status, body).switchError;
+  eq(err(403, { code: "NOT_DEV" }), "개발자 계정만 할 수 있습니다.");
+  eq(err(403, { code: "NOT_ADMIN" }), "관리자만 할 수 있습니다.");
+  eq(err(404, { code: "UNKNOWN_ACCOUNT" }), "계정을 찾지 못했습니다.");
+  eq(err(409, { code: "MODE_SWITCHING" }), SWITCHING_TEXT);
+  eq(err(409, { code: "CLOSING" }), "마감 중이라 할 수 없습니다.");
+  eq(err(409, { code: "IDEMPOTENCY_CONFLICT" }), "같은 요청이 다른 내용으로 이미 쓰였습니다.");
+  for (const reason of ["NO_TEST_DB", "TEST_DB_UNREACHABLE", "SAME_DB"]) {
+    const t = err(409, { code: "SWITCH_UNAVAILABLE", detail: { reason } });
+    ok(t.includes("시험용 기록") && !/DB|fleet|central|bridge/.test(t), t);
+  }
+  eq(err(503, { code: "BUSY" }), "서버가 바쁩니다.");
+  eq(err(0, null), "서버에 닿지 못했습니다.");
+});
+
+test("switch: switchView 단계 글 · 막는 운반 건 줄 · 빠진 쪽 글", () => {
+  eq(switchView(modeOf("NORMAL")), null);
+  for (const phase of ["PAUSING", "WAITING", "SWITCHING", "CONFIRMING"]) {
+    eq(switchView(modeOf("NORMAL", { sw: swOf(phase) })).phaseText, SWITCH_PHASE_TEXT[phase]);
+  }
+  const v = switchView(modeOf("NORMAL", { sw: swOf("WAITING", { blocking: [
+    { trip_id: "T-1", status: "FILLING", reason: null },
+    { trip_id: "T-2", status: "HELD", reason: "ARM_FAULT" },
+    { trip_id: "T-3", status: "FILLING_PAUSE", reason: "PICK_FAILED" }] }) }));
+  eq(v.fromTo, "정상 운영 → 시험 모드");
+  eq(v.rows, [{ tripId: "T-1", statusText: "담는 중", reasonText: null },
+    { tripId: "T-2", statusText: "주문 처리 보류", reasonText: "보류 · 팔 장애" },
+    { tripId: "T-3", statusText: "담기 일시 중지", reasonText: "집기 실패" }]);
+  eq(v.canCancel, true); eq(v.missingTexts, []); eq(v.stuck, false);
+  const c = switchView(modeOf("TEST", { sw: swOf("CONFIRMING", { from: "TEST", to: "NORMAL", missing: ["central", "fleet"] }) }));
+  eq(c.fromTo, "시험 모드 → 정상 운영");
+  eq(c.canCancel, false);
+  eq(c.missingTexts, [SWITCH_MISSING_TEXT.central, SWITCH_MISSING_TEXT.fleet]);
+  eq(c.stuck, false);
+  const b = switchView(modeOf("NORMAL", { sw: swOf("SWITCHING", { missing: ["bridge"] }) }));
+  eq(b.missingTexts, [SWITCH_MISSING_TEXT.bridge]);
+  eq(b.stuck, true);
+  eq(SWITCH_MISSING_TEXT, { central: "주문 처리 프로그램을 다시 켜세요",
+    fleet: "로봇 모드 전환이 끝났는지 확인하지 못했습니다. 알림 목록을 확인하세요",
+    bridge: "모드 전환이 중간에 멈췄습니다. 실행 안내의 '다시 켜기'대로 서버를 다시 켜세요" });
+  // 모르는 빠진 쪽 이름은 화면에 내지 않음(내부 이름)
+  eq(switchView(modeOf("NORMAL", { sw: swOf("CONFIRMING", { missing: ["other"] }) })).missingTexts, []);
+  // 모르는 단계도 빈 글이 아님
+  ok(switchView(modeOf("NORMAL", { sw: swOf("ENTRY_CLOSE") })).phaseText.length > 0);
+});
+
+test("switch: 전환 중이면 [작업 시작] 꺼짐 · 409 MODE_SWITCHING 글", () => {
+  const s = modeOf("NORMAL", { sw: swOf("WAITING") });
+  const b = runModeButton(s);
+  eq(b.label, "작업 시작"); eq(b.disabled, true); eq(b.note, SWITCHING_TEXT);
+  eq(runModeButton(modeOf("NORMAL")).disabled, undefined);
+  eq(applyRunModeReply(modeOf("NORMAL"), 409, { code: "MODE_SWITCHING" }).runModeError, SWITCHING_TEXT);
+  eq(SWITCHING_TEXT, "운영 모드를 바꾸는 중이라 할 수 없습니다.");
+});
+
+test("switch: 전환이 끝나면 낡은 전환 · 작업 모드 오류를 지움", () => {
+  let s = applySystemModeReply(modeOf("NORMAL", { sw: swOf("WAITING") }), 409, { code: "MODE_SWITCHING" });
+  s = applyRunModeReply(s, 409, { code: "MODE_SWITCHING" });
+  eq([s.switchError, s.runModeError], [SWITCHING_TEXT, SWITCHING_TEXT]);
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "TEST", central: "RUNNING", switch: null } });
+  eq([s.switchError, s.runModeError], ["", ""]);
+});
+
+test("switch: testBanner는 시험 모드에서만", () => {
+  eq(testBanner(modeOf("TEST")), { text: TEST_BANNER_TEXT });
+  eq(TEST_BANNER_TEXT, "시험 모드");
+  eq(testBanner(modeOf("NORMAL")), null);
+  eq(testBanner(initialState()), null);
 });

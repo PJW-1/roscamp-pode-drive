@@ -1,12 +1,13 @@
 // ---- 관리자 현황 화면: 상태 하나를 들고, 메시지마다 state.js를 불러 다시 그림 ----
 import { readParams, openSource, makeUuid } from "../common/source.js";
-import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName } from "../common/words.js";
+import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName, SWITCH_PANEL_TEXT } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM } from "./state.js";
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
+  applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -378,6 +379,62 @@ async function onRunModeClick() {
   render();
 }
 
+// ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4). 판단은 state.js ----
+// 전환 버튼: 누를 때마다 새 키(작업 모드 버튼과 같음). 보내기 실패면 글을 버튼 옆에 남김
+let switchSending = false;
+async function onModeSwitchClick(to) {
+  if (!source || switchSending || accountId === null) return;
+  const req = systemModeRequest(s, to, (text) => window.confirm(text));
+  if (!req) return;
+  switchSending = true;
+  render();
+  const res = await source.postSystemMode({ account_id: accountId, mode: req.mode }, makeUuid(globalThis.crypto));
+  switchSending = false;
+  s = applySystemModeReply(s, res.status, res.body);
+  render();
+  // 답과 WS work_state의 순서가 엇갈려도 지금 상태로 맞춤(마감 요청 뒤와 같음)
+  if (res.status === 202) source.reloadSnapshot();
+}
+
+// 역할 읽기: 열 때와 WS가 다시 붙을 때마다 한 번(관리자 WS는 계정을 보지 않아, 전환으로 DB가 바뀌어도
+// 지금 DB의 역할을 다시 읽음). 망 오류면 지난 역할 그대로(다음 연결 때 다시 읽음). 늦게 온 앞 읽기는 버림
+let roleSeq = 0;
+async function readRole() {
+  if (!source) return;
+  const seq = ++roleSeq;
+  if (accountId === null) { s = applyRole(s, null); render(); return; }
+  const r = await source.getSnapshot();
+  if (seq !== roleSeq) return;
+  if (r.status === 200 && r.body) s = applyRole(s, r.body.role);
+  else if (r.status === 404) s = applyRole(s, null);
+  render();
+}
+
+function renderModeSwitch() {
+  const tb = testBanner(s);
+  $("test-banner").hidden = tb === null;
+  $("test-banner").textContent = tb ? tb.text : "";
+  $("mode-switch").replaceChildren(...modeButtons(s).map(b => {
+    const e = h("button", "btn-switch", b.label);
+    e.type = "button";
+    e.disabled = !gotState || accountId === null || switchSending;
+    e.onclick = () => onModeSwitchClick(b.to);
+    return e;
+  }));
+  $("mode-switch-error").hidden = !s.switchError;
+  $("mode-switch-error").textContent = s.switchError;
+  // 전환 중 칸: 단계 글 · 막는 운반 건 줄 · 빠진 것과 할 일(60초 뒤 · ④에서 멈춤)
+  const v = switchView(s);
+  $("switch-box").hidden = v === null;
+  $("switch-title").textContent = SWITCH_PANEL_TEXT.title;
+  if (!v) { $("switch-panel").replaceChildren(); return; }
+  const rows = h("ul", "cl-list");
+  rows.append(...v.rows.map(r => h("li", null, [SWITCH_PANEL_TEXT.trip(r.tripId), r.statusText, r.reasonText].filter(Boolean).join(" · "))));
+  const missing = h("ul", v.stuck ? "cl-blockers sw-stuck" : "cl-blockers");
+  missing.append(...v.missingTexts.map(t => h("li", null, t)));
+  $("switch-panel").replaceChildren(h("div", "cl-status", `${v.fromTo} · ${v.phaseText}`), rows, missing);
+}
+
 
 // ---- 재고 마감 패널 (C-13). 판단은 state.js(closeView · countPayload · recountWarning · confirmAlertRows) ----
 // cl: {drafts({상품 id: {text, reason, note, touched, qtyTouched, pairTouched}}), error, result(확정 답), alertRows(확정이 막혔을 때 알림 줄),
@@ -654,6 +711,8 @@ function render() {
     al.append(e);
   }
 
+  renderModeSwitch();
+
   $("stock").textContent = stockText(s);
   $("stock-out").hidden = !gotState || !s.products.length || accountId === null;
   renderClose();
@@ -669,7 +728,7 @@ function onMessage(msg) {
   if (msg.type === "snapshot") for (const c of commandsToCheck(s)) checkCommand(c.key, c.requestId);
 }
 function onState(st) {
-  if (st === "open") { connText = "연결됨"; connTone = "ok"; }
+  if (st === "open") { connText = "연결됨"; connTone = "ok"; readRole(); }
   else if (st === "reconnecting") { connText = "다시 연결 중"; connTone = "wait"; }
   else { connText = "연결 중"; connTone = "wait"; }
   render();
@@ -691,6 +750,7 @@ $("ob-send").onclick = sendOutbound;
 $("ob-skip").onclick = closeOutbound;
 $("ob-reread").onclick = onOutboundReread;
 $("ob").addEventListener("cancel", (e) => { e.preventDefault(); closeOutbound(); });   // Esc
-source = await openSource({ view: "admin", accountId: null, demo: params.demo });
+// accountId: 관리자 WS 주소에는 쓰지 않고, 스냅샷 읽기(역할 role)에 붙임
+source = await openSource({ view: "admin", accountId, demo: params.demo });
 source.onMessage(onMessage);
 source.onState(onState);

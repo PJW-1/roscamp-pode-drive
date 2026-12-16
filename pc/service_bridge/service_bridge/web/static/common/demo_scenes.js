@@ -336,6 +336,27 @@ export const SCENES = {
     postCommand: async (ctx, command, body, key) => heldPost(ctx, command, body, key),
     getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
   },
+  // 운영 모드 전환 중(7회차 C-15): 정상 → 시험 ② 기다림(막는 운반 건 하나), 3초 뒤 ⑥ 확인 중 · 빠진 쪽 둘
+  switching: {
+    views: ["admin"],
+    role: "DEV",
+    init: () => {
+      const m = adminModel(), d = m.data, o = orderNo(2), t = tripNo(o, 1);
+      d.trips.push(trip(t, o, "FILLING", "pode1", [[1, 2, 1]]));
+      d.orders.push({ order_id: o, status: "FILLING", created_at: at("09:20"), items: [{ product_id: 1, qty: 2 }] });
+      d.work_state = { system_mode: "NORMAL", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: true, close: null,
+        switch: { phase: "WAITING", from: "NORMAL", to: "TEST", blocking: [{ trip_id: t, status: "FILLING", reason: null }],
+          paused_applied: true, cancellable: true, missing: [] } };
+      return m;
+    },
+    start: (ctx) => ctx.after(3000, () => {
+      const w = ctx.model.data.work_state;
+      w.system_mode = "TEST";
+      w.switch = { ...w.switch, phase: "CONFIRMING", blocking: [], cancellable: false, missing: ["central", "fleet"] };
+      ctx.emit("work_state", clone(w));
+    }),
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+  },
   // 주문 · 운반 건 여러 개
   many: {
     views: ["customer", "admin"],

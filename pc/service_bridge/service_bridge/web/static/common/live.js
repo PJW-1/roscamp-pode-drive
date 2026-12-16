@@ -10,8 +10,9 @@ export function wsUrl(loc, view, accountId) {
   return `${scheme}//${loc.host}${tail}`;
 }
 
-function snapshotPath(view, accountId) {
-  return `/api/snapshot?view=${view}` + (view === "customer" && accountId != null ? `&account_id=${accountId}` : "");
+// 고객은 자기 주문, 관리자는 역할 읽기(role, 7회차 C-15 3-4)에 account_id를 붙임
+export function snapshotPath(view, accountId) {
+  return `/api/snapshot?view=${view}` + (accountId != null ? `&account_id=${accountId}` : "");
 }
 
 const NO_HEADERS = { get() { return null; } };
@@ -83,6 +84,40 @@ export function createLive({ view, accountId }) {
           headers: { "Content-Type": "application/json", "Idempotency-Key": key },
           body: JSON.stringify(body),
         });
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
+    // 운영 모드 전환 · 전환 취소(7회차 C-15, 명세 3.1): 키 필수
+    async postSystemMode(body, key) {
+      try {
+        const res = await fetch(apiUrl("/api/admin/system_mode"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
+    async cancelSystemMode(body, key) {
+      try {
+        const res = await fetch(apiUrl("/api/admin/system_mode/cancel"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
+    // 스냅샷 한 번 읽기(메시지로 내지 않음). 관리자 화면의 역할 읽기가 씀: 답의 role
+    async getSnapshot() {
+      try {
+        const res = await fetch(apiUrl(snapshotPath(view, accountId)));
         return { status: res.status, body: await readJson(res) };
       } catch {
         return { status: 0, body: null };

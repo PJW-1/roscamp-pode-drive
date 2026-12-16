@@ -251,6 +251,20 @@ def test_snapshot_rest(client, seeded):
     assert [o["order_id"] for o in r.json()["orders"]] == [oid]
 
 
+def test_admin_snapshot_role(client, conn, seeded):
+    # 관리자 스냅샷의 역할 읽기(7회차 C-15 3-4): 계정이 있으면 role, 없으면 role None, 모르는 번호 404
+    dev = _dev(conn)
+    for account, role in ((seeded["accounts"]["admin"], "ADMIN"), (dev, "DEV"),
+                          (seeded["accounts"]["tester"], "USER")):
+        r = client.get("/api/snapshot", params={"view": "admin", "account_id": account})
+        assert r.status_code == 200 and r.json()["role"] == role
+        assert r.json()["work_state"]["system_mode"] == "NORMAL"
+    r = client.get("/api/snapshot", params={"view": "admin", "account_id": 999999})
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_ACCOUNT")
+    r = client.get("/api/snapshot", params={"view": "admin"})
+    assert r.status_code == 200 and r.json()["role"] is None
+
+
 def test_snapshot_rest_unknown_account(client, seeded):
     r = client.get("/api/snapshot", params={"view": "customer", "account_id": 999999})
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_ACCOUNT")
@@ -1748,6 +1762,15 @@ def test_system_mode_responses(client2, conn, seeded):
     assert close.status_code == 202, close.json()
     assert _code(_sysmode(client2, dev)) == (409, "CLOSING")
     assert sw.current() is None
+
+
+def test_system_mode_same_mode_before_not_dev_in_test_mode(client2, conn, seeded, seeded2):
+    # 시험 모드에서 ADMIN이 TEST를 보내면 403 NOT_DEV가 아니라 202 changed false(Ruling F11, 검사 순서)
+    client2.holder.swap("TEST", client2.bundle2)
+    r = _sysmode(client2, seeded["accounts"]["admin"], mode="TEST")
+    assert (r.status_code, r.json()) == (202, {"system_mode": "TEST", "switching": None,
+                                                "changed": False})
+    assert client2.app.state.switcher.current() is None
 
 
 @pytest.mark.parametrize("which,reason", [("none", "NO_TEST_DB"), ("unreachable", "TEST_DB_UNREACHABLE"),

@@ -160,7 +160,7 @@ test("demo: 모르는 장면은 normal", async () => {
   eq(a.msgs[0].data, b.msgs[0].data);
 });
 test("demo: SCENES 이름과 화면", () => {
-  eq(Object.keys(SCENES).sort(), ["busy", "held", "maintenance", "many", "normal", "race", "reconnect", "recovery", "stock"]);
+  eq(Object.keys(SCENES).sort(), ["busy", "held", "maintenance", "many", "normal", "race", "reconnect", "recovery", "stock", "switching"]);
   eq(SCENES.stock.views, ["customer"]);
   eq(SCENES.many.views, ["customer", "admin"]);
 });
@@ -264,4 +264,21 @@ test("demo: recovery 장면 버튼과 흐름", async () => {
   const rm = d.msgs.filter(m => m.type === "robots").pop().data.robots.find(r => r.robot_id === "pode1");
   eq(rm.fault, "NONE"); eq(rm.fault_reason, "");
   eq((await d.src.getCommand("k4")).body.result, "ACCEPTED");
+});
+
+test("demo: 역할 읽기 · 모드 전환 흉내", async () => {
+  const d = open("admin", "normal");
+  const r = await d.src.getSnapshot();
+  eq(r.status, 200); eq(r.body.role, "ADMIN"); eq(r.body.work_state.system_mode, "NORMAL");
+  eq((await d.src.postSystemMode({ account_id: 1, mode: "TEST" }, "k")).status, 404);
+  eq((await d.src.cancelSystemMode({ account_id: 1 }, "k")).status, 404);
+});
+
+test("demo: switching 장면 — ② 기다림에서 3초 뒤 ⑥ 빠진 쪽 둘, 역할 DEV", async () => {
+  const d = open("admin", "switching");
+  eq(d.msgs[0].data.work_state.switch.phase, "WAITING");
+  eq((await d.src.getSnapshot()).body.role, "DEV");
+  d.clock.advance(3000);
+  const w = d.msgs.filter(m => m.type === "work_state").pop();
+  eq([w.data.system_mode, w.data.switch.phase, w.data.switch.missing], ["TEST", "CONFIRMING", ["central", "fleet"]]);
 });

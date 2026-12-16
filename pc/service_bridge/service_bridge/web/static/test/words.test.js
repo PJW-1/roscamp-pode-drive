@@ -6,6 +6,7 @@ import {
   noticeText, SERVICE_PAUSED_TEXT, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT,
   holdReasonText, alertCodeText, CONFIRM_TEXT, pauseReasonText, COMMAND_LABEL, MARK_MISSING_LABEL,
 } from "../common/words.js";
+import * as words from "../common/words.js";
 
 test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null); });
 test("words: 관리자 칸 나누기", () => {
@@ -120,4 +121,27 @@ test("words: 바구니 확인 대기", () => {
 test("words: 새 명령 이름", () => {
   eq(COMMAND_LABEL.force_ship, "강제 출고 처리");
   eq(COMMAND_LABEL.requeue_trip, "접수됨으로 되돌림");
+});
+
+// 7회차 시험 모드 화면 글: 새 상수는 모두 여기 이름을 올려 검사한다(Ruling F14). 내부 이름 · 전문 용어를 쓰지 않음
+const SWITCH_WORDS = ["SWITCH_CONFIRM_TEXT", "SWITCH_CANCEL_CONFIRM_TEXT", "TEST_BANNER_TEXT", "SWITCH_MISSING_TEXT",
+  "SWITCH_PHASE_TEXT", "SWITCHING_TEXT", "SWITCH_BUTTON_LABEL", "SWITCH_MODE_NAME", "SWITCH_PHASE_OTHER_TEXT",
+  "SWITCH_ERROR_TEXT", "SWITCH_UNAVAILABLE_TEXT", "SWITCH_PANEL_TEXT"];
+function strings(v) {   // 값 안의 글을 모두 모음(표의 키는 내부 이름일 수 있어 값만 봄)
+  if (typeof v === "string") return [v];
+  if (typeof v === "function") return [];
+  if (v && typeof v === "object") return Object.values(v).flatMap(strings);
+  return [];
+}
+test("words: 모드 전환 화면 글에 내부 이름이 없음", () => {
+  for (const name of SWITCH_WORDS) {
+    ok(Object.hasOwn(words, name), `words.js에 ${name} 없음`);
+    const all = strings(words[name]);
+    ok(all.length > 0, `${name} 글 없음`);
+    for (const t of all) ok(!/fleet|central|bridge|DB/i.test(t), `${name}: ${t}`);
+  }
+  eq(words.SWITCH_CANCEL_CONFIRM_TEXT, "전환을 그만둡니다. 지금 모드 그대로 멈춤 상태로 남습니다. 확인한 뒤 [작업 시작]을 누르세요.");
+  eq(words.SWITCH_PHASE_TEXT, { PAUSING: "멈추는 중", WAITING: "진행 중인 작업이 끝나기를 기다리는 중",
+    SWITCHING: "기록을 바꾸는 중", CONFIRMING: "주문 처리와 로봇이 따라오는지 확인하는 중" });
+  eq(words.SWITCH_BUTTON_LABEL, { TEST: "시험 모드로", NORMAL: "정상 운영으로" });
 });

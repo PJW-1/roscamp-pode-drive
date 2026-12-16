@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- 시험 모드 띠 (7회차 C-15): 글은 app.js가 words.js에서 넣음 -->
+<div id="test-banner" class="test-banner" hidden></div>
 <header class="top">
   <div class="brand"><span class="logo"></span><span class="brand-name">IFP 관제</span></div>
   <nav class="menu">
@@ -20,6 +22,9 @@
     <span id="run-mode-badge" class="mode" hidden><i class="dot"></i><span id="run-mode-badge-text"></span></span>
     <span id="run-mode-error" class="mode bad" hidden></span>
     <button id="run-mode" class="btn-pause" type="button" disabled>서비스 정지</button>
+    <!-- 운영 모드 전환 버튼 · 보내기 실패 글: app.js가 state.js modeButtons로 채움 -->
+    <span id="mode-switch" class="mode-switch"></span>
+    <span id="mode-switch-error" class="mode bad" hidden></span>
     <button class="btn-stop" type="button" disabled>비상정지</button>
   </div>
 </header>
@@ -30,6 +35,11 @@
     <div class="stock-box"><div id="stock" class="stock"></div><button id="stock-out" class="stock-btn" type="button" hidden></button></div>
   </aside>
   <section class="main">
+    <!-- 운영 모드 전환 중 칸 (마감 칸과 같은 모양): 전환이 있을 때만 보임 -->
+    <div id="switch-box" hidden>
+      <h2 id="switch-title" class="sec"></h2>
+      <div id="switch-panel" class="close-panel switch-panel"></div>
+    </div>
     <h2 class="sec">재고 마감</h2>
     <div id="close-panel" class="close-panel"></div>
     <h2 class="sec">로봇 상태</h2>

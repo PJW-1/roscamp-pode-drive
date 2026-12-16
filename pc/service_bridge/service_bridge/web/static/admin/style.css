@@ -152,3 +152,11 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 .cl-error { margin: 8px 0 0; color: var(--red); }
 .cl-alert-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
 .cl-alert-msg { flex: 1; }
+
+/* ---- 운영 모드 전환 (7회차 C-15): 시험 모드 띠 · 전환 버튼 · 전환 중 칸 ---- */
+.test-banner { padding: 6px 8px; background: #f97316; color: #111418; font-weight: 700; font-size: 14px; text-align: center; letter-spacing: .08em; }
+.mode-switch { display: inline-flex; gap: 8px; }
+.mode-switch:empty { display: none; }
+.btn-switch { height: 40px; padding: 0 14px; border-radius: 6px; border: 1px solid #f97316; background: transparent; color: #fdba74; font-weight: 700; cursor: pointer; }
+.switch-panel { border-left: 4px solid #f97316; }
+.cl-blockers.sw-stuck { color: var(--red); }

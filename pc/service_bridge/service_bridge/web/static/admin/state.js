@@ -1,7 +1,9 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
 import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText,
   CONFIRM_TEXT, REINSTATE_HOLD_LINE, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
-  OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText } from "../common/words.js";
+  OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText,
+  SWITCH_BUTTON_LABEL, SWITCH_MODE_NAME, SWITCH_CONFIRM_TEXT, TEST_BANNER_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT,
+  SWITCH_PHASE_OTHER_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
@@ -14,8 +16,11 @@ export function initialState() {
   // variant: 같은 명령의 다른 버튼("mark_missing" = [보충 불가]), 없으면 null
   // sentMissing: [보충 불가]가 보낸 뒤 기대하는 qty_missing {상품 id: 수}(missingTarget), 없으면 null
   // phase: sending · waiting · accepted · done · rejected · unknown · error
+  // role: 역할 읽기 값(ADMIN · DEV, 모르면 null). switch: work_state.switch(전환이 없으면 null).
+  // switchError: 전환 버튼 보내기 실패 글
   return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {}, alerts: [],
-    runMode: null, runModeApplied: false, runModeError: "", close: null, closeCounts: [] };
+    runMode: null, runModeApplied: false, runModeError: "", close: null, closeCounts: [],
+    role: null, switch: null, switchError: "" };
 }
 
 // work_state 칸에서 작업 모드 두 칸을 읽음. 칸이 없으면 지난 값
@@ -35,6 +40,14 @@ function clearedRunModeError(prevClose, nextClose, err) {
   return wasOpen && ended ? "" : err;
 }
 
+// 전환이 있음 ↔ 없음으로 바뀌면 전환 버튼의 낡은 오류를 비우고, 전환이 끝나면 작업 모드의 낡은 오류
+// (409 MODE_SWITCHING 글)도 비움
+function switchChanged(s, nextSwitch, runModeError) {
+  const toggled = !!s.switch !== !!nextSwitch;
+  return { switch: nextSwitch, switchError: toggled ? "" : s.switchError,
+    runModeError: !!s.switch && !nextSwitch ? "" : runModeError };
+}
+
 const byId = (list, key) => Object.fromEntries((list || []).map(x => [x[key], x]));
 
 // ---- 서버 메시지 반영 ----
@@ -50,14 +63,19 @@ export function applyMessage(s, msg) {
         products: (d.stock && d.stock.items) || [], alerts: d.alerts || [],
         ...runModeOf(s, d.work_state),
         close: (d.work_state && d.work_state.close) || null, closeCounts: d.close_counts || [],
+        // 역할은 WS 스냅샷에 없음(관리자 WS는 계정을 보지 않음): 읽어 둔 값. 계정을 붙인 REST 스냅샷이면 그 값
+        role: Object.hasOwn(d, "role") ? roleOf(d.role) : s.role,
       };
-      return { ...snap, runModeError: clearedRunModeError(s.close, snap.close, snap.runModeError) };
+      const sw = switchChanged(s, (d.work_state && d.work_state.switch) || null,
+        clearedRunModeError(s.close, snap.close, snap.runModeError));
+      return { ...snap, ...sw };
     }
-    case "work_state": {  // central 상태가 바뀔 때 브리지가 다시 보냄
+    case "work_state": {  // central 상태 · 작업 모드 · 마감 · 운영 모드 · 전환 상태가 바뀔 때 브리지가 다시 보냄
       const close = Object.hasOwn(d, "close") ? d.close : s.close;
       const m = runModeOf(s, d);
-      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...m,
-        runModeError: clearedRunModeError(s.close, close, m.runModeError), close };
+      const sw = switchChanged(s, Object.hasOwn(d, "switch") ? d.switch : s.switch,
+        clearedRunModeError(s.close, close, m.runModeError));
+      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...m, close, ...sw };
     }
     case "order_changed": {
       const old = s.orders[d.order_id] || { order_id: d.order_id };
@@ -462,6 +480,7 @@ export function runModeButton(s) {
   if (!Object.hasOwn(RUN_MODE_BUTTON, s.runMode)) return null;
   const pause = s.runMode === "RUN";
   const b = { label: RUN_MODE_BUTTON[s.runMode], mode: pause ? "PAUSE" : "RUN", confirm: pause };
+  if (s.switch) return { ...b, disabled: true, note: SWITCHING_TEXT };   // 운영 모드 전환 중이면 서버도 409 MODE_SWITCHING
   return closing(s) ? { ...b, disabled: true, note: CLOSING_TEXT } : b;   // 진행 중 마감이 있으면 서버도 409 CLOSING
 }
 
@@ -495,8 +514,80 @@ export function applyRunModeReply(s, status, body) {
     return { ...s, runMode: body.run_mode, runModeApplied: applied, runModeError: "" };
   }
   if (status === 409 && body && body.code === "CLOSING") return { ...s, runModeError: CLOSING_TEXT };
+  if (status === 409 && body && body.code === "MODE_SWITCHING") return { ...s, runModeError: SWITCHING_TEXT };
   const why = RUN_MODE_ERROR[status] || `보내지 못했습니다. (${(body && body.code) || status})`;
   return { ...s, runModeError: why };
+}
+
+// ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
+const ROLES = ["ADMIN", "DEV"];
+function roleOf(role) { return ROLES.includes(role) ? role : null; }
+
+// 역할 읽기(GET /api/snapshot?view=admin&account_id=)의 role. ADMIN · DEV가 아니면(USER · 모름) null
+export function applyRole(s, role) {
+  return { ...s, role: roleOf(role) };
+}
+
+// 위쪽 전환 버튼: 지금 모드의 반대쪽 하나. 전환 중 · 진행 중 마감이 있으면 없음(서버도 409)
+export function modeButtons(s) {
+  if (s.switch || closing(s) || !Object.hasOwn(SWITCH_MODE_NAME, s.mode)) return [];
+  const to = s.mode === "NORMAL" ? "TEST" : "NORMAL";
+  return [{ to, label: SWITCH_BUTTON_LABEL[to], confirmText: SWITCH_CONFIRM_TEXT[to] }];
+}
+
+// 누른 뒤 보낼 요청. 그 버튼이 지금 없거나 확인 창에서 취소하면 null
+export function systemModeRequest(s, to, confirmFn) {
+  const b = modeButtons(s).find(x => x.to === to);
+  if (!b || !confirmFn(b.confirmText)) return null;
+  return { mode: to };
+}
+
+function switchErrorText(status, body) {
+  const code = body && body.code;
+  if (status === 0) return SWITCH_ERROR_TEXT.NETWORK;
+  if (status === 503) return SWITCH_ERROR_TEXT.BUSY;
+  if (code === "MODE_SWITCHING") return SWITCHING_TEXT;
+  if (code === "SWITCH_UNAVAILABLE") {
+    const reason = body.detail && body.detail.reason;
+    return Object.hasOwn(SWITCH_UNAVAILABLE_TEXT, reason) ? SWITCH_UNAVAILABLE_TEXT[reason] : SWITCH_UNAVAILABLE_TEXT.OTHER;
+  }
+  if (code && Object.hasOwn(SWITCH_ERROR_TEXT, code)) return SWITCH_ERROR_TEXT[code];
+  return `${SWITCH_ERROR_TEXT.OTHER} (${code || status})`;
+}
+
+// 202면 전환 상태를 본문 값으로(WS work_state가 먼저 와서 이미 있으면 그 값을 지킴: 더 나중 단계일 수 있음),
+// 그 밖은 사람 말 오류
+export function applySystemModeReply(s, status, body) {
+  if (status === 202 && body) return { ...s, switch: s.switch || body.switching || null, switchError: "" };
+  return { ...s, switchError: switchErrorText(status, body) };
+}
+
+// 막는 운반 건 줄의 사유 글: 마감 칸(closeView)과 같은 식
+function blockingReason(b) {
+  if (!b.reason) return null;
+  return b.status === "HELD" ? holdReasonText(b.reason) : pauseReasonText(b.reason);
+}
+
+// 전환 중 칸(마감 칸과 같은 모양). 전환이 없으면 null.
+// stuck: ④에서 멈춤(missing ["bridge"]) = 서버를 다시 켜야 함. 모르는 빠진 쪽 이름은 내지 않음
+export function switchView(s) {
+  const sw = s.switch;
+  if (!sw) return null;
+  const name = (m) => (Object.hasOwn(SWITCH_MODE_NAME, m) ? SWITCH_MODE_NAME[m] : m);
+  const missing = sw.missing || [];
+  return {
+    phaseText: Object.hasOwn(SWITCH_PHASE_TEXT, sw.phase) ? SWITCH_PHASE_TEXT[sw.phase] : SWITCH_PHASE_OTHER_TEXT,
+    fromTo: `${name(sw.from)} → ${name(sw.to)}`,
+    rows: (sw.blocking || []).map(b => ({ tripId: b.trip_id, statusText: adminStatusText(b.status), reasonText: blockingReason(b) })),
+    canCancel: !!sw.cancellable,
+    missingTexts: missing.filter(m => Object.hasOwn(SWITCH_MISSING_TEXT, m)).map(m => SWITCH_MISSING_TEXT[m]),
+    stuck: missing.includes("bridge"),
+  };
+}
+
+// 시험 모드 띠 (주황). 시험 모드가 아니면 null
+export function testBanner(s) {
+  return s.mode === "TEST" ? { text: TEST_BANNER_TEXT } : null;
 }
 
 // ---- 품목 글: "이름 ×수량" ----

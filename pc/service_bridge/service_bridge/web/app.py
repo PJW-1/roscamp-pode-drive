@@ -906,7 +906,15 @@ def create_app(db: DbHolder,
                 acc = current_account(conn, account_id)
             return _customer_snapshot(acc, snap)
         if view == "admin":
-            return _admin_snapshot(robots.latest(), central.latest(), run_mode.latest(), snap)
+            # 역할 읽기(7회차 C-15 3-4): 화면이 역할별 버튼을 보이고 숨기는 데 씀. 숨김은 막는 힘이 없고
+            # 서버의 403 NOT_DEV가 그대로 막는다. 계정이 없으면 role None(옛 호출 그대로), 모르는 번호 404
+            role = None
+            if account_id is not None:
+                with snap.bundle.web_pool.connection() as conn:
+                    current_account(conn, account_id)
+                    role = account_role(conn, account_id)
+            data = _admin_snapshot(robots.latest(), central.latest(), run_mode.latest(), snap)
+            return {**data, "role": role}
         raise ApiError(PlaceError(400, "BAD_REQUEST", "view는 customer · admin 중 하나",
                                   {"view": view}))
 
