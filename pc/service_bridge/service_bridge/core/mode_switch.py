@@ -448,9 +448,14 @@ class ModeSwitcher:
                 log.warning("전환 실패 뒤 도착 묶음 닫기 실패: %r", ce)
 
     def _close_later(self, old) -> None:
-        """옛 묶음을 데몬 스레드에서 닫는다: 빌려 간 연결이 돌아오기를 최대 OLD_BUNDLE_DRAIN_SEC 기다림."""
+        """옛 묶음을 데몬 스레드에서 OLD_BUNDLE_DRAIN_SEC 기다린 뒤 닫는다(설계 3-2 · 6장 2).
+        풀의 close(timeout)는 부르는 즉시 새 빌리기를 PoolClosed로 막고 timeout은 일꾼 스레드 대기에만
+        쓰이므로, 기다림은 닫기 전에 따로 한다. 그동안 옛 값을 쥔 요청 · 보내는 객체의 늦은 답
+        (fleet 응답 한도 2초 안의 관리 명령 · 넘기기 답 등)은 출발 DB에 쓴다. 빌린 연결이 없어 보여도
+        답을 기다리는 줄은 연결을 쥐지 않으므로 기다림을 줄이지 않는다."""
         def close() -> None:
             try:
+                time.sleep(OLD_BUNDLE_DRAIN_SEC)
                 old.bundle.close(OLD_BUNDLE_DRAIN_SEC)
             except Exception as e:  # noqa: BLE001
                 log.warning("옛 묶음 닫기 실패 gen=%s: %r", old.gen, e)

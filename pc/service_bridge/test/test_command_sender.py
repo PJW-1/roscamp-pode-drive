@@ -397,3 +397,41 @@ def test_unwritten_reply_of_old_bundle_kept_after_swap(spin, pool, pool2, conn, 
     assert len(calls) >= 2
     assert conn2.execute("select count(*) from admin_action").fetchone()[0] == 0
     assert fleet.received == [("force_partial", key, trip)]
+
+
+def test_old_bundle_reply_written_through_switcher_drain(spin, pool2, conn, conn2, seeded, test_db,
+                                                        monkeypatch):
+    """M1을 전환기의 옛 묶음 닫기(_close_later) 길로: 바꾼 뒤 옛 묶음은 바로 닫히지 않아, 답을 기다리던 줄의
+    답(첫 쓰기 실패 뒤 다시 씀 포함)이 출발 DB에 쓰이고, 그 뒤에야 옛 풀이 닫힌다(Task 6 검토 Important 1)."""
+    from conftest import _dsn
+    from service_bridge.core.db import DbBundle, DbHolder, make_pool
+    from service_bridge.core.mode_switch import OLD_BUNDLE_DRAIN_SEC, ModeSwitcher, SwitchPorts
+    real = command_sender.record_reply
+    calls = []
+
+    def flaky(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("pool timeout")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(command_sender, "record_reply", flaky)
+    key, trip = _place(conn, seeded)
+    fleet = FakeFleet(delay=1.0)
+    dsn = _dsn(test_db)
+    old_pool = make_pool(dsn)                # 닫혀도 되는 출발 풀(고정물 풀이 아님)
+    db = DbHolder.fixed(old_pool, old_pool, dsn)
+    bridge = BridgeNode(db, parameter_overrides=[Parameter("mode", value="NORMAL")])
+    sw = ModeSwitcher(db, SwitchPorts())
+    try:
+        spin(fleet.node, bridge)
+        assert _until(lambda: fleet.received == [("force_partial", key, trip)], 8)
+        old = db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))  # 답은 1초 뒤, 첫 쓰기는 실패
+        sw._close_later(old)
+        assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), OLD_BUNDLE_DRAIN_SEC)
+        assert len(calls) >= 2 and not old_pool.closed
+        assert conn2.execute("select count(*) from admin_action").fetchone()[0] == 0
+        assert _until(lambda: old_pool.closed, OLD_BUNDLE_DRAIN_SEC + 3)
+        assert fleet.received == [("force_partial", key, trip)]
+    finally:
+        old_pool.close(1.0)

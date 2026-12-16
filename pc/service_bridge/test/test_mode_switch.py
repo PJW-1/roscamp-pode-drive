@@ -14,7 +14,7 @@ import pytest
 from conftest import _dsn
 from service_bridge.core import mode_switch as ms
 from service_bridge.core.close import CloseOk, start_close
-from service_bridge.core.db import DbBundle, DbHolder
+from service_bridge.core.db import DbBundle, DbHolder, make_pool
 from service_bridge.core.mode_switch import (
     CONFIRMING,
     OLD_BUNDLE_DRAIN_SEC,
@@ -519,9 +519,11 @@ class _Bundle(DbBundle):
 class Rig:
     """진짜 _do_switch를 쓰는 두 DB 전환기. 쥐개의 묶음은 _Bundle(닫기 기록만), 시계는 손으로 돌림.
     fail: None · "open"(도착 묶음 열기 예외) · "same"(도착 묶음이 출발과 같은 DB) · "stop_listener" ·
-    "start_listener"(웹 함수 예외)."""
+    "start_listener"(웹 함수 예외) · "publish_mode"(발행 예외).
+    real_start: 출발 묶음만 진짜 풀(make_pool)로 연다(옛 묶음이 정말 닫히는지 보는 시험)."""
 
-    def __init__(self, start, pool, pool2, conn, conn2, test_db, test_db2, seeded, seeded2):
+    def __init__(self, start, pool, pool2, conn, conn2, test_db, test_db2, seeded, seeded2,
+                 real_start=False):
         self.dsns = {"NORMAL": _dsn(test_db), "TEST": _dsn(test_db2)}
         self.pools = {self.dsns["NORMAL"]: pool, self.dsns["TEST"]: pool2}
         self.conns = {"NORMAL": conn, "TEST": conn2}
@@ -541,6 +543,10 @@ class Rig:
                 raise psycopg.OperationalError("열기 실패 흉내")
             if self.fail == "same":
                 dsn = self.holder.current().bundle.dsn
+            if real_start and not self.opened:
+                b = DbBundle(dsn, make_pool(dsn), make_pool(dsn))
+                self.opened.append(b)
+                return b
             b = _Bundle(dsn, self.pools[dsn], self.pools[dsn], self.closed)
             self.opened.append(b)
             return b
@@ -560,12 +566,18 @@ class Rig:
             stop_listener=call("stop_listener"),
             start_listener=lambda dsn: (self.listen.append(dsn), start_listener()),
             reset_screens=call("reset_screens"),
-            publish_mode=lambda: self.calls.append(("publish_mode", self.holder.current().mode)),
+            publish_mode=self._publish,
             arm_central=lambda t: (self.calls.append("arm_central"), self.armed.append(t)),
             central_resynced=lambda: bool(self.armed) and self.resynced,
             forget_backoff=call("forget_backoff"),
         )
         self.sw = ModeSwitcher(self.holder, self.ports, clock=lambda: self.clock[0])
+
+    def _publish(self):
+        if self.fail == "publish_mode":
+            self.calls.append("publish_mode_failed")
+            raise RuntimeError("발행 실패 흉내")
+        self.calls.append(("publish_mode", self.holder.current().mode))
 
     @property
     def mode(self):
@@ -588,11 +600,15 @@ class Rig:
 def rig(pool, pool2, conn, conn2, test_db, test_db2, seeded, seeded2):
     made = []
 
-    def make(start="NORMAL"):
-        r = Rig(start, pool, pool2, conn, conn2, test_db, test_db2, seeded, seeded2)
+    def make(start="NORMAL", **kw):
+        r = Rig(start, pool, pool2, conn, conn2, test_db, test_db2, seeded, seeded2, **kw)
         made.append(r)
         return r
-    return make
+    yield make
+    for r in made:   # real_start의 진짜 풀(이미 닫혔으면 아무것도 하지 않음)
+        for b in r.opened:
+            if not isinstance(b, _Bundle):
+                b.close(1.0)
 
 
 def _session(conn):
@@ -732,7 +748,8 @@ def _drop_run_state(r):
     r.conns["TEST"].execute("DELETE FROM run_state")
 
 
-@pytest.mark.parametrize("how", ["open", "same", "run_state", "stop_listener", "start_listener"])
+@pytest.mark.parametrize("how", ["open", "same", "run_state", "stop_listener", "start_listener",
+                                 "publish_mode"])
 def test_switch_failure_stays_and_marks_bridge(rig, how, log_of):
     # (Review Focus 2) ④ 어느 자리든 예외 → SWITCHING에 머묾, missing ["bridge"], /system/mode 안 냄
     r = rig()
@@ -747,9 +764,13 @@ def test_switch_failure_stays_and_marks_bridge(rig, how, log_of):
     assert r.sw.view()["missing"] == ["bridge"] and r.sw.view()["cancellable"] is False
     assert r.sw.is_switching()
     assert not any(isinstance(c, tuple) and c[0] == "publish_mode" for c in r.calls)
-    assert r.armed == []
+    if how == "publish_mode":       # ⑥까지 갔다가 발행에서 실패: T는 이미 넘겼음
+        assert r.calls[-1] == "publish_mode_failed" and r.armed == [1000.0]
+        assert st.epoch_floor == 1
+    else:
+        assert r.armed == []
     assert any(rec.levelname == "ERROR" for rec in cap.records)
-    swapped = how == "start_listener"
+    swapped = how in ("start_listener", "publish_mode")
     assert (r.holder.current().gen, r.mode) == ((2, "TEST") if swapped else (1, "NORMAL"))
     if how == "open":
         assert r.closed == [] and r.holder.current().bundle is frm_bundle
@@ -757,7 +778,7 @@ def test_switch_failure_stays_and_marks_bridge(rig, how, log_of):
         assert r.closed == [(r.opened[-1].dsn, OLD_BUNDLE_DRAIN_SEC)]   # 바꾸기 전: 새 묶음을 닫음
         assert r.holder.current().bundle is frm_bundle
     else:
-        deadline = time.monotonic() + 5                       # 바꾼 뒤: 옛 묶음을 기다렸다 닫음
+        deadline = time.monotonic() + OLD_BUNDLE_DRAIN_SEC + 5  # 바꾼 뒤: 옛 묶음을 기다렸다 닫음
         while not r.closed and time.monotonic() < deadline:
             time.sleep(0.02)
         assert r.closed == [(frm_bundle.dsn, OLD_BUNDLE_DRAIN_SEC)]
@@ -782,8 +803,36 @@ def test_switch_failure_stays_and_marks_bridge(rig, how, log_of):
 def test_old_bundle_closed_after_drain(rig):
     r = rig()
     old = r.holder.current().bundle
+    t0 = time.monotonic()
     r.go()
-    deadline = time.monotonic() + 5
+    time.sleep(0.5)
+    assert r.closed == []                       # 기다리는 동안은 닫지 않음
+    deadline = time.monotonic() + OLD_BUNDLE_DRAIN_SEC + 5
     while not r.closed and time.monotonic() < deadline:
         time.sleep(0.02)
     assert r.closed == [(old.dsn, OLD_BUNDLE_DRAIN_SEC)] and OLD_BUNDLE_DRAIN_SEC == 5.0
+    assert time.monotonic() - t0 >= OLD_BUNDLE_DRAIN_SEC
+
+
+def test_old_pool_still_lends_during_drain(rig):
+    # 진짜 풀: 바꾼 직후에도 옛 묶음에서 연결을 빌려 출발 DB에 쓸 수 있고(늦은 답 · 요청), 기다린 뒤에야 닫힘.
+    # psycopg_pool의 close(timeout)는 부르는 즉시 빌리기를 막으므로 기다림은 닫기 전에 해야 한다
+    r = rig(real_start=True)
+    old = r.holder.current().bundle
+    assert not isinstance(old, _Bundle)
+    t0 = time.monotonic()
+    r.go()
+    assert r.mode == "TEST" and r.sw.current().phase == CONFIRMING
+    for p in (old.bridge_pool, old.web_pool):
+        assert p.closed is False
+        with p.connection(timeout=1.0) as c:
+            assert c.execute("SELECT current_database()").fetchone() == r.conns["NORMAL"].execute(
+                "SELECT current_database()").fetchone()   # 출발(정상) DB
+    time.sleep(2.0)
+    with old.bridge_pool.connection(timeout=1.0) as c:     # 2초 뒤(fleet 응답 한도)에도 빌림
+        c.execute("SELECT 1")
+    deadline = time.monotonic() + OLD_BUNDLE_DRAIN_SEC + 5
+    while not old.bridge_pool.closed and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert old.bridge_pool.closed and old.web_pool.closed
+    assert time.monotonic() - t0 >= OLD_BUNDLE_DRAIN_SEC

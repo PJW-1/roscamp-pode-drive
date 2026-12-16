@@ -84,7 +84,9 @@ class DbBundle:
     web_pool: ConnectionPool      # 웹 요청
 
     def close(self, timeout: float = 5.0) -> None:
-        """두 풀을 닫는다. 한 풀을 둘로 쓴 묶음(시험 · 옛 호출)은 한 번만 닫는다."""
+        """두 풀을 닫는다. 한 풀을 둘로 쓴 묶음(시험 · 옛 호출)은 한 번만 닫는다.
+        부르는 즉시 새 빌리기는 PoolClosed다(timeout은 풀 일꾼 스레드를 기다리는 한도일 뿐).
+        빌려 간 연결을 기다려 주려면 부르기 전에 기다린다(전환 ④의 옛 묶음, mode_switch._close_later)."""
         try:
             self.bridge_pool.close(timeout=timeout)
         finally:
