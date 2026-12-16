@@ -107,8 +107,10 @@ class Bench:
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.estop_pub = self.user.create_publisher(EStop, "/safety/estop", latched)
         self.states = []
-        self.user.create_subscription(ArmState, "/arm_ship/state", self.states.append,
-                                      qos_profile_sensor_data)
+        self.user.create_subscription(                     # 먼저 켠 노드가 남아 있어도 이 노드의 상태만 본다
+            ArmState, "/arm_ship/state",
+            lambda m: self.states.append(m) if m.boot_id == self.node._boot_id else None,
+            qos_profile_sensor_data)
         self.swap_client = ActionClient(self.user, SwapBasket, "/arm_ship/swap_basket")
         self.services = {
             "mode": self.user.create_client(SetMode, "/arm_ship/set_mode"),
