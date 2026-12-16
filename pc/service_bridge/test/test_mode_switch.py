@@ -1,20 +1,23 @@
 """운영 모드 전환 ① · ② · 취소 (7회차 C-15 TM-03, 설계 2장 · 3-3 (가) · (나) · (마) · (바)).
 
-두 시험 DB(test_db = 정상, test_db2 = 시험)를 쓴다. ④ 바꾸기(_do_switch)는 Task 6 몫이라 가짜로 바꿔 끼운다.
+두 시험 DB(test_db = 정상, test_db2 = 시험)를 쓴다. ① · ② · 취소 시험(Two)은 ④(_do_switch)를 가짜로 바꿔 끼우고,
+④ · ⑥ 시험(Rig)은 진짜 _do_switch에 닫기를 적기만 하는 묶음 · 손 시계 · 가짜 포트를 쓴다.
 """
 import contextlib
 import threading
+import time
 import uuid
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 
 import psycopg
 import pytest
 from conftest import _dsn
 from service_bridge.core import mode_switch as ms
 from service_bridge.core.close import CloseOk, start_close
-from service_bridge.core.db import DbHolder
+from service_bridge.core.db import DbBundle, DbHolder
 from service_bridge.core.mode_switch import (
     CONFIRMING,
+    OLD_BUNDLE_DRAIN_SEC,
     SWITCHING,
     WAITING,
     ModeSwitcher,
@@ -22,7 +25,7 @@ from service_bridge.core.mode_switch import (
     SwitchReply,
 )
 from service_bridge.core.reports import apply_report
-from service_bridge.core.run_mode import read_run_mode
+from service_bridge.core.run_mode import read_run_mode, set_run_mode
 from service_bridge.core.types import PlaceError
 from service_bridge.tools.seed import seed
 from test_close import _run, _wait_lock_waiters
@@ -445,3 +448,287 @@ def test_ports_default_to_nothing():
     for fn, args in ((p.wake_run_mode, ()), (p.stop_listener, ()), (p.start_listener, ("TEST",)),
                      (p.reset_screens, ()), (p.publish_mode, ()), (p.arm_central, (1.0,))):
         assert fn(*args) is None
+
+
+# ==== ④ 바꾸기 · ⑥ 완료 판정 (Task 6) ====
+
+@dataclass(frozen=True)
+class _Bundle(DbBundle):
+    """닫기를 적기만 하는 묶음: 시험 풀(고정물)을 닫지 않는다."""
+    closed: list = field(default_factory=list, compare=False, repr=False)
+
+    def close(self, timeout: float = 5.0) -> None:
+        self.closed.append((self.dsn, timeout))
+
+
+class Rig:
+    """진짜 _do_switch를 쓰는 두 DB 전환기. 쥐개의 묶음은 _Bundle(닫기 기록만), 시계는 손으로 돌림.
+    fail: None · "open"(도착 묶음 열기 예외) · "same"(도착 묶음이 출발과 같은 DB) · "stop_listener" ·
+    "start_listener"(웹 함수 예외)."""
+
+    def __init__(self, start, pool, pool2, conn, conn2, test_db, test_db2, seeded, seeded2):
+        self.dsns = {"NORMAL": _dsn(test_db), "TEST": _dsn(test_db2)}
+        self.pools = {self.dsns["NORMAL"]: pool, self.dsns["TEST"]: pool2}
+        self.conns = {"NORMAL": conn, "TEST": conn2}
+        self.admin = seeded["accounts"]["admin"]
+        assert seeded2["accounts"]["admin"] == self.admin   # 복제한 두 DB는 계정이 같음(3-5)
+        self.closed: list = []
+        self.opened: list = []
+        self.fail = None
+        self.calls: list = []
+        self.listen: list = []
+        self.armed: list = []
+        self.resynced = True
+        self.clock = [1000.0]
+
+        def opener(dsn):
+            if self.fail == "open":
+                raise psycopg.OperationalError("열기 실패 흉내")
+            if self.fail == "same":
+                dsn = self.holder.current().bundle.dsn
+            b = _Bundle(dsn, self.pools[dsn], self.pools[dsn], self.closed)
+            self.opened.append(b)
+            return b
+        self.holder = DbHolder(self.dsns, opener=opener)
+        self.holder.start(start)
+
+        def call(name):
+            def fn(*a):
+                self.calls.append(name)
+                if self.fail == name:
+                    raise (TimeoutError() if name == "stop_listener" else RuntimeError("웹 실패 흉내"))
+            return fn
+        start_listener = call("start_listener")
+        self.ports = SwitchPorts(
+            pause_applied=lambda: True,
+            wake_run_mode=lambda: None,
+            stop_listener=call("stop_listener"),
+            start_listener=lambda dsn: (self.listen.append(dsn), start_listener()),
+            reset_screens=call("reset_screens"),
+            publish_mode=lambda: self.calls.append(("publish_mode", self.holder.current().mode)),
+            arm_central=lambda t: (self.calls.append("arm_central"), self.armed.append(t)),
+            central_resynced=lambda: bool(self.armed) and self.resynced,
+            forget_backoff=call("forget_backoff"),
+        )
+        self.sw = ModeSwitcher(self.holder, self.ports, clock=lambda: self.clock[0])
+
+    @property
+    def mode(self):
+        return self.holder.current().mode
+
+    def other(self):
+        return "TEST" if self.mode == "NORMAL" else "NORMAL"
+
+    def go(self, key=None):
+        """지금 모드에서 반대로 전환을 시작하고 ② → ④ (→ ⑥)까지 한 번 step."""
+        frm = self.mode
+        out = self.sw.begin(self.conns[frm], frm, self.other(), self.admin, key or _key())
+        assert isinstance(out, SwitchReply) and out.changed
+        self.calls.clear()
+        self.sw.step()
+        return self.sw.current()
+
+
+@pytest.fixture
+def rig(pool, pool2, conn, conn2, test_db, test_db2, seeded, seeded2):
+    made = []
+
+    def make(start="NORMAL"):
+        r = Rig(start, pool, pool2, conn, conn2, test_db, test_db2, seeded, seeded2)
+        made.append(r)
+        return r
+    return make
+
+
+def _session(conn):
+    return conn.execute("SELECT epoch, boot_id FROM bridge_session WHERE node = 'fleet'").fetchone()
+
+
+ORDER = ["stop_listener", "start_listener", "reset_screens", "arm_central", "publish_mode"]
+
+
+def _order(calls):
+    return [c if isinstance(c, str) else c[0] for c in calls if (c if isinstance(c, str) else c[0]) in ORDER]
+
+
+def test_round_trip_normal_test_normal(rig, log_of):
+    r = rig()
+    key = _key()
+    with log_of(LOGGER, 20) as cap:
+        st = r.go(key)
+        assert st.phase == CONFIRMING and st.epoch_floor == 1          # 두 DB 줄 없음 → 0 + 1
+        assert st.confirm_started_at == 1000.0 and r.armed == [1000.0]
+        assert _order(r.calls) == ORDER
+        assert ("publish_mode", "TEST") in r.calls                      # 바꾼 뒤 낸다
+        assert r.calls.index("forget_backoff") > r.calls.index("stop_listener")
+        assert r.listen == [r.dsns["TEST"]]
+        assert (r.holder.current().gen, r.mode) == (2, "TEST")
+        assert r.sw.view()["phase"] == CONFIRMING and r.sw.view()["cancellable"] is False
+        # 도착 DB: 정지 + SERVICE_PAUSE(요청 키, via mode_switch) + 세대 1
+        far = r.conns["TEST"]
+        assert read_run_mode(far) == "PAUSE"
+        assert _actions(far) == [("SERVICE_PAUSE", "LOCAL", key, r.admin,
+                                  {"from": "RUN", "to": "PAUSE", "via": "mode_switch",
+                                   "switch": {"from": "NORMAL", "to": "TEST"}})]
+        assert _session(far) == (1, "")
+        r.sw.step()
+        assert r.sw.current().phase == CONFIRMING                       # fleet 신호 전
+        r.sw.on_mode_switched("TEST", 2)
+        r.sw.step()
+        assert r.sw.current() is None and not r.sw.is_switching()
+    assert any("전환 끝 NORMAL→TEST E=1" in m.getMessage() for m in cap.records)
+
+    # 되돌아오기: 출발(시험) 세대 1, 도착(정상) 줄 없음 → 2
+    r.clock[0] = 2000.0
+    key2 = _key()
+    st = r.go(key2)
+    assert st.phase == CONFIRMING and st.epoch_floor == 2 and r.armed[-1] == 2000.0
+    assert _order(r.calls) == ORDER and ("publish_mode", "NORMAL") in r.calls
+    assert (r.holder.current().gen, r.mode) == (3, "NORMAL")
+    assert _session(r.conns["NORMAL"]) == (2, "")
+    r.sw.on_mode_switched("NORMAL", 3)
+    r.sw.step()
+    assert r.sw.current() is None
+    # 두 DB 모두 정지(P2), 끝나도 작업 모드는 정지 그대로
+    assert read_run_mode(r.conns["NORMAL"]) == "PAUSE" and read_run_mode(r.conns["TEST"]) == "PAUSE"
+
+
+@pytest.mark.parametrize("far_row", [True, False])
+def test_epoch_bumped_to_max_plus_one(rig, far_row):
+    r = rig()
+    r.conns["NORMAL"].execute(
+        "INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', 7, 'b-old')")
+    if far_row:
+        r.conns["TEST"].execute(
+            "INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', 3, 'b-far')")
+    st = r.go()
+    assert st.phase == CONFIRMING and st.epoch_floor == 8
+    assert _session(r.conns["TEST"]) == (8, "")
+    assert _session(r.conns["NORMAL"]) == (7, "b-old")           # 출발 DB는 그대로
+
+
+def test_stale_report_after_swap_is_late(rig, seeded, seeded2):
+    # (A2 앞부분) 두 DB 모두 세대 5, 같은 운반 건 번호로 시작 → 전환 뒤 옛 세대 보고는 새 DB에서 늦은 보고
+    r = rig()
+    for c in r.conns.values():
+        c.execute("INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', 5, 'b-same')")
+    trip = trip_of(seeded, r.conns["NORMAL"], {"mentos": 1})
+    assert trip_of(seeded2, r.conns["TEST"], {"mentos": 1}) == trip
+    before = r.conns["TEST"].execute(
+        "SELECT status, report_epoch, report_n FROM trip WHERE trip_id = %s", (trip,)).fetchone()
+    st = r.go()
+    assert st.epoch_floor == 6
+    rep = rep_for(trip)(1, "ASSIGNED", epoch=5)
+    out = apply_report(r.holder.current().bundle.bridge_pool, rep, D())
+    assert (out.accepted, out.result, out.reason) == (True, "LATE_REPORT", "STALE_EPOCH")
+    assert r.conns["TEST"].execute(
+        "SELECT status, report_epoch, report_n FROM trip WHERE trip_id = %s", (trip,)).fetchone() == before
+
+
+def test_completion_ignores_old_signals(rig):
+    # (Review Focus 3) E 이하 세대 · 다른 모드 · T 전에 받은 신호는 세지 않음
+    r = rig()
+    st = r.go()
+    e, t = st.epoch_floor, st.confirm_started_at
+    v = r.sw.version
+    r.sw.on_mode_switched("TEST", e)            # 올린 세대와 같음(앞 전환의 늦은 신호)
+    r.sw.on_mode_switched("TEST", e - 1)
+    r.sw.on_mode_switched("NORMAL", e + 1)      # 다른 모드
+    r.clock[0] = t - 0.5
+    r.sw.on_mode_switched("TEST", e + 1)        # T 전
+    r.clock[0] = t + 1
+    assert r.sw.current().fleet_done is False and r.sw.version == v
+    r.sw.step()
+    assert r.sw.current().phase == CONFIRMING
+    r.sw.on_mode_switched("TEST", e + 1)
+    assert r.sw.current().fleet_done is True and r.sw.version == v + 1
+    r.sw.on_mode_switched("TEST", e + 1)        # 같은 신호를 다시 받아도 그대로
+    assert r.sw.version == v + 1
+    r.sw.step()
+    assert r.sw.current() is None
+    r.sw.on_mode_switched("TEST", e + 2)        # 전환이 없을 때는 아무것도 하지 않음
+    assert r.sw.current() is None
+
+
+def test_missing_after_60s(rig):
+    r = rig()
+    r.resynced = False
+    st = r.go()
+    t = st.confirm_started_at
+    v = r.sw.version
+    r.clock[0] = t + 59
+    r.sw.step()
+    assert r.sw.current().missing == () and r.sw.version == v
+    r.clock[0] = t + 60
+    r.sw.step()
+    assert r.sw.current().missing == ("central", "fleet") and r.sw.version == v + 1
+    assert r.sw.view()["missing"] == ["central", "fleet"]
+    r.sw.step()
+    assert r.sw.version == v + 1                 # 바뀐 것이 없으면 그대로
+    r.resynced = True
+    r.sw.step()
+    assert r.sw.current().missing == ("fleet",) and r.sw.version == v + 2
+    r.sw.on_mode_switched("TEST", st.epoch_floor + 1)
+    r.sw.step()
+    assert r.sw.current() is None
+
+
+def _drop_run_state(r):
+    r.conns["TEST"].execute("DELETE FROM run_state")
+
+
+@pytest.mark.parametrize("how", ["open", "same", "run_state", "stop_listener", "start_listener"])
+def test_switch_failure_stays_and_marks_bridge(rig, how, log_of):
+    # (Review Focus 2) ④ 어느 자리든 예외 → SWITCHING에 머묾, missing ["bridge"], /system/mode 안 냄
+    r = rig()
+    if how == "run_state":
+        _drop_run_state(r)
+    else:
+        r.fail = how
+    frm_bundle = r.holder.current().bundle
+    with log_of(LOGGER, 40) as cap:
+        st = r.go()
+    assert st.phase == SWITCHING and st.missing == ("bridge",)
+    assert r.sw.view()["missing"] == ["bridge"] and r.sw.view()["cancellable"] is False
+    assert r.sw.is_switching()
+    assert not any(isinstance(c, tuple) and c[0] == "publish_mode" for c in r.calls)
+    assert r.armed == []
+    assert any(rec.levelname == "ERROR" for rec in cap.records)
+    swapped = how == "start_listener"
+    assert (r.holder.current().gen, r.mode) == ((2, "TEST") if swapped else (1, "NORMAL"))
+    if how == "open":
+        assert r.closed == [] and r.holder.current().bundle is frm_bundle
+    elif not swapped:
+        assert r.closed == [(r.opened[-1].dsn, OLD_BUNDLE_DRAIN_SEC)]   # 바꾸기 전: 새 묶음을 닫음
+        assert r.holder.current().bundle is frm_bundle
+    else:
+        deadline = time.monotonic() + 5                       # 바꾼 뒤: 옛 묶음을 기다렸다 닫음
+        while not r.closed and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert r.closed == [(frm_bundle.dsn, OLD_BUNDLE_DRAIN_SEC)]
+    # 취소는 받지 않음
+    out = r.sw.cancel(r.admin, _key())
+    assert isinstance(out, PlaceError) and (out.status, out.code) == (409, "NOT_CANCELLABLE")
+    # (Ruling F13) 실패 상태에서 step은 ④를 다시 하지 않음
+    n_open, n_calls, v = len(r.opened), len(r.calls), r.sw.version
+    r.clock[0] += 120
+    r.sw.step()
+    r.sw.step()
+    assert (len(r.opened), len(r.calls), r.sw.version) == (n_open, n_calls, v)
+    assert r.sw.current().phase == SWITCHING and r.sw.current().missing == ("bridge",)
+    # (Ruling F13) 그 상태에서 [작업 시작]은 409 MODE_SWITCHING, 정지는 받음
+    c = r.conns[r.mode]
+    run = set_run_mode(c, "RUN", r.admin, _key(), switching=r.sw.is_switching)
+    assert isinstance(run, PlaceError) and (run.status, run.code) == (409, "MODE_SWITCHING")
+    assert not isinstance(set_run_mode(c, "PAUSE", r.admin, _key(), switching=r.sw.is_switching),
+                          PlaceError)
+
+
+def test_old_bundle_closed_after_drain(rig):
+    r = rig()
+    old = r.holder.current().bundle
+    r.go()
+    deadline = time.monotonic() + 5
+    while not r.closed and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert r.closed == [(old.dsn, OLD_BUNDLE_DRAIN_SEC)] and OLD_BUNDLE_DRAIN_SEC == 5.0

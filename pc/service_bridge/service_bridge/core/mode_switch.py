@@ -12,10 +12,11 @@
 #   ② WAITING      막는 운반 건(hard_blocking, 재배정 대기 뺌) 0 + central 정지 반영을 기다림.
 #                  마지막 검사와 SWITCHING 진입은 전환 잠금 안에서. [전환 취소]는 여기서만 받음
 #   ③ ENTRY_CLOSE  [마감 자리 C-13b] 정상 → 시험 진입 마감. 판단 C 전에는 건너뜀
-#   ④ SWITCHING    도착 묶음 열기 · 도착 DB 정지 + 세대 올림 → 리스너 바꿈 → 묶음 바꿈 → 화면 다시 연결 (Task 6)
+#   ④ SWITCHING    도착 묶음 열기 · 도착 DB 정지 + 세대 올림 → 옛 리스너 멈춤 → 묶음 바꿈 → 새 리스너 → 화면 다시 연결.
+#                  실패하면 여기 머물고 missing ["bridge"](다시 시도하지 않음, 복구는 브리지 다시 켬)
 #   ⑤ EXIT_CLOSE   [마감 자리 C-13b] 시험 → 정상 해제 마감. /system/mode 발행 **전에** 정상 DB에 OPS_RESUME + 정지를
 #                  커밋(마감 설계 5장). 판단 C 전에는 건너뜀
-#   ⑥ CONFIRMING   T를 적고 바로 /system/mode 발행 → central · fleet 완료 판정. 60초는 T부터 (Task 6)
+#   ⑥ CONFIRMING   T를 적고 바로 /system/mode 발행 → central · fleet 완료 판정. 60초는 T부터
 #   끝             전환 상태를 비움. 작업 모드는 정지 그대로(관리자 [작업 시작])
 from __future__ import annotations
 
@@ -129,6 +130,8 @@ class SwitchPorts:
     publish_mode: Callable[[], None] = _nothing       # ⑥ /system/mode 다시 냄
     arm_central: Callable[[float], None] = _nothing   # ⑥ T를 central 판정에 넘김
     central_resynced: Callable[[], bool] = _false     # ⑥ T 뒤 SYNCING → RUNNING을 봤는가
+    forget_backoff: Callable[[], None] = _nothing     # ④ 묶음을 바꾼 뒤 넘기기의 다시 보낼 시각을 버림
+    #   (출발 DB 줄 때문에 잡힌 쉼이 도착 DB 줄에 걸리지 않게, Task 3 검토 M2)
 
 
 def _unavailable(reason: str) -> PlaceError:
@@ -287,9 +290,13 @@ class ModeSwitcher:
 
     # ---- 1초 타이머 ----
     def step(self) -> None:
-        """② 기다림을 한 번 본다. 막는 건 0이고 정지가 반영됐으면 전환 잠금 안에서 다시 읽어 확인한 뒤
-        SWITCHING으로 넘어가 잠금 밖에서 ④를 한다. ④ · ⑥ 진행은 Task 6이 더한다."""
+        """한 번 본다. ②: 막는 건 0이고 정지가 반영됐으면 전환 잠금 안에서 다시 읽어 확인한 뒤
+        SWITCHING으로 넘어가 잠금 밖에서 ④를 한다. ⑥: 완료 판정. SWITCHING(④ 실패로 머무름)에서는
+        아무것도 하지 않는다(다시 시도하지 않음, 복구는 브리지 다시 켬, 설계 3-3 (라))."""
         st = self._state
+        if st is not None and st.phase == CONFIRMING:
+            self._confirm(st)
+            return
         if st is None or st.phase != WAITING:
             return
         read = self._read_waiting()
@@ -343,14 +350,133 @@ class ModeSwitcher:
         self.version += 1
         return new
 
-    # ---- ④ · ⑥ (Task 6) ----
+    # ---- ④ 바꾸기 ----
     def _do_switch(self) -> None:
-        """④ 도착 묶음 열기 · 도착 DB 정지 + 세대 올림 → 리스너 · 묶음 바꿈 → 화면 다시 연결 → ⑥."""
-        raise NotImplementedError("Task 6: ④ 바꾸기")
+        """④ 도착 묶음 열기 · 같은 DB 검사 → 도착 DB 한 트랜잭션(정지 + 세대 올림) → 옛 리스너 멈춤 →
+        묶음 바꿈 → 새 리스너 → 화면 다시 연결 → ⑥(T를 적고 /system/mode 발행). ③ · ⑤ 자리는 건너뜀.
+        step(전환 타이머 스레드)이 SWITCHING에 넣은 뒤 잠금 밖에서 부른다. 어느 자리든 예외면 _fail."""
+        st = self._state
+        if st is None or st.phase != SWITCHING:
+            return
+        old_snap = self._db.current()
+        bundle = None
+        old = None
+        try:
+            bundle = self._db.open_for(st.to_mode)
+            if same_database(old_snap.bundle.dsn, bundle.dsn, SAME_DB_TIMEOUT_SEC):
+                raise RuntimeError(f"{st.from_mode} · {st.to_mode}가 같은 DB")
+            with old_snap.bundle.bridge_pool.connection() as c:
+                row = c.execute("SELECT epoch FROM bridge_session WHERE node = 'fleet'").fetchone()
+            from_epoch = row[0] if row else 0
+            epoch = self._pause_and_bump(bundle, st, from_epoch)
+            self._ports.stop_listener()
+            old = self._db.swap(st.to_mode, bundle)
+            self._ports.forget_backoff()
+            self._ports.start_listener(bundle.dsn)
+            self._ports.reset_screens()
+            with self._lock:
+                cur = self._state = replace(self._state, epoch_floor=epoch)
+                self.version += 1
+            # ⑥: T(발행 직전)를 적고 central 판정에 넘긴 뒤 /system/mode. 60초도 T부터
+            t = self._clock()
+            self._ports.arm_central(t)
+            with self._lock:
+                self._state = replace(cur, phase=CONFIRMING, confirm_started_at=t)
+                self.version += 1
+            self._ports.publish_mode()
+        except Exception as e:  # noqa: BLE001  ④ 실패: 머물고 bridge를 보임
+            self._fail(st, e, bundle if old is None else None)
+            if old is not None:
+                self._close_later(old)
+            return
+        log.info("전환 바꿈 %s→%s E=%s gen=%s, /system/mode 발행",
+                 st.from_mode, st.to_mode, epoch, old_snap.gen + 1)
+        self._close_later(old)
+
+    def _pause_and_bump(self, bundle, st: SwitchState, from_epoch: int) -> int:
+        """도착 DB 한 트랜잭션: 정지 쓰기(기록은 ①과 같은 꼴) + fleet 세대를 두 DB 값 중 큰 값 + 1로.
+        boot_id는 빈 글(NOT NULL): fleet의 새 Hello는 boot_id가 달라 E + 1을 받는다(설계 3-3 (다))."""
+        with bundle.bridge_pool.connection(timeout=SAME_DB_TIMEOUT_SEC) as c, c.transaction():
+            if c.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE").fetchone() is None:
+                raise RuntimeError("도착 DB에 run_state 줄이 없음")
+            write_run_mode(c, "PAUSE", st.account_id, "mode_switch", request_id=st.request_id,
+                           extra={"switch": {"from": st.from_mode, "to": st.to_mode}})
+            row = c.execute(
+                "SELECT epoch FROM bridge_session WHERE node = 'fleet' FOR UPDATE").fetchone()
+            epoch = max(from_epoch, row[0] if row else 0) + 1
+            c.execute(
+                "INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', %s, '') "
+                "ON CONFLICT (node) DO UPDATE SET epoch = EXCLUDED.epoch, boot_id = '', "
+                "hello_at = now()", (epoch,))
+        return epoch
+
+    def _fail(self, st: SwitchState, e: Exception, unswapped) -> None:
+        """④ 실패: SWITCHING에 머물고 missing ["bridge"]. /system/mode는 내지 않는다.
+        아직 바꾸지 않았으면 연 도착 묶음을 닫는다(아무도 빌려 가지 않음)."""
+        with self._lock:
+            cur = self._state
+            if cur is not None and cur.request_id == st.request_id:
+                self._state = replace(cur, phase=SWITCHING, missing=("bridge",))
+                self.version += 1
+        log.error("전환 실패 %s→%s (④에 머묾, 브리지를 다시 켜야 함): %r",
+                  st.from_mode, st.to_mode, e, exc_info=True)
+        if unswapped is not None:
+            try:
+                unswapped.close(OLD_BUNDLE_DRAIN_SEC)
+            except Exception as ce:  # noqa: BLE001
+                log.warning("전환 실패 뒤 도착 묶음 닫기 실패: %r", ce)
+
+    def _close_later(self, old) -> None:
+        """옛 묶음을 데몬 스레드에서 닫는다: 빌려 간 연결이 돌아오기를 최대 OLD_BUNDLE_DRAIN_SEC 기다림."""
+        def close() -> None:
+            try:
+                old.bundle.close(OLD_BUNDLE_DRAIN_SEC)
+            except Exception as e:  # noqa: BLE001
+                log.warning("옛 묶음 닫기 실패 gen=%s: %r", old.gen, e)
+        threading.Thread(target=close, name="old_bundle_close", daemon=True).start()
+
+    # ---- ⑥ 완료 판정 (설계 3-3 (다) · (라)) ----
+    def _confirm(self, st: SwitchState) -> None:
+        """central(T 뒤 SYNCING → 같은 boot_id RUNNING)과 fleet(E보다 큰 MODE_SWITCHED)이 모두 오면 끝.
+        아니면 T부터 CONFIRM_MISSING_SEC가 지난 뒤 빠진 쪽을 보인다(바뀔 때만 version + 1)."""
+        central = bool(self._ports.central_resynced())
+        with self._lock:
+            cur = self._state
+            if cur is None or cur.request_id != st.request_id or cur.phase != CONFIRMING:
+                return
+            if central and cur.fleet_done:
+                self._state = None
+                self.version += 1
+                done = True
+            else:
+                done = False
+                if self._clock() - cur.confirm_started_at >= CONFIRM_MISSING_SEC:
+                    missing = tuple(name for name, ok in (("central", central), ("fleet", cur.fleet_done))
+                                    if not ok)
+                    if missing != cur.missing:
+                        self._state = replace(cur, missing=missing)
+                        self.version += 1
+        if done:
+            log.info("전환 끝 %s→%s E=%s", cur.from_mode, cur.to_mode, cur.epoch_floor)
 
     def on_mode_switched(self, mode: str, epoch: int) -> None:
-        """fleet MODE_SWITCHED를 받음(core/fleet_events.py, ACK 전). ⑥ 완료 판정에 씀."""
-        raise NotImplementedError("Task 6: ⑥ fleet 완료 판정")
+        """fleet MODE_SWITCHED를 받음(노드가 ACK 전에 부름). ⑥이고, T 뒤에 받았고, 목표 모드이며,
+        epoch가 ④에서 올린 세대 E보다 클 때만 센다. 앞 전환의 늦은 신호는 세지 않는다."""
+        with self._lock:
+            cur = self._state
+            if (cur is None or cur.phase != CONFIRMING or cur.fleet_done
+                    or cur.confirm_started_at is None or self._clock() < cur.confirm_started_at
+                    or mode != cur.to_mode or cur.epoch_floor is None or epoch <= cur.epoch_floor):
+                counted = False
+            else:
+                self._state = replace(cur, fleet_done=True)
+                self.version += 1
+                counted = True
+        if counted:
+            log.info("전환 fleet 끝 받음 mode=%s epoch=%s", mode, epoch)
+        else:
+            log.info("fleet MODE_SWITCHED 세지 않음 mode=%s epoch=%s (전환: %s)", mode, epoch,
+                     None if cur is None else f"{cur.phase} {cur.to_mode} E={cur.epoch_floor}")
 
 
 # ---- [마감 자리 C-13b] 판단 C 전에는 거치지 않는다(설계 2장 ③ · ⑤). 아무도 부르지 않는다 ----

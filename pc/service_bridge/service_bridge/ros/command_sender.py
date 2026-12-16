@@ -49,6 +49,13 @@ class _Row:
     capped: bool = False   # 동시 요청 수 한도 때문에 보내지 못한 적이 있음
 
 
+def _holds_old_reply(row: _Row, snap: DbSnap) -> bool:
+    """전환(swap) 전 묶음에서 읽은 줄이 받은 답을 아직 못 썼나. 새 DB 목록에는 없으므로 지우면 답을 잃는다.
+    답을 쓰거나(_record_resp가 뺌) 옛 묶음이 닫힐 때까지 남긴다(Task 3 검토 M1)."""
+    return (row.resp is not None and row.db.gen != snap.gen
+            and not getattr(row.db.bundle.bridge_pool, "closed", False))
+
+
 class CommandSender:
     """상태(_rows)는 _tick(한 콜백 그룹) 안에서만 바꾼다. done 콜백은 가드 조건만 울린다.
     목록은 쥐개의 지금 묶음에서 읽고, 행마다 읽은 묶음을 기억해 답 · 마무리를 그 묶음에 쓴다."""
@@ -181,7 +188,8 @@ class CommandSender:
         self._read_at = time.monotonic()
         self._items = items
         for request_id in [r for r, row in self._rows.items()
-                           if r not in listed and row.future is None]:
+                           if r not in listed and row.future is None
+                           and not _holds_old_reply(row, snap)]:
             del self._rows[request_id]  # ⑥ 등으로 끝남
         return items
 

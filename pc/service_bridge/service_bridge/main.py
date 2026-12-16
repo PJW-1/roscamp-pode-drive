@@ -11,6 +11,7 @@ from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 
 from service_bridge.core.db import DbHolder, dsns_from_env, same_database
+from service_bridge.core.mode_switch import ModeSwitcher, SwitchPorts
 from service_bridge.core.run_mode import RunModeView
 from service_bridge.ros.bridge_node import BridgeNode
 from service_bridge.web.app import create_app
@@ -44,12 +45,28 @@ def build(db: DbHolder, **node_kwargs) -> tuple[BridgeNode, FastAPI]:
         if app is not None:
             app.state.run_mode.put(RunModeView(run_mode, applied))
 
+    # 전환 포트는 빈 채로 먼저 만들고, 노드 · 앱 · 전환기가 생긴 뒤 칸을 채운다(순환 끊기, Ruling F5)
+    ports = SwitchPorts()
     node = BridgeNode(db, on_robots=on_robots, on_central=on_central,
                       on_run_mode=on_run_mode, **node_kwargs)
     # 웹도 쥐개를 받는다: 요청마다 지금 묶음 · 모드를 한 번 읽는다(TM-04)
     app = create_app(db, node.wake_dispatch,
                      wake_commands=node.wake_commands, wake_run_mode=node.wake_run_mode)
     holder["app"] = app
+    # 모드 전환 절차(TM-03): ②는 노드가 central을, ④는 웹이 리스너 · 화면을 맡는다
+    sw = ModeSwitcher(db, ports)
+    web = app.state.web_switch
+    ports.pause_applied = node.pause_applied
+    ports.wake_run_mode = node.wake_run_mode
+    ports.stop_listener = web.stop_listener
+    ports.start_listener = web.start_listener
+    ports.reset_screens = web.reset_screens
+    ports.publish_mode = node.publish_mode
+    ports.arm_central = node.arm_central
+    ports.central_resynced = node.central_resynced
+    ports.forget_backoff = node.forget_backoff
+    app.state.switcher = sw
+    node.attach_switcher(sw)
     return node, app
 
 

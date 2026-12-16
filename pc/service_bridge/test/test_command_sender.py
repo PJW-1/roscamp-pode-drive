@@ -369,3 +369,31 @@ def test_row_records_reply_in_db_it_was_read_from(spin, pool, pool2, conn, conn2
     assert conn2.execute("select count(*) from admin_action").fetchone()[0] == 0
     time.sleep(1.2)
     assert fleet.received == [("force_partial", key, trip)]
+
+
+def test_unwritten_reply_of_old_bundle_kept_after_swap(spin, pool, pool2, conn, conn2, seeded,
+                                                        monkeypatch):
+    """전환(swap) 뒤 새 DB 목록에 없는 옛 묶음 줄이라도, 받았지만 아직 못 쓴 답은 지우지 않고
+    옛 묶음에 쓸 때까지 쥔다(Task 3 검토 M1)."""
+    from service_bridge.core.db import DbBundle, DbHolder
+    real = command_sender.record_reply
+    calls = []
+
+    def flaky(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("pool timeout")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(command_sender, "record_reply", flaky)
+    key, trip = _place(conn, seeded)
+    fleet = FakeFleet(delay=1.0)
+    db = DbHolder.fixed(pool, pool, pool.conninfo)
+    bridge = BridgeNode(db, parameter_overrides=[Parameter("mode", value="NORMAL")])
+    spin(fleet.node, bridge)
+    assert _until(lambda: fleet.received == [("force_partial", key, trip)], 8)
+    db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))  # 답은 1초 뒤, 첫 쓰기는 실패
+    assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 6)
+    assert len(calls) >= 2
+    assert conn2.execute("select count(*) from admin_action").fetchone()[0] == 0
+    assert fleet.received == [("force_partial", key, trip)]

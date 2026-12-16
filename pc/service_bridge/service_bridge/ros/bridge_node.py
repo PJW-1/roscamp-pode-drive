@@ -22,7 +22,7 @@ from service_bridge.core.central_watch import VIEW_LOST, CentralWatch, record_ce
 from service_bridge.core.admin_commands import SEND_WINDOW_SEC
 from service_bridge.core.db import DbHolder
 from service_bridge.core.commands import apply_command
-from service_bridge.core.fleet_events import apply_event
+from service_bridge.core.fleet_events import apply_event, mode_switched_of
 from service_bridge.core.hello import apply_hello
 from service_bridge.core.reports import apply_report
 from service_bridge.ros import convert
@@ -37,6 +37,7 @@ DB_PROBE_TIMEOUT_SEC = 0.2  # 실행기 스레드를 오래 잡지 않게 짧게
 # 메시지가 끊겨 LOST로 바뀌는 것은 받는 콜백이 없으니 주기적으로 본다 (신선함 한도 3초보다 짧게)
 CENTRAL_CHECK_SEC = 1.0
 CENTRAL_DB_TIMEOUT_SEC = 1.0  # 재시작 기록 한 번: 드문 일이라 넘기기보다 조금 길게 기다린다
+SWITCH_TICK_SEC = 1.0  # 모드 전환 절차 타이머(② 기다림 · ④ · ⑥ 판정, 7회차 C-15 TM-03)
 
 
 # ---- 노드 만들기와 켜질 때 순서 ----
@@ -64,6 +65,8 @@ class BridgeNode(Node):
         self._dispatcher: Dispatcher | None = None
         self._command_sender: CommandSender | None = None
         self._command_window_s = command_window_s
+        self._switcher = None       # 모드 전환기(attach_switcher). 없으면 MODE_SWITCHED는 로그만
+        self._switch_timer = None
         # 켤 때 모드(P4). 그 뒤의 모드는 쥐개가 쥔다(전환 ④의 swap)
         self._db.start(self._read_mode())
         # 통신 로그: 세 보내는 객체가 함께 쓴다 (끌 때 destroy_node에서 비운다)
@@ -200,6 +203,40 @@ class BridgeNode(Node):
         if self._run_mode_sender is not None:
             self._run_mode_sender.wake()
 
+    def forget_backoff(self) -> None:
+        """넘기기의 다시 보낼 시각을 버린다(전환 ④ 뒤). 어느 스레드에서 불러도 됨."""
+        if self._dispatcher is not None:
+            self._dispatcher.forget_backoff()
+
+    # ---- 모드 전환 (7회차 C-15 TM-03, core/mode_switch.py) ----
+    def attach_switcher(self, sw) -> None:
+        """전환기를 붙이고 절차 타이머(SWITCH_TICK_SEC)를 건다. 타이머는 자기 그룹이라 ④가 몇 초 걸려도
+        서버 · central 구독을 막지 않는다. 실행기를 돌리기 전에 부른다(main.build)."""
+        self._switcher = sw
+        self._switch_timer = self.create_timer(
+            SWITCH_TICK_SEC, self._switch_tick, callback_group=MutuallyExclusiveCallbackGroup())
+
+    def _switch_tick(self) -> None:
+        try:
+            self._switcher.step()
+        except Exception:
+            self.get_logger().error(f"모드 전환 절차 예외\n{traceback.format_exc()}")
+
+    def pause_applied(self) -> bool:
+        """전환 ②: central이 RUNNING이고 지금 boot_id로 정지를 반영했나. 전환 잠금 안에서 불리므로
+        전환기로 되돌아 부르는 잠금을 쥐지 않는 단순 읽기다(CentralWatch 잠금만 잠깐)."""
+        sender = self._run_mode_sender
+        return (self._central.view(time.monotonic()) == "RUNNING"
+                and sender is not None and sender.is_applied("PAUSE"))
+
+    def arm_central(self, t: float) -> None:
+        """전환 ⑥의 T를 central 판정에 넘긴다."""
+        self._central.arm(t)
+
+    def central_resynced(self) -> bool:
+        """전환 ⑥: T 뒤 SYNCING을 본 central이 같은 boot_id로 신선한 RUNNING인가."""
+        return self._central.resynced(time.monotonic())
+
     def _on_robots_msg(self, msg: RobotStatusArray) -> None:
         if self._on_robots is None:
             return
@@ -300,13 +337,25 @@ class BridgeNode(Node):
         deadline = time.monotonic() + REQUEST_BUDGET_SEC
         try:
             # 응답에는 accepted만 있다. 판정(APPLIED · DUPLICATE · SKIPPED)은 core가 로그에 남긴다
-            response.accepted = apply_event(self._bridge_pool(), convert.event_in(request), deadline).accepted
+            ev = convert.event_in(request)
+            self._tell_switcher(ev)
+            response.accepted = apply_event(self._bridge_pool(), ev, deadline).accepted
         except Exception:
             self.get_logger().error(
                 f"ReportEvent 처리 중 예외: event_id={request.event_id} code={request.code}\n"
                 f"{traceback.format_exc()}")
             response.accepted = False
         return response
+
+    def _tell_switcher(self, ev) -> None:
+        """fleet MODE_SWITCHED를 ACK 전에 전환기에 알린다(설계 3-3 (다)). 실패해도 사건 처리는 이어 간다."""
+        found = mode_switched_of(ev)
+        if found is None or self._switcher is None:
+            return
+        try:
+            self._switcher.on_mode_switched(*found)
+        except Exception:
+            self.get_logger().error(f"MODE_SWITCHED 전환기 알림 예외\n{traceback.format_exc()}")
 
     def _on_list_open_trips(self, request, response):
         deadline = time.monotonic() + REQUEST_BUDGET_SEC
