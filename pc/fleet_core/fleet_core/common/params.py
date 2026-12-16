@@ -22,7 +22,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
-                       "clean_nav2_avoid", "clean_trim_parked", "clean_home_dock", "eta_profile"})
+                       "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
+                       "eta_profile"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -218,6 +219,10 @@ class FleetParams:
     # 켜면 clean_skip_parked가 줄을 통째로 넘기기 전에, 주차한 운반 로봇에 걸리는 부분만 다음 바퀴의 빈틈으로
     # 남기고 나머지를 닦는다. clean_skip_parked가 켜져 있어야 한다. 기본 끔
     clean_trim_parked: bool = False
+    # 켜면 clean_avoid가 건너뛴 구간을 바퀴 끝에 다시 보냈는데 물체(다른 로봇이 아닌 치명 칸)에 또 막혔을 때
+    # 그 구간을 기억하고, 다음 바퀴부터는 그 구간을 뺀 줄을 보낸다. 관제를 다시 띄우거나 reinstate하면 잊는다.
+    # clean_avoid가 켜져 있어야 한다. 기본 끔
+    clean_avoid_remember: bool = False
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE
 
@@ -247,6 +252,8 @@ class FleetParams:
             raise ValueError("clean_nav2_avoid needs clean_avoid: it uses the same costmap")
         if self.clean_trim_parked is True and self.clean_skip_parked is not True:
             raise ValueError("clean_trim_parked needs clean_skip_parked: it trims the lines that one skips")
+        if self.clean_avoid_remember is True and self.clean_avoid is not True:
+            raise ValueError("clean_avoid_remember needs clean_avoid: it remembers what that one skips")
         near = self.clean_wait_near_m
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):
