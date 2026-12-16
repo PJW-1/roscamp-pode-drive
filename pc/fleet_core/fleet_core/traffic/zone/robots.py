@@ -162,6 +162,7 @@ class Robot:
     move_order: MoveOrder | None = None
     plan: MovePlan | None = None
     plan_dropped: set = field(default_factory=set)  # 버리고 이미 알린 경로의 (주문, 조각)
+    stand: object = None  # 조각 중간에 선 시간(stand_wait.StandClock)
     spot_wait: object = None  # 곧 비워질 대기 자리 기다림 기록(spot_wait.SpotWait)
     base_until: float = 0.0
     attempts: int = 0
