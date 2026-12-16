@@ -151,3 +151,4 @@ clean_avoid_detour_half_m: 0.0  # clean_avoid 돌아가는 다리의 금지 구�
 clean_route_legs: false        # true면 청소 로봇이 집으로 가는 다리(BACK · BACK_NAV)를 운반 로봇처럼 지도 노드 길로 쥐고 Nav2 goal로 간다(남이 쥔 노드는 기다리거나 다른 길로). 청소 줄 · 집 칸 들어가기는 그대로. 기본 끔
 clean_wait_near_m: 0.0        # 0보다 크면 다음 줄을 막는 지점을 쥔 운반 로봇이 그 지점에서 이 거리(m)보다 멀 때 서지 않고 뒤의 빈 줄부터 보낸다(막힌 줄은 맨 앞에 남음). 0이면 끔
 clean_skip_parked: false      # true면 줄을 막는 운반 로봇이 주문 없이 주차해 있을 때 기다리지 않고 이 바퀴에서 그 줄을 바로 넘긴다. 기본 끔
+clean_nav2_avoid: false       # true면 clean_avoid의 돌아가는 다리를 금지 구역 띠로 거절하지 않고, 다음 줄 시작까지 가는 길이 비용 지도의 물체를 지나면 그 길도 Nav2 goal로 간다. 남이 쥔 지점 · base 겹침 검사는 그대로. clean_avoid가 켜져 있어야 한다. 기본 끔

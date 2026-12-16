@@ -22,7 +22,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
-                       "clean_home_dock", "eta_profile"})
+                       "clean_nav2_avoid", "clean_home_dock", "eta_profile"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -212,6 +212,9 @@ class FleetParams:
     # 켜면 줄을 막는 운반 로봇이 주문 없이 주차해 있을 때(PARKED, 주차 칸, 경로 · goal · 배차 · 호출 없음)
     # 기다리지 않고 이 바퀴에서 그 줄을 바로 넘긴다. 기본 끔
     clean_skip_parked: bool = False
+    # 켜면 돌아가는 다리를 금지 구역 띠로 거절하지 않고, 줄 시작까지 가는 길이 비용 지도의 물체를 지나면
+    # 그 길도 Nav2 goal로 보낸다. 다른 로봇과의 겹침 검사는 그대로. clean_avoid가 켜져 있어야 한다. 기본 끔
+    clean_nav2_avoid: bool = False
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE
 
@@ -237,6 +240,8 @@ class FleetParams:
                 and half < body):
             raise ValueError(f"clean_avoid_detour_half_m must be 0 (same as the other detour strips) or "
                              f">= footprint_radius_m {body!r}, got {half!r}")
+        if self.clean_nav2_avoid is True and self.clean_avoid is not True:
+            raise ValueError("clean_nav2_avoid needs clean_avoid: it uses the same costmap")
         near = self.clean_wait_near_m
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):

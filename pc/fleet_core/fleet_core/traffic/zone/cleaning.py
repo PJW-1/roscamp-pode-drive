@@ -149,6 +149,7 @@ class CleanJob:
     avoid_gaps: list = field(default_factory=list)
     avoid_retried: bool = False
     avoid_retry: dict = field(default_factory=dict)
+    avoid_rounds: dict = field(default_factory=dict)  # clean_nav2_avoid: 줄마다 끝낸 Nav2 goal 다리 수
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -186,6 +187,23 @@ class CleanPlan:
         first = here if inside else self.grid.centre(self.cov._nearest(self.grid, self.free, here))
         pts = self.cov.transit(self.grid, self.free, first, to, self.radius, away)
         return ([] if inside else [here]) + pts, pts
+
+    # ---- away 점들에서 gap 넘게 떨어진 빈칸만 지나는 길. 없으면 None. 보내지 않고 겹침 검사에만 쓴다 ----
+    def around(self, here, to, away, gap: float) -> list | None:
+        free = self.free
+        for q in away:
+            free = self.cov._outside(self.grid, free, q, gap)
+        goal = self.grid.cell(to)
+        if goal is None or not free[goal[1], goal[0]]:
+            return None
+        start = self.grid.cell(here)
+        if start is None or not free[start[1], start[0]]:
+            start = self.cov._nearest(self.grid, free, here)
+        try:
+            cells = self.cov.astar(free, start, goal, self.grid.wide)
+        except ValueError:
+            return None
+        return self.cov._straight(self.cov._dedup([here, *map(self.grid.centre, cells), to]))
 
     def clear(self, pts) -> bool:
         return self.cov.path_clear(self.grid, self.cov.rounded(pts, self.radius))
@@ -481,6 +499,9 @@ class Cleaning(CleanAvoid):
             if job.wait_line == k and now < job.wait_check_at:
                 return None
             leg = self._line_leg(m, job, k)
+            transit = self._avoid_transit(m, job, k, leg)
+            if transit is not None:
+                leg = transit[0]
             if leg is None:
                 why = "the joined path is not clear after rounding"
             elif self._clean_off_floor(leg):
@@ -504,6 +525,8 @@ class Cleaning(CleanAvoid):
             job.queue.pop(0)
             job.wait_line = job.wait_since = None
             if not why:
+                if transit is not None:
+                    self._avoid_transit_go(m, job, transit[1])
                 return leg
             self._clean_defer(m, job, k, why)
 
@@ -2016,6 +2039,7 @@ class Cleaning(CleanAvoid):
         k = leg.line
         if d is not None and d.avoid:
             self._avoid_note_gaps(m, job, k, d)
+            job.avoid_rounds[k] = job.avoid_rounds.get(k, 0) + 1
         elif d is not None:
             self._clean_note_gaps(m, job, k, d)
         a, b = job.segs[k]
