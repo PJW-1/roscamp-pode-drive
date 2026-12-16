@@ -39,6 +39,8 @@ PC 노드가 Pi(`jetcobot@192.168.0.80`)에 ssh로 `phony/pi_scripts/*.py`를 �
 - 1단 바구니 관절각은 아직 측정 전이다(`swap_node.py` `STACK_POSES`).
 - `/arm_ship/stand_box`는 열지 않는다(SH-S6).
 
+입고 관절각(`phony/inbound_poses.py`)의 근거인 2026-12-08 녹화는 `recordings/*.jsonl`에 있다. 실행에는 쓰지 않는다.
+
 ## 빌드 · 실행
 
 팀 저장소에서는 `arm/phony`에 있다(브랜치 `phony_fleet`). 저장소를 `<작업공간>/src/` 아래에 받았으면 `colcon build --packages-select fleet_interfaces phony`. 아래와 docs의 경로(`~/phony_ws`, `~/phody_fleet_ws`, `~/iponic_net`)는 Phody PC 기준이다. 다른 PC는 `~/iponic_net/net_ds.sh` 대신 저장소의 `tools/net/net_ds.sh`를 쓴다.
