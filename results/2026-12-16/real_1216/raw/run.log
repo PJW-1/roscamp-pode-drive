@@ -108,3 +108,14 @@ pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), �
 [pode1] IMU 점검: ok 29.227 Hz (/pode1/imu_raw) (2026-12-16 20:15:14)
 [pode2] 노드: /home/pinky/nav2fleet_ws/install/pinky_imu_bno055/lib/pinky_imu_bno055/main_node
 [pode2] IMU 점검: ok 29.176 Hz (/pode2/imu_raw) (2026-12-16 20:15:17)
+20:17:17 == 주행 준비 1216_fix1: pode2 pode1, 칸 na
+20:17:18 pode2 bd7af28bab4387499344545580dafc4b915d1ede temp=56.4'C throttled=0x0 
+20:17:19 pode1 bd7af28bab4387499344545580dafc4b915d1ede temp=56.9'C throttled=0xe0000 
+20:19:18 pode2 camera 17.195 Hz, state 'IDLE'
+20:19:33 pode1 camera 17.213 Hz, state 'IDLE'
+20:19:34 == 준비 통과
+20:19:45 == 관제 시작 1216_fix1 칸 na (6f665f933, fleet_core /home/ane/ros2camp/build_fix1216/install/fleet_core/lib/python3.12/site-packages/fleet_core)
+20:23:53 !! 정지: pode2가 물체에 닿은 것으로 계산됨(20:22:52 무렵, 줄 8 바퀴 끝 다시 시도)
+20:24:13 pode2 남은 프로세스 0, bag 36M
+20:24:22 pode1 남은 프로세스 0, bag 33M
+20:24:22 == 내림 끝

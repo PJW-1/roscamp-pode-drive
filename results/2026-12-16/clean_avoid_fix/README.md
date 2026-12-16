@@ -104,7 +104,9 @@ fleet_core 전체 시험: 2618개 통과, 12개 실패. 실패 12개는 `../main
 - MPPI는 물체 옆에서 느려진다. 돌아가기가 막힘으로 끝나는 일이 늘 수 있다.
 - A3g의 멈춤은 launch 로그에 `Optimizer fail to compute path`로 남는다. `../real_1216/scripts/tally.py`는 `collision ahead`만 세므로 둘을 따로 센다.
 
-## 실물 판 준비 (D47 IMU 녹화 포함. 판은 아직 돌리지 않았다)
+## 실물 판 준비 (D47 IMU 녹화 포함)
+
+**실물 판 `1216_fix1`(20:19 ~ 20:23)은 1바퀴째 끝에 청소 로봇이 물체에 닿아 멈췄다.** 기록과 까닭은 `../real_1216/README.md`. 앞 막힘 검사의 빈틈을 고치기 전에는 물체를 놓고 청소 판을 돌리지 않는다.
 
 로봇은 청소 pode2, 운반 pode1이다. pode1은 별도 폴더 `~/ifp_1216`만 쓴다(`../real_1216/scripts/bin/ssh`가 바꿔 준다. 다른 사람 폴더 `~/nav2fleet_ws` · `~/nav2fleet_real`은 건드리지 않는다). 판은 사용자가 시작하라고 한 뒤에만 돈다.
 

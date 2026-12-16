@@ -1,0 +1,2 @@
+6f665f933458bf82580f831bab0ab05f283da6fd
+fleet_core /home/ane/ros2camp/build_fix1216/install/fleet_core/lib/python3.12/site-packages/fleet_core
