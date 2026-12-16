@@ -142,7 +142,7 @@ export const REJECT_REASON_TEXT = {
   UNKNOWN_TARGET: "대상이 아님", NOT_READY: "준비 안 됨", INVALID_REQUEST: "요청이 맞지 않음",
   NOT_STOPPED: "아직 움직이는 중 · 멈춘 뒤 다시 누르세요", LOCK_RELEASED: "락이 풀려 있음 · 락을 건 뒤 다시 누르세요",
   ALREADY_ASSIGNED: "이미 배정됨", HOLDING_ITEM: "팔이 상품을 쥐고 있음", NOT_TEST_MODE: "시험 모드가 아님",
-  MODE_MISMATCH: "모드가 맞지 않음", BATTERY_LOW: "배터리 부족",
+  MODE_MISMATCH: "모드가 맞지 않음", BATTERY_LOW: "배터리 부족", ESTOP: "비상정지 중 · 해제 뒤 다시 누르세요",
 };
 
 // 빈 사유 = fleet 서비스가 안 보여 보내지 않음. 표에 없으면 원래 값

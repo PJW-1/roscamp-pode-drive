@@ -9,6 +9,7 @@ string key
 string value
 ---
 # ---- 관리 명령 공통 응답: 정상 운영이면 NOT_TEST_MODE ----
+# 비상정지 중 · 값 모름이면 CLEAR까지 ESTOP. 보는 순서: 대상(UNKNOWN_TARGET) → ESTOP → NOT_TEST_MODE (IR-72, 1.10)
 bool accepted
 string reason                # 2.2 요청 거절 코드
 string request_id
