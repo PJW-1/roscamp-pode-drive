@@ -25,6 +25,7 @@ struct CorridorParams
   double inlier{0.008};  // 벽 선에서 이만큼 안의 점만 센다 (m)
   int min_points{12};  // 벽 하나에 있어야 할 점
   double min_span{0.15};  // 벽 하나에서 점이 퍼진 길이 (m)
+  double min_overlap{0.10};  // 두 벽이 나란히 마주 보는 길이 (m)
   // 몸에 붙은 것(트레이 기둥)이 찍히는 네모. 이 안의 점은 뺀다 (m)
   double body_front{0.045};
   double body_back{0.095};

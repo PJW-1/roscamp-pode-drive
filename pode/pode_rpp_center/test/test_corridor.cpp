@@ -85,6 +85,17 @@ TEST(Corridor, RejectsShortWall)
   EXPECT_FALSE(findCenter(p, CorridorParams()));
 }
 
+TEST(Corridor, RejectsWallsThatDoNotFaceEachOther)
+{
+  std::vector<Point> p;
+  for (const auto & q : corridor(0.0, 0.0)) {
+    if ((q.y > 0.0) == (q.x < 0.0)) {
+      p.push_back(q);  // 왼쪽은 로봇 뒤, 오른쪽은 로봇 앞
+    }
+  }
+  EXPECT_FALSE(findCenter(p, CorridorParams()));
+}
+
 TEST(Corridor, KeepsWallsBesideSmallObject)
 {
   auto p = corridor(0.0, 0.0);

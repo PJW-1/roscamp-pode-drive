@@ -22,6 +22,7 @@ constexpr double kBend = 0.006;  // 곧다고 볼 어긋남 (m)
 constexpr double kGain = 0.5;  // 새로 잰 선을 섞는 비율
 constexpr double kEndSide = 0.035;  // 경로 끝에서 남기는 고침 한계. 도착 허용치 0.05 m 안에 들게 (m)
 constexpr double kEndSlope = 0.3;  // 끝에서 멀어지며 한계를 늘리는 기울기
+constexpr double kTurned = 0.5;  // 새 경로 방향이 이보다 다르면 고침을 버린다 (rad)
 constexpr double kPauseS = 1.0;  // 이보다 오래 쉬었으면 처음부터 다시 한다 (s)
 
 double wrap(double a) {return std::remainder(a, 2.0 * M_PI);}
@@ -149,6 +150,7 @@ void CenterShim::setPlan(const nav_msgs::msg::Path & path)
 {
   plan_ = path;
   at_ = 0;
+  fresh_plan_ = true;
   moved_ = false;
   inner_->setPlan(path);
 }
@@ -321,6 +323,19 @@ void CenterShim::steer(const geometry_msgs::msg::PoseStamped & pose)
     }
   }
   at_ = at;
+  {
+    const std::size_t i = std::min(at, plan_.poses.size() - 2);
+    const tf2::Vector3 d = point(i + 1) - point(i);
+    if (d.length() > 1e-4) {
+      const double yaw = std::atan2(d.y(), d.x());
+      if (fresh_plan_ && std::abs(wrap(yaw - path_yaw_)) > kTurned) {
+        side_ = angle_ = 0.0;
+        fading_ = false;
+      }
+      path_yaw_ = yaw;
+      fresh_plan_ = false;
+    }
+  }
 
   const bool line = line_ok_ && seen_ >= confirm_ && (now - line_time_).seconds() < keep_s_;
   if (!line && side_ == 0.0 && angle_ == 0.0) {
@@ -419,10 +434,24 @@ void CenterShim::steer(const geometry_msgs::msg::PoseStamped & pose)
     q.header = moved.header;
     q.pose.position.x = x + c * (p.x() - x) - s * (p.y() - y) - std::sin(across) * side_;
     q.pose.position.y = y + s * (p.x() - x) + c * (p.y() - y) + std::cos(across) * side_;
-    const double yaw = yawOf(plan_.poses[i].pose.orientation) + map_yaw + angle_;
+    // 끝 방향은 AMCL 방향으로 도착을 판정하므로 돌리지 않는다
+    const double yaw = yawOf(plan_.poses[i].pose.orientation) + map_yaw +
+      (i + 1 < plan_.poses.size() ? angle_ : 0.0);
     q.pose.orientation.z = std::sin(0.5 * yaw);
     q.pose.orientation.w = std::cos(0.5 * yaw);
     moved.poses.push_back(q);
+  }
+  // RPP는 끝에서 허용치만큼 앞에 멈춘다. 옆으로 민 만큼 끝을 늘려 본래 끝의 허용치 안에 들게 한다
+  if (moved.poses.size() >= 2) {
+    auto & e = moved.poses.back().pose.position;
+    const auto & f = moved.poses[moved.poses.size() - 2].pose.position;
+    const double len = std::hypot(e.x - f.x, e.y - f.y);
+    if (len > 1e-4) {
+      const double more = std::abs(side_) / len;
+      const double dx = e.x - f.x, dy = e.y - f.y;
+      e.x += dx * more;
+      e.y += dy * more;
+    }
   }
   inner_->setPlan(moved);
   moved_ = true;
