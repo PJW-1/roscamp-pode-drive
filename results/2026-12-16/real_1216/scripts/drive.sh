@@ -42,25 +42,27 @@ case ${1:-} in
     say "== 관제 시작 $TAG 칸 $CELL ($(cut -c1-9 "$OUT/commit_$TAG.txt"))"
     TAG=$TAG exec "$K/fleet.sh" ;;
   down)
-    "$K/robots.sh" stop 2>&1 | tee "$RAW/stop_$TAG.log"; rc=${PIPESTATUS[0]}
+    "$K/robots.sh" stop 2>&1 | tee "$RAW/stop_$TAG.log"; rc=${PIPESTATUS[0]}; lost=
     for f in "$RAW"/rx_*.pid "$RAW/pc_bag.pid"; do
       [ -e "$f" ] || continue; p=$(cat "$f"); kill -INT -- "-$p" 2> /dev/null || kill -INT "$p" 2> /dev/null; rm -f "$f"
     done
     for r in $ROBOTS; do
       camera_down "$r"; mkdir -p "$D/robot/$r"
-      scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/bags/$TAG" "$D/robot/$r/"
-      scp -q "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/logs/cpu_$TAG.csv" "$D/robot/$r/"
-      log=$(on "$r" 'ls -t logs/launch_*.log | head -1'); scp -q "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/$log" "$D/robot/$r/"
+      scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/bags/$TAG" "$D/robot/$r/" || lost+=" $r:bag"
+      scp -q "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/logs/cpu_$TAG.csv" "$D/robot/$r/" || lost+=" $r:cpu"
+      log=$(on "$r" 'ls -t logs/launch_*.log | head -1'); scp -q "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/$log" "$D/robot/$r/${TAG}_$(basename "$log")" || lost+=" $r:launch"
       n=$(busy "$r"); [ "$n" = 0 ] || rc=1
       say "$r 남은 프로세스 $n, bag $(du -sh "$D/robot/$r/$TAG" 2> /dev/null | cut -f1)"
     done
     [ "$rc" = 0 ] && ds_down
-    say "== 내림 $([ "$rc" = 0 ] && echo 끝 || echo '실패: 남은 것이 있다(위 줄)')"; exit "$rc" ;;
-  pack)  # 로봇 · PC bag을 압축하고 90 MB로 나눈다(합치기: cat X.mcap.zst.part_* > X.mcap.zst)
+    [ -z "$lost" ] || say "!! 못 옮긴 기록:$lost (로봇에는 남아 있다)"
+    say "== 내림 $([ "$rc" = 0 ] && echo 끝 || echo '실패: 남은 것이 있다(위 줄)')"; [ -z "$lost" ] || rc=1; exit "$rc" ;;
+  pack) bad=0  # 로봇 · PC bag을 압축하고 90 MB로 나눈다(합치기: cat X.mcap.zst.part_* > X.mcap.zst)
     while IFS= read -r -d '' f; do
-      zstd -q --rm -12 "$f" && f=$f.zst
-      [ "$(stat -c %s "$f")" -le 90000000 ] || { split -b 90M -d "$f" "$f.part_" && rm -f -- "$f"; }
+      zstd -q --rm -12 "$f" || { say "압축 실패 $f"; bad=1; continue; }
+      f=$f.zst
+      [ "$(stat -c %s "$f")" -le 90000000 ] || { { split -b 90MB -d "$f" "$f.part_" && rm -f -- "$f"; } || { say "나누기 실패 $f"; bad=1; }; }
     done < <(find "$D/robot" "$D/pc_bag_$TAG" -path "*$TAG*" -name '*.mcap' -print0)
-    find "$D" -path "*$TAG*" -name '*.mcap.zst*' -printf '%s %p\n' ;;
+    find "$D" -path "*$TAG*" -name '*.mcap.zst*' -printf '%s %p\n'; exit $bad ;;
   *) echo "usage: CELL=ga|na TAG=... drive.sh up|fleet|down|pack"; exit 2 ;;
 esac

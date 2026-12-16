@@ -71,7 +71,7 @@ def read_bag(folder, ns):
     from rosidl_runtime_py.utilities import get_message
     want = {f"/{ns}/{k}": k for k in ("plan_kept", "cmd_vel", "amcl_pose")}
     out = {k: [] for k in want.values()}
-    for f in sorted(glob.glob(f"{folder}/*.mcap")):
+    for f in sorted(glob.glob(f"{folder}/*.mcap"), key=lambda p: int(re.search(r"(\d+)\.mcap$", p).group(1))):
         r = rosbag2_py.SequentialReader()
         r.open(rosbag2_py.StorageOptions(uri=f, storage_id="mcap"), rosbag2_py.ConverterOptions("", ""))
         types = {t.name: t.type for t in r.get_all_topics_and_types()}
@@ -91,12 +91,12 @@ def read_bag(folder, ns):
 
 
 def drives(kept):
-    """같은 목표(0.15 m)로 30 s 안에 이어진 요청끼리 묶는다."""
+    """같은 목표(0.15 m)로 60 s 안에 이어진 요청끼리 묶는다."""
     out = []
     for t, way in kept:
         if len(way) < 2:
             continue
-        if out and t - out[-1][-1][0] < 30 and math.dist(way[-1], out[-1][-1][1][-1]) < 0.15:
+        if out and t - out[-1][-1][0] < 60 and math.dist(way[-1], out[-1][-1][1][-1]) < 0.15:
             out[-1].append((t, way))
         else:
             out.append([(t, way)])
@@ -205,6 +205,8 @@ def main():
     for n, rows in poses.items():
         for t0, t1, x, y, state in stills(rows, 10.0, 0.02, 0.1, ("IDLE", "DOCKED")):
             w = why(events, n, t0, t1)
+            if state == "BLOCKED" or any(m == n and c == "BLOCKED_WAIT" and t0 - 1 <= t <= t1 for t, m, c, _ in events):
+                w = []  # 물건에 막혀 선 것은 다른 대기가 겹쳐도 센다
             print(f"- 10 s 정지 {n} {hm(t0)} {t1 - t0:.0f} s {state} ({x:.2f}, {y:.2f}): {'뺌 ' + ' '.join(w) if w else '**셈**'}")
     transport(a, poses, events)
     cleaner(a, poses, events)

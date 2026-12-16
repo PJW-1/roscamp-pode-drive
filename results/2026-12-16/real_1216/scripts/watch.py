@@ -52,7 +52,8 @@ def main():
             say(t, "!!" if r["code"] in BAD else "  ", r["robot"], r["code"], str(r["detail"])[:90])
             laps_end |= r["code"] == "CLEAN_LAPS_END"
         elif r.get("out") == "ReportOrderCmd":
-            done.add(r["order_id"])
+            if r["status"] != "HELD":
+                done.add(r["order_id"])
             say(t, f"주문 {r['order_id']} {r['status']} ({len(done)}/{a.orders})")
         if len(done) >= a.orders and laps_end:
             say(t, "== 주문과 청소가 모두 끝남")
