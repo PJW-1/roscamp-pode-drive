@@ -26,7 +26,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | central | `ros2 run central central` (브리지와 함께, 또는 `board_trips_stub`(DB 없는 브리지 대역: 목록 · `Hello` · `ReportTrip` · `ReportCommand` · `ReportEvent`에 답하고, 새 central `boot_id`마다 `SetRunMode`를 한 번 보냄. 기본 `RUN`, `--run-mode PAUSE`로 바꿈. `/system/mode`는 `--mode TEST|NORMAL`로 정하고 기본은 TEST를 냄)과 함께. 목록 서비스와 `/system/mode`가 보여야 실행 중이 됨. 주의: `board_trips_stub`은 진짜 브리지와 같은 도메인에서 띄우지 말 것) |
 | 시험 DB 만들기 (이름이 `_test`로 끝날 때만) | `python -m service_bridge.tools.setup_db` |
 | 시험 모드 DB 복제 · 정리 (시험 전마다, 관리 계정) | `IPONIC_DB_DSN=service=ifp_test IPONIC_DB_DSN_TEST=service=ifp_mode_test python -m service_bridge.tools.clone_test_db` (운영 DB를 덤프해 시험 모드 DB를 지우고 다시 만든 뒤 진행 건을 취소 · 넘기기 대기 비움 · 열린 알림 닫음 · 정지. 덤프는 `IPONIC_PG_EXEC`(기본 `docker exec -i db-pg-1`) 안에서. 같은 DB · 진행 중 마감 · `_test`가 아닌 대상이면 멈춤. 안내: [시험 모드 실행 안내](../../docs/시험_모드_실행_안내.md)) |
-| 시험 주문 준비 (복제 뒤) | `IPONIC_DB_DSN_TEST=service=ifp_mode_test python -m service_bridge.tools.prepare_test_orders --account 1 --items 3:2,5:1 [--count 2]` (주문 번호 `T-YYYYMMDD-NNNN`, 끝에 작업 모드 정지) |
+| 시험 주문 준비 (복제 뒤) | `IPONIC_DB_DSN_TEST=service=ifp_mode_test python -m service_bridge.tools.prepare_test_orders --account 1 --items mygummy:2,참붕어빵:1 [--count 2]` (상품은 코드나 이름, 주문 번호 `T-YYYYMMDD-NNNN`, 끝에 작업 모드 정지) |
 | 시험 DB 확인 (tmux 브리지 창이 브리지 앞에 부름) | `python -m service_bridge.tools.check_db [--wait 15]` (붙으면 0, 아니면 1과 할 일: DB가 없으면 `setup_db`, 서버가 없으면 `docker compose`. 서버가 켜지는 중이면 `--wait`초까지 다시 해 봄) |
 | 주문 보내기 | `python -m service_bridge.tools.order --account 1 --items 3:2,5:1 [--key <UUID>] [--url http://localhost:8000]` (202면 0으로 끝남) |
 | WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
