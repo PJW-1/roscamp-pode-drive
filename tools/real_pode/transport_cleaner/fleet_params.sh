@@ -11,6 +11,8 @@
 #   CLEAN_AVOID     비면 그대로. true 또는 false면 SRC의 clean_avoid 키에 쓴다(키가 없으면 거절, 청소 줄 위 물건 돌아가기)
 #   CLEAN_DOCK      비면 그대로. true 또는 false면 SRC의 clean_home_dock 키에 쓴다(키가 없으면 거절). true는 DOCK_MODE=node일 때만(청소 집 칸 마커 도킹)
 #   CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED  비면 그대로. true 또는 false면 SRC의 clean_route_legs · clean_skip_parked 키에 쓴다(키가 없으면 거절)
+#   CLEAN_NAV2_AVOID 비면 그대로. true 또는 false면 SRC의 clean_nav2_avoid 키에 쓴다(키가 없으면 거절). true는 clean_avoid도 켜져 있어야 한다(아니면 load_params가 거절)
+#   CLEAN_TRIM_PARKED 비면 그대로. true 또는 false면 SRC의 clean_trim_parked 키에 쓴다(키가 없으면 거절). true는 clean_skip_parked도 켜져 있어야 한다(아니면 load_params가 거절)
 #   CLEAN_WAIT_NEAR_M 비면 그대로. 주면 0 이상의 실수를 clean_wait_near_m에 쓴다(0=끔, 키가 없으면 거절)
 #   ETA_PROFILE     비면 그대로. rpp 또는 mppi를 eta_profile에 쓴다(키가 없으면 거절). 값이 비어 있는 프로필(mppi)은 load_params가 거절한다
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
@@ -79,7 +81,7 @@ make_params() {
     sedargs+=(-e "s/^clean_home_dock: *[a-z]+( |\$)/clean_home_dock: $chd\\1/")
     PARAM_KEYS+=" clean_home_dock=$chd"
   fi
-  for sw in CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked; do
+  for sw in CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked; do
     sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
     [ -n "$sv" ] || continue
     case $sv in true|false) ;; *) echo "bad $sn: $sv (true 또는 false)" >&2; return 2 ;; esac

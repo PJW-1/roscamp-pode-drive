@@ -1,0 +1,37 @@
+S1 none 101 424.2 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 103 216.1 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 105 229.4 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 107 319.1 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 108 207.2 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 109 207.9 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 111 412.4 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 114 416.8 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 115 186.8 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 116 213.7 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 117 249.9 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 118 306.3 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 119 360.8 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 120 253.5 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 123 249.0 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 124 231.2 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 125 238.9 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 126 234.6 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 127 205.9 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 128 234.5 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 134 253.1 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 136 210.6 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 138 207.1 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 none 140 231.8 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: -
+S1 off 104 203.1 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: line 8 to clean_line_8
+S1 off 140 348.4 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: bay_in to P-1
+S1 on 104 203.1 pode1 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: yield to clean_backup
+S3 on 140 425.7 pode2 STALLED; holds ['HALL'] / 청소 로봇 마지막 다리: yield to clean_yield
+S1 none: 격리가 나온 판 24/40
+S1 off: 격리가 나온 판 2/40
+S1 on: 격리가 나온 판 1/40
+S2 none: 격리가 나온 판 0/40
+S2 off: 격리가 나온 판 0/40
+S2 on: 격리가 나온 판 0/40
+S3 none: 격리가 나온 판 0/40
+S3 off: 격리가 나온 판 0/40
+S3 on: 격리가 나온 판 1/40
