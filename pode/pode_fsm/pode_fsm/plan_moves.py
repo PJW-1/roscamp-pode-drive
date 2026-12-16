@@ -1,13 +1,16 @@
 # ---- Nav2 goal 주행 중 길 만들기 실패 재시도 믹스인(plan_fail_retry) ----
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
-from pode_fsm.backup import CancelBackUp
+from pode_fsm.backup import OBSTACLE_BEHIND, CancelBackUp, reason_of
 from pode_fsm.nav_goal import NavGoal
 from pode_fsm.plan_retry import BACK_UP, GIVE_UP, WAIT
 from pode_fsm.records import Recovery
 from pode_fsm.yield_nav import PENDING
+
+STOOD_M = 0.01  # 이보다 덜 움직였으면 후진을 시작도 못 한 것
 
 
 class PlanRetryMoves:
@@ -41,6 +44,19 @@ class PlanRetryMoves:
             wait_until=now + self.p.plan_fail_wait_s if step == WAIT else None)
         return self._goals.stop()
 
+    # ---- 뒤가 좁아 거절된 후진은 줄여서 다시 청한다(Nav2는 청한 거리가 다 비어야 떠난다) ----
+    def _plan_backup_shorter(self, r: Recovery, outcome: str, code: int, now: float,
+                             pose) -> list | None:
+        """다시 청할 후진 명령. 조금이라도 물러났거나 더 줄일 수 없으면 None."""
+        left = r.backup_m - self.p.plan_fail_backup_step_m
+        if (reason_of(outcome, code) != OBSTACLE_BEHIND or pose is None or r.backup_from is None
+                or math.dist(pose[:2], r.backup_from) >= STOOD_M
+                or self.p.plan_fail_backup_step_m <= 0.0
+                or left < self.p.plan_fail_backup_min_m - 1e-9):
+            return None
+        r.backup_m = left
+        return self._nav_backup(r, now)
+
     # ---- 기다림이 끝나거나 후진이 끝나면 같은 goal을 다시 보낸다 ----
     def _watch_plan_retry(self, now: float, g: NavGoal, pose, speed) -> list:
         r = self._recovery
@@ -55,6 +71,7 @@ class PlanRetryMoves:
             return self._nav_follow_again(g, r, now, pose)
         if r.backup_seq == PENDING:
             if self._motion_ended(now, speed):
+                r.backup_from = (float(pose[0]), float(pose[1]))
                 return self._nav_backup(r, now)
             if now - r.backup_since >= self.p.retreat_stop_wait_s:
                 return self._nav_follow_again(g, r, now, pose)

@@ -66,7 +66,9 @@ class FsmParams:
     follow_resend_max: int = 2  # 한 목표에 다시 보내기 상한
     plan_fail_retry: bool = False  # Nav2가 길을 못 만들면 물러나거나 기다렸다 다시 짠다
     plan_fail_count: int = 2  # 이어서 이만큼 실패하면 나선다
-    plan_fail_backup_m: float = 0.10  # 관제가 놓은 구역에 몸이 들지 않게 0.12 이하로
+    plan_fail_backup_m: float = 0.10  # 상한. 관제가 놓은 구역에 몸이 들지 않게 0.12 이하로
+    plan_fail_backup_min_m: float = 0.04  # 뒤가 좁으면 이만큼까지 줄여 다시 청한다
+    plan_fail_backup_step_m: float = 0.02
     plan_fail_wait_s: float = 3.0
     plan_fail_max: int = 3  # 기다렸다 다시 짜는 상한
 

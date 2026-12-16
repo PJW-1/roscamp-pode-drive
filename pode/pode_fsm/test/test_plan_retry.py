@@ -136,14 +136,40 @@ def test_a_blocked_own_cell_backs_up_a_tenth_and_sends_the_goal_again(local_yiel
     assert rig.fsm.state() == MOVING
 
 
-def test_a_refused_backup_goes_on_with_the_waits():
+def backing():
     rig = on().goal().plan(own=True).run(0.2)
-    back = [c for _, c in rig.take() if isinstance(c, BackUp)][0]
-    rig.add(rig.fsm.backup_result(back.seq, "aborted", rig.t, rig.pose, 714))
-    assert rig.names() == ["SendNavGoal"]
+    return rig, [c for _, c in rig.take() if isinstance(c, BackUp)][0]
+
+
+def refuse(rig, back, code=714):
+    rig.add(rig.fsm.backup_result(back.seq, "aborted", rig.t, rig.pose, code))
+    return [c for _, c in rig.take()]
+
+
+def test_a_backup_with_no_room_is_asked_shorter_then_goes_on_with_the_waits():
+    rig, back = backing()
+    asked = [back.distance_m]
+    while isinstance(back, BackUp):
+        [back] = refuse(rig, back)
+        if isinstance(back, BackUp):
+            assert rig.fsm.state() == RECOVERING
+            asked.append(back.distance_m)
+    assert asked == pytest.approx([0.10, 0.08, 0.06, 0.04])
+    assert type(back).__name__ == "SendNavGoal"
     rig.plan(own=True)
     assert rig.names() == ["CancelNavGoal"]
     assert "BackUp" not in rig.run(3.2).names()
+
+
+def test_a_backup_that_stopped_on_the_way_is_enough():
+    rig, back = backing()
+    rig.pose = (HERE[0] - 0.05, HERE[1], HERE[2])
+    assert [type(c).__name__ for c in refuse(rig, back)] == ["SendNavGoal"]
+
+
+def test_a_backup_that_failed_for_another_reason_is_not_asked_shorter():
+    rig, back = backing()
+    assert [type(c).__name__ for c in refuse(rig, back, 711)] == ["SendNavGoal"]
 
 
 def test_a_backup_without_an_answer_is_cancelled_and_the_goal_sent_again():

@@ -319,7 +319,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             return [Finish(g.goal_id, outcome == "succeeded",
                            self._retreat_reason(outcome, error_code))]
         if r is not None and r.local and r.backup_seq == seq and isinstance(g, NavGoal):
-            return self._nav_backup_result(g, now, pose)
+            again = (self._plan_backup_shorter(r, outcome, error_code, now, pose)
+                     if r.plan else None)
+            return again if again is not None else self._nav_backup_result(g, now, pose)
         if r is None or r.backup_seq != seq or not isinstance(g, Move):
             return []
         self._backup_running = False
