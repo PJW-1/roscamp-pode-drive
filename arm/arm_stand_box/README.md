@@ -3,17 +3,19 @@
 누워 있는 상자를 출고 팔(`arm_ship`)로 밀어 세우는 기능입니다. 실물에서 따로 개발한 코드를 팀 프로젝트로 옮겼습니다.
 계획, 실물 성공률, 시험 결과는 [개발 요청](../../reports/스프린트_7회차/개발요청.md)에 있습니다.
 
-> **지금은 가짜 로봇으로만 씁니다.** 실제 액션 서버는 Phony 노드(`arm/phony`, `stand_box_enabled:=true`)에 있습니다. 실물 로봇에는 아직 연결해 보지 않았습니다. 기본 설정(`allow_real = false`)에서는 실물 중계를 켜지 않고, 상대가 실물이면 명령을 보내기 전에 끝납니다.
+> **지금은 가짜 로봇으로만 씁니다.** 실물 로봇에는 아직 연결해 보지 않았습니다. 기본 설정(`allow_real = false`)에서는 실물 중계를 켜지 않고, 상대가 실물이면 명령을 보내기 전에 끝납니다.
 
 ## 1. 구성
 
 | 위치 | 내용 |
 |---|---|
-| `arm_stand_box/client.py` | 세우기 프로세스를 띄우고 결과를 받음. Phony 노드가 부를 부분. torch가 필요 없음 |
+| `arm_stand_box/node.py` | 노드 `stand_box`. fleet이 부르는 `/arm_ship/stand_box` 액션 서버 |
+| `arm_stand_box/relay.py` | Pi 중계를 켜고, 쓸 수 있는지 확인하고, 끔 |
+| `launch/stand_box.launch.py` · `config/stand_box_node.yaml` | 노드 실행과 설정(Pi 주소, 팔 포트, 잠금 파일) |
+| `arm_stand_box/client.py` | 세우기 프로세스를 띄우고 결과를 받음. torch가 필요 없음 |
 | `arm_stand_box/worker.py` | 세우기 프로세스. 전용 가상환경에서 한 회차를 돌리고 끝남 |
 | `arm_stand_box/episode.py` | 한 회차의 순서와 정지 조건 |
-| `arm_stand_box/robot.py` · `pi/jetcobot_relay.py` | PC 쪽 연결과 Pi 쪽 중계. 중계의 `--dry-run`이 가짜 로봇. Phony로 쓸 때는 노드가 세우기마다 중계를 켜고 끔 |
-| `arm_stand_box/dev_node.py` | 시험용 `/arm_ship/stand_box` 액션 서버. 가짜 로봇 전용 |
+| `arm_stand_box/robot.py` · `pi/jetcobot_relay.py` | PC 쪽 연결과 Pi 쪽 중계. 중계의 `--dry-run`이 가짜 로봇. 노드가 세우기마다 중계를 켜고 끔 |
 | `arm_stand_box/profiles/` | 정책 · 보상 · 실행 옵션 묶음 |
 | `arm_stand_box/config/stand_box.toml` | 장치 설정(로봇 주소, 카메라, 쓸 프로필) |
 | `arm_stand_box/policy/` | 관측 44개 만들기, 정책 실행, 행동 해석 |
@@ -48,6 +50,23 @@ python3 -m venv ~/venv/stand_box
 
 학습용 패키지(Isaac Sim, rsl_rl)는 필요 없습니다.
 
+### 노드 켜기
+
+```bash
+ros2 launch arm_stand_box stand_box.launch.py dry_run:=true      # 중계를 가짜 로봇으로
+```
+
+`phony` 패키지 없이 빌드하고 켤 수 있습니다. 같은 팔을 쓰므로 아래 세 가지로 Phony(바구니 교환)와 겹치지 않게 합니다.
+
+| 막는 것 | 방법 |
+|---|---|
+| 팔이 바쁘거나 사람이 만지는 중에 시작 | `/arm_ship/state`가 `IDLE` · 모드 있음 · 락 잠김이 아니면 거절. 도중에 락이 풀리면 멈춤. Phony 없이 혼자 시험할 때만 `arm_state_required:=false` |
+| 교환과 세우기가 동시에 | Pi의 잠금 파일. 두 패키지의 `arm_lock_file`이 같아야 함 |
+| 세운 뒤 팔이 상자 옆에 있는데 교환 | Pi에 `<잠금 파일>.hold`가 남아 교환이 `NOT_READY`. **팔을 홈으로 옮긴 뒤** `ssh <Pi> rm /tmp/jetcobot_serial.lock.hold` |
+
+- **비상정지(`/safety/estop`)는 받지 않습니다.** 세우는 중에 멈추려면 액션을 취소하거나 Phony 락을 풉니다.
+- `dry_run`도 아니고 설정의 `allow_real`도 `false`이면 중계를 켜지 않고 `NOT_READY`로 끝납니다.
+
 ## 3. 시험
 
 ```bash
@@ -57,7 +76,12 @@ PYTHONPATH=. ~/venv/stand_box/bin/python -m pytest test -q
 ```
 
 - 2분쯤 걸립니다. 가짜 로봇 중계를 실제 프로세스로 띄워 취소 · 통신 단절 · 강제 종료까지 봅니다.
-- torch가 없는 환경(`colcon test`, CI)에서는 정책과 전체 실행 시험을 건너뜁니다. **코드를 고쳤으면 위 명령으로 꼭 돌립니다.** 반대로 ROS 액션 시험(`test_dev_node.py`)은 ROS 환경에서만 돕니다.
+- 노드 시험은 ROS 환경에서 돕니다. `test_with_phony.py`는 실제 Phony 노드를 함께 켜서 보므로 `phony`가 있을 때만 돕니다.
+  ```bash
+  source <작업공간>/install/setup.bash      # fleet_interfaces(1.10)가 있는 곳
+  PYTHONPATH=.:../phony:$PYTHONPATH STAND_BOX_PYTHON=~/venv/stand_box/bin/python python3 -m pytest test/test_node.py test/test_with_phony.py -q
+  ```
+- torch가 없는 환경(`colcon test`, CI)에서는 정책과 전체 실행 시험을 건너뜁니다. **코드를 고쳤으면 위 명령으로 꼭 돌립니다.**
 - `test/data/real_steps.json`은 2026-12-14 실물 두 회차(성공 1 · 실패 1)의 기록입니다. 같은 입력에서 같은 명령이 나오는지 봅니다.
 
 실물 로그 전체와 대조하기(로그가 있는 PC에서만, 로봇과 통신하지 않음):
@@ -106,9 +130,12 @@ python3 pi/jetcobot_relay.py --dry-run --port 0 --max-step-deg 30
 ```bash
 # 터미널 2: 프로세스만
 PYTHONPATH=. ~/venv/stand_box/bin/python -m arm_stand_box.worker --config <복사한 설정>
-# 또는 ROS 액션으로 (iponic_local 환경에서)
-ros2 run arm_stand_box stand_box_dev_node --ros-args -p config_file:=<복사한 설정> \
-    -p worker_python:=$HOME/venv/stand_box/bin/python
+```
+
+노드와 액션으로 돌리려면 중계를 따로 켜지 않습니다. `[box]`만 고친 설정으로 노드를 켜면 노드가 가짜 로봇 중계를 켭니다(Pi에 ssh로 접속합니다).
+
+```bash
+ros2 launch arm_stand_box stand_box.launch.py dry_run:=true arm_state_required:=false config_file:=<복사한 설정>
 ros2 action send_goal -f /arm_ship/stand_box fleet_interfaces/action/StandBox "{request_id: a1, order_id: T1}"
 ```
 
@@ -123,7 +150,7 @@ ros2 action send_goal -f /arm_ship/stand_box fleet_interfaces/action/StandBox "{
 | `reason` | 뜻 | 팔 |
 |---|---|---|
 | (빈 값) | 섰음 | 마지막 자세 그대로 |
-| `STOPPED` | 중단 요청을 받음. 취소인지 비상정지인지는 부른 쪽(Phony 노드)이 정해 `CANCELED` · `ESTOP`으로 알림 | 그 자리에 멈춤 |
+| `STOPPED` | 중단 요청을 받음. 노드가 이유에 따라 `CANCELED` · `LOCK_RELEASED`로 알림 | 그 자리에 멈춤 |
 | `NOT_READY` | 시작할 수 없음(설정, 팔이 홈이 아님, 온도) | 움직이지 않음. 온도만 시작 자세에서 걸릴 수 있음 |
 | `RECOGNITION_ERROR` | 상자를 못 찾음, 시작 자리가 아님, 도중에 놓침 | 움직이기 전이거나 멈춤 |
 | `STAND_FAILED` | 끝까지 했지만 서지 않음, 또는 다음 걸음이 안전 검사에 걸림 | 마지막 자세 그대로 |
