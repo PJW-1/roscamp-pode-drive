@@ -429,3 +429,10 @@ def test_status_404_ends_at_once(fake_web):
     assert code == 1
     assert "UNKNOWN_REQUEST" in out
     assert len(fake_web.gets()) == 1
+
+
+def test_abort_confirm_cases_match_tool():
+    """웹 화면(words.js)도 같은 사례 파일을 읽는다: 확인 문장 · 단계 표가 이 도구와 같음."""
+    cases = json.loads((Path(at.__file__).parents[1] / "web/static/test/abort_confirm_cases.json").read_text(encoding="utf-8"))
+    assert cases["statement"] == at.STATEMENT
+    assert [tuple(s) for s in cases["stages"]] == list(at.STAGES)

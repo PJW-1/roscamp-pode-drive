@@ -66,6 +66,19 @@ class Lifecycle:
             return True
         return False
 
+    def resync(self) -> bool:
+        """운영 모드가 바뀌었다: SYNCING으로 다시 들어가 주문판을 비우고 목록을 새로 받는다 (TM-02).
+
+        SYNCING · RUNNING에서만 한다(CONNECTING이면 아무것도 안 하고 False).
+        작업 모드(_mode_received)는 그대로라 목록만 오면 바로 RUNNING이 된다. boot_id도 그대로."""
+        if self.state not in (SYNCING, RUNNING):
+            return False
+        self.state = SYNCING
+        self._list_loaded = False
+        self._failures = 0
+        self._board.clear()
+        return True
+
     @property
     def waiting_for_mode(self) -> bool:
         """SYNCING이고 목록은 세웠는데 작업 모드는 아직."""

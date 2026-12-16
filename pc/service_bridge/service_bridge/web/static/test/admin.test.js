@@ -4,8 +4,14 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS } from "../admin/state.js";
-import { adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT } from "../common/words.js";
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
+  missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
+  applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
+  abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
+  isolationZones, testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "../admin/state.js";
+import { alertTimeText, pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
+  SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
+  CONFIRM_CLEAR_UNKNOWN, ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -322,8 +328,16 @@ test("admin: 스냅샷 알림 최근 순", () => {
   eq(a.map(x => x.alertId), [4, 3, 2, 1]);
   eq(a[1].title, "재고 부족 출고");
   eq(a.map(x => x.tone), ["ok", "bad", "warn", "ok"]);
-  eq(a[1].text, "m3");
+  ok(a[1].text.length > 0 && a[1].text !== "m3");
+  eq(a[1].raw, "m3");
   eq(alertItems(applyMessage(initialState(), snap({}))), []);
+});
+
+test("admin: 알림 시각은 짧게 (같은 날 시:분:초, 다른 날 월-일 시:분)", () => {
+  const mk = (d) => applyMessage(initialState(), snap({ alerts: [al(1, "LOW_STOCK", d.toISOString())] }));
+  const at = new Date(2026, 11, 2, 11, 0, 0);
+  eq(alertItems(mk(at), new Date(2026, 11, 2, 23, 0, 0))[0].at, "11:00:00");
+  eq(alertItems(mk(at), new Date(2026, 11, 3, 9, 0, 0))[0].at, "12-02 11:00");
 });
 
 test("admin: alert_raised 위에 더함 · 같은 번호 무시", () => {
@@ -537,7 +551,7 @@ test("admin: [보충 불가] 받아들여지면 반출 창을 엶 (안내 한 �
   eq(outboundToOpen(r.prev, r.next), [{ tripId: "T-9", sentMissing: SENT }]);
   eq(outboundToOpen(r.next, r.next), []);              // 이미 done이던 것은 다시 열지 않음
   eq(r.view.text, "처리됨");
-  eq(r.view.note, undefined);                          // 옛 안내 한 줄은 없앰
+  eq(r.view.note, null);                               // 옛 안내 한 줄은 없앰
   r = res("mark_missing", "REJECTED", "ORDER_STATE");
   eq(outboundToOpen(r.prev, r.next), []);              // 거절이면 열지 않음
   r = res(undefined, "ACCEPTED");
@@ -839,8 +853,8 @@ test("admin: 바구니 확인 대기 Pode에 [다시 투입] 둘", () => {
   eq(kinds(rob({ fault: "OUT_OF_SERVICE" })), ["reinstate_empty", "reinstate_none"]);
   eq(commandView(rob({ fault_reason: "BASKET_CHECK" }), "pode1", "robot", "IDLE").buttons.map(b => b.command), ["reinstate", "reinstate"]);
   eq(commandView(rob({ fault_reason: "" }), "pode1", "robot", "IDLE").show, false);
-  // R5: 다른 고장이 있으면 그 고장이 먼저라 버튼 없음. fault가 없어도 BASKET_CHECK면 뜸
-  eq(commandView(rob({ fault: "ERROR", fault_reason: "BASKET_CHECK" }), "pode1", "robot", "IDLE").show, false);
+  // R5: 오류 격리(ERROR)는 [운행 복귀 확인]이 먼저. fault가 없어도 BASKET_CHECK면 [다시 투입]이 뜸
+  eq(kinds(rob({ fault: "ERROR", fault_reason: "BASKET_CHECK" })), ["confirm_clear"]);   // 오류 격리는 [운행 복귀 확인]이 먼저
   eq(kinds(rob({ fault: undefined, fault_reason: "BASKET_CHECK" })), ["reinstate_empty", "reinstate_none"]);
   const arm = applyMessage(initialState(), snap({ robots: [{ robot_id: "arm_left", kind: "ARM", fsm_state: "IDLE", fault: "NONE", fault_reason: "BASKET_CHECK" }] }));
   eq(commandView(arm, "arm_left", "robot", "IDLE").buttons, []);
@@ -883,4 +897,655 @@ test("admin: [다시 투입] 보류 건 안내 줄(C3)", () => {
     eq(confirmOf(k).lines.includes(line), false);
   }
   eq(confirmOf("force_ship", null, true).lines.includes(line), false);
+});
+
+// ---- 마감 패널 (C-13, Task 9) ----
+const closeOf = (phase, extra = {}) => ({ close_id: 7, phase, started_at: "2026-12-15T09:00:00+09:00", hold_acked_at: null,
+  counting_started_at: null, finished_at: null, in_flight: [], blockers: [], ...extra });
+const withClose = (close, mode = "NORMAL", run = "RUN") => applyMessage(applyMessage(initialState(),
+  snap({ work_state: { system_mode: mode, central: "RUNNING", run_mode: run, run_mode_applied: true, close }, close_counts: [{ product_id: 1, counted: true, has_diff: true, reason: null, note: null }] })), { type: "noop" });
+
+test("close: 스냅샷과 work_state가 close · close_counts를 넣음", () => {
+  let s = withClose(closeOf("WAITING"));
+  eq(s.close.phase, "WAITING");
+  eq(s.closeCounts.length, 1);
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", close: closeOf("COUNTING") } });
+  eq(s.close.phase, "COUNTING");
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING" } });   // 칸 없음 = 지난 값
+  eq(s.close.phase, "COUNTING");
+  eq(applyMessage(initialState(), snap()).close, null);
+});
+
+test("close: closeView 다섯 단계 버튼", () => {
+  const v = (c, mode) => closeView(withClose(c, mode));
+  const none = v(null);
+  eq([none.phase, none.canStart, none.canOpenCounting, none.canConfirm, none.canCancel], [null, true, false, false, false]);
+  const wh = v(closeOf("WAIT_HOLD", { blockers: ["HOLD_NOT_ACKED"] }));
+  eq([wh.canStart, wh.canOpenCounting, wh.canConfirm, wh.canCancel], [false, false, false, true]);
+  eq(wh.blockerTexts, ["정지 반영을 기다리는 중"]);
+  const w = v(closeOf("WAITING"));
+  eq([w.canStart, w.canOpenCounting, w.canConfirm, w.canCancel], [false, true, false, true]);
+  const c = v(closeOf("COUNTING"));
+  eq([c.canStart, c.canOpenCounting, c.canConfirm, c.canCancel], [false, false, true, true]);
+  const done = v(closeOf("CONFIRMED"));
+  eq([done.canStart, done.canOpenCounting, done.canConfirm, done.canCancel], [true, false, false, false]);
+  eq(v(closeOf("CANCELLED")).canStart, true);
+});
+
+test("close: 시험 모드면 버튼이 모두 꺼지고 안내", () => {
+  const t = closeView(withClose(closeOf("COUNTING"), "TEST"));
+  eq([t.canStart, t.canOpenCounting, t.canConfirm, t.canCancel], [false, false, false, false]);
+  eq(t.testNote, "시험 모드에서는 마감하지 않습니다");
+  eq(closeView(withClose(null, "TEST")).canStart, false);
+  eq(closeView(withClose(null)).testNote, "");
+});
+
+test("close: 기다리는 운반 건과 까닭 글", () => {
+  let s = withClose(closeOf("WAITING", { hold_acked_at: "2026-12-15T09:00:00+09:00", in_flight: [11, 12], blockers: ["HOLD_SETTLING", "IN_FLIGHT"] }));
+  s = applyMessage(s, { type: "trip_changed", data: { ...trip(11, "O-1", "FILLING_PAUSE"), pause_reason: "ARM_FAULT" } });
+  const v = closeView(s, Date.parse("2026-12-15T09:00:03+09:00"));
+  eq(v.waitTrips[0].trip_id, 11);
+  eq(v.waitTrips[0].status, adminStatusText("FILLING_PAUSE"));
+  eq(v.waitTrips[0].reason, pauseReasonText("ARM_FAULT"));
+  ok(v.waitTrips[0].reason, "담기 일시 중지 사유가 보임");
+  eq(v.waitTrips[1], { trip_id: 12, status: null, reason: null });
+  eq(v.blockerTexts, ["늦은 보고를 기다리는 중(7초)", "진행 중인 운반 건이 있음"]);
+  eq(closeView(s, Date.parse("2026-12-15T09:01:00+09:00")).blockerTexts[0], "늦은 보고를 기다리는 중(0초)");
+});
+
+test("close: 까닭 글 전체", () => {
+  eq(closeView(withClose(closeOf("WAITING", { blockers: ["MODE_SWITCHING"] }))).blockerTexts, ["운영 모드를 바꾸는 중"]);
+  // 확정 쪽 까닭은 서버가 COUNTING 단계에 싣는다
+  const c = closeView(withClose(closeOf("COUNTING", { blockers: ["NOT_COUNTED", "NO_REASON", "STOCK_MOVED", "OPEN_ALERTS"] })));
+  eq(c.blockerTexts, ["세지 않은 상품이 있음 — 센 수량을 넣고 [저장]하세요", "차이 사유가 없는 상품이 있음 — 사유를 고르고 [저장]한 뒤 [확정]하세요",
+    "센 뒤 재고가 바뀜 — 그 상품을 다시 세어 [저장]하세요", "처리할 알림이 있음"]);
+  eq(c.canOpenCounting, false);
+});
+
+test("close: countPayload", () => {
+  const r = (product_id, text, extra = {}) => ({ product_id, text, qtyTouched: true, reason: "", note: "", touched: true, ...extra });
+  eq(countPayload([r(1, ""), r(2, "0"), r(3, "5", { pairTouched: true, reason: "LOST" }), r(4, "9", { touched: false })]),
+    { items: [{ product_id: 1, counted_qty: null }, { product_id: 2, counted_qty: 0 }, { product_id: 3, counted_qty: 5, reason: "LOST", note: null }] });
+  ok(countPayload([r(1, "-1")]).error, "음수");
+  ok(countPayload([r(1, "1.5")]).error, "소수");
+  ok(countPayload([r(1, "3", { pairTouched: true, reason: "OTHER" })]).error, "OTHER 메모 없음");
+  eq(countPayload([r(1, "3", { pairTouched: true, reason: "OTHER", note: "상자 터짐" })]).items[0], { product_id: 1, counted_qty: 3, reason: "OTHER", note: "상자 터짐" });
+  ok(countPayload([r(1, "3", { touched: false })]).error, "손댄 줄 없음");
+  // 수량을 안 건드린 줄은 counted_qty 칸을 뺌(저장된 수량 유지). 사유 · 메모는 한 쌍이라 건드렸으면 두 칸을 함께 보냄
+  eq(countPayload([r(1, "", { qtyTouched: false, pairTouched: true, reason: "LOST" })]), { items: [{ product_id: 1, reason: "LOST", note: null }] });
+  eq(countPayload([r(1, "", { qtyTouched: false, pairTouched: true })]), { items: [{ product_id: 1, reason: null, note: null }] });   // 사유 없음 · 빈 메모로 지움
+  eq(countPayload([r(1, "", { qtyTouched: false, pairTouched: true, note: "메모만" })]), { items: [{ product_id: 1, reason: null, note: "메모만" }] });
+  eq(countPayload([r(1, "4", { pairTouched: true, reason: "LOST" })]).items[0], { product_id: 1, counted_qty: 4, reason: "LOST", note: null });
+  // 사유 · 메모를 건드리지 않은 줄은 두 칸 다 뺌(저장된 값이 채워져 있어도)
+  eq(countPayload([r(1, "4", { reason: "LOST", note: "저장된 메모" })]).items[0], { product_id: 1, counted_qty: 4 });
+  ok(countPayload([r(1, "", { qtyTouched: false })]).error, "아무것도 건드리지 않았으면 보낼 것 없음");
+  ok(countPayload([]).error, "빈 목록");
+});
+
+test("close: recountWarning", () => {
+  eq(RECOUNT_WARN_PRODUCTS, 3);
+  ok(RECOUNT_WARN_TEXT.includes("[저장]") && RECOUNT_WARN_TEXT.includes("[확정]"), "다시 센 뒤 할 일을 알려 줌");
+  const d = (n) => Array.from({ length: n }, (_, i) => ({ product_id: i, counted: true, has_diff: true }));
+  eq(recountWarning(d(2)), false);
+  eq(recountWarning(d(3)), true);
+  eq(recountWarning([...d(2), { product_id: 9, counted: true, has_diff: false }]), false);
+});
+
+test("close: 마감 중이면 작업 모드 버튼 꺼짐 · 409 CLOSING 글", () => {
+  const s = withClose(closeOf("COUNTING"));
+  eq(runModeButton(s).disabled, true);
+  eq(runModeButton(s).note, "마감 중이라 할 수 없습니다.");
+  ok(!runModeButton(withClose(closeOf("CONFIRMED"))).disabled, "끝난 마감은 켬");
+  ok(!runModeButton(withClose(null)).disabled, "마감 없음은 켬");
+  eq(applyRunModeReply(withClose(null), 409, { code: "CLOSING", message: "m", detail: null }).runModeError, "마감 중이라 할 수 없습니다.");
+  eq(applyRunModeReply(withClose(null), 409, { code: "IDEMPOTENCY_CONFLICT" }).runModeError, "같은 요청이 다른 내용으로 이미 쓰였습니다.");
+});
+
+test("close: confirmAlertRows", () => {
+  const body = { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NOT_COUNTED", product_ids: [1] },
+    { code: "OPEN_ALERTS", alerts: [{ alert_id: 5, code: "NEGATIVE_STOCK", message: "음수" }] }] } };
+  eq(confirmAlertRows(body), [{ alert_id: 5, code: "NEGATIVE_STOCK", message: "음수", resolution: "" }]);
+  eq(confirmAlertRows({ code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NOT_COUNTED" }] } }), []);
+  eq(confirmAlertRows(null), []);
+});
+
+test("close: closeAlertRowView (알림 처리 창 줄을 현황 알림으로 구별, I1)", () => {
+  const full = (id, product_id, message) => ({ alert_id: id, level: "ERROR", code: "NEGATIVE_STOCK", message, product_id, robot_id: null, created_at: "2026-12-16T19:00:00" });
+  const s = { ...initialState(), products: [{ product_id: 3, name: "사과" }, { product_id: 5, name: "배" }],
+    alerts: [full(1, 3, "stock 3 -2"), full(2, 5, "stock 5 -1")] };
+  const a = closeAlertRowView(s, { alert_id: 1, code: "NEGATIVE_STOCK", message: "stock 3 -2", resolution: "" });
+  const b = closeAlertRowView(s, { alert_id: 2, code: "NEGATIVE_STOCK", message: "stock 5 -1", resolution: "" });
+  ok(a.text.includes("사과") && b.text.includes("배"), "줄마다 상품이 다름");
+  ok(a.text !== b.text);
+  eq(a.raw, "stock 3 -2");
+  eq(b.raw, "stock 5 -1");
+  // 현황에 없으면 받은 줄로
+  const lone = closeAlertRowView(initialState(), { alert_id: 9, code: "LATE_REPORT", message: "raw late", resolution: "" });
+  eq(lone.text, "늦은 보고: 운반 건 보고가 늦게 왔습니다. 카드 상태가 맞으면 따로 할 일은 없습니다.");
+  eq(lone.raw, "raw late");
+});
+
+test("close: countRowState (사유가 필요한 줄을 알려 줌)", () => {
+  eq(countRowState(undefined), "");
+  eq(countRowState({ counted: false, has_diff: false }), "아직 안 셈");
+  eq(countRowState({ counted: true, has_diff: false }), "센 값 저장됨");
+  eq(countRowState({ counted: true, has_diff: true, reason: null }), "센 값 저장됨 · 차이 있음 · 사유 필요");
+  eq(countRowState({ counted: true, has_diff: true, reason: "DAMAGE_FOUND" }), "센 값 저장됨 · 차이 있음 · 사유 저장됨");
+});
+
+test("close: closeErrorText 확정 막힘에 상품 이름과 할 일", () => {
+  const names = { 2: "자유시간 Mini", 3: "M&M's" };
+  eq(closeErrorText(409, { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NO_REASON", product_ids: [2, 3] }] } }, names),
+    "차이 사유가 없는 상품: 자유시간 Mini, M&M's — 사유를 고르고 [저장]한 뒤 [확정]하세요");
+  eq(closeErrorText(409, { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NOT_COUNTED", product_ids: [7] }] } }, names),
+    "세지 않은 상품: 상품 7 — 센 수량을 넣고 [저장]하세요");
+  eq(closeErrorText(409, { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NO_REASON", product_ids: [2] }] } }),
+    "차이 사유가 없는 상품: 상품 2 — 사유를 고르고 [저장]한 뒤 [확정]하세요");
+});
+
+test("close: closeErrorText", () => {
+  eq(closeErrorText(409, { code: "TEST_MODE" }), "시험 모드에서는 마감하지 않습니다");
+  eq(closeErrorText(409, { code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "IN_FLIGHT", trip_ids: [1] }, { code: "HOLD_SETTLING", wait_s: 4 }] } }),
+    "진행 중인 운반 건이 있음 · 늦은 보고를 기다리는 중(4초)");
+  ok(closeErrorText(0, null).includes("서버에 닿지"), "망 오류");
+  ok(closeErrorText(400, { code: "BAD_REQUEST" }).includes("BAD_REQUEST") === false, "내부 코드를 화면에 쓰지 않음");
+});
+
+test("close: 새 마감이면 앞 마감 입력을 버림 (keepDrafts)", () => {
+  const d = { 1: { text: "5", touched: true } };
+  eq(keepDrafts(d, 7, 7), d);
+  eq(keepDrafts(d, 7, 8), {});
+  eq(keepDrafts(d, null, 8), {});
+});
+
+test("close: 실사 중에는 재고 수를 숨김 (stockText)", () => {
+  const stock = { type: "stock", data: { items: [{ product_id: 1, name: "미니멘토스", stock_qty: 12, available_qty: 12 }] } };
+  let s = applyMessage(withClose(closeOf("COUNTING")), stock);
+  eq(stockText(s), "재고: 실사 중에는 재고 수를 숨깁니다");
+  for (const ph of ["WAIT_HOLD", "WAITING", "CONFIRMED", "CANCELLED"]) eq(stockText(applyMessage(withClose(closeOf(ph)), stock)), "재고: 미니멘토스 12");
+  eq(stockText(applyMessage(withClose(null), stock)), "재고: 미니멘토스 12");
+  eq(stockText(initialState()), "");   // 상품 없음
+});
+
+test("close: 마감이 끝나면 작업 모드 낡은 오류를 비움", () => {
+  const err = (s) => applyRunModeReply(s, 409, { code: "CLOSING" });
+  let s = err(withClose(closeOf("COUNTING")));
+  eq(s.runModeError, "마감 중이라 할 수 없습니다.");
+  const upd = (ph) => applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", close: closeOf(ph) } });
+  eq(upd("COUNTING").runModeError, "마감 중이라 할 수 없습니다.");   // 아직 진행 중
+  eq(upd("CONFIRMED").runModeError, "");
+  eq(upd("CANCELLED").runModeError, "");
+  const other = applyRunModeReply(withClose(closeOf("COUNTING")), 0, null);   // 마감과 무관한 오류도 마감이 끝나면 지움
+  eq(applyMessage(other, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", close: closeOf("CONFIRMED") } }).runModeError, "");
+});
+
+test("close: 시작 요청 키는 망 오류 뒤 같은 상태에서만 다시 쓰고, 마감이 바뀌면 새 키 (R-01)", () => {
+  const none = closeStartSig(null);
+  const k1 = closeRequestKey(null, none, () => "K-1");
+  eq(closeRequestKey({ ...k1, retry: true }, closeStartSig(null), () => "K-2").key, "K-1");   // 망 오류 · 503 뒤, 바뀐 것 없음 = 같은 키
+  eq(closeRequestKey({ ...k1, retry: false }, none, () => "K-2").key, "K-2");                 // 끝난 요청 = 새 키
+  // 시작 요청은 저장됐는데 답을 잃음 -> 다른 탭이 그 마감(7)을 취소 -> 이 탭이 취소된 마감을 보고 다시 [마감 시작]
+  const lost = { ...k1, retry: true };
+  const seen = closeStartSig(closeOf("CANCELLED"));
+  ok(seen !== none, "마지막으로 본 마감 번호가 시그에 들어감");
+  eq(closeRequestKey(lost, seen, () => "K-3").key, "K-3");
+  eq(closeRequestKey(lost, closeStartSig(closeOf("CANCELLED", { close_id: 8 })), () => "K-4").key, "K-4");
+  eq(closeStartSig(closeOf("CONFIRMED")), "start:7");
+});
+
+test("close: 실사 안내는 직접 세기 · 0의 뜻 · 저장 → 확정 순서를 알려 줌", () => {
+  ok(COUNT_GUIDE_TEXT.includes("직접 세어"), "선반에서 직접 셈");
+  ok(COUNT_GUIDE_TEXT.includes("0은"), "0의 뜻");
+  ok(COUNT_GUIDE_TEXT.includes("[저장]") && COUNT_GUIDE_TEXT.includes("[확정]"), "할 일 순서");
+});
+
+test("close: closeConfirmText 확정 전에 재고가 바뀔 상품을 보여 줌", () => {
+  const names = { 1: "미니멘토스", 2: "자유시간 Mini", 3: "M&M's" };
+  const counts = [{ product_id: 1, counted: true, has_diff: true }, { product_id: 2, counted: true, has_diff: false },
+    { product_id: 3, counted: true, has_diff: true }];
+  eq(closeConfirmText(counts, names, 0),
+    "마감을 확정하면 차이가 난 상품 2개(미니멘토스, M&M's)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+  eq(closeConfirmText([{ product_id: 2, counted: true, has_diff: false }], names, 0),
+    "차이가 난 상품이 없어 재고는 바뀌지 않습니다. 마감을 확정할까요?");
+  eq(closeConfirmText([{ product_id: 9, counted: true, has_diff: true }], names, 2),
+    "저장하지 않은 입력이 2줄 있습니다. 확정에는 저장한 값만 쓰입니다.\n"
+    + "마감을 확정하면 차이가 난 상품 1개(상품 9)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+});
+
+// ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
+const swOf = (phase, extra = {}) => ({ phase, from: "NORMAL", to: "TEST", blocking: [], paused_applied: false,
+  cancellable: phase === "WAITING", missing: [], ...extra });
+// mode: 운영 모드, sw: work_state.switch, role: 역할 읽기 값, close: 마감 상태
+const modeOf = (mode, { sw = null, role = "DEV", close = null, run_mode = "PAUSE" } = {}) =>
+  applyRole(applyMessage(initialState(), snap({ work_state: { system_mode: mode, central: "RUNNING", run_mode,
+    run_mode_applied: true, close, switch: sw } })), role);
+
+test("switch: applyRole은 ADMIN · DEV만 남기고 그 밖은 null", () => {
+  eq(applyRole(initialState(), "ADMIN").role, "ADMIN");
+  eq(applyRole(initialState(), "DEV").role, "DEV");
+  eq(applyRole(initialState(), "USER").role, null);
+  eq(applyRole(initialState(), undefined).role, null);
+  eq(initialState().role, null);
+});
+
+test("switch: 스냅샷 · work_state가 switch를 담고, 역할은 WS 스냅샷이 지우지 않음", () => {
+  let s = modeOf("NORMAL", { role: "ADMIN" });
+  eq(s.switch, null);
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", switch: swOf("WAITING") } });
+  eq(s.switch, swOf("WAITING"));
+  // switch 칸이 없는 work_state는 지난 값
+  eq(applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING" } }).switch, swOf("WAITING"));
+  s = applyMessage(s, snap({ work_state: { system_mode: "TEST", central: "RUNNING", switch: swOf("CONFIRMING") } }));
+  eq(s.switch.phase, "CONFIRMING");
+  eq(s.role, "ADMIN");   // WS 스냅샷에는 역할이 없음: 읽어 둔 역할 그대로
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "TEST", central: "RUNNING", switch: null } });
+  eq(s.switch, null);
+  // REST 다시 읽기(계정을 붙인 스냅샷)에 role이 실려 오면 그 값
+  eq(applyMessage(s, snap({ role: "DEV" })).role, "DEV");
+});
+
+test("switch: modeButtons — 모드별 버튼 하나, 전환 · 마감 중이면 없음", () => {
+  eq(modeButtons(modeOf("NORMAL")), [{ to: "TEST", label: "시험 모드로", confirmText: SWITCH_CONFIRM_TEXT.TEST }]);
+  eq(modeButtons(modeOf("TEST")), [{ to: "NORMAL", label: "정상 운영으로", confirmText: SWITCH_CONFIRM_TEXT.NORMAL }]);
+  eq(modeButtons(modeOf("NORMAL", { sw: swOf("WAITING") })), []);
+  eq(modeButtons(modeOf("TEST", { sw: swOf("CONFIRMING", { from: "TEST", to: "NORMAL" }) })), []);
+  eq(modeButtons(modeOf("NORMAL", { close: { close_id: 1, phase: "COUNTING", blockers: [] } })), []);
+  eq(modeButtons(modeOf("NORMAL", { close: { close_id: 1, phase: "CONFIRMED", blockers: [] } })).length, 1);   // 끝난 마감은 막지 않음
+  eq(modeButtons(initialState()), []);   // 모드를 아직 모름
+});
+
+test("switch: systemModeRequest 확인 창 글 · 취소면 null", () => {
+  for (const [mode, to] of [["NORMAL", "TEST"], ["TEST", "NORMAL"]]) {
+    let shown = null;
+    eq(systemModeRequest(modeOf(mode), to, (t) => { shown = t; return true; }), { mode: to });
+    eq(shown, SWITCH_CONFIRM_TEXT[to]);
+    eq(systemModeRequest(modeOf(mode), to, () => false), null);
+  }
+  eq(SWITCH_CONFIRM_TEXT.TEST, "새 주문 접수와 새 배정을 멈춥니다. 진행 중인 작업이 끝나면 시험용 기록으로 바꿉니다.");
+  eq(SWITCH_CONFIRM_TEXT.NORMAL, "시험 작업이 모두 끝나야 바뀝니다. 바뀐 뒤에도 멈춤 상태이니 확인 목록을 본 뒤 [작업 시작]을 누르세요.");
+  // 버튼이 없는 방향 · 전환 중이면 묻지도 않고 null
+  let called = 0;
+  eq(systemModeRequest(modeOf("NORMAL"), "NORMAL", () => { called++; return true; }), null);
+  eq(systemModeRequest(modeOf("NORMAL", { sw: swOf("WAITING") }), "TEST", () => { called++; return true; }), null);
+  eq(called, 0);
+});
+
+test("switch: applySystemModeReply 202 · 오류 글", () => {
+  const s0 = modeOf("NORMAL");
+  let s = applySystemModeReply(s0, 202, { system_mode: "NORMAL", switching: swOf("PAUSING"), changed: true });
+  eq(s.switch, swOf("PAUSING")); eq(s.switchError, "");
+  eq(modeButtons(s), []);
+  // WS가 먼저 더 나중 단계를 알렸으면 202 본문으로 되돌리지 않음
+  s = applySystemModeReply(applyMessage(s0, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", switch: swOf("WAITING") } }),
+    202, { system_mode: "NORMAL", switching: swOf("PAUSING"), changed: true });
+  eq(s.switch.phase, "WAITING");
+  eq(applySystemModeReply(s0, 202, { system_mode: "NORMAL", switching: null, changed: false }).switch, null);
+  const err = (status, body) => applySystemModeReply(s0, status, body).switchError;
+  eq(err(403, { code: "NOT_DEV" }), "개발자 계정만 할 수 있습니다.");
+  eq(err(403, { code: "NOT_ADMIN" }), "관리자만 할 수 있습니다.");
+  eq(err(404, { code: "UNKNOWN_ACCOUNT" }), "계정을 찾지 못했습니다.");
+  eq(err(409, { code: "MODE_SWITCHING" }), SWITCHING_TEXT);
+  eq(err(409, { code: "CLOSING" }), "마감 중이라 할 수 없습니다.");
+  eq(err(409, { code: "IDEMPOTENCY_CONFLICT" }), "같은 요청이 다른 내용으로 이미 쓰였습니다.");
+  for (const reason of ["NO_TEST_DB", "TEST_DB_UNREACHABLE", "SAME_DB"]) {
+    const t = err(409, { code: "SWITCH_UNAVAILABLE", detail: { reason } });
+    ok(t.includes("시험용 기록") && !/DB|fleet|central|bridge/.test(t), t);
+  }
+  eq(err(503, { code: "BUSY" }), "서버가 바쁩니다.");
+  eq(err(0, null), "서버에 닿지 못했습니다.");
+});
+
+test("switch: switchView 단계 글 · 막는 운반 건 줄 · 빠진 쪽 글", () => {
+  eq(switchView(modeOf("NORMAL")), null);
+  for (const phase of ["PAUSING", "WAITING", "SWITCHING", "CONFIRMING"]) {
+    eq(switchView(modeOf("NORMAL", { sw: swOf(phase) })).phaseText, SWITCH_PHASE_TEXT[phase]);
+  }
+  const v = switchView(modeOf("NORMAL", { sw: swOf("WAITING", { blocking: [
+    { trip_id: "T-1", status: "FILLING", reason: null },
+    { trip_id: "T-2", status: "HELD", reason: "ARM_FAULT" },
+    { trip_id: "T-3", status: "FILLING_PAUSE", reason: "PICK_FAILED" }] }) }));
+  eq(v.fromTo, "정상 운영 → 시험 모드");
+  eq(v.rows, [{ tripId: "T-1", statusText: "담는 중", reasonText: null },
+    { tripId: "T-2", statusText: "주문 처리 보류", reasonText: "보류 · 팔 장애" },
+    { tripId: "T-3", statusText: "담기 일시 중지", reasonText: "집기 실패" }]);
+  eq(v.canCancel, true); eq(v.missingTexts, []); eq(v.stuck, false);
+  const c = switchView(modeOf("TEST", { sw: swOf("CONFIRMING", { from: "TEST", to: "NORMAL", missing: ["central", "fleet"] }) }));
+  eq(c.fromTo, "시험 모드 → 정상 운영");
+  eq(c.canCancel, false);
+  eq(c.missingTexts, [SWITCH_MISSING_TEXT.central, SWITCH_MISSING_TEXT.fleet]);
+  eq(c.stuck, false);
+  const b = switchView(modeOf("NORMAL", { sw: swOf("SWITCHING", { missing: ["bridge"] }) }));
+  eq(b.missingTexts, [SWITCH_MISSING_TEXT.bridge]);
+  eq(b.stuck, true);
+  eq(SWITCH_MISSING_TEXT, { central: "주문 처리 프로그램을 다시 켜세요",
+    fleet: "로봇 모드 전환이 끝났는지 확인하지 못했습니다. 알림 목록을 확인하세요",
+    bridge: "모드 전환이 중간에 멈췄습니다. 실행 안내의 '다시 켜기'대로 서버를 다시 켜세요" });
+  // 모르는 빠진 쪽 이름은 화면에 내지 않음(내부 이름)
+  eq(switchView(modeOf("NORMAL", { sw: swOf("CONFIRMING", { missing: ["other"] }) })).missingTexts, []);
+  // 모르는 단계도 빈 글이 아님
+  ok(switchView(modeOf("NORMAL", { sw: swOf("ENTRY_CLOSE") })).phaseText.length > 0);
+});
+
+test("switch: 전환 중이면 [작업 시작] 꺼짐 · 409 MODE_SWITCHING 글", () => {
+  const s = modeOf("NORMAL", { sw: swOf("WAITING") });
+  const b = runModeButton(s);
+  eq(b.label, "작업 시작"); eq(b.disabled, true); eq(b.note, SWITCHING_TEXT);
+  eq(runModeButton(modeOf("NORMAL")).disabled, undefined);
+  eq(applyRunModeReply(modeOf("NORMAL"), 409, { code: "MODE_SWITCHING" }).runModeError, SWITCHING_TEXT);
+  eq(SWITCHING_TEXT, "운영 모드를 바꾸는 중이라 할 수 없습니다.");
+});
+
+test("switch: 전환이 끝나면 낡은 전환 · 작업 모드 오류를 지움", () => {
+  let s = applySystemModeReply(modeOf("NORMAL", { sw: swOf("WAITING") }), 409, { code: "MODE_SWITCHING" });
+  s = applyRunModeReply(s, 409, { code: "MODE_SWITCHING" });
+  eq([s.switchError, s.runModeError], [SWITCHING_TEXT, SWITCHING_TEXT]);
+  s = applyMessage(s, { type: "work_state", data: { system_mode: "TEST", central: "RUNNING", switch: null } });
+  eq([s.switchError, s.runModeError], ["", ""]);
+});
+
+test("switch: testBanner는 시험 모드에서만", () => {
+  eq(testBanner(modeOf("TEST")), { text: TEST_BANNER_TEXT });
+  eq(TEST_BANNER_TEXT, "시험 모드");
+  eq(testBanner(modeOf("NORMAL")), null);
+  eq(testBanner(initialState()), null);
+});
+
+test("switch: 역할별 숨김 — [시험 모드로]는 DEV, [정상 운영으로]는 ADMIN · DEV, 역할을 모르면 둘 다 숨김", () => {
+  eq(modeButtons(modeOf("NORMAL", { role: "DEV" })).map(b => b.label), ["시험 모드로"]);
+  eq(modeButtons(modeOf("NORMAL", { role: "ADMIN" })), []);
+  eq(modeButtons(modeOf("TEST", { role: "ADMIN" })).map(b => b.label), ["정상 운영으로"]);
+  eq(modeButtons(modeOf("TEST", { role: "DEV" })).map(b => b.label), ["정상 운영으로"]);
+  eq(modeButtons(modeOf("NORMAL", { role: null })), []);
+  eq(modeButtons(modeOf("TEST", { role: null })), []);
+  eq(modeButtons(modeOf("TEST", { role: "USER" })), []);   // applyRole이 null로 바꿈
+  eq(modeButtons(modeOf("TEST", { role: "DEV", sw: swOf("WAITING", { from: "TEST", to: "NORMAL" }) })), []);
+  // 숨긴 버튼은 요청도 만들지 않음
+  eq(systemModeRequest(modeOf("NORMAL", { role: "ADMIN" }), "TEST", () => true), null);
+});
+
+test("switch: cancelRequest — 전환 중 · 취소 가능 · 역할이 맞을 때만, 확인 창 글", () => {
+  const w = modeOf("NORMAL", { sw: swOf("WAITING") });
+  let shown = null;
+  eq(cancelRequest(w, (t) => { shown = t; return true; }), {});
+  eq(shown, SWITCH_CANCEL_CONFIRM_TEXT);
+  eq(cancelRequest(w, () => false), null);
+  eq(cancelRequest(modeOf("NORMAL", { sw: swOf("WAITING"), role: "ADMIN" }), () => true), {});
+  // 역할 없음 · ② 밖(취소 불가) · 전환 없음
+  eq(cancelRequest(modeOf("NORMAL", { sw: swOf("WAITING"), role: null }), () => true), null);
+  eq(cancelRequest(modeOf("NORMAL", { sw: swOf("SWITCHING") }), () => true), null);
+  eq(cancelRequest(modeOf("NORMAL"), () => true), null);
+});
+
+test("switch: applyCancelReply — 202는 전환 비움, 409 둘은 사람 말, 앞 글은 지움", () => {
+  const w = { ...modeOf("NORMAL", { sw: swOf("WAITING") }), switchError: "옛 글" };
+  const ok202 = applyCancelReply(w, 202, { system_mode: "NORMAL", switching: null, canceled: true });
+  eq([ok202.switch, ok202.switchError], [null, ""]);
+  eq(applyCancelReply(w, 409, { code: "NOT_CANCELLABLE" }).switchError, "이미 기록을 바꾸기 시작해 그만둘 수 없습니다.");
+  eq(applyCancelReply(w, 409, { code: "NOT_SWITCHING" }).switchError, "그만둘 전환이 없습니다.");
+  eq(applyCancelReply(w, 409, { code: "NOT_CANCELLABLE" }).switch, w.switch);
+  eq(applyCancelReply(w, 0, null).switchError, SWITCH_ERROR_TEXT.NETWORK);
+  eq(applyCancelReply(w, 403, { code: "NOT_DEV" }).switchError, SWITCH_ERROR_TEXT.NOT_DEV);
+  eq(SWITCH_CANCEL_ERROR_TEXT.NOT_CANCELLABLE, "이미 기록을 바꾸기 시작해 그만둘 수 없습니다.");
+});
+
+test("close: 전환 중에는 [마감 시작]이 꺼짐", () => {
+  eq(closeView(modeOf("NORMAL", { sw: swOf("WAITING") })).canStart, false);
+  eq(closeView(modeOf("NORMAL")).canStart, true);
+});
+
+test("switch: role이 null · 없는 스냅샷은 읽어 둔 역할을 지킴, 값이 있으면 갱신", () => {
+  const s = modeOf("NORMAL", { role: "DEV" });
+  const n = applyMessage(s, snap({ role: null }));
+  eq(n.role, "DEV");
+  eq(modeButtons(n).length, 1);
+  eq(applyMessage(s, snap()).role, "DEV");
+  eq(applyMessage(s, snap({ role: "ADMIN" })).role, "ADMIN");
+});
+
+// ---- 시험 → 정상 ② 시험 건 [중단] (TM-03) ----
+test("abort: [중단] 줄은 DEV · 시험 → 정상 · ②일 때만 보임", () => {
+  const w = (from, phase, role) => modeOf(from, { sw: swOf(phase, { from, to: from === "TEST" ? "NORMAL" : "TEST" }), role });
+  eq(abortRowsVisible(w("TEST", "WAITING", "DEV")), true);
+  eq(abortRowsVisible(w("NORMAL", "WAITING", "DEV")), false);       // 방향
+  eq(abortRowsVisible(w("TEST", "PAUSING", "DEV")), false);         // 단계
+  eq(abortRowsVisible(w("TEST", "SWITCHING", "DEV")), false);
+  eq(abortRowsVisible(w("TEST", "WAITING", "ADMIN")), false);       // 역할
+  eq(abortRowsVisible(w("TEST", "WAITING", null)), false);
+  eq(abortRowsVisible(modeOf("TEST")), false);                      // 전환 없음
+});
+
+test("abort: abortPayload 칸 이름은 abort_trip.py confirm과 같은 다섯", () => {
+  const s = applyMessage(modeOf("TEST"), { type: "robots", data: { robots: [
+    { robot_id: "arm_right", kind: "ARM", trip_id: "T-1" }, { robot_id: "arm_left", kind: "ARM", trip_id: "T-1" },
+    { robot_id: "arm_ship", kind: "ARM", trip_id: "T-1" }, { robot_id: "pode_1", kind: "POD", trip_id: "T-1" }] } });
+  const p = abortPayload({ accountId: 3, tripId: "T-1", checked: true, stage: "PLAN", note: "  계획 실패함 " }, s);
+  eq(p, { account_id: 3, trip_id: "T-1", via: "button",
+    confirm: { method: "button", stage: "PLAN", note: "계획 실패함", arm: "arm_left,arm_right", statement: ABORT_STATEMENT } });
+  eq(Object.keys(p.confirm).sort(), ["arm", "method", "note", "stage", "statement"]);
+  // 이어진 팔이 없으면 빈 글
+  eq(abortPayload({ accountId: 3, tripId: "T-9", checked: true, stage: "UNKNOWN", note: "12345" }, s).confirm.arm, "");
+});
+
+test("abort: abortPayload 오류 — 확인 안 함 · 단계 없음 · 사유 4글자", () => {
+  const s = modeOf("TEST");
+  const f = { accountId: 3, tripId: "T-1", checked: true, stage: "PLAN", note: "12345" };
+  eq(abortPayload({ ...f, checked: false }, s), { error: ABORT_ERROR_TEXT.CHECK });
+  eq(abortPayload({ ...f, stage: "" }, s), { error: ABORT_ERROR_TEXT.STAGE });
+  eq(abortPayload({ ...f, note: "1234" }, s), { error: ABORT_ERROR_TEXT.NOTE });
+  eq(abortPayload({ ...f, note: "  123 4  " }, s).error, undefined);   // 앞뒤 빈칸을 뺀 길이가 5
+  eq(abortPayload({ ...f, note: "    12" }, s), { error: ABORT_ERROR_TEXT.NOTE });
+});
+
+test("abort: 확인 문장 · 단계 표는 사례 파일(abort_trip.py와 같은 쪽)과 같음", async () => {
+  const c = await (await fetch("./abort_confirm_cases.json")).json();
+  eq(ABORT_STATEMENT, c.statement);
+  eq(ABORT_STAGES, c.stages);
+  eq(c.stages.length, 8);
+});
+
+test("abort: FORCE_NOT_HELD 거절은 날 코드 대신 화면 글", () => {
+  const key = abortKey("T-1");
+  let s = startCommand(modeOf("TEST"), key, "abort_trip", "R-1");
+  s = applyCommandReply(s, key, 202, {});
+  s = applyMessage(s, { type: "command_result", data: { request_id: "R-1", command: "abort_trip", target: "T-1",
+    result: "REJECTED", reason: "FORCE_NOT_HELD", detail: "" } });
+  eq(abortResultText(s, "T-1"), "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요");
+  ok(!abortResultText(s, "T-1").includes("FORCE_"));
+  eq(abortResultText(s, "T-2"), null);
+  for (const code of ["FORCE_NOT_HELD", "FORCE_UNKNOWN_ORDER"]) eq(ABORT_REJECT_TEXT[code], abortResultText(s, "T-1"));
+  // 처리됨이면 기존 글
+  const d = applyMessage(startCommand(modeOf("TEST"), key, "abort_trip", "R-2"), { type: "command_result", data: { request_id: "R-2", result: "ACCEPTED" } });
+  eq(abortResultText(d, "T-1"), "처리됨");
+});
+
+test("abort: 앞 안내에 쓸 담은 수", () => {
+  const s = applyMessage(modeOf("TEST"), { type: "trip_changed", data: { trip_id: "T-1", status: "FILLING", items: [
+    { product_id: 1, qty_ordered: 4, qty_placed: 2 }, { product_id: 2, qty_ordered: 1, qty_placed: 1 }] } });
+  eq(abortPlaced(s, "T-1"), 3);
+  eq(abortPlaced(s, "T-9"), 0);
+});
+
+// ---- 시험 화면 (7회차 C-15 TM-13, 설계 3-6): 로봇 여섯 줄, 강제 입력 · 해제 · 충전 끝내기 ----
+const rb = (robot_id, kind, mode, forced = [], extra = {}) =>
+  ({ robot_id, kind, fsm_state: "IDLE", fault: "NONE", fault_reason: "", battery: 80, x: 0, y: 0, trip_id: "", mode, forced, ...extra });
+const testOf = (robots, opts = {}) => applyMessage(modeOf("TEST", opts), { type: "robots", data: { robots } });
+
+test("test: 시험 메뉴는 시험 모드 · DEV · 전환 없음일 때만", () => {
+  eq(testMenuVisible(modeOf("TEST", { role: "DEV" })), true);
+  eq(testMenuVisible(modeOf("NORMAL", { role: "DEV" })), false);                 // 정상 운영
+  eq(testMenuVisible(modeOf("TEST", { role: "ADMIN" })), false);                 // 역할
+  eq(testMenuVisible(modeOf("TEST", { role: null })), false);
+  eq(testMenuVisible(modeOf("TEST", { role: "DEV", sw: swOf("WAITING", { from: "TEST", to: "NORMAL" }) })), false);   // 전환 중
+  eq(testMenuVisible(initialState()), false);
+});
+
+test("test: FORCE_KEYS는 사례 파일(서버 FORCE_KEYS와 같은 쪽)과 같음", async () => {
+  const cases = await (await fetch("./force_keys_cases.json")).json();
+  eq(FORCE_KEYS, cases);
+  ok(cases.some(c => c.rule === "empty"), "PAUSED 값 없음 규칙");
+});
+
+test("test: testRows는 늘 여섯 줄(pode1 ~ pode3, arm_left, arm_right, arm_ship)", () => {
+  const rows = testRows(testOf([rb("pode2", "POD", "TEST", ["nav_fail", "ERROR"]), rb("arm_ship", "ARM", "NORMAL")]));
+  eq(rows.map(r => r.robotId), ["pode1", "pode2", "pode3", "arm_left", "arm_right", "arm_ship"]);
+  const p2 = rows[1];
+  eq([p2.modeText, p2.stateText, p2.forcedTexts], ["시험 모드", "대기", ["이동 실패", "고장"]]);
+  eq(p2.choices, [{ kind: "CONDITION", key: "nav_fail", rule: "int>=1" }, { kind: "STATE", key: "ERROR", rule: "any" }]);
+  eq(rows[5].modeText, "정상 운영");
+  // 상태를 받지 못한 로봇도 줄은 있음
+  eq([rows[0].modeText, rows[0].stateText, rows[0].forcedTexts], ["모름", "상태를 받지 못함", []]);
+});
+
+test("test: testRows 고르기 표는 로봇별로 FORCE_KEYS 그대로", () => {
+  const rows = testRows(testOf([]));
+  const by = Object.fromEntries(rows.map(r => [r.robotId, r.choices.map(c => `${c.kind}:${c.key}:${c.rule}`)]));
+  eq(by.arm_left, ["STATE:ERROR:any", "STATE:PAUSED:empty", "CONDITION:hide_kind:one_of:choco_bar,mentos,choco_ball"]);
+  eq(by.arm_right, by.arm_left);
+  eq(by.arm_ship, ["CONDITION:swap_fail:one_of:TAKE_FULL,PUT_EMPTY"]);
+  eq(by.pode3, ["CONDITION:nav_fail:int>=1", "STATE:ERROR:any"]);
+});
+
+test("test: 줄 버튼 — 조건 · 상태는 표에 있을 때, 해제는 모두, 충전 끝내기는 Pode만", () => {
+  const rows = testRows(testOf([]));
+  const by = Object.fromEntries(rows.map(r => [r.robotId, r.buttons.map(b => b.label)]));
+  eq(by.pode1, ["조건 넣기", "상태 넣기", "강제 해제", "충전 끝내기"]);
+  eq(by.arm_left, ["조건 넣기", "상태 넣기", "강제 해제"]);
+  eq(by.arm_ship, ["조건 넣기", "강제 해제"]);
+});
+
+test("test: forced의 모르는 키는 날 이름 대신 화면 말", () => {
+  const [p1] = testRows(testOf([rb("pode1", "POD", "TEST", ["battery"])]));
+  eq(p1.forcedTexts, ["그 밖의 강제 값"]);
+  ok(!p1.forcedTexts.join("").includes("battery"));
+  const [, , , al] = testRows(testOf([rb("arm_left", "ARM", "TEST", ["PAUSED", "hide_kind"])]));
+  eq(al.forcedTexts, ["일시 정지", "상품 숨기기"]);
+});
+
+test("test: forceConfirm — 대상 · 지금 값 → 바꿀 값", () => {
+  const rows = testRows(testOf([rb("pode1", "POD", "TEST", ["ERROR"]), rb("arm_left", "ARM", "TEST"), rb("arm_ship", "ARM", "TEST")]));
+  eq(forceConfirm(rows[0], "CONDITION", "nav_fail", "2"), { target: "pode1", nowText: "고장", nextText: "이동 실패 2회" });
+  eq(forceConfirm(rows[3], "STATE", "PAUSED", ""), { target: "arm_left", nowText: "없음", nextText: "일시 정지" });
+  eq(forceConfirm(rows[3], "STATE", "ERROR", "집게 고장 흉내"), { target: "arm_left", nowText: "없음", nextText: "고장 · 집게 고장 흉내" });
+  const prods = [{ kind: "mentos", name: "미니멘토스 레인보우" }, { kind: "choco_ball", name: "M&M's" }];
+  eq(forceConfirm(rows[3], "CONDITION", "hide_kind", "choco_ball", prods).nextText, "상품 숨기기 · M&M's");
+  eq(forceConfirm(rows[3], "CONDITION", "hide_kind", "mentos").nextText, "상품 숨기기 · mentos");
+  eq(forceConfirm(rows[5], "CONDITION", "swap_fail", "TAKE_FULL").nextText, "교환 실패 · 찬 바구니 빼기");
+  eq(forceConfirm(rows[0], "CLEAR", "", ""), { target: "pode1", nowText: "고장", nextText: "강제 값 없음" });
+});
+
+test("test: forceConfirm 규칙 밖은 오류 (nav_fail 0 · 정수 아님 · PAUSED 값 · 목록 밖 · 표에 없는 키 · CLEAR 값)", () => {
+  const rows = testRows(testOf([]));
+  const err = (r, k, key, v) => forceConfirm(r, k, key, v).error;
+  ok(err(rows[0], "CONDITION", "nav_fail", "0"), "nav_fail 0");
+  ok(err(rows[0], "CONDITION", "nav_fail", ""), "nav_fail 빈 값");
+  ok(err(rows[0], "CONDITION", "nav_fail", "1.5"), "nav_fail 소수");
+  ok(err(rows[0], "CONDITION", "nav_fail", "-1"), "nav_fail 음수");
+  ok(err(rows[3], "STATE", "PAUSED", "x"), "PAUSED는 값 없이");
+  ok(err(rows[3], "CONDITION", "hide_kind", "mygummy"), "hide_kind 목록 밖");
+  ok(err(rows[5], "STATE", "ERROR", "사유"), "출고 팔에는 상태 키 없음");
+  ok(err(rows[0], "CONDITION", "hide_kind", "mentos"), "Pode에는 hide_kind 없음");
+  ok(err(rows[0], "CLEAR", "", "x"), "CLEAR는 값 없이");
+  eq(err(rows[0], "CONDITION", "nav_fail", "3"), undefined);
+  eq(err(rows[0], "STATE", "ERROR", ""), undefined);   // ERROR는 아무 값(빈 값도)
+});
+
+test("test: forcePayload · chargeEndPayload 칸", () => {
+  eq(forcePayload(900, "pode1", "CONDITION", "nav_fail", " 2 "), { account_id: 900, robot_id: "pode1", kind: "CONDITION", key: "nav_fail", value: "2" });
+  eq(forcePayload(900, "arm_left", "STATE", "PAUSED", ""), { account_id: 900, robot_id: "arm_left", kind: "STATE", key: "PAUSED", value: "" });
+  eq(forcePayload(900, "pode1", "CLEAR", "nav_fail", "3"), { account_id: 900, robot_id: "pode1", kind: "CLEAR", key: "", value: "" });
+  eq(chargeEndPayload(900, "pode2"), { account_id: 900, robot_id: "pode2" });
+  eq(chargeEndConfirm(testRows(testOf([rb("pode2", "POD", "TEST")]))[1]), { target: "pode2", nowText: "대기", nextText: "충전 끝" });
+});
+
+test("test: 거절 둘 — NOT_TEST_MODE · ROBOT_REJECTED는 화면 말", () => {
+  const key = testKey("pode1");
+  const sent = (rid) => applyCommandReply(startCommand(modeOf("TEST"), key, "force_input", rid), key, 202, {});
+  const result = (s, rid, reason, detail) => applyMessage(s, { type: "command_result", data: { request_id: rid, command: "force_input",
+    target: "pode1", result: "REJECTED", reason, detail } });
+  eq(testResultText(result(sent("R-1"), "R-1", "NOT_TEST_MODE", "system mode is NORMAL"), "pode1"), "로봇이 아직 시험 모드로 바뀌지 않았습니다");
+  eq(testResultText(result(sent("R-2"), "R-2", "ROBOT_REJECTED", "NOT_FOUND unknown CONDITION nav_fail='0'"), "pode1"),
+    "로봇이 거절했습니다: 받지 않는 키나 값");
+  eq(testResultText(result(sent("R-3"), "R-3", "ROBOT_REJECTED", "NOT_TEST_MODE mode is NORMAL"), "pode1"),
+    "로봇이 거절했습니다: 로봇이 시험 모드가 아님");
+  const odd = testResultText(result(sent("R-4"), "R-4", "ROBOT_REJECTED", "WEIRD_CODE something"), "pode1");
+  ok(odd.startsWith("로봇이 거절했습니다: 알 수 없는 사유"), odd);
+  ok(!/mode is|unknown CONDITION|something/.test(odd), odd);   // 로봇이 보낸 영어 글은 화면에 싣지 않음
+  eq(testResultText(modeOf("TEST"), "pode1"), null);
+  // 받아들여지면 기존 관리 명령 결과 글(commandView)
+  const done = applyMessage(sent("R-5"), { type: "command_result", data: { request_id: "R-5", result: "ACCEPTED" } });
+  eq(testResultText(done, "pode1"), commandView(done, key, "robot", null).text);
+  eq(testResultText(done, "pode1"), "처리됨");
+});
+
+test("test: 보내기 실패(HTTP)는 화면 말, 날 코드 없음", () => {
+  const key = testKey("arm_left");
+  const fail = (status, code) => testResultText(applyCommandReply(startCommand(modeOf("TEST"), key, "force_input", "R"), key, status,
+    code ? { code } : null), "arm_left");
+  eq(fail(404, "UNKNOWN_COMMAND"), TEST_ERROR_TEXT.UNKNOWN_COMMAND);
+  eq(fail(403, "NOT_DEV"), TEST_ERROR_TEXT.NOT_DEV);
+  eq(fail(409, "MODE_SWITCHING"), TEST_ERROR_TEXT.MODE_SWITCHING);
+  eq(fail(400, "BAD_REQUEST"), TEST_ERROR_TEXT.BAD_REQUEST);
+  eq(fail(404, "UNKNOWN_ROBOT"), TEST_ERROR_TEXT.UNKNOWN_ROBOT);
+  eq(fail(0, null), TEST_ERROR_TEXT.NETWORK);
+  eq(fail(503, "BUSY"), TEST_ERROR_TEXT.BUSY);
+  ok(fail(500, null).startsWith(TEST_ERROR_TEXT.OTHER));
+  for (const c of ["UNKNOWN_COMMAND", "NOT_DEV", "MODE_SWITCHING", "BAD_REQUEST"]) ok(!fail(400, c).includes(c), c);
+  // 보내는 중 · 기다리는 중에는 그 줄 버튼이 꺼짐
+  const s = startCommand(modeOf("TEST"), key, "force_input", "R");
+  eq(testBusy(s, "arm_left"), true);
+  eq(testBusy(s, "arm_right"), false);
+  eq(testBusy(applyCommandReply(s, key, 404, { code: "UNKNOWN_COMMAND" }), "arm_left"), false);
+});
+
+test("test: 시험 줄 명령 칸은 로봇 카드 명령 칸과 따로", () => {
+  eq(testKey("arm_left") !== "arm_left", true);
+  const s = startCommand(modeOf("TEST"), testKey("arm_left"), "force_input", "R");
+  eq(commandView(s, "arm_left", "robot", "ERROR").enabled, true);   // 카드의 [장애 처리 완료]는 그대로 켜짐
+});
+
+// ---- [운행 복귀 확인] (C-15 보완) ----
+const isoAlert = (message, at = "2026-12-16T19:00:00", id = 1, robot = "pode1") =>
+  ({ alert_id: id, level: "ERROR", code: "ROBOT_ISOLATED", message, robot_id: robot, created_at: at });
+const withAlerts = (...alerts) => ({ ...initialState(), alerts });
+test("admin: isolationZones는 격리 알림의 holds 목록을 읽음", () => {
+  const z = (m) => isolationZones(withAlerts(isoAlert(m)), "pode1");
+  eq(z("ROBOT_ERROR (FORCED ); holds ['HALL', 'WORK_DOCK']"), ["HALL", "WORK_DOCK"]);
+  eq(z("ROBOT_ERROR (FORCED ); holds []"), []);
+  eq(z("x; holds ['hall']"), null);
+  eq(z("x; holds [HALL WORK_DOCK]"), null);
+  eq(z("x; holds ['HALL'] trailing"), null);
+});
+test("admin: isolationZones 알림 없음 · 다른 Pode · 가장 늦은 알림", () => {
+  eq(isolationZones(initialState(), "pode1"), null);
+  eq(isolationZones(withAlerts(isoAlert("x; holds ['HALL']", "2026-12-16T19:00:00", 1, "pode2")), "pode1"), null);
+  eq(isolationZones(withAlerts(isoAlert("x; holds ['HALL']", "2026-12-16T19:00:00", 1), isoAlert("x; holds ['J_E']", "2026-12-16T19:05:00", 2)), "pode1"), ["J_E"]);
+  eq(isolationZones(withAlerts(isoAlert("x; holds ['J_E']", "2026-12-16T19:05:00", 2), isoAlert("x; holds ['HALL']", "2026-12-16T19:00:00", 1)), "pode1"), ["J_E"]);
+});
+test("admin: Pode ERROR 카드의 [운행 복귀 확인] 버튼", () => {
+  const robots = [{ robot_id: "pode1", kind: "POD", fault: "ERROR" }, { robot_id: "arm_left", kind: "ARM", fault: "ERROR" }, { robot_id: "pode2", kind: "POD", fault: "OUT_OF_SERVICE" }];
+  const known = { ...withAlerts(isoAlert("x; holds ['HALL']")), robots };
+  let v = commandView(known, "pode1", "robot", "ERROR");
+  eq(v.buttons[0].kind, "confirm_clear"); eq(v.buttons[0].disabled, false); eq(v.note, null);
+  v = commandView({ ...initialState(), robots }, "pode1", "robot", "ERROR");
+  eq(v.buttons[0].disabled, true); eq(v.note, CONFIRM_CLEAR_UNKNOWN);
+  ok(!commandView(known, "arm_left", "robot", "ERROR").buttons.some(b => b.kind === "confirm_clear"), "팔에는 없음");
+  eq(commandView(known, "pode2", "robot", "OUT_OF_SERVICE").buttons.map(b => b.kind), ["reinstate_empty", "reinstate_none"]);
+});
+test("admin: [운행 복귀 확인] 창 글과 본문", () => {
+  eq(confirmOf("confirm_clear", { pode: "pode1", zones: ["HALL", "WORK_DOCK"] }).lines[0],
+     "pode1 · 쥔 구역: 복도(HALL) · 작업대 도크(WORK_DOCK). 현장에서 이 구역이 비었는지 확인하세요. 확인하면 다른 Pode가 이 구역을 지나갑니다.");
+  eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).lines[0], "pode1 · 쥔 구역 없음. 운행에서 빼고 [다시 투입]을 기다립니다.");
+  eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).check, null);
+  const clearBody = sendPayload(initialState(), { command: "confirm_clear", target: "robot", key: "pode1", kind: "confirm_clear", card: { zones: ["HALL"] } }, null, 7).body;
+  eq(clearBody, { account_id: 7, robot_id: "pode1", zone_ids: ["HALL"], via: "button" });
+  eq(Object.keys(clearBody).sort(), ["account_id", "robot_id", "via", "zone_ids"]);   // 서버는 confirm 칸을 받지 않음
+});
+
+test("admin: 팔 카드는 운반 건이 없으면 보조 줄이 비고, Pode는 배터리", () => {
+  const s = applyMessage(initialState(), snap({ robots: [
+    { robot_id: "arm1", kind: "ARM", fsm_state: "IDLE", fault: "NONE", battery: 90, trip_id: null },
+    { robot_id: "pode1", kind: "POD", fsm_state: "IDLE", fault: "NONE", battery: 81.4, trip_id: null },
+    { robot_id: "pode2", kind: "POD", fsm_state: "MOVING", fault: "NONE", battery: 50, trip_id: "O-9-1" },
+  ] }));
+  eq(robotCards(s).map(r => r.sub), ["", "배터리 81%", "O-9-1"]);
 });

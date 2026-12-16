@@ -36,7 +36,7 @@ export function adminColumn(status) {
 }
 
 // ---- 작업 상태 ----
-export const MODE_TEXT = { NORMAL: "실행 중", TEST: "시험 모드" };
+export const MODE_TEXT = { NORMAL: "정상 운영", TEST: "시험 모드" };
 
 export function modeText(mode) {
   return Object.hasOwn(MODE_TEXT, mode) ? MODE_TEXT[mode] : mode;
@@ -151,16 +151,43 @@ export function commandRejectText(reason) {
   return Object.hasOwn(REJECT_REASON_TEXT, reason) ? `${REJECT_REASON_TEXT[reason]}(${reason})` : reason;
 }
 
+// 관리 명령 HTTP 오류 코드 → 말. 표에 없는 코드(상태 번호 포함)만 그대로
+export const ADMIN_ERROR_TEXT = {
+  BAD_REQUEST: "요청이 맞지 않음", NOT_ADMIN: "관리자 계정이 아님", UNKNOWN_ACCOUNT: "계정을 찾지 못함",
+  UNKNOWN_ROBOT: "로봇 이름이 아님", UNKNOWN_TRIP: "모르는 운반 건", UNKNOWN_PRODUCT: "모르는 상품",
+  IDEMPOTENCY_CONFLICT: "같은 키로 다른 내용이 이미 쓰임", MODE_SWITCHING: "운영 모드를 바꾸는 중", CLOSING: "마감 중",
+};
+export function adminErrorText(code) {
+  return Object.hasOwn(ADMIN_ERROR_TEXT, code) ? `${ADMIN_ERROR_TEXT[code]}(${code})` : code;
+}
+
 // 결과 글 한 줄: entry = {phase, reason, detail}. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙임
 export function commandText(entry) {
   if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason) + (entry.detail ? ` · ${entry.detail}` : "");
-  if (entry.phase === "error") return `보내지 못함: ${entry.reason}`;
+  if (entry.phase === "error") return `보내지 못함: ${adminErrorText(entry.reason)}`;
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
 
 export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료", resume_fill: "담기 재개", manual_ship: "수동 출고 완료",
   force_ship: "강제 출고 처리", requeue_trip: "접수됨으로 되돌림",
-  reinstate_empty: "다시 투입 · 빈 바구니", reinstate_none: "다시 투입 · 바구니 없음" };
+  reinstate_empty: "다시 투입 · 빈 바구니", reinstate_none: "다시 투입 · 바구니 없음", confirm_clear: "운행 복귀 확인" };
+// [운행 복귀 확인] (C-15 보완): 격리 알림 글의 쥔 구역을 읽지 못하면 버튼을 끄고 이 글을 보임
+export const CONFIRM_CLEAR_UNKNOWN = "쥔 구역을 알 수 없음 · 실행 안내 4절 명령줄로";
+// 구역 코드 → 화면 이름 (모르는 코드는 코드 그대로)
+export const ZONE_TEXT = { HALL: "복도", WORK_DOCK: "작업대 도크", OUT_DOCK: "출고 도크", EXPRESS: "급행 통로", J_E: "급행 동쪽 입구" };
+export function zoneText(zones) {
+  return zones.map(z => Object.hasOwn(ZONE_TEXT, z) ? `${ZONE_TEXT[z]}(${z})` : z).join(" · ");
+}
+// 격리 알림 글 끝의 "holds [ ... ]"에서 구역 코드 목록을 읽음. 끝이 이 모양이 아니거나 코드가 아니면 null
+export function parseHolds(message) {
+  if (typeof message !== "string") return null;
+  const m = /holds \[([^\]]*)\]$/.exec(message);
+  if (!m) return null;
+  if (m[1].trim() === "") return [];
+  const zones = m[1].split(",").map(x => x.trim().replace(/^(['"])(.*)\1$/, "$2"));
+  // 서버(app.py)와 같은 규칙: 코드 하나는 대문자로 시작해 32자까지, 목록은 8개까지. 넘으면 읽지 않음
+  return zones.length <= 8 && zones.every(z => /^[A-Z][A-Z0-9_]{0,31}$/.test(z)) ? zones : null;
+}
 // [보충 불가]는 resume_fill에 mark_missing을 실어 보내는 버튼 (C-03 설계 4-5)
 export const MARK_MISSING_LABEL = "보충 불가";
 // [다시 투입] 창에 덧붙는 줄: 그 Pode에 끝나지 않은 보류 건이 있을 때만(admin/state.js reinstateBlockedByHold)
@@ -311,4 +338,212 @@ export const ALERT_CODE_TEXT = {
 // 표에 없으면 코드 그대로
 export function alertCodeText(code) {
   return Object.hasOwn(ALERT_CODE_TEXT, code) ? ALERT_CODE_TEXT[code] : code;
+}
+
+// ---- 알림 본문 · 시각 (C-15 보완): 화면 말 본문 + 원문은 작은 회색 줄로 따로 ----
+// 각 글은 "{로봇} · 무엇이 일어났는지 + 관리자가 할 일". 로봇이 없으면 로봇 말을 뺌. 내부 이름 · 코드를 쓰지 않음.
+// 원칙: 알림은 열린 채 남는다. 그래서 일어난 일과 처리 순서만 쓰고, 지금 상태를 단정하거나 닫기를 시키지 않음.
+// 로봇 · 구역 이름 바로 뒤에 조사를 붙이지 않음(받침에 따라 틀려지므로 "이름 · 말"로 씀)
+const ALERT_BODY = {
+  COMMAND_UNCONFIRMED: (a, r) => `${r.to("에 보낸 ")}관리 명령의 결과를 알 수 없습니다. 카드의 상태를 확인한 뒤 필요하면 다시 누르세요.`,
+  NEGATIVE_STOCK: (a, r, p) => `${p(a)}출고로 재고가 0 아래로 내려갔습니다. 실제 재고를 세어 [반출]이나 실사로 맞추세요.`,
+  STOCK_SHIP_FAILED: (a, r, p) => `${p(a)}출고 재고를 빼지 못했습니다. 실제 재고를 확인하고 필요하면 직접 맞추세요.`,
+  LATE_REPORT: (a, r) => `${r.of()}운반 건 보고가 늦게 왔습니다. 카드 상태가 맞으면 따로 할 일은 없습니다.`,
+  LATE_COMMAND_RESULT: (a, r) => `${r.to("에 보낸 ")}관리 명령의 결과가 늦게 왔습니다. 카드 상태가 맞으면 따로 할 일은 없습니다.`,
+  DISPATCH_STALLED: (a, r) => `${r.of()}운반 건을 주문 처리 프로그램에 넘기지 못하고 있습니다(뒤 운반 건도 기다림). 주문 처리 프로그램이 켜져 있는지 확인하세요.`,
+  LOW_STOCK: (a, r, p) => `${p(a)}재고가 모자라 주문을 받지 못했습니다. 재고를 채우거나 실제 재고를 확인하세요.`,
+  CENTRAL_RESTART: () => "주문 처리 프로그램이 다시 켜졌습니다. 진행 중이던 건이 바르게 이어졌는지 확인하세요.",
+  SWAP_FAILED: (a, r) => `${r.sub()}바구니 교환에 실패했습니다. 바구니와 팔 상태를 현장에서 확인하세요.`,
+  FILL_FAILED: (a, r) => `${r.sub()}상품 담기에 실패했습니다. 팔과 바구니를 확인한 뒤 [담기 재개]를 누르세요.`,
+  ARM_STATE_LOST: (a, r) => `${r.sub()}팔의 상태를 알 수 없습니다. 팔 앱이 켜져 있는지 확인하세요.`,
+  COMM_LOST: (a, r) => `${r.sub()}통신이 끊겼습니다. 전원과 네트워크를 확인하세요.`,
+  ARM_ERROR: (a, r) => `${r.of()}팔에 고장이 났습니다. 팔을 점검하고 처리를 마친 뒤 [장애 처리 완료]를 누르세요.`,
+  RECOGNITION_SHORT: (a, r) => `${r.sub()}상품이 덜 인식되어 담을 수가 모자랍니다. 상품 놓임을 확인하세요.`,
+  ROBOT_MODE_MISMATCH: (a, r) => `${r.of()}동작 모드가 운영 모드와 다릅니다. 모드를 다시 맞추거나 로봇을 다시 켜세요.`,
+  MODE_SWITCH_INCOMPLETE: (a, r) => `${r.of()}모드 전환이 끝나지 않았습니다. 로봇 상태를 확인하고 전환을 다시 시도하세요.`,
+  RECOVERY_BLOCKED: () => "주행 관제가 다시 켜진 뒤 배정이 멈췄습니다. 로봇과 운반 건 상태를 확인하고 필요하면 관제를 다시 켜세요.",
+};
+// 로봇 말 붙이기: sub()는 "pode1 · "/"" , of()는 "pode1의 "/"", to(x)는 "pode1" + x / ""
+function robotPhrase(id) {
+  return {
+    sub: () => (id ? `${id} · ` : ""),
+    of: () => (id ? `${id}의 ` : ""),
+    to: (x) => (id ? `${id}${x}` : ""),
+  };
+}
+function productPhrase(products) {
+  return (a) => {
+    if (a.product_id == null) return "";   // 상품을 모르면 그 말을 뺌
+    const name = products.find(p => p.product_id === a.product_id);
+    return `${name && name.name ? name.name : `상품 ${a.product_id}`}의 `;
+  };
+}
+
+// 알림 한 건의 화면 말 본문. products는 이름 찾기용(선택, 없으면 상품 번호)
+export function alertBodyText(alert, products = []) {
+  const id = alert.robot_id || null;
+  if (alert.code === "ROBOT_ISOLATED") {
+    const zones = parseHolds(alert.message);
+    const forced = typeof alert.message === "string" && alert.message.includes("FORCED");
+    let t = `${id ? `${id} · ` : ""}멈춰 운행에서 빠졌습니다.`;
+    if (zones && zones.length) t += ` 쥔 구역: ${zoneText(zones)}.`;
+    t += " 처리: 현장 확인 → 카드 [운행 복귀 확인] → [다시 투입]. 카드에 두 버튼이 없으면 이미 처리된 것입니다.";
+    return forced ? t + " (시험 강제 입력)" : t;
+  }
+  if (Object.hasOwn(ALERT_BODY, alert.code)) return ALERT_BODY[alert.code](alert, robotPhrase(id), productPhrase(products));
+  return id ? `${id} · ${alertCodeText(alert.code)}` : alertCodeText(alert.code);
+}
+
+const two = (n) => String(n).padStart(2, "0");
+// 같은 날이면 "19:24:12", 아니면 "12-15 19:24" (보는 PC의 지역 시각). 해석이 안 되는 글은 그대로
+export function alertTimeText(iso, now) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const hm = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  if (d.toDateString() === now.toDateString()) return `${hm}:${two(d.getSeconds())}`;
+  return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${hm}`;
+}
+
+// ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
+// 화면 글은 모두 여기에 둔다(Ruling F14). 내부 이름 · 전문 용어를 쓰지 않음(words.test.js가 값을 검사)
+export const SWITCH_BUTTON_LABEL = { TEST: "시험 모드로", NORMAL: "정상 운영으로" };   // 키 = 바꿀 모드
+export const SWITCH_MODE_NAME = { NORMAL: "정상 운영", TEST: "시험 모드" };            // 전환 칸의 "출발 → 도착"
+// 확인 창 (설계 3-4가 정한 문구 그대로). 키 = 바꿀 모드
+export const SWITCH_CONFIRM_TEXT = {
+  TEST: "새 주문 접수와 새 배정을 멈춥니다. 진행 중인 작업이 끝나면 시험용 기록으로 바꿉니다.",
+  NORMAL: "시험 작업이 모두 끝나야 바뀝니다. 바뀐 뒤에도 멈춤 상태이니 확인 목록을 본 뒤 [작업 시작]을 누르세요.",
+};
+export const SWITCH_CANCEL_CONFIRM_TEXT = "전환을 그만둡니다. 지금 모드 그대로 멈춤 상태로 남습니다. 확인한 뒤 [작업 시작]을 누르세요.";
+export const TEST_BANNER_TEXT = "시험 모드";
+// 60초 뒤(central · fleet) · ④ 실패(bridge) 때 빠진 쪽과 할 일 (설계 3-3 (라)). 키는 work_state.switch.missing 값
+export const SWITCH_MISSING_TEXT = {
+  central: "주문 처리 프로그램을 다시 켜세요",
+  fleet: "로봇 모드 전환이 끝났는지 확인하지 못했습니다. 알림 목록을 확인하세요",
+  bridge: "모드 전환이 중간에 멈췄습니다. 실행 안내의 '다시 켜기'대로 서버를 다시 켜세요",
+};
+// 단계 글(설계에 문구 없음, 다듬기는 빼는 순서 2번). 표에 없는 단계(마감 자리 ③ · ⑤)는 SWITCH_PHASE_OTHER_TEXT
+export const SWITCH_PHASE_TEXT = {
+  PAUSING: "멈추는 중", WAITING: "진행 중인 작업이 끝나기를 기다리는 중",
+  SWITCHING: "기록을 바꾸는 중", CONFIRMING: "주문 처리와 로봇이 따라오는지 확인하는 중",
+};
+export const SWITCH_PHASE_OTHER_TEXT = "운영 모드를 바꾸는 중";
+// 전환 중 [작업 시작] · 전환 버튼 거절(409 MODE_SWITCHING)
+export const SWITCHING_TEXT = "운영 모드를 바꾸는 중이라 할 수 없습니다.";
+// 전환 요청 실패 글 (명세 3.1 거절 코드). 0 = 서버에 닿지 못함
+export const SWITCH_ERROR_TEXT = {
+  NOT_DEV: "개발자 계정만 할 수 있습니다.", NOT_ADMIN: "관리자만 할 수 있습니다.",
+  UNKNOWN_ACCOUNT: "계정을 찾지 못했습니다.", CLOSING: "마감 중이라 할 수 없습니다.",
+  IDEMPOTENCY_CONFLICT: "같은 요청이 다른 내용으로 이미 쓰였습니다.",
+  BUSY: "서버가 바쁩니다.", NETWORK: "서버에 닿지 못했습니다.", OTHER: "보내지 못했습니다.",
+};
+// 409 SWITCH_UNAVAILABLE의 reason별 글
+export const SWITCH_UNAVAILABLE_TEXT = {
+  NO_TEST_DB: "시험용 기록이 준비되지 않아 바꿀 수 없습니다. 실행 안내를 확인하세요.",
+  TEST_DB_UNREACHABLE: "시험용 기록에 연결하지 못해 바꿀 수 없습니다. 실행 안내를 확인하세요.",
+  SAME_DB: "시험용 기록이 운영 기록과 같은 곳을 가리켜 바꿀 수 없습니다. 실행 안내를 확인하세요.",
+  OTHER: "시험용 기록을 쓸 수 없어 바꿀 수 없습니다. 실행 안내를 확인하세요.",
+};
+// 전환 취소 버튼 글과 409 거절 글
+export const SWITCH_CANCEL_BUTTON_LABEL = "전환 취소";
+export const SWITCH_CANCEL_ERROR_TEXT = {
+  NOT_CANCELLABLE: "이미 기록을 바꾸기 시작해 그만둘 수 없습니다.", NOT_SWITCHING: "그만둘 전환이 없습니다.",
+};
+// 전환 중 칸 글
+export const SWITCH_PANEL_TEXT = {
+  title: "운영 모드 전환",
+  trip: (tripId) => `운반 건 ${tripId}`,
+};
+
+// ---- 시험 → 정상 전환 ②에서 남은 시험 건 [중단] (7회차 C-15 TM-03, 설계 3-3 (마)) ----
+// 확인 문장 · 단계 표는 tools/abort_trip.py의 STATEMENT · STAGES와 같아야 함(사례 파일 test/abort_confirm_cases.json을 둘이 읽음)
+export const ABORT_BUTTON_LABEL = "중단";
+export const ABORT_STATEMENT = "팔 멈춤 · 작업 구역 빔 확인";
+export const ABORT_STAGES = [
+  ["CAPTURE", "인식(캡처 · 물체 찾기)"],
+  ["PLAN", "접근 계획(IK · 경로)"],
+  ["FINE", "미세조정"],
+  ["EXECUTE", "집기 실행(접근 · 하강 · 집기)"],
+  ["TO_BASKET", "바구니로 이동"],
+  ["PLACE", "바구니에 놓기"],
+  ["RETURN", "복귀(놓은 뒤 · 실패 뒤)"],
+  ["UNKNOWN", "모름"],
+];
+export const ABORT_CHECK_TEXT = "팔이 멈추고 작업 구역이 빈 것을 눈으로 확인함";
+export const ABORT_INTRO_TEXT = (placed) => `담은 것 ${placed}개는 출고, 0개면 취소`;
+export const ABORT_DIALOG_TEXT = {
+  title: "운반 건 중단", stage: "어느 단계에서 멈춘 것으로 추측되나요?", stagePick: "단계를 고르세요",
+  note: "사유나 본 것을 적어 주세요 (5글자 이상)", send: "중단하기", cancel: "취소",
+};
+export const ABORT_ERROR_TEXT = {
+  CHECK: "팔이 멈추고 작업 구역이 빈 것을 확인해야 합니다.", STAGE: "멈춘 단계를 골라 주세요.",
+  NOTE: "사유를 5글자 이상 적어 주세요.", NETWORK: "서버에 닿지 못했습니다. 같은 창에서 다시 보내세요.",
+};
+export const ABORT_REJECT_TEXT = {
+  FORCE_NOT_HELD: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+  FORCE_UNKNOWN_ORDER: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+};
+
+// ---- 시험 화면: 강제 입력 · 해제 · 충전 끝내기 (7회차 C-15 TM-13, 설계 3-6) ----
+// 강제 입력 키 표 (명세 4.4 끝). 한 줄 = {robots, kind, key, rule}. 서버 core/admin_commands.py _FORCE_ROWS와
+// 사례 파일 test/force_keys_cases.json과 같아야 함(admin.test.js가 사례 파일과 비교).
+// rule: "int>=1" 1 이상 정수 · "any" 아무 글 · "empty" 값 없이 · "one_of:a,b" 그 값 중 하나
+export const FORCE_KEYS = [
+  { robots: ["pode1", "pode2", "pode3"], kind: "CONDITION", key: "nav_fail", rule: "int>=1" },
+  { robots: ["pode1", "pode2", "pode3"], kind: "STATE", key: "ERROR", rule: "any" },
+  { robots: ["arm_left", "arm_right"], kind: "STATE", key: "ERROR", rule: "any" },
+  { robots: ["arm_left", "arm_right"], kind: "STATE", key: "PAUSED", rule: "empty" },
+  { robots: ["arm_left", "arm_right"], kind: "CONDITION", key: "hide_kind", rule: "one_of:choco_bar,mentos,choco_ball" },
+  { robots: ["arm_ship"], kind: "CONDITION", key: "swap_fail", rule: "one_of:TAKE_FULL,PUT_EMPTY" },
+];
+// 키 화면 말(설계 3-6 "실제 키를 화면 말로"). {n}은 nav_fail 횟수
+export const FORCE_KEY_TEXT = { nav_fail: "이동 실패 {n}회", ERROR: "고장", PAUSED: "일시 정지", hide_kind: "상품 숨기기", swap_fail: "교환 실패" };
+// one_of 값의 화면 말: swap_fail = 교환 단계(Phony 요청 문서 RQ-S1). hide_kind(상품 종류)는 표 없이 상품 목록의 이름을 씀(forceValueText)
+export const FORCE_VALUE_TEXT = {
+  swap_fail: { TAKE_FULL: "찬 바구니 빼기", PUT_EMPTY: "빈 바구니 놓기" },
+};
+// 줄 버튼 네 개. 키 = 강제 입력 kind, CHARGE_END = 충전 끝내기
+export const TEST_BUTTON_LABEL = { CONDITION: "조건 넣기", STATE: "상태 넣기", CLEAR: "강제 해제", CHARGE_END: "충전 끝내기" };
+// 로봇 관제가 보낸 거절 둘. ROBOT_REJECTED의 사유는 로봇이 보낸 코드를 TEST_ROBOT_REASON_TEXT로 바꾼 말
+export const TEST_REJECT_TEXT = {
+  NOT_TEST_MODE: "로봇이 아직 시험 모드로 바뀌지 않았습니다",
+  ROBOT_REJECTED: (why) => `로봇이 거절했습니다: ${why}`,
+};
+// 로봇 거절 사유(ROBOT_REJECTED detail의 첫 낱말 = 로봇 코드). 표에 없으면 OTHER
+export const TEST_ROBOT_REASON_TEXT = {
+  NOT_FOUND: "받지 않는 키나 값", NOT_TEST_MODE: "로봇이 시험 모드가 아님", UNKNOWN_TARGET: "대상이 아님",
+  NOT_IMPLEMENTED: "로봇에 아직 없는 기능", MODE_MISMATCH: "모드가 맞지 않음", OTHER: "알 수 없는 사유",
+};
+// 보내기 실패(HTTP, 명세 3.1 시험 API 오류). 0 = 서버에 닿지 못함
+export const TEST_ERROR_TEXT = {
+  UNKNOWN_COMMAND: "시험 모드가 아니라 보낼 수 없습니다.", NOT_DEV: "개발자 계정만 할 수 있습니다.",
+  NOT_ADMIN: "관리자만 할 수 있습니다.", MODE_SWITCHING: "운영 모드를 바꾸는 중이라 할 수 없습니다.",
+  BAD_REQUEST: "표에 없는 값이라 받지 않았습니다.", UNKNOWN_ROBOT: "모르는 로봇입니다.",
+  UNKNOWN_ACCOUNT: "계정을 찾지 못했습니다.", IDEMPOTENCY_CONFLICT: "같은 요청이 다른 내용으로 이미 쓰였습니다.",
+  BUSY: "서버가 바쁩니다. 같은 창에서 다시 보내세요.", NETWORK: "서버에 닿지 못했습니다. 같은 창에서 다시 보내세요.",
+  OTHER: "보내지 못했습니다.",
+};
+// 확인 창 입력 오류(서버 표 검사와 같은 규칙)
+export const TEST_FORM_ERROR = {
+  NO_KEY: "이 로봇이 받지 않는 항목입니다.", INT: "1 이상 정수를 넣으세요.", EMPTY: "이 항목은 값을 넣지 않습니다.",
+  ONE_OF: "목록에서 값을 고르세요.", CLEAR: "강제 해제는 값을 넣지 않습니다.",
+};
+export const TEST_SCREEN_TEXT = {
+  menu: "시험", title: "로봇 강제 입력", cols: ["로봇", "모드", "상태", "강제 중", ""],
+  none: "없음", noRobot: "상태를 받지 못함", modeUnknown: "모름", otherKey: "그 밖의 강제 값",
+  cleared: "강제 값 없음", chargeEnd: "충전 끝",
+  key: "항목", value: "값", reason: "사유(적지 않아도 됨)", now: "지금", next: "바꿀 값",
+  send: "보내기", cancel: "취소",
+};
+
+// one_of 값 화면 말. hide_kind는 상품 목록(products = {kind, name}[])에서 kind로 이름을 찾고, 없으면 코드 그대로
+export function forceValueText(key, value, products = []) {
+  if (key === "hide_kind") { const p = (products || []).find(x => x.kind === value); return (p && p.name) || value; }
+  return (FORCE_VALUE_TEXT[key] || {})[value] || value;
+}
+
+// 키 화면 말. 값(nav_fail 횟수)이 없으면(로봇 forced 칸은 키만 옴) 횟수를 뺌. 모르는 키는 묶음 말(날 이름을 보이지 않음)
+export function forceKeyText(key, value) {
+  if (!Object.hasOwn(FORCE_KEY_TEXT, key)) return TEST_SCREEN_TEXT.otherKey;
+  const t = FORCE_KEY_TEXT[key];
+  return value ? t.replace("{n}", value) : t.replace(/\s*\{n\}회/, "");
 }

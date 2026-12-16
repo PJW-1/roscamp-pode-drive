@@ -139,3 +139,17 @@ def test_json_detail_with_leading_space_is_parsed(pool, conn, seeded):
     apply_event(pool, ev("RECOGNITION_SHORT", level="WARN", detail=detail), D())
     [row] = alerts(conn)
     assert row[8]["need"] == {"A": 1} and row[7] == "필요 A=1, 모자람 A=1"
+
+
+# ---- 모드 전환 ⑥ fleet 완료 신호 읽기 (7회차 C-15 TM-03, 설계 3-3 (다)) ----
+def test_mode_switched_detail_parsed():
+    from service_bridge.core.fleet_events import mode_switched_of
+    ok = ev("MODE_SWITCHED", level="INFO", detail="mode=TEST epoch=5 open_trips=3 offline=pode2")
+    assert mode_switched_of(ok) == ("TEST", 5)
+    empty_offline = ev("MODE_SWITCHED", level="INFO", detail="mode=NORMAL epoch=12 open_trips=0 offline=")
+    assert mode_switched_of(empty_offline) == ("NORMAL", 12)
+    for bad in ("", "mode=TEST", "epoch=5 open_trips=0", "mode=TEST epoch=x open_trips=0 offline=",
+                "mode= epoch=5", "mode=TEST epoch=5 garbage", "{\"mode\": \"TEST\", \"epoch\": 5}"):
+        assert mode_switched_of(ev("MODE_SWITCHED", level="INFO", detail=bad)) is None, bad
+    other = ev("MODE_SWITCH_INCOMPLETE", level="WARN", detail="mode=TEST epoch=5")
+    assert mode_switched_of(other) is None

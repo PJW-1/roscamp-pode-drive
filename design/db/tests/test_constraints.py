@@ -5,7 +5,7 @@ import psycopg
 import pytest
 from psycopg import errors
 
-from helpers import ledger, make_account, make_order, make_product
+from helpers import ledger, lock_7001, make_account, make_order, make_product
 
 BAD = (errors.CheckViolation, errors.NotNullViolation)
 
@@ -67,13 +67,17 @@ def test_value_lists_reject_unknown(conn, name):
     acc, pid, order_id, _ = _base(conn)
     sql = ROW_SQL[name][0]
     with pytest.raises(errors.CheckViolation):
-        conn.execute(sql, {"v": UNKNOWN[name], "acc": acc, "order": order_id, "pid": pid})
+        with conn.transaction():
+            lock_7001(conn)                                  # 마감 시작은 7001 배타를 쥐고 와야 하므로 CHECK만 본다
+            conn.execute(sql, {"v": UNKNOWN[name], "acc": acc, "order": order_id, "pid": pid})
 
 
 @pytest.mark.parametrize("name", sorted(ROW_SQL))
 def test_value_lists_accept_known(conn, name):
     acc, pid, order_id, _ = _base(conn)
-    conn.execute(ROW_SQL[name][0], {"v": GOOD[name], "acc": acc, "order": order_id, "pid": pid})
+    with conn.transaction():
+        lock_7001(conn)
+        conn.execute(ROW_SQL[name][0], {"v": GOOD[name], "acc": acc, "order": order_id, "pid": pid})
 
 
 def _raw_ledger(conn, **cols):
@@ -175,19 +179,31 @@ def test_stock_close_finished_iff_not_in_progress(conn):
 def test_ops_resume_has_no_starter_and_cannot_cancel(conn):
     acc, *_ = _base(conn)
     with pytest.raises(errors.CheckViolation):
-        conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'OPS_RESUME')", (acc,))
+        with conn.transaction():
+            lock_7001(conn)
+            conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'OPS_RESUME')", (acc,))
     with pytest.raises(errors.CheckViolation):
-        conn.execute("insert into stock_close (started_by, close_kind) values (null, 'MANUAL')")
-    cid = conn.execute("insert into stock_close (close_kind) values ('OPS_RESUME') returning close_id").fetchone()[0]
+        with conn.transaction():
+            lock_7001(conn)
+            conn.execute("insert into stock_close (started_by, close_kind) values (null, 'MANUAL')")
+    with conn.transaction():
+        lock_7001(conn)
+        cid = conn.execute("insert into stock_close (close_kind) values ('OPS_RESUME') returning close_id").fetchone()[0]
     with pytest.raises(errors.CheckViolation):
-        conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (cid,))
+        with conn.transaction():
+            lock_7001(conn)
+            conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (cid,))
 
 
 def test_only_one_open_close(conn):
     acc, *_ = _base(conn)
-    conn.execute("insert into stock_close (started_by) values (%s)", (acc,))
-    with pytest.raises(errors.UniqueViolation):
+    with conn.transaction():
+        lock_7001(conn)
         conn.execute("insert into stock_close (started_by) values (%s)", (acc,))
+    with pytest.raises(errors.UniqueViolation):
+        with conn.transaction():
+            lock_7001(conn)
+            conn.execute("insert into stock_close (started_by) values (%s)", (acc,))
 
 
 def test_one_open_low_stock_alert_per_product(conn):

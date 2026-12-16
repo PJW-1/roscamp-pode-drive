@@ -18,6 +18,7 @@ from central.lifecycle import CONNECTING, RUNNING, SYNCING, Lifecycle, waiting_n
 NOT_READY = "NOT_READY"
 LIST_TIMEOUT_SEC = 3.0  # 목록 응답을 기다리는 한도. TODO(Q-09): IR-40 Report* 임시 값
 FIND_LOG_SEC = 5.0  # 브리지를 못 찾는 동안 로그를 남기는 간격
+RESYNC_LIST_DELAY_SEC = 1.5  # 운영 모드가 바뀐 뒤 목록을 부르기까지 미루는 시간(브리지가 DB를 바꿀 틈)
 MODE_WAIT_LOG_SEC = 5.0  # 목록은 받았는데 작업 모드를 기다리는 동안 로그를 남기는 간격
 RUN_MODES = (OrderBoard.MODE_RUN, OrderBoard.MODE_PAUSE)
 
@@ -137,10 +138,22 @@ class CentralNode(Node):
     # ---- 구독 · 발행 ----
     def _on_system_mode(self, msg: SystemMode) -> None:
         # IR-73 (Q-24 ①): 모드 원본은 브리지. central은 받기만 하고(받기 전에는 CONNECTING) 비교 · 거절하지 않는다
+        first = not self._mode_seen
         self._mode_seen = True
-        if msg.mode != self._mode:
-            self._mode = msg.mode
-            self.get_logger().info(f"system mode {msg.mode}")
+        if msg.mode == self._mode:
+            return
+        old, self._mode = self._mode, msg.mode
+        self.get_logger().info(f"system mode {msg.mode}")
+        if first or not self._life.resync():
+            return  # 처음 받은 값이거나 CONNECTING이면 다시 들어갈 것이 없다
+        # 운영 모드가 바뀜(TM-02): 걸린 목록 요청은 옛 DB의 답일 수 있어 버린다
+        if self._pending is not None:
+            late, self._pending = self._pending, None
+            self._list_client.remove_pending_request(late)
+            self._comm.dropped(late, "RESYNC")
+        self._next_call_at = time.monotonic() + RESYNC_LIST_DELAY_SEC
+        self.get_logger().info(f"system mode {old} → {msg.mode}: SYNCING 다시 들어감")
+        self._publish_state()
 
     # ---- 단계 진행: 연결 설정 → 주문판 갱신 → 실행 중 ----
     def _sync_step(self) -> None:
