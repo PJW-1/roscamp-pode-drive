@@ -1,6 +1,7 @@
 """상자 세우기 노드: fleet이 부르는 액션, 중계 켜고 끄기, 도중에 무언가 죽거나 끊길 때."""
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -11,6 +12,7 @@ import uuid
 import pytest
 from arm_stand_box import client, relay
 from arm_stand_box import node as stand_node
+from arm_stand_box.robot import Robot
 from arm_stand_box.settings import PACKAGE
 from stand_bench import (
     HERE,
@@ -294,15 +296,20 @@ def test_a_killed_node_leaves_a_stopped_arm(tmp_path, monkeypatch):
     assert hold(tmp_path).exists(), "swaps stay blocked until a person checks"
 
 
-def test_a_hand_started_relay_ends_cleanly(tmp_path, monkeypatch):
-    setup_environment(tmp_path, monkeypatch, 0.1)
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+def test_the_relay_ends_cleanly_with_the_arm_library_loaded(tmp_path, monkeypatch, number):
+    """움직이는 중에 어느 종료 신호가 와도 팔을 세우고 알린다. 팔 라이브러리가 먼저 만든 스레드가 있어도 같다."""
+    setup_environment(tmp_path, monkeypatch, 20.0)
     by_hand = subprocess.Popen([sys.executable, "-u", str(RELAY), "--port", "0", "--serial",
                                 str(tmp_path / "arm_port"), "--lock-file", str(tmp_path / "arm.lock")],
-                               stdout=subprocess.PIPE, text=True)
-    assert "relay listening" in by_hand.stdout.readline()
-    by_hand.send_signal(signal.SIGTERM)
-    assert "still=True" in by_hand.stdout.read()
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    port = int(re.search(r":(\d+) ", by_hand.stdout.readline()).group(1))
+    robot = Robot("127.0.0.1", port)
+    robot.call("move_to", angles=[90, 0, 0, 0, 0, 0], speed=20)
+    by_hand.send_signal(number)
+    assert "[RELAY_CLOSED] still=True" in by_hand.stdout.read()
     assert by_hand.wait() == 0
+    assert '"stop"' in (tmp_path / "arm.jsonl").read_text()
 
 
 # ---- 진짜 세우기 프로세스: STAND_BOX_PYTHON에 전용 가상환경의 python을 줄 때만

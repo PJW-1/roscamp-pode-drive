@@ -369,7 +369,14 @@ def take_arm(path, port, refuse_hold):
     return lock_file
 
 
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
 def main():
+    # 종료 신호는 전용 스레드가 기다린다(아래 sigwait). 보통의 처리 함수는 accept · 읽기에 막 들어가는 순간에 온 신호를 놓친다.
+    # 막는 것은 다른 스레드가 생기기 전에 해야 한다. pymycobot은 불러올 때 스레드를 만드는데, 그쪽으로 신호가 가면
+    # 팔을 세우지 못하고 죽는다.
+    signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=5099)
@@ -400,10 +407,7 @@ def main():
         args.arm_lock = take_arm(args.lock_file, args.serial, args.return_home)      # 끝날 때까지 열어 둔다
         robot = RealRobot(args.serial, args.baud)
     relay = Relay(robot, args)
-    # 신호는 전용 스레드가 기다린다. 보통의 처리 함수는 accept · 읽기에 막 들어가는 순간에 온 신호를 놓쳐 끝나지 않을 수 있다.
-    signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-    signal.pthread_sigmask(signal.SIG_BLOCK, signals)        # 뒤에 만드는 스레드에도 이어진다
-    threading.Thread(target=lambda: (signal.sigwait(signals), relay.close()), daemon=True).start()
+    threading.Thread(target=lambda: (signal.sigwait(SIGNALS), relay.close()), daemon=True).start()
     listen(relay, args)
     say(f"[RELAY_CLOSED] still={relay.settle()}")
 

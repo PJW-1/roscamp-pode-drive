@@ -4,6 +4,9 @@ import os
 import threading
 import time
 
+# 실물 라이브러리는 불러올 때 스레드를 만든다. 종료 신호가 그 스레드로 가도 중계가 놓치지 않는지 보려고 흉내 낸다.
+threading.Thread(target=threading.Event().wait, daemon=True).start()
+
 
 class Serial:
     """중계(pi/jetcobot_relay.py)가 쓰는 낮은 수준의 관절 조회: 요청을 보낸 그 자리에서 답한다."""
