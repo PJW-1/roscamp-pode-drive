@@ -40,7 +40,7 @@ class CleanRemember:
         robots, cells = self._avoid_robots(m), job.avoid_seen.setdefault(found[0], set())
         cells.update((c, lmap.res / 2) for c in map(lmap.centre, lmap.cells)
                      if point_segment_distance(c, *line) <= reach and self._avoid_floor(c)
-                     and not any(math.dist(c, q) <= r for q, r in robots))
+                     and (c in lmap.objects or not any(math.dist(c, q) <= r for q, r in robots)))
 
     def _seen_near(self, job, line: int, q) -> bool:
         """계획 줄 line에서 앞서 본 물체 칸이 q의 몸 + 여유 안에 있는가."""

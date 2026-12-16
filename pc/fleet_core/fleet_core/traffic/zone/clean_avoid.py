@@ -10,6 +10,7 @@ from functools import partial
 
 from .clean_remember import CleanRemember
 
+OBJECT_SHIFT_M = 0.025  # 같은 물체의 칸이 비용 지도마다 이만큼까지 옮겨 찍혀도 남은 것으로 본다
 NAV2_ROUNDS = 3  # clean_nav2_avoid: 한 줄에서 Nav2 goal 다리를 이만큼 끝내고도 또 막히면 남은 부분을 건너뛴다
 
 
@@ -23,6 +24,7 @@ class LethalMap:
     height: int
     cells: frozenset
     at: float = 0.0
+    objects: frozenset = frozenset()  # 다른 로봇 곁이 아닐 때 본 물체 칸 중심: 로봇이 곁에 와도 로봇으로 보지 않는다
 
     @classmethod
     def from_runs(cls, res, ox, oy, width, height, runs, at: float = 0.0) -> LethalMap:
@@ -59,12 +61,12 @@ class LethalMap:
 
 # ---- 지도에 없는 치명 칸 ----
 def unknown_lethal(lmap: LethalMap, p, reach: float, floor, skip=()) -> tuple | None:
-    """p에서 reach 안의 치명 칸 가운데 floor(칸 중심)가 참인 것 하나(가장 가까운 것). skip: (점, 거리)는 뺀다."""
+    """p에서 reach 안의 치명 칸 가운데 floor(칸 중심)가 참인 것 하나(가장 가까운 것). skip: (점, 거리)는 뺀다(물체로 본 칸은 빼지 않는다)."""
     best = None
     for c in lmap.near(p, reach):
         if not floor(c):
             continue
-        if any(math.dist(c, q) <= r for q, r in skip):
+        if c not in lmap.objects and any(math.dist(c, q) <= r for q, r in skip):
             continue
         d = math.dist(c, p)
         if best is None or d < best[0]:
@@ -113,7 +115,21 @@ def length(pts) -> float:
 class CleanAvoid(CleanRemember):
     def on_costmap(self, robot, lmap: LethalMap) -> None:
         """청소 로봇의 전역 비용 지도(치명 칸만)를 받는다."""
-        self.__dict__.setdefault("_avoid_maps", {})[robot] = lmap
+        maps, m = self.__dict__.setdefault("_avoid_maps", {}), self._robots.get(robot)
+        if self.params.clean_avoid and m is not None and robot in self._cleaners:
+            lmap = self._avoid_objects(m, lmap, maps.get(robot))
+        maps[robot] = lmap
+
+    def _avoid_objects(self, m, lmap: LethalMap, before: LethalMap | None) -> LethalMap:
+        """물체 칸을 표시한다: 다른 로봇 곁이 아닌 칸과, 앞 지도의 물체 칸 가운데 지금 로봇 곁이지만 아직 찍힌 것."""
+        robots = self._avoid_robots(m)
+
+        def beside(c) -> bool:
+            return any(math.dist(c, q) <= r for q, r in robots)
+        found = {c for c in map(lmap.centre, lmap.cells) if self._avoid_floor(c) and not beside(c)}
+        if robots and before is not None:
+            found |= {c for c in before.objects if beside(c) and lmap.near(c, OBJECT_SHIFT_M)}
+        return replace(lmap, objects=frozenset(found))
 
     def _avoid_map(self, m) -> LethalMap | None:
         if not self.params.clean_avoid or m.name not in self._cleaners:
@@ -124,7 +140,8 @@ class CleanAvoid(CleanRemember):
         return lmap
 
     def _avoid_robots(self, m) -> list:
-        """다른 로봇 둘레(near_m)의 칸은 뺀다: 로봇끼리는 교통 규칙(양보 · 비켜 서기)이 맡는다."""
+        """다른 로봇 둘레(near_m)의 칸은 뺀다: 로봇끼리는 교통 규칙(양보 · 비켜 서기)이 맡는다.
+        앞서 물체로 본 칸(LethalMap.objects)은 빼지 않는다."""
         return [((o.x, o.y), self.params.near_m) for o in self._robots.values()
                 if o is not m and o.placed]
 
@@ -134,7 +151,10 @@ class CleanAvoid(CleanRemember):
         cell = plan.grid.cell(c)
         if cell is None:
             return False
-        return bool(plan.free[cell[1], cell[0]]) or plan.known_gap(c) > self.params.clean_avoid_known_m
+        memo = self.__dict__.setdefault("_avoid_floor_memo", {})
+        if c not in memo:
+            memo[c] = bool(plan.free[cell[1], cell[0]]) or plan.known_gap(c) > self.params.clean_avoid_known_m
+        return memo[c]
 
     def _avoid_lethal(self, m, lmap, q, reach, robots=True):
         return unknown_lethal(lmap, q, reach, self._avoid_floor,
@@ -160,7 +180,7 @@ class CleanAvoid(CleanRemember):
         reach, robots = self.params.footprint_radius_m + lmap.res / 2, self._avoid_robots(m)
         return [(c, reach) for c in map(lmap.centre, lmap.cells)
                 if math.dist(c, (m.x, m.y)) > reach and self._avoid_floor(c)
-                and not any(math.dist(c, q) <= r for q, r in robots)]
+                and (c in lmap.objects or not any(math.dist(c, q) <= r for q, r in robots))]
 
     def _avoid_point(self, seg, s) -> tuple:
         a, u, _ = self._axis(seg)
@@ -198,6 +218,22 @@ class CleanAvoid(CleanRemember):
             return True
         self._event("INFO", "CLEAN_AVOID_STOP", f"line {self._avoid_line_no(job, leg.line)}: "
                     f"{where}", m.name)
+        self._avoid_after_stop(m, job, leg.line, hit, "lethal ahead", lmap, hit)
+        return True
+
+    def _avoid_before_line(self, m, job, leg) -> bool:
+        """줄을 보내기 전에 선 자리에서 앞을 본다. 물체가 있으면 보내지 않고 멈춘 때와 같이 처리한다
+        (보낸 뒤에 멈추면 물체 앞에서 같은 줄을 받을 때마다 조금씩 다가간다)."""
+        from .cleaning import LINE
+        lmap = self._avoid_map(m)
+        if leg.kind != LINE or lmap is None or m.mode_wait:
+            return False
+        hit = self._avoid_ahead(m, lmap, list(leg.points), self.params.clean_avoid_look_m)
+        if hit is None:
+            return False
+        self._clean_release(m, job, ended=True)
+        self._event("INFO", "CLEAN_AVOID_STOP", f"line {self._avoid_line_no(job, leg.line)}: lethal ahead at "
+                    f"({hit[0]:.3f}, {hit[1]:.3f}), not sent from ({m.x:.3f}, {m.y:.3f})", m.name)
         self._avoid_after_stop(m, job, leg.line, hit, "lethal ahead", lmap, hit)
         return True
 
@@ -316,7 +352,7 @@ class CleanAvoid(CleanRemember):
         cells = [c for c in map(lmap.centre, lmap.cells) if self._avoid_floor(c)] if lmap else []
 
         def way(skip, keep=()):
-            away = [(c, body) for c in cells if not any(math.dist(c, q) <= r for q, r in skip)]
+            away = [(c, body) for c in cells if c in lmap.objects or not any(math.dist(c, q) <= r for q, r in skip)]
             return self._clean_plan.around(here, to, [*away, *keep])
 
         robots = [o for o in self._robots.values() if o is not m and o.placed]

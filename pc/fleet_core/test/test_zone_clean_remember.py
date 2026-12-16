@@ -265,7 +265,7 @@ def test_a_line_wholly_inside_is_left_out():
     k, a, b, rect = _blocked_again(w)
     w.job.avoid_kept = {k: [Kept(0.0, math.dist(a, b), (w.at(a, b, 0.30),))]}
     other = next(i for i in range(14) if i != k)
-    _next_lap(w, [rect], k, other)
+    _next_lap(w, [], k, other)
     assert w.job.leg.line == other and k not in w.job.queue
 
 

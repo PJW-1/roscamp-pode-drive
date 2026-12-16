@@ -394,7 +394,8 @@ class Cleaning(CleanAvoid):
         leg = self._clean_next(m, job, now)
         if leg is not None:
             job.stuck_since, job.stuck_noted = None, False
-            self._clean_send(m, job, leg)
+            if not self._avoid_before_line(m, job, leg):
+                self._clean_send(m, job, leg)
         elif self._clean_routed(m.name):
             job.stuck_since, job.stuck_noted = None, False
         else:

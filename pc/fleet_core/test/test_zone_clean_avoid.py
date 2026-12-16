@@ -137,6 +137,52 @@ def test_fix1_an_object_just_beside_the_line_stops_it_and_the_go_around_ends_cle
     assert min(math.dist((nav.x, nav.y), lm.centre(i)) for i in lm.cells) > 0.115
 
 
+def test_a_line_is_not_sent_towards_an_object_already_in_front_of_the_robot():
+    # 물체 앞에 선 로봇에게 줄을 보내고 나서 멈추면 보낼 때마다 조금씩 다가가 닿는다
+    w = _world(clean_nav2_avoid=True)
+    *_, line = w.to_line(8)
+    w.job.segs.append(((1.0, 0.5375), (0.6625, 0.5375)))
+    w.job.queue.insert(0, len(w.job.segs) - 1)
+    w.pos[CLEANER_NAME] = (line.x, line.y)
+    w.step()
+    w.finish(line.goal_id)
+    w.pos[CLEANER_NAME] = (1.0, 0.5375)
+    _feed(w, [_box((0.86, 0.5375))])
+    n = len(w.out)
+    w.step()
+    sent = [o for o in w.out[n:] if getattr(o, "robot", "") == CLEANER_NAME and hasattr(o, "goal_id")]
+    assert [o.mode for o in sent] == ["nav_goal"] and sent[0].x < 0.80
+    assert "CLEAN_AVOID_STOP" in _codes(w) and w.job.leg.kind == "detour"
+
+
+def test_a_robot_passing_by_does_not_hide_an_object_seen_before():
+    w = World({"pode1": "P-3", CLEANER_NAME: "P-1"}, replace(load_params(), clean_avoid=True))
+    k, a, b, _ = w.to_line()
+    c, m = w.at(a, b, 0.50), w.t._robots[CLEANER_NAME]
+    body = w.params.footprint_radius_m
+
+    def seen():
+        return w.t._avoid_lethal(m, w.t._avoid_maps[CLEANER_NAME], c, body) is not None
+
+    def other(q):
+        w.pos["pode1"] = q
+        w.report("pode1")
+
+    far, beside = (1.80, 0.882), (c[0], c[1] + 0.20)
+    other(far)
+    _feed(w, [_box(c)])
+    assert seen()
+    # 곁을 지나는 동안에도 앞서 본 물체는 남는다. 지도에서 사라지면 잊는다
+    other(beside)
+    _feed(w, [_box(c)])
+    assert seen()
+    _feed(w, [])
+    assert not seen()
+    # 로봇과 함께 처음 나타난 칸은 그 로봇의 몸으로 본다
+    _feed(w, [_box(c)])
+    assert not seen()
+
+
 def test_a_box_ahead_stops_the_line_and_goes_around_to_the_first_free_spot():
     w = _world()
     k, a, b, line = w.to_line()
@@ -205,6 +251,8 @@ def test_no_free_spot_skips_the_rest_and_goes_to_the_next_line():
     assert "no free spot beyond" in gap.detail
     assert k not in w.job.queue and k not in w.job.waiting
     assert w.job.leg is None or w.job.leg.line != k
+    _feed(w, [])  # 물건이 앞에 보이는 동안은 다음 줄로도 곧장 보내지 않는다
+    w.step()
     nxt = w.moves("follow_path")[-1]
     assert nxt.target_id != f"clean_line_{k}"
 
@@ -227,6 +275,7 @@ def test_lap_end_retries_each_gap_once_then_gives_up_with_clean_skipped():
     w.t._cancel_goal(w.t._robots[CLEANER_NAME])
     job.goal_id, job.leg = None, None
     w.state[CLEANER_NAME] = "IDLE"
+    _feed(w, [])  # 상자가 앞에 보이면 줄을 보내지 않는다: 안 보이는 때에 받는다
     w.step()
     assert _codes(w).count("CLEAN_AVOID_RETRY") == len(gaps)
     retry = w.moves("follow_path")[-1]
@@ -385,6 +434,7 @@ def _retry_ready(w):
     w.t._cancel_goal(w.t._robots[CLEANER_NAME])
     job.goal_id, job.leg = None, None
     w.state[CLEANER_NAME] = "IDLE"
+    _feed(w, [])  # 상자가 앞에 보이면 줄을 보내지 않는다: 안 보이는 때에 받는다
     w.step()
     return k, a, b, rect, job.leg.line
 
@@ -498,7 +548,8 @@ def test_s1_box_go_around_stays_refused_at_every_candidate_half():
         a, b = _stop_on(w, 0, S1_BOX)
         assert math.dist(a, (0.1375, 0.3125)) < 1e-9 and math.dist(b, (0.5875, 0.3125)) < 1e-9
         codes = _codes(w)
-        assert "CLEAN_AVOID_STOP" in codes and "CLEAN_AVOID_AROUND" not in codes, (half, codes)
+        around = [o.detail for o in w.out if isinstance(o, EventOut) and o.code == "CLEAN_AVOID_AROUND"]
+        assert "CLEAN_AVOID_STOP" in codes and not any(d.startswith("line 0:") for d in around), (half, codes)
         assert "the detour strip touches the keepout (0.19, 0.0, 0.31, 0.2)" in _gap_event(w).detail
 
 
