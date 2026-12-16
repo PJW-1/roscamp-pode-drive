@@ -65,7 +65,7 @@ def test_no_eta_off_the_route_without_a_route_or_for_an_unknown_robot():
 
 
 # ---- 12-06 결함 1: 자기와 엇갈리는 조각에서 이미 지난 점 ----
-CROSS = ((0.5, 0.6), (1.5, 0.6)), ((1.5, 0.6), (1.5, 0.1), (1.0, 0.1), (1.0, 0.9))
+CROSS = (((0.5, 0.6), (1.5, 0.6), (1.5, 0.1), (1.0, 0.1), (1.0, 0.9)),)
 
 
 def test_a_passed_point_has_no_eta_when_the_path_crosses_itself():
