@@ -19,6 +19,18 @@ Nav2 goal(MoveTo mode `nav_goal`)의 행동 트리와 planner 사이에서 길�
 - planner가 실패하거나 처리 중 예외가 나면 지켜 둔 경로를 지웁니다.
 - 길을 지킨 때와 바꾼 때만 INFO 로그를 한 줄 남깁니다(`kept the route: ...`, `changed the route: ...`). 막혀서 바꾼 때는 막힌 첫 점과 그 칸의 값을 적습니다(예: `the kept route is blocked at (1.12, 0.31) cost 99`).
 
+## 시간 조건(스위치 `timed`, 기본 꺼짐)
+
+12-14 실물에서 카트 가장자리 막힘 칸이 1 Hz 전역 비용 지도에서 깜빡일 때마다 막힘(바꿈)과 짧음(되돌아감)이 번갈아 나와 길이 왔다 갔다 했습니다(D24). `timed`를 켜면 위 규칙의 판정에 시간 조건 셋을 더 겁니다(`route.Timed`). 끄면 위 규칙 그대로입니다. 부딪힘 방지는 controller 충돌 검사가 그대로 맡습니다.
+
+1. 막힘은 지켜 둔 길에서 `hold_s` 동안 끊김 없이 보일 때만 인정합니다. 그 전에는 지켜 둔 길을 돌려줍니다(로그 `the block has not lasted hold_s yet`). 남은 길이 깨끗하게 보이면 시계를 다시 셉니다. 판정하지 못한 요청(격자 없음 · 묵음)은 시계를 그대로 둡니다. 같은 길이 오거나 길을 바꾸거나 goal이 바뀌면 시계를 지웁니다.
+2. 막힘 · 짧음으로 길을 바꾸면 떠난 길을 `return_s` 동안 기억합니다. 그동안 요청마다 떠난 길의 남은 부분(로봇에 가장 가까운 점부터)을 같은 격자로 보고, "짧음"으로 떠난 길로 돌아가는 새 경로(로봇에서 `off_route_m`보다 먼 점이 모두 떠난 길에서 `same_route_m` 안)는 떠난 길이 `hold_s` 넘게 끊김 없이 깨끗했을 때만 받습니다(로그 `the route it left has not been clean for hold_s`). 지금 길이 `hold_s` 넘게 막혀 바꾸는 것은 떠난 길로 돌아가더라도 막지 않습니다(진짜 막힘 반응을 `hold_s` + 1 s 안에 두려고). 짧음으로 바꾼 경우는 바꾼 때부터 깨끗했다고 봅니다. 벗어남(`off`) · 격자 없음으로 바꾸거나 goal이 바뀌면 떠난 길을 잊습니다.
+3. 막힘을 본 자리(지켜 둔 길과 떠난 길에서 본 막힌 첫 점, 격자 밖은 빼고)를 마지막으로 본 때부터 `memory_s` 동안 기억합니다. 새 경로가 그 자리에서 `memory_m` 안을 지나면 "짧음"으로는 바꾸지 않습니다(로그 `the new plan passes a spot that was blocked within memory_s`). 막힘 · 벗어남으로 바꾸는 것은 막지 않습니다.
+
+시각은 노드 시계(`use_sim_time`이면 sim 시간)의 초입니다. 시간 조건의 상태는 답을 돌려준 요청으로만 바꿉니다(답하기 전에 취소된 요청은 반영하지 않음). planner가 실패하면 지켜 둔 길과 함께 떠난 길도 잊습니다. 막힌 자리 기억은 goal이 바뀌어도 남습니다.
+
+값은 12-14 실물 bag의 막힘 칸 깜빡임 길이로 정했습니다(`docs/keeper_timed_1214/`).
+
 ## 파라미터
 
 | 이름 | 기본값 | 뜻 |
@@ -30,6 +42,10 @@ Nav2 goal(MoveTo mode `nav_goal`)의 행동 트리와 planner 사이에서 길�
 | `same_goal_m` | `0.05` | goal이 같다고 보는 거리 |
 | `blocked_cost` | `99` | 전역 비용 지도 값이 이 이상인 칸을 막힌 칸으로 봅니다(99 = INSCRIBED, 100 = LETHAL) |
 | `costmap_timeout_s` | `3.0` | 받은 지 이보다 오래된 전역 비용 지도로는 판정하지 않습니다(벽시계, 로그 이유 `the global costmap is older than 3 s`) |
+| `timed` | `false` | `true`면 시간 조건 셋을 켭니다. launch는 `plan_keep_timed`(기본 false), 실물 묶음은 `KEEP_TIMED=1 start.sh ...` |
+| `hold_s` | `2.0` | 막힘을 인정하는 데 걸리는 시간(①), 떠난 길로 돌아가려면 깨끗해야 하는 시간(②) |
+| `return_s` | `10.0` | 길을 바꾼 뒤 떠난 길을 기억하는 시간(②) |
+| `memory_s`, `memory_m` | `20.0`, `0.10` | 막힌 자리를 기억하는 시간과 반경(③) |
 
 돌려준 경로는 토픽 `plan_kept`(`nav_msgs/Path`)로도 냅니다. planner가 내는 `plan`과 달리 로봇이 실제로 따라가는 길이라, RViz에서 보거나 경로 뒤집힘을 셀 때 씁니다.
 
