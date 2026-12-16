@@ -84,7 +84,7 @@ def test_start_records_namespace_topics_and_stop_finalizes(tmp_path):
         # 기본은 90 MB 조각(사용자 12-12 지시)
         assert args[4:] == ["-s", "mcap", *SPLIT, "-e",
                             "^/pode1/(scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|"
-                            "tf|tf_static|state)$"]
+                            "tf|tf_static|state|center_correction)$"]
         run = _run(kit, env, "stop")
         assert run.returncode == 0, run.stdout + run.stderr
         assert (kit / "bags" / "run1" / "metadata.yaml").read_text().strip() == "done"
@@ -98,7 +98,8 @@ def test_start_records_namespace_topics_and_stop_finalizes(tmp_path):
 
 
 SPLIT = ["--max-bag-size", "90000000"]  # 기본 조각 크기(사용자 12-12 지시)
-BASE_TOPICS = "scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state"
+BASE_TOPICS = ("scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state"
+               "|center_correction")
 A3_BLOCKS = {"f": "FollowPathMPPI_G_settle_A3_e_f", "e": "FollowPathMPPI_G_settle_A3_e",
              "g": "FollowPathMPPI_G_settle_A3_e_f_g"}
 

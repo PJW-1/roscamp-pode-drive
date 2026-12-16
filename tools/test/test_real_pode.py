@@ -1315,7 +1315,7 @@ PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_confi
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
             "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
             "pode/pode_delay_comp", "pode/pode_turn_band", "pode/pode_aisle_first",
-            "pode/pode_pose_relay", "pode/pode_cmd_watchdog")
+            "pode/pode_pose_relay", "pode/pode_cmd_watchdog", "pode/pode_rpp_center")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1702,6 +1702,52 @@ def test_launch_declares_aisle_first_default_false_and_passes_it_to_nav2():
 
 def test_deploy_copies_the_aisle_first_package():
     assert "pode/pode_aisle_first" in _deploy_packages()
+
+
+# ---- 통로 가운데 맞추기: RPP_CENTER=1 -> rpp_center:=true (기본 끔) ----
+def _center_pkg(tmp_path):
+    share = tmp_path / "center_prefix" / "share" / "pode_rpp_center"
+    share.mkdir(parents=True)
+    (share / "package.xml").write_text("<package/>\n")
+    return {"AMENT_PREFIX_PATH": str(tmp_path / "center_prefix")}
+
+
+@pytest.mark.parametrize("extra, want", [({}, []), ({"RPP_CENTER": ""}, []),
+                                         ({"RPP_CENTER": "0"}, []),
+                                         ({"RPP_CENTER": "1"}, ["rpp_center:=true"])])
+def test_start_rpp_center(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, {**_center_pkg(tmp_path), **extra})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("rpp_center:=")] == want
+    assert ("rpp center on" in run.stdout) == bool(want)
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1"])
+def test_start_refuses_bad_rpp_center(tmp_path, value):
+    run, args = _start_args(tmp_path, {"RPP_CENTER": value})
+    assert run.returncode == 2 and "bad RPP_CENTER" in run.stdout and args is None
+
+
+def test_start_refuses_rpp_center_on_the_cleaner_and_without_motion(tmp_path):
+    run, args = _start_args(tmp_path, {"RPP_CENTER": "1", "CLEANER": "1"})
+    assert run.returncode == 2 and "RPP_CENTER=1 does not take CLEANER=1" in run.stdout
+    assert args is None
+
+
+def test_no_motion_start_refuses_rpp_center(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", RPP_CENTER="1")
+    assert run.returncode == 2 and argv == []
+
+
+def test_start_rpp_center_needs_the_package_built(tmp_path):
+    run, args = _start_args(tmp_path, {"RPP_CENTER": "1", "AMENT_PREFIX_PATH": "/nonexistent"})
+    assert run.returncode == 1 and "needs pode_rpp_center" in run.stdout, run.stdout + run.stderr
+    assert args is None
+
+
+def test_rpp_center_goes_to_nav2_and_the_package_is_deployed():
+    assert "rpp_center" in _constant("NAV2_ARGS")
+    assert "pode/pode_rpp_center" in _deploy_packages()
 
 
 def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):

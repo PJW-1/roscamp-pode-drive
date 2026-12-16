@@ -11,7 +11,8 @@ repo=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
 packages=(interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config
   pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock
   pode/pode_plan_keep pode/pode_timing_shim pode/pode_delay_comp pode/pode_turn_band
-  pode/pode_aisle_first pode/pode_pose_relay pode/pode_cmd_watchdog)
+  pode/pode_aisle_first pode/pode_pose_relay pode/pode_cmd_watchdog
+  pode/pode_rpp_center)
 kit=tools/real_pode
 # WITH_RL은 1이면 켜고, 비었거나 0이면 끈다. 그 밖의 값은 거절한다
 with_rl=${WITH_RL:-0}

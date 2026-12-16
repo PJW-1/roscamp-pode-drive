@@ -39,7 +39,8 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
-             "aisle_first", "pose_relay", "nav_lean", "plan_keep_timed")
+             "aisle_first", "pose_relay", "nav_lean", "plan_keep_timed",
+             "rpp_center")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -197,6 +198,9 @@ def generate_launch_description():
                               description="true면 통로 먼저: 전역 costmap 장애물 층을 끈 채"
                                           " 통로로 가 보고, 5 s 동안 0.05 m 못 가면 켜서"
                                           " 돌아간다(pode_aisle_first가 깔려 있어야)"),
+        DeclareLaunchArgument("rpp_center", default_value="false",
+                              description="true면 고정 경로 RPP가 좁은 통로에서 라이다로 잰 양쪽"
+                                          " 벽 가운데로 달린다(pode_rpp_center가 깔려 있어야)"),
         DeclareLaunchArgument("pose_relay", default_value="false",
                               description="true면 C++ 자세 중계(pode_pose_relay)를 띄우고 pode_fsm ·"
                                           " aisle_first가 /tf · odom 대신 그것을 듣는다"),

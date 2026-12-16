@@ -314,6 +314,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
           auto_mppi: bool = True, follow_wall: bool = False, aisle_first: bool = False,
+          rpp_center: bool = False,
           fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None,
           sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "") -> list:
@@ -334,6 +335,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     sim_amcl: real(기본)이면 실물 AMCL 값, legacy면 12-13 전 시뮬 값(LEGACY_SIM_AMCL).
     goal_controller: Nav2 goal을 모는 controller 블록 이름(sim_nav_params()). 비면 pode_nav_config 기본.
     aisle_first: 통로 먼저. nav2.launch.py가 전역 장애물 층을 끄고 pode_aisle_first 노드를 띄운다(실물과 같다).
+    rpp_center: 고정 경로 RPP가 좁은 통로에서 라이다로 잰 가운데로 달린다(pode_rpp_center, 실물과 같다).
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -360,6 +362,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "bt_xml": bt_xml,
                 "follow_wall": "true" if follow_wall else "false",
                 "aisle_first": "true" if aisle_first else "false",
+                "rpp_center": "true" if rpp_center else "false",
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",

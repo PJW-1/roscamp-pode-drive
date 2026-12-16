@@ -1085,6 +1085,39 @@ def test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time(sim_time
     assert params == {"use_sim_time": sim_time}
 
 
+# ---- 통로 가운데 맞추기(rpp_center): 기본 끔. 켜면 앞으로 가는 고정 경로 RPP 둘만 감싼다 ----
+RPP = "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+
+
+def _controllers(found):
+    server = [n for n, _ in found][NAMES.index("controller_server")]
+    return _param_files(server)["pode1"]["controller_server"]["ros__parameters"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_rpp_center_the_fixed_paths_stay_plain_rpp(value):
+    _, found = _expand("false", **({} if value is None else {"rpp_center": value}))
+    for name in ("FollowPath", "FollowPathThrough", "FollowPathReverse"):
+        assert _controllers(found)[name]["plugin"] == RPP
+
+
+def test_rpp_center_wraps_only_the_forward_fixed_path_controllers():
+    _, plain = _expand("false")
+    _, found = _expand("false", rpp_center="true")
+    before, after = _controllers(plain), _controllers(found)
+    for name in ("FollowPath", "FollowPathThrough"):
+        assert after[name].pop("plugin") == "pode_rpp_center::CenterShim"
+        assert after[name].pop("center_inner_controller") == RPP
+        assert before[name].pop("plugin") == RPP
+    assert after == before  # RPP 값과 다른 controller는 그대로
+
+
+def test_an_rpp_center_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="rpp_center must be true or false"):
+        _expand("false", rpp_center="yes")
+
+
 # ---- 자세 중계(pose_relay): 기본 끔. 켜면 중계 노드를 더하고 aisle_first가 그 토픽을 듣는다 ----
 def _names(found):
     """띄우는 노드 이름. 컨테이너는 안의 컴포넌트 이름까지."""
