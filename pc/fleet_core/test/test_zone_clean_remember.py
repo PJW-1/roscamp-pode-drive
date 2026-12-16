@@ -403,6 +403,37 @@ def test_the_goal_steps_back_when_the_costmap_went_stale_after_the_cut():
     assert math.dist(a, (nav.x, nav.y)) == pytest.approx(kept.s1 + _reach(w))
 
 
+def test_the_goal_without_a_costmap_is_clear_of_the_cells_seen_before():
+    w = _world(clean_nav2_avoid=True)
+    k, a, b, _ = w.to_line()
+    kept = Kept(0.1, 0.25, (w.at(a, b, 0.18),))
+    w.job.avoid_kept = {k: [kept]}
+    _next_lap(w, [], k)
+    first = w.moves("follow_path")[-1]
+    seen = w.at(a, b, kept.s1 + _reach(w) + 0.02)  # 줄을 자른 뒤 본 칸
+    w.job.avoid_seen = {k: {(seen, 0.005)}}
+    w.now += w.params.clean_avoid_map_age_s + 1.0
+    w.pos[CLEANER_NAME] = (first.x, first.y)
+    w.step()
+    w.finish(first.goal_id)
+    w.step()
+    nav = w.moves("nav_goal")[-1]
+    assert math.dist((nav.x, nav.y), seen) > _reach(w)
+    assert math.dist(a, (nav.x, nav.y)) > math.dist(a, seen)
+
+
+@pytest.mark.parametrize("s0, s1", [(0.01, 0.40), (0.40, None)])
+def test_a_section_blocked_up_to_the_end_of_the_line_leaves_no_piece_there(s0, s1):
+    w = _world()
+    k, a, b, _ = w.to_line()
+    span = math.dist(a, b)
+    s1 = s1 or span - 0.01
+    w.job.avoid_kept = {k: [Kept(s0, s1, (w.at(a, b, 0.2),))]}
+    _feed(w, [_box(a), _box(b)], walls=False)
+    parts, _ = w.t._kept_split(w.t._robots[CLEANER_NAME], w.job, (a, b))
+    assert len(parts) == 1 and (parts[0][0] != a if s0 < 0.1 else parts[0][1] != b)
+
+
 def test_a_transport_beside_the_section_does_not_widen_the_cut():
     w = _world(starts={CLEANER_NAME: "P-1", "pode1": "P-3"})
     k, a, b, _ = w.to_line()

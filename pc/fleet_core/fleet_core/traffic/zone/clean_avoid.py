@@ -340,7 +340,9 @@ class CleanAvoid(CleanRemember):
             return None
         a, u, span = self._axis(seg)
         if lmap is None:
-            s_back = self._kept_back(job, seg)
+            s_back, line = self._kept_back(job, seg), self._kept_place(seg)[0]
+            while s_back <= span and self._seen_near(job, line, self._avoid_point(seg, s_back)):
+                s_back += res
             s_back = s_back if s_back <= span else None
         else:
             line = self._kept_place(seg)[0] if known else None
