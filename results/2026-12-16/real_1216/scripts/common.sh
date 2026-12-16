@@ -49,5 +49,6 @@ camera_up() {  # 송출(로봇). 로봇에는 아무것도 깔지 않는다
 camera_down() {
   [ -e "$RAW/camera_$1.pid" ] && kill -TERM "$(cat "$RAW/camera_$1.pid")" 2> /dev/null
   rm -f "$RAW/camera_$1.pid"; sleep 2
-  on "$1" 'for p in $(pgrep -f "[g]st-launch-1.0 -v libcamerasrc"); do kill -TERM $p; done'
+  # 이 PC의 우리 포트로 보내는 송출만 끈다(같은 로봇에서 다른 사람이 켠 송출은 그대로)
+  on "$1" "for p in \$(pgrep -f '[g]st-launch-1.0 -v libcamerasrc.*host=$PC_IP port=${PORT[$1]} '); do kill -TERM \$p; done"
 }
