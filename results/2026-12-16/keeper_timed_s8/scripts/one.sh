@@ -26,6 +26,7 @@ up python3 -c 'from pode_peer_obstacles.node import main; main()' "${ns[@]}" -p 
 python3 "$here/replay.py" "$robot" "$pc" "$drive" "$phase" "$out/$name" >> "$log" 2>&1 & player=$!
 # tf가 흐르기 시작한 뒤에 켠다(전역 costmap은 켤 때 로봇 자리를 기다리다 실패한다)
 until grep -q "^playing" "$log" || ! kill -0 $player 2> /dev/null; do sleep 0.1; done
+sleep 3  # planner가 /clock을 받기 전에 켜면 시계가 0에서 뛰어 tf 기다림이 바로 끝난다
 up /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager "${ns[@]}" -p autostart:=true \
   -p "node_names:=[map_server,keepout_mask_server,costmap_filter_info_server,planner_server]"
 wait $player; rc=$?
