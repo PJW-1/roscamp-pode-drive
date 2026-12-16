@@ -20,12 +20,15 @@ for e in nav2_map_server/map_server:map_server nav2_map_server/map_server:keepou
     nav2_map_server/costmap_filter_info_server:costmap_filter_info_server nav2_planner/planner_server:planner_server; do
   up "/opt/ros/jazzy/lib/${e%%:*}" "${ns[@]}" -r __node:="${e##*:}" --params-file "$y"
 done
-up /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager "${ns[@]}" -p autostart:=true \
-  -p "node_names:=[map_server,keepout_mask_server,costmap_filter_info_server,planner_server]"
 up python3 -c 'from pode_plan_keep.node import main; main()' "${ns[@]}" -p timed:=$timed
 up python3 -c 'from pode_peer_obstacles.node import main; main()' "${ns[@]}" -p robot_id:=pode3 -p robots:=pode2,pode3
 [ $aisle = 0 ] || up python3 -c 'from pode_aisle_first.node import main; main()' "${ns[@]}"
-python3 "$here/replay.py" "$robot" "$pc" "$drive" "$phase" "$out/$name" >> "$log" 2>&1; rc=$?
+python3 "$here/replay.py" "$robot" "$pc" "$drive" "$phase" "$out/$name" >> "$log" 2>&1 & player=$!
+# tf가 흐르기 시작한 뒤에 켠다(전역 costmap은 켤 때 로봇 자리를 기다리다 실패한다)
+until grep -q "^playing" "$log" || ! kill -0 $player 2> /dev/null; do sleep 0.1; done
+up /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager "${ns[@]}" -p autostart:=true \
+  -p "node_names:=[map_server,keepout_mask_server,costmap_filter_info_server,planner_server]"
+wait $player; rc=$?
 # 이 스크립트가 띄운 것만 내린다
 kill -TERM "${pids[@]}" 2> /dev/null
 for _ in $(seq 50); do

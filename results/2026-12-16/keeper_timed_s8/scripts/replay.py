@@ -127,6 +127,7 @@ def main():
         status.publish(GoalStatusArray(status_list=[s]))
 
     start[0] = time.monotonic()
+    print("playing", flush=True)
     i, moving, worst = 0, False, 0.0
     while not done.is_set():
         t = now()
