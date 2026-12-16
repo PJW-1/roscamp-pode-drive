@@ -115,7 +115,7 @@ def run(task):
             elif e.code == "CLEAN_AVOID_STOP":
                 stops[lap] += 1
                 q = tuple(float(v) for v in HIT.search(e.detail).groups())
-                k = None if e.detail.startswith("back") else plan_line(t, seg)
+                k = None if e.detail.startswith(("back", "yield")) else plan_line(t, seg)
                 if lap >= 2 and any(seg_gap(q, g) <= NEAR_M for g in kept.get(k, ())):
                     bad_stops.append((round(when, 2), lap, k, e.detail))
             elif e.code == "CLEAN_AVOID_RETRY":

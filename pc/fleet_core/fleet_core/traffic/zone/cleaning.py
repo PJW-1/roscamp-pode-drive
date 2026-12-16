@@ -10,6 +10,7 @@ from fleet_core import tuck
 from fleet_core.common.commands import DockCmd, MoveCmd
 from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED, Edge
 from fleet_core.fleet_map.geometry import (
+    point_rect_distance,
     point_segment_distance,
     segment_rect_distance,
     segments_cross,
@@ -171,6 +172,7 @@ class CleanPlan:
         # 출발점에서 닿는 빈칸만 쓴다(진열대 모서리 옆에 홀로 남은 칸은 뺀다)
         self.free = coverage.reached(plan.grid.free, plan.grid.cell(plan.start))
         self.solids = tuple(dict.fromkeys(tuple(r) for r in (*site.shelves, *site.sim_shelves)))
+        self.known = (*self.solids, *keepout_rects(site))  # 지도에 있는 것: 진열대 · 금지 구역
         self.lines = [(a, b) for a, b, _ in plan.lines]
         self.start = plan.start
         self.home = coverage.HOME
@@ -184,6 +186,12 @@ class CleanPlan:
         # 가장자리 다리(재연결 점 → 벽 선 → 재연결 점)와 다각형으로 보는 진열대
         self.edges = [list(pts) for pts in plan.edges]
         self.followed = coverage.plan_followed(plan)
+
+    def known_gap(self, c) -> float:
+        """점 c에서 지도에 있는 가장 가까운 것(진열대 · 금지 구역 · 바깥 벽)까지의 거리."""
+        x0, y0, x1, y1 = self.grid.box
+        return min(c[0] - x0, x1 - c[0], c[1] - y0, y1 - c[1],
+                   *(point_rect_distance(r, *c) for r in self.known))
 
     # ---- 지금 자리에서 점까지 청소 격자 위 꺾은선: (보낼 점들, 검사할 점들) ----
     # away: (점, 거리) 목록. 그 점들에서 그 거리 넘게 떨어진 길만 찾고, 없으면 ValueError
@@ -1331,6 +1339,9 @@ class Cleaning(CleanAvoid):
             if (_path_gap(pos, pts) <= p.clean_yield_near_m
                     or any(_path_gap((o.x, o.y), pts) <= p.clean_conflict_reach_m for o in rest)):
                 continue
+            lmap = self._avoid_map(m)
+            if lmap is not None and self._avoid_ahead(m, lmap, pts, closer=True):
+                continue
             leg = self._leg(YIELD, TUCK, pts, spot.yaw)
             # 운반 로봇이 지날 지점 둘레에 서면 그 지점을 쥔 채 길을 막는다
             if self._clean_off_floor(leg) or coming & set(leg.nodes):
@@ -1465,6 +1476,8 @@ class Cleaning(CleanAvoid):
         spots = [q for _, _, q in ranked]
         rest = [o for o in self._robots.values() if o is not m and o is not other and o.placed]
         body, start_gap = 2 * p.footprint_radius_m, math.dist(here, pos)
+        # clean_avoid: 비용 지도의 새 물체를 지나는 길은 그 물체를 피해 다시 짠다
+        lmap, away = self._avoid_map(m), None
         tries = 0
         for spot in spots:
             if _path_gap(spot, band) <= reach + p.clean_yield_margin_m or any(
@@ -1473,11 +1486,18 @@ class Cleaning(CleanAvoid):
             # 지점을 못 쥐는 거리에서 그 지점의 띠 안에 서면, 그 지점을 쥐고 오는 로봇에게 길이 막힌다
             if self._beside_unheld_node(spot, reach):
                 continue
+            if lmap is not None and self._avoid_lethal(m, lmap, spot, p.footprint_radius_m):
+                continue
             tries += 1
             if tries > YIELD_TRIES:
                 return None
             try:
                 sent, checked = plan.way(here, spot)
+                if lmap is not None and self._avoid_ahead(m, lmap, sent, closer=True):
+                    away = self._avoid_away(m, lmap) if away is None else away
+                    sent, checked = plan.way(here, spot, away)
+                    if self._avoid_ahead(m, lmap, sent, closer=True):
+                        continue
             except ValueError:
                 continue
             if len(sent) < 2 or not plan.clear(checked):
@@ -1521,11 +1541,13 @@ class Cleaning(CleanAvoid):
         need = self._band_reach() + p.clean_yield_margin_m
         back = (-math.cos(m.yaw), -math.sin(m.yaw))
         rest = [o for o in self._robots.values() if o is not m and o is not other and o.placed]
-        step = plan.grid.res
+        step, lmap = plan.grid.res, self._avoid_map(m)
         for n in range(1, math.floor(p.clean_backup_max_m / step + 1e-9) + 1):
             end = (here[0] + back[0] * n * step, here[1] + back[1] * n * step)
             if _path_gap(end, band) <= need:
                 continue
+            if lmap is not None and self._avoid_ahead(m, lmap, [here, end], closer=True):
+                return None
             # 뒤가 막혔거나, 운반 로봇에 지금보다 다가가거나, 띠를 가로지르면 더 가도 같다
             if (not plan.clear([here, end])
                     or point_segment_distance(pos, here, end) < math.dist(here, pos) - 1e-6

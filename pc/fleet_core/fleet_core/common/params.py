@@ -20,6 +20,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
+                       "clean_avoid_known_m",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
                        "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
@@ -198,6 +199,7 @@ class FleetParams:
     clean_avoid: bool = False
     clean_avoid_look_m: float = 0.20  # 로봇 중심에서 다리를 따라 이만큼 앞까지 몸 자리(footprint_radius_m)를 본다
     clean_avoid_margin_m: float = 0.03  # 너머 빈자리: 몸 반지름 + 이만큼 안에 치명 칸이 없어야 한다
+    clean_avoid_known_m: float = 0.07  # 진열대 · 벽 · 금지 구역에서 이 안의 치명 칸은 물체로 세지 않는다
     clean_avoid_map_age_s: float = 3.0  # 비용 지도가 이보다 오래되면 피하기를 하지 않는다(지금 흐름)
     clean_avoid_costmap_topic: str = "/{robot}/global_costmap/costmap"  # 관제 노드가 구독할 이름
     # 돌아가는 다리(CLEAN_AVOID_AROUND)의 금지 구역 띠 검사 반폭. 0(기본)이면 다른 우회 띠와 같은

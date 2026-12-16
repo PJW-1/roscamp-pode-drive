@@ -12,7 +12,8 @@ import pytest
 from fleet_core.common.commands import CancelCmd, EventOut
 from fleet_core.common.params import DEFAULT_PARAMS, load_params
 from fleet_core.traffic.zone.clean_avoid import LethalMap, unknown_lethal, walk
-from fleet_core.traffic.zone.cleaning import BACK, LINE, LINES, _path_gap
+from fleet_core.traffic.zone.cleaning import BACK, LINE, LINES, YIELD, _path_gap
+from test_zone_clean_plan import AISLE_PLAN, ORDER_ID, SEQ, _aisle_meeting, _robots
 from test_zone_cleaning import CLEANER_NAME, World
 
 RES = 0.025
@@ -59,6 +60,15 @@ def _go_around(w, a, b, nav, c):
     w.finish(nav.goal_id)
 
 
+def _hand_over(w, cmd, at):
+    """가던 goal을 끝내고 로봇을 at에 둔 채 다음 다리를 받는다."""
+    w.pos[CLEANER_NAME] = (cmd.x, cmd.y)
+    w.step()
+    w.finish(cmd.goal_id)
+    w.pos[CLEANER_NAME] = at
+    w.step()
+
+
 def _codes(w):
     return [o.code for o in w.out if isinstance(o, EventOut) and o.robot == CLEANER_NAME]
 
@@ -90,6 +100,41 @@ def test_walls_and_shelves_alone_never_stop_a_line():
     for a, b in plan.lines:
         for _, q in walk([a, b], 0.0, math.dist(a, b), RES):
             assert w.t._avoid_lethal(m, lm, q, w.params.footprint_radius_m) is None
+
+
+@pytest.mark.parametrize("dx, dy", [(0.05, 0.0), (-0.05, 0.0), (0.0, 0.05), (0.0, -0.05)])
+def test_shelves_drawn_5_cm_off_by_the_robot_never_stop_a_line(dx, dy):
+    # 실물 비용 지도의 진열대 끝은 위치 추정 · 라이다 오차로 지도보다 5 cm쯤 밖에도 찍혔다
+    w = _world()
+    plan, m = w.t._clean_plan, w.t._robots[CLEANER_NAME]
+    lm = _lmap(w, [(x0 + dx, y0 + dy, x1 + dx, y1 + dy) for x0, y0, x1, y1 in plan.solids])
+    for a, b in plan.lines:
+        for _, q in walk([a, b], 0.0, math.dist(a, b), RES):
+            assert w.t._avoid_lethal(m, lm, q, w.params.footprint_radius_m) is None
+
+
+# 12-16 실물 fix1 줄 8: 닿기 1초 전 관제가 쥔 1 cm 비용 지도에서 물체 둘레 칸(첫 칸 번호, 칸 수).
+# 가장 가까운 칸이 줄에서 1 cm 남짓 옆이라 청소 격자 빈칸 위에는 하나도 없었다
+TOUCHED = [(13103, 1), (13330, 2), (13556, 3), (13784, 1), (13786, 1), (14011, 2), (14014, 1), (14236, 7), (14464, 6),
+           (14691, 3), (14697, 1), (14919, 1), (14925, 1), (15153, 2), (15382, 1)]
+
+
+def test_fix1_an_object_just_beside_the_line_stops_it_and_the_go_around_ends_clear_of_it():
+    w = _world(clean_nav2_avoid=True)
+    *_, line = w.to_line(8)
+    # 줄 8의 (1.000, 0.5375)부터 닦는 조각을 그 앞에서 받는다
+    w.job.segs.append(((1.0, 0.5375), (0.6625, 0.5375)))
+    w.job.queue.insert(0, len(w.job.segs) - 1)
+    _hand_over(w, line, (1.0245, 0.5239))
+    assert w.moves("follow_path")[-1].goal_id == w.job.goal_id and "CLEAN_AVOID_STOP" not in _codes(w)
+    lm = LethalMap.from_runs(0.009999999776482582, -0.15, -0.15, 228, 128, TOUCHED, w.now)  # 해상도는 받은 값 그대로
+    w.t.on_costmap(CLEANER_NAME, lm)
+    w.step()
+    assert "CLEAN_AVOID_STOP" in _codes(w)
+    assert any(isinstance(o, CancelCmd) and o.robot == CLEANER_NAME for o in w.out)
+    nav = w.moves("nav_goal")[-1]
+    assert nav.x < 0.80
+    assert min(math.dist((nav.x, nav.y), lm.centre(i)) for i in lm.cells) > 0.115
 
 
 def test_a_box_ahead_stops_the_line_and_goes_around_to_the_first_free_spot():
@@ -506,3 +551,60 @@ def test_narrowed_half_leaves_line_leg_nodes_alone():
         assert nodes == narrow.t._leg(LINE, f"clean_line_{k}", [a, b], 0.0, k).nodes
         band += [n for n in nodes if 0.115 < _path_gap(site.node_pose(n), [a, b]) <= 0.18]
     assert "GAP_S" in band
+
+
+# ---- 비키기 다리: 고정 경로라 로봇 스스로는 물체를 보지 않는다 ----
+BESIDE_THE_GAP = _box((1.06, 0.22), 0.02)  # 남쪽 틈을 나선 자리의 서쪽
+
+
+def _yielding(box=None):
+    """pode1이 가운데 통로로 오고 청소 로봇이 남쪽 틈으로 비키려는 장면(test_zone_clean_plan)."""
+    w = _aisle_meeting(clean_avoid=True)
+    w.t.on_move_plan("pode1", ORDER_ID, SEQ, AISLE_PLAN)
+    if box:
+        _feed(w, [box])
+    return w
+
+
+def _body_gap(w, pts, box):
+    return min(math.hypot(max(box[0] - q[0], 0.0, q[0] - box[2]), max(box[1] - q[1], 0.0, q[1] - box[3]))
+               for _, q in walk(pts, 0.0, 9.0, 0.01))
+
+
+def test_a_yield_leg_goes_around_an_object_on_the_map():
+    w = _yielding()
+    free = w.t._clean_yield_leg(*_robots(w)).points
+    box, reach = BESIDE_THE_GAP, w.params.footprint_radius_m
+    assert _body_gap(w, free, box) < reach
+    w = _yielding(box)
+    leg = w.t._clean_yield_leg(*_robots(w))
+    assert leg is not None and _body_gap(w, leg.points, box) > reach - RES / 2
+    # 틈을 막은 물체면 닿는 길을 보내지 않는다
+    w = _yielding(_box(free[-1], 0.02))
+    assert w.t._clean_yield_leg(*_robots(w)) is None
+
+
+def test_an_object_seen_on_the_way_stops_a_yield_leg_and_a_new_way_is_found():
+    w = _yielding()
+    w.step()
+    first = w.moves()[-1]
+    assert w.job.leg.kind == YIELD
+    _feed(w, [BESIDE_THE_GAP])
+    w.step()
+    assert any(isinstance(o, CancelCmd) and o.goal_id == first.goal_id for o in w.out)
+    assert any(o.detail.startswith("yield: lethal ahead") for o in w.out
+               if isinstance(o, EventOut) and o.code == "CLEAN_AVOID_STOP")
+    w.step()
+    again = w.moves()[-1]
+    assert again.goal_id != first.goal_id and w.job.leg.kind == YIELD
+    assert _body_gap(w, w.job.leg.points, BESIDE_THE_GAP) > w.params.footprint_radius_m - RES / 2
+
+
+def test_a_yield_leg_away_from_an_object_already_beside_the_robot_is_not_stopped():
+    w = _yielding()
+    w.step()
+    first, here = w.moves()[-1], w.pos[CLEANER_NAME]
+    u = [(b - a) / math.dist(here, (first.x, first.y)) for a, b in zip(here, (first.x, first.y), strict=True)]
+    _feed(w, [_box((here[0] - u[0] * 0.08, here[1] - u[1] * 0.08), 0.02)])
+    w.step()
+    assert w.job.goal_id == first.goal_id and "CLEAN_AVOID_STOP" not in _codes(w)
