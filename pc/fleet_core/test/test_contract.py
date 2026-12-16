@@ -113,9 +113,10 @@ def test_order_report_keeps_the_team_0_6_text():
 
 
 # ---- 계약 0.9: 인터페이스 명세 v0.2 ----
-def test_the_contract_is_version_1_9():
+def test_the_contract_is_version_1_10():
     import yaml
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == 1.9
+    # 따옴표로 써야 글자 "1.10"으로 읽힌다(없으면 수 1.1)
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.10"
 
 
 # ---- 계약 1.7: 개발자 강제 종료 · 수동 출고 완료 명령, 사건 코드 ----
@@ -137,6 +138,43 @@ def test_contract_1_9_lists_the_alert_codes_and_the_bridge_replies(contract):
         "SWAP_FAILED", "FILL_FAILED", "ROBOT_ISOLATED", "ARM_STATE_LOST", "COMM_LOST", "ARM_ERROR",
         "ROBOT_MODE_MISMATCH", "RECOVERY_BLOCKED"]
     assert contract.reason_codes["bridge_reply"] == ["DB_ERROR", "UNKNOWN_NODE"]
+
+
+# ---- 계약 1.10: 비상정지 (7회차 ES-01) ----
+def test_contract_1_10_adds_the_safety_names_left_out_of_the_fake_check(contract):
+    fake = {e.name for e in contract.expanded(include_real_only=False)}
+    real = {e.name for e in contract.expanded(include_real_only=True)}
+    for name in ("/safety/estop", "/safety/release", "/safety/set_lock"):
+        assert name in real and name not in fake
+    assert contract.entries["estop"].type == "fleet_interfaces/msg/EStop"
+    assert contract.entries["estop"].qos_name == "LATCHED"
+    assert contract.entries["estop_release"].type == "fleet_interfaces/srv/EStopRelease"
+    assert contract.entries["estop_set_lock"].type == "fleet_interfaces/srv/SetLock"
+
+
+def test_contract_1_10_estop_reason_rejects_and_holds(contract):
+    assert "ESTOP" in contract.reason_codes["request_rejected"]
+    assert "ESTOP" in contract.reason_codes["hold"]
+
+
+def test_contract_1_10_estop_values_in_the_message_files():
+    pkg = CONTRACT.parent
+    estop = (pkg / "msg/EStop.msg").read_text(encoding="utf-8")
+    for line in ('string SOURCE_ADMIN="ADMIN"', 'string SOURCE_TABLET="TABLET"', 'string SOURCE_BOOT="BOOT"',
+                 "bool active", "string source", "builtin_interfaces/Time stamp"):
+        assert line in estop
+    release = (pkg / "srv/EStopRelease.srv").read_text(encoding="utf-8")
+    request, response = re.split(r"^---$", release, flags=re.M)
+    assert "string request_id" in request and "builtin_interfaces/Time stamp" in request
+    for line in ("bool accepted", "string reason", "string request_id", "string detail"):
+        assert line in response
+    for state in ("msg/RobotState.msg", "msg/ArmState.msg"):
+        assert 'string STATE_ESTOP="ESTOP"' in (pkg / state).read_text(encoding="utf-8")
+    for action in ("MoveTo", "Retreat", "FillBasket", "SwapBasket", "StandBox"):
+        assert 'string REASON_ESTOP="ESTOP"' in (pkg / f"action/{action}.action").read_text(encoding="utf-8")
+    # Dock 결과에는 사유 칸을 더하지 않음(12-15 결정)
+    dock_result = re.split(r"^---$", (pkg / "action/Dock.action").read_text(encoding="utf-8"), flags=re.M)[1]
+    assert "reason" not in dock_result
 
 
 def test_every_bridge_alert_code_is_in_the_contract(contract):
@@ -232,7 +270,7 @@ def test_reason_code_table_has_the_spec_codes(contract):
             "FORCED_PARTIAL", "LATE_REPORT", "NOT_IMPLEMENTED", "NAV_UNAVAILABLE",
             "HEARTBEAT_LOST", "OPERATOR_ABORT", "INVALID_REQUEST", "STALE_EPOCH",
             "BASKET_CHECK", "RECOVERY_BLOCKED", "DB_ERROR"} <= codes
-    assert len(codes) == 54
+    assert len(codes) == 55
 
 
 def test_entries_no_fake_node_opens_are_left_out_of_the_fake_check(contract):

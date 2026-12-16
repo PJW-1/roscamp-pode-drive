@@ -17,6 +17,9 @@ string STATE_TAKING_FULL="TAKING_FULL"       # Phony
 string STATE_PUTTING_EMPTY="PUTTING_EMPTY"   # Phony
 # 복구할 수 없는 고장만. 관제는 받으면 그 담기를 포기하고 HELD
 string STATE_ERROR="ERROR"
+# 비상정지로 멈춤(/safety/estop active=true, 또는 켜진 뒤 값을 아직 받지 못함). 그 자세에서 서보 힘 · 그리퍼를 유지한다
+# (풀면 팔과 쥔 상품이 떨어짐). 해제 뒤 스스로 움직이지 않고, 쥔 것 · 하던 담기 · 교환이 있으면 ERROR로 (1.10)
+string STATE_ESTOP="ESTOP"
 
 # ---- gripper에 넣는 값 ----
 string GRIPPER_OPEN="OPEN"
