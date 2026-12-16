@@ -1,3 +1,6 @@
 [INFO] [1797412718.373815834] [rviz2]: Stereo is NOT SUPPORTED
 [INFO] [1797412718.373895999] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
 [INFO] [1797412718.397434022] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797413294.275235619] [rviz2]: Trying to create a map of size 228 x 128 using 1 swatches
+[WARN] [1797413295.715256532] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1797413339.299095982] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?

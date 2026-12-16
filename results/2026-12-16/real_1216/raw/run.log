@@ -69,3 +69,21 @@ pinky@192.168.0.202 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), �
 bdc52f7ace0e2ef64069012be96640bc62e02f25: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 55개
 pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 55개, SOURCE_COMMIT bdc52f7ace0e2ef64069012be96640bc62e02f25
 18:23:54 == 배포 끝
+18:24:01 == 주행 준비 1216_na6: pode2 pode1, 칸 na
+18:24:02 pode2 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686 temp=56.9'C throttled=0x0 
+18:24:03 pode1 bdc52f7ace0e2ef64069012be96640bc62e02f25 temp=73.0'C throttled=0xe0000 
+18:24:03 준비 실패(robots.sh start rc 1): 켠 것을 내린다
+18:24:09 pode2 남은 프로세스 0, bag 
+18:24:15 pode1 남은 프로세스 0, bag 
+18:24:15 !! 못 옮긴 기록: pode2:bag pode2:cpu pode1:bag pode1:cpu pode1:launch (로봇에는 남아 있다)
+18:24:15 == 내림 실패: 남은 것이 있다(위 줄)
+18:27:53 == 주행 준비 1216_na6: pode2 pode1, 칸 na
+18:27:53 pode2 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686 temp=56.4'C throttled=0x0 
+18:27:54 pode1 bdc52f7ace0e2ef64069012be96640bc62e02f25 temp=65.2'C throttled=0xe0000 
+18:29:49 pode2 camera 17.256 Hz, state 'IDLE'
+18:30:03 pode1 camera 17.141 Hz, state 'IDLE'
+18:30:04 == 준비 통과
+18:31:01 == 관제 시작 1216_na6 칸 na (1cf2cd13d)
+18:40:37 pode2 남은 프로세스 0, bag 65M
+18:40:50 pode1 남은 프로세스 0, bag 61M
+18:40:50 == 내림 끝
