@@ -56,6 +56,8 @@ sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/do
 sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
+grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
+grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
 sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
@@ -68,7 +70,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
 }
-for y in plain dock full edge1 badspace nokey noca caon; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+for y in plain dock full edge1 badspace nokey noca caon nochd nonew; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
 [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
 mkrepo real "$real_yaml" "$root/newkit"
 
@@ -79,7 +81,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u ETA_PROFILE -u FAKE_ARMS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -130,7 +132,7 @@ check "DOCK_FRONT=true(DOCK_MODE wait)는 거절" "$(refused dock && grep -q '�
 go plain DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1
 check "원본에 dock_front가 없으면 DOCK_FRONT=true 거절" "$(refused plain && echo 0 || echo 1)"
 go dock DOCK_FRONT=true DOCK_MODE=node
-check "DOCK_MODE=node는 ALLOW_DOCK_NODE=1 없이 거절" "$(refused dock && grep -q 'dock.launch.py not found' <<< "$O" && echo 0 || echo 1)"
+check "DOCK_MODE=node는 ALLOW_DOCK_NODE=1 없이 거절" "$(refused dock && grep -q 'ALLOW_DOCK_NODE=1로 켠다' <<< "$O" && echo 0 || echo 1)"
 go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1
 check "DOCK_MODE=node + DOCK_FRONT=true + ALLOW_DOCK_NODE=1은 dock_node_robots와 경고(rc $rc)" \
   "$(started && has 'dock_node_robots:=pode1 pode2 pode3' && ! grep -q '^dock_wait_robots' <<< "$A" && [ "$(key dock_front)" = true ] \
@@ -224,6 +226,69 @@ check "원본에 clean_avoid 키가 없으면 CLEAN_AVOID=true 거절" "$(refuse
 go noca
 check "키가 없는 원본도 CLEAN_AVOID가 비면 그대로 돈다(rc $rc)" "$(started && ! grep -q '^clean_avoid:' "$P" && echo 0 || echo 1)"
 
+# 3d. CLEAN_DOCK(청소 집 칸 마커 도킹, 사용자 12-14). true는 DOCK_MODE=node일 때만
+grep -q '^clean_home_dock: false' "$root/dock.yaml" || { echo "준비 실패: 원본에 clean_home_dock: false가 없다"; exit 1; }
+go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1
+check "CLEAN_DOCK가 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
+  "$(started && [ "$(key clean_home_dock)" = false ] && ! grep -q 'clean_home_dock' <<< "$O" && echo 0 || echo 1)"
+go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1 CLEAN_DOCK=true
+check "DOCK_MODE=node에서 CLEAN_DOCK=true를 쓴다(rc $rc)" \
+  "$(started && [ "$(key clean_home_dock)" = true ] && grep -q 'clean_home_dock=true' <<< "$O" && echo 0 || echo 1)"
+go dock CLEAN_DOCK=true
+check "DOCK_MODE=node가 아니면 CLEAN_DOCK=true 거절" "$(refused dock && grep -q 'DOCK_MODE=node' <<< "$O" && echo 0 || echo 1)"
+go dock CLEAN_DOCK=false
+check "CLEAN_DOCK=false는 대역 모드에서도 쓴다(rc $rc)" \
+  "$(started && [ "$(key clean_home_dock)" = false ] && grep -q 'clean_home_dock=false' <<< "$O" && echo 0 || echo 1)"
+for v in yes 1 True; do
+  go dock DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1 CLEAN_DOCK=$v
+  check "CLEAN_DOCK=$v 거절" "$(refused dock && echo 0 || echo 1)"
+done
+go nochd DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1 CLEAN_DOCK=true
+check "원본에 clean_home_dock 키가 없으면 CLEAN_DOCK=true 거절" "$(refused nochd && grep -q 'clean_home_dock 키가 없다' <<< "$O" && echo 0 || echo 1)"
+
+# 3e. 12-14 새 관제 스위치: CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED(true|false), CLEAN_WAIT_NEAR_M(0 이상 실수), ETA_PROFILE(rpp|mppi)
+for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED clean_nav2_avoid:CLEAN_NAV2_AVOID clean_trim_parked:CLEAN_TRIM_PARKED clean_avoid_remember:CLEAN_AVOID_REMEMBER; do
+  k=${kk%%:*}; E=${kk#*:}
+  grep -q "^$k: false" "$root/plain.yaml" || { echo "준비 실패: 원본에 $k: false가 없다"; exit 1; }
+  go plain
+  check "$E가 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" "$(started && [ "$(key $k)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && ! grep -q "$k" <<< "$O" && echo 0 || echo 1)"
+  go plain "$E=true"
+  check "$E=true를 쓰고 바뀐 줄은 둘(rc $rc)" "$(started && [ "$(key $k)" = true ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && grep -q "$k=true" <<< "$O" && echo 0 || echo 1)"
+  go plain "$E=false"
+  check "$E=false를 쓴다(rc $rc)" "$(started && [ "$(key $k)" = false ] && grep -q "$k=false" <<< "$O" && echo 0 || echo 1)"
+  for v in 1 yes True; do
+    go plain "$E=$v"
+    check "$E=$v 거절" "$(refused plain && echo 0 || echo 1)"
+  done
+  go nonew "$E=true"
+  check "원본에 $k 키가 없으면 $E=true 거절" "$(refused nonew && grep -q "$k 키가 없다" <<< "$O" && echo 0 || echo 1)"
+done
+grep -q '^clean_wait_near_m: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_wait_near_m: 0이 없다"; exit 1; }
+go plain CLEAN_WAIT_NEAR_M=0.8
+check "CLEAN_WAIT_NEAR_M=0.8을 쓰고 바뀐 줄은 둘(rc $rc)" "$(started && [ "$(key clean_wait_near_m)" = 0.8 ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && grep -q 'clean_wait_near_m=0.8' <<< "$O" && echo 0 || echo 1)"
+go plain CLEAN_WAIT_NEAR_M=0
+check "CLEAN_WAIT_NEAR_M=0(끔)을 쓴다(rc $rc)" "$(started && [ "$(key clean_wait_near_m)" = 0 ] && echo 0 || echo 1)"
+go plain
+check "CLEAN_WAIT_NEAR_M가 비면 그대로(rc $rc)" "$(started && ! grep -q 'clean_wait_near_m' <<< "$O" && [ "$(ndiff "$root/plain.yaml")" = 1 ] && echo 0 || echo 1)"
+for v in x -1 .5 1.2.3 true; do
+  go plain CLEAN_WAIT_NEAR_M=$v
+  check "CLEAN_WAIT_NEAR_M=$v 거절" "$(refused plain && echo 0 || echo 1)"
+done
+go nonew CLEAN_WAIT_NEAR_M=0.5
+check "원본에 clean_wait_near_m 키가 없으면 거절" "$(refused nonew && grep -q 'clean_wait_near_m 키가 없다' <<< "$O" && echo 0 || echo 1)"
+go plain
+check "ETA_PROFILE가 비면 그대로(rc $rc)" "$(started && [ "$(key eta_profile)" = rpp ] && ! grep -q 'eta_profile' <<< "$O" && echo 0 || echo 1)"
+go plain ETA_PROFILE=rpp
+check "ETA_PROFILE=rpp를 쓴다(rc $rc)" "$(started && [ "$(key eta_profile)" = rpp ] && grep -q 'eta_profile=rpp' <<< "$O" && echo 0 || echo 1)"
+go plain ETA_PROFILE=mppi
+check "ETA_PROFILE=mppi는 키트가 값을 넘긴다(가짜 load_params는 안 막음, rc $rc)" "$(started && [ "$(key eta_profile)" = mppi ] && grep -q 'eta_profile=mppi' <<< "$O" && echo 0 || echo 1)"
+for v in RPP a3g 1; do
+  go plain ETA_PROFILE=$v
+  check "ETA_PROFILE=$v 거절" "$(refused plain && echo 0 || echo 1)"
+done
+go nonew ETA_PROFILE=rpp
+check "원본에 eta_profile 키가 없으면 거절" "$(refused nonew && grep -q 'eta_profile 키가 없다' <<< "$O" && echo 0 || echo 1)"
+
 # 4. FAKE_ARMS
 for a in none arm_ship "arm_left arm_right" "arm_right arm_left arm_ship"; do
   go plain FAKE_ARMS="$a"
@@ -238,10 +303,12 @@ done
 
 # 5. PROFILE(demo_1214.conf)
 go full PROFILE="$here/demo_1214.conf"
-check "demo_1214.conf: dock_front false, 가장자리 0, 원호 0, 도크 출구 고침 켬, clean_avoid 켬, dock_wait, 가짜 팔 기본(rc $rc)" \
-  "$(started && [ "$(key dock_front)" = false ] && [ "$(key clean_edge_every)" = 0 ] && [ "$(key clean_edge_corner_radius_m)" = 0 ] \
-     && [ "$(key dock_exit_replan)" = true ] && [ "$(key clean_avoid)" = true ] \
-     && has 'dock_wait_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
+check "demo_1214.conf(12-16 값): 청소 Nav2 우회 · 줄 끝 남기기 · 구간 기억 켬, dock_front true, 노드 도킹, 청소 도킹 · 길 다리 · 주차 건너뜀 켬, 기다림 근처 0, ETA rpp, 가장자리 0, 원호 0, 도크 출구 고침 · clean_avoid 켬, 가짜 팔 기본(rc $rc)" \
+  "$(started && [ "$(key dock_front)" = true ] && [ "$(key clean_edge_every)" = 0 ] && [ "$(key clean_edge_corner_radius_m)" = 0 ] \
+     && [ "$(key dock_exit_replan)" = true ] && [ "$(key clean_avoid)" = true ] && [ "$(key clean_home_dock)" = true ] \
+     && [ "$(key clean_nav2_avoid)" = true ] && [ "$(key clean_trim_parked)" = true ] && [ "$(key clean_avoid_remember)" = true ] \
+     && [ "$(key clean_route_legs)" = true ] && [ "$(key clean_skip_parked)" = true ] && [ "$(key clean_wait_near_m)" = 0 ] && [ "$(key eta_profile)" = rpp ] \
+     && has 'dock_node_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
 go full PROFILE="$here/demo_1214.conf" CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12 CLEAN_AVOID=false FAKE_ARMS=none
 check "명령행 값이 프로필보다 앞선다(가장자리 1, 원호 0.12, clean_avoid 끔, 실물 팔, rc $rc)" \
   "$(started && [ "$(key clean_edge_every)" = 1 ] && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] && [ "$(key clean_avoid)" = false ] \
@@ -275,12 +342,38 @@ check "프로필의 TAG를 쓴다(rc $rc)" "$(started && [ -e "$root/out_plain/f
 GO_TAG=fromenv go plain PROFILE="$root/tag2.prof"
 check "명령행 TAG가 프로필 TAG보다 앞선다(rc $rc)" "$(started && [ -e "$T" ] && echo 0 || echo 1)"
 
+# 11. 로봇 둘(운반 1 + 청소 1, 12-14): 두 이름으로 띄우고, 하나나 넷이면 거절한다
+go plain ROBOTS="pode2 pode3" CLEANER=pode2
+check "로봇 둘(rc $rc)" "$(started && has 'robots:=pode2 pode3' && has 'cleaners:=pode2' && has 'dock_wait_robots:=pode2 pode3' && echo 0 || echo 1)"
+go plain ROBOTS="pode3 pode2" CLEANER=pode1
+check "거절: 로봇 둘에 없는 CLEANER" "$(refused plain && echo 0 || echo 1)"
+for r in "pode2" "pode1 pode2 pode3 pode4" "pode2 pode2" "pode1 pode1 pode2"; do
+  go plain ROBOTS="$r"
+  check "거절: 로봇 '$r'" "$(refused plain && echo 0 || echo 1)"
+done
+
 # 7. 진짜 load_params(저장소 fleet_core, PyYAML): 기본과 가장자리 1이 확인을 지난다
 if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params import load_params; load_params()' 2>/dev/null; then
   PYP="$repo0/pc/fleet_core" go real
   check "진짜 load_params: 기본(rc $rc)" "$(started && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_EDGE_EVERY=1 CLEAN_MAX_LAPS=2
   check "진짜 load_params: 가장자리 1 · 바퀴 2(rc $rc)" "$(started && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real ETA_PROFILE=mppi
+  check "진짜 load_params: ETA_PROFILE=mppi(값이 빈 프로필)는 거절, 기록 · params 안 남김" "$(refused real && grep -q 'params 확인 실패' <<< "$O" && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real ETA_PROFILE=rpp CLEAN_ROUTE_LEGS=true CLEAN_SKIP_PARKED=true CLEAN_WAIT_NEAR_M=0
+  check "진짜 load_params: ETA rpp + 새 스위치(rc $rc)" "$(started && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=false CLEAN_NAV2_AVOID=true
+  check "진짜 load_params: clean_avoid 없이 CLEAN_NAV2_AVOID=true는 거절" "$(refused real && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true CLEAN_NAV2_AVOID=true
+  check "진짜 load_params: CLEAN_AVOID와 함께면 받는다(rc $rc)" "$(started && [ "$(key clean_nav2_avoid)" = true ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_SKIP_PARKED=false CLEAN_TRIM_PARKED=true
+  check "진짜 load_params: clean_skip_parked 없이 CLEAN_TRIM_PARKED=true는 거절" "$(refused real && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_SKIP_PARKED=true CLEAN_TRIM_PARKED=true
+  check "진짜 load_params: CLEAN_SKIP_PARKED와 함께면 받는다(rc $rc)" "$(started && [ "$(key clean_trim_parked)" = true ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=false CLEAN_AVOID_REMEMBER=true
+  check "진짜 load_params: clean_avoid 없이 CLEAN_AVOID_REMEMBER=true는 거절" "$(refused real && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true CLEAN_AVOID_REMEMBER=true
+  check "진짜 load_params: CLEAN_AVOID와 함께면 CLEAN_AVOID_REMEMBER를 받는다(rc $rc)" "$(started && [ "$(key clean_avoid_remember)" = true ] && echo 0 || echo 1)"
 else
   echo "건너뜀: 진짜 load_params(fleet_core를 import하지 못함)"
 fi
