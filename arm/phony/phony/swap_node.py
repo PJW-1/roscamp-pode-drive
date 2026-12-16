@@ -103,7 +103,8 @@ class PhonyAdmin(AdminState):
         self._estop = estop
 
     def force(self, request_id, robot_id, kind, key, value, now) -> Reply:
-        if self._estop.engaged:        # CLEAR도 거절, 모드 검사보다 먼저 (IR-72)
+        # 순서: 대상 확인(UNKNOWN_TARGET, 팀 코드) → ESTOP(CLEAR도) → 모드 검사 (IR-72)
+        if robot_id == self.robot_id and self._estop.engaged:
             return self._once(request_id, now,
                               lambda: Reply(False, REASON_ESTOP, "emergency stop"))
         return super().force(request_id, robot_id, kind, key, value, now)

@@ -68,6 +68,15 @@ def test_row3_goals_and_forces_are_refused_during_a_stop(make):
     assert bench.arm() == []
 
 
+def test_a_wrong_target_is_named_before_the_stop(make):
+    """거절 순서(IR-72, contract 1.10 12-16 보탬): 대상 → ESTOP → 모드."""
+    bench = make()
+    bench.estop(True)
+    ask = {"kind": "CLEAR", "key": "", "value": ""}
+    assert bench.call("force", robot_id="arm_left", **ask) == (False, "UNKNOWN_TARGET")
+    assert bench.call("force", robot_id="arm_ship", **ask) == (False, "ESTOP")
+
+
 def test_row4_mode_and_lock_are_taken_without_leaving_the_stop(make):
     bench = make()
     bench.estop(True)
