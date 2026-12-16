@@ -391,3 +391,63 @@ export const ABORT_REJECT_TEXT = {
   FORCE_NOT_HELD: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
   FORCE_UNKNOWN_ORDER: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
 };
+
+// ---- 시험 화면: 강제 입력 · 해제 · 충전 끝내기 (7회차 C-15 TM-13, 설계 3-6) ----
+// 강제 입력 키 표 (명세 4.4 끝). 한 줄 = {robots, kind, key, rule}. 서버 core/admin_commands.py _FORCE_ROWS와
+// 사례 파일 test/force_keys_cases.json과 같아야 함(admin.test.js가 사례 파일과 비교).
+// rule: "int>=1" 1 이상 정수 · "any" 아무 글 · "empty" 값 없이 · "one_of:a,b" 그 값 중 하나
+export const FORCE_KEYS = [
+  { robots: ["pode1", "pode2", "pode3"], kind: "CONDITION", key: "nav_fail", rule: "int>=1" },
+  { robots: ["pode1", "pode2", "pode3"], kind: "STATE", key: "ERROR", rule: "any" },
+  { robots: ["arm_left", "arm_right"], kind: "STATE", key: "ERROR", rule: "any" },
+  { robots: ["arm_left", "arm_right"], kind: "STATE", key: "PAUSED", rule: "empty" },
+  { robots: ["arm_left", "arm_right"], kind: "CONDITION", key: "hide_kind", rule: "one_of:choco_bar,mentos,mnms" },
+  { robots: ["arm_ship"], kind: "CONDITION", key: "swap_fail", rule: "one_of:TAKE_FULL,PUT_EMPTY" },
+];
+// 키 화면 말(설계 3-6 "실제 키를 화면 말로"). {n}은 nav_fail 횟수
+export const FORCE_KEY_TEXT = { nav_fail: "이동 실패 {n}회", ERROR: "고장", PAUSED: "일시 정지", hide_kind: "상품 숨기기", swap_fail: "교환 실패" };
+// one_of 값의 화면 말: hide_kind = 상품 종류, swap_fail = 교환 단계(Phony 요청 문서 RQ-S1)
+export const FORCE_VALUE_TEXT = {
+  hide_kind: { choco_bar: "초코바", mentos: "멘토스", mnms: "엠앤엠즈" },
+  swap_fail: { TAKE_FULL: "찬 바구니 빼기", PUT_EMPTY: "빈 바구니 놓기" },
+};
+// 줄 버튼 네 개. 키 = 강제 입력 kind, CHARGE_END = 충전 끝내기
+export const TEST_BUTTON_LABEL = { CONDITION: "조건 넣기", STATE: "상태 넣기", CLEAR: "강제 해제", CHARGE_END: "충전 끝내기" };
+// 로봇 관제가 보낸 거절 둘. ROBOT_REJECTED의 사유는 로봇이 보낸 코드를 TEST_ROBOT_REASON_TEXT로 바꾼 말
+export const TEST_REJECT_TEXT = {
+  NOT_TEST_MODE: "로봇이 아직 시험 모드로 바뀌지 않았습니다",
+  ROBOT_REJECTED: (why) => `로봇이 거절했습니다: ${why}`,
+};
+// 로봇 거절 사유(ROBOT_REJECTED detail의 첫 낱말 = 로봇 코드). 표에 없으면 OTHER
+export const TEST_ROBOT_REASON_TEXT = {
+  NOT_FOUND: "받지 않는 키나 값", NOT_TEST_MODE: "로봇이 시험 모드가 아님", UNKNOWN_TARGET: "대상이 아님",
+  NOT_IMPLEMENTED: "로봇에 아직 없는 기능", MODE_MISMATCH: "모드가 맞지 않음", OTHER: "알 수 없는 사유",
+};
+// 보내기 실패(HTTP, 명세 3.1 시험 API 오류). 0 = 서버에 닿지 못함
+export const TEST_ERROR_TEXT = {
+  UNKNOWN_COMMAND: "시험 모드가 아니라 보낼 수 없습니다.", NOT_DEV: "개발자 계정만 할 수 있습니다.",
+  NOT_ADMIN: "관리자만 할 수 있습니다.", MODE_SWITCHING: "운영 모드를 바꾸는 중이라 할 수 없습니다.",
+  BAD_REQUEST: "표에 없는 값이라 받지 않았습니다.", UNKNOWN_ROBOT: "모르는 로봇입니다.",
+  UNKNOWN_ACCOUNT: "계정을 찾지 못했습니다.", IDEMPOTENCY_CONFLICT: "같은 요청이 다른 내용으로 이미 쓰였습니다.",
+  BUSY: "서버가 바쁩니다. 같은 창에서 다시 보내세요.", NETWORK: "서버에 닿지 못했습니다. 같은 창에서 다시 보내세요.",
+  OTHER: "보내지 못했습니다.",
+};
+// 확인 창 입력 오류(서버 표 검사와 같은 규칙)
+export const TEST_FORM_ERROR = {
+  NO_KEY: "이 로봇이 받지 않는 항목입니다.", INT: "1 이상 정수를 넣으세요.", EMPTY: "이 항목은 값을 넣지 않습니다.",
+  ONE_OF: "목록에서 값을 고르세요.", CLEAR: "강제 해제는 값을 넣지 않습니다.",
+};
+export const TEST_SCREEN_TEXT = {
+  menu: "시험", title: "로봇 강제 입력", cols: ["로봇", "모드", "상태", "강제 중", ""],
+  none: "없음", noRobot: "상태를 받지 못함", modeUnknown: "모름", otherKey: "그 밖의 강제 값",
+  cleared: "강제 값 없음", chargeEnd: "충전 끝",
+  key: "항목", value: "값", reason: "사유(적지 않아도 됨)", now: "지금", next: "바꿀 값",
+  send: "보내기", cancel: "취소",
+};
+
+// 키 화면 말. 값(nav_fail 횟수)이 없으면(로봇 forced 칸은 키만 옴) 횟수를 뺌. 모르는 키는 묶음 말(날 이름을 보이지 않음)
+export function forceKeyText(key, value) {
+  if (!Object.hasOwn(FORCE_KEY_TEXT, key)) return TEST_SCREEN_TEXT.otherKey;
+  const t = FORCE_KEY_TEXT[key];
+  return value ? t.replace("{n}", value) : t.replace(/\s*\{n\}회/, "");
+}

@@ -13,7 +13,7 @@
 <header class="top">
   <div class="brand"><span class="logo"></span><span class="brand-name">IFP 관제</span></div>
   <nav class="menu">
-    <span class="m-on">현황</span><span class="m-off">주문 관리</span><span class="m-off">로봇</span><span class="m-off">재고</span><span class="m-off">이력</span>
+    <span id="m-status" class="m-on">현황</span><span id="m-test" class="m-off m-tab" hidden></span><span class="m-off">주문 관리</span><span class="m-off">로봇</span><span class="m-off">재고</span><span class="m-off">이력</span>
   </nav>
   <div class="top-right">
     <span id="conn" class="conn wait"><i class="dot"></i><span id="conn-text">연결 중</span></span>
@@ -34,7 +34,12 @@
     <div id="alerts"></div>
     <div class="stock-box"><div id="stock" class="stock"></div><button id="stock-out" class="stock-btn" type="button" hidden></button></div>
   </aside>
-  <section class="main">
+  <!-- 시험 화면 (7회차 C-15 TM-13): "시험" 메뉴를 누르면 현황 대신 보임. 글은 app.js가 words.js에서 넣음 -->
+  <section id="test-view" class="main" hidden>
+    <h2 id="test-title" class="sec"></h2>
+    <table class="test-table"><thead><tr id="test-cols"></tr></thead><tbody id="test-rows"></tbody></table>
+  </section>
+  <section id="status-view" class="main">
     <!-- 운영 모드 전환 중 칸 (마감 칸과 같은 모양): 전환이 있을 때만 보임 -->
     <div id="switch-box" hidden>
       <h2 id="switch-title" class="sec"></h2>
@@ -60,6 +65,19 @@
   <div class="dlg-btns">
     <button id="dlg-cancel" type="button">취소</button>
     <button id="dlg-send" type="button" disabled>보내기</button>
+  </div>
+</dialog>
+<!-- 시험 화면 확인 창: 대상 · 지금 값 → 바꿀 값. 항목 · 값 칸은 누른 버튼과 키 규칙에 따라 보임 -->
+<dialog id="tf" class="dlg">
+  <h2 id="tf-title" class="dlg-title"></h2>
+  <p id="tf-head" class="dlg-head"></p>
+  <label id="tf-key-box" class="dlg-head"><span id="tf-key-text"></span> <select id="tf-key"></select></label>
+  <label id="tf-value-box" class="dlg-head"><span id="tf-value-text"></span> <input id="tf-value" type="text" maxlength="200"><select id="tf-value-pick"></select></label>
+  <p id="tf-preview" class="dlg-preview"></p>
+  <p id="tf-error" class="dlg-error" hidden></p>
+  <div class="dlg-btns">
+    <button id="tf-cancel" type="button"></button>
+    <button id="tf-send" type="button"></button>
   </div>
 </dialog>
 <!-- 마감 확정이 열린 알림에 막혔을 때: 알림마다 처리 사유를 고르는 창 -->

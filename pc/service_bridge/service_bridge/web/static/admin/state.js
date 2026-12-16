@@ -4,7 +4,9 @@ import { adminStatusText, adminColumn, manualShipText, robotWord, productName, c
   OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText,
   SWITCH_BUTTON_LABEL, SWITCH_MODE_NAME, SWITCH_CONFIRM_TEXT, TEST_BANNER_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT,
   SWITCH_PHASE_OTHER_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT,
-  ABORT_STATEMENT, ABORT_ERROR_TEXT, ABORT_REJECT_TEXT } from "../common/words.js";
+  ABORT_STATEMENT, ABORT_ERROR_TEXT, ABORT_REJECT_TEXT,
+  FORCE_KEYS, FORCE_VALUE_TEXT, TEST_BUTTON_LABEL, TEST_REJECT_TEXT, TEST_ROBOT_REASON_TEXT, TEST_ERROR_TEXT, TEST_FORM_ERROR,
+  TEST_SCREEN_TEXT, forceKeyText, commandRejectText } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
@@ -649,6 +651,109 @@ export function abortResultText(s, tripId) {
 // 시험 모드 띠 (주황). 시험 모드가 아니면 null
 export function testBanner(s) {
   return s.mode === "TEST" ? { text: TEST_BANNER_TEXT } : null;
+}
+
+// ---- 시험 화면: 강제 입력 · 해제 · 충전 끝내기 (7회차 C-15 TM-13, 설계 3-6) ----
+// 메뉴 "시험"이 보이는 때: 시험 모드 · DEV · 전환 없음. 숨김은 막는 힘이 없음(서버 404 · 403 NOT_DEV · 409가 막음)
+export function testMenuVisible(s) {
+  return s.mode === "TEST" && s.role === "DEV" && !s.switch;
+}
+
+export const TEST_ROBOTS = ["pode1", "pode2", "pode3", "arm_left", "arm_right", "arm_ship"];
+const TEST_PODES = ["pode1", "pode2", "pode3"];   // 충전 끝내기를 받는 로봇(서버 charge_end 대상)
+// 시험 줄 명령 칸 키: 로봇 카드 명령 칸(robot_id 키)과 따로 둠
+export const testKey = (robotId) => `test:${robotId}`;
+
+// 로봇 여섯 줄(늘 여섯, 상태를 받지 못한 로봇도). forced 칸은 키만 오므로 키 화면 말만.
+// choices = 그 로봇이 받는 강제 입력 키(FORCE_KEYS 순서), buttons = 줄 버튼(조건 · 상태는 choices에 있을 때, 해제는 모두, 충전 끝내기는 Pode)
+export function testRows(s) {
+  return TEST_ROBOTS.map(robotId => {
+    const r = s.robots.find(x => x.robot_id === robotId);
+    const choices = FORCE_KEYS.filter(k => k.robots.includes(robotId)).map(({ kind, key, rule }) => ({ kind, key, rule }));
+    const kinds = ["CONDITION", "STATE"].filter(k => choices.some(c => c.kind === k));
+    const buttons = [...kinds, "CLEAR", ...(TEST_PODES.includes(robotId) ? ["CHARGE_END"] : [])]
+      .map(kind => ({ kind, label: TEST_BUTTON_LABEL[kind] }));
+    return {
+      robotId,
+      modeText: r && Object.hasOwn(SWITCH_MODE_NAME, r.mode) ? SWITCH_MODE_NAME[r.mode] : TEST_SCREEN_TEXT.modeUnknown,
+      stateText: r ? robotWord(r).text : TEST_SCREEN_TEXT.noRobot,
+      forcedTexts: ((r && r.forced) || []).map(k => forceKeyText(k)),
+      choices, buttons,
+    };
+  });
+}
+
+// 값 규칙 검사(서버 core/admin_commands.py _value_ok와 같음). 맞으면 null, 아니면 오류 글
+function ruleError(rule, value) {
+  if (rule === "any") return null;
+  if (rule === "empty") return value === "" ? null : TEST_FORM_ERROR.EMPTY;
+  if (rule === "int>=1") return /^[0-9]+$/.test(value) && Number(value) >= 1 ? null : TEST_FORM_ERROR.INT;
+  if (rule.startsWith("one_of:")) return rule.slice("one_of:".length).split(",").includes(value) ? null : TEST_FORM_ERROR.ONE_OF;
+  return TEST_FORM_ERROR.NO_KEY;
+}
+const nowOf = (row) => (row.forcedTexts.length ? row.forcedTexts.join(" · ") : TEST_SCREEN_TEXT.none);
+const clean = (v) => String(v == null ? "" : v).trim();
+
+// 바꿀 값 글: nav_fail은 횟수, one_of는 값 화면 말, ERROR는 사유를 덧붙임
+function nextTextOf(key, rule, value) {
+  if (key === "nav_fail") return forceKeyText(key, value);
+  const vt = rule.startsWith("one_of:") ? ((FORCE_VALUE_TEXT[key] || {})[value] || value) : value;
+  return vt ? `${forceKeyText(key)} · ${vt}` : forceKeyText(key);
+}
+
+// 확인 창(대상 · 지금 값 → 바꿀 값). row = testRows의 한 줄. 규칙 밖이면 {error}(서버도 400으로 거절)
+export function forceConfirm(row, kind, key, value) {
+  const v = clean(value);
+  const base = { target: row.robotId, nowText: nowOf(row) };
+  if (kind === "CLEAR") return v ? { error: TEST_FORM_ERROR.CLEAR } : { ...base, nextText: TEST_SCREEN_TEXT.cleared };
+  const c = row.choices.find(x => x.kind === kind && x.key === key);
+  if (!c) return { error: TEST_FORM_ERROR.NO_KEY };
+  const err = ruleError(c.rule, v);
+  return err ? { error: err } : { ...base, nextText: nextTextOf(key, c.rule, v) };
+}
+export function chargeEndConfirm(row) {
+  return { target: row.robotId, nowText: row.stateText, nextText: TEST_SCREEN_TEXT.chargeEnd };
+}
+
+// POST /api/admin/test/force 본문. CLEAR는 키 · 값을 비움(그 로봇의 강제 값 모두 해제, 명세 4.4 끝)
+export function forcePayload(accountId, robotId, kind, key, value) {
+  const clear = kind === "CLEAR";
+  return { account_id: accountId, robot_id: robotId, kind, key: clear ? "" : key, value: clear ? "" : clean(value) };
+}
+// POST /api/admin/test/charge_end 본문
+export function chargeEndPayload(accountId, robotId) {
+  return { account_id: accountId, robot_id: robotId };
+}
+
+// 그 줄이 보내는 중 · 결과를 기다리는 중이면 버튼을 끔(기존 관리 명령 결과 commandView의 enabled)
+export function testBusy(s, robotId) {
+  return !commandView(s, testKey(robotId), "robot", null).enabled;
+}
+
+// ROBOT_REJECTED detail = "<로봇 코드> <로봇 글>"(fleet robot_calls.py). 첫 낱말만 화면 말로, 로봇 글은 싣지 않음
+function robotReasonText(detail) {
+  const code = String(detail || "").trim().split(/\s+/)[0];
+  return Object.hasOwn(TEST_ROBOT_REASON_TEXT, code) && code !== "OTHER" ? TEST_ROBOT_REASON_TEXT[code] : TEST_ROBOT_REASON_TEXT.OTHER;
+}
+function testErrorText(reason) {
+  if (reason === "0") return TEST_ERROR_TEXT.NETWORK;
+  if (reason === "503") return TEST_ERROR_TEXT.BUSY;
+  if (Object.hasOwn(TEST_ERROR_TEXT, reason) && reason !== "OTHER" && reason !== "NETWORK") return TEST_ERROR_TEXT[reason];
+  return `${TEST_ERROR_TEXT.OTHER} (${reason})`;
+}
+
+// 줄 옆 결과 글: 기존 관리 명령 결과(commandView)를 쓰되 거절 둘 · 보내기 실패는 화면 말. 명령이 없으면 null
+export function testResultText(s, robotId) {
+  const key = testKey(robotId);
+  const c = s.commands[key];
+  if (!c) return null;
+  if (c.phase === "rejected") {
+    if (c.reason === "NOT_TEST_MODE") return TEST_REJECT_TEXT.NOT_TEST_MODE;
+    if (c.reason === "ROBOT_REJECTED") return TEST_REJECT_TEXT.ROBOT_REJECTED(robotReasonText(c.detail));
+    return `거절: ${commandRejectText(c.reason)}`;   // 그 밖의 거절은 로봇 관제가 보낸 영어 글(detail) 없이
+  }
+  if (c.phase === "error") return testErrorText(c.reason);
+  return commandView(s, key, "robot", null).text;
 }
 
 // ---- 품목 글: "이름 ×수량" ----

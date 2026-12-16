@@ -7,10 +7,11 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
-  abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced } from "../admin/state.js";
+  abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
+  testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "../admin/state.js";
 import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
   SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
-  ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT } from "../common/words.js";
+  ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -1338,4 +1339,140 @@ test("abort: 앞 안내에 쓸 담은 수", () => {
     { product_id: 1, qty_ordered: 4, qty_placed: 2 }, { product_id: 2, qty_ordered: 1, qty_placed: 1 }] } });
   eq(abortPlaced(s, "T-1"), 3);
   eq(abortPlaced(s, "T-9"), 0);
+});
+
+// ---- 시험 화면 (7회차 C-15 TM-13, 설계 3-6): 로봇 여섯 줄, 강제 입력 · 해제 · 충전 끝내기 ----
+const rb = (robot_id, kind, mode, forced = [], extra = {}) =>
+  ({ robot_id, kind, fsm_state: "IDLE", fault: "NONE", fault_reason: "", battery: 80, x: 0, y: 0, trip_id: "", mode, forced, ...extra });
+const testOf = (robots, opts = {}) => applyMessage(modeOf("TEST", opts), { type: "robots", data: { robots } });
+
+test("test: 시험 메뉴는 시험 모드 · DEV · 전환 없음일 때만", () => {
+  eq(testMenuVisible(modeOf("TEST", { role: "DEV" })), true);
+  eq(testMenuVisible(modeOf("NORMAL", { role: "DEV" })), false);                 // 정상 운영
+  eq(testMenuVisible(modeOf("TEST", { role: "ADMIN" })), false);                 // 역할
+  eq(testMenuVisible(modeOf("TEST", { role: null })), false);
+  eq(testMenuVisible(modeOf("TEST", { role: "DEV", sw: swOf("WAITING", { from: "TEST", to: "NORMAL" }) })), false);   // 전환 중
+  eq(testMenuVisible(initialState()), false);
+});
+
+test("test: FORCE_KEYS는 사례 파일(서버 FORCE_KEYS와 같은 쪽)과 같음", async () => {
+  const cases = await (await fetch("./force_keys_cases.json")).json();
+  eq(FORCE_KEYS, cases);
+  ok(cases.some(c => c.rule === "empty"), "PAUSED 값 없음 규칙");
+});
+
+test("test: testRows는 늘 여섯 줄(pode1 ~ pode3, arm_left, arm_right, arm_ship)", () => {
+  const rows = testRows(testOf([rb("pode2", "POD", "TEST", ["nav_fail", "ERROR"]), rb("arm_ship", "ARM", "NORMAL")]));
+  eq(rows.map(r => r.robotId), ["pode1", "pode2", "pode3", "arm_left", "arm_right", "arm_ship"]);
+  const p2 = rows[1];
+  eq([p2.modeText, p2.stateText, p2.forcedTexts], ["시험 모드", "대기", ["이동 실패", "고장"]]);
+  eq(p2.choices, [{ kind: "CONDITION", key: "nav_fail", rule: "int>=1" }, { kind: "STATE", key: "ERROR", rule: "any" }]);
+  eq(rows[5].modeText, "정상 운영");
+  // 상태를 받지 못한 로봇도 줄은 있음
+  eq([rows[0].modeText, rows[0].stateText, rows[0].forcedTexts], ["모름", "상태를 받지 못함", []]);
+});
+
+test("test: testRows 고르기 표는 로봇별로 FORCE_KEYS 그대로", () => {
+  const rows = testRows(testOf([]));
+  const by = Object.fromEntries(rows.map(r => [r.robotId, r.choices.map(c => `${c.kind}:${c.key}:${c.rule}`)]));
+  eq(by.arm_left, ["STATE:ERROR:any", "STATE:PAUSED:empty", "CONDITION:hide_kind:one_of:choco_bar,mentos,mnms"]);
+  eq(by.arm_right, by.arm_left);
+  eq(by.arm_ship, ["CONDITION:swap_fail:one_of:TAKE_FULL,PUT_EMPTY"]);
+  eq(by.pode3, ["CONDITION:nav_fail:int>=1", "STATE:ERROR:any"]);
+});
+
+test("test: 줄 버튼 — 조건 · 상태는 표에 있을 때, 해제는 모두, 충전 끝내기는 Pode만", () => {
+  const rows = testRows(testOf([]));
+  const by = Object.fromEntries(rows.map(r => [r.robotId, r.buttons.map(b => b.label)]));
+  eq(by.pode1, ["조건 넣기", "상태 넣기", "강제 해제", "충전 끝내기"]);
+  eq(by.arm_left, ["조건 넣기", "상태 넣기", "강제 해제"]);
+  eq(by.arm_ship, ["조건 넣기", "강제 해제"]);
+});
+
+test("test: forced의 모르는 키는 날 이름 대신 화면 말", () => {
+  const [p1] = testRows(testOf([rb("pode1", "POD", "TEST", ["battery"])]));
+  eq(p1.forcedTexts, ["그 밖의 강제 값"]);
+  ok(!p1.forcedTexts.join("").includes("battery"));
+  const [, , , al] = testRows(testOf([rb("arm_left", "ARM", "TEST", ["PAUSED", "hide_kind"])]));
+  eq(al.forcedTexts, ["일시 정지", "상품 숨기기"]);
+});
+
+test("test: forceConfirm — 대상 · 지금 값 → 바꿀 값", () => {
+  const rows = testRows(testOf([rb("pode1", "POD", "TEST", ["ERROR"]), rb("arm_left", "ARM", "TEST"), rb("arm_ship", "ARM", "TEST")]));
+  eq(forceConfirm(rows[0], "CONDITION", "nav_fail", "2"), { target: "pode1", nowText: "고장", nextText: "이동 실패 2회" });
+  eq(forceConfirm(rows[3], "STATE", "PAUSED", ""), { target: "arm_left", nowText: "없음", nextText: "일시 정지" });
+  eq(forceConfirm(rows[3], "STATE", "ERROR", "집게 고장 흉내"), { target: "arm_left", nowText: "없음", nextText: "고장 · 집게 고장 흉내" });
+  eq(forceConfirm(rows[3], "CONDITION", "hide_kind", "mentos").nextText, "상품 숨기기 · 멘토스");
+  eq(forceConfirm(rows[5], "CONDITION", "swap_fail", "TAKE_FULL").nextText, "교환 실패 · 찬 바구니 빼기");
+  eq(forceConfirm(rows[0], "CLEAR", "", ""), { target: "pode1", nowText: "고장", nextText: "강제 값 없음" });
+});
+
+test("test: forceConfirm 규칙 밖은 오류 (nav_fail 0 · 정수 아님 · PAUSED 값 · 목록 밖 · 표에 없는 키 · CLEAR 값)", () => {
+  const rows = testRows(testOf([]));
+  const err = (r, k, key, v) => forceConfirm(r, k, key, v).error;
+  ok(err(rows[0], "CONDITION", "nav_fail", "0"), "nav_fail 0");
+  ok(err(rows[0], "CONDITION", "nav_fail", ""), "nav_fail 빈 값");
+  ok(err(rows[0], "CONDITION", "nav_fail", "1.5"), "nav_fail 소수");
+  ok(err(rows[0], "CONDITION", "nav_fail", "-1"), "nav_fail 음수");
+  ok(err(rows[3], "STATE", "PAUSED", "x"), "PAUSED는 값 없이");
+  ok(err(rows[3], "CONDITION", "hide_kind", "mygummy"), "hide_kind 목록 밖");
+  ok(err(rows[5], "STATE", "ERROR", "사유"), "출고 팔에는 상태 키 없음");
+  ok(err(rows[0], "CONDITION", "hide_kind", "mentos"), "Pode에는 hide_kind 없음");
+  ok(err(rows[0], "CLEAR", "", "x"), "CLEAR는 값 없이");
+  eq(err(rows[0], "CONDITION", "nav_fail", "3"), undefined);
+  eq(err(rows[0], "STATE", "ERROR", ""), undefined);   // ERROR는 아무 값(빈 값도)
+});
+
+test("test: forcePayload · chargeEndPayload 칸", () => {
+  eq(forcePayload(900, "pode1", "CONDITION", "nav_fail", " 2 "), { account_id: 900, robot_id: "pode1", kind: "CONDITION", key: "nav_fail", value: "2" });
+  eq(forcePayload(900, "arm_left", "STATE", "PAUSED", ""), { account_id: 900, robot_id: "arm_left", kind: "STATE", key: "PAUSED", value: "" });
+  eq(forcePayload(900, "pode1", "CLEAR", "nav_fail", "3"), { account_id: 900, robot_id: "pode1", kind: "CLEAR", key: "", value: "" });
+  eq(chargeEndPayload(900, "pode2"), { account_id: 900, robot_id: "pode2" });
+  eq(chargeEndConfirm(testRows(testOf([rb("pode2", "POD", "TEST")]))[1]), { target: "pode2", nowText: "대기", nextText: "충전 끝" });
+});
+
+test("test: 거절 둘 — NOT_TEST_MODE · ROBOT_REJECTED는 화면 말", () => {
+  const key = testKey("pode1");
+  const sent = (rid) => applyCommandReply(startCommand(modeOf("TEST"), key, "force_input", rid), key, 202, {});
+  const result = (s, rid, reason, detail) => applyMessage(s, { type: "command_result", data: { request_id: rid, command: "force_input",
+    target: "pode1", result: "REJECTED", reason, detail } });
+  eq(testResultText(result(sent("R-1"), "R-1", "NOT_TEST_MODE", "system mode is NORMAL"), "pode1"), "로봇이 아직 시험 모드로 바뀌지 않았습니다");
+  eq(testResultText(result(sent("R-2"), "R-2", "ROBOT_REJECTED", "NOT_FOUND unknown CONDITION nav_fail='0'"), "pode1"),
+    "로봇이 거절했습니다: 받지 않는 키나 값");
+  eq(testResultText(result(sent("R-3"), "R-3", "ROBOT_REJECTED", "NOT_TEST_MODE mode is NORMAL"), "pode1"),
+    "로봇이 거절했습니다: 로봇이 시험 모드가 아님");
+  const odd = testResultText(result(sent("R-4"), "R-4", "ROBOT_REJECTED", "WEIRD_CODE something"), "pode1");
+  ok(odd.startsWith("로봇이 거절했습니다: 알 수 없는 사유"), odd);
+  ok(!/mode is|unknown CONDITION|something/.test(odd), odd);   // 로봇이 보낸 영어 글은 화면에 싣지 않음
+  eq(testResultText(modeOf("TEST"), "pode1"), null);
+  // 받아들여지면 기존 관리 명령 결과 글(commandView)
+  const done = applyMessage(sent("R-5"), { type: "command_result", data: { request_id: "R-5", result: "ACCEPTED" } });
+  eq(testResultText(done, "pode1"), commandView(done, key, "robot", null).text);
+  eq(testResultText(done, "pode1"), "처리됨");
+});
+
+test("test: 보내기 실패(HTTP)는 화면 말, 날 코드 없음", () => {
+  const key = testKey("arm_left");
+  const fail = (status, code) => testResultText(applyCommandReply(startCommand(modeOf("TEST"), key, "force_input", "R"), key, status,
+    code ? { code } : null), "arm_left");
+  eq(fail(404, "UNKNOWN_COMMAND"), TEST_ERROR_TEXT.UNKNOWN_COMMAND);
+  eq(fail(403, "NOT_DEV"), TEST_ERROR_TEXT.NOT_DEV);
+  eq(fail(409, "MODE_SWITCHING"), TEST_ERROR_TEXT.MODE_SWITCHING);
+  eq(fail(400, "BAD_REQUEST"), TEST_ERROR_TEXT.BAD_REQUEST);
+  eq(fail(404, "UNKNOWN_ROBOT"), TEST_ERROR_TEXT.UNKNOWN_ROBOT);
+  eq(fail(0, null), TEST_ERROR_TEXT.NETWORK);
+  eq(fail(503, "BUSY"), TEST_ERROR_TEXT.BUSY);
+  ok(fail(500, null).startsWith(TEST_ERROR_TEXT.OTHER));
+  for (const c of ["UNKNOWN_COMMAND", "NOT_DEV", "MODE_SWITCHING", "BAD_REQUEST"]) ok(!fail(400, c).includes(c), c);
+  // 보내는 중 · 기다리는 중에는 그 줄 버튼이 꺼짐
+  const s = startCommand(modeOf("TEST"), key, "force_input", "R");
+  eq(testBusy(s, "arm_left"), true);
+  eq(testBusy(s, "arm_right"), false);
+  eq(testBusy(applyCommandReply(s, key, 404, { code: "UNKNOWN_COMMAND" }), "arm_left"), false);
+});
+
+test("test: 시험 줄 명령 칸은 로봇 카드 명령 칸과 따로", () => {
+  eq(testKey("arm_left") !== "arm_left", true);
+  const s = startCommand(modeOf("TEST"), testKey("arm_left"), "force_input", "R");
+  eq(commandView(s, "arm_left", "robot", "ERROR").enabled, true);   // 카드의 [장애 처리 완료]는 그대로 켜짐
 });

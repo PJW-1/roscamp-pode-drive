@@ -128,7 +128,10 @@ const SWITCH_WORDS = ["SWITCH_CONFIRM_TEXT", "SWITCH_CANCEL_CONFIRM_TEXT", "TEST
   "SWITCH_PHASE_TEXT", "SWITCHING_TEXT", "SWITCH_BUTTON_LABEL", "SWITCH_MODE_NAME", "SWITCH_PHASE_OTHER_TEXT",
   "SWITCH_ERROR_TEXT", "SWITCH_UNAVAILABLE_TEXT", "SWITCH_PANEL_TEXT",
   "SWITCH_CANCEL_BUTTON_LABEL", "SWITCH_CANCEL_ERROR_TEXT",
-  "ABORT_BUTTON_LABEL", "ABORT_STATEMENT", "ABORT_STAGES", "ABORT_CHECK_TEXT", "ABORT_DIALOG_TEXT", "ABORT_ERROR_TEXT", "ABORT_REJECT_TEXT"];
+  "ABORT_BUTTON_LABEL", "ABORT_STATEMENT", "ABORT_STAGES", "ABORT_CHECK_TEXT", "ABORT_DIALOG_TEXT", "ABORT_ERROR_TEXT", "ABORT_REJECT_TEXT",
+  // 시험 화면 (TM-13). FORCE_KEYS는 화면 글이 아니라 키 표(서버와 같은 값)라 넣지 않음
+  "FORCE_KEY_TEXT", "FORCE_VALUE_TEXT", "TEST_BUTTON_LABEL", "TEST_REJECT_TEXT", "TEST_ROBOT_REASON_TEXT", "TEST_ERROR_TEXT",
+  "TEST_FORM_ERROR", "TEST_SCREEN_TEXT"];
 function strings(v) {   // 값 안의 글을 모두 모음(표의 키는 내부 이름일 수 있어 값만 봄)
   if (typeof v === "string") return [v];
   if (typeof v === "function") return [];
@@ -156,4 +159,24 @@ test("words: [중단] 확인 글", () => {
   ok(!/fleet|central|bridge|DB/i.test(words.ABORT_INTRO_TEXT(0)));
   eq(words.ABORT_REJECT_TEXT.FORCE_NOT_HELD, "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요");
   eq(words.ABORT_REJECT_TEXT.FORCE_UNKNOWN_ORDER, words.ABORT_REJECT_TEXT.FORCE_NOT_HELD);
+});
+
+test("words: 시험 화면 글 (TM-13)", () => {
+  eq(words.FORCE_KEY_TEXT, { nav_fail: "이동 실패 {n}회", ERROR: "고장", PAUSED: "일시 정지", hide_kind: "상품 숨기기", swap_fail: "교환 실패" });
+  eq(Object.values(words.TEST_BUTTON_LABEL), ["조건 넣기", "상태 넣기", "강제 해제", "충전 끝내기"]);
+  eq(Object.keys(words.TEST_BUTTON_LABEL), ["CONDITION", "STATE", "CLEAR", "CHARGE_END"]);
+  eq(words.TEST_REJECT_TEXT.NOT_TEST_MODE, "로봇이 아직 시험 모드로 바뀌지 않았습니다");
+  eq(words.TEST_REJECT_TEXT.ROBOT_REJECTED("받지 않는 키나 값"), "로봇이 거절했습니다: 받지 않는 키나 값");
+  ok(!/fleet|central|bridge|DB/i.test(words.TEST_REJECT_TEXT.ROBOT_REJECTED("")));
+  // 키 화면 말: n이 있으면 채우고, 없으면(로봇 forced 칸은 키만 옴) 횟수를 뺌. 모르는 키는 날 이름 대신 묶음 말
+  eq(words.forceKeyText("nav_fail", "3"), "이동 실패 3회");
+  eq(words.forceKeyText("nav_fail"), "이동 실패");
+  eq(words.forceKeyText("ERROR"), "고장");
+  eq(words.forceKeyText("battery"), words.TEST_SCREEN_TEXT.otherKey);
+  // 키 표의 one_of 값마다 화면 말이 있음
+  for (const row of words.FORCE_KEYS.filter(r => r.rule.startsWith("one_of:"))) {
+    for (const v of row.rule.slice("one_of:".length).split(",")) ok(Object.hasOwn(words.FORCE_VALUE_TEXT[row.key] || {}, v), `${row.key}=${v}`);
+  }
+  // 키 표의 키마다 화면 말이 있음
+  for (const row of words.FORCE_KEYS) ok(Object.hasOwn(words.FORCE_KEY_TEXT, row.key), row.key);
 });

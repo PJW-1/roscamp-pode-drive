@@ -1,7 +1,8 @@
 // ---- 관리자 현황 화면: 상태 하나를 들고, 메시지마다 state.js를 불러 다시 그림 ----
 import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
-  ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT } from "../common/words.js";
+  ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT,
+  TEST_SCREEN_TEXT, TEST_ERROR_TEXT, FORCE_VALUE_TEXT, forceKeyText } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
@@ -9,7 +10,8 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
-  abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced } from "./state.js";
+  abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
+  testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -523,6 +525,150 @@ function renderModeSwitch() {
   $("switch-panel").replaceChildren(h("div", "cl-status", `${v.fromTo} · ${v.phaseText}`), rows, missing, cancel);
 }
 
+// ---- 시험 화면 (7회차 C-15 TM-13, 설계 3-6). 판단은 state.js(testRows · forceConfirm · forcePayload · testResultText) ----
+// page: "status"(현황) · "test"(시험). 시험 메뉴가 사라지면(정상 운영 · 전환 · 역할) 현황으로 돌아감
+let page = "status";
+// 열린 확인 창: {robotId, kind(CONDITION · STATE · CLEAR · CHARGE_END), label, requestId(창을 열 때 만든 UUID),
+//   sending, sent(처음 보낸 {path, body}: 같은 창에서 다시 보낼 때 그대로 씀)}
+let tf = null;
+let testSig = "";   // 지금 그려 둔 로봇 줄의 값(같으면 다시 그리지 않음)
+const rowOf = (robotId) => testRows(s).find(r => r.robotId === robotId);
+
+function showPage(next) {
+  page = next === "test" && testMenuVisible(s) ? "test" : "status";
+  render();
+}
+
+function openTest(robotId, kind, label) {
+  const row = rowOf(robotId);
+  tf = { robotId, kind, label, requestId: makeUuid(globalThis.crypto), sending: false, sent: null };
+  $("tf-title").textContent = label;
+  $("tf-head").textContent = robotId;
+  $("tf-key-text").textContent = TEST_SCREEN_TEXT.key;
+  const choices = row.choices.filter(c => c.kind === kind);
+  $("tf-key").replaceChildren(...choices.map(c => { const o = h("option", null, forceKeyText(c.key)); o.value = c.key; return o; }));
+  $("tf-key-box").hidden = !choices.length;
+  $("tf-cancel").textContent = TEST_SCREEN_TEXT.cancel;
+  $("tf-send").textContent = TEST_SCREEN_TEXT.send;
+  $("tf-error").hidden = true;
+  buildTestValue();
+  $("tf").showModal();
+}
+function closeTest() { tf = null; if ($("tf").open) $("tf").close(); }
+
+// 값 칸: 고른 키의 규칙대로. int>=1 숫자 칸, any 사유 글 칸, one_of 고르기, empty · 해제 · 충전 끝내기는 없음
+function choiceOf() {
+  const row = rowOf(tf.robotId);
+  return row.choices.find(c => c.kind === tf.kind && c.key === $("tf-key").value) || null;
+}
+function buildTestValue() {
+  const c = choiceOf();
+  const rule = c ? c.rule : "empty";
+  const input = $("tf-value"), pick = $("tf-value-pick");
+  $("tf-value-box").hidden = rule === "empty";
+  input.hidden = rule.startsWith("one_of:");
+  pick.hidden = !input.hidden;
+  input.value = rule === "int>=1" ? "1" : "";
+  if (rule === "int>=1") { input.type = "number"; input.min = "1"; input.step = "1"; } else { input.type = "text"; input.removeAttribute("min"); }
+  $("tf-value-text").textContent = rule === "any" ? TEST_SCREEN_TEXT.reason : TEST_SCREEN_TEXT.value;
+  const values = rule.startsWith("one_of:") ? rule.slice("one_of:".length).split(",") : [];
+  pick.replaceChildren(...values.map(v => { const o = h("option", null, (FORCE_VALUE_TEXT[c.key] || {})[v] || v); o.value = v; return o; }));
+  refreshTest();
+}
+function testValue() {
+  return $("tf-value-pick").hidden ? $("tf-value").value : $("tf-value-pick").value;
+}
+// 지금 값 → 바꿀 값 글과 [보내기] 켜짐. 한 번 보낸 뒤에는 칸을 고정(같은 키 = 같은 본문)
+function refreshTest() {
+  if (!tf) return;
+  const row = rowOf(tf.robotId);
+  const v = tf.kind === "CHARGE_END" ? chargeEndConfirm(row)
+    : forceConfirm(row, tf.kind, tf.kind === "CLEAR" ? "" : $("tf-key").value, tf.kind === "CLEAR" ? "" : testValue());
+  const pv = $("tf-preview");
+  pv.textContent = v.error ? v.error : `${v.target} · ${TEST_SCREEN_TEXT.now}: ${v.nowText} → ${TEST_SCREEN_TEXT.next}: ${v.nextText}`;
+  pv.classList.toggle("dlg-error", !!v.error);
+  for (const id of ["tf-key", "tf-value", "tf-value-pick"]) $(id).disabled = !!tf.sent;
+  $("tf-send").disabled = !!v.error || tf.sending || !source || accountId === null;
+}
+
+async function sendTest() {
+  if (!tf || !source || tf.sending || accountId === null) return;
+  const d = tf;
+  if (!d.sent) {
+    const row = rowOf(d.robotId);
+    if (d.kind === "CHARGE_END") d.sent = { path: "charge_end", command: "charge_end", body: chargeEndPayload(accountId, d.robotId) };
+    else {
+      const key = d.kind === "CLEAR" ? "" : $("tf-key").value, value = d.kind === "CLEAR" ? "" : testValue();
+      if (forceConfirm(row, d.kind, key, value).error) return;
+      d.sent = { path: "force", command: "force_input", body: forcePayload(accountId, d.robotId, d.kind, key, value) };
+    }
+  }
+  const key = testKey(d.robotId);
+  d.sending = true;
+  $("tf-error").hidden = true;
+  refreshTest();
+  s = startCommand(s, key, d.sent.command, d.requestId);
+  render();
+  const res = await source.postTest(d.sent.path, d.sent.body, d.requestId);
+  d.sending = false;
+  s = applyCommandReply(s, key, res.status, res.body);
+  render();
+  if (commandRetry(s, key)) {   // 망 오류 · 503: 창을 열어 둔 채 같은 키로 다시
+    if (tf !== d) return;
+    $("tf-error").textContent = res.status === 0 ? TEST_ERROR_TEXT.NETWORK : TEST_ERROR_TEXT.BUSY;
+    $("tf-error").hidden = false;
+    refreshTest();
+    return;
+  }
+  if (tf === d) closeTest();
+  if (res.status === 202) setTimeout(() => checkCommand(key, d.requestId), COMMAND_WAIT_MS);
+}
+$("tf-key").onchange = () => { if (tf) buildTestValue(); };
+$("tf-value").oninput = refreshTest;
+$("tf-value-pick").onchange = refreshTest;
+$("tf-cancel").onclick = closeTest;
+$("tf-send").onclick = sendTest;
+$("tf").addEventListener("cancel", () => { tf = null; });   // Esc
+$("m-status").onclick = () => showPage("status");
+$("m-test").onclick = () => showPage("test");
+
+function renderTest() {
+  const visible = testMenuVisible(s);
+  if (!visible && page === "test") page = "status";
+  if (!visible && tf && !tf.sending) closeTest();   // 시험 모드가 끝나거나 전환이 시작되면 창을 닫음(서버도 막음)
+  $("m-test").hidden = !visible;
+  $("m-test").textContent = TEST_SCREEN_TEXT.menu;
+  $("m-status").className = page === "status" ? "m-on" : "m-off m-tab";
+  $("m-test").className = page === "test" ? "m-on" : "m-off m-tab";
+  $("status-view").hidden = page !== "status";
+  $("test-view").hidden = page !== "test";
+  if (page !== "test") return;
+  $("test-title").textContent = TEST_SCREEN_TEXT.title;
+  $("test-cols").replaceChildren(...TEST_SCREEN_TEXT.cols.map(c => h("th", null, c)));
+  // 로봇 줄은 초당 여러 번 오므로(배터리 · 위치), 보이는 값이 바뀔 때만 다시 그림(그리는 사이 누른 버튼이 사라지지 않게)
+  const rows = testRows(s).map(r => ({ ...r, busy: testBusy(s, r.robotId), text: testResultText(s, r.robotId) }));
+  const sig = JSON.stringify([rows, gotState, accountId]);
+  if (sig === testSig) return;
+  testSig = sig;
+  $("test-rows").replaceChildren(...rows.map(r => {
+    const tr = h("tr");
+    tr.dataset.robot = r.robotId;
+    const btns = h("div", "test-btns");
+    for (const b of r.buttons) {
+      const e = h("button", "cmd-btn", b.label);
+      e.type = "button";
+      e.disabled = !gotState || accountId === null || r.busy;
+      e.onclick = () => openTest(r.robotId, b.kind, b.label);
+      btns.append(e);
+    }
+    const act = h("td");   // 계정이 없으면 역할을 몰라 시험 메뉴 자체가 숨음
+    act.append(btns);
+    if (r.text !== null) act.append(h("div", "test-result", r.text));
+    tr.append(h("td", "r-name", r.robotId), h("td", null, r.modeText), h("td", null, r.stateText),
+      h("td", "test-forced", r.forcedTexts.length ? r.forcedTexts.join(" · ") : TEST_SCREEN_TEXT.none), act);
+    return tr;
+  }));
+}
 
 // ---- 재고 마감 패널 (C-13). 판단은 state.js(closeView · countPayload · recountWarning · confirmAlertRows) ----
 // cl: {drafts({상품 id: {text, reason, note, touched, qtyTouched, pairTouched}}), error, result(확정 답), alertRows(확정이 막혔을 때 알림 줄),
@@ -800,6 +946,8 @@ function render() {
   }
 
   renderModeSwitch();
+  renderTest();
+  refreshTest();     // 확인 창이 열려 있으면 새 로봇 줄로 지금 값을 다시 셈
 
   $("stock").textContent = stockText(s);
   $("stock-out").hidden = !gotState || !s.products.length || accountId === null;

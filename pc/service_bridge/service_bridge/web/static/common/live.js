@@ -118,6 +118,19 @@ export function createLive({ view, accountId }) {
         return { status: 0, body: null };
       }
     },
+    // 시험 명령(7회차 C-15 TM-13, 명세 3.1): path는 "force" · "charge_end". 키 필수, 결과는 관리 명령처럼 command_result
+    async postTest(path, body, key) {
+      try {
+        const res = await fetch(apiUrl(`/api/admin/test/${encodeURIComponent(path)}`), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
     // 스냅샷 한 번 읽기(메시지로 내지 않음). 관리자 화면의 역할 읽기가 씀: 답의 role
     async getSnapshot() {
       try {

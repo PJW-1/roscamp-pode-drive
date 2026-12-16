@@ -1,5 +1,5 @@
 // ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · postRunMode · getCommand ·
-//      postOutbound · getAvailable · postSystemMode · cancelSystemMode · getSnapshot · reloadSnapshot · close) ----
+//      postOutbound · getAvailable · postSystemMode · cancelSystemMode · postTest · getSnapshot · reloadSnapshot · close) ----
 import { SCENES } from "./demo_scenes.js";
 
 const realClock = { setTimeout: (fn, ms) => setTimeout(fn, ms), now: () => Date.now() };
@@ -83,6 +83,11 @@ export function createDemo({ view, scene }, clock = realClock) {
     async cancelSystemMode(body, key) {
       if (!def.cancelSystemMode) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
       return def.cancelSystemMode(ctx, body, key);
+    },
+    // 시험 명령: 장면에 맡김. 장면에 없으면 정상 운영 서버처럼 404 UNKNOWN_COMMAND
+    async postTest(path, body, key) {
+      if (!def.postTest) return { status: 404, body: { code: "UNKNOWN_COMMAND", message: "열지 않은 명령", detail: null } };
+      return def.postTest(ctx, path, body, key);
     },
     // 역할 읽기: 스냅샷 본문 + role(장면의 role, 없으면 ADMIN)
     async getSnapshot() { return { status: 200, body: { ...snapshot().data, role: def.role || "ADMIN" } }; },
