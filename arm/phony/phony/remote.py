@@ -24,6 +24,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent / "pi_scripts"
 
 # ---- Pi 스크립트가 내는 표시 줄 ----
 ARM_CONNECTED = "[PHONY_ARM_CONNECTED]"   # 팔에 연결함: 여기부터 움직일 수 있다
+AT_HOME = "[PHONY_HOME]"                  # HOME에 멈춘 것을 확인함 (home.py)
+NOT_HOME = "[PHONY_NOT_HOME]"             # HOME이 아니라서 움직이지 않음 (home.py)
 STOPPED = "[PHONY_STOPPED]"               # mc.stop()을 불렀다
 ARM_IN_USE = "[PHONY_ARM_IN_USE]"         # 다른 프로그램이 팔을 쓰고 있어 시작하지 않음 (guard.py)
 
@@ -36,6 +38,8 @@ class PiResult:
     stop_confirmed: bool = False   # Pi가 팔을 세웠다고 답함
     moved: bool = False            # 팔이 움직였을 수 있음
     arm_in_use: bool = False       # 다른 프로그램이 팔을 쓰고 있어 시작하지 않음
+    home: bool = False             # HOME에 멈춘 것을 확인하고 끝남
+    not_home: bool = False         # HOME이 아니라서 시작하지 않음
 
     @property
     def maybe_moving(self) -> bool:
@@ -54,7 +58,8 @@ def ssh_command(host: str, python: str, source: str, params: dict, args=(), opti
     -tt: 원격에 터미널을 붙여서 stdin으로 보낸 Ctrl-C(\\x03)가 원격 python에 SIGINT로 간다.
     """
     guard = (SCRIPT_DIR / "guard.py").read_text(encoding="utf-8")
-    # 앞에 PARAMS 한 줄과 guard.py를 붙인다. 스크립트는 globals().get("PARAMS")로 읽는다.
+    guard += "\n" + (SCRIPT_DIR / "home.py").read_text(encoding="utf-8")
+    # 앞에 PARAMS 한 줄과 guard.py · home.py를 붙인다. 스크립트는 globals().get("PARAMS")로 읽는다.
     code = f"import json as _json\nPARAMS = _json.loads({json.dumps(params)!r})\n" + guard + "\n" + source
     encoded = base64.b64encode(code.encode("utf-8")).decode("ascii")
     remote_code = "import base64; exec(base64.b64decode(" + repr(encoded) + "))"
@@ -111,13 +116,14 @@ def run(host: str, python: str, script: str, params: dict,
 
     def take(line):
         # 터미널이 되비춘 ^C가 앞에 붙을 수 있어 줄 안에서 찾는다.
-        marks.update(m for m in (ARM_CONNECTED, STOPPED, ARM_IN_USE) if m in line)
+        marks.update(m for m in (ARM_CONNECTED, STOPPED, ARM_IN_USE, AT_HOME, NOT_HOME) if m in line)
         on_line(line)
 
     def result(stopped, ended_itself=True):
         # ssh를 강제로 끊었으면 Pi 쪽이 어디까지 했는지 모르므로 움직였을 수 있다고 본다.
         return PiResult(proc.returncode, stopped, STOPPED in marks,
-                        ARM_CONNECTED in marks or not ended_itself, ARM_IN_USE in marks)
+                        NOT_HOME not in marks and (ARM_CONNECTED in marks or not ended_itself),
+                        ARM_IN_USE in marks, AT_HOME in marks, NOT_HOME in marks)
 
     reader = threading.Thread(target=read_output, daemon=True)
     reader.start()

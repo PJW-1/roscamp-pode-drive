@@ -156,6 +156,9 @@ def main():
         time.sleep(0.5)
         print(f"[INIT_ANGLES] {read_angles(mc)}", flush=True)
 
+        step = "START_FROM_HOME"
+        start_from_home(mc)                                 # noqa: F821  HOME이 아니면 여기서 끝(home.py)
+
         step = "GRIPPER_OPEN_INITIAL"                       # 1. 그리퍼 열기
         gripper_open(mc, "OPEN - INITIAL")
 
@@ -179,8 +182,13 @@ def main():
         gripper_open(mc, "OPEN - RELEASE")
         print("[PHONY_STAGE] EMPTY_PLACED", flush=True)
 
+        step = "RETURN_HOME"                                # 8. 위로 빠진 뒤 HOME 복귀(home.py)
+        return_home(mc)                                     # noqa: F821
+
         step = "COMPLETE"
         print("[COMPLETE] BASKET PLACE SUCCESS", flush=True)
+    except SystemExit:                                      # HOME이 아님: 팔에 보낸 것이 없다
+        raise
     except BaseException as error:  # KeyboardInterrupt(PC의 취소) 포함
         quiet_signals()
         stopped = mc is None                                # 연결 전이면 팔에 보낸 것이 없다

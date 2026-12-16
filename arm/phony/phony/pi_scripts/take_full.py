@@ -111,6 +111,7 @@ def main():
     try:
         time.sleep(1)
         print("[CONNECTED]", flush=True)
+        start_from_home(mc)                                # noqa: F821  HOME이 아니면 여기서 끝(home.py)
         print("\n========== TAKE_FULL START ==========", flush=True)
         gripper_open(mc)                                   # 1. 그리퍼 열기
         move_coords(mc, "AMR_ABOVE", AMR_ABOVE)            # 2. AMR 위 안전 위치
@@ -123,7 +124,10 @@ def main():
         gripper_open(mc)                                   # 8. 놓기
         print("[PHONY_STAGE] FULL_PLACED", flush=True)
         move_coords(mc, "OUTBOUND_RETREAT", OUTBOUND_ABOVE)  # 9. 위로 빠지기
+        return_home(mc)                                    # noqa: F821  10. HOME 복귀(home.py)
         print("\n========== TAKE_FULL COMPLETE ==========", flush=True)
+    except SystemExit:                                     # HOME이 아님: 팔에 보낸 것이 없다
+        raise
     except BaseException as exc:  # KeyboardInterrupt(PC의 취소 = Ctrl-C) 포함
         quiet_signals()
         stopped = False
