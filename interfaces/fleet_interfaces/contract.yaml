@@ -13,6 +13,8 @@ version: "1.10"   # 따옴표 필수: 없으면 YAML이 수 1.1로 읽어 1.1판
 #   RobotState · ArmState STATE_ESTOP, 사유 코드 ESTOP(request_rejected · hold), 결과 사유 상수 REASON_ESTOP
 #   (MoveTo · Retreat · FillBasket · SwapBasket · StandBox). Dock 결과에는 사유 칸을 더하지 않음(로봇은 success=false만).
 #   주석: SetLock(비상정지 중 길), FillBasket PICK_FAILED(Phody가 보냄). 형이 바뀌므로 모두 다시 빌드
+#   (12-16 보탬, 판 그대로) 주석: EStop.stamp는 값이 바뀔 때마다 앞 값보다 큼, ESTOP 거절 순서(대상 → ESTOP →
+#   MODE_MISMATCH · NOT_TEST_MODE, 강제 입력은 CLEAR 포함)를 request_rejected · ForceInput 응답에 — 칸 · 타입 변경 없음
 # 1.9 (2026-12-11): 사유 코드 표 event에 C-09a 알림 코드 7개(SWAP_FAILED · FILL_FAILED · ROBOT_ISOLATED · ARM_STATE_LOST · COMM_LOST ·
 #   ARM_ERROR · ROBOT_MODE_MISMATCH)와 RECOVERY_BLOCKED(재시작 · 모드 전환 복구가 막혀 배정이 닫힘, ERROR, C-01), 새 묶음
 #   bridge_reply(DB_ERROR · UNKNOWN_NODE, 브리지 서비스 답 reason). ReportEvent.srv 주석(WARN 이상 + MODE_SWITCHED INFO, source 실제 값),
@@ -58,7 +60,7 @@ qos_profiles:
 reason_codes:
   request_rejected: [NOT_FOUND, ALREADY_ASSIGNED, ORDER_STATE, NOT_STOPPED, LOCK_RELEASED, HOLDING_ITEM,
                      NOT_TEST_MODE, MODE_MISMATCH, BATTERY_LOW, UNKNOWN_TARGET, NOT_READY, NOT_IMPLEMENTED,
-                     INVALID_REQUEST, ESTOP]  # ESTOP: 비상정지 중이거나 비상정지 값을 아직 받지 못함. MODE_MISMATCH보다 먼저 본다(IR-72, 1.10)
+                     INVALID_REQUEST, ESTOP]  # ESTOP: 비상정지 중이거나 비상정지 값을 아직 받지 못함. 대상 확인(UNKNOWN_TARGET) 다음, MODE_MISMATCH · NOT_TEST_MODE보다 먼저 본다(IR-72, 1.10)
   command_result: [ROBOT_REJECTED, ROBOT_TIMEOUT]
   fill_pause: [PICK_FAILED, RECOGNITION_ERROR, OUT_OF_STOCK, DISTANCE_STOP, PAUSE_REQUESTED]
   hold: [ROBOT_FAULT, ARM_FAULT, FLEET_RESTART, ESTOP]  # ESTOP: 비상정지 순간 진행 중이던 운반 건(1.10)
