@@ -40,6 +40,29 @@ def switch_idle(snapshot: dict | None) -> bool:
     return isinstance(work, dict) and "switch" in work and work["switch"] is None
 
 
+def confirm_syncing(get_events, since: float, grace: float, sleep=time.sleep,
+                    now=time.monotonic, step: float = 0.2) -> bool:
+    """전환이 끝난 뒤 SYNCING을 이미 봤으면 참. 못 봤으면 grace초까지 짧게 더 기다려 다시 본다."""
+    deadline = now() + grace
+    while True:
+        if saw_syncing(get_events(), since):
+            return True
+        if now() >= deadline:
+            return False
+        sleep(step)
+
+
+def summary_line(planned: int, finished: int, bad: int, interrupted: bool) -> tuple[str, int]:
+    """(요약 글, 종료 코드). 끊기거나 계획보다 덜 돌았으면 놓침이 0이어도 0이 아닌 코드."""
+    text = f"요약: 계획 {planned}번 중 끝낸 전환 {finished}번, 놓침·실패 {bad}"
+    if interrupted:
+        text += " (중간에 끊김)"
+    elif finished < planned:
+        text += " (계획보다 덜 돎)"
+    ok = bad == 0 and not interrupted and finished >= planned
+    return text, 0 if ok else 1
+
+
 def directions(rounds: int) -> list[str]:
     return ["TEST" if i % 2 == 0 else "NORMAL" for i in range(rounds * 2)]
 
@@ -64,7 +87,7 @@ class CentralWatcher(Node):
 
 
 # ---- 한 번의 전환 ----
-def run_switch(base: str, account: int, mode: str, watcher, timeout: float) -> tuple[str, str]:
+def run_switch(base: str, account: int, mode: str, watcher, timeout: float, grace: float = 2.0) -> tuple[str, str]:
     """전환 하나를 보내고 끝날 때까지 기다린다. (결과, 설명). 결과: OK · MISS · TIMEOUT · REJECTED."""
     since = time.monotonic()
     status, body = http_json(
@@ -83,7 +106,8 @@ def run_switch(base: str, account: int, mode: str, watcher, timeout: float) -> t
     took = time.monotonic() - since
     if not done:
         return "TIMEOUT", f"{timeout:g}초 안에 안 끝남"
-    seen = saw_syncing(watcher.snapshot(), since)
+    seen = confirm_syncing(watcher.snapshot, since, grace)
+    took = time.monotonic() - since
     return ("OK" if seen else "MISS"), f"{took:.1f}초, SYNCING {'봄' if seen else '못 봄'}"
 
 
@@ -92,10 +116,11 @@ def main(args=None) -> int:
     p.add_argument("--account", type=int, required=True, help="DEV 계정의 account_id")
     p.add_argument("--rounds", type=int, default=20, help="왕복 횟수 (기본 20)")
     p.add_argument("--timeout", type=float, default=60.0, help="전환 하나가 끝나기를 기다리는 한도 초 (기본 60)")
+    p.add_argument("--grace", type=float, default=2.0, help="끝난 뒤 SYNCING을 못 봤을 때 더 기다리는 초 (기본 2)")
     p.add_argument("--url", default=DEFAULT_URL, help=f"웹 주소 (기본 {DEFAULT_URL})")
     opts = p.parse_args(rclpy.utilities.remove_ros_args(args if args is not None else sys.argv)[1:])
-    if opts.rounds < 1 or opts.timeout <= 0:
-        p.error("--rounds는 1 이상, --timeout은 0보다 커야 함")
+    if opts.rounds < 1 or opts.timeout <= 0 or opts.grace < 0:
+        p.error("--rounds는 1 이상, --timeout은 0보다 크고 --grace는 0 이상이어야 함")
     base = opts.url.rstrip("/")
     rclpy.init()
     watcher = CentralWatcher()
@@ -104,10 +129,13 @@ def main(args=None) -> int:
     thread = threading.Thread(target=executor.spin, daemon=True)
     thread.start()
     bad = 0
+    finished = 0
+    interrupted = False
     try:
         time.sleep(1.0)  # LATCHED라 구독하면 현재 값이 온다. 그 값이 "전환 전"으로 잡히지 않도록 잠깐 둔다
         for i, mode in enumerate(directions(opts.rounds), 1):
-            result, note = run_switch(base, opts.account, mode, watcher, opts.timeout)
+            result, note = run_switch(base, opts.account, mode, watcher, opts.timeout, opts.grace)
+            finished += 1
             print(f"{i:>3}/{opts.rounds * 2} → {mode:<6} {result:<8} {note}", flush=True)
             if result != "OK":
                 bad += 1
@@ -115,13 +143,14 @@ def main(args=None) -> int:
                 print("# 전환이 끝나지 않았거나 거절되어 멈춥니다", file=sys.stderr)
                 break
     except KeyboardInterrupt:
-        pass
+        interrupted = True
     finally:
         executor.shutdown()
         watcher.destroy_node()
         rclpy.try_shutdown()
-    print(f"요약: 전환 {opts.rounds * 2}번 중 놓침·실패 {bad}", flush=True)
-    return 0 if bad == 0 else 1
+    text, code = summary_line(opts.rounds * 2, finished, bad, interrupted)
+    print(text, flush=True)
+    return code
 
 
 if __name__ == "__main__":
