@@ -17,6 +17,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_band_from_plan", "clean_plan_max_age_s", "clean_plan_off_m",
                        "skip_cancel_before_move", "eta_from_plan",
                        "eta_expected_wait", "person_wait_s",
+                       "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
@@ -29,7 +30,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
-                            "clean_wait_near_m"})
+                            "clean_wait_near_m", "clean_yield_eta_s"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -190,6 +191,11 @@ class FleetParams:
     # 켜면 로봇이 조각 중간에 서 있는 동안 ETA에 예상 기다림을 더한다(stand_wait.py). 기본 끔
     eta_expected_wait: bool = False
     person_wait_s: float = 3.0  # 사람 앞에서 기다리는 시간(로봇 pode_fsm 사람 모델의 person_wait_s와 같게)
+    # 0보다 크면 청소 로봇은 운반 로봇이 만날 자리에 이 시간 안에 올 때만 비킨다. 0이면 끔(기본)
+    clean_yield_eta_s: float = 0.0
+    # 켜면 도크가 비는 순간에 대기 지점에 닿도록 운반 로봇을 미리 줄인다(merge_pace.py). 기본 끔
+    merge_slowdown: bool = False
+    merge_min_speed_mps: float = 0.05
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False
@@ -258,6 +264,10 @@ class FleetParams:
             raise ValueError("clean_trim_parked needs clean_skip_parked: it trims the lines that one skips")
         if self.clean_avoid_remember is True and self.clean_avoid is not True:
             raise ValueError("clean_avoid_remember needs clean_avoid: it remembers what that one skips")
+        late = self.clean_yield_eta_s
+        if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
+                or late < 0):
+            raise ValueError(f"clean_yield_eta_s must be a finite number >= 0 (0 = off), got {late!r}")
         near = self.clean_wait_near_m
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):

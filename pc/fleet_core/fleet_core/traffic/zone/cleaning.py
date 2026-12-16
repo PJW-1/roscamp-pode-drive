@@ -11,6 +11,7 @@ from fleet_core.common.commands import DockCmd, MoveCmd
 from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED, Edge
 from fleet_core.fleet_map.geometry import (
     point_segment_distance,
+    sample,
     segment_rect_distance,
     segments_cross,
 )
@@ -1121,6 +1122,18 @@ class Cleaning(CleanAvoid):
         return any(_segments_gap(a, b, c, d) <= reach
                    for a, b in pairwise(pts) for c, d in pairwise(band))
 
+    def _comes_late(self, other, pts, band) -> bool:
+        """clean_yield_eta_s: 운반 로봇이 pts(청소 로봇의 자리나 남은 다리)의 만날 자리 어디에도 그 시간 안에
+        오지 않으면 True. 끄거나, 만날 자리 하나라도 ETA를 모르면 False(전처럼 비킨다)."""
+        limit = self.params.clean_yield_eta_s
+        if limit <= 0.0:
+            return False
+        reach = max(self._band_reach(), self.params.clean_conflict_reach_m)
+        spots = [p for a, b in pairwise(pts) for p in sample(a, b, 0.05)] if len(pts) > 1 else pts
+        etas = [self.eta_to_point(other.name, *p, reach) for p in spots
+                if _path_gap(p, band) <= reach]
+        return bool(etas) and all(eta is not None and eta > limit for eta in etas)
+
     def _clean_meeting(self, m, job):
         """만난 운반 로봇과 까닭. 기다리는 지점을 쥠, 서 있으면 띠 안의 자리, 달리면 남은 다리, 다가오는 운반 로봇."""
         here, p = (m.x, m.y), self.params
@@ -1146,9 +1159,11 @@ class Cleaning(CleanAvoid):
             band = self._clean_band(other)
             if wanted:
                 met, why = other, f"{other.name} waits for {wanted} it holds"
-            elif not moving and band is not None and _path_gap(here, band) <= self._band_reach():
+            elif (not moving and band is not None and _path_gap(here, band) <= self._band_reach()
+                  and not self._comes_late(other, [here], band)):
                 met, why = other, f"stands in {other.name}'s way"
-            elif band is not None and len(rest) >= 2 and self._ways_meet(rest, band):
+            elif (band is not None and len(rest) >= 2 and self._ways_meet(rest, band)
+                  and not self._comes_late(other, rest, band)):
                 met, why = other, f"its way meets {other.name}'s way"
             elif (other.goal is not None and last is not None
                   and gap <= p.clean_yield_near_m and gap < last - 1e-3):
@@ -1440,7 +1455,8 @@ class Cleaning(CleanAvoid):
             if other.route is None:
                 continue
             band = self._clean_band(other, full=True)
-            if band is not None and _path_gap(here, band) <= reach:
+            if (band is not None and _path_gap(here, band) <= reach
+                    and not self._comes_late(other, [here], band)):
                 self._clean_make_way(m, other, f"waits on {other.name}'s way to "
                                      f"{other.route.goal}")
                 return

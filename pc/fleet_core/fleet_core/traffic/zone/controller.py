@@ -13,6 +13,7 @@ from .goal_life import GoalLife
 from .goals import Goals
 from .health import Health
 from .leg_eta import LegEta
+from .merge_pace import MergePace
 from .move_orders import MoveOrders
 from .order_answers import OrderAnswers
 from .placement import Placement
@@ -26,7 +27,7 @@ from .yard_retreat import YardRetreat
 
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
-class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, EtaQuery, OrderAnswers,
+class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
                   Results, Redock, Progress, Placement, Blocked, DockExit, YardRetreat, Health, Watch,
                   Backoff, GoalLife, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
@@ -89,4 +90,6 @@ class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, Eta
             self._silent.watch_silent(m, now, self.running)
             self._spot_wait_watch(m)
         self._watch_near(now)
+        if self.params.merge_slowdown:
+            self._merge_pace(now)
         return self._watch_deadlock(now)
