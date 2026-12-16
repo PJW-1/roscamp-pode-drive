@@ -76,6 +76,7 @@ class Detour:
     moves: int = 0
     trail: list = field(default_factory=list)
     avoid: bool = False  # clean_avoid가 비용 지도로 정한 복귀점
+    hit: tuple | None = None  # 줄 시작까지 가는 길을 막은 치명 칸(clean_avoid_remember)
 
 
 # ---- 청소 로봇 한 대의 바퀴 기록 ----
@@ -150,6 +151,11 @@ class CleanJob:
     avoid_retried: bool = False
     avoid_retry: dict = field(default_factory=dict)
     avoid_rounds: dict = field(default_factory=dict)  # clean_nav2_avoid: 줄마다 끝낸 Nav2 goal 다리 수
+    # clean_avoid_remember: 계획 줄 번호 -> 기억한 구간들(clean_remember.Kept, 바퀴가 바뀌어도 남는다), 자를 것이 생겼는지,
+    # 이 바퀴에서 잘린 뒷부분 줄 번호 -> 원래 줄
+    avoid_kept: dict = field(default_factory=dict)
+    avoid_cut_due: bool = False
+    avoid_piece: dict = field(default_factory=dict)
     trimmed: set = field(default_factory=set)  # clean_trim_parked: 이 바퀴에서 주차 로봇에 걸리는 부분을 뺀 줄
 
 
@@ -496,6 +502,7 @@ class Cleaning(CleanAvoid):
 
     def _clean_line(self, m, job, now: float):
         while True:
+            self._avoid_cut(m, job)
             if not job.queue:
                 if not job.waiting:
                     if self._edge_due(job):
@@ -521,6 +528,8 @@ class Cleaning(CleanAvoid):
             leg = self._line_leg(m, job, k)
             transit = self._avoid_transit(m, job, k, leg)
             if transit is not None:
+                if self._avoid_transit_refused(m, job, transit[1]):
+                    continue
                 leg = transit[0]
             if leg is None:
                 why = "the joined path is not clear after rounding"
@@ -574,6 +583,8 @@ class Cleaning(CleanAvoid):
             leg = self._line_leg(m, job, j)
             if leg is None or self._clean_off_floor(leg):
                 continue
+            if self._kept_hits(job, job.segs[j]) and self._avoid_transit(m, job, j, leg) is not None:
+                continue  # 기억한 물체를 돌아가야 하는 줄은 여기서 보내지 않는다
             leg, bad = self._clean_admit(m, leg)
             if bad:
                 continue
@@ -673,9 +684,11 @@ class Cleaning(CleanAvoid):
         plan = self._clean_plan
         self._clean_lap_report(m, job, "continues from the skipped lines without going home")
         count = len(plan.lines)
-        left = sorted(k for k in job.skipped if k < count)
+        # 기억한 구간에서 잘린 뒷부분은 원래 줄로 본다
+        skipped = {job.avoid_piece.get(k, k) for k in job.skipped}
+        left = sorted(k for k in skipped if k < count)
         # 포기한 빈틈 줄은 다음 바퀴의 빈틈으로 넘긴다
-        gaps = [job.segs[k] for k in sorted(job.skipped) if k >= count] + job.gaps
+        gaps = [job.segs[k] for k in sorted(skipped) if k >= count] + job.gaps
         job.lap += 1
         job.lap_since = now
         job.segs, job.gaps = [*plan.lines, *gaps], []

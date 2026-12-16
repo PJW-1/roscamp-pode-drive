@@ -58,6 +58,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_nav2_avoid",
                                   # 주차 로봇에 걸리는 줄 끝만 남기기(12-16): 없으면 끔
                                   "clean_trim_parked",
+                                  # 막힌 물체 구간 기억(12-16): 없으면 끔
+                                  "clean_avoid_remember",
                                   # 청소 로봇 집 칸 마커 도킹(12-14, 팀 dee75d3b0): 없으면 끔
                                   "clean_home_dock",
                                   # ETA 프로필 이름(12-11): 없으면 rpp
