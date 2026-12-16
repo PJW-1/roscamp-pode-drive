@@ -22,7 +22,7 @@ bad=0; i=0
 for r; do
   wait "${pids[$i]}" || bad=1; i=$((i + 1))
   say "$r 빌드: $(grep -E '^Summary|^Failed' "$RAW/build_$r.log" | tr '\n' ' ')"
-  on "$r" 'ls -l ~/nav2fleet_ws/install/pode_pose_relay/lib/pode_pose_relay/pose_relay ~/nav2fleet_ws/install/pode_cmd_watchdog/lib/pode_cmd_watchdog/cmd_watchdog' > /dev/null || { say "$r: 새 실행 파일이 없다"; bad=1; }
+  on "$r" 'ls -l ~/nav2fleet_ws/install/pode_pose_relay/lib/pode_pose_relay/pose_relay ~/nav2fleet_ws/install/pode_cmd_watchdog/lib/pode_cmd_watchdog/cmd_watchdog ~/nav2fleet_ws/install/pode_rpp_center/lib/libpode_rpp_center_plugin.so' > /dev/null || { say "$r: 새 실행 파일이 없다"; bad=1; }
 done
 "$K/md5_check.sh" "$rev" "${hosts[@]}" 2>&1 | tee -a "$LOG"; [ "${PIPESTATUS[0]}" = 0 ] || bad=1
 say "== 배포 $([ $bad = 0 ] && echo 끝 || echo '실패(위 줄)')"; exit $bad
