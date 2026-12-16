@@ -7,6 +7,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
+from .clean_remember import CleanRemember
+
+NAV2_ROUNDS = 3  # clean_nav2_avoid: 한 줄에서 Nav2 goal 다리를 이만큼 끝내고도 또 막히면 남은 부분을 건너뛴다
+
 
 # ---- 치명 칸만 담은 비용 지도: 칸 번호 j * width + i ----
 @dataclass(frozen=True)
@@ -105,7 +109,7 @@ def length(pts) -> float:
 
 
 # ---- 청소 실행부(Cleaning)에 섞는 믹스인: 멈춤, 너머 빈자리로 돌아가기, 건너뛴 구간, 바퀴 끝 다시 시도 ----
-class CleanAvoid:
+class CleanAvoid(CleanRemember):
     def on_costmap(self, robot, lmap: LethalMap) -> None:
         """청소 로봇의 전역 비용 지도(치명 칸만)를 받는다."""
         self.__dict__.setdefault("_avoid_maps", {})[robot] = lmap
@@ -170,7 +174,7 @@ class CleanAvoid:
             return True
         self._event("INFO", "CLEAN_AVOID_STOP", f"line {self._avoid_line_no(job, leg.line)}: "
                     f"{where}", m.name)
-        self._avoid_after_stop(m, job, leg.line, hit, "lethal ahead", lmap)
+        self._avoid_after_stop(m, job, leg.line, hit, "lethal ahead", lmap, hit)
         return True
 
     # ---- 줄에서 BLOCKED로 섰을 때(비용 지도가 늦었을 때 등): 켬이고 지도가 있으면 같은 처리 ----
@@ -186,18 +190,20 @@ class CleanAvoid:
             hit = self._avoid_lethal(m, lmap, q, self.params.footprint_radius_m)
             if hit is not None:
                 break
+        cell = hit
         if hit is None:
             seen = m.report.obstacle
             hit = tuple(seen[:2]) if seen else self._avoid_point(job.segs[k],
                                                                  s + self.params.clean_block_look_m)
-        self._avoid_after_stop(m, job, k, hit, why, lmap)
+        self._avoid_after_stop(m, job, k, hit, why, lmap, cell)
         return True
 
-    def _avoid_after_stop(self, m, job, k: int, hit, why: str, lmap) -> None:
+    def _avoid_after_stop(self, m, job, k: int, hit, why: str, lmap, cell=None) -> None:
+        """cell: 막은 것으로 본 치명 칸. 비용 지도에서 못 찾았으면 None."""
         p = self.params
         if k in job.avoid_retry:
             # 바퀴 끝 다시 시도에서 또 막히면 돌아가지 않고 그 구간을 포기한다
-            self._avoid_give_up(m, job, k, why)
+            self._avoid_give_up(m, job, k, why, cell)
             return
         a, u, span = self._axis(job.segs[k])
         here = self._along(a, u, (m.x, m.y))
@@ -209,12 +215,16 @@ class CleanAvoid:
         side = abs((hit[0] - a[0]) * u[1] - (hit[1] - a[1]) * u[0])
         on_body = side <= p.footprint_radius_m + self._clean_plan.grid.res
         s_from = max(min(self._along(a, u, hit), span), s0) if on_line or on_body else 0.0
+        if p.clean_nav2_avoid and job.avoid_rounds.get(k, 0) >= NAV2_ROUNDS:
+            self._avoid_gap(m, job, k, s0, span, f"blocked again after {NAV2_ROUNDS} Nav2 goals")
+            self._avoid_drop(m, job, k, s0)
+            return
         s_back = self._avoid_free(m, lmap, job.segs[k], s_from)
         if s_back is None:
             self._avoid_gap(m, job, k, s0, span, "no free spot beyond")
             self._avoid_drop(m, job, k, s0)
             return
-        self._avoid_go(m, job, k, s0, s_back, hit, why)
+        self._avoid_go(m, job, k, s0, s_back, hit, why, lmap)
 
     def _avoid_free(self, m, lmap, seg, s_from: float):
         """줄 위 s_from부터 끝까지 칸 간격으로 걸으며 청소 격자 빈칸이고 몸 + 여유 안에 치명 칸이 없는 첫 자리."""
@@ -234,22 +244,27 @@ class CleanAvoid:
                 return s
         return None
 
-    def _avoid_go(self, m, job, k: int, s0: float, s_back: float, hit, why: str) -> None:
-        from .cleaning import DETOUR, Detour, _path_gap
+    def _avoid_grip(self, leg, strip, half: float):
+        """띠 안 지도 지점도 함께 쥔다: 다른 우회와 같은 반폭(쥐기 규칙 그대로)."""
+        from .cleaning import _path_gap
+        return replace(leg, nodes=tuple(dict.fromkeys(
+            (*leg.nodes, *(name for name in self.site.nodes
+                           if _path_gap(self.site.node_pose(name), strip) <= half)))))
+
+    def _avoid_go(self, m, job, k: int, s0: float, s_back: float, hit, why: str, lmap) -> None:
+        from .cleaning import DETOUR, Detour
         p = self.params
         seg = job.segs[k]
         a, u, _ = self._axis(seg)
         start, back = self._avoid_point(seg, s0), self._avoid_point(seg, s_back)
-        leg = self._leg(DETOUR, f"clean_detour_{k}", [(m.x, m.y), back], math.atan2(u[1], u[0]),
-                        k)
+        nav2 = p.clean_nav2_avoid
+        way = self._avoid_way(m, lmap, back) if nav2 else [(m.x, m.y), back]
+        leg = self._leg(DETOUR, f"clean_detour_{k}", way, math.atan2(u[1], u[0]), k)
         half = p.footprint_radius_m + p.clean_detour_margin_m / 2
         strip = [(m.x, m.y), start, back]
-        # 띠 안 지도 지점 쥐기는 다른 우회와 같은 반폭(쥐기 규칙 그대로)
-        leg = replace(leg, nodes=tuple(dict.fromkeys(
-            (*leg.nodes, *(name for name in self.site.nodes
-                           if _path_gap(self.site.node_pose(name), strip) <= half)))))
-        # 금지 구역 띠 검사만 이 다리 전용 반폭(0이면 위 half와 같다)
-        refusal = self._strip_refusal(strip, p.clean_avoid_detour_half_m or half)
+        leg = self._avoid_grip(leg, strip, half)
+        # 금지 구역 띠 검사만 이 다리 전용 반폭(0이면 위 half와 같다). clean_nav2_avoid면 Nav2 비용 지도에 맡긴다
+        refusal = "" if nav2 else self._strip_refusal(strip, p.clean_avoid_detour_half_m or half)
         if not refusal:
             leg, refusal = self._clean_admit(m, leg)
         if refusal:
@@ -263,6 +278,99 @@ class CleanAvoid:
                     f"{start[1]:.3f})-({back[0]:.3f}, {back[1]:.3f})", m.name)
         self._clean_send(m, job, leg)
 
+    # ---- clean_nav2_avoid: 물체를 비켜 갈 것으로 보는 길, 줄 시작까지 Nav2 goal로 가기 ----
+    def _avoid_way(self, m, lmap, to) -> list:
+        """쥘 지점과 겹침 검사에 쓸 길. 로봇이 실제로 갈 길은 Nav2가 정한다. 못 찾으면 곧은 선."""
+        here, body = (m.x, m.y), self.params.footprint_radius_m
+        cells = [c for c in map(lmap.centre, lmap.cells) if self._avoid_floor(c)] if lmap else []
+
+        def way(skip, keep=()):
+            away = [(c, body) for c in cells if not any(math.dist(c, q) <= r for q, r in skip)]
+            return self._clean_plan.around(here, to, [*away, *keep])
+
+        robots = [o for o in self._robots.values() if o is not m and o.placed]
+        parked = [o for o in robots if self._idle_parked(o)]
+        if parked:
+            # 주차한 로봇은 비키지 않는다: 그 로봇과 쥔 지점을 겹침 검사 거리 밖으로 피하고, 길이 없으면 전처럼 짠다
+            found = way([((o.x, o.y), self.params.near_m) for o in robots if o not in parked],
+                        [q for o in parked for q in self._avoid_parked(o)])
+            if found:
+                return found
+        return way(self._avoid_robots(m)) or [here, to]
+
+    def _avoid_parked(self, other) -> list:
+        """주차한 로봇에서 띄울 (점, 거리): 몸 자리와 쥔 지점. 칸 사이 선분이 검사 거리에 걸리지 않게 칸 반만큼 더 띄운다."""
+        p, half = self.params, self._clean_plan.grid.res / 2
+        held = [n for n in self.site.nodes if self.grants.node_holder(n) == other.name]
+        return [((other.x, other.y), p.clean_conflict_reach_m + half),
+                *((self.site.node_pose(n), p.clean_reach_m + half) for n in held)]
+
+    def _avoid_transit(self, m, job, k: int, leg) -> tuple | None:
+        """줄 k의 시작까지 가는 길이 물체를 지나면 (Nav2 goal 다리, 그 기록, 이어서 닦을 줄). 아니면 None(전처럼 줄 다리)."""
+        from .cleaning import DETOUR, LINE, Detour
+        p = self.params
+        # known: 이 줄에서 기억한 구간을 막은 칸. 비용 지도에 지금 없어도 그 칸은 돌아간다
+        nav2, known = p.clean_nav2_avoid, self._kept_hits(job, job.segs[k])
+        if not (nav2 or known) or leg is None:
+            return None
+        look = nav2 and job.avoid_rounds.get(k, 0) < NAV2_ROUNDS
+        lmap = self._avoid_map(m)
+        if not known and (not look or lmap is None):
+            return None
+        seg = job.segs[k]
+        pts, res, body = list(leg.points), self._clean_plan.grid.res, p.footprint_radius_m
+        to_start = length(pts) - math.dist(*seg)
+        if to_start < res:
+            return None
+        way = [q for _, q in walk(pts, 0.0, to_start, res)]
+        cell = None
+        if look and lmap is not None:
+            cell = next((c for q in way if (c := self._avoid_lethal(m, lmap, q, body))), None)
+        if cell is None:
+            cell = next((c for c in known if any(math.dist(c, q) <= body + res / 2 for q in way)), None)
+        if cell is None:
+            return None
+        s_back = self._avoid_free(m, lmap, seg, 0.0) if lmap is not None else 0.0
+        if s_back is None:
+            if not known:
+                return None
+            s_back = 0.0
+        a, u, _ = self._axis(seg)
+        back = self._avoid_point(seg, s_back)
+        around = self._leg(DETOUR, f"clean_detour_{k}",
+                           self._avoid_way(m, lmap, back) if nav2 else [(m.x, m.y), back],
+                           math.atan2(u[1], u[0]), k)
+        if not nav2:
+            around = self._avoid_grip(around, [(m.x, m.y), back], body + p.clean_detour_margin_m / 2)
+        rest = self._leg(LINE, leg.target, [back, seg[1]], None, k)
+        # 줄 다리처럼 이동과 줄의 지점을 함께 쥔다
+        around = replace(around, nodes=tuple(dict.fromkeys((*around.nodes, *rest.nodes))))
+        return around, Detour(k, a, back, 0.0, s_back, 0, [(m.x, m.y)], avoid=True, hit=cell), rest
+
+    def _avoid_transit_refused(self, m, job, d) -> bool:
+        """clean_nav2_avoid가 꺼져 있으면 기억한 구간을 건너는 다리도 지금 우회처럼 금지 구역 띠로 본다.
+        거절이면 그 줄을 내려놓고 True."""
+        p = self.params
+        if p.clean_nav2_avoid:
+            return False
+        refusal = self._strip_refusal([(m.x, m.y), d.back], p.clean_avoid_detour_half_m
+                                      or p.footprint_radius_m + p.clean_detour_margin_m / 2)
+        if not refusal:
+            return False
+        why = f"the go-around leg is refused: {refusal}"
+        if d.line in job.avoid_retry:
+            self._avoid_give_up(m, job, d.line, why, d.hit)
+            return True
+        self._avoid_gap(m, job, d.line, 0.0, self._axis(job.segs[d.line])[2], why)
+        self._avoid_drop(m, job, d.line, 0.0)
+        return True
+
+    def _avoid_transit_go(self, m, job, d) -> None:
+        job.detour = d
+        self._event("INFO", "CLEAN_AVOID_AROUND", f"line {self._avoid_line_no(job, d.line)}: "
+                    f"something is on the way to its start, goes to ({d.back[0]:.3f}, "
+                    f"{d.back[1]:.3f}) by a Nav2 goal", m.name)
+
     # ---- 돌아가는 다리가 실패하거나(결과 · BLOCKED) 거절되면 그 줄의 남은 부분을 건너뛴다 ----
     def _avoid_failed(self, m, job, leg, why: str) -> bool:
         from .cleaning import DETOUR, LINE
@@ -271,6 +379,11 @@ class CleanAvoid:
             job.detour = None
             self._event("WARN", "CLEAN_DETOUR_FAILED", f"line {self._avoid_line_no(job, d.line)}: "
                         f"{why}", m.name)
+            if d.line in job.avoid_retry:
+                seg = job.segs[d.line]
+                self._avoid_give_up(m, job, d.line, why)
+                self._kept_on(m, job, seg)
+                return True
             span = self._axis(job.segs[d.line])[2]
             self._avoid_gap(m, job, d.line, d.s0, span, f"the go-around leg failed ({why})")
             self._avoid_drop(m, job, d.line, d.s0)
@@ -299,6 +412,11 @@ class CleanAvoid:
 
     def _avoid_note(self, m, job, k: int, p0, p1, why: str) -> None:
         line = self._avoid_line_no(job, k)
+        if k in job.avoid_retry:
+            # 다시 시도는 한 번뿐: 또 남은 구간은 건너뛴 것으로 알린다
+            self._event("WARN", "CLEAN_SKIPPED", f"line {line} ({p0[0]:.3f}, {p0[1]:.3f})-"
+                        f"({p1[0]:.3f}, {p1[1]:.3f}): {why}", m.name)
+            return
         job.avoid_gaps.append((line, p0, p1))
         self._event("INFO", "CLEAN_AVOID_GAP", f"line {line} ({p0[0]:.3f}, {p0[1]:.3f})-"
                     f"({p1[0]:.3f}, {p1[1]:.3f}), {math.dist(p0, p1):.2f} m: {why}, retries at "
@@ -311,8 +429,11 @@ class CleanAvoid:
         for p0, p1 in self._uncovered(job.segs[k], d):
             if math.dist(p0, p1) >= self._clean_plan.grid.res:
                 self._avoid_note(m, job, k, p0, p1, "went around it")
+                if k in job.avoid_retry:
+                    self._avoid_keep(m, job, p0, p1, d.hit, "went around it again")
 
-    def _avoid_give_up(self, m, job, k: int, why: str) -> None:
+    def _avoid_give_up(self, m, job, k: int, why: str, cell=None) -> None:
+        """cell: 다시 시도를 막은 치명 칸. 있으면 못 닦은 부분을 기억한다(clean_avoid_remember)."""
         line, p0, p1 = job.avoid_retry[k]
         a, u, span = self._axis(job.segs[k])
         here = self._along(a, u, (m.x, m.y))
@@ -327,11 +448,12 @@ class CleanAvoid:
             done = f", cleaned up to ({q[0]:.3f}, {q[1]:.3f})"
         self._event("WARN", "CLEAN_SKIPPED", f"line {line} ({p0[0]:.3f}, {p0[1]:.3f})-"
                     f"({p1[0]:.3f}, {p1[1]:.3f}): {why}{done}", m.name)
+        self._avoid_keep(m, job, self._avoid_point(job.segs[k], s), job.segs[k][1], cell, why)
         self._avoid_drop(m, job, k, s)
 
     def _avoid_line_no(self, job, k: int) -> int:
-        """바퀴 끝 다시 시도 줄은 원래 줄 번호로 적는다."""
-        return job.avoid_retry[k][0] if k in job.avoid_retry else k
+        """바퀴 끝 다시 시도 줄과 기억한 구간에서 잘린 뒷부분은 원래 줄 번호로 적는다."""
+        return job.avoid_retry[k][0] if k in job.avoid_retry else job.avoid_piece.get(k, k)
 
     # ---- 바퀴 끝(줄과 가장자리를 다 쓴 뒤): 건너뛴 구간을 짧은 줄로 한 번씩 다시 보낸다 ----
     def _avoid_retry_start(self, m, job) -> bool:
@@ -363,3 +485,5 @@ class CleanAvoid:
 
     def _avoid_reset(self, job) -> None:
         job.avoid_gaps, job.avoid_retried, job.avoid_retry = [], False, {}
+        job.avoid_rounds = {}
+        job.avoid_piece, job.avoid_cut_due = {}, bool(job.avoid_kept)
