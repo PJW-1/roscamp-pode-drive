@@ -207,7 +207,7 @@ def test_prepare_unknown_account_still_pauses(test_db, monkeypatch, capsys):
     from service_bridge.tools import prepare_test_orders
     dsn = _dsn(test_db)
     with psycopg.connect(dsn, autocommit=True) as c:
-        seeded = seed(c)
+        seed(c)
         assert c.execute("SELECT run_mode FROM run_state").fetchone()[0] == "RUN"
     monkeypatch.delenv("IPONIC_DB_DSN", raising=False)
     monkeypatch.setenv("IPONIC_DB_DSN_TEST", dsn)
@@ -266,7 +266,9 @@ def test_prepare_number_is_unknown(test_db, monkeypatch, capsys):
     from service_bridge.tools import prepare_test_orders
     dsn, seeded = _prep_env(test_db, monkeypatch)
     assert prepare_test_orders.main(["--account", str(seeded["account_id"]), "--items", "3:2"]) == 1
-    assert "모르는 상품: 3. 쓸 수 있는 이름: " in capsys.readouterr().err
+    cap = capsys.readouterr()
+    assert "모르는 상품: 3. 쓸 수 있는 이름: " in cap.err
+    assert "prepare_test_orders: 작업 모드 정지" in cap.out   # 다른 길과 같은 줄 (M12)
     assert _order_count(dsn) == 0
     assert _run_mode(dsn) == "PAUSE"
 

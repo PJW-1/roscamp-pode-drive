@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -853,7 +853,7 @@ test("admin: 바구니 확인 대기 Pode에 [다시 투입] 둘", () => {
   eq(kinds(rob({ fault: "OUT_OF_SERVICE" })), ["reinstate_empty", "reinstate_none"]);
   eq(commandView(rob({ fault_reason: "BASKET_CHECK" }), "pode1", "robot", "IDLE").buttons.map(b => b.command), ["reinstate", "reinstate"]);
   eq(commandView(rob({ fault_reason: "" }), "pode1", "robot", "IDLE").show, false);
-  // R5: 다른 고장이 있으면 그 고장이 먼저라 버튼 없음. fault가 없어도 BASKET_CHECK면 뜸
+  // R5: 오류 격리(ERROR)는 [운행 복귀 확인]이 먼저. fault가 없어도 BASKET_CHECK면 [다시 투입]이 뜸
   eq(kinds(rob({ fault: "ERROR", fault_reason: "BASKET_CHECK" })), ["confirm_clear"]);   // 오류 격리는 [운행 복귀 확인]이 먼저
   eq(kinds(rob({ fault: undefined, fault_reason: "BASKET_CHECK" })), ["reinstate_empty", "reinstate_none"]);
   const arm = applyMessage(initialState(), snap({ robots: [{ robot_id: "arm_left", kind: "ARM", fsm_state: "IDLE", fault: "NONE", fault_reason: "BASKET_CHECK" }] }));
@@ -1007,6 +1007,22 @@ test("close: confirmAlertRows", () => {
   eq(confirmAlertRows(body), [{ alert_id: 5, code: "NEGATIVE_STOCK", message: "음수", resolution: "" }]);
   eq(confirmAlertRows({ code: "CLOSE_BLOCKED", detail: { reasons: [{ code: "NOT_COUNTED" }] } }), []);
   eq(confirmAlertRows(null), []);
+});
+
+test("close: closeAlertRowView (알림 처리 창 줄을 현황 알림으로 구별, I1)", () => {
+  const full = (id, product_id, message) => ({ alert_id: id, level: "ERROR", code: "NEGATIVE_STOCK", message, product_id, robot_id: null, created_at: "2026-12-16T19:00:00" });
+  const s = { ...initialState(), products: [{ product_id: 3, name: "사과" }, { product_id: 5, name: "배" }],
+    alerts: [full(1, 3, "stock 3 -2"), full(2, 5, "stock 5 -1")] };
+  const a = closeAlertRowView(s, { alert_id: 1, code: "NEGATIVE_STOCK", message: "stock 3 -2", resolution: "" });
+  const b = closeAlertRowView(s, { alert_id: 2, code: "NEGATIVE_STOCK", message: "stock 5 -1", resolution: "" });
+  ok(a.text.includes("사과") && b.text.includes("배"), "줄마다 상품이 다름");
+  ok(a.text !== b.text);
+  eq(a.raw, "stock 3 -2");
+  eq(b.raw, "stock 5 -1");
+  // 현황에 없으면 받은 줄로
+  const lone = closeAlertRowView(initialState(), { alert_id: 9, code: "LATE_REPORT", message: "raw late", resolution: "" });
+  eq(lone.text, "늦은 보고: 운반 건 보고가 늦게 왔습니다. 카드 상태가 맞으면 따로 할 일은 없습니다.");
+  eq(lone.raw, "raw late");
 });
 
 test("close: countRowState (사유가 필요한 줄을 알려 줌)", () => {
@@ -1517,8 +1533,8 @@ test("admin: Pode ERROR 카드의 [운행 복귀 확인] 버튼", () => {
 });
 test("admin: [운행 복귀 확인] 창 글과 본문", () => {
   eq(confirmOf("confirm_clear", { pode: "pode1", zones: ["HALL", "WORK_DOCK"] }).lines[0],
-     "pode1가 쥔 복도(HALL) · 작업대 도크(WORK_DOCK)을 현장에서 비웠는지 확인하세요. 확인하면 다른 Pode가 이 구역을 지나갑니다.");
-  eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).lines[0], "pode1는 쥔 구역이 없습니다. 운행에서 빼고 [다시 투입]을 기다립니다.");
+     "pode1 · 쥔 구역: 복도(HALL) · 작업대 도크(WORK_DOCK). 현장에서 이 구역이 비었는지 확인하세요. 확인하면 다른 Pode가 이 구역을 지나갑니다.");
+  eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).lines[0], "pode1 · 쥔 구역 없음. 운행에서 빼고 [다시 투입]을 기다립니다.");
   eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).check, null);
   const clearBody = sendPayload(initialState(), { command: "confirm_clear", target: "robot", key: "pode1", kind: "confirm_clear", card: { zones: ["HALL"] } }, null, 7).body;
   eq(clearBody, { account_id: 7, robot_id: "pode1", zone_ids: ["HALL"], via: "button" });

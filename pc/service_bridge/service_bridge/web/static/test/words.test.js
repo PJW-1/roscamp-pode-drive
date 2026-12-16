@@ -51,6 +51,9 @@ test("words: 명령 거절 사유 말", () => {
   eq(commandRejectText("NOT_STOPPED"), "아직 움직이는 중 · 멈춘 뒤 다시 누르세요(NOT_STOPPED)");
   eq(commandRejectText("LOCK_RELEASED"), "락이 풀려 있음 · 락을 건 뒤 다시 누르세요(LOCK_RELEASED)");
   eq(commandText({ phase: "error", reason: "BUSY" }), "보내지 못함: BUSY");
+  eq(commandText({ phase: "error", reason: "BAD_REQUEST" }), "보내지 못함: 요청이 맞지 않음(BAD_REQUEST)");   // M10
+  eq(commandText({ phase: "error", reason: "NOT_ADMIN" }), "보내지 못함: 관리자 계정이 아님(NOT_ADMIN)");
+  eq(commandText({ phase: "error", reason: "500" }), "보내지 못함: 500");
   eq(commandText({ phase: "accepted" }), "로봇 관제가 받음 · 결과 기다림");
 });
 
@@ -197,20 +200,29 @@ test("words: parseHolds", () => {
   eq(words.parseHolds("a; holds ['HALL'] x"), null);
   eq(words.parseHolds("no holds here"), null);
   eq(words.parseHolds(null), null);
+  // 서버 규칙(코드 32자까지 · 8개까지)과 같게: 넘으면 읽지 않음 (M2)
+  const code32 = "A" + "B".repeat(31);
+  eq(words.parseHolds(`x; holds ['${code32}']`), [code32]);
+  eq(words.parseHolds(`x; holds ['${code32}C']`), null);
+  const ids = (n) => Array.from({ length: n }, (_, i) => `Z${i + 1}`);
+  const holds = (n) => `x; holds [${ids(n).map(z => `'${z}'`).join(", ")}]`;
+  eq(words.parseHolds(holds(8)), ids(8));
+  eq(words.parseHolds(holds(9)), null);
 });
 
 test("words: 알림 본문 - 격리", () => {
   const a = { code: "ROBOT_ISOLATED", robot_id: "pode1", message: "ROBOT_ERROR (FORCED ); holds ['HALL']" };
-  eq(alertBodyText(a), "pode1가 멈춰 운행에서 빠졌습니다. 쥔 구역: 복도(HALL). 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요. (시험 강제 입력)");
-  eq(alertBodyText({ ...a, message: "ROBOT_ERROR; holds [oops" }), "pode1가 멈춰 운행에서 빠졌습니다. 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요.");
+  eq(alertBodyText(a), "pode1 · 멈춰 운행에서 빠졌습니다. 쥔 구역: 복도(HALL). 처리: 현장 확인 → 카드 [운행 복귀 확인] → [다시 투입]. 카드에 두 버튼이 없으면 이미 처리된 것입니다. (시험 강제 입력)");
+  eq(alertBodyText({ ...a, message: "ROBOT_ERROR; holds [oops" }), "pode1 · 멈춰 운행에서 빠졌습니다. 처리: 현장 확인 → 카드 [운행 복귀 확인] → [다시 투입]. 카드에 두 버튼이 없으면 이미 처리된 것입니다.");
+  eq(alertBodyText({ ...a, robot_id: null }), "멈춰 운행에서 빠졌습니다. 쥔 구역: 복도(HALL). 처리: 현장 확인 → 카드 [운행 복귀 확인] → [다시 투입]. 카드에 두 버튼이 없으면 이미 처리된 것입니다. (시험 강제 입력)");
 });
 test("words: 알림 본문 - 강제 입력은 구역을 못 읽어도 표시", () => {
   const a = { code: "ROBOT_ISOLATED", robot_id: "pode1", message: "ROBOT_ERROR (FORCED); holds [oops" };
-  eq(alertBodyText(a), "pode1가 멈춰 운행에서 빠졌습니다. 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요. (시험 강제 입력)");
+  eq(alertBodyText(a), "pode1 · 멈춰 운행에서 빠졌습니다. 처리: 현장 확인 → 카드 [운행 복귀 확인] → [다시 투입]. 카드에 두 버튼이 없으면 이미 처리된 것입니다. (시험 강제 입력)");
 });
 test("words: 알림 본문 - 늦은 명령 결과 · 모르는 코드", () => {
-  eq(alertBodyText({ code: "LATE_COMMAND_RESULT", robot_id: "pode1", message: "x" }), "pode1에 보낸 관리 명령의 결과가 늦게 왔습니다. 화면에서 이미 처리했으면 닫아도 됩니다.");
-  eq(alertBodyText({ code: "LATE_COMMAND_RESULT", robot_id: null, message: "x" }), "관리 명령의 결과가 늦게 왔습니다. 화면에서 이미 처리했으면 닫아도 됩니다.");
+  eq(alertBodyText({ code: "LATE_COMMAND_RESULT", robot_id: "pode1", message: "x" }), "pode1에 보낸 관리 명령의 결과가 늦게 왔습니다. 카드 상태가 맞으면 따로 할 일은 없습니다.");
+  eq(alertBodyText({ code: "LATE_COMMAND_RESULT", robot_id: null, message: "x" }), "관리 명령의 결과가 늦게 왔습니다. 카드 상태가 맞으면 따로 할 일은 없습니다.");
   eq(alertBodyText({ code: "NEW_THING", robot_id: "pode2", message: "x" }), "pode2 · " + alertCodeText("NEW_THING"));
   eq(alertBodyText({ code: "NEW_THING", robot_id: null, message: "x" }), alertCodeText("NEW_THING"));
 });
@@ -226,6 +238,18 @@ test("words: 알림 본문 - 나머지 코드는 화면 말", () => {
   }
   ok(alertBodyText({ code: "LOW_STOCK", product_id: 3, message: "" }, [{ product_id: 3, name: "사과" }]).includes("사과"));
   ok(alertBodyText({ code: "LOW_STOCK", product_id: 3, message: "" }).includes("상품 3"));
+  // M6: 상품을 모르면 "상품의"를 빼고 / M1: 로봇 이름 뒤에 조사를 붙이지 않음 / M4 · M5 · I2: 사실 · 버튼 이름 · 닫기 없음
+  eq(alertBodyText({ code: "NEGATIVE_STOCK", product_id: null, message: "" }), "출고로 재고가 0 아래로 내려갔습니다. 실제 재고를 세어 [반출]이나 실사로 맞추세요.");
+  eq(alertBodyText({ code: "LOW_STOCK", product_id: null, message: "" }), "재고가 모자라 주문을 받지 못했습니다. 재고를 채우거나 실제 재고를 확인하세요.");
+  eq(alertBodyText({ code: "SWAP_FAILED", robot_id: "pode1", message: "" }), "pode1 · 바구니 교환에 실패했습니다. 바구니와 팔 상태를 현장에서 확인하세요.");
+  ok(alertBodyText({ code: "FILL_FAILED", robot_id: "pode1", message: "" }).includes("[담기 재개]"));
+  ok(alertBodyText({ code: "DISPATCH_STALLED", robot_id: null, message: "" }).includes("주문 처리 프로그램에 넘기지 못하고"));
+  ok(!alertBodyText({ code: "DISPATCH_STALLED", robot_id: null, message: "" }).includes("접수됨으로"));
+  for (const code of Object.keys(words.ALERT_CODE_TEXT)) {
+    const t = alertBodyText({ code, robot_id: "pode1", product_id: 3, message: "x; holds ['HALL']" }, [{ product_id: 3, name: "사과" }]);
+    ok(!/닫아도|닫으면/.test(t), code + ": " + t);
+    ok(!/pode1[가는을를이은]\s/.test(t), code + ": " + t);
+  }
 });
 test("words: 알림 시각", () => {
   const at = new Date(2026, 11, 16, 19, 24, 12);

@@ -9,11 +9,12 @@
 body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
 /* ---- 머리 ---- */
-.top { height: 72px; padding: 0 24px; display: flex; align-items: center; gap: 20px; background: var(--top); border-bottom: 1px solid var(--line); }
+.top { min-height: 72px; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px; background: var(--top); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo { width: 12px; height: 26px; border-radius: 6px; background: var(--green); }
 .brand-name { font-size: 18px; font-weight: 700; }
 .menu { display: flex; gap: 4px; padding: 4px; background: var(--bg); border-radius: 10px; }
+.menu span, .top button { white-space: nowrap; }
 .menu span { padding: 9px 14px; border-radius: 8px; font-size: 14px; }
 .m-on { background: var(--green); color: #07210f; font-weight: 700; }
 .m-off { color: var(--sub); opacity: .55; cursor: default; }
@@ -152,7 +153,7 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 .cl-result p { margin: 2px 0; }
 .cl-error { margin: 8px 0 0; color: var(--red); }
 .cl-alert-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
-.cl-alert-msg { flex: 1; }
+.cl-alert-msg { flex: 1; min-width: 0; }
 
 /* ---- 운영 모드 전환 (7회차 C-15): 시험 모드 띠 · 전환 버튼 · 전환 중 칸 ---- */
 .test-banner { padding: 6px 8px; background: #f97316; color: #111418; font-weight: 700; font-size: 14px; text-align: center; letter-spacing: .08em; }

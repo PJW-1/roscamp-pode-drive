@@ -123,6 +123,7 @@ def main(args=None) -> int:
                 _pause(conn)
                 print(f"prepare_test_orders: 모르는 상품: {', '.join(unknown)}. "
                       f"쓸 수 있는 이름: {_available(conn)}", file=sys.stderr)
+                print("prepare_test_orders: 작업 모드 정지")
                 return 1
             results = prepare(conn, opts.account, items, opts.count)
     except psycopg.Error as e:

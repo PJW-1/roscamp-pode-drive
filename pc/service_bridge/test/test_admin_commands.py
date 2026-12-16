@@ -441,6 +441,7 @@ def test_confirm_clear_empty_zones_is_kept(conn, seeded, admin):
 def test_confirm_clear_targets_podes_only(conn, seeded, admin):
     err = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "arm_left", zone_ids=()))
     assert (err.status, err.code) == (404, "UNKNOWN_ROBOT")
+    assert conn.execute("SELECT count(*) FROM admin_action").fetchone()[0] == 0   # 거절은 기록을 남기지 않음
 
 
 def test_pending_sends_carries_the_zones(conn, seeded, admin):

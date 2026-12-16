@@ -692,6 +692,19 @@ def test_confirm_clear_nine_zones_is_400(client, conn, seeded):
                                         zone_ids=zones))
 
 
+def test_confirm_clear_eight_zones_is_202(client, conn, seeded):
+    zones = [f"Z{i}" for i in range(1, 9)]
+    r = _cmd(client, seeded, command="confirm_clear", robot_id="pode2", zone_ids=zones)
+    assert r.status_code == 202
+    assert _admin_actions(conn) == 1
+
+
+def test_confirm_clear_empty_zone_list_is_202(client, conn, seeded):
+    r = _cmd(client, seeded, command="confirm_clear", robot_id="pode2", zone_ids=[])
+    assert r.status_code == 202
+    assert _admin_actions(conn) == 1
+
+
 def test_confirm_clear_lowercase_zone_is_400(client, conn, seeded):
     _assert_rejected(client, conn, _cmd(client, seeded, command="confirm_clear", robot_id="pode2",
                                         zone_ids=["hall"]))

@@ -309,8 +309,8 @@ export function confirmOf(kind, card, holdBlocked = false) {
   if (kind === "mark_missing") return { lines: [...MARK_MISSING_TEXT.lines], check: null };
   if (kind === "confirm_clear") {   // card = {pode, zones}
     const { pode, zones } = card;
-    return { lines: [zones.length ? `${pode}가 쥔 ${zoneText(zones)}을 현장에서 비웠는지 확인하세요. 확인하면 다른 Pode가 이 구역을 지나갑니다.`
-      : `${pode}는 쥔 구역이 없습니다. 운행에서 빼고 [다시 투입]을 기다립니다.`], check: null };
+    return { lines: [zones.length ? `${pode} · 쥔 구역: ${zoneText(zones)}. 현장에서 이 구역이 비었는지 확인하세요. 확인하면 다른 Pode가 이 구역을 지나갑니다.`
+      : `${pode} · 쥔 구역 없음. 운행에서 빼고 [다시 투입]을 기다립니다.`], check: null };
   }
   const c = CONFIRM_TEXT[kind];
   if (c && holdBlocked && (kind === "reinstate_empty" || kind === "reinstate_none")) return { lines: [...c.lines, REINSTATE_HOLD_LINE], check: c.check || null };
@@ -980,6 +980,13 @@ export function confirmAlertRows(body) {
   const reasons = (body && body.detail && body.detail.reasons) || [];
   const r = reasons.find(x => x.code === "OPEN_ALERTS");
   return ((r && r.alerts) || []).map(a => ({ alert_id: a.alert_id, code: a.code, message: a.message, resolution: "" }));
+}
+
+// 마감 확정의 "알림 처리" 창 한 줄. 서버가 준 줄({alert_id, code, message})에는 로봇 · 상품 · 운반 건이 없으므로
+// 현황 알림(s.alerts)에서 같은 alert_id의 전체 알림을 찾아 본문을 만들고, 못 찾으면 받은 줄로 만듦. raw = 원문 한 줄
+export function closeAlertRowView(s, r) {
+  const full = (s.alerts || []).find(a => a.alert_id === r.alert_id) || r;
+  return { text: `${alertCodeText(full.code)}: ${alertBodyText(full, s.products)}`, raw: full.message };
 }
 
 // 마감 요청 실패의 사람 말. 내부 코드는 쓰지 않음

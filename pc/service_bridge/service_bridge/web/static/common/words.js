@@ -151,10 +151,20 @@ export function commandRejectText(reason) {
   return Object.hasOwn(REJECT_REASON_TEXT, reason) ? `${REJECT_REASON_TEXT[reason]}(${reason})` : reason;
 }
 
+// 관리 명령 HTTP 오류 코드 → 말. 표에 없는 코드(상태 번호 포함)만 그대로
+export const ADMIN_ERROR_TEXT = {
+  BAD_REQUEST: "요청이 맞지 않음", NOT_ADMIN: "관리자 계정이 아님", UNKNOWN_ACCOUNT: "계정을 찾지 못함",
+  UNKNOWN_ROBOT: "로봇 이름이 아님", UNKNOWN_TRIP: "모르는 운반 건", UNKNOWN_PRODUCT: "모르는 상품",
+  IDEMPOTENCY_CONFLICT: "같은 키로 다른 내용이 이미 쓰임", MODE_SWITCHING: "운영 모드를 바꾸는 중", CLOSING: "마감 중",
+};
+export function adminErrorText(code) {
+  return Object.hasOwn(ADMIN_ERROR_TEXT, code) ? `${ADMIN_ERROR_TEXT[code]}(${code})` : code;
+}
+
 // 결과 글 한 줄: entry = {phase, reason, detail}. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙임
 export function commandText(entry) {
   if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason) + (entry.detail ? ` · ${entry.detail}` : "");
-  if (entry.phase === "error") return `보내지 못함: ${entry.reason}`;
+  if (entry.phase === "error") return `보내지 못함: ${adminErrorText(entry.reason)}`;
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
 
@@ -175,7 +185,8 @@ export function parseHolds(message) {
   if (!m) return null;
   if (m[1].trim() === "") return [];
   const zones = m[1].split(",").map(x => x.trim().replace(/^(['"])(.*)\1$/, "$2"));
-  return zones.every(z => /^[A-Z][A-Z0-9_]*$/.test(z)) ? zones : null;
+  // 서버(app.py)와 같은 규칙: 코드 하나는 대문자로 시작해 32자까지, 목록은 8개까지. 넘으면 읽지 않음
+  return zones.length <= 8 && zones.every(z => /^[A-Z][A-Z0-9_]{0,31}$/.test(z)) ? zones : null;
 }
 // [보충 불가]는 resume_fill에 mark_missing을 실어 보내는 버튼 (C-03 설계 4-5)
 export const MARK_MISSING_LABEL = "보충 불가";
@@ -330,18 +341,20 @@ export function alertCodeText(code) {
 }
 
 // ---- 알림 본문 · 시각 (C-15 보완): 화면 말 본문 + 원문은 작은 회색 줄로 따로 ----
-// 각 글은 "{로봇}에 무엇이 일어났는지 + 관리자가 할 일". 로봇이 없으면 로봇 말을 뺌. 내부 이름 · 코드를 쓰지 않음
+// 각 글은 "{로봇} · 무엇이 일어났는지 + 관리자가 할 일". 로봇이 없으면 로봇 말을 뺌. 내부 이름 · 코드를 쓰지 않음.
+// 원칙: 알림은 열린 채 남는다. 그래서 일어난 일과 처리 순서만 쓰고, 지금 상태를 단정하거나 닫기를 시키지 않음.
+// 로봇 · 구역 이름 바로 뒤에 조사를 붙이지 않음(받침에 따라 틀려지므로 "이름 · 말"로 씀)
 const ALERT_BODY = {
   COMMAND_UNCONFIRMED: (a, r) => `${r.to("에 보낸 ")}관리 명령의 결과를 알 수 없습니다. 카드의 상태를 확인한 뒤 필요하면 다시 누르세요.`,
-  NEGATIVE_STOCK: (a, r, p) => `${p(a)} 출고로 재고가 0 아래로 내려갔습니다. 실제 재고를 세어 [재고 반출]이나 실사로 맞추세요.`,
-  STOCK_SHIP_FAILED: (a, r, p) => `${p(a)} 출고 재고를 빼지 못했습니다. 실제 재고를 확인하고 필요하면 직접 맞추세요.`,
-  LATE_REPORT: (a, r) => `${r.of()}운반 건 보고가 늦게 왔습니다. 이미 처리된 건이면 닫아도 됩니다.`,
-  LATE_COMMAND_RESULT: (a, r) => `${r.to("에 보낸 ")}관리 명령의 결과가 늦게 왔습니다. 화면에서 이미 처리했으면 닫아도 됩니다.`,
-  DISPATCH_STALLED: (a, r) => `${r.of()}운반 건을 로봇에 넘기지 못하고 멈췄습니다. 로봇 상태를 확인하고 잠시 뒤에도 그대로면 접수됨으로 되돌리세요.`,
-  LOW_STOCK: (a, r, p) => `${p(a)} 재고가 모자라 주문을 받지 못했습니다. 재고를 채우거나 실제 재고를 확인하세요.`,
+  NEGATIVE_STOCK: (a, r, p) => `${p(a)}출고로 재고가 0 아래로 내려갔습니다. 실제 재고를 세어 [반출]이나 실사로 맞추세요.`,
+  STOCK_SHIP_FAILED: (a, r, p) => `${p(a)}출고 재고를 빼지 못했습니다. 실제 재고를 확인하고 필요하면 직접 맞추세요.`,
+  LATE_REPORT: (a, r) => `${r.of()}운반 건 보고가 늦게 왔습니다. 카드 상태가 맞으면 따로 할 일은 없습니다.`,
+  LATE_COMMAND_RESULT: (a, r) => `${r.to("에 보낸 ")}관리 명령의 결과가 늦게 왔습니다. 카드 상태가 맞으면 따로 할 일은 없습니다.`,
+  DISPATCH_STALLED: (a, r) => `${r.of()}운반 건을 주문 처리 프로그램에 넘기지 못하고 있습니다(뒤 운반 건도 기다림). 주문 처리 프로그램이 켜져 있는지 확인하세요.`,
+  LOW_STOCK: (a, r, p) => `${p(a)}재고가 모자라 주문을 받지 못했습니다. 재고를 채우거나 실제 재고를 확인하세요.`,
   CENTRAL_RESTART: () => "주문 처리 프로그램이 다시 켜졌습니다. 진행 중이던 건이 바르게 이어졌는지 확인하세요.",
   SWAP_FAILED: (a, r) => `${r.sub()}바구니 교환에 실패했습니다. 바구니와 팔 상태를 현장에서 확인하세요.`,
-  FILL_FAILED: (a, r) => `${r.sub()}상품 담기에 실패했습니다. 팔과 바구니를 확인한 뒤 담기를 다시 시작하세요.`,
+  FILL_FAILED: (a, r) => `${r.sub()}상품 담기에 실패했습니다. 팔과 바구니를 확인한 뒤 [담기 재개]를 누르세요.`,
   ARM_STATE_LOST: (a, r) => `${r.sub()}팔의 상태를 알 수 없습니다. 팔 앱이 켜져 있는지 확인하세요.`,
   COMM_LOST: (a, r) => `${r.sub()}통신이 끊겼습니다. 전원과 네트워크를 확인하세요.`,
   ARM_ERROR: (a, r) => `${r.of()}팔에 고장이 났습니다. 팔을 점검하고 처리를 마친 뒤 [장애 처리 완료]를 누르세요.`,
@@ -350,19 +363,19 @@ const ALERT_BODY = {
   MODE_SWITCH_INCOMPLETE: (a, r) => `${r.of()}모드 전환이 끝나지 않았습니다. 로봇 상태를 확인하고 전환을 다시 시도하세요.`,
   RECOVERY_BLOCKED: () => "주행 관제가 다시 켜진 뒤 배정이 멈췄습니다. 로봇과 운반 건 상태를 확인하고 필요하면 관제를 다시 켜세요.",
 };
-// 로봇 말 붙이기: sub()는 "pode1가 "/"" , of()는 "pode1의 "/"", to(x)는 "pode1" + x / ""
+// 로봇 말 붙이기: sub()는 "pode1 · "/"" , of()는 "pode1의 "/"", to(x)는 "pode1" + x / ""
 function robotPhrase(id) {
   return {
-    sub: () => (id ? `${id}가 ` : ""),
+    sub: () => (id ? `${id} · ` : ""),
     of: () => (id ? `${id}의 ` : ""),
     to: (x) => (id ? `${id}${x}` : ""),
   };
 }
 function productPhrase(products) {
   return (a) => {
-    if (a.product_id == null) return "상품의";
+    if (a.product_id == null) return "";   // 상품을 모르면 그 말을 뺌
     const name = products.find(p => p.product_id === a.product_id);
-    return `${name && name.name ? name.name : `상품 ${a.product_id}`}의`;
+    return `${name && name.name ? name.name : `상품 ${a.product_id}`}의 `;
   };
 }
 
@@ -372,9 +385,9 @@ export function alertBodyText(alert, products = []) {
   if (alert.code === "ROBOT_ISOLATED") {
     const zones = parseHolds(alert.message);
     const forced = typeof alert.message === "string" && alert.message.includes("FORCED");
-    let t = `${id ? `${id}가` : "로봇이"} 멈춰 운행에서 빠졌습니다.`;
+    let t = `${id ? `${id} · ` : ""}멈춰 운행에서 빠졌습니다.`;
     if (zones && zones.length) t += ` 쥔 구역: ${zoneText(zones)}.`;
-    t += " 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요.";
+    t += " 처리: 현장 확인 → 카드 [운행 복귀 확인] → [다시 투입]. 카드에 두 버튼이 없으면 이미 처리된 것입니다.";
     return forced ? t + " (시험 강제 입력)" : t;
   }
   if (Object.hasOwn(ALERT_BODY, alert.code)) return ALERT_BODY[alert.code](alert, robotPhrase(id), productPhrase(products));
