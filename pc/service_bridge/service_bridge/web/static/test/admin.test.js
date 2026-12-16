@@ -1265,3 +1265,12 @@ test("close: 전환 중에는 [마감 시작]이 꺼짐", () => {
   eq(closeView(modeOf("NORMAL", { sw: swOf("WAITING") })).canStart, false);
   eq(closeView(modeOf("NORMAL")).canStart, true);
 });
+
+test("switch: role이 null · 없는 스냅샷은 읽어 둔 역할을 지킴, 값이 있으면 갱신", () => {
+  const s = modeOf("NORMAL", { role: "DEV" });
+  const n = applyMessage(s, snap({ role: null }));
+  eq(n.role, "DEV");
+  eq(modeButtons(n).length, 1);
+  eq(applyMessage(s, snap()).role, "DEV");
+  eq(applyMessage(s, snap({ role: "ADMIN" })).role, "ADMIN");
+});

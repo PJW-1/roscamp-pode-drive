@@ -64,7 +64,7 @@ export function applyMessage(s, msg) {
         ...runModeOf(s, d.work_state),
         close: (d.work_state && d.work_state.close) || null, closeCounts: d.close_counts || [],
         // 역할은 WS 스냅샷에 없음(관리자 WS는 계정을 보지 않음): 읽어 둔 값. 계정을 붙인 REST 스냅샷이면 그 값
-        role: Object.hasOwn(d, "role") ? roleOf(d.role) : s.role,
+        role: d.role != null ? roleOf(d.role) : s.role,   // 계정 없는 다시 읽기는 role null: 읽어 둔 값을 지킴(404면 readRole이 지움)
       };
       const sw = switchChanged(s, (d.work_state && d.work_state.switch) || null,
         clearedRunModeError(s.close, snap.close, snap.runModeError));
