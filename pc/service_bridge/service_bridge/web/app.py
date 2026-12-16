@@ -23,8 +23,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from service_bridge.core import snapshot
 from service_bridge.core.events import Outgoing, envelope, read_event, route
 from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, MISSING_QTY_MAX,
-                                                AdminCommandIn, check_force, check_key,
-                                                kinds_of_products, place_command, read_command)
+                                                AdminCommandIn, check_key,
+                                                kinds_of_products, place_command, read_command,
+                                                replay_command)
 from service_bridge.core.close import (CloseOk, CountItem, cancel_close, confirm_close,
                                        open_counting, save_counts, start_close)
 from service_bridge.core.close_view import close_counts, read_close_view
@@ -788,7 +789,8 @@ def create_app(db: DbHolder,
 
     def _place_test(snap: DbSnap, command: str, key: str | None, account_id: int, robot_id: str,
                     force: dict | None = None) -> dict:
-        """키 400 → 계정 404 · 403 NOT_ADMIN → 403 NOT_DEV → 전환 중 409 → 표 검사 → 접수 → 새 줄만 깨움."""
+        """키 400 → 계정 404 · 403 NOT_ADMIN → 403 NOT_DEV → 전환 중 409 → 접수(같은 키 → 표 검사) → 새 줄만 깨움.
+        전환 중이라도 같은 키의 행이 있으면 처음 답(또는 본문이 다르면 409 충돌)을 먼저 낸다(IR-50)."""
         error = check_key(key)
         if error:
             raise ApiError(error)
@@ -799,15 +801,17 @@ def create_app(db: DbHolder,
                 role = account_role(conn, account_id)
             if role != "DEV":
                 raise ApiError(PlaceError(403, "NOT_DEV", "시험 명령은 개발자 계정만 보냄"))
-            if switcher.is_switching():
-                raise ApiError(PlaceError(409, "MODE_SWITCHING", "운영 모드를 바꾸는 중"))
-            if force is not None:
-                error = check_force(robot_id, force["kind"], force["key"], force["value"])
-                if error:
-                    raise ApiError(error)
             req = AdminCommandIn(command, key, account_id, robot_id, force=force)
-            with pool.connection() as conn:
-                res = place_command(conn, req)
+            if switcher.is_switching():
+                with pool.connection() as conn:
+                    found = replay_command(conn, req)
+                if found is None:
+                    raise ApiError(PlaceError(409, "MODE_SWITCHING", "운영 모드를 바꾸는 중"))
+                res = found
+            else:
+                # 표 검사(check_force)는 place_command가 같은 키 다시 보냄 다음에 한다
+                with pool.connection() as conn:
+                    res = place_command(conn, req)
         except BUSY_ERRORS:
             raise _switch_busy() from None
         if isinstance(res, PlaceError):

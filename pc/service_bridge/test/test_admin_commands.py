@@ -562,3 +562,29 @@ def test_force_replay_compares_force(conn, seeded, admin):
         err = place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1", force=other))
         assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT"), other
     assert len(rows(conn)) == 1
+
+
+def test_int_rule_is_bounded_and_never_raises():
+    """"int>=1"은 10자리 · int32까지. 아주 긴 숫자 글도 int 변환 오류(4300자리 제한) 없이 400."""
+    assert check_force("pode1", "CONDITION", "nav_fail", "2147483647") is None
+    for value in ("2147483648", "00000000001", "9" * 5000):
+        err = check_force("pode1", "CONDITION", "nav_fail", value)
+        assert (err.status, err.code) == (400, "BAD_REQUEST"), value[:20]
+
+
+def test_place_command_checks_force_itself(conn, seeded, admin):
+    """core 계약: 웹을 거치지 않고 불러도 force_input은 표 검사를 받는다(KeyError 없음)."""
+    for force in (None, {}, {"kind": "BATTERY", "key": "nav_fail", "value": "1"},
+                  {"kind": "CONDITION", "key": "nav_fail"},
+                  {"kind": "CONDITION", "key": "nav_fail", "value": 1},
+                  {"kind": "CONDITION", "key": "nav_fail", "value": "0"}):
+        err = place_command(conn, AdminCommandIn("force_input", str(uuid.uuid4()), admin, "pode1",
+                                                 force=force))
+        assert isinstance(err, PlaceError) and (err.status, err.code) == (400, "BAD_REQUEST"), force
+    assert rows(conn) == []
+    # 같은 키의 행이 있으면 표 밖 kind도 KeyError 없이 409 충돌
+    place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1",
+                                       force={"kind": "CLEAR", "key": "", "value": ""}))
+    err = place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1",
+                                             force={"kind": "BATTERY", "key": "", "value": ""}))
+    assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT")

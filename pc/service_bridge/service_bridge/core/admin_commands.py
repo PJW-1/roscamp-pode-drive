@@ -29,7 +29,9 @@ def action_of(command: str, mark_missing: dict[str, int], force: dict | None = N
     if command == "resume_fill" and mark_missing:
         return "MARK_MISSING"
     if command == "force_input":
-        return FORCE_ACTIONS[(force or {}).get("kind", "")]
+        # 표 밖 kind는 빈 값: 어느 행과도 같지 않아 다시 보냄은 충돌, 새 접수는 _place가 먼저 거름
+        kind = force.get("kind") if isinstance(force, dict) else None
+        return FORCE_ACTIONS.get(kind, "") if isinstance(kind, str) else ""
     return ALL_COMMANDS[command].action
 
 
@@ -83,6 +85,8 @@ _FORCE_ROWS = (
     # 출고 팔 교환 단계 (Phony 요청 문서 RQ-S1 표, Ruling F7)
     (frozenset({"arm_ship"}), "CONDITION", "swap_fail", "one_of:TAKE_FULL,PUT_EMPTY"),
 )
+# "int>=1"의 상한: 10자리 · int32 (mark_missing의 MISSING_QTY_MAX와 같은 값, 긴 숫자 글의 int 변환 오류를 막음)
+FORCE_INT_MAX = 2**31 - 1
 # 로봇 이름 → {(kind, key): 값 규칙}
 FORCE_KEYS: dict[str, dict[tuple[str, str], str]] = {}
 for _robots, _kind, _key, _rule in _FORCE_ROWS:
@@ -96,7 +100,8 @@ def _value_ok(rule: str, value: str) -> bool:
     if rule == "empty":
         return value == ""
     if rule == "int>=1":
-        return value.isascii() and value.isdigit() and int(value) >= 1
+        return (value.isascii() and value.isdigit() and len(value) <= 10
+                and 1 <= int(value) <= FORCE_INT_MAX)
     if rule.startswith("one_of:"):
         return value in rule.removeprefix("one_of:").split(",")
     raise ValueError(f"모르는 값 규칙: {rule}")
@@ -192,6 +197,23 @@ def _view_of(row: tuple, trip_status: str | None, replayed: bool) -> tuple[Admin
                             trip_status, replayed), action
 
 
+def replay_command(conn: psycopg.Connection,
+                   req: AdminCommandIn) -> AdminCommandView | PlaceError | None:
+    """같은 키의 행이 있으면 처음 답(replayed) 또는 409 IDEMPOTENCY_CONFLICT, 없으면 None. 쓰지 않는다.
+    시험 API가 전환 중 409 MODE_SWITCHING보다 먼저 부른다(IR-50: 같은 키는 같은 결과)."""
+    with conn.transaction():
+        return _replay_or_conflict(conn, req)
+
+
+def _force_error(req: AdminCommandIn) -> PlaceError | None:
+    """force_input의 force 칸 모양 · 표 검사(core 계약: 웹을 거치지 않는 호출도 막음)."""
+    f = req.force
+    if (not isinstance(f, dict) or set(f) != {"kind", "key", "value"}
+            or not all(isinstance(v, str) for v in f.values())):
+        return PlaceError(400, "BAD_REQUEST", "force는 {kind, key, value} 글 칸")
+    return check_force(req.target, f["kind"], f["key"], f["value"])
+
+
 def place_command(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | PlaceError:
     """관리 명령 하나를 접수한다(admin_action 행 SENT). 트랜잭션은 여기서 연다.
 
@@ -210,6 +232,10 @@ def _place(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | 
     found = _replay_or_conflict(conn, req)
     if found is not None:
         return found
+    if req.command == "force_input":
+        error = _force_error(req)
+        if error:
+            return error
     spec = ALL_COMMANDS[req.command]
     order_id = trip_id = robot_id = None
     if spec.target_field == "trip_id":

@@ -1965,3 +1965,25 @@ def test_general_command_path_refuses_test_names(client_test_mode, conn, seeded)
         assert _code(r) == (404, "UNKNOWN_COMMAND")
         assert r.json()["detail"] == {"command": command}
     assert _test_rows(conn) == [] and client_test_mode.wake_cmd.count == 0
+
+
+def test_test_api_replay_is_answered_during_switch(client2, conn, conn2, seeded, seeded2):
+    """같은 키 다시 보냄은 전환 중 409 MODE_SWITCHING보다 먼저 처음 답(IR-50)."""
+    dev, admin = _dev(conn), seeded["accounts"]["admin"]
+    assert _dev(conn2) == dev
+    client2.holder.swap("TEST", client2.bundle2)
+    key, ck = str(uuid.uuid4()), str(uuid.uuid4())
+    first = _test_api(client2, "force", dev, idem=key, **FORCE)
+    charge = _test_api(client2, "charge_end", dev, idem=ck, robot_id="pode2")
+    assert (first.status_code, charge.status_code) == (202, 202)
+    assert client2.wake_cmd.count == 2
+    assert _sysmode(client2, admin, mode="NORMAL").status_code == 202
+    assert client2.app.state.switcher.is_switching()
+    again = _test_api(client2, "force", dev, idem=key, **FORCE)
+    assert (again.status_code, again.json()) == (202, first.json())
+    again = _test_api(client2, "charge_end", dev, idem=ck, robot_id="pode2")
+    assert (again.status_code, again.json()) == (202, charge.json())
+    assert _code(_test_api(client2, "force", dev, idem=key, **{**FORCE, "value": "다른 사유"})) == \
+        (409, "IDEMPOTENCY_CONFLICT")
+    assert _code(_test_api(client2, "force", dev, **FORCE)) == (409, "MODE_SWITCHING")
+    assert _test_rows(conn2) == ["FORCE_STATE", "CHARGE_END"] and client2.wake_cmd.count == 2
