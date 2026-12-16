@@ -6,10 +6,12 @@ export NAV2FLEET_WS_SETUP=$HOME/ros2camp/build_real1216/install/setup.bash IPONI
 export PROFILE=$KIT/tools/real_pode/transport_cleaner/demo_1214.conf CLEANER=pode2
 export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/real_1214/step6/shm16.xml
 K=$KIT/tools/real_pode/transport_cleaner
-declare -A IP=([pode2]=192.168.0.201 [pode3]=192.168.0.202)  # 이 판의 두 대만. 다른 로봇은 넣지 않는다
-declare -A PORT=([pode2]=4001 [pode3]=4002)
+export PATH=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bin:$PATH  # pode1은 별도 폴더(bin/ssh)
+declare -A RH=([pode1]=ifp_1216/ [pode2]=)  # scp가 쓰는 로봇 폴더 앞부분
+declare -A IP=([pode2]=192.168.0.201 [pode1]=192.168.0.200)  # 이 판의 두 대만. 다른 로봇은 넣지 않는다
+declare -A PORT=([pode2]=4001 [pode1]=4000)
 PC_IP=192.168.0.252
-export ROBOTS="pode2 pode3"
+export ROBOTS="pode2 pode1"
 # 칸: (가) 지금 시연 프로필 그대로, (나) 새 스위치
 cell_env() {
   unset KEEP_TIMED PLAN_FAIL_RETRY CLEAN_NAV2_AVOID CLEAN_TRIM_PARKED AISLE_FIRST RPP_CENTER  # 셸에 남은 값이 칸에 섞이지 않게

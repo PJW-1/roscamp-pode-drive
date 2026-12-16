@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 이 브랜치 HEAD를 두 로봇에 보내고 빌드한 뒤 md5를 본다:  deploy.sh
+# 이 브랜치 HEAD를 로봇에 보내고 빌드한 뒤 md5를 본다:  deploy.sh [로봇...]   (안 주면 두 대)
 set -uo pipefail
 source "$(dirname "$0")/common.sh"
-set -- $ROBOTS
+[ $# -gt 0 ] || set -- $ROBOTS
 cd "$KIT" || exit 1
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "커밋 안 한 변경이 있다"; exit 1; }
 rev=$(git rev-parse HEAD); say "== 배포 $rev → $*"

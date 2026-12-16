@@ -47,3 +47,20 @@ pinky@192.168.0.202 같음: 패키지 271개 항목(목록 md5 5dd0d6cc399e), �
 16:50:57 pode2 남은 프로세스 0, bag 38M
 16:51:07 pode3 남은 프로세스 0, bag 35M
 16:51:07 == 내림 끝
+17:38:38 == 배포 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686 → pode2 pode3
+17:41:49 pode2 빌드: Summary: 16 packages finished [2min 31s] 
+17:41:53 pode3 빌드: Summary: 14 packages finished [2min 37s] 
+9d27ed3b34f234e5a18c63e510ef7c09c1fbc686: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 55개
+pinky@192.168.0.201 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 55개, SOURCE_COMMIT 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686
+pinky@192.168.0.202 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 55개, SOURCE_COMMIT 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686
+17:41:59 == 배포 끝
+17:51:35 == 주행 준비 1216_na5: pode2 pode3, 칸 na
+17:51:36 pode2 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686 temp=57.4'C throttled=0x0 
+17:51:37 pode3 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686 temp=56.9'C throttled=0x0 
+17:53:45 pode2 camera 17.190 Hz, state 'IDLE'
+17:53:59 pode3 camera 17.160 Hz, state 'IDLE'
+17:54:00 == 준비 통과
+17:54:13 == 관제 시작 1216_na5 칸 na (9d27ed3b3)
+17:59:25 pode2 남은 프로세스 0, bag 38M
+17:59:34 pode3 남은 프로세스 0, bag 34M
+17:59:34 == 내림 끝

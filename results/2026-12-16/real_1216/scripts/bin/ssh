@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# pode1만 로봇 쪽 HOME을 ~/ifp_1216으로 바꿔, 다른 사람이 쓰는 ~/nav2fleet_ws · ~/nav2fleet_real을 건드리지 않는다.
+# 키트의 ssh · rsync가 이 파일을 거친다(common.sh가 PATH 앞에 둔다). 다른 로봇은 그대로 넘긴다
+out=(); hit=
+for a; do
+  if [ "$hit" = 1 ]; then out+=('export HOME="$HOME/ifp_1216";' "$a"); hit=2; continue; fi
+  out+=("$a"); case $a in 192.168.0.200|*@192.168.0.200) hit=${hit:-1} ;; esac
+done
+exec /usr/bin/ssh "${out[@]}"

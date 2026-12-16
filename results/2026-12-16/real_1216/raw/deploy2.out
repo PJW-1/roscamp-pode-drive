@@ -1,0 +1,7 @@
+17:38:38 == 배포 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686 → pode2 pode3
+17:41:49 pode2 빌드: Summary: 16 packages finished [2min 31s] 
+17:41:53 pode3 빌드: Summary: 14 packages finished [2min 37s] 
+9d27ed3b34f234e5a18c63e510ef7c09c1fbc686: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 55개
+pinky@192.168.0.201 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 55개, SOURCE_COMMIT 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686
+pinky@192.168.0.202 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 55개, SOURCE_COMMIT 9d27ed3b34f234e5a18c63e510ef7c09c1fbc686
+17:41:59 == 배포 끝

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 판 하나(plan.md). 순서: up → fleet(Ctrl+C까지) → down → pack. up이 실패하면 스스로 down까지 한다(다음은 새 TAG로)
-# 시작 자리(키트가 정함, 모두 북쪽): 청소 pode2 P-1, 운반 pode3 P-2
+# 시작 자리(키트가 정함, 모두 북쪽): 청소 pode2 P-1, 운반 pode1 P-2
 #   CELL=ga TAG=1216_ga1 drive.sh up|fleet|down|pack      # (나)는 CELL=na TAG=1216_na1
 set -uo pipefail
 SELF=$(readlink -f "$0")  # pc_env가 작업 폴더를 바꾸므로 먼저 잡는다
@@ -48,9 +48,9 @@ case ${1:-} in
     done
     for r in $ROBOTS; do
       camera_down "$r"; mkdir -p "$D/robot/$r"
-      scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/bags/$TAG" "$D/robot/$r/" || lost+=" $r:bag"
-      scp -q "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/logs/cpu_$TAG.csv" "$D/robot/$r/" || lost+=" $r:cpu"
-      log=$(on "$r" 'ls -t logs/launch_*.log | head -1'); scp -q "${SSH[@]}" "pinky@${IP[$r]}:nav2fleet_real/$log" "$D/robot/$r/${TAG}_$(basename "$log")" || lost+=" $r:launch"
+      scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:${RH[$r]}nav2fleet_real/bags/$TAG" "$D/robot/$r/" || lost+=" $r:bag"
+      scp -q "${SSH[@]}" "pinky@${IP[$r]}:${RH[$r]}nav2fleet_real/logs/cpu_$TAG.csv" "$D/robot/$r/" || lost+=" $r:cpu"
+      log=$(on "$r" 'ls -t logs/launch_*.log | head -1'); scp -q "${SSH[@]}" "pinky@${IP[$r]}:${RH[$r]}nav2fleet_real/$log" "$D/robot/$r/${TAG}_$(basename "$log")" || lost+=" $r:launch"
       n=$(busy "$r"); [ "$n" = 0 ] || rc=1
       say "$r 남은 프로세스 $n, bag $(du -sh "$D/robot/$r/$TAG" 2> /dev/null | cut -f1)"
     done
