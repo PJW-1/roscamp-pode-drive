@@ -1,0 +1,24 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-15-15-09-52-015803-ane-GP75-Leopard-10SEK-390417
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [component_container_isolated-1]: process started with pid [390435]
+[INFO] [plan_keep-2]: process started with pid [390436]
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 0.3 s, starting /pode3/lifecycle_manager_navigation
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [plan_keep-2]: sending signal 'SIGINT' to process[plan_keep-2]
+[INFO] [plan_keep-2]: process has finished cleanly [pid 390436]
+[INFO] [component_container_isolated-1]: sending signal 'SIGINT' to process[component_container_isolated-1]
+[component_container_isolated-1] Magick: abort due to signal 11 (SIGSEGV) "Segmentation Fault"...
+[ERROR] [component_container_isolated-1]: process has died [pid 390435, exit code -6, cmd '/opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_container -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_8dte_5ed -r /tf:=tf -r /tf_static:=tf_static'].

@@ -1,0 +1,4 @@
+17:23:49   4.4 s CLEAN_LINE_WAIT     pode3 TO_WORK node Q2 칸 위 False 일 ['route', 'goal', 'called'] live True ②까닭 True | line 14: Q2 is held by pode3
+17:23:58  20.9 s CLEAN_LINE_WAIT     pode1 TO_WORK node E-2 칸 위 False 일 ['route', 'goal', 'called'] live True ②까닭 True | line 14: Q2 is held by pode1
+재생 = 기록
+합계: 남 때문에 선 시간 25.3 s, 막은 로봇이 PARKED 0.0 s, 그중 ②가 볼 주차(칸 위 · 일 없음 · live · ②까닭) 0.0 s

@@ -1,0 +1,11 @@
+switches,turn,seconds_to_active,loaded_nodes
+on,1,8.0,13
+off,1,,0
+on,2,7.0,13
+off,2,,0
+on,3,7.5,13
+off,3,,0
+on,4,7.5,13
+off,4,,0
+on,5,7.0,13
+off,5,,0

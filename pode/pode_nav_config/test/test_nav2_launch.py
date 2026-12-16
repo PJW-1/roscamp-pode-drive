@@ -1014,3 +1014,182 @@ def test_goal_controller_and_mppi_timed_together_stop_the_launch(tmp_path):
     with pytest.raises((ValueError, SubstitutionFailure), match="goal_controller"):
         _expand("false", params_file=_params_with(tmp_path, A3G), goal_controller=A3G,
                 mppi_timed="true")
+
+
+# ---- 통로 먼저(aisle_first): 기본 끔. 켜면 전역 장애물 층을 끄고 pode_aisle_first 노드를 띄운다 ----
+def _aisle_first(found):
+    return [n for n, _ in found if n.node_name == "/pode1/aisle_first"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_without_aisle_first_no_node_and_the_global_obstacle_layer_stays_on(value, composition):
+    more = {} if value is None else {"aisle_first": value}
+    _, found = _expand(composition, **more)
+    assert not _aisle_first(found)
+    if composition == "false":
+        planner = [n for n, _ in found][NAMES.index("planner_server")]
+        assert _global_costmap(planner)["obstacle_layer"]["enabled"] is True
+
+
+def test_aisle_first_turns_off_only_the_global_obstacle_layer_and_starts_the_node():
+    _, plain = _expand("false")
+    _, found = _expand("false", aisle_first="true")
+    [node] = _aisle_first(found)
+    assert node.node_package == "pode_aisle_first" and node.node_executable == "aisle_first"
+    assert node.expanded_remapping_rules == [("/tf", "tf"), ("/tf_static", "tf_static")]
+    planner = [n for n, _ in found][NAMES.index("planner_server")]
+    aisle = _param_files(planner)["pode1"]
+    before = _param_files([n for n, _ in plain][NAMES.index("planner_server")])["pode1"]
+    layer = aisle["global_costmap"]["global_costmap"]["ros__parameters"]["obstacle_layer"]
+    assert layer["enabled"] is False
+    layer["enabled"] = True
+    assert aisle == before  # 다른 값은 모두 같다(지역 costmap의 장애물 층 포함)
+    assert aisle["local_costmap"]["local_costmap"]["ros__parameters"]["obstacle_layer"][
+        "enabled"] is True
+
+
+def test_the_composed_global_costmap_gets_aisle_first_too():
+    _, found = _expand("true", aisle_first="true")
+    assert len(_aisle_first(found)) == 1
+    [container] = [n for n, _ in found if isinstance(n, ComposableNodeContainer)]
+    assert _global_costmap(container)["obstacle_layer"]["enabled"] is False
+
+
+def test_an_aisle_first_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="aisle_first must be true or false"):
+        _expand("false", aisle_first="yes")
+
+
+@pytest.mark.parametrize("sim_time", ["true", "false"])
+def test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time(sim_time):
+    # 노드 파라미터 파일에는 전역 파라미터가 보이지 않으므로(훑기만 하는 이 시험 방식), 노드가 놓인 무리에
+    # PushROSNamespace(namespace)와 SetParameter(use_sim_time)가 노드보다 앞에 있는지 본다
+    from launch.utilities import perform_substitutions
+    from launch_ros.actions import PushRosNamespace, SetParameter
+    context = launch.LaunchContext()
+    context.launch_configurations.update({"namespace": "pode3", "use_sim_time": sim_time})
+
+    def is_aisle(action):
+        return isinstance(action, Node) and action.node_package == "pode_aisle_first"
+
+    groups = [e.get_sub_entities() for e in _launch_description().entities
+              if isinstance(e, launch.actions.GroupAction)]
+    [subs] = [s for s in groups if any(is_aisle(a) for a in s)]
+    before = subs[:next(i for i, a in enumerate(subs) if is_aisle(a))]
+    [ns] = [a for a in before if isinstance(a, PushRosNamespace)]
+    assert perform_substitutions(context, ns.namespace) == "pode3"
+    params = {perform_substitutions(context, a.name): perform_substitutions(context, a.value)
+              for a in before if isinstance(a, SetParameter)}
+    assert params == {"use_sim_time": sim_time}
+
+
+# ---- 자세 중계(pose_relay): 기본 끔. 켜면 중계 노드를 더하고 aisle_first가 그 토픽을 듣는다 ----
+def _names(found):
+    """띄우는 노드 이름. 컨테이너는 안의 컴포넌트 이름까지."""
+    return [(n.node_name, [r.node_name for r in requests]) for n, requests in found]
+
+
+def _relay_topic(found):
+    [node] = _aisle_first(found)
+    return _param_files(node)[node.node_name]["ros__parameters"]["pose_relay_topic"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_pose_relay_the_nodes_stay_the_same(value):
+    more = {} if value is None else {"pose_relay": value}
+    _, found = _expand("false", aisle_first="true", **more)
+    assert _names(found) == [(f"/pode1/{n}", []) for n in NAMES + ["aisle_first"]]
+    assert _relay_topic(found) == ""
+    _, found = _expand("true", aisle_first="true", **more)
+    assert _names(found) == [("/pode1/nav2_container", NAMES), ("/pode1/aisle_first", [])]
+    assert _relay_topic(found) == ""
+
+
+def test_pose_relay_adds_one_component_to_the_container():
+    _, found = _expand("true", aisle_first="true", pose_relay="true")
+    assert _names(found) == [("/pode1/nav2_container", NAMES + ["pose_relay"]),
+                             ("/pode1/aisle_first", [])]
+    requests = found[0][1]
+    relay = requests[-1]
+    assert (relay.package_name, relay.plugin_name) == (
+        "pode_pose_relay", "pode_pose_relay::PoseRelayNode")
+    assert relay.node_namespace == "/pode1"
+    assert list(relay.remap_rules) == ["/tf:=tf", "/tf_static:=tf_static"]
+    managed = [_params(r).get("node_names", []) for r in requests]
+    assert not any("pose_relay" in names for names in managed)
+    assert _relay_topic(found) == "pose_relay_slow"
+
+
+def test_pose_relay_without_composition_starts_one_process():
+    _, found = _expand("false", aisle_first="true", pose_relay="true")
+    assert _names(found) == [(f"/pode1/{n}", []) for n in NAMES + ["pose_relay", "aisle_first"]]
+    relay = found[len(NAMES)][0]
+    assert (relay.node_package, relay.node_executable) == ("pode_pose_relay", "pose_relay")
+    assert relay.expanded_remapping_rules == [("/tf", "tf"), ("/tf_static", "tf_static")]
+    assert _relay_topic(found) == "pose_relay_slow"
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_a_pose_relay_switch_that_is_not_true_or_false_stops_the_launch(composition):
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="pose_relay must be true or false"):
+        _expand(composition, pose_relay="yes")
+
+
+# ---- bond 줄이기(nav_lean): 기본 끔. 켜면 manager마다 bond 토픽을 나누고 노드 박동을 늘린다 ----
+BOND_GROUPS = {
+    "bond_localization": ["map_server", "map_server_fine", "amcl", "lifecycle_manager_localization"],
+    "bond_navigation": ["controller_server", "planner_server", "behavior_server", "bt_navigator",
+                        "lifecycle_manager_navigation"],
+    "bond_keepout": ["keepout_mask_server", "costmap_filter_info_server",
+                     "lifecycle_manager_keepout"]}
+
+
+def _bonds(found, composition):
+    """노드 이름 -> (bond 토픽, 노드 박동 주기). manager의 주기는 None."""
+    out = {}
+    for node, requests in found:
+        if composition == "true" and requests:
+            for r in requests:
+                rules = dict(rule.split(":=") for rule in r.remap_rules)
+                out[r.node_name] = (rules.get("bond"), _params(r).get("bond_heartbeat_period"))
+        elif composition == "false":
+            name = node.node_name.split("/")[-1]
+            # manager의 파라미터 파일은 튜플이 들어 있어 safe_load로 못 읽는다
+            files = {} if "manager" in name else _param_files(node)
+            own = files.get(node.node_name, {}).get("ros__parameters", {})
+            out[name] = (dict(node.expanded_remapping_rules or []).get("bond"),
+                         own.get("bond_heartbeat_period"))
+    return out
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_nav_lean_every_node_keeps_the_bond_defaults(composition, value):
+    _, found = _expand(composition, keepout_mask="mask.yaml",
+                       **({} if value is None else {"nav_lean": value}))
+    bonds = _bonds(found, composition)
+    for names in BOND_GROUPS.values():
+        for name in names:
+            assert bonds[name] == (None, None), name  # 아무것도 더하지 않는다
+
+
+@pytest.mark.parametrize("composition", ["false", "true"])
+def test_nav_lean_splits_the_bond_topic_by_manager_and_keeps_the_watch(composition):
+    _, found = _expand(composition, keepout_mask="mask.yaml", nav_lean="true")
+    bonds = _bonds(found, composition)
+    for topic, names in BOND_GROUPS.items():
+        for name in names:
+            assert bonds[name] == (topic, None if "manager" in name else 0.5), name
+    # 노드가 죽은 것을 알아채는 감시는 끄지 않는다(bond_timeout은 Nav2 기본 4.0 s)
+    for node, requests in found:
+        for r in requests:
+            assert "bond_timeout" not in _params(r)
+
+
+def test_a_nav_lean_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="nav_lean must be true or false"):
+        _expand("true", nav_lean="yes")

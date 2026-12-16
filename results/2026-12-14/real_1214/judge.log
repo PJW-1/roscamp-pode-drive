@@ -1,0 +1,22 @@
+== START 1214_rpp_lap 11:46:57 RPP 한 바퀴(배포 확인), pode2 몸 P-1, 로봇 소스 8e95427a
+G12 합격: /pode2/compute_path_keep 6.8 s 뒤 보임 → /pode2/lifecycle_manager_navigation startup succeeded, 실패 표지 0, 기다림 경고 1줄
+G11(normal) 합격: P-1 (0.12, 0.10, 90 deg)에서 믿음: score 1.00 / 39 beams, 의심 0
+== JUDGE ns=pode2 slot=P-1 mode=normal G12=합격 G11=합격 up_after_s=6.8 score=1.00 log=/home/ane/real_1214/1214_rpp_lap_pode2.log
+== CELL 1214_rpp_lap pode2 IDLE=0 JUDGE=0
+== LEGS 1214_rpp_lap rc=0 11:49:43 legs /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/runs/legs_1214_rpp_lap.csv
+== START a3_1214_navfn_a3g_abba 11:55:08 A3g 판: MPPI(A3g)·RPP 번갈아(ABBA, 묶음 3씩), 온도 문턱 78 °C, pode2 몸 P-1, 장애물 3개 그대로, 배터리 88.9 % 7.514 V(문턱 50 %), 로봇 소스 8e95427a
+G12 합격: /pode2/compute_path_keep 6.8 s 뒤 보임 → /pode2/lifecycle_manager_navigation startup succeeded, 실패 표지 0, 기다림 경고 1줄
+G11(normal) 합격: P-1 (0.12, 0.10, 90 deg)에서 믿음: score 0.95 / 40 beams, 의심 0
+== JUDGE ns=pode2 slot=P-1 mode=normal G12=합격 G11=합격 up_after_s=6.8 score=0.95 log=/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot/launch_115516.log
+== CELL a3_1214_navfn_a3g_abba_navfn pode2 IDLE=0 JUDGE=0
+== START a3_1214_navfn_a3g_abba_rs 12:19:59 A3g 판: MPPI(A3g)·RPP 번갈아(ABBA, 묶음 3씩), 온도 문턱 78 °C, pode2 몸 P-1, 장애물 3개 그대로, 배터리 63.5 % 7.344 V(문턱 50 %), 로봇 소스 8e95427a
+G12 합격: /pode2/compute_path_keep 7.3 s 뒤 보임 → /pode2/lifecycle_manager_navigation startup succeeded, 실패 표지 0, 기다림 경고 1줄
+G11(normal) 합격: P-1 (0.12, 0.10, 90 deg)에서 믿음: score 1.00 / 41 beams, 의심 0
+== JUDGE ns=pode2 slot=P-1 mode=normal G12=합격 G11=합격 up_after_s=7.3 score=1.00 log=/home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/robot/launch_122008.log
+== CELL a3_1214_navfn_a3g_abba_rs_navfn pode2 IDLE=0 JUDGE=0
+== START 1214_tb_a3g 12:33:24 TB 비교 칸: TB 2바퀴(사용자 12-14 12:27 결정, 문서 3바퀴), pode2 몸 P-1, 장애물 3개 2단계와 같은 자리, 배터리 51.8 % 7.223 V
+G12 합격: /pode2/compute_path_keep 7.8 s 뒤 보임 → /pode2/lifecycle_manager_navigation startup succeeded, 실패 표지 0, 기다림 경고 1줄
+G11(normal) 합격: P-1 (0.12, 0.10, 90 deg)에서 믿음: score 1.00 / 40 beams, 의심 0
+== JUDGE ns=pode2 slot=P-1 mode=normal G12=합격 G11=합격 up_after_s=7.8 score=1.00 log=/home/ane/real_1214/1214_tb_a3g_pode2.log
+== CELL 1214_tb_a3g pode2 IDLE=0 JUDGE=0
+== LEGS 1214_tb_a3g rc=0 12:36:56 legs /home/ane/ros2camp/wt/mppi-a3-real-1210/results/2026-12-10/mppi_a3_real/runs/legs_1214_tb_a3g.csv

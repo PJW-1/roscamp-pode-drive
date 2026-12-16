@@ -1,0 +1,25 @@
+14:09:01 == 시작 d305d1aa6
+d1ae9fe7
+
+temp=56.4'C
+throttled=0x0
+bond 끔 사본 만듦
+recording /pode3 to /home/pinky/nav2fleet_real/bags/1215_perf2 (pid 21445), log logs/bag_1215_perf2.log
+14:09:14 == 칸 A (그대로)
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+started (speed 0.12 m/s, group 21585), log /tmp/perf2/kit/logs/launch_140917.log
+nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+14:12:21 IDLE 안 됨(마지막 'LOCALIZING')
+stopped
+14:12:24 칸 끝 rc 1
+stopped; bag at /home/pinky/nav2fleet_real/bags/1215_perf2
+14:12:34 bag 15M, launch 로그 1개
+14:12:35 로봇에 남은 프로세스 0
+ls: cannot access '/tmp/perf2': No such file or directory
+d1ae9fe7: 패키지 253개 항목(목록 md5 af0b0805e550), 실행 묶음 55개
+pinky@192.168.0.202 같음: 패키지 253개 항목(목록 md5 af0b0805e550), 실행 묶음 55개, SOURCE_COMMIT d1ae9fe7
+14:12:39 == 정리 끝

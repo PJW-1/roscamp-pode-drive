@@ -38,7 +38,7 @@ start.sh는 `make_params.py`가 값을 거절(코드 2)하면 이제 exit 2로 �
 
 | 무엇 | 출처 |
 |---|---|
-| A3g 블록 | `b4b50866` `pode/pode_nav_config/params/mppi_a3.yaml`의 `FollowPathMPPI_G_settle_A3_e_f_g`, 줄 그대로(exp/mppi-a3-real-2026-12-10). 사슬 RotationShim → TimingShim → DelayCompShim → MPPI |
+| A3g 블록 | `b4b50866` `pode/pode_nav_config/params/mppi_a3.yaml`의 `FollowPathMPPI_G_settle_A3_e_f_g`, 줄 그대로(exp/mppi-a3-real-2026-12-10). 12-15에 `angular_disengage_threshold`만 0.2 → 0.4로 바꿨다. 사슬 RotationShim → TimingShim → DelayCompShim → MPPI |
 | A3h1 블록 | exp/mppi-a3h-2026-12-11(`3052b8da`) `sim/fleet_gz_sim/nav_overrides/mppi_a3h.yaml`의 `FollowPathMPPI_G_settle_A3_e_f_g_h1`, 줄 그대로. A3g와 `CostCritic.cost_weight`(1.0 → 0.5)만 다르다 |
 | TB 블록 | 사용자 12-13 15:40 지시: A3g 블록 줄 그대로에서 RotationShim `angular_dist_threshold` 0.5 → 1.309, `primary_controller` → `pode_turn_band::TurnBandShim`, 그 안쪽 `turn_band_inner_controller: pode_timing_shim::TimingShim`, `turn_band_enabled: true` · `min_deg 20.0` · `shape 2.0`, 나머지 TB 숫자는 플러그인 기본값(max 75 · v_max 0.12 · v_min 0.03 · w 1.0 · check 1.0)을 실수로 적음. 꺾인 직선(knee)은 끔. 사슬 RotationShim → TurnBandShim → TimingShim → DelayCompShim → MPPI. 블록 이름은 시뮬 보기 판과 같다 |
 | `pode/pode_turn_band` 패키지 | exp/turn-band-watch-1213 `776a04459`의 `pode/pode_turn_band` 그대로(곡선 지수 shape · 꺾인 직선 knee 포함, knee는 기본 꺼짐). `deploy.sh` 목록에 더했고 `md5_check.sh`도 커밋에 있으면 본다 |
@@ -47,11 +47,11 @@ start.sh는 `make_params.py`가 값을 거절(코드 2)하면 이제 exit 2로 �
 | `bag_record.sh`의 `BAG_COSTMAP=1` · `BAG_MPPI_A3` · `BAG_IMU`와 그 시험 | `e1b30b50`의 `tools/real_pode/bag_record.sh` · `tools/test/test_bag_record.py` 그대로(마지막으로 바꾼 커밋 `b4b50866`, BAG_COSTMAP은 `a9305be9`). main의 두 파일은 갈라진 뒤 바뀌지 않아 더하기만이다 |
 | `bag_record.sh`의 `BAG_MAX_BYTES` | 이 브랜치에서 새로 씀(사용자 12-12 지시 "월요일 bag은 `--max-bag-size 90000000`으로 잘라 녹화"). 기본 90000000이면 `ros2 bag record`에 `--max-bag-size 90000000`을 붙이고, 0이면 붙이지 않는다(옛 명령 줄). 숫자 아님 · 음수 · 빈 값 · 앞자리 0은 거절(exit 2). **기본 명령 줄이 바뀐다**: `-s mcap` 다음에 `--max-bag-size 90000000`이 들어간다(사용자 지시라 기본이 자르는 쪽) |
 
-A3g 블록이 쓰는 다른 것: TimingShim 파라미터(`timed_controller` · `summary_period_s` · `slow_ms` · `summary_level`)는 main의 `pode_timing_shim`이 이미 받는다(그 패키지는 main과 12-10 브랜치가 같다). DelayCompShim 파라미터(`inner_controller` · `delay_comp_*`)는 들여온 패키지가 받는다. 플러그인 xml은 패키지 안 `delay_comp_plugin.xml`. RotationShim의 `angular_disengage_threshold`는 12-10 실물 판에서 쓴 값 그대로다.
+A3g 블록이 쓰는 다른 것: TimingShim 파라미터(`timed_controller` · `summary_period_s` · `slow_ms` · `summary_level`)는 main의 `pode_timing_shim`이 이미 받는다(그 패키지는 main과 12-10 브랜치가 같다). DelayCompShim 파라미터(`inner_controller` · `delay_comp_*`)는 들여온 패키지가 받는다. 플러그인 xml은 패키지 안 `delay_comp_plugin.xml`. RotationShim의 `angular_disengage_threshold`는 0.4 rad(23°)다. 12-10 실물 판 값은 0.2였는데, 12-15 실물 회전 넘김 시험 칸 A에서 넘침이 29.4° → 0.0°로 줄어 사용자가 0.4로 정했다(`test/rotation-1215` `results/2026-12-15/rotation/README.md`). A3h1 · TB 블록도 같은 값이다(A3g에서 정한 키만 다른 블록).
 
 ## 4. 12-10 키트와 같은가 (MPPI_A3=g 대 NAV_CTL=a3g)
 
-12-10 키트(`e1b30b50`)에서 `make_params.py` 사본에 launch 단계 `with_avoidance` + `with_mppi_a3(g)`를 적용한 값과, 이 브랜치에서 `make_params.py --nav-ctl a3g` 사본에 `with_avoidance`를 적용한 값을 견줬다: controller 목록 · A3g 블록 · 파라미터 전체가 같다(다른 키 0개). 행동 트리는 두 키트 모두 `tree_with_goal_controller`로 같은 이름을 넣는다.
+12-10 키트(`e1b30b50`)에서 `make_params.py` 사본에 launch 단계 `with_avoidance` + `with_mppi_a3(g)`를 적용한 값과, 이 브랜치에서 `make_params.py --nav-ctl a3g` 사본에 `with_avoidance`를 적용한 값을 견줬다: controller 목록 · A3g 블록 · 파라미터 전체가 같다(다른 키 0개, 12-14 비교). 12-15에 `angular_disengage_threshold`를 0.4로 바꿔 지금은 이 키 하나만 다르다. 행동 트리는 두 키트 모두 `tree_with_goal_controller`로 같은 이름을 넣는다.
 
 ## 5. 로봇에서 필요한 것 (확인하지 않음)
 

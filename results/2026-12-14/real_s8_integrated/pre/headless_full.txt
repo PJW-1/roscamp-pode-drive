@@ -1,0 +1,8 @@
+seed 1: 주문 끝 True 바퀴 2 ② 4 집 도킹 실패 0 후진 0 STUCK 0 위반 [] t 336
+seed 2: 주문 끝 True 바퀴 2 ② 2 집 도킹 실패 0 후진 0 STUCK 0 위반 [] t 332
+seed 3: 주문 끝 True 바퀴 2 ② 2 집 도킹 실패 0 후진 0 STUCK 0 위반 [] t 307
+seed 4: 주문 끝 True 바퀴 2 ② 4 집 도킹 실패 0 후진 0 STUCK 0 위반 [] t 282
+seed 5: 주문 끝 True 바퀴 2 ② 2 집 도킹 실패 0 후진 0 STUCK 0 위반 [] t 368
+seed 6: 주문 끝 True 바퀴 2 ② 4 집 도킹 실패 0 후진 0 STUCK 0 위반 [] t 398
+seed 7: 주문 끝 True 바퀴 2 ② 4 집 도킹 실패 0 후진 0 STUCK 0 위반 [] t 328
+seed 8: 주문 끝 True 바퀴 2 ② 2 집 도킹 실패 0 후진 0 STUCK 0 위반 [] t 289

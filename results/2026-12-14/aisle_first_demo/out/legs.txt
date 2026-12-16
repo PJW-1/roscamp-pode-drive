@@ -1,0 +1,20 @@
+aisle_off f_cart r0 SUCCEEDED t=13.6 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off f_cart r1 SUCCEEDED t=13.4 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off f_cart r2 SUCCEEDED t=14.2 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off f_cart r3 SUCCEEDED t=14.6 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off f_cart r4 SUCCEEDED t=13.5 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off h_block r0 SUCCEEDED t=21.2 in_band=False detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off h_block r1 SUCCEEDED t=26.2 in_band=False detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off h_block r2 SUCCEEDED t=33.1 in_band=False detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off h_block r3 SUCCEEDED t=30.1 in_band=False detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_off h_block r4 SUCCEEDED t=35.9 in_band=False detour_on=0 start_detour=False blocked=1 layer_fail=0 | 
+aisle_on f_cart r0 SUCCEEDED t=14.4 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_on f_cart r1 SUCCEEDED t=12.9 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_on f_cart r2 SUCCEEDED t=13.6 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_on f_cart r3 SUCCEEDED t=13.7 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_on f_cart r4 SUCCEEDED t=13.5 in_band=True detour_on=0 start_detour=False blocked=0 layer_fail=0 | 
+aisle_on h_block r0 SUCCEEDED t=37.2 in_band=False detour_on=1 start_detour=False blocked=1 layer_fail=0 | 11s detour on at (0.62, 0.59) after 5.0 s without progress; 20s back to aisle mode (moved 0.40 m) at (0.69, 0.19)
+aisle_on h_block r1 SUCCEEDED t=34.3 in_band=False detour_on=1 start_detour=False blocked=0 layer_fail=0 | 10s detour on at (0.63, 0.58) after 5.0 s without progress; 18s back to aisle mode (moved 0.41 m) at (0.77, 0.19)
+aisle_on h_block r2 SUCCEEDED t=41.7 in_band=False detour_on=1 start_detour=False blocked=1 layer_fail=0 | 15s detour on at (0.64, 0.58) after 5.0 s without progress; 25s back to aisle mode (moved 0.40 m) at (0.69, 0.18)
+aisle_on h_block r3 SUCCEEDED t=38.9 in_band=False detour_on=1 start_detour=False blocked=1 layer_fail=0 | 10s detour on at (0.61, 0.59) after 5.0 s without progress; 20s back to aisle mode (moved 0.41 m) at (0.70, 0.19)
+aisle_on h_block r4 SUCCEEDED t=42.8 in_band=False detour_on=2 start_detour=False blocked=1 layer_fail=0 | 11s detour on at (0.59, 0.57) after 5.0 s without progress; 20s back to aisle mode (moved 0.40 m) at (0.75, 0.19); 42s detour on at (1.68, 0.53) after 5.0 s without progress

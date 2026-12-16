@@ -1,0 +1,4 @@
+pode1: 20 Hz 놓침 27번, 최저 - Hz | 다리별 {'nav_goal→Q2': 17, 'follow_path→O_OUT': 1, 'nav_goal→E-2': 3, 'nav_goal→E-3': 6}
+   A3g 계산 685번: 창별 p50 13.0~17.4 ms, p95 25.2~38.0 ms, 최대 57.3 ms, 50 ms 넘음 3번
+pode3: 20 Hz 놓침 20번, 최저 - Hz | 다리별 {'nav_goal→Q2': 18, 'nav_goal→E-2': 2}
+   A3g 계산 736번: 창별 p50 11.8~18.5 ms, p95 22.5~29.4 ms, 최대 58.4 ms, 50 ms 넘음 2번

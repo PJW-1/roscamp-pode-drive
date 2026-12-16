@@ -1,0 +1,7 @@
+tag,idx,cell,planner,ctl,kind,from,to,cli_s,status,compute_ms
+1214_rpp_lap,0,place,navfn,FollowPathGoal,place,P-1,O_OUT,8.1,SUCCEEDED,hand
+1214_rpp_lap,1,rpp_navfn,navfn,FollowPathGoal,trip,O_OUT,E-3,13.9,SUCCEEDED,hand
+1214_rpp_lap,2,rpp_navfn,navfn,FollowPathGoal,cart,E-3,Q2,16.7,SUCCEEDED,hand
+1214_rpp_lap,3,rpp_navfn,navfn,FollowPathGoal,return,Q2,E-3,17.5,SUCCEEDED,hand
+1214_rpp_lap,4,rpp_navfn,navfn,FollowPathGoal,trip,E-3,O_OUT,9.3,SUCCEEDED,hand
+1214_rpp_lap,5,place,navfn,FollowPathGoal,place,O_OUT,P-1,16.9,SUCCEEDED,hand

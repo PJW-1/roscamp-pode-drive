@@ -1,0 +1,45 @@
+top - 12:26:57 up  2:50,  5 users,  load average: 4.28, 1.77, 0.65
+Tasks: 258 total,   1 running, 257 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 50.5 us, 18.1 sy,  0.0 ni, 31.1 id,  0.2 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   3784.4 total,   1740.6 free,   1031.3 used,   1210.2 buff/cache     
+MiB Swap:   1024.0 total,   1024.0 free,      0.0 used.   2753.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  12747 pinky     20   0 2589832 146940  70116 S  99.0   3.8   1:26.06 component_conta
+  12744 pinky     20   0 1029228  78072  37344 S  33.7   2.0   0:30.73 bringup
+  12751 pinky     20   0 1801616 108948  44924 S  30.9   2.8   0:31.44 pode_fsm_node
+  12743 pinky     20   0  897364  31872  22784 S  22.8   0.8   0:20.51 sllidar_node
+  12749 pinky     20   0 1035972  82176  39660 S  20.6   2.1   0:20.29 aisle_first
+  13115 pinky     20   0   25776  13568   6528 S  16.4   0.4   0:05.57 python3
+  12994 pinky     20   0  712052  24180  18216 S  15.0   0.6   0:10.72 gst-launch-1.0
+  12580 pinky     20   0 1403256  95468  53204 S   8.5   2.5   0:19.45 ros2
+  12746 pinky     20   0 1017136  68748  35420 S   4.0   1.8   0:05.99 python3
+  11398 root      20   0       0      0      0 I   3.0   0.0   0:03.17 kworker/u8:4-events_unbound
+  11764 root      20   0       0      0      0 I   3.0   0.0   0:01.00 kworker/u8:1-events_unbound
+  12742 pinky     20   0  818728  34124  24780 S   2.8   0.9   0:03.49 robot_state_pub
+  12945 root      20   0       0      0      0 I   2.8   0.0   0:02.42 kworker/u8:2-events_unbound
+  12750 pinky     20   0 1031020  78292  38908 S   2.4   2.0   0:04.83 peer_obstacles
+  13258 pinky     20   0   15996   4992   3200 R   1.0   0.1   0:00.12 top
+  11383 root      20   0       0      0      0 I   0.8   0.0   0:02.47 kworker/u8:3-events_unbound
+  12670 root       0 -20       0      0      0 I   0.8   0.0   0:00.60 kworker/u9:1-brcmf_wq/mmc1:0001:1
+     70 root       1 -19       0      0      0 S   0.6   0.0   0:00.31 vchiq-slot/0
+     17 root      20   0       0      0      0 I   0.4   0.0   0:03.69 rcu_preempt
+  11411 root      20   0       0      0      0 I   0.4   0.0   0:00.20 kworker/1:0-events
+  11778 root      20   0       0      0      0 I   0.4   0.0   0:00.18 kworker/3:3-events
+  12745 pinky     20   0 1018576  69912  35160 S   0.4   1.8   0:02.58 battery_publish
+  12748 pinky     20   0 1111648  84204  39656 S   0.4   2.2   0:04.33 plan_keep
+  12993 pinky     20   0   17684   6544   4864 S   0.4   0.2   0:00.30 sshd
+  13154 root      20   0       0      0      0 I   0.4   0.0   0:00.05 kworker/0:0-events
+     71 root       1 -19       0      0      0 S   0.2   0.0   0:00.02 vchiq-recy/0
+     74 root       0 -20       0      0      0 I   0.2   0.0   0:02.16 kworker/0:1H-mmc_complete
+    565 root      10 -10       0      0      0 S   0.2   0.0   0:00.13 SMIO
+    679 root      20   0       0      0      0 S   0.2   0.0   0:01.66 brcmf_wdog/mmc1:0001:1
+    832 systemd+  20   0   17328   6784   6016 S   0.2   0.2   0:02.74 systemd-oomd
+  11766 root      20   0       0      0      0 I   0.2   0.0   0:00.25 kworker/2:0-mm_percpu_wq
+  11773 root      20   0       0      0      0 I   0.2   0.0   0:00.44 kworker/0:3-events
+  12263 root      20   0       0      0      0 I   0.2   0.0   0:00.11 kworker/2:2-events
+  12718 pinky     20   0 1499532 107316  41040 S   0.2   2.8   0:08.94 ros2
+      1 root      20   0   24508  14492   8408 S   0.0   0.4   0:15.61 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.05 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_workqueue_release
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-rcu_g

@@ -1,0 +1,25 @@
+== 16:14:17 robots.sh stop 1214_s5_a3g
+[pode3] stopped
+[pode3] not running
+[pode3] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s5_a3g
+[pode3] 내림
+[pode2] still alive after 20 s: 40033 joint_state_pub 
+[pode2] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode2] group 39995 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode2] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s5_a3g
+[pode2] 내리기 실패
+[pode1] still alive after 20 s: 33839 joint_state_pub 
+[pode1] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode1] group 33799 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode1] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s5_a3g
+[pode1] 내리기 실패
+rc 1
+[pode3] bash: line 3: logs/bag.pid: No such file or directory
+[pode3] launch 없음, bag 없음, cpu_log 없음
+[pode1] bash: line 3: logs/bag.pid: No such file or directory
+[pode1] launch 없음, bag 없음, cpu_log 없음
+[pode2] bash: line 3: logs/bag.pid: No such file or directory
+[pode2] launch 없음, bag 없음, cpu_log 없음
+pinky@192.168.0.201: 판정: 스택 없음
+pinky@192.168.0.200: 판정: 스택 없음
+pinky@192.168.0.202: 판정: 스택 없음

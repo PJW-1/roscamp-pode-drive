@@ -1,0 +1,3 @@
+pode1 camera 17.140 Hz
+pode2 camera 17.166 Hz
+pode3 camera 17.165 Hz

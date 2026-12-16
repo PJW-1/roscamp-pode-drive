@@ -1,0 +1,56 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-15-14-09-18-576220-raspi-21585
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [21610]
+[INFO] [sllidar_node-2]: process started with pid [21611]
+[INFO] [bringup-3]: process started with pid [21612]
+[INFO] [battery_publisher-4]: process started with pid [21613]
+[INFO] [cmd_watchdog-5]: process started with pid [21614]
+[INFO] [component_container_isolated-6]: process started with pid [21615]
+[INFO] [plan_keep-7]: process started with pid [21616]
+[INFO] [aisle_first-8]: process started with pid [21617]
+[INFO] [peer_obstacles-9]: process started with pid [21618]
+[INFO] [pode_fsm_node-10]: process started with pid [21619]
+[sllidar_node-2] [INFO] [1797311365.902295686] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797311365.991806310] [pode3.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797311366.419153215] [pode3.sllidar_node]: SLLidar S/N: 514DE0F8C2E29AD2C1819FF5A2FC4E1E
+[sllidar_node-2] [INFO] [1797311366.421195729] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797311366.421318283] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797311366.425655030] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797311366.425806287] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797311366.611828344] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[cmd_watchdog-5] [INFO] [1797311370.215212090] [cmd_watchdog]: watching /pode3/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797311372.125195939] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797311372.155559665] [pode3.pinky_bringup]: Wheel radius: 0.027
+[aisle_first-8] [INFO] [1797311372.164918132] [pode3.aisle_first]: aisle_first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=5.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait
+[bringup-3] [INFO] [1797311372.186456590] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797311372.192025341] [pode3.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797311372.200573095] [pode3.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797311373.250500452] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 8.8 s, starting /pode3/lifecycle_manager_navigation
+[bringup-3] [INFO] [1797311374.255427398] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797311374.260036382] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797311374.273617505] [pode3.pinky_bringup]: Initial Encoder read: L=3578, R=1889. Controller is responsive.
+[bringup-3] [INFO] [1797311374.498808725] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-10] [INFO] [1797311375.669804419] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-10] [INFO] [1797311376.523340858] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[component_container_isolated-6] [WARN] [1797311378.431794598] [pode3.controller_server]: Parameter controller_server.verbose not found
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[pode_fsm_node-10] [INFO] [1797311380.541193318] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [WARN] [1797311385.884774101] [pode3.pode_fsm]: START_POSE_SUSPECT score=0.00<0.60 at (0.64, 0.10, 90 deg); stays LOCALIZING, no goals
+[pode_fsm_node-10] [WARN] [1797311385.891715447] [pode3.pode_fsm]: start pose recovery refused: no slot above 0.60 (P-1=0.14 P-2=0.13 P-3=0.05); stays stopped, operator must place it

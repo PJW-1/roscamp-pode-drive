@@ -1,0 +1,5 @@
+마지막 입력 시각 1797221106.9980683 | 로봇 pode2 (1.665, 0.15) phase CLEANING
+job {'stage': 'back', 'homing': False, 'back_nav': True, 'goal_id': None, 'leg': None, 'stuck_since': None}
+돌아가기 다리 back_nav clean_start [(1.665, 0.15), (0.138, 0.288)] ('GAP_S', 'Q2', 'E-1', 'E-2', 'E-3', 'P-2', 'P-3')
+거절 이유: 'P-2 is held by pode3'
+다음 다리: None

@@ -1,0 +1,116 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-14-17-20-47-332739-raspi-42100
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [42139]
+[INFO] [joint_state_publisher-2]: process started with pid [42140]
+[INFO] [sllidar_node-3]: process started with pid [42141]
+[INFO] [bringup-4]: process started with pid [42142]
+[INFO] [battery_publisher-5]: process started with pid [42143]
+[INFO] [cmd_watchdog-6]: process started with pid [42144]
+[INFO] [component_container_isolated-7]: process started with pid [42145]
+[INFO] [plan_keep-8]: process started with pid [42146]
+[INFO] [peer_obstacles-9]: process started with pid [42147]
+[INFO] [pode_fsm_node-10]: process started with pid [42148]
+[sllidar_node-3] [INFO] [1797236454.351572046] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-3] [INFO] [1797236454.863541892] [pode3.sllidar_node]: SLLidar S/N: 514DE0F8C2E29AD2C1819FF5A2FC4E1E
+[sllidar_node-3] [INFO] [1797236454.863693022] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797236454.863729411] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797236454.864335375] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797236454.864459431] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1797236455.032672171] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[robot_state_publisher-1] [INFO] [1797236455.400905564] [pode3.robot_state_publisher]: Robot initialized
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[cmd_watchdog-6] [INFO] [1797236459.738092169] [cmd_watchdog]: watching /pode3/cmd_vel
+[joint_state_publisher-2] [INFO] [1797236460.779422386] [pode3.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[joint_state_publisher-2] [INFO] [1797236460.881750640] [pode3.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[bringup-4] [INFO] [1797236461.864609007] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797236461.877703192] [pode3.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797236461.881290456] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797236461.884160275] [pode3.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797236461.896636514] [pode3.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[bringup-4] [INFO] [1797236462.945864205] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[bringup-4] [INFO] [1797236463.951988757] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797236463.964186606] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797236463.973035155] [pode3.pinky_bringup]: Initial Encoder read: L=1587, R=2978. Controller is responsive.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[bringup-4] [INFO] [1797236464.234612717] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 11 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 11.6 s, starting /pode3/lifecycle_manager_navigation
+[pode_fsm_node-10] [INFO] [1797236466.416374294] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[pode_fsm_node-10] [INFO] [1797236468.416622353] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[component_container_isolated-7] [WARN] [1797236478.719970921] [pode3.controller_server]: Parameter controller_server.verbose not found
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[bringup-4] [WARN] [1797236481.511064257] [pode3.pinky_bringup]: Failed to read motor data. Skipping update cycle.
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1797236482.225661568] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1797236485.266963278] [pode3.pode_fsm]: start pose trusted: score 0.91 over 69 beams at (0.64, 0.10, 90 deg)
+[component_container_isolated-7] [WARN] [1797236533.485212054] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-7] [WARN] [1797236535.767564625] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=17.60 p95=17.60 max=17.60 over_slow=0 window_s=57.0 slow_ms=50.0 total_n=1
+[component_container_isolated-7] [WARN] [1797236536.343008590] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.7137 Hz.
+[component_container_isolated-7] [WARN] [1797236537.347652537] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7771 Hz.
+[pode_fsm_node-10] [INFO] [1797236543.065153333] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797236543.699423344] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7424 Hz.
+[component_container_isolated-7] [WARN] [1797236546.093732023] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=158 p50=14.12 p95=28.95 max=34.24 over_slow=0 window_s=10.3 slow_ms=50.0 total_n=159
+[pode_fsm_node-10] [INFO] [1797236547.864772384] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [ERROR] [1797236547.992923012] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bringup-4] [WARN] [1797236554.430898907] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[pode_fsm_node-10] [INFO] [1797236577.034813656] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[bringup-4] [WARN] [1797236583.973752020] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[pode_fsm_node-10] [INFO] [1797236599.637479045] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797236599.754772261] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=39 p50=12.68 p95=26.90 max=30.23 over_slow=0 window_s=53.7 slow_ms=50.0 total_n=198
+[component_container_isolated-7] [WARN] [1797236600.933916048] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3335 Hz.
+[component_container_isolated-7] [WARN] [1797236605.191266095] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797236605.191892557] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.3749 Hz.
+[component_container_isolated-7] [WARN] [1797236605.233162059] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797236605.270839512] [pode3.controller_server]: Optimizer fail to compute path
+[component_container_isolated-7] [WARN] [1797236605.309126168] [pode3.controller_server]: Optimizer fail to compute path
+[pode_fsm_node-10] [INFO] [1797236606.466562794] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1797236606.764725214] [pode3.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-10] [INFO] [1797236606.810137930] [pode3.pode_fsm]: state RECOVERING -> IDLE  (self-recovery attempts used 1)
+[bringup-4] [WARN] [1797236607.118524997] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[component_container_isolated-7] [WARN] [1797236608.343700869] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.1942 Hz.
+[component_container_isolated-7] [WARN] [1797236610.701031500] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=106 p50=11.80 p95=22.54 max=43.20 over_slow=0 window_s=10.9 slow_ms=50.0 total_n=304
+[component_container_isolated-7] [WARN] [1797236610.701827295] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8381 Hz.
+[component_container_isolated-7] [WARN] [1797236610.758651079] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.6522 Hz.
+[component_container_isolated-7] [WARN] [1797236610.867623454] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.7006 Hz.
+[component_container_isolated-7] [WARN] [1797236612.569551055] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7328 Hz.
+[component_container_isolated-7] [WARN] [1797236614.742585946] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.2734 Hz.
+[component_container_isolated-7] [WARN] [1797236617.805473971] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.1642 Hz.
+[component_container_isolated-7] [WARN] [1797236620.371049513] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.3334 Hz.
+[component_container_isolated-7] [WARN] [1797236620.734138596] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=200 p50=18.54 p95=29.36 max=54.08 over_slow=1 window_s=10.0 slow_ms=50.0 total_n=504
+[component_container_isolated-7] [WARN] [1797236622.829080843] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.4837 Hz.
+[component_container_isolated-7] [WARN] [1797236624.543499417] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.6798 Hz.
+[pode_fsm_node-10] [INFO] [1797236625.652639867] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797236626.083194607] [pode3.planner_server]: GridBased plugin failed to plan from (1.73, 0.40) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-7] [WARN] [1797236626.083447625] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-7] [WARN] [1797236626.403840722] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.9542 Hz.
+[component_container_isolated-7] [WARN] [1797236626.476397401] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.8144 Hz.
+[component_container_isolated-7] [WARN] [1797236626.494474178] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-7] [WARN] [1797236626.535994200] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.8246 Hz.
+[component_container_isolated-7] [WARN] [1797236626.960305892] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.7483 Hz
+[pode_fsm_node-10] [INFO] [1797236627.261113452] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [ERROR] [1797236627.319560882] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bringup-4] [WARN] [1797236635.190943847] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[pode_fsm_node-10] [INFO] [1797236655.049569773] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[bringup-4] [WARN] [1797236660.171830081] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+[component_container_isolated-7] [WARN] [1797236676.500136783] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=120 p50=13.27 p95=29.36 max=58.40 over_slow=1 window_s=55.8 slow_ms=50.0 total_n=624
+[component_container_isolated-7] [WARN] [1797236680.366405571] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1980 Hz.
+[pode_fsm_node-10] [INFO] [1797236686.822094436] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1797236687.326021941] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-7] [WARN] [1797236687.617010930] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 22.1768 Hz.
+[component_container_isolated-7] [WARN] [1797236687.693326689] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=112 p50=12.42 p95=25.63 max=43.23 over_slow=0 window_s=11.2 slow_ms=50.0 total_n=736
+[bringup-4] [WARN] [1797236695.831873216] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP

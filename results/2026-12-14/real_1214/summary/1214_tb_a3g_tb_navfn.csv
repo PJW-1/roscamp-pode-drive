@@ -1,0 +1,9 @@
+idx,kind,구간,controller,상태 CSV/bag,끝 거리 m,성공,turn_s,10 s 멈춤,지나침 평균 (잰 수),keeper 바꿈 (출발 직후),카트 최소 거리 m,카트 옆 통과,t0,t1
+1,trip,O_OUT→E-3,FollowPathMPPI_G_settle_A3_e_f_g_tb,SUCCEEDED/SUCCEEDED,0.027,예,4.8,아니오,4.0° (1),모름,0.090,,1797219273.932,1797219284.366
+2,cart,E-3→Q2,FollowPathMPPI_G_settle_A3_e_f_g_tb,SUCCEEDED/SUCCEEDED,0.032,예,3.5,아니오,0.0° (1),모름,0.028,예,1797219287.649,1797219301.783
+3,return,Q2→E-3,FollowPathMPPI_G_settle_A3_e_f_g_tb,SUCCEEDED/SUCCEEDED,0.048,예,4.9,아니오,0.0° (1),모름,0.023,,1797219303.803,1797219319.633
+4,trip,E-3→O_OUT,FollowPathMPPI_G_settle_A3_e_f_g_tb,SUCCEEDED/SUCCEEDED,0.044,예,0.2,아니오,0.0° (1),모름,0.060,,1797219321.670,1797219329.634
+5,trip,O_OUT→E-3,FollowPathMPPI_G_settle_A3_e_f_g_tb,SUCCEEDED/SUCCEEDED,0.025,예,5.9,아니오,22.8° (1),모름,0.082,,1797219331.704,1797219343.117
+6,cart,E-3→Q2,FollowPathMPPI_G_settle_A3_e_f_g_tb,SUCCEEDED/SUCCEEDED,0.037,예,3.6,아니오,0.0° (1),모름,0.039,예,1797219345.176,1797219360.576
+7,return,Q2→E-3,FollowPathMPPI_G_settle_A3_e_f_g_tb,SUCCEEDED/SUCCEEDED,0.047,예,4.6,아니오,0.0° (1),모름,0.013,,1797219363.090,1797219380.584
+8,trip,E-3→O_OUT,FollowPathMPPI_G_settle_A3_e_f_g_tb,SUCCEEDED/SUCCEEDED,0.042,예,0.0,아니오,0.0° (1),모름,0.065,,1797219382.624,1797219390.265

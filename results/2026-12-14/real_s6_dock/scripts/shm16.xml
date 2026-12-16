@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 도킹 판(6) PC 프로세스용: SHM 세그먼트 16 MB(팀원 pode_dock 시험과 같은 조건) + UDPv4. 로봇은 바꾸지 않는다 -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>shm16</transport_id>
+      <type>SHM</type>
+      <segment_size>16777216</segment_size>
+    </transport_descriptor>
+    <transport_descriptor>
+      <transport_id>udp4</transport_id>
+      <type>UDPv4</type>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="pc_shm16" is_default_profile="true">
+    <rtps>
+      <userTransports>
+        <transport_id>shm16</transport_id>
+        <transport_id>udp4</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

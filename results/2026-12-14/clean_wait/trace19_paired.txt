@@ -1,0 +1,277 @@
+== off: 주문 끝 205.9 s, 47.9 s에 쥔 노드 {'pode1': ['O', 'O_F', 'O_X'], 'pode2': ['M_E', 'Q2', 'W', 'W_F'], 'pode3': ['O_IN']}
+      0.3 pode1  DOCK_QUEUED          WORK is busy, waits at Q1
+      0.3 pode1  ORDER_SENT           pode1-1: base to Q2, horizon to W_F
+      0.3 pode2  DOCK_QUEUED          WORK is busy, waits at P-3
+      0.3 pode3  CLEAN_LAP_START      lap 1, 14 lines (0 gaps)
+      0.3 pode3  CLEAN_SENT           out to clean_start, holds ['E-1', 'P-1']
+      1.8 pode1  SEGMENT_DONE         pode1-1 seq 1 (follow_path) to E-2
+      2.1 pode3  CLEAN_LINE_WAIT      line 0: E-2 is held by pode1
+     18.5 pode1  SEGMENT_DONE         pode1-1 seq 2 (nav_goal) to Q2
+     19.1 pode3  CLEAN_SENT           line 0 to clean_line_0, holds ['E-1', 'E-2', 'E-3', 'P-1']
+     20.9 pode1  SEGMENT_DONE         pode1-1 seq 3 (follow_path) to Q1
+     21.3 pode3  CLEAN_YIELD          backs up for pode2 to (0.287, 0.317): pode2 waits for ['E-3'] it holds
+     21.3 pode3  CLEAN_SENT           yield to clean_backup, holds ['E-2']
+     21.4 pode2  DOCK_QUEUED          WORK is busy, waits at Q2
+     21.4 pode2  ORDER_SENT           pode2-7: base to Q2, horizon to W_F
+     22.3 pode3  CLEAN_LINE_WAIT      line 0: E-3 is held by pode2
+     22.9 pode2  SEGMENT_DONE         pode2-7 seq 1 (follow_path) to E-3
+     24.5 pode1  SEGMENT_DONE         pode1-1 seq 4 (follow_path) to W_F
+     24.5 pode1  DOCK_FRONT           faces the marker at W_F, docks into W
+     26.5 pode1  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     26.5 pode1  ORDER_BOUND          O-001
+     31.8 pode2  DOCK_QUEUED          WORK is busy, waits at E-3
+     32.5 pode1  LANE_DIRECTION_SET   EXPRESS from W_X
+     32.5 pode1  ORDER_SENT           pode1-11: base to O_X, horizon to O_F
+     33.4 pode2  SEGMENT_DONE         pode2-7 seq 2 (nav_goal) to Q2
+     34.3 pode3  CLEAN_SENT           line 0 to clean_line_0, holds ['E-2', 'E-3']
+     35.7 pode2  SEGMENT_DONE         pode2-7 seq 3 (follow_path) to Q1
+     35.7 pode2  BASE_END_WAIT        stands at Q1, the next stretch is not taken yet
+     37.3 pode3  CLEAN_SENT           line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+     39.4 pode2  SEGMENT_DONE         pode2-7 seq 4 (follow_path) to W_F
+     39.4 pode2  DOCK_FRONT           faces the marker at W_F, docks into W
+     41.4 pode2  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     41.4 pode2  ORDER_BOUND          O-002
+     42.8 pode3  CLEAN_SENT           line 2 to clean_line_2, holds ['O_IN', 'O_OUT', 'E-1']
+     47.4 pode2  ORDER_SENT           pode2-19: base to Q2, horizon to E-3
+     48.0 pode2  DOCK_QUEUED          OUTBOUND is busy, waits at O_IN
+     48.0 pode2  STANDBY_LEFT         O is free, drops the way to P-3
+     48.0 pode2  ORDER_SENT           pode2-20: base to O_IN, horizon to O_F
+     48.0 pode3  CLEAN_YIELD          goes for pode2 to (0.513, 0.338): its way meets pode2's way
+     48.0 pode3  CLEAN_SENT           yield to clean_yield, holds ['E-2', 'E-3']
+     48.8 pode1  SEGMENT_DONE         pode1-11 seq 1 (follow_path) to O_X
+     50.0 pode2  SEGMENT_DONE         pode2-20 seq 1 (nav_goal) to M_E
+     50.0 pode3  CLEAN_LINE_WAIT      line 2: pode2's base passes near
+     54.4 pode1  SEGMENT_DONE         pode1-11 seq 2 (follow_path) to O_F
+     54.4 pode1  DOCK_FRONT           faces the marker at O_F, docks into O
+     56.4 pode1  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     60.4 pode1  ZONE_WAIT            waits for O_IN
+     60.4 pode3  CLEAN_YIELD          goes for pode1 to (0.263, 0.312): pode1 waits for ['E-3'] it holds
+     60.4 pode3  CLEAN_SENT           yield to clean_yield, holds ['E-1', 'E-2', 'E-3']
+     60.9 pode1  ORDER_SENT           pode1-25: base to Q2, horizon to W_F
+     60.9 pode3  CLEAN_YIELD          gives up the way to (0.263, 0.312) for pode1: its way changed, that point is in it
+     60.9 pode3  CLEAN_HOME           goes home to P-1: cannot yield to pode1: no place out of its way
+     60.9 pode3  ORDER_SENT           pode3-26: base to E-1
+     64.0 pode2  SEGMENT_DONE         pode2-20 seq 2 (nav_goal) to O_IN
+     64.0 pode2  BASE_END_WAIT        stands at O_IN, the next stretch is not taken yet
+     64.2 pode1  SEGMENT_DONE         pode1-25 seq 1 (follow_path) to O_OUT
+     66.3 pode3  SEGMENT_DONE         pode3-26 seq 1 (nav_goal) to E-1
+     66.3 pode3  CLEAN_SENT           bay_in to P-1, holds ['E-1', 'P-1']
+     68.3 pode2  SEGMENT_DONE         pode2-20 seq 3 (follow_path) to O_F
+     68.3 pode2  DOCK_FRONT           faces the marker at O_F, docks into O
+     69.0 pode3  CLEAN_AT_HOME        waits at P-1, 12 lines left in lap 1
+     70.3 pode2  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     74.3 pode2  ORDER_SENT           pode2-31: base to O_OUT, horizon to E-2
+     77.5 pode2  SEGMENT_DONE         pode2-31 seq 1 (follow_path) to O_OUT
+     79.0 pode3  CLEAN_SENT           out to clean_start, holds ['E-1', 'P-1']
+     82.0 pode1  SEGMENT_DONE         pode1-25 seq 2 (nav_goal) to Q2
+     82.4 pode2  SEGMENT_DONE         pode2-31 seq 2 (nav_goal) to E-2
+     82.4 pode2  DOCK_FRONT           faces the marker at E-2, docks into P-2
+     84.3 pode1  SEGMENT_DONE         pode1-25 seq 3 (follow_path) to Q1
+     84.4 pode2  DOCKED               at P-2: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     84.4 pode2  DOCK_QUEUED          WORK is busy, waits at P-2
+     84.9 pode2  DOCK_QUEUED          WORK is busy, waits at Q2
+     84.9 pode2  ORDER_SENT           pode2-39: base to Q2, horizon to W_F
+     86.3 pode2  SEGMENT_DONE         pode2-39 seq 1 (follow_path) to E-2
+     88.1 pode1  SEGMENT_DONE         pode1-25 seq 4 (follow_path) to W_F
+     88.1 pode1  DOCK_FRONT           faces the marker at W_F, docks into W
+     90.1 pode1  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     90.1 pode1  ORDER_BOUND          O-003
+     96.1 pode1  LANE_DIRECTION_SET   EXPRESS from W_X
+     96.1 pode1  ORDER_SENT           pode1-55: base to O_X, horizon to O_F
+     98.0 pode2  DOCK_QUEUED          WORK is busy, waits at E-2
+     99.3 pode2  SEGMENT_DONE         pode2-39 seq 2 (nav_goal) to Q2
+    101.6 pode2  SEGMENT_DONE         pode2-39 seq 3 (follow_path) to Q1
+    105.1 pode2  SEGMENT_DONE         pode2-39 seq 4 (follow_path) to W_F
+    105.1 pode2  DOCK_FRONT           faces the marker at W_F, docks into W
+    107.1 pode2  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    107.1 pode2  ORDER_BOUND          O-004
+    112.4 pode1  SEGMENT_DONE         pode1-55 seq 1 (follow_path) to O_X
+    113.1 pode2  ZONE_WAIT            waits for M_E
+    114.0 pode2  DOCK_QUEUED          OUTBOUND is busy, waits at O_IN
+    114.0 pode2  ORDER_SENT           pode2-70: base to O_IN, horizon to O_F
+    116.7 pode2  SEGMENT_DONE         pode2-70 seq 1 (nav_goal) to M_E
+    118.1 pode1  SEGMENT_DONE         pode1-55 seq 2 (follow_path) to O_F
+    118.1 pode1  DOCK_FRONT           faces the marker at O_F, docks into O
+    120.1 pode1  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    124.1 pode1  ORDER_SENT           pode1-74: base to Q2, horizon to W_F
+    127.3 pode1  SEGMENT_DONE         pode1-74 seq 1 (follow_path) to O_OUT
+    136.3 pode2  SEGMENT_DONE         pode2-70 seq 2 (nav_goal) to O_IN
+    140.1 pode2  SEGMENT_DONE         pode2-70 seq 3 (follow_path) to O_F
+    140.1 pode2  DOCK_FRONT           faces the marker at O_F, docks into O
+    142.1 pode2  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    144.9 pode1  SEGMENT_DONE         pode1-74 seq 2 (nav_goal) to Q2
+    146.1 pode2  ORDER_SENT           pode2-83: base to O_OUT, horizon to E-2
+    147.3 pode1  SEGMENT_DONE         pode1-74 seq 3 (follow_path) to Q1
+    147.7 pode2  DOCK_QUEUED          WORK is busy, waits at Q2
+    147.7 pode2  STANDBY_LEFT         W is free, drops the way to P-2
+    149.2 pode2  SEGMENT_DONE         pode2-83 seq 1 (follow_path) to O_OUT
+    151.1 pode1  SEGMENT_DONE         pode1-74 seq 4 (follow_path) to W_F
+    151.1 pode1  DOCK_FRONT           faces the marker at W_F, docks into W
+
+    153.1 pode1  ORDER_BOUND          O-005
+    159.1 pode1  LANE_DIRECTION_SET   EXPRESS from W_X
+    159.1 pode1  ORDER_SENT           pode1-88: base to O_X, horizon to O_F
+    165.5 pode2  SEGMENT_DONE         pode2-83 seq 2 (nav_goal) to Q2
+    167.7 pode2  SEGMENT_DONE         pode2-83 seq 3 (follow_path) to Q1
+    171.3 pode2  SEGMENT_DONE         pode2-83 seq 4 (follow_path) to W_F
+    171.3 pode2  DOCK_FRONT           faces the marker at W_F, docks into W
+    173.3 pode2  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    173.3 pode2  ORDER_BOUND          O-006
+    175.5 pode1  SEGMENT_DONE         pode1-88 seq 1 (follow_path) to O_X
+    179.3 pode2  LANE_DIRECTION_SET   EXPRESS from W_X
+    179.3 pode2  DOCK_QUEUED          OUTBOUND is busy, waits at O_X
+    179.3 pode2  ORDER_SENT           pode2-98: base to O_X, horizon to O_F
+    181.0 pode1  SEGMENT_DONE         pode1-88 seq 2 (follow_path) to O_F
+    181.0 pode1  DOCK_FRONT           faces the marker at O_F, docks into O
+    183.0 pode1  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    187.0 pode1  ORDER_SENT           pode1-109: base to E-2
+    190.2 pode1  SEGMENT_DONE         pode1-109 seq 1 (follow_path) to O_OUT
+    194.5 pode2  SEGMENT_DONE         pode2-98 seq 1 (follow_path) to O_X
+    195.6 pode1  SEGMENT_DONE         pode1-109 seq 2 (nav_goal) to E-2
+    195.6 pode1  DOCK_FRONT           faces the marker at E-2, docks into P-2
+    197.6 pode1  DOCKED               at P-2: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    199.8 pode2  SEGMENT_DONE         pode2-98 seq 2 (follow_path) to O_F
+    199.8 pode2  DOCK_FRONT           faces the marker at O_F, docks into O
+    201.8 pode2  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    205.8 pode2  ORDER_SENT           pode2-117: base to E-3
+== only1: 주문 끝 243.2 s, 47.9 s에 쥔 노드 {'pode1': ['O', 'O_F', 'O_X'], 'pode2': ['M_E', 'Q2', 'W', 'W_F'], 'pode3': ['O_IN', 'O_OUT']}
+      0.3 pode1  DOCK_QUEUED          WORK is busy, waits at Q1
+      0.3 pode1  ORDER_SENT           pode1-1: base to Q2, horizon to W_F
+      0.3 pode2  DOCK_QUEUED          WORK is busy, waits at P-3
+      0.3 pode3  CLEAN_LAP_START      lap 1, 14 lines (0 gaps)
+      0.3 pode3  CLEAN_SENT           out to clean_start, holds ['E-1', 'P-1']
+      1.8 pode1  SEGMENT_DONE         pode1-1 seq 1 (follow_path) to E-2
+      2.1 pode3  CLEAN_LINE_WAIT      line 0: E-2 is held by pode1
+     11.1 pode3  CLEAN_LINE_AHEAD     line 4 before line 0: E-3 is held by pode1, pode1 0.50 m from E-3
+     11.1 pode3  CLEAN_SENT           line 4 to clean_line_4, holds ['O_IN', 'O_OUT', 'E-1', 'P-1']
+     18.5 pode1  SEGMENT_DONE         pode1-1 seq 2 (nav_goal) to Q2
+     19.1 pode3  CLEAN_SENT           line 0 to clean_line_0, holds ['O_IN', 'E-1', 'E-2', 'E-3']
+     20.9 pode1  SEGMENT_DONE         pode1-1 seq 3 (follow_path) to Q1
+     21.3 pode3  CLEAN_YIELD          backs up for pode2 to (0.424, 0.583): pode2 waits for ['E-3'] it holds
+     21.3 pode3  CLEAN_SENT           yield to clean_backup, holds ['O_IN']
+     21.4 pode2  DOCK_QUEUED          WORK is busy, waits at Q2
+     21.4 pode2  ORDER_SENT           pode2-8: base to Q2, horizon to W_F
+     22.4 pode3  CLEAN_LINE_WAIT      line 0: E-3 is held by pode2
+     22.9 pode2  SEGMENT_DONE         pode2-8 seq 1 (follow_path) to E-3
+     24.5 pode1  SEGMENT_DONE         pode1-1 seq 4 (follow_path) to W_F
+     24.5 pode1  DOCK_FRONT           faces the marker at W_F, docks into W
+     26.5 pode1  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     26.5 pode1  ORDER_BOUND          O-001
+     31.8 pode2  DOCK_QUEUED          WORK is busy, waits at E-3
+     32.5 pode1  LANE_DIRECTION_SET   EXPRESS from W_X
+     32.5 pode1  ORDER_SENT           pode1-12: base to O_X, horizon to O_F
+     33.4 pode2  SEGMENT_DONE         pode2-8 seq 2 (nav_goal) to Q2
+     33.4 pode3  CLEAN_SENT           line 0 to clean_line_0, holds ['O_IN', 'E-1', 'E-2', 'E-3']
+     35.7 pode2  SEGMENT_DONE         pode2-8 seq 3 (follow_path) to Q1
+     35.7 pode2  BASE_END_WAIT        stands at Q1, the next stretch is not taken yet
+     39.4 pode2  SEGMENT_DONE         pode2-8 seq 4 (follow_path) to W_F
+     39.4 pode2  DOCK_FRONT           faces the marker at W_F, docks into W
+     41.4 pode2  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     41.4 pode2  ORDER_BOUND          O-002
+     41.6 pode3  CLEAN_SENT           line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+     47.2 pode3  CLEAN_SENT           line 2 to clean_line_2, holds ['O_IN', 'O_OUT', 'E-1']
+     47.4 pode2  ORDER_SENT           pode2-20: base to Q2, horizon to E-3
+     48.8 pode1  SEGMENT_DONE         pode1-12 seq 1 (follow_path) to O_X
+     50.1 pode2  SEGMENT_DONE         pode2-20 seq 1 (nav_goal) to M_E
+     51.6 pode2  DOCK_QUEUED          OUTBOUND is busy, waits at O_X
+     51.6 pode2  STANDBY_LEFT         O is free, drops the way to P-3
+     53.0 pode3  CLEAN_SENT           line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+     54.4 pode1  SEGMENT_DONE         pode1-12 seq 2 (follow_path) to O_F
+     54.4 pode1  DOCK_FRONT           faces the marker at O_F, docks into O
+     55.9 pode2  SEGMENT_DONE         pode2-20 seq 2 (nav_goal) to Q2
+     56.4 pode1  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     58.7 pode3  CLEAN_SENT           line 5 to clean_line_5, holds ['O_IN', 'O_OUT']
+     60.4 pode1  ZONE_WAIT            waits for O_OUT+E-3+Q2
+     60.4 pode3  CLEAN_YIELD          goes for pode1 to (0.663, 0.613): pode1 waits for ['O_OUT'] it holds
+     60.4 pode3  CLEAN_SENT           yield to clean_yield, holds ['O_IN', 'O_OUT']
+     61.3 pode1  ORDER_SENT           pode1-28: base to O_OUT, horizon to E-2
+     63.8 pode3  CLEAN_SENT           line 5 to clean_line_5, holds []
+     64.7 pode1  SEGMENT_DONE         pode1-28 seq 1 (follow_path) to O_OUT
+     68.0 pode2  SEGMENT_DONE         pode2-20 seq 3 (nav_goal) to E-3
+     68.9 pode3  CLEAN_SENT           line 6 to clean_line_6, holds ['M_E']
+     69.9 pode1  SEGMENT_DONE         pode1-28 seq 2 (nav_goal) to E-2
+     69.9 pode1  DOCK_FRONT           faces the marker at E-2, docks into P-2
+     71.9 pode1  DOCKED               at P-2: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+     71.9 pode1  ZONE_WAIT            waits for Q2
+     73.7 pode3  CLEAN_SENT           line 7 to clean_line_7, holds ['M_E']
+     74.9 pode2  HORIZON_CHANGED      pode2-20 update 3: now by M_E O_IN O_F O
+     75.0 pode2  ZONE_WAIT            waits for M_E
+     75.0 pode3  CLEAN_HOME           goes home to P-1: cannot yield to pode2: no place out of its way
+     75.0 pode3  ORDER_SENT           pode3-35: base to E-1
+     78.5 pode2  SEGMENT_DONE         pode2-20 seq 4 (nav_goal) to Q2
+     80.9 pode1  ORDER_SENT           pode1-37: base to Q2, horizon to W_F
+     82.5 pode1  SEGMENT_DONE         pode1-37 seq 1 (follow_path) to E-2
+     83.5 pode2  SEGMENT_DONE         pode2-20 seq 5 (nav_goal) to M_E
+     96.4 pode1  SEGMENT_DONE         pode1-37 seq 2 (nav_goal) to Q2
+     98.7 pode1  SEGMENT_DONE         pode1-37 seq 3 (follow_path) to Q1
+     99.9 pode2  SEGMENT_DONE         pode2-20 seq 6 (nav_goal) to O_IN
+    102.4 pode1  SEGMENT_DONE         pode1-37 seq 4 (follow_path) to W_F
+    102.4 pode1  DOCK_FRONT           faces the marker at W_F, docks into W
+    103.6 pode2  SEGMENT_DONE         pode2-20 seq 7 (follow_path) to O_F
+    103.6 pode2  DOCK_FRONT           faces the marker at O_F, docks into O
+    104.4 pode1  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    104.4 pode1  ORDER_BOUND          O-003
+    105.6 pode2  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    109.6 pode2  DOCK_QUEUED          WORK is busy, waits at Q1
+    109.6 pode2  ORDER_SENT           pode2-48: base to Q2, horizon to W_F
+    110.4 pode1  LANE_DIRECTION_SET   EXPRESS from W_X
+    110.4 pode1  DOCK_QUEUED          OUTBOUND is busy, waits at O_X
+    110.4 pode1  ORDER_SENT           pode1-50: base to O_X, horizon to O_F
+    112.7 pode2  SEGMENT_DONE         pode2-48 seq 1 (follow_path) to O_OUT
+    126.7 pode1  SEGMENT_DONE         pode1-50 seq 1 (follow_path) to O_X
+    129.0 pode2  SEGMENT_DONE         pode2-48 seq 2 (nav_goal) to Q2
+    131.3 pode2  SEGMENT_DONE         pode2-48 seq 3 (follow_path) to Q1
+    132.4 pode1  SEGMENT_DONE         pode1-50 seq 2 (follow_path) to O_F
+    132.4 pode1  DOCK_FRONT           faces the marker at O_F, docks into O
+    134.4 pode1  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    134.7 pode2  SEGMENT_DONE         pode2-48 seq 4 (follow_path) to W_F
+    134.7 pode2  DOCK_FRONT           faces the marker at W_F, docks into W
+    136.7 pode2  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    136.7 pode2  ORDER_BOUND          O-004
+    138.4 pode1  DOCK_QUEUED          WORK is busy, waits at Q1
+    138.4 pode1  ORDER_SENT           pode1-59: base to Q2, horizon to W_F
+    141.7 pode1  SEGMENT_DONE         pode1-59 seq 1 (follow_path) to O_OUT
+    142.7 pode2  LANE_DIRECTION_SET   EXPRESS from W_X
+    142.7 pode2  ORDER_SENT           pode2-60: base to O_X, horizon to O_F
+    158.0 pode2  SEGMENT_DONE         pode2-60 seq 1 (follow_path) to O_X
+    159.0 pode1  SEGMENT_DONE         pode1-59 seq 2 (nav_goal) to Q2
+    161.4 pode1  SEGMENT_DONE         pode1-59 seq 3 (follow_path) to Q1
+    163.4 pode2  SEGMENT_DONE         pode2-60 seq 2 (follow_path) to O_F
+    163.4 pode2  DOCK_FRONT           faces the marker at O_F, docks into O
+    165.0 pode1  SEGMENT_DONE         pode1-59 seq 4 (follow_path) to W_F
+    165.0 pode1  DOCK_FRONT           faces the marker at W_F, docks into W
+    165.4 pode2  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    167.0 pode1  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    167.0 pode1  ORDER_BOUND          O-005
+    169.4 pode2  ORDER_SENT           pode2-73: base to O_OUT, horizon to E-2
+    172.5 pode2  SEGMENT_DONE         pode2-73 seq 1 (follow_path) to O_OUT
+    173.0 pode1  LANE_DIRECTION_SET   EXPRESS from W_X
+    173.0 pode1  ORDER_SENT           pode1-75: base to O_X, horizon to O_F
+    177.4 pode2  SEGMENT_DONE         pode2-73 seq 2 (nav_goal) to E-2
+    177.4 pode2  DOCK_FRONT           faces the marker at E-2, docks into P-2
+    179.4 pode2  DOCKED               at P-2: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    179.4 pode2  ZONE_WAIT            waits for Q2
+    182.6 pode2  ORDER_SENT           pode2-78: base to Q2, horizon to W_F
+    184.1 pode2  SEGMENT_DONE         pode2-78 seq 1 (follow_path) to E-2
+    189.3 pode1  SEGMENT_DONE         pode1-75 seq 1 (follow_path) to O_X
+    194.9 pode1  SEGMENT_DONE         pode1-75 seq 2 (follow_path) to O_F
+    194.9 pode1  DOCK_FRONT           faces the marker at O_F, docks into O
+    196.9 pode1  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    200.9 pode1  ORDER_SENT           pode1-84: base to E-2
+    202.7 pode2  SEGMENT_DONE         pode2-78 seq 2 (nav_goal) to Q2
+    204.3 pode1  SEGMENT_DONE         pode1-84 seq 1 (follow_path) to O_OUT
+    204.9 pode2  SEGMENT_DONE         pode2-78 seq 3 (follow_path) to Q1
+    208.5 pode2  SEGMENT_DONE         pode2-78 seq 4 (follow_path) to W_F
+    208.5 pode2  DOCK_FRONT           faces the marker at W_F, docks into W
+    209.5 pode1  SEGMENT_DONE         pode1-84 seq 2 (nav_goal) to E-2
+    209.5 pode1  DOCK_FRONT           faces the marker at E-2, docks into P-2
+    210.5 pode2  DOCKED               at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    210.5 pode2  ORDER_BOUND          O-006
+    211.5 pode1  DOCKED               at P-2: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    216.5 pode2  LANE_DIRECTION_SET   EXPRESS from W_X
+    216.5 pode2  ORDER_SENT           pode2-89: base to O_X, horizon to O_F
+    231.8 pode2  SEGMENT_DONE         pode2-89 seq 1 (follow_path) to O_X
+    237.1 pode2  SEGMENT_DONE         pode2-89 seq 2 (follow_path) to O_F
+    237.1 pode2  DOCK_FRONT           faces the marker at O_F, docks into O
+    239.1 pode2  DOCKED               at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+    243.1 pode2  ORDER_SENT           pode2-98: base to E-3

@@ -1,0 +1,47 @@
+== 11:46:52 준비 2: 상태 보기
+8e95427a
+temp=59.9'C
+throttled=0x0
+우리 스택: 그룹 없음
+pid 파일: 7563 (그 그룹은 없다: 옛 pid 파일)
+bag 녹화: 없음
+그 밖의 ROS 프로세스: 0개
+판정: 스택 없음
+pode_ps 끝 코드 0
+host pinky@192.168.0.201  PC HEAD 8e95427a  robot SOURCE_COMMIT 8e95427a
+pc 4841678c85c76756d5ed9e86a6b3e789  robot 4841678c85c76756d5ed9e86a6b3e789
+packages: interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim pode/pode_delay_comp pode/pode_turn_band 
+같음: 로봇 소스 = 8e95427a
+(소스 파일 내용만 견줬다. 빌드 · 설치물이 새것인지는 보지 않는다: colcon build 끝 코드로 따로 본다)
+배터리(판 앞): 87.9 % 7.507 V
+== START 1214_rpp_lap 11:46:57 RPP 한 바퀴(배포 확인), pode2 몸 P-1, 로봇 소스 8e95427a
+recording /pode2 to /home/pinky/nav2fleet_real/bags/1214_rpp_lap (pid 15274), log logs/bag_1214_rpp_lap.log
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 15467), log /home/pinky/nav2fleet_real/logs/launch_114709.log
+pode2 state=응답 없음 (2 s)
+pode2 state=응답 없음 (4 s)
+pode2 state=응답 없음 (7 s)
+pode2 state=응답 없음 (9 s)
+pode2 state=응답 없음 (12 s)
+pode2 state=응답 없음 (14 s)
+pode2 state=응답 없음 (17 s)
+pode2 state=LOCALIZING (21 s)
+pode2 state=LOCALIZING (25 s)
+pode2 state=IDLE (29 s)
+G12 합격: /pode2/compute_path_keep 6.8 s 뒤 보임 → /pode2/lifecycle_manager_navigation startup succeeded, 실패 표지 0, 기다림 경고 1줄
+G11(normal) 합격: P-1 (0.12, 0.10, 90 deg)에서 믿음: score 1.00 / 39 beams, 의심 0
+== JUDGE ns=pode2 slot=P-1 mode=normal G12=합격 G11=합격 up_after_s=6.8 score=1.00 log=/home/ane/real_1214/1214_rpp_lap_pode2.log
+== CELL 1214_rpp_lap pode2 IDLE=0 JUDGE=0
+controller_plugins = String values are: ['FollowPath', 'FollowPathThrough', 'FollowPathReverse', 'FollowPathGoal'] 
+GridBased.plugin = String value is: nav2_navfn_planner::NavfnPlanner 
+inflation_layer.inflation_radius = Double value is: 0.15 
+== 11:47:44 bag costmap 구독 줄
+Subscribed to topic '/pode2/global_costmap/costmap'
+Subscribed to topic '/pode2/global_costmap/costmap_updates'
+Subscribed to topic '/pode2/local_costmap/costmap'
+Subscribed to topic '/pode2/local_costmap/costmap_updates'
+== 11:47:45 시작 때 전역 costmap · 지도 찍기(장애물 기록용)
+costmap 981 B
+map 0 B
+== 11:48:07 준비 끝: goal 보낼 수 있음

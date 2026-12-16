@@ -1,0 +1,4 @@
+pode2 /pode2/dock servers 2
+pode3 /pode3/dock servers 2
+pode2 /pode2/dock servers 1
+pode3 /pode3/dock servers 1

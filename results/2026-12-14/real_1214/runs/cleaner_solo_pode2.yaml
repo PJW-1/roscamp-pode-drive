@@ -1,0 +1,15 @@
+# 12-14 4단계: 청소 로봇 pode2 혼자(P-1), 주문 없음. 로봇만 실물이고 central과 팔은 가짜다. 벽시계로 돈다
+map: v7
+seed: 65
+speed_factor: 1.0
+timeout_s: 1800
+stock:
+  arm_left: {mentos: 10, choco_bar: 10, mygummy: 10, choco_ball: 10, bungeo_cake: 10}
+  arm_right: {mentos: 10, choco_bar: 10, mygummy: 10, choco_ball: 10, bungeo_cake: 10}
+orders: []
+robots:
+  pode2: {start: P-1, speed_scale: 1.0, pose_noise_m: 0.03}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect: {all_orders_finished: true, orders_shipped: 0, orders_partial: 0, orders_held: 0}

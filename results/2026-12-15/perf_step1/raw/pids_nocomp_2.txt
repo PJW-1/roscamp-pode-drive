@@ -1,0 +1,265 @@
+    PID COMMAND         COMMAND
+      1 systemd         /sbin/init fixrtc splash
+      2 kthreadd        [kthreadd]
+      3 pool_workqueue_ [pool_workqueue_release]
+      4 kworker/R-rcu_g [kworker/R-rcu_g]
+      5 kworker/R-rcu_p [kworker/R-rcu_p]
+      6 kworker/R-slub_ [kworker/R-slub_]
+      7 kworker/R-netns [kworker/R-netns]
+     12 kworker/R-mm_pe [kworker/R-mm_pe]
+     13 rcu_tasks_kthre [rcu_tasks_kthread]
+     14 rcu_tasks_rude_ [rcu_tasks_rude_kthread]
+     15 rcu_tasks_trace [rcu_tasks_trace_kthread]
+     16 ksoftirqd/0     [ksoftirqd/0]
+     17 rcu_preempt     [rcu_preempt]
+     18 migration/0     [migration/0]
+     19 cpuhp/0         [cpuhp/0]
+     20 cpuhp/1         [cpuhp/1]
+     21 migration/1     [migration/1]
+     22 ksoftirqd/1     [ksoftirqd/1]
+     25 cpuhp/2         [cpuhp/2]
+     26 migration/2     [migration/2]
+     27 ksoftirqd/2     [ksoftirqd/2]
+     30 cpuhp/3         [cpuhp/3]
+     31 migration/3     [migration/3]
+     32 ksoftirqd/3     [ksoftirqd/3]
+     35 kdevtmpfs       [kdevtmpfs]
+     36 kworker/R-inet_ [kworker/R-inet_]
+     37 kauditd         [kauditd]
+     40 khungtaskd      [khungtaskd]
+     42 oom_reaper      [oom_reaper]
+     43 kworker/R-write [kworker/R-write]
+     44 kcompactd0      [kcompactd0]
+     45 khugepaged      [khugepaged]
+     46 kworker/R-kinte [kworker/R-kinte]
+     47 kworker/R-kbloc [kworker/R-kbloc]
+     48 kworker/R-blkcg [kworker/R-blkcg]
+     51 kworker/R-tpm_d [kworker/R-tpm_d]
+     52 kworker/R-edac- [kworker/R-edac-]
+     53 kworker/R-devfr [kworker/R-devfr]
+     54 watchdogd       [watchdogd]
+     56 kworker/1:1H-kb [kworker/1:1H-kblockd]
+     57 kswapd0         [kswapd0]
+     58 kworker/R-kthro [kworker/R-kthro]
+     62 irq/27-aerdrv   [irq/27-aerdrv]
+     64 hwrng           [hwrng]
+     67 kworker/R-sdhci [kworker/R-sdhci]
+     68 irq/31-mmc1     [irq/31-mmc1]
+     70 vchiq-slot/0    [vchiq-slot/0]
+     71 vchiq-recy/0    [vchiq-recy/0]
+     72 vchiq-sync/0    [vchiq-sync/0]
+     73 kworker/R-mld   [kworker/R-mld]
+     74 kworker/0:1H-mm [kworker/0:1H-mmc_complete]
+     75 kworker/R-ipv6_ [kworker/R-ipv6_]
+     82 kworker/R-kstrp [kworker/R-kstrp]
+     88 kworker/R-zswap [kworker/R-zswap]
+     89 kworker/R-zswap [kworker/R-zswap]
+     90 kworker/R-zswap [kworker/R-zswap]
+     91 kworker/R-zswap [kworker/R-zswap]
+     92 kworker/R-zswap [kworker/R-zswap]
+     93 kworker/R-zswap [kworker/R-zswap]
+     94 kworker/R-zswap [kworker/R-zswap]
+     95 kworker/R-zswap [kworker/R-zswap]
+     96 kworker/R-zswap [kworker/R-zswap]
+     97 kworker/R-zswap [kworker/R-zswap]
+     98 kworker/R-zswap [kworker/R-zswap]
+     99 kworker/R-zswap [kworker/R-zswap]
+    100 kworker/R-zswap [kworker/R-zswap]
+    101 kworker/R-zswap [kworker/R-zswap]
+    102 kworker/R-zswap [kworker/R-zswap]
+    103 kworker/R-zswap [kworker/R-zswap]
+    104 kworker/R-zswap [kworker/R-zswap]
+    105 kworker/R-zswap [kworker/R-zswap]
+    106 kworker/R-zswap [kworker/R-zswap]
+    107 kworker/R-zswap [kworker/R-zswap]
+    108 kworker/R-zswap [kworker/R-zswap]
+    109 kworker/R-zswap [kworker/R-zswap]
+    110 kworker/R-zswap [kworker/R-zswap]
+    111 kworker/R-zswap [kworker/R-zswap]
+    112 kworker/R-zswap [kworker/R-zswap]
+    113 kworker/R-zswap [kworker/R-zswap]
+    114 kworker/R-zswap [kworker/R-zswap]
+    115 kworker/R-zswap [kworker/R-zswap]
+    116 kworker/R-zswap [kworker/R-zswap]
+    117 kworker/R-zswap [kworker/R-zswap]
+    118 kworker/R-zswap [kworker/R-zswap]
+    119 kworker/R-zswap [kworker/R-zswap]
+    120 kworker/R-zswap [kworker/R-zswap]
+    121 kworker/R-zswap [kworker/R-zswap]
+    122 kworker/R-zswap [kworker/R-zswap]
+    123 kworker/R-zswap [kworker/R-zswap]
+    124 kworker/R-zswap [kworker/R-zswap]
+    125 kworker/R-zswap [kworker/R-zswap]
+    126 kworker/R-zswap [kworker/R-zswap]
+    127 kworker/R-zswap [kworker/R-zswap]
+    128 kworker/R-zswap [kworker/R-zswap]
+    129 kworker/R-zswap [kworker/R-zswap]
+    130 kworker/R-zswap [kworker/R-zswap]
+    131 kworker/R-zswap [kworker/R-zswap]
+    132 kworker/R-zswap [kworker/R-zswap]
+    133 kworker/R-zswap [kworker/R-zswap]
+    134 kworker/R-zswap [kworker/R-zswap]
+    135 kworker/R-zswap [kworker/R-zswap]
+    136 kworker/R-zswap [kworker/R-zswap]
+    137 kworker/R-zswap [kworker/R-zswap]
+    138 kworker/R-zswap [kworker/R-zswap]
+    139 kworker/R-zswap [kworker/R-zswap]
+    140 kworker/R-zswap [kworker/R-zswap]
+    141 kworker/R-zswap [kworker/R-zswap]
+    142 kworker/R-zswap [kworker/R-zswap]
+    143 kworker/R-zswap [kworker/R-zswap]
+    144 kworker/R-zswap [kworker/R-zswap]
+    145 kworker/R-zswap [kworker/R-zswap]
+    146 kworker/R-zswap [kworker/R-zswap]
+    147 kworker/R-zswap [kworker/R-zswap]
+    148 kworker/R-zswap [kworker/R-zswap]
+    149 kworker/R-zswap [kworker/R-zswap]
+    150 kworker/R-zswap [kworker/R-zswap]
+    151 kworker/R-zswap [kworker/R-zswap]
+    152 kworker/R-zswap [kworker/R-zswap]
+    167 kworker/R-sdhci [kworker/R-sdhci]
+    168 irq/31-mmc0     [irq/31-mmc0]
+    191 kworker/2:1H-kb [kworker/2:1H-kblockd]
+    195 kworker/3:1H-kb [kworker/3:1H-kblockd]
+    196 kworker/R-mmc_c [kworker/R-mmc_c]
+    239 spi0            [spi0]
+    321 jbd2/mmcblk0p2- [jbd2/mmcblk0p2-8]
+    322 kworker/R-ext4- [kworker/R-ext4-]
+    383 systemd-journal /usr/lib/systemd/systemd-journald
+    459 systemd-udevd   /usr/lib/systemd/systemd-udevd
+    482 psimon          [psimon]
+    562 vchiq-keep/0    [vchiq-keep/0]
+    565 SMIO            [SMIO]
+    575 irq/45-feb10000 [irq/45-feb10000.codec]
+    586 kworker/R-mmal- [kworker/R-mmal-]
+    589 kworker/R-mmal- [kworker/R-mmal-]
+    594 kworker/R-mmal- [kworker/R-mmal-]
+    601 kworker/R-mmal- [kworker/R-mmal-]
+    605 kworker/R-mmal- [kworker/R-mmal-]
+    606 kworker/R-mmal- [kworker/R-mmal-]
+    611 kworker/R-mmal- [kworker/R-mmal-]
+    639 kworker/R-cfg80 [kworker/R-cfg80]
+    677 kworker/R-brcmf [kworker/R-brcmf]
+    679 brcmf_wdog/mmc1 [brcmf_wdog/mmc1:0001:1]
+    706 irq/49-vc4 hdmi [irq/49-vc4 hdmi hpd connected]
+    707 irq/50-vc4 hdmi [irq/50-vc4 hdmi hpd disconnected]
+    708 cec-vc4-hdmi-0  [cec-vc4-hdmi-0]
+    709 irq/51-vc4 hdmi [irq/51-vc4 hdmi cec rx]
+    710 irq/52-vc4 hdmi [irq/52-vc4 hdmi cec tx]
+    711 irq/53-vc4 hdmi [irq/53-vc4 hdmi hpd connected]
+    712 irq/54-vc4 hdmi [irq/54-vc4 hdmi hpd disconnected]
+    713 cec-vc4-hdmi-1  [cec-vc4-hdmi-1]
+    714 irq/55-vc4 hdmi [irq/55-vc4 hdmi cec rx]
+    715 irq/56-vc4 hdmi [irq/56-vc4 hdmi cec tx]
+    721 card1-crtc0     [card1-crtc0]
+    722 card1-crtc1     [card1-crtc1]
+    723 card1-crtc2     [card1-crtc2]
+    724 card1-crtc3     [card1-crtc3]
+    725 card1-crtc4     [card1-crtc4]
+    726 card1-crtc5     [card1-crtc5]
+    832 systemd-oomd    /usr/lib/systemd/systemd-oomd
+    839 systemd-resolve /usr/lib/systemd/systemd-resolved
+    845 systemd-timesyn /usr/lib/systemd/systemd-timesyncd
+   1037 avahi-daemon    avahi-daemon: running [raspi-3.local]
+   1038 bluetoothd      /usr/libexec/bluetooth/bluetoothd
+   1039 dbus-daemon     @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   1042 lttng-sessiond  /usr/bin/lttng-sessiond
+   1043 polkitd         /usr/lib/polkit-1/polkitd --no-debug
+   1047 snapd           /snap/snapd/current/usr/lib/snapd/snapd
+   1050 cron            /usr/sbin/cron -f -P
+   1053 systemd-logind  /usr/lib/systemd/systemd-logind
+   1066 avahi-daemon    avahi-daemon: chroot helper
+   1071 rsyslogd        /usr/sbin/rsyslogd -n -iNONE
+   1100 lttng-runas     /usr/bin/lttng-sessiond
+   1141 NetworkManager  /usr/sbin/NetworkManager --no-daemon
+   1143 wpa_supplicant  /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+   1168 ModemManager    /usr/sbin/ModemManager
+   1358 unattended-upgr /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+   1382 python3         /opt/pinky-ble/venv/bin/python3 /opt/pinky-ble/ble_server.py
+   1394 agetty          /sbin/agetty -o -p -- \u --noclear - linux
+   1397 dnsmasq         /usr/sbin/dnsmasq -x /run/dnsmasq/dnsmasq.pid -u dnsmasq -r /run/dnsmasq/resolv.conf -7 /etc/dnsmasq.d,.dpkg-dist,.dpkg-old,.dpkg-new --local-service --trust-anchor=.,20326,8,2,E06D44B80B8F1D39A95C0B0D7C65D08458E880409BBC683457104237C7F8EC8D --trust-anchor=.,38696,8,2,683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16
+   1406 colord          /usr/libexec/colord
+   1479 kerneloops      /usr/sbin/kerneloops --test
+   1482 kerneloops      /usr/sbin/kerneloops
+   1526 hostapd         /usr/sbin/hostapd -B -P /run/hostapd.pid /etc/hostapd/hostapd.conf
+   1598 cupsd           /usr/sbin/cupsd -l
+   1600 dbus            /usr/lib/cups/notifier/dbus dbus://
+   1601 cups-browsed    /usr/sbin/cups-browsed
+   1614 sshd            sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups
+   1717 rtkit-daemon    /usr/libexec/rtkit-daemon
+   1822 kworker/R-tls-s [kworker/R-tls-s]
+   1887 krfcommd        [krfcommd]
+   1909 fwupd           /usr/libexec/fwupd/fwupd
+   1913 udisksd         /usr/libexec/udisks2/udisksd
+   1921 upowerd         /usr/libexec/upowerd
+   7776 python3         /usr/bin/python3 /home/pinky/ap/battery_buzzer.py
+  11372 kworker/u8:0-ev [kworker/u8:0-events_unbound]
+  11383 kworker/u8:3-ev [kworker/u8:3-events_unbound]
+  11412 kworker/0:2-eve [kworker/0:2-events]
+  11419 kworker/1:2-eve [kworker/1:2-events]
+  11430 kworker/1:3-eve [kworker/1:3-events]
+  11561 kworker/u9:3-br [kworker/u9:3-brcmf_wq/mmc1:0001:1]
+  11764 kworker/u8:1-ev [kworker/u8:1-events_unbound]
+  11766 kworker/2:0-eve [kworker/2:0-events]
+  11773 kworker/0:3-eve [kworker/0:3-events]
+  11778 kworker/3:3-eve [kworker/3:3-events]
+  11785 kworker/1:0H    [kworker/1:0H]
+  11973 kworker/3:0H    [kworker/3:0H]
+  12263 kworker/2:2-eve [kworker/2:2-events]
+  12278 psimon          [psimon]
+  12280 systemd         /usr/lib/systemd/systemd --user
+  12281 (sd-pam)        (sd-pam)
+  12293 pipewire        /usr/bin/pipewire
+  12295 pipewire        /usr/bin/pipewire -c filter-chain.conf
+  12298 user-session-he /snap/snapd-desktop-integration/396/usr/bin/user-session-helper /snap/snapd-desktop-integration/396/usr/bin/snapd-desktop-integration
+  12301 wireplumber     /usr/bin/wireplumber
+  12304 pipewire-pulse  /usr/bin/pipewire-pulse
+  12319 dbus-daemon     /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+  12390 xdg-permission- /usr/libexec/xdg-permission-store
+  12394 xdg-document-po /usr/libexec/xdg-document-portal
+  12404 fusermount3     fusermount3 -o rw,nosuid,nodev,fsname=portal,auto_unmount,subtype=portal -- /run/user/1002/doc
+  12580 ros2            /usr/bin/python3 /opt/ros/jazzy/bin/ros2 bag record -o bags/1215_perf1 -s mcap --max-bag-size 90000000 -e ^/pode3/(scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state)$
+  12670 kworker/u9:1-hc [kworker/u9:1-hci0]
+  12945 kworker/u8:2-fl [kworker/u8:2-flush-179:0]
+  12946 kworker/0:0H    [kworker/0:0H]
+  12951 sshd            sshd: pinky [priv]
+  12993 sshd            sshd: pinky@pts/0
+  12994 gst-launch-1.0  gst-launch-1.0 -v libcamerasrc ! video/x-raw,width=640,height=480,framerate=15/1 ! videoconvert ! video/x-raw,format=I420 ! v4l2h264enc extra-controls=controls,video_bitrate=1000000,h264_i_frame_period=15 ! video/x-h264,profile=(string)baseline,level=(string)3.1 ! h264parse ! rtph264pay config-interval=1 pt=96 ! udpsink host=192.168.0.252 port=4002 sync=false
+  13069 kworker/2:2H    [kworker/2:2H]
+  13154 kworker/0:0-eve [kworker/0:0-events]
+  13465 kworker/1:1-eve [kworker/1:1-events]
+  13621 kworker/u8:5-ev [kworker/u8:5-events_unbound]
+  13862 kworker/3:1-eve [kworker/3:1-events]
+  14059 kworker/u9:0-hc [kworker/u9:0-hci0]
+  14347 kworker/3:2H    [kworker/3:2H]
+  14398 kworker/0:1-eve [kworker/0:1-events]
+  14742 kworker/0:2H    [kworker/0:2H]
+  14864 ros2            /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch ./real_pode.launch.py namespace:=pode3 initial_x:=0.64 initial_y:=0.10 initial_yaw:=1.5708 peer_obstacles:=true peer_robots:=pode1,pode2,pode3 dock_aside:=true plan_keep:=true goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g aisle_first:=true joint_state_publisher:=false
+  14985 kworker/1:2H    [kworker/1:2H]
+  14988 robot_state_pub /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args -r __node:=robot_state_publisher -r __ns:=/pode3 --params-file /tmp/launch_params_xu0ue_89 -r /tf:=tf -r /tf_static:=tf_static
+  14989 sllidar_node    /home/pinky/pinky_pro/install/sllidar_ros2/lib/sllidar_ros2/sllidar_node --ros-args -r __node:=sllidar_node -r __ns:=/pode3 --params-file /tmp/launch_params_xqlqcddc -r /tf:=tf -r /tf_static:=tf_static
+  14990 bringup         /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/bringup --ros-args -r __ns:=/pode3 --params-file /home/pinky/pinky_pro/install/pinky_bringup/share/pinky_bringup/config/pinky_params.yaml --params-file /tmp/launch_params_gntqr17_ --params-file /tmp/launch_params_z0c_puo3 -r /tf:=tf -r /tf_static:=tf_static
+  14991 battery_publish /usr/bin/python3 /home/pinky/pinky_pro/install/pinky_bringup/lib/pinky_bringup/battery_publisher --ros-args -r __ns:=/pode3 -r /tf:=tf -r /tf_static:=tf_static
+  14992 python3         python3 /home/pinky/nav2fleet_real/cmd_watchdog.py /pode3/cmd_vel
+  14993 map_server      /opt/ros/jazzy/lib/nav2_map_server/map_server --ros-args --log-level warn --ros-args -r __node:=map_server -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi --params-file /tmp/launch_params_wpf4_21i -r /tf:=tf -r /tf_static:=tf_static
+  14994 map_server      /opt/ros/jazzy/lib/nav2_map_server/map_server --ros-args --log-level warn --ros-args -r __node:=map_server_fine -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi --params-file /tmp/launch_params_lkxdmizd -r /tf:=tf -r /tf_static:=tf_static
+  14995 amcl            /opt/ros/jazzy/lib/nav2_amcl/amcl --ros-args --log-level warn --ros-args -r __node:=amcl -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi --params-file /tmp/launch_params_wxxhd009 -r /tf:=tf -r /tf_static:=tf_static
+  14998 controller_serv /opt/ros/jazzy/lib/nav2_controller/controller_server --ros-args --log-level warn --ros-args -r __node:=controller_server -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi -r /tf:=tf -r /tf_static:=tf_static
+  14999 planner_server  /opt/ros/jazzy/lib/nav2_planner/planner_server --ros-args --log-level warn --ros-args -r __node:=planner_server -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi -r /tf:=tf -r /tf_static:=tf_static
+  15000 behavior_server /opt/ros/jazzy/lib/nav2_behaviors/behavior_server --ros-args --log-level warn --ros-args -r __node:=behavior_server -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi -r /tf:=tf -r /tf_static:=tf_static
+  15001 bt_navigator    /opt/ros/jazzy/lib/nav2_bt_navigator/bt_navigator --ros-args --log-level warn --ros-args -r __node:=bt_navigator -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi --params-file /tmp/launch_params_75n3i3ix -r /tf:=tf -r /tf_static:=tf_static
+  15002 lifecycle_manag /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager --ros-args --log-level warn --ros-args -r __node:=lifecycle_manager_localization -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_vow3i_wo
+  15003 lifecycle_manag /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager --ros-args --log-level warn --ros-args -r __node:=lifecycle_manager_navigation -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_ruurd8sz
+  15004 map_server      /opt/ros/jazzy/lib/nav2_map_server/map_server --ros-args --log-level warn --ros-args -r __node:=keepout_mask_server -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi --params-file /tmp/launch_params_37zu0vqc -r /tf:=tf -r /tf_static:=tf_static
+  15007 costmap_filter_ /opt/ros/jazzy/lib/nav2_map_server/costmap_filter_info_server --ros-args --log-level warn --ros-args -r __node:=costmap_filter_info_server -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_m8g802mi -r /tf:=tf -r /tf_static:=tf_static
+  15010 lifecycle_manag /opt/ros/jazzy/lib/nav2_lifecycle_manager/lifecycle_manager --ros-args --log-level warn --ros-args -r __node:=lifecycle_manager_keepout -r __ns:=/pode3 -p use_sim_time:=False --params-file /tmp/launch_params_wlawvuuw
+  15013 plan_keep       /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_plan_keep/lib/pode_plan_keep/plan_keep --ros-args --log-level warn --ros-args -r __node:=plan_keep -r __ns:=/pode3 -p use_sim_time:=False
+  15016 aisle_first     /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_aisle_first/lib/pode_aisle_first/aisle_first --ros-args -r __node:=aisle_first -r __ns:=/pode3 -p use_sim_time:=False -r /tf:=tf -r /tf_static:=tf_static
+  15017 peer_obstacles  /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_peer_obstacles/lib/pode_peer_obstacles/peer_obstacles --ros-args --log-level warn --ros-args -r __node:=peer_obstacles -r __ns:=/pode3 -p use_sim_time:=False -p use_sim_time:=False --params-file /tmp/launch_params_wifpbnsf
+  15018 pode_fsm_node   /usr/bin/python3 /home/pinky/nav2fleet_ws/install/pode_fsm/lib/pode_fsm/pode_fsm_node --ros-args -r __node:=pode_fsm -r __ns:=/pode3 --params-file /tmp/launch_params_pu5i07n_ -r /pode3/dock:=/pode3/dock_fsm -r /tf:=tf -r /tf_static:=tf_static
+  15480 python3         python3 cpu_log.py --out /tmp/perf1215/cpu_nocomp.csv --duration 150 --match component_container --match pode_fsm --match lib/pinky_bringup/bringup --match battery_publisher --match robot_state_publisher --match sllidar_node --match cmd_watchdog --match lib/pode_plan_keep/plan_keep --match lib/pode_peer_obstacles --match lib/pode_aisle_first --match lib/pode_scan_filter --match gst-launch --match bag record --match bin/ros2 launch --match joint_state_publisher --match cpu_log.py --match lib/nav2_
+  16027 kworker/3:0-eve [kworker/3:0-events]
+  16030 kworker/2:1-eve [kworker/2:1-events]
+  16039 sshd            sshd: pinky [priv]
+  16081 sshd            sshd: pinky@notty
+  16082 ps              ps -eo pid,comm,args

@@ -1,0 +1,29 @@
+표본 150 s | 보드 평균 85.2 % (한 코어 기준 340.9) p95 92.7 최대 96.1
+| 프로세스 | pid | 평균 | p95 | 최대 | 표본 |
+|---|---|---|---|---|---|
+| 제조사 bringup | 14990 | 31.9 | 34.0 | 35.0 | 150 |
+| FSM(pode_fsm) | 15018 | 31.6 | 34.0 | 37.0 | 150 |
+| Nav2 controller_server | 14998 | 20.6 | 22.0 | 23.0 | 150 |
+| aisle_first | 15016 | 20.2 | 22.0 | 23.0 | 150 |
+| 카메라 송출(gst-launch) | 12994 | 16.6 | 18.0 | 19.0 | 150 |
+| Nav2 lifecycle_manager_navigation | 15003 | 15.5 | 17.0 | 17.0 | 150 |
+| Nav2 planner_server | 14999 | 15.4 | 17.0 | 17.0 | 150 |
+| sllidar(라이다) | 14989 | 14.8 | 17.0 | 18.0 | 150 |
+| Nav2 bt_navigator | 15001 | 14.4 | 16.0 | 16.0 | 150 |
+| Nav2 amcl | 14995 | 13.6 | 15.0 | 16.0 | 150 |
+| Nav2 lifecycle_manager_localization | 15002 | 13.2 | 14.0 | 15.0 | 150 |
+| Nav2 behavior_server | 15000 | 12.9 | 14.0 | 15.0 | 150 |
+| Nav2 lifecycle_manager_keepout | 15010 | 11.0 | 12.0 | 12.0 | 150 |
+| Nav2 keepout_mask_server | 15004 | 9.8 | 11.0 | 12.0 | 150 |
+| Nav2 map_server | 14993 | 9.5 | 10.0 | 11.0 | 150 |
+| Nav2 costmap_filter_info_server | 15007 | 9.3 | 11.0 | 11.0 | 150 |
+| Nav2 map_server_fine | 14994 | 9.2 | 10.0 | 11.0 | 150 |
+| bag 기록(ros2 bag record) | 12580 | 8.3 | 9.0 | 10.0 | 150 |
+| cmd_watchdog | 14992 | 4.2 | 5.0 | 6.0 | 150 |
+| robot_state_publisher | 14988 | 2.6 | 3.0 | 4.0 | 150 |
+| peer_obstacles | 15017 | 2.5 | 4.0 | 4.0 | 150 |
+| plan_keep | 15013 | 0.6 | 2.0 | 2.0 | 150 |
+| battery_publisher | 14991 | 0.5 | 2.0 | 3.0 | 150 |
+| ros2 launch 본체 | 14864 | 0.2 | 1.0 | 2.0 | 150 |
+| 기록한 프로세스 합 | | 288.2 | | | |
+| 기록하지 않은 몫(보드×4 − 합) | | 52.7 | | | |

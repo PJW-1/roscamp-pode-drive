@@ -1,0 +1,140 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-14-17-33-52-784690-raspi-47736
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode1/dock_fsm (PC dock stub must serve /pode1/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [47775]
+[INFO] [joint_state_publisher-2]: process started with pid [47776]
+[INFO] [sllidar_node-3]: process started with pid [47777]
+[INFO] [bringup-4]: process started with pid [47778]
+[INFO] [battery_publisher-5]: process started with pid [47779]
+[INFO] [cmd_watchdog-6]: process started with pid [47780]
+[INFO] [component_container_isolated-7]: process started with pid [47781]
+[INFO] [plan_keep-8]: process started with pid [47782]
+[INFO] [peer_obstacles-9]: process started with pid [47783]
+[INFO] [pode_fsm_node-10]: process started with pid [47784]
+[sllidar_node-3] [INFO] [1797237240.278953179] [pode1.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797237240.720198811] [pode1.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1797237240.795790108] [pode1.sllidar_node]: SLLidar S/N: CAE7E18DC2E699D6C89792F43044416E
+[sllidar_node-3] [INFO] [1797237240.795964662] [pode1.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797237240.796006884] [pode1.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797237240.801834507] [pode1.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797237240.802117523] [pode1.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1797237241.005910322] [pode1.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode1/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[joint_state_publisher-2] [INFO] [1797237245.473518142] [pode1.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[cmd_watchdog-6] [INFO] [1797237245.769532476] [cmd_watchdog]: watching /pode1/cmd_vel
+[joint_state_publisher-2] [INFO] [1797237246.294393314] [pode1.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1797237248.852753501] [pode1.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797237248.883051662] [pode1.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797237248.891916586] [pode1.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797237248.907560606] [pode1.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797237248.921118499] [pode1.pinky_bringup]: 2. Initializing motors...
+[bringup-4] [INFO] [1797237249.952078325] [pode1.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 11 s, /pode1/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1797237250.956386796] [pode1.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797237250.963461683] [pode1.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797237250.973623761] [pode1.pinky_bringup]: Initial Encoder read: L=2845, R=216. Controller is responsive.
+[bringup-4] [INFO] [1797237251.210390301] [pode1.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[pode_fsm_node-10] [INFO] [1797237252.239527812] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 13.6 s, starting /pode1/lifecycle_manager_navigation
+[pode_fsm_node-10] [INFO] [1797237253.733380925] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1797237269.176149339] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1797237271.550835186] [pode1.pode_fsm]: start pose trusted: score 0.97 over 58 beams at (0.38, 0.10, 90 deg)
+[bringup-4] [WARN] [1797237307.761461664] [pode1.pinky_bringup]: Failed to read motor data. Skipping update cycle.
+[component_container_isolated-7] [WARN] [1797237408.091168051] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-7] [WARN] [1797237408.957807278] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237409.006084229] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237409.054698823] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237409.502004575] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237409.550480115] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237412.843965286] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.9461 Hz.
+[component_container_isolated-7] [WARN] [1797237418.848295504] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.0235 Hz.
+[component_container_isolated-7] [WARN] [1797237424.650682270] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-10] [INFO] [1797237424.682413041] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1797237424.780068142] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-10] [INFO] [1797237427.133064812] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1797237445.536535347] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1797237520.128936170] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797237567.836569922] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237567.934557389] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237567.974194259] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237568.046869712] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237573.069143635] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7437 Hz.
+[component_container_isolated-7] [WARN] [1797237579.070444522] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 41.0022 Hz.
+[component_container_isolated-7] [WARN] [1797237583.831184887] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237583.880906052] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237583.932217160] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237583.980429641] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-10] [INFO] [1797237584.321109556] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [WARN] [1797237584.426978527] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237584.474065059] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237584.523766261] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237584.576458833] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237585.474037806] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-10] [INFO] [1797237587.744376777] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1797237662.143131207] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[bringup-4] [WARN] [1797237694.186332516] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[pode_fsm_node-10] [INFO] [1797237697.280566884] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1797237697.383315719] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-7] [WARN] [1797237697.849986715] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797237697.905915295] [pode1.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[bringup-4] [WARN] [1797237854.157479461] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-4] [WARN] [1797237859.141579353] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-4] [WARN] [1797237864.148731569] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-4] [WARN] [1797237874.141443273] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-4] [WARN] [1797237879.149301568] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 5.43V. Please charge the robot.
+[bringup-4] [WARN] [1797237884.149284427] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237889.141618922] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-4] [WARN] [1797237894.148608136] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-4] [WARN] [1797237899.148810902] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237904.137866317] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237909.141332215] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237914.139849364] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237919.135594549] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237924.149735089] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237929.163560299] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237934.144074041] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237939.135239396] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237944.136124951] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237949.133436389] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237954.138482388] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797237959.140313008] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237964.137840486] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237969.132162104] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237974.147692635] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237979.147923011] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797237984.133237508] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797237989.149709094] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797237994.153421104] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797237999.146209790] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-4] [WARN] [1797238004.135957045] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238009.137195609] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238014.124909795] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238019.138534867] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.77V. Please charge the robot.
+[bringup-4] [WARN] [1797238024.136402928] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238029.142930765] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238034.132785678] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238039.131359034] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238044.135611543] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238049.135015779] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.77V. Please charge the robot.
+[bringup-4] [WARN] [1797238054.132003948] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238064.139738629] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238069.140155730] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238074.118810799] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-4] [WARN] [1797238084.140484515] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.

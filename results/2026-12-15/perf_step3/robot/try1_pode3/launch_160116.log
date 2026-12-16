@@ -1,0 +1,73 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-15-16-01-18-441685-raspi-26231
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [26256]
+[INFO] [sllidar_node-2]: process started with pid [26257]
+[INFO] [bringup-3]: process started with pid [26258]
+[INFO] [battery_publisher-4]: process started with pid [26259]
+[INFO] [cmd_watchdog-5]: process started with pid [26260]
+[INFO] [component_container_isolated-6]: process started with pid [26261]
+[INFO] [plan_keep-7]: process started with pid [26262]
+[INFO] [aisle_first-8]: process started with pid [26263]
+[INFO] [peer_obstacles-9]: process started with pid [26264]
+[INFO] [pode_fsm_node-10]: process started with pid [26265]
+[sllidar_node-2] [INFO] [1797318085.586360205] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797318085.949899566] [pode3.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797318086.103033336] [pode3.sllidar_node]: SLLidar S/N: 514DE0F8C2E29AD2C1819FF5A2FC4E1E
+[sllidar_node-2] [INFO] [1797318086.103284312] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797318086.103368791] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797318086.104105106] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797318086.104297694] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797318086.275759568] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[cmd_watchdog-5] [INFO] [1797318090.731738599] [cmd_watchdog]: watching /pode3/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797318091.819098243] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797318091.844663206] [pode3.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797318091.847447971] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797318091.855193262] [pode3.pinky_bringup]: 1. Opening serial port...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797318091.886704486] [pode3.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797318092.968212077] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 8.3 s, starting /pode3/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[aisle_first-8] [INFO] [1797318093.408155953] [pode3.aisle_first]: aisle_first: Rules(plan_timeout_s=2.5, progress_m=0.05, stall_s=5.0, resume_m=0.4, goal_change_m=0.2), map -> base_footprint, people_wait people_wait
+[bringup-3] [INFO] [1797318093.988435123] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797318094.005079418] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797318094.012756748] [pode3.pinky_bringup]: Initial Encoder read: L=3428, R=1196. Controller is responsive.
+[bringup-3] [INFO] [1797318094.196952949] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-10] [INFO] [1797318094.872390165] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-10] [INFO] [1797318095.858597863] [pode3.pode_fsm]: pode_fsm for pode3 ready
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[component_container_isolated-6] [WARN] [1797318098.409691768] [pode3.controller_server]: Parameter controller_server.verbose not found
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1797318100.694249849] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1797318103.201452979] [pode3.pode_fsm]: start pose trusted: score 0.95 over 60 beams at (0.38, 0.10, 90 deg)
+[bringup-3] [WARN] [1797318229.319820248] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-3] [WARN] [1797318234.324060156] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-3] [WARN] [1797318244.319954561] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318249.315879048] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318254.332103193] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318259.325817425] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-3] [WARN] [1797318264.318311829] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-3] [WARN] [1797318269.331703447] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318339.324684591] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318349.322461057] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318354.320972894] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-3] [WARN] [1797318359.326223495] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.
+[bringup-3] [WARN] [1797318364.324740481] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318369.358460447] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318374.421441293] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.78V. Please charge the robot.
+[bringup-3] [WARN] [1797318379.322448324] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318384.324163564] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.79V. Please charge the robot.
+[bringup-3] [WARN] [1797318389.320674902] [pode3.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 6.80V. Please charge the robot.

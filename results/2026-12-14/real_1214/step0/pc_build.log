@@ -1,0 +1,30 @@
+Starting >>> pode_avoidance
+Finished <<< log_recorder [5.17s]
+Finished <<< pode_fsm [5.22s]
+Finished <<< arm_control [5.20s]
+Finished <<< central [5.21s]
+Finished <<< pode_dock [5.19s]
+Starting >>> service_bridge
+Finished <<< pode_avoidance [2.54s]
+Starting >>> pode_nav_config
+Finished <<< service_bridge [2.52s]
+Finished <<< pode_nav_config [2.67s]
+Starting >>> fake_robots
+Starting >>> pode_rl_controller
+Finished <<< fake_robots [2.60s]
+Starting >>> fleet_manager
+Finished <<< fleet_manager [2.51s]
+Starting >>> fleet_gz_sim
+Starting >>> iponic_bringup
+Finished <<< iponic_bringup [1.44s]
+Finished <<< fleet_gz_sim [2.63s]
+Finished <<< pode_rl_controller [29.8s]
+Starting >>> pode_compute_bench
+Finished <<< pode_compute_bench [17.4s]
+
+Summary: 26 packages finished [2min 49s]
+
+real	2m49.547s
+user	9m3.901s
+sys	1m5.753s
+exit 0

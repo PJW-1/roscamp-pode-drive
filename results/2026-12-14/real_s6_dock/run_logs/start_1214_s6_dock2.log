@@ -1,0 +1,41 @@
+== 16:48:56 판 앞 상태 (TAG 1214_s6_dock2, domain 6, DOCK_FRONT=true DOCK_MODE=node NAV_CTL=rpp)
+pinky@192.168.0.200: 8e95427a temp=58.4'C 
+  pode_ps 0
+pinky@192.168.0.201: 8e95427a temp=62.3'C 
+  pode_ps 0
+pinky@192.168.0.202: 8e95427a temp=61.3'C 
+  pode_ps 0
+== 16:49:00 robots.sh start 1214_s6_dock2
+경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 팀 pode_dock에 dock.launch.py가 없으면 launch가 멈춘다
+관제 params 확인: params clean_max_laps=1 dock_front=true clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_edge_corner_radius_m=0, 도킹 dock_node_robots, 가짜 팔 기본(arm_left arm_right arm_ship)
+주행 스위치: NAV_CTL=rpp NAV_PLANNER=기본 LOCAL_INFLATION=기본, 청소 로봇 pode2 안 받음(CLEANER_NAV=1이면 받음)
+[pode2] recording /pode2 to /home/pinky/nav2fleet_real/bags/1214_s6_dock2 (pid 44430), log logs/bag_1214_s6_dock2.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] started (speed 0.12 m/s, group 44527), log /home/pinky/nav2fleet_real/logs/launch_164908.log
+[pode2] pode2 시작
+[pode2] IDLE
+[pode1] recording /pode1 to /home/pinky/nav2fleet_real/bags/1214_s6_dock2 (pid 37273), log logs/bag_1214_s6_dock2.log
+[pode1] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode1] make_params: fixed-line check off
+[pode1] started (speed 0.12 m/s, group 37371), log /home/pinky/nav2fleet_real/logs/launch_164941.log
+[pode1] pode1 시작 (NAV_CTL=rpp)
+[pode1] IDLE
+[pode3] recording /pode3 to /home/pinky/nav2fleet_real/bags/1214_s6_dock2 (pid 33546), log logs/bag_1214_s6_dock2.log
+[pode3] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode3] make_params: fixed-line check off
+[pode3] started (speed 0.12 m/s, group 33644), log /home/pinky/nav2fleet_real/logs/launch_165030.log
+[pode3] pode3 시작 (NAV_CTL=rpp)
+[pode3] 90s 안에 IDLE이 안 됨(마지막 state: LOCALIZING). 남은 로봇을 켜지 않음. 이미 켠 로봇은 그대로 두었으니 운영자가 정한다(내리려면 robots.sh stop)
+== 16:52:04 robots.sh start rc 1
+[pode3] launch 돎, bag 돎, cpu_log 돎
+[pode2] launch 돎, bag 돎, cpu_log 돎
+[pode1] launch 돎, bag 돎, cpu_log 돎
+== 16:52:05 경로 보고
+pode2: Publisher count: 1  state IDLE
+pode1: Publisher count: 1  state IDLE
+pode3: Publisher count: 1  state LOCALIZING
+== 16:52:17 로봇 쪽 Dock 서버가 비켜났는지(dock_fsm)
+pode1: /pode1/dock_fsm 
+pode2: /pode2/dock_fsm 
+pode3: /pode3/dock_fsm 

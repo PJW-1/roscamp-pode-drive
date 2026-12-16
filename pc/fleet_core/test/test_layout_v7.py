@@ -305,8 +305,8 @@ def test_v7_routes(site):
     assert out.points[1][0] < o[0] - 0.05, "first goes west, the way O faces"
     assert all(b[1] <= a[1] + 1e-9 for a, b in pairwise(out.points[1:])), "then south"
     assert min(x for x, _ in out.points) - BODY_CIRCLE_M >= 0.05, "clear of the west wall"
-    # O_OUT은 벽에서 0.18, 마지막 구간이 곧게 남쪽이다
-    assert o_out[0] == pytest.approx(0.18) and out.points[-2][0] == pytest.approx(o_out[0])
+    # O_OUT은 벽에서 0.20(12-14 전 0.18), 마지막 구간이 곧게 남쪽이다
+    assert o_out[0] == pytest.approx(0.20) and out.points[-2][0] == pytest.approx(o_out[0])
     assert out.points[-2][1] == pytest.approx(LANE_Y - 0.028), (
         "꺾는 점은 급행 줄보다 0.028 아래(옛 0.888 -> 0.86과 같다)")
     # 나가는 점으로 들어오는 길도, 들어오는 점에서 나가는 길도 없다

@@ -1,0 +1,97 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-14-17-19-25-389640-raspi-51398
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [51434]
+[INFO] [joint_state_publisher-2]: process started with pid [51435]
+[INFO] [sllidar_node-3]: process started with pid [51436]
+[INFO] [bringup-4]: process started with pid [51437]
+[INFO] [battery_publisher-5]: process started with pid [51438]
+[INFO] [cmd_watchdog-6]: process started with pid [51439]
+[INFO] [component_container_isolated-7]: process started with pid [51440]
+[INFO] [peer_obstacles-8]: process started with pid [51441]
+[INFO] [pode_fsm_node-9]: process started with pid [51442]
+[sllidar_node-3] [INFO] [1797236370.976314491] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797236371.050520505] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1797236371.491203353] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-3] [INFO] [1797236371.491337241] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797236371.491373426] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797236371.494177762] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797236371.494307335] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1797236371.725352049] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[joint_state_publisher-2] [INFO] [1797236374.052187686] [pode2.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[joint_state_publisher-2] [INFO] [1797236374.292265423] [pode2.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[cmd_watchdog-6] [INFO] [1797236375.359194370] [cmd_watchdog]: watching /pode2/cmd_vel
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1797236376.306788905] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797236376.313614605] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797236376.325842718] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797236376.329115550] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797236376.335296977] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1797236377.369578384] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1797236378.379996780] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797236378.391940672] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797236378.404539985] [pode2.pinky_bringup]: Initial Encoder read: L=1315, R=3556. Controller is responsive.
+[bringup-4] [INFO] [1797236378.626015053] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-9] [INFO] [1797236379.800167423] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-9] [INFO] [1797236380.836033669] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[pode_fsm_node-9] [INFO] [1797236384.223847076] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-9] [INFO] [1797236386.662389943] [pode2.pode_fsm]: start pose trusted: score 0.92 over 37 beams at (0.12, 0.10, 90 deg)
+[pode_fsm_node-9] [INFO] [1797236566.036781397] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236566.246797105] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236566.455447974] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236584.164750427] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-7] [WARN] [1797236584.399604950] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[pode_fsm_node-9] [INFO] [1797236588.749766417] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236605.161063363] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236605.365622376] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236606.852538351] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-7] [ERROR] [1797236606.885130044] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-9] [INFO] [1797236609.749952677] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236613.883695389] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-9] [INFO] [1797236613.937057869] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-7] [WARN] [1797236614.089622309] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236614.140309537] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236614.440219486] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236614.490897196] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236614.544035178] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236614.889549314] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236614.941838359] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236614.989401823] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.189351336] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.240146358] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.389375033] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.439628006] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.489328076] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.689495568] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.740173333] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.890278536] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236615.941164891] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.089683608] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.139708471] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.189682909] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.389262775] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.441620948] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.490006698] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.540269614] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.839584876] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.889885366] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236616.941815025] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236617.089690895] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236617.139383242] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236617.160341622] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797236617.313484771] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-9] [INFO] [1797236634.962738750] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236662.389194808] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-9] [INFO] [1797236662.545781311] [pode2.pode_fsm]: goal ended: CANCELED

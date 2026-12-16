@@ -1,0 +1,13 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet_core: /home/ane/real_1214/step8/install_it/fleet_core/lib/python3.12/site-packages/fleet_core/__init__.py
+  OK  O_OUT x 0.20: (0.2, 0.64)
+  OK  out_out 꺾는 점 x 0.20: ['O', [0.2, 0.854], 'O_OUT']
+  OK  출고 O = ID 3 서쪽 벽 정면: {'id': 3, 'kind': 'dock', 'wall': 'west', 'at': 0.887, 'front': 'O_F', 'front_m': 0.285}
+  OK  관제 지도 도크 ID 짝 W:1 O:3 P-n:2: {'W': 1, 'O': 3, 'P-1': 2, 'P-2': 2, 'P-3': 2}
+  관제 dock_ids: {'W': 'WORK', 'O': 'OUTBOUND', 'P-1': 'P-1', 'P-2': 'P-2', 'P-3': 'P-3'} O 자세 (0.213, 0.887) O_F (0.285, 0.887) fronts O yaw 180
+  도킹 노드 설정 /home/ane/gg_build/dock-test-1214/install/pode_dock/share/pode_dock/config/dock.yaml
+     //**/ros__parameters/dock_markers: ['WORK:1', 'OUTBOUND:3', 'P-1:2', 'P-2:2', 'P-3:2']
+     //**/ros__parameters/approach_forward_front_m: 0.13
+     //**/ros__parameters/side_approach: visual
+     //**/ros__parameters/approach_timeout_s: 60.0
+판 전 지도 확인: 통과

@@ -1,0 +1,16 @@
+== 17:27:14 robots.sh stop 1214_s7_a3g
+[pode1] stopped
+[pode1] not running
+[pode1] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s7_a3g
+[pode1] 내림
+[pode2] still alive after 20 s: 51435 joint_state_pub 
+[pode2] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode2] group 51398 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode2] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s7_a3g
+[pode2] 내리기 실패
+[pode3] still alive after 20 s: 42140 joint_state_pub 
+[pode3] 첫 내리기 실패(잠금 뒤에 다시 내린다)
+[pode3] group 42100 is not real_pode.launch.py or pode_fsm.launch.py (old pid file?); nothing stopped
+[pode3] stopped; bag at /home/pinky/nav2fleet_real/bags/1214_s7_a3g
+[pode3] 내리기 실패
+rc 1

@@ -1,0 +1,2 @@
+[INFO] [1797312405.050108784] [cmd_watchdog]: watching /pode3/cmd_vel
+[INFO] [1797312441.853214030] [rclcpp]: signal_handler(SIGINT/SIGTERM)

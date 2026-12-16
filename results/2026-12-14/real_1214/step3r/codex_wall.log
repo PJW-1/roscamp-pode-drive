@@ -1,0 +1,1123 @@
+Reading additional input from stdin...
+OpenAI Codex v0.166.0
+--------
+workdir: /home/ane/ros2camp
+model: gpt-6.1-terra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a27328-ad7b-7dd1-b903-74b058c46235
+--------
+user
+read only; do not modify files; do not run tests, builds or other commands that write. 판단: 12-14 15:00:16 pode3가 출고대 O에서 O_OUT으로 가는 follow_path 다리(관제 길 (0.285,0.887)→(0.18,0.854)→(0.18,0.64), 3단계 기록 ~/iponic_runs/transport_cleaner/fleet_1214_s3.jsonl의 같은 다리와 같음)에서 서쪽 벽(x≈0)에 닿았다. 근거 파일: ~/real_1214/step3r/pode3_wall_bag.txt(bag에서 뽑은 cmd_vel/odom/AMCL/state), ~/real_1214/step3r/turn_compare.txt(3단계 4번과 이번 비교), 로봇 로그 ~/real_1214/step3r/robot/pode3_launch_144438.log, 기록 ~/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl, 로봇 params는 ~/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml의 FollowPath(RPP, desired_linear_vel 0.12, regulated_linear_scaling_min_radius 0.25, min_speed 0.05, rotate_to_heading_min_angle 0.70). 주장: (1) 움직이며 도는 회전이 RPP 곡률 감속 때문에 0.12/0.25=0.48 rad/s에 묶여 반지름 0.10~0.25 m로 돌고, (2) 이번에는 O 도킹 오차(x 6.3, y 4.6 cm)로 출발점이 3단계보다 북쪽(y 0.933 대 0.882~0.899)이라 모서리를 넓게 돌아 AMCL x 0.011까지 갔다, (3) 관제 쪽 바뀐 코드(feat/clean-route-legs-2026-12-14 cdc4fcb0, clean_route_legs 켬)는 이 다리에 관여하지 않았다. 볼 것: 이 인과가 자료와 맞는지, 다른 설명(AMCL 튐, 다른 제어기, 관제 명령 차이)이 더 맞는지. 결함이 없으면 그렇다고만 말한다. 지적마다 [확정]/[추측]과 file:line.
+codex
+제시한 세 주장과 대안 설명을 시간순 기록으로 대조하겠습니다. 파일은 읽기만 하고, 관련 로그의 줄 번호와 제어기 설정을 확인해 판단하겠습니다.
+exec
+/bin/bash -lc 'cat /home/ane/real_1214/step3r/turn_compare.txt' in /home/ane/ros2camp
+ succeeded in 0ms:
+1214_s3  pode3-31  출발 (0.332,0.882,-179°) | 최소 x(state) 0.095 @ y 0.71 | 최소 x(AMCL) 0.076 | 움직이며 낸 명령 230개 중 w≥0.47 102개, 최대 v 0.122
+1214_s3  pode1-39  출발 (0.317,0.899,-180°) | 최소 x(state) 0.127 @ y 0.69 | 최소 x(AMCL) 0.106 | 움직이며 낸 명령 204개 중 w≥0.47 111개, 최대 v 0.122
+1214_s3  pode3-57  출발 (0.325,0.892,-177°) | 최소 x(state) 0.136 @ y 0.67 | 최소 x(AMCL) 0.111 | 움직이며 낸 명령 169개 중 w≥0.47 81개, 최대 v 0.123
+1214_s3  pode1-68  출발 (0.333,0.896,+177°) | 최소 x(state) 0.126 @ y 0.68 | 최소 x(AMCL) 0.113 | 움직이며 낸 명령 203개 중 w≥0.47 98개, 최대 v 0.122
+1214_s3r pode3-30  출발 (0.348,0.933,-173°) | 최소 x(state) 0.035 @ y 0.77 | 최소 x(AMCL) 0.011 | 움직이며 낸 명령 119개 중 w≥0.47 77개, 최대 v 0.120
+
+exec
+/bin/bash -lc "rg -n 'FollowPath|desired_linear_vel|regulated_linear_scaling_min_radius|regulated_linear_scaling_min_speed|rotate_to_heading_min_angle|controller_plugin|use_rotate_to_heading' /home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml" in /home/ane/ros2camp
+exec
+/bin/bash -lc 'wc -l /home/ane/real_1214/step3r/pode3_wall_bag.txt /home/ane/real_1214/step3r/turn_compare.txt /home/ane/real_1214/step3r/robot/pode3_launch_144438.log /home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl /home/ane/iponic_runs/transport_cleaner/fleet_1214_s3.jsonl /home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml' in /home/ane/ros2camp
+ succeeded in 0ms:
+92:    controller_plugins: ["FollowPath", "FollowPathThrough", "FollowPathReverse", "FollowPathGoal"]
+102:    # 모든 후진(FollowPathReverse, 물러나기)용: 끝 방향은 보지 않고 위치만 좁게 본다(reverse_goal_checker_id).
+114:    FollowPath:
+116:      desired_linear_vel: 0.12  # 순항 속도 (m/s)
+126:      # 고정 경로가 짧아(0.14~0.40 m) 끝 0.10 m 앞부터만 줄인다. FollowPathReverse도 같은 값이다.
+134:      regulated_linear_scaling_min_radius: 0.25
+135:      regulated_linear_scaling_min_speed: 0.05
+137:      use_rotate_to_heading: true
+139:      rotate_to_heading_min_angle: 0.70
+149:    # 0.5 m 잠금 경계에서 끝나는 경로용(through_controller_id). FollowPath의 복사본이고 approach 거리만 0.05 m로 다르다.
+151:    FollowPathThrough:
+153:      desired_linear_vel: 0.12
+162:      approach_velocity_scaling_dist: 0.05  # FollowPath와 다른 유일한 값
+169:      regulated_linear_scaling_min_radius: 0.25
+170:      regulated_linear_scaling_min_speed: 0.05
+171:      use_rotate_to_heading: true
+173:      rotate_to_heading_min_angle: 0.70
+184:    # 충돌 검사가 후진 방향을 보므로 뒤의 장애물이 멈춘다. FollowPath와 다른 키는 desired_linear_vel,
+185:    # use_rotate_to_heading, allow_reversing뿐이다(시험이 확인한다).
+186:    FollowPathReverse:
+188:      desired_linear_vel: 0.05  # 물러나기는 천천히
+204:      regulated_linear_scaling_min_radius: 0.25
+205:      regulated_linear_scaling_min_speed: 0.05
+207:      use_rotate_to_heading: false
+209:      rotate_to_heading_min_angle: 0.70  # 쓰지 않는다
+219:    # FollowPathGoal(넓은 구역 Nav2 goal 컨트롤러)의 값은 avoidance.yaml의 follow_path_goal에 있다. 이름만 여기서 고정한다.
+221:    # Nav2 goal용 MPPI(RPP와 비교용). 시뮬에서만 controller_plugins에 더해지고 실물 목록에는 없다.
+223:    FollowPathMPPI:
+245:      wz_max: 1.0  # Gazebo DiffDrive, Isaac w_max, FollowPathGoal rotate_to_heading_angular_vel
+323:      # FollowPath 셋의 충돌 검사가 이 발자국을 쓴다. pode_fsm은 이 costmap에서 비용 99(내접) 이상을 막힘으로 본다.
+
+ succeeded in 0ms:
+    213 /home/ane/real_1214/step3r/pode3_wall_bag.txt
+      5 /home/ane/real_1214/step3r/turn_compare.txt
+    104 /home/ane/real_1214/step3r/robot/pode3_launch_144438.log
+   4532 /home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl
+  11463 /home/ane/iponic_runs/transport_cleaner/fleet_1214_s3.jsonl
+    427 /home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml
+  16744 total
+
+exec
+/bin/bash -lc 'nl -ba /home/ane/real_1214/step3r/pode3_wall_bag.txt' in /home/ane/ros2camp
+exec
+/bin/bash -lc 'nl -ba /home/ane/real_1214/step3r/robot/pode3_launch_144438.log' in /home/ane/ros2camp
+exec
+/bin/bash -lc 'git -C /home/ane/ros2camp/wt/c-1214 status --short --branch' in /home/ane/ros2camp
+ succeeded in 0ms:
+     1	  14.01 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.3483607972640966, y=0.93327643330370
+     2	  14.03 odom (+0.789,+0.418)  +100° v +0.001 w -0.01
+     3	  14.23 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+     4	  14.46 odom (+0.789,+0.418)  +100° v -0.001 w +0.01
+     5	  14.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.3483402268178929, y=0.93327404398559
+     6	  14.69 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+     7	  14.90 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+     8	  15.13 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+     9	  15.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.3483402247469193, y=0.93327406171528
+    10	  15.33 odom (+0.789,+0.418)  +100° v -0.001 w +0.01
+    11	  15.56 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+    12	  15.64 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.34831965533620246, y=0.9332716635323
+    13	  15.79 odom (+0.789,+0.418)  +100° v +0.001 w -0.01
+    14	  15.99 odom (+0.789,+0.418)  +100° v -0.001 w -0.01
+    15	  16.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.34834022578240603, y=0.9332740528504
+    16	  16.23 odom (+0.789,+0.418)  +100° v +0.000 w +0.00
+    17	  16.38 cmd v +0.060 w +0.48
+    18	  16.43 odom (+0.789,+0.418)  +100° v +0.004 w +0.00
+    19	  16.58 cmd v +0.062 w +0.48
+    20	  16.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.34100431871870157, y=0.9322095965819
+    21	  16.63 cmd v +0.063 w +0.48
+    22	  16.63 odom (+0.787,+0.427)  +104° v +0.060 w +0.48
+    23	  16.69 cmd v +0.066 w +0.48
+    24	  16.72 AMCL (0.353,0.951) -172°
+    25	  16.73 cmd v +0.068 w +0.48
+    26	  16.78 cmd v +0.073 w +0.48
+    27	  16.83 cmd v +0.076 w +0.48
+    28	  16.86 odom (+0.783,+0.442)  +110° v +0.071 w +0.44
+    29	  16.88 cmd v +0.083 w +0.48
+    30	  16.93 cmd v +0.086 w +0.48
+    31	  16.98 cmd v +0.096 w +0.48
+    32	  17.02 AMCL (0.323,0.957) -165°
+    33	  17.03 cmd v +0.102 w +0.48
+    34	  17.08 cmd v +0.110 w +0.48
+    35	  17.10 odom (+0.775,+0.459)  +116° v +0.093 w +0.43
+    36	  17.13 cmd v +0.116 w +0.48
+    37	  17.18 cmd v +0.120 w +0.46
+    38	  17.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.29729815718608127, y=0.9171365574625
+    39	  17.23 cmd v +0.120 w +0.44
+    40	  17.28 cmd v +0.120 w +0.41
+    41	  17.30 odom (+0.764,+0.478)  +122° v +0.113 w +0.45
+    42	  17.32 AMCL (0.299,0.959) -158°
+    43	  17.34 cmd v +0.120 w +0.39
+    44	  17.48 cmd v +0.120 w +0.40
+    45	  17.53 odom (+0.748,+0.501)  +127° v +0.118 w +0.35
+    46	  17.53 cmd v +0.120 w +0.41
+    47	  17.58 cmd v +0.117 w +0.48
+    48	  17.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.2661540050078838, y=0.91030152549463
+    49	  17.64 AMCL (0.263,0.952) -151°
+    50	  17.64 cmd v +0.107 w +0.48
+    51	  17.68 cmd v +0.102 w +0.48
+    52	  17.73 odom (+0.733,+0.519)  +133° v +0.106 w +0.47
+    53	  17.73 cmd v +0.103 w +0.48
+    54	  17.78 cmd v +0.105 w +0.48
+    55	  17.88 cmd v +0.075 w +0.48
+    56	  17.92 AMCL (0.235,0.941) -144°
+    57	  17.93 cmd v +0.064 w +0.48
+    58	  17.96 odom (+0.715,+0.535)  +139° v +0.087 w +0.40
+    59	  17.98 cmd v +0.060 w +0.48
+    60	  18.01 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.22391188294906517, y=0.9008366667358
+    61	  18.08 cmd v +0.061 w +0.48
+    62	  18.13 cmd v +0.062 w +0.48
+    63	  18.18 cmd v +0.061 w +0.48
+    64	  18.19 odom (+0.703,+0.545)  +145° v +0.065 w +0.58
+    65	  18.22 AMCL (0.217,0.934) -138°
+    66	  18.23 cmd v +0.060 w +0.48
+    67	  18.33 cmd v +0.062 w +0.48
+    68	  18.38 cmd v +0.064 w +0.48
+    69	  18.42 AMCL (0.206,0.934) -133°
+    70	  18.43 odom (+0.691,+0.552)  +152° v +0.059 w +0.51
+    71	  18.43 cmd v +0.065 w +0.48
+    72	  18.48 cmd v +0.062 w +0.48
+    73	  18.53 cmd v +0.060 w +0.48
+    74	  18.58 cmd v +0.059 w +0.48
+    75	  18.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.19693328249114844, y=0.8947583551973
+    76	  18.63 cmd v +0.060 w +0.48
+    77	  18.63 odom (+0.680,+0.557)  +157° v +0.058 w +0.48
+    78	  18.69 cmd v +0.062 w +0.48
+    79	  18.72 AMCL (0.180,0.923) -126°
+    80	  18.73 cmd v +0.063 w +0.48
+    81	  18.78 cmd v +0.065 w +0.48
+    82	  18.83 cmd v +0.066 w +0.48
+    83	  18.86 odom (+0.667,+0.562)  +163° v +0.060 w +0.46
+    84	  18.88 cmd v +0.068 w +0.48
+    85	  18.93 cmd v +0.070 w +0.48
+    86	  18.98 cmd v +0.073 w +0.48
+    87	  19.01 AMCL (0.161,0.908) -118°
+    88	  19.03 cmd v +0.075 w +0.48
+    89	  19.08 cmd v +0.077 w +0.48
+    90	  19.10 odom (+0.650,+0.565)  +170° v +0.072 w +0.53
+    91	  19.18 cmd v +0.080 w +0.48
+    92	  19.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.18098249752828, y=0.8752159102643986
+    93	  19.22 AMCL (0.140,0.896) -112°
+    94	  19.23 cmd v +0.082 w +0.48
+    95	  19.28 cmd v +0.079 w +0.48
+    96	  19.33 odom (+0.633,+0.567)  +176° v +0.082 w +0.46
+    97	  19.33 cmd v +0.076 w +0.48
+    98	  19.38 cmd v +0.077 w +0.48
+    99	  19.43 cmd v +0.079 w +0.48
+   100	  19.48 cmd v +0.086 w +0.48
+   101	  19.52 AMCL (0.116,0.876) -104°
+   102	  19.53 cmd v +0.089 w +0.48
+   103	  19.56 odom (+0.615,+0.567)  -177° v +0.082 w +0.46
+   104	  19.58 cmd v +0.076 w +0.48
+   105	  19.63 cmd v +0.068 w +0.48
+   106	  19.69 cmd v +0.067 w +0.48
+   107	  19.72 AMCL (0.077,0.858) -98°
+   108	  19.73 cmd v +0.069 w +0.48
+   109	  19.76 odom (+0.599,+0.566)  -172° v +0.067 w +0.43
+   110	  19.78 cmd v +0.075 w +0.48
+   111	  19.81 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.15424273307438252, y=0.8421538821233
+   112	  19.83 cmd v +0.078 w +0.48
+   113	  19.88 cmd v +0.072 w +0.48
+   114	  19.93 cmd v +0.068 w +0.48
+   115	  19.98 cmd v +0.069 w +0.48
+   116	  19.99 odom (+0.583,+0.562)  -165° v +0.063 w +0.47
+   117	  20.02 AMCL (0.056,0.828) -91°
+   118	  20.03 cmd v +0.073 w +0.48
+   119	  20.08 cmd v +0.065 w +0.48
+   120	  20.13 cmd v +0.060 w +0.48
+   121	  20.18 cmd v +0.061 w +0.48
+   122	  20.21 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.13023882533731823, y=0.8171777448431
+   123	  20.22 AMCL (0.032,0.816) -85°
+   124	  20.23 cmd v +0.065 w +0.48
+   125	  20.23 odom (+0.568,+0.557)  -158° v +0.063 w +0.51
+   126	  20.28 cmd v +0.072 w +0.48
+   127	  20.33 cmd v +0.076 w +0.48
+   128	  20.38 cmd v +0.062 w +0.48
+   129	  20.43 cmd v +0.055 w +0.48
+   130	  20.46 odom (+0.554,+0.551)  -153° v +0.072 w +0.36
+   131	  20.48 cmd v +0.056 w +0.48
+   132	  20.52 AMCL (0.016,0.801) -78°
+   133	  20.53 cmd v +0.059 w +0.48
+   134	  20.58 cmd v +0.050 w +0.57
+   135	  20.64 cmd v +0.000 w +0.59
+   136	  20.66 odom (+0.544,+0.545)  -148° v +0.049 w +0.46
+   137	  20.69 cmd v +0.000 w +0.62
+   138	  20.73 cmd v +0.000 w +0.78
+   139	  20.78 cmd v +0.000 w +0.77
+   140	  20.81 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.08571311761740302, y=0.7856669761064
+   141	  20.82 AMCL (0.019,0.788) -71°
+   142	  20.83 cmd v +0.000 w +0.80
+   143	  20.88 cmd v +0.000 w +0.86
+   144	  20.89 odom (+0.541,+0.543)  -139° v +0.006 w +0.88
+   145	  20.93 cmd v +0.000 w +1.00
+   146	  21.02 AMCL (0.011,0.793) -65°
+   147	  21.10 odom (+0.541,+0.543)  -128° v +0.002 w +0.95
+   148	  21.18 cmd v +0.120 w +0.14
+   149	  21.22 AMCL (0.011,0.782) -55°
+   150	  21.23 cmd v +0.120 w +0.06
+   151	  21.28 cmd v +0.120 w -0.09
+   152	  21.30 odom (+0.539,+0.539)  -118° v +0.067 w +0.72
+   153	  21.33 cmd v +0.120 w -0.15
+   154	  21.38 cmd v +0.120 w -0.06
+   155	  21.41 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.034863806746490644, y=0.773643477639
+   156	  21.42 AMCL (0.011,0.778) -46°
+   157	  21.43 cmd v +0.120 w +0.03
+   158	  21.48 cmd v +0.120 w +0.07
+   159	  21.53 odom (+0.528,+0.517)  -117° v +0.117 w +0.07
+   160	  21.53 cmd v +0.120 w +0.06
+   161	  21.58 cmd v +0.120 w +0.05
+   162	  21.63 cmd v +0.120 w +0.04
+   163	  21.68 cmd v +0.120 w -0.05
+   164	  21.73 odom (+0.517,+0.495)  -116° v +0.123 w +0.06
+   165	  21.81 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.06523459810481791, y=0.7454473408702
+   166	  21.88 cmd v +0.120 w +0.01
+   167	  21.93 cmd v +0.120 w +0.06
+   168	  21.93 odom (+0.507,+0.474)  -117° v +0.123 w -0.01
+   169	  21.98 cmd v +0.120 w +0.09
+   170	  22.08 cmd v +0.120 w +0.19
+   171	  22.13 cmd v +0.120 w +0.28
+   172	  22.13 odom (+0.496,+0.453)  -116° v +0.120 w +0.11
+   173	  22.18 cmd v +0.120 w +0.30
+   174	  22.22 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.08915404969679436, y=0.7072215237874
+   175	  22.23 cmd v +0.120 w +0.25
+   176	  22.28 cmd v +0.120 w +0.31
+   177	  22.33 cmd v +0.120 w +0.35
+   178	  22.36 odom (+0.484,+0.427)  -113° v +0.118 w +0.22
+   179	  22.38 cmd v +0.120 w +0.39
+   180	  22.43 cmd v +0.111 w +0.37
+   181	  22.49 cmd v +0.101 w +0.34
+   182	  22.53 cmd v +0.097 w +0.32
+   183	  22.56 odom (+0.476,+0.406)  -109° v +0.103 w +0.32
+   184	  22.58 cmd v +0.088 w +0.30
+   185	  22.62 AMCL (0.088,0.694) -41°
+   186	  22.63 cmd v +0.084 w +0.28
+   187	  22.69 cmd v +0.080 w +0.26
+   188	  22.74 cmd v +0.080 w +0.27
+   189	  22.78 cmd v +0.080 w +0.26
+   190	  22.80 odom (+0.470,+0.385)  -105° v +0.090 w +0.35
+   191	  22.81 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.1340118090650355, y=0.66493184261846
+   192	  22.83 cmd v +0.080 w +0.25
+   193	  22.83 cmd v +0.000 w +0.00
+   194	  23.03 AMCL (0.101,0.698) -34°
+   195	  23.04 odom (+0.468,+0.375)  -102° v +0.009 w +0.08
+   196	  23.22 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.14296886625207225, y=0.6593763960438
+   197	  23.26 odom (+0.468,+0.375)  -102° v +0.001 w -0.01
+   198	  23.46 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   199	  23.67 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   200	  23.82 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.11852090625015954, y=0.6711140142692
+   201	  23.91 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   202	  24.13 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   203	  24.36 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   204	  24.42 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.10346029222204361, y=0.6965283963635
+   205	  24.56 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   206	  24.77 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   207	  25.00 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   208	  25.04 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.10346029222204361, y=0.6965283963635
+   209	  25.23 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   210	  25.43 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   211	  25.61 state fleet_interfaces.msg.RobotState(robot_id='pode3', pose=geometry_msgs.msg.Pose2D(x=0.10346029222204361, y=0.6965283963635
+   212	  25.63 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+   213	  25.86 odom (+0.468,+0.375)  -102° v +0.000 w +0.00
+
+ succeeded in 0ms:
+     1	[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-14-14-44-40-426188-raspi-20033
+     2	[INFO] [launch]: Default logging verbosity is set to INFO
+     3	[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+     4	[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+     5	[INFO] [robot_state_publisher-1]: process started with pid [20072]
+     6	[INFO] [joint_state_publisher-2]: process started with pid [20073]
+     7	[INFO] [sllidar_node-3]: process started with pid [20074]
+     8	[INFO] [bringup-4]: process started with pid [20075]
+     9	[INFO] [battery_publisher-5]: process started with pid [20076]
+    10	[INFO] [cmd_watchdog-6]: process started with pid [20077]
+    11	[INFO] [component_container_isolated-7]: process started with pid [20078]
+    12	[INFO] [plan_keep-8]: process started with pid [20079]
+    13	[INFO] [peer_obstacles-9]: process started with pid [20080]
+    14	[INFO] [pode_fsm_node-10]: process started with pid [20081]
+    15	[robot_state_publisher-1] [INFO] [1797227087.914108492] [pode3.robot_state_publisher]: Robot initialized
+    16	[sllidar_node-3] [INFO] [1797227087.914255546] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+    17	[sllidar_node-3] [INFO] [1797227088.433349699] [pode3.sllidar_node]: SLLidar S/N: 514DE0F8C2E29AD2C1819FF5A2FC4E1E
+    18	[sllidar_node-3] [INFO] [1797227088.433473216] [pode3.sllidar_node]: Firmware Ver: 1.02
+    19	[sllidar_node-3] [INFO] [1797227088.433511104] [pode3.sllidar_node]: Hardware Rev: 18
+    20	[sllidar_node-3] [INFO] [1797227088.434107617] [pode3.sllidar_node]: SLLidar health status : 0
+    21	[sllidar_node-3] [INFO] [1797227088.434239616] [pode3.sllidar_node]: SLLidar health status : OK.
+    22	[sllidar_node-3] [INFO] [1797227088.663658602] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+    23	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+    24	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+    25	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+    26	[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+    27	[cmd_watchdog-6] [INFO] [1797227092.631066929] [cmd_watchdog]: watching /pode3/cmd_vel
+    28	[joint_state_publisher-2] [INFO] [1797227094.244558304] [pode3.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+    29	[joint_state_publisher-2] [INFO] [1797227094.631511931] [pode3.joint_state_publisher]: Got description, configuring robot
+    30	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+    31	[bringup-4] [INFO] [1797227095.197041065] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+    32	[bringup-4] [INFO] [1797227095.216671518] [pode3.pinky_bringup]: Wheel radius: 0.027
+    33	[bringup-4] [INFO] [1797227095.225554893] [pode3.pinky_bringup]: Wheel separation: 0.0961
+    34	[bringup-4] [INFO] [1797227095.235184335] [pode3.pinky_bringup]: 1. Opening serial port...
+    35	[bringup-4] [INFO] [1797227095.246861886] [pode3.pinky_bringup]: 2. Initializing motors...
+    36	[bringup-4] [INFO] [1797227096.284821705] [pode3.pinky_bringup]: Waiting for motors to be ready...
+    37	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+    38	[bringup-4] [INFO] [1797227097.292168956] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+    39	[bringup-4] [INFO] [1797227097.298369876] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+    40	[bringup-4] [INFO] [1797227097.309715967] [pode3.pinky_bringup]: Initial Encoder read: L=2012, R=2863. Controller is responsive.
+    41	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+    42	[bringup-4] [INFO] [1797227097.623069638] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+    43	[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 11 s, /pode3/lifecycle_manager_navigation waits
+    44	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+    45	[pode_fsm_node-10] [INFO] [1797227099.363654671] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+    46	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+    47	[pode_fsm_node-10] [INFO] [1797227100.825010971] [pode3.pode_fsm]: pode_fsm for pode3 ready
+    48	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+    49	[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 14.1 s, starting /pode3/lifecycle_manager_navigation
+    50	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+    51	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+    52	[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+    53	[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+    54	[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+    55	[component_container_isolated-7] [WARN] [1797227115.316520676] [pode3.controller_server]: Parameter controller_server.verbose not found
+    56	[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+    57	[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+    58	[pode_fsm_node-10] [INFO] [1797227119.260974563] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+    59	[pode_fsm_node-10] [INFO] [1797227122.132637767] [pode3.pode_fsm]: start pose trusted: score 0.93 over 69 beams at (0.64, 0.10, 90 deg)
+    60	[component_container_isolated-7] [WARN] [1797227958.819464850] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+    61	[component_container_isolated-7] [WARN] [1797227959.679764532] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8069 Hz.
+    62	[component_container_isolated-7] [WARN] [1797227959.733917974] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5331 Hz.
+    63	[component_container_isolated-7] [WARN] [1797227961.097861527] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=28.01 p95=28.01 max=28.01 over_slow=0 window_s=845.8 slow_ms=50.0 total_n=1
+    64	[component_container_isolated-7] [WARN] [1797227961.104854214] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.1536 Hz.
+    65	[component_container_isolated-7] [WARN] [1797227962.659258398] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6315 Hz.
+    66	[component_container_isolated-7] [WARN] [1797227962.740829929] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.2897 Hz.
+    67	[component_container_isolated-7] [WARN] [1797227963.045780697] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3689 Hz.
+    68	[component_container_isolated-7] [WARN] [1797227965.554632167] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.0904 Hz.
+    69	[component_container_isolated-7] [WARN] [1797227966.740800789] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.6752 Hz.
+    70	[component_container_isolated-7] [WARN] [1797227967.726411438] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.0959 Hz.
+    71	[pode_fsm_node-10] [INFO] [1797227967.902767901] [pode3.pode_fsm]: goal ended: SUPERSEDED
+    72	[pode_fsm_node-10] [INFO] [1797227969.732155511] [pode3.pode_fsm]: goal ended: SUPERSEDED
+    73	[component_container_isolated-7] [ERROR] [1797227969.802849654] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+    74	[bringup-4] [WARN] [1797227976.578559800] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+    75	[pode_fsm_node-10] [INFO] [1797227999.690692417] [pode3.pode_fsm]: goal ended: SUPERSEDED
+    76	[bringup-4] [WARN] [1797228005.317973787] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+    77	[component_container_isolated-7] [WARN] [1797228022.862660427] [pode3.planner_server]: GridBased plugin failed to plan from (0.14, 0.66) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+    78	[component_container_isolated-7] [WARN] [1797228022.862884832] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+    79	[bringup-4] [WARN] [1797228023.145788806] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+    80	[component_container_isolated-7] [WARN] [1797228023.190858675] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+    81	[component_container_isolated-7] [WARN] [1797228023.650122573] [pode3.planner_server]: GridBased plugin failed to plan from (0.12, 0.67) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+    82	[component_container_isolated-7] [WARN] [1797228023.650335978] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+    83	[pode_fsm_node-10] [INFO] [1797228023.888940093] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+    84	[component_container_isolated-7] [WARN] [1797228024.046445341] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+    85	[component_container_isolated-7] [WARN] [1797228024.657054160] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+    86	[component_container_isolated-7] [WARN] [1797228024.657273603] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+    87	[component_container_isolated-7] [WARN] [1797228025.014541570] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+    88	[component_container_isolated-7] [WARN] [1797228025.658282862] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+    89	[component_container_isolated-7] [WARN] [1797228025.658498564] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+    90	[pode_fsm_node-10] [INFO] [1797228025.921549650] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+    91	[component_container_isolated-7] [WARN] [1797228030.743777349] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+    92	[component_container_isolated-7] [WARN] [1797228030.744004939] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+    93	[component_container_isolated-7] [WARN] [1797228031.117787587] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+    94	[component_container_isolated-7] [WARN] [1797228031.659674596] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+    95	[component_container_isolated-7] [WARN] [1797228031.659868353] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+    96	[component_container_isolated-7] [WARN] [1797228032.032734178] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+    97	[component_container_isolated-7] [WARN] [1797228032.660903871] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+    98	[component_container_isolated-7] [WARN] [1797228032.661128276] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+    99	[component_container_isolated-7] [WARN] [1797228033.004006187] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+   100	[component_container_isolated-7] [WARN] [1797228033.649254538] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+   101	[component_container_isolated-7] [WARN] [1797228033.649436444] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+   102	[pode_fsm_node-10] [INFO] [1797228036.271160926] [pode3.pode_fsm]: goal ended: CANCELED
+   103	[pode_fsm_node-10] [INFO] [1797228036.335896963] [pode3.pode_fsm]: navigate_to_pose #2 canceled: 208 
+   104	[bringup-4] [WARN] [1797228036.612456816] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+
+ succeeded in 0ms:
+## HEAD (no branch)
+
+exec
+/bin/bash -lc "nl -ba /home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml | sed -n '85,149p'" in /home/ane/ros2camp
+ succeeded in 0ms:
+    85	    # 관제가 보내는 로봇별 속도 제한 토픽(버전 2에서 씀). 지우지 않는다
+    86	    speed_limit_topic: speed_limit
+    87	    enable_stamped_cmd_vel: false
+    88	    publish_zero_velocity: true
+    89	    progress_checker_plugins: ["progress_checker"]
+    90	    goal_checker_plugins: ["general_goal_checker", "retreat_goal_checker",
+    91	                           "free_heading_goal_checker"]
+    92	    controller_plugins: ["FollowPath", "FollowPathThrough", "FollowPathReverse", "FollowPathGoal"]
+    93	    progress_checker:
+    94	      plugin: "nav2_controller::SimpleProgressChecker"
+    95	      required_movement_radius: 0.05
+    96	      movement_time_allowance: 10.0
+    97	    general_goal_checker:
+    98	      stateful: true
+    99	      plugin: "nav2_controller::SimpleGoalChecker"
+   100	      xy_goal_tolerance: 0.05  # 관제 도착 허용치(0.15 m)보다 작게
+   101	      yaw_goal_tolerance: 0.12
+   102	    # 모든 후진(FollowPathReverse, 물러나기)용: 끝 방향은 보지 않고 위치만 좁게 본다(reverse_goal_checker_id).
+   103	    retreat_goal_checker:
+   104	      stateful: true
+   105	      plugin: "nav2_controller::SimpleGoalChecker"
+   106	      xy_goal_tolerance: 0.02
+   107	      yaw_goal_tolerance: 3.2
+   108	    # 다음 조각이 Nav2 goal인 고정 경로용: 끝 방향을 맞추지 않아 불필요한 제자리 회전을 없앤다(free_heading_goal_checker_id).
+   109	    free_heading_goal_checker:
+   110	      stateful: true
+   111	      plugin: "nav2_controller::SimpleGoalChecker"
+   112	      xy_goal_tolerance: 0.05
+   113	      yaw_goal_tolerance: 3.2
+   114	    FollowPath:
+   115	      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+   116	      desired_linear_vel: 0.12  # 순항 속도 (m/s)
+   117	      # 앞보기는 속도에 비례한다(0.8초 앞, 0.10~0.25 m). 곡률 규칙이 반지름 0.10 m 호에서 속도를 낮춘다.
+   118	      lookahead_dist: 0.10  # 속도 비례를 켜서 쓰지 않는다
+   119	      min_lookahead_dist: 0.10
+   120	      max_lookahead_dist: 0.25
+   121	      lookahead_time: 0.8
+   122	      use_velocity_scaled_lookahead_dist: true
+   123	      rotate_to_heading_angular_vel: 1.0
+   124	      transform_tolerance: 0.2
+   125	      min_approach_linear_velocity: 0.08
+   126	      # 고정 경로가 짧아(0.14~0.40 m) 끝 0.10 m 앞부터만 줄인다. FollowPathReverse도 같은 값이다.
+   127	      approach_velocity_scaling_dist: 0.10
+   128	      use_collision_detection: true
+   129	      max_allowed_time_to_collision_up_to_carrot: 0.6  # 충돌 검사 앞보기 시간 (s)
+   130	      use_regulated_linear_velocity_scaling: true
+   131	      use_fixed_curvature_lookahead: false
+   132	      curvature_lookahead_dist: 0.6
+   133	      use_cost_regulated_linear_velocity_scaling: true
+   134	      regulated_linear_scaling_min_radius: 0.25
+   135	      regulated_linear_scaling_min_speed: 0.05
+   136	      # 꺾이는 곳을 반지름 0.10 m 호로 보내므로 호 위에서 서서 돌지 않게 0.70 rad로 둔다. 후진은 BackUp이 맡는다.
+   137	      use_rotate_to_heading: true
+   138	      allow_reversing: false
+   139	      rotate_to_heading_min_angle: 0.70
+   140	      max_angular_accel: 3.2
+   141	      max_robot_pose_search_dist: 1.4875
+   142	      # RPP가 inscribed 반지름(0.06 m) 이상을 읽으므로, 경로 옆 상자가 속도를 최저로 묶지 않게 0.05로 둔다.
+   143	      cost_scaling_dist: 0.05
+   144	      cost_scaling_gain: 1.5
+   145	      inflation_cost_scaling_factor: 3.0
+   146	      interpolate_curvature_after_goal: false
+   147	      use_cancel_deceleration: false
+   148	      cancel_deceleration: 3.2
+   149	    # 0.5 m 잠금 경계에서 끝나는 경로용(through_controller_id). FollowPath의 복사본이고 approach 거리만 0.05 m로 다르다.
+
+exec
+/bin/bash -lc "rg -n 'pode3-30|15:00:1|O_OUT|clean_route_legs' /home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl" in /home/ane/ros2camp
+ succeeded in 0ms:
+1:{"recorded": true, "robots": ["pode2", "pode1", "pode3"], "cleaners": ["pode2"], "params": {"basket_capacity": 4, "robot_radius_m": 0.08, "release_margin_extra_m": 0.05, "release_distance_m": 0.2, "release_confirm_samples": 3, "lane_error_warn_m": 0.15, "move_retry_limit": 2, "move_retry_wait_s": 2.0, "arrival_tolerance_m": 0.15, "arrival_settle_s": 1.0, "startup_wait_s": 10.0, "comm_timeout_s": 3.0, "heartbeat_period_s": 0.5, "heartbeat_timeout_s": 1.5, "recover_check_s": 1.0, "arm_cancel_wait_s": 5.0, "robot_timeout_settle_s": 30.0, "arm_retry_wait_s": 2.0, "fill_timeout_s": 1200.0, "swap_timeout_s": 60.0, "cancel_retry_s": 1.0, "cancel_warn_after": 38, "report_retry_s": 1.0, "zone_wait_warn_s": 60.0, "deadlock_grace_s": 5.0, "score_same_call": -4.0, "score_distance_weight": 0.91, "priority_at_station": 200, "priority_has_cargo": 100, "input_pose_margin_m": 1.0, "stall_s": 12.0, "stall_move_m": 0.05, "dock_stall_s": 130.0, "blocked_mark_s": 10.0, "blocked_timeout_s": 60.0, "blocked_reset_m": 0.3, "blocked_reset_s": 20.0, "idle_watch_s": 10.0, "battery_low_pct": 0.0, "battery_charged_pct": 80.0, "dispatch_retry_wait_s": 2.0, "dispatch_retry_limit": 3, "self_recovery_limit_s": 45.0, "traffic_mode": "zones", "nav_speed_mps": 0.12, "nav_eta_speed_ratio": 1.0, "follow_speed_mps": 0.12, "retreat_speed_mps": 0.05, "nav_pass_m": 0.12, "nav_turn_rps": 1.0, "nav_goal_tolerance_m": 0.05, "footprint_radius_m": 0.085, "release_margin_m": 0.05, "zone_clear_m": 0.0, "node_clear_m": 0.2, "lane_follow_gap_s": 4.0, "lane_hysteresis_s": 5.0, "lane_handover_s": 30.0, "dock_wait_estimate_s": 30.0, "blocked_retry_s": 60.0, "near_m": 0.3, "near_stuck_s": 5.0, "outside_zone_m": 0.05, "outside_zone_samples": 5, "pose_jump_window_s": 2.0, "pose_jump_m": 0.15, "pose_jump_quiet_s": 5.0, "redock_wait_s": 10.0, "lost_dock_reach_m": 0.15, "lost_dock_yaw_deg": 15.0, "retreat_clear_m": 0.2, "use_order_model": true, "dock_front": false, "lookahead_s": 2.0, "standby_lookahead_s": 0.5, "comm_base_hold_extra_s": 3.0, "comm_loss_policy": "stop", "silent_limit_s": 60.0, "start_limit_s": 5.0, "blocked_by_position": true, "obstacle_look_m": 0.3, "check_range_m": 0.6, "check_radius_m": 0.1, "check_interval_s": 5.0, "clear_confirm": 2, "blocked_retry_max_s": 300.0, "plan_split": false, "dock_exit_replan": true, "report_max_in_flight": 4, "report_retry_max_s": 10.0, "clean_reach_m": 0.18, "clean_blocked_s": 2.0, "clean_retry_s": 5.0, "clean_defer_limit": 3, "clean_detour_margin_m": 0.2, "clean_block_look_m": 0.5, "clean_conflict_reach_m": 0.18, "clean_hold_check": "all", "clean_base_check": "all", "clean_conflict_ahead_m": 1.0, "clean_yield_band_m": 0.3, "clean_yield_margin_m": 0.05, "clean_band_from_plan": true, "clean_plan_max_age_s": 60.0, "clean_plan_off_m": 0.15, "clean_yield_near_m": 0.3, "clean_yield_wait_s": 10.0, "clean_stuck_s": 5.0, "clean_wait_max_s": 20.0, "clean_wait_check_s": 1.0, "clean_backup_max_m": 0.3, "clean_tuck_rows": 3, "clean_tuck_clear_m": 0.05, "clean_tuck_wait_s": 30.0, "clean_tuck_lane_m": 0.3, "clean_edge_every": 0, "clean_edge_corner_radius_m": 0, "clean_max_laps": 1, "clean_wait_run_mode": false, "clean_wait_first_order": false, "bridge_reply_limit_s": 3.0, "bridge_retry_first_s": 1.0, "bridge_retry_max_s": 10.0, "bridge_max_in_flight": 4, "skip_cancel_before_move": false, "eta_from_plan": true, "queue_spot_wait": false, "queue_spot_soon_s": 10.0, "queue_spot_wait_max_s": 20.0, "swap_timeout_by_arm": {}, "clean_avoid": true, "clean_avoid_look_m": 0.2, "clean_avoid_margin_m": 0.03, "clean_avoid_map_age_s": 3.0, "clean_avoid_costmap_topic": "/{robot}/global_costmap/costmap", "clean_avoid_detour_half_m": 0.0, "clean_route_legs": true}, "map": "# \ubc30\uce58 v7: \ubcbd \uc548\ucabd 1.98 x 0.98 m \uacbd\uae30\uc7a5. \uc9c4\uc5f4\ub300 3\uac1c\uc640 \ucda9\uc804 \uce78\ub9c9\uc774 2\uac1c.\n# \uae09\ud589 \uc904\uc740 y 0.882\uc774\uace0 \uc9c0\ub3c4 \ubcbd\uc740 0.98\uc774\ub2e4. \uc9c4\uc5f4\ub300 \uc11c\ucabd HALL \ub760\ub294 x 0.598\uae4c\uc9c0\ub9cc \ub298\ub9b0\ub2e4.\n#\n#   y\n#  0.98 +-------------+-----------------------------------+----------+\n#       |  O OUT_DOCK | O_X          EXPRESS  <-----------|      J_E |  \uae09\ud589 \uc904 y 0.882, O_X \uae09\ud589 \uc11c\ucabd \ub05d \ub300\uae30\n# 0.785 +-------------+      +============================+          |  \uc9c4\uc5f4\ub300 A y 0.754~0.794, x 0.654~1.574\n#       |                    |          \uc9c4\uc5f4\ub300 A          |     W_X  |  (1.803, 0.845) \uc6d0\ud638 \uc704, \uae09\ud589 \ub4e4\uba38\ub9ac\n# 0.754 |                    +============================+          |\n#       | O_OUT    O_IN            \uac00\uc6b4\ub370 \ud1b5\ub85c                   M_E    |  y 0.64 \ucd9c\uace0\uc758 \ub450 \uc810, M_E y 0.55\n#       |                                                         [W]|  WORK (1.887, 0.495), \ubd81\ucabd \ubcf4\uae30\n# 0.404 |                +===========+   \ud2c8   +===========+          |  \uc9c4\uc5f4\ub300 y 0.364~0.404, x 0.704~1.014, 1.264~1.574\n#       | E-1   E-2   E-3          \ub0a8\ucabd \ud1b5\ub85c                       Q1 |  y 0.24~0.26, \uce78 \uc785\uad6c\uc640 \uc904 \uc55e\uc790\ub9ac\n#       | P-1 | P-2 | P-3                                  Q2  -^    |  y 0.10 \ucda9\uc804 \uce78, y 0.15 \uc904 \uc785\uad6c\n#  0    +-----+-----+-----+--------------------------------------------+\n#       0    0.25  0.51                                       1.574 1.78  1.98  x\n#\n# \uad6c\uc5ed: \uae09\ud589 \ub760(EXPRESS)\uc640 \ub3c4\ud06c(WORK_DOCK, OUT_DOCK)\ub9cc \uc7a0\uadf8\uace0 HALL\uc774 \ub098\uba38\uc9c0 \ubc14\ub2e5 \uc804\ubd80\ub2e4.\n# HALL\uc5d0\uc11c \ub85c\ubd07\ub07c\ub9ac\ub294 Nav2\uac00 \ud53c\ud558\ubbc0\ub85c peer_obstacles\ub97c \ucf1c\uc57c \ud55c\ub2e4(\uc2e4\ubb3c nav2.launch.py \uae30\ubcf8\uac12\uc740 false).\n# \ud750\ub984: \ucda9\uc804 \uce78 -> \uc785\uad6c E -> \ub0a8\ucabd \ud1b5\ub85c -> \uc904 \uc785\uad6c Q2 -> \uc55e\uc790\ub9ac Q1 -> WORK -> \ubd81\ucabd W_X -> \uae09\ud589 -> O_X -> OUTBOUND -> O_OUT.\n# \ucd9c\uace0\uac00 \ub9c9\ud788\uba74 W -> M_E -> O_IN -> OUTBOUND \uc6b0\ud68c\ub85c\ub97c \uc4f4\ub2e4. \uc11c\ub294 \uc9c0\uc810\uc740 \ub3c4\ud06c\uc640 \uae09\ud589 \ub760\uc5d0\uc11c 0.135 \uc774\uc0c1 \ub5a8\uc5b4\ub728\ub9b0\ub2e4.\nname: arena_v7\nbounds: [0.0, 0.0, 1.98, 0.98]\n# \uc88c\ud45c\ub294 \ubcbd \uc544\ub798 \ub2e8\ucc28 \uba74 \uae30\uc900\uc774\ub2e4(bounds 0.98 x 1.98). lidar \ub192\uc774\uc758 \ubcbd \uba74\uc740 \ub2e8\ucc28\ubcf4\ub2e4 0.006 \ubc14\uae65\uc774\uace0, 1 cm \uc9c0\ub3c4\uc5d0\uc11c\ub294 \uac19\uc740 \ubcbd \uce78\uc5d0 \ub4e0\ub2e4.\n# 2026-11-25 \uc904\uc790(lidar \ub192\uc774, \ubcbd \uba74\uc5d0\uc11c, \ub2e8\ucc28 0.006\uc744 \ube7c\uc11c \ub123\uc74c): \ub0a8\ucabd \ud1b5\ub85c 0.37, \uac00\uc6b4\ub370 \ud1b5\ub85c 0.35, \ub450\uaed8 0.04, \uae09\ud589 \uc57d 0.20,\n# \uc9c4\uc5f4\ub300 A \uc11c\ucabd \ub05d 0.66, \ub0a8\ucabd \uc11c\ucabd \uc9c4\uc5f4\ub300 \uc11c\ucabd \ub05d 0.71, \ub0a8\ucabd \uc9c4\uc5f4\ub300 \uae38\uc774 0.31, \ud2c8 0.25. A\uc640 \ub0a8\ucabd \ub3d9\ucabd \uc9c4\uc5f4\ub300 \ub3d9\ucabd \ub05d\uc740 \ud55c \uc904.\nshelves:\n  - [0.654, 0.754, 1.574, 0.794]     # \ubd81\ucabd \uae34 \uc9c4\uc5f4\ub300 A(\uae09\ud589 \ub0a8\ucabd)\n  - [0.704, 0.364, 1.014, 0.404]     # \ub0a8\ucabd \uc9c4\uc5f4\ub300, \uc11c\ucabd\n  - [1.264, 0.364, 1.574, 0.404]     # \ub0a8\ucabd \uc9c4\uc5f4\ub300, \ub3d9\ucabd\n  # \ucda9\uc804 \uce78\ub9c9\uc774. 5 cm \uc9c0\ub3c4 \uce78 \uacbd\uacc4\uc5d0 \uac78\uccd0\ub3c4 \uce78\uc744 \ub2e4 \uce60\ud55c\ub2e4(\uc704\uce58 \ucd94\uc815\uc740 1 cm \uc9c0\ub3c4\ub97c \uc4f4\ub2e4)\n  - [0.24, 0.0, 0.26, 0.10]\n  - [0.50, 0.0, 0.52, 0.10]\n# \uc2dc\ubbac \uc804\uc6a9 \uc9c4\uc5f4\ub300(shelves\uc640 \uac19\uc740 \uc21c\uc11c, \uac19\uc740 \uac1c\uc218). \uc9c0\uae08\uc740 shelves\uc640 \uac19\ub2e4.\nsim_shelves:\n  - [0.654, 0.754, 1.574, 0.794]\n  - [0.704, 0.364, 1.014, 0.404]\n  - [1.264, 0.364, 1.574, 0.404]\n  - [0.24, 0.0, 0.26, 0.10]\n  - [0.50, 0.0, 0.52, 0.10]\n# Nav2 \uacc4\ud68d\ub9cc \ub9c9\ub294 \uc0ac\uac01\ud615(\uad6c\uc5ed\uc774 \uc544\ub2c8\ub77c \uc950\uc9c0 \uc54a\ub294\ub2e4). \uce78\ub9c9\uc774 1, 2 \uc704 \ub05d\uc744 \uae01\uc9c0 \uc54a\uac8c \ub9c9\ub294\ub2e4.\n# \ub0a8\ucabd \uc9c4\uc5f4\ub300 \uc0ac\uc774 \uac74\ub118 \ud2c8\uc740 \uc9c0\ub984\uae38\uc774\ub77c \ub9c9\uc9c0 \uc54a\ub294\ub2e4.\nkeepout_extra: [[0.19, 0.0, 0.31, 0.20], [0.45, 0.0, 0.57, 0.20]]\n# \uccad\uc18c \uc601\uc5ed. \uccad\uc18c \ub85c\ubd07\uc740 \ud55c \uc601\uc5ed\uc758 \uc904\uc744 \ub2e4 \uc4f4 \ub4a4 \ub2e4\uc74c \uc601\uc5ed\uc73c\ub85c \uac04\ub2e4. \uc5b4\ub290 \uc0ac\uac01\ud615\uc5d0\ub3c4 \ub4e4\uc9c0 \uc54a\uc740 \ubc14\ub2e5\uc740 \ub9c8\uc9c0\ub9c9 \uc601\uc5ed\uc774 \ub41c\ub2e4.\nclean_regions:\n  - [0.0, 0.0, 0.65, 0.98]     # \uc9c4\uc5f4\ub300 \uc11c\ucabd \ub113\uc740 \uacf3\n  - [0.65, 0.3675, 1.98, 0.98] # \uc704 \ud1b5\ub85c(\uac00\uc6b4\ub370 \ud1b5\ub85c)\n  - [0.65, 0.0, 1.98, 0.3675]  # \uc544\ub798 \ud1b5\ub85c(\ub0a8\ucabd \ud1b5\ub85c)\nzones:\n  # \ub113\uc740 \ubc14\ub2e5 \uc804\ubd80. \uc9c4\uc5f4\ub300 \uc790\ub9ac\ub294 \uc5b4\ub290 \uad6c\uc5ed\ub3c4 \uc544\ub2c8\ub2e4\n  HALL:\n    kind: shared\n    capacity: 3\n    rects: [[0.0, 0.0, 1.98, 0.395], [0.0, 0.395, 1.78, 0.63], [0.0, 0.63, 1.98, 0.754],\n            [0.0, 0.754, 0.42, 0.785], [0.42, 0.754, 0.598, 0.794], [1.574, 0.754, 1.98, 0.77],\n            [0.42, 0.794, 0.50, 0.98]]\n  # \ub3c4\ud06c\uc640 \uae09\ud589 \uad6c\uc5ed. W\uc5d0 \uc120 \ub85c\ubd07\uc740 HALL \ud55c \uc790\ub9ac\ub97c \uc954\ub2e4\n  WORK_DOCK: {kind: dock, rects: [[1.78, 0.395, 1.98, 0.63]]}\n  J_E: {kind: dock, rects: [[1.574, 0.77, 1.98, 0.98]]}             # \uae09\ud589 \ub3d9\ucabd \uc785\uad6c, \ud55c \ub300\n  EXPRESS: {kind: lane, capacity: 2, rects: [[0.50, 0.794, 1.574, 0.98]]}\n  # 12-14: O\uc5d0 \uc120 \ubab8(x 0.20~0.37, y 0.80~0.97)\uacfc \uae09\ud589 \uc904\ub85c \ub4e4\uc5b4\uc624\ub294 \ubab8\ub9cc \ub0a8\uacbc\ub2e4(\uc804 [0.0, 0.765, 0.50, 0.98]).\n  # \ub0a8\ucabd \ub05d\uc740 O\uc5d0\uc11c HALL\uae4c\uc9c0 0.10\uc774 \ub0a8\ub294 0.785, \ub3d9\ucabd \ub05d\uc740 O \ubab8 \ub3d9\ucabd \ub05d + 5 cm. \ub3d9\ucabd\uc758 \ube48 \ub760(x 0.42~0.50)\ub294 HALL\uc774\ub2e4.\n  # \ub098\uac00\ub294 \ub85c\ubd07\uc774 2 cm \uc77c\ucc0d \ub193\uace0, \ub300\uae30 \ub85c\ubd07\uc740 5 cm \uac00\uae4c\uc774 \uc120\ub2e4(O_X\ub294 \uc9c4\uc5f4\ub300 A \uc11c\ucabd \ub05d \uc704\uae4c\uc9c0\ub9cc)\n  OUT_DOCK: {kind: dock, rects: [[0.0, 0.785, 0.42, 0.98]]}\n# \ub3c4\ud0b9 \ub9c8\ucee4(S7-2 \u00b7 3 \u00b7 4). \ub9c8\ucee4 \uc790\ub9ac\uc640 \uac70\ub9ac \uc22b\uc790\ub294 \uc5ec\uae30\uc11c\ub9cc \uace0\uce5c\ub2e4.\n# \ub3c4\ud06c \uc790\ub9ac(W \u00b7 O \u00b7 P-n)\ub294 \ub3c4\ud0b9\uc774 \ub05d\ub098\ub294 \uc790\ub9ac\uc774\uace0, \uc55e \uc790\ub9ac(front)\ub294 \ub85c\ubd07\uc774 \uc11c\uc11c \ub9c8\ucee4\ub97c \uc815\uba74\uc73c\ub85c \ubcf4\ub294 \uc790\ub9ac\ub2e4.\n# \ub458 \ub2e4 \uc774 \ud45c\ub85c \uacc4\uc0b0\ud574 nodes\uc5d0 \ub354\ud55c\ub2e4(nodes\uc5d0\ub294 \uc801\uc9c0 \uc54a\ub294\ub2e4). \uad00\uc81c\ub294 \uc55e \uc790\ub9ac\uae4c\uc9c0 \uac00\uc11c \ub9c8\ucee4 \ucabd\uc73c\ub85c \ub3c8 \ub4a4 Dock\uc744 \ubd80\ub978\ub2e4.\n# \uac70\ub9ac\ub294 \ub3c4\ud0b9 \ub178\ub4dc(pode_dock dock.yaml) \uae30\ubcf8\uac12\uc774\ub2e4. \ub3c4\ud0b9 \ub178\ub4dc \uac12\uc774 \ubc14\ub00c\uba74 \uc5ec\uae30\ub97c \uac19\uc774 \uace0\uce5c\ub2e4.\ndock_markers:\n  camera_m: 0.033       # \uce74\uba54\ub77c\uac00 \ud68c\uc804 \uc911\uc2ec\ubcf4\ub2e4 \uc55e\uc120 \uac70\ub9ac(pinky_description: 0.020 + 0.015 cos 8\u00b0 - 0.0121 sin 8\u00b0)\n  side:                 # ID 1 \uce21\uba74 \ub3c4\ud0b9: \ub05d\uc740 \ubcbd\uc5d0\uc11c wall_m + camera_m, \uc67c\ucabd\uc73c\ub85c \ub3cc\uc544 step_m \uac04 \uc790\ub9ac\n    wall_m: 0.06        # \uce74\uba54\ub77c~\ubcbd (id1_wall_gap_m)\n    step_m: 0.03        # \ub9c8\uc9c0\ub9c9 \uc606 \uc774\ub3d9 (ID1_SIDE_EXTRA_M)\n    approach_m: 0.10    # \ub2e4\uac00\uac00\uae30 \ub05d \uce74\uba54\ub77c~\ub9c8\ucee4 (target_forward_side_m). \uc55e \uc790\ub9ac\ub294 \uc774\ubcf4\ub2e4 \uba40\uc5b4\uc57c \ud55c\ub2e4\n  park:                 # ID 2 \uc8fc\ucc28: \ub05d\uc740 \ubcbd\uc5d0\uc11c camera_m + camera_m(\uc704) - reverse_m, \ubcbd \ubc18\ub300\ucabd\uc744 \ubcf8\ub2e4\n    camera_m: 0.15      # \ub2e4\uac00\uac00\uae30 \ub05d \uce74\uba54\ub77c~\ub9c8\ucee4 (target_forward_park_m)\n    reverse_m: 0.08     # 180\u00b0 \ub3c8 \ub4a4 \ud6c4\uc9c4 (reverse_distance_m)\n  # wall: \ub9c8\ucee4\ub97c \ubd99\uc778 \ubcbd, at: \uadf8 \ubcbd\uc744 \ub530\ub77c \uc7b0 \ub9c8\ucee4 \uc911\uc2ec, front_m: \uc55e \uc790\ub9ac \ub85c\ubd07 \uc911\uc2ec~\ubcbd(\uc5c6\uc73c\uba74 front \ub178\ub4dc\ub97c \uadf8\ub300\ub85c \uc4f4\ub2e4)\n  docks:\n    W: {id: 1, kind: dock, wall: east, at: 0.465, front: W_F, front_m: 0.15}       # WORK: \ubd81\ucabd\uc73c\ub85c \uc624\ub2e4 \uc6b0\ud68c\uc804\n    O: {id: 1, kind: dock, wall: north, at: 0.315, front: O_F, front_m: 0.15}      # OUTBOUND: \uc11c\ucabd\uc73c\ub85c \uc624\ub2e4 \uc6b0\ud68c\uc804\n    P-1: {id: 2, kind: parking, wall: south, at: 0.12, front: E-1}                 # \ucda9\uc804 \uce78: \uc785\uad6c\uc5d0\uc11c \ub0a8\ucabd\uc744 \ubcf8\ub2e4\n    P-2: {id: 2, kind: parking, wall: south, at: 0.38, front: E-2}\n    P-3: {id: 2, kind: parking, wall: south, at: 0.64, front: E-3}\nnodes:\n  # \uace0\uc815 \uacbd\ub85c\uc640 \ub3c4\ud06c\ub294 \ubcbd\uc5d0\uc11c 2 cm \uc548\ucabd\uc774\ub2e4. \uae09\ud589 \uc904\uc740 \uc9c4\uc5f4\ub300 A \ubd81\ucabd \uba74\uc5d0\uc11c 0.088, \ubd81\ucabd \ubcbd\uc5d0\uc11c 0.098 \ub5a8\uc5b4\uc9c4\ub2e4(\ub760 \uac00\uc6b4\ub370 0.887\ubcf4\ub2e4 0.5 cm \ub0a8\ucabd).\n  # W (1.887, 0.495) \ubd81\ucabd \ubcf4\uae30, O (0.285, 0.887) \uc11c\ucabd \ubcf4\uae30, P-n (x, 0.103) \ubd81\ucabd \ubcf4\uae30, \uc55e \uc790\ub9ac W_F (1.83, 0.465) \u00b7 O_F (0.315, 0.83)\ub294 dock_markers\uac00 \ub9cc\ub4e0\ub2e4\n  # \uae09\ud589 \ub4e4\uba38\ub9ac: W\uc5d0\uc11c \ubd81\ucabd\uc73c\ub85c \ub098\uc640 \ub3c4\ub294 \uc6d0\ud638\uc758 50\ub3c4 \uc810. WORK_DOCK\uc5d0\uc11c 0.2 \uc774\uc0c1 \ub5a8\uc5b4\uc9c4\ub2e4.\n  W_X: {x: 1.8028, y: 0.8446, kind: pass}\n  # \ucd9c\uace0\ub85c \ub4e4\uc5b4\uac00\ub294 \uc810(O_IN)\uacfc \ub098\uac00\ub294 \uc810(O_OUT). \ub3c4\ud06c keepout \ubc16\uc774\uace0 OUT_DOCK\uc5d0\uc11c 0.135 \uc774\uc0c1\uc774\ub2e4.\n  # O_IN\uc740 \uae09\ud589\uc73c\ub85c \uc624\uc9c0 \uc54a\ub294 \ub85c\ubd07\uc758 \ucd9c\uace0 \ub300\uae30 \uc790\ub9ac\ub2e4. \uc11c\ub294 \ubc29\ud5a5\uc740 out_in \uccab \uad6c\uac04 \ubc29\ud5a5\uc774\ub2e4.\n  O_IN: {x: 0.41, y: 0.64, kind: wait, yaw_deg: 92.37}\n  # \uae09\ud589 \uc11c\ucabd \ub05d \ucd9c\uace0 \ub300\uae30 \uc790\ub9ac. \uc120 \ub85c\ubd07\uc774 \uae09\ud589\uc744 \uc950\uace0, \ucd9c\uace0\uac00 \ube44\uba74 O\ub85c \ub4e4\uc5b4\uac04\ub2e4.\n  O_X: {x: 0.66, y: 0.882, kind: wait, yaw_deg: 180}\n  O_OUT: {x: 0.18, y: 0.64, kind: fork}\n  # \uac00\uc6b4\ub370 \ud1b5\ub85c \ub3d9\ucabd \ub05d \uc6b0\ud68c \uc9c0\uc810\n  M_E: {x: 1.645, y: 0.55, kind: fork}\n  # \ub0a8\ucabd \uc9c4\uc5f4\ub300 \ud2c8 \uc544\ub798 \uc911\uac04 \uc9c0\uc810(\ud574\uacb0\uc548 B). \ub098\ub208 goal\uc5d0\ub9cc \uc4f0\uace0, \uc9c0\ub3c4 \uc774\uc74c\uc740 Q2\uc640\ub9cc \uc788\ub2e4\n  GAP_S: {x: 1.12, y: 0.22, kind: fork, yaw_deg: -7.4, via: true}\n  # WORK \ub300\uae30 \uc904: \uc55e\uc790\ub9ac Q1(W\ub85c \ub4dc\ub294 \uc6d0\ud638 \uc704), \uc904 \uc785\uad6c Q2(\ub0a8\ub3d9 \uad6c\uc11d). \ud750\ub984\uc740 Q2 -> Q1 -> W \ud55c \ubc29\ud5a5\uc774\ub2e4.\n  # 12-14: \uc6d0\ud638\uc640 \ub0a8\ubd81 \uc904\uc744 \uc11c\ucabd\uc73c\ub85c 2 cm \uc62e\uacbc\ub2e4(H4 2\ud310 \u00b7 \ubcf4\uae30 \ud310\uc5d0\uc11c \uc6d0\ud638 \uc911 \ub3d9\ucabd \ubcbd\uc5d0 \ub2ff\uc74c). Q2\uc640 W\ub294 \uadf8\ub300\ub85c\n  Q1: {x: 1.8291, y: 0.26, kind: wait, yaw_deg: 69.3}\n  Q2: {x: 1.66, y: 0.15, kind: wait, yaw_deg: 0}\n  # \ucda9\uc804 \uce78(P-n)\uc740 dock_markers\uac00 \ub9cc\ub4e0\ub2e4. \uc8fc\ucc28 \ub9c8\ucee4 \ub3c4\ud0b9\uc73c\ub85c \ub4e4\uc5b4\uac00\uace0(\uc785\uad6c E\uac00 \uc55e \uc790\ub9ac), \uc55e\uc73c\ub85c \uace7\uac8c \ub098\uc628\ub2e4.\n  # \ub3c4\ud06c \uc55e \uc790\ub9ac\ub97c \ub044\uba74(dock_front: false) \uc785\uad6c E\uc5d0\uc11c \ubd81\ucabd\uc744 \ubcf4\uace0 \uace7\uac8c \ud6c4\uc9c4\ud574 \ub4e4\uc5b4\uac04\ub2e4\n  # \uce78 \uc785\uad6c. through: \uc774\uc5b4\uc9c4 Nav2 goal\uc744 \uc774 \uc9c0\uc810\uc744 \uac70\uccd0 \ud55c goal\ub85c \ud569\uce5c\ub2e4\n  E-1: {x: 0.12, y: 0.24, kind: fork, yaw_deg: 90, through: true}\n  E-2: {x: 0.38, y: 0.24, kind: fork, yaw_deg: 90, through: true}\n  E-3: {x: 0.64, y: 0.24, kind: fork, yaw_deg: 90, through: true}\npaths:  # \uace0\uc815 \uacbd\ub85c(FollowPath \uc120). [x, y]\ub294 \uaebe\ub294 \uc810\n  # \uc904 \uc785\uad6c\uc5d0\uc11c W\ub85c: Q2 \uc904\uacfc W \uc904\uc5d0 \uc811\ud558\ub294 \uc6d0\ud638(\ubc18\uc9c0\ub984 0.17)\n  q_step: {points: [Q2, [1.67, 0.15], [1.6995, 0.1526], [1.7281, 0.1603], [1.755, 0.1728],\n                    [1.7793, 0.1898], [1.8002, 0.2107], [1.8172, 0.235], Q1]}\n  work_in: {points: [Q1, [1.8372, 0.2895], [1.84, 0.32], W]}  # \uc6d0\ud638 \ub05d\uc5d0\uc11c W\uae4c\uc9c0 \ubd81\ucabd\uc73c\ub85c \uace7\uac8c(\ub3c4\ud06c \uc55e \uc790\ub9ac\ub97c \ub048 \ub54c)\n  # \ub3c4\ud06c \uc55e \uc790\ub9ac(S7-2): \ubd81\ucabd\uc73c\ub85c \uc624\ub2e4 W_F\uc5d0\uc11c \ub3d9\ucabd \ubcbd \ub9c8\ucee4 \ucabd\uc73c\ub85c \uc6b0\ud68c\uc804\ud574 Dock\uc744 \ubd80\ub978\ub2e4\n  work_front: {points: [Q1, [1.835, 0.33], [1.822, 0.40], W_F]}\n  front_out_w: {points: [W_F, M_E]}                    # \uc55e \uc790\ub9ac\uc5d0\uc11c \ub3c4\ud0b9\ud558\uc9c0 \uc54a\uace0 \ub5a0\ub0a0 \ub54c\ub9cc\n  # \uae09\ud589\uc73c\ub85c \ub098\uac00\uae30: \ubd81\ucabd\uc73c\ub85c \uace7\uac8c \uc6d0\ud638 \uc55e\uae4c\uc9c0 \uac04 \ub4a4 W_X\ub85c\n  work_out: {points: [W, [1.86, 0.722], [1.8576, 0.7498], [1.8504, 0.7767], [1.8386, 0.802], [1.8226, 0.8248],\n                      W_X]}\n  # \uae09\ud589: \ucd9c\uace0\ub85c \uac08 \ub54c\ub9cc, \uc11c\ucabd \ud55c \ubc29\ud5a5. O_X\uc5d0\uc11c \ub04a\uaca8 \ucd9c\uace0\uac00 \ubc14\uc058\uba74 O_X\uc5d0\uc11c \uae30\ub2e4\ub9b0\ub2e4\n  express: {points: [W_X, [1.78, 0.8606], [1.7547, 0.8724], [1.7278, 0.8796], [1.7, 0.882], O_X, O]}\n  # \ub113\uc740 \uacf3\uc5d0\uc11c \ucd9c\uace0\ub85c(\uae09\ud589\uc73c\ub85c \uc624\uc9c0 \uc54a\ub294 \ub85c\ubd07). \uaebe\ub294 \uc810\uc740 OUT_DOCK \uc548\uc774\ub2e4\n  out_in: {points: [O_IN, [0.40, 0.882], O]}\n  # \ub3c4\ud06c \uc55e \uc790\ub9ac(S7-2): \uc11c\ucabd\uc73c\ub85c \uc624\ub2e4 O_F\uc5d0\uc11c \ubd81\ucabd \ubcbd \ub9c8\ucee4 \ucabd\uc73c\ub85c \uc6b0\ud68c\uc804\ud574 Dock\uc744 \ubd80\ub978\ub2e4\n  express_front: {points: [O_X, [0.50, 0.882], [0.42, 0.845], O_F]}\n  out_front: {points: [O_IN, [0.42, 0.78], O_F]}\n  front_out_o: {points: [O_F, O_OUT]}                  # \uc55e \uc790\ub9ac\uc5d0\uc11c \ub3c4\ud0b9\ud558\uc9c0 \uc54a\uace0 \ub5a0\ub0a0 \ub54c\ub9cc\n  # \ucd9c\uace0\uc5d0\uc11c \ub098\uc624\uae30: \ud6c4\uc9c4 \uc5c6\uc774 \uc11c\ucabd\uc73c\ub85c \uac14\ub2e4\uac00 \ub0a8\ucabd\uc73c\ub85c \uaebe\uc5b4 O_OUT\uc73c\ub85c\n  out_out: {points: [O, [0.18, 0.854], O_OUT]}\n  bay_in_1: {points: [E-1, P-1], reverse: true}        # \ucda9\uc804 \uce78: \ud6c4\uc9c4\uc73c\ub85c \ub4e4\uc5b4\uac00 \ubd81\ucabd\uc744 \ubcf4\uace0 \uc120\ub2e4(\ub3c4\ud06c \uc55e \uc790\ub9ac\ub97c \ub048 \ub54c)\n  bay_in_2: {points: [E-2, P-2], reverse: true}\n  bay_in_3: {points: [E-3, P-3], reverse: true}\n  bay_out_1: {points: [P-1, E-1]}                      # \uc55e\uc73c\ub85c \uace7\uac8c \ub098\uc628\ub2e4\n  bay_out_2: {points: [P-2, E-2]}\n  bay_out_3: {points: [P-3, E-3]}\nnav:  # Nav2 goal \uc774\uc74c(HALL \uc548). keepout, \uc9c4\uc5f4\ub300, \uc11c \uc788\ub294 \ub85c\ubd07\uc5d0 \ub108\ubb34 \uac00\uae4c\uc6b4 \uc30d\uc740 \uc787\uc9c0 \uc54a\ub294\ub2e4\n  - {nodes: [E-1, E-2, E-3]}\n  - {nodes: [E-3, Q2]}\n  - {nodes: [O_OUT, E-1]}\n  - {nodes: [O_OUT, E-2]}\n  - {nodes: [O_OUT, E-3]}\n  - {nodes: [O_IN, E-1]}\n  - {nodes: [O_IN, E-2]}\n  - {nodes: [O_OUT, O_IN]}                             # \uc6b0\ud68c\ub85c\ub85c \uac00\ub294 \uc774\uc74c\n  - {nodes: [O_IN, M_E]}                               # \uc6b0\ud68c\ub85c: \uac00\uc6b4\ub370 \ud1b5\ub85c\n  - {nodes: [M_E, Q2]}\n  # WORK\uc5d0\uc11c \ub113\uc740 \uacf3\uc73c\ub85c \ud480\ub824 \ub098\uac00\uae30: \ud55c \ubc29\ud5a5 Nav2 goal. extra_m\uc740 \uae38 \uace0\ub974\uae30\uc5d0\ub9cc \ub354\ud558\ub294 \uc81c\uc790\ub9ac \ub3cc\uae30 \uac12\uc774\ub2e4\n  - {nodes: [W, M_E], leave_dock: true, extra_m: 0.3}\n  - {nodes: [GAP_S, Q2]}                               # \ub098\ub208 goal\uc758 \ub458\uc9f8 \uc870\uac01(splits)\n# \ub098\ub208 goal(\ud574\uacb0\uc548 B, plan_split\uc774 \ucf1c\uc84c\uc744 \ub54c\ub9cc): from \uc0ac\uac01\ud615\uc5d0\uc11c to\ub85c \uac00\ub294 Nav2 goal\uc744 via\ub97c \uac70\uccd0 \ub458\ub85c \ubcf4\ub0b8\ub2e4\n# \uc0ac\uac01\ud615\uc740 \ub450 \uae38\uc758 NavFn \ube44\uc6a9\uc774 15 % \uc548\uc73c\ub85c \ube44\uc2b7\ud55c \uc790\ub9ac\ub2e4(\uadfc\uac70 docs/plan_flip_2026-11-24/two_ways.py)\nsplits:\n  - {to: Q2, via: GAP_S, from: [[0.75, 0.404, 1.20, 0.803], [0.0, 0.404, 0.40, 0.803]]}\n  - {to: Q2, via: M_E, from: [[0.40, 0.51, 0.75, 0.803], [0.575, 0.404, 0.75, 0.51]]}\nstations:\n  WORK: {dock: W, queue: [Q1, Q2], line: true, server: workcell, arms: [arm_left, arm_right], action: fill}\n  # \ub300\uae30 \uc790\ub9ac \ub458 \uc911 \uae38 \uac12\uc774 \uc2fc \ucabd\uc73c\ub85c \uac04\ub2e4(W\uc5d0\uc11c\ub294 \uae09\ud589 \ub05d O_X, \ub113\uc740 \uacf3\uc5d0\uc11c\ub294 O_IN)\n  OUTBOUND: {dock: O, queue: [O_IN, O_X], server: arm_ship, arms: [arm_ship], action: swap}\nparking: [P-1, P-2, P-3]\n"}
+411:{"t": 1797227954.53197, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 2 to clean_line_2, holds ['O_IN', 'O_OUT']", "robot": "pode2"}
+649:{"t": 1797227962.2361104, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 3 to clean_line_3, holds ['O_IN', 'O_OUT']", "robot": "pode2"}
+903:{"t": 1797227969.8323662, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "line 4 to clean_line_4, holds ['O_IN', 'O_OUT']", "robot": "pode2"}
+2550:{"t": 1797228016.3378527, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 30, "order_id": "pode3-30", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "O_OUT", "zones": ["OUT_DOCK", "HALL"], "path": [[0.285, 0.887, -2.8370817703876803], [0.18, 0.854, -1.5707963267948966], [0.18, 0.64, -1.5707963267948966]], "x": 0.18, "y": 0.64, "yaw": -1.5707963267948966, "controller_id": "FollowPath"}, {"seq_id": 2, "mode": "nav_goal", "end_node": "Q2", "zones": ["HALL"], "path": [], "x": 1.66, "y": 0.15, "yaw": 0.0, "controller_id": ""}], "horizon": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198868918], [1.6995, 0.1526, 0.26299473168091936], [1.7281, 0.1603, 0.4349978333530975], [1.755, 0.1728, 0.6104497213023082], [1.7793, 0.1898, 0.7853981633974503], [1.8002, 0.2107, 0.9603466054925863], [1.8172, 0.235, 1.1265323963956548], [1.8291, 0.26, 1.2095131716320704]], "x": 1.8291, "y": 0.26, "yaw": 1.2095131716320704, "controller_id": "FollowPath"}, {"seq_id": 4, "mode": "follow_path", "end_node": "W", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.3028240958544217], [1.8372, 0.2895, 1.4792496529510466], [1.84, 0.32, 1.3084164751348675], [1.887, 0.495, 1.5707963267948966]], "x": 1.887, "y": 0.495, "yaw": 1.5707963267948966, "controller_id": "FollowPath"}], "priority": 1}
+2551:{"t": 1797228016.3378527, "out": "EventOut", "level": "INFO", "code": "ORDER_SENT", "detail": "pode3-30: base to Q2, horizon to W", "robot": "pode3"}
+2807:{"t": 1797228023.0317202, "out": "EventOut", "level": "INFO", "code": "SEGMENT_DONE", "detail": "pode3-30 seq 1 (follow_path) to O_OUT", "robot": "pode3"}
+3289:{"t": 1797228036.2336047, "out": "EventOut", "level": "WARN", "code": "ZONE_MARKED_BLOCKED", "detail": "O_F->O_OUT, O->O_OUT, O_OUT->E-1, E-1->O_OUT, O_OUT->E-2, E-2->O_OUT, O_OUT->E-3, E-3->O_OUT, O_OUT->O_IN, O_IN->O_OUT, @pode3->O_IN, @pode3->O_OUT, @pode3->M_E, @pode3->Q2, @pode3->E-1, @pode3->E-2, @pode3->E-3 at (0.14, 0.67) in HALL, tried again in 60 s", "robot": "pode3"}
+
+codex
+사고 구간의 명령은 실제로 `FollowPath`를 지정하고, 이동 중 각속도도 여러 샘플에서 0.48 rad/s로 반복됩니다. 다만 AMCL과 state 사이에 상당한 차이가 보여, 출발 위치와 최소 x를 실제 물리 궤적으로 해석할 수 있는지 추가로 확인하고 있습니다.
+exec
+/bin/bash -lc "rg -n '179722801[0-9]|179722802[0-5]|FollowPath|30|dock' /home/ane/real_1214/step3r/robot/pode3_launch_144438.log" in /home/ane/ros2camp
+ succeeded in 0ms:
+4:[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+28:[joint_state_publisher-2] [INFO] [1797227094.244558304] [pode3.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+40:[bringup-4] [INFO] [1797227097.309715967] [pode3.pinky_bringup]: Initial Encoder read: L=2012, R=2863. Controller is responsive.
+42:[bringup-4] [INFO] [1797227097.623069638] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+63:[component_container_isolated-7] [WARN] [1797227961.097861527] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=28.01 p95=28.01 max=28.01 over_slow=0 window_s=845.8 slow_ms=50.0 total_n=1
+77:[component_container_isolated-7] [WARN] [1797228022.862660427] [pode3.planner_server]: GridBased plugin failed to plan from (0.14, 0.66) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+78:[component_container_isolated-7] [WARN] [1797228022.862884832] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+79:[bringup-4] [WARN] [1797228023.145788806] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+80:[component_container_isolated-7] [WARN] [1797228023.190858675] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+81:[component_container_isolated-7] [WARN] [1797228023.650122573] [pode3.planner_server]: GridBased plugin failed to plan from (0.12, 0.67) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+82:[component_container_isolated-7] [WARN] [1797228023.650335978] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+83:[pode_fsm_node-10] [INFO] [1797228023.888940093] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+84:[component_container_isolated-7] [WARN] [1797228024.046445341] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+85:[component_container_isolated-7] [WARN] [1797228024.657054160] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+86:[component_container_isolated-7] [WARN] [1797228024.657273603] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+87:[component_container_isolated-7] [WARN] [1797228025.014541570] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+88:[component_container_isolated-7] [WARN] [1797228025.658282862] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+89:[component_container_isolated-7] [WARN] [1797228025.658498564] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+90:[pode_fsm_node-10] [INFO] [1797228025.921549650] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+91:[component_container_isolated-7] [WARN] [1797228030.743777349] [pode3.planner_server]: GridBased plugin failed to plan from (0.10, 0.70) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+92:[component_container_isolated-7] [WARN] [1797228030.744004939] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+
+exec
+/bin/bash -lc "rg -n '179722801[0-7]|pode3-30|DOCK' /home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl -g '*.jsonl' --max-columns 900 --max-columns-preview" in /home/ane/ros2camp
+ succeeded in 0ms:
+1:{"recorded": true, "robots": ["pode2", "pode1", "pode3"], "cleaners": ["pode2"], "params": {"basket_capacity": 4, "robot_radius_m": 0.08, "release_margin_extra_m": 0.05, "release_distance_m": 0.2, "release_confirm_samples": 3, "lane_error_warn_m": 0.15, "move_retry_limit": 2, "move_retry_wait_s": 2.0, "arrival_tolerance_m": 0.15, "arrival_settle_s": 1.0, "startup_wait_s": 10.0, "comm_timeout_s": 3.0, "heartbeat_period_s": 0.5, "heartbeat_timeout_s": 1.5, "recover_check_s": 1.0, "arm_cancel_wait_s": 5.0, "robot_timeout_settle_s": 30.0, "arm_retry_wait_s": 2.0, "fill_timeout_s": 1200.0, "swap_timeout_s": 60.0, "cancel_retry_s": 1.0, "cancel_warn_after": 38, "report_retry_s": 1.0, "zone_wait_warn_s": 60.0, "deadlock_grace_s": 5.0, "score_same_call": -4.0, "score_distance_weight": 0.91, "priority_at_station": 200, "priority_has_cargo": 100, "input_pose_margin_m": 1.0, "stall_s": 12.0, "stall [... omitted end of long line]
+498:{"t": 1797227957.633529, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 5, "order_id": "pode3-5", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "E-3", "zones": ["HALL"], "path": [[0.64, 0.103, 1.5707963267948966], [0.64, 0.24, 1.5707963267948966]], "x": 0.64, "y": 0.24, "yaw": 1.5707963267948966, "controller_id": "FollowPath"}, {"seq_id": 2, "mode": "nav_goal", "end_node": "Q2", "zones": ["HALL"], "path": [], "x": 1.66, "y": 0.15, "yaw": 0.0, "controller_id": ""}], "horizon": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198868918], [1.6995, 0.1526, 0.26299473168091936], [1.7281, 0.1603, 0.4349978333530975], [1.755, 0.1728, 0.6104497213023082], [1.7793, 0.1898, 0.7853981633974503], [1.8002, 0.2107, 0.9603466054925863], [1.8172, 0.235, 1.1265323963956548], [1 [... omitted end of long line]
+828:{"t": 1797227967.8326972, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 7, "order_id": "pode3-5", "update_id": 1, "stitch_node": "Q2", "base": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198868918], [1.6995, 0.1526, 0.26299473168091936], [1.7281, 0.1603, 0.4349978333530975], [1.755, 0.1728, 0.6104497213023082], [1.7793, 0.1898, 0.7853981633974503], [1.8002, 0.2107, 0.9603466054925863], [1.8172, 0.235, 1.1265323963956548], [1.8291, 0.26, 1.2095131716320704]], "x": 1.8291, "y": 0.26, "yaw": 1.2095131716320704, "controller_id": "FollowPath"}], "horizon": [{"seq_id": 4, "mode": "follow_path", "end_node": "W", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.3028240958544217], [1.8372, 0.2895, 1.4792496529510466], [1.84, 0.32, 1.3084164751348675], [1.887, 0.495, 1.5707963267948966]], "x": 1.887, " [... omitted end of long line]
+888:{"t": 1797227969.6322484, "out": "EventOut", "level": "INFO", "code": "ZONE_GRANTED", "detail": "HALL+WORK_DOCK to W", "robot": "pode3"}
+889:{"t": 1797227969.6322484, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 8, "order_id": "pode3-5", "update_id": 2, "stitch_node": "Q1", "base": [{"seq_id": 4, "mode": "follow_path", "end_node": "W", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.3028240958544217], [1.8372, 0.2895, 1.4792496529510466], [1.84, 0.32, 1.3084164751348675], [1.887, 0.495, 1.5707963267948966]], "x": 1.887, "y": 0.495, "yaw": 1.5707963267948966, "controller_id": "FollowPath"}], "horizon": [], "priority": 1}
+1153:{"t": 1797227977.6314893, "out": "EventOut", "level": "INFO", "code": "DOCK_QUEUED", "detail": "WORK is busy, waits at Q1", "robot": "pode1"}
+1154:{"t": 1797227977.6314893, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 12, "order_id": "pode1-12", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "E-2", "zones": ["HALL"], "path": [[0.38, 0.103, 1.5707963267948966], [0.38, 0.24, 1.5707963267948966]], "x": 0.38, "y": 0.24, "yaw": 1.5707963267948966, "controller_id": "FollowPath"}, {"seq_id": 2, "mode": "nav_goal", "end_node": "Q2", "zones": ["HALL"], "path": [], "x": 1.66, "y": 0.15, "yaw": 0.0, "controller_id": ""}], "horizon": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198868918], [1.6995, 0.1526, 0.26299473168091936], [1.7281, 0.1603, 0.4349978333530975], [1.755, 0.1728, 0.6104497213023082], [1.7793, 0.1898, 0.7853981633974503], [1.8002, 0.2107, 0.9603466054925863], [1.8172, 0.235, 1.1265323963956548], [... omitted end of long line]
+1220:{"t": 1797227979.4330833, "out": "EventOut", "level": "INFO", "code": "DOCKED", "detail": "at WORK: x -0.3 cm, y -3.6 cm, yaw 0.0 deg", "robot": "pode3"}
+1518:{"t": 1797227987.6337576, "out": "EventOut", "level": "INFO", "code": "ZONE_GRANTED", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X", "robot": "pode3"}
+1519:{"t": 1797227987.6337576, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 16, "order_id": "pode3-16", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "O_X", "zones": ["WORK_DOCK", "HALL", "J_E", "EXPRESS"], "path": [[1.887, 0.495, 1.6891828626417884], [1.86, 0.722, 1.6569137403721708], [1.8576, 0.7498, 1.8323240016462052], [1.8504, 0.7767, 2.007207083235923], [1.8386, 0.802, 2.182698761229565], [1.8226, 0.8248, 2.356194490192345], [1.8028, 0.8446, 2.5296902191551247], [1.78, 0.8606, 2.7051818971487704], [1.7547, 0.8724, 2.880064978738477], [1.7278, 0.8796, 3.055475240012527], [1.7, 0.882, 3.141592653589793], [0.66, 0.882, 3.141592653589793]], "x": 0.66, "y": 0.882, "yaw": 3.141592653589793, "controller_id": "FollowPath"}], "horizon": [{"seq_id": 2, "mode": "follow_path", "end_node": "O", "zones": ["EXPRESS", "HALL", "OUT_DOCK"], "path": [[ [... omitted end of long line]
+1599:{"t": 1797227989.6317136, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 18, "order_id": "pode1-12", "update_id": 1, "stitch_node": "Q2", "base": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198868918], [1.6995, 0.1526, 0.26299473168091936], [1.7281, 0.1603, 0.4349978333530975], [1.755, 0.1728, 0.6104497213023082], [1.7793, 0.1898, 0.7853981633974503], [1.8002, 0.2107, 0.9603466054925863], [1.8172, 0.235, 1.1265323963956548], [1.8291, 0.26, 1.2095131716320704]], "x": 1.8291, "y": 0.26, "yaw": 1.2095131716320704, "controller_id": "FollowPath"}], "horizon": [{"seq_id": 4, "mode": "follow_path", "end_node": "W", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.3028240958544217], [1.8372, 0.2895, 1.4792496529510466], [1.84, 0.32, 1.3084164751348675], [1.887, 0.495, 1.5707963267948966]], "x": 1.887, [... omitted end of long line]
+1667:{"t": 1797227991.4328966, "out": "EventOut", "level": "INFO", "code": "ZONE_GRANTED", "detail": "HALL+WORK_DOCK to W", "robot": "pode1"}
+1668:{"t": 1797227991.4328966, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 19, "order_id": "pode1-12", "update_id": 2, "stitch_node": "Q1", "base": [{"seq_id": 4, "mode": "follow_path", "end_node": "W", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.3028240958544217], [1.8372, 0.2895, 1.4792496529510466], [1.84, 0.32, 1.3084164751348675], [1.887, 0.495, 1.5707963267948966]], "x": 1.887, "y": 0.495, "yaw": 1.5707963267948966, "controller_id": "FollowPath"}], "horizon": [], "priority": 1}
+1976:{"t": 1797227999.6331484, "out": "EventOut", "level": "INFO", "code": "ZONE_GRANTED", "detail": "EXPRESS+HALL+OUT_DOCK to O", "robot": "pode3"}
+1977:{"t": 1797227999.6331484, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 23, "order_id": "pode3-16", "update_id": 1, "stitch_node": "O_X", "base": [{"seq_id": 2, "mode": "follow_path", "end_node": "O", "zones": ["EXPRESS", "HALL", "OUT_DOCK"], "path": [[0.66, 0.882, 3.1282601102956478], [0.285, 0.887, 3.141592653589793]], "x": 0.285, "y": 0.887, "yaw": 3.141592653589793, "controller_id": "FollowPath"}], "horizon": [], "priority": 101}
+2031:{"t": 1797228001.132089, "out": "EventOut", "level": "INFO", "code": "DOCKED", "detail": "at WORK: x -0.5 cm, y -4.0 cm, yaw 0.0 deg", "robot": "pode1"}
+2273:{"t": 1797228008.2337732, "out": "EventOut", "level": "INFO", "code": "DOCKED", "detail": "at OUTBOUND: x 6.3 cm, y 4.6 cm, yaw 0.0 deg", "robot": "pode3"}
+2314:{"t": 1797228009.3340611, "out": "EventOut", "level": "INFO", "code": "ZONE_GRANTED", "detail": "WORK_DOCK+HALL+J_E+EXPRESS to O_X", "robot": "pode1"}
+2315:{"t": 1797228009.3340611, "out": "EventOut", "level": "INFO", "code": "DOCK_QUEUED", "detail": "OUTBOUND is busy, waits at O_X", "robot": "pode1"}
+2316:{"t": 1797228009.3340611, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 28, "order_id": "pode1-28", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "O_X", "zones": ["WORK_DOCK", "HALL", "J_E", "EXPRESS"], "path": [[1.887, 0.495, 1.6891828626417884], [1.86, 0.722, 1.6569137403721708], [1.8576, 0.7498, 1.8323240016462052], [1.8504, 0.7767, 2.007207083235923], [1.8386, 0.802, 2.182698761229565], [1.8226, 0.8248, 2.356194490192345], [1.8028, 0.8446, 2.5296902191551247], [1.78, 0.8606, 2.7051818971487704], [1.7547, 0.8724, 2.880064978738477], [1.7278, 0.8796, 3.055475240012527], [1.7, 0.882, 3.141592653589793], [0.66, 0.882, 3.141592653589793]], "x": 0.66, "y": 0.882, "yaw": 3.141592653589793, "controller_id": "FollowPath"}], "horizon": [{"seq_id": 2, "mode": "follow_path", "end_node": "O", "zones": ["EXPRESS", "HALL", "OUT_DOCK"], "path": [[ [... omitted end of long line]
+2338:{"t": 1797228010.0307794, "in": "on_robot_state", "args": ["pode2", 1.0672722107352304, 0.5209989234421184, -0.3790437174977479, "MOVING", 51.099998474121094, "pode2"]}
+2339:{"t": 1797228010.0314739, "in": "on_robot_state", "args": ["pode3", 0.3483402340663005, 0.9332739819316699, -3.025526886850214, "IDLE", 84.94000244140625, "pode3"]}
+2340:{"t": 1797228010.0326095, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.5004000663757324]}
+2341:{"t": 1797228010.033567, "in": "tick", "args": []}
+2342:{"t": 1797228010.1314607, "in": "on_robot_state", "args": ["pode1", 1.8804357440236885, 0.5259460979850034, 1.6369391592066596, "MOVING", 71.58999633789062, "pode1"]}
+2343:{"t": 1797228010.13242, "in": "tick", "args": []}
+2344:{"t": 1797228010.2311833, "in": "on_robot_state", "args": ["pode2", 1.0650172719857403, 0.5220806867309986, -0.4581252670784891, "MOVING", 51.099998474121094, "pode2"]}
+2345:{"t": 1797228010.2325566, "in": "on_robot_state", "args": ["pode3", 0.3483402340663005, 0.9332739819316699, -3.025526886850214, "IDLE", 84.94000244140625, "pode3"]}
+2346:{"t": 1797228010.234855, "in": "tick", "args": []}
+2347:{"t": 1797228010.331039, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.476369857788086]}
+2348:{"t": 1797228010.3318236, "in": "on_robot_state", "args": ["pode1", 1.8787683541248676, 0.5495780491987594, 1.6446968560111594, "MOVING", 71.58999633789062, "pode1"]}
+2349:{"t": 1797228010.332927, "in": "tick", "args": []}
+2350:{"t": 1797228010.4311652, "in": "on_robot_state", "args": ["pode2", 1.0774517564460326, 0.5150110684430994, -0.5594063086927925, "MOVING", 51.099998474121094, "pode2"]}
+2351:{"t": 1797228010.4324353, "in": "on_robot_state", "args": ["pode3", 0.3483402340663005, 0.9332739819316699, -3.025526886850214, "IDLE", 84.94000244140625, "pode3"]}
+2352:{"t": 1797228010.4331663, "in": "tick", "args": []}
+2353:{"t": 1797228010.5315676, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.4527634382247925]}
+2354:{"t": 1797228010.5328727, "in": "on_robot_state", "args": ["pode1", 1.8768667860070347, 0.573316947545474, 1.6541784854388812, "MOVING", 71.58999633789062, "pode1"]}
+2355:{"t": 1797228010.5338836, "in": "tick", "args": []}
+2356:{"t": 1797228010.6354566, "in": "on_robot_state", "args": ["pode2", 1.081680956617974, 0.5068538642380254, -0.6522284633445995, "MOVING", 51.099998474121094, "pode2"]}
+2357:{"t": 1797228010.6367273, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-001", "items": {"mentos": 1, "mygummy": 1}}, {"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}]]}
+2358:{"t": 1797228010.6369789, "in": "on_robot_state", "args": ["pode3", 0.34834023510178735, 0.9332739730668234, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2359:{"t": 1797228010.6382916, "in": "tick", "args": []}
+2360:{"t": 1797228010.734869, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.429155707359314]}
+2361:{"t": 1797228010.7359295, "in": "on_robot_state", "args": ["pode1", 1.8768604119194852, 0.5928826690364578, 1.6691683438429907, "MOVING", 71.58999633789062, "pode1"]}
+2362:{"t": 1797228010.7369757, "in": "tick", "args": []}
+2363:{"t": 1797228010.8307154, "in": "on_robot_state", "args": ["pode2", 1.0868328374994538, 0.4982709744498718, -0.7555575497465066, "MOVING", 51.099998474121094, "pode2"]}
+2364:{"t": 1797228010.8325415, "in": "on_robot_state", "args": ["pode3", 0.3483402340663005, 0.9332739819316699, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2365:{"t": 1797228010.8327081, "in": "tick", "args": []}
+2366:{"t": 1797228010.9338558, "in": "on_costmap", "args": ["pode2", 0.009999999776482582, -0.15, -0.15, 228, 128, [[661, 1], [1097, 1], [1104, 1], [1109, 1], [1118, 1], [1120, 1], [1299, 1], [1318, 1], [1321, 1], [1325, 1], [1329, 1], [1333, 1], [1336, 1], [1341, 1], [1344, 1], [1346, 1], [1348, 1], [1539, 1], [1542, 1], [1546, 1], [1548, 1], [1554, 1], [1557, 1], [1561, 1], [1565, 1], [1575, 1], [1720, 1], [1723, 1], [1726, 1], [1729, 1], [1768, 1], [1771, 1], [1773, 1], [1776, 1], [1779, 1], [1785, 1], [1804, 2], [1939, 1], [1941, 1], [1943, 2], [1946, 1], [1948, 2], [1954, 1], [2014, 1], [2016, 1], [2019, 1], [2021, 1], [2033, 1], [2075, 2], [2079, 1], [2154, 3], [2159, 1], [2161, 5], [2168, 1], [2170, 1], [2222, 1], [2227, 1], [2229, 1], [2232, 1], [2234, 1], [2237, 1], [2239, 1], [2242, 1], [2245, 1], [2248, 1], [2290, 208], [2518, 208], [2746, 208], [2974, 208], [3202, 208], [3430, 5], [... omitted end of long line]
+2367:{"t": 1797228010.9363031, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.4054069519042969]}
+2368:{"t": 1797228010.9363914, "in": "on_robot_state", "args": ["pode1", 1.87427808696292, 0.616723749368044, 1.68468373745199, "MOVING", 71.58999633789062, "pode1"]}
+2369:{"t": 1797228010.936556, "in": "tick", "args": []}
+2370:{"t": 1797228011.0341244, "in": "on_robot_state", "args": ["pode2", 1.0935003756944108, 0.4867622563263516, -0.8532867683265374, "MOVING", 51.099998474121094, "pode2"]}
+2371:{"t": 1797228011.0352983, "in": "on_robot_state", "args": ["pode3", 0.3483402330308137, 0.9332739907965164, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2372:{"t": 1797228011.0365803, "in": "tick", "args": []}
+2373:{"t": 1797228011.1330445, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.381447196006775]}
+2374:{"t": 1797228011.1332242, "in": "on_robot_state", "args": ["pode1", 1.8713770381685029, 0.6404654927322502, 1.6980442152819628, "MOVING", 71.58999633789062, "pode1"]}
+2375:{"t": 1797228011.1334803, "in": "tick", "args": []}
+2376:{"t": 1797228011.2307131, "in": "on_robot_state", "args": ["pode2", 1.1097125051937924, 0.4740732059911009, -0.9371412979011978, "MOVING", 51.099998474121094, "pode2"]}
+2377:{"t": 1797228011.2323885, "in": "on_robot_state", "args": ["pode3", 0.3483402330308137, 0.9332739907965164, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2378:{"t": 1797228011.2331994, "in": "tick", "args": []}
+2379:{"t": 1797228011.3312092, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.3533262014389038]}
+2380:{"t": 1797228011.332264, "in": "on_robot_state", "args": ["pode1", 1.8683122075236234, 0.6640198502996087, 1.7010610973726004, "MOVING", 71.58999633789062, "pode1"]}
+2381:{"t": 1797228011.3324723, "in": "tick", "args": []}
+2382:{"t": 1797228011.4313288, "in": "on_robot_state", "args": ["pode2", 1.1170678709688473, 0.4596505834538473, -1.0362660105452766, "MOVING", 51.099998474121094, "pode2"]}
+2383:{"t": 1797228011.4324868, "in": "on_robot_state", "args": ["pode3", 0.3483402330308137, 0.9332739907965164, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2384:{"t": 1797228011.432702, "in": "tick", "args": []}
+2385:{"t": 1797228011.5336301, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.3292646408081055]}
+2386:{"t": 1797228011.5366879, "in": "tick", "args": []}
+2387:{"t": 1797228011.6307843, "in": "on_robot_state", "args": ["pode1", 1.865166832451887, 0.6877516161249735, 1.7036469963074328, "MOVING", 71.58999633789062, "pode1"]}
+2388:{"t": 1797228011.6315072, "in": "on_robot_state", "args": ["pode2", 1.129047693387541, 0.44671182554531025, -1.1333422926523844, "MOVING", 51.099998474121094, "pode2"]}
+2389:{"t": 1797228011.6324344, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-001", "items": {"mentos": 1, "mygummy": 1}}, {"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}]]}
+2390:{"t": 1797228011.632573, "in": "on_robot_state", "args": ["pode3", 0.3483402340663005, 0.9332739819316699, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2391:{"t": 1797228011.6327474, "in": "tick", "args": []}
+2392:{"t": 1797228011.73084, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.3068723678588867]}
+2393:{"t": 1797228011.7319052, "in": "tick", "args": []}
+2394:{"t": 1797228011.8306563, "in": "on_robot_state", "args": ["pode1", 1.8617081973993248, 0.7082299012464558, 1.7240720302093169, "MOVING", 71.58999633789062, "pode1"]}
+2395:{"t": 1797228011.8308392, "in": "on_robot_state", "args": ["pode2", 1.1280137458342137, 0.4350419110206237, -1.2321251258279797, "MOVING", 51.099998474121094, "pode2"]}
+2396:{"t": 1797228011.8318274, "in": "on_robot_state", "args": ["pode3", 0.3483402340663005, 0.9332739819316699, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2397:{"t": 1797228011.8319511, "in": "tick", "args": []}
+2398:{"t": 1797228011.931516, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.2873233556747437]}
+2399:{"t": 1797228011.932242, "in": "on_robot_state", "args": ["pode1", 1.8574565450637752, 0.7295828636953435, 1.7689677830122266, "MOVING", 71.58999633789062, "pode1"]}
+2400:{"t": 1797228011.9324307, "in": "tick", "args": []}
+2401:{"t": 1797228012.0335076, "in": "on_robot_state", "args": ["pode2", 1.128213511689311, 0.41805755362001623, -1.3286432460186306, "MOVING", 51.099998474121094, "pode2"]}
+2402:{"t": 1797228012.0345347, "in": "on_robot_state", "args": ["pode3", 0.3483402340663005, 0.9332739819316699, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2403:{"t": 1797228012.03473, "in": "tick", "args": []}
+2404:{"t": 1797228012.1350448, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.2586220502853394]}
+2405:{"t": 1797228012.1387694, "in": "on_robot_state", "args": ["pode1", 1.8518046953919338, 0.7529252327284573, 1.8405109868759457, "MOVING", 71.58999633789062, "pode1"]}
+2406:{"t": 1797228012.1401172, "in": "tick", "args": []}
+2407:{"t": 1797228012.2309115, "in": "on_robot_state", "args": ["pode2", 1.1312458869480475, 0.39169811234650476, -1.4078599480883813, "MOVING", 51.099998474121094, "pode2"]}
+2408:{"t": 1797228012.2322867, "in": "on_robot_state", "args": ["pode3", 0.3483402330308137, 0.9332739907965164, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2409:{"t": 1797228012.2331834, "in": "tick", "args": []}
+2410:{"t": 1797228012.331142, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.2344226837158203]}
+2411:{"t": 1797228012.3312683, "in": "on_robot_state", "args": ["pode1", 1.8444987441981684, 0.7749073844225599, 1.9340343316857478, "MOVING", 71.58999633789062, "pode1"]}
+2412:{"t": 1797228012.3316, "in": "tick", "args": []}
+2413:{"t": 1797228012.438169, "in": "on_robot_state", "args": ["pode2", 1.1360501526991518, 0.3669868902532374, -1.4141479660807954, "MOVING", 51.099998474121094, "pode2"]}
+2414:{"t": 1797228012.4396222, "in": "on_robot_state", "args": ["pode3", 0.34834023199532693, 0.9332739996613629, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2415:{"t": 1797228012.4409273, "in": "tick", "args": []}
+2416:{"t": 1797228012.5331826, "in": "on_robot_state", "args": ["pode1", 1.8366553394584029, 0.7926026124897136, 2.029281609118772, "MOVING", 71.58999633789062, "pode1"]}
+2417:{"t": 1797228012.5343688, "in": "tick", "args": []}
+2418:{"t": 1797228012.630407, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.2121528387069702]}
+2419:{"t": 1797228012.630988, "in": "on_robot_state", "args": ["pode2", 1.1410043054587136, 0.34263481455622746, -1.360042280683876, "MOVING", 51.099998474121094, "pode2"]}
+2420:{"t": 1797228012.631513, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-001", "items": {"mentos": 1, "mygummy": 1}}, {"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}]]}
+2421:{"t": 1797228012.6316102, "in": "on_robot_state", "args": ["pode3", 0.3483196625846101, 0.9332716014784024, -3.025095903694408, "IDLE", 85.54000091552734, "pode3"]}
+2422:{"t": 1797228012.631751, "in": "tick", "args": []}
+2423:{"t": 1797228012.7304556, "in": "on_robot_state", "args": ["pode1", 1.8282964878234598, 0.807448216996893, 2.123666920240185, "MOVING", 71.58999633789062, "pode1"]}
+2424:{"t": 1797228012.730676, "in": "tick", "args": []}
+2425:{"t": 1797228012.8305447, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.1942670345306396]}
+2426:{"t": 1797228012.830665, "in": "on_robot_state", "args": ["pode2", 1.1495110215998827, 0.3209720473902065, -1.2657864614806433, "MOVING", 51.099998474121094, "pode2"]}
+2427:{"t": 1797228012.8312602, "in": "on_robot_state", "args": ["pode3", 0.34836079933507014, 0.9332764155740165, -3.025095903694408, "IDLE", 85.54000091552734, "pode3"]}
+2428:{"t": 1797228012.832764, "in": "on_costmap", "args": ["pode2", 0.009999999776482582, -0.15, -0.15, 228, 128, [[661, 1], [1097, 1], [1104, 1], [1109, 1], [1118, 1], [1120, 1], [1299, 1], [1318, 1], [1321, 1], [1325, 1], [1329, 1], [1333, 1], [1336, 1], [1341, 1], [1344, 1], [1346, 1], [1348, 1], [1539, 1], [1542, 1], [1546, 1], [1548, 1], [1554, 1], [1557, 1], [1561, 1], [1565, 1], [1575, 1], [1720, 1], [1723, 1], [1726, 1], [1729, 1], [1768, 1], [1771, 1], [1773, 1], [1776, 1], [1779, 1], [1785, 1], [1804, 2], [1939, 1], [1941, 1], [1943, 2], [1946, 1], [1948, 2], [1954, 1], [2014, 1], [2016, 1], [2019, 1], [2021, 1], [2033, 1], [2075, 2], [2079, 1], [2154, 3], [2159, 1], [2161, 5], [2168, 1], [2170, 1], [2222, 1], [2227, 1], [2229, 1], [2232, 1], [2234, 1], [2237, 1], [2239, 1], [2242, 1], [2245, 1], [2248, 1], [2257, 1], [2290, 208], [2518, 208], [2746, 208], [2974, 208], [3202, 208],  [... omitted end of long line]
+2429:{"t": 1797228012.8358529, "in": "tick", "args": []}
+2430:{"t": 1797228012.9308767, "in": "on_robot_state", "args": ["pode1", 1.8133539084170944, 0.8147597206214321, 2.230625845891638, "MOVING", 71.58999633789062, "pode1"]}
+2431:{"t": 1797228012.9320176, "in": "tick", "args": []}
+2432:{"t": 1797228013.0308638, "in": "on_robot_state", "args": ["pode2", 1.159491288495066, 0.29720219086468497, -1.164398498739001, "MOVING", 51.099998474121094, "pode2"]}
+2433:{"t": 1797228013.0505536, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.174778938293457]}
+2434:{"t": 1797228013.0506516, "in": "on_robot_state", "args": ["pode3", 0.34834023095984007, 0.9332740085262095, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2435:{"t": 1797228013.0507882, "in": "tick", "args": []}
+2436:{"t": 1797228013.0507882, "out": "CancelCmd", "robot": "pode2", "goal_id": 25}
+2437:{"t": 1797228013.0507882, "out": "EventOut", "level": "INFO", "code": "CLEAN_AVOID_STOP", "detail": "line 9: lethal ahead at (1.305, 0.155), stops at (1.159, 0.297)", "robot": "pode2"}
+2438:{"t": 1797228013.0507882, "out": "EventOut", "level": "INFO", "code": "CLEAN_AVOID_AROUND", "detail": "line 9: goes around to (1.430, 0.238), skips (1.263, 0.238)-(1.430, 0.238)", "robot": "pode2"}
+2439:{"t": 1797228013.0507882, "out": "MoveCmd", "robot": "pode2", "goal_id": 29, "target_id": "clean_detour_9", "x": 1.4299999674782158, "y": 0.23750000000000002, "yaw": 0.0, "mode": "nav_goal", "priority": 0}
+2440:{"t": 1797228013.0507882, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "detour 9 to clean_detour_9, holds ['GAP_S']", "robot": "pode2"}
+2441:{"t": 1797228013.1309278, "in": "on_move_result", "args": ["pode2", 25, false, "CANCELED", 0]}
+2442:{"t": 1797228013.131694, "in": "on_robot_state", "args": ["pode1", 1.7973651899343681, 0.8240301601133588, 2.3308990378209, "MOVING", 71.58999633789062, "pode1"]}
+2443:{"t": 1797228013.1318815, "in": "tick", "args": []}
+2444:{"t": 1797228013.2306206, "in": "on_robot_state", "args": ["pode2", 1.1659735005845981, 0.28407975955376263, -1.0708751539291979, "MOVING", 51.099998474121094, "pode2"]}
+2445:{"t": 1797228013.2307706, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.1552274227142334]}
+2446:{"t": 1797228013.2313945, "in": "on_robot_state", "args": ["pode3", 0.34834023199532693, 0.9332739996613629, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2447:{"t": 1797228013.2315404, "in": "tick", "args": []}
+2448:{"t": 1797228013.332386, "in": "on_robot_state", "args": ["pode1", 1.783004228736976, 0.8376355872518632, 2.4151186160231424, "MOVING", 71.58999633789062, "pode1"]}
+2449:{"t": 1797228013.332668, "in": "tick", "args": []}
+2450:{"t": 1797228013.4312248, "in": "on_robot_state", "args": ["pode2", 1.166783896505762, 0.28263480688864273, -1.0544977940085887, "MOVING", 51.099998474121094, "pode2"]}
+2451:{"t": 1797228013.431451, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.132305383682251]}
+2452:{"t": 1797228013.4330893, "in": "on_robot_state", "args": ["pode3", 0.34834023095984007, 0.9332740085262095, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2453:{"t": 1797228013.4364703, "in": "tick", "args": []}
+2454:{"t": 1797228013.5304842, "in": "on_robot_state", "args": ["pode1", 1.7673981588208534, 0.8518472591515202, 2.5164812230965796, "MOVING", 71.58999633789062, "pode1"]}
+2455:{"t": 1797228013.531556, "in": "tick", "args": []}
+2456:{"t": 1797228013.6324432, "in": "on_robot_state", "args": ["pode2", 1.1669925084578054, 0.2822770186742005, -1.0295007709718667, "MOVING", 51.099998474121094, "pode2"]}
+2457:{"t": 1797228013.6326454, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.1100162267684937]}
+2458:{"t": 1797228013.6327262, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-001", "items": {"mentos": 1, "mygummy": 1}}, {"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}]]}
+2459:{"t": 1797228013.6328533, "in": "on_robot_state", "args": ["pode3", 0.34834023095984007, 0.9332740085262095, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2460:{"t": 1797228013.6330423, "in": "tick", "args": []}
+2461:{"t": 1797228013.730357, "in": "on_robot_state", "args": ["pode1", 1.7538046947291537, 0.8613458686485741, 2.612250558635983, "MOVING", 71.58999633789062, "pode1"]}
+2462:{"t": 1797228013.7320466, "in": "tick", "args": []}
+2463:{"t": 1797228013.8318098, "in": "on_robot_state", "args": ["pode2", 1.167047931941754, 0.2821895744054024, -0.9670082133800624, "MOVING", 51.099998474121094, "pode2"]}
+2464:{"t": 1797228013.8320773, "in": "on_robot_state", "args": ["pode3", 0.3483607982995833, 0.933276424438863, -3.025095903694408, "IDLE", 85.54000091552734, "pode3"]}
+2465:{"t": 1797228013.8322284, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.0914889574050903]}
+2466:{"t": 1797228013.8323405, "in": "tick", "args": []}
+2467:{"t": 1797228013.9325898, "in": "on_costmap", "args": ["pode2", 0.009999999776482582, -0.15, -0.15, 228, 128, [[661, 1], [1097, 1], [1104, 1], [1109, 1], [1118, 1], [1120, 1], [1299, 1], [1318, 1], [1321, 1], [1325, 1], [1329, 1], [1333, 1], [1336, 1], [1341, 1], [1344, 1], [1346, 1], [1348, 1], [1539, 1], [1542, 1], [1546, 1], [1548, 1], [1554, 1], [1557, 1], [1561, 1], [1565, 1], [1575, 1], [1720, 1], [1723, 1], [1726, 1], [1729, 1], [1768, 1], [1771, 1], [1773, 1], [1776, 1], [1779, 1], [1785, 1], [1804, 2], [1939, 1], [1941, 1], [1943, 2], [1946, 1], [1948, 2], [1954, 1], [2014, 1], [2016, 1], [2019, 1], [2021, 1], [2033, 1], [2075, 2], [2079, 1], [2154, 3], [2159, 1], [2161, 5], [2168, 1], [2170, 1], [2222, 1], [2227, 1], [2229, 1], [2232, 1], [2234, 1], [2237, 1], [2239, 1], [2242, 1], [2245, 1], [2248, 1], [2257, 1], [2260, 2], [2290, 208], [2518, 208], [2746, 208], [2974, 208], [ [... omitted end of long line]
+2468:{"t": 1797228013.9346178, "in": "on_robot_state", "args": ["pode1", 1.743193650699211, 0.8712954013119659, 2.7018119642787846, "MOVING", 71.58999633789062, "pode1"]}
+2469:{"t": 1797228013.935294, "in": "tick", "args": []}
+2470:{"t": 1797228014.0304284, "in": "on_robot_state", "args": ["pode2", 1.1685720625019966, 0.27786695868353706, -0.8518446981406977, "MOVING", 51.099998474121094, "pode2"]}
+2471:{"t": 1797228014.0306125, "in": "on_robot_state", "args": ["pode3", 0.3483607972640966, 0.9332764333037095, -3.025095903694408, "IDLE", 85.54000091552734, "pode3"]}
+2472:{"t": 1797228014.0307205, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.0776277780532837]}
+2473:{"t": 1797228014.0308034, "in": "tick", "args": []}
+2474:{"t": 1797228014.132059, "in": "on_robot_state", "args": ["pode1", 1.730289853260442, 0.8804549793610706, 2.798067995986374, "MOVING", 70.30000305175781, "pode1"]}
+2475:{"t": 1797228014.1322713, "in": "tick", "args": []}
+2476:{"t": 1797228014.230666, "in": "on_robot_state", "args": ["pode2", 1.1717339909213926, 0.2801479418387934, -0.6954287269178744, "MOVING", 51.099998474121094, "pode2"]}
+2477:{"t": 1797228014.2313147, "in": "on_robot_state", "args": ["pode3", 0.3483402268178929, 0.9332740439855955, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2478:{"t": 1797228014.2314398, "in": "tick", "args": []}
+2479:{"t": 1797228014.3308358, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.0632034540176392]}
+2480:{"t": 1797228014.3314872, "in": "tick", "args": []}
+2481:{"t": 1797228014.4324937, "in": "on_robot_state", "args": ["pode1", 1.7164516888449028, 0.8866792984568338, 2.8945669293573744, "MOVING", 70.30000305175781, "pode1"]}
+2482:{"t": 1797228014.4327476, "in": "on_robot_state", "args": ["pode2", 1.1737034325395546, 0.28172551417709923, -0.5046918330322854, "MOVING", 51.099998474121094, "pode2"]}
+2483:{"t": 1797228014.4328995, "in": "on_robot_state", "args": ["pode3", 0.34834022785337976, 0.9332740351207489, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2484:{"t": 1797228014.4331682, "in": "tick", "args": []}
+2485:{"t": 1797228014.530736, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.0415502786636353]}
+2486:{"t": 1797228014.531647, "in": "on_robot_state", "args": ["pode1", 1.6968887193547477, 0.8915830541683609, 2.993360883548188, "MOVING", 70.30000305175781, "pode1"]}
+2487:{"t": 1797228014.5318432, "in": "tick", "args": []}
+2488:{"t": 1797228014.6337316, "in": "on_robot_state", "args": ["pode2", 1.1854872757517139, 0.2766826499500875, -0.3965150609250964, "MOVING", 51.099998474121094, "pode2"]}
+2489:{"t": 1797228014.637586, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-001", "items": {"mentos": 1, "mygummy": 1}}, {"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}]]}
+2490:{"t": 1797228014.6389246, "in": "on_robot_state", "args": ["pode3", 0.3483402268178929, 0.9332740439855955, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2491:{"t": 1797228014.6392026, "in": "tick", "args": []}
+2492:{"t": 1797228014.7310107, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 1.0242507457733154]}
+2493:{"t": 1797228014.7317998, "in": "tick", "args": []}
+2494:{"t": 1797228014.8307219, "in": "on_robot_state", "args": ["pode1", 1.6757874483613044, 0.8979363795457953, 3.095264591181341, "MOVING", 70.30000305175781, "pode1"]}
+2495:{"t": 1797228014.8318443, "in": "on_robot_state", "args": ["pode2", 1.2049158289278512, 0.2736751866892052, -0.4158551599305163, "MOVING", 51.099998474121094, "pode2"]}
+2496:{"t": 1797228014.832938, "in": "on_robot_state", "args": ["pode3", 0.3483402268178929, 0.9332740439855955, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2497:{"t": 1797228014.833673, "in": "tick", "args": []}
+2498:{"t": 1797228014.932092, "in": "on_costmap", "args": ["pode2", 0.009999999776482582, -0.15, -0.15, 228, 128, [[661, 1], [1097, 1], [1104, 1], [1109, 1], [1118, 1], [1120, 1], [1299, 1], [1318, 1], [1321, 1], [1325, 1], [1329, 1], [1333, 1], [1336, 1], [1341, 1], [1344, 1], [1346, 1], [1348, 1], [1539, 1], [1542, 1], [1546, 1], [1548, 1], [1554, 1], [1557, 1], [1561, 1], [1565, 1], [1575, 1], [1720, 1], [1723, 1], [1726, 1], [1729, 1], [1768, 1], [1771, 1], [1773, 1], [1776, 1], [1779, 1], [1785, 1], [1804, 2], [1939, 1], [1941, 1], [1943, 2], [1946, 1], [1948, 2], [1954, 1], [2014, 1], [2016, 1], [2019, 1], [2021, 1], [2033, 1], [2075, 2], [2079, 1], [2154, 3], [2159, 1], [2161, 5], [2168, 1], [2170, 1], [2222, 1], [2227, 1], [2229, 1], [2232, 1], [2234, 1], [2237, 1], [2239, 1], [2242, 1], [2245, 1], [2248, 1], [2257, 1], [2260, 2], [2290, 208], [2518, 208], [2746, 208], [2974, 208], [3 [... omitted end of long line]
+2499:{"t": 1797228014.9337704, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.9996845126152039]}
+2500:{"t": 1797228014.934305, "in": "on_robot_state", "args": ["pode1", 1.651514271807079, 0.9004819796792376, -3.0850704509025024, "MOVING", 70.30000305175781, "pode1"]}
+2501:{"t": 1797228014.9344733, "in": "tick", "args": []}
+2502:{"t": 1797228015.0359633, "in": "on_robot_state", "args": ["pode2", 1.2274131897579217, 0.2669054501474743, -0.41649072274523635, "MOVING", 46.97999954223633, "pode2"]}
+2503:{"t": 1797228015.036258, "in": "on_robot_state", "args": ["pode3", 0.34834022578240603, 0.9332740528504421, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2504:{"t": 1797228015.036668, "in": "tick", "args": []}
+2505:{"t": 1797228015.1382024, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.9719560146331787]}
+2506:{"t": 1797228015.1402814, "in": "on_robot_state", "args": ["pode1", 1.6279724425143245, 0.9009076190903009, -3.0115862117975283, "MOVING", 70.30000305175781, "pode1"]}
+2507:{"t": 1797228015.1405678, "in": "tick", "args": []}
+2508:{"t": 1797228015.2322571, "in": "on_robot_state", "args": ["pode2", 1.248318027832283, 0.25715769989651766, -0.39366387396048896, "MOVING", 46.97999954223633, "pode2"]}
+2509:{"t": 1797228015.2324867, "in": "on_robot_state", "args": ["pode3", 0.3483402247469193, 0.9332740617152885, -3.025526886850214, "IDLE", 85.54000091552734, "pode3"]}
+2510:{"t": 1797228015.232666, "in": "tick", "args": []}
+2511:{"t": 1797228015.33643, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.9471407532691956]}
+2512:{"t": 1797228015.3382347, "in": "on_robot_state", "args": ["pode1", 1.6028895234647698, 0.8950121395375977, -2.970155286624197, "MOVING", 70.30000305175781, "pode1"]}
+2513:{"t": 1797228015.3384976, "in": "tick", "args": []}
+2514:{"t": 1797228015.4325056, "in": "on_robot_state", "args": ["pode2", 1.2716415262063798, 0.2504832751754381, -0.34396519411273, "MOVING", 46.97999954223633, "pode2"]}
+2515:{"t": 1797228015.4327562, "in": "on_robot_state", "args": ["pode3", 0.34836079312214924, 0.9332764687630956, -3.025095903694408, "IDLE", 85.54000091552734, "pode3"]}
+2516:{"t": 1797228015.432961, "in": "tick", "args": []}
+2517:{"t": 1797228015.5311444, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.9223035573959351]}
+2518:{"t": 1797228015.532747, "in": "tick", "args": []}
+2519:{"t": 1797228015.6306338, "in": "on_robot_state", "args": ["pode1", 1.578279610692268, 0.8895540359072548, -2.97623504584975, "MOVING", 70.30000305175781, "pode1"]}
+2520:{"t": 1797228015.6312454, "in": "on_robot_state", "args": ["pode2", 1.2917058588965342, 0.24521685452402017, -0.2852082911181275, "MOVING", 46.97999954223633, "pode2"]}
+2521:{"t": 1797228015.631369, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-001", "items": {"mentos": 1, "mygummy": 1}}, {"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}]]}
+2522:{"t": 1797228015.6314776, "in": "tick", "args": []}
+2523:{"t": 1797228015.7361822, "in": "on_robot_state", "args": ["pode3", 0.34831965533620246, 0.933271663532328, -3.025095903694408, "IDLE", 86.0199966430664, "pode3"]}
+2524:{"t": 1797228015.7364798, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.8921797275543213]}
+2525:{"t": 1797228015.7365897, "in": "on_robot_state", "args": ["pode1", 1.5521797566531086, 0.8843479949302507, -3.0074788514833166, "MOVING", 70.30000305175781, "pode1"]}
+2526:{"t": 1797228015.7367873, "in": "tick", "args": []}
+2527:{"t": 1797228015.8314345, "in": "on_robot_state", "args": ["pode2", 1.306065447168956, 0.24161660066565505, -0.21754393565665917, "MOVING", 46.97999954223633, "pode2"]}
+2528:{"t": 1797228015.8490088, "in": "on_robot_state", "args": ["pode3", 0.3483402247469193, 0.9332740617152885, -3.025526886850214, "IDLE", 86.0199966430664, "pode3"]}
+2529:{"t": 1797228015.849466, "in": "tick", "args": []}
+2530:{"t": 1797228015.9307523, "in": "on_robot_state", "args": ["pode1", 1.5203846425562335, 0.8836005139476986, -3.059954282778593, "MOVING", 70.30000305175781, "pode1"]}
+2531:{"t": 1797228015.9319212, "in": "tick", "args": []}
+2532:{"t": 1797228016.0317864, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.8603846430778503]}
+2533:{"t": 1797228016.031969, "in": "on_robot_state", "args": ["pode2", 1.3152555700834907, 0.23984256776666174, -0.17358365376449458, "MOVING", 46.97999954223633, "pode2"]}
+2534:{"t": 1797228016.0324643, "in": "on_robot_state", "args": ["pode3", 0.34834022578240603, 0.9332740528504421, -3.025526886850214, "IDLE", 86.0199966430664, "pode3"]}
+2535:{"t": 1797228016.032663, "in": "tick", "args": []}
+2536:{"t": 1797228016.1305866, "in": "on_robot_state", "args": ["pode1", 1.4925595018754716, 0.8830644267972144, -3.10296561249866, "MOVING", 70.30000305175781, "pode1"]}
+2537:{"t": 1797228016.1325178, "in": "tick", "args": []}
+2538:{"t": 1797228016.231052, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.828565239906311]}
+2539:{"t": 1797228016.231189, "in": "on_robot_state", "args": ["pode2", 1.3154595930133735, 0.23980707358065845, -0.17185972114127232, "MOVING", 46.97999954223633, "pode2"]}
+2540:{"t": 1797228016.2341118, "in": "on_robot_state", "args": ["pode3", 0.34834022578240603, 0.9332740528504421, -3.025526886850214, "IDLE", 86.0199966430664, "pode3"]}
+2541:{"t": 1797228016.2343638, "in": "tick", "args": []}
+2542:{"t": 1797228016.335594, "in": "on_swap_result", "args": [27, true, true, true, ""]}
+2543:{"t": 1797228016.335594, "inside": "ArmSwapResult", "robot": "pode3", "took_full": true, "put_empty_done": true}
+2544:{"t": 1797228016.335594, "inside": "ArmResetCmd", "robot": "pode3", "forget": false}
+2545:{"t": 1797228016.335594, "inside": "ReleaseCmd", "robot": "pode3"}
+2546:{"t": 1797228016.3376036, "in": "on_robot_state", "args": ["pode1", 1.4687326531823388, 0.8824248240003528, -3.121497888198298, "MOVING", 70.30000305175781, "pode1"]}
+2547:{"t": 1797228016.3378527, "in": "tick", "args": []}
+2548:{"t": 1797228016.3378527, "out": "ReportOrderCmd", "order_id": "R-001", "robot": "pode3", "status": "SHIPPED", "placed": {"mentos": 1, "mygummy": 1}, "missing": {}, "detail": "", "hold_reason": "", "end_reason": ""}
+2549:{"t": 1797228016.3378527, "out": "EventOut", "level": "INFO", "code": "ZONE_GRANTED", "detail": "OUT_DOCK+HALL to Q2", "robot": "pode3"}
+2550:{"t": 1797228016.3378527, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 30, "order_id": "pode3-30", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "O_OUT", "zones": ["OUT_DOCK", "HALL"], "path": [[0.285, 0.887, -2.8370817703876803], [0.18, 0.854, -1.5707963267948966], [0.18, 0.64, -1.5707963267948966]], "x": 0.18, "y": 0.64, "yaw": -1.5707963267948966, "controller_id": "FollowPath"}, {"seq_id": 2, "mode": "nav_goal", "end_node": "Q2", "zones": ["HALL"], "path": [], "x": 1.66, "y": 0.15, "yaw": 0.0, "controller_id": ""}], "horizon": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198868918], [1.6995, 0.1526, 0.26299473168091936], [1.7281, 0.1603, 0.4349978333530975], [1.755, 0.1728, 0.6104497213023082], [1.7793, 0.1898, 0.7853981633974503], [1.8002, 0.2107, 0.9 [... omitted end of long line]
+2551:{"t": 1797228016.3378527, "out": "EventOut", "level": "INFO", "code": "ORDER_SENT", "detail": "pode3-30: base to Q2, horizon to W", "robot": "pode3"}
+2552:{"t": 1797228016.4310813, "in": "on_report_applied", "args": ["R-001", "APPLIED"]}
+2553:{"t": 1797228016.4318426, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.8047364950180054]}
+2554:{"t": 1797228016.4324448, "in": "on_move_feedback", "args": ["pode3", 30, 0, false, "", 0.32406362891197205]}
+2555:{"t": 1797228016.433089, "in": "on_robot_state", "args": ["pode2", 1.3154595930133735, 0.23980707358065845, -0.17185972114127232, "MOVING", 46.97999954223633, "pode2"]}
+2556:{"t": 1797228016.4340694, "in": "on_robot_state", "args": ["pode3", 0.34834022578240603, 0.9332740528504421, -3.025526886850214, "MOVING", 86.0199966430664, "pode3"]}
+2557:{"t": 1797228016.4343977, "in": "tick", "args": []}
+2558:{"t": 1797228016.4343977, "out": "CancelCmd", "robot": "pode2", "goal_id": 29}
+2559:{"t": 1797228016.4343977, "out": "MoveCmd", "robot": "pode2", "goal_id": 31, "target_id": "clean_tuck", "x": 1.4454595930133736, "y": 0.258, "yaw": 0.0, "path": [[1.3154595930133735, 0.23980707358065845, 0.22360863025661734], [1.3954595930133735, 0.258, 0.0], [1.4454595930133736, 0.258, 0.0]], "priority": 0}
+2560:{"t": 1797228016.4343977, "out": "EventOut", "level": "INFO", "code": "CLEAN_SENT", "detail": "yield to clean_tuck, holds []", "robot": "pode2"}
+2561:{"t": 1797228016.4343977, "out": "EventOut", "level": "INFO", "code": "CLEAN_YIELD", "detail": "tucks in for pode3 at (1.445, 0.258), 3 rows left beside: its way meets pode3's way", "robot": "pode2"}
+2562:{"t": 1797228016.5331507, "in": "on_arm_state", "args": ["arm_ship", "IDLE", "", false, "7aa41f73-652b-48fd-8272-3da22b38c26e", true]}
+2563:{"t": 1797228016.5337076, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}]]}
+2564:{"t": 1797228016.5347614, "in": "on_move_result", "args": ["pode2", 29, false, "CANCELED", 0]}
+2565:{"t": 1797228016.5348427, "in": "on_robot_state", "args": ["pode1", 1.444754744982789, 0.8820598082313292, -3.129255585002798, "MOVING", 70.30000305175781, "pode1"]}
+2566:{"t": 1797228016.5350122, "in": "tick", "args": []}
+2567:{"t": 1797228016.6306343, "in": "on_robot_state", "args": ["pode2", 1.3299284913422529, 0.23801517078348655, -0.16590922633326072, "MOVING", 46.97999954223633, "pode2"]}
+2568:{"t": 1797228016.631503, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.7767409086227417]}
+2569:{"t": 1797228016.6315808, "in": "on_move_feedback", "args": ["pode3", 30, 0, false, "", 0.32406362891197205]}
+2570:{"t": 1797228016.6316452, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}]]}
+2571:{"t": 1797228016.63228, "in": "on_robot_state", "args": ["pode3", 0.34100431871870157, 0.9322095965819842, -2.9746708744651595, "MOVING", 86.0199966430664, "pode3"]}
+2572:{"t": 1797228016.6324937, "in": "tick", "args": []}
+2573:{"t": 1797228016.7308707, "in": "tick", "args": []}
+2574:{"t": 1797228016.8305259, "in": "on_robot_state", "args": ["pode1", 1.4206714872363122, 0.8818422763867927, -3.13485836602827, "MOVING", 70.30000305175781, "pode1"]}
+2575:{"t": 1797228016.8316278, "in": "on_robot_state", "args": ["pode2", 1.3411649935044125, 0.23976566369908014, -0.10178108560999614, "MOVING", 46.97999954223633, "pode2"]}
+2576:{"t": 1797228016.8339555, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.7525952458381653]}
+2577:{"t": 1797228016.834036, "in": "on_move_feedback", "args": ["pode3", 30, 0, false, "", 0.32406362891197205]}
+2578:{"t": 1797228016.8341353, "in": "on_robot_state", "args": ["pode3", 0.3288308778063223, 0.9294492119341425, -2.8785616307205246, "MOVING", 86.0199966430664, "pode3"]}
+2579:{"t": 1797228016.834335, "in": "tick", "args": []}
+2580:{"t": 1797228016.932832, "in": "on_costmap", "args": ["pode2", 0.009999999776482582, -0.15, -0.15, 228, 128, [[661, 1], [1097, 1], [1104, 1], [1109, 1], [1118, 1], [1120, 1], [1299, 1], [1318, 1], [1321, 1], [1325, 1], [1329, 1], [1333, 1], [1336, 1], [1341, 1], [1344, 1], [1346, 1], [1348, 1], [1539, 1], [1542, 1], [1546, 1], [1548, 1], [1554, 1], [1557, 1], [1561, 1], [1565, 1], [1575, 1], [1720, 1], [1723, 1], [1726, 1], [1729, 1], [1768, 1], [1771, 1], [1773, 1], [1776, 1], [1779, 1], [1785, 1], [1804, 2], [1939, 1], [1941, 1], [1943, 2], [1946, 1], [1948, 2], [1954, 1], [2014, 1], [2016, 1], [2019, 1], [2021, 1], [2033, 1], [2075, 2], [2079, 1], [2154, 3], [2159, 1], [2161, 5], [2168, 1], [2170, 1], [2222, 1], [2227, 1], [2229, 1], [2232, 1], [2234, 1], [2237, 1], [2239, 1], [2242, 1], [2245, 1], [2248, 1], [2257, 1], [2260, 2], [2290, 208], [2518, 208], [2746, 208], [2974, 208], [3 [... omitted end of long line]
+2581:{"t": 1797228016.9356592, "in": "tick", "args": []}
+2582:{"t": 1797228017.0319808, "in": "on_robot_state", "args": ["pode1", 1.3969189255694763, 0.8817138326685715, -3.137875248118909, "MOVING", 70.30000305175781, "pode1"]}
+2583:{"t": 1797228017.0322633, "in": "on_robot_state", "args": ["pode2", 1.359046766564862, 0.2411505576682517, 0.00046886399612613923, "MOVING", 46.97999954223633, "pode2"]}
+2584:{"t": 1797228017.032696, "in": "on_robot_state", "args": ["pode3", 0.3144501720226896, 0.9246743564584707, -2.7802974711968615, "MOVING", 86.0199966430664, "pode3"]}
+2585:{"t": 1797228017.0328546, "in": "on_move_feedback", "args": ["pode3", 30, 0, false, "", 0.32406362891197205]}
+2586:{"t": 1797228017.032922, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.7248871922492981]}
+2587:{"t": 1797228017.033023, "in": "tick", "args": []}
+2588:{"t": 1797228017.130558, "in": "on_robot_state", "args": ["pode1", 1.3727725850029295, 0.8816702761229597, -3.1413231133653534, "MOVING", 70.30000305175781, "pode1"]}
+2589:{"t": 1797228017.131213, "in": "tick", "args": []}
+2590:{"t": 1797228017.2306354, "in": "on_robot_state", "args": ["pode2", 1.3781287143760228, 0.24216051511540723, 0.0879584446246512, "MOVING", 46.97999954223633, "pode2"]}
+2591:{"t": 1797228017.2310662, "in": "on_robot_state", "args": ["pode3", 0.29729815718608127, 0.917136557462522, -2.6919459242567263, "MOVING", 86.0199966430664, "pode3"]}
+2592:{"t": 1797228017.2312722, "in": "tick", "args": []}
+2593:{"t": 1797228017.331254, "in": "on_move_feedback", "args": ["pode3", 30, 0, false, "", 0.32406362891197205]}
+2594:{"t": 1797228017.3319342, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.7045857906341553]}
+2595:{"t": 1797228017.3328552, "in": "on_robot_state", "args": ["pode1", 1.3545670614606067, 0.8850587059039277, 3.137849375113914, "MOVING", 70.30000305175781, "pode1"]}
+2596:{"t": 1797228017.3330061, "in": "tick", "args": []}
+2597:{"t": 1797228017.43225, "in": "on_robot_state", "args": ["pode2", 1.3947388196695871, 0.2443209494528239, 0.15907066533256445, "MOVING", 46.97999954223633, "pode2"]}
+2598:{"t": 1797228017.4346943, "in": "on_robot_state", "args": ["pode3", 0.2764113726647861, 0.9055833507672145, -2.5992845457585347, "MOVING", 86.0199966430664, "pode3"]}
+2599:{"t": 1797228017.4354172, "in": "tick", "args": []}
+2600:{"t": 1797228017.5349462, "in": "on_move_feedback", "args": ["pode3", 30, 0, false, "", 0.3173717260360718]}
+2601:{"t": 1797228017.536813, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.6788699626922607]}
+2602:{"t": 1797228017.5369415, "in": "on_robot_state", "args": ["pode1", 1.3310628014566839, 0.8850903270962545, -3.138009218416978, "MOVING", 70.30000305175781, "pode1"]}
+2603:{"t": 1797228017.5371838, "in": "tick", "args": []}
+2604:{"t": 1797228017.6354408, "in": "on_robot_state", "args": ["pode2", 1.407096494256624, 0.2467259571900146, 0.21768437452211917, "MOVING", 46.97999954223633, "pode2"]}
+2605:{"t": 1797228017.6392715, "in": "on_order_board", "args": ["RUN", [{"order_id": "R-002", "items": {"choco_bar": 1, "bungeo_cake": 1}}, {"order_id": "R-003", "items": {"choco_ball": 1, "mentos": 1}}, {"order_id": "R-004", "items": {"mygummy": 1}}]]}
+2606:{"t": 1797228017.6392715, "inside": "DispatchCmd", "goal_id": 6, "station_id": "WORK", "robot_id": ""}
+2607:{"t": 1797228017.639537, "in": "on_robot_state", "args": ["pode3", 0.2661540050078838, 0.9103015254946383, -2.5499479076514184, "MOVING", 86.0199966430664, "pode3"]}
+2608:{"t": 1797228017.6397436, "in": "tick", "args": []}
+2609:{"t": 1797228017.730808, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.65499347448349]}
+2610:{"t": 1797228017.7318513, "in": "on_move_feedback", "args": ["pode3", 30, 0, false, "", 0.31234124302864075]}
+2611:{"t": 1797228017.7319655, "in": "on_robot_state", "args": ["pode1", 1.306980073716781, 0.8848316316818319, -3.1255107068986177, "MOVING", 70.30000305175781, "pode1"]}
+2612:{"t": 1797228017.7322469, "in": "tick", "args": []}
+2613:{"t": 1797228017.830867, "in": "on_robot_state", "args": ["pode2", 1.4064924650371347, 0.2469815567848986, 0.22501682178474852, "MOVING", 46.97999954223633, "pode2"]}
+2614:{"t": 1797228017.838447, "in": "on_robot_state", "args": ["pode3", 0.25050633387715865, 0.9012790015752925, -2.461490716313532, "MOVING", 86.0199966430664, "pode3"]}
+2615:{"t": 1797228017.840198, "in": "on_costmap", "args": ["pode2", 0.009999999776482582, -0.15, -0.15, 228, 128, [[661, 1], [1097, 1], [1104, 1], [1109, 1], [1118, 1], [1120, 1], [1299, 1], [1318, 1], [1321, 1], [1325, 1], [1329, 1], [1333, 1], [1336, 1], [1341, 1], [1344, 1], [1346, 1], [1348, 1], [1539, 1], [1542, 1], [1546, 1], [1548, 1], [1554, 1], [1557, 1], [1561, 1], [1565, 1], [1575, 1], [1720, 1], [1723, 1], [1726, 1], [1729, 1], [1768, 1], [1771, 1], [1773, 1], [1776, 1], [1779, 1], [1785, 1], [1804, 2], [1939, 1], [1941, 1], [1943, 2], [1946, 1], [1948, 2], [1954, 1], [2014, 1], [2016, 1], [2019, 1], [2021, 1], [2033, 1], [2075, 2], [2079, 1], [2154, 3], [2159, 1], [2161, 5], [2168, 1], [2170, 1], [2222, 1], [2227, 1], [2229, 1], [2232, 1], [2234, 1], [2237, 1], [2239, 1], [2242, 1], [2245, 1], [2248, 1], [2257, 1], [2260, 2], [2290, 208], [2518, 208], [2746, 208], [2974, 208], [3 [... omitted end of long line]
+2616:{"t": 1797228017.8415887, "in": "tick", "args": []}
+2617:{"t": 1797228017.930779, "in": "on_move_feedback", "args": ["pode1", 28, 0, false, "", 0.6311621069908142]}
+2618:{"t": 1797228017.9315035, "in": "on_move_feedback", "args": ["pode3", 30, 0, false, "", 0.2847280204296112]}
+2619:{"t": 1797228017.9320488, "in": "tick", "args": []}
+2807:{"t": 1797228023.0317202, "out": "EventOut", "level": "INFO", "code": "SEGMENT_DONE", "detail": "pode3-30 seq 1 (follow_path) to O_OUT", "robot": "pode3"}
+
+exec
+/bin/bash -lc 'git -C /home/ane/ros2camp/wt/c-1214 show --stat --oneline cdc4fcb0' in /home/ane/ros2camp
+ succeeded in 0ms:
+cdc4fcb03 fix(fleet_core): clean_route_legs 경로 다리 구역을 운반 기준으로 바로 놓고 비켜 선 동안 집 경로를 미룬다
+ pc/fleet_core/fleet_core/traffic/zone/cleaning.py | 15 +++--
+ pc/fleet_core/fleet_core/traffic/zone/progress.py | 33 +++++++----
+ pc/fleet_core/test/test_zone_clean_route_legs.py  | 68 +++++++++++++++++++++++
+ 3 files changed, 98 insertions(+), 18 deletions(-)
+
+exec
+/bin/bash -lc "rg -n 'clean_route_legs' /home/ane/ros2camp/wt/c-1214" in /home/ane/ros2camp
+ exited 1 in 0ms:
+exec
+/bin/bash -lc "python3 -c 'import json; p=\"/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3.jsonl\"; ids={\"pode3-31\",\"pode1-39\",\"pode3-57\",\"pode1-68\"}; f=open(p); [(print(i, json.dumps(x,ensure_ascii=False))) for i,l in enumerate(f,1) if (x:=json.loads(l)).get(\"order_id\") in ids and x.get(\"out\")==\"MoveOrderCmd\"]' " in /home/ane/ros2camp
+ succeeded in 0ms:
+2529 {"t": 1797220808.9983892, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 31, "order_id": "pode3-31", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "O_OUT", "zones": ["OUT_DOCK", "HALL"], "path": [[0.285, 0.887, -2.8370817703876803], [0.18, 0.854, -1.5707963267948966], [0.18, 0.64, -1.5707963267948966]], "x": 0.18, "y": 0.64, "yaw": -1.5707963267948966, "controller_id": "FollowPath"}], "horizon": [{"seq_id": 2, "mode": "nav_goal", "end_node": "E-2", "zones": ["HALL"], "path": [], "x": 0.38, "y": 0.24, "yaw": 1.5707963267948966, "controller_id": ""}, {"seq_id": 3, "mode": "retreat", "end_node": "P-2", "zones": ["HALL"], "path": [[0.38, 0.24, 1.5707963267948966], [0.38, 0.103, 1.5707963267948966]], "x": 0.38, "y": 0.103, "yaw": 1.5707963267948966, "controller_id": "FollowPathReverse"}], "priority": 1}
+2699 {"t": 1797220813.410516, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 33, "order_id": "pode3-31", "update_id": 1, "stitch_node": "O_OUT", "base": [{"seq_id": 2, "mode": "nav_goal", "end_node": "Q2", "zones": ["HALL"], "path": [], "x": 1.66, "y": 0.15, "yaw": 0.0, "controller_id": ""}], "horizon": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198868918], [1.6995, 0.1526, 0.26299473168091936], [1.7281, 0.1603, 0.4349978333530975], [1.755, 0.1728, 0.6104497213023082], [1.7793, 0.1898, 0.7853981633974503], [1.8002, 0.2107, 0.9603466054925863], [1.8172, 0.235, 1.1265323963956548], [1.8291, 0.26, 1.2095131716320704]], "x": 1.8291, "y": 0.26, "yaw": 1.2095131716320704, "controller_id": "FollowPath"}, {"seq_id": 4, "mode": "follow_path", "end_node": "W", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.3028240958544217], [1.8372, 0.2895, 1.4792496529510466], [1.84, 0.32, 1.3084164751348675], [1.887, 0.495, 1.5707963267948966]], "x": 1.887, "y": 0.495, "yaw": 1.5707963267948966, "controller_id": "FollowPath"}], "priority": 1}
+3257 {"t": 1797220829.1974459, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 38, "order_id": "pode3-31", "update_id": 2, "stitch_node": "Q2", "base": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198868918], [1.6995, 0.1526, 0.26299473168091936], [1.7281, 0.1603, 0.4349978333530975], [1.755, 0.1728, 0.6104497213023082], [1.7793, 0.1898, 0.7853981633974503], [1.8002, 0.2107, 0.9603466054925863], [1.8172, 0.235, 1.1265323963956548], [1.8291, 0.26, 1.2095131716320704]], "x": 1.8291, "y": 0.26, "yaw": 1.2095131716320704, "controller_id": "FollowPath"}], "horizon": [{"seq_id": 4, "mode": "follow_path", "end_node": "W", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.3028240958544217], [1.8372, 0.2895, 1.4792496529510466], [1.84, 0.32, 1.3084164751348675], [1.887, 0.495, 1.5707963267948966]], "x": 1.887, "y": 0.495, "yaw": 1.5707963267948966, "controller_id": "FollowPath"}], "priority": 1}
+3333 {"t": 1797220831.2975967, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 39, "order_id": "pode1-39", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "O_OUT", "zones": ["OUT_DOCK", "HALL"], "path": [[0.285, 0.887, -2.8370817703876803], [0.18, 0.854, -1.5707963267948966], [0.18, 0.64, -1.5707963267948966]], "x": 0.18, "y": 0.64, "yaw": -1.5707963267948966, "controller_id": "FollowPath"}], "horizon": [{"seq_id": 2, "mode": "nav_goal", "end_node": "E-2", "zones": ["HALL"], "path": [], "x": 0.38, "y": 0.24, "yaw": 1.5707963267948966, "controller_id": ""}, {"seq_id": 3, "mode": "retreat", "end_node": "P-2", "zones": ["HALL"], "path": [[0.38, 0.24, 1.5707963267948966], [0.38, 0.103, 1.5707963267948966]], "x": 0.38, "y": 0.103, "yaw": 1.5707963267948966, "controller_id": "FollowPathReverse"}], "priority": 1}
+3404 {"t": 1797220832.997664, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 40, "order_id": "pode3-31", "update_id": 3, "stitch_node": "Q1", "base": [{"seq_id": 4, "mode": "follow_path", "end_node": "W", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.3028240958544217], [1.8372, 0.2895, 1.4792496529510466], [1.84, 0.32, 1.3084164751348675], [1.887, 0.495, 1.5707963267948966]], "x": 1.887, "y": 0.495, "yaw": 1.5707963267948966, "controller_id": "FollowPath"}], "horizon": [], "priority": 1}
+3502 {"t": 1797220835.5972948, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 41, "order_id": "pode1-39", "update_id": 1, "stitch_node": "O_OUT", "base": [{"seq_id": 2, "mode": "nav_goal", "end_node": "E-2", "zones": ["HALL"], "path": [], "x": 0.38, "y": 0.24, "yaw": 1.5707963267948966, "controller_id": ""}, {"seq_id": 3, "mode": "retreat", "end_node": "P-2", "zones": ["HALL"], "path": [[0.38, 0.24, 1.5707963267948966], [0.38, 0.103, 1.5707963267948966]], "x": 0.38, "y": 0.103, "yaw": 1.5707963267948966, "controller_id": "FollowPathReverse"}], "horizon": [], "priority": 1}
+5005 {"t": 1797220876.6967297, "out": "MoveOrderCmd", "robot": "pode3", "goal_id": 57, "order_id": "pode3-57", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "O_OUT", "zones": ["OUT_DOCK", "HALL"], "path": [[0.285, 0.887, -2.8370817703876803], [0.18, 0.854, -1.5707963267948966], [0.18, 0.64, -1.5707963267948966]], "x": 0.18, "y": 0.64, "yaw": -1.5707963267948966, "controller_id": "FollowPath"}, {"seq_id": 2, "mode": "nav_goal", "end_node": "E-2", "zones": ["HALL"], "path": [], "x": 0.38, "y": 0.24, "yaw": 1.5707963267948966, "controller_id": ""}, {"seq_id": 3, "mode": "retreat", "end_node": "P-2", "zones": ["HALL"], "path": [[0.38, 0.24, 1.5707963267948966], [0.38, 0.103, 1.5707963267948966]], "x": 0.38, "y": 0.103, "yaw": 1.5707963267948966, "controller_id": "FollowPathReverse"}], "horizon": [], "priority": 1}
+5975 {"t": 1797220904.697281, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": 68, "order_id": "pode1-68", "update_id": 0, "stitch_node": "", "base": [{"seq_id": 1, "mode": "follow_path", "end_node": "O_OUT", "zones": ["OUT_DOCK", "HALL"], "path": [[0.285, 0.887, -2.8370817703876803], [0.18, 0.854, -1.5707963267948966], [0.18, 0.64, -1.5707963267948966]], "x": 0.18, "y": 0.64, "yaw": -1.5707963267948966, "controller_id": "FollowPath"}, {"seq_id": 2, "mode": "nav_goal", "end_node": "E-3", "zones": ["HALL"], "path": [], "x": 0.64, "y": 0.24, "yaw": 1.5707963267948966, "controller_id": ""}, {"seq_id": 3, "mode": "retreat", "end_node": "P-3", "zones": ["HALL"], "path": [[0.64, 0.24, 1.5707963267948966], [0.64, 0.103, 1.5707963267948966]], "x": 0.64, "y": 0.103, "yaw": 1.5707963267948966, "controller_id": "FollowPathReverse"}], "horizon": [], "priority": 1}
+
+exec
+/bin/bash -lc "sed -n '68,79p' /home/ane/real_1214/step3r/robot/pode3_launch_144438.log | nl -ba -v68" in /home/ane/ros2camp
+ succeeded in 0ms:
+    68	[component_container_isolated-7] [WARN] [1797227965.554632167] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.0904 Hz.
+    69	[component_container_isolated-7] [WARN] [1797227966.740800789] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.6752 Hz.
+    70	[component_container_isolated-7] [WARN] [1797227967.726411438] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.0959 Hz.
+    71	[pode_fsm_node-10] [INFO] [1797227967.902767901] [pode3.pode_fsm]: goal ended: SUPERSEDED
+    72	[pode_fsm_node-10] [INFO] [1797227969.732155511] [pode3.pode_fsm]: goal ended: SUPERSEDED
+    73	[component_container_isolated-7] [ERROR] [1797227969.802849654] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+    74	[bringup-4] [WARN] [1797227976.578559800] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+    75	[pode_fsm_node-10] [INFO] [1797227999.690692417] [pode3.pode_fsm]: goal ended: SUPERSEDED
+    76	[bringup-4] [WARN] [1797228005.317973787] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+    77	[component_container_isolated-7] [WARN] [1797228022.862660427] [pode3.planner_server]: GridBased plugin failed to plan from (0.14, 0.66) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+    78	[component_container_isolated-7] [WARN] [1797228022.862884832] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+    79	[bringup-4] [WARN] [1797228023.145788806] [pode3.pinky_bringup]: [WATCHDOG] CMD_VEL TIMEOUT - STOP
+
+exec
+/bin/bash -lc 'git -C /home/ane/ros2camp/wt/c-1214 show cdc4fcb0 -- pc/fleet_core/fleet_core/traffic/zone/cleaning.py pc/fleet_core/fleet_core/traffic/zone/progress.py' in /home/ane/ros2camp
+ succeeded in 0ms:
+commit cdc4fcb03955e2b8ce30866caf28dc8e3cff721b
+Author: PJW-1 <pjw14423@gmail.com>
+Date:   Mon Dec 14 14:55:01 2026 +0900
+
+    fix(fleet_core): clean_route_legs 경로 다리 구역을 운반 기준으로 바로 놓고 비켜 선 동안 집 경로를 미룬다
+    
+    - 경로 다리가 끝나거나 거둬지면(STOP, 재시도 대기, 막힘 표시 포함) 선 자리의 보고마다 구역을 놓는다. 바닥 구역은 남긴다
+    - 구역 놓기 기준을 운반 로봇과 같은 함수(_may_release, _release_zones)로 쓴다: zone_clear_m, 연속 확인, 취소 뒤 settle
+    - 만남 한도를 넘겨 집으로 가는 갈래도 yield_until 전에는 경로를 보내지 않는다
+    - 스위치 끔에서는 동작이 그대로다
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+index a02bc2fc7..fed46e939 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+@@ -690,7 +690,6 @@ class Cleaning(CleanAvoid):
+         self._drop_route(m)
+         # 지난 길에서 쥔 노드와 구역은 놓는다(몸이 둘레에 든 것, 막다른 자리, 바닥 구역은 남는다)
+         self._clean_release(m, job, ended=True)
+-        self._clean_zones_left(m)
+         if self._gap(m, entry) <= self.params.arrival_tolerance_m:
+             self._stop_wanting(m)
+             job.back_nav = False
+@@ -710,12 +709,9 @@ class Cleaning(CleanAvoid):
+         return m.goal is not None
+ 
+     def _clean_zones_left(self, m) -> None:
+-        """바닥 구역 말고 몸이 벗어난 구역을 놓는다(경로 다리가 쥔 것)."""
+-        site, floor = self.site, self._clean_plan.floor
+-        gap = self.params.footprint_radius_m + self.params.release_margin_m
+-        for zone in self.grants.held_by(m.name):
+-            if zone != floor and site.distance_to_zone(m.x, m.y, zone) >= gap - 1e-9:
+-                self.grants.release_zone(m.name, zone)
++        """경로 다리가 쥔 구역을 운반 로봇과 같은 기준으로 놓는다. 바닥 구역은 남긴다."""
++        if m.result_lost_at is None and self._may_release(m):
++            self._release_zones(m, {self._clean_plan.floor})
+ 
+     def _leg(self, kind, target, pts, end_yaw, line=-1) -> Leg:
+         out = [tuple(pts[0])]
+@@ -968,7 +964,6 @@ class Cleaning(CleanAvoid):
+             self._cancel_goal(m)
+             self._drop_route(m)
+             self._clean_release(m, job, ended=True)
+-            self._clean_zones_left(m)
+             m.avoid.yield_until = now + p.near_stuck_s
+         if job.homing:
+             return job.goal_id is not None or self._clean_yield_on_the_way_home(m, job, other, why)
+@@ -1322,6 +1317,8 @@ class Cleaning(CleanAvoid):
+         if self._clean_edge_off(m, job, self._clock(), " on the way home"):
+             return True
+         if self.params.clean_route_legs:
++            if self._clock() < m.avoid.yield_until:
++                return True  # 비켜 선 동안은 기다렸다가 _clean_step이 길을 짠다
+             if not self._clean_route(m, job) and job.stage == BACK:
+                 self._clean_note_stuck(m, job, self._clock())
+                 return False
+@@ -1668,6 +1665,8 @@ class Cleaning(CleanAvoid):
+             if m.result_lost_at is None:
+                 self._watch_blocked(m, now)
+             return
++        if self.params.clean_route_legs:
++            self._clean_zones_left(m)  # 끝나거나 거둔 경로 다리가 쥔 구역을 선 자리에서 놓는다
+         self._clean_release(m, job, ended=False)
+         self._watch_outside(m)
+         leg = job.leg
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/progress.py b/pc/fleet_core/fleet_core/traffic/zone/progress.py
+index a80753da8..1e59c885e 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/progress.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/progress.py
+@@ -122,13 +122,32 @@ class Progress:
+     # ---- 지나온 구역과 노드 놓기 ----
+     def _release_behind(self, m, keep_route: bool = True) -> list[str]:
+         p, site, grants = self.params, self.site, self.grants
+-        held = grants.held_by(m.name)
++        if not self._may_release(m):
++            return []
++        zones, nodes = self._still_needed(m) if keep_route else (set(), set())
++        released = self._release_zones(m, zones)
++        parked = m.phase == PARKED and m.node in site.parking and self._on_node(m)
++        for node in grants.nodes_of(m.name):
++            clear = node not in nodes and ((parked and node != m.node and self._in_bay(m, node))
++                                           or self._gap(m, node) >= p.node_clear_m)
++            if self._counted(m, NODE_KEY + node, clear):
++                grants.release_node(m.name, node)
++        return released
++
++    # 자리 잡는 중이거나 쥔 구역 안팎이 애매하면 세지 않는다
++    def _may_release(self, m) -> bool:
++        p, site = self.params, self.site
+         if (self._clock() < m.settle_until
+                 or all(site.distance_to_zone(m.x, m.y, zone) > p.outside_zone_m
+-                       for zone in held)):
++                       for zone in self.grants.held_by(m.name))):
+             m.clear_n.clear()
+-            return []
+-        zones, nodes = self._still_needed(m) if keep_route else (set(), set())
++            return False
++        return True
++
++    # 필요한 구역(zones) 말고 놓는 거리 밖 구역을 연속 확인 뒤 놓는다
++    def _release_zones(self, m, zones) -> list[str]:
++        p, site, grants = self.params, self.site, self.grants
++        held = grants.held_by(m.name)
+         if m.phase == AT_STATION and m.node in site.nodes and not p.zone_clear_m:
+             (x, y), gap = site.node_pose(m.node), p.footprint_radius_m + m.dock_error_m
+         elif (m.node in site.nodes and not p.zone_clear_m and not self._leaving(m)
+@@ -141,12 +160,6 @@ class Progress:
+             clear = zone not in zones and site.distance_to_zone(x, y, zone) >= gap - 1e-9
+             if self._counted(m, zone, clear) and grants.release_zone(m.name, zone):
+                 released.append(zone)
+-        parked = m.phase == PARKED and m.node in site.parking and self._on_node(m)
+-        for node in grants.nodes_of(m.name):
+-            clear = node not in nodes and ((parked and node != m.node and self._in_bay(m, node))
+-                                           or self._gap(m, node) >= p.node_clear_m)
+-            if self._counted(m, NODE_KEY + node, clear):
+-                grants.release_node(m.name, node)
+         return released
+ 
+     # 허락받은 다음 edge가 남았으면 노드를 떠나는 중으로 본다(애매하면 보고 위치로 잰다)
+
+exec
+/bin/bash -lc "rg -n 'clean_route_legs|clean.*route.*legs' /home/ane/ros2camp/wt/c-1214/pc/fleet_core" in /home/ane/ros2camp
+ exited 1 in 0ms:
+exec
+/bin/bash -lc "rg -n 'curvatureConstraint|regulated_linear_scaling_min_radius|angular_vel = linear_vel' /home/ane/ros2camp/wt/c-1214 /opt/ros --glob '*pp' --glob '*.hpp' --glob '*.cpp' --glob '*.py' --max-count 3" in /home/ane/ros2camp
+ succeeded in 143ms:
+/home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/test/test_nav_config.py:146:                     * TURN_RADIUS_M / rpp["regulated_linear_scaling_min_radius"])
+/home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/test/test_nav_config.py:308:    assert goal["regulated_linear_scaling_min_radius"] == 0.25
+/opt/ros/jazzy/include/nav2_regulated_pure_pursuit_controller/regulation_functions.hpp:42:inline double curvatureConstraint(
+/opt/ros/jazzy/include/nav2_regulated_pure_pursuit_controller/parameter_handler.hpp:50:  double regulated_linear_scaling_min_radius;
+
+exec
+/bin/bash -lc "nl -ba /home/ane/ros2camp/wt/c-1214/pc/fleet_core/fleet_core/traffic/zone/progress.py | sed -n '120,165p'" in /home/ane/ros2camp
+exec
+/bin/bash -lc "rg -n 'clean_route_legs|_clean_zones_left' /home/ane/ros2camp/wt/c-1214/pc/fleet_core/fleet_core/traffic/zone/cleaning.py" in /home/ane/ros2camp
+ exited 1 in 0ms:
+ succeeded in 0ms:
+   120	        return zones, nodes
+   121	
+   122	    # ---- 지나온 구역과 노드 놓기 ----
+   123	    def _release_behind(self, m, keep_route: bool = True) -> list[str]:
+   124	        p, site, grants = self.params, self.site, self.grants
+   125	        held = grants.held_by(m.name)
+   126	        if (self._clock() < m.settle_until
+   127	                or all(site.distance_to_zone(m.x, m.y, zone) > p.outside_zone_m
+   128	                       for zone in held)):
+   129	            m.clear_n.clear()
+   130	            return []
+   131	        zones, nodes = self._still_needed(m) if keep_route else (set(), set())
+   132	        if m.phase == AT_STATION and m.node in site.nodes and not p.zone_clear_m:
+   133	            (x, y), gap = site.node_pose(m.node), p.footprint_radius_m + m.dock_error_m
+   134	        elif (m.node in site.nodes and not p.zone_clear_m and not self._leaving(m)
+   135	              and self._gap(m, m.node) <= p.release_margin_m):
+   136	            (x, y), gap = site.node_pose(m.node), release_gap(p)
+   137	        else:
+   138	            (x, y), gap = (m.x, m.y), release_gap(p)
+   139	        released = []
+   140	        for zone in held:
+   141	            clear = zone not in zones and site.distance_to_zone(x, y, zone) >= gap - 1e-9
+   142	            if self._counted(m, zone, clear) and grants.release_zone(m.name, zone):
+   143	                released.append(zone)
+   144	        parked = m.phase == PARKED and m.node in site.parking and self._on_node(m)
+   145	        for node in grants.nodes_of(m.name):
+   146	            clear = node not in nodes and ((parked and node != m.node and self._in_bay(m, node))
+   147	                                           or self._gap(m, node) >= p.node_clear_m)
+   148	            if self._counted(m, NODE_KEY + node, clear):
+   149	                grants.release_node(m.name, node)
+   150	        return released
+   151	
+   152	    # 허락받은 다음 edge가 남았으면 노드를 떠나는 중으로 본다(애매하면 보고 위치로 잰다)
+   153	    @staticmethod
+   154	    def _leaving(m) -> bool:
+   155	        route = m.route
+   156	        return route is not None and route.done < route.granted
+   157	
+   158	    def _in_bay(self, m, node: str) -> bool:
+   159	        apart = math.dist(self.site.node_pose(m.node), self.site.node_pose(node))
+   160	        return 2 * self._gap(m, m.node) < apart
+   161	
+   162	    # ---- 고장 로봇이 닿지 않은 구역 돌려주기와 연속 확인 횟수 세기 ----
+   163	    def _return_unreached(self, m) -> None:
+   164	        moved = m.health.fault_xy is None or math.dist(m.health.fault_xy, (m.x, m.y)) > (
+   165	            self.params.arrival_tolerance_m)
+
+exec
+/bin/bash -lc "nl -ba /opt/ros/jazzy/include/nav2_regulated_pure_pursuit_controller/regulation_functions.hpp | sed -n '30,67p'" in /home/ane/ros2camp
+ succeeded in 0ms:
+    30	{
+    31	
+    32	namespace heuristics
+    33	{
+    34	
+    35	/**
+    36	 * @brief apply curvature constraint regulation on the linear velocity
+    37	 * @param raw_linear_velocity Raw linear velocity desired
+    38	 * @param curvature Curvature of the current command to follow the path
+    39	 * @param min_radius Minimum path radius to apply the heuristic
+    40	 * @return Velocity after applying the curvature constraint
+    41	 */
+    42	inline double curvatureConstraint(
+    43	  const double raw_linear_vel, const double curvature, const double min_radius)
+    44	{
+    45	  const double radius = fabs(1.0 / curvature);
+    46	  if (radius < min_radius) {
+    47	    return raw_linear_vel * (1.0 - (fabs(radius - min_radius) / min_radius));
+    48	  } else {
+    49	    return raw_linear_vel;
+    50	  }
+    51	}
+    52	
+    53	/**
+    54	 * @brief apply cost constraint regulation on the linear velocity
+    55	 * @param raw_linear_velocity Raw linear velocity desired
+    56	 * @param pose_cost Cost at the robot pose
+    57	 * @param costmap_ros Costmap object to query
+    58	 * @param params Parameters
+    59	 * @return Velocity after applying the curvature constraint
+    60	 */
+    61	inline double costConstraint(
+    62	  const double raw_linear_vel,
+    63	  const double pose_cost,
+    64	  std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros,
+    65	  Parameters * params)
+    66	{
+    67	  using namespace nav2_costmap_2d;  // NOLINT
+
+exec
+/bin/bash -lc "python3 -c 'import json; x=json.loads(open(\"/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl\").readline()); print({k:v for k,v in x[\"params\"].items() if \"clean_route\" in k})' " in /home/ane/ros2camp
+ succeeded in 0ms:
+{'clean_route_legs': True}
+
+codex
+**판단: 회전 명령과 RPP 감속의 관계는 자료와 잘 맞지만, 도킹 오차가 벽 접촉을 일으켰다는 인과와 관제 코드가 전혀 관여하지 않았다는 결론은 확정하기 어렵습니다.**
+
+- **[확정] 0.48 rad/s는 모든 회전에 적용되는 상한이 아닙니다.** RPP의 곡률 감속식은 반지름이 0.25 m보다 작을 때 선속도를 반지름에 비례해 줄입니다. 설정값 0.12/0.25에서 0.48 rad/s가 나오는 설명은 해당 감속 구간의 반복 명령과 일치합니다. 다만 최저 선속도 0.05 m/s가 있고, 실제 기록에도 이동 중 `v=0.050, w=0.57`, 이어서 제자리 회전 `w=1.00`이 있습니다. 따라서 0.48에 **항상 묶인다**고 표현하면 틀립니다. 0.10~0.25 m도 해당 명령의 `v/w`로 계산한 순간 반지름이지, 물리 궤적의 확정 반지름은 아닙니다. [regulation_functions.hpp:42](/opt/ros/jazzy/include/nav2_regulated_pure_pursuit_controller/regulation_functions.hpp:42), [nav2_params.yaml:130](/home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml:130), [pode3_wall_bag.txt:132](/home/ane/real_1214/step3r/pode3_wall_bag.txt:132)
+
+- **[추측] 북쪽으로 치우친 출발이 더 서쪽으로 가는 데 기여했을 가능성은 있지만, 주원인으로 확정할 수 없습니다.** 기록상 도킹 오차는 x 6.3 cm, y 4.6 cm이고, 출발 state의 y도 비교 네 번보다 높습니다. 그러나 비교에는 출발 x와 방향 차이도 있으며, 그 차이들의 효과를 분리한 실험은 없습니다. 특히 AMCL x는 0.116에서 0.077로 0.20초 만에 감소하는 반면 그 부근 odom 속도는 약 0.07~0.08 m/s입니다. 위치 추정 보정이 최소 x에 상당히 기여했을 가능성을 배제할 수 없습니다. AMCL의 x 0.011을 실제 차체 중심 위치나 접촉 증거로 단정할 수도 없습니다. [fleet_1214_s3r.jsonl:2273](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2273), [turn_compare.txt:1](/home/ane/real_1214/step3r/turn_compare.txt:1), [pode3_wall_bag.txt:101](/home/ane/real_1214/step3r/pode3_wall_bag.txt:101)
+
+- **[확정] 해당 다리의 경로점과 지정 제어기는 이전 기록과 같습니다.** 이번 명령과 이전 네 건은 모두 같은 세 경로점과 `FollowPath`를 지정하며, 설정상 이는 RPP입니다. 반면 전체 명령은 같지 않습니다. 이번에는 다음 `nav_goal`이 같은 base에 들어 있고, 이전 일부는 horizon에 있습니다. 이 차이가 사고를 일으켰다는 증거는 찾지 못했습니다. 로봇 로그의 플래너 실패도 다리 끝 무렵 이후 다음 목표를 계획할 때 기록돼, 사고 회전의 다른 제어기라는 근거는 아닙니다. [fleet_1214_s3r.jsonl:2550](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2550), [fleet_1214_s3.jsonl:2529](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3.jsonl:2529), [nav2_params.yaml:114](/home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml:114), [pode3_launch_144438.log:77](/home/ane/real_1214/step3r/robot/pode3_launch_144438.log:77)
+
+- **[추측] `clean_route_legs` 변경이 이 회전의 직접 원인일 가능성은 낮지만, “관여하지 않았다”는 단정은 범위를 좁혀야 합니다.** 기록에서 스위치는 켜져 있고, 같은 다리와 제어기가 발행됐습니다. 따라서 **발행된 다리의 경로·제어기 변경은 확인되지 않습니다.** 다만 같은 시각 청소 로봇이 pode3 경로를 보고 양보하므로, 교통 관제의 간접적인 시간·구역 영향까지 이 자료만으로 완전히 배제할 수는 없습니다. [fleet_1214_s3r.jsonl:1](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:1), [fleet_1214_s3r.jsonl:2558](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2558)
+tokens used
+47,339
+**판단: 회전 명령과 RPP 감속의 관계는 자료와 잘 맞지만, 도킹 오차가 벽 접촉을 일으켰다는 인과와 관제 코드가 전혀 관여하지 않았다는 결론은 확정하기 어렵습니다.**
+
+- **[확정] 0.48 rad/s는 모든 회전에 적용되는 상한이 아닙니다.** RPP의 곡률 감속식은 반지름이 0.25 m보다 작을 때 선속도를 반지름에 비례해 줄입니다. 설정값 0.12/0.25에서 0.48 rad/s가 나오는 설명은 해당 감속 구간의 반복 명령과 일치합니다. 다만 최저 선속도 0.05 m/s가 있고, 실제 기록에도 이동 중 `v=0.050, w=0.57`, 이어서 제자리 회전 `w=1.00`이 있습니다. 따라서 0.48에 **항상 묶인다**고 표현하면 틀립니다. 0.10~0.25 m도 해당 명령의 `v/w`로 계산한 순간 반지름이지, 물리 궤적의 확정 반지름은 아닙니다. [regulation_functions.hpp:42](/opt/ros/jazzy/include/nav2_regulated_pure_pursuit_controller/regulation_functions.hpp:42), [nav2_params.yaml:130](/home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml:130), [pode3_wall_bag.txt:132](/home/ane/real_1214/step3r/pode3_wall_bag.txt:132)
+
+- **[추측] 북쪽으로 치우친 출발이 더 서쪽으로 가는 데 기여했을 가능성은 있지만, 주원인으로 확정할 수 없습니다.** 기록상 도킹 오차는 x 6.3 cm, y 4.6 cm이고, 출발 state의 y도 비교 네 번보다 높습니다. 그러나 비교에는 출발 x와 방향 차이도 있으며, 그 차이들의 효과를 분리한 실험은 없습니다. 특히 AMCL x는 0.116에서 0.077로 0.20초 만에 감소하는 반면 그 부근 odom 속도는 약 0.07~0.08 m/s입니다. 위치 추정 보정이 최소 x에 상당히 기여했을 가능성을 배제할 수 없습니다. AMCL의 x 0.011을 실제 차체 중심 위치나 접촉 증거로 단정할 수도 없습니다. [fleet_1214_s3r.jsonl:2273](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2273), [turn_compare.txt:1](/home/ane/real_1214/step3r/turn_compare.txt:1), [pode3_wall_bag.txt:101](/home/ane/real_1214/step3r/pode3_wall_bag.txt:101)
+
+- **[확정] 해당 다리의 경로점과 지정 제어기는 이전 기록과 같습니다.** 이번 명령과 이전 네 건은 모두 같은 세 경로점과 `FollowPath`를 지정하며, 설정상 이는 RPP입니다. 반면 전체 명령은 같지 않습니다. 이번에는 다음 `nav_goal`이 같은 base에 들어 있고, 이전 일부는 horizon에 있습니다. 이 차이가 사고를 일으켰다는 증거는 찾지 못했습니다. 로봇 로그의 플래너 실패도 다리 끝 무렵 이후 다음 목표를 계획할 때 기록돼, 사고 회전의 다른 제어기라는 근거는 아닙니다. [fleet_1214_s3r.jsonl:2550](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2550), [fleet_1214_s3.jsonl:2529](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3.jsonl:2529), [nav2_params.yaml:114](/home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml:114), [pode3_launch_144438.log:77](/home/ane/real_1214/step3r/robot/pode3_launch_144438.log:77)
+
+- **[추측] `clean_route_legs` 변경이 이 회전의 직접 원인일 가능성은 낮지만, “관여하지 않았다”는 단정은 범위를 좁혀야 합니다.** 기록에서 스위치는 켜져 있고, 같은 다리와 제어기가 발행됐습니다. 따라서 **발행된 다리의 경로·제어기 변경은 확인되지 않습니다.** 다만 같은 시각 청소 로봇이 pode3 경로를 보고 양보하므로, 교통 관제의 간접적인 시간·구역 영향까지 이 자료만으로 완전히 배제할 수는 없습니다. [fleet_1214_s3r.jsonl:1](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:1), [fleet_1214_s3r.jsonl:2558](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2558)
+
+--- 최종 답변 (/home/ane/codex-review.md 에도 덧붙임)
+**판단: 회전 명령과 RPP 감속의 관계는 자료와 잘 맞지만, 도킹 오차가 벽 접촉을 일으켰다는 인과와 관제 코드가 전혀 관여하지 않았다는 결론은 확정하기 어렵습니다.**
+
+- **[확정] 0.48 rad/s는 모든 회전에 적용되는 상한이 아닙니다.** RPP의 곡률 감속식은 반지름이 0.25 m보다 작을 때 선속도를 반지름에 비례해 줄입니다. 설정값 0.12/0.25에서 0.48 rad/s가 나오는 설명은 해당 감속 구간의 반복 명령과 일치합니다. 다만 최저 선속도 0.05 m/s가 있고, 실제 기록에도 이동 중 `v=0.050, w=0.57`, 이어서 제자리 회전 `w=1.00`이 있습니다. 따라서 0.48에 **항상 묶인다**고 표현하면 틀립니다. 0.10~0.25 m도 해당 명령의 `v/w`로 계산한 순간 반지름이지, 물리 궤적의 확정 반지름은 아닙니다. [regulation_functions.hpp:42](/opt/ros/jazzy/include/nav2_regulated_pure_pursuit_controller/regulation_functions.hpp:42), [nav2_params.yaml:130](/home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml:130), [pode3_wall_bag.txt:132](/home/ane/real_1214/step3r/pode3_wall_bag.txt:132)
+
+- **[추측] 북쪽으로 치우친 출발이 더 서쪽으로 가는 데 기여했을 가능성은 있지만, 주원인으로 확정할 수 없습니다.** 기록상 도킹 오차는 x 6.3 cm, y 4.6 cm이고, 출발 state의 y도 비교 네 번보다 높습니다. 그러나 비교에는 출발 x와 방향 차이도 있으며, 그 차이들의 효과를 분리한 실험은 없습니다. 특히 AMCL x는 0.116에서 0.077로 0.20초 만에 감소하는 반면 그 부근 odom 속도는 약 0.07~0.08 m/s입니다. 위치 추정 보정이 최소 x에 상당히 기여했을 가능성을 배제할 수 없습니다. AMCL의 x 0.011을 실제 차체 중심 위치나 접촉 증거로 단정할 수도 없습니다. [fleet_1214_s3r.jsonl:2273](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2273), [turn_compare.txt:1](/home/ane/real_1214/step3r/turn_compare.txt:1), [pode3_wall_bag.txt:101](/home/ane/real_1214/step3r/pode3_wall_bag.txt:101)
+
+- **[확정] 해당 다리의 경로점과 지정 제어기는 이전 기록과 같습니다.** 이번 명령과 이전 네 건은 모두 같은 세 경로점과 `FollowPath`를 지정하며, 설정상 이는 RPP입니다. 반면 전체 명령은 같지 않습니다. 이번에는 다음 `nav_goal`이 같은 base에 들어 있고, 이전 일부는 horizon에 있습니다. 이 차이가 사고를 일으켰다는 증거는 찾지 못했습니다. 로봇 로그의 플래너 실패도 다리 끝 무렵 이후 다음 목표를 계획할 때 기록돼, 사고 회전의 다른 제어기라는 근거는 아닙니다. [fleet_1214_s3r.jsonl:2550](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2550), [fleet_1214_s3.jsonl:2529](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3.jsonl:2529), [nav2_params.yaml:114](/home/ane/ros2camp/wt/c-1214/pode/pode_nav_config/params/nav2_params.yaml:114), [pode3_launch_144438.log:77](/home/ane/real_1214/step3r/robot/pode3_launch_144438.log:77)
+
+- **[추측] `clean_route_legs` 변경이 이 회전의 직접 원인일 가능성은 낮지만, “관여하지 않았다”는 단정은 범위를 좁혀야 합니다.** 기록에서 스위치는 켜져 있고, 같은 다리와 제어기가 발행됐습니다. 따라서 **발행된 다리의 경로·제어기 변경은 확인되지 않습니다.** 다만 같은 시각 청소 로봇이 pode3 경로를 보고 양보하므로, 교통 관제의 간접적인 시간·구역 영향까지 이 자료만으로 완전히 배제할 수는 없습니다. [fleet_1214_s3r.jsonl:1](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:1), [fleet_1214_s3r.jsonl:2558](/home/ane/iponic_runs/transport_cleaner/fleet_1214_s3r.jsonl:2558)

@@ -1,0 +1,44 @@
+== 09:24:57 pinky@192.168.0.202 시작
+-- stop.sh
+not running
+-- stop.sh 끝 코드 0
+-- bag_record.sh stop
+not recording
+-- bag_record.sh 끝 코드 0
+우리 스택: 그룹 없음
+pid 파일: 3204 (그 그룹은 없다: 옛 pid 파일)
+bag 녹화: 없음
+그 밖의 ROS 프로세스: 0개
+판정: 스택 없음
+HEAD 8e95427a -> pinky@192.168.0.202
+복사 끝. 로봇에서 두 번 나눠 빌드한다(1이 나머지 전부, 2가 NAV_CTL=tb용. 2가 실패해도 1과 NAV_CTL=a3g는 그대로):
+  1) cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band
+  2) cd ~/nav2fleet_ws && MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF
+== 09:25:10 빌드 1) 시작
+[Processing: fleet_interfaces]
+[Processing: fleet_interfaces]
+Finished <<< fleet_interfaces [8min 1s]
+Starting >>> pode_peer_obstacles
+Starting >>> pode_dock
+Finished <<< pode_peer_obstacles [10.3s]
+Starting >>> pode_avoidance
+Finished <<< pode_dock [10.3s]
+Starting >>> pode_fsm
+Finished <<< pode_fsm [10.3s]
+Finished <<< pode_avoidance [10.4s]
+Starting >>> pode_nav_config
+Finished <<< pode_nav_config [0.52s]
+
+Summary: 10 packages finished [8min 23s]
+host pinky@192.168.0.202  PC HEAD 8e95427a  robot SOURCE_COMMIT 8e95427a
+pc 4841678c85c76756d5ed9e86a6b3e789  robot 4841678c85c76756d5ed9e86a6b3e789
+packages: interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config pode/pode_avoidance pode/pode_peer_obstacles pode/pode_scan_filter pode/pode_dock pode/pode_plan_keep pode/pode_timing_shim pode/pode_delay_comp pode/pode_turn_band 
+같음: 로봇 소스 = 8e95427a
+(소스 파일 내용만 견줬다. 빌드 · 설치물이 새것인지는 보지 않는다: colcon build 끝 코드로 따로 본다)
+== 09:33:38 빌드 2) TB 시작
+Starting >>> pode_turn_band
+[Processing: pode_turn_band]
+Finished <<< pode_turn_band [44.1s]
+
+Summary: 1 package finished [45.4s]
+== 09:34:27 TB 빌드 성공

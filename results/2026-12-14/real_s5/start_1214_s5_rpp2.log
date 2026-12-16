@@ -1,0 +1,41 @@
+== 15:59:32 판 앞 상태
+pinky@192.168.0.201: 8e95427a temp=57.9'C throttled=0x0  배터리 22.4 % 6.983 V
+  pode_ps 0
+pinky@192.168.0.200: 8e95427a temp=60.8'C throttled=0x80000  배터리 46.5 % 7.173 V
+  pode_ps 0
+pinky@192.168.0.202: 8e95427a temp=59.9'C throttled=0x0  배터리 76.4 % 7.414 V
+  pode_ps 0
+== 15:59:42 robots.sh start 1214_s5_rpp2 (PROFILE demo_1214.conf, NAV_CTL rpp, domain 6)
+관제 params 확인: params clean_max_laps=1 dock_front=false clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_edge_corner_radius_m=0, 도킹 dock_wait_robots, 가짜 팔 기본(arm_left arm_right arm_ship)
+주행 스위치: NAV_CTL=rpp NAV_PLANNER=기본 LOCAL_INFLATION=기본, 청소 로봇 pode2 안 받음(CLEANER_NAV=1이면 받음), bag costmap 켬
+[pode2] recording /pode2 to /home/pinky/nav2fleet_real/bags/1214_s5_rpp2 (pid 37628), log logs/bag_1214_s5_rpp2.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] started (speed 0.12 m/s, group 37726), log /home/pinky/nav2fleet_real/logs/launch_155949.log
+[pode2] pode2 시작
+[pode2] IDLE
+[pode1] recording /pode1 to /home/pinky/nav2fleet_real/bags/1214_s5_rpp2 (pid 31549), log logs/bag_1214_s5_rpp2.log
+[pode1] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode1] make_params: fixed-line check off
+[pode1] started (speed 0.12 m/s, group 31643), log /home/pinky/nav2fleet_real/logs/launch_160023.log
+[pode1] pode1 시작 (NAV_CTL=rpp)
+[pode1] IDLE
+[pode3] recording /pode3 to /home/pinky/nav2fleet_real/bags/1214_s5_rpp2 (pid 28075), log logs/bag_1214_s5_rpp2.log
+[pode3] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode3] make_params: fixed-line check off
+[pode3] started (speed 0.12 m/s, group 28169), log /home/pinky/nav2fleet_real/logs/launch_160107.log
+[pode3] pode3 시작 (NAV_CTL=rpp)
+[pode3] IDLE
+== 16:01:51 robots.sh start rc 0
+[pode2] launch 돎, bag 돎, cpu_log 돎
+[pode3] launch 돎, bag 돎, cpu_log 돎
+[pode1] launch 돎, bag 돎, cpu_log 돎
+== 16:01:53 경로 보고 (1)
+pode2: Publisher count: 1  state IDLE
+pode1: Publisher count: 1  state IDLE
+pode3: Publisher count: 1  state IDLE
+== 16:02:05 bag costmap 구독 줄
+pinky@192.168.0.201: 4줄
+pinky@192.168.0.200: 4줄
+pinky@192.168.0.202: 4줄
+rc 0
