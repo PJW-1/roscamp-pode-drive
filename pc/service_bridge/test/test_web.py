@@ -1283,7 +1283,7 @@ def test_close_counts_body_rules(client, conn, seeded):
     # 칸 없음 · null · 0을 구분한다: 메모만 주면 저장된 수량을 그대로 둔다
     r = _close(client, seeded, f"/{cid}/counts", "put", items=[{"product_id": pid, "counted_qty": 0}])
     assert r.status_code == 202
-    assert r.json()["items"] == [{"product_id": pid, "counted": True, "has_diff": True,
+    assert r.json()["items"] == [{"product_id": pid, "counted": True, "counted_qty": 0, "has_diff": True,
                                   "reason": None, "note": None}]
     r = _close(client, seeded, f"/{cid}/counts", "put",
                items=[{"product_id": pid, "reason": "OTHER", "note": "상자 아래"}])
@@ -1402,7 +1402,8 @@ def test_close_full_flow(client, conn, seeded):
         assert r.status_code == 202
         got = {i["product_id"]: i for i in r.json()["items"]}
         assert got[products["mentos"]] == {"product_id": products["mentos"], "counted": True,
-                                           "has_diff": True, "reason": "LOST", "note": None}
+                                           "counted_qty": 18, "has_diff": True, "reason": "LOST",
+                                           "note": None}
         assert got[products["choco_bar"]]["has_diff"] is False
         # 저장이 막는 까닭을 풀었다: 다시 읽은 막는 목록이 빈다
         _close_state(wa, lambda c: c is not None and c["phase"] == "COUNTING" and c["blockers"] == [])
@@ -1421,6 +1422,28 @@ def test_close_full_flow(client, conn, seeded):
     snap = client.get("/api/snapshot", params={"view": "admin"}).json()
     assert snap["work_state"]["close"]["phase"] == "CONFIRMED"
     assert snap["close_counts"] == []
+
+
+def test_counts_reply_replay_and_snapshot_share_counted_qty(client, conn, seeded):
+    keys = {"product_id", "counted", "counted_qty", "has_diff", "reason", "note"}
+    p = seeded["products"]
+    pids = [p["mentos"], p["choco_bar"], p["choco_ball"]]
+    cid = _counting_close(client, conn, seeded)
+    items = [{"product_id": pids[0], "counted_qty": None},
+             {"product_id": pids[1], "counted_qty": 0},
+             {"product_id": pids[2], "counted_qty": 7}]
+    key = str(uuid.uuid4())
+    r = _close(client, seeded, f"/{cid}/counts", "put", key=key, items=items)
+    assert r.status_code == 202
+    got = r.json()["items"]
+    assert [i["counted_qty"] for i in got] == [None, 0, 7]
+    r2 = _close(client, seeded, f"/{cid}/counts", "put", key=key, items=items)
+    assert r2.status_code == 202 and r2.json()["items"] == got
+    snap = client.get("/api/snapshot", params={"view": "admin"}).json()["close_counts"]
+    by_pid = {i["product_id"]: i for i in snap}
+    assert [by_pid[x]["counted_qty"] for x in pids] == [None, 0, 7]
+    for row in got + r2.json()["items"] + snap:
+        assert set(row) == keys
 
 
 def test_close_cancel_restores_and_wakes(client, conn, seeded):
@@ -1476,9 +1499,9 @@ def test_snapshot_restores_close(client, conn, pool, seeded):
     before = client.get("/api/snapshot", params={"view": "admin"}).json()
     assert before["work_state"]["close"]["phase"] == "COUNTING"
     assert before["close_counts"] == [
-        {"product_id": products["mentos"], "counted": True, "has_diff": True, "reason": None,
-         "note": None},
-        {"product_id": products["choco_bar"], "counted": True, "has_diff": True,
+        {"product_id": products["mentos"], "counted": True, "counted_qty": 0, "has_diff": True,
+         "reason": None, "note": None},
+        {"product_id": products["choco_bar"], "counted": True, "counted_qty": 17, "has_diff": True,
          "reason": "DAMAGE_FOUND", "note": "찌그러짐"}]
     # 새로 켠 앱(브리지 재시작): 메모리 상자는 비었어도 스냅샷은 DB에서 같은 값
     fresh = _make_client(pool, "NORMAL")

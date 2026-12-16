@@ -42,7 +42,7 @@ def read_close_view(conn: psycopg.Connection) -> dict | None:
 
 
 def close_counts(conn: psycopg.Connection) -> list[dict]:
-    """진행 중 마감의 저장된 실사 상태 [{product_id, counted, has_diff, reason, note}] (상품 번호 순).
+    """진행 중 마감의 저장된 실사 상태 [{product_id, counted, counted_qty, has_diff, reason, note}] (상품 번호 순).
 
     PUT .../counts 답의 items와 같은 줄 모양(close.count_view). 진행 중 마감이 없으면 []."""
     rows = conn.execute(
