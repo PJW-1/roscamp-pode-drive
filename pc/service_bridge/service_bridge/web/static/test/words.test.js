@@ -180,3 +180,17 @@ test("words: 시험 화면 글 (TM-13)", () => {
   // 키 표의 키마다 화면 말이 있음
   for (const row of words.FORCE_KEYS) ok(Object.hasOwn(words.FORCE_KEY_TEXT, row.key), row.key);
 });
+
+test("words: zoneText", () => {
+  eq(words.zoneText(["HALL", "WORK_DOCK"]), "복도(HALL) · 작업대 도크(WORK_DOCK)");
+  eq(words.zoneText(["J_E"]), "급행 동쪽 입구(J_E)");
+  eq(words.zoneText(["X1"]), "X1");
+});
+test("words: parseHolds", () => {
+  eq(words.parseHolds("a; holds ['HALL', \"WORK_DOCK\"]"), ["HALL", "WORK_DOCK"]);
+  eq(words.parseHolds("a; holds []"), []);
+  eq(words.parseHolds("a; holds ['hall']"), null);
+  eq(words.parseHolds("a; holds ['HALL'] x"), null);
+  eq(words.parseHolds("no holds here"), null);
+  eq(words.parseHolds(null), null);
+});

@@ -6,7 +6,7 @@ import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName, 
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
-  confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
+  confirmOf, reinstateBlockedByHold, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
@@ -51,11 +51,12 @@ function commandBox(key, target, status, head, card = null) {
       const row = h("div", "cmd-btns");
       for (const bt of v.buttons) {
         const b = h("button", "cmd-btn", bt.label);
-        b.type = "button"; b.disabled = !v.enabled;
+        b.type = "button"; b.disabled = !v.enabled || !!bt.disabled;
         b.onclick = () => openConfirm({ key, target, command: bt.command, kind: bt.kind, label: bt.label, head, card });
         row.append(b);
       }
       box.append(row);
+      if (v.note) box.append(h("div", "cmd-note", v.note));
     }
   }
   if (v.text !== null) {
@@ -895,7 +896,8 @@ function render() {
     const c = h("div", "robot " + r.tone);
     c.append(h("div", "r-bar"), h("div", "r-name", r.robotId), h("div", "r-state", r.text), h("div", "r-sub", r.sub));
     const fsm = (s.robots.find(x => x.robot_id === r.robotId) || {}).fsm_state;
-    const cb2 = commandBox(r.robotId, "robot", fsm, `${r.kind === "POD" ? "Pode" : "팔"} ${r.robotId} · ${r.text}`);
+    const cb2 = commandBox(r.robotId, "robot", fsm, `${r.kind === "POD" ? "Pode" : "팔"} ${r.robotId} · ${r.text}`,
+      r.kind === "POD" ? { pode: r.robotId, zones: isolationZones(s, r.robotId) } : null);
     if (cb2) c.append(cb2);
     rb.append(c);
   }

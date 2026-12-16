@@ -160,7 +160,23 @@ export function commandText(entry) {
 
 export const COMMAND_LABEL = { force_partial: "일부 출고 강제 처리", fault_resolved: "장애 처리 완료", resume_fill: "담기 재개", manual_ship: "수동 출고 완료",
   force_ship: "강제 출고 처리", requeue_trip: "접수됨으로 되돌림",
-  reinstate_empty: "다시 투입 · 빈 바구니", reinstate_none: "다시 투입 · 바구니 없음" };
+  reinstate_empty: "다시 투입 · 빈 바구니", reinstate_none: "다시 투입 · 바구니 없음", confirm_clear: "운행 복귀 확인" };
+// [운행 복귀 확인] (C-15 보완): 격리 알림 글의 쥔 구역을 읽지 못하면 버튼을 끄고 이 글을 보임
+export const CONFIRM_CLEAR_UNKNOWN = "쥔 구역을 알 수 없음 · 실행 안내 4절 명령줄로";
+// 구역 코드 → 화면 이름 (모르는 코드는 코드 그대로)
+export const ZONE_TEXT = { HALL: "복도", WORK_DOCK: "작업대 도크", OUT_DOCK: "출고 도크", EXPRESS: "급행 통로", J_E: "급행 동쪽 입구" };
+export function zoneText(zones) {
+  return zones.map(z => Object.hasOwn(ZONE_TEXT, z) ? `${ZONE_TEXT[z]}(${z})` : z).join(" · ");
+}
+// 격리 알림 글 끝의 "holds [ ... ]"에서 구역 코드 목록을 읽음. 끝이 이 모양이 아니거나 코드가 아니면 null
+export function parseHolds(message) {
+  if (typeof message !== "string") return null;
+  const m = /holds \[([^\]]*)\]$/.exec(message);
+  if (!m) return null;
+  if (m[1].trim() === "") return [];
+  const zones = m[1].split(",").map(x => x.trim().replace(/^(['"])(.*)\1$/, "$2"));
+  return zones.every(z => /^[A-Z][A-Z0-9_]*$/.test(z)) ? zones : null;
+}
 // [보충 불가]는 resume_fill에 mark_missing을 실어 보내는 버튼 (C-03 설계 4-5)
 export const MARK_MISSING_LABEL = "보충 불가";
 // [다시 투입] 창에 덧붙는 줄: 그 Pode에 끝나지 않은 보류 건이 있을 때만(admin/state.js reinstateBlockedByHold)

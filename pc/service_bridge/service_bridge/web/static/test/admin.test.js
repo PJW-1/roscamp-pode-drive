@@ -8,10 +8,10 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
-  testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "../admin/state.js";
+  isolationZones, testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "../admin/state.js";
 import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
   SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
-  ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT } from "../common/words.js";
+  CONFIRM_CLEAR_UNKNOWN, ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -543,7 +543,7 @@ test("admin: [보충 불가] 받아들여지면 반출 창을 엶 (안내 한 �
   eq(outboundToOpen(r.prev, r.next), [{ tripId: "T-9", sentMissing: SENT }]);
   eq(outboundToOpen(r.next, r.next), []);              // 이미 done이던 것은 다시 열지 않음
   eq(r.view.text, "처리됨");
-  eq(r.view.note, undefined);                          // 옛 안내 한 줄은 없앰
+  eq(r.view.note, null);                               // 옛 안내 한 줄은 없앰
   r = res("mark_missing", "REJECTED", "ORDER_STATE");
   eq(outboundToOpen(r.prev, r.next), []);              // 거절이면 열지 않음
   r = res(undefined, "ACCEPTED");
@@ -846,7 +846,7 @@ test("admin: 바구니 확인 대기 Pode에 [다시 투입] 둘", () => {
   eq(commandView(rob({ fault_reason: "BASKET_CHECK" }), "pode1", "robot", "IDLE").buttons.map(b => b.command), ["reinstate", "reinstate"]);
   eq(commandView(rob({ fault_reason: "" }), "pode1", "robot", "IDLE").show, false);
   // R5: 다른 고장이 있으면 그 고장이 먼저라 버튼 없음. fault가 없어도 BASKET_CHECK면 뜸
-  eq(commandView(rob({ fault: "ERROR", fault_reason: "BASKET_CHECK" }), "pode1", "robot", "IDLE").show, false);
+  eq(kinds(rob({ fault: "ERROR", fault_reason: "BASKET_CHECK" })), ["confirm_clear"]);   // 오류 격리는 [운행 복귀 확인]이 먼저
   eq(kinds(rob({ fault: undefined, fault_reason: "BASKET_CHECK" })), ["reinstate_empty", "reinstate_none"]);
   const arm = applyMessage(initialState(), snap({ robots: [{ robot_id: "arm_left", kind: "ARM", fsm_state: "IDLE", fault: "NONE", fault_reason: "BASKET_CHECK" }] }));
   eq(commandView(arm, "arm_left", "robot", "IDLE").buttons, []);
@@ -1475,4 +1475,41 @@ test("test: 시험 줄 명령 칸은 로봇 카드 명령 칸과 따로", () => 
   eq(testKey("arm_left") !== "arm_left", true);
   const s = startCommand(modeOf("TEST"), testKey("arm_left"), "force_input", "R");
   eq(commandView(s, "arm_left", "robot", "ERROR").enabled, true);   // 카드의 [장애 처리 완료]는 그대로 켜짐
+});
+
+// ---- [운행 복귀 확인] (C-15 보완) ----
+const isoAlert = (message, at = "2026-12-16T19:00:00", id = 1, robot = "pode1") =>
+  ({ alert_id: id, level: "ERROR", code: "ROBOT_ISOLATED", message, robot_id: robot, created_at: at });
+const withAlerts = (...alerts) => ({ ...initialState(), alerts });
+test("admin: isolationZones는 격리 알림의 holds 목록을 읽음", () => {
+  const z = (m) => isolationZones(withAlerts(isoAlert(m)), "pode1");
+  eq(z("ROBOT_ERROR (FORCED ); holds ['HALL', 'WORK_DOCK']"), ["HALL", "WORK_DOCK"]);
+  eq(z("ROBOT_ERROR (FORCED ); holds []"), []);
+  eq(z("x; holds ['hall']"), null);
+  eq(z("x; holds [HALL WORK_DOCK]"), null);
+  eq(z("x; holds ['HALL'] trailing"), null);
+});
+test("admin: isolationZones 알림 없음 · 다른 Pode · 가장 늦은 알림", () => {
+  eq(isolationZones(initialState(), "pode1"), null);
+  eq(isolationZones(withAlerts(isoAlert("x; holds ['HALL']", "2026-12-16T19:00:00", 1, "pode2")), "pode1"), null);
+  eq(isolationZones(withAlerts(isoAlert("x; holds ['HALL']", "2026-12-16T19:00:00", 1), isoAlert("x; holds ['J_E']", "2026-12-16T19:05:00", 2)), "pode1"), ["J_E"]);
+  eq(isolationZones(withAlerts(isoAlert("x; holds ['J_E']", "2026-12-16T19:05:00", 2), isoAlert("x; holds ['HALL']", "2026-12-16T19:00:00", 1)), "pode1"), ["J_E"]);
+});
+test("admin: Pode ERROR 카드의 [운행 복귀 확인] 버튼", () => {
+  const robots = [{ robot_id: "pode1", kind: "POD", fault: "ERROR" }, { robot_id: "arm_left", kind: "ARM", fault: "ERROR" }, { robot_id: "pode2", kind: "POD", fault: "OUT_OF_SERVICE" }];
+  const known = { ...withAlerts(isoAlert("x; holds ['HALL']")), robots };
+  let v = commandView(known, "pode1", "robot", "ERROR");
+  eq(v.buttons[0].kind, "confirm_clear"); eq(v.buttons[0].disabled, false); eq(v.note, null);
+  v = commandView({ ...initialState(), robots }, "pode1", "robot", "ERROR");
+  eq(v.buttons[0].disabled, true); eq(v.note, CONFIRM_CLEAR_UNKNOWN);
+  ok(!commandView(known, "arm_left", "robot", "ERROR").buttons.some(b => b.kind === "confirm_clear"), "팔에는 없음");
+  eq(commandView(known, "pode2", "robot", "OUT_OF_SERVICE").buttons.map(b => b.kind), ["reinstate_empty", "reinstate_none"]);
+});
+test("admin: [운행 복귀 확인] 창 글과 본문", () => {
+  eq(confirmOf("confirm_clear", { pode: "pode1", zones: ["HALL", "WORK_DOCK"] }).lines[0],
+     "pode1가 쥔 복도(HALL) · 작업대 도크(WORK_DOCK)을 현장에서 비웠는지 확인하세요. 확인하면 다른 Pode가 이 구역을 지나갑니다.");
+  eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).lines[0], "pode1는 쥔 구역이 없습니다. 운행에서 빼고 [다시 투입]을 기다립니다.");
+  eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).check, null);
+  eq(sendPayload(initialState(), { command: "confirm_clear", target: "robot", key: "pode1", kind: "confirm_clear", card: { zones: ["HALL"] } }, null, 7).body,
+     { account_id: 7, robot_id: "pode1", zone_ids: ["HALL"], via: "button", confirm: true });
 });

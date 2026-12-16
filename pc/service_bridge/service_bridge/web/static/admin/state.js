@@ -6,7 +6,7 @@ import { adminStatusText, adminColumn, manualShipText, robotWord, productName, c
   SWITCH_PHASE_OTHER_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT,
   ABORT_STATEMENT, ABORT_ERROR_TEXT, ABORT_REJECT_TEXT,
   FORCE_KEYS, FORCE_VALUE_TEXT, TEST_BUTTON_LABEL, TEST_REJECT_TEXT, TEST_ROBOT_REASON_TEXT, TEST_ERROR_TEXT, TEST_FORM_ERROR,
-  TEST_SCREEN_TEXT, forceKeyText, commandRejectText } from "../common/words.js";
+  TEST_SCREEN_TEXT, forceKeyText, commandRejectText, CONFIRM_CLEAR_UNKNOWN, zoneText, parseHolds } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
@@ -164,8 +164,10 @@ export function applyCommandCheck(s, key, view) {
 // 버튼이 여럿이어도 명령 칸은 키 하나(commands[key])라 하나가 보내는 중이면 모두 꺼짐.
 // command · label은 첫 버튼(버튼 하나인 카드의 옛 모양)
 export function commandView(s, key, kind, status) {
+  const zones = kind === "robot" && confirmClearable(s, key) ? isolationZones(s, key) : undefined;
   const buttons = kind === "trip" ? tripButtons(s, { tripId: key, status })
     : reinstatable(s, key) ? [button("reinstate_empty"), button("reinstate_none")]
+    : confirmClearable(s, key) ? [{ ...button("confirm_clear"), disabled: zones === null }]
     : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR" ? [button("fault_resolved")]
     : key === MANUAL_SHIP_ARM ? [button("manual_ship")] : [];   // 출고 팔 카드는 상태와 상관없이 늘 [수동 출고 완료]
   const c = s.commands[key];
@@ -173,8 +175,23 @@ export function commandView(s, key, kind, status) {
     show: buttons.length > 0, buttons,
     command: buttons.length ? buttons[0].command : null, label: buttons.length ? buttons[0].label : null,
     enabled: !(c && (c.phase === "sending" || c.phase === "waiting")),
+    note: zones === null ? CONFIRM_CLEAR_UNKNOWN : null,
     text: c ? (manualShipLine(s, c) || commandText(c)) : null,
   };
+}
+
+// [운행 복귀 확인] 대상: 오류(ERROR)로 격리된 Pode (서비스 제외 · 바구니 확인 대기는 위 reinstatable이 먼저)
+function confirmClearable(s, key) {
+  const r = s.robots.find(x => x.robot_id === key);
+  return !!r && r.kind === "POD" && r.fault === "ERROR";
+}
+
+// 그 Pode의 가장 늦은 열린 격리 알림(ROBOT_ISOLATED)이 쥔 구역 목록. 알림이 없거나 글을 못 읽으면 null
+export function isolationZones(s, robotId) {
+  const list = s.alerts.filter(a => a.code === "ROBOT_ISOLATED" && a.robot_id === robotId);
+  if (!list.length) return null;
+  const last = list.reduce((a, b) => (b.created_at > a.created_at || (b.created_at === a.created_at && b.alert_id > a.alert_id)) ? b : a);
+  return parseHolds(last.message);
 }
 
 // [다시 투입] 대상: 서비스 제외 Pode, 또는 고장이 없는데 바구니 확인을 기다리는 Pode (R5: 다른 고장이 있으면 그 고장이 먼저)
@@ -290,6 +307,11 @@ export function confirmOf(kind, card, holdBlocked = false) {
     return { lines, check: null };
   }
   if (kind === "mark_missing") return { lines: [...MARK_MISSING_TEXT.lines], check: null };
+  if (kind === "confirm_clear") {   // card = {pode, zones}
+    const { pode, zones } = card;
+    return { lines: [zones.length ? `${pode}가 쥔 ${zoneText(zones)}을 현장에서 비웠는지 확인하세요. 확인하면 다른 Pode가 이 구역을 지나갑니다.`
+      : `${pode}는 쥔 구역이 없습니다. 운행에서 빼고 [다시 투입]을 기다립니다.`], check: null };
+  }
   const c = CONFIRM_TEXT[kind];
   if (c && holdBlocked && (kind === "reinstate_empty" || kind === "reinstate_none")) return { lines: [...c.lines, REINSTATE_HOLD_LINE], check: c.check || null };
   return c ? { lines: [...c.lines], check: c.check || null } : { lines: [], check: null };
@@ -328,6 +350,10 @@ export function sendPayload(s, d, form, accountId) {
   if (d.kind === "manual_ship") {   // 대상은 카드 키(arm_ship)가 아니라 고른 Pode
     body.robot_id = form.pode;
     return { body, sentMissing: null, preview: "", variant: { pode: form.pode, tripId: manualShipForm(s, form.pode).tripId } };
+  }
+  if (d.kind === "confirm_clear") {   // [운행 복귀 확인]: 쥔 구역 목록을 본문에 실음
+    const { account_id, robot_id, via } = body;
+    return { body: { account_id, robot_id, zone_ids: d.card.zones, via, confirm: true }, sentMissing: null, preview: "" };
   }
   if (d.kind === "reinstate_empty" || d.kind === "reinstate_none") {   // [다시 투입]: 바구니 상태를 본문에 실음
     body.basket = d.kind === "reinstate_empty" ? "EMPTY" : "NONE";
