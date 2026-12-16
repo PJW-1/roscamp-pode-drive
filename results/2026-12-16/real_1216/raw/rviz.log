@@ -4,3 +4,6 @@
 [INFO] [1797413294.275235619] [rviz2]: Trying to create a map of size 228 x 128 using 1 swatches
 [WARN] [1797413295.715256532] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
 [WARN] [1797413339.299095982] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1797419862.855879856] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1797419907.592481556] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1797420631.609259550] [rclcpp]: signal_handler(SIGINT/SIGTERM)
