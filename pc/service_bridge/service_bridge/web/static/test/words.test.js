@@ -127,7 +127,8 @@ test("words: 새 명령 이름", () => {
 const SWITCH_WORDS = ["SWITCH_CONFIRM_TEXT", "SWITCH_CANCEL_CONFIRM_TEXT", "TEST_BANNER_TEXT", "SWITCH_MISSING_TEXT",
   "SWITCH_PHASE_TEXT", "SWITCHING_TEXT", "SWITCH_BUTTON_LABEL", "SWITCH_MODE_NAME", "SWITCH_PHASE_OTHER_TEXT",
   "SWITCH_ERROR_TEXT", "SWITCH_UNAVAILABLE_TEXT", "SWITCH_PANEL_TEXT",
-  "SWITCH_CANCEL_BUTTON_LABEL", "SWITCH_CANCEL_ERROR_TEXT"];
+  "SWITCH_CANCEL_BUTTON_LABEL", "SWITCH_CANCEL_ERROR_TEXT",
+  "ABORT_BUTTON_LABEL", "ABORT_STATEMENT", "ABORT_STAGES", "ABORT_CHECK_TEXT", "ABORT_DIALOG_TEXT", "ABORT_ERROR_TEXT", "ABORT_REJECT_TEXT"];
 function strings(v) {   // 값 안의 글을 모두 모음(표의 키는 내부 이름일 수 있어 값만 봄)
   if (typeof v === "string") return [v];
   if (typeof v === "function") return [];
@@ -147,4 +148,12 @@ test("words: 모드 전환 화면 글에 내부 이름이 없음", () => {
   eq(words.SWITCH_CANCEL_BUTTON_LABEL, "전환 취소");
   eq(words.SWITCH_CANCEL_ERROR_TEXT, { NOT_CANCELLABLE: "이미 기록을 바꾸기 시작해 그만둘 수 없습니다.", NOT_SWITCHING: "그만둘 전환이 없습니다." });
   eq(words.SWITCH_BUTTON_LABEL, { TEST: "시험 모드로", NORMAL: "정상 운영으로" });
+});
+
+test("words: [중단] 확인 글", () => {
+  eq(words.ABORT_CHECK_TEXT, "팔이 멈추고 작업 구역이 빈 것을 눈으로 확인함");
+  eq(words.ABORT_INTRO_TEXT(3), "담은 것 3개는 출고, 0개면 취소");
+  ok(!/fleet|central|bridge|DB/i.test(words.ABORT_INTRO_TEXT(0)));
+  eq(words.ABORT_REJECT_TEXT.FORCE_NOT_HELD, "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요");
+  eq(words.ABORT_REJECT_TEXT.FORCE_UNKNOWN_ORDER, words.ABORT_REJECT_TEXT.FORCE_NOT_HELD);
 });

@@ -63,6 +63,19 @@
   </div>
 </dialog>
 <!-- 마감 확정이 열린 알림에 막혔을 때: 알림마다 처리 사유를 고르는 창 -->
+<dialog id="ab" class="dlg">
+  <h2 id="ab-title" class="dlg-title"></h2>
+  <p id="ab-head" class="dlg-head"></p>
+  <p id="ab-intro" class="dlg-preview"></p>
+  <label class="dlg-head"><span id="ab-stage-text"></span> <select id="ab-stage"></select></label>
+  <label class="dlg-head"><span id="ab-note-text"></span> <input id="ab-note" type="text" maxlength="200"></label>
+  <label class="dlg-check"><input id="ab-check" type="checkbox"> <span id="ab-check-text"></span></label>
+  <p id="ab-error" class="dlg-error" hidden></p>
+  <div class="dlg-btns">
+    <button id="ab-cancel" type="button"></button>
+    <button id="ab-send" type="button"></button>
+  </div>
+</dialog>
 <dialog id="cl-alerts" class="dlg dlg-wide">
   <h2 class="dlg-title">처리할 알림</h2>
   <p class="dlg-head">확정하려면 아래 알림을 어떻게 처리할지 골라 주세요. 알림을 처리해도 재고는 바뀌지 않습니다.</p>

@@ -3,7 +3,8 @@ import { adminStatusText, adminColumn, manualShipText, robotWord, productName, c
   CONFIRM_TEXT, REINSTATE_HOLD_LINE, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
   OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText,
   SWITCH_BUTTON_LABEL, SWITCH_MODE_NAME, SWITCH_CONFIRM_TEXT, TEST_BANNER_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT,
-  SWITCH_PHASE_OTHER_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT } from "../common/words.js";
+  SWITCH_PHASE_OTHER_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT,
+  ABORT_STATEMENT, ABORT_ERROR_TEXT, ABORT_REJECT_TEXT } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
@@ -603,6 +604,46 @@ export function switchView(s) {
     missingTexts: missing.filter(m => Object.hasOwn(SWITCH_MISSING_TEXT, m)).map(m => SWITCH_MISSING_TEXT[m]),
     stuck: missing.includes("bridge"),
   };
+}
+
+// ---- ②에서 남은 시험 건 [중단] (TM-03). 서버 abort_trip과 같은 확인 칸을 싣는다(tools/abort_trip.py) ----
+// 줄마다 [중단]이 보이는 때: DEV이고 시험 → 정상 전환의 ②(기다리는 중)일 때만. 숨김은 막는 힘이 없음(서버가 막음)
+export function abortRowsVisible(s) {
+  const sw = s.switch;
+  return s.role === "DEV" && !!sw && sw.from === "TEST" && sw.phase === "WAITING";
+}
+
+const ABORT_ARMS = ["arm_left", "arm_right"];
+export const abortKey = (tripId) => `abort:${tripId}`;
+
+// 그 운반 건과 이어진 팔 이름(abort_trip.py arm_names와 같음: 팔 순서대로 쉼표)
+function abortArms(s, tripId) {
+  const linked = s.robots.filter(r => ABORT_ARMS.includes(r.robot_id) && r.trip_id === tripId).map(r => r.robot_id);
+  return ABORT_ARMS.filter(a => linked.includes(a)).join(",");
+}
+
+// 확인 창 앞 안내에 쓸 담은 수
+export function abortPlaced(s, tripId) {
+  const t = s.trips[tripId];
+  return ((t && t.items) || []).reduce((n, i) => n + (i.qty_placed || 0), 0);
+}
+
+// form: {accountId, tripId, checked, stage, note}. 보낼 본문 또는 {error}
+export function abortPayload(form, s) {
+  if (!form.checked) return { error: ABORT_ERROR_TEXT.CHECK };
+  if (!form.stage) return { error: ABORT_ERROR_TEXT.STAGE };
+  const note = (form.note || "").trim();
+  if (note.length < 5) return { error: ABORT_ERROR_TEXT.NOTE };
+  return { account_id: form.accountId, trip_id: form.tripId, via: "button",
+    confirm: { method: "button", stage: form.stage, note, arm: abortArms(s, form.tripId), statement: ABORT_STATEMENT } };
+}
+
+// 줄 옆 결과 글: 기존 관리 명령 결과(commands)와 같은 칸을 쓰되 중단할 수 없는 거절 둘은 화면 글로
+export function abortResultText(s, tripId) {
+  const c = s.commands[abortKey(tripId)];
+  if (!c) return null;
+  if ((c.phase === "rejected" || c.phase === "error") && Object.hasOwn(ABORT_REJECT_TEXT, c.reason)) return ABORT_REJECT_TEXT[c.reason];
+  return commandText(c);
 }
 
 // 시험 모드 띠 (주황). 시험 모드가 아니면 null

@@ -6,9 +6,11 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
   closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply } from "../admin/state.js";
+  applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
+  abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced } from "../admin/state.js";
 import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
-  SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT } from "../common/words.js";
+  SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
+  ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -1273,4 +1275,67 @@ test("switch: role이 null · 없는 스냅샷은 읽어 둔 역할을 지킴, �
   eq(modeButtons(n).length, 1);
   eq(applyMessage(s, snap()).role, "DEV");
   eq(applyMessage(s, snap({ role: "ADMIN" })).role, "ADMIN");
+});
+
+// ---- 시험 → 정상 ② 시험 건 [중단] (TM-03) ----
+test("abort: [중단] 줄은 DEV · 시험 → 정상 · ②일 때만 보임", () => {
+  const w = (from, phase, role) => modeOf(from, { sw: swOf(phase, { from, to: from === "TEST" ? "NORMAL" : "TEST" }), role });
+  eq(abortRowsVisible(w("TEST", "WAITING", "DEV")), true);
+  eq(abortRowsVisible(w("NORMAL", "WAITING", "DEV")), false);       // 방향
+  eq(abortRowsVisible(w("TEST", "PAUSING", "DEV")), false);         // 단계
+  eq(abortRowsVisible(w("TEST", "SWITCHING", "DEV")), false);
+  eq(abortRowsVisible(w("TEST", "WAITING", "ADMIN")), false);       // 역할
+  eq(abortRowsVisible(w("TEST", "WAITING", null)), false);
+  eq(abortRowsVisible(modeOf("TEST")), false);                      // 전환 없음
+});
+
+test("abort: abortPayload 칸 이름은 abort_trip.py confirm과 같은 다섯", () => {
+  const s = applyMessage(modeOf("TEST"), { type: "robots", data: { robots: [
+    { robot_id: "arm_right", kind: "ARM", trip_id: "T-1" }, { robot_id: "arm_left", kind: "ARM", trip_id: "T-1" },
+    { robot_id: "arm_ship", kind: "ARM", trip_id: "T-1" }, { robot_id: "pode_1", kind: "POD", trip_id: "T-1" }] } });
+  const p = abortPayload({ accountId: 3, tripId: "T-1", checked: true, stage: "PLAN", note: "  계획 실패함 " }, s);
+  eq(p, { account_id: 3, trip_id: "T-1", via: "button",
+    confirm: { method: "button", stage: "PLAN", note: "계획 실패함", arm: "arm_left,arm_right", statement: ABORT_STATEMENT } });
+  eq(Object.keys(p.confirm).sort(), ["arm", "method", "note", "stage", "statement"]);
+  // 이어진 팔이 없으면 빈 글
+  eq(abortPayload({ accountId: 3, tripId: "T-9", checked: true, stage: "UNKNOWN", note: "12345" }, s).confirm.arm, "");
+});
+
+test("abort: abortPayload 오류 — 확인 안 함 · 단계 없음 · 사유 4글자", () => {
+  const s = modeOf("TEST");
+  const f = { accountId: 3, tripId: "T-1", checked: true, stage: "PLAN", note: "12345" };
+  eq(abortPayload({ ...f, checked: false }, s), { error: ABORT_ERROR_TEXT.CHECK });
+  eq(abortPayload({ ...f, stage: "" }, s), { error: ABORT_ERROR_TEXT.STAGE });
+  eq(abortPayload({ ...f, note: "1234" }, s), { error: ABORT_ERROR_TEXT.NOTE });
+  eq(abortPayload({ ...f, note: "  123 4  " }, s).error, undefined);   // 앞뒤 빈칸을 뺀 길이가 5
+  eq(abortPayload({ ...f, note: "    12" }, s), { error: ABORT_ERROR_TEXT.NOTE });
+});
+
+test("abort: 확인 문장 · 단계 표는 사례 파일(abort_trip.py와 같은 쪽)과 같음", async () => {
+  const c = await (await fetch("./abort_confirm_cases.json")).json();
+  eq(ABORT_STATEMENT, c.statement);
+  eq(ABORT_STAGES, c.stages);
+  eq(c.stages.length, 8);
+});
+
+test("abort: FORCE_NOT_HELD 거절은 날 코드 대신 화면 글", () => {
+  const key = abortKey("T-1");
+  let s = startCommand(modeOf("TEST"), key, "abort_trip", "R-1");
+  s = applyCommandReply(s, key, 202, {});
+  s = applyMessage(s, { type: "command_result", data: { request_id: "R-1", command: "abort_trip", target: "T-1",
+    result: "REJECTED", reason: "FORCE_NOT_HELD", detail: "" } });
+  eq(abortResultText(s, "T-1"), "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요");
+  ok(!abortResultText(s, "T-1").includes("FORCE_"));
+  eq(abortResultText(s, "T-2"), null);
+  for (const code of ["FORCE_NOT_HELD", "FORCE_UNKNOWN_ORDER"]) eq(ABORT_REJECT_TEXT[code], abortResultText(s, "T-1"));
+  // 처리됨이면 기존 글
+  const d = applyMessage(startCommand(modeOf("TEST"), key, "abort_trip", "R-2"), { type: "command_result", data: { request_id: "R-2", result: "ACCEPTED" } });
+  eq(abortResultText(d, "T-1"), "처리됨");
+});
+
+test("abort: 앞 안내에 쓸 담은 수", () => {
+  const s = applyMessage(modeOf("TEST"), { type: "trip_changed", data: { trip_id: "T-1", status: "FILLING", items: [
+    { product_id: 1, qty_ordered: 4, qty_placed: 2 }, { product_id: 2, qty_ordered: 1, qty_placed: 1 }] } });
+  eq(abortPlaced(s, "T-1"), 3);
+  eq(abortPlaced(s, "T-9"), 0);
 });

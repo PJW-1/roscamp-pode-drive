@@ -1,13 +1,15 @@
 // ---- 관리자 현황 화면: 상태 하나를 들고, 메시지마다 state.js를 불러 다시 그림 ----
 import { readParams, openSource, makeUuid } from "../common/source.js";
-import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL } from "../common/words.js";
+import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
+  ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
-  applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner } from "./state.js";
+  applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
+  abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -424,6 +426,61 @@ async function readRole() {
   render();
 }
 
+// [중단] (TM-03): 확인 창 하나. 열 때 키 하나, 같은 창에서 다시 보내면 같은 키. 결과는 기존 관리 명령 결과(commands)를 씀
+let ab = null;   // {tripId, key, requestId, sending}
+function abortBusy(tripId) {
+  const c = s.commands[abortKey(tripId)];
+  return !!(c && (c.phase === "sending" || c.phase === "waiting"));
+}
+function openAbort(tripId) {
+  ab = { tripId, key: abortKey(tripId), requestId: makeUuid(globalThis.crypto), sending: false };
+  $("ab-title").textContent = ABORT_DIALOG_TEXT.title;
+  $("ab-head").textContent = SWITCH_PANEL_TEXT.trip(tripId);
+  $("ab-intro").textContent = ABORT_INTRO_TEXT(abortPlaced(s, tripId));
+  $("ab-stage-text").textContent = ABORT_DIALOG_TEXT.stage;
+  $("ab-stage").replaceChildren(h("option", null, ABORT_DIALOG_TEXT.stagePick), ...ABORT_STAGES.map(([v, text]) => {
+    const o = h("option", null, text); o.value = v; return o;
+  }));
+  $("ab-stage").options[0].value = "";
+  $("ab-note-text").textContent = ABORT_DIALOG_TEXT.note;
+  $("ab-note").value = "";
+  $("ab-check").checked = false;
+  $("ab-check-text").textContent = ABORT_CHECK_TEXT;
+  $("ab-cancel").textContent = ABORT_DIALOG_TEXT.cancel;
+  $("ab-send").textContent = ABORT_DIALOG_TEXT.send;
+  $("ab-send").disabled = false;
+  $("ab-error").hidden = true;
+  $("ab").showModal();
+}
+function closeAbort() { ab = null; $("ab").close(); }
+async function sendAbort() {
+  if (!ab || !source || ab.sending) return;
+  const p = abortPayload({ accountId, tripId: ab.tripId, checked: $("ab-check").checked, stage: $("ab-stage").value,
+    note: $("ab-note").value }, s);
+  if (p.error) { $("ab-error").textContent = p.error; $("ab-error").hidden = false; return; }
+  const d = ab;
+  d.sending = true;
+  $("ab-send").disabled = true;
+  $("ab-error").hidden = true;
+  s = startCommand(s, d.key, "abort_trip", d.requestId);
+  render();
+  const res = await source.postCommand("abort_trip", p, d.requestId);
+  d.sending = false;
+  s = applyCommandReply(s, d.key, res.status, res.body);
+  render();
+  if (commandRetry(s, d.key)) {   // 망 오류 · 503: 창을 열어 둔 채 같은 키로 다시
+    if (ab !== d) return;
+    $("ab-error").textContent = ABORT_ERROR_TEXT.NETWORK;
+    $("ab-error").hidden = false;
+    $("ab-send").disabled = false;
+    return;
+  }
+  if (ab === d) closeAbort();
+  if (res.status === 202) setTimeout(() => checkCommand(d.key, d.requestId), COMMAND_WAIT_MS);
+}
+$("ab-cancel").onclick = closeAbort;
+$("ab-send").onclick = sendAbort;
+
 function renderModeSwitch() {
   const tb = testBanner(s);
   $("test-banner").hidden = tb === null;
@@ -443,7 +500,19 @@ function renderModeSwitch() {
   $("switch-title").textContent = SWITCH_PANEL_TEXT.title;
   if (!v) { $("switch-panel").replaceChildren(); return; }
   const rows = h("ul", "cl-list");
-  rows.append(...v.rows.map(r => h("li", null, [SWITCH_PANEL_TEXT.trip(r.tripId), r.statusText, r.reasonText].filter(Boolean).join(" · "))));
+  const abortable = abortRowsVisible(s);
+  rows.append(...v.rows.map(r => {
+    const li = h("li", null, [SWITCH_PANEL_TEXT.trip(r.tripId), r.statusText, r.reasonText].filter(Boolean).join(" · "));
+    if (!abortable) return li;
+    const btn = h("button", "btn-switch", ABORT_BUTTON_LABEL);
+    btn.type = "button";
+    btn.disabled = !gotState || accountId === null || abortBusy(r.tripId);
+    btn.onclick = () => openAbort(r.tripId);
+    li.append(" ", btn);
+    const text = abortResultText(s, r.tripId);
+    if (text !== null) li.append(h("span", "sw-abort-text", text));
+    return li;
+  }));
   const missing = h("ul", v.stuck ? "cl-blockers sw-stuck" : "cl-blockers");
   missing.append(...v.missingTexts.map(t => h("li", null, t)));
   const cancel = h("button", "btn-switch", SWITCH_CANCEL_BUTTON_LABEL);

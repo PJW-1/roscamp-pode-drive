@@ -362,3 +362,32 @@ export const SWITCH_PANEL_TEXT = {
   title: "운영 모드 전환",
   trip: (tripId) => `운반 건 ${tripId}`,
 };
+
+// ---- 시험 → 정상 전환 ②에서 남은 시험 건 [중단] (7회차 C-15 TM-03, 설계 3-3 (마)) ----
+// 확인 문장 · 단계 표는 tools/abort_trip.py의 STATEMENT · STAGES와 같아야 함(사례 파일 test/abort_confirm_cases.json을 둘이 읽음)
+export const ABORT_BUTTON_LABEL = "중단";
+export const ABORT_STATEMENT = "팔 멈춤 · 작업 구역 빔 확인";
+export const ABORT_STAGES = [
+  ["CAPTURE", "인식(캡처 · 물체 찾기)"],
+  ["PLAN", "접근 계획(IK · 경로)"],
+  ["FINE", "미세조정"],
+  ["EXECUTE", "집기 실행(접근 · 하강 · 집기)"],
+  ["TO_BASKET", "바구니로 이동"],
+  ["PLACE", "바구니에 놓기"],
+  ["RETURN", "복귀(놓은 뒤 · 실패 뒤)"],
+  ["UNKNOWN", "모름"],
+];
+export const ABORT_CHECK_TEXT = "팔이 멈추고 작업 구역이 빈 것을 눈으로 확인함";
+export const ABORT_INTRO_TEXT = (placed) => `담은 것 ${placed}개는 출고, 0개면 취소`;
+export const ABORT_DIALOG_TEXT = {
+  title: "운반 건 중단", stage: "어느 단계에서 멈춘 것으로 추측되나요?", stagePick: "단계를 고르세요",
+  note: "사유나 본 것을 적어 주세요 (5글자 이상)", send: "중단하기", cancel: "취소",
+};
+export const ABORT_ERROR_TEXT = {
+  CHECK: "팔이 멈추고 작업 구역이 빈 것을 확인해야 합니다.", STAGE: "멈춘 단계를 골라 주세요.",
+  NOTE: "사유를 5글자 이상 적어 주세요.", NETWORK: "서버에 닿지 못했습니다. 같은 창에서 다시 보내세요.",
+};
+export const ABORT_REJECT_TEXT = {
+  FORCE_NOT_HELD: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+  FORCE_UNKNOWN_ORDER: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+};

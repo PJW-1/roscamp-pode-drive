@@ -160,3 +160,8 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 .btn-switch { height: 40px; padding: 0 14px; border-radius: 6px; border: 1px solid #f97316; background: transparent; color: #fdba74; font-weight: 700; cursor: pointer; }
 .switch-panel { border-left: 4px solid #f97316; }
 .cl-blockers.sw-stuck { color: var(--red); }
+
+#ab-send { background: var(--stop); border-color: #ef4444; color: #fff; font-weight: 700; }
+#ab-send:disabled { opacity: .45; cursor: not-allowed; }
+#ab-note { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.sw-abort-text { color: var(--sub); font-size: 12px; margin-left: 8px; }
