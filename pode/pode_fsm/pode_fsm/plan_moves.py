@@ -7,7 +7,6 @@ from pode_fsm.backup import CancelBackUp
 from pode_fsm.nav_goal import NavGoal
 from pode_fsm.plan_retry import BACK_UP, GIVE_UP, WAIT
 from pode_fsm.records import Recovery
-from pode_fsm.results import NAV_ABORTED
 from pode_fsm.yield_nav import PENDING
 
 
@@ -25,16 +24,12 @@ class PlanRetryMoves:
             if r is not None and r.plan:
                 self._recovery = None
             return []
-        if g.plan_spent or not t.failed(pose):
-            return []
-        was_spent = t.spent
+        if t.spent or not t.failed(pose):
+            return []  # 한도를 다 쓴 자리에서는 스위치가 꺼진 것과 같다
         step = t.next(own_blocked)
         if step == GIVE_UP:
-            if was_spent:
-                return self._end_active(NAV_ABORTED, stop=True)
-            # goal은 그대로 둔다: 장애물이 없어지면 Nav2가 다시 짜서 간다
+            # goal은 그대로 둔다: 장애물이 없어지면 Nav2가 다시 짜서 가고, 아니면 Nav2가 끝낸다
             self._recovery = None
-            g.plan_spent = True
             self._goals.mark_blocked(g, (float(pose[0]), float(pose[1])))
             return []
         if r is not None and not r.plan and r.wait_until is not None:

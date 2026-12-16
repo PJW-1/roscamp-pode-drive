@@ -59,11 +59,12 @@ def test_plan_status_reports_each_finished_goal_once_in_order():
 
 def test_own_cell_remembers_through_a_cleared_map():
     c = OwnCell(99)
-    assert not c.blocked(0.0)
-    c.see(1.0, 99)
-    c.see(2.0, 0)
-    c.see(2.5, None)
-    assert c.blocked(3.4) and not c.blocked(3.6)
+    assert not c.blocked(0.0, HERE)
+    c.see(1.0, HERE, 99)
+    c.see(2.0, HERE, 0)
+    c.see(2.5, HERE, None)
+    assert c.blocked(3.4, HERE) and not c.blocked(3.6, HERE)
+    assert not c.blocked(3.4, (HERE[0] + 0.05, HERE[1])) and not c.blocked(3.4, None)
 
 
 # ---- 상태 기계 ----
@@ -183,15 +184,42 @@ def test_a_path_after_giving_up_lets_the_robot_drive_on():
     assert rig.run(0.2).fsm.state() == MOVING
 
 
-def test_a_new_goal_after_giving_up_in_the_same_place_ends_nav_aborted():
+def test_after_giving_up_the_next_goal_in_the_same_place_is_left_to_nav2():
     rig = give_up(on().goal())
     rig.goal("g2")
     rig.take()
-    rig.plan(times=1)
-    assert rig.names() == []
-    rig.plan(times=1)
+    assert rig.plan(times=5).run(5.0).plan(times=5).names() == []
+    assert rig.run(5.5).fsm.state() == BLOCKED
+    rig.add(rig.fsm.nav_goal_result(rig.fsm._goals._seq, "aborted", rig.t, rig.pose))
     ends = [c for _, c in rig.take() if isinstance(c, Finish)]
     assert ends == [Finish("g2", False, NAV_ABORTED)]
+
+
+def test_the_same_goal_blocked_again_further_on_is_retried():
+    rig = give_up(on().goal())
+    rig.plan(ok=True, times=1)
+    rig.pose = (HERE[0] - 0.5, HERE[1], HERE[2])
+    rig.run(0.2).take()
+    assert rig.plan(own=True).names() == ["CancelNavGoal"] and rig.fsm.state() == RECOVERING
+
+
+def test_one_failure_of_the_old_goal_is_not_added_to_the_new_one():
+    rig = on().goal().plan(times=1).goal("g2")
+    rig.take()
+    assert rig.plan(times=1).names() == []
+    assert rig.plan(times=1).names() == ["CancelNavGoal"]
+
+
+@pytest.mark.parametrize("at_target, ends", [(True, 1), (False, 0)])
+def test_an_arrival_that_crosses_the_cancel_still_counts(at_target, ends):
+    rig = on().goal()
+    rig.pose = TARGET if at_target else HERE
+    rig.take()
+    cmds = [c for _ in range(2) for c in rig.fsm.plan_result(False, rig.t, rig.pose, False)]
+    assert [type(c) for c in cmds] == [CancelNavGoal]
+    rig.add(rig.fsm.nav_goal_result(rig.fsm._goals._seq, "succeeded", rig.t, rig.pose))
+    done = [c for _, c in rig.take() if isinstance(c, Finish) and c.success]
+    assert len(done) == ends and (rig.fsm.state() == RECOVERING) == (not ends)
 
 
 def test_the_count_goes_on_when_the_fleet_changes_the_goal():

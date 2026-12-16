@@ -47,7 +47,7 @@ class PlanRetry:
 
     def next(self, own_blocked: bool) -> str:
         self.fails = 0
-        if own_blocked and not self.backed and not self.spent:
+        if own_blocked and not self.backed:
             self.backed = True
             return BACK_UP
         if self.waits < self.limits.waits:
@@ -72,13 +72,14 @@ class PlanStatus:
 
 # ---- 로봇이 선 칸이 막혔나: 지도를 지운 직후 잠깐 비어 보여도 hold_s 동안 기억한다 ----
 class OwnCell:
-    def __init__(self, threshold: int, hold_s: float = 2.5):
-        self.threshold, self.hold_s = threshold, hold_s
-        self._at = -math.inf
+    def __init__(self, threshold: int, hold_s: float = 2.5, stay_m: float = 0.03):
+        self.threshold, self.hold_s, self.stay_m = threshold, hold_s, stay_m
+        self._at, self._where = -math.inf, (0.0, 0.0)
 
-    def see(self, now: float, cost: int | None) -> None:
+    def see(self, now: float, here: Sequence[float], cost: int | None) -> None:
         if cost is not None and cost >= self.threshold:
-            self._at = now
+            self._at, self._where = now, (here[0], here[1])
 
-    def blocked(self, now: float) -> bool:
-        return now - self._at <= self.hold_s
+    def blocked(self, now: float, here: Sequence[float] | None) -> bool:
+        return (here is not None and now - self._at <= self.hold_s
+                and math.dist(self._where, here[:2]) <= self.stay_m)

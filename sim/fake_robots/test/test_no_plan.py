@@ -38,11 +38,12 @@ class Rig:
                 self.steps.append(self.np.reports)
             if self.np.holds(self.t, DT, self.nav, self.m):
                 continue
-            none = self.np.active(self.fault if self.t < self.until else None,
-                                  (self.m.x, self.m.y))
-            if self.nav.update(self.t, self.m, (), none) or (
+            fault = self.fault if self.t < self.until else None
+            if not self.np.active(fault, (self.m.x, self.m.y)):
+                fault = None
+            if self.nav.update(self.t, self.m, (), fault is not None) or (
                     self.nav.planned is not None and self.np.planned(
-                        self.t, self.nav, self.m, self.nav.planned, none and self.fault.own_cell)):
+                        self.t, self.nav, self.m, self.nav.planned, fault)):
                 return "NAV_ABORTED"
             if self.nav.arrived(self.m):
                 return "ARRIVED"
@@ -76,12 +77,18 @@ def test_on_leaves_a_blocked_own_cell_by_backing_up_once():
     assert rig.steps.count("backup") == 1 and "wait" not in rig.steps
 
 
-def test_on_shows_blocked_after_three_waits_and_then_ends_the_next_goal():
+def test_on_shows_blocked_after_three_waits_and_then_acts_like_off():
     rig = Rig(True)
     assert rig.run(20.0) is None
     assert rig.steps.count("wait") == 3 and rig.np.reports == "" and rig.nav.blocked(rig.t)
     rig.goal()
-    assert rig.run(3.0) == "NAV_ABORTED"
+    assert rig.run(5.0) is None
+    assert rig.run(BT_GIVE_UP_S) == "NAV_ABORTED" and rig.steps.count("wait") == 3
+
+
+def test_a_way_blocked_by_another_robot_is_not_ended_by_this_fault():
+    np, m = NoPlan(False), Motion(*P1)
+    assert not any(np.planned(float(t), None, m, False, None) for t in range(60))
 
 
 def test_the_scenario_reads_the_switch_and_refuses_bad_faults():
@@ -93,7 +100,7 @@ def test_the_scenario_reads_the_switch_and_refuses_bad_faults():
             parse_scenario({**base, "faults": [{"at_s": 0, "robot": "pode1", **fault}]}, SITE)
 
 
-@pytest.mark.parametrize("name", ["clears", "stays", "own_cell"])
+@pytest.mark.parametrize("name", ["clears", "stays", "stays_early", "own_cell"])
 def test_the_scenario_pairs_differ_only_in_the_switch(name):
     from pathlib import Path
     folder = Path(__file__).resolve().parents[1] / "scenarios"

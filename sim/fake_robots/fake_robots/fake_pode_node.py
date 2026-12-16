@@ -282,9 +282,11 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
                 m.clear_target()
                 return None
             fault = self._faults.no_plan(t)
-            none = np.active(fault, (m.x, m.y))
-            if goal.nav.update(t, m, others, none) or (goal.nav.planned is not None and np.planned(
-                    t, goal.nav, m, goal.nav.planned, none and fault.own_cell)):
+            if not np.active(fault, (m.x, m.y)):
+                fault = None
+            if goal.nav.update(t, m, others, fault is not None) or (
+                    goal.nav.planned is not None
+                    and np.planned(t, goal.nav, m, goal.nav.planned, fault)):
                 return False, MoveTo.Result.REASON_NAV_ABORTED
         if goal.abort_at is not None and t >= goal.abort_at:
             if self._recovery.nav_aborted(t, self._motion, self._faults.behind(t)):

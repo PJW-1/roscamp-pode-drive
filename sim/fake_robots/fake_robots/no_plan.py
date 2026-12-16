@@ -26,7 +26,6 @@ class NoPlan:
         self.doing = ""  # "", back_up, wait, retry
         self.until = self.left = 0.0
         self._nav = None  # 지금 조각(NavGoalDrive)
-        self._gave_up = None  # 한도를 다 쓴 조각
         self._since: float | None = None  # BT가 처음 실패한 시각
         self._fault = None
         self._at = (0.0, 0.0)  # 고장을 처음 만난 자리
@@ -53,6 +52,8 @@ class NoPlan:
         """멈춰 기다리거나 물러나는 중이면 True(Nav2 goal이 없다)."""
         if nav is not self._nav:
             self._nav, self.doing = nav, ""  # 새 goal이 오면 하던 일을 멈춘다. 쓴 횟수는 남는다
+            if self.retry is not None:
+                self.retry.ok()
         if self.retry is None:
             return False
         self.retry.moved((motion.x, motion.y))
@@ -71,28 +72,30 @@ class NoPlan:
         nav.again(t, (motion.x, motion.y))
         return False
 
-    def planned(self, t: float, nav, motion, found: bool, own_cell: bool) -> bool:
-        """길 만들기 한 번의 결과. True면 이 goal을 NAV_ABORTED로 끝낸다."""
+    def planned(self, t: float, nav, motion, found: bool, fault) -> bool:
+        """길 만들기 한 번의 결과. True면 이 goal을 NAV_ABORTED로 끝낸다.
+
+        fault: 지금 걸린 no_plan 고장. None이면 다른 로봇 때문이라 BT 흉내로 끝내지 않는다."""
         if found:
             self._since = None
             if self.retry is not None:
                 self.retry.ok()
                 self.doing = ""
             return False
-        if self._since is None:
+        if fault is None:
+            self._since = None
+        elif self._since is None:
             self._since = t
-        if t - self._since >= BT_GIVE_UP_S - 1e-9:
+        elif t - self._since >= BT_GIVE_UP_S - 1e-9:
             self._since = None
             return True
-        if self.retry is None or nav is self._gave_up or not self.retry.failed(
+        if self.retry is None or self.retry.spent or not self.retry.failed(
                 (motion.x, motion.y)):
             return False
-        spent = self.retry.spent
-        step = self.retry.next(own_cell)
+        step = self.retry.next(fault is not None and fault.own_cell)
         self.doing = "" if step == GIVE_UP else step
         if step == GIVE_UP:
-            self._gave_up = nav
             nav.held_at = (motion.x, motion.y)  # 막힘을 알리고 goal은 둔다
-            return spent
+            return False
         self.until, self.left = t + self.p.plan_fail_wait_s, self.p.plan_fail_backup_m
         return False

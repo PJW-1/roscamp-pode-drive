@@ -343,7 +343,7 @@ class PodeFsmNode(Node):
             if not results or not self._alive:
                 return
             now, here = time.monotonic(), pose_here(self._pose())
-            own = self._own_cell.blocked(now)
+            own = self._own_cell.blocked(now, here)
             for ok in results:
                 before = self._fsm.local_yield_step()
                 self._run(self._fsm.plan_result(ok, now, here, own))
@@ -358,7 +358,7 @@ class PodeFsmNode(Node):
             return
         cost = _grid_of(msg).cost_at(pose[0], pose[1])
         with self._lock:
-            self._own_cell.see(time.monotonic(), cost)
+            self._own_cell.see(time.monotonic(), pose, cost)
 
     # ---- 동작 없음 대역 만들기 ----
     # TODO(no-motion): 실주행으로 돌아가면 지운다
