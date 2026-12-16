@@ -245,3 +245,33 @@ def test_write_run_mode_writes_only_on_change(conn, seeded):
     assert [r[0] for r in rows] == ["SERVICE_PAUSE", "SERVICE_RESUME"]
     assert rows[1][1:] == (close_id, {"from": "PAUSE", "to": "RUN", "via": "close"})
     assert conn.execute("select updated_by from run_state").fetchone()[0] == admin
+
+
+def test_run_rejected_while_switching(conn, seeded):
+    # 모드 전환 중 [작업 시작](RUN)은 409 MODE_SWITCHING, 정지(PAUSE)는 받음 (7회차 C-15 설계 3-3 (나))
+    admin, first = seeded["accounts"]["admin"], _key()
+    assert set_run_mode(conn, "RUN", admin, first) == RunModeOut("RUN", False)
+    conn.execute("UPDATE run_state SET run_mode = 'PAUSE'")   # 전환 ①이 정지로 쓴 뒤
+    n = len(_actions(conn))
+    res = set_run_mode(conn, "RUN", admin, _key(), switching=lambda: True)
+    assert isinstance(res, PlaceError) and (res.status, res.code) == (409, "MODE_SWITCHING")
+    assert len(_actions(conn)) == n and read_run_mode(conn) == "PAUSE"
+    # 정지는 받는다: 새 키면 기록 한 줄, 값 그대로
+    assert set_run_mode(conn, "PAUSE", admin, _key(), switching=lambda: True) == RunModeOut("PAUSE", False)
+    assert len(_actions(conn)) == n + 1 and read_run_mode(conn) == "PAUSE"
+    # 같은 키 다시 보냄은 전환 검사보다 먼저: 처음 답 그대로
+    assert set_run_mode(conn, "RUN", admin, first, switching=lambda: True) == RunModeOut(
+        "RUN", False, replayed=True)
+    # 전환이 끝나면(또는 취소) 받는다
+    assert set_run_mode(conn, "RUN", admin, _key(), switching=lambda: False) == RunModeOut("RUN", True)
+
+
+def test_write_run_mode_carries_key_and_extra(conn, seeded):
+    admin, key = seeded["accounts"]["admin"], _key()
+    with conn.transaction():
+        conn.execute("select run_mode from run_state where id = 1 for update")
+        assert write_run_mode(conn, "PAUSE", admin, "mode_switch", request_id=key,
+                              extra={"switch": {"from": "NORMAL", "to": "TEST"}}) == "RUN"
+    assert _actions(conn) == [("SERVICE_PAUSE", "LOCAL", key,
+                               {"from": "RUN", "to": "PAUSE", "via": "mode_switch",
+                                "switch": {"from": "NORMAL", "to": "TEST"}})]

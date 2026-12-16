@@ -85,6 +85,22 @@ def test_start_while_switching_is_close_blocked(conn, admin):
     assert conn.execute("SELECT count(*) FROM stock_close").fetchone()[0] == 0
 
 
+def test_start_close_reads_switching_after_lock(conn, admin):
+    # 전환 여부는 7001을 쥔 뒤에 읽는다(설계 3-3 (나), codex 3): 함수를 넘기면 잠금 뒤에 부른다
+    seen = []
+
+    def switching():
+        seen.append(conn.execute(
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = 0 "
+            "AND objid = 7001 AND granted AND pid = pg_backend_pid()").fetchone()[0])
+        return True
+    out = start_close(conn, admin, _key(), switching=switching)
+    assert seen == [1]
+    assert isinstance(out, PlaceError) and out.detail["reasons"] == [{"code": "MODE_SWITCHING"}]
+    assert conn.execute("SELECT count(*) FROM stock_close").fetchone()[0] == 0
+    assert isinstance(start_close(conn, admin, _key(), switching=lambda: False), CloseOk)
+
+
 def test_start_replay_same_key(conn, admin):
     key = _key()
     first = start_close(conn, admin, key, switching=False)

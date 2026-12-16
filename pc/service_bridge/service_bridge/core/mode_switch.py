@@ -1,40 +1,67 @@
-# ---- 모드 전환 절차의 뼈대 (6회차 C-15 앞부분, 마감 설계 9-1 · 9-2, fleet 개발 요청 RQ-F7, ROS 의존 없음) ----
-# 2026-12-10 사용자 결정: "절차만 만듭니다. 함수는 의사 코드(무엇을 한다)와 주석으로 기능을 안내합니다."
-# - 몸통은 모두 NotImplementedError다. 아무도 부르지 않는다. C-15 나머지에서 채운다.
-# - 이름은 모두 브리지 안쪽 이름이다. 모드 바꾸기 요청의 이름 · 경로는 아직 열려 있다(로드맵 U-05,
-#   주문_흐름_1차_인터페이스.md 9장 F-15). 정해지면 웹 · 요청 쪽 이름만 붙이고 여기 이름은 바꾸지 않아도 된다.
-# - 같은 전환을 가리는 방법은 fleet F-20(정함 2026-12-09)대로다. 전환 번호 칸은 없다. central은 새 /system/mode를
-#   받으면 SYNCING으로 돌아가고, 그 뒤의 RUNNING을 이번 전환의 것으로 본다.
-# - 마감(C-13, 7회차)이 끼는 곳은 "[마감 자리]" 주석으로 적었다. 6회차에는 마감 없이 전환한다(9-2).
+# ---- 운영 모드 전환 절차 (7회차 C-15 TM-03, ROS 의존 없음) ----
+# 설계: docs/superpowers/specs/2026-12-16-sprint7-test-mode-design.md 2장 · 3-3. 6회차 뼈대(12-10)를 구현으로 바꿈.
+# - 요청 경로는 POST /api/admin/system_mode · .../cancel로 정했다(명세 3.1, 2026-12-16, IR-91). 로드맵 U-05
+#   (관리 명령에 넣는 안)는 이 경로로 닫혔다. 웹은 ①까지 하고 202로 답한다.
+# - ② 뒤는 BridgeNode의 1초 타이머(step, SWITCH_TICK_SEC)가 진행한다. ②에는 시간 제한이 없어 웹 스레드에서 돌리지 않는다.
+# - 같은 전환을 가리는 방법(설계 3-3 (다)): central은 T 뒤의 SYNCING → 같은 boot_id RUNNING,
+#   fleet은 ④에서 올린 세대 E보다 큰 epoch의 MODE_SWITCHED. 전환 번호 칸은 없다(contract 그대로).
+# - 전환 상태는 브리지 메모리에만 둔다(P4). 다시 켜지면 켤 때 모드로 돌아오고, 두 DB는 이미 정지다(P2).
 #
-# 절차 (순서대로):
-#   1. begin_switch      요청 받음: 검사하고 전환 상태를 남김
-#   2. pause_for_switch  서비스 정지(PAUSE)를 스스로 걸음
-#   3. switch_waiting    진행 건(재배정 대기 제외)이 0이고 central이 정지를 반영할 때까지 기다림
-#   4. [마감 자리] entry_close_slot   떠나는 DB의 진입 마감 (7회차)
-#   5. switch_database   DB를 바꾸고 /system/mode를 냄 → central SYNCING 재진입, fleet 리셋 · 새 Hello
-#   6. [마감 자리] exit_close_slot    돌아온 정상 DB의 해제 마감 (7회차)
-#   7. switch_completed  같은 전환의 central RUNNING + fleet MODE_SWITCHED를 둘 다 받았는지
-#   8. finish_switch     전환 상태를 비움. 작업 재개는 하지 않음(관리자 [작업 시작])
-from dataclasses import dataclass
+# 절차 (phase 값 순서, 설계 2장 표):
+#   ① PAUSING      요청 검사 → 7001 · run_state 잠금 뒤 마감 · 전환 확인 → 출발 DB 정지 쓰기 → 커밋 직전 상태를 세움
+#   ② WAITING      막는 운반 건(hard_blocking, 재배정 대기 뺌) 0 + central 정지 반영을 기다림.
+#                  마지막 검사와 SWITCHING 진입은 전환 잠금 안에서. [전환 취소]는 여기서만 받음
+#   ③ ENTRY_CLOSE  [마감 자리 C-13b] 정상 → 시험 진입 마감. 판단 C 전에는 건너뜀
+#   ④ SWITCHING    도착 묶음 열기 · 도착 DB 정지 + 세대 올림 → 리스너 바꿈 → 묶음 바꿈 → 화면 다시 연결 (Task 6)
+#   ⑤ EXIT_CLOSE   [마감 자리 C-13b] 시험 → 정상 해제 마감. /system/mode 발행 **전에** 정상 DB에 OPS_RESUME + 정지를
+#                  커밋(마감 설계 5장). 판단 C 전에는 건너뜀
+#   ⑥ CONFIRMING   T를 적고 바로 /system/mode 발행 → central · fleet 완료 판정. 60초는 T부터 (Task 6)
+#   끝             전환 상태를 비움. 작업 모드는 정지 그대로(관리자 [작업 시작])
+from __future__ import annotations
 
-# ---- 전환 단계 (전환 상태 phase 값) ----
-PAUSING = "PAUSING"        # 2. 정지를 걸고 central 반영을 기다림
-WAITING = "WAITING"        # 3. 진행 건이 끝나기를 기다림
-ENTRY_CLOSE = "ENTRY_CLOSE"  # 4. [마감 자리] 진입 마감 (6회차에는 거치지 않음)
-SWITCHING = "SWITCHING"    # 5. DB를 바꾸고 새 모드를 냄
-EXIT_CLOSE = "EXIT_CLOSE"  # 6. [마감 자리] 해제 마감 (6회차에는 거치지 않음)
-CONFIRMING = "CONFIRMING"  # 7. 완료 판정을 기다림
+import logging
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+
+import psycopg
+from psycopg.errors import UniqueViolation
+from psycopg_pool import PoolTimeout
+
+from service_bridge.core.blocking import BlockingTrip, blocking_trips, hard_blocking
+from service_bridge.core.db import DbHolder, same_database
+from service_bridge.core.run_mode import write_run_mode
+from service_bridge.core.types import PlaceError
+
+log = logging.getLogger(__name__)
+
+MODES = ("NORMAL", "TEST")
+
+# ---- 전환 단계 (전환 상태 phase 값, 뼈대 그대로) ----
+PAUSING = "PAUSING"          # ① 출발 DB에 정지를 쓰는 중(커밋 전). central 반영 대기는 ②
+WAITING = "WAITING"          # ② 막는 운반 건 · central 정지 반영을 기다림
+ENTRY_CLOSE = "ENTRY_CLOSE"  # ③ [마감 자리] 진입 마감 (C-13b 전에는 거치지 않음)
+SWITCHING = "SWITCHING"      # ④ 도착 DB로 바꿈
+EXIT_CLOSE = "EXIT_CLOSE"    # ⑤ [마감 자리] 해제 마감, /system/mode 발행 전 (C-13b 전에는 거치지 않음)
+CONFIRMING = "CONFIRMING"    # ⑥ 완료 판정을 기다림
+
+CONFIRM_MISSING_SEC = 60.0   # ⑥에 들어간 T부터 이만큼 지나면 빠진 쪽을 보임
+OLD_BUNDLE_DRAIN_SEC = 5.0   # 옛 묶음을 닫기 전 빌려 간 연결을 기다리는 한도
+SAME_DB_TIMEOUT_SEC = 3.0    # ① 도착 DB에 붙어 같은 DB인지 보는 한도(잠금 밖)
+_CLOSE_LOCK_KEY = 7001       # 마감과 같은 잠금(core/close.py _LOCK_KEY). 트랜잭션 첫 문장
 
 
 @dataclass(frozen=True)
 class SwitchState:
-    """진행 중인 전환 하나 (마감 설계 9-1 ①: 마감이 읽을 수 있는 곳에 두는 전환 상태).
+    """진행 중인 전환 하나 (설계 3-3 (가)). 바꿀 수 없는 값이라 바뀔 때마다 통째로 새로 둔다.
 
-    phase: 위 단계 값. from_mode · to_mode: NORMAL · TEST.
-    run_mode_before: 전환을 시작할 때의 작업 모드(RUN · PAUSE). 마감 C-1c의 run_mode_before와 같은 뜻이다.
-        6회차에는 끝난 뒤 되돌리지 않는다(관리자 [작업 시작], RQ-F7 6번 · 9-2). 기록과 화면용으로 둔다.
-    account_id: 요청한 관리자. started_at: 시작 시각(monotonic 초, 60초 완료 판정용).
+    from_mode · to_mode: NORMAL · TEST. run_mode_before: ①에서 정지로 쓰기 전 작업 모드(기록 · 화면용,
+    끝나도 되돌리지 않음). started_at: 요청을 받은 때(monotonic 초, 기록용). 60초 판정은 started_at이
+    아니라 confirm_started_at(T)부터 센다: ②는 시간 제한이 없어 started_at부터 세면 기다림만으로 60초가 지난다.
+    request_id: 전환 요청 키(같은 키 다시 보냄). epoch_floor: ④에서 올린 도착 DB 세대 E(fleet 판정).
+    blocking: ②의 막는 운반 건. paused_applied: central이 정지를 반영했는가.
+    fleet_done: fleet MODE_SWITCHED를 받았는가. missing: 화면에 보일 빠진 쪽(central · fleet · bridge).
     """
 
     phase: str
@@ -43,147 +70,329 @@ class SwitchState:
     run_mode_before: str
     account_id: int
     started_at: float
+    request_id: str
+    epoch_floor: int | None = None
+    confirm_started_at: float | None = None
+    blocking: tuple[BlockingTrip, ...] = ()
+    paused_applied: bool = False
+    fleet_done: bool = False
+    missing: tuple[str, ...] = ()
+
+    def view(self) -> dict:
+        """WS work_state.switch 모양(명세 3.1)."""
+        return {
+            "phase": self.phase,
+            "from": self.from_mode,
+            "to": self.to_mode,
+            "blocking": [{"trip_id": b.trip_id, "status": b.status, "reason": b.reason}
+                         for b in self.blocking],
+            "paused_applied": self.paused_applied,
+            "cancellable": self.phase == WAITING,
+            "missing": list(self.missing),
+        }
 
 
-_current: SwitchState | None = None   # 진행 중인 전환 (전환 쪽이 채울 때까지 None, 7회차 C-1a)
+@dataclass(frozen=True)
+class SwitchReply:
+    """전환 · 취소의 202 답. replayed는 같은 키 다시 보냄(본문에는 싣지 않음)."""
+
+    system_mode: str
+    switching: dict | None
+    changed: bool = False
+    canceled: bool = False
+    replayed: bool = False
+
+    def body(self) -> dict:
+        if self.canceled:
+            return {"system_mode": self.system_mode, "switching": self.switching, "canceled": True}
+        return {"system_mode": self.system_mode, "switching": self.switching, "changed": self.changed}
 
 
-def current_switch():
-    """지금 진행 중인 전환 상태를 돌려준다. 없으면 None. (마감 설계 9-1 ①)
-
-    의사 코드:
-        return 브리지가 들고 있는 전환 상태 (없으면 None)
-
-    - 읽는 쪽: [마감 자리] 마감 시작(C-13)은 이 값이 None이 아니면 거절한다. 반대로 begin_switch는 마감 중이면
-      거절한다. 거절 코드는 그때 명세에 먼저 적는다(IR-91).
-    - 웹 work_state의 "전환 중" 표시와 [작업 시작] 끄기(RQ-F7 6번)도 이 값을 읽는다.
-    - 둘 자리(브리지 프로세스 안 · DB)는 C-15 나머지 구현 때 정한다. DB에 두면 스키마가 바뀌므로 7회차 DB 층
-      고침(마감 설계 9-4)과 함께 본다. 브리지가 다시 켜지면 전환 상태를 잃는지도 그때 적는다.
-    """
-    return _current
+def _false() -> bool:
+    return False
 
 
-def begin_switch(conn, to_mode: str, account_id: int):
-    """1. 전환 요청을 받는다. 받으면 SwitchState(phase=PAUSING)를 남긴다.
-
-    의사 코드:
-        if to_mode가 NORMAL · TEST가 아님 → 거절
-        if to_mode == 지금 모드 → 거절 (같은 모드)
-        if current_switch() is not None → 거절 (이미 전환 중)
-        # [마감 자리 C-13] if 진행 중 마감이 있음(stock_close.status = 'IN_PROGRESS') → 거절
-        run_mode_before = read_run_mode(conn)
-        전환 상태 = SwitchState(PAUSING, 지금 모드, to_mode, run_mode_before, account_id, 지금)
-        admin_action에 기록 한 줄 (action 값은 요청 이름과 함께 정함, U-05)
-
-    - 요청 경로 · 같은 키 처리(IR-50)는 U-05가 정해지면 붙인다. 로드맵 U-05의 권장안은 관리 명령
-      (POST /api/admin/commands/{command})에 넣는 것이지만 **아직 정하지 않았다(U-05 열림)**. 정해진 것으로 읽지 않는다.
-    """
-    raise NotImplementedError("C-15 나머지: 전환 요청 받기")
+def _nothing(*_args) -> None:
+    return None
 
 
-def pause_for_switch(conn, account_id: int):
-    """2. 전환이 스스로 서비스 정지를 건다. (마감 C-1a (가)와 같은 꼴)
+@dataclass
+class SwitchPorts:
+    """전환이 브리지 바깥(노드 · 웹)에 부탁하는 일. 기본값은 아무것도 하지 않음(core 시험용, Ruling F4).
+    main.build가 앱 · 전환기를 만든 뒤 채운다(Task 6, Ruling F5)."""
 
-    의사 코드:
-        run_state를 PAUSE로 쓰고 admin_action SERVICE_PAUSE 한 줄(payload.via = 전환)
-            (run_mode.set_run_mode의 쓰기 부분을 바깥 트랜잭션에서 부를 수 있게 나눠 씀)
-        RunModeSender를 깨워 central에 바로 보냄
-        phase = WAITING
-    """
-    raise NotImplementedError("C-15 나머지: 정지 걸기")
-
-
-def switch_waiting(conn, central_view: str, applied: bool):
-    """3. 아직 기다려야 하는 운반 건 목록을 돌려준다. 빈 목록이면 다음 단계로 간다.
-
-    의사 코드:
-        waiting = [b for b in blocking_trips(conn) if not b.reassign_wait]
-            # 재배정 대기는 진행 건에서 뺀다(U-12 정함 2026-12-08). 옛 DB에 남고, 돌아오면 목록으로 되살린다
-        정지 반영 = applied and central_view == "RUNNING"
-            # applied = RunModeSync.is_applied(지금 boot_id, "PAUSE").
-            # is_applied만으로는 central이 정지 주문판을 냈다는 뜻이 아니다. SYNCING에서도 반영되기 때문이다.
-            # 같은 boot_id의 RUNNING이 함께여야 한다(C-15 앞부분 설계 3장)
-        if waiting이 비고 정지 반영 → phase = SWITCHING (6회차) 또는 ENTRY_CLOSE (7회차, 아래 자리)
-        return waiting
-
-    - 화면 "진행 주문 n건 대기"는 len(waiting)과 각 건의 상태 · 사유(HELD 사유 등)를 보여 준다.
-    - LATE_REPORT로 남은 HELD 건(Q-29)도 waiting에 남아 전환을 막는다. 화면에서 그 건과 사유를 보여 주고,
-      정리 방법은 7회차 마감 전에 Q-29에서 정한다.
-    - 시간 제한은 없다. 끝내려면 관리자가 전환을 취소한다(취소 절차는 C-15 나머지에서 정함).
-    """
-    raise NotImplementedError("C-15 나머지: 진행 건 기다리기")
+    pause_applied: Callable[[], bool] = _false        # central이 지금 boot_id로 정지를 반영했고 RUNNING인가
+    wake_run_mode: Callable[[], None] = _nothing      # 작업 모드 전송을 깨움
+    stop_listener: Callable[[], None] = _nothing      # ④ 옛 DB 알림 연결 멈춤
+    start_listener: Callable[[str], None] = _nothing  # ④ 새 DB 알림 연결
+    reset_screens: Callable[[], None] = _nothing      # ④ 열린 화면 연결 모두 끊기
+    publish_mode: Callable[[], None] = _nothing       # ⑥ /system/mode 다시 냄
+    arm_central: Callable[[float], None] = _nothing   # ⑥ T를 central 판정에 넘김
+    central_resynced: Callable[[], bool] = _false     # ⑥ T 뒤 SYNCING → RUNNING을 봤는가
 
 
+def _unavailable(reason: str) -> PlaceError:
+    return PlaceError(409, "SWITCH_UNAVAILABLE", "지금은 운영 모드를 바꿀 수 없음", {"reason": reason})
+
+
+def _conflict() -> PlaceError:
+    return PlaceError(409, "IDEMPOTENCY_CONFLICT", "같은 키로 다른 본문이 왔음")
+
+
+class ModeSwitcher:
+    """전환 상태 하나와 전환 잠금 하나(설계 3-3 (가)). 상태를 바꾸는 일(①의 세움, ②의 마지막 검사와
+    SWITCHING 진입, 취소)은 전환 잠금 안에서만 한다. 읽기(current · view)는 잠금 없이 참조 하나를 읽는다."""
+
+    def __init__(self, db: DbHolder, ports: SwitchPorts, *,
+                 clock: Callable[[], float] = time.monotonic):
+        self._db = db
+        self._ports = ports
+        self._clock = clock
+        self._lock = threading.Lock()       # 전환 잠금
+        self._state: SwitchState | None = None
+        # 마지막 취소의 (키, 계정, 답): 같은 키 다시 보냄에 처음 답. 새 전환이 시작되면 비움(설계 6장 10)
+        self._last_cancel: tuple[str, int, SwitchReply] | None = None
+        self._read_failed = False           # ② 읽기 실패 로그를 한 번만
+        self.version = 0                    # 상태가 바뀔 때마다 + 1 (웹 ticker가 견줌)
+        self.last_check_hook: Callable[[], None] = _nothing   # 시험용: ② 마지막 검사 뒤, 전환 잠금 안
+        _register(self)
+
+    # ---- 읽기 ----
+    def current(self) -> SwitchState | None:
+        return self._state
+
+    def is_switching(self) -> bool:
+        return self._state is not None
+
+    def view(self) -> dict | None:
+        st = self._state
+        return st.view() if st is not None else None
+
+    # ---- ① 시작 ----
+    def begin(self, conn: psycopg.Connection, from_mode: str, to_mode: str, account_id: int,
+              key: str) -> SwitchReply | PlaceError:
+        """전환을 시작한다. conn은 웹 요청이 읽은 묶음의 연결(P7), 트랜잭션은 여기서 연다.
+
+        잠금 대기 초과 등 DB 예외는 그대로 올린다(웹이 503 BUSY로 바꿈). 역할 · NOT_DEV는 웹 몫(같은 모드 뒤).
+        """
+        if from_mode not in MODES or to_mode not in MODES:
+            return PlaceError(400, "BAD_REQUEST", "운영 모드는 NORMAL · TEST")
+        with self._lock:
+            found = self._existing(to_mode, account_id, key)
+        if found is not None:
+            return found
+        if to_mode == from_mode:
+            return SwitchReply(from_mode, None, changed=False)   # P3: 아무것도 쓰지 않음
+        if not self._db.has(to_mode):
+            return _unavailable("NO_TEST_DB")
+        # 도착 DB에 붙어 같은 DB인지 본다. 잠금 밖에서(최대 3초) 한다
+        here, there = self._db.current().bundle.dsn, self._db.dsn_for(to_mode)
+        try:
+            same = same_database(here, there, SAME_DB_TIMEOUT_SEC)
+        except Exception as e:  # noqa: BLE001  붙지 못한 까닭은 로그로만
+            log.warning("전환 거절: %s DB에 붙지 못함 (%s)", to_mode, e)
+            return _unavailable("TEST_DB_UNREACHABLE")
+        if same:
+            log.warning("전환 거절: %s · %s가 같은 DB", from_mode, to_mode)
+            return _unavailable("SAME_DB")
+
+        mine: list[SwitchState] = []   # 이 요청이 세운 상태(커밋 실패 때 그것만 지움)
+        try:
+            with conn.transaction():
+                res = self._begin_tx(conn, from_mode, to_mode, account_id, key, mine)
+        except UniqueViolation as e:
+            self._drop(mine)
+            if e.diag.constraint_name == "admin_action_request_id_key":
+                return _conflict()   # 다른 요청(끝난 전환 · 작업 모드 등)이 이미 쓴 키
+            raise
+        except BaseException:
+            self._drop(mine)         # 커밋 실패: 세운 상태를 되돌림(설계 2장 ①)
+            raise
+        if res is not None:
+            return res
+        with self._lock:
+            st = self._state
+            if st is mine[0]:
+                st = replace(st, phase=WAITING)
+                self._state = st
+                self.version += 1
+            view = st.view() if st is not None else None
+        self._ports.wake_run_mode()
+        log.info("전환 시작 %s→%s account=%s run_mode_before=%s key=%s",
+                 from_mode, to_mode, account_id, mine[0].run_mode_before, key)
+        return SwitchReply(from_mode, view, changed=True)
+
+    def _begin_tx(self, conn, from_mode, to_mode, account_id, key,
+                  mine: list[SwitchState]) -> SwitchReply | PlaceError | None:
+        """잠금 순서: 7001 → stock_close 검사 → run_state FOR UPDATE → 전환 잠금(마감 설계 3장, P6).
+        상대(마감 · 다른 전환)는 잠금을 쥔 뒤에 읽는다. 상태를 세웠으면 None."""
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (_CLOSE_LOCK_KEY,))
+        if conn.execute("SELECT 1 FROM stock_close WHERE status = 'IN_PROGRESS'").fetchone():
+            return PlaceError(409, "CLOSING", "마감 중에는 운영 모드를 바꿀 수 없음")
+        row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE").fetchone()
+        if row is None:
+            raise RuntimeError("run_state 줄이 없음")
+        with self._lock:
+            found = self._existing(to_mode, account_id, key)   # 잠금 안에서 다시 "전환 중?"
+            if found is not None:
+                return found        # 아무것도 쓰지 않았으므로 빈 트랜잭션이 커밋됨
+            write_run_mode(conn, "PAUSE", account_id, "mode_switch", request_id=key,
+                           extra={"switch": {"from": from_mode, "to": to_mode}})
+            st = SwitchState(PAUSING, from_mode, to_mode, row[0], account_id, self._clock(), key)
+            self._state = st        # 커밋 직전에 세움
+            self._last_cancel = None
+            self.version += 1
+            mine.append(st)
+        return None
+
+    def _existing(self, to_mode: str, account_id: int, key: str) -> SwitchReply | PlaceError | None:
+        """전환 잠금 안에서: 같은 키면 처음 답 · 충돌, 다른 전환이 있으면 409 MODE_SWITCHING."""
+        if self._last_cancel is not None and self._last_cancel[0] == key:
+            return _conflict()       # 취소 요청의 키로 전환을 보냄
+        st = self._state
+        if st is None:
+            return None
+        if st.request_id == key:
+            if st.to_mode == to_mode and st.account_id == account_id:
+                return SwitchReply(self._db.current().mode, st.view(), changed=True, replayed=True)
+            return _conflict()
+        return PlaceError(409, "MODE_SWITCHING", "이미 운영 모드를 바꾸는 중")
+
+    def _drop(self, mine: list[SwitchState]) -> None:
+        with self._lock:
+            if mine and self._state is mine[0]:
+                self._state = None
+                self.version += 1
+
+    # ---- 취소 (②에서만, 설계 3-3 (마)) ----
+    def cancel(self, account_id: int, key: str) -> SwitchReply | PlaceError:
+        """전환만 그만둔다. 출발 DB는 ①의 정지 그대로, 묶음 · 모드도 그대로. DB에 쓰지 않는다(기록은 로그)."""
+        with self._lock:
+            last = self._last_cancel
+            if last is not None and last[0] == key:
+                return replace(last[2], replayed=True) if last[1] == account_id else _conflict()
+            st = self._state
+            if st is None:
+                return PlaceError(409, "NOT_SWITCHING", "진행 중인 운영 모드 전환이 없음")
+            if st.request_id == key:
+                return _conflict()   # 전환 요청의 키로 취소를 보냄
+            if st.phase != WAITING:
+                return PlaceError(409, "NOT_CANCELLABLE", "지금은 전환을 취소할 수 없음")
+            self._state = None
+            self.version += 1
+            reply = SwitchReply(self._db.current().mode, None, canceled=True)
+            self._last_cancel = (key, account_id, reply)
+        log.info("전환 취소 %s→%s account=%s", st.from_mode, st.to_mode, account_id)
+        return reply
+
+    # ---- 1초 타이머 ----
+    def step(self) -> None:
+        """② 기다림을 한 번 본다. 막는 건 0이고 정지가 반영됐으면 전환 잠금 안에서 다시 읽어 확인한 뒤
+        SWITCHING으로 넘어가 잠금 밖에서 ④를 한다. ④ · ⑥ 진행은 Task 6이 더한다."""
+        st = self._state
+        if st is None or st.phase != WAITING:
+            return
+        read = self._read_waiting()
+        if read is None:
+            return
+        with self._lock:
+            cur = self._same(st)
+            if cur is None:
+                return                # 그 사이 취소됨
+            cur = self._set_waiting(cur, *read)
+            if cur.blocking or not cur.paused_applied:
+                return
+            read = self._read_waiting()   # 마지막 검사: 잠금 안에서 다시 읽음
+            if read is None:
+                return
+            cur = self._set_waiting(cur, *read)
+            if cur.blocking or not cur.paused_applied:
+                return
+            self.last_check_hook()
+            self._state = replace(cur, phase=SWITCHING, blocking=())
+            self.version += 1
+        log.info("전환 넘어감 %s→%s: 막는 운반 건 0, 정지 반영", st.from_mode, st.to_mode)
+        self._do_switch()
+
+    def _same(self, st: SwitchState) -> SwitchState | None:
+        cur = self._state
+        if cur is None or cur.request_id != st.request_id or cur.phase != WAITING:
+            return None
+        return cur
+
+    def _read_waiting(self) -> tuple[tuple[BlockingTrip, ...], bool] | None:
+        """막는 운반 건(지금 묶음의 브리지 풀)과 central 정지 반영. DB를 못 읽으면 None(②에 머묾)."""
+        try:
+            with self._db.current().bundle.bridge_pool.connection() as c:
+                blocking = tuple(hard_blocking(blocking_trips(c)))
+        except (psycopg.Error, PoolTimeout) as e:
+            if not self._read_failed:
+                log.warning("전환 대기: 막는 운반 건을 읽지 못함 (%s)", e)
+            self._read_failed = True
+            return None
+        self._read_failed = False
+        return blocking, bool(self._ports.pause_applied())
+
+    def _set_waiting(self, cur: SwitchState, blocking: tuple[BlockingTrip, ...],
+                     applied: bool) -> SwitchState:
+        """전환 잠금 안에서: ②의 보이는 값이 바뀌었으면 상태를 새로 두고 version + 1."""
+        if cur.blocking == blocking and cur.paused_applied == applied:
+            return cur
+        new = replace(cur, blocking=blocking, paused_applied=applied)
+        self._state = new
+        self.version += 1
+        return new
+
+    # ---- ④ · ⑥ (Task 6) ----
+    def _do_switch(self) -> None:
+        """④ 도착 묶음 열기 · 도착 DB 정지 + 세대 올림 → 리스너 · 묶음 바꿈 → 화면 다시 연결 → ⑥."""
+        raise NotImplementedError("Task 6: ④ 바꾸기")
+
+    def on_mode_switched(self, mode: str, epoch: int) -> None:
+        """fleet MODE_SWITCHED를 받음(core/fleet_events.py, ACK 전). ⑥ 완료 판정에 씀."""
+        raise NotImplementedError("Task 6: ⑥ fleet 완료 판정")
+
+
+# ---- [마감 자리 C-13b] 판단 C 전에는 거치지 않는다(설계 2장 ③ · ⑤). 아무도 부르지 않는다 ----
 def entry_close_slot(conn):
-    """4. [마감 자리 C-13] 떠나는 DB의 진입 마감. 6회차에는 이 단계를 거치지 않는다(9-2).
+    """③ 정상 → 시험 진입 마감. ② 다음, ④ 전.
 
-    의사 코드 (7회차):
+    의사 코드:
         if 정상 → 시험:
             정상 DB에서 TEST_ENTRY 마감을 시작 · 확정한다(stock_close.close_kind = 'TEST_ENTRY')
             그 실사 수량으로 시험 DB 재고를 만든다([DB] 5절)
         phase = SWITCHING
 
-    - 6회차 한계(9-2): 시험 진입 전 정상 DB 재고와 실물이 어긋나도 사람이 맞춘다. 시험 DB 재고는 시험 DB를 만들 때 넣는다.
+    - C-13b 전 한계(설계 6장 7): 시험 DB 재고는 복제 시각의 운영 재고다.
     """
-    raise NotImplementedError("C-13: 진입 마감 자리")
-
-
-def switch_database(to_mode: str):
-    """5. DB를 바꾸고 새 모드를 낸다. phase = CONFIRMING (7회차에는 해제 마감 자리를 거침)
-
-    의사 코드:
-        브리지 DB 풀을 to_mode의 DB로 바꾼다(지금은 켤 때 매개변수 mode와 DSN으로 한 번 정함)
-        /system/mode에 to_mode를 낸다
-            → central은 SYNCING으로 돌아가 목록을 다시 받고(C-15 나머지), 작업 모드는 새 DB의 run_state로 보낸다
-            → fleet은 배정을 닫고 주문 코어를 비운 뒤 새 boot_id로 Hello를 다시 한다(RQ-F7 2 · 3번, 새 세대 번호)
-        이번 전환을 가릴 기준 시각을 남긴다(F-20: 새 /system/mode 직전 몇 초 안의 SYNCING도 이번 것으로 셈)
-
-    - 새 DB의 작업 모드를 무엇으로 시작할지(정지로 맞출지)는 C-15 나머지 설계에서 확인한다.
-    """
-    raise NotImplementedError("C-15 나머지: DB 바꾸기 · 모드 내기")
+    raise NotImplementedError("C-13b: 진입 마감 자리")
 
 
 def exit_close_slot(conn):
-    """6. [마감 자리 C-13] 시험 → 정상으로 돌아올 때의 해제 마감. 6회차에는 거치지 않는다(9-2).
+    """⑤ 시험 → 정상 해제 마감. ④ 다음, ⑥의 /system/mode 발행 **전**(마감 설계 5장).
 
-    의사 코드 (7회차):
+    의사 코드:
         if 시험 → 정상:
-            정상 DB를 OPS_RESUME 마감 진행 중(배정 보류)으로 켠다(stock_close.close_kind = 'OPS_RESUME')
+            정상 DB에 OPS_RESUME 마감 진행 중(배정 보류) + 정지를 커밋한다(stock_close.close_kind = 'OPS_RESUME')
             실사 · 확정은 마감 절차가 이어 받는다
         phase = CONFIRMING
 
-    - 6회차 한계(9-2): 시험 모드를 풀면 정상 운영이 배정 보류 없이 켜진다. 시험 중 실물이 바뀌었으면 사람이 확인한 뒤
-      [작업 시작]을 누른다.
+    - C-13b 전 한계(설계 6장 7): 정상으로 돌아온 뒤 [작업 시작] 전에 기존 마감(실사)을 한 번 한다.
     """
-    raise NotImplementedError("C-13: 해제 마감 자리")
+    raise NotImplementedError("C-13b: 해제 마감 자리")
 
 
-def switch_completed(central_state_after_switch: str | None, mode_switched_epoch: int | None,
-                     hello_epoch: int | None) -> bool:
-    """7. 전환 완료 판정 (RQ-F7 6번). 둘 다 받으면 True.
-
-    의사 코드:
-        central_ok = 이번 전환 뒤 SYNCING을 거친 central이 RUNNING임 (F-20)
-        fleet_ok = /bridge/report_event로 받은 MODE_SWITCHED(INFO) detail의 epoch == 새 Hello에서 준 세대 번호
-                   (detail은 "mode=TEST epoch=5 open_trips=3 offline=pode2"처럼 키=값)
-
-    - MODE_SWITCHED는 ReportEvent로 받는다(받을 때까지 fleet이 다시 보냄). /central/events는 기록용이라(명세 3.5,
-      IR-11 · IR-55) 이 판정에 쓰지 않는다(사용자 결정 2026-12-11). fleet_events.apply_event가 받는 자리다.
-        return central_ok and fleet_ok
-
-    - 60초 안에 빠진 것이 있으면 화면에 무엇이 빠졌는지 보인다. MODE_SWITCH_INCOMPLETE(WARN)는 알림으로 보인다.
-    - 그 전까지 관리자 화면은 [작업 시작]을 꺼 둔다.
-    """
-    raise NotImplementedError("C-15 나머지: 완료 판정")
+# ---- 옛 사용처 다리 (Ruling F1) ----
+# web/app.py의 마감 시작이 current_switch()를 읽는다. Task 7이 전환기를 직접 넘기게 바꾸면 지운다.
+_registered: ModeSwitcher | None = None
 
 
-def finish_switch():
-    """8. 전환을 끝낸다.
+def _register(switcher: ModeSwitcher) -> None:
+    global _registered
+    _registered = switcher
 
-    의사 코드:
-        전환 상태 = None
-        작업 모드를 이 절차가 RUN으로 바꾸지 않는다: 관리자가 확인한 뒤 [작업 시작]을 누른다
-            (RQ-F7 6번 · 마감 설계 9-2). run_mode_before는 기록에만 쓴다.
-            (새 DB가 어떤 작업 모드로 시작하는지는 5단계 switch_database에서 확인한다)
-    """
-    raise NotImplementedError("C-15 나머지: 전환 끝내기")
+
+def current_switch() -> SwitchState | None:
+    """마지막으로 만든 전환기의 전환 상태. 전환기가 없거나 전환 중이 아니면 None."""
+    s = _registered
+    return s.current() if s is not None else None

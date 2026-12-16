@@ -4,6 +4,7 @@
 # 마감 상태 검사는 잠금을 얻은 뒤 별도 SELECT로 읽는다(read committed).
 # 요청 키는 전이마다 admin_action의 CLOSE_* 한 줄(마지막에 씀)에만, 실사 저장은 stock_count_history.request_id에 싣는다.
 # 거절된 요청은 아무것도 쓰지 않으므로 같은 키로 다시 오면 처음부터 다시 검사한다. 취소 · 확정은 _finish를 함께 쓴다.
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import psycopg
@@ -71,11 +72,12 @@ class _KeyRace(Exception):
 
 
 def start_close(conn: psycopg.Connection, account_id: int, key: str, *,
-                switching: bool) -> CloseOk | PlaceError:
+                switching: bool | Callable[[], bool]) -> CloseOk | PlaceError:
     """마감을 시작한다: 작업 모드를 PAUSE로 걸고 시작 전 값을 CLOSE_START payload에 남긴다.
 
     트랜잭션은 여기서 연다. 잠금 대기 초과 예외는 그대로 올린다(웹이 503 BUSY로 바꿈).
-    switching은 모드 전환이 진행 중인가(웹이 current_switch() is not None을 넘김).
+    switching은 모드 전환이 진행 중인가. 함수를 넘기면 7001을 쥔 뒤에 부른다(7회차 C-15 설계 3-3 (나):
+    전환 시작과 마감 시작이 같은 잠금 뒤에 서로를 읽음). 값은 옛 호출용으로 그대로 쓴다.
     """
     return _transition(conn, lambda: _start(conn, account_id, key, switching), "CLOSE_START",
                        account_id, key, None)
@@ -106,12 +108,12 @@ def _lock_7001(conn: psycopg.Connection) -> None:
 
 
 def _start(conn: psycopg.Connection, account_id: int, key: str,
-           switching: bool) -> CloseOk | PlaceError:
+           switching: bool | Callable[[], bool]) -> CloseOk | PlaceError:
     _lock_7001(conn)
     found = replay_or_conflict(conn, "CLOSE_START", account_id, key, None)
     if found is not None:
         return found     # 같은 키 다시 보냄은 다른 검사보다 먼저: 처음 답을 그대로 낸다
-    if switching:
+    if switching() if callable(switching) else switching:   # 7001을 쥔 뒤에 읽음
         return PlaceError(409, "CLOSE_BLOCKED", "모드 전환 중에는 마감을 시작할 수 없음",
                           {"reasons": [{"code": "MODE_SWITCHING"}]})
     if conn.execute("SELECT 1 FROM stock_close WHERE status = 'IN_PROGRESS'").fetchone():

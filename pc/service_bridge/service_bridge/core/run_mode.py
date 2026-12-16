@@ -1,6 +1,7 @@
 # ---- 작업 모드 (로드맵 #9, ROS 의존 없음) ----
 # run_state 한 줄(현재 값)과 admin_action 한 줄(누른 기록, result LOCAL)을 한 트랜잭션에 쓴다.
 # RunModeSync는 central로 보낼 때와 다시 보낼 때를 판단한다(보내기 자체는 브리지 노드 몫).
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import psycopg
@@ -40,11 +41,14 @@ def read_run_mode(conn: psycopg.Connection) -> str:
 
 
 def write_run_mode(conn: psycopg.Connection, mode: str, account_id: int | None, via: str,
-                   close_id: int | None = None) -> str:
+                   close_id: int | None = None, *, request_id: str | None = None,
+                   extra: dict | None = None) -> str:
     """작업 모드를 바꾸고 admin_action 한 줄을 쓴다. 이전 값을 돌려준다.
 
     부르는 쪽이 이미 run_state FOR UPDATE를 쥔 트랜잭션 안에서 부른다(여기서 트랜잭션을 열지 않음).
-    값이 바뀔 때만 쓴다. 같으면 아무것도 쓰지 않는다. 요청 키는 싣지 않는다(request_id NULL).
+    값이 바뀔 때만 쓴다. 같으면 아무것도 쓰지 않는다.
+    request_id: admin_action.request_id(마감은 NULL, 모드 전환은 요청 키). extra: payload에 더할 칸
+    (모드 전환은 {"switch": {from, to}}, 7회차 C-15 설계 3-3 (바)).
     """
     row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1").fetchone()
     if row is None:
@@ -54,24 +58,26 @@ def write_run_mode(conn: psycopg.Connection, mode: str, account_id: int | None, 
         conn.execute("UPDATE run_state SET run_mode = %s, updated_by = %s WHERE id = 1",
                      (mode, account_id))
         conn.execute(
-            "INSERT INTO admin_action (account_id, action, close_id, result, payload) "
-            "VALUES (%s, %s, %s, 'LOCAL', %s)",
-            (account_id, ACTIONS[mode], close_id,
-             Jsonb({"from": before, "to": mode, "via": via})))
+            "INSERT INTO admin_action (account_id, action, close_id, request_id, result, payload) "
+            "VALUES (%s, %s, %s, %s, 'LOCAL', %s)",
+            (account_id, ACTIONS[mode], close_id, request_id,
+             Jsonb({"from": before, "to": mode, "via": via, **(extra or {})})))
     return before
 
 
-def set_run_mode(conn: psycopg.Connection, mode: str, account_id: int,
-                 key: str) -> RunModeOut | PlaceError:
+def set_run_mode(conn: psycopg.Connection, mode: str, account_id: int, key: str, *,
+                 switching: Callable[[], bool] = lambda: False) -> RunModeOut | PlaceError:
     """작업 모드를 바꾸고 admin_action 한 줄을 남긴다. 트랜잭션은 여기서 연다.
 
     잠금 대기 초과 예외는 그대로 올린다(웹이 503 BUSY로 바꿈). mode · 역할은 보지 않는다(웹 몫).
     같은 값으로 눌러도 기록은 남긴다(changed=False). 마감 중이면 409 CLOSING.
+    switching: 운영 모드 전환이 진행 중인가. run_state 잠금을 쥐고 마감을 본 뒤에 부른다(7회차 C-15
+    설계 3-3 (나)). 참이면 RUN만 409 MODE_SWITCHING, PAUSE는 받는다.
     마감(close.py)은 이 함수 대신 write_run_mode를 쓴다.
     """
     try:
         with conn.transaction():
-            return _set(conn, mode, account_id, key)
+            return _set(conn, mode, account_id, key, switching)
     except _KeyRace:
         # 같은 키가 동시에 들어옴: 먼저 커밋된 쪽을 새 트랜잭션에서 읽어 답한다
         with conn.transaction():
@@ -80,8 +86,8 @@ def set_run_mode(conn: psycopg.Connection, mode: str, account_id: int,
             409, "IDEMPOTENCY_CONFLICT", "같은 키로 다른 본문이 왔음")
 
 
-def _set(conn: psycopg.Connection, mode: str, account_id: int,
-         key: str) -> RunModeOut | PlaceError:
+def _set(conn: psycopg.Connection, mode: str, account_id: int, key: str,
+         switching: Callable[[], bool]) -> RunModeOut | PlaceError:
     row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE").fetchone()
     found = _replay_or_conflict(conn, mode, account_id, key)
     if found is not None:
@@ -89,6 +95,8 @@ def _set(conn: psycopg.Connection, mode: str, account_id: int,
     # 마감 검사는 행 잠금을 얻은 뒤 별도 SELECT로 읽는다(read committed에서 최신 상태를 보려고)
     if conn.execute("SELECT 1 FROM stock_close WHERE status = 'IN_PROGRESS'").fetchone():
         return PlaceError(409, "CLOSING", "마감 중에는 작업 모드를 바꿀 수 없음")
+    if mode == "RUN" and switching():
+        return PlaceError(409, "MODE_SWITCHING", "모드 전환 중에는 작업을 시작할 수 없음")
     before = row[0] if row else _DEFAULT
     changed = before != mode
     if row is None:
