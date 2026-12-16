@@ -30,6 +30,8 @@
 #   NO_JSP=1일 때만 받는다)
 # CPU 줄이기(모두 기본 끔): POSE_RELAY=1(자세 중계, pode_pose_relay), FSM_LEAN=1(pode_fsm 타이머 하나로),
 #   WATCHDOG_CPP=1(cmd_vel 감시 C++ 판, pode_cmd_watchdog), NAV_LEAN=1(Nav2 bond 배달 줄이기). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다
+# 길 만들기 실패 재시도는 PLAN_FAIL_RETRY=1 start.sh ...  (기본 끔, 운반 로봇만. Nav2가 길을 못 만들면 선 칸이 막혔을 때
+#   0.10 m 물러나고, 아니면 3 s 기다렸다 다시 짠다(최대 3번). CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -52,7 +54,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -186,6 +188,11 @@ lean_on FSM_LEAN "${FSM_LEAN:-0}" lean_timers:=true
 lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog/cmd_watchdog
 lean_on NAV_LEAN "${NAV_LEAN:-0}" nav_lean:=true
 [ -z "$ktimed" ] || lean+=" plan_keep_timed:=true"
+# 길 만들기 실패 재시도도 launch 인자 하나만 더한다
+lean_on PLAN_FAIL_RETRY "${PLAN_FAIL_RETRY:-0}" plan_fail_retry:=true
+if [ "${PLAN_FAIL_RETRY:-}" = 1 ] && [ -n "$wall" ]; then
+  echo "PLAN_FAIL_RETRY=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2

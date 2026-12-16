@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -766,6 +766,20 @@ setup; PROFILE="$root/nj.prof" run start t64f > /dev/null 2>&1; rc=$?; run stop 
 check "프로필의 NO_JSP=1을 따른다(rc $rc, $(nojsp))" "$([ $rc = 0 ] && [ "$(nojsp)" = "1|1|1|" ] && echo 0 || echo 1)"
 setup; NO_JSP=0 PROFILE="$root/nj.prof" run start t64g > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
 check "명령행 NO_JSP=0이 프로필보다 앞선다(rc $rc, $(nojsp))" "$([ $rc = 0 ] && [ "$(nojsp)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+
+# 66. PLAN_FAIL_RETRY: 1이면 운반 로봇 start.sh에만 붙는다. 기본은 안 붙임. 틀린 값과 모르는 묶음은 아무 로봇도 안 켬
+planfail() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/planfail" 2>/dev/null || echo none)|"; done; echo "$out"; }
+setup; run start t66 > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "PLAN_FAIL_RETRY가 없으면 로봇에 넘기지 않는다(rc $rc, $(planfail))" "$([ $rc = 0 ] && [ "$(planfail)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+setup; CLEANER_NAV=1 PLAN_FAIL_RETRY=1 run start t66a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "PLAN_FAIL_RETRY=1은 운반 로봇에만 넘긴다(rc $rc, $(planfail))" \
+  "$([ $rc = 0 ] && [ "$(planfail)" = "1|unset|1|" ] && grep -q '길 만들기 재시도 1(운반 로봇만)' "$root/out" && echo 0 || echo 1)"
+setup; PLAN_FAIL_RETRY=yes run start t66b > "$root/out" 2>&1; rc=$?
+check "틀린 PLAN_FAIL_RETRY는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad PLAN_FAIL_RETRY' "$root/out" && echo 0 || echo 1)"
+setup; sed -i 's/PLAN_FAIL_RETRY/PLAN_X/g' "$k1/start.sh"
+PLAN_FAIL_RETRY=1 run start t66c > "$root/out" 2>&1; rc=$?
+check "start.sh가 PLAN_FAIL_RETRY를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 PLAN_FAIL_RETRY를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
 
 # 65. CPU 줄이기 스위치: 1이면 세 대 모두의 start.sh에, BAG_LEAN은 bag_record.sh에 붙는다. 기본은 안 붙임
 lean() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/$1" 2>/dev/null || echo none)|"; done; echo "$out"; }

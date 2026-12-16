@@ -2207,6 +2207,33 @@ def test_no_motion_start_refuses_lean_switches(tmp_path, name):
 def test_launch_lean_arguments_are_off_by_default():
     for name in ("pose_relay", "lean_timers", "watchdog_cpp", "nav_lean"):
         assert _declared_default(name) == "false"
+
+
+# ---- 길 만들기 실패 재시도: PLAN_FAIL_RETRY=1 -> plan_fail_retry:=true (기본 끔, 운반 로봇만) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"PLAN_FAIL_RETRY": "0"}, []),
+                                         ({"PLAN_FAIL_RETRY": "1"}, ["plan_fail_retry:=true"])])
+def test_start_plan_fail_retry(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("plan_fail_retry:=")] == want
+
+
+@pytest.mark.parametrize("extra, why", [
+    ({"PLAN_FAIL_RETRY": "yes"}, "bad PLAN_FAIL_RETRY"),
+    ({"PLAN_FAIL_RETRY": "1", "CLEANER": "1"}, "PLAN_FAIL_RETRY=1 does not take CLEANER=1")])
+def test_start_refuses_plan_fail_retry(tmp_path, extra, why):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and why in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_plan_fail_retry(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", PLAN_FAIL_RETRY="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take PLAN_FAIL_RETRY" in run.stdout
+
+
+def test_launch_plan_fail_retry_is_off_by_default():
+    assert _declared_default("plan_fail_retry") == "false"
     assert {"pose_relay", "nav_lean"} <= set(_constant("NAV2_ARGS"))
 
 
