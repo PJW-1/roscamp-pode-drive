@@ -2,11 +2,12 @@
 # 원본: 실물 코드 hardcoding_init.py(시작 자세)와 rl_episode_comp.py(걸음 · 감시 · 정지 조건).
 # 걸음 계산은 motion/step_plan.py가 하고, 여기서는 보내고 감시하고 멈춘다.
 # 원본에 없던 것: 중단 요청(stop, threading.Event), 팔이 홈일 때만 시작, 마지막에 섰는지 확인.
-# 끝난 뒤 팔은 마지막 자세 그대로 둔다(상자에서 빼는 동작은 아직 없음).
+# 끝난 뒤 팔은 마지막 자세 그대로 둔다. return_home이고 상자가 섰을 때만 HOME으로 돌아간다(길과 거리 검사는 motion/retreat.py).
 import time
 
 import numpy as np
 
+from arm_stand_box.motion import retreat
 from arm_stand_box.motion import step_plan as sp
 from arm_stand_box.robot import RobotError
 from arm_stand_box.vision.box_tracker import tilt_deg
@@ -43,12 +44,14 @@ def moved_mm(a, b):
 
 
 class Episode:
-    def __init__(self, robot, box, actor, profile, params, compensate, two_stage, stop, emit, log):
+    def __init__(self, robot, box, actor, profile, params, compensate, two_stage, stop, emit, log,
+                 return_home=False):
         self.robot, self.box, self.actor = robot, box, actor
         self.run_params, self.verify, self.steps = profile.run, profile.verify, profile.steps
         self.params, self.compensate, self.two_stage = params, compensate, two_stage
         self.stop = stop
         self.emit, self.log = emit, log
+        self.return_home = return_home
         self.seq = 0
         self.steps_done = 0
         self.track_sag = 10.0
@@ -60,7 +63,7 @@ class Episode:
     def run(self) -> dict:
         """어떤 경우에도 예외를 내지 않고 결과 하나를 돌려준다."""
         result = {"success": False, "reason": "", "code": "stood", "detail": {},
-                  "stopped": False, "stop_sent": False, "stop_confirmed": None}
+                  "stopped": False, "stop_sent": False, "stop_confirmed": None, "home": False}
         try:
             self.emit({"event": "phase", "phase": "DETECTING"})
             self._check_before_moving()
@@ -71,9 +74,11 @@ class Episode:
             self.emit({"event": "phase", "phase": "VERIFYING"})
             self._verify()
             result["success"] = True
+            if self.return_home:
+                result["home"] = self._go_home()
         except Exception as exc:
             end = exc if isinstance(exc, End) else End(ARM_FAULT, "internal_error", error=repr(exc))
-            result.update(reason=end.reason, code=end.code, detail=end.detail,
+            result.update(success=False, reason=end.reason, code=end.code, detail=end.detail,
                           stopped=end.reason == STOPPED)
             if end.stop:
                 result.update(stop_sent=True, stop_confirmed=self.robot.stop())
@@ -326,3 +331,50 @@ class Episode:
             if time.monotonic() >= deadline:
                 return
             self._wait(0.1)
+
+    # ---------------------------------------------------------------- HOME 복귀 (return_home일 때, 상자가 섰을 때만)
+    def _go_home(self) -> bool:
+        """→ HOME에 멈춘 것을 확인했는가. 길이 좁거나 팔이 닿지 못하면 False: 세우기는 성공이고 팔은 그 자리에 남는다.
+
+        중단 요청이거나 돌아가다 상자를 건드렸으면 성공이 아니므로 End를 낸다.
+        """
+        box, q = self._fresh_box(), self._joints()
+        stops, box_mm, floor_mm = retreat.plan(q, box)
+        clear = retreat.is_clear(box_mm, floor_mm)
+        self.log("return_home", q=q, box_mm=round(box_mm, 1), floor_mm=round(floor_mm, 1), clear=clear)
+        if not clear:
+            return False
+        try:
+            for target in stops:
+                self._retreat_to(target, box)
+            home = self._call("confirm_home", tolerance_deg=self.run_params.home_tol_deg)["home"]
+        except End as end:
+            if end.reason != ARM_FAULT:
+                raise
+            stopped = self.robot.stop()
+            self.log("return_home_failed", code=end.code, detail=end.detail, stop_confirmed=stopped)
+            return False
+        self._box_still_stands(box)
+        return home
+
+    def _retreat_to(self, target, box):
+        self._check_stop()
+        self._call("move_to", angles=target.tolist(), speed=self.run_params.home_speed)
+        started, still = time.monotonic(), 0
+        while still < 3:
+            q, moving = self._joints(), self._call("is_moving")["moving"]
+            self._box_still_stands(box)
+            arrived = float(np.abs(q - target).max()) <= self.run_params.home_tol_deg
+            still = still + 1 if arrived and not moving else 0
+            if time.monotonic() - started > self.run_params.move_timeout_s:
+                raise End(ARM_FAULT, "return_home_timeout", q=q.tolist())
+            self._wait(0.1)
+
+    def _box_still_stands(self, before):
+        """새로 본 상자가 있으면 선 자리에서 움직이지 않았는지 본다. 팔에 가려 안 보이는 동안은 판단하지 않는다."""
+        now = self._latest_box()
+        if now is None or (time.monotonic() - now.received) * 1000 > self.run_params.max_box_age_ms:
+            return
+        if (moved_mm(now, before) > self.run_params.start_box_move_mm
+                or rotation_deg(now.quat_wxyz, before.quat_wxyz) > 5.0):
+            raise End(STAND_FAILED, "box_disturbed_on_return", mm=round(moved_mm(now, before), 1))

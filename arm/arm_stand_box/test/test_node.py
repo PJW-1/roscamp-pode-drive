@@ -82,6 +82,27 @@ def test_one_at_a_time_and_a_finished_request_is_not_run_again(make, tmp_path):
     assert runs(tmp_path) == before + 1
 
 
+# ---- HOME 복귀 (return_home)
+def test_home_clears_the_mark(make, tmp_path):
+    bench = make(return_home=True)
+    set_mode(tmp_path, '"home"')
+    for _ in range(2):                                  # 사람 손 없이 이어서 된다
+        assert bench.stand().answer() == ("SUCCEEDED", True, "")
+        assert not hold(tmp_path).exists() and bench.arm("move")[-1]["value"] == [0] * 6
+        no_relay_left(tmp_path)
+
+
+def test_without_home_the_next_stand_is_refused(make, tmp_path):
+    bench = make(move_s=5.0, return_home=True)
+    goal = bench.standing()
+    goal.cancel()
+    assert goal.answer()[2] == "CANCELED"
+    assert hold(tmp_path).exists()
+    before = runs(tmp_path)
+    assert bench.stand().answer() == ("ABORTED", False, "NOT_READY")
+    assert runs(tmp_path) == before
+
+
 # ---- 시작 검사: Phony가 내는 팔 상태
 @pytest.mark.parametrize("values, reason", [
     ({"state": "ERROR"}, "NOT_READY"), ({"state": "TAKING_FULL"}, "NOT_READY"),

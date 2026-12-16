@@ -61,7 +61,7 @@ class Relay:
     """세우기 한 번에 하나. start()가 READY가 아니어도 close()를 부른다."""
 
     def __init__(self, source, host, python, serial, baud, lock_file, port, max_step_deg, dry_run,
-                 idle_exit_s, log):
+                 idle_exit_s, return_home, log):
         self.session = uuid.uuid4().hex
         self.address = ("127.0.0.1", free_port(), self.session)
         self._dry_run, self._max_step_deg, self._log = dry_run, max_step_deg, log
@@ -69,7 +69,8 @@ class Relay:
                 "--lock-file", lock_file, "--max-step-deg", str(max_step_deg),
                 "--idle-exit-s", str(idle_exit_s), "--session", self.session]
         self._command = ssh_command(
-            host, python, source, args + (["--dry-run"] if dry_run else []),
+            host, python, source, 
+            args + ["--dry-run"] * dry_run + ["--return-home"] * return_home,
             ["-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=1",
              "-o", "ServerAliveCountMax=3",
              "-L", f"127.0.0.1:{self.address[1]}:127.0.0.1:{port}"])

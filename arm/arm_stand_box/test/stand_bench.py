@@ -19,10 +19,11 @@ from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 
 HERE = Path(__file__).resolve().parent
-DOMAIN = 96                                # 실물 망(6)과 다른 시험이 쓰지 않는 번호
+DOMAIN = 95                                # 실물 망(6)과 다른 시험이 쓰지 않는 번호. phony 시험(96)과도 나눔
 STATUS = {GoalStatus.STATUS_SUCCEEDED: "SUCCEEDED", GoalStatus.STATUS_CANCELED: "CANCELED",
           GoalStatus.STATUS_ABORTED: "ABORTED"}
 # 노드가 켠 중계에 실제로 붙는다. mode 파일의 내용대로:
+#   home = 움직인 뒤 HOME으로 돌아와 확인하고 성공(진짜 프로세스가 --return-home에서 하는 순서)
 #   run = 팔을 움직여 놓고 정지 요청을 기다림, deaf = 움직여 놓고 정지 요청을 무시, 그 밖 = 바로 그 결과를 냄
 STAND_IN = """#!{python}
 import json, sys, time
@@ -48,6 +49,14 @@ if mode in ("run", "deaf"):
     except RobotError as exc:
         say(event="result", success=False, reason="ARM_FAULT", code="robot_link", steps=1, moved=True,
             stopped=False, stop_sent=True, stop_confirmed=robot.stop())
+elif mode == "home":
+    assert "--return-home" in sys.argv
+    for target in (60, 0):
+        robot.call("move_to", angles=[target, 0, 0, 0, 0, 0], speed=20)
+        while robot.call("is_moving")["moving"]:
+            time.sleep(0.02)
+    say(event="result", success=True, reason="", code="stood", steps=20, moved=True, stopped=False,
+        stop_sent=False, stop_confirmed=None, home=robot.call("confirm_home", tolerance_deg=5.0)["home"])
 else:
     say(event="result", code="x", steps=0, stopped=False, stop_sent=False, stop_confirmed=None, **mode)
 """
@@ -124,10 +133,10 @@ class Goal:
 class StandBench:
     """세우기 노드 하나와 fleet 자리(액션 클라이언트). phony_state=True면 Phony 자리에서 팔 상태를 5 Hz로 낸다."""
 
-    def __init__(self, folder, phony_state=True, **parameters):
+    def __init__(self, folder, phony_state=True, domain=DOMAIN, **parameters):
         self.folder = folder
         self.context = rclpy.Context()
-        rclpy.init(context=self.context, domain_id=DOMAIN)
+        rclpy.init(context=self.context, domain_id=domain)
         overrides = [Parameter(k, value=v) for k, v in {**write_files(folder), **parameters}.items()]
         original = stand_node.Node.__init__
         stand_node.Node.__init__ = lambda node, name: original(

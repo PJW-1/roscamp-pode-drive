@@ -6,7 +6,8 @@
 # 같은 팔을 쓰는 Phony와 겹치지 않게 하는 것:
 #   - 시작할 때 /arm_ship/state를 본다: IDLE이고, 모드가 있고, 락이 잠겨 있어야 한다. 도중에 락이 풀리면 멈춘다.
 #   - Pi의 잠금 파일: 세우는 동안 교환이, 교환하는 동안 세우기가 시작되지 않는다.
-#   - Pi의 <잠금 파일>.hold: 팔을 움직였으면 남는다. 사람이 팔을 홈으로 옮기고 지울 때까지 교환이 시작되지 않는다.
+#   - Pi의 <잠금 파일>.hold: 팔을 움직이면 생기고, 있으면 교환이 시작되지 않는다. return_home이면 상자가 선 뒤 HOME에
+#     돌아와 확인했을 때 지운다. 아니면 사람이 팔을 홈으로 옮기고 푼다.
 # 비상정지(/safety/estop)는 받지 않는다(2026-12-16 정함). 멈추려면 액션을 취소한다.
 import threading
 import time
@@ -68,7 +69,8 @@ class StandBoxNode(Node):
                       "lock_file": parameter("arm_lock_file", "/tmp/jetcobot_serial.lock"),
                       "port": int(parameter("relay_port", 5099)),
                       "idle_exit_s": float(parameter("relay_idle_s", 30.0)),
-                      "dry_run": bool(parameter("dry_run", False))}
+                      "dry_run": bool(parameter("dry_run", False)),
+                      "return_home": bool(parameter("return_home", False))}
         self.arm_state_required = bool(parameter("arm_state_required", True))
         self.worker_python = parameter("worker_python", "~/venv/stand_box/bin/python")
         self.config_file = parameter("config_file", "") or str(DEFAULT_CONFIG)
@@ -166,13 +168,14 @@ class StandBoxNode(Node):
             if started != READY:
                 return NOT_READY
             result = client.run(
-                client.worker_command(self.worker_python, self.config_file, relay=relay.address),
+                client.worker_command(self.worker_python, self.config_file, relay=relay.address,
+                                      return_home=self.robot["return_home"]),
                 lambda event: self.feedback(handle, event),
                 lambda: self.stop_reason(handle) is not None, self.timeout_s, on_log=log.warning)
             log.info(f"stand_box 결과: {result}")
-            if result["moved"]:
-                log.warning(f"팔이 상자 옆에 있습니다. 팔을 홈으로 옮긴 뒤 Pi에서 {self.robot['lock_file']}.hold를 지우세요. "
-                            "그때까지 교환이 시작되지 않습니다")
+            if result["moved"] and not result.get("home"):
+                log.warning("팔이 HOME이 아닌 곳에 있습니다. 팔을 HOME으로 옮긴 뒤 ros2 run phony arm_home으로 확인하거나 "
+                            f"Pi에서 {self.robot['lock_file']}.hold를 지우세요. 그때까지 교환이 시작되지 않습니다")
             if result["stopped"]:
                 return self.stop_reason(handle) or CANCELED
             return REASONS.get(result["reason"], result["reason"])

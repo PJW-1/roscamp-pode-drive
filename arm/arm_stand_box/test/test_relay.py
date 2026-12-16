@@ -126,3 +126,15 @@ def test_an_unused_relay_ends_by_itself(relay):
     assert relay.process.wait(timeout=6) == 0
     wait_until(lambda: "[RELAY_CLOSED] still=True\n" in relay.output)
     robot.close()
+
+
+def test_home_is_confirmed_by_the_joints(relay):
+    robot = Robot("127.0.0.1", relay.port)
+    assert robot.call("confirm_home", tolerance_deg=5.0)["home"] is True
+    robot.call("move_to", angles=FAR, speed=20)
+    assert robot.call("confirm_home", tolerance_deg=5.0)["home"] is False, "moving"
+    wait_until(lambda: not robot.call("is_moving")["moving"])
+    assert robot.call("confirm_home", tolerance_deg=5.0)["home"] is False, "still, but away"
+    with pytest.raises(RobotError, match="tolerance_deg"):
+        robot.call("confirm_home")
+    robot.close()

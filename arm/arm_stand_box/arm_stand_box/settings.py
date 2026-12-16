@@ -34,6 +34,7 @@ class RunParams:
     # 아래는 시작 자세 이동과 감시에 쓰는 값. 실물 코드에서 고정값이던 것이라 보통 프로필에 적지 않는다.
     home_tol_deg: float = 5.0             # 시작할 때 팔이 홈에 있어야 한다(새로 더한 조건)
     move_timeout_s: float = 10.0
+    home_speed: int = 20                  # HOME으로 돌아갈 때(return_home). 실물 실험에서 쓰던 속도
     move_min_wait_s: float = 0.5
     start_box_move_mm: float = 5.0        # 시작 자세로 가는 동안 상자가 이보다 움직이면 정지
     gripper_closed_max: int = 10

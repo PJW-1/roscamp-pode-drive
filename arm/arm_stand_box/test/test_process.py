@@ -101,6 +101,21 @@ def test_a_normal_run_repeats_the_real_success(setup, tmp_path):
     assert rows[0]["policy_sha256"] and rows[-1]["kind"] == "result"
 
 
+def test_a_standing_box_lets_the_arm_go_home(setup, tmp_path):
+    """실물 성공 회차의 끝 자세에서 정한 길로 HOME까지 간다."""
+    ends = [None, None, *(s["q"] for s in SUCCESS)]
+    (tmp_path / "ends.json").write_text(json.dumps(ends))
+    relay, command = setup("--dry-run-deg-per-s", "400", "--dry-run-ends", str(tmp_path / "ends.json"))
+    result, _ = go([*command, "--return-home"])
+    assert result["success"] is True and result["home"] is True, result
+    last, back_off, home = steps_sent(relay)[-3:]             # 마지막 걸음은 명령한 자리에 도착한다
+    assert len(steps_sent(relay)) == 3 + len(SUCCESS) + 2
+    assert [round(a - b, 3) for a, b in zip(back_off, last, strict=True)] == [0, 15, 0, -10, 0, 0]
+    assert home == [0.0] * 6 and max(map(abs, relay.state()["angles"])) == 0
+    rows = [json.loads(line) for line in next((tmp_path / "log").glob("*.jsonl")).open()]
+    assert next(r for r in rows if r["kind"] == "return_home")["clear"] is True
+
+
 def test_a_box_that_stays_down_fails(setup):
     _, command = setup("--dry-run-deg-per-s", "400", lying=True,
                        profile_changes={"steps = 20": "steps = 2"}.items())

@@ -28,6 +28,7 @@ class ArmStandIn:
         self.q, self.gripper, self.drop = [0.0] * 6, 100, set(drop)
         self.sent, self.stops, self.broken = 0, 0, False
         self.temps = lambda: [30] * 6
+        self.on_move = lambda: None
 
     def call(self, command, **values):
         if self.broken:
@@ -38,10 +39,11 @@ class ArmStandIn:
                 self.q = values["angles"]
         elif command == "move_to":
             self.q = values["angles"]
+            self.on_move()
         elif command == "gripper":
             self.gripper = values["value"]
         return {"angles": self.q, "moving": False, "value": self.gripper,
-                "temps": self.temps(), "status": [0] * 6}
+                "temps": self.temps(), "status": [0] * 6, "home": max(map(abs, self.q)) < 5}
 
     def stop(self):
         self.stops += 1
@@ -62,7 +64,7 @@ class BoxStandIn:
         return BoxPose(pos, np.array(quat), received)
 
 
-def run(robot=None, box=None, steps=3, on_step=None, mode="b1", **run_values):
+def run(robot=None, box=None, steps=3, on_step=None, mode="b1", return_home=False, **run_values):
     robot, box = robot or ArmStandIn(), box or BoxStandIn()
     profile = load_profile("ep20s_b1")
     fast = replace(profile.run, **{"period_s": 0.01, "settle_s": 0.01, "move_min_wait_s": 0.01,
@@ -81,7 +83,7 @@ def run(robot=None, box=None, steps=3, on_step=None, mode="b1", **run_values):
     compensate, two_stage = make_compensation(profile.compensation)
     result = ep.Episode(robot, box, load_actor("ep20s"), profile, StepParams(**profile.step),
                         compensate, two_stage, stop, emit,
-                        lambda kind, **v: rows.append({"kind": kind, **v})).run()
+                        lambda kind, **v: rows.append({"kind": kind, **v}), return_home).run()
     return result, robot, events, rows
 
 
@@ -175,3 +177,65 @@ def test_the_compensation_mode_changes_what_is_sent():
     step = next(r for r in b1 if r["kind"] == "step")
     assert np.abs(step["q_cmd"] - step["q_target"]).max() > 0.1
     assert b2.sent >= 3
+
+
+# ---- HOME 복귀
+@pytest.fixture
+def way_back(monkeypatch):
+    """길과 거리 검사는 test_retreat.py가 본다. 여기서는 (길, 넉넉함)을 정해 준다."""
+    from arm_stand_box.motion import retreat
+    answer = {"clear": True}
+    monkeypatch.setattr(retreat, "plan", lambda q, box: ([q + 10, np.zeros(6)], 30.0, 30.0))
+    monkeypatch.setattr(retreat, "is_clear", lambda *_: answer["clear"])
+    return answer
+
+
+def during_return(act):
+    """시작 자세로 갈 때의 이동 세 번 뒤, 돌아가는 첫 이동에서 act(로봇)를 부르는 로봇."""
+    robot, moves = ArmStandIn(), []
+
+    def on_move():
+        moves.append(1)
+        if len(moves) == 4:
+            act(robot)
+    robot.on_move = on_move
+    return robot
+
+
+def test_it_goes_home_only_after_the_box_stands(way_back):
+    result, robot, *_ = run(return_home=True)
+    assert result["success"] and result["home"] and list(robot.q) == [0.0] * 6
+    result, robot, *_ = run(box=BoxStandIn(stand_at=99), return_home=True)
+    assert result["reason"] == "STAND_FAILED" and not result["home"] and max(map(abs, robot.q)) > 5
+    result, robot, *_ = run()
+    assert result["success"] and not result["home"] and max(map(abs, robot.q)) > 5, "off by default"
+
+
+def test_a_narrow_way_is_not_taken(way_back):
+    way_back["clear"] = False
+    result, robot, *_ = run(return_home=True)
+    assert result["success"] and not result["home"] and max(map(abs, robot.q)) > 5
+
+
+def test_a_stop_on_the_way_home(way_back):
+    stop = []
+    robot = during_return(lambda robot: stop[0].set())
+    result, *_ = run(robot, return_home=True,
+                     on_step=lambda step, robot, box, event: stop.append(event))
+    assert (result["success"], result["reason"], result["stopped"], result["home"]) == \
+        (False, "STOPPED", True, False)
+    assert robot.stops == 1 and max(map(abs, robot.q)) > 5
+
+
+def test_knocking_the_box_on_the_way_home_is_a_failure(way_back):
+    box = BoxStandIn()
+    robot = during_return(lambda robot: setattr(box, "push_mm", 12.0))
+    result, *_ = run(robot, box, return_home=True)
+    assert (result["success"], result["code"]) == (False, "box_disturbed_on_return")
+    assert robot.stops == 1 and not result["home"]
+
+
+def test_losing_the_arm_on_the_way_home_keeps_the_success(way_back):
+    robot = during_return(lambda robot: setattr(robot, "broken", True))
+    result, *_ = run(robot, return_home=True)
+    assert result["success"] and not result["home"]

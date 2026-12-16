@@ -14,7 +14,8 @@
   - 큰 이동(move_to)도 응답을 기다리지 않고 보낸다. 원본은 보내는 동안 약 1.5 s 막혀 그동안 stop도 못 받았다.
   - 연결이 끊기면 움직이는 중일 때만 stop()을 보낸다(원본은 PC 쪽 프록시가 하던 일). 확인하지 못하면 보낸다.
   - 잠금 파일로 시리얼 포트를 한 프로그램만 쓰게 한다. 잠금을 모르는 프로그램이 포트를 열고 있어도 시작하지 않는다.
-  - 팔을 처음 움직이기 전에 <잠금 파일>.hold를 만든다. 사람이 팔을 홈으로 옮기고 지울 때까지 교환(Phony)이 시작되지 않는다.
+  - 팔을 처음 움직이기 전에 <잠금 파일>.hold를 만든다. 이 파일이 있으면 교환(Phony)이 시작되지 않는다.
+    사람이 지우거나, --return-home이면 confirm_home으로 HOME을 확인했을 때 지운다.
   - 서보 힘 풀기(release)와 진단 명령은 넣지 않았다.
 """
 import argparse
@@ -151,6 +152,13 @@ def target_of(request):
     return q
 
 
+def number_of(request, name):
+    value = request.get(name)
+    if not number(value):
+        raise ValueError(f"{name} must be a number")
+    return value
+
+
 def speed_of(request, cap):
     speed = request.get("speed")
     if isinstance(speed, bool) or not isinstance(speed, int) or not 1 <= speed <= cap:
@@ -226,6 +234,8 @@ class Relay:
             self.mark_moved()
             robot.send(q, speed)
             return {}
+        if command == "confirm_home":
+            return {"home": self.confirm_home(number_of(request, "tolerance_deg"))}
         if command == "dry_state" and args.dry_run:
             return {"angles": robot.angles(), "moving": robot.moving(), "log": robot.log}
         raise ValueError(f"unknown cmd {command!r}")
@@ -234,6 +244,19 @@ class Relay:
         """팔이 홈을 떠난다는 표시. 남기지 못하면 예외가 나고 팔을 움직이지 않는다."""
         if not self.args.dry_run:
             open(self.args.lock_file + ".hold", "a").close()
+
+    def confirm_home(self, tolerance_deg):
+        """모든 관절이 0도 근처에서 멈춰 있으면 팔이 홈을 떠났다는 표시를 지운다. → 홈인가."""
+        before = self.robot.angles()
+        time.sleep(0.2)
+        now = self.robot.angles()
+        if (self.robot.moving() or farthest(before, now) >= STILL_DEG
+                or farthest(now, [0.0] * 6) > tolerance_deg):
+            return False
+        hold = self.args.lock_file + ".hold"
+        if not self.args.dry_run and os.path.exists(hold):
+            os.remove(hold)
+        return True
 
     def stop_if_moving(self, why):
         with self.lock:
@@ -325,14 +348,20 @@ def port_users(port):
     return users
 
 
-def take_arm(path, port):
-    """잠금 파일을 잡는다. 다른 프로그램이 팔을 쓰고 있으면 연결하지 않고 끝난다."""
+def take_arm(path, port, refuse_hold):
+    """잠금 파일을 잡는다. 다른 프로그램이 팔을 쓰고 있으면 연결하지 않고 끝난다.
+
+    refuse_hold: 앞 작업이 팔을 홈이 아닌 곳에 두고 끝났다는 표시가 있을 때도 끝난다.
+    """
     try:
         lock_file = open(path, "a")
         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as exc:
         say(f"[ARM_IN_USE] {path}: {exc}")
         raise SystemExit(75) from None
+    if refuse_hold and os.path.exists(path + ".hold"):
+        say(f"[ARM_IN_USE] {path}.hold: the arm was left away from home, a person must check it")
+        raise SystemExit(75)
     users = port_users(port)
     if users:
         say(f"[ARM_IN_USE] pid {users} opened {port}")
@@ -353,6 +382,8 @@ def main():
     ap.add_argument("--idle-exit-s", type=float, default=0.0,
                     help="요청이 이만큼 없으면 팔을 세우고 끝남. 0이면 끝나지 않음")
     ap.add_argument("--session", default="", help="켠 쪽이 정한 이름. ping이 돌려준다")
+    ap.add_argument("--return-home", action="store_true",
+                    help="회차가 끝나면 홈으로 돌아오는 방식. 앞 작업의 .hold가 남아 있으면 시작하지 않는다")
     ap.add_argument("--lock-file", default="/tmp/jetcobot_serial.lock")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--dry-run-deg-per-s", type=float, default=60.0)
@@ -366,7 +397,7 @@ def main():
                 ends = json.load(f)
         robot = FakeRobot(args.dry_run_deg_per_s, ends)
     else:
-        args.arm_lock = take_arm(args.lock_file, args.serial)      # 끝날 때까지 열어 둔다
+        args.arm_lock = take_arm(args.lock_file, args.serial, args.return_home)      # 끝날 때까지 열어 둔다
         robot = RealRobot(args.serial, args.baud)
     relay = Relay(robot, args)
     # 예외를 던지지 않고 표시만 남긴다. 예외는 파이썬이 객체를 치우는 순간에 걸리면 사라져 끝나지 않을 수 있다.

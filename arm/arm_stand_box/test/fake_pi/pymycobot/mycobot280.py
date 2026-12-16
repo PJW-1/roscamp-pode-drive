@@ -38,13 +38,22 @@ class MyCobot280(Serial):
     def __init__(self, port, baud):
         self.seconds = float(os.environ["FAKE_ARM_MOVE_S"])
         self.lock = threading.RLock()
-        self.start = self.goal = [0.0] * 6
+        self.start = self.goal = self.last_pose()
         self.t0 = 0.0
         self.log("connect")
         time.sleep(float(os.environ.get("FAKE_ARM_CONNECT_S", 0)))
         if "FAKE_ARM_STARTS_MOVING_S" in os.environ:          # 다른 무언가가 이미 움직이는 중
             self.seconds = float(os.environ["FAKE_ARM_STARTS_MOVING_S"])
             self.goal, self.t0 = [90.0] * 6, time.monotonic()
+
+    @staticmethod
+    def last_pose():
+        """앞 프로그램이 두고 간 자세(기록의 마지막 이동 · 정지). 처음이면 HOME."""
+        if not os.path.exists(os.environ["FAKE_ARM_LOG"]):
+            return [0.0] * 6
+        with open(os.environ["FAKE_ARM_LOG"], encoding="utf-8") as f:
+            poses = [r["value"] for r in map(json.loads, f) if r["cmd"] in ("move", "stop")]
+        return poses[-1] if poses else [0.0] * 6
 
     def log(self, name, value=None):
         with open(os.environ["FAKE_ARM_LOG"], "a", encoding="utf-8") as f:

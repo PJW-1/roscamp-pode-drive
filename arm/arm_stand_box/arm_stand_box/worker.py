@@ -103,7 +103,7 @@ def run(args, stop, emit) -> dict:
             policy_sha256=assets.MANIFEST[profile.policy]["sha256"], params=vars(params),
             run=vars(profile.run), compensation=vars(profile.compensation))
         return Episode(robot, box, actor, profile, params, compensate, two_stage, stop, on_event,
-                       log).run()
+                       log, args.return_home).run()
     except Refused as exc:
         return {"success": False, "reason": NOT_READY, "code": str(exc), "steps": 0,
                 "moved": False, **NOT_STOPPED}
@@ -122,6 +122,8 @@ def main():
     ap.add_argument("--profile", help="설정 파일의 profile 대신 쓸 이름이나 .toml 경로")
     ap.add_argument("--relay", nargs=3, metavar=("HOST", "PORT", "SESSION"),
                     help="설정 파일의 로봇 주소 대신 붙을 중계(node.py가 켠 것)")
+    ap.add_argument("--return-home", action="store_true",
+                    help="섰으면 HOME으로 돌아가 확인한 뒤 끝낸다. 다른 끝에서는 돌아가지 않는다")
     args = ap.parse_args()
     # 표준 출력에는 JSON만 나가야 한다. 라이브러리가 찍는 글은 표준 오류로 돌린다.
     out = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")

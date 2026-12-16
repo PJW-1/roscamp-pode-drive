@@ -62,10 +62,19 @@ ros2 launch arm_stand_box stand_box.launch.py dry_run:=true      # 중계를 가
 |---|---|
 | 팔이 바쁘거나 사람이 만지는 중에 시작 | `/arm_ship/state`가 `IDLE` · 모드 있음 · 락 잠김이 아니면 거절. 도중에 락이 풀리면 멈춤. Phony 없이 혼자 시험할 때만 `arm_state_required:=false` |
 | 교환과 세우기가 동시에 | Pi의 잠금 파일. 두 패키지의 `arm_lock_file`이 같아야 함 |
-| 세운 뒤 팔이 상자 옆에 있는데 교환 | Pi에 `<잠금 파일>.hold`가 남아 교환이 `NOT_READY`. **팔을 홈으로 옮긴 뒤** `ssh <Pi> rm /tmp/jetcobot_serial.lock.hold` |
+| 세운 뒤 팔이 상자 옆에 있는데 교환 | Pi에 `<잠금 파일>.hold`가 남아 교환이 `NOT_READY`. 팔을 HOME으로 옮긴 뒤 `ros2 run phony arm_home`으로 확인하면 풀림(`phony`가 없으면 `ssh <Pi> rm /tmp/jetcobot_serial.lock.hold`) |
 
 - **비상정지(`/safety/estop`)는 받지 않습니다.** 세우는 중에 멈추려면 액션을 취소하거나 Phony 락을 풉니다.
 - `dry_run`도 아니고 설정의 `allow_real`도 `false`이면 중계를 켜지 않고 `NOT_READY`로 끝납니다.
+
+### HOME 복귀 (`return_home`, 기본 꺼짐)
+
+**복귀 경로를 실물에서 검증하기 전에는 켜지 않습니다.** 켤 때는 Phony의 `return_home`도 함께 켭니다. 한쪽만 켜면 다른 작업이 HOME이 아닌 곳에서 끝나 다음 작업이 거절됩니다.
+
+- 상자가 선 것을 확인한 뒤에만 HOME(모든 관절 0°)으로 돌아갑니다. 실패 · 취소 · 끊김 때는 그 자리에 멈춥니다.
+- 길은 "J2 +15° · J4 −10°로 위 · 뒤로 뺀 뒤 HOME" 하나입니다. 움직이기 전에 계산해서 상자까지 10 mm, 작업판까지 10 mm보다 가까우면 돌아가지 않습니다(`motion/retreat.py`).
+- 돌아가는 동안 상자가 5 mm나 5° 넘게 움직이면 멈추고 실패로 끝냅니다.
+- HOME에 멈춘 것을 중계가 확인하면 `.hold`를 지웁니다. 닿지 못했으면 세우기는 성공으로 알리고 `.hold`를 남겨 다음 작업을 막습니다.
 
 ## 3. 시험
 
