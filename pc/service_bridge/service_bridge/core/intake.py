@@ -70,8 +70,12 @@ class _KeyRace(Exception):
     """다른 접수가 같은 키를 먼저 커밋했다 (idem_key UNIQUE 충돌)."""
 
 
-def place_order(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> PlaceOk | PlaceError:
+def place_order(conn: psycopg.Connection, req: OrderRequest, idem_key: str, *,
+                prefix: str = "O") -> PlaceOk | PlaceError:
     """주문 하나를 접수한다. 트랜잭션은 여기서 연다.
+
+    prefix: 주문 번호 머리. 고객 주문은 "O", 시험 주문 준비 도구는 "T"(7회차 C-15 설계 3-5:
+    운영 DB를 복제한 시험 DB에서 새 시험 주문이 운영 주문과 같은 번호를 받지 않게). 번호는 머리별로 센다.
 
     잠금 대기 초과(psycopg.errors.LockNotAvailable)는 그대로 올린다(웹이 503 BUSY로 바꿈).
     """
@@ -81,7 +85,7 @@ def place_order(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> P
     try:
         try:
             with conn.transaction():
-                return _place(conn, req, idem_key)
+                return _place(conn, req, idem_key, prefix)
         except _KeyRace:
             # 같은 키가 동시에 들어옴: 먼저 커밋된 쪽을 새 트랜잭션에서 읽어 답한다
             with conn.transaction():
@@ -93,7 +97,7 @@ def place_order(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> P
     return error
 
 
-def _place(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> PlaceOk:
+def _place(conn: psycopg.Connection, req: OrderRequest, idem_key: str, prefix: str) -> PlaceOk:
     # 1. 마감 시작 · 확정(배타 잠금)과 겹치지 않게 공유 잠금
     conn.execute("SELECT pg_advisory_xact_lock_shared(7001)")
     # 2. 같은 키가 이미 있으면 처음 답 또는 409
@@ -117,7 +121,7 @@ def _place(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> PlaceO
             422, "OVER_MAX_ITEMS", "품목 합이 한도를 넘음",
             {"total": total, "max_order_items": settings["max_order_items"]}))
     # 4. 주문 번호 · orders · order_item
-    order_id = _insert_order(conn, req, idem_key)
+    order_id = _insert_order(conn, req, idem_key, prefix)
     for line in req.items:
         conn.execute(
             "INSERT INTO order_item (order_id, product_id, qty_ordered) VALUES (%s, %s, %s)",
@@ -185,17 +189,18 @@ def find_replay(conn: psycopg.Connection, req: OrderRequest,
 
 
 # ---- 주문 번호 (설계 5.4) ----
-def _insert_order(conn: psycopg.Connection, req: OrderRequest, idem_key: str) -> str:
-    # 날짜는 DB 기준(웹 프로세스 시계 · 시간대와 무관하게 created_at과 같은 날)
-    prefix = "O-" + conn.execute("SELECT to_char(current_date, 'YYYYMMDD')").fetchone()[0] + "-"
+def _insert_order(conn: psycopg.Connection, req: OrderRequest, idem_key: str, prefix: str) -> str:
+    # 꼴 {prefix}-YYYYMMDD-NNNN. 날짜는 DB 기준(웹 프로세스 시계 · 시간대와 무관하게 created_at과 같은 날).
+    # 최댓값은 같은 머리 · 같은 날 안에서만 찾으므로 O와 T는 따로 센다
+    head = f"{prefix}-" + conn.execute("SELECT to_char(current_date, 'YYYYMMDD')").fetchone()[0] + "-"
     # 번호 매기기는 커밋까지 한 줄로 세운다(7002, 순서 7001 공유 → 7002 → orders라 마감과 교착 없음).
     # 안 그러면 최댓값 + 1이 계속 겹쳐
     # 늦게 온 접수가 다시 매기기를 다 써 버릴 수 있다. 아래 orders_pkey 충돌 재시도는 안전망으로 남긴다
     conn.execute("SELECT pg_advisory_xact_lock(7002)")
     for _ in range(ORDER_ID_TRIES):
         last = conn.execute("SELECT max(order_id) FROM orders WHERE order_id LIKE %s",
-                            (prefix + "%",)).fetchone()[0]
-        order_id = f"{prefix}{int(last[-4:]) + 1 if last else 1:04d}"
+                            (head + "%",)).fetchone()[0]
+        order_id = f"{head}{int(last[-4:]) + 1 if last else 1:04d}"
         try:
             with conn.transaction():  # SAVEPOINT: 충돌해도 바깥 트랜잭션은 산다
                 conn.execute(

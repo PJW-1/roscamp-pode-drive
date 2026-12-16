@@ -1,0 +1,81 @@
+# ---- 시험 주문 준비: 시험 모드 DB에 T 접두 주문을 넣는다 (7회차 C-15 TM-07, 설계 3-5 · 로드맵 4-3 준비) ----
+#     IPONIC_DB_DSN_TEST=service=ifp_mode_test \
+#         python -m service_bridge.tools.prepare_test_orders --account 3 --items 3:2,5:1 [--count 2]
+# 복제 도구(clone_test_db) 뒤에 돌린다. 시험 모드에서는 고객 주문이 503이라 새 시험 주문은 이 도구가 만든다.
+# 주문 번호는 T-YYYYMMDD-NNNN(운반 건 T-…-1): 복제한 DB의 운영 주문(O-…)과 번호가 겹치지 않게 한다.
+# 브리지를 거치지 않고 DB에 바로 넣는다(접수 규칙은 웹과 같은 place_order). 끝에 작업 모드를 정지로 쓴다
+# (setup_db로 만든 DB는 seed가 RUN이라, 그 대안에서도 정지가 되게). 실패해도 정지는 쓴다.
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import uuid
+
+import psycopg
+
+from service_bridge.core.db import NORMAL_DSN_ENV, TEST_DSN_ENV
+from service_bridge.core.intake import place_order
+from service_bridge.core.run_mode import write_run_mode
+from service_bridge.core.types import OrderLine, OrderRequest, PlaceError, PlaceOk
+from service_bridge.tools.clone_test_db import refuse_same_db
+from service_bridge.tools.order import parse_lines
+
+PREFIX = "T"
+VIA = "prepare_test_orders"
+
+
+def prepare(conn: psycopg.Connection, account_id: int, items: tuple[OrderLine, ...],
+            count: int) -> list[PlaceOk | PlaceError]:
+    """주문 count개를 넣고 작업 모드를 정지로 쓴다. 거절이 나오면 거기서 멈춘다(앞 주문은 남음)."""
+    out: list[PlaceOk | PlaceError] = []
+    try:
+        for _ in range(count):
+            res = place_order(conn, OrderRequest(account_id, items), str(uuid.uuid4()), prefix=PREFIX)
+            out.append(res)
+            if isinstance(res, PlaceError):
+                break
+    finally:
+        with conn.transaction():
+            conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE")
+            write_run_mode(conn, "PAUSE", account_id, VIA)
+    return out
+
+
+def main(args=None) -> int:
+    p = argparse.ArgumentParser(description=f"시험 모드 DB({TEST_DSN_ENV})에 T 접두 시험 주문을 넣는다")
+    p.add_argument("--account", type=int, required=True, help="주문할 계정 account_id")
+    p.add_argument("--items", required=True, help="product_id:개수,… 예 3:2,5:1")
+    p.add_argument("--count", type=int, default=1, help="같은 품목으로 넣을 주문 수 (기본 1)")
+    opts = p.parse_args(args)
+    if opts.count < 1:
+        p.error("--count는 1 이상")
+    try:
+        items = tuple(OrderLine(d["product_id"], d["qty"]) for d in parse_lines(opts.items))
+    except ValueError as e:
+        p.error(str(e))
+    dst = os.environ.get(TEST_DSN_ENV)
+    if not dst:
+        raise SystemExit(f"prepare_test_orders: {TEST_DSN_ENV}가 없습니다. 예: {TEST_DSN_ENV}=service=ifp_mode_test")
+    if os.environ.get(NORMAL_DSN_ENV):
+        refuse_same_db(os.environ[NORMAL_DSN_ENV], dst)   # 운영 DB에 시험 주문을 넣지 않게
+    try:
+        with psycopg.connect(dst, autocommit=True) as conn:
+            results = prepare(conn, opts.account, items, opts.count)
+    except psycopg.Error as e:
+        print(f"prepare_test_orders: DB 오류로 멈춤: {e}", file=sys.stderr)
+        return 1
+    code = 0
+    for res in results:
+        if isinstance(res, PlaceOk):
+            print(f"prepare_test_orders: 주문 {res.order_id} 운반 건 {', '.join(res.trip_ids)}")
+        else:
+            print(f"prepare_test_orders: 거절 {res.status} {res.code} {res.message} {res.detail or ''}",
+                  file=sys.stderr)
+            code = 1
+    print("prepare_test_orders: 작업 모드 정지")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

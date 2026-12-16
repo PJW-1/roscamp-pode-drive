@@ -8,7 +8,7 @@
 - `service_bridge/web/static/`: 고객 · 관리자 화면 파일. 웹이 `/`에 내줍니다(고객 `/customer/`, 관리자 `/admin/`, 주소에 `?account=<id>`). 화면 시험은 `web/static/test/run_headless.sh`.
 - `service_bridge/main.py`: `bridge` 진입점. 웹(uvicorn)은 메인 스레드, 노드 실행기는 뒷 스레드에서 돕니다.
 - `service_bridge/ros/command_sender.py`: 관리 명령을 fleet(`/fleet/force_partial` · `/fleet/fault_resolved` · `/fleet/manual_ship` 등)으로 보내는 타이머(아래 "관리 명령").
-- `service_bridge/tools/`: 시험 도구(`setup_db`, `check_db`, `submit_trip`, `fake_fleet`, `order`, `ws_watch`).
+- `service_bridge/tools/`: 시험 도구(`setup_db`, `check_db`, `submit_trip`, `fake_fleet`, `order`, `ws_watch`, 시험 모드 DB 준비 `clone_test_db` · `prepare_test_orders`).
 
 central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 
@@ -25,6 +25,8 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | 브리지(웹 포함) | `python -m service_bridge.main --ros-args -p mode:=NORMAL` (`TEST`면 주문 503 `MAINTENANCE`) |
 | central | `ros2 run central central` (브리지와 함께, 또는 `board_trips_stub`(DB 없는 브리지 대역: 목록 · `Hello` · `ReportTrip` · `ReportCommand` · `ReportEvent`에 답하고, 새 central `boot_id`마다 `SetRunMode`를 한 번 보냄. 기본 `RUN`, `--run-mode PAUSE`로 바꿈. `/system/mode`는 `--mode TEST|NORMAL`로 정하고 기본은 TEST를 냄)과 함께. 목록 서비스와 `/system/mode`가 보여야 실행 중이 됨. 주의: `board_trips_stub`은 진짜 브리지와 같은 도메인에서 띄우지 말 것) |
 | 시험 DB 만들기 (이름이 `_test`로 끝날 때만) | `python -m service_bridge.tools.setup_db` |
+| 시험 모드 DB 복제 · 정리 (시험 전마다, 관리 계정) | `IPONIC_DB_DSN=service=ifp_test IPONIC_DB_DSN_TEST=service=ifp_mode_test python -m service_bridge.tools.clone_test_db` (운영 DB를 덤프해 시험 모드 DB를 지우고 다시 만든 뒤 진행 건을 취소 · 넘기기 대기 비움 · 열린 알림 닫음 · 정지. 덤프는 `IPONIC_PG_EXEC`(기본 `docker exec -i db-pg-1`) 안에서. 같은 DB · 진행 중 마감 · `_test`가 아닌 대상이면 멈춤. 안내: [시험 모드 실행 안내](../../docs/시험_모드_실행_안내.md)) |
+| 시험 주문 준비 (복제 뒤) | `IPONIC_DB_DSN_TEST=service=ifp_mode_test python -m service_bridge.tools.prepare_test_orders --account 1 --items 3:2,5:1 [--count 2]` (주문 번호 `T-YYYYMMDD-NNNN`, 끝에 작업 모드 정지) |
 | 시험 DB 확인 (tmux 브리지 창이 브리지 앞에 부름) | `python -m service_bridge.tools.check_db [--wait 15]` (붙으면 0, 아니면 1과 할 일: DB가 없으면 `setup_db`, 서버가 없으면 `docker compose`. 서버가 켜지는 중이면 `--wait`초까지 다시 해 봄) |
 | 주문 보내기 | `python -m service_bridge.tools.order --account 1 --items 3:2,5:1 [--key <UUID>] [--url http://localhost:8000]` (202면 0으로 끝남) |
 | WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
@@ -34,7 +36,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | core 시험 | `~/venv/iponic/bin/python -m pytest pc/service_bridge/test -q` |
 | central 시험 | `colcon test --packages-select central` |
 
-웹 주소는 환경 변수 `IPONIC_WEB_HOST`(기본 `0.0.0.0`) · `IPONIC_WEB_PORT`(기본 `8000`), DB는 `IPONIC_DB_DSN`(기본값 없음. 처음 한 번 `tools/db/setup_db_secrets.sh`를 돌린 뒤 `export IPONIC_DB_DSN=service=ifp_test`). 끌 때는 Ctrl+C 한 번(uvicorn이 신호를 받고, 웹을 닫은 뒤 노드 · 풀을 차례로 닫음).
+웹 주소는 환경 변수 `IPONIC_WEB_HOST`(기본 `0.0.0.0`) · `IPONIC_WEB_PORT`(기본 `8000`), DB는 `IPONIC_DB_DSN`(기본값 없음. 처음 한 번 `tools/db/setup_db_secrets.sh`를 돌린 뒤 `export IPONIC_DB_DSN=service=ifp_test`). 시험 모드 DB는 `IPONIC_DB_DSN_TEST`(예 `service=ifp_mode_test`): 주면 재시작 없이 관리자 화면에서 정상 ↔ 시험을 바꿀 수 있고, 없으면 전환이 409 `SWITCH_UNAVAILABLE{NO_TEST_DB}`. 두 접속이 같은 DB면 브리지가 켜지지 않음([시험 모드 실행 안내](../../docs/시험_모드_실행_안내.md)). 끌 때는 Ctrl+C 한 번(uvicorn이 신호를 받고, 웹을 닫은 뒤 노드 · 풀을 차례로 닫음).
 
 손으로 한 바퀴: 브리지(`mode:=NORMAL`) · `central` · `fake_fleet`을 켜고, `ws_watch --account <tester id>`를 켠 뒤 `order --account <tester id> --items <mentos의 product_id>:2`를 부릅니다. `ws_watch`에 `접수됨` → `준비 중` → `출고 중` → `출고 완료`가 보이면 됩니다. id는 `setup_db`가 출력합니다.
 

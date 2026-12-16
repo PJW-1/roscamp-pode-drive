@@ -3,7 +3,7 @@
 # 비밀번호 파일은 DB 볼륨이 비어 처음 만들 때만 쓰인다. 이미 있는 DB의 비밀번호 바꾸기는 design/db/DB_접속_안내.md 5절(ALTER ROLE).
 #   design/db/secrets/postgres_password  (폴더 700, 파일 644: 컨테이너 postgres 사용자가 읽어야 함)
 #   ~/.pgpass                            (600)
-#   ~/.pg_service.conf                   ([ifp_test], [ifp_test_admin]. 600)
+#   ~/.pg_service.conf                   ([ifp_test] 운영, [ifp_mode_test] 시험 모드, [ifp_test_admin] 관리. 600)
 # 이미 있는 것은 덮지 않고 건너뛴다. 비밀번호 파일이 있으면 그 값을 ~/.pgpass에 쓰고,
 # 파일이 없는데 ~/.pgpass 줄이 있으면(같은 PC의 다른 저장소 복사본) 그 줄의 값으로 파일을 만든다.
 # 둘이 있는데 값이 다르면 값을 보여 주지 않고 멈춘다.
@@ -73,6 +73,7 @@ add_section() {
   echo "더함: $SERVICE [$name]"
 }
 add_section ifp_test ifp_test
+add_section ifp_mode_test ifp_mode_test   # 시험 모드 DB (7회차 C-15, docs/시험_모드_실행_안내.md)
 add_section ifp_test_admin postgres
 chmod 600 "$SERVICE"
 
@@ -81,4 +82,5 @@ cat <<MSG
 다음에 할 일:
   docker compose -f $ROOT/design/db/compose.yaml up -d --force-recreate
   export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin
+  (시험 모드를 쓸 때) export IPONIC_DB_DSN_TEST=service=ifp_mode_test
 MSG
