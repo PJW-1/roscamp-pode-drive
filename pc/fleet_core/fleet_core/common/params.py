@@ -17,7 +17,8 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_band_from_plan", "clean_plan_max_age_s", "clean_plan_off_m",
                        "skip_cancel_before_move", "eta_from_plan",
                        "eta_expected_wait", "person_wait_s",
-                       "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps",
+                       "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
+                       "clean_hold_eta", "clean_hold_eta_s",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
@@ -193,9 +194,14 @@ class FleetParams:
     person_wait_s: float = 3.0  # 사람 앞에서 기다리는 시간(로봇 pode_fsm 사람 모델의 person_wait_s와 같게)
     # 0보다 크면 청소 로봇은 운반 로봇이 만날 자리에 이 시간 안에 올 때만 비킨다. 0이면 끔(기본)
     clean_yield_eta_s: float = 0.0
-    # 켜면 도크가 비는 순간에 대기 지점에 닿도록 운반 로봇을 미리 줄인다(merge_pace.py). 기본 끔
+    # 켜면 곧 빌 도크의 대기 지점 앞 merge_zone_m 안에서만 줄여 서지 않고 들어간다(merge_pace.py). 기본 끔
     merge_slowdown: bool = False
     merge_min_speed_mps: float = 0.05
+    merge_zone_m: float = 0.40
+    # 켜면 청소 로봇은 남이 쥔 지점이 clean_hold_eta_s보다 늦게 풀릴 줄 앞에 서지 않고, 걸리는 끝을 빼고 닦거나
+    # 다음 빈 줄을 먼저 닦는다(clean_hold.py). 기본 끔
+    clean_hold_eta: bool = False
+    clean_hold_eta_s: float = 5.0
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False

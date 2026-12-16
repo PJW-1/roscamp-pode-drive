@@ -90,6 +90,8 @@ class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, 
             self._silent.watch_silent(m, now, self.running)
             self._spot_wait_watch(m)
         self._watch_near(now)
+        if self.params.merge_slowdown or self.params.clean_hold_eta:
+            self._watch_dock_uses(now)
         if self.params.merge_slowdown:
             self._merge_pace(now)
         return self._watch_deadlock(now)

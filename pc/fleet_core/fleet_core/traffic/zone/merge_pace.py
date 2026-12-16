@@ -1,4 +1,4 @@
-# ---- 합류 감속(merge_slowdown) 믹스인: 도크가 비는 순간에 대기 지점에 닿도록 미리 줄인다 ----
+# ---- 합류 감속(merge_slowdown) 믹스인: 대기 지점 바로 앞에서만 줄여, 곧 빌 도크 앞에 서지 않고 들어간다 ----
 from __future__ import annotations
 
 from collections import deque
@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from fleet_core.common.commands import PaceCmd
 from fleet_core.fleet_map import DOCK, DOCK_IN, NAV_GOAL
+from fleet_core.fleet_map.geometry import point_segment_distance
 from fleet_core.traffic.mission import AT_STATION, DOCKING, TO_OUTBOUND, TO_WORK
 
 from .robots import ORDER
@@ -31,11 +32,13 @@ class MergePace:
     """허락은 구역 잠금이 그대로 정한다. 여기서는 허락을 기다릴 로봇의 속도 상한만 낸다(PaceCmd, 0이면 풀기)."""
 
     def _merge_pace(self, now: float) -> None:
-        for station in self.site.stations.values():
-            self._watch_dock_use(station, now)
         for m in self._robots.values():
             if m.name not in self._cleaners:
                 self._send_pace(m, self._merge_speed(m, now), now)
+
+    def _watch_dock_uses(self, now: float) -> None:
+        for station in self.site.stations.values():
+            self._watch_dock_use(station, now)
 
     def _watch_dock_use(self, station, now: float) -> None:
         use = self._dock_uses.setdefault(station.dock, DockUse())
@@ -67,7 +70,9 @@ class MergePace:
         return self._eta_left_s(h, route, end, ARRIVE) + mean
 
     def _merge_speed(self, m, now: float) -> float:
-        """m의 속도 상한(m/s). 줄이지 않으면 0."""
+        """m의 속도 상한(m/s). 줄이지 않으면 0.
+
+        대기 지점까지 merge_zone_m 안이고, 청소 줄과 겹치지 않고, 늦추면 서지 않고 들어갈 수 있을 때만 낸다."""
         route, mo, p = m.route, m.move_order, self.params
         if (not self.running or not m.available or route is None or route.stale or mo is None
                 or mo.waiting or mo.broken or m.goal is None or m.goal.mode != ORDER
@@ -89,9 +94,18 @@ class MergePace:
             return 0.0
         free = self._dock_free_in(m, station, now)
         left = self._eta_left_s(m, route, gate, ARRIVE)
-        if free is None or free <= left:
+        speed = eta_speed(p, NAV_GOAL)
+        if free is None or free <= left or left * speed > p.merge_zone_m or self._on_clean_line(m):
             return 0.0
-        return max(p.merge_min_speed_mps, eta_speed(p, NAV_GOAL) * left / free)
+        slow = speed * left / free
+        return slow if slow >= p.merge_min_speed_mps else 0.0
+
+    def _on_clean_line(self, m) -> bool:
+        """m이 선 자리가 청소 줄을 막는다(청소 로봇이 없으면 False)."""
+        plan = self._clean_plan
+        return plan is not None and any(
+            point_segment_distance((m.x, m.y), a, b) <= self.params.clean_conflict_reach_m
+            for a, b in plan.lines)
 
     def _send_pace(self, m, speed: float, now: float) -> None:
         key = m.move_order.id if m.move_order is not None else None

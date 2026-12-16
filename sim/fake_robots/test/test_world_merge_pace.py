@@ -1,12 +1,17 @@
-"""merge_slowdown: 도크가 비는 순간에 맞춰 미리 줄인다(관제 merge_pace.py, 세계는 PaceCmd를 속도 상한으로 쓴다)."""
+"""merge_slowdown: 곧 빌 도크의 대기 지점 바로 앞에서만 줄여 서지 않고 들어간다(관제 merge_pace.py, 세계는 PaceCmd를 속도 상한으로 쓴다)."""
 from __future__ import annotations
+
+import math
 
 import pytest
 from fake_robots.world.world import ZoneWorld
+from fleet_core import coverage
 from fleet_core.common.commands import PaceCmd
 from fleet_core.common.params import load_params
+from fleet_core.fleet_map.geometry import point_segment_distance
 
 ROBOTS = {"pode1": "P-2", "pode2": "P-3"}
+SEED = 2  # 대기 지점 앞 merge_zone_m 안에서 늦추는 일이 생기는 판
 
 
 def run(on, seed=3, seconds=None, **extra):
@@ -21,7 +26,7 @@ def run(on, seed=3, seconds=None, **extra):
 
 @pytest.fixture(scope="module")
 def pair():
-    return run(False), run(True)
+    return run(False, seed=SEED), run(True, seed=SEED)
 
 
 def test_off_by_default_and_no_command_when_off(pair):
@@ -30,10 +35,10 @@ def test_off_by_default_and_no_command_when_off(pair):
     assert not off.commands_of(PaceCmd)
 
 
-def test_on_the_wait_before_the_docks_gets_shorter_without_a_violation(pair):
+def test_on_the_wait_before_the_docks_does_not_grow_and_nothing_is_violated(pair):
     (off, waited), (on, less) = pair
     assert on.orders_done() and off.orders_done()
-    assert less < waited - 10.0
+    assert less < waited
     assert not on.violations and on.guard_stops == 0
 
 
@@ -79,3 +84,23 @@ def test_the_limit_is_scaled_from_the_speed_the_eta_uses():
     w, _ = run(True, seed=904, nav_eta_speed_ratio=0.6)
     sent = [c.speed_mps for c in w.commands_of(PaceCmd) if c.speed_mps > 0.0]
     assert sent and max(sent) <= 0.6 * w.params.nav_speed_mps
+
+
+def test_slows_only_in_the_last_stretch_and_clear_of_the_cleaning_lines():
+    """대기 지점(W는 Q1, O는 O_X) 앞 merge_zone_m 밖이나 청소 줄 위에서는 늦추지 않는다."""
+    paced = 0
+    for seed in (901, 902, 903):
+        w = ZoneWorld(layout="v7", seed=seed, robots={**ROBOTS, "pode3": "P-1"}, cleaners=("pode3",),
+                      dock_s=26.0, rng_per_robot=True, overrides={"merge_slowdown": True})
+        lines, p = coverage.make_plan(w.site, coverage.Params()).lines, w.params
+        while w.t < 600.0 and not w.orders_done():
+            before = len(w.commands)
+            w.step()
+            for _, c in w.commands[before:]:
+                if isinstance(c, PaceCmd) and c.speed_mps > 0.0:
+                    at = w.robots[c.robot].pose
+                    assert min(math.dist(at, w.site.node_pose(n)) for n in ("Q1", "O_X")) < p.merge_zone_m + 0.05
+                    assert all(point_segment_distance(at, a, b) > p.clean_conflict_reach_m - 0.02
+                               for a, b, _ in lines)
+                    paced += 1
+    assert paced

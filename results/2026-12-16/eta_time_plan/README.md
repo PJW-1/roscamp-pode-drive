@@ -80,3 +80,8 @@ Codex 검토 1회의 지적 4개를 코드에서 확인하고 모두 고쳤다(�
 - 스위치를 모두 끈 헤드리스 12판(v7 · d2, 도킹 2 s · 26 s, seed 1 ~ 3)의 사건과 명령은 바탕 `997c7ea33`과 모두 같다.
 - `pc/fleet_core` 전체(`b3fa1e367`): 2653 통과, 12 실패. 12개는 `test_layout_v7.py` · `test_zone_release.py` · `test_fleet_map.py`이고 바탕 커밋에서도 똑같이 실패한다.
 - 시험 허용 목록을 넓힌 곳: `test_fms_boundary.py`에 `PaceCmd`(교통 층이 내는 새 명령), `test_zone_episodes.py`에 `stand_wait.py`(막힘 시작 시각을 읽기만 함), `test_params_validate.py`에 새 키.
+
+## 7. 목적이 틀려 다시 설계 (사용자, 2026-12-16 20:10)
+
+위 결과(미달)와 기록은 그대로 둔다. 시간 계획의 목적은 정확히 맞춰 도착하는 것이 아니라 전체 흐름을 덜 기다리게 하는 것이다.
+`merge_slowdown`은 이 판 뒤로 뜻이 바뀌었다(남은 길 전체 → 대기 지점 앞 `merge_zone_m`). 이 판의 동작은 커밋 `181d49d46`에 있다. 새 설계와 판은 `../eta_time_plan2/README.md`에 있다.
