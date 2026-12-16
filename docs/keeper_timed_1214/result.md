@@ -75,4 +75,4 @@
 
 ## 6. 12-16 실물 8단계 재생
 
-길이 실제로 바뀐 bag(12-14 20:13 8단계 pode3)으로 다시 봤다. 길 바뀜이 지금 시연 28번, `AISLE_FIRST=0` + `KEEP_TIMED=1` 14번이다. 조건과 한계는 `results/2026-12-16/keeper_timed_s8/README.md`.
+길이 실제로 바뀐 bag(12-14 20:13 8단계 pode3)으로 다시 봤다. 길 바뀜이 지금 시연 28번, `AISLE_FIRST=0` + `KEEP_TIMED=1` 14번이다. 재생 판정은 보류(입력 늦음 33판), 실물 주행에서 판정. 실물에서 켤 때는 D44 `PLAN_FAIL_RETRY=1`을 같이 켠다. 조건과 한계는 `results/2026-12-16/keeper_timed_s8/README.md`.
