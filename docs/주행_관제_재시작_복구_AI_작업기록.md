@@ -1,6 +1,6 @@
 # 주행 관제(fleet) 재시작 복구 — AI 작업 기록 (C-01)
 
-- **판:** v0.8 (2026-12-14)
+- **판:** v0.9 (2026-12-16)
 - **기준 브랜치:** 팀 `dev` `2f6731b`(12-14). 아래 사실은 v0.7까지 `test/it-1212` `7dccda4` = 팀 `dev` `d5016dd` + ② · ③ · ⑤ + ④의 코드에서 읽었습니다. 병합된 `dev`의 코드는 `test/it-1212` `9f1def6`에서 버튼 이음매 시험 `pc/fleet_core/test/test_hold_buttons_seam.py`만 뺀 것과 같습니다(`git diff 9f1def6 2f6731b -- pc interfaces`, 7장). `7dccda4` 뒤 12-11 보완(2-7)이 들어 있습니다.
 - **병합(12-14, 모두 merge commit):** ① #62 → `dev` `d5016dd`(12-10). ⑤ #65 → ③ 브랜치 `d9543e4`, ③ #64 → ② 브랜치 `fc712ae`, ② #63 → `dev` `c278e7f`, ④ #66 → `dev` `2f6731b`(충돌 풀이 `a5fcdfb`: 문서는 판이 겹쳐 ④ 쪽 이력 줄을 뒤 번호로(설계 검토 사항 v1.22 · 명세 v0.20), 코드는 `convert.py` · `words.js` · `words.test.js` · `test_convert.py` · 브리지 README). 기준을 `dev`로 옮기지 않고 쌓인 채 합쳤습니다. 설계 · 계획 문서도 모두 `dev`에서 엽니다.
 - **fleet 개발 요청 16판**(F-26 ~ F-40)은 ② `cdea795`에서 커밋했고 #63으로 `dev`에 들어갔습니다.
@@ -124,7 +124,7 @@ fleet 개발 요청 16판(12-14 17판에서 병합 상태 반영) 경로: `dev`�
   - `fleet_manager/report_queue.py`: `idle`(TRIP · ORDER만 봄), `restart`(epoch 비움, 새 Hello 칸, 기다리던 Hello 요청 번호 돌려줌, `report_n` 이어 셈)
   - `fleet_manager/mode_sync.py` `switch_gaps`(켜졌는데 못 맞춘 로봇 · 꺼진 로봇)
   - 대역: `board_trips_stub.py` `--no-mode` · `--switch-mode MODE:SECONDS`(여러 번) · `--fake-central-state` · `--central-lead` · `--central-sync` · `--central-stuck`, `central_plan` · `parse_switch`
-  - 브리지: `core/fleet_events.py` `ALERT_CODES`에 `RECOVERY_BLOCKED`(INFO `MODE_SWITCHED`는 `SKIPPED`, 알림 없음), `core/mode_switch.py`(C-15 뼈대 주석: 끝 판정은 `/bridge/report_event`로 받은 `MODE_SWITCHED`)
+  - 브리지: `core/fleet_events.py` `ALERT_CODES`에 `RECOVERY_BLOCKED`(INFO `MODE_SWITCHED`는 `SKIPPED`, 알림 없음), `core/mode_switch.py`(이 기록 시점(12-14)의 C-15 뼈대 주석, 7회차에 구현됨: 끝 판정은 `/bridge/report_event`로 받은 `MODE_SWITCHED`)
   - 웹 `common/words.js`: `RECOVERY_BLOCKED: "관제 재시작 뒤 배정 멈춤"`, `MODE_SWITCH_INCOMPLETE: "모드 전환 덜 끝남"`
   - contract 1.9: `contract.yaml`(`reason_codes.event`에 8개, `bridge_reply: [DB_ERROR, UNKNOWN_NODE]`), `ReportEvent.srv`(WARN 이상 + `MODE_SWITCHED`, `source` = `fleet_manager` · 로봇 이름 · `central`), `Hello.srv` · `ListOpenTrips.srv` · `TripCommand.srv`(`abort_trip`) · `RobotStatus.msg`(`fault_reason`) 주석. 명세 v0.19(이 줄기), `test_contract.py`
 - **커밋:** `7ce8593` 대기열 idle · restart → `22f2f96` `ModeSwitch` → `2af5224` 노드 리셋 → `15168b4` 대역 → `dc0a5d9` · `b26162f` 최종 리뷰 · 재검토 → `123df0e` 주석 → `6eff835` · `c099655` 확인 대기 시험 → `5a117ad` `RECOVERY_BLOCKED` · `MODE_SWITCHED` `ReportEvent` → `538c948` contract 1.9
@@ -311,7 +311,7 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 - 코드 주석의 "Ruling F9 · F11 · F12 · M1 · M2 · R5"와 계획의 "최종 리뷰 I1 · I2 · M8 ~ M11"이 정의된 문서를 저장소에서 찾지 못했습니다(작업 중 검토 기록으로 보임). 뜻은 주석 문맥으로만 읽었습니다.
 - 실물 Pode에서 대기 자리 판정(0.15 m)과 `LOCALIZING` 처리. 노드 시험과 대역으로만 확인됐습니다.
 - `RECOVERY_BLOCKED`가 진짜 브리지 · DB 위에서 알림 줄로 뜨는지(노드 시험과 브리지 `test_fleet_events.py` 단위 시험만).
-- 진짜 central과의 모드 전환(C-15 전이라 하지 않음).
+- (7회차 구현 사실, 12-16: 웹 `POST /api/admin/system_mode`가 전제(정지 · 막는 운반 건 0)를 확인하고 브리지 절차가 전환을 진행함) 진짜 central과의 모드 전환(이 기록 시점에는 C-15 전이라 하지 않음. 7회차 C-15 구현 뒤의 실물 확인은 12-17 예행).
 - (해결 12-11, ④ `5297ff8`) `NOT_STOPPED` 등 요청 거절 사유가 웹 `REJECT_REASON_TEXT`에 없어 코드 그대로 보이던 것: 13개 모두 화면 글을 넣음. 같은 커밋에서 운반 중 0개 보류 버튼을 [접수됨으로 되돌림]으로(`core/hold_buttons.py` · `admin/state.js`, 사례 2개).
 - (해결 12-11, ④ `6747a7e`) 웹 `reinstateBlockedByHold`가 되살린 보류가 아닌 `HELD` 건도 보던 것: 사용자 (가)안으로 화면을 fleet에 맞춤(검토 1차 R-08).
 - 팔(Phody)이 fleet이 꺼진 뒤 · `PAUSED`가 풀린 뒤 옛 담기 goal을 이어 가는지(팔 코드가 이 저장소에 없음). F-37 수정 전 피해 크기가 여기에 달렸고, 사람용 10장에서 봅니다.
@@ -335,7 +335,7 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 
 그 밖에 열린 것:
 
-- C-15: 브리지 · central 쪽 모드 전환 절차(`core/mode_switch.py`는 뼈대만, 웹 모드 전환 TT-42). 이것이 들어와야 실물 모드 전환이 됩니다. 7회차로 넘김.
+- C-15: 브리지 · central 쪽 모드 전환 절차(이 기록 시점에는 `core/mode_switch.py`가 뼈대만, 웹 모드 전환 TT-42). 7회차로 넘김. **12-16 7회차에 구현 반영**(central 재진입, 웹 전환 · 브리지 절차, [시험 모드 설계](superpowers/specs/2026-12-16-sprint7-test-mode-design.md)). 실물 확인은 예행에서.
 - Q-29: 끝 보고 `LATE_REPORT` 정리 방법(열림).
 - F-22: 팔 ERROR 뒤 늦은 결과의 확인된 수(C-01 범위 밖).
 - F-36(치움 · 격리 · 락 표시), F-38(지도에 못 오른 Pode가 fleet 전체를 멈춤), F-39(모드 전환 리셋 뒤 도크 붙잡기), F-40(그 밖 낮음): 12-12 뒤 fleet 담당과 정함. F-37은 ③에서 고쳐 리뷰 요청.
@@ -356,3 +356,4 @@ IFP_PG_DSN=service=ifp_test_admin ~/venv/iponic/bin/python -m pytest design/db/t
 | v0.6 | 2026-12-11 | 4장 1번: 병합 방법(merge commit), CI 다시 돌리기, #66 충돌 다섯 파일과 푸는 법(재현 결과) |
 | v0.7 | 2026-12-11 | 3-1 이 PC 예행 연습(구성 · 명령 · 결과 · 확인 못 함) |
 | v0.8 | 2026-12-14 | ② ~ ⑤ 병합 반영. 머리: 기준 브랜치 `dev` `2f6731b`, 병합 PR · 커밋, 16판 위치. 2-2 ~ 2-5 제목에 병합 커밋, 4장 머리에 12-14 실제 병합 결과(12-11 주의는 기록으로 둠), 7장 코드 상태 칸 · 7회차로 넘긴 것 · 이음매 시험 후속 PR. 이어서 3장에 병합 뒤 `dev` 시험 결과(ROS 패키지 포함, `pode_fsm` 실패 1), 버튼 이음매 시험을 후속 PR `test/c01-hold-buttons-seam`로 옮김(2-7 표 · 7장) |
+| v0.9 | 2026-12-16 | 7회차 C-15 구현 반영(문장만): 6장 전제 문단, 9장 첫 줄 한계, 4차 점검표 한 줄에 "구현됨, 실물 확인은 12-17 예행" 단서. 박정욱 님 검토 영역 문장이라 PR 리뷰에서 확인 요청 |
