@@ -196,9 +196,10 @@ def _retry_with_a_blocked_start(w):
 def test_the_part_skipped_on_a_retry_line_is_reported_as_skipped():
     w = _world()
     nav = _retry_with_a_blocked_start(w)
-    w.pos[CLEANER_NAME] = (nav.x, nav.y)
-    _feed(w, [SHELF_BOX])
-    w.step()
+    for spot in ((1.00, 0.46), (1.14, 0.40), (1.28, 0.49), (nav.x, nav.y)):  # 물체 아래로 돌아간다
+        w.pos[CLEANER_NAME] = spot
+        _feed(w, [SHELF_BOX])
+        w.step()
     w.finish(nav.goal_id)
     assert any(d.startswith(f"line {LINE_6} ") for d in _details(w, "CLEAN_SKIPPED"))
     assert not w.job.avoid_gaps
