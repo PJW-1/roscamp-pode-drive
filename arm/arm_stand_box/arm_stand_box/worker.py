@@ -121,7 +121,7 @@ def main():
     ap.add_argument("--config", help="장치 설정 파일. 없으면 패키지 기본값")
     ap.add_argument("--profile", help="설정 파일의 profile 대신 쓸 이름이나 .toml 경로")
     ap.add_argument("--relay", nargs=3, metavar=("HOST", "PORT", "SESSION"),
-                    help="설정 파일의 로봇 주소 대신 붙을 중계(Phony 노드가 켠 것)")
+                    help="설정 파일의 로봇 주소 대신 붙을 중계(node.py가 켠 것)")
     args = ap.parse_args()
     # 표준 출력에는 JSON만 나가야 한다. 라이브러리가 찍는 글은 표준 오류로 돌린다.
     out = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")

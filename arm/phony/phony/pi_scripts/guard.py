@@ -36,6 +36,9 @@ def hold_arm():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as exc:
         why = f"{ARM_LOCK_FILE}: {exc}"
+    # 다른 프로그램이 팔을 홈이 아닌 곳(상자 옆 등)에 두고 끝났다는 표시. 사람이 팔을 옮긴 뒤 이 파일을 지운다.
+    if not why and os.path.exists(ARM_LOCK_FILE + ".hold"):
+        why = f"{ARM_LOCK_FILE}.hold: the arm was left away from home, move it home and remove this file"
     users = [] if why else port_users(PARAMS.get("port", "/dev/ttyUSB0"))  # noqa: F821
     if users:
         why = f"pid {users} opened the arm port"

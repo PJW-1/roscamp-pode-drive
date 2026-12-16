@@ -11,8 +11,7 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-ARGS = ["robot_host", "target_side", "camera_port", "vision_timeout_s", "estop_required",
-        "stand_box_enabled", "stand_box_config", "stand_box_dry_run"]
+ARGS = ["robot_host", "target_side", "camera_port", "vision_timeout_s", "estop_required"]
 
 
 def generate_launch_description():

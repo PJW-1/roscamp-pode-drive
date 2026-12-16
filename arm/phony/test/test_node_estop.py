@@ -295,8 +295,12 @@ def test_no_swap_while_another_program_has_the_arm(make, tmp_path):
     with open(tmp_path / "arm.lock", "w") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
         assert outcome(bench.swap()) == ("ABORTED", "NOT_READY", NOTHING)
+    hold = tmp_path / "arm.lock.hold"                  # 중계는 끝났지만 팔이 상자 옆에 남은 경우
+    hold.touch()
+    assert outcome(bench.swap()) == ("ABORTED", "NOT_READY", NOTHING)
     assert bench.arm() == []
     assert bench.state().state == IDLE
+    hold.unlink()
     assert outcome(bench.swap())[0] == "SUCCEEDED"
 
 

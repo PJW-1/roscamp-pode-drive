@@ -11,7 +11,6 @@
 #   /arm_ship/force        ForceInput 서비스    TEST 모드만 (IR-63, SH-F9)
 #   /fleet/heartbeat       구독, 끊김 로그만    단절 시 동작은 SH-T4에서 정함
 #   /safety/estop          구독                 비상정지 (contract 1.10, 7회차 RQ-S5, estop.py)
-#   /arm_ship/stand_box    StandBox 액션        stand_box_enabled일 때만 (기본 꺼짐, stand_box.py)
 # 안 여는 것: fault_resolved (arm_ship에 없음 SH-F10).
 #
 # 비상정지는 이 노드만 안다. 신호 · 상태 · 새 작업 차단 · 중단 · 해제를 여기서 정하고(estop.py), 실제로 움직이는
@@ -140,7 +139,6 @@ class PhonyNode(Node):
             "arm_lock_file", "/tmp/jetcobot_serial.lock").value
         self.unfinished_file = Path(str(self.declare_parameter(
             "unfinished_file", "~/.local/state/iponic/phony_unfinished").value)).expanduser()
-        self.stand_box_enabled = bool(self.declare_parameter("stand_box_enabled", False).value)
         if self.arm_id != "arm_ship":
             raise ValueError("SwapBasket is contracted only for arm_ship")
         if self.target_side not in ("LEFT", "RIGHT"):
@@ -211,10 +209,6 @@ class PhonyNode(Node):
             handle_accepted_callback=self._on_accepted,
             cancel_callback=lambda _handle: CancelResponse.ACCEPT,
             callback_group=action_group)
-        self._stand_box = None
-        if self.stand_box_enabled:
-            from phony.stand_box import StandBoxAction
-            self._stand_box = StandBoxAction(self, contract, action_group)
 
     # ---------------------------------------------------------------- 상태 · heartbeat
     def _publish_state(self):
@@ -463,8 +457,8 @@ class PhonyNode(Node):
         if run.stopped:
             return self._stop_reason(job) or REASON_CANCELED, seen
         if run.arm_in_use:
-            self.get_logger().error("다른 프로그램이 팔을 쓰고 있어 움직이지 않았습니다. "
-                                    "상자 세우기용 Pi 중계가 켜져 있으면 끄세요")
+            self.get_logger().error("다른 프로그램이 팔을 쓰고 있거나 팔을 홈이 아닌 곳에 두어 움직이지 않았습니다. "
+                                    "이유는 위의 [PHONY_ARM_IN_USE] 줄에 있습니다")
             return NOT_READY, seen
         if run.code != 0:
             self.get_logger().error(f"{script} 실패: 종료 코드 {run.code}, 단계 {sorted(seen)}")
@@ -539,8 +533,6 @@ class PhonyNode(Node):
         if self._camera is not None:
             self._camera.close()
         self._action_server.destroy()
-        if self._stand_box is not None:
-            self._stand_box.destroy()
         return super().destroy_node()
 
 

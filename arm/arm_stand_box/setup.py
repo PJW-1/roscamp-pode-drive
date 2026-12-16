@@ -10,11 +10,13 @@ setup(
         ('share/ament_index/resource_index/packages', ['resource/arm_stand_box']),
         ('share/arm_stand_box', ['package.xml', 'README.md', 'requirements-runtime.txt']),
         ('share/arm_stand_box/pi', ['pi/jetcobot_relay.py']),
+        ('share/arm_stand_box/launch', ['launch/stand_box.launch.py']),
+        ('share/arm_stand_box/config', ['config/stand_box_node.yaml']),
     ],
     install_requires=['setuptools'],
     tests_require=['pytest'],
     zip_safe=False,
     entry_points={'console_scripts': [
-        'stand_box_dev_node = arm_stand_box.dev_node:main',
+        'stand_box_node = arm_stand_box.node:main',
     ]},
 )

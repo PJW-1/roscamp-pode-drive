@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """출고 팔 Pi에서 도는 중계: PC의 세우기 프로세스 ↔ 로봇 시리얼 포트. ROS와 이 패키지를 쓰지 않는 파일 하나다.
 
-  실물은 Phony 노드가 세우기마다 ssh로 켜고 끈다(arm/phony/phony/relay.py). 손으로 켤 때:
+  실물은 상자 세우기 노드가 회차마다 ssh로 켜고 끈다(arm_stand_box/relay.py). 손으로 켤 때:
   python jetcobot_relay.py --max-step-deg 30                      실물
   python jetcobot_relay.py --dry-run --port 0                     가짜 로봇(시리얼 · pymycobot 없음)
 
@@ -13,13 +13,15 @@
 바꾼 것:
   - 큰 이동(move_to)도 응답을 기다리지 않고 보낸다. 원본은 보내는 동안 약 1.5 s 막혀 그동안 stop도 못 받았다.
   - 연결이 끊기면 움직이는 중일 때만 stop()을 보낸다(원본은 PC 쪽 프록시가 하던 일). 확인하지 못하면 보낸다.
-  - 잠금 파일로 시리얼 포트를 한 프로그램만 쓰게 한다.
+  - 잠금 파일로 시리얼 포트를 한 프로그램만 쓰게 한다. 잠금을 모르는 프로그램이 포트를 열고 있어도 시작하지 않는다.
+  - 팔을 처음 움직이기 전에 <잠금 파일>.hold를 만든다. 사람이 팔을 홈으로 옮기고 지울 때까지 교환(Phony)이 시작되지 않는다.
   - 서보 힘 풀기(release)와 진단 명령은 넣지 않았다.
 """
 import argparse
 import fcntl
 import json
 import math
+import os
 import signal
 import socket
 import threading
@@ -215,15 +217,23 @@ class Relay:
             step = farthest(q, robot.angles())
             if step > args.max_step_deg:
                 raise ValueError(f"step {step:.1f} deg is over {args.max_step_deg}")
+            self.mark_moved()
             robot.send(q, speed)
             self.last_seq = seq
             return {}
         if command == "move_to":
-            robot.send(target_of(request), speed_of(request, args.max_move_speed))
+            q, speed = target_of(request), speed_of(request, args.max_move_speed)
+            self.mark_moved()
+            robot.send(q, speed)
             return {}
         if command == "dry_state" and args.dry_run:
             return {"angles": robot.angles(), "moving": robot.moving(), "log": robot.log}
         raise ValueError(f"unknown cmd {command!r}")
+
+    def mark_moved(self):
+        """팔이 홈을 떠난다는 표시. 남기지 못하면 예외가 나고 팔을 움직이지 않는다."""
+        if not self.args.dry_run:
+            open(self.args.lock_file + ".hold", "a").close()
 
     def stop_if_moving(self, why):
         with self.lock:
@@ -301,6 +311,35 @@ class Relay:
             conn.close()
 
 
+def port_users(port):
+    """팔 시리얼 포트를 열고 있는 다른 프로세스 번호(같은 사용자 것만 보인다)."""
+    port, users = os.path.realpath(port), []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            for fd in os.listdir(f"/proc/{pid}/fd"):
+                if int(pid) != os.getpid() and os.path.realpath(f"/proc/{pid}/fd/{fd}") == port:
+                    users.append(int(pid))
+                    break
+        except OSError:
+            continue
+    return users
+
+
+def take_arm(path, port):
+    """잠금 파일을 잡는다. 다른 프로그램이 팔을 쓰고 있으면 연결하지 않고 끝난다."""
+    try:
+        lock_file = open(path, "a")
+        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        say(f"[ARM_IN_USE] {path}: {exc}")
+        raise SystemExit(75) from None
+    users = port_users(port)
+    if users:
+        say(f"[ARM_IN_USE] pid {users} opened {port}")
+        raise SystemExit(75)
+    return lock_file
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
@@ -314,7 +353,6 @@ def main():
     ap.add_argument("--idle-exit-s", type=float, default=0.0,
                     help="요청이 이만큼 없으면 팔을 세우고 끝남. 0이면 끝나지 않음")
     ap.add_argument("--session", default="", help="켠 쪽이 정한 이름. ping이 돌려준다")
-    ap.add_argument("--lock-held", action="store_true", help="켠 쪽이 이미 잠금 파일을 잡았음")
     ap.add_argument("--lock-file", default="/tmp/jetcobot_serial.lock")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--dry-run-deg-per-s", type=float, default=60.0)
@@ -328,12 +366,7 @@ def main():
                 ends = json.load(f)
         robot = FakeRobot(args.dry_run_deg_per_s, ends)
     else:
-        if not args.lock_held:
-            lock_file = open(args.lock_file, "w")      # 끝날 때까지 열어 둔다
-            try:
-                fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                raise SystemExit(f"another program holds {args.lock_file}") from None
+        args.arm_lock = take_arm(args.lock_file, args.serial)      # 끝날 때까지 열어 둔다
         robot = RealRobot(args.serial, args.baud)
     relay = Relay(robot, args)
     # 예외를 던지지 않고 표시만 남긴다. 예외는 파이썬이 객체를 치우는 순간에 걸리면 사라져 끝나지 않을 수 있다.

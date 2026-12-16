@@ -1,5 +1,5 @@
 # ---- 세우기 프로세스를 띄우고 결과를 받는다. 시스템 파이썬에서 쓴다(torch · numpy 필요 없음) ----
-# Phony 노드와 dev_node.py가 부른다. 한 번에 한 회차.
+# node.py가 부른다. 한 번에 한 회차.
 import json
 import os
 import queue
@@ -40,8 +40,8 @@ def run(command, on_event, should_stop, timeout_s, on_start=None, on_log=None) -
     """한 회차가 끝날 때까지 기다린다. → result 사건(dict). 어떤 경우에도 프로세스를 남기지 않는다.
 
     should_stop(): 공통 중단 요청. True가 되면 팔을 세우고 끝낸다. 왜 멈추는지는 부르는 쪽만 안다. 0.02 s마다 부른다.
-    결과의 stopped(중단 요청 때문에 끝남) · stop_confirmed(섰다는 답을 받음) · moved(팔이 움직였을 수 있음)는
-    교환(phony/remote.py의 PiResult)과 같은 뜻이다.
+    결과의 stopped(중단 요청 때문에 끝남) · stop_confirmed(섰다는 답을 받음) · moved(팔이 움직였을 수 있음).
+    팔이 선 것은 중계를 끌 때 한 번 더 확인한다(relay.py).
     프로세스가 결과 없이 죽으면 ARM_FAULT다. 그때 로봇은 중계가 연결 끊김을 보고 멈춘다.
     """
     try:

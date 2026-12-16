@@ -1,23 +1,26 @@
 # ---- 상자 세우기용 Pi 중계를 켜고, 쓸 수 있는지 확인하고, 끈다 ----
 #
 # ssh 하나가 중계 실행과 터널을 함께 맡는다. 그래서 중계는 Pi 안(127.0.0.1)에서만 받고, ssh가 끝나면 중계도 끝난다.
-# 중계 코드(arm_stand_box/pi/jetcobot_relay.py)는 교환 스크립트처럼 그때그때 보내므로 Pi에 설치할 것이 없다.
+# 중계 코드(pi/jetcobot_relay.py)는 그때그때 보내므로 Pi에 설치할 것이 없다.
 #
-# 켤 때  : 잠금 · 포트 확인(guard.py) → 중계 시작 → 터널로 ping · 관절각 · 멈춤 확인
+# 켤 때  : 잠금 · 포트 확인 → 중계 시작 → 터널로 ping · 관절각 · 멈춤 확인
 # 끌 때  : Ctrl-C → 중계가 팔을 세우고 관절각이 더 안 바뀌는지 본 뒤 "[RELAY_CLOSED] still=True"를 냄 → 종료
 # 끊기면 : ssh가 약 3 s 안에 끝난다. Pi 쪽은 연결 끊김 · watchdog으로 팔을 세우고, 요청이 없으면 스스로 끝난다.
 from __future__ import annotations
 
+import base64
+import shlex
 import socket
 import subprocess
 import threading
 import time
 import uuid
 
-from phony import remote
+from arm_stand_box.robot import Robot, RobotError
 
 LISTENING = "relay listening "
 CLOSED = "[RELAY_CLOSED] still="
+ARM_IN_USE = "[ARM_IN_USE]"
 START_TIMEOUT_S = 20.0
 
 # start()의 답
@@ -29,18 +32,44 @@ def free_port() -> int:
         return server.getsockname()[1]
 
 
+def ssh_command(host, python, source, args, options) -> list:
+    """파이썬 코드 source를 Pi에서 돌리는 ssh 명령. -tt: stdin으로 보낸 Ctrl-C가 Pi 쪽 python에 SIGINT로 간다."""
+    encoded = base64.b64encode(source.encode("utf-8")).decode("ascii")
+    code = f"import base64; exec(base64.b64decode('{encoded}'))"
+    return ["ssh", "-tt", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", *options, host,
+            " ".join([python, "-u", "-c", shlex.quote(code), *map(shlex.quote, args)])]
+
+
+def stop(process) -> bool:
+    """Ctrl-C를 보내 중계가 팔을 세우고 끝나게 한다. 안 끝나면 ssh를 끊는다. → 스스로 끝났는가."""
+    try:
+        process.stdin.write("\x03")
+        process.stdin.flush()
+    except OSError:
+        pass
+    for wait_s, act in ((5.0, process.terminate), (2.0, process.kill)):
+        try:
+            process.wait(timeout=wait_s)
+            return wait_s == 5.0
+        except subprocess.TimeoutExpired:
+            act()
+    process.wait()
+    return False
+
+
 class Relay:
     """세우기 한 번에 하나. start()가 READY가 아니어도 close()를 부른다."""
 
-    def __init__(self, source, host, python, params, port, max_step_deg, dry_run, idle_exit_s, log):
+    def __init__(self, source, host, python, serial, baud, lock_file, port, max_step_deg, dry_run,
+                 idle_exit_s, log):
         self.session = uuid.uuid4().hex
         self.address = ("127.0.0.1", free_port(), self.session)
         self._dry_run, self._max_step_deg, self._log = dry_run, max_step_deg, log
-        args = ["--host", "127.0.0.1", "--port", str(port), "--serial", params["port"],
-                "--baud", str(params["baud"]), "--max-step-deg", str(max_step_deg),
-                "--idle-exit-s", str(idle_exit_s), "--session", self.session, "--lock-held"]
-        self._command = remote.ssh_command(
-            host, python, source, params, args + (["--dry-run"] if dry_run else []),
+        args = ["--host", "127.0.0.1", "--port", str(port), "--serial", serial, "--baud", str(baud),
+                "--lock-file", lock_file, "--max-step-deg", str(max_step_deg),
+                "--idle-exit-s", str(idle_exit_s), "--session", self.session]
+        self._command = ssh_command(
+            host, python, source, args + (["--dry-run"] if dry_run else []),
             ["-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=1",
              "-o", "ServerAliveCountMax=3",
              "-L", f"127.0.0.1:{self.address[1]}:127.0.0.1:{port}"])
@@ -53,7 +82,7 @@ class Relay:
         """켜고, 쓸 수 있을 때까지 기다린다. 여기서는 팔에 움직임 명령을 보내지 않는다."""
         if should_stop():
             return STOPPED
-        # 새 세션: 노드 터미널의 Ctrl-C가 ssh를 먼저 죽이지 않게 한다. 끄는 순서는 close()가 정한다.
+        # 새 세션: 터미널의 Ctrl-C가 ssh를 먼저 죽이지 않게 한다. 끄는 순서는 close()가 정한다.
         self._process = subprocess.Popen(
             self._command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, bufsize=1, start_new_session=True)
@@ -65,7 +94,7 @@ class Relay:
                 return STOPPED
             if self._process.poll() is not None:
                 self._reader.join(timeout=1.0)
-                return self._refuse("다른 프로그램이 팔을 쓰고 있습니다" if remote.ARM_IN_USE in self._marks
+                return self._refuse("다른 프로그램이 팔을 쓰고 있습니다" if ARM_IN_USE in self._marks
                                     else f"중계가 켜지지 않았습니다(종료 코드 {self._process.returncode})")
             if time.monotonic() > deadline:
                 return self._refuse(f"중계가 {START_TIMEOUT_S:.0f} s 안에 켜지지 않았습니다")
@@ -76,7 +105,6 @@ class Relay:
 
     def _check(self) -> str:
         """터널 끝의 중계가 방금 켠 것인지, 팔이 답하고 멈춰 있는지. → 문제 또는 ""."""
-        from arm_stand_box.robot import Robot, RobotError
         robot = None
         try:
             robot = Robot(*self.address[:2])
@@ -99,7 +127,7 @@ class Relay:
         """중계를 끈다. → 팔이 선 것과 중계가 끝난 것을 확인했는가."""
         if self._process is None:
             return True
-        ended_itself = remote.stop(self._process)
+        ended_itself = stop(self._process)
         self._reader.join(timeout=1.0)
         if CLOSED + "True" in self._marks:
             return True
@@ -114,7 +142,7 @@ class Relay:
         for line in self._process.stdout:
             line = line.rstrip("\r\n")
             self._log.info(f"[중계] {line}")
-            for mark in (remote.ARM_IN_USE, CLOSED + "True"):
+            for mark in (ARM_IN_USE, CLOSED + "True"):
                 if mark in line:
                     self._marks.add(mark)
             if line.startswith(LISTENING):

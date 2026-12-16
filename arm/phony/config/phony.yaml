@@ -19,13 +19,3 @@ phony_arm_ship:
     arm_lock_file: /tmp/jetcobot_serial.lock
     # 작업 중이거나 ERROR인 동안 있는 파일. 노드를 켤 때 이 파일이 있으면 ERROR로 시작한다
     unfinished_file: ~/.local/state/iponic/phony_unfinished
-    # 강화학습 상자 세우기(/arm_ship/stand_box). 기본 꺼짐. 켜려면 arm_stand_box 패키지와 전용 가상환경이 필요하다
-    stand_box_enabled: false
-    stand_box_python: ~/venv/stand_box/bin/python
-    stand_box_config: ""                      # 비면 arm_stand_box의 기본 설정(allow_real=false = 실물 중계를 켜지 않음)
-    stand_box_timeout_s: 120.0
-    stand_box_dry_run: false                  # true면 Pi에서 중계를 가짜 로봇(--dry-run)으로 켠다
-    # 세우기마다 노드가 Pi 중계를 켜고 끈다(phony/relay.py). 주소 · 팔 포트 · 잠금 파일은 위의 robot_* · arm_lock_file을 쓴다
-    stand_box_relay_python: /home/jetcobot/venv/mycobot/bin/python
-    stand_box_relay_port: 5099                # Pi 안(127.0.0.1)에서만 여는 포트. PC와는 ssh 터널로 잇는다
-    stand_box_relay_idle_s: 30.0              # 요청이 이만큼 없으면 중계가 팔을 세우고 스스로 끝난다
