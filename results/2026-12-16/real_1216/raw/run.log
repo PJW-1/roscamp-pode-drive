@@ -97,3 +97,10 @@ pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), �
 [pode1] IMU 점검: ok 29.219 Hz (/pode1/imu_raw) (2026-12-16 20:00:34)
 [pode2] IMU 점검: no 노드는 돌지만 imu_raw가 15 s 동안 안 나옴([INFO] [1797418819.095738909] [pode2.pinky_imu_bno055]: Initialize IMU device [0xa0] on /dev/i2c-0) (2026-12-16 20:00:34)
 [pode2] ./imu_check.sh: line 36: 27781 Aborted                 (core dumped) "$exe" --ros-args -r "__ns:=/$ns" > logs/imu_check.log 2>&1 < /dev/null 9>&-
+20:06:12 == 배포 bd7af28bab4387499344545580dafc4b915d1ede → pode2 pode1
+20:07:35 pode2 빌드: Summary: 17 packages finished [48.5s] 
+20:07:35 pode1 빌드: Summary: 14 packages finished [40.7s] 
+bd7af28bab4387499344545580dafc4b915d1ede: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개
+pinky@192.168.0.201 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT bd7af28bab4387499344545580dafc4b915d1ede
+pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT bd7af28bab4387499344545580dafc4b915d1ede
+20:07:43 == 배포 끝
