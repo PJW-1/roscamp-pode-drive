@@ -830,10 +830,12 @@ if grep -q '^eta_profile:' "$repo_yaml"; then
 fi
 setup; ETA_PROFILE=rpp CLEAN_ROUTE_LEGS=true CLEAN_SKIP_PARKED=true CLEAN_WAIT_NEAR_M=0 run start t63c > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
 check "ETA rpp · 새 관제 스위치를 줘도 시작한다(rc $rc)" "$([ $rc = 0 ] && grep -q 'eta_profile=rpp' "$root/out" && grep -q 'clean_route_legs=true' "$root/out" && echo 0 || echo 1)"
-# 프로필 demo_1214.conf: 내일 값
+# 프로필 demo_1214.conf: 12-16 na6 값
 setup; PROFILE="$here/demo_1214.conf" run start t63d > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
-check "demo_1214.conf 그대로 시작한다: 관제 스위치 · a3g · 통로 먼저는 운반 로봇만 1, jsp 끔은 세 대 모두(rc $rc, $(nav), $(aisle), $(nojsp))" \
-  "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|unset unset unset|a3g unset unset|" ] && [ "$(aisle)" = "1|unset|1|" ] && [ "$(nojsp)" = "1|1|1|" ] \
+check "demo_1214.conf 그대로 시작한다: 관제 스위치 · a3g · 통로 먼저 끔, 길 유지 시간 조건 · 길 다시 짜기 · 가운데 맞추기는 운반 로봇만 1, jsp 끔은 세 대 모두(rc $rc, $(nav), $(aisle), $(kt), $(planfail), $(center), $(nojsp))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|unset unset unset|a3g unset unset|" ] && [ "$(aisle)" = "unset|unset|unset|" ] && [ "$(nojsp)" = "1|1|1|" ] \
+     && [ "$(kt)" = "1 unset 1" ] && [ "$(planfail)" = "1|unset|1|" ] && [ "$(center)" = "1|unset|1|" ] \
+     && grep -q 'clean_nav2_avoid=true' "$root/out" && grep -q 'clean_trim_parked=true' "$root/out" && grep -q 'clean_avoid_remember=true' "$root/out" \
      && grep -q 'dock_node_robots' "$root/out" && grep -q 'clean_home_dock=true' "$root/out" && grep -q 'clean_route_legs=true' "$root/out" \
      && grep -q 'clean_skip_parked=true' "$root/out" && grep -q 'clean_wait_near_m=0' "$root/out" && grep -q 'eta_profile=rpp' "$root/out" \
      && echo 0 || echo 1)"
