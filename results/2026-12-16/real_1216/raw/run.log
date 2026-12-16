@@ -104,3 +104,7 @@ bd7af28bab4387499344545580dafc4b915d1ede: 패키지 282개 항목(목록 md5 66e
 pinky@192.168.0.201 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT bd7af28bab4387499344545580dafc4b915d1ede
 pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT bd7af28bab4387499344545580dafc4b915d1ede
 20:07:43 == 배포 끝
+[pode1] 노드: /home/pinky/ifp_1216/pinky_pro/install/pinky_imu_bno055/lib/pinky_imu_bno055/main_node
+[pode1] IMU 점검: ok 29.227 Hz (/pode1/imu_raw) (2026-12-16 20:15:14)
+[pode2] 노드: /home/pinky/nav2fleet_ws/install/pinky_imu_bno055/lib/pinky_imu_bno055/main_node
+[pode2] IMU 점검: ok 29.176 Hz (/pode2/imu_raw) (2026-12-16 20:15:17)
