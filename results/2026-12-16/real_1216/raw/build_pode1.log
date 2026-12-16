@@ -1,49 +1,30 @@
 Starting >>> fleet_interfaces
 Starting >>> pode_aisle_first
-Finished <<< pode_aisle_first [9.61s]
-Starting >>> pode_plan_keep
-Finished <<< pode_plan_keep [9.08s]
-Starting >>> pode_rpp_center
-[Processing: fleet_interfaces, pode_rpp_center]
-[Processing: fleet_interfaces, pode_rpp_center]
-[Processing: fleet_interfaces, pode_rpp_center]
-[Processing: fleet_interfaces, pode_rpp_center]
-[Processing: fleet_interfaces, pode_rpp_center]
-Finished <<< pode_rpp_center [2min 57s]
-Starting >>> pode_scan_filter
-Finished <<< pode_scan_filter [12.9s]
-Starting >>> pode_timing_shim
-[Processing: fleet_interfaces, pode_timing_shim]
-[Processing: fleet_interfaces, pode_timing_shim]
-[Processing: fleet_interfaces, pode_timing_shim]
-[Processing: fleet_interfaces, pode_timing_shim]
-[Processing: fleet_interfaces, pode_timing_shim]
-Finished <<< pode_timing_shim [2min 49s]
-Starting >>> pode_cmd_watchdog
-[Processing: fleet_interfaces, pode_cmd_watchdog]
-[Processing: fleet_interfaces, pode_cmd_watchdog]
-[Processing: fleet_interfaces, pode_cmd_watchdog]
-Finished <<< pode_cmd_watchdog [1min 46s]
-Starting >>> pode_pose_relay
-[Processing: fleet_interfaces, pode_pose_relay]
-[Processing: fleet_interfaces, pode_pose_relay]
-[Processing: fleet_interfaces, pode_pose_relay]
-Finished <<< fleet_interfaces [9min 44s]
+Finished <<< fleet_interfaces [4.88s]
 Starting >>> pode_peer_obstacles
-Finished <<< pode_peer_obstacles [10.7s]
+Finished <<< pode_aisle_first [9.64s]
+Starting >>> pode_plan_keep
+Finished <<< pode_peer_obstacles [9.47s]
+Starting >>> pode_rpp_center
+Finished <<< pode_rpp_center [1.27s]
+Starting >>> pode_scan_filter
+Finished <<< pode_plan_keep [8.90s]
+Starting >>> pode_timing_shim
+Finished <<< pode_timing_shim [0.99s]
 Starting >>> pode_avoidance
-Finished <<< pode_avoidance [10.0s]
+Finished <<< pode_scan_filter [8.74s]
+Starting >>> pode_cmd_watchdog
+Finished <<< pode_cmd_watchdog [1.14s]
+Starting >>> pode_pose_relay
+Finished <<< pode_pose_relay [3.68s]
 Starting >>> pode_delay_comp
-[Processing: pode_delay_comp, pode_pose_relay]
-Finished <<< pode_pose_relay [2min 58s]
+Finished <<< pode_avoidance [9.71s]
 Starting >>> pode_dock
-Finished <<< pode_dock [11.1s]
+Finished <<< pode_delay_comp [1.65s]
 Starting >>> pode_fsm
-Finished <<< pode_fsm [11.1s]
+Finished <<< pode_dock [8.89s]
 Starting >>> pode_nav_config
-Finished <<< pode_nav_config [16.4s]
-[Processing: pode_delay_comp]
-[Processing: pode_delay_comp]
-Finished <<< pode_delay_comp [2min 55s]
+Finished <<< pode_nav_config [0.57s]
+Finished <<< pode_fsm [8.81s]
 
-Summary: 14 packages finished [13min 1s]
+Summary: 14 packages finished [40.9s]

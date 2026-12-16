@@ -87,3 +87,13 @@ pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), �
 18:40:37 pode2 남은 프로세스 0, bag 65M
 18:40:50 pode1 남은 프로세스 0, bag 61M
 18:40:50 == 내림 끝
+19:58:36 == 배포 96b5761b9c78cf8e569850656cd6e05e9d05348b → pode2 pode1
+19:59:59 pode2 빌드: Summary: 16 packages finished [45.4s] 
+20:00:00 pode1 빌드: Summary: 14 packages finished [40.9s] 
+96b5761b9c78cf8e569850656cd6e05e9d05348b: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개
+pinky@192.168.0.201 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT 96b5761b9c78cf8e569850656cd6e05e9d05348b
+pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT 96b5761b9c78cf8e569850656cd6e05e9d05348b
+20:00:06 == 배포 끝
+[pode1] IMU 점검: ok 29.219 Hz (/pode1/imu_raw) (2026-12-16 20:00:34)
+[pode2] IMU 점검: no 노드는 돌지만 imu_raw가 15 s 동안 안 나옴([INFO] [1797418819.095738909] [pode2.pinky_imu_bno055]: Initialize IMU device [0xa0] on /dev/i2c-0) (2026-12-16 20:00:34)
+[pode2] ./imu_check.sh: line 36: 27781 Aborted                 (core dumped) "$exe" --ros-args -r "__ns:=/$ns" > logs/imu_check.log 2>&1 < /dev/null 9>&-
