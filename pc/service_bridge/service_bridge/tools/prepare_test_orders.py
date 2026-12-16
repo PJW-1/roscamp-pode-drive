@@ -5,9 +5,11 @@
 # 주문 번호는 T-YYYYMMDD-NNNN(운반 건 T-…-1): 복제한 DB의 운영 주문(O-…)과 번호가 겹치지 않게 한다.
 # 브리지를 거치지 않고 DB에 바로 넣는다(접수 규칙은 웹과 같은 place_order). 끝에 작업 모드를 정지로 쓴다
 # (setup_db로 만든 DB는 seed가 RUN이라, 그 대안에서도 정지가 되게). 실패해도 정지는 쓴다.
+# 정지는 사람 없이 쓴다(updated_by NULL, admin_action 줄 없음). --account는 주문할 고객일 뿐이다.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import uuid
@@ -16,13 +18,12 @@ import psycopg
 
 from service_bridge.core.db import NORMAL_DSN_ENV, TEST_DSN_ENV
 from service_bridge.core.intake import place_order
-from service_bridge.core.run_mode import write_run_mode
+from service_bridge.core.run_mode import pause_by_tool
 from service_bridge.core.types import OrderLine, OrderRequest, PlaceError, PlaceOk
 from service_bridge.tools.clone_test_db import refuse_same_db
 from service_bridge.tools.order import parse_lines
 
 PREFIX = "T"
-VIA = "prepare_test_orders"
 
 
 def prepare(conn: psycopg.Connection, account_id: int, items: tuple[OrderLine, ...],
@@ -35,11 +36,18 @@ def prepare(conn: psycopg.Connection, account_id: int, items: tuple[OrderLine, .
             out.append(res)
             if isinstance(res, PlaceError):
                 break
-    finally:
-        with conn.transaction():
-            conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE")
-            write_run_mode(conn, "PAUSE", account_id, VIA)
+    except BaseException:
+        # 예외 중에도 정지는 해 보되, 연결이 끊겨 정지도 실패하면 처음 예외를 그대로 올린다
+        with contextlib.suppress(psycopg.Error):
+            _pause(conn)
+        raise
+    _pause(conn)
     return out
+
+
+def _pause(conn: psycopg.Connection) -> None:
+    with conn.transaction():
+        pause_by_tool(conn)
 
 
 def main(args=None) -> int:

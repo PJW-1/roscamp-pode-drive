@@ -3,12 +3,13 @@
 #         python -m service_bridge.tools.clone_test_db
 # 원본 IPONIC_DB_DSN(운영 DB), 대상 IPONIC_DB_DSN_TEST(시험 모드 DB). 대상은 지우고 다시 만든다.
 # 1. 대상 확인: 두 DSN이 같은 DB(서버 · 포트 · DB 이름)면 멈춤, 원본에 진행 중 마감이 있으면 멈춤,
-#    대상 이름이 _test로 끝나지 않으면 멈춤(setup_db와 같은 지우는 명령 막기).
+#    대상 이름이 운영 DB 이름(ifp_test, 이것도 _test로 끝남)이거나 _test로 끝나지 않으면 멈춤(지우는 명령 막기).
 # 2. 복제: 관리 DB(postgres)로 대상 DROP · CREATE(TEMPLATE template0) 뒤, 컨테이너 안 pg_dump | pg_restore.
 #    이 PC에 pg_dump가 없어 IPONIC_PG_EXEC(기본 "docker exec -i db-pg-1") 뒤에 붙여 부른다. 그래서 두 DB가
 #    그 컨테이너의 서버에 있어야 한다. 덤프는 원본에 다른 연결이 있어도 되므로 브리지가 운영 DB를 쥔 채로 된다.
 # 3. 정리(한 트랜잭션): 끝 상태가 아닌 운반 건은 취소(이력 OPERATOR_ABORT, SYSTEM), 주문 요약 다시 셈,
-#    넘기기 대기 비움, 열린 알림 닫음, 작업 모드 정지. 재고 · 원장은 건드리지 않는다(복제 시각의 운영 재고).
+#    넘기기 대기 비움, 열린 알림 닫음, 작업 모드 정지(사람 없이: updated_by NULL, admin_action 줄 없음).
+#    재고 · 원장은 건드리지 않는다(복제 시각의 운영 재고). 대상에 진행 중 마감이 복제됐으면 멈춤(다시 돌림).
 # 4. 출력: 복제 시각, 정리 건수, DEV 계정 수(0이면 경고). 실패는 0이 아닌 종료 코드.
 # DB 만들기 · 지우기에 CREATEDB가 필요해 서비스 계정이 아니라 관리 계정(postgres)으로 돌린다(Q-25).
 # C-14 뒤에는 시험 서비스 계정 GRANT를 대상 DB에 다시 적용해야 한다(이 브랜치에는 C-14가 없어 하지 않음).
@@ -24,10 +25,11 @@ import tempfile
 from collections.abc import Sequence
 
 import psycopg
+from psycopg import sql
 
 from service_bridge.core.db import TEST_DSN_ENV, db_identity, dsn_from_env, same_database
 from service_bridge.core.order_sync import recompute_order_summary
-from service_bridge.core.run_mode import write_run_mode
+from service_bridge.core.run_mode import pause_by_tool
 from service_bridge.core.transitions import TERMINAL
 from service_bridge.tools.setup_db import MAINTENANCE_DB, dsn_dbname, require_test_db
 
@@ -36,7 +38,7 @@ DEFAULT_PG_EXEC = "docker exec -i db-pg-1"
 PG_USER = "postgres"                      # 컨테이너 안에서 pg_dump · pg_restore를 부르는 DB 계정
 DUMP_TIMEOUT_SEC = 600
 LOCK_LEDGER = 7001                        # 잠금 순서(SB-05): 7001 공유 → orders → trip
-VIA = "clone_test_db"
+OPERATING_DB = "ifp_test"                 # 운영 DB 이름(설계 8장 9). _test로 끝나도 대상이 되면 안 됨
 
 
 def pg_exec_from_env() -> list[str]:
@@ -64,6 +66,14 @@ def refuse_same_db(src_dsn: str, dst_dsn: str) -> None:
                          f"({TEST_DSN_ENV}를 시험 모드 DB로 주세요)")
 
 
+def refuse_operating_db(dst_dsn: str) -> None:
+    """대상 이름이 운영 DB(ifp_test)면 SystemExit. 붙지 않고 DSN(과 pg_service)만 읽는다.
+    두 환경 변수를 바꿔 주면 운영 DB도 _test로 끝나 다른 검사를 모두 지나므로 이름으로 먼저 막는다."""
+    if dsn_dbname(dst_dsn) == OPERATING_DB:
+        raise SystemExit(f"clone_test_db: 대상이 운영 DB({OPERATING_DB})라 멈춤. {TEST_DSN_ENV}와 "
+                         "IPONIC_DB_DSN이 바뀌지 않았는지 보세요")
+
+
 def refuse_open_close(src_dsn: str) -> None:
     """원본에 진행 중 마감(stock_close IN_PROGRESS)이 있으면 SystemExit."""
     with psycopg.connect(src_dsn, autocommit=True) as conn:
@@ -87,8 +97,8 @@ def dump_restore(src_dsn: str, dst_dsn: str, pg_exec: list[str],
     admin = psycopg.conninfo.make_conninfo(dst_dsn, dbname=MAINTENANCE_DB)
     with psycopg.connect(admin, autocommit=True) as c:
         # FORCE는 대상에 남은 연결(지난 시험의 브리지 등)을 끊는다
-        c.execute(f'DROP DATABASE IF EXISTS "{dst}" WITH (FORCE)')
-        c.execute(f'CREATE DATABASE "{dst}" TEMPLATE template0')
+        c.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(dst)))
+        c.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(dst)))
     dump_cmd = [*pg_exec, "pg_dump", "-U", PG_USER, "-Fc", src]
     restore_cmd = [*pg_exec, "pg_restore", "-U", PG_USER, "-d", dst,
                    "--exit-on-error", "--single-transaction"]
@@ -157,26 +167,19 @@ def close_trips(conn: psycopg.Connection, trip_ids: Sequence[str] | None = None)
     return {"trips": len(trips), "orders": len(order_cur), "dispatch": dispatch}
 
 
-def _pause(conn: psycopg.Connection, via: str) -> None:
-    """작업 모드를 정지로(P2). 기록(admin_action)의 계정은 DEV, 없으면 ADMIN 가운데 가장 작은 번호.
-    admin_action.account_id가 NOT NULL이라 계정 없이는 기록을 남길 수 없어, 둘 다 없으면 값만 바꾼다."""
-    conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE")
-    row = conn.execute("SELECT account_id FROM account WHERE role IN ('DEV', 'ADMIN') "
-                       "ORDER BY role = 'DEV' DESC, account_id LIMIT 1").fetchone()
-    if row is not None:
-        write_run_mode(conn, "PAUSE", row[0], via)
-    else:
-        conn.execute("UPDATE run_state SET run_mode = 'PAUSE', updated_by = NULL WHERE id = 1")
-
-
 def cleanup(conn: psycopg.Connection) -> dict:
     """복제한 운영 진행 건을 한 트랜잭션에서 끝낸다. {"trips", "orders", "dispatch", "alerts"} 건수."""
     with conn.transaction():
+        # 원본 검사와 덤프 사이에 시작된 마감이 복제됐으면 멈춘다(되돌림). 다시 돌리면 원본 검사가 막는다
+        row = conn.execute("SELECT close_id FROM stock_close WHERE status = 'IN_PROGRESS'").fetchone()
+        if row is not None:
+            raise SystemExit(f"clone_test_db: 복제한 DB에 진행 중 마감(close_id {row[0]})이 있어 멈춤. "
+                             "운영 DB의 마감을 끝내거나 취소한 뒤 다시 돌리세요")
         out = close_trips(conn)
         out["dispatch"] += conn.execute("DELETE FROM trip_dispatch").rowcount
         out["alerts"] = conn.execute(
             "UPDATE alert SET status = 'RESOLVED', resolved_at = now() WHERE status = 'OPEN'").rowcount
-        _pause(conn, VIA)
+        pause_by_tool(conn)
     return out
 
 
@@ -189,6 +192,7 @@ def main(args=None) -> int:
     dst = os.environ.get(TEST_DSN_ENV)
     if not dst:
         raise SystemExit(f"clone_test_db: {TEST_DSN_ENV}가 없습니다. 예: {TEST_DSN_ENV}=service=ifp_mode_test")
+    refuse_operating_db(dst)      # 가장 먼저: 어느 DB에도 붙기 전에
     try:
         refuse_same_db(src, dst)
         refuse_open_close(src)

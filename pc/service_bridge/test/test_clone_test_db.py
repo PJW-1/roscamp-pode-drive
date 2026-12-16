@@ -15,6 +15,7 @@ from service_bridge.tools.clone_test_db import (
     dump_restore,
     pg_exec_from_env,
     refuse_open_close,
+    refuse_operating_db,
     refuse_same_db,
 )
 from service_bridge.tools.seed import seed
@@ -93,8 +94,9 @@ def test_cleanup_result(conn, seeded):
     assert conn.execute("SELECT count(*) FROM alert WHERE status = 'OPEN'").fetchone()[0] == 0
     assert conn.execute("SELECT count(*) FROM alert WHERE resolved_at IS NULL").fetchone()[0] == 0
     assert conn.execute("SELECT run_mode FROM run_state").fetchone()[0] == "PAUSE"
-    assert conn.execute("SELECT payload->>'via' FROM admin_action "
-                        "WHERE action = 'SERVICE_PAUSE'").fetchone()[0] == "clone_test_db"
+    # 정지는 사람 없이: 기록 줄 없음, updated_by NULL
+    assert conn.execute("SELECT count(*) FROM admin_action").fetchone()[0] == 0
+    assert conn.execute("SELECT updated_by FROM run_state").fetchone()[0] is None
     assert conn.execute("SELECT product_id, stock_qty FROM product ORDER BY 1").fetchall() == stock
     hist = conn.execute(
         "SELECT trip_id, from_status, reason, actor FROM status_history "
@@ -156,3 +158,63 @@ def test_dump_restore_failure_exits(test_db, test_db2):
     # 덤프 · 복원 명령이 실패하면 0이 아닌 종료(SystemExit). 대상은 빈 DB로 남는다
     with pytest.raises(SystemExit, match="pg_dump 실패"):
         dump_restore(_dsn(test_db), _dsn(test_db2), ["false"])
+
+
+# ---- 운영 DB 막기 · _test 아닌 대상 · 복제된 진행 중 마감 (검토 1차) ----
+def test_refuse_operating_db_by_name():
+    for dsn in ("dbname=ifp_test", "host=127.0.0.1 port=55432 dbname=ifp_test user=postgres"):
+        with pytest.raises(SystemExit, match="운영 DB"):
+            refuse_operating_db(dsn)
+    refuse_operating_db("dbname=ifp_mode_test")
+
+
+def test_main_refuses_operating_target_before_connecting(test_db, monkeypatch):
+    # 두 변수가 바뀐 경우: 대상이 운영 DB 이름이면 어느 DB에도 붙기 전에 멈춘다
+    def boom(*_a, **_k):
+        raise AssertionError("붙거나 지우면 안 됨")
+    for name in ("refuse_same_db", "refuse_open_close", "dump_restore", "db_identity"):
+        monkeypatch.setattr(clone_test_db, name, boom)
+    monkeypatch.setenv("IPONIC_DB_DSN", _dsn(test_db))
+    monkeypatch.setenv("IPONIC_DB_DSN_TEST", "host=127.0.0.1 port=1 dbname=ifp_test")
+    monkeypatch.setenv("IPONIC_PG_EXEC", "false")
+    with pytest.raises(SystemExit, match="운영 DB"):
+        clone_test_db.main([])
+
+
+def test_main_refuses_non_test_target_and_keeps_data(test_db, test_db2, monkeypatch):
+    # 시험 틀의 t_ DB는 _test로 끝나지 않는다: 지우기 전에 멈추고 대상 데이터는 그대로
+    with psycopg.connect(_dsn(test_db2), autocommit=True) as c:
+        seed(c)
+    monkeypatch.setenv("IPONIC_DB_DSN", _dsn(test_db))
+    monkeypatch.setenv("IPONIC_DB_DSN_TEST", _dsn(test_db2))
+    monkeypatch.setenv("IPONIC_PG_EXEC", "false")
+    with pytest.raises(SystemExit, match="_test로 끝나지 않아"):
+        clone_test_db.main([])
+    with psycopg.connect(_dsn(test_db2), autocommit=True) as c:
+        assert c.execute("SELECT count(*) FROM account").fetchone()[0] == 3
+
+
+def test_cleanup_stops_on_copied_open_close(conn, seeded):
+    _order(conn, seeded, "key-1")
+    _start_close(conn, seeded["accounts"]["admin"])
+    with pytest.raises(SystemExit, match="다시 돌리세요"):
+        cleanup(conn)
+    # 되돌려져 아무것도 바뀌지 않음
+    assert conn.execute("SELECT count(*) FROM trip WHERE status = 'RECEIVED'").fetchone()[0] == 1
+    assert conn.execute("SELECT run_mode FROM run_state").fetchone()[0] == "RUN"
+
+
+def test_prepare_unknown_account_still_pauses(test_db, monkeypatch, capsys):
+    from service_bridge.tools import prepare_test_orders
+    dsn = _dsn(test_db)
+    with psycopg.connect(dsn, autocommit=True) as c:
+        seeded = seed(c)
+        assert c.execute("SELECT run_mode FROM run_state").fetchone()[0] == "RUN"
+    monkeypatch.delenv("IPONIC_DB_DSN", raising=False)
+    monkeypatch.setenv("IPONIC_DB_DSN_TEST", dsn)
+    pid = seeded["products"]["mentos"]
+    assert prepare_test_orders.main(["--account", "99999", "--items", f"{pid}:1"]) == 1
+    assert "UNKNOWN_ACCOUNT" in capsys.readouterr().err
+    with psycopg.connect(dsn, autocommit=True) as c:
+        assert c.execute("SELECT run_mode, updated_by FROM run_state").fetchone() == ("PAUSE", None)
+        assert c.execute("SELECT count(*) FROM admin_action").fetchone()[0] == 0

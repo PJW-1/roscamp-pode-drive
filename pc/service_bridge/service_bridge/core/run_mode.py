@@ -66,6 +66,18 @@ def write_run_mode(conn: psycopg.Connection, mode: str, account_id: int | None, 
     return before
 
 
+def pause_by_tool(conn: psycopg.Connection) -> bool:
+    """사람 없이 도구가 작업 모드를 정지로 쓴다(시험 DB 준비 도구, 7회차 C-15 설계 3-5). 바뀌었으면 True.
+
+    부르는 쪽 트랜잭션 안에서 부른다. `run_state FOR UPDATE` 뒤 값이 정지가 아닐 때만 바꾸고
+    `updated_by`는 NULL(사람이 쓰지 않음, order_db.sql run_state 주석). admin_action 줄은 남기지 않는다:
+    기록은 누른 사람의 것이고, 도구의 흔적은 도구 출력("작업 모드 정지")이다.
+    """
+    conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE")
+    return conn.execute("UPDATE run_state SET run_mode = 'PAUSE', updated_by = NULL "
+                        "WHERE id = 1 AND run_mode <> 'PAUSE'").rowcount > 0
+
+
 def set_run_mode(conn: psycopg.Connection, mode: str, account_id: int, key: str, *,
                  switching: Callable[[], bool] = lambda: False) -> RunModeOut | PlaceError:
     """작업 모드를 바꾸고 admin_action 한 줄을 남긴다. 트랜잭션은 여기서 연다.
