@@ -173,10 +173,11 @@ def main():
     ap.add_argument("--scenes", nargs="+", default=list(SCENES), choices=list(SCENES))
     ap.add_argument("--seeds", type=span, default=span("101-120"))
     ap.add_argument("--s0-seeds", type=span, default=None)
+    ap.add_argument("--cells", nargs="+", default=list(CELLS), choices=list(CELLS))
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--out", default="final")
     args = ap.parse_args()
-    tasks = [(s, c, seed) for s in args.scenes for c in CELLS
+    tasks = [(s, c, seed) for s in args.scenes for c in args.cells
              for seed in ((args.s0_seeds or args.seeds) if s == "S0" else args.seeds)]
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         runs = list(pool.map(run, tasks))
