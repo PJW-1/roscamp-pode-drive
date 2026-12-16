@@ -457,8 +457,8 @@ class PhonyNode(Node):
         if run.stopped:
             return self._stop_reason(job) or REASON_CANCELED, seen
         if run.arm_in_use:
-            self.get_logger().error("다른 프로그램이 팔을 쓰고 있어 움직이지 않았습니다. "
-                                    "상자 세우기용 Pi 중계가 켜져 있으면 끄세요")
+            self.get_logger().error("다른 프로그램이 팔을 쓰고 있거나 팔을 홈이 아닌 곳에 두어 움직이지 않았습니다. "
+                                    "이유는 위의 [PHONY_ARM_IN_USE] 줄에 있습니다")
             return NOT_READY, seen
         if run.code != 0:
             self.get_logger().error(f"{script} 실패: 종료 코드 {run.code}, 단계 {sorted(seen)}")

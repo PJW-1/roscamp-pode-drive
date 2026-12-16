@@ -43,7 +43,7 @@ PC 노드가 Pi(`jetcobot@192.168.0.80`)에 ssh로 `phony/pi_scripts/*.py`를 �
 - `TODO(SH-T7)`: `put_empty`는 Pode 위에서 그리퍼를 연 순간을 완료로 본다. 원본에 빠지는 동작이 없어 팔이 Pode 위에 남는다.
 - SH-T1: 한 번에 두 단계를 하면 관제 `swap_timeout_s` 60 s를 넘을 수 있다(입고 이동 속도 15, 이동마다 최대 45 s).
 - 1단 바구니 관절각은 아직 측정 전이다(`swap_node.py` `STACK_POSES`).
-- `/arm_ship/stand_box`는 열지 않는다(SH-S6). 강화학습 상자 세우기는 `feat/phony-stand-box`에서 이 비상정지 구조 위에 붙인다.
+- `/arm_ship/stand_box`는 열지 않는다(SH-S6). 강화학습 상자 세우기는 별도 노드(`arm/arm_stand_box`)가 열고 fleet이 직접 부른다. 이 패키지와는 아래 잠금 파일로만 이어진다.
 
 ## 빌드 · 실행
 
@@ -86,8 +86,8 @@ cd ~/phony_ws && source ~/phody_fleet_ws/install/setup.bash && colcon build --sy
 
 ## 팔을 쓰는 프로그램은 한 번에 하나
 
-Pi 스크립트는 팔에 연결하기 전에 `phony/pi_scripts/guard.py`로 잠금 파일(`arm_lock_file`)을 잡고, 팔 포트를 연 다른 프로그램이 있는지도 본다. 있으면 움직이지 않고 끝난다.
-상자 세우기용 Pi 중계는 5 s 동안 명령이 없으면 팔을 세우는 watchdog이 있어, 켜 둔 채 교환하면 교환이 도중에 끊긴다. **세우기가 끝나면 중계를 꺼야 교환이 된다.** 다른 사용자 계정으로 켠 프로그램의 포트는 보이지 않으므로 Pi에서는 같은 계정을 쓴다.
+Pi 스크립트는 팔에 연결하기 전에 `phony/pi_scripts/guard.py`로 잠금 파일(`arm_lock_file`)을 잡고, 팔 포트를 연 다른 프로그램이 있는지도 본다. 있으면 움직이지 않고 끝나고 교환은 `NOT_READY`다. 상자 세우기가 도는 동안이 여기에 걸린다.
+`<잠금 파일>.hold`가 있어도 같다. 상자 세우기가 팔을 상자 옆에 두고 끝났다는 표시다. **사람이 팔을 홈으로 옮긴 뒤 Pi에서 이 파일을 지워야 교환이 된다.** 다른 사용자 계정으로 켠 프로그램의 포트는 보이지 않으므로 Pi에서는 같은 계정을 쓴다.
 
 ## 시험 (가짜 로봇)
 
