@@ -140,7 +140,8 @@ def generate_launch_description():
     nav2_given = {name: FIXED.get(name) or arg(name) for name in NAV2_ARGS}
     # 녹화만 하는 IMU 노드: 이것이 끝나도 주행 묶음은 내리지 않는다
     imu = Node(package="pinky_imu_bno055", executable="main_node", name="pinky_imu_bno055",
-               namespace=ns, output="screen", condition=IfCondition(arg("imu_rec")))
+               namespace=ns, output="screen", condition=IfCondition(arg("imu_rec")),
+               sigterm_timeout="1", sigkill_timeout="1")  # launch가 스스로 내릴 때. stop.sh 쪽은 stop.sh가 본다
 
     return LaunchDescription([
         DeclareLaunchArgument("namespace", default_value="pode1"),

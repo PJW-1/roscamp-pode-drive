@@ -2435,6 +2435,10 @@ def test_no_motion_start_refuses_imu_rec(tmp_path):
     assert "NO_MOTION=1 does not take IMU_REC" in run.stdout
 
 
+def _substituted(subs):
+    return "".join(s.text for s in subs)
+
+
 def test_launch_imu_is_off_by_default_and_its_exit_does_not_stop_the_robot():
     from types import SimpleNamespace
     assert _declared_default("imu_rec") == "false"
@@ -2453,5 +2457,30 @@ def test_launch_imu_is_off_by_default_and_its_exit_does_not_stop_the_robot():
 
     assert not stops(imu)
     assert others and all(stops(a) for a in others) and stops(SimpleNamespace())
+    # launch가 스스로 내릴 때 버티는 IMU 노드를 2 s 안에 끝낸다(기본 5 + 5 s)
+    waits = [_substituted(getattr(imu, f"_ExecuteLocal__{n}_timeout")) for n in ("sigterm", "sigkill")]
+    assert waits == ["1", "1"]
     # 녹화만: 주행 쪽 launch에 넘기지 않는다
     assert "imu_rec" not in _constant("NAV2_ARGS") and "imu_rec" not in _constant("FSM_ARGS")
+
+
+def test_a_stubborn_imu_node_does_not_hold_the_stop(tmp_path):
+    pids = _stubborn_group(tmp_path, "/opt/lib/pinky_imu_bno055/main_node")
+    try:
+        t0 = time.monotonic()
+        run = _run_stop(tmp_path)
+        assert run.returncode == 0 and "stopped" in run.stdout, run.stdout + run.stderr
+        assert time.monotonic() - t0 < 6.0 and not any(_alive(p) for p in pids)
+    finally:
+        _kill_all(pids)
+
+
+def test_only_the_imu_node_is_ended_early(tmp_path):
+    pids = _stubborn_group(tmp_path, "/opt/lib/pinky_imu_bno055/main_node", "plan_keep")
+    try:
+        t0 = time.monotonic()
+        run = _run_stop(tmp_path)
+        assert run.returncode == 0 and time.monotonic() - t0 > 18.0  # 다른 노드는 전처럼 20 s를 준다
+        assert "plan_keep" in run.stdout and "main_node" not in run.stdout
+    finally:
+        _kill_all(pids)
