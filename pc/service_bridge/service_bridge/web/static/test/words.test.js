@@ -126,7 +126,8 @@ test("words: 새 명령 이름", () => {
 // 7회차 시험 모드 화면 글: 새 상수는 모두 여기 이름을 올려 검사한다(Ruling F14). 내부 이름 · 전문 용어를 쓰지 않음
 const SWITCH_WORDS = ["SWITCH_CONFIRM_TEXT", "SWITCH_CANCEL_CONFIRM_TEXT", "TEST_BANNER_TEXT", "SWITCH_MISSING_TEXT",
   "SWITCH_PHASE_TEXT", "SWITCHING_TEXT", "SWITCH_BUTTON_LABEL", "SWITCH_MODE_NAME", "SWITCH_PHASE_OTHER_TEXT",
-  "SWITCH_ERROR_TEXT", "SWITCH_UNAVAILABLE_TEXT", "SWITCH_PANEL_TEXT"];
+  "SWITCH_ERROR_TEXT", "SWITCH_UNAVAILABLE_TEXT", "SWITCH_PANEL_TEXT",
+  "SWITCH_CANCEL_BUTTON_LABEL", "SWITCH_CANCEL_ERROR_TEXT"];
 function strings(v) {   // 값 안의 글을 모두 모음(표의 키는 내부 이름일 수 있어 값만 봄)
   if (typeof v === "string") return [v];
   if (typeof v === "function") return [];
@@ -143,5 +144,7 @@ test("words: 모드 전환 화면 글에 내부 이름이 없음", () => {
   eq(words.SWITCH_CANCEL_CONFIRM_TEXT, "전환을 그만둡니다. 지금 모드 그대로 멈춤 상태로 남습니다. 확인한 뒤 [작업 시작]을 누르세요.");
   eq(words.SWITCH_PHASE_TEXT, { PAUSING: "멈추는 중", WAITING: "진행 중인 작업이 끝나기를 기다리는 중",
     SWITCHING: "기록을 바꾸는 중", CONFIRMING: "주문 처리와 로봇이 따라오는지 확인하는 중" });
+  eq(words.SWITCH_CANCEL_BUTTON_LABEL, "전환 취소");
+  eq(words.SWITCH_CANCEL_ERROR_TEXT, { NOT_CANCELLABLE: "이미 기록을 바꾸기 시작해 그만둘 수 없습니다.", NOT_SWITCHING: "그만둘 전환이 없습니다." });
   eq(words.SWITCH_BUTTON_LABEL, { TEST: "시험 모드로", NORMAL: "정상 운영으로" });
 });

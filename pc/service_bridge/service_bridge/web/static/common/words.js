@@ -352,6 +352,11 @@ export const SWITCH_UNAVAILABLE_TEXT = {
   SAME_DB: "시험용 기록이 운영 기록과 같은 곳을 가리켜 바꿀 수 없습니다. 실행 안내를 확인하세요.",
   OTHER: "시험용 기록을 쓸 수 없어 바꿀 수 없습니다. 실행 안내를 확인하세요.",
 };
+// 전환 취소 버튼 글과 409 거절 글
+export const SWITCH_CANCEL_BUTTON_LABEL = "전환 취소";
+export const SWITCH_CANCEL_ERROR_TEXT = {
+  NOT_CANCELLABLE: "이미 기록을 바꾸기 시작해 그만둘 수 없습니다.", NOT_SWITCHING: "그만둘 전환이 없습니다.",
+};
 // 전환 중 칸 글
 export const SWITCH_PANEL_TEXT = {
   title: "운영 모드 전환",

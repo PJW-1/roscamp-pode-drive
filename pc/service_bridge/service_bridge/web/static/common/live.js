@@ -11,6 +11,10 @@ export function wsUrl(loc, view, accountId) {
 }
 
 // 고객은 자기 주문, 관리자는 역할 읽기(role, 7회차 C-15 3-4)에 account_id를 붙임
+// 다시 읽기(reloadSnapshot) 주소: 관리자는 계정 없이(없는 계정이면 404로 다시 읽기가 건너뛰어짐), 고객은 계정을 붙임
+export function reloadPath(view, accountId) {
+  return snapshotPath(view, view === "admin" ? null : accountId);
+}
 export function snapshotPath(view, accountId) {
   return `/api/snapshot?view=${view}` + (accountId != null ? `&account_id=${accountId}` : "");
 }
@@ -167,7 +171,7 @@ export function createLive({ view, accountId }) {
     },
     async reloadSnapshot() {
       try {
-        const res = await fetch(apiUrl(snapshotPath(view, accountId)));
+        const res = await fetch(apiUrl(reloadPath(view, accountId)));
         const data = await readJson(res);
         if (res.ok && data) emitMsg({ type: "snapshot", ts: new Date().toISOString(), data });  // GET 본문은 봉투 없이 data 그대로
       } catch { /* 망 오류면 다음 WS 재연결의 스냅샷에 맡김 */ }

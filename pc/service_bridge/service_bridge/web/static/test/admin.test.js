@@ -6,9 +6,9 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
   closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner } from "../admin/state.js";
+  applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply } from "../admin/state.js";
 import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
-  SWITCH_CONFIRM_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, TEST_BANNER_TEXT } from "../common/words.js";
+  SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -1234,4 +1234,34 @@ test("switch: 역할별 숨김 — [시험 모드로]는 DEV, [정상 운영으�
   eq(modeButtons(modeOf("TEST", { role: "DEV", sw: swOf("WAITING", { from: "TEST", to: "NORMAL" }) })), []);
   // 숨긴 버튼은 요청도 만들지 않음
   eq(systemModeRequest(modeOf("NORMAL", { role: "ADMIN" }), "TEST", () => true), null);
+});
+
+test("switch: cancelRequest — 전환 중 · 취소 가능 · 역할이 맞을 때만, 확인 창 글", () => {
+  const w = modeOf("NORMAL", { sw: swOf("WAITING") });
+  let shown = null;
+  eq(cancelRequest(w, (t) => { shown = t; return true; }), {});
+  eq(shown, SWITCH_CANCEL_CONFIRM_TEXT);
+  eq(cancelRequest(w, () => false), null);
+  eq(cancelRequest(modeOf("NORMAL", { sw: swOf("WAITING"), role: "ADMIN" }), () => true), {});
+  // 역할 없음 · ② 밖(취소 불가) · 전환 없음
+  eq(cancelRequest(modeOf("NORMAL", { sw: swOf("WAITING"), role: null }), () => true), null);
+  eq(cancelRequest(modeOf("NORMAL", { sw: swOf("SWITCHING") }), () => true), null);
+  eq(cancelRequest(modeOf("NORMAL"), () => true), null);
+});
+
+test("switch: applyCancelReply — 202는 전환 비움, 409 둘은 사람 말, 앞 글은 지움", () => {
+  const w = { ...modeOf("NORMAL", { sw: swOf("WAITING") }), switchError: "옛 글" };
+  const ok202 = applyCancelReply(w, 202, { system_mode: "NORMAL", switching: null, canceled: true });
+  eq([ok202.switch, ok202.switchError], [null, ""]);
+  eq(applyCancelReply(w, 409, { code: "NOT_CANCELLABLE" }).switchError, "이미 기록을 바꾸기 시작해 그만둘 수 없습니다.");
+  eq(applyCancelReply(w, 409, { code: "NOT_SWITCHING" }).switchError, "그만둘 전환이 없습니다.");
+  eq(applyCancelReply(w, 409, { code: "NOT_CANCELLABLE" }).switch, w.switch);
+  eq(applyCancelReply(w, 0, null).switchError, SWITCH_ERROR_TEXT.NETWORK);
+  eq(applyCancelReply(w, 403, { code: "NOT_DEV" }).switchError, SWITCH_ERROR_TEXT.NOT_DEV);
+  eq(SWITCH_CANCEL_ERROR_TEXT.NOT_CANCELLABLE, "이미 기록을 바꾸기 시작해 그만둘 수 없습니다.");
+});
+
+test("close: 전환 중에는 [마감 시작]이 꺼짐", () => {
+  eq(closeView(modeOf("NORMAL", { sw: swOf("WAITING") })).canStart, false);
+  eq(closeView(modeOf("NORMAL")).canStart, true);
 });

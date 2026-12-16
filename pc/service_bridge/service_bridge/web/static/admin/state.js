@@ -3,7 +3,7 @@ import { adminStatusText, adminColumn, manualShipText, robotWord, productName, c
   CONFIRM_TEXT, REINSTATE_HOLD_LINE, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
   OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText,
   SWITCH_BUTTON_LABEL, SWITCH_MODE_NAME, SWITCH_CONFIRM_TEXT, TEST_BANNER_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT,
-  SWITCH_PHASE_OTHER_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT } from "../common/words.js";
+  SWITCH_PHASE_OTHER_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
@@ -567,6 +567,21 @@ export function applySystemModeReply(s, status, body) {
   return { ...s, switchError: switchErrorText(status, body) };
 }
 
+// [전환 취소]를 누른 뒤 보낼 요청. 전환 중 · 취소 가능(②)이고 ADMIN · DEV가 아니거나 확인 창에서 취소하면 null
+export function cancelRequest(s, confirmFn) {
+  const v = switchView(s);
+  if (!v || !v.canCancel || !["ADMIN", "DEV"].includes(s.role)) return null;
+  return confirmFn(SWITCH_CANCEL_CONFIRM_TEXT) ? {} : null;
+}
+
+// 202면 전환 비움(WS가 먼저 와도 같음), 409 둘은 사람 말, 그 밖은 전환 거절과 같은 글
+export function applyCancelReply(s, status, body) {
+  if (status === 202) return { ...s, switch: null, switchError: "" };
+  const code = body && body.code;
+  if (status === 409 && Object.hasOwn(SWITCH_CANCEL_ERROR_TEXT, code)) return { ...s, switchError: SWITCH_CANCEL_ERROR_TEXT[code] };
+  return { ...s, switchError: switchErrorText(status, body) };
+}
+
 // 막는 운반 건 줄의 사유 글: 마감 칸(closeView)과 같은 식
 function blockingReason(b) {
   if (!b.reason) return null;
@@ -749,7 +764,7 @@ export function closeView(s, now = Date.now()) {
   }) : [];
   return {
     phase, testNote: test ? CLOSE_TEST_TEXT : "",
-    canStart: !test && !closing(s),
+    canStart: !test && !closing(s) && !s.switch,   // 전환 중에는 서버도 마감을 막음(CLOSE_BLOCKED)
     canOpenCounting: waiting && blockers.length === 0,
     canConfirm: open && phase === "COUNTING",
     canCancel: open,

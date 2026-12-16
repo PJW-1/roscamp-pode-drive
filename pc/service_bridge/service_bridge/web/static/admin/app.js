@@ -1,13 +1,13 @@
 // ---- 관리자 현황 화면: 상태 하나를 들고, 메시지마다 state.js를 불러 다시 그림 ----
 import { readParams, openSource, makeUuid } from "../common/source.js";
-import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName, SWITCH_PANEL_TEXT } from "../common/words.js";
+import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
-  applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner } from "./state.js";
+  applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -396,6 +396,20 @@ async function onModeSwitchClick(to) {
   if (res.status === 202) source.reloadSnapshot();
 }
 
+// 전환 취소 버튼: 누를 때마다 새 키. 409(이미 시작 · 전환 없음)여도 지금 상태로 맞춤
+let cancelSending = false;
+async function onSwitchCancelClick() {
+  if (!source || cancelSending || accountId === null) return;
+  if (!cancelRequest(s, (text) => window.confirm(text))) return;
+  cancelSending = true;
+  render();
+  const res = await source.cancelSystemMode({ account_id: accountId }, makeUuid(globalThis.crypto));
+  cancelSending = false;
+  s = applyCancelReply(s, res.status, res.body);
+  render();
+  if (res.status === 202 || res.status === 409) source.reloadSnapshot();
+}
+
 // 역할 읽기: 열 때와 WS가 다시 붙을 때마다 한 번(관리자 WS는 계정을 보지 않아, 전환으로 DB가 바뀌어도
 // 지금 DB의 역할을 다시 읽음). 망 오류면 지난 역할 그대로(다음 연결 때 다시 읽음). 늦게 온 앞 읽기는 버림
 let roleSeq = 0;
@@ -432,7 +446,12 @@ function renderModeSwitch() {
   rows.append(...v.rows.map(r => h("li", null, [SWITCH_PANEL_TEXT.trip(r.tripId), r.statusText, r.reasonText].filter(Boolean).join(" · "))));
   const missing = h("ul", v.stuck ? "cl-blockers sw-stuck" : "cl-blockers");
   missing.append(...v.missingTexts.map(t => h("li", null, t)));
-  $("switch-panel").replaceChildren(h("div", "cl-status", `${v.fromTo} · ${v.phaseText}`), rows, missing);
+  const cancel = h("button", "btn-switch", SWITCH_CANCEL_BUTTON_LABEL);
+  cancel.type = "button";
+  cancel.hidden = !cancelRequest(s, () => true);
+  cancel.disabled = !gotState || accountId === null || cancelSending;
+  cancel.onclick = onSwitchCancelClick;
+  $("switch-panel").replaceChildren(h("div", "cl-status", `${v.fromTo} · ${v.phaseText}`), rows, missing, cancel);
 }
 
 
