@@ -303,9 +303,10 @@ done
 
 # 5. PROFILE(demo_1214.conf)
 go full PROFILE="$here/demo_1214.conf"
-check "demo_1214.conf(12-15 값): dock_front true, 노드 도킹, 청소 도킹 · 길 다리 · 주차 건너뜀 켬, 기다림 근처 0, ETA rpp, 가장자리 0, 원호 0, 도크 출구 고침 · clean_avoid 켬, 가짜 팔 기본(rc $rc)" \
+check "demo_1214.conf(12-16 값): 청소 Nav2 우회 · 줄 끝 남기기 · 구간 기억 켬, dock_front true, 노드 도킹, 청소 도킹 · 길 다리 · 주차 건너뜀 켬, 기다림 근처 0, ETA rpp, 가장자리 0, 원호 0, 도크 출구 고침 · clean_avoid 켬, 가짜 팔 기본(rc $rc)" \
   "$(started && [ "$(key dock_front)" = true ] && [ "$(key clean_edge_every)" = 0 ] && [ "$(key clean_edge_corner_radius_m)" = 0 ] \
      && [ "$(key dock_exit_replan)" = true ] && [ "$(key clean_avoid)" = true ] && [ "$(key clean_home_dock)" = true ] \
+     && [ "$(key clean_nav2_avoid)" = true ] && [ "$(key clean_trim_parked)" = true ] && [ "$(key clean_avoid_remember)" = true ] \
      && [ "$(key clean_route_legs)" = true ] && [ "$(key clean_skip_parked)" = true ] && [ "$(key clean_wait_near_m)" = 0 ] && [ "$(key eta_profile)" = rpp ] \
      && has 'dock_node_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
 go full PROFILE="$here/demo_1214.conf" CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12 CLEAN_AVOID=false FAKE_ARMS=none
