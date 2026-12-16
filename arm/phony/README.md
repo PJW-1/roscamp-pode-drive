@@ -87,7 +87,21 @@ cd ~/phony_ws && source ~/phody_fleet_ws/install/setup.bash && colcon build --sy
 ## 팔을 쓰는 프로그램은 한 번에 하나
 
 Pi 스크립트는 팔에 연결하기 전에 `phony/pi_scripts/guard.py`로 잠금 파일(`arm_lock_file`)을 잡고, 팔 포트를 연 다른 프로그램이 있는지도 본다. 있으면 움직이지 않고 끝나고 교환은 `NOT_READY`다. 상자 세우기가 도는 동안이 여기에 걸린다.
-`<잠금 파일>.hold`가 있어도 같다. 상자 세우기가 팔을 상자 옆에 두고 끝났다는 표시다. **사람이 팔을 홈으로 옮긴 뒤 Pi에서 이 파일을 지워야 교환이 된다.** 다른 사용자 계정으로 켠 프로그램의 포트는 보이지 않으므로 Pi에서는 같은 계정을 쓴다.
+`<잠금 파일>.hold`가 있어도 같다. 상자 세우기가 팔을 상자 옆에 두고 끝났다는 표시다. **사람이 팔을 HOME으로 옮기고 `ros2 run phony arm_home`으로 확인해야 교환이 된다.** 다른 사용자 계정으로 켠 프로그램의 포트는 보이지 않으므로 Pi에서는 같은 계정을 쓴다.
+
+## HOME에서 시작하고 HOME으로 돌아오기 (`return_home`, 기본 꺼짐)
+
+**복귀 경로를 실물에서 검증하기 전에는 켜지 않는다.** 켜면 출고 · 입고 단계마다 아래대로 한다. HOME은 모든 관절 0도다.
+
+| 때 | 동작 |
+|---|---|
+| 시작 | HOME(오차 `home_tolerance_deg`)이 아니면 움직이지 않고 `NOT_READY` |
+| 정상 종료 | HOME에 돌아가 멈춘 것을 확인한 뒤 끝. 두 단계를 한 번에 하면 사이에도 HOME에 간다 |
+| 실패 · 취소 · 비상정지 · 끊김 · 복귀 실패 | 돌아가지 않고 그 자리에 멈춤. `ERROR`와 Pi의 `.hold`가 남아 다음 작업을 막음 |
+
+- `put_empty_done`은 팔이 HOME에 온 뒤에만 `true`다. 관제가 이 값을 보고 Pode를 출발시키기 때문이다(SH-T7). `took_full`은 내려놓았으면 복귀에 실패해도 `true`다.
+- 거칠 자세는 `swap_node.py`의 `TAKE_FULL_HOME_VIA` · `PUT_EMPTY_HOME_VIA`다. **아직 후보 값이다.**
+- 막힌 것을 풀 때: 팔 주변을 확인하고 `ros2 run phony arm_home`(확인만) 또는 `arm_home --move`(HOME으로 바로 움직임, 사람이 보면서). 그 뒤 `ERROR`면 락 해제 → 잠금.
 
 ## 시험 (가짜 로봇)
 

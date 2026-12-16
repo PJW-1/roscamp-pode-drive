@@ -48,6 +48,7 @@ from phony import remote
 from phony.admin import MODES, NOT_STOPPED, UNKNOWN_TARGET, AdminState, Reply
 from phony.contract import load_contract, to_ros_qos
 from phony.estop import RELEASED, STOPPED, EstopGate
+from phony.inbound_poses import PINKY_ABOVE
 
 # ---- 사유 코드 (contract reason_codes에 있는 이름만, IR-05) ----
 REASON_CANCELED = SwapBasket.Result.REASON_CANCELED   # "CANCELED"
@@ -80,6 +81,10 @@ STACK_POSES = {
 }
 AMR_PLACE = [14.06, -38.67, -106.25, 53.87, 11.25, 105.99]   # Pode 위 빈 바구니 놓는 자리
 
+# ---- HOME으로 돌아가기 전에 거칠 관절각 (return_home: true일 때만). 실물 검증 전의 후보 값이다 ----
+TAKE_FULL_HOME_VIA = []                # 출고대 위(OUTBOUND_ABOVE)에서 바로
+PUT_EMPTY_HOME_VIA = [PINKY_ABOVE]     # Pode 위에서 곧장 위로 빠진 뒤(입고 시험 도구와 같은 자세)
+
 
 @dataclass
 class Job:
@@ -87,6 +92,7 @@ class Job:
     handle: object
     stop_count: int               # 받은 때의 비상정지 번호 (estop.py)
     maybe_moving: bool = False    # 팔이 섰다는 답을 받지 못한 채 끝남
+    away: bool = False            # HOME이 아닌 곳에서 끝남 (return_home일 때만)
 
 
 class PhonyAdmin(AdminState):
@@ -137,6 +143,10 @@ class PhonyNode(Node):
         self.estop_required = bool(self.declare_parameter("estop_required", True).value)
         self.arm_lock_file = self.declare_parameter(
             "arm_lock_file", "/tmp/jetcobot_serial.lock").value
+        # true면 단계마다 HOME에서 시작하고 HOME을 확인한 뒤 끝낸다(home.py). 실물에서 경로를 검증하기 전에는 false
+        self.return_home = bool(self.declare_parameter("return_home", False).value)
+        self.home = {"tolerance_deg": float(self.declare_parameter("home_tolerance_deg", 5.0).value),
+                     "speed": int(self.declare_parameter("home_speed", 15).value)}
         self.unfinished_file = Path(str(self.declare_parameter(
             "unfinished_file", "~/.local/state/iponic/phony_unfinished").value)).expanduser()
         if self.arm_id != "arm_ship":
@@ -373,7 +383,7 @@ class PhonyNode(Node):
             stopped = self._estop.blocks(job.stop_count)   # 마지막 동작을 끝낸 순간에 온 비상정지도 여기서 걸린다
             if self._estop.engaged:
                 pass                            # ESTOP 유지. 정리 필요 여부는 정지를 받을 때 적었다
-            elif fault or job.maybe_moving or stopped:
+            elif fault or job.maybe_moving or job.away or stopped:
                 # 멈추는 사이에 해제가 먼저 온 경우도 여기다: 도중에 멈췄으므로 사람이 정리한다.
                 self._state, self._detail = ArmState.STATE_ERROR, ARM_FAULT
             else:
@@ -385,6 +395,9 @@ class PhonyNode(Node):
             self.get_logger().warning(
                 "팔이 멈췄다는 답을 받지 못했습니다. 멈춘 것을 눈으로 확인하기 전에는 팔에 다가가지 마세요. "
                 "확인한 뒤 락 해제 → 잠금으로 풀 때까지 새 작업을 받지 않습니다")
+        elif job.away:
+            self.get_logger().warning("팔이 HOME이 아닌 곳에 있습니다. 자동으로 돌아가지 않습니다. 확인한 뒤 "
+                                      "ros2 run phony arm_home으로 HOME을 확인하고 락 해제 → 잠금으로 푸세요")
         return REASON_ESTOP if stopped else reason
 
     @staticmethod
@@ -435,8 +448,8 @@ class PhonyNode(Node):
         self._finish(handle, success, reason)
         return result
 
-    def _run_pi(self, job, script, python, params, stage_handlers):
-        """Pi 스크립트 실행. 돌려주는 값: (실패 사유 또는 "", 본 단계 표시들)."""
+    def _run_pi(self, job, script, python, params, stage_handlers, home_via):
+        """Pi 스크립트 실행. 돌려주는 값: (실패 사유 또는 "", 본 단계 표시들. HOME을 확인했으면 "HOME"도)."""
         seen = set()
         reason = self._stop_reason(job)        # 팔을 움직이기 직전에 한 번 더
         if reason:
@@ -452,13 +465,21 @@ class PhonyNode(Node):
                         self._holding, self._gripper = stage_handlers[stage]
 
         params = dict(params, port=self.robot_port, baud=self.robot_baud, lock_file=self.arm_lock_file)
+        if self.return_home:
+            params["home"] = dict(self.home, via=home_via)
         run = remote.run(self.robot_host, python, script, params, on_line, lambda: self._should_stop(job))
         job.maybe_moving = run.maybe_moving
+        job.away = self.return_home and run.moved and not run.home
+        if run.home:
+            seen.add("HOME")
         if run.stopped:
             return self._stop_reason(job) or REASON_CANCELED, seen
         if run.arm_in_use:
             self.get_logger().error("다른 프로그램이 팔을 쓰고 있거나 팔을 홈이 아닌 곳에 두어 움직이지 않았습니다. "
                                     "이유는 위의 [PHONY_ARM_IN_USE] 줄에 있습니다")
+            return NOT_READY, seen
+        if run.not_home:
+            self.get_logger().error("팔이 HOME이 아니라서 움직이지 않았습니다. ros2 run phony arm_home으로 확인하세요")
             return NOT_READY, seen
         if run.code != 0:
             self.get_logger().error(f"{script} 실패: 종료 코드 {run.code}, 단계 {sorted(seen)}")
@@ -475,7 +496,7 @@ class PhonyNode(Node):
         reason, seen = self._run_pi(job, "take_full.py", self.take_full_python, {}, {
             "FULL_PICKED": (True, ArmState.GRIPPER_CLOSED),
             "FULL_PLACED": (False, ArmState.GRIPPER_OPEN),
-        })
+        }, TAKE_FULL_HOME_VIA)
         placed = "FULL_PLACED" in seen
         if not reason and not placed:
             self.get_logger().error(f"take_full 실패: 끝까지 했지만 단계 {sorted(seen)}")
@@ -519,10 +540,10 @@ class PhonyNode(Node):
         reason, seen = self._run_pi(job, "put_empty.py", self.put_empty_python, params, {
             "EMPTY_PICKED": (True, ArmState.GRIPPER_CLOSED),
             "EMPTY_PLACED": (False, ArmState.GRIPPER_OPEN),
-        })
-        # TODO(SH-T7): 지금은 Pode 위에서 그리퍼를 연 순간을 완료로 본다(원본 동작). 팔이 Pode 경로를
-        # 비운 뒤에 put_empty_done을 보내야 하는지 정해지면 put_empty.py에 빠지는 동작을 더한다.
-        placed = "EMPTY_PLACED" in seen
+        }, PUT_EMPTY_HOME_VIA)
+        # 관제는 put_empty_done을 받으면 Pode를 출발시킨다. return_home이면 팔이 Pode 위를 떠나 HOME에 멈춘 뒤에만
+        # true로 한다. 아니면 원본처럼 Pode 위에서 그리퍼를 연 순간을 완료로 본다 (SH-T7).
+        placed = "EMPTY_PLACED" in seen and (not self.return_home or "HOME" in seen)
         if not reason and not placed:
             self.get_logger().error(f"put_empty 실패: 끝까지 했지만 단계 {sorted(seen)}")
             reason = PICK_FAILED
