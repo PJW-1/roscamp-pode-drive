@@ -4,12 +4,13 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 
-from pode_fsm.backup import OBSTACLE_BEHIND, CancelBackUp, reason_of
+from pode_fsm.backup import NAV2_COLLISION_AHEAD, CancelBackUp
 from pode_fsm.nav_goal import NavGoal
 from pode_fsm.plan_retry import BACK_UP, GIVE_UP, WAIT
 from pode_fsm.records import Recovery
 from pode_fsm.yield_nav import PENDING
 
+BACKUP_STEP_M, BACKUP_MIN_M = 0.02, 0.04  # 거절되면 줄이는 폭과 가장 짧은 후진
 STOOD_M = 0.01  # 이보다 덜 움직였으면 후진을 시작도 못 한 것
 
 
@@ -48,11 +49,10 @@ class PlanRetryMoves:
     def _plan_backup_shorter(self, r: Recovery, outcome: str, code: int, now: float,
                              pose) -> list | None:
         """다시 청할 후진 명령. 조금이라도 물러났거나 더 줄일 수 없으면 None."""
-        left = r.backup_m - self.p.plan_fail_backup_step_m
-        if (reason_of(outcome, code) != OBSTACLE_BEHIND or pose is None or r.backup_from is None
-                or math.dist(pose[:2], r.backup_from) >= STOOD_M
-                or self.p.plan_fail_backup_step_m <= 0.0
-                or left < self.p.plan_fail_backup_min_m - 1e-9):
+        left = r.backup_m - BACKUP_STEP_M
+        if (outcome != "aborted" or code != NAV2_COLLISION_AHEAD or left < BACKUP_MIN_M - 1e-9
+                or pose is None or r.backup_from is None
+                or math.dist(pose[:2], r.backup_from) >= STOOD_M):
             return None
         r.backup_m = left
         return self._nav_backup(r, now)

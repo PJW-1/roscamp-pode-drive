@@ -167,9 +167,10 @@ def test_a_backup_that_stopped_on_the_way_is_enough():
     assert [type(c).__name__ for c in refuse(rig, back)] == ["SendNavGoal"]
 
 
-def test_a_backup_that_failed_for_another_reason_is_not_asked_shorter():
+@pytest.mark.parametrize("code", [0, 106, 711])
+def test_a_backup_that_failed_for_another_reason_is_not_asked_shorter(code):
     rig, back = backing()
-    assert [type(c).__name__ for c in refuse(rig, back, 711)] == ["SendNavGoal"]
+    assert [type(c).__name__ for c in refuse(rig, back, code)] == ["SendNavGoal"]
 
 
 def test_a_backup_without_an_answer_is_cancelled_and_the_goal_sent_again():
