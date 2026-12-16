@@ -44,8 +44,7 @@ def template_db() -> str:
     return TEMPLATE
 
 
-@pytest.fixture
-def test_db(template_db):
+def _copy_db(template_db):
     name = f"t_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(DSN, autocommit=True) as c:
         c.execute(f"CREATE DATABASE {name} TEMPLATE {template_db}")
@@ -55,10 +54,34 @@ def test_db(template_db):
 
 
 @pytest.fixture
+def test_db(template_db):
+    yield from _copy_db(template_db)
+
+
+@pytest.fixture
+def test_db2(template_db):
+    """둘째 시험 DB(같은 틀에서 따로 복사). 모드별 DB 두 개를 흉내 낸다 (TM-04)."""
+    yield from _copy_db(template_db)
+
+
+@pytest.fixture
 def pool(test_db):
     p = make_pool(_dsn(test_db))
     yield p
     p.close()
+
+
+@pytest.fixture
+def pool2(test_db2):
+    p = make_pool(_dsn(test_db2))
+    yield p
+    p.close()
+
+
+@pytest.fixture
+def conn2(test_db2):
+    with psycopg.connect(_dsn(test_db2), autocommit=True) as c:
+        yield c
 
 
 @pytest.fixture

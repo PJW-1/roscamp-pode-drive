@@ -353,3 +353,19 @@ def test_row_capped_by_in_flight_is_not_labelled_no_service(spin, pool, conn, se
                           "and data->>'request_id' = %s", (keys[-1],)).fetchone()[0]
     assert detail == "기다리는 명령이 많아 창 안에 보내지 못함"
     assert len(fleet.received) == command_sender.MAX_IN_FLIGHT
+
+
+# ---- DB 쥐개: 줄을 읽은 DB에 답 쓰기 (TM-04, 설계 3-2 P7) ----
+def test_row_records_reply_in_db_it_was_read_from(spin, pool, pool2, conn, conn2, seeded):
+    from service_bridge.core.db import DbBundle, DbHolder
+    key, trip = _place(conn, seeded)
+    fleet = FakeFleet(delay=1.0)
+    db = DbHolder.fixed(pool, pool, pool.conninfo)
+    bridge = BridgeNode(db, parameter_overrides=[Parameter("mode", value="NORMAL")])
+    spin(fleet.node, bridge)
+    assert _until(lambda: fleet.received == [("force_partial", key, trip)], 8)
+    db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))  # 답은 1초 뒤
+    assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 5)
+    assert conn2.execute("select count(*) from admin_action").fetchone()[0] == 0
+    time.sleep(1.2)
+    assert fleet.received == [("force_partial", key, trip)]

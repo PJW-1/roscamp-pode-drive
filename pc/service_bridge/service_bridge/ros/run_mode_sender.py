@@ -7,12 +7,12 @@ from typing import Any
 
 from fleet_core.common.comm_log import NULL_COMM_LOG
 from fleet_interfaces.srv import SetRunMode
-from psycopg_pool import ConnectionPool
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.node import Node
 
 from service_bridge.core.central_watch import CentralWatch
 from service_bridge.core.close import record_acks
+from service_bridge.core.db import DbHolder
 from service_bridge.core.run_mode import RunModeSync, read_run_mode
 
 TICK_SEC = 1.0           # DB를 읽는 주기
@@ -22,13 +22,14 @@ DB_TIMEOUT_SEC = 0.2     # 풀에서 연결을 기다리는 한도
 
 
 class RunModeSender:
-    """상태는 한 콜백 그룹 안(_tick · _fast)에서만 바꾼다. done 콜백과 wake()는 가드 조건만 울린다."""
+    """상태는 한 콜백 그룹 안(_tick · _fast)에서만 바꾼다. done 콜백과 wake()는 가드 조건만 울린다.
+    DB는 1 s 확인마다 쥐개에서 한 번 읽은 묶음으로 읽고 쓴다(P7)."""
 
-    def __init__(self, node: Node, pool: ConnectionPool, contract, watch: CentralWatch,
+    def __init__(self, node: Node, db: DbHolder, contract, watch: CentralWatch,
                  on_run_mode: Callable[[str, bool], None] | None = None, *, comm=NULL_COMM_LOG):
         self._node = node
         self._comm = comm
-        self._pool = pool
+        self._db = db
         self._contract = contract
         self._watch = watch
         self._on_run_mode = on_run_mode
@@ -58,12 +59,17 @@ class RunModeSender:
         if self._guard is not None:
             self._guard.trigger()
 
+    def is_applied(self, want: str) -> bool:
+        """지금 central(boot_id)이 작업 모드 want를 받았는가. 전환 절차가 정지 반영을 볼 때 쓴다."""
+        return self._sync.is_applied(self._watch.current_boot_id(), want)
+
     # ---- 1 s 확인: DB를 읽고 보낼지 정한다 ----
     def _tick(self) -> None:
         try:
             self._collect()
+            pool = self._db.current().bundle.bridge_pool
             try:
-                with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+                with pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                     self._want = read_run_mode(conn)
                     self._record_acks(conn)
             except Exception as e:  # 지난 값을 그대로 쓴다. 한 번도 못 읽었으면 보내지 않는다

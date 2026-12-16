@@ -18,7 +18,7 @@ from fleet_interfaces.srv import (  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy  # noqa: E402
-from service_bridge.core.db import make_pool  # noqa: E402
+from service_bridge.core.db import DbBundle, DbHolder, make_pool  # noqa: E402
 from service_bridge.ros.bridge_node import BridgeNode  # noqa: E402
 from service_bridge.tools.trips import insert_trip  # noqa: E402
 
@@ -193,3 +193,40 @@ def test_no_servers_until_db_ready(spin):
         assert "/bridge/hello" not in services
     finally:
         dead.close(timeout=1.0)
+
+
+# ---- /system/mode 다시 내기 (TM-04, 설계 3-2) ----
+def test_publish_mode_sends_current_mode(spin, pool, pool2):
+    db = DbHolder.fixed(pool, pool, pool.conninfo)
+    bridge = BridgeNode(db, parameter_overrides=_mode("NORMAL"))
+    peer = rclpy.create_node("bridge_test_mode_peer")
+    modes = []
+    qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                     durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    peer.create_subscription(SystemMode, "/system/mode", lambda m: modes.append(m.mode), qos)
+    spin(bridge, peer)
+    deadline = time.monotonic() + 5
+    while modes != ["NORMAL"] and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert modes == ["NORMAL"] and bridge.mode == "NORMAL"
+    db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))
+    assert bridge.mode == "TEST"
+    bridge.publish_mode()
+    bridge.publish_mode()  # 같은 값이어도 낸다(P3)
+    deadline = time.monotonic() + 5
+    while len(modes) < 3 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert modes == ["NORMAL", "TEST", "TEST"]
+
+
+def test_bridge_node_takes_holder_and_starts_it(ros, test_db, test_db2):
+    from conftest import _dsn
+    db = DbHolder({"NORMAL": _dsn(test_db), "TEST": _dsn(test_db2)})
+    bridge = BridgeNode(db, parameter_overrides=_mode("TEST"))
+    try:
+        assert (db.current().gen, db.current().mode, db.current().bundle.dsn) == (
+            1, "TEST", _dsn(test_db2))
+        assert bridge.mode == "TEST"
+    finally:
+        bridge.destroy_node()
+        db.current().bundle.close()

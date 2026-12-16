@@ -15,6 +15,7 @@ from fleet_interfaces.srv import SetRunMode  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from service_bridge.core import run_mode as run_mode_mod  # noqa: E402
 from service_bridge.core.central_watch import CentralWatch  # noqa: E402
+from service_bridge.core.db import DbHolder  # noqa: E402
 from service_bridge.core.run_mode import set_run_mode  # noqa: E402
 from service_bridge.ros.run_mode_sender import RunModeSender  # noqa: E402
 from service_bridge.tools.common import load_default_contract  # noqa: E402
@@ -38,7 +39,7 @@ class Env:
         self.node = rclpy.create_node("run_mode_test_bridge")
         self.comm_out: list[dict] = []
         self.sender = RunModeSender(
-            self.node, pool, self.contract, self.watch, lambda w, a: self.calls.append((w, a)),
+            self.node, DbHolder.fixed(pool, pool, pool.conninfo, mode="TEST"), self.contract, self.watch, lambda w, a: self.calls.append((w, a)),
             comm=CommLog(self.node, mode=lambda: "TEST", sink=self.comm_out, thread=False))
         self.sender.start()
         self.ex = MultiThreadedExecutor(num_threads=3)
