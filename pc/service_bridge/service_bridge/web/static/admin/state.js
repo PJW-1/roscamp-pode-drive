@@ -966,9 +966,10 @@ export function unsavedRows(drafts) {
 // 마감 중에는 반출 창을 열지 않음 (장부 수량이 비치지 않게). 서버도 같은 범위에서 반출을 거절함
 export function outboundAllowed(s) { return !closing(s); }
 
-// 실사가 열려 있고 저장 안 한 줄이 있으면 새로고침 · 탭 닫기 때 경고
-export function leaveWarning(s, drafts) {
-  return closing(s) && unsavedRows(drafts) >= 1;
+// 실사가 열려 있고 저장 안 한 줄이 있으면 새로고침 · 탭 닫기 때 경고.
+// 입력 표의 마감 번호(tableClose)가 지금 마감과 같을 때만 셈: 다른 탭이 새 마감을 시작해도 앞 마감 입력으로 경고하지 않음
+export function leaveWarning(s, drafts, tableClose) {
+  return closing(s) && tableClose === s.close.close_id && unsavedRows(drafts) >= 1;
 }
 
 // 입력 표의 마감 번호가 지난번과 다르면(다른 탭 · curl로 새 마감이 시작됨) 앞 마감 입력을 버림

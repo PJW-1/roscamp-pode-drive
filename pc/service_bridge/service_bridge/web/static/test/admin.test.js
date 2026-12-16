@@ -1618,7 +1618,7 @@ test("close: settleSaved 저장 중에 사유만 고친 줄", () => {
   ok(!Object.hasOwn(it, "counted_qty"), "counted_qty 키 없음");
   // 저장 뒤에도 사유만 바꾼 줄은 저장 안 된 줄로 남아 이탈 경고가 뜸
   eq(unsavedRows(out), 1);
-  eq(leaveWarning({ close: { close_id: 5, phase: "COUNTING" } }, out), true);
+  eq(leaveWarning({ close: { close_id: 5, phase: "COUNTING" } }, out, 5), true);
 });
 test("close: settleSaved 저장 중에 수량을 고친 줄", () => {
   const drafts = { 1: dr({ text: "3", qtyTouched: true, touched: true, reason: "LOST", pairTouched: true }) };
@@ -1644,13 +1644,17 @@ test("close: leaveWarning", () => {
   const st = (phase) => ({ close: phase ? { close_id: 5, phase } : null });
   const d = (n) => { const o = {}; for (let i = 0; i < n; i++) o[i + 1] = { touched: true }; o[99] = { touched: false }; return o; };
   eq(unsavedRows(d(2)), 2);
-  eq(leaveWarning(st(null), d(1)), false);
-  eq(leaveWarning(st("COUNTING"), d(0)), false);
-  eq(leaveWarning(st("COUNTING"), d(1)), true);
-  eq(leaveWarning(st("WAITING"), d(1)), true);
-  eq(leaveWarning(st("WAIT_HOLD"), d(1)), true);
-  eq(leaveWarning(st("WAIT_HOLD"), d(0)), false);
-  eq(leaveWarning(st("CONFIRMED"), d(1)), false);
+  eq(leaveWarning(st(null), d(1), 5), false);
+  eq(leaveWarning(st("COUNTING"), d(0), 5), false);
+  eq(leaveWarning(st("COUNTING"), d(1), 5), true);
+  eq(leaveWarning(st("WAITING"), d(1), 5), true);
+  eq(leaveWarning(st("WAIT_HOLD"), d(1), 5), true);
+  eq(leaveWarning(st("WAIT_HOLD"), d(0), 5), false);
+  eq(leaveWarning(st("CONFIRMED"), d(1), 5), false);
+  // 입력 표가 앞 마감(4)의 것이면(다른 탭이 새 마감 5를 시작함) 남은 입력이 있어도 경고하지 않음
+  eq(leaveWarning(st("WAIT_HOLD"), d(1), 4), false);
+  eq(leaveWarning(st("COUNTING"), d(1), 4), false);
+  eq(leaveWarning(st("COUNTING"), d(1), null), false);
 });
 
 test("close: outboundAllowed", () => {

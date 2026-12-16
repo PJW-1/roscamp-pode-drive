@@ -63,7 +63,7 @@ class CountItem:
 
 @dataclass(frozen=True)
 class CountsOk:
-    items: tuple[dict, ...]    # [{product_id, counted: bool, has_diff: bool, reason, note}] 저장한 상품만(블라인드)
+    items: tuple[dict, ...]    # [{product_id, counted: bool, counted_qty: int | None, has_diff: bool, reason, note}] 저장한 상품만(블라인드: 장부 값 없음)
     replayed: bool = False
 
 

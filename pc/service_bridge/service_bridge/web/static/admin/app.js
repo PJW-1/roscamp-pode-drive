@@ -756,7 +756,8 @@ async function onCloseSave() {
   const closeId = s.close.close_id;
   const sent = sentFields(pay, cl.drafts);
   const r = await closeRequest("PUT", `/${closeId}/counts`, pay, `counts:${JSON.stringify(pay)}`);
-  if (r && r.ok) {
+  // 답을 기다리는 사이 다른 탭이 마감을 바꿨으면(취소 · 새 마감) 앞 마감의 답으로 지금 마감 상태를 덮지 않음
+  if (r && r.ok && s.close && s.close.close_id === closeId) {
     // 보낸 값과 같은 칸만 손댐 표시를 내림(저장 중에 고친 칸은 다음 저장에 실림). 서버가 알려 준 상태로 바꿈
     cl.drafts = settleSaved(cl.drafts, sent);
     const items = r.ok.items || [];
@@ -782,7 +783,7 @@ async function confirmFlow(alerts) {
     const r = source ? await source.getSnapshot() : null;
     const got = confirmCountsOf(r && r.status === 200 ? r.body : null, closeId);
     if (got.error) {
-      cl.error = got.error;
+      cl.error = got.error;   // 이 글은 다음 마감 요청 때 지워짐. 그 사이 다른 탭이 확정해도 남아 있음(이 PR 전부터 같은 동작, 두고 씀)
       if (source) source.reloadSnapshot();   // 번호 · 단계가 어긋났거나 읽기 실패: 화면을 새로 읽음(문구에 기대지 않음)
       return;
     }
@@ -865,6 +866,8 @@ function renderClose() {
       cl.drafts = keepDrafts(cl.drafts, cl.tableClose, c.close_id);   // 새 마감이면 앞 마감 입력을 버림
       cl.tableClose = c.close_id; cl.tableKey = key; buildCountRows(c.close_id);
       cl.refilledFor = s.closeCountsFor === c.close_id ? c.close_id : null;
+      // 다시 채우는 값은 스냅샷(새로고침 · 다시 연결) 때 받은 것뿐. 이 탭이 표를 만든 뒤 다른 탭이 저장한 수량은
+      // 새로고침 전까지 칸에 채우지 않고 줄 상태만 바뀜 — 설계 4-5 "실사는 한 화면에서 합니다"가 받아들인 범위
     } else if (needsRefill(cl.refilledFor, c.close_id, s.closeCountsFor)) {
       buildCountRows(c.close_id);   // 표가 스냅샷보다 먼저 만들어졌으면 저장값으로 한 번 더 채움
       cl.refilledFor = c.close_id;
@@ -1007,7 +1010,11 @@ function onState(st) {
 
 // ---- 시작 ----
 buildClosePanel();
-window.addEventListener("beforeunload", (e) => { if (leaveWarning(s, cl.drafts)) e.preventDefault(); });   // 문구는 브라우저 기본
+window.addEventListener("beforeunload", (e) => {   // 문구는 브라우저 기본
+  if (!leaveWarning(s, cl.drafts, cl.tableClose)) return;
+  e.preventDefault();
+  e.returnValue = "";   // 예전 브라우저(Chrome 119 이전 등)는 이 값이 있어야 경고를 띄움
+});
 render();
 $("dlg-check").onchange = refreshDialog;
 $("dlg-send").onclick = sendCommand;
