@@ -684,11 +684,11 @@ class Cleaning(CleanAvoid):
         plan = self._clean_plan
         self._clean_lap_report(m, job, "continues from the skipped lines without going home")
         count = len(plan.lines)
-        # 기억한 구간에서 잘린 뒷부분은 원래 줄로 본다
-        skipped = {job.avoid_piece.get(k, k) for k in job.skipped}
-        left = sorted(k for k in skipped if k < count)
+        # 기억한 구간에서 잘린 뒷부분은 원래 계획 줄로 본다. 빈틈 줄의 뒷부분은 그 부분만 넘긴다
+        origin = {k: job.avoid_piece.get(k, k) for k in job.skipped}
+        left = sorted({k for k in origin.values() if k < count})
         # 포기한 빈틈 줄은 다음 바퀴의 빈틈으로 넘긴다
-        gaps = [job.segs[k] for k in sorted(skipped) if k >= count] + job.gaps
+        gaps = [job.segs[k] for k in sorted(origin) if origin[k] >= count] + job.gaps
         job.lap += 1
         job.lap_since = now
         job.segs, job.gaps = [*plan.lines, *gaps], []

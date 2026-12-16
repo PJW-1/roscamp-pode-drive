@@ -135,12 +135,15 @@ def run(task):
                 again = seg_of(e.detail)
                 k = plan_line(t, again)
                 old = kept.setdefault(k, [])
-                if not any(overlap(again, g) > OVERLAP_M for g in old):
-                    ends = [outcome(x, skipped) for x in retries
-                            if x["line"] == k and overlap(x["seg"], again) > OVERLAP_M]
-                    # 마지막 것이 기억하게 한 다시 보냄이다. 앞선 것은 닦였거나 운반 로봇 때문이면 뺀다
-                    tries.append({"line": k, "seg": again, "lap": lap, "before": ends[:-1],
-                                  "count": len(ends) - sum(x != "object" for x in ends[:-1])})
+                # 앞서 기억한 구간과 합쳐진 것도 센다: 이미 기억으로 이어진 다시 보냄(used)은 다시 세지 않는다
+                mine_now = [x for x in retries if x["line"] == k and not x.get("used")
+                            and overlap(x["seg"], again) > OVERLAP_M]
+                ends = [outcome(x, skipped) for x in mine_now]
+                for x in mine_now:
+                    x["used"] = True
+                # 마지막 것이 기억하게 한 다시 보냄이다. 앞선 것은 닦였거나 운반 로봇 때문이면 뺀다
+                tries.append({"line": k, "seg": again, "lap": lap, "before": ends[:-1],
+                              "count": len(ends) - sum(x != "object" for x in ends[:-1])})
                 old.append(again)
         if at is not None:
             for n, r in w.robots.items():
@@ -167,7 +170,7 @@ def run(task):
     return {"scene": scene, "cell": cell, "seed": seed, "overrides": CELLS[cell], "t_end": round(w.t, 1),
             "orders_end": orders_end, "stalled_at": stalled, "laps": laps, "covered": cover,
             "violations": [f"{v.code} {v.robot} {v.t:.1f}" for v in w.violations],
-            "object_gap": {n: round(d - body, 4) for n, d in near.items()} if at else {},
+            "object_gap": {n: d - body for n, d in near.items()} if at else {},
             "bad_stops": bad_stops, "bad_retries": bad_retries, "stops": dict(stops), "tries": tries,
             "remembered": sum("remembers it" in d for _, c, d in mine if c == "CLEAN_AVOID_REMEMBER"),
             "skips": sum("skips the remembered" in d for _, c, d in mine if c == "CLEAN_AVOID_REMEMBER"),
@@ -177,7 +180,7 @@ def run(task):
 
 
 def touched(r):
-    return [n for n, d in r["object_gap"].items() if d < -1e-6]
+    return [n for n, d in r["object_gap"].items() if d < 0.0]
 
 
 def bad_tries(r):
@@ -197,7 +200,7 @@ def report(runs):
             rows.append(
                 f"| {scene} | {'켬' if cell == 'on' else '끔'} | {len(q)} ({sum(LAPS in r['laps'] for r in q)}) "
                 f"| {sum(len(r['bad_stops']) for r in q)} | {sum(len(r['bad_retries']) for r in q)} "
-                f"| {sum(len(bad_tries(r)) for r in q)} ({sum(len(x['before']) for r in q for x in r['tries'])}) "
+                f"| {sum(len(bad_tries(r)) for r in q)} ({sum(y != 'object' for r in q for x in r['tries'] for y in x['before'])}) "
                 f"| {sum(len(r['violations']) for r in q)} | {sum(bool(touched(r)) for r in q)} "
                 f"| {sum(r['remembered'] for r in q)}/{sum(r['skips'] for r in q)} "
                 f"| {' · '.join(str(sum(r['stops'].get(n, 0) for r in q)) for n in trio)} "

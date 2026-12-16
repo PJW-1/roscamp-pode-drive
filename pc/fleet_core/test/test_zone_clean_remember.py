@@ -289,6 +289,23 @@ def test_a_skipped_rest_comes_back_as_its_own_line():
     assert len(w.job.segs) == 14 and w.job.queue[0] == k
 
 
+def test_a_skipped_rest_of_a_gap_line_keeps_its_own_interval():
+    # 지난 바퀴에서 넘어온 빈틈 줄은 계획 줄과 달리 다시 만들 수 없다: 포기한 뒷부분 그대로 넘긴다
+    w = _world()
+    k = max(range(14), key=lambda i: math.dist(*w.t._clean_plan.lines[i]))
+    a, b = w.t._clean_plan.lines[k]
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    job.segs = [*w.t._clean_plan.lines, (a, b)]
+    job.queue, job.waiting = [14], []
+    job.avoid_kept, job.avoid_cut_due = {k: [Kept(0.2, 0.3, (w.at(a, b, 0.25),))]}, True
+    w.t._avoid_cut(m, job)
+    front, rest = job.queue
+    back = job.segs[rest]
+    job.done, job.skipped, job.gaps = [front], [rest], []
+    w.t._clean_carry_lap(m, job, w.now)
+    assert job.segs[14:] == [back]
+
+
 # ---- 잊기 ----
 def test_a_reinstated_cleaner_forgets():
     w = _world()
