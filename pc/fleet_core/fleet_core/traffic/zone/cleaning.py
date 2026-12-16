@@ -188,10 +188,10 @@ class CleanPlan:
         pts = self.cov.transit(self.grid, self.free, first, to, self.radius, away)
         return ([] if inside else [here]) + pts, pts
 
-    # ---- away 점들에서 gap 넘게 떨어진 빈칸만 지나는 길. 없으면 None. 보내지 않고 겹침 검사에만 쓴다 ----
-    def around(self, here, to, away, gap: float) -> list | None:
+    # ---- away: (점, 거리) 목록. 그 점들에서 그 거리 넘게 떨어진 빈칸만 지나는 길. 없으면 None. 보내지 않고 겹침 검사에만 쓴다 ----
+    def around(self, here, to, away) -> list | None:
         free = self.free
-        for q in away:
+        for q, gap in away:
             free = self.cov._outside(self.grid, free, q, gap)
         goal = self.grid.cell(to)
         if goal is None or not free[goal[1], goal[0]]:
@@ -563,21 +563,24 @@ class Cleaning(CleanAvoid):
         return None
 
     def _parked_blocker(self, why: str) -> str:
-        """clean_skip_parked: 줄을 막은 운반 로봇이 주문 없이 주차해 있으면 그 이름, 아니면 "".
-        주차 = PARKED 단계, 주차 칸 위(arrival_tolerance_m 안), 경로 · goal · 배차 · 호출 없음.
-        고장 중인 로봇은 복구로 움직일 수 있어 넘기지 않는다(전처럼 기다린 뒤 미룬다)."""
+        """clean_skip_parked: 줄을 막은 운반 로봇이 주문 없이 주차해 있으면 그 이름, 아니면 ""."""
         if not self.params.clean_skip_parked:
             return ""
         hit = _HELD.match(why) or _NEAR.match(why)
         name = hit.group("robot") if hit else ""
         other = self._robots.get(name)
-        if other is None or name in self._cleaners or not other.live:
-            return ""
+        return name if other is not None and self._idle_parked(other) else ""
+
+    def _idle_parked(self, other) -> bool:
+        """주차해 서 있는 운반 로봇: PARKED 단계, 주차 칸 위(arrival_tolerance_m 안), 경로 · goal · 배차 · 호출 없음.
+        고장 중인 로봇은 복구로 움직일 수 있어 주차로 보지 않는다."""
+        if other.name in self._cleaners or not other.live:
+            return False
         if (other.phase != PARKED or other.route is not None or other.goal is not None
                 or other.dispatch is not None or other.called or other.node not in self.site.parking):
-            return ""
+            return False
         gap = math.dist((other.x, other.y), self.site.node_pose(other.node))
-        return name if gap <= self.params.arrival_tolerance_m else ""
+        return gap <= self.params.arrival_tolerance_m
 
     def _clean_skip(self, m, job, k: int, why: str) -> None:
         """줄 k를 미루지 않고 이 바퀴에서 바로 넘긴다. 못 한 줄은 미루기 상한을 넘긴 줄과 같이 다룬다."""

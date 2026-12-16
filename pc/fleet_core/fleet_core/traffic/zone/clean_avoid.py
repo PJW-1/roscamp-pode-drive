@@ -274,11 +274,29 @@ class CleanAvoid:
     # ---- clean_nav2_avoid: 물체를 비켜 갈 것으로 보는 길, 줄 시작까지 Nav2 goal로 가기 ----
     def _avoid_way(self, m, lmap, to) -> list:
         """쥘 지점과 겹침 검사에 쓸 길. 로봇이 실제로 갈 길은 Nav2가 정한다. 못 찾으면 곧은 선."""
-        here, robots = (m.x, m.y), self._avoid_robots(m)
-        away = [c for c in map(lmap.centre, lmap.cells) if self._avoid_floor(c)
-                and not any(math.dist(c, q) <= r for q, r in robots)]
-        return (self._clean_plan.around(here, to, away, self.params.footprint_radius_m)
-                or [here, to])
+        here, body = (m.x, m.y), self.params.footprint_radius_m
+        cells = [c for c in map(lmap.centre, lmap.cells) if self._avoid_floor(c)]
+
+        def way(skip, keep=()):
+            away = [(c, body) for c in cells if not any(math.dist(c, q) <= r for q, r in skip)]
+            return self._clean_plan.around(here, to, [*away, *keep])
+
+        robots = [o for o in self._robots.values() if o is not m and o.placed]
+        parked = [o for o in robots if self._idle_parked(o)]
+        if parked:
+            # 주차한 로봇은 비키지 않는다: 그 로봇과 쥔 지점을 겹침 검사 거리 밖으로 피하고, 길이 없으면 전처럼 짠다
+            found = way([((o.x, o.y), self.params.near_m) for o in robots if o not in parked],
+                        [q for o in parked for q in self._avoid_parked(o)])
+            if found:
+                return found
+        return way(self._avoid_robots(m)) or [here, to]
+
+    def _avoid_parked(self, other) -> list:
+        """주차한 로봇에서 띄울 (점, 거리): 몸 자리와 쥔 지점. 칸 사이 선분이 검사 거리에 걸리지 않게 칸 반만큼 더 띄운다."""
+        p, half = self.params, self._clean_plan.grid.res / 2
+        held = [n for n in self.site.nodes if self.grants.node_holder(n) == other.name]
+        return [((other.x, other.y), p.clean_conflict_reach_m + half),
+                *((self.site.node_pose(n), p.clean_reach_m + half) for n in held)]
 
     def _avoid_transit(self, m, job, k: int, leg) -> tuple | None:
         """줄 k의 시작까지 가는 길이 물체를 지나면 (Nav2 goal 다리, 그 기록, 이어서 닦을 줄). 아니면 None(전처럼 줄 다리)."""

@@ -12,7 +12,7 @@ import pytest
 from fleet_core.common.commands import EventOut
 from fleet_core.common.params import load_params
 from fleet_core.traffic.zone.clean_avoid import NAV2_ROUNDS
-from fleet_core.traffic.zone.cleaning import DETOUR, LINE
+from fleet_core.traffic.zone.cleaning import DETOUR, LINE, _path_gap
 from test_zone_clean_avoid import _box, _codes, _feed
 from test_zone_cleaning import CLEANER_NAME, World
 
@@ -222,3 +222,43 @@ def test_the_transit_holds_the_nodes_of_the_line_too():
     w = _world()
     _stop_on_line_5(w)
     assert w.job.leg.kind == DETOUR and w.t.grants.node_holder("M_E") == CLEANER_NAME
+
+
+# ---- 돌아가는 길은 주차한 운반 로봇을 장애물로 본다 ----
+def _beside_p3(here):
+    """pode1이 P-3에 주차하고, 물체가 (0.90, 0.20)에 있고, 청소 로봇이 here에 선 장면."""
+    w = _world(starts={CLEANER_NAME: "P-1", "pode1": "P-3"})
+    w.step()
+    m, other = w.t._robots[CLEANER_NAME], w.t._robots["pode1"]
+    m.x, m.y = here
+    _feed(w, [_box((0.90, 0.20))])
+    return w, m, other, w.t._avoid_maps[CLEANER_NAME]
+
+
+def test_idle_parked_is_parked_on_its_spot_without_work():
+    w, m, other, _ = _beside_p3((0.838, 0.138))
+    assert w.t._idle_parked(other) and not w.t._idle_parked(m)
+    for name, value in (("called", True), ("dispatch", object()), ("goal", object()), ("route", object())):
+        old = getattr(other, name)
+        setattr(other, name, value)
+        assert not w.t._idle_parked(other), name
+        setattr(other, name, old)
+    other.x += 0.5  # 주차 칸 위가 아니다
+    assert not w.t._idle_parked(other)
+
+
+def test_the_way_keeps_the_conflict_distance_from_a_parked_robot_only():
+    w, m, other, lmap = _beside_p3((0.838, 0.138))
+    to, reach = (0.138, 0.312), w.params.clean_conflict_reach_m
+    assert _path_gap((other.x, other.y), w.t._avoid_way(m, lmap, to)) > reach
+    other.called = True  # 곧 움직일 로봇은 전처럼 길에서 뺀다
+    assert _path_gap((other.x, other.y), w.t._avoid_way(m, lmap, to)) <= reach
+
+
+def test_without_a_way_around_the_parked_robot_the_old_way_is_kept():
+    w, m, other, lmap = _beside_p3((1.288, 0.138))
+    to = (0.688, 0.138)  # 줄 12의 서쪽 끝: 그 자리가 P-3에서 0.06 m다
+    way = w.t._avoid_way(m, lmap, to)
+    assert _path_gap((other.x, other.y), way) <= w.params.clean_conflict_reach_m
+    other.called = True
+    assert way == w.t._avoid_way(m, lmap, to)
