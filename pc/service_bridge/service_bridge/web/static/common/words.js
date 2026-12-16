@@ -51,7 +51,7 @@ export const CENTRAL_TEXT = {
 };
 
 export function centralText(central) {
-  return "central: " + (Object.hasOwn(CENTRAL_TEXT, central) ? CENTRAL_TEXT[central].text : central);
+  return "주문 처리: " + (Object.hasOwn(CENTRAL_TEXT, central) ? CENTRAL_TEXT[central].text : central);
 }
 
 // ---- 로봇 상태 (fsm_state 값은 RobotState.msg의 STATE_* 와 같다) ----
@@ -248,7 +248,7 @@ export const RESUME_FILL_TEXT = {
   armFault: "팔을 복구한 뒤 누르세요.",              // 사유가 팔 장애일 때
 };
 export const MARK_MISSING_TEXT = {
-  lines: ["상품마다 이번 주문에서 더 담지 않을 수를 넣습니다(0 ~ 남은 수).", "DB 재고는 바뀌지 않습니다."],
+  lines: ["상품마다 이번 주문에서 더 담지 않을 수를 넣습니다(0 ~ 남은 수).", "재고는 바뀌지 않습니다."],
   again: "다시 배정해 담음",                        // 재배정 대기: 남은 상품을 다시 배정해 담음
   rest: "마저 담음",                                // 작업대 대기: 남은 상품을 마저 담음
   cancel: "담을 것이 없어 주문이 취소됩니다(결품).",
@@ -266,10 +266,10 @@ export const OUTBOUND_TEXT = {
   stockButton: "반출",                                      // 재고 줄 버튼
   headTrip: (tripId) => `운반 건 ${tripId} 보충 불가 뒤`,
   headStock: "재고 줄에서 연 반출",
-  missing: "실제로 없는 상품이면 DB 재고를 빼 주세요.",
+  missing: "실제로 없는 상품이면 재고를 빼 주세요.",
   skip: "창고에서 구할 수 있었던 경우라면 [건너뛰기]를 누르세요.",   // [보충 불가]에서 열었을 때만
   held: "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요.",
-  cols: ["상품", "DB 재고", "진행 중", "뺄 수 (최대 = 가용)", "사유", "결과"],
+  cols: ["상품", "재고", "진행 중", "뺄 수 (최대 = 가용)", "사유", "결과"],
   pick: "상품 고르기",
   note: "메모",
   noteNeeded: "사유가 기타면 메모를 적어 주세요.",
@@ -327,7 +327,7 @@ export function holdReasonText(reason) {
 export const ALERT_CODE_TEXT = {
   COMMAND_UNCONFIRMED: "관리 명령 결과 모름", NEGATIVE_STOCK: "재고 부족 출고",
   STOCK_SHIP_FAILED: "출고 재고 빼기 실패", LATE_REPORT: "늦은 보고", LATE_COMMAND_RESULT: "늦은 명령 결과",
-  DISPATCH_STALLED: "운반 건 넘기기 멈춤", LOW_STOCK: "재고 부족 주문 거절", CENTRAL_RESTART: "central 재시작",
+  DISPATCH_STALLED: "운반 건 넘기기 멈춤", LOW_STOCK: "재고 부족 주문 거절", CENTRAL_RESTART: "주문 처리 다시 시작",
   // fleet 사건 (ReportEvent, C-09a). 브리지 core/fleet_events.py ALERT_CODES와 같은 10개
   SWAP_FAILED: "바구니 교환 실패", FILL_FAILED: "담기 실패", ROBOT_ISOLATED: "Pode 격리",
   ARM_STATE_LOST: "팔 상태 모름", COMM_LOST: "Pode 통신 끊김", ARM_ERROR: "팔 고장",

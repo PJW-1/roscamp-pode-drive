@@ -101,10 +101,10 @@ test("admin: 배터리는 반올림, 숫자가 아니면 —", () => {
 
 test("admin: central 표시 네 값 (스냅샷 · work_state)", () => {
   const want = {
-    CONNECTING: { text: "central: 연결 중", tone: "warn" },
-    SYNCING: { text: "central: 주문판 갱신 중", tone: "warn" },
-    RUNNING: { text: "central: 실행 중", tone: "ok" },
-    LOST: { text: "central: 연결 안 됨", tone: "bad" },
+    CONNECTING: { text: "주문 처리: 연결 중", tone: "warn" },
+    SYNCING: { text: "주문 처리: 주문판 갱신 중", tone: "warn" },
+    RUNNING: { text: "주문 처리: 실행 중", tone: "ok" },
+    LOST: { text: "주문 처리: 연결 안 됨", tone: "bad" },
   };
   for (const [v, w] of Object.entries(want)) {
     const s = applyMessage(initialState(), snap({ work_state: { system_mode: "NORMAL", central: v } }));
@@ -270,10 +270,17 @@ test("admin: 작업 모드 버튼 글", () => {
 
 test("admin: 정지 배지 · 반영 대기", () => {
   eq(runModeBadge(wsOf("PAUSE", true)).text, "서비스 정지");
-  eq(runModeBadge(wsOf("PAUSE", false)).text, "서비스 정지 · central 반영 대기");
-  eq(runModeBadge(wsOf("RUN", false)).text, "central 반영 대기");
+  eq(runModeBadge(wsOf("PAUSE", false)).text, "서비스 정지 전달 중");
+  eq(runModeBadge(wsOf("RUN", false)).text, "작업 시작 전달 중");
   eq(runModeBadge(wsOf("RUN", true)), null);
   eq(runModeBadge(initialState()), null);
+  const withClose = (s, phase) => ({ ...s, close: { close_id: 1, phase } });
+  eq(runModeBadge(withClose(wsOf("PAUSE", true), "COUNTING")).text, "서비스 정지 · 마감");
+  eq(runModeBadge(withClose(wsOf("PAUSE", true), "WAIT_HOLD")).text, "서비스 정지 · 마감");
+  eq(runModeBadge(withClose(wsOf("PAUSE", true), "CONFIRMED")).text, "서비스 정지");
+  eq(runModeBadge(withClose(wsOf("PAUSE", true), "CANCELLED")).text, "서비스 정지");
+  eq(runModeBadge(withClose(initialState(), "COUNTING")).text, "마감");
+  eq(runModeBadge(withClose(wsOf("RUN", true), "CONFIRMED")), null);
 });
 
 test("admin: 확인 창 취소면 요청 없음", () => {
@@ -684,9 +691,9 @@ test("admin: 반출 줄 검사", () => {
   eq(two([{ qty: "1" }, { qty: "5" }], [true, true]).valid, false);   // 보낼 줄 없음
   // 창 글: [보충 불가]에서 열면 [건너뛰기] 안내까지 세 줄, 재고 줄에서 열면 두 줄
   const trip = outboundForm(ost({ ...ptrip(null), status: "CANCELLED" }), { tripId: "T-9", sentMissing: { 1: 1 } });
-  eq(trip.lines, ["실제로 없는 상품이면 DB 재고를 빼 주세요.", "창고에서 구할 수 있었던 경우라면 [건너뛰기]를 누르세요.",
+  eq(trip.lines, ["실제로 없는 상품이면 재고를 빼 주세요.", "창고에서 구할 수 있었던 경우라면 [건너뛰기]를 누르세요.",
     "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요."]);
-  eq(outboundForm(s, { tripId: null }).lines, ["실제로 없는 상품이면 DB 재고를 빼 주세요.", "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요."]);
+  eq(outboundForm(s, { tripId: null }).lines, ["실제로 없는 상품이면 재고를 빼 주세요.", "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요."]);
 });
 
 test("admin: 재고 줄에서 연 반출 창", () => {

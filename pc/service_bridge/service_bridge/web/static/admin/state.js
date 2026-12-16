@@ -514,13 +514,14 @@ export function runModeButton(s) {
   return closing(s) ? { ...b, disabled: true, note: CLOSING_TEXT } : b;   // 진행 중 마감이 있으면 서버도 409 CLOSING
 }
 
-// 배지: 정지 중이면 "서비스 정지", central에 아직 못 알렸으면 "central 반영 대기"를 덧붙임. 둘 다 아니면 null
+// 배지 조각(" · "로 이음): ① 작업 모드 ② 마감 ③ (빈 자리, 비상정지가 더함). 조각이 없으면 null
 export function runModeBadge(s) {
-  const paused = s.runMode === "PAUSE";
-  const waiting = !!s.runMode && !s.runModeApplied;
-  if (!paused && !waiting) return null;
-  const text = [paused ? "서비스 정지" : null, waiting ? "central 반영 대기" : null].filter(Boolean).join(" · ");
-  return { text, tone: "warn" };
+  const parts = [];
+  if (s.runMode === "PAUSE") parts.push(s.runModeApplied ? "서비스 정지" : "서비스 정지 전달 중");   // ① 아직 못 알렸으면 "전달 중"
+  else if (s.runMode && !s.runModeApplied) parts.push("작업 시작 전달 중");
+  if (closing(s)) parts.push("마감");   // ② 진행 중 마감
+  if (!parts.length) return null;
+  return { text: parts.join(" · "), tone: "warn" };
 }
 
 // 누른 뒤 보낼 요청. 확인이 필요한데 사용자가 취소하면 null
