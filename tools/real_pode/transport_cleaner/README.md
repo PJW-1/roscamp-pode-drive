@@ -116,6 +116,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `BAG_COSTMAP` (로봇) | `0` (12-15) | `1` | 켜면 로봇 bag에 costmap을 더한다 |
 | `NO_JOINT_STATES` · `POSE_RELAY` · `FSM_LEAN` · `WATCHDOG_CPP` · `NAV_LEAN` (로봇) | 비움(끔) | `1` | CPU 줄이기 스위치(`docs/perf/optimization_plan_1215.md`). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. `NO_JOINT_STATES=1`은 `NO_JSP=1`과 함께만. 뜻은 `tools/real_pode/README.md` |
 | `BAG_LEAN` (로봇) | 비움(끔) | `1` | 로봇 bag에서 `particle_cloud`를 뺀다 |
+| `IMU_REC` (로봇) | 비움(끔) | `1` | IMU 녹화(녹화만, 주행에 쓰지 않음). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 `IMU_REC=1`, `bag_record.sh` 앞에 `BAG_IMU=1`을 붙이고 `cpu_log`가 IMU 노드도 적는다. IMU 노드가 없거나 점검에서 `no`였던 로봇은 IMU 없이 뜬다. 판 전에 `./robots.sh imu-check`를 로봇마다 한 번(스택이 내려가 있을 때) 친다 |
 
 - 로봇 쪽 `NAV_*` · `LOCAL_INFLATION` · `AISLE_FIRST` · `NO_JSP`는 ssh가 PC 환경 변수를 넘기지 않으므로 `robots.sh`가 로봇 `start.sh` 명령 앞에 붙인다(`LOC_TRUST`와 같은 방식). 값은 아무 로봇도 켜기 전에 PC에서 확인하고, 틀리면 2로 끝난다. 고른 값은 시작 줄에 찍힌다(`fleet.sh`도 params · 도킹 · 가짜 팔을 시작 줄에 찍는다).
 - 세 키는 **운반 로봇만** 받는다. 창 3의 스위치는 운반 주행용이고 청소 로봇은 줄 · 가장자리를 RPP로 따라가므로, 청소 로봇은 `CLEANER_NAV=1`일 때만 같이 받는다.

@@ -317,6 +317,16 @@ check "원호 코드가 없는 트리에서 demo_1214.conf는 거절" "$(refused
 go plain PROFILE="$root/no_such.conf"
 check "없는 프로필 파일이면 2" "$([ $rc = 2 ] && [ -z "$A" ] && echo 0 || echo 1)"
 
+# 5b. IMU_REC(로봇 녹화 스위치): conf.sh가 환경 값을 지키고, 관제 params · 인자는 그대로다
+printf 'IMU_REC=1\n' > "$root/imu.prof"
+kept() { env CONF=/dev/null "$@" bash -c 'source "$0" && echo "${IMU_REC-unset}"' "$here/conf.sh"; }
+check "conf.sh: 프로필의 IMU_REC=1을 읽고 환경 값이 앞선다" \
+  "$([ "$(kept PROFILE="$root/imu.prof")" = 1 ] && [ "$(kept PROFILE="$root/imu.prof" IMU_REC=0)" = 0 ] && [ "$(kept PROFILE=)" = unset ] && echo 0 || echo 1)"
+go full PROFILE="$here/demo_1214.conf"; a0=$(sed "s#t$n#TAG#g" <<< "$A"); p0=$(cat "$P")
+go full PROFILE="$here/demo_1214.conf" IMU_REC=1
+check "IMU_REC=1이어도 관제 params · 인자가 그대로다(rc $rc)" \
+  "$(started && [ -n "$a0" ] && [ "$(sed "s#t$n#TAG#g" <<< "$A")" = "$a0" ] && [ "$(cat "$P")" = "$p0" ] && echo 0 || echo 1)"
+
 # 6. 줄 확인: sed가 줄을 못 바꾸면(키 뒤 공백 둘) 거절한다
 go badspace CLEAN_MAX_LAPS=2
 check "바꿀 줄을 못 찾으면 줄 확인에서 거절" "$(refused badspace && grep -q '줄 확인 실패' <<< "$O" && echo 0 || echo 1)"

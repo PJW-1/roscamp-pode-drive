@@ -2374,3 +2374,84 @@ def test_stop_never_kills_anything_while_the_motor_driver_is_alive(tmp_path):
         assert all(_alive(p) for p in pids)
     finally:
         _kill_all(pids)
+
+
+# ---- IMU 녹화: IMU_REC=1 -> imu_rec:=true (기본 끔, 녹화만, 없어도 판을 막지 않는다) ----
+def _imu_built(tmp_path):
+    program = tmp_path / "imu_prefix" / "lib" / "pinky_imu_bno055" / "main_node"
+    program.parent.mkdir(parents=True)
+    program.write_text("")
+    program.chmod(0o755)
+    return {"AMENT_PREFIX_PATH": str(tmp_path / "imu_prefix")}
+
+
+def _imu_args(args):
+    return [a for a in args if a.startswith("imu_rec:=")]
+
+
+@pytest.mark.parametrize("extra, want", [({}, []), ({"IMU_REC": ""}, []), ({"IMU_REC": "0"}, []),
+                                         ({"IMU_REC": "1"}, ["imu_rec:=true"]),
+                                         ({"IMU_REC": "1", "CLEANER": "1"}, ["imu_rec:=true"])])
+def test_start_imu_rec(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, {**_imu_built(tmp_path), **extra})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _imu_args(args) == want
+    assert ("imu rec on" in run.stdout) == bool(want)
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1"])
+def test_start_refuses_bad_imu_rec(tmp_path, value):
+    run, args = _start_args(tmp_path, {"IMU_REC": value})
+    assert run.returncode == 2 and "bad IMU_REC" in run.stdout and args is None
+
+
+def test_start_without_the_imu_node_starts_without_imu_and_says_why(tmp_path):
+    run, args = _start_args(tmp_path, {"IMU_REC": "1", "AMENT_PREFIX_PATH": "/nonexistent"})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "namespace:=pode1" in args and _imu_args(args) == []
+    assert "imu rec off on this robot: pinky_imu_bno055 is not installed" in run.stdout
+
+
+@pytest.mark.parametrize("said, want", [("no 노드는 돌지만 imu_raw가 안 나옴", []),
+                                        ("ok 29.2 Hz (/pode1/imu_raw)", ["imu_rec:=true"])])
+def test_start_follows_the_imu_check(tmp_path, monkeypatch, said, want):
+    copy = shutil.copy
+
+    def copy_and_note(src, dst):  # 키트 폴더가 생길 때 점검 결과를 함께 둔다
+        (Path(dst) / "logs").mkdir(exist_ok=True)
+        (Path(dst) / "logs" / "imu_check.txt").write_text(said + "\n")
+        return copy(src, dst)
+
+    monkeypatch.setattr(shutil, "copy", copy_and_note)
+    run, args = _start_args(tmp_path, {"IMU_REC": "1", **_imu_built(tmp_path)})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _imu_args(args) == want
+    assert ("imu rec off on this robot: imu_check.sh said: 노드는" in run.stdout) == (not want)
+
+
+def test_no_motion_start_refuses_imu_rec(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", IMU_REC="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take IMU_REC" in run.stdout
+
+
+def test_launch_imu_is_off_by_default_and_its_exit_does_not_stop_the_robot():
+    from types import SimpleNamespace
+    assert _declared_default("imu_rec") == "false"
+    from launch.actions import RegisterEventHandler
+    from launch.events.process import ProcessExited
+    ld, _, _ = _bringup_group("true")
+    nodes = [a for a in ld.entities if hasattr(a, "node_package")]
+    [imu] = [a for a in nodes if a.node_package == "pinky_imu_bno055"]
+    assert imu.node_executable == "main_node"
+    others = [a for a in nodes if a is not imu]
+    handler = [a for a in ld.entities if isinstance(a, RegisterEventHandler)][-1].event_handler
+
+    def stops(action):
+        return handler.matches(ProcessExited(
+            action=action, name="x", cmd=[], cwd=None, env=None, pid=1, returncode=1))
+
+    assert not stops(imu)
+    assert others and all(stops(a) for a in others) and stops(SimpleNamespace())
+    # 녹화만: 주행 쪽 launch에 넘기지 않는다
+    assert "imu_rec" not in _constant("NAV2_ARGS") and "imu_rec" not in _constant("FSM_ARGS")
