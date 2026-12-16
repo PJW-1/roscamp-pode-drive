@@ -676,8 +676,11 @@ function renderTest() {
 
 // ---- 재고 마감 패널 (C-13). 판단은 state.js(closeView · countPayload · recountWarning · confirmAlertRows) ----
 // cl: {drafts({상품 id: {text, reason, note, touched, qtyTouched, pairTouched}}), error, result(확정 답), alertRows(확정이 막혔을 때 알림 줄),
-//   key({sig, key, retry}: 요청 키. 망 오류 · 503 뒤 같은 요청이면 같은 키, 그 밖은 새 키), busy, tableKey}
-const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, confirming: false, tableKey: "", tableClose: null, notice: "", refilledFor: null };
+//   key({sig, key, retry}: 요청 키. 망 오류 · 503 뒤 같은 요청이면 같은 키, 그 밖은 새 키), busy,
+//   confirming(확정 절차가 도는 중: 실사를 다시 읽고 확인 창을 거쳐 보내는 동안. 이 사이 [확정] · [저장]을 막음),
+//   tableKey(입력 표를 만든 때의 열 구성 서명), tableClose(입력 표가 속한 마감 번호. 바뀌면 앞 마감 입력을 버림),
+//   refilledFor(저장된 수량을 입력 칸에 다시 채운 마감 번호. 같은 마감은 한 번만 채움)}
+const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, confirming: false, tableKey: "", tableClose: null, refilledFor: null };
 const clBtn = (id, text, onclick) => { const b = h("button", "cl-btn", text); b.id = id; b.type = "button"; b.onclick = onclick; return b; };
 
 // 상품 번호 → 화면 이름 (확정이 막힌 까닭에 상품 이름을 붙일 때)
@@ -771,14 +774,18 @@ function mergeCounts(old, items) {
 // [확정] 버튼(alerts = null)과 알림 처리 창의 [보내기]가 함께 쓰는 절차. 누른 때의 마감 번호를 잡고,
 // 실사를 다시 읽어 확인 창에 센 수량을 보여 준 뒤, 잡아 둔 번호로 보냄. 열린 알림에 막히면 처리 사유를 고르는 창을 열고 새 키로 다시 보냄
 async function confirmFlow(alerts) {
-  if (cl.busy || cl.confirming) return;
-  cl.confirming = true;
+  if (cl.busy || cl.confirming || !s.close) return;
   const closeId = s.close.close_id;
-  renderClose();
+  cl.confirming = true;
   try {
+    renderClose();
     const r = source ? await source.getSnapshot() : null;
     const got = confirmCountsOf(r && r.status === 200 ? r.body : null, closeId);
-    if (got.error) { cl.error = got.error; return; }
+    if (got.error) {
+      cl.error = got.error;
+      if (got.error.startsWith("마감 상태가 바뀌었습니다") && source) source.reloadSnapshot();   // 번호 · 단계가 어긋남: 화면을 새로 읽음
+      return;
+    }
     const unsaved = unsavedRows(cl.drafts);
     if (!window.confirm(closeConfirmText(got.counts, productNames(), unsaved))) return;
     const res = await closeRequest("POST", `/${closeId}/confirm`, { alerts: alerts || [] }, `confirm:${JSON.stringify(alerts || [])}`);
@@ -869,7 +876,7 @@ function renderClose() {
       tr.querySelector(".cl-row-state").textContent = countRowState(row);
     }
     $("cl-warn").hidden = !recountWarning(savedNow);
-    $("cl-save").disabled = !v.canConfirm || noAcct;
+    $("cl-save").disabled = !v.canConfirm || noAcct || cl.confirming;
     $("cl-confirm").disabled = !v.canConfirm || noAcct || cl.confirming;
   }
   const res = $("cl-result");

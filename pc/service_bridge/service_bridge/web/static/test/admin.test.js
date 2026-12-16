@@ -1616,6 +1616,9 @@ test("close: settleSaved 저장 중에 사유만 고친 줄", () => {
   const it = countPayload([{ product_id: 1, ...out[1] }]).items[0];
   eq(it, { product_id: 1, reason: "LOST", note: null });
   ok(!Object.hasOwn(it, "counted_qty"), "counted_qty 키 없음");
+  // 저장 뒤에도 사유만 바꾼 줄은 저장 안 된 줄로 남아 이탈 경고가 뜸
+  eq(unsavedRows(out), 1);
+  eq(leaveWarning({ close: { close_id: 5, phase: "COUNTING" } }, out), true);
 });
 test("close: settleSaved 저장 중에 수량을 고친 줄", () => {
   const drafts = { 1: dr({ text: "3", qtyTouched: true, touched: true, reason: "LOST", pairTouched: true }) };
@@ -1645,6 +1648,8 @@ test("close: leaveWarning", () => {
   eq(leaveWarning(st("COUNTING"), d(0)), false);
   eq(leaveWarning(st("COUNTING"), d(1)), true);
   eq(leaveWarning(st("WAITING"), d(1)), true);
+  eq(leaveWarning(st("WAIT_HOLD"), d(1)), true);
+  eq(leaveWarning(st("WAIT_HOLD"), d(0)), false);
   eq(leaveWarning(st("CONFIRMED"), d(1)), false);
 });
 
