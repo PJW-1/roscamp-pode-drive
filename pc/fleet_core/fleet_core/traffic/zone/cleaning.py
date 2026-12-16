@@ -507,7 +507,10 @@ class Cleaning(CleanAvoid):
             elif self._clean_off_floor(leg):
                 why = self._clean_conflict(m, leg)
             else:
-                leg, why = self._clean_admit(m, leg)
+                # 이동만 Nav2 goal로 보내도 이어서 닦을 줄의 겹침을 함께 본다
+                why = self._clean_conflict(m, transit[2]) if transit is not None else ""
+                if not why:
+                    leg, why = self._clean_admit(m, leg)
                 parked = self._parked_blocker(why) if why else ""
                 if parked:
                     # 주차한 운반 로봇은 다음 주문 전에는 비키지 않는다: 이 바퀴에서 바로 넘긴다

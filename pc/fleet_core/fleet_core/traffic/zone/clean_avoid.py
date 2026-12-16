@@ -281,8 +281,8 @@ class CleanAvoid:
                 or [here, to])
 
     def _avoid_transit(self, m, job, k: int, leg) -> tuple | None:
-        """줄 k의 시작까지 가는 길이 물체를 지나면 (Nav2 goal 다리, 그 기록). 아니면 None(전처럼 줄 다리)."""
-        from .cleaning import DETOUR, Detour
+        """줄 k의 시작까지 가는 길이 물체를 지나면 (Nav2 goal 다리, 그 기록, 이어서 닦을 줄). 아니면 None(전처럼 줄 다리)."""
+        from .cleaning import DETOUR, LINE, Detour
         p = self.params
         if not p.clean_nav2_avoid or leg is None or job.avoid_rounds.get(k, 0) >= NAV2_ROUNDS:
             return None
@@ -302,7 +302,10 @@ class CleanAvoid:
         back = self._avoid_point(seg, s_back)
         around = self._leg(DETOUR, f"clean_detour_{k}", self._avoid_way(m, lmap, back),
                            math.atan2(u[1], u[0]), k)
-        return around, Detour(k, a, back, 0.0, s_back, 0, [(m.x, m.y)], avoid=True)
+        rest = self._leg(LINE, leg.target, [back, seg[1]], None, k)
+        # 줄 다리처럼 이동과 줄의 지점을 함께 쥔다
+        around = replace(around, nodes=tuple(dict.fromkeys((*around.nodes, *rest.nodes))))
+        return around, Detour(k, a, back, 0.0, s_back, 0, [(m.x, m.y)], avoid=True), rest
 
     def _avoid_transit_go(self, m, job, d) -> None:
         job.detour = d
@@ -349,6 +352,11 @@ class CleanAvoid:
 
     def _avoid_note(self, m, job, k: int, p0, p1, why: str) -> None:
         line = self._avoid_line_no(job, k)
+        if k in job.avoid_retry:
+            # 다시 시도는 한 번뿐: 또 남은 구간은 건너뛴 것으로 알린다
+            self._event("WARN", "CLEAN_SKIPPED", f"line {line} ({p0[0]:.3f}, {p0[1]:.3f})-"
+                        f"({p1[0]:.3f}, {p1[1]:.3f}): {why}", m.name)
+            return
         job.avoid_gaps.append((line, p0, p1))
         self._event("INFO", "CLEAN_AVOID_GAP", f"line {line} ({p0[0]:.3f}, {p0[1]:.3f})-"
                     f"({p1[0]:.3f}, {p1[1]:.3f}), {math.dist(p0, p1):.2f} m: {why}, retries at "

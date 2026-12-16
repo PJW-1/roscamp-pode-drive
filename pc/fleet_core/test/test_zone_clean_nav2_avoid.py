@@ -175,3 +175,49 @@ def test_the_nav2_goal_holds_the_nodes_on_the_way_around():
     held = {n for n in w.site.nodes if w.t.grants.node_holder(n) == CLEANER_NAME}
     assert set(leg.nodes) <= held
     assert leg.points[-1] == pytest.approx((w.moves("nav_goal")[-1].x, w.moves("nav_goal")[-1].y))
+
+
+# ---- Codex 검토(12-16)로 찾은 결함 ----
+def _retry_with_a_blocked_start(w):
+    """바퀴 끝 다시 시도 줄: 시작이 물체에 막혀 그 너머로 Nav2 goal을 보낸 상태."""
+    _stop_on_line_5(w)
+    job = w.job
+    w.t._cancel_goal(w.t._robots[CLEANER_NAME])
+    job.goal_id = job.leg = job.detour = None
+    job.queue, job.waiting = [], []
+    job.avoid_gaps = [(LINE_6, *w.t._clean_plan.lines[LINE_6])]
+    w.state[CLEANER_NAME] = "IDLE"
+    _feed(w, [SHELF_BOX])
+    w.step()
+    assert job.detour is not None and job.detour.s_back > 0.0
+    return w.moves("nav_goal")[-1]
+
+
+def test_the_part_skipped_on_a_retry_line_is_reported_as_skipped():
+    w = _world()
+    nav = _retry_with_a_blocked_start(w)
+    w.pos[CLEANER_NAME] = (nav.x, nav.y)
+    _feed(w, [SHELF_BOX])
+    w.step()
+    w.finish(nav.goal_id)
+    assert any(d.startswith(f"line {LINE_6} ") for d in _details(w, "CLEAN_SKIPPED"))
+    assert not w.job.avoid_gaps
+
+
+def test_the_transit_waits_when_the_line_itself_is_held():
+    w = _world(starts={CLEANER_NAME: "P-1", "pode1": "P-3"})
+    k, a, b, _ = w.to_line(LINE_5)
+    w.job.queue = [LINE_6]
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.24)
+    w.t.grants.release_node(CLEANER_NAME, "M_E")
+    assert w.t.grants.take("pode1", [], ["M_E"])  # 줄 6의 동쪽 끝
+    _feed(w, [SHELF_BOX])
+    w.step()
+    assert not w.moves("nav_goal")
+    assert any("M_E is held by pode1" in d for d in _details(w, "CLEAN_LINE_WAIT"))
+
+
+def test_the_transit_holds_the_nodes_of_the_line_too():
+    w = _world()
+    _stop_on_line_5(w)
+    assert w.job.leg.kind == DETOUR and w.t.grants.node_holder("M_E") == CLEANER_NAME

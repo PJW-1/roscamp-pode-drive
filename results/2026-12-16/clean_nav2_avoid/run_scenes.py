@@ -68,18 +68,17 @@ def world_class(at, box):
     return SceneWorld
 
 
-def skipped(w, done_lines, plan_lines):
+def skipped(w, plan_lines):
     """첫 바퀴가 끝날 때 남은 원래 줄과 건너뛴 길이(m)."""
     lines, metres = set(), 0.0
     lap, _ = sweep.first_lap([(t, e) for t, e in w.events if e.robot == sweep.CLEANER])
-    retried = False
     for _, e in lap:
         hit = GAP.match(e.detail)
         if e.code == "CLEAN_SKIPPED" and hit:
             lines.add(int(hit[1]))
             p = [float(v) for v in hit.groups()[1:]]
             metres += math.dist(p[:2], p[2:])
-        elif e.code == "CLEAN_LINE_SKIPPED":
+        elif e.code == "CLEAN_LINE_SKIPPED" and e.detail.startswith("line "):
             k = int(e.detail.split()[1])
             if k < len(plan_lines):  # 다시 시도 줄은 CLEAN_SKIPPED가 원래 번호로 남긴다
                 lines.add(k)
@@ -102,8 +101,7 @@ def run(task):
     out.update(scene=scene, cell=cell, digest=hashlib.sha1(repr(
         [(round(t, 2), e.robot, e.code, e.detail) for t, e in w.events]).encode()).hexdigest()[:12])
     if cell != "none":
-        out["skipped_lines"], out["skipped_m"] = skipped(w, out["lines_done"],
-                                                         w.traffic._clean_plan.lines)
+        out["skipped_lines"], out["skipped_m"] = skipped(w, w.traffic._clean_plan.lines)
         codes = Counter(c for _, c, _ in mine)
         out["codes"] = {c: codes[c] for c in ("CLEAN_AVOID_STOP", "CLEAN_AVOID_AROUND", "CLEAN_AVOID_GAP",
                                               "CLEAN_SKIPPED", "CLEAN_LINE_SKIPPED", "CLEAN_DETOUR_FAILED",
@@ -157,7 +155,7 @@ def report(runs):
             continue
         if scene != "S0":
             every += d
-        rows.append(f"- {scene} 켬 − 끔 주문 끝: 평균 {mean(d):+.2f} s ({min(d):+.1f} ~ {max(d):+.1f}, "
+        rows.append(f"- {scene} 켬 − 끔 주문 끝: {len(d)}/{len(pairs)}쌍 평균 {mean(d):+.2f} s ({min(d):+.1f} ~ {max(d):+.1f}, "
                     f"늦어진 판 {sum(x > 0.05 for x in d)} / 빨라진 판 {sum(x < -0.05 for x in d)}), "
                     f"사건 기록이 같은 판 {sum(a['digest'] == b['digest'] for a, b in pairs)}/{len(pairs)}")
     if every:
