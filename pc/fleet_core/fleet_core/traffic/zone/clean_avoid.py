@@ -24,7 +24,8 @@ class LethalMap:
     height: int
     cells: frozenset
     at: float = 0.0
-    objects: frozenset = frozenset()  # 다른 로봇 곁이 아닐 때 본 물체 칸 중심: 로봇이 곁에 와도 로봇으로 보지 않는다
+    objects: frozenset = frozenset()  # 물체로 보는 칸 중심: 다른 로봇이 곁에 와도 로봇으로 보지 않는다
+    anchors: frozenset = frozenset()  # 다른 로봇 곁이 아닐 때 물체로 본 칸 중심(로봇이 곁에 있는 동안 이어 쥔다)
 
     @classmethod
     def from_runs(cls, res, ox, oy, width, height, runs, at: float = 0.0) -> LethalMap:
@@ -127,9 +128,14 @@ class CleanAvoid(CleanRemember):
         def beside(c) -> bool:
             return any(math.dist(c, q) <= r for q, r in robots)
         found = {c for c in map(lmap.centre, lmap.cells) if self._avoid_floor(c) and not beside(c)}
-        if robots and before is not None:
-            found |= {c for c in before.objects if beside(c) and lmap.near(c, OBJECT_SHIFT_M)}
-        return replace(lmap, objects=frozenset(found))
+        kept, again = set(), set()
+        for c in before.anchors if robots and before is not None else ():
+            now = lmap.near(c, OBJECT_SHIFT_M) if beside(c) else ()
+            if now:
+                # 처음 본 칸만 이어 쥔다: 옮겨 찍힌 칸까지 쥐면 지도마다 로봇 몸으로 번진다
+                kept.add(c)
+                again.update(now)
+        return replace(lmap, objects=frozenset(found | again), anchors=frozenset(found | kept))
 
     def _avoid_map(self, m) -> LethalMap | None:
         if not self.params.clean_avoid or m.name not in self._cleaners:

@@ -176,6 +176,17 @@ def test_a_robot_passing_by_does_not_hide_an_object_seen_before():
     other(beside)
     _feed(w, [_box(c)])
     assert seen()
+    # 실물 지도는 같은 물체의 칸이 한 칸쯤 옮겨 찍힌다. 그렇다고 지도마다 로봇 쪽으로 번지지는 않는다
+    one, shifted = _box(c, 0.01), _box((c[0] + RES, c[1]), 0.01)
+    other(far)
+    _feed(w, [one])
+    other(beside)
+    for rect in (shifted, one, shifted):
+        _feed(w, [rect])
+        assert seen()
+    for _ in range(5):
+        _feed(w, [(c[0] - 0.04, c[1] - 0.01, c[0] + 0.04, c[1] + 0.20)])
+    assert all(math.dist(q, c) <= 2 * RES for q in w.t._avoid_maps[CLEANER_NAME].objects if math.dist(q, c) < 0.3)
     _feed(w, [])
     assert not seen()
     # 로봇과 함께 처음 나타난 칸은 그 로봇의 몸으로 본다
