@@ -27,7 +27,7 @@ from collections.abc import Sequence
 import psycopg
 from psycopg import sql
 
-from service_bridge.core.db import TEST_DSN_ENV, db_identity, dsn_from_env, same_database
+from service_bridge.core.db import TEST_DSN_ENV, db_identity, dsn_from_env, same_database, same_identity
 from service_bridge.core.order_sync import recompute_order_summary
 from service_bridge.core.run_mode import pause_by_tool
 from service_bridge.core.transitions import TERMINAL
@@ -60,17 +60,18 @@ def refuse_same_db(src_dsn: str, dst_dsn: str) -> None:
     try:
         same = same_database(src_dsn, dst_dsn)
     except psycopg.OperationalError:
-        same = db_identity(src_dsn) == _identity(dst_dsn)
+        same = same_identity(db_identity(src_dsn), _identity(dst_dsn))
     if same:
         raise SystemExit("clone_test_db: 원본과 대상이 같은 DB를 가리켜 멈춤 "
                          f"({TEST_DSN_ENV}를 시험 모드 DB로 주세요)")
 
 
-def refuse_operating_db(dst_dsn: str) -> None:
+def refuse_operating_db(dst_dsn: str, tool: str = "clone_test_db") -> None:
     """대상 이름이 운영 DB(ifp_test)면 SystemExit. 붙지 않고 DSN(과 pg_service)만 읽는다.
-    두 환경 변수를 바꿔 주면 운영 DB도 _test로 끝나 다른 검사를 모두 지나므로 이름으로 먼저 막는다."""
+    두 환경 변수를 바꿔 주면 운영 DB도 _test로 끝나 다른 검사를 모두 지나므로 이름으로 먼저 막는다.
+    tool은 오류 글 머리(시험 주문 도구도 같은 검사를 씀)."""
     if dsn_dbname(dst_dsn) == OPERATING_DB:
-        raise SystemExit(f"clone_test_db: 대상이 운영 DB({OPERATING_DB})라 멈춤. {TEST_DSN_ENV}와 "
+        raise SystemExit(f"{tool}: 대상이 운영 DB({OPERATING_DB})라 멈춤. {TEST_DSN_ENV}와 "
                          "IPONIC_DB_DSN이 바뀌지 않았는지 보세요")
 
 

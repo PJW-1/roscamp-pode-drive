@@ -20,7 +20,7 @@ from service_bridge.core.db import NORMAL_DSN_ENV, TEST_DSN_ENV
 from service_bridge.core.intake import place_order
 from service_bridge.core.run_mode import pause_by_tool
 from service_bridge.core.types import OrderLine, OrderRequest, PlaceError, PlaceOk
-from service_bridge.tools.clone_test_db import refuse_same_db
+from service_bridge.tools.clone_test_db import refuse_operating_db, refuse_same_db
 
 PREFIX = "T"
 
@@ -114,8 +114,10 @@ def main(args=None) -> int:
     dst = os.environ.get(TEST_DSN_ENV)
     if not dst:
         raise SystemExit(f"prepare_test_orders: {TEST_DSN_ENV}가 없습니다. 예: {TEST_DSN_ENV}=service=ifp_mode_test")
+    # 운영 DB에 시험 주문을 넣지 않게: 이름 검사는 늘(붙기 전), 같은 DB 검사는 운영 주소가 있을 때
+    refuse_operating_db(dst, "prepare_test_orders")
     if os.environ.get(NORMAL_DSN_ENV):
-        refuse_same_db(os.environ[NORMAL_DSN_ENV], dst)   # 운영 DB에 시험 주문을 넣지 않게
+        refuse_same_db(os.environ[NORMAL_DSN_ENV], dst)
     try:
         with psycopg.connect(dst, autocommit=True) as conn:
             items, names, unknown = resolve_products(conn, wanted)

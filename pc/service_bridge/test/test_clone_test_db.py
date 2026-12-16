@@ -203,6 +203,16 @@ def test_cleanup_stops_on_copied_open_close(conn, seeded):
     assert conn.execute("SELECT run_mode FROM run_state").fetchone()[0] == "RUN"
 
 
+def test_prepare_refuses_operating_db_without_normal_dsn(monkeypatch):
+    """시험 DB 주소만 주고 실수로 운영 DB(ifp_test)를 넣어도, 붙기 전에 이름으로 막는다(PR 전 검토 12-17)."""
+    from service_bridge.tools import prepare_test_orders
+    monkeypatch.delenv("IPONIC_DB_DSN", raising=False)
+    # 붙을 수 없는 주소: 이름 검사 없이 붙으려 했다면 SystemExit이 아니라 DB 오류(종료 코드)로 끝남
+    monkeypatch.setenv("IPONIC_DB_DSN_TEST", "host=127.0.0.1 port=1 dbname=ifp_test connect_timeout=1")
+    with pytest.raises(SystemExit, match=r"^prepare_test_orders: .*운영 DB"):
+        prepare_test_orders.main(["--account", "1", "--items", "mentos:1"])
+
+
 def test_prepare_unknown_account_still_pauses(test_db, monkeypatch, capsys):
     from service_bridge.tools import prepare_test_orders
     dsn = _dsn(test_db)

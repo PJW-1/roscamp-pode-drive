@@ -70,9 +70,16 @@ def db_identity(dsn: str, timeout: float = 3.0) -> tuple[str | None, int | None,
     return host, port, name
 
 
+def same_identity(a: tuple[str | None, int | None, str], b: tuple[str | None, int | None, str]) -> bool:
+    """db_identity 두 값이 같은 DB인지. 한쪽이라도 소켓 연결(주소 NULL)이면 이름만 견준다(켜지 않는 쪽)."""
+    if a[0] is None or b[0] is None:
+        return a[2] == b[2]
+    return a == b
+
+
 def same_database(a_dsn: str, b_dsn: str, timeout: float = 3.0) -> bool:
     """두 DSN이 같은 DB를 가리키는지. 문자열이 달라도(127.0.0.1 · localhost 등) 서버가 보는 값으로 견준다."""
-    return db_identity(a_dsn, timeout) == db_identity(b_dsn, timeout)
+    return same_identity(db_identity(a_dsn, timeout), db_identity(b_dsn, timeout))
 
 
 # ---- 모드별 연결 묶음 ----

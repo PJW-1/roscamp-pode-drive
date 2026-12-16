@@ -1,7 +1,7 @@
 # ---- 왕복 시험 도구(S7)의 순수 판정: DB · ROS 없이 ----
 from __future__ import annotations
 
-from service_bridge.tools import switch_roundtrip as sr
+from service_bridge.tools import switch_roundtrip_judge as sr
 
 
 def test_syncing_after_since_counts():
