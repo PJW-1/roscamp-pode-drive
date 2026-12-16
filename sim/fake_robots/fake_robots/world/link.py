@@ -117,7 +117,8 @@ class Link:
 
     def _finished(self, name, result) -> None:
         """이번 걸음에 끝난 goal. 같은 걸음의 위치 보고 앞이나 뒤로 보낸다."""
-        early = self.rng.random() < self.imperfect.result_early_p
+        with self.rng_of(name):
+            early = self.rng.random() < self.imperfect.result_early_p
         (self._early if early else self._late).append((name, result))
 
     def _flush(self, early: bool) -> None:
@@ -159,8 +160,9 @@ class Link:
             return (0.0, 0.0, 0.0, state, self._battery(r))
         sigma, jump = self.schedule.noise(r.name, self.t)
         sigma = max(sigma, self.imperfect.pose_noise_m)
-        x = r.x + jump + (self.rng.gauss(0.0, sigma) if sigma else 0.0)
-        y = r.y + (self.rng.gauss(0.0, sigma) if sigma else 0.0)
+        with self.rng_of(r.name):
+            x = r.x + jump + (self.rng.gauss(0.0, sigma) if sigma else 0.0)
+            y = r.y + (self.rng.gauss(0.0, sigma) if sigma else 0.0)
         report = (x, y, r.yaw, state, self._battery(r))
         if state == "RECOVERING":
             return (*report, "", math.nan, math.nan, "", self.ladder.step_of(r))

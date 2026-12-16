@@ -115,6 +115,7 @@ def parse_scenario(data: dict, site, seed: int | None = None) -> Scenario:
         expect=_parse_expect(data, faults),
         force_ship_after_s=(_not_negative(data, "force_ship_after_s")
                             if "force_ship_after_s" in data else None),
+        plan_fail_retry=bool(data.get("plan_fail_retry", False)),
     )
 
 
