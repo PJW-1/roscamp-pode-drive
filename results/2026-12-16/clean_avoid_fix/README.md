@@ -110,13 +110,14 @@ fleet_core 전체 시험: 2618개 통과, 12개 실패. 실패 12개는 `../main
 
 ### 순서 (이 브랜치의 작업 폴더에서)
 
-1. **PC 관제 다시 빌드.** A의 고침은 PC 관제 쪽이고, PC 설치본은 복사본이라 다시 빌드해야 들어간다.
+1. **PC 관제 덧씌우기 빌드.** A의 고침은 PC 관제 쪽이다. 공용 `build_real1216`은 다른 세션과 지도 화면이 쓰므로 건드리지 않고, 이 가지의 `fleet_core`만 `~/ros2camp/build_fix1216`에 빌드한다.
    ```bash
-   W=$(git rev-parse --show-toplevel); B=~/ros2camp/build_real1216
-   source /opt/ros/jazzy/setup.bash
-   colcon --log-base $B/log build --base-paths $W --build-base $B/build --install-base $B/install --packages-select fleet_core
-   grep -c _kept_clear $B/install/fleet_core/lib/python3.12/site-packages/fleet_core/traffic/zone/clean_remember.py   # 0이면 안 들어간 것
+   W=$(git rev-parse --show-toplevel); B=~/ros2camp/build_fix1216
+   env -i HOME=$HOME PATH=/usr/bin:/bin LANG=C.UTF-8 bash -c "source /opt/ros/jazzy/setup.bash; source ~/ros2camp/build_real1216/install/setup.bash
+     colcon --log-base $B/log build --base-paths $W --build-base $B/build --install-base $B/install --packages-select fleet_core --allow-overriding fleet_core"
    ```
+   판 도구(`common.sh`)가 `build_fix1216/install/setup.bash`를 읽는다. 이 파일이 `build_real1216`을 먼저 읽고 `fleet_core`만 덧씌운다.
+   `drive.sh up`과 `fleet`은 관제가 쓸 `fleet_core`가 이 가지 코드와 다르면 시작하지 않는다. 관제 시작 줄에 커밋과 `fleet_core` 경로가 찍히고, 둘 다 `fleet/commit_<TAG>.txt`에 남는다.
 2. **두 로봇에 배포하고 md5를 맞춘다.** `IMU_REC`가 로봇 키트를 바꾸므로 꼭 한다. 빌드와 md5 확인까지 이 명령이 한다.
    ```bash
    results/2026-12-16/real_1216/scripts/deploy.sh pode2 pode1      # 두 로봇 모두 "같음"이어야 한다
@@ -155,8 +156,21 @@ fleet_core 전체 시험: 2618개 통과, 12개 실패. 실패 12개는 `../main
 | 운반 pode1 | `imu_raw` 29.2 Hz | IMU 녹화함 |
 | 청소 pode2 | 칩(0xa0)은 읽히지만 노드가 초기화에서 멈춰 토픽이 안 나옴(11-24와 같음) | **IMU 없이 돈다** |
 
-- 두 로봇의 노드가 다르다. pode1은 "without software reset"을 찍고 바로 측정을 시작한다. pode2는 그 줄이 없고, 칩을 읽은 뒤 멈춘다. 칩을 다시 시작시키는 단계에서 멈추는 것으로 추정한다. pode2의 노드는 바꾸지 않았다.
-- 순서 1(PC 관제 빌드)과 순서 4(판)는 아직 하지 않았다.
+PC 관제(20:03): 순서 1을 했다. `fleet_core`는 `build_fix1216`, 나머지는 `build_real1216`에서 잡히고, 설치본이 가지 코드와 같다. `build_real1216`은 앞뒤 파일 목록 · 크기 · 시각이 같다. 순서 4(판)는 아직 하지 않았다.
+
+pode2 IMU가 안 나온 까닭(사용자 "되게해봐", 20:01부터):
+
+| | pode1 (11-03에 누군가 고침) | pode2 (제조사 그대로) |
+|---|---|---|
+| 노드 | 센서를 재시작시키지 않고 초기화 | 재시작시킨 뒤 오류 값(0x3A)이 0이 될 때까지 끝없이 기다림. pode2 센서는 6을 냄 |
+| 센서 통신 속도(`/boot/firmware/config.txt`) | `dtparam=i2c_vc_baudrate=10000` | 100 kHz(기본) |
+| 상태 값 200번 읽기(바른 값 0x05) | 200번 바름 | 133번이 0x85(맨 윗자리 비트가 튐) |
+
+- 손으로 재시작 없이 초기화하면 pode2 센서도 측정을 시작했다(가속도 z 9.50 m/s²). 센서 고장은 아니다.
+- **20:02에 내가 재시작 명령을 보낸 뒤 pode2 센서가 버스에서 사라졌다.** pode1 노드의 주석에 적힌 증상과 같다. 1분 넘게 기다려도 돌아오지 않았고, 로봇 전원을 껐다 켜야 할 것으로 본다(추정).
+- 한 것: pode1과 같은 노드를 pode2의 `~/nav2fleet_ws/src/pinky_imu_bno055`에 덧씌워 빌드했다(고친 내용 `pinky_imu_bno055.patch`). 제조사 폴더 `~/pinky_pro`는 그대로다. 되돌리려면 `~/nav2fleet_ws/{src,build,install}/pinky_imu_bno055`를 지운다.
+- 남은 것: pode2의 통신 속도를 pode1과 같게 낮추고 전원을 껐다 켠 뒤 다시 점검한다.
+- pode2의 원래 노드는 각속도를 도/s로, 고친 노드는 rad/s로 낸다. 지금은 두 로봇 모두 rad/s다.
 
 ### 볼 것
 

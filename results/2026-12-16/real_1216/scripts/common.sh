@@ -1,8 +1,9 @@
-# 12-16 두 대 실물 주문 판 공용 값(plan.md). 키트 · PC 관제 · 로봇이 모두 이 브랜치다(PC 설치본은 이 트리에서 빌드)
+# 12-16 두 대 실물 주문 판 공용 값(plan.md). 키트 · PC 관제 · 로봇이 모두 이 브랜치다.
+# PC 설치본: 공용 build_real1216 위에 이 브랜치의 fleet_core만 덧씌운 build_fix1216(그 setup이 build_real1216을 먼저 읽는다)
 KIT=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 D=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd); RAW=$D/raw; mkdir -p "$RAW"
 LOG=$RAW/run.log
-export NAV2FLEET_WS_SETUP=$HOME/ros2camp/build_real1216/install/setup.bash IPONIC_REPO=$KIT
+export NAV2FLEET_WS_SETUP=$HOME/ros2camp/build_fix1216/install/setup.bash IPONIC_REPO=$KIT
 export PROFILE=$KIT/tools/real_pode/transport_cleaner/demo_1214.conf CLEANER=pode2
 export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/real_1214/step6/shm16.xml
 K=$KIT/tools/real_pode/transport_cleaner
@@ -28,6 +29,12 @@ say() { echo "$(date +%T) $*" | tee -a "$LOG"; }
 pc_env() {  # PC 환경. ros2 명령 터미널은 전체 그래프를 봐야 하므로 SUPER=1 pc_env로 부른다(관제 · 수신은 그냥)
   cd "$KIT" && source tools/real_pode/pc_env.sh > /dev/null || return 1
   [ "${ROS_DOMAIN_ID:-}" = 6 ] || { say "domain ${ROS_DOMAIN_ID:-?}"; return 1; }
+}
+pc_code() {  # 관제가 쓸 fleet_core의 경로를 찍고, 이 트리의 코드와 다르면 1
+  local p; p=$(python3 -c 'import fleet_core, os; print(os.path.dirname(fleet_core.__file__))' 2> /dev/null)
+  echo "${p:-fleet_core 없음}"
+  [ -n "$p" ] && [ -z "$(git -C "$KIT" status --porcelain -- pc/fleet_core/fleet_core)" ] \
+    && [ -z "$(diff -rq -x __pycache__ -x '*.md' "$KIT/pc/fleet_core/fleet_core" "$p")" ]
 }
 state() { timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null \
     | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "; }

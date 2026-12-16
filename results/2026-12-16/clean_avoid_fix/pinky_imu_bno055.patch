@@ -1,0 +1,182 @@
+--- a/src/main_node.cpp	2026-12-16 20:04:29.501140791 +0900
++++ b/src/main_node.cpp	2026-12-16 20:04:29.502811429 +0900
+@@ -4,6 +4,10 @@
+ #include "angles/angles.h"
+ 
+ #include "wiringPiI2C.h"
++#include <chrono>
++#include <cmath>
++#include <stdexcept>
++#include <unistd.h>
+ 
+ using realtime_tools::RealtimePublisher;
+ 
+@@ -22,39 +26,55 @@
+             rt_pub_imu_ = std::make_shared<RealtimePublisher<sensor_msgs::msg::Imu>>(pub_imu);
+ 
+             auto interface = this->get_parameter("interface").get_parameter_value().get<std::string>();
++            const double rate = this->get_parameter("rate").as_double();
++            if (!std::isfinite(rate) || rate <= 0.0 || rate > 100.0)
++                throw std::runtime_error("rate must be in (0, 100] Hz");
+             fd_ = wiringPiI2CSetupInterface(interface.c_str(), 0x28);
+-            if (fd_ == -1) {
+-                RCLCPP_FATAL(this->get_logger(), "Failed to init I2C communication.");
+-                assert(false);
+-            }
+-
+-            auto chipid = wiringPiI2CReadReg8(fd_, 0x00);
+-            RCLCPP_INFO(this->get_logger(), "Initialize IMU device [0x%x] on /dev/i2c-0", chipid);
+-
+-            wiringPiI2CWriteReg8(fd_, 0x3F, 0x20); // SYS_TRIGGER, RST_SYS
+-
+-            while(rclcpp::ok())
+-            {
+-                auto status = wiringPiI2CReadReg8(fd_, 0x3A);
+-                if(status == 0)
+-                    break;
+-                rclcpp::sleep_for(std::chrono::milliseconds(100));
+-            }
+-
+-            // 0x3E == PowerMode: Normal => 0x00
+-            // 0x3D == OperationMode: IMU (QUAD + ACC + IMU, MAGx => 0x08
+-            wiringPiI2CWriteReg8(fd_, 0x3E, 0x00);
+-            rclcpp::sleep_for(std::chrono::milliseconds(500));
+-            wiringPiI2CWriteReg8(fd_, 0x3D, 0x08);
+-
+-            while(rclcpp::ok())
+-            {
+-                auto status = wiringPiI2CReadReg8(fd_, 0x39);
+-                if(status == 0x05)
+-                    break;
+-                rclcpp::sleep_for(std::chrono::milliseconds(100));
+-                wiringPiI2CWriteReg8(fd_, 0x3D, 0x08);
++            if (fd_ < 0) throw std::runtime_error("Failed to open I2C interface: " + interface);
++            try {
++                if (read_register(0x00) != 0xa0)
++                    throw std::runtime_error("BNO055 chip ID is not 0xa0");
++                // Enter CONFIGMODE before changing configuration. No software reset:
++                // this robot stopped responding on I2C after SYS_TRIGGER reset.
++                write_register(0x3d, 0x00);
++                pause_ms(30);
++                RCLCPP_INFO(this->get_logger(), "Initializing BNO055 without software reset");
++                const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
++                while (true) {
++                    if (!rclcpp::ok()) throw std::runtime_error("Initialization interrupted");
++                    if (wiringPiI2CReadReg8(fd_, 0x00) == 0xa0) break;
++                    if (std::chrono::steady_clock::now() >= deadline)
++                        throw std::runtime_error("Timed out waiting for BNO055 chip ID");
++                    pause_ms(50);
++                }
++                write_register(0x07, 0x00);  // page 0
++                write_register(0x3d, 0x00);  // CONFIGMODE
++                pause_ms(30);
++                write_register(0x3e, 0x00);  // normal power
++                pause_ms(30);
++                write_register(0x3b, 0x00);  // m/s^2, deg/s; convert gyro below
++                write_register(0x3d, 0x08);  // IMU fusion; write once
++                pause_ms(30);
++                const auto fusion_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
++                while (true) {
++                    const int status = read_register(0x39);
++                    const int error = read_register(0x3a);
++                    if (error != 0 || status == 1)
++                        throw std::runtime_error("BNO055 initialization error: SYS_STATUS=" +
++                            std::to_string(status) + " SYS_ERR=" + std::to_string(error));
++                    if (status == 5) break;
++                    if (std::chrono::steady_clock::now() >= fusion_deadline)
++                        throw std::runtime_error("Timed out waiting for IMU fusion; SYS_STATUS=" + std::to_string(status));
++                    pause_ms(100);
++                }
++                if (read_register(0x3d) != 0x08 || read_register(0x3b) != 0x00)
++                    throw std::runtime_error("IMU mode/unit register readback mismatch");
++            } catch (...) {
++                ::close(fd_);
++                fd_ = -1;
++                throw;
+             }
++            if (!rclcpp::ok()) throw std::runtime_error("Initialization interrupted");
+ 
+             // Timer Loop (100Hz)
+             auto period = std::chrono::duration<double>(1.0 / this->get_parameter("rate").as_double());
+@@ -62,9 +82,27 @@
+ 
+             RCLCPP_INFO(this->get_logger(), "Start measurement...");
+         }
+-        ~PinkyIMUBNO055() {}
++        ~PinkyIMUBNO055() { if (fd_ >= 0) ::close(fd_); }
+ 
+     private:
++        void pause_ms(int ms)
++        {
++            rclcpp::sleep_for(std::chrono::milliseconds(ms));
++            if (!rclcpp::ok()) throw std::runtime_error("Initialization interrupted");
++        }
++        int read_register(int reg)
++        {
++            if (!rclcpp::ok()) throw std::runtime_error("Initialization interrupted");
++            int value = wiringPiI2CReadReg8(fd_, reg);
++            if (value < 0) throw std::runtime_error("I2C read failed; register=" + std::to_string(reg));
++            return value;
++        }
++        void write_register(int reg, int value)
++        {
++            if (!rclcpp::ok()) throw std::runtime_error("Initialization interrupted");
++            if (wiringPiI2CWriteReg8(fd_, reg, value) < 0)
++                throw std::runtime_error("I2C write failed; register=" + std::to_string(reg));
++        }
+         void timer_callback()
+         {
+             uint8_t data[32] = {0, };
+@@ -74,9 +112,9 @@
+             double acc_data_y = (int16_t)((data[3] << 8) + data[2]) / 100.0;
+             double acc_data_z = (int16_t)((data[5] << 8) + data[4]) / 100.0;
+ 
+-            double gyro_data_x = (int16_t)((data[13] << 8) + data[12]) / 16.0;
+-            double gyro_data_y = (int16_t)((data[15] << 8) + data[14]) / 16.0;
+-            double gyro_data_z = (int16_t)((data[17] << 8) + data[16]) / 16.0;
++            double gyro_data_x = (int16_t)((data[13] << 8) + data[12]) / 16.0 * (3.14159265358979323846 / 180.0);
++            double gyro_data_y = (int16_t)((data[15] << 8) + data[14]) / 16.0 * (3.14159265358979323846 / 180.0);
++            double gyro_data_z = (int16_t)((data[17] << 8) + data[16]) / 16.0 * (3.14159265358979323846 / 180.0);
+ 
+             // double eur_data_yaw = angles::normalize_angle(angles::from_degrees((int16_t)((data[19] << 8) + data[18]) / 16.0));
+             // double eur_data_roll = angles::normalize_angle(angles::from_degrees((int16_t)((data[21] << 8) + data[20]) / 16.0));
+@@ -90,7 +128,7 @@
+             // RCLCPP_INFO(this->get_logger(), "%f %f %f | %f %f %f | %f %f %f", acc_data_x, acc_data_y, acc_data_z, gyro_data_x, gyro_data_y, gyro_data_z, eur_data_roll, eur_data_pitch, eur_data_yaw);
+             // RCLCPP_INFO(this->get_logger(), "%f %f %f %f", quat_x, quat_y, quat_z, quat_w);
+ 
+-            rt_pub_imu_->trylock();
++            if (!rt_pub_imu_->trylock()) return;
+ 
+             rt_pub_imu_->msg_.header.stamp = this->now();
+             rt_pub_imu_->msg_.header.frame_id = frame_id_;
+@@ -118,7 +156,7 @@
+         }
+ 
+     private:
+-        int fd_;
++        int fd_ = -1;
+         std::string frame_id_;
+         rclcpp::TimerBase::SharedPtr timer_;
+         std::shared_ptr<RealtimePublisher<sensor_msgs::msg::Imu>> rt_pub_imu_;
+@@ -128,8 +166,15 @@
+ int main(int argc, char *argv[])
+ {
+     rclcpp::init(argc, argv);
+-    rclcpp::spin(std::make_shared<PinkyIMUBNO055>());
+-
+-    rclcpp::shutdown();
+-    return 0;
+-}
+\ No newline at end of file
++    int result = 0;
++    try {
++        rclcpp::spin(std::make_shared<PinkyIMUBNO055>());
++    } catch (const std::exception &error) {
++        if (rclcpp::ok()) {
++            RCLCPP_ERROR(rclcpp::get_logger("pinky_imu_bno055"), "%s", error.what());
++            result = 1;
++        }
++    }
++    if (rclcpp::ok()) rclcpp::shutdown();
++    return result;
++}
