@@ -178,7 +178,7 @@ class Relay:
         self.sockets = []                  # 끝낼 때 닫아서 기다리는 중인 accept · 읽기를 깨운다
 
     def close(self):
-        """새 명령을 받지 않고 끝낸다. 신호 처리 함수에서도 부르므로 기다리거나 예외를 내지 않는다."""
+        """새 명령을 받지 않고 끝낸다. 다른 스레드에서 부른다."""
         self.closing = True
         for sock in list(self.sockets):
             try:
@@ -400,9 +400,10 @@ def main():
         args.arm_lock = take_arm(args.lock_file, args.serial, args.return_home)      # 끝날 때까지 열어 둔다
         robot = RealRobot(args.serial, args.baud)
     relay = Relay(robot, args)
-    # 예외를 던지지 않고 표시만 남긴다. 예외는 파이썬이 객체를 치우는 순간에 걸리면 사라져 끝나지 않을 수 있다.
-    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        signal.signal(number, lambda *_: relay.close())
+    # 신호는 전용 스레드가 기다린다. 보통의 처리 함수는 accept · 읽기에 막 들어가는 순간에 온 신호를 놓쳐 끝나지 않을 수 있다.
+    signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    signal.pthread_sigmask(signal.SIG_BLOCK, signals)        # 뒤에 만드는 스레드에도 이어진다
+    threading.Thread(target=lambda: (signal.sigwait(signals), relay.close()), daemon=True).start()
     listen(relay, args)
     say(f"[RELAY_CLOSED] still={relay.settle()}")
 
