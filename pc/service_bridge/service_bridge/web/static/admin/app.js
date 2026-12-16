@@ -783,7 +783,7 @@ async function confirmFlow(alerts) {
     const got = confirmCountsOf(r && r.status === 200 ? r.body : null, closeId);
     if (got.error) {
       cl.error = got.error;
-      if (got.error.startsWith("마감 상태가 바뀌었습니다") && source) source.reloadSnapshot();   // 번호 · 단계가 어긋남: 화면을 새로 읽음
+      if (source) source.reloadSnapshot();   // 번호 · 단계가 어긋났거나 읽기 실패: 화면을 새로 읽음(문구에 기대지 않음)
       return;
     }
     const unsaved = unsavedRows(cl.drafts);
