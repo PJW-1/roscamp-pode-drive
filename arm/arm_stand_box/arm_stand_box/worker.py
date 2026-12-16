@@ -95,10 +95,11 @@ def run(args, stop, emit) -> dict:
         return Episode(robot, box, actor, profile, params, compensate, two_stage, stop, on_event,
                        log).run()
     except Refused as exc:
-        return {"success": False, "reason": NOT_READY, "code": str(exc), "steps": 0}
+        return {"success": False, "reason": NOT_READY, "code": str(exc), "steps": 0,
+                "moved": False}
     except (RobotError, RuntimeError, OSError, TypeError, ValueError, KeyError) as exc:
         return {"success": False, "reason": ARM_FAULT if robot else NOT_READY,
-                "code": "setup_failed", "detail": {"error": str(exc)}, "steps": 0}
+                "code": "setup_failed", "detail": {"error": str(exc)}, "steps": 0, "moved": False}
     finally:
         for thing in (box, robot, log_file):
             if thing is not None:

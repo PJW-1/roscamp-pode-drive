@@ -68,6 +68,7 @@ class Episode:
         self.steps_done = 0
         self.track_sag = 10.0
         self.box_start = None
+        self.moved = False                # 이동 명령을 하나라도 보냈는가
         self.suspect = False              # 직전 걸음에서 접촉이 의심됨(재전송하지 않기에만 씀)
 
     # ---------------------------------------------------------------- 실행
@@ -91,6 +92,7 @@ class Episode:
             if end.stop:
                 result.update(stop_sent=True, stop_confirmed=self.robot.stop())
         result["steps"] = self.steps_done
+        result["moved"] = self.moved
         try:
             box = self.box.latest()
             result["tilt_deg"] = None if box is None else round(tilt_deg(box.quat_wxyz), 1)
@@ -187,6 +189,7 @@ class Episode:
         for _ in range(2):
             before = self._joints()
             started = time.monotonic()
+            self.moved = True
             self._call("move_to", angles=target.tolist(), speed=self.run_params.speed)
             self._wait(self.run_params.move_min_wait_s)
             seen_moving = False

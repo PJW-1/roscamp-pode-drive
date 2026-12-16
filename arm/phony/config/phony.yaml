@@ -12,3 +12,11 @@ phony_arm_ship:
     fallback_to_other_side: true              # 우선 쪽이 비면 반대쪽
     pick_level: 2                             # 2단만 실측됨
     vision_timeout_s: 10.0                    # 안정 판정까지 기다리는 시간, 넘으면 RECOGNITION_ERROR
+    # 비상정지(contract 1.10): true면 /safety/estop에서 해제 값을 받기 전에는 움직이지 않는다.
+    # 실물 · 연동 실행은 true. estop 노드가 없는 혼자 시험만 실행할 때 estop_required:=false
+    estop_required: true
+    # 강화학습 상자 세우기(/arm_ship/stand_box). 기본 꺼짐. 켜려면 arm_stand_box 패키지와 전용 가상환경이 필요하다
+    stand_box_enabled: false
+    stand_box_python: ~/venv/stand_box/bin/python
+    stand_box_config: ""                      # 비면 arm_stand_box의 기본 설정(로봇 주소 없음 = 실행 안 됨)
+    stand_box_timeout_s: 120.0

@@ -6,11 +6,27 @@
 #   - plan의 gripper 단계에 stage가 있으면 [PHONY_STAGE] 줄을 찍는다 (EMPTY_PICKED / EMPTY_PLACED).
 #   - 단계마다 [STEP i/n] 줄 (화면 표시용).
 #
+import signal
 import time
 
 from pymycobot.mycobot280 import MyCobot280
 
 PARAMS = globals().get("PARAMS", {})
+
+
+def quiet_signals():
+    """정지 처리 중에 또 온 신호가 mc.stop()을 끊지 않게 한다."""
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, signal.SIG_IGN)
+
+
+def on_signal(_number, _frame):
+    raise KeyboardInterrupt
+
+
+# PC가 연결을 끊거나(SIGHUP) 끝내라고 할 때(SIGTERM)도 Ctrl-C와 같이 팔을 세운다.
+signal.signal(signal.SIGTERM, on_signal)
+signal.signal(signal.SIGHUP, on_signal)
 
 PORT = PARAMS.get("port", "/dev/ttyUSB0")
 BAUD = PARAMS.get("baud", 1000000)
@@ -149,12 +165,17 @@ def main():
         step = "COMPLETE"
         print("[COMPLETE] BASKET PLACE SUCCESS", flush=True)
     except BaseException as error:  # KeyboardInterrupt(PC의 취소) 포함
-        print(f"[ROBOT ERROR] step={step} | {error!r}", flush=True)
+        quiet_signals()
+        stopped = mc is None                                # 연결 전이면 팔에 보낸 것이 없다
         if mc is not None:
-            try:
+            try:                                            # 출력보다 팔을 먼저 세운다
                 mc.stop()
+                stopped = True
             except Exception:
                 pass
+        if stopped:
+            print("[PHONY_STOPPED]", flush=True)
+        print(f"[ROBOT ERROR] step={step} | {error!r}", flush=True)
         raise
     finally:
         if mc is not None:

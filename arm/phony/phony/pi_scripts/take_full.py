@@ -7,11 +7,27 @@
 #   - 원본의 try/except/finally를 main() 안으로 옮김. 실패하면 예외로 끝나서 종료 코드가 0이 아니다.
 #
 # 이 파일은 PC에서 import하지 않는다. Pi의 python으로만 실행된다 (pymycobot 필요).
+import signal
 import time
 
 from pymycobot.mycobot280 import MyCobot280
 
 PARAMS = globals().get("PARAMS", {})
+
+
+def quiet_signals():
+    """정지 처리 중에 또 온 신호가 mc.stop()을 끊지 않게 한다."""
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, signal.SIG_IGN)
+
+
+def on_signal(_number, _frame):
+    raise KeyboardInterrupt
+
+
+# PC가 연결을 끊거나(SIGHUP) 끝내라고 할 때(SIGTERM)도 Ctrl-C와 같이 팔을 세운다.
+signal.signal(signal.SIGTERM, on_signal)
+signal.signal(signal.SIGHUP, on_signal)
 
 PORT = PARAMS.get("port", "/dev/ttyUSB0")
 BAUD = PARAMS.get("baud", 1000000)
@@ -108,11 +124,16 @@ def main():
         move_coords(mc, "OUTBOUND_RETREAT", OUTBOUND_ABOVE)  # 9. 위로 빠지기
         print("\n========== TAKE_FULL COMPLETE ==========", flush=True)
     except BaseException as exc:  # KeyboardInterrupt(PC의 취소 = Ctrl-C) 포함
-        print(f"\n[ERROR] {exc!r}", flush=True)
-        try:
+        quiet_signals()
+        stopped = False
+        try:                                               # 출력보다 팔을 먼저 세운다
             mc.stop()
+            stopped = True
         except Exception:
             pass
+        if stopped:
+            print("[PHONY_STOPPED]", flush=True)
+        print(f"\n[ERROR] {exc!r}", flush=True)
         raise
     finally:
         try:

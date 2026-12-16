@@ -10,7 +10,12 @@
 #   /arm_ship/set_lock     SetLock 서비스       쥔 채 해제는 HOLDING_ITEM (SH-S4), 고장 복귀 (SH-F10)
 #   /arm_ship/force        ForceInput 서비스    TEST 모드만 (IR-63, SH-F9)
 #   /fleet/heartbeat       구독, 끊김 로그만    단절 시 동작은 SH-T4에서 정함
-# 안 여는 것: /arm_ship/stand_box (contract 1.2에 있음, 이번 묶음 제외 SH-S6), fault_resolved (arm_ship에 없음 SH-F10).
+#   /safety/estop          구독                 비상정지 (contract 1.10, 7회차 RQ-S5, estop.py)
+#   /arm_ship/stand_box    StandBox 액션        stand_box_enabled일 때만 (기본 꺼짐). 실행은 arm_stand_box 패키지
+# 안 여는 것: fault_resolved (arm_ship에 없음 SH-F10).
+#
+# 교환과 세우기는 같은 팔을 쓴다. 시작 검사(_begin) · 끝 처리(_end) · 멈춤 판단(_stop_reason)을 함께 쓰고,
+# 한 번에 하나만 돈다.
 #
 # 원본(test_ros_pick_place.py)에서 바꾼 동작 — 2026-12-05 검토에서 나온 문제:
 #   1. put_empty 목표도 찬 바구니 동작을 하던 것 → put_empty는 vision_exc 동작(빈 바구니를 Pode에 놓기)으로.
@@ -25,12 +30,13 @@ from __future__ import annotations
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from pathlib import Path
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from fleet_interfaces.action import SwapBasket
-from fleet_interfaces.msg import ArmState
+from fleet_interfaces.action import StandBox, SwapBasket
+from fleet_interfaces.msg import ArmState, EStop
 from fleet_interfaces.srv import ForceInput, SetLock, SetMode
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
@@ -41,9 +47,11 @@ from std_msgs.msg import Header
 from phony import remote
 from phony.admin import MODES, NOT_STOPPED, UNKNOWN_TARGET, AdminState, Reply
 from phony.contract import load_contract, to_ros_qos
+from phony.estop import RELEASED, STOPPED, EstopGate
 
 # ---- 사유 코드 (contract reason_codes에 있는 이름만, IR-05) ----
 REASON_CANCELED = SwapBasket.Result.REASON_CANCELED   # "CANCELED"
+REASON_ESTOP = SwapBasket.Result.REASON_ESTOP         # "ESTOP" 비상정지 중이거나 값을 모름 (IR-72)
 MODE_MISMATCH = "MODE_MISMATCH"        # 모드 받기 전 (IR-72). 결과로 보낼지 접수 거절할지는 TODO(SH-T3)
 LOCK_RELEASED = "LOCK_RELEASED"        # 락이 풀린 동안 (관리자가 손으로 정리 중)
 NOT_READY = "NOT_READY"                # 다른 교환 중이거나 ERROR 중 (SH-F6)
@@ -56,6 +64,10 @@ ARM_FAULT = "ARM_FAULT"                # ERROR 상태의 detail (사람이 치�
 # feedback phase (SH-S2, 가짜 Phony와 같은 값. contract에 상수는 없음)
 PHASE_TAKE_FULL = "TAKE_FULL"
 PHASE_PUT_EMPTY = "PUT_EMPTY"
+
+# 세우기 프로세스의 사유 가운데 contract에 아직 없는 이름 → 있는 이름 (개발요청.md R-2에서 정하면 지운다)
+STAND_REASONS = {"STAND_FAILED": PICK_FAILED}
+REMEMBERED_GOALS = 32         # 같은 request_id에 돌려줄 세우기 결과 수 (IR-21)
 
 STATE_PERIOD_S = 0.2          # 약 5 Hz (IR-34)
 HEARTBEAT_GAP_S = 1.5         # 로그만 남기는 기준 (IR-10 표의 값). 끊겼을 때 동작은 TODO(SH-T4)
@@ -74,7 +86,17 @@ AMR_PLACE = [14.06, -38.67, -106.25, 53.87, 11.25, 105.99]   # Pode 위 빈 바�
 
 
 class PhonyAdmin(AdminState):
-    """팀 AdminState에 팔 전용 락 판단(쥔 채 해제 HOLDING_ITEM)만 더한다."""
+    """팀 AdminState에 팔 전용 락 판단(쥔 채 해제 HOLDING_ITEM)과 비상정지 중 강제 입력 거절을 더한다."""
+
+    def __init__(self, robot_id, boot_id, estop: EstopGate):
+        super().__init__(robot_id, boot_id)
+        self._estop = estop
+
+    def force(self, request_id, robot_id, kind, key, value, now) -> Reply:
+        if self._estop.engaged:        # CLEAR도 거절, 모드 검사보다 먼저 (IR-72)
+            return self._once(request_id, now,
+                              lambda: Reply(False, REASON_ESTOP, "emergency stop"))
+        return super().force(request_id, robot_id, kind, key, value, now)
 
     def set_lock_arm(self, request_id, robot_id, locked, confirm_drop, holding, busy, now) -> Reply:
         def judge() -> Reply:
@@ -108,6 +130,12 @@ class PhonyNode(Node):
         self.fallback_to_other_side = bool(self.declare_parameter("fallback_to_other_side", True).value)
         self.pick_level = int(self.declare_parameter("pick_level", 2).value)
         self.vision_timeout_s = float(self.declare_parameter("vision_timeout_s", 10.0).value)
+        self.estop_required = bool(self.declare_parameter("estop_required", True).value)
+        self.stand_box_enabled = bool(self.declare_parameter("stand_box_enabled", False).value)
+        self.stand_box_python = self.declare_parameter(
+            "stand_box_python", "~/venv/stand_box/bin/python").value
+        self.stand_box_config = self.declare_parameter("stand_box_config", "").value
+        self.stand_box_timeout_s = float(self.declare_parameter("stand_box_timeout_s", 120.0).value)
         if self.arm_id != "arm_ship":
             raise ValueError("SwapBasket is contracted only for arm_ship")
         if self.target_side not in ("LEFT", "RIGHT"):
@@ -122,11 +150,15 @@ class PhonyNode(Node):
 
         # ---- 상태 (IR-72: 켜질 때 mode=UNKNOWN, lock=true, forced=[], 새 boot_id) ----
         self._boot_id = str(uuid.uuid4())
-        self._admin = PhonyAdmin(self.arm_id, self._boot_id)
+        self._estop = EstopGate(self.estop_required)
+        self._admin = PhonyAdmin(self.arm_id, self._boot_id, self._estop)
         self._lock = threading.RLock()
         self._alive = True
         self._busy = False
-        self._state = ArmState.STATE_IDLE
+        self._goal_counts = {}         # 액션 목표 번호 → 받은 때의 비상정지 번호
+        self._stand_done = OrderedDict()   # 세우기 request_id → (success, reason)
+        # 비상정지 값을 받기 전에는 정지 중으로 보고한다 (ArmState.msg STATE_ESTOP)
+        self._state = ArmState.STATE_ESTOP if self._estop.engaged else ArmState.STATE_IDLE
         self._detail = ""
         self._order_id = ""
         self._holding = False
@@ -146,6 +178,13 @@ class PhonyNode(Node):
             Header, contract.name("heartbeat"), self._on_heartbeat,
             to_ros_qos(contract.qos("heartbeat")), callback_group=admin_group)
         self.create_timer(0.5, self._check_heartbeat, callback_group=admin_group)
+        if self.estop_required:
+            # admin_group이라 교환 · 세우기가 도는 중에도 받는다.
+            self.create_subscription(EStop, contract.name("estop"), self._on_estop,
+                                     to_ros_qos(contract.qos("estop")), callback_group=admin_group)
+            self.get_logger().info("estop_required=true: /safety/estop에서 해제 값을 받기 전에는 움직이지 않음")
+        else:
+            self.get_logger().warning("estop_required=false: 비상정지를 보지 않습니다. 혼자 하는 시험에서만 쓰세요")
         self.create_service(SetMode, contract.name("robot_set_mode", robot=self.arm_id),
                             self._on_set_mode, callback_group=admin_group)
         self.create_service(SetLock, contract.name("robot_set_lock", robot=self.arm_id),
@@ -158,8 +197,12 @@ class PhonyNode(Node):
             self, SwapBasket, contract.name("swap_basket", arm=self.arm_id),
             execute_callback=self._execute,
             goal_callback=lambda _goal: GoalResponse.ACCEPT,
+            handle_accepted_callback=self._on_accepted,
             cancel_callback=lambda _handle: CancelResponse.ACCEPT,
             callback_group=action_group)
+        self._stand_server = None
+        if self.stand_box_enabled:
+            self._open_stand_box(contract, action_group)
 
     # ---------------------------------------------------------------- 상태 · heartbeat
     def _publish_state(self):
@@ -175,8 +218,55 @@ class PhonyNode(Node):
 
     def _set_state(self, state, detail=""):
         with self._lock:
+            if self._estop.engaged:          # 비상정지 중에는 ESTOP을 덮어쓰지 않는다
+                return
             self._state = state
             self._detail = detail
+
+    # ---------------------------------------------------------------- 비상정지
+    def _on_estop(self, msg):
+        with self._lock:
+            unfinished = self._busy or self._holding or self._state == ArmState.STATE_ERROR
+            changed = self._estop.receive(msg.active, unfinished)
+            if changed == STOPPED:
+                cleared = self._admin.forced
+                self._admin.forced_values.clear()
+                self._state, self._detail = ArmState.STATE_ESTOP, ""
+                busy = self._busy
+            elif changed == RELEASED:
+                # 하던 일을 잇지 않고 움직이지도 않는다. 정리할 것이 있으면 ERROR로 두고 사람을 기다린다.
+                if self._estop.needs_cleanup:
+                    self._state, self._detail = ArmState.STATE_ERROR, ARM_FAULT
+                else:
+                    self._state, self._detail = ArmState.STATE_IDLE, ""
+                state = self._state
+        # 멈추는 일은 작업 스레드가 한다(_stop_reason을 0.1 s마다 봄).
+        if changed == STOPPED:
+            self.get_logger().error(
+                f"비상정지 ({msg.source}): " + ("하던 작업을 멈춥니다" if busy else "하던 작업 없음"))
+            if cleared:
+                self.get_logger().warning(f"비상정지로 강제 값을 지웠습니다: {cleared}")
+        elif changed == RELEASED:
+            self.get_logger().info(f"비상정지 해제: 상태 {state}, 멈춘 작업은 이어서 하지 않습니다")
+
+    def _on_accepted(self, handle):
+        """받은 때의 비상정지 번호를 적어 둔다. 시작 전에 비상정지가 지나갔으면 그 목표는 버린다."""
+        with self._lock:
+            self._goal_counts[bytes(handle.goal_id.uuid)] = self._estop.count
+        handle.execute()
+
+    def _accepted_count(self, handle):
+        with self._lock:
+            return self._goal_counts.pop(bytes(handle.goal_id.uuid))
+
+    def _stop_reason(self, handle, count):
+        """지금 멈춰야 하는 이유(REASON_ESTOP · REASON_CANCELED) 또는 None. 비상정지가 먼저다."""
+        with self._lock:
+            if self._estop.blocks(count):
+                return REASON_ESTOP
+        if not self._alive or handle.is_cancel_requested:
+            return REASON_CANCELED
+        return None
 
     def _on_heartbeat(self, _msg):
         self._last_heartbeat = time.monotonic()
@@ -218,6 +308,7 @@ class PhonyNode(Node):
                 self._state = ArmState.STATE_IDLE
                 self._detail = ""
                 self._holding = False
+                self._estop.cleaned()
                 self.get_logger().info("락 잠금: ERROR에서 IDLE로 복귀 (바구니는 관리자가 정리했다고 봄)")
         self.get_logger().info(
             f"set_lock locked={request.locked} confirm_drop={request.confirm_drop}: "
@@ -231,11 +322,13 @@ class PhonyNode(Node):
                                       request.key, request.value, time.monotonic())
         return self._fill(response, request.request_id, reply)
 
-    # ---------------------------------------------------------------- 교환 액션
-    def _goal_problem(self, request):
-        """교환을 시작할 수 없는 이유 또는 None. 통과하면 busy로 만든다."""
+    # ---------------------------------------------------------------- 교환 · 세우기 공통
+    def _begin(self, order_id, count, valid=True):
+        """작업을 시작할 수 없는 이유 또는 None. 통과하면 busy로 만든다."""
         with self._lock:
-            if not request.take_full and not request.put_empty:
+            if self._estop.blocks(count):       # 모드 검사보다 먼저 (IR-72)
+                return REASON_ESTOP
+            if not valid:
                 return INVALID_REQUEST
             if self._admin.mode not in MODES:
                 # IR-72: 모드를 받기 전 업무 목표는 MODE_MISMATCH.
@@ -246,15 +339,39 @@ class PhonyNode(Node):
             if self._busy or self._state == ArmState.STATE_ERROR:
                 return NOT_READY
             self._busy = True
-            self._order_id = request.order_id
+            self._order_id = order_id
         return None
 
+    def _end(self, count, fault):
+        """작업을 끝낸다. fault: 사람이 정리해야 하는 상태로 끝났는가."""
+        with self._lock:
+            if self._estop.engaged:
+                pass                            # ESTOP 유지. 정리 필요 여부는 정지를 받을 때 적었다
+            elif fault or self._estop.blocks(count):
+                # 멈추는 사이에 해제가 먼저 온 경우도 여기다: 도중에 멈췄으므로 사람이 정리한다.
+                self._state, self._detail = ArmState.STATE_ERROR, ARM_FAULT
+            else:
+                self._state, self._detail = ArmState.STATE_IDLE, ""
+            self._order_id = ""
+            self._busy = False
+
+    @staticmethod
+    def _finish(handle, success, reason):
+        if success:
+            handle.succeed()
+        elif reason == REASON_CANCELED and handle.is_cancel_requested:
+            handle.canceled()
+        else:
+            handle.abort()
+
+    # ---------------------------------------------------------------- 교환 액션
     def _execute(self, handle):
         request = handle.request
+        count = self._accepted_count(handle)
         self.get_logger().info(
             f"swap_basket order={request.order_id} pode={request.robot_id} station={request.station_id} "
             f"take_full={request.take_full} put_empty={request.put_empty}")
-        problem = self._goal_problem(request)
+        problem = self._begin(request.order_id, count, request.take_full or request.put_empty)
         if problem is not None:
             self.get_logger().warning(f"교환 시작 안 함: {problem}")
             handle.abort()
@@ -266,22 +383,18 @@ class PhonyNode(Node):
         crashed = False
         try:
             if request.take_full:
-                took_full, reason = self._take_full(handle)
+                took_full, reason = self._take_full(handle, count)
             if not reason and request.put_empty:
-                put_empty_done, reason = self._put_empty(handle)
+                put_empty_done, reason = self._put_empty(handle, count)
+            if self._stop_reason(handle, count) == REASON_ESTOP:   # 마지막 단계를 끝낸 순간에 온 비상정지
+                reason = REASON_ESTOP
         except Exception as exc:   # 노드 코드 오류 · ssh 실행 실패 등
             self.get_logger().error(f"교환 실행 중 예외: {exc!r}")
             reason = reason or PICK_FAILED
             crashed = True
         finally:
-            with self._lock:
-                # 실패했는데 바구니를 쥐고 있거나 예외면 사람이 봐야 함 → ERROR (SH-F6). 아니면 다시 IDLE.
-                if reason and (self._holding or crashed):
-                    self._state, self._detail = ArmState.STATE_ERROR, ARM_FAULT
-                else:
-                    self._state, self._detail = ArmState.STATE_IDLE, ""
-                self._order_id = ""
-                self._busy = False
+            # 실패했는데 바구니를 쥐고 있거나 예외면 사람이 봐야 함 → ERROR (SH-F6). 아니면 다시 IDLE.
+            self._end(count, bool(reason) and (self._holding or crashed))
 
         # success는 요청한 단계를 모두 끝냈을 때만 (SH-F4). 실패 · 취소에도 끝낸 단계 플래그는 그대로 보냄.
         success = not reason
@@ -289,23 +402,22 @@ class PhonyNode(Node):
                                    put_empty_done=put_empty_done, reason=reason)
         self.get_logger().info(f"swap_basket 결과: success={success} took_full={took_full} "
                                f"put_empty_done={put_empty_done} reason={reason!r}")
-        if reason == REASON_CANCELED and handle.is_cancel_requested:
-            handle.canceled()
-        elif success:
-            handle.succeed()
-        else:
-            handle.abort()
+        self._finish(handle, success, reason)
         return result
 
-    def _should_stop(self, handle):
-        return (not self._alive) or handle.is_cancel_requested
-
-    def _run_pi(self, handle, script, python, params, stage_handlers):
-        """Pi 스크립트 실행. 돌려주는 값: (종료 코드, 취소했는지, 본 단계 표시들)."""
+    def _run_pi(self, handle, count, script, python, params, stage_handlers):
+        """Pi 스크립트 실행. 돌려주는 값: (종료 코드, 멈춘 이유 또는 None, 본 단계 표시들)."""
         seen = set()
+        reason = self._stop_reason(handle, count)      # 팔을 움직이기 직전에 한 번 더
+        if reason:
+            return None, reason, seen
+        confirmed = False
 
         def on_line(line):
+            nonlocal confirmed
             self.get_logger().info(line)
+            if "[PHONY_STOPPED]" in line:      # 터미널이 되비춘 ^C가 앞에 붙는다
+                confirmed = True
             if line.startswith("[PHONY_STAGE] "):
                 stage = line.split(" ", 1)[1].strip()
                 seen.add(stage)
@@ -314,32 +426,39 @@ class PhonyNode(Node):
                         self._holding, self._gripper = stage_handlers[stage]
 
         params = dict(params, port=self.robot_port, baud=self.robot_baud)
-        code, canceled = remote.run(self.robot_host, python, script, params,
-                                    on_line, lambda: self._should_stop(handle))
-        return code, canceled, seen
+        code, canceled = remote.run(self.robot_host, python, script, params, on_line,
+                                    lambda: self._stop_reason(handle, count) is not None)
+        if not canceled:
+            return code, None, seen
+        if not confirmed:
+            self.get_logger().warning("Pi에서 팔이 멈췄다는 답을 받지 못했습니다. 멈춘 것을 눈으로 확인하기 전에는 "
+                                      "팔에 다가가지 마세요")
+        return code, self._stop_reason(handle, count) or REASON_CANCELED, seen
 
-    def _take_full(self, handle):
+    def _take_full(self, handle, count):
         """찬 바구니: Pode → 출고대. 돌려주는 값: (took_full, 실패 사유 또는 "")."""
-        if self._should_stop(handle):
-            return False, REASON_CANCELED
+        stopped = self._stop_reason(handle, count)
+        if stopped:
+            return False, stopped
         self._set_state(ArmState.STATE_TAKING_FULL)
         handle.publish_feedback(SwapBasket.Feedback(phase=PHASE_TAKE_FULL))
-        code, canceled, seen = self._run_pi(handle, "take_full.py", self.take_full_python, {}, {
+        code, stopped, seen = self._run_pi(handle, count, "take_full.py", self.take_full_python, {}, {
             "FULL_PICKED": (True, ArmState.GRIPPER_CLOSED),
             "FULL_PLACED": (False, ArmState.GRIPPER_OPEN),
         })
         placed = "FULL_PLACED" in seen
-        if canceled:
-            return placed, REASON_CANCELED
+        if stopped:
+            return placed, stopped
         if code != 0 or not placed:
             self.get_logger().error(f"take_full 실패: 종료 코드 {code}, 단계 {sorted(seen)}")
             return placed, PICK_FAILED
         return True, ""
 
-    def _put_empty(self, handle):
+    def _put_empty(self, handle, count):
         """빈 바구니: 더미 맨 위 → Pode. 돌려주는 값: (put_empty_done, 실패 사유 또는 "")."""
-        if self._should_stop(handle):
-            return False, REASON_CANCELED
+        stopped = self._stop_reason(handle, count)
+        if stopped:
+            return False, stopped
         self._set_state(ArmState.STATE_PUTTING_EMPTY)
         handle.publish_feedback(SwapBasket.Feedback(phase=PHASE_PUT_EMPTY))
 
@@ -350,12 +469,14 @@ class PhonyNode(Node):
                 self._camera = BasketCamera(self.camera_port)
             detection = self._camera.detect(
                 self.target_side, self.fallback_to_other_side, self.vision_timeout_s,
-                should_stop=lambda: self._should_stop(handle), log=self.get_logger().warning)
+                should_stop=lambda: self._stop_reason(handle, count) is not None,
+                log=self.get_logger().warning)
         except Exception as exc:
             self.get_logger().error(f"카메라 열기 · 인식 실패: {exc!r}")
             detection = None
-        if self._should_stop(handle):
-            return False, REASON_CANCELED
+        stopped = self._stop_reason(handle, count)
+        if stopped:
+            return False, stopped
         if detection is None:
             return False, RECOGNITION_ERROR
         x, y, w, h = detection.box
@@ -367,25 +488,103 @@ class PhonyNode(Node):
         safe_name, safe_angles, pick_name, pick_angles = STACK_POSES[(detection.side, self.pick_level)]
         params = {"side": detection.side, "safe_name": safe_name, "safe_angles": safe_angles,
                   "pick_name": pick_name, "pick_angles": pick_angles, "amr_place_angles": AMR_PLACE}
-        code, canceled, seen = self._run_pi(handle, "put_empty.py", self.put_empty_python, params, {
+        code, stopped, seen = self._run_pi(handle, count, "put_empty.py", self.put_empty_python, params, {
             "EMPTY_PICKED": (True, ArmState.GRIPPER_CLOSED),
             "EMPTY_PLACED": (False, ArmState.GRIPPER_OPEN),
         })
         # TODO(SH-T7): 지금은 Pode 위에서 그리퍼를 연 순간을 완료로 본다(원본 동작). 팔이 Pode 경로를
         # 비운 뒤에 put_empty_done을 보내야 하는지 정해지면 put_empty.py에 빠지는 동작을 더한다.
         placed = "EMPTY_PLACED" in seen
-        if canceled:
-            return placed, REASON_CANCELED
+        if stopped:
+            return placed, stopped
         if code != 0 or not placed:
             self.get_logger().error(f"put_empty 실패: 종료 코드 {code}, 단계 {sorted(seen)}")
             return placed, PICK_FAILED
         return True, ""
+
+    # ---------------------------------------------------------------- 상자 세우기 액션 (arm_stand_box 패키지)
+    def _open_stand_box(self, contract, action_group):
+        # 켰을 때만 그 패키지가 필요하다. 설정이 틀렸으면 여기서 바로 멈춘다.
+        from arm_stand_box import client
+        from arm_stand_box.settings import DEFAULT_CONFIG, load_config, load_profile
+        config = self.stand_box_config or str(DEFAULT_CONFIG)
+        load_profile(load_config(config).profile)
+        self._stand_client = client
+        self._stand_command = client.worker_command(self.stand_box_python, config)
+        self._stand_server = ActionServer(
+            self, StandBox, contract.name("stand_box", arm=self.arm_id),
+            execute_callback=self._execute_stand,
+            goal_callback=lambda _goal: GoalResponse.ACCEPT,
+            handle_accepted_callback=self._on_accepted,
+            cancel_callback=lambda _handle: CancelResponse.ACCEPT,
+            callback_group=action_group)
+        self.get_logger().info(f"stand_box_enabled=true: 상자 세우기를 받습니다 (설정 {config})")
+
+    def _execute_stand(self, handle):
+        request = handle.request
+        count = self._accepted_count(handle)
+        with self._lock:
+            known = self._stand_done.get(request.request_id) if request.request_id else None
+        if known is not None:                     # 같은 번호는 다시 실행하지 않고 처음 답 (IR-20 · IR-21)
+            self._finish(handle, *known)
+            return StandBox.Result(success=known[0], reason=known[1])
+        problem = self._begin(request.order_id, count)
+        if problem is not None:
+            self.get_logger().warning(f"세우기 시작 안 함: {problem}")
+            answer = (False, problem)
+            # 도는 중인 목표와 번호가 같을 수 있으므로 NOT_READY는 적지 않는다.
+            if problem != NOT_READY:
+                self._remember_stand(request.request_id, answer)
+            self._finish(handle, *answer)
+            return StandBox.Result(success=False, reason=problem)
+
+        fault = True
+        answer = (False, ARM_FAULT)
+        try:
+            self._set_state(ArmState.STATE_PICKING)   # 세우기 전용 상태는 contract에 아직 없음 (R-2)
+            result = self._stand_client.run(
+                self._stand_command, lambda event: self._stand_feedback(handle, event),
+                lambda: self._stop_reason(handle, count), self.stand_box_timeout_s,
+                on_log=self.get_logger().warning)
+            self.get_logger().info(f"stand_box 결과: {result}")
+            reason = STAND_REASONS.get(result["reason"], result["reason"])
+            if self._stop_reason(handle, count) == REASON_ESTOP:
+                reason = REASON_ESTOP
+            answer = (not reason, reason)
+            # 세우기는 끝난 뒤 팔을 상자 옆에 그대로 둔다. 사람이 치우기 전에 교환이 시작되면 상자를 치므로 ERROR로 둔다.
+            fault = bool(result.get("moved", True))
+            if fault:
+                self.get_logger().warning("팔이 상자 옆에 있습니다. 팔을 홈으로 옮긴 뒤 락 해제 → 잠금으로 푸세요")
+            if result.get("stop_sent") and not result.get("stop_confirmed"):
+                self.get_logger().warning("팔이 멈췄다는 답을 받지 못했습니다. 다가가지 마세요")
+        except Exception as exc:
+            self.get_logger().error(f"세우기 실행 중 예외: {exc!r}")
+        finally:
+            self._remember_stand(request.request_id, answer)
+            self._end(count, fault)
+        self._finish(handle, *answer)
+        return StandBox.Result(success=answer[0], reason=answer[1])
+
+    def _remember_stand(self, request_id, answer):
+        if not request_id:
+            return
+        with self._lock:
+            self._stand_done[request_id] = answer
+            while len(self._stand_done) > REMEMBERED_GOALS:
+                self._stand_done.popitem(last=False)
+
+    @staticmethod
+    def _stand_feedback(handle, event):
+        if event["event"] == "phase":
+            handle.publish_feedback(StandBox.Feedback(phase=event["phase"]))
 
     def destroy_node(self):
         self._alive = False
         if self._camera is not None:
             self._camera.close()
         self._action_server.destroy()
+        if self._stand_server is not None:
+            self._stand_server.destroy()
         return super().destroy_node()
 
 

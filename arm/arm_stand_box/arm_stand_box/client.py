@@ -24,9 +24,11 @@ def _environment():
     return env
 
 
-def _failed(code, **detail):
+def _failed(code, moved=True, **detail):
+    """결과를 받지 못한 실패. moved: 팔이 움직였을 수 있는가."""
     return {"event": "result", "success": False, "reason": ARM_FAULT, "code": code,
-            "detail": detail, "steps": None, "stop_confirmed": False}
+            "detail": detail, "steps": None, "moved": moved, "stop_sent": moved,
+            "stop_confirmed": False}
 
 
 def run(command, on_event, stop_reason, timeout_s, on_start=None, on_log=None) -> dict:
@@ -40,7 +42,7 @@ def run(command, on_event, stop_reason, timeout_s, on_start=None, on_log=None) -
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", env=_environment(), start_new_session=True)
     except OSError as exc:
-        return _failed("worker_start_failed", error=str(exc))
+        return _failed("worker_start_failed", moved=False, error=str(exc))
     if on_start:
         on_start(process)
     lines = queue.Queue()

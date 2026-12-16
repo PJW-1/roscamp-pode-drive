@@ -60,7 +60,8 @@ def run(host: str, python: str, script: str, params: dict,
     """Pi 스크립트를 끝까지 돌린다. 돌려주는 값: (종료 코드, 취소했는지).
 
     on_line: 출력 한 줄마다 불린다 ([PHONY_STAGE] 줄로 holding 등을 바꿈).
-    should_stop: True가 되면 취소한다 (액션 취소 · 노드 종료).
+    should_stop: True가 되면 취소한다 (비상정지 · 액션 취소 · 노드 종료).
+    취소해도 Pi가 끝나며 낸 줄([PHONY_STOPPED] 등)까지 읽어 on_line에 넘긴다.
     """
     proc = subprocess.Popen(
         build_command(host, python, script, params),
@@ -76,11 +77,17 @@ def run(host: str, python: str, script: str, params: dict,
         finally:
             lines.put(None)
 
-    threading.Thread(target=read_output, daemon=True).start()
+    reader = threading.Thread(target=read_output, daemon=True)
+    reader.start()
     output_done = False
     while proc.poll() is None or not output_done:
         if should_stop():
             stop(proc)
+            reader.join(timeout=1.0)
+            while not lines.empty():
+                line = lines.get()
+                if line is not None:
+                    on_line(line)
             return proc.returncode, True
         try:
             line = lines.get(timeout=0.1)
