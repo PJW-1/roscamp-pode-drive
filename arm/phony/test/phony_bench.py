@@ -89,7 +89,8 @@ class Bench:
         rclpy.init(context=self.context, domain_id=DOMAIN)
         values = {"robot_host": "nobody@fake-pi", "take_full_python": sys.executable,
                   "put_empty_python": sys.executable, "robot_port": str(tmp_path / "arm_port"),
-                  "arm_lock_file": str(tmp_path / "arm.lock"), **parameters}
+                  "arm_lock_file": str(tmp_path / "arm.lock"),
+                  "unfinished_file": str(tmp_path / "unfinished"), **parameters}
         overrides = [Parameter(k, value=v) for k, v in values.items()]
         original = swap_node.Node.__init__
 

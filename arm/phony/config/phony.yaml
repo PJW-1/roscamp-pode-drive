@@ -17,6 +17,8 @@ phony_arm_ship:
     estop_required: true
     # Pi에서 팔을 쓰는 프로그램끼리 겹치지 않게 하는 잠금 파일. 상자 세우기용 Pi 중계와 같은 값이어야 한다
     arm_lock_file: /tmp/jetcobot_serial.lock
+    # 작업 중이거나 ERROR인 동안 있는 파일. 노드를 켤 때 이 파일이 있으면 ERROR로 시작한다
+    unfinished_file: ~/.local/state/iponic/phony_unfinished
     # 강화학습 상자 세우기(/arm_ship/stand_box). 기본 꺼짐. 켜려면 arm_stand_box 패키지와 전용 가상환경이 필요하다
     stand_box_enabled: false
     stand_box_python: ~/venv/stand_box/bin/python

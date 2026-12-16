@@ -80,6 +80,10 @@ cd ~/phony_ws && source ~/phody_fleet_ws/install/setup.bash && colcon build --sy
 - estop 노드가 없는 혼자 시험만 `estop_required:=false`.
 - `vision_test`는 노드 없이 팔을 움직이는 시험 도구라 비상정지를 보지 않는다. 혼자 시험할 때만 쓴다.
 
+## 노드가 작업 도중에 꺼졌을 때
+
+작업 중이거나 `ERROR`인 동안 `unfinished_file`(기본 `~/.local/state/iponic/phony_unfinished`)이 있다. 노드가 강제 종료되거나 `ERROR`인 채로 꺼지면 이 파일이 남고, 다시 켜면 `ERROR`로 시작한다. 팔과 바구니를 확인한 뒤 락 해제 → 잠금으로 푼다. **노드를 껐다 켜는 것으로는 `ERROR`가 풀리지 않는다.**
+
 ## 팔을 쓰는 프로그램은 한 번에 하나
 
 Pi 스크립트는 팔에 연결하기 전에 `phony/pi_scripts/guard.py`로 잠금 파일(`arm_lock_file`)을 잡고, 팔 포트를 연 다른 프로그램이 있는지도 본다. 있으면 움직이지 않고 끝난다.

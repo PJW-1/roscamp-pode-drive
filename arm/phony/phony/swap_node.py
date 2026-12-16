@@ -138,6 +138,8 @@ class PhonyNode(Node):
         self.estop_required = bool(self.declare_parameter("estop_required", True).value)
         self.arm_lock_file = self.declare_parameter(
             "arm_lock_file", "/tmp/jetcobot_serial.lock").value
+        self.unfinished_file = Path(str(self.declare_parameter(
+            "unfinished_file", "~/.local/state/iponic/phony_unfinished").value)).expanduser()
         self.stand_box_enabled = bool(self.declare_parameter("stand_box_enabled", False).value)
         stand_box_python = self.declare_parameter("stand_box_python", "~/venv/stand_box/bin/python").value
         stand_box_config = self.declare_parameter("stand_box_config", "").value
@@ -162,9 +164,16 @@ class PhonyNode(Node):
         self._alive = True
         self._busy = False
         self._goal_counts = {}         # 액션 목표 번호 → 받은 때의 비상정지 번호
+        # 작업 중이거나 ERROR인 동안 있는 파일. 노드가 갑자기 죽었다 켜져도 팔 상태를 모른 채 새 작업을 받지 않는다.
+        self._unfinished = self.unfinished_file.exists()
+        self._state, self._detail = ((ArmState.STATE_ERROR, ARM_FAULT) if self._unfinished
+                                     else (ArmState.STATE_IDLE, ""))
+        if self._unfinished:
+            self.get_logger().error("지난번에 작업 도중이거나 ERROR인 채로 노드가 끝났습니다. 팔과 바구니를 확인한 뒤 "
+                                    "락 해제 → 잠금으로 푸세요")
         # 비상정지 값을 받기 전에는 정지 중으로 보고한다 (ArmState.msg STATE_ESTOP)
-        self._state = ArmState.STATE_ESTOP if self._estop.engaged else ArmState.STATE_IDLE
-        self._detail = ""
+        if self._estop.engaged:
+            self._state, self._detail = ArmState.STATE_ESTOP, ""
         self._order_id = ""
         self._holding = False
         self._gripper = ArmState.GRIPPER_OPEN
@@ -230,10 +239,22 @@ class PhonyNode(Node):
             self._state = state
             self._detail = detail
 
+    def _set_unfinished(self, value):
+        """끝나지 않은 작업이 있는지 파일로 남긴다. _lock을 쥐고 부른다."""
+        self._unfinished = value
+        try:
+            if value:
+                self.unfinished_file.parent.mkdir(parents=True, exist_ok=True)
+                self.unfinished_file.touch()
+            else:
+                self.unfinished_file.unlink(missing_ok=True)
+        except OSError as exc:
+            self.get_logger().error(f"{self.unfinished_file}에 작업 상태를 남기지 못했습니다: {exc}")
+
     # ---------------------------------------------------------------- 비상정지
     def _on_estop(self, msg):
         with self._lock:
-            unfinished = self._busy or self._holding or self._state == ArmState.STATE_ERROR
+            unfinished = self._unfinished or self._busy or self._holding or self._state == ArmState.STATE_ERROR
             changed = self._estop.receive(msg.active, unfinished)
             if changed == STOPPED:
                 cleared = self._admin.forced
@@ -243,6 +264,7 @@ class PhonyNode(Node):
             elif changed == RELEASED:
                 # 하던 일을 잇지 않고 움직이지도 않는다. 정리할 것이 있으면 ERROR로 두고 사람을 기다린다.
                 if self._estop.needs_cleanup:
+                    self._set_unfinished(True)
                     self._state, self._detail = ArmState.STATE_ERROR, ARM_FAULT
                 else:
                     self._state, self._detail = ArmState.STATE_IDLE, ""
@@ -320,6 +342,7 @@ class PhonyNode(Node):
                 self._detail = ""
                 self._holding = False
                 self._estop.cleaned()
+                self._set_unfinished(False)
                 self.get_logger().info("락 잠금: ERROR에서 IDLE로 복귀 (바구니는 관리자가 정리했다고 봄)")
         self.get_logger().info(
             f"set_lock locked={request.locked} confirm_drop={request.confirm_drop}: "
@@ -351,6 +374,7 @@ class PhonyNode(Node):
                 return NOT_READY
             self._busy = True
             self._order_id = order_id
+            self._set_unfinished(True)
             return None
 
     def _end(self, job, reason, fault) -> str:
@@ -364,6 +388,7 @@ class PhonyNode(Node):
                 self._state, self._detail = ArmState.STATE_ERROR, ARM_FAULT
             else:
                 self._state, self._detail = ArmState.STATE_IDLE, ""
+                self._set_unfinished(False)
             self._order_id = ""
             self._busy = False
         if job.maybe_moving:
