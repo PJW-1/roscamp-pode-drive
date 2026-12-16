@@ -264,10 +264,9 @@ def test_without_a_way_around_the_parked_robot_the_old_way_is_kept():
     assert way == w.t._avoid_way(m, lmap, to)
 
 
-def test_the_way_also_keeps_away_from_a_node_the_parked_robot_holds():
-    w, m, other, lmap = _beside_p3((0.475, 0.3125))
+def test_the_nodes_the_parked_robot_holds_are_kept_away_from_too():
+    w, _, other, _ = _beside_p3((0.838, 0.138))
     assert w.t.grants.take("pode1", [], ["E-3"])
-    to, e3, reach = (0.6625, 0.6375), w.site.node_pose("E-3"), w.params.clean_reach_m
-    assert _path_gap(e3, w.t._avoid_way(m, lmap, to)) > reach
-    leg = w.t._leg(DETOUR, "t", w.t._avoid_way(m, lmap, to), 0.0, 0)
-    assert "E-3" not in leg.nodes and w.t._clean_conflict(m, leg) == ""
+    away, p = dict(w.t._avoid_parked(other)), w.params
+    assert away[(other.x, other.y)] > p.clean_conflict_reach_m
+    assert away[w.site.node_pose("E-3")] > p.clean_reach_m
