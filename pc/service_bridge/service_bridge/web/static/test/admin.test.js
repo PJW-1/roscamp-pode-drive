@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -1104,12 +1104,30 @@ test("close: closeConfirmText 확정 전에 재고가 바뀔 상품을 보여 �
   const counts = [{ product_id: 1, counted: true, has_diff: true }, { product_id: 2, counted: true, has_diff: false },
     { product_id: 3, counted: true, has_diff: true }];
   eq(closeConfirmText(counts, names, 0),
-    "마감을 확정하면 차이가 난 상품 2개(미니멘토스, M&M's)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+    "마감을 확정하면 차이가 난 상품 2개의 재고가 센 수량으로 바뀝니다: 미니멘토스, M&M's\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
   eq(closeConfirmText([{ product_id: 2, counted: true, has_diff: false }], names, 0),
     "차이가 난 상품이 없어 재고는 바뀌지 않습니다. 마감을 확정할까요?");
   eq(closeConfirmText([{ product_id: 9, counted: true, has_diff: true }], names, 2),
     "저장하지 않은 입력이 2줄 있습니다. 확정에는 저장한 값만 쓰입니다.\n"
-    + "마감을 확정하면 차이가 난 상품 1개(상품 9)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+    + "마감을 확정하면 차이가 난 상품 1개의 재고가 센 수량으로 바뀝니다: 상품 9\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+});
+
+test("close: closeConfirmText 차이 상품에 센 수량", () => {
+  const counts = [{ product_id: 1, counted: true, counted_qty: 0, has_diff: true }, { product_id: 2, counted: true, counted_qty: 11, has_diff: true },
+    { product_id: 3, counted: true, counted_qty: 5, has_diff: false }];
+  eq(closeConfirmText(counts, { 1: "콜라", 2: "사이다", 3: "물" }, 0),
+    "마감을 확정하면 차이가 난 상품 2개의 재고가 센 수량으로 바뀝니다: 콜라 0개, 사이다 11개\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+});
+
+test("close: confirmCountsOf", () => {
+  const body = (id, phase, extra = {}) => ({ work_state: { close: { close_id: id, phase } }, close_counts: [{ product_id: 1 }], ...extra });
+  eq(confirmCountsOf(body(5, "COUNTING"), 5), { counts: [{ product_id: 1 }] });
+  const changed = { error: "마감 상태가 바뀌었습니다. 화면을 확인하고 다시 누르세요." };
+  eq(confirmCountsOf(body(5, "COUNTING"), 6), changed);
+  eq(confirmCountsOf(body(5, "CONFIRMED"), 5), changed);
+  const unread = { error: "실사 내용을 다시 읽지 못했습니다. 다시 누르세요." };
+  eq(confirmCountsOf(null, 5), unread);
+  eq(confirmCountsOf(body(5, "COUNTING", { close_counts: undefined }), 5), unread);
 });
 
 // ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----

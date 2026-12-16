@@ -8,7 +8,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "./state.js";
@@ -674,7 +674,7 @@ function renderTest() {
 // ---- 재고 마감 패널 (C-13). 판단은 state.js(closeView · countPayload · recountWarning · confirmAlertRows) ----
 // cl: {drafts({상품 id: {text, reason, note, touched, qtyTouched, pairTouched}}), error, result(확정 답), alertRows(확정이 막혔을 때 알림 줄),
 //   key({sig, key, retry}: 요청 키. 망 오류 · 503 뒤 같은 요청이면 같은 키, 그 밖은 새 키), busy, tableKey}
-const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, tableKey: "", tableClose: null, notice: "", countsFor: null };
+const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, confirming: false, tableKey: "", tableClose: null, notice: "", countsFor: null };
 const clBtn = (id, text, onclick) => { const b = h("button", "cl-btn", text); b.id = id; b.type = "button"; b.onclick = onclick; return b; };
 
 // 상품 번호 → 화면 이름 (확정이 막힌 까닭에 상품 이름을 붙일 때)
@@ -697,7 +697,7 @@ function buildClosePanel() {
   const warn = h("p", "cl-warn", RECOUNT_WARN_TEXT);
   warn.id = "cl-warn";
   const cbtns = h("div", "cl-btns");
-  cbtns.append(clBtn("cl-save", "저장", onCloseSave), clBtn("cl-confirm", "확정", onCloseConfirmClick));
+  cbtns.append(clBtn("cl-save", "저장", onCloseSave), clBtn("cl-confirm", "확정", () => confirmFlow(null)));
   count.append(h("p", "cl-guide", COUNT_GUIDE_TEXT), table, warn, cbtns);
   const result = h("div", "cl-result"); result.id = "cl-result";
   const err = h("p", "cl-error"); err.id = "cl-error";
@@ -706,7 +706,7 @@ function buildClosePanel() {
   $("cl-alert-send").onclick = () => {
     const rows = cl.alertRows;
     $("cl-alerts").close();
-    onCloseConfirm(rows.map(r => ({ alert_id: r.alert_id, resolution: r.resolution })));
+    confirmFlow(rows.map(r => ({ alert_id: r.alert_id, resolution: r.resolution })));
   };
 }
 
@@ -760,19 +760,28 @@ function mergeCounts(old, items) {
   for (const c of items) by[c.product_id] = c;
   return Object.values(by);
 }
-// alerts = null이면 처음 보냄. 열린 알림에 막히면 알림마다 처리 사유를 고르는 창을 열고, 고른 뒤 새 키로 다시 보냄
-// [확정]: 재고가 바뀔 상품을 보여 주고 확인을 받은 뒤 보냄(알림 처리 뒤 다시 보낼 때는 묻지 않음)
-function onCloseConfirmClick() {
-  const unsaved = Object.values(cl.drafts).filter(d => d.touched).length;
-  if (!window.confirm(closeConfirmText(s.closeCounts, productNames(), unsaved))) return;
-  onCloseConfirm(null);
-}
-async function onCloseConfirm(alerts) {
-  const r = await closeRequest("POST", `/${s.close.close_id}/confirm`, { alerts: alerts || [] }, `confirm:${JSON.stringify(alerts || [])}`);
-  if (!r) return;
-  if (r.ok) { cl.result = { close_id: s.close.close_id, ...r.ok }; renderClose(); return; }
-  const rows = confirmAlertRows(r.fail.body);
-  if (r.fail.status === 409 && rows.length) { cl.error = closeErrorText(r.fail.status, r.fail.body, productNames()); openAlertDialog(rows); }
+// [확정] 버튼(alerts = null)과 알림 처리 창의 [보내기]가 함께 쓰는 절차. 누른 때의 마감 번호를 잡고,
+// 실사를 다시 읽어 확인 창에 센 수량을 보여 준 뒤, 잡아 둔 번호로 보냄. 열린 알림에 막히면 처리 사유를 고르는 창을 열고 새 키로 다시 보냄
+async function confirmFlow(alerts) {
+  if (cl.busy || cl.confirming) return;
+  cl.confirming = true;
+  const closeId = s.close.close_id;
+  renderClose();
+  try {
+    const r = source ? await source.getSnapshot() : null;
+    const got = confirmCountsOf(r && r.status === 200 ? r.body : null, closeId);
+    if (got.error) { cl.error = got.error; return; }
+    const unsaved = Object.values(cl.drafts).filter(d => d.touched).length;
+    if (!window.confirm(closeConfirmText(got.counts, productNames(), unsaved))) return;
+    const res = await closeRequest("POST", `/${closeId}/confirm`, { alerts: alerts || [] }, `confirm:${JSON.stringify(alerts || [])}`);
+    if (!res) return;
+    if (res.ok) { cl.result = { close_id: closeId, ...res.ok }; return; }
+    const rows = confirmAlertRows(res.fail.body);
+    if (res.fail.status === 409 && rows.length) { cl.error = closeErrorText(res.fail.status, res.fail.body, productNames()); openAlertDialog(rows); }
+  } finally {
+    cl.confirming = false;
+    renderClose();
+  }
 }
 function openAlertDialog(rows) {
   cl.alertRows = rows;
@@ -848,7 +857,7 @@ function renderClose() {
     }
     $("cl-warn").hidden = !recountWarning(s.closeCounts);
     $("cl-save").disabled = !v.canConfirm || noAcct;
-    $("cl-confirm").disabled = !v.canConfirm || noAcct;
+    $("cl-confirm").disabled = !v.canConfirm || noAcct || cl.confirming;
   }
   const res = $("cl-result");
   const r = cl.result;

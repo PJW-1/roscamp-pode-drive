@@ -884,11 +884,22 @@ export const COUNT_GUIDE_TEXT = "선반에 있는 상품을 직접 세어 그 �
 export function closeConfirmText(counts, names, unsaved) {
   const lines = [];
   if (unsaved > 0) lines.push(`저장하지 않은 입력이 ${unsaved}줄 있습니다. 확정에는 저장한 값만 쓰입니다.`);
-  const diff = (counts || []).filter(c => c.has_diff).map(c => (names && names[c.product_id]) || `상품 ${c.product_id}`);
+  const diff = (counts || []).filter(c => c.has_diff).map(c => {
+    const name = (names && names[c.product_id]) || `상품 ${c.product_id}`;
+    return Number.isInteger(c.counted_qty) ? `${name} ${c.counted_qty}개` : name;
+  });
   if (!diff.length) lines.push("차이가 난 상품이 없어 재고는 바뀌지 않습니다. 마감을 확정할까요?");
-  else lines.push(`마감을 확정하면 차이가 난 상품 ${diff.length}개(${diff.join(", ")})의 재고가 센 수량으로 바뀝니다.`,
+  else lines.push(`마감을 확정하면 차이가 난 상품 ${diff.length}개의 재고가 센 수량으로 바뀝니다: ${diff.join(", ")}`,
     "선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
   return lines.join("\n");
+}
+// [확정]을 누른 때 다시 읽은 스냅샷에서 확인 창에 쓸 실사 줄을 고름. 누른 때의 마감이 아니거나 실사 중이 아니면 오류 글
+export function confirmCountsOf(body, closeId) {
+  if (!body || typeof body !== "object") return { error: "실사 내용을 다시 읽지 못했습니다. 다시 누르세요." };
+  const c = body.work_state && body.work_state.close;
+  if (!c || c.close_id !== closeId || c.phase !== "COUNTING") return { error: "마감 상태가 바뀌었습니다. 화면을 확인하고 다시 누르세요." };
+  if (!Array.isArray(body.close_counts)) return { error: "실사 내용을 다시 읽지 못했습니다. 다시 누르세요." };
+  return { counts: body.close_counts };
 }
 const OPEN_PHASES = ["WAIT_HOLD", "WAITING", "COUNTING"];
 
