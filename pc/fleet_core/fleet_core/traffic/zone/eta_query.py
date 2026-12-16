@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
 from fleet_core.fleet_map import NAV_GOAL
 
@@ -78,7 +79,7 @@ class EtaQuery:
         """달리는 시간(s). 이미 안이면 0. 구역 · 노드 · 도크를 기다리는 시간은 넣지 않는다.
 
         route가 없거나 낡았거나 쓸 수 없는 로봇, 남은 길이 반지름에 들지 않으면 None. 읽기만 한다.
-        지금 조각 안의 점은 eta_from_plan이면 보고 경로의 남은 길이에서 그 점 뒤의 길이를 뺀 거리로 잰다.
+        지금 조각 안의 점은 eta_from_plan이면 보고 경로를 따라 잰다.
         """
         m = self._robots.get(robot)
         if m is None or not m.available or m.route is None or m.route.stale:
@@ -98,6 +99,13 @@ class EtaQuery:
             speed = eta_speed(p, edges[i].mode)
             plan = self._plan_left_m(m) if p.eta_from_plan else None
             if i < end and plan is not None and plan[0] == end:
+                # 보고 경로가 반지름에 들면 거기까지, 아니면 남은 길이에서 그 점 뒤의 길이를 뺀다
+                _, j, pts = self._plan_on_leg(m)
+                way = [(m.x, m.y), *pts[j + 1:]]
+                near = entry([(a, b) for a, b in pairwise(way) if math.dist(a, b) > 0.0],
+                             x, y, reach_m, 0.0)
+                if near is not None:
+                    return near / eta_speed(p, NAV_GOAL)
                 after = edges[i].length - at + sum(e.length for e in edges[i + 1:end])
                 return max(0.0, plan[1] - after) / eta_speed(p, NAV_GOAL)
             if i == k:

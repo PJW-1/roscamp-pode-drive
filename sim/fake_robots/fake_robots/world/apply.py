@@ -137,7 +137,8 @@ class Commands:
     # ---- 합류 감속: 지금 주문의 속도 상한. 달리는 조각에도 바로 듣는다(물러나기는 빼고) ----
     def _pace(self, cmd) -> None:
         r = self.robots[cmd.robot]
-        if not self._reachable(cmd.robot) or not isinstance(r.run, OrderRun):
+        if not self._reachable(cmd.robot) or not isinstance(r.run, OrderRun) or (
+                r.run.goal_id != cmd.goal_id):
             return
         r.speed_cap = cmd.speed_mps
         if isinstance(r.run.sub, (FollowRun, NavGoalRun)):

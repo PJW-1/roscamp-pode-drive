@@ -5,11 +5,11 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from fleet_core.common.commands import PaceCmd
-from fleet_core.fleet_map import DOCK, DOCK_IN
+from fleet_core.fleet_map import DOCK, DOCK_IN, NAV_GOAL
 from fleet_core.traffic.mission import AT_STATION, DOCKING, TO_OUTBOUND, TO_WORK
 
 from .robots import ORDER
-from .routes import ARRIVE, stretch_end
+from .routes import ARRIVE, eta_speed, stretch_end
 
 USES_KEPT = 3  # 도크 점유 시간은 마지막 이만큼의 평균으로 본다(잰 적이 없으면 dock_wait_estimate_s)
 PACE_PERIOD_S = 1.0  # 속도를 이보다 자주 바꿔 보내지 않는다(풀 때는 바로)
@@ -91,7 +91,7 @@ class MergePace:
         left = self._eta_left_s(m, route, gate, ARRIVE)
         if free is None or free <= left:
             return 0.0
-        return max(p.merge_min_speed_mps, p.nav_speed_mps * left / free)
+        return max(p.merge_min_speed_mps, eta_speed(p, NAV_GOAL) * left / free)
 
     def _send_pace(self, m, speed: float, now: float) -> None:
         key = m.move_order.id if m.move_order is not None else None

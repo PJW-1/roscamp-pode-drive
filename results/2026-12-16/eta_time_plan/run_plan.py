@@ -70,7 +70,7 @@ def run(task) -> dict:
         if lap is None:
             lap = next((t for t, e in w.events if e.code == "CLEAN_LAP_DONE"), None)
     codes = Counter(e.code for _, e in w.events)
-    return {"cell": cell, "seed": seed, "orders_end": ended, "stops": stops,
+    return {"cell": cell, "seed": seed, "orders_end": ended, "shipped": w.central.finished, "stops": stops,
             "wait_s": round(sum(waits.values()), 1), "wait_by": {k: round(v, 1) for k, v in waits.items()},
             "violations": [f"{v.code} {v.robot} {v.t:.1f} {v.detail}" for v in w.violations],
             "guard_stops": w.guard_stops, "min_gap": round(gap, 4), "lap_s": lap,
@@ -84,7 +84,7 @@ def mean(v):
 
 
 def rate(r):
-    return 0.0 if r["orders_end"] is None else 6.0 / (r["orders_end"] / 60.0)
+    return 0.0 if r["orders_end"] is None else r["shipped"] / (r["orders_end"] / 60.0)
 
 
 def report(runs) -> str:
@@ -101,7 +101,7 @@ def report(runs) -> str:
                     f"{mean([r['wait_by'].get('길 없이', 0.0) for r in q]):.1f} | {mean([rate(r) for r in q]):.4f} "
                     f"| {sum(len(r['violations']) for r in q)} ({sum(v.startswith('I5') for r in q for v in r['violations'])}) "
                     f"| {sum(r['guard_stops'] for r in q)} "
-                    f"| {sum(r['orders_end'] is None for r in q)} | {min(r['min_gap'] for r in q):.4f} "
+                    f"| {sum(r['orders_end'] is None or r['shipped'] < 6 for r in q)} | {min(r['min_gap'] for r in q):.4f} "
                     f"| {mean([r['lap_s'] for r in q]):.1f} | {c[0]} / {c[1]} / {c[2]} / {c[3]} | {c[4]} |")
     rows.append("\n짝지은 차이(칸 − 잠금만, 평균 ± 표준오차):\n")
     for cell in list(CELLS)[1:]:

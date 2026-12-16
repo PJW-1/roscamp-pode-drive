@@ -124,3 +124,11 @@ def test_asking_does_not_change_the_run():
             asked.traffic.eta_to_point(name, *asked.site.node_pose("Q2"), 0.1)
     assert [(e.robot, e.code, e.detail) for e in asked.events] == [
         (e.robot, e.code, e.detail) for e in plain.events]
+
+
+def test_a_detour_after_the_point_does_not_add_to_its_eta():
+    w, t, m, speed = scene(NAV_GOAL, ((0.2, 0.62), (1.0, 0.62)), ((1.0, 0.62), (1.6, 0.62)),
+                           eta_from_plan=True)
+    m.plan = MovePlan("pode1-1", 1, ((0.2, 0.62), (1.2, 0.62), (1.2, 0.20), (1.6, 0.20), (1.6, 0.62)), 0.0)
+    drive(w, (0.3, 0.62))
+    assert t.eta_to_point("pode1", 0.9, 0.62, 0.1) == pytest.approx(0.5 / speed)

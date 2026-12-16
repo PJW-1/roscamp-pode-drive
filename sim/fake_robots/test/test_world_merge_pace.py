@@ -65,3 +65,17 @@ def test_the_world_caps_the_speed_until_it_is_cleared():
     assert r.run.sub.speed == 0.05
     w.send(PaceCmd("pode1", r.run.goal_id, 0.0))
     assert r.run.sub.speed == full
+
+
+def test_a_limit_for_another_goal_is_ignored():
+    w, _ = run(False, seconds=5.0)
+    r = w.robots["pode1"]
+    full = r.run.sub.speed
+    w.send(PaceCmd("pode1", r.run.goal_id - 1, 0.05))
+    assert r.run.sub.speed == full
+
+
+def test_the_limit_is_scaled_from_the_speed_the_eta_uses():
+    w, _ = run(True, seed=904, nav_eta_speed_ratio=0.6)
+    sent = [c.speed_mps for c in w.commands_of(PaceCmd) if c.speed_mps > 0.0]
+    assert sent and max(sent) <= 0.6 * w.params.nav_speed_mps
