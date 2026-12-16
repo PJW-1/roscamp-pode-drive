@@ -9,7 +9,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   isolationZones, testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "../admin/state.js";
-import { pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
+import { alertTimeText, pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
   SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
   CONFIRM_CLEAR_UNKNOWN, ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -328,7 +328,10 @@ test("admin: 스냅샷 알림 최근 순", () => {
   eq(a.map(x => x.alertId), [4, 3, 2, 1]);
   eq(a[1].title, "재고 부족 출고");
   eq(a.map(x => x.tone), ["ok", "bad", "warn", "ok"]);
-  eq(a[1].text, "m3");
+  ok(a[1].text.length > 0 && a[1].text !== "m3");
+  eq(a[1].raw, "m3");
+  eq(a[1].at, alertTimeText("2026-12-02T11:00:00+09:00", new Date()));
+  eq(alertItems(s, new Date(2026, 11, 2, 23, 0, 0))[0].at.length, 8);   // 같은 날이면 시:분:초
   eq(alertItems(applyMessage(initialState(), snap({}))), []);
 });
 

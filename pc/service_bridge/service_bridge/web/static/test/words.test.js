@@ -4,7 +4,7 @@ import {
   PROGRESS_STEPS, progressIndex, adminColumn, adminStatusText,
   robotWord, productName, rejectMessage, modeText, centralText, commandRejectText, commandText,
   noticeText, SERVICE_PAUSED_TEXT, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT,
-  holdReasonText, alertCodeText, CONFIRM_TEXT, pauseReasonText, COMMAND_LABEL, MARK_MISSING_LABEL,
+  holdReasonText, alertCodeText, alertBodyText, alertTimeText, CONFIRM_TEXT, pauseReasonText, COMMAND_LABEL, MARK_MISSING_LABEL,
 } from "../common/words.js";
 import * as words from "../common/words.js";
 
@@ -193,4 +193,36 @@ test("words: parseHolds", () => {
   eq(words.parseHolds("a; holds ['HALL'] x"), null);
   eq(words.parseHolds("no holds here"), null);
   eq(words.parseHolds(null), null);
+});
+
+test("words: 알림 본문 - 격리", () => {
+  const a = { code: "ROBOT_ISOLATED", robot_id: "pode1", message: "ROBOT_ERROR (FORCED ); holds ['HALL']" };
+  eq(alertBodyText(a), "pode1가 멈춰 운행에서 빠졌습니다. 쥔 구역: 복도(HALL). 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요. (시험 강제 입력)");
+  eq(alertBodyText({ ...a, message: "ROBOT_ERROR; holds [oops" }), "pode1가 멈춰 운행에서 빠졌습니다. 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요.");
+});
+test("words: 알림 본문 - 늦은 명령 결과 · 모르는 코드", () => {
+  eq(alertBodyText({ code: "LATE_COMMAND_RESULT", robot_id: "pode1", message: "x" }), "pode1에 보낸 관리 명령의 결과가 늦게 왔습니다. 화면에서 이미 처리했으면 닫아도 됩니다.");
+  eq(alertBodyText({ code: "LATE_COMMAND_RESULT", robot_id: null, message: "x" }), "관리 명령의 결과가 늦게 왔습니다. 화면에서 이미 처리했으면 닫아도 됩니다.");
+  eq(alertBodyText({ code: "NEW_THING", robot_id: "pode2", message: "x" }), "pode2 · " + alertCodeText("NEW_THING"));
+  eq(alertBodyText({ code: "NEW_THING", robot_id: null, message: "x" }), alertCodeText("NEW_THING"));
+});
+test("words: 알림 본문 - 나머지 코드는 화면 말", () => {
+  const codes = Object.keys(words.ALERT_CODE_TEXT).filter(c => c !== "ROBOT_ISOLATED" && c !== "LATE_COMMAND_RESULT");
+  eq(codes.length, 16);
+  for (const code of codes) for (const robot_id of ["pode1", null]) {
+    const t = alertBodyText({ code, robot_id, message: "RAW_MESSAGE_X", product_id: 3, order_id: "O-1" }, [{ product_id: 3, name: "사과" }]);
+    ok(t.length > 0, code);
+    ok(t !== "RAW_MESSAGE_X", code);
+    ok(!/[A-Z]{3,}_[A-Z]/.test(t), code + ": " + t);
+    ok(!/fleet|central|bridge|DB|undefined|null/.test(t), code + ": " + t);
+  }
+  ok(alertBodyText({ code: "LOW_STOCK", product_id: 3, message: "" }, [{ product_id: 3, name: "사과" }]).includes("사과"));
+  ok(alertBodyText({ code: "LOW_STOCK", product_id: 3, message: "" }).includes("상품 3"));
+});
+test("words: 알림 시각", () => {
+  const at = new Date(2026, 11, 16, 19, 24, 12);
+  eq(alertTimeText(at.toISOString(), new Date(2026, 11, 16, 20, 0, 0)), "19:24:12");
+  eq(alertTimeText(at.toISOString(), new Date(2026, 11, 17, 8, 0, 0)), "12-16 19:24");
+  eq(alertTimeText(new Date(2026, 11, 15, 9, 5, 0).toISOString(), new Date(2026, 11, 16, 20, 0, 0)), "12-15 09:05");
+  eq(alertTimeText("어제쯤", new Date()), "어제쯤");
 });

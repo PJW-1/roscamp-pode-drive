@@ -1,5 +1,5 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
-import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText,
+import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText, alertBodyText, alertTimeText,
   CONFIRM_TEXT, REINSTATE_HOLD_LINE, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
   OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText,
   SWITCH_BUTTON_LABEL, SWITCH_MODE_NAME, SWITCH_CONFIRM_TEXT, TEST_BANNER_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT,
@@ -489,11 +489,11 @@ export function closeRequestKey(prev, sig, newKey) {
 
 // ---- 열린 알림 (보기만): 최근 순, 같은 시각이면 번호 큰 것이 위 ----
 const ALERT_TONE = { ERROR: "bad", WARN: "warn", INFO: "ok" };
-export function alertItems(s) {
+export function alertItems(s, now = new Date(), products = s.products || []) {
   return [...s.alerts]
     .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.alert_id - a.alert_id))
-    .map(a => ({ alertId: a.alert_id, title: alertCodeText(a.code), text: a.message,
-      tone: Object.hasOwn(ALERT_TONE, a.level) ? ALERT_TONE[a.level] : "warn", at: a.created_at }));
+    .map(a => ({ alertId: a.alert_id, title: alertCodeText(a.code), text: alertBodyText(a, products), raw: a.message,
+      tone: Object.hasOwn(ALERT_TONE, a.level) ? ALERT_TONE[a.level] : "warn", at: alertTimeText(a.created_at, now) }));
 }
 
 // ---- central 표시 (모드 표시 옆). 값이 없으면 null = 숨김 ----

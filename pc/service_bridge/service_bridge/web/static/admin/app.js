@@ -1,6 +1,6 @@
 // ---- 관리자 현황 화면: 상태 하나를 들고, 메시지마다 state.js를 불러 다시 그림 ----
 import { readParams, openSource, makeUuid } from "../common/source.js";
-import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
+import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, alertBodyText, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
   ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT,
   TEST_SCREEN_TEXT, TEST_ERROR_TEXT, FORCE_VALUE_TEXT, forceKeyText } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
@@ -782,7 +782,7 @@ function openAlertDialog(rows) {
     const sel = h("select");
     sel.append(new Option("처리 사유 고르기", ""), ...ALERT_RESOLUTIONS.map(x => new Option(x.label, x.value)));
     sel.onchange = () => { r.resolution = sel.value; refresh(); };
-    row.append(h("span", "cl-alert-msg", `${alertCodeText(r.code)}: ${r.message}`), sel);
+    row.append(h("span", "cl-alert-msg", `${alertCodeText(r.code)}: ${alertBodyText(r, s.products)}`), sel);
     return row;
   }));
   refresh();
@@ -937,13 +937,14 @@ function render() {
     box.append(col);
   }
 
+  const rawLine = (raw) => { const d = h("div", "a-raw", raw); d.title = raw; return d; };
   const al = $("alerts");
   al.replaceChildren();
   const items = alertItems(s);
   if (!items.length) al.append(h("p", "none", "열린 알림 없음"));
   for (const a of items) {
     const e = h("div", "alert " + a.tone);
-    e.append(h("div", "a-title", a.title), h("div", "a-text", a.text), h("div", "a-at", a.at));
+    e.append(h("div", "a-title", a.title), h("div", "a-text", a.text), rawLine(a.raw), h("div", "a-at", a.at));
     al.append(e);
   }
 

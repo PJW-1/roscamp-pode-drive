@@ -329,6 +329,68 @@ export function alertCodeText(code) {
   return Object.hasOwn(ALERT_CODE_TEXT, code) ? ALERT_CODE_TEXT[code] : code;
 }
 
+// ---- 알림 본문 · 시각 (C-15 보완): 화면 말 본문 + 원문은 작은 회색 줄로 따로 ----
+// 각 글은 "{로봇}에 무엇이 일어났는지 + 관리자가 할 일". 로봇이 없으면 로봇 말을 뺌. 내부 이름 · 코드를 쓰지 않음
+const ALERT_BODY = {
+  COMMAND_UNCONFIRMED: (a, r) => `${r.to("에 보낸 ")}관리 명령의 결과를 알 수 없습니다. 카드의 상태를 확인한 뒤 필요하면 다시 누르세요.`,
+  NEGATIVE_STOCK: (a, r, p) => `${p(a)} 출고로 재고가 0 아래로 내려갔습니다. 실제 재고를 세어 [재고 반출]이나 실사로 맞추세요.`,
+  STOCK_SHIP_FAILED: (a, r, p) => `${p(a)} 출고 재고를 빼지 못했습니다. 실제 재고를 확인하고 필요하면 직접 맞추세요.`,
+  LATE_REPORT: (a, r) => `${r.of()}운반 건 보고가 늦게 왔습니다. 이미 처리된 건이면 닫아도 됩니다.`,
+  LATE_COMMAND_RESULT: (a, r) => `${r.to("에 보낸 ")}관리 명령의 결과가 늦게 왔습니다. 화면에서 이미 처리했으면 닫아도 됩니다.`,
+  DISPATCH_STALLED: (a, r) => `${r.of()}운반 건을 로봇에 넘기지 못하고 멈췄습니다. 로봇 상태를 확인하고 잠시 뒤에도 그대로면 접수됨으로 되돌리세요.`,
+  LOW_STOCK: (a, r, p) => `${p(a)} 재고가 모자라 주문을 받지 못했습니다. 재고를 채우거나 실제 재고를 확인하세요.`,
+  CENTRAL_RESTART: () => "주문 처리 프로그램이 다시 켜졌습니다. 진행 중이던 건이 바르게 이어졌는지 확인하세요.",
+  SWAP_FAILED: (a, r) => `${r.sub()}바구니 교환에 실패했습니다. 바구니와 팔 상태를 현장에서 확인하세요.`,
+  FILL_FAILED: (a, r) => `${r.sub()}상품 담기에 실패했습니다. 팔과 바구니를 확인한 뒤 담기를 다시 시작하세요.`,
+  ARM_STATE_LOST: (a, r) => `${r.sub()}팔의 상태를 알 수 없습니다. 팔 앱이 켜져 있는지 확인하세요.`,
+  COMM_LOST: (a, r) => `${r.sub()}통신이 끊겼습니다. 전원과 네트워크를 확인하세요.`,
+  ARM_ERROR: (a, r) => `${r.of()}팔에 고장이 났습니다. 팔을 점검하고 처리를 마친 뒤 [장애 처리 완료]를 누르세요.`,
+  RECOGNITION_SHORT: (a, r) => `${r.sub()}상품이 덜 인식되어 담을 수가 모자랍니다. 상품 놓임을 확인하세요.`,
+  ROBOT_MODE_MISMATCH: (a, r) => `${r.of()}동작 모드가 운영 모드와 다릅니다. 모드를 다시 맞추거나 로봇을 다시 켜세요.`,
+  MODE_SWITCH_INCOMPLETE: (a, r) => `${r.of()}모드 전환이 끝나지 않았습니다. 로봇 상태를 확인하고 전환을 다시 시도하세요.`,
+  RECOVERY_BLOCKED: () => "주행 관제가 다시 켜진 뒤 배정이 멈췄습니다. 로봇과 운반 건 상태를 확인하고 필요하면 관제를 다시 켜세요.",
+};
+// 로봇 말 붙이기: sub()는 "pode1가 "/"" , of()는 "pode1의 "/"", to(x)는 "pode1" + x / ""
+function robotPhrase(id) {
+  return {
+    sub: () => (id ? `${id}가 ` : ""),
+    of: () => (id ? `${id}의 ` : ""),
+    to: (x) => (id ? `${id}${x}` : ""),
+  };
+}
+function productPhrase(products) {
+  return (a) => {
+    if (a.product_id == null) return "상품의";
+    const name = products.find(p => p.product_id === a.product_id);
+    return `${name && name.name ? name.name : `상품 ${a.product_id}`}의`;
+  };
+}
+
+// 알림 한 건의 화면 말 본문. products는 이름 찾기용(선택, 없으면 상품 번호)
+export function alertBodyText(alert, products = []) {
+  const id = alert.robot_id || null;
+  if (alert.code === "ROBOT_ISOLATED") {
+    const zones = parseHolds(alert.message);
+    const forced = typeof alert.message === "string" && /\bFORCED\b/.test(alert.message);
+    let t = `${id ? `${id}가` : "로봇이"} 멈춰 운행에서 빠졌습니다.`;
+    if (zones && zones.length) t += ` 쥔 구역: ${zoneText(zones)}.`;
+    t += " 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요.";
+    return forced && zones ? t + " (시험 강제 입력)" : t;
+  }
+  if (Object.hasOwn(ALERT_BODY, alert.code)) return ALERT_BODY[alert.code](alert, robotPhrase(id), productPhrase(products));
+  return id ? `${id} · ${alertCodeText(alert.code)}` : alertCodeText(alert.code);
+}
+
+const two = (n) => String(n).padStart(2, "0");
+// 같은 날이면 "19:24:12", 아니면 "12-15 19:24" (보는 PC의 지역 시각). 해석이 안 되는 글은 그대로
+export function alertTimeText(iso, now) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const hm = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  if (d.toDateString() === now.toDateString()) return `${hm}:${two(d.getSeconds())}`;
+  return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${hm}`;
+}
+
 // ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
 // 화면 글은 모두 여기에 둔다(Ruling F14). 내부 이름 · 전문 용어를 쓰지 않음(words.test.js가 값을 검사)
 export const SWITCH_BUTTON_LABEL = { TEST: "시험 모드로", NORMAL: "정상 운영으로" };   // 키 = 바꿀 모드
