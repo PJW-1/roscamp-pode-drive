@@ -152,14 +152,14 @@ def test_a_failed_go_around_to_a_part_without_the_object_is_not_remembered():
     assert w.events("CLEAN_SKIPPED") and not w.job.avoid_kept
 
 
-def test_a_go_around_stopped_at_a_seen_object_remembers_the_whole_part():
+def test_a_go_around_stopped_beside_a_seen_object_does_not_remember_a_part_without_it():
+    # 눈앞의 물체만으로는 길이 있고 주차한 운반 로봇이 함께 닫았을 수 있다
     w = _world(clean_nav2_avoid=True)
     k, a, b, _ = w.to_line()
     c = w.at(a, b, 0.10)
     _feed(w, [_box(c)])
     _retry_leg_fails(w, k, (w.at(a, b, 0.40), b), obstacle=(*c, "unknown"))
-    (kept,) = w.job.avoid_kept[k]
-    assert kept.s0 == pytest.approx(0.40) and kept.s1 == pytest.approx(math.dist(a, b))
+    assert w.events("CLEAN_SKIPPED") and not w.job.avoid_kept
 
 
 def test_the_remembered_ends_are_clear_of_the_object():

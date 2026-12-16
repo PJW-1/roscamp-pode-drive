@@ -118,17 +118,12 @@ class CleanRemember:
                 at = lines.index(k)
                 lines[at:at + 1] = names
 
-    # ---- 다시 시도 줄까지 가는 다리가 실패했다: 로봇이 알린 물체 자리에 치명 칸이 있으면 그 칸을 돌려준다(구간 전체를 기억한다) ----
-    # 아니면 무엇이 길을 닫았는지 모른다(주차한 운반 로봇일 수 있다): 구간에서 치명 칸에 걸리는 부분만 기억하고 None
-    def _kept_failed(self, m, job, k: int) -> tuple | None:
+    # ---- 다시 시도 줄까지 가는 다리가 실패해 seg를 포기했다: 물체가 걸린 부분만 기억한다 ----
+    # 길을 무엇이 닫았는지 모른다(주차한 운반 로봇이 함께 닫았을 수 있다): 물체가 없는 부분은 다음 바퀴에 다시 간다
+    def _kept_on(self, m, job, seg) -> None:
         lmap, res = self._avoid_map(m), self._clean_plan.grid.res
         if not self.params.clean_avoid_remember or lmap is None:
-            return None
-        seen = m.report.obstacle if m.report is not None else None
-        cell = self._avoid_lethal(m, lmap, tuple(seen[:2]), 2 * res) if seen else None
-        if cell is not None:
-            return cell
-        seg = job.segs[k]
+            return
         span = math.dist(*seg)
         hits = []
         for i in range(math.ceil(span / res) + 1):
@@ -139,4 +134,3 @@ class CleanRemember:
         if hits:
             self._avoid_keep(m, job, self._avoid_point(seg, hits[0][0]), self._avoid_point(seg, hits[-1][0]),
                              hits[0][1], "the object is still on it")
-        return None

@@ -380,7 +380,9 @@ class CleanAvoid(CleanRemember):
             self._event("WARN", "CLEAN_DETOUR_FAILED", f"line {self._avoid_line_no(job, d.line)}: "
                         f"{why}", m.name)
             if d.line in job.avoid_retry:
-                self._avoid_give_up(m, job, d.line, why, self._kept_failed(m, job, d.line))
+                seg = job.segs[d.line]
+                self._avoid_give_up(m, job, d.line, why)
+                self._kept_on(m, job, seg)
                 return True
             span = self._axis(job.segs[d.line])[2]
             self._avoid_gap(m, job, d.line, d.s0, span, f"the go-around leg failed ({why})")
