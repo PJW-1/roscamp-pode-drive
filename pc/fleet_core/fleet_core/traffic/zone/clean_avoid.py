@@ -142,13 +142,17 @@ class CleanAvoid(CleanRemember):
 
     def _avoid_ahead(self, m, lmap, pts, look: float = math.inf, closer: bool = False) -> tuple | None:
         """꺾은선 pts를 로봇 자리부터 look만큼 걸으며 몸 자리에 처음 걸리는 새 물체 칸.
-        closer: 가면 더 가까워지는 칸만 본다(이미 곁에 선 물체에서 물러나는 길은 막지 않는다)."""
-        here = project(pts, (m.x, m.y))
-        for _, q in walk(pts, here, min(here + look, length(pts)), self._clean_plan.grid.res):
-            hit = unknown_lethal(lmap, q, self.params.footprint_radius_m, lambda c, q=q: self._avoid_floor(c) and (
-                not closer or math.dist(c, q) < math.dist(c, (m.x, m.y)) - 1e-6), self._avoid_robots(m))
+        closer: 걸을수록 가까워지는 칸만 본다(이미 곁에 선 물체에서 물러나는 길은 막지 않는다)."""
+        here, last = project(pts, (m.x, m.y)), (m.x, m.y)
+        end, res = min(here + look, length(pts)), self._clean_plan.grid.res
+        # 칸 간격으로 떨어지지 않는 마지막 자리도 본다
+        for _, q in (*walk(pts, here, end, res), *walk(pts, end, end, res)):
+            hit = unknown_lethal(lmap, q, self.params.footprint_radius_m, lambda c, q=q, last=last: (
+                self._avoid_floor(c) and (not closer or math.dist(c, q) < math.dist(c, last) - 1e-6)),
+                self._avoid_robots(m))
             if hit is not None:
                 return hit
+            last = q
         return None
 
     def _avoid_away(self, m, lmap) -> list:

@@ -77,6 +77,8 @@ def report(before, after):
             pair(lambda rs: sum(len(r["laps"]) == 3 for r in rs)) + f" / {len(q)}",
             " · ".join(pair(lambda rs, n=n: f"{rr.rs.mean([r['covered'][n] for r in rs]):.3f}") for n in range(3)),
             " · ".join(pair(lambda rs, n=n: f"{rr.rs.mean([lap(r, n) for r in rs]):.0f}") for n in (1, 2, 3))]) + " |")
+    bad = [f"{s} {c} {k}: {v}" for (s, c, k), r in new.items() for v in r["violations"]]
+    rows += ["", f"고친 뒤 모든 장면 · 끔과 켬의 위반: {len(bad)}", *bad]
     same = [key for key, r in new.items() if key[0] == "S0" and r["digest"] == old[key]["digest"]]
     rows += ["", f"S0 사건 기록이 고치기 전과 같은 판: {len(same)} / {sum(k[0] == 'S0' for k in new)}"]
     return "\n".join(rows)

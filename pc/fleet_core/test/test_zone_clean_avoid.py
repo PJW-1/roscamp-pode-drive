@@ -608,3 +608,15 @@ def test_a_yield_leg_away_from_an_object_already_beside_the_robot_is_not_stopped
     _feed(w, [_box((here[0] - u[0] * 0.08, here[1] - u[1] * 0.08), 0.02)])
     w.step()
     assert w.job.goal_id == first.goal_id and "CLEAN_AVOID_STOP" not in _codes(w)
+
+
+def test_a_way_that_leaves_an_object_and_comes_back_to_it_counts_as_hit():
+    w = _world()
+    w.to_line(8)
+    m, x, y = w.t._robots[CLEANER_NAME], 1.1625, 0.5375
+    assert (m.x, m.y) == pytest.approx((x, y))
+    lm = _lmap(w, [_box((x, y + 0.075), 0.01)], walls=False)
+    assert lm.cells
+    away = [(x, y), (x, y - 0.10)]
+    assert w.t._avoid_ahead(m, lm, away, closer=True) is None
+    assert w.t._avoid_ahead(m, lm, [*away, (x + 0.02, y - 0.005)], closer=True) is not None
