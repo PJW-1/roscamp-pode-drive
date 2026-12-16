@@ -35,13 +35,6 @@ UNREACHABLE = "postgresql://postgres:x@127.0.0.1:1/none"
 LOGGER = "service_bridge.core.mode_switch"
 
 
-@pytest.fixture(autouse=True)
-def _unregister():
-    """ModeSwitcher는 만들 때 current_switch()에 걸린다(Ruling F1). 다른 시험에 남지 않게 시험마다 푼다."""
-    yield
-    ms._registered = None
-
-
 def _key() -> str:
     return str(uuid.uuid4())
 
@@ -125,7 +118,6 @@ def _actions(conn):
 def test_begin_pauses_from_db_and_waits(two):
     t = two()
     key = _key()
-    assert ms.current_switch() is None
     out = t.begin(key)
     assert isinstance(out, SwitchReply)
     assert (out.system_mode, out.changed, out.replayed) == ("NORMAL", True, False)
@@ -145,7 +137,6 @@ def test_begin_pauses_from_db_and_waits(two):
     assert t.sw.is_switching() and t.sw.view() == out.switching
     assert t.fake.calls.get("wake_run_mode") == 1
     assert t.sw.version > 0
-    assert ms.current_switch() is st        # Ruling F1: 웹의 옛 사용처가 그대로 읽음
     assert (t.holder.current().gen, t.holder.current().mode) == (1, "NORMAL")
 
 
@@ -249,7 +240,7 @@ def test_begin_commit_failure_reverts_state(two):
     with pytest.raises(psycopg.OperationalError):
         t.begin(conn=bad)
     assert bad.seen is not None and bad.seen.phase == "PAUSING"   # 커밋 직전에는 세워져 있었음
-    assert t.sw.current() is None and ms.current_switch() is None
+    assert t.sw.current() is None
     assert read_run_mode(t.conn) == "RUN" and _actions(t.conn) == []
     assert t.fake.calls.get("wake_run_mode") is None
     # 되돌린 뒤 다시 시작할 수 있음
@@ -409,6 +400,70 @@ def test_cancel_outside_waiting(two):
     out = t.sw.cancel(t.admin, _key())
     assert isinstance(out, PlaceError) and (out.status, out.code) == (409, "NOT_CANCELLABLE")
     assert t.sw.current().phase == CONFIRMING
+
+
+def test_cancel_record_kept_and_canceled_switch_key_conflicts(two):
+    # Task 5 검토 S1: 새 전환이 시작돼도 마지막 취소 기록을 남기고, 취소된 전환의 키로 다시 오면 충돌
+    t = two(applied=False)
+    k1, ck = _key(), _key()
+    t.begin(k1)
+    canceled = t.sw.cancel(t.admin, ck)
+    assert isinstance(canceled, SwitchReply) and canceled.canceled
+    # 출발 DB는 이미 PAUSE라 다시 시작해도 정지 쓰기가 없어 DB 키 충돌이 나지 않는다: 메모리로 막는다
+    again = t.begin(k1)
+    assert isinstance(again, PlaceError) and (again.status, again.code) == (409, "IDEMPOTENCY_CONFLICT")
+    by_cancel = t.sw.cancel(t.admin, k1)
+    assert isinstance(by_cancel, PlaceError) and by_cancel.code == "IDEMPOTENCY_CONFLICT"
+    assert t.sw.current() is None
+    # 새 전환을 시작해도 마지막 취소 기록은 남는다
+    k2 = _key()
+    assert isinstance(t.begin(k2), SwitchReply) and t.sw.current().request_id == k2
+    assert t.sw.cancel(t.admin, ck) == replace(canceled, replayed=True)
+    clash = t.sw.cancel(t.admin + 1000, ck)
+    assert isinstance(clash, PlaceError) and clash.code == "IDEMPOTENCY_CONFLICT"
+    for key in (ck, k1):
+        out = t.begin(key)
+        assert isinstance(out, PlaceError) and out.code == "IDEMPOTENCY_CONFLICT"
+    assert t.sw.current().request_id == k2 and t.sw.current().phase == WAITING
+
+
+def _bundle2(t, pool2) -> DbBundle:
+    return DbBundle(t.dsns["TEST"], pool2, pool2)
+
+
+def test_begin_after_mode_moved_is_unchanged(two, pool2):
+    # Task 5 검토 S2: 웹이 읽은 출발 모드가 그 사이 바뀌었으면(전환이 끝남) P3대로 바뀐 것 없음(SAME_DB 아님)
+    t = two()
+    t.holder.swap("TEST", _bundle2(t, pool2))
+    out = t.begin()
+    assert out == SwitchReply("TEST", None, changed=False)
+    assert t.sw.current() is None and _actions(t.conn) == [] and read_run_mode(t.conn) == "RUN"
+
+
+def test_begin_mode_moved_while_checking_db_is_unchanged(two, pool2, monkeypatch):
+    # 같은 DB 검사(잠금 밖) 동안 다른 전환이 끝남: 잠금 안에서 다시 보고 바뀐 것 없음
+    t = two()
+    real = ms.same_database
+
+    def swap_then_check(a, b, timeout):
+        res = real(a, b, timeout)
+        t.holder.swap("TEST", _bundle2(t, pool2))
+        return res
+    monkeypatch.setattr(ms, "same_database", swap_then_check)
+    out = t.begin()
+    assert out == SwitchReply("TEST", None, changed=False)
+    assert t.sw.current() is None and _actions(t.conn) == [] and read_run_mode(t.conn) == "RUN"
+    assert t.fake.calls.get("wake_run_mode") is None
+
+
+def test_begin_refuses_connection_in_transaction(two):
+    # Task 5 검토 S3: 열린 트랜잭션이 있는 연결은 프로그래밍 오류(7001이 첫 문장이 아니게 됨)
+    t = two()
+    with t.conn.transaction():
+        t.conn.execute("SELECT 1")
+        with pytest.raises(RuntimeError, match="트랜잭션"):
+            t.begin()
+    assert t.sw.current() is None and _actions(t.conn) == []
 
 
 def test_cancel_race_with_last_check(two):

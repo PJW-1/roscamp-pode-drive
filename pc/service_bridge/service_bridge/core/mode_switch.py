@@ -28,6 +28,7 @@ from dataclasses import dataclass, replace
 
 import psycopg
 from psycopg.errors import UniqueViolation
+from psycopg.pq import TransactionStatus
 from psycopg_pool import PoolTimeout
 
 from service_bridge.core.blocking import BlockingTrip, blocking_trips, hard_blocking
@@ -134,6 +135,15 @@ class SwitchPorts:
     #   (출발 DB 줄 때문에 잡힌 쉼이 도착 DB 줄에 걸리지 않게, Task 3 검토 M2)
 
 
+@dataclass(frozen=True)
+class _Canceled:
+    """마지막 취소: 취소 요청 키 · 계정 · 처음 답, 취소된 전환의 요청 키."""
+    key: str
+    account_id: int
+    reply: SwitchReply
+    switch_key: str
+
+
 def _unavailable(reason: str) -> PlaceError:
     return PlaceError(409, "SWITCH_UNAVAILABLE", "지금은 운영 모드를 바꿀 수 없음", {"reason": reason})
 
@@ -153,12 +163,12 @@ class ModeSwitcher:
         self._clock = clock
         self._lock = threading.Lock()       # 전환 잠금
         self._state: SwitchState | None = None
-        # 마지막 취소의 (키, 계정, 답): 같은 키 다시 보냄에 처음 답. 새 전환이 시작되면 비움(설계 6장 10)
-        self._last_cancel: tuple[str, int, SwitchReply] | None = None
+        # 마지막 취소 하나: 같은 키 다시 보냄에 처음 답. 새 전환이 시작돼도 남긴다(설계 6장 10의 메모리 한계,
+        # Task 5 검토 S1). 취소된 전환의 요청 키도 함께 둬 그 키로 다시 오면 충돌로 답한다
+        self._last_cancel: _Canceled | None = None
         self._read_failed = False           # ② 읽기 실패 로그를 한 번만
         self.version = 0                    # 상태가 바뀔 때마다 + 1 (웹 ticker가 견줌)
         self.last_check_hook: Callable[[], None] = _nothing   # 시험용: ② 마지막 검사 뒤, 전환 잠금 안
-        _register(self)
 
     # ---- 읽기 ----
     def current(self) -> SwitchState | None:
@@ -175,23 +185,26 @@ class ModeSwitcher:
     def begin(self, conn: psycopg.Connection, from_mode: str, to_mode: str, account_id: int,
               key: str) -> SwitchReply | PlaceError:
         """전환을 시작한다. conn은 웹 요청이 읽은 묶음의 연결(P7), 트랜잭션은 여기서 연다.
+        그래서 열린 트랜잭션이 없는 새 연결이어야 한다(7001이 트랜잭션 첫 문장, 아니면 RuntimeError).
+        from_mode는 웹이 요청 처음에 읽은 모드. 잠금 안에서 지금 모드와 다르면(그 사이 다른 전환이 끝남)
+        목표가 이미 지금 모드이므로 P3대로 바뀐 것 없음으로 답한다(Task 5 검토 S2).
 
         잠금 대기 초과 등 DB 예외는 그대로 올린다(웹이 503 BUSY로 바꿈). 역할 · NOT_DEV는 웹 몫(같은 모드 뒤).
         """
+        if conn.info.transaction_status != TransactionStatus.IDLE:
+            raise RuntimeError("begin에는 열린 트랜잭션이 없는 연결을 준다(프로그래밍 오류)")
         if from_mode not in MODES or to_mode not in MODES:
             return PlaceError(400, "BAD_REQUEST", "운영 모드는 NORMAL · TEST")
         with self._lock:
-            found = self._existing(to_mode, account_id, key)
+            snap = self._db.current()   # 모드 확인과 같은 DB 검사가 같은 값 하나를 본다
+            found = self._existing(from_mode, to_mode, account_id, key, snap.mode)
         if found is not None:
             return found
-        if to_mode == from_mode:
-            return SwitchReply(from_mode, None, changed=False)   # P3: 아무것도 쓰지 않음
         if not self._db.has(to_mode):
             return _unavailable("NO_TEST_DB")
         # 도착 DB에 붙어 같은 DB인지 본다. 잠금 밖에서(최대 3초) 한다
-        here, there = self._db.current().bundle.dsn, self._db.dsn_for(to_mode)
         try:
-            same = same_database(here, there, SAME_DB_TIMEOUT_SEC)
+            same = same_database(snap.bundle.dsn, self._db.dsn_for(to_mode), SAME_DB_TIMEOUT_SEC)
         except Exception as e:  # noqa: BLE001  붙지 못한 까닭은 로그로만
             log.warning("전환 거절: %s DB에 붙지 못함 (%s)", to_mode, e)
             return _unavailable("TEST_DB_UNREACHABLE")
@@ -236,28 +249,34 @@ class ModeSwitcher:
         if row is None:
             raise RuntimeError("run_state 줄이 없음")
         with self._lock:
-            found = self._existing(to_mode, account_id, key)   # 잠금 안에서 다시 "전환 중?"
+            # 잠금 안에서 다시 "전환 중?" · "모드가 그 사이 바뀌었나?"
+            found = self._existing(from_mode, to_mode, account_id, key, self._db.current().mode)
             if found is not None:
                 return found        # 아무것도 쓰지 않았으므로 빈 트랜잭션이 커밋됨
             write_run_mode(conn, "PAUSE", account_id, "mode_switch", request_id=key,
                            extra={"switch": {"from": from_mode, "to": to_mode}})
             st = SwitchState(PAUSING, from_mode, to_mode, row[0], account_id, self._clock(), key)
             self._state = st        # 커밋 직전에 세움
-            self._last_cancel = None
             self.version += 1
             mine.append(st)
         return None
 
-    def _existing(self, to_mode: str, account_id: int, key: str) -> SwitchReply | PlaceError | None:
-        """전환 잠금 안에서: 같은 키면 처음 답 · 충돌, 다른 전환이 있으면 409 MODE_SWITCHING."""
-        if self._last_cancel is not None and self._last_cancel[0] == key:
-            return _conflict()       # 취소 요청의 키로 전환을 보냄
+    def _existing(self, from_mode: str, to_mode: str, account_id: int, key: str,
+                  mode: str) -> SwitchReply | PlaceError | None:
+        """전환 잠금 안에서: 같은 키면 처음 답 · 충돌, 다른 전환이 있으면 409 MODE_SWITCHING.
+        mode는 지금 운영 모드. 전환이 없고 목표가 지금 모드면(같은 모드 요청, 또는 출발 모드를 읽은 뒤
+        다른 전환이 끝남) P3."""
+        last = self._last_cancel
+        if last is not None and key in (last.key, last.switch_key):
+            return _conflict()       # 취소 요청의 키 · 취소된 전환의 키로 전환을 보냄
         st = self._state
         if st is None:
+            if to_mode == from_mode or from_mode != mode:
+                return SwitchReply(mode, None, changed=False)   # P3: 아무것도 쓰지 않음
             return None
         if st.request_id == key:
             if st.to_mode == to_mode and st.account_id == account_id:
-                return SwitchReply(self._db.current().mode, st.view(), changed=True, replayed=True)
+                return SwitchReply(mode, st.view(), changed=True, replayed=True)
             return _conflict()
         return PlaceError(409, "MODE_SWITCHING", "이미 운영 모드를 바꾸는 중")
 
@@ -272,8 +291,10 @@ class ModeSwitcher:
         """전환만 그만둔다. 출발 DB는 ①의 정지 그대로, 묶음 · 모드도 그대로. DB에 쓰지 않는다(기록은 로그)."""
         with self._lock:
             last = self._last_cancel
-            if last is not None and last[0] == key:
-                return replace(last[2], replayed=True) if last[1] == account_id else _conflict()
+            if last is not None and last.key == key:
+                return replace(last.reply, replayed=True) if last.account_id == account_id else _conflict()
+            if last is not None and last.switch_key == key:
+                return _conflict()   # 취소된 전환 요청의 키로 취소를 보냄
             st = self._state
             if st is None:
                 return PlaceError(409, "NOT_SWITCHING", "진행 중인 운영 모드 전환이 없음")
@@ -284,7 +305,7 @@ class ModeSwitcher:
             self._state = None
             self.version += 1
             reply = SwitchReply(self._db.current().mode, None, canceled=True)
-            self._last_cancel = (key, account_id, reply)
+            self._last_cancel = _Canceled(key, account_id, reply, st.request_id)
         log.info("전환 취소 %s→%s account=%s", st.from_mode, st.to_mode, account_id)
         return reply
 
@@ -507,18 +528,3 @@ def exit_close_slot(conn):
     """
     raise NotImplementedError("C-13b: 해제 마감 자리")
 
-
-# ---- 옛 사용처 다리 (Ruling F1) ----
-# web/app.py의 마감 시작이 current_switch()를 읽는다. Task 7이 전환기를 직접 넘기게 바꾸면 지운다.
-_registered: ModeSwitcher | None = None
-
-
-def _register(switcher: ModeSwitcher) -> None:
-    global _registered
-    _registered = switcher
-
-
-def current_switch() -> SwitchState | None:
-    """마지막으로 만든 전환기의 전환 상태. 전환기가 없거나 전환 중이 아니면 None."""
-    s = _registered
-    return s.current() if s is not None else None

@@ -290,5 +290,3 @@ def test_build_wires_switcher_ports(ros, pool):
         assert node._switcher is sw
     finally:
         node.destroy_node()
-        import service_bridge.core.mode_switch as ms
-        ms._registered = None   # Ruling F1 다리: 다른 시험에 남지 않게

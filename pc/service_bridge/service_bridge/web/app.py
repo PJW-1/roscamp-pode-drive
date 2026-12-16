@@ -31,7 +31,7 @@ from service_bridge.core.close_view import close_counts, read_close_view
 from service_bridge.core.db import DbHolder, DbSnap
 from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
                                         place_order)
-from service_bridge.core.mode_switch import current_switch
+from service_bridge.core.mode_switch import MODES, ModeSwitcher, SwitchPorts
 from service_bridge.core.run_mode import INITIAL_VIEW, RUN_MODES, RunModeView, set_run_mode
 from service_bridge.core.stock import check_outbound, outbound, read_available
 from service_bridge.core.types import (OrderLine, OrderRequest, OutboundRequest, PlaceError,
@@ -146,6 +146,18 @@ class _RunModeBody(BaseModel):
     mode: str
 
 
+# ---- 운영 모드 전환 · 전환 취소 본문 (7회차 C-15 TM-01 · TM-05, 명세 3.1). 모르는 칸은 거절 ----
+class _SystemModeBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+    mode: str                     # NORMAL · TEST (웹이 검사)
+
+
+class _SwitchCancelBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+
+
 class _CommandBody(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     account_id: int
@@ -232,12 +244,17 @@ class WebSwitchPort:
 def create_app(db: DbHolder,
                wake_dispatch: Callable[[], None],
                wake_commands: Callable[[], None] = lambda: None,
-               wake_run_mode: Callable[[], None] = lambda: None) -> FastAPI:
+               wake_run_mode: Callable[[], None] = lambda: None,
+               switcher: ModeSwitcher | None = None) -> FastAPI:
     """db: 시작된 쥐개. 웹은 묶음의 web_pool(웹 전용 동기 풀)과 dsn(LISTEN 전용 연결 주소),
     모드(NORMAL · TEST)를 여기서 읽는다(TM-04). 요청 하나는 처음에 db.current()를 한 번 읽고
     그 값만 쓴다(P7). 스냅샷 만들기 · ticker · 재고 · 마감 일꾼 · 사건 읽기는 부를 때마다 읽는다.
     wake_dispatch: 브리지 넘기기 깨우기(어느 스레드에서 불러도 됨).
-    wake_commands: 관리 명령 보내기 깨우기(같음). wake_run_mode: 작업 모드 보내기 깨우기(같음)."""
+    wake_commands: 관리 명령 보내기 깨우기(같음). wake_run_mode: 작업 모드 보내기 깨우기(같음).
+    switcher: 운영 모드 전환기(TM-03, main.build가 만들어 넘김). None이면 포트가 빈 전환기(웹 시험용:
+    전환 API는 ②에서 멈춤). 전환 · 취소 API, 작업 시작 · 마감 시작의 전환 확인, work_state.switch가 쓴다."""
+    if switcher is None:
+        switcher = ModeSwitcher(db, SwitchPorts())
 
     def _mode() -> str:
         return db.current().mode
@@ -264,18 +281,21 @@ def create_app(db: DbHolder,
 
     def _admin_snapshot(latest: list[dict], central_view: str, run_view: RunModeView,
                         snap: DbSnap | None = None) -> dict:
-        # 마감 단계 · 실사 저장 상태는 메모리 상자가 아니라 DB에서 읽는다(재접속 · 재시작 뒤 복원)
+        # 마감 단계 · 실사 저장 상태는 메모리 상자가 아니라 DB에서 읽는다(재접속 · 재시작 뒤 복원).
+        # 운영 모드 전환 상태는 전환기 메모리(TM-03)
         snap = snap or db.current()
         with snap.bundle.web_pool.connection() as conn:
             return snapshot.admin_snapshot(conn, snap.mode, latest, central_view, run_view,
-                                           read_close_view(conn), close_counts(conn))
+                                           read_close_view(conn), close_counts(conn),
+                                           switcher.view())
 
-    async def build_snapshot(client: Client) -> list[dict]:
+    async def build_snapshot(client: Client, snap: DbSnap | None = None) -> list[dict]:
+        # snap: 고객 WS 첫 메시지는 계정을 확인한 값을 그대로 쓴다(Task 4 검토 W1). 다시 보내기는 None
         if client.audience == "admin":
             data = await asyncio.to_thread(_admin_snapshot, robots.latest(), central.latest(),
                                          run_mode.latest())
             return [envelope("snapshot", data, _now())]
-        data = await asyncio.to_thread(_customer_snapshot, client.account_id)
+        data = await asyncio.to_thread(_customer_snapshot, client.account_id, snap)
         msgs = [envelope("snapshot", data, _now())]
         if data["notice"] is not None:
             msgs.append(envelope("customer_notice", data["notice"], _now()))
@@ -407,7 +427,7 @@ def create_app(db: DbHolder,
     # ---- robots · work_state: 0.2초마다, 바뀌었을 때만 관리자에게 ----
     async def robots_ticker() -> None:
         sent, sent_central, sent_run = robots.version, central.version, run_mode.version
-        sent_close = close.version
+        sent_close, sent_switch = close.version, switcher.version
         sent_mode = _mode()
         sent_notice = snapshot.customer_notice(sent_mode, run_mode.latest().run_mode)
         recheck_every = max(1, round(CLOSE_RECHECK_PERIOD / ROBOTS_PERIOD))
@@ -425,15 +445,17 @@ def create_app(db: DbHolder,
                 out.append(Outgoing("admin", None, envelope(
                     "robots", {"robots": robots.latest()}, _now())))
             mode = _mode()
+            switch_version = switcher.version   # view보다 먼저 읽음: 그 사이 바뀌면 다음 틱에 다시 보냄
             if (central.version != sent_central or run_mode.version != sent_run
-                    or close.version != sent_close or mode != sent_mode):
-                # central 상태 · 작업 모드 · 마감 상태 · 운영 모드가 바뀜: work_state를 다시 보낸다
-                # (재시작 설계 6.4, 로드맵 #9, 7회차 C-13, TM-04)
+                    or close.version != sent_close or mode != sent_mode
+                    or switch_version != sent_switch):
+                # central 상태 · 작업 모드 · 마감 상태 · 운영 모드 · 전환 상태가 바뀜: work_state를 다시 보낸다
+                # (재시작 설계 6.4, 로드맵 #9, 7회차 C-13, TM-04 · TM-05)
                 sent_central, sent_run, sent_close = central.version, run_mode.version, close.version
-                sent_mode = mode
+                sent_mode, sent_switch = mode, switch_version
                 view = close.latest()
                 state = snapshot.work_state(mode, central.latest(), run_mode.latest(),
-                                            None if view is _UNKNOWN else view)
+                                            None if view is _UNKNOWN else view, switcher.view())
                 if view is _UNKNOWN:
                     del state["close"]   # 첫 읽기 전: "마감 없음"(null)과 구분되게 칸을 뺀다
                 out.append(Outgoing("admin", None, envelope("work_state", state, _now())))
@@ -471,6 +493,10 @@ def create_app(db: DbHolder,
         await listener.stop()
 
     async def _start_listener(new_dsn: str) -> None:
+        # 넘겨진 뒤 lifespan이 끝나기 시작했으면(loop_box를 먼저 비움) 새 리스너를 켜지 않는다:
+        # 끝내기가 이미 리스너를 멈췄거나 멈추는 중이라 켜면 남는다(Task 4 검토 W2)
+        if loop_box["loop"] is None:
+            raise RuntimeError("웹이 끝나는 중이라 새 리스너를 켜지 않음")
         listener.start(new_dsn)
 
     async def _reset_screens() -> None:
@@ -532,6 +558,7 @@ def create_app(db: DbHolder,
     app.state.hub = hub
     app.state.listener_pid = None
     app.state.web_switch = WebSwitchPort(stop_listener, start_listener, reset_screens)
+    app.state.switcher = switcher
 
     # ---- 오류 답 모양 맞추기 ----
     @app.exception_handler(ApiError)
@@ -664,7 +691,8 @@ def create_app(db: DbHolder,
             with pool.connection() as conn:
                 current_account(conn, body.account_id, ADMIN_ROLES)
             with pool.connection() as conn:
-                out = set_run_mode(conn, body.mode, body.account_id, idempotency_key)
+                out = set_run_mode(conn, body.mode, body.account_id, idempotency_key,
+                                   switching=switcher.is_switching)
         except BUSY_ERRORS:
             raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
                            {"Retry-After": "1"}) from None
@@ -677,6 +705,58 @@ def create_app(db: DbHolder,
         applied = (not out.changed
                    and run_mode.latest() == RunModeView(out.run_mode, True))
         return {"run_mode": out.run_mode, "changed": out.changed, "applied": applied}
+
+    # ---- POST /api/admin/system_mode · .../cancel (7회차 C-15 TM-01 · TM-05, 명세 3.1) ----
+    # 웹은 ①(출발 DB 정지)까지 하고 202. ② 뒤는 노드의 1초 타이머가 진행한다. 진행은 work_state.switch로 보인다
+    def _switch_busy() -> ApiError:
+        return ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
+                        {"Retry-After": "1"})
+
+    @app.post("/api/admin/system_mode", status_code=202)
+    def post_system_mode(body: _SystemModeBody,
+                         idempotency_key: str | None = Header(default=None)):
+        error = check_key(idempotency_key)
+        if error:
+            raise ApiError(error)
+        if body.mode not in MODES:
+            raise ApiError(PlaceError(400, "BAD_REQUEST", "mode는 NORMAL · TEST 중 하나",
+                                      {"mode": body.mode}))
+        snap = db.current()   # 출발 모드 · 계정 확인 · 정지 쓰기가 모두 이 묶음(P7)
+        pool = snap.bundle.web_pool
+        try:
+            with pool.connection() as conn:
+                current_account(conn, body.account_id, ADMIN_ROLES)
+                role = account_role(conn, body.account_id)
+            # 같은 모드(P3)는 NOT_DEV보다 먼저 202 changed false(Ruling F11): begin이 같은 키 · 전환 중을
+            # 먼저 보고 바뀐 것 없음으로 답하므로, 같은 모드 요청은 역할을 보지 않고 begin에 넘긴다
+            if body.mode != snap.mode and body.mode == "TEST" and role != "DEV":
+                raise ApiError(PlaceError(403, "NOT_DEV", "시험 모드로는 개발자 계정만 바꿈"))
+            # begin은 트랜잭션을 직접 연다: 계정 확인과 다른, 열린 트랜잭션이 없는 새 연결을 준다
+            with pool.connection() as conn:
+                reply = switcher.begin(conn, snap.mode, body.mode, body.account_id,
+                                       idempotency_key)
+        except BUSY_ERRORS:
+            raise _switch_busy() from None
+        if isinstance(reply, PlaceError):
+            raise ApiError(reply)
+        return reply.body()
+
+    @app.post("/api/admin/system_mode/cancel", status_code=202)
+    def post_system_mode_cancel(body: _SwitchCancelBody,
+                                idempotency_key: str | None = Header(default=None)):
+        # ②에서만 받는다. DB에 쓰지 않는다(출발 DB 정지는 그대로, 기록은 브리지 로그)
+        error = check_key(idempotency_key)
+        if error:
+            raise ApiError(error)
+        try:
+            with db.current().bundle.web_pool.connection() as conn:
+                current_account(conn, body.account_id, ADMIN_ROLES)
+        except BUSY_ERRORS:
+            raise _switch_busy() from None
+        reply = switcher.cancel(body.account_id, idempotency_key)
+        if isinstance(reply, PlaceError):
+            raise ApiError(reply)
+        return reply.body()
 
     # ---- 재고 마감 API 다섯 (7회차 C-13, 명세 3.1) ----
     # 공통: 시험 모드면 처음에 409 TEST_MODE, Idempotency-Key UUID 필수, ADMIN · DEV만, 잠금 대기 초과 503 BUSY.
@@ -715,11 +795,11 @@ def create_app(db: DbHolder,
 
     @app.post("/api/admin/close", status_code=202)
     def post_close(body: _CloseBody, idempotency_key: str | None = Header(default=None)):
-        # 모드 전환 중이면 core가 409 CLOSE_BLOCKED MODE_SWITCHING
+        # 모드 전환 중이면 core가 409 CLOSE_BLOCKED MODE_SWITCHING(7001을 쥔 뒤에 전환기를 읽음)
         snap = db.current()
         _close_gate(snap, idempotency_key)
         res = _close_run(snap, body.account_id, lambda conn: start_close(
-            conn, body.account_id, idempotency_key, switching=current_switch() is not None))
+            conn, body.account_id, idempotency_key, switching=switcher.is_switching))
         _after_close(res, run_mode_changed=True)
         return _close_reply(res)
 
@@ -839,10 +919,12 @@ def create_app(db: DbHolder,
     @app.websocket("/ws/customer")
     async def ws_customer(ws: WebSocket, account_id: int | None = None):
         await ws.accept()
+        # 계정 확인과 첫 스냅샷이 같은 값 하나를 쓴다(P7, Task 4 검토 W1)
+        snap = db.current()
 
         def check() -> int:
             # 전환 뒤 다시 붙으면 새 DB에서 본다: 새 DB에 없는 고객은 4404 (설계 3-2)
-            with _web_pool().connection() as conn:
+            with snap.bundle.web_pool.connection() as conn:
                 return current_account(conn, account_id)
 
         try:
@@ -850,13 +932,13 @@ def create_app(db: DbHolder,
         except ApiError:
             await ws.close(code=CLOSE_UNKNOWN_ACCOUNT)
             return
-        await _serve(ws, "customer", acc)
+        await _serve(ws, "customer", acc, snap)
 
-    async def _serve(ws: WebSocket, audience, account_id) -> None:
+    async def _serve(ws: WebSocket, audience, account_id, snap: DbSnap | None = None) -> None:
         # 먼저 등록해 스냅샷을 만드는 동안의 사건도 줄에 쌓고, 스냅샷을 맨 앞에 보낸다
         client = hub.register(ws, audience, account_id)
         try:
-            initial = await build_snapshot(client)
+            initial = await build_snapshot(client, snap)
         except Exception:
             hub.unregister(client)
             log.exception("WS 첫 스냅샷 실패 (%s, account %s)", audience, account_id)

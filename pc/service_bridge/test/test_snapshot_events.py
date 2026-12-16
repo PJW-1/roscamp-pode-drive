@@ -153,7 +153,7 @@ def test_admin_snapshot_shape(conn, seeded):
     assert snap["robots"] == robots
     assert snap["work_state"] == {
         "system_mode": "NORMAL", "central": "SYNCING", "run_mode": "RUN", "run_mode_applied": True,
-        "close": None}
+        "close": None, "switch": None}
     assert len(snap["trips"]) == 3
     assert all(t["items"] for t in snap["trips"])
     # 사건 data와 같은 모양

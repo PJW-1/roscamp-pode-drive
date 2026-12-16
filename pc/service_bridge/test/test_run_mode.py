@@ -275,3 +275,14 @@ def test_write_run_mode_carries_key_and_extra(conn, seeded):
     assert _actions(conn) == [("SERVICE_PAUSE", "LOCAL", key,
                                {"from": "RUN", "to": "PAUSE", "via": "mode_switch",
                                 "switch": {"from": "NORMAL", "to": "TEST"}})]
+
+
+def test_write_run_mode_extra_cannot_override_base_fields(conn, seeded):
+    # extra는 기본 칸(from · to · via)을 덮지 못한다(Task 5 검토 S5)
+    admin = seeded["accounts"]["admin"]
+    with conn.transaction():
+        conn.execute("select run_mode from run_state where id = 1 for update")
+        write_run_mode(conn, "PAUSE", admin, "mode_switch",
+                       extra={"from": "X", "to": "Y", "via": "Z", "switch": {"from": "NORMAL"}})
+    assert _actions(conn)[0][3] == {"from": "RUN", "to": "PAUSE", "via": "mode_switch",
+                                    "switch": {"from": "NORMAL"}}

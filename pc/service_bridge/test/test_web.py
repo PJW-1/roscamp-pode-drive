@@ -246,7 +246,8 @@ def test_snapshot_rest(client, seeded):
     assert r.status_code == 200
     # 브리지가 /central/state를 아직 못 받음 = LOST (central 재시작 설계 6.4)
     assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
-                                      "run_mode": "RUN", "run_mode_applied": True, "close": None}
+                                      "run_mode": "RUN", "run_mode_applied": True, "close": None,
+                                      "switch": None}
     assert [o["order_id"] for o in r.json()["orders"]] == [oid]
 
 
@@ -316,7 +317,8 @@ def test_customer_test_mode_notice(client_test_mode, seeded):
     with client_test_mode.websocket_connect("/ws/admin") as ws:
         m = recv(ws)
         assert m["data"]["work_state"] == {"system_mode": "TEST", "central": "LOST",
-                                           "run_mode": "RUN", "run_mode_applied": True, "close": None}
+                                           "run_mode": "RUN", "run_mode_applied": True, "close": None,
+                                           "switch": None}
         # 관리자에게는 customer_notice 없음 (첫 마감 읽기가 끝나며 work_state가 한 번 더 올 수 있음, R-02)
         assert [m["type"] for m in drain(ws, 0.2) if m["type"] != "work_state"] == []
 
@@ -409,7 +411,8 @@ def test_central_change_sends_work_state(client, seeded):
         m = recv_until(wa, "work_state")
         assert "seq" not in m
         assert m["data"] == {"system_mode": "NORMAL", "central": "SYNCING",
-                             "run_mode": "RUN", "run_mode_applied": True, "close": None}
+                             "run_mode": "RUN", "run_mode_applied": True, "close": None,
+                             "switch": None}
         assert drain(wa, 0.4) == []  # 값이 안 바뀌면 다시 안 보냄
         assert drain(wc, 0.1) == []  # 고객 화면에는 central을 보이지 않음
     with client.websocket_connect("/ws/admin") as wa:
@@ -911,7 +914,8 @@ def test_run_mode_change_in_test_mode_keeps_maintenance(client_test_mode, seeded
 def test_admin_work_state_has_run_mode(client, seeded):
     r = client.get("/api/snapshot", params={"view": "admin"})
     assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
-                                      "run_mode": "RUN", "run_mode_applied": True, "close": None}
+                                      "run_mode": "RUN", "run_mode_applied": True, "close": None,
+                                      "switch": None}
     with client.websocket_connect("/ws/admin") as wa:
         recv(wa)
         client.app.state.run_mode.put(RunModeView("PAUSE", False))
@@ -1594,3 +1598,258 @@ def test_customer_unknown_in_new_db_gets_4404(client2, seeded, seeded2, conn):
         assert recv_close(wc) == 1001
     with client2.websocket_connect(path) as wc:
         assert recv_close(wc) == 4404
+
+
+def test_customer_first_snapshot_uses_checked_bundle(client2, seeded, seeded2, monkeypatch):
+    # Task 4 검토 W1: 계정 확인과 첫 스냅샷이 같은 묶음 값 하나를 쓴다(확인 뒤 묶음이 바뀌어도 첫 스냅샷은 그 DB)
+    from service_bridge.web import app as web_app
+    real = web_app.account_exists
+    swapped = []
+
+    def swap_after_check(c, account_id):
+        ok = real(c, account_id)
+        if not swapped:
+            client2.holder.swap("TEST", client2.bundle2)
+            swapped.append(True)
+        return ok
+
+    monkeypatch.setattr(web_app, "account_exists", swap_after_check)
+    acc = seeded["accounts"]["tester"]
+    with client2.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        first = recv(wc)
+        assert swapped and first["type"] == "snapshot"
+        assert first["data"]["notice"] is None      # 확인한 NORMAL 묶음(RUN)의 첫 스냅샷
+
+
+def test_start_listener_refused_while_shutting_down(pool, seeded):
+    # Task 4 검토 W2: 끝내는 중(lifespan finally)에 늦게 도는 새 리스너 켜기는 거절한다
+    import concurrent.futures
+
+    from service_bridge.web import app as web_app
+    from service_bridge.web.listener import ListenerSlot
+    starts: list[str] = []
+    late: dict = {}
+
+    class Slot(ListenerSlot):
+        def start(self, dsn):
+            starts.append(dsn)
+            super().start(dsn)
+
+        async def stop(self, timeout=2.0):
+            coro = late.pop("coro", None)
+            if coro is not None:   # 끝내는 중: 그 전에 넘겨진 켜기가 이제야 돈다
+                try:
+                    await coro
+                except RuntimeError as e:
+                    late["error"] = e
+            await super().stop(timeout)
+
+    real_slot = web_app.ListenerSlot
+    web_app.ListenerSlot = Slot
+    try:
+        gen = _make_client(pool, "NORMAL")
+        c = next(gen)
+    finally:
+        web_app.ListenerSlot = real_slot
+    port = c.app.state.web_switch
+    port.stop_listener()   # 전환처럼 옛 리스너를 먼저 멈춤
+    # 이벤트 루프에 넘겼지만 아직 돌지 않은 켜기를 흉내: 코루틴을 붙잡아 둔다
+    real = asyncio.run_coroutine_threadsafe
+
+    def hold(coro, _loop):
+        late["coro"] = coro
+        f = concurrent.futures.Future()
+        f.set_result(None)
+        return f
+    asyncio.run_coroutine_threadsafe = hold
+    try:
+        port.start_listener(pool.conninfo)
+    finally:
+        asyncio.run_coroutine_threadsafe = real
+    with pytest.raises(StopIteration):
+        next(gen)          # TestClient 끝 → lifespan finally
+    assert isinstance(late.get("error"), RuntimeError)
+    assert starts == [pool.conninfo]   # 켤 때 한 번뿐
+
+
+# ---- POST /api/admin/system_mode · .../cancel (7회차 C-15 TM-01 · TM-05, 명세 3.1) ----
+UNREACHABLE = "postgresql://postgres:x@127.0.0.1:1/none"
+
+
+def _dev(conn) -> int:
+    """DEV 계정 하나(seed에는 없음). 같은 순서로 넣으면 두 DB에서 번호가 같다."""
+    return conn.execute(
+        "INSERT INTO account (login_id, password_hash, role, name) "
+        "VALUES ('dev', 'x', 'DEV', 'dev') RETURNING account_id").fetchone()[0]
+
+
+def _sysmode(client, account_id, mode="TEST", key=None, raw=None):
+    body = raw if raw is not None else {"account_id": account_id, "mode": mode}
+    headers = {} if key == "" else {"Idempotency-Key": key or str(uuid.uuid4())}
+    return client.post("/api/admin/system_mode", json=body, headers=headers)
+
+
+def _sw_cancel(client, account_id, key=None, raw=None):
+    body = raw if raw is not None else {"account_id": account_id}
+    headers = {} if key == "" else {"Idempotency-Key": key or str(uuid.uuid4())}
+    return client.post("/api/admin/system_mode/cancel", json=body, headers=headers)
+
+
+def _code(r):
+    return r.status_code, r.json()["code"]
+
+
+def _run_state(c) -> str:
+    return c.execute("SELECT run_mode FROM run_state WHERE id = 1").fetchone()[0]
+
+
+WAITING_VIEW = {"phase": "WAITING", "from": "NORMAL", "to": "TEST", "blocking": [],
+                "paused_applied": False, "cancellable": True, "missing": []}
+
+
+def test_system_mode_responses(client2, conn, seeded):
+    sw = client2.app.state.switcher
+    dev, admin, user = _dev(conn), seeded["accounts"]["admin"], seeded["accounts"]["tester"]
+    # 400: 키 없음 · UUID 아님 · 모드 · 본문 모양
+    for r in (_sysmode(client2, dev, key=""), _sysmode(client2, dev, key="abc"),
+              _sysmode(client2, dev, mode="test"), _sysmode(client2, dev, mode="STOP"),
+              _sysmode(client2, dev, raw={"account_id": dev}),
+              _sysmode(client2, dev, raw={"account_id": dev, "mode": "TEST", "x": 1})):
+        assert _code(r) == (400, "BAD_REQUEST")
+    assert _code(_sysmode(client2, 999999)) == (404, "UNKNOWN_ACCOUNT")
+    assert _code(_sysmode(client2, user)) == (403, "NOT_ADMIN")
+    assert _code(_sysmode(client2, user, mode="NORMAL")) == (403, "NOT_ADMIN")
+    # 같은 모드는 NOT_DEV보다 먼저 202 changed false(Ruling F11)
+    r = _sysmode(client2, admin, mode="NORMAL")
+    assert (r.status_code, r.json()) == (202, {"system_mode": "NORMAL", "switching": None,
+                                                "changed": False})
+    assert _code(_sysmode(client2, admin, mode="TEST")) == (403, "NOT_DEV")
+    assert sw.current() is None and _run_state(conn) == "RUN"
+    # DEV가 시험 모드로: 202 changed true, 출발 DB 정지, ②에서 기다림
+    key = str(uuid.uuid4())
+    r = _sysmode(client2, dev, key=key)
+    assert (r.status_code, r.json()) == (202, {"system_mode": "NORMAL", "switching": WAITING_VIEW,
+                                                "changed": True})
+    assert _run_state(conn) == "PAUSE" and sw.current().phase == "WAITING"
+    # 같은 키는 처음 답
+    again = _sysmode(client2, dev, key=key)
+    assert (again.status_code, again.json()) == (202, r.json())
+    # 전환 중: 새 요청은 어느 방향이든 409 MODE_SWITCHING, 같은 키 · 다른 본문은 충돌
+    assert _code(_sysmode(client2, dev)) == (409, "MODE_SWITCHING")
+    assert _code(_sysmode(client2, admin, mode="NORMAL")) == (409, "MODE_SWITCHING")
+    assert _code(_sysmode(client2, dev, mode="NORMAL", key=key)) == (409, "IDEMPOTENCY_CONFLICT")
+    assert sw.current().request_id == key
+    # 취소 뒤 취소된 전환의 키로 다시 오면 충돌(Task 5 검토 S1)
+    assert _sw_cancel(client2, admin).status_code == 202
+    assert _code(_sysmode(client2, dev, key=key)) == (409, "IDEMPOTENCY_CONFLICT")
+    # 마감 중이면 409 CLOSING
+    close = client2.post("/api/admin/close", json={"account_id": admin},
+                         headers={"Idempotency-Key": str(uuid.uuid4())})
+    assert close.status_code == 202, close.json()
+    assert _code(_sysmode(client2, dev)) == (409, "CLOSING")
+    assert sw.current() is None
+
+
+@pytest.mark.parametrize("which,reason", [("none", "NO_TEST_DB"), ("unreachable", "TEST_DB_UNREACHABLE"),
+                                          ("same", "SAME_DB")])
+def test_system_mode_unavailable(pool, conn, seeded, which, reason):
+    dsns = {"none": {"NORMAL": pool.conninfo},
+            "unreachable": {"NORMAL": pool.conninfo, "TEST": UNREACHABLE},
+            "same": {"NORMAL": pool.conninfo, "TEST": pool.conninfo}}[which]
+    holder = DbHolder.fixed(pool, pool, pool.conninfo, mode="NORMAL", dsns=dsns)
+    dev = _dev(conn)
+    for c in _make_client(pool, "NORMAL", holder=holder):
+        r = _sysmode(c, dev)
+        assert _code(r) == (409, "SWITCH_UNAVAILABLE") and r.json()["detail"] == {"reason": reason}
+        assert c.app.state.switcher.current() is None and _run_state(conn) == "RUN"
+
+
+def test_system_mode_busy_503(client2, conn, conn_factory, seeded):
+    dev = _dev(conn)
+    other = conn_factory()
+    with other.transaction():
+        other.execute("SELECT pg_advisory_xact_lock(7001)")   # 마감 잠금을 다른 연결이 쥠
+        r = _sysmode(client2, dev)
+        assert _code(r) == (503, "BUSY") and r.headers["Retry-After"] == "1"
+    assert client2.app.state.switcher.current() is None and _run_state(conn) == "RUN"
+
+
+def test_cancel_responses(client2, conn, seeded):
+    sw = client2.app.state.switcher
+    dev, admin, user = _dev(conn), seeded["accounts"]["admin"], seeded["accounts"]["tester"]
+    for r in (_sw_cancel(client2, admin, key=""), _sw_cancel(client2, admin, key="abc"),
+              _sw_cancel(client2, admin, raw={"account_id": admin, "x": 1})):
+        assert _code(r) == (400, "BAD_REQUEST")
+    assert _code(_sw_cancel(client2, 999999)) == (404, "UNKNOWN_ACCOUNT")
+    assert _code(_sw_cancel(client2, user)) == (403, "NOT_ADMIN")
+    assert _code(_sw_cancel(client2, admin)) == (409, "NOT_SWITCHING")
+    key = str(uuid.uuid4())
+    assert _sysmode(client2, dev, key=key).status_code == 202
+    assert _code(_sw_cancel(client2, admin, key=key)) == (409, "IDEMPOTENCY_CONFLICT")
+    # ②에서 취소: ADMIN도 받음. 출발 모드 그대로, 작업 모드는 정지 그대로
+    ck = str(uuid.uuid4())
+    r = _sw_cancel(client2, admin, key=ck)
+    assert (r.status_code, r.json()) == (202, {"system_mode": "NORMAL", "switching": None,
+                                                "canceled": True})
+    assert sw.current() is None and _run_state(conn) == "PAUSE"
+    again = _sw_cancel(client2, admin, key=ck)
+    assert (again.status_code, again.json()) == (202, r.json())
+    assert _code(_sw_cancel(client2, dev, key=ck)) == (409, "IDEMPOTENCY_CONFLICT")
+    # ② 밖(넘어간 뒤)은 409 NOT_CANCELLABLE
+    assert _sysmode(client2, dev).status_code == 202
+    sw._ports.pause_applied = lambda: True
+    sw._do_switch = lambda: None          # ④는 이 시험 밖(test_mode_switch)
+    sw.step()
+    assert sw.current().phase == "SWITCHING"
+    assert _code(_sw_cancel(client2, admin)) == (409, "NOT_CANCELLABLE")
+
+
+def test_run_mode_during_switch(client2, conn, seeded):
+    dev = _dev(conn)
+    assert _sysmode(client2, dev).status_code == 202
+    assert _code(_run(client2, seeded, mode="RUN")) == (409, "MODE_SWITCHING")
+    r = _run(client2, seeded, mode="PAUSE")
+    assert r.status_code == 202 and r.json()["changed"] is False
+    assert _sw_cancel(client2, dev).status_code == 202
+    r = _run(client2, seeded, mode="RUN")
+    assert (r.status_code, r.json()["changed"]) == (202, True)
+
+
+def test_close_during_switch_and_in_test_mode(client2, conn, seeded, seeded2):
+    dev, admin = _dev(conn), seeded["accounts"]["admin"]
+
+    def close():
+        return client2.post("/api/admin/close", json={"account_id": admin},
+                            headers={"Idempotency-Key": str(uuid.uuid4())})
+    assert _sysmode(client2, dev).status_code == 202
+    r = close()
+    assert _code(r) == (409, "CLOSE_BLOCKED")
+    assert r.json()["detail"] == {"reasons": [{"code": "MODE_SWITCHING"}]}
+    assert _sw_cancel(client2, admin).status_code == 202
+    # 시험 모드에서 정상으로 가는 중: 시험 모드 거절이 먼저
+    client2.holder.swap("TEST", client2.bundle2)
+    assert _sysmode(client2, admin, mode="NORMAL").status_code == 202
+    assert client2.app.state.switcher.current().from_mode == "TEST"
+    assert _code(close()) == (409, "TEST_MODE")
+
+
+def test_work_state_switch_in_snapshot_and_ticker(client2, conn, seeded):
+    dev = _dev(conn)
+    with client2.websocket_connect("/ws/admin") as wa:
+        assert recv(wa)["data"]["work_state"]["switch"] is None
+        assert _sysmode(client2, dev).status_code == 202
+        # 전환 상태가 바뀌면(전환기 version) work_state를 다시 보낸다
+        m = recv_until(wa, "work_state")
+        while m["data"].get("switch") is None:
+            m = recv_until(wa, "work_state")
+        assert m["data"]["switch"] == WAITING_VIEW
+        # 새로 붙는 화면 · REST 스냅샷도 전환 상태를 싣는다
+        with client2.websocket_connect("/ws/admin") as wb:
+            assert recv(wb)["data"]["work_state"]["switch"] == WAITING_VIEW
+        rest = client2.get("/api/snapshot", params={"view": "admin"}).json()
+        assert rest["work_state"]["switch"] == WAITING_VIEW
+        # 취소 뒤 switch null
+        assert _sw_cancel(client2, dev).status_code == 202
+        m = recv_until(wa, "work_state")
+        while m["data"]["switch"] is not None:
+            m = recv_until(wa, "work_state")

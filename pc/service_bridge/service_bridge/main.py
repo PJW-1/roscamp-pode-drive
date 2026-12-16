@@ -49,12 +49,14 @@ def build(db: DbHolder, **node_kwargs) -> tuple[BridgeNode, FastAPI]:
     ports = SwitchPorts()
     node = BridgeNode(db, on_robots=on_robots, on_central=on_central,
                       on_run_mode=on_run_mode, **node_kwargs)
+    # 모드 전환 절차(TM-03): ②는 노드가 central을, ④는 웹이 리스너 · 화면을 맡는다.
+    # 전환 · 취소 API(웹)가 쓰므로 앱보다 먼저 만들고, 포트 칸은 앱이 생긴 뒤 채운다
+    sw = ModeSwitcher(db, ports)
     # 웹도 쥐개를 받는다: 요청마다 지금 묶음 · 모드를 한 번 읽는다(TM-04)
     app = create_app(db, node.wake_dispatch,
-                     wake_commands=node.wake_commands, wake_run_mode=node.wake_run_mode)
+                     wake_commands=node.wake_commands, wake_run_mode=node.wake_run_mode,
+                     switcher=sw)
     holder["app"] = app
-    # 모드 전환 절차(TM-03): ②는 노드가 central을, ④는 웹이 리스너 · 화면을 맡는다
-    sw = ModeSwitcher(db, ports)
     web = app.state.web_switch
     ports.pause_applied = node.pause_applied
     ports.wake_run_mode = node.wake_run_mode
@@ -65,7 +67,6 @@ def build(db: DbHolder, **node_kwargs) -> tuple[BridgeNode, FastAPI]:
     ports.arm_central = node.arm_central
     ports.central_resynced = node.central_resynced
     ports.forget_backoff = node.forget_backoff
-    app.state.switcher = sw
     node.attach_switcher(sw)
     return node, app
 

@@ -48,7 +48,7 @@ def write_run_mode(conn: psycopg.Connection, mode: str, account_id: int | None, 
     부르는 쪽이 이미 run_state FOR UPDATE를 쥔 트랜잭션 안에서 부른다(여기서 트랜잭션을 열지 않음).
     값이 바뀔 때만 쓴다. 같으면 아무것도 쓰지 않는다.
     request_id: admin_action.request_id(마감은 NULL, 모드 전환은 요청 키). extra: payload에 더할 칸
-    (모드 전환은 {"switch": {from, to}}, 7회차 C-15 설계 3-3 (바)).
+    (모드 전환은 {"switch": {from, to}}, 7회차 C-15 설계 3-3 (바)). 기본 칸(from · to · via)은 덮지 못한다.
     """
     row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1").fetchone()
     if row is None:
@@ -61,7 +61,8 @@ def write_run_mode(conn: psycopg.Connection, mode: str, account_id: int | None, 
             "INSERT INTO admin_action (account_id, action, close_id, request_id, result, payload) "
             "VALUES (%s, %s, %s, %s, 'LOCAL', %s)",
             (account_id, ACTIONS[mode], close_id, request_id,
-             Jsonb({"from": before, "to": mode, "via": via, **(extra or {})})))
+             # 기본 칸을 뒤에: extra가 from · to · via를 덮지 못한다(Task 5 검토 S5)
+             Jsonb({**(extra or {}), "from": before, "to": mode, "via": via})))
     return before
 
 
