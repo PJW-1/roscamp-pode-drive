@@ -1,0 +1,27 @@
+[WARN] [ros2bag]: Positional "topics" argument deprecated. Please use optional "--topics" argument instead.
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1797407119.012978674] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1797407119.012987887] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1797407119.016086674] [rosbag2_recorder]: Starting recording to '/home/ane/ros2camp/wt/real-1216/results/2026-12-16/real_1216/pc_bag_1216_na4'
+[INFO] [1797407119.017622159] [rosbag2_recorder]: Listening for topics...
+[INFO] [1797407119.017651455] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1797407119.017651683] [rosbag2_recorder]: Recording...
+[INFO] [1797407120.367421672] [rosbag2_recorder]: Subscribed to topic '/pode2/camera/camera_info'
+[INFO] [1797407120.385281700] [rosbag2_recorder]: Subscribed to topic '/pode3/state'
+[INFO] [1797407120.387160279] [rosbag2_recorder]: Subscribed to topic '/pode2/move_plan'
+[INFO] [1797407120.388112744] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[INFO] [1797407120.389090342] [rosbag2_recorder]: Subscribed to topic '/pode3/camera/camera_info'
+[INFO] [1797407120.389986085] [rosbag2_recorder]: Subscribed to topic '/pode3/move_plan'
+[WARN] [1797407121.179169674] [rosbag2_cpp]: Message definition for topic '/pode2/dock/_action/feedback' with type 'fleet_interfaces/action/Dock_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1797407121.180998079] [rosbag2_recorder]: Subscribed to topic '/pode2/dock/_action/feedback'
+[WARN] [1797407121.181092799] [rosbag2_cpp]: Message definition for topic '/pode2/dock/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1797407121.183322327] [rosbag2_recorder]: Subscribed to topic '/pode2/dock/_action/status'
+[WARN] [1797407121.197988829] [rosbag2_cpp]: Message definition for topic '/pode3/dock/_action/feedback' with type 'fleet_interfaces/action/Dock_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1797407121.199038681] [rosbag2_recorder]: Subscribed to topic '/pode3/dock/_action/feedback'
+[WARN] [1797407121.199130817] [rosbag2_cpp]: Message definition for topic '/pode3/dock/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1797407121.200590193] [rosbag2_recorder]: Subscribed to topic '/pode3/dock/_action/status'
+[INFO] [1797407121.200615548] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...
+[INFO] [1797407121.200623770] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1797407447.540854515] [rosbag2_recorder]: Pausing recording.
+[INFO] [1797407447.540932631] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797407447.545552190] [rosbag2_recorder]: Recording stopped
+[INFO] [1797407447.546181061] [rosbag2_recorder]: Event publisher thread: Exited

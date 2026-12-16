@@ -1,0 +1,28 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-16-16-44-39-943005-ane-GP75-Leopard-10SEK-310936
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [camera_rx-1]: process started with pid [310940]
+[camera_rx-1] [INFO] [1797407080.609402649] [pode3.camera_rx]: robot=pode3 udp_port=4002 640x480 calibration=/home/ane/ros2camp/build_real1216/install/pode_vision/share/pode_vision/calib/pode3.npz frame_id=camera_optical_frame
+[camera_rx-1] [INFO] [1797407080.617656798] [pode3.camera_rx]: pipeline: udpsrc port=4002 reuse=false caps="application/x-rtp,media=video,encoding-name=H264,payload=96" ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR,width=640,height=480 ! appsink max-buffers=1 drop=true sync=false
+[camera_rx-1] [WARN] [1797407081.599502761] [pode3.camera_rx]: no image yet for 1.0 s on udp port 4002 (frames so far: 0)
+[camera_rx-1] [ WARN:0@1.615] global ./modules/videoio/src/cap_gstreamer.cpp (1405) open OpenCV | GStreamer warning: Cannot query video position: status=1, value=18, duration=-1
+[camera_rx-1] [INFO] [1797407081.887315519] [pode3.camera_rx]: receiving on udp port 4002
+[camera_rx-1] Traceback (most recent call last):
+[camera_rx-1]   File "/home/ane/ros2camp/build_real1216/install/pode_vision/lib/pode_vision/camera_rx", line 33, in <module>
+[camera_rx-1]     sys.exit(load_entry_point('pode-vision==0.1.0', 'console_scripts', 'camera_rx')())
+[camera_rx-1]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[camera_rx-1]   File "/home/ane/ros2camp/build_real1216/install/pode_vision/lib/python3.12/site-packages/pode_vision/camera_rx.py", line 190, in main
+[camera_rx-1]     rclpy.spin_once(node, timeout_sec=CHECK_PERIOD_S)
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 226, in spin_once
+[camera_rx-1]     executor.spin_once(timeout_sec=timeout_sec)
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[camera_rx-1]     self._spin_once_impl(timeout_sec)
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+[camera_rx-1]     handler, entity, node = self.wait_for_ready_callbacks(
+[camera_rx-1]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[camera_rx-1]     return next(self._cb_iter)
+[camera_rx-1]            ^^^^^^^^^^^^^^^^^^^
+[camera_rx-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 785, in _wait_for_ready_callbacks
+[camera_rx-1]     raise ExternalShutdownException()
+[camera_rx-1] rclpy.executors.ExternalShutdownException
+[ERROR] [camera_rx-1]: process has died [pid 310940, exit code 1, cmd '/home/ane/ros2camp/build_real1216/install/pode_vision/lib/pode_vision/camera_rx --ros-args -r __node:=camera_rx -r __ns:=/pode3 --params-file /tmp/launch_params_8wyz6w62'].

@@ -5,3 +5,45 @@ eed19a29587db593d0dfda2b83266bf57bf59680: 패키지 271개 항목(목록 md5 5dd
 pinky@192.168.0.201 같음: 패키지 271개 항목(목록 md5 5dd0d6cc399e), 실행 묶음 55개, SOURCE_COMMIT eed19a29587db593d0dfda2b83266bf57bf59680
 pinky@192.168.0.202 같음: 패키지 271개 항목(목록 md5 5dd0d6cc399e), 실행 묶음 55개, SOURCE_COMMIT eed19a29587db593d0dfda2b83266bf57bf59680
 16:19:36 == 배포 끝
+16:23:20 == 주행 준비 1216_ga1: pode2 pode3, 칸 ga
+16:23:20 pode2 eed19a29587db593d0dfda2b83266bf57bf59680 temp=55.5'C throttled=0x0 
+16:23:21 pode3 eed19a29587db593d0dfda2b83266bf57bf59680 temp=60.8'C throttled=0x0 
+16:24:30 pode2 남은 프로세스 0, bag 12K
+16:24:38 pode3 남은 프로세스 0, bag 
+16:24:38 !! 못 옮긴 기록: pode3:bag pode3:cpu (로봇에는 남아 있다)
+16:24:38 == 내림 끝
+16:24:48 == 주행 준비 1216_na1: pode2 pode3, 칸 na
+16:24:49 pode2 eed19a29587db593d0dfda2b83266bf57bf59680 temp=58.4'C throttled=0x0 
+16:24:49 pode3 eed19a29587db593d0dfda2b83266bf57bf59680 temp=59.9'C throttled=0x0 
+16:26:34 준비 실패(robots.sh start rc 1): 켠 것을 내린다
+16:26:45 pode2 남은 프로세스 0, bag 12K
+16:26:53 pode3 남은 프로세스 0, bag 
+16:26:53 !! 못 옮긴 기록: pode3:bag pode3:cpu (로봇에는 남아 있다)
+16:26:53 == 내림 끝
+16:28:05 == 주행 준비 1216_na2: pode2 pode3, 칸 na
+16:28:05 pode2 eed19a29587db593d0dfda2b83266bf57bf59680 temp=59.9'C throttled=0x0 
+16:28:06 pode3 eed19a29587db593d0dfda2b83266bf57bf59680 temp=59.9'C throttled=0x0 
+16:28:59 pode2 남은 프로세스 0, bag 2.0M
+16:29:06 pode3 남은 프로세스 0, bag 
+16:29:06 !! 못 옮긴 기록: pode3:bag pode3:cpu (로봇에는 남아 있다)
+16:29:06 == 내림 끝
+16:29:11 == 주행 준비 1216_na3: pode2 pode3, 칸 na
+16:29:11 pode2 eed19a29587db593d0dfda2b83266bf57bf59680 temp=61.3'C throttled=0x0 
+16:29:12 pode3 eed19a29587db593d0dfda2b83266bf57bf59680 temp=60.3'C throttled=0x0 
+16:31:13 pode2 camera 17.167 Hz, state 'IDLE'
+16:31:27 pode3 camera 17.244 Hz, state 'IDLE'
+16:31:27 == 준비 통과
+16:31:28 == 관제 시작 1216_na3 칸 na (8fa6877a0)
+16:36:19 pode2 남은 프로세스 0, bag 32M
+16:36:28 pode3 남은 프로세스 0, bag 29M
+16:36:28 == 내림 끝
+16:43:14 == 주행 준비 1216_na4: pode2 pode3, 칸 na
+16:43:14 pode2 eed19a29587db593d0dfda2b83266bf57bf59680 temp=58.4'C throttled=0x0 
+16:43:15 pode3 eed19a29587db593d0dfda2b83266bf57bf59680 temp=59.4'C throttled=0x0 
+16:45:03 pode2 camera 17.177 Hz, state 'IDLE'
+16:45:17 pode3 camera 17.189 Hz, state 'IDLE'
+16:45:18 == 준비 통과
+16:45:18 == 관제 시작 1216_na4 칸 na (0bb503055)
+16:50:57 pode2 남은 프로세스 0, bag 38M
+16:51:07 pode3 남은 프로세스 0, bag 35M
+16:51:07 == 내림 끝

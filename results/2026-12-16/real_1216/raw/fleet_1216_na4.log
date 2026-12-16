@@ -1,0 +1,313 @@
+16:45:18 == 관제 시작 1216_na4 칸 na (0bb503055)
+경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 이 트리에 pode_dock dock.launch.py가 없으면 launch가 멈춘다
+16:45:19 == 1216_na4 관제 시작 (commit 0bb503055, 로봇 pode2 pode3, 청소 pode2, params /home/ane/ros2camp/wt/real-1216/results/2026-12-16/real_1216/fleet/fleet_params_1216_na4.yaml, domain 6, params clean_max_laps=2 dock_front=true clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_home_dock=true clean_route_legs=true clean_skip_parked=true clean_nav2_avoid=true clean_trim_parked=true clean_wait_near_m=0 eta_profile=rpp clean_edge_corner_radius_m=0, 도킹 dock_node_robots, 가짜 팔 기본(arm_left arm_right arm_ship))
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-16-16-45-19-611461-ane-GP75-Leopard-10SEK-311155
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[INFO] [dock_server-6]: process started with pid [311277]
+[INFO] [dock_server-7]: process started with pid [311278]
+[INFO] [fleet_manager_node-1]: process started with pid [311272]
+[INFO] [fake_workcell_node-2]: process started with pid [311273]
+[INFO] [fake_arm_node-3]: process started with pid [311274]
+[INFO] [fake_central_node-4]: process started with pid [311275]
+[INFO] [fake_bridge_node-5]: process started with pid [311276]
+[fake_workcell_node-2] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_arm_node-3] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fake_central_node-4] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[fleet_manager_node-1] fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[dock_server-6] [0m[INFO] [1797407120.692738245] [pode2.dock_server]: dock_server for pode2: action /pode2/dock, dry_run=False, debug_image=False, side_approach=visual, dock_markers=['WORK:1', 'OUTBOUND:3', 'P-1:2', 'P-2:2', 'P-3:2'][0m
+[dock_server-7] [0m[INFO] [1797407120.747158530] [pode3.dock_server]: dock_server for pode3: action /pode3/dock, dry_run=False, debug_image=False, side_approach=visual, dock_markers=['WORK:1', 'OUTBOUND:3', 'P-1:2', 'P-2:2', 'P-3:2'][0m
+[fleet_manager_node-1] [INFO] [1797407121.613169487] [fleet_manager]: system mode TEST, telling the robots; dispatch waits until every Pode reports it or 2 s
+[fleet_manager_node-1] [INFO] [1797407122.795859239] [fleet_manager]: bridge epoch 1 (boot_id cb7649e1-81c5-4cd8-b7ef-34a4a81e9fbd)
+[fleet_manager_node-1] [INFO] [1797407122.896984576] [fleet_manager]: system mode TEST came, dispatch opens (every Pode reports it)
+[fleet_manager_node-1] [INFO] [1797407122.900292368] [fleet_manager]: CLEAN_LAP_START lap 1, 14 lines (0 gaps)
+[fleet_manager_node-1] [INFO] [1797407122.901095904] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['E-1', 'P-1']
+[fleet_manager_node-1] [INFO] [1797407124.596894632] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['E-1', 'E-2', 'E-3', 'P-1']
+[fleet_manager_node-1] [INFO] [1797407129.798233656] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-1] [INFO] [1797407129.799265072] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1797407137.298260038] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-1] [INFO] [1797407137.298890084] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797407140.396545865] [fleet_manager]: ZONE_GRANTED HALL to Q2
+[fleet_manager_node-1] [INFO] [1797407140.397427933] [fleet_manager]: ORDER_SENT pode3-5: base to Q2, horizon to W_F
+[fleet_manager_node-1] [INFO] [1797407141.496966153] [fleet_manager]: SEGMENT_DONE pode3-5 seq 1 (follow_path) to E-2
+[fleet_manager_node-1] [INFO] [1797407143.097231857] [fleet_manager]: CLEAN_YIELD stops for pode3: pode3 closes in (0.28 m)
+[fleet_manager_node-1] [INFO] [1797407143.197373032] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN']
+[fleet_manager_node-1] [INFO] [1797407143.297318835] [fleet_manager]: CLEAN_YIELD stops for pode3: pode3 closes in (0.28 m)
+[fleet_manager_node-1] [INFO] [1797407143.397753326] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN']
+[fleet_manager_node-1] [INFO] [1797407143.498237778] [fleet_manager]: CLEAN_YIELD backs up for pode3 to (0.286, 0.523): pode3 closes in (0.26 m)
+[fleet_manager_node-1] [INFO] [1797407143.498838939] [fleet_manager]: CLEAN_SENT yield to clean_backup, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797407147.297597334] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797407150.005037789] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-1] [INFO] [1797407150.005771862] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797407151.297148309] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1797407151.298356230] [fleet_manager]: ORDER_UPDATED pode3-5 update 1: base to Q1
+[fleet_manager_node-1] [INFO] [1797407153.297133648] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1797407153.297855715] [fleet_manager]: ORDER_UPDATED pode3-5 update 2: base to W_F
+[fleet_manager_node-1] [INFO] [1797407153.396021866] [fleet_manager]: SEGMENT_DONE pode3-5 seq 2 (nav_goal) to Q2
+[fleet_manager_node-1] [INFO] [1797407157.301277141] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-1] [INFO] [1797407157.301903477] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797407158.596047550] [fleet_manager]: SEGMENT_DONE pode3-5 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1797407162.297753636] [fleet_manager]: SEGMENT_DONE pode3-5 seq 4 (follow_path) to W_F
+[fleet_manager_node-1] [INFO] [1797407162.298092939] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[dock_server-7] [0m[INFO] [1797407162.299621806] [pode3.dock_server]: DOCK goal accepted robot=/pode3 dock_id=WORK dry_run=False[0m
+[dock_server-7] [0m[INFO] [1797407162.301261409] [pode3.dock_server]: DOCK phase=SEARCH robot=/pode3 dock_id=WORK[0m
+[dock_server-7] [0m[INFO] [1797407162.351573204] [pode3.dock_server]: DOCK phase=APPROACH robot=/pode3 dock_id=WORK[0m
+[fleet_manager_node-1] [INFO] [1797407164.100478043] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-1] [INFO] [1797407164.101113423] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[dock_server-7] [0m[INFO] [1797407166.051474079] [pode3.dock_server]: DOCK phase=ALIGN_WALL robot=/pode3 dock_id=WORK[0m
+[dock_server-7] [0m[INFO] [1797407169.401698271] [pode3.dock_server]: DOCK phase=MOVE_WALL robot=/pode3 dock_id=WORK[0m
+[fleet_manager_node-1] [INFO] [1797407169.796574941] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-1] [INFO] [1797407169.797103295] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[dock_server-7] [0m[INFO] [1797407172.601375011] [pode3.dock_server]: DOCK phase=TURN_SIDE robot=/pode3 dock_id=WORK[0m
+[fleet_manager_node-1] [INFO] [1797407174.499243295] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-1] [INFO] [1797407174.500109526] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1797407178.497158256] [fleet_manager]: CLEAN_YIELD stops for pode3: pode3 closes in (0.29 m)
+[fleet_manager_node-1] [INFO] [1797407178.597360589] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1797407182.697974660] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-1] [INFO] [1797407182.698651490] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[dock_server-7] [0m[INFO] [1797407185.301649837] [pode3.dock_server]: DOCK phase=MOVE_SIDE robot=/pode3 dock_id=WORK[0m
+[fleet_manager_node-1] [INFO] [1797407187.227944777] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-1] [INFO] [1797407187.228266555] [fleet_manager]: CLEAN_AVOID_AROUND line 9: something is on the way to its start, goes to (1.263, 0.238) by a Nav2 goal
+[fleet_manager_node-1] [INFO] [1797407187.228765179] [fleet_manager]: CLEAN_SENT detour 9 to clean_detour_9, holds ['GAP_S', 'Q1', 'Q2']
+[dock_server-7] [0m[INFO] [1797407188.401374060] [pode3.dock_server]: DOCK phase=SETTLE robot=/pode3 dock_id=WORK[0m
+[dock_server-7] [0m[INFO] [1797407188.851197492] [pode3.dock_server]: DOCK_OK robot=/pode3 dock_id=WORK phase=SETTLE error_x_cm=-0.47 error_y_cm=-0.11 error_yaw_deg=+0.01 dry_run=False[0m
+[fleet_manager_node-1] [INFO] [1797407188.900541558] [fleet_manager]: DOCKED at WORK: x -0.5 cm, y -0.1 cm, yaw 0.0 deg
+[fleet_manager_node-1] [INFO] [1797407188.900927637] [fleet_manager]: ORDER_BOUND R-001
+[fleet_manager_node-1] [INFO] [1797407197.097586309] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1797407197.097938198] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1797407197.098773306] [fleet_manager]: ORDER_SENT pode3-22: base to O_X, horizon to O_F
+[fleet_manager_node-1] [INFO] [1797407202.611959265] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797407207.699003363] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-1] [INFO] [1797407207.699624532] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797407209.098068938] [fleet_manager]: ZONE_GRANTED EXPRESS+HALL+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1797407209.098785084] [fleet_manager]: ORDER_UPDATED pode3-22 update 1: base to O_F
+[fleet_manager_node-1] [INFO] [1797407211.097516768] [fleet_manager]: SEGMENT_DONE pode3-22 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1797407212.699742891] [fleet_manager]: CLEAN_LINE_DONE line 10 (11/14)
+[fleet_manager_node-1] [INFO] [1797407212.700353948] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797407213.796303490] [fleet_manager]: SEGMENT_DONE pode3-22 seq 2 (follow_path) to O_F
+[fleet_manager_node-1] [INFO] [1797407213.796663195] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[dock_server-7] [0m[INFO] [1797407213.797910246] [pode3.dock_server]: DOCK goal accepted robot=/pode3 dock_id=OUTBOUND dry_run=False[0m
+[dock_server-7] [0m[INFO] [1797407213.799644816] [pode3.dock_server]: DOCK phase=SEARCH robot=/pode3 dock_id=OUTBOUND[0m
+[dock_server-7] [0m[INFO] [1797407213.855875703] [pode3.dock_server]: DOCK phase=WAIT_MARKER robot=/pode3 dock_id=OUTBOUND[0m
+[dock_server-7] [0m[INFO] [1797407213.899438854] [pode3.dock_server]: DOCK phase=APPROACH robot=/pode3 dock_id=OUTBOUND[0m
+[dock_server-7] [0m[INFO] [1797407219.049546267] [pode3.dock_server]: DOCK phase=ROTATE_90 robot=/pode3 dock_id=OUTBOUND[0m
+[fleet_manager_node-1] [INFO] [1797407221.697539430] [fleet_manager]: CLEAN_LINE_DONE line 11 (12/14)
+[fleet_manager_node-1] [INFO] [1797407221.698221525] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'E-3', 'P-3']
+[fleet_manager_node-1] [INFO] [1797407221.915175656] [fleet_manager]: CLEAN_AVOID_STOP line 12: lethal ahead at (1.155, 0.145), stops at (1.334, 0.137)
+[fleet_manager_node-1] [INFO] [1797407221.915566194] [fleet_manager]: CLEAN_AVOID_AROUND line 12: goes around to (1.005, 0.138), skips (1.288, 0.138)-(1.005, 0.138)
+[fleet_manager_node-1] [INFO] [1797407221.916131810] [fleet_manager]: CLEAN_SENT detour 12 to clean_detour_12, holds ['GAP_S']
+[dock_server-7] [0m[INFO] [1797407226.949510198] [pode3.dock_server]: DOCK phase=MOVE_LATERAL robot=/pode3 dock_id=OUTBOUND[0m
+[dock_server-7] [0m[INFO] [1797407227.599478539] [pode3.dock_server]: DOCK phase=RETURN_ROTATE robot=/pode3 dock_id=OUTBOUND[0m
+[fleet_manager_node-1] [INFO] [1797407235.005030265] [fleet_manager]: CLEAN_AVOID_GAP line 12 (1.225, 0.138)-(1.050, 0.138), 0.18 m: went around it, retries at the end of the lap
+[fleet_manager_node-1] [INFO] [1797407235.005358861] [fleet_manager]: CLEAN_AVOID_AROUND line 12: something is on the way to its start, goes to (0.955, 0.138) by a Nav2 goal
+[fleet_manager_node-1] [INFO] [1797407235.005975149] [fleet_manager]: CLEAN_SENT detour 12 to clean_detour_12, holds ['GAP_S', 'E-3', 'P-3']
+[dock_server-7] [0m[INFO] [1797407235.550633646] [pode3.dock_server]: DOCK phase=FINAL_HEADING_ALIGN robot=/pode3 dock_id=OUTBOUND[0m
+[fleet_manager_node-1] [INFO] [1797407237.997188468] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'E-3', 'P-3']
+[fleet_manager_node-1] [INFO] [1797407240.499807783] [fleet_manager]: CLEAN_LINE_DONE line 12 (13/14)
+[fleet_manager_node-1] [INFO] [1797407240.500424994] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']
+[dock_server-7] [0m[INFO] [1797407241.299605220] [pode3.dock_server]: DOCK phase=ADJUST_FORWARD robot=/pode3 dock_id=OUTBOUND[0m
+[dock_server-7] [0m[INFO] [1797407244.299479809] [pode3.dock_server]: DOCK phase=SETTLE robot=/pode3 dock_id=OUTBOUND[0m
+[dock_server-7] [0m[INFO] [1797407244.649269728] [pode3.dock_server]: DOCK_OK robot=/pode3 dock_id=OUTBOUND phase=SETTLE error_x_cm=+0.20 error_y_cm=+0.01 error_yaw_deg=-1.72 dry_run=False[0m
+[fleet_manager_node-1] [INFO] [1797407244.697495524] [fleet_manager]: DOCKED at OUTBOUND: x 0.2 cm, y 0.0 cm, yaw -1.7 deg
+[fleet_manager_node-1] [INFO] [1797407245.908323611] [fleet_manager]: CLEAN_AVOID_STOP line 13: lethal ahead at (1.085, 0.155), stops at (0.872, 0.241)
+[fleet_manager_node-1] [INFO] [1797407245.908599001] [fleet_manager]: CLEAN_AVOID_AROUND line 13: goes around to (1.235, 0.238), skips (0.872, 0.238)-(1.235, 0.238)
+[fleet_manager_node-1] [INFO] [1797407245.909094294] [fleet_manager]: CLEAN_SENT detour 13 to clean_detour_13, holds ['GAP_S']
+[fleet_manager_node-1] [INFO] [1797407249.998429595] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S']
+[fleet_manager_node-1] [INFO] [1797407250.498482444] [fleet_manager]: CLEAN_LINE_DONE line 13 (14/14)
+[fleet_manager_node-1] [INFO] [1797407250.498775197] [fleet_manager]: CLEAN_AVOID_RETRY line 12 (1.225, 0.138)-(1.050, 0.138): tries again at the end of the lap
+[fleet_manager_node-1] [INFO] [1797407250.499337115] [fleet_manager]: CLEAN_SENT line 14 to clean_line_14, holds ['GAP_S']
+[fleet_manager_node-1] [INFO] [1797407251.097642232] [fleet_manager]: CLEAN_AVOID_STOP line 12: lethal ahead at (1.115, 0.135), stops at (1.225, 0.243)
+[fleet_manager_node-1] [WARN] [1797407251.097981755] [fleet_manager]: CLEAN_SKIPPED line 12 (1.225, 0.138)-(1.050, 0.138): lethal ahead
+[fleet_manager_node-1] [INFO] [1797407251.098397052] [fleet_manager]: ZONE_GRANTED HALL to E-1
+[fleet_manager_node-1] [INFO] [1797407251.098934039] [fleet_manager]: ORDER_SENT pode2-37: base to E-1
+[fleet_manager_node-1] [INFO] [1797407252.796727680] [fleet_manager]: ZONE_GRANTED OUT_DOCK+HALL to Q2
+[fleet_manager_node-1] [INFO] [1797407252.797653942] [fleet_manager]: ORDER_SENT pode3-38: base to Q2, horizon to W_F
+[fleet_manager_node-1] [INFO] [1797407256.696631472] [fleet_manager]: SEGMENT_DONE pode3-38 seq 1 (follow_path) to O_OUT
+[fleet_manager_node-1] [INFO] [1797407256.902830769] [fleet_manager]: LOCAL_YIELD wait
+[fleet_manager_node-1] [INFO] [1797407258.297343674] [fleet_manager]: LOCAL_YIELD ends MOVING after 1 s
+[fleet_manager_node-1] [INFO] [1797407269.500509549] [fleet_manager]: SEGMENT_DONE pode2-37 seq 1 (nav_goal) to E-1
+[fleet_manager_node-1] [INFO] [1797407269.501074389] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+[dock_server-6] [0m[INFO] [1797407269.503200372] [pode2.dock_server]: DOCK goal accepted robot=/pode2 dock_id=P-1 dry_run=False[0m
+[dock_server-6] [0m[INFO] [1797407269.504683940] [pode2.dock_server]: DOCK phase=SEARCH robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407269.554926870] [pode2.dock_server]: DOCK phase=WAIT_MARKER robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407269.604843756] [pode2.dock_server]: DOCK phase=APPROACH robot=/pode2 dock_id=P-1[0m
+[fleet_manager_node-1] [INFO] [1797407273.497151057] [fleet_manager]: ZONE_GRANTED HALL to Q1
+[fleet_manager_node-1] [INFO] [1797407273.498197787] [fleet_manager]: ORDER_UPDATED pode3-38 update 1: base to Q1
+[dock_server-6] [0m[INFO] [1797407273.754968537] [pode2.dock_server]: DOCK phase=ROTATE_90 robot=/pode2 dock_id=P-1[0m
+[fleet_manager_node-1] [INFO] [1797407274.898311550] [fleet_manager]: LOCAL_YIELD wait
+[fleet_manager_node-1] [INFO] [1797407277.898865786] [fleet_manager]: LOCAL_YIELD ends MOVING after 3 s
+[fleet_manager_node-1] [INFO] [1797407280.697399961] [fleet_manager]: ZONE_GRANTED HALL+WORK_DOCK to W
+[fleet_manager_node-1] [INFO] [1797407280.698149743] [fleet_manager]: ORDER_UPDATED pode3-38 update 2: base to W_F
+[fleet_manager_node-1] [INFO] [1797407280.996162178] [fleet_manager]: SEGMENT_DONE pode3-38 seq 2 (nav_goal) to Q2
+[dock_server-6] [0m[INFO] [1797407281.704775738] [pode2.dock_server]: DOCK phase=MOVE_LATERAL robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407282.954736330] [pode2.dock_server]: DOCK phase=RETURN_ROTATE robot=/pode2 dock_id=P-1[0m
+[fleet_manager_node-1] [INFO] [1797407286.696618741] [fleet_manager]: SEGMENT_DONE pode3-38 seq 3 (follow_path) to Q1
+[fleet_manager_node-1] [INFO] [1797407290.296683896] [fleet_manager]: SEGMENT_DONE pode3-38 seq 4 (follow_path) to W_F
+[fleet_manager_node-1] [INFO] [1797407290.297060953] [fleet_manager]: DOCK_FRONT faces the marker at W_F, docks into W
+[dock_server-7] [0m[INFO] [1797407290.298458347] [pode3.dock_server]: DOCK goal accepted robot=/pode3 dock_id=WORK dry_run=False[0m
+[dock_server-7] [0m[INFO] [1797407290.299904266] [pode3.dock_server]: DOCK phase=SEARCH robot=/pode3 dock_id=WORK[0m
+[dock_server-7] [0m[INFO] [1797407290.350298455] [pode3.dock_server]: DOCK phase=APPROACH robot=/pode3 dock_id=WORK[0m
+[dock_server-6] [0m[INFO] [1797407290.904877861] [pode2.dock_server]: DOCK phase=FINAL_HEADING_ALIGN robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407293.054673809] [pode2.dock_server]: DOCK phase=ADJUST_FORWARD robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407293.605034384] [pode2.dock_server]: DOCK phase=ROTATE_180 robot=/pode2 dock_id=P-1[0m
+[dock_server-7] [0m[INFO] [1797407294.051190754] [pode3.dock_server]: DOCK phase=ALIGN_WALL robot=/pode3 dock_id=WORK[0m
+[dock_server-7] [0m[INFO] [1797407297.600537792] [pode3.dock_server]: DOCK phase=MOVE_WALL robot=/pode3 dock_id=WORK[0m
+[dock_server-7] [0m[INFO] [1797407300.750166714] [pode3.dock_server]: DOCK phase=TURN_SIDE robot=/pode3 dock_id=WORK[0m
+[dock_server-6] [0m[INFO] [1797407308.004855868] [pode2.dock_server]: DOCK phase=REVERSE_PARKING robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407311.604806569] [pode2.dock_server]: DOCK phase=SETTLE robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407312.054519623] [pode2.dock_server]: DOCK_OK robot=/pode2 dock_id=P-1 phase=SETTLE error_x_cm=+0.43 error_y_cm=+0.48 error_yaw_deg=-1.15 dry_run=False[0m
+[fleet_manager_node-1] [INFO] [1797407312.297702338] [fleet_manager]: CLEAN_LAP_DONE lap 1 in 189.4 s: 14/15 lines, 0 deferrals, skipped [], 0 gaps, covered 0.871 of the clean grid, at P-1
+[fleet_manager_node-1] [INFO] [1797407312.298111049] [fleet_manager]: CLEAN_LAP_START lap 2, 14 lines (0 gaps)
+[fleet_manager_node-1] [INFO] [1797407312.298605913] [fleet_manager]: CLEAN_SENT out to clean_start, holds ['E-1', 'P-1']
+[dock_server-7] [0m[INFO] [1797407313.500645219] [pode3.dock_server]: DOCK phase=MOVE_SIDE robot=/pode3 dock_id=WORK[0m
+[fleet_manager_node-1] [INFO] [1797407314.097943812] [fleet_manager]: CLEAN_SENT line 0 to clean_line_0, holds ['E-1', 'E-2', 'E-3', 'P-1']
+[dock_server-7] [0m[INFO] [1797407316.850175657] [pode3.dock_server]: DOCK phase=SETTLE robot=/pode3 dock_id=WORK[0m
+[dock_server-7] [0m[INFO] [1797407317.249812289] [pode3.dock_server]: DOCK_OK robot=/pode3 dock_id=WORK phase=SETTLE error_x_cm=-0.60 error_y_cm=-0.14 error_yaw_deg=-0.02 dry_run=False[0m
+[fleet_manager_node-1] [INFO] [1797407317.297520338] [fleet_manager]: DOCKED at WORK: x -0.6 cm, y -0.1 cm, yaw -0.0 deg
+[fleet_manager_node-1] [INFO] [1797407317.297798804] [fleet_manager]: ORDER_BOUND R-002
+[fleet_manager_node-1] [INFO] [1797407319.298564808] [fleet_manager]: CLEAN_LINE_DONE line 0 (1/14)
+[fleet_manager_node-1] [INFO] [1797407319.299228357] [fleet_manager]: CLEAN_SENT line 1 to clean_line_1, holds ['E-1', 'E-2', 'E-3']
+[fleet_manager_node-1] [INFO] [1797407325.497568778] [fleet_manager]: LANE_DIRECTION_SET EXPRESS from W_X
+[fleet_manager_node-1] [INFO] [1797407325.497922405] [fleet_manager]: ZONE_GRANTED WORK_DOCK+HALL+J_E+EXPRESS to O_X
+[fleet_manager_node-1] [INFO] [1797407325.498809455] [fleet_manager]: ORDER_SENT pode3-47: base to O_X, horizon to O_F
+[fleet_manager_node-1] [INFO] [1797407326.797421190] [fleet_manager]: CLEAN_LINE_DONE line 1 (2/14)
+[fleet_manager_node-1] [INFO] [1797407326.798155101] [fleet_manager]: CLEAN_SENT line 2 to clean_line_2, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797407334.507541384] [fleet_manager]: CLEAN_LINE_DONE line 2 (3/14)
+[fleet_manager_node-1] [INFO] [1797407334.508226907] [fleet_manager]: CLEAN_SENT line 3 to clean_line_3, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797407337.297400670] [fleet_manager]: ZONE_GRANTED EXPRESS+HALL+OUT_DOCK to O
+[fleet_manager_node-1] [INFO] [1797407337.298193783] [fleet_manager]: ORDER_UPDATED pode3-47 update 1: base to O_F
+[fleet_manager_node-1] [INFO] [1797407339.496762821] [fleet_manager]: SEGMENT_DONE pode3-47 seq 1 (follow_path) to O_X
+[fleet_manager_node-1] [INFO] [1797407341.998068460] [fleet_manager]: CLEAN_LINE_DONE line 3 (4/14)
+[fleet_manager_node-1] [INFO] [1797407341.998756943] [fleet_manager]: CLEAN_SENT line 4 to clean_line_4, holds ['O_IN', 'O_OUT']
+[fleet_manager_node-1] [INFO] [1797407342.697731029] [fleet_manager]: SEGMENT_DONE pode3-47 seq 2 (follow_path) to O_F
+[fleet_manager_node-1] [INFO] [1797407342.698103776] [fleet_manager]: DOCK_FRONT faces the marker at O_F, docks into O
+[dock_server-7] [0m[INFO] [1797407342.699614822] [pode3.dock_server]: DOCK goal accepted robot=/pode3 dock_id=OUTBOUND dry_run=False[0m
+[dock_server-7] [0m[INFO] [1797407342.700970014] [pode3.dock_server]: DOCK phase=SEARCH robot=/pode3 dock_id=OUTBOUND[0m
+[fleet_manager_node-1] [INFO] [1797407348.999997644] [fleet_manager]: CLEAN_LINE_DONE line 4 (5/14)
+[fleet_manager_node-1] [INFO] [1797407349.000680923] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-1] [INFO] [1797407349.697691899] [fleet_manager]: CLEAN_YIELD stops for pode3: pode3 closes in (0.30 m)
+[fleet_manager_node-1] [INFO] [1797407349.799556320] [fleet_manager]: CLEAN_SENT line 5 to clean_line_5, holds ['O_IN']
+[fleet_manager_node-1] [INFO] [1797407354.797056238] [fleet_manager]: CLEAN_LINE_DONE line 5 (6/14)
+[fleet_manager_node-1] [INFO] [1797407354.797665959] [fleet_manager]: CLEAN_SENT line 6 to clean_line_6, holds ['M_E']
+[fleet_manager_node-1] [INFO] [1797407359.298292527] [fleet_manager]: CLEAN_LINE_DONE line 6 (7/14)
+[fleet_manager_node-1] [INFO] [1797407359.298893312] [fleet_manager]: CLEAN_SENT line 7 to clean_line_7, holds ['M_E']
+[fleet_manager_node-1] [WARN] [1797407366.097116029] [fleet_manager]: OUTSIDE_ZONE at (0.57, 0.91), 0.07 m outside ['HALL', 'OUT_DOCK'] for 5 reports
+[fleet_manager_node-1] [INFO] [1797407367.197504202] [fleet_manager]: CLEAN_LINE_DONE line 7 (8/14)
+[fleet_manager_node-1] [INFO] [1797407367.198426888] [fleet_manager]: CLEAN_SENT line 8 to clean_line_8, holds []
+[fleet_manager_node-1] [INFO] [1797407371.717010384] [fleet_manager]: CLEAN_LINE_DONE line 8 (9/14)
+[fleet_manager_node-1] [INFO] [1797407371.717760592] [fleet_manager]: CLEAN_SENT line 9 to clean_line_9, holds ['GAP_S', 'Q1', 'Q2']
+[dock_server-7] [33m[WARN] [1797407372.901139096] [pode3.dock_server]: DOCK_FAIL robot=/pode3 dock_id=OUTBOUND phase=SEARCH reason=MARKER_NOT_FOUND[0m
+[fleet_manager_node-1] [WARN] [1797407372.995927288] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 1
+[dock_server-7] [0m[INFO] [1797407375.097466736] [pode3.dock_server]: DOCK goal accepted robot=/pode3 dock_id=OUTBOUND dry_run=False[0m
+[dock_server-7] [0m[INFO] [1797407375.099224775] [pode3.dock_server]: DOCK phase=SEARCH robot=/pode3 dock_id=OUTBOUND[0m
+[fleet_manager_node-1] [INFO] [1797407388.997301655] [fleet_manager]: CLEAN_LINE_DONE line 9 (10/14)
+[fleet_manager_node-1] [INFO] [1797407388.997993450] [fleet_manager]: CLEAN_SENT line 10 to clean_line_10, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797407395.499269869] [fleet_manager]: CLEAN_LINE_DONE line 10 (11/14)
+[fleet_manager_node-1] [INFO] [1797407395.499805308] [fleet_manager]: CLEAN_SENT line 11 to clean_line_11, holds ['Q1', 'Q2']
+[fleet_manager_node-1] [INFO] [1797407404.497477559] [fleet_manager]: CLEAN_LINE_DONE line 11 (12/14)
+[fleet_manager_node-1] [INFO] [1797407404.498451504] [fleet_manager]: CLEAN_SENT line 12 to clean_line_12, holds ['GAP_S', 'E-3', 'P-3']
+[dock_server-7] [33m[WARN] [1797407405.298829963] [pode3.dock_server]: DOCK_FAIL robot=/pode3 dock_id=OUTBOUND phase=SEARCH reason=MARKER_NOT_FOUND[0m
+[fleet_manager_node-1] [WARN] [1797407405.396055669] [fleet_manager]: GOAL_RETRY DOCK_FAILED, attempt 2
+[dock_server-7] [0m[INFO] [1797407407.396822503] [pode3.dock_server]: DOCK goal accepted robot=/pode3 dock_id=OUTBOUND dry_run=False[0m
+[dock_server-7] [0m[INFO] [1797407407.398615032] [pode3.dock_server]: DOCK phase=SEARCH robot=/pode3 dock_id=OUTBOUND[0m
+[fleet_manager_node-1] [INFO] [1797407409.698824725] [fleet_manager]: CLEAN_LINE_DONE line 12 (13/14)
+[fleet_manager_node-1] [INFO] [1797407409.699480150] [fleet_manager]: CLEAN_SENT line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']
+[fleet_manager_node-1] [INFO] [1797407418.396845307] [fleet_manager]: CLEAN_LINE_DONE line 13 (14/14)
+[fleet_manager_node-1] [INFO] [1797407418.397235905] [fleet_manager]: ZONE_GRANTED HALL to E-1
+[fleet_manager_node-1] [INFO] [1797407418.397980336] [fleet_manager]: ORDER_SENT pode2-65: base to E-1
+[dock_server-7] [33m[WARN] [1797407418.598383449] [pode3.dock_server]: DOCK_FAIL robot=/pode3 dock_id=OUTBOUND phase=SEARCH reason=NO_MOTION[0m
+[fleet_manager_node-1] [ERROR] [1797407418.697280314] [fleet_manager]: GOAL_FAILED DOCK_FAILED after 3 attempts
+[fleet_manager_node-1] [ERROR] [1797407418.697650570] [fleet_manager]: ROBOT_ISOLATED DOCK_FAILED; holds ['HALL', 'OUT_DOCK']
+[fleet_manager_node-1] [WARN] [1797407418.698022562] [fleet_manager]: NO_ROBOT_AVAILABLE ['R-003', 'R-004'] wait and no robot can take them
+[fleet_manager_node-1] [INFO] [1797407434.798863803] [fleet_manager]: SEGMENT_DONE pode2-65 seq 1 (nav_goal) to E-1
+[fleet_manager_node-1] [INFO] [1797407434.800061342] [fleet_manager]: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+[dock_server-6] [0m[INFO] [1797407434.802182336] [pode2.dock_server]: DOCK goal accepted robot=/pode2 dock_id=P-1 dry_run=False[0m
+[dock_server-6] [0m[INFO] [1797407434.808352092] [pode2.dock_server]: DOCK phase=SEARCH robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407434.908351581] [pode2.dock_server]: DOCK phase=WAIT_MARKER robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [0m[INFO] [1797407434.958376091] [pode2.dock_server]: DOCK phase=APPROACH robot=/pode2 dock_id=P-1[0m
+[dock_server-6] [33m[WARN] [1797407438.908200011] [pode2.dock_server]: DOCK_FAIL robot=/pode2 dock_id=P-1 phase=APPROACH reason=ODOM_LOST[0m
+[fleet_manager_node-1] [WARN] [1797407438.995843982] [fleet_manager]: CLEAN_HOME_DOCK_FAILED DOCK_FAILED (1/2), goes back to E-1
+[fleet_manager_node-1] [WARN] [1797407441.396351619] [fleet_manager]: COMM_LOST no state for 3.1 s, keeps ['HALL']
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [dock_server-7]: sending signal 'SIGINT' to process[dock_server-7]
+[INFO] [dock_server-6]: sending signal 'SIGINT' to process[dock_server-6]
+[INFO] [fake_bridge_node-5]: sending signal 'SIGINT' to process[fake_bridge_node-5]
+[INFO] [fake_central_node-4]: sending signal 'SIGINT' to process[fake_central_node-4]
+[INFO] [fake_arm_node-3]: sending signal 'SIGINT' to process[fake_arm_node-3]
+[INFO] [fake_workcell_node-2]: sending signal 'SIGINT' to process[fake_workcell_node-2]
+[INFO] [fleet_manager_node-1]: sending signal 'SIGINT' to process[fleet_manager_node-1]
+[fake_bridge_node-5] Traceback (most recent call last):
+[fake_bridge_node-5]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/fake_robots/fake_bridge_node", line 33, in <module>
+[fake_bridge_node-5]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_bridge_node')())
+[fake_bridge_node-5]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_bridge_node-5]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_bridge_node.py", line 136, in main
+[fake_bridge_node-5]     node.destroy_node()
+[fake_bridge_node-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1962, in destroy_node
+[fake_bridge_node-5]     self.destroy_service(self._services[0])
+[fake_bridge_node-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1886, in destroy_service
+[fake_central_node-4] Traceback (most recent call last):
+[fake_central_node-4]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/fake_robots/fake_central_node", line 33, in <module>
+[fake_central_node-4]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_central_node')())
+[fake_central_node-4]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_central_node-4]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_central_node.py", line 220, in main
+[fake_central_node-4]     node.destroy_node()
+[fake_central_node-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1962, in destroy_node
+[fake_bridge_node-5]     service.destroy()
+[fake_bridge_node-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/service.py", line 123, in destroy
+[fake_bridge_node-5]     self.__service.destroy_when_not_in_use()
+[fake_bridge_node-5] KeyboardInterrupt
+[fake_central_node-4]     self.destroy_service(self._services[0])
+[fake_central_node-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1886, in destroy_service
+[fake_central_node-4]     service.destroy()
+[fake_central_node-4]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/service.py", line 123, in destroy
+[fake_central_node-4]     self.__service.destroy_when_not_in_use()
+[fake_central_node-4] KeyboardInterrupt
+[fake_arm_node-3] Traceback (most recent call last):
+[fake_arm_node-3]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/fake_robots/fake_arm_node", line 33, in <module>
+[fake_arm_node-3]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_arm_node')())
+[fake_arm_node-3]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_arm_node-3]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_arm_node.py", line 231, in main
+[fake_arm_node-3]     node.destroy_node()
+[fake_arm_node-3]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_arm_node.py", line 91, in destroy_node
+[fake_arm_node-3]     self._server.destroy()
+[fake_arm_node-3]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/action/server.py", line 661, in destroy
+[fake_arm_node-3]     self._handle.destroy_when_not_in_use()
+[fake_arm_node-3] KeyboardInterrupt
+[fleet_manager_node-1] Traceback (most recent call last):
+[fleet_manager_node-1]   File "/home/ane/ros2camp/build_real1216/install/fleet_manager/lib/fleet_manager/fleet_manager_node", line 33, in <module>
+[fleet_manager_node-1]     sys.exit(load_entry_point('fleet-manager==0.1.0', 'console_scripts', 'fleet_manager_node')())
+[fleet_manager_node-1]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fleet_manager_node-1]   File "/home/ane/ros2camp/build_real1216/install/fleet_manager/lib/python3.12/site-packages/fleet_manager/fleet_manager_node.py", line 1391, in main
+[fleet_manager_node-1]     node.destroy_node()
+[fleet_manager_node-1]   File "/home/ane/ros2camp/build_real1216/install/fleet_manager/lib/python3.12/site-packages/fleet_manager/fleet_manager_node.py", line 235, in destroy_node
+[fleet_manager_node-1]     super().destroy_node()
+[fleet_manager_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1958, in destroy_node
+[fake_workcell_node-2] Traceback (most recent call last):
+[fake_workcell_node-2]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/fake_robots/fake_workcell_node", line 33, in <module>
+[fleet_manager_node-1]     self.destroy_subscription(self._subscriptions[0])
+[fleet_manager_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1854, in destroy_subscription
+[fake_workcell_node-2]     sys.exit(load_entry_point('fake-robots==0.1.0', 'console_scripts', 'fake_workcell_node')())
+[fake_workcell_node-2]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[fake_workcell_node-2]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_workcell_node.py", line 919, in main
+[fake_workcell_node-2]     node.destroy_node()
+[fake_workcell_node-2]   File "/home/ane/ros2camp/build_real1216/install/fake_robots/lib/python3.12/site-packages/fake_robots/fake_workcell_node.py", line 242, in destroy_node
+[fake_workcell_node-2]     return super().destroy_node()
+[fake_workcell_node-2]            ^^^^^^^^^^^^^^^^^^^^^^
+[fake_workcell_node-2]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1962, in destroy_node
+[fleet_manager_node-1]     subscription.destroy()
+[fleet_manager_node-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/subscription.py", line 101, in destroy
+[fleet_manager_node-1]     self.handle.destroy_when_not_in_use()
+[fleet_manager_node-1] KeyboardInterrupt
+[fake_workcell_node-2]     self.destroy_service(self._services[0])
+[fake_workcell_node-2]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/node.py", line 1886, in destroy_service
+[fake_workcell_node-2]     service.destroy()
+[fake_workcell_node-2]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/service.py", line 123, in destroy
+[fake_workcell_node-2]     self.__service.destroy_when_not_in_use()
+[fake_workcell_node-2] KeyboardInterrupt
+[ERROR] [fake_central_node-4]: process has died [pid 311275, exit code -2, cmd '/home/ane/ros2camp/build_real1216/install/fake_robots/lib/fake_robots/fake_central_node --ros-args -r __node:=fake_central --params-file /tmp/launch_params_glq2m_nv'].
+[ERROR] [fake_bridge_node-5]: process has died [pid 311276, exit code -2, cmd '/home/ane/ros2camp/build_real1216/install/fake_robots/lib/fake_robots/fake_bridge_node --ros-args -r __node:=fake_bridge --params-file /tmp/launch_params_3m_r28_9'].
+[ERROR] [fake_arm_node-3]: process has died [pid 311274, exit code -2, cmd '/home/ane/ros2camp/build_real1216/install/fake_robots/lib/fake_robots/fake_arm_node --ros-args -r __node:=fake_arm_ship --params-file /tmp/launch_params_73q89kxx'].
+[ERROR] [fake_workcell_node-2]: process has died [pid 311273, exit code -2, cmd '/home/ane/ros2camp/build_real1216/install/fake_robots/lib/fake_robots/fake_workcell_node --ros-args -r __node:=fake_workcell --params-file /tmp/launch_params_ibsxtfnq'].
+[ERROR] [fleet_manager_node-1]: process has died [pid 311272, exit code -2, cmd '/home/ane/ros2camp/build_real1216/install/fleet_manager/lib/fleet_manager/fleet_manager_node --record /home/ane/ros2camp/wt/real-1216/results/2026-12-16/real_1216/fleet/fleet_1216_na4.jsonl --ros-args -r __node:=fleet_manager --params-file /tmp/launch_params__2lafgew'].
+[INFO] [dock_server-6]: process has finished cleanly [pid 311277]
+[INFO] [dock_server-7]: process has finished cleanly [pid 311278]
