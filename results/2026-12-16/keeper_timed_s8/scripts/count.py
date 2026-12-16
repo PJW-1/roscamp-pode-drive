@@ -41,10 +41,22 @@ def length(line):
 def aisle(line):
     """길이 진열대 줄을 처음 넘는 통로. 넘지 않으면 None."""
     for a, b in zip(line, line[1:]):
-        if (a[1] - SHELF_Y) * (b[1] - SHELF_Y) < 0:
+        if (a[1] <= SHELF_Y) != (b[1] <= SHELF_Y):
             x = a[0] + (b[0] - a[0]) * (SHELF_Y - a[1]) / (b[1] - a[1])
-            return next((n for n, lo, hi in AISLES if lo < x < hi), f"x{x:.2f}")
+            return next((n for n, lo, hi in AISLES if lo < x < hi), "밖")
     return None
+
+
+def back_and_forth(paths, window_s=10.0):
+    """바꾼 뒤 window_s 안에 그 전 길(모든 점 SAME_M 안)로 다시 바꾼 수."""
+    ways = [(t, w) for t, w in paths if len(w) >= 2]
+    n, left = 0, []
+    for (_, a), (t, b) in zip(ways, ways[1:]):
+        if far(rest(a, b[0]), b) < SAME_M:
+            continue
+        n += any(t - s <= window_s and far(rest(old, b[0]), b) < SAME_M for s, old in left)
+        left.append((t, a))
+    return n
 
 
 def changes(paths):
