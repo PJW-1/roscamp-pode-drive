@@ -1,0 +1,40 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+{"step": "follow_path W>W_X>O_X>O_F", "result": "success", "wall_s": 17.03, "states": ["MOVING", "IDLE"], "blocked": 0, "recovering": 0, "box_min_m": {}, "amcl_max_error_m": 0.071, "sim_s": 16.7, "final": [0.262, 0.879], "pos_error_m": 0.024, "yaw_error_deg": 6.6, "max_cross_track_m": 0.024, "through_gap": false, "gap_corner_min_m": 0.483, "gap_corner_body_from": "footprint", "gap_corner_body_min_m": 0.427}
+{
+  "layout": "v7",
+  "plan": "express",
+  "laps": 1,
+  "steps": 1,
+  "done": 1,
+  "succeeded": 1,
+  "results": [
+    {
+      "step": "follow_path W>W_X>O_X>O_F",
+      "result": "success",
+      "wall_s": 17.03,
+      "states": [
+        "MOVING",
+        "IDLE"
+      ],
+      "blocked": 0,
+      "recovering": 0,
+      "box_min_m": {},
+      "amcl_max_error_m": 0.071,
+      "sim_s": 16.7,
+      "final": [
+        0.262,
+        0.879
+      ],
+      "pos_error_m": 0.024,
+      "yaw_error_deg": 6.6,
+      "max_cross_track_m": 0.024,
+      "through_gap": false,
+      "gap_corner_min_m": 0.483,
+      "gap_corner_body_from": "footprint",
+      "gap_corner_body_min_m": 0.427
+    }
+  ]
+}
+{"err": 0.0, "failed": null, "lane_points": 162, "true_y_min": 0.886983230201884, "true_y_max": 0.8881776120183529, "lane_s": 5.860067844390869, "end_truth": [0.26204530607487475, 0.8787261579600286, -3.040210709130199], "amcl": [[0.7811667253775263, 0.889631370446663, -3.1356244145406986], [0.623316089015939, 0.8934911216283961, 3.130153766535593], [0.4676785905853806, 0.8983304650101852, 3.1367026038052814]]}
+terminate called without an active exception
+timeout: the monitored command dumped core

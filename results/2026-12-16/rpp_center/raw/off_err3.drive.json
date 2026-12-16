@@ -1,0 +1,36 @@
+{
+  "layout": "v7",
+  "plan": "express",
+  "laps": 1,
+  "steps": 1,
+  "done": 1,
+  "succeeded": 1,
+  "results": [
+    {
+      "step": "follow_path W>W_X>O_X>O_F",
+      "result": "success",
+      "wall_s": 18.57,
+      "states": [
+        "IDLE",
+        "MOVING",
+        "IDLE"
+      ],
+      "blocked": 0,
+      "recovering": 0,
+      "box_min_m": {},
+      "amcl_max_error_m": null,
+      "sim_s": 16.13,
+      "final": [
+        0.329,
+        0.853
+      ],
+      "pos_error_m": 0.055,
+      "yaw_error_deg": 0.2,
+      "max_cross_track_m": 0.033,
+      "through_gap": false,
+      "gap_corner_min_m": 0.446,
+      "gap_corner_body_from": "footprint",
+      "gap_corner_body_min_m": 0.39
+    }
+  ]
+}
