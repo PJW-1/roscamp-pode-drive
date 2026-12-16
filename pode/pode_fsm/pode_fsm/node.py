@@ -27,7 +27,7 @@ from std_msgs.msg import Float32, Header
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from pode_fsm.admin import AdminState
+from pode_fsm.admin import BOOT_MODE, AdminState
 from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
@@ -160,9 +160,11 @@ class PodeFsmNode(Node):
         group = ReentrantCallbackGroup()
         self._maps = OrderMaps(self, get("map_topic").value, get("keepout_mask_topic").value,
                                callback_group=group)
+        self._admin = AdminState(self.robot_id, str(uuid.uuid4()), estop_required)
         self._fsm = OrderFsm(
             fsm_params, order_params,
-            horizon_check=self._maps.check, robot_id=self.robot_id)
+            horizon_check=self._maps.check, robot_id=self.robot_id,
+            take_nav_fail=self._admin.take_nav_fail)
         self._nav_ready = False
         self._fsm.set_nav_ready(False)
         # 시작 자리 확인(G11, 기본 끔): 켜면 처음부터 막고 판정이 나야 IDLE이 된다
@@ -180,9 +182,9 @@ class PodeFsmNode(Node):
         self._speed = (0.0, 0.0)
         self._costmap: tuple[Grid, str, float] | None = None
         self._battery = UNKNOWN_BATTERY
-        self._admin = AdminState(self.robot_id, str(uuid.uuid4()), estop_required)
         self._fsm.estop(self._admin.estopped, time.monotonic())
         self._estop_cancel_at = -math.inf
+        self._faulted = False
         # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
         self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
         self._detail = ("", -math.inf)
@@ -253,7 +255,8 @@ class PodeFsmNode(Node):
         self._servers = GoalServers(self, contract, self.robot_id, group, self._lock, self._fsm,
                                     self._pose, self._run, lambda: self._alive, self._nm,
                                     locked=lambda: self._admin.lock,
-                                    estopped=lambda: self._admin.estopped)
+                                    estopped=lambda: self._admin.estopped,
+                                    no_mode=lambda: self._admin.mode == BOOT_MODE)
         # ---- 제어, 상태, 마커 타이머 시작 ----
         steady = Clock(clock_type=ClockType.STEADY_TIME)
         self.create_timer(1.0 / float(get("control_rate_hz").value), self._tick,
@@ -382,6 +385,7 @@ class PodeFsmNode(Node):
                 return
             now = time.monotonic()
             self._run(self._fsm.estop(msg.active, now))
+            self._show_fault(now)
             self._estop_cancel_at = now
         if msg.active:
             cleared = f", forced values cleared: {forced}" if forced else ""
@@ -389,9 +393,24 @@ class PodeFsmNode(Node):
         else:
             self.get_logger().info(f"ESTOP released (source {msg.source})")
 
-    # ---- 비상정지 중 남은 Nav2 goal: 앞 취소가 닿지 않았을 수 있어 다시 취소한다 ----
+    # ---- 강제 ERROR: 켜지면 ERROR를 먼저 알리고 하던 목표를 끝낸다(관제가 격리부터 하게) ----
+    def _show_fault(self, now: float) -> None:
+        on = self._admin.error is not None
+        cmds = self._fsm.fault(on, now)
+        if on != self._faulted:
+            self._faulted = on
+            self._estop_cancel_at = now
+            if on:
+                self.get_logger().warn(f"forced ERROR: {self._admin.error}")
+                self._publish_state()
+            else:
+                self.get_logger().info("forced ERROR cleared")
+        self._run(cmds)
+
+    # ---- 비상정지나 강제 ERROR 중 남은 Nav2 goal: 앞 취소가 닿지 않았을 수 있어 다시 취소한다 ----
     def _cancel_again(self, now: float) -> None:
-        if self._admin.estopped and now - self._estop_cancel_at >= ESTOP_CANCEL_PERIOD_S:
+        held = self._admin.estopped or self._admin.error is not None
+        if held and now - self._estop_cancel_at >= ESTOP_CANCEL_PERIOD_S:
             self._estop_cancel_at = now
             for runner in (self._follow, self._goals, self._backup):
                 runner.cancel_all()
@@ -515,6 +534,7 @@ class PodeFsmNode(Node):
     def _on_set_mode(self, request, response):
         with self._lock:
             reply = self._admin.set_mode(request.request_id, request.mode, time.monotonic())
+            self._show_fault(time.monotonic())
         return _answer(response, request.request_id, reply)
 
     def _on_charge_end(self, request, response):
@@ -527,6 +547,7 @@ class PodeFsmNode(Node):
         with self._lock:
             reply = self._admin.force(request.request_id, request.robot_id, request.kind,
                                       request.key, request.value, time.monotonic())
+            self._show_fault(time.monotonic())
         return _answer(response, request.request_id, reply)
 
     # ---- 경로 점에 장애물이 있는지 검사 ----
@@ -755,6 +776,8 @@ class PodeFsmNode(Node):
                 msg.detail = text
             if self._start_note:
                 msg.detail = self._start_note
+            if state == RobotState.STATE_ERROR:
+                msg.detail = f"FORCED {admin.error}"
             if state == RobotState.STATE_ESTOP and not self._fsm.located():
                 # 상태 칸은 ESTOP이 차지하므로 자세를 믿지 못함은 detail로 알린다
                 pose, msg.detail = None, RobotState.STATE_LOCALIZING

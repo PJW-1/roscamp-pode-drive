@@ -35,6 +35,8 @@ class RetreatMoves:
         self._alive = max(self._alive, now)
         if self._estop:
             return [Finish(goal_id, False, ESTOP)]
+        if self._fault:
+            return [Finish(goal_id, False, FAILED)]
         was_driving = self._driving(now)
         cmds = self._end_active(CANCELED, stop=True)
         if self._nav_ready is False or self._start_hold:

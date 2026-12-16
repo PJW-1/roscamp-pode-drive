@@ -9,6 +9,7 @@ import json
 import math
 import threading
 import time
+import uuid
 
 import rclpy
 from fleet_core.common.contract import load_contract, to_ros_qos
@@ -16,6 +17,7 @@ from fleet_core.fleet_map import NAV_GOAL, RETREAT
 from fleet_core.traffic.site import load_site
 from fleet_interfaces.action import MoveTo, Retreat
 from fleet_interfaces.msg import RobotState
+from fleet_interfaces.srv import SetMode
 from geometry_msgs.msg import Pose, Pose2D, PoseWithCovarianceStamped
 from nav_msgs.msg import Odometry, Path
 from rclpy.action import ActionClient
@@ -113,6 +115,7 @@ class DriveCheck(Node):
                                  self._on_amcl, 10)
         self.move = ActionClient(self, MoveTo, contract.name("move_to", pode=robot))
         self.retreat = ActionClient(self, Retreat, contract.name("retreat", pode=robot))
+        self.mode = self.create_client(SetMode, contract.name("robot_set_mode", robot=robot))
         self.beat = self.create_publisher(Header, contract.name("heartbeat"),
                                           to_ros_qos(contract.qos("heartbeat")))
         self.create_timer(HEARTBEAT_PERIOD_S,
@@ -147,6 +150,16 @@ class DriveCheck(Node):
     def _on_plan(self, msg):
         with self.lock:
             self.plans.append([(ps.pose.position.x, ps.pose.position.y) for ps in msg.poses])
+
+    def need_mode(self) -> None:
+        """모드를 받지 못한 로봇은 이동을 MODE_MISMATCH로 끝낸다(IR-72). 아무도 안 줬으면 NORMAL을 준다."""
+        if self.state.mode in ("NORMAL", "TEST"):
+            return
+        if not self.mode.wait_for_service(timeout_sec=10.0):
+            raise RuntimeError("set_mode server not found")
+        fut = self.mode.call_async(SetMode.Request(request_id=str(uuid.uuid4()), mode="NORMAL"))
+        if not wait_for(fut.done, 5.0) or not fut.result().accepted:
+            raise RuntimeError("the robot did not take the run mode")
 
     def last_truth(self):
         with self.lock:
@@ -267,6 +280,7 @@ def run(args) -> dict:
         if not wait_for(lambda: node.state is not None and node.state.state == "IDLE"
                         and node.last_truth() is not None, 90.0):
             raise RuntimeError("robot is not IDLE with a pose (AMCL, Gazebo truth)")
+        node.need_mode()
         _, x, y, _ = node.last_truth()
         begin = start_node(args.plan)
         if math.dist((x, y), site.node_pose(begin)) > START_M:

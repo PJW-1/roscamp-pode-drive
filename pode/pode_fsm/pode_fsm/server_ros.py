@@ -10,6 +10,7 @@ import rclpy
 from fleet_interfaces.action import Dock, MoveTo, Retreat
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 
+from pode_fsm.admin import MODE_MISMATCH
 from pode_fsm.geometry import pose_here
 from pode_fsm.no_motion import DOCK, dock_phase, dock_phases_between, dock_warning
 from pode_fsm.order_ros import order_goal
@@ -34,9 +35,10 @@ class GoalServers:
     def __init__(self, node, contract, robot_id: str, group, lock, fsm,
                  pose: Callable, run: Callable, alive: Callable[[], bool], no_motion=None,
                  locked: Callable[[], bool] = lambda: True,
-                 estopped: Callable[[], bool] = lambda: False):
+                 estopped: Callable[[], bool] = lambda: False,
+                 no_mode: Callable[[], bool] = lambda: False):
         self._node, self._lock, self._fsm = node, lock, fsm
-        self._locked, self._estopped = locked, estopped
+        self._locked, self._estopped, self._no_mode = locked, estopped, no_mode
         self._nm = no_motion
         self._pose, self._run, self._alive = pose, run, alive
         self._slots: dict[bytes, _Slot] = {}
@@ -83,7 +85,10 @@ class GoalServers:
         key = bytes(handle.goal_id.uuid)
         with self._lock:
             slot = self._slots[key] = _Slot(handle)
-            if self._estopped() or self._locked():
+            if not self._estopped() and kind != "retreat" and self._no_mode():
+                # 모드를 받기 전 업무 목표(주행 · 도킹)는 하던 일을 건드리지 않고 거절한다(IR-72)
+                self.finish(key, False, MODE_MISMATCH)
+            elif self._estopped() or self._locked():
                 self._start(handle, kind, key)
             else:
                 # 받은 뒤 넘기기 전에 락이 풀렸다: 상태 기계에 넣지 않고 실패로 끝낸다

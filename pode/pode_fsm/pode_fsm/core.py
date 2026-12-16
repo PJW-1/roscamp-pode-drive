@@ -25,6 +25,7 @@ from pode_fsm.results import (
     DOCK_UNAVAILABLE,
     DOCKED,
     DOCKING,
+    ERROR,
     ESTOP,
     HEARTBEAT_LOST,
     IDLE,
@@ -88,6 +89,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         # 시작 자리 확인(G11)이 아직 믿지 못함: LOCALIZING으로 두고 goal을 받지 않는다
         self._start_hold = False
         self._estop = False  # 비상정지 중(값 모름 포함)
+        self._fault = False  # 강제 ERROR 중
         self._pose: Sequence[float] | None = None
         self._seq = 0
         self._nav_running = False
@@ -126,6 +128,13 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._estop = bool(on)
         return self._end_active(ESTOP, stop=True) if self._estop else []
 
+    # ---- 고장(시험용 강제 ERROR): 하던 일을 끝내고 서서 ERROR로 알린다 ----
+    def fault(self, on: bool, now: float) -> list:
+        if bool(on) == self._fault:
+            return []
+        self._fault = bool(on)
+        return self._end_active(NAV_ABORTED, stop=True) if self._fault else []
+
     # ---- 상태, 현재 목표, 남은 거리 조회와 하트비트 기록 ----
     def located(self) -> bool:
         return self._localized and self._nav_ready is not False and not self._start_hold
@@ -135,6 +144,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             return ESTOP
         if not self.located():
             return LOCALIZING
+        if self._fault:
+            return ERROR
         if self._recovery is not None:
             return RECOVERING
         g = self._active
@@ -184,6 +195,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._alive = max(self._alive, now)
         if self._estop:
             return [Finish(goal_id, False, ESTOP)]
+        if self._fault:
+            return [Finish(goal_id, False, NAV_ABORTED)]
         self._priority = int(priority)
         if self._nav_ready is False or self._start_hold:
             return [Finish(goal_id, False, NAV_UNAVAILABLE)]
@@ -230,6 +243,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._alive = max(self._alive, now)
         if self._estop:
             return [Finish(goal_id, False, ESTOP)]
+        if self._fault:
+            return [Finish(goal_id, False, NAV_ABORTED)]
         cmds = self._end_active(CANCELED, stop=True)
         if self._start_hold:
             return cmds + [Finish(goal_id, False, NAV_UNAVAILABLE)]

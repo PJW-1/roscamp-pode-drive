@@ -50,11 +50,11 @@ class Side(rclpy.node.Node):
         return fut.result()
 
 
-def fake_pode(harness, tmp_path):
+def fake_pode(harness, tmp_path, estop_required=True):
     from fake_robots.fake_pode_node import FakePodeNode
     return harness.add(FakePodeNode(parameter_overrides=harness.params(
         robot_id="pode1", contract_file=str(CONTRACT), scenario_file=scenario_file(tmp_path),
-        state_rate_hz=10.0, heartbeat_timeout_s=0.0, estop_required=True)))
+        state_rate_hz=10.0, heartbeat_timeout_s=0.0, estop_required=estop_required)))
 
 
 def real_fsm(harness, tmp_path):
@@ -216,6 +216,7 @@ def test_nav2_really_stops_driving(harness):
         local_yield=False, estop_required=True)))
     probe = harness.add(Probe())
     assert probe.ready()
+    probe.set_mode()
     assert wait_until(lambda: (s := probe.last_state()) is not None
                       and s.state == RobotState.STATE_IDLE, 10.0)
     handle = probe.send(lane_goal(["P-3", "P-4", "P-5", "P-6"]))
@@ -233,3 +234,23 @@ def test_nav2_really_stops_driving(harness):
     time.sleep(1.0)
     assert {(round(m.pose.x, 3), round(m.pose.y, 3))
             for t, m in probe.states if t > t1} == late
+
+
+def test_an_error_from_before_the_estop_is_error_again_after_the_release(rclpy_session, tmp_path):
+    def steps(fleet, side):
+        name = C.name("robot_force", robot="pode1")
+        assert side.call(ForceInput, name, request_id="f1", kind="STATE", key="ERROR",
+                         value="bumper").accepted
+        assert is_state(fleet, RobotState.STATE_ERROR, 2.0)
+        side.say(True)
+        assert is_state(fleet, ESTOP, 1.0) and list(fleet.last().forced) == []
+        side.say(False)
+        assert is_state(fleet, RobotState.STATE_ERROR, 2.0)
+        out = list(fleet.last().forced), fleet.last().detail
+        assert side.call(ForceInput, name, request_id="f2", kind="CLEAR").accepted
+        assert is_state(fleet, RobotState.STATE_IDLE, 2.0)
+        return out
+
+    fake = run(rclpy_session, tmp_path, fake_pode, steps, mode="TEST")
+    assert run(rclpy_session, tmp_path, real_fsm, steps, mode="TEST") == fake == (
+        [], "FORCED bumper")
