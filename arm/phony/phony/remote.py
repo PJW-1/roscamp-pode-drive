@@ -44,17 +44,24 @@ class PiResult:
 
 
 def build_command(host: str, python: str, script: str, params: dict) -> list[str]:
-    """ssh 명령 목록. -tt: 원격에 터미널을 붙여서 stdin으로 보낸 Ctrl-C(\\x03)가 원격 python에 SIGINT로 간다."""
-    source = (SCRIPT_DIR / script).read_text(encoding="utf-8")
+    return ssh_command(host, python, (SCRIPT_DIR / script).read_text(encoding="utf-8"), params)
+
+
+def ssh_command(host: str, python: str, source: str, params: dict, args=(), options=()) -> list[str]:
+    """파이썬 코드 source를 Pi에서 돌리는 ssh 명령 목록. 팔을 쓰는 프로그램은 모두 이것으로 띄운다(guard.py가 앞에 붙음).
+
+    args: 그 프로그램의 실행 인자. options: 더할 ssh 옵션.
+    -tt: 원격에 터미널을 붙여서 stdin으로 보낸 Ctrl-C(\\x03)가 원격 python에 SIGINT로 간다.
+    """
     guard = (SCRIPT_DIR / "guard.py").read_text(encoding="utf-8")
     # 앞에 PARAMS 한 줄과 guard.py를 붙인다. 스크립트는 globals().get("PARAMS")로 읽는다.
     code = f"import json as _json\nPARAMS = _json.loads({json.dumps(params)!r})\n" + guard + "\n" + source
     encoded = base64.b64encode(code.encode("utf-8")).decode("ascii")
     remote_code = "import base64; exec(base64.b64decode(" + repr(encoded) + "))"
     return [
-        "ssh", "-tt", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+        "ssh", "-tt", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", *options,
         host,
-        python + " -u -c " + shlex.quote(remote_code),
+        " ".join([python, "-u", "-c", shlex.quote(remote_code), *map(shlex.quote, args)]),
     ]
 
 

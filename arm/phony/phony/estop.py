@@ -31,7 +31,7 @@ class EstopGate:
     def receive(self, active: bool, unfinished: bool) -> str | None:
         """토픽 값을 반영한다. 바뀐 것이 있으면 STOPPED · RELEASED, 같은 값이면 None.
 
-        unfinished: 지금 정리할 것이 있는가(작업 중 · 바구니를 쥠 · 이미 ERROR).
+        unfinished: 지금 정리할 것이 있는가(작업 중 · 바구니를 쥠 · 이미 ERROR · 지난번에 작업 도중 노드가 죽음).
         """
         active = bool(active)
         if active == self.value:
@@ -41,7 +41,7 @@ class EstopGate:
             self._cleanup = unfinished or self.value is None
             self.count += 1
         else:
-            self._cleanup = self._cleanup or (unfinished and self.value is True)
+            self._cleanup = self._cleanup or unfinished
         self.value = active
         return STOPPED if active else RELEASED
 

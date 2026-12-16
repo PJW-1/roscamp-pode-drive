@@ -2,11 +2,12 @@
 import fcntl
 import os
 import subprocess
+import sys
 import time
 
 import pytest
 from fleet_interfaces.msg import ArmState
-from phony_bench import Bench, setup_environment
+from phony_bench import HERE, Bench, setup_environment
 
 ESTOP, IDLE, ERROR = ArmState.STATE_ESTOP, ArmState.STATE_IDLE, ArmState.STATE_ERROR
 NOTHING = (False, False, False)
@@ -297,3 +298,47 @@ def test_no_swap_while_another_program_has_the_arm(make, tmp_path):
     assert bench.arm() == []
     assert bench.state().state == IDLE
     assert outcome(bench.swap())[0] == "SUCCEEDED"
+
+
+# ---- 노드가 갑자기 죽었다 켜졌을 때
+KILLED_IN_A_SWAP = """
+import sys
+from pathlib import Path
+from phony_bench import Bench
+bench = Bench(Path(sys.argv[1]))
+bench.estop(False)
+bench.mode()
+bench.swap()
+bench.wait_moves(1)
+print("moving", flush=True)
+bench.thread.join()
+"""
+
+
+def test_a_node_killed_during_a_swap_starts_again_in_error(make, tmp_path, monkeypatch):
+    """SIGKILL로 죽으면 팔이 어디서 멈췄는지 모른다. 다시 켜면 사람이 확인할 때까지 새 교환을 받지 않는다."""
+    setup_environment(tmp_path, monkeypatch, 1.0)
+    killed = subprocess.Popen([sys.executable, "-c", KILLED_IN_A_SWAP, str(tmp_path)],
+                              stdout=subprocess.PIPE, text=True,
+                              env={**os.environ, "PYTHONPATH": f"{HERE}:{os.environ['PYTHONPATH']}"})
+    while "moving" not in (line := killed.stdout.readline()):
+        assert line
+    killed.kill()
+    killed.wait()
+    subprocess.run(["pkill", "-KILL", "-f", "nobody@fake-pi"], check=True)
+    again = make(ready=False)
+    assert again.state().state == ESTOP
+    again.estop(False)
+    assert again.mode() == (True, "")
+    blocked_until_a_person_checks(again)
+    assert outcome(again.swap())[0] == "SUCCEEDED"
+
+
+def test_an_error_survives_a_restart_and_a_finished_job_leaves_nothing(make, tmp_path):
+    first = make()
+    assert outcome(first.swap())[0] == "SUCCEEDED"
+    assert not (tmp_path / "unfinished").exists()
+    (tmp_path / "unfinished").touch()
+    for required in (False, True):
+        bench = make(ready=required, estop_required=required)
+        assert bench.state().state == ERROR
