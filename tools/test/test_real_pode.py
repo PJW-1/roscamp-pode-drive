@@ -200,7 +200,7 @@ def test_nav2_arguments_exist_in_current_launch():
     assert {"namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
             "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
             "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-            "bt_after_plan_keep"} <= passed
+            "bt_after_plan_keep", "plan_keep_timed"} <= passed
 
 
 def test_fsm_arguments_exist_in_current_launch():
@@ -397,6 +397,40 @@ def test_start_refuses_bad_plan_keep(tmp_path):
     assert run.returncode == 2
     assert "bad PLAN_KEEP" in run.stdout
     assert args is None
+
+
+# ---- start.sh: KEEP_TIMED(키퍼 시간 조건) 기본 끔, 1이면 plan_keep_timed:=true ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"KEEP_TIMED": ""}, []),
+                                         ({"KEEP_TIMED": "0"}, []),
+                                         ({"KEEP_TIMED": "1"}, ["plan_keep_timed:=true"])])
+def test_start_keep_timed(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("plan_keep_timed:=")] == want
+    assert "plan_keep:=true" in args
+
+
+@pytest.mark.parametrize("extra, said", [({"KEEP_TIMED": "yes"}, "bad KEEP_TIMED"),
+                                         ({"KEEP_TIMED": "1", "PLAN_KEEP": "0"},
+                                          "KEEP_TIMED=1 needs PLAN_KEEP")])
+def test_start_refuses_a_bad_keep_timed(tmp_path, extra, said):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2
+    assert said in run.stdout
+    assert args is None
+
+
+def test_real_launch_declares_plan_keep_timed_default_false():
+    import importlib.util
+    _need_launch()
+    from launch.actions import DeclareLaunchArgument
+    spec = importlib.util.spec_from_file_location("real_pode_launch", KIT / "real_pode.launch.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.get_package_share_directory = lambda name: "/nonexistent/" + name
+    [arg] = [a for a in module.generate_launch_description().entities
+             if isinstance(a, DeclareLaunchArgument) and a.name == "plan_keep_timed"]
+    assert arg.default_value[0].text == "false"
 
 
 # ---- start.sh: stop.sh가 내린 지 START_REST_S가 안 됐으면 기다렸다 띄운다(12-15 내린 직후 다시 띄우기 실패) ----
@@ -1281,7 +1315,7 @@ PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_confi
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
             "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
             "pode/pode_delay_comp", "pode/pode_turn_band", "pode/pode_aisle_first",
-            "pode/pode_pose_relay", "pode/pode_cmd_watchdog")
+            "pode/pode_pose_relay", "pode/pode_cmd_watchdog", "pode/pode_rpp_center")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1425,7 +1459,7 @@ def test_no_motion_start_refuses_bad_arguments(tmp_path, args):
 
 @pytest.mark.parametrize("extra", [{"DOCK_STUB": "1"}, {"PEER_ROBOTS": "pode1,pode2"},
                                    {"PEER_ROBOTS": "0"}, {"FIXED_LINE_CHECK": "1"},
-                                   {"PLAN_KEEP": "1"}])
+                                   {"PLAN_KEEP": "1"}, {"KEEP_TIMED": "1"}])
 def test_no_motion_start_refuses_real_drive_options(tmp_path, extra):
     run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", **extra)
     assert run.returncode == 2 and argv == []
@@ -1668,6 +1702,52 @@ def test_launch_declares_aisle_first_default_false_and_passes_it_to_nav2():
 
 def test_deploy_copies_the_aisle_first_package():
     assert "pode/pode_aisle_first" in _deploy_packages()
+
+
+# ---- 통로 가운데 맞추기: RPP_CENTER=1 -> rpp_center:=true (기본 끔) ----
+def _center_pkg(tmp_path):
+    share = tmp_path / "center_prefix" / "share" / "pode_rpp_center"
+    share.mkdir(parents=True)
+    (share / "package.xml").write_text("<package/>\n")
+    return {"AMENT_PREFIX_PATH": str(tmp_path / "center_prefix")}
+
+
+@pytest.mark.parametrize("extra, want", [({}, []), ({"RPP_CENTER": ""}, []),
+                                         ({"RPP_CENTER": "0"}, []),
+                                         ({"RPP_CENTER": "1"}, ["rpp_center:=true"])])
+def test_start_rpp_center(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, {**_center_pkg(tmp_path), **extra})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("rpp_center:=")] == want
+    assert ("rpp center on" in run.stdout) == bool(want)
+
+
+@pytest.mark.parametrize("value", ["yes", "true", "2", " 1"])
+def test_start_refuses_bad_rpp_center(tmp_path, value):
+    run, args = _start_args(tmp_path, {"RPP_CENTER": value})
+    assert run.returncode == 2 and "bad RPP_CENTER" in run.stdout and args is None
+
+
+def test_start_refuses_rpp_center_on_the_cleaner_and_without_motion(tmp_path):
+    run, args = _start_args(tmp_path, {"RPP_CENTER": "1", "CLEANER": "1"})
+    assert run.returncode == 2 and "RPP_CENTER=1 does not take CLEANER=1" in run.stdout
+    assert args is None
+
+
+def test_no_motion_start_refuses_rpp_center(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", RPP_CENTER="1")
+    assert run.returncode == 2 and argv == []
+
+
+def test_start_rpp_center_needs_the_package_built(tmp_path):
+    run, args = _start_args(tmp_path, {"RPP_CENTER": "1", "AMENT_PREFIX_PATH": "/nonexistent"})
+    assert run.returncode == 1 and "needs pode_rpp_center" in run.stdout, run.stdout + run.stderr
+    assert args is None
+
+
+def test_rpp_center_goes_to_nav2_and_the_package_is_deployed():
+    assert "rpp_center" in _constant("NAV2_ARGS")
+    assert "pode/pode_rpp_center" in _deploy_packages()
 
 
 def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):
@@ -2173,6 +2253,33 @@ def test_no_motion_start_refuses_lean_switches(tmp_path, name):
 def test_launch_lean_arguments_are_off_by_default():
     for name in ("pose_relay", "lean_timers", "watchdog_cpp", "nav_lean"):
         assert _declared_default(name) == "false"
+
+
+# ---- 길 만들기 실패 재시도: PLAN_FAIL_RETRY=1 -> plan_fail_retry:=true (기본 끔, 운반 로봇만) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"PLAN_FAIL_RETRY": "0"}, []),
+                                         ({"PLAN_FAIL_RETRY": "1"}, ["plan_fail_retry:=true"])])
+def test_start_plan_fail_retry(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("plan_fail_retry:=")] == want
+
+
+@pytest.mark.parametrize("extra, why", [
+    ({"PLAN_FAIL_RETRY": "yes"}, "bad PLAN_FAIL_RETRY"),
+    ({"PLAN_FAIL_RETRY": "1", "CLEANER": "1"}, "PLAN_FAIL_RETRY=1 does not take CLEANER=1")])
+def test_start_refuses_plan_fail_retry(tmp_path, extra, why):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and why in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_plan_fail_retry(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", PLAN_FAIL_RETRY="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take PLAN_FAIL_RETRY" in run.stdout
+
+
+def test_launch_plan_fail_retry_is_off_by_default():
+    assert _declared_default("plan_fail_retry") == "false"
     assert {"pose_relay", "nav_lean"} <= set(_constant("NAV2_ARGS"))
 
 

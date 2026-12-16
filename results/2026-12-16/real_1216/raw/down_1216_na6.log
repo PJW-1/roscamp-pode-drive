@@ -1,0 +1,11 @@
+[pode2] stopped
+[pode2] not running
+[pode2] stopped; bag at /home/pinky/nav2fleet_real/bags/1216_na6
+[pode2] 내림
+[pode1] stopped
+[pode1] not running
+[pode1] stopped; bag at /home/pinky/ifp_1216/nav2fleet_real/bags/1216_na6
+[pode1] 내림
+18:40:37 pode2 남은 프로세스 0, bag 65M
+18:40:50 pode1 남은 프로세스 0, bag 61M
+18:40:50 == 내림 끝

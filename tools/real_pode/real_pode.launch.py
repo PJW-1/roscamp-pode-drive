@@ -39,7 +39,8 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
-             "aisle_first", "pose_relay", "nav_lean")
+             "aisle_first", "pose_relay", "nav_lean", "plan_keep_timed",
+             "rpp_center")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -63,7 +64,8 @@ def _fsm(context):
     # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 두 스위치 모두 선언하지 않은 launch에서는 끔
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
-    given["lean_timers"] = context.launch_configurations.get("lean_timers", "false")
+    for name in ("lean_timers", "plan_fail_retry"):
+        given[name] = context.launch_configurations.get(name, "false")
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""
@@ -171,6 +173,9 @@ def generate_launch_description():
                               description="true면 pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다"),
         DeclareLaunchArgument("plan_keep", default_value="true",
                               description="true(기본)면 길 유지 노드(pode_plan_keep)와 _goal_keep 행동 트리를 쓴다"),
+        DeclareLaunchArgument("plan_keep_timed", default_value="false",
+                              description="true면 길 유지 노드의 시간 조건을 켠다(기본 꺼짐,"
+                                          " start.sh의 KEEP_TIMED=1)"),
         DeclareLaunchArgument("bt_after_plan_keep", default_value="true",
                               description="true(기본)면 주행 쪽 Nav2를 compute_path_keep"
                                           " 서버가 보인 뒤에 켠다(bt_navigator"
@@ -193,6 +198,9 @@ def generate_launch_description():
                               description="true면 통로 먼저: 전역 costmap 장애물 층을 끈 채"
                                           " 통로로 가 보고, 5 s 동안 0.05 m 못 가면 켜서"
                                           " 돌아간다(pode_aisle_first가 깔려 있어야)"),
+        DeclareLaunchArgument("rpp_center", default_value="false",
+                              description="true면 고정 경로 RPP가 좁은 통로에서 라이다로 잰 양쪽"
+                                          " 벽 가운데로 달린다(pode_rpp_center가 깔려 있어야)"),
         DeclareLaunchArgument("pose_relay", default_value="false",
                               description="true면 C++ 자세 중계(pode_pose_relay)를 띄우고 pode_fsm ·"
                                           " aisle_first가 /tf · odom 대신 그것을 듣는다"),
@@ -201,6 +209,9 @@ def generate_launch_description():
                                           " 0.5 s로(끊김 판단 4.0 s는 그대로)"),
         DeclareLaunchArgument("lean_timers", default_value="false",
                               description="true면 pode_fsm의 제어 · 상태 · 마커를 타이머 하나로"),
+        DeclareLaunchArgument("plan_fail_retry", default_value="false",
+                              description="true면 pode_fsm이 Nav2가 길을 못 만들 때 물러나거나"
+                                          " 기다렸다 다시 짠다(최대 3번)"),
         DeclareLaunchArgument("watchdog_cpp", default_value="false",
                               description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
         DeclareLaunchArgument("log_level", default_value="warn"),

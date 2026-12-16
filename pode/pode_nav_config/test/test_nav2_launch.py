@@ -709,6 +709,37 @@ def test_by_default_the_plan_keep_node_runs_with_the_keep_tree(composition):
     assert _bt_xml(found).endswith("bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml")
 
 
+def _keep_params(node):
+    import yaml
+    given = {}
+    for path, is_file in node._Node__expanded_parameter_arguments:
+        if is_file:
+            for value in yaml.safe_load(Path(path).read_text(encoding="utf-8")).values():
+                given.update(value.get("ros__parameters", {}) if isinstance(value, dict) else {})
+    return given
+
+
+def test_the_plan_keep_node_runs_without_time_conditions_by_default():
+    _, found = _expand("false", plan_keep="true")
+    assert _keep_params(_plan_keep(found)) == {"timed": False}
+
+
+def test_plan_keep_timed_true_turns_the_time_conditions_on():
+    _, found = _expand("false", plan_keep="true", plan_keep_timed="true")
+    assert _keep_params(_plan_keep(found)) == {"timed": True}
+
+
+def test_a_late_plan_keep_node_gets_the_same_switch():
+    from launch.actions import TimerAction
+    context, found = _expand("false", plan_keep="true", plan_keep_delay_s="2",
+                             plan_keep_timed="true")
+    [timer] = [e for e, _ in found if isinstance(e, TimerAction)]
+    late = []
+    _walk(timer.actions, context, late)
+    [node] = [n for n, _ in late if isinstance(n, Node) and n.node_name == "/pode1/plan_keep"]
+    assert _keep_params(node) == {"timed": True}
+
+
 def test_plan_keep_node_false_leaves_the_node_to_another_process():
     # 다른 프로세스가 낸 compute_path_keep도 행동 트리가 쓰므로 그것을 기다리는 노드는 뜬다
     _, found = _expand("false", plan_keep="true", plan_keep_node="false")
@@ -760,10 +791,10 @@ def test_the_composed_controller_server_gets_follow_wall_too():
     assert server["FollowWall.rpp.desired_linear_vel"] == server["FollowPath.desired_linear_vel"]
 
 
-@pytest.mark.parametrize("name", ["plan_keep", "plan_keep_node"])
+@pytest.mark.parametrize("name", ["plan_keep", "plan_keep_node", "plan_keep_timed"])
 def test_a_plan_keep_switch_that_is_not_true_or_false_stops_the_launch(name):
     from launch.substitutions.substitution_failure import SubstitutionFailure
-    more = {"plan_keep": "true"} if name == "plan_keep_node" else {}
+    more = {"plan_keep": "true"} if name != "plan_keep" else {}
     with pytest.raises((ValueError, SubstitutionFailure), match=f"{name} must be true or false"):
         _expand("false", **{**more, name: "ture"})
 
@@ -1052,6 +1083,39 @@ def test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time(sim_time
     params = {perform_substitutions(context, a.name): perform_substitutions(context, a.value)
               for a in before if isinstance(a, SetParameter)}
     assert params == {"use_sim_time": sim_time}
+
+
+# ---- 통로 가운데 맞추기(rpp_center): 기본 끔. 켜면 앞으로 가는 고정 경로 RPP 둘만 감싼다 ----
+RPP = "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+
+
+def _controllers(found):
+    server = [n for n, _ in found][NAMES.index("controller_server")]
+    return _param_files(server)["pode1"]["controller_server"]["ros__parameters"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_rpp_center_the_fixed_paths_stay_plain_rpp(value):
+    _, found = _expand("false", **({} if value is None else {"rpp_center": value}))
+    for name in ("FollowPath", "FollowPathThrough", "FollowPathReverse"):
+        assert _controllers(found)[name]["plugin"] == RPP
+
+
+def test_rpp_center_wraps_only_the_forward_fixed_path_controllers():
+    _, plain = _expand("false")
+    _, found = _expand("false", rpp_center="true")
+    before, after = _controllers(plain), _controllers(found)
+    for name in ("FollowPath", "FollowPathThrough"):
+        assert after[name].pop("plugin") == "pode_rpp_center::CenterShim"
+        assert after[name].pop("center_inner_controller") == RPP
+        assert before[name].pop("plugin") == RPP
+    assert after == before  # RPP 값과 다른 controller는 그대로
+
+
+def test_an_rpp_center_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="rpp_center must be true or false"):
+        _expand("false", rpp_center="yes")
 
 
 # ---- 자세 중계(pose_relay): 기본 끔. 켜면 중계 노드를 더하고 aisle_first가 그 토픽을 듣는다 ----

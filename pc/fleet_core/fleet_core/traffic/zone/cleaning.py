@@ -76,6 +76,7 @@ class Detour:
     moves: int = 0
     trail: list = field(default_factory=list)
     avoid: bool = False  # clean_avoid가 비용 지도로 정한 복귀점
+    hit: tuple | None = None  # 줄 시작까지 가는 길을 막은 치명 칸(clean_avoid_remember)
 
 
 # ---- 청소 로봇 한 대의 바퀴 기록 ----
@@ -149,6 +150,13 @@ class CleanJob:
     avoid_gaps: list = field(default_factory=list)
     avoid_retried: bool = False
     avoid_retry: dict = field(default_factory=dict)
+    avoid_rounds: dict = field(default_factory=dict)  # clean_nav2_avoid: 줄마다 끝낸 Nav2 goal 다리 수
+    # clean_avoid_remember: 계획 줄 번호 -> 기억한 구간들(clean_remember.Kept, 바퀴가 바뀌어도 남는다), 자를 것이 생겼는지,
+    # 이 바퀴에서 잘린 뒷부분 줄 번호 -> 원래 줄
+    avoid_kept: dict = field(default_factory=dict)
+    avoid_cut_due: bool = False
+    avoid_piece: dict = field(default_factory=dict)
+    trimmed: set = field(default_factory=set)  # clean_trim_parked: 이 바퀴에서 주차 로봇에 걸리는 부분을 뺀 줄
 
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
@@ -186,6 +194,23 @@ class CleanPlan:
         first = here if inside else self.grid.centre(self.cov._nearest(self.grid, self.free, here))
         pts = self.cov.transit(self.grid, self.free, first, to, self.radius, away)
         return ([] if inside else [here]) + pts, pts
+
+    # ---- away: (점, 거리) 목록. 그 점들에서 그 거리 넘게 떨어진 빈칸만 지나는 길. 없으면 None. 보내지 않고 겹침 검사에만 쓴다 ----
+    def around(self, here, to, away) -> list | None:
+        free = self.free
+        for q, gap in away:
+            free = self.cov._outside(self.grid, free, q, gap)
+        goal = self.grid.cell(to)
+        if goal is None or not free[goal[1], goal[0]]:
+            return None
+        start = self.grid.cell(here)
+        if start is None or not free[start[1], start[0]]:
+            start = self.cov._nearest(self.grid, free, here)
+        try:
+            cells = self.cov.astar(free, start, goal, self.grid.wide)
+        except ValueError:
+            return None
+        return self.cov._straight(self.cov._dedup([here, *map(self.grid.centre, cells), to]))
 
     def clear(self, pts) -> bool:
         return self.cov.path_clear(self.grid, self.cov.rounded(pts, self.radius))
@@ -245,6 +270,24 @@ def _path_gap(point, pts) -> float:
     if len(pts) == 1:
         return math.dist(point, pts[0])
     return min(point_segment_distance(point, a, b) for a, b in pairwise(pts))
+
+
+# ---- 줄(a에서 u 쪽으로 span) 가운데 away의 (점, 거리) 밖에 있는 가장 긴 구간 [시작, 끝]. 없으면 (0, 0) ----
+def _longest_clear(a, u, span: float, away) -> tuple:
+    shut = []
+    for q, gap in away:
+        s = (q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1]
+        side = abs((q[0] - a[0]) * u[1] - (q[1] - a[1]) * u[0])
+        if side < gap:
+            half = math.sqrt(gap * gap - side * side)
+            shut.append((s - half, s + half))
+    best, at = (0.0, 0.0), 0.0
+    for lo, hi in [*sorted(shut), (span, span)]:
+        lo = min(lo, span)
+        if lo - at > best[1] - best[0]:
+            best = (at, lo)
+        at = max(at, hi)
+    return best
 
 
 # ---- 점을 선분에 내린 자리 ----
@@ -420,6 +463,7 @@ class Cleaning(CleanAvoid):
         job.wait_line = job.wait_since = None
         self._edge_reset(job)
         self._avoid_reset(job)
+        job.trimmed = set()
         job.stage = OUT if at_home and plan.out_edge is not None else LINES
         m.phase = CLEANING
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
@@ -458,6 +502,7 @@ class Cleaning(CleanAvoid):
 
     def _clean_line(self, m, job, now: float):
         while True:
+            self._avoid_cut(m, job)
             if not job.queue:
                 if not job.waiting:
                     if self._edge_due(job):
@@ -481,13 +526,23 @@ class Cleaning(CleanAvoid):
             if job.wait_line == k and now < job.wait_check_at:
                 return None
             leg = self._line_leg(m, job, k)
+            transit = self._avoid_transit(m, job, k, leg)
+            if transit is not None:
+                if self._avoid_transit_refused(m, job, transit[1]):
+                    continue
+                leg = transit[0]
             if leg is None:
                 why = "the joined path is not clear after rounding"
             elif self._clean_off_floor(leg):
                 why = self._clean_conflict(m, leg)
             else:
-                leg, why = self._clean_admit(m, leg)
+                # 이동만 Nav2 goal로 보내도 이어서 닦을 줄의 겹침을 함께 본다
+                why = self._clean_conflict(m, transit[2]) if transit is not None else ""
+                if not why:
+                    leg, why = self._clean_admit(m, leg)
                 parked = self._parked_blocker(why) if why else ""
+                if parked and self._clean_trim(m, job, k, parked):
+                    continue
                 if parked:
                     # 주차한 운반 로봇은 다음 주문 전에는 비키지 않는다: 이 바퀴에서 바로 넘긴다
                     job.queue.pop(0)
@@ -504,6 +559,8 @@ class Cleaning(CleanAvoid):
             job.queue.pop(0)
             job.wait_line = job.wait_since = None
             if not why:
+                if transit is not None:
+                    self._avoid_transit_go(m, job, transit[1])
                 return leg
             self._clean_defer(m, job, k, why)
 
@@ -526,6 +583,8 @@ class Cleaning(CleanAvoid):
             leg = self._line_leg(m, job, j)
             if leg is None or self._clean_off_floor(leg):
                 continue
+            if self._kept_hits(job, job.segs[j]) and self._avoid_transit(m, job, j, leg) is not None:
+                continue  # 기억한 물체를 돌아가야 하는 줄은 여기서 보내지 않는다
             leg, bad = self._clean_admit(m, leg)
             if bad:
                 continue
@@ -537,21 +596,66 @@ class Cleaning(CleanAvoid):
         return None
 
     def _parked_blocker(self, why: str) -> str:
-        """clean_skip_parked: 줄을 막은 운반 로봇이 주문 없이 주차해 있으면 그 이름, 아니면 "".
-        주차 = PARKED 단계, 주차 칸 위(arrival_tolerance_m 안), 경로 · goal · 배차 · 호출 없음.
-        고장 중인 로봇은 복구로 움직일 수 있어 넘기지 않는다(전처럼 기다린 뒤 미룬다)."""
+        """clean_skip_parked: 줄을 막은 운반 로봇이 주문 없이 주차해 있으면 그 이름, 아니면 ""."""
         if not self.params.clean_skip_parked:
             return ""
         hit = _HELD.match(why) or _NEAR.match(why)
         name = hit.group("robot") if hit else ""
         other = self._robots.get(name)
-        if other is None or name in self._cleaners or not other.live:
-            return ""
+        return name if other is not None and self._idle_parked(other) else ""
+
+    def _idle_parked(self, other) -> bool:
+        """주차해 서 있는 운반 로봇: PARKED 단계, 주차 칸 위(arrival_tolerance_m 안), 경로 · goal · 배차 · 호출 없음.
+        고장 중인 로봇은 복구로 움직일 수 있어 주차로 보지 않는다."""
+        if other.name in self._cleaners or not other.live:
+            return False
         if (other.phase != PARKED or other.route is not None or other.goal is not None
                 or other.dispatch is not None or other.called or other.node not in self.site.parking):
-            return ""
+            return False
         gap = math.dist((other.x, other.y), self.site.node_pose(other.node))
-        return name if gap <= self.params.arrival_tolerance_m else ""
+        return gap <= self.params.arrival_tolerance_m
+
+    def _clean_trim(self, m, job, k: int, name: str) -> bool:
+        """clean_trim_parked: 줄 k에서 주차한 운반 로봇에 걸리는 부분만 빈틈으로 남기고 나머지를 줄로 삼는다.
+        한 바퀴에 줄마다 한 번. 남는 부분이 청소 폭보다 짧거나 그래도 주차 로봇에 걸리면 그대로 두고 False."""
+        if not self.params.clean_trim_parked or k in job.trimmed:
+            return False
+        seg = job.segs[k]
+        a, u, span = self._axis(seg)
+        lo, hi = _longest_clear(a, u, span, self._parked_away())
+        if hi - lo < self._clean_plan.params.clean_width_m:
+            return False
+        job.segs[k] = (self._avoid_point(seg, lo), self._avoid_point(seg, hi))
+        job.trimmed.add(k)
+        leg = self._line_leg(m, job, k)
+        transit = self._avoid_transit(m, job, k, leg)
+        tries = [leg] if transit is None else [transit[0], transit[2]]
+        if leg is None or any(self._parked_blocker(self._clean_conflict(m, x)) for x in tries):
+            job.segs[k] = seg
+            job.trimmed.discard(k)
+            return False
+        for s0, s1 in ((0.0, lo), (hi, span)):
+            if s1 - s0 >= self._clean_plan.grid.res:
+                self._trim_note(m, job, k, self._avoid_point(seg, s0), self._avoid_point(seg, s1), name)
+        return True
+
+    def _trim_note(self, m, job, k: int, p0, p1, name: str) -> None:
+        """뺀 부분을 다음 바퀴의 빈틈으로 남긴다. 지난 바퀴에서 넘어온 빈틈 줄이 이미 덮는 부분이면 또 남기지 않는다."""
+        if k in job.avoid_retry:
+            self._avoid_note(m, job, k, p0, p1, f"{name} is parked")
+            return
+        kept = [job.segs[i] for i in range(len(self._clean_plan.lines), len(job.segs)) if i != k]
+        if not any(max(point_segment_distance(p, *g) for p in (p0, p1)) <= 1e-3
+                   for g in [*kept, *job.gaps]):
+            job.gaps.append((p0, p1))
+        self._event("INFO", "CLEAN_GAP", f"line {k} ({p0[0]:.3f}, {p0[1]:.3f})-({p1[0]:.3f}, "
+                    f"{p1[1]:.3f}), {math.dist(p0, p1):.2f} m left for the next lap: {name} is parked",
+                    m.name)
+
+    def _parked_away(self) -> list:
+        """주차해 서 있는 운반 로봇들에서 띄울 (점, 거리)."""
+        return [q for o in self._robots.values() if o.placed and self._idle_parked(o)
+                for q in self._avoid_parked(o)]
 
     def _clean_skip(self, m, job, k: int, why: str) -> None:
         """줄 k를 미루지 않고 이 바퀴에서 바로 넘긴다. 못 한 줄은 미루기 상한을 넘긴 줄과 같이 다룬다."""
@@ -580,9 +684,11 @@ class Cleaning(CleanAvoid):
         plan = self._clean_plan
         self._clean_lap_report(m, job, "continues from the skipped lines without going home")
         count = len(plan.lines)
-        left = sorted(k for k in job.skipped if k < count)
+        # 기억한 구간에서 잘린 뒷부분은 원래 계획 줄로 본다. 빈틈 줄의 뒷부분은 그 부분만 넘긴다
+        origin = {k: job.avoid_piece.get(k, k) for k in job.skipped}
+        left = sorted({k for k in origin.values() if k < count})
         # 포기한 빈틈 줄은 다음 바퀴의 빈틈으로 넘긴다
-        gaps = [job.segs[k] for k in sorted(job.skipped) if k >= count] + job.gaps
+        gaps = [job.segs[k] for k in sorted(origin) if origin[k] >= count] + job.gaps
         job.lap += 1
         job.lap_since = now
         job.segs, job.gaps = [*plan.lines, *gaps], []
@@ -594,6 +700,7 @@ class Cleaning(CleanAvoid):
         job.wait_line = job.wait_since = None
         self._edge_reset(job)
         self._avoid_reset(job)
+        job.trimmed = set()
         self._event("INFO", "CLEAN_LAP_START", f"lap {job.lap}, {len(job.segs)} lines "
                     f"({len(job.segs) - count} gaps), first {first}", m.name)
 
@@ -710,10 +817,20 @@ class Cleaning(CleanAvoid):
             if (tuck.clear(plan.solids, plan.grid.box, [here, a], plan.params.robot_radius_m)
                     and (math.dist(a, b) <= 1e-6 or plan.clear([a, b]))):
                 return self._leg(LINE, f"clean_line_{k}", [here, a, b], None, k)
-        sent, checked = plan.way((m.x, m.y), a)
-        if not plan.clear([*checked, b]):
-            return None
-        return self._leg(LINE, f"clean_line_{k}", [*sent, b], None, k)
+        ways = [()]
+        if k in job.trimmed:
+            # 끝을 뺀 줄은 가는 길도 주차 로봇을 피해 본다. 그런 길이 없으면 전처럼 간다
+            ways.insert(0, self._parked_away())
+        for away in ways:
+            try:
+                sent, checked = plan.way((m.x, m.y), a, away)
+            except ValueError:
+                if not away:
+                    raise
+                continue
+            if plan.clear([*checked, b]):
+                return self._leg(LINE, f"clean_line_{k}", [*sent, b], None, k)
+        return None
 
     def _out_leg(self, m):
         plan = self._clean_plan
@@ -2016,6 +2133,7 @@ class Cleaning(CleanAvoid):
         k = leg.line
         if d is not None and d.avoid:
             self._avoid_note_gaps(m, job, k, d)
+            job.avoid_rounds[k] = job.avoid_rounds.get(k, 0) + 1
         elif d is not None:
             self._clean_note_gaps(m, job, k, d)
         a, b = job.segs[k]

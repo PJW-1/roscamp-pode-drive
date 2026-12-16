@@ -8,6 +8,7 @@ import time
 import uuid
 
 import rclpy
+from action_msgs.msg import GoalStatusArray
 from fleet_interfaces.msg import MovePlan, RobotState, RobotStatusArray
 from fleet_interfaces.srv import CheckClear, ForceInput, RobotCommand, SetLock, SetMode
 from geometry_msgs.msg import Point32, Pose2D
@@ -38,7 +39,7 @@ from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
-from pode_fsm.costmap import Grid, obstacle_on, to_frame
+from pode_fsm.costmap import INSCRIBED, Grid, obstacle_on, to_frame
 from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
@@ -63,6 +64,7 @@ from pode_fsm.order_fsm import OrderFsm
 from pode_fsm.order_ros import OrderMaps, OrderMarkers
 from pode_fsm.params_ros import declare_fsm_params
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
+from pode_fsm.plan_retry import OwnCell, PlanStatus
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
 
@@ -125,6 +127,9 @@ class PodeFsmNode(Node):
         # true면 제어 · 상태 · 마커를 타이머 하나로 돌린다(주 실행기를 덜 깨운다)
         declare("lean_timers", False)
         declare("costmap_topic", "local_costmap/costmap")
+        # plan_fail_retry일 때만 듣는다: 금지 구역은 전역 코스트맵에만 있다
+        declare("compute_path_action", "compute_path_to_pose")
+        declare("global_costmap_topic", "global_costmap/costmap")
         declare("speed_limit_topic", "speed_limit")
         declare("battery_topic", "")
         declare("battery_type", "BatteryState")
@@ -147,7 +152,8 @@ class PodeFsmNode(Node):
         start_cfg = declare_loc_trust(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보)는 끈다
-            fsm_params = dataclasses.replace(fsm_params, local_yield=False)
+            fsm_params = dataclasses.replace(fsm_params, local_yield=False,
+                                             plan_fail_retry=False)
             start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
         get = self.get_parameter
@@ -230,6 +236,7 @@ class PodeFsmNode(Node):
             self.create_subscription(msg_type, get("battery_topic").value, callback,
                                      qos_profile_sensor_data)
         # ---- Nav2 액션 실행기(동작 없음이면 대역), 서비스, 액션 서버 만들기 ----
+        self._plan_retry = fsm_params.plan_fail_retry
         self._nm: NoMotion | None = None
         self._actions: SideNode | None = None
         self._active: ActiveCheck | None = None
@@ -310,9 +317,48 @@ class PodeFsmNode(Node):
         self._goals = NavGoalRunner(self, name("navigate_to_pose_action"), self._map_frame,
                                     self._on_goal_feedback, self._on_goal_result,
                                     self._on_goal_cancel, client_node=side)
+        if self._plan_retry:
+            self._watch_planner(side, name("compute_path_action"), name("global_costmap_topic"))
         # 서비스라 create_client가 이름을 푼다(토픽 전용 remap은 따르지 않는다)
         self._active = ActiveCheck(self.create_client(Trigger, get("nav_active_service").value,
                                                       callback_group=group), Trigger.Request())
+
+    # ---- 길 만들기 실패 재시도: planner 액션 상태와 전역 코스트맵을 보조 노드로 듣는다 ----
+    def _watch_planner(self, side, action: str, costmap: str) -> None:
+        self._plan_status, self._own_cell = PlanStatus(), OwnCell(INSCRIBED)
+        latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                             durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        quiet = SubscriptionEventCallbacks(use_default_callbacks=False)
+        side.create_subscription(GoalStatusArray, f"{action}/_action/status",
+                                 self._on_planner_status, latched, event_callbacks=quiet)
+        side.create_subscription(OccupancyGrid, costmap, self._on_global_costmap, latched,
+                                 event_callbacks=quiet)
+
+    def _on_planner_status(self, msg: GoalStatusArray) -> None:
+        results = self._plan_status.read(
+            (bytes(s.goal_info.goal_id.uuid),
+             (s.goal_info.stamp.sec, s.goal_info.stamp.nanosec), s.status)
+            for s in msg.status_list)
+        with self._lock:
+            if not results or not self._alive:
+                return
+            now, here = time.monotonic(), pose_here(self._pose())
+            own = self._own_cell.blocked(now, here)
+            for ok in results:
+                before = self._fsm.local_yield_step()
+                self._run(self._fsm.plan_result(ok, now, here, own))
+                step = self._fsm.local_yield_step()
+                if not ok and step != before:
+                    self.get_logger().warn(f"no path, retry step '{step or 'give up'}' "
+                                           f"(own cell blocked: {own})")
+
+    def _on_global_costmap(self, msg: OccupancyGrid) -> None:
+        pose = self._pose()
+        if pose is None or msg.header.frame_id != self._map_frame:
+            return
+        cost = _grid_of(msg).cost_at(pose[0], pose[1])
+        with self._lock:
+            self._own_cell.see(time.monotonic(), pose, cost)
 
     # ---- 동작 없음 대역 만들기 ----
     # TODO(no-motion): 실주행으로 돌아가면 지운다
@@ -414,12 +460,7 @@ class PodeFsmNode(Node):
                 stamp=self.get_clock().now().to_msg()))
 
     def _on_costmap(self, msg: OccupancyGrid) -> None:
-        o = msg.info.origin
-        grid = Grid(msg.info.resolution, o.position.x, o.position.y,
-                    quaternion_yaw(o.orientation.x, o.orientation.y, o.orientation.z,
-                                   o.orientation.w),
-                    msg.info.width, msg.info.height, msg.data)
-        self._costmap = (grid, msg.header.frame_id, time.monotonic())
+        self._costmap = (_grid_of(msg), msg.header.frame_id, time.monotonic())
 
     def _on_battery(self, msg: BatteryState) -> None:
         if not math.isnan(msg.percentage):
@@ -875,6 +916,15 @@ class FrequentInputs:
         if self._listener is not None:
             self._listener.unregister()
         self._side.destroy()
+
+
+# ---- OccupancyGrid를 비용 조회용 격자로 ----
+def _grid_of(msg: OccupancyGrid) -> Grid:
+    o = msg.info.origin
+    return Grid(msg.info.resolution, o.position.x, o.position.y,
+                quaternion_yaw(o.orientation.x, o.orientation.y, o.orientation.z,
+                               o.orientation.w),
+                msg.info.width, msg.info.height, msg.data)
 
 
 # ---- 관리 명령 공통 응답 채우기 ----

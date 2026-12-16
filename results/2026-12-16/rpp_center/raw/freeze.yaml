@@ -1,0 +1,4 @@
+amcl:
+  ros__parameters:
+    update_min_d: 50.0
+    update_min_a: 50.0

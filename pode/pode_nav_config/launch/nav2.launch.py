@@ -40,6 +40,7 @@ from pode_nav_params import (  # noqa: E402
     with_follow_wall,
     with_mppi_timed,
     with_peers,
+    with_rpp_center,
 )
 from start_order import StartAfterServer  # noqa: E402
 
@@ -129,7 +130,7 @@ class AvoidanceFile(Substitution):
 
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, goal,
-                 aisle_first):
+                 aisle_first, center):
         super().__init__()
         self._goal = normalize_to_list_of_substitutions(goal)
         self._source = normalize_to_list_of_substitutions(source)
@@ -141,6 +142,7 @@ class WithOverlays(Substitution):
         self._follow_wall = normalize_to_list_of_substitutions(follow_wall)
         self._mppi = normalize_to_list_of_substitutions(mppi)
         self._aisle_first = normalize_to_list_of_substitutions(aisle_first)
+        self._center = normalize_to_list_of_substitutions(center)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -160,6 +162,8 @@ class WithOverlays(Substitution):
             with_mppi_timed(data)
         if perform_substitutions(context, self._aisle_first) == "true":
             with_aisle_first(data)
+        if perform_substitutions(context, self._center) == "true":
+            with_rpp_center(data)
         # goal_controller는 이 params의 controller 목록에 있어야 한다(없으면 첫 goal에서야 실패한다)
         goal = perform_substitutions(context, self._goal).strip()
         plugins = data["controller_server"]["ros__parameters"]["controller_plugins"]
@@ -182,6 +186,7 @@ def generate_launch_description():
     wall_on = Flag("follow_wall", arg("follow_wall"))
     mppi_on = Flag("mppi_timed", arg("mppi_timed"))
     aisle_on = Flag("aisle_first", arg("aisle_first"))
+    center_on = Flag("rpp_center", arg("rpp_center"))
     relay_on = Flag("pose_relay", arg("pose_relay"))
     lean_on = Flag("nav_lean", arg("nav_lean"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
@@ -192,12 +197,15 @@ def generate_launch_description():
                                                            arg("keepout_mask"), vision,
                                                            arg("narrow_strips"), peers_on,
                                                            wall_on, mppi_on,
-                                                           arg("goal_controller"), aisle_on),
+                                                           arg("goal_controller"), aisle_on,
+                                                           center_on),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
     keep = Flag("plan_keep", arg("plan_keep"))
     keep_node = AndSubstitution(keep, Flag("plan_keep_node", arg("plan_keep_node")))
+    keep_params = [{"timed": ParameterValue(Flag("plan_keep_timed", arg("plan_keep_timed")),
+                                            value_type=bool)}]
 
     # ---- 라이프사이클 매니저 파라미터와 초기 위치 ----
     def manager_params(nodes, autostart=None):
@@ -338,7 +346,7 @@ def generate_launch_description():
     keep_delay = arg("plan_keep_delay_s")
     plan_keep = Node(
         package="pode_plan_keep", executable="plan_keep", name="plan_keep", output="screen",
-        arguments=log, respawn=True,
+        arguments=log, respawn=True, parameters=keep_params,
         condition=IfCondition(AndSubstitution(
             keep_node, PythonExpression(["float('", keep_delay, "') <= 0"]))))
 
@@ -353,7 +361,7 @@ def generate_launch_description():
             PushRosNamespace(ns), SetParameter("use_sim_time", sim),
             Node(package="pode_plan_keep", executable="plan_keep", name="plan_keep",
                  output="screen", arguments=["--ros-args", "--log-level", level],
-                 respawn=True)])])]
+                 respawn=True, parameters=keep_params)])])]
     # 모드가 바뀔 때만 INFO 한 줄을 남기므로 log_level을 넘기지 않는다(벤치마크가 그 줄을 찾는다)
     aisle_first = Node(
         package="pode_aisle_first", executable="aisle_first", name="aisle_first",
@@ -431,6 +439,10 @@ def generate_launch_description():
                                           " 시작하고, 주행 중 5 s 동안 0.05 m 못 가면"
                                           " aisle_first 노드(pode_aisle_first)가 층을 켜서"
                                           " 돌아가게 한다. false면 지금과 같다"),
+        DeclareLaunchArgument("rpp_center", default_value="false",
+                              description="true면 고정 경로 RPP(FollowPath · FollowPathThrough)가"
+                                          " 좁은 통로에서 라이다로 잰 양쪽 벽 가운데로 달린다"
+                                          "(pode_rpp_center). false면 지금과 같다"),
         DeclareLaunchArgument("pose_relay", default_value="false",
                               description="true면 자세 중계 노드(pode_pose_relay)를 띄우고"
                                           " aisle_first가 /tf 대신 pose_relay_slow를 듣는다."
@@ -458,6 +470,10 @@ def generate_launch_description():
                                           "behavior·bt_navigator를 compute_path_keep 서버가 보인"
                                           " 뒤에 켠다(bt_navigator가 트리를 읽다 실패하지 않게)."
                                           " false면 예전 순서(기다리지 않고 바로 켬)"),
+        DeclareLaunchArgument("plan_keep_timed", default_value="false",
+                              description="plan_keep:=true일 때 true면 길 유지 노드에 시간 조건"
+                                          "(막힘 hold_s · 되돌아감 return_s · 막힌 자리 memory_s)을"
+                                          " 켠다. false(기본)면 지금 규칙 그대로"),
         DeclareLaunchArgument("plan_keep_delay_s", default_value="0",
                               description="시험용(켜는 순서 경합 재현): 0보다 크면 길 유지 노드를"
                                           " 이만큼(초) 늦게 띄운다"),

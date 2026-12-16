@@ -96,6 +96,9 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `CLEAN_DOCK` (관제) | `true` (12-15) | `false` · 비움(원본 `clean_home_dock` 그대로) | 청소 로봇도 집 칸(P-1)에 마커 도킹으로 들어간다. `true`는 `DOCK_MODE=node`일 때만, 원본에 키가 없으면 거절. 팀 키트(`dee75d3b0`)에서 옮김 |
 | `CLEAN_ROUTE_LEGS` (관제) | `true` (12-15) | `false` · 비움 | `clean_route_legs`: 청소 로봇이 집으로 가는 다리를 지도 노드 길로 쥐고 Nav2 goal로 간다. `true` · `false`만, 키가 없으면 거절 |
 | `CLEAN_SKIP_PARKED` (관제) | `true` (12-15) | `false` · 비움 | `clean_skip_parked`: 줄을 막는 운반 로봇이 주문 없이 주차해 있으면 기다리지 않고 그 줄을 넘긴다. `true` · `false`만, 키가 없으면 거절 |
+| `CLEAN_NAV2_AVOID` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_nav2_avoid`: 청소 줄 위 물체 너머와, 물체가 막은 다음 줄 시작까지 Nav2 goal로 간다. `CLEAN_AVOID=true`와 함께만(아니면 관제가 거절). 헤드리스 결과는 `results/2026-12-16/clean_nav2_avoid/`, Gazebo · 실물은 아직 안 봄 |
+| `CLEAN_TRIM_PARKED` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_trim_parked`: 주차한 운반 로봇에 걸리는 줄을 통째로 넘기지 않고 걸리는 끝만 다음 바퀴로 남긴다. `CLEAN_SKIP_PARKED=true`와 함께만(아니면 관제가 거절). 헤드리스 합격(`results/2026-12-16/clean_trim_parked/`), 주문이 이어질 때의 지연 · Gazebo · 실물은 아직 안 봄 |
+| `CLEAN_AVOID_REMEMBER` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_avoid_remember`: 물체 때문에 건너뛴 청소 구간을 바퀴 끝에 다시 보냈는데 또 막히면 기억하고, 다음 바퀴부터는 그 구간을 뺀 줄을 보낸다. 물건을 치워도 관제를 다시 띄우거나 청소 로봇을 reinstate하기 전에는 그 구간을 닦지 않는다. `CLEAN_AVOID=true`와 함께만(아니면 관제가 거절). 헤드리스 기록은 `results/2026-12-16/clean_avoid_remember/`, Gazebo · 실물은 아직 안 봄 |
 | `CLEAN_WAIT_NEAR_M` (관제) | `0` (끔) | 0보다 큰 실수(m) · 비움 | `clean_wait_near_m`: 막는 운반 로봇이 이 거리보다 멀면 서지 않고 뒤 빈 줄부터 보낸다. 헤드리스 두 번 미달(기준 5 운반 지연, 다음 판 기준 6 덮은 비율 0.958→0.929)이라 끔. 0 이상의 실수만, 키가 없으면 거절 |
 | `ETA_PROFILE` (관제) | `rpp` | `mppi` (실측 뒤) | `eta_profile`. mppi 값은 실물에서 재지 못해(clean leg 19 < 30) 비어 있어 관제가 거절한다. 키트는 `rpp` · `mppi`만 받고 값을 넘기며, `robots.sh start`와 `fleet.sh`가 진짜 `load_params`로 확인해 거절되면 로봇을 켜지 않는다 |
 | `CLEAN_EDGE_EVERY` (관제) | `0` (사용자 12-13 23:45: 창 1 가장자리 바퀴 동쪽 끝 벽 고침이 판에서 합격하기 전까지) | `1` (고침이 release에 들어가 스위치를 켠 뒤) | 줄 바퀴 이만큼마다 가장자리 한 바퀴. 실물에서는 처음 돌린다. 실물 키트에서는 가장자리 다리도 RPP가 따라간다(`robots.sh`는 청소 로봇을 `CLEANER=1` 없이 띄우고, `deploy.sh`는 `pode_follow_wall`을 보내지 않는다) |
@@ -107,6 +110,8 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `NAV_PLANNER` (로봇) | 비움(NavFn) | `smac2d` | 운반 로봇 planner. `navfn` · `smac2d`만 |
 | `LOCAL_INFLATION` (로봇) | 비움(지금 값) | `100,0.0875` | local costmap `cost_scaling_factor,inflation_radius` |
 | `AISLE_FIRST` (로봇) | `1` (A3g Gazebo 20판 통과, results/2026-12-14/aisle_first_demo) | `0` | 운반 로봇 `start.sh`의 통로 먼저 스위치. 로봇에 `pode_aisle_first`가 빌드돼 있어야 하고, 없으면 로봇 `start.sh`가 띄우지 않고 1로 끝난다. `1`일 때만 운반 로봇 명령 앞에 `AISLE_FIRST=1`을 붙이고 청소 로봇에는 붙이지 않는다(`CLEANER_NAV=1`이어도). `0` · `1` 말고는 아무 로봇도 켜기 전에 거절. 로봇 `start.sh`가 이 변수를 쓰지 않으면 `1`일 때 아무 로봇도 켜지 않는다 |
+| `PLAN_FAIL_RETRY` (로봇) | 비움(끔) | `1` | 운반 로봇 `start.sh`의 길 만들기 실패 재시도 스위치. `1`일 때만 운반 로봇 명령 앞에 붙이고 청소 로봇에는 붙이지 않는다. 헤드리스와 bag 재생으로만 확인했고 실물에서 켠 적은 없다(`results/2026-12-16/plan_fail_retry`) |
+| `RPP_CENTER` (로봇) | 비움(끔) | `1` | 통로 가운데 맞추기(`pode/pode_rpp_center/README.md`). `AISLE_FIRST`처럼 운반 로봇 명령 앞에만 붙이고, 로봇에 `pode_rpp_center`가 빌드돼 있어야 한다 |
 | `NO_JSP` (로봇) | `1` (12-15 실물 pode3: jsp는 바퀴 · 캐스터 프레임 4개만 내고 한 코어의 16.7 %를 씀) | `0` | 로봇 `start.sh`의 joint_state_publisher 끄기 스위치(`joint_state_publisher:=false`, 제조사 bringup을 jsp만 빼고 펼친다). `1`일 때만 운반 · 청소 로봇 **모두**의 명령 앞에 `NO_JSP=1`을 붙인다. `0` · `1` 말고는 아무 로봇도 켜기 전에 거절. 로봇 `start.sh`가 이 변수를 쓰지 않으면 `1`일 때 아무 로봇도 켜지 않는다 |
 | `BAG_COSTMAP` (로봇) | `0` (12-15) | `1` | 켜면 로봇 bag에 costmap을 더한다 |
 | `NO_JOINT_STATES` · `POSE_RELAY` · `FSM_LEAN` · `WATCHDOG_CPP` · `NAV_LEAN` (로봇) | 비움(끔) | `1` | CPU 줄이기 스위치(`docs/perf/optimization_plan_1215.md`). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. `NO_JOINT_STATES=1`은 `NO_JSP=1`과 함께만. 뜻은 `tools/real_pode/README.md` |

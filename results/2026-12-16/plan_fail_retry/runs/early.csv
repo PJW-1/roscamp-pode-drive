@@ -1,0 +1,11 @@
+run,scene,pass,shipped,shipped_pode1,isolated,isolated_who,goal_failed,waits,backups,blocked_before,isolated_at_s,duration_s,failed_checks
+r1,no_plan_clears_early_off,True,3,1,0,,0,0,0,False,,119,
+r1,no_plan_clears_early_on,True,3,1,0,,0,2,0,False,,120,
+r2,no_plan_clears_early_off,True,3,1,0,,0,0,0,False,,119,
+r2,no_plan_clears_early_on,True,3,1,0,,0,2,0,False,,120,
+r3,no_plan_clears_early_off,True,3,1,0,,0,0,0,False,,119,
+r3,no_plan_clears_early_on,True,3,1,0,,0,2,0,False,,119,
+r4,no_plan_clears_early_off,True,3,1,0,,0,0,0,False,,120,
+r4,no_plan_clears_early_on,True,3,1,0,,0,2,0,False,,120,
+r5,no_plan_clears_early_off,True,3,1,0,,0,0,0,False,,118,
+r5,no_plan_clears_early_on,True,3,1,0,,0,2,0,False,,120,

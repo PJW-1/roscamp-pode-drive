@@ -102,3 +102,20 @@ def test_an_object_to_the_end_of_the_line_skips_the_rest_and_gives_up_after_one_
     assert sorted(skipped) == sorted(gaps)
     assert "CLEAN_LAP_DONE" in codes and "CLEAN_STUCK" not in codes
     assert not w.violations
+
+
+def test_nav2_avoid_reaches_the_lines_beyond_an_object_below_the_shelf():
+    # 12-14 8단계 실물 자리: 북쪽 진열대 바로 아래 물체. 끄면 줄 6의 돌아가는 다리가 금지 구역 띠로 거절된다
+    below = [Obstacle(1.10, 0.605, 0.04)]
+    off, on = _run(below), _run(below, clean_nav2_avoid=True)
+    refused = [e.detail for _, e in _mine(off) if e.code == "CLEAN_AVOID_GAP" and "keepout" in e.detail]
+    assert any(d.startswith("line 6 ") for d in refused)
+    codes = [e.code for _, e in _mine(on)]
+    assert "CLEAN_LAP_DONE" in codes and "CLEAN_STUCK" not in codes and not on.violations
+    assert not any("keepout" in e.detail for _, e in _mine(on) if e.code == "CLEAN_AVOID_GAP")
+
+    def missed(w):
+        spans = [_span(e.detail) for _, e in _mine(w) if e.code == "CLEAN_SKIPPED"]
+        return sum(math.dist((float(a), float(b)), (float(c), float(d))) for _, a, b, c, d in spans)
+
+    assert missed(on) < missed(off)

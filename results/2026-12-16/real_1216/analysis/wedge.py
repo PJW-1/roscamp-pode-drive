@@ -1,0 +1,45 @@
+import sys,math,time,bisect,yaml,numpy as np,glob,subprocess,os
+import rosbag2_py
+from rclpy.serialization import deserialize_message
+from rosidl_runtime_py.utilities import get_message
+from PIL import Image
+from scipy.ndimage import distance_transform_edt
+from scipy.optimize import minimize
+B='/home/ane/ros2camp/wt/real-1216/tools/real_pode/maps/'
+y=yaml.safe_load(open(B+'arena_v7_fine.yaml')); im=np.array(Image.open(B+y['image']).convert('L'))[::-1]
+res=y['resolution']; ox,oy=y['origin'][:2]; df=distance_transform_edt(im>=90)*res
+yaw=lambda q:math.atan2(2*(q.w*q.z+q.x*q.y),1-2*(q.y*q.y+q.z*q.z))
+w=lambda a:(a+math.pi)%(2*math.pi)-math.pi
+def dist(p,P):
+    c,s=math.cos(p[2]),math.sin(p[2]); X=p[0]+c*P[:,0]-s*P[:,1]; Y=p[1]+s*P[:,0]+c*P[:,1]
+    i=np.round((X-ox)/res-0.5).astype(int); j=np.round((Y-oy)/res-0.5).astype(int)
+    ok=(i>=0)&(j>=0)&(i<df.shape[1])&(j<df.shape[0]); o=np.full(len(P),0.15); o[ok]=np.minimum(df[j[ok],i[ok]],0.15); return o
+cost=lambda p,P:np.mean(np.minimum(dist(p,P),0.06))
+name,ns,files=sys.argv[1],sys.argv[2],sys.argv[3:]
+od,mo,sc=[],[],[]
+for f in files:
+    r=rosbag2_py.SequentialReader(); r.open(rosbag2_py.StorageOptions(uri=f,storage_id='mcap'),rosbag2_py.ConverterOptions('',''))
+    ty={t.name:t.type for t in r.get_all_topics_and_types()}
+    while r.has_next():
+        n,d,t=r.read_next(); t/=1e9
+        if n==f'/{ns}/odom': m=deserialize_message(d,get_message(ty[n])); od.append((t,m.pose.pose.position.x,m.pose.pose.position.y,yaw(m.pose.pose.orientation)))
+        elif n==f'/{ns}/tf':
+            for g in deserialize_message(d,get_message(ty[n])).transforms:
+                if g.child_frame_id.endswith('odom'): mo.append((t,g.transform.translation.x,g.transform.translation.y,yaw(g.transform.rotation)))
+        elif n==f'/{ns}/scan': m=deserialize_message(d,get_message(ty[n])); sc.append((t,m.angle_min,m.angle_increment,np.array(m.ranges,float)))
+
+import os
+T=lambda s:time.mktime(time.strptime("2026-12-"+s,"%Y-%m-%d %H:%M:%S") if 0 else time.strptime("2026-12-"+s,"%Y-%m-%d %H:%M:%S"))
+
+ko=[x[0] for x in od]; km=[x[0] for x in mo]
+def comp(m,o): return (m[0]+o[0]*math.cos(m[2])-o[1]*math.sin(m[2]),m[1]+o[0]*math.sin(m[2])+o[1]*math.cos(m[2]),w(m[2]+o[2]))
+def lik(p,P,sig=.05,zh=.5,zr=.5,rmax=40.):
+    # nav2 likelihood_field: 60빔, p^3 합
+    Q=P[::max(1,len(P)//60)]; c,s=math.cos(p[2]),math.sin(p[2]); X=p[0]+c*Q[:,0]-s*Q[:,1]; Y=p[1]+s*Q[:,0]+c*Q[:,1]
+    i=np.round((X-ox)/res-.5).astype(int); j=np.round((Y-oy)/res-.5).astype(int); ok=(i>=0)&(j>=0)&(i<df.shape[1])&(j<df.shape[0]); d=np.full(len(Q),2.); d[ok]=df[j[ok],i[ok]]
+    return 1+np.sum((zh*np.exp(-d*d/(2*sig*sig))+zr/rmax)**3)
+
+for q in os.environ["AT"].split(','):
+    t=T(q); s=min(sc,key=lambda s:abs(s[0]-t)); a=np.degrees([w(x) for x in (s[1]+s[2]*np.arange(len(s[3]))+math.pi)]); r=s[3]
+    g=lambda c,h=12:np.nanmedian(np.where(np.isfinite(r)&(r>.02)&(np.abs([(x-c+180)%360-180 for x in a])<h),r,np.nan)); f=g(0)-.017; k=g(180,8)+.017
+    print(f'{name} {q}: 앞 {f:.3f} 뒤 {k:.3f} 앞+뒤 {f+k:.3f} | 왼 {g(90):.2f} 오른 {g(-90):.2f}')

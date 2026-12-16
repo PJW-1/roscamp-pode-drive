@@ -1,0 +1,14 @@
+[pode3] not running
+[pode3] not running
+[pode3] not recording
+[pode3] 내림
+[pode2] stopped
+[pode2] not running
+[pode2] stopped; bag at /home/pinky/nav2fleet_real/bags/1216_na2
+[pode2] 내림
+16:28:59 pode2 남은 프로세스 0, bag 2.0M
+scp: nav2fleet_real/bags/1216_na2: No such file or directory
+scp: nav2fleet_real/logs/cpu_1216_na2.csv: No such file or directory
+16:29:06 pode3 남은 프로세스 0, bag 
+16:29:06 !! 못 옮긴 기록: pode3:bag pode3:cpu (로봇에는 남아 있다)
+16:29:06 == 내림 끝

@@ -15,21 +15,19 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
-from . import route
 from .route import (
-    BLOCKED,
     KEEP,
+    NOTES,
     OFF,
-    OPEN,
     OTHER,
     SHORTER,
     SILENT,
     Grid,
     Rules,
-    check_route,
-    first_look,
+    Timed,
+    Timing,
+    choose,
     length,
-    second_look,
     stale,
 )
 
@@ -63,6 +61,13 @@ class PlanKeep(Node):
                            same_goal_m=float(declare("same_goal_m", 0.05).value))
         self.blocked_cost = int(declare("blocked_cost", 99).value)
         self.costmap_timeout_s = float(declare("costmap_timeout_s", 3.0).value)
+        # 시간 조건(D24 안 ①): 기본 꺼짐. 끄면 지금 규칙 그대로
+        base = Timing()
+        timing = Timing(hold_s=float(declare("hold_s", base.hold_s).value),
+                        return_s=float(declare("return_s", base.return_s).value),
+                        memory_s=float(declare("memory_s", base.memory_s).value),
+                        memory_m=float(declare("memory_m", base.memory_m).value))
+        self.timed = Timed(timing, self.rules) if bool(declare("timed", False).value) else None
         self._lock = threading.Lock()
         self._kept = None
         self._kept_goal = None
@@ -77,7 +82,8 @@ class PlanKeep(Node):
                                    goal_callback=self._take,
                                    cancel_callback=lambda _: CancelResponse.ACCEPT,
                                    callback_group=ReentrantCallbackGroup())
-        self.get_logger().info(f"{SERVER} -> {PLANNER}, keep the route: {self.keep}")
+        self.get_logger().info(f"{SERVER} -> {PLANNER}, keep the route: {self.keep}, "
+                               f"time conditions: {self.timed.timing if self.timed else 'off'}")
 
     # ---- 전역 비용 지도 ----
     def _on_costmap(self, msg):
@@ -129,14 +135,14 @@ class PlanKeep(Node):
         if got.status != GoalStatus.STATUS_SUCCEEDED:
             return self._abort(handle, result)
         goal = handle.request.goal.pose.position
-        remember = None
+        remember = event = None
         if self.keep:
-            result.path, remember = self._choose((goal.x, goal.y), result.path)
+            result.path, remember, event = self._choose((goal.x, goal.y), result.path)
         if handle.is_cancel_requested:
             handle.canceled()
             return ComputePathToPose.Result()
         if self.keep:
-            self._remember(result.path, remember)
+            self._remember(result.path, remember, event)
         handle.succeed()
         self.kept_pub.publish(result.path)
         return result
@@ -160,44 +166,50 @@ class PlanKeep(Node):
         while not result.done() and time.monotonic() < end:
             time.sleep(POLL_S)
 
-    # ---- 길 고르기 ----
+    # ---- 길 고르기: (돌려줄 길, 지킬 goal, 답한 뒤 시간 조건에 알릴 일) ----
     def _choose(self, goal_xy, new_path):
         new = _points(new_path)
+        grid, received_s = self.grid, self._grid_s
+        old = grid is not None and stale(received_s, time.monotonic(), self.costmap_timeout_s)
         with self._lock:
             kept_path, kept_goal = self._kept, self._kept_goal
-        kept = _points(kept_path) if kept_path is not None else []
-        look, start = first_look(kept, kept_goal, new, goal_xy, self.rules)
-        if look not in (OFF, OTHER):
-            return new_path, goal_xy
-        rest = kept[start:]
+            kept = _points(kept_path) if kept_path is not None else []
+            got = choose(kept, kept_goal, new, goal_xy, grid, old, self._now(), self.rules,
+                         self.blocked_cost, self.timed)
+        rest = kept[got.start:]
+        event = (got.look, got.verdict, rest)
+        if got.look not in (OFF, OTHER):
+            return new_path, goal_xy, event
         reason = None
-        if look == OFF:
-            verdict = OFF
-        else:
-            grid, received_s = self.grid, self._grid_s
-            old = grid is not None and stale(received_s, time.monotonic(),
-                                             self.costmap_timeout_s)
-            found = route.UNKNOWN if old else check_route(grid, rest, self.blocked_cost)
-            valid = None if found == route.UNKNOWN else found == OPEN
-            verdict = second_look(rest, new, valid, self.rules)
-            if old:
-                reason = f"the global costmap is older than {self.costmap_timeout_s:g} s"
-            if verdict == BLOCKED:
-                x, y, cost = found
-                where = "outside the costmap" if cost is None else f"cost {cost}"
-                reason = f"the kept route is blocked at ({x:.2f}, {y:.2f}) {where}"
+        if old and got.look == OTHER:
+            reason = f"the global costmap is older than {self.costmap_timeout_s:g} s"
+        if isinstance(got.found, tuple):
+            x, y, cost = got.found
+            where = "outside the costmap" if cost is None else f"cost {cost}"
+            reason = f"the kept route is blocked at ({x:.2f}, {y:.2f}) {where}"
         lengths = f"new plan {length(new):.2f} m"
-        if verdict == KEEP:
+        if got.verdict == KEEP:
+            why = "; ".join(w for w in (NOTES.get(got.note), reason) if w)
             self.get_logger().info(f"kept the route: {lengths} by another way, "
-                                   f"kept {length(rest):.2f} m")
-            return self._restamped(kept_path, start, new_path), kept_goal
+                                   f"kept {length(rest):.2f} m" + (f" ({why})" if why else ""))
+            return self._restamped(kept_path, got.start, new_path), kept_goal, event
         self.get_logger().info(f"changed the route: {lengths}, old {length(rest):.2f} m "
-                               f"({reason or REASONS[verdict]})")
-        return new_path, goal_xy
+                               f"({reason or REASONS[got.verdict]})")
+        return new_path, goal_xy, event
 
-    def _remember(self, path, goal_xy):
+    def _now(self) -> float:
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def _remember(self, path, goal_xy, event=None):
         with self._lock:
             self._kept, self._kept_goal = path, goal_xy
+            if self.timed is None:
+                return
+            # 답한 길만 시간 조건에 알린다(취소된 요청은 알리지 않는다)
+            if path is None or event is None:
+                self.timed.fresh()
+            else:
+                self.timed.answered(*event, self._now())
 
     def _restamped(self, kept_path, start, new_path):
         stamp = self.get_clock().now().to_msg()
@@ -224,10 +236,11 @@ def _points(path) -> list:
 
 # ---- 여러 로봇을 한 프로세스에 ----
 def make_fleet(robots: list, keep: bool = True, use_sim_time: bool = False,
-               context=None) -> list:
+               context=None, timed: bool = False) -> list:
     return [PlanKeep(namespace=f"/{name}", context=context, use_global_arguments=False,
                      parameter_overrides=[Parameter("keep", value=keep),
-                                          Parameter("use_sim_time", value=use_sim_time)])
+                                          Parameter("use_sim_time", value=use_sim_time),
+                                          Parameter("timed", value=timed)])
             for name in robots]
 
 

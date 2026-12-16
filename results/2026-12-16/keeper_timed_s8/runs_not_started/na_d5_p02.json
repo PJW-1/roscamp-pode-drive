@@ -1,0 +1,10 @@
+{
+"drive": "5",
+"phase": 0.2,
+"valid": false,
+"asks": [],
+"play_late_max_s": 0.30474376678466797,
+"costmaps": 0,
+"costmap_before_first_s": null,
+"costmap_gap_p50_s": null
+}

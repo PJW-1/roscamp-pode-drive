@@ -1,0 +1,12 @@
+경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 이 트리에 pode_dock dock.launch.py가 없으면 launch가 멈춘다
+관제 params 확인: params clean_max_laps=2 dock_front=true clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_home_dock=true clean_route_legs=true clean_skip_parked=true clean_nav2_avoid=true clean_trim_parked=true clean_wait_near_m=0 eta_profile=rpp clean_edge_corner_radius_m=0, 도킹 dock_node_robots, 가짜 팔 기본(arm_left arm_right arm_ship)
+주행 스위치: NAV_CTL=a3g NAV_PLANNER=기본 LOCAL_INFLATION=기본, 청소 로봇 pode2 안 받음(CLEANER_NAV=1이면 받음), 통로 먼저 0(운반 로봇만), 길 만들기 재시도 1(운반 로봇만), joint_state_publisher 끔 1(모든 로봇), bag costmap 끔, CPU 줄이기(모든 로봇): NO_JOINT_STATES=1 POSE_RELAY=1 FSM_LEAN=0 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)
+[pode2] recording /pode2 to /home/pinky/nav2fleet_real/bags/1216_na2 (pid 7288), log logs/bag_1216_na2.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] started (speed 0.12 m/s, group 7391), log /home/pinky/nav2fleet_real/logs/launch_162813.log
+[pode2] no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+[pode2] bringup joint_states moved to an unused name (no empty tf)
+[pode2] cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true
+[pode2] pode2 시작 (NO_JSP=1 NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1)
