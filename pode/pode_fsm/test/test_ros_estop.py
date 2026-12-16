@@ -254,3 +254,39 @@ def test_an_error_from_before_the_estop_is_error_again_after_the_release(rclpy_s
     fake = run(rclpy_session, tmp_path, fake_pode, steps, mode="TEST")
     assert run(rclpy_session, tmp_path, real_fsm, steps, mode="TEST") == fake == (
         [], "FORCED bumper")
+
+
+def test_a_goal_whose_cancel_was_refused_is_still_cancelled_after_the_release(harness):
+    """정지하는 동안 Nav2가 취소를 모두 거절해도, 해제 뒤 그 goal이 로봇을 계속 몰지 않는다."""
+    from pode_fsm.node import PodeFsmNode
+    from rclpy.action import CancelResponse
+
+    class Stubborn(FakeNav):
+        refuse = True
+
+        def _on_cancel(self, handle):
+            return CancelResponse.REJECT if self.refuse else super()._on_cancel(handle)
+
+        def _on_nav_goal_cancel(self, handle):
+            return CancelResponse.REJECT if self.refuse else super()._on_nav_goal_cancel(handle)
+
+    side = harness.add(Side())
+    side.say(False)
+    nav = harness.add(Stubborn(speed=0.05))
+    harness.add(PodeFsmNode(parameter_overrides=harness.params(
+        robot_id="pode1", contract_file=str(CONTRACT), heartbeat_timeout_s=0.0,
+        local_yield=False, estop_required=True)))
+    probe = harness.add(Probe())
+    assert probe.ready()
+    probe.set_mode()
+    assert wait_until(lambda: (s := probe.last_state()) is not None
+                      and s.state == RobotState.STATE_IDLE, 10.0)
+    handle = probe.send(lane_goal(["P-3", "P-4", "P-5", "P-6"]))
+    assert wait_until(lambda: nav.current is not None and nav.v > 0.0, 5.0)
+    side.say(True)
+    assert probe.result(handle, 1.0).result.reason == MoveTo.Result.REASON_ESTOP
+    side.say(False)
+    assert wait_until(lambda: probe.last_state().state == RobotState.STATE_IDLE, 2.0)
+    assert nav.current is not None
+    nav.refuse = False
+    assert wait_until(lambda: nav.current is None, 1.0)

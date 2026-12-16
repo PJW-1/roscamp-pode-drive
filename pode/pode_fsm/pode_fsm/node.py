@@ -185,6 +185,7 @@ class PodeFsmNode(Node):
         self._fsm.estop(self._admin.estopped, time.monotonic())
         self._estop_cancel_at = -math.inf
         self._faulted = False
+        self._estop_left: list[tuple[object, set[int]]] = []  # 풀릴 때 취소가 확인되지 않은 goal
         # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
         self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
         self._detail = ("", -math.inf)
@@ -387,6 +388,7 @@ class PodeFsmNode(Node):
             self._run(self._fsm.estop(msg.active, now))
             self._show_fault(now)
             self._estop_cancel_at = now
+            self._estop_left = self._open_goals()
         if msg.active:
             cleared = f", forced values cleared: {forced}" if forced else ""
             self.get_logger().warn(f"ESTOP on (source {msg.source}){cleared}")
@@ -400,6 +402,7 @@ class PodeFsmNode(Node):
         if on != self._faulted:
             self._faulted = on
             self._estop_cancel_at = now
+            self._estop_left = self._open_goals()
             if on:
                 self.get_logger().warn(f"forced ERROR: {self._admin.error}")
                 self._publish_state()
@@ -407,13 +410,28 @@ class PodeFsmNode(Node):
                 self.get_logger().info("forced ERROR cleared")
         self._run(cmds)
 
-    # ---- 비상정지나 강제 ERROR 중 남은 Nav2 goal: 앞 취소가 닿지 않았을 수 있어 다시 취소한다 ----
+    def _runners(self) -> tuple:
+        return self._follow, self._goals, self._backup
+
+    def _held(self) -> bool:
+        return self._admin.estopped or self._admin.error is not None
+
+    def _open_goals(self) -> list[tuple[object, set[int]]]:
+        return [] if self._held() else [
+            (runner, left) for runner in self._runners() if (left := runner.open_seqs())]
+
+    # ---- 비상정지나 강제 ERROR 전 Nav2 goal: 앞 취소가 닿지 않았을 수 있어 확인될 때까지(풀린 뒤에도) 다시 취소 ----
     def _cancel_again(self, now: float) -> None:
-        held = self._admin.estopped or self._admin.error is not None
-        if held and now - self._estop_cancel_at >= ESTOP_CANCEL_PERIOD_S:
+        if now - self._estop_cancel_at < ESTOP_CANCEL_PERIOD_S:
+            return
+        if self._held():
             self._estop_cancel_at = now
-            for runner in (self._follow, self._goals, self._backup):
+            for runner in self._runners():
                 runner.cancel_all()
+        elif self._estop_left:
+            self._estop_cancel_at = now
+            self._estop_left = [(runner, left) for runner, seqs in self._estop_left
+                                if (left := runner.cancel_only(seqs))]
 
     def _on_fleet_robots(self, msg: RobotStatusArray) -> None:
         peers = peers_from(msg.robots)

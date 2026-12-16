@@ -93,6 +93,13 @@ class _Runner:
     def cancel_all(self) -> None:
         self._nm.cancel(self._kind)
 
+    # 대역의 취소는 늘 바로 되므로 남는 goal이 없다
+    def open_seqs(self) -> set[int]:
+        return set()
+
+    def cancel_only(self, _seqs: set[int]) -> set[int]:
+        return set()
+
     def destroy(self) -> None:
         pass
 
