@@ -34,29 +34,29 @@ def gravity_tau(q_deg):
     return g * 1000 / 100
 
 
-def _j3_comp(now_deg, target_deg, tau_mm):
-    line = {k: v[0] + v[1] * tau_mm for k, v in J3_MODEL["lines"].items()}
+def _j3_comp(now_deg, target_deg, tau_mm, model):
+    line = {k: v[0] + v[1] * tau_mm for k, v in model["lines"].items()}
     d = target_deg - now_deg
-    if d > J3_MODEL["eps_deg"]:
-        comp = min(max(line["b_up"], 0.0), J3_MODEL["lim_deg"])
-    elif d < -J3_MODEL["eps_deg"]:
-        comp = min(max(-line["e_dn"], 0.0), J3_MODEL["lim_deg"])
+    if d > model["eps_deg"]:
+        comp = min(max(line["b_up"], 0.0), model["lim_deg"])
+    elif d < -model["eps_deg"]:
+        comp = min(max(-line["e_dn"], 0.0), model["lim_deg"])
     else:
         comp = 0.0
     return float(np.clip(comp, -MAX_COMP_DEG, MAX_COMP_DEG))
 
 
-def compensated_command(q_now_deg, q_target_deg):
-    """지금 실측과 IK 목표(도) → 보낼 관절 명령(도)."""
+def compensated_command(q_now_deg, q_target_deg, fit=FIT, j3_model=J3_MODEL):
+    """지금 실측과 IK 목표(도) → 보낼 관절 명령(도). 계수는 프로필에서 다른 파일로 바꿀 수 있다."""
     now = np.asarray(q_now_deg, float)
     target = np.asarray(q_target_deg, float)
     d = target - now
     direction = np.where(np.abs(d) >= 0.5, np.sign(d), 0.0)
     tau = gravity_tau(target)
-    expected = np.array([FIT[str(j + 1)]["w_dir"] * direction[j] + FIT[str(j + 1)]["w_tau"] * tau[j]
+    expected = np.array([fit[str(j + 1)]["w_dir"] * direction[j] + fit[str(j + 1)]["w_tau"] * tau[j]
                          for j in range(6)])
     command = np.clip(target + np.clip(-expected, -MAX_COMP_DEG, MAX_COMP_DEG), LO, HI)
     t3 = float(target[J3])
-    comp3 = _j3_comp(float(now[J3]), t3, float(tau[J3] * 100))
+    comp3 = _j3_comp(float(now[J3]), t3, float(tau[J3] * 100), j3_model)
     command[J3] = float(np.clip(t3 + comp3, LO[J3], HI[J3]))
     return command

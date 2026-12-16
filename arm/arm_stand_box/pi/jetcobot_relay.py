@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""출고 팔 Pi에서 도는 중계: PC의 세우기 프로세스 ↔ 로봇 시리얼 포트. ROS와 이 패키지를 쓰지 않는 파일 하나다.
+
+  python jetcobot_relay.py --host <Pi 주소> --max-step-deg 30     실물
+  python jetcobot_relay.py --dry-run --port 0                     가짜 로봇(시리얼 · pymycobot 없음)
+
+켜지면 "relay listening <주소>:<포트> dry_run=<True|False>" 한 줄을 낸다(--port 0이면 빈 포트를 고름).
+프로토콜: TCP, 한 줄에 JSON 하나. 요청의 id를 응답에 그대로 돌려준다. 한 번에 한 연결.
+
+원본: 실물 코드 pi/jetcobot_relay.py(v8). 관절 한계 · 한 걸음 각도 · 순서 · 값 검사와 빠른 관절 조회는 그대로다.
+바꾼 것:
+  - 큰 이동(move_to)도 응답을 기다리지 않고 보낸다. 원본은 보내는 동안 약 1.5 s 막혀 그동안 stop도 못 받았다.
+  - 연결이 끊기면 움직이는 중일 때만 stop()을 보낸다(원본은 PC 쪽 프록시가 하던 일). 확인하지 못하면 보낸다.
+  - 잠금 파일로 시리얼 포트를 한 프로그램만 쓰게 한다.
+  - 서보 힘 풀기(release)와 진단 명령은 넣지 않았다.
+"""
+import argparse
+import fcntl
+import json
+import math
+import socket
+import threading
+import time
+
+LIMIT_DEG = [168.0, 140.0, 131.78, 148.97, 143.24, 162.72]     # RL 기구학 한계(± 대칭)
+FAST_TIMEOUT_S, FAST_TRIES = 0.06, 6                            # 관절 조회 한 번의 대기와 시도 수
+
+
+def farthest(a, b):
+    return max(abs(a[i] - b[i]) for i in range(6))
+
+
+# ---- 가짜 로봇: 정해진 속도로 목표까지 곧게 움직이고, stop이면 그 자리에 선다 ----
+class FakeRobot:
+    def __init__(self, deg_per_s, ends=()):
+        self.rate = deg_per_s
+        self.ends = list(ends)                       # 명령 순서대로 실제 도착할 관절각(실물 기록). None이면 명령대로
+        self.start = self.goal = [0.0] * 6
+        self.t0 = time.monotonic()
+        self.gripper = 100
+        self.log = []                                # [종류, 값]. dry_state로 본다
+
+    def _progress(self):
+        distance = farthest(self.start, self.goal)
+        if distance == 0:
+            return 1.0
+        return min(1.0, (time.monotonic() - self.t0) * self.rate / distance)
+
+    def angles(self):
+        s = self._progress()
+        return [self.start[i] + (self.goal[i] - self.start[i]) * s for i in range(6)]
+
+    def moving(self):
+        return self._progress() < 1.0
+
+    def send(self, q, speed):
+        end = self.ends.pop(0) if self.ends else None
+        self.start, self.goal, self.t0 = self.angles(), list(end or q), time.monotonic()
+        self.log.append(["send", list(q)])
+
+    def stop(self):
+        self.start = self.goal = self.angles()
+        self.log.append(["stop", self.angles()])
+
+    def set_gripper(self, value, speed):
+        self.gripper = value
+        self.log.append(["gripper", value])
+
+    def gripper_state(self):
+        return self.gripper, False
+
+    def servo_temps(self):
+        return [30] * 6, [0] * 6
+
+
+# ---- 실물 로봇 ----
+class RealRobot:
+    def __init__(self, port, baud):
+        from pymycobot.common import ProtocolCode
+        from pymycobot.mycobot280 import MyCobot280
+        self.code = ProtocolCode
+        self.mc = MyCobot280(port, baud)
+        self.mc.thread_lock = True
+
+    def angles(self):
+        """관절각. 기본 조회는 명령 직후 0.5 s씩 기다릴 수 있어, 짧게 기다리고 다시 묻는다."""
+        mc, genre = self.mc, self.code.GET_ANGLES
+        for _ in range(FAST_TRIES):
+            with mc.lock:
+                command, _, _ = super(type(mc), mc)._mesg(genre)
+                mc._serial_port.reset_input_buffer()
+                mc._write(mc._flatten(command))
+                data = mc._read(genre, timeout=FAST_TIMEOUT_S)
+                good = bool(data) and len(data) >= 4 and data[3] == genre
+                values = mc._process_received(data, genre) if good else None
+            if values and len(values) == 6:
+                return six([mc._int2angle(v) for v in values])
+        raise RuntimeError(f"get_angles failed {FAST_TRIES} times")
+
+    def moving(self):
+        return self.mc.is_moving() == 1
+
+    def send(self, q, speed):
+        self.mc.send_angles(q, speed, _async=True)
+
+    def stop(self):
+        self.mc.stop()
+
+    def set_gripper(self, value, speed):
+        self.mc.set_gripper_value(value, speed)
+
+    def gripper_state(self):
+        return self.mc.get_gripper_value(), bool(self.mc.is_gripper_moving())
+
+    def servo_temps(self):
+        return self.mc.get_servo_temps(), self.mc.get_servo_status()
+
+
+# ---- 요청 값 검사 ----
+def number(x):
+    return not isinstance(x, bool) and isinstance(x, (int, float)) and math.isfinite(x)
+
+
+def six(values):
+    if not isinstance(values, (list, tuple)) or len(values) != 6 or not all(map(number, values)):
+        raise ValueError(f"six finite numbers expected, got {values!r}")
+    return [float(x) for x in values]
+
+
+def target_of(request):
+    q = six(request.get("angles"))
+    for i in range(6):
+        if abs(q[i]) > LIMIT_DEG[i]:
+            raise ValueError(f"J{i + 1} {q[i]:.2f} deg is outside +-{LIMIT_DEG[i]}")
+    return q
+
+
+def speed_of(request, cap):
+    speed = request.get("speed")
+    if isinstance(speed, bool) or not isinstance(speed, int) or not 1 <= speed <= cap:
+        raise ValueError(f"speed must be an integer in 1..{cap}")
+    return speed
+
+
+class Relay:
+    def __init__(self, robot, args):
+        self.robot = robot
+        self.args = args
+        self.lock = threading.Lock()
+        self.last_seq = None
+        self.last_command = time.monotonic()
+
+    def handle(self, request):
+        command = request.get("cmd")
+        robot, args = self.robot, self.args
+        if command == "ping":
+            return {"dry_run": args.dry_run, "max_step_deg": args.max_step_deg}
+        if command == "get_angles":
+            return {"angles": robot.angles()}
+        if command == "is_moving":
+            return {"moving": robot.moving()}
+        if command == "stop":
+            robot.stop()
+            return {}
+        if command == "get_servo_temps":
+            temps, status = robot.servo_temps()
+            return {"temps": temps, "status": status}
+        if command == "get_gripper":
+            value, moving = robot.gripper_state()
+            return {"value": value, "moving": moving}
+        if command == "gripper":
+            value = request.get("value")
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
+                raise ValueError("value must be an integer in 0..100")
+            robot.set_gripper(value, speed_of(request, args.max_speed))
+            return {}
+        if command == "reset_seq":
+            self.last_seq = None
+            return {}
+        if command == "step":
+            q, speed, seq = target_of(request), speed_of(request, args.max_speed), request.get("seq")
+            if isinstance(seq, bool) or not isinstance(seq, int):
+                raise ValueError("seq must be an integer")
+            if self.last_seq is not None and seq <= self.last_seq:
+                raise ValueError(f"seq {seq} is not after {self.last_seq}")
+            step = farthest(q, robot.angles())
+            if step > args.max_step_deg:
+                raise ValueError(f"step {step:.1f} deg is over {args.max_step_deg}")
+            robot.send(q, speed)
+            self.last_seq = seq
+            return {}
+        if command == "move_to":
+            robot.send(target_of(request), speed_of(request, args.max_move_speed))
+            return {}
+        if command == "dry_state" and args.dry_run:
+            return {"angles": robot.angles(), "moving": robot.moving(), "log": robot.log}
+        raise ValueError(f"unknown cmd {command!r}")
+
+    def stop_if_moving(self, why):
+        with self.lock:
+            try:
+                moving = self.robot.moving()
+            except Exception:
+                moving = True
+            if moving:
+                self.robot.stop()
+                print(f"{why}: stop()", flush=True)
+
+    def watchdog(self):
+        """움직이는 중에 watchdog_s 동안 요청이 없으면 멈춘다."""
+        while True:
+            time.sleep(0.2)
+            if time.monotonic() - self.last_command > self.args.watchdog_s:
+                try:
+                    self.stop_if_moving("watchdog")
+                except Exception as exc:
+                    print("watchdog error:", exc, flush=True)
+                self.last_command = time.monotonic()
+
+    def serve(self, conn):
+        stream = conn.makefile("rwb")
+        try:
+            for line in stream:
+                self.last_command = time.monotonic()
+                request = {}
+                try:
+                    request = json.loads(line)
+                    with self.lock:
+                        answer = {"ok": True, **self.handle(request)}
+                except Exception as exc:
+                    answer = {"ok": False, "error": str(exc)}
+                answer["id"] = request.get("id") if isinstance(request, dict) else None
+                stream.write((json.dumps(answer) + "\n").encode())
+                stream.flush()
+        except (ConnectionError, OSError) as exc:
+            print("connection error:", exc, flush=True)
+        finally:
+            try:
+                self.stop_if_moving("client gone")
+            except Exception as exc:
+                print("stop failed:", exc, flush=True)
+            conn.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=5099)
+    ap.add_argument("--serial", default="/dev/ttyJETCOBOT")
+    ap.add_argument("--baud", type=int, default=1000000)
+    ap.add_argument("--max-step-deg", type=float, default=15.0)
+    ap.add_argument("--max-speed", type=int, default=50)
+    ap.add_argument("--max-move-speed", type=int, default=30)
+    ap.add_argument("--watchdog-s", type=float, default=5.0)
+    ap.add_argument("--lock-file", default="/tmp/jetcobot_serial.lock")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--dry-run-deg-per-s", type=float, default=60.0)
+    ap.add_argument("--dry-run-ends", help="가짜 로봇이 명령마다 실제 도착할 관절각 목록(JSON)")
+    args = ap.parse_args()
+
+    if args.dry_run:
+        ends = []
+        if args.dry_run_ends:
+            with open(args.dry_run_ends, encoding="utf-8") as f:
+                ends = json.load(f)
+        robot = FakeRobot(args.dry_run_deg_per_s, ends)
+    else:
+        lock_file = open(args.lock_file, "w")      # 끝날 때까지 열어 둔다
+        try:
+            fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise SystemExit(f"another program holds {args.lock_file}") from None
+        robot = RealRobot(args.serial, args.baud)
+    relay = Relay(robot, args)
+    threading.Thread(target=relay.watchdog, daemon=True).start()
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server.bind((args.host, args.port))
+    server.listen(1)
+    host, port = server.getsockname()
+    print(f"relay listening {host}:{port} dry_run={args.dry_run}", flush=True)
+    while True:
+        conn, _ = server.accept()
+        # 상대가 말없이 사라져도(망 끊김) 약 11 s 안에 연결을 정리해 다음 연결을 받는다.
+        conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        for option, value in (("TCP_KEEPIDLE", 5), ("TCP_KEEPINTVL", 2), ("TCP_KEEPCNT", 3)):
+            conn.setsockopt(socket.IPPROTO_TCP, getattr(socket, option), value)
+        relay.serve(conn)
+
+
+if __name__ == "__main__":
+    main()

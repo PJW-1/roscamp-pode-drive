@@ -41,7 +41,7 @@ class StepPlan:
     policy_target_h_mm: float        # 높이 하한을 적용하기 전 목표 높이
     height_clamped: bool
     q_target: np.ndarray | None = None      # IK 목표(도)
-    q_command: np.ndarray | None = None     # B1 보상을 더한 명령(도). status가 ok일 때만 보낸다
+    q_command: np.ndarray | None = None     # 보상을 더한 명령(도). status가 ok일 때만 보낸다
     path_min_h_mm: float | None = None
 
 
@@ -85,8 +85,11 @@ def _target_tcp(tcp, action, scale):
 
 
 def plan_step(actor, q_deg, box_pos_m, box_quat_wxyz, params: StepParams,
-              track_sag_mm: float = 10.0) -> StepPlan:
-    """track_sag_mm: 지금까지 본 처짐. min_tcp_h_mm이 0일 때만 바닥 검사에 쓴다."""
+              track_sag_mm: float = 10.0, compensate=compensated_command) -> StepPlan:
+    """track_sag_mm: 지금까지 본 처짐. min_tcp_h_mm이 0일 때만 바닥 검사에 쓴다.
+
+    compensate(지금 관절, 목표 관절) → 보낼 명령. 기본은 B1.
+    """
     q = np.asarray(q_deg, float)
     obs, tcp = make_observation(q, box_pos_m, box_quat_wxyz)
     action = act(actor, obs)
@@ -102,7 +105,7 @@ def plan_step(actor, q_deg, box_pos_m, box_quat_wxyz, params: StepParams,
         return StepPlan(IK_FAILED, **common)
 
     q_target = np.degrees(q_ik)
-    command = compensated_command(q, q_target)
+    command = compensate(q, q_target)
     common.update(q_target=q_target, q_command=command)
     if np.any(np.abs(command) > FIRMWARE_MAX_DEG - 0.5):
         return StepPlan(OUTSIDE_FIRMWARE_LIMITS, **common)

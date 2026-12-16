@@ -1,22 +1,30 @@
-# arm_stand_box — 상자 세우기 계산 (강화학습 정책)
+# arm_stand_box — 상자 세우기 (강화학습 정책)
 
-누워 있는 상자를 출고 팔(`arm_ship`)로 밀어 세우는 기능의 **계산 코드**입니다. 실물에서 따로 개발한 코드를 팀 프로젝트로 옮긴 1단계입니다.
-계획과 실물 성공률은 [개발 요청](../../reports/스프린트_7회차/개발요청.md)에 있습니다.
+누워 있는 상자를 출고 팔(`arm_ship`)로 밀어 세우는 기능입니다. 실물에서 따로 개발한 코드를 팀 프로젝트로 옮겼습니다.
+계획, 실물 성공률, 시험 결과는 [개발 요청](../../reports/스프린트_7회차/개발요청.md)에 있습니다.
 
-> **아직 로봇을 움직이지 않습니다.** 카메라를 열거나 로봇에 명령을 보내는 코드는 없습니다. 실행 프로세스(2단계)와 `/arm_ship/stand_box` 서버(3단계)는 다음 단계입니다.
+> **지금은 가짜 로봇으로만 씁니다(2단계).** 실물 로봇에는 아직 연결해 보지 않았습니다. 기본 설정은 로봇 주소가 비어 있고, 상대가 실물이면 명령을 보내기 전에 끝납니다.
 
 ## 1. 구성
 
 | 위치 | 내용 |
 |---|---|
+| `arm_stand_box/client.py` | 세우기 프로세스를 띄우고 결과를 받음. Phony 노드가 부를 부분. torch가 필요 없음 |
+| `arm_stand_box/worker.py` | 세우기 프로세스. 전용 가상환경에서 한 회차를 돌리고 끝남 |
+| `arm_stand_box/episode.py` | 한 회차의 순서와 정지 조건 |
+| `arm_stand_box/robot.py` · `pi/jetcobot_relay.py` | PC 쪽 연결과 Pi 쪽 중계. 중계의 `--dry-run`이 가짜 로봇 |
+| `arm_stand_box/dev_node.py` | 시험용 `/arm_ship/stand_box` 액션 서버. 가짜 로봇 전용 |
+| `arm_stand_box/profiles/` | 정책 · 보상 · 실행 옵션 묶음 |
+| `arm_stand_box/config/stand_box.toml` | 장치 설정(로봇 주소, 카메라, 쓸 프로필) |
 | `arm_stand_box/policy/` | 관측 44개 만들기, 정책 실행, 행동 해석 |
 | `arm_stand_box/motion/kinematics.py` | 순기구학, IK |
-| `arm_stand_box/motion/servo_comp.py` | 관절 오차 보상 B1 |
+| `arm_stand_box/motion/servo_comp.py` · `compensation.py` | 관절 오차 보상 B1, 프로필에서 보상 고르기 |
 | `arm_stand_box/motion/step_plan.py` | 한 걸음 계산과 보내기 전 안전 검사. 바깥에서는 `plan_step()`을 부름 |
 | `arm_stand_box/vision/markers.py` | 스테레오 영상 한 짝에서 마커 자세 계산 |
 | `arm_stand_box/vision/box_tracker.py` | 마커 자세에서 상자 자세 계산 |
+| `arm_stand_box/vision/camera.py` · `replay.py` | USB 카메라 두 대, 시험용 상자 자세 재생 |
 | `arm_stand_box/assets/` | 정책 가중치, 기구학 값, 보정 파일 |
-| `scripts/` | 개발용: 가중치 · 보정 파일 다시 뽑기, 실물 로그와 대조 |
+| `scripts/` | 개발용: 정책 더하기, 보정 파일 다시 뽑기, 실물 로그와 대조 |
 
 `plan_step()`의 결과 `status`가 `ok`일 때만 `q_command`를 로봇에 보낼 수 있습니다. 나머지는 보내지 않습니다.
 
@@ -48,7 +56,8 @@ cd "$IPONIC_REPO/arm/arm_stand_box"
 PYTHONPATH=. ~/venv/stand_box/bin/python -m pytest test -q
 ```
 
-- torch가 없는 환경(`colcon test`, CI)에서는 정책 계산 시험 6건을 건너뛰고, 비전 시험과 가중치 파일 확인만 돕니다. **계산 코드를 고쳤으면 위 명령으로 꼭 돌립니다.**
+- 2분쯤 걸립니다. 가짜 로봇 중계를 실제 프로세스로 띄워 취소 · 통신 단절 · 강제 종료까지 봅니다.
+- torch가 없는 환경(`colcon test`, CI)에서는 정책과 전체 실행 시험을 건너뜁니다. **코드를 고쳤으면 위 명령으로 꼭 돌립니다.** 반대로 ROS 액션 시험(`test_dev_node.py`)은 ROS 환경에서만 돕니다.
 - `test/data/real_steps.json`은 2026-12-14 실물 두 회차(성공 1 · 실패 1)의 기록입니다. 같은 입력에서 같은 명령이 나오는지 봅니다.
 
 실물 로그 전체와 대조하기(로그가 있는 PC에서만, 로봇과 통신하지 않음):
@@ -70,8 +79,61 @@ PYTHONPATH=. ~/venv/stand_box/bin/python scripts/check_against_logs.py ~/jetcobo
 
 파일을 다시 뽑는 방법은 `scripts/export_assets.py` 머리말에 있습니다.
 
-## 5. 지켜야 할 것
+## 5. 정책과 보상 바꾸기
+
+재학습한 정책을 쓰는 순서입니다. 관측 44개 · 행동 6개 · 신경망 모양이 지금과 같아야 합니다.
+
+1. 정책을 더합니다. 원본 체크포인트에서 실행용 부분만 뽑고 SHA-256을 적습니다.
+   ```bash
+   PYTHONPATH=. ~/venv/stand_box/bin/python scripts/add_policy.py --name <이름> --source <원본.pt>
+   ```
+2. `profiles/ep20s_b1.toml`을 복사해 새 프로필을 만들고 `policy`, `steps`, `target_scale` 등을 고칩니다.
+3. 보상을 바꾸려면 새 계수 파일을 `assets/calibration/`에 넣고 프로필의 `[compensation]`에 파일 이름을 적습니다. 방식은 `none`, `b1`, `b2`(J2 상승을 두 번에 나눔) 가운데 고릅니다.
+4. 설정 파일의 `profile`을 새 이름으로 바꿉니다. 코드는 고치지 않습니다.
+
+모르는 이름이나 잘못된 값이 있으면 실행하지 않고 오류를 냅니다. **새 정책이나 보상은 실물에서 다시 확인해야 합니다.**
+
+## 6. 가짜 로봇으로 돌려 보기
+
+```bash
+# 터미널 1: 가짜 로봇. 켜질 때 나오는 포트 번호를 적어 둠
+python3 pi/jetcobot_relay.py --dry-run --port 0 --max-step-deg 30
+```
+
+`config/stand_box.toml`을 다른 곳에 복사해 세 군데를 고칩니다: `[robot]`의 `host = "127.0.0.1"`과 `port`, `[box]`의 `source = "replay"`와 `replay_file`.
+상자 자세 파일은 `[{"pos_m": [0.2732, -0.05, 0.03], "quat_wxyz": [1, 0, 0, 0]}]` 꼴의 목록이고, 걸음마다 다음 자세로 넘어갑니다.
+
+```bash
+# 터미널 2: 프로세스만
+PYTHONPATH=. ~/venv/stand_box/bin/python -m arm_stand_box.worker --config <복사한 설정>
+# 또는 ROS 액션으로 (iponic_local 환경에서)
+ros2 run arm_stand_box stand_box_dev_node --ros-args -p config_file:=<복사한 설정> \
+    -p worker_python:=$HOME/venv/stand_box/bin/python
+ros2 action send_goal -f /arm_ship/stand_box fleet_interfaces/action/StandBox "{request_id: a1, order_id: T1}"
+```
+
+- 포트 5098 · 5099를 짐작해 쓰지 않습니다. 개발 PC에 실물 로봇으로 이어지는 프로그램이 떠 있을 수 있습니다.
+- 프로세스를 터미널에서 직접 돌릴 때 입력을 닫으면(Ctrl-D) 취소로 봅니다.
+- 상자가 누운 자세 하나만 주면 `STAND_FAILED`로 끝나는 것이 정상입니다.
+
+## 7. 결과 읽기
+
+마지막 줄 `result`의 `reason`은 액션 결과 사유이고, `code`는 자세한 원인입니다.
+
+| `reason` | 뜻 | 팔 |
+|---|---|---|
+| (빈 값) | 섰음 | 마지막 자세 그대로 |
+| `CANCELED` · `ESTOP` | 정지 요청을 받음 | 그 자리에 멈춤 |
+| `NOT_READY` | 시작할 수 없음(설정, 팔이 홈이 아님, 온도) | 움직이지 않음. 온도만 시작 자세에서 걸릴 수 있음 |
+| `RECOGNITION_ERROR` | 상자를 못 찾음, 시작 자리가 아님, 도중에 놓침 | 움직이기 전이거나 멈춤 |
+| `STAND_FAILED` | 끝까지 했지만 서지 않음, 또는 다음 걸음이 안전 검사에 걸림 | 마지막 자세 그대로 |
+| `ARM_FAULT` | 통신 · 추종 · 온도 등 사람이 봐야 하는 정지 | `stop_confirmed`가 `false`면 **멈췄는지 확인되지 않음** |
+
+`STAND_FAILED`는 아직 contract에 없는 이름입니다(개발 요청 R-2).
+
+## 8. 지켜야 할 것
 
 - 정책, IK, 보상, 비전 계산과 안전 검사 값은 실물에서 확인한 그대로입니다. 바꾸면 실물 시험을 다시 해야 합니다.
-- `StepParams` 기본값은 실물에서 가장 많이 시험한 조건(이동 1.5배, B1 보상)입니다.
+- 프로필 `ep20s_b1`은 실물에서 가장 많이 시험한 조건(이동 1.5배, B1 보상)입니다.
+- 세우기 프로세스는 서보 힘을 풀지 않고, 끝난 뒤 팔을 스스로 치우지 않습니다. 다음 회차는 팔이 홈에 있어야 시작합니다.
 - 60 × 80 × 35 mm 상자와 등록된 ArUco 마커(4×4, 22 mm)를 전제로 합니다.
