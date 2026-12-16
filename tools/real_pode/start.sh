@@ -5,6 +5,8 @@
 # 도킹 대역을 PC에서 돌리면 DOCK_STUB=1 start.sh ...  (pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다)
 # 고정 경로 충돌 검사는 기본 꺼짐(시뮬과 같다). 켜 두려면 FIXED_LINE_CHECK=1 start.sh ...
 # Nav2 goal 길 유지 노드(해결안 A)는 기본 켬. 끄려면 PLAN_KEEP=0 start.sh ...
+# 길 유지 시간 조건(D24 안 ①, 막힘 hold_s · 되돌아감 return_s · 막힌 자리 memory_s)은 기본 꺼짐.
+#   켜려면 KEEP_TIMED=1 start.sh ...  (PLAN_KEEP=0과 함께 주면 거절. docs/keeper_timed_1214/)
 # 시작 자리 확인(loc_trust)은 기본 켬. 끄려면 LOC_TRUST=0 start.sh ...
 # RL 정책 controller를 더하려면 RL_POLICY=store_arena_acd3 start.sh ...  (쓰는 controller는 그대로 RPP, log_level info)
 # RL scan 가림 각(도, base 기준 lo,hi 쌍): RL_POLICY=... RL_SCAN_MASK="140,147" start.sh ...
@@ -49,7 +51,7 @@ if [ -n "$nomo" ]; then
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST NO_JSP NO_JOINT_STATES \
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST NO_JSP NO_JOINT_STATES \
       POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -97,6 +99,15 @@ case $keep in
   1) keep=true ;;
   *) echo "bad PLAN_KEEP: use 0 (or unset/1)"; exit 2 ;;
 esac
+# KEEP_TIMED는 1이면 켜고, 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+ktimed=${KEEP_TIMED:-0}
+case $ktimed in
+  0) ktimed= ;;
+  1) ktimed=true ;;
+  *) echo "bad KEEP_TIMED: use 1 (or unset/0)"; exit 2 ;;
+esac
+[ -z "$ktimed" ] || [ "$keep" = true ] ||
+  { echo "KEEP_TIMED=1 needs PLAN_KEEP on (unset or 1)"; exit 2; }
 # LOC_TRUST는 0이면 끄고(loc_trust:=false), 비었거나 1이면 launch 기본(켬). 그 밖의 값은 거절한다
 loc=${LOC_TRUST:-1}
 case $loc in
@@ -174,6 +185,7 @@ lean_on POSE_RELAY "${POSE_RELAY:-0}" pose_relay:=true pode_pose_relay/pose_rela
 lean_on FSM_LEAN "${FSM_LEAN:-0}" lean_timers:=true
 lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog/cmd_watchdog
 lean_on NAV_LEAN "${NAV_LEAN:-0}" nav_lean:=true
+[ -z "$ktimed" ] || lean+=" plan_keep_timed:=true"
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2

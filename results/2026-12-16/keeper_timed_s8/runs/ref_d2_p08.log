@@ -1,0 +1,182 @@
+[INFO] [1797398726.692188272] [pode3.map_server]: 
+	map_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797398726.692342182] [pode3.map_server]: Creating
+[INFO] [1797398726.696599811] [costmap_filter_info_server]: This is costmap filter info publisher
+[INFO] [1797398726.745246983] [pode3.planner_server]: 
+	planner_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797398726.784793913] [pode3.planner_server]: Creating
+[INFO] [1797398726.790631158] [pode3.keepout_mask_server]: 
+	keepout_mask_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797398726.790765281] [pode3.keepout_mask_server]: Creating
+[INFO] [1797398726.818798116] [pode3.costmap_filter_info_server]: 
+	costmap_filter_info_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797398726.872982696] [pode3.global_costmap.global_costmap]: 
+	global_costmap lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797398726.876026626] [pode3.global_costmap.global_costmap]: Creating Costmap
+[INFO] [1797398727.875589095] [pode3.peer_obstacles]: pode3: bodies of ['pode2'], radius 0.075 m, standing as disc, lane 0.0 m of []
+[INFO] [1797398729.514621885] [pode3.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True, time conditions: off
+playing
+[INFO] [1797398730.452813581] [pode3.lifecycle_manager]: Creating
+[INFO] [1797398730.458490691] [pode3.lifecycle_manager]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[INFO] [1797398732.472347769] [pode3.lifecycle_manager]: Waiting for service planner_server/get_state...
+[INFO] [1797398733.362423638] [pode3.lifecycle_manager]: [34m[1mStarting managed nodes bringup...[0m[0m
+[INFO] [1797398733.362479555] [pode3.lifecycle_manager]: [34m[1mConfiguring map_server[0m[0m
+[INFO] [1797398733.363667783] [pode3.map_server]: Configuring
+[INFO] [1797398733.363733289] [map_io]: Loading yaml file: /home/ane/ros2camp/wt/keeper-timed-1214/tools/real_pode/maps/arena_v7_a1.yaml
+[INFO] [1797398733.364021728] [map_io]: resolution: 0.01
+[INFO] [1797398733.364037093] [map_io]: origin[0]: -0.15
+[INFO] [1797398733.364043672] [map_io]: origin[1]: -0.15
+[INFO] [1797398733.364048869] [map_io]: origin[2]: 0
+[INFO] [1797398733.364054296] [map_io]: free_thresh: 0.25
+[INFO] [1797398733.364059689] [map_io]: occupied_thresh: 0.65
+[INFO] [1797398733.364066339] [map_io]: mode: trinary
+[INFO] [1797398733.364072094] [map_io]: negate: 0
+[INFO] [1797398733.364239739] [map_io]: Loading image_file: /home/ane/ros2camp/wt/keeper-timed-1214/tools/real_pode/maps/arena_v7_a1.pgm
+[INFO] [1797398733.364954770] [map_io]: Read map /home/ane/ros2camp/wt/keeper-timed-1214/tools/real_pode/maps/arena_v7_a1.pgm: 228 X 128 map @ 0.01 m/cell
+[INFO] [1797398733.370877870] [pode3.lifecycle_manager]: [34m[1mConfiguring keepout_mask_server[0m[0m
+[INFO] [1797398733.371061308] [pode3.keepout_mask_server]: Configuring
+[INFO] [1797398733.371102552] [map_io]: Loading yaml file: /home/ane/ros2camp/wt/keeper-timed-1214/tools/real_pode/maps/arena_v7_keepout.yaml
+[INFO] [1797398733.371282698] [map_io]: resolution: 0.01
+[INFO] [1797398733.371292659] [map_io]: origin[0]: -0.15
+[INFO] [1797398733.371297200] [map_io]: origin[1]: -0.15
+[INFO] [1797398733.371300899] [map_io]: origin[2]: 0
+[INFO] [1797398733.371304178] [map_io]: free_thresh: 0.25
+[INFO] [1797398733.371307658] [map_io]: occupied_thresh: 0.65
+[INFO] [1797398733.371311466] [map_io]: mode: trinary
+[INFO] [1797398733.371315500] [map_io]: negate: 0
+[INFO] [1797398733.371429767] [map_io]: Loading image_file: /home/ane/ros2camp/wt/keeper-timed-1214/tools/real_pode/maps/arena_v7_keepout.pgm
+[INFO] [1797398733.371921192] [map_io]: Read map /home/ane/ros2camp/wt/keeper-timed-1214/tools/real_pode/maps/arena_v7_keepout.pgm: 228 X 128 map @ 0.01 m/cell
+[INFO] [1797398733.377561668] [pode3.lifecycle_manager]: [34m[1mConfiguring costmap_filter_info_server[0m[0m
+[INFO] [1797398733.377737087] [pode3.costmap_filter_info_server]: Configuring
+[INFO] [1797398733.384515269] [pode3.lifecycle_manager]: [34m[1mConfiguring planner_server[0m[0m
+[INFO] [1797398733.384740590] [pode3.planner_server]: Configuring
+[INFO] [1797398733.384768558] [pode3.global_costmap.global_costmap]: Configuring
+[INFO] [1797398733.389891649] [pode3.global_costmap.global_costmap]: Using plugin "static_layer"
+[INFO] [1797398733.393038210] [pode3.global_costmap.global_costmap]: Subscribing to the map topic (/pode3/map) with transient local durability
+[INFO] [1797398733.394317339] [pode3.global_costmap.global_costmap]: Initialized plugin "static_layer"
+[INFO] [1797398733.394338183] [pode3.global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[INFO] [1797398733.394566202] [pode3.global_costmap.global_costmap]: Subscribed to Topics: scan
+[INFO] [1797398733.397118562] [pode3.global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[INFO] [1797398733.397149010] [pode3.global_costmap.global_costmap]: Using plugin "peer_layer"
+[INFO] [1797398733.397384148] [pode3.global_costmap.global_costmap]: Subscribed to Topics: peers sweep lane
+[INFO] [1797398733.400917638] [pode3.global_costmap.global_costmap]: Initialized plugin "peer_layer"
+[INFO] [1797398733.400955894] [pode3.global_costmap.global_costmap]: Using plugin "inflation_layer"
+[INFO] [1797398733.401245946] [pode3.global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[INFO] [1797398733.401267229] [pode3.global_costmap.global_costmap]: Using costmap filter "keepout_filter"
+[INFO] [1797398733.404710150] [pode3.global_costmap.global_costmap]: Initialized costmap filter "keepout_filter"
+[INFO] [1797398733.430546017] [pode3.planner_server]: Created global planner plugin GridBased of type nav2_navfn_planner::NavfnPlanner
+[INFO] [1797398733.430602103] [pode3.planner_server]: Configuring plugin GridBased of type NavfnPlanner
+[INFO] [1797398733.432180447] [pode3.planner_server]: Planner Server has GridBased  planners available.
+[INFO] [1797398733.441435528] [pode3.lifecycle_manager]: [34m[1mActivating map_server[0m[0m
+[INFO] [1797398733.441567151] [pode3.map_server]: Activating
+[INFO] [1797398733.441718191] [pode3.map_server]: Creating bond (map_server) to lifecycle manager.
+[INFO] [1797398733.441852341] [pode3.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 228 X 128 at 0.010000 m/pix
+[INFO] [1797398733.554453690] [pode3.lifecycle_manager]: Server map_server connected with bond.
+[INFO] [1797398733.554510511] [pode3.lifecycle_manager]: [34m[1mActivating keepout_mask_server[0m[0m
+[INFO] [1797398733.556466340] [pode3.keepout_mask_server]: Activating
+[INFO] [1797398733.556675938] [pode3.keepout_mask_server]: Creating bond (keepout_mask_server) to lifecycle manager.
+[INFO] [1797398733.664413591] [pode3.lifecycle_manager]: Server keepout_mask_server connected with bond.
+[INFO] [1797398733.664468487] [pode3.lifecycle_manager]: [34m[1mActivating costmap_filter_info_server[0m[0m
+[INFO] [1797398733.664664301] [pode3.costmap_filter_info_server]: Activating
+[INFO] [1797398733.664752490] [pode3.costmap_filter_info_server]: Creating bond (costmap_filter_info_server) to lifecycle manager.
+[INFO] [1797398733.781030065] [pode3.lifecycle_manager]: Server costmap_filter_info_server connected with bond.
+[INFO] [1797398733.781110149] [pode3.lifecycle_manager]: [34m[1mActivating planner_server[0m[0m
+[INFO] [1797398733.782097218] [pode3.planner_server]: Activating
+[INFO] [1797398733.782151078] [pode3.global_costmap.global_costmap]: Activating
+[INFO] [1797398733.782170540] [pode3.global_costmap.global_costmap]: Checking transform
+[INFO] [1797398733.782245095] [pode3.global_costmap.global_costmap]: Timed out waiting for transform from base_footprint to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 1797247091.674047 but the earliest data is at time 1797247092.203104, when looking up transform from frame [base_footprint] to frame [map]
+[INFO] [1797398734.282282121] [pode3.global_costmap.global_costmap]: Timed out waiting for transform from base_footprint to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 1797247092.174190 but the earliest data is at time 1797247092.203104, when looking up transform from frame [base_footprint] to frame [map]
+[INFO] [1797398734.784532373] [pode3.global_costmap.global_costmap]: start
+[INFO] [1797398734.791555839] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/costmap_filter_info" topic for filter info...
+[INFO] [1797398734.802777393] [pode3.global_costmap.global_costmap]: KeepoutFilter: Received filter info from /pode3/costmap_filter_info topic.
+[INFO] [1797398734.802833018] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/keepout_filter_mask" topic for filter mask...
+[INFO] [1797398734.817190677] [pode3.global_costmap.global_costmap]: KeepoutFilter: Received filter mask from /pode3/keepout_filter_mask topic.
+[INFO] [1797398735.797378122] [pode3.planner_server]: Activating plugin GridBased of type NavfnPlanner
+[INFO] [1797398735.800701491] [pode3.planner_server]: Creating bond (planner_server) to lifecycle manager.
+[INFO] [1797398735.903833241] [pode3.lifecycle_manager]: Server planner_server connected with bond.
+[INFO] [1797398735.903880406] [pode3.lifecycle_manager]: [34m[1mManaged nodes are active[0m[0m
+[INFO] [1797398735.903896414] [pode3.lifecycle_manager]: [34m[1mCreating bond timer...[0m[0m
+[INFO] [1797398757.107785800] [pode3.plan_keep]: kept the route: new plan 1.80 m by another way, kept 1.49 m
+[INFO] [1797398758.335253111] [pode3.plan_keep]: changed the route: new plan 1.82 m, old 1.49 m (the kept route is blocked at (0.37, 0.44) cost 99)
+[INFO] [1797398772.050082344] [pode3.plan_keep]: kept the route: new plan 1.30 m by another way, kept 1.42 m
+[WARN] [1797398772.897043808] [pode3.planner_server]: GridBased plugin failed to plan from (0.84, 0.62) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[WARN] [1797398772.897116134] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[INFO] [1797398772.925044654] [pode3.global_costmap.global_costmap]: Received request to clear entirely the global_costmap
+[INFO] [1797398772.929191101] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/costmap_filter_info" topic for filter info...
+[INFO] [1797398772.952948767] [pode3.global_costmap.global_costmap]: KeepoutFilter: Received filter info from /pode3/costmap_filter_info topic.
+[INFO] [1797398772.953007477] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/keepout_filter_mask" topic for filter mask...
+[WARN] [1797398772.965153675] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[WARN] [1797398773.798270726] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.1704 Hz
+[WARN] [1797398774.891258212] [pode3.planner_server]: GridBased plugin failed to plan from (1.06, 0.58) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[WARN] [1797398774.891318071] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[INFO] [1797398774.907018962] [pode3.global_costmap.global_costmap]: Received request to clear entirely the global_costmap
+[INFO] [1797398774.909041357] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/costmap_filter_info" topic for filter info...
+[INFO] [1797398774.920110435] [pode3.global_costmap.global_costmap]: KeepoutFilter: Received filter info from /pode3/costmap_filter_info topic.
+[INFO] [1797398774.920213670] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/keepout_filter_mask" topic for filter mask...
+[WARN] [1797398774.932900544] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[WARN] [1797398775.803814033] [pode3.planner_server]: GridBased plugin failed to plan from (1.17, 0.57) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[WARN] [1797398775.803893335] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[WARN] [1797398775.894001262] [pode3.planner_server]: GridBased plugin failed to plan from (1.18, 0.57) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[WARN] [1797398775.894070104] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[INFO] [1797398775.907920657] [pode3.global_costmap.global_costmap]: Received request to clear entirely the global_costmap
+[INFO] [1797398775.910839791] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/costmap_filter_info" topic for filter info...
+[INFO] [1797398775.922532998] [pode3.global_costmap.global_costmap]: KeepoutFilter: Received filter info from /pode3/costmap_filter_info topic.
+[INFO] [1797398775.922572536] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/keepout_filter_mask" topic for filter mask...
+[WARN] [1797398775.933391590] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[WARN] [1797398776.792101686] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.1499 Hz
+[WARN] [1797398782.892126596] [pode3.planner_server]: GridBased plugin failed to plan from (1.74, 0.41) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[WARN] [1797398782.892191369] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[INFO] [1797398782.909817415] [pode3.global_costmap.global_costmap]: Received request to clear entirely the global_costmap
+[INFO] [1797398782.913112914] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/costmap_filter_info" topic for filter info...
+[INFO] [1797398782.932226448] [pode3.global_costmap.global_costmap]: KeepoutFilter: Received filter info from /pode3/costmap_filter_info topic.
+[INFO] [1797398782.932284126] [pode3.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode3/keepout_filter_mask" topic for filter mask...
+[WARN] [1797398782.943770422] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[WARN] [1797398783.790642563] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.1568 Hz
+[INFO] [1797398784.380058944] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797398784.380068889] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797398784.380147670] [pode3.map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[INFO] [1797398784.380147722] [pode3.costmap_filter_info_server]: Running Nav2 LifecycleNode rcl preshutdown (costmap_filter_info_server)
+[INFO] [1797398784.380201947] [pode3.map_server]: Deactivating
+[INFO] [1797398784.380202141] [pode3.costmap_filter_info_server]: Deactivating
+[INFO] [1797398784.380218231] [pode3.map_server]: Destroying bond (map_server) to lifecycle manager.
+[INFO] [1797398784.380219093] [pode3.costmap_filter_info_server]: Destroying bond (costmap_filter_info_server) to lifecycle manager.
+[INFO] [1797398784.380917655] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797398784.380931286] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797398784.380992058] [pode3.keepout_mask_server]: Running Nav2 LifecycleNode rcl preshutdown (keepout_mask_server)
+[INFO] [1797398784.380995106] [pode3.lifecycle_manager]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager)
+[INFO] [1797398784.381032652] [pode3.lifecycle_manager]: [34m[1mTerminating bond timer...[0m[0m
+[INFO] [1797398784.381039956] [pode3.keepout_mask_server]: Deactivating
+[INFO] [1797398784.381058882] [pode3.keepout_mask_server]: Destroying bond (keepout_mask_server) to lifecycle manager.
+[INFO] [1797398784.382880478] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797398784.382936212] [pode3.planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[INFO] [1797398784.382975021] [pode3.planner_server]: Deactivating
+[INFO] [1797398784.383004643] [pode3.global_costmap.global_costmap]: Deactivating
+[INFO] [1797398784.390452640] [pode3.map_server]: Cleaning up
+[INFO] [1797398784.390460618] [pode3.costmap_filter_info_server]: Cleaning up
+[INFO] [1797398784.390516459] [pode3.map_server]: Destroying bond (map_server) to lifecycle manager.
+[INFO] [1797398784.390524343] [pode3.costmap_filter_info_server]: Destroying bond (costmap_filter_info_server) to lifecycle manager.
+[INFO] [1797398784.391287182] [pode3.keepout_mask_server]: Cleaning up
+[INFO] [1797398784.391356739] [pode3.keepout_mask_server]: Destroying bond (keepout_mask_server) to lifecycle manager.
+[INFO] [1797398784.393084887] [pode3.costmap_filter_info_server]: Destroying
+[INFO] [1797398784.393151675] [pode3.map_server]: Destroying
+[INFO] [1797398784.396931382] [pode3.keepout_mask_server]: Destroying
+[INFO] [1797398784.429626913] [pode3.lifecycle_manager]: Destroying lifecycle_manager
+[INFO] [1797398784.785058796] [pode3.planner_server]: Deactivating plugin GridBased of type NavfnPlanner
+[INFO] [1797398784.785110758] [pode3.planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[INFO] [1797398784.795266232] [pode3.planner_server]: Cleaning up
+[INFO] [1797398784.798765896] [pode3.global_costmap.global_costmap]: Cleaning up
+[INFO] [1797398784.801034447] [pode3.planner_server]: Cleaning up plugin GridBased of type NavfnPlanner
+[INFO] [1797398784.801222521] [pode3.planner_server]: Destroying plugin GridBased of type NavfnPlanner
+[INFO] [1797398784.809539267] [pode3.planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[INFO] [1797398784.813922904] [pode3.global_costmap.global_costmap]: Destroying
+[INFO] [1797398784.816512447] [pode3.planner_server]: Destroying
