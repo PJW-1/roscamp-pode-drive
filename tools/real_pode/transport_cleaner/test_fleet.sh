@@ -57,7 +57,7 @@ sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
-grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
+grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
 sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
@@ -81,7 +81,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u ETA_PROFILE -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u ETA_PROFILE -u FAKE_ARMS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -247,7 +247,7 @@ go nochd DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1 CLEAN_DOCK=true
 check "원본에 clean_home_dock 키가 없으면 CLEAN_DOCK=true 거절" "$(refused nochd && grep -q 'clean_home_dock 키가 없다' <<< "$O" && echo 0 || echo 1)"
 
 # 3e. 12-14 새 관제 스위치: CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED(true|false), CLEAN_WAIT_NEAR_M(0 이상 실수), ETA_PROFILE(rpp|mppi)
-for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED clean_nav2_avoid:CLEAN_NAV2_AVOID; do
+for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED clean_nav2_avoid:CLEAN_NAV2_AVOID clean_trim_parked:CLEAN_TRIM_PARKED; do
   k=${kk%%:*}; E=${kk#*:}
   grep -q "^$k: false" "$root/plain.yaml" || { echo "준비 실패: 원본에 $k: false가 없다"; exit 1; }
   go plain
@@ -365,6 +365,10 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
   check "진짜 load_params: clean_avoid 없이 CLEAN_NAV2_AVOID=true는 거절" "$(refused real && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true CLEAN_NAV2_AVOID=true
   check "진짜 load_params: CLEAN_AVOID와 함께면 받는다(rc $rc)" "$(started && [ "$(key clean_nav2_avoid)" = true ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_SKIP_PARKED=false CLEAN_TRIM_PARKED=true
+  check "진짜 load_params: clean_skip_parked 없이 CLEAN_TRIM_PARKED=true는 거절" "$(refused real && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real CLEAN_SKIP_PARKED=true CLEAN_TRIM_PARKED=true
+  check "진짜 load_params: CLEAN_SKIP_PARKED와 함께면 받는다(rc $rc)" "$(started && [ "$(key clean_trim_parked)" = true ] && echo 0 || echo 1)"
 else
   echo "건너뜀: 진짜 load_params(fleet_core를 import하지 못함)"
 fi
