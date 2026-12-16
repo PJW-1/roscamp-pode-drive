@@ -17,9 +17,11 @@ warnings.filterwarnings("ignore", message=".*httpx.*starlette.testclient.*")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from conftest import revived_hold  # noqa: E402
+from service_bridge.core.db import DbBundle, DbHolder  # noqa: E402
 from service_bridge.core.events import Outgoing  # noqa: E402
 from service_bridge.core.run_mode import RunModeView  # noqa: E402
 from service_bridge.core.snapshot import SERVICE_PAUSED_NOTICE, customer_notice  # noqa: E402
+from service_bridge.tools.seed import seed  # noqa: E402
 from service_bridge.web.app import create_app  # noqa: E402
 from service_bridge.web.hub import Hub  # noqa: E402
 
@@ -36,16 +38,19 @@ class Wake:
         self.count += 1
 
 
-def _make_client(pool, mode, with_run=True):
+def _make_client(pool, mode, with_run=True, holder=None):
+    """holder가 없으면 pool 하나를 그 모드로 쥔 쥐개(브리지 풀 · 웹 풀 같음)."""
     wake = Wake()
     wake_cmd = Wake()
     wake_run = Wake()
-    app = create_app(pool, pool.conninfo, mode, wake, wake_commands=wake_cmd,
-                     wake_run_mode=wake_run)
+    if holder is None:
+        holder = DbHolder.fixed(pool, pool, pool.conninfo, mode=mode)
+    app = create_app(holder, wake, wake_commands=wake_cmd, wake_run_mode=wake_run)
     # 시험 틀은 RUN (브리지가 DB에서 RUN을 읽고 central이 받은 것으로 둔다, 설계 G5)
     if with_run:
         app.state.run_mode.put(RunModeView("RUN", True))
     with TestClient(app) as c:
+        c.holder = holder
         c.wake = wake
         c.wake_cmd = wake_cmd
         c.wake_run = wake_run
@@ -72,6 +77,25 @@ def client(pool):
 @pytest.fixture
 def client_test_mode(pool):
     yield from _make_client(pool, "TEST")
+
+
+@pytest.fixture
+def client2(pool, pool2):
+    """두 DB 쥐개(첫 DB pool = NORMAL로 시작, 둘째 DB pool2 = TEST)를 쥔 클라이언트 (TM-04).
+    c.holder로 바꾸고, c.bundle2가 둘째 묶음이다."""
+    holder = DbHolder.fixed(pool, pool, pool.conninfo, mode="NORMAL",
+                            dsns={"NORMAL": pool.conninfo, "TEST": pool2.conninfo})
+    for c in _make_client(pool, "NORMAL", holder=holder):
+        c.bundle2 = DbBundle(pool2.conninfo, pool2, pool2)
+        yield c
+
+
+@pytest.fixture
+def seeded2(conn2, seeded):
+    """둘째 DB에도 같은 seed. 같은 틀에서 복사했으므로 번호가 첫 DB와 같다."""
+    out = seed(conn2)
+    assert out == seeded
+    return out
 
 
 @pytest.fixture
@@ -1447,3 +1471,126 @@ def test_work_state_omits_close_before_first_read(pool, seeded):
             assert m["data"]["close"] is None
     finally:
         gen.close()
+
+
+# ---- TM-04 웹: 모드는 쥐개에서, 요청 하나는 한 묶음, 리스너 슬롯 · 화면 다시 연결 ----
+def recv_close(ws, timeout=WAIT):
+    """닫힘이 올 때까지 받는다(그 사이 메시지는 버림). 닫힘 코드를 돌려준다."""
+    deadline = time.monotonic() + timeout
+    while True:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise AssertionError("닫힘이 오지 않음")
+        msg = recv_raw(ws, left)
+        if msg["type"] == "websocket.close":
+            return msg["code"]
+
+
+def _switch_to_test(client):
+    """④의 웹 몫을 시험 스레드(= 다른 스레드)에서: 옛 리스너 멈춤 → 묶음 바꿈 → 새 리스너 → 화면 끊기."""
+    port = client.app.state.web_switch
+    port.stop_listener()
+    client.holder.swap("TEST", client.bundle2)
+    port.start_listener(client.bundle2.dsn)
+    port.reset_screens()
+
+
+def _orders_count(c) -> int:
+    return c.execute("SELECT count(*) FROM orders").fetchone()[0]
+
+
+def test_mode_follows_holder(client2, seeded, seeded2):
+    acc = seeded["accounts"]["tester"]
+    with client2.websocket_connect("/ws/admin") as wa, \
+            client2.websocket_connect(f"/ws/customer?account_id={acc}") as wc:
+        assert recv(wa)["data"]["work_state"]["system_mode"] == "NORMAL"
+        recv(wc)
+        client2.holder.swap("TEST", client2.bundle2)
+        # 같은 앱이 묶음을 바꾼 뒤의 요청은 TEST: 고객 주문은 점검 중
+        r = _post(client2, _body(seeded))
+        assert r.status_code == 503 and r.json()["code"] == "MAINTENANCE"
+        assert client2.wake.count == 0
+        # 열린 화면: 관리자 work_state.system_mode TEST, 고객 customer_notice MAINTENANCE
+        assert recv_until(wa, "work_state")["data"]["system_mode"] == "TEST"
+        assert recv_until(wc, "customer_notice")["data"] == {"kind": "MAINTENANCE",
+                                                            "message": "점검 중"}
+    # 새로 붙는 화면 · REST 스냅샷도 TEST
+    with client2.websocket_connect("/ws/admin") as wa:
+        assert recv(wa)["data"]["work_state"]["system_mode"] == "TEST"
+    snap = client2.get("/api/snapshot", params={"view": "customer", "account_id": acc}).json()
+    assert snap["notice"]["kind"] == "MAINTENANCE"
+
+
+def test_request_pinned_across_swap(client2, seeded, seeded2, conn, conn2, monkeypatch):
+    # Review Focus 1: 계정 확인 도중 묶음이 바뀌어도 그 요청은 처음 읽은 DB에서 끝까지 (P7)
+    from service_bridge.web import app as web_app
+    real = web_app.account_exists
+    swapped = []
+
+    def swap_inside(c, account_id):
+        ok = real(c, account_id)
+        if not swapped:
+            client2.holder.swap("TEST", client2.bundle2)
+            swapped.append(True)
+        return ok
+
+    monkeypatch.setattr(web_app, "account_exists", swap_inside)
+    r = _post(client2, _body(seeded))
+    assert swapped and r.status_code == 202, r.json()
+    assert _orders_count(conn) == 1
+    assert _orders_count(conn2) == 0
+    # 바꾼 뒤 새 요청은 TEST
+    assert _post(client2, _body(seeded)).json()["code"] == "MAINTENANCE"
+
+
+def _listen_pids(c) -> set[int]:
+    return {r[0] for r in c.execute(
+        "SELECT pid FROM pg_stat_activity WHERE datname = current_database() "
+        "AND query LIKE 'LISTEN%%'").fetchall()}
+
+
+def test_listener_moves_and_screens_reconnect(client2, seeded, seeded2, conn, conn2):
+    app = client2.app
+    mentos = seeded["products"]["mentos"]
+    # 둘째 DB만 재고가 다르다: 다시 붙은 첫 스냅샷이 어느 DB 것인지 가른다
+    conn2.execute("INSERT INTO stock_ledger (product_id, entry_type, change_qty, reason) "
+                  "VALUES (%s, 'INBOUND', 5, 'REGULAR')", (mentos,))
+    old = app.state.listener_pid
+    assert old in _listen_pids(conn)
+    with client2.websocket_connect("/ws/admin") as wa:
+        recv(wa)
+        _switch_to_test(client2)
+        new = _wait_listener(app, old)
+        assert recv_close(wa) == 1001        # 열린 관리자 화면을 끊음
+    # 새 리스너는 둘째 DB에, 옛 리스너는 첫 DB에서 사라짐
+    assert new in _listen_pids(conn2)
+    deadline = time.monotonic() + WAIT
+    while old in _listen_pids(conn):
+        assert time.monotonic() < deadline, "옛 LISTEN 연결이 남음"
+        time.sleep(0.05)
+    with client2.websocket_connect("/ws/admin") as wa:
+        first = recv(wa)["data"]
+        assert first["work_state"]["system_mode"] == "TEST"
+        qty = {i["product_id"]: i["stock_qty"] for i in first["stock"]["items"]}
+        assert qty[mentos] == 25
+        # 새 리스너로 둘째 DB 알림이 온다(stock_close 알림 → 마감 상태 다시 읽기 → work_state)
+        from service_bridge.core.close import start_close
+        cid = start_close(conn2, seeded["accounts"]["admin"], str(uuid.uuid4()),
+                          switching=False).close_id
+        m = recv_until(wa, "work_state", timeout=5)
+        while m["data"].get("close") is None or m["data"]["close"]["close_id"] != cid:
+            m = recv_until(wa, "work_state", timeout=5)
+
+
+def test_customer_unknown_in_new_db_gets_4404(client2, seeded, seeded2, conn):
+    # 복제 뒤 첫 DB에만 생긴 고객: 전환 뒤 다시 붙으면 모르는 계정(4404)
+    only_normal = conn.execute(
+        "INSERT INTO account (login_id, password_hash, role, name) "
+        "VALUES ('only_normal', 'x', 'USER', 'only_normal') RETURNING account_id").fetchone()[0]
+    path = f"/ws/customer?account_id={only_normal}"
+    with client2.websocket_connect(path) as wc:
+        assert recv(wc)["type"] == "snapshot"
+        _switch_to_test(client2)
+        assert recv_close(wc) == 1001
+    with client2.websocket_connect(path) as wc:
+        assert recv_close(wc) == 4404

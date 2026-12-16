@@ -58,6 +58,51 @@ async def run_listener(dsn: str,
                 pass
 
 
+# ---- 리스너 자리 하나: 모드 전환 때 옛 DB 리스너를 멈추고 새 DB로 다시 띄운다 (TM-04, 설계 3-2) ----
+class ListenerSlot:
+    """run_listener 작업 하나를 쥔다. start · stop은 이벤트 루프 스레드에서만 부른다.
+
+    새로 띄운 리스너의 첫 연결은 on_reconnect를 부르지 않는다(run_listener). 그래서 전환은
+    새 리스너를 띄운 뒤 화면 연결을 모두 끊어, 다시 붙는 화면이 새 DB의 첫 스냅샷을 받게 한다."""
+
+    def __init__(self, on_seq: Callable[[int], Awaitable[None]],
+                 on_reconnect: Callable[[], Awaitable[None]],
+                 on_connect: Callable[[int], None] | None = None,
+                 on_status: Callable[[dict], Awaitable[None]] | None = None):
+        self._on_seq = on_seq
+        self._on_reconnect = on_reconnect
+        self._on_connect = on_connect
+        self._on_status = on_status
+        self._stop: asyncio.Event | None = None
+        self._task: asyncio.Task | None = None
+
+    def start(self, dsn: str) -> None:
+        """새 stop 이벤트로 dsn에 LISTEN을 띄운다. 이미 돌고 있으면 거절(먼저 stop)."""
+        if self._task is not None and not self._task.done():
+            raise RuntimeError("리스너가 이미 돌고 있음(먼저 stop)")
+        self._stop = asyncio.Event()
+        self._task = asyncio.create_task(run_listener(
+            dsn, self._on_seq, self._on_reconnect, self._stop, self._on_connect, self._on_status))
+
+    async def stop(self, timeout: float = 2.0) -> None:
+        """멈춤 신호를 세우고 작업이 끝날 때까지 기다린다. timeout을 넘으면 취소하고 끝나기를 기다린다.
+        돌고 있지 않으면 아무것도 하지 않는다."""
+        task, self._task = self._task, None
+        if task is None:
+            return
+        self._stop.set()
+        try:
+            await asyncio.wait_for(task, timeout)   # 넘으면 wait_for가 취소하고 끝날 때까지 기다림
+        except TimeoutError:
+            log.warning("리스너가 %.1f초 안에 멈추지 않아 취소함", timeout)
+        except asyncio.CancelledError:
+            # 리스너 작업이 따로 취소된 것이면 넘어가고, stop을 부른 쪽이 취소된 것이면 그대로 올린다
+            if asyncio.current_task().cancelling():
+                raise
+        except Exception:
+            log.exception("리스너가 오류로 끝남")
+
+
 async def _handle(payload: str, on_seq: Callable[[int], Awaitable[None]],
                   on_status: Callable[[dict], Awaitable[None]] | None = None) -> None:
     # ---- 사건 하나의 실패는 로그만 남기고 다음 사건으로 (한 건이 전달을 멈추면 안 됨) ----

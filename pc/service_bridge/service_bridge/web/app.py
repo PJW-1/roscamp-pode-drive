@@ -5,6 +5,7 @@ import datetime
 import logging
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -16,7 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.errors import LockNotAvailable, QueryCanceled
-from psycopg_pool import ConnectionPool, PoolTimeout, TooManyRequests
+from psycopg_pool import PoolTimeout, TooManyRequests
 from pydantic import BaseModel, ConfigDict, Field
 
 from service_bridge.core import snapshot
@@ -27,6 +28,7 @@ from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, MISSING_Q
 from service_bridge.core.close import (CloseOk, CountItem, cancel_close, confirm_close,
                                        open_counting, save_counts, start_close)
 from service_bridge.core.close_view import close_counts, read_close_view
+from service_bridge.core.db import DbHolder, DbSnap
 from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
                                         place_order)
 from service_bridge.core.mode_switch import current_switch
@@ -35,7 +37,7 @@ from service_bridge.core.stock import check_outbound, outbound, read_available
 from service_bridge.core.types import (OrderLine, OrderRequest, OutboundRequest, PlaceError,
                                        PlaceOk)
 from service_bridge.web.hub import Client, Hub
-from service_bridge.web.listener import run_listener
+from service_bridge.web.listener import ListenerSlot
 
 log = logging.getLogger("service_bridge.web")
 
@@ -49,6 +51,8 @@ CLOSE_UNKNOWN_ACCOUNT = 4404
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 # 잠금 · 풀 대기 초과, 기다리는 요청 넘침, statement_timeout: 잠시 뒤 다시 보내면 되는 오류 (503 BUSY)
 BUSY_ERRORS = (LockNotAvailable, PoolTimeout, TooManyRequests, QueryCanceled)
+# 전환 절차(다른 스레드)가 이벤트 루프의 일을 기다리는 한도(초). 리스너 멈춤 대기(2초)보다 길게
+WEB_SWITCH_TIMEOUT = 5.0
 
 
 def _now() -> str:
@@ -214,13 +218,33 @@ def _close_reply(res: CloseOk) -> dict:
     return {"close_id": res.close_id, "status": res.status, "run_mode": res.run_mode}
 
 
-def create_app(pool: ConnectionPool, dsn: str, mode: str,
+# ---- 전환 절차가 웹에 시키는 일 셋 (TM-04, 설계 3-2 "알림 연결 · 열린 화면") ----
+@dataclass(frozen=True)
+class WebSwitchPort:
+    """app.state.web_switch. 이벤트 루프 밖 스레드(전환 타이머)에서 부르는 동기 함수들.
+    안에서 이벤트 루프에 넘기고 끝날 때까지(WEB_SWITCH_TIMEOUT초) 기다린다. 넘으면 TimeoutError.
+    순서는 부르는 쪽이 지킨다: stop_listener → 묶음 바꿈 → start_listener → reset_screens."""
+    stop_listener: Callable[[], None]       # 옛 DB 리스너를 멈추고 끝날 때까지 기다림
+    start_listener: Callable[[str], None]   # 그 DSN으로 새 리스너
+    reset_screens: Callable[[], None]       # 마감 · 재고 다시 읽기를 걸고 열린 화면 연결을 모두 끊음
+
+
+def create_app(db: DbHolder,
                wake_dispatch: Callable[[], None],
                wake_commands: Callable[[], None] = lambda: None,
                wake_run_mode: Callable[[], None] = lambda: None) -> FastAPI:
-    """pool: 웹 전용 동기 풀(브리지 풀과 따로). dsn: LISTEN 전용 연결 주소.
-    mode: NORMAL · TEST. wake_dispatch: 브리지 넘기기 깨우기(어느 스레드에서 불러도 됨).
+    """db: 시작된 쥐개. 웹은 묶음의 web_pool(웹 전용 동기 풀)과 dsn(LISTEN 전용 연결 주소),
+    모드(NORMAL · TEST)를 여기서 읽는다(TM-04). 요청 하나는 처음에 db.current()를 한 번 읽고
+    그 값만 쓴다(P7). 스냅샷 만들기 · ticker · 재고 · 마감 일꾼 · 사건 읽기는 부를 때마다 읽는다.
+    wake_dispatch: 브리지 넘기기 깨우기(어느 스레드에서 불러도 됨).
     wake_commands: 관리 명령 보내기 깨우기(같음). wake_run_mode: 작업 모드 보내기 깨우기(같음)."""
+
+    def _mode() -> str:
+        return db.current().mode
+
+    def _web_pool():
+        return db.current().bundle.web_pool
+
     robots = LatestBox([])
     # 브리지가 /central/state를 한 번도 못 받은 동안은 LOST (central_watch.VIEW_LOST)
     central = LatestBox("LOST")
@@ -231,15 +255,19 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     close = LatestBox(_UNKNOWN)
 
     # ---- 첫 메시지 만들기 (DB 읽기는 스레드로) ----
-    def _customer_snapshot(account_id: int) -> dict:
-        with pool.connection() as conn:
-            return snapshot.customer_snapshot(conn, account_id, mode,
+    # snap: 요청이 처음 읽은 값(REST). 없으면 지금 값(WS 첫 메시지 · 다시 보내기)
+    def _customer_snapshot(account_id: int, snap: DbSnap | None = None) -> dict:
+        snap = snap or db.current()
+        with snap.bundle.web_pool.connection() as conn:
+            return snapshot.customer_snapshot(conn, account_id, snap.mode,
                                               run_mode.latest().run_mode)
 
-    def _admin_snapshot(latest: list[dict], central_view: str, run_view: RunModeView) -> dict:
+    def _admin_snapshot(latest: list[dict], central_view: str, run_view: RunModeView,
+                        snap: DbSnap | None = None) -> dict:
         # 마감 단계 · 실사 저장 상태는 메모리 상자가 아니라 DB에서 읽는다(재접속 · 재시작 뒤 복원)
-        with pool.connection() as conn:
-            return snapshot.admin_snapshot(conn, mode, latest, central_view, run_view,
+        snap = snap or db.current()
+        with snap.bundle.web_pool.connection() as conn:
+            return snapshot.admin_snapshot(conn, snap.mode, latest, central_view, run_view,
                                            read_close_view(conn), close_counts(conn))
 
     async def build_snapshot(client: Client) -> list[dict]:
@@ -263,7 +291,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     stock_push = {"dirty": False, "task": None, "sent": None, "closing": False}
 
     def _read_stock() -> dict:
-        with pool.connection() as conn:
+        with _web_pool().connection() as conn:
             return snapshot.stock(conn)
 
     async def _stock_worker() -> None:
@@ -299,7 +327,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     close_push = {"dirty": False, "task": None, "sent": _UNKNOWN, "closing": False}
 
     def _read_close() -> dict | None:
-        with pool.connection() as conn:
+        with _web_pool().connection() as conn:
             return read_close_view(conn)
 
     async def _close_worker() -> None:
@@ -337,7 +365,8 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
 
     # ---- LISTEN이 받은 사건 하나: 읽기 → 나누기 → 보내기 ----
     def _read(seq: int):
-        with pool.connection() as conn:
+        # 리스너가 붙은 DB = 지금 묶음의 DB(전환은 리스너를 멈춘 뒤 묶음을 바꾼다)
+        with _web_pool().connection() as conn:
             return read_event(conn, seq)
 
     async def on_seq(seq: int) -> None:
@@ -372,11 +401,15 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     def on_connect(pid: int) -> None:
         app.state.listener_pid = pid
 
+    # 리스너 자리 하나: 켤 때 지금 묶음 DB로 띄우고, 전환 때 옮긴다(web_switch)
+    listener = ListenerSlot(on_seq, on_reconnect, on_connect, on_status)
+
     # ---- robots · work_state: 0.2초마다, 바뀌었을 때만 관리자에게 ----
     async def robots_ticker() -> None:
         sent, sent_central, sent_run = robots.version, central.version, run_mode.version
         sent_close = close.version
-        sent_notice = snapshot.customer_notice(mode, run_mode.latest().run_mode)
+        sent_mode = _mode()
+        sent_notice = snapshot.customer_notice(sent_mode, run_mode.latest().run_mode)
         recheck_every = max(1, round(CLOSE_RECHECK_PERIOD / ROBOTS_PERIOD))
         ticks = 0
         while True:
@@ -391,11 +424,13 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
                 sent = robots.version
                 out.append(Outgoing("admin", None, envelope(
                     "robots", {"robots": robots.latest()}, _now())))
+            mode = _mode()
             if (central.version != sent_central or run_mode.version != sent_run
-                    or close.version != sent_close):
-                # central 상태 · 작업 모드 · 마감 상태가 바뀜: work_state를 다시 보낸다
-                # (재시작 설계 6.4, 로드맵 #9, 7회차 C-13)
+                    or close.version != sent_close or mode != sent_mode):
+                # central 상태 · 작업 모드 · 마감 상태 · 운영 모드가 바뀜: work_state를 다시 보낸다
+                # (재시작 설계 6.4, 로드맵 #9, 7회차 C-13, TM-04)
                 sent_central, sent_run, sent_close = central.version, run_mode.version, close.version
+                sent_mode = mode
                 view = close.latest()
                 state = snapshot.work_state(mode, central.latest(), run_mode.latest(),
                                             None if view is _UNKNOWN else view)
@@ -411,31 +446,73 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             if out:
                 await hub.deliver(out)
 
+    # ---- 전환 절차가 부르는 웹 쪽 일 (app.state.web_switch) ----
+    loop_box: dict = {"loop": None}   # lifespan 동안의 이벤트 루프
+
+    def _on_loop(make_coro):
+        """이벤트 루프에서 make_coro()를 돌리고 끝날 때까지 기다린다(다른 스레드 전용)."""
+        loop = loop_box["loop"]
+        if loop is None:
+            raise RuntimeError("웹이 켜져 있지 않음")
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            raise RuntimeError("web_switch는 이벤트 루프 밖 스레드에서 부른다(기다리면 멈춤)")
+        fut = asyncio.run_coroutine_threadsafe(make_coro(), loop)
+        try:
+            return fut.result(timeout=WEB_SWITCH_TIMEOUT)
+        except TimeoutError:
+            fut.cancel()   # 늦게 끝나 순서가 뒤섞이지 않게
+            raise
+
+    async def _stop_listener() -> None:
+        await listener.stop()
+
+    async def _start_listener(new_dsn: str) -> None:
+        listener.start(new_dsn)
+
+    async def _reset_screens() -> None:
+        # 새 DB 값으로 마감 상자 · 재고를 다시 채우고(지난번 마감 값과 같아도 work_state가 다시 나가게
+        # "모름"으로 되돌림), 열린 화면을 모두 끊는다. 새 리스너의 첫 연결은 스냅샷을 다시 보내지 않으므로
+        # 화면은 다시 붙으면서 새 DB의 첫 스냅샷을 받는다(설계 3-2)
+        close_push["sent"] = _UNKNOWN
+        request_close()
+        request_stock()
+        hub.close_all()
+
+    def stop_listener() -> None:
+        _on_loop(_stop_listener)
+
+    def start_listener(new_dsn: str) -> None:
+        _on_loop(lambda: _start_listener(new_dsn))
+
+    def reset_screens() -> None:
+        _on_loop(_reset_screens)
+
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
-        robots.bind(asyncio.get_running_loop())
-        central.bind(asyncio.get_running_loop())
-        run_mode.bind(asyncio.get_running_loop())
-        close.bind(asyncio.get_running_loop())
-        stop = asyncio.Event()
-        listener = asyncio.create_task(
-            run_listener(dsn, on_seq, on_reconnect, stop, on_connect, on_status))
+        loop = asyncio.get_running_loop()
+        robots.bind(loop)
+        central.bind(loop)
+        run_mode.bind(loop)
+        close.bind(loop)
+        listener.start(db.current().bundle.dsn)
         ticker = asyncio.create_task(robots_ticker())
+        loop_box["loop"] = loop
         # 켜질 때 마감 상태를 DB에서 한 번 읽는다(브리지 재시작 뒤 work_state가 null로 가지 않게)
         request_close()
         try:
             yield
         finally:
-            stop.set()
+            loop_box["loop"] = None
             # 끝내는 동안 들어온 사건 · 접수가 새 stock 일꾼을 띄우지 않게 먼저 막는다
             stock_push["closing"] = True
             close_push["closing"] = True
             hub.close_all()
             ticker.cancel()
-            try:
-                await asyncio.wait_for(listener, 2)
-            except (TimeoutError, asyncio.CancelledError):
-                pass
+            await listener.stop(2.0)
             # 리스너가 멈춘 뒤 남은 일꾼을 거둔다
             for pending in (stock_push["task"], close_push["task"]):
                 if pending is not None:
@@ -454,6 +531,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     app.state.close = close
     app.state.hub = hub
     app.state.listener_pid = None
+    app.state.web_switch = WebSwitchPort(stop_listener, start_listener, reset_screens)
 
     # ---- 오류 답 모양 맞추기 ----
     @app.exception_handler(ApiError)
@@ -469,7 +547,10 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     @app.post("/api/orders", status_code=202)
     def post_order(body: _OrderBody,
                    idempotency_key: str | None = Header(default=None)):
-        if mode == "TEST":
+        # 모드 확인 · 계정 확인 · 기록이 모두 이 값 하나로(P7): 도중에 묶음이 바뀌어도 출발 DB에서 끝냄
+        snap = db.current()
+        pool = snap.bundle.web_pool
+        if snap.mode == "TEST":
             raise ApiError(PlaceError(503, "MAINTENANCE", "점검 중"))
         req = OrderRequest(body.account_id,
                            tuple(OrderLine(i.product_id, i.qty) for i in body.items))
@@ -546,6 +627,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
             raise ApiError(PlaceError(400, "BAD_REQUEST", "reinstate는 basket(EMPTY · NONE)이 필요"))
         if command != "reinstate" and body.basket is not None:
             raise ApiError(PlaceError(400, "BAD_REQUEST", "basket은 reinstate에만 쓴다"))
+        pool = db.current().bundle.web_pool
         try:
             with pool.connection() as conn:
                 current_account(conn, body.account_id, ADMIN_ROLES)
@@ -577,6 +659,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         if body.mode not in RUN_MODES:
             raise ApiError(PlaceError(400, "BAD_REQUEST", "mode는 RUN · PAUSE 중 하나",
                                       {"mode": body.mode}))
+        pool = db.current().bundle.web_pool
         try:
             with pool.connection() as conn:
                 current_account(conn, body.account_id, ADMIN_ROLES)
@@ -598,15 +681,17 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     # ---- 재고 마감 API 다섯 (7회차 C-13, 명세 3.1) ----
     # 공통: 시험 모드면 처음에 409 TEST_MODE, Idempotency-Key UUID 필수, ADMIN · DEV만, 잠금 대기 초과 503 BUSY.
     # 웹은 ROS를 부르지 않는다. 새로 쓴 요청만 작업 모드 보내기를 깨우고(시작 · 확정 · 취소) 마감 상태를 다시 읽는다
-    def _close_gate(key: str | None) -> None:
+    # 마감 요청은 처음에 snap = db.current()를 한 번 읽어 _close_gate · _close_run에 넘긴다(P7)
+    def _close_gate(snap: DbSnap, key: str | None) -> None:
         # 시험 모드 거절이 가장 먼저(C-9), 그다음 요청 키
-        if mode == "TEST":
+        if snap.mode == "TEST":
             raise ApiError(PlaceError(409, "TEST_MODE", "시험 모드에서는 마감할 수 없음"))
         error = check_key(key)
         if error:
             raise ApiError(error)
 
-    def _close_run(account_id: int, run: Callable[[psycopg.Connection], object]):
+    def _close_run(snap: DbSnap, account_id: int, run: Callable[[psycopg.Connection], object]):
+        pool = snap.bundle.web_pool
         try:
             with pool.connection() as conn:
                 current_account(conn, account_id, ADMIN_ROLES)
@@ -631,8 +716,9 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     @app.post("/api/admin/close", status_code=202)
     def post_close(body: _CloseBody, idempotency_key: str | None = Header(default=None)):
         # 모드 전환 중이면 core가 409 CLOSE_BLOCKED MODE_SWITCHING
-        _close_gate(idempotency_key)
-        res = _close_run(body.account_id, lambda conn: start_close(
+        snap = db.current()
+        _close_gate(snap, idempotency_key)
+        res = _close_run(snap, body.account_id, lambda conn: start_close(
             conn, body.account_id, idempotency_key, switching=current_switch() is not None))
         _after_close(res, run_mode_changed=True)
         return _close_reply(res)
@@ -640,8 +726,9 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     @app.post("/api/admin/close/{close_id}/counting", status_code=202)
     def post_close_counting(close_id: int, body: _CloseBody,
                             idempotency_key: str | None = Header(default=None)):
-        _close_gate(idempotency_key)
-        res = _close_run(body.account_id, lambda conn: open_counting(
+        snap = db.current()
+        _close_gate(snap, idempotency_key)
+        res = _close_run(snap, body.account_id, lambda conn: open_counting(
             conn, close_id, body.account_id, idempotency_key))
         _after_close(res, run_mode_changed=False)
         return _close_reply(res)
@@ -649,9 +736,10 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     @app.put("/api/admin/close/{close_id}/counts", status_code=202)
     def put_close_counts(close_id: int, body: _CountsBody,
                          idempotency_key: str | None = Header(default=None)):
-        _close_gate(idempotency_key)
+        snap = db.current()
+        _close_gate(snap, idempotency_key)
         items = _count_items(body.items)
-        res = _close_run(body.account_id, lambda conn: save_counts(
+        res = _close_run(snap, body.account_id, lambda conn: save_counts(
             conn, close_id, body.account_id, idempotency_key, items))
         _after_close(res, run_mode_changed=False)
         return {"items": list(res.items)}
@@ -659,11 +747,12 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     @app.post("/api/admin/close/{close_id}/confirm", status_code=202)
     def post_close_confirm(close_id: int, body: _ConfirmBody,
                            idempotency_key: str | None = Header(default=None)):
-        _close_gate(idempotency_key)
+        snap = db.current()
+        _close_gate(snap, idempotency_key)
         resolutions = {a.alert_id: a.resolution for a in body.alerts}
         if len(resolutions) != len(body.alerts):
             raise ApiError(PlaceError(400, "BAD_REQUEST", "같은 알림이 두 번 있음"))
-        res = _close_run(body.account_id, lambda conn: confirm_close(
+        res = _close_run(snap, body.account_id, lambda conn: confirm_close(
             conn, close_id, body.account_id, idempotency_key, resolutions))
         # 재고가 조정됐다: 관리자 · 고객에 stock을 다시 보낸다
         _after_close(res, run_mode_changed=True, stock_changed=True)
@@ -673,8 +762,9 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     @app.post("/api/admin/close/{close_id}/cancel", status_code=202)
     def post_close_cancel(close_id: int, body: _CancelBody,
                           idempotency_key: str | None = Header(default=None)):
-        _close_gate(idempotency_key)
-        res = _close_run(body.account_id, lambda conn: cancel_close(
+        snap = db.current()
+        _close_gate(snap, idempotency_key)
+        res = _close_run(snap, body.account_id, lambda conn: cancel_close(
             conn, close_id, body.account_id, idempotency_key, body.note))
         _after_close(res, run_mode_changed=True)
         return _close_reply(res)
@@ -692,6 +782,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         error = check_outbound(req)
         if error:
             raise ApiError(error)
+        pool = db.current().bundle.web_pool
         try:
             with pool.connection() as conn:
                 current_account(conn, body.account_id, ADMIN_ROLES)
@@ -711,7 +802,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     @app.get("/api/admin/stock/available")
     def get_stock_available(product_id: int):
         # 반출 창이 다시 읽을 때. 화면 표시용이라 잠그지 않는다
-        with pool.connection() as conn:
+        with _web_pool().connection() as conn:
             view = read_available(conn, product_id)
         if view is None:
             raise ApiError(PlaceError(404, "UNKNOWN_PRODUCT", "모르는 상품",
@@ -720,7 +811,7 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
 
     @app.get("/api/admin/commands/{request_id}")
     def get_admin_command(request_id: str):
-        with pool.connection() as conn:
+        with _web_pool().connection() as conn:
             view = read_command(conn, request_id)
         if view is None:
             raise ApiError(PlaceError(404, "UNKNOWN_REQUEST", "모르는 요청"))
@@ -729,12 +820,13 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
     # ---- GET /api/snapshot (설계 5.5) ----
     @app.get("/api/snapshot")
     def get_snapshot(view: str, account_id: int | None = None):
+        snap = db.current()
         if view == "customer":
-            with pool.connection() as conn:
+            with snap.bundle.web_pool.connection() as conn:
                 acc = current_account(conn, account_id)
-            return _customer_snapshot(acc)
+            return _customer_snapshot(acc, snap)
         if view == "admin":
-            return _admin_snapshot(robots.latest(), central.latest(), run_mode.latest())
+            return _admin_snapshot(robots.latest(), central.latest(), run_mode.latest(), snap)
         raise ApiError(PlaceError(400, "BAD_REQUEST", "view는 customer · admin 중 하나",
                                   {"view": view}))
 
@@ -749,7 +841,8 @@ def create_app(pool: ConnectionPool, dsn: str, mode: str,
         await ws.accept()
 
         def check() -> int:
-            with pool.connection() as conn:
+            # 전환 뒤 다시 붙으면 새 DB에서 본다: 새 DB에 없는 고객은 4404 (설계 3-2)
+            with _web_pool().connection() as conn:
                 return current_account(conn, account_id)
 
         try:

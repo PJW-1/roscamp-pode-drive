@@ -46,9 +46,8 @@ def build(db: DbHolder, **node_kwargs) -> tuple[BridgeNode, FastAPI]:
 
     node = BridgeNode(db, on_robots=on_robots, on_central=on_central,
                       on_run_mode=on_run_mode, **node_kwargs)
-    # 웹은 아직 켤 때 묶음 하나를 받는다(쥐개로 바꾸는 일은 TM-04 웹 쪽)
-    bundle = db.current().bundle
-    app = create_app(bundle.web_pool, bundle.dsn, node.mode, node.wake_dispatch,
+    # 웹도 쥐개를 받는다: 요청마다 지금 묶음 · 모드를 한 번 읽는다(TM-04)
+    app = create_app(db, node.wake_dispatch,
                      wake_commands=node.wake_commands, wake_run_mode=node.wake_run_mode)
     holder["app"] = app
     return node, app
