@@ -1,0 +1,28 @@
+Starting >>> fleet_interfaces
+Starting >>> pode_aisle_first
+Finished <<< fleet_interfaces [8.32s]
+Starting >>> pode_peer_obstacles
+Finished <<< pode_aisle_first [14.0s]
+Starting >>> pode_plan_keep
+Finished <<< pode_peer_obstacles [9.56s]
+Starting >>> pode_scan_filter
+Finished <<< pode_plan_keep [9.42s]
+Starting >>> pode_timing_shim
+Finished <<< pode_timing_shim [1.28s]
+Starting >>> pode_avoidance
+Finished <<< pode_scan_filter [9.64s]
+Starting >>> pode_cmd_watchdog
+Finished <<< pode_cmd_watchdog [0.87s]
+Starting >>> pode_pose_relay
+Finished <<< pode_pose_relay [4.10s]
+Starting >>> pode_delay_comp
+Finished <<< pode_delay_comp [1.15s]
+Starting >>> pode_dock
+Finished <<< pode_avoidance [10.8s]
+Starting >>> pode_fsm
+Finished <<< pode_dock [9.50s]
+Starting >>> pode_nav_config
+Finished <<< pode_nav_config [0.53s]
+Finished <<< pode_fsm [9.81s]
+
+Summary: 13 packages finished [47.1s]
