@@ -963,6 +963,9 @@ export function unsavedRows(drafts) {
   return Object.values(drafts || {}).filter(d => d.touched).length;
 }
 
+// 마감 중에는 반출 창을 열지 않음 (장부 수량이 비치지 않게). 서버도 같은 범위에서 반출을 거절함
+export function outboundAllowed(s) { return !closing(s); }
+
 // 실사가 열려 있고 저장 안 한 줄이 있으면 새로고침 · 탭 닫기 때 경고
 export function leaveWarning(s, drafts) {
   return closing(s) && unsavedRows(drafts) >= 1;

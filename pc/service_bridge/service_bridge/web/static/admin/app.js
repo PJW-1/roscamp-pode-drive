@@ -8,7 +8,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
+  closeView, outboundAllowed, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "./state.js";
@@ -162,8 +162,10 @@ async function checkCommand(key, requestId) {
 function setState(next) {
   const prev = s;
   s = next;
+  // 마감 중이면 대기열을 먼저 비우고(closeOutbound가 다음 창을 열지 않게) 열린 창을 닫음
+  if (!outboundAllowed(s)) { obQueue.length = 0; if (ob) closeOutbound(); }
   render();
-  if (accountId !== null) for (const x of outboundToOpen(prev, s)) openOutbound(x);
+  if (outboundAllowed(s) && accountId !== null) for (const x of outboundToOpen(prev, s)) openOutbound(x);
 }
 
 // 202나 확정 거절(4xx)이면 창을 닫고, 망 오류 · 503이면 창을 열어 둔 채 같은 키로 다시 보내게 함.
@@ -205,6 +207,7 @@ let ob = null;
 const obQueue = [];   // 창이 열려 있는 동안 받아들여진 다른 [보충 불가]
 
 function openOutbound({ tripId, sentMissing }) {
+  if (!outboundAllowed(s)) return;   // 마감 중에는 열지 않음
   if (ob) { obQueue.push({ tripId, sentMissing }); return; }
   ob = { tripId: tripId || null, sentMissing: sentMissing || null, inputs: [], note: "", available: {},
     done: [], locked: [], keys: [], results: [], openedAt: Date.now(), timer: null, reading: false, readFailed: false, sending: false };
@@ -975,7 +978,7 @@ function render() {
   refreshTest();     // 확인 창이 열려 있으면 새 로봇 줄로 지금 값을 다시 셈
 
   $("stock").textContent = stockText(s);
-  $("stock-out").hidden = !gotState || !s.products.length || accountId === null;
+  $("stock-out").hidden = !gotState || !s.products.length || accountId === null || !outboundAllowed(s);
   renderClose();
   refreshDialog();   // 창이 열려 있으면 새 상태로 켜짐 · "보낸 뒤" 글을 다시 셈
   refreshOutbound(); // 반출 창: trip_changed로 뺀 수가 반영되면 가용을 다시 읽고 등록을 켬(R4)

@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, outboundAllowed,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -1646,4 +1646,14 @@ test("close: leaveWarning", () => {
   eq(leaveWarning(st("COUNTING"), d(1)), true);
   eq(leaveWarning(st("WAITING"), d(1)), true);
   eq(leaveWarning(st("CONFIRMED"), d(1)), false);
+});
+
+test("close: outboundAllowed", () => {
+  const st = (phase) => ({ close: phase ? { close_id: 5, phase } : null });
+  eq(outboundAllowed(st(null)), true);
+  eq(outboundAllowed(st("WAIT_HOLD")), false);
+  eq(outboundAllowed(st("WAITING")), false);
+  eq(outboundAllowed(st("COUNTING")), false);
+  eq(outboundAllowed(st("CONFIRMED")), true);
+  eq(outboundAllowed(st("CANCELLED")), true);
 });
