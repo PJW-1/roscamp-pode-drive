@@ -987,6 +987,12 @@ export function savedCountsFor(s, closeId) {
   return s.closeCountsFor === closeId ? s.closeCounts : [];
 }
 
+// 표를 저장값으로 한 번 더 채워야 하는가: 이 마감의 스냅샷이 반영됐는데 아직 그 번호로 채운 적이 없을 때
+// (표가 스냅샷보다 먼저 만들어진 경우). 저장이 0줄이어도 스냅샷이 반영됐으면 이미 채운 것으로 봄
+export function needsRefill(refilledFor, closeId, closeCountsFor) {
+  return refilledFor !== closeId && closeCountsFor === closeId;
+}
+
 // 새로고침 · 다시 연결 뒤 입력 칸을 저장값으로 채움. 손댄 칸은 덮지 않고, 손댐 표시는 바꾸지 않음
 // (다시 채운 수량은 qtyTouched false: 사유만 고쳐 저장할 때 counted_qty가 실려 장부 시점이 다시 찍히면 안 됨)
 export function refillDraft(d, saved) {

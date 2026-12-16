@@ -8,7 +8,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, refillDraft, sentFields, settleSaved, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "./state.js";
@@ -854,8 +854,8 @@ function renderClose() {
     if (key !== cl.tableKey) {
       cl.drafts = keepDrafts(cl.drafts, cl.tableClose, c.close_id);   // 새 마감이면 앞 마감 입력을 버림
       cl.tableClose = c.close_id; cl.tableKey = key; buildCountRows(c.close_id);
-      cl.refilledFor = savedCountsFor(s, c.close_id).length ? c.close_id : null;
-    } else if (cl.refilledFor !== c.close_id && s.closeCountsFor === c.close_id) {
+      cl.refilledFor = s.closeCountsFor === c.close_id ? c.close_id : null;
+    } else if (needsRefill(cl.refilledFor, c.close_id, s.closeCountsFor)) {
       buildCountRows(c.close_id);   // 표가 스냅샷보다 먼저 만들어졌으면 저장값으로 한 번 더 채움
       cl.refilledFor = c.close_id;
     }

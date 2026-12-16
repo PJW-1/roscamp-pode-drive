@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, refillDraft, sentFields, settleSaved, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -1618,4 +1618,14 @@ test("close: settleSaved 저장 중에 수량을 고친 줄", () => {
   const out = settleSaved(drafts, sent);
   eq([out[1].qtyTouched, out[1].pairTouched, out[1].touched], [true, false, true]);
   eq(countPayload([{ product_id: 1, ...out[1] }]).items[0].counted_qty, 4);
+});
+test("close: needsRefill", () => {
+  // 저장 0줄인 이 마감의 스냅샷이 온 뒤 표를 만들면(refilledFor = 5) 다시 채우지 않음
+  eq(needsRefill(5, 5, 5), false);
+  // 표가 스냅샷보다 먼저 만들어졌다가(refilledFor null) 스냅샷이 오면 채움, 채운 뒤에는 다시 안 함
+  eq(needsRefill(null, 5, null), false);
+  eq(needsRefill(null, 5, 5), true);
+  eq(needsRefill(5, 5, 5), false);
+  // 다른 마감 번호의 스냅샷이면 채우지 않음
+  eq(needsRefill(null, 6, 5), false);
 });
