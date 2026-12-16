@@ -330,9 +330,14 @@ test("admin: 스냅샷 알림 최근 순", () => {
   eq(a.map(x => x.tone), ["ok", "bad", "warn", "ok"]);
   ok(a[1].text.length > 0 && a[1].text !== "m3");
   eq(a[1].raw, "m3");
-  eq(a[1].at, alertTimeText("2026-12-02T11:00:00+09:00", new Date()));
-  eq(alertItems(s, new Date(2026, 11, 2, 23, 0, 0))[0].at.length, 8);   // 같은 날이면 시:분:초
   eq(alertItems(applyMessage(initialState(), snap({}))), []);
+});
+
+test("admin: 알림 시각은 짧게 (같은 날 시:분:초, 다른 날 월-일 시:분)", () => {
+  const mk = (d) => applyMessage(initialState(), snap({ alerts: [al(1, "LOW_STOCK", d.toISOString())] }));
+  const at = new Date(2026, 11, 2, 11, 0, 0);
+  eq(alertItems(mk(at), new Date(2026, 11, 2, 23, 0, 0))[0].at, "11:00:00");
+  eq(alertItems(mk(at), new Date(2026, 11, 3, 9, 0, 0))[0].at, "12-02 11:00");
 });
 
 test("admin: alert_raised 위에 더함 · 같은 번호 무시", () => {

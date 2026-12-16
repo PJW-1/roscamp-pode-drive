@@ -371,11 +371,11 @@ export function alertBodyText(alert, products = []) {
   const id = alert.robot_id || null;
   if (alert.code === "ROBOT_ISOLATED") {
     const zones = parseHolds(alert.message);
-    const forced = typeof alert.message === "string" && /\bFORCED\b/.test(alert.message);
+    const forced = typeof alert.message === "string" && alert.message.includes("FORCED");
     let t = `${id ? `${id}가` : "로봇이"} 멈춰 운행에서 빠졌습니다.`;
     if (zones && zones.length) t += ` 쥔 구역: ${zoneText(zones)}.`;
     t += " 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요.";
-    return forced && zones ? t + " (시험 강제 입력)" : t;
+    return forced ? t + " (시험 강제 입력)" : t;
   }
   if (Object.hasOwn(ALERT_BODY, alert.code)) return ALERT_BODY[alert.code](alert, robotPhrase(id), productPhrase(products));
   return id ? `${id} · ${alertCodeText(alert.code)}` : alertCodeText(alert.code);

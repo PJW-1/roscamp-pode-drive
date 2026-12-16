@@ -200,6 +200,10 @@ test("words: 알림 본문 - 격리", () => {
   eq(alertBodyText(a), "pode1가 멈춰 운행에서 빠졌습니다. 쥔 구역: 복도(HALL). 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요. (시험 강제 입력)");
   eq(alertBodyText({ ...a, message: "ROBOT_ERROR; holds [oops" }), "pode1가 멈춰 운행에서 빠졌습니다. 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요.");
 });
+test("words: 알림 본문 - 강제 입력은 구역을 못 읽어도 표시", () => {
+  const a = { code: "ROBOT_ISOLATED", robot_id: "pode1", message: "ROBOT_ERROR (FORCED); holds [oops" };
+  eq(alertBodyText(a), "pode1가 멈춰 운행에서 빠졌습니다. 현장을 확인한 뒤 [운행 복귀 확인]을 누르세요. (시험 강제 입력)");
+});
 test("words: 알림 본문 - 늦은 명령 결과 · 모르는 코드", () => {
   eq(alertBodyText({ code: "LATE_COMMAND_RESULT", robot_id: "pode1", message: "x" }), "pode1에 보낸 관리 명령의 결과가 늦게 왔습니다. 화면에서 이미 처리했으면 닫아도 됩니다.");
   eq(alertBodyText({ code: "LATE_COMMAND_RESULT", robot_id: null, message: "x" }), "관리 명령의 결과가 늦게 왔습니다. 화면에서 이미 처리했으면 닫아도 됩니다.");
