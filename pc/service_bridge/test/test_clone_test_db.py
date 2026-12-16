@@ -144,9 +144,8 @@ def test_prepare_test_orders_t_prefix_and_pause(test_db, monkeypatch, capsys):
         today = c.execute("SELECT to_char(current_date, 'YYYYMMDD')").fetchone()[0]
     monkeypatch.delenv("IPONIC_DB_DSN", raising=False)
     monkeypatch.setenv("IPONIC_DB_DSN_TEST", dsn)
-    pid = seeded["products"]["mentos"]
     assert prepare_test_orders.main(
-        ["--account", str(seeded["account_id"]), "--items", f"{pid}:1", "--count", "2"]) == 0
+        ["--account", str(seeded["account_id"]), "--items", "mentos:1", "--count", "2"]) == 0
     out = capsys.readouterr().out
     assert f"T-{today}-0001-1" in out and f"T-{today}-0002-1" in out
     with psycopg.connect(dsn, autocommit=True) as c:
@@ -212,9 +211,81 @@ def test_prepare_unknown_account_still_pauses(test_db, monkeypatch, capsys):
         assert c.execute("SELECT run_mode FROM run_state").fetchone()[0] == "RUN"
     monkeypatch.delenv("IPONIC_DB_DSN", raising=False)
     monkeypatch.setenv("IPONIC_DB_DSN_TEST", dsn)
-    pid = seeded["products"]["mentos"]
-    assert prepare_test_orders.main(["--account", "99999", "--items", f"{pid}:1"]) == 1
+    assert prepare_test_orders.main(["--account", "99999", "--items", "mentos:1"]) == 1
     assert "UNKNOWN_ACCOUNT" in capsys.readouterr().err
     with psycopg.connect(dsn, autocommit=True) as c:
         assert c.execute("SELECT run_mode, updated_by FROM run_state").fetchone() == ("PAUSE", None)
         assert c.execute("SELECT count(*) FROM admin_action").fetchone()[0] == 0
+
+
+# ---- 시험 주문 상품을 코드 · 이름으로 (C-15 보완) ----
+def _prep_env(test_db, monkeypatch):
+    dsn = _dsn(test_db)
+    with psycopg.connect(dsn, autocommit=True) as c:
+        seeded = seed(c)
+    monkeypatch.delenv("IPONIC_DB_DSN", raising=False)
+    monkeypatch.setenv("IPONIC_DB_DSN_TEST", dsn)
+    return dsn, seeded
+
+
+def _run_mode(dsn):
+    with psycopg.connect(dsn, autocommit=True) as c:
+        return c.execute("SELECT run_mode FROM run_state").fetchone()[0]
+
+
+def _order_count(dsn):
+    with psycopg.connect(dsn, autocommit=True) as c:
+        return c.execute("SELECT count(*) FROM orders WHERE order_id LIKE 'T-%'").fetchone()[0]
+
+
+def test_prepare_by_name_t_prefix_and_pause(test_db, monkeypatch, capsys):
+    import re
+
+    from service_bridge.tools import prepare_test_orders
+    dsn, seeded = _prep_env(test_db, monkeypatch)
+    assert prepare_test_orders.main(
+        ["--account", str(seeded["account_id"]), "--items", "mygummy:2,참붕어빵:1"]) == 0
+    out = capsys.readouterr().out
+    assert re.search(r"prepare_test_orders: 주문 T-\d{8}-0001 운반 건 T-\d{8}-0001-1 "
+                     r"\(과즙팡 비타민 마이구미 2 · 참붕어빵 1\)", out), out
+    assert _order_count(dsn) == 1
+    assert _run_mode(dsn) == "PAUSE"
+
+
+def test_prepare_name_ignores_space_and_case(test_db, monkeypatch):
+    from service_bridge.tools import prepare_test_orders
+    dsn, seeded = _prep_env(test_db, monkeypatch)
+    assert prepare_test_orders.main(
+        ["--account", str(seeded["account_id"]), "--items", "자유시간mini:1"]) == 0
+    assert prepare_test_orders.main(
+        ["--account", str(seeded["account_id"]), "--items", "MENTOS:1"]) == 0
+    assert _order_count(dsn) == 2
+
+
+def test_prepare_number_is_unknown(test_db, monkeypatch, capsys):
+    from service_bridge.tools import prepare_test_orders
+    dsn, seeded = _prep_env(test_db, monkeypatch)
+    assert prepare_test_orders.main(["--account", str(seeded["account_id"]), "--items", "3:2"]) == 1
+    assert "모르는 상품: 3. 쓸 수 있는 이름: " in capsys.readouterr().err
+    assert _order_count(dsn) == 0
+    assert _run_mode(dsn) == "PAUSE"
+
+
+def test_prepare_unknown_name_no_orders_still_pauses(test_db, monkeypatch, capsys):
+    from service_bridge.tools import prepare_test_orders
+    dsn, seeded = _prep_env(test_db, monkeypatch)
+    assert prepare_test_orders.main(
+        ["--account", str(seeded["account_id"]), "--items", "초코:1,mentos:1"]) == 1
+    err = capsys.readouterr().err
+    assert "모르는 상품: 초코" in err
+    assert "mentos(미니멘토스 레인보우)" in err
+    assert _order_count(dsn) == 0
+    assert _run_mode(dsn) == "PAUSE"
+
+
+def test_parse_named_items_shape_errors():
+    from service_bridge.tools.prepare_test_orders import parse_named_items
+    assert parse_named_items("마이구미:2,참붕어빵:1") == [("마이구미", 2), ("참붕어빵", 1)]
+    for bad in ("mentos", "mentos:0", "mentos:x", ":1", ""):
+        with pytest.raises(ValueError):
+            parse_named_items(bad)
