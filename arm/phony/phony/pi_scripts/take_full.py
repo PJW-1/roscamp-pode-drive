@@ -106,10 +106,11 @@ def main():
     print("[CONNECT] Connecting...", flush=True)
     mc = MyCobot280(PORT, BAUD)
     mc.thread_lock = True
-    time.sleep(1)
-    print("[CONNECTED]", flush=True)
+    print("[PHONY_ARM_CONNECTED]", flush=True)               # PC: 여기부터 팔이 움직일 수 있다
 
     try:
+        time.sleep(1)
+        print("[CONNECTED]", flush=True)
         print("\n========== TAKE_FULL START ==========", flush=True)
         gripper_open(mc)                                   # 1. 그리퍼 열기
         move_coords(mc, "AMR_ABOVE", AMR_ABOVE)            # 2. AMR 위 안전 위치

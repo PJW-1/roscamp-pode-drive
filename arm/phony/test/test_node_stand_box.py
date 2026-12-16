@@ -1,13 +1,17 @@
 """교환과 세우기가 한 팔 · 한 비상정지를 함께 쓰는지. 세우기 프로세스 자리에는 작은 대역을 쓴다(torch 필요 없음)."""
+import json
 import os
+import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
 
 import pytest
+from fleet_interfaces.action import StandBox
 from fleet_interfaces.msg import ArmState
-from phony_bench import Bench, setup_environment, wait_until
+from phony_bench import HERE, Bench, setup_environment, wait_until
+from rclpy.action import ActionClient
 
 pytest.importorskip("arm_stand_box")
 
@@ -21,13 +25,27 @@ say(event="phase", phase="DETECTING")
 mode = json.load(open({folder!r} + "/mode"))
 if mode == "run":
     say(event="phase", phase="STANDING")
-    reason = json.loads(sys.stdin.readline())["stop"]
-    open({folder!r} + "/stopped_by", "w").write(reason)
-    say(event="result", success=False, reason=reason, code="stop_requested", steps=1, moved=True,
-        stop_sent=True, stop_confirmed=True)
+    open({folder!r} + "/stopped_by", "w").write(sys.stdin.readline())
+    say(event="result", success=False, reason="STOPPED", code="stop_requested", steps=1, moved=True,
+        stopped=True, stop_sent=True, stop_confirmed=True)
 else:
-    say(event="result", code="x", steps=0, stop_sent=False, stop_confirmed=None, **mode)
+    say(event="result", code="x", steps=0, stopped=False, stop_sent=False, stop_confirmed=None, **mode)
 """
+
+
+class StandBench(Bench):
+    def __init__(self, *args, **parameters):
+        super().__init__(*args, **parameters)
+        self.stand_client = ActionClient(self.user, StandBox, "/arm_ship/stand_box")
+
+    def stand(self, request_id=None):
+        assert self.stand_client.wait_for_server(timeout_sec=10)
+        return self.send(self.stand_client, StandBox.Goal(
+            request_id=request_id or str(uuid.uuid4()), order_id="T1"))
+
+    def close(self):
+        self.stand_client.destroy()
+        super().close()
 
 
 @pytest.fixture
@@ -40,7 +58,7 @@ def make(tmp_path, monkeypatch):
         script.write_text(STAND_IN.format(python=sys.executable, folder=str(tmp_path)))
         script.chmod(0o755)
         set_mode(tmp_path, '"run"')
-        bench = Bench(tmp_path, **{"stand_box_enabled": True, "stand_box_python": str(script),
+        bench = StandBench(tmp_path, **{"stand_box_enabled": True, "stand_box_python": str(script),
                                    **parameters})
         made.append(bench)
         bench.estop(False)
@@ -80,7 +98,7 @@ def test_a_stop_ends_a_stand_and_nothing_resumes(make, tmp_path):
     bench.estop(True)
     assert answer(goal) == ("ABORTED", False, "ESTOP")
     assert time.monotonic() - pressed < 1.0
-    assert (tmp_path / "stopped_by").read_text() == "ESTOP"
+    assert json.loads((tmp_path / "stopped_by").read_text()) == {"stop": True}, "no reason is passed on"
     assert bench.state().state == ESTOP
     assert answer(bench.stand()) == ("ABORTED", False, "ESTOP")
     bench.estop(False)
@@ -136,6 +154,41 @@ def test_reasons_are_contract_names(make, tmp_path, reason, expected):
     set_mode(tmp_path, f'{{"success": false, "reason": "{reason}", "moved": false}}')
     assert answer(bench.stand()) == ("ABORTED", False, expected)
     assert bench.state().state == IDLE, "the arm never moved"
+
+
+def test_an_unconfirmed_stop_is_warned_about(make, tmp_path):
+    bench = make()
+    said = []
+    bench.node.get_logger().warning = said.append
+    set_mode(tmp_path, '{"success": false, "reason": "ARM_FAULT", "moved": true, "stop_confirmed": false}')
+    assert answer(bench.stand()) == ("ABORTED", False, "ARM_FAULT")
+    assert any("다가가지 마세요" in x for x in said)
+    assert bench.state().state == ERROR
+
+
+def test_the_relay_and_a_swap_never_share_the_arm(make, tmp_path):
+    """실제 중계를 실물 방식(잠금 · watchdog 켜짐)으로 띄우되 팔만 가짜다. 같은 포트를 두고 서로 시작을 막는다."""
+    relay = [sys.executable, "-u", str(HERE.parents[1] / "arm_stand_box/pi/jetcobot_relay.py"),
+             "--port", "0", "--serial", str(tmp_path / "arm_port"), "--watchdog-s", "0.3",
+             "--lock-file", str(tmp_path / "arm.lock")]
+    bench = make(move_s=1.0)
+    running = subprocess.Popen(relay, stdout=subprocess.PIPE, text=True)
+    try:
+        assert "relay listening" in running.stdout.readline()
+        before = bench.arm()
+        status, result = bench.swap().result()
+        assert (status, result.reason) == ("ABORTED", "NOT_READY")
+        assert bench.arm("move") == [] and len(before) == 1, "only the relay connected"
+        assert bench.state().state == IDLE
+    finally:
+        running.kill()
+        running.wait()
+    swap = bench.swap(put_empty=False)
+    bench.wait_moves(1)
+    late = subprocess.run(relay, capture_output=True, text=True, timeout=10)
+    assert late.returncode != 0 and "another program holds" in late.stderr
+    assert swap.result()[0] == "SUCCEEDED"
+    assert bench.arm("stop") == [], "the watchdog never cut the swap"
 
 
 def test_the_same_request_is_not_run_twice_even_after_a_stop(make, tmp_path):

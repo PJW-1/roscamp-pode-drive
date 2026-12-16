@@ -1,5 +1,5 @@
 # ---- 시험용 StandBox 액션 서버. 가짜 로봇에만 붙는다 ----
-# 실제 서버는 3단계에서 Phony 노드에 둔다(팔 제어권 · 모드 · 락 · 비상정지 · 상태 보고는 그쪽 몫).
+# 실제 서버는 Phony 노드에 있다(팔 제어권 · 모드 · 락 · 비상정지 · 상태 보고는 그쪽 몫).
 # Phony 노드와 같이 켜지 않는다. 이름은 contract.yaml에서 읽는다(IR-01).
 import threading
 from collections import OrderedDict
@@ -58,10 +58,11 @@ class StandBoxDevNode(Node):
             return self.finish(handle, False, "NOT_READY")
         try:
             result = client.run(self.command, lambda event: self.feedback(handle, event),
-                                lambda: self.stop_reason(handle), self.timeout_s,
+                                lambda: self.should_stop(handle), self.timeout_s,
                                 on_log=self.get_logger().warning)
             self.get_logger().info(f"stand_box {request_id}: {result}")
-            answer = (bool(result["success"]), result["reason"])
+            reason = "CANCELED" if result["stopped"] else result["reason"]
+            answer = (bool(result["success"]), reason)
         except Exception as exc:
             self.get_logger().error(f"stand_box failed: {exc!r}")
             answer = (False, client.ARM_FAULT)
@@ -73,8 +74,8 @@ class StandBoxDevNode(Node):
                     self.done.popitem(last=False)
         return self.finish(handle, *answer)
 
-    def stop_reason(self, handle):
-        return "CANCELED" if handle.is_cancel_requested or self.closing else None
+    def should_stop(self, handle):
+        return handle.is_cancel_requested or self.closing
 
     @staticmethod
     def feedback(handle, event):

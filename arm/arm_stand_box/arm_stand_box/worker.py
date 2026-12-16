@@ -1,7 +1,7 @@
 # ---- 세우기 실행 프로세스: 전용 가상환경에서 한 회차를 돌리고 끝난다(ROS 없음) ----
 #   python -m arm_stand_box.worker --config stand_box.toml [--profile 이름]
 # 표준 출력: JSON 한 줄씩. phase · step · 마지막에 result 하나.
-# 표준 입력: {"stop": "CANCELED"} 또는 {"stop": "ESTOP"}. 입력이 닫히면(부른 쪽이 죽음) 취소로 본다.
+# 표준 입력: {"stop": true}면 팔을 세우고 끝낸다. 입력이 닫혀도(부른 쪽이 죽음) 같다.
 import argparse
 import json
 import os
@@ -14,13 +14,15 @@ from pathlib import Path
 import numpy as np
 
 from arm_stand_box import assets
-from arm_stand_box.episode import ARM_FAULT, CANCELED, ESTOP, NOT_READY, Episode, StopRequest
+from arm_stand_box.episode import ARM_FAULT, NOT_READY, Episode
 from arm_stand_box.motion.compensation import make_compensation
 from arm_stand_box.motion.step_plan import StepParams
 from arm_stand_box.policy.actor import load_actor
 from arm_stand_box.robot import Robot, RobotError
 from arm_stand_box.settings import load_config, load_profile, load_replay
 from arm_stand_box.vision.replay import ReplayBox
+
+NOT_STOPPED = {"stopped": False, "stop_sent": False, "stop_confirmed": None}
 
 
 class Refused(Exception):
@@ -34,11 +36,11 @@ def _plain(value):
 def listen_for_stop(stop):
     for line in sys.stdin:
         try:
-            reason = json.loads(line)["stop"]
+            if json.loads(line)["stop"] is True:
+                break
         except (ValueError, KeyError, TypeError):
             continue
-        stop.set(ESTOP if reason == ESTOP else CANCELED)
-    stop.set(CANCELED)
+    stop.set()
 
 
 def connect(link, max_step_deg):
@@ -96,10 +98,10 @@ def run(args, stop, emit) -> dict:
                        log).run()
     except Refused as exc:
         return {"success": False, "reason": NOT_READY, "code": str(exc), "steps": 0,
-                "moved": False}
+                "moved": False, **NOT_STOPPED}
     except (RobotError, RuntimeError, OSError, TypeError, ValueError, KeyError) as exc:
         return {"success": False, "reason": ARM_FAULT if robot else NOT_READY,
-                "code": "setup_failed", "detail": {"error": str(exc)}, "steps": 0, "moved": False}
+                "code": "setup_failed", "detail": {"error": str(exc)}, "steps": 0, "moved": False, **NOT_STOPPED}
     finally:
         for thing in (box, robot, log_file):
             if thing is not None:
@@ -119,11 +121,11 @@ def main():
         try:
             out.write(json.dumps(event, ensure_ascii=False, default=_plain) + "\n")
         except BrokenPipeError:
-            stop.set(CANCELED)
+            stop.set()
 
-    stop = StopRequest()
+    stop = threading.Event()
     for number in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(number, lambda *_: stop.set(CANCELED))
+        signal.signal(number, lambda *_: stop.set())
     threading.Thread(target=listen_for_stop, args=(stop,), daemon=True).start()
     result = run(args, stop, emit)
     emit({"event": "result", **result})

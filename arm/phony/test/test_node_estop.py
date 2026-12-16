@@ -1,4 +1,7 @@
 """출고 팔 비상정지: 팀 개발 요청 RQ-S5와 6-1 · 6-2의 기대 결과(가짜 ssh · 가짜 로봇팔)."""
+import fcntl
+import os
+import subprocess
 import time
 
 import pytest
@@ -172,15 +175,15 @@ def test_a_stop_while_looking_for_a_basket(make):
 def test_a_goal_taken_before_the_stop_but_not_started_is_dropped(make):
     """받기만 하고 아직 시작하지 않은 목표는, 시작할 때 해제돼 있어도 버린다."""
     bench = make()
-    node, execute = bench.node, bench.node._accepted_count
+    node, take = bench.node, bench.node._job
 
     def late(handle):
-        count = execute(handle)
+        job = take(handle)
         bench.estop(True)
         bench.estop(False)
-        return count
+        return job
 
-    node._accepted_count = late
+    node._job = late
     assert outcome(bench.swap()) == ("ABORTED", "ESTOP", NOTHING)
     assert bench.arm() == []
     assert bench.state().state == IDLE, "nothing was started, so nothing to clean up"
@@ -233,3 +236,64 @@ def test_not_required_means_no_subscription(make):
     bench = make(ready=False, estop_required=False)
     assert bench.state().state == IDLE
     assert bench.user.count_subscribers("/safety/estop") == 0
+
+
+# ---- 정지를 확인하지 못했을 때와 팔을 다른 프로그램이 쓸 때
+def blocked_until_a_person_checks(bench):
+    state = bench.state()
+    assert (state.state, state.detail, state.holding) == (ERROR, "ARM_FAULT", False)
+    sent = len(bench.arm("move"))
+    assert outcome(bench.swap())[1] == "NOT_READY"
+    assert len(bench.arm("move")) == sent
+    assert bench.lock(False)[0] and bench.lock(True)[0]
+    assert bench.state().state == IDLE
+
+
+def test_an_unconfirmed_cancel_blocks_the_next_job(make, monkeypatch):
+    """쥐기 전에 취소했고 Pi가 멈췄다고 답하지 않으면, 사람이 확인할 때까지 다음 교환을 받지 않는다."""
+    monkeypatch.setenv("FAKE_SSH_DEAF", "1")
+    bench = make(move_s=3.0)
+    goal = bench.swap()
+    bench.wait_moves(1)
+    goal.cancel()
+    assert outcome(goal) == ("CANCELED", "CANCELED", NOTHING)
+    blocked_until_a_person_checks(bench)
+
+
+def test_a_confirmed_cancel_is_ready_again(make):
+    bench = make(move_s=1.0)
+    goal = bench.swap()
+    bench.wait_moves(1)
+    goal.cancel()
+    assert outcome(goal) == ("CANCELED", "CANCELED", NOTHING)
+    assert bench.state().state == IDLE
+
+
+def test_losing_the_pi_while_moving_blocks_the_next_job(make):
+    """아무도 멈추라고 하지 않았는데 움직이는 중에 ssh가 끊긴 경우."""
+    bench = make(move_s=3.0)
+    goal = bench.swap()
+    bench.wait_moves(1)
+    subprocess.run(["pkill", "-KILL", "-P", str(os.getpid()), "-f", "nobody@fake-pi"], check=True)
+    assert outcome(goal) == ("ABORTED", "PICK_FAILED", NOTHING)
+    blocked_until_a_person_checks(bench)
+
+
+def test_a_pi_that_cannot_be_reached_can_be_tried_again(make, monkeypatch):
+    bench = make()
+    monkeypatch.setenv("FAKE_SSH_DOWN", "1")
+    assert outcome(bench.swap()) == ("ABORTED", "PICK_FAILED", NOTHING)
+    assert bench.state().state == IDLE
+    monkeypatch.delenv("FAKE_SSH_DOWN")
+    assert outcome(bench.swap())[0] == "SUCCEEDED"
+
+
+def test_no_swap_while_another_program_has_the_arm(make, tmp_path):
+    """상자 세우기용 중계를 켜 둔 채 교환을 요청한 경우. 중계의 watchdog이 교환을 끊기 전에 시작을 막는다."""
+    bench = make()
+    with open(tmp_path / "arm.lock", "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        assert outcome(bench.swap()) == ("ABORTED", "NOT_READY", NOTHING)
+    assert bench.arm() == []
+    assert bench.state().state == IDLE
+    assert outcome(bench.swap())[0] == "SUCCEEDED"

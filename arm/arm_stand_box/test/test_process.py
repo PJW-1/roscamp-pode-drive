@@ -108,9 +108,8 @@ def test_a_box_that_stays_down_fails(setup):
     assert (result["reason"], result["code"]) == ("STAND_FAILED", "not_standing")
 
 
-@pytest.mark.parametrize("reason", ["CANCELED", "ESTOP"])
 @pytest.mark.parametrize("phase", ["start", "steps"])
-def test_stopping_while_the_arm_moves(setup, reason, phase):
+def test_stopping_while_the_arm_moves(setup, phase):
     """느린 가짜 로봇이 움직이는 중에 멈춘다: 시작 자세로 가는 동안과 정책 걸음 동안."""
     relay, command = setup("--dry-run-deg-per-s", "40")
     pressed = []
@@ -122,9 +121,9 @@ def test_stopping_while_the_arm_moves(setup, reason, phase):
     def at(event):
         return event.get("phase") == "DETECTING" if phase == "start" else event["event"] == "step"
 
-    result, _ = go(command, at, press, lambda: reason if pressed else None)
+    result, _ = go(command, at, press, lambda: bool(pressed))
     took = time.monotonic() - pressed[0]
-    assert (result["reason"], result["code"]) == (reason, "stop_requested")
+    assert (result["reason"], result["code"]) == ("STOPPED", "stop_requested")
     assert result["stop_confirmed"] is True
     state = relay.state()
     assert state["moving"] is False and state["log"][-1][0] == "stop"
@@ -185,7 +184,7 @@ def test_a_frozen_worker_is_killed_and_the_robot_stops(setup, monkeypatch):
         process.send_signal(signal.SIGSTOP)
         frozen.append(True)
 
-    result, _ = go(command, second_step, freeze, lambda: "ESTOP" if frozen else None)
+    result, _ = go(command, second_step, freeze, lambda: bool(frozen))
     assert (result["reason"], result["code"]) == ("ARM_FAULT", "worker_killed")
     assert relay.state()["moving"] is False
 
@@ -196,7 +195,7 @@ def test_a_killed_caller_stops_the_robot_and_the_worker(setup, tmp_path):
     caller = tmp_path / "caller.py"
     caller.write_text(f'''
 from arm_stand_box import client
-client.run({command!r}, lambda e: print(e["event"], flush=True), lambda: None, 60,
+client.run({command!r}, lambda e: print(e["event"], flush=True), lambda: False, 60,
            on_start=lambda p: print("pid", p.pid, flush=True))
 ''')
     parent = subprocess.Popen([sys.executable, str(caller)], stdout=subprocess.PIPE, text=True,

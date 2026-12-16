@@ -15,6 +15,8 @@ phony_arm_ship:
     # 비상정지(contract 1.10): true면 /safety/estop에서 해제 값을 받기 전에는 움직이지 않는다.
     # 실물 · 연동 실행은 true. estop 노드가 없는 혼자 시험만 실행할 때 estop_required:=false
     estop_required: true
+    # Pi에서 팔을 쓰는 프로그램끼리 겹치지 않게 하는 잠금 파일. 상자 세우기용 Pi 중계와 같은 값이어야 한다
+    arm_lock_file: /tmp/jetcobot_serial.lock
     # 강화학습 상자 세우기(/arm_ship/stand_box). 기본 꺼짐. 켜려면 arm_stand_box 패키지와 전용 가상환경이 필요하다
     stand_box_enabled: false
     stand_box_python: ~/venv/stand_box/bin/python

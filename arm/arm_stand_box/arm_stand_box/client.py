@@ -24,17 +24,19 @@ def _environment():
     return env
 
 
-def _failed(code, moved=True, **detail):
+def _failed(code, moved=True, stopped=False, **detail):
     """결과를 받지 못한 실패. moved: 팔이 움직였을 수 있는가."""
     return {"event": "result", "success": False, "reason": ARM_FAULT, "code": code,
-            "detail": detail, "steps": None, "moved": moved, "stop_sent": moved,
-            "stop_confirmed": False}
+            "detail": detail, "steps": None, "moved": moved, "stopped": stopped,
+            "stop_sent": moved, "stop_confirmed": False}
 
 
-def run(command, on_event, stop_reason, timeout_s, on_start=None, on_log=None) -> dict:
+def run(command, on_event, should_stop, timeout_s, on_start=None, on_log=None) -> dict:
     """한 회차가 끝날 때까지 기다린다. → result 사건(dict). 어떤 경우에도 프로세스를 남기지 않는다.
 
-    stop_reason(): None이면 계속, "CANCELED" 또는 "ESTOP"이면 멈춘다. 0.02 s마다 부른다.
+    should_stop(): 공통 중단 요청. True가 되면 팔을 세우고 끝낸다. 왜 멈추는지는 부르는 쪽만 안다. 0.02 s마다 부른다.
+    결과의 stopped(중단 요청 때문에 끝남) · stop_confirmed(섰다는 답을 받음) · moved(팔이 움직였을 수 있음)는
+    교환(phony/remote.py의 PiResult)과 같은 뜻이다.
     프로세스가 결과 없이 죽으면 ARM_FAULT다. 그때 로봇은 중계가 연결 끊김을 보고 멈춘다.
     """
     try:
@@ -57,17 +59,14 @@ def run(command, on_event, stop_reason, timeout_s, on_start=None, on_log=None) -
     for thread in threads:
         thread.start()
 
-    result, sent, kill_at, why = None, None, None, None
+    result, kill_at, why, killed = None, None, None, False
     deadline = time.monotonic() + timeout_s
 
-    def request_stop(reason):
-        nonlocal sent, kill_at
-        if reason == sent:
-            return
-        sent = reason
-        kill_at = kill_at or time.monotonic() + STOP_GRACE_S
+    def request_stop():
+        nonlocal kill_at
+        kill_at = time.monotonic() + STOP_GRACE_S
         try:
-            process.stdin.write(json.dumps({"stop": reason}) + "\n")
+            process.stdin.write(json.dumps({"stop": True}) + "\n")
             process.stdin.flush()
         except OSError:
             pass
@@ -76,14 +75,13 @@ def run(command, on_event, stop_reason, timeout_s, on_start=None, on_log=None) -
         open_streams = 2
         while open_streams:
             now = time.monotonic()
-            reason = stop_reason()
-            if reason and sent != "ESTOP":
-                request_stop(reason)
-            if now > deadline and sent is None:
+            if kill_at is None and should_stop():
+                request_stop()
+            if kill_at is None and now > deadline:
                 why = "timeout"
-                request_stop("CANCELED")
-            if kill_at and now > kill_at:
-                why = "worker_killed"
+                request_stop()
+            if kill_at is not None and now > kill_at:
+                killed = True
                 break
             try:
                 name, line = lines.get(timeout=0.02)
@@ -110,7 +108,8 @@ def run(command, on_event, stop_reason, timeout_s, on_start=None, on_log=None) -
             process.wait()
         process.stdin.close()
     if result is None:
-        return _failed(why or "worker_died", exit_code=process.returncode)
+        return _failed("worker_killed" if killed else why or "worker_died",
+                       stopped=kill_at is not None and why is None, exit_code=process.returncode)
     if why == "timeout":
-        result = {**result, "reason": ARM_FAULT, "code": "timeout"}
+        result = {**result, "reason": ARM_FAULT, "code": "timeout", "stopped": False}
     return result

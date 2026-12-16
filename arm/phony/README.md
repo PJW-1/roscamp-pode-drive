@@ -26,6 +26,8 @@ PC 노드가 Pi(`jetcobot@192.168.0.80`)에 ssh로 `phony/pi_scripts/*.py`를 �
 | `set_mode` 받기 전 | 움직이지 않고 `success=false, reason=MODE_MISMATCH` (IR-72) |
 | 락 해제 중 | `LOCK_RELEASED` |
 | 다른 교환 중 · `ERROR` 중 | `NOT_READY` |
+| 다른 프로그램이 팔을 쓰는 중(상자 세우기용 Pi 중계 등) | 움직이지 않고 `NOT_READY`, 상태는 `IDLE` |
+| 움직이는 중에 끝났는데 Pi가 멈췄다고 답하지 않음(취소 · ssh 끊김) | 상태 `ERROR`. 사람이 확인하고 락 해제 → 잠금으로 풀 때까지 다음 교환은 `NOT_READY` |
 | `take_full` · `put_empty` 둘 다 false | `INVALID_REQUEST` |
 | 집기 · 놓기 · 이동 실패 | `PICK_FAILED`, 상태 `IDLE` (바구니를 쥐고 멈췄으면 `ERROR` + `ARM_FAULT`) |
 | 빈 바구니 인식 실패(10 s) | `RECOGNITION_ERROR`, 팔 안 움직임 |
@@ -63,10 +65,25 @@ cd ~/phony_ws && source ~/phody_fleet_ws/install/setup.bash && colcon build --sy
 
 ## 비상정지
 
-판단은 `phony/estop.py` 한 곳에 있고 교환 · 세우기 · 강제 입력이 함께 쓴다. 자세한 동작과 시험 결과: `reports/스프린트_7회차/구현기록_출고팔_비상정지_2026-12-16.md`.
+비상정지는 노드(`swap_node.py`)만 안다. 값과 판단은 `phony/estop.py` 한 곳에 있다. 팔을 움직이는 모듈은 왜 멈추는지 모르고, 아래 공통 중단 인터페이스만 지킨다. 자세한 동작과 시험 결과: `reports/스프린트_7회차/구현기록_출고팔_비상정지_2026-12-16.md`.
+
+| 방향 | 이름 | 뜻 |
+|---|---|---|
+| 노드 → 모듈 | `should_stop()` | `True`가 되면 팔을 세우고 끝낸다. 취소 · 비상정지 · 노드 종료를 구분하지 않는다 |
+| 모듈 → 노드 | `stopped` | 중단 요청 때문에 끝났다 |
+| 모듈 → 노드 | `stop_confirmed` | 팔을 세웠다는 답을 받았다 |
+| 모듈 → 노드 | `moved` | 팔이 움직였을 수 있다 |
+
+교환의 모듈은 `phony/remote.py`(결과 `PiResult`), 세우기의 모듈은 `arm_stand_box/client.py`(결과 dict)다. 세우기를 노드에 붙이는 코드는 `phony/stand_box.py`다. 새 작업을 붙일 때는 노드의 `_begin` → `_should_stop` → `_end`를 그대로 쓴다.
 
 - `estop_required`(기본 `true`): `/safety/estop`에서 해제 값을 받기 전에는 움직이지 않는다. 실물 · 연동 실행은 그대로 둔다.
 - estop 노드가 없는 혼자 시험만 `estop_required:=false`.
+- `vision_test`는 노드 없이 팔을 움직이는 시험 도구라 비상정지를 보지 않는다. 혼자 시험할 때만 쓴다.
+
+## 팔을 쓰는 프로그램은 한 번에 하나
+
+Pi 스크립트는 팔에 연결하기 전에 `phony/pi_scripts/guard.py`로 잠금 파일(`arm_lock_file`)을 잡고, 팔 포트를 연 다른 프로그램이 있는지도 본다. 있으면 움직이지 않고 끝난다.
+상자 세우기용 Pi 중계는 5 s 동안 명령이 없으면 팔을 세우는 watchdog이 있어, 켜 둔 채 교환하면 교환이 도중에 끊긴다. **세우기가 끝나면 중계를 꺼야 교환이 된다.** 다른 사용자 계정으로 켠 프로그램의 포트는 보이지 않으므로 Pi에서는 같은 계정을 쓴다.
 
 ## 시험 (가짜 로봇)
 

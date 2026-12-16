@@ -1,4 +1,5 @@
 """회차 실행: 명령 누락, 온도, 접촉, 상자를 놓침 등 정지 조건(프로세스 · 중계 없이 대역 로봇으로)."""
+import threading
 import time
 from dataclasses import replace
 from importlib.util import find_spec
@@ -68,7 +69,7 @@ def run(robot=None, box=None, steps=3, on_step=None, mode="b1", **run_values):
                                    "detect_timeout_s": 0.2, **run_values})
     profile = replace(profile, steps=steps, run=fast, verify=replace(profile.verify, hold_s=0.2),
                       compensation=replace(profile.compensation, mode=mode))
-    stop, events, rows = ep.StopRequest(), [], []
+    stop, events, rows = threading.Event(), [], []
 
     def emit(event):
         events.append(event)
@@ -159,16 +160,10 @@ def test_losing_the_box_or_the_robot_stops():
     assert result["stop_sent"] is True and result["stop_confirmed"] is False
 
 
-@pytest.mark.parametrize("first, then, expected", [
-    ("CANCELED", None, "CANCELED"), ("ESTOP", None, "ESTOP"),
-    ("CANCELED", "ESTOP", "ESTOP"), ("ESTOP", "CANCELED", "ESTOP")])
-def test_a_stop_request_sends_no_more_steps(first, then, expected):
-    def press(step, robot, box, stop):
-        stop.set(first)
-        if then:
-            stop.set(then)
-    result, robot, *_ = run(on_step=press)
-    assert (result["reason"], robot.sent, robot.stops) == (expected, 1, 1)
+def test_a_stop_request_sends_no_more_steps():
+    result, robot, *_ = run(on_step=lambda step, robot, box, stop: stop.set())
+    assert (result["reason"], result["stopped"]) == ("STOPPED", True)
+    assert (robot.sent, robot.stops) == (1, 1)
 
 
 def test_the_compensation_mode_changes_what_is_sent():

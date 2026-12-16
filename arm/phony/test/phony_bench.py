@@ -10,7 +10,7 @@ from pathlib import Path
 import rclpy
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Time
-from fleet_interfaces.action import StandBox, SwapBasket
+from fleet_interfaces.action import SwapBasket
 from fleet_interfaces.msg import ArmState, EStop
 from fleet_interfaces.srv import ForceInput, SetLock, SetMode
 from rclpy.action import ActionClient
@@ -88,7 +88,8 @@ class Bench:
         self.context = rclpy.Context()
         rclpy.init(context=self.context, domain_id=DOMAIN)
         values = {"robot_host": "nobody@fake-pi", "take_full_python": sys.executable,
-                  "put_empty_python": sys.executable, **parameters}
+                  "put_empty_python": sys.executable, "robot_port": str(tmp_path / "arm_port"),
+                  "arm_lock_file": str(tmp_path / "arm.lock"), **parameters}
         overrides = [Parameter(k, value=v) for k, v in values.items()]
         original = swap_node.Node.__init__
 
@@ -108,7 +109,6 @@ class Bench:
         self.user.create_subscription(ArmState, "/arm_ship/state", self.states.append,
                                       qos_profile_sensor_data)
         self.swap_client = ActionClient(self.user, SwapBasket, "/arm_ship/swap_basket")
-        self.stand_client = ActionClient(self.user, StandBox, "/arm_ship/stand_box")
         self.services = {
             "mode": self.user.create_client(SetMode, "/arm_ship/set_mode"),
             "lock": self.user.create_client(SetLock, "/arm_ship/set_lock"),
@@ -145,15 +145,11 @@ class Bench:
         return self.call("force", robot_id="arm_ship", kind=kind, key=key, value=value)
 
     def swap(self, take_full=True, put_empty=True):
-        return self._send(self.swap_client, SwapBasket.Goal(
+        return self.send(self.swap_client, SwapBasket.Goal(
             order_id="T1", robot_id="pode1", station_id="OUTBOUND", take_full=take_full,
             put_empty=put_empty))
 
-    def stand(self, request_id=None):
-        return self._send(self.stand_client, StandBox.Goal(
-            request_id=request_id or str(uuid.uuid4()), order_id="T1"))
-
-    def _send(self, client, goal):
+    def send(self, client, goal):
         phases = []
         handle = wait(client.send_goal_async(
             goal, feedback_callback=lambda m: phases.append(m.feedback.phase)))
@@ -181,7 +177,6 @@ class Bench:
         self.executor.shutdown(timeout_sec=10)
         self.thread.join(timeout=10)
         self.swap_client.destroy()
-        self.stand_client.destroy()
         self.node.destroy_node()
         self.user.destroy_node()
         rclpy.shutdown(context=self.context)

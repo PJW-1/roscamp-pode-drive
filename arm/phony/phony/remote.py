@@ -16,17 +16,39 @@ import queue
 import shlex
 import subprocess
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
 SCRIPT_DIR = Path(__file__).resolve().parent / "pi_scripts"
 
+# ---- Pi 스크립트가 내는 표시 줄 ----
+ARM_CONNECTED = "[PHONY_ARM_CONNECTED]"   # 팔에 연결함: 여기부터 움직일 수 있다
+STOPPED = "[PHONY_STOPPED]"               # mc.stop()을 불렀다
+ARM_IN_USE = "[PHONY_ARM_IN_USE]"         # 다른 프로그램이 팔을 쓰고 있어 시작하지 않음 (guard.py)
+
+
+@dataclass(frozen=True)
+class PiResult:
+    """Pi 스크립트 한 번의 끝. stopped · stop_confirmed · moved는 세우기(arm_stand_box.client) 결과와 같은 뜻이다."""
+    code: int | None
+    stopped: bool = False          # should_stop 때문에 끝냄
+    stop_confirmed: bool = False   # Pi가 팔을 세웠다고 답함
+    moved: bool = False            # 팔이 움직였을 수 있음
+    arm_in_use: bool = False       # 다른 프로그램이 팔을 쓰고 있어 시작하지 않음
+
+    @property
+    def maybe_moving(self) -> bool:
+        """도중에 끝났는데 팔이 섰다는 답이 없다. 사람이 보기 전에는 다음 작업을 시작하면 안 된다."""
+        return self.moved and self.code != 0 and not self.stop_confirmed
+
 
 def build_command(host: str, python: str, script: str, params: dict) -> list[str]:
     """ssh 명령 목록. -tt: 원격에 터미널을 붙여서 stdin으로 보낸 Ctrl-C(\\x03)가 원격 python에 SIGINT로 간다."""
     source = (SCRIPT_DIR / script).read_text(encoding="utf-8")
-    # 스크립트 맨 앞에 PARAMS 한 줄을 붙인다. 스크립트는 globals().get("PARAMS")로 읽는다.
-    code = f"import json as _json\nPARAMS = _json.loads({json.dumps(params)!r})\n" + source
+    guard = (SCRIPT_DIR / "guard.py").read_text(encoding="utf-8")
+    # 앞에 PARAMS 한 줄과 guard.py를 붙인다. 스크립트는 globals().get("PARAMS")로 읽는다.
+    code = f"import json as _json\nPARAMS = _json.loads({json.dumps(params)!r})\n" + guard + "\n" + source
     encoded = base64.b64encode(code.encode("utf-8")).decode("ascii")
     remote_code = "import base64; exec(base64.b64decode(" + repr(encoded) + "))"
     return [
@@ -36,8 +58,8 @@ def build_command(host: str, python: str, script: str, params: dict) -> list[str
     ]
 
 
-def stop(proc: subprocess.Popen) -> None:
-    """Ctrl-C를 보내 Pi 스크립트가 mc.stop() 하게 하고, 안 끝나면 ssh를 끊는다."""
+def stop(proc: subprocess.Popen) -> bool:
+    """Ctrl-C를 보내 Pi 스크립트가 mc.stop() 하게 하고, 안 끝나면 ssh를 끊는다. → 스스로 끝났는가."""
     try:
         if proc.stdin and not proc.stdin.closed:
             proc.stdin.write("\x03")
@@ -46,6 +68,7 @@ def stop(proc: subprocess.Popen) -> None:
         pass
     try:
         proc.wait(timeout=5.0)
+        return True
     except subprocess.TimeoutExpired:
         proc.terminate()
         try:
@@ -53,15 +76,16 @@ def stop(proc: subprocess.Popen) -> None:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
+        return False
 
 
 def run(host: str, python: str, script: str, params: dict,
-        on_line: Callable[[str], None], should_stop: Callable[[], bool]) -> tuple[int | None, bool]:
-    """Pi 스크립트를 끝까지 돌린다. 돌려주는 값: (종료 코드, 취소했는지).
+        on_line: Callable[[str], None], should_stop: Callable[[], bool]) -> PiResult:
+    """Pi 스크립트를 끝까지 돌린다.
 
     on_line: 출력 한 줄마다 불린다 ([PHONY_STAGE] 줄로 holding 등을 바꿈).
-    should_stop: True가 되면 취소한다 (비상정지 · 액션 취소 · 노드 종료).
-    취소해도 Pi가 끝나며 낸 줄([PHONY_STOPPED] 등)까지 읽어 on_line에 넘긴다.
+    should_stop: 공통 중단 요청. True가 되면 팔을 세우고 끝낸다. 왜 멈추는지는 부르는 쪽만 안다.
+    멈춘 뒤에도 Pi가 끝나며 낸 줄까지 읽는다.
     """
     proc = subprocess.Popen(
         build_command(host, python, script, params),
@@ -69,6 +93,7 @@ def run(host: str, python: str, script: str, params: dict,
         text=True, bufsize=1,
     )
     lines: queue.Queue = queue.Queue()
+    marks = set()
 
     def read_output():
         try:
@@ -77,18 +102,28 @@ def run(host: str, python: str, script: str, params: dict,
         finally:
             lines.put(None)
 
+    def take(line):
+        # 터미널이 되비춘 ^C가 앞에 붙을 수 있어 줄 안에서 찾는다.
+        marks.update(m for m in (ARM_CONNECTED, STOPPED, ARM_IN_USE) if m in line)
+        on_line(line)
+
+    def result(stopped, ended_itself=True):
+        # ssh를 강제로 끊었으면 Pi 쪽이 어디까지 했는지 모르므로 움직였을 수 있다고 본다.
+        return PiResult(proc.returncode, stopped, STOPPED in marks,
+                        ARM_CONNECTED in marks or not ended_itself, ARM_IN_USE in marks)
+
     reader = threading.Thread(target=read_output, daemon=True)
     reader.start()
     output_done = False
     while proc.poll() is None or not output_done:
         if should_stop():
-            stop(proc)
+            ended_itself = stop(proc)
             reader.join(timeout=1.0)
             while not lines.empty():
                 line = lines.get()
                 if line is not None:
-                    on_line(line)
-            return proc.returncode, True
+                    take(line)
+            return result(True, ended_itself)
         try:
             line = lines.get(timeout=0.1)
         except queue.Empty:
@@ -96,5 +131,5 @@ def run(host: str, python: str, script: str, params: dict,
         if line is None:
             output_done = True
             continue
-        on_line(line)
-    return proc.returncode, False
+        take(line)
+    return result(False)

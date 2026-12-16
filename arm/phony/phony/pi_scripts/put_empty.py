@@ -152,6 +152,7 @@ def main():
         print(f"[ROBOT] TARGET: {SIDE}", flush=True)
         mc = MyCobot280(PORT, BAUD)
         mc.thread_lock = True
+        print("[PHONY_ARM_CONNECTED]", flush=True)           # PC: 여기부터 팔이 움직일 수 있다
         time.sleep(0.5)
         print(f"[INIT_ANGLES] {read_angles(mc)}", flush=True)
 

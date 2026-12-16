@@ -5,6 +5,5 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-collect_ignore = []
 if find_spec("rclpy") is None or find_spec("fleet_interfaces") is None:
-    collect_ignore = ["test_node_estop.py", "test_node_stand_box.py"]
+    collect_ignore_glob = ["test_node_*.py"]

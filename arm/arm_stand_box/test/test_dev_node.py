@@ -26,10 +26,10 @@ say = lambda **e: print(json.dumps(e), flush=True)
 open({folder!r} + "/runs", "a").write("x")
 say(event="phase", phase="DETECTING")
 if os.path.exists({folder!r} + "/quick"):
-    say(event="result", success=True, reason="", code="stood", steps=20)
+    say(event="result", success=True, reason="", code="stood", steps=20, stopped=False)
 else:
-    reason = json.loads(sys.stdin.readline())["stop"]
-    say(event="result", success=False, reason=reason, code="stop_requested", steps=0)
+    assert json.loads(sys.stdin.readline()) == {{"stop": True}}
+    say(event="result", success=False, reason="STOPPED", code="stop_requested", steps=0, stopped=True)
 """
 
 

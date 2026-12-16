@@ -1,9 +1,8 @@
 # ---- 세우기 한 회차: 시작 자세 → 정책 걸음 → 섰는지 확인 ----
 # 원본: 실물 코드 hardcoding_init.py(시작 자세)와 rl_episode_comp.py(걸음 · 감시 · 정지 조건).
 # 걸음 계산은 motion/step_plan.py가 하고, 여기서는 보내고 감시하고 멈춘다.
-# 원본에 없던 것: 취소 · 비상정지, 팔이 홈일 때만 시작, 마지막에 섰는지 확인.
+# 원본에 없던 것: 중단 요청(stop, threading.Event), 팔이 홈일 때만 시작, 마지막에 섰는지 확인.
 # 끝난 뒤 팔은 마지막 자세 그대로 둔다(상자에서 빼는 동작은 아직 없음).
-import threading
 import time
 
 import numpy as np
@@ -24,21 +23,7 @@ NOT_READY = "NOT_READY"
 RECOGNITION_ERROR = "RECOGNITION_ERROR"
 STAND_FAILED = "STAND_FAILED"
 ARM_FAULT = "ARM_FAULT"
-CANCELED = "CANCELED"
-ESTOP = "ESTOP"
-
-
-class StopRequest:
-    """다른 스레드에서 온 정지 요청. 처음 사유만 남되, 비상정지는 취소를 덮는다."""
-
-    def __init__(self):
-        self.event = threading.Event()
-        self.reason = None
-
-    def set(self, reason):
-        if self.reason is None or reason == ESTOP:
-            self.reason = reason
-        self.event.set()
+STOPPED = "STOPPED"           # 중단 요청을 받음. 취소인지 비상정지인지는 부른 쪽만 안다
 
 
 class End(Exception):
@@ -62,7 +47,7 @@ class Episode:
         self.robot, self.box, self.actor = robot, box, actor
         self.run_params, self.verify, self.steps = profile.run, profile.verify, profile.steps
         self.params, self.compensate, self.two_stage = params, compensate, two_stage
-        self.stop_request = stop
+        self.stop = stop
         self.emit, self.log = emit, log
         self.seq = 0
         self.steps_done = 0
@@ -75,7 +60,7 @@ class Episode:
     def run(self) -> dict:
         """어떤 경우에도 예외를 내지 않고 결과 하나를 돌려준다."""
         result = {"success": False, "reason": "", "code": "stood", "detail": {},
-                  "stop_sent": False, "stop_confirmed": None}
+                  "stopped": False, "stop_sent": False, "stop_confirmed": None}
         try:
             self.emit({"event": "phase", "phase": "DETECTING"})
             self._check_before_moving()
@@ -88,7 +73,8 @@ class Episode:
             result["success"] = True
         except Exception as exc:
             end = exc if isinstance(exc, End) else End(ARM_FAULT, "internal_error", error=repr(exc))
-            result.update(reason=end.reason, code=end.code, detail=end.detail)
+            result.update(reason=end.reason, code=end.code, detail=end.detail,
+                          stopped=end.reason == STOPPED)
             if end.stop:
                 result.update(stop_sent=True, stop_confirmed=self.robot.stop())
         result["steps"] = self.steps_done
@@ -103,12 +89,12 @@ class Episode:
 
     # ---------------------------------------------------------------- 기다리기와 읽기
     def _check_stop(self):
-        if self.stop_request.event.is_set():
-            raise End(self.stop_request.reason, "stop_requested")
+        if self.stop.is_set():
+            raise End(STOPPED, "stop_requested")
 
     def _wait(self, seconds):
         if seconds > 0:
-            self.stop_request.event.wait(seconds)
+            self.stop.wait(seconds)
         self._check_stop()
 
     def _call(self, command, **values):
