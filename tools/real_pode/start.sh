@@ -6,6 +6,7 @@
 # 고정 경로 충돌 검사는 기본 꺼짐(시뮬과 같다). 켜 두려면 FIXED_LINE_CHECK=1 start.sh ...
 # Nav2 goal 길 유지 노드(해결안 A)는 기본 켬. 끄려면 PLAN_KEEP=0 start.sh ...
 # 시작 자리 확인(loc_trust)은 기본 켬. 끄려면 LOC_TRUST=0 start.sh ...
+# 비상정지(/safety/estop)를 따르게 하려면 ESTOP_REQUIRED=1 start.sh ... (estop 노드가 있어야 움직인다)
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
@@ -87,6 +88,13 @@ case $loc in
   0) loc=false ;;
   1) loc= ;;
   *) echo "bad LOC_TRUST: use 0 (or unset/1)"; exit 2 ;;
+esac
+# ESTOP_REQUIRED는 1이면 비상정지를 따르고(estop_required:=true), 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+estop=${ESTOP_REQUIRED:-0}
+case $estop in
+  0) estop= ;;
+  1) estop=true ;;
+  *) echo "bad ESTOP_REQUIRED: use 1 (or unset/0)"; exit 2 ;;
 esac
 # CLEANER는 1이면 청소 로봇(follow_wall:=true), 비었거나 0이면 운반 로봇. 그 밖의 값은 거절한다
 wall=${CLEANER:-0}
@@ -181,7 +189,7 @@ rm -f logs/launch.pid
 setsid bash -c 'echo $$ > logs/launch.pid
   if [ -n "$7" ]; then
     exec ros2 launch pode_fsm pode_fsm.launch.py namespace:="$1" no_motion:=true \
-      initial_x:="$2" initial_y:="$3" initial_yaw:="$4"
+      initial_x:="$2" initial_y:="$3" initial_yaw:="$4" estop_required:="${13:-false}"
   fi
   extra=(); [ -z "$5" ] || extra=(peer_obstacles:=true peer_robots:="$5")
   [ -z "$6" ] || extra+=(dock_aside:=true)
@@ -190,9 +198,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${10}" ] || extra+=(mppi_timed:=true)
   [ -z "${11}" ] || extra+=(loc_trust:="${11}")
   [ -z "${12}" ] || extra+=(goal_controller:="${12}")
+  [ -z "${13}" ] || extra+=(estop_required:="${13}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$wall" "$mppi" "$loc" "$goal" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$wall" "$mppi" "$loc" "$goal" "$estop" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done

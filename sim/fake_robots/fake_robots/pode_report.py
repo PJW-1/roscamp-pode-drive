@@ -4,7 +4,6 @@ from __future__ import annotations
 from fleet_interfaces.msg import RobotState
 from geometry_msgs.msg import Pose2D
 
-from fake_robots.fake_admin import ERROR
 from fake_robots.motion import drifted, noisy_pose
 from fake_robots.pode_goal import _Goal
 
@@ -25,10 +24,12 @@ class PodeReport:
             battery = self._battery.percent(t, self._motion.x, self._motion.y,
                                             not self._motion.moving)
             if t < self._cfg.localizing_s:
-                # 위치를 아직 못 잡았다. 자세는 아무 값이다.
+                # 위치를 아직 못 잡았다. 자세는 아무 값이다. 비상정지면 그 사실을 detail로 알린다
+                stopped = self._admin.estopped
                 self._reports.push(t, RobotState(
                     robot_id=self.robot_id, pose=Pose2D(), battery=battery,
-                    state=RobotState.STATE_LOCALIZING, **self._admin_fields(),
+                    state=RobotState.STATE_ESTOP if stopped else RobotState.STATE_LOCALIZING,
+                    detail=RobotState.STATE_LOCALIZING if stopped else "", **self._admin_fields(),
                     stamp=self.get_clock().now().to_msg()))
             else:
                 self._push_report(t, goal, busy, battery)
@@ -37,8 +38,11 @@ class PodeReport:
             self._state_pub.publish(msg)
 
     def _push_report(self, t: float, goal: _Goal | None, busy: bool, battery: float) -> None:
-        error = self._admin.forced_values.get(ERROR)
-        if error is not None:
+        stopped = self._admin.estopped
+        error = None if stopped else self._admin.error
+        if stopped:
+            state = RobotState.STATE_ESTOP  # 비상정지: 강제 ERROR보다 먼저
+        elif error is not None:
             state = RobotState.STATE_ERROR  # 강제 ERROR: 지우면 풀린다
         elif busy and goal.kind == "move" and self._recovery.recovering:
             state = RobotState.STATE_RECOVERING  # 명세 8번: LOCALIZING 다음

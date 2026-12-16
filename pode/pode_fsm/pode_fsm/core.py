@@ -25,6 +25,7 @@ from pode_fsm.results import (
     DOCK_UNAVAILABLE,
     DOCKED,
     DOCKING,
+    ESTOP,
     HEARTBEAT_LOST,
     IDLE,
     LOCALIZING,
@@ -47,6 +48,7 @@ __all__ = [
     "DOCKED",
     "DOCKING",
     "DOCK_UNAVAILABLE",
+    "ESTOP",
     "HEARTBEAT_LOST",
     "IDLE",
     "LOCALIZING",
@@ -85,6 +87,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._nav_ready: bool | None = None
         # 시작 자리 확인(G11)이 아직 믿지 못함: LOCALIZING으로 두고 goal을 받지 않는다
         self._start_hold = False
+        self._estop = False  # 비상정지 중(값 모름 포함)
         self._pose: Sequence[float] | None = None
         self._seq = 0
         self._nav_running = False
@@ -116,9 +119,21 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     def set_start_hold(self, hold: bool) -> None:
         self._start_hold = bool(hold)
 
+    # ---- 비상정지: 하던 일을 끝내고 선다. 풀려도 끝낸 일은 되살리지 않는다 ----
+    def estop(self, on: bool, now: float) -> list:
+        if bool(on) == self._estop:
+            return []
+        self._estop = bool(on)
+        return self._end_active(ESTOP, stop=True) if self._estop else []
+
     # ---- 상태, 현재 목표, 남은 거리 조회와 하트비트 기록 ----
+    def located(self) -> bool:
+        return self._localized and self._nav_ready is not False and not self._start_hold
+
     def state(self) -> str:
-        if not self._localized or self._nav_ready is False or self._start_hold:
+        if self._estop:
+            return ESTOP
+        if not self.located():
             return LOCALIZING
         if self._recovery is not None:
             return RECOVERING
@@ -167,6 +182,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
              final_goal: bool = True, mode: str = "", priority: int = NO_PRIORITY,
              free_heading: bool = False) -> list:
         self._alive = max(self._alive, now)
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
         self._priority = int(priority)
         if self._nav_ready is False or self._start_hold:
             return [Finish(goal_id, False, NAV_UNAVAILABLE)]
@@ -202,6 +219,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     # ---- 도킹과 취소 요청 처리 ----
     def dock(self, goal_id: Hashable, now: float, dock_id: str) -> list:
         self._alive = max(self._alive, now)
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
         cmds = self._end_active(CANCELED, stop=True)
         return cmds + [Finish(goal_id, False, DOCK_UNAVAILABLE)]
 
@@ -209,6 +228,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     # TODO(no-motion): pode_dock이 오면 지운다
     def dock_wait(self, goal_id: Hashable, now: float, dock_id: str) -> list:
         self._alive = max(self._alive, now)
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
         cmds = self._end_active(CANCELED, stop=True)
         if self._start_hold:
             return cmds + [Finish(goal_id, False, NAV_UNAVAILABLE)]

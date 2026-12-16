@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 
 from fleet_interfaces.srv import ForceInput, RobotCommand, SetLock
+from pode_fsm.admin import ERROR as ERROR  # 가짜 로봇 코드가 여기서 가져다 쓴다
 from pode_fsm.admin import (
     FORCE_CLEAR,
     FORCE_CONDITION,
@@ -26,7 +27,6 @@ from pode_fsm.admin import (
 
 HOLDING_ITEM = "HOLDING_ITEM"
 NAV_FAIL = "nav_fail"
-ERROR = "ERROR"
 SWAP_FAIL = "swap_fail"
 SWAP_STEPS = ("TAKE_FULL", "PUT_EMPTY")
 
@@ -44,8 +44,9 @@ SHIP_ARM_KEYS = {SWAP_FAIL: (FORCE_CONDITION, lambda v: v in SWAP_STEPS)}
 class FakeAdmin(AdminState):
     def __init__(self, robot_id: str, boot_id: str, keys: dict | None = None,
                  testing: Callable[[], bool] | None = None,
-                 on_force: Callable[[str, str, str], None] | None = None):
-        super().__init__(robot_id, boot_id)
+                 on_force: Callable[[str, str, str], None] | None = None,
+                 estop_required: bool = False):
+        super().__init__(robot_id, boot_id, estop_required)
         self.keys = keys  # None이면 kind만 본다(옛 동작)
         self._testing = testing  # 시험 모드 판단을 바꾼다(양팔: 두 팔 모두 TEST)
         self._on_force = on_force  # 받은 강제 값 반영: (kind, key, value)
@@ -57,7 +58,7 @@ class FakeAdmin(AdminState):
                 return Reply(False, MODE_MISMATCH, f"unknown mode {mode!r}")
             self.mode = mode
             if mode != TEST_MODE:
-                self.forced_values.clear()
+                self._clear_forced()
             return Reply(True)
         return self._once(request_id, now, judge)
 
@@ -67,16 +68,14 @@ class FakeAdmin(AdminState):
             return super().force(request_id, robot_id, kind, key, value, now)
 
         def judge() -> Reply:
-            if robot_id != self.robot_id:
-                return Reply(False, UNKNOWN_TARGET, f"this is {self.robot_id}")
+            refused = self._stopped_or_other(robot_id)
+            if refused is not None:
+                return refused
             testing = self._testing() if self._testing else self.mode == TEST_MODE
             if not testing:
                 return Reply(False, NOT_TEST_MODE, f"mode is {self.mode}")
             if kind == FORCE_CLEAR:
-                if key:
-                    self.forced_values.pop(key, None)
-                else:
-                    self.forced_values.clear()
+                self._clear_forced(key)
             else:
                 entry = self.keys.get(key)
                 if entry is None or entry[0] != kind or not entry[1](value):

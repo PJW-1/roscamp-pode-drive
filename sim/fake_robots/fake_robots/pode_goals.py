@@ -18,7 +18,8 @@ from fake_robots.pode_order import FOLLOW_PATH, NAV_GOAL, order_cmd
 
 FEEDBACK_PERIOD_S = 0.2  # 시뮬 초
 RETREAT_REASONS = (Retreat.Result.REASON_OBSTACLE_BEHIND, Retreat.Result.REASON_TIMEOUT,
-                   Retreat.Result.REASON_CANCELED, Retreat.Result.REASON_FAILED)
+                   Retreat.Result.REASON_CANCELED, Retreat.Result.REASON_FAILED,
+                   Retreat.Result.REASON_ESTOP)
 
 
 def feedback_due(now: float, last: float) -> bool:
@@ -38,7 +39,7 @@ class PodeGoals:
                 and reason != MoveTo.Result.REASON_NAV_ABORTED):
             self._faults.give_back_nav_abort(goal.abort_from)  # 대체·취소되면 다음 목표로
         if goal.kind == "retreat" and not success and reason not in RETREAT_REASONS:
-            reason = Retreat.Result.REASON_FAILED  # 계약 0.9: Retreat reason은 이 넷뿐이다
+            reason = Retreat.Result.REASON_FAILED  # 계약의 Retreat reason은 이것뿐이다
         if goal.order is not None and not goal.done.is_set():  # 대체된 goal의 값은 그대로
             goal.last_done = goal.order.done_seq
         goal.finish(success, reason)
@@ -54,6 +55,13 @@ class PodeGoals:
         cmd = order_cmd(key, handle.request) if kind == "move" else None
         with self._lock:
             t = self._sc.now()
+            if self._admin.estopped:
+                # 비상정지 중(값 모름 포함)이면 물러나기까지 ESTOP으로 끝낸다. 모드보다 먼저 본다(IR-72)
+                goal.start_at = t
+                goal.finish(False, MoveTo.Result.REASON_ESTOP)
+                self._goals[key] = goal
+                handle.execute()
+                return
             if kind != "retreat" and self._admin.mode == BOOT_MODE:
                 # 모드를 받기 전 업무 목표(주행 · 도킹)는 하던 일을 건드리지 않고 거절한다(IR-72)
                 goal.start_at = t
