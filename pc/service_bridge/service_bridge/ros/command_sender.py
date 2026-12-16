@@ -11,7 +11,7 @@ from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.node import Node
 
 from service_bridge.core.admin_commands import (
-    COMMANDS,
+    ALL_COMMANDS,
     DETAIL_NO_ANSWER,
     DETAIL_NOT_SENT_BUSY,
     DETAIL_RESTART,
@@ -79,8 +79,9 @@ class CommandSender:
         self._trigger_at = 0.0  # 빠른 확인이 마무리를 부탁한 마지막 시각
 
     def start(self) -> None:
-        """명령마다 클라이언트 하나. 켜질 때 남은 행도 이어서 보내도록 첫 확인을 바로 시킨다."""
-        for name, spec in COMMANDS.items():
+        """명령마다 클라이언트 하나(시험 명령 force_input · charge_end 포함, TM-13).
+        켜질 때 남은 행도 이어서 보내도록 첫 확인을 바로 시킨다."""
+        for name, spec in ALL_COMMANDS.items():
             self._clients[name] = self._node.create_client(
                 getattr(srv, spec.srv), self._contract.name(name), callback_group=self._group)
         self._guard = self._node.create_guard_condition(self._tick, callback_group=self._group)
@@ -233,10 +234,10 @@ class CommandSender:
             row.client = client
             row.sent_at = now
             row.future = client.call_async(
-                convert.command_request(COMMANDS[item.command].srv, item.request_id, item.target,
-                                    item.mark_missing, item.basket))
+                convert.command_request(ALL_COMMANDS[item.command].srv, item.request_id,
+                                        item.target, item.mark_missing, item.basket, item.force))
             # 대상이 주문(trip_id)인 명령은 ref(request_id)가 이미 식별자라 target을 비운다
-            log_target = "" if COMMANDS[item.command].target_field == "trip_id" else item.target
+            log_target = "" if ALL_COMMANDS[item.command].target_field == "trip_id" else item.target
             self._comm.sent(row.future, item.command, target=log_target,
                             ref=item.request_id, limit_ms=int(REPLY_TIMEOUT_SEC * 1000))
             row.future.add_done_callback(lambda _f: self._guard.trigger())

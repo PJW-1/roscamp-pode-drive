@@ -11,7 +11,7 @@ from typing import Literal
 
 import anyio.from_thread
 import psycopg
-from fastapi import FastAPI, Header, Request, WebSocket
+from fastapi import Depends, FastAPI, Header, Request, WebSocket
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -23,8 +23,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from service_bridge.core import snapshot
 from service_bridge.core.events import Outgoing, envelope, read_event, route
 from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, MISSING_QTY_MAX,
-                                                AdminCommandIn, check_key, kinds_of_products,
-                                                place_command, read_command)
+                                                AdminCommandIn, check_force, check_key,
+                                                kinds_of_products, place_command, read_command)
 from service_bridge.core.close import (CloseOk, CountItem, cancel_close, confirm_close,
                                        open_counting, save_counts, start_close)
 from service_bridge.core.close_view import close_counts, read_close_view
@@ -167,6 +167,22 @@ class _CommandBody(BaseModel):
     confirm: dict | None = None
     mark_missing: list[_MissingItem] | None = None  # resume_fill 전용
     basket: Literal["EMPTY", "NONE"] | None = None  # reinstate 전용(Reinstate.srv BASKET_*)
+
+
+# ---- 시험 API 본문 (7회차 C-15 TM-13, 명세 3.1). 모르는 칸은 거절 ----
+class _ForceBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+    robot_id: str
+    kind: str                     # CONDITION · STATE · CLEAR (check_force가 검사)
+    key: str = ""
+    value: str = ""
+
+
+class _RobotBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    account_id: int
+    robot_id: str
 
 
 class _OutboundBody(BaseModel):
@@ -757,6 +773,61 @@ def create_app(db: DbHolder,
         if isinstance(reply, PlaceError):
             raise ApiError(reply)
         return reply.body()
+
+    # ---- 시험 API: 강제 입력 · 충전 끝내기 (7회차 C-15 TM-13, 명세 3.1) ----
+    # 정상 운영 모드는 시험 API가 없는 것과 같다(COM-06): 키 · 본문 · 계정보다 먼저 404 UNKNOWN_COMMAND.
+    # 그래서 모드 확인은 본문 검사보다 먼저 도는 의존성에 두고, 그때 읽은 묶음 하나로 끝까지 간다(P7)
+    def _test_mode_only(command: str):
+        def gate() -> DbSnap:
+            snap = db.current()
+            if snap.mode != "TEST":
+                raise ApiError(PlaceError(404, "UNKNOWN_COMMAND", "열지 않은 명령",
+                                          {"command": command}))
+            return snap
+        return gate
+
+    def _place_test(snap: DbSnap, command: str, key: str | None, account_id: int, robot_id: str,
+                    force: dict | None = None) -> dict:
+        """키 400 → 계정 404 · 403 NOT_ADMIN → 403 NOT_DEV → 전환 중 409 → 표 검사 → 접수 → 새 줄만 깨움."""
+        error = check_key(key)
+        if error:
+            raise ApiError(error)
+        pool = snap.bundle.web_pool
+        try:
+            with pool.connection() as conn:
+                current_account(conn, account_id, ADMIN_ROLES)
+                role = account_role(conn, account_id)
+            if role != "DEV":
+                raise ApiError(PlaceError(403, "NOT_DEV", "시험 명령은 개발자 계정만 보냄"))
+            if switcher.is_switching():
+                raise ApiError(PlaceError(409, "MODE_SWITCHING", "운영 모드를 바꾸는 중"))
+            if force is not None:
+                error = check_force(robot_id, force["kind"], force["key"], force["value"])
+                if error:
+                    raise ApiError(error)
+            req = AdminCommandIn(command, key, account_id, robot_id, force=force)
+            with pool.connection() as conn:
+                res = place_command(conn, req)
+        except BUSY_ERRORS:
+            raise _switch_busy() from None
+        if isinstance(res, PlaceError):
+            raise ApiError(res)
+        if not res.replayed:
+            wake_commands()
+        return res.body()
+
+    @app.post("/api/admin/test/force", status_code=202)
+    def post_test_force(body: _ForceBody,
+                        snap: DbSnap = Depends(_test_mode_only("force_input")),
+                        idempotency_key: str | None = Header(default=None)):
+        return _place_test(snap, "force_input", idempotency_key, body.account_id, body.robot_id,
+                           {"kind": body.kind, "key": body.key, "value": body.value})
+
+    @app.post("/api/admin/test/charge_end", status_code=202)
+    def post_test_charge_end(body: _RobotBody,
+                             snap: DbSnap = Depends(_test_mode_only("charge_end")),
+                             idempotency_key: str | None = Header(default=None)):
+        return _place_test(snap, "charge_end", idempotency_key, body.account_id, body.robot_id)
 
     # ---- 재고 마감 API 다섯 (7회차 C-13, 명세 3.1) ----
     # 공통: 시험 모드면 처음에 409 TEST_MODE, Idempotency-Key UUID 필수, ADMIN · DEV만, 잠금 대기 초과 503 BUSY.

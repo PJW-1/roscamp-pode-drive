@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from builtin_interfaces.msg import Time
 from fleet_interfaces.msg import OpenTrip, OrderItem, RobotStatusArray
 from fleet_interfaces.srv import (
+    ForceInput,
     Hello,
     Reinstate,
     ReportCommand,
@@ -99,7 +100,8 @@ def submit_request(item: DispatchItem) -> SubmitTrip.Request:
 
 # ---- 관리 명령 보내기 (같은 request_id로 다시 보냄, IR-40 · IR-41) ----
 def command_request(srv: str, request_id: str, target: str,
-                    mark_missing: dict[str, int] | None = None, basket: str = ""):
+                    mark_missing: dict[str, int] | None = None, basket: str = "",
+                    force: dict | None = None):
     if srv == "TripCommand":
         return TripCommand.Request(
             request_id=request_id, trip_id=target,
@@ -108,6 +110,11 @@ def command_request(srv: str, request_id: str, target: str,
         return RobotCommand.Request(request_id=request_id, robot_id=target)
     if srv == "Reinstate":
         return Reinstate.Request(request_id=request_id, robot_id=target, basket=basket)
+    if srv == "ForceInput":
+        # 시험 강제 입력(TM-13): 접수 때 저장한 {kind, key, value}를 그대로
+        f = force or {}
+        return ForceInput.Request(request_id=request_id, robot_id=target, kind=f.get("kind", ""),
+                                  key=f.get("key", ""), value=f.get("value", ""))
     raise ValueError(f"모르는 명령 서비스: {srv}")
 
 
@@ -129,6 +136,8 @@ def robots(msg: RobotStatusArray) -> list[dict]:
     return [
         {"robot_id": r.robot_id, "fsm_state": r.fsm_state, "fault": r.fault,
          "battery": float(r.battery), "x": float(r.x), "y": float(r.y), "trip_id": r.order_id,
-         "kind": r.kind, "fault_reason": r.fault_reason}
+         "kind": r.kind, "fault_reason": r.fault_reason,
+         # 시험 화면의 로봇 줄 · 강제 값 제거 확인용 (7회차 C-15 TM-13)
+         "mode": r.mode, "forced": list(r.forced)}
         for r in msg.robots
     ]

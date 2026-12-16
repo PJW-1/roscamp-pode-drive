@@ -8,12 +8,13 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_interfaces.srv import Reinstate, RobotCommand, TripCommand  # noqa: E402
+from fleet_interfaces.srv import ForceInput, Reinstate, RobotCommand, TripCommand  # noqa: E402
 from rclpy.callback_groups import ReentrantCallbackGroup  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from service_bridge.core import intake  # noqa: E402
-from service_bridge.core.admin_commands import AdminCommandIn, place_command  # noqa: E402
+from service_bridge.core.admin_commands import (AdminCommandIn, place_command,  # noqa: E402
+                                                read_command)
 from service_bridge.core.commands import apply_command  # noqa: E402
 from service_bridge.core.types import CommandIn, OrderLine, OrderRequest  # noqa: E402
 from service_bridge.ros import command_sender  # noqa: E402
@@ -55,7 +56,8 @@ def spin(ros):
 
 class FakeFleet:
     """가짜 fleet: /fleet/force_partial · /fleet/resume_fill · /fleet/force_ship · /fleet/requeue_trip(TripCommand)
-    · /fleet/fault_resolved(RobotCommand) · /fleet/reinstate(Reinstate) 서버.
+    · /fleet/fault_resolved · /fleet/charge_end(RobotCommand) · /fleet/reinstate(Reinstate)
+    · /fleet/force_input(ForceInput) 서버.
 
     answer: 받은 순번(0부터) -> (accepted, reason, detail). serve=False면 서버 없음.
     received: (서비스 짧은 이름, request_id, 대상). requests: 받은 요청 그대로(받은 순)."""
@@ -88,6 +90,15 @@ class FakeFleet:
                                      callback_group=group)
             self.node.create_service(RobotCommand, "/fleet/fault_resolved",
                                      lambda q, r: self._on("fault_resolved", q.request_id,
+                                                           q.robot_id, q, r),
+                                     callback_group=group)
+            # 시험 명령(TM-13): 강제 입력 · 충전 끝내기
+            self.node.create_service(ForceInput, "/fleet/force_input",
+                                     lambda q, r: self._on("force_input", q.request_id,
+                                                           q.robot_id, q, r),
+                                     callback_group=group)
+            self.node.create_service(RobotCommand, "/fleet/charge_end",
+                                     lambda q, r: self._on("charge_end", q.request_id,
                                                            q.robot_id, q, r),
                                      callback_group=group)
 
@@ -129,12 +140,14 @@ def _trip(conn, seeded, robot="pode2"):
     return ok.trip_ids[0]
 
 
-def _place(conn, seeded, command="force_partial", target=None, mark_missing=None, basket=""):
+def _place(conn, seeded, command="force_partial", target=None, mark_missing=None, basket="",
+           force=None):
     key = str(uuid.uuid4())
     if target is None:
         target = _trip(conn, seeded)
     v = place_command(conn, AdminCommandIn(command, key, seeded["accounts"]["admin"], target,
-                                           mark_missing=mark_missing or {}, basket=basket))
+                                           mark_missing=mark_missing or {}, basket=basket,
+                                           force=force))
     assert not hasattr(v, "code"), v
     return key, target
 
@@ -294,6 +307,30 @@ def test_reinstate_carries_the_basket(spin, pool, conn, seeded):
     assert fleet.received[0][0] == "reinstate"
     assert fleet.requests[0].basket == "EMPTY"
     assert fleet.requests[0].robot_id == "pode1"
+
+
+def test_force_input_sent_with_same_values(spin, pool, conn, seeded):
+    """시험 강제 입력(TM-13): 접수 값 → admin_action → 보내기 항목 → ForceInput 요청이 같은 값,
+    ReportCommand 뒤 GET(read_command)이 그 결과. 충전 끝내기는 RobotCommand로 /fleet/charge_end."""
+    force = {"kind": "STATE", "key": "ERROR", "value": "시험 사유"}
+    key, _ = _place(conn, seeded, "force_input", "pode2", force=force)
+    charge, _ = _place(conn, seeded, "charge_end", "pode3")
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[0] == "ACCEPTED"
+                  and _state(conn, charge)[0] == "ACCEPTED", 8)
+    assert sorted(fleet.received) == sorted([("force_input", key, "pode2"),
+                                             ("charge_end", charge, "pode3")])
+    req = next(q for q in fleet.requests if q.request_id == key)
+    assert isinstance(req, ForceInput.Request)
+    assert {"kind": req.kind, "key": req.key, "value": req.value} == force
+    out = apply_command(pool, CommandIn(key, "force_input", "pode2", "REJECTED", "ROBOT_REJECTED",
+                                        "NOT_TEST_MODE"), time.monotonic() + 2.5)
+    assert out.accepted
+    got = read_command(conn, key)
+    assert (got.command, got.target, got.result, got.final_result, got.reason) == \
+        ("force_input", "pode2", "ACCEPTED", "REJECTED", "ROBOT_REJECTED")
 
 
 def test_requeue_trip_goes_to_its_own_service(spin, pool, conn, seeded):

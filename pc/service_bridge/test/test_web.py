@@ -1876,3 +1876,92 @@ def test_work_state_switch_in_snapshot_and_ticker(client2, conn, seeded):
         m = recv_until(wa, "work_state")
         while m["data"]["switch"] is not None:
             m = recv_until(wa, "work_state")
+
+
+# ---- 시험 API: 강제 입력 · 충전 끝내기 (7회차 C-15 TM-13, 명세 3.1) ----
+FORCE = {"robot_id": "pode1", "kind": "STATE", "key": "ERROR", "value": "시험 사유"}
+TEST_ACTIONS = "('FORCE_CONDITION', 'FORCE_STATE', 'FORCE_CLEAR', 'CHARGE_END')"
+
+
+def _test_api(c, path, account_id, idem=None, raw=None, **body):
+    """idem: Idempotency-Key(""이면 보내지 않음). 본문 칸 key와 이름이 겹치지 않게 따로 둠."""
+    payload = raw if raw is not None else {"account_id": account_id, **body}
+    headers = {} if idem == "" else {"Idempotency-Key": idem or str(uuid.uuid4())}
+    return c.post(f"/api/admin/test/{path}", json=payload, headers=headers)
+
+
+def _test_rows(c) -> list[str]:
+    return [r[0] for r in c.execute(
+        f"SELECT action FROM admin_action WHERE action IN {TEST_ACTIONS} ORDER BY action_id")]
+
+
+def test_test_api_gates(client, client_test_mode, client2, conn, conn2, seeded, seeded2):
+    dev, admin, user = _dev(conn), seeded["accounts"]["admin"], seeded["accounts"]["tester"]
+    # 정상 모드: 시험 API가 없는 것과 같음. 키 · 본문 · 계정보다 먼저 404 UNKNOWN_COMMAND
+    for path, command, body in (("force", "force_input", FORCE),
+                                ("charge_end", "charge_end", {"robot_id": "pode1"})):
+        for r in (_test_api(client, path, dev, **body),
+                  _test_api(client, path, dev, idem="", raw={"x": 1})):
+            assert _code(r) == (404, "UNKNOWN_COMMAND")
+            assert r.json()["detail"] == {"command": command}
+    c = client_test_mode
+    # 400: 키 없음 · UUID 아님 · 칸 빠짐 · 모르는 칸 · 글이 아닌 값
+    for r in (_test_api(c, "force", dev, idem="", **FORCE),
+              _test_api(c, "force", dev, idem="abc", **FORCE),
+              _test_api(c, "force", dev, raw={"account_id": dev, "robot_id": "pode1"}),
+              _test_api(c, "force", dev, **FORCE, x=1),
+              _test_api(c, "force", dev, **{**FORCE, "value": 3}),
+              _test_api(c, "charge_end", dev, idem="", robot_id="pode1"),
+              _test_api(c, "charge_end", dev, robot_id="pode1", kind="STATE")):
+        assert _code(r) == (400, "BAD_REQUEST")
+    assert _code(_test_api(c, "force", 999999, **FORCE)) == (404, "UNKNOWN_ACCOUNT")
+    assert _code(_test_api(c, "force", user, **FORCE)) == (403, "NOT_ADMIN")
+    assert _code(_test_api(c, "force", admin, **FORCE)) == (403, "NOT_DEV")
+    assert _code(_test_api(c, "charge_end", admin, robot_id="pode1")) == (403, "NOT_DEV")
+    # 표 밖은 400 {robot_id, kind, key}, 로봇 이름이 아니면 404
+    r = _test_api(c, "force", dev, robot_id="pode1", kind="CONDITION", key="nav_fail", value="0")
+    assert _code(r) == (400, "BAD_REQUEST")
+    assert r.json()["detail"] == {"robot_id": "pode1", "kind": "CONDITION", "key": "nav_fail"}
+    assert _code(_test_api(c, "force", dev, robot_id="arm_ship", kind="STATE", key="ERROR")) == \
+        (400, "BAD_REQUEST")
+    assert _code(_test_api(c, "force", dev, robot_id="pode9", kind="CLEAR")) == (404, "UNKNOWN_ROBOT")
+    assert _code(_test_api(c, "charge_end", dev, robot_id="arm_ship")) == (404, "UNKNOWN_ROBOT")
+    assert _test_rows(conn) == [] and c.wake_cmd.count == 0
+    # 202: 관리 명령과 같은 모양. 새 줄만 깨움, 같은 키 · 같은 본문은 처음 답, 다른 값은 409
+    key = str(uuid.uuid4())
+    r = _test_api(c, "force", dev, idem=key, **FORCE)
+    assert (r.status_code, r.json()) == (202, {"request_id": key, "command": "force_input",
+                                                "target": "pode1", "result": "SENT", "reason": "",
+                                                "final_result": None})
+    assert c.wake_cmd.count == 1
+    again = _test_api(c, "force", dev, idem=key, **FORCE)
+    assert (again.status_code, again.json()) == (202, r.json()) and c.wake_cmd.count == 1
+    assert _code(_test_api(c, "force", dev, idem=key, **{**FORCE, "value": "다른 사유"})) == \
+        (409, "IDEMPOTENCY_CONFLICT")
+    # CLEAR는 key · value를 비워 보냄(칸 생략 = 빈 값)
+    assert _test_api(c, "force", dev, robot_id="pode1", kind="CLEAR").status_code == 202
+    ck = str(uuid.uuid4())
+    r = _test_api(c, "charge_end", dev, idem=ck, robot_id="pode2")
+    assert (r.status_code, r.json()["command"], r.json()["target"]) == (202, "charge_end", "pode2")
+    got = c.get(f"/api/admin/commands/{ck}").json()
+    assert (got["command"], got["target"], got["trip_status"]) == ("charge_end", "pode2", None)
+    assert _test_rows(conn) == ["FORCE_STATE", "FORCE_CLEAR", "CHARGE_END"]
+    assert c.wake_cmd.count == 3
+    # 전환 중(시험 → 정상): 409 MODE_SWITCHING, 아무것도 쓰지 않음
+    assert _dev(conn2) == dev
+    client2.holder.swap("TEST", client2.bundle2)
+    assert _sysmode(client2, admin, mode="NORMAL").status_code == 202
+    assert _code(_test_api(client2, "force", dev, **FORCE)) == (409, "MODE_SWITCHING")
+    assert _code(_test_api(client2, "charge_end", dev, robot_id="pode1")) == (409, "MODE_SWITCHING")
+    assert _test_rows(conn2) == [] and client2.wake_cmd.count == 0
+
+
+def test_general_command_path_refuses_test_names(client_test_mode, conn, seeded):
+    dev = _dev(conn)
+    for command in ("force_input", "charge_end"):
+        r = client_test_mode.post(f"/api/admin/commands/{command}",
+                                  json={"account_id": dev, "robot_id": "pode1"},
+                                  headers={"Idempotency-Key": str(uuid.uuid4())})
+        assert _code(r) == (404, "UNKNOWN_COMMAND")
+        assert r.json()["detail"] == {"command": command}
+    assert _test_rows(conn) == [] and client_test_mode.wake_cmd.count == 0
