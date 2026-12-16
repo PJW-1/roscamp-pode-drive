@@ -183,6 +183,7 @@ class PodeFsmNode(Node):
         self._admin = AdminState(self.robot_id, str(uuid.uuid4()), estop_required)
         self._fsm.estop(self._admin.estopped, time.monotonic())
         self._estop_cancel_at = -math.inf
+        self._estop_left: list[tuple[object, set[int]]] = []  # 해제 때 취소가 확인되지 않은 goal
         # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
         self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
         self._detail = ("", -math.inf)
@@ -383,18 +384,29 @@ class PodeFsmNode(Node):
             now = time.monotonic()
             self._run(self._fsm.estop(msg.active, now))
             self._estop_cancel_at = now
+            self._estop_left = [] if msg.active else [
+                (runner, left) for runner in self._runners() if (left := runner.open_seqs())]
         if msg.active:
             cleared = f", forced values cleared: {forced}" if forced else ""
             self.get_logger().warn(f"ESTOP on (source {msg.source}){cleared}")
         else:
             self.get_logger().info(f"ESTOP released (source {msg.source})")
 
-    # ---- 비상정지 중 남은 Nav2 goal: 앞 취소가 닿지 않았을 수 있어 다시 취소한다 ----
+    def _runners(self) -> tuple:
+        return self._follow, self._goals, self._backup
+
+    # ---- 정지 전 Nav2 goal: 앞 취소가 닿지 않았을 수 있어 확인될 때까지(해제 뒤에도) 다시 취소한다 ----
     def _cancel_again(self, now: float) -> None:
-        if self._admin.estopped and now - self._estop_cancel_at >= ESTOP_CANCEL_PERIOD_S:
+        if now - self._estop_cancel_at < ESTOP_CANCEL_PERIOD_S:
+            return
+        if self._admin.estopped:
             self._estop_cancel_at = now
-            for runner in (self._follow, self._goals, self._backup):
+            for runner in self._runners():
                 runner.cancel_all()
+        elif self._estop_left:
+            self._estop_cancel_at = now
+            self._estop_left = [(runner, left) for runner, seqs in self._estop_left
+                                if (left := runner.cancel_only(seqs))]
 
     def _on_fleet_robots(self, msg: RobotStatusArray) -> None:
         peers = peers_from(msg.robots)
