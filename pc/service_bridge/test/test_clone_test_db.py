@@ -2,7 +2,9 @@
 
 시험 틀의 t_ DB만 쓴다. 운영 DB(ifp_test) · 시험 모드 DB(ifp_mode_test) 이름은 쓰지 않는다.
 """
+import os
 import shutil
+import subprocess
 
 import psycopg
 import pytest
@@ -115,7 +117,19 @@ def test_cleanup_twice_changes_nothing(conn, seeded):
 
 
 # ---- 덤프 · 복원 (컨테이너 안 pg_dump · pg_restore) ----
-@pytest.mark.skipif(shutil.which("docker") is None, reason="docker 없음")
+def _pg_exec_ready() -> bool:
+    """덤프 명령을 쓸 수 있는가: IPONIC_PG_EXEC를 따로 주었거나, 기본 컨테이너(db-pg-1)가 돌고 있음.
+    CI는 docker는 있어도 이 컨테이너가 없어(PostgreSQL은 서비스 컨테이너) 건너뜀(PR #82 CI 12-17)."""
+    if os.environ.get("IPONIC_PG_EXEC"):
+        return True
+    if shutil.which("docker") is None:
+        return False
+    r = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "db-pg-1"],
+                       capture_output=True, text=True, timeout=10, check=False)
+    return r.returncode == 0 and r.stdout.strip() == "true"
+
+
+@pytest.mark.skipif(not _pg_exec_ready(), reason="덤프 명령 없음(IPONIC_PG_EXEC 없고 db-pg-1 컨테이너가 돌지 않음)")
 def test_dump_restore_copies_accounts_and_stock(test_db, test_db2):
     src, dst = _dsn(test_db), _dsn(test_db2)
     with psycopg.connect(src, autocommit=True) as c:
