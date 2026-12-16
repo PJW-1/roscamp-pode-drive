@@ -9,6 +9,7 @@ from .robots import ORDER
 STAND_MOVE_M = 0.02
 STAND_TURN_RAD = 0.10
 STAND_MIN_S = 2.0
+STAND_GAP_S = 1.0  # 쓸 수 있는 위치 보고가 이보다 오래 비면(끊김, 위치 다시 잡기) 새로 잰다
 PERSON, OBJECT = "person", "object"
 
 
@@ -30,7 +31,7 @@ class StandClock:
         self.pose = None
 
     def see(self, key, x: float, y: float, yaw: float, now: float) -> None:
-        if (key is None or key != self.key or self.pose is None
+        if (key is None or key != self.key or self.pose is None or now - self.at > STAND_GAP_S
                 or math.dist(self.pose[:2], (x, y)) >= STAND_MOVE_M
                 or abs(math.remainder(yaw - self.pose[2], math.tau)) >= STAND_TURN_RAD):
             self.key, self.since, self.pose = key, now, (x, y, yaw)

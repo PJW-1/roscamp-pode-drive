@@ -141,3 +141,17 @@ def test_the_comm_loss_hold_and_another_route_do_not_get_the_wait():
     w2, m2 = scene(eta_expected_wait=False)
     stay(w2, 5.0)
     assert (w2.t._hold_base(m2, w2.now), m2.base_until) == (said, until)
+
+
+@pytest.mark.parametrize("gap", ["localizing", "silent"])
+def test_the_time_out_of_sight_is_not_a_stand(gap):
+    w, m = scene()
+    stay(w, 1.0)
+    if gap == "localizing":
+        stay(w, 5.0, "LOCALIZING")
+    else:
+        w.now += 5.0
+    stay(w, 0.5)
+    assert added(w, m) == 0.0
+    stay(w, 2.0)
+    assert added(w, m) == pytest.approx(2.4)
