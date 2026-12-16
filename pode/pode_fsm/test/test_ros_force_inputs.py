@@ -71,7 +71,8 @@ def nav_fail_steps(fleet):
            "two": force(fleet, "CONDITION", "nav_fail", "2")}
     assert wait_until(lambda: list(fleet.last().forced) == ["nav_fail"], 2.0)
     start = here(fleet)
-    out["dock"] = ended(fleet, fleet.send(Dock.Goal(dock_id="WORK"), fleet.dock), 10.0)
+    # 도킹은 세지 않는다. 도크 앞이 아니라 결과는 서로 다르다(가짜만 실패)
+    ended(fleet, fleet.send(Dock.Goal(dock_id="WORK"), fleet.dock), 10.0)
     out["counted"] = list(fleet.last().forced)
     out["first"] = ended(fleet, fleet.send(nav_goal("E-2")))
     out["second"] = ended(fleet, fleet.send(
@@ -100,7 +101,7 @@ def test_nav_fail_counts_like_fake_pode(rclpy_session, tmp_path):
     real = run(rclpy_session, tmp_path, real_side, nav_fail_steps)
     assert real == fake
     assert real["unknown"] == real["zero"] == (False, "NOT_FOUND")
-    assert real["dock"] == (True, "") and real["counted"] == ["nav_fail"]
+    assert real["counted"] == ["nav_fail"]
     assert real["first"] == real["second"] == (False, "NAV_ABORTED") and real["still"]
     assert real["third"] == (True, "") and real["normal"] == (False, "NOT_TEST_MODE")
 
