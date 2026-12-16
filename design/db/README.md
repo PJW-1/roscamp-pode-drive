@@ -34,7 +34,7 @@ DB는 처음 한 번 비밀번호 파일과 접속 설정을 만든 뒤 띄웁�
 
 1. `bash tools/db/setup_db_secrets.sh` (`design/db/secrets/`, `~/.pgpass`, `~/.pg_service.conf`를 만듦. 이미 있으면 건너뜀)
 2. `docker compose -f design/db/compose.yaml up -d --force-recreate`
-3. `export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin`
+3. `export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin` (시험 모드를 쓰면 `IPONIC_DB_DSN_TEST=service=ifp_mode_test`도)
 
 `IFP_PG_DSN`은 기본값이 없습니다. 위처럼 `service=ifp_test_admin`을 주거나 다른 PostgreSQL의 접속 문자열을 줍니다. 예시 파일은 `pg_service.conf.example` · `pgpass.example`입니다.
 
@@ -84,6 +84,7 @@ docker compose -f design/db/compose.yaml down
   ```
 
   본 DB(`ifp_test`)를 되살릴 때는 브리지를 끄고, 지금 데이터를 한 번 더 백업한 뒤 `DROP DATABASE ifp_test WITH (FORCE)` → `CREATE DATABASE ifp_test TEMPLATE template0` → 위 `pg_restore`를 `-d ifp_test`로 합니다. 자세한 순서는 [주문 DB 운영 안내](../../docs/주문_DB_운영_안내.html) 5절.
+- **시험 모드 DB(`ifp_mode_test`, 7회차 C-15):** 운영 DB와 같은 서버에 둡니다. 시험 전마다 `python -m service_bridge.tools.clone_test_db`가 운영 DB를 덤프해 이 DB를 지우고 다시 만든 뒤 진행 건을 정리합니다(위 백업 · 되살리기와 같은 컨테이너 안 `pg_dump` · `pg_restore` 길, 컨테이너 이름은 `IPONIC_PG_EXEC`). 기록을 남길 DB가 아니며 다음 복제 때까지 남습니다. 순서는 [시험 모드 실행 안내](../../docs/시험_모드_실행_안내.md).
 - **일부러 비우기:** `docker compose -f design/db/compose.yaml down -v`는 볼륨까지 지웁니다. 다음 `up`은 비밀번호 파일로 새로 시작하고, `setup_db`를 다시 돌립니다.
 - **비밀번호 바꾸기:** 볼륨이 있으면 비밀번호 파일은 다시 읽지 않습니다. [DB_접속_안내.md](DB_접속_안내.md) 5절(`ALTER ROLE`)을 따릅니다.
 

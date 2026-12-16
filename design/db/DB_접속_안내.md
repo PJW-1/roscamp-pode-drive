@@ -21,7 +21,7 @@
 - **`.pgpass`** `~/.pgpass`: 비밀번호를 적어 두는 파일입니다. 이 PC의 내 계정만 읽을 수 있어야 합니다. 이름이 `.`으로 시작해서 `ls`에는 안 보입니다(`ls -a ~`로 봅니다).
 - **비밀번호 파일** `design/db/secrets/postgres_password`: DB 컨테이너가 처음 켜질 때 읽어 DB 비밀번호로 삼습니다.
 - **컨테이너**: Docker 안에서 도는 DB 프로그램입니다. `docker compose`(v2)를 쓰면 이름이 `db-pg-1`입니다. 다르면 `docker ps`에서 이름을 찾습니다.
-- **DSN**: 접속 문자열입니다. 환경 변수 `IPONIC_DB_DSN`(브리지와 `setup_db`용), `IFP_PG_DSN`(pytest용)에 `service=...`를 넣습니다. **환경 변수**는 터미널이 프로그램에 넘겨 주는 이름표 달린 값입니다.
+- **DSN**: 접속 문자열입니다. 환경 변수 `IPONIC_DB_DSN`(브리지와 `setup_db`용), `IFP_PG_DSN`(pytest용), `IPONIC_DB_DSN_TEST`(시험 모드 DB, 시험 모드를 쓸 때만)에 `service=...`를 넣습니다. **환경 변수**는 터미널이 프로그램에 넘겨 주는 이름표 달린 값입니다.
 - **가상환경** `~/venv/iponic`: 이 프로젝트의 파이썬 패키지(`psycopg` 등)를 모아 둔 곳입니다. 켠 터미널은 프롬프트 맨 앞에 `(iponic)`이 보입니다.
 - **볼륨**: Docker가 컨테이너 밖 디스크에 따로 잡아 두는 저장 공간입니다. 주문 DB 데이터는 볼륨 `ifp_orderdb_data`에 있어서 컨테이너를 내리거나 PC를 다시 켜도 남습니다(7회차부터. 6회차까지는 메모리(tmpfs)라 내리면 사라졌습니다).
 - **권한(600, 644, 700)**: 누가 파일을 읽고 쓸 수 있는지 정하는 숫자입니다. 600은 나만 읽고 쓰기, 644는 나는 읽고 쓰기 + 같은 PC의 다른 계정은 읽기만, 700은 폴더를 나만 열기입니다. 비밀번호 파일은 컨테이너가 읽어야 해서 644이고, 그 폴더가 700이라 다른 계정은 폴더 안에 들어오지 못합니다. 둘 다 정상 값이니 바꾸지 않습니다.
@@ -129,11 +129,13 @@ bash tools/db/setup_db_secrets.sh
 만듦: /home/<내계정>/<저장소 경로>/design/db/secrets/postgres_password
 더함: /home/<내계정>/.pgpass
 더함: /home/<내계정>/.pg_service.conf [ifp_test]
+더함: /home/<내계정>/.pg_service.conf [ifp_mode_test]
 더함: /home/<내계정>/.pg_service.conf [ifp_test_admin]
 
 다음에 할 일:
   docker compose -f /home/<내계정>/<저장소 경로>/design/db/compose.yaml up -d --force-recreate
   export IPONIC_DB_DSN=service=ifp_test IFP_PG_DSN=service=ifp_test_admin
+  (시험 모드를 쓸 때) export IPONIC_DB_DSN_TEST=service=ifp_mode_test
 ```
 
 "다음에 할 일" 두 줄은 아래 3, 4단계에서 하므로 지금 치지 않아도 됩니다. 3단계 명령은 같은 명령을 짧은 경로로 쓴 것입니다.
@@ -198,6 +200,8 @@ setup_db: ifp_test 준비됨, 계정 1, 상품 {'mentos': 1, 'choco_bar': 2, 'my
 
 이 도구는 이름이 `_test`로 끝나는 DB만 지우고 다시 만듭니다. 운영 DB를 실수로 지우지 않도록 막아 둔 것입니다.
 
+**시험 모드 DB(`ifp_mode_test`, 7회차부터).** 운영 DB `ifp_test`와 따로, 관리자 화면에서 시험 모드로 바꿀 때 쓰는 DB입니다. 서비스 이름 `[ifp_mode_test]`는 2단계 스크립트가 넣습니다(이미 돌린 PC는 다시 돌리면 그 줄만 더함). DB는 `setup_db`로 만들지 않고 시험 전마다 운영 DB를 복제해 만듭니다(`clone_test_db`, 관리 계정 `postgres`로 돎). 순서는 [시험 모드 실행 안내](../../docs/시험_모드_실행_안내.md) 2절입니다.
+
 ## 5. 비밀번호 보기 · 변경
 
 **보기.** DBeaver에 넣을 때 씁니다.
@@ -238,6 +242,7 @@ DB는 볼륨이 비어 처음 만들 때만 비밀번호 파일을 읽습니다.
    만듦: /home/<내계정>/<저장소 경로>/design/db/secrets/postgres_password
    더함: /home/<내계정>/.pgpass
    건너뜀: /home/<내계정>/.pg_service.conf 에 [ifp_test] 이미 있음
+   건너뜀: /home/<내계정>/.pg_service.conf 에 [ifp_mode_test] 이미 있음
    건너뜀: /home/<내계정>/.pg_service.conf 에 [ifp_test_admin] 이미 있음
    ```
 
