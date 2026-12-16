@@ -93,14 +93,16 @@ def test_slows_only_in_the_last_stretch_and_clear_of_the_cleaning_lines():
         w = ZoneWorld(layout="v7", seed=seed, robots={**ROBOTS, "pode3": "P-1"}, cleaners=("pode3",),
                       dock_s=26.0, rng_per_robot=True, overrides={"merge_slowdown": True})
         lines, p = coverage.make_plan(w.site, coverage.Params()).lines, w.params
+        moved = p.nav_speed_mps * w.dt * 2  # 보고와 명령이 늦는 동안 움직인 거리
         while w.t < 600.0 and not w.orders_done():
-            before = len(w.commands)
             w.step()
-            for _, c in w.commands[before:]:
-                if isinstance(c, PaceCmd) and c.speed_mps > 0.0:
-                    at = w.robots[c.robot].pose
-                    assert min(math.dist(at, w.site.node_pose(n)) for n in ("Q1", "O_X")) < p.merge_zone_m + 0.05
-                    assert all(point_segment_distance(at, a, b) > p.clean_conflict_reach_m - 0.02
-                               for a, b, _ in lines)
-                    paced += 1
+            for name in ROBOTS:
+                r = w.robots[name]
+                if not r.speed_cap:
+                    continue
+                gate = "Q1" if w.traffic.robot_view(name)["state"] == "TO_WORK" else "O_X"
+                assert math.dist(r.pose, w.site.node_pose(gate)) <= p.merge_zone_m + moved
+                assert all(point_segment_distance(r.pose, a, b) > p.clean_conflict_reach_m - moved
+                           for a, b, _ in lines)
+                paced += 1
     assert paced
