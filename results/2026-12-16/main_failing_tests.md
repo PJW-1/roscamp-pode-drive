@@ -16,3 +16,7 @@
 | `test_zone_release.py::test_a_robot_farther_than_the_margin_from_its_node_is_measured_from_its_report[order_off]` | 위와 같다 |
 | `test_zone_release.py::test_a_robot_farther_than_the_margin_from_its_node_is_measured_from_its_report[order_on]` | 위와 같다 |
 | `test_zone_release.py::test_a_record_made_with_zone_clear_m_measures_a_standing_robot_from_its_report` | 위와 같다 |
+
+## 가끔 실패하는 시험 (12-16 main 병합 확인 때)
+
+`pode/pode_plan_keep/test/test_plan_keep_node.py`의 시간 조건 시험 두 개(`test_timed_holds_a_short_block_then_changes`, `test_timed_does_not_go_back_through_a_spot_that_was_blocked`)가 PC 부하 평균 14 ~ 18에서 되풀이 19번 가운데 6번쯤 실패했다. 실패한 판의 로그는 `compute_path_to_pose is not up`이다: 가짜 길 계산 서버를 `PLANNER_WAIT_S` 1.0 s 안에 못 찾아 빈 길로 답했고, 시간 조건 계산까지 가지 않았다. 그 코드는 이번 병합에서 바뀌지 않았다. 옛 main 코드와 새 코드를 번갈아 3번씩 돌렸을 때는 둘 다 실패 0이었다. 왜 서버를 놓치는지는 확인하지 않았다. 실물 12-16 로그에는 주행 중 이 줄이 없다.
