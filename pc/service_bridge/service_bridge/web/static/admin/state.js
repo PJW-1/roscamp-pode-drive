@@ -528,10 +528,15 @@ export function applyRole(s, role) {
   return { ...s, role: roleOf(role) };
 }
 
-// 위쪽 전환 버튼: 지금 모드의 반대쪽 하나. 전환 중 · 진행 중 마감이 있으면 없음(서버도 409)
+// 바꿀 모드별로 버튼이 보이는 역할(설계 3-4 표). 숨김은 막는 힘이 없음: 서버 403 NOT_DEV가 그대로 막는다.
+// 역할을 모르면(계정 없음 · 읽기 실패 · USER) 둘 다 숨김
+const SWITCH_ROLES = { TEST: ["DEV"], NORMAL: ["ADMIN", "DEV"] };
+
+// 위쪽 전환 버튼: 지금 모드의 반대쪽 하나. 전환 중 · 진행 중 마감이 있거나 역할이 맞지 않으면 없음
 export function modeButtons(s) {
   if (s.switch || closing(s) || !Object.hasOwn(SWITCH_MODE_NAME, s.mode)) return [];
   const to = s.mode === "NORMAL" ? "TEST" : "NORMAL";
+  if (!SWITCH_ROLES[to].includes(s.role)) return [];
   return [{ to, label: SWITCH_BUTTON_LABEL[to], confirmText: SWITCH_CONFIRM_TEXT[to] }];
 }
 

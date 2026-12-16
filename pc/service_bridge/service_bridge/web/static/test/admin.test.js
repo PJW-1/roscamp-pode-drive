@@ -1222,3 +1222,16 @@ test("switch: testBanner는 시험 모드에서만", () => {
   eq(testBanner(modeOf("NORMAL")), null);
   eq(testBanner(initialState()), null);
 });
+
+test("switch: 역할별 숨김 — [시험 모드로]는 DEV, [정상 운영으로]는 ADMIN · DEV, 역할을 모르면 둘 다 숨김", () => {
+  eq(modeButtons(modeOf("NORMAL", { role: "DEV" })).map(b => b.label), ["시험 모드로"]);
+  eq(modeButtons(modeOf("NORMAL", { role: "ADMIN" })), []);
+  eq(modeButtons(modeOf("TEST", { role: "ADMIN" })).map(b => b.label), ["정상 운영으로"]);
+  eq(modeButtons(modeOf("TEST", { role: "DEV" })).map(b => b.label), ["정상 운영으로"]);
+  eq(modeButtons(modeOf("NORMAL", { role: null })), []);
+  eq(modeButtons(modeOf("TEST", { role: null })), []);
+  eq(modeButtons(modeOf("TEST", { role: "USER" })), []);   // applyRole이 null로 바꿈
+  eq(modeButtons(modeOf("TEST", { role: "DEV", sw: swOf("WAITING", { from: "TEST", to: "NORMAL" }) })), []);
+  // 숨긴 버튼은 요청도 만들지 않음
+  eq(systemModeRequest(modeOf("NORMAL", { role: "ADMIN" }), "TEST", () => true), null);
+});
