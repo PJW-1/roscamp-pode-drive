@@ -16,7 +16,7 @@ if [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; then
   echo "스택이 돌고 있다. stop.sh로 내린 뒤 점검한다"; exit 1
 fi
 # 같은 센서를 두 노드가 잡지 않게 한다(다른 폴더의 것도 본다)
-if pgrep -f 'lib/pinky_imu_bno055/main_node' > /dev/null; then
+if pgrep -f '^[^ ]*lib/pinky_imu_bno055/main_node' > /dev/null; then
   echo "IMU 노드가 이미 돌고 있다. 점검하지 않음"; exit 1
 fi
 done_with() { echo "$1" > logs/imu_check.txt; echo "IMU 점검: $1 ($(date '+%F %T'))"; exit 0; }
@@ -26,9 +26,13 @@ DISCOVERY_SERVER=off source env.sh || exit 1
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 exe=
 IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
-for p in "${prefixes[@]}"; do [ -x "$p/lib/pinky_imu_bno055/main_node" ] && exe=$p/lib/pinky_imu_bno055/main_node; done
+# launch와 같이 앞선 설치 폴더(덧씌운 작업공간)의 노드를 쓴다
+for p in "${prefixes[@]}"; do
+  [ -x "$p/lib/pinky_imu_bno055/main_node" ] && { exe=$p/lib/pinky_imu_bno055/main_node; break; }
+done
 [ -n "$exe" ] || done_with "no 노드가 없음(pinky_imu_bno055가 깔려 있지 않다)"
 
+echo "노드: $exe"
 "$exe" --ros-args -r "__ns:=/$ns" > logs/imu_check.log 2>&1 < /dev/null 9>&- &
 pid=$!
 stop_node() {

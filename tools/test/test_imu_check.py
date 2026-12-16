@@ -101,3 +101,32 @@ def test_a_running_start_is_not_disturbed(tmp_path):
 def test_bad_arguments(tmp_path, args):
     run, note = _check(tmp_path, *(args or ("",)))
     assert run.returncode == 2 and note is None
+
+
+def test_the_overlaid_node_is_used_like_in_the_launch(tmp_path):
+    # 덧씌운 작업공간의 노드가 앞에 있다: launch가 띄울 그것을 점검한다
+    top = tmp_path / "top" / "lib" / "pinky_imu_bno055" / "main_node"
+    top.parent.mkdir(parents=True)
+    top.write_text(NODE)
+    top.chmod(0o755)
+    run, note = _check(tmp_path, FAKE_RATE="29.2",
+                       AMENT_PREFIX_PATH=f"{tmp_path / 'top'}:{tmp_path / 'prefix'}")
+    assert run.returncode == 0 and note.startswith("ok 29.2"), run.stdout + run.stderr
+    assert str(top) in run.stdout
+
+
+@pytest.mark.parametrize("refused", [True, False])
+def test_only_a_running_imu_node_blocks_the_check(tmp_path, refused):
+    # 명령줄에 글자만 든 셸은 막지 않는다
+    other = tmp_path / "else" / "lib" / "pinky_imu_bno055" / "main_node"
+    other.parent.mkdir(parents=True)
+    shutil.copy("/usr/bin/sleep", other)
+    argv = [str(other), "30"] if refused else ["bash", "-c", "sleep 30; : " + str(other)]
+    proc = subprocess.Popen(argv, start_new_session=True)
+    try:
+        time.sleep(0.2)
+        run, note = _check(tmp_path, FAKE_RATE="29.2")
+        assert (run.returncode == 1 and note is None) if refused else note.startswith("ok"), run.stdout
+    finally:
+        os.killpg(proc.pid, 9)
+        proc.wait()
