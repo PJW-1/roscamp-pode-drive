@@ -1,0 +1,11 @@
+[WARN] [1797419915.830426086] [pode1.controller_server]: Parameter controller_server.verbose not found
+[WARN] [1797420010.179105542] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[WARN] [1797420010.929221713] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=16.81 p95=16.81 max=16.81 over_slow=0 window_s=95.1 slow_ms=50.0 total_n=1
+[WARN] [1797420019.331196989] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7635 Hz.
+[WARN] [1797420020.948562207] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=188 p50=13.58 p95=22.76 max=36.22 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=189
+[WARN] [1797420122.586140444] [pode1.controller_server]: center: FollowPath corridor done, used 181, refused 0, most 0.009 m 4.6 deg
+[WARN] [1797420127.058126757] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=36 p50=12.22 p95=17.21 max=18.34 over_slow=0 window_s=106.1 slow_ms=50.0 total_n=225
+[WARN] [1797420130.528950402] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.0253 Hz.
+[WARN] [1797420137.092033215] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=185 p50=15.05 p95=21.69 max=36.90 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=410
+[WARN] [1797420147.145858738] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=177 p50=12.08 p95=19.12 max=27.01 over_slow=0 window_s=10.1 slow_ms=50.0 total_n=587
+[ERROR] [1797420226.266864876] [pode1.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.

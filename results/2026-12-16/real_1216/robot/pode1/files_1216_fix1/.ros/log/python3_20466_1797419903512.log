@@ -1,0 +1,10 @@
+[INFO] [1797419904.744123168] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1797419906.760845212] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[INFO] [1797419920.219298261] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1797419923.053460446] [pode1.pode_fsm]: start pose trusted: score 0.93 over 59 beams at (0.38, 0.10, 90 deg)
+[INFO] [1797420020.993293598] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1797420022.591297723] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1797420081.182295840] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1797420144.633211678] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1797420147.377047540] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1797420205.783884526] [pode1.pode_fsm]: goal ended: SUPERSEDED

@@ -46,6 +46,11 @@ wait_idle() {  # wait_idle <로봇> <초>
   while [ $SECONDS -lt $end ]; do s=$(state "$1"); [ "$s" = IDLE ] && { say "$1 IDLE"; return 0; }; sleep 3; done
   say "$1 IDLE 안 됨(마지막 '$s')"; return 1
 }
+robot_files() {  # robot_files <로봇> <시작 epoch> <받을 폴더>: 그 뒤 로봇에 쓰인 로그 · 주행 설정 · ROS 로그를 모두 받는다(bag은 따로)
+  mkdir -p "$3" && ssh "${SSH[@]}" "pinky@${IP[$1]}" "cd ~ || exit 1; { find nav2fleet_real/logs .ros/log -type f -newermt @$2
+      find nav2fleet_real/params nav2fleet_real/logs/imu_check.* nav2fleet_ws/src/SOURCE_COMMIT -type f; } 2> /dev/null | sort -u | tar czf - -T -" \
+    | tar xzf - -C "$3" && [ -n "$(find "$3" -path '*/params/*' -type f)" ]
+}
 busy() { on "$1" "ps -eo args | grep -cE '[-]-ros-args|[r]os2 launch|[r]os2 bag|[g]st-launch|[c]pu_log'"; }
 ds_up() { [ -e "$RAW/ds.pid" ] && kill -0 "$(cat "$RAW/ds.pid")" 2> /dev/null && return 0
   (cd "$KIT" && exec nohup tools/net/discovery_server.sh 0 > "$RAW/ds.log" 2>&1 < /dev/null) & echo $! > "$RAW/ds.pid"; sleep 3; }

@@ -1,0 +1,3 @@
+[INFO] [1797419896.062237686] [pode1.pinky_imu_bno055]: Initializing BNO055 without software reset
+[INFO] [1797419896.194261355] [pode1.pinky_imu_bno055]: Start measurement...
+[INFO] [1797420226.241355321] [rclcpp]: signal_handler(SIGINT/SIGTERM)
