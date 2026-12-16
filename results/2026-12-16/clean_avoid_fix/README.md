@@ -42,3 +42,119 @@
 - 한쪽 면 지도 판(기록만): 같은 장면에서 바퀴 끝 다시 시도부터 비용 지도에 물체의 로봇 쪽 절반 칸만 남긴다. 실물 지도를 흉내 낸 것이라 합격에 쓰지 않는다.
 
 미달이면 값을 바꿔 다시 재지 않고 기록 · 보고한다.
+
+### 결과 (본판 seed 166 ~ 170, `round1.md` · `round1.json`)
+
+**합격.**
+
+| 기준 | 결과 |
+|---|---|
+| ① D49 기준 2: 기억한 구간 앞 멈춤 · 다시 보냄 | 0 · 0 (S1 ~ S3 켬 15판) |
+| ① D49 기준 2: 기억 전 다시 보냄이 한 번이 아닌 구간 | 0 |
+| ① D49 기준 3: 켬의 위반 · 물체 접촉 | 0 · 0 |
+| ① D49 기준 4: S0 사건 기록이 끔과 같음 | 2 / 2 |
+| ② 2 · 3바퀴째 최소 거리가 고치기 전보다 작은 판 | 0 / 13 (모두 소수 넷째 자리까지 같음). **15판 가운데 S1 seed 166 · 170은 상한 2700 s 안에 첫 바퀴를 못 끝내 잴 것이 없다.** 고치기 전 코드도 같다 |
+| ② 접촉 | 0 |
+
+기록만:
+
+- 덮은 비율과 바퀴 시간은 고치기 전과 같다.
+- 한쪽 면 지도 판: S3의 최소 거리가 0.136 → 0.152 m, S1이 0.154 → 0.159 m로 늘었다. S2는 같다. S1 seed 167 한 판은 0.1592 → 0.1591 m로 0.1 mm 줄었다. 개발 seed(1 ~ 5)에서는 S1 2판, S3 1판이 최대 8 mm 줄었다. 접촉은 모두 0이다.
+
+**이 결과로 말할 수 있는 것은 "나빠지지 않았다"까지다.** na6에서 닿은 일을 고쳤는지는 단위 시험(`pc/fleet_core/test/test_zone_clean_remember.py`)이 본다. 실물 비용 지도 세 장을 넣으면 고치기 전 코드는 0.800을 고르고, 고친 코드는 본 물체 칸에서 11.5 cm 밖을 고른다. 실물에서는 아직 보지 않았다.
+
+fleet_core 전체 시험: 2618개 통과, 12개 실패. 실패 12개는 `../main_failing_tests.md`에 적힌 것과 같다.
+
+## B. 청소 로봇 Nav2 goal을 MPPI(A3g)로
+
+### 확인 결과: `CLEANER_NAV=1`을 그대로 쓴다(`CLEANER_NAV_CTL`은 만들지 않았다)
+
+시연 프로필(`demo_1214.conf`)에 `NAV_CTL=a3g`가 이미 있어 `CLEANER_NAV=1`만 더하면 된다. na6 스위치에서 로봇 `start.sh`에 붙는 값은 다음과 같이 바뀐다.
+
+| 로봇 | 바뀌는 것 |
+|---|---|
+| 청소 pode2 | `NAV_CTL=a3g` 하나가 더해진다 |
+| 운반 pode1 | 없다 |
+
+| 청소 로봇이 달리는 구간 | 지금 | `CLEANER_NAV=1` |
+|---|---|---|
+| Nav2 goal: 물체 돌아가기, 기억한 구간 건너기, 줄 시작점으로 가기, 집에 올 때 길 다리 | FollowPathGoal(RPP) | **A3g(MPPI)** |
+| 청소 줄(FollowPath) | RPP | 그대로 |
+| 진열대 칸 들어가기 · 물러나기(FollowPathReverse 등) | RPP | 그대로 |
+| 가장자리(FollowWall) | 이 키트는 청소 로봇을 `CLEANER=1` 없이 띄워 쓰지 않는다 | 그대로 |
+| 도킹(pode_dock) | 속도 명령을 직접 낸다 | 그대로 |
+
+`make_params.py` 출력을 rpp와 a3g로 견주면 더해지는 것은 A3g controller 블록 하나와 controller 목록의 이름 하나다. FollowPath · FollowPathThrough · FollowPathReverse 값과 `avoidance.yaml`은 같다. 행동 트리는 Nav2 goal의 기본 controller 이름만 바뀐다.
+
+`CLEANER_NAV=1`로 같이 넘어갈 수 있는 스위치:
+
+| 스위치 | 이번 판 |
+|---|---|
+| `NAV_PLANNER` · `LOCAL_INFLATION` | 프로필에서 비어 있어 넘어가지 않는다. **채우면 청소 로봇에도 간다** |
+| `KEEP_TIMED` | 청소 로봇은 길 유지를 끄므로(`PLAN_KEEP=0`) 넘어가지 않는다 |
+| `AISLE_FIRST` · `PLAN_FAIL_RETRY` · `RPP_CENTER` | `CLEANER_NAV`와 상관없이 운반 로봇만 받는다 |
+
+### 알고 돌 것
+
+- A3g는 운반 로봇에서 길 유지를 켠 채 확인했다. 청소 로봇은 길 유지를 끈 채 쓰는 것이 처음이다.
+- MPPI는 물체 옆에서 느려진다. 돌아가기가 막힘으로 끝나는 일이 늘 수 있다.
+- A3g의 멈춤은 launch 로그에 `Optimizer fail to compute path`로 남는다. `../real_1216/scripts/tally.py`는 `collision ahead`만 세므로 둘을 따로 센다.
+
+## 실물 판 준비 (D47 IMU 녹화 포함. 판은 아직 돌리지 않았다)
+
+로봇은 청소 pode2, 운반 pode1이다. pode1은 별도 폴더 `~/ifp_1216`만 쓴다(`../real_1216/scripts/bin/ssh`가 바꿔 준다. 다른 사람 폴더 `~/nav2fleet_ws` · `~/nav2fleet_real`은 건드리지 않는다). 판은 사용자가 시작하라고 한 뒤에만 돈다.
+
+### 순서 (이 브랜치의 작업 폴더에서)
+
+1. **PC 관제 다시 빌드.** A의 고침은 PC 관제 쪽이고, PC 설치본은 복사본이라 다시 빌드해야 들어간다.
+   ```bash
+   W=$(git rev-parse --show-toplevel); B=~/ros2camp/build_real1216
+   source /opt/ros/jazzy/setup.bash
+   colcon --log-base $B/log build --base-paths $W --build-base $B/build --install-base $B/install --packages-select fleet_core
+   grep -c _kept_clear $B/install/fleet_core/lib/python3.12/site-packages/fleet_core/traffic/zone/clean_remember.py   # 0이면 안 들어간 것
+   ```
+2. **두 로봇에 배포하고 md5를 맞춘다.** `IMU_REC`가 로봇 키트를 바꾸므로 꼭 한다. 빌드와 md5 확인까지 이 명령이 한다.
+   ```bash
+   results/2026-12-16/real_1216/scripts/deploy.sh pode2 pode1      # 두 로봇 모두 "같음"이어야 한다
+   ssh pinky@192.168.0.201 'source /opt/ros/jazzy/setup.bash; ros2 pkg prefix nav2_mppi_controller'   # pode2에 MPPI가 있는지
+   ```
+3. **IMU 점검(로봇마다 한 번, 스택이 내려가 있을 때).**
+   ```bash
+   results/2026-12-16/clean_avoid_fix/imu_check.sh
+   ```
+   로봇마다 `IMU 점검: ok 29.2 Hz ...` 또는 `IMU 점검: no <까닭>`이 나온다. `no`인 로봇은 `IMU_REC=1`을 줘도 IMU 없이 뜬다. **판을 막지 않는다.** 까닭만 판 기록에 적는다.
+   11-24 기록으로는 pode1이 29.2 Hz였고, pode2는 노드가 초기화에서 멈췄다. 노드의 설정 주기는 100 Hz다.
+4. **켜는 줄.**
+   ```bash
+   export CLEANER_NAV=1 IMU_REC=1 CELL=na TAG=1216_fix1
+   results/2026-12-16/real_1216/scripts/drive.sh up       # 다른 창에서 이어서 fleet, 끝나면 Ctrl+C 뒤 down
+   results/2026-12-16/real_1216/scripts/drive.sh fleet
+   results/2026-12-16/real_1216/scripts/drive.sh down
+   ```
+   창을 새로 열면 `export` 줄부터 다시 친다. `up`의 시작 줄에 `청소 로봇 pode2 같이 받음(CLEANER_NAV=1)`과 `IMU 녹화: IMU_REC=1`이 보여야 한다.
+5. **IMU 기록 확인은 `pack` 전에** 한다(압축하면 못 읽는다).
+   ```bash
+   source /opt/ros/jazzy/setup.bash; D=results/2026-12-16/real_1216/robot
+   for r in pode2 pode1; do python3 results/2026-12-16/clean_avoid_fix/imu_report.py $r $D/$r/$TAG $D/$r/cpu_$TAG.csv; done
+   results/2026-12-16/real_1216/scripts/drive.sh pack
+   ```
+
+되돌리기: `CLEANER_NAV`와 `IMU_REC`를 비우면 na6과 같은 스위치다.
+
+### 볼 것
+
+| 볼 것 | 어디서 | na6 값 |
+|---|---|---|
+| 접촉 0 (안전 기준. 어기면 바로 정지) | 사용자 눈 | 2바퀴째 청소 pode2 왼쪽이 물체에 닿은 것으로 계산됨 |
+| 2바퀴째 줄 8 끝점 · 시작점이 물체 칸에서 11.5 cm 밖 | 관제 기록 | (0.800, 0.537), 물체 서쪽 면 칸(x 0.865)에서 11.5 cm 안 |
+| 물체 돌아가기 성공 · 실패 횟수 | 관제 기록 | `../real_1216/tally_1216_na6.md` |
+| 청소 로봇 멈칫: `collision ahead` · `Optimizer fail to compute path` 따로 | pode2 launch 로그 | `collision ahead` 295줄, 정지 5번 |
+| 청소 보드 CPU 평균 | `cpu_<TAG>.csv` | 55.7 % (운반 pode1 57.6 %) |
+
+기록만(판정에 쓰지 않는다): IMU 토픽 주기, bag에 담긴 시간과 빈틈, IMU 노드 CPU. `imu_report.py`가 셋을 찍는다. 노드 CPU는 IMU 노드 자신의 몫이고, bag에 쓰는 몫은 따로 나오지 않는다. 청소 로봇은 A3g도 함께 켜지므로 보드 CPU가 는 것을 모두 IMU 탓으로 읽지 않는다.
+
+### 아직 확인하지 않은 것
+
+- `IMU_REC`는 가짜 노드 · 가짜 로봇으로만 시험했다. 로봇에서 IMU 노드를 주행과 함께 띄운 적은 없다.
+- IMU는 `/dev/i2c-0`을 쓴다. 카메라와 함께 쓸 때 문제가 없는지 본 적이 없다. 카메라가 안 뜨면 `IMU_REC`를 비우고 다시 뜬다.
+- pode1의 `~/ifp_1216`에서 `pinky_imu_bno055`가 보이는지는 3번 점검에서 처음 본다.
