@@ -958,6 +958,16 @@ export function closeView(s, now = Date.now()) {
   };
 }
 
+// 저장하지 않은(touched) 실사 줄 수
+export function unsavedRows(drafts) {
+  return Object.values(drafts || {}).filter(d => d.touched).length;
+}
+
+// 실사가 열려 있고 저장 안 한 줄이 있으면 새로고침 · 탭 닫기 때 경고
+export function leaveWarning(s, drafts) {
+  return closing(s) && unsavedRows(drafts) >= 1;
+}
+
 // 입력 표의 마감 번호가 지난번과 다르면(다른 탭 · curl로 새 마감이 시작됨) 앞 마감 입력을 버림
 export function keepDrafts(drafts, prevCloseId, closeId) {
   return prevCloseId === closeId ? drafts : {};

@@ -8,7 +8,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "./state.js";
@@ -776,7 +776,7 @@ async function confirmFlow(alerts) {
     const r = source ? await source.getSnapshot() : null;
     const got = confirmCountsOf(r && r.status === 200 ? r.body : null, closeId);
     if (got.error) { cl.error = got.error; return; }
-    const unsaved = Object.values(cl.drafts).filter(d => d.touched).length;
+    const unsaved = unsavedRows(cl.drafts);
     if (!window.confirm(closeConfirmText(got.counts, productNames(), unsaved))) return;
     const res = await closeRequest("POST", `/${closeId}/confirm`, { alerts: alerts || [] }, `confirm:${JSON.stringify(alerts || [])}`);
     if (!res) return;
@@ -997,6 +997,7 @@ function onState(st) {
 
 // ---- 시작 ----
 buildClosePanel();
+window.addEventListener("beforeunload", (e) => { if (leaveWarning(s, cl.drafts)) e.preventDefault(); });   // 문구는 브라우저 기본
 render();
 $("dlg-check").onchange = refreshDialog;
 $("dlg-send").onclick = sendCommand;

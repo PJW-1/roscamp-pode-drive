@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -1635,4 +1635,15 @@ test("close: needsRefill", () => {
   eq(needsRefill(5, 5, 5), false);
   // 다른 마감 번호의 스냅샷이면 채우지 않음
   eq(needsRefill(null, 6, 5), false);
+});
+
+test("close: leaveWarning", () => {
+  const st = (phase) => ({ close: phase ? { close_id: 5, phase } : null });
+  const d = (n) => { const o = {}; for (let i = 0; i < n; i++) o[i + 1] = { touched: true }; o[99] = { touched: false }; return o; };
+  eq(unsavedRows(d(2)), 2);
+  eq(leaveWarning(st(null), d(1)), false);
+  eq(leaveWarning(st("COUNTING"), d(0)), false);
+  eq(leaveWarning(st("COUNTING"), d(1)), true);
+  eq(leaveWarning(st("WAITING"), d(1)), true);
+  eq(leaveWarning(st("CONFIRMED"), d(1)), false);
 });
