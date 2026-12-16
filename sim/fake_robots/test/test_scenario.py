@@ -24,7 +24,9 @@ SIX = {"basic_orders", "order_burst", "shared_lane_failure", "stock_shortage", "
        # Dock 실패(S7-6): 재시도로 회복, 세 번 실패로 격리
        "dock_fail_retry", "dock_fail_isolation",
        # 도크 앞 자리 도킹(S7-2 · 4): 성공, 작업대 · 출고 · 주차 실패 한 번씩
-       "dock_front_orders", "dock_front_fail_retry"}
+       "dock_front_orders", "dock_front_fail_retry",
+       "no_plan_clears_off", "no_plan_clears_on", "no_plan_own_cell_off", "no_plan_own_cell_on",
+       "no_plan_stays_off", "no_plan_stays_on"}
 # 시간 초과로 끝나는 시나리오: 돌아오지 않는 로봇, 격리된 채 서 있는 Pode, 출고 도크에 남는 Pode,
 # 운영자 결정을 기다리는 보류 주문
 TIMED_OUT = {"stuck_robot", "force_pode_error", "force_swap_fail", "dock_fail_isolation"}

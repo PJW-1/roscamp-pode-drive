@@ -45,6 +45,7 @@ class NavGoal:
     held_at: Point | None = None  # 보고용 막힘을 켠 자리
     trail: list[Point] = field(default_factory=list)
     driven: float = 0.0
+    plan_spent: bool = False  # 이 goal에서 길 만들기 재시도 한도를 다 썼다
 
 
 # ---- 자세에서 방향 꺼내기 ----

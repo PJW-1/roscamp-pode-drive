@@ -63,7 +63,8 @@ def _fsm(context):
     # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 두 스위치 모두 선언하지 않은 launch에서는 끔
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
-    given["lean_timers"] = context.launch_configurations.get("lean_timers", "false")
+    for name in ("lean_timers", "plan_fail_retry"):
+        given[name] = context.launch_configurations.get(name, "false")
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""
@@ -201,6 +202,9 @@ def generate_launch_description():
                                           " 0.5 s로(끊김 판단 4.0 s는 그대로)"),
         DeclareLaunchArgument("lean_timers", default_value="false",
                               description="true면 pode_fsm의 제어 · 상태 · 마커를 타이머 하나로"),
+        DeclareLaunchArgument("plan_fail_retry", default_value="false",
+                              description="true면 pode_fsm이 Nav2가 길을 못 만들 때 물러나거나"
+                                          " 기다렸다 다시 짠다(최대 3번)"),
         DeclareLaunchArgument("watchdog_cpp", default_value="false",
                               description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
         DeclareLaunchArgument("log_level", default_value="warn"),

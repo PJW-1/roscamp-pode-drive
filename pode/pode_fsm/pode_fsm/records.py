@@ -42,6 +42,7 @@ class Recovery:
     wait_until: float | None = None
     stood_since: float = 0.0
     backup_m: float = 0.0
+    plan: bool = False  # 길 만들기 실패 재시도
 
 
 @dataclass

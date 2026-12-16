@@ -88,6 +88,8 @@ class NavGoalMoves:
                 self._active = None
                 self._rest = IDLE
                 self._attempts, self._attempt_origin = 0, None
+                if self._plan_retry is not None:
+                    self._plan_retry.reset()
                 return [Finish(g.goal_id, True, "")] + self._end_active("", stop=True)
             g.far_successes += 1
             if g.far_successes <= self.p.far_success_limit:
