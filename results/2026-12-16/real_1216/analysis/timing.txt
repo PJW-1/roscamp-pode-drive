@@ -1,0 +1,24 @@
+== 12-14 run1 ['/pode3/amcl_pose', '/pode3/cmd_vel', '/pode3/odom', '/pode3/particle_cloud', '/pode3/plan', '/pode3/plan_kept', '/pode3/scan', '/pode3/state', '/pode3/tf', '/pode3/tf_static']
+odom      n=20312 간격ms p50/95/99/max 33.3 41.3 48.2 222.1 | 받은시각-찍힌시각 ms 6.7 14.7 22.8 203.5
+scan      n=6862 간격ms p50/95/99/max 100.9 107.5 112.9 201.7 | 받은시각-찍힌시각 ms 99.5 106.3 111.8 265.1
+cmd_vel   n=7366 간격ms p50/95/99/max 50.0 67.5 86.6 474.1
+amcl_pose n=676 간격ms p50/95/99/max 284.7 1301.9 1670.0 2272.1 | 받은시각-찍힌시각 ms 117.9 152.4 194.5 307.3
+map->odom 바뀐 횟수 676, 간격 s p50/95/99/max 2.9 13.1 19.9 43.9 (x0.1)
+map->odom 찍힌시각-받은시각 ms 895.3 906.4 911.8 931.9
+odom->base tf n=20312 간격ms 33.4 40.1 46.6 236.4 | 지연 4.2 10.8 17.4 203.5
+== 12-16 na3 ['/pode3/amcl_pose', '/pode3/cmd_vel', '/pode3/odom', '/pode3/plan', '/pode3/plan_kept', '/pode3/scan', '/pode3/state', '/pode3/tf', '/pode3/tf_static']
+odom      n=9439 간격ms p50/95/99/max 33.3 36.5 39.7 92.8 | 받은시각-찍힌시각 ms 4.6 7.6 12.0 90.4
+scan      n=3188 간격ms p50/95/99/max 101.7 104.2 106.3 203.9 | 받은시각-찍힌시각 ms 100.8 103.5 106.2 219.2
+cmd_vel   n=3897 간격ms p50/95/99/max 50.0 54.5 71.5 287.4
+amcl_pose n=232 간격ms p50/95/99/max 300.4 1305.4 1798.7 2597.3 | 받은시각-찍힌시각 ms 110.7 118.1 123.8 145.8
+map->odom 바뀐 횟수 232, 간격 s p50/95/99/max 3.0 14.0 33.9 45.0 (x0.1)
+map->odom 찍힌시각-받은시각 ms 896.6 905.3 907.1 918.2
+odom->base tf n=9439 간격ms 33.3 35.6 38.5 74.7 | 지연 3.1 5.1 9.0 58.6
+== 12-16 na4 ['/pode3/amcl_pose', '/pode3/cmd_vel', '/pode3/odom', '/pode3/plan', '/pode3/plan_kept', '/pode3/scan', '/pode3/state', '/pode3/tf', '/pode3/tf_static']
+odom      n=11555 간격ms p50/95/99/max 33.3 36.5 39.1 88.6 | 받은시각-찍힌시각 ms 4.7 7.5 10.3 82.4
+scan      n=3915 간격ms p50/95/99/max 101.8 103.8 106.3 148.7 | 받은시각-찍힌시각 ms 100.9 103.2 105.9 221.9
+cmd_vel   n=4902 간격ms p50/95/99/max 50.0 54.5 63.2 262.8
+amcl_pose n=305 간격ms p50/95/99/max 493.4 1307.8 2131.1 2886.1 | 받은시각-찍힌시각 ms 110.2 118.2 129.7 186.4
+map->odom 바뀐 횟수 305, 간격 s p50/95/99/max 4.9 14.0 37.0 49.9 (x0.1)
+map->odom 찍힌시각-받은시각 ms 896.9 905.4 907.2 930.5
+odom->base tf n=11555 간격ms 33.3 35.8 38.0 97.6 | 지연 3.0 5.0 7.6 73.2

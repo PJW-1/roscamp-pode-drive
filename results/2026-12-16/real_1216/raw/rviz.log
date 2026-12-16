@@ -6,3 +6,4 @@
 [WARN] [1797406275.118268654] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
 [WARN] [1797407016.494214806] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
 [WARN] [1797407053.806483959] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1797407540.366490826] [rclcpp]: signal_handler(SIGINT/SIGTERM)
