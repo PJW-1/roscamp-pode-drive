@@ -141,9 +141,6 @@ class PhonyNode(Node):
         self.unfinished_file = Path(str(self.declare_parameter(
             "unfinished_file", "~/.local/state/iponic/phony_unfinished").value)).expanduser()
         self.stand_box_enabled = bool(self.declare_parameter("stand_box_enabled", False).value)
-        stand_box_python = self.declare_parameter("stand_box_python", "~/venv/stand_box/bin/python").value
-        stand_box_config = self.declare_parameter("stand_box_config", "").value
-        stand_box_timeout_s = float(self.declare_parameter("stand_box_timeout_s", 120.0).value)
         if self.arm_id != "arm_ship":
             raise ValueError("SwapBasket is contracted only for arm_ship")
         if self.target_side not in ("LEFT", "RIGHT"):
@@ -217,8 +214,7 @@ class PhonyNode(Node):
         self._stand_box = None
         if self.stand_box_enabled:
             from phony.stand_box import StandBoxAction
-            self._stand_box = StandBoxAction(self, contract, action_group, stand_box_python,
-                                             stand_box_config, stand_box_timeout_s)
+            self._stand_box = StandBoxAction(self, contract, action_group)
 
     # ---------------------------------------------------------------- 상태 · heartbeat
     def _publish_state(self):

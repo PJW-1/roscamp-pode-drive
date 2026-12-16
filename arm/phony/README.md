@@ -74,7 +74,7 @@ cd ~/phony_ws && source ~/phody_fleet_ws/install/setup.bash && colcon build --sy
 | 모듈 → 노드 | `stop_confirmed` | 팔을 세웠다는 답을 받았다 |
 | 모듈 → 노드 | `moved` | 팔이 움직였을 수 있다 |
 
-교환의 모듈은 `phony/remote.py`(결과 `PiResult`), 세우기의 모듈은 `arm_stand_box/client.py`(결과 dict)다. 세우기를 노드에 붙이는 코드는 `phony/stand_box.py`다. 새 작업을 붙일 때는 노드의 `_begin` → `_should_stop` → `_end`를 그대로 쓴다.
+교환의 모듈은 `phony/remote.py`(결과 `PiResult`), 세우기의 모듈은 `arm_stand_box/client.py`(결과 dict)다. 세우기를 노드에 붙이는 코드는 `phony/stand_box.py`, 중계를 켜고 끄는 코드는 `phony/relay.py`다. 새 작업을 붙일 때는 노드의 `_begin` → `_should_stop` → `_end`를 그대로 쓴다.
 
 - `estop_required`(기본 `true`): `/safety/estop`에서 해제 값을 받기 전에는 움직이지 않는다. 실물 · 연동 실행은 그대로 둔다.
 - estop 노드가 없는 혼자 시험만 `estop_required:=false`.
@@ -87,7 +87,18 @@ cd ~/phony_ws && source ~/phody_fleet_ws/install/setup.bash && colcon build --sy
 ## 팔을 쓰는 프로그램은 한 번에 하나
 
 Pi 스크립트는 팔에 연결하기 전에 `phony/pi_scripts/guard.py`로 잠금 파일(`arm_lock_file`)을 잡고, 팔 포트를 연 다른 프로그램이 있는지도 본다. 있으면 움직이지 않고 끝난다.
-상자 세우기용 Pi 중계는 5 s 동안 명령이 없으면 팔을 세우는 watchdog이 있어, 켜 둔 채 교환하면 교환이 도중에 끊긴다. **세우기가 끝나면 중계를 꺼야 교환이 된다.** 다른 사용자 계정으로 켠 프로그램의 포트는 보이지 않으므로 Pi에서는 같은 계정을 쓴다.
+상자 세우기용 Pi 중계는 5 s 동안 명령이 없으면 팔을 세우는 watchdog이 있어, 켜 둔 채 교환하면 교환이 도중에 끊긴다. 세우기 요청마다 노드가 중계를 켜고 끄므로 사람이 할 일은 없다. **손으로 켠 중계가 있으면 교환도 세우기도 시작하지 않으니 끈다.** 다른 사용자 계정으로 켠 프로그램의 포트는 보이지 않으므로 Pi에서는 같은 계정을 쓴다.
+
+## 상자 세우기의 Pi 중계
+
+노드가 세우기 한 번마다 ssh 하나로 중계와 터널을 함께 띄운다. Pi에 설치할 것은 없다.
+
+1. 시작 검사(비상정지 · 모드 · 락 · 작업 중)를 통과하고, 설정의 `allow_real`이 `true`이거나 `stand_box_dry_run`일 때만 켠다.
+2. 방금 켠 중계가 맞는지, 팔이 답하고 멈춰 있는지 확인한 뒤 세우기 프로세스를 시작한다. 아니면 `NOT_READY`, 팔은 움직이지 않는다.
+3. 어떻게 끝나든 중계에 끝내라고 한다. 중계는 팔을 세우고 관절각이 더 바뀌지 않는지 본 뒤 `[RELAY_CLOSED] still=True`를 내고 끝난다.
+4. 이 답을 받지 못하면 `ERROR`로 두고 다음 작업을 막는다.
+
+연결이 말없이 끊겨 중계가 Pi에 남으면, watchdog이 5 s 뒤 움직이는 팔을 세우고 중계는 `stand_box_relay_idle_s` 뒤 스스로 끝난다. 그동안 교환과 세우기는 `NOT_READY`다.
 
 ## 시험 (가짜 로봇)
 

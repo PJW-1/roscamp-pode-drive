@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """출고 팔 Pi에서 도는 중계: PC의 세우기 프로세스 ↔ 로봇 시리얼 포트. ROS와 이 패키지를 쓰지 않는 파일 하나다.
 
-  python jetcobot_relay.py --host <Pi 주소> --max-step-deg 30     실물
+  실물은 Phony 노드가 세우기마다 ssh로 켜고 끈다(arm/phony/phony/relay.py). 손으로 켤 때:
+  python jetcobot_relay.py --max-step-deg 30                      실물
   python jetcobot_relay.py --dry-run --port 0                     가짜 로봇(시리얼 · pymycobot 없음)
 
 켜지면 "relay listening <주소>:<포트> dry_run=<True|False>" 한 줄을 낸다(--port 0이면 빈 포트를 고름).
+끝내라는 신호(Ctrl-C · SIGTERM · ssh 끊김)를 받으면 팔을 세우고 "[RELAY_CLOSED] still=<True|False>" 한 줄을 내고 끝난다.
 프로토콜: TCP, 한 줄에 JSON 하나. 요청의 id를 응답에 그대로 돌려준다. 한 번에 한 연결.
 
 원본: 실물 코드 pi/jetcobot_relay.py(v8). 관절 한계 · 한 걸음 각도 · 순서 · 값 검사와 빠른 관절 조회는 그대로다.
@@ -18,6 +20,7 @@ import argparse
 import fcntl
 import json
 import math
+import signal
 import socket
 import threading
 import time
@@ -26,8 +29,19 @@ LIMIT_DEG = [168.0, 140.0, 131.78, 148.97, 143.24, 162.72]     # RL 기구학 �
 FAST_TIMEOUT_S, FAST_TRIES = 0.06, 6                            # 관절 조회 한 번의 대기와 시도 수
 
 
+STILL_DEG = 0.5                                                 # 0.2 s 사이 관절이 이보다 덜 움직이면 선 것
+
+
 def farthest(a, b):
     return max(abs(a[i] - b[i]) for i in range(6))
+
+
+def say(text):
+    """터미널이 끊겨 출력할 수 없어도 하던 일(정지 · watchdog)을 계속한다."""
+    try:
+        print(text, flush=True)
+    except OSError:
+        pass
 
 
 # ---- 가짜 로봇: 정해진 속도로 목표까지 곧게 움직이고, stop이면 그 자리에 선다 ----
@@ -149,12 +163,27 @@ class Relay:
         self.lock = threading.Lock()
         self.last_seq = None
         self.last_command = time.monotonic()
+        self.last_request = time.monotonic()
+        self.closing = False
+        self.sockets = []                  # 끝낼 때 닫아서 기다리는 중인 accept · 읽기를 깨운다
+
+    def close(self):
+        """새 명령을 받지 않고 끝낸다. 신호 처리 함수에서도 부르므로 기다리거나 예외를 내지 않는다."""
+        self.closing = True
+        for sock in list(self.sockets):
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
     def handle(self, request):
+        if self.closing:
+            raise RuntimeError("the relay is closing")
         command = request.get("cmd")
         robot, args = self.robot, self.args
         if command == "ping":
-            return {"dry_run": args.dry_run, "max_step_deg": args.max_step_deg}
+            return {"dry_run": args.dry_run, "max_step_deg": args.max_step_deg,
+                    "session": args.session}
         if command == "get_angles":
             return {"angles": robot.angles()}
         if command == "is_moving":
@@ -204,7 +233,30 @@ class Relay:
                 moving = True
             if moving:
                 self.robot.stop()
-                print(f"{why}: stop()", flush=True)
+                say(f"{why}: stop()")
+
+    def settle(self, timeout_s=2.0):
+        """팔을 세우고, 관절각이 더 바뀌지 않는지 확인한다. → 섰는가."""
+        deadline, before = time.monotonic() + timeout_s, None
+        with self.lock:
+            while time.monotonic() < deadline:
+                try:
+                    moving, now = self.robot.moving(), self.robot.angles()
+                    if moving:
+                        self.robot.stop()
+                        now = None
+                    elif before and farthest(before, now) < STILL_DEG:
+                        return True
+                    before = now
+                except Exception as exc:
+                    say(f"settle: {exc}")
+                    before = None
+                    try:
+                        self.robot.stop()
+                    except Exception:
+                        pass
+                time.sleep(0.2)
+        return False
 
     def watchdog(self):
         """움직이는 중에 watchdog_s 동안 요청이 없으면 멈춘다."""
@@ -214,14 +266,21 @@ class Relay:
                 try:
                     self.stop_if_moving("watchdog")
                 except Exception as exc:
-                    print("watchdog error:", exc, flush=True)
+                    say(f"watchdog error: {exc}")
                 self.last_command = time.monotonic()
+
+    def exit_when_unused(self):
+        """켠 쪽이 사라져 요청이 오래 없으면 스스로 끝난다. 팔과 잠금 파일을 계속 쥐고 있지 않게 한다."""
+        while time.monotonic() - self.last_request < self.args.idle_exit_s:
+            time.sleep(0.2)
+        say("no request: closing")
+        self.close()
 
     def serve(self, conn):
         stream = conn.makefile("rwb")
         try:
             for line in stream:
-                self.last_command = time.monotonic()
+                self.last_command = self.last_request = time.monotonic()
                 request = {}
                 try:
                     request = json.loads(line)
@@ -233,12 +292,12 @@ class Relay:
                 stream.write((json.dumps(answer) + "\n").encode())
                 stream.flush()
         except (ConnectionError, OSError) as exc:
-            print("connection error:", exc, flush=True)
+            say(f"connection error: {exc}")
         finally:
             try:
                 self.stop_if_moving("client gone")
             except Exception as exc:
-                print("stop failed:", exc, flush=True)
+                say(f"stop failed: {exc}")
             conn.close()
 
 
@@ -252,6 +311,10 @@ def main():
     ap.add_argument("--max-speed", type=int, default=50)
     ap.add_argument("--max-move-speed", type=int, default=30)
     ap.add_argument("--watchdog-s", type=float, default=5.0)
+    ap.add_argument("--idle-exit-s", type=float, default=0.0,
+                    help="요청이 이만큼 없으면 팔을 세우고 끝남. 0이면 끝나지 않음")
+    ap.add_argument("--session", default="", help="켠 쪽이 정한 이름. ping이 돌려준다")
+    ap.add_argument("--lock-held", action="store_true", help="켠 쪽이 이미 잠금 파일을 잡았음")
     ap.add_argument("--lock-file", default="/tmp/jetcobot_serial.lock")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--dry-run-deg-per-s", type=float, default=60.0)
@@ -265,22 +328,42 @@ def main():
                 ends = json.load(f)
         robot = FakeRobot(args.dry_run_deg_per_s, ends)
     else:
-        lock_file = open(args.lock_file, "w")      # 끝날 때까지 열어 둔다
-        try:
-            fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            raise SystemExit(f"another program holds {args.lock_file}") from None
+        if not args.lock_held:
+            lock_file = open(args.lock_file, "w")      # 끝날 때까지 열어 둔다
+            try:
+                fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                raise SystemExit(f"another program holds {args.lock_file}") from None
         robot = RealRobot(args.serial, args.baud)
     relay = Relay(robot, args)
+    # 예외를 던지지 않고 표시만 남긴다. 예외는 파이썬이 객체를 치우는 순간에 걸리면 사라져 끝나지 않을 수 있다.
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, lambda *_: relay.close())
+    listen(relay, args)
+    say(f"[RELAY_CLOSED] still={relay.settle()}")
+
+
+def listen(relay, args):
     threading.Thread(target=relay.watchdog, daemon=True).start()
+    if args.idle_exit_s > 0:
+        threading.Thread(target=relay.exit_when_unused, daemon=True).start()
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind((args.host, args.port))
     server.listen(1)
+    relay.sockets.append(server)
     host, port = server.getsockname()
-    print(f"relay listening {host}:{port} dry_run={args.dry_run}", flush=True)
-    while True:
-        conn, _ = server.accept()
+    say(f"relay listening {host}:{port} dry_run={args.dry_run}")
+    while not relay.closing:
+        try:
+            conn, _ = server.accept()
+        except OSError:
+            if relay.closing:
+                break
+            raise
+        relay.sockets[1:] = [conn]
+        if relay.closing:
+            break
         # 상대가 말없이 사라져도(망 끊김) 약 11 s 안에 연결을 정리해 다음 연결을 받는다.
         conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
         for option, value in (("TCP_KEEPIDLE", 5), ("TCP_KEEPINTVL", 2), ("TCP_KEEPCNT", 3)):

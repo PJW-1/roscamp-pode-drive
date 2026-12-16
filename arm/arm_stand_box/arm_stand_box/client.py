@@ -12,9 +12,14 @@ ARM_FAULT = "ARM_FAULT"
 STOP_GRACE_S = 5.0          # 정지를 요청한 뒤 이 안에 끝나지 않으면 프로세스를 죽인다
 
 
-def worker_command(python, config, profile=None) -> list:
+def worker_command(python, config, profile=None, relay=None) -> list:
+    """relay: (주소, 포트, 이름)을 주면 설정 파일의 주소 대신 그 중계에 붙고, 이름이 다르면 움직이지 않는다."""
     command = [str(Path(python).expanduser()), "-m", "arm_stand_box.worker", "--config", str(config)]
-    return command + (["--profile", str(profile)] if profile else [])
+    command += ["--profile", str(profile)] if profile else []
+    if relay:
+        host, port, session = relay
+        command += ["--relay", host, str(port), session]
+    return command
 
 
 def _environment():

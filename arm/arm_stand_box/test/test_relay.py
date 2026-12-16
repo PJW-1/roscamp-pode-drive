@@ -1,4 +1,7 @@
 """Pi 중계(가짜 로봇): 값 검사, 연결이 끊기면 정지, 요청이 없으면 정지. torch가 없어도 돈다."""
+import signal
+import time
+
 import pytest
 from arm_stand_box.robot import Robot, RobotError
 from fake_relay import FakeRelay, wait_until
@@ -83,4 +86,43 @@ def test_a_silent_relay_times_out_and_late_answers_are_skipped(relay):
     assert robot.stop() is False
     relay.thaw()
     assert robot.call("ping")["dry_run"] is True       # 늦게 온 앞 응답이 아니라 ping의 답
+    robot.close()
+
+
+# ---- 끝내기: 켠 쪽이 "팔이 섰다"는 답을 믿을 수 있어야 한다
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize("client", ["moving", "gone", "none"])
+def test_a_closing_relay_stops_the_arm_and_says_so(relay, number, client):
+    if client != "none":
+        robot = Robot("127.0.0.1", relay.port)
+        robot.call("move_to", angles=FAR, speed=20)
+        if client == "gone":
+            robot.close()
+    relay.process.send_signal(number)
+    assert relay.process.wait(timeout=5) == 0
+    wait_until(lambda: "[RELAY_CLOSED] still=True\n" in relay.output)
+
+
+def test_signals_at_any_moment_always_end_it():
+    """연결이 막 끊기는 순간을 포함해 여러 시점에 신호를 보내도 늘 끝난다."""
+    for i in range(25):
+        relay = FakeRelay("--dry-run-deg-per-s", "20")
+        robot = Robot("127.0.0.1", relay.port)
+        robot.call("move_to", angles=FAR, speed=20)
+        robot.close()
+        time.sleep(i * 0.0002)
+        relay.process.send_signal(signal.SIGHUP)
+        try:
+            assert relay.process.wait(timeout=5) == 0, i
+        finally:
+            relay.close()
+
+
+@pytest.mark.parametrize("relay", [("--dry-run-deg-per-s", "5", "--idle-exit-s", "1")], indirect=True)
+def test_an_unused_relay_ends_by_itself(relay):
+    """켠 쪽과 연결이 말없이 끊긴 경우: 연결은 남아 있어도 요청이 없으면 팔을 세우고 끝난다."""
+    robot = Robot("127.0.0.1", relay.port)
+    robot.call("move_to", angles=FAR, speed=20)
+    assert relay.process.wait(timeout=6) == 0
+    wait_until(lambda: "[RELAY_CLOSED] still=True\n" in relay.output)
     robot.close()

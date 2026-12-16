@@ -3,7 +3,7 @@
 누워 있는 상자를 출고 팔(`arm_ship`)로 밀어 세우는 기능입니다. 실물에서 따로 개발한 코드를 팀 프로젝트로 옮겼습니다.
 계획, 실물 성공률, 시험 결과는 [개발 요청](../../reports/스프린트_7회차/개발요청.md)에 있습니다.
 
-> **지금은 가짜 로봇으로만 씁니다.** 실제 액션 서버는 Phony 노드(`arm/phony`, `stand_box_enabled:=true`)에 있습니다. 실물 로봇에는 아직 연결해 보지 않았습니다. 기본 설정은 로봇 주소가 비어 있고, 상대가 실물이면 명령을 보내기 전에 끝납니다.
+> **지금은 가짜 로봇으로만 씁니다.** 실제 액션 서버는 Phony 노드(`arm/phony`, `stand_box_enabled:=true`)에 있습니다. 실물 로봇에는 아직 연결해 보지 않았습니다. 기본 설정(`allow_real = false`)에서는 실물 중계를 켜지 않고, 상대가 실물이면 명령을 보내기 전에 끝납니다.
 
 ## 1. 구성
 
@@ -12,7 +12,7 @@
 | `arm_stand_box/client.py` | 세우기 프로세스를 띄우고 결과를 받음. Phony 노드가 부를 부분. torch가 필요 없음 |
 | `arm_stand_box/worker.py` | 세우기 프로세스. 전용 가상환경에서 한 회차를 돌리고 끝남 |
 | `arm_stand_box/episode.py` | 한 회차의 순서와 정지 조건 |
-| `arm_stand_box/robot.py` · `pi/jetcobot_relay.py` | PC 쪽 연결과 Pi 쪽 중계. 중계의 `--dry-run`이 가짜 로봇 |
+| `arm_stand_box/robot.py` · `pi/jetcobot_relay.py` | PC 쪽 연결과 Pi 쪽 중계. 중계의 `--dry-run`이 가짜 로봇. Phony로 쓸 때는 노드가 세우기마다 중계를 켜고 끔 |
 | `arm_stand_box/dev_node.py` | 시험용 `/arm_ship/stand_box` 액션 서버. 가짜 로봇 전용 |
 | `arm_stand_box/profiles/` | 정책 · 보상 · 실행 옵션 묶음 |
 | `arm_stand_box/config/stand_box.toml` | 장치 설정(로봇 주소, 카메라, 쓸 프로필) |

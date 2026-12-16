@@ -9,6 +9,7 @@ import signal
 import sys
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -43,11 +44,14 @@ def listen_for_stop(stop):
     stop.set()
 
 
-def connect(link, max_step_deg):
+def connect(link, max_step_deg, session=None):
     if not link.host:
         raise Refused("robot_host_not_set")
     robot = Robot(link.host, link.port, link.timeout_s)
     info = robot.call("ping")
+    if session and info.get("session") != session:
+        robot.close()
+        raise Refused("other_relay")
     if not info["dry_run"] and not link.allow_real:
         robot.close()
         raise Refused("real_robot_not_allowed")
@@ -72,7 +76,11 @@ def run(args, stop, emit) -> dict:
         params = StepParams(**profile.step)
         compensate, two_stage = make_compensation(profile.compensation)
         actor = load_actor(profile.policy)
-        robot, dry_run = connect(config.robot, params.max_step_deg)
+        link, session = config.robot, None
+        if args.relay:
+            host, port, session = args.relay
+            link = replace(link, host=host, port=int(port))
+        robot, dry_run = connect(link, params.max_step_deg, session)
         if not dry_run and config.box.source == "replay":
             raise Refused("replay_box_with_real_robot")
         box = open_box(config)
@@ -112,6 +120,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", help="장치 설정 파일. 없으면 패키지 기본값")
     ap.add_argument("--profile", help="설정 파일의 profile 대신 쓸 이름이나 .toml 경로")
+    ap.add_argument("--relay", nargs=3, metavar=("HOST", "PORT", "SESSION"),
+                    help="설정 파일의 로봇 주소 대신 붙을 중계(Phony 노드가 켠 것)")
     args = ap.parse_args()
     # 표준 출력에는 JSON만 나가야 한다. 라이브러리가 찍는 글은 표준 오류로 돌린다.
     out = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")
