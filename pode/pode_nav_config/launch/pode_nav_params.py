@@ -132,6 +132,25 @@ def tree_with_goal_controller(text: str, controller: str) -> str:
     return text.replace(GOAL_SELECTOR, f'default_controller="{controller}"')
 
 
+# ---- 통로 가운데 맞추기(rpp_center): 고정 경로 RPP를 CenterShim으로 감싼다 ----
+CENTER_SHIM = "pode_rpp_center::CenterShim"
+RPP_PLUGIN = "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+CENTERED = (FOLLOW_PATH, "FollowPathThrough")
+
+
+def with_rpp_center(data: dict) -> dict:
+    """앞으로 가는 고정 경로 controller 둘만 감싼다. RPP 값은 같은 이름에 그대로 두어
+    안쪽 RPP가 읽는다. 후진과 Nav2 goal controller는 그대로다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    for name in CENTERED:
+        block = controllers[name]
+        if block["plugin"] != RPP_PLUGIN:
+            raise ValueError(f"rpp_center:=true needs {name} to be {RPP_PLUGIN},"
+                             f" got {block['plugin']}")
+        block.update(plugin=CENTER_SHIM, center_inner_controller=RPP_PLUGIN)
+    return data
+
+
 # ---- 통로 먼저(aisle_first): 전역 장애물 층을 끈 채 시작하고 pode_aisle_first 노드가 켜고 끈다 ----
 AISLE_FIRST_COSTMAP = "global_costmap"
 

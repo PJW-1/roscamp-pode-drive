@@ -22,6 +22,8 @@
 #   local costmap 팽창은 LOCAL_INFLATION=<cost_scaling_factor>,<inflation_radius> start.sh ...  (예: 100,0.0875)
 #   통로 먼저는 AISLE_FIRST=1 start.sh ...  (운반 로봇만. 전역 장애물 층을 끈 채 통로로 가 보고 막히면 켠다.
 #   pode_aisle_first가 깔려 있어야. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+#   통로 가운데 맞추기는 RPP_CENTER=1 start.sh ...  (운반 로봇만, 기본 끔. 좁은 통로에서 고정 경로 RPP가
+#   라이다로 잰 양쪽 벽 가운데로 달린다. pode_rpp_center가 깔려 있어야. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # joint_state_publisher 끄기는 NO_JSP=1 start.sh ...  (joint_state_publisher:=false. 바퀴 · 캐스터 프레임 4개만 빠진다.
 #   청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # bringup 관절 상태 돌리기는 NO_JSP=1 NO_JOINT_STATES=1 start.sh ...  (bringup_joint_states:=false. 빈 tf가 사라진다.
@@ -49,7 +51,7 @@ if [ -n "$nomo" ]; then
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST NO_JSP NO_JOINT_STATES \
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
       POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -144,6 +146,13 @@ case $aisle in
   1) aisle=true ;;
   *) echo "bad AISLE_FIRST: use 1 (or unset/0)"; exit 2 ;;
 esac
+# RPP_CENTER는 1이면 통로 가운데 맞추기(rpp_center:=true), 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+center=${RPP_CENTER:-0}
+case $center in
+  0) center= ;;
+  1) center=true ;;
+  *) echo "bad RPP_CENTER: use 1 (or unset/0)"; exit 2 ;;
+esac
 # NO_JSP는 1이면 joint_state_publisher를 빼고(joint_state_publisher:=false), 비었거나 0이면 그대로. 그 밖의 값은 거절한다
 nojsp=${NO_JSP:-0}
 case $nojsp in
@@ -177,6 +186,10 @@ lean_on NAV_LEAN "${NAV_LEAN:-0}" nav_lean:=true
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
+# 청소 로봇은 일부러 가운데가 아닌 줄을 달린다
+if [ -n "$center" ] && [ -n "$wall" ]; then
+  echo "RPP_CENTER=1 does not take CLEANER=1 (transport robots only)"; exit 2
 fi
 # 청소 로봇은 Nav2 goal로 달리지 않아 잴 것이 없다
 if [ -n "$mppi" ] && [ -n "$wall" ]; then
@@ -266,6 +279,14 @@ if [ -n "$aisle" ]; then
   [ -n "$afpkg" ] || { echo "AISLE_FIRST=1 needs pode_aisle_first built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select pode_aisle_first); not started. Use AISLE_FIRST=0 instead"; exit 1; }
 fi
+# 통로 가운데 맞추기는 pode_rpp_center가 이 로봇에 빌드돼 있어야 한다(deploy.sh가 보냄). 없으면 launch 전에 멈춘다
+if [ -n "$center" ]; then
+  rcpkg=
+  IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+  for p in "${prefixes[@]}"; do [ -f "$p/share/pode_rpp_center/package.xml" ] && rcpkg=$p; done
+  [ -n "$rcpkg" ] || { echo "RPP_CENTER=1 needs pode_rpp_center built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select pode_rpp_center); not started. Use RPP_CENTER=0 instead"; exit 1; }
+fi
 # CPU 줄이기용 패키지도 빌드돼 있어야 한다. 없으면 launch 전에 멈춘다
 IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
 for need in $leanpkg; do
@@ -314,9 +335,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${15}" ] || extra+=(joint_state_publisher:="${15}")
   [ -z "${16}" ] || extra+=(bringup_joint_states:="${16}")
   extra+=(${17})
+  [ -z "${18}" ] || extra+=(rpp_center:=true)
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" "$lean" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" "$lean" "$center" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
@@ -340,6 +362,7 @@ else
   [ -z "$rlp" ] || echo "rl policy $rlp loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)"
   [ -z "$goal" ] || echo "nav ctl $navctl: Nav2 goals start with $goal (FollowPathGoal stays selectable)"
   [ -z "$aisle" ] || echo "aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)"
+  [ -z "$center" ] || echo "rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)"
   [ -z "$nojsp" ] || echo "no joint_state_publisher: bringup without it (wheel and caster frames are not published)"
   [ -z "$nojs" ] || echo "bringup joint_states moved to an unused name (no empty tf)"
   [ -z "$lean" ] || echo "cpu lean on:$lean"
