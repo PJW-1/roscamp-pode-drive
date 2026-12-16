@@ -10,6 +10,8 @@ string STATE_ERROR="ERROR"
 string STATE_BLOCKED="BLOCKED"
 string STATE_LOCALIZING="LOCALIZING"
 string STATE_RECOVERING="RECOVERING"
+# 비상정지로 멈춤(/safety/estop active=true, 또는 켜진 뒤 값을 아직 받지 못함). 해제 뒤 스스로 움직이지 않고 쉼 상태나 ERROR로 (1.10)
+string STATE_ESTOP="ESTOP"
 
 # ---- 이름, 위치, 상태, 실행 중인 목표 ----
 string robot_id
