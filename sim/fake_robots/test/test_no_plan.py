@@ -100,7 +100,7 @@ def test_the_scenario_reads_the_switch_and_refuses_bad_faults():
             parse_scenario({**base, "faults": [{"at_s": 0, "robot": "pode1", **fault}]}, SITE)
 
 
-@pytest.mark.parametrize("name", ["clears", "stays", "stays_early", "own_cell"])
+@pytest.mark.parametrize("name", ["clears", "clears_early", "stays", "stays_early", "own_cell"])
 def test_the_scenario_pairs_differ_only_in_the_switch(name):
     from pathlib import Path
     folder = Path(__file__).resolve().parents[1] / "scenarios"
