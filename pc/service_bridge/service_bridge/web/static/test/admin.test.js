@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, refillDraft, sentFields, settleSaved, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -1566,4 +1566,56 @@ test("admin: 팔 카드는 운반 건이 없으면 보조 줄이 비고, Pode는
     { robot_id: "pode2", kind: "POD", fsm_state: "MOVING", fault: "NONE", battery: 50, trip_id: "O-9-1" },
   ] }));
   eq(robotCards(s).map(r => r.sub), ["", "배터리 81%", "O-9-1"]);
+});
+
+// ---- 마감 보완 4-2: 센 수량 다시 채우기 · 마감 번호에 묶기 · 저장 중 고친 칸 ----
+const dr = (extra = {}) => ({ text: "", qtyTouched: false, reason: "", note: "", touched: false, pairTouched: false, ...extra });
+test("close: refillDraft", () => {
+  eq(refillDraft(dr(), { counted_qty: 0, reason: "LOST", note: "x" }), dr({ text: "0", reason: "LOST", note: "x" }));
+  eq(refillDraft(dr({ text: "7" }), { counted_qty: null, reason: null, note: null }).text, "");
+  eq(refillDraft(dr({ text: "7", qtyTouched: true, touched: true }), { counted_qty: 3, reason: "LOST", note: "n" }),
+    dr({ text: "7", qtyTouched: true, touched: true, reason: "LOST", note: "n" }));
+  eq(refillDraft(dr({ reason: "OTHER", note: "mine", pairTouched: true, touched: true }), { counted_qty: 3, reason: "LOST", note: "n" }),
+    dr({ text: "3", reason: "OTHER", note: "mine", pairTouched: true, touched: true }));
+  const d = dr();
+  eq(refillDraft(d, undefined), d);
+  eq(refillDraft(dr(), { counted_qty: 4, reason: "LOST", note: "n" }).qtyTouched, false);
+});
+test("close: 다시 채운 뒤 사유만 바꿔 저장한 본문에 counted_qty 없음", () => {
+  const d = refillDraft(dr(), { counted_qty: 4, reason: "LOST", note: "" });
+  Object.assign(d, { reason: "DAMAGED", pairTouched: true, touched: true });
+  const it = countPayload([{ product_id: 1, ...d }]).items[0];
+  ok(!Object.hasOwn(it, "counted_qty"), "counted_qty 키 없음");
+  eq(it.reason, "DAMAGED");
+});
+test("close: savedCountsFor", () => {
+  let s = applyMessage(initialState(), snap({ work_state: { system_mode: "NORMAL", central: "RUNNING", close: { close_id: 5, phase: "COUNTING" } },
+    close_counts: [{ product_id: 1, counted: true, counted_qty: 2, has_diff: false, reason: null, note: null }] }));
+  eq(s.closeCountsFor, 5);
+  eq(savedCountsFor(s, 5).length, 1);
+  eq(savedCountsFor(s, 6), []);
+  s = applyMessage(s, { type: "work_state", data: { close: { close_id: 6, phase: "COUNTING" } } });
+  eq(s.closeCountsFor, 5);
+  eq(savedCountsFor(s, 6), []);
+});
+test("close: settleSaved 저장 중에 사유만 고친 줄", () => {
+  const drafts = { 1: dr({ text: "3", qtyTouched: true, touched: true }) };
+  const pay = countPayload([{ product_id: 1, ...drafts[1] }]);
+  const sent = sentFields(pay, drafts);
+  eq(sent, { 1: { qty: "3" } });
+  Object.assign(drafts[1], { reason: "LOST", pairTouched: true, touched: true });
+  const out = settleSaved(drafts, sent);
+  eq([out[1].qtyTouched, out[1].pairTouched, out[1].touched], [false, true, true]);
+  const it = countPayload([{ product_id: 1, ...out[1] }]).items[0];
+  eq(it, { product_id: 1, reason: "LOST", note: null });
+  ok(!Object.hasOwn(it, "counted_qty"), "counted_qty 키 없음");
+});
+test("close: settleSaved 저장 중에 수량을 고친 줄", () => {
+  const drafts = { 1: dr({ text: "3", qtyTouched: true, touched: true, reason: "LOST", pairTouched: true }) };
+  const sent = sentFields(countPayload([{ product_id: 1, ...drafts[1] }]), drafts);
+  eq(sent, { 1: { qty: "3", pair: { reason: "LOST", note: "" } } });
+  drafts[1].text = "4";
+  const out = settleSaved(drafts, sent);
+  eq([out[1].qtyTouched, out[1].pairTouched, out[1].touched], [true, false, true]);
+  eq(countPayload([{ product_id: 1, ...out[1] }]).items[0].counted_qty, 4);
 });

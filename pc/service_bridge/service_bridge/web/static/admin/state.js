@@ -22,7 +22,7 @@ export function initialState() {
   // role: 역할 읽기 값(ADMIN · DEV, 모르면 null). switch: work_state.switch(전환이 없으면 null).
   // switchError: 전환 버튼 보내기 실패 글
   return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {}, alerts: [],
-    runMode: null, runModeApplied: false, runModeError: "", close: null, closeCounts: [],
+    runMode: null, runModeApplied: false, runModeError: "", close: null, closeCounts: [], closeCountsFor: null,
     role: null, switch: null, switchError: "" };
 }
 
@@ -66,6 +66,7 @@ export function applyMessage(s, msg) {
         products: (d.stock && d.stock.items) || [], alerts: d.alerts || [],
         ...runModeOf(s, d.work_state),
         close: (d.work_state && d.work_state.close) || null, closeCounts: d.close_counts || [],
+        closeCountsFor: (d.work_state && d.work_state.close && d.work_state.close.close_id) ?? null,   // close_counts가 어느 마감의 것인지(스냅샷에서만 바뀜)
         // 역할은 WS 스냅샷에 없음(관리자 WS는 계정을 보지 않음): 읽어 둔 값. 계정을 붙인 REST 스냅샷이면 그 값
         role: d.role != null ? roleOf(d.role) : s.role,   // 계정 없는 다시 읽기는 role null: 읽어 둔 값을 지킴(404면 readRole이 지움)
       };
@@ -979,6 +980,46 @@ export function countPayload(rows) {
     items.push(it);
   }
   return items.length ? { items } : { error: "저장할 줄이 없습니다." };
+}
+
+// 저장된 실사 줄은 그 마감의 것일 때만 믿음(다른 마감 번호면 빈 목록)
+export function savedCountsFor(s, closeId) {
+  return s.closeCountsFor === closeId ? s.closeCounts : [];
+}
+
+// 새로고침 · 다시 연결 뒤 입력 칸을 저장값으로 채움. 손댄 칸은 덮지 않고, 손댐 표시는 바꾸지 않음
+// (다시 채운 수량은 qtyTouched false: 사유만 고쳐 저장할 때 counted_qty가 실려 장부 시점이 다시 찍히면 안 됨)
+export function refillDraft(d, saved) {
+  if (!saved) return d;
+  if (!d.pairTouched) { d.reason = saved.reason || ""; d.note = saved.note || ""; }
+  if (!d.qtyTouched) d.text = saved.counted_qty == null ? "" : String(saved.counted_qty);
+  return d;
+}
+
+// 저장 요청에 실린 상품 · 칸과 그때의 입력값 (답이 오기 전에 고친 칸을 가리려고)
+export function sentFields(pay, drafts) {
+  const out = {};
+  for (const it of pay.items || []) {
+    const d = drafts[it.product_id];
+    if (!d) continue;
+    const f = {};
+    if (Object.hasOwn(it, "counted_qty")) f.qty = d.text;
+    if (Object.hasOwn(it, "reason")) f.pair = { reason: d.reason, note: d.note };
+    out[it.product_id] = f;
+  }
+  return out;
+}
+
+// 저장이 끝난 뒤: 보낸 값과 지금 값이 같은 칸만 손댐 표시를 내림(저장 중에 고친 칸은 그대로 둠)
+export function settleSaved(drafts, sent) {
+  for (const [pid, f] of Object.entries(sent)) {
+    const d = drafts[pid];
+    if (!d) continue;
+    if (f.qty !== undefined && d.text === f.qty) d.qtyTouched = false;
+    if (f.pair && d.reason === f.pair.reason && d.note === f.pair.note) d.pairTouched = false;
+    d.touched = d.qtyTouched || d.pairTouched;
+  }
+  return drafts;
 }
 
 // 차이가 난 상품이 3개 이상이면 재실사 권고

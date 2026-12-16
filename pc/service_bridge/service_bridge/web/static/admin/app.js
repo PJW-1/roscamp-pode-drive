@@ -8,7 +8,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, refillDraft, sentFields, settleSaved, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "./state.js";
@@ -674,7 +674,7 @@ function renderTest() {
 // ---- 재고 마감 패널 (C-13). 판단은 state.js(closeView · countPayload · recountWarning · confirmAlertRows) ----
 // cl: {drafts({상품 id: {text, reason, note, touched, qtyTouched, pairTouched}}), error, result(확정 답), alertRows(확정이 막혔을 때 알림 줄),
 //   key({sig, key, retry}: 요청 키. 망 오류 · 503 뒤 같은 요청이면 같은 키, 그 밖은 새 키), busy, tableKey}
-const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, confirming: false, tableKey: "", tableClose: null, notice: "", countsFor: null };
+const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, confirming: false, tableKey: "", tableClose: null, notice: "", refilledFor: null };
 const clBtn = (id, text, onclick) => { const b = h("button", "cl-btn", text); b.id = id; b.type = "button"; b.onclick = onclick; return b; };
 
 // 상품 번호 → 화면 이름 (확정이 막힌 까닭에 상품 이름을 붙일 때)
@@ -747,11 +747,16 @@ async function onCloseSave() {
   const rows = (s.products || []).map(p => ({ product_id: p.product_id, ...(cl.drafts[p.product_id] || { text: "", qtyTouched: false, reason: "", note: "", touched: false, pairTouched: false }) }));
   const pay = countPayload(rows);
   if (pay.error) { cl.error = pay.error; renderClose(); return; }
-  const r = await closeRequest("PUT", `/${s.close.close_id}/counts`, pay, `counts:${JSON.stringify(pay)}`);
+  const closeId = s.close.close_id;
+  const sent = sentFields(pay, cl.drafts);
+  const r = await closeRequest("PUT", `/${closeId}/counts`, pay, `counts:${JSON.stringify(pay)}`);
   if (r && r.ok) {
-    // 저장한 줄은 다시 보내지 않게 손댐 표시를 내리고, 서버가 알려 준 상태로 바꿈
-    for (const it of pay.items) if (cl.drafts[it.product_id]) Object.assign(cl.drafts[it.product_id], { touched: false, qtyTouched: false, pairTouched: false });
-    s = { ...s, closeCounts: mergeCounts(s.closeCounts, r.ok.items || []) };
+    // 보낸 값과 같은 칸만 손댐 표시를 내림(저장 중에 고친 칸은 다음 저장에 실림). 서버가 알려 준 상태로 바꿈
+    cl.drafts = settleSaved(cl.drafts, sent);
+    const items = r.ok.items || [];
+    s = s.closeCountsFor === closeId
+      ? { ...s, closeCounts: mergeCounts(s.closeCounts, items) }
+      : { ...s, closeCounts: items, closeCountsFor: closeId };
     renderClose();
   }
 }
@@ -802,12 +807,12 @@ function openAlertDialog(rows) {
 }
 
 // 입력 표는 마감 · 단계 · 상품 목록이 바뀔 때만 다시 만든다(입력 중인 칸을 지키려고). 저장 상태 칸은 늘 고침
-function buildCountRows() {
+function buildCountRows(closeId) {
+  const savedAll = savedCountsFor(s, closeId);
   const body = $("cl-rows");
   body.replaceChildren(...s.products.map(p => {
     const d = cl.drafts[p.product_id] || (cl.drafts[p.product_id] = { text: "", qtyTouched: false, reason: "", note: "", touched: false, pairTouched: false });
-    const saved = s.closeCounts.find(x => x.product_id === p.product_id);   // 새로고침 뒤에도 저장된 사유 · 메모를 채움
-    if (saved && !d.touched) { d.reason = saved.reason || ""; d.note = saved.note || ""; }
+    refillDraft(d, savedAll.find(x => x.product_id === p.product_id));   // 새로고침 뒤에도 저장된 수량 · 사유 · 메모를 채움(손댄 칸은 그대로)
     const tr = h("tr");
     tr.dataset.product = String(p.product_id);
     const qty = h("input", "dlg-num");
@@ -848,14 +853,19 @@ function renderClose() {
     const key = `${c.close_id}:${s.products.map(p => p.product_id).join(",")}`;
     if (key !== cl.tableKey) {
       cl.drafts = keepDrafts(cl.drafts, cl.tableClose, c.close_id);   // 새 마감이면 앞 마감 입력을 버림
-      cl.tableClose = c.close_id; cl.tableKey = key; buildCountRows();
+      cl.tableClose = c.close_id; cl.tableKey = key; buildCountRows(c.close_id);
+      cl.refilledFor = savedCountsFor(s, c.close_id).length ? c.close_id : null;
+    } else if (cl.refilledFor !== c.close_id && s.closeCountsFor === c.close_id) {
+      buildCountRows(c.close_id);   // 표가 스냅샷보다 먼저 만들어졌으면 저장값으로 한 번 더 채움
+      cl.refilledFor = c.close_id;
     }
-    const by = Object.fromEntries(s.closeCounts.map(x => [x.product_id, x]));
+    const savedNow = savedCountsFor(s, c.close_id);
+    const by = Object.fromEntries(savedNow.map(x => [x.product_id, x]));
     for (const tr of $("cl-rows").querySelectorAll("tr")) {
       const row = by[tr.dataset.product];
       tr.querySelector(".cl-row-state").textContent = countRowState(row);
     }
-    $("cl-warn").hidden = !recountWarning(s.closeCounts);
+    $("cl-warn").hidden = !recountWarning(savedNow);
     $("cl-save").disabled = !v.canConfirm || noAcct;
     $("cl-confirm").disabled = !v.canConfirm || noAcct || cl.confirming;
   }
