@@ -1383,7 +1383,7 @@ test("test: testRows는 늘 여섯 줄(pode1 ~ pode3, arm_left, arm_right, arm_s
 test("test: testRows 고르기 표는 로봇별로 FORCE_KEYS 그대로", () => {
   const rows = testRows(testOf([]));
   const by = Object.fromEntries(rows.map(r => [r.robotId, r.choices.map(c => `${c.kind}:${c.key}:${c.rule}`)]));
-  eq(by.arm_left, ["STATE:ERROR:any", "STATE:PAUSED:empty", "CONDITION:hide_kind:one_of:choco_bar,mentos,mnms"]);
+  eq(by.arm_left, ["STATE:ERROR:any", "STATE:PAUSED:empty", "CONDITION:hide_kind:one_of:choco_bar,mentos,choco_ball"]);
   eq(by.arm_right, by.arm_left);
   eq(by.arm_ship, ["CONDITION:swap_fail:one_of:TAKE_FULL,PUT_EMPTY"]);
   eq(by.pode3, ["CONDITION:nav_fail:int>=1", "STATE:ERROR:any"]);
@@ -1410,7 +1410,9 @@ test("test: forceConfirm — 대상 · 지금 값 → 바꿀 값", () => {
   eq(forceConfirm(rows[0], "CONDITION", "nav_fail", "2"), { target: "pode1", nowText: "고장", nextText: "이동 실패 2회" });
   eq(forceConfirm(rows[3], "STATE", "PAUSED", ""), { target: "arm_left", nowText: "없음", nextText: "일시 정지" });
   eq(forceConfirm(rows[3], "STATE", "ERROR", "집게 고장 흉내"), { target: "arm_left", nowText: "없음", nextText: "고장 · 집게 고장 흉내" });
-  eq(forceConfirm(rows[3], "CONDITION", "hide_kind", "mentos").nextText, "상품 숨기기 · 멘토스");
+  const prods = [{ kind: "mentos", name: "미니멘토스 레인보우" }, { kind: "choco_ball", name: "M&M's" }];
+  eq(forceConfirm(rows[3], "CONDITION", "hide_kind", "choco_ball", prods).nextText, "상품 숨기기 · M&M's");
+  eq(forceConfirm(rows[3], "CONDITION", "hide_kind", "mentos").nextText, "상품 숨기기 · mentos");
   eq(forceConfirm(rows[5], "CONDITION", "swap_fail", "TAKE_FULL").nextText, "교환 실패 · 찬 바구니 빼기");
   eq(forceConfirm(rows[0], "CLEAR", "", ""), { target: "pode1", nowText: "고장", nextText: "강제 값 없음" });
 });

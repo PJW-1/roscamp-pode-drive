@@ -539,10 +539,13 @@ def test_check_force_rejects_outside_table():
         assert isinstance(err, PlaceError), args
         assert (err.status, err.code) == (400, "BAD_REQUEST"), args
         assert err.detail == {"robot_id": args[0], "kind": args[1], "key": args[2]}
+    # 옛 값 mnms는 팀 상품 코드 choco_ball로 바뀌어 거절
+    err = check_force("arm_left", "CONDITION", "hide_kind", "mnms")
+    assert isinstance(err, PlaceError) and (err.status, err.code) == (400, "BAD_REQUEST")
     for args in (("pode1", "CONDITION", "nav_fail", "1"), ("pode3", "CONDITION", "nav_fail", "12"),
                  ("pode2", "STATE", "ERROR", "아무 사유"), ("arm_right", "STATE", "ERROR", ""),
                  ("arm_left", "STATE", "PAUSED", ""),
-                 ("arm_left", "CONDITION", "hide_kind", "mnms"),
+                 ("arm_left", "CONDITION", "hide_kind", "choco_ball"),
                  ("arm_ship", "CONDITION", "swap_fail", "TAKE_FULL"),
                  ("arm_ship", "CONDITION", "swap_fail", "PUT_EMPTY"),
                  ("pode1", "CLEAR", "", ""), ("arm_ship", "CLEAR", "", ""),

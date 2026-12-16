@@ -5,7 +5,7 @@ import { adminStatusText, adminColumn, manualShipText, robotWord, productName, c
   SWITCH_BUTTON_LABEL, SWITCH_MODE_NAME, SWITCH_CONFIRM_TEXT, TEST_BANNER_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT,
   SWITCH_PHASE_OTHER_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT,
   ABORT_STATEMENT, ABORT_ERROR_TEXT, ABORT_REJECT_TEXT,
-  FORCE_KEYS, FORCE_VALUE_TEXT, TEST_BUTTON_LABEL, TEST_REJECT_TEXT, TEST_ROBOT_REASON_TEXT, TEST_ERROR_TEXT, TEST_FORM_ERROR,
+  FORCE_KEYS, forceValueText, TEST_BUTTON_LABEL, TEST_REJECT_TEXT, TEST_ROBOT_REASON_TEXT, TEST_ERROR_TEXT, TEST_FORM_ERROR,
   TEST_SCREEN_TEXT, forceKeyText, commandRejectText, CONFIRM_CLEAR_UNKNOWN, zoneText, parseHolds } from "../common/words.js";
 
 // ---- 처음 상태 ----
@@ -721,21 +721,21 @@ const nowOf = (row) => (row.forcedTexts.length ? row.forcedTexts.join(" · ") : 
 const clean = (v) => String(v == null ? "" : v).trim();
 
 // 바꿀 값 글: nav_fail은 횟수, one_of는 값 화면 말, ERROR는 사유를 덧붙임
-function nextTextOf(key, rule, value) {
+function nextTextOf(key, rule, value, products = []) {
   if (key === "nav_fail") return forceKeyText(key, value);
-  const vt = rule.startsWith("one_of:") ? ((FORCE_VALUE_TEXT[key] || {})[value] || value) : value;
+  const vt = rule.startsWith("one_of:") ? forceValueText(key, value, products) : value;
   return vt ? `${forceKeyText(key)} · ${vt}` : forceKeyText(key);
 }
 
 // 확인 창(대상 · 지금 값 → 바꿀 값). row = testRows의 한 줄. 규칙 밖이면 {error}(서버도 400으로 거절)
-export function forceConfirm(row, kind, key, value) {
+export function forceConfirm(row, kind, key, value, products = []) {
   const v = clean(value);
   const base = { target: row.robotId, nowText: nowOf(row) };
   if (kind === "CLEAR") return v ? { error: TEST_FORM_ERROR.CLEAR } : { ...base, nextText: TEST_SCREEN_TEXT.cleared };
   const c = row.choices.find(x => x.kind === kind && x.key === key);
   if (!c) return { error: TEST_FORM_ERROR.NO_KEY };
   const err = ruleError(c.rule, v);
-  return err ? { error: err } : { ...base, nextText: nextTextOf(key, c.rule, v) };
+  return err ? { error: err } : { ...base, nextText: nextTextOf(key, c.rule, v, products) };
 }
 export function chargeEndConfirm(row) {
   return { target: row.robotId, nowText: row.stateText, nextText: TEST_SCREEN_TEXT.chargeEnd };

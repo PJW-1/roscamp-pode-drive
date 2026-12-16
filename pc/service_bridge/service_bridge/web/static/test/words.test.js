@@ -173,10 +173,14 @@ test("words: 시험 화면 글 (TM-13)", () => {
   eq(words.forceKeyText("nav_fail"), "이동 실패");
   eq(words.forceKeyText("ERROR"), "고장");
   eq(words.forceKeyText("battery"), words.TEST_SCREEN_TEXT.otherKey);
-  // 키 표의 one_of 값마다 화면 말이 있음
-  for (const row of words.FORCE_KEYS.filter(r => r.rule.startsWith("one_of:"))) {
+  // 키 표의 one_of 값마다 화면 말이 있음. hide_kind는 상품 목록의 이름을 씀(없으면 코드 그대로)
+  for (const row of words.FORCE_KEYS.filter(r => r.rule.startsWith("one_of:") && r.key !== "hide_kind")) {
     for (const v of row.rule.slice("one_of:".length).split(",")) ok(Object.hasOwn(words.FORCE_VALUE_TEXT[row.key] || {}, v), `${row.key}=${v}`);
   }
+  ok(!Object.hasOwn(words.FORCE_VALUE_TEXT, "hide_kind"));
+  eq(words.forceValueText("hide_kind", "choco_ball", [{ kind: "choco_ball", name: "M&M's" }]), "M&M's");
+  eq(words.forceValueText("hide_kind", "choco_ball", []), "choco_ball");
+  eq(words.forceValueText("swap_fail", "TAKE_FULL", []), "찬 바구니 빼기");
   // 키 표의 키마다 화면 말이 있음
   for (const row of words.FORCE_KEYS) ok(Object.hasOwn(words.FORCE_KEY_TEXT, row.key), row.key);
 });

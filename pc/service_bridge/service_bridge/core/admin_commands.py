@@ -83,7 +83,8 @@ _FORCE_ROWS = (
     (PODES, "STATE", "ERROR", "any"),
     (_ARM_PAIR, "STATE", "ERROR", "any"),
     (_ARM_PAIR, "STATE", "PAUSED", "empty"),
-    (_ARM_PAIR, "CONDITION", "hide_kind", "one_of:choco_bar,mentos,mnms"),
+    # hide_kind 값은 팀 상품 코드(실물 Phody는 상품표가 바뀔 때까지 choco_ball을 거절, 신초희 님 협의)
+    (_ARM_PAIR, "CONDITION", "hide_kind", "one_of:choco_bar,mentos,choco_ball"),
     # 출고 팔 교환 단계 (Phony 요청 문서 RQ-S1 표, Ruling F7)
     (frozenset({"arm_ship"}), "CONDITION", "swap_fail", "one_of:TAKE_FULL,PUT_EMPTY"),
 )

@@ -2,7 +2,7 @@
 import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, alertCodeText, alertBodyText, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
   ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT,
-  TEST_SCREEN_TEXT, TEST_ERROR_TEXT, FORCE_VALUE_TEXT, forceKeyText } from "../common/words.js";
+  TEST_SCREEN_TEXT, TEST_ERROR_TEXT, forceValueText, forceKeyText } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
@@ -573,7 +573,7 @@ function buildTestValue() {
   if (rule === "int>=1") { input.type = "number"; input.min = "1"; input.step = "1"; } else { input.type = "text"; input.removeAttribute("min"); }
   $("tf-value-text").textContent = rule === "any" ? TEST_SCREEN_TEXT.reason : TEST_SCREEN_TEXT.value;
   const values = rule.startsWith("one_of:") ? rule.slice("one_of:".length).split(",") : [];
-  pick.replaceChildren(...values.map(v => { const o = h("option", null, (FORCE_VALUE_TEXT[c.key] || {})[v] || v); o.value = v; return o; }));
+  pick.replaceChildren(...values.map(v => { const o = h("option", null, forceValueText(c.key, v, s.products)); o.value = v; return o; }));
   refreshTest();
 }
 function testValue() {
@@ -584,7 +584,7 @@ function refreshTest() {
   if (!tf) return;
   const row = rowOf(tf.robotId);
   const v = tf.kind === "CHARGE_END" ? chargeEndConfirm(row)
-    : forceConfirm(row, tf.kind, tf.kind === "CLEAR" ? "" : $("tf-key").value, tf.kind === "CLEAR" ? "" : testValue());
+    : forceConfirm(row, tf.kind, tf.kind === "CLEAR" ? "" : $("tf-key").value, tf.kind === "CLEAR" ? "" : testValue(), s.products);
   const pv = $("tf-preview");
   pv.textContent = v.error ? v.error : `${v.target} · ${TEST_SCREEN_TEXT.now}: ${v.nowText} → ${TEST_SCREEN_TEXT.next}: ${v.nextText}`;
   pv.classList.toggle("dlg-error", !!v.error);
@@ -600,7 +600,7 @@ async function sendTest() {
     if (d.kind === "CHARGE_END") d.sent = { path: "charge_end", command: "charge_end", body: chargeEndPayload(accountId, d.robotId) };
     else {
       const key = d.kind === "CLEAR" ? "" : $("tf-key").value, value = d.kind === "CLEAR" ? "" : testValue();
-      if (forceConfirm(row, d.kind, key, value).error) return;
+      if (forceConfirm(row, d.kind, key, value, s.products).error) return;
       d.sent = { path: "force", command: "force_input", body: forcePayload(accountId, d.robotId, d.kind, key, value) };
     }
   }

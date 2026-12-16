@@ -479,14 +479,13 @@ export const FORCE_KEYS = [
   { robots: ["pode1", "pode2", "pode3"], kind: "STATE", key: "ERROR", rule: "any" },
   { robots: ["arm_left", "arm_right"], kind: "STATE", key: "ERROR", rule: "any" },
   { robots: ["arm_left", "arm_right"], kind: "STATE", key: "PAUSED", rule: "empty" },
-  { robots: ["arm_left", "arm_right"], kind: "CONDITION", key: "hide_kind", rule: "one_of:choco_bar,mentos,mnms" },
+  { robots: ["arm_left", "arm_right"], kind: "CONDITION", key: "hide_kind", rule: "one_of:choco_bar,mentos,choco_ball" },
   { robots: ["arm_ship"], kind: "CONDITION", key: "swap_fail", rule: "one_of:TAKE_FULL,PUT_EMPTY" },
 ];
 // 키 화면 말(설계 3-6 "실제 키를 화면 말로"). {n}은 nav_fail 횟수
 export const FORCE_KEY_TEXT = { nav_fail: "이동 실패 {n}회", ERROR: "고장", PAUSED: "일시 정지", hide_kind: "상품 숨기기", swap_fail: "교환 실패" };
-// one_of 값의 화면 말: hide_kind = 상품 종류, swap_fail = 교환 단계(Phony 요청 문서 RQ-S1)
+// one_of 값의 화면 말: swap_fail = 교환 단계(Phony 요청 문서 RQ-S1). hide_kind(상품 종류)는 표 없이 상품 목록의 이름을 씀(forceValueText)
 export const FORCE_VALUE_TEXT = {
-  hide_kind: { choco_bar: "초코바", mentos: "멘토스", mnms: "엠앤엠즈" },
   swap_fail: { TAKE_FULL: "찬 바구니 빼기", PUT_EMPTY: "빈 바구니 놓기" },
 };
 // 줄 버튼 네 개. 키 = 강제 입력 kind, CHARGE_END = 충전 끝내기
@@ -522,6 +521,12 @@ export const TEST_SCREEN_TEXT = {
   key: "항목", value: "값", reason: "사유(적지 않아도 됨)", now: "지금", next: "바꿀 값",
   send: "보내기", cancel: "취소",
 };
+
+// one_of 값 화면 말. hide_kind는 상품 목록(products = {kind, name}[])에서 kind로 이름을 찾고, 없으면 코드 그대로
+export function forceValueText(key, value, products = []) {
+  if (key === "hide_kind") { const p = (products || []).find(x => x.kind === value); return (p && p.name) || value; }
+  return (FORCE_VALUE_TEXT[key] || {})[value] || value;
+}
 
 // 키 화면 말. 값(nav_fail 횟수)이 없으면(로봇 forced 칸은 키만 옴) 횟수를 뺌. 모르는 키는 묶음 말(날 이름을 보이지 않음)
 export function forceKeyText(key, value) {
