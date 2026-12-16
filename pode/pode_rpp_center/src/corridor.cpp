@@ -13,6 +13,7 @@ constexpr double kAngleStep = M_PI / 180.0;
 struct Wall
 {
   double at{0.0};  // 선까지의 옆 거리(부호 있음)
+  double from{0.0}, to{0.0};  // 통로 방향으로 점이 있는 구간
   std::vector<Point> in;
 };
 
@@ -79,6 +80,8 @@ bool gather(
   if (static_cast<int>(w.in.size()) < q.min_points || hi - lo < q.min_span) {
     return false;
   }
+  w.from = lo;
+  w.to = hi;
   w.at = sum / static_cast<double>(w.in.size());
   return true;
 }
@@ -154,6 +157,9 @@ std::optional<CenterLine> findCenter(const std::vector<Point> & points, const Co
     }
     l0 = sl / static_cast<double>(l.in.size());
     r0 = sr / static_cast<double>(r.in.size());
+  }
+  if (std::min(l.to, r.to) - std::max(l.from, r.from) < q.min_overlap) {
+    return std::nullopt;
   }
   const double width = l0 - r0;
   if (std::abs(a0) > q.max_angle || width < q.width_min || width > q.width_max) {

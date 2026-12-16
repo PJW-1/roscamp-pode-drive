@@ -97,6 +97,8 @@ protected:
   // ---- 경로와 지금 쓰는 고침 ----
   nav_msgs::msg::Path plan_;
   std::size_t at_{0};  // 경로에서 로봇에 가장 가까운 점
+  bool fresh_plan_{false};  // 새 경로를 받고 아직 방향을 견주지 않음
+  double path_yaw_{0.0};  // 마지막으로 본 로봇 옆 경로 방향 (odom 틀)
   bool moved_{false};  // 안쪽이 옮긴 경로를 들고 있는가
   double side_{0.0}, angle_{0.0};
   double fade_side_{0.0}, fade_angle_{0.0}, gone_m_{0.0};

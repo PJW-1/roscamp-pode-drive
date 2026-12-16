@@ -24,7 +24,7 @@ constexpr char kRpp[] =
 constexpr double kDt = 0.05;
 constexpr double kHalfBody = 0.056;
 
-// 실물 fixed-path checker의 허용 거리만 준다
+// 실물 general_goal_checker의 허용 거리만 준다
 class Checker : public nav2_core::GoalChecker
 {
 public:
@@ -37,7 +37,7 @@ public:
     const geometry_msgs::msg::Twist &) override {return false;}
   bool getTolerances(geometry_msgs::msg::Pose & p, geometry_msgs::msg::Twist &) override
   {
-    p.position.x = p.position.y = 0.02;
+    p.position.x = p.position.y = 0.05;
     return true;
   }
 };
@@ -74,6 +74,7 @@ struct Case
   double start_y{0.886};
   bool walls{true};
   bool split{false};  // O_X에서 다음 조각으로 넘긴다
+  bool turn_back{false};  // 통로 가운데서 동쪽으로 가는 경로로 바꾼다
   double end_x{0.285};
   double amcl{0.25};  // 0.15 m마다 AMCL이 고치는 비율
 };
@@ -84,6 +85,7 @@ struct Outcome
   double top_side{0.0}, top_w{0.0}, top_w_step{0.0};
   double end_side{0.0}, end_x{9.0};
   bool arrived{false};
+  double side_after_turn{9.0};
   std::vector<double> w;
 };
 
@@ -227,6 +229,7 @@ protected:
     const double mid = c.split ? 0.66 : c.end_x;
     ctl->setPlan(line(1.70, 0.882, mid, 0.882));
     bool second = !c.split;
+    bool near = false;
 
     Outcome out;
     double v = 0.0, w = 0.0, since = 0.0;
@@ -268,8 +271,25 @@ protected:
         ctl->setPlan(line(0.66, 0.882, 0.285, 0.887));
       }
       // 실물 goal checker와 같은 5 cm
+      if (c.turn_back && truth.x < 1.0) {
+        ctl->setPlan(line(seen.x, 0.882, 1.60, 0.882));
+        geometry_msgs::msg::PoseStamped at;
+        at.header.frame_id = "odom";
+        at.header.stamp = rclcpp::Time(static_cast<int64_t>(t * 1e9), RCL_ROS_TIME);
+        at.pose.position.x = odom.x;
+        at.pose.position.y = odom.y;
+        at.pose.orientation.z = std::sin(0.5 * odom.yaw);
+        at.pose.orientation.w = std::cos(0.5 * odom.yaw);
+        EXPECT_GT(std::abs(shim->usedSide()), 0.015);
+        ctl->computeVelocityCommands(at, geometry_msgs::msg::Twist(), &checker_);
+        out.side_after_turn = std::abs(shim->usedSide());
+        break;
+      }
       const double gx = second ? c.end_x : 0.66;
       if (second && std::hypot(seen.x - gx, seen.y - (c.split ? 0.887 : 0.882)) < 0.05) {
+        near = true;  // 자리 허용치는 한 번 들면 지난 것으로 본다(stateful)
+      }
+      if (near && std::abs(std::remainder(seen.yaw - M_PI, 2.0 * M_PI)) < 0.12) {
         out.arrived = true;
         break;
       }
@@ -373,6 +393,14 @@ TEST_F(CenterShimTest, StopsInsideGoalTolerance)
   const Outcome r = drive(c);
   EXPECT_GT(r.min_y, kTouch + 0.015);
   EXPECT_TRUE(r.arrived);
+}
+
+// 통로에서 되돌아가는 새 경로는 앞 경로의 고침을 물려받지 않는다
+TEST_F(CenterShimTest, TurnedPathDropsCorrection)
+{
+  Case c = slipCase(true);
+  c.turn_back = true;
+  EXPECT_LT(drive(c).side_after_turn, 0.006);
 }
 
 TEST_F(CenterShimTest, NoWallsIsPlainRpp)
