@@ -135,6 +135,6 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 
 도킹 사실(12-12):
 - 팀 `pode_dock`에 `dock.launch.py`가 들어갔다(integ/demo-1215, 팀 #67). `dock_node_robots:=...`는 그 노드를 띄우고, 이 트리에 없으면 launch가 `dock.launch.py not found`로 멈춘다. 로봇 `DOCK_STUB=1`은 키트가 그대로 둔다.
-- 카메라 수신(`vision.launch.py`)은 `$IPONIC_REPO/config/robots.yaml`에서 로봇별 `udp_port` · 보정 파일을 읽는다. 키트는 카메라를 띄우지 않지만 따로 띄울 때 `IPONIC_REPO`가 이 저장소를 가리켜야 한다.
+- 카메라 수신(`vision.launch.py`)과 로봇별 `udp_port` · 보정 파일 값은 `feat/pode-vision-s2`에 있고 dev에는 아직 없다(2026-12-16). 들어오면, 수신은 `$IPONIC_REPO/config/robots.yaml`에서 로봇별 `udp_port` · 보정 파일을 읽는다. 키트는 카메라를 띄우지 않지만 따로 띄울 때 `IPONIC_REPO`가 이 저장소를 가리켜야 한다.
 - PC 대역(`dock_wait_robots`, fake_robots real_dock_wait_node)은 기다린 뒤 자세가 0.15 m 안인지만 보고, 주차 Dock("P-x")은 도킹 자리가 아니라서 중단시킨다.
 - 그래서 `dock_front: false`(주차는 보통 nav goal, W · O 도킹만 대역)로 둔다. 팀 dev 동기화 뒤 `fleet_params.yaml`에 `dock_front: true`(시뮬 기본)가 들어와도 `fleet.sh`가 사본에서 끈다.
