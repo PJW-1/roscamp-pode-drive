@@ -1520,8 +1520,9 @@ test("admin: [운행 복귀 확인] 창 글과 본문", () => {
      "pode1가 쥔 복도(HALL) · 작업대 도크(WORK_DOCK)을 현장에서 비웠는지 확인하세요. 확인하면 다른 Pode가 이 구역을 지나갑니다.");
   eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).lines[0], "pode1는 쥔 구역이 없습니다. 운행에서 빼고 [다시 투입]을 기다립니다.");
   eq(confirmOf("confirm_clear", { pode: "pode1", zones: [] }).check, null);
-  eq(sendPayload(initialState(), { command: "confirm_clear", target: "robot", key: "pode1", kind: "confirm_clear", card: { zones: ["HALL"] } }, null, 7).body,
-     { account_id: 7, robot_id: "pode1", zone_ids: ["HALL"], via: "button", confirm: true });
+  const clearBody = sendPayload(initialState(), { command: "confirm_clear", target: "robot", key: "pode1", kind: "confirm_clear", card: { zones: ["HALL"] } }, null, 7).body;
+  eq(clearBody, { account_id: 7, robot_id: "pode1", zone_ids: ["HALL"], via: "button" });
+  eq(Object.keys(clearBody).sort(), ["account_id", "robot_id", "via", "zone_ids"]);   // 서버는 confirm 칸을 받지 않음
 });
 
 test("admin: 팔 카드는 운반 건이 없으면 보조 줄이 비고, Pode는 배터리", () => {

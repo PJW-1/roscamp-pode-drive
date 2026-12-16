@@ -711,6 +711,19 @@ def test_admin_command_confirm_clear_202(client, conn, seeded):
     assert client.wake_cmd.count == 1
 
 
+def test_confirm_clear_screen_body_is_202(client, conn, seeded):
+    # 관리자 화면이 [운행 복귀 확인]에서 보내는 본문 그대로
+    r = _cmd(client, seeded, command="confirm_clear", robot_id="pode1", zone_ids=["HALL"], via="button")
+    assert r.status_code == 202
+    assert r.json()["result"] == "SENT" and r.json()["command"] == "confirm_clear"
+
+
+def test_confirm_clear_boolean_confirm_is_400(client, conn, seeded):
+    # confirm 칸은 dict만 받음 — 불리언을 실으면 거절 (화면은 이 칸을 보내지 않음)
+    _assert_rejected(client, conn, _cmd(client, seeded, command="confirm_clear", robot_id="pode1",
+                                        zone_ids=["HALL"], via="button", confirm=True))
+
+
 def test_admin_command_reinstate_202(client, conn, seeded):
     key = str(uuid.uuid4())
     r = _cmd(client, seeded, command="reinstate", key=key, robot_id="pode2", basket="NONE")

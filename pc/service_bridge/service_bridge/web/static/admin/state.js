@@ -353,7 +353,7 @@ export function sendPayload(s, d, form, accountId) {
   }
   if (d.kind === "confirm_clear") {   // [운행 복귀 확인]: 쥔 구역 목록을 본문에 실음
     const { account_id, robot_id, via } = body;
-    return { body: { account_id, robot_id, zone_ids: d.card.zones, via, confirm: true }, sentMissing: null, preview: "" };
+    return { body: { account_id, robot_id, zone_ids: d.card.zones, via }, sentMissing: null, preview: "" };
   }
   if (d.kind === "reinstate_empty" || d.kind === "reinstate_none") {   // [다시 투입]: 바구니 상태를 본문에 실음
     body.basket = d.kind === "reinstate_empty" ? "EMPTY" : "NONE";
