@@ -640,8 +640,9 @@ def test_d2_warns_of_the_eight_paths_beside_a_dock_they_do_not_list():
     assert len(site.warnings) == 4, "kept apart from the shelf-end warnings"
 
 
-def test_v7_warns_of_two_paths_beside_a_zone_they_do_not_list():
+def test_v7_warns_of_the_one_path_beside_a_zone_it_does_not_list():
     site = load_fleet_map("v7")
     # 12-14 OUT_DOCK을 줄인 뒤: out_in은 EXPRESS에서 멀어지고 express_front는 HALL 띠를 지나 목록에 든다
-    assert _sides(site) == [("O_IN", "O_F", "EXPRESS"), ("W_X", "O_X", "HALL")]
+    # O_IN에서 O_F로 가는 길은 EXPRESS에서 0.096 m 떨어져 몸 반경 밖이다
+    assert _sides(site) == [("W_X", "O_X", "HALL")]
     assert site.warnings == ()

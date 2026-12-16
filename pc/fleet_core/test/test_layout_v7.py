@@ -39,7 +39,7 @@ NODE_CLEAR_M = 0.20
 W_LINE_X = 1.86        # W에서 급행으로 나가는 고정 경로의 남북 줄
 W_IN_X = 1.84          # W로 드는 원호 끝 남북 줄(12-14 1.86에서 서쪽으로 2 cm, 원호 중 동쪽 벽 닿음)
 DOCK_W = (1.887, 0.495)
-DOCK_O = (0.285, 0.887)  # 급행 줄(LANE_Y)보다 5 mm 북쪽
+DOCK_O = (0.213, 0.887)  # 서쪽 벽 정면 도킹(ID 3)이 끝나는 자리: 벽에서 0.18 + 0.033, 급행 줄(LANE_Y)보다 5 mm 북쪽
 PARK_Y = 0.103
 
 
@@ -99,7 +99,7 @@ def test_v7_divider_3_is_gone_and_p3_opens_to_the_east(site):
 
 
 def test_v7_docks_and_parking(site):
-    # W와 O는 측면 도킹이 끝나는 자리다: 벽에서 0.093(카메라~벽 0.06 + 카메라 0.033)
+    # W는 측면 도킹이 끝나는 자리(벽에서 0.093 = 카메라~벽 0.06 + 카메라 0.033), O는 정면 도킹이 끝나는 자리다
     assert site.node_pose("W") == DOCK_W
     assert site.node_pose("O") == DOCK_O
     assert math.degrees(site.nodes["W"].yaw) == pytest.approx(90.0)  # 남쪽에서 들어간다
@@ -302,7 +302,8 @@ def test_v7_routes(site):
     first = into.points[1]
     heading = math.degrees(math.atan2(first[1] - o_in[1], first[0] - o_in[0]))
     assert math.degrees(site.nodes["O_IN"].yaw) == pytest.approx(heading, abs=2.0)
-    assert out.points[1][0] < o[0] - 0.05, "first goes west, the way O faces"
+    # O가 벽 쪽이라 서쪽으로는 1.3 cm만 가고 남쪽으로 꺾는다
+    assert out.points[1] == pytest.approx((0.20, 0.854)) and out.points[1][0] < o[0], "never back east"
     assert all(b[1] <= a[1] + 1e-9 for a, b in pairwise(out.points[1:])), "then south"
     assert min(x for x, _ in out.points) - BODY_CIRCLE_M >= 0.05, "clear of the west wall"
     # O_OUT은 벽에서 0.20(12-14 전 0.18), 마지막 구간이 곧게 남쪽이다
