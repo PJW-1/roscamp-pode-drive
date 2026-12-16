@@ -1,0 +1,16 @@
+from setuptools import find_packages, setup
+
+setup(
+    name='arm_stand_box',
+    version='0.1.0',
+    packages=find_packages(exclude=['test']),
+    # 가중치 · 보정 파일은 ROS 없는 가상환경에서도 읽도록 share가 아니라 파이썬 패키지 안에 둔다.
+    package_data={'arm_stand_box': ['assets/*/*']},
+    data_files=[
+        ('share/ament_index/resource_index/packages', ['resource/arm_stand_box']),
+        ('share/arm_stand_box', ['package.xml', 'README.md', 'requirements-runtime.txt']),
+    ],
+    install_requires=['setuptools'],
+    tests_require=['pytest'],
+    zip_safe=False,
+)
