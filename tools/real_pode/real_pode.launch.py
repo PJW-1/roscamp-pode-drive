@@ -24,7 +24,15 @@ from launch.launch_description_sources import (
     AnyLaunchDescriptionSource,
     PythonLaunchDescriptionSource,
 )
-from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution, TextSubstitution
+from launch.substitutions import (
+    AndSubstitution,
+    Command,
+    IfElseSubstitution,
+    LaunchConfiguration,
+    NotSubstitution,
+    PathJoinSubstitution,
+    TextSubstitution,
+)
 from launch_ros.actions import Node, PushRosNamespace, SetParameter, SetRemap
 from launch_ros.substitutions import FindPackageShare
 
@@ -115,7 +123,15 @@ def _bringup_without_jsp():
         launch_arguments={"serial_port": "/dev/ttyS0", "frame_id": "rplidar_link",
                           "inverted": "false", "angle_compensate": "true",
                           "scan_mode": "DenseBoost"}.items())
+    battery = Node(package="pinky_bringup", executable="battery_publisher")
+    # EKF를 켜면 바퀴는 다른 이름 범위에서 띄운다(_ekf)
+    return [rsp, lidar, *_wheels(NotSubstitution(LaunchConfiguration("ekf"))), battery]
+
+
+def _wheels(on):
+    """on일 때 뜨는 제조사 bringup(바퀴)."""
     def bringup(**kwargs):
+        text = TextSubstitution
         return Node(
             package="pinky_bringup", executable="bringup",
             parameters=[PathJoinSubstitution([FindPackageShare("pinky_bringup"), "config",
@@ -126,10 +142,25 @@ def _bringup_without_jsp():
     # bringup의 관절 이름은 URDF와 달라, robot_state_publisher가 받으면 빈 tf를 낸다.
     # 끄면 아무도 안 듣는 이름으로 돌린다
     joint_states = LaunchConfiguration("bringup_joint_states")
-    battery = Node(package="pinky_bringup", executable="battery_publisher")
-    return [rsp, lidar, bringup(condition=IfCondition(joint_states)),
-            bringup(condition=UnlessCondition(joint_states),
-                    remappings=[("joint_states", "joint_states_unused")]), battery]
+    return [bringup(condition=IfCondition(AndSubstitution(on, joint_states))),
+            bringup(condition=IfCondition(AndSubstitution(on, NotSubstitution(joint_states))),
+                    remappings=[("joint_states", "joint_states_unused")])]
+
+
+def _ekf(ns):
+    """바퀴 odom · TF를 odom_wheel · tf_wheel로 비키고, 바퀴 + 자이로 EKF가 odom과 odom → base_footprint를 낸다."""
+    return [
+        GroupAction([PushRosNamespace(ns), SetRemap("/tf", "tf_wheel"),
+                     SetRemap("odom", "odom_wheel"), *_wheels(TextSubstitution(text="true"))]),
+        GroupAction([
+            PushRosNamespace(ns),
+            Node(package="pinky_imu_bno055", executable="main_node", name="pinky_imu_bno055",
+                 output="screen", sigterm_timeout="1", sigkill_timeout="1"),
+            Node(package="pode_gyro_fix", executable="gyro_fix", output="screen"),
+            Node(package="robot_localization", executable="ekf_node", name="ekf_filter_node",
+                 output="screen", parameters=[str(HERE / "ekf.yaml")],
+                 remappings=[("/tf", "tf"), ("/tf_static", "tf_static"),
+                             ("odometry/filtered", "odom")])])]
 
 
 def generate_launch_description():
@@ -224,6 +255,14 @@ def generate_launch_description():
         DeclareLaunchArgument("imu_rec", default_value="false",
                               description="true면 IMU 노드(pinky_imu_bno055)를 띄워 imu_raw를 낸다."
                                           " bag 녹화용이고 아무 노드도 쓰지 않는다"),
+        DeclareLaunchArgument("ekf", default_value="false",
+                              description="true면 바퀴 odom + 자이로 EKF가 odom과"
+                                          " odom → base_footprint를 낸다(바퀴 것은 odom_wheel ·"
+                                          " tf_wheel로 비킨다. joint_state_publisher:=false가 아니면"
+                                          " 켜지지 않는다)"),
+        DeclareLaunchArgument("scan_deskew", default_value="false",
+                              description="true면 라이다를 scan_raw로 비키고, 도는 동안 번진 스캔을"
+                                          " 바퀴 TF로 펴서 scan으로 낸다(pode_scan_deskew)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"
@@ -237,6 +276,7 @@ def generate_launch_description():
             PushRosNamespace(ns),
             SetRemap("/tf", "tf"),
             SetRemap("/tf_static", "tf_static"),
+            SetRemap("scan", "scan_raw", condition=IfCondition(arg("scan_deskew"))),
             # bringup 안의 upload_robot.launch.py에도 namespace 인자가 있다(틀 앞머리와 두 번째
             # namespace를 붙인다). 우리 값이 그리로 새면 안 된다
             SetLaunchConfiguration("namespace", ""),
@@ -247,6 +287,13 @@ def generate_launch_description():
             GroupAction(_bringup_without_jsp(), scoped=False,
                         condition=UnlessCondition(arg("joint_state_publisher"))),
         ]),
+        # ---- 바퀴 + 자이로 EKF(기본 끔) ----
+        GroupAction(_ekf(ns), condition=IfCondition(AndSubstitution(
+            arg("ekf"), NotSubstitution(arg("joint_state_publisher"))))),
+        # ---- 스캔 번짐 펴기(기본 끔) ----
+        Node(package="pode_scan_deskew", executable="scan_deskew", name="scan_deskew",
+             namespace=ns, output="screen", condition=IfCondition(arg("scan_deskew")),
+             remappings=[("tf", IfElseSubstitution(arg("ekf"), "tf_wheel", "tf"))]),
         # ---- cmd_vel 감시 ----
         ExecuteProcess(cmd=["python3", str(HERE / "cmd_watchdog.py"), ["/", ns, "/cmd_vel"]],
                        name="cmd_watchdog", output="screen",

@@ -28,7 +28,8 @@ OLD_PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_c
                 "pode/pode_delay_comp")
 # 키트가 기본 배포에 더한 패키지(TB, 통로 먼저, CPU 줄이기, 통로 가운데 맞추기): RL이 아니다
 KIT_PACKAGES = ("pode/pode_turn_band", "pode/pode_aisle_first", "pode/pode_pose_relay",
-                "pode/pode_cmd_watchdog", "pode/pode_rpp_center")
+                "pode/pode_cmd_watchdog", "pode/pode_rpp_center",
+                "pode/pode_gyro_fix", "pode/pode_scan_deskew")
 # 키트가 안내하는 pode_turn_band 빌드 줄: --packages-select 뒤가 pode_turn_band 하나이고 바로 다음이 옵션이거나 줄 끝
 TB_BUILD_LINE = re.compile(r"--packages-select pode_turn_band(\s+--|\s*\"?\s*$)")
 

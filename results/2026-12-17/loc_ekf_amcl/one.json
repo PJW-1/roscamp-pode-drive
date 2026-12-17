@@ -1,0 +1,1742 @@
+{
+"지금 값": {
+"fix1_pode1": [
+{
+"corner50": 1.391,
+"corner90": 4.588,
+"yaw50": 1.955,
+"yaw90": 4.115,
+"pos50": 1.383,
+"pos95": 3.42,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.531
+},
+{
+"corner50": 1.391,
+"corner90": 4.588,
+"yaw50": 1.955,
+"yaw90": 4.115,
+"pos50": 1.383,
+"pos95": 3.42,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.492
+},
+{
+"corner50": 1.391,
+"corner90": 4.588,
+"yaw50": 1.955,
+"yaw90": 4.115,
+"pos50": 1.383,
+"pos95": 3.42,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.689
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.92,
+"corner90": 2.459,
+"yaw50": 1.083,
+"yaw90": 2.734,
+"pos50": 2.277,
+"pos95": 3.61,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.11,
+"hit_jump": 3.705
+},
+{
+"corner50": 0.891,
+"corner90": 2.269,
+"yaw50": 1.033,
+"yaw90": 2.569,
+"pos50": 2.255,
+"pos95": 3.071,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.104,
+"hit_jump": 4.229
+},
+{
+"corner50": 1.005,
+"corner90": 2.292,
+"yaw50": 1.15,
+"yaw90": 3.051,
+"pos50": 2.229,
+"pos95": 2.802,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.097,
+"hit_jump": 3.402
+}
+]
+},
+"sigma 0.02": {
+"fix1_pode1": [
+{
+"corner50": 1.224,
+"corner90": 3.135,
+"yaw50": 1.759,
+"yaw90": 3.236,
+"pos50": 1.363,
+"pos95": 3.682,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.324
+},
+{
+"corner50": 1.224,
+"corner90": 3.135,
+"yaw50": 1.759,
+"yaw90": 3.236,
+"pos50": 1.363,
+"pos95": 3.683,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.51
+},
+{
+"corner50": 1.224,
+"corner90": 3.135,
+"yaw50": 1.759,
+"yaw90": 3.236,
+"pos50": 1.362,
+"pos95": 3.683,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.585
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.899,
+"corner90": 2.564,
+"yaw50": 1.229,
+"yaw90": 2.894,
+"pos50": 2.262,
+"pos95": 3.211,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.094,
+"hit_jump": 14.102
+},
+{
+"corner50": 0.971,
+"corner90": 2.48,
+"yaw50": 1.045,
+"yaw90": 2.682,
+"pos50": 2.261,
+"pos95": 3.257,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.038,
+"hit_jump": 3.877
+},
+{
+"corner50": 1.137,
+"corner90": 3.269,
+"yaw50": 1.258,
+"yaw90": 3.262,
+"pos50": 2.267,
+"pos95": 3.403,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.794,
+"hit_jump": 5.876
+}
+]
+},
+"sigma 0.03": {
+"fix1_pode1": [
+{
+"corner50": 1.399,
+"corner90": 3.488,
+"yaw50": 1.463,
+"yaw90": 3.438,
+"pos50": 1.38,
+"pos95": 3.13,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.468
+},
+{
+"corner50": 1.399,
+"corner90": 3.488,
+"yaw50": 1.463,
+"yaw90": 3.438,
+"pos50": 1.38,
+"pos95": 3.13,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.615
+},
+{
+"corner50": 1.399,
+"corner90": 3.488,
+"yaw50": 1.463,
+"yaw90": 3.438,
+"pos50": 1.38,
+"pos95": 3.131,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.669
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.067,
+"corner90": 2.461,
+"yaw50": 1.344,
+"yaw90": 2.598,
+"pos50": 2.254,
+"pos95": 3.062,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.547,
+"hit_jump": 5.648
+},
+{
+"corner50": 1.419,
+"corner90": 2.691,
+"yaw50": 1.507,
+"yaw90": 3.375,
+"pos50": 2.258,
+"pos95": 3.318,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.733,
+"hit_jump": 2.814
+},
+{
+"corner50": 1.537,
+"corner90": 2.859,
+"yaw50": 1.455,
+"yaw90": 3.456,
+"pos50": 2.252,
+"pos95": 3.389,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.561,
+"hit_jump": 25.869
+}
+]
+},
+"sigma 0.08": {
+"fix1_pode1": [
+{
+"corner50": 2.432,
+"corner90": 4.058,
+"yaw50": 1.583,
+"yaw90": 3.891,
+"pos50": 1.372,
+"pos95": 3.911,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.148
+},
+{
+"corner50": 2.432,
+"corner90": 4.058,
+"yaw50": 1.583,
+"yaw90": 3.891,
+"pos50": 1.372,
+"pos95": 3.912,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.971
+},
+{
+"corner50": 2.432,
+"corner90": 4.058,
+"yaw50": 1.583,
+"yaw90": 3.891,
+"pos50": 1.372,
+"pos95": 3.912,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.148
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.264,
+"corner90": 3.306,
+"yaw50": 1.641,
+"yaw90": 3.768,
+"pos50": 2.258,
+"pos95": 3.398,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.295,
+"hit_jump": 5.181
+},
+{
+"corner50": 1.017,
+"corner90": 2.016,
+"yaw50": 0.942,
+"yaw90": 2.856,
+"pos50": 2.24,
+"pos95": 2.762,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.327,
+"hit_jump": 4.313
+},
+{
+"corner50": 0.94,
+"corner90": 2.945,
+"yaw50": 1.234,
+"yaw90": 3.335,
+"pos50": 2.266,
+"pos95": 2.978,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.995,
+"hit_jump": 4.003
+}
+]
+},
+"sigma 0.1": {
+"fix1_pode1": [
+{
+"corner50": 1.076,
+"corner90": 5.334,
+"yaw50": 2.66,
+"yaw90": 5.286,
+"pos50": 1.423,
+"pos95": 4.285,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.022
+},
+{
+"corner50": 1.076,
+"corner90": 5.334,
+"yaw50": 2.66,
+"yaw90": 5.286,
+"pos50": 1.424,
+"pos95": 4.286,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.133
+},
+{
+"corner50": 1.076,
+"corner90": 5.334,
+"yaw50": 2.66,
+"yaw90": 5.286,
+"pos50": 1.424,
+"pos95": 4.287,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.189
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.388,
+"corner90": 3.273,
+"yaw50": 1.384,
+"yaw90": 3.951,
+"pos50": 2.235,
+"pos95": 3.076,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.518,
+"hit_jump": 3.439
+},
+{
+"corner50": 1.427,
+"corner90": 4.183,
+"yaw50": 1.448,
+"yaw90": 4.291,
+"pos50": 2.266,
+"pos95": 3.151,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.55,
+"hit_jump": 9.376
+},
+{
+"corner50": 1.186,
+"corner90": 2.519,
+"yaw50": 0.982,
+"yaw90": 2.47,
+"pos50": 2.264,
+"pos95": 2.978,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.527,
+"hit_jump": 3.928
+}
+]
+},
+"z 0.7/0.3": {
+"fix1_pode1": [
+{
+"corner50": 1.821,
+"corner90": 3.589,
+"yaw50": 1.421,
+"yaw90": 3.664,
+"pos50": 1.372,
+"pos95": 6.199,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.206
+},
+{
+"corner50": 1.821,
+"corner90": 3.589,
+"yaw50": 1.421,
+"yaw90": 3.664,
+"pos50": 1.372,
+"pos95": 6.202,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.223
+},
+{
+"corner50": 1.821,
+"corner90": 3.589,
+"yaw50": 1.421,
+"yaw90": 3.664,
+"pos50": 1.372,
+"pos95": 6.205,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.567
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.259,
+"corner90": 2.698,
+"yaw50": 1.36,
+"yaw90": 2.814,
+"pos50": 2.271,
+"pos95": 2.992,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.979,
+"hit_jump": 3.043
+},
+{
+"corner50": 0.926,
+"corner90": 2.504,
+"yaw50": 1.229,
+"yaw90": 2.872,
+"pos50": 2.239,
+"pos95": 3.022,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.788,
+"hit_jump": 3.476
+},
+{
+"corner50": 1.149,
+"corner90": 2.925,
+"yaw50": 1.154,
+"yaw90": 2.918,
+"pos50": 2.235,
+"pos95": 2.794,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.571,
+"hit_jump": 3.149
+}
+]
+},
+"z 0.8/0.2": {
+"fix1_pode1": [
+{
+"corner50": 0.894,
+"corner90": 3.611,
+"yaw50": 1.526,
+"yaw90": 3.43,
+"pos50": 1.36,
+"pos95": 4.192,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.303
+},
+{
+"corner50": 0.894,
+"corner90": 3.611,
+"yaw50": 1.526,
+"yaw90": 3.43,
+"pos50": 1.36,
+"pos95": 4.192,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.212
+},
+{
+"corner50": 0.894,
+"corner90": 3.611,
+"yaw50": 1.526,
+"yaw90": 3.43,
+"pos50": 1.36,
+"pos95": 4.192,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.175
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.915,
+"corner90": 1.995,
+"yaw50": 1.266,
+"yaw90": 2.349,
+"pos50": 2.268,
+"pos95": 2.878,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.196,
+"hit_jump": 4.559
+},
+{
+"corner50": 0.914,
+"corner90": 2.718,
+"yaw50": 0.986,
+"yaw90": 2.748,
+"pos50": 2.203,
+"pos95": 2.7,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.022,
+"hit_jump": 4.227
+},
+{
+"corner50": 0.712,
+"corner90": 2.422,
+"yaw50": 1.09,
+"yaw90": 2.784,
+"pos50": 2.266,
+"pos95": 2.889,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.321,
+"hit_jump": 3.809
+}
+]
+},
+"z 0.95/0.05": {
+"fix1_pode1": [
+{
+"corner50": 2.346,
+"corner90": 3.943,
+"yaw50": 1.818,
+"yaw90": 4.042,
+"pos50": 1.375,
+"pos95": 5.928,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 2.672
+},
+{
+"corner50": 2.346,
+"corner90": 3.943,
+"yaw50": 1.818,
+"yaw90": 4.042,
+"pos50": 1.375,
+"pos95": 5.929,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 2.632
+},
+{
+"corner50": 2.346,
+"corner90": 3.943,
+"yaw50": 1.818,
+"yaw90": 4.042,
+"pos50": 1.375,
+"pos95": 5.929,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 2.839
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.848,
+"corner90": 2.522,
+"yaw50": 1.117,
+"yaw90": 2.664,
+"pos50": 2.24,
+"pos95": 2.763,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.191,
+"hit_jump": 3.342
+},
+{
+"corner50": 0.924,
+"corner90": 2.609,
+"yaw50": 1.18,
+"yaw90": 2.903,
+"pos50": 2.27,
+"pos95": 2.971,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.176,
+"hit_jump": 2.348
+},
+{
+"corner50": 1.064,
+"corner90": 2.801,
+"yaw50": 1.192,
+"yaw90": 2.927,
+"pos50": 2.269,
+"pos95": 5.558,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 2.835,
+"hit_jump": 1.83
+}
+]
+},
+"beams 30": {
+"fix1_pode1": [
+{
+"corner50": 1.604,
+"corner90": 4.248,
+"yaw50": 1.851,
+"yaw90": 4.03,
+"pos50": 1.393,
+"pos95": 5.017,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 2.557
+},
+{
+"corner50": 1.604,
+"corner90": 4.248,
+"yaw50": 1.851,
+"yaw90": 4.03,
+"pos50": 1.394,
+"pos95": 5.018,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 2.772
+},
+{
+"corner50": 1.604,
+"corner90": 4.248,
+"yaw50": 1.851,
+"yaw90": 4.03,
+"pos50": 1.394,
+"pos95": 5.02,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 2.713
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.153,
+"corner90": 2.882,
+"yaw50": 1.175,
+"yaw90": 2.93,
+"pos50": 2.266,
+"pos95": 3.341,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 2.867,
+"hit_jump": 4.409
+},
+{
+"corner50": 0.892,
+"corner90": 2.549,
+"yaw50": 1.059,
+"yaw90": 3.036,
+"pos50": 2.278,
+"pos95": 3.485,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 2.935,
+"hit_jump": 4.604
+},
+{
+"corner50": 1.22,
+"corner90": 2.577,
+"yaw50": 1.295,
+"yaw90": 2.741,
+"pos50": 2.281,
+"pos95": 3.288,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 2.824,
+"hit_jump": 9.269
+}
+]
+},
+"beams 120": {
+"fix1_pode1": [
+{
+"corner50": 1.238,
+"corner90": 3.814,
+"yaw50": 1.656,
+"yaw90": 3.827,
+"pos50": 1.362,
+"pos95": 3.816,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.179
+},
+{
+"corner50": 1.238,
+"corner90": 3.814,
+"yaw50": 1.656,
+"yaw90": 3.827,
+"pos50": 1.362,
+"pos95": 3.816,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.337
+},
+{
+"corner50": 1.238,
+"corner90": 3.814,
+"yaw50": 1.656,
+"yaw90": 3.827,
+"pos50": 1.362,
+"pos95": 3.817,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 2.832
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.854,
+"corner90": 2.53,
+"yaw50": 1.123,
+"yaw90": 2.999,
+"pos50": 2.269,
+"pos95": 3.114,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.78,
+"hit_jump": 3.058
+},
+{
+"corner50": 0.904,
+"corner90": 2.285,
+"yaw50": 1.136,
+"yaw90": 2.747,
+"pos50": 2.274,
+"pos95": 3.072,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.939,
+"hit_jump": 2.939
+},
+{
+"corner50": 0.985,
+"corner90": 2.052,
+"yaw50": 0.992,
+"yaw90": 2.984,
+"pos50": 2.253,
+"pos95": 2.969,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.905,
+"hit_jump": 20.584
+}
+]
+},
+"beams 180": {
+"fix1_pode1": [
+{
+"corner50": 1.792,
+"corner90": 3.351,
+"yaw50": 1.717,
+"yaw90": 3.526,
+"pos50": 1.375,
+"pos95": 7.85,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.108
+},
+{
+"corner50": 1.792,
+"corner90": 3.351,
+"yaw50": 1.717,
+"yaw90": 3.526,
+"pos50": 1.375,
+"pos95": 7.853,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.28
+},
+{
+"corner50": 1.792,
+"corner90": 3.351,
+"yaw50": 1.717,
+"yaw90": 3.526,
+"pos50": 1.375,
+"pos95": 7.857,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 3.016
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.006,
+"corner90": 2.593,
+"yaw50": 1.17,
+"yaw90": 2.819,
+"pos50": 2.258,
+"pos95": 3.129,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.98,
+"hit_jump": 2.717
+},
+{
+"corner50": 1.11,
+"corner90": 3.061,
+"yaw50": 1.11,
+"yaw90": 2.959,
+"pos50": 2.25,
+"pos95": 2.988,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 6.556,
+"hit_jump": 3.778
+},
+{
+"corner50": 1.151,
+"corner90": 2.494,
+"yaw50": 1.409,
+"yaw90": 2.85,
+"pos50": 2.254,
+"pos95": 2.964,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 7.847,
+"hit_jump": 2.819
+}
+]
+},
+"beams 360": {
+"fix1_pode1": [
+{
+"corner50": 1.539,
+"corner90": 4.141,
+"yaw50": 2.022,
+"yaw90": 4.05,
+"pos50": 1.383,
+"pos95": 4.054,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 5.852
+},
+{
+"corner50": 1.539,
+"corner90": 4.141,
+"yaw50": 2.022,
+"yaw90": 4.05,
+"pos50": 1.383,
+"pos95": 4.054,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 5.89
+},
+{
+"corner50": 1.539,
+"corner90": 4.141,
+"yaw50": 2.022,
+"yaw90": 4.05,
+"pos50": 1.383,
+"pos95": 4.054,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 6.417
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.896,
+"corner90": 3.154,
+"yaw50": 1.204,
+"yaw90": 3.383,
+"pos50": 2.239,
+"pos95": 2.894,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 12.471,
+"hit_jump": 3.379
+},
+{
+"corner50": 0.958,
+"corner90": 2.662,
+"yaw50": 1.355,
+"yaw90": 3.215,
+"pos50": 2.264,
+"pos95": 3.011,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 12.46,
+"hit_jump": 2.878
+},
+{
+"corner50": 0.818,
+"corner90": 2.158,
+"yaw50": 1.017,
+"yaw90": 2.566,
+"pos50": 2.252,
+"pos95": 2.861,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 12.267,
+"hit_jump": 4.005
+}
+]
+},
+"alpha 0.05": {
+"fix1_pode1": [
+{
+"corner50": 1.165,
+"corner90": 3.001,
+"yaw50": 1.762,
+"yaw90": 3.219,
+"pos50": 1.223,
+"pos95": 1.719,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.337
+},
+{
+"corner50": 1.165,
+"corner90": 3.001,
+"yaw50": 1.762,
+"yaw90": 3.219,
+"pos50": 1.222,
+"pos95": 1.719,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.325
+},
+{
+"corner50": 1.165,
+"corner90": 3.001,
+"yaw50": 1.762,
+"yaw90": 3.219,
+"pos50": 1.217,
+"pos95": 1.719,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.632
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.859,
+"corner90": 1.729,
+"yaw50": 1.026,
+"yaw90": 2.034,
+"pos50": 2.269,
+"pos95": 2.792,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.531,
+"hit_jump": 3.104
+},
+{
+"corner50": 0.574,
+"corner90": 1.815,
+"yaw50": 0.775,
+"yaw90": 2.219,
+"pos50": 2.27,
+"pos95": 2.918,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.627,
+"hit_jump": 4.522
+},
+{
+"corner50": 0.587,
+"corner90": 1.761,
+"yaw50": 0.846,
+"yaw90": 2.04,
+"pos50": 2.231,
+"pos95": 2.646,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.623,
+"hit_jump": 4.577
+}
+]
+},
+"alpha 0.1": {
+"fix1_pode1": [
+{
+"corner50": 1.051,
+"corner90": 3.264,
+"yaw50": 1.4,
+"yaw90": 3.471,
+"pos50": 1.338,
+"pos95": 1.982,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.266
+},
+{
+"corner50": 1.051,
+"corner90": 3.264,
+"yaw50": 1.4,
+"yaw90": 3.471,
+"pos50": 1.337,
+"pos95": 1.983,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.06
+},
+{
+"corner50": 1.051,
+"corner90": 3.264,
+"yaw50": 1.4,
+"yaw90": 3.471,
+"pos50": 1.336,
+"pos95": 1.984,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.329
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.082,
+"corner90": 3.292,
+"yaw50": 1.102,
+"yaw90": 3.25,
+"pos50": 2.265,
+"pos95": 2.856,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.498,
+"hit_jump": 2.834
+},
+{
+"corner50": 0.86,
+"corner90": 1.866,
+"yaw50": 0.925,
+"yaw90": 2.209,
+"pos50": 2.24,
+"pos95": 2.924,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.911,
+"hit_jump": 2.478
+},
+{
+"corner50": 1.073,
+"corner90": 2.289,
+"yaw50": 1.244,
+"yaw90": 2.7,
+"pos50": 2.262,
+"pos95": 3.099,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.006,
+"hit_jump": 3.804
+}
+]
+},
+"alpha 0.4": {
+"fix1_pode1": [
+{
+"corner50": 2.055,
+"corner90": 6.455,
+"yaw50": 1.971,
+"yaw90": 5.452,
+"pos50": 1.41,
+"pos95": 12.507,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.879
+},
+{
+"corner50": 2.055,
+"corner90": 6.455,
+"yaw50": 1.971,
+"yaw90": 5.452,
+"pos50": 1.41,
+"pos95": 12.513,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.58
+},
+{
+"corner50": 2.055,
+"corner90": 6.455,
+"yaw50": 1.971,
+"yaw90": 5.452,
+"pos50": 1.41,
+"pos95": 12.522,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.475
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.176,
+"corner90": 3.043,
+"yaw50": 1.078,
+"yaw90": 2.886,
+"pos50": 2.265,
+"pos95": 4.725,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.067,
+"hit_jump": 20.479
+},
+{
+"corner50": 1.182,
+"corner90": 4.25,
+"yaw50": 1.367,
+"yaw90": 4.209,
+"pos50": 2.264,
+"pos95": 4.251,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 5.134,
+"hit_jump": 8.11
+},
+{
+"corner50": 1.068,
+"corner90": 2.899,
+"yaw50": 1.346,
+"yaw90": 3.475,
+"pos50": 2.26,
+"pos95": 4.988,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.557,
+"hit_jump": 22.241
+}
+]
+},
+"update 0.05/0.08": {
+"fix1_pode1": [
+{
+"corner50": 1.51,
+"corner90": 3.653,
+"yaw50": 1.158,
+"yaw90": 3.025,
+"pos50": 1.359,
+"pos95": 1.836,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 457.0,
+"no_answer": 0.0,
+"ms90": 4.557
+},
+{
+"corner50": 1.51,
+"corner90": 3.653,
+"yaw50": 1.158,
+"yaw90": 3.025,
+"pos50": 1.359,
+"pos95": 1.836,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 457.0,
+"no_answer": 0.0,
+"ms90": 4.779
+},
+{
+"corner50": 1.51,
+"corner90": 3.653,
+"yaw50": 1.158,
+"yaw90": 3.025,
+"pos50": 1.358,
+"pos95": 1.837,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 457.0,
+"no_answer": 0.0,
+"ms90": 4.453
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.963,
+"corner90": 2.361,
+"yaw50": 1.004,
+"yaw90": 2.415,
+"pos50": 2.246,
+"pos95": 2.917,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 667.0,
+"no_answer": 0.0,
+"ms90": 4.793,
+"hit_jump": 2.657
+},
+{
+"corner50": 0.963,
+"corner90": 2.361,
+"yaw50": 1.004,
+"yaw90": 2.415,
+"pos50": 2.246,
+"pos95": 2.917,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 667.0,
+"no_answer": 0.0,
+"ms90": 4.819,
+"hit_jump": 2.657
+},
+{
+"corner50": 0.667,
+"corner90": 1.835,
+"yaw50": 0.808,
+"yaw90": 2.37,
+"pos50": 2.246,
+"pos95": 2.815,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 667.0,
+"no_answer": 0.0,
+"ms90": 4.907,
+"hit_jump": 2.523
+}
+]
+},
+"update 0.1/0.08": {
+"fix1_pode1": [
+{
+"corner50": 1.924,
+"corner90": 3.635,
+"yaw50": 1.49,
+"yaw90": 3.665,
+"pos50": 1.244,
+"pos95": 1.806,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 280.0,
+"no_answer": 0.0,
+"ms90": 3.86
+},
+{
+"corner50": 1.924,
+"corner90": 3.635,
+"yaw50": 1.49,
+"yaw90": 3.665,
+"pos50": 1.243,
+"pos95": 1.806,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 280.0,
+"no_answer": 0.0,
+"ms90": 3.681
+},
+{
+"corner50": 1.924,
+"corner90": 3.635,
+"yaw50": 1.49,
+"yaw90": 3.665,
+"pos50": 1.239,
+"pos95": 1.807,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 280.0,
+"no_answer": 0.0,
+"ms90": 3.621
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.922,
+"corner90": 2.109,
+"yaw50": 1.392,
+"yaw90": 3.18,
+"pos50": 2.248,
+"pos95": 3.098,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 400.0,
+"no_answer": 0.0,
+"ms90": 3.938,
+"hit_jump": 3.576
+},
+{
+"corner50": 0.977,
+"corner90": 3.128,
+"yaw50": 1.202,
+"yaw90": 3.235,
+"pos50": 2.265,
+"pos95": 3.479,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 400.0,
+"no_answer": 0.0,
+"ms90": 3.907,
+"hit_jump": 4.874
+},
+{
+"corner50": 0.72,
+"corner90": 2.752,
+"yaw50": 1.017,
+"yaw90": 3.073,
+"pos50": 2.241,
+"pos95": 2.833,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 400.0,
+"no_answer": 0.0,
+"ms90": 3.848,
+"hit_jump": 3.441
+}
+]
+},
+"update 0.05/0.15": {
+"fix1_pode1": [
+{
+"corner50": 1.493,
+"corner90": 2.894,
+"yaw50": 1.454,
+"yaw90": 3.701,
+"pos50": 1.366,
+"pos95": 3.056,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 432.0,
+"no_answer": 0.0,
+"ms90": 3.665
+},
+{
+"corner50": 1.493,
+"corner90": 2.894,
+"yaw50": 1.454,
+"yaw90": 3.701,
+"pos50": 1.366,
+"pos95": 3.058,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 432.0,
+"no_answer": 0.0,
+"ms90": 3.576
+},
+{
+"corner50": 1.493,
+"corner90": 2.894,
+"yaw50": 1.454,
+"yaw90": 3.701,
+"pos50": 1.366,
+"pos95": 3.062,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 432.0,
+"no_answer": 0.0,
+"ms90": 3.702
+}
+],
+"fix1_pode2": [
+{
+"corner50": 0.701,
+"corner90": 2.051,
+"yaw50": 0.811,
+"yaw90": 2.401,
+"pos50": 2.256,
+"pos95": 3.126,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 646.0,
+"no_answer": 0.0,
+"ms90": 4.013,
+"hit_jump": 3.792
+},
+{
+"corner50": 0.772,
+"corner90": 1.898,
+"yaw50": 0.807,
+"yaw90": 2.357,
+"pos50": 2.245,
+"pos95": 2.82,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 646.0,
+"no_answer": 0.0,
+"ms90": 4.098,
+"hit_jump": 2.326
+},
+{
+"corner50": 1.067,
+"corner90": 2.565,
+"yaw50": 1.077,
+"yaw90": 2.777,
+"pos50": 2.255,
+"pos95": 2.978,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 646.0,
+"no_answer": 0.0,
+"ms90": 4.095,
+"hit_jump": 3.249
+}
+]
+},
+"update 0.2/0.25": {
+"fix1_pode1": [
+{
+"corner50": 2.449,
+"corner90": 5.224,
+"yaw50": 2.876,
+"yaw90": 5.777,
+"pos50": 1.859,
+"pos95": 17.089,
+"lost": 1.0,
+"n_corner": 284.0,
+"updates": 132.0,
+"no_answer": 0.0,
+"ms90": 3.232
+},
+{
+"corner50": 2.449,
+"corner90": 5.224,
+"yaw50": 2.876,
+"yaw90": 5.777,
+"pos50": 1.861,
+"pos95": 17.089,
+"lost": 1.0,
+"n_corner": 284.0,
+"updates": 132.0,
+"no_answer": 0.0,
+"ms90": 3.181
+},
+{
+"corner50": 2.449,
+"corner90": 5.224,
+"yaw50": 2.876,
+"yaw90": 5.777,
+"pos50": 1.865,
+"pos95": 17.089,
+"lost": 1.0,
+"n_corner": 284.0,
+"updates": 132.0,
+"no_answer": 0.0,
+"ms90": 3.139
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.328,
+"corner90": 3.424,
+"yaw50": 1.357,
+"yaw90": 3.32,
+"pos50": 2.279,
+"pos95": 7.307,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 193.0,
+"no_answer": 0.0,
+"ms90": 3.295,
+"hit_jump": 13.458
+},
+{
+"corner50": 0.963,
+"corner90": 2.525,
+"yaw50": 1.272,
+"yaw90": 3.139,
+"pos50": 2.288,
+"pos95": 4.891,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 193.0,
+"no_answer": 0.0,
+"ms90": 3.409,
+"hit_jump": 18.069
+},
+{
+"corner50": 1.188,
+"corner90": 3.01,
+"yaw50": 1.068,
+"yaw90": 3.058,
+"pos50": 2.301,
+"pos95": 8.456,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 193.0,
+"no_answer": 0.0,
+"ms90": 4.771,
+"hit_jump": 21.832
+}
+]
+},
+"(기록) prob 모델": {
+"fix1_pode1": [
+{
+"corner50": 1.958,
+"corner90": 3.285,
+"yaw50": 1.874,
+"yaw90": 4.131,
+"pos50": 1.393,
+"pos95": 2.373,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 5.078
+},
+{
+"corner50": 1.958,
+"corner90": 3.285,
+"yaw50": 1.874,
+"yaw90": 4.131,
+"pos50": 1.393,
+"pos95": 2.373,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 5.085
+},
+{
+"corner50": 1.958,
+"corner90": 3.285,
+"yaw50": 1.874,
+"yaw90": 4.131,
+"pos50": 1.393,
+"pos95": 2.373,
+"lost": 0.0,
+"n_corner": 284.0,
+"updates": 255.0,
+"no_answer": 0.0,
+"ms90": 4.649
+}
+],
+"fix1_pode2": [
+{
+"corner50": 1.329,
+"corner90": 2.766,
+"yaw50": 1.174,
+"yaw90": 2.641,
+"pos50": 2.199,
+"pos95": 2.923,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.692,
+"hit_jump": 3.5
+},
+{
+"corner50": 1.286,
+"corner90": 2.722,
+"yaw50": 1.129,
+"yaw90": 2.621,
+"pos50": 2.21,
+"pos95": 2.804,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 4.684,
+"hit_jump": 3.508
+},
+{
+"corner50": 1.341,
+"corner90": 2.692,
+"yaw50": 1.147,
+"yaw90": 2.704,
+"pos50": 2.222,
+"pos95": 2.775,
+"lost": 0.0,
+"n_corner": 415.0,
+"updates": 371.0,
+"no_answer": 0.0,
+"ms90": 3.839,
+"hit_jump": 3.476
+}
+]
+}
+}
