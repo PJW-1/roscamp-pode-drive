@@ -184,7 +184,7 @@ def report(runs, name: str) -> str:
     if not verdict:
         return "\n".join([*rows, "판정에 쓰지 않는 기록이다."])
     ok = len(better) == len(DOCKS) and any(g for _, _, g in better) and all(g for _, _, g in checks)
-    rows += [f"## 판정({ON}): {'통과(Gazebo 주문 판으로)' if ok else '미달'}", "",
+    rows += [f"## 판정({ON}): {'통과' if ok else '미달'}" + ("" if name == "prewait" else " (prewait_recount · prewait_confirm이 둘 다 통과해야 Gazebo 주문 판으로 감)"), "",
              f"개선(두 조건 중 하나 이상): {'통과' if any(g for _, _, g in better) else '미달'}",
              *(f"- 도킹 {d:g} s {name}: {'예' if good else '아니오'}" for d, name, good in better), "",
              f"손해 없음 · 안전(두 조건 모두): {'통과' if all(g for _, _, g in checks) else '미달'}",
