@@ -42,6 +42,11 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_plan_off_m",
                                   "skip_cancel_before_move",
                                   "eta_from_plan", "queue_spot_wait", "queue_spot_soon_s",
+                                  # 선 동안의 예상 기다림(12-16): 없으면 끔
+                                  "eta_expected_wait", "person_wait_s",
+                                  # ETA 시간 계획(12-16): 없으면 끔
+                                  "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
+                                  "clean_hold_eta", "clean_hold_eta_s",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
                                   "clean_edge_corner_radius_m", "dock_exit_replan",
@@ -212,7 +217,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 다른 우회 띠와 같은 반폭(12-13 14:30)
                                         "clean_avoid_detour_half_m",
                                         # 0이면 멀리 있는 주인도 줄 앞에서 기다린다(12-14)
-                                        "clean_wait_near_m"})
+                                        "clean_wait_near_m",
+                                        # 0이면 운반 로봇이 언제 오든 비킨다(12-16)
+                                        "clean_yield_eta_s"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

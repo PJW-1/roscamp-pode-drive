@@ -18,6 +18,9 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
                        "clean_band_from_plan", "clean_plan_max_age_s", "clean_plan_off_m",
                        "skip_cancel_before_move", "eta_from_plan",
+                       "eta_expected_wait", "person_wait_s",
+                       "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
+                       "clean_hold_eta", "clean_hold_eta_s",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
@@ -32,7 +35,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
-                            "clean_wait_near_m"})
+                            "clean_wait_near_m", "clean_yield_eta_s"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -190,6 +193,19 @@ class FleetParams:
     skip_cancel_before_move: bool = False
     # 켜면 ETA의 nav_goal 첫 조각 남은 거리를 보고받은 경로(move_plan) 길이로 잰다. 기본 켬
     eta_from_plan: bool = True
+    # 켜면 로봇이 조각 중간에 서 있는 동안 ETA에 예상 기다림을 더한다(stand_wait.py). 기본 끔
+    eta_expected_wait: bool = False
+    person_wait_s: float = 3.0  # 사람 앞에서 기다리는 시간(로봇 pode_fsm 사람 모델의 person_wait_s와 같게)
+    # 0보다 크면 청소 로봇은 운반 로봇이 만날 자리에 이 시간 안에 올 때만 비킨다. 0이면 끔(기본)
+    clean_yield_eta_s: float = 0.0
+    # 켜면 곧 빌 도크의 대기 지점 앞 merge_zone_m 안에서만 줄여 서지 않고 들어간다(merge_pace.py). 기본 끔
+    merge_slowdown: bool = False
+    merge_min_speed_mps: float = 0.05
+    merge_zone_m: float = 0.40
+    # 켜면 청소 로봇은 남이 쥔 지점이 clean_hold_eta_s보다 늦게 풀릴 줄 앞에 서지 않고, 걸리는 끝을 빼고 닦거나
+    # 다음 빈 줄을 먼저 닦는다(clean_hold.py). 기본 끔
+    clean_hold_eta: bool = False
+    clean_hold_eta_s: float = 5.0
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False
@@ -269,6 +285,10 @@ class FleetParams:
         for name in CLEAN_AVOID_MORE:
             if getattr(self, name) is True and self.clean_avoid is not True:
                 raise ValueError(f"{name} needs clean_avoid: it widens what that one sees")
+        late = self.clean_yield_eta_s
+        if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
+                or late < 0):
+            raise ValueError(f"clean_yield_eta_s must be a finite number >= 0 (0 = off), got {late!r}")
         near = self.clean_wait_near_m
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):

@@ -18,6 +18,7 @@ from fleet_core.traffic.mission import (
 )
 
 from .routes import passed
+from .stand_wait import StandClock, leg_key
 
 # ---- 노드 키 접두사와 구역 놓는 거리 ----
 NODE_KEY = "node:"
@@ -52,6 +53,9 @@ class Progress:
             m.health.pose_at = None
         self._pose_watch.watch(m, x, y, yaw, now)
         m.x, m.y, m.yaw = x, y, yaw
+        if m.stand is None:
+            m.stand = StandClock()
+        m.stand.see(leg_key(m), x, y, yaw, now)
         m.heard_since_success = True
         lost = m.result_lost_at is not None and not self._past_unknown(m, now)  # 좌표 반영 뒤 기한을 본다
         if lost and m.health.comm != COMM_LOST:
@@ -68,6 +72,7 @@ class Progress:
             self._clean_report(m, now)
         elif not m.health.fault and not m.health.comm:
             self._track(m)
+            self._note_along(m)
             if m.result_lost_at is None:  # 결과 모름이면 구역을 쥐고 막힘 처리도 하지 않는다
                 self._release_behind(m)
             self._watch_outside(m)

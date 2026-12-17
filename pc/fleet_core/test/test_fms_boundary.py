@@ -32,6 +32,8 @@ TRAFFIC_VOCABULARY = {
     "MoveOrderCmd", "NO_ROBOT", "RetreatCmd", "RobotIsolated", "SegmentOut", "ZoneView",
     # 막힘 처리 보완: 관제가 로봇에게 묻는 CheckClear와 그 답
     "BLOCKED_AT", "CLEAR", "CheckClearCmd", "NO_ANSWER",
+    # 합류 감속(기본 끔): 구역을 기다릴 로봇의 속도 상한
+    "PaceCmd",
 }
 
 

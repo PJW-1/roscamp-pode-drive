@@ -1,0 +1,922 @@
+[
+ {
+  "cell": "잠금만",
+  "seed": 201,
+  "orders_end": 367.1,
+  "stops": 3,
+  "wait_s": 76.0,
+  "wait_by": {
+   "길 위": 56.6,
+   "길 없이": 19.4
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 186.1,
+  "codes": {
+   "CLEAN_YIELD": 125,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 202,
+  "orders_end": 402.3,
+  "stops": 2,
+  "wait_s": 60.5,
+  "wait_by": {
+   "길 위": 39.0,
+   "길 없이": 21.5
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.2023,
+  "lap_s": 188.6,
+  "codes": {
+   "CLEAN_YIELD": 267,
+   "CLEAN_HOME": 1,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 203,
+  "orders_end": 398.4,
+  "stops": 3,
+  "wait_s": 67.4,
+  "wait_by": {
+   "길 위": 49.9,
+   "길 없이": 17.5
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 162.7,
+  "codes": {
+   "CLEAN_YIELD": 54,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 204,
+  "orders_end": 377.1,
+  "stops": 1,
+  "wait_s": 46.8,
+  "wait_by": {
+   "길 위": 28.0,
+   "길 없이": 18.8
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 141.5,
+  "codes": {
+   "CLEAN_YIELD": 97,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 205,
+  "orders_end": 362.3,
+  "stops": 2,
+  "wait_s": 47.9,
+  "wait_by": {
+   "길 위": 28.6,
+   "길 없이": 19.3
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 245.6,
+  "codes": {
+   "CLEAN_YIELD": 119,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 206,
+  "orders_end": 379.8,
+  "stops": 2,
+  "wait_s": 60.4,
+  "wait_by": {
+   "길 위": 41.8,
+   "길 없이": 18.6
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 235.6,
+  "codes": {
+   "CLEAN_YIELD": 64,
+   "CLEAN_HOME": 3,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 207,
+  "orders_end": 406.7,
+  "stops": 2,
+  "wait_s": 53.0,
+  "wait_by": {
+   "길 위": 33.3,
+   "길 없이": 19.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1659,
+  "lap_s": 138.7,
+  "codes": {
+   "CLEAN_YIELD": 97,
+   "CLEAN_HOME": 1,
+   "CLEAN_LINE_DEFERRED": 3,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 208,
+  "orders_end": 376.3,
+  "stops": 2,
+  "wait_s": 50.1,
+  "wait_by": {
+   "길 위": 30.5,
+   "길 없이": 19.6
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.168,
+  "lap_s": 129.3,
+  "codes": {
+   "CLEAN_YIELD": 88,
+   "CLEAN_HOME": 1,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 209,
+  "orders_end": 387.2,
+  "stops": 3,
+  "wait_s": 62.1,
+  "wait_by": {
+   "길 위": 41.3,
+   "길 없이": 20.8
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1631,
+  "lap_s": 195.3,
+  "codes": {
+   "CLEAN_YIELD": 97,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금만",
+  "seed": 210,
+  "orders_end": 393.3,
+  "stops": 1,
+  "wait_s": 40.9,
+  "wait_by": {
+   "길 위": 22.3,
+   "길 없이": 18.6
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1655,
+  "lap_s": 131.4,
+  "codes": {
+   "CLEAN_YIELD": 103,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 201,
+  "orders_end": 374.8,
+  "stops": 2,
+  "wait_s": 33.8,
+  "wait_by": {
+   "길 위": 17.1,
+   "길 없이": 16.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.2253,
+  "lap_s": 280.7,
+  "codes": {
+   "CLEAN_YIELD": 72,
+   "CLEAN_HOME": 1,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 202,
+  "orders_end": 402.9,
+  "stops": 2,
+  "wait_s": 38.9,
+  "wait_by": {
+   "길 위": 17.2,
+   "길 없이": 21.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.165,
+  "lap_s": 228.8,
+  "codes": {
+   "CLEAN_YIELD": 61,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 203,
+  "orders_end": 400.0,
+  "stops": 2,
+  "wait_s": 31.7,
+  "wait_by": {
+   "길 위": 13.9,
+   "길 없이": 17.8
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1648,
+  "lap_s": 268.6,
+  "codes": {
+   "CLEAN_YIELD": 75,
+   "CLEAN_HOME": 2,
+   "CLEAN_LINE_DEFERRED": 3,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 3,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 204,
+  "orders_end": 391.4,
+  "stops": 2,
+  "wait_s": 38.9,
+  "wait_by": {
+   "길 위": 17.4,
+   "길 없이": 21.5
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1655,
+  "lap_s": 213.4,
+  "codes": {
+   "CLEAN_YIELD": 106,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 2,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 205,
+  "orders_end": 385.5,
+  "stops": 1,
+  "wait_s": 33.6,
+  "wait_by": {
+   "길 위": 12.9,
+   "길 없이": 20.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1663,
+  "lap_s": 228.3,
+  "codes": {
+   "CLEAN_YIELD": 41,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 3,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 206,
+  "orders_end": 403.7,
+  "stops": 3,
+  "wait_s": 41.5,
+  "wait_by": {
+   "길 위": 21.5,
+   "길 없이": 20.0
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 260.9,
+  "codes": {
+   "CLEAN_YIELD": 93,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 3,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 207,
+  "orders_end": 379.1,
+  "stops": 1,
+  "wait_s": 28.8,
+  "wait_by": {
+   "길 위": 8.1,
+   "길 없이": 20.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1657,
+  "lap_s": 207.8,
+  "codes": {
+   "CLEAN_YIELD": 142,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 3,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 208,
+  "orders_end": 379.7,
+  "stops": 3,
+  "wait_s": 34.5,
+  "wait_by": {
+   "길 위": 16.3,
+   "길 없이": 18.2
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1657,
+  "lap_s": 214.7,
+  "codes": {
+   "CLEAN_YIELD": 128,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 3,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 209,
+  "orders_end": 390.0,
+  "stops": 2,
+  "wait_s": 39.9,
+  "wait_by": {
+   "길 위": 19.3,
+   "길 없이": 20.6
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.2186,
+  "lap_s": 240.3,
+  "codes": {
+   "CLEAN_YIELD": 82,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "잠금 + 시간 계획",
+  "seed": 210,
+  "orders_end": 385.2,
+  "stops": 2,
+  "wait_s": 32.3,
+  "wait_by": {
+   "길 위": 13.8,
+   "길 없이": 18.5
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1639,
+  "lap_s": 223.0,
+  "codes": {
+   "CLEAN_YIELD": 113,
+   "CLEAN_HOME": 2,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 2,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 201,
+  "orders_end": 367.1,
+  "stops": 3,
+  "wait_s": 76.0,
+  "wait_by": {
+   "길 위": 56.6,
+   "길 없이": 19.4
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 186.1,
+  "codes": {
+   "CLEAN_YIELD": 123,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 202,
+  "orders_end": 437.6,
+  "stops": 2,
+  "wait_s": 91.6,
+  "wait_by": {
+   "길 위": 49.9,
+   "길 없이": 41.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1645,
+  "lap_s": 154.3,
+  "codes": {
+   "CLEAN_YIELD": 92,
+   "CLEAN_HOME": 1,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 203,
+  "orders_end": 398.4,
+  "stops": 3,
+  "wait_s": 67.4,
+  "wait_by": {
+   "길 위": 49.9,
+   "길 없이": 17.5
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 162.7,
+  "codes": {
+   "CLEAN_YIELD": 54,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 204,
+  "orders_end": 370.7,
+  "stops": 1,
+  "wait_s": 46.9,
+  "wait_by": {
+   "길 위": 27.7,
+   "길 없이": 19.2
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1634,
+  "lap_s": 145.2,
+  "codes": {
+   "CLEAN_YIELD": 77,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 205,
+  "orders_end": 356.4,
+  "stops": 2,
+  "wait_s": 48.0,
+  "wait_by": {
+   "길 위": 28.6,
+   "길 없이": 19.4
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.2091,
+  "lap_s": 219.9,
+  "codes": {
+   "CLEAN_YIELD": 89,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 206,
+  "orders_end": 379.8,
+  "stops": 2,
+  "wait_s": 60.4,
+  "wait_by": {
+   "길 위": 41.8,
+   "길 없이": 18.6
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 235.6,
+  "codes": {
+   "CLEAN_YIELD": 64,
+   "CLEAN_HOME": 3,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 207,
+  "orders_end": 406.7,
+  "stops": 2,
+  "wait_s": 53.0,
+  "wait_by": {
+   "길 위": 33.3,
+   "길 없이": 19.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1659,
+  "lap_s": 138.7,
+  "codes": {
+   "CLEAN_YIELD": 97,
+   "CLEAN_HOME": 1,
+   "CLEAN_LINE_DEFERRED": 3,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 208,
+  "orders_end": 350.6,
+  "stops": 3,
+  "wait_s": 56.8,
+  "wait_by": {
+   "길 위": 38.6,
+   "길 없이": 18.2
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1681,
+  "lap_s": 129.3,
+  "codes": {
+   "CLEAN_YIELD": 63,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 209,
+  "orders_end": 387.2,
+  "stops": 3,
+  "wait_s": 62.1,
+  "wait_by": {
+   "길 위": 41.3,
+   "길 없이": 20.8
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1631,
+  "lap_s": 195.3,
+  "codes": {
+   "CLEAN_YIELD": 97,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "청소 비키기만",
+  "seed": 210,
+  "orders_end": 393.3,
+  "stops": 1,
+  "wait_s": 40.9,
+  "wait_by": {
+   "길 위": 22.3,
+   "길 없이": 18.6
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1655,
+  "lap_s": 131.4,
+  "codes": {
+   "CLEAN_YIELD": 103,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 0,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 0,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 201,
+  "orders_end": 374.8,
+  "stops": 2,
+  "wait_s": 33.8,
+  "wait_by": {
+   "길 위": 17.1,
+   "길 없이": 16.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.2253,
+  "lap_s": 280.7,
+  "codes": {
+   "CLEAN_YIELD": 74,
+   "CLEAN_HOME": 1,
+   "CLEAN_LINE_DEFERRED": 1,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 202,
+  "orders_end": 402.9,
+  "stops": 2,
+  "wait_s": 38.9,
+  "wait_by": {
+   "길 위": 17.2,
+   "길 없이": 21.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.165,
+  "lap_s": 228.8,
+  "codes": {
+   "CLEAN_YIELD": 61,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 203,
+  "orders_end": 399.1,
+  "stops": 2,
+  "wait_s": 31.1,
+  "wait_by": {
+   "길 위": 14.0,
+   "길 없이": 17.1
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1648,
+  "lap_s": 286.5,
+  "codes": {
+   "CLEAN_YIELD": 71,
+   "CLEAN_HOME": 1,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 3,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 204,
+  "orders_end": 391.4,
+  "stops": 2,
+  "wait_s": 38.9,
+  "wait_by": {
+   "길 위": 17.4,
+   "길 없이": 21.5
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1655,
+  "lap_s": 213.4,
+  "codes": {
+   "CLEAN_YIELD": 106,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 2,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 205,
+  "orders_end": 385.5,
+  "stops": 1,
+  "wait_s": 33.6,
+  "wait_by": {
+   "길 위": 12.9,
+   "길 없이": 20.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1663,
+  "lap_s": 228.3,
+  "codes": {
+   "CLEAN_YIELD": 41,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 3,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 206,
+  "orders_end": 403.7,
+  "stops": 3,
+  "wait_s": 41.5,
+  "wait_by": {
+   "길 위": 21.5,
+   "길 없이": 20.0
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1995,
+  "lap_s": 260.9,
+  "codes": {
+   "CLEAN_YIELD": 93,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 3,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 207,
+  "orders_end": 379.1,
+  "stops": 1,
+  "wait_s": 28.8,
+  "wait_by": {
+   "길 위": 8.1,
+   "길 없이": 20.7
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1657,
+  "lap_s": 207.8,
+  "codes": {
+   "CLEAN_YIELD": 142,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 3,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 208,
+  "orders_end": 379.7,
+  "stops": 3,
+  "wait_s": 34.5,
+  "wait_by": {
+   "길 위": 16.3,
+   "길 없이": 18.2
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1657,
+  "lap_s": 214.7,
+  "codes": {
+   "CLEAN_YIELD": 128,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 3,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 209,
+  "orders_end": 390.0,
+  "stops": 2,
+  "wait_s": 39.9,
+  "wait_by": {
+   "길 위": 19.3,
+   "길 없이": 20.6
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.2186,
+  "lap_s": 240.3,
+  "codes": {
+   "CLEAN_YIELD": 82,
+   "CLEAN_HOME": 0,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 4,
+   "BLOCKED_WAIT": 0
+  }
+ },
+ {
+  "cell": "합류 감속만",
+  "seed": 210,
+  "orders_end": 385.2,
+  "stops": 2,
+  "wait_s": 32.3,
+  "wait_by": {
+   "길 위": 13.8,
+   "길 없이": 18.5
+  },
+  "violations": [],
+  "guard_stops": 0,
+  "min_gap": 0.1639,
+  "lap_s": 223.0,
+  "codes": {
+   "CLEAN_YIELD": 113,
+   "CLEAN_HOME": 2,
+   "CLEAN_LINE_DEFERRED": 2,
+   "CLEAN_LINE_SKIPPED": 0,
+   "MERGE_SLOWDOWN": 2,
+   "BLOCKED_WAIT": 0
+  }
+ }
+]

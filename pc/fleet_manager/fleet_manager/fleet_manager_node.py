@@ -22,6 +22,7 @@ from fleet_core.common.commands import (
     FillCmd,
     MoveCmd,
     MoveOrderCmd,
+    PaceCmd,
     ReportOrderCmd,
     ReportTripCmd,
     RetreatCmd,
@@ -1033,6 +1034,10 @@ class FleetManagerNode(Node):
                 self._arm_goal_or_hold(command)
             case CheckClearCmd():
                 self._ask_clear(command)
+            case PaceCmd():
+                # 로봇에 속도 상한을 보내는 인터페이스가 아직 없다. 켜도 로봇은 제 속도로 간다
+                self.get_logger().warning("merge_slowdown has no robot interface yet: the speed "
+                                          "limit is not sent", once=True)
             case CancelCmd():
                 if not self._drop_held_arm_goal(command):
                     self._goals.cancel((command.robot, command.goal_id), now)

@@ -69,6 +69,7 @@ class ZoneBase:
         self._blocked: dict = {}
         self._marks: dict = {}
         self._near: dict = {}
+        self._dock_uses: dict = {}  # 도크 노드 -> 점유 시간 기록(merge_pace.py)
         self.order_fault = ""
         self.clear_reason = ""
         self.clear_moving = False  # 마지막 거절이 base 끝까지 가는 중이라서인지
