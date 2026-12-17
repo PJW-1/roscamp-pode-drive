@@ -35,6 +35,7 @@ CELLS = {OFF: {}, "eta만": ETA, "near만": NEAR, "둘 다": {**ETA, **NEAR}}
 # 판정 뒤 기록만: 대기를 무엇이 좌우하는지 본다(--cells로 부른다)
 EXTRA = {"eta 5 s": {"clean_yield_eta_s": 5.0}, "eta 3 s": {"clean_yield_eta_s": 3.0}, "share 끔": {"clean_share": False}}
 PASS = {"켬": {"clean_pass_held": True}}  # run_pass.py(예약 지점 먼저 지나가기)의 칸
+PREWAIT = {"미리 안 섬": {"clean_no_prewait": True}, "글자 그대로": {"clean_no_prewait": True}}  # run_prewait.py의 칸
 DOCK_S, DOCK_SPREAD = 3.0, 0.15  # 판정 장면: gz_v7의 dock.duration_s. 실물 W 도킹은 26.3 s(12-14 8단계, --dock-s 26). 도킹마다 ±15 %
 LIMIT_S = 1500.0
 STILL_MPS, STILL_RPS = 0.01, 0.05
@@ -137,7 +138,7 @@ def run(cell: str, seed: int, params, scene: dict, dock_s: float, probe=None) ->
     from fleet_core.coverage import covered_by
 
     began = time.monotonic()
-    w = ZoneWorld(layout="v7", seed=seed, params=params, overrides=dict({**CELLS, **EXTRA, **PASS}[cell]), robots=dict(scene["robots"]),
+    w = ZoneWorld(layout="v7", seed=seed, params=params, overrides=dict({**CELLS, **EXTRA, **PASS, **PREWAIT}[cell]), robots=dict(scene["robots"]),
                   cleaners=(CLEANER,), rng_per_robot=True, orders=[dict(o) for o in scene["orders"]],
                   stock=dict(scene["stock"]), arm_s_per_item=scene["arm_s_per_item"],
                   swap_step_s=scene["swap_step_s"], dock_s=dock_s)
@@ -171,6 +172,8 @@ def run(cell: str, seed: int, params, scene: dict, dock_s: float, probe=None) ->
             orders_end = w.t
         if lap is None:
             stand.step()
+            if more and hasattr(more, "standing"):
+                more.standing(stand)
             # 덮은 비율: 첫 바퀴 줄 · 돌아가기 다리에서 관제가 받은 위치(tools/cleaner_defer_sweep.py와 같은 셈)
             if job.goal_id is not None and job.leg is not None and job.leg.kind in ("line", "detour"):
                 if not trail or math.dist(trail[-1], (got.x, got.y)) >= 0.02:
