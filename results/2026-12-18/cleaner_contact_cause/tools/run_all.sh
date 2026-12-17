@@ -21,6 +21,8 @@ p shimcheck.py lattice_2 484.1 488.8 > "$OUT/shim_check_lattice_2.txt"
   p gapview.py navfn_1 pode2 353.05 354.20; p gapview.py smac4_2 pode2 347.26 348.01; p gapview.py lattice_2 pode1 481.93; } > "$OUT/parked_robot_gap.txt"
 p shape_and_gcm.py > "$OUT/body_shape.txt"
 p reverse9.py > "$OUT/reverse_pocket.txt"
+p mesh_depth.py > "$OUT/mesh_depth_lattice_2.txt"
+p peer_drawn.py > "$OUT/peer_drawn.txt"
 for n in lattice_1 lattice_2 lattice_3 navfn_1 navfn_2 navfn_3 smac4_1 smac4_2 smac4_3; do
   p near7.py $n 0.015 > "$OUT/near_$n.txt" &
   while [ $(jobs -r | wc -l) -ge 3 ]; do sleep 1; done
