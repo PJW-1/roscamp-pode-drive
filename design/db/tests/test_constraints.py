@@ -4,6 +4,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from psycopg import errors
+from psycopg.types.json import Jsonb
 
 from helpers import ledger, lock_7001, make_account, make_order, make_product
 
@@ -412,3 +413,38 @@ def test_migration_adds_requeue_trip_and_keeps_rows(conn):
     conn.execute(insert, (acc, "REQUEUE_TRIP"))
     with pytest.raises(errors.CheckViolation):
         conn.execute(insert, (acc, "DELETE_ALL"))
+
+
+# 계정 없는 비상정지 기록 줄 (7회차 ES-04 D-02, ck_admin_action_account). 새 DB 시험과 es04 마이그레이션 시험이 같이 쓴다
+NO_ACCOUNT_ALLOWED = [
+    ("ESTOP", None, "LOCAL", {"source": "ADMIN", "stamp": {"sec": 1, "nanosec": 2}}),
+    ("SERVICE_PAUSE", None, "LOCAL", {"from": "RUN", "to": "PAUSE", "via": "estop"}),
+]
+NO_ACCOUNT_REJECTED = [
+    ("ESTOP", None, "LOCAL", {"source": "ADMIN"}),                       # stamp 없음
+    ("ESTOP", "k-1", "LOCAL", {"stamp": {"sec": 1, "nanosec": 0}}),       # request_id 있음
+    ("ESTOP", None, "SENT", {"stamp": {"sec": 1, "nanosec": 0}}),         # LOCAL 아님
+    ("SERVICE_PAUSE", None, "LOCAL", {"from": "RUN", "to": "PAUSE"}),     # via 없음 (NULL -> IS TRUE로 거절)
+    ("SERVICE_PAUSE", None, "LOCAL", {"via": "close"}),                  # 다른 via
+    ("SERVICE_RESUME", None, "LOCAL", {"via": "estop"}),                 # 다른 action
+    ("ESTOP_RELEASE", None, "LOCAL", {"stamp": {"sec": 1, "nanosec": 0}}),
+]
+_NO_ACCOUNT = "insert into admin_action (account_id, action, request_id, result, payload) values (NULL, %s, %s, %s, %s)"
+
+
+def check_no_account_rows(conn):
+    for row in NO_ACCOUNT_ALLOWED:
+        conn.execute(_NO_ACCOUNT, (*row[:3], Jsonb(row[3])))
+    for row in NO_ACCOUNT_REJECTED:
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(_NO_ACCOUNT, (*row[:3], Jsonb(row[3])))
+
+
+def test_history_reason_estop(conn):
+    _, _, order_id, _ = _base(conn)
+    conn.execute("insert into status_history (order_id, to_status, reason, actor) "
+                 "values (%s, 'HELD', 'ESTOP', 'SYSTEM')", (order_id,))
+
+
+def test_admin_action_without_account(conn):
+    check_no_account_rows(conn)

@@ -5,7 +5,7 @@
 Project ifp_order_db {
   database_type: 'PostgreSQL'
   Note: '''
-  주문 관리 DB v1.3 · 2026-12-15 (v1.1 · 2026-11-20: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영. v1.2: 이력 사유 OPERATOR_ABORT · 원장 SHIP (운반 건, 상품) 고유 제약(로드맵 #4 · #6), 알림 COMMAND_UNCONFIRMED · request_id 설명(로드맵 #5), 표 run_state(로드맵 #9). v1.3 · 2026-12-15: 표 stock_count_history 추가(실사 저장 이력, 7회차 C-13), 마감 실사의 book_qty를 저장 때 트리거가 찍음, 마감 전이는 앱이 7001 배타를 먼저 잡고 트리거는 보유 확인, 뷰 v_reassign_wait, admin_action CLOSE_COUNTING · ALERT_RESOLVE)
+  주문 관리 DB v1.4 · 2026-12-17 (v1.1 · 2026-11-20: 통신 규칙 검토 3장 #18 · #20 · #21 · #22 · #25 · #34 · #37 반영. v1.2: 이력 사유 OPERATOR_ABORT · 원장 SHIP (운반 건, 상품) 고유 제약(로드맵 #4 · #6), 알림 COMMAND_UNCONFIRMED · request_id 설명(로드맵 #5), 표 run_state(로드맵 #9). v1.3 · 2026-12-15: 표 stock_count_history 추가(실사 저장 이력, 7회차 C-13), 마감 실사의 book_qty를 저장 때 트리거가 찍음, 마감 전이는 앱이 7001 배타를 먼저 잡고 트리거는 보유 확인, 뷰 v_reassign_wait, admin_action CLOSE_COUNTING · ALERT_RESOLVE. v1.4 · 2026-12-17: 이력 사유 ESTOP, admin_action.account_id NULL 허용(비상정지 기록 줄만, 7회차 ES-04))
   원본 설계: docs/superpowers/specs/2026-11-18-order-db-design.md
   적용 순서: order_db.sql → order_db_extra.sql
   '''
@@ -110,7 +110,7 @@ Table status_history {
   trip_id text [ref: > trip.trip_id, note: 'NULL이면 주문 요약 상태의 변화']
   from_status text [note: 'NULL = 처음 접수']
   to_status text [not null]
-  reason text [note: "contract 사유 코드 표의 이름: OUT_OF_STOCK · PICK_FAILED · RECOGNITION_ERROR · ROBOT_FAULT(Pode 장애) · ARM_FAULT(Phody 장애) · FLEET_RESTART · USER_CANCEL · NOTHING_TO_FILL · STOCK_RECHECK · FORCED_SHIP · FORCED_PARTIAL · REASSIGN · RETURNED_TO_SHELF · OPERATOR_ABORT(개발자 강제 종료)"]
+  reason text [note: "contract 사유 코드 표의 이름: OUT_OF_STOCK · PICK_FAILED · RECOGNITION_ERROR · ROBOT_FAULT(Pode 장애) · ARM_FAULT(Phody 장애) · FLEET_RESTART · USER_CANCEL · NOTHING_TO_FILL · STOCK_RECHECK · FORCED_SHIP · FORCED_PARTIAL · REASSIGN · RETURNED_TO_SHELF · OPERATOR_ABORT(개발자 강제 종료) · ESTOP(비상정지 보류)"]
   robot_id text
   actor text [not null, note: "CHECK IN ('USER','ADMIN','SYSTEM')"]
   account_id bigint [ref: > account.account_id]
@@ -140,7 +140,7 @@ Table alert {
 
 Table admin_action {
   action_id bigint [pk, increment]
-  account_id bigint [not null, ref: > account.account_id]
+  account_id bigint [ref: > account.account_id, note: 'NULL은 비상정지 기록 줄만(ck_admin_action_account, 7회차 ES-04 D-02)']
   action text [not null, note: '주문 조치 · 로봇 조치 · 서비스 · 마감 · 시험 묶음의 값 (설계 문서 4.9)']
   order_id text [ref: > orders.order_id]
   trip_id text [ref: > trip.trip_id]
