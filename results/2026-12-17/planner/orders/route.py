@@ -16,7 +16,7 @@ plt.rcParams["font.family"] = "Noto Sans CJK JP"
 folder, robot, t0, out = Path(sys.argv[1]), sys.argv[2], float(sys.argv[3]), sys.argv[4]
 truth, plans = jd.read_bag(folder)
 leg = min(jd.legs_of(plans[robot]), key=lambda g: abs(g["t0"] - t0))
-said = [(float(m[1]), m[4]) for m in jd.LOG.finditer((folder / "launch.log").read_text(errors="replace"))
+said = [(float(m[1]), m[4]) for m in jd.LOG.finditer(jd.log_text(folder))
         if m[2] == robot and m[3] == "plan_keep" and m[4].startswith("changed the route")]
 changes = [(t, s) for t, s in said if leg["t0"] - 1.0 <= t <= leg["t1"]]
 track = [p for p in truth[robot] if leg["t0"] <= p[0] <= leg["t1"]]

@@ -421,7 +421,7 @@ rosbag2_bagfile_information:
   compression_format: zstd
   compression_mode: FILE
   relative_file_paths:
-    - bag_0.mcap.zstd
+    - bag_0.mcap.zst
   files:
     - path: bag_0.mcap
       starting_time:

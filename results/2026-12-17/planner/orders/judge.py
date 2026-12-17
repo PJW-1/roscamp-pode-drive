@@ -6,12 +6,12 @@ judge.py --stopped <묶음> <칸>     그 칸에 같은 실패가 두 번이거�
 judge.py --table <묶음>            칸끼리 견준 표
 접촉 = 몸 다각형과 상자 · 진열대 · 벽 · 다른 로봇의 실제 거리 ≤ 0(gz 참 자세)."""
 import csv
+import gzip
 import json
 import math
 import re
 import statistics as st
 import sys
-from bisect import bisect_left
 from pathlib import Path
 
 import yaml
@@ -103,23 +103,44 @@ def clearance(track, body, rects):
     return min((mv.poly_dist(mv.to_world(body, x, y, yaw), r) for _, x, y, yaw in track for r in rects), default=math.inf)
 
 
+def dense(track, step=0.02):
+    """표본 사이를 step마다 이은 자세. 시각을 step의 배수에 맞춰 로봇끼리 같은 때를 견준다."""
+    out, k = [], 0
+    for n in range(math.ceil(track[0][0] / step), math.floor(track[-1][0] / step) + 1):
+        t = n * step
+        while k + 2 < len(track) and track[k + 1][0] < t:
+            k += 1
+        a, b = track[k], track[k + 1]
+        u = (t - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
+        turn = math.remainder(b[3] - a[3], math.tau)
+        out.append((n, a[1] + u * (b[1] - a[1]), a[2] + u * (b[2] - a[2]), a[3] + u * turn))
+    return out
+
+
 def between(a, b, body):
-    """두 로봇 몸 사이의 최소 거리. 중심이 0.3 m 넘게 떨어진 표본은 건너뛴다."""
-    times, low = [p[0] for p in b], math.inf
-    for t, x, y, yaw in a:
-        k = min(bisect_left(times, t), len(b) - 1)
-        if k < 0 or abs(b[k][0] - t) > 0.2 or math.dist((x, y), b[k][1:3]) > 0.3:
-            continue
-        low = min(low, mv.poly_dist(mv.to_world(body, x, y, yaw), mv.to_world(body, *b[k][1:])))
+    """두 로봇 몸 사이의 최소 거리(dense로 이은 자세). 중심이 0.3 m 넘게 떨어진 때는 건너뛴다."""
+    other, low = {p[0]: p for p in b}, math.inf
+    for n, x, y, yaw in a:
+        q = other.get(n)
+        if q and math.dist((x, y), q[1:3]) <= 0.3:
+            low = min(low, mv.poly_dist(mv.to_world(body, x, y, yaw), mv.to_world(body, *q[1:])))
     return low
 
 
-def unproven(folder, truth, placed):
-    """접촉을 셀 수 없는 판의 까닭: 참 자세 기록이 비거나 1 s 넘게 끊김, 상자를 다 놓기 전에 로봇이 움직임."""
+def log_text(folder):
+    """launch.log. 저장소에 둔 기록은 .gz다."""
+    f = folder / "launch.log"
+    return f.read_text(errors="replace") if f.exists() else gzip.open(f"{f}.gz", "rt", errors="replace").read()
+
+
+def unproven(folder, truth, placed, end):
+    """접촉을 셀 수 없는 판의 까닭: 참 자세 기록이 비거나 1 s 넘게 끊김, 상자를 다 놓기 전에 로봇이 움직임, 판이 끝나기 전에 기록이 끝남."""
     for robot, track in truth.items():
         if not track:
             return f"no truth of {robot}"
         hole = max((b[0] - a[0] for a, b in zip(track, track[1:], strict=False)), default=math.inf)
+        if track[-1][0] < end:
+            return f"truth of {robot} ends {end - track[-1][0]:.1f} s before the run"
         if hole > 1.0:
             return f"truth of {robot} stops for {hole:.1f} s"
         moved = next((p[0] for p in track if math.dist(p[1:3], track[0][1:3]) > 0.02), math.inf)
@@ -135,20 +156,21 @@ def judge(folder):
     rtf = check.get("real_time_factor")
     if not summary or rtf is None or rtf < 0.9:
         return {"valid": False, "why": f"summary {bool(summary)}, real time factor {rtf}"}, []
-    said = [(float(m[1]), m[2], m[3], m[4]) for m in LOG.finditer((folder / "launch.log").read_text(errors="replace"))]
+    said = [(float(m[1]), m[2], m[3], m[4]) for m in LOG.finditer(log_text(folder))]
     truth, plans = read_bag(folder)
-    why = unproven(folder, truth, [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(), re.M)])
+    why = unproven(folder, truth, [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(), re.M)],
+                   float(re.search(r"\[(\d+\.\d+)\] \[scenario_monitor\]: scenario (?:PASS|FAIL)", log_text(folder))[1]))
     if why:
         return {"valid": False, "why": why}, []
     body, statics, box = mt.footprint(), mt.arena_rects(), boxes(folder)
-    low = {}
+    low, fine = {}, {r: dense(truth[r]) for r in ROBOTS}
     for r in ROBOTS:
-        low[f"{r}:walls"] = clearance(truth[r], body, statics)
+        low[f"{r}:walls"] = clearance(fine[r], body, statics)
         for name, rect in box.items():
-            low[f"{r}:{name}"] = clearance(truth[r], body, [rect])
+            low[f"{r}:{name}"] = clearance(fine[r], body, [rect])
     for i, a in enumerate(ROBOTS):
         for b in ROBOTS[i + 1:]:
-            low[f"{a}:{b}"] = between(truth[a], truth[b], body)
+            low[f"{a}:{b}"] = between(fine[a], fine[b], body)
     asked = {o["id"]: o["at_s"] for o in yaml.safe_load(
         (HERE / "gz_v7_6.yaml").read_text())["orders"]}
     with open(folder / "events.csv") as f:

@@ -1,7 +1,9 @@
 {
  "valid": true,
  "rtf": 1.0,
- "contacts": [],
+ "contacts": [
+  "pode1:pode3"
+ ],
  "shipped": 6,
  "all_shipped": true,
  "isolated": 0,
@@ -33,5 +35,7 @@
   "pode1:pode3": 0.0,
   "pode2:pode3": 4.4
  },
- "fails": []
+ "fails": [
+  "접촉"
+ ]
 }
