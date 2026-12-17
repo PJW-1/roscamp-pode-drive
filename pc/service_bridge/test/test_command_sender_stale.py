@@ -6,6 +6,7 @@ pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
 from service_bridge.core.admin_commands import SendItem  # noqa: E402
+from service_bridge.core.db import DbHolder  # noqa: E402
 from service_bridge.ros import command_sender as cs  # noqa: E402
 
 
@@ -36,12 +37,13 @@ def _sender(monkeypatch):
     monkeypatch.setattr(cs, "time", mock.Mock(monotonic=lambda: clock[0]))
     monkeypatch.setattr(cs, "retry_delay", lambda a: 1.0)
     monkeypatch.setattr(cs, "convert", mock.Mock())
-    s = cs.CommandSender(mock.Mock(), _Pool(), contract=None)
+    p = _Pool()
+    s = cs.CommandSender(mock.Mock(), DbHolder.fixed(p, p, "", mode="NORMAL"), contract=None)
     s._guard = mock.Mock()
     client = _Client()
     s._clients = {"force_partial": client}
     item = SendItem("R-1", "force_partial", "T-1", False)
-    s._rows["R-1"] = cs._Row(item, inherited=False)
+    s._rows["R-1"] = cs._Row(item, inherited=False, db=s._db.current())
     return s, client, item, clock
 
 

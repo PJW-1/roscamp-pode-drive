@@ -7,10 +7,10 @@ from datetime import datetime, timezone
 
 from fleet_core.common.comm_log import NULL_COMM_LOG
 from fleet_interfaces.srv import SubmitTrip
-from psycopg_pool import ConnectionPool
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.node import Node
 
+from service_bridge.core.db import DbHolder, DbSnap
 from service_bridge.core.dispatch import (
     FAST_TRIES,
     RETRY_SEC,
@@ -38,15 +38,16 @@ class Dispatcher:
     """맨 앞 건 하나만 보낸다. 상태(_future · _due)는 _tick(한 콜백 그룹) 안에서만 바꾼다.
 
     future의 done 콜백은 그룹 밖 실행기 작업으로 돌기 때문에 가드 조건만 울린다.
+    DB는 확인마다 쥐개에서 한 번 읽고, 보낸 건의 답 · 시간 초과는 보낼 때 읽은 묶음에 쓴다(P7).
     """
 
-    def __init__(self, node: Node, pool: ConnectionPool, contract,
+    def __init__(self, node: Node, db: DbHolder, contract,
                  can_dispatch: Callable[[], bool] = lambda: True, *, comm=NULL_COMM_LOG):
         """can_dispatch: central이 RUNNING이고 신선한지(어느 스레드에서 불려도 되는 함수)."""
         self._node = node
         self._comm = comm
         self._can_dispatch = can_dispatch
-        self._pool = pool
+        self._db = db
         self._contract = contract
         self._group = MutuallyExclusiveCallbackGroup()
         self._client = None
@@ -54,6 +55,7 @@ class Dispatcher:
         self._guard = None
         self._future = None        # 보낸 뒤 답을 기다리는 요청 하나
         self._trip_id = ""
+        self._sent_db: DbSnap | None = None  # 보낸 건을 읽은 묶음 (답 · 시간 초과 기록용)
         self._sent_at = 0.0        # monotonic
         self._due = 0.0            # 이 시각(monotonic) 전에는 새로 보내지 않음
         self._started_at = 0.0     # start() 시각(monotonic)
@@ -102,7 +104,8 @@ class Dispatcher:
         # _due는 그대로 두고, RUNNING이 되면 BridgeNode가 wake()로 깨운다
         if not self._can_dispatch():
             return
-        with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+        snap = self._db.current()
+        with snap.bundle.bridge_pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
             item = head_item(conn)
         if item is None:
             return
@@ -115,9 +118,10 @@ class Dispatcher:
             # 켜진 뒤 첫 TICK_SEC은 디스커버리 전일 수 있다: 세지 않고 다음 확인을 기다린다
             if time.monotonic() - self._started_at < TICK_SEC:
                 return
-            self._fail(item.trip_id, "NO_SERVICE")
+            self._fail(snap, item.trip_id, "NO_SERVICE")
             return
         self._trip_id = item.trip_id
+        self._sent_db = snap
         self._sent_at = time.monotonic()
         self._future = self._client.call_async(convert.submit_request(item))
         self._comm.sent(self._future, "submit_trip", ref=item.trip_id,
@@ -125,18 +129,20 @@ class Dispatcher:
         self._future.add_done_callback(lambda _f: self._guard.trigger())
 
     # ---- 응답 (_tick 안, DB 짧은 트랜잭션 하나). 버린 요청의 늦은 응답은 _future가 아니라 무시됨 ----
+    # 전환 ④로 묶음이 바뀌었어도 보낸 묶음에 쓴다. 그 풀이 이미 닫혔으면 아래 경고 로그만 남는다
     def _handle_reply(self) -> None:
         future, trip_id = self._future, self._trip_id
+        pool = self._sent_db.bundle.bridge_pool
         try:
             resp = future.result()
             if not resp.accepted and resp.reason in RETRYABLE_REASONS:
                 # 실패로 세지 않음: 30초 쉼 · DISPATCH_STALLED에 빠지지 않고 1초 ±20% 뒤 다시
-                with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+                with pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                     record_not_ready(conn, trip_id)
                 self._future = None
                 self._due = time.monotonic() + retry_delay(0)
                 return
-            with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+            with pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                 record_ack(conn, trip_id, resp.accepted, resp.reason)
             self._future = None  # DB에 적은 뒤에야 비운다
             self._due = 0.0  # 다음 건은 바로
@@ -151,12 +157,13 @@ class Dispatcher:
         self._future = None
         self._client.remove_pending_request(future)
         self._comm.dropped(future, "TIMEOUT")
-        self._fail(trip_id, "TIMEOUT")
+        self._fail(self._sent_db, trip_id, "TIMEOUT")
 
     # ---- 실패 기록과 다음 시각 ----
-    def _fail(self, trip_id: str, result: str) -> None:
+    def _fail(self, snap: DbSnap, trip_id: str, result: str) -> None:
+        """snap: 그 건을 읽은 묶음. 닫힌 풀이면 경고 로그만 남는다."""
         try:
-            with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+            with snap.bundle.bridge_pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                 attempts = record_failure(conn, trip_id, result)
         except Exception as e:
             self._node.get_logger().warning(f"넘기기 실패 기록 못 함 {trip_id}: {e!r}",

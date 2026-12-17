@@ -118,3 +118,23 @@ def test_waiting_note_names_what_is_missing():
     assert waiting_note(False, True) == "목록 서비스 대기"
     assert waiting_note(True, False) == "system mode 대기"
     assert waiting_note(True, True) == ""
+
+
+def test_resync_clears_board_and_runs_on_list_without_mode_wait():
+    """운영 모드가 바뀌면 SYNCING으로 돌아가 주문판을 비운다. 작업 모드는 다시 안 받아도 된다 (TM-02)."""
+    board, life = _new()
+    life.ready_to_sync(True, True)
+    life.on_run_mode()
+    life.on_list(True, [("A", {"x": 1}, T1, "RECEIVED")])
+    assert life.state == RUNNING and board.knows("A")
+    assert life.resync() is True
+    assert life.state == SYNCING
+    assert board.entries() == [] and board.knows("A") is False
+    assert life.on_list(True, [("A", {"x": 1}, T1, "RECEIVED")]) is True
+    assert life.state == RUNNING
+
+
+def test_resync_ignored_while_connecting():
+    _, life = _new()
+    assert life.resync() is False
+    assert life.state == CONNECTING

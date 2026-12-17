@@ -21,6 +21,7 @@ setup(
     zip_safe=False,
     entry_points={"console_scripts": [
         "swap_node = phony.swap_node:main",
+        "arm_home = phony.arm_home:main",         # 팔이 HOME인지 확인하고 막음 풀기 (사람이 쓰는 도구)
         "vision_test = phony.vision_test:main",   # 입고 단독 시험 (카메라 화면 + SPACE)
     ]},
 )

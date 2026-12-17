@@ -10,7 +10,7 @@ import psycopg
 from service_bridge.core.db import dsn_from_env
 
 HINT_SETUP = ("시험 DB 없음: python -m service_bridge.tools.setup_db 를 돌리세요(DB를 지우고 다시 만듦). "
-              "DB 컨테이너는 tmpfs라 PC나 컨테이너를 다시 켜면 비어 있습니다")
+              "DB 볼륨을 새로 만들었거나(down -v) 처음 켠 경우입니다")
 HINT_SERVER = "DB 서버에 붙지 못함: docker compose -f design/db/compose.yaml up -d 와 포트를 확인하세요"
 RETRY_S = 1.0
 

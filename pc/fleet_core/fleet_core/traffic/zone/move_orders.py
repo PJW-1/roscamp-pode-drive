@@ -6,7 +6,7 @@ from fleet_core.fleet_map import DOCK_IN, FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED
 from fleet_core.traffic.mission import MOVE, TO_PARK
 
 from .robots import ORDER, Goal, MoveOrder
-from .routes import Route, move_command, retreat_command, segment_end, stretch_end
+from .routes import Route, move_command, next_edge, retreat_command, segment_end, stretch_end
 
 HORIZON_HOLD_S = 5.0
 UPDATE_ANSWER_S = 2.0
@@ -36,7 +36,7 @@ class MoveOrders:
         if mode == RETREAT:
             path = retreat_command(self.params, m.name, 0, edges, x, y).path
             return SegmentOut(seq, mode, node, zones, path, *path[-1], CONTROLLER[mode])
-        after = route.edges[end] if end < len(route.edges) else None
+        after = next_edge(self.site, route, end)
         cmd = move_command(self.site, m.name, 0, edges, x, y, after)
         return SegmentOut(seq, mode, node, zones, cmd.path, cmd.x, cmd.y, cmd.yaw, CONTROLLER[mode])
 

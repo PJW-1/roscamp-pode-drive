@@ -1,7 +1,7 @@
 """Task 1: 테이블 · 키 · FK · 기본값 (설계 문서 4절)."""
 
 TABLES = {"account", "product", "stock_ledger", "orders", "order_item", "trip", "trip_item",
-          "status_history", "alert", "admin_action", "stock_close", "stock_count", "app_setting",
+          "status_history", "alert", "admin_action", "stock_close", "stock_count", "stock_count_history", "app_setting",
           "ws_event", "bridge_session", "trip_dispatch", "run_state"}
 
 

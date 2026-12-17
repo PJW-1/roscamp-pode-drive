@@ -319,8 +319,10 @@ def test_other_integrity_error_on_the_retry_alerts_and_keeps_the_status(pool, co
 def test_ship_is_allowed_during_a_close(pool, conn, seeded):
     p = seeded["products"]
     t = trip_of(seeded, conn, {"mentos": 2})
-    conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'MANUAL')",
-                 (seeded["account_id"],))
+    with conn.transaction():
+        conn.execute("select pg_advisory_xact_lock(7001)")     # 마감 시작은 7001 배타를 먼저 잡는다 (C-13)
+        conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'MANUAL')",
+                     (seeded["account_id"],))
     assert ship(pool, t, "SHIPPED", {"mentos": 2}) == APPLIED
     assert ship_rows(conn, t) == [(p["mentos"], -2, 18, None)]
     assert stock(conn, p["mentos"]) == 18
@@ -504,8 +506,10 @@ def test_outbound_error_mapping():
 
 
 def test_outbound_during_close_is_409(conn, seeded):
-    conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'MANUAL')",
-                 (seeded["account_id"],))
+    with conn.transaction():
+        conn.execute("select pg_advisory_xact_lock(7001)")     # 마감 시작은 7001 배타를 먼저 잡는다 (C-13)
+        conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'MANUAL')",
+                     (seeded["account_id"],))
     res = stock_mod.outbound(conn, out_req(seeded), KEY)
     assert (res.status, res.code) == (409, "CLOSING")
     assert ledger_rows(conn) == [] and stock(conn, seeded["products"]["mentos"]) == 20

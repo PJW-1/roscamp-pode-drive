@@ -1,4 +1,4 @@
-// ---- 가짜 데이터 장면 아홉 개 (설계 4.3). 화면마다 따로 돈다 ----
+// ---- 가짜 데이터 장면 (설계 4.3). 화면마다 따로 돈다 ----
 
 import { holdButtons } from "../admin/state.js";   // 접수 거절(409 ORDER_STATE)도 화면 버튼과 같은 5-1 표로
 
@@ -246,6 +246,44 @@ function recoveryAdmin() {
   return m;
 }
 
+// ---- testing: 시험 모드 · DEV, 로봇 여섯(TM-13 시험 화면). 출고 팔은 아직 정상 모드라 로봇이 거절 ----
+function testingAdmin() {
+  const m = adminModel(), d = m.data;
+  const withMode = (r, mode) => ({ ...r, mode, forced: [] });
+  d.robots = [
+    withMode(robot("pode1", "IDLE", "NONE", 86, 1.2, 0.8, ""), "TEST"),
+    withMode(robot("pode2", "IDLE", "NONE", 30, 2.4, 0.8, ""), "TEST"),
+    withMode(robot("pode3", "IDLE", "NONE", 92, 3.4, 0.8, ""), "TEST"),
+    withMode(robot("arm_left", "IDLE", "NONE", 0, 0, 0, "", "ARM"), "TEST"),
+    withMode(robot("arm_right", "IDLE", "NONE", 0, 0, 0, "", "ARM"), "TEST"),
+    withMode(robot("arm_ship", "IDLE", "NONE", 0, 0, 0, "", "ARM"), "NORMAL"),
+  ];
+  d.work_state = { system_mode: "TEST", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: true, close: null, switch: null };
+  return m;
+}
+// 시험 명령 흉내: 0.5초 뒤 결과와 로봇 줄. 로봇 모드가 TEST가 아니면 ROBOT_REJECTED(로봇 코드 NOT_TEST_MODE)
+function testingPost(ctx, path, body, key) {
+  const d = ctx.model.data, cmds = (ctx.scratch.cmds = ctx.scratch.cmds || {});
+  const r = d.robots.find(x => x.robot_id === body.robot_id);
+  if (!r) return reject(404, "UNKNOWN_ROBOT", "로봇 이름이 아님");
+  const command = path === "force" ? "force_input" : "charge_end";
+  const row = { request_id: key, command, target: r.robot_id, result: "SENT", reason: "", final_result: null };
+  cmds[key] = row;
+  ctx.after(500, () => {
+    const ok = r.mode === "TEST";
+    if (ok && path === "force") {
+      if (body.kind === "CLEAR") r.forced = body.key ? r.forced.filter(k => k !== body.key) : [];
+      else if (!r.forced.includes(body.key)) r.forced = [...r.forced, body.key];
+    }
+    const result = ok ? "ACCEPTED" : "REJECTED";
+    const reason = ok ? "" : "ROBOT_REJECTED", detail = ok ? "" : "NOT_TEST_MODE mode is NORMAL";
+    cmds[key] = { ...row, result, reason, final_result: result };
+    ctx.emit("command_result", { request_id: key, command, target: r.robot_id, result, reason, detail });
+    ctx.emit("robots", { robots: clone(d.robots) });
+  });
+  return reply(202, row);
+}
+
 // ---- 장면 표: views(어느 화면에서 도는가), init(view) → 모델, start(ctx), placeOrder(ctx, body, key) ----
 const normalStart = (ctx) => { if (ctx.view === "admin") adminLoop(ctx); };
 const normalOrder = (ctx, body) => acceptOrder(ctx, body).response;
@@ -334,6 +372,37 @@ export const SCENES = {
     start: () => {},
     placeOrder: async (ctx, body) => normalOrder(ctx, body),
     postCommand: async (ctx, command, body, key) => heldPost(ctx, command, body, key),
+    getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
+  },
+  // 운영 모드 전환 중(7회차 C-15): 정상 → 시험 ② 기다림(막는 운반 건 하나), 3초 뒤 ⑥ 확인 중 · 빠진 쪽 둘
+  switching: {
+    views: ["admin"],
+    role: "DEV",
+    init: () => {
+      const m = adminModel(), d = m.data, o = orderNo(2), t = tripNo(o, 1);
+      d.trips.push(trip(t, o, "FILLING", "pode1", [[1, 2, 1]]));
+      d.orders.push({ order_id: o, status: "FILLING", created_at: at("09:20"), items: [{ product_id: 1, qty: 2 }] });
+      d.work_state = { system_mode: "NORMAL", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: true, close: null,
+        switch: { phase: "WAITING", from: "NORMAL", to: "TEST", blocking: [{ trip_id: t, status: "FILLING", reason: null }],
+          paused_applied: true, cancellable: true, missing: [] } };
+      return m;
+    },
+    start: (ctx) => ctx.after(3000, () => {
+      const w = ctx.model.data.work_state;
+      w.system_mode = "TEST";
+      w.switch = { ...w.switch, phase: "CONFIRMING", blocking: [], cancellable: false, missing: ["central", "fleet"] };
+      ctx.emit("work_state", clone(w));
+    }),
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+  },
+  // 시험 화면(7회차 C-15 TM-13): 시험 모드 · DEV, 로봇 여섯. 강제 입력 · 해제 · 충전 끝내기
+  testing: {
+    views: ["admin"],
+    role: "DEV",
+    init: () => testingAdmin(),
+    start: () => {},
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+    postTest: async (ctx, path, body, key) => testingPost(ctx, path, body, key),
     getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
   },
   // 주문 · 운반 건 여러 개

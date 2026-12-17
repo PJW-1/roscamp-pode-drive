@@ -310,6 +310,61 @@ def test_the_rule_values_are_parameters(ros):
     assert keeper.rules.same_route_m == 0.1 and keeper.blocked_cost == 100
     assert keeper.costmap_timeout_s == 3.0
     assert keeper.rules.off_route_m == 0.30 and keeper.keep is True
+    assert keeper.timed is None  # 시간 조건은 기본 꺼짐
+
+
+def test_the_time_conditions_are_parameters(ros):
+    keeper, _, _ = ros(Parameter("timed", value=True), Parameter("hold_s", value=1.5),
+                       Parameter("memory_m", value=0.2))
+    timing = keeper.timed.timing
+    assert (timing.hold_s, timing.memory_m) == (1.5, 0.2)
+    assert keeper.timed.rules == keeper.rules
+
+
+def test_a_bad_time_value_stops_the_node():
+    rclpy.init()
+    try:
+        from pode_plan_keep.node import PlanKeep
+        with pytest.raises(ValueError, match="hold_s"):
+            PlanKeep(parameter_overrides=[Parameter("timed", value=True),
+                                          Parameter("hold_s", value=-1.0)])
+    finally:
+        rclpy.try_shutdown()
+
+
+def test_timed_holds_a_short_block_then_changes(ros):
+    keeper, fake, client = ros(Parameter("timed", value=True), Parameter("hold_s", value=0.6))
+    fake.costmap(keeper, {(0.51, 0.01): 99})
+    fake.plans.extend([EAST, NORTH, NORTH, NORTH])
+    ask(client)
+    _, result = ask(client)  # 막힘을 처음 봄: 지켜 둔 길
+    assert points_of(result.path) == rounded(EAST)
+    time.sleep(0.7)  # hold_s를 넘김
+    _, result = ask(client)
+    assert points_of(result.path) == rounded(NORTH)
+    _, result = ask(client)  # 같은 길
+    assert points_of(result.path) == rounded(NORTH)
+
+
+def test_timed_does_not_go_back_through_a_spot_that_was_blocked(ros):
+    keeper, fake, client = ros(Parameter("timed", value=True), Parameter("hold_s", value=0.0))
+    fake.costmap(keeper, {(0.51, 0.01): 99})
+    fake.plans.extend([EAST, NORTH, EAST])
+    ask(client)
+    _, result = ask(client)  # hold 0: 바로 바꿈
+    assert points_of(result.path) == rounded(NORTH)
+    fake.costmap(keeper)  # 깜빡임이 꺼져 EAST가 더 짧은 길로 다시 나옴
+    _, result = ask(client)
+    assert points_of(result.path) == rounded(NORTH)
+
+
+def test_a_change_counts_only_when_answered_and_a_failure_forgets_it(ros):
+    from pode_plan_keep.route import BLOCKED, OTHER
+    keeper, _, _ = ros(Parameter("timed", value=True))
+    keeper._remember(as_path(EAST), GOAL, (OTHER, BLOCKED, [(0.0, 0.0), (1.0, 0.0)]))
+    assert keeper.timed.left_rest((0.0, 0.0), keeper._now()) is not None
+    keeper._remember(None, None)  # planner 실패 · 오류: 지켜 둔 길과 함께 잊는다
+    assert keeper.timed.left_rest((0.0, 0.0), keeper._now()) is None
 
 
 def test_one_process_can_host_a_node_for_every_robot():

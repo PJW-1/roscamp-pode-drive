@@ -24,6 +24,7 @@ class Route:
     stale: bool = False
     turn: bool = False
     standby: bool = False
+    face: str = ""  # 끝 노드에서 이 도크의 앞 자리 방향(마커 쪽)을 보고 선다(청소 로봇 집 칸 도킹)
 
     @property
     def finished(self) -> bool:
@@ -134,6 +135,13 @@ def _line(edges, x: float, y: float) -> tuple[list, list]:
 
 
 # ---- 이동 명령과 물러나기 명령 만들기 ----
+def next_edge(site, route, end: int):
+    """보낼 조각 다음 구간. 길 끝이면 face 도크의 도킹 구간(끝 방향만 정한다)."""
+    if end < len(route.edges):
+        return route.edges[end]
+    return site.dock_ins.get(route.face) if route.face else None
+
+
 # 다음이 도킹 구간이면 앞 자리에서 마커를 보는 방향 (S7-2)
 def front_yaw(site, after) -> float | None:
     if after is None or after.mode != DOCK_IN:

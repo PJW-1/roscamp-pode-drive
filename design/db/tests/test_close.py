@@ -1,10 +1,11 @@
 """Task 5: 마감 실사 · 확정 검사 · 대기 주문 재확인 (설계 문서 5절 "마감")."""
 import datetime as dt
+from pathlib import Path
 
 import psycopg
 import pytest
 
-from helpers import (confirm_close, ledger, make_account, make_order, make_product, open_counting,
+from helpers import (cancel_close, confirm_close, ledger, lock_7001, make_account, make_order, make_product, open_counting,
                      set_trip_status, start_close)
 
 
@@ -24,8 +25,16 @@ def _count(conn, close_id, pid, acc, counted, book=None, reason=None):
 
 
 def _confirm(conn, close_id, acc):
-    conn.execute("update stock_close set status = 'CONFIRMED', finished_at = now(), finished_by = %s "
-                 "where close_id = %s", (acc, close_id))
+    with conn.transaction():
+        lock_7001(conn)
+        conn.execute("update stock_close set status = 'CONFIRMED', finished_at = now(), finished_by = %s "
+                     "where close_id = %s", (acc, close_id))
+
+
+def _open_counting_sql(conn, close_id):
+    with conn.transaction():
+        lock_7001(conn)
+        conn.execute("update stock_close set counting_started_at = now() where close_id = %s", (close_id,))
 
 
 def test_insert_only_in_progress(conn, acc):
@@ -36,7 +45,7 @@ def test_insert_only_in_progress(conn, acc):
 def test_counting_needs_hold_ack(conn, acc):
     cid = start_close(conn, acc)
     with raises_msg("배정 보류 반영 전"):
-        conn.execute("update stock_close set counting_started_at = now() where close_id = %s", (cid,))
+        _open_counting_sql(conn, cid)
 
 
 def test_counting_needs_no_in_flight(conn, acc):
@@ -46,17 +55,19 @@ def test_counting_needs_no_in_flight(conn, acc):
     cid = start_close(conn, acc)
     conn.execute("update stock_close set hold_acked_at = now() where close_id = %s", (cid,))
     with raises_msg("진행 중 운반 건이 남음"):
-        conn.execute("update stock_close set counting_started_at = now() where close_id = %s", (cid,))
+        _open_counting_sql(conn, cid)
 
 
-def test_counting_waits_for_started_split_order(conn, acc):
+def test_split_order_receive_does_not_block_counting(conn, acc):
+    # 시작된 나뉜 주문의 남은 RECEIVED는 정지 중 묶이지 않으므로 실사를 막지 않는다 (C-15)
     pid = make_product(conn, "cider", 9)
     _, (t1, _t2) = make_order(conn, acc, [{pid: 4}, {pid: 1}])
     set_trip_status(conn, t1, "SHIPPED")
     cid = start_close(conn, acc)
     conn.execute("update stock_close set hold_acked_at = now() where close_id = %s", (cid,))
-    with raises_msg("진행 중 운반 건이 남음"):
-        conn.execute("update stock_close set counting_started_at = now() where close_id = %s", (cid,))
+    _open_counting_sql(conn, cid)
+    assert conn.execute("select counting_started_at is not null from stock_close where close_id = %s",
+                        (cid,)).fetchone()[0]
 
 
 def test_count_rows_only_after_counting_opens(conn, acc):
@@ -84,15 +95,6 @@ def test_confirm_requires_row_for_new_product(conn, acc):
     open_counting(conn, cid)
     _count(conn, cid, p1, acc, 5, 5)
     with raises_msg("실사하지 않은 상품이 있음"):
-        _confirm(conn, cid, acc)
-
-
-def test_confirm_requires_book_qty(conn, acc):
-    p1 = make_product(conn, "cider", 5)
-    cid = start_close(conn, acc)
-    open_counting(conn, cid)
-    _count(conn, cid, p1, acc, 5)
-    with raises_msg("장부 수량이 없는 행이 있음"):
         _confirm(conn, cid, acc)
 
 
@@ -124,7 +126,7 @@ def test_test_run_reason_only_for_ops_resume(conn, acc):
     open_counting(conn, cid)
     with raises_msg("시험 영향은 운영 재개 마감에서만"):
         _count(conn, cid, p1, acc, 9, 10, "TEST_RUN")
-    conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (cid,))
+    cancel_close(conn, cid)
     ops = start_close(conn, acc, "OPS_RESUME")
     open_counting(conn, ops)
     _count(conn, ops, p1, acc, 9, 10, "TEST_RUN")
@@ -230,6 +232,121 @@ def test_cancelled_close_cannot_be_confirmed(conn, acc):
     cid = _counting_close(conn, acc)
     conn.execute("insert into stock_count (close_id, product_id, account_id, counted_qty, book_qty) "
                  "select %s, product_id, %s, stock_qty, stock_qty from product", (cid, acc))
-    conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (cid,))
+    cancel_close(conn, cid)
     with raises_msg("끝난 마감은 바꿀 수 없음"):
         _confirm(conn, cid, acc)
+
+
+# --- 7회차 C-13: 잠금 확인 · 재배정 대기 · book_qty 찍기 · 이력 표 ---
+
+def test_transitions_require_lock_7001(conn, acc):
+    make_product(conn, "cider", 5)
+    with raises_msg("배타 잠금"):                                   # 시작
+        conn.execute("insert into stock_close (started_by) values (%s)", (acc,))
+    cid = start_close(conn, acc)
+    conn.execute("update stock_close set hold_acked_at = now() where close_id = %s", (cid,))
+    with raises_msg("배타 잠금"):                                   # 실사 열기
+        conn.execute("update stock_close set counting_started_at = now() where close_id = %s", (cid,))
+    _open_counting_sql(conn, cid)
+    conn.execute("insert into stock_count (close_id, product_id, account_id, counted_qty) "
+                 "select %s, product_id, %s, stock_qty from product", (cid, acc))
+    with raises_msg("배타 잠금"):                                   # 확정
+        conn.execute("update stock_close set status = 'CONFIRMED', finished_at = now(), finished_by = %s "
+                     "where close_id = %s", (acc, cid))
+    with raises_msg("배타 잠금"):                                   # 취소
+        conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (cid,))
+    with conn.transaction():                                        # 잠금을 잡으면 통과
+        lock_7001(conn)
+        conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (cid,))
+
+
+def test_ack_only_updates_need_no_lock(conn, acc):
+    cid = start_close(conn, acc)
+    conn.execute("update stock_close set hold_acked_at = now() where close_id = %s", (cid,))
+    confirm_close(conn, cid, acc)
+    conn.execute("update stock_close set release_acked_at = now() where close_id = %s", (cid,))
+
+
+def _reassign_wait_trip(conn, acc, placed):
+    pid = make_product(conn, "cider", 5)
+    _, (tid,) = make_order(conn, acc, [{pid: 2}])
+    set_trip_status(conn, tid, "FILLING_PAUSE", placed={pid: placed})
+    return pid, tid
+
+
+def test_reassign_wait_zero_placed_does_not_block(conn, acc):
+    _reassign_wait_trip(conn, acc, 0)
+    cid = start_close(conn, acc)
+    conn.execute("update stock_close set hold_acked_at = now() where close_id = %s", (cid,))
+    _open_counting_sql(conn, cid)
+    conn.execute("insert into stock_count (close_id, product_id, account_id, counted_qty) "
+                 "select %s, product_id, %s, stock_qty from product", (cid, acc))
+    _confirm(conn, cid, acc)
+
+
+def test_reassign_wait_with_placed_blocks(conn, acc):
+    _reassign_wait_trip(conn, acc, 1)
+    cid = start_close(conn, acc)
+    conn.execute("update stock_close set hold_acked_at = now() where close_id = %s", (cid,))
+    with raises_msg("진행 중 운반 건이 남음"):
+        _open_counting_sql(conn, cid)
+
+
+def test_book_qty_stamped_on_save_ignoring_app_value(conn, acc):
+    p1 = make_product(conn, "cider", 7)
+    cid = _counting_close(conn, acc)
+    conn.execute("insert into stock_count (close_id, product_id, account_id, counted_qty, book_qty, in_transit_qty) "
+                 "values (%s, %s, %s, 7, 999, 5)", (cid, p1, acc))
+    assert conn.execute("select book_qty, in_transit_qty, diff_qty from stock_count where close_id = %s",
+                        (cid,)).fetchone() == (7, 0, 0)
+
+
+def test_book_qty_restamped_on_same_count(conn, acc):
+    p1 = make_product(conn, "cider", 7)
+    cid = _counting_close(conn, acc)
+    _count(conn, cid, p1, acc, 7)
+    _bump_stock(conn, p1, -2)                                       # 그 사이 재고가 바뀜 (늦은 출고)
+    conn.execute("update stock_count set counted_qty = 7 where close_id = %s and product_id = %s", (cid, p1))
+    assert conn.execute("select book_qty from stock_count where close_id = %s", (cid,)).fetchone()[0] == 5
+
+
+def test_book_qty_kept_on_reason_only_update(conn, acc):
+    p1 = make_product(conn, "cider", 7)
+    cid = _counting_close(conn, acc)
+    _count(conn, cid, p1, acc, 6, None, "LOST")
+    _bump_stock(conn, p1, -2)
+    conn.execute("update stock_count set reason = 'COUNT_DIFF', book_qty = 999 where close_id = %s", (cid,))
+    assert conn.execute("select book_qty, reason from stock_count where close_id = %s",
+                        (cid,)).fetchone() == (7, "COUNT_DIFF")
+
+
+def _bump_stock(conn, pid, delta):
+    _, (tid,) = make_order(conn, make_account(conn), [{pid: abs(delta)}])
+    ledger(conn, pid, "SHIP", delta, trip_id=tid)
+
+
+def test_history_request_product_unique(conn, acc):
+    p1 = make_product(conn, "cider", 7)
+    cid = _counting_close(conn, acc)
+    _count(conn, cid, p1, acc, 7)
+    count_id = conn.execute("select count_id from stock_count where close_id = %s", (cid,)).fetchone()[0]
+    sql = ("insert into stock_count_history (count_id, close_id, product_id, counted_qty, book_qty, account_id, "
+           "request_id) values (%s, %s, %s, 7, 7, %s, 'req-1')")
+    conn.execute(sql, (count_id, cid, p1, acc))
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        conn.execute(sql, (count_id, cid, p1, acc))
+
+
+def test_admin_action_new_values(conn, acc):
+    for action in ("CLOSE_COUNTING", "ALERT_RESOLVE"):
+        conn.execute("insert into admin_action (account_id, action, result) values (%s, %s, 'LOCAL')", (acc, action))
+
+
+C13_MIGRATE = Path(__file__).resolve().parents[1] / "migrate" / "2026-12-16-c13-close.sql"
+
+
+def test_c13_migration_applies_twice_on_current_schema(conn):
+    sql = C13_MIGRATE.read_text(encoding="utf-8")
+    conn.execute(sql)
+    conn.execute(sql)
+    assert conn.execute("select count(*) from run_state").fetchone()[0] == 1

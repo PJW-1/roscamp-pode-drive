@@ -44,7 +44,8 @@ class PodeReport:
             state = RobotState.STATE_ESTOP  # 비상정지: 강제 ERROR보다 먼저
         elif error is not None:
             state = RobotState.STATE_ERROR  # 강제 ERROR: 지우면 풀린다
-        elif busy and goal.kind == "move" and self._recovery.recovering:
+        elif busy and goal.kind == "move" and (self._recovery.recovering or (
+                goal.nav is not None and self._no_plan.reports)):
             state = RobotState.STATE_RECOVERING  # 명세 8번: LOCALIZING 다음
         elif self._recovery.blocked or (busy and goal.blocked(t)):
             state = RobotState.STATE_BLOCKED
@@ -57,6 +58,7 @@ class PodeReport:
         self._reports.push(t, RobotState(
             robot_id=self.robot_id, pose=Pose2D(x=x, y=y, theta=self._motion.yaw),
             battery=battery, state=state,
+            local_yield=(self._no_plan.reports if state == RobotState.STATE_RECOVERING else ""),
             current_goal=goal.target_id if busy else "", **self._admin_fields(),
             detail=f"FORCED {error}" if error is not None else "",
             stamp=self.get_clock().now().to_msg()))

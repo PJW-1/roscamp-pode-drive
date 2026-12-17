@@ -5,6 +5,8 @@
 # 도킹 대역을 PC에서 돌리면 DOCK_STUB=1 start.sh ...  (pode_fsm Dock 서버를 /<ns>/dock_fsm으로 비킨다)
 # 고정 경로 충돌 검사는 기본 꺼짐(시뮬과 같다). 켜 두려면 FIXED_LINE_CHECK=1 start.sh ...
 # Nav2 goal 길 유지 노드(해결안 A)는 기본 켬. 끄려면 PLAN_KEEP=0 start.sh ...
+# 길 유지 시간 조건(D24 안 ①, 막힘 hold_s · 되돌아감 return_s · 막힌 자리 memory_s)은 기본 꺼짐.
+#   켜려면 KEEP_TIMED=1 start.sh ...  (PLAN_KEEP=0과 함께 주면 거절. docs/keeper_timed_1214/)
 # 시작 자리 확인(loc_trust)은 기본 켬. 끄려면 LOC_TRUST=0 start.sh ...
 # 비상정지(/safety/estop)를 따르게 하려면 ESTOP_REQUIRED=1 start.sh ... (estop 노드가 있어야 움직인다)
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
@@ -18,6 +20,19 @@
 #   12-10 도구가 넘기는 MPPI_A3=g는 NAV_CTL=a3g와 같다(둘을 함께 주면 거절)
 #   전역 계획기는 NAV_PLANNER=navfn|smac2d start.sh ...  (smac2d는 운반 로봇만, nav2_smac_planner가 깔려 있어야)
 #   local costmap 팽창은 LOCAL_INFLATION=<cost_scaling_factor>,<inflation_radius> start.sh ...  (예: 100,0.0875)
+#   통로 먼저는 AISLE_FIRST=1 start.sh ...  (운반 로봇만. 전역 장애물 층을 끈 채 통로로 가 보고 막히면 켠다.
+#   pode_aisle_first가 깔려 있어야. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+#   통로 가운데 맞추기는 RPP_CENTER=1 start.sh ...  (운반 로봇만, 기본 끔. 좁은 통로에서 고정 경로 RPP가
+#   라이다로 잰 양쪽 벽 가운데로 달린다. pode_rpp_center가 깔려 있어야. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+# joint_state_publisher 끄기는 NO_JSP=1 start.sh ...  (joint_state_publisher:=false. 바퀴 · 캐스터 프레임 4개만 빠진다.
+#   청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
+# bringup 관절 상태 돌리기는 NO_JSP=1 NO_JOINT_STATES=1 start.sh ...  (bringup_joint_states:=false. 빈 tf가 사라진다.
+#   NO_JSP=1일 때만 받는다)
+# CPU 줄이기(모두 기본 끔): POSE_RELAY=1(자세 중계, pode_pose_relay), FSM_LEAN=1(pode_fsm 타이머 하나로),
+#   WATCHDOG_CPP=1(cmd_vel 감시 C++ 판, pode_cmd_watchdog), NAV_LEAN=1(Nav2 bond 배달 줄이기). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다
+# 길 만들기 실패 재시도는 PLAN_FAIL_RETRY=1 start.sh ...  (기본 끔, 운반 로봇만. Nav2가 길을 못 만들면 선 칸이 막혔을 때
+#   0.10 m 물러나고, 아니면 3 s 기다렸다 다시 짠다(최대 3번). CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+# stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -35,7 +50,8 @@ if [ -n "$nomo" ]; then
   [ -z "${PEER_ROBOTS:-}" ] || { echo "NO_MOTION=1 does not take PEER_ROBOTS (no Nav2, no wheels)"; exit 2; }
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP CLEANER MPPI; do
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -82,6 +98,15 @@ case $keep in
   1) keep=true ;;
   *) echo "bad PLAN_KEEP: use 0 (or unset/1)"; exit 2 ;;
 esac
+# KEEP_TIMED는 1이면 켜고, 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+ktimed=${KEEP_TIMED:-0}
+case $ktimed in
+  0) ktimed= ;;
+  1) ktimed=true ;;
+  *) echo "bad KEEP_TIMED: use 1 (or unset/0)"; exit 2 ;;
+esac
+[ -z "$ktimed" ] || [ "$keep" = true ] ||
+  { echo "KEEP_TIMED=1 needs PLAN_KEEP on (unset or 1)"; exit 2; }
 # LOC_TRUST는 0이면 끄고(loc_trust:=false), 비었거나 1이면 launch 기본(켬). 그 밖의 값은 거절한다
 loc=${LOC_TRUST:-1}
 case $loc in
@@ -110,6 +135,64 @@ case $mppi in
   1) mppi=true ;;
   *) echo "bad MPPI: use 1 (or unset/0)"; exit 2 ;;
 esac
+# AISLE_FIRST는 1이면 통로 먼저(aisle_first:=true), 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+aisle=${AISLE_FIRST:-0}
+case $aisle in
+  0) aisle= ;;
+  1) aisle=true ;;
+  *) echo "bad AISLE_FIRST: use 1 (or unset/0)"; exit 2 ;;
+esac
+# RPP_CENTER는 1이면 통로 가운데 맞추기(rpp_center:=true), 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+center=${RPP_CENTER:-0}
+case $center in
+  0) center= ;;
+  1) center=true ;;
+  *) echo "bad RPP_CENTER: use 1 (or unset/0)"; exit 2 ;;
+esac
+# NO_JSP는 1이면 joint_state_publisher를 빼고(joint_state_publisher:=false), 비었거나 0이면 그대로. 그 밖의 값은 거절한다
+nojsp=${NO_JSP:-0}
+case $nojsp in
+  0) nojsp= ;;
+  1) nojsp=false ;;
+  *) echo "bad NO_JSP: use 1 (or unset/0)"; exit 2 ;;
+esac
+# NO_JOINT_STATES는 1이면 bringup의 joint_states를 안 듣는 이름으로(bringup_joint_states:=false), 비었거나 0이면 그대로
+nojs=${NO_JOINT_STATES:-0}
+case $nojs in
+  0) nojs= ;;
+  1) nojs=false ;;
+  *) echo "bad NO_JOINT_STATES: use 1 (or unset/0)"; exit 2 ;;
+esac
+if [ -n "$nojs" ] && [ -z "$nojsp" ]; then
+  echo "NO_JOINT_STATES=1 needs NO_JSP=1 (the maker launch cannot be remapped alone)"; exit 2
+fi
+# CPU 줄이기 스위치: 1이면 launch 인자를 더하고, 비었거나 0이면 그대로. 그 밖의 값은 거절한다
+lean= leanpkg=
+lean_on() {  # NAME VALUE ARG [PACKAGE/실행 파일]
+  case $2 in
+    0) ;;
+    1) lean+=" $3"; [ -z "${4:-}" ] || leanpkg+=" $1:$4" ;;
+    *) echo "bad $1: use 1 (or unset/0)"; exit 2 ;;
+  esac
+}
+lean_on POSE_RELAY "${POSE_RELAY:-0}" pose_relay:=true pode_pose_relay/pose_relay
+lean_on FSM_LEAN "${FSM_LEAN:-0}" lean_timers:=true
+lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog/cmd_watchdog
+lean_on NAV_LEAN "${NAV_LEAN:-0}" nav_lean:=true
+[ -z "$ktimed" ] || lean+=" plan_keep_timed:=true"
+# 길 만들기 실패 재시도도 launch 인자 하나만 더한다
+lean_on PLAN_FAIL_RETRY "${PLAN_FAIL_RETRY:-0}" plan_fail_retry:=true
+if [ "${PLAN_FAIL_RETRY:-}" = 1 ] && [ -n "$wall" ]; then
+  echo "PLAN_FAIL_RETRY=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
+# 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
+if [ -n "$aisle" ] && [ -n "$wall" ]; then
+  echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
+# 청소 로봇은 일부러 가운데가 아닌 줄을 달린다
+if [ -n "$center" ] && [ -n "$wall" ]; then
+  echo "RPP_CENTER=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
 # 청소 로봇은 Nav2 goal로 달리지 않아 잴 것이 없다
 if [ -n "$mppi" ] && [ -n "$wall" ]; then
   echo "MPPI=1 does not take CLEANER=1 (the cleaner drives no Nav2 goal)"; exit 2
@@ -183,13 +266,56 @@ if [ "$navctl" = tb ]; then
   [ -n "$tbpkg" ] || { echo "NAV_CTL=tb needs pode_turn_band built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select pode_turn_band); not started. Use NAV_CTL=a3g instead"; exit 1; }
 fi
+# 통로 먼저는 pode_aisle_first가 이 로봇에 빌드돼 있어야 한다(deploy.sh가 보냄). 없으면 launch 전에 멈춘다
+if [ -n "$aisle" ]; then
+  afpkg=
+  IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+  for p in "${prefixes[@]}"; do [ -f "$p/share/pode_aisle_first/package.xml" ] && afpkg=$p; done
+  [ -n "$afpkg" ] || { echo "AISLE_FIRST=1 needs pode_aisle_first built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select pode_aisle_first); not started. Use AISLE_FIRST=0 instead"; exit 1; }
+fi
+# 통로 가운데 맞추기는 pode_rpp_center가 이 로봇에 빌드돼 있어야 한다(deploy.sh가 보냄). 없으면 launch 전에 멈춘다
+if [ -n "$center" ]; then
+  rcpkg=
+  IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+  for p in "${prefixes[@]}"; do [ -f "$p/share/pode_rpp_center/package.xml" ] && rcpkg=$p; done
+  [ -n "$rcpkg" ] || { echo "RPP_CENTER=1 needs pode_rpp_center built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select pode_rpp_center); not started. Use RPP_CENTER=0 instead"; exit 1; }
+fi
+# CPU 줄이기용 패키지도 빌드돼 있어야 한다. 없으면 launch 전에 멈춘다
+IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+for need in $leanpkg; do
+  found= exe=${need#*:} pkg=${need#*:}; pkg=${pkg%/*}
+  for p in "${prefixes[@]}"; do [ -x "$p/lib/$exe" ] && found=1; done
+  [ -n "$found" ] || { echo "${need%%:*}=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select $pkg); not started"; exit 1; }
+done
+# 내린 바로 뒤에 다시 띄우면 launch가 Nav2 컨테이너를 못 찾아 노드가 하나도 안 실리는 일이 있다
+# (12-15 pode2: 쉼 0 s 8번 중 4번, 40 s 쉼 6번 모두 뜸. results/2026-12-15/perf_step3/raw/ds_start_rest.csv).
+# stop.sh가 실제로 내렸을 때 남긴 시각(logs/stopped_at)에서 START_REST_S(기본 40 s, 0이면 안 기다림)가 지나지 않았으면 남은 만큼 기다린다.
+# 기다리는 동안 정지 기록(logs/estop.log)이 늘면 출발하지 않는다(robots.sh stop이 다녀간 것)
+rest=${START_REST_S:-40}
+[[ $rest =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad START_REST_S: use whole seconds (0 = no wait)"; exit 2; }
+st=$(cat logs/stopped_at 2>/dev/null)
+if [ "$rest" -gt 0 ] && [[ $st =~ ^[0-9]+$ ]]; then
+  since=$(( $(date +%s) - st ))
+  if [ "$since" -ge 0 ] && [ "$since" -lt "$rest" ]; then
+    echo "last stop was ${since}s ago: waiting $((rest - since))s before launch (START_REST_S=$rest)"
+    e0=$(stat -c %s logs/estop.log 2>/dev/null || echo 0)
+    while [ $(( $(date +%s) - st )) -lt "$rest" ]; do
+      sleep 1
+      [ "$(stat -c %s logs/estop.log 2>/dev/null || echo 0)" = "$e0" ] \
+        || { echo "a stop was recorded while waiting: not started"; exit 3; }
+    done
+  fi
+fi
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
 # launch에는 잠금 fd를 넘기지 않는다
 setsid bash -c 'echo $$ > logs/launch.pid
   if [ -n "$7" ]; then
     exec ros2 launch pode_fsm pode_fsm.launch.py namespace:="$1" no_motion:=true \
-      initial_x:="$2" initial_y:="$3" initial_yaw:="$4" estop_required:="${13:-false}"
+      initial_x:="$2" initial_y:="$3" initial_yaw:="$4" estop_required:="${18:-false}"
   fi
   extra=(); [ -z "$5" ] || extra=(peer_obstacles:=true peer_robots:="$5")
   [ -z "$6" ] || extra+=(dock_aside:=true)
@@ -198,10 +324,15 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${10}" ] || extra+=(mppi_timed:=true)
   [ -z "${11}" ] || extra+=(loc_trust:="${11}")
   [ -z "${12}" ] || extra+=(goal_controller:="${12}")
-  [ -z "${13}" ] || extra+=(estop_required:="${13}")
+  [ -z "${13}" ] || extra+=(aisle_first:=true)
+  [ -z "${14}" ] || extra+=(joint_state_publisher:="${14}")
+  [ -z "${15}" ] || extra+=(bringup_joint_states:="${15}")
+  extra+=(${16})
+  [ -z "${17}" ] || extra+=(rpp_center:=true)
+  [ -z "${18}" ] || extra+=(estop_required:="${18}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$wall" "$mppi" "$loc" "$goal" "$estop" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" "$lean" "$center" "$estop" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
@@ -223,5 +354,10 @@ if [ -n "$nomo" ]; then
 else
   echo "started (speed $speed m/s, group $(cat logs/launch.pid)), log $PWD/$log"
   [ -z "$goal" ] || echo "nav ctl $navctl: Nav2 goals start with $goal (FollowPathGoal stays selectable)"
+  [ -z "$aisle" ] || echo "aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)"
+  [ -z "$center" ] || echo "rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)"
+  [ -z "$nojsp" ] || echo "no joint_state_publisher: bringup without it (wheel and caster frames are not published)"
+  [ -z "$nojs" ] || echo "bringup joint_states moved to an unused name (no empty tf)"
+  [ -z "$lean" ] || echo "cpu lean on:$lean"
   [ "$navctl" != tb ] || echo "nav ctl tb: FollowPathMPPI_G_settle_A3_e_f_g is loaded too; switch back with the controller selector topic"
 fi

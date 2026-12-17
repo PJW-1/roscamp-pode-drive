@@ -11,6 +11,13 @@ def _yaml_params():
         return yaml.safe_load(f)["/**"]["ros__parameters"]
 
 
+# 실물 판 값(팀 79f79e86d). 코드 기본값은 그대로 두고 dock.yaml로만 넘긴다
+SITE_VALUES = {
+    "dock_markers": ["WORK:1", "OUTBOUND:3", "P-1:2", "P-2:2", "P-3:2"],
+    "approach_forward_front_m": 0.13,
+}
+
+
 def test_yaml_matches_params_table():
     values = _yaml_params()
     defaults = param_defaults()
@@ -18,8 +25,11 @@ def test_yaml_matches_params_table():
     for name, default in defaults.items():
         # ROS는 int와 float를 다른 형으로 본다. 같은 형이어야 노드가 뜬다
         assert type(values[name]) is type(default), name
-        assert values[name] == default, name
+        assert values[name] == SITE_VALUES.get(name, default), name
     DockParams(**values)
+    parse_dock_markers(values["dock_markers"])
+    # 코드 기본값은 #67 그대로
+    assert defaults["dock_markers"] == [] and defaults["approach_forward_front_m"] == 0.10
 
 
 def test_safety_values_are_not_loosened():

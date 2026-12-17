@@ -57,6 +57,20 @@ def test_columns_match_v_in_flight(conn):
         [r[0] for r in conn.execute(cols, ("v_in_flight",))]
 
 
+def test_v_reassign_wait_rule(conn):
+    # 재배정 대기 = 로봇 없는 FILLING_PAUSE + 담은 수 0. 다른 세 줄은 뷰에 나오지 않는다
+    acc, pid = _setup(conn)
+    rows = {}
+    for name, status, robot, placed in [("with_robot", "FILLING_PAUSE", True, 0), ("empty_zero", "FILLING_PAUSE", False, 0),
+                                        ("empty_one", "FILLING_PAUSE", False, 1), ("other", "FILLING", False, 0)]:
+        _, (tid,) = make_order(conn, acc, [{pid: 2}])
+        set_trip_status(conn, tid, status, placed={pid: placed} if placed else None)
+        if robot:
+            conn.execute("update trip set robot_id = 'Pode-1' where trip_id = %s", (tid,))
+        rows[name] = tid
+    assert {r[0] for r in conn.execute("select trip_id from v_reassign_wait")} == {rows["empty_zero"]}
+
+
 # 이미 있는 DB에 뷰를 더하는 마이그레이션 (C-15). 뷰가 없던 DB에서 만들고, 두 번 돌려도 된다
 MIGRATE = Path(__file__).resolve().parents[1] / "migrate" / "2026-12-10-c15-close-blocking.sql"
 
