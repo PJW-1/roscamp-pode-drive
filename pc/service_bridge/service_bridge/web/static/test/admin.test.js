@@ -4,12 +4,12 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, outboundAllowed,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, ledgerHidden, ledgerCells, confirmCountsOf, outboundAllowed,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   isolationZones, testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "../admin/state.js";
-import { alertTimeText, pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
+import { alertTimeText, LEDGER_TYPE_TEXT, LEDGER_REASON_TEXT, LEDGER_TEXT, pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
   SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
   CONFIRM_CLEAR_UNKNOWN, ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -1665,4 +1665,33 @@ test("close: outboundAllowed", () => {
   eq(outboundAllowed(st("COUNTING")), false);
   eq(outboundAllowed(st("CONFIRMED")), true);
   eq(outboundAllowed(st("CANCELLED")), true);
+});
+
+test("ledger: ledgerCells", () => {
+  const now = new Date(2026, 11, 16, 20, 0, 0);
+  const at = new Date(2026, 11, 16, 19, 24, 12).toISOString();
+  const row = (o) => ({ created_at: at, entry_type: "INBOUND", change_qty: 3, qty_after: 11, reason: null, note: null, actor: null, trip_id: null, close_id: null, ...o });
+  const c = ledgerCells(row({}), false, now);
+  eq(c.length, 8);
+  eq(c[0], alertTimeText(at, now));
+  eq(["INBOUND", "OUTBOUND", "SHIP", "CLOSE_ADJUST", "SPOT_ADJUST"].map(t => ledgerCells(row({ entry_type: t }), false, now)[1]),
+    ["입고", "반출", "주문 출고", "마감 조정", "수시 조정"]);
+  eq([3, -1, 0].map(d => ledgerCells(row({ change_qty: d }), false, now)[2]), ["+3", "−1", "0"]);
+  eq(c[3], "11"); eq(ledgerCells(row({}), true, now)[3], "가림");
+  const reason = (o) => ledgerCells(row(o), false, now)[4];
+  eq(reason({ reason: "OTHER", note: "상자 아래" }), "기타: 상자 아래");
+  eq(reason({ reason: "LOST" }), "분실");
+  eq(reason({ note: "모자람 1" }), "모자람 1");
+  eq(reason({}), "—"); eq(reason({ reason: "XYZ" }), "XYZ");
+  eq(ledgerCells(row({ entry_type: "SHIP", trip_id: "O-1-1" }), false, now).slice(5, 7), ["자동", "O-1-1"]);
+  eq(ledgerCells(row({ actor: "관리자" }), false, now).slice(5, 7), ["관리자", "—"]);
+  eq(ledgerCells(row({}), false, now)[5], "—");
+  eq([5, null].map(n => ledgerCells(row({ close_id: n }), false, now)[7]), ["마감 5", "—"]);
+});
+
+test("ledger: ledgerHidden", () => {
+  eq(ledgerHidden({ close: null }, true), false);
+  eq(ledgerHidden({ close: { phase: "COUNTING" } }, true), true);
+  eq(ledgerHidden({ close: { phase: "WAITING" } }, true), false);
+  eq(ledgerHidden({ close: null }, false), true);
 });

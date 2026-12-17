@@ -267,3 +267,11 @@ test("words: 재고 반출 창 글에 DB 없음", () => {
   walk(words.OUTBOUND_TEXT); walk(words.MARK_MISSING_TEXT);
   for (const t of strs) ok(!/DB/.test(t), t);
 });
+
+test("words: 재고 이력 글에 DB · central 없음", () => {
+  const strs = [];
+  const walk = (v) => { if (typeof v === "string") strs.push(v); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
+  walk(words.LEDGER_TYPE_TEXT); walk(words.LEDGER_REASON_TEXT); walk(words.LEDGER_TEXT);
+  ok(strs.length > 20);
+  for (const t of strs) ok(!/DB|central/.test(t), t);
+});
