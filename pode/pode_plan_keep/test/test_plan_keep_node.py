@@ -79,6 +79,7 @@ class FakePlanner:
     def __init__(self, node):
         group = ReentrantCallbackGroup()
         self.plans, self.canceled, self.heading_z = deque(), 0, 0.0
+        self.asked = []  # 요청마다의 planner_id
         self.server = ActionServer(node, ComputePathToPose, "compute_path_to_pose", self._plan,
                                    cancel_callback=lambda _: CancelResponse.ACCEPT,
                                    callback_group=group)
@@ -102,6 +103,7 @@ class FakePlanner:
             time.sleep(0.01)
 
     def _plan(self, handle):
+        self.asked.append(handle.request.planner_id)
         plan = self.plans.popleft()
         result = ComputePathToPose.Result()
         if plan == "hang":
@@ -356,6 +358,81 @@ def test_timed_does_not_go_back_through_a_spot_that_was_blocked(ros):
     fake.costmap(keeper)  # 깜빡임이 꺼져 EAST가 더 짧은 길로 다시 나옴
     _, result = ask(client)
     assert points_of(result.path) == rounded(NORTH)
+
+
+# ---- 막혔을 때만 부르는 계획기(block_planner) ----
+AROUND = line((0.0, 0.0), (0.0, 0.3), (1.0, 0.3), GOAL)
+BLOCK = Parameter("block_planner", value="Lattice")
+
+
+def blocked_then(ros, *plans, hold=0.0):
+    """EAST를 지키다가 막힌 뒤의 첫 요청까지 보낸다."""
+    keeper, fake, client = ros(Parameter("timed", value=True), Parameter("hold_s", value=hold),
+                               BLOCK)
+    fake.costmap(keeper, {(0.51, 0.01): 99})
+    fake.plans.extend([EAST, *plans])
+    ask(client)
+    return keeper, fake, client
+
+
+def test_a_block_asks_the_block_planner_and_returns_its_route(ros):
+    _, fake, client = blocked_then(ros, NORTH, AROUND)
+    _, result = ask(client)
+    assert points_of(result.path) == rounded(AROUND)
+    assert fake.asked == ["", "", "Lattice"]
+
+
+def test_the_block_planner_waits_for_hold_s_like_any_other_change(ros):
+    _, fake, client = blocked_then(ros, NORTH, hold=5.0)
+    _, result = ask(client)
+    assert points_of(result.path) == rounded(EAST)
+    assert fake.asked == ["", ""]
+
+
+def test_the_block_planner_route_is_kept_even_when_the_new_plan_is_the_same_way(ros):
+    near = line((0.0, 0.0), (0.0, 0.4), (1.0, 0.4), GOAL)  # AROUND와 0.20 m 안
+    _, fake, client = blocked_then(ros, NORTH, AROUND, near, NORTH)
+    ask(client)
+    for _ in range(2):
+        _, result = ask(client)
+        assert points_of(result.path) == rounded(AROUND)
+    assert fake.asked == ["", "", "Lattice", "", ""]
+
+
+def test_without_a_block_planner_route_the_new_plan_is_used(ros):
+    _, fake, client = blocked_then(ros, NORTH, NO_VALID_PATH, NORTH)
+    _, result = ask(client)
+    assert points_of(result.path) == rounded(NORTH)
+    _, result = ask(client)  # 평소 길로 돌아왔으므로 같은 길은 새 계획 그대로
+    assert points_of(result.path) == rounded(NORTH)
+    assert fake.asked == ["", "", "Lattice", ""]
+
+
+def test_a_cancel_while_the_block_planner_works_cancels_it_and_forgets(ros):
+    keeper, fake, client = blocked_then(ros, NORTH, "hang")
+    request = ComputePathToPose.Goal()
+    request.goal.pose.position.x, request.goal.pose.position.y = GOAL
+    handle = wait(client.send_goal_async(request))
+    end = time.monotonic() + 5.0
+    while fake.asked[-1] != "Lattice":
+        assert time.monotonic() < end
+        time.sleep(0.01)
+    wait(handle.cancel_goal_async())
+    assert wait(handle.get_result_async()).status == GoalStatus.STATUS_CANCELED
+    end = time.monotonic() + 5.0
+    while not fake.canceled:
+        assert time.monotonic() < end
+        time.sleep(0.01)
+
+
+def test_without_the_switch_a_block_asks_only_once(ros):
+    keeper, fake, client = ros(Parameter("timed", value=True), Parameter("hold_s", value=0.0))
+    fake.costmap(keeper, {(0.51, 0.01): 99})
+    fake.plans.extend([EAST, NORTH])
+    ask(client)
+    _, result = ask(client)
+    assert points_of(result.path) == rounded(NORTH)
+    assert fake.asked == ["", ""]
 
 
 def test_a_change_counts_only_when_answered_and_a_failure_forgets_it(ros):

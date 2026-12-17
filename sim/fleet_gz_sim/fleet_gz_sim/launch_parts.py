@@ -314,7 +314,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
           auto_mppi: bool = True, follow_wall: bool = False, aisle_first: bool = False,
-          rpp_center: bool = False,
+          rpp_center: bool = False, plan_keep_timed: bool = False, lattice_on_block: bool = False,
           fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None,
           sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "") -> list:
@@ -363,6 +363,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "follow_wall": "true" if follow_wall else "false",
                 "aisle_first": "true" if aisle_first else "false",
                 "rpp_center": "true" if rpp_center else "false",
+                "plan_keep_timed": "true" if plan_keep_timed else "false",
+                "lattice_on_block": "true" if lattice_on_block else "false",
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",

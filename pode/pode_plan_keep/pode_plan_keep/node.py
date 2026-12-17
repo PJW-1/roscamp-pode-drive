@@ -16,6 +16,7 @@ from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 from .route import (
+    BLOCKED,
     KEEP,
     NOTES,
     OFF,
@@ -68,6 +69,9 @@ class PlanKeep(Node):
                         memory_s=float(declare("memory_s", base.memory_s).value),
                         memory_m=float(declare("memory_m", base.memory_m).value))
         self.timed = Timed(timing, self.rules) if bool(declare("timed", False).value) else None
+        # 막힘으로 길을 바꿀 때만 부르는 계획기(planner_id). 비면 안 쓴다
+        self.block_planner = declare("block_planner", "").value
+        self._detour = False  # 지켜 둔 길이 block_planner의 길인지
         self._lock = threading.Lock()
         self._kept = None
         self._kept_goal = None
@@ -83,7 +87,9 @@ class PlanKeep(Node):
                                    cancel_callback=lambda _: CancelResponse.ACCEPT,
                                    callback_group=ReentrantCallbackGroup())
         self.get_logger().info(f"{SERVER} -> {PLANNER}, keep the route: {self.keep}, "
-                               f"time conditions: {self.timed.timing if self.timed else 'off'}")
+                               f"time conditions: {self.timed.timing if self.timed else 'off'}"
+                               + (f", when blocked: {self.block_planner}"
+                                  if self.block_planner else ""))
 
     # ---- 전역 비용 지도 ----
     def _on_costmap(self, msg):
@@ -113,6 +119,27 @@ class PlanKeep(Node):
             with self._lock:
                 self._running -= 1
 
+    # ---- 막힘: 같은 요청을 block_planner로 다시 묻는다. 길이 없거나 취소되면 None ----
+    def _plan_when_blocked(self, handle):
+        request = copy.deepcopy(handle.request)
+        request.planner_id = self.block_planner
+        sending = self.planner.send_goal_async(request)
+        sent = self._wait(sending, handle)
+        if sent is None:
+            sending.add_done_callback(_cancel_when_accepted)
+            return None
+        got = self._wait(sent.get_result_async(), handle) if sent.accepted else None
+        if sent.accepted and got is None:
+            self._cancel_inner(sent)
+            return None
+        if got is None or got.status != GoalStatus.STATUS_SUCCEEDED or not got.result.path.poses:
+            code = "refused" if got is None else got.result.error_code
+            self.get_logger().warn(f"{self.block_planner} found no route ({code}), using the new plan")
+            return None
+        self.get_logger().info(f"blocked: {self.block_planner} route "
+                               f"{length(_points(got.result.path)):.2f} m")
+        return got.result
+
     # ---- 요청 하나 처리 ----
     def _execute(self, handle):
         if not self.planner.wait_for_server(timeout_sec=PLANNER_WAIT_S):
@@ -136,13 +163,19 @@ class PlanKeep(Node):
             return self._abort(handle, result)
         goal = handle.request.goal.pose.position
         remember = event = None
+        detour = False
         if self.keep:
             result.path, remember, event = self._choose((goal.x, goal.y), result.path)
+            detour = self._detour and event[1] == KEEP
+            if self.block_planner and event[1] == BLOCKED:
+                again = self._plan_when_blocked(handle)
+                if again is not None:
+                    result, detour = again, True
         if handle.is_cancel_requested:
             handle.canceled()
             return ComputePathToPose.Result()
         if self.keep:
-            self._remember(result.path, remember, event)
+            self._remember(result.path, remember, event, detour)
         handle.succeed()
         self.kept_pub.publish(result.path)
         return result
@@ -175,7 +208,7 @@ class PlanKeep(Node):
             kept_path, kept_goal = self._kept, self._kept_goal
             kept = _points(kept_path) if kept_path is not None else []
             got = choose(kept, kept_goal, new, goal_xy, grid, old, self._now(), self.rules,
-                         self.blocked_cost, self.timed)
+                         self.blocked_cost, self.timed, hold_same=self._detour)
         rest = kept[got.start:]
         event = (got.look, got.verdict, rest)
         if got.look not in (OFF, OTHER):
@@ -200,9 +233,9 @@ class PlanKeep(Node):
     def _now(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
 
-    def _remember(self, path, goal_xy, event=None):
+    def _remember(self, path, goal_xy, event=None, detour=False):
         with self._lock:
-            self._kept, self._kept_goal = path, goal_xy
+            self._kept, self._kept_goal, self._detour = path, goal_xy, detour
             if self.timed is None:
                 return
             # 답한 길만 시간 조건에 알린다(취소된 요청은 알리지 않는다)

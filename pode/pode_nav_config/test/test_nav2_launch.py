@@ -721,12 +721,12 @@ def _keep_params(node):
 
 def test_the_plan_keep_node_runs_without_time_conditions_by_default():
     _, found = _expand("false", plan_keep="true")
-    assert _keep_params(_plan_keep(found)) == {"timed": False}
+    assert _keep_params(_plan_keep(found)) == {"timed": False, "block_planner": ""}
 
 
 def test_plan_keep_timed_true_turns_the_time_conditions_on():
     _, found = _expand("false", plan_keep="true", plan_keep_timed="true")
-    assert _keep_params(_plan_keep(found)) == {"timed": True}
+    assert _keep_params(_plan_keep(found)) == {"timed": True, "block_planner": ""}
 
 
 def test_a_late_plan_keep_node_gets_the_same_switch():
@@ -737,7 +737,7 @@ def test_a_late_plan_keep_node_gets_the_same_switch():
     late = []
     _walk(timer.actions, context, late)
     [node] = [n for n, _ in late if isinstance(n, Node) and n.node_name == "/pode1/plan_keep"]
-    assert _keep_params(node) == {"timed": True}
+    assert _keep_params(node) == {"timed": True, "block_planner": ""}
 
 
 def test_plan_keep_node_false_leaves_the_node_to_another_process():
@@ -1083,6 +1083,41 @@ def test_the_aisle_first_node_gets_the_robot_namespace_and_use_sim_time(sim_time
     params = {perform_substitutions(context, a.name): perform_substitutions(context, a.value)
               for a in before if isinstance(a, SetParameter)}
     assert params == {"use_sim_time": sim_time}
+
+
+# ---- 막혔을 때만 라티스(lattice_on_block): 기본 끔. 켜면 계획기 하나를 더하고 길 유지 노드에 이름을 준다 ----
+def _planners(found):
+    node = [n for n, _ in found if isinstance(n, Node) and n.node_name == "/pode1/planner_server"][0]
+    return _param_files(node)["pode1"]["planner_server"]["ros__parameters"]
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_without_lattice_on_block_only_navfn_plans(value):
+    _, found = _expand("false", plan_keep="true",
+                       **({} if value is None else {"lattice_on_block": value}))
+    assert _planners(found)["planner_plugins"] == ["GridBased"]
+    assert "LatticeOnBlock" not in _planners(found)
+    assert _keep_params(_plan_keep(found))["block_planner"] == ""
+
+
+def test_lattice_on_block_adds_one_planner_and_names_it_to_the_plan_keep_node():
+    before = _planners(_expand("false", plan_keep="true")[1])
+    _, found = _expand("false", plan_keep="true", plan_keep_timed="true", lattice_on_block="true")
+    after = _planners(found)
+    lattice = after.pop("LatticeOnBlock")
+    assert after.pop("planner_plugins") == ["GridBased", "LatticeOnBlock"]
+    before.pop("planner_plugins")
+    assert after == before
+    assert lattice["plugin"] == "nav2_smac_planner::SmacPlannerLattice"
+    assert Path(lattice["lattice_filepath"]).is_file()
+    assert _keep_params(_plan_keep(found)) == {"timed": True, "block_planner": "LatticeOnBlock"}
+
+
+def test_a_lattice_on_block_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure),
+                       match="lattice_on_block must be true or false"):
+        _expand("false", lattice_on_block="yes")
 
 
 # ---- 통로 가운데 맞추기(rpp_center): 기본 끔. 켜면 앞으로 가는 고정 경로 RPP 둘만 감싼다 ----

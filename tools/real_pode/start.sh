@@ -7,6 +7,8 @@
 # Nav2 goal 길 유지 노드(해결안 A)는 기본 켬. 끄려면 PLAN_KEEP=0 start.sh ...
 # 길 유지 시간 조건(D24 안 ①, 막힘 hold_s · 되돌아감 return_s · 막힌 자리 memory_s)은 기본 꺼짐.
 #   켜려면 KEEP_TIMED=1 start.sh ...  (PLAN_KEEP=0과 함께 주면 거절. docs/keeper_timed_1214/)
+# 막혔을 때만 라티스는 기본 꺼짐. 켜려면 KEEP_TIMED=1 LATTICE_ON_BLOCK=1 start.sh ...  (길 유지가 막힘으로 길을 바꿀 때만
+#   라티스로 다시 짠다. 평소는 NavFn. 운반 로봇만, nav2_smac_planner가 깔려 있어야)
 # 시작 자리 확인(loc_trust)은 기본 켬. 끄려면 LOC_TRUST=0 start.sh ...
 # RL 정책 controller를 더하려면 RL_POLICY=store_arena_acd3 start.sh ...  (쓰는 controller는 그대로 RPP, log_level info)
 # RL scan 가림 각(도, base 기준 lo,hi 쌍): RL_POLICY=... RL_SCAN_MASK="140,147" start.sh ...
@@ -57,7 +59,7 @@ if [ -n "$nomo" ]; then
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
-  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
+  for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED LATTICE_ON_BLOCK RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
       POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY POSE_HOLD; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -114,6 +116,14 @@ case $ktimed in
 esac
 [ -z "$ktimed" ] || [ "$keep" = true ] ||
   { echo "KEEP_TIMED=1 needs PLAN_KEEP on (unset or 1)"; exit 2; }
+# LATTICE_ON_BLOCK은 1이면 켜고, 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+lattice=${LATTICE_ON_BLOCK:-0}
+case $lattice in
+  0) lattice= ;;
+  1) lattice=true ;;
+  *) echo "bad LATTICE_ON_BLOCK: use 1 (or unset/0)"; exit 2 ;;
+esac
+[ -z "$lattice" ] || [ -n "$ktimed" ] || { echo "LATTICE_ON_BLOCK=1 needs KEEP_TIMED=1"; exit 2; }
 # LOC_TRUST는 0이면 끄고(loc_trust:=false), 비었거나 1이면 launch 기본(켬). 그 밖의 값은 거절한다
 loc=${LOC_TRUST:-1}
 case $loc in
@@ -199,6 +209,10 @@ lean_on FSM_LEAN "${FSM_LEAN:-0}" lean_timers:=true
 lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog/cmd_watchdog
 lean_on NAV_LEAN "${NAV_LEAN:-0}" nav_lean:=true
 [ -z "$ktimed" ] || lean+=" plan_keep_timed:=true"
+[ -z "$lattice" ] || lean+=" lattice_on_block:=true"
+if [ -n "$lattice" ] && [ -n "$wall" ]; then
+  echo "LATTICE_ON_BLOCK=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
 # 길 만들기 실패 재시도도 launch 인자 하나만 더한다
 lean_on PLAN_FAIL_RETRY "${PLAN_FAIL_RETRY:-0}" plan_fail_retry:=true
 if [ "${PLAN_FAIL_RETRY:-}" = 1 ] && [ -n "$wall" ]; then
@@ -301,6 +315,13 @@ if [ -n "$aisle" ]; then
   for p in "${prefixes[@]}"; do [ -f "$p/share/pode_aisle_first/package.xml" ] && afpkg=$p; done
   [ -n "$afpkg" ] || { echo "AISLE_FIRST=1 needs pode_aisle_first built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select pode_aisle_first); not started. Use AISLE_FIRST=0 instead"; exit 1; }
+fi
+if [ -n "$lattice" ]; then
+  smpkg=
+  IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+  for p in "${prefixes[@]}"; do [ -f "$p/share/nav2_smac_planner/package.xml" ] && smpkg=$p; done
+  [ -n "$smpkg" ] || { echo "LATTICE_ON_BLOCK=1 needs nav2_smac_planner on this robot" \
+    "(sudo apt install ros-jazzy-nav2-smac-planner); not started"; exit 1; }
 fi
 # 통로 가운데 맞추기는 pode_rpp_center가 이 로봇에 빌드돼 있어야 한다(deploy.sh가 보냄). 없으면 launch 전에 멈춘다
 if [ -n "$center" ]; then

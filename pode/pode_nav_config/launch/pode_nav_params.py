@@ -1,5 +1,6 @@
 # ---- Nav2 파라미터 딕셔너리에 회피·피어 설정을 합치는 도우미 ----
 import copy
+from pathlib import Path
 
 GOAL_KEY = "follow_path_goal"
 VISION_KEY = "vision_obstacles"
@@ -165,19 +166,12 @@ def with_aisle_first(data: dict) -> dict:
     return data
 
 
-# ---- 막혔을 때만 라티스(lattice_on_block): 계획기를 하나 더 올리고, 고르기는 pode_aisle_first가 한다 ----
+# ---- 막혔을 때만 라티스(lattice_on_block): 계획기를 하나 더 올리고, 고르기는 pode_plan_keep이 한다 ----
 LATTICE_ID = "LatticeOnBlock"
 LATTICE_FILE = "lattice_diff_r005_res001.json"  # 회전 반지름 0.05 m, 1 cm, 16방향, 제자리 회전 조각 포함
 LATTICE = {"plugin": "nav2_smac_planner::SmacPlannerLattice", "rotation_penalty": 0.5,
-           "analytic_expansion_max_length": 0.0, "allow_reverse_expansion": False,
+           "analytic_expansion_max_length": 0.0, "allow_reverse_expansion": True,
            "tolerance": 0.05, "allow_unknown": True, "smooth_path": True}
-# 우회가 켜진 동안의 전역 costmap 몸(local_costmap과 같은 14점). 평소 NavFn은 파일의 정사각형을 그대로 본다
-LATTICE_FOOTPRINT = {
-    "footprint": "[[0.040, 0.021], [0.036, 0.031], [0.029, 0.056], [-0.029, 0.056],"
-                 " [-0.049, 0.049], [-0.071, 0.042], [-0.076, 0.037], [-0.076, -0.037],"
-                 " [-0.071, -0.042], [-0.049, -0.049], [-0.029, -0.056], [0.029, -0.056],"
-                 " [0.036, -0.031], [0.040, -0.021]]",
-    "footprint_padding": 0.005}
 
 
 def with_lattice_on_block(data: dict, params_dir) -> dict:

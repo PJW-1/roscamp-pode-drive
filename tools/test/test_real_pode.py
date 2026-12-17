@@ -421,6 +421,42 @@ def test_start_refuses_a_bad_keep_timed(tmp_path, extra, said):
     assert args is None
 
 
+# ---- start.sh: LATTICE_ON_BLOCK(막혔을 때만 라티스) 기본 끔, 1이면 lattice_on_block:=true ----
+def _smac_pkg(tmp_path):
+    share = tmp_path / "smac_prefix" / "share" / "nav2_smac_planner"
+    share.mkdir(parents=True)
+    (share / "package.xml").write_text("<package/>\n")
+    return {"AMENT_PREFIX_PATH": str(tmp_path / "smac_prefix"), "KEEP_TIMED": "1"}
+
+
+@pytest.mark.parametrize("value, want", [(None, []), ("", []), ("0", []),
+                                         ("1", ["lattice_on_block:=true"])])
+def test_start_lattice_on_block(tmp_path, value, want):
+    extra = {} if value is None else {"LATTICE_ON_BLOCK": value}
+    run, args = _start_args(tmp_path, {**_smac_pkg(tmp_path), **extra})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("lattice_on_block:=")] == want
+
+
+@pytest.mark.parametrize("extra, said", [
+    ({"LATTICE_ON_BLOCK": "yes", "KEEP_TIMED": "1"}, "bad LATTICE_ON_BLOCK"),
+    ({"LATTICE_ON_BLOCK": "1"}, "needs KEEP_TIMED=1"),
+    ({"LATTICE_ON_BLOCK": "1", "KEEP_TIMED": "1", "CLEANER": "1"}, "does not take CLEANER=1")])
+def test_start_refuses_lattice_on_block(tmp_path, extra, said):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and said in run.stdout and args is None
+
+
+def test_start_lattice_on_block_needs_smac(tmp_path):
+    run, args = _start_args(tmp_path, {"LATTICE_ON_BLOCK": "1", "KEEP_TIMED": "1",
+                                       "AMENT_PREFIX_PATH": "/nonexistent"})
+    assert run.returncode == 1 and "needs nav2_smac_planner" in run.stdout and args is None
+
+
+def test_lattice_on_block_goes_to_nav2():
+    assert "lattice_on_block" in _constant("NAV2_ARGS")
+
+
 def test_real_launch_declares_plan_keep_timed_default_false():
     import importlib.util
     _need_launch()
@@ -1460,7 +1496,8 @@ def test_no_motion_start_refuses_bad_arguments(tmp_path, args):
 
 @pytest.mark.parametrize("extra", [{"DOCK_STUB": "1"}, {"PEER_ROBOTS": "pode1,pode2"},
                                    {"PEER_ROBOTS": "0"}, {"FIXED_LINE_CHECK": "1"},
-                                   {"PLAN_KEEP": "1"}, {"KEEP_TIMED": "1"}])
+                                   {"PLAN_KEEP": "1"}, {"KEEP_TIMED": "1"},
+                                   {"LATTICE_ON_BLOCK": "1"}])
 def test_no_motion_start_refuses_real_drive_options(tmp_path, extra):
     run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", **extra)
     assert run.returncode == 2 and argv == []

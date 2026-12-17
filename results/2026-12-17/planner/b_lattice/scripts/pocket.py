@@ -3,7 +3,8 @@
 
 장면(map 틀, 12-15 실물 · zigzag.yaml 바탕): 서 있는 로봇 자리는 그대로 두고, 카트를 서쪽으로 · 캔을 동쪽으로 옮겨
 장애물 사이(주머니)를 맞춘다. 지나갈 틈은 카트 남쪽과 로봇 북쪽이다. 장애물은 1 cm 지도 사본에 칠한다.
-사용: ROS_DOMAIN_ID=<빈 도메인> pocket.py <결과 폴더>       # 칸 넷 × 계획기 둘
+계획기가 보는 몸은 시연 설정의 전역 costmap 몸(정사각형 + 1 cm) 그대로이고, 판정은 실제 14점 몸으로 한다.
+사용: ROS_DOMAIN_ID=<빈 도메인> pocket.py <결과 폴더> [forward]    # 칸 넷 × 계획기 둘. forward: 라티스의 후진을 막는다(12-13 L1)
 """
 import csv
 import math
@@ -33,6 +34,8 @@ GOAL = (1.645, 0.55, 0.0)  # M_E
 # 시작: O_IN, 12-15 실물에서 막혀 선 두 자리, 전역 직선 길 위에서 로봇 2 cm 앞
 STARTS = {"o_in": (0.49, 0.625, 110.0), "real1": (0.959, 0.558, 15.0), "real3": (0.985, 0.607, -26.0),
           "nose": (1.03, 0.572, 0.0)}
+
+FORWARD = sys.argv[2:] == ["forward"]
 
 
 def obstacles(gap, pocket):
@@ -65,14 +68,13 @@ def paint(src, gap, pocket, out):
 
 
 def params(map_yaml, planner):
-    from pode_nav_params import LATTICE_FOOTPRINT, LATTICE_ID, merge, with_lattice_on_block
+    from pode_nav_params import LATTICE_ID, merge, with_lattice_on_block
     data = yaml.safe_load((PARAMS / "nav2_params.yaml").read_text())
     merge(data, yaml.safe_load((PARAMS / "keepout.yaml").read_text()))
     with_lattice_on_block(data, PARAMS)
     glob = data["global_costmap"]["global_costmap"]["ros__parameters"]
     glob["plugins"] = [p for p in glob["plugins"] if p != "obstacle_layer"]  # 장애물은 지도에 칠했다
-    if planner == LATTICE_ID:  # 우회가 켜진 동안의 몸
-        glob.update(LATTICE_FOOTPRINT)
+    data["planner_server"]["ros__parameters"][LATTICE_ID]["allow_reverse_expansion"] = not FORWARD
     data["map_server"].setdefault("ros__parameters", {})["yaml_filename"] = str(map_yaml)
     data["keepout_mask_server"]["ros__parameters"]["yaml_filename"] = str(MAPS / "arena_v7_keepout.yaml")
     nodes = ("map_server", "keepout_mask_server", "costmap_filter_info_server", "planner_server", "global_costmap")
