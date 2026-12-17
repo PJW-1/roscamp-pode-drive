@@ -8,6 +8,7 @@ from core_helpers import codes
 from fleet_core.common.commands import (
     CANCELED,
     FORCE_NOT_HELD,
+    FORCE_UNKNOWN_ORDER,
     FORCED_PARTIAL,
     GATE_ESTOP,
     HELD,
@@ -38,6 +39,7 @@ from fleet_core.common.commands import (
     ReportOrderCmd,
     ReportTripCmd,
 )
+from test_orders_detached import removed_hold
 from test_orders_fill_ship import T1, at_outbound, bound, filling, make
 from test_orders_force_ship_removed import fault_while_filling
 
@@ -537,3 +539,132 @@ def test_an_unasked_estop_swap_result_does_nothing(took_full):
     out = o.take_output()
     assert finals(out) == [] and not of(out, ArmFailedCmd, ReleaseCmd, ArmResetCmd)
     assert rec.basket == "FULL" and not rec.estop_caught and o.order_of("r1") == "T-1"
+
+
+# ---- ESTOP 보류의 규칙: 확정 수만 세고 되살린 보류처럼 둔다 (R2-09, Task 3) ----
+def estop_hold(placed=None, uncertain=None, order=A2):
+    """담기 답이 ESTOP으로 와 판단이 끝난 떨어진 ESTOP 보류. 출력은 비운다."""
+    o = filling(order)
+    o.on_estop()
+    o.on_arm_report(ArmFillResult("r1", False, dict(placed or {}), "ESTOP",
+                                  uncertain=dict(uncertain or {})))
+    o.take_output()
+    assert o._detached["T-1"].reason == "ESTOP" and o.order_of("r1") == ""
+    return o
+
+
+def only_reports(out):
+    """버튼은 보고만 낸다: 로봇 · 팔 명령이 없다."""
+    return all(isinstance(c, (ReportOrderCmd, ReportTripCmd)) for c in out)
+
+
+def test_estop_hold_counts_confirmed_placed_only():
+    o = estop_hold(placed={"A": 0}, uncertain={"A": 1})
+    h = o._detached["T-1"]
+    assert (h.placed, h.uncertain) == ({"A": 0}, {"A": 1})
+    assert o.on_trip_command("force_partial", "T-1", {})[:2] == (False, REJECT_ORDER_STATE)
+    assert o.on_force_ship("T-1") == (False, REJECT_ORDER_STATE)
+    assert o.take_output() == []
+    assert o.on_trip_command("requeue_trip", "T-1", {}) == (True, "", "")
+    out = o.take_output()
+    assert out == [ReportTripCmd("T-1", "", TRIP_RECEIVED, {}, {})]
+    # 같은 꼴의 ROBOT_FAULT 보류는 지금처럼 uncertain까지 센다(대조)
+    o = removed_hold(placed={"A": 0}, uncertain={"A": 1})
+    assert o._detached["T-1"].reason == "ROBOT_FAULT"
+    assert o.on_trip_command("requeue_trip", "T-1", {})[:2] == (False, REJECT_ORDER_STATE)
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    assert [c.status for c in finals(o.take_output())] == [PARTIAL]
+
+
+@pytest.mark.parametrize("placed, status", [({"A": 2}, SHIPPED), ({"A": 1}, PARTIAL)])
+def test_estop_hold_buttons_force_ship_with_placed(placed, status):
+    # (가) 담은 수 1 이상 → force_ship 받음
+    o = estop_hold(placed=placed)
+    assert o.on_force_ship("T-1") == (True, "")
+    out = o.take_output()
+    rest = {"A": 2 - placed["A"]} if placed["A"] < 2 else {}
+    assert out == [ReportOrderCmd("T-1", "r1", status, placed, rest, "force_ship")]
+    assert only_reports(out)
+
+
+def test_estop_hold_buttons():
+    # (나) 담은 수 1 이상 → force_partial 받음(PARTIAL, FORCED_PARTIAL)
+    o = estop_hold(placed={"A": 1})
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    out = o.take_output()
+    assert out == [ReportOrderCmd("T-1", "r1", PARTIAL, {"A": 1}, {"A": 1}, "force_partial",
+                                  end_reason=FORCED_PARTIAL)]
+    # (바) 받은 뒤 답 전(pending)에 다른 버튼 → ORDER_STATE
+    assert o._detached["T-1"].pending == PARTIAL
+    assert o.on_force_ship("T-1") == (False, REJECT_ORDER_STATE)
+    assert o.on_trip_command("requeue_trip", "T-1", {})[:2] == (False, REJECT_ORDER_STATE)
+    assert o.on_trip_command("force_partial", "T-1", {})[:2] == (False, REJECT_ORDER_STATE)
+    assert o.take_output() == []
+    # (다) 0 → requeue_trip 받음(RECEIVED)
+    o = estop_hold()
+    assert o.on_trip_command("requeue_trip", "T-1", {}) == (True, "", "")
+    out = o.take_output()
+    assert out == [ReportTripCmd("T-1", "", TRIP_RECEIVED, {}, {})] and only_reports(out)
+    # (라) 0 → force_ship ORDER_STATE(Q6: 담은 것이 없음)
+    o = estop_hold()
+    assert o.on_force_ship("T-1") == (False, REJECT_ORDER_STATE)
+    assert o.on_trip_command("force_partial", "T-1", {})[:2] == (False, REJECT_ORDER_STATE)
+    assert o.take_output() == []
+    # (마) 1 이상 → requeue_trip ORDER_STATE
+    o = estop_hold(placed={"A": 1})
+    assert o.on_trip_command("requeue_trip", "T-1", {})[:2] == (False, REJECT_ORDER_STATE)
+    assert o.take_output() == [] and o._detached["T-1"].pending == ""
+
+
+def test_abort_trip_on_estop_hold():
+    o = estop_hold(placed={"A": 1})
+    h = o._detached["T-1"]
+    # 주문판에 그 id가 있으면 NOT_HELD(떨어진 보류 길은 force_partial · requeue_trip만)
+    assert o.on_trip_command("abort_trip", "T-1", {})[:2] == (False, FORCE_NOT_HELD)
+    assert o._detached["T-1"] is h and o.take_output() == []
+    # 주문판에서 빠졌으면 UNKNOWN_ORDER. 보류는 그대로 남는다
+    o.on_order_board("RUN", [])
+    o.take_output()
+    assert o.on_trip_command("abort_trip", "T-1", {})[:2] == (False, FORCE_UNKNOWN_ORDER)
+    assert o._detached["T-1"] is h and o.take_output() == []
+
+
+def test_estop_hold_late_report_keeps_hold():
+    o = estop_hold(placed={"A": 1})
+    assert o.on_force_ship("T-1") == (True, "")
+    o.take_output()
+    o.on_report_applied("T-1", "LATE_REPORT")
+    h = o._detached["T-1"]
+    assert h.pending == "" and "T-1" not in o._final and o.shipped == 0
+    assert o.has_revived_hold("r1")
+    assert o.on_force_ship("T-1") == (True, "")  # 보류 유지: 다시 누를 수 있음
+    o.on_report_applied("T-1", "APPLIED")
+    assert "T-1" not in o._detached and "T-1" in o._final and o.shipped == 1
+    assert not o.has_revived_hold("r1")
+    # ROBOT_FAULT 보류는 지금처럼 어느 답이든 푼다(대조)
+    o = removed_hold(placed={"A": 1})
+    assert o.on_force_ship("T-1") == (True, "")
+    o.on_report_applied("T-1", "LATE_REPORT")
+    assert "T-1" not in o._detached and "T-1" in o._final
+
+
+def test_estop_hold_survives_board_without_it():
+    o = estop_hold(placed={"A": 1})
+    h = o._detached["T-1"]
+    o.on_order_board("RUN", [])
+    assert o._detached["T-1"] is h and o.has_revived_hold("r1")
+    o.on_order_board("RUN", [A2])  # 다시 들어와도 새 주문으로 묶이지 않는다
+    assert o._detached["T-1"] is h and o._waiting_orders() == []
+
+
+def test_has_revived_hold_covers_an_estop_hold_and_a_bound_caught_robot():
+    # 판단 전(담기 답을 기다림): 주문이 아직 묶인 정지 Pode도 참
+    o = filling(A2)
+    o.on_estop()
+    assert o._robots["r1"].asked == "fill" and o.order_of("r1") == "T-1"
+    assert o.has_revived_hold("r1") and not o.has_revived_hold("r2")
+    # 판단 뒤: ESTOP 보류의 원래 Pode
+    o.on_arm_report(ArmFillResult("r1", False, {}, "ESTOP"))
+    assert o.order_of("r1") == "" and o.has_revived_hold("r1")
+    # 치움 보류(ROBOT_FAULT)는 아니다(대조)
+    assert not removed_hold().has_revived_hold("r1")

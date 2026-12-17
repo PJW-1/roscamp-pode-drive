@@ -373,7 +373,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
     def _reinstate_problem(self, robot, basket) -> tuple[str, str, str]:
         """(계약 거절 코드, 까닭, 길). 받아들이면 코드 · 까닭은 빈 값, 길은 격리 · 확인 대기 가운데 하나.
 
-        검사 순서: 모르는 로봇 → 입력 값 → 락 풀림 → 되살린 보류가 남음 → 격리된 채 주문이 묶임 →
+        검사 순서: 모르는 로봇 → 입력 값 → 락 풀림 → 되살린 보류 · ESTOP 보류가 남음 → 격리된 채 주문이 묶임 →
         격리 길로 풀 수 있나 → 확인 대기 길로 풀 수 있나. 둘 다 안 되면 더 알맞은 쪽의 까닭을 보인다.
         """
         problem = checked(robot_problem, robot, self.traffic.robots)
@@ -385,9 +385,10 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         name = text(robot)
         if self.traffic.lock_released(name):
             return REJECT_LOCK_RELEASED, f"{name} has its lock released, lock it first", ""
-        # 되살린 보류가 끝난 뒤에만 다시 넣는다. 두 길 공통(RQ-F3)
+        # 되살린 보류 · ESTOP 보류가 끝난 뒤에만 다시 넣는다. 두 길 공통(RQ-F3, R2-09)
         if self.has_revived_hold(name):
-            return REJECT_ORDER_STATE, f"{name} still has a revived hold, finish it first", ""
+            return (REJECT_ORDER_STATE, f"{name} still has a revived or estop hold, finish it first",
+                    "")
         # 격리된 채 주문이 묶여 있으면 [치움]으로 먼저 판단한다(최종 리뷰 I2)
         order = "" if name in self.cleaners else self.orchestrator.bound_order_while_isolated(name)
         if order:

@@ -257,9 +257,9 @@ class OrderOrchestrator(OrderRecovery):
         on_board = {o.order_id for o in self._board}
         self._final &= on_board
         self._holds = {k: v for k, v in self._holds.items() if k in on_board}
-        # 되살린 보류 · 재배정 대기(_revived)는 이 정리와 뗀다(설계 5-2 2번). 주문판이 늦거나 한 번
-        # 비어 와도 지우지 않아야 다시 들어올 때 새 주문으로 다른 Pode에 묶이지 않는다.
-        keep = on_board | self._revived
+        # 되살린 보류 · 재배정 대기(_revived)와 ESTOP 보류(R2-09)는 이 정리와 뗀다(설계 5-2 2번).
+        # 주문판이 늦거나 한 번 비어 와도 지우지 않아야 다시 들어올 때 새 주문으로 다른 Pode에 묶이지 않는다.
+        keep = on_board | self._revived | {k for k in self._detached if self._like_revived(k)}
         self._detached = {k: v for k, v in self._detached.items() if k in keep}
         self._parked = {k: v for k, v in self._parked.items() if k in keep}
         self._carry_missing = {k: v for k, v in self._carry_missing.items() if k in on_board}
