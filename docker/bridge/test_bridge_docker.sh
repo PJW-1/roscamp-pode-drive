@@ -1028,6 +1028,95 @@ $VER_L" "$(d_log)"
   t_lacks "질문 중 Ctrl+C: compose 없음" "compose -p" "$(d_log)"
 }
 
+# ======================================================================
+sec_image_files() {
+  local D="$ROOT/docker/bridge/Dockerfile" C="$ROOT/docker/bridge/compose.yaml" dtxt
+  # .dockerignore: 설계 4.2 목록 그대로 + 이름 차단 두 줄(P-20)은 이미 목록 끝에 있음
+  t_eq ".dockerignore 목록" "$(cat <<'EOF'
+*
+!interfaces/fleet_interfaces
+!pc/fleet_core
+!pc/service_bridge
+!pc/requirements.txt
+!tools/net/net_ds.sh
+!design/db/order_db.sql
+!design/db/order_db_extra.sql
+!docker/bridge
+# 허용한 폴더 안에서도 다시 막음
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/secrets
+**/.env*
+**/*.pem
+**/*.key
+**/.pgpass*
+**/pg_service.conf
+**/.pg_service.conf
+**/postgres_password
+EOF
+)" "$(cat "$ROOT/.dockerignore" 2>/dev/null)"
+
+  # Dockerfile 정적 검사
+  dtxt=$(cat "$D" 2>/dev/null)
+  t_rc   "Dockerfile 있음" 0 test -f "$D"
+  t_rc   "바탕"          0 grep -qE '^FROM ros:jazzy-ros-base(@sha256:[0-9a-f]+)?$' "$D"
+  t_eq   "COPY . 금지"   "" "$(grep -E '^\s*(COPY|ADD)(\s+--\S+)*\s+\.\s' "$D" 2>/dev/null)"
+  t_eq   "ADD 안 씀"     "" "$(grep -E '^\s*ADD\s' "$D" 2>/dev/null)"
+  t_eq   "docker/bridge 통째 복사 안 함" "" "$(grep -E '^\s*COPY\s.*docker/bridge/?\s' "$D" 2>/dev/null)"
+  t_has  "ENTRYPOINT JSON" 'ENTRYPOINT ["/opt/iponic/docker/bridge/entrypoint.sh"]' "$dtxt"
+  t_has  "rosdep 범위"   "-t buildtool -t build -t exec" "$dtxt"
+  t_has  "skip-keys"     '--skip-keys "rviz2 nav2_rviz_plugins python3-fastapi python3-uvicorn python3-websockets python3-httpx"' "$dtxt"
+  t_has  "rosdep 경로"   "--from-paths interfaces/fleet_interfaces pc/fleet_core pc/service_bridge" "$dtxt"
+  t_has  "python3-venv"  "python3-venv" "$dtxt"
+  t_has  "venv 위치"     "--system-site-packages /opt/venv" "$dtxt"
+  t_has  "시험 의존 뺌"  "grep -vE '^(pytest|httpx)" "$dtxt"
+  t_lacks "symlink 없음" "--symlink-install" "$dtxt"
+  t_lacks "USER 없음"    "USER " "$dtxt"
+  t_has  "IPONIC_REPO"   "IPONIC_REPO=/opt/iponic" "$dtxt"
+  t_rc   "ARG가 빌드 뒤" 0 test "$(grep -n '^ARG IPONIC_GIT_REV' "$D" | cut -d: -f1)" -gt "$(grep -n 'colcon build' "$D" | tail -1 | cut -d: -f1)"
+
+  # compose config (진짜 docker CLI, 데몬 필요 없음)
+  if [ -z "$REAL_DOCKER" ] || ! "$REAL_DOCKER" compose version > /dev/null 2>&1; then
+    t_skip "compose config" "docker CLI 또는 compose 플러그인 없음"
+    return 0
+  fi
+  local cfg rc
+  cfg_run() {   # cfg_run [env…] : 깨끗한 환경에서 compose config
+    env -i PATH="$PATH" HOME="$T/home" "$@" \
+      "$REAL_DOCKER" compose -p iponic-bridge -f "$C" config 2> "$T/cfg.err"
+  }
+  cfg=$(cfg_run IPONIC_UID=1000 IPONIC_GID=1000 IPONIC_PG_DIR="$T/pg" ROS_DOMAIN_ID=99); rc=$?
+  t_eq  "compose config 종료" 0 "$rc"
+  t_has "network_mode host"   "network_mode: host" "$cfg"
+  t_has "ipc host"            "ipc: host" "$cfg"
+  t_has "init"                "init: true" "$cfg"
+  t_has "user"                "user: 1000:1000" "$cfg"
+  t_has "stop_grace_period"   "stop_grace_period: 15s" "$cfg"
+  t_has "image"               "image: iponic/bridge:dev" "$cfg"
+  t_has "build arg"           "IPONIC_GIT_REV: unknown" "$cfg"
+  t_has "PGSERVICEFILE"       "PGSERVICEFILE: /run/pg/pg_service.conf" "$cfg"
+  t_has "PGPASSFILE"          "PGPASSFILE: /run/pg/pgpass" "$cfg"
+  t_has "HOME"                "HOME: /tmp/home" "$cfg"
+  t_has "ROS_LOG_DIR"         "ROS_LOG_DIR: /tmp/ros_log" "$cfg"
+  t_has "IPONIC_MODE 기본"    "IPONIC_MODE: NORMAL" "$cfg"
+  t_has "IPONIC_WEB_HOST 기본" "IPONIC_WEB_HOST: 0.0.0.0" "$cfg"
+  t_rc  "IPONIC_WEB_PORT 기본" 0 grep -qE 'IPONIC_WEB_PORT: "?8000"?$' <<< "$cfg"
+  t_has "접속 폴더 마운트"    "target: /run/pg" "$cfg"
+  t_has "접속 폴더 읽기 전용" "read_only: true" "$cfg"
+  t_has "comm 마운트"         "target: /run/iponic_logs/comm" "$cfg"
+  t_lacks "restart 없음"      "restart:" "$cfg"
+  t_lacks "depends_on 없음"   "depends_on" "$cfg"
+  t_lacks "ROS_DOMAIN_ID 안 넘김" "ROS_DOMAIN_ID" "$cfg"
+  cfg_run IPONIC_GID=1000 IPONIC_PG_DIR="$T/pg" > /dev/null; rc=$?
+  t_rc  "IPONIC_UID 없으면 실패(종료 ≠ 0)" 0 test "$rc" -ne 0
+  cfg_run IPONIC_UID=1000 IPONIC_GID=1000 > /dev/null; rc=$?
+  t_rc  "IPONIC_PG_DIR 없으면 실패(종료 ≠ 0)" 0 test "$rc" -ne 0
+  # DSN 없이도 config가 됨(down · logs)
+  cfg_run IPONIC_UID=1000 IPONIC_GID=1000 IPONIC_PG_DIR=/nonexistent > /dev/null; rc=$?
+  t_eq  "DSN 없이 종료 0" 0 "$rc"
+}
+
 # ---- 새 묶음(sec_bridge_docker · sec_image_files)은 이 줄 위에 더함 ----
 
 # ======================================================================

@@ -1,0 +1,21 @@
+*
+!interfaces/fleet_interfaces
+!pc/fleet_core
+!pc/service_bridge
+!pc/requirements.txt
+!tools/net/net_ds.sh
+!design/db/order_db.sql
+!design/db/order_db_extra.sql
+!docker/bridge
+# 허용한 폴더 안에서도 다시 막음
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/secrets
+**/.env*
+**/*.pem
+**/*.key
+**/.pgpass*
+**/pg_service.conf
+**/.pg_service.conf
+**/postgres_password
