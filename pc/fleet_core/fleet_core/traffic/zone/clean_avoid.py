@@ -206,7 +206,11 @@ class CleanAvoid(CleanRemember):
         here, last = project(pts, (m.x, m.y)), (m.x, m.y)
         end, res = min(here + look, length(pts)), self._clean_plan.grid.res
         # 칸 간격으로 떨어지지 않는 마지막 자리도 본다
-        for _, q in (*walk(pts, here, end, res), *walk(pts, end, end, res)):
+        stops = [*walk(pts, here, end, res), *walk(pts, end, end, res)]
+        if sweep:  # 꺾이는 점도 넣는다(자리 사이를 곧게 이으면 모서리를 안쪽으로 질러간다)
+            bends = ((length(pts[:k + 1]), tuple(pts[k][:2])) for k in range(1, len(pts) - 1))
+            stops = sorted([*stops, *(b for b in bends if here < b[0] < end)], key=lambda v: v[0])
+        for _, q in stops:
             hit = unknown_lethal(lmap, q, self.params.footprint_radius_m, lambda c, q=q, last=last: (
                 self._avoid_new(lmap, c) and (not closer or math.dist(c, q) < math.dist(c, last) - 1e-6)),
                 self._avoid_robots(m)) or (sweep and self._avoid_swept(m, lmap, last, q)) or None

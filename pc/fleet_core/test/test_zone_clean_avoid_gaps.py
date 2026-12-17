@@ -234,3 +234,21 @@ def test_a_cell_grazed_between_two_samples_of_a_yield_way(sweep):
     assert (hit == c) if sweep else (hit is None)
     # 줄 다리 검사(closer 아님)는 그대로다
     assert w.t._avoid_ahead(m, lm, way) is None
+
+
+@pytest.mark.parametrize("sweep", [True, False])
+def test_a_cell_outside_the_bend_of_a_yield_way_between_two_samples(sweep):
+    w = _world(clean_avoid_sweep=sweep)
+    w.to_line(8)
+    m = w.t._robots[CLEANER_NAME]
+    step, reach = w.t._clean_plan.grid.res, w.params.footprint_radius_m + RES / 2
+    lm = _lmap(w, [(m.x - 0.005, m.y + 0.095, m.x + 0.005, m.y + 0.105)])
+    c = lm.centre(next(iter(lm.cells)))
+    # 칸에서 가장 가까운 곳이 꺾이는 점이고, 검사 자리는 그 앞뒤로 반 칸씩 떨어진다
+    bend = (c[0], c[1] - reach + 0.0004)
+    k = 4.5 * step / math.sqrt(2)
+    way = [(bend[0] - k, bend[1] - k), bend, (bend[0] + k, bend[1] - k)]
+    m.x, m.y = way[0]
+    assert all(math.dist(c, q) > reach for _, q in walk(way, 0.0, 9.0 * step, step))
+    hit = w.t._avoid_ahead(m, lm, way, closer=True)
+    assert (hit == c) if sweep else (hit is None)
