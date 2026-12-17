@@ -283,6 +283,7 @@ def test_build_wires_switcher_ports(ros, pool):
     try:
         sw = app.state.switcher
         assert isinstance(sw, ModeSwitcher)
+        assert app.state.estop is node.estop_state
         p = sw._ports
         assert p.pause_applied == node.pause_applied and p.wake_run_mode == node.wake_run_mode
         assert p.publish_mode == node.publish_mode and p.arm_central == node.arm_central

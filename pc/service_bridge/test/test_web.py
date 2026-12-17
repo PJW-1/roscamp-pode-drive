@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from conftest import revived_hold  # noqa: E402
 from service_bridge.core.db import DbBundle, DbHolder  # noqa: E402
+from service_bridge.core.estop import EStopState, EStopView  # noqa: E402
 from service_bridge.core.events import Outgoing  # noqa: E402
 from service_bridge.core.run_mode import RunModeView  # noqa: E402
 from service_bridge.core.snapshot import SERVICE_PAUSED_NOTICE, customer_notice  # noqa: E402
@@ -38,14 +39,23 @@ class Wake:
         self.count += 1
 
 
-def _make_client(pool, mode, with_run=True, holder=None):
-    """holder가 없으면 pool 하나를 그 모드로 쥔 쥐개(브리지 풀 · 웹 풀 같음)."""
+ESTOP_OFF = EStopView(False, "ADMIN", (1, 0))
+ESTOP_OFF_BODY = {"active": False, "source": "ADMIN", "stamp": {"sec": 1, "nanosec": 0}}
+
+
+def _make_client(pool, mode, with_run=True, holder=None, estop=None):
+    """holder가 없으면 pool 하나를 그 모드로 쥔 쥐개(브리지 풀 · 웹 풀 같음).
+    estop이 없으면 정지 없음(해제 값)을 넣은 칸(기존 시험이 그대로 통과). 값 모름은 EStopState()를 넘긴다."""
+    if estop is None:
+        estop = EStopState()
+        estop.put(ESTOP_OFF)
     wake = Wake()
     wake_cmd = Wake()
     wake_run = Wake()
     if holder is None:
         holder = DbHolder.fixed(pool, pool, pool.conninfo, mode=mode)
-    app = create_app(holder, wake, wake_commands=wake_cmd, wake_run_mode=wake_run)
+    app = create_app(holder, wake, wake_commands=wake_cmd, wake_run_mode=wake_run,
+                     estop=estop, estop_url="http://localhost:8100/estop")
     # 시험 틀은 RUN (브리지가 DB에서 RUN을 읽고 central이 받은 것으로 둔다, 설계 G5)
     if with_run:
         app.state.run_mode.put(RunModeView("RUN", True))
@@ -54,6 +64,7 @@ def _make_client(pool, mode, with_run=True, holder=None):
         c.wake = wake
         c.wake_cmd = wake_cmd
         c.wake_run = wake_run
+        c.estop = estop
         _wait_listener(app)
         yield c
 
@@ -247,7 +258,7 @@ def test_snapshot_rest(client, seeded):
     # 브리지가 /central/state를 아직 못 받음 = LOST (central 재시작 설계 6.4)
     assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
                                       "run_mode": "RUN", "run_mode_applied": True, "close": None,
-                                      "switch": None}
+                                      "switch": None, "estop": ESTOP_OFF_BODY}
     assert [o["order_id"] for o in r.json()["orders"]] == [oid]
 
 
@@ -280,7 +291,7 @@ def test_ws_first_message_is_snapshot(client, seeded):
         m = recv(ws)
         assert m["type"] == "snapshot" and "seq" not in m and m["ts"]
         assert set(m["data"]) == {"orders", "trips", "robots", "work_state", "stock", "alerts",
-                                  "close_counts"}
+                                  "close_counts", "estop_url"}
     acc = seeded["accounts"]["tester"]
     with client.websocket_connect(f"/ws/customer?account_id={acc}") as ws:
         m = recv(ws)
@@ -332,7 +343,7 @@ def test_customer_test_mode_notice(client_test_mode, seeded):
         m = recv(ws)
         assert m["data"]["work_state"] == {"system_mode": "TEST", "central": "LOST",
                                            "run_mode": "RUN", "run_mode_applied": True, "close": None,
-                                           "switch": None}
+                                           "switch": None, "estop": ESTOP_OFF_BODY}
         # 관리자에게는 customer_notice 없음 (첫 마감 읽기가 끝나며 work_state가 한 번 더 올 수 있음, R-02)
         assert [m["type"] for m in drain(ws, 0.2) if m["type"] != "work_state"] == []
 
@@ -426,7 +437,7 @@ def test_central_change_sends_work_state(client, seeded):
         assert "seq" not in m
         assert m["data"] == {"system_mode": "NORMAL", "central": "SYNCING",
                              "run_mode": "RUN", "run_mode_applied": True, "close": None,
-                             "switch": None}
+                             "switch": None, "estop": ESTOP_OFF_BODY}
         assert drain(wa, 0.4) == []  # 값이 안 바뀌면 다시 안 보냄
         assert drain(wc, 0.1) == []  # 고객 화면에는 central을 보이지 않음
     with client.websocket_connect("/ws/admin") as wa:
@@ -990,7 +1001,7 @@ def test_admin_work_state_has_run_mode(client, seeded):
     r = client.get("/api/snapshot", params={"view": "admin"})
     assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
                                       "run_mode": "RUN", "run_mode_applied": True, "close": None,
-                                      "switch": None}
+                                      "switch": None, "estop": ESTOP_OFF_BODY}
     with client.websocket_connect("/ws/admin") as wa:
         recv(wa)
         client.app.state.run_mode.put(RunModeView("PAUSE", False))
@@ -2071,3 +2082,73 @@ def test_test_api_replay_is_answered_during_switch(client2, conn, conn2, seeded,
         (409, "IDEMPOTENCY_CONFLICT")
     assert _code(_test_api(client2, "force", dev, **FORCE)) == (409, "MODE_SWITCHING")
     assert _test_rows(conn2) == ["FORCE_STATE", "CHARGE_END"] and client2.wake_cmd.count == 2
+
+
+# ---- 비상정지 (7회차 ES-04, 웹 층) ----
+def test_run_mode_run_rejected_while_estop(client, seeded):
+    client.estop.put(EStopView(True, "ADMIN", (10, 0)))
+    r = _run(client, seeded, mode="RUN")
+    assert r.status_code == 409 and r.json()["code"] == "ESTOP" and r.json()["detail"] == {"estop": "ACTIVE"}
+
+
+def test_run_mode_run_rejected_while_unknown(pool, seeded):
+    for c in _make_client(pool, "NORMAL", estop=EStopState()):   # 값 모름
+        r = _run(c, seeded, mode="RUN")
+        assert (r.status_code, r.json()["detail"]) == (409, {"estop": "UNKNOWN"})
+
+
+def test_estop_release_command(client, conn, seeded):
+    client.estop.put(EStopView(True, "ADMIN", (11, 5)))
+    r = _cmd(client, seeded, "estop_release")
+    assert r.status_code == 202 and r.json()["target"] == "" and client.wake_cmd.count == 1
+    g = client.get(f"/api/admin/commands/{r.json()['request_id']}")
+    assert g.status_code == 200 and g.json()["target"] == "" and g.json()["trip_status"] is None
+    client.estop.put(EStopView(False, "ADMIN", (12, 0)))
+    r2 = _cmd(client, seeded, "estop_release")
+    assert (r2.status_code, r2.json()["code"]) == (409, "NOT_ESTOP")
+
+
+@pytest.mark.parametrize("extra", [{"robot_id": "pode1"}, {"trip_id": None}, {"via": "button"},
+                                   {"confirm": {}}])
+def test_estop_release_takes_account_only(client, seeded, extra):
+    client.estop.put(EStopView(True, "ADMIN", (14, 0)))
+    r = _cmd(client, seeded, "estop_release", **extra)
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+
+
+def test_snapshot_has_estop_url_and_state(client, seeded):
+    d = client.get("/api/snapshot", params={"view": "admin"}).json()
+    assert d["estop_url"] == "http://localhost:8100/estop"
+    assert d["work_state"]["estop"] == ESTOP_OFF_BODY
+
+
+def test_estop_change_sends_work_state(client, seeded):
+    with client.websocket_connect("/ws/admin") as wa:
+        recv(wa)
+        t = threading.Thread(target=client.estop.put, args=(EStopView(True, "TABLET", (13, 0)),))
+        t.start()
+        t.join(2)
+        m = recv_until(wa, "work_state")
+        assert m["data"]["estop"] == {"active": True, "source": "TABLET",
+                                      "stamp": {"sec": 13, "nanosec": 0}}
+
+
+@pytest.mark.parametrize("active,want", [(False, "RUN"), (True, "PAUSE")])
+def test_close_cancel_run_mode_follows_estop(client, seeded, active, want):
+    # estop.get(EStopView)가 아니라 estop.active를 넘겼는지: 정지 없음이면 시작 전 값(RUN)으로 돌아간다
+    cid = _close(client, seeded).json()["close_id"]
+    client.estop.put(EStopView(active, "ADMIN", (20, 0)))
+    r = _close(client, seeded, f"/{cid}/cancel")
+    assert r.status_code == 202 and r.json()["run_mode"] == want
+
+
+@pytest.mark.parametrize("active,want", [(False, "RUN"), (True, "PAUSE")])
+def test_close_confirm_run_mode_follows_estop(client, conn, seeded, active, want):
+    cid = _counting_close(client, conn, seeded)
+    items = [{"product_id": pid, "counted_qty": 20} for pid in seeded["products"].values()]
+    r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
+    assert r.status_code == 202, r.json()
+    client.estop.put(EStopView(active, "ADMIN", (21, 0)))
+    r = _close(client, seeded, f"/{cid}/confirm", alerts=[])
+    assert r.status_code == 202, r.json()
+    assert r.json()["run_mode"] == want
