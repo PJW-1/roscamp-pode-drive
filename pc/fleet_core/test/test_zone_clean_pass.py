@@ -226,3 +226,75 @@ def test_leaving_a_node_at_the_end_of_the_line_counts_the_way_out():
 def test_a_margin_that_is_not_above_zero_is_refused(bad):
     with pytest.raises(ValueError, match="pass_margin_s"):
         replace(load_params(), pass_margin_s=bad)
+
+
+# ---- 예상 시간을 짧게 잡지 않는다 ----
+def test_a_grazed_node_still_counts_the_time_to_pass_it():
+    """길이 지점 둘레를 5 cm 간격 사이로 스치기만 해도 거기까지 가는 시간을 센다."""
+    w = _coming()
+    t, m = w.t, w.t._robots[CLEANER_NAME]
+    walk = t._pass_walk(m, [(0.0, 0.0), (1.0, 0.0)])
+    q = (0.525, w.params.clean_reach_m - 0.0005)
+    assert _path_gap(q, [(0.0, 0.0), (1.0, 0.0)]) < w.params.clean_reach_m
+    assert all(math.dist(at, q) > w.params.clean_reach_m for _, at in walk)
+    assert t._pass_out_s(walk, q) > 0.5 / w.params.follow_speed_mps
+
+
+def test_the_way_out_goes_back_along_the_line():
+    """줄 끝이 지점 둘레 안이면 온 길을 되돌아 둘레를 벗어나는 거리로 잰다(옆으로 비켜 난 지점은 더 길다)."""
+    w = _coming()
+    t, m, p = w.t, w.t._robots[CLEANER_NAME], w.params
+    end, q = (1.0, 0.0), (0.95, 0.10)
+    walk = t._pass_walk(m, [(0.0, 0.0), end])
+    back = 0.05 + math.sqrt(p.clean_reach_m ** 2 - 0.10 ** 2)
+    assert t._pass_out_s(walk, q) == pytest.approx(
+        walk[-1][0] + math.pi / p.nav_turn_rps + back / p.follow_speed_mps, abs=1e-6)
+
+
+def test_one_unknown_meeting_place_is_enough_to_wait(monkeypatch):
+    w = _coming()
+    t, eta = w.t, w.t.eta_to_point
+    q2 = w.site.node_pose("Q2")
+    assert _pick_spare(w) > 0
+    end = w.job.segs[LINE_10][1]
+    monkeypatch.setattr(t, "eta_to_point", lambda name, x, y, r=0.1: None if math.dist((x, y), end) < 0.01
+                        else eta(name, x, y, r))
+    assert t.eta_to_point("pode1", *q2, 0.18) is not None and _pick_spare(w) == -math.inf
+
+
+def _pick_spare(w):
+    t, m = w.t, w.t._robots[CLEANER_NAME]
+    return t._pass_spare(m, t._line_leg(m, w.job, LINE_10).points, t._robots["pode1"])[0]
+
+
+def test_the_bends_of_the_granted_way_are_checked_too(monkeypatch):
+    """띠(끝점끼리 곧은 선)에는 안 걸려도 받은 길의 굽은 부분이 줄에 닿으면 그 자리의 도착 예상도 본다."""
+    w = _coming()
+    t = w.t
+    far = [(0.2, 0.64), (0.3, 0.64)]
+    monkeypatch.setattr(t, "_clean_band", lambda o, full=False: far)
+    monkeypatch.setattr(t, "_pass_nodes", lambda pts, name: [])
+    route = t._robots["pode1"].route
+    route.granted = 0
+    assert _pick_spare(w) == math.inf
+    route.granted = 2
+    assert _pick_spare(w) < math.inf
+
+
+def test_the_rest_of_a_way_that_doubles_back_is_not_cut_short(monkeypatch):
+    """줄 시작까지 갔다가 같은 길로 되돌아오는 다리에서, 아직 안 간 되돌이를 남은 길에서 빼지 않는다."""
+    w = _coming()
+    _send(w)
+    out, back = (1.748, 0.288), (1.50, 0.288)
+    w.job.leg = replace(w.job.leg, points=((1.60, 0.288), out, back))
+    # 나가는 구간의 시작점 가까이, 두 구간이 겹친 자리에서 위치가 조금 뒤로 보고된다
+    w.pos[CLEANER_NAME] = (1.597, 0.288)
+    w.report(CLEANER_NAME)
+    seen = []
+    monkeypatch.setattr(w.t, "_pass_late", lambda m, pts, o: seen.append(list(pts)) or "")
+    for x, left in ((1.597, [out, back]), (1.65, [out, back]), (1.745, [out, back]), (1.70, [back]),
+                    (1.60, [back]), (1.51, [back])):
+        w.pos[CLEANER_NAME] = (x, 0.288)
+        w.report(CLEANER_NAME)
+        w.t._clean_meeting(w.t._robots[CLEANER_NAME], w.job)
+        assert seen[-1] == [(x, 0.288), *left]

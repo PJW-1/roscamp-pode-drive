@@ -20,6 +20,7 @@ from run_wait import CLEANER, HERE, OFF
 
 ON = "켬"
 CELLS = (OFF, ON)
+GAMES = 10  # 판정에 쓰는 칸 · 조건마다 판 수
 DOCKS = (3.0, 26.0)
 NEAR_ROBOT_M = 0.45  # 달리다 선 운반 로봇의 까닭으로 볼 가장 가까운 로봇 거리(tools/cleaner_defer_sweep.py와 같다)
 # 닦다가 멈춘 까닭
@@ -184,6 +185,8 @@ def report(runs, verdict: bool) -> str:
                      + (", ".join(f"{k} {v / len(seeds):.1f}" for k, v in by_node.most_common(8)) or "없음")]
             rows += [f"- 위반({c}, seed {r['seed']}): {v}" for r in q[c] for v in r["violations"]]
         rows += ["", "먼저 지나간 기록(켬):", *passes(q[ON]), ""]
+        if verdict and len(seeds) != GAMES:
+            checks.append((dock, f"판 수 {len(seeds)}(기준 {GAMES})", False))
         if len(seeds) > 1:
             first, rest = judge(q[ON], q[OFF])
             better.append((dock, *first))

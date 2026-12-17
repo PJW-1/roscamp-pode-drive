@@ -116,6 +116,7 @@ class CleanJob:
     blocked_at: float | None = None
     arrival_by: float | None = None
     detour: Detour | None = None
+    pass_at: tuple | None = None  # 먼저 지나가는 다리의 (goal, 지나온 거리)
     back_nav: bool = False
     not_home_warned: bool = False
     laps_end_noted: bool = False
@@ -1267,7 +1268,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPass):
             band = self._clean_band(other)
             # 먼저 지나가는 로봇과의 겹침은 도착 예상 시간으로 본다(clean_pass_held)
             first = other.name in passing
-            late = self._pass_late(m, self._clean_rest(m, job), other) if first else ""
+            late = self._pass_late(m, self._pass_rest(m, job), other) if first else ""
             if wanted:
                 met, why = other, f"{other.name} waits for {wanted} it holds"
             elif late:
