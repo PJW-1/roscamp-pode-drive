@@ -19,6 +19,9 @@ class EStopBlock:
         self._released = False
         self._paused = False
         self._seen = 0          # 해제 뒤 센 판 수
+        self._run_told = False  # 이번 해제에서 PAUSE/STOP 전 RUN 판을 이미 알렸나
+        # 방금 on_board가 센 판이 이번 해제에서 처음 본 "PAUSE/STOP 전 RUN" 판인가(노드가 로그 한 줄, 막음은 그대로)
+        self.run_before_pause = False
 
     @property
     def says_stop(self) -> bool:
@@ -44,6 +47,7 @@ class EStopBlock:
         if self.blocked and not self._released:
             self._released = True
             self._seen = 0
+            self._run_told = False
             return "RELEASE"
         if first and not self.blocked:   # 정지를 본 적 없고 처음 받은 값
             return "CLEAR"
@@ -51,6 +55,7 @@ class EStopBlock:
 
     def on_board(self, run_mode: str) -> bool:
         """주문판 run_mode를 받음. 막음을 풀면 True. 해제 뒤에만 본다."""
+        self.run_before_pause = False
         if not self._released:
             return False
         self._seen += 1
@@ -61,6 +66,9 @@ class EStopBlock:
         elif run_mode == "RUN" and self._paused:
             self.blocked = self._released = self._paused = False
             return True
+        elif run_mode == "RUN" and not self._run_told:
+            # [작업 시작]을 해제 직후 1 ~ 2초 안에 눌러 PAUSE 판이 첫 판으로 버려진 경우 등. 풀지 않는다(P9)
+            self._run_told = self.run_before_pause = True
         return False
 
     def forget_pause(self) -> None:

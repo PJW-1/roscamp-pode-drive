@@ -66,6 +66,29 @@ def test_no_estop_value_no_goal(bench):
     assert bench.goals(MOVE) and bench.held() == []
 
 
+def logs(fms):
+    """노드 INFO 로그 글을 모은다."""
+    logged = []
+    fms.get_logger().info = lambda text, *a, **k: logged.append(text)
+    return logged
+
+
+def test_no_estop_value_logs_estop_wait_every_5_s(bench):
+    """값을 받기 전에는 5 s마다 ESTOP_WAIT 한 줄(MODE_WAIT과 같은 꼴), 값을 받으면 그친다 (최종 리뷰 F1)."""
+    fms = bench.fms
+    logged = logs(fms)
+    t = 1000.0  # 0.5초 간격이 정확히 떨어지는 값
+    for step in range(21):  # 10초 동안 0.5초마다
+        fms._sync_modes(t + 0.5 * step)
+    wait = "ESTOP_WAIT no /safety/estop value yet: no goals to robots or arms"
+    assert logged.count(wait) == 3
+    send_estop(fms, False)
+    logged.clear()
+    for step in range(21):
+        fms._sync_modes(t + 20.0 + 0.5 * step)
+    assert not any(text.startswith("ESTOP_WAIT") for text in logged)
+
+
 def one_trip_done(bench):
     """O-001을 끝까지(SHIPPED) 하고 대기 자리에 선 뒤. 정지 전에 goal이 실제로 나갔음을 단언한다."""
     running(bench)
@@ -193,6 +216,27 @@ def test_board_counting_rules(bench, case):
         assert GATE_ESTOP not in gate(bench) and lifts[-1] == (False,)
         bench.post_board("RUN", O2)
         bench.until(lambda: bench.goals(MOVE, since=mark))
+
+
+def test_run_board_before_pause_after_release_logs_once(bench):
+    """해제 뒤 PAUSE/STOP 판 없이 RUN 판만 오면 막음은 그대로(P9)이고 ESTOP_RELEASE_WAIT 한 줄을 해제마다
+    한 번 남긴다. 그 뒤 PAUSE → RUN이면 풀린다 (최종 리뷰 3 I-2, F7)."""
+    fms = bench.fms
+    one_trip_done(bench)
+    bench.post_estop(True, 2)
+    bench.tick(2)
+    logged = logs(fms)
+    bench.post_estop(False, 3)
+    for _ in range(4):           # 첫 판은 버리고, RUN 판만 셋 더
+        bench.post_board("RUN", O2)
+        bench.tick()
+    wait = ("ESTOP_RELEASE_WAIT run board before pause after release: press service stop "
+            "then start")
+    assert logged.count(wait) == 1 and GATE_ESTOP in gate(bench)
+    for mode in ("PAUSE", "RUN"):
+        bench.post_board(mode, O2)
+        bench.tick()
+    assert GATE_ESTOP not in gate(bench) and logged.count(wait) == 1
 
 
 # ---- Critical 1: 같은 받은 편지함 묶음에서 goal을 만든 뒤 정지 ----

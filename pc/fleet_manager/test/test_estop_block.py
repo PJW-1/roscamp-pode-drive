@@ -121,6 +121,30 @@ def test_forget_pause():
     assert b.on_board("RUN") is True
 
 
+def test_run_before_pause_is_told_once_per_release():
+    """해제 뒤 PAUSE/STOP을 보기 전에 센 RUN 판: 풀지 않고(P9 그대로) 해제마다 한 번만 알린다 (최종 리뷰 F7)."""
+    b = EStopBlock()
+    assert b.run_before_pause is False
+    b.on_value(True)
+    assert b.on_board("RUN") is False and b.run_before_pause is False   # 정지 중 판은 안 봄
+    assert b.on_value(False) == "RELEASE"
+    assert b.on_board("RUN") is False and b.run_before_pause is False   # 첫 판은 세지 않음
+    assert b.on_board("RUN") is False and b.run_before_pause is True
+    assert b.on_board("RUN") is False and b.run_before_pause is False   # 한 번만
+    assert b.on_board("PAUSE") is False and b.run_before_pause is False
+    assert b.on_board("RUN") is True and b.run_before_pause is False
+    b.on_value(True)
+    b.on_value(False)
+    b.on_board("RUN")
+    assert b.on_board("RUN") is False and b.run_before_pause is True    # 다음 해제에서 다시 한 번
+
+
+def test_pause_first_then_run_is_not_told():
+    b = _after_first_board()
+    assert b.on_board("PAUSE") is False and b.run_before_pause is False
+    assert b.on_board("RUN") is True and b.run_before_pause is False
+
+
 def test_false_again_after_release_is_nothing():
     b = _released()
     assert b.on_value(False) == ""

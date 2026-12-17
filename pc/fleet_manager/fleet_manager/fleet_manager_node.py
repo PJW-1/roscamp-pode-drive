@@ -124,6 +124,7 @@ GATE_MODE = "mode"  # 배정을 닫는 이유: /system/mode를 아직 못 받음
 # 배정을 닫는 이유 GATE_MODE_SWITCH("mode_switch", 코어와 같은 이름): 시스템 모드가 바뀌어 주문 코어를
 # 리셋하고 새 epoch로 열린 운반 건을 다시 받는 중 (C-01 ⑤ RQ-F7). 되살리기 입력이 들어간 뒤 지운다
 MODE_WAIT_LOG_S = 5.0  # 모드를 받기 전 MODE_WAIT 로그 간격
+ESTOP_WAIT_LOG_S = 5.0  # /safety/estop 값을 받기 전 ESTOP_WAIT 로그 간격
 # 배정을 닫는 또 하나의 이유 GATE_RECOVERY("recovery", 코어와 같은 이름): 켜진 뒤 열린 운반 건을
 # 아직 못 되살림 (RQ-F1). 이때 관리자 버튼은 주문 코어가 NOT_READY로 거절한다(Q-17)
 RECOVERY_WAIT_LOG_S = 5.0  # 복구 중 RECOVERY_WAIT 로그 간격
@@ -386,6 +387,7 @@ class FleetManagerNode(Node):
         self._switch_wait_logged = ""  # 전환 리셋을 미룬 까닭 가운데 마지막으로 로그에 남긴 것
         self._push_mode_waits()
         self._mode_wait_logged_at: float | None = None
+        self._estop_wait_logged_at: float | None = None
         self._mode_came_at: float | None = None  # 시스템 모드를 받거나 바뀐 때 (배정 열기 기다림)
         self._held_arm_goals: list[FillCmd | SwapCmd] = []  # 팔의 모드 보고를 기다리는 담기 · 교환 목표
         self._set_mode = {r: self.create_client(SetMode, name("robot_set_mode", robot=r),
@@ -804,6 +806,10 @@ class FleetManagerNode(Node):
                 self.core.set_dispatch_gate(self._gate)
                 self.core.set_estop(False)
                 self.get_logger().info(f"ESTOP block lifted by the order board {mode}")
+            elif usable and self._estop.run_before_pause:
+                # 해제 뒤 PAUSE/STOP 판 없이 RUN 판이 옴: 막음은 그대로(P9). 해제마다 한 번 알린다
+                self.get_logger().info("ESTOP_RELEASE_WAIT run board before pause after release: "
+                                       "press service stop then start")
 
     @_core_callback
     def _on_confirm_clear(self, request, response):
@@ -1116,6 +1122,12 @@ class FleetManagerNode(Node):
             self._mode_wait_logged_at = now
             self.get_logger().info("MODE_WAIT no /system/mode yet: dispatch closed, "
                                    "no goals to the robots (IR-73)")
+        # 비상정지 값을 아직 모르면 goal을 보내지 않는다(규칙 2). estop 노드 · 대역 없이 띄운 경우를 로그로 보인다
+        if self._estop.value is None and (self._estop_wait_logged_at is None
+                                          or now - self._estop_wait_logged_at >= ESTOP_WAIT_LOG_S):
+            self._estop_wait_logged_at = now
+            self.get_logger().info("ESTOP_WAIT no /safety/estop value yet: no goals to robots "
+                                   "or arms")
         self._push_mode_waits()
         self._open_after_settle(now)
         missing = set(self._mode_sync.no_server)
