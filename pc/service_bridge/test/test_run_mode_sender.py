@@ -239,4 +239,5 @@ def test_tick_estop_commit_separate_from_acks(make_env, seeded, conn, conn_facto
     env.estop = EStopView(True, "ADMIN", (402, 0))
     env.sender.wake()
     assert env.wait(lambda: _count(conn, "ESTOP") == 1 and read_run_mode(conn) == "PAUSE", 3)
-    assert env.wait(lambda: (1, "PAUSE") in seen, 3)   # 첫 틱이 값을 넣기 전에 돌았어도 흔들리지 않음        # ACK 처리 시작 때 이미 다른 연결에 보임 = 따로 커밋
+    # ACK 처리 시작 때 이미 다른 연결에 보임 = 따로 커밋. 첫 틱이 값을 넣기 전에 돌았어도 흔들리지 않음
+    assert env.wait(lambda: (1, "PAUSE") in seen, 3)

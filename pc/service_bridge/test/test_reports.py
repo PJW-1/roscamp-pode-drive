@@ -615,7 +615,10 @@ def test_held_estop_report_is_applied_with_history_reason(pool, conn, seeded):
 
 def test_estop_hold_cleanup_reports(pool, conn, seeded):
     mentos = seeded["products"]["mentos"]
-    stock = lambda: conn.execute("select stock_qty from product where product_id=%s", (mentos,)).fetchone()[0]
+
+    def stock():
+        return conn.execute("select stock_qty from product where product_id=%s", (mentos,)).fetchone()[0]
+
     # [접수됨으로 되돌림]: 담은 수 0 -> RECEIVED, 로봇 비움, 재고 그대로
     t, rep = _estop_held(pool, conn, seeded, {})
     before = stock()
