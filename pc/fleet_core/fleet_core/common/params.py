@@ -21,7 +21,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "eta_expected_wait", "person_wait_s",
                        "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
                        "clean_hold_eta", "clean_hold_eta_s",
-                       "clean_pass_held", "pass_margin_s",
+                       "clean_pass_held", "pass_margin_s", "clean_no_prewait",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
@@ -221,6 +221,9 @@ class FleetParams:
     # 먼저 닦는다(clean_pass.py). 기본 끔
     clean_pass_held: bool = False
     pass_margin_s: float = 5.0
+    # 켜면 청소 줄을 운반 로봇이 쥔 지점 · 앞길 · base 때문에 미리 막지 않는다. 운반 로봇이 설 자리(대기 지점,
+    # 도크 앞)와 정해진 길로 곧 지날 구간만 비워 두고 가까이 오면 비킨다(clean_prewait.py). 기본 끔
+    clean_no_prewait: bool = False
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False

@@ -163,6 +163,7 @@ clean_hold_eta: false          # true면 청소 로봇의 다음 줄이 남이 �
 clean_hold_eta_s: 5.0          # clean_hold_eta에서 이보다 빨리 풀릴 지점은 줄 앞에서 기다린다
 clean_pass_held: false         # true면 청소 로봇의 다음 줄이 운반 로봇이 쥔 지점에 걸려도, 그 로봇이 닿기 pass_margin_s 전에 닦고 그 지점의 clean_reach_m 밖으로 나갈 수 있으면 먼저 닦는다. 닦는 중에 모자라면 멈추고 비킨다
 pass_margin_s: 5.0             # clean_pass_held의 여유(s)
+clean_no_prewait: false        # true면 청소 줄을 운반 로봇이 쥔 지점 · 앞길 띠 · base 때문에 미리 막지 않는다. 운반 로봇이 설 자리(대기 지점, 도크 앞) · 정해진 길과 겹치는 줄은 전처럼 막고, clean_yield_near_m 안으로 다가오면 비킨다
 queue_spot_wait: false         # true면 줄 아닌 스테이션(출고)의 가장 싼 대기 자리(W에서는 O_X)를 지나가는 로봇이 곧 비울 때 다른 자리 · 주차로 가지 않고 선 자리에서 기다린다. 기본 끔
 queue_spot_soon_s: 10.0        # 그 자리를 쥔 로봇이 지나가며 그 자리에 닿을 ETA가 이 안이면 곧 비워진다고 본다
 queue_spot_wait_max_s: 20.0    # 이만큼 기다려도 안 비면 지금 규칙(빈 대기 자리, 주차)으로 간다
