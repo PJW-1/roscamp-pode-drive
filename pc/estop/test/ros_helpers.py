@@ -76,3 +76,47 @@ def post(port, path, body=None, method="POST"):
     c.close()
     return r, data
 
+
+
+def spin_until(node, done, others=()):
+    """node(와 others)를 한 실행기에 올려 done()이 참이 될 때까지 돌린다."""
+    executor = SingleThreadedExecutor()
+    for n in (node, *others):
+        executor.add_node(n)
+    try:
+        _spin_until(executor, done)
+    finally:
+        for n in (node, *others):
+            executor.remove_node(n)
+
+
+def spin_for(seconds, nodes):
+    """nodes를 정해진 시간 동안 돌린다."""
+    executor = SingleThreadedExecutor()
+    for n in nodes:
+        executor.add_node(n)
+    deadline = time.monotonic() + seconds
+    try:
+        while time.monotonic() < deadline:
+            executor.spin_once(timeout_sec=0.05)
+    finally:
+        for n in nodes:
+            executor.remove_node(n)
+
+
+def collect_for(node, seconds):
+    """새로 붙은 LATCHED 구독자가 seconds 동안 받는 /safety/estop 메시지 전부."""
+    contract = _contract()
+    probe = Node("estop_collect_probe")
+    got = []
+    probe.create_subscription(
+        EStop, contract.name("estop"), got.append, to_ros_qos(contract.qos("estop")))
+    try:
+        spin_for(seconds, [node, probe])
+    finally:
+        probe.destroy_node()
+    return got
+
+
+# 대역 같은 다른 노드에도 쓴다(latch_one은 어떤 노드든 받는다).
+latch_one_from = latch_one
