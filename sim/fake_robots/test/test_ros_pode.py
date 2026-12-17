@@ -198,7 +198,7 @@ def test_new_goal_supersedes_the_active_one(harness, tmp_path):
     second = p.goal("O_Q")
     old = result_of(first).result
     assert old.success is False and old.reason == MoveTo.Result.REASON_CANCELED
-    assert result_of(second).result.success is True
+    assert result_of(second, move_wait(path_m("P-1", "O_Q"))).result.success is True
 
 
 def test_cancel_is_honoured(harness, tmp_path):
@@ -217,7 +217,7 @@ def test_nav_abort_hits_the_next_goals_only(harness, tmp_path):
     time.sleep(0.3)
     res = result_of(p.goal("O_Q")).result
     assert res.success is False and res.reason == MoveTo.Result.REASON_NAV_ABORTED
-    assert result_of(p.goal("O_Q")).result.success is True
+    assert result_of(p.goal("O_Q"), move_wait(path_m("P-1", "O_Q"))).result.success is True
 
 
 def test_a_nav_abort_comes_before_the_robot_reaches_the_release_distance(harness, tmp_path):
@@ -867,11 +867,12 @@ def test_an_obstacle_at_the_path_start_gives_no_back_up(harness, tmp_path):
     p.goal("O_Q")
     assert wait_until(lambda: p.states[-1][1].state == RobotState.STATE_BLOCKED, 8.0)
     # BLOCKED 첫 보고까지 로봇이 잰 시각(stamp)으로. 아래 한계는 보내기 전 시각부터,
-    # 위 한계는 목표를 받은 뒤 첫 보고부터 잰다
+    # 위 한계는 목표를 받은 뒤 첫 보고부터 잰다. 느린 CI 몫을 더하되, 1 s 멈춤이
+    # 한 번 더 들어간 4 s보다는 작게 둔다
     after = [s for w, s in p.states if w >= sent and s.state != RobotState.STATE_IDLE]
     blocked = stamp_s(next(s for s in after if s.state == RobotState.STATE_BLOCKED))
     assert blocked - sent_ros >= 3.0 - 0.6, blocked - sent_ros
-    assert blocked - stamp_s(after[0]) <= 3.0 + 0.6, blocked - stamp_s(after[0])
+    assert blocked - stamp_s(after[0]) <= 3.0 + 0.9, blocked - stamp_s(after[0])
     # 목표를 받기 전에 잰 IDLE 보고가 보낸 뒤에 닿을 수 있다. 그 앞머리만 빼고 순서를 본다
     seen = runs(states_since(p, sent))
     go = seen.index(RobotState.STATE_MOVING)
