@@ -99,4 +99,4 @@ results/2026-12-17/inflation/run_replay.sh <결과 폴더> <12-16 bag 폴더>   
 python3 results/2026-12-17/inflation/judge.py <결과 폴더> <나올 폴더> na6:15 dock3p1:13
 ```
 
-12-14 `s6_dock2` · `s6_dock3` bag은 `data/real-dock-2026-12-14` 브랜치에, 나머지는 main의 `results/`에 있다.
+12-14 `s6_dock2` · `s6_dock3` bag은 `data/real-dock-2026-12-14` 브랜치, `fix1`은 `feat/clean-avoid-fix-2026-12-16` 브랜치, 나머지는 main의 `results/`에 있다.
