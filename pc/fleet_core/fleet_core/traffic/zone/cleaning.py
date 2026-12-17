@@ -30,6 +30,9 @@ from fleet_core.traffic.mission import (
 
 from .clean_avoid import CleanAvoid
 from .clean_hold import CleanHold
+from .clean_share import gap_to as share_gap
+from .clean_share import reach as share_reach
+from .clean_share import ways_gap as share_ways_gap
 from .robots import ORDER, Goal
 from .routes import Route, free_edge, heading, retreat_command
 
@@ -1039,7 +1042,11 @@ class Cleaning(CleanAvoid, CleanHold):
 
     # ---- 겹침 검사와 쥐기: 볼 대상이 아닌 남의 지점은 다리에서 빼고 쥐지 않는다 ----
     def _clean_admit(self, m, leg, leaving: str = "") -> tuple:
-        why = self._clean_conflict(m, leg, leaving)
+        # 넓은 곳 줄(clean_share): 쥐는 지점은 앞 띠 둘레만. 다리 전체의 구역 종류는 _clean_off_floor가 먼저 본다
+        ahead = None if leaving else self._share_ahead(leg)
+        if ahead is not None:
+            leg = replace(leg, nodes=self._share_nodes(ahead, leg))
+        why = self._clean_conflict(m, leg, leaving, ahead)
         if why:
             return leg, why
         if self.params.clean_hold_check != ALL or leaving:
@@ -1048,11 +1055,14 @@ class Cleaning(CleanAvoid, CleanHold):
         return leg, self._clean_take(m, leg)
 
     # ---- 겹침 검사: 막힌 구역, 남이 쥔 지점, 남의 자리와 base ----
-    def _clean_conflict(self, m, leg, leaving: str = "") -> str:
+    def _clean_conflict(self, m, leg, leaving: str = "", ahead=None) -> str:
         """leaving: 집으로 피하는 다리가 비켜 주는 운반 로봇. 그 로봇이 청소 로봇이 쥔 지점을
         기다리는 것은 막지 않는다(떠나면 놓는다). 띠와 그 로봇의 base는 다리가 가로지르거나 곧
-        벗어나지 않거나 벗어난 뒤 다시 닿으면 막는다. 남이 쥔 지점은 다리가 다가갈 때만 막는다."""
+        벗어나지 않거나 벗어난 뒤 다시 닿으면 막는다. 남이 쥔 지점은 다리가 다가갈 때만 막는다.
+        ahead: 넓은 곳 줄(clean_share)의 앞 띠. 가는 곳이 있는 로봇의 자리 · base · 띠는 앞 띠에서만 본다.
+        선 로봇은 다리 전체에서 본다(고정 다리는 충돌 검사가 꺼져 있다)."""
         site, grants, reach = self.site, self.grants, self.params.clean_conflict_reach_m
+        near = share_reach(self.params) if ahead is not None else reach
         for node in leg.nodes:
             zone = site.nodes[node].zone
             if zone is None or site.zones[zone].kind != SHARED:
@@ -1062,14 +1072,18 @@ class Cleaning(CleanAvoid, CleanHold):
         for other in self._robots.values():
             if other is m or not other.placed or other.health.fault == OUT_OF_SERVICE:
                 continue
-            if _path_gap((other.x, other.y), leg.points) <= reach:
+            if ahead is not None and other.goal is not None:
+                if share_gap((other.x, other.y), ahead) <= near:
+                    return f"{other.name} is in its band ahead"
+            elif _path_gap((other.x, other.y), leg.points) <= reach:
                 return f"{other.name} stands near"
             escape = other.name == leaving
             if escape:
                 base = self._base_line(other)
                 if len(base) >= 2 and not self._leaves_band(leg.points, base):
                     return f"does not leave {other.name}'s base"
-            elif self._base_near(other, leg.points, reach):
+            elif self._base_near(other, leg.points if ahead is None else ahead,
+                                 reach if ahead is None else near):
                 return f"{other.name}'s base passes near"
             # 운반 로봇의 만남 띠(4-6)에 닿거나 그 로봇이 기다리는 지점을 지나는 다리는 보내지 않는다
             wanted = [n for n in self._wanted(other) if n in leg.nodes
@@ -1080,6 +1094,12 @@ class Cleaning(CleanAvoid, CleanHold):
                 band = self._clean_band(other)
                 if band is not None and not self._leaves_band(leg.points, band):
                     return f"does not leave {other.name}'s way"
+                continue
+            if ahead is not None:
+                band = self._clean_band(other)
+                if ((band is not None and share_ways_gap(ahead, band) <= near)
+                        or self._share_route_meets(other, ahead)):
+                    return f"its band ahead meets {other.name}'s way"
                 continue
             band = self._clean_band(other) if self._band_on_legs() else None
             if band is not None and self._ways_meet(leg.points, band):
@@ -1204,9 +1224,13 @@ class Cleaning(CleanAvoid, CleanHold):
     def _clean_meeting(self, m, job):
         """만난 운반 로봇과 까닭. 기다리는 지점을 쥠, 서 있으면 띠 안의 자리, 달리면 남은 다리, 다가오는 운반 로봇."""
         here, p = (m.x, m.y), self.params
-        held = set(self.grants.nodes_of(m.name))
         moving = job.goal_id is not None
-        rest = self._clean_rest(m, job) if moving and self._band_on_legs() else []
+        # 넓은 곳 줄(clean_share): 앞 띠만 보고, 앞 띠가 새로 닿은 빈 지점은 쥔다. 남이 쥔 지점 앞에서는 선다
+        ahead = self._share_band(m, job) if moving else None
+        held_by = self._share_extend(m, job, ahead) if ahead is not None else {}
+        held = set(self.grants.nodes_of(m.name))
+        rest = (self._clean_rest(m, job) if moving and ahead is None and self._band_on_legs()
+                else [])
         met, why = None, ""
         for other in self._robots.values():
             if (other is m or other.name in self._cleaners or not other.placed
@@ -1226,6 +1250,17 @@ class Cleaning(CleanAvoid, CleanHold):
             band = self._clean_band(other)
             if wanted:
                 met, why = other, f"{other.name} waits for {wanted} it holds"
+            elif other.name in held_by:
+                met, why = other, f"its band ahead reaches {held_by[other.name]} held by {other.name}"
+            elif ahead is not None:
+                dt = now - seen_at if seen_at is not None else None
+                # 앞보기는 goal이 있는 로봇만: 선 로봇의 위치 흔들림은 다가옴이 아니다
+                going = last is not None and other.goal is not None
+                if self._share_in_band(spot, before if going else None, dt, ahead):
+                    met, why = other, f"{other.name} is in its band ahead"
+                elif ((band is not None and share_ways_gap(band, ahead) <= share_reach(p))
+                      or self._share_route_meets(other, ahead)):
+                    met, why = other, f"its band ahead meets {other.name}'s way"
             elif (not moving and band is not None and _path_gap(here, band) <= self._band_reach()
                   and not self._comes_late(other, [here], band)):
                 met, why = other, f"stands in {other.name}'s way"
