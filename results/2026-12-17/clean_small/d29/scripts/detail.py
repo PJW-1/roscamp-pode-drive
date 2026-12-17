@@ -26,7 +26,14 @@ def detail(run: Path) -> dict:
     truth, events, _ = gc.load_bag(run, ["pode3"], "pode3")
     seq = sorted(truth["pode3"])
     ts = [s[0] for s in seq]
-    gap = gc.solid_gap_fn()
+    # 판정 도구의 틈은 중심이 벽에서 0.12 m보다 멀면 하한(거리 - 0.0845)이라, 기록은 몸 다각형으로 정확히 센다
+    shelves = [[(a, b), (c, b), (c, d), (a, d)] for a, b, c, d in load_fleet_map("v7").sim_shelves]
+
+    def gap(x, y, yaw):
+        poly = gc.body_poly(x, y, yaw)
+        wall = min(min(p[0], 1.98 - p[0], p[1], 0.98 - p[1]) for p in poly)
+        return min([wall, *(gc.poly_gap(poly, r) for r in shelves)])
+
     gaps = [gap(*s[1:4]) for s in seq]
 
     def least(t0, t1):
@@ -51,12 +58,16 @@ def detail(run: Path) -> dict:
                          math.degrees(math.remainder(yaw - seq[k][3], math.tau))))
     err = [math.hypot(a[1], a[2]) for a in amcl if lap0 <= a[0] <= lap1]
     out["amcl_cm"] = {"max": round(100 * max(err), 1), "median": round(100 * float(np.median(err)), 1)}
+    e0, e1 = at("CLEAN_SENT", "edge "), at("CLEAN_EDGE_DONE")
+    if e0 and e1:
+        out["edge_window"] = least(e0, e1)
     if sent2 is not None:
         # 다리 2를 보낸 때부터 끝난 뒤 8 s(제자리 회전 포함)까지
         t0, t1 = sent2, done2 + 8.0
         near = [(t, dx, dy, dyaw) for t, dx, dy, dyaw in amcl if t0 <= t <= t1]
         worst = max(near, key=lambda a: math.hypot(a[1], a[2]))
         out["leg2"] = {**least(t0, t1), "east_of_line_cm": round(100 * (max(s[1] for s in seq if t0 <= s[0] <= t1) - LINE_X), 1),
+                       "east_wall_mm": round(1000 * min(1.98 - max(p[0] for p in gc.body_poly(*s[1:4])) for s in seq if t0 <= s[0] <= t1), 1),
                        "amcl_max_cm": round(100 * math.hypot(worst[1], worst[2]), 1),
                        "amcl_worst_dx_dy_dyaw": [round(worst[1], 3), round(worst[2], 3), round(worst[3], 1)],
                        "done_at": next([round(v, 3) for v in s[1:4]] for s in seq if s[0] >= done2)}
