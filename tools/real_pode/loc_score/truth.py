@@ -120,7 +120,7 @@ def run(d, field=None, order=BEAM_ORDER, pick=None, sel=None):
     for k in (range(len(ts)) if sel is None else sel):
         if ts[k] < d.odom[0, 0] or j[k] < 0:
             continue
-        live = bd.compose(d.m2o[j[k], 1:], od[k])
+        live = bd.compose(d.m2o[j[k], 1:4], od[k])
         st = [spread(live)]
         if prev is not None:
             guess = bd.compose(prev[1], bd.compose(bd.inverse(od[prev[0]]), od[k]))

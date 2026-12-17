@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""녹화한 scan · odom을 진짜 nav2_amcl 노드에 다시 흘려 스캔마다의 map → odom을 남긴다.
+
+스캔 하나를 넣고 AMCL의 답(tf)을 받은 뒤 다음 것을 넣는다. 그래서 PC 부하와 관계없이 같은 결과가 나온다.
+
+    ROS_DOMAIN_ID=<쓰지 않는 번호> python3 replay.py <bag> <로봇 이름> <out.npz> \\
+        ['{"sigma_hit": 0.03}'] [--skip 초] [--t1 끝 시각]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import signal
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+import bagdata as bd
+
+HERE = Path(__file__).resolve().parent
+PARAMS = HERE.parents[2] / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
+MAP = HERE.parent / "maps" / "arena_v7_fine.yaml"
+
+
+def start_nodes(ns, over, pose, tmp):
+    amcl = yaml.safe_load(PARAMS.read_text())["amcl"]["ros__parameters"]
+    amcl.update(over)
+    amcl.update(use_sim_time=True, set_initial_pose=True,
+                initial_pose=dict(x=float(pose[0]), y=float(pose[1]), z=0.0, yaw=float(pose[2])))
+    f = Path(tmp) / "p.yaml"
+    f.write_text(yaml.safe_dump({f"/{ns}/amcl": {"ros__parameters": amcl}, f"/{ns}/map_server": {
+        "ros__parameters": dict(use_sim_time=True, yaml_filename=str(MAP), topic_name=amcl["map_topic"],
+                                frame_id="map")}}))
+    log = (Path(tmp) / "log").open("w")
+    rm = ["--params-file", str(f), "-r", f"__ns:=/{ns}", "-r", f"/tf:=/{ns}/tf", "-r", f"/tf_static:=/{ns}/tf_static"]
+    return [subprocess.Popen([f"/opt/ros/jazzy/lib/{p}/{e}", "--ros-args", "-r", f"__node:={e}", *rm],
+                             stdout=log, stderr=log, start_new_session=True)
+            for p, e in (("nav2_map_server", "map_server"), ("nav2_amcl", "amcl"))]
+
+
+def replay(bag, ns, over, skip=0.0, t1=math.inf):
+    import rclpy
+    from geometry_msgs.msg import TransformStamped
+    from lifecycle_msgs.srv import ChangeState
+    from rclpy.qos import QoSProfile, DurabilityPolicy
+    from rosgraph_msgs.msg import Clock
+    from sensor_msgs.msg import LaserScan
+    from tf2_msgs.msg import TFMessage
+    from rclpy.time import Time
+
+    d = bd.load(bag, ns)
+    stamp = lambda t: Time(nanoseconds=int(round(t * 1e9))).to_msg()  # noqa: E731
+    s0 = max(d.m2o[0, 0], d.odom[1, 0]) + 0.5 + skip
+    ks = [k for k, t in enumerate(d.scan_t[:, 0]) if s0 <= t <= min(t1, d.odom[-1, 0] - 0.05)]
+    first = d.scan_t[ks[0], 0]
+    j = np.searchsorted(d.m2o[:, 0], first, "right") - 1
+    pose = bd.compose(d.m2o[j, 1:4], bd.interp_pose(first, d.odom[:, 0], d.odom[:, 1:4]))
+    rclpy.init()
+    node = rclpy.create_node("loc_replay", namespace=ns)
+    got = {}
+
+    def on_tf(m):
+        for g in m.transforms:
+            if g.child_frame_id == "odom":
+                q = g.transform
+                key = round(g.header.stamp.sec + g.header.stamp.nanosec * 1e-9 - 1.0, 3)
+                got[key] = (q.translation.x, q.translation.y, bd.yaw_of(q.rotation))
+    node.create_subscription(TFMessage, f"/{ns}/tf", on_tf, 100)
+    pub_tf = node.create_publisher(TFMessage, f"/{ns}/tf", 100)
+    latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    pub_st = node.create_publisher(TFMessage, f"/{ns}/tf_static", latched)
+    pub_ck = node.create_publisher(Clock, "/clock", 10)
+    pub_sc = node.create_publisher(LaserScan, f"/{ns}/scan", 10)
+
+    def tf(parent, child, t, x, y, yaw):
+        m = TransformStamped()
+        m.header.stamp, m.header.frame_id, m.child_frame_id = stamp(t), parent, child
+        m.transform.translation.x, m.transform.translation.y = float(x), float(y)
+        m.transform.rotation.z, m.transform.rotation.w = math.sin(yaw / 2), math.cos(yaw / 2)
+        return m
+
+    rows, lost, took = [], 0, []
+    with tempfile.TemporaryDirectory() as tmp:
+        procs = start_nodes(ns, over, pose, tmp)
+        try:
+            pub_st.publish(TFMessage(transforms=[tf("base_footprint", "rplidar_link", first - 1, -0.017, 0, math.pi)]))
+            for n in ("map_server", "amcl"):
+                cli = node.create_client(ChangeState, f"/{ns}/{n}/change_state")
+                if not cli.wait_for_service(20.0):
+                    raise RuntimeError(f"{n} 서비스 없음")
+                for tr in (1, 3):  # configure, activate
+                    req = ChangeState.Request()
+                    req.transition.id = tr
+                    fut = cli.call_async(req)
+                    end = time.monotonic() + 20
+                    while not fut.done() and time.monotonic() < end:
+                        pub_ck.publish(Clock(clock=stamp(first - 0.5)))
+                        rclpy.spin_once(node, timeout_sec=0.02)
+                    if not (fut.done() and fut.result().success):
+                        raise RuntimeError(f"{n} 전환 {tr} 실패: " + (Path(tmp) / "log").read_text()[-800:])
+            end = time.monotonic() + 1.0  # 지도 받을 틈
+            while time.monotonic() < end:
+                rclpy.spin_once(node, timeout_sec=0.05)
+            i = max(np.searchsorted(d.odom[:, 0], first) - 30, 0)
+            for n, k in enumerate(ks):
+                t = d.scan_t[k, 0]
+                while i < len(d.odom) and (i == 0 or d.odom[i - 1, 0] <= t):
+                    o = d.odom[i]
+                    pub_tf.publish(TFMessage(transforms=[tf("odom", "base_footprint", o[0], *o[1:4])]))
+                    i += 1
+                m = LaserScan()
+                m.header.stamp, m.header.frame_id = stamp(t), "rplidar_link"
+                m.angle_min, m.angle_increment = float(d.head[0]), float(d.head[1])
+                m.angle_max = -m.angle_min
+                m.scan_time, m.range_min, m.range_max = 0.1, 0.05, 40.0
+                m.ranges = d.ranges[k].tolist()
+                pub_ck.publish(Clock(clock=stamp(t + 0.1)))
+                # 시작 때는 tf가 아직 안 닿았을 수 있어 조금 기다린다
+                if n < 5:
+                    time.sleep(0.1)
+                a = time.monotonic()
+                pub_sc.publish(m)
+                key = round(t, 3)
+                while time.monotonic() - a < (2.0 if n < 5 else 0.5) and not any(
+                        x in got for x in (key, round(key - 0.001, 3), round(key + 0.001, 3))):
+                    rclpy.spin_once(node, timeout_sec=0.05)
+                hit = next((got[x] for x in (key, round(key - 0.001, 3), round(key + 0.001, 3)) if x in got), None)
+                if hit is None:
+                    lost += 1
+                    continue
+                took.append(time.monotonic() - a)
+                rows.append((t, *hit))
+        finally:
+            for p in procs:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+            node.destroy_node()
+            rclpy.shutdown()
+    return np.array(rows), lost, np.array(took)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("bag")
+    ap.add_argument("ns")
+    ap.add_argument("out")
+    ap.add_argument("over", nargs="?", default="{}")
+    ap.add_argument("--skip", type=float, default=0.0)
+    ap.add_argument("--t1", type=float, default=math.inf)
+    a = ap.parse_args()
+    b0 = time.monotonic()
+    rows, lost, took = replay(a.bag, a.ns, json.loads(a.over), a.skip, a.t1)
+    np.savez_compressed(a.out, m2o=rows, lost=lost, took=took, over=a.over, ns=a.ns, skip=a.skip)
+    print(f"{Path(a.out).stem}: 스캔 {len(rows)}, 답 없음 {lost}, 스캔마다 {1e3 * np.median(took):.1f} ms,"
+          f" {time.monotonic() - b0:.0f} s", flush=True)

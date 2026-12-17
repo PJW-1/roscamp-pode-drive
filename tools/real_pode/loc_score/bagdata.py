@@ -66,8 +66,9 @@ def _read(bag: Path, ns: str) -> dict:
             for g in m.transforms:
                 if g.header.frame_id == "map" and g.child_frame_id == "odom":
                     q = g.transform
-                    # AMCL이 낸 때는 받은 시각으로 본다(도장은 transform_tolerance만큼 앞선다)
-                    m2o.append((t / 1e9, q.translation.x, q.translation.y, yaw_of(q.rotation)))
+                    # 받은 시각, 자세, 스캔 시각(도장에서 transform_tolerance 1 s를 뺀 값)
+                    m2o.append((t / 1e9, q.translation.x, q.translation.y, yaw_of(q.rotation),
+                                _stamp(g) - 1.0))
         elif kind == "scan":
             scan_t.append((_stamp(m), m.scan_time, t / 1e9))
             ranges.append(np.asarray(m.ranges, np.float32))
@@ -79,7 +80,7 @@ def _read(bag: Path, ns: str) -> dict:
             st_t.append(t / 1e9)
             st_v.append(m.state)
     n = max(len(x) for x in ranges)
-    return dict(odom=np.array(odom), m2o=np.array(m2o).reshape(-1, 4), scan_t=np.array(scan_t),
+    return dict(odom=np.array(odom), m2o=np.array(m2o).reshape(-1, 5), scan_t=np.array(scan_t),
                 ranges=np.array([x for x in ranges if len(x) == n]),
                 keep=np.array([len(x) == n for x in ranges]), head=np.array(head),
                 imu=np.array(imu).reshape(-1, 9), st_t=np.array(st_t), st_v=np.array(st_v, dtype=str))
