@@ -24,7 +24,8 @@ got=$(readlink -f "$GZ_INSTALL/fleet_gz_sim/share/fleet_gz_sim/launch/gz.launch.
 one() {  # 칸, 판 폴더, 판 번호
   local cell=$1 out=$2 bag lau free
   [ ! -e "$out" ] || { echo "$out already there"; return 1; }
-  if pgrep -f "gz sim|ros2 launch" > /dev/null; then echo "another Gazebo is running without the lock"; return 1; fi
+  for _ in $(seq 30); do pgrep -f "^gz sim |bin/ros2 launch" > /dev/null || break; sleep 2; done  # 앞 판이 다 내려올 때까지
+  if pgrep -f "^gz sim |bin/ros2 launch" > /dev/null; then echo "another Gazebo is running without the lock"; return 1; fi
   case $cell in off) export CLEAN_NO_PREWAIT=false ;; on) export CLEAN_NO_PREWAIT=true ;; *) echo "bad cell $cell"; return 1 ;; esac
   mkdir -p "$out"; export GZ_PARTITION=prewait2_$$
   python3 "$ORDERS/layout.py" "$3" > "$out/obstacles.yaml" && python3 "$ORDERS/nav_values.py" "$AMCL_ALPHA" "$out/nav.yaml" &&
@@ -57,7 +58,7 @@ for k in $(seq "${2:-1}" $(( ${2:-1} + $1 - 1 ))); do
     python3 "$HERE/judge.py" --stopped "$GZ_OUT" $cell && { echo "$cell stopped: same failure twice" | tee -a "$GZ_OUT/runs.txt"; continue; }
     for try in "" _b _c; do  # 실시간 비 < 0.9 또는 시작 실패(무효)면 두 번까지 다시
       out=$GZ_OUT/${cell}_$k$try
-      [ -e "$out/verdict.json" ] || { locked $cell "$out" "$k" && score "$out"; }
+      [ -e "$out/verdict.json" ] || { locked $cell "$out" "$k" || { echo "$out did not start: stopped" | tee -a "$GZ_OUT/runs.txt"; exit 1; }; score "$out"; }
       python3 "$HERE/judge.py" --valid "$out" && break
     done
   done
