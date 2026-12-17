@@ -17,12 +17,10 @@ from pathlib import Path
 from queue import Queue
 
 import numpy as np
-
 import score as sc
 import truth as tr
 
 HERE = Path(__file__).resolve().parent
-SKIPS = (0.0, 0.37, 0.74)
 T1 = {"fix1_pode2": 1797420172.0}  # 20:22:52 물체에 닿기 앞까지만 채점한다
 
 
@@ -34,7 +32,9 @@ def main():
     ap.add_argument("bags", nargs="+")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--domain", type=int, default=86)
+    ap.add_argument("--repeat", type=int, default=3, help="시작을 0.37 s씩 늦춰 되풀이하는 수")
     a = ap.parse_args()
+    skips = [round(0.37 * i, 2) for i in range(a.repeat)]
     sets = json.loads(Path(a.sets).read_text())
     data = {b: (tr.load(a.data / "bags" / b, b[-5:]), np.load(a.data / "truth" / f"{b}.npz")["truth"]) for b in a.bags}
     dom = Queue()
@@ -58,7 +58,7 @@ def main():
 
     res = {n: {} for n in sets}
     with ThreadPoolExecutor(a.jobs) as ex:
-        for name, b, s, m, info in ex.map(job, [(n, b, s) for n in sets for b in a.bags for s in SKIPS]):
+        for name, b, s, m, info in ex.map(job, [(n, b, s) for n in sets for b in a.bags for s in skips]):
             if m is None:
                 print("실패", name, b, s, info, flush=True)
                 continue

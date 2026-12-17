@@ -6,10 +6,9 @@
 import math
 import sys
 
-import numpy as np
-
 import bagdata as bd
 import events as ev
+import numpy as np
 import truth as tr
 
 FIX = 1.035  # 두 로봇의 "튄 값 뺀 자이로" 비율의 가운데 값(기록용, 판정에 쓰지 않는다)

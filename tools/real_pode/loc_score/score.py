@@ -1,10 +1,9 @@
 """AMCL이 낸 map → odom을 정답과 비교한다. 자세는 스캔 시각의 map → odom에 그 시각의 바퀴 odom을 이은 것."""
 import math
 
-import numpy as np
-
 import bagdata as bd
 import events as ev
+import numpy as np
 
 LOST_M, LOST_RAD, LOST_S = 0.15, math.radians(20), 2.0
 

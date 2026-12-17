@@ -6,9 +6,8 @@
 import math
 import sys
 
-import numpy as np
-
 import bagdata as bd
+import numpy as np
 import truth as tr
 from imu_check import still_spans
 

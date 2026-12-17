@@ -46,13 +46,8 @@ def _read(bag: Path, ns: str) -> dict:
            rosbag2_py.ConverterOptions("", ""))
     types = {t.name: t.type for t in r.get_all_topics_and_types()}
     want = [f"/{ns}/{n}" for n in ("odom", "tf", "scan", "imu_raw")]
-    try:  # 도킹 구간 표시용. fleet_interfaces가 없는 환경이면 건너뛴다
-        get_message("fleet_interfaces/msg/RobotState")
-        want.append(f"/{ns}/state")
-    except ModuleNotFoundError:
-        pass
     r.set_filter(rosbag2_py.StorageFilter(topics=[w for w in want if w in types]))
-    odom, m2o, scan_t, ranges, imu, st_t, st_v = [], [], [], [], [], [], []
+    odom, m2o, scan_t, ranges, imu = [], [], [], [], []
     head = (0.0, 0.0)
     while r.has_next():
         name, data, t = r.read_next()
@@ -73,17 +68,14 @@ def _read(bag: Path, ns: str) -> dict:
             scan_t.append((_stamp(m), m.scan_time, t / 1e9))
             ranges.append(np.asarray(m.ranges, np.float32))
             head = (m.angle_min, m.angle_increment)
-        elif kind == "imu_raw":
+        else:
             w, a = m.angular_velocity, m.linear_acceleration
             imu.append((_stamp(m), w.x, w.y, w.z, a.x, a.y, a.z, yaw_of(m.orientation), t / 1e9))
-        else:
-            st_t.append(t / 1e9)
-            st_v.append(m.state)
     n = max(len(x) for x in ranges)
     return dict(odom=np.array(odom), m2o=np.array(m2o).reshape(-1, 5), scan_t=np.array(scan_t),
                 ranges=np.array([x for x in ranges if len(x) == n]),
                 keep=np.array([len(x) == n for x in ranges]), head=np.array(head),
-                imu=np.array(imu).reshape(-1, 9), st_t=np.array(st_t), st_v=np.array(st_v, dtype=str))
+                imu=np.array(imu).reshape(-1, 9))
 
 
 def load(bag, ns: str) -> SimpleNamespace:

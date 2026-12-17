@@ -1,9 +1,8 @@
 """채점에 쓰는 구간: 코너(바퀴 기록으로 찾음)와 코너 뒤."""
 import math
 
-import numpy as np
-
 import bagdata as bd
+import numpy as np
 
 W_MIN, JOIN, TURN_MIN = 0.2, 0.5, math.radians(30)  # rad/s, s, rad
 BEFORE, AFTER, TAIL = 0.3, 0.5, 3.0                 # s

@@ -18,10 +18,9 @@ import tempfile
 import time
 from pathlib import Path
 
+import bagdata as bd
 import numpy as np
 import yaml
-
-import bagdata as bd
 
 HERE = Path(__file__).resolve().parent
 PARAMS = HERE.parents[2] / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
@@ -44,16 +43,38 @@ def start_nodes(ns, over, pose, tmp):
             for p, e in (("nav2_map_server", "map_server"), ("nav2_amcl", "amcl"))]
 
 
+def flat(d, k):
+    """도는 동안 번진 스캔을 바퀴 기록으로 펴서, 스캔 시작 시각에 한꺼번에 찍은 것처럼 바꾼다."""
+    import truth as tr
+    r = d.ranges[k].astype(float)
+    n = len(r)
+    ok = np.isfinite(r) & (r > 0.05)
+    ang = d.head[0] + d.head[1] * np.arange(n)[ok] + math.pi
+    p = np.stack([r[ok] * np.cos(ang) + tr.LIDAR_X, r[ok] * np.sin(ang)], -1)
+    t0 = d.scan_t[k, 0]
+    tau = t0 + min(d.scan_t[k, 1], 0.15) * (1 - np.arange(n)[ok] / n)
+    od = lambda t: bd.interp_pose(t, d.odom[:, 0], d.odom[:, 1:4])  # noqa: E731
+    rel = bd.compose(bd.inverse(od(t0)), od(tau))
+    c, s = np.cos(rel[:, 2]), np.sin(rel[:, 2])
+    x, y = rel[:, 0] + c * p[:, 0] - s * p[:, 1] - tr.LIDAR_X, rel[:, 1] + s * p[:, 0] + c * p[:, 1]
+    i = np.round((bd.wrap(np.arctan2(y, x) - math.pi) - d.head[0]) / d.head[1]).astype(int) % n
+    out = np.full(n, np.inf)
+    np.minimum.at(out, i, np.hypot(x, y))
+    return out.astype(np.float32)
+
+
 def replay(bag, ns, over, skip=0.0, t1=math.inf):
     import rclpy
     from geometry_msgs.msg import TransformStamped
     from lifecycle_msgs.srv import ChangeState
-    from rclpy.qos import QoSProfile, DurabilityPolicy
+    from rclpy.qos import DurabilityPolicy, QoSProfile
+    from rclpy.time import Time
     from rosgraph_msgs.msg import Clock
     from sensor_msgs.msg import LaserScan
     from tf2_msgs.msg import TFMessage
-    from rclpy.time import Time
 
+    over = dict(over)
+    deskew = over.pop("_deskew", False)  # AMCL 값이 아니라 입력 스캔을 펴는 이 도구의 스위치
     d = bd.load(bag, ns)
     stamp = lambda t: Time(nanoseconds=int(round(t * 1e9))).to_msg()  # noqa: E731
     s0 = max(d.m2o[0, 0], d.odom[1, 0]) + 0.5 + skip
@@ -119,7 +140,7 @@ def replay(bag, ns, over, skip=0.0, t1=math.inf):
                 m.angle_min, m.angle_increment = float(d.head[0]), float(d.head[1])
                 m.angle_max = -m.angle_min
                 m.scan_time, m.range_min, m.range_max = 0.1, 0.05, 40.0
-                m.ranges = d.ranges[k].tolist()
+                m.ranges = (flat(d, k) if deskew else d.ranges[k]).tolist()
                 pub_ck.publish(Clock(clock=stamp(t + 0.1)))
                 # 시작 때는 tf가 아직 안 닿았을 수 있어 조금 기다린다
                 if n < 5:
