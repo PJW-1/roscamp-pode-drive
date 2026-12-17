@@ -71,6 +71,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_avoid_remember",
                                   # 앞 막힘 검사의 빈틈 메우기 네 스위치(12-17): 없으면 끔
                                   "clean_avoid_near_shelf", "clean_avoid_edge",
+                                  # 소리 없는 멈춤 두 스위치(12-17): 없으면 끔
+                                  "clean_private_leave", "clean_private_goal_m",
                                   "clean_avoid_hold", "clean_avoid_sweep",
                                   # 청소 로봇 집 칸 마커 도킹(12-14, 팀 dee75d3b0): 없으면 끔
                                   "clean_home_dock",
@@ -221,7 +223,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 멀리 있는 주인도 줄 앞에서 기다린다(12-14)
                                         "clean_wait_near_m",
                                         # 0이면 운반 로봇이 언제 오든 비킨다(12-16)
-                                        "clean_yield_eta_s"})
+                                        "clean_yield_eta_s",
+                                        # 0이면 설 자리를 옮기지 않는다(12-17)
+                                        "clean_private_goal_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

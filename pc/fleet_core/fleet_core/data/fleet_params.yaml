@@ -169,3 +169,5 @@ clean_avoid_near_shelf: false  # true면 진열대 · 벽 · 금지 구역에서
 clean_avoid_edge: false        # true면 가장자리 다리도 줄 다리처럼 앞 막힘을 보고, 물체가 있으면 물러났다가 한 번만 더 간다. clean_avoid가 켜져 있어야 한다. 기본 끔
 clean_avoid_hold: false        # true면 다른 로봇 곁 near_m 경계 밖에서 안으로 옮겨 찍힌 물체 칸도 이어 쥔다. clean_avoid가 켜져 있어야 한다. 기본 끔
 clean_avoid_sweep: false       # true면 비키기 다리의 앞 막힘 검사가 검사 자리 사이에 쓸린 몸까지 본다. clean_avoid가 켜져 있어야 한다. 기본 끔
+clean_private_leave: false     # true면 공유 구역이 아닌 지점(W · O 등)에서 멀어지는 청소 다리는 그 지점을 쥘 목록에서 뺀다
+clean_private_goal_m: 0        # 청소 로봇이 설 자리(줄 시작 · 끝, 비켜 설 자리)를 그런 지점에서 이 거리(m)보다 멀리 둔다. 0이면 끔, 아니면 clean_reach_m 이상

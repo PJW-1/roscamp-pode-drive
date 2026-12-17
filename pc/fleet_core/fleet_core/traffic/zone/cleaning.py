@@ -192,6 +192,17 @@ class CleanPlan:
         self.edges = [list(pts) for pts in plan.edges]
         self.followed = coverage.plan_followed(plan)
 
+    def keep_lines_off(self, spots, gap: float) -> None:
+        """clean_private_goal_m: 줄마다 지점들에서 gap 안에 드는 부분을 뺀다. 격자 한 칸도 안 남으면 그대로 둔다."""
+        for k, (a, b) in enumerate(self.lines):
+            span = math.dist(a, b)
+            if span <= 1e-6:
+                continue
+            u = ((b[0] - a[0]) / span, (b[1] - a[1]) / span)
+            lo, hi = _longest_clear(a, u, span, [(q, gap) for q in spots])
+            if self.grid.res <= hi - lo < span:
+                self.lines[k] = tuple((a[0] + u[0] * s, a[1] + u[1] * s) for s in (lo, hi))
+
     def known_gap(self, c) -> float:
         """점 c에서 지도에 있는 가장 가까운 것(진열대 · 금지 구역 · 바깥 벽)까지의 거리."""
         x0, y0, x1, y1 = self.grid.box
@@ -268,7 +279,8 @@ class CleanPlan:
 
 
 def clean_jobs(site, robots, cleaners,
-               edge_corner_radius_m: float = 0.0) -> tuple[dict, CleanPlan | None]:
+               edge_corner_radius_m: float = 0.0,
+               private_goal_m: float = 0.0) -> tuple[dict, CleanPlan | None]:
     """역할 설정을 확인하고 청소 로봇마다 바퀴 기록을 만든다."""
     cleaners = list(dict.fromkeys(cleaners))
     unknown = [name for name in cleaners if name not in robots]
@@ -281,7 +293,16 @@ def clean_jobs(site, robots, cleaners,
     plan = CleanPlan(site, edge_corner_radius_m)
     if plan.home not in site.parking:
         raise ValueError(f"the cleaner home {plan.home} is not a parking spot")
+    if private_goal_m:
+        plan.keep_lines_off([site.node_pose(n) for n in private_nodes(site)], private_goal_m)
     return {name: CleanJob(plan.home) for name in cleaners}, plan
+
+
+# ---- 공유 구역이 아닌 지점: 청소 로봇이 쥘 수 없다. 만든 도크 앞 자리는 뺀다(_leg와 같음) ----
+def private_nodes(site) -> tuple:
+    made = getattr(site, "front_only", frozenset())
+    return tuple(n for n, node in site.nodes.items() if n not in made
+                 and (node.zone is None or site.zones[node.zone].kind != SHARED))
 
 
 # ---- 선분과 선분 사이 거리 ----
@@ -1010,6 +1031,10 @@ class Cleaning(CleanAvoid, CleanHold):
         made = getattr(self.site, "front_only", frozenset())
         nodes = tuple(name for name in self.site.nodes if name not in made
                       and _path_gap(self.site.node_pose(name), out) <= reach)
+        if self.params.clean_private_leave:
+            # 쥘 수 없는 지점에서 멀어지는 다리는 그 지점 때문에 거절하지 않는다
+            private = private_nodes(self.site)
+            nodes = tuple(n for n in nodes if n not in private or self._nears(n, out))
         return Leg(kind, target, tuple(out), nodes, end_yaw, line)
 
     # ---- 겹침 검사와 쥐기: 볼 대상이 아닌 남의 지점은 다리에서 빼고 쥐지 않는다 ----
@@ -1380,7 +1405,7 @@ class Cleaning(CleanAvoid, CleanHold):
             spot = tuck.plan(plan.solids, plan.grid.box, here, m.yaw, axis,
                              clear=p.clean_tuck_clear_m, radius=plan.params.robot_radius_m,
                              rows=p.clean_tuck_rows)
-            if spot is None:
+            if spot is None or self._beside_private(spot.spot):
                 continue
             pts = list(spot.path)
             # 가는 길이 운반 로봇이나 다른 로봇에 가까우면 쓰지 않는다
@@ -1533,7 +1558,7 @@ class Cleaning(CleanAvoid, CleanHold):
                     math.dist(spot, (o.x, o.y)) <= p.clean_conflict_reach_m for o in rest):
                 continue
             # 지점을 못 쥐는 거리에서 그 지점의 띠 안에 서면, 그 지점을 쥐고 오는 로봇에게 길이 막힌다
-            if self._beside_unheld_node(spot, reach):
+            if self._beside_unheld_node(spot, reach) or self._beside_private(spot):
                 continue
             if lmap is not None and self._avoid_lethal(m, lmap, spot, p.footprint_radius_m):
                 continue
@@ -1582,6 +1607,12 @@ class Cleaning(CleanAvoid, CleanHold):
                    and hold < math.dist(site.node_pose(name), spot) <= reach
                    for name, node in site.nodes.items())
 
+    def _beside_private(self, spot) -> bool:
+        """clean_private_goal_m: 설 자리가 공유 구역이 아닌 지점에서 그 거리 안인가."""
+        gap = self.params.clean_private_goal_m
+        return gap > 0 and any(math.dist(self.site.node_pose(n), spot) <= gap
+                               for n in private_nodes(self.site))
+
     def _clean_backup_leg(self, m, other):
         """몸 방향 그대로 clean_backup_max_m 안에서 띠 밖(여유 포함)까지 후진하는 다리. 못 하면 None."""
         plan, p, site = self._clean_plan, self.params, self.site
@@ -1593,7 +1624,7 @@ class Cleaning(CleanAvoid, CleanHold):
         step, lmap = plan.grid.res, self._avoid_map(m)
         for n in range(1, math.floor(p.clean_backup_max_m / step + 1e-9) + 1):
             end = (here[0] + back[0] * n * step, here[1] + back[1] * n * step)
-            if _path_gap(end, band) <= need:
+            if _path_gap(end, band) <= need or self._beside_private(end):
                 continue
             if lmap is not None and self._avoid_ahead(m, lmap, [here, end], closer=True):
                 return None
