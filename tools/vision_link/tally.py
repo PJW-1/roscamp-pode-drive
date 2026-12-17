@@ -12,7 +12,7 @@ import statistics as st
 import sys
 from pathlib import Path
 
-STOP_M, TIME_LIMIT = 0.65, 1.20
+STOP_M, TIME_LIMIT, RUNS = 0.65, 1.20, 5
 SCENES = ("person", "robot", "cart", "cut")
 WAITS = ("person",)  # 서서 기다려야 하는 장면. 나머지는 끔과 같아야 한다
 COUNTS = ("follow_goals", "nav_goals", "backups")
@@ -57,8 +57,9 @@ def main():
     for scene in a.scenes:
         on, off = by.get((scene, 1), []), by.get((scene, 0), [])
         print(f"{scene}: 켬 {len(on)}판, 끔 {len(off)}판")
+        if len(on) != RUNS or len(off) != RUNS:
+            check(f"{scene} 켬 · 끔 {RUNS}판씩 있다", False)
         if not on or not off:
-            check(f"{scene} 판이 있다", False)
             continue
         if scene in WAITS:
             n = sum(waited_well(r) for r in on)

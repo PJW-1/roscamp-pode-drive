@@ -89,6 +89,17 @@ def test_it_stops_and_waits_for_a_person_on_the_way(mode):
 
 
 @pytest.mark.parametrize("mode", LEGS)
+def test_a_robot_on_the_way_does_not_prolong_the_wait_for_a_person(mode):
+    """사람 앞에서 기다리는 중에 길 앞쪽에 로봇이 함께 보여도, 사람이 비키면 이어 가고 다시 서지 않는다."""
+    fsm, robot = held(mode, fsm=STAY), seen("robot", y=AT[1] + 0.35)
+    assert not sent(run(fsm, 1.1, 2.0, seen() + robot))
+    assert fsm.person_obstacle() == (*AT, "person")
+    assert len(sent(run(fsm, 2.05, 2.7, robot))) == 1
+    assert not run(fsm, 2.75, 4.0, robot, speed=DRIVING)
+    assert fsm.state() == MOVING and fsm.person_obstacle() is None
+
+
+@pytest.mark.parametrize("mode", LEGS)
 @pytest.mark.parametrize("items", [
     seen("robot"),  # 다른 로봇은 관제 구역 잠금과 다른 로봇 층이 다룬다
     seen("object"), seen("unknown"), [],
