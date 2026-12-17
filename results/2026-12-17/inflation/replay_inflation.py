@@ -5,6 +5,7 @@
 base2는 base와 설정이 같다(재생 잡음의 크기를 본다). lethal은 팽창 · 금지 구역이 없는 지도라 거리를 재는 데만 쓴다.
 사용: ROS_DOMAIN_ID=<빈 도메인> replay_inflation.py <로봇> <bag 폴더> <launch 로그> <nav2_params.yaml> <지도 yaml>
       <keepout yaml> <결과 폴더>
+AFTER=<초>를 주면 그 시각 뒤의 요청만 묻는다(나뉜 bag의 뒤쪽 파일을 이어서 볼 때. bag은 폴더로 준다).
 """
 import copy
 import json
@@ -24,6 +25,7 @@ import replay_planner as rp  # noqa: E402
 CANDIDATES = {"base": (15.0, 0.15), "base2": (15.0, 0.15), "c3_025": (3.0, 0.25),
               "c5_025": (5.0, 0.25), "c3_030": (3.0, 0.30), "c5_030": (5.0, 0.30)}
 NEW_GOAL_GAP_S = 5.0  # 다시 짜기는 1 ~ 2 s 간격이다
+AFTER = float(os.environ.get("AFTER", "0"))
 rp.ROBOT = robot
 rp.VARIANTS = (*CANDIDATES, "lethal")
 original_params = rp.params_for
@@ -61,15 +63,33 @@ def ask_path(node, v, goal):
             return f"fail{res.result.error_code}", []
 
 
+class LateFails:
+    """로그의 실패 줄 가운데 AFTER 뒤의 것."""
+
+    def __init__(self, pattern):
+        self.pattern = pattern
+
+    def findall(self, text):
+        return [found for found in self.pattern.findall(text) if float(found[0]) > AFTER]
+
+
+def new_goals(folder, log):
+    """새 goal의 첫 요청인 시각들(AFTER와 상관없이 모든 요청으로 정한다)."""
+    every = [(float(t), (float(c), float(d)))
+             for t, _, _, c, d in ALL_FAILS.findall(open(log, errors="replace").read())]
+    every = sorted(every + all_plans(folder))
+    return {t for n, (t, goal) in enumerate(every)
+            if n == 0 or t - every[n - 1][0] > NEW_GOAL_GAP_S or math.dist(goal, every[n - 1][1]) > 0.06}
+
+
 def ask_all(node, events, out):
-    rows, last = [], None
+    rows, firsts = [], new_goals(*sys.argv[1:3])
     with open(f"{out}/asks.jsonl", "w") as f:
         for n, (t, kind, goal) in enumerate(events):
             while node.now_s() < t:
                 time.sleep(0.005)
             pose = node.pose()
-            first = last is None or t - last[0] > NEW_GOAL_GAP_S or math.dist(goal, last[1]) > 0.06
-            last = (t, goal)
+            first = t in firsts
             if pose is None:
                 print(f"{t:.2f}: no tf pose, skipped", flush=True)
                 continue
@@ -99,6 +119,8 @@ def ask_all(node, events, out):
     return rows
 
 
-rp.params_for, rp.ask_all = params_for, ask_all
+ALL_FAILS, all_plans = rp.FAIL, rp.plans_in
+rp.params_for, rp.ask_all, rp.FAIL = params_for, ask_all, LateFails(rp.FAIL)
+rp.plans_in = lambda folder: [found for found in all_plans(folder) if found[0] > AFTER]
 if __name__ == "__main__":
     rp.main()

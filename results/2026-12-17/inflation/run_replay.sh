@@ -8,11 +8,11 @@ unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST PYTHONDONTWRITEBYTECODE=1
 h=$HOME/real_1214 l14=$repo/results/2026-12-14 l16=$repo/results/2026-12-16/real_1216/robot
 jobs_=(
-"s8 pode3 $h/step8/robot/pode3/1214_s8_run1/1214_s8_run1_0.mcap $l14/real_s8_integrated/robot/pode3/launch_201342.log"
+"s8 pode3 $h/step8/robot/pode3/1214_s8_run1 $l14/real_s8_integrated/robot/pode3/launch_201342.log"
 "na6 pode1 $b16/pode1_1216_na6/1216_na6_0.mcap $l16/pode1/1216_na6_launch_182838.log"
 "dock3p1 pode1 $h/step6/robot_bags_dock3/pode1/1214_s6_dock3_0.mcap $l14/real_s6_dock3/robot_logs/pode1_launch_173351.log"
 "dock3p3 pode3 $h/step6/robot_bags_dock3/pode3/1214_s6_dock3_0.mcap $l14/real_s6_dock3/robot_logs/pode3_launch_173440.log"
-"dock2p1 pode1 $h/step6/robot_bags/pode1_1214_s6_dock2/1214_s6_dock2_0.mcap $l14/real_s6_dock/robot_logs/pode1_launch_164941.log"
+"dock2p1 pode1 $h/step6/robot_bags/pode1_1214_s6_dock2 $l14/real_s6_dock/robot_logs/pode1_launch_164941.log"
 "dock2p3 pode3 $h/step6/robot_bags/pode3_1214_s6_dock2_p3/1214_s6_dock2_p3_0.mcap $l14/real_s6_dock/robot_logs/pode3_launch_165549.log"
 "na3 pode3 $b16/pode3_1216_na3/1216_na3_0.mcap $l16/pode3/1216_na3_launch_163003.log"
 "na4 pode3 $b16/pode3_1216_na4/1216_na4_0.mcap $l16/pode3/1216_na4_launch_164355.log"
