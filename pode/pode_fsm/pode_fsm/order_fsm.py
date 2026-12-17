@@ -10,6 +10,7 @@ from pode_fsm.geometry import Point, Polyline, Pose
 from pode_fsm.local_yield import NO_PRIORITY
 from pode_fsm.nav_goal import MODE_FOLLOW_PATH, MODE_NAV_GOAL, NavGoal
 from pode_fsm.order_queue import MODE_RETREAT, OrderGoal, OrderQueue, Seg, segments_problem
+from pode_fsm.person_watch import PersonParams
 from pode_fsm.records import Move
 from pode_fsm.results import (  # noqa: F401 - 결과 이름은 여기서도 내보낸다
     CANCELED,
@@ -44,8 +45,9 @@ class _SegKey:
 # ---- OrderFsm 초기화와 상태, 피드백, 주문 조회 ----
 class OrderFsm(PodeFsm):
     def __init__(self, params: FsmParams, order_params: OrderParams | None = None,
-                 horizon_check: HorizonCheck | None = None, robot_id: str = ""):
-        super().__init__(params, robot_id)
+                 horizon_check: HorizonCheck | None = None, robot_id: str = "",
+                 person: PersonParams | None = None):
+        super().__init__(params, robot_id, person)
         self.op = order_params or OrderParams()
         self.horizon_check = horizon_check
         self._q: OrderQueue | None = None
@@ -197,7 +199,7 @@ class OrderFsm(PodeFsm):
         g = self._active
         if self._key is None or g is None or g.goal_id != self._key:
             return True
-        return (self._blocked or getattr(g, "blocked", False)
+        return (self._blocked or self._hold is not None or getattr(g, "blocked", False)
                 or getattr(g, "waiting_since", None) is not None)
 
     # ---- 지나간 구간 경계 세기와 주문 주기 감시, NavGoal 끝 가까이에서 다음 구간으로 ----

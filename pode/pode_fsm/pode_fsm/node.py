@@ -34,6 +34,7 @@ from std_srvs.srv import Trigger
 from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer, TransformException, TransformListener
 
+from pode_fsm import vision_msg
 from pode_fsm.admin import AdminState
 from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
@@ -62,7 +63,7 @@ from pode_fsm.nav_goal_ros import NavGoalRunner
 from pode_fsm.obstacle_report import CLEAR, UNKNOWN, clear_answer, nearest_ahead
 from pode_fsm.order_fsm import OrderFsm
 from pode_fsm.order_ros import OrderMaps, OrderMarkers
-from pode_fsm.params_ros import declare_fsm_params
+from pode_fsm.params_ros import declare_fsm_params, declare_person_params
 from pode_fsm.plan_report import PlanParams, PlanReport, reduce_path
 from pode_fsm.plan_retry import OwnCell, PlanStatus
 from pode_fsm.results import RECOVERING, Finish
@@ -152,11 +153,13 @@ class PodeFsmNode(Node):
         declare("move_plan_min_period_s", plan_defaults.min_period_s)
         declare("move_plan_refresh_s", plan_defaults.refresh_s)
         fsm_params, order_params = declare_fsm_params(self)
+        person_params = declare_person_params(self)
         start_cfg = declare_loc_trust(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False,
                                              plan_fail_retry=False)
+            person_params = dataclasses.replace(person_params, enabled=False)
             start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
         get = self.get_parameter
@@ -177,7 +180,7 @@ class PodeFsmNode(Node):
                                callback_group=group)
         self._fsm = OrderFsm(
             fsm_params, order_params,
-            horizon_check=self._maps.check, robot_id=self.robot_id)
+            horizon_check=self._maps.check, robot_id=self.robot_id, person=person_params)
         self._nav_ready = False
         self._fsm.set_nav_ready(False)
         # 시작 자리 확인(G11, 기본 끔): 켜면 처음부터 막고 판정이 나야 IDLE이 된다
@@ -212,7 +215,7 @@ class PodeFsmNode(Node):
             to_ros_qos(contract.qos("robot_state")))
         # nav_goal 구간 길 보고: 길은 보조 노드(FrequentInputs)가 받는다
         self._plan: PlanReport | None = None
-        plan_input = None
+        self._vision_link = person_params.enabled
         if get("move_plan_report").value:
             self._plan = PlanReport(PlanParams(
                 tolerance_m=float(get("move_plan_tolerance_m").value),
@@ -223,7 +226,9 @@ class PodeFsmNode(Node):
             self._plan_pub = self.create_publisher(
                 MovePlan, contract.name("move_plan", pode=self.robot_id),
                 to_ros_qos(contract.qos("move_plan")))
-            plan_input = (get("move_plan_source_topic").value, self._on_plan)
+        # 비전 연결도 쓴다: 사람 · 로봇이 Nav2 길 위에 있는지 본다
+        plan_input = ((get("move_plan_source_topic").value, self._on_plan)
+                      if self._plan is not None or self._vision_link else None)
         self.create_subscription(Header, contract.name("heartbeat"), self._on_heartbeat,
                                  to_ros_qos(contract.qos("heartbeat")), callback_group=group)
         self.create_subscription(RobotStatusArray, contract.name("robots"), self._on_fleet_robots,
@@ -249,6 +254,8 @@ class PodeFsmNode(Node):
             self._start_no_motion()
         else:
             self._start_runners(group)
+        if self._vision_link:
+            self._watch_vision(person_params)
         self._clear = self.create_client(ClearEntireCostmap, get("clear_costmap_service").value,
                                          callback_group=group)
         self.create_service(CheckClear, contract.name("check_clear", pode=self.robot_id),
@@ -338,6 +345,31 @@ class PodeFsmNode(Node):
                                  self._on_planner_status, latched, event_callbacks=quiet)
         side.create_subscription(OccupancyGrid, costmap, self._on_global_costmap, latched,
                                  event_callbacks=quiet)
+
+    # ---- 비전 연결: 팀 검출을 보조 노드로 듣는다(vision_msgs는 켰을 때만 import) ----
+    def _watch_vision(self, params) -> None:
+        from vision_msgs.msg import Detection3DArray
+        topic = self.resolve_topic_name(self.get_parameter("vision_topic").value)
+        self._score_min = params.score_min
+        self._actions.node.create_subscription(
+            Detection3DArray, topic, self._on_vision,
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
+            event_callbacks=SubscriptionEventCallbacks(use_default_callbacks=False))
+        self.get_logger().info(f"vision link: waits for a person or a robot seen on {topic}")
+
+    def _on_vision(self, msg) -> None:
+        if msg.header.frame_id != self._base_frame:
+            self.get_logger().warn(f"vision: frame '{msg.header.frame_id}' is not "
+                                   f"{self._base_frame}", throttle_duration_sec=5.0)
+            return
+        items = vision_msg.read(msg, self._score_min)
+        if items is None:
+            return  # 카메라 · 스캔 끊김: 검출이 온 것으로 치지 않는다
+        with self._lock:
+            # 자리는 최신 스캔에서 나오고 header.stamp는 영상 시각이라, 지금 자세로 옮긴다
+            pose = self._pose()
+            if pose is not None and self._alive:
+                self._fsm.see(time.monotonic(), vision_msg.to_map(items, pose))
 
     def _on_planner_status(self, msg: GoalStatusArray) -> None:
         results = self._plan_status.read(
@@ -445,12 +477,17 @@ class PodeFsmNode(Node):
         if msg.header.frame_id and msg.header.frame_id != self._map_frame:
             return
         with self._lock:
-            segment = self._fsm.nav_goal_segment()
-        if segment is None:
+            segment = self._fsm.nav_goal_segment() if self._plan is not None else None
+        if segment is None and not self._vision_link:
             return
-        p = self._plan.p
+        p = self._plan.p if self._plan is not None else PlanParams()
         points = reduce_path([(s.pose.position.x, s.pose.position.y) for s in msg.poses],
                              p.tolerance_m, p.max_points)
+        if self._vision_link:
+            with self._lock:
+                self._fsm.nav_path(points)
+            if segment is None:
+                return
         with self._lock:
             # 줄이는 사이 구간이 바뀌었으면 앞 구간의 길이다
             if self._fsm.nav_goal_segment() == segment:
@@ -750,6 +787,8 @@ class PodeFsmNode(Node):
                                            f"#{again[-1]}")
                 self._run(cmds)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
+            for text in self._fsm.take_person_logs():
+                self.get_logger().info(text)
             if self._nm is not None:
                 # heartbeat 끊김을 먼저 본 뒤에 끝난 대역 일을 알린다
                 self._step_no_motion(now)
@@ -801,6 +840,7 @@ class PodeFsmNode(Node):
         with self._lock:
             state, goal = self._fsm.state(), self._fsm.current_goal()
             step = self._fsm.local_yield_step()
+            person = self._fsm.person_obstacle()
             pose = self._pose()
             self._note_pose(pose)
             sent = self._pose_to_send(pose, state)
@@ -816,9 +856,14 @@ class PodeFsmNode(Node):
             if self._start_note:
                 msg.detail = self._start_note
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
+        if person is not None and state == RobotState.STATE_BLOCKED:
+            seen, kind = person[:2], person[2]
+        elif seen is not None:
+            with self._lock:
+                kind = self._fsm.seen_kind(time.monotonic(), seen)
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
-            msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN
+            msg.obstacle_kind = kind  # 검출이 없거나 끊기면 unknown
         if sent is not None:
             msg.pose = Pose2D(x=float(sent[0]), y=float(sent[1]), theta=float(sent[2]))
             msg.stamp = sent[3]
