@@ -10,6 +10,7 @@ ros2 launch iponic_bringup estop_it.launch.py estop_state_file:=/tmp/it/estop_st
   프로세스 시작은 "준비 완료"가 아니므로 준비는 예행에서 직접 확인한다(Task 9 손 확인 5의 1).
 - estop 노드가 죽으면 실행 전체를 끝낸다(정지 길이 없는 채로 로봇만 도는 일이 없게).
 - 이 실행은 실제 노드가 있는 연동 시험용이라 estop_required는 true여야 한다(아니면 거절).
+  (가짜 로봇(fake-arm) · core-fleet PR 병합 전에는 로봇 쪽이 estop_required를 아직 읽지 않아 효과가 없다.)
   대역(estop_stub) · 가짜 central · 브리지 대역 · 실물 pode_dock은 띄우지 않는다.
 - estop_state_file을 비우면 노드 기본값(~/.ros/estop_state.json)을 쓴다. 시험 실행은 임시 경로를 명시한다.
 """
@@ -46,7 +47,8 @@ def estop_it_problems(get) -> list[str]:
     problems = []
     if get("estop_required").lower() != "true":
         problems.append("estop_required must be true: this run uses the real estop node, "
-                        "robots must not ignore the stop")
+                        "robots must not ignore the stop "
+                        "(until the fake-arm / core-fleet PRs merge, robots do not read it yet: no effect)")
     return problems
 
 

@@ -56,7 +56,8 @@ def make_http_server(core, host, port, read_timeout_s=3.0):
             self.send_header("Access-Control-Allow-Origin", "*")
             for key, value in extra:
                 self.send_header(key, value)
-            self.send_header("Content-Length", str(len(body)))
+            if status != 204:               # 204 답에는 Content-Length를 보내지 않는다
+                self.send_header("Content-Length", str(len(body)))
             self.send_header("Connection", "close")
             self.end_headers()
             if body and self.command != "HEAD":

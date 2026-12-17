@@ -68,11 +68,13 @@ ros2 service call /safety/release fleet_interfaces/srv/EStopRelease \
 
 - 저장이 실패해 상태 파일을 지우려 했는데 지우기도 실패하면, 오래된 값이 남을 수 있다(로그만 남긴다).
 - 대역 `estop_stub`의 발행자 확인은 보증이 아니다(위 실행 파일 절).
+- 포트를 일부러 다르게 준 두 실제 노드는 막지 못한다. 실제 노드는 한 실행에 하나만 둔다.
+- 해제를 저장 · 발행한 뒤 답하기 전에 노드가 죽으면, 같은 request_id 재요청은 "비상정지 중이 아님" 거절을 받는다(해제 답 캐시는 메모리에만 있다). 실제 상태는 /safety/estop을 따른다.
 - 판정 -> 저장 -> 메모리 -> 발행은 잠금 하나 안에서 이어서 한다. 저장이 느리면 그만큼 정지 HTTP가 기다린다.
 
 ## ES-10 통합 실행
 
-실제 estop 노드를 먼저 띄운 뒤 가짜 Pode · 가짜 팔 · fleet을 띄운다(대역 · 가짜 central · 브리지 대역 · 실물 `pode_dock` 없음). estop 노드가 죽으면 실행 전체가 끝난다. `estop_required`는 `true`여야 하며(기본), 아니면 거절한다.
+실제 estop 노드를 먼저 띄운 뒤 가짜 Pode · 가짜 팔 · fleet을 띄운다(대역 · 가짜 central · 브리지 대역 · 실물 `pode_dock` 없음). estop 노드가 죽으면 실행 전체가 끝난다. `estop_required`는 `true`여야 하며(기본), 아니면 거절한다. 다만 가짜 로봇(fake-arm) · core-fleet PR 병합 전에는 로봇 쪽이 이 값을 아직 읽지 않는다(효과 없음).
 
 실행 순서: DB -> 이 launch -> 준비 확인 -> 브리지 -> central. 프로세스 시작은 "준비 완료"가 아니므로 준비는 예행에서 직접 확인한다.
 

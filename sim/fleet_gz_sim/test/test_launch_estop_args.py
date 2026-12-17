@@ -1,5 +1,7 @@
 """gz.launch.py: 대역 선택 인자 estop_stub · estop_required (ES-10).
 
+CI ros 작업은 fleet_gz_sim을 빌드하지 않아 로컬 전용이다(run_ros_local.sh fleet_gz_sim 또는 colcon test).
+
 fleet()이 만든 노드를 본다(가짜 작업셀 · 가짜 팔의 파라미터 파일, estop_stub 노드).
 """
 import importlib.util

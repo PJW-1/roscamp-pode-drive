@@ -92,3 +92,32 @@ def test_exactly_one_publisher_on_estop_topic(ros_node):
     # 발견 정보에는 depth가 없다(0으로 옴). depth는 노드 자신의 발행기에서 본다
     own = [p for p in node.publishers if p.topic_name == "/safety/estop"][0]
     assert own.qos_profile.depth == 1
+
+
+def test_port_conflict_fails_node_without_publishing(ros_node):
+    import socket
+    import time
+
+    from ament_index_python.packages import get_package_share_directory
+    from fleet_core.common.contract import load_contract, to_ros_qos
+    from fleet_interfaces.msg import EStop
+    from rclpy.node import Node
+
+    contract = load_contract(get_package_share_directory("fleet_interfaces") + "/contract.yaml")
+    probe = Node("estop_port_probe")
+    got = []
+    probe.create_subscription(
+        EStop, contract.name("estop"), got.append, to_ros_qos(contract.qos("estop")))
+    taken = socket.socket()
+    taken.bind(("127.0.0.1", 0))
+    taken.listen()
+    try:
+        with pytest.raises(OSError):
+            ros_node(http_port=taken.getsockname()[1])
+        end = time.monotonic() + 1.0
+        while time.monotonic() < end:
+            rclpy.spin_once(probe, timeout_sec=0.05)
+    finally:
+        taken.close()
+        probe.destroy_node()
+    assert got == []        # 포트를 못 잡은 노드는 /safety/estop에 아무것도 내지 않는다

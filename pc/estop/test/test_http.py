@@ -86,6 +86,7 @@ def test_http_preflight_changes_nothing(served):
     r.read()
     c.close()
     assert r.status == 204 and r.getheader("Access-Control-Allow-Origin") == "*"
+    assert r.getheader("Content-Length") is None
     assert "POST" in r.getheader("Access-Control-Allow-Methods")
     assert "Content-Type" in r.getheader("Access-Control-Allow-Headers")
     assert core.value == before and len(published) == n         # 미리 보내기는 정지시키지 않음

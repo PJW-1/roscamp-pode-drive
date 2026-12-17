@@ -45,9 +45,10 @@ class EStopNode(Node):
         self._core = EStopCore(
             store, time.time_ns, self._publish, self.get_logger().error)
         try:
-            value = self._core.start()      # 파일을 읽고 BOOT를 판단해 첫 발행
-            # 포트가 이미 쓰이면 예외로 노드가 뜨지 않는다(조용히 정지 길이 막히지 않게)
+            # 포트를 먼저 잡는다(bind = 한 PC 한 실행 잠금). 이미 쓰이면 예외로 노드가 뜨지 않고,
+            # 그때까지 /safety/estop에는 아무것도 나가지 않아 이미 정지 중인 값을 덮지 않는다.
             self._server = make_http_server(self._core, http_host, http_port)
+            value = self._core.start()      # 파일을 읽고 BOOT를 판단해 첫 발행
             self._thread = threading.Thread(
                 target=self._server.serve_forever, name="estop-http", daemon=True)
             self._thread.start()
