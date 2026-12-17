@@ -166,9 +166,12 @@ bd_preflight() {
   return 0
 }
 
-# 접속 폴더 이름의 앞부분 ${XDG_RUNTIME_DIR:-/tmp}/iponic-bridge-<uid>. (끝 / 는 뗌: docker가 보이는 경로와 같게)
+# 접속 폴더 이름의 앞부분 ${XDG_RUNTIME_DIR:-/tmp}/iponic-bridge-<uid>.
+# 바탕 폴더는 링크를 푼 실제 경로로 쓴다(끝 / 도 떨어짐). docker가 마운트 원본을 실제 경로로 보여도
+# 넘긴 IPONIC_PG_DIR · 쓰는 중 비교 · 지우기가 모두 같은 글자가 되게
 bd_pg_prefix() {
-  local base=${XDG_RUNTIME_DIR:-/tmp}
+  local base=${XDG_RUNTIME_DIR:-/tmp} real
+  real=$(readlink -f -- "$base" 2>/dev/null) && [ -n "$real" ] && base=$real
   printf '%s/iponic-bridge-%s.\n' "${base%/}" "$(id -u)"
 }
 
@@ -373,12 +376,13 @@ bd__trap_signals() {
 
 # CMD를 자식으로 띄우고 기다려 그 종료 코드를 돌려준다(계획 P-18).
 # 비대화형 bash의 "cmd &" 자식은 SIGINT를 무시한 채 시작해 터미널 Ctrl+C가 compose에 닿지 않으므로,
-# 하위 셸에서 신호 처리를 기본으로 되돌린 뒤 exec한다. trap은 띄우기 전에 건다(그 사이 신호도 정리하게)
+# 하위 셸에서 신호 처리를 기본으로 되돌린 뒤 exec한다. trap은 띄우기 전에 건다(그 사이 신호도 정리하게).
+# 같은 까닭으로 표준 입력도 /dev/null로 바뀌므로 <&0으로 부른 쪽의 것을 그대로 넘긴다(터미널 · tool 입력)
 bd_wait_child() {
   local rc
   BD_CHILD=
   bd__trap_signals
-  ( trap - INT QUIT TERM; exec "$@" ) &
+  ( trap - INT QUIT TERM; exec "$@" ) <&0 &
   BD_CHILD=$!
   wait "$BD_CHILD"; rc=$?
   trap - INT TERM HUP

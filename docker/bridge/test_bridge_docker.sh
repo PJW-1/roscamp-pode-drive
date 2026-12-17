@@ -22,10 +22,12 @@
 #                            ps -q --filter label=com.docker.compose.project=iponic-bridge
 #                                 → $FAKE_PS_IDS를 한 줄에 하나씩, 종료 FAKE_PS_RC
 #                            inspect -f <마운트 틀> <FAKE_PS_IDS의 id들> → id마다 $FAKE_INUSE_DIR 한 줄
-#                                 (값이 @IPONIC_PG_DIR이면 부른 쪽의 IPONIC_PG_DIR)
+#                                 (값이 @IPONIC_PG_DIR이면 부른 쪽의 IPONIC_PG_DIR, @IPONIC_PG_DIR_REAL이면
+#                                 그 경로의 링크를 푼 것 = docker가 보일 수 있는 실제 경로)
 #                            compose -p iponic-bridge -f $ROOT/docker/bridge/compose.yaml <up|run|down|logs> …
 #                                 → $IPONIC_PG_DIR의 두 파일 내용을 $T/pgdir.seen에, 자기 SigIgn을
-#                                 $T/compose.sigign에. down은 종료 FAKE_DOWN_RC, 그 밖은 FAKE_RUN_RC.
+#                                 $T/compose.sigign에, 자기 표준 입력(readlink /proc/$$/fd/0)을
+#                                 $T/compose.stdin에. down은 종료 FAKE_DOWN_RC, 그 밖은 FAKE_RUN_RC.
 #                                 up · run에 FAKE_COMPOSE_SLEEP(초)이 있으면 PID를 $T/compose.pid에 쓰고
 #                                 그만큼 기다림. 받은 INT · TERM을 $T/signals에 한 줄씩. INT 한 번이면
 #                                 1초 뒤 0(두 번째 INT는 130), TERM이면 143(FAKE_COMPOSE_IGNORE_TERM=1이면
@@ -146,6 +148,7 @@ case ${1:-} in
     [ "$*" = "${want[*]}" ] || unexpected inspect -f "$FMT" "$@"
     dir=${FAKE_INUSE_DIR:-}
     [ "$dir" = @IPONIC_PG_DIR ] && dir=${IPONIC_PG_DIR:-}
+    [ "$dir" = @IPONIC_PG_DIR_REAL ] && dir=$(readlink -f -- "${IPONIC_PG_DIR:-}")
     for id in "$@"; do printf '%s\n' "$dir"; done
     exit 0 ;;
   compose)
@@ -157,6 +160,7 @@ case ${1:-} in
     sub=${6:-}
     case $sub in up|run|down|logs) ;; *) unexpected "$@" ;; esac
     sed -n 's/^SigIgn:[[:space:]]*//p' "/proc/$$/status" > "$T/compose.sigign"
+    readlink "/proc/$$/fd/0" > "$T/compose.stdin"
     cat "${IPONIC_PG_DIR:-/nonexistent}/pg_service.conf" "${IPONIC_PG_DIR:-/nonexistent}/pgpass" > "$T/pgdir.seen" 2>/dev/null
     [ "$sub" = down ] && exit "${FAKE_DOWN_RC:-0}"
     if [ -n "${FAKE_COMPOSE_SLEEP:-}" ] && [ "$sub" != logs ]; then
@@ -486,7 +490,8 @@ bd_fix() {
 }
 # 경우마다: 가짜 기록 · 접속 폴더 · comm 폴더를 지우고 모의 파일을 새로 씀
 bd_reset() {
-  rm -f -- "$T/docker.log" "$T/docker.env" "$T/pgdir.seen" "$T/compose.sigign" "$T/signals" "$T/ss.log" "$T/compose.pid"
+  rm -f -- "$T/docker.log" "$T/docker.env" "$T/pgdir.seen" "$T/compose.sigign" "$T/signals" "$T/ss.log" "$T/compose.pid" \
+    "$T/compose.stdin"
   rm -rf -- "$T/run"/iponic-bridge-* "$HOME/iponic_logs"
   bd_fix
 }
@@ -943,6 +948,34 @@ $VER_L" "$(d_log)"
   t_has "main local up, 접속 폴더 못 만듦: 문구" "접속 폴더를 만들지 못했습니다" "$(cat "$T/last.out")"
   t_lacks "main local up, 접속 폴더 못 만듦: compose 없음" "$CF" "$(d_log)"
   chmod 700 "$T/ro"
+
+  # compose는 부른 쪽의 표준 입력을 그대로 받는다(비대화형 bash의 & 가 /dev/null로 바꾸지 않게)
+  bd_reset; echo hello > "$T/stdin.txt"
+  t_rc "main local tool order, 표준 입력이 파일 → 0" 0 "${M[@]}" bd_call bd_main local tool order < "$T/stdin.txt"
+  t_eq "main local tool order: compose 표준 입력이 부른 쪽 것" "$T/stdin.txt" "$(cat "$T/compose.stdin" 2>/dev/null)"
+  bd_reset
+  t_rc "main local up, 표준 입력이 파일 → 0" 0 "${M[@]}" bd_call bd_main local up < "$T/stdin.txt"
+  t_eq "main local up: compose 표준 입력이 부른 쪽 것" "$T/stdin.txt" "$(cat "$T/compose.stdin" 2>/dev/null)"
+
+  # XDG_RUNTIME_DIR가 링크: docker가 링크를 푼 경로를 보여도 쓰는 중인 폴더를 지우지 않음
+  bd_reset
+  mkdir -m 700 "$T/realrun"; ln -sfn "$T/realrun" "$T/lnrun"
+  t_rc "링크 XDG, up -d 실패, 쓰는 컨테이너 있음 → 1" 1 "${M[@]}" XDG_RUNTIME_DIR="$T/lnrun" FAKE_RUN_RC=1 \
+    FAKE_PS_IDS=c1 FAKE_INUSE_DIR=@IPONIC_PG_DIR_REAL bd_call bd_main local up -d < /dev/null
+  t_has "링크 XDG, up -d 실패: 남겨 둡니다" "접속 폴더를 쓰는 컨테이너가 아직 있어 남겨 둡니다: $T/realrun/iponic-bridge-$BD_UID." "$(cat "$T/last.out")"
+  t_eq "링크 XDG, up -d 실패: 폴더 남음" 1 "$(compgen -G "$T/realrun/iponic-bridge-*" | wc -l)"
+  pd=$(pg_dir_used)
+  t_eq "링크 XDG: 넘긴 IPONIC_PG_DIR은 링크를 푼 경로" "$(readlink -f -- "$pd")" "$pd"
+  rm -rf -- "$T/realrun"/iponic-bridge-*
+  bd_reset
+  t_rc "링크 XDG, tool, 쓰는 컨테이너 있음 → 0" 0 "${M[@]}" XDG_RUNTIME_DIR="$T/lnrun" \
+    FAKE_PS_IDS=c1 FAKE_INUSE_DIR=@IPONIC_PG_DIR_REAL bd_call bd_main local tool order < /dev/null
+  t_has "링크 XDG, tool: 남겨 둡니다" "남겨 둡니다: $T/realrun/iponic-bridge-$BD_UID." "$(cat "$T/last.out")"
+  t_eq "링크 XDG, tool: 폴더 남음" 1 "$(compgen -G "$T/realrun/iponic-bridge-*" | wc -l)"
+  rm -rf -- "$T/realrun"/iponic-bridge-*
+  bd_reset
+  t_rc "링크 XDG, tool, 컨테이너 없음 → 0" 0 "${M[@]}" XDG_RUNTIME_DIR="$T/lnrun" bd_call bd_main local tool order < /dev/null
+  t_eq "링크 XDG, tool, 컨테이너 없음: 폴더 지워짐" 0 "$(compgen -G "$T/realrun/iponic-bridge-*" | wc -l)"
 
   # 링크 · 다른 폴더에서 부름 (Review Focus 4)
   bd_reset
