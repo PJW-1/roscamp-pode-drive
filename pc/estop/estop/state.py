@@ -2,6 +2,7 @@
 import json
 import os
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -100,6 +101,17 @@ class StateFile:
         return True
 
 
+@dataclass(frozen=True)
+class ReleaseReply:
+    accepted: bool
+    reason: str
+    request_id: str
+    detail: str
+
+
+_INVALID = "INVALID_REQUEST"
+
+
 class EStopCore:
     def __init__(self, store: StateFile, clock_ns: Callable[[], int],
                  publish: Callable[[EStopValue], None],
@@ -110,11 +122,26 @@ class EStopCore:
         self._log = log or (lambda msg: None)
         self._lock = threading.Lock()
         self._value = None
+        # 메모리는 active인데 디스크가 비었거나 오래된 상태
+        self._unsaved = False
+        # request_id -> 처음 답 (최근 REPLY_CACHE_SIZE건, 메모리에만)
+        self._replies = OrderedDict()
 
     @property
     def value(self):
         with self._lock:
             return self._value
+
+    def _persist(self, value):
+        """저장. 어디서든 실패하면 파일을 지워(다음 켬은 BOOT 정지) False."""
+        try:
+            self._store.save(value)
+        except OSError as e:
+            self._log(f"상태 파일 저장 실패: {e}")
+            if not self._store.invalidate():
+                self._log("상태 파일을 지우지 못함")
+            return False
+        return True
 
     def start(self):
         """저장한 값이 있으면 같은 stamp로 다시 내고, 없으면 BOOT 정지로 시작."""
@@ -122,13 +149,55 @@ class EStopCore:
             value = self._store.load()
             if value is None:
                 value = EStopValue(True, "BOOT", self._clock_ns())
-                try:
-                    self._store.save(value)
-                except OSError as e:
-                    # 저장이 어디서든 실패하면 파일을 지운다: 다음 켬도 BOOT 정지
-                    self._log(f"상태 파일 저장 실패: {e}")
-                    if not self._store.invalidate():
-                        self._log("상태 파일을 지우지 못함")
+                self._unsaved = not self._persist(value)
             self._value = value
             self._publish(value)
             return value
+
+    def request_stop(self, source):
+        """정지. 이미 active면 (지금 값, False). 아니면 (새 값, True)."""
+        with self._lock:
+            if self._value.active:
+                if self._unsaved and self._persist(self._value):
+                    self._unsaved = False       # 저장만 다시, 발행 없음
+                return self._value, False
+            value = EStopValue(True, source, stamp_after(
+                self._value.stamp_ns, self._clock_ns()))
+            # 저장이 실패해도 정지는 막지 않는다
+            self._unsaved = not self._persist(value)
+            self._value = value
+            self._publish(value)
+            return value, True
+
+    def release(self, request_id, stamp_ns):
+        """그 정지의 stamp에만 푼다. 같은 request_id는 처음 답 그대로."""
+        with self._lock:
+            if request_id in self._replies:
+                return self._replies[request_id]
+            if request_id == "":
+                return ReleaseReply(False, _INVALID, request_id,
+                                    "request_id required")
+            reply = self._decide_release(request_id, stamp_ns)
+            self._replies[request_id] = reply
+            while len(self._replies) > REPLY_CACHE_SIZE:
+                self._replies.popitem(last=False)
+            return reply
+
+    def _decide_release(self, request_id, stamp_ns):
+        def refuse(detail):
+            return ReleaseReply(False, _INVALID, request_id, detail)
+
+        if stamp_ns is None:
+            return refuse("invalid stamp")
+        if not self._value.active:
+            return refuse("not in estop")
+        if stamp_ns != self._value.stamp_ns:
+            return refuse("stamp mismatch")
+        value = EStopValue(False, "ADMIN", stamp_after(
+            self._value.stamp_ns, self._clock_ns()))
+        if not self._persist(value):
+            self._unsaved = True                # 파일이 지워졌으므로
+            return refuse("state save failed")
+        self._value = value
+        self._publish(value)
+        return ReleaseReply(True, "", request_id, "")
