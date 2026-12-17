@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
+ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "tools/nav_bench"))
 import metrics as mt  # noqa: E402
 import movers as mv  # noqa: E402
@@ -147,19 +147,8 @@ def unproven(folder, truth, placed, end):
     return ""
 
 
-# ---- 한 판 ----
-def judge(folder):
-    read = lambda n: json.loads((folder / n).read_text()) if (folder / n).exists() else {}  # noqa: E731
-    summary, check = read("summary.json"), read("fleet_check.json")
-    rtf = check.get("real_time_factor")
-    if not summary or rtf is None or rtf < 0.9:
-        return {"valid": False, "why": f"summary {bool(summary)}, real time factor {rtf}"}, []
-    said = [(float(m[1]), m[2], m[3], m[4]) for m in LOG.finditer(log_text(folder))]
-    truth, plans = read_bag(folder)
-    why = unproven(folder, truth, [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(), re.M)],
-                   float(re.search(r"\[(\d+\.\d+)\] \[scenario_monitor\]: scenario (?:PASS|FAIL)", log_text(folder))[1]))
-    if why:
-        return {"valid": False, "why": why}, []
+def distances(folder, truth):
+    """로봇마다 벽 · 진열대, 상자, 다른 로봇까지 몸의 최소 거리(m)."""
     body, statics, box = mt.footprint(), mt.arena_rects(), boxes(folder)
     low, fine = {}, {r: dense(truth[r], 0.005) for r in ROBOTS}  # 로봇끼리는 5 ms
     for r in ROBOTS:
@@ -170,6 +159,38 @@ def judge(folder):
     for i, a in enumerate(ROBOTS):
         for b in ROBOTS[i + 1:]:
             low[f"{a}:{b}"] = between(fine[a], fine[b], body)
+    return low
+
+
+def late_monitor(folder):
+    """따로 띄운 모니터가 관제의 첫 이동 명령보다 늦게 구역을 듣기 시작했으면 그 까닭(그 사이의 위반을 놓친다)."""
+    with open(folder / "fleet_record.jsonl", encoding="utf-8") as f:
+        first = next((r["t"] for r in map(json.loads, f) if r.get("out") in ("MoveCmd", "MoveOrderCmd")), math.inf)
+    with open(folder / "robots.csv", encoding="utf-8") as f:
+        heard = min((float(r["time_s"]) for r in csv.DictReader(f)), default=math.inf)
+    return f"monitor heard its first robot state at {heard:.1f} s, after the first move command at {first:.1f} s" if heard > first else ""
+
+
+# ---- 한 판 ----
+def judge(folder):
+    read = lambda n: json.loads((folder / n).read_text()) if (folder / n).exists() else {}  # noqa: E731
+    summary, check = read("summary.json"), read("fleet_check.json")
+    rtf = check.get("real_time_factor")
+    # 무효여도 끝까지 센다: 무효 판의 접촉 · 격리도 "같은 실패 두 번"에 넣는다(README 2절)
+    why = [f"real time factor {rtf}"] if rtf is None or rtf < 0.9 else []
+    said = [(float(m[1]), m[2], m[3], m[4]) for m in LOG.finditer(log_text(folder))]
+    truth, plans = read_bag(folder)
+    if not summary:  # 모니터가 끝을 못 낸 판: 접촉만 센다
+        low = distances(folder, truth) if all(truth.values()) else {}
+        return {"valid": False, "why": [*why, "no summary"], "contacts": sorted(k for k, d in low.items() if d <= 0.0),
+                "min_cm": {k: round(d * 100, 1) for k, d in low.items() if math.isfinite(d)}}, []
+    hole = unproven(folder, truth, [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(), re.M)],
+                   float(re.search(r"\[(\d+\.\d+)\] \[scenario_monitor\]: scenario (?:PASS|FAIL)", log_text(folder))[1]))
+    why += [w for w in (hole, late_monitor(folder)) if w]
+    if not all(truth.values()):
+        return {"valid": False, "why": why}, []
+    body, box = mt.footprint(), boxes(folder)
+    low = distances(folder, truth)
     asked = {o["id"]: o["at_s"] for o in yaml.safe_load(
         (HERE / "gz_v7_6.yaml").read_text())["orders"]}
     with open(folder / "events.csv", encoding="utf-8") as f:
@@ -194,9 +215,9 @@ def judge(folder):
     def count(text, robots=CARRIERS):
         return sum(text in s for _, who, _, s in said if who in robots)
     checks = summary.get("checks", {})
-    v = dict(valid=True, rtf=round(rtf, 3), contacts=sorted(k for k, d in low.items() if d <= 0.0),
+    v = dict(valid=not why, why=why, rtf=round(rtf, 3), contacts=sorted(k for k, d in low.items() if d <= 0.0),
              shipped=summary.get("orders_shipped"), all_shipped=len(took) == len(asked) == summary.get("orders_shipped"),
-             isolated=checks.get("robots_isolated", {}).get("value"), violations=summary.get("violations"), laps=laps, duration_s=summary.get("duration_s"),
+             isolated=checks.get("robots_isolated", {}).get("value"), violations=summary.get("violations"), laps=laps, monitor_failed=sorted(k for k, c in checks.items() if not c["ok"]), duration_s=summary.get("duration_s"),
              order_s=round(st.mean(took), 1) if took else None,
              plan_fail=count("GridBased plugin failed", ROBOTS), changed=count("changed the route"),
              carrier_plan_fail=count("GridBased plugin failed"),
@@ -204,7 +225,7 @@ def judge(folder):
              lattice_called=sum(node == "plan_keep" and s.startswith("blocked: LatticeOnBlock") for _, who, node, s in said if who in CARRIERS), lattice_fail=count("LatticeOnBlock plugin failed"),
              min_cm={k: round(d * 100, 1) for k, d in low.items() if math.isfinite(d)})
     v["fails"] = [n for n, bad in (("접촉", v["contacts"]), ("출고", not v["all_shipped"]), ("격리", v["isolated"] != 0),
-                                 ("위반", v["violations"] != []), ("청소 2바퀴", laps < LAPS)) if bad]
+                                 ("위반", v["violations"] != []), ("모니터", not summary.get("pass")), ("청소 2바퀴", laps < LAPS)) if bad]
     return v, rows
 
 

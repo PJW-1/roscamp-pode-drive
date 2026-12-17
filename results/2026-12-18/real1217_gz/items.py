@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
+ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(ROOT / "results/2026-12-17/real_3robot/scripts")]
 import judge as jd  # noqa: E402
 import metrics as mt  # noqa: E402
@@ -198,7 +198,8 @@ def main():
 
     # ---- 넓은 곳 나눠 쓰기 ----
     params = load_params(str(folder / "fleet_params.yaml"))
-    paths = {r["goal_id"]: [p[:2] for p in r["path"]] for r in records if r.get("out") == "MoveCmd" and r["robot"] == CLEANER and r["path"]}
+    # 기록기는 빈 path를 적지 않는다(Nav2 goal 다리)
+    paths = {r["goal_id"]: [p[:2] for p in r["path"]] for r in records if r.get("out") == "MoveCmd" and r["robot"] == CLEANER and r.get("path")}
     wide, hollow, passed = 0, [], []
     sent = {(r["target_id"], r["t"]): r["goal_id"] for r in records if r.get("out") == "MoveCmd" and r["robot"] == CLEANER}
     for name, _, _, t0, t1 in legs:
