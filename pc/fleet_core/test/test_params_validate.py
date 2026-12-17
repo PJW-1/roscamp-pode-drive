@@ -70,7 +70,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # ETA 프로필 이름(12-11): 없으면 rpp
                                   "eta_profile",
                                   # 가장자리 틈(12-14): 없으면 0(coverage 기본 3 cm)
-                                  "clean_edge_gap_m"})
+                                  "clean_edge_gap_m",
+                                  # 가장자리 다리 끝점 안쪽으로(12-17): 없으면 0(끔)
+                                  "clean_edge_end_in_m"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
@@ -160,6 +162,24 @@ def test_replace_also_checks_the_edge_gap(gap):
         replace(load_params(), clean_edge_gap_m=gap)
 
 
+# ---- clean_edge_end_in_m: 모서리 바로 뒤에서 끝나는 가장자리 다리의 끝점을 안쪽으로(12-17)는 기본 0 = 끔 ----
+def test_the_edge_end_shift_is_off_by_default(tmp_path):
+    assert SHIPPED["clean_edge_end_in_m"] == 0 and FIELDS["clean_edge_end_in_m"].default == 0
+    assert load_params(write(tmp_path, without("clean_edge_end_in_m"))).clean_edge_end_in_m == 0
+
+
+@pytest.mark.parametrize("end_in", [0, 0.025, 0.075, 0.1])
+def test_an_edge_end_shift_of_0_or_2_5_to_10_cm_loads(tmp_path, end_in):
+    params = load_params(write(tmp_path, {**SHIPPED, "clean_edge_end_in_m": end_in}))
+    assert params.clean_edge_end_in_m == end_in
+
+
+@pytest.mark.parametrize("end_in", [0.01, 0.11, -0.075, True, float("nan"), float("inf"), "0.075"])
+def test_a_wrong_edge_end_shift_is_refused(end_in):
+    with pytest.raises(ValueError, match="clean_edge_end_in_m"):
+        replace(load_params(), clean_edge_end_in_m=end_in)
+
+
 # ---- clean_max_laps: 기본 0(끝없이), 키 없는 옛 파일도 0 ----
 def test_the_shipped_file_has_no_lap_limit():
     assert SHIPPED["clean_max_laps"] == 0
@@ -245,7 +265,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 멀리 있는 주인도 줄 앞에서 기다린다(12-14)
                                         "clean_wait_near_m",
                                         # 0이면 coverage 기본 틈 3 cm(12-14)
-                                        "clean_edge_gap_m"})
+                                        "clean_edge_gap_m",
+                                        # 0이면 가장자리 다리 끝점 그대로(12-17)
+                                        "clean_edge_end_in_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

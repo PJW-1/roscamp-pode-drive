@@ -45,6 +45,7 @@ EDGE_MAX_M = 0.60  # 벽 한 면을 이 길이 이하의 goal로 나눈다
 EDGE_DIP_M = 0.08  # 재연결 점에서 가장자리 선까지 비스듬히 드나드는 길이(줄 방향, 약 33도)
 MIN_EDGE_M = 0.20  # 이보다 짧은 가장자리 다리는 만들지 않는다
 EDGE_JOIN_M = 0.06  # 재연결 점(청소 격자 빈칸)은 가장자리 선 점에서 이 안
+EDGE_END_NEAR_M = 0.25  # 벽-벽 모서리에서 이 안에 끝나는 다리만 끝점을 안쪽으로 옮긴다(edge_end_in_m)
 SWEEP_STEP_M = 0.005  # 다각형 쓸기 간격
 
 Point = tuple[float, float]
@@ -74,6 +75,9 @@ class Params:
     # 0보다 크면 가장자리 다리의 벽-벽 안쪽 모서리 점을 이 반지름 원호로 보낸다(gap4 계획 8.2).
     # 0이면 꺾인 점
     edge_corner_radius_m: float = 0.0
+    # 0보다 크면 벽-벽 모서리 바로 뒤에서 끝나는 다리의 끝점을 벽에서 이만큼 더 안쪽 빈칸으로 옮긴다.
+    # 0이면 그대로
+    edge_end_in_m: float = 0.0
 
     def __post_init__(self):
         if self.line_spacing_m < self.grid_m:
@@ -843,9 +847,38 @@ def edge_legs(grid: CleanGrid, free: np.ndarray, params: Params, shelves=()) -> 
     return legs, dropped
 
 
+def _end_inside(grid: CleanGrid, free: np.ndarray, pts: list[Point], params: Params,
+                followed) -> list[Point]:
+    """벽-벽 모서리를 지나 곧 끝나는 다리면 끝점을 마지막 벽에서 edge_end_in_m 더 안쪽 빈칸으로 바꾼다.
+    모서리를 나온 넘침을 안쪽으로 들어가며 받고, 벽에서 떨어진 자리에서 돌게 한다. 쓸기 검사를 못 지나면 그대로."""
+    if params.edge_end_in_m <= 0.0 or len(pts) < 3:
+        return pts
+    offset = body_half_width() + params.edge_gap_m
+    x0, y0, x1, y1 = grid.box
+    leave, end = pts[-2], pts[-1]
+    for axis, sides in ((0, (x0 + offset, x1 - offset)), (1, (y0 + offset, y1 - offset))):
+        other = (y0 + offset, y1 - offset) if axis == 0 else (x0 + offset, x1 - offset)
+        for side, inward in zip(sides, (1.0, -1.0), strict=True):
+            if abs(leave[axis] - side) > _SAME_M:
+                continue
+            # 앞쪽에서 옆 벽의 선을 탔고, 그 모서리가 벽 선을 떠나는 점에서 가까운가
+            if not any(abs(p[1 - axis] - line) <= _SAME_M and abs(leave[1 - axis] - line) <= EDGE_END_NEAR_M
+                       for line in other for p in pts[1:-2]):
+                continue
+            want = list(end)
+            want[axis] += inward * params.edge_end_in_m
+            js, iz = np.nonzero(free)
+            best = int(np.argmin(np.hypot(grid.xs[iz] - want[0], grid.ys[js] - want[1])))
+            moved = [*pts[:-1], (float(grid.xs[iz[best]]), float(grid.ys[js[best]]))]
+            if edge_clear(grid, moved, params, followed):
+                return moved
+    return pts
+
+
 def _order_edges(grid: CleanGrid, free: np.ndarray, legs, here: Point,
-                 radius: float) -> tuple[list, list]:
+                 params: Params, followed=()) -> tuple[list, list]:
     """here에서 시작해 가장 가까운 다리 끝부터(거꾸로도 되면 양 끝 중) 차례로. (다리, 이동 구간)."""
+    radius = params.turn_radius_m
     left = list(range(len(legs)))
     edges, transits = [], []
     name = "lines"
@@ -863,6 +896,7 @@ def _order_edges(grid: CleanGrid, free: np.ndarray, legs, here: Point,
         _, k, flip = best
         left.remove(k)
         pts = legs[k][0][::-1] if flip else list(legs[k][0])
+        pts = _end_inside(grid, free, pts, params, followed)
         transits.append((name, f"edge {len(edges)}", transit(grid, free, here, pts[0], radius)))
         edges.append(pts)
         here, name = pts[-1], f"edge {len(edges) - 1}"
@@ -966,7 +1000,8 @@ def make_plan(site, params: Params = Params()) -> Plan:
     transits.append((here_name, "home", transit(grid, free, here, start, radius)))
     shelves = list(dict.fromkeys((*site.shelves, *site.sim_shelves)))
     legs, dropped = edge_legs(grid, free, params, shelves)
-    edges, edge_moves = _order_edges(grid, free, legs, here, radius)
+    edges, edge_moves = _order_edges(grid, free, legs, here, params,
+                                     shelves if params.edge_shelves else ())
     if edges:
         edge_moves.append((f"edge {len(edges) - 1}", "home",
                            transit(grid, free, edges[-1][-1], start, radius)))

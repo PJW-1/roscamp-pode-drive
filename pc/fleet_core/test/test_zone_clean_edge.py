@@ -68,9 +68,10 @@ def _gap_world(gap, corner=0.0):
 
 def test_the_default_edge_gap_is_the_coverage_gap_of_3_cm():
     """키 0(기본)은 지금 계획 그대로: coverage 기본 틈 3 cm, 가장자리 선은 벽에서 반폭 + 3 cm = 0.086 m."""
-    plan = _world().t._clean_plan
+    w = _world()
+    plan = w.t._clean_plan
     assert plan.params.edge_gap_m == plan.cov.EDGE_GAP_M == 0.03
-    near = min(_wall_dist(World().site, p) for leg in plan.edges for p in _along(leg))
+    near = min(_wall_dist(w.site, p) for leg in plan.edges for p in _along(leg))
     assert near == pytest.approx(plan.cov.body_half_width() + 0.03, abs=1e-6)
 
 
@@ -114,6 +115,50 @@ def test_a_wider_edge_gap_keeps_the_corner_arc():
     assert any(math.dist(p[:2], corner) < 1e-3 for p in sharp.edges[2])
     assert not any(math.dist(p[:2], corner) < 1e-3 for p in arc.edges[2])
     assert [arc.edges[k] for k in (0, 1, 3)] == [sharp.edges[k] for k in (0, 1, 3)]
+
+
+# ---- clean_edge_end_in_m(12-17): 벽 모서리 바로 뒤에서 끝나는 다리의 끝점을 안쪽으로 ----
+def _end_world(end_in, gap=0.045, corner=0.12):
+    return World(params=replace(load_params(), clean_edge_every=1, clean_edge_gap_m=gap,
+                                clean_edge_corner_radius_m=corner, clean_edge_end_in_m=end_in))
+
+
+def _stop(leg, tol=0.05):
+    """끝점까지 tol(Nav2 목표 허용 거리) 안에 처음 드는 경로 위 점 = 로봇이 멈춰 도는 자리."""
+    return next(p for p in _along(leg, 0.001) if math.dist(p, leg[-1][:2]) <= tol)
+
+
+@pytest.mark.parametrize("corner", [0.0, 0.12])
+def test_the_edge_end_shift_moves_only_the_end_of_the_leg_past_the_wall_corner(corner):
+    """v7 2번 다리(남동 모서리를 돌아 바로 끝남)의 끝점만 동쪽 벽에서 7.5 cm 더 떨어진 빈칸으로 바뀐다. 줄, 다른 다리,
+    2번 다리의 나머지 점, 가장자리까지 넣은 덮는 비율은 그대로다."""
+    now, moved = _end_world(0.0, corner=corner).t._clean_plan, _end_world(0.075, corner=corner).t._clean_plan
+    assert moved.lines == now.lines and moved.start == now.start
+    assert [moved.edges[k] for k in (0, 1, 3)] == [now.edges[k] for k in (0, 1, 3)]
+    assert moved.edges[2][:-1] == now.edges[2][:-1]
+    assert now.edges[2][-1] == pytest.approx((1.8625, 0.2875))
+    assert moved.edges[2][-1] == pytest.approx((1.7875, 0.2875))
+    cov, site = now.cov, World().site
+    a, b = (cov.make_plan(site, p.params) for p in (now, moved))
+    assert not cov.rounded_problems(b) and not b.edge_dropped
+    assert cov.edge_coverage(b) >= cov.edge_coverage(a)
+
+
+def test_the_edge_end_stays_when_the_moved_leg_fails_the_sweep():
+    """기본 틈 3 cm와 원호에서는 벽 가까이서 꺾는 새 끝 구간이 쓸기 검사를 못 지나므로 지금 다리를 그대로 쓴다."""
+    now, moved = _end_world(0.0, gap=0.0).t._clean_plan, _end_world(0.075, gap=0.0).t._clean_plan
+    assert moved.edges == now.edges
+
+
+def test_the_edge_end_shift_gives_room_to_turn_at_the_end_of_leg_2():
+    """목표 허용 거리 5 cm에서 멈춰 돌 때 몸 가장 먼 꼭짓점과 벽 사이 여유: 2.1 cm에서 6.9 cm로."""
+    reach = max(math.hypot(x, y) for x, y in World().t._clean_plan.cov.FOOTPRINT)
+    room = {}
+    for end_in in (0.0, 0.075):
+        w = _end_world(end_in)
+        room[end_in] = _wall_dist(w.site, _stop(w.t._clean_plan.edges[2])) - reach
+    assert room[0.0] == pytest.approx(0.0211, abs=1e-3)
+    assert room[0.075] == pytest.approx(0.0690, abs=1e-3)
 
 
 @pytest.mark.parametrize("gap", [0.0, 0.045, 0.06])
@@ -213,10 +258,12 @@ def test_after_the_lines_the_cleaner_follows_the_walls_then_goes_home():
 
 
 # ---- 실물 12-04 판 설정(clean_edge_every 1, clean_max_laps 1): 가장자리 뒤 집에 서고 다음 바퀴 없음 ----
-@pytest.mark.parametrize("corner, gap", [(0.0, 0.0), (0.12, 0.0), (0.12, 0.045)])
-def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap(corner, gap):
+@pytest.mark.parametrize("corner, gap, end_in",
+                         [(0.0, 0.0, 0.0), (0.12, 0.0, 0.0), (0.12, 0.045, 0.0), (0.12, 0.045, 0.075)])
+def test_one_lap_with_the_edge_ends_at_home_and_starts_no_second_lap(corner, gap, end_in):
     w = World(params=replace(load_params(), clean_edge_every=1, clean_max_laps=1,
-                             clean_edge_corner_radius_m=corner, clean_edge_gap_m=gap))
+                             clean_edge_corner_radius_m=corner, clean_edge_gap_m=gap,
+                             clean_edge_end_in_m=end_in))
     job = _lines_done(w)
     plan = w.t._clean_plan
     finished = set()

@@ -169,13 +169,15 @@ class CleanJob:
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
 class CleanPlan:
-    def __init__(self, site, edge_corner_radius_m: float = 0.0, edge_gap_m: float = 0.0):
+    def __init__(self, site, edge_corner_radius_m: float = 0.0, edge_gap_m: float = 0.0,
+                 edge_end_in_m: float = 0.0):
         from fleet_core import coverage
         self.cov = coverage
         # edge_gap_m 0이면 coverage 기본 틈(EDGE_GAP_M)
         plan = coverage.make_plan(site, coverage.Params(
             edge_corner_radius_m=edge_corner_radius_m,
-            edge_gap_m=edge_gap_m or coverage.EDGE_GAP_M))
+            edge_gap_m=edge_gap_m or coverage.EDGE_GAP_M,
+            edge_end_in_m=edge_end_in_m))
         self.params = plan.params
         # on_edge의 바깥 벽 문턱: 틈을 넓히면 가장자리 선이 벽에서 그만큼 멀어지므로 같이 옮긴다(기본 틈이면 EDGE_OFF_M 그대로).
         # 진열대 둘레는 가장자리 선이 따라가지 않으므로(edge_shelves 끔) 지금 문턱 그대로 둔다
@@ -280,7 +282,7 @@ class CleanPlan:
 
 
 def clean_jobs(site, robots, cleaners, edge_corner_radius_m: float = 0.0,
-               edge_gap_m: float = 0.0) -> tuple[dict, CleanPlan | None]:
+               edge_gap_m: float = 0.0, edge_end_in_m: float = 0.0) -> tuple[dict, CleanPlan | None]:
     """역할 설정을 확인하고 청소 로봇마다 바퀴 기록을 만든다."""
     cleaners = list(dict.fromkeys(cleaners))
     unknown = [name for name in cleaners if name not in robots]
@@ -290,7 +292,7 @@ def clean_jobs(site, robots, cleaners, edge_corner_radius_m: float = 0.0,
         return {}, None
     if len(cleaners) > 1:
         raise ValueError(f"one cleaner only, got {cleaners}")
-    plan = CleanPlan(site, edge_corner_radius_m, edge_gap_m)
+    plan = CleanPlan(site, edge_corner_radius_m, edge_gap_m, edge_end_in_m)
     if plan.home not in site.parking:
         raise ValueError(f"the cleaner home {plan.home} is not a parking spot")
     return {name: CleanJob(plan.home) for name in cleaners}, plan
