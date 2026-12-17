@@ -803,6 +803,7 @@ class PodeFsmNode(Node):
             step = self._fsm.local_yield_step()
             pose = self._pose()
             self._note_pose(pose)
+            fresh = pose is not None  # 장애물은 신선한 자세로만 찾는다
             pose = self._pose_to_send(pose, state)
             admin = self._admin
             msg = RobotState(robot_id=self.robot_id, battery=float(self._battery), state=state,
@@ -816,7 +817,7 @@ class PodeFsmNode(Node):
             if self._start_note:
                 msg.detail = self._start_note
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
-        if seen is not None:
+        if seen is not None and fresh:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
             msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN
         if pose is not None:
