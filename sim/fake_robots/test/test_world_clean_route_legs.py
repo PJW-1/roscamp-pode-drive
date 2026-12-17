@@ -17,13 +17,11 @@ import json
 import math
 import sys
 from pathlib import Path
-from unittest import mock
 
 import pytest
 from fake_robots.world import Obstacle
 from fake_robots.world.world import ZoneWorld
 from fleet_core.common.commands import CancelCmd, DockCmd, MoveCmd, MoveOrderCmd, RetreatCmd
-from fleet_core.traffic.zone.clean_avoid import CleanAvoid
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tools"))
@@ -41,20 +39,6 @@ def _entries():
         return [json.loads(line) for line in f]
 
 
-def _floor_of_that_day(traffic, c):
-    plan = traffic._clean_plan
-    cell = plan.grid.cell(c)
-    return cell is not None and bool(plan.free[cell[1], cell[0]])
-
-
-def _as_recorded():
-    """기록을 만든 12-14 관제의 물체 판정(청소 격자 빈칸 위의 칸만, 줄을 보낸 뒤에만 봄).
-    지금 판정은 물체 앞에서 더 일찍 멈춰 기록의 결과 입력과 어긋난다. 되짚는 동안에만 쓴다."""
-    return mock.patch.multiple(CleanAvoid, _avoid_floor=_floor_of_that_day,
-                               _avoid_before_line=lambda self, m, job, leg: False,
-                               _avoid_objects=lambda self, m, lmap, before: lmap)
-
-
 def _run(route_legs: bool):
     head, *rest = _entries()
     head["params"]["clean_route_legs"] = route_legs
@@ -62,7 +46,7 @@ def _run(route_legs: bool):
     now = [0.0]
     core = replay.start_core(head, lambda: clock[0]())
     live, costmap = {}, None
-    with _as_recorded():
+    with replay.old_object_check():
         for e in rest:
             now[0] = e["t"]
             if e["in"] == "on_costmap" and e["args"][0] == CLEANER:

@@ -52,7 +52,7 @@ for p in /proc/[0-9]*; do
   ls -l "$p/fd" 2> /dev/null | grep -q -- "-> /dev/ttyS0$" || continue
   echo "멈춤: 라이다 장치 /dev/ttyS0을 연 프로세스 ${p#/proc/}: $(tr "\0" " " < "$p/cmdline" | cut -c1-150)"; bad=1
 done
-echo "키트 커밋: $(cat SOURCE_COMMIT 2> /dev/null || cat ../SOURCE_COMMIT 2> /dev/null || echo 적혀 있지 않음)"
+echo "키트 커밋: $(cat ../nav2fleet_ws/src/SOURCE_COMMIT 2> /dev/null || echo 적혀 있지 않음)"
 f=/boot/firmware/config.txt
 if [ -r $f ]; then i2c=$(grep -E "^[^#]*i2c_vc_baudrate" $f || echo "i2c_vc_baudrate 설정 없음"); else i2c="재지 못함($f를 읽지 못함)"; fi
 echo "IMU I2C 속도: $i2c"
