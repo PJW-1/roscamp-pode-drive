@@ -75,7 +75,10 @@ def age(fsm, stamp):
 # ---- 합격 1: 켬, 자세가 낡음 ----
 def test_on_a_stale_pose_is_sent_as_the_last_one_with_its_own_stamp(harness):
     fake, fsm, _, _ = start(harness, hold_last_pose=True)
-    want = tuple(fake.pose)
+    want = (0.80, 1.20, 0.30)  # 처음 자세가 아니라 마지막 자세인지 보려고 옮긴다
+    with fake.lock:
+        fake.pose[:] = want
+    assert wait_until(lambda: fsm._pose()[:3] == pytest.approx(want, abs=1e-3), 3.0)
     msg, stamp = stale_between_ticks(fake, fsm)
     assert xyt(msg) == pytest.approx(want, abs=1e-3)
     assert msg.stamp == stamp and age(fsm, msg.stamp) > 1.0
