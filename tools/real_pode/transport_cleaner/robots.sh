@@ -139,7 +139,8 @@ bag_chk() {
 nav_pre_one() {
   nav_env "$1"
   on "$1" "cd ~/nav2fleet_real || exit 1$(nav_chk)$(bag_chk)
-    [ ! -x lidar_free.sh ] || ./lidar_free.sh"
+    [ -x lidar_free.sh ] || { echo '이 로봇의 묶음에는 라이다 겹침 검사(lidar_free.sh)가 없다: 배포부터 한다'; exit 1; }
+    ./lidar_free.sh"
 }
 
 start_one() {

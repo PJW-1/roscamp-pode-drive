@@ -114,7 +114,8 @@ class Mover:
 
     def _scan(self, m):
         self.front, self.near = clearances(m)
-        self.beams = int(np.isfinite(m.ranges).sum())
+        r = np.asarray(m.ranges, float)
+        self.beams = int((np.isfinite(r) & (r > R_MIN)).sum())  # 0만 오는 스캔을 빈 곳으로 보지 않는다
         self.scan_at = time.monotonic()
 
     def _cmd(self, m):

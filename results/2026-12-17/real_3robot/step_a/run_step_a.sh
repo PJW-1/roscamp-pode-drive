@@ -30,7 +30,7 @@ num='-?[0-9]+(\.[0-9]+)?'
 [[ $START =~ ^$num\ $num\ $num$ ]] || { echo "START가 틀림: \"x y 도\""; exit 2; }
 read -r X Y DEG <<< "$START"
 YAW=$(awk -v d="$DEG" 'BEGIN { printf "%.4f", d * atan2(0, -1) / 180 }')
-[ "$step" = check ] || [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "TAG를 준다(예: TAG=1217_a_pode3)"; exit 2; }
+[[ $step =~ ^(check|stop)$ ]] || [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "TAG를 준다(예: TAG=1217_a_pode3)"; exit 2; }
 
 SSH=(-o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=2 -o ServerAliveCountMax=3)
 run() {  # 명령 하나. DRY=1이면 찍기만

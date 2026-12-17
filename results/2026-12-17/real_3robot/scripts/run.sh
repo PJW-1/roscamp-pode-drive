@@ -19,10 +19,12 @@ set -uo pipefail
 SELF=$(readlink -f "$0")   # pc_env가 작업 폴더를 바꾸므로 먼저 잡는다
 source "$(dirname "$SELF")/common.sh"
 cmd=${1:-}; [ $# -gt 0 ] && shift
+# 정지는 이름 · 기록 폴더가 없어도 바로 닿아야 한다
+case "$cmd ${1:-}" in "stop "*) exec "$K/robots.sh" stop ;; "a stop") exec "$HERE/step_a/run_step_a.sh" stop ;; esac
 case $cmd in a|up|fleet|down|judge|pack|push)
   [[ ${TAG:-} =~ ^12[0-9]{2}_[A-Za-z0-9_]+$ ]] || { echo "TAG=1217_... 가 필요하다"; exit 2; } ;;
 esac
-case $cmd in pc-build|stop|'') ;; *) data_tree || exit 1 ;; esac
+case $cmd in pc-build|'') ;; *) data_tree || exit 1 ;; esac
 give_up() { say "준비 실패($*): 켠 것을 내린다"; "$SELF" down; exit 1; }
 case $cmd in
   pc-build)
@@ -62,7 +64,7 @@ case $cmd in
       on "$r" 'cd ~/nav2fleet_ws/install && ls -l pode_pose_relay/lib/pode_pose_relay/pose_relay pode_cmd_watchdog/lib/pode_cmd_watchdog/cmd_watchdog pode_rpp_center/lib/libpode_rpp_center_plugin.so' > /dev/null || { say "$r: 새 실행 파일이 없다"; bad=1; }
       on "$r" 'source /opt/ros/jazzy/setup.bash; ros2 pkg prefix nav2_mppi_controller && command -v gst-launch-1.0 && gst-inspect-1.0 libcamerasrc' > "$RAW/tools_$r.log" 2>&1 || { say "$r: MPPI 또는 카메라 송출 도구가 없다($RAW/tools_$r.log)"; bad=1; }
       [ -z "${DIR[$r]}" ] || { ssh "${SSH[@]}" "${ADDR[$r]}" "find ~/nav2fleet_ws/src ~/nav2fleet_real -type f -printf '%p %s %T@\n' 2> /dev/null | grep -v '/logs/\|/bags/' | sort | md5sum" > "$RAW/other_$r.after"
-        cmp -s "$RAW/other_$r.before" "$RAW/other_$r.after" && say "$r: 다른 사람 폴더 그대로" || { say "!! $r: 배포하는 동안 다른 사람 폴더가 바뀌었다(그 사람이 고쳤을 수도 있다)"; }; }
+        cmp -s "$RAW/other_$r.before" "$RAW/other_$r.after" && say "$r: 다른 사람 폴더 그대로" || { say "!! $r: 배포하는 동안 다른 사람 폴더가 바뀌었다. 그 사람이 고친 것인지 먼저 확인한다"; bad=1; }; }
     done
     "$K/md5_check.sh" "$rev" "${to[@]}" 2>&1 | tee -a "$RAW/run.log"; [ "${PIPESTATUS[0]}" = 0 ] || bad=1
     say "== 배포 $([ $bad = 0 ] && echo 끝 || echo '실패(위 줄)')"; exit $bad ;;
@@ -112,7 +114,6 @@ case $cmd in
     { git -C "$KIT" rev-parse HEAD; echo "PC 빌드 $code"; } > "$D/fleet/commit_$TAG.txt"
     say "== 관제 시작 $TAG ($(head -1 "$D/fleet/commit_$TAG.txt" | cut -c1-9))"
     OUT=$D/fleet TAG=$TAG exec "$K/fleet.sh" ;;
-  stop) exec "$K/robots.sh" stop ;;
   down)
     "$K/robots.sh" stop 2>&1 | tee "$RAW/stop_$TAG.log"; rc=${PIPESTATUS[0]}; lost=
     for r in $ROBOTS; do bg_down "rx_$r" INT; done; bg_down pc_bag INT
@@ -128,7 +129,7 @@ case $cmd in
     [ "$rc" = 0 ] && bg_down ds
     [ -z "$lost" ] || { say "!! 못 옮긴 기록:$lost (로봇에는 남아 있다)"; rc=1; }
     say "== 내림 $([ "$rc" = 0 ] && echo 끝 || echo '실패: 위 줄을 본다')"; exit "$rc" ;;
-  judge) source /opt/ros/jazzy/setup.bash; python3 "$HERE/scripts/judge.py" "$D" "$TAG" --kit "$KIT" | tee "$D/judge_$TAG.md"; exit "${PIPESTATUS[0]}" ;;
+  judge) source /opt/ros/jazzy/setup.bash; python3 "$HERE/scripts/judge.py" "$D" "$TAG" --kit "$KIT" --robots $ROBOTS | tee "$D/judge_$TAG.md"; exit "${PIPESTATUS[0]}" ;;
   pack) bad=0  # 합치기: cat X.mcap.zst.part_* > X.mcap.zst
     while IFS= read -r -d '' f; do
       zstd -q -f --rm -12 "$f" || { say "압축 실패 $f"; bad=1; continue; }

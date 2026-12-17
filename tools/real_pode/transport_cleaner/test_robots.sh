@@ -47,6 +47,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; echo "${BAG_IMU-unset}" > logs/bag_imu; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$k/lidar_free.sh"
     chmod +x "$k"/*.sh
   done
 }
@@ -937,6 +938,10 @@ setup; printf '#!/usr/bin/env bash\necho "lidar is already in use on this robot"
 run start t71b > "$root/out" 2>&1; rc=$?
 check "한 대라도 라이다를 쓰는 묶음이 있으면 아무 로봇도 켜지 않는다(rc $rc)" \
   "$([ $rc = 1 ] && none_started && grep -q '\[pode2\] lidar is already in use' "$root/out" && echo 0 || echo 1)"
+setup; rm "$root/robot-c/nav2fleet_real/lidar_free.sh"
+run start t71c > "$root/out" 2>&1; rc=$?
+check "라이다 검사가 없는 옛 묶음이 있으면 아무 로봇도 켜지 않는다(rc $rc)" \
+  "$([ $rc = 1 ] && none_started && grep -q '\[pode3\] .*lidar_free.sh)가 없다' "$root/out" && echo 0 || echo 1)"
 unset LIDAR_DEV
 # 72. real_1217.conf(3대 실물 판): 청소 로봇까지 A3g · AMCL_ALPHA=0.05, EKF · 스캔 펴기는 끔
 setup; PROFILE="$here/real_1217.conf" run start t72 > "$root/out" 2>&1; rc=$?

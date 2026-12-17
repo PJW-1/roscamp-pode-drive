@@ -44,6 +44,7 @@ def main():
     ap.add_argument("data", type=Path)
     ap.add_argument("tag")
     ap.add_argument("--kit", type=Path, required=True)
+    ap.add_argument("--robots", nargs="+", default=["pode1", "pode2", "pode3"])
     ap.add_argument("--t1", nargs="+", default=[])
     a = ap.parse_args()
     sys.path.insert(0, str(a.kit / "tools/real_pode/loc_score"))
@@ -58,7 +59,8 @@ def main():
     rows = [("접촉 0", "사용자 확인", "-"),
             (f"주문 모두 출고({ORDERS})", f"{len(shipped)}", len(shipped) >= ORDERS),
             (f"청소 바퀴 끝냄({LAPS})", f"{laps}", laps >= LAPS),
-            ("(0,0) 자세 보고 0", " · ".join(f"{k} {zero[k]}/{n[k]}" for k in sorted(n)), not any(zero.values()))]
+            ("(0,0) 자세 보고 0", " · ".join(f"{k} {zero[k]}/{n[k]}" for k in a.robots),
+             all(n[k] and not zero[k] for k in a.robots))]  # 보고가 하나도 없는 로봇은 합격이 아니다
     notes = []
     with tempfile.TemporaryDirectory() as tmp:
         loc = Path(tmp)
@@ -67,7 +69,7 @@ def main():
             for b in sum(BASE_BAGS.values(), []):
                 f = BASE / d / (b + (".npz" if d == "truth" else ""))
                 (loc / d / f.name).symlink_to(f.resolve())
-        for r in sorted(n):
+        for r in a.robots:
             bag = a.data / "robot" / r / a.tag
             if not any(bag.glob("*.mcap")):
                 rows.append((f"{r} 위치", "bag 없음(압축했으면 푼다)", False))

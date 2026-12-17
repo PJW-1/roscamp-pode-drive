@@ -260,6 +260,13 @@ def test_stops_when_data_stops(robot, what):
     assert rc == 1 and f"{what}이" in out and stopped(c) and c[-1]["x"] < 0.40
 
 
+def test_stops_when_the_scan_reads_only_zeros(robot):
+    r = robot("--mute", "zeros", "--after", 0.2)
+    rc, out = r.run("--go", "straight")
+    c = r.cmds()
+    assert rc == 1 and "읽힌 빔이 0개" in out and stopped(c) and c[-1]["x"] < 0.40
+
+
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
 def test_stops_on_signal(robot, sig):
     r = robot()
@@ -381,6 +388,12 @@ def test_run_whole_order(kit):
     assert rc == 0 and (got / "bag/t1_0.mcap.zst").exists() and (got / "cpu_t1.csv").exists() and (got / "launch.log").exists()
     assert kit("fetch")[0] == 1  # 덮어쓰지 않는다
     assert kit("stand")[0] == 1  # 같은 TAG는 다시 쓰지 않는다
+
+
+def test_stop_needs_no_tag(kit):
+    assert kit("stand")[0] == 0
+    rc, out = kit("stop", TAG="")
+    assert rc == 0 and (kit.real / "log").read_text().splitlines()[-2:] == ["stop", "bag stop IMU="]
 
 
 def test_check_stops_for_another_stack(kit):

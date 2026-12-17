@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """시험용 가짜 로봇: cmd_vel을 그대로 굴려 odom · scan · tf를 낸다. 끝날 때까지 한 줄에 하나씩 상태를 파일에 쓴다.
 
-    fake_robot.py NS LOG [--box 거리] [--mute odom|scan --after 움직인 양] [--goal] [--intruder 움직인 양]
+    fake_robot.py NS LOG [--box 거리] [--mute odom|scan|zeros --after 움직인 양] [--goal] [--intruder 움직인 양]
 """
 import argparse
 import json
@@ -77,6 +77,8 @@ def on_scan():
             far = a.box - x + 0.017  # 라이다는 중심보다 17 mm 뒤
             if math.cos(b) > 0 and abs(far * math.tan(b)) < 0.10:
                 m.ranges[i] = far / math.cos(b)
+    if a.mute == "zeros" and went > a.after:  # 스캔은 오지만 값이 모두 0
+        m.ranges = [0.0] * k
     scan.publish(m)
     t = TransformStamped()
     t.header.frame_id, t.child_frame_id = "map", "odom"
