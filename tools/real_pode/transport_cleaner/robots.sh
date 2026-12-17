@@ -270,7 +270,7 @@ case ${1:-} in
       || { echo "NO_JOINT_STATES=1 needs NO_JSP=1"; exit 2; }
     [ "${EKF:-}" != 1 ] || [ "${NO_JSP:-}" = 1 ] || { echo "EKF=1 needs NO_JSP=1"; exit 2; }
     # AMCL_ALPHA: 범위는 로봇 make_params.py와 같은 함수로 본다
-    [[ -z ${AMCL_ALPHA-} || ${AMCL_ALPHA} =~ ^[0-9.]+$ ]] && python3 - "$here/.." "${AMCL_ALPHA-}" <<'PY' \
+    [ -z "${AMCL_ALPHA-}" ] || python3 - "$here/.." "$AMCL_ALPHA" <<'PY' \
       || { echo "bad AMCL_ALPHA: use a number within 0.05 ~ 0.4 (or unset)"; exit 2; }
 import sys
 sys.path.insert(0, sys.argv[1])

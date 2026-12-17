@@ -86,7 +86,7 @@ EKF의 방향은 라이다 정답보다 45 · 40 ms 늦다(바퀴는 +20 · -20 
 `NO_JSP=1 EKF=1 robots.sh start TAG`. 기본은 꺼짐이다.
 
 - `odom`과 `odom → base_footprint`는 EKF만 낸다. 바퀴 것은 `odom_wheel` · `tf_wheel`로 비켜 겹치지 않는다(`tools/test/test_real_pode_ekf.py`가 진짜 `ekf_node`와 가짜 바퀴 · 자이로로 확인). bag에는 `odom_wheel`과 `imu_raw`도 남는다.
-- **크기는 `pode/pode_gyro_fix`의 `gyro_scale`(1.035)에서 고친다.** IMU 노드에는 크기 파라미터가 없고, `imu_raw`를 그대로 두어야 bag에서 비율을 다시 잴 수 있다. 자이로가 0.2 s 끊기면 이 노드가 바퀴 회전 속도를 대신 넣는다.
+- **크기는 `pode/pode_gyro_fix`의 `gyro_scale`(1.035)에서 고친다.** IMU 노드에는 크기 파라미터가 없고, `imu_raw`를 그대로 두어야 bag에서 비율을 다시 잴 수 있다. 자이로가 0.2 s 끊기면 이 노드가 바퀴 회전 속도를 대신 넣고, 바퀴 odom이 1 s 끊기면 이 노드가 끝나 launch가 모두 내려간다.
 - 로봇에 있어야 하는 것: `robot_localization`, `pode_gyro_fix`(`deploy.sh`가 보냄), 고친 `pinky_imu_bno055`(12-16 패치, rad/s). 하나라도 없으면 `start.sh`가 띄우지 않고 1로 끝난다. 제조사 원본 IMU 노드는 각속도를 도/s로 내므로 거절한다.
 - `robot_localization` 설치(로봇에서, 아직 하지 않았다): `sudo apt update && sudo apt install ros-jazzy-robot-localization`. 로봇이 인터넷에 안 닿으면 arm64 `.deb`(`geographic-msgs` 등 딸린 것까지)를 받아 옮긴 뒤 `sudo apt install ./*.deb`.
 - `feat/clean-avoid-fix-2026-12-16`의 `IMU_REC=1`도 IMU 노드를 띄운다. 두 가지를 합칠 때 함께 켜면 IMU 노드가 둘이 되므로 막아야 한다.
@@ -102,6 +102,8 @@ python3 imu_check.py <자료>/bags/new_pode1 pode1 <자료>/truth/new_pode1.npz 
 ROS_DOMAIN_ID=86 python3 ekf.py run <자료>/bags/new_pode1 pode1 <자료>/ekf/new_pode1.npz   # 비율이 맞으면 EKF도 다시
 python3 ekf.py score <자료> <자료>/ekf new_pode1
 ```
+
+재생(`ekf.py`)에는 자이로가 끊겼을 때의 대신 넣기가 없으므로, `imu_check.py`의 빈틈 최대가 0.2 s를 넘는 bag은 EKF 채점에 쓰지 않는다(`fix1`은 0.073 · 0.137 s).
 
 비율이 두 로봇 모두 1.03 ~ 1.04면 1.035가 다른 판에서도 맞는 것이고, 위의 조건이 풀린다. 벗어나면 `ekf.py run --scale <값>`으로 다시 보고 `gyro_scale`을 로봇마다 둘지 정한다.
 

@@ -98,10 +98,15 @@ def run(bag, ns, scale=SCALE, clean=False, config=CONFIG, early=0.0):
     return E, text
 
 
-def turn_errors(d, T, odom, t1):
-    """코너마다 (odom 회전량 - 라이다 회전량), 도. 코너는 바퀴 기록으로 찾는다."""
+def corners(d, T, t1, *odoms):
+    """바퀴 기록으로 찾은 코너. 견주는 odom이 모두 있는 시간에서만 고른다."""
     import events as ev
-    C = ev.corners(d, max(T[0, 0], odom[0, 0]), min(t1, odom[-1, 0]))
+    return ev.corners(d, max(T[0, 0], *(o[0, 0] for o in odoms)), min(t1, *(o[-1, 0] for o in odoms)))
+
+
+def turn_errors(T, odom, C):
+    """코너마다 (odom 회전량 - 라이다 회전량), 도."""
+    import events as ev
     return np.degrees(ev.turned(odom[:, 0], np.unwrap(odom[:, 3]), C) - ev.turned(*ev.truth_yaw(T), C))
 
 
@@ -131,7 +136,8 @@ def score(data, ekf, names):
         d, T = tr.load(data / "bags" / b, b[-5:]), np.load(data / "truth" / f"{b}.npz")["truth"]
         t1 = sweep.T1.get(b, math.inf)
         E = np.load(ekf / f"{b}.npz")["odom"]
-        w, e = turn_errors(d, T, d.odom, t1), turn_errors(d, T, E, t1)
+        C = corners(d, T, t1, d.odom, E)
+        w, e = turn_errors(T, d.odom, C), turn_errors(T, E, C)
         diff, se = median_diff(e, w)
         ok = "작음" if diff < -2 * se else "같음" if diff <= 2 * se else "큼"
         q = lambda x: f"{np.median(abs(x)):.2f} · {np.percentile(abs(x), 90):.2f}"  # noqa: E731
@@ -139,7 +145,7 @@ def score(data, ekf, names):
               f" {np.median(metre_errors(T, d.odom, t1)):.2f} · {np.median(metre_errors(T, E, t1)):.2f} |")
         c = ekf / f"{b}_clean.npz"
         if c.exists():
-            x = np.abs(turn_errors(d, T, np.load(c)["odom"], t1) - e)
+            x = np.abs(turn_errors(T, np.load(c)["odom"], C) - e)
             print(f"  {b}: 튄 값을 미리 뺀 EKF와 코너 회전량 차이 최대 {x.max():.2f}도")
 
 

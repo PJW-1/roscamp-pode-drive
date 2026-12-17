@@ -31,16 +31,25 @@ public:
   }
 
   // 바퀴 odom이 왔을 때: 자이로가 끊겼으면 대신 쓸 바퀴 회전 속도
-  std::optional<double> onWheel(double wz, double now_s) const
+  std::optional<double> onWheel(double wz, double now_s)
   {
+    last_wheel_s_ = now_s;
     if (last_gyro_s_ && now_s - *last_gyro_s_ <= timeout_s_) {return std::nullopt;}
     return std::isfinite(wz) ? std::optional<double>(wz) : std::nullopt;
   }
 
+  // 오던 바퀴 odom이 끊겼는지. 끊긴 채 두면 EKF가 마지막 속도로 계속 나아간다
+  bool wheelsLost(double now_s) const
+  {
+    return last_wheel_s_ && now_s - *last_wheel_s_ > kWheelTimeoutS;
+  }
+
 private:
+  static constexpr double kWheelTimeoutS = 1.0;
   double scale_;
   double timeout_s_;
   std::optional<double> last_gyro_s_;
+  std::optional<double> last_wheel_s_;
 };
 
 }  // namespace pode_gyro_fix

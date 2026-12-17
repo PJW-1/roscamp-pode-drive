@@ -2225,6 +2225,10 @@ def test_ekf_takes_the_wheels_out_of_the_usual_names():
     assert sorted(_s(ctx, n.node_executable) for n in nodes) == ["battery_publisher", "robot_state_publisher"]
     groups = [a for a in ld.entities if isinstance(a, GroupAction) and a.condition is not None]
     assert len(groups) == 1 and _on(groups[0], ctx)
+    # 제조사 launch를 그대로 쓰면 바퀴를 비킬 수 없으므로 EKF는 안 뜬다
+    ctx.launch_configurations["joint_state_publisher"] = "true"
+    assert not _on(groups[0], ctx)
+    ctx.launch_configurations["joint_state_publisher"] = "false"
     ctx.launch_configurations["ekf"] = "false"
     assert not _on(groups[0], ctx)
 

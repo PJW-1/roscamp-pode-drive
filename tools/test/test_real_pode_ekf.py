@@ -27,7 +27,7 @@ for need in ("robot_localization", "pode_gyro_fix"):
 
 # 바퀴는 0.5 rad/s로 돈다고 하고, 자이로는 1.035 × 0.4 rad/s를 낸다(진짜 0.4). 2 s마다 튄 값 하나
 WHEEL = """
-import math, rclpy
+import math, os, rclpy
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
@@ -35,6 +35,7 @@ from tf2_ros import TransformBroadcaster
 rclpy.init(); n = Node("pinky_bringup"); pub = n.create_publisher(Odometry, "odom", 10)
 tf = TransformBroadcaster(n); s = {"a": 0.0}
 def tick():
+    if os.path.exists(os.environ["WHEEL_STOP"]): return
     s["a"] += 0.5 / 30; t = n.get_clock().now().to_msg(); m = Odometry()
     m.header.stamp, m.header.frame_id, m.child_frame_id = t, "odom", "base_footprint"
     m.pose.pose.orientation.z, m.pose.pose.orientation.w = math.sin(s["a"] / 2), math.cos(s["a"] / 2)
@@ -81,7 +82,7 @@ def _package(prefix, name, exe, body):
 
 
 def test_only_the_ekf_publishes_odom_and_its_tf(tmp_path, monkeypatch):
-    prefix, stop = tmp_path / "fake", tmp_path / "gyro_stop"
+    prefix, stop, wheel_stop = tmp_path / "fake", tmp_path / "gyro_stop", tmp_path / "wheel_stop"
     _package(prefix, "pinky_bringup", "bringup", WHEEL)
     _package(prefix, "pinky_imu_bno055", "main_node", GYRO)
     (tmp_path / "ekf.launch.py").write_text(LAUNCH.format(kit=str(KIT)))
@@ -89,6 +90,7 @@ def test_only_the_ekf_publishes_odom_and_its_tf(tmp_path, monkeypatch):
     monkeypatch.setenv("ROS_DOMAIN_ID", "94")
     monkeypatch.setenv("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
     monkeypatch.setenv("GYRO_STOP", str(stop))
+    monkeypatch.setenv("WHEEL_STOP", str(wheel_stop))
     for name in ("ROS_DISCOVERY_SERVER", "ROS_SUPER_CLIENT", "ROS_STATIC_PEERS"):
         monkeypatch.delenv(name, raising=False)
     import rclpy
@@ -122,6 +124,10 @@ def test_only_the_ekf_publishes_odom_and_its_tf(tmp_path, monkeypatch):
         spin(2.0)
         rate.clear()
         spin(1.0)
+        before = (tmp_path / "log").read_text()
+        wheel_stop.write_text("")
+        spin(3.0)
+        after = (tmp_path / "log").read_text()
     finally:
         os.killpg(proc.pid, signal.SIGINT)
         try:
@@ -139,3 +145,5 @@ def test_only_the_ekf_publishes_odom_and_its_tf(tmp_path, monkeypatch):
     assert len(with_gyro) > 100 and all(math.isclose(w, 0.4, abs_tol=0.02) for w in with_gyro), said
     # 자이로가 끊기면 바퀴 값(0.5)으로 넘어간다
     assert rate and all(math.isclose(w, 0.5, abs_tol=0.02) for w in rate), said
+    # 바퀴 odom이 끊기면 gyro_fix가 끝난다(실물 launch는 하나라도 끝나면 모두 내린다)
+    assert "process has" not in before and "[gyro_fix-" in after.split("process has")[0].splitlines()[-1], said

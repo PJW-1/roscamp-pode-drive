@@ -45,6 +45,13 @@ public:
           send(m->header.stamp, *w);
         }
       });
+    // 바퀴가 끊기면 끝난다. launch는 노드가 하나라도 끝나면 모두 내린다
+    watch_ = create_wall_timer(std::chrono::milliseconds(100), [this]() {
+          if (rule_.wheelsLost(steadyNow())) {
+            RCLCPP_ERROR(get_logger(), "odom_wheel stopped: ending so that the robot launch stops");
+            rclcpp::shutdown();
+          }
+        });
   }
 
 private:
@@ -66,6 +73,7 @@ private:
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr pub_;
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_;
+  rclcpp::TimerBase::SharedPtr watch_;
 };
 
 }  // namespace

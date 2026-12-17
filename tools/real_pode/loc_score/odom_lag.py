@@ -7,6 +7,7 @@ import math
 import sys
 from pathlib import Path
 
+import ekf
 import events as ev
 import numpy as np
 import sweep
@@ -28,12 +29,12 @@ def lag(tt, ty, odom, C):
 
 
 if __name__ == "__main__":
-    data, ekf = Path(sys.argv[1]), Path(sys.argv[2])
+    data, folder = Path(sys.argv[1]), Path(sys.argv[2])
     print("| bag | 무엇 | 정답보다 늦은 시간 ms | 도는 동안 어긋남 rms 도 | 시각을 맞추면 도 |\n|---|---|---|---|---|")
     for b in sys.argv[3:]:
         d, T = tr.load(data / "bags" / b, b[-5:]), np.load(data / "truth" / f"{b}.npz")["truth"]
-        E = np.load(ekf / f"{b}.npz")["odom"]
-        C = ev.corners(d, max(T[0, 0], E[0, 0]), min(sweep.T1.get(b, math.inf), E[-1, 0]))
+        E = np.load(folder / f"{b}.npz")["odom"]
+        C = ekf.corners(d, T, sweep.T1.get(b, math.inf), d.odom, E)
         for name, o in (("바퀴", d.odom), ("EKF", E)):
             s, now, left = lag(*ev.truth_yaw(T), o, C)
             print(f"| {b} | {name} | {1e3 * s:+.0f} | {now:.2f} | {left:.2f} |")

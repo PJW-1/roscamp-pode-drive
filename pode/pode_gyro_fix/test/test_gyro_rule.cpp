@@ -24,6 +24,17 @@ TEST(GyroRule, WheelsStandInOnlyWhileTheGyroIsSilent)
   EXPECT_FALSE(r.onWheel(0.3, 2.1));
 }
 
+TEST(GyroRule, WheelsAreLostOnlyAfterTheyWereSeen)
+{
+  GyroRule r(1.035, 0.2);
+  EXPECT_FALSE(r.wheelsLost(100.0));  // 아직 안 온 것은 끊긴 것이 아니다
+  r.onWheel(0.0, 100.0);
+  EXPECT_FALSE(r.wheelsLost(100.9));
+  EXPECT_TRUE(r.wheelsLost(101.1));
+  r.onWheel(0.0, 101.2);
+  EXPECT_FALSE(r.wheelsLost(101.3));
+}
+
 TEST(GyroRule, NonFiniteValuesAreDropped)
 {
   GyroRule r(1.035, 0.2);

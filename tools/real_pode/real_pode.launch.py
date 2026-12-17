@@ -247,7 +247,8 @@ def generate_launch_description():
         DeclareLaunchArgument("ekf", default_value="false",
                               description="true면 바퀴 odom + 자이로 EKF가 odom과"
                                           " odom → base_footprint를 낸다(바퀴 것은 odom_wheel ·"
-                                          " tf_wheel로 비킨다. joint_state_publisher:=false와 함께만)"),
+                                          " tf_wheel로 비킨다. joint_state_publisher:=false가 아니면"
+                                          " 켜지지 않는다)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"
@@ -272,7 +273,8 @@ def generate_launch_description():
                         condition=UnlessCondition(arg("joint_state_publisher"))),
         ]),
         # ---- 바퀴 + 자이로 EKF(기본 끔) ----
-        GroupAction(_ekf(ns), condition=IfCondition(arg("ekf"))),
+        GroupAction(_ekf(ns), condition=IfCondition(AndSubstitution(
+            arg("ekf"), NotSubstitution(arg("joint_state_publisher"))))),
         # ---- cmd_vel 감시 ----
         ExecuteProcess(cmd=["python3", str(HERE / "cmd_watchdog.py"), ["/", ns, "/cmd_vel"]],
                        name="cmd_watchdog", output="screen",
