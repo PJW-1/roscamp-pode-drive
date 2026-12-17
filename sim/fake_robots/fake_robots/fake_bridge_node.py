@@ -2,6 +2,7 @@
 
 브리지처럼 켜질 때 운영 모드(/system/mode, 파라미터 system_mode, 기본 TEST)를 한 번 낸다.
 관제는 모드를 받기 전에는 배정을 닫는다(RQ-F2). 비우면 내지 않는다.
+열린 운반 건은 주문판의 주문을 그대로 돌려준다: 목록에 없는 주문은 관제가 끝난 건으로 본다(C-01).
 """
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import threading
 
 import rclpy
 from fleet_core.common.contract import to_ros_qos
-from fleet_interfaces.msg import SystemMode
+from fleet_interfaces.msg import OpenTrip, OrderBoard, SystemMode
 from fleet_interfaces.srv import (
     CheckStock,
     Hello,
@@ -48,8 +49,11 @@ class FakeBridgeNode(Node):
         self.command_refused: list = []  # 끝 상태가 이미 있어 false로 답한 request_id
         self._command_final: set = set()
         self.open_trip_asks: list = []
-        self.open_trips: list = []  # ListOpenTrips 답. 기본은 비어 있다
+        self.open_trips: list | None = None  # ListOpenTrips 답. None이면 마지막 주문판을 따라 한다
+        self._board: OrderBoard | None = None
         self.trip_fail = 0  # 이 수만큼 ReportTrip에 accepted=false로 답한다
+        self.create_subscription(OrderBoard, name("order_board"), self._on_board,
+                                 to_ros_qos(contract.qos("order_board")))
         self.create_service(Hello, name("hello"), self._hello)
         self.create_service(ListOpenTrips, name("list_open_trips"), self._list_open_trips)
         self.create_service(ReportTrip, name("report_trip"), self._report_trip)
@@ -71,10 +75,22 @@ class FakeBridgeNode(Node):
         response.accepted, response.epoch = True, epoch
         return response
 
+    def _on_board(self, msg) -> None:
+        with self._lock:
+            self._board = msg
+
     def _list_open_trips(self, request, response):
         with self._lock:
             self.open_trip_asks.append(request.epoch)
-            response.accepted, response.trips = True, list(self.open_trips)
+            if self.open_trips is not None:
+                response.accepted, response.trips = True, list(self.open_trips)
+            elif self._board is None:  # 관제가 다시 부른다
+                response.accepted, response.reason = False, "DB_ERROR"
+            else:
+                response.accepted = True
+                response.trips = [OpenTrip(trip_id=o.order_id, order_id=o.order_id, trip_index=1,
+                                           trip_count=1, items=list(o.items), status="RECEIVED")
+                                  for o in self._board.orders]
         return response
 
     def _report_trip(self, request, response):
