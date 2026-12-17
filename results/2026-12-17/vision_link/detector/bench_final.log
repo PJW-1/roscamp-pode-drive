@@ -1,0 +1,140 @@
+idle pc cpu 54.8
+30 %, 294 MiB
+feeding {'pode1': 904, 'pode2': 905, 'pode3': 905}
+== pode1 pode2 pode3
+{
+ "seconds": 60.0,
+ "pc_cpu_all_pct": 52.1,
+ "cores": 12,
+ "load": 6.7822265625,
+ "gpu_util_pct": 32.2,
+ "gpu_mem_mb": 997.0,
+ "kinds": {
+  "unknown": 3214,
+  "robot": 1693
+ },
+ "camera_rx pode1": {
+  "cpu_pct_of_one_core": 5.8,
+  "rss_mb": 228
+ },
+ "camera_rx pode2": {
+  "cpu_pct_of_one_core": 5.9,
+  "rss_mb": 229
+ },
+ "camera_rx pode3": {
+  "cpu_pct_of_one_core": 5.8,
+  "rss_mb": 228
+ },
+ "detector pode1": {
+  "cpu_pct_of_one_core": 31.4,
+  "rss_mb": 1380
+ },
+ "detector pode2": {
+  "cpu_pct_of_one_core": 30.9,
+  "rss_mb": 1389
+ },
+ "detector pode3": {
+  "cpu_pct_of_one_core": 31.4,
+  "rss_mb": 1389
+ },
+ "boxes pode1": {
+  "hz": 15.04,
+  "gap_max_ms": 365,
+  "gap_p99_ms": 83
+ },
+ "boxes pode2": {
+  "hz": 15.03,
+  "gap_max_ms": 365,
+  "gap_p99_ms": 83
+ },
+ "boxes pode3": {
+  "hz": 15.06,
+  "gap_max_ms": 366,
+  "gap_p99_ms": 83
+ },
+ "detections pode1": {
+  "hz": 10.02,
+  "gap_max_ms": 361,
+  "gap_p99_ms": 116
+ },
+ "detections pode2": {
+  "hz": 10.03,
+  "gap_max_ms": 370,
+  "gap_p99_ms": 111
+ },
+ "detections pode3": {
+  "hz": 10.05,
+  "gap_max_ms": 362,
+  "gap_p99_ms": 113
+ },
+ "frames pode1": {
+  "hz": 15.0,
+  "gap_max_ms": 383,
+  "gap_p99_ms": 75
+ },
+ "frames pode2": {
+  "hz": 15.0,
+  "gap_max_ms": 383,
+  "gap_p99_ms": 76
+ },
+ "frames pode3": {
+  "hz": 15.0,
+  "gap_max_ms": 97,
+  "gap_p99_ms": 76
+ },
+ "boxes_after_image_ms pode1": {
+  "median": 22,
+  "p99": 46
+ },
+ "boxes_after_image_ms pode2": {
+  "median": 22,
+  "p99": 42
+ },
+ "boxes_after_image_ms pode3": {
+  "median": 22,
+  "p99": 58
+ }
+}
+vision.sh rc 0 after 1 s
+feeding {'pode2': 905}
+== pode2
+{
+ "seconds": 60.0,
+ "pc_cpu_all_pct": 97.2,
+ "cores": 12,
+ "load": 44.68408203125,
+ "gpu_util_pct": 32.8,
+ "gpu_mem_mb": 945.0,
+ "kinds": {
+  "unknown": 1014,
+  "robot": 480
+ },
+ "camera_rx pode2": {
+  "cpu_pct_of_one_core": 6.6,
+  "rss_mb": 226
+ },
+ "detector pode2": {
+  "cpu_pct_of_one_core": 29.4,
+  "rss_mb": 1380
+ },
+ "boxes pode2": {
+  "hz": 14.98,
+  "gap_max_ms": 150,
+  "gap_p99_ms": 130
+ },
+ "detections pode2": {
+  "hz": 10.0,
+  "gap_max_ms": 157,
+  "gap_p99_ms": 130
+ },
+ "frames pode2": {
+  "hz": 15.02,
+  "gap_max_ms": 158,
+  "gap_p99_ms": 94
+ },
+ "boxes_after_image_ms pode2": {
+  "median": 40,
+  "p99": 117
+ }
+}
+vision.sh rc 0 after 1 s

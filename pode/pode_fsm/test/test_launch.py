@@ -84,3 +84,8 @@ def test_the_cpu_switches_are_off_by_default_and_reach_the_node():
 def test_hold_last_pose_is_off_by_default_and_reaches_the_node():
     assert defaults()["hold_last_pose"] == "false"
     assert '"hold_last_pose": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
+
+
+def test_vision_link_is_off_by_default_and_reaches_the_node():
+    assert defaults()["vision_link"] == "false"
+    assert '"vision_link": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")

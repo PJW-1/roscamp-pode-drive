@@ -1,0 +1,10 @@
+[INFO] [1797497870.472619789] [pode_fsm]: vision link: waits for a person or a robot seen on /vision/detections
+[INFO] [1797497870.488927491] [pode_fsm]: pode_fsm for pode1 ready
+[INFO] [1797497870.582333284] [pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1797497874.933047660] [pode_fsm]: VISION_STOP kind=person at=(0.35,1.43)
+[INFO] [1797497877.933301766] [pode_fsm]: VISION_GO why=limit kind=person after=3.0s
+[INFO] [1797497882.706468847] [pode_fsm]: follow_path #3 aborted: 106 fake collision ahead
+[INFO] [1797497882.732215761] [pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797497884.732146336] [pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[INFO] [1797497898.532850405] [pode_fsm]: VISION_STOP kind=person at=(1.28,2.39)
+[INFO] [1797497901.582705672] [pode_fsm]: VISION_GO why=limit kind=person after=3.0s

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pode_fsm.order_fsm import OrderParams
 from pode_fsm.params import FsmParams
+from pode_fsm.person_watch import PersonParams
 
 # ---- ROS 파라미터 이름 목록 ----
 _FLOAT_PARAMS = (
@@ -49,3 +50,20 @@ def declare_fsm_params(node) -> tuple[FsmParams, OrderParams]:
                   plan_fail_retry=bool(get("plan_fail_retry").value)),
         OrderParams(**{name: float(get(f"order_{name}").value) for name in _ORDER_PARAMS}),
     )
+
+
+# ---- 비전 연결(사람 앞 기다리기) 파라미터. vision_link가 거짓이면 아무것도 구독하지 않는다 ----
+_PERSON_PARAMS = {
+    "person_stop_m": "stop_m", "person_wait_s": "wait_s", "person_corridor_m": "corridor_m",
+    "person_plan_bend_m": "plan_bend_m", "person_clear_s": "clear_s",
+    "person_forget_s": "forget_s", "person_near_m": "near_m", "vision_stale_s": "stale_s",
+    "vision_score_min": "score_min", "vision_match_m": "match_m"}
+
+
+def declare_person_params(node) -> PersonParams:
+    d = PersonParams()
+    on = bool(node.declare_parameter("vision_link", d.enabled).value)
+    node.declare_parameter("vision_topic", "vision/detections")
+    return PersonParams(enabled=on, **{
+        field: float(node.declare_parameter(name, float(getattr(d, field))).value)
+        for name, field in _PERSON_PARAMS.items()})

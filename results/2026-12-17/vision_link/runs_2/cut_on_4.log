@@ -1,0 +1,6 @@
+[INFO] [1797496662.312436134] [pode_fsm]: vision link: waits for a person or a robot seen on /vision/detections
+[INFO] [1797496662.341414817] [pode_fsm]: pode_fsm for pode1 ready
+[INFO] [1797496662.428654436] [pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1797496672.353745341] [pode_fsm]: follow_path #1 aborted: 106 fake collision ahead
+[INFO] [1797496672.379123431] [pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797496674.378780434] [pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)

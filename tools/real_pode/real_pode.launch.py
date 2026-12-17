@@ -72,7 +72,7 @@ def _fsm(context):
     # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 두 스위치 모두 선언하지 않은 launch에서는 끔
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
-    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose"):
+    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "vision_link"):
         given[name] = context.launch_configurations.get(name, "false")
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
@@ -252,6 +252,9 @@ def generate_launch_description():
         DeclareLaunchArgument("hold_last_pose", default_value="false",
                               description="true면 pode_fsm이 자세가 낡았을 때 빈 자세 대신 마지막"
                                           " 자세를 그때 시각으로 보낸다"),
+        DeclareLaunchArgument("vision_link", default_value="false",
+                              description="true면 pode_fsm이 팀 검출(vision/detections)을 받아 길 위"
+                                          " 사람 앞에서 기다린다"),
         DeclareLaunchArgument("watchdog_cpp", default_value="false",
                               description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
         DeclareLaunchArgument("imu_rec", default_value="false",

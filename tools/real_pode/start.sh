@@ -45,6 +45,8 @@
 # 바퀴 + 자이로 EKF는 NO_JSP=1 EKF=1 start.sh ...  (기본 끔. odom과 odom → base_footprint를 EKF가 내고, 바퀴 것은 odom_wheel로 비킨다.
 #   robot_localization · pode_gyro_fix · 고친 pinky_imu_bno055가 깔려 있어야. results/2026-12-17/loc_ekf_amcl/README.md)
 # 스캔 번짐 펴기는 SCAN_DESKEW=1 start.sh ...  (기본 끔. 라이다는 scan_raw로 비키고, 바퀴 TF로 편 스캔이 scan으로 나온다. 청소 로봇도 받는다)
+# 비전 연결은 VISION_LINK=1 start.sh ...  (vision_link:=true, 기본 끔. PC의 검출 노드(pode_vision detector)가 같은 이름 공간에 내는 vision/detections를 받아
+#   길 위 사람 앞에서 3 s까지 서서 기다린다. 검출 노드는 로봇에서 띄우지 않는다(키트 fleet.sh가 PC에 띄운다). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -67,7 +69,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EKF SCAN_DESKEW; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EKF SCAN_DESKEW VISION_LINK; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -237,6 +239,8 @@ if [ "${KEEPOUT_ESCAPE:-}" = 1 ] && [ -n "$wall" ]; then
 fi
 # 마지막 자세 보내기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true
+# 비전 연결도 launch 인자 하나만 더한다(청소 로봇도 받는다)
+lean_on VISION_LINK "${VISION_LINK:-0}" vision_link:=true
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
@@ -373,6 +377,12 @@ if [ -n "$ekf" ]; then
   [ -n "$rl" ] || { echo "EKF=1 needs robot_localization on this robot (sudo apt install ros-jazzy-robot-localization); not started"; exit 1; }
   grep -qa "without software reset" "$imu_bin" 2>/dev/null ||
     { echo "EKF=1 needs the patched pinky_imu_bno055 (rad/s); found: ${imu_bin:-none}; not started"; exit 1; }
+fi
+# 비전 연결은 검출 메시지 형식이 깔려 있어야 한다(없으면 pode_fsm이 뜨다 죽는다)
+if [ "${VISION_LINK:-}" = 1 ]; then
+  found=
+  for p in "${prefixes[@]}"; do [ -d "$p/share/vision_msgs" ] && found=1; done
+  [ -n "$found" ] || { echo "VISION_LINK=1 needs ros-jazzy-vision-msgs on this robot; not started"; exit 1; }
 fi
 # 내린 바로 뒤에 다시 띄우면 launch가 Nav2 컨테이너를 못 찾아 노드가 하나도 안 실리는 일이 있다
 # (12-15 pode2: 쉼 0 s 8번 중 4번, 40 s 쉼 6번 모두 뜸. results/2026-12-15/perf_step3/raw/ds_start_rest.csv).

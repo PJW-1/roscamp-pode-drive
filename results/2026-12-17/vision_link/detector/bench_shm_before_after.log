@@ -1,0 +1,90 @@
+idle pc cpu 96.3
+22 %, 420 MiB
+feeding {'pode2': 504}
+== pode2
+{
+ "seconds": 30.0,
+ "pc_cpu_all_pct": 94.2,
+ "cores": 12,
+ "load": 42.83837890625,
+ "gpu_util_pct": 15.7,
+ "gpu_mem_mb": 655.0,
+ "kinds": {
+  "unknown": 471,
+  "robot": 230,
+  "camera_lost": 6
+ },
+ "camera_rx pode2": {
+  "cpu_pct_of_one_core": 6.3,
+  "rss_mb": 208
+ },
+ "detector pode2": {
+  "cpu_pct_of_one_core": 13.6,
+  "rss_mb": 1378
+ },
+ "boxes pode2": {
+  "hz": 6.56,
+  "gap_max_ms": 809,
+  "gap_p99_ms": 672
+ },
+ "detections pode2": {
+  "hz": 10.03,
+  "gap_max_ms": 128,
+  "gap_p99_ms": 117
+ },
+ "frames pode2": {
+  "hz": 15.0,
+  "gap_max_ms": 107,
+  "gap_p99_ms": 83
+ },
+ "boxes_after_image_ms pode2": {
+  "median": 28,
+  "p99": 64
+ }
+}
+vision.sh rc 0 after 1 s
+BIGSHM
+idle pc cpu 92.4
+25 %, 418 MiB
+feeding {'pode2': 504}
+== pode2
+{
+ "seconds": 30.0,
+ "pc_cpu_all_pct": 98.0,
+ "cores": 12,
+ "load": 43.67041015625,
+ "gpu_util_pct": 19.1,
+ "gpu_mem_mb": 655.0,
+ "kinds": {
+  "unknown": 481,
+  "robot": 247
+ },
+ "camera_rx pode2": {
+  "cpu_pct_of_one_core": 6.6,
+  "rss_mb": 228
+ },
+ "detector pode2": {
+  "cpu_pct_of_one_core": 29.1,
+  "rss_mb": 1405
+ },
+ "boxes pode2": {
+  "hz": 15.12,
+  "gap_max_ms": 139,
+  "gap_p99_ms": 128
+ },
+ "detections pode2": {
+  "hz": 10.14,
+  "gap_max_ms": 146,
+  "gap_p99_ms": 132
+ },
+ "frames pode2": {
+  "hz": 14.99,
+  "gap_max_ms": 101,
+  "gap_p99_ms": 97
+ },
+ "boxes_after_image_ms pode2": {
+  "median": 42,
+  "p99": 154
+ }
+}
+vision.sh rc 0 after 2 s

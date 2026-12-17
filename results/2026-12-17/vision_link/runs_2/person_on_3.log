@@ -1,0 +1,7 @@
+[INFO] [1797496475.874578193] [pode_fsm]: vision link: waits for a person or a robot seen on /vision/detections
+[INFO] [1797496475.895364568] [pode_fsm]: pode_fsm for pode1 ready
+[INFO] [1797496475.990335919] [pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1797496480.694304073] [pode_fsm]: VISION_STOP kind=person at=(0.35,1.47)
+[INFO] [1797496482.899902047] [pode_fsm]: VISION_GO why=clear kind=person after=2.2s
+[INFO] [1797496498.939746601] [pode_fsm]: VISION_STOP kind=person at=(1.32,2.39)
+[INFO] [1797496501.139745864] [pode_fsm]: VISION_GO why=clear kind=person after=2.2s

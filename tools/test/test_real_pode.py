@@ -2792,3 +2792,38 @@ def test_only_the_imu_node_is_ended_early(tmp_path):
         assert "plan_keep" in run.stdout and "main_node" not in run.stdout
     finally:
         _kill_all(pids)
+
+
+# ---- 비전 연결: VISION_LINK=1 -> vision_link:=true (기본 끔, 청소 로봇도 받음) ----
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"VISION_LINK": ""}, []), ({"VISION_LINK": "0"}, []),
+    ({"VISION_LINK": "1"}, ["vision_link:=true"]),
+    ({"VISION_LINK": "1", "CLEANER": "1"}, ["vision_link:=true"])])
+def test_start_vision_link(tmp_path, extra, want):
+    (tmp_path / "ros" / "share" / "vision_msgs").mkdir(parents=True)
+    run, args = _start_args(tmp_path, {**extra, "AMENT_PREFIX_PATH": str(tmp_path / "ros")})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("vision_link:=")] == want
+
+
+def test_start_refuses_bad_vision_link(tmp_path):
+    run, args = _start_args(tmp_path, {"VISION_LINK": "yes"})
+    assert run.returncode == 2 and "bad VISION_LINK" in run.stdout and args is None
+
+
+def test_start_vision_link_needs_vision_msgs(tmp_path):
+    run, args = _start_args(tmp_path, {"VISION_LINK": "1", "AMENT_PREFIX_PATH": "/nonexistent"})
+    assert run.returncode == 1 and args is None
+    assert "VISION_LINK=1 needs ros-jazzy-vision-msgs" in run.stdout
+
+
+def test_no_motion_start_refuses_vision_link(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", VISION_LINK="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take VISION_LINK" in run.stdout
+
+
+def test_launch_vision_link_is_off_by_default_and_reaches_the_fsm():
+    assert _declared_default("vision_link") == "false"
+    assert _fsm_given()["vision_link"] == "false"
+    assert _fsm_given(vision_link="true")["vision_link"] == "true"

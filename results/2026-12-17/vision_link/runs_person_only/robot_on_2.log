@@ -1,0 +1,3 @@
+[INFO] [1797499458.591161490] [pode_fsm]: vision link: waits for a person or a robot seen on /vision/detections
+[INFO] [1797499458.613171161] [pode_fsm]: pode_fsm for pode1 ready
+[INFO] [1797499459.854191312] [pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active

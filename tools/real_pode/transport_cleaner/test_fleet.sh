@@ -8,7 +8,7 @@ BASE_REV=${BASE_REV:-}   # 앞뒤 비교는 줄 때만(예: BASE_REV=a3b81e005, 
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 mkdir -p "$root/newkit" "$root/oldkit" "$root/bin" "$root/py/fleet_core/common"
-cp "$here/conf.sh" "$here/fleet.sh" "$here/fleet_params.sh" "$root/newkit/"
+cp "$here/conf.sh" "$here/fleet.sh" "$here/fleet_params.sh" "$here/vision.sh" "$root/newkit/"
 have_old=0
 if [ -n "$BASE_REV" ] && git -C "$repo0" cat-file -e "$BASE_REV:tools/real_pode/transport_cleaner/fleet.sh" 2>/dev/null; then
   for f in fleet.sh conf.sh; do git -C "$repo0" show "$BASE_REV:tools/real_pode/transport_cleaner/$f" > "$root/oldkit/$f"; done
@@ -17,9 +17,24 @@ fi
 real_yaml=$repo0/pc/fleet_core/fleet_core/data/fleet_params.yaml
 unset GIT_DIR GIT_WORK_TREE   # 아래 임시 저장소는 따로 쓴다
 
-# 가짜 ros2: 받은 인자를 한 줄에 하나씩 남긴다
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$FAKE_ARGV"\n' > "$root/bin/ros2"
-chmod +x "$root/bin/ros2"
+# 가짜 ros2: 받은 인자를 한 줄에 하나씩 남긴다. 검출 launch면 따로 적고 끝내라고 할 때까지 돈다
+cat > "$root/bin/ros2" <<'EOF'
+#!/usr/bin/env bash
+if [ "$2" = pode_vision ]; then
+  trap 'echo "end $$" >> "$FAKE_ARGV.vision"; exit 0' INT   # 진짜 launch처럼 INT로 끝난다(무시한 채 시작했으면 안 끝난다)
+  echo "$*" >> "$FAKE_ARGV.vision"
+  while :; do sleep 0.1; done
+fi
+printf "%s\n" "$@" > "$FAKE_ARGV"
+sleep "${FAKE_FLEET_S:-0}"
+EOF
+# 가짜 YOLO 파이썬: 확인(-)은 FAKE_VPY_RC로 끝나고, 포트 물음(-c)에는 4000을 답한다
+cat > "$root/bin/vpy" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = - ] && { cat > /dev/null; exit "${FAKE_VPY_RC:-0}"; }
+echo 4000
+EOF
+chmod +x "$root/bin/ros2" "$root/bin/vpy"
 # 가짜 fleet_core: "키: 값" 줄만 읽는다(기본 파일은 FAKE_PARAMS_DEFAULT)
 : > "$root/py/fleet_core/__init__.py"; : > "$root/py/fleet_core/common/__init__.py"
 cat > "$root/py/fleet_core/common/params.py" <<'EOF'
@@ -82,7 +97,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -402,6 +417,26 @@ for r in "pode2" "pode1 pode2 pode3 pode4" "pode2 pode2" "pode1 pode1 pode2"; do
   go plain ROBOTS="$r"
   check "거절: 로봇 '$r'" "$(refused plain && echo 0 || echo 1)"
 done
+
+# 12. VISION_LINK: 없거나 0이면 검출을 띄우지 않고, 1이면 로봇마다 하나 띄웠다가 관제가 끝나면 끝낸다
+V=$root/argv.vision
+for kv in VISION_LINK= VISION_LINK=0; do
+  rm -f "$V"; go plain "$kv" VISION_PYTHON="$root/bin/vpy"; sleep 0.3
+  check "$kv 이면 검출을 안 띄운다(rc $rc)" "$(started && [ ! -e "$V" ] && echo 0 || echo 1)"
+done
+rm -f "$V"; go plain VISION_LINK=1 VISION_PYTHON="$root/bin/vpy" FAKE_FLEET_S=2
+check "VISION_LINK=1이면 로봇마다 검출 하나(rc $rc)" "$(started && [ "$(grep -c 'vision.launch.py robot:=pode[123] .*detector:=true' "$V")" = 3 ] && echo 0 || echo 1)"
+for _ in $(seq 150); do [ "$(grep -c '^end' "$V")" = 3 ] && break; sleep 0.1; done
+check "관제가 끝나면 검출도 모두 끝난다" "$([ "$(grep -c '^end' "$V")" = 3 ] && echo 0 || echo 1)"
+rm -f "$V"; go plain VISION_LINK=1 VISION_PYTHON="$root/bin/vpy" FAKE_VPY_RC=1
+check "검출을 띄울 수 없으면 거절" "$(refused plain && [ ! -e "$V" ] && echo 0 || echo 1)"
+printf 'VISION_LINK=1\nVISION_PYTHON=%s\n' "$root/bin/vpy" > "$root/vision.conf"
+rm -f "$V"; go plain CONF="$root/vision.conf" HOME="$root" FAKE_FLEET_S=1
+check "설정 파일의 VISION_LINK · VISION_PYTHON을 쓴다(rc $rc)" "$(started && [ "$(grep -c "detector_python:=$root/bin/vpy" "$V")" = 3 ] && echo 0 || echo 1)"
+go plain VISION_LINK=1 VISION_PYTHON="$root/없음"
+check "YOLO 파이썬이 없으면 거절" "$(refused plain && grep -q 'YOLO 파이썬이 없다' <<< "$O" && echo 0 || echo 1)"
+go plain VISION_LINK=yes
+check "거절: VISION_LINK=yes" "$(refused plain && echo 0 || echo 1)"
 
 # 7. 진짜 load_params(저장소 fleet_core, PyYAML): 기본과 가장자리 1이 확인을 지난다
 if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params import load_params; load_params()' 2>/dev/null; then
