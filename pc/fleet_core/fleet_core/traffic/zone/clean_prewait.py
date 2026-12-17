@@ -33,10 +33,12 @@ class CleanPrewait:
         from .cleaning import _segments_gap
         pairs = list(pairwise(pts)) or [(pts[0], pts[0])]
         reach = self.params.clean_conflict_reach_m
+        ways = [o.route.edges[o.route.done:stretch_end(self.site, o.route.edges, o.route.granted)]
+                for o in self._robots.values() if o.name not in self._cleaners and o.route is not None]
+        # 첫 길을 고르는 중이라 route가 없는 로봇은 막혀서 기다리는 구간으로 본다
+        ways += [want.fixed for want in self._wants.values()]
         return any(_segments_gap(a, b, c, d) <= reach
-                   for o in self._robots.values() if o.name not in self._cleaners and o.route is not None
-                   for e in o.route.edges[o.route.done:stretch_end(self.site, o.route.edges, o.route.granted)]
-                   if e.mode != NAV_GOAL
+                   for way in ways for e in way if e.mode != NAV_GOAL
                    for a, b in pairwise(e.points) for c, d in pairs)
 
     def _prewait_blocks(self, m, edges) -> tuple:
