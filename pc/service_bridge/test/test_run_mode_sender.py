@@ -4,6 +4,7 @@ import time
 import uuid
 
 import pytest
+from conftest import admin_action_count
 
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
@@ -15,16 +16,20 @@ from fleet_interfaces.srv import SetRunMode  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from service_bridge.core import run_mode as run_mode_mod  # noqa: E402
 from service_bridge.core.central_watch import CentralWatch  # noqa: E402
-from service_bridge.core.db import DbHolder  # noqa: E402
-from service_bridge.core.run_mode import set_run_mode  # noqa: E402
+from service_bridge.core.db import DbBundle, DbHolder  # noqa: E402
+from service_bridge.core.estop import UNKNOWN, EStopView  # noqa: E402
+from service_bridge.core.run_mode import read_run_mode, set_run_mode  # noqa: E402
+from service_bridge.ros import run_mode_sender  # noqa: E402
 from service_bridge.ros.run_mode_sender import RunModeSender  # noqa: E402
 from service_bridge.tools.common import load_default_contract  # noqa: E402
+from service_bridge.tools.seed import seed  # noqa: E402
 
 DOMAIN = 66
 
 
 class Env:
-    def __init__(self, pool, answer=(True, "")):
+    def __init__(self, pool, answer=(True, ""), holder=None):
+        self.estop = UNKNOWN
         self.contract = load_default_contract()
         self.requests: list[str] = []
         self.calls: list[tuple[str, bool]] = []
@@ -39,8 +44,9 @@ class Env:
         self.node = rclpy.create_node("run_mode_test_bridge")
         self.comm_out: list[dict] = []
         self.sender = RunModeSender(
-            self.node, DbHolder.fixed(pool, pool, pool.conninfo, mode="TEST"), self.contract, self.watch, lambda w, a: self.calls.append((w, a)),
-            comm=CommLog(self.node, mode=lambda: "TEST", sink=self.comm_out, thread=False))
+            self.node, holder or DbHolder.fixed(pool, pool, pool.conninfo, mode="TEST"), self.contract, self.watch, lambda w, a: self.calls.append((w, a)),
+            comm=CommLog(self.node, mode=lambda: "TEST", sink=self.comm_out, thread=False),
+            estop=lambda: self.estop)
         self.sender.start()
         self.ex = MultiThreadedExecutor(num_threads=3)
         self.ex.add_node(self.peer)
@@ -188,3 +194,50 @@ def test_tick_no_ack_when_lost(make_env, seeded, conn):
     make_env()
     time.sleep(3.0)
     assert not _hold_acked(conn)
+
+
+@pytest.fixture
+def seeded2(conn2):
+    return seed(conn2)
+
+
+def _count(conn, action):
+    return admin_action_count(conn, action)
+
+
+def test_tick_records_estop_to_current_db(make_env, seeded, seeded2, pool, pool2, conn, conn2):
+    holder = DbHolder.fixed(pool, pool, pool.conninfo, mode="NORMAL")
+    env = make_env(holder=holder)
+    env.estop = EStopView(True, "ADMIN", (400, 0))
+    env.sender.wake()
+    assert env.wait(lambda: _count(conn, "ESTOP") == 1, 3)
+    holder.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))     # 전환 ④와 같은 바꿈
+    env.estop = EStopView(True, "ADMIN", (401, 0))
+    env.sender.wake()
+    assert env.wait(lambda: _count(conn2, "ESTOP") == 1, 3)
+    assert _count(conn, "ESTOP") == 1                                 # 옛 DB에는 더 쓰지 않음
+
+
+def test_tick_unknown_writes_nothing(make_env, seeded, conn):
+    env = make_env()                                                  # estop 기본 UNKNOWN
+    env.sender.wake()
+    time.sleep(1.5)
+    assert _count(conn, "ESTOP") == 0 and read_run_mode(conn) == "RUN"
+
+
+def test_tick_estop_commit_separate_from_acks(make_env, seeded, conn, conn_factory, monkeypatch):
+    """정지 기록은 ACK와 다른 트랜잭션이다. 바꿔 낀 record_acks는 호출 순간 다른 연결에서
+    ESTOP 줄 수를 세어 둔다(이미 커밋됐으면 1). 같은 연결 블록에 넣은 구현이면 아직 커밋 전이라 0."""
+    other = conn_factory()
+    seen = []
+
+    def fake_acks(*a, **k):
+        seen.append((_count(other, "ESTOP"), read_run_mode(other)))
+        raise RuntimeError("ACK 실패 흉내")
+    monkeypatch.setattr(run_mode_sender, "record_acks", fake_acks)
+    env = make_env()
+    env.estop = EStopView(True, "ADMIN", (402, 0))
+    env.sender.wake()
+    assert env.wait(lambda: _count(conn, "ESTOP") == 1 and read_run_mode(conn) == "PAUSE", 3)
+    # ACK 처리 시작 때 이미 다른 연결에 보임 = 따로 커밋. 첫 틱이 값을 넣기 전에 돌았어도 흔들리지 않음
+    assert env.wait(lambda: (1, "PAUSE") in seen, 3)

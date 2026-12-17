@@ -2,6 +2,7 @@
 import psycopg
 
 from service_bridge.core.customer import status_text
+from service_bridge.core.estop import UNKNOWN, EStopView
 from service_bridge.core.run_mode import RunModeView
 from service_bridge.core.stock import available
 
@@ -93,18 +94,20 @@ def alerts(conn: psycopg.Connection) -> list[dict]:
 
 # ---- 관리자 작업 상태: 스냅샷 안과 WS work_state가 같은 모양 ----
 def work_state(mode: str, central: str, run_mode: RunModeView, close: dict | None = None,
-               switch: dict | None = None) -> dict:
+               switch: dict | None = None, estop: EStopView = UNKNOWN) -> dict:
     """run_mode: 브리지가 DB에서 읽은 값과 central 반영 여부 (로드맵 #9).
     close: 가장 최근 마감(close_view.read_close_view), 없으면 None (7회차 C-13).
-    switch: 진행 중인 운영 모드 전환(ModeSwitcher.view), 없으면 None (7회차 C-15, 명세 3.1)."""
+    switch: 진행 중인 운영 모드 전환(ModeSwitcher.view), 없으면 None (7회차 C-15, 명세 3.1).
+    estop: 마지막으로 받은 비상정지 값(모르면 UNKNOWN, 7회차 ES-04)."""
     return {"system_mode": mode, "central": central,
             "run_mode": run_mode.run_mode, "run_mode_applied": run_mode.applied, "close": close,
-            "switch": switch}
+            "switch": switch, "estop": estop.body()}
 
 
 def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], central: str,
                    run_mode: RunModeView, close: dict | None = None,
-                   close_counts: list[dict] | None = None, switch: dict | None = None) -> dict:
+                   close_counts: list[dict] | None = None, switch: dict | None = None,
+                   estop: EStopView = UNKNOWN, estop_url: str = "") -> dict:
     """central: 브리지가 본 central 상태 CONNECTING · SYNCING · RUNNING · LOST (재시작 설계 6.4).
 
     close · close_counts: 마감 단계와 진행 중 마감의 실사 저장 상태(close_view). 웹은 같은 연결로
@@ -120,8 +123,9 @@ def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], cent
                    for oid, st, created, items in orders],
         "trips": [r[0] for r in trips],
         "robots": robots,
-        "work_state": work_state(mode, central, run_mode, close, switch),
+        "work_state": work_state(mode, central, run_mode, close, switch, estop),
         "stock": stock(conn),
         "alerts": alerts(conn),
         "close_counts": close_counts or [],
+        "estop_url": estop_url,
     }

@@ -4,9 +4,10 @@ import pytest
 pytest.importorskip("fleet_interfaces")
 
 from builtin_interfaces.msg import Time  # noqa: E402
-from fleet_interfaces.msg import OrderItem, RobotStatus, RobotStatusArray  # noqa: E402
+from fleet_interfaces.msg import EStop, OrderItem, RobotStatus, RobotStatusArray  # noqa: E402
 from fleet_interfaces.srv import (ConfirmClear, ForceInput, Reinstate, ReportCommand, ReportEvent,  # noqa: E402
                                   ReportTrip)
+from service_bridge.core.estop import EStopView  # noqa: E402
 from service_bridge.ros import convert  # noqa: E402
 
 
@@ -23,7 +24,7 @@ def test_robots_renames_order_id():
     out = convert.robots(msg)
     assert out == [{"robot_id": "pode1", "fsm_state": "MOVING", "fault": "NONE",
                     "battery": 50.0, "x": 1.5, "y": 2.5, "trip_id": "T-1", "kind": "",
-                    "fault_reason": "", "mode": "", "forced": []}]
+                    "fault_reason": "", "mode": "", "forced": [], "lock": False}]
 
 
 def test_robots_carry_the_kind():
@@ -98,3 +99,14 @@ def test_force_input_request_and_robot_mode_forced():
     got = convert.robots(msg)[0]
     assert (got["mode"], got["forced"]) == ("TEST", ["nav_fail", "ERROR"])
     assert isinstance(got["forced"], list)
+
+
+def test_robots_carry_the_lock():
+    msg = RobotStatusArray(robots=[RobotStatus(robot_id="pode1", lock=False),
+                                   RobotStatus(robot_id="pode2", lock=True)])
+    assert [r["lock"] for r in convert.robots(msg)] == [False, True]
+
+
+def test_estop_view_from_msg():
+    m = EStop(active=True, source="TABLET", stamp=Time(sec=7, nanosec=9))
+    assert convert.estop(m) == EStopView(True, "TABLET", (7, 9))

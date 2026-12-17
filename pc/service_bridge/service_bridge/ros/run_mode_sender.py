@@ -13,6 +13,7 @@ from rclpy.node import Node
 from service_bridge.core.central_watch import CentralWatch
 from service_bridge.core.close import record_acks
 from service_bridge.core.db import DbHolder
+from service_bridge.core.estop import UNKNOWN, EStopView, record_estop
 from service_bridge.core.run_mode import RunModeSync, read_run_mode
 
 TICK_SEC = 1.0           # DB를 읽는 주기
@@ -26,9 +27,11 @@ class RunModeSender:
     DB는 1 s 확인마다 쥐개에서 한 번 읽은 묶음으로 읽고 쓴다(P7)."""
 
     def __init__(self, node: Node, db: DbHolder, contract, watch: CentralWatch,
-                 on_run_mode: Callable[[str, bool], None] | None = None, *, comm=NULL_COMM_LOG):
+                 on_run_mode: Callable[[str, bool], None] | None = None, *, comm=NULL_COMM_LOG,
+                 estop: Callable[[], EStopView] = lambda: UNKNOWN):
         self._node = node
         self._comm = comm
+        self._estop = estop
         self._db = db
         self._contract = contract
         self._watch = watch
@@ -67,7 +70,8 @@ class RunModeSender:
     def _tick(self) -> None:
         try:
             self._collect()
-            pool = self._db.current().bundle.bridge_pool
+            pool = self._db.current().bundle.bridge_pool   # 한 번 읽은 묶음으로 둘 다 (P7)
+            self._record_estop(pool)
             try:
                 with pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                     self._want = read_run_mode(conn)
@@ -79,6 +83,20 @@ class RunModeSender:
             self._notify()
         except Exception as e:
             self._node.get_logger().warning(f"작업 모드 보내기 확인 실패: {e!r}",
+                                            throttle_duration_sec=5.0)
+
+    def _record_estop(self, pool) -> None:
+        """정지 값이 active일 때만 새 연결에서 자기 트랜잭션으로 기록하고 곧 반납한다.
+        마감 ACK(stock_close 갱신)와 이어지지 않는다. 모름 · 해제는 쓰지 않는다. 실패는 경고만.
+        값은 run_state 잠금 뒤 다시 읽는다(읽는 함수를 넘김): 잠금을 기다리는 사이 해제 · RUN이
+        커밋되었으면 PAUSE로 되돌리지 않는다."""
+        try:
+            if self._estop().active is not True:
+                return
+            with pool.connection(timeout=DB_TIMEOUT_SEC) as c:
+                record_estop(c, self._estop)
+        except Exception as e:
+            self._node.get_logger().warning(f"비상정지 기록 실패: {e!r}",
                                             throttle_duration_sec=5.0)
 
     def _record_acks(self, conn) -> None:

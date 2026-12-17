@@ -268,6 +268,20 @@ test("words: 재고 반출 창 글에 DB 없음", () => {
   for (const t of strs) ok(!/DB/.test(t), t);
 });
 
+test("words: 비상정지 거절 글에 코드 · 원문이 붙지 않음", () => {
+  eq(words.commandText({ phase: "rejected", reason: "ESTOP", detail: "estop active" }), "거절: 비상정지 중 · 해제 뒤 다시 누르세요");
+  ok(words.commandText({ phase: "rejected", reason: "ORDER_STATE", detail: "" }).includes("(ORDER_STATE)"));   // 다른 사유는 지금 그대로
+});
+
+test("words: 비상정지 화면 글에 내부 이름이 없음", () => {
+  const all = strings(words.ESTOP_TEXT);
+  ok(all.length > 20);
+  for (const t of all) ok(!/fleet|central|bridge|DB|ESTOP|HELD|PAUSE|UUID|브리지/i.test(t), t);
+  eq(words.HOLD_REASON_TEXT.ESTOP, "비상정지");
+  eq(words.FSM_TEXT.ESTOP, { text: "비상정지", tone: "bad" });
+  eq(words.holdReasonText("ESTOP"), "보류 · 비상정지");
+});
+
 test("words: 재고 이력 글에 DB · central 없음", () => {
   const strs = [];
   const walk = (v) => { if (typeof v === "string") strs.push(v); else if (v && typeof v === "object") Object.values(v).forEach(walk); };

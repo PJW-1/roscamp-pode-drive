@@ -65,6 +65,7 @@ export const FSM_TEXT = {
   LOCALIZING: { text: "위치 확인 중", tone: "busy" },
   RECOVERING: { text: "복구 중", tone: "bad" },
   ERROR: { text: "오류", tone: "bad" },
+  ESTOP: { text: "비상정지", tone: "bad" },
 };
 
 // fault가 있고 NONE이 아니면 오류(없으면 정상), 아니면 표, 표에 없으면 원래 값
@@ -148,6 +149,7 @@ export const REJECT_REASON_TEXT = {
 // 빈 사유 = fleet 서비스가 안 보여 보내지 않음. 표에 없으면 원래 값
 export function commandRejectText(reason) {
   if (!reason) return "로봇 관제와 연결 안 됨";
+  if (reason === "ESTOP") return REJECT_REASON_TEXT.ESTOP;   // 코드 괄호 없음(화면 글 규칙)
   return Object.hasOwn(REJECT_REASON_TEXT, reason) ? `${REJECT_REASON_TEXT[reason]}(${reason})` : reason;
 }
 
@@ -163,7 +165,7 @@ export function adminErrorText(code) {
 
 // 결과 글 한 줄: entry = {phase, reason, detail}. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙임
 export function commandText(entry) {
-  if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason) + (entry.detail ? ` · ${entry.detail}` : "");
+  if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason) + (entry.detail && entry.reason !== "ESTOP" ? ` · ${entry.detail}` : "");
   if (entry.phase === "error") return `보내지 못함: ${adminErrorText(entry.reason)}`;
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
@@ -317,7 +319,7 @@ export function pauseReasonText(reason) {
 }
 
 // ---- 보류 사유 · 열린 알림 (S10) ----
-export const HOLD_REASON_TEXT = { ARM_FAULT: "팔 장애", ROBOT_FAULT: "Pode 장애", FLEET_RESTART: "관제 재시작" };
+export const HOLD_REASON_TEXT = { ARM_FAULT: "팔 장애", ROBOT_FAULT: "Pode 장애", FLEET_RESTART: "관제 재시작", ESTOP: "비상정지" };
 
 // 사유가 없거나 표에 없으면 "보류"만
 export function holdReasonText(reason) {
@@ -492,8 +494,39 @@ export const ABORT_ERROR_TEXT = {
   NOTE: "사유를 5글자 이상 적어 주세요.", NETWORK: "서버에 닿지 못했습니다. 같은 창에서 다시 보내세요.",
 };
 export const ABORT_REJECT_TEXT = {
+  ORDER_STATE: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",   // 실제 사유 코드(fleet_core FORCE_NOT_HELD)
+  NOT_FOUND: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",     // 실제 사유 코드(FORCE_UNKNOWN_ORDER)
   FORCE_NOT_HELD: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
   FORCE_UNKNOWN_ORDER: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+};
+
+// ---- 비상정지 (설계 6장). 화면 글에 내부 이름 · 전문 용어를 쓰지 않음 ----
+export const ESTOP_TEXT = {
+  runBlocked: "비상정지 중이라 작업을 시작할 수 없습니다. 먼저 비상정지를 해제하세요.",
+  runUnknown: "비상정지 상태를 아직 확인하지 못해 작업을 시작할 수 없습니다.",
+  noUrl: "비상정지 장치 주소가 설정되지 않았습니다.",
+  pressFailed: "비상정지 신호를 보내지 못했습니다. 다시 누르고, 그래도 안 되면 Pode는 전원을 끄세요. 팔은 전원을 끄지 말고 작업 구역에서 물러나세요.",
+  sent: "비상정지 요청을 보냈습니다. 로봇 상태 칸에서 멈췄는지 확인하세요.",
+  releaseConfirm: "비상정지를 해제합니다. 해제해도 서비스는 정지 상태로 남고, 위쪽 [작업 시작]을 눌러야 배정이 다시 시작됩니다.",
+  alreadyReleased: "비상정지는 이미 해제되어 있습니다.",
+  newStop: "새 비상정지가 있었습니다. 지금 상태를 확인하고 다시 해제하세요.",
+  releaseUnknown: "비상정지 상태를 아직 확인하지 못해 해제할 수 없습니다.",
+  releaseCheck: "비상정지 해제를 확인하지 못했습니다. 지금 상태를 확인하고 다시 누르세요.",
+  released: "비상정지를 해제했습니다. 서비스는 정지 상태입니다. 정리가 끝나면 [작업 시작]을 누르세요.",
+  armPair: "비상정지 중에는 팔 락을 풀 수 없습니다. 해제한 뒤 장애 처리로 정리합니다.",
+  armShip: "팔은 힘을 유지한 채 멈춰 있음. 바구니만 정리. 팔이 Pode 위에 있으면 Pode를 움직이지 않음. 해제 뒤 출고 팔이 고장으로 남으면 락을 풀었다가 다시 잠가야 대기로 돌아옵니다. 비상정지 중에 락을 바꿨어도 해제 뒤 한 번 더 합니다.",
+  armShipError: "바구니를 정리한 뒤 출고 팔 락을 풀었다가 다시 잠그면 대기로 돌아옵니다.",
+  emptyBasket: "되돌리기 전에 바구니가 비었는지 현장에서 확인하세요.",
+  abortHeld: "비상정지로 보류된 건은 중단할 수 없습니다. 주문 진행 칸의 정리 버튼으로 끝내세요.",
+  faultBlocked: "비상정지 중에는 누를 수 없습니다. 해제한 뒤 누르세요.",
+  notReported: "비상정지 보고 없음 · 현장에서 확인",
+  robotLost: "연결 끊김 · 멈췄는지 현장에서 확인",
+  robotsCaveat: "로봇 상태는 관제가 마지막으로 보낸 값입니다. 멈췄는지 현장에서도 확인하세요.",
+  source: { ADMIN: "관리자 화면", TABLET: "태블릿" },
+  boot: "정지 상태로 시작함",
+  checking: "비상정지 상태를 확인하는 중입니다",
+  lockOn: "락 잠김", lockOff: "락 풀림",
+  releaseLabel: "비상정지 해제",
 };
 
 // ---- 시험 화면: 강제 입력 · 해제 · 충전 끝내기 (7회차 C-15 TM-13, 설계 3-6) ----

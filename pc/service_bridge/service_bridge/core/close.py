@@ -84,9 +84,13 @@ def start_close(conn: psycopg.Connection, account_id: int, key: str, *,
 
 
 def cancel_close(conn: psycopg.Connection, close_id: int, account_id: int, key: str,
-                 note: str | None) -> CloseOk | PlaceError:
-    """진행 중인 마감을 취소하고 작업 모드를 시작 전 값으로 되돌린다. 실사 · 재고는 건드리지 않는다."""
-    return _transition(conn, lambda: _cancel(conn, close_id, account_id, key, note),
+                 note: str | None, *, estop: Callable[[], bool | None] = lambda: None
+                 ) -> CloseOk | PlaceError:
+    """진행 중인 마감을 취소하고 작업 모드를 되돌린다(시작 전 값, 정지 중 · 모름이면 PAUSE). 실사 · 재고는 건드리지 않는다.
+
+    estop: 비상정지 값(True 정지 · False 아님 · None 모름). 기본은 "모름"(안전한 쪽).
+    """
+    return _transition(conn, lambda: _cancel(conn, close_id, account_id, key, note, estop),
                        "CLOSE_CANCEL", account_id, key, close_id)
 
 
@@ -130,7 +134,7 @@ def _start(conn: psycopg.Connection, account_id: int, key: str,
 
 
 def _cancel(conn: psycopg.Connection, close_id: int, account_id: int, key: str,
-            note: str | None) -> CloseOk | PlaceError:
+            note: str | None, estop: Callable[[], bool | None]) -> CloseOk | PlaceError:
     _lock_7001(conn)
     found = replay_or_conflict(conn, "CLOSE_CANCEL", account_id, key, close_id)
     if found is not None:
@@ -146,7 +150,7 @@ def _cancel(conn: psycopg.Connection, close_id: int, account_id: int, key: str,
         return PlaceError(409, "CLOSE_STATE", "이 마감은 여기서 취소할 수 없음",
                           {"phase": close_phase(status, hold_acked_at, counting_started_at),
                            "close_kind": kind})
-    return _finish(conn, close_id, account_id, key, "CANCELLED", note)
+    return _finish(conn, close_id, account_id, key, "CANCELLED", note, estop)
 
 
 def close_phase(status: str, hold_acked_at, counting_started_at) -> str:
@@ -159,7 +163,8 @@ def close_phase(status: str, hold_acked_at, counting_started_at) -> str:
 
 
 def _finish(conn: psycopg.Connection, close_id: int, account_id: int, key: str, status: str,
-            note: str | None, extra_payload: dict | None = None) -> CloseOk | PlaceError:
+            note: str | None, estop: Callable[[], bool | None],
+            extra_payload: dict | None = None) -> CloseOk | PlaceError:
     """취소 · 확정의 공통 꼬리.
 
     전제: 7001 배타를 쥐고, stock_close 행을 FOR UPDATE로 먼저 잡은 트랜잭션 안(잠금 순서 7001 → stock_close → run_state).
@@ -167,21 +172,27 @@ def _finish(conn: psycopg.Connection, close_id: int, account_id: int, key: str, 
     작업 모드를 시작 전 값으로 되돌리고(SERVICE_RESUME 줄이 먼저 생김) stock_close를 한 번에 갱신한 뒤
     admin_action CLOSE_CONFIRM | CLOSE_CANCEL을 마지막에 쓴다(Task 7의 줄 번호 비교가 이 순서에 기댄다).
     payload run_mode_before = CLOSE_START의 run_mode_before(마감 시작 전 모드), run_mode_after = 끝낸 뒤 run_state 값.
+    되돌릴 값: 시작 전 값. 단 비상정지 값이 정지 중 · 모름이거나(run_state 잠금 뒤에 먼저 읽음),
+    마감 시작 뒤에 ESTOP · ESTOP_RELEASE 줄이 있으면 PAUSE(부록 A 3).
     """
     conn.execute("SELECT 1 FROM run_state WHERE id = 1 FOR UPDATE")
     start = conn.execute(
-        "SELECT payload->>'run_mode_before' FROM admin_action "
+        "SELECT action_id, payload->>'run_mode_before' FROM admin_action "
         "WHERE close_id = %s AND action = 'CLOSE_START'", (close_id,)).fetchone()
-    if start is None or not start[0]:   # MANUAL 마감은 늘 시작 줄이 있다(API로는 닿지 않음)
+    if start is None or not start[1]:   # MANUAL 마감은 늘 시작 줄이 있다(API로는 닿지 않음)
         raise RuntimeError(f"CLOSE_START 줄이 없는 마감: {close_id}")
-    restore = start[0]
+    start_id, before = start
+    stopped = estop()   # run_state 잠금 뒤에 읽음(정지 기록도 같은 잠금 아래 쓰임)
+    moved = conn.execute("SELECT 1 FROM admin_action WHERE action IN ('ESTOP', 'ESTOP_RELEASE') "
+                         "AND action_id > %s LIMIT 1", (start_id,)).fetchone()
+    restore = "PAUSE" if stopped is not False or moved else before
     write_run_mode(conn, restore, account_id, "close", close_id)
     conn.execute(
         "UPDATE stock_close SET status = %s, finished_at = now(), finished_by = %s, note = %s, "
         "release_acked_at = CASE WHEN %s = 'PAUSE' THEN now() ELSE release_acked_at END "
         "WHERE close_id = %s", (status, account_id, note, restore, close_id))
     action = "CLOSE_CONFIRM" if status == "CONFIRMED" else "CLOSE_CANCEL"
-    payload = {"run_mode_before": restore, "run_mode_after": restore, **(extra_payload or {})}
+    payload = {"run_mode_before": before, "run_mode_after": restore, **(extra_payload or {})}
     _write_action(conn, action, account_id, key, close_id, payload)
     return CloseOk(close_id, status, restore,
                    adjusted=tuple((extra_payload or {}).get("adjusted", ())),
@@ -482,17 +493,19 @@ def _replay_counts(conn: psycopg.Connection, close_id: int, account_id: int, key
 
 # ---- 확정 (C-3 · C-5 · C-6) ----
 def confirm_close(conn: psycopg.Connection, close_id: int, account_id: int, key: str,
-                  resolutions: dict[int, str]) -> CloseOk | PlaceError:
+                  resolutions: dict[int, str], *, estop: Callable[[], bool | None] = lambda: None
+                  ) -> CloseOk | PlaceError:
     """마감을 확정한다: 알림 처리 → 차이 조정(CLOSE_ADJUST) → 대기 주문 재확인(읽기만) → 작업 모드 복원.
+    estop은 cancel_close와 같다(정지 중 · 모름이면 PAUSE로 복원).
 
     resolutions = {alert_id: COUNTED_ALREADY | NO_STOCK_IMPACT}. 한 트랜잭션이라 실패하면 모두 되돌린다.
     """
-    return _transition(conn, lambda: _confirm(conn, close_id, account_id, key, resolutions),
+    return _transition(conn, lambda: _confirm(conn, close_id, account_id, key, resolutions, estop),
                        "CLOSE_CONFIRM", account_id, key, close_id)
 
 
 def _confirm(conn: psycopg.Connection, close_id: int, account_id: int, key: str,
-             resolutions: dict[int, str]) -> CloseOk | PlaceError:
+             resolutions: dict[int, str], estop: Callable[[], bool | None]) -> CloseOk | PlaceError:
     _lock_7001(conn)
     found = replay_or_conflict(conn, "CLOSE_CONFIRM", account_id, key, close_id)
     if found is not None:
@@ -522,5 +535,5 @@ def _confirm(conn: psycopg.Connection, close_id: int, account_id: int, key: str,
     # 조정 뒤 재고로 시작하지 않은 주문을 다시 본다. 읽기만(거절하지 않음, 주문 상태 그대로)
     short = [r[0] for r in conn.execute("SELECT order_id FROM fn_recheck_rejects()").fetchall()]
     # stock_close CONFIRMED 갱신(트리거 최종 검사: 재고 = 센 수)은 _finish 안의 한 UPDATE
-    return _finish(conn, close_id, account_id, key, "CONFIRMED", None,
+    return _finish(conn, close_id, account_id, key, "CONFIRMED", None, estop,
                    {"adjusted": adjusted, "recheck_short": short})

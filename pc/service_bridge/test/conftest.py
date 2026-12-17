@@ -171,3 +171,13 @@ def revived_hold(conn, trip_id: str, held_from: str, placed: int, reason: str = 
                  (order_id, trip_id, held_from, reason))
     conn.execute("UPDATE trip_item SET qty_ordered = GREATEST(qty_ordered, %s), qty_placed = %s "
                  "WHERE trip_id = %s", (placed, placed, trip_id))
+
+
+def admin_action_count(conn, action: str, via: str | None = None) -> int:
+    """admin_action에서 action(과 payload의 via) 줄 수. 비상정지 · 작업 모드 시험이 함께 씀."""
+    sql = "select count(*) from admin_action where action = %s"
+    args = [action]
+    if via:
+        sql += " and payload->>'via' = %s"
+        args.append(via)
+    return conn.execute(sql, args).fetchone()[0]

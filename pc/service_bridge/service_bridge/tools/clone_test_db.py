@@ -8,7 +8,8 @@
 #    이 PC에 pg_dump가 없어 IPONIC_PG_EXEC(기본 "docker exec -i db-pg-1") 뒤에 붙여 부른다. 그래서 두 DB가
 #    그 컨테이너의 서버에 있어야 한다. 덤프는 원본에 다른 연결이 있어도 되므로 브리지가 운영 DB를 쥔 채로 된다.
 # 3. 정리(한 트랜잭션): 끝 상태가 아닌 운반 건은 취소(이력 OPERATOR_ABORT, SYSTEM), 주문 요약 다시 셈,
-#    넘기기 대기 비움, 열린 알림 닫음, 작업 모드 정지(사람 없이: updated_by NULL, admin_action 줄 없음).
+#    넘기기 대기 비움, 열린 알림 닫음, 끝나지 않은 관리 명령(SENT · final_result 없음)을 UNCONFIRMED로 닫음
+#    (덤프 15초 안의 행이 시험 DB에서 다시 보내지지 않게), 작업 모드 정지(사람 없이: updated_by NULL, admin_action 줄 없음).
 #    재고 · 원장은 건드리지 않는다(복제 시각의 운영 재고). 대상에 진행 중 마감이 복제됐으면 멈춤(다시 돌림).
 # 4. 출력: 복제 시각, 정리 건수, DEV 계정 수(0이면 경고). 실패는 0이 아닌 종료 코드.
 # DB 만들기 · 지우기에 CREATEDB가 필요해 서비스 계정이 아니라 관리 계정(postgres)으로 돌린다(Q-25).
@@ -180,6 +181,8 @@ def cleanup(conn: psycopg.Connection) -> dict:
         out["dispatch"] += conn.execute("DELETE FROM trip_dispatch").rowcount
         out["alerts"] = conn.execute(
             "UPDATE alert SET status = 'RESOLVED', resolved_at = now() WHERE status = 'OPEN'").rowcount
+        conn.execute("UPDATE admin_action SET final_result = 'UNCONFIRMED' "
+                     "WHERE result = 'SENT' AND final_result IS NULL")
         pause_by_tool(conn)
     return out
 

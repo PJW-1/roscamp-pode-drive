@@ -29,6 +29,7 @@ from service_bridge.core.admin_commands import (ADMIN_ROLES, COMMANDS, MISSING_Q
                                                 replay_command)
 from service_bridge.core.close import (CloseOk, CountItem, cancel_close, confirm_close,
                                        open_counting, save_counts, start_close)
+from service_bridge.core.estop import EStopState
 from service_bridge.core.close_view import close_counts, read_close_view
 from service_bridge.core.db import DbHolder, DbSnap
 from service_bridge.core.intake import (account_exists, account_role, check_shape, find_replay,
@@ -268,16 +269,21 @@ def create_app(db: DbHolder,
                wake_dispatch: Callable[[], None],
                wake_commands: Callable[[], None] = lambda: None,
                wake_run_mode: Callable[[], None] = lambda: None,
-               switcher: ModeSwitcher | None = None) -> FastAPI:
+               switcher: ModeSwitcher | None = None,
+               estop: EStopState | None = None,
+               estop_url: str = "") -> FastAPI:
     """db: 시작된 쥐개. 웹은 묶음의 web_pool(웹 전용 동기 풀)과 dsn(LISTEN 전용 연결 주소),
     모드(NORMAL · TEST)를 여기서 읽는다(TM-04). 요청 하나는 처음에 db.current()를 한 번 읽고
     그 값만 쓴다(P7). 스냅샷 만들기 · ticker · 재고 · 마감 일꾼 · 사건 읽기는 부를 때마다 읽는다.
     wake_dispatch: 브리지 넘기기 깨우기(어느 스레드에서 불러도 됨).
     wake_commands: 관리 명령 보내기 깨우기(같음). wake_run_mode: 작업 모드 보내기 깨우기(같음).
     switcher: 운영 모드 전환기(TM-03, main.build가 만들어 넘김). None이면 포트가 빈 전환기(웹 시험용:
-    전환 API는 ②에서 멈춤). 전환 · 취소 API, 작업 시작 · 마감 시작의 전환 확인, work_state.switch가 쓴다."""
+    전환 API는 ②에서 멈춤). 전환 · 취소 API, 작업 시작 · 마감 시작의 전환 확인, work_state.switch가 쓴다.
+    estop: 비상정지 값 칸(노드와 함께 씀, ES-04). None이면 새 칸 = 값 모름. estop_url: 화면이 부를 주소(관리자 스냅샷)"""
     if switcher is None:
         switcher = ModeSwitcher(db, SwitchPorts())
+    if estop is None:
+        estop = EStopState()
 
     def _mode() -> str:
         return db.current().mode
@@ -310,7 +316,7 @@ def create_app(db: DbHolder,
         with snap.bundle.web_pool.connection() as conn:
             return snapshot.admin_snapshot(conn, snap.mode, latest, central_view, run_view,
                                            read_close_view(conn), close_counts(conn),
-                                           switcher.view())
+                                           switcher.view(), estop.get(), estop_url)
 
     async def build_snapshot(client: Client, snap: DbSnap | None = None) -> list[dict]:
         # snap: 고객 WS 첫 메시지는 계정을 확인한 값을 그대로 쓴다(Task 4 검토 W1). 다시 보내기는 None
@@ -451,6 +457,7 @@ def create_app(db: DbHolder,
     async def robots_ticker() -> None:
         sent, sent_central, sent_run = robots.version, central.version, run_mode.version
         sent_close, sent_switch = close.version, switcher.version
+        sent_estop = estop.version
         sent_mode = _mode()
         sent_notice = snapshot.customer_notice(sent_mode, run_mode.latest().run_mode)
         recheck_every = max(1, round(CLOSE_RECHECK_PERIOD / ROBOTS_PERIOD))
@@ -468,17 +475,20 @@ def create_app(db: DbHolder,
                 out.append(Outgoing("admin", None, envelope(
                     "robots", {"robots": robots.latest()}, _now())))
             mode = _mode()
+            estop_version = estop.version       # 값보다 먼저 읽음(같은 까닭)
             switch_version = switcher.version   # view보다 먼저 읽음: 그 사이 바뀌면 다음 틱에 다시 보냄
             if (central.version != sent_central or run_mode.version != sent_run
                     or close.version != sent_close or mode != sent_mode
-                    or switch_version != sent_switch):
+                    or switch_version != sent_switch or estop_version != sent_estop):
                 # central 상태 · 작업 모드 · 마감 상태 · 운영 모드 · 전환 상태가 바뀜: work_state를 다시 보낸다
                 # (재시작 설계 6.4, 로드맵 #9, 7회차 C-13, TM-04 · TM-05)
                 sent_central, sent_run, sent_close = central.version, run_mode.version, close.version
                 sent_mode, sent_switch = mode, switch_version
+                sent_estop = estop_version
                 view = close.latest()
                 state = snapshot.work_state(mode, central.latest(), run_mode.latest(),
-                                            None if view is _UNKNOWN else view, switcher.view())
+                                            None if view is _UNKNOWN else view, switcher.view(),
+                                            estop.get())
                 if view is _UNKNOWN:
                     del state["close"]   # 첫 읽기 전: "마감 없음"(null)과 구분되게 칸을 뺀다
                 out.append(Outgoing("admin", None, envelope("work_state", state, _now())))
@@ -582,6 +592,7 @@ def create_app(db: DbHolder,
     app.state.listener_pid = None
     app.state.web_switch = WebSwitchPort(stop_listener, start_listener, reset_screens)
     app.state.switcher = switcher
+    app.state.estop = estop
 
     # ---- 오류 답 모양 맞추기 ----
     @app.exception_handler(ApiError)
@@ -668,9 +679,15 @@ def create_app(db: DbHolder,
         spec = COMMANDS.get(command)
         if spec is None:
             raise ApiError(PlaceError(404, "UNKNOWN_COMMAND", "열지 않은 명령", {"command": command}))
-        target = getattr(body, spec.target_field)
-        if not target:
-            raise ApiError(PlaceError(400, "BAD_REQUEST", f"{spec.target_field}가 없음"))
+        if spec.target_field is None:
+            # 대상 없는 명령(estop_release): account_id 말고는 어떤 칸도(null이어도) 거절
+            if body.model_fields_set - {"account_id"}:
+                raise ApiError(PlaceError(400, "BAD_REQUEST", f"{command}는 account_id만 받음"))
+            target = ""
+        else:
+            target = getattr(body, spec.target_field)
+            if not target:
+                raise ApiError(PlaceError(400, "BAD_REQUEST", f"{spec.target_field}가 없음"))
         if body.mark_missing is not None and command != "resume_fill":
             raise ApiError(PlaceError(400, "BAD_REQUEST", "mark_missing은 resume_fill에만 쓴다"))
         if command == "reinstate" and body.basket is None:
@@ -697,7 +714,7 @@ def create_app(db: DbHolder,
                                  body.via, body.confirm, kinds, body.basket or "",
                                  zone_ids=None if body.zone_ids is None else tuple(body.zone_ids))
             with pool.connection() as conn:
-                res = place_command(conn, req)
+                res = place_command(conn, req, estop=estop.get)
         except BUSY_ERRORS:
             raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
                            {"Retry-After": "1"}) from None
@@ -724,7 +741,7 @@ def create_app(db: DbHolder,
                 current_account(conn, body.account_id, ADMIN_ROLES)
             with pool.connection() as conn:
                 out = set_run_mode(conn, body.mode, body.account_id, idempotency_key,
-                                   switching=switcher.is_switching)
+                                   switching=switcher.is_switching, estop=estop.active)
         except BUSY_ERRORS:
             raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 같은 키로 다시 보내 주세요"),
                            {"Retry-After": "1"}) from None
@@ -923,7 +940,8 @@ def create_app(db: DbHolder,
         if len(resolutions) != len(body.alerts):
             raise ApiError(PlaceError(400, "BAD_REQUEST", "같은 알림이 두 번 있음"))
         res = _close_run(snap, body.account_id, lambda conn: confirm_close(
-            conn, close_id, body.account_id, idempotency_key, resolutions))
+            conn, close_id, body.account_id, idempotency_key, resolutions,
+            estop=estop.active))
         # 재고가 조정됐다: 관리자 · 고객에 stock을 다시 보낸다
         _after_close(res, run_mode_changed=True, stock_changed=True)
         return {**_close_reply(res), "adjusted": list(res.adjusted),
@@ -935,7 +953,8 @@ def create_app(db: DbHolder,
         snap = db.current()
         _close_gate(snap, idempotency_key)
         res = _close_run(snap, body.account_id, lambda conn: cancel_close(
-            conn, close_id, body.account_id, idempotency_key, body.note))
+            conn, close_id, body.account_id, idempotency_key, body.note,
+            estop=estop.active))
         _after_close(res, run_mode_changed=True)
         return _close_reply(res)
 

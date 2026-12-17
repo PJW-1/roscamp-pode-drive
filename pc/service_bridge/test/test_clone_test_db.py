@@ -9,6 +9,7 @@ import subprocess
 import psycopg
 import pytest
 from conftest import _dsn
+from psycopg.types.json import Jsonb
 from service_bridge.core.intake import place_order
 from service_bridge.core.types import OrderLine, OrderRequest
 from service_bridge.tools import clone_test_db
@@ -114,6 +115,17 @@ def test_cleanup_twice_changes_nothing(conn, seeded):
     _order(conn, seeded, "key-1")
     cleanup(conn)
     assert cleanup(conn) == {"trips": 0, "orders": 0, "dispatch": 0, "alerts": 0}
+
+
+def test_clone_closes_pending_safety_commands(conn, seeded):
+    admin = seeded["accounts"]["admin"]
+    conn.execute("insert into admin_action (account_id, action, request_id, result, payload) values "
+                 "(%s, 'ESTOP_RELEASE', 'k-c1', 'SENT', %s)", (admin, Jsonb({"stamp": {"sec": 1, "nanosec": 0}})))
+    conn.execute("insert into admin_action (account_id, action, robot_id, request_id, result) values "
+                 "(%s, 'REINSTATE', 'pode1', 'k-c2', 'SENT')", (admin,))
+    cleanup(conn)
+    assert conn.execute("select count(*) from admin_action where result='SENT' and final_result is null").fetchone()[0] == 0
+    assert conn.execute("select final_result from admin_action where request_id='k-c1'").fetchone()[0] == "UNCONFIRMED"
 
 
 # ---- 덤프 · 복원 (컨테이너 안 pg_dump · pg_restore) ----

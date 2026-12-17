@@ -22,7 +22,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 
 | 하는 일 | 명령 |
 |---|---|
-| 브리지(웹 포함) | `python -m service_bridge.main --ros-args -p mode:=NORMAL` (`TEST`면 주문 503 `MAINTENANCE`) |
+| 브리지(웹 포함) | `python -m service_bridge.main --ros-args -p mode:=NORMAL -p estop_url:=http://<estop PC>:8100/estop` (`TEST`면 주문 503 `MAINTENANCE`. `estop_url`이 비면 [비상정지]가 "주소가 설정되지 않았습니다") |
 | central | `ros2 run central central` (브리지와 함께, 또는 `board_trips_stub`(DB 없는 브리지 대역: 목록 · `Hello` · `ReportTrip` · `ReportCommand` · `ReportEvent`에 답하고, 새 central `boot_id`마다 `SetRunMode`를 한 번 보냄. 기본 `RUN`, `--run-mode PAUSE`로 바꿈. `/system/mode`는 `--mode TEST|NORMAL`로 정하고 기본은 TEST를 냄)과 함께. 목록 서비스와 `/system/mode`가 보여야 실행 중이 됨. 주의: `board_trips_stub`은 진짜 브리지와 같은 도메인에서 띄우지 말 것) |
 | 시험 DB 만들기 (이름이 `_test`로 끝날 때만) | `python -m service_bridge.tools.setup_db` |
 | 시험 모드 DB 복제 · 정리 (시험 전마다, 관리 계정) | `IPONIC_DB_DSN=service=ifp_test IPONIC_DB_DSN_TEST=service=ifp_mode_test python -m service_bridge.tools.clone_test_db` (운영 DB를 덤프해 시험 모드 DB를 지우고 다시 만든 뒤 진행 건을 취소 · 넘기기 대기 비움 · 열린 알림 닫음 · 정지. 덤프는 `IPONIC_PG_EXEC`(기본 `docker exec -i db-pg-1`) 안에서. 같은 DB · 진행 중 마감 · `_test`가 아닌 대상이면 멈춤. 안내: [시험 모드 실행 안내](../../docs/시험_모드_실행_안내.md)) |
@@ -205,6 +205,18 @@ fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> b
 - 화면: 관리자 `RUN`이면 [서비스 정지](확인 창), `PAUSE`면 [작업 시작]. 배지 "서비스 정지", central이 아직 못 받았으면 "central 반영 대기". WS `work_state`의 `run_mode` · `run_mode_applied`. `LOST`여도 누를 수 있다.
 - 시험: DB 시험은 `pc/service_bridge/test`(예: `test_run_mode.py` · `test_run_mode_sender.py`), 화면은 `run_headless.sh`, central 재시작 시험은 `tools/net/test_central_restart.sh`의 S5(정지 중 재시작) · S6(브리지 재시작).
 
+## 비상정지 (7회차 ES-04 · ES-05)
+
+- 브리지는 `/safety/estop`을 듣습니다. 값을 모르면(아직 못 받음) [작업 시작] · 비상정지 해제를 거절합니다(한계 5).
+- estop 노드가 없는 개발 · 시험 실행은 대역을 **하나만** 띄웁니다. `feat/e-stop-node` 병합 뒤에는 그 PR의 `estop_stub`(또는 그 PR이 실행 파일에 둔 대역 선택 인자)를 쓰고, 그 전에는 아래 명령입니다.
+  ```bash
+  ros2 topic pub -r 1 --qos-reliability reliable --qos-durability transient_local /safety/estop fleet_interfaces/msg/EStop "{active: false, source: ADMIN}"
+  ```
+- 실제 estop 노드와 같은 실행에 대역을 띄우지 않습니다(진짜 정지를 덮음). 실제 장치로 바꾸기 전에 띄운 대역을 모두 끕니다.
+- 해제는 화면 [비상정지 해제](`POST /api/admin/commands/estop_release`)로만 합니다. 브리지가 `payload.stamp`를 고정합니다.
+- 띄운 뒤 브리지가 받았는지 봅니다: `curl -s localhost:<웹 포트>/api/snapshot?view=admin`의 `work_state.estop.active`가 `false`여야 합니다.
+- 시험: central 재시작 시험 S5는 대역을 함께 띄우고 위 값을 스냅샷으로 확인합니다(`SCENARIOS=s5 tools/net/test_central_restart.sh`).
+
 ## 마감 손 시험 (7회차 C-13)
 
 재고 마감(시작 · 실사 열기 · 실사 저장 · 확정 · 취소)을 손으로 확인하는 절차입니다. 설계 6장의 필수 사례 1 ~ 3입니다. API 모양은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1, 규칙은 [7회차 마감 설계](../../docs/superpowers/specs/2026-12-15-sprint7-closing-design.md)입니다.
@@ -228,6 +240,8 @@ curl -s -X POST $B/api/admin/close -H "Idempotency-Key: $(uuidgen)" -H 'Content-
 화면에서 눌러도 같은 요청이 갑니다(아래 "화면 확인"). 먼저 API로 한 바퀴를 돌고, 화면은 따로 한 바퀴 더 돕니다.
 
 ### 사례 1: 정상 `RUN`에서 시작해 확정까지
+
+(먼저 비상정지 대역을 띄우고 브리지가 받았는지 위 "비상정지" 절처럼 확인합니다.)
 
 1. `order`로 나뉜 주문 하나(바구니 기본 4이므로 한 상품 5개 이상, 예: `--items <product_id>:5`)와 보통 주문 하나(`--items <product_id>:1`)를 넣습니다. 나뉜 주문은 첫 운반 건이 출고되고 남은 건이 `RECEIVED`로 남아야 합니다. `fake_fleet`이 두 건을 모두 끝내 버리면, 첫 건이 출고된 직후 [서비스 정지]를 눌러 남은 건을 접수됨에 둔 뒤 [작업 시작]으로 돌아오고 이어서 합니다(시작된 나뉜 주문의 남은 건은 정지 중 묶이지 않습니다).
 2. 마감을 시작합니다(`POST /api/admin/close`). 202 `{close_id, status: IN_PROGRESS, run_mode: PAUSE}`를 확인합니다. 마감이 스스로 서비스 정지를 겁니다.

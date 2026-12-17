@@ -11,6 +11,7 @@ from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 
 from service_bridge.core.db import DbHolder, dsns_from_env, same_database
+from service_bridge.core.estop import EStopState
 from service_bridge.core.mode_switch import ModeSwitcher, SwitchPorts
 from service_bridge.core.run_mode import RunModeView
 from service_bridge.ros.bridge_node import BridgeNode
@@ -47,15 +48,17 @@ def build(db: DbHolder, **node_kwargs) -> tuple[BridgeNode, FastAPI]:
 
     # 전환 포트는 빈 채로 먼저 만들고, 노드 · 앱 · 전환기가 생긴 뒤 칸을 채운다(순환 끊기, Ruling F5)
     ports = SwitchPorts()
+    # 비상정지 값 칸은 하나: 노드가 쓰고(구독) 웹이 읽는다(ES-04)
+    estop = EStopState()
     node = BridgeNode(db, on_robots=on_robots, on_central=on_central,
-                      on_run_mode=on_run_mode, **node_kwargs)
+                      on_run_mode=on_run_mode, estop_state=estop, **node_kwargs)
     # 모드 전환 절차(TM-03): ②는 노드가 central을, ④는 웹이 리스너 · 화면을 맡는다.
     # 전환 · 취소 API(웹)가 쓰므로 앱보다 먼저 만들고, 포트 칸은 앱이 생긴 뒤 채운다
     sw = ModeSwitcher(db, ports)
     # 웹도 쥐개를 받는다: 요청마다 지금 묶음 · 모드를 한 번 읽는다(TM-04)
     app = create_app(db, node.wake_dispatch,
                      wake_commands=node.wake_commands, wake_run_mode=node.wake_run_mode,
-                     switcher=sw)
+                     switcher=sw, estop=estop, estop_url=node.estop_url)
     holder["app"] = app
     web = app.state.web_switch
     ports.pause_applied = node.pause_applied

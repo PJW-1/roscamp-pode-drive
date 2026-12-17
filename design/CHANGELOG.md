@@ -2,6 +2,14 @@
 
 새 항목은 위에 추가합니다. 형식: `## 날짜` 아래에 `- 문서 버전: 바뀐 내용`.
 
+## 2026-12-17
+
+- 주문 DB v1.4: 이력 사유 `ESTOP`(15개), `admin_action.account_id` NULL 허용(비상정지 기록 줄 `ESTOP` · 정지 때 `SERVICE_PAUSE`(via=estop)만, CHECK `ck_admin_action_account`). 마이그레이션 `migrate/2026-12-16-es04-estop.sql`(있는 서비스 계정에만 권한, 서비스 계정 확인은 미검증 · C-14에 넘김). 7회차 ES-04 · D-02
+
+## 2026-12-15
+
+- 주문 DB v1.3: 표 `stock_count_history`(실사 저장 이력), 마감 실사의 `book_qty`를 저장 때 트리거가 찍음, 마감 전이는 앱이 7001 배타를 먼저 잡고 트리거는 보유 확인, 뷰 `v_reassign_wait`, `admin_action` `CLOSE_COUNTING` · `ALERT_RESOLVE`. 7회차 C-13 (이 줄은 12-17에 뒤늦게 적음)
+
 ## 2026-12-08
 
 5회차 결정(contract 1.2 ~ 1.6, B 강제 종료, C 서비스 시작 · 정지, D-14 시험 모드, Q-27)을 그림에 반영 (로드맵 #14).

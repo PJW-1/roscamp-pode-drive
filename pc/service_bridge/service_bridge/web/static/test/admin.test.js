@@ -8,6 +8,8 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
+  estopPanel, sameStamp, ESTOP_KEY, startRelease, estopReleaseRequest, releaseResultText, estopPressText, runModeNote,
+  estopValueChanged, startEstopPress, finishEstopPress, estopPressView,
   isolationZones, testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "../admin/state.js";
 import { alertTimeText, LEDGER_TYPE_TEXT, LEDGER_REASON_TEXT, LEDGER_TEXT, pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
   SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
@@ -20,7 +22,10 @@ const P = [
 ];
 const trip = (trip_id, order_id, status, robot_id = null) =>
   ({ trip_id, order_id, status, robot_id, items: [{ product_id: 1, qty_ordered: 2, qty_placed: 0, qty_missing: 0 }] });
-const snap = (data) => ({ type: "snapshot", data: { orders: [], trips: [], robots: [], work_state: { system_mode: "NORMAL", central: "RUNNING" }, stock: { items: P }, ...data } });
+// work_state에 estop이 없으면 해제값을 넣음(기존 [작업 시작] 시험이 그대로 통과하도록). 시험이 estop을 넘기면 그 값
+const ESTOP_OFF = { active: false, source: "ADMIN", stamp: { sec: 1, nanosec: 0 } };
+const snap = (data) => ({ type: "snapshot", data: { orders: [], trips: [], robots: [], stock: { items: P }, ...data,
+  work_state: { estop: ESTOP_OFF, ...(data && data.work_state ? data.work_state : { system_mode: "NORMAL", central: "RUNNING" }) } } });
 const ids = (cards) => cards.map(c => c.tripId);
 
 test("admin: 칸 나누기", () => {
@@ -1665,6 +1670,258 @@ test("close: outboundAllowed", () => {
   eq(outboundAllowed(st("COUNTING")), false);
   eq(outboundAllowed(st("CONFIRMED")), true);
   eq(outboundAllowed(st("CANCELLED")), true);
+});
+
+// ---- 비상정지 (ES-04 · ES-05, Task 9) ----
+const ws = (run = "RUN") => ({ system_mode: "NORMAL", central: "RUNNING", run_mode: run, run_mode_applied: true });
+const ACTIVE = { active: true, source: "ADMIN", stamp: { sec: 1765950000, nanosec: 0 } };
+const OFF = { ...ACTIVE, active: false };
+const at = sec => { const d = new Date(sec * 1000); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, "0")).join(":"); };
+const withEstop = (s, e) => applyMessage(s, { type: "work_state", data: { ...ws(s.runMode || "RUN"), estop: e } });
+
+test("estop: 판은 정지 · 모름에 열리고 해제 상태에 닫힘", () => {
+  eq(estopPanel(initialState()), null);                                   // 스냅샷 전
+  const s = applyMessage(initialState(), snap({ work_state: { ...ws(), estop: ACTIVE } }));
+  eq(estopPanel(s).head, `비상정지 중 · 누른 곳: 관리자 화면 · ${at(ACTIVE.stamp.sec)}`);
+  ok(estopPanel(s).release.enabled);
+  const u = withEstop(s, { active: null, source: "", stamp: null });
+  eq(estopPanel(u).head, "비상정지 상태를 확인하는 중입니다"); ok(!estopPanel(u).release.enabled);
+  eq(estopPanel(withEstop(s, OFF)), null);
+  eq(estopPanel(withEstop(s, { ...ACTIVE, source: "TABLET" })).head, `비상정지 중 · 누른 곳: 태블릿 · ${at(ACTIVE.stamp.sec)}`);
+  eq(estopPanel(withEstop(s, { ...ACTIVE, source: "BOOT" })).head, `비상정지 중 · 정지 상태로 시작함 · ${at(ACTIVE.stamp.sec)}`);
+});
+
+test("estop: estop 칸 없는 work_state는 지난 값을 둠, 스냅샷의 주소 글", () => {
+  const s = applyMessage(initialState(), snap({ work_state: { ...ws(), estop: ACTIVE }, estop_url: "http://h:8100/estop" }));
+  const n = applyMessage(s, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING", close: { close_id: 1, phase: "COUNTING" } } });
+  eq(n.estop, ACTIVE); ok(estopPanel(n) !== null);
+  eq(n.estopUrl, "http://h:8100/estop");
+  eq(applyMessage(n, snap({ work_state: { ...ws(), estop: ACTIVE } })).estopUrl, "http://h:8100/estop");   // 다음 스냅샷에 칸이 없으면 지난 값
+  ok(sameStamp({ sec: 1, nanosec: 2 }, { sec: 1, nanosec: 2 })); ok(!sameStamp({ sec: 1, nanosec: 2 }, { sec: 1, nanosec: 3 })); ok(!sameStamp(null, null));
+});
+
+test("estop: 해제 알림은 해제를 본 때만, 작업 시작 · 새 정지에 지움", () => {
+  let s = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } }));
+  s = withEstop(s, OFF); ok(s.estopNotice);
+  ok(!withEstop(s, { ...ACTIVE, stamp: { sec: ACTIVE.stamp.sec + 9, nanosec: 0 } }).estopNotice);   // PAUSE 중 새 정지
+  ok(!applyMessage(s, { type: "work_state", data: { ...ws("RUN"), estop: OFF } }).estopNotice);
+  ok(!applyMessage(initialState(), snap({ work_state: { ...ws(), estop: OFF } })).estopNotice);
+});
+
+test("estop: 작업 시작 버튼, 409 글은 최종 글 그대로", () => {
+  const s = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } }));
+  eq(runModeButton(s).disabled, true);
+  eq(runModeNote(s, { gotState: true, accountId: 1 }), "비상정지 중이라 작업을 시작할 수 없습니다. 먼저 비상정지를 해제하세요.");
+  eq(runModeNote({ ...s, estop: { active: null, source: "", stamp: null } }, { gotState: true, accountId: 1 }),
+     "비상정지 상태를 아직 확인하지 못해 작업을 시작할 수 없습니다.");
+  const off = withEstop(s, OFF);                                           // 화면은 해제로 봤는데 서버는 아직 정지
+  const r = applyRunModeReply(off, 409, { code: "ESTOP", detail: { estop: "ACTIVE" } });
+  eq(runModeNote(r, { gotState: true, accountId: 1 }), "비상정지 중이라 작업을 시작할 수 없습니다. 먼저 비상정지를 해제하세요.");
+  eq(runModeNote(applyRunModeReply(off, 409, { code: "ESTOP", detail: { estop: "UNKNOWN" } }), { gotState: true, accountId: 1 }),
+     "비상정지 상태를 아직 확인하지 못해 작업을 시작할 수 없습니다.");
+  ok(runModeNote(applyRunModeReply(off, 503, {}), { gotState: true, accountId: 1 }).endsWith(" 다시 누르세요."));   // 기존 동작
+  const run = applyMessage(initialState(), snap({ work_state: { ...ws("RUN"), estop: ACTIVE } }));
+  ok(!runModeButton(run).disabled);                                       // [서비스 정지]는 그대로
+});
+
+test("estop: 해제를 받으면 작업 시작의 비상정지 오류 글을 지움, 다른 오류는 남김", () => {
+  const note = s => runModeNote(s, { gotState: true, accountId: 1 });
+  const p = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } }));
+  for (const est of ["ACTIVE", "UNKNOWN"]) {
+    const r = applyRunModeReply(p, 409, { code: "ESTOP", detail: { estop: est } });   // 다른 화면에서 누름 등
+    const off = withEstop(r, OFF);
+    eq(off.runModeError, ""); eq(note(off), "");
+    eq(applyMessage(r, snap({ work_state: { ...ws("PAUSE"), estop: OFF } })).runModeError, "");   // 스냅샷으로 받아도
+  }
+  const busy = withEstop(applyRunModeReply(p, 503, {}), OFF);               // 비상정지와 무관한 오류는 그대로
+  eq(busy.runModeError, "서버가 바쁩니다.");
+  const stale = applyRunModeReply(withEstop(p, OFF), 409, { code: "ESTOP", detail: { estop: "ACTIVE" } });
+  eq(withEstop(stale, OFF).runModeError, stale.runModeError);               // 같은 해제 값을 다시 받으면 남김(바뀐 때만 지움)
+});
+
+test("estop: 배지 조각 조합(마감 보완 PR 1 병합본)", () => {
+  const closingOf = (s, phase) => ({ ...s, close: { close_id: 1, phase } });
+  const p = withEstop(wsOf("PAUSE", true), ACTIVE);
+  eq(runModeBadge(closingOf(p, "COUNTING")), { text: "서비스 정지 · 마감 · 비상정지", tone: "bad" });
+  eq(runModeBadge(closingOf(withEstop(p, OFF), "COUNTING")), { text: "서비스 정지 · 마감", tone: "warn" });
+  eq(runModeBadge(withEstop(wsOf("RUN", true), ACTIVE)), { text: "비상정지", tone: "bad" });
+  eq(runModeBadge(withEstop(wsOf("RUN", true), OFF)), null);
+  const both = closingOf(p, "COUNTING");                                   // 마감 중 반출 제한과 판이 함께
+  ok(estopPanel(both) !== null); eq(outboundAllowed(both), false);
+});
+
+test("estop: 해제 결과 글 — 거절 사유", () => {
+  const base = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } }));
+  const sent = startRelease(base, "r-1");
+  eq(releaseResultText(applyCommandReply(sent, ESTOP_KEY, 409, { code: "ESTOP" })), "비상정지 상태를 아직 확인하지 못해 해제할 수 없습니다.");
+  eq(releaseResultText(applyCommandReply(sent, ESTOP_KEY, 409, { code: "NOT_ESTOP" })), "비상정지는 이미 해제되어 있습니다.");
+  const waiting = applyCommandReply(sent, ESTOP_KEY, 202, {});
+  const rej = applyMessage(waiting, { type: "command_result", data: { request_id: "r-1", command: "estop_release", target: "", result: "REJECTED", reason: "INVALID_REQUEST", detail: "" } });
+  eq(releaseResultText(rej), "비상정지 해제를 확인하지 못했습니다. 지금 상태를 확인하고 다시 누르세요.");
+  const sameCopy = withEstop(rej, { ...ACTIVE, stamp: { ...ACTIVE.stamp } });          // 같은 값의 별도 객체 = 같은 정지
+  eq(releaseResultText(sameCopy), "비상정지 해제를 확인하지 못했습니다. 지금 상태를 확인하고 다시 누르세요.");
+  const newer = withEstop(rej, { ...ACTIVE, stamp: { sec: ACTIVE.stamp.sec + 5, nanosec: 0 } });
+  eq(releaseResultText(newer), "새 비상정지가 있었습니다. 지금 상태를 확인하고 다시 해제하세요.");
+  for (const x of [releaseResultText(newer), releaseResultText(rej)]) ok(!/실패|거절/.test(x));
+  eq(releaseResultText(initialState()), null);
+  eq(releaseResultText(waiting), "보내는 중…");
+});
+
+test("estop: 해제 결과 글 — 도착 순서", () => {
+  const waiting = applyCommandReply(startRelease(applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } })), "r-2"), ESTOP_KEY, 202, {});
+  const rejected = { type: "command_result", data: { request_id: "r-2", command: "estop_release", target: "", result: "REJECTED", reason: "INVALID_REQUEST", detail: "" } };
+  const offFirst = applyMessage(withEstop(waiting, OFF), rejected);          // 해제 값 먼저, 거절 나중
+  const rejFirst = withEstop(applyMessage(waiting, rejected), OFF);          // 거절 먼저, 해제 값 나중
+  for (const s of [offFirst, rejFirst]) {
+    eq(estopPanel(s), null);                                              // 판은 닫혀도
+    eq(releaseResultText(s), "비상정지는 이미 해제되어 있습니다.");          // 판 밖 글은 남음
+  }
+});
+
+test("estop: 해제 요청 · 누름 결과 글", () => {
+  const s = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } }));
+  eq(estopReleaseRequest(s, () => false), null);
+  let asked = ""; eq(estopReleaseRequest(s, m => { asked = m; return true; }) !== null, true);
+  eq(asked, "비상정지를 해제합니다. 해제해도 서비스는 정지 상태로 남고, 위쪽 [작업 시작]을 눌러야 배정이 다시 시작됩니다.");
+  eq(estopPressText("", 0).text, "비상정지 장치 주소가 설정되지 않았습니다.");
+  eq(estopPressText("http://h:8100/estop", 0).tone, "bad");
+  ok(estopPressText("http://h:8100/estop", 0).text.startsWith("비상정지 신호를 보내지 못했습니다."));
+  eq(estopPressText("http://h:8100/estop", 200).tone, "ok");
+});
+
+test("estop: 담은 수 0 비상정지 보류의 확인 창 줄", () => {
+  const line = "되돌리기 전에 바구니가 비었는지 현장에서 확인하세요.";
+  for (const kind of ["force_ship", "requeue_trip"]) {
+    ok(confirmOf(kind, { holdReason: "ESTOP", placed: 0 }).lines.includes(line));
+    ok(!confirmOf(kind, { holdReason: "ESTOP", placed: 1 }).lines.includes(line));
+    ok(!confirmOf(kind, { holdReason: "ROBOT_FAULT", placed: 0 }).lines.includes(line));
+  }
+});
+
+test("estop: 정리 명령 답 대기 동안 보류 카드 유지 · 버튼 꺼짐", () => {
+  const trip = { trip_id: "T-1", status: "HELD", hold_reason: "ESTOP", held_from: "TRANSPORTING", revived: false, items: [{ qty_placed: 0 }] };
+  let s = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE }, trips: [trip] }));
+  s = applyCommandReply(startCommand(s, "T-1", "requeue_trip", "q-1"), "T-1", 202, {});
+  const v = commandView(s, "T-1", "trip", "HELD");
+  eq(v.enabled, false); ok(v.text);                                       // 기다리는 글
+  eq(estopPanel(s).trips.map(c => c.tripId), ["T-1"]);
+  eq(columns(s).action.concat(columns(s).progress)[0].holdReason, "ESTOP");
+});
+
+test("estop: 출고 팔 고장 안내 줄 · 판의 로봇 줄 · 장애 처리 완료 끔", () => {
+  const robots = [{ robot_id: "arm_ship", kind: "ARM", fsm_state: "ERROR", fault: "NONE", lock: true },
+                  { robot_id: "arm_left", kind: "ARM", fsm_state: "ERROR", fault: "ERROR", lock: true },   // 정지 신호보다 먼저 ERROR 보고
+                  { robot_id: "pode1", kind: "POD", fsm_state: "ESTOP", fault: "NONE", lock: false },
+                  { robot_id: "pode2", kind: "POD", fsm_state: "MOVING", fault: "NONE", lock: true },
+                  { robot_id: "pode3", kind: "POD", fsm_state: "ESTOP", fault: "COMM_LOST", lock: true }];
+  const s = applyMessage(applyMessage(initialState(), snap({ work_state: { ...ws(), estop: ACTIVE } })), { type: "robots", data: { robots } });
+  eq(robotCards(s).find(r => r.robotId === "arm_ship").note, "바구니를 정리한 뒤 출고 팔 락을 풀었다가 다시 잠그면 대기로 돌아옵니다.");
+  for (const st of ["IDLE", "ESTOP"]) eq(robotCards({ ...s, robots: [{ ...robots[0], fsm_state: st }] })[0].note, undefined);
+  const p = estopPanel(s), row = id => p.robots.find(r => r.robotId === id);
+  eq([row("pode1").text, row("pode1").lock], ["비상정지", "락 풀림"]);
+  eq(row("pode2").text, "비상정지 보고 없음 · 현장에서 확인");
+  eq(row("pode3").text, "연결 끊김 · 멈췄는지 현장에서 확인");
+  eq(row("pode3").lock, undefined);                                        // 끊긴 로봇은 락 글 없음(잠김으로 채워 옴)
+  eq(row("pode2").lock, "락 잠김");                                         // 보고가 있는 로봇은 그대로
+  eq(p.robotsNote, "로봇 상태는 관제가 마지막으로 보낸 값입니다. 멈췄는지 현장에서도 확인하세요.");
+  ok(row("arm_ship").note.endsWith("해제 뒤 한 번 더 합니다."));
+  ok(row("arm_left").note.startsWith("비상정지 중에는 팔 락을 풀 수 없습니다."));
+  const fr = commandView(s, "arm_left", "robot", "ERROR").buttons[0];
+  eq([fr.command, fr.disabled], ["fault_resolved", true]);
+  eq(commandView(withEstop(s, OFF), "arm_left", "robot", "ERROR").buttons[0].disabled, undefined);   // 해제 뒤 켜짐(H-15)
+});
+
+test("estop: 정지 값이 모를 때 팔 짝의 락 안내 없음, 꺼진 버튼의 까닭", () => {
+  const robots = [{ robot_id: "arm_left", kind: "ARM", fsm_state: "ERROR", fault: "ERROR", lock: true },
+                  { robot_id: "arm_right", kind: "ARM", fsm_state: "ESTOP", fault: "NONE", lock: true }];
+  const s = applyMessage(applyMessage(initialState(), snap({ work_state: { ...ws(), estop: ACTIVE } })), { type: "robots", data: { robots } });
+  for (const r of estopPanel(s).robots) ok(r.note.startsWith("비상정지 중에는 팔 락을 풀 수 없습니다."));
+  const u = withEstop(s, { active: null, source: "", stamp: null });
+  for (const r of estopPanel(u).robots) eq(r.note, undefined);
+  eq(commandView(s, "arm_left", "robot", "ERROR").buttonNotes, ["비상정지 중에는 누를 수 없습니다. 해제한 뒤 누르세요."]);
+  eq(commandView(withEstop(s, OFF), "arm_left", "robot", "ERROR").buttonNotes, []);
+});
+
+test("estop: 정지 값이 바뀌면 누름 글을 지우고, 앞 누름의 늦은 답은 버림", () => {
+  const s = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: OFF }, estop_url: "http://h:8100/estop" }));
+  ok(estopValueChanged(null, OFF)); ok(!estopValueChanged(OFF, { ...OFF, stamp: { ...OFF.stamp } }));
+  ok(estopValueChanged(OFF, ACTIVE)); ok(estopValueChanged(ACTIVE, { ...ACTIVE, stamp: { sec: 9, nanosec: 0 } }));
+  // 주소 없음 글(스냅샷 전 누름)은 첫 스냅샷에 지움
+  let n = finishEstopPress(startEstopPress(initialState()), 1, "", 0);
+  eq(estopPressView(n).text, "비상정지 장치 주소가 설정되지 않았습니다.");
+  eq(estopPressView(applyMessage(n, snap({ work_state: { ...ws(), estop: OFF } }))), null);
+  // 보냄 글 → 정지 → 해제 → 다음 정지: 정지 값이 바뀔 때마다 지움
+  let p = startEstopPress(s);
+  eq(estopPressView(p), null);                                              // 답 전에는 글 없음
+  p = finishEstopPress(p, p.estopPressSeq, s.estopUrl, 200);
+  eq(estopPressView(p).text, "비상정지 요청을 보냈습니다. 로봇 상태 칸에서 멈췄는지 확인하세요.");
+  eq(estopPressView(applyMessage(p, { type: "work_state", data: { system_mode: "NORMAL", central: "RUNNING" } })).tone, "ok");   // 칸 없음 = 같은 값
+  eq(estopPressView(applyMessage(p, snap({ work_state: { ...ws("PAUSE"), estop: OFF } }))).tone, "ok");                          // 다시 연결: 같은 값
+  const stopped = withEstop(p, ACTIVE);
+  eq(estopPressView(stopped), null);
+  const failed = finishEstopPress(startEstopPress(stopped), stopped.estopPressSeq + 1, s.estopUrl, 0);
+  eq(estopPressView(failed).tone, "bad");
+  eq(estopPressView(withEstop(failed, OFF)), null);
+  // 답 전에 정지 값이 바뀌면 그 답도 버림
+  const pend = startEstopPress(s);
+  eq(estopPressView(finishEstopPress(withEstop(pend, ACTIVE), pend.estopPressSeq, s.estopUrl, 200)), null);
+  // 연타: 뒤 누름이 먼저 성공, 늦게 온 앞 누름의 실패(시간 초과)는 덮지 않음
+  const one = startEstopPress(s), two = startEstopPress(one);
+  let r = finishEstopPress(two, two.estopPressSeq, s.estopUrl, 200);
+  r = finishEstopPress(r, one.estopPressSeq, s.estopUrl, 0);
+  eq(estopPressView(r).tone, "ok");
+  eq(withEstop(r, ACTIVE).estopPressSeq, 2);                                // 지워도 차례 번호는 남음
+  eq(applyMessage(r, snap({ work_state: { ...ws(), estop: OFF } })).estopPressSeq, 2);
+});
+
+test("estop: 낡은 해제 결과 칸 지움(해제 뒤 작업 시작 · 해제 뒤 새 정지 · 모름 뒤 정지)", () => {
+  const base = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } }));
+  const waiting = applyCommandReply(startRelease(base, "r-3"), ESTOP_KEY, 202, {});
+  const rej = applyMessage(waiting, { type: "command_result", data: { request_id: "r-3", command: "estop_release", target: "", result: "REJECTED", reason: "INVALID_REQUEST", detail: "" } });
+  const off = withEstop(rej, OFF);                                          // 다른 길로 해제
+  eq(releaseResultText(off), "비상정지는 이미 해제되어 있습니다.");          // 해제 값 뒤에는 남음(도착 순서 시험과 같음)
+  const run = applyMessage(off, { type: "work_state", data: { ...ws("RUN"), estop: OFF } });
+  eq(releaseResultText(run), null); eq(run.commands[ESTOP_KEY], undefined);
+  const next = withEstop(off, { ...ACTIVE, stamp: { sec: ACTIVE.stamp.sec + 60, nanosec: 0 } });   // 작업 시작 전 다음 정지
+  eq(releaseResultText(next), null);
+  // 모름일 때 누른 해제(409)는 정지가 확인되면 지움
+  const unknown = withEstop(base, { active: null, source: "", stamp: null });
+  const e409 = applyCommandReply(startRelease(unknown, "r-4"), ESTOP_KEY, 409, { code: "ESTOP" });
+  eq(releaseResultText(e409), "비상정지 상태를 아직 확인하지 못해 해제할 수 없습니다.");
+  eq(releaseResultText(withEstop(e409, ACTIVE)), null);
+  // 보내는 중인 칸은 정지 값이 바뀌어도 둠(답이 오면 그 글)
+  eq(withEstop(waiting, OFF).commands[ESTOP_KEY].phase, "waiting");
+  eq(applyMessage(withEstop(waiting, OFF), { type: "work_state", data: { ...ws("RUN"), estop: OFF } }).commands[ESTOP_KEY].phase, "waiting");
+  // 정지 중 RUN(서비스 정지 전 1초 안)에는 지우지 않음
+  const runActive = applyMessage(initialState(), snap({ work_state: { ...ws("RUN"), estop: ACTIVE } }));
+  const rejRun = applyCommandReply(startRelease(runActive, "r-5"), ESTOP_KEY, 409, { code: "NOT_ESTOP" });
+  ok(withEstop(rejRun, ACTIVE).commands[ESTOP_KEY]);
+});
+
+test("estop: 데모 장면에 고장 난 출고 팔 · 장애 처리 완료가 꺼진 팔", () => {
+  const s = applyMessage(initialState(), { type: "snapshot", data: SCENES.estop_off_first.init("admin").data });
+  eq(robotCards(s).find(r => r.robotId === "arm_ship").note, "바구니를 정리한 뒤 출고 팔 락을 풀었다가 다시 잠그면 대기로 돌아옵니다.");
+  const v = commandView(s, "arm_right", "robot", "ERROR");
+  eq(v.buttons[0].disabled, true);
+  eq(v.buttonNotes, ["비상정지 중에는 누를 수 없습니다. 해제한 뒤 누르세요."]);
+});
+
+test("estop: 비상정지 보류 정리 버튼(보류 표)", () => {
+  const t = (held_from, placed) => ({ trip_id: "T-1", order_id: "O-1", status: "HELD", hold_reason: "ESTOP", held_from, revived: false, items: [{ qty_placed: placed }] });
+  eq(holdButtons(t("FILLING", 0)), ["requeue_trip"]);
+  eq(holdButtons(t("FILLING", 1)), ["force_ship", "force_partial"]);
+  eq(holdButtons(t("TRANSPORTING", 2)), ["force_ship"]);
+});
+
+test("test_abort_trip_on_estop_hold_is_explained", () => {
+  const trips = { "T-1": { trip_id: "T-1", status: "HELD", hold_reason: "ESTOP" } };
+  let s = { ...initialState(), trips };
+  s = applyCommandReply(startCommand(s, abortKey("T-1"), "abort_trip", "a-1"), abortKey("T-1"), 202, {});
+  s = applyMessage(s, { type: "command_result", data: { request_id: "a-1", command: "abort_trip", target: "T-1", result: "REJECTED", reason: "ORDER_STATE", detail: "T-1: 로봇에서 떨어진 보류" } });
+  eq(abortResultText(s, "T-1"), "비상정지로 보류된 건은 중단할 수 없습니다. 주문 진행 칸의 정리 버튼으로 끝내세요.");
+  ok(!/ORDER_STATE|FORCE_|HELD|ESTOP/.test(abortResultText(s, "T-1")));
+  const other = { ...s, trips: { "T-1": { ...trips["T-1"], hold_reason: "ROBOT_FAULT" } } };
+  eq(abortResultText(other, "T-1"), "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요");
 });
 
 test("ledger: ledgerCells", () => {
