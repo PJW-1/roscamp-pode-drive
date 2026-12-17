@@ -2,11 +2,11 @@
 import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
   ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT,
-  TEST_SCREEN_TEXT, TEST_ERROR_TEXT, LEDGER_TEXT, forceValueText, forceKeyText, ESTOP_TEXT } from "../common/words.js";
+  TEST_SCREEN_TEXT, TEST_ERROR_TEXT, LEDGER_TEXT, forceValueText, forceKeyText, ESTOP_TEXT, REINSTATE_HOLD_NOTE } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
-  confirmOf, reinstateBlockedByHold, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
+  confirmOf, reinstateBlockedByHold, reinstateSendBlocked, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   closeView, outboundAllowed, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, ledgerHidden, ledgerNote, ledgerCells, ledgerReply, ledgerVisible, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
@@ -182,6 +182,12 @@ async function sendCommand() {
   if (!canSend(form)) return;
   const d = dlg;
   const { key, command, kind, requestId } = d;
+  // [다시 투입]: 창을 연 뒤 되살린 보류가 생겼으면 보내지 않고 까닭을 보임(같은 창 · 같은 요청 번호의 재전송은 통과, C-1)
+  if (reinstateSendBlocked(s, d)) {
+    $("dlg-error").textContent = REINSTATE_HOLD_NOTE;
+    $("dlg-error").hidden = false;
+    return;
+  }
   // 본문 · 보낸 뒤 기대하는 못 담음 수는 처음 보낼 때 한 번 만들어 창에 둠(같은 키로 다시 보내도 그대로).
   // 기대하는 못 담음 수는 받아들여지면 반출 창이 씀
   d.sent = sendPayload(s, d, form, accountId);
