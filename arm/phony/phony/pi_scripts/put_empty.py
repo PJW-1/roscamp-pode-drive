@@ -10,11 +10,27 @@
 #   Pode가 떠나기 전에 팔이 비켜야 하는지(SH-T7)는 포니 담당 · 관제와 정할 일이라 동작을 더하지 않았다.
 #
 # 이 파일은 PC에서 import하지 않는다. Pi의 python으로만 실행된다 (pymycobot 필요).
+import signal
 import time
 
 from pymycobot.mycobot280 import MyCobot280
 
 PARAMS = globals().get("PARAMS", {})
+
+
+def quiet_signals():
+    """정지 처리 중에 또 온 신호가 mc.stop()을 끊지 않게 한다."""
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, signal.SIG_IGN)
+
+
+def on_signal(_number, _frame):
+    raise KeyboardInterrupt
+
+
+# PC가 연결을 끊거나(SIGHUP) 끝내라고 할 때(SIGTERM)도 Ctrl-C와 같이 팔을 세운다.
+signal.signal(signal.SIGTERM, on_signal)
+signal.signal(signal.SIGHUP, on_signal)
 
 PORT = PARAMS.get("port", "/dev/ttyUSB0")
 BAUD = PARAMS.get("baud", 1000000)
@@ -136,8 +152,12 @@ def main():
         print(f"[ROBOT] TARGET: {SIDE}", flush=True)
         mc = MyCobot280(PORT, BAUD)
         mc.thread_lock = True
+        print("[PHONY_ARM_CONNECTED]", flush=True)           # PC: 여기부터 팔이 움직일 수 있다
         time.sleep(0.5)
         print(f"[INIT_ANGLES] {read_angles(mc)}", flush=True)
+
+        step = "START_FROM_HOME"
+        start_from_home(mc)                                 # noqa: F821  HOME이 아니면 여기서 끝(home.py)
 
         step = "GRIPPER_OPEN_INITIAL"                       # 1. 그리퍼 열기
         gripper_open(mc, "OPEN - INITIAL")
@@ -162,15 +182,25 @@ def main():
         gripper_open(mc, "OPEN - RELEASE")
         print("[PHONY_STAGE] EMPTY_PLACED", flush=True)
 
+        step = "RETURN_HOME"                                # 8. 위로 빠진 뒤 HOME 복귀(home.py)
+        return_home(mc)                                     # noqa: F821
+
         step = "COMPLETE"
         print("[COMPLETE] BASKET PLACE SUCCESS", flush=True)
+    except SystemExit:                                      # HOME이 아님: 팔에 보낸 것이 없다
+        raise
     except BaseException as error:  # KeyboardInterrupt(PC의 취소) 포함
-        print(f"[ROBOT ERROR] step={step} | {error!r}", flush=True)
+        quiet_signals()
+        stopped = mc is None                                # 연결 전이면 팔에 보낸 것이 없다
         if mc is not None:
-            try:
+            try:                                            # 출력보다 팔을 먼저 세운다
                 mc.stop()
+                stopped = True
             except Exception:
                 pass
+        if stopped:
+            print("[PHONY_STOPPED]", flush=True)
+        print(f"[ROBOT ERROR] step={step} | {error!r}", flush=True)
         raise
     finally:
         if mc is not None:

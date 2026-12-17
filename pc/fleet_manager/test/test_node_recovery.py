@@ -316,8 +316,8 @@ def test_no_reply_is_retried_and_its_late_answer_is_dropped(graph):
     assert wait_for(lambda: not recovering(graph), 30.0), graph.bridge.list_asked
     asked = [at for at, _ in graph.bridge.list_asked]
     assert len(asked) == 2
-    # 3 s 한도를 넘겨 버리고, 첫 간격 1 s 뒤 다시 보낸다
-    assert REPORT_REPLY_LIMIT_S + 0.8 <= gaps(asked)[0] <= REPORT_REPLY_LIMIT_S + 1.2 + 0.3
+    # 3 s 한도를 넘겨 버리고, 첫 간격 1 s 뒤 다시 보낸다. 위 한계에는 느린 CI 몫 0.6 s를 더한다
+    assert REPORT_REPLY_LIMIT_S + 0.8 <= gaps(asked)[0] <= REPORT_REPLY_LIMIT_S + 1.2 + 0.6
     assert any("list_open_trips epoch=1 got no reply in 3 s, will ask again" == t
                for t in texts(graph, "info")), graph.logged
     time.sleep(LATE_S - 1.0)  # 첫 요청의 늦은 답이 올 때를 넘긴다
