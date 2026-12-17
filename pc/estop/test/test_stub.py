@@ -60,3 +60,30 @@ def test_stub_refuses_when_estop_node_publishes(ros_node, make_stub):
     assert latch_one(real).active is True                      # 진짜 정지가 덮이지 않음
     seen = collect_for(real, 1.0)                              # 새로 붙은 LATCHED 구독자가 받는 전부
     assert all(m.active for m in seen)                         # false가 한 건도 없음
+
+
+def test_stub_refuses_when_only_release_service_is_visible(make_stub):
+    from fleet_interfaces.srv import EStopRelease
+    from rclpy.node import Node
+    bare = Node("fake_estop_service_only")                     # 발행자 없이 해제 서비스만
+    bare.create_service(EStopRelease, "/safety/release", lambda req, res: res)
+    try:
+        stub = make_stub(1.0)
+        spin_until(stub, lambda: stub.done, others=[bare])
+        assert stub.refused
+        spin_for(0.5, [stub, bare])
+        assert stub.get_publishers_info_by_topic("/safety/estop") == []
+    finally:
+        bare.destroy_node()
+
+
+def test_stub_withdraws_when_real_node_appears_later(ros_node, make_stub):
+    stub = make_stub(0.3)
+    spin_until(stub, lambda: stub.done)
+    assert not stub.refused                                    # 먼저 떠서 active=false를 냈음
+    real = ros_node()                                          # 그 뒤에 진짜 노드가 뜸
+    spin_until(stub, lambda: stub.refused, others=[real])      # 1초 감시가 알아채고 물러남
+    spin_for(0.5, [stub, real])
+    infos = real.get_publishers_info_by_topic("/safety/estop")
+    assert [i.node_name for i in infos] == ["estop"]
+    assert latch_one(real).active is True

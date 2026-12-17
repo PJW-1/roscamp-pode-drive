@@ -1,7 +1,11 @@
 """estop 대역: estop 노드가 없는 실행에서 /safety/estop에 active=false를 한 번 내고 그대로 둔다 (ES-03 · F-42 (다)).
 
-estop 노드와 한 실행에 함께 띄우지 않는다(그건 launch가 지킨다). 이 파일의 발행자 확인은 안전망일 뿐 보증이 아니다:
-디스커버리 서버 환경은 discover_wait_s보다 발견이 늦을 수 있다.
+estop 노드와 한 실행에 함께 띄우지 않는다(그건 launch가 지킨다). 이 파일의 확인은 안전망일 뿐 보증이 아니다.
+- discover_wait_s(기본 5초) 기다린 뒤, 진짜 estop 노드의 흔적이 있으면 내지 않고 물러난다.
+  흔적은 두 가지다: 자기 말고 다른 발행자가 /safety/estop에 보임, 또는 /safety/release 서비스가 보임.
+- 발행기를 만들기 직전에 한 번 더 확인하고, 낸 뒤에도 1초마다 계속 본다. 늦게 발견된 진짜 노드가 보이면
+  ERROR를 남기고 발행기를 없애며 refused=True로 두고, main()은 종료 코드 1로 끝난다.
+- 디스커버리 서버 환경처럼 발견이 느린 곳에서는 이 확인도 보증이 아니다.
 """
 import sys
 import time
@@ -20,23 +24,38 @@ class EStopStub(Node):
         super().__init__("estop_stub", parameter_overrides=parameter_overrides)
         self.done = False
         self.refused = False
-        wait_s = self.declare_parameter("discover_wait_s", 2.0).value
+        wait_s = self.declare_parameter("discover_wait_s", 5.0).value
         self._contract = load_contract(
             get_package_share_directory("fleet_interfaces") + "/contract.yaml")
         self._pub = None
+        self._watch = None
         self._timer = self.create_timer(wait_s, self._on_wait_over)
         self.get_logger().info("estop_stub: active=false 대역(estop 노드가 없는 실행 전용)")
 
+    def _real_estop_seen(self):
+        """진짜 estop 노드의 흔적(다른 발행자 또는 해제 서비스)이 있으면 그 설명, 없으면 None."""
+        topic = self._contract.name("estop")
+        others = [i.node_name for i in self.get_publishers_info_by_topic(topic)
+                  if i.node_name != self.get_name()]
+        if others:
+            return f"{topic}에 다른 발행자({', '.join(others)})가 있다"
+        service = self._contract.name("estop_release")
+        if any(name == service for name, _ in self.get_service_names_and_types()):
+            return f"{service} 서비스가 보인다"
+        return None
+
+    def _refuse(self, why):
+        self.refused = True
+        self.get_logger().error(f"{why}: 대역을 내지 않거나 거둔다(estop 노드와 함께 띄우지 않는다)")
+
     def _on_wait_over(self):
         self._timer.cancel()                # 한 번만
-        topic = self._contract.name("estop")
-        if self.count_publishers(topic) > 0:
-            # 발행기는 만들지 않는다(진짜 정지를 덮지 않음)
-            self.refused = True
-            self.get_logger().error(
-                f"{topic}에 이미 발행자가 있어 대역을 내지 않는다(estop 노드와 함께 띄우지 않는다)")
+        why = self._real_estop_seen()
+        if why:
+            self._refuse(why)               # 발행기는 만들지 않는다(진짜 정지를 덮지 않음)
         else:
-            # 발행기는 guard를 통과한 뒤에 만든다(자기 발행기가 count_publishers에 섞이지 않게)
+            # 발행기는 확인을 통과한 뒤에 만든다(자기 발행기가 확인에 섞이지 않게)
+            topic = self._contract.name("estop")
             self._pub = self.create_publisher(
                 EStop, topic, to_ros_qos(self._contract.qos("estop")))
             now = time.time_ns()
@@ -45,7 +64,16 @@ class EStopStub(Node):
             msg.source = "ADMIN"
             msg.stamp = Time(sec=now // 10**9, nanosec=now % 10**9)
             self._pub.publish(msg)
+            self._watch = self.create_timer(1.0, self._on_watch)
         self.done = True
+
+    def _on_watch(self):
+        why = self._real_estop_seen()
+        if why:
+            self._watch.cancel()
+            self.destroy_publisher(self._pub)
+            self._pub = None
+            self._refuse(why)
 
 
 def main(args=None):
@@ -54,12 +82,11 @@ def main(args=None):
     code = 0
     try:
         node = EStopStub()
-        while rclpy.ok() and not node.done:
+        # 발행기(LATCHED)를 살려 두고 계속 본다. 물러나면 종료 코드 1
+        while rclpy.ok() and not node.refused:
             rclpy.spin_once(node, timeout_sec=0.1)
         if node.refused:
             code = 1
-        else:
-            rclpy.spin(node)                # 발행기(LATCHED)를 살려 둔다
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:

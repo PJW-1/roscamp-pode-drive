@@ -9,9 +9,9 @@ PC에서 도는 비상정지 발행기. 정지는 HTTP(`POST /estop`)로 받고,
 | 실행 파일 | 하는 일 |
 |---|---|
 | `estop_node` | 실제 비상정지 노드. 정지 HTTP, `/safety/release` 서비스, 상태 파일 저장, `/safety/estop` 발행. SIGTERM이면 정상 종료 |
-| `estop_stub` | 대역. estop 노드가 없는 실행에서 `active=false`를 한 번 내고 그대로 둔다. 이미 진짜 발행자가 있으면 내지 않고 종료 코드 1로 끝난다 |
+| `estop_stub` | 대역. estop 노드가 없는 실행에서 `active=false`를 한 번 내고 그대로 둔다. 진짜 estop 노드의 흔적(다른 발행자 또는 `/safety/release` 서비스)이 보이면 내지 않고, 낸 뒤에도 1초마다 보다가 늦게라도 보이면 발행기를 없애고 종료 코드 1로 끝난다 |
 
-대역 `estop_stub`의 "진짜 발행자가 있으면 뜨지 않음" 확인은 `discover_wait_s` 동안의 발견 결과만 보므로, 디스커버리 서버 환경처럼 발견이 늦을 수 있는 곳에서는 안전망일 뿐 보증이 아니다. 실제 실행에는 비상정지 발행기를 하나만 띄운다.
+대역 `estop_stub`의 "진짜 발행자가 있으면 뜨지 않음" 확인은 `discover_wait_s`(5초) 뒤 한 번, 발행기를 만들기 직전에 한 번, 그 뒤 1초마다 계속 본다. 그래도 디스커버리 서버 환경처럼 발견이 아주 늦을 수 있는 곳에서는 안전망일 뿐 보증이 아니다. 실제 실행에는 비상정지 발행기를 하나만 띄운다.
 
 ## 파라미터
 
@@ -20,7 +20,7 @@ PC에서 도는 비상정지 발행기. 정지는 HTTP(`POST /estop`)로 받고,
 | `estop_node` | `state_file` | `~/.ros/estop_state.json` | 상태 파일 경로. 시험 · 예행은 임시 경로를 명시 |
 | `estop_node` | `http_host` | `0.0.0.0` | 정지 HTTP를 받는 주소. 화면이 다른 PC에서도 부르므로 모든 주소 |
 | `estop_node` | `http_port` | `8100` | 정지 HTTP 포트. 0이면 빈 포트(시작 로그에 실제 포트가 찍힘) |
-| `estop_stub` | `discover_wait_s` | `2.0` | 진짜 발행자가 있는지 보려고 기다리는 시간(초) |
+| `estop_stub` | `discover_wait_s` | `5.0` | 진짜 estop 노드가 있는지 보려고 처음 기다리는 시간(초) |
 
 estop 노드는 실제 시계(`time.time_ns`)를 쓴다. 시뮬 시계를 따르지 않는다.
 
