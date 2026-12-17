@@ -6,6 +6,7 @@
 #   S6: 정지(PAUSE) 중 브리지만 재시작해도 정지가 유지되고 작업 모드를 한 번만 다시 보낸다 (설계자 제안 · 선택).
 #   시나리오 고르기: SCENARIOS="s5 s6" tools/net/test_central_restart.sh (기본 "s1 s2 s3 s4 s5 s6", 모르는 이름이면 코드 2로 끝).
 #   DB: 평소 시험 DB(ifp_test)를 지우지 않게 같은 서버의 iponic_restart_test를 쓴다(pg_service ifp_test_admin 접속, 뒤의 dbname이 이김. 이름이 _test로 끝나야 setup_db가 지움).
+#   브리지는 정지 값을 모르면 [작업 시작]을 409 ESTOP으로 거절하므로(설계 4-2 · 한계 5) S5는 active=false 대역을 함께 띄우고 브리지가 받은 것을 스냅샷으로 확인함. 단독 실행: SCENARIOS=s5 tools/net/test_central_restart.sh
 #   웹 포트 8090. fleet은 띄우지 않으므로 넘긴 건은 끝나지 않고 남는다.
 # 사전 조건: bash tools/db/setup_db_secrets.sh 로 ~/.pg_service.conf(ifp_test_admin) · ~/.pgpass를 만들고(design/db/DB_접속_안내.md),
 #   docker compose -f design/db/compose.yaml up -d --force-recreate (DB 컨테이너), iponic_ws 빌드 완료.
@@ -93,6 +94,17 @@ set_mode_api() { # RUN|PAUSE -> 0이면 HTTP 202
     -H 'Content-Type: application/json' -H "Idempotency-Key: $key" \
     -d "{\"account_id\": $acct, \"mode\": \"$1\"}")
   [ "$code" = 202 ]
+}
+wait_estop_off() { # 최대횟수 -> 0이면 브리지 스냅샷의 work_state.estop.active가 false (1초마다, 시간이 아니라 횟수 한도)
+  local n=$1 v
+  while [ "$n" -gt 0 ]; do
+    v=$(curl -s --max-time 5 "http://localhost:$WEB_PORT/api/snapshot?view=admin" | python3 -c 'import sys,json
+try: print(json.load(sys.stdin)["work_state"]["estop"]["active"] is False)
+except Exception: print(False)' 2>/dev/null)
+    [ "$v" = True ] && return 0
+    n=$((n-1)); sleep 1
+  done
+  return 1
 }
 board_mode() { echo_once "$DOM" /central/orders --field run_mode | head -1 | tr -d "'\r"; }
 wait_mode() { # 기대값 최대횟수 -> 0이면 도달 (확인 사이 1초 쉼. 확인 한 번이 최대 12초 걸릴 수 있어 시간이 아니라 횟수 한도)
@@ -199,7 +211,10 @@ s4() {
 # ---- S5 서비스 정지 중 central 재시작 ----
 s5() {
   begin "S5 서비스 정지 중 central만 다시 켬" 95 || { fail S5 "DB 준비"; return; }
+  # 비상정지 해제 값 대역(실제 estop 노드에 기대지 않음). 브리지보다 먼저 띄우고, 브리지가 받았는지 본다
+  spawn s5.estop "$DOM" "$LIST" ros2 topic pub -r 1 --qos-reliability reliable --qos-durability transient_local /safety/estop fleet_interfaces/msg/EStop "{active: false, source: ADMIN}"
   start_bridge s5.bridge; sleep 6; start_central s5.central
+  wait_estop_off 15 || { fail S5 "브리지가 비상정지 해제 값을 받지 못함"; return; }
   wait_state RUNNING 40 || { fail S5 "처음 RUNNING이 안 됨(마지막 $(central_state))"; return; }
   local m; m=$(board_mode)
   [ "$m" = RUN ] || { fail S5 "처음 run_mode가 RUN이 아님($m)"; return; }
