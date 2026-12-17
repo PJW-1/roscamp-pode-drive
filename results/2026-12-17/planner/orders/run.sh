@@ -48,7 +48,7 @@ mkdir -p "$GZ_OUT"
 if [ "${1:-}" = one ]; then exec flock "$LOCK" bash "$0" __one "$2" "$GZ_OUT/$3" "${4:-0}"; fi
 for k in $(seq "${2:-1}" $(( ${2:-1} + $1 - 1 ))); do
   for cell in navfn smac4 lattice; do
-    python3 "$HERE/judge.py" --stopped "$GZ_OUT" $cell && { echo "$cell stopped: same failure twice" | tee -a "$GZ_OUT/runs.txt"; continue; }
+    python3 "$HERE/judge.py" --stopped "$GZ_OUT" $cell && { echo "$cell stopped: 3 runs done or same failure twice" | tee -a "$GZ_OUT/runs.txt"; continue; }
     for try in "" _b _c; do  # 실시간 비 < 0.9 또는 시작 실패(무효)면 두 번까지 다시
       out=$GZ_OUT/${cell}_$k$try
       [ -e "$out/verdict.json" ] || flock "$LOCK" bash "$0" __one $cell "$out" "$k"

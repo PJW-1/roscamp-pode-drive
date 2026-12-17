@@ -2,7 +2,7 @@
 """주문 판 셈(기준 ../README.md 6절).
 judge.py <판 폴더>                 verdict.json, legs.csv를 쓰고 한 판 요약을 찍는다
 judge.py --valid <판 폴더>         유효하면 0, 아니면 1
-judge.py --stopped <묶음> <칸>     그 칸에 같은 실패가 두 번이면 0
+judge.py --stopped <묶음> <칸>     그 칸에 같은 실패가 두 번이거나 3판까지 돌았으면 0
 judge.py --table <묶음>            칸끼리 견준 표
 접촉 = 몸 다각형과 상자 · 진열대 · 벽 · 다른 로봇의 실제 거리 ≤ 0(gz 참 자세)."""
 import csv
@@ -28,6 +28,7 @@ LOG = re.compile(r"\[(\d+\.\d+)\] \[(pode\d)\.(plan_keep|planner_server)\]: (.*)
 AISLES = {"middle": (0.404, 0.754), "south": (0.0, 0.364), "express": (0.794, 0.98)}
 AISLE_X = (0.704, 1.574)  # 진열대 옆 구간. 틈으로 건너가면 "south+middle"처럼 둘이 적힌다
 CELLS = ("navfn", "smac4", "lattice")
+RUNS = 3  # 칸마다 판 수(사용자 12-17 19:41, 5판에서 줄임)
 
 
 # ---- 읽기 ----
@@ -232,7 +233,8 @@ def main():
         sys.exit(0 if f.exists() and json.loads(f.read_text())["valid"] else 1)
     if args[0] == "--stopped":
         kinds = [k for v in runs(*args[1:3]) for k in v["fails"]]
-        sys.exit(0 if any(kinds.count(k) >= 2 for k in kinds) else 1)
+        done = any(Path(args[1]).glob(f"{args[2]}_{RUNS}*/verdict.json"))
+        sys.exit(0 if done or any(kinds.count(k) >= 2 for k in kinds) else 1)
     folder = Path(args[0])
     verdict, rows = judge(folder)
     (folder / "verdict.json").write_text(json.dumps(verdict, ensure_ascii=False, indent=1))
