@@ -388,6 +388,10 @@ class OrderOrchestrator(OrderRecovery):
             rec.estop_caught = True
             self._estop_report(rec, report)
             return
+        if self._estop_result(report):
+            # 기다리지 않던 ESTOP 결과(이미 버린 목표 등): 보통 길로 보내면 took_full이면 출고, 아니면
+            # ArmFailedCmd(재시도)가 될 수 있어 아무것도 하지 않는다. 결과 사건은 팔 작업 층이 이미 남긴다.
+            return
         if isinstance(report, ArmDeclined):
             # 설계 4.4: 팔이 거절하면 asked만 비워 다음 step이 다시 묻게 한다. 보고는 내지 않는다.
             if rec.asked in (ASK_FILL, ASK_SWAP):
@@ -1105,8 +1109,12 @@ class OrderOrchestrator(OrderRecovery):
                 b.placed[item] = b.placed.get(item, 0) + n
             b.progress = {}
             if rec.estop_caught:
-                # 정지에 걸린 건은 담은 수와 상관없이 ESTOP 보류로 판단한다(ES-04). 꼬리는 아래와 같다.
+                # 정지에 걸린 건은 담은 수와 상관없이 ESTOP 보류로 판단한다(ES-04). _judge_estop이 주문을
+                # 비우고 held · stage · OUTBOUND 기록을 지우며 basket을 NONE으로 둔 뒤 호출을 다시 맞추므로
+                # 아래 4단계 꼬리는 건너뛴다.
                 self._judge_estop(robot)
+                rec.estop_caught = False
+                return
             elif _count(b.placed, b.uncertain) > 0:
                 # 2. 담은 것(쥐고 있던 상품 포함)이 있으면 보류(ROBOT_FAULT)로 보고하고 주문을 비운다.
                 # 다시 배정하지 않는다. 로봇에서 떨어진 보류라 수량과 함께 _detached에 둔다(설계 5-1).
@@ -1127,7 +1135,8 @@ class OrderOrchestrator(OrderRecovery):
                 self._out.append(EventOut("INFO", "ORDER_REQUEUED",
                                           f"{b.order_id}: {robot} was cleared", robot))
             rec.order = None
-        # 4. held · stage · OUTBOUND 기록을 지우고 호출을 다시 맞춘다. basket은 그대로.
+        # 4. held · stage · OUTBOUND 기록을 지우고 호출을 다시 맞춘다. basket은 그대로(정지 갈래는 위에서
+        # _judge_estop이 NONE으로 두고 끝남).
         rec.held = ""
         rec.stage = ""
         rec.outbound_goal = None
@@ -1343,8 +1352,9 @@ class OrderOrchestrator(OrderRecovery):
         # 길). 다른 쉬는 로봇은 아무것도 하지 않는다(다음 일은 열린 호출에 교통 층이 고를 때 온다).
         # 격리 로봇은 하지 않는다(pseudocode 1단계, [다시 투입]이 바구니를 정함). 설계 4.8: 정지
         # 중에는 이것도 새 일이라 하지 않는다(RUN으로 돌아오면 다음 step이 부른다). 위 OUTBOUND 재시도는 이미 시작한 일이라 정지 중에도 한다.
+        # 비상정지에 걸린 로봇도 하지 않는다(ES-04): 바구니를 모르므로 바구니 확인 · [다시 투입]이 정한다.
         if (rec.order is None and rec.basket == NONE and rec.dispatch_failures == 0
-                and not rec.isolated and not self.service_paused):
+                and not rec.isolated and not rec.estop_caught and not self.service_paused):
             self._start_outbound(robot)
 
     # ---- 출력과 조회 ----

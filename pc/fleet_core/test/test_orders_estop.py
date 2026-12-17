@@ -7,9 +7,12 @@ import pytest
 from core_helpers import codes
 from fleet_core.common.commands import (
     CANCELED,
+    FORCE_NOT_HELD,
+    FORCED_PARTIAL,
     GATE_ESTOP,
     HELD,
     PARTIAL,
+    REJECT_ORDER_STATE,
     SHIPPED,
     TRIP_FILLING_PAUSE,
     TRIP_RECEIVED,
@@ -413,18 +416,18 @@ def test_trip_commands_refused_while_estop_waits_for_arm():
     o.take_output()
     for command in ("force_partial", "abort_trip"):
         ok, code, why = o.on_trip_command(command, "T-1", {})
-        assert (ok, code) == (False, "ORDER_STATE")
+        assert (ok, code) == (False, REJECT_ORDER_STATE)
         assert why == "T-1: r1 emergency stop, waiting for the arm answer"
         out = o.take_output()
         assert out == []
         assert o._robots["r1"].asked == "fill" and o.order_of("r1") == "T-1"
-    assert o.on_force_ship("T-1") == (False, "ORDER_STATE")  # FORCE_NOT_HELD
+    assert o.on_force_ship("T-1") == (False, FORCE_NOT_HELD)
     assert o.take_output() == []
     o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, "ESTOP"))
     assert len(holds(o.take_output())) == 1
     assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
     out = o.take_output()
-    assert [(c.status, c.end_reason) for c in out] == [(PARTIAL, "FORCED_PARTIAL")]
+    assert [(c.status, c.end_reason) for c in out] == [(PARTIAL, FORCED_PARTIAL)]
 
 
 def test_trip_command_refusal_sends_no_filling_pause():
@@ -483,3 +486,26 @@ def test_manual_ship_refused_for_estop_robot():
     assert not o._robots["r2"].estop_caught
     assert o.on_manual_ship("r2") == (True, "", "no order")
     assert o.take_output() == [ManualShipReleaseCmd("r2", "", "")]
+
+
+# ---- 리뷰 Minor 1 · 2 ----
+def test_result_before_estop_signal_does_not_fetch_a_basket():
+    o = filling(A2)
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, "ESTOP"))
+    assert len(holds(o.take_output())) == 1
+    rec = o._robots["r1"]
+    assert rec.basket == "NONE" and rec.estop_caught and not o._estop_block
+    o.step("r1")  # 정지 신호(on_estop) 전의 틈
+    assert not of(o.take_output(), DispatchCmd)
+    assert rec.estop_caught and rec.outbound_goal is None
+
+
+@pytest.mark.parametrize("took_full", [True, False])
+def test_an_unasked_estop_swap_result_does_nothing(took_full):
+    o, _ = at_outbound()  # 교환을 아직 묻지 않음(asked "")
+    rec = o._robots["r1"]
+    assert rec.asked == "" and rec.basket == "FULL"
+    o.on_arm_report(ArmSwapResult("r1", took_full, False, reason="ESTOP"))
+    out = o.take_output()
+    assert finals(out) == [] and not of(out, ArmFailedCmd, ReleaseCmd, ArmResetCmd)
+    assert rec.basket == "FULL" and not rec.estop_caught and o.order_of("r1") == "T-1"
