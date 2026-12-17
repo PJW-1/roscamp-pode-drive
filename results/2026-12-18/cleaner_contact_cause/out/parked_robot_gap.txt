@@ -1,0 +1,13 @@
+lattice_3 sim 422.00: true gap  23.9 mm | seen by pode3  55.3 mm | pode3 err (+0.011,-0.014,+0.5) amcl age 0.20 s | pode1 err (-0.021,-0.013,-0.7) age 19.00 s | path centre to seen pode1 body 6.8 cm
+lattice_3 sim 422.20: true gap  15.0 mm | seen by pode3  54.1 mm | pode3 err (+0.019,-0.015,+0.5) amcl age 0.10 s | pode1 err (-0.021,-0.013,-0.7) age 19.20 s | path centre to seen pode1 body 6.8 cm
+lattice_3 sim 422.40: true gap   0.0 mm | seen by pode3  38.8 mm | pode3 err (+0.018,-0.015,+0.5) amcl age 0.30 s | pode1 err (-0.021,-0.013,-0.7) age 19.40 s | path centre to seen pode1 body 6.8 cm
+lattice_3 sim 422.60: true gap   0.7 mm | seen by pode3  23.5 mm | pode3 err (+0.016,-0.014,+0.4) amcl age 0.10 s | pode1 err (-0.021,-0.013,-0.7) age 19.60 s | path centre to seen pode1 body 6.8 cm
+lattice_3 sim 423.00: true gap   5.7 mm | seen by pode3  23.9 mm | pode3 err (+0.015,-0.014,+0.4) amcl age 0.50 s | pode1 err (-0.021,-0.013,-0.7) age 20.00 s | path centre to seen pode1 body 6.8 cm
+smac4_1 sim 391.00: true gap  26.2 mm | seen by pode3  52.2 mm | pode3 err (+0.011,-0.020,+0.8) amcl age 0.00 s | pode1 err (-0.017,-0.006,+0.5) age 142.50 s | path centre to seen pode1 body 8.1 cm
+smac4_1 sim 391.43: true gap   6.8 mm | seen by pode3  30.9 mm | pode3 err (+0.011,-0.020,+0.8) amcl age 0.43 s | pode1 err (-0.017,-0.006,+0.5) age 142.93 s | path centre to seen pode1 body 8.1 cm
+smac4_1 sim 391.80: true gap   7.4 mm | seen by pode3  12.6 mm | pode3 err (+0.009,-0.020,+0.6) amcl age 0.00 s | pode1 err (-0.017,-0.006,+0.5) age 143.30 s | path centre to seen pode1 body 7.8 cm
+navfn_1 sim 353.05: true gap  37.4 mm | seen by pode3  47.8 mm | pode3 err (-0.002,-0.008,-0.6) amcl age 0.15 s | pode2 err (-0.009,-0.015,-0.7) age 67.65 s | path centre to seen pode2 body 11.1 cm
+navfn_1 sim 354.20: true gap  11.5 mm | seen by pode3  39.4 mm | pode3 err (-0.011,+0.014,-0.7) amcl age 0.20 s | pode2 err (-0.009,-0.015,-0.7) age 68.80 s | path centre to seen pode2 body 10.1 cm
+smac4_2 sim 347.26: true gap  36.1 mm | seen by pode3  61.1 mm | pode3 err (+0.018,-0.028,+1.8) amcl age 0.16 s | pode2 err (-0.009,-0.004,-0.8) age 80.86 s | path centre to seen pode2 body 7.9 cm
+smac4_2 sim 348.01: true gap  30.6 mm | seen by pode3  28.2 mm | pode3 err (+0.019,-0.029,+1.9) amcl age 0.51 s | pode2 err (-0.009,-0.004,-0.8) age 81.61 s | path centre to seen pode2 body 7.9 cm
+lattice_2 sim 481.93: true gap  16.0 mm | seen by pode3  34.7 mm | pode3 err (-0.021,-0.002,-4.2) amcl age 0.03 s | pode1 err (-0.016,-0.021,-1.1) age 82.03 s | path centre to seen pode1 body 10.9 cm

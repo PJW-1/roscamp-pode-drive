@@ -1,0 +1,108 @@
+strips 17, map 228x128, occupied 3885 cells
+== rel 484.50: truth (0.748,0.254,-20.2) believed (0.733,0.247,-20.5)
+   box_south    beams  87 kept  70 | true body gap 25.2 mm | nearest kept point to body 25.2 mm
+   shelf_SW     beams 112 kept   0 | true body gap 46.0 mm | nearest kept point to body -
+   pode1_lidar  beams  29 kept  29 | true body gap  | nearest kept point to body 112.3 mm
+   wall_S       beams 189 kept  49 | true body gap 191.8 mm | nearest kept point to body 195.3 mm
+   div_2        beams  29 kept   0 | true body gap 202.8 mm | nearest kept point to body -
+   box_yard     beams  35 kept  35 | true body gap 271.2 mm | nearest kept point to body 271.5 mm
+   pode2_lidar  beams  14 kept  14 | true body gap  | nearest kept point to body 304.0 mm
+   div_1        beams   5 kept   0 | true body gap 429.7 mm | nearest kept point to body -
+   wall_W       beams  77 kept  63 | true body gap 664.2 mm | nearest kept point to body 664.2 mm
+   wall_N       beams  53 kept  10 | true body gap 661.6 mm | nearest kept point to body 688.5 mm
+   wall_E       beams  10 kept  10 | true body gap 1185.2 mm | nearest kept point to body 1196.0 mm
+== rel 485.10: truth (0.748,0.255,-53.9) believed (0.751,0.248,-53.8)
+   box_south    beams  95 kept  77 | true body gap 9.7 mm | nearest kept point to body 9.7 mm
+   shelf_SW     beams 122 kept   0 | true body gap 26.1 mm | nearest kept point to body -
+   pode1_lidar  beams  28 kept  28 | true body gap  | nearest kept point to body 111.5 mm
+   wall_S       beams 189 kept  42 | true body gap 198.2 mm | nearest kept point to body 199.3 mm
+   div_2        beams  28 kept   0 | true body gap 219.3 mm | nearest kept point to body -
+   box_yard     beams  34 kept  34 | true body gap 263.3 mm | nearest kept point to body 263.3 mm
+   pode2_lidar  beams  14 kept  14 | true body gap  | nearest kept point to body 323.0 mm
+   div_1        beams   6 kept   0 | true body gap 449.6 mm | nearest kept point to body -
+   wall_W       beams  77 kept  62 | true body gap 672.1 mm | nearest kept point to body 672.1 mm
+   wall_N       beams  47 kept   8 | true body gap 642.1 mm | nearest kept point to body 689.7 mm
+== rel 486.60: truth (0.744,0.265,-70.2) believed (0.754,0.259,-70.0)
+   box_south    beams 101 kept  78 | true body gap 13.8 mm | nearest kept point to body 13.8 mm
+   shelf_SW     beams 136 kept   0 | true body gap 14.7 mm | nearest kept point to body -
+   pode1_lidar  beams  26 kept  26 | true body gap  | nearest kept point to body 118.1 mm
+   wall_S       beams 175 kept  32 | true body gap 219.0 mm | nearest kept point to body 219.2 mm
+   div_2        beams  26 kept   0 | true body gap 216.5 mm | nearest kept point to body -
+   box_yard     beams  34 kept  34 | true body gap 261.8 mm | nearest kept point to body 262.6 mm
+   pode2_lidar  beams  14 kept  14 | true body gap  | nearest kept point to body 326.5 mm
+   div_1        beams   6 kept   0 | true body gap 455.1 mm | nearest kept point to body -
+   wall_W       beams  79 kept  64 | true body gap 680.2 mm | nearest kept point to body 680.2 mm
+   wall_N       beams  43 kept   5 | true body gap 630.7 mm | nearest kept point to body 696.9 mm
+== rel 487.05: truth (0.742,0.271,-78.1) believed (0.749,0.267,-77.5)
+   shelf_SW     beams 145 kept   0 | true body gap 11.0 mm | nearest kept point to body -
+   box_south    beams 102 kept  75 | true body gap 17.5 mm | nearest kept point to body 17.6 mm
+   pode1_lidar  beams  25 kept  25 | true body gap  | nearest kept point to body 125.5 mm
+   wall_S       beams 168 kept  32 | true body gap 227.6 mm | nearest kept point to body 230.4 mm
+   div_2        beams  26 kept   0 | true body gap 216.9 mm | nearest kept point to body -
+   box_yard     beams  34 kept  34 | true body gap 263.6 mm | nearest kept point to body 264.1 mm
+   pode2_lidar  beams  13 kept  13 | true body gap  | nearest kept point to body 323.8 mm
+   div_1        beams   7 kept   0 | true body gap 452.3 mm | nearest kept point to body -
+   wall_W       beams  79 kept  64 | true body gap 680.9 mm | nearest kept point to body 680.9 mm
+   wall_N       beams  41 kept   1 | true body gap 627.0 mm | nearest kept point to body 694.5 mm
+== rel 487.70: truth (0.741,0.287,-91.0) believed (0.745,0.268,-90.2)
+   shelf_SW     beams 173 kept   0 | true body gap 0.3 mm | nearest kept point to body -
+   box_south    beams 105 kept  91 | true body gap 22.5 mm | nearest kept point to body 22.5 mm
+   pode1_lidar  beams  23 kept  23 | true body gap  | nearest kept point to body 148.7 mm
+   div_2        beams  24 kept   0 | true body gap 228.8 mm | nearest kept point to body -
+   wall_S       beams 152 kept  32 | true body gap 246.7 mm | nearest kept point to body 248.7 mm
+   box_yard     beams  33 kept  33 | true body gap 267.1 mm | nearest kept point to body 267.9 mm
+   pode2_lidar  beams  13 kept  13 | true body gap  | nearest kept point to body 328.4 mm
+   div_1        beams   7 kept   0 | true body gap 453.3 mm | nearest kept point to body -
+   wall_W       beams  82 kept  68 | true body gap 684.5 mm | nearest kept point to body 684.5 mm
+   wall_N       beams  28 kept   0 | true body gap 616.3 mm | nearest kept point to body -
+== rel 488.30: truth (0.741,0.286,-97.5) believed (0.742,0.286,-105.8)
+   shelf_SW     beams 172 kept   0 | true body gap 0.0 mm | nearest kept point to body -
+   box_south    beams 107 kept  86 | true body gap 19.7 mm | nearest kept point to body 19.7 mm
+   pode1_lidar  beams  24 kept  24 | true body gap  | nearest kept point to body 151.0 mm
+   wall_S       beams 152 kept  52 | true body gap 243.2 mm | nearest kept point to body 243.6 mm
+   div_2        beams  24 kept   0 | true body gap 230.4 mm | nearest kept point to body -
+   box_yard     beams  33 kept  33 | true body gap 269.4 mm | nearest kept point to body 269.6 mm
+   pode2_lidar  beams  13 kept  13 | true body gap  | nearest kept point to body 328.4 mm
+   div_1        beams   7 kept   5 | true body gap 452.5 mm | nearest kept point to body 452.9 mm
+   wall_W       beams  81 kept  72 | true body gap 681.7 mm | nearest kept point to body 681.7 mm
+   wall_N       beams  27 kept  27 | true body gap 614.2 mm | nearest kept point to body 738.7 mm
+strips 17, map 228x128, occupied 3885 cells
+== rel 422.50: truth (0.766,0.152,172.7) believed (0.767,0.137,173.4)
+   box_south    beams 104 kept 104 | true body gap 32.8 mm | nearest kept point to body 32.9 mm
+   pode1_lidar  beams  36 kept  36 | true body gap  | nearest kept point to body 68.4 mm
+   wall_S       beams 251 kept  55 | true body gap 93.0 mm | nearest kept point to body 104.6 mm
+   shelf_SW     beams  33 kept   0 | true body gap 152.5 mm | nearest kept point to body -
+   div_2        beams   3 kept   0 | true body gap 206.9 mm | nearest kept point to body -
+   pode2_lidar  beams   9 kept   9 | true body gap  | nearest kept point to body 284.7 mm
+   box_yard     beams  29 kept  29 | true body gap 400.0 mm | nearest kept point to body 401.2 mm
+   shelf_SE     beams  23 kept   0 | true body gap 456.9 mm | nearest kept point to body -
+   box_middle_2 beams  10 kept   5 | true body gap 538.0 mm | nearest kept point to body 556.8 mm
+   wall_W       beams  62 kept  56 | true body gap 723.6 mm | nearest kept point to body 723.6 mm
+   wall_N       beams  41 kept   4 | true body gap 768.5 mm | nearest kept point to body 816.7 mm
+   wall_E       beams  39 kept  33 | true body gap 1133.9 mm | nearest kept point to body 1133.9 mm
+== rel 423.20: truth (0.766,0.152,150.3) believed (0.777,0.138,150.8)
+   box_south    beams  99 kept  99 | true body gap 27.3 mm | nearest kept point to body 27.5 mm
+   pode1_lidar  beams  37 kept  37 | true body gap  | nearest kept point to body 55.6 mm
+   wall_S       beams 254 kept  51 | true body gap 80.6 mm | nearest kept point to body 113.3 mm
+   shelf_SW     beams  33 kept   0 | true body gap 148.8 mm | nearest kept point to body -
+   div_2        beams   1 kept   0 | true body gap 193.9 mm | nearest kept point to body -
+   pode2_lidar  beams   9 kept   5 | true body gap  | nearest kept point to body 275.2 mm
+   box_yard     beams  28 kept  28 | true body gap 408.9 mm | nearest kept point to body 410.7 mm
+   shelf_SE     beams  23 kept   0 | true body gap 465.8 mm | nearest kept point to body -
+   box_middle_2 beams  11 kept   6 | true body gap 548.6 mm | nearest kept point to body 571.1 mm
+   wall_W       beams  62 kept  56 | true body gap 713.1 mm | nearest kept point to body 713.1 mm
+   wall_N       beams  43 kept   8 | true body gap 764.8 mm | nearest kept point to body 814.3 mm
+   wall_E       beams  40 kept  34 | true body gap 1129.6 mm | nearest kept point to body 1129.6 mm
+== rel 423.66: truth (0.744,0.168,142.5) believed (0.762,0.153,143.1)
+   box_south    beams  99 kept  98 | true body gap 23.5 mm | nearest kept point to body 23.7 mm
+   pode1_lidar  beams  41 kept  41 | true body gap  | nearest kept point to body 44.6 mm
+   wall_S       beams 236 kept  52 | true body gap 91.1 mm | nearest kept point to body 116.3 mm
+   shelf_SW     beams  39 kept   0 | true body gap 134.3 mm | nearest kept point to body -
+   div_2        beams   8 kept   0 | true body gap 171.6 mm | nearest kept point to body -
+   pode2_lidar  beams  11 kept   3 | true body gap  | nearest kept point to body 257.3 mm
+   box_yard     beams  30 kept  30 | true body gap 383.3 mm | nearest kept point to body 383.8 mm
+   shelf_SE     beams  21 kept   0 | true body gap 484.5 mm | nearest kept point to body -
+   box_middle_2 beams   2 kept   0 | true body gap 566.3 mm | nearest kept point to body -
+   wall_W       beams  65 kept  60 | true body gap 686.7 mm | nearest kept point to body 686.7 mm
+   wall_N       beams  50 kept   9 | true body gap 750.3 mm | nearest kept point to body 797.0 mm
+   wall_E       beams  38 kept  33 | true body gap 1153.4 mm | nearest kept point to body 1153.4 mm

@@ -1,0 +1,123 @@
+482.532 cmd v +0.000 w -0.611 | truth (0.749,0.255) yaw    78.4 w -0.500 | plan@482.07 sample (0.748,0.247) heading err -177.4 SHIM?
+482.582 cmd v +0.000 w -0.691 | truth (0.749,0.255) yaw    77.2 w -0.571 | plan@482.07 sample (0.748,0.247) heading err -176.2 SHIM?
+482.636 cmd v +0.000 w -0.771 | truth (0.749,0.255) yaw    74.4 w -0.709 | plan@482.07 sample (0.748,0.247) heading err -173.4 SHIM?
+482.682 cmd v +0.000 w -0.887 | truth (0.749,0.255) yaw    72.8 w -0.765 | plan@482.07 sample (0.748,0.247) heading err -171.8 SHIM?
+482.732 cmd v +0.000 w -0.983 | truth (0.749,0.255) yaw    71.1 w -0.827 | plan@482.07 sample (0.748,0.247) heading err -170.1 SHIM?
+482.787 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    67.2 w -0.965 | plan@482.07 sample (0.748,0.247) heading err -166.2 SHIM?
+482.832 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    65.2 w -0.988 | plan@482.07 sample (0.748,0.247) heading err -164.2 SHIM?
+482.885 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    63.2 w -0.994 | plan@482.07 sample (0.748,0.247) heading err -162.1 SHIM?
+482.936 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    61.1 w -0.999 | plan@482.07 sample (0.748,0.247) heading err -160.0 SHIM?
+482.982 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    57.0 w -1.000 | plan@482.07 sample (0.748,0.247) heading err -155.7 SHIM?
+483.033 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    54.9 w -1.000 | plan@482.07 sample (0.748,0.247) heading err -153.5 SHIM?
+483.083 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    52.8 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -146.4 SHIM?
+483.133 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    48.7 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -142.2 SHIM?
+483.184 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    46.7 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -140.1 SHIM?
+483.232 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    44.6 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -138.0 SHIM?
+483.283 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    40.5 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -133.7 SHIM?
+483.334 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    38.4 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -131.6 SHIM?
+483.382 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    36.3 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -129.5 SHIM?
+483.432 cmd v +0.000 w -1.000 | truth (0.749,0.255) yaw    32.2 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -125.2 SHIM?
+483.483 cmd v +0.000 w -1.000 | truth (0.749,0.254) yaw    30.2 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -123.0 SHIM?
+483.534 cmd v +0.000 w -1.000 | truth (0.749,0.254) yaw    26.0 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -118.8 SHIM?
+483.582 cmd v +0.000 w -1.000 | truth (0.749,0.254) yaw    24.0 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -116.6 SHIM?
+483.632 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw    21.9 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -114.5 SHIM?
+483.687 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw    17.8 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -110.2 SHIM?
+483.732 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw    15.7 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -108.0 SHIM?
+483.782 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw    13.7 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -105.9 SHIM?
+483.833 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw     9.5 w -1.000 | plan@483.08 sample (0.748,0.237) heading err -101.6 SHIM?
+483.882 cmd v +0.000 w -0.946 | truth (0.748,0.254) yaw     7.5 w -0.999 | plan@483.08 sample (0.748,0.237) heading err  -99.4 SHIM?
+483.933 cmd v +0.000 w +0.000 | truth (0.748,0.254) yaw     3.5 w -0.937 | plan@483.08 sample (0.748,0.237) heading err  -95.5 
+484.139 cmd v +0.000 w -0.798 | truth (0.748,0.254) yaw    -3.9 w -0.576 | plan@484.11 sample (0.589,0.264) heading err -179.8 SHIM?
+484.199 cmd v +0.000 w -0.723 | truth (0.748,0.254) yaw    -6.4 w -0.644 | plan@484.11 sample (0.589,0.264) heading err -177.2 SHIM?
+484.252 cmd v +0.000 w -0.798 | truth (0.748,0.254) yaw    -7.9 w -0.704 | plan@484.11 sample (0.589,0.264) heading err -175.8 SHIM?
+484.301 cmd v +0.000 w -0.888 | truth (0.748,0.254) yaw   -11.1 w -0.807 | plan@484.11 sample (0.589,0.264) heading err -172.6 SHIM?
+484.339 cmd v +0.000 w -0.949 | truth (0.748,0.254) yaw   -12.9 w -0.877 | plan@484.11 sample (0.589,0.264) heading err -170.8 SHIM?
+484.400 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw   -16.8 w -0.962 | plan@484.11 sample (0.589,0.264) heading err -166.8 SHIM?
+484.441 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw   -18.8 w -0.988 | plan@484.11 sample (0.589,0.264) heading err -164.8 SHIM?
+484.499 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw   -20.9 w -0.993 | plan@484.11 sample (0.589,0.264) heading err -162.8 SHIM?
+484.539 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw   -22.9 w -0.999 | plan@484.11 sample (0.589,0.264) heading err -160.7 SHIM?
+484.608 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw   -27.1 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -156.6 SHIM?
+484.639 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw   -29.1 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -154.5 SHIM?
+484.700 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw   -33.3 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -150.4 SHIM?
+484.750 cmd v +0.000 w -1.000 | truth (0.748,0.254) yaw   -35.3 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -148.3 SHIM?
+484.789 cmd v +0.000 w -1.000 | truth (0.748,0.255) yaw   -37.4 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -146.2 SHIM?
+484.829 cmd v +0.000 w -1.000 | truth (0.748,0.255) yaw   -39.4 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -144.2 SHIM?
+484.889 cmd v +0.000 w -1.000 | truth (0.748,0.255) yaw   -43.6 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -140.0 SHIM?
+484.951 cmd v +0.000 w -1.000 | truth (0.748,0.255) yaw   -45.6 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -137.9 SHIM?
+484.989 cmd v +0.000 w -1.000 | truth (0.748,0.255) yaw   -47.7 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -135.9 SHIM?
+485.064 cmd v +0.000 w -1.000 | truth (0.748,0.255) yaw   -51.8 w -1.000 | plan@484.11 sample (0.589,0.264) heading err -131.7 SHIM?
+485.104 cmd v +0.000 w -0.900 | truth (0.748,0.255) yaw   -55.9 w -0.989 | plan@484.11 sample (0.589,0.264) heading err -127.6 SHIM?
+485.141 cmd v +0.000 w -0.800 | truth (0.748,0.255) yaw   -57.8 w -0.931 | plan@485.14 sample (0.582,0.266) heading err -126.2 SHIM?
+485.213 cmd v +0.000 w -0.700 | truth (0.748,0.255) yaw   -59.6 w -0.857 | plan@485.14 sample (0.582,0.266) heading err -124.4 SHIM?
+485.240 cmd v +0.000 w -0.600 | truth (0.748,0.255) yaw   -61.2 w -0.784 | plan@485.14 sample (0.582,0.266) heading err -122.8 SHIM?
+485.290 cmd v +0.000 w -0.500 | truth (0.748,0.255) yaw   -62.7 w -0.711 | plan@485.14 sample (0.582,0.266) heading err -121.3 SHIM?
+485.340 cmd v +0.000 w -0.400 | truth (0.748,0.255) yaw   -64.0 w -0.638 | plan@485.14 sample (0.582,0.266) heading err -120.0 SHIM?
+485.392 cmd v +0.000 w -0.300 | truth (0.748,0.255) yaw   -66.1 w -0.492 | plan@485.14 sample (0.582,0.266) heading err -117.9 SHIM?
+485.437 cmd v +0.000 w -0.200 | truth (0.748,0.255) yaw   -67.0 w -0.419 | plan@485.14 sample (0.582,0.266) heading err -117.0 SHIM?
+485.487 cmd v -0.049 w -0.316 | truth (0.748,0.255) yaw   -67.7 w -0.345 | plan@485.14 sample (0.582,0.266) heading err -116.3 
+485.537 cmd v -0.050 w -0.289 | truth (0.747,0.257) yaw   -69.0 w -0.308 | plan@485.14 sample (0.582,0.266) heading err -114.1 
+485.587 cmd v +0.000 w +0.000 | truth (0.746,0.259) yaw   -69.6 w -0.287 | plan@485.14 sample (0.582,0.266) heading err -112.9 
+485.635 cmd v +0.062 w +0.067 | truth (0.746,0.259) yaw   -70.4 w -0.174 | plan@485.14 sample (0.582,0.266) heading err -112.2 
+485.687 cmd v +0.049 w +0.063 | truth (0.747,0.257) yaw   -70.6 w -0.102 | plan@485.14 sample (0.582,0.266) heading err -112.7 
+485.733 cmd v +0.076 w +0.116 | truth (0.748,0.255) yaw   -70.7 w -0.030 | plan@485.14 sample (0.582,0.266) heading err -113.2 
+485.788 cmd v +0.038 w +0.106 | truth (0.749,0.250) yaw   -70.4 w +0.100 | plan@485.14 sample (0.582,0.266) heading err -115.1 
+485.844 cmd v +0.013 w +0.120 | truth (0.750,0.249) yaw   -70.1 w +0.107 | plan@485.14 sample (0.582,0.266) heading err -115.7 
+485.902 cmd v -0.022 w +0.118 | truth (0.750,0.248) yaw   -69.6 w +0.119 | plan@485.14 sample (0.582,0.266) heading err -116.4 
+485.952 cmd v +0.000 w +0.000 | truth (0.750,0.249) yaw   -69.4 w +0.117 | plan@485.14 sample (0.582,0.266) heading err -116.4 
+485.990 cmd v +0.000 w +0.000 | truth (0.750,0.249) yaw   -69.2 w +0.082 | plan@485.14 sample (0.582,0.266) heading err -116.5 
+486.049 cmd v -0.029 w -0.000 | truth (0.750,0.249) yaw   -69.2 w +0.000 | plan@485.14 sample (0.582,0.266) heading err -116.5 
+486.087 cmd v +0.000 w +0.000 | truth (0.749,0.250) yaw   -69.2 w +0.000 | plan@485.14 sample (0.582,0.266) heading err -116.4 
+486.138 cmd v +0.000 w +0.000 | truth (0.749,0.250) yaw   -69.2 w +0.000 | plan@485.14 sample (0.582,0.266) heading err -116.4 
+486.190 cmd v -0.022 w -0.016 | truth (0.749,0.250) yaw   -69.2 w +0.000 | plan@485.14 sample (0.582,0.266) heading err -116.4 
+486.251 cmd v -0.034 w -0.018 | truth (0.749,0.251) yaw   -69.3 w -0.016 | plan@485.14 sample (0.582,0.266) heading err -115.8 
+486.296 cmd v -0.042 w -0.025 | truth (0.748,0.253) yaw   -69.3 w -0.019 | plan@485.14 sample (0.582,0.266) heading err -115.4 
+486.339 cmd v -0.046 w -0.033 | truth (0.748,0.254) yaw   -69.4 w -0.026 | plan@485.14 sample (0.582,0.266) heading err -114.8 
+486.394 cmd v -0.050 w -0.047 | truth (0.747,0.257) yaw   -69.5 w -0.038 | plan@485.14 sample (0.582,0.266) heading err -113.6 
+486.438 cmd v -0.050 w -0.061 | truth (0.746,0.259) yaw   -69.6 w -0.050 | plan@485.14 sample (0.582,0.266) heading err -112.9 
+486.485 cmd v -0.050 w -0.075 | truth (0.745,0.261) yaw   -69.7 w -0.060 | plan@485.14 sample (0.582,0.266) heading err -112.2 
+486.538 cmd v -0.050 w -0.088 | truth (0.744,0.264) yaw   -70.1 w -0.084 | plan@485.14 sample (0.582,0.266) heading err -110.7 
+486.585 cmd v -0.049 w -0.105 | truth (0.744,0.266) yaw   -70.3 w -0.094 | plan@485.14 sample (0.582,0.266) heading err -110.0 
+486.643 cmd v -0.048 w -0.120 | truth (0.743,0.267) yaw   -70.5 w -0.103 | plan@486.63 sample (0.596,0.260) heading err -106.8 
+486.714 cmd v +0.000 w -0.274 | truth (0.742,0.271) yaw   -71.0 w -0.118 | plan@486.63 sample (0.596,0.260) heading err -105.0 SHIM?
+486.750 cmd v +0.000 w -0.280 | truth (0.742,0.271) yaw   -71.3 w -0.155 | plan@486.63 sample (0.596,0.260) heading err -104.5 SHIM?
+486.788 cmd v +0.000 w -0.324 | truth (0.742,0.271) yaw   -71.8 w -0.224 | plan@486.63 sample (0.596,0.260) heading err -104.0 SHIM?
+486.849 cmd v +0.000 w -0.444 | truth (0.742,0.271) yaw   -73.0 w -0.323 | plan@486.63 sample (0.596,0.260) heading err -102.7 SHIM?
+486.889 cmd v +0.000 w -0.486 | truth (0.742,0.271) yaw   -73.8 w -0.378 | plan@486.63 sample (0.596,0.260) heading err -101.9 SHIM?
+486.939 cmd v +0.000 w -0.544 | truth (0.742,0.271) yaw   -74.8 w -0.448 | plan@486.63 sample (0.596,0.260) heading err -101.0 SHIM?
+486.989 cmd v +0.000 w -0.651 | truth (0.742,0.271) yaw   -76.9 w -0.543 | plan@486.63 sample (0.596,0.260) heading err  -98.9 SHIM?
+487.067 cmd v +0.000 w -0.551 | truth (0.742,0.271) yaw   -79.5 w -0.640 | plan@486.63 sample (0.596,0.260) heading err  -96.3 SHIM?
+487.093 cmd v +0.000 w -0.451 | truth (0.742,0.271) yaw   -80.7 w -0.600 | plan@486.63 sample (0.596,0.260) heading err  -95.0 SHIM?
+487.144 cmd v +0.000 w -0.351 | truth (0.742,0.271) yaw   -81.8 w -0.527 | plan@486.63 sample (0.596,0.260) heading err  -94.0 SHIM?
+487.196 cmd v +0.000 w -0.251 | truth (0.742,0.271) yaw   -83.5 w -0.381 | plan@486.63 sample (0.596,0.260) heading err  -92.3 SHIM?
+487.244 cmd v +0.000 w -0.151 | truth (0.742,0.271) yaw   -84.1 w -0.308 | plan@486.63 sample (0.596,0.260) heading err  -91.6 SHIM?
+487.292 cmd v -0.047 w -0.264 | truth (0.742,0.271) yaw   -84.6 w -0.236 | plan@486.63 sample (0.596,0.260) heading err  -91.1 
+487.340 cmd v -0.042 w -0.250 | truth (0.742,0.272) yaw   -85.1 w -0.242 | plan@486.63 sample (0.596,0.260) heading err  -90.1 
+487.402 cmd v -0.045 w -0.265 | truth (0.741,0.276) yaw   -86.2 w -0.253 | plan@486.63 sample (0.596,0.260) heading err  -87.9 
+487.453 cmd v -0.042 w -0.293 | truth (0.741,0.277) yaw   -86.7 w -0.264 | plan@486.63 sample (0.596,0.260) heading err  -86.7 
+487.494 cmd v -0.045 w -0.311 | truth (0.741,0.279) yaw   -87.3 w -0.288 | plan@486.63 sample (0.596,0.260) heading err  -85.5 
+487.540 cmd v -0.046 w -0.330 | truth (0.741,0.280) yaw   -87.9 w -0.306 | plan@486.63 sample (0.596,0.260) heading err  -84.2 
+487.585 cmd v -0.045 w -0.357 | truth (0.741,0.284) yaw   -89.3 w -0.338 | plan@486.63 sample (0.596,0.260) heading err  -81.6 
+487.638 cmd v -0.044 w -0.387 | truth (0.741,0.285) yaw   -90.0 w -0.355 | plan@486.63 sample (0.596,0.260) heading err  -80.2 
+487.711 cmd v -0.039 w -0.414 | truth (0.741,0.288) yaw   -91.6 w -0.386 | plan@487.65 sample (0.602,0.256) heading err  -75.6 
+487.752 cmd v -0.036 w -0.425 | truth (0.741,0.289) yaw   -91.5 w +0.009 | plan@487.65 sample (0.602,0.256) heading err  -75.5 
+487.788 cmd v -0.032 w -0.449 | truth (0.741,0.289) yaw   -91.1 w +0.174 | plan@487.65 sample (0.602,0.256) heading err  -75.8 
+487.839 cmd v -0.030 w -0.466 | truth (0.741,0.289) yaw   -90.9 w +0.121 | plan@487.65 sample (0.602,0.256) heading err  -76.0 
+487.893 cmd v -0.027 w -0.494 | truth (0.741,0.289) yaw   -90.6 w +0.067 | plan@487.65 sample (0.602,0.256) heading err  -76.2 
+487.942 cmd v -0.015 w -0.513 | truth (0.741,0.289) yaw   -90.5 w +0.015 | plan@487.65 sample (0.602,0.256) heading err  -76.2 
+487.983 cmd v -0.006 w -0.525 | truth (0.741,0.289) yaw   -90.8 w -0.135 | plan@487.65 sample (0.602,0.256) heading err  -76.0 
+488.032 cmd v -0.001 w -0.545 | truth (0.741,0.289) yaw   -91.9 w -0.290 | plan@487.65 sample (0.602,0.256) heading err  -75.2 
+488.090 cmd v +0.014 w -0.565 | truth (0.741,0.288) yaw   -92.7 w -0.379 | plan@487.65 sample (0.602,0.256) heading err  -74.6 
+488.140 cmd v +0.022 w -0.593 | truth (0.741,0.287) yaw   -93.8 w -0.521 | plan@487.65 sample (0.602,0.256) heading err  -73.7 
+488.189 cmd v -0.012 w -0.632 | truth (0.741,0.286) yaw   -96.0 w -0.519 | plan@487.65 sample (0.602,0.256) heading err  -71.9 
+488.237 cmd v -0.001 w -0.653 | truth (0.741,0.286) yaw   -96.7 w -0.331 | plan@487.65 sample (0.602,0.256) heading err  -71.3 
+488.286 cmd v +0.027 w -0.666 | truth (0.741,0.286) yaw   -97.6 w -0.446 | plan@487.65 sample (0.602,0.256) heading err  -70.6 
+488.337 cmd v +0.056 w -0.665 | truth (0.741,0.285) yaw   -99.0 w -0.666 | plan@487.65 sample (0.602,0.256) heading err  -69.5 
+488.398 cmd v +0.107 w -0.645 | truth (0.740,0.281) yaw  -101.8 w -0.671 | plan@487.65 sample (0.602,0.256) heading err  -68.3 
+488.440 cmd v +0.096 w -0.627 | truth (0.739,0.277) yaw  -103.1 w -0.646 | plan@487.65 sample (0.602,0.256) heading err  -68.2 
+488.490 cmd v +0.075 w -0.645 | truth (0.738,0.271) yaw  -105.7 w -0.645 | plan@487.65 sample (0.602,0.256) heading err  -68.1 
+488.556 cmd v +0.062 w -0.631 | truth (0.737,0.269) yaw  -107.1 w -0.653 | plan@487.65 sample (0.602,0.256) heading err  -67.8 
+488.585 cmd v +0.063 w -0.626 | truth (0.736,0.266) yaw  -108.4 w -0.641 | plan@487.65 sample (0.602,0.256) heading err  -67.4 
+488.644 cmd v +0.069 w -0.618 | truth (0.735,0.262) yaw  -111.0 w -0.627 | plan@487.65 sample (0.602,0.256) heading err  -66.6 
+488.690 cmd v +0.056 w -0.662 | truth (0.734,0.260) yaw  -112.3 w -0.631 | plan@488.68 sample (0.592,0.274) heading err  -73.2 
+488.745 cmd v +0.046 w -0.671 | truth (0.733,0.258) yaw  -113.7 w -0.665 | plan@488.68 sample (0.592,0.274) heading err  -72.6 
+488.792 cmd v +0.040 w -0.690 | truth (0.732,0.257) yaw  -115.1 w -0.677 | plan@488.68 sample (0.592,0.274) heading err  -71.8 

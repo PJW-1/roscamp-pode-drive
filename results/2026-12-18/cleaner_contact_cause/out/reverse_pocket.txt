@@ -1,0 +1,13 @@
+lattice_1: in pocket ~0.7 s, reverse segments 0
+lattice_2: in pocket ~14.1 s, reverse segments 4
+   sim  474.30 0.31 s moved   11 mm shelf_SW gap  55.1 ->  64.8 mm (min 55.1) at (0.750,0.268) yaw 87 | pode1 (0.629,0.108) pode2 (0.369,0.108)
+   sim  478.04 0.74 s moved   20 mm shelf_SW gap  31.4 ->  12.7 mm (min 12.7) at (0.750,0.248) yaw -70 | pode1 (0.629,0.108) pode2 (0.369,0.108)
+   sim  479.38 0.90 s moved   15 mm shelf_SW gap  13.8 ->   0.0 mm (min 0.0) at (0.742,0.271) yaw -85 | pode1 (0.629,0.108) pode2 (0.369,0.108)
+lattice_3: in pocket ~3.2 s, reverse segments 0
+navfn_1: in pocket ~12.4 s, reverse segments 1
+   sim  353.41 0.75 s moved   18 mm shelf_SW gap  76.3 ->  98.0 mm (min 76.3) at (0.735,0.244) yaw 75 | pode1 (0.417,0.107) pode2 (0.638,0.107)
+navfn_2: in pocket ~6.9 s, reverse segments 0
+navfn_3: in pocket ~0.3 s, reverse segments 0
+smac4_1: in pocket ~3.3 s, reverse segments 0
+smac4_2: in pocket ~1.9 s, reverse segments 0
+smac4_3: in pocket ~6.7 s, reverse segments 0

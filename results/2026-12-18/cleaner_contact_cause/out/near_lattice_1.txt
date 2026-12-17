@@ -1,0 +1,15 @@
+##### lattice_1: 1 near events (< 15 mm)
+  sim  178.70  0.08 s shelf_SW     14.9 mm at (0.605,0.378) yaw -154.2 mean v +0.000 |w| 1.00 leg nav2:detour
+  best per leg kind:
+    nav2:detour              shelf_SW      14.9 mm sim  178.70 (0.605,0.378) yaw -154
+    nav2:detour              shelf_A       15.4 mm sim  372.85 (1.125,0.654) yaw -117
+    nav2:yield to clean_yield shelf_SW      16.8 mm sim  181.22 (0.603,0.376) yaw 154
+    nav2:detour              box_middle_2   17.9 mm sim  538.09 (1.563,0.570) yaw 167
+    nav2:out to clean_start  div_1         22.4 mm sim  167.83 (0.166,0.141) yaw 84
+    nav2:bay_in to P-1       div_1         22.9 mm sim  154.80 (0.172,0.151) yaw 75
+    nav2:bay_in to P-1       wall_S        23.2 mm sim  156.96 (0.157,0.107) yaw 70
+    nav2:out to clean_start  wall_S        23.3 mm sim  167.22 (0.158,0.107) yaw 70
+    nav2:yield to clean_yield shelf_A       24.9 mm sim  376.20 (1.095,0.645) yaw -65
+    nav2:detour              box_yard      26.0 mm sim  353.63 (0.215,0.518) yaw 66
+    nav2:pode3-67: base to E-1 shelf_A       26.8 mm sim  303.59 (0.975,0.643) yaw -63
+    nav2:?                   wall_S        27.0 mm sim    1.73 (0.120,0.103) yaw 90

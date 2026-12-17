@@ -1,0 +1,18 @@
+##### smac4_1: 4 near events (< 15 mm)
+  sim  245.70  0.90 s shelf_SE      7.7 mm at (1.208,0.333) yaw  -59.1 mean v +0.104 |w| 0.20 leg nav2:detour
+  sim  297.61  0.43 s box_south    14.4 mm at (0.769,0.173) yaw  -35.1 mean v +0.120 |w| 0.27 leg nav2:detour
+  sim  314.17  1.90 s box_south     2.0 mm at (1.035,0.214) yaw   14.1 mean v +0.009 |w| 0.69 leg nav2:detour
+  sim  391.43  1.40 s pode1         6.8 mm at (0.741,0.177) yaw  144.3 mean v +0.064 |w| 0.08 leg nav2:pode3-119: base to E-1
+  best per leg kind:
+    nav2:detour              box_south      2.0 mm sim  314.17 (1.035,0.214) yaw 14
+    nav2:pode3-119: base to E-1 pode1          6.8 mm sim  391.43 (0.741,0.177) yaw 144
+    nav2:detour              shelf_SE       7.7 mm sim  245.70 (1.208,0.333) yaw -59
+    nav2:detour              box_middle_1   17.8 mm sim  240.05 (0.705,0.581) yaw 22
+    nav2:detour              shelf_A       19.8 mm sim  184.14 (1.612,0.657) yaw -94
+    nav2:yield to clean_yield shelf_SW      19.9 mm sim  230.83 (0.600,0.415) yaw 149
+    nav2:detour              pode1         21.5 mm sim  296.96 (0.708,0.221) yaw -41
+    line                     shelf_SE      21.8 mm sim  248.04 (1.273,0.283) yaw 8
+    nav2:bay_in to P-1       wall_S        24.0 mm sim   49.97 (0.148,0.108) yaw 73
+    nav2:out to clean_start  wall_S        24.1 mm sim   60.12 (0.148,0.108) yaw 73
+    line                     box_south     25.9 mm sim  317.05 (1.051,0.214) yaw -4
+    nav2:pode3-119: base to E-1 box_south     26.2 mm sim  390.92 (0.767,0.160) yaw 149

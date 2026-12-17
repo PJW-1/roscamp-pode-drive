@@ -1,0 +1,33 @@
+[a] judge polygon: min gap -1.82 mm at 488.300 s (contact span 487.710..488.375 s, 670 ms)
+[a] gazebo outline: min gap -1.27 mm at 487.960 s (overlap 525 ms)
+    pode3 truth at 488.300: (0.7410,0.2856) yaw -97.5
+    sim time at contact ~ 480.308 s
+[b] pode3 last AMCL stamp 480.300 (0.01 s before): amcl (0.7417,0.2858,-105.6) truth (0.7410,0.2857,-97.3) d (+0.0007,+0.0001) dyaw -8.26
+    pode3 as the controller saw it at contact: (0.7417,0.2857) yaw -105.8; judge-polygon gap to shelf_SW: -4.9 mm
+[c] last plan 0.65 s before contact, 126 poses, from (0.750,0.280) to (0.120,0.240)
+    path centre min distance to shelf_SW: 8.4 cm at pose 0 (0.750,0.280); pose nearest pode3 #1 (0.741,0.277), 0.8 cm from pode3
+    path near pode3: (0.750,0.280) (0.732,0.274) (0.718,0.267) (0.705,0.261) (0.691,0.256)
+    body (judge polygon) placed along the path tangent: min gap +20.1 mm at pose 4 (0.727,0.272)
+    plans around: 483.08s(2), 484.11s(124), 485.14s(122), 486.63s(127), 487.65s(126), 488.68s(132), 489.69s(116)
+[d] global costmap 1.68 s old, res 0.009999999776482582, size 228x128, origin (-0.15,-0.15)
+    cost at pode3 centre: 79
+    body vertex near/inside shelf_SW at (0.7143,0.3658): cost 100
+    cells inside shelf_SW's true outline: [(100, 567)]
+[a] judge polygon: min gap -0.07 mm at 423.665 s (contact span 423.660..423.670 s, 15 ms)
+[a] gazebo outline: min gap +2.20 mm at 423.670 s (no overlap)
+    pode3 truth at 423.665: (0.7433,0.1679) yaw 142.5
+    pode1 truth: (0.6330,0.1078) yaw 94.3
+    sim time at contact ~ 422.405 s
+[b] pode3 last AMCL stamp 422.100 (0.31 s before): amcl (0.7809,0.1397,148.3) truth (0.7624,0.1545,147.8) d (+0.0185,-0.0148) dyaw +0.51
+[b] pode1 last AMCL stamp 403.000 (19.41 s before): amcl (0.6077,0.1588,91.9) truth (0.6277,0.1714,92.6) d (-0.0200,-0.0126) dyaw -0.69
+    pode3 as the controller saw it at contact: (0.7617,0.1529) yaw 143.0; judge-polygon gap to pode1 (its AMCL pose): +38.4 mm
+    and to pode1's true body: +17.0 mm
+[c] last plan 0.41 s before contact, 69 poses, from (0.770,0.140) to (0.588,0.413)
+    path centre min distance to pode1: 4.4 cm at pose 10 (0.720,0.170); pose nearest pode3 #9 (0.730,0.160), 1.5 cm from pode3
+    path near pode3: (0.755,0.139) (0.730,0.160) (0.701,0.186) (0.693,0.198) (0.683,0.210)
+    body (judge polygon) placed along the path tangent: min gap -20.3 mm at pose 12 (0.701,0.186)
+    plans around: 419.16s(74), 420.19s(74), 421.21s(71), 422.24s(69), 423.26s(69), 424.29s(50), 425.31s(33)
+[d] global costmap 1.45 s old, res 0.009999999776482582, size 228x128, origin (-0.15,-0.15)
+    cost at pode3 centre: 96
+    body vertex near/inside pode1 at (0.6862,0.1412): cost 99
+    cells inside pode1's true outline: [(100, 403), (99, 65)]

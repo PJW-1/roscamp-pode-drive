@@ -1,0 +1,14 @@
+##### smac4_2: 0 near events (< 15 mm)
+  best per leg kind:
+    nav2:pode3-112: base to E-1 box_south     21.0 mm sim  347.26 (0.781,0.184) yaw 150
+    nav2:bay_in to P-1       wall_S        23.8 mm sim   48.64 (0.151,0.108) yaw 71
+    nav2:out to clean_start  wall_S        23.8 mm sim   58.72 (0.151,0.108) yaw 71
+    nav2:detour              box_middle_2   25.9 mm sim  328.93 (1.531,0.574) yaw 163
+    nav2:?                   wall_S        27.0 mm sim    1.73 (0.120,0.103) yaw 90
+    nav2:bay_in to P-1       div_1         27.3 mm sim   44.78 (0.170,0.187) yaw 103
+    nav2:out to clean_start  div_1         29.0 mm sim   59.33 (0.159,0.142) yaw 84
+    nav2:pode3-6: base to E-1 box_yard      30.0 mm sim   31.64 (0.416,0.280) yaw -117
+    nav2:pode3-112: base to E-1 pode2         30.6 mm sim  348.01 (0.723,0.225) yaw 141
+    nav2:detour              box_yard      30.7 mm sim   91.26 (0.516,0.359) yaw -140
+    nav2:yield to clean_yield shelf_A       33.0 mm sim  112.79 (1.127,0.638) yaw -55
+    line                     box_south     33.1 mm sim  345.78 (0.857,0.156) yaw 169

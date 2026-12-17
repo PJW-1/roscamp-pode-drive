@@ -1,0 +1,16 @@
+##### lattice_3: 2 near events (< 15 mm)
+  sim  422.42  1.04 s pode1         0.1 mm at (0.742,0.169) yaw  142.1 mean v +0.111 |w| 0.18 leg nav2:detour
+  sim  465.12  0.61 s box_middle_2  12.7 mm at (1.507,0.581) yaw  162.5 mean v +0.120 |w| 0.05 leg nav2:detour
+  best per leg kind:
+    nav2:detour              pode1          0.1 mm sim  422.42 (0.742,0.169) yaw 142
+    nav2:detour              box_middle_2   12.7 mm sim  465.12 (1.507,0.581) yaw 162
+    nav2:pode3-39: base to E-1 pode1         15.2 mm sim  215.93 (0.634,0.569) yaw -78
+    nav2:out to clean_start  div_1         15.5 mm sim  262.94 (0.172,0.139) yaw 84
+    nav2:bay_in to P-1       div_1         16.5 mm sim  250.02 (0.178,0.148) yaw 75
+    nav2:detour              box_yard      25.1 mm sim  114.26 (0.356,0.333) yaw 2
+    nav2:?                   wall_S        27.0 mm sim    1.73 (0.120,0.103) yaw 90
+    nav2:out to clean_start  wall_S        27.7 mm sim  103.14 (0.120,0.104) yaw 90
+    line                     box_yard      29.6 mm sim  113.18 (0.261,0.326) yaw 7
+    line                     shelf_A       30.1 mm sim  289.33 (1.619,0.649) yaw -40
+    nav2:detour              box_south     30.3 mm sim  498.17 (0.792,0.147) yaw 152
+    nav2:detour              box_middle_1   31.3 mm sim  123.98 (0.767,0.593) yaw -6

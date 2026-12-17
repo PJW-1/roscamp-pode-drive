@@ -1,0 +1,14 @@
+##### navfn_3: 0 near events (< 15 mm)
+  best per leg kind:
+    nav2:detour              box_south     15.6 mm sim  232.34 (0.844,0.140) yaw -64
+    nav2:detour              shelf_A       15.7 mm sim  149.04 (0.786,0.659) yaw -136
+    line                     box_yard      23.6 mm sim   26.21 (0.429,0.336) yaw 1
+    nav2:bay_in to P-1       wall_S        23.7 mm sim   47.95 (0.153,0.108) yaw 71
+    nav2:detour              box_middle_2   24.2 mm sim  325.73 (1.510,0.593) yaw 164
+    nav2:out to clean_start  wall_S        24.6 mm sim   58.14 (0.153,0.109) yaw 71
+    nav2:bay_in to P-1       div_1         26.6 mm sim   44.10 (0.171,0.187) yaw 102
+    nav2:?                   wall_S        27.0 mm sim    1.73 (0.120,0.103) yaw 90
+    nav2:out to clean_start  div_1         27.4 mm sim   58.72 (0.161,0.142) yaw 84
+    nav2:pode3-114: base to E-1 shelf_A       34.0 mm sim  345.96 (0.824,0.659) yaw -165
+    line                     box_middle_2   34.1 mm sim  128.59 (1.531,0.603) yaw 1
+    nav2:yield to clean_yield pode1         36.6 mm sim   80.28 (0.643,0.544) yaw 0

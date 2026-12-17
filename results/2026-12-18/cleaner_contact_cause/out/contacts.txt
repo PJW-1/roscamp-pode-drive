@@ -1,0 +1,28 @@
+== shelf_SW: t 487.71..488.37 s (contact 52 samples, 487.71..488.37), min gap 0.0 mm, max depth 1.8 mm
+   deepest at 488.30: truth (0.7410,0.2856) yaw -97.6
+    body vertex (-0.076,-0.037) rear corner R
+   truth twist t 488.26 v +0.009 w -0.331
+   truth twist t 488.30 v +0.012 w -0.446
+   cmd_vel t 488.19 v -0.012 w -0.632
+   cmd_vel t 488.24 v -0.001 w -0.653
+   cmd_vel t 488.29 v +0.027 w -0.666
+   cmd_vel t 488.34 v +0.056 w -0.665
+   cmd_vel t 488.40 v +0.107 w -0.645
+   cmd_vel t 488.44 v +0.096 w -0.627
+   amcl t 488.13 (0.7448,0.2802) yaw -99.2  truth-at-same-t (0.7412,0.2876) yaw -93.4  d (+0.0037,-0.0074) dyaw -5.8
+   amcl t 488.34 (0.7417,0.2858) yaw -105.6  truth-at-same-t (0.7408,0.2847) yaw -99.0  d (+0.0008,+0.0011) dyaw -6.6
+t0 (first truth, wall clock): 1797511455.728
+== pode1: t 423.67..423.67 s (contact 1 samples, 423.67..423.67), min gap 0.0 mm, max depth 0.0 mm
+   deepest at 423.67: truth (0.7426,0.1685) yaw 142.3
+    obstacle corner in body at (+0.027,+0.056) side L
+   truth twist t 423.65 v +0.106 w -0.302
+   truth twist t 423.69 v +0.110 w -0.298
+   cmd_vel t 423.54 v +0.093 w -0.307
+   cmd_vel t 423.59 v +0.105 w -0.302
+   cmd_vel t 423.64 v +0.110 w -0.298
+   cmd_vel t 423.69 v +0.116 w -0.282
+   cmd_vel t 423.74 v +0.117 w -0.267
+   cmd_vel t 423.79 v +0.118 w -0.252
+   amcl t 423.39 (0.7809,0.1397) yaw 148.3  truth-at-same-t (0.7611,0.1553) yaw 147.3  d (+0.0198,-0.0156) dyaw +1.1
+   amcl t 423.80 (0.7503,0.1607) yaw 141.3  truth-at-same-t (0.7310,0.1777) yaw 140.3  d (+0.0193,-0.0170) dyaw +1.0
+t0 (first truth, wall clock): 1797514582.606
