@@ -44,10 +44,10 @@ class SilentWatch:
             self.emit("WARN", "ROBOT_IDLE", f"{m.phase} at {m.node}: no goal and nothing to "
                       "wait for", m.name)
 
-    # ---- 진척도 이벤트도 없는 로봇 경고 ----
-    def watch_silent(self, m, now: float, running: bool) -> None:
+    # ---- 진척도 이벤트도 없는 로봇 경고. 비상정지로 서 있는(estop) 동안은 세지 않는다(ES-09) ----
+    def watch_silent(self, m, now: float, running: bool, estop: bool) -> None:
         p, ep = self.params, m.watch.silent
-        if p.silent_limit_s <= 0 or not self._unattended(m, now, running):
+        if p.silent_limit_s <= 0 or estop or not self._unattended(m, now, running):
             ep.clear()
             return
         here = (m.x, m.y)

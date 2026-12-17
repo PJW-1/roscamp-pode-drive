@@ -56,9 +56,11 @@ class Calls:
         m.basket_check = on
         if on or not m.estop_stopped:
             return
-        # 비상정지 뒤 판단이 끝났다: 옛 목적지로 가지 않고 받은 길 끝 노드까지 간 뒤 대기 자리로 (ES-09, Critical 3)
+        # 비상정지 뒤 판단이 끝났다: 옛 목적지로 가지 않고 받은 길 끝 노드까지 간 뒤 대기 자리로 (ES-09, Critical 3).
+        # 판단을 기다린 동안은 물러나기 기다림으로 세지 않았으므로 지금부터 다시 잰다 (재검토 I-1)
         self._resume_route(m)
         m.estop_stopped = False
+        self._restart_avoid_waits(m, self._clock())
         if m.phase in (TO_WORK, TO_OUTBOUND, DOCKING):
             self._head_for(m, TO_PARK, None)
 
@@ -92,10 +94,7 @@ class Calls:
         now = self._clock()
         for m in self._robots.values():
             # 물러나기 · 뒤 비기 기다림은 정지 동안 세지 않는다: 풂 때부터 다시 잰다 (최종 리뷰 F3)
-            if m.avoid.retreat_since is not None:
-                m.avoid.retreat_since = now
-            if m.avoid.behind_since is not None:
-                m.avoid.behind_since = now
+            self._restart_avoid_waits(m, now)
             if not m.estop_stopped:
                 continue
             self._resume_route(m)  # 서 있는 동안 지나간 칸을 위치로 다시 맞춘다(통신 끊김 복구와 같다)

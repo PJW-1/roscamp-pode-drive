@@ -25,6 +25,7 @@ from test_zone_clean_route_legs import _routed
 from test_zone_cleaning import CLEANER_NAME, World, _blocked
 from test_zone_move_orders import ON, orders, waiting_at_the_queue_spot
 from test_zone_result_lost import isolations, lose, reports, sent_once
+from test_zone_silent import LIMIT, quiet_goal
 from test_zone_standby import world_with_a_busy_line
 from test_zone_yard_retreat import blocked_toward_work
 from zone_harness import Harness
@@ -226,6 +227,33 @@ def test_held_pode_raises_no_robot_idle():
     assert [robot(world, n).estop_stopped for n in ("pode2", "pode3")] == [True, True]
     idle = [e.robot for e in world.events[seen:] if e.code == "ROBOT_IDLE"]
     assert idle == [], "basket-check Podes after the release"
+
+
+def test_long_estop_raises_no_silent_stall():
+    """60 s 넘는 정지: 달리던 · 도킹하던 Pode가 서 있어도 SILENT_STALL을 내지 않는다(비상정지로 선 것이 확실하다).
+    풂 뒤 바구니 확인 대기 Pode도 판단 전까지 같다 (재검토 Minor, F2 뒤 드러남)."""
+    world, *_ = three_cases()
+    seen = len(world.events)
+    stop(world)
+    world.run(LIMIT + 5.0)
+    world.traffic.set_basket_check("pode2", True)
+    world.traffic.set_basket_check("pode3", True)
+    release(world)
+    world.run(LIMIT + 5.0)
+    assert [robot(world, n).estop_stopped for n in ("pode2", "pode3")] == [True, True]
+    assert [e.robot for e in world.events[seen:] if e.code == "SILENT_STALL"] == []
+
+
+def test_a_stuck_pode_still_raises_silent_stall_after_the_stop():
+    """대조: 정지 동안은 세지 않지만, 풂 뒤에도 goal을 쥔 채 나아가지 않는(붙잡히지 않은) Pode는 한 번 알린다."""
+    world = quiet_goal()
+    stop(world)
+    world.run(LIMIT + 5.0)
+    assert world.codes("pode2").count("SILENT_STALL") == 0
+    release(world)
+    assert not robot(world, "pode2").estop_stopped
+    world.run(LIMIT + 2.0)
+    assert world.codes("pode2").count("SILENT_STALL") == 1
 
 
 # ---- 막음 동안 호출 배정을 건드리지 않음 · 이름을 댄 새 호출은 ESTOP ----
@@ -463,6 +491,30 @@ def test_long_estop_while_backing_out_no_failure():
     assert world.run_until(lambda: world.result_of(call), 300.0)
     assert world.result_of(call).success and not world.problems
     assert "RETREAT_DONE" in world.codes("pode1")
+    assert not [c for c in world.codes("pode1") if c in ("GOAL_FAILED", "ROBOT_ISOLATED")]
+
+
+def test_backing_out_pode_in_basket_check_waits_for_the_decision():
+    """물러나던 Pode는 쉬는 자리 밖이라 풂 때 바구니 확인 대기에 든다(노드 RELEASE). 판단이 풂 뒤 60 s를 넘겨도
+    물러나기 기다림 한도로 GOAL_FAILED · 격리하지 않고, 판단 때부터 다시 잰다. 판단 뒤 물러나기를 마치고
+    대기 자리로 간다 (재검토 I-1, F3b)."""
+    world, call = blocked_toward_work(docked=False)
+    assert world.run_until(lambda: world.retreats("pode1"), 200.0)
+    m = robot(world, "pode1")
+    assert m.avoid.retreat_to and m.avoid.retreat_since is not None
+    seen = len(world.events)
+    stop(world)
+    world.run(10.0)
+    world.traffic.set_basket_check("pode1", True)
+    release(world)
+    world.run(world.params.blocked_timeout_s + 30.0)
+    failed = [e.code for e in world.events[seen:]
+              if e.robot == "pode1" and e.code in ("GOAL_FAILED", "ROBOT_ISOLATED")]
+    assert failed == [] and not m.health.fault and m.estop_stopped and m.basket_check
+    world.traffic.set_basket_check("pode1", False)
+    assert m.avoid.retreat_to and m.avoid.retreat_since == world.now
+    assert world.run_until(lambda: m.phase == "PARKED", 300.0)
+    assert "RETREAT_DONE" in world.codes("pode1") and not world.problems
     assert not [c for c in world.codes("pode1") if c in ("GOAL_FAILED", "ROBOT_ISOLATED")]
 
 

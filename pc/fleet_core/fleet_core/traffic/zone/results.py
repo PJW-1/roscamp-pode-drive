@@ -277,6 +277,18 @@ class Results:
     def _estop_excused(self, m) -> bool:
         return self._estop_hold or m.report.robot_state == ROBOT_ESTOP
 
+    # ---- 비상정지로 서 있는 로봇: 막음 · ESTOP 보고에 더해 정지 뒤 판단(바구니 확인) 전까지. 기다림 감시가 세지 않는다 ----
+    def _estop_waits(self, m) -> bool:
+        return self._estop_excused(m) or m.estop_stopped
+
+    # ---- 물러나기 · 뒤 비기 기다림을 지금부터 다시 잰다(비상정지 풂 · 정지 뒤 판단, ES-09) ----
+    @staticmethod
+    def _restart_avoid_waits(m, now: float) -> None:
+        if m.avoid.retreat_since is not None:
+            m.avoid.retreat_since = now
+        if m.avoid.behind_since is not None:
+            m.avoid.behind_since = now
+
     def _estop_forget(self, m) -> None:
         self._forget_goal(m)
         # 세지는 않지만 다시 보내기는 보통 재시도 간격을 둔다(막음 없이 ESTOP을 보고하는 로봇에 바로 다시 보내지 않게)
