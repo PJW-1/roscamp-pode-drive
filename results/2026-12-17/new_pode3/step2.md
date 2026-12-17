@@ -59,6 +59,9 @@
 ```bash
 # 로봇에서. 인자와 환경 변수는 원본 start.sh와 같다
 cd ~/ifp_1217_avoid
+# 관제와 함께(P-3). 서버 주소와 PEER_ROBOTS는 그날 쓰는 값으로
+DISCOVERY_SERVER=192.168.0.168:11811 AVOID=drive DOCK_STUB=1 PEER_ROBOTS=pode2,pode3 ./start.sh pode3 0.64 0.10 1.5708
+# 팀원이 낮에 혼자 회피를 볼 때 쓴 값(P-1)
 DISCOVERY_SERVER=192.168.0.15:11811 AVOID=drive DOCK_STUB=1 ./start.sh pode1 0.12 0.103 1.5708
 ./stop.sh
 ```
