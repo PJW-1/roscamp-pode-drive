@@ -144,6 +144,18 @@ def swapping(core, robot="r1"):
     return swap, seen + more
 
 
+def start(core, robot, goal=None, order=None):
+    """시작 상태 단언(브리프): robot이 교통 층에서 쓸 수 있고, goal이 있으면 그 goal이 지금 나가 있는 것
+    (로봇 goal은 교통 층의 goal id, 담기 · 교환은 팔 작업 층이 맡고 있음), order가 있으면 그 주문이 묶여 있음."""
+    assert core.traffic.available(robot), core.traffic.robot_view(robot)
+    if isinstance(goal, ARM_GOALS):
+        assert core.arm.holds(goal.goal_id), goal
+    elif goal is not None:
+        assert core.traffic.robot_view(robot)["goal_id"] == goal.goal_id, goal
+    if order is not None:
+        assert core.orchestrator.order_of(robot) == order
+
+
 def here(core, robot="r1"):
     v = core.traffic.robot_view(robot)
     return v["x"], v["y"]
@@ -152,11 +164,24 @@ def here(core, robot="r1"):
 # ---- 기록 · 재생 ----
 
 def test_set_estop_replays(tmp_path, monkeypatch):
-    core, now, lines, fill, _ = filling()
+    """브리프 차례: 값 모름 → 주문 · 운반 → 정지(버림 포함) → 결과 → 값 모름 → 해제를 기록 · 재생.
+
+    값 모름 동안은 goal이 나가지 않으므로 주문은 그때 올리고, 해제(False) 뒤에 묶여 운반된다.
+    버림(_drop_unsent_goals)은 정지 입력 안에서 같은 상태에 대해 하는 일이라 재생 결과가 구조상 같다.
+    다만 기록된 장면 가운데 goal이 `_out`에 남은 채 정지가 오는 것은 없다(d2 흐름에서는 입력 길로
+    goal이 남지 않고, 그런 비키기 장면은 하네스의 world.call이 기록되지 않아 재생할 수 없다).
+    """
+    core, now, lines = recorded({"r1": "P-1"})
+    start(core, "r1", order="")
     core.set_estop(None)
     assert core.traffic._estop_hold and core.orchestrator._estop_block
+    core.on_order_board("RUN", [O1])  # 값 모름 동안 들어온 주문: 묶이지도 움직이지도 않는다
+    out = ticks(core, 3, node="P-1")
+    assert not of(out, GOALS + ARM_GOALS) and core.orchestrator.order_of("r1") == ""
     core.set_estop(False)
     assert not core.traffic._estop_hold and not core.orchestrator._estop_block
+    fill, _ = until_goal(core, "r1", FillCmd)
+    start(core, "r1", fill, "O-001")
     # 정지: 담기 답을 기다리는 Pode를 정지에 걸고, 팔 답(ESTOP)으로 판단
     core.set_estop(True)
     out = ticks(core, 2)
@@ -173,6 +198,8 @@ def test_set_estop_replays(tmp_path, monkeypatch):
     assert len(rejected) == 3 and "estop" in rejected[0].detail
     assert not core.traffic._estop_hold and not core.orchestrator._estop_block
     entries = [json.loads(line) for line in lines[1:]]
+    ins = [e["in"] for e in entries if e.get("in") in ("set_estop", "on_order_board")]
+    assert ins[:3] == ["on_order_board", "set_estop", "on_order_board"]
     assert [e["args"] for e in entries if e.get("in") == "set_estop"] == [
         [None], [False], [True], [None], [False], ["yes"], [1], [0.0]]
     path = tmp_path / "run.jsonl"
@@ -220,6 +247,7 @@ def test_goal_made_then_stop_sends_nothing():
     world, made = yield_goal_made()
     core = world.manager
     assert [type(c).__name__ for c in made] == ["MoveOrderCmd"]
+    start(core, "pode2", made[0])  # 교통 층은 만든 goal을 이미 맡고 있다(아직 tick이 내보내지 않음)
     assert "HALL_YIELD" in codes(core._out)
     core.set_estop(True)
     assert not of(core._out, GOALS + ARM_GOALS)
@@ -243,6 +271,7 @@ def test_fill_made_then_stop_sends_nothing():
     core._step_robot("r1")
     [fill] = of(core._out, FillCmd)
     assert rec.asked == "fill"
+    start(core, "r1", fill, "O-001")
     core.set_estop(True)
     assert not of(core._out, GOALS + ARM_GOALS)
     out = core.tick()
@@ -255,6 +284,7 @@ def test_fill_made_then_stop_sends_nothing():
 def test_unknown_value_blocks_arm_goals():
     core, now, lines = recorded({"r1": "P-1"}, [O1])
     dock, _ = until_goal(core, "r1", DockCmd)
+    start(core, "r1", dock, "")
     core.set_estop(None)
     core.on_dock_result("r1", dock.goal_id, True)  # 값 모름 동안 작업대에 닿음: 묶이기는 한다
     rec = core.orchestrator._robots["r1"]
@@ -271,6 +301,7 @@ def test_unknown_value_blocks_arm_goals():
 def test_arrival_then_stop_and_stop_then_arrival(first):
     core, now, lines = recorded({"r1": "P-1"}, [O1])
     dock, _ = docking_out(core)
+    start(core, "r1", dock, "O-001")
     rec = core.orchestrator._robots["r1"]
     assert rec.outbound_goal is not None and rec.stage == ""
     mark = len(lines)
@@ -301,6 +332,7 @@ def test_estop_dock_and_arm_results_not_counted(kind, first):
         goal, seen = until_goal(core, "r1", FillCmd)
     else:
         goal, seen = swapping(core)
+    start(core, "r1", goal, "O-001")
 
     def result():
         if kind == "dock":
@@ -352,6 +384,7 @@ def time_out(core, now, node, settle=True):
 
 def test_lost_fill_by_real_timeout():
     core, now, lines, fill, _ = filling()
+    start(core, "r1", fill, "O-001")
     core.set_estop(True)
     out = time_out(core, now, "W")
     assert len(holds(out)) == 1 and not holds(out, "ARM_FAULT")
@@ -368,6 +401,7 @@ def test_lost_fill_by_real_timeout():
 def test_lost_swap_by_real_timeout():
     core, now, lines = recorded({"r1": "P-1"}, [O1])
     swap, _ = swapping(core)
+    start(core, "r1", swap, "O-001")
     core.set_estop(True)
     mark = len(lines)
     out = time_out(core, now, "O")
@@ -393,6 +427,7 @@ def after_hello(status):
 @pytest.mark.parametrize("reached", [True, False])
 def test_estop_restart_with_lost_arm_result(reached):
     core, now, lines, fill, seen = filling()
+    start(core, "r1", fill, "O-001")
     core.set_estop(True)
     out = time_out(core, now, "W")
     [held] = holds(out)
@@ -421,6 +456,8 @@ def test_release_pause_run_dispatches_unchecked_first():
     core, now, lines = recorded({"r1": "P-1", "r2": "P-2"}, [O1])
     fill, _ = until_goal(core, ("r1", "r2"), FillCmd)
     a, b = fill.robot, ({"r1", "r2"} - {fill.robot}).pop()
+    start(core, a, fill, "O-001")
+    start(core, b, order="")
     core.set_dispatch_gate({"estop"})
     core.set_estop(True)
     core.on_fill_result(fill.goal_id, False, {}, {}, "ESTOP")
@@ -500,6 +537,7 @@ def test_stop_on_lane_then_order_finishes(spot):
     assert arm.until(lambda: where(bot.x, bot.y), 120.0), spot
     m = core.traffic._robots["pode1"]
     assert m.goal is not None and m.dest == station
+    start(core, "pode1", order="o1" if station == "OUTBOUND" else "")
     bound = core.orchestrator.order_of("pode1") == "o1"
     # 출고 길(급행 차선)은 담은 주문이 묶여 있고, 작업대 길은 열린 호출을 받아 가는 중이라 묶이기 전(P1)
     assert bound is (station == "OUTBOUND")
@@ -522,7 +560,15 @@ def test_stop_on_lane_then_order_finishes(spot):
         core.on_report_applied("o1", "APPLIED")
     assert core.reinstate("pode1", "EMPTY", "checked") is True
     assert arm.until(lambda: arm.reports(SHIPPED), 400.0), "\n".join(world.log[-30:])
-    assert len(arm.reports(SHIPPED)) == 1 and not world.problems
+    assert len(arm.reports(SHIPPED)) == 1
+    # [다시 투입]한 Pode가 실제로 다시 일한다: 다음 주문이 이 Pode에 묶여 출고까지 간다
+    # (급행 자리는 o1이 [출고] 버튼 보고로 끝났으므로 이것이 Pode가 다시 움직였다는 근거다)
+    core.on_order_board("RUN", [OrderRecord("o2", {"red": 1})])
+    assert arm.until(lambda: core.orchestrator.order_of("pode1") == "o2", 300.0), \
+        "\n".join(world.log[-30:])
+    assert arm.until(lambda: arm.reports(SHIPPED, "o2"), 400.0), "\n".join(world.log[-30:])
+    [o2] = arm.reports(SHIPPED, "o2")
+    assert o2.robot == "pode1" and o2.placed == {"red": 1} and not world.problems
 
 
 @pytest.mark.parametrize("spot", sorted(V7_SPOTS))
@@ -534,6 +580,9 @@ def test_stop_on_lane_without_basket_check_finishes_the_call(spot):
     call = world.call(station, "pode1")
     bot = world.bots["pode1"]
     assert world.run_until(lambda: where(bot.x, bot.y), 60.0), spot
+    m = world.manager.traffic._robots["pode1"]
+    assert m.goal is not None and m.dispatch is not None and m.dispatch.goal_id == call
+    start(world.manager, "pode1", order="")
     world.manager.set_estop(True)
     world.run(3.0)
     assert world.manager.traffic._robots["pode1"].goal is None
@@ -551,6 +600,7 @@ def test_basket_check_must_come_before_release(check_first):
     core, now, lines = recorded({"r1": "P-1"}, [O1])
     leg, _ = until_goal(core, "r1", (MoveCmd, MoveOrderCmd),
                         lambda c: core.traffic.robot_view("r1")["destination"] == "OUTBOUND")
+    start(core, "r1", leg, "O-001")
     core.set_estop(True)
     m = core.traffic._robots["r1"]
     assert m.estop_stopped and m.goal is None
@@ -573,6 +623,7 @@ def test_basket_check_must_come_before_release(check_first):
 
 def test_hold_robots_includes_undecided():
     core, now, lines, fill, _ = filling()
+    start(core, "r1", fill, "O-001")
     assert core.hold_robots() == frozenset()
     core.set_estop(True)
     core.set_estop(None)
@@ -587,6 +638,7 @@ def test_hold_robots_includes_undecided():
 
 def test_switch_waits_reports_unsent_and_undecided():
     core, now, lines, fill, _ = filling()
+    start(core, "r1", fill, "O-001")
     assert core.switch_waits() == ""
     core.set_estop(True)
     assert core.switch_waits() == "estop hold waits for the arm answer on r1"
@@ -613,6 +665,7 @@ def test_judged_after_release_without_order_waits_for_reinstate():
     swap, _ = until_goal(core, "r1", SwapCmd)
     rec = core.orchestrator._robots["r1"]
     assert rec.order is None and rec.asked == "swap" and not swap.take_full
+    start(core, "r1", swap, "")
     core.set_estop(True)
     core.set_estop(None)
     assert core.hold_robots() == frozenset({"r1"})  # 주문이 없어도 판단 전
@@ -626,14 +679,17 @@ def test_judged_after_release_without_order_waits_for_reinstate():
     assert not inside(lines, "DispatchCmd", mark - 1)
     assert core.reinstate("r1", "NONE", "still unknown") is True
     assert not rec.estop_caught
-    ticks(core, 2, node="O")
+    out = ticks(core, 3, node="O")
     assert [c["station_id"] for c in inside(lines, "DispatchCmd", mark - 1)] == ["OUTBOUND"]
+    # 출고대에 선 채 빈 바구니를 받는다: 도크를 떠났다 다시 들어오지 않는다(리뷰 I1)
+    assert not of(out, GOALS, "r1") and len(of(out, SwapCmd, "r1")) == 1
 
 
 # ---- 리뷰 이월 5: 팔 답이 오지 않는 판단 전 Pode의 탈출 길 ----
 
 def test_confirm_clear_judges_an_undecided_stopped_pode():
     core, now, lines, fill, _ = filling()
+    start(core, "r1", fill, "O-001")
     core.set_estop(True)
     core.set_estop(None)
     core.set_basket_check("r1", True)

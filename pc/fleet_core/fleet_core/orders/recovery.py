@@ -167,9 +167,11 @@ class OrderRecovery:
 
         아는 로봇이고 basket이 EMPTY · NONE이면 기록한다. 그 밖은 무시(매니저가 먼저 거절).
         NONE이면 다음 step이 빈 바구니를 받으러 간다.
-        낼 수 있는 출력: ReleaseCmd. 확인 대기(`_checking`)였고 주문 쪽 일이 없는 Pode는 스테이션
-        붙잡기를 푼다. 작업대 · 출고대에서 정지 판단(`_judge_estop`)을 받은 Pode는 교통 층이 그 자리에
-        붙잡아 두므로, 풀지 않으면 [다시 투입](EMPTY) 뒤에도 새 호출을 받지 못하고 도크를 막는다(ES-09).
+        낼 수 있는 출력: ReleaseCmd. 확인 대기(`_checking`)였고 주문 쪽 일이 없으며 바구니가 EMPTY인
+        Pode는 스테이션 붙잡기를 푼다. 작업대 · 출고대에서 정지 판단(`_judge_estop`)을 받은 Pode는 교통 층이
+        그 자리에 붙잡아 두므로, 풀지 않으면 [다시 투입](EMPTY) 뒤에도 새 호출을 받지 못하고 도크를 막는다
+        (ES-09). NONE이면 풀지 않는다: 다음 step의 빈 바구니 받기(이름을 댄 출고 호출)가 붙잡기를 풀고,
+        출고대에 선 채라면 도크를 떠났다 다시 들어오지 않고 그 자리에서 교환한다.
         """
         from fleet_core.orders.orchestrator import EMPTY, NONE
 
@@ -181,7 +183,7 @@ class OrderRecovery:
             self._checking.discard(robot)  # 확인이 끝났으니 빈 바구니도 받으러 갈 수 있다(ES-09)
             idle = (rec.order is None and rec.stage == "" and rec.outbound_goal is None
                     and not rec.asked and robot not in self._manual)
-            if checking and idle:
+            if checking and idle and basket == EMPTY:
                 self._out.append(ReleaseCmd(robot))
 
     # ---- 떨어진 보류의 버튼 (설계 5-1 표, 5-2 4 · 9번) ----
