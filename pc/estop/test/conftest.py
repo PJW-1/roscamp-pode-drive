@@ -25,3 +25,37 @@ def make_core(tmp_path):
                          log=log or (lambda msg: None))
         return core, published
     return make
+
+
+def _serve_released(make_core, read_timeout_s=3.0):
+    """해제된 상태의 core로 서버를 127.0.0.1:0에 띄운다. (core, published, server, thread)"""
+    import threading
+
+    from estop.http_api import make_http_server
+    core, published = make_core()
+    core.start()
+    reply = core.release("setup", core.value.stamp_ns)
+    assert reply.accepted
+    server = make_http_server(core, "127.0.0.1", 0, read_timeout_s)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return core, published, server, thread
+
+
+@pytest.fixture
+def served(make_core):
+    from estop.http_api import close_http_server
+    core, published, server, thread = _serve_released(make_core)
+    yield core, published, server.server_address[1]
+    close_http_server(server)
+    thread.join(5)
+
+
+@pytest.fixture
+def served_stopped(make_core):
+    from estop.http_api import close_http_server
+    core, published, server, thread = _serve_released(make_core)
+    core.request_stop("ADMIN")
+    yield core, published, server.server_address[1]
+    close_http_server(server)
+    thread.join(5)
