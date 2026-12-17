@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IFP 관제</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="../common/base.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- 시험 모드 띠 (7회차 C-15): 글은 app.js가 words.js에서 넣음 -->
+<div id="test-banner" class="test-banner" hidden></div>
 <header class="top">
   <div class="brand"><span class="logo"></span><span class="brand-name">IFP 관제</span></div>
   <nav class="menu">
-    <span class="m-on">현황</span><span class="m-off">주문 관리</span><span class="m-off">로봇</span><span class="m-off">재고</span><span class="m-off">이력</span>
+    <span id="m-status" class="m-on">현황</span><span id="m-test" class="m-off m-tab" hidden></span><span class="m-off">주문 관리</span><span class="m-off">로봇</span><span class="m-off">재고</span><span class="m-off">이력</span>
   </nav>
   <div class="top-right">
     <span id="conn" class="conn wait"><i class="dot"></i><span id="conn-text">연결 중</span></span>
@@ -20,6 +23,9 @@
     <span id="run-mode-badge" class="mode" hidden><i class="dot"></i><span id="run-mode-badge-text"></span></span>
     <span id="run-mode-error" class="mode bad" hidden></span>
     <button id="run-mode" class="btn-pause" type="button" disabled>서비스 정지</button>
+    <!-- 운영 모드 전환 버튼 · 보내기 실패 글: app.js가 state.js modeButtons로 채움 -->
+    <span id="mode-switch" class="mode-switch"></span>
+    <span id="mode-switch-error" class="mode bad" hidden></span>
     <button class="btn-stop" type="button" disabled>비상정지</button>
   </div>
 </header>
@@ -29,7 +35,19 @@
     <div id="alerts"></div>
     <div class="stock-box"><div id="stock" class="stock"></div><button id="stock-out" class="stock-btn" type="button" hidden></button></div>
   </aside>
-  <section class="main">
+  <!-- 시험 화면 (7회차 C-15 TM-13): "시험" 메뉴를 누르면 현황 대신 보임. 글은 app.js가 words.js에서 넣음 -->
+  <section id="test-view" class="main" hidden>
+    <h2 id="test-title" class="sec"></h2>
+    <table class="test-table"><thead><tr id="test-cols"></tr></thead><tbody id="test-rows"></tbody></table>
+  </section>
+  <section id="status-view" class="main">
+    <!-- 운영 모드 전환 중 칸 (마감 칸과 같은 모양): 전환이 있을 때만 보임 -->
+    <div id="switch-box" hidden>
+      <h2 id="switch-title" class="sec"></h2>
+      <div id="switch-panel" class="close-panel switch-panel"></div>
+    </div>
+    <h2 class="sec">재고 마감</h2>
+    <div id="close-panel" class="close-panel"></div>
     <h2 class="sec">로봇 상태</h2>
     <div id="robots" class="robots"></div>
     <h2 class="sec">주문 진행</h2>
@@ -48,6 +66,43 @@
   <div class="dlg-btns">
     <button id="dlg-cancel" type="button">취소</button>
     <button id="dlg-send" type="button" disabled>보내기</button>
+  </div>
+</dialog>
+<!-- 시험 화면 확인 창: 대상 · 지금 값 → 바꿀 값. 항목 · 값 칸은 누른 버튼과 키 규칙에 따라 보임 -->
+<dialog id="tf" class="dlg">
+  <h2 id="tf-title" class="dlg-title"></h2>
+  <p id="tf-head" class="dlg-head"></p>
+  <label id="tf-key-box" class="dlg-head"><span id="tf-key-text"></span> <select id="tf-key"></select></label>
+  <label id="tf-value-box" class="dlg-head"><span id="tf-value-text"></span> <input id="tf-value" type="text" maxlength="200"><select id="tf-value-pick"></select></label>
+  <p id="tf-preview" class="dlg-preview"></p>
+  <p id="tf-error" class="dlg-error" hidden></p>
+  <div class="dlg-btns">
+    <button id="tf-cancel" type="button"></button>
+    <button id="tf-send" type="button"></button>
+  </div>
+</dialog>
+<!-- 마감 확정이 열린 알림에 막혔을 때: 알림마다 처리 사유를 고르는 창 -->
+<dialog id="ab" class="dlg">
+  <h2 id="ab-title" class="dlg-title"></h2>
+  <p id="ab-head" class="dlg-head"></p>
+  <p id="ab-intro" class="dlg-preview"></p>
+  <label class="dlg-head"><span id="ab-stage-text"></span> <select id="ab-stage"></select></label>
+  <label class="dlg-head"><span id="ab-note-text"></span> <input id="ab-note" type="text" maxlength="200"></label>
+  <label class="dlg-check"><input id="ab-check" type="checkbox"> <span id="ab-check-text"></span></label>
+  <p id="ab-error" class="dlg-error" hidden></p>
+  <div class="dlg-btns">
+    <button id="ab-cancel" type="button"></button>
+    <button id="ab-send" type="button"></button>
+  </div>
+</dialog>
+<dialog id="cl-alerts" class="dlg dlg-wide">
+  <h2 class="dlg-title">처리할 알림</h2>
+  <p class="dlg-head">확정하려면 아래 알림을 어떻게 처리할지 골라 주세요. 알림을 처리해도 재고는 바뀌지 않습니다.</p>
+  <div id="cl-alert-rows" class="cl-alert-rows"></div>
+  <p id="cl-alert-error" class="dlg-error" hidden></p>
+  <div class="dlg-btns">
+    <button id="cl-alert-cancel" type="button">닫기</button>
+    <button id="cl-alert-send" type="button" disabled>확정</button>
   </div>
 </dialog>
 <!-- 재고 반출 창 (C-03 PR ②): 글은 app.js가 words.js에서 넣음 -->

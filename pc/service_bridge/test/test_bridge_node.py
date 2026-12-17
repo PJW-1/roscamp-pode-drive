@@ -18,7 +18,7 @@ from fleet_interfaces.srv import (  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy  # noqa: E402
-from service_bridge.core.db import make_pool  # noqa: E402
+from service_bridge.core.db import DbBundle, DbHolder, make_pool  # noqa: E402
 from service_bridge.ros.bridge_node import BridgeNode  # noqa: E402
 from service_bridge.tools.trips import insert_trip  # noqa: E402
 
@@ -193,3 +193,100 @@ def test_no_servers_until_db_ready(spin):
         assert "/bridge/hello" not in services
     finally:
         dead.close(timeout=1.0)
+
+
+# ---- /system/mode 다시 내기 (TM-04, 설계 3-2) ----
+def test_publish_mode_sends_current_mode(spin, pool, pool2):
+    db = DbHolder.fixed(pool, pool, pool.conninfo)
+    bridge = BridgeNode(db, parameter_overrides=_mode("NORMAL"))
+    peer = rclpy.create_node("bridge_test_mode_peer")
+    modes = []
+    qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                     durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    peer.create_subscription(SystemMode, "/system/mode", lambda m: modes.append(m.mode), qos)
+    spin(bridge, peer)
+    deadline = time.monotonic() + 5
+    while modes != ["NORMAL"] and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert modes == ["NORMAL"] and bridge.mode == "NORMAL"
+    db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))
+    assert bridge.mode == "TEST"
+    bridge.publish_mode()
+    bridge.publish_mode()  # 같은 값이어도 낸다(P3)
+    deadline = time.monotonic() + 5
+    while len(modes) < 3 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert modes == ["NORMAL", "TEST", "TEST"]
+
+
+def test_bridge_node_takes_holder_and_starts_it(ros, test_db, test_db2):
+    from conftest import _dsn
+    db = DbHolder({"NORMAL": _dsn(test_db), "TEST": _dsn(test_db2)})
+    bridge = BridgeNode(db, parameter_overrides=_mode("TEST"))
+    try:
+        assert (db.current().gen, db.current().mode, db.current().bundle.dsn) == (
+            1, "TEST", _dsn(test_db2))
+        assert bridge.mode == "TEST"
+    finally:
+        bridge.destroy_node()
+        db.current().bundle.close()
+
+
+# ---- 모드 전환: fleet MODE_SWITCHED를 전환기에 알림, 절차 타이머 (7회차 C-15 TM-03) ----
+class _FakeSwitcher:
+    def __init__(self):
+        self.seen = []
+        self.steps = 0
+
+    def on_mode_switched(self, mode, epoch):
+        self.seen.append((mode, epoch))
+
+    def step(self):
+        self.steps += 1
+
+
+def test_report_event_mode_switched_reaches_switcher(spin, pool, conn, seeded):
+    bridge = BridgeNode(pool, parameter_overrides=_mode("NORMAL"))
+    sw = _FakeSwitcher()
+    bridge.attach_switcher(sw)
+    peer = rclpy.create_node("bridge_test_peer")
+    spin(bridge, peer)
+    client = peer.create_client(ReportEvent, "/bridge/report_event")
+    req = ReportEvent.Request(event_id="E-MS", level="INFO", source="fleet", code="MODE_SWITCHED",
+                              robot_id="", detail="mode=TEST epoch=5 open_trips=0 offline=")
+    assert _call(client, req).accepted is True
+    assert sw.seen == [("TEST", 5)]
+    # 다른 사건은 전환기에 가지 않음
+    other = ReportEvent.Request(event_id="E-2", level="ERROR", source="pode1", code="SWAP_FAILED",
+                                robot_id="pode1", detail="arm_ship: GRIPPER")
+    assert _call(client, other).accepted is True
+    assert sw.seen == [("TEST", 5)]
+    # 절차 타이머(1초)가 step을 부름
+    deadline = time.monotonic() + 5
+    while sw.steps < 2 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert sw.steps >= 2
+    # central을 못 받았으니 정지 반영도, 다시 맞춤도 아님
+    assert bridge.pause_applied() is False
+    bridge.arm_central(time.monotonic())
+    assert bridge.central_resynced() is False
+
+
+def test_build_wires_switcher_ports(ros, pool):
+    from service_bridge.core.mode_switch import ModeSwitcher
+    from service_bridge.main import build
+    node, app = build(DbHolder.fixed(pool, pool, pool.conninfo), parameter_overrides=_mode("NORMAL"))
+    try:
+        sw = app.state.switcher
+        assert isinstance(sw, ModeSwitcher)
+        p = sw._ports
+        assert p.pause_applied == node.pause_applied and p.wake_run_mode == node.wake_run_mode
+        assert p.publish_mode == node.publish_mode and p.arm_central == node.arm_central
+        assert p.central_resynced == node.central_resynced
+        assert p.forget_backoff == node.forget_backoff
+        ws = app.state.web_switch
+        assert (p.stop_listener, p.start_listener, p.reset_screens) == (
+            ws.stop_listener, ws.start_listener, ws.reset_screens)
+        assert node._switcher is sw
+    finally:
+        node.destroy_node()

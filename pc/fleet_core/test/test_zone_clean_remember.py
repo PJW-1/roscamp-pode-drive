@@ -1,0 +1,316 @@
+"""clean_avoid_remember: 바퀴 끝에 다시 보낸 구간이 물체에 또 막히면 기억하고, 다음 바퀴부터 줄에서 잘라 낸다.
+
+장면은 test_zone_clean_avoid의 것: 가장 긴 줄(줄 k) 시작에서 0.30 m 앞의 상자. 로봇 자리는 시험이 정한다.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+
+import pytest
+
+from fleet_core.common.params import load_params
+from fleet_core.traffic.zone.clean_remember import Kept
+from fleet_core.traffic.zone.cleaning import DETOUR, LINE, LINES, Detour, Leg
+from test_zone_clean_avoid import _box, _feed, _retry_ready
+from test_zone_cleaning import CLEANER_NAME, World
+
+CODE = "CLEAN_AVOID_REMEMBER"
+
+
+def _world(on=True, starts=None, **over):
+    return World(starts, params=replace(load_params(), clean_avoid=True, clean_avoid_remember=on, **over))
+
+
+def _details(w, code=CODE):
+    return [e.detail for e in w.events(code)]
+
+
+def _blocked_again(w):
+    """다시 시도 줄의 시작에 섰는데 상자가 그대로 있다."""
+    k, a, b, rect, idx = _retry_ready(w)
+    assert not w.job.avoid_kept and not _details(w)  # 처음 건너뛸 때는 기억하지 않는다
+    w.pos[CLEANER_NAME] = w.job.avoid_retry[idx][1]
+    w.state[CLEANER_NAME] = "MOVING"
+    _feed(w, [rect])
+    w.step()
+    assert w.events("CLEAN_SKIPPED")
+    return k, a, b, rect
+
+
+def _idle(w):
+    """가던 goal을 거두고 줄 단계에서 아무것도 안 하는 상태로 둔다."""
+    w.t._cancel_goal(w.t._robots[CLEANER_NAME])
+    w.job.goal_id = w.job.leg = w.job.detour = None
+    w.state[CLEANER_NAME] = "IDLE"
+
+
+def _next_lap(w, rects, *lines):
+    """다음 바퀴를 시작하고 lines만 남긴다. 로봇은 첫 줄 시작에 선다."""
+    _idle(w)
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    w.t._clean_carry_lap(m, job, w.now)
+    job.stage, job.queue = LINES, list(lines)
+    w.pos[CLEANER_NAME] = w.t._clean_plan.lines[lines[0]][0]
+    w.out += w.t.take_output()
+    n = len(w.out)
+    if rects is not None:
+        _feed(w, rects)
+    w.step()
+    return w.out[n:]
+
+
+def _codes(out):
+    return [o.code for o in out if hasattr(o, "code")]
+
+
+# ---- 스위치 ----
+def test_off_by_default_and_needs_clean_avoid():
+    assert load_params().clean_avoid_remember is False
+    with pytest.raises(ValueError, match="clean_avoid"):
+        replace(load_params(), clean_avoid=False, clean_avoid_remember=True)
+
+
+# ---- 기억하는 때 ----
+def test_a_retried_part_blocked_by_the_object_again_is_remembered():
+    w = _world()
+    k, a, b, _ = _blocked_again(w)
+    (kept,) = w.job.avoid_kept[k]
+    assert kept.s0 < 0.30 < kept.s1 and kept.hits
+    (note,) = _details(w)
+    assert note.startswith(f"line {k} (") and "remembers it" in note
+
+
+def test_off_remembers_nothing():
+    w = _world(on=False)
+    _blocked_again(w)
+    assert not w.job.avoid_kept and not _details(w)
+
+
+def test_a_retried_part_that_gets_cleaned_is_not_remembered():
+    w = _world()
+    *_, idx = _retry_ready(w)
+    line = w.moves("follow_path")[-1]
+    w.pos[CLEANER_NAME] = (line.x, line.y)
+    _feed(w, [])  # 상자를 치웠다
+    w.step()
+    w.finish(line.goal_id)
+    assert idx in w.job.done and not w.events("CLEAN_SKIPPED")
+    assert not w.job.avoid_kept and not _details(w)
+
+
+def test_a_retried_part_given_up_for_a_transport_is_not_remembered():
+    w = _world()
+    *_, idx = _retry_ready(w)
+    m = w.t._robots[CLEANER_NAME]
+    for _ in range(w.params.clean_defer_limit + 1):
+        w.t._clean_defer(m, w.job, idx, "Q1 is held by pode1")
+    w.out += w.t.take_output()
+    assert w.events("CLEAN_SKIPPED") and not w.job.avoid_kept
+
+
+def test_lethal_cells_around_another_robot_are_not_remembered():
+    w = _world(starts={CLEANER_NAME: "P-1", "pode1": "P-3"})
+    k, a, b, rect, idx = _retry_ready(w)
+    w.pos["pode1"] = w.at(a, b, 0.30)  # 상자 자리의 칸은 이제 그 로봇의 몸이다
+    w.report("pode1")
+    w.pos[CLEANER_NAME] = w.job.avoid_retry[idx][1]
+    _feed(w, [rect])
+    w.step()
+    assert not w.job.avoid_kept
+
+
+def _retry_leg_fails(w, k, seg, obstacle=None):
+    """줄 k의 seg를 다시 보내러 가는 다리가 실패했다. 로봇은 출발점에 서 있다."""
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    _idle(w)
+    idx = len(job.segs)
+    job.segs.append(seg)
+    job.avoid_retry[idx] = (k, *seg)
+    w.pos[CLEANER_NAME] = w.t._clean_plan.start
+    w.report(obstacle=obstacle)
+    job.detour = Detour(idx, seg[0], seg[0], 0.0, 0.0, avoid=True, hit=(0.0, 0.0))
+    assert w.t._avoid_failed(m, job, Leg(DETOUR, "x", tuple(seg), (), None, idx), "NAV_ABORTED")
+    w.out += w.t.take_output()
+
+
+def test_a_failed_go_around_remembers_only_where_the_object_is():
+    # 길을 무엇이 닫았는지 모르면(주차한 운반 로봇일 수 있다) 물체가 걸린 부분만 기억한다
+    w = _world(clean_nav2_avoid=True)
+    k, a, b, _ = w.to_line()
+    _feed(w, [_box(w.at(a, b, 0.30))])
+    _retry_leg_fails(w, k, (w.at(a, b, 0.05), b))
+    (kept,) = w.job.avoid_kept[k]
+    assert 0.10 < kept.s0 < 0.26 and 0.34 < kept.s1 < 0.50
+
+
+def test_a_failed_go_around_to_a_part_without_the_object_is_not_remembered():
+    w = _world(clean_nav2_avoid=True)
+    k, a, b, _ = w.to_line()
+    _feed(w, [_box(w.at(a, b, 0.10))])
+    _retry_leg_fails(w, k, (w.at(a, b, 0.40), b))
+    assert w.events("CLEAN_SKIPPED") and not w.job.avoid_kept
+
+
+def test_a_go_around_stopped_beside_a_seen_object_does_not_remember_a_part_without_it():
+    # 눈앞의 물체만으로는 길이 있고 주차한 운반 로봇이 함께 닫았을 수 있다
+    w = _world(clean_nav2_avoid=True)
+    k, a, b, _ = w.to_line()
+    c = w.at(a, b, 0.10)
+    _feed(w, [_box(c)])
+    _retry_leg_fails(w, k, (w.at(a, b, 0.40), b), obstacle=(*c, "unknown"))
+    assert w.events("CLEAN_SKIPPED") and not w.job.avoid_kept
+
+
+def test_the_remembered_ends_are_clear_of_the_object():
+    w = _world()
+    k, a, b, rect = _blocked_again(w)
+    m, (kept,) = w.t._robots[CLEANER_NAME], w.job.avoid_kept[k]
+    reach = w.params.footprint_radius_m + w.params.clean_avoid_margin_m
+    for s in (kept.s0, kept.s1):
+        assert w.t._avoid_lethal(m, w.t._avoid_map(m), w.at(a, b, s), reach) is None
+
+
+# ---- 자르기 ----
+def _split(w, k, kept, seg=None):
+    w.job.avoid_kept = {k: [Kept(*g, ((0.0, 0.0),)) for g in kept]}
+    return w.t._kept_split(w.job, seg or w.t._clean_plan.lines[k])
+
+
+def test_a_line_is_split_around_the_remembered_parts():
+    w = _world()
+    k = max(range(14), key=lambda i: math.dist(*w.t._clean_plan.lines[i]))
+    a, b = w.t._clean_plan.lines[k]
+    span = math.dist(a, b)
+
+    def lengths(parts):
+        return [pytest.approx((math.dist(a, p), math.dist(a, q))) for p, q in parts]
+
+    assert _split(w, k, []) == ([(a, b)], [])
+    parts, gone = _split(w, k, [(0.2, 0.3)])
+    assert [(0.0, 0.2), (0.3, span)] == lengths(parts) and [(0.2, 0.3)] == lengths(gone)
+    assert [(0.0, 0.1), (0.2, 0.3), (0.4, span)] == lengths(_split(w, k, [(0.1, 0.2), (0.3, 0.4)])[0])
+    assert [(0.3, span)] == lengths(_split(w, k, [(0.0, 0.3)])[0])
+    assert [(0.0, 0.3)] == lengths(_split(w, k, [(0.3, span)])[0])
+    assert _split(w, k, [(0.0, span)])[0] == []
+    part = (w.at(a, b, 0.25), b)  # 줄의 일부(지난 바퀴의 빈틈 등)도 같은 줄로 본다
+    assert [(0.3, span)] == lengths(_split(w, k, [(0.2, 0.3)], part)[0])
+    other = w.t._clean_plan.lines[k - 1]
+    assert _split(w, k, [(0.0, span)], other) == ([other], [])
+
+
+# ---- 다음 바퀴 ----
+def test_the_next_lap_stops_short_of_the_part_and_goes_on_beyond_it():
+    w = _world()
+    k, a, b, rect = _blocked_again(w)
+    (kept,) = w.job.avoid_kept[k]
+    out = _next_lap(w, [rect], k)
+    first = w.moves("follow_path")[-1]
+    assert w.job.leg.kind == LINE and math.dist(a, (first.x, first.y)) == pytest.approx(kept.s0)
+    assert any("skips the remembered part in lap 2" in d for d in _details(w)) and "CLEAN_AVOID_STOP" not in _codes(out)
+    # 앞부분을 다 닦을 때까지 멈추지 않는다
+    n = len(w.out)
+    for s in (kept.s0 / 2, kept.s0):
+        w.pos[CLEANER_NAME] = w.at(a, b, s)
+        _feed(w, [rect])
+        w.step()
+    w.finish(first.goal_id)
+    _feed(w, [rect])
+    w.step()
+    # 구간 끝까지는 지금 우회(Nav2 goal 하나)로 간다
+    nav = w.moves("nav_goal")[-1]
+    assert w.job.leg.kind == DETOUR and math.dist(a, (nav.x, nav.y)) == pytest.approx(kept.s1, abs=0.03)
+    w.pos[CLEANER_NAME] = (nav.x, nav.y)
+    _feed(w, [rect])
+    w.step()
+    w.finish(nav.goal_id)
+    _feed(w, [rect])
+    w.step()
+    rest = w.moves("follow_path")[-1]
+    assert w.job.leg.kind == LINE and (rest.x, rest.y) == pytest.approx(b)
+    w.pos[CLEANER_NAME] = b
+    _feed(w, [rect])
+    w.step()
+    w.finish(rest.goal_id)
+    w.step()
+    assert not {"CLEAN_AVOID_STOP", "CLEAN_AVOID_RETRY", "CLEAN_AVOID_GAP"} & set(_codes(w.out[n:]))
+
+
+def test_the_part_is_crossed_by_a_goal_even_without_a_costmap():
+    w = _world(clean_nav2_avoid=True)
+    k, a, b, _ = w.to_line()
+    kept = Kept(0.1, 0.45, (w.at(a, b, 0.30),))
+    w.job.avoid_kept = {k: [kept]}
+    w.now += w.params.clean_avoid_map_age_s + 1.0  # 비용 지도가 낡았다
+    _next_lap(w, None, k)
+    first = w.moves("follow_path")[-1]
+    w.pos[CLEANER_NAME] = (first.x, first.y)
+    w.step()
+    w.finish(first.goal_id)
+    w.step()
+    nav = w.moves("nav_goal")[-1]
+    assert w.job.leg.kind == DETOUR and math.dist(a, (nav.x, nav.y)) == pytest.approx(kept.s1)
+
+
+def test_a_line_wholly_inside_is_left_out():
+    w = _world()
+    k, a, b, rect = _blocked_again(w)
+    w.job.avoid_kept = {k: [Kept(0.0, math.dist(a, b), (w.at(a, b, 0.30),))]}
+    other = next(i for i in range(14) if i != k)
+    _next_lap(w, [rect], k, other)
+    assert w.job.leg.line == other and k not in w.job.queue
+
+
+def test_a_refused_strip_gives_the_rest_up_without_going_to_the_object():
+    w = _world()
+    k, a, b, rect = _blocked_again(w)
+    w.t._strip_refusal = lambda strip, half: "the detour strip touches the keepout"
+    _next_lap(w, [rect], k)
+    first = w.moves("follow_path")[-1]
+    w.pos[CLEANER_NAME] = (first.x, first.y)
+    w.step()
+    n = len(w.out)
+    w.finish(first.goal_id)
+    _feed(w, [rect])
+    w.step()
+    codes = _codes(w.out[n:])
+    assert "CLEAN_AVOID_STOP" not in codes and codes.count("CLEAN_AVOID_GAP") == 1
+
+
+def test_a_skipped_rest_comes_back_as_its_own_line():
+    w = _world()
+    k, *_, rect = _blocked_again(w)
+    _next_lap(w, [rect], k)
+    (rest,) = w.job.queue
+    assert rest >= 14 and w.t._avoid_line_no(w.job, rest) == k
+    _idle(w)
+    w.job.skipped, w.job.gaps = [rest], []
+    w.t._clean_carry_lap(w.t._robots[CLEANER_NAME], w.job, w.now)
+    assert len(w.job.segs) == 14 and w.job.queue[0] == k
+
+
+def test_a_skipped_rest_of_a_gap_line_keeps_its_own_interval():
+    # 지난 바퀴에서 넘어온 빈틈 줄은 계획 줄과 달리 다시 만들 수 없다: 포기한 뒷부분 그대로 넘긴다
+    w = _world()
+    k = max(range(14), key=lambda i: math.dist(*w.t._clean_plan.lines[i]))
+    a, b = w.t._clean_plan.lines[k]
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    job.segs = [*w.t._clean_plan.lines, (a, b)]
+    job.queue, job.waiting = [14], []
+    job.avoid_kept, job.avoid_cut_due = {k: [Kept(0.2, 0.3, (w.at(a, b, 0.25),))]}, True
+    w.t._avoid_cut(m, job)
+    front, rest = job.queue
+    back = job.segs[rest]
+    job.done, job.skipped, job.gaps = [front], [rest], []
+    w.t._clean_carry_lap(m, job, w.now)
+    assert job.segs[14:] == [back]
+
+
+# ---- 잊기 ----
+def test_a_reinstated_cleaner_forgets():
+    w = _world()
+    k, *_ = _blocked_again(w)
+    assert w.job.avoid_kept
+    assert w.t.confirm_clear(CLEANER_NAME, list(w.t.grants.held_by(CLEANER_NAME)), "시험") is not None
+    assert w.t.reinstate(CLEANER_NAME), w.t.reinstate_refusal(CLEANER_NAME)
+    assert not w.job.avoid_kept

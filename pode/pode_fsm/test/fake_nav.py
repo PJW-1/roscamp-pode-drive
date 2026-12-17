@@ -47,6 +47,7 @@ class FakeNav(Node):
         self.cancels = []  # 시각
         self.speed_log = []  # (시각, 선속도)
         self.obstacle: tuple[float, float] | None = None
+        self.no_path = None  # 불러서 참이면 NavigateToPose가 길이 없어 서 있다
         self.backups = []  # (시각, 거리, 속도)
         self.backup_ends = []  # (outcome, error_code)
         self.clears = []  # 시각
@@ -320,6 +321,8 @@ class FakeNav(Node):
             self.current = None
 
     def _blocked(self) -> bool:
+        if self.navigating and self.no_path is not None and self.no_path():
+            return True
         if self.obstacle is None:
             return False
         ox, oy = self.obstacle

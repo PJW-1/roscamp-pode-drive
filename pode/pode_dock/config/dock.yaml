@@ -7,14 +7,14 @@
     # ---- 도크와 마커 ----
     # dock_id와 마커 ID의 짝. 예: ["WORK:1", "OUTBOUND:3"]
     # 비어 있거나 목록에 없는 dock_id면 ID 1 · 2 · 3 중 가장 정면의 마커를 쓴다(R3).
-    # TODO(5.1): 도크별 마커 배치표가 정해지면 채운다
-    dock_markers: []
+    # 관제 지도 표(fleet_map_v7 dock_markers)와 같은 짝. 다른 칸 마커로 들어가지 않게 한다
+    dock_markers: ["WORK:1", "OUTBOUND:3", "P-1:2", "P-2:2", "P-3:2"]
     marker_length_m: 0.05
 
     # ---- 목표 거리와 허용 오차 ----
     target_forward_side_m: 0.10      # ID 1 측면 도킹 다가가기 끝 거리
     target_forward_park_m: 0.15      # ID 2 주차 목표 거리
-    approach_forward_front_m: 0.10   # ID 3 전면 주차에서 옆 위치를 재는 거리
+    approach_forward_front_m: 0.13   # ID 3 정면 도킹에서 옆 위치를 재는 거리
     target_forward_front_m: 0.18     # ID 3 전면 주차 끝 거리
     front_side_skip_tol_m: 0.005     # ID 3 옆 이동 건너뛰기
     forward_tol_m: 0.005

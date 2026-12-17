@@ -26,6 +26,9 @@ class CentralWatch:
         self._boot_id: str | None = None
         self._state = ""
         self._at: float | None = None
+        # 모드 전환 ⑥ (7회차 C-15 TM-03, 설계 3-3 (다)): arm(T)의 T와 T 뒤에 본 SYNCING의 boot_id
+        self._armed_at: float | None = None
+        self._synced_boot: str | None = None
 
     def on_state(self, boot_id: str, state: str, now: float) -> str | None:
         """받은 값을 둔다. boot_id가 바뀌었으면 옛 boot_id를 돌려준다.
@@ -33,7 +36,24 @@ class CentralWatch:
         with self._lock:
             old = self._boot_id
             self._boot_id, self._state, self._at = boot_id, state, now
+            if state == "SYNCING" and self._armed_at is not None and now >= self._armed_at:
+                self._synced_boot = boot_id
         return old if old is not None and old != boot_id else None
+
+    # ---- 모드 전환 ⑥ central 완료 판정 (설계 3-3 (다)) ----
+    def arm(self, t: float) -> None:
+        """전환 ⑥의 T(/system/mode 발행 직전)를 적는다. 앞 전환에서 본 SYNCING은 지운다.
+        브리지가 /system/mode를 내는 쪽이라 T 앞의 SYNCING은 이번 전환 것이 아니다."""
+        with self._lock:
+            self._armed_at = t
+            self._synced_boot = None
+
+    def resynced(self, now: float) -> bool:
+        """T 뒤에 SYNCING을 본 boot_id가 지금 신선한 RUNNING인가(central이 새 모드로 다시 맞춤)."""
+        with self._lock:
+            sync, boot, state, at = self._synced_boot, self._boot_id, self._state, self._at
+        return (sync is not None and boot == sync and state == "RUNNING"
+                and at is not None and now - at <= STALE_SEC)
 
     def current_boot_id(self) -> str | None:
         """마지막으로 받은 boot_id (아직 없으면 None)."""
