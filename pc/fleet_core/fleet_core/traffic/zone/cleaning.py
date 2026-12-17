@@ -1071,6 +1071,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         elif self.params.clean_hold_check != ALL or leaving:
             held = self.grants.node_holder
             leg = replace(leg, nodes=tuple(n for n in leg.nodes if held(n) in ("", m.name)))
+        elif self.params.clean_no_prewait:
+            leg = replace(leg, nodes=tuple(n for n in leg.nodes if not self._left_behind(n)))
         return leg, self._clean_take(m, leg)
 
     # ---- 겹침 검사: 막힌 구역, 남이 쥔 지점, 남의 자리와 base ----
@@ -1380,6 +1382,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         clear = self._clear_of(m, other)
         if job.goal_id is None and clear:
             return True
+        if clear and self._leave_reserved(m, job, other, why):
+            return True
         line = job.leg.line if job.leg is not None and job.leg.kind == LINE else -1
         if job.goal_id is not None:
             self._clean_cancel(m, job)
@@ -1496,7 +1500,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
                    for n in coming if n):
                 continue
             held = [(n, self.grants.node_holder(n)) for n in leg.nodes]
-            if any(h not in ("", m.name)
+            if any(h not in ("", m.name) and not self._left_behind(n)
                    and _path_gap(site.node_pose(n), pts) < math.dist(site.node_pose(n), here) - 1e-6
                    for n, h in held):
                 continue
@@ -1660,7 +1664,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             # 남이 쥔 지점은 경로가 지금 자리보다 그 지점에 다가가면 막는다. 다만 비켜 주는
             # 그 로봇이 쥔 지점은 그 로봇이 지점에서 clean_conflict_ahead_m 밖이면 쥐지 않고 지난다
             held = [(n, self.grants.node_holder(n)) for n in leg.nodes]
-            if any(h not in ("", m.name)
+            if any(h not in ("", m.name) and not self._left_behind(n)
                    and (h != other.name or self._near_its_node(h, n))
                    and _path_gap(site.node_pose(n), sent) < math.dist(site.node_pose(n), here) - 1e-6
                    for n, h in held):
@@ -1707,7 +1711,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             if self._clean_off_floor(leg):
                 return None
             held = [(n, self.grants.node_holder(n)) for n in leg.nodes]
-            if any(h not in ("", m.name)
+            if any(h not in ("", m.name) and not self._left_behind(n)
                    and _path_gap(site.node_pose(n), [here, end])
                    < math.dist(site.node_pose(n), here) - 1e-6 for n, h in held):
                 return None
@@ -1798,7 +1802,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
     def _held_against(self, m, node: str, pts, leaving: str) -> bool:
         """남이 쥔 지점이 다리를 막는가. 집으로 피하는 다리는 그 지점에 다가갈 때만 막힌다."""
         holder = self.grants.node_holder(node)
-        if holder in ("", m.name) or not self._hold_counts(holder, node):
+        if holder in ("", m.name) or not self._hold_counts(holder, node) or self._left_behind(node):
             return False
         return not leaving or self._nears(node, pts)
 
