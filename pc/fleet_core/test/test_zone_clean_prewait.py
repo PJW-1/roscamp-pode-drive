@@ -246,6 +246,23 @@ def test_a_fixed_way_is_not_given_while_the_cleaner_stands_by_the_node_without_h
     assert other is m and "stands in" in why
 
 
+@pytest.mark.parametrize("moving", [True, False])
+def test_the_cleaner_makes_way_for_a_transport_still_choosing_its_first_way(monkeypatch, moving):
+    """길을 고르는 중이라 route가 없는 로봇도, 정해진 길이 청소 로봇 때문에 막혔으면 비켜 준다."""
+    w, m = _freed_under_the_cleaner()
+    m.route, m.goal, m.node = None, None, "W_F"
+    if not moving:
+        w.job.goal_id, w.job.leg, _cleaner(w).goal = None, None, None
+    monkeypatch.setattr(w.t, "_candidates", lambda robot: [("O_IN", False)])
+    assert [(e.a, e.b) for e in w.t._way(m, "O_IN")][0] == ("W_F", "M_E")
+    assert w.t._choose(m) is None and w.t.grants.node_holder("M_E") == ""
+    assert w.t._clean_meeting(_cleaner(w), w.job)[0] is m
+    w.pos[CLEANER_NAME] = (1.30, 0.537)
+    w.job.goal_id, w.job.leg, _cleaner(w).goal = None, None, None
+    w.report(CLEANER_NAME)
+    assert w.t._choose(m) is not None and w.t.grants.node_holder("M_E") == "pode1"
+
+
 def test_a_way_driven_by_nav2_is_given_while_the_cleaner_is_near_the_node():
     w = _scene(LINE_7)
     _send(w, LINE_7)

@@ -256,7 +256,10 @@ class Goals:
         want = Want(tuple(zones), tuple(nodes), lanes, since, eta)
         # 넓은 곳 줄의 앞 띠(clean_share)는 운반 로봇 길에서 막힌 곳이다: 띠가 지나갈 때까지 기다린다
         # 청소 로봇이 쥐지 않고 지나는 지점의 정해진 길도 그 로봇이 벗어날 때까지 기다린다(clean_no_prewait)
-        bands = self._share_blocks(m, route.edges[start:end]) or self._prewait_blocks(m, route.edges[start:end])
+        bands = self._share_blocks(m, route.edges[start:end])
+        if not bands:
+            bands = self._prewait_blocks(m, route.edges[start:end])
+            want.fixed = tuple(route.edges[start:end]) if bands else ()
         if bands:
             want.share = bands
             return want
