@@ -239,7 +239,7 @@ class FleetParams:
     # 켜면 다리가 출발 자리보다 다가가지 않는 그런 지점은 쥘 목록에서 뺀다. 기본 끔
     clean_private_leave: bool = False
     # 청소 로봇이 설 자리(줄의 시작과 끝, 비켜 설 자리)를 그런 지점에서 이 거리(m)보다 멀리 둔다.
-    # 줄은 그 안에 드는 부분을 뺀다. 0이면 끔(기본), 아니면 clean_reach_m 이상
+    # 줄은 그 안에 드는 부분을 뺀다(격자 한 칸도 안 남는 줄은 그대로 둔다). 0이면 끔(기본), 아니면 clean_reach_m 이상
     clean_private_goal_m: float = 0.0
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE

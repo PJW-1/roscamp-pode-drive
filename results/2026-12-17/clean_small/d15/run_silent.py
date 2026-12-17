@@ -86,7 +86,8 @@ def run(task):
     def beside(p):
         return min(math.dist(q, p) for q in private) <= BESIDE_M
 
-    spot, since, done_at, laps_at = (body.x, body.y), 0.0, None, None
+    spot = last = (body.x, body.y)
+    since, done_at, laps_at = 0.0, None, None
     while w.t < limit and not (done_at and laps_at):
         w.step()
         events = [e for _, e in w.events[seen:] if e.robot == CLEANER]
@@ -98,11 +99,12 @@ def run(task):
             if name != CLEANER:
                 gap = min(gap, math.dist((r.x, r.y), (body.x, body.y)))
         if events or math.dist(spot, (body.x, body.y)) > STILL_M or laps_at:
-            if w.t - since > SILENT_S and beside(spot):
+            if w.t - since > SILENT_S and beside(last):
                 silent.append([round(since, 1), round(w.t - since, 1), round(spot[0], 3), round(spot[1], 3), where])
             spot, since = (body.x, body.y), w.t
+        last = (body.x, body.y)  # 멈춘 자리
         where = f"{job.stage} goal={job.goal_id is not None or t._robots[CLEANER].goal is not None}"
-    if w.t - since > SILENT_S and beside(spot) and not laps_at:
+    if w.t - since > SILENT_S and beside(last) and not laps_at:
         silent.append([round(since, 1), round(w.t - since, 1), round(spot[0], 3), round(spot[1], 3), where])
     ev = [(round(s, 1), e.robot, e.code, e.detail) for s, e in w.events]
     codes = [c for _, r, c, _ in ev if r == CLEANER]
