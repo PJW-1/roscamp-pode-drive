@@ -3,7 +3,7 @@
 estop 노드와 한 실행에 함께 띄우지 않는다(그건 launch가 지킨다). 이 파일의 확인은 안전망일 뿐 보증이 아니다.
 - discover_wait_s(기본 5초) 기다린 뒤, 진짜 estop 노드의 흔적이 있으면 내지 않고 물러난다.
   흔적은 두 가지다: 자기 말고 다른 발행자가 /safety/estop에 보임, 또는 /safety/release 서비스가 보임.
-- 발행기를 만들기 직전에 한 번 더 확인하고, 낸 뒤에도 1초마다 계속 본다. 늦게 발견된 진짜 노드가 보이면
+- 5초 대기가 끝나면 발행기를 만들기 직전에 확인하고, 낸 뒤에는 1초마다 확인한다. 늦게 발견된 진짜 노드가 보이면
   ERROR를 남기고 발행기를 없애며 refused=True로 두고, main()은 종료 코드 1로 끝난다.
 - 디스커버리 서버 환경처럼 발견이 느린 곳에서는 이 확인도 보증이 아니다.
 """
@@ -35,8 +35,9 @@ class EStopStub(Node):
     def _real_estop_seen(self):
         """진짜 estop 노드의 흔적(다른 발행자 또는 해제 서비스)이 있으면 그 설명, 없으면 None."""
         topic = self._contract.name("estop")
+        me = (self.get_name(), self.get_namespace())
         others = [i.node_name for i in self.get_publishers_info_by_topic(topic)
-                  if i.node_name != self.get_name()]
+                  if (i.node_name, i.node_namespace) != me]
         if others:
             return f"{topic}에 다른 발행자({', '.join(others)})가 있다"
         service = self._contract.name("estop_release")
@@ -46,7 +47,8 @@ class EStopStub(Node):
 
     def _refuse(self, why):
         self.refused = True
-        self.get_logger().error(f"{why}: 대역을 내지 않거나 거둔다(estop 노드와 함께 띄우지 않는다)")
+        self.get_logger().error(f"{why}: 대역을 내지 않거나 거둔다(estop 노드와 함께 띄우지 않는다). "
+            "겹친 동안 새로 붙은 구독자는 active=false를 들고 있을 수 있으니 그 노드를 다시 띄우거나 estop 노드를 다시 띄울 것")
 
     def _on_wait_over(self):
         self._timer.cancel()                # 한 번만
