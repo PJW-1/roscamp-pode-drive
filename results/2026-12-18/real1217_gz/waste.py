@@ -75,7 +75,8 @@ class Run:
 
     def parked_s(self, robot, t0, t1):
         """t0 ~ t1 가운데 운반 로봇이 주차 칸에 들어간(DOCKED at P-) 뒤 다음 이동 명령을 받기 전이던 시간(s)."""
-        marks = [(t, d.startswith("at P-")) for t, who, c, d in self.events if who == robot and c == "DOCKED"]
+        marks = [(0.0, True)]  # 판을 시작할 때는 주차 칸에 서 있다
+        marks += [(t, d.startswith("at P-")) for t, who, c, d in self.events if who == robot and c == "DOCKED"]
         marks += [(r["t"], False) for r in self.records if r.get("out") == "MoveOrderCmd" and r["robot"] == robot]
         total, marks = 0.0, sorted(marks)
         for (a, parked), (b, _) in zip(marks, [*marks[1:], (self.end, False)], strict=True):
@@ -92,14 +93,19 @@ def cleaner(run):
     rows, at = [], t_start
     for i, (name, t0, t1, how) in enumerate(legs):
         if t0 - at > 0.5:
-            rows.append(gap(run, said, at, t0))
+            rows += gaps(run, said, at, t0)
         after = [(c, d) for t, c, d in said if t1 - 0.3 <= t <= (legs[i + 1][1] if i + 1 < len(legs) else t_stop) + 0.05]
         follow = legs[i + 1][0] if i + 1 < len(legs) else ""
         bad = next((f"{c} {d}" for c, d in after if c in BAD), "")
         if name.startswith("clean_detour"):
-            kind = "돌아가기" if not bad and follow.startswith(("clean_line", "clean_edge", "clean_detour")) and how == "ok" else "헛걸음"
+            # 이어서 같은 줄을 조금이라도 닦았거나 닿은 곳이 줄 끝이라 줄을 마쳤으면 쓸모 있는 이동이다
+            k = name.rsplit("_", 1)[1]
+            nxt = next((g for g in legs[i + 1:] if g[0] != name), None)
+            swept = nxt is not None and nxt[0] == f"clean_line_{k}" and (nxt[3] == "ok" or run.moved(CLEANER, nxt[1], nxt[2])[0] >= 0.05)
+            swept = swept or any(c == "CLEAN_LINE_DONE" and d.startswith(f"line {k} ") for c, d in after)
+            kind = "돌아가기" if swept else "헛걸음"
         elif name.startswith("clean_line"):
-            kind = "줄 청소"
+            kind = "줄 청소" if how == "ok" else "줄 청소(도중에 끊김)"
         elif name.startswith("clean_edge"):
             kind = "가장자리 되돌아옴" if "back" in name else "가장자리 청소"
         else:
@@ -110,13 +116,20 @@ def cleaner(run):
                          stood=[(round(a, 1), round(b - a, 1), p) for a, b, p in run.stills(CLEANER, t0, t1)]))
         at = t1
     if t_stop - at > 0.5:
-        rows.append(gap(run, said, at, t_stop))
+        rows += gaps(run, said, at, t_stop)
     return rows, t_start, t_stop
 
 
 def cut(said, t):
     """다리가 도중에 끊긴 때 관제가 적은 사건."""
     return next((f"{c} {d}" for at, c, d in said if abs(at - t) <= 0.6 and c in ("CLEAN_YIELD", "CLEAN_HOME", "CLEAN_STUCK")), "")
+
+
+def gaps(run, said, t0, t1):
+    """다리가 없는 시간을 기다리는 까닭이 바뀌는 때마다 나눈다."""
+    turns = [t for t, c, _ in said if t0 + 0.5 < t < t1 - 0.5 and c in ("CLEAN_LINE_WAIT", "CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED", "CLEAN_AT_HOME")]
+    marks = [t0, *sorted(set(turns)), t1]
+    return [gap(run, said, a, b) for a, b in zip(marks, marks[1:], strict=False)]
 
 
 def gap(run, said, t0, t1):

@@ -162,13 +162,22 @@ def distances(folder, truth):
     return low
 
 
+def isolated(folder):
+    """관제가 낸 격리 사건 수. 모니터 요약이 없는 판에서도 센다."""
+    with open(folder / "fleet_record.jsonl", encoding="utf-8") as f:
+        return sum('"ROBOT_ISOLATED"' in line for line in f)
+
+
 def late_monitor(folder):
     """따로 띄운 모니터가 관제의 첫 이동 명령보다 늦게 구역을 듣기 시작했으면 그 까닭(그 사이의 위반을 놓친다)."""
     with open(folder / "fleet_record.jsonl", encoding="utf-8") as f:
         first = next((r["t"] for r in map(json.loads, f) if r.get("out") in ("MoveCmd", "MoveOrderCmd")), math.inf)
     with open(folder / "robots.csv", encoding="utf-8") as f:
-        heard = min((float(r["time_s"]) for r in csv.DictReader(f)), default=math.inf)
-    return f"monitor heard its first robot state at {heard:.1f} s, after the first move command at {first:.1f} s" if heard > first else ""
+        seen = {}
+        for r in csv.DictReader(f):
+            seen.setdefault(r["robot"], float(r["time_s"]))
+    heard = max((seen.get(r, math.inf) for r in ROBOTS))  # 세 대를 모두 듣기 시작한 때
+    return f"monitor heard all robots only at {heard:.1f} s, after the first move command at {first:.1f} s" if heard > first else ""
 
 
 # ---- 한 판 ----
@@ -180,15 +189,15 @@ def judge(folder):
     why = [f"real time factor {rtf}"] if rtf is None or rtf < 0.9 else []
     said = [(float(m[1]), m[2], m[3], m[4]) for m in LOG.finditer(log_text(folder))]
     truth, plans = read_bag(folder)
-    if not summary:  # 모니터가 끝을 못 낸 판: 접촉만 센다
-        low = distances(folder, truth) if all(truth.values()) else {}
-        return {"valid": False, "why": [*why, "no summary"], "contacts": sorted(k for k, d in low.items() if d <= 0.0),
+    if not summary or not all(truth.values()):  # 끝을 못 낸 판 · 참 자세가 빈 판: 남은 기록으로 접촉과 격리만 센다
+        low, lost = distances(folder, truth), [r for r in ROBOTS if not truth[r]]
+        why += (["no summary"] if not summary else []) + ([f"no truth of {lost}"] if lost else [])
+        hits, alone = sorted(k for k, d in low.items() if d <= 0.0), isolated(folder)
+        return {"valid": False, "why": why, "contacts": hits, "isolated": alone, "fails": ["접촉"] * bool(hits) + ["격리"] * bool(alone),
                 "min_cm": {k: round(d * 100, 1) for k, d in low.items() if math.isfinite(d)}}, []
     hole = unproven(folder, truth, [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(), re.M)],
                    float(re.search(r"\[(\d+\.\d+)\] \[scenario_monitor\]: scenario (?:PASS|FAIL)", log_text(folder))[1]))
     why += [w for w in (hole, late_monitor(folder)) if w]
-    if not all(truth.values()):
-        return {"valid": False, "why": why}, []
     body, box = mt.footprint(), boxes(folder)
     low = distances(folder, truth)
     asked = {o["id"]: o["at_s"] for o in yaml.safe_load(
@@ -215,7 +224,7 @@ def judge(folder):
     def count(text, robots=CARRIERS):
         return sum(text in s for _, who, _, s in said if who in robots)
     checks = summary.get("checks", {})
-    v = dict(valid=not why, why=why, rtf=round(rtf, 3), contacts=sorted(k for k, d in low.items() if d <= 0.0),
+    v = dict(valid=not why, why=why, rtf=rtf and round(rtf, 3), contacts=sorted(k for k, d in low.items() if d <= 0.0),
              shipped=summary.get("orders_shipped"), all_shipped=len(took) == len(asked) == summary.get("orders_shipped"),
              isolated=checks.get("robots_isolated", {}).get("value"), violations=summary.get("violations"), laps=laps, monitor_failed=sorted(k for k, c in checks.items() if not c["ok"]), duration_s=summary.get("duration_s"),
              order_s=round(st.mean(took), 1) if took else None,

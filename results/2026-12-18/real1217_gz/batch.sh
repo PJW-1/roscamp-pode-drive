@@ -10,8 +10,9 @@ from pathlib import Path
 root, name, count = Path(sys.argv[1]), sys.argv[2], Counter()
 for f in sorted(root.glob("*/verdict.json")):
     v = json.loads(f.read_text())
-    fails = v.get("fails") or (["접촉"] if v.get("contacts") else [])
-    count.update(f for f in fails if v.get("valid") or f in ("접촉", "격리"))
+    f_name, fails = f.parent.name, v.get("fails") or (["접촉"] if v.get("contacts") else [])
+    # run1(장애물 4개)과 무효 판은 접촉 · 격리만 센다
+    count.update(f for f in fails if (v.get("valid") and f_name != "run1") or f in ("접촉", "격리"))
 mine = root / name / "verdict.json"
 valid = mine.exists() and json.loads(mine.read_text()).get("valid")
 print("stop" if max(count.values(), default=0) >= 2 else "ok" if valid else "invalid", dict(count), file=sys.stderr)
