@@ -178,7 +178,7 @@ Codex 검토에서 남긴 것: 동시 요청 · 취소 때 시간 조건 상태�
 - 설정: `real_1217.conf`를 실행 스크립트가 직접 읽고, `KEEPOUT_ESCAPE=1`(운반만) · `CLEAN_PRIVATE_LEAVE=true` · `CLEAN_PRIVATE_GOAL_M=0.25` · `CLEAN_SHARE=true`를 더한다. 관제 값은 실물 키트의 `fleet_params.sh`로 만든다.
   - 로봇 쪽은 실물 키트와 같게 나눠 준다. 운반 로봇: A3g · `KEEP_TIMED` · `PLAN_FAIL_RETRY` · `RPP_CENTER` · `KEEPOUT_ESCAPE`. 청소 로봇: A3g(`CLEANER_NAV=1`), 길 유지 끔. 모든 로봇: `AMCL_ALPHA=0.05` · `POSE_HOLD=1`.
   - 시뮬에 없는 것: `VISION_LINK`(카메라 없음, 끔), 도킹 카메라(시뮬 대역), `IMU_REC`(녹화만), CPU 줄이기 스위치(로봇 보드용).
-- 칸: `navfn`(지금), `smac4`(Smac 2D 벌점 4), `lattice`(NavFn + `LATTICE_ON_BLOCK`). 계획기만 다르다. 실물 키트에서 `CLEANER_NAV=1`이면 청소 로봇도 `NAV_PLANNER`를 받으므로 `smac4`는 세 대 모두 Smac 2D이고, `LATTICE_ON_BLOCK`은 운반 로봇만 받는다. 칸마다 5판, 판마다 세 칸을 번갈아 돈다. 첫 판은 세 칸 모두 화면을 띄운다(사용자 요청).
+- 칸: `navfn`(지금), `smac4`(Smac 2D 벌점 4), `lattice`(NavFn + `LATTICE_ON_BLOCK`). 계획기만 다르다. 실물 키트에서 `CLEANER_NAV=1`이면 청소 로봇도 `NAV_PLANNER`를 받으므로 `smac4`는 세 대 모두 Smac 2D이고, `LATTICE_ON_BLOCK`은 운반 로봇만 받는다. 칸마다 5판, 판마다 세 칸을 번갈아 돈다. 화면은 사용자 요청으로 첫 판 두 번(`navfn_1`, `navfn_1_b` 앞부분)만 띄우고, 그 뒤 판은 모두 창 없이 돈다(사용자 12-17 19:40).
 - 장애물: 14 × 9 cm 상자 넷. 로봇이 움직이기 전에 놓고 판 끝까지 둔다. 판마다 조금씩 밀고(x ±3 cm, 통로의 y ±1 cm, 넓은 곳의 y ±3 cm), **같은 판 번호는 세 칸이 같은 자리**다. 자리는 `orders/obstacles.yaml`, 상자 중심 (x, y) m:
 
 | 판 | 가운데 통로 앞 | 가운데 통로 뒤 | 아래 통로 | 주차 칸 앞 |

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 주문 판(기준 ../README.md 6절): gz_v7 주문 8건, 운반 pode1 · pode2 + 청소 pode3, 실물 설정 real_1217.conf, 상자 넷(obstacles.yaml).
 #   run.sh <판 수> [첫 판=1]          # 판마다 navfn · smac4 · lattice 차례. 칸마다 같은 실패 두 번이면 그 칸을 멈춘다.
-#                                     세 칸 모두 첫 판은 Gazebo · RViz 화면을 띄운다(사용자 요청)
-#   run.sh one <칸> <이름> [판 번호]   # 한 판만(도구 확인용, 세지 않음). GUI=1이면 화면을 띄운다
+#                                     화면은 띄우지 않는다(사용자 12-17 19:40). 첫 판 두 번(navfn_1, navfn_1_b 앞부분)만 띄웠다
+#   run.sh one <칸> <이름> [판 번호]   # 한 판만(도구 확인용, 세지 않음). WINDOWS=1이면 화면을 띄운다
 # 무거운 작업 잠금은 판마다 쥐었다 놓는다(다른 세션과 번갈아). 환경 변수: GZ_INSTALL, GZ_OUT
 set -u
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); REPO=$(cd "$HERE/../../../.." && pwd)
@@ -26,7 +26,7 @@ one() {  # 칸, 판 폴더, 판 번호
   local cell=$1 out=$2 extra="" smac="" bag lau gui=false rviz=none
   [ ! -e "$out" ] || { echo "$out already there"; return 1; }
   case $cell in navfn) ;; lattice) extra=lattice_on_block:=true ;; smac4) smac=4 ;; *) echo "bad cell $cell"; return 1 ;; esac
-  [ "${GUI:-0}" = 1 ] && gui=true rviz=fleet
+  [ "${WINDOWS:-0}" = 1 ] && gui=true rviz=fleet
   mkdir -p "$out"; export GZ_PARTITION=orders_$$
   python3 "$HERE/layout.py" "$3" > "$out/obstacles.yaml" && python3 "$HERE/nav_values.py" "$AMCL_ALPHA" "$out/nav.yaml" $smac &&
     make_params "$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$out/fleet_params.yaml" 2> "$out/params.txt" || return 1
@@ -51,7 +51,7 @@ for k in $(seq "${2:-1}" $(( ${2:-1} + $1 - 1 ))); do
     python3 "$HERE/judge.py" --stopped "$GZ_OUT" $cell && { echo "$cell stopped: same failure twice" | tee -a "$GZ_OUT/runs.txt"; continue; }
     for try in "" _b _c; do  # 실시간 비 < 0.9 또는 시작 실패(무효)면 두 번까지 다시
       out=$GZ_OUT/${cell}_$k$try
-      [ -e "$out/verdict.json" ] || GUI=$(( k == 1 )) flock "$LOCK" bash "$0" __one $cell "$out" "$k"
+      [ -e "$out/verdict.json" ] || flock "$LOCK" bash "$0" __one $cell "$out" "$k"
       python3 "$HERE/judge.py" --valid "$out" && break
     done
   done
