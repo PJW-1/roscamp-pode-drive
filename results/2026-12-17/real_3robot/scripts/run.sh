@@ -21,7 +21,7 @@ SELF=$(readlink -f "$0")   # pc_env가 작업 폴더를 바꾸므로 먼저 잡�
 source "$(dirname "$SELF")/common.sh"
 cmd=${1:-}; [ $# -gt 0 ] && shift
 # 정지는 이름 · 기록 폴더가 없어도 바로 닿아야 한다
-STOP_MARK=${TMPDIR:-/tmp}/real_1217_stop.$UID   # 준비(up) 확인을 하는 사이에 부른 정지도 시작을 막는다
+T0=$(date +%s) STOP_MARK=$HOME/ros2camp/.real_1217_stop   # 준비(up) 확인을 하는 사이에 부른 정지도 시작을 막는다
 case "$cmd ${1:-}" in "stop "*) date +%s > "$STOP_MARK"; exec "$K/robots.sh" stop ;; "a stop") exec "$HERE/step_a/run_step_a.sh" stop ;; esac
 case $cmd in a|up|fleet|down|judge|pack|push)
   [[ ${TAG:-} =~ ^12[0-9]{2}_[A-Za-z0-9_]+$ ]] || { echo "TAG=1217_... 가 필요하다"; exit 2; } ;;
@@ -73,11 +73,11 @@ case $cmd in
   person)
     [ $# -gt 0 ] || set -- $ROBOTS
     for r; do [ -n "${ADDR[$r]:-}" ] || { say "모르는 로봇: $r"; exit 2; }; done
+    for r; do rm -f "$D/person/$r.txt"; done   # 확인을 못 마치면 앞 확인의 기록으로 켜지 않게
     code=$(pc_code) || { say "PC 코드가 이 커밋과 다르다($code): run.sh pc-build를 먼저 한다"; exit 1; }
     SUPER=1 pc_env || exit 1
     ds_up; mkdir -p "$D/person"; bad=0
     for r; do
-      rm -f "$D/person/$r.txt"   # 건너뛰면 앞 확인의 기록으로 켜지 않게
       n=$(busy "$r"); [ "$n" = 0 ] || { say "$r에 도는 것이 있음('$n'): 건너뜀"; bad=1; continue; }
       camera_up "$r"; bg "rx_$r" env -u ROS_SUPER_CLIENT ros2 launch pode_vision vision.launch.py "robot:=$r" detector:=true "detector_python:=$VPY"
       say "$r 카메라 앞 0.5 ~ 1 m에 모형을 세운다. 검출이 뜨면 15 s 센다"
@@ -89,7 +89,7 @@ case $cmd in
     say "== 모형 확인 끝$([ $bad = 0 ] || echo '. 안 보이거나 빠진 로봇은 up이 비전 없이 켠다')" ;;
   imu) "$K/robots.sh" imu-check 2>&1 | tee "$RAW/imu_check.log"; exit "${PIPESTATUS[0]}" ;;
   up)
-    t0=$(date +%s); code=$(pc_code) || { say "PC 관제 코드가 이 커밋과 다르다($code): run.sh pc-build를 먼저 한다"; exit 1; }
+    code=$(pc_code) || { say "PC 관제 코드가 이 커밋과 다르다($code): run.sh pc-build를 먼저 한다"; exit 1; }
     SUPER=1 pc_env || exit 1
     rev=$(git -C "$KIT" rev-parse HEAD)
     for r in $ROBOTS; do
@@ -103,7 +103,7 @@ case $cmd in
     ds_up
     say "== 준비 $TAG: $ROBOTS (청소 pode2 P-1, 운반 pode1 P-2, 운반 pode3 P-3)"
     for r in $ROBOTS; do say "$r $(on "$r" 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT; vcgencmd measure_temp; vcgencmd get_throttled' | tr '\n' ' ')"; done
-    [ "$(cat "$STOP_MARK" 2> /dev/null || echo 0)" -lt "$t0" ] || { say "준비하는 사이에 정지를 불렀다: 시작하지 않음"; exit 1; }
+    [ "$(cat "$STOP_MARK" 2> /dev/null || echo 0)" -lt "$T0" ] || { say "준비하는 사이에 정지를 불렀다: 시작하지 않음"; exit 1; }
     "$K/robots.sh" start "$TAG" 2>&1 | tee "$RAW/start_$TAG.log"; rc=${PIPESTATUS[0]}
     [ "$rc" = 0 ] || give_up "robots.sh start rc $rc"
     for r in $ROBOTS; do
@@ -133,7 +133,8 @@ case $cmd in
     pc_env || exit 1
     t=(); for r in $ROBOTS; do t+=("/$r/dock/_action/feedback" "/$r/dock/_action/status" "/$r/camera/camera_info" "/$r/state" "/$r/move_plan" "/$r/vision/detections" "/$r/vision/boxes"); done
     "$K/vision.sh" check $ROBOTS || { say "검출 노드를 띄울 수 없다(위 이유): 이 판은 비전 없이 간다"; export VISION_LINK=0; }
-    # 관제가 거절돼 다시 부를 때는 이미 도는 기록을 그대로 쓴다
+    # 관제가 거절돼 같은 TAG로 다시 부를 때만 이미 도는 기록을 그대로 쓴다
+    [ -e "$D/pc_bag_$TAG" ] || { bg_down pc_bag INT; bg_down vision_load; }
     pid_up pc_bag || ROS_SUPER_CLIENT=TRUE bg pc_bag ros2 bag record -s mcap --include-hidden-topics -o "$D/pc_bag_$TAG" "${t[@]}"
     pid_up vision_load || bg vision_load python3 "$HERE/scripts/vision_load.py" "$D/fleet/vision_load_$TAG.csv" $ROBOTS
     { git -C "$KIT" rev-parse HEAD; echo "PC 빌드 $code"; } > "$D/fleet/commit_$TAG.txt"
