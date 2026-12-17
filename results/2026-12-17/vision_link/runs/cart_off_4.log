@@ -1,0 +1,5 @@
+[INFO] [1797497689.549563482] [pode_fsm]: pode_fsm for pode1 ready
+[INFO] [1797497689.617395997] [pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1797497699.587206473] [pode_fsm]: follow_path #1 aborted: 106 fake collision ahead
+[INFO] [1797497699.618001949] [pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797497701.617662040] [pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)

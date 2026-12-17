@@ -1,0 +1,1 @@
+{"ok": true, "reason": "", "order_s": 49.45, "radius_m": 0.0845, "min_gap_m": [0.425, 0.476], "contacts": 0, "gone_at_s": [3.68, 19.63], "still_s": [], "follow_goals": 8, "nav_goals": 1, "backups": 0, "cancels": 1, "states": [[0.2, "MOVING", ""]], "detections_sent": 523, "name": "robot_off_3", "scene": "robot", "link": 0, "rep": 3, "stands": [], "crashed": false}
