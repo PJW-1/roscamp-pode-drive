@@ -3,6 +3,7 @@ import copy
 import math
 import threading
 import time
+from collections import deque
 
 import rclpy
 from action_msgs.msg import GoalStatus
@@ -43,6 +44,7 @@ POLL_S = 0.005
 PLANNER_WAIT_S = 1.0
 CANCEL_WAIT_S = 1.0
 MAX_RUNNING = 2
+MAPS = 8
 THREADS = MAX_RUNNING + 2
 UNKNOWN_ERROR = getattr(ComputePathToPose.Result, "UNKNOWN", 200)
 REASONS = {OFF: "the robot is off the kept route", SILENT: "no global costmap to check",
@@ -76,9 +78,8 @@ class PlanKeep(Node):
         self._kept = None
         self._kept_goal = None
         self._running = 0
-        self.grid = None
-        self._grid_s = 0.0  # 받은 때(벽시계, 묵음 판정용)
-        self._map_s = 0.0  # 받은 때(노드 시계, 시간 조건용)
+        # 앞 요청 때의 지도와 그 뒤에 온 지도: (격자, 받은 벽시계, 받은 노드 시계)
+        self._maps = deque(maxlen=MAPS)
         self.create_subscription(OccupancyGrid, COSTMAP, self._on_costmap, COSTMAP_QOS)
         self.kept_pub = self.create_publisher(Path, KEPT, 10)
         self.planner = ActionClient(self, ComputePathToPose, PLANNER,
@@ -91,13 +92,18 @@ class PlanKeep(Node):
                                f"time conditions: {self.timed.timing if self.timed else 'off'}")
 
     # ---- 전역 비용 지도 ----
+    @property
+    def grid(self):
+        return self._maps[-1][0] if self._maps else None
+
     def _on_costmap(self, msg):
         info = msg.info
         q = info.origin.orientation
-        self._grid_s, self._map_s = time.monotonic(), self._now()
-        self.grid = Grid(origin_x=info.origin.position.x, origin_y=info.origin.position.y,
-                         yaw=2.0 * math.atan2(q.z, q.w), resolution=info.resolution,
-                         width=info.width, height=info.height, data=msg.data)
+        grid = Grid(origin_x=info.origin.position.x, origin_y=info.origin.position.y,
+                    yaw=2.0 * math.atan2(q.z, q.w), resolution=info.resolution,
+                    width=info.width, height=info.height, data=msg.data)
+        with self._lock:
+            self._maps.append((grid, time.monotonic(), self._now()))
 
     # ---- 동시에 처리하는 요청 수 ----
     def _take(self, _request):
@@ -174,13 +180,16 @@ class PlanKeep(Node):
     # ---- 길 고르기: (돌려줄 길, 지킬 goal, 답한 뒤 시간 조건에 알릴 일) ----
     def _choose(self, goal_xy, new_path):
         new = _points(new_path)
-        grid, received_s, map_s = self.grid, self._grid_s, self._map_s
-        old = grid is not None and stale(received_s, time.monotonic(), self.costmap_timeout_s)
         with self._lock:
+            maps = list(self._maps)
+            while len(self._maps) > 1:
+                self._maps.popleft()
+            grid, received_s, _ = maps[-1] if maps else (None, 0.0, 0.0)
+            old = grid is not None and stale(received_s, time.monotonic(), self.costmap_timeout_s)
             kept_path, kept_goal = self._kept, self._kept_goal
             kept = _points(kept_path) if kept_path is not None else []
             got = choose(kept, kept_goal, new, goal_xy, grid, old, self._now(), self.rules,
-                         self.blocked_cost, self.timed, map_s)
+                         self.blocked_cost, self.timed, [(g, s) for g, _, s in maps])
         rest = kept[got.start:]
         event = (got.look, got.verdict, rest)
         if got.look not in (OFF, OTHER):

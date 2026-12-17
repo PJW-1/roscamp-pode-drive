@@ -33,10 +33,11 @@ def main():
                 name = f"{runs}/{cell}_{d}_p{str(p).replace('.', '')}"
                 _, kept, grids = load(name, RUNS[run][1])
                 said = [(float(a), float(b), w) for a, b, w in LINE.findall(open(name + ".log").read())]
-                taken = None  # 이 판에서 앞서 바꿔 받은 길
+                read, taken = 0, None  # 읽은 로그 줄, 이 판에서 앞서 바꿔 받은 길
                 for t, *_, side, old, new in changes(kept):
-                    got = min(said, key=lambda s: abs(s[0] - new) + abs(s[1] - old), default=(9, 9, ""))
-                    reason = got[2] if abs(got[0] - new) + abs(got[1] - old) < 0.04 else None
+                    # 로그도 시간 순서라, 아직 안 쓴 줄에서 길이가 맞는 첫 줄을 쓴다
+                    hit = next((i for i in range(read, len(said)) if abs(said[i][0] - new) + abs(said[i][1] - old) < 0.04), None)
+                    reason, read = (None, read) if hit is None else (said[hit][2], hit + 1)
                     here = at[max(0, bisect.bisect_right(times, t) - 1)]
                     spot = SPOT.search(reason or "")
                     note = ""

@@ -198,6 +198,13 @@ class Timed:
         self.spots = [s for s in self.spots if math.dist(s[:2], here) > self.timing.memory_m]
         self.spots.append((*here, now_s))
 
+    # ---- 앞 요청 뒤에 온 지도를 온 순서대로: 막힘이 처음 보인 때를 잡고, 깨끗하면 지운다 ----
+    def seen(self, found, map_s):
+        if found == OPEN:
+            self._shown_since = None
+        elif _blocked(found) and self._shown_since is None:
+            self._shown_since = map_s
+
     # ---- 가까운 막힘: 로봇이 선 자리가 아니고 near_hold_s 동안 이어짐 ----
     def _near(self, ahead, now_s) -> bool:
         t = self.timing
@@ -214,6 +221,7 @@ class Timed:
         if _blocked(found) or verdict == BLOCKED:
             if self._blocked_since is None:
                 self._blocked_since = now_s
+            if self._shown_since is None:
                 self._shown_since = now_s if map_s is None else map_s
         elif found == OPEN:
             self.same()
@@ -245,7 +253,8 @@ class Choice:
 
 
 def choose(kept, kept_goal, new, goal, grid, grid_old: bool, now_s: float,
-           rules: Rules = DEFAULT, blocked_cost: int = 99, timed=None, map_s=None) -> Choice:
+           rules: Rules = DEFAULT, blocked_cost: int = 99, timed=None, maps=()) -> Choice:
+    # maps: 앞 요청 때의 지도와 그 뒤에 온 지도 [(격자, 받은 때)], 끝이 grid
     look, start = first_look(kept, kept_goal, new, goal, rules)
     if look not in (OFF, OTHER):
         return Choice(look, look, start, UNKNOWN, None)
@@ -262,6 +271,10 @@ def choose(kept, kept_goal, new, goal, grid, grid_old: bool, now_s: float,
         left = timed.left_rest(new[0], now_s)
         left_found = (UNKNOWN if left is None or grid_old
                       else check_route(grid, left, blocked_cost))
+        if found != UNKNOWN and timed.timing.near_block_m > 0.0:
+            for shown, at_s in maps[:-1]:
+                timed.seen(check_route(shown, rest, blocked_cost), at_s)
         verdict, note = timed.judge(verdict, found, new, now_s, left_found,
-                                    distance_ahead(rest, found), map_s)
+                                    distance_ahead(rest, found),
+                                    maps[-1][1] if maps else None)
     return Choice(look, verdict, start, found, note)

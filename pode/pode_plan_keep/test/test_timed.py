@@ -332,5 +332,23 @@ def test_choose_passes_the_time_the_map_came():
     around = line((0.0, 0.0), (0.0, 1.4), (1.0, 1.4), GOAL)
     grid = _grid([(0.31, 0.01)])  # 0.30 m 앞
     for map_s, want in ((9.8, (KEEP, HELD)), (9.4, (BLOCKED, NEAR))):
-        got = choose(EAST, GOAL, around, GOAL, grid, False, 10.0, timed=Timed(SHORT), map_s=map_s)
+        got = choose(EAST, GOAL, around, GOAL, grid, False, 10.0, timed=Timed(SHORT),
+                     maps=[(grid, map_s)])
         assert (got.verdict, got.note) == want
+
+
+def test_choose_looks_at_every_map_since_the_last_request():
+    around = line((0.0, 0.0), (0.0, 1.4), (1.0, 1.4), GOAL)
+    cart, clean = _grid([(0.31, 0.01)]), _grid()
+
+    def look(timed, now_s, *maps):
+        got = choose(EAST, GOAL, around, GOAL, maps[-1][0], False, now_s, timed=timed, maps=maps)
+        return got.verdict, got.note
+    # 첫 막힌 지도부터 센다
+    assert look(Timed(SHORT), 10.0, (cart, 9.4), (cart, 9.9)) == (BLOCKED, NEAR)
+    # 사이에 깨끗한 지도가 왔으면 다시 센다
+    timed = Timed(SHORT)
+    assert look(timed, 10.0, (cart, 9.9)) == (KEEP, HELD)
+    assert look(timed, 11.0, (cart, 9.9), (clean, 10.2), (cart, 10.8)) == (KEEP, HELD)
+    # hold_s는 요청으로만 센다(전과 같다)
+    assert look(timed, 12.0, (cart, 10.8)) == (BLOCKED, None)
