@@ -573,5 +573,10 @@ def test_switch_reset_waits_for_estop_decision(bench, first):
     bench.until(lambda: _switched(bench))
     assert bench.epoch == old_epoch + 1
     assert GATE_ESTOP in fms.core.dispatch_gate
-    assert [r for r in bench.reports if r.hold_reason == "FLEET_RESTART"] == []
-    assert [r for r in bench.reports if r.status == "RECEIVED"] == []
+    # 리셋 뒤 새 세대에서 O-001을 다시 보고하지 않는다(대기 주문 · 재시작 보류로 되돌리지 않음). 보고는 출발
+    # 세대의 FILLING · HELD(ESTOP)뿐이다(다시 보내기가 있어도 같은 값이라 집합으로 본다)
+    trips = fms._report_clients[TRIP].requests
+    assert {(t.trip_id, t.status, t.report_epoch) for t in trips} == {
+        ("O-001", "FILLING", old_epoch), ("O-001", "HELD", old_epoch)}
+    assert [(r.order_id, r.status, r.hold_reason) for r in bench.reports] == [
+        ("O-001", "HELD", "ESTOP")]
