@@ -120,9 +120,11 @@ def test_estop_cancels_three_moving_robots():
         after = snapshot(world, name)
         assert after[:3] == before[name][:3], "phase, destination and route stay"
         assert after[4:] == before[name][4:], "dock, zones, call and dispatch stay"
+    stopped = {name: snapshot(world, name) for name in calls}
     sent = len(world.sent(GOALS))
     world.run(5.0)
     assert len(world.sent(GOALS)) == sent, "no new goal while stopped"
+    assert {name: snapshot(world, name) for name in calls} == stopped, "nothing moves on"
     assert not any(eligible(world, n) for n in calls)
     for name, goal_id in ids.items():
         world.traffic.on_move_result(name, goal_id, False, "ESTOP")
@@ -205,6 +207,80 @@ def test_estop_release_resumes_or_waits(judge):
     assert troubles(world) == [] and not world.problems
 
 
+# ---- 막음 동안 호출 배정을 건드리지 않음 · 이름을 댄 새 호출은 ESTOP ----
+
+def test_estop_hold_keeps_an_open_call_answer():
+    """열린 호출(이름 없음)에 응해 가던 Pode: 막음 동안 tick_pick이 배정 · called · 다음 목적지를 그대로 둔다."""
+    world = Harness()
+    world.step()
+    world.call("WORK")
+    assert world.run_until(lambda: any(robot(world, n).goal is not None
+                                       and robot(world, n).phase == "TO_WORK"
+                                       for n in ("pode1", "pode2", "pode3")), 10.0)
+    name = next(n for n in ("pode1", "pode2", "pode3") if robot(world, n).phase == "TO_WORK")
+    m = robot(world, name)
+    assert m.called and m.dispatch is None
+    live_goal(world, name)
+    stop(world)
+    before = (m.phase, m.dest, m.route, m.route.edges[:], m.called)
+    world.run(5.0)
+    assert (m.phase, m.dest, m.route, m.route.edges, m.called) == before
+
+
+def test_estop_hold_refuses_a_named_dispatch():
+    world = Harness()
+    world.step()
+    world.traffic.set_estop_hold(True)
+    call = world.call("WORK", "pode1")
+    world.step()
+    result = world.result_of(call)
+    assert result is not None and (result.success, result.reason) == (False, "ESTOP")
+    assert robot(world, "pode1").dispatch is None and world.sent(GOALS) == []
+
+
+# ---- 로봇이 ESTOP을 보고하지만 fleet 막음이 없을 때: 재시도 간격 · 멈춤 감시 ----
+
+def test_estop_state_rejections_resend_once_per_retry_window():
+    """세지 않고 잊은 goal도 move_retry_wait_s 뒤에 다시 보낸다(곧바로 다시 보내는 폭주 없음)."""
+    world, call = sent_once(speed=0.12)
+    m = robot(world, "pode2")
+    live_goal(world, "pode2")
+    reports(world, "pode2", "ESTOP")
+    world.report()
+    sent = len(world.sent(GOALS, "pode2"))
+    for _ in range(20):
+        if m.goal is not None:
+            world.traffic.on_goal_rejected("pode2", m.goal.id)
+        world.step()
+    resent = len(world.sent(GOALS, "pode2")) - sent
+    window = world.params.move_retry_wait_s
+    assert resent <= 2.0 / window + 1 and troubles(world) == []
+
+
+def test_estop_state_results_resend_once_per_retry_window():
+    world, call = sent_once(speed=0.12)
+    m = robot(world, "pode2")
+    live_goal(world, "pode2")
+    reports(world, "pode2", "ESTOP")
+    world.report()
+    sent = len(world.sent(GOALS, "pode2"))
+    for _ in range(20):
+        if m.goal is not None:
+            world.traffic.on_move_result("pode2", m.goal.id, False, "ESTOP")
+        world.step()
+    resent = len(world.sent(GOALS, "pode2")) - sent
+    assert resent <= 2.0 / world.params.move_retry_wait_s + 1 and troubles(world) == []
+
+
+def test_a_goal_held_while_the_robot_reports_estop_is_not_stalled():
+    world, call = sent_once(speed=0.0)
+    goal_id = live_goal(world, "pode2")
+    reports(world, "pode2", "ESTOP")
+    world.run(world.params.stall_s + 3.0)
+    assert robot(world, "pode2").goal.id == goal_id
+    assert "GOAL_STALLED" not in world.codes("pode2") and troubles(world) == []
+
+
 # ---- 회신 3 ②: 길을 못 짜는 자리에서 정지 ----
 
 V7_SPOTS = {
@@ -276,19 +352,46 @@ def test_estop_mid_lane_replan_after_basket_check(spot):
 ALARMS = ("GOAL_STALLED", "DEADLOCK_SEEN", "ROBOT_ISOLATED", "CLEAN_STUCK")
 
 
+TRANSPORTS = ("pode1", "pode2", "pode4")
+
+
+def driving(bot):
+    """하네스 로봇이 받은 goal을 실제로 달리는 중이다(base 끝에서 기다리거나 선 것이 아님)."""
+    run = bot.run
+    return bot.cmd is not None or (run is not None and not run.waiting and not run.held
+                                   and (run.current is not None or bool(run.queue)))
+
+
+def busy_scene(world):
+    """운반 Pode 셋이 모두 이동 단계이고 그 가운데 하나만 남이 쥔 구역을 기다리며(grants.waiting) 나머지 둘은
+    실제로 달린다. 청소 로봇은 청소 goal을 달린다."""
+    t = world.traffic
+    waiting = [n for n in TRANSPORTS if t.grants.waiting().get(n)]
+    moving = [n for n in TRANSPORTS if n not in waiting and t._robots[n].goal is not None
+              and driving(world.bots[n])]
+    return (len(waiting) == 1 and len(moving) == 2 and t._cleaners[CLEANER_NAME].goal_id is not None
+            and all(t._robots[n].phase in ("TO_WORK", "TO_OUTBOUND", "TO_PARK") for n in TRANSPORTS))
+
+
 def busy_world():
-    """v7에 운반 Pode 셋과 청소 로봇 하나가 일한다. pode2(W)는 pode4가 쥔 출고 도크를, pode1은 pode2가 쥔
-    작업 도크를 기다린다(HALL은 셋까지라 둘은 도크에서 시작)."""
-    starts = {CLEANER_NAME: "P-1", "pode1": "P-3", "pode2": "W", "pode4": "O"}
+    """v7에 운반 Pode 셋과 청소 로봇 하나가 일한다(HALL은 셋까지라 pode4는 작업 도크에서 시작).
+    pode1 · pode4는 출고대로, pode2는 작업대로 불려 한 대가 남이 쥔 구역을 기다리는 때까지 돌린다."""
+    starts = {CLEANER_NAME: "P-1", "pode1": "P-2", "pode2": "P-3", "pode4": "W"}
     world = Harness(layout="v7", starts=starts, tick_order="zone")
     world.traffic = ZoneTraffic(world.site, world.params, list(starts), lambda: world.now,
                                 cleaners=(CLEANER_NAME,))
     world.inputs = world.traffic
     world.report()
+    world.call("OUTBOUND", "pode1")
+    world.call("WORK", "pode2")
     world.call("OUTBOUND", "pode4")
-    world.call("OUTBOUND", "pode2")
-    world.call("WORK", "pode1")
-    world.run(8.0)
+    assert world.run_until(lambda: busy_scene(world), 40.0)
+    t = world.traffic
+    assert t.grants.waiting(), "one Pode waits for a zone another holds"
+    for name in TRANSPORTS:
+        if not t.grants.waiting().get(name):
+            live_goal(world, name)
+    assert t._cleaners[CLEANER_NAME].goal_id == robot(world, CLEANER_NAME).goal.id
     return world
 
 
@@ -302,9 +405,6 @@ def alarms_after(world, seen):
 
 def test_long_estop_no_alarms():
     world = busy_world()
-    assert world.legs(CLEANER_NAME) and robot(world, CLEANER_NAME).phase == "CLEANING"
-    assert world.traffic.grants.waiting().get("pode2") or "DOCK_QUEUED" in world.codes("pode2")
-    live_goal(world, "pode1")
     marks, seen = set(world.traffic._blocked), len(world.events)
     stop(world)
     plain = world._state
@@ -318,13 +418,16 @@ def test_long_estop_no_alarms():
     assert not any(robot(world, n).health.fault for n in world.bots)
 
 
-def test_without_estop_a_held_robot_does_raise_an_alarm():
-    """대조: 정지 없이 같은 차례에서 하나를 실제로 막으면 막힘 표시나 경보가 남는다(시험이 그것을 볼 수 있다)."""
+def test_without_estop_a_held_robot_does_raise_an_alarm(monkeypatch):
+    """대조: 정지 없이 같은 차례에서 달리던 pode1의 속도를 0으로 하면(멈춰 서도 MOVING 보고) 경보가 난다."""
     world = busy_world()
-    marks, seen = set(world.traffic._blocked), len(world.events)
-    world.obstacles.append((*world.site.node_pose("Q1"), 0.12))  # pode1이 가는 Q1 앞에서 막힌다
+    seen = len(world.events)
+    frozen = next(n for n in TRANSPORTS if not world.traffic.grants.waiting().get(n))
+    advance = world._advance
+    monkeypatch.setattr(world, "_advance", lambda bot, speed: advance(
+        bot, 0.0 if bot.name == frozen else speed))
     world.run(65.0)
-    assert alarms_after(world, seen) or set(world.traffic._blocked) - marks
+    assert "GOAL_STALLED" in alarms_after(world, seen)
 
 
 # ---- 회신 2: _held(m)가 mode_wait 자리를 모두 덮는다 ----
@@ -340,14 +443,21 @@ def _estop_hold(traffic, name):
 HOLDS = pytest.mark.parametrize("hold", [_mode_wait, _estop_hold])
 
 
-@HOLDS
+@pytest.mark.parametrize("hold", [None, _mode_wait, _estop_hold])
 def test_held_covers_to_parking(hold):
-    world = Harness()
-    world.step()
+    """HALL(W_Q)에 goal 없이 선 TO_WORK Pode: 보류가 없으면 빈 주차 칸으로 비키고(대조), 보류면 goal 0."""
+    world = Harness(starts={"pode1": "W_Q", "pode2": "P-2"})
+    world.report()  # 지도에만 올린다(관제는 돌지 않아 goal이 없다)
     m = robot(world, "pode1")
-    hold(world.traffic, "pode1")
-    assert world.traffic._to_parking(m, "WARN", "DEADLOCK_SEEN", "test") is False
-    assert world.traffic.take_output() == []
+    m.phase, m.dest = "TO_WORK", "WORK"
+    assert m.goal is None
+    world.traffic.take_output()
+    if hold is not None:
+        hold(world.traffic, "pode1")
+    sent = world.traffic._to_parking(m, "WARN", "DEADLOCK_SEEN", "test")
+    goals = [c for c in world.traffic.take_output() if isinstance(c, GOALS)]
+    assert sent is (hold is None)
+    assert bool(goals) is (hold is None)
 
 
 @HOLDS

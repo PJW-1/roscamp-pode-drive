@@ -189,7 +189,7 @@ class Results:
     def _settle_lost(self, m, now: float, state: str = "") -> None:
         """state는 지금 들은 상태 보고. 비면 기한만 본다."""
         if self._estop_excused(m):
-            self._forget_goal(m)  # 비상정지에 걸린 goal: 실패 · 격리(ROBOT_TIMEOUT)로 세지 않는다 (ES-09)
+            self._estop_forget(m)  # 비상정지에 걸린 goal: 실패 · 격리(ROBOT_TIMEOUT)로 세지 않는다 (ES-09)
             return
         if now - m.result_lost_at >= self.params.robot_timeout_settle_s:
             self._fail(m, ROBOT_TIMEOUT)
@@ -277,6 +277,11 @@ class Results:
     def _estop_excused(self, m) -> bool:
         return self._estop_hold or m.report.robot_state == ROBOT_ESTOP
 
+    def _estop_forget(self, m) -> None:
+        self._forget_goal(m)
+        # 세지는 않지만 다시 보내기는 보통 재시도 간격을 둔다(막음 없이 ESTOP을 보고하는 로봇에 바로 다시 보내지 않게)
+        m.retry_at = self._clock() + self.params.move_retry_wait_s
+
     def _estop_result(self, m, goal_id) -> None:
         job = self._cleaners.get(m.name)
         if job is not None and job.home_turn_goal == goal_id:
@@ -284,7 +289,7 @@ class Results:
             job.home_turns = max(0, job.home_turns - 1)
         mo = m.move_order
         if m.goal is not None and m.goal.id == goal_id:
-            self._forget_goal(m)  # 되돌린 route.sent로 풂 뒤 남은 길을 다시 보낸다
+            self._estop_forget(m)  # 되돌린 route.sent로 풂 뒤 남은 길을 다시 보낸다
             if job is not None:
                 self._clean_reap(m, job)  # 청소 goal이면 청소 실패 · 미룸 셈 없이 거둔 것으로 정리한다
         elif mo is not None and mo.before is not None and mo.before[0] == goal_id:
@@ -352,7 +357,7 @@ class Results:
     # ---- 이동 실패 사유별 처리 ----
     def _move_failed(self, m, reason: str) -> None:
         if self._estop_excused(m):
-            self._forget_goal(m)  # 정지에 걸린 실패(도착 확인 기한 NOT_AT_TARGET 포함)는 세지 않는다 (ES-09)
+            self._estop_forget(m)  # 정지에 걸린 실패(도착 확인 기한 NOT_AT_TARGET 포함)는 세지 않는다 (ES-09)
             return
         behind = reason == "OBSTACLE_BEHIND"
         end = None if reason in (HEARTBEAT_LOST, NOT_AT_TARGET) else self._stands_at_end(m, behind)

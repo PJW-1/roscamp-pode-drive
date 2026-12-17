@@ -22,7 +22,7 @@ class Redock:
     # ---- 도킹 실패 횟수 기록 ----
     def _dock_failed(self, m, reason: str = "DOCK_FAILED") -> None:
         if self._estop_excused(m):
-            self._forget_goal(m)  # 정지에 걸린 Dock 실패는 세지 않는다 (ES-09 규칙 6)
+            self._estop_forget(m)  # 정지에 걸린 Dock 실패는 세지 않는다 (ES-09 규칙 6)
             return
         m.dock_tries += 1
         m.attempts = m.dock_tries - 1
