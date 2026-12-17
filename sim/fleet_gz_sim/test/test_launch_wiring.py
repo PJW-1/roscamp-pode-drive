@@ -848,6 +848,49 @@ def test_a_drive_switch_without_what_it_needs_stops_the_launch(made, over):
         run(made, layout="d2", **over)
 
 
+def test_the_keepout_escape_reaches_the_transport_robots_only(made):
+    """실물 KEEPOUT_ESCAPE처럼 운반 로봇만. 기본은 끔."""
+    def escape(**over):
+        navs = includes(run(made, layout="d2", cleaners="pode3", **over), "nav2.launch.py")
+        return {launch_args(i)["namespace"]: launch_args(i)["keepout_escape"] for i in navs}
+
+    assert escape(keepout_escape="true") == {"pode1": "true", "pode2": "true", "pode3": "false"}
+    assert set(escape().values()) == {"false"}
+
+
+def test_holding_the_last_pose_reaches_every_robot(made):
+    """실물 POSE_HOLD처럼 청소 로봇도 받는다. 비면 pode_fsm 기본."""
+    def held(**over):
+        fsm = _fsm_scope(run(made, layout="d2", cleaners="pode3", **over))
+        return {ns: given[0].get("hold_last_pose") for ns, given in fsm.items()}
+
+    assert held(fsm_hold_last_pose="true") == {"pode1": "true", "pode2": "true", "pode3": "true"}
+    assert set(held().values()) == {None}
+
+
+def test_the_cleaner_can_drive_with_the_goal_controller(made):
+    """실물 CLEANER_NAV=1처럼 청소 로봇도 운반 로봇의 goal controller로 몬다. 기본은 운반 로봇만."""
+    def driven(**over):
+        navs = includes(run(made, layout="d2", cleaners="pode3", goal_controller=A3G, **over),
+                        "nav2.launch.py")
+        return {launch_args(i)["namespace"]: (launch_args(i)["goal_controller"], A3G in _controllers(
+            launch_args(i)["params_file"])["controller_plugins"]) for i in navs}
+
+    assert driven(cleaner_goal_controller="true") == {f"pode{n}": (A3G, True) for n in (1, 2, 3)}
+    assert driven()["pode3"] == ("", False)
+
+
+def test_the_amcl_alpha_can_be_given_to_every_robot(made, tmp_path):
+    """실물 AMCL_ALPHA는 nav_overrides 파일로 준다."""
+    extra = tmp_path / "amcl.yaml"
+    extra.write_text("amcl: {ros__parameters: {alpha1: 0.05}}", encoding="utf-8")
+    navs = includes(run(made, layout="d2", cleaners="pode3", nav_overrides=str(extra)), "nav2.launch.py")
+    for nav in navs:
+        amcl = yaml.safe_load(Path(launch_args(nav)["params_file"]).read_text())["amcl"]["ros__parameters"]
+        assert amcl["alpha1"] == 0.05 and amcl["alpha5"] != 0.05
+    assert len(navs) == 3
+
+
 def test_the_nav_overrides_can_leave_the_cleaner_alone(made, tmp_path):
     """실물 NAV_PLANNER처럼 계획기 바꾸기는 운반 로봇만 받게 할 수 있다. 기본은 모든 로봇."""
     extra = tmp_path / "planner.yaml"

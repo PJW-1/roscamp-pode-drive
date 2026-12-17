@@ -40,6 +40,8 @@ ARGS = {
     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
     "fsm_plan_fail_retry": ("", "pode_fsm plan_fail_retry(길 만들기 실패 재시도, 실물 PLAN_FAIL_RETRY)."
                                 " 비면 pode_fsm 기본(false, 끔)"),
+    "fsm_hold_last_pose": ("", "pode_fsm hold_last_pose(마지막 자세 보내기, 실물 POSE_HOLD). 청소 로봇도"
+                               " 받는다. 비면 pode_fsm 기본(false, 끔)"),
     "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
     "sim_amcl": ("real", "AMCL 값: real(기본, 비어도)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
@@ -47,6 +49,7 @@ ARGS = {
     "goal_controller": ("", "운반 로봇(cleaners에 없는 로봇)의 Nav2 goal controller. 비면 기본. 블록 이름이면"
                             " pode_nav_config의 nav_ctl_blocks.yaml 블록(예: FollowPathMPPI_G_settle_A3_e_f_g)을"
                             " 더해 그것으로 몬다. 청소 로봇은 그대로. 블록에 없는 이름이면 멈춘다"),
+    "cleaner_goal_controller": ("false", "true면 청소 로봇(cleaners)도 goal_controller로 몬다(실물 CLEANER_NAV=1)"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
@@ -104,6 +107,8 @@ ARGS = {
     "plan_keep_timed": ("false", "true면 길 유지의 시간 조건을 켠다(실물 KEEP_TIMED)"),
     "lattice_on_block": ("false", "true면 길 유지가 막힘으로 길을 바꿀 때만 라티스로 다시 짠다"
                                   "(실물 LATTICE_ON_BLOCK). plan_keep_timed와 함께만"),
+    "keepout_escape": ("false", "true면 금지 구역 안에 선 동안만 그 칸들을 막힘 대신 가장 비싼 칸으로 본다"
+                                "(실물 KEEPOUT_ESCAPE). 운반 로봇만"),
     "rpp_center": ("false", "true면 고정 경로 RPP가 좁은 통로에서 라이다로 잰 양쪽 벽 가운데로"
                             " 달린다(실물 RPP_CENTER)"),
     "nav_rl": ("", "로봇마다 RL controller 둘을 더한다(비교용): FollowPathRL은 RotationShim으로"
@@ -440,6 +445,7 @@ def _start(context):
     timed = flag(value("plan_keep_timed"), "plan_keep_timed")
     lattice = flag(value("lattice_on_block"), "lattice_on_block")
     center = flag(value("rpp_center"), "rpp_center")
+    escape = flag(value("keepout_escape"), "keepout_escape")
     if (timed and not keep) or (lattice and not timed):
         raise ValueError("plan_keep_timed needs plan_keep, lattice_on_block needs plan_keep_timed")
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
@@ -462,7 +468,8 @@ def _start(context):
     late = late_of(value("nav_late"), poses)
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)
-    fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover")
+    fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover",
+                 "hold_last_pose")
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
     retry = value("fsm_plan_fail_retry").strip()
@@ -471,6 +478,7 @@ def _start(context):
     sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     cleaner_names = set(value("cleaners").split())
+    plain_goal = set() if flag(value("cleaner_goal_controller"), "cleaner_goal_controller") else cleaner_names
     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
                launch_parts.bridge(robots)]
     for robot, (x, y, yaw) in poses.items():
@@ -502,8 +510,9 @@ def _start(context):
                                                  if robot not in cleaner_names else fsm_extra),
                                       rpp_center=center and robot not in cleaner_names,
                                       lattice_on_block=lattice and robot not in cleaner_names,
+                                      keepout_escape=escape and robot not in cleaner_names,
                                       amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl,
-                                      goal_controller="" if robot in cleaner_names else goal_controller)
+                                      goal_controller="" if robot in plain_goal else goal_controller)
     if value("rviz") == "fleet":
         actions += fleet_rviz(robots, layout)
     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
