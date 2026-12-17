@@ -1,0 +1,30 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1797510664.579734901] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1797510664.579738313] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1797510664.584733569] [rosbag2_recorder]: Starting recording to '/home/ane/gz_runs/planner_order_1217/smac4_2/bag'
+[INFO] [1797510664.588311271] [rosbag2_recorder]: Listening for topics...
+[INFO] [1797510664.588356466] [rosbag2_recorder]: Recording...
+[INFO] [1797510664.588334448] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1797510668.412237671] [rosbag2_recorder]: Subscribed to topic '/pode1/sim/truth'
+[INFO] [1797510668.466476629] [rosbag2_recorder]: Subscribed to topic '/pode2/sim/truth'
+[INFO] [1797510668.497930061] [rosbag2_recorder]: Subscribed to topic '/pode3/sim/truth'
+[INFO] [1797510669.355617996] [rosbag2_recorder]: Subscribed to topic '/pode3/amcl_pose'
+[INFO] [1797510670.475367472] [rosbag2_recorder]: Subscribed to topic '/pode2/amcl_pose'
+[INFO] [1797510670.591794932] [rosbag2_recorder]: Subscribed to topic '/pode1/amcl_pose'
+[INFO] [1797510671.188478385] [rosbag2_recorder]: Subscribed to topic '/pode2/cmd_vel'
+[INFO] [1797510671.197605749] [rosbag2_recorder]: Subscribed to topic '/pode1/cmd_vel'
+[INFO] [1797510671.203709907] [rosbag2_recorder]: Subscribed to topic '/pode3/cmd_vel'
+[INFO] [1797510671.284429157] [rosbag2_recorder]: Subscribed to topic '/pode1/plan_kept'
+[INFO] [1797510671.305402903] [rosbag2_recorder]: Subscribed to topic '/pode2/plan_kept'
+[INFO] [1797510671.685218747] [rosbag2_recorder]: Subscribed to topic '/pode3/global_costmap/costmap'
+[INFO] [1797510671.922685236] [rosbag2_recorder]: Subscribed to topic '/pode3/plan'
+[INFO] [1797510673.838297186] [rosbag2_recorder]: Subscribed to topic '/pode1/global_costmap/costmap'
+[INFO] [1797510674.035348962] [rosbag2_recorder]: Subscribed to topic '/pode1/plan'
+[INFO] [1797510674.091879146] [rosbag2_recorder]: Subscribed to topic '/pode2/global_costmap/costmap'
+[INFO] [1797510674.374233556] [rosbag2_recorder]: Subscribed to topic '/pode2/plan'
+[INFO] [1797510684.756786703] [rosbag2_recorder]: Subscribed to topic '/central/events'
+[INFO] [1797511072.121839299] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1797511072.121963069] [rosbag2_recorder]: Pausing recording.
+[INFO] [1797511072.122325825] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797511072.126147018] [rosbag2_compression]: Compressing file: /home/ane/gz_runs/planner_order_1217/smac4_2/bag/bag_0.mcap
+[INFO] [1797511072.217615362] [rosbag2_recorder]: Recording stopped
+[INFO] [1797511072.233990659] [rosbag2_recorder]: Event publisher thread: Exited

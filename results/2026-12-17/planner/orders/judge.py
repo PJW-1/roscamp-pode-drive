@@ -178,7 +178,7 @@ def judge(folder):
              plan_fail=count("GridBased plugin failed", ROBOTS), changed=count("changed the route"),
              carrier_plan_fail=count("GridBased plugin failed"),
              cleaner_plan_fail=count("GridBased plugin failed", [CLEANER]),
-             lattice_called=count("blocked: LatticeOnBlock"), lattice_fail=count("LatticeOnBlock plugin failed"),
+             lattice_called=sum(node == "plan_keep" and s.startswith("blocked: LatticeOnBlock") for _, who, node, s in said if who in CARRIERS), lattice_fail=count("LatticeOnBlock plugin failed"),
              min_cm={k: round(d * 100, 1) for k, d in low.items() if math.isfinite(d)})
     v["fails"] = [n for n, bad in (("접촉", v["contacts"]), ("출고", not v["all_shipped"]), ("격리", v["isolated"] != 0)) if bad]
     return v, rows

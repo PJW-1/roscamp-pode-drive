@@ -1,0 +1,395 @@
+time_s,level,source,code,detail
+10.9,NOTE,order_board,RUN_MODE,RUN
+14.736,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:CLEAN::
+14.804,INFO,pode3,CLEAN_LAP_START,"lap 1, 14 lines (0 gaps)"
+14.812000000000001,INFO,pode3,CLEAN_SENT,"out to clean_start, holds ['E-1', 'P-1']"
+14.908000000000001,INFO,pode1,ZONE_GRANTED,HALL to Q2
+14.928,INFO,pode1,ORDER_SENT,"pode1-2: base to Q2, horizon to W_F"
+14.932,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:WAIT::;pode3:CLEAN::
+16.332,INFO,pode1,SEGMENT_DONE,pode1-2 seq 1 (follow_path) to E-3
+16.404,INFO,pode3,CLEAN_LINE_WAIT,line 0: E-3 is held by pode1
+20.004,INFO,central,ORDER_ACCEPTED,R-002
+20.112000000000002,INFO,pode2,DOCK_QUEUED,"WORK is busy, waits at P-2"
+20.112000000000002,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:TO_WORK:WORK:;pode3:CLEAN::
+25.608,INFO,pode1,ZONE_GRANTED,HALL to Q1
+25.616000000000003,INFO,pode1,ORDER_UPDATED,pode1-2 update 1: base to Q1
+27.308000000000003,INFO,pode1,ZONE_GRANTED,HALL+WORK_DOCK to W
+27.32,INFO,pode1,ORDER_UPDATED,pode1-2 update 2: base to W_F
+27.616000000000003,INFO,pode1,SEGMENT_DONE,pode1-2 seq 2 (nav_goal) to Q2
+28.224,INFO,pode3,CLEAN_AVOID_STOP,"line 0: lethal ahead at (0.285, 0.395), not sent from (0.127, 0.241)"
+28.224,INFO,pode3,CLEAN_AVOID_AROUND,"line 0: goes around to (0.535, 0.312), skips (0.138, 0.312)-(0.535, 0.312)"
+28.236,INFO,pode3,CLEAN_SENT,"detour 0 to clean_detour_0, holds ['O_IN', 'O_OUT', 'E-1', 'E-2', 'E-3', 'P-1']"
+31.692000000000004,INFO,pode1,SEGMENT_DONE,pode1-2 seq 3 (follow_path) to Q1
+33.1,WARN,pode3,CLEAN_HOME,goes home to P-1: cannot yield to pode2: no place out of its way
+33.112,INFO,pode3,ZONE_GRANTED,HALL to E-1
+33.112,INFO,pode3,ORDER_SENT,pode3-6: base to E-1
+34.304,INFO,pode3,LOCAL_YIELD,wait
+34.52,INFO,pode3,LOCAL_YIELD,ends MOVING after 0 s
+35.22,INFO,pode1,ORDER_SENT,pode1-7: base to W_F
+37.22,INFO,pode1,SEGMENT_DONE,pode1-7 seq 1 (follow_path) to W_F
+37.24,INFO,pode1,DOCK_FRONT,"faces the marker at W_F, docks into W"
+38.108000000000004,INFO,pode3,LOCAL_YIELD,wait
+38.400000000000006,INFO,pode3,LOCAL_YIELD,ends MOVING after 0 s
+40.0,INFO,central,ORDER_ACCEPTED,R-003
+40.300000000000004,INFO,pode1,DOCKED,"at WORK: x -6.2 cm, y -6.3 cm, yaw 0.0 deg"
+40.308,INFO,pode1,ORDER_BOUND,R-001
+40.32,NOTE,assignments,ASSIGNMENTS,pode1:FILL:WORK:R-001;pode2:TO_WORK:WORK:;pode3:CLEAN::
+41.012,INFO,pode2,ZONE_GRANTED,HALL to Q2
+41.036,INFO,pode2,DOCK_QUEUED,"WORK is busy, waits at Q2"
+41.04,INFO,pode2,ORDER_SENT,"pode2-10: base to Q2, horizon to W_F"
+42.012,INFO,pode2,SEGMENT_DONE,pode2-10 seq 1 (follow_path) to E-2
+43.216,INFO,pode3,SEGMENT_DONE,pode3-6 seq 1 (nav_goal) to E-1
+43.224000000000004,INFO,pode3,CLEAN_SENT,"bay_in to P-1, holds ['E-1', 'P-1']"
+45.508,INFO,pode1,LANE_DIRECTION_SET,EXPRESS from W_X
+45.508,INFO,pode1,ZONE_GRANTED,WORK_DOCK+HALL+J_E+EXPRESS to O_X
+45.524,INFO,pode1,ORDER_SENT,"pode1-12: base to O_X, horizon to O_F"
+45.536,NOTE,assignments,ASSIGNMENTS,pode1:TO_OUTBOUND:OUTBOUND:R-001;pode2:TO_WORK:WORK:;pode3:CLEAN::
+48.148,INFO,pode2,LOCAL_YIELD,wait
+50.212,INFO,pode2,LOCAL_YIELD,ends BLOCKED after 2 s
+50.224000000000004,INFO,pode2,BLOCKED_WAIT,stands before something on the way to Q2
+54.220000000000006,INFO,pode3,CLEAN_AT_HOME,"waits at P-1, 14 lines left in lap 1"
+59.412000000000006,INFO,pode1,ZONE_GRANTED,EXPRESS+HALL+OUT_DOCK to O
+59.412000000000006,INFO,pode1,ORDER_UPDATED,pode1-12 update 1: base to O_F
+60.00000000000001,INFO,central,ORDER_ACCEPTED,R-004
+60.304,WARN,pode2,ZONE_MARKED_BLOCKED,"E-3->P-3, P-3->E-3 at (0.70, -0.01) in None, tried again in 60 s"
+60.304,INFO,pode2,REROUTE,another way to W
+60.312000000000005,INFO,pode2,ZONE_GRANTED,HALL to Q2
+60.316,INFO,pode2,DETOUR,in_zone: E-3->Q2->Q1->W_F->W
+60.328,INFO,pode2,ORDER_SENT,"pode2-14: base to Q2, horizon to W_F"
+61.512,INFO,pode1,SEGMENT_DONE,pode1-12 seq 1 (follow_path) to O_X
+64.224,INFO,pode3,CLEAN_SENT,"out to clean_start, holds ['E-1', 'P-1']"
+64.412,INFO,pode1,SEGMENT_DONE,pode1-12 seq 2 (follow_path) to O_F
+64.42,INFO,pode1,DOCK_FRONT,"faces the marker at O_F, docks into O"
+65.4,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+66.372,INFO,pode3,CLEAN_LINE_AHEAD,line 2 before line 0: E-3 is held by pode2
+66.376,INFO,pode3,CLEAN_SENT,"line 2 to clean_line_2, holds ['O_IN', 'O_OUT', 'E-1', 'P-1']"
+67.50800000000001,INFO,pode1,DOCKED,"at OUTBOUND: x 9.8 cm, y -0.1 cm, yaw 0.0 deg"
+67.52000000000001,NOTE,assignments,ASSIGNMENTS,pode1:SWAP:OUTBOUND:R-001;pode2:TO_WORK:WORK:;pode3:CLEAN::
+68.44800000000001,INFO,pode3,CLEAN_AVOID_STOP,"line 2: lethal ahead at (0.265, 0.495), stops at (0.151, 0.368)"
+68.476,INFO,pode3,CLEAN_AVOID_AROUND,"line 2: goes around to (0.540, 0.513), skips (0.138, 0.513)-(0.540, 0.513)"
+68.476,INFO,pode3,CLEAN_SENT,"detour 2 to clean_detour_2, holds ['O_IN', 'O_OUT', 'E-1']"
+68.816,INFO,pode2,ZONE_GRANTED,HALL to Q1
+68.82000000000001,INFO,pode2,ORDER_UPDATED,pode2-14 update 1: base to Q1
+70.70400000000001,INFO,pode2,ZONE_GRANTED,HALL+WORK_DOCK to W
+70.70400000000001,INFO,pode2,ORDER_UPDATED,pode2-14 update 2: base to W_F
+71.016,INFO,pode2,SEGMENT_DONE,pode2-14 seq 1 (nav_goal) to Q2
+75.00800000000001,INFO,pode2,SEGMENT_DONE,pode2-14 seq 2 (follow_path) to Q1
+75.668,INFO,pode1,ZONE_GRANTED,OUT_DOCK+HALL to Q2
+75.67200000000001,INFO,pode1,DOCK_QUEUED,"WORK is busy, waits at Q2"
+75.676,INFO,pode1,ORDER_SENT,"pode1-22: base to Q2, horizon to W_F"
+75.68400000000001,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (0.663, 0.613): its way meets pode1's way"
+75.688,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_IN']"
+75.708,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:TO_WORK:WORK:;pode3:CLEAN::
+75.83200000000001,INFO,central,ORDER_SHIPPED,"R-001 robot=pode1 placed=A:1,C:1 missing=-"
+78.084,INFO,pode3,CLEAN_LINE_WAIT,line 2: O_OUT is held by pode1
+78.708,INFO,pode2,SEGMENT_DONE,pode2-14 seq 3 (follow_path) to W_F
+78.712,INFO,pode2,DOCK_FRONT,"faces the marker at W_F, docks into W"
+80.004,INFO,central,ORDER_ACCEPTED,R-005
+80.24000000000001,INFO,pode1,SEGMENT_DONE,pode1-22 seq 1 (follow_path) to O_OUT
+81.244,INFO,pode3,CLEAN_AVOID_AROUND,"line 2: something is on the way to its start, goes to (0.538, 0.513) by a Nav2 goal"
+81.248,INFO,pode3,CLEAN_SENT,"detour 2 to clean_detour_2, holds []"
+81.804,INFO,pode2,DOCKED,"at WORK: x -5.8 cm, y -7.0 cm, yaw 0.0 deg"
+81.81200000000001,INFO,pode2,ORDER_BOUND,R-002
+81.82000000000001,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:FILL:WORK:R-002;pode3:CLEAN::
+84.40400000000001,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+86.016,INFO,pode2,LANE_DIRECTION_SET,EXPRESS from W_X
+86.02000000000001,INFO,pode2,ZONE_GRANTED,WORK_DOCK+HALL+J_E+EXPRESS to O_X
+86.028,INFO,pode2,ORDER_SENT,"pode2-27: base to O_X, horizon to O_F"
+86.03200000000001,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:TO_OUTBOUND:OUTBOUND:R-002;pode3:CLEAN::
+87.48400000000001,INFO,pode3,CLEAN_AVOID_GAP,"line 2 (0.138, 0.513)-(0.525, 0.513), 0.39 m: went around it, retries at the end of the lap"
+87.5,INFO,pode3,CLEAN_SENT,"line 2 to clean_line_2, holds []"
+89.408,INFO,pode1,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+89.908,INFO,pode3,CLEAN_LINE_DONE,line 2 (1/14)
+89.912,INFO,pode3,CLEAN_LINE_WAIT,line 0: E-3 is held by pode1
+93.108,INFO,pode3,CLEAN_GAP,"line 0 (0.462, 0.312)-(0.588, 0.312), 0.13 m left for the next lap: E-3 is held by pode1"
+93.116,INFO,pode3,CLEAN_AVOID_AROUND,"line 0: something is on the way to its start, goes to (0.138, 0.312) by a Nav2 goal"
+93.12400000000001,INFO,pode3,CLEAN_SENT,"detour 0 to clean_detour_0, holds ['O_IN', 'O_OUT', 'E-1', 'E-2']"
+94.512,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+96.412,INFO,pode1,ZONE_GRANTED,HALL to Q1
+96.42800000000001,INFO,pode1,ORDER_UPDATED,pode1-22 update 1: base to Q1
+98.11200000000001,INFO,pode1,ZONE_GRANTED,HALL+WORK_DOCK to W
+98.11200000000001,INFO,pode1,ORDER_UPDATED,pode1-22 update 2: base to W_F
+98.40400000000001,INFO,pode1,SEGMENT_DONE,pode1-22 seq 2 (nav_goal) to Q2
+100.004,INFO,central,ORDER_ACCEPTED,R-006
+100.108,INFO,pode2,ZONE_GRANTED,EXPRESS+HALL+OUT_DOCK to O
+100.11200000000001,INFO,pode2,ORDER_UPDATED,pode2-27 update 1: base to O_F
+102.20400000000001,INFO,pode2,SEGMENT_DONE,pode2-27 seq 1 (follow_path) to O_X
+102.20800000000001,INFO,pode1,SEGMENT_DONE,pode1-22 seq 3 (follow_path) to Q1
+104.90400000000001,INFO,pode2,SEGMENT_DONE,pode2-27 seq 2 (follow_path) to O_F
+104.91600000000001,INFO,pode2,DOCK_FRONT,"faces the marker at O_F, docks into O"
+106.10400000000001,INFO,pode3,CLEAN_AVOID_STOP,"line 0: lethal ahead at (0.255, 0.395), not sent from (0.138, 0.352)"
+106.10400000000001,INFO,pode3,CLEAN_AVOID_GAP,"line 0 (0.138, 0.312)-(0.462, 0.312), 0.32 m: no free spot beyond, retries at the end of the lap"
+106.22000000000001,INFO,pode1,SEGMENT_DONE,pode1-22 seq 4 (follow_path) to W_F
+106.22000000000001,INFO,pode1,DOCK_FRONT,"faces the marker at W_F, docks into W"
+106.22000000000001,INFO,pode3,CLEAN_AVOID_AROUND,"line 1: something is on the way to its start, goes to (0.588, 0.413) by a Nav2 goal"
+106.22000000000001,INFO,pode3,CLEAN_SENT,"detour 1 to clean_detour_1, holds ['O_IN', 'O_OUT', 'E-1', 'E-2']"
+108.012,INFO,pode2,DOCKED,"at OUTBOUND: x 10.6 cm, y -0.2 cm, yaw 0.0 deg"
+108.04,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:SWAP:OUTBOUND:R-002;pode3:CLEAN::
+108.804,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+109.304,INFO,pode1,DOCKED,"at WORK: x -6.9 cm, y -5.9 cm, yaw 0.0 deg"
+109.304,INFO,pode1,ORDER_BOUND,R-003
+109.304,NOTE,assignments,ASSIGNMENTS,pode1:FILL:WORK:R-003;pode2:SWAP:OUTBOUND:R-002;pode3:CLEAN::
+113.808,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+114.504,INFO,pode1,LANE_DIRECTION_SET,EXPRESS from W_X
+114.504,INFO,pode1,ZONE_GRANTED,WORK_DOCK+HALL+J_E+EXPRESS to O_X
+114.50800000000001,INFO,pode1,DOCK_QUEUED,"OUTBOUND is busy, waits at O_X"
+114.512,INFO,pode1,ORDER_SENT,"pode1-38: base to O_X, horizon to O_F"
+114.516,NOTE,assignments,ASSIGNMENTS,pode1:TO_OUTBOUND:OUTBOUND:R-003;pode2:SWAP:OUTBOUND:R-002;pode3:CLEAN::
+115.432,INFO,pode3,CLEAN_AVOID_STOP,"line 1: lethal ahead at (0.425, 0.435), not sent from (0.563, 0.371)"
+115.436,INFO,pode3,CLEAN_AVOID_GAP,"line 1 (0.563, 0.413)-(0.138, 0.413), 0.43 m: no free spot beyond, retries at the end of the lap"
+115.46400000000001,INFO,pode3,CLEAN_SENT,"line 3 to clean_line_3, holds ['O_IN', 'O_OUT', 'E-3']"
+116.156,INFO,pode2,ZONE_WAIT,waits for O_OUT+E-3
+116.16000000000001,INFO,pode3,CLEAN_YIELD,"goes for pode2 to (0.588, 0.363): pode2 waits for ['O_OUT'] it holds"
+116.16000000000001,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['E-3']"
+116.168,NOTE,assignments,ASSIGNMENTS,pode1:TO_OUTBOUND:OUTBOUND:R-003;pode2:TO_WORK:WORK:;pode3:CLEAN::
+116.20400000000001,INFO,pode2,ZONE_GRANTED,OUT_DOCK+HALL to P-2
+116.212,INFO,pode2,ORDER_SENT,"pode2-41: base to O_OUT, horizon to E-2"
+116.224,INFO,central,ORDER_SHIPPED,R-002 robot=pode2 placed=B:1 missing=-
+118.80000000000001,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+119.91600000000001,INFO,pode2,ZONE_GRANTED,HALL to O_IN
+119.91600000000001,INFO,pode2,STANDBY_LEFT,"W is free, drops the way to P-2"
+119.92800000000001,INFO,pode2,ORDER_UPDATED,pode2-41 update 1: base to O_IN
+119.92800000000001,INFO,pode3,CLEAN_LINE_WAIT,line 3: O_IN is held by pode2
+120.816,INFO,pode2,SEGMENT_DONE,pode2-41 seq 1 (follow_path) to O_OUT
+120.816,INFO,pode2,ZONE_GRANTED,HALL to Q2
+120.83200000000001,INFO,pode2,ORDER_UPDATED,pode2-41 update 2: base to Q2
+123.30000000000001,INFO,pode2,SEGMENT_DONE,pode2-41 seq 2 (nav_goal) to O_IN
+123.804,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+123.92800000000001,INFO,pode3,CLEAN_YIELD,"goes for pode2 to (0.513, 0.312): stands in pode2's way"
+123.936,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['E-2', 'E-3']"
+126.4,INFO,pode2,LOCAL_YIELD,wait
+127.62400000000001,INFO,pode2,LOCAL_YIELD,ends MOVING after 1 s
+128.30800000000002,INFO,pode1,ZONE_GRANTED,EXPRESS+HALL+OUT_DOCK to O
+128.32000000000002,INFO,pode1,ORDER_UPDATED,pode1-38 update 1: base to O_F
+128.804,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+130.204,INFO,pode1,SEGMENT_DONE,pode1-38 seq 1 (follow_path) to O_X
+132.9,INFO,pode1,SEGMENT_DONE,pode1-38 seq 2 (follow_path) to O_F
+132.904,INFO,pode1,DOCK_FRONT,"faces the marker at O_F, docks into O"
+133.988,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+134.232,INFO,pode3,CLEAN_SENT,"line 3 to clean_line_3, holds ['O_IN', 'O_OUT', 'E-3']"
+136.008,INFO,pode1,DOCKED,"at OUTBOUND: x 11.0 cm, y 0.0 cm, yaw 0.0 deg"
+136.008,NOTE,assignments,ASSIGNMENTS,pode1:SWAP:OUTBOUND:R-003;pode2:TO_WORK:WORK:;pode3:CLEAN::
+137.972,INFO,pode2,SEGMENT_DONE,pode2-41 seq 3 (nav_goal) to M_E
+138.90800000000002,INFO,pode3,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+139.608,INFO,pode2,ZONE_GRANTED,HALL to Q1
+139.62800000000001,INFO,pode2,ORDER_UPDATED,pode2-41 update 3: base to Q1
+141.50400000000002,INFO,pode2,ZONE_GRANTED,HALL+WORK_DOCK to W
+141.50400000000002,INFO,pode2,ORDER_UPDATED,pode2-41 update 4: base to W_F
+141.74,INFO,pode2,SEGMENT_DONE,pode2-41 seq 4 (nav_goal) to Q2
+144.12800000000001,INFO,pode1,ZONE_WAIT,waits for O_OUT
+144.136,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (0.163, 0.338): pode1 waits for ['O_OUT'] it holds"
+144.144,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_OUT', 'E-1']"
+144.144,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:TO_WORK:WORK:;pode3:CLEAN::
+144.22,INFO,central,ORDER_SHIPPED,"R-003 robot=pode1 placed=A:1,D:1 missing=-"
+145.744,INFO,pode3,CLEAN_AVOID_STOP,"yield: lethal ahead at (0.265, 0.475), stops at (0.173, 0.576)"
+145.74800000000002,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (0.163, 0.338): pode1 waits for ['O_OUT'] it holds"
+145.752,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds ['O_OUT', 'E-1']"
+145.928,INFO,pode2,SEGMENT_DONE,pode2-41 seq 5 (follow_path) to Q1
+147.04000000000002,INFO,pode1,ZONE_GRANTED,OUT_DOCK+HALL to Q2
+147.04000000000002,INFO,pode1,DOCK_QUEUED,"WORK is busy, waits at Q2"
+147.044,INFO,pode1,ORDER_SENT,"pode1-53: base to Q2, horizon to W_F"
+152.68800000000002,WARN,pode3,CLEAN_HOME,goes home to P-1: cannot yield to pode1: no place out of its way
+152.692,INFO,pode3,ZONE_GRANTED,HALL to E-1
+152.70000000000002,INFO,pode3,ORDER_SENT,pode3-54: base to E-1
+154.704,INFO,pode3,SEGMENT_DONE,pode3-54 seq 1 (nav_goal) to E-1
+154.704,INFO,pode3,CLEAN_SENT,"bay_in to P-1, holds ['E-1', 'P-1']"
+154.80800000000002,INFO,pode1,ORDER_SENT,"pode1-56: base to Q2, horizon to W_F"
+154.812,INFO,pode2,ORDER_SENT,pode2-57: base to W_F
+155.008,INFO,pode2,SEGMENT_DONE,pode2-57 seq 1 (follow_path) to W_F
+155.02,INFO,pode2,DOCK_FRONT,"faces the marker at W_F, docks into W"
+157.104,INFO,pode1,SEGMENT_DONE,pode1-56 seq 1 (follow_path) to O_OUT
+158.11200000000002,INFO,pode2,DOCKED,"at WORK: x -6.1 cm, y -6.0 cm, yaw 0.0 deg"
+158.11200000000002,INFO,pode2,ORDER_BOUND,R-004
+158.116,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:FILL:WORK:R-004;pode3:CLEAN::
+162.304,INFO,pode2,LANE_DIRECTION_SET,EXPRESS from W_X
+162.312,INFO,pode2,ZONE_GRANTED,WORK_DOCK+HALL+J_E+EXPRESS to O_X
+162.324,INFO,pode2,ORDER_SENT,"pode2-60: base to O_X, horizon to O_F"
+162.336,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:TO_OUTBOUND:OUTBOUND:R-004;pode3:CLEAN::
+166.60000000000002,INFO,pode3,CLEAN_AT_HOME,"waits at P-1, 11 lines left in lap 1"
+166.708,INFO,pode1,BLOCK_CONFIRMED,"(0.70, -0.01) still blocked, tried again in 60 s"
+173.90800000000002,INFO,pode1,ZONE_GRANTED,HALL to Q1
+173.916,INFO,pode1,ORDER_UPDATED,pode1-56 update 1: base to Q1
+175.608,INFO,pode1,ZONE_GRANTED,HALL+WORK_DOCK to W
+175.616,INFO,pode1,ORDER_UPDATED,pode1-56 update 2: base to W_F
+175.9,INFO,pode1,SEGMENT_DONE,pode1-56 seq 2 (nav_goal) to Q2
+175.90800000000002,INFO,pode2,ZONE_GRANTED,EXPRESS+HALL+OUT_DOCK to O
+175.924,INFO,pode2,ORDER_UPDATED,pode2-60 update 1: base to O_F
+176.61200000000002,INFO,pode3,CLEAN_SENT,"out to clean_start, holds ['E-1', 'P-1']"
+176.708,INFO,pode3,BLOCK_CLEARED,"(0.70, -0.01) clear by 2 checks, marked 116 s ago"
+178.20000000000002,INFO,pode2,SEGMENT_DONE,pode2-60 seq 1 (follow_path) to O_X
+178.41600000000003,INFO,pode3,CLEAN_SENT,"line 3 to clean_line_3, holds ['O_OUT', 'E-1', 'P-1']"
+179.5,INFO,pode1,SEGMENT_DONE,pode1-56 seq 3 (follow_path) to Q1
+181.04000000000002,INFO,pode2,SEGMENT_DONE,pode2-60 seq 2 (follow_path) to O_F
+181.04000000000002,INFO,pode3,CLEAN_AVOID_STOP,"line 3: lethal ahead at (0.255, 0.475), stops at (0.175, 0.497)"
+181.06,INFO,pode3,CLEAN_AVOID_AROUND,"line 3: goes around to (0.193, 0.588), skips (0.193, 0.588)-(0.193, 0.588)"
+181.072,INFO,pode3,CLEAN_SENT,"detour 3 to clean_detour_3, holds ['O_OUT']"
+181.07600000000002,INFO,pode2,DOCK_FRONT,"faces the marker at O_F, docks into O"
+182.90400000000002,INFO,pode1,SEGMENT_DONE,pode1-56 seq 4 (follow_path) to W_F
+182.90800000000002,INFO,pode1,DOCK_FRONT,"faces the marker at W_F, docks into W"
+184.208,INFO,pode2,DOCKED,"at OUTBOUND: x 9.0 cm, y -0.1 cm, yaw 0.0 deg"
+184.21200000000002,NOTE,assignments,ASSIGNMENTS,pode1:TO_WORK:WORK:;pode2:SWAP:OUTBOUND:R-004;pode3:CLEAN::
+184.716,INFO,pode3,CLEAN_SENT,"line 3 to clean_line_3, holds ['O_OUT']"
+184.912,INFO,pode3,CLEAN_LINE_DONE,line 3 (2/14)
+184.924,INFO,pode3,CLEAN_SENT,"line 4 to clean_line_4, holds ['O_IN', 'O_OUT']"
+186.008,INFO,pode1,DOCKED,"at WORK: x -6.4 cm, y -6.9 cm, yaw 0.0 deg"
+186.008,INFO,pode1,ORDER_BOUND,R-005
+186.012,NOTE,assignments,ASSIGNMENTS,pode1:FILL:WORK:R-005;pode2:SWAP:OUTBOUND:R-004;pode3:CLEAN::
+190.62800000000001,INFO,pode3,CLEAN_LINE_DONE,line 4 (3/14)
+190.63600000000002,INFO,pode3,CLEAN_SENT,"line 5 to clean_line_5, holds ['O_IN']"
+191.208,INFO,pode1,LANE_DIRECTION_SET,EXPRESS from W_X
+191.22,INFO,pode1,ZONE_GRANTED,WORK_DOCK+HALL+J_E+EXPRESS to O_X
+191.22,INFO,pode1,DOCK_QUEUED,"OUTBOUND is busy, waits at O_X"
+191.22,INFO,pode1,ORDER_SENT,"pode1-74: base to O_X, horizon to O_F"
+191.22400000000002,NOTE,assignments,ASSIGNMENTS,pode1:TO_OUTBOUND:OUTBOUND:R-005;pode2:SWAP:OUTBOUND:R-004;pode3:CLEAN::
+192.304,INFO,pode2,ZONE_GRANTED,OUT_DOCK+HALL to Q2
+192.312,INFO,pode2,DOCK_QUEUED,"WORK is busy, waits at Q2"
+192.312,INFO,pode2,ORDER_SENT,"pode2-75: base to Q2, horizon to W_F"
+192.324,NOTE,assignments,ASSIGNMENTS,pode1:TO_OUTBOUND:OUTBOUND:R-005;pode2:TO_WORK:WORK:;pode3:CLEAN::
+192.424,INFO,central,ORDER_SHIPPED,R-004 robot=pode2 placed=C:1 missing=-
+196.816,INFO,pode3,CLEAN_LINE_DONE,line 5 (4/14)
+196.816,INFO,pode3,CLEAN_YIELD,"goes for pode1 to (1.113, 0.562): stands in pode1's way"
+196.824,INFO,pode3,CLEAN_SENT,"yield to clean_yield, holds []"
+196.912,INFO,pode2,SEGMENT_DONE,pode2-75 seq 1 (follow_path) to O_OUT
+199.008,INFO,pode3,CLEAN_SENT,"line 6 to clean_line_6, holds ['M_E']"
+202.04000000000002,INFO,pode3,CLEAN_YIELD,stops for pode1: pode1 closes in (0.30 m)
+202.12400000000002,INFO,pode3,CLEAN_SENT,"line 6 to clean_line_6, holds ['M_E']"
+202.204,INFO,pode3,CLEAN_YIELD,stops for pode1: pode1 closes in (0.28 m)
+202.316,INFO,pode3,CLEAN_SENT,"line 6 to clean_line_6, holds ['M_E']"
+202.40400000000002,INFO,pode3,CLEAN_YIELD,stops for pode1: pode1 closes in (0.27 m)
+202.51600000000002,INFO,pode3,CLEAN_SENT,"line 6 to clean_line_6, holds ['M_E']"
+205.40400000000002,INFO,pode1,ZONE_GRANTED,EXPRESS+HALL+OUT_DOCK to O
+205.412,INFO,pode1,ORDER_UPDATED,pode1-74 update 1: base to O_F
+205.83200000000002,INFO,pode3,CLEAN_LINE_DONE,line 6 (5/14)
+205.84,INFO,pode3,CLEAN_AVOID_STOP,"line 7: lethal ahead at (1.525, 0.505), not sent from (1.607, 0.643)"
+205.84,INFO,pode3,CLEAN_AVOID_AROUND,"line 7: goes around to (1.250, 0.537), skips (1.641, 0.537)-(1.250, 0.537)"
+205.84,INFO,pode3,CLEAN_SENT,"detour 7 to clean_detour_7, holds ['M_E']"
+207.50400000000002,INFO,pode1,SEGMENT_DONE,pode1-74 seq 1 (follow_path) to O_X
+210.12,INFO,pode1,SEGMENT_DONE,pode1-74 seq 2 (follow_path) to O_F
+210.12800000000001,INFO,pode1,DOCK_FRONT,"faces the marker at O_F, docks into O"
+213.21200000000002,INFO,pode1,DOCKED,"at OUTBOUND: x 11.3 cm, y 0.0 cm, yaw 0.0 deg"
+213.21200000000002,NOTE,assignments,ASSIGNMENTS,pode1:SWAP:OUTBOUND:R-005;pode2:TO_WORK:WORK:;pode3:CLEAN::
+213.912,INFO,pode2,ZONE_GRANTED,HALL to Q1
+213.912,INFO,pode2,ORDER_UPDATED,pode2-75 update 1: base to Q1
+214.948,INFO,pode3,CLEAN_AVOID_GAP,"line 7 (1.641, 0.537)-(1.303, 0.537), 0.34 m: went around it, retries at the end of the lap"
+214.95200000000003,INFO,pode3,CLEAN_SENT,"line 7 to clean_line_7, holds []"
+215.604,INFO,pode2,ZONE_GRANTED,HALL+WORK_DOCK to W
+215.604,INFO,pode2,ORDER_UPDATED,pode2-75 update 2: base to W_F
+215.90400000000002,INFO,pode2,SEGMENT_DONE,pode2-75 seq 2 (nav_goal) to Q2
+217.40800000000002,INFO,pode3,CLEAN_LINE_DONE,line 7 (6/14)
+217.412,INFO,pode3,CLEAN_SENT,"line 8 to clean_line_8, holds []"
+218.07600000000002,INFO,pode3,CLEAN_AVOID_STOP,"line 8: lethal ahead at (0.915, 0.505), stops at (1.180, 0.570)"
+218.08,INFO,pode3,CLEAN_AVOID_GAP,"line 8 (1.163, 0.537)-(0.663, 0.537), 0.50 m: no free spot beyond, retries at the end of the lap"
+218.08,INFO,pode3,CLEAN_LINE_WAIT,line 9: Q1 is held by pode2
+219.72400000000002,INFO,pode2,SEGMENT_DONE,pode2-75 seq 3 (follow_path) to Q1
+221.30800000000002,INFO,pode1,ZONE_GRANTED,OUT_DOCK+HALL to P-2
+221.312,INFO,pode1,ORDER_SENT,pode1-89: base to E-2
+221.312,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:TO_WORK:WORK:;pode3:CLEAN::
+221.40400000000002,INFO,central,ORDER_SHIPPED,"R-005 robot=pode1 placed=B:1,D:1 missing=-"
+223.30800000000002,INFO,pode2,SEGMENT_DONE,pode2-75 seq 4 (follow_path) to W_F
+223.312,INFO,pode2,DOCK_FRONT,"faces the marker at W_F, docks into W"
+224.22400000000002,INFO,pode3,CLEAN_GAP,"line 9 (1.638, 0.238)-(1.863, 0.238), 0.22 m left for the next lap: Q1 is held by pode2"
+224.22400000000002,INFO,pode3,CLEAN_SENT,"line 9 to clean_line_9, holds ['GAP_S', 'Q2']"
+225.812,INFO,pode1,SEGMENT_DONE,pode1-89 seq 1 (follow_path) to O_OUT
+226.51600000000002,INFO,pode2,DOCKED,"at WORK: x -5.8 cm, y -6.2 cm, yaw 0.0 deg"
+226.532,INFO,pode2,ORDER_BOUND,R-006
+226.536,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:FILL:WORK:R-006;pode3:CLEAN::
+230.70800000000003,INFO,pode2,LANE_DIRECTION_SET,EXPRESS from W_X
+230.71200000000002,INFO,pode2,ZONE_GRANTED,WORK_DOCK+HALL+J_E+EXPRESS to O_X
+230.716,INFO,pode2,DOCK_QUEUED,"OUTBOUND is busy, waits at O_X"
+230.716,INFO,pode2,ORDER_SENT,"pode2-93: base to O_X, horizon to O_F"
+230.73600000000002,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:TO_OUTBOUND:OUTBOUND:R-006;pode3:CLEAN::
+233.34,INFO,pode3,CLEAN_LINE_DONE,line 9 (7/14)
+233.34,INFO,pode3,CLEAN_SENT,"line 10 to clean_line_10, holds ['Q1', 'Q2']"
+236.82000000000002,INFO,pode3,CLEAN_LINE_DONE,line 10 (8/14)
+236.824,INFO,pode3,CLEAN_SENT,"line 11 to clean_line_11, holds ['Q1', 'Q2']"
+241.21200000000002,INFO,pode1,LOCAL_YIELD,wait
+241.616,INFO,pode1,LOCAL_YIELD,ends MOVING after 0 s
+242.336,INFO,pode1,SEGMENT_DONE,pode1-89 seq 2 (nav_goal) to E-2
+242.36,INFO,pode3,CLEAN_LINE_DONE,line 11 (9/14)
+242.364,INFO,pode1,DOCK_FRONT,"faces the marker at E-2, docks into P-2"
+242.376,INFO,pode3,CLEAN_SENT,"line 12 to clean_line_12, holds ['GAP_S', 'E-3', 'P-3']"
+244.008,INFO,pode3,CLEAN_AVOID_STOP,"line 12: lethal ahead at (0.955, 0.225), stops at (1.166, 0.137)"
+244.02400000000003,INFO,pode3,CLEAN_AVOID_AROUND,"line 12: goes around to (0.730, 0.138), skips (1.166, 0.138)-(0.730, 0.138)"
+244.02400000000003,INFO,pode3,CLEAN_SENT,"detour 12 to clean_detour_12, holds ['GAP_S', 'E-3', 'P-3']"
+244.78,INFO,pode2,ZONE_GRANTED,EXPRESS+HALL+OUT_DOCK to O
+244.8,INFO,pode2,ORDER_UPDATED,pode2-93 update 1: base to O_F
+246.912,INFO,pode2,SEGMENT_DONE,pode2-93 seq 1 (follow_path) to O_X
+249.20000000000002,INFO,pode3,CLEAN_AVOID_AROUND,"line 12: something is on the way to its start, goes to (0.705, 0.138) by a Nav2 goal"
+249.20000000000002,INFO,pode3,CLEAN_SENT,"detour 12 to clean_detour_12, holds ['E-3', 'P-3']"
+249.604,INFO,pode2,SEGMENT_DONE,pode2-93 seq 2 (follow_path) to O_F
+249.616,INFO,pode2,DOCK_FRONT,"faces the marker at O_F, docks into O"
+251.20800000000003,INFO,pode3,CLEAN_AVOID_AROUND,"line 12: something is on the way to its start, goes to (0.705, 0.138) by a Nav2 goal"
+251.216,INFO,pode3,CLEAN_SENT,"detour 12 to clean_detour_12, holds ['E-3', 'P-3']"
+252.716,INFO,pode2,DOCKED,"at OUTBOUND: x 9.5 cm, y -0.2 cm, yaw 0.0 deg"
+252.74,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:SWAP:OUTBOUND:R-006;pode3:CLEAN::
+253.21200000000002,INFO,pode1,DOCKED,"at P-2: x 3.7 cm, y 0.5 cm, yaw 0.0 deg"
+253.67200000000003,INFO,pode3,CLEAN_SENT,"line 12 to clean_line_12, holds ['E-3', 'P-3']"
+253.92000000000002,INFO,pode3,CLEAN_LINE_DONE,line 12 (10/14)
+253.924,INFO,pode3,CLEAN_SENT,"line 13 to clean_line_13, holds ['GAP_S', 'E-3', 'P-3']"
+255.824,INFO,pode3,CLEAN_AVOID_STOP,"line 13: lethal ahead at (0.815, 0.265), stops at (0.709, 0.137)"
+255.824,INFO,pode3,CLEAN_AVOID_AROUND,"line 13: goes around to (1.090, 0.238), skips (0.663, 0.238)-(1.090, 0.238)"
+255.824,INFO,pode3,CLEAN_SENT,"detour 13 to clean_detour_13, holds ['GAP_S', 'E-3', 'P-3']"
+260.80400000000003,INFO,pode2,ZONE_GRANTED,OUT_DOCK+HALL to P-3
+260.80400000000003,INFO,pode2,ORDER_SENT,pode2-107: base to E-3
+260.80400000000003,NOTE,assignments,ASSIGNMENTS,pode1:WAIT::;pode2:WAIT::;pode3:CLEAN::
+260.908,INFO,central,ORDER_SHIPPED,R-006 robot=pode2 placed=A:1 missing=-
+265.308,INFO,pode2,SEGMENT_DONE,pode2-107 seq 1 (follow_path) to O_OUT
+268.344,INFO,pode3,CLEAN_AVOID_GAP,"line 13 (0.663, 0.238)-(1.050, 0.238), 0.39 m: went around it, retries at the end of the lap"
+268.35200000000003,INFO,pode3,CLEAN_SENT,"line 13 to clean_line_13, holds ['GAP_S']"
+271.16,INFO,pode3,CLEAN_LINE_DONE,line 13 (11/14)
+271.16,INFO,pode3,CLEAN_AVOID_RETRY,"line 2 (0.138, 0.513)-(0.525, 0.513): tries again at the end of the lap"
+271.16,INFO,pode3,CLEAN_AVOID_RETRY,"line 0 (0.138, 0.312)-(0.462, 0.312): tries again at the end of the lap"
+271.16,INFO,pode3,CLEAN_AVOID_RETRY,"line 1 (0.563, 0.413)-(0.138, 0.413): tries again at the end of the lap"
+271.16,INFO,pode3,CLEAN_AVOID_RETRY,"line 7 (1.641, 0.537)-(1.303, 0.537): tries again at the end of the lap"
+271.16,INFO,pode3,CLEAN_AVOID_RETRY,"line 8 (1.163, 0.537)-(0.663, 0.537): tries again at the end of the lap"
+271.168,INFO,pode3,CLEAN_AVOID_RETRY,"line 13 (0.663, 0.238)-(1.050, 0.238): tries again at the end of the lap"
+271.168,INFO,pode3,CLEAN_LINE_WAIT,line 14: pode2 stands near
+275.50800000000004,INFO,pode2,SEGMENT_DONE,pode2-107 seq 2 (nav_goal) to E-3
+275.516,INFO,pode2,DOCK_FRONT,"faces the marker at E-3, docks into P-3"
+276.6,INFO,pode3,CLEAN_AVOID_AROUND,"line 2: something is on the way to its start, goes to (0.138, 0.513) by a Nav2 goal"
+276.6,INFO,pode3,CLEAN_SENT,"detour 14 to clean_detour_14, holds ['O_IN', 'O_OUT', 'GAP_S']"
+282.91200000000003,INFO,pode3,BLOCKED_WAIT,stands before something on the way to clean_detour_14
+287.808,INFO,pode2,DOCKED,"at P-3: x -0.2 cm, y 0.5 cm, yaw 0.0 deg"
+300.588,INFO,pode3,CLEAN_AVOID_STOP,"line 2: lethal ahead at (0.255, 0.495), not sent from (0.138, 0.553)"
+300.596,WARN,pode3,CLEAN_SKIPPED,"line 2 (0.138, 0.513)-(0.525, 0.513): lethal ahead"
+300.6,INFO,pode3,CLEAN_AVOID_REMEMBER,"line 2 (0.138, 0.513)-(0.550, 0.513), 0.41 m: remembers it, no more tries (lethal ahead)"
+300.636,INFO,pode3,CLEAN_SENT,"line 15 to clean_line_15, holds ['O_OUT', 'E-1', 'E-2']"
+304.32,INFO,pode3,CLEAN_AVOID_STOP,"line 0: lethal ahead at (0.265, 0.395), stops at (0.162, 0.401)"
+304.32,WARN,pode3,CLEAN_SKIPPED,"line 0 (0.138, 0.312)-(0.462, 0.312): lethal ahead"
+304.32800000000003,INFO,pode3,CLEAN_AVOID_REMEMBER,"line 0 (0.138, 0.312)-(0.537, 0.312), 0.40 m: remembers it, no more tries (lethal ahead)"
+304.332,INFO,pode3,CLEAN_AVOID_AROUND,"line 1: something is on the way to its start, goes to (0.563, 0.413) by a Nav2 goal"
+304.332,INFO,pode3,CLEAN_SENT,"detour 16 to clean_detour_16, holds ['O_IN', 'O_OUT', 'E-1', 'E-2']"
+313.60400000000004,INFO,pode3,CLEAN_AVOID_STOP,"line 1: lethal ahead at (0.415, 0.415), not sent from (0.551, 0.377)"
+313.61600000000004,WARN,pode3,CLEAN_SKIPPED,"line 1 (0.563, 0.413)-(0.138, 0.413): lethal ahead"
+313.61600000000004,INFO,pode3,CLEAN_AVOID_REMEMBER,"line 1 (0.551, 0.413)-(0.138, 0.413), 0.41 m: remembers it, no more tries (lethal ahead)"
+313.74,INFO,pode3,CLEAN_AVOID_AROUND,"line 7: something is on the way to its start, goes to (1.641, 0.537) by a Nav2 goal"
+313.76000000000005,INFO,pode3,CLEAN_SENT,"detour 17 to clean_detour_17, holds ['M_E', 'E-3']"
+330.668,INFO,pode3,CLEAN_AVOID_STOP,"line 7: lethal ahead at (1.535, 0.505), not sent from (1.623, 0.559)"
+330.672,WARN,pode3,CLEAN_SKIPPED,"line 7 (1.641, 0.537)-(1.303, 0.537): lethal ahead"
+330.672,INFO,pode3,CLEAN_AVOID_REMEMBER,"line 7 (1.641, 0.537)-(1.253, 0.537), 0.39 m: remembers it, no more tries (lethal ahead)"
+330.76000000000005,INFO,pode3,CLEAN_AVOID_AROUND,"line 8: something is on the way to its start, goes to (1.163, 0.537) by a Nav2 goal"
+330.76800000000003,INFO,pode3,CLEAN_SENT,"detour 18 to clean_detour_18, holds ['M_E']"
+335.932,INFO,pode3,CLEAN_SENT,"line 18 to clean_line_18, holds []"
+336.964,INFO,pode3,CLEAN_AVOID_STOP,"line 8: lethal ahead at (0.915, 0.515), stops at (1.171, 0.575)"
+336.976,WARN,pode3,CLEAN_SKIPPED,"line 8 (1.163, 0.537)-(0.663, 0.537): lethal ahead"
+336.988,INFO,pode3,CLEAN_AVOID_REMEMBER,"line 8 (1.163, 0.537)-(0.663, 0.537), 0.50 m: remembers it, no more tries (lethal ahead)"
+336.992,WARN,pode3,CLEAN_SKIPPED,"line 13 (0.663, 0.238)-(0.778, 0.238): pode2 is parked"
+336.992,INFO,pode3,CLEAN_AVOID_AROUND,"line 13: something is on the way to its start, goes to (0.778, 0.238) by a Nav2 goal"
+336.99600000000004,INFO,pode3,CLEAN_SENT,"detour 19 to clean_detour_19, holds ['GAP_S', 'E-3']"
+351.064,WARN,pode3,CLEAN_LINE_SKIPPED,line 19 gives up this lap at once: P-3 is held by pode2 (pode2 is parked)
+351.06800000000004,WARN,pode3,CLEAN_SKIPPED,"line 13 (0.663, 0.238)-(1.050, 0.238): P-3 is held by pode2 (pode2 is parked)"
+351.06800000000004,INFO,pode3,ZONE_GRANTED,HALL to E-1
+351.072,INFO,pode3,ORDER_SENT,pode3-117: base to E-1
+363.00800000000004,INFO,pode3,LOCAL_YIELD,wait
+363.416,INFO,pode3,LOCAL_YIELD,ends MOVING after 0 s
+365.004,INFO,pode3,LOCAL_YIELD,wait
+367.00800000000004,INFO,pode3,LOCAL_YIELD,ends BLOCKED after 2 s
+367.012,INFO,pode3,BLOCKED_WAIT,stands before something on the way to E-1
+369.004,INFO,pode3,SEGMENT_DONE,pode3-117 seq 1 (nav_goal) to E-1
+369.004,INFO,pode3,ZONE_GRANTED,HALL to E-1
+369.016,INFO,pode3,ORDER_SENT,pode3-118: base to E-1
+370.404,INFO,pode3,LOCAL_YIELD,wait
+370.80400000000003,INFO,pode3,LOCAL_YIELD,ends MOVING after 0 s
+373.60400000000004,INFO,pode3,LOCAL_YIELD,wait
+375.10400000000004,INFO,pode3,SEGMENT_DONE,pode3-118 seq 1 (nav_goal) to E-1
+375.108,INFO,pode3,CLEAN_SENT,"bay_in to P-1, holds ['E-1', 'P-1']"
