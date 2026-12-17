@@ -79,18 +79,21 @@ def pause_by_tool(conn: psycopg.Connection) -> bool:
 
 
 def set_run_mode(conn: psycopg.Connection, mode: str, account_id: int, key: str, *,
-                 switching: Callable[[], bool] = lambda: False) -> RunModeOut | PlaceError:
+                 switching: Callable[[], bool] = lambda: False,
+                 estop: Callable[[], bool | None] = lambda: None) -> RunModeOut | PlaceError:
     """작업 모드를 바꾸고 admin_action 한 줄을 남긴다. 트랜잭션은 여기서 연다.
 
     잠금 대기 초과 예외는 그대로 올린다(웹이 503 BUSY로 바꿈). mode · 역할은 보지 않는다(웹 몫).
     같은 값으로 눌러도 기록은 남긴다(changed=False). 마감 중이면 409 CLOSING.
     switching: 운영 모드 전환이 진행 중인가. run_state 잠금을 쥐고 마감을 본 뒤에 부른다(7회차 C-15
     설계 3-3 (나)). 참이면 RUN만 409 MODE_SWITCHING, PAUSE는 받는다.
+    estop: 비상정지 중인가(True 중 · False 아님 · None 모름). 같은 잠금 뒤 같은 키 답 다음에 부른다.
+    RUN은 True · None이면 409 ESTOP(인자를 빠뜨리면 모름 = 안전한 쪽), PAUSE는 받는다.
     마감(close.py)은 이 함수 대신 write_run_mode를 쓴다.
     """
     try:
         with conn.transaction():
-            return _set(conn, mode, account_id, key, switching)
+            return _set(conn, mode, account_id, key, switching, estop)
     except _KeyRace:
         # 같은 키가 동시에 들어옴: 먼저 커밋된 쪽을 새 트랜잭션에서 읽어 답한다
         with conn.transaction():
@@ -100,11 +103,15 @@ def set_run_mode(conn: psycopg.Connection, mode: str, account_id: int, key: str,
 
 
 def _set(conn: psycopg.Connection, mode: str, account_id: int, key: str,
-         switching: Callable[[], bool]) -> RunModeOut | PlaceError:
+         switching: Callable[[], bool],
+         estop: Callable[[], bool | None]) -> RunModeOut | PlaceError:
     row = conn.execute("SELECT run_mode FROM run_state WHERE id = 1 FOR UPDATE").fetchone()
     found = _replay_or_conflict(conn, mode, account_id, key)
     if found is not None:
         return found     # 같은 키 다시 보냄은 마감 검사보다 먼저: 처음 답을 그대로 낸다
+    if mode == "RUN" and (stopped := estop()) is not False:    # True · None(모름) 모두 거절
+        return PlaceError(409, "ESTOP", "비상정지 중에는 작업을 시작할 수 없음",
+                          {"estop": "ACTIVE" if stopped else "UNKNOWN"})
     # 마감 검사는 행 잠금을 얻은 뒤 별도 SELECT로 읽는다(read committed에서 최신 상태를 보려고)
     if conn.execute("SELECT 1 FROM stock_close WHERE status = 'IN_PROGRESS'").fetchone():
         return PlaceError(409, "CLOSING", "마감 중에는 작업 모드를 바꿀 수 없음")

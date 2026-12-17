@@ -2,8 +2,10 @@
 import threading
 import time
 import uuid
+from functools import partial
 
 import pytest
+import service_bridge.core.run_mode as run_mode_mod
 from psycopg.types.json import Jsonb
 from service_bridge.core.close import (
     CloseOk,
@@ -19,10 +21,12 @@ from service_bridge.core.close import (
     start_close,
 )
 from service_bridge.core.reports import apply_report
-from service_bridge.core.run_mode import read_run_mode, set_run_mode
+from service_bridge.core.run_mode import read_run_mode
 from service_bridge.core.types import PlaceError, ReportOut
 from service_bridge.tools.trips import insert_trip
 from test_reports import D, E, rep_for, trip_of
+
+set_run_mode = partial(run_mode_mod.set_run_mode, estop=lambda: False)   # 정지가 없는 상태에서
 
 
 @pytest.fixture

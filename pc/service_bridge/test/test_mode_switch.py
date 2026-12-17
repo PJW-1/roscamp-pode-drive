@@ -8,9 +8,11 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field, replace
+from functools import partial
 
 import psycopg
 import pytest
+import service_bridge.core.run_mode as run_mode_mod
 from conftest import _dsn
 from service_bridge.core import mode_switch as ms
 from service_bridge.core.close import CloseOk, start_close
@@ -25,11 +27,13 @@ from service_bridge.core.mode_switch import (
     SwitchReply,
 )
 from service_bridge.core.reports import apply_report
-from service_bridge.core.run_mode import read_run_mode, set_run_mode
+from service_bridge.core.run_mode import read_run_mode
 from service_bridge.core.types import PlaceError
 from service_bridge.tools.seed import seed
 from test_close import _run, _wait_lock_waiters
 from test_reports import D, E, rep_for, trip_of
+
+set_run_mode = partial(run_mode_mod.set_run_mode, estop=lambda: False)   # 정지가 없는 상태에서
 
 UNREACHABLE = "postgresql://postgres:x@127.0.0.1:1/none"
 LOGGER = "service_bridge.core.mode_switch"
