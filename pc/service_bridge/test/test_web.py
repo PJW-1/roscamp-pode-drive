@@ -626,6 +626,17 @@ def test_admin_command_replay_same_answer_wakes_once(client, conn, seeded):
     assert _admin_actions(conn) == 1
 
 
+def test_admin_manual_ship_replay_same_answer_wakes_once(client, conn, seeded):
+    key = str(uuid.uuid4())
+    first = _cmd(client, seeded, command="manual_ship", key=key, robot_id="pode2")
+    again = _cmd(client, seeded, command="manual_ship", key=key, robot_id="pode2")
+    assert first.status_code == again.status_code == 202
+    assert again.json() == first.json()
+    assert first.json()["target"] == "pode2"
+    assert client.wake_cmd.count == 1
+    assert _admin_actions(conn) == 1
+
+
 @pytest.mark.parametrize("case, status, code", [
     ("no_key", 400, "BAD_REQUEST"), ("not_uuid", 400, "BAD_REQUEST"),
     ("no_trip_id", 400, "BAD_REQUEST"), ("extra_field", 400, "BAD_REQUEST"),
