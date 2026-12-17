@@ -465,12 +465,13 @@ def beat(p):
     return p.node.create_timer(0.1, lambda: pub.publish(Header(frame_id="fms")))
 
 
-def watch_truth(p):
+def watch_truth(p, when=lambda m: time.monotonic()):
+    """진실 자세를 (when(메시지), x, y)로 모은다. when의 기본은 받은 때다."""
     from fake_robots.common import TRUTH_TOPIC
     truth = []
     p.node.create_subscription(
         RobotState, TRUTH_TOPIC.format(robot="pode1"),
-        lambda m: truth.append((time.monotonic(), m.pose.x, m.pose.y)),
+        lambda m: truth.append((when(m), m.pose.x, m.pose.y)),
         to_ros_qos(CONTRACT_OBJ.qos("robot_state")))
     return truth
 
@@ -537,23 +538,25 @@ def test_no_heartbeat_gets_through_a_comm_loss(harness, tmp_path):
     p = start(harness, tmp_path, heartbeat_timeout_s=BEAT_TIMEOUT_S, robots=SLOW, faults=[
         {"at_s": lost_at, "robot": "pode1", "type": "comm_loss", "duration_s": 60.0}])
     robot = harness.nodes[0]
-    truth = watch_truth(p)
+    truth = watch_truth(p, when=stamp_s)
     beat(p)
     assert wait_until(lambda: p.states, 5.0)
     assert p.goal("O_Q").accepted
     assert wait_until(lambda: robot._active is not None, 2.0)
-    # 끊긴 동안에는 결과도 나오지 않으므로 정지를 정한 때를 로봇에서 바로 본다.
-    # 보고가 끊긴 때부터 정한 시간을 재면, 이 프로세스가 잠깐 멈췄을 때 정지보다 먼저 볼 수 있다
+    # 끊긴 동안에는 결과도 나오지 않으므로 정지를 정했는지는 로봇에서 바로 보고, 때는 로봇이 찍은
+    # stamp로 잰다. 보고가 끊긴 때부터 정한 시간을 재면, 이 프로세스가 잠깐 멈췄을 때 정지보다 먼저 본다
     goal = robot._active
     assert wait_until(goal.done.is_set, lost_at + BEAT_TIMEOUT_S + 3.0), "it never stopped"
-    took = robot._sc.now() - lost_at
-    stopped = (robot._motion.x, robot._motion.y)
     assert goal.reason == MoveTo.Result.REASON_HEARTBEAT_LOST
+    spot = (robot._motion.x, robot._motion.y)
+    assert wait_until(lambda: truth[-1][1:] == spot, 2.0), "it kept going"
+    stop = next(i for i, (_, x, y) in enumerate(truth) if (x, y) == spot)
+    stop_s = truth[stop][0]
+    took = stop_s - (robot._sc._base + lost_at)
     assert 0.0 < took <= BEAT_TIMEOUT_S + 1.0, took
-    assert wait_until(lambda: truth[-1][1:] == stopped, 2.0), "it kept going"
-    mark = time.monotonic()
-    assert wait_until(lambda: truth[-1][0] > mark + 0.3, 3.0)
-    assert {(x, y) for when, x, y in truth if when >= mark} == {stopped}, "it kept going"
+    assert wait_until(lambda: truth[-1][0] > stop_s + 0.5, 3.0)
+    assert {(x, y) for _, x, y in truth[stop:]} == {spot}, "it kept going"
+    assert stamp_s(p.states[-1][1]) < stop_s, "state kept coming"
 
 
 def test_a_robot_with_nothing_to_do_does_not_mind_the_silence(harness, tmp_path):
