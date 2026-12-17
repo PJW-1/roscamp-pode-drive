@@ -72,7 +72,12 @@ class CleanPass:
         if not spots:
             return [here]
         best = min(gap for gap, _, _ in spots)
-        _, s, i = next(spot for spot in spots if spot[0] <= best + SAME_GAP_M)
+        near = [spot for spot in spots if spot[0] <= best + SAME_GAP_M]
+        gap, s, i = near[0]
+        for spot in near[1:]:
+            # 바로 이어지는 구간으로는 넘어간다(모퉁이를 막 지났을 때 뒤로 되돌아가지 않게)
+            if spot[1] - s <= 2 * SAME_GAP_M and spot[0] <= gap:
+                gap, s, i = spot
         job.pass_at = (job.goal_id, s)
         return [here, *pts[i + 1:]]
 
@@ -126,7 +131,10 @@ class CleanPass:
         speed, t, yaw = eta_speed(self.params, FOLLOW_PATH), 0.0, m.yaw
         out = [(0.0, tuple(pts[0]))]
         for a, b in pairwise(pts):
-            if math.dist(a, b) <= 1e-9:
+            if math.dist(a, b) <= SAME_GAP_M:
+                # 아주 짧은 구간의 방향은 위치 흔들림이라 도는 시간에 넣지 않는다(돈 각은 다음 구간에서 센다)
+                t += math.dist(a, b) / speed
+                out.append((t, tuple(b)))
                 continue
             face = heading(a, b)
             t, yaw = t + self._pass_turn_s(face - yaw), face

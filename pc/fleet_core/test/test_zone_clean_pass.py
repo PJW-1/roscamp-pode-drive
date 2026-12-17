@@ -292,9 +292,29 @@ def test_the_rest_of_a_way_that_doubles_back_is_not_cut_short(monkeypatch):
     w.report(CLEANER_NAME)
     seen = []
     monkeypatch.setattr(w.t, "_pass_late", lambda m, pts, o: seen.append(list(pts)) or "")
-    for x, left in ((1.597, [out, back]), (1.65, [out, back]), (1.745, [out, back]), (1.70, [back]),
+    for x, left in ((1.597, [out, back]), (1.65, [out, back]), (1.70, [out, back]), (1.748, [back]), (1.70, [back]),
                     (1.60, [back]), (1.51, [back])):
         w.pos[CLEANER_NAME] = (x, 0.288)
         w.report(CLEANER_NAME)
         w.t._clean_meeting(w.t._robots[CLEANER_NAME], w.job)
         assert seen[-1] == [(x, 0.288), *left]
+
+
+def test_the_time_left_does_not_jump_up_while_it_drives():
+    """모퉁이를 막 지났거나 위치가 조금 흔들려도 되돌아 도는 시간을 더하지 않는다: 남은 시간은 계속 준다."""
+    w = _coming()
+    _send(w)
+    t, m, speed = w.t, w.t._robots[CLEANER_NAME], w.params.follow_speed_mps
+    pts = ((1.30, 0.20), (1.40, 0.20), (1.45, 0.238), (1.86, 0.238))
+    w.job.leg = replace(w.job.leg, points=pts)
+    last = math.inf
+    for a, b in zip(pts, pts[1:], strict=False):
+        span, yaw = math.dist(a, b), math.atan2(b[1] - a[1], b[0] - a[0])
+        for n in range(int(span / 0.01)):
+            at = (a[0] + (b[0] - a[0]) * n * 0.01 / span, a[1] + (b[1] - a[1]) * n * 0.01 / span)
+            for dx, dy in ((0.0, 0.0), (0.004, -0.004), (-0.004, 0.004)):
+                t.on_robot_state(CLEANER_NAME, at[0] + dx, at[1] + dy, yaw, "MOVING")
+                left = t._pass_walk(m, t._pass_rest(m, w.job))[-1][0]
+                assert left <= last + 0.5, (at, left, last)
+            last = left
+    assert last < 0.05 / speed + 0.5
