@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """참고: 계획된 길(점)과 진열대 · 벽 · 서 있는 장애물 사이의 최소 거리. path_gap.py <판 묶음 폴더>   판 평균으로 견준다."""
 import glob
+import gzip
 import json
 import math
 import statistics as st
@@ -27,8 +28,8 @@ for scene in ("e3q2_cart_side", "oi_me"):
     out = {}
     for kind in ("smac4", "navfn"):
         legs = []
-        for f in sorted(glob.glob(f"{sys.argv[1]}/{scene}_{kind}/legs/*.json")):
-            d = json.load(open(f))
+        for f in sorted(glob.glob(f"{sys.argv[1]}/{scene}_{kind}/legs/*.json*")):
+            d = json.load((gzip.open if f.endswith(".gz") else open)(f))
             plans = [pts for t, pts in d["plans"] if d["t_start"] <= t <= d["t_end"] and pts]
             legs.append(st.mean(min(gap(p, r) for p in pts for r in rects) for pts in plans) * 100)
         out[kind] = legs

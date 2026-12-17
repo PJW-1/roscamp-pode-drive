@@ -5,6 +5,7 @@ judge.py --stop pocket:2|contact:2 <판 폴더> <장면 yaml>   조기 종료할
 접촉 = 몸 다각형과 장애물 · 벽의 실제 거리 ≤ 0(gz 참 자세). 5 mm 안 사건 수는 따로 적는다.
 주머니 통과 = 실제 궤적이 서 있는 로봇 옆(x 1.09 ~ 1.21)을 북쪽 틈으로만 지나 동쪽(x > 1.30)으로 나감."""
 import csv
+import gzip
 import json
 import math
 import re
@@ -32,12 +33,12 @@ def legs(folder, cfg_path):
     raw = __import__("yaml").safe_load(Path(cfg_path).read_text())
     body, statics = mt.footprint(), mt.arena_rects()
     keeper = []
-    for f in sorted(Path(folder).glob("*/launch_*.out")):
+    for f in sorted([*Path(folder).glob("*/launch_*.out"), *Path(folder).glob("launch_*.out")]):
         keeper += [(float(m[1]), m[2]) for m in LINE.finditer(f.read_text(errors="replace"))]
     rows = []
-    for f in sorted(Path(folder).glob("legs/*.json")):
+    for f in sorted(Path(folder).glob("legs/*.json*")):
         try:
-            rec = json.loads(f.read_text())
+            rec = json.loads(gzip.decompress(f.read_bytes()) if f.suffix == ".gz" else f.read_bytes())
         except json.JSONDecodeError:  # 아직 쓰는 중
             continue
         m = mt.leg_metrics(rec, cfg, body, statics)
