@@ -37,6 +37,8 @@
 # IMU 녹화는 IMU_REC=1 start.sh ...  (기본 끔. IMU 노드 pinky_imu_bno055를 띄워 imu_raw를 낸다. 녹화만 하고 주행은 쓰지 않는다.
 #   노드가 안 깔려 있거나 imu_check.sh가 "안 나옴"으로 적은 로봇은 까닭만 찍고 IMU 없이 띄운다. bag에 담으려면 BAG_IMU=1 bag_record.sh.
 #   청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
+# 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
+#   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -59,7 +61,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC POSE_HOLD; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -212,6 +214,8 @@ lean_on PLAN_FAIL_RETRY "${PLAN_FAIL_RETRY:-0}" plan_fail_retry:=true
 if [ "${PLAN_FAIL_RETRY:-}" = 1 ] && [ -n "$wall" ]; then
   echo "PLAN_FAIL_RETRY=1 does not take CLEANER=1 (transport robots only)"; exit 2
 fi
+# 마지막 자세 보내기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
+lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2

@@ -304,12 +304,13 @@ done
 
 # 5. PROFILE(demo_1214.conf)
 go full PROFILE="$here/demo_1214.conf"
-check "demo_1214.conf(12-15 값): dock_front true, 노드 도킹, 청소 도킹 · 길 다리 · 주차 건너뜀 켬, 기다림 근처 0, ETA rpp, 가장자리 0, 원호 0, 도크 출구 고침 · clean_avoid 켬, 가짜 팔 기본(rc $rc)" \
+check "demo_1214.conf(12-16 값): 청소 Nav2 우회 · 줄 끝 남기기 · 구간 기억 켬, dock_front true, 노드 도킹, 청소 도킹 · 길 다리 · 주차 건너뜀 켬, 기다림 근처 0, ETA rpp, 가장자리 0, 원호 0, 도크 출구 고침 · clean_avoid 켬, 가짜 팔 기본(rc $rc)" \
   "$(started && [ "$(key dock_front)" = true ] && [ "$(key clean_edge_every)" = 0 ] && [ "$(key clean_edge_corner_radius_m)" = 0 ] \
      && [ "$(key dock_exit_replan)" = true ] && [ "$(key clean_avoid)" = true ] && [ "$(key clean_home_dock)" = true ] \
+     && [ "$(key clean_nav2_avoid)" = true ] && [ "$(key clean_trim_parked)" = true ] && [ "$(key clean_avoid_remember)" = true ] \
      && [ "$(key clean_route_legs)" = true ] && [ "$(key clean_skip_parked)" = true ] && [ "$(key clean_wait_near_m)" = 0 ] && [ "$(key eta_profile)" = rpp ] \
      && has 'dock_node_robots:=pode1 pode2 pode3' && ! grep -q '^fake_arms' <<< "$A" && echo 0 || echo 1)"
-go full PROFILE="$here/demo_1214.conf" CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12 CLEAN_AVOID=false FAKE_ARMS=none
+go full PROFILE="$here/demo_1214.conf" CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12 CLEAN_AVOID=false CLEAN_NAV2_AVOID=false CLEAN_AVOID_REMEMBER=false FAKE_ARMS=none
 check "명령행 값이 프로필보다 앞선다(가장자리 1, 원호 0.12, clean_avoid 끔, 실물 팔, rc $rc)" \
   "$(started && [ "$(key clean_edge_every)" = 1 ] && [ "$(key clean_edge_corner_radius_m)" = 0.12 ] && [ "$(key clean_avoid)" = false ] \
      && has 'fake_arms:=none' && echo 0 || echo 1)"
@@ -380,6 +381,15 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
   check "진짜 load_params: clean_skip_parked 없이 CLEAN_TRIM_PARKED=true는 거절" "$(refused real && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_SKIP_PARKED=true CLEAN_TRIM_PARKED=true
   check "진짜 load_params: CLEAN_SKIP_PARKED와 함께면 받는다(rc $rc)" "$(started && [ "$(key clean_trim_parked)" = true ] && echo 0 || echo 1)"
+  P0=$here/demo_1214.conf
+  PYP="$repo0/pc/fleet_core" go real PROFILE="$P0"
+  check "진짜 load_params: 시연 프로필 그대로 받는다(rc $rc)" "$(started && [ "$(key clean_avoid_remember)" = true ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real PROFILE="$P0" CLEAN_AVOID=false CLEAN_NAV2_AVOID=false CLEAN_AVOID_REMEMBER=false
+  check "진짜 load_params: 시연 프로필에서 피하기 셋을 함께 끄면 받는다(rc $rc)" "$(started && [ "$(key clean_avoid)" = false ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real PROFILE="$P0" CLEAN_SKIP_PARKED=false CLEAN_TRIM_PARKED=false
+  check "진짜 load_params: 시연 프로필에서 주차 건너뛰기 둘을 함께 끄면 받는다(rc $rc)" "$(started && [ "$(key clean_skip_parked)" = false ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real PROFILE="$P0" CLEAN_AVOID=false
+  check "진짜 load_params: 시연 프로필에서 CLEAN_AVOID만 끄면 거절" "$(refused real && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=false CLEAN_AVOID_REMEMBER=true
   check "진짜 load_params: clean_avoid 없이 CLEAN_AVOID_REMEMBER=true는 거절" "$(refused real && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true CLEAN_AVOID_REMEMBER=true

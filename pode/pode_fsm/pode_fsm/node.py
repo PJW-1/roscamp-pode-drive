@@ -72,6 +72,7 @@ from pode_fsm.server_ros import GoalServers
 UNKNOWN_BATTERY = -1.0
 MARKER_PERIOD_S = 0.5
 START_CHECK_PERIOD_S = 0.5
+STALE_POSE_LOG_S = 5.0  # 낡은 자세 경고 간격
 
 
 def emit_logs(logger, out) -> None:
@@ -136,6 +137,8 @@ class PodeFsmNode(Node):
         declare("state_rate_hz", 5.0)
         declare("control_rate_hz", 20.0)
         declare("pose_timeout_s", 1.0)
+        # true면 자세가 낡았을 때 빈 자세 대신 마지막 자세를 그때 시각으로 보낸다(LOCALIZING은 그대로)
+        declare("hold_last_pose", False)
         declare("obstacle_look_m", 0.30)
         declare("map_topic", "map")
         declare("keepout_mask_topic", "keepout_filter_mask")
@@ -161,6 +164,8 @@ class PodeFsmNode(Node):
         self._map_frame = get("map_frame").value
         self._base_frame = get("base_frame").value
         self._pose_timeout = float(get("pose_timeout_s").value)
+        self._hold_pose = bool(get("hold_last_pose").value)
+        self._last_pose = None  # 마지막으로 얻은 (x, y, yaw, stamp)
         self._look_m = float(get("obstacle_look_m").value)
         self._nav_ids = (get("controller_id").value, get("goal_checker_id").value,
                          get("progress_checker_id").value)
@@ -486,6 +491,28 @@ class PodeFsmNode(Node):
         q, p = tf.transform.rotation, tf.transform.translation
         return (p.x, p.y, quaternion_yaw(q.x, q.y, q.z, q.w), tf.header.stamp)
 
+    # ---- 마지막 자세 기억과 낡은 자세 경고(잠금을 쥐고 부른다) ----
+    # 제어 박자가 LOCALIZING을 풀기 전에 부르므로, LOCALIZING이 아니면 기억한 자세가 늘 있다
+    def _note_pose(self, pose) -> None:
+        if pose is not None:
+            self._last_pose = pose
+        elif self._last_pose is not None:
+            age = (self.get_clock().now() - Time.from_msg(self._last_pose[3])).nanoseconds * 1e-9
+            self.get_logger().warn(f"stale pose: last one is {age:.2f} s old",
+                                   throttle_duration_sec=STALE_POSE_LOG_S)
+
+    def _pose_to_send(self, pose, state: str):
+        """RobotState에 실을 자세. None이면 비운다."""
+        if state == RobotState.STATE_LOCALIZING:
+            return None
+        if pose is None:
+            held = self._last_pose if self._hold_pose else None
+            self.get_logger().warn(
+                f"stale pose in state {state}: sent {'an empty' if held is None else 'the last'}"
+                " pose", throttle_duration_sec=STALE_POSE_LOG_S)
+            return held
+        return pose
+
     def _costmap_tf(self, frame):
         if not frame or frame == self._map_frame:
             return (0.0, 0.0, 0.0)
@@ -699,6 +726,7 @@ class PodeFsmNode(Node):
             if not self._alive:
                 return
             pose = self._pose()
+            self._note_pose(pose)
             here = pose_here(pose)
             now = time.monotonic()
             late, self._late = self._late, []
@@ -774,6 +802,8 @@ class PodeFsmNode(Node):
             state, goal = self._fsm.state(), self._fsm.current_goal()
             step = self._fsm.local_yield_step()
             pose = self._pose()
+            self._note_pose(pose)
+            sent = self._pose_to_send(pose, state)
             admin = self._admin
             msg = RobotState(robot_id=self.robot_id, battery=float(self._battery), state=state,
                              current_goal=goal, obstacle_x=math.nan, obstacle_y=math.nan,
@@ -789,9 +819,9 @@ class PodeFsmNode(Node):
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
             msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN
-        if pose is not None and state != RobotState.STATE_LOCALIZING:
-            msg.pose = Pose2D(x=float(pose[0]), y=float(pose[1]), theta=float(pose[2]))
-            msg.stamp = pose[3]
+        if sent is not None:
+            msg.pose = Pose2D(x=float(sent[0]), y=float(sent[1]), theta=float(sent[2]))
+            msg.stamp = sent[3]
         else:
             msg.stamp = self.get_clock().now().to_msg()
         self._state_pub.publish(msg)
