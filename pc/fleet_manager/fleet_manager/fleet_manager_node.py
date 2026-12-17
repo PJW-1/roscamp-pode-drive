@@ -484,9 +484,9 @@ class FleetManagerNode(Node):
     def _on_robot_state(self, robot, msg: RobotState) -> None:
         # 첫 위치: 켜진 뒤 LOCALIZING이 아닌 첫 보고. 침묵 · 도달 검사 전에 본다 (F-18).
         # 바구니 확인 대기는 "켜진 순간 어디 있었나"로 가르므로 첫 값만 두고 뒤에 움직여도 바꾸지 않는다.
-        # LOCALIZING 위치는 아직 믿을 수 없어 건너뛴다
+        # LOCALIZING 위치는 아직 믿을 수 없어 건너뛴다(비상정지 중에는 detail에 LOCALIZING이 온다)
         if (robot not in self._first_pose and robot in self._transports
-                and msg.state != RobotState.STATE_LOCALIZING):
+                and RobotState.STATE_LOCALIZING not in (msg.state, msg.detail)):
             self._first_pose[robot] = (msg.pose.x, msg.pose.y)
         self._pode_states[robot] = msg
         self._mode_sync.on_state(robot, msg.mode, msg.boot_id, time.monotonic())
