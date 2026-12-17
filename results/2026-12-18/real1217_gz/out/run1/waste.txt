@@ -1,0 +1,61 @@
+청소 로봇 13 ~ 641 s (627 s)
+  서 있음: 주차한 로봇 기다림: 8번, 165 s(26 %), 0.0 m
+  헛걸음: 10번, 116 s(18 %), 7.3 m
+  서 있음: 움직이는 로봇 기다림: 7번, 70 s(11 %), 0.1 m
+  서 있음: 그 밖: 9번, 57 s(9 %), 0.8 m
+  비킴 · 집 · 시작 자리: 7번, 47 s(7 %), 2.4 m
+  줄 청소: 11번, 44 s(7 %), 3.0 m
+  돌아가기: 6번, 42 s(7 %), 2.7 m
+  가장자리 청소: 5번, 39 s(6 %), 2.7 m
+  줄 청소(도중에 끊김): 11번, 27 s(4 %), 1.9 m
+  서 있음: 미룬 뒤 다시 볼 때까지: 4번, 20 s(3 %), 0.0 m
+헛걸음
+  25.2 clean_detour_0 3.9 s 0.22 m [replaced] CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its way
+  65.2 clean_detour_0 6.9 s 0.36 m [ok] 다음 다리 clean_line_0
+  165.7 clean_detour_8 9.2 s 0.51 m [ok] 다음 다리 clean_line_8
+  394.8 clean_detour_14 15.6 s 1.22 m [ok] CLEAN_AVOID_STOP line 0: lethal ahead at (0.255, 0.395), not sent from (0.150, 0.350)
+  410.5 clean_detour_15 10.3 s 0.54 m [ok] CLEAN_AVOID_STOP line 1: lethal ahead at (0.415, 0.415), not sent from (0.567, 0.367)
+  421.0 clean_detour_16 11.6 s 0.74 m [ok] CLEAN_AVOID_STOP line 2: lethal ahead at (0.255, 0.495), not sent from (0.137, 0.549)
+  432.7 clean_detour_17 17.6 s 1.6 m [ok] CLEAN_AVOID_STOP line 7: lethal ahead at (1.515, 0.505), not sent from (1.646, 0.550)
+  450.4 clean_detour_18 7.1 s 0.51 m [ok] 다음 다리 clean_line_18
+  458.5 clean_detour_20 26.6 s 1.23 m [ok] CLEAN_LINE_SKIPPED line 20 gives up this lap at once: P-3 is held by pode2 (pode2 is parked)
+  510.7 clean_detour_0 7.0 s 0.4 m [ok] CLEAN_LINE_SKIPPED line 0 gives up this lap at once: pode1 stands near (pode1 is parked)
+주차를 마친 운반 로봇을 기다린 시간 155 s
+두 번 넘게 보낸 줄 {'clean_line_6': 5}
+바퀴 508.9 lap 1 in 495.6 s: 11/21 lines, 1 deferrals, skipped [], 0 gaps, covered 0.556 of the clean grid, at P-1, edge 2/4
+바퀴 640.6 lap 2 in 131.7 s: 0/14 lines, 0 deferrals, skipped [0, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13], 0 gaps, covered 0.000 of the clean grid, at P-1, edge 0/4
+자가 복구 pode3 7번 [(37.7, 0.17, 0.21), (401.0, 0.57, 0.59), (409.2, 0.15, 0.36), (475.8, 0.81, 0.11), (489.9, 0.7, 0.26), (496.4, 0.14, 0.22), (516.8, 0.51, 0.27)]
+자가 복구 pode1 1번 [(155.7, 0.38, 0.66)]
+자가 복구 pode2 0번 []
+서 있음(3 s 넘게)
+  14.9 10.3 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 0: E-3 is held by pode1
+  42.0 11.0 s 그 밖: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+  53.0 10.0 s 그 밖: CLEAN_AT_HOME waits at P-1, 14 lines left in lap 1
+  80.1 3.8 s 그 밖: CLEAN_SENT yield to clean_backup, holds ['E-3']
+  83.9 12.5 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 5: pode1's base passes near
+  103.6 4.3 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 2: O_OUT is held by pode2
+  153.1 12.6 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 8: pode1's base passes near
+  175.5 20.6 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 9: Q1 is held by pode1
+  196.1 7.3 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 10: Q1 is held by pode2
+  260.4 20.9 s 주차한 로봇 기다림: CLEAN_LINE_WAIT edge 0: E-3 is held by pode2
+  317.5 5.0 s 미룬 뒤 다시 볼 때까지: CLEAN_LINE_DEFERRED edge 3 (1): lethal ahead
+  322.5 21.0 s 주차한 로봇 기다림: CLEAN_LINE_WAIT edge 0: P-3 is held by pode2
+  343.5 5.0 s 그 밖: CLEAN_LINE_SKIPPED edge 3 gives up this lap after 1 deferrals: lethal ahead
+  348.5 20.8 s 주차한 로봇 기다림: CLEAN_LINE_WAIT edge 0: P-3 is held by pode2
+  369.3 5.0 s 미룬 뒤 다시 볼 때까지: CLEAN_LINE_DEFERRED edge 0 (3): P-3 is held by pode2
+  374.3 20.5 s 주차한 로봇 기다림: CLEAN_LINE_WAIT edge 0: P-3 is held by pode2
+  498.1 10.8 s 그 밖: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+  517.7 20.0 s 주차한 로봇 기다림: CLEAN_LINE_WAIT edge 0: P-3 is held by pode2
+  540.7 5.0 s 미룬 뒤 다시 볼 때까지: CLEAN_LINE_DEFERRED edge 3 (1): lethal ahead
+  545.7 20.6 s 주차한 로봇 기다림: CLEAN_LINE_WAIT edge 0: P-3 is held by pode2
+  566.7 5.0 s 그 밖: CLEAN_LINE_SKIPPED edge 3 gives up this lap after 1 deferrals: lethal ahead
+  571.7 20.9 s 주차한 로봇 기다림: CLEAN_LINE_WAIT edge 0: P-3 is held by pode2
+  592.6 5.0 s 미룬 뒤 다시 볼 때까지: CLEAN_LINE_DEFERRED edge 0 (3): P-3 is held by pode2
+  597.6 20.6 s 주차한 로봇 기다림: CLEAN_LINE_WAIT edge 0: P-3 is held by pode2
+  629.7 10.9 s 그 밖: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+운반 로봇: 직선의 2배 넘게 돌거나(0.3 m 넘는 이동), 540도 넘게 돌거나, 5 s 넘게 선 이동
+운반 로봇: 같은 목적지 이동의 가운데 값보다 90도 넘게 더 돈 이동
+  24.8 pode1 to W_F: 385도(보통 215도), 11.8 s, 0.58 m
+  100.8 pode1 to W_F: 307도(보통 215도), 8.5 s, 0.32 m
+  147.7 pode1 to Q2: 377도(보통 234도), 22.9 s, 1.84 m
+  218.5 pode1 to E-2: 425도(보통 14도), 20.0 s, 1.15 m

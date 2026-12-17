@@ -102,6 +102,8 @@ def main():
         p = at(truth[robot], t)
         return None if p is None else mv.to_world(body, *p)
 
+    legs = legs_of(records)
+
     # ---- 청소: 물체 앞 멈춤 · 잘못 막음 ----
     stops = []
     for t, who, code, detail, _ in events:
@@ -123,8 +125,31 @@ def main():
     kinds = Counter(s["kind"] for s in stops)
     say.append(f"물체 앞 멈춤 {len(stops)}번({dict(kinds)}), 잘못 막음 {kinds['잘못 막음']}번 · 그 밖 {out['avoid_codes']}")
 
+    # ---- 2 cm 안까지 붙은 때(접촉은 아님). 도킹한 벽 앞처럼 원래 붙는 곳도 나온다 ----
+    close = []
+    things = [("벽 · 진열대", rects), *((n, [r]) for n, r in boxes.items())]
+    for r in jd.ROBOTS:
+        track = jd.dense(truth[r], 0.1)
+        other = {q: {p[0]: p for p in jd.dense(truth[q], 0.1)} for q in jd.ROBOTS if q > r}
+        for name, gap_of in ([(n, lambda p, q=q: jd.clearance([p], body, q)) for n, q in things]
+                             + [(q, lambda p, o=o: jd.between([p], [o[p[0]]], body) if p[0] in o else math.inf) for q, o in other.items()]):
+            spell = None  # 2 cm 안에 있는 동안을 한 번으로 묶는다
+            for p in [*track, None]:
+                d = math.inf if p is None else gap_of(p)
+                if d <= 0.02:
+                    if spell is None or d < spell[0]:
+                        spell = (d, p[0] * 0.1, tuple(round(v, 3) for v in p[1:3]), spell[3] if spell else p[0] * 0.1)
+                    last = p[0] * 0.1
+                elif spell:
+                    leg = next((g for g in reversed(legs) if r == CLEANER and g[3] <= spell[1] <= g[4]), None)
+                    close.append(dict(robot=r, to=name, cm=round(spell[0] * 100, 2), t=round(spell[1], 1), at=spell[2], s=round(last - spell[3], 1),
+                                      state=leg[0] if leg else ""))
+                    spell = None
+    out["close"] = sorted(close, key=lambda c: c["cm"])
+    say.append(f"2 cm 안까지 붙은 때 {len(close)}번: " + "; ".join(
+        f"{c['robot']}-{c['to']} {c['cm']} cm({c['t']} s, {c['at']}, {c['s']} s 동안{', ' + c['state'] if c['state'] else ''})" for c in out["close"][:12]))
+
     # ---- 가장자리 다리 ----
-    legs = legs_of(records)
     edge_ev = [(round(t, 1), c, d[:140]) for t, who, c, d, _ in events if who == CLEANER and (c.startswith("CLEAN_EDGE") or d.startswith("edge "))]
     edge_gap = []
     for name, _, _, t0, t1 in legs:

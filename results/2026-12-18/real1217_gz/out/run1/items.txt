@@ -1,0 +1,20 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[INFO] [1797524792.652863360] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/real1217_1218/run1/bag/bag_0.mcap.zstd
+- 물체 앞 멈춤 20번({'상자': 20}), 잘못 막음 0번 · 그 밖 {'CLEAN_AVOID_STOP': 20, 'CLEAN_AVOID_AROUND': 16, 'CLEAN_AVOID_GAP': 7, 'CLEAN_AVOID_RETRY': 7, 'CLEAN_AVOID_REMEMBER': 10, 'CLEAN_DETOUR': 0, 'CLEAN_DETOUR_FAILED': 0, 'CLEAN_LINE_SKIPPED': 19}
+- 2 cm 안까지 붙은 때 9번: pode3-south 0.79 cm(481.7 s, (0.755, 0.197), 3.3 s 동안, clean_detour_20); pode3-south 1.29 cm(487.1 s, (0.734, 0.249), 1.1 s 동안, order to E-1); pode2-pode3 1.33 cm(488.1 s, (0.634, 0.107), 0.4 s 동안); pode1-벽 · 진열대 1.42 cm(247.4 s, (0.441, 0.148), 434.8 s 동안); pode3-south 1.54 cm(472.8 s, (0.794, 0.153), 0.1 s 동안, clean_detour_20); pode3-south 1.65 cm(489.6 s, (0.714, 0.253), 1.0 s 동안, order to E-1); pode3-벽 · 진열대 1.67 cm(476.7 s, (0.824, 0.1), 0.4 s 동안, clean_detour_20); pode2-south 1.74 cm(189.4 s, (0.782, 0.162), 0.5 s 동안); pode1-벽 · 진열대 1.9 cm(244.3 s, (0.446, 0.188), 0.1 s 동안)
+- 가장자리 다리 끝냄/미룸/포기 2/10/6, 보낸 다리 5, 벽 최소 틈 3.99 cm, 진열대 최소 틈 3.48 cm
+- 청소 로봇 Nav2 다리 19개, 제자리 돌 때: 진열대 최소 틈 (3.1, 'clean_detour_16', (0.588, 0.386), 422.1)
+- 청소 로봇 Nav2 다리 19개, (0.74, 0.29) 12 cm 안: 진열대 최소 틈 (3.36, 'order to E-1', (0.698, 0.267), 490.0)
+- 청소 로봇 Nav2 다리 19개, Nav2 다리 전체: 진열대 최소 틈 (3.1, 'clean_detour_16', (0.588, 0.386), 422.1)
+- 운반 Nav2 goal 12개 가운데 금지 구역 안 출발 0번 [], 길 못 만듦(세 대) 0번 {}, 금지 구역을 가로지르는 길 0/28, 길 만들기 재시도 0번
+- 청소 로봇 소리 없는 멈춤(쥘 수 없는 지점 18 cm 안, 사건 없이 10 s 넘게) 0번 []
+- 넓은 줄 다리 4개, 그 가운데 운반 로봇이 40 cm 안을 지난 다리 1개, 운반 로봇 때문에 세움 1번, 헛멈춤 0번
+- (0, 0) 자세 보고 pode1 0/3583 · pode2 0/3583 · pode3 0/3583
+- AMCL pode1: 자리 {'n': 402, 'mean': 1.92, 'p95': 2.89, 'max': 3.64} cm, 방향 {'n': 402, 'mean': 0.84, 'p95': 2.09, 'max': 2.73} 도
+- AMCL pode2: 자리 {'n': 347, 'mean': 1.9, 'p95': 3.19, 'max': 4.05} cm, 방향 {'n': 347, 'mean': 0.88, 'p95': 1.97, 'max': 2.43} 도
+- AMCL pode3: 자리 {'n': 987, 'mean': 1.8, 'p95': 3.15, 'max': 4.02} cm, 방향 {'n': 987, 'mean': 0.85, 'p95': 2.21, 'max': 3.96} 도
+- 청소 바퀴 (13.3, 'CLEAN_LAP_START', 'lap 1, 14 lines (0 gaps)')
+- 청소 바퀴 (508.9, 'CLEAN_LAP_DONE', 'lap 1 in 495.6 s: 11/21 lines, 1 deferrals, skipped [], 0 gaps, covered 0.556 of the clean grid, at P-1, edge 2/4')
+- 청소 바퀴 (508.9, 'CLEAN_LAP_START', 'lap 2, 14 lines (0 gaps)')
+- 청소 바퀴 (640.6, 'CLEAN_LAP_DONE', 'lap 2 in 131.7 s: 0/14 lines, 0 deferrals, skipped [0, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13], 0 gaps, covered 0.000 of the clean grid, at P-1, edge 0/4')
+- 청소 바퀴 (640.6, 'CLEAN_LAPS_END', '2 laps done, stays at P-1')
