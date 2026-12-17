@@ -125,6 +125,9 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `NO_JSP` (로봇) | `1` (12-15 실물 pode3: jsp는 바퀴 · 캐스터 프레임 4개만 내고 한 코어의 16.7 %를 씀) | `0` | 로봇 `start.sh`의 joint_state_publisher 끄기 스위치(`joint_state_publisher:=false`, 제조사 bringup을 jsp만 빼고 펼친다). `1`일 때만 운반 · 청소 로봇 **모두**의 명령 앞에 `NO_JSP=1`을 붙인다. `0` · `1` 말고는 아무 로봇도 켜기 전에 거절. 로봇 `start.sh`가 이 변수를 쓰지 않으면 `1`일 때 아무 로봇도 켜지 않는다 |
 | `BAG_COSTMAP` (로봇) | `0` (12-15) | `1` | 켜면 로봇 bag에 costmap을 더한다 |
 | `NO_JOINT_STATES` · `POSE_RELAY` · `FSM_LEAN` · `WATCHDOG_CPP` · `NAV_LEAN` (로봇) | 비움(끔) | `1` | CPU 줄이기 스위치(`docs/perf/optimization_plan_1215.md`). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. `NO_JOINT_STATES=1`은 `NO_JSP=1`과 함께만. 뜻은 `tools/real_pode/README.md` |
+| `AMCL_ALPHA` (로봇) | 비움(파일 값) | `0.05` | AMCL `alpha1 ~ 4`. 운반 · 청소 로봇 **모두**의 `start.sh` 앞에 붙인다. 0.05 ~ 0.4만 받고, 아무 로봇도 켜기 전에 PC에서 확인한다. 프로필에는 없으니 명령에 적는다(`results/2026-12-17/loc_ekf_amcl`) |
+| `EKF` (로봇) | 비움(끔) | `1` | 바퀴 odom + 자이로 EKF. 모든 로봇에 붙이고 bag에 `imu_raw`를 더한다. `NO_JSP=1`과 함께만. 실물에서 켜 본 적이 없고, 재생에서 AMCL이 나아지지 않았다(같은 README) |
+| `SCAN_DESKEW` (로봇) | 비움(끔) | `1` | 도는 동안 번진 라이다 스캔 펴기(`pode/pode_scan_deskew/README.md`). 모든 로봇에 붙인다. 재생에서 코너 뒤 방향 오차는 줄었지만 자리 오차가 1 mm 늘어 미달이라 꺼 둔다(같은 README) |
 | `BAG_LEAN` (로봇) | 비움(끔) | `1` | 로봇 bag에서 `particle_cloud`를 뺀다 |
 | `IMU_REC` (로봇) | 비움(끔) | `1` | IMU 녹화(녹화만, 주행에 쓰지 않음). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 `IMU_REC=1`, `bag_record.sh` 앞에 `BAG_IMU=1`을 붙이고 `cpu_log`가 IMU 노드도 적는다. IMU 노드가 없거나 점검에서 `no`였던 로봇은 IMU 없이 뜬다. 판 전에 `./robots.sh imu-check`를 로봇마다 한 번(스택이 내려가 있을 때) 친다 |
 | `POSE_HOLD` (로봇) | 비움(끔) | `1` | 마지막 자세 보내기(`hold_last_pose`): 자세가 낡으면 빈 자세 (0, 0, 0) 대신 마지막 자세를 그때 시각으로 알린다. 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. 로봇의 `pode_fsm` · `start.sh` · `real_pode.launch.py`가 새것이어야 한다(`results/2026-12-17/pose_hold`) |

@@ -17,6 +17,7 @@ Nav2 goal을 어느 블록으로 모는지는 launch 인자 goal_controller다(s
 a3h1 칸은 controller 선택 토픽으로 A3h1로, tb 칸은 같은 토픽으로 A3g로 되돌린다).
 --planner smac2d는 전역 계획기 GridBased를 Smac 2D로 바꾼다(navfn은 지금 그대로).
 --local-inflation F,R은 local costmap inflation_layer의 cost_scaling_factor · inflation_radius만 덮는다.
+--amcl-alpha V는 AMCL의 바퀴 믿음 값 alpha1 ~ 4를 V로 바꾼다(alpha5는 그대로).
 """
 import argparse
 import copy
@@ -305,6 +306,32 @@ LOCAL_INFLATION_TARGETS = (LOCAL + ("inflation_layer", "cost_scaling_factor"),
                            LOCAL + ("inflation_layer", "inflation_radius"))
 
 
+# 재생으로 재 본 범위(results/2026-12-17/loc_ekf_amcl)만 받는다
+AMCL_ALPHA_RANGE = (0.05, 0.4)
+AMCL_ALPHA_TARGETS = tuple(("amcl", "ros__parameters", f"alpha{i}") for i in (1, 2, 3, 4))
+
+
+def checked_amcl_alpha(text):
+    """비었으면 None(파일 값), 아니면 AMCL_ALPHA_RANGE 안의 수여야 한다."""
+    if text is None or text == "":
+        return None
+    lo, hi = AMCL_ALPHA_RANGE
+    if not MASK_NUMBER.match(str(text)) or not lo <= float(text) <= hi:
+        raise ValueError(f"amcl alpha must be a number within {lo} ~ {hi}, got {text!r}")
+    return float(text)
+
+
+def with_amcl_alpha(text: str, value: float) -> str:
+    """AMCL alpha1 ~ 4만 바꾼다."""
+    out = replace_values(text, AMCL_ALPHA_TARGETS, _number_text(value), "make_params.py --amcl-alpha")
+    want = copy.deepcopy(yaml.safe_load(text))
+    for target in AMCL_ALPHA_TARGETS:
+        _set(want, target, value)
+    if yaml.safe_load(out) != want:
+        raise RuntimeError("the amcl alpha copy differs beyond alpha1 ~ 4")
+    return out
+
+
 def checked_nav_ctl(name):
     """비었으면 None(지금 그대로), 아니면 NAV_CTLS의 이름이어야 한다."""
     if name is None or name == "":
@@ -493,11 +520,12 @@ def with_local_inflation(text: str, factor: float, radius: float) -> str:
 def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check=False,
                  rl_policy=None, rl_src=None, policies_dir=None, rl_scan_mask=None,
                  rl_scan_mask_fill=False, nav_ctl=None, planner=None, local_inflation=None,
-                 blocks_src=None) -> tuple:
+                 blocks_src=None, amcl_alpha=None) -> tuple:
     """두 사본을 out_dir에 쓴다. 확인을 모두 통과해야 쓴다."""
     value = checked_speed(speed)
     nav_ctl = checked_nav_ctl(nav_ctl)
     planner = checked_planner(planner)
+    alpha = checked_amcl_alpha(amcl_alpha)
     # 한 번에 시험 controller 하나: RL controller와 시연 묶음 블록을 함께 넣지 않는다
     if nav_ctl and NAV_CTLS[nav_ctl] and rl_policy is not None:
         raise ValueError(f"--nav-ctl {nav_ctl} does not take --rl-policy "
@@ -527,6 +555,8 @@ def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check
         nav2 = with_smac2d(nav2)
     if inflation is not None:
         nav2 = with_local_inflation(nav2, *inflation)
+    if alpha is not None:
+        nav2 = with_amcl_alpha(nav2, alpha)
     avoid = _converted(find_source(AVOID_REL, avoid_src), AVOID_TARGETS, value)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -591,6 +621,8 @@ def main(argv=None) -> int:
     parser.add_argument("--local-inflation", metavar="F,R",
                         help="local costmap inflation_layer의 cost_scaling_factor,inflation_radius"
                              "(반지름은 몸 외접 반지름 이상). 기본: 파일 값")
+    parser.add_argument("--amcl-alpha", metavar="V",
+                        help="AMCL alpha1 ~ 4({} ~ {}). 기본: 파일 값".format(*AMCL_ALPHA_RANGE))
     # 가림 각 값은 -로 시작할 수 있어 argparse가 옵션으로 읽지 않게 "옵션=값" 한 낱말로 붙인다.
     # --로 시작하는 다음 낱말은 값이 아니라 옵션이므로 붙이지 않는다(argparse가 값 없음으로 거절)
     given, argv = list(sys.argv[1:] if argv is None else argv), []
@@ -606,7 +638,8 @@ def main(argv=None) -> int:
                                   rl_scan_mask=args.rl_scan_mask,
                                   rl_scan_mask_fill=args.rl_scan_mask_fill,
                                   nav_ctl=args.nav_ctl, planner=args.planner,
-                                  local_inflation=args.local_inflation)
+                                  local_inflation=args.local_inflation,
+                                  amcl_alpha=args.amcl_alpha)
     except (ValueError, FileNotFoundError, RuntimeError) as problem:
         print(f"make_params: {problem}", file=sys.stderr)
         return 2
@@ -630,6 +663,8 @@ def main(argv=None) -> int:
         print(f"make_params: planner {args.planner}")
     if args.local_inflation:
         print(f"make_params: local inflation {args.local_inflation}")
+    if args.amcl_alpha:
+        print(f"make_params: amcl alpha1 ~ 4 = {args.amcl_alpha}")
     return 0
 
 
