@@ -2,6 +2,7 @@
 # ROS 의존 없음. EStopState는 마지막으로 받은 정지 값(어느 스레드에서나), record_estop은 정지를
 # 받았을 때 작업 모드 PAUSE와 admin_action ESTOP 줄을 쓴다.
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import psycopg
@@ -73,15 +74,21 @@ def record_estop_locked(conn: psycopg.Connection, view: EStopView) -> bool:
     return wrote
 
 
-def record_estop(conn: psycopg.Connection, view: EStopView) -> bool:
+def record_estop(conn: psycopg.Connection,
+                 view: EStopView | Callable[[], EStopView]) -> bool:
     """record_estop_locked를 자기 트랜잭션에서 부른다.
+
+    view에 읽는 함수(EStopState.get)를 주면 run_state 잠금을 잡은 뒤 다시 읽어 그 값으로 쓴다.
+    잠금을 기다리는 사이 해제 · RUN이 커밋되었으면 정지가 아니므로 PAUSE를 다시 쓰지 않고,
+    그사이 새 정지가 왔으면 새 stamp로 쓴다(해제 접수 · 마감 종료와 같은 "잠금 뒤 읽기" 순서).
 
     열린 트랜잭션이 없는 연결(풀에서 막 빌린 것 · autocommit)에서 부른다. 그래야 conn.transaction()이
     savepoint가 아니라 바로 커밋되어, 같은 연결의 다음 일(마감 ACK의 stock_close 갱신)과 잠금이
     이어지지 않는다(마감의 stock_close → run_state와 역순이 생기지 않음).
     """
-    if view.active is not True:
+    read = view if callable(view) else (lambda: view)
+    if read().active is not True:      # 정지가 아니면 잠금을 잡지 않는다
         return False
     with conn.transaction():
         conn.execute("SELECT 1 FROM run_state WHERE id = 1 FOR UPDATE")
-        return record_estop_locked(conn, view)
+        return record_estop_locked(conn, read())

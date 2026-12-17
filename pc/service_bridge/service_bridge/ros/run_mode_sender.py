@@ -87,13 +87,14 @@ class RunModeSender:
 
     def _record_estop(self, pool) -> None:
         """정지 값이 active일 때만 새 연결에서 자기 트랜잭션으로 기록하고 곧 반납한다.
-        마감 ACK(stock_close 갱신)와 이어지지 않는다. 모름 · 해제는 쓰지 않는다. 실패는 경고만."""
+        마감 ACK(stock_close 갱신)와 이어지지 않는다. 모름 · 해제는 쓰지 않는다. 실패는 경고만.
+        값은 run_state 잠금 뒤 다시 읽는다(읽는 함수를 넘김): 잠금을 기다리는 사이 해제 · RUN이
+        커밋되었으면 PAUSE로 되돌리지 않는다."""
         try:
-            view = self._estop()
-            if view.active is not True:
+            if self._estop().active is not True:
                 return
             with pool.connection(timeout=DB_TIMEOUT_SEC) as c:
-                record_estop(c, view)
+                record_estop(c, self._estop)
         except Exception as e:
             self._node.get_logger().warning(f"비상정지 기록 실패: {e!r}",
                                             throttle_duration_sec=5.0)

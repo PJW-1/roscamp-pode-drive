@@ -67,6 +67,12 @@ function clearedRunModeError(prevClose, nextClose, err) {
   return wasOpen && ended ? "" : err;
 }
 
+// 정지 값이 해제로 바뀌면 [작업 시작]의 409 ESTOP 글(비상정지 중 · 모름)만 비움. 다른 오류는 그대로
+function clearedEstopRunError(prevEstop, nextEstop, err) {
+  const released = !!nextEstop && nextEstop.active === false && estopValueChanged(prevEstop, nextEstop);
+  return released && (err === ESTOP_TEXT.runBlocked || err === ESTOP_TEXT.runUnknown) ? "" : err;
+}
+
 // 전환이 있음 ↔ 없음으로 바뀌면 전환 버튼의 낡은 오류를 비우고, 전환이 끝나면 작업 모드의 낡은 오류
 // (409 MODE_SWITCHING 글)도 비움
 function switchChanged(s, nextSwitch, runModeError) {
@@ -96,15 +102,16 @@ export function applyMessage(s, msg) {
         role: d.role != null ? roleOf(d.role) : s.role,   // 계정 없는 다시 읽기는 role null: 읽어 둔 값을 지킴(404면 readRole이 지움)
       };
       const sw = switchChanged(s, (d.work_state && d.work_state.switch) || null,
-        clearedRunModeError(s.close, snap.close, snap.runModeError));
+        clearedRunModeError(s.close, snap.close, clearedEstopRunError(s.estop, snap.estop, snap.runModeError)));
       return { ...snap, ...sw };
     }
     case "work_state": {  // central 상태 · 작업 모드 · 마감 · 운영 모드 · 전환 상태가 바뀔 때 브리지가 다시 보냄
       const close = Object.hasOwn(d, "close") ? d.close : s.close;
       const m = runModeOf(s, d);
+      const e = estopOfMsg(s, d, {}, m.runMode);
       const sw = switchChanged(s, Object.hasOwn(d, "switch") ? d.switch : s.switch,
-        clearedRunModeError(s.close, close, m.runModeError));
-      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...m, ...estopOfMsg(s, d, {}, m.runMode), close, ...sw };
+        clearedRunModeError(s.close, close, clearedEstopRunError(s.estop, e.estop, m.runModeError)));
+      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...m, ...e, close, ...sw };
     }
     case "order_changed": {
       const old = s.orders[d.order_id] || { order_id: d.order_id };
@@ -914,11 +921,13 @@ function estopHead(e) {
 
 // 로봇 한 줄의 글: 보고가 끊기면 끊김, 로봇이 정지를 보고했으면 정지, 그 밖은 보고 없음(카드의 robotWord와 다름)
 // 팔 짝의 락 안내는 정지가 확인됐을 때만(모름을 정지로 읽게 하지 않음)
+// 연결이 끊긴 로봇은 락 글을 붙이지 않음(끊기면 락이 잠김으로 채워 와 확인한 사실처럼 보임, 설계 한계 11)
 function estopRobotRow(r, active) {
-  const base = r.fault === "COMM_LOST" ? { text: ESTOP_TEXT.robotLost, tone: "bad" }
+  const lost = r.fault === "COMM_LOST";
+  const base = lost ? { text: ESTOP_TEXT.robotLost, tone: "bad" }
     : r.fsm_state === "ESTOP" ? { ...FSM_TEXT.ESTOP } : { text: ESTOP_TEXT.notReported, tone: "bad" };
   const row = { robotId: r.robot_id, ...base };
-  if (typeof r.lock === "boolean") row.lock = r.lock ? ESTOP_TEXT.lockOn : ESTOP_TEXT.lockOff;
+  if (!lost && typeof r.lock === "boolean") row.lock = r.lock ? ESTOP_TEXT.lockOn : ESTOP_TEXT.lockOff;
   if (r.robot_id === "arm_left" || r.robot_id === "arm_right") { if (active) row.note = ESTOP_TEXT.armPair; }
   else if (r.robot_id === MANUAL_SHIP_ARM) row.note = ESTOP_TEXT.armShip;
   return row;

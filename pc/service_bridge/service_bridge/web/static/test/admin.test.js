@@ -1724,6 +1724,21 @@ test("estop: 작업 시작 버튼, 409 글은 최종 글 그대로", () => {
   ok(!runModeButton(run).disabled);                                       // [서비스 정지]는 그대로
 });
 
+test("estop: 해제를 받으면 작업 시작의 비상정지 오류 글을 지움, 다른 오류는 남김", () => {
+  const note = s => runModeNote(s, { gotState: true, accountId: 1 });
+  const p = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } }));
+  for (const est of ["ACTIVE", "UNKNOWN"]) {
+    const r = applyRunModeReply(p, 409, { code: "ESTOP", detail: { estop: est } });   // 다른 화면에서 누름 등
+    const off = withEstop(r, OFF);
+    eq(off.runModeError, ""); eq(note(off), "");
+    eq(applyMessage(r, snap({ work_state: { ...ws("PAUSE"), estop: OFF } })).runModeError, "");   // 스냅샷으로 받아도
+  }
+  const busy = withEstop(applyRunModeReply(p, 503, {}), OFF);               // 비상정지와 무관한 오류는 그대로
+  eq(busy.runModeError, "서버가 바쁩니다.");
+  const stale = applyRunModeReply(withEstop(p, OFF), 409, { code: "ESTOP", detail: { estop: "ACTIVE" } });
+  eq(withEstop(stale, OFF).runModeError, stale.runModeError);               // 같은 해제 값을 다시 받으면 남김(바뀐 때만 지움)
+});
+
 test("estop: 배지 조각 조합(마감 보완 PR 1 병합본)", () => {
   const closingOf = (s, phase) => ({ ...s, close: { close_id: 1, phase } });
   const p = withEstop(wsOf("PAUSE", true), ACTIVE);
@@ -1806,6 +1821,8 @@ test("estop: 출고 팔 고장 안내 줄 · 판의 로봇 줄 · 장애 처리 
   eq([row("pode1").text, row("pode1").lock], ["비상정지", "락 풀림"]);
   eq(row("pode2").text, "비상정지 보고 없음 · 현장에서 확인");
   eq(row("pode3").text, "연결 끊김 · 멈췄는지 현장에서 확인");
+  eq(row("pode3").lock, undefined);                                        // 끊긴 로봇은 락 글 없음(잠김으로 채워 옴)
+  eq(row("pode2").lock, "락 잠김");                                         // 보고가 있는 로봇은 그대로
   eq(p.robotsNote, "로봇 상태는 관제가 마지막으로 보낸 값입니다. 멈췄는지 현장에서도 확인하세요.");
   ok(row("arm_ship").note.endsWith("해제 뒤 한 번 더 합니다."));
   ok(row("arm_left").note.startsWith("비상정지 중에는 팔 락을 풀 수 없습니다."));
