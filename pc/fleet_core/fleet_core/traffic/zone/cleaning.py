@@ -42,6 +42,9 @@ HOME_TURN_TRIES = 2
 CLEANER, TRANSPORT = "cleaner", "transport"
 HOME, OUT, LINES, BACK, BAY_IN = "home", "out", "lines", "back", "bay_in"
 LINE, DETOUR, BACK_NAV, YIELD = "line", "detour", "back_nav", "yield"
+# clean_avoid_near_shelf: 지도에 있는 것을 라이다가 지도보다 이만큼(m)까지 밖에 찍는다. 실물 판 13개에서 쟀다
+# (results/2026-12-17/clean_avoid_fix2/README.md). west는 진열대 서쪽, keepout은 라이다가 아니라 지도에서 오는 칸이다
+SCAN_OFF = {"shelf": 0.04, "west": 0.05, "wall": 0.04, "keepout": 0.015}
 EDGE, EDGE_BACK = "edge", "edge_back"  # 가장자리 한 바퀴 단계·다리, 가장자리에서 물러나는 후진
 EDGE_OFF_M = 0.01  # 원 검사 거리보다 이만큼 넘게 벽에 붙어 있으면 가장자리 선 위로 본다
 BACKUP = "clean_backup"  # 비키기 다리 가운데 후진으로 보내는 것의 목표 이름
@@ -192,6 +195,18 @@ class CleanPlan:
         x0, y0, x1, y1 = self.grid.box
         return min(c[0] - x0, x1 - c[0], c[1] - y0, y1 - c[1],
                    *(point_rect_distance(r, *c) for r in self.known))
+
+    def beyond_scan(self, c) -> bool:
+        """점 c가 지도에 있는 것마다 라이다가 어긋나 찍는 크기(SCAN_OFF)보다 밖에 있는가."""
+        x0, y0, x1, y1 = self.grid.box
+        if min(c[0] - x0, x1 - c[0], c[1] - y0, y1 - c[1]) <= SCAN_OFF["wall"]:
+            return False
+        for r in self.known:
+            off = SCAN_OFF["shelf" if r in self.solids else "keepout"]
+            west = SCAN_OFF["west"] if r in self.solids else off
+            if r[0] - west <= c[0] <= r[2] + off and r[1] - off <= c[1] <= r[3] + off:
+                return False
+        return True
 
     # ---- 지금 자리에서 점까지 청소 격자 위 꺾은선: (보낼 점들, 검사할 점들) ----
     # away: (점, 거리) 목록. 그 점들에서 그 거리 넘게 떨어진 길만 찾고, 없으면 ValueError
@@ -767,11 +782,13 @@ class Cleaning(CleanAvoid):
             return None
         return self._leg(EDGE, f"clean_edge_{k}", [*sent, *pts[1:]], None, k)
 
-    def _edge_defer(self, m, job, k: int, why: str) -> None:
+    def _edge_defer(self, m, job, k: int, why: str, limit: int | None = None) -> None:
+        """limit: 이 바퀴에서 미룰 수(None이면 clean_defer_limit)."""
+        limit = self.params.clean_defer_limit if limit is None else limit
         count = job.edge_deferrals.get(k, 0) + 1
         job.edge_deferrals[k] = count
         job.retry_at = self._clock() + self.params.clean_retry_s
-        if count > self.params.clean_defer_limit:
+        if count > limit:
             job.edge_skipped.append(k)
             self._event("WARN", "CLEAN_LINE_SKIPPED", f"edge {k} gives up this lap after "
                         f"{count - 1} deferrals: {why}", m.name)

@@ -62,6 +62,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_trim_parked",
                                   # 막힌 물체 구간 기억(12-16): 없으면 끔
                                   "clean_avoid_remember",
+                                  # 앞 막힘 검사의 빈틈 메우기 네 스위치(12-17): 없으면 끔
+                                  "clean_avoid_near_shelf", "clean_avoid_edge",
+                                  "clean_avoid_hold", "clean_avoid_sweep",
                                   # 청소 로봇 집 칸 마커 도킹(12-14, 팀 dee75d3b0): 없으면 끔
                                   "clean_home_dock",
                                   # ETA 프로필 이름(12-11): 없으면 rpp

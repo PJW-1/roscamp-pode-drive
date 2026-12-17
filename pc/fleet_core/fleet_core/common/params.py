@@ -11,6 +11,8 @@ DEFAULT_PARAMS = Path(__file__).parents[1] / "data" / "fleet_params.yaml"
 COMM_LOSS_POLICIES = ("stop", "base_end")
 # 청소 로봇 겹침 검사 대상: 전부, 가까운 앞쪽만, 끔
 CLEAN_CHECK_MODES = ("all", "ahead", "off")
+# clean_avoid가 켜져 있어야 하는 앞 막힘 검사 스위치(12-17)
+CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_hold", "clean_avoid_sweep")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
@@ -24,6 +26,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
                        "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
+                       *CLEAN_AVOID_MORE,
                        "eta_profile"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
@@ -225,6 +228,13 @@ class FleetParams:
     # 그 구간을 기억하고, 다음 바퀴부터는 그 구간을 뺀 줄을 보낸다. 관제를 다시 띄우거나 reinstate하면 잊는다.
     # clean_avoid가 켜져 있어야 한다. 기본 끔
     clean_avoid_remember: bool = False
+    # 앞 막힘 검사의 빈틈 메우기(clean_avoid.py). 모두 clean_avoid가 켜져 있어야 한다. 기본 끔
+    # 켜면 진열대 · 벽 · 금지 구역에서 clean_avoid_known_m 안의 치명 칸도, 지도와 라이다가 어긋나는 크기 밖에
+    # 잇달아 찍히면 물체로 센다
+    clean_avoid_near_shelf: bool = False
+    clean_avoid_edge: bool = False  # 켜면 가장자리 다리도 줄 다리처럼 앞을 보고, 물체가 있으면 물러났다가 한 번만 더 간다
+    clean_avoid_hold: bool = False  # 켜면 다른 로봇 곁(near_m)의 경계 밖에서 안으로 옮겨 찍힌 물체 칸도 이어 쥔다
+    clean_avoid_sweep: bool = False  # 켜면 비키기 다리에서 검사 자리 사이에 쓸린 몸까지 본다
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE
 
@@ -256,6 +266,9 @@ class FleetParams:
             raise ValueError("clean_trim_parked needs clean_skip_parked: it trims the lines that one skips")
         if self.clean_avoid_remember is True and self.clean_avoid is not True:
             raise ValueError("clean_avoid_remember needs clean_avoid: it remembers what that one skips")
+        for name in CLEAN_AVOID_MORE:
+            if getattr(self, name) is True and self.clean_avoid is not True:
+                raise ValueError(f"{name} needs clean_avoid: it widens what that one sees")
         near = self.clean_wait_near_m
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):
