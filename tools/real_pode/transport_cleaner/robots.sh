@@ -20,6 +20,7 @@
 #                         # EKF=1(바퀴 + 자이로 EKF, 기본 끔)도 모든 로봇에 붙이고 bag에 imu_raw를 더한다(NO_JSP=1이 있어야)
 #                         # SCAN_DESKEW=1(스캔 번짐 펴기, 기본 끔)도 모든 로봇에 붙인다
 #                         # VISION_LINK=1(비전 연결, 기본 끔)도 모든 로봇 start.sh에 붙인다(검출 노드는 fleet.sh가 PC에 띄운다)
+#                         # VISION_OFF="pode3"처럼 적은 로봇에는 VISION_LINK를 붙이지 않는다(카메라가 사람을 못 알아보는 로봇)
 #                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
 #   robots.sh imu-check   # 판 전에 로봇마다 한 번: IMU 노드가 깔렸는지, imu_raw가 나오는지와 주기(로봇 imu_check.sh). 스택이 내려가 있을 때만
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
@@ -104,6 +105,7 @@ nav_env() {
   [ "$1" != "$CLEANER" ] && [ "${KEEPOUT_ESCAPE:-}" = 1 ] && { NV+="KEEPOUT_ESCAPE=1 "; NVK+=" KEEPOUT_ESCAPE"; }
   [ "$1" != "$CLEANER" ] && [ "${RPP_CENTER:-}" = 1 ] && { NV+="RPP_CENTER=1 "; NVK+=" RPP_CENTER"; }
   for v in $ALL_SW; do
+    [ "$v" = VISION_LINK ] && [[ " ${VISION_OFF:-} " == *" $1 "* ]] && continue
     [ "${!v:-}" = 1 ] && { NV+="$v=1 "; NVK+=" $v"; }
   done
   [ -z "${AMCL_ALPHA:-}" ] || { NV+="AMCL_ALPHA=$AMCL_ALPHA "; NVK+=" AMCL_ALPHA"; }
@@ -289,6 +291,7 @@ case ${1:-} in
     for v in $ALL_SW; do
       case ${!v-} in ''|0|1) ;; *) echo "bad $v: use 0 or 1 (or unset)"; exit 2 ;; esac
     done
+    for v in ${VISION_OFF:-}; do [[ " ${NAMES[*]} " == *" $v "* ]] || { echo "bad VISION_OFF: $v (로봇 이름을 빈칸으로 띄어 적는다)"; exit 2; }; done
     [ "${NO_JOINT_STATES:-}" != 1 ] || [ "${NO_JSP:-}" = 1 ] \
       || { echo "NO_JOINT_STATES=1 needs NO_JSP=1"; exit 2; }
     [ "${EKF:-}" != 1 ] || [ "${NO_JSP:-}" = 1 ] || { echo "EKF=1 needs NO_JSP=1"; exit 2; }
@@ -353,7 +356,7 @@ PY
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
-      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(모든 로봇)"
+      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(${VISION_OFF:+$VISION_OFF 빼고 }모든 로봇)"
     [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
     echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0}"
     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"

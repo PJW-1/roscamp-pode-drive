@@ -475,12 +475,12 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
     PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true $E=true
     check "진짜 load_params: CLEAN_AVOID와 함께면 $E를 받는다(rc $rc)" "$(started && [ "$(key ${E,,})" = true ] && echo 0 || echo 1)"
   done
-  # real_1217.conf: 시연 프로필에 청소 물체 인식 셋과 ETA 기다림만 더한다. 가장자리 바퀴는 끈 채
+  # real_1217.conf: 시연 프로필에 청소 쪽 새 동작만 더한다(아래 줄이 전부)
   PYP="$repo0/pc/fleet_core" go real PROFILE="$P0"; cp "$P" "$root/demo.yaml" 2> /dev/null
-  PYP="$repo0/pc/fleet_core" go real PROFILE="$here/real_1217.conf"
+  PYP="$repo0/pc/fleet_core" go real PROFILE="$here/real_1217.conf" VISION_PYTHON="$root/bin/vpy"
   d=$(diff "$root/demo.yaml" "$P" | sed -nE 's/^> ([a-z_]+: *[a-z0-9.]+).*/\1/p' | sort | tr '\n' ',')
-  check "진짜 load_params: real_1217.conf를 받고 시연과 다른 줄은 넷뿐(rc $rc, $d)" \
-    "$(started && [ "$d" = "clean_avoid_hold: true,clean_avoid_near_shelf: true,clean_avoid_sweep: true,clean_hold_eta: true," ] && [ "$(key clean_edge_every)" = 0 ] && echo 0 || echo 1)"
+  check "진짜 load_params: real_1217.conf를 받고 시연과 다른 줄은 정한 것뿐(rc $rc, $d)" \
+    "$(started && [ "$d" = "clean_avoid_edge: true,clean_avoid_hold: true,clean_avoid_near_shelf: true,clean_avoid_sweep: true,clean_edge_corner_radius_m: 0.12,clean_edge_end_in_m: 0.075,clean_edge_every: 1,clean_edge_gap_m: 0.045,clean_hold_eta: true,clean_private_leave: true,clean_share: true," ] && echo 0 || echo 1)"
 else
   echo "건너뜀: 진짜 load_params(fleet_core를 import하지 못함)"
 fi

@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u AMCL_ALPHA -u EKF -u SCAN_DESKEW -u VISION_LINK bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u AMCL_ALPHA -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -900,6 +900,11 @@ check "VISION_LINK가 없으면 로봇에 넘기지 않는다(rc $rc, $(lean vis
 setup; VISION_LINK=1 run start t68a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
 check "VISION_LINK=1은 세 대 모두에 넘긴다(rc $rc, $(lean vision))" \
   "$([ $rc = 0 ] && [ "$(lean vision)" = "1|1|1|" ] && grep -q '비전 연결 1(모든 로봇)' "$root/out" && echo 0 || echo 1)"
+setup; VISION_LINK=1 VISION_OFF="pode3" run start t68d > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "VISION_OFF에 적은 로봇에는 VISION_LINK를 넘기지 않는다(rc $rc, $(lean vision))" \
+  "$([ $rc = 0 ] && [ "$(lean vision)" = "1|1|unset|" ] && grep -q '비전 연결 1(pode3 빼고 모든 로봇)' "$root/out" && echo 0 || echo 1)"
+setup; VISION_LINK=1 VISION_OFF="pode9" run start t68e > "$root/out" 2>&1; rc=$?
+check "모르는 이름의 VISION_OFF는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad VISION_OFF' "$root/out" && echo 0 || echo 1)"
 setup; VISION_LINK=yes run start t68b > "$root/out" 2>&1; rc=$?
 check "틀린 VISION_LINK는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad VISION_LINK' "$root/out" && echo 0 || echo 1)"
 setup; sed -i 's/VISION_LINK/VISION_X/g' "$k1/start.sh"
@@ -971,6 +976,8 @@ setup; PROFILE="$here/real_1217.conf" run start t72 > "$root/out" 2>&1; rc=$?
 check "real_1217.conf: 세 대 모두 A3g와 AMCL_ALPHA=0.05(rc $rc, $(nav) $(lean loc))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|a3g unset unset|a3g unset unset|" ] && [ "$(lean loc)" = "0.05 unset|0.05 unset|0.05 unset|" ] \
      && grep -q 'EKF=0 SCAN_DESKEW=0' "$root/out" && grep -q 'IMU_REC=1(모든 로봇' "$root/out" && echo 0 || echo 1)"
+check "real_1217.conf: 비전 연결은 세 대, 금지 구역 탈출은 운반 로봇만($(lean vision) $(lean escape))" \
+  "$([ "$(lean vision)" = "1|1|1|" ] && [ "$(lean escape)" = "1|unset|1|" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 setup; BAG_COSTMAP=1 PROFILE="$here/real_1217.conf" run start t72b > "$root/out" 2>&1; rc=$?
 check "real_1217.conf가 부르는 시연 프로필의 값보다도 명령행이 앞선다(rc $rc)" "$([ $rc = 0 ] && [ "$(cat "$k1/logs/bag_costmap")" = 1 ] && echo 0 || echo 1)"
