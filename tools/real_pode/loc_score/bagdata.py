@@ -92,6 +92,7 @@ def load(bag, ns: str) -> SimpleNamespace:
         tmp.replace(cache)
     d = SimpleNamespace(**np.load(cache))
     d.scan_t = d.scan_t[d.keep]
+    d.imu_back = int((np.diff(d.imu[:, 0]) <= 0).sum())  # 정렬하기 전에 센다
     for k in ("odom", "imu"):  # 시각 도장 순서대로, 같은 시각은 하나만
         a = getattr(d, k)
         if len(a):

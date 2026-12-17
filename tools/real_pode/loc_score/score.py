@@ -5,7 +5,7 @@ import bagdata as bd
 import events as ev
 import numpy as np
 
-LOST_M, LOST_RAD, LOST_S = 0.15, math.radians(20), 2.0
+LOST_M, LOST_RAD, LOST_S, GAP_S = 0.15, math.radians(20), 2.0, 0.5
 
 
 def live(d):
@@ -28,13 +28,16 @@ def errors(d, T, m2o):
 
 def lost(E):
     bad = (np.hypot(E[:, 1], E[:, 2]) > LOST_M) | (np.abs(E[:, 3]) > LOST_RAD)
-    n, s = 0, None
+    n, s, last = 0, None, E[0, 0]
     for t, b in zip(E[:, 0], bad):
+        if s is not None and (not b or t - last > GAP_S):  # 채점이 빠진 동안은 잇지 않는다
+            n += int(last - s >= LOST_S)
+            s = None
         if b and s is None:
             s = t
-        if not b or t == E[-1, 0]:
-            n += int(s is not None and t - s >= LOST_S)
-            s = None
+        last = t
+    if s is not None:
+        n += int(last - s >= LOST_S)
     return n
 
 

@@ -25,6 +25,9 @@
 | 빔 반씩 나눈 차이 | 0.27 cm · 0.63도 | 0.21 cm · 0.32도 |
 | 가짜 스캔 되찾기 | 0.70 cm · 0.36도 | 0.26 cm · 0.13도 |
 
+빔은 기준에 적은 홀짝 대신 10개씩 묶어 번갈아 나눴다. 이웃한 빔에 같은 값이 두 번씩 들어 있어 홀짝으로는 같은 스캔을 둘로 나눈 것이 되기 때문이다. 홀짝으로 나누면 두 로봇 모두 0.05 cm · 0.17도 이하로 더 작다.
+정답은 AMCL에 끌리지 않는다. 시작 자세로 녹화된 AMCL을 쓰지만, 첫 스캔에만 쓰고 그 뒤를 앞 정답과 바퀴로 이어 가도 8개 bag 모두 같은 자리가 나왔다.
+
 급행 통로에서는 빔 반씩 나눈 방향이 2.4도까지 갈리는 순간이 있다. 벽 두 개만 보여 방향 정보가 적은 곳이다.
 
 ## 2. IMU 품질
@@ -66,7 +69,7 @@
 ### 판정 밖에서 알게 된 것
 
 1. **`fix1`의 24 cm 튐은 AMCL이 튄 것이 맞고, `alpha` 0.05에서는 나오지 않았다.** 정답으로 로봇은 (0.98, 0.54)에 그대로 있었는데 녹화된 AMCL은 (1.04, 0.76)까지 갔다. 시작 시각만 조금씩 바꿔 100판씩 돌리면 10 cm 넘게 튄 판이 지금 값 10판(최대 25.0 cm), `alpha` 0.05 0판(최대 4.9 cm)이다([jump100.md](jump100.md)). 한 기록의 한 장면이다.
-2. **코너 뒤 오차의 일부는 스캔 번짐이다.** 코너 254개 가운데 168개에서 AMCL이 도는 쪽으로 앞서 있다([corner_sign.md](corner_sign.md)). 스캔을 바퀴 기록으로 펴서 넣고 `alpha` 0.05를 쓰면 같은 6개 bag에서 3.62 → 2.94도(-19 %)다. 값만 바꿔서는 이 몫이 줄지 않는다. 스캔 펴기는 처음 후보에 없던 것이라 합격으로 세지 않는다.
+2. **코너 뒤 오차의 일부는 스캔 번짐으로 보인다(추정).** 코너 254개 가운데 168개에서 AMCL이 도는 쪽으로 앞서 있다([corner_sign.md](corner_sign.md)). 스캔을 바퀴 기록으로 펴서 넣고 `alpha` 0.05를 쓰면 같은 6개 bag에서 3.62 → 2.94도(-19 %)다. 값만 바꿔서는 이 몫이 줄지 않는다. 스캔 펴기는 처음 후보에 없던 것이라 합격으로 세지 않는다.
 
 ### 확인하지 못한 것
 
@@ -82,7 +85,7 @@ source /opt/ros/jazzy/setup.bash; cd tools/real_pode/loc_score
 python3 truth.py <자료>/bags/fix1_pode1 pode1 <자료>/truth/fix1_pode1.npz
 python3 self_error.py <자료>/bags/fix1_pode1 pode1 <자료>/truth/fix1_pode1.npz
 python3 imu_check.py  <자료>/bags/fix1_pode1 pode1 <자료>/truth/fix1_pode1.npz
-python3 sweep.py <자료> sets3.json out.json na3_pode2 na4_pode2 na5_pode2 na6_pode2 na6_pode1 s8_pode2
+python3 sweep.py <자료> ../../../results/2026-12-17/loc_ekf_amcl/sets3.json out.json na3_pode2 na4_pode2 na5_pode2 na6_pode2 na6_pode1 s8_pode2
 python3 -m pytest test_loc_score.py
 ```
 

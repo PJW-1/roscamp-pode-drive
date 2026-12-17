@@ -75,3 +75,4 @@ def test_lost_needs_two_seconds():
     assert sc.lost(E) == 0
     E[50:80, 3] = math.radians(30)
     assert sc.lost(E) == 1
+    assert sc.lost(np.delete(E, range(60, 70), 0)) == 0  # 1 s 빠진 앞뒤를 잇지 않는다

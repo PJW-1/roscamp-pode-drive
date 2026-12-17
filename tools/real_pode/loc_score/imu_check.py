@@ -60,7 +60,7 @@ def main():
     m = (I[:, 0] >= t0) & (I[:, 0] <= t1)
     print(f"- 중력 (x, y, z) = {I[m, 4].mean():+.2f}, {I[m, 5].mean():+.2f}, {I[m, 6].mean():+.2f} m/s²")
     gap = np.diff(d.imu[m, 0])
-    print(f"- 시각 도장: 평균 {1 / gap.mean():.1f} Hz, 거꾸로 {int((np.diff(I[:, 0]) <= 0).sum())}개,"
+    print(f"- 시각 도장: 평균 {1 / gap.mean():.1f} Hz, 거꾸로 {d.imu_back}개,"
           f" 빈틈 최대 {gap.max():.3f} s, 0.1 s 넘는 빈틈 {int((gap > 0.1).sum())}개")
     print(f"- 바퀴 회전 속도보다 늦은 시간 {1e3 * lag(d, t0, t1):+.0f} ms")
     bad = spikes(I)
