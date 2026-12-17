@@ -12,6 +12,7 @@ DOCKED = "DOCKED"
 BLOCKED = "BLOCKED"
 LOCALIZING = "LOCALIZING"
 RECOVERING = "RECOVERING"
+ERROR = "ERROR"
 ESTOP = "ESTOP"  # 상태 이름이자 goal을 끝낸 사유
 
 # ---- goal 실패 사유 이름 ----

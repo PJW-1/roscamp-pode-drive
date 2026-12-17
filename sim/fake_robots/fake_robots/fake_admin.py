@@ -10,33 +10,21 @@ import time
 from collections.abc import Callable
 
 from fleet_interfaces.srv import ForceInput, RobotCommand, SetLock
-from pode_fsm.admin import ERROR as ERROR  # 가짜 로봇 코드가 여기서 가져다 쓴다
-from pode_fsm.admin import (
-    FORCE_CLEAR,
+from pode_fsm.admin import (  # noqa: F401 - 키 표와 key 이름은 여기서도 내보낸다
+    ERROR,
     FORCE_CONDITION,
     FORCE_STATE,
-    MODE_MISMATCH,
-    MODES,
-    NOT_FOUND,
-    NOT_TEST_MODE,
-    TEST_MODE,
+    PODE_KEYS,
     UNKNOWN_TARGET,
     AdminState,
     Reply,
 )
 
 HOLDING_ITEM = "HOLDING_ITEM"
-NAV_FAIL = "nav_fail"
 SWAP_FAIL = "swap_fail"
 SWAP_STEPS = ("TAKE_FULL", "PUT_EMPTY")
 
-
-def _count(value: str) -> bool:
-    return value.isascii() and value.isdigit() and int(value) >= 1
-
-
-# ---- 강제 입력 키 표: key -> (kind, 값 검사) ----
-PODE_KEYS = {NAV_FAIL: (FORCE_CONDITION, _count), ERROR: (FORCE_STATE, lambda _v: True)}
+# ---- 팔의 강제 입력 키 표: key -> (kind, 값 검사). Pode 표는 pode_fsm.admin.PODE_KEYS다 ----
 PAIR_ARM_KEYS = {ERROR: (FORCE_STATE, lambda _v: True)}
 SHIP_ARM_KEYS = {SWAP_FAIL: (FORCE_CONDITION, lambda v: v in SWAP_STEPS)}
 
@@ -46,56 +34,16 @@ class FakeAdmin(AdminState):
                  testing: Callable[[], bool] | None = None,
                  on_force: Callable[[str, str, str], None] | None = None,
                  estop_required: bool = False):
-        super().__init__(robot_id, boot_id, estop_required)
-        self.keys = keys  # None이면 kind만 본다(옛 동작)
+        super().__init__(robot_id, boot_id, estop_required, keys)
         self._testing = testing  # 시험 모드 판단을 바꾼다(양팔: 두 팔 모두 TEST)
         self._on_force = on_force  # 받은 강제 값 반영: (kind, key, value)
 
-    def set_mode(self, request_id: str, mode: str, now: float) -> Reply:
-        """NORMAL로 바뀌면 강제 값을 모두 지운다(C-1). 같은 번호면 다시 지우지 않는다."""
-        def judge() -> Reply:
-            if mode not in MODES:
-                return Reply(False, MODE_MISMATCH, f"unknown mode {mode!r}")
-            self.mode = mode
-            if mode != TEST_MODE:
-                self._clear_forced()
-            return Reply(True)
-        return self._once(request_id, now, judge)
+    def _in_test(self) -> bool:
+        return self._testing() if self._testing else super()._in_test()
 
-    def force(self, request_id: str, robot_id: str, kind: str, key: str, value: str,
-              now: float) -> Reply:
-        if self.keys is None:
-            return super().force(request_id, robot_id, kind, key, value, now)
-
-        def judge() -> Reply:
-            refused = self._stopped_or_other(robot_id)
-            if refused is not None:
-                return refused
-            testing = self._testing() if self._testing else self.mode == TEST_MODE
-            if not testing:
-                return Reply(False, NOT_TEST_MODE, f"mode is {self.mode}")
-            if kind == FORCE_CLEAR:
-                self._clear_forced(key)
-            else:
-                entry = self.keys.get(key)
-                if entry is None or entry[0] != kind or not entry[1](value):
-                    return Reply(False, NOT_FOUND, f"unknown {kind} {key}={value!r}")
-                self.forced_values[key] = value
-            if self._on_force is not None:
-                self._on_force(kind, key, value)
-            return Reply(True)
-        return self._once(request_id, now, judge)
-
-    def take_nav_fail(self) -> bool:
-        """nav_fail이 남았으면 하나 쓰고 True. 0이 되면 키를 지운다."""
-        left = int(self.forced_values.get(NAV_FAIL, "0"))
-        if left <= 0:
-            return False
-        if left == 1:
-            self.forced_values.pop(NAV_FAIL)
-        else:
-            self.forced_values[NAV_FAIL] = str(left - 1)
-        return True
+    def _on_forced(self, kind: str, key: str, value: str) -> None:
+        if self._on_force is not None:
+            self._on_force(kind, key, value)
 
     def set_lock_held(self, request_id, robot_id, locked, confirm_drop, stopped, holding,
                       now) -> Reply:

@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from pode_fsm.results import ESTOP
+from pode_fsm.results import ERROR, ESTOP
 
 # ---- 켜질 때 값, 모드, 거절 사유, 기억 한도 ----
 BOOT_MODE = "UNKNOWN"
@@ -20,11 +21,20 @@ NOT_FOUND = "NOT_FOUND"
 FORCE_CONDITION = "CONDITION"
 FORCE_STATE = "STATE"
 FORCE_CLEAR = "CLEAR"
-# 강제 ERROR의 key
-ERROR = "ERROR"
+# 강제 입력의 key: 상태 이름과 같은 ERROR, 이동 실패 횟수
+NAV_FAIL = "nav_fail"
 REMEMBER_COUNT = 32
 REMEMBER_S = 60.0
 CHARGE_END_MIN_PCT = 35.0
+
+
+def _count(value: str) -> bool:
+    return value.isascii() and value.isdigit() and int(value) >= 1
+
+
+# ---- 강제 입력 키 표: key -> (kind, 값 검사). 가짜 Pode도 이 표를 쓴다 ----
+KeyTable = dict[str, tuple[str, Callable[[str], bool]]]
+PODE_KEYS: KeyTable = {NAV_FAIL: (FORCE_CONDITION, _count), ERROR: (FORCE_STATE, lambda _v: True)}
 
 
 @dataclass(frozen=True)
@@ -36,9 +46,11 @@ class Reply:
 
 # ---- 로봇 노드가 마지막으로 판단하는 관리 명령 ----
 class AdminState:
-    def __init__(self, robot_id: str, boot_id: str, estop_required: bool = False):
+    def __init__(self, robot_id: str, boot_id: str, estop_required: bool = False,
+                 keys: KeyTable | None = PODE_KEYS):
         self.robot_id = robot_id
         self.boot_id = boot_id
+        self.keys = keys  # None이면 kind만 본다(키 표가 없는 로봇)
         self.lock = True
         self.mode = BOOT_MODE
         self.forced_values: dict[str, str] = {}
@@ -109,6 +121,8 @@ class AdminState:
             if mode not in MODES:
                 return Reply(False, MODE_MISMATCH, f"unknown mode {mode!r}")
             self.mode = mode
+            if mode != TEST_MODE:
+                self._clear_forced()  # IR-63: 강제 값은 시험 모드에서만 산다
             return Reply(True)
         return self._once(request_id, now, judge)
 
@@ -125,23 +139,47 @@ class AdminState:
             return Reply(True)
         return self._once(request_id, now, judge)
 
-    # ---- IR-63: 시험 모드에서만 key → value 강제, CLEAR는 그 key(빈 key면 모두) 지움 ----
+    # ---- IR-63: 시험 모드에서만 표에 있는 key → value 강제, CLEAR는 그 key(빈 key면 모두) 지움 ----
     def force(self, request_id: str, robot_id: str, kind: str, key: str, value: str,
               now: float) -> Reply:
         def judge() -> Reply:
             refused = self._stopped_or_other(robot_id)
             if refused is not None:
                 return refused
-            if self.mode != TEST_MODE:
+            if not self._in_test():
                 return Reply(False, NOT_TEST_MODE, f"mode is {self.mode}")
             if kind == FORCE_CLEAR:
                 self._clear_forced(key)
-            elif kind in (FORCE_CONDITION, FORCE_STATE):
-                self.forced_values[key] = value
+            elif not self._known(kind, key, value):
+                return Reply(False, NOT_FOUND, f"unknown {kind} {key}={value!r}")
             else:
-                return Reply(False, NOT_FOUND, f"unknown kind {kind!r}")
+                self.forced_values[key] = value
+            self._on_forced(kind, key, value)
             return Reply(True)
         return self._once(request_id, now, judge)
+
+    def _known(self, kind: str, key: str, value: str) -> bool:
+        if self.keys is None:
+            return kind in (FORCE_CONDITION, FORCE_STATE)
+        entry = self.keys.get(key)
+        return entry is not None and entry[0] == kind and entry[1](value)
+
+    def _in_test(self) -> bool:
+        return self.mode == TEST_MODE
+
+    def _on_forced(self, kind: str, key: str, value: str) -> None:
+        """받은 강제 입력을 로봇에 반영할 자리(가짜 팔이 쓴다)."""
+
+    # ---- nav_fail: 이동을 시작할 때 하나 쓴다. 0이 되면 키를 지운다 ----
+    def take_nav_fail(self) -> bool:
+        left = int(self.forced_values.get(NAV_FAIL, "0"))
+        if left <= 0:
+            return False
+        if left == 1:
+            self.forced_values.pop(NAV_FAIL)
+        else:
+            self.forced_values[NAV_FAIL] = str(left - 1)
+        return True
 
     # ---- IR-20 · IR-21: 같은 request_id는 한 번만 반영하고 같은 답 ----
     def _once(self, request_id: str, now: float, judge) -> Reply:

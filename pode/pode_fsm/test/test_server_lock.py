@@ -23,7 +23,7 @@ def test_a_goal_whose_lock_was_released_before_it_started_never_reaches_the_stat
     warnings, executed = [], []
     servers._node = SimpleNamespace(get_logger=lambda: SimpleNamespace(warn=warnings.append))
     servers._lock, servers._locked, servers._slots = threading.Lock(), lambda: False, {}
-    servers._estopped = lambda: False
+    servers._estopped = servers._no_mode = lambda: False
     servers._fsm, servers._run, servers._nm = _Fsm(), lambda cmds: None, None
     handle = SimpleNamespace(goal_id=SimpleNamespace(uuid=b"\x01" * 16), request=None,
                              execute=lambda: executed.append(1))
