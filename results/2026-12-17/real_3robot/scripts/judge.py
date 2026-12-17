@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import watch_items
 
 BASE = Path.home() / "ros2camp/loc_ekf_1217"   # bags/ · truth/ (na6 · fix1)
 BASE_BAGS = {r: [f"na6_{r}", f"fix1_{r}"] for r in ("pode1", "pode2")}
@@ -37,6 +38,19 @@ def fleet(path):
             if r["code"] in BAD:
                 bad.append((r["t"], r["robot"], r["code"], str(r["detail"])[:90]))
     return n, zero, shipped, laps, bad, t0, t1
+
+
+def load_note(path):
+    """검출 노드의 CPU · GPU 평균과 최대."""
+    if not path.exists():
+        return ["검출 노드 부담 기록 없음"]
+    rows = np.genfromtxt(path, delimiter=",", names=True, dtype=None, encoding="utf-8", ndmin=1)
+    out = []
+    for r in sorted(set(rows["robot"])):
+        q = rows[rows["robot"] == r]
+        out.append(f"{r} 검출 노드: CPU {q['cpu_pct_one_core'].mean():.0f} %(최대 {q['cpu_pct_one_core'].max():.0f}, 한 코어 기준), "
+                   f"GPU {q['gpu_pct'].mean():.0f} %(최대 {q['gpu_pct'].max():.0f}), 메모리 {q['rss_mb'].max():.0f} MB")
+    return out + [f"GPU 전체: {rows['gpu_all_pct'].mean():.0f} %(최대 {rows['gpu_all_pct'].max():.0f})"] if len(rows) else ["검출 노드 부담 기록이 비었다"]
 
 
 def main():
@@ -95,6 +109,7 @@ def main():
     for k, v, ok in rows:
         print(f"| {k} | {v} | {ok if isinstance(ok, str) else '합격' if ok else '**미달**'} |")
     print("\n기록만(판정에 쓰지 않는다):\n")
+    notes += watch_items.notes(a.data / "fleet" / f"fleet_{a.tag}.jsonl") + load_note(a.data / "fleet" / f"vision_load_{a.tag}.csv")
     for x in notes + [f"{hm(t)} {r} {c} {d}" for t, r, c, d in bad]:
         print("-", x)
 

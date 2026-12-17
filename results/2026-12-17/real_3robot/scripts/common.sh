@@ -46,7 +46,8 @@ pc_env() {  # ros2 명령 터미널은 전체 그래프를 봐야 하므로 SUPE
 state() { timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null \
     | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "; }
 pid_up() { [ -e "$RAW/$1.pid" ] && kill -0 "$(cat "$RAW/$1.pid")" 2> /dev/null; }
-bg() { local n=$1; shift; setsid nohup "$@" > "$RAW/$n.log" 2>&1 < /dev/null & echo $! > "$RAW/$n.pid"; }  # bg <이름> <명령...>
+# 뒤에서 도는 명령은 SIGINT를 무시한 채 시작하므로 되돌려 준다(INT로 끝나야 bag이 닫히고 launch가 노드를 내린다)
+bg() { local n=$1; shift; setsid nohup env --default-signal=INT "$@" > "$RAW/$n.log" 2>&1 < /dev/null & echo $! > "$RAW/$n.pid"; }  # bg <이름> <명령...>
 bg_down() { local p; p=$(cat "$RAW/$1.pid" 2> /dev/null) || return 0; kill -"${2:-TERM}" -- "-$p" 2> /dev/null || kill -"${2:-TERM}" "$p" 2> /dev/null; rm -f "$RAW/$1.pid"; }
 ds_up() { pid_up ds && return 0; bg ds "$KIT/tools/net/discovery_server.sh" 0; sleep 3; }
 camera_up() {  # 송출(로봇). 로봇에는 아무것도 깔지 않는다
@@ -54,6 +55,16 @@ camera_up() {  # 송출(로봇). 로봇에는 아무것도 깔지 않는다
   setsid nohup ssh -tt "${SSH[@]}" "${ADDR[$1]}" "bash -s -- $PC_IP ${PORT[$1]}" \
     < "$KIT/pode/pode_vision/scripts/camera_tx.sh" > "$RAW/camera_$1.log" 2>&1 &
   echo $! > "$RAW/camera_$1.pid"; sleep 5
+}
+VPY=${VISION_PYTHON:-$HOME/vision_venv/bin/python3}   # 검출 노드를 돌릴 파이썬(vision.sh 기본과 같다)
+has_vision_msgs() { on "$1" '[ -d /opt/ros/jazzy/share/vision_msgs ] || [ -d ~/nav2fleet_ws/install/vision_msgs ]'; }
+vision_off() {  # 비전을 뺄 로봇: 모형을 본 기록(run.sh person)이 없거나, vision_msgs가 없는 로봇. 까닭은 stderr로
+  local r out=
+  for r in $ROBOTS; do
+    if ! grep -q 'person 보임' "$D/person/$r.txt" 2> /dev/null; then echo "$r: 모형을 본 기록이 없다 → 비전 뺌" >&2; out+=" $r"
+    elif ! has_vision_msgs "$r"; then echo "$r: vision_msgs가 없다(로봇에는 깔지 않는다) → 비전 뺌" >&2; out+=" $r"; fi
+  done
+  echo "${out# }"
 }
 camera_down() {
   bg_down "camera_$1"; sleep 2

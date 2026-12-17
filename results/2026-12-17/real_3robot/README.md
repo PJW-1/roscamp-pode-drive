@@ -27,11 +27,14 @@ export TAG=1217_a1
 ./run.sh pc-build               # PC만. 로봇 안 씀
 ./run.sh deploy                 # 세 대 배포 → 빌드 → md5. 새 pode3 빌드는 2단계 때 13분 걸렸다
 ./run.sh imu                    # IMU 점검(결과만 적음)
+./run.sh person pode1           # 모형을 pode1 카메라 앞 0.5 ~ 1 m에 세우고. pode2 · pode3도 한 대씩
 ```
+
+`person`은 로봇을 움직이지 않는다(카메라 영상만 켰다 끈다). 결과는 기록 폴더 `person/<로봇>.txt`에 남고, `up`이 그것을 읽어 안 보인 로봇을 비전 없이 켠다.
 
 ## C. 주문 판
 
-물체 세 개를 plan.md의 자리에 두고, 로봇은 모두 북쪽을 보게 pode2 P-1, pode1 P-2, pode3 P-3에 놓는다.
+물체 세 개를 plan.md의 자리에 두고(인간 모형은 판 중에 plan.md의 장면대로 두 번 세운다), 로봇은 모두 북쪽을 보게 pode2 P-1, pode1 P-2, pode3 P-3에 놓는다.
 
 ```bash
 export TAG=1217_c1
@@ -39,7 +42,7 @@ export TAG=1217_c1
 ./run.sh view                   # 관제 RViz
 ./run.sh fleet                  # 로봇 출발. 다른 창에서 ./run.sh stop이 비상 정지
 ./run.sh down                   # 관제를 Ctrl+C로 끝낸 뒤. 기록을 PC로 옮긴다
-./run.sh judge                  # 기준 표(접촉은 사람이 적는다)
+./run.sh judge                  # 기준 표와 새로 켠 것의 기록(접촉은 사람이 적는다)
 ./run.sh pack && ./run.sh push
 ```
 
@@ -61,4 +64,5 @@ export TAG=1217_c1
 - `HOSTS`의 주소 뒤에 폴더를 붙일 수 있다(`pode3=pinky@192.168.0.11:ifp_1217`). `deploy.sh` · `md5_check.sh` · `robots.sh`(시작 · 정지 · 상태 · IMU 점검)가 그 폴더를 그 로봇의 홈으로 쓴다. 안 붙이면 전과 같다. 로봇에 그 폴더가 없으면 홈으로 가지 않고 실패한다.
 - `deploy.sh`는 로봇에 `~/ifp_*` 묶음이 있는데 폴더를 안 적었으면 복사하지 않는다(홈에 깔려면 `INTO_HOME=1`).
 - `start.sh`는 같은 로봇의 라이다를 다른 묶음이 쓰고 있으면 누구인지 찍고 시작하지 않는다(`lidar_free.sh`). `robots.sh start`는 세 대를 먼저 보고, 한 대라도 걸리면 아무 로봇도 켜지 않는다.
+- `VISION_OFF="pode3"`처럼 적은 로봇에는 `VISION_LINK`를 붙이지 않는다. 검출 노드는 그대로 떠서 기록은 남는다.
 - 관제 스위치 `CLEAN_HOLD_ETA`(clean_hold_eta)를 프로필에서 켤 수 있다.

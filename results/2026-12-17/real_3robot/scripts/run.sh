@@ -6,8 +6,9 @@
 #   run.sh pc-build             PC 관제 빌드(로봇 안 씀)
 #   run.sh deploy [로봇...]      이 커밋을 로봇에 보내고 빌드하고 md5를 본다(안 주면 세 대)
 #   run.sh imu                  로봇마다 IMU 점검(스택이 내려가 있을 때)
+#   run.sh person [로봇...]      스택이 내려가 있을 때: 인간 모형이 카메라에 person으로 보이는지 로봇마다 한 번
 # C. 주문 판(TAG=1217_c1처럼 판마다 새 이름. 앞 네 자리는 그날)
-#   TAG=... run.sh up           스택 · 카메라를 켜고 준비를 본다. 안 되면 스스로 내린다
+#   TAG=... run.sh up           스택 · 카메라를 켜고 준비를 본다(모형이 안 보인 로봇은 비전 없이). 안 되면 스스로 내린다
 #   run.sh view                 관제 RViz(끄기: run.sh view-down)
 #   TAG=... run.sh fleet        관제 시작 = 로봇 출발(Ctrl+C로 끝)
 #   run.sh stop                 바로 정지(접촉 등)
@@ -68,6 +69,22 @@ case $cmd in
     done
     "$K/md5_check.sh" "$rev" "${to[@]}" 2>&1 | tee -a "$RAW/run.log"; [ "${PIPESTATUS[0]}" = 0 ] || bad=1
     say "== 배포 $([ $bad = 0 ] && echo 끝 || echo '실패(위 줄)')"; exit $bad ;;
+  person)
+    [ $# -gt 0 ] || set -- $ROBOTS
+    for r; do [ -n "${ADDR[$r]:-}" ] || { say "모르는 로봇: $r"; exit 2; }; done
+    code=$(pc_code) || { say "PC 코드가 이 커밋과 다르다($code): run.sh pc-build를 먼저 한다"; exit 1; }
+    SUPER=1 pc_env || exit 1
+    ds_up; mkdir -p "$D/person"; bad=0
+    for r; do
+      n=$(busy "$r"); [ "$n" = 0 ] || { say "$r에 도는 것이 있음('$n'): 건너뜀"; bad=1; continue; }
+      camera_up "$r"; bg "rx_$r" env -u ROS_SUPER_CLIENT ros2 launch pode_vision vision.launch.py "robot:=$r" detector:=true "detector_python:=$VPY"
+      say "$r 카메라 앞 0.5 ~ 1 m에 모형을 세운다. 검출이 뜨면 15 s 센다"
+      python3 "$HERE/scripts/person_seen.py" "$r" > "$D/person/$r.txt" 2>> "$RAW/person_$r.log" || bad=1
+      echo "$(date '+%F %T')" >> "$D/person/$r.txt"; say "$(head -1 "$D/person/$r.txt")"
+      bg_down "rx_$r" INT; camera_down "$r"
+      has_vision_msgs "$r" || { say "$r: vision_msgs가 없다. 로봇에는 깔지 않으므로 이 로봇은 비전 없이 간다"; bad=1; }
+    done
+    say "== 모형 확인 끝$([ $bad = 0 ] || echo '. 안 보이거나 빠진 로봇은 up이 비전 없이 켠다')" ;;
   imu) "$K/robots.sh" imu-check 2>&1 | tee "$RAW/imu_check.log"; exit "${PIPESTATUS[0]}" ;;
   up)
     code=$(pc_code) || { say "PC 관제 코드가 이 커밋과 다르다($code): run.sh pc-build를 먼저 한다"; exit 1; }
@@ -79,6 +96,8 @@ case $cmd in
       git -C "$KIT" diff --quiet "${got:-없음}" "$rev" -- pode interfaces tools/real_pode ':!*.md' 2> /dev/null || { say "$r에 깔린 커밋(${got:-없음})의 코드가 이 커밋과 다르다: run.sh deploy $r"; exit 1; }
     done
     for r in $ROBOTS; do on "$r" 'date +%s' > "$D/fleet/up_${TAG}_$r.txt" || { say "$r 시각을 못 읽음"; exit 1; }; done
+    VISION_OFF=$(vision_off 2> >(while read -r l; do say "$l"; done)); export VISION_OFF
+    echo "${VISION_OFF:-없음}" > "$D/fleet/vision_off_$TAG.txt"
     ds_up
     say "== 준비 $TAG: $ROBOTS (청소 pode2 P-1, 운반 pode1 P-2, 운반 pode3 P-3)"
     for r in $ROBOTS; do say "$r $(on "$r" 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT; vcgencmd measure_temp; vcgencmd get_throttled' | tr '\n' ' ')"; done
@@ -109,14 +128,15 @@ case $cmd in
   fleet)
     unset SUPER; code=$(pc_code) || { say "PC 관제 코드가 이 커밋과 다르다($code): 관제를 띄우지 않음"; exit 1; }
     pc_env || exit 1
-    t=(); for r in $ROBOTS; do t+=("/$r/dock/_action/feedback" "/$r/dock/_action/status" "/$r/camera/camera_info" "/$r/state" "/$r/move_plan"); done
+    t=(); for r in $ROBOTS; do t+=("/$r/dock/_action/feedback" "/$r/dock/_action/status" "/$r/camera/camera_info" "/$r/state" "/$r/move_plan" "/$r/vision/detections" "/$r/vision/boxes"); done
     ROS_SUPER_CLIENT=TRUE bg pc_bag ros2 bag record -s mcap --include-hidden-topics -o "$D/pc_bag_$TAG" "${t[@]}"
+    bg vision_load python3 "$HERE/scripts/vision_load.py" "$D/fleet/vision_load_$TAG.csv" $ROBOTS
     { git -C "$KIT" rev-parse HEAD; echo "PC 빌드 $code"; } > "$D/fleet/commit_$TAG.txt"
     say "== 관제 시작 $TAG ($(head -1 "$D/fleet/commit_$TAG.txt" | cut -c1-9))"
     OUT=$D/fleet TAG=$TAG exec "$K/fleet.sh" ;;
   down)
     "$K/robots.sh" stop 2>&1 | tee "$RAW/stop_$TAG.log"; rc=${PIPESTATUS[0]}; lost=
-    for r in $ROBOTS; do bg_down "rx_$r" INT; done; bg_down pc_bag INT
+    for r in $ROBOTS; do bg_down "rx_$r" INT; done; bg_down pc_bag INT; bg_down vision_load
     for r in $ROBOTS; do
       camera_down "$r"; mkdir -p "$D/robot/$r"; from=${ADDR[$r]}:${DIR[$r]}nav2fleet_real
       scp -q -r "${SSH[@]}" "$from/bags/$TAG" "$D/robot/$r/" || lost+=" $r:bag"
