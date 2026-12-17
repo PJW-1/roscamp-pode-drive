@@ -1242,7 +1242,7 @@ class Cleaning(CleanAvoid):
         for other in self._robots.values():
             if other is m or not other.placed or other.health.fault == OUT_OF_SERVICE:
                 continue
-            if (self._standing(m, other)
+            if ((self._standing(m, other) or self._idle_parked(other))
                     and _path_gap((other.x, other.y), leg.points) <= p.clean_conflict_reach_m):
                 return f"{other.name} stands near"
             if self._idle_parked(other):

@@ -356,6 +356,10 @@ def test_a_parked_transport_is_judged_by_where_it_stands():
     assert t._clean_predict_conflict(me, leg) == ""
     near = t._leg(LINE, "x", [(other.x + 0.5, y - wide + reach), (other.x, y - wide + reach)], None, BELOW)
     assert t._clean_predict_conflict(me, near) == "pode1 stands near"
+    # 막 멈춰 아직 clean_still_s가 안 지났어도 자리로 막는다
+    w.job.motion["pode1"] = (w.now, (other.x, other.y))
+    assert not t._standing(me, other)
+    assert t._clean_predict_conflict(me, near) == "pode1 stands near"
     me.x, me.y = other.x, y
     w.job.goal_id = None
     assert t._clean_meeting(me, w.job) == (None, "")
