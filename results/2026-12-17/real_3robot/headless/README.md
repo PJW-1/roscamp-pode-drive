@@ -60,3 +60,13 @@
 - `CLEAN_AVOID_EDGE`를 끄면 가장자리 다리가 물체를 민다. 프로필에서 켠 까닭이다.
 
 판마다 숫자는 `round1` · `before_profile` · `objects` · `objects_past` · `objects_edge_off` · `before_profile_objects` · `before_profile_objects_past`의 `.md`와 `.json`(사건 전부)에 있다.
+
+## 팀 dev를 합친 뒤 다시 본 3판
+
+### 판 전 기준 (결과를 본 뒤 바꾸지 않는다)
+
+팀 dev(622089798, #81까지)를 합친 코드(362cb09dc)가 앞과 같이 도는지 본다. 기준 다섯 개 · 설정 · 장면은 위와 같다. 3판 모두 지나야 합격이다.
+
+- seed 244 ~ 246(처음 씀). "합치기 전 코드"는 dc71afbeb다.
+- 명령: `python3 run_demo.py --seeds 244-246 --out after_team_dev`
+- 비상정지 · 강제 입력은 로봇 쪽 기능이라 이 판에 없다. 노드 시험(`pode_fsm` · `fake_robots`)이 본다.
