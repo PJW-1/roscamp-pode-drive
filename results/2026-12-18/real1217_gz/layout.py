@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """주문 판 상자 자리. layout.py <판 번호>  그 판의 상자 yaml을 찍는다(세 칸이 같은 자리)
 layout.py --check              모든 판에서 두 통로 · 마당의 빈 폭, 정해진 길 · 지점까지 거리를 재고, 안 맞으면 1로 끝낸다"""
-import math
 import sys
 from pathlib import Path
 

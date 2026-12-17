@@ -1,0 +1,1400 @@
+{
+ "avoid_stops": [
+  {
+   "t": 25.8,
+   "what": "line 0",
+   "at": [
+    0.255,
+    0.395
+   ],
+   "kind": "상자",
+   "box": "yard 2.1",
+   "robot": "pode2 27.2",
+   "shelf": 29.5
+  },
+  {
+   "t": 79.7,
+   "what": "line 1",
+   "at": [
+    0.395,
+    0.415
+   ],
+   "kind": "상자",
+   "box": "yard 0.0",
+   "robot": "pode1 41.7",
+   "shelf": 30.9
+  },
+  {
+   "t": 206.0,
+   "what": "line 3",
+   "at": [
+    0.395,
+    0.505
+   ],
+   "kind": "상자",
+   "box": "yard 0.0",
+   "robot": "pode2 100.2",
+   "shelf": 32.5
+  },
+  {
+   "t": 247.2,
+   "what": "line 8",
+   "at": [
+    0.945,
+    0.495
+   ],
+   "kind": "상자",
+   "box": "middle_1 0.5",
+   "robot": "pode1 50.8",
+   "shelf": 9.1
+  },
+  {
+   "t": 296.9,
+   "what": "line 12",
+   "at": [
+    0.925,
+    0.225
+   ],
+   "kind": "상자",
+   "box": "south 1.6",
+   "robot": "pode2 25.6",
+   "shelf": 13.9
+  },
+  {
+   "t": 352.1,
+   "what": "edge 3",
+   "at": [
+    0.955,
+    0.495
+   ],
+   "kind": "상자",
+   "box": "middle_1 1.5",
+   "robot": "pode2 44.6",
+   "shelf": 9.1
+  },
+  {
+   "t": 377.7,
+   "what": "edge 3",
+   "at": [
+    0.945,
+    0.495
+   ],
+   "kind": "상자",
+   "box": "middle_1 0.5",
+   "robot": "pode2 44.0",
+   "shelf": 9.1
+  },
+  {
+   "t": 459.5,
+   "what": "line 1",
+   "at": [
+    0.385,
+    0.405
+   ],
+   "kind": "상자",
+   "box": "yard 1.0",
+   "robot": "pode1 25.1",
+   "shelf": 31.9
+  },
+  {
+   "t": 472.1,
+   "what": "line 2",
+   "at": [
+    0.235,
+    0.515
+   ],
+   "kind": "상자",
+   "box": "yard 2.7",
+   "robot": "pode1 38.7",
+   "shelf": 41.5
+  },
+  {
+   "t": 472.2,
+   "what": "line 3",
+   "at": [
+    0.235,
+    0.515
+   ],
+   "kind": "상자",
+   "box": "yard 2.7",
+   "robot": "pode1 38.7",
+   "shelf": 41.5
+  },
+  {
+   "t": 472.3,
+   "what": "line 8",
+   "at": [
+    0.235,
+    0.515
+   ],
+   "kind": "상자",
+   "box": "yard 2.7",
+   "robot": "pode1 38.7",
+   "shelf": 41.5
+  },
+  {
+   "t": 496.3,
+   "what": "line 12",
+   "at": [
+    0.905,
+    0.225
+   ],
+   "kind": "상자",
+   "box": "south 1.5",
+   "robot": "pode2 23.7",
+   "shelf": 13.9
+  },
+  {
+   "t": 496.3,
+   "what": "line 13",
+   "at": [
+    0.905,
+    0.225
+   ],
+   "kind": "상자",
+   "box": "south 1.5",
+   "robot": "pode2 23.7",
+   "shelf": 13.9
+  },
+  {
+   "t": 501.5,
+   "what": "line 0",
+   "at": [
+    0.935,
+    0.495
+   ],
+   "kind": "상자",
+   "box": "middle_1 0.0",
+   "robot": "pode2 43.4",
+   "shelf": 9.1
+  }
+ ],
+ "avoid_codes": {
+  "CLEAN_AVOID_STOP": 14,
+  "CLEAN_AVOID_AROUND": 22,
+  "CLEAN_AVOID_GAP": 10,
+  "CLEAN_AVOID_RETRY": 10,
+  "CLEAN_AVOID_REMEMBER": 15,
+  "CLEAN_DETOUR": 0,
+  "CLEAN_DETOUR_FAILED": 1,
+  "CLEAN_LINE_SKIPPED": 3
+ },
+ "close": [
+  {
+   "robot": "pode2",
+   "to": "pode3",
+   "cm": 0.89,
+   "t": 488.5,
+   "at": [
+    0.63,
+    0.107
+   ],
+   "s": 0.9,
+   "state": ""
+  },
+  {
+   "robot": "pode3",
+   "to": "벽 · 진열대",
+   "cm": 1.35,
+   "t": 274.4,
+   "at": [
+    1.225,
+    0.3
+   ],
+   "s": 0.8,
+   "state": "clean_detour_9"
+  },
+  {
+   "robot": "pode3",
+   "to": "yard",
+   "cm": 1.35,
+   "t": 37.9,
+   "at": [
+    0.45,
+    0.331
+   ],
+   "s": 0.3,
+   "state": "order to E-1"
+  },
+  {
+   "robot": "pode3",
+   "to": "yard",
+   "cm": 1.42,
+   "t": 37.0,
+   "at": [
+    0.45,
+    0.331
+   ],
+   "s": 0.4,
+   "state": "order to E-1"
+  },
+  {
+   "robot": "pode3",
+   "to": "south",
+   "cm": 1.52,
+   "t": 488.5,
+   "at": [
+    0.739,
+    0.182
+   ],
+   "s": 0.8,
+   "state": "clean_detour_19"
+  },
+  {
+   "robot": "pode3",
+   "to": "벽 · 진열대",
+   "cm": 1.69,
+   "t": 481.6,
+   "at": [
+    0.608,
+    0.664
+   ],
+   "s": 0.3,
+   "state": "clean_detour_19"
+  },
+  {
+   "robot": "pode3",
+   "to": "벽 · 진열대",
+   "cm": 1.89,
+   "t": 66.4,
+   "at": [
+    0.17,
+    0.142
+   ],
+   "s": 0.2,
+   "state": "clean_start"
+  },
+  {
+   "robot": "pode3",
+   "to": "벽 · 진열대",
+   "cm": 1.95,
+   "t": 53.4,
+   "at": [
+    0.175,
+    0.147
+   ],
+   "s": 0.2,
+   "state": ""
+  }
+ ],
+ "edge": {
+  "done": 5,
+  "lap": 2,
+  "back": 0,
+  "deferred": 7,
+  "skipped": 3,
+  "legs": [
+   {
+    "leg": "clean_edge_1",
+    "t0": 324.1,
+    "t1": 333.8,
+    "wall_cm": 3.93,
+    "shelf_cm": 5.07,
+    "box": "south 17.8"
+   },
+   {
+    "leg": "clean_edge_2",
+    "t0": 333.8,
+    "t1": 342.4,
+    "wall_cm": 5.1,
+    "shelf_cm": 16.74,
+    "box": "south 45.9"
+   },
+   {
+    "leg": "clean_edge_3",
+    "t0": 342.4,
+    "t1": 352.1,
+    "wall_cm": 8.0,
+    "shelf_cm": 4.93,
+    "box": "middle_1 11.9"
+   },
+   {
+    "leg": "clean_edge_3",
+    "t0": 377.2,
+    "t1": 377.7,
+    "wall_cm": 36.05,
+    "shelf_cm": 5.31,
+    "box": "middle_1 10.8"
+   },
+   {
+    "leg": "clean_edge_1",
+    "t0": 597.6,
+    "t1": 606.9,
+    "wall_cm": 4.01,
+    "shelf_cm": 2.82,
+    "box": "south 18.9"
+   },
+   {
+    "leg": "clean_edge_2",
+    "t0": 606.9,
+    "t1": 614.5,
+    "wall_cm": 6.21,
+    "shelf_cm": 16.21,
+    "box": "south 45.0"
+   },
+   {
+    "leg": "clean_edge_3",
+    "t0": 614.5,
+    "t1": 638.1,
+    "wall_cm": 3.78,
+    "shelf_cm": 4.07,
+    "box": "middle_1 4.3"
+   }
+  ],
+  "events": [
+   [
+    304.1,
+    "CLEAN_LINE_WAIT",
+    "edge 0: P-3 is held by pode2"
+   ],
+   [
+    324.1,
+    "CLEAN_LINE_DEFERRED",
+    "edge 0 (1): P-3 is held by pode2"
+   ],
+   [
+    324.1,
+    "CLEAN_SENT",
+    "edge 1 to clean_edge_1, holds ['GAP_S', 'Q2']"
+   ],
+   [
+    333.8,
+    "CLEAN_EDGE_LEG_DONE",
+    "edge 1 (1/4)"
+   ],
+   [
+    333.8,
+    "CLEAN_SENT",
+    "edge 2 to clean_edge_2, holds ['Q1', 'Q2']"
+   ],
+   [
+    342.4,
+    "CLEAN_EDGE_LEG_DONE",
+    "edge 2 (2/4)"
+   ],
+   [
+    342.4,
+    "CLEAN_SENT",
+    "edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']"
+   ],
+   [
+    352.1,
+    "CLEAN_AVOID_STOP",
+    "edge 3: lethal ahead at (0.955, 0.495), stops at (1.130, 0.420)"
+   ],
+   [
+    352.1,
+    "CLEAN_LINE_DEFERRED",
+    "edge 3 (1): lethal ahead"
+   ],
+   [
+    357.1,
+    "CLEAN_LINE_WAIT",
+    "edge 0: P-3 is held by pode2"
+   ],
+   [
+    377.2,
+    "CLEAN_LINE_DEFERRED",
+    "edge 0 (2): P-3 is held by pode2"
+   ],
+   [
+    377.2,
+    "CLEAN_SENT",
+    "edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'E-1']"
+   ],
+   [
+    377.7,
+    "CLEAN_AVOID_STOP",
+    "edge 3: lethal ahead at (0.945, 0.495), stops at (1.112, 0.464)"
+   ],
+   [
+    377.7,
+    "CLEAN_LINE_SKIPPED",
+    "edge 3 gives up this lap after 1 deferrals: lethal ahead"
+   ],
+   [
+    382.7,
+    "CLEAN_LINE_WAIT",
+    "edge 0: P-3 is held by pode2"
+   ],
+   [
+    402.8,
+    "CLEAN_LINE_DEFERRED",
+    "edge 0 (3): P-3 is held by pode2"
+   ],
+   [
+    407.8,
+    "CLEAN_LINE_WAIT",
+    "edge 0: P-3 is held by pode2"
+   ],
+   [
+    427.8,
+    "CLEAN_LINE_SKIPPED",
+    "edge 0 gives up this lap after 3 deferrals: P-3 is held by pode2"
+   ],
+   [
+    427.8,
+    "CLEAN_EDGE_DONE",
+    "lap 1: 2/4 edge legs, skipped [0, 3]"
+   ],
+   [
+    577.6,
+    "CLEAN_LINE_WAIT",
+    "edge 0: P-3 is held by pode2"
+   ],
+   [
+    597.6,
+    "CLEAN_LINE_DEFERRED",
+    "edge 0 (1): P-3 is held by pode2"
+   ],
+   [
+    597.6,
+    "CLEAN_SENT",
+    "edge 1 to clean_edge_1, holds ['GAP_S', 'Q2']"
+   ],
+   [
+    606.9,
+    "CLEAN_EDGE_LEG_DONE",
+    "edge 1 (1/4)"
+   ],
+   [
+    606.9,
+    "CLEAN_SENT",
+    "edge 2 to clean_edge_2, holds ['Q1', 'Q2']"
+   ],
+   [
+    614.5,
+    "CLEAN_EDGE_LEG_DONE",
+    "edge 2 (2/4)"
+   ],
+   [
+    614.5,
+    "CLEAN_SENT",
+    "edge 3 to clean_edge_3, holds ['O_IN', 'O_OUT', 'GAP_S', 'Q1', 'Q2', 'E-1']"
+   ],
+   [
+    638.1,
+    "CLEAN_EDGE_LEG_DONE",
+    "edge 3 (3/4)"
+   ],
+   [
+    638.1,
+    "CLEAN_LINE_WAIT",
+    "edge 0: P-3 is held by pode2"
+   ],
+   [
+    658.2,
+    "CLEAN_LINE_DEFERRED",
+    "edge 0 (2): P-3 is held by pode2"
+   ],
+   [
+    663.2,
+    "CLEAN_LINE_WAIT",
+    "edge 0: P-3 is held by pode2"
+   ],
+   [
+    683.2,
+    "CLEAN_LINE_DEFERRED",
+    "edge 0 (3): P-3 is held by pode2"
+   ],
+   [
+    688.2,
+    "CLEAN_LINE_WAIT",
+    "edge 0: P-3 is held by pode2"
+   ],
+   [
+    708.2,
+    "CLEAN_LINE_SKIPPED",
+    "edge 0 gives up this lap after 3 deferrals: P-3 is held by pode2"
+   ],
+   [
+    708.2,
+    "CLEAN_EDGE_DONE",
+    "lap 2: 3/4 edge legs, skipped [0]"
+   ]
+  ]
+ },
+ "nav2_legs": [
+  {
+   "leg": "clean_detour_0",
+   "mode": "nav_goal",
+   "goal": [
+    0.48,
+    0.312
+   ],
+   "t0": 25.8,
+   "t1": 26.5,
+   "whole": {
+    "cm": 17.13,
+    "at": [
+     0.274,
+     0.329
+    ],
+    "t": 25.8
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 26.5,
+   "t1": 44.5,
+   "whole": {
+    "cm": 8.19,
+    "at": [
+     0.232,
+     0.244
+    ],
+    "t": 41.3
+   },
+   "turning": {
+    "cm": 8.19,
+    "at": [
+     0.232,
+     0.244
+    ],
+    "t": 41.3
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_0",
+   "mode": "nav_goal",
+   "goal": [
+    0.447,
+    0.312
+   ],
+   "t0": 68.2,
+   "t1": 74.6,
+   "whole": {
+    "cm": 9.73,
+    "at": [
+     0.16,
+     0.251
+    ],
+    "t": 68.2
+   },
+   "turning": {
+    "cm": 9.87,
+    "at": [
+     0.16,
+     0.251
+    ],
+    "t": 68.3
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_2",
+   "mode": "nav_goal",
+   "goal": [
+    0.537,
+    0.513
+   ],
+   "t0": 79.7,
+   "t1": 83.0,
+   "whole": {
+    "cm": 3.78,
+    "at": [
+     0.602,
+     0.406
+    ],
+    "t": 82.1
+   },
+   "turning": {
+    "cm": 3.93,
+    "at": [
+     0.602,
+     0.406
+    ],
+    "t": 82.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_2",
+   "mode": "nav_goal",
+   "goal": [
+    0.562,
+    0.513
+   ],
+   "t0": 98.6,
+   "t1": 103.9,
+   "whole": {
+    "cm": 11.18,
+    "at": [
+     0.508,
+     0.391
+    ],
+    "t": 100.5
+   },
+   "turning": {
+    "cm": 11.18,
+    "at": [
+     0.508,
+     0.391
+    ],
+    "t": 100.5
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 109.8,
+   "t1": 127.3,
+   "whole": {
+    "cm": 3.77,
+    "at": [
+     0.646,
+     0.512
+    ],
+    "t": 114.6
+   },
+   "turning": {
+    "cm": 3.77,
+    "at": [
+     0.646,
+     0.512
+    ],
+    "t": 114.6
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_3",
+   "mode": "nav_goal",
+   "goal": [
+    0.638,
+    0.588
+   ],
+   "t0": 150.5,
+   "t1": 154.7,
+   "whole": {
+    "cm": 10.21,
+    "at": [
+     0.277,
+     0.257
+    ],
+    "t": 153.2
+   },
+   "turning": {
+    "cm": 10.72,
+    "at": [
+     0.157,
+     0.262
+    ],
+    "t": 150.6
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 154.9,
+   "t1": 164.6,
+   "whole": {
+    "cm": 7.1,
+    "at": [
+     0.174,
+     0.237
+    ],
+    "t": 162.4
+   },
+   "turning": {
+    "cm": 7.22,
+    "at": [
+     0.174,
+     0.237
+    ],
+    "t": 162.1
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_3",
+   "mode": "nav_goal",
+   "goal": [
+    0.638,
+    0.588
+   ],
+   "t0": 193.1,
+   "t1": 205.7,
+   "whole": {
+    "cm": 8.25,
+    "at": [
+     0.616,
+     0.591
+    ],
+    "t": 204.9
+   },
+   "turning": {
+    "cm": 8.25,
+    "at": [
+     0.616,
+     0.591
+    ],
+    "t": 204.9
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_3",
+   "mode": "nav_goal",
+   "goal": [
+    0.145,
+    0.588
+   ],
+   "t0": 206.0,
+   "t1": 214.7,
+   "whole": {
+    "cm": 11.25,
+    "at": [
+     0.589,
+     0.593
+    ],
+    "t": 206.0
+   },
+   "turning": {
+    "cm": 22.17,
+    "at": [
+     0.357,
+     0.679
+    ],
+    "t": 209.6
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_8",
+   "mode": "nav_goal",
+   "goal": [
+    0.67,
+    0.537
+   ],
+   "t0": 247.2,
+   "t1": 254.5,
+   "whole": {
+    "cm": 5.35,
+    "at": [
+     0.8,
+     0.635
+    ],
+    "t": 252.3
+   },
+   "turning": {
+    "cm": 5.44,
+    "at": [
+     0.801,
+     0.635
+    ],
+    "t": 252.2
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 254.7,
+   "t1": 257.3,
+   "whole": {
+    "cm": 8.16,
+    "at": [
+     0.597,
+     0.492
+    ],
+    "t": 257.3
+   },
+   "turning": {
+    "cm": 10.75,
+    "at": [
+     0.696,
+     0.574
+    ],
+    "t": 255.9
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 263.2,
+   "t1": 264.3,
+   "whole": {
+    "cm": 9.93,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 264.1
+   },
+   "turning": {
+    "cm": 9.93,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 264.1
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 264.4,
+   "t1": 264.5,
+   "whole": {
+    "cm": 10.53,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 264.4
+   },
+   "turning": {
+    "cm": 10.64,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 264.5
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 264.6,
+   "t1": 264.7,
+   "whole": {
+    "cm": 10.73,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 264.7
+   },
+   "turning": {
+    "cm": 10.73,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 264.7
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 264.8,
+   "t1": 264.9,
+   "whole": {
+    "cm": 10.63,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 264.9
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 265.0,
+   "t1": 265.1,
+   "whole": {
+    "cm": 10.6,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 265.1
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 265.2,
+   "t1": 265.3,
+   "whole": {
+    "cm": 10.59,
+    "at": [
+     0.69,
+     0.587
+    ],
+    "t": 265.2
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 266.6,
+   "t1": 276.0,
+   "whole": {
+    "cm": 1.35,
+    "at": [
+     1.224,
+     0.3
+    ],
+    "t": 274.4
+   },
+   "turning": {
+    "cm": 2.33,
+    "at": [
+     1.241,
+     0.278
+    ],
+    "t": 275.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_13",
+   "mode": "nav_goal",
+   "goal": [
+    1.062,
+    0.238
+   ],
+   "t0": 296.9,
+   "t1": 301.2,
+   "whole": {
+    "cm": 10.75,
+    "at": [
+     1.066,
+     0.202
+    ],
+    "t": 300.4
+   },
+   "turning": {
+    "cm": 10.75,
+    "at": [
+     1.066,
+     0.202
+    ],
+    "t": 300.4
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_14",
+   "mode": "nav_goal",
+   "goal": [
+    0.247,
+    0.312
+   ],
+   "t0": 427.8,
+   "t1": 452.9,
+   "whole": {
+    "cm": 5.09,
+    "at": [
+     0.751,
+     0.642
+    ],
+    "t": 434.5
+   },
+   "turning": {
+    "cm": 5.12,
+    "at": [
+     0.751,
+     0.642
+    ],
+    "t": 434.4
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_15",
+   "mode": "nav_goal",
+   "goal": [
+    0.588,
+    0.413
+   ],
+   "t0": 452.9,
+   "t1": 459.5,
+   "whole": {
+    "cm": 3.86,
+    "at": [
+     0.581,
+     0.382
+    ],
+    "t": 459.0
+   },
+   "turning": {
+    "cm": 3.86,
+    "at": [
+     0.581,
+     0.382
+    ],
+    "t": 459.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_16",
+   "mode": "nav_goal",
+   "goal": [
+    0.138,
+    0.513
+   ],
+   "t0": 459.6,
+   "t1": 472.1,
+   "whole": {
+    "cm": 3.82,
+    "at": [
+     0.581,
+     0.382
+    ],
+    "t": 460.8
+   },
+   "turning": {
+    "cm": 3.82,
+    "at": [
+     0.581,
+     0.382
+    ],
+    "t": 460.8
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_19",
+   "mode": "nav_goal",
+   "goal": [
+    1.124,
+    0.138
+   ],
+   "t0": 472.4,
+   "t1": 495.8,
+   "whole": {
+    "cm": 1.69,
+    "at": [
+     0.608,
+     0.664
+    ],
+    "t": 481.6
+   },
+   "turning": {
+    "cm": 1.69,
+    "at": [
+     0.608,
+     0.664
+    ],
+    "t": 481.6
+   },
+   "near_past_touch": {
+    "cm": 4.14,
+    "at": [
+     0.623,
+     0.31
+    ],
+    "t": 487.0
+   }
+  },
+  {
+   "leg": "clean_detour_0",
+   "mode": "nav_goal",
+   "goal": [
+    0.484,
+    0.312
+   ],
+   "t0": 501.5,
+   "t1": 512.8,
+   "whole": {
+    "cm": 6.52,
+    "at": [
+     0.924,
+     0.631
+    ],
+    "t": 505.5
+   },
+   "turning": {
+    "cm": 6.9,
+    "at": [
+     1.136,
+     0.457
+    ],
+    "t": 501.6
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 708.2,
+   "t1": 710.2,
+   "whole": {
+    "cm": 17.38,
+    "at": [
+     0.139,
+     0.296
+    ],
+    "t": 710.2
+   },
+   "turning": {
+    "cm": 20.66,
+    "at": [
+     0.135,
+     0.332
+    ],
+    "t": 708.7
+   },
+   "near_past_touch": null
+  }
+ ],
+ "keepout": {
+  "nav_goals": 12,
+  "unstarted": [],
+  "started_inside": [],
+  "plan_failed": [],
+  "cross": [],
+  "retries": []
+ },
+ "silent": [],
+ "share": {
+  "wide_legs": 11,
+  "passed_within_40cm": [
+   [
+    "clean_line_4",
+    219.0,
+    "pode1",
+    0.204
+   ],
+   [
+    "clean_line_0",
+    512.8,
+    "pode2",
+    0.252
+   ],
+   [
+    "clean_line_3",
+    520.1,
+    "pode2",
+    0.39
+   ]
+  ],
+  "stopped": []
+ },
+ "zero_pose": {
+  "pode1": "0/3580",
+  "pode2": "0/3580",
+  "pode3": "0/3580"
+ },
+ "amcl": {
+  "pode1": {
+   "pos_cm": {
+    "n": 387,
+    "mean": 1.57,
+    "p95": 2.81,
+    "max": 3.33
+   },
+   "yaw_deg": {
+    "n": 387,
+    "mean": 0.86,
+    "p95": 1.92,
+    "max": 3.04
+   },
+   "reported_cm": {
+    "n": 3580,
+    "mean": 1.27,
+    "p95": 2.64,
+    "max": 11.44
+   }
+  },
+  "pode2": {
+   "pos_cm": {
+    "n": 369,
+    "mean": 1.62,
+    "p95": 2.72,
+    "max": 3.26
+   },
+   "yaw_deg": {
+    "n": 369,
+    "mean": 0.89,
+    "p95": 2.73,
+    "max": 4.0
+   },
+   "reported_cm": {
+    "n": 3580,
+    "mean": 1.89,
+    "p95": 2.96,
+    "max": 15.14
+   }
+  },
+  "pode3": {
+   "pos_cm": {
+    "n": 1287,
+    "mean": 1.69,
+    "p95": 3.16,
+    "max": 4.38
+   },
+   "yaw_deg": {
+    "n": 1287,
+    "mean": 0.88,
+    "p95": 2.16,
+    "max": 3.17
+   },
+   "reported_cm": {
+    "n": 3580,
+    "mean": 1.76,
+    "p95": 3.16,
+    "max": 12.47
+   }
+  }
+ },
+ "stall": {
+  "over_half_s": [
+   [
+    9.79,
+    26.5
+   ],
+   [
+    2.82,
+    109.8
+   ],
+   [
+    1.62,
+    154.9
+   ]
+  ],
+  "heartbeat_lost": [
+   [
+    36.1,
+    "pode1"
+   ],
+   [
+    112.6,
+    "pode2"
+   ],
+   [
+    112.6,
+    "pode3"
+   ],
+   [
+    112.6,
+    "pode1"
+   ],
+   [
+    156.5,
+    "pode2"
+   ]
+  ]
+ },
+ "laps": [
+  [
+   10.9,
+   "CLEAN_LAP_START",
+   "lap 1, 14 lines (0 gaps)"
+  ],
+  [
+   496.4,
+   "CLEAN_LAP_DONE",
+   "lap 1 in 485.5 s: 17/21 lines, 0 deferrals, skipped [], 1 gaps, covered 0.701 of the clean grid, continues from the skipped lines without going home, "
+  ],
+  [
+   496.4,
+   "CLEAN_LAP_START",
+   "lap 2, 15 lines (1 gaps), first [14]"
+  ],
+  [
+   722.5,
+   "CLEAN_LAP_DONE",
+   "lap 2 in 226.1 s: 13/20 lines, 0 deferrals, skipped [], 0 gaps, covered 0.629 of the clean grid, at P-1, edge 3/4"
+  ],
+  [
+   722.5,
+   "CLEAN_LAPS_END",
+   "2 laps done, stays at P-1"
+  ]
+ ],
+ "bad": [
+  [
+   452.9,
+   "pode3",
+   "CLEAN_DETOUR_FAILED",
+   "line 0: blocked for 2 s"
+  ]
+ ],
+ "cleaner_codes": {
+  "CLEAN_LAP_START": 2,
+  "CLEAN_SENT": 80,
+  "CLEAN_LINE_WAIT": 13,
+  "CLEAN_AVOID_STOP": 14,
+  "CLEAN_AVOID_AROUND": 22,
+  "CLEAN_HOME": 3,
+  "ZONE_GRANTED": 4,
+  "ORDER_SENT": 4,
+  "SEGMENT_DONE": 4,
+  "CLEAN_AT_HOME": 3,
+  "CLEAN_AVOID_GAP": 10,
+  "CLEAN_LINE_DONE": 25,
+  "CLEAN_YIELD": 18,
+  "CLEAN_GAP": 1,
+  "CLEAN_LINE_DEFERRED": 7,
+  "CLEAN_EDGE_LEG_DONE": 5,
+  "CLEAN_LINE_SKIPPED": 3,
+  "CLEAN_EDGE_DONE": 2,
+  "CLEAN_AVOID_RETRY": 10,
+  "BLOCKED_WAIT": 1,
+  "CLEAN_DETOUR_FAILED": 1,
+  "CLEAN_SKIPPED": 11,
+  "CLEAN_AVOID_REMEMBER": 15,
+  "CLEAN_LAP_DONE": 2,
+  "CLEAN_LAPS_END": 1
+ }
+}

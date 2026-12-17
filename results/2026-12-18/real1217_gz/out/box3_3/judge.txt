@@ -1,0 +1,32 @@
+[INFO] [1797528114.432020102] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/real1217_1218/box3_3/bag/bag_0.mcap.zstd
+robot=pode1 t0=1797527334.2 t_s=14.7 goal=(1.66, 0.15) first_plan=south drove=south changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=21.0 min_south_cm=4.2 min_yard_cm=24.1
+robot=pode1 t0=1797527405.2 t_s=4.2 goal=(0.41, 0.64) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=42.7 min_south_cm=50.0 min_yard_cm=11.0
+robot=pode1 t0=1797527409.4 t_s=11.6 goal=(1.65, 0.55) first_plan=middle drove=middle changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=6.4 min_south_cm=23.8 min_yard_cm=10.2
+robot=pode1 t0=1797527421.0 t_s=10.3 goal=(1.66, 0.15) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=59.7 min_south_cm=64.4 min_yard_cm=113.7
+robot=pode1 t0=1797527483.2 t_s=23.9 goal=(1.66, 0.15) first_plan=middle drove=middle changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=5.4 min_south_cm=22.9 min_yard_cm=10.1
+robot=pode1 t0=1797527555.7 t_s=17.6 goal=(0.38, 0.24) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=17.0 min_south_cm=16.1 min_yard_cm=8.1
+robot=pode2 t0=1797527366.3 t_s=21.6 goal=(1.66, 0.15) first_plan=south drove=south changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=21.6 min_south_cm=4.1 min_yard_cm=10.9
+robot=pode2 t0=1797527432.0 t_s=25.5 goal=(1.66, 0.15) first_plan=middle+south drove=middle+south changes=1 why=+-0.0s changed the route: new plan 1.84 m, old 0.13 m (the robot is off the kept route) aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=2.6 min_south_cm=15.6 min_yard_cm=10.8
+robot=pode2 t0=1797527506.7 t_s=9.5 goal=(0.38, 0.24) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=17.2 min_south_cm=17.4 min_yard_cm=9.9
+robot=pode2 t0=1797527516.2 t_s=18.0 goal=(1.66, 0.15) first_plan=south drove=south changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=19.1 min_south_cm=2.1 min_yard_cm=8.4
+robot=pode2 t0=1797527580.4 t_s=15.5 goal=(0.64, 0.24) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=15.8 min_south_cm=9.6 min_yard_cm=5.1
+robot=pode3 t0=1797527348.2 t_s=6.0 goal=(0.48, 0.31) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=31.5 min_south_cm=28.9 min_yard_cm=2.8
+robot=pode3 t0=1797527358.3 t_s=13.2 goal=(0.12, 0.24) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=27.5 min_south_cm=24.5 min_yard_cm=1.3
+robot=pode3 t0=1797527390.5 t_s=11.1 goal=(0.45, 0.31) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=18.9 min_south_cm=13.7 min_yard_cm=7.6
+robot=pode3 t0=1797527402.5 t_s=7.1 goal=(0.54, 0.51) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=13.6 min_south_cm=11.6 min_yard_cm=5.0
+robot=pode3 t0=1797527420.9 t_s=10.1 goal=(0.56, 0.51) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=14.7 min_south_cm=17.3 min_yard_cm=4.0
+robot=pode3 t0=1797527434.8 t_s=19.3 goal=(0.12, 0.24) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=6.9 min_south_cm=14.1 min_yard_cm=9.0
+robot=pode3 t0=1797527472.8 t_s=5.9 goal=(0.64, 0.59) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=39.0 min_south_cm=34.4 min_yard_cm=9.9
+robot=pode3 t0=1797527478.7 t_s=12.2 goal=(0.12, 0.24) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=35.7 min_south_cm=30.1 min_yard_cm=10.7
+robot=pode3 t0=1797527515.4 t_s=12.9 goal=(0.64, 0.59) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=11.9 min_south_cm=24.0 min_yard_cm=5.2
+robot=pode3 t0=1797527528.3 t_s=13.1 goal=(0.14, 0.59) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=14.9 min_south_cm=24.9 min_yard_cm=4.8
+robot=pode3 t0=1797527569.5 t_s=7.5 goal=(0.67, 0.54) first_plan=middle drove=middle changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=4.0 min_south_cm=19.3 min_yard_cm=25.8
+robot=pode3 t0=1797527577.1 t_s=25.1 goal=(1.26, 0.24) first_plan=south drove=middle+south changes=0 why= aisle_swaps=+9.7s south->middle+south (new request) lattice=0 plan_fail=0 min_middle_1_cm=4.1 min_south_cm=18.3 min_yard_cm=12.9
+robot=pode3 t0=1797527619.3 t_s=8.1 goal=(1.06, 0.24) first_plan=south drove=south changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=17.7 min_south_cm=6.6 min_yard_cm=61.5
+robot=pode3 t0=1797527750.2 t_s=25.2 goal=(0.25, 0.31) first_plan=middle drove=middle changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=5.6 min_south_cm=17.8 min_yard_cm=5.1
+robot=pode3 t0=1797527775.4 t_s=6.6 goal=(0.59, 0.41) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=13.7 min_south_cm=12.1 min_yard_cm=5.6
+robot=pode3 t0=1797527781.9 t_s=12.8 goal=(0.14, 0.51) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=13.7 min_south_cm=12.1 min_yard_cm=4.9
+robot=pode3 t0=1797527794.8 t_s=27.5 goal=(1.12, 0.14) first_plan=middle+south drove=south changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=14.9 min_south_cm=1.5 min_yard_cm=5.0
+robot=pode3 t0=1797527823.9 t_s=15.2 goal=(0.48, 0.31) first_plan=middle drove=middle changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=5.5 min_south_cm=15.8 min_yard_cm=4.4
+robot=pode3 t0=1797528030.7 t_s=6.0 goal=(0.12, 0.24) first_plan=- drove=- changes=0 why= aisle_swaps= lattice=0 plan_fail=0 min_middle_1_cm=60.7 min_south_cm=58.2 min_yard_cm=8.7
+{"valid": true, "why": [], "rtf": 1.0, "contacts": [], "shipped": 6, "all_shipped": true, "isolated": 0, "violations": [], "laps": 2, "monitor_failed": [], "duration_s": 722.6, "order_s": 117.0, "plan_fail": 0, "changed": 1, "carrier_plan_fail": 0, "cleaner_plan_fail": 0, "lattice_called": 0, "lattice_fail": 0, "min_cm": {"pode1:walls": 2.2, "pode1:middle_1": 5.4, "pode1:south": 4.2, "pode1:yard": 8.1, "pode2:walls": 2.4, "pode2:middle_1": 2.6, "pode2:south": 2.1, "pode2:yard": 5.1, "pode3:walls": 1.4, "pode3:middle_1": 4.0, "pode3:south": 1.5, "pode3:yard": 1.3, "pode1:pode2": 7.4, "pode1:pode3": 6.5, "pode2:pode3": 0.8}, "fails": []}

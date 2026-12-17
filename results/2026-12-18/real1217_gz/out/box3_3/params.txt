@@ -1,0 +1,24 @@
+경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 이 트리에 pode_dock dock.launch.py가 없으면 launch가 멈춘다
+clean_max_laps=2
+dock_front=true
+clean_edge_every=1
+dock_exit_replan=true
+clean_avoid=true
+clean_home_dock=true
+clean_route_legs=true
+clean_skip_parked=true
+clean_nav2_avoid=true
+clean_trim_parked=true
+clean_avoid_remember=true
+clean_avoid_near_shelf=true
+clean_avoid_edge=true
+clean_avoid_hold=true
+clean_avoid_sweep=true
+clean_hold_eta=true
+clean_private_leave=true
+clean_share=true
+clean_wait_near_m=0
+eta_profile=rpp
+clean_edge_corner_radius_m=0.12
+clean_edge_gap_m=0.045
+clean_edge_end_in_m=0.075
