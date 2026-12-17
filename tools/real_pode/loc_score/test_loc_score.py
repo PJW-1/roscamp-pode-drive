@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import bagdata as bd
 import events as ev
 import numpy as np
+import real_check as rc
 import score as sc
 import truth as tr
 
@@ -80,3 +81,24 @@ def test_lost_needs_two_seconds():
     E[50:80, 3] = math.radians(30)
     assert sc.lost(E) == 1
     assert sc.lost(np.delete(E, range(60, 70), 0)) == 0  # 1 s 빠진 앞뒤를 잇지 않는다
+
+
+def test_verdict_allows_two_standard_errors():
+    """늘지 않음: 차이가 표준오차의 2배 이하."""
+    base = [1.0, 2.0, 3.0, 2.0]  # 평균 2, 표준오차 0.41
+    assert rc.verdict(base, base)[2]
+    assert rc.verdict([x + 1.0 for x in base], base)[2]
+    assert not rc.verdict([x + 1.5 for x in base], base)[2]
+    assert rc.verdict([x - 1.5 for x in base], base)[2]
+
+
+def test_corner_is_read_from_the_wheels_when_odom_is_the_ekf():
+    """EKF odom을 채점해도 코너 구간은 바퀴 기록에서 찾는다."""
+    t = 100 + np.arange(0, 10, 1 / 30)
+    wheel = np.zeros((len(t), 7))
+    wheel[:, 0], wheel[:, 5] = t, np.where((t > 102) & (t < 104), 0.8, 0.0)
+    wheel[:, 3] = np.cumsum(wheel[:, 5]) / 30
+    still = np.zeros((len(t), 7))
+    still[:, 0] = t
+    assert ev.corners(SimpleNamespace(odom=still)) == []
+    assert len(ev.corners(SimpleNamespace(odom=still, wheel=wheel))) == 1

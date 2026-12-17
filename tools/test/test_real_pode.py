@@ -1315,7 +1315,8 @@ PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_confi
             "pode/pode_avoidance", "pode/pode_peer_obstacles", "pode/pode_scan_filter",
             "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
             "pode/pode_delay_comp", "pode/pode_turn_band", "pode/pode_aisle_first",
-            "pode/pode_pose_relay", "pode/pode_cmd_watchdog", "pode/pode_rpp_center")
+            "pode/pode_pose_relay", "pode/pode_cmd_watchdog", "pode/pode_rpp_center",
+            "pode/pode_gyro_fix")
 
 
 def _fake_repo(tmp_path, extra=()):

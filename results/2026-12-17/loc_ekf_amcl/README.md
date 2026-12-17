@@ -10,7 +10,7 @@
 |---|---|---|
 | 1. 채점 도구 | **합격** | 자체 오차 95 % 값이 자리 0.70 cm, 방향 0.63도(기준 1.0 · 1.0). 줄자로 잰 5곳과 1.1 cm 안 |
 | 2. IMU 품질 | **미달**(두 로봇) | 자이로가 실제보다 3.3 ~ 3.7 % 크게 재고, 2000도/s까지 튀는 값이 한 판에 4 ~ 6개 섞인다 |
-| 3. EKF | 건너뜀 | 2가 미달이면 건너뛰라는 지시대로 |
+| 3. EKF | 건너뜀 → 오후에 다시 해서 **조건부 합격** | 자이로 크기를 1.035로 고치면 코너 회전량 오차가 두 로봇 모두 바퀴만보다 작다. 다만 AMCL에 넣으면 나아지지 않았다([3번](#3-ekf-바퀴--자이로)) |
 | 4. AMCL 값(입력은 바퀴) | **미달** | `alpha` 0.05: 코너 뒤 방향 오차 90 % 값 3.62 → 3.28도(-9 %, 기준 -20 %). 나머지 두 기준은 통과 |
 
 ## 1. 채점 도구
@@ -54,6 +54,57 @@
 - 칩이 낸 자세도 한 번 크게 튀었다(pode2, 코너 하나에서 100도).
 - pode1 · pode2는 바퀴만으로도 코너마다 1 ~ 2도 안이다. 실물에서 문제였던 코너 뒤 5도 안팎의 미끄러짐은 pode3 기록이다.
 
+## 3. EKF (바퀴 + 자이로)
+
+**조건부 합격이다.** 1.035를 바로 이 `fix1` bag에서 골랐으므로, "자이로 크기가 1.035배가 맞으면"이라는 조건이 붙는다. 설정과 기준은 [plan.md](plan.md)의 "추가"에 먼저 적었고, 설정 파일은 `tools/real_pode/ekf.yaml`이다.
+
+| 코너 회전량 오차(정답과의 차) | 코너 | 바퀴만 중앙값 · 90 % | EKF 중앙값 · 90 % | 중앙값 차이 ± 표준오차 | 판정 |
+|---|---|---|---|---|---|
+| `fix1` pode1 | 12 | 1.66 · 2.05도 | 0.41 · 1.03도 | -1.26 ± 0.29 | 작음 |
+| `fix1` pode2 | 19 | 0.94 · 1.44도 | 0.39 · 1.13도 | -0.55 ± 0.17 | 작음 |
+
+- **튄 값은 EKF의 문턱(`imu0_twist_rejection_threshold` 5.0)만으로 막혔다.** 튄 값을 미리 빼고 돌린 것과 코너 회전량이 0.01도 안에서 같다. 넣기 전에 거르는 일은 하지 않는다.
+- 1 m 달린 뒤 자리 오차 중앙값(기록만): pode1 2.37 → 2.90 cm, pode2 2.21 → 1.28 cm.
+
+### EKF를 AMCL에 넣으면 (기록만)
+
+둘 다 `alpha` 0.05이고 값마다 3번 돌렸다([ekf_amcl.md](ekf_amcl.md)).
+
+| 코너 뒤 방향 오차 평균 | 바퀴 odom | EKF odom | 차이 ± 표준오차 |
+|---|---|---|---|
+| `fix1` pode1 | 1.32도 | 1.55도 | +0.24 ± 0.29 (같음) |
+| `fix1` pode2 | 0.79도 | 1.52도 | **+0.73 ± 0.15 (나빠짐)** |
+
+자리 오차 차이는 +0.18 ± 0.17 · +0.08 ± 0.09 cm로 같고, 위치를 잃은 일은 없다.
+
+EKF의 방향은 라이다 정답보다 45 · 40 ms 늦다(바퀴는 +20 · -20 ms, [odom_lag.md](odom_lag.md)). 회전량은 맞지만 도는 동안 뒤처지는 것이다. 자이로 시각을 그만큼 당겨 넣어 보면 차이가 -0.13 ± 0.35 · +0.25 ± 0.11도로 줄지만 pode2는 여전히 조금 나쁘다([ekf_early_amcl.md](ekf_early_amcl.md)). 이 당김은 원인을 보려고 한 것이고 스위치에는 넣지 않았다.
+
+**그래서 지금은 EKF를 켤 까닭이 없다.** 바퀴가 크게 미끄러지는 로봇(pode3)이라면 다를 수 있지만, pode3의 IMU 기록이 없다.
+
+### 켜는 법 (이번 실물 판에서는 켜지 않는다)
+
+`NO_JSP=1 EKF=1 robots.sh start TAG`. 기본은 꺼짐이다.
+
+- `odom`과 `odom → base_footprint`는 EKF만 낸다. 바퀴 것은 `odom_wheel` · `tf_wheel`로 비켜 겹치지 않는다(`tools/test/test_real_pode_ekf.py`가 진짜 `ekf_node`와 가짜 바퀴 · 자이로로 확인). bag에는 `odom_wheel`과 `imu_raw`도 남는다.
+- **크기는 `pode/pode_gyro_fix`의 `gyro_scale`(1.035)에서 고친다.** IMU 노드에는 크기 파라미터가 없고, `imu_raw`를 그대로 두어야 bag에서 비율을 다시 잴 수 있다. 자이로가 0.2 s 끊기면 이 노드가 바퀴 회전 속도를 대신 넣는다.
+- 로봇에 있어야 하는 것: `robot_localization`, `pode_gyro_fix`(`deploy.sh`가 보냄), 고친 `pinky_imu_bno055`(12-16 패치, rad/s). 하나라도 없으면 `start.sh`가 띄우지 않고 1로 끝난다. 제조사 원본 IMU 노드는 각속도를 도/s로 내므로 거절한다.
+- `robot_localization` 설치(로봇에서, 아직 하지 않았다): `sudo apt update && sudo apt install ros-jazzy-robot-localization`. 로봇이 인터넷에 안 닿으면 arm64 `.deb`(`geographic-msgs` 등 딸린 것까지)를 받아 옮긴 뒤 `sudo apt install ./*.deb`.
+- `feat/clean-avoid-fix-2026-12-16`의 `IMU_REC=1`도 IMU 노드를 띄운다. 두 가지를 합칠 때 함께 켜면 IMU 노드가 둘이 되므로 막아야 한다.
+
+### 새 실물 bag으로 자이로 비율 다시 재기
+
+IMU를 녹화하고 EKF는 끈 bag이어야 한다(EKF를 켜면 `odom`이 바퀴 값이 아니다).
+
+```bash
+source /opt/ros/jazzy/setup.bash; cd tools/real_pode/loc_score
+python3 truth.py     <자료>/bags/new_pode1 pode1 <자료>/truth/new_pode1.npz
+python3 imu_check.py <자료>/bags/new_pode1 pode1 <자료>/truth/new_pode1.npz   # "튄 값 뺀 자이로" 비율
+ROS_DOMAIN_ID=86 python3 ekf.py run <자료>/bags/new_pode1 pode1 <자료>/ekf/new_pode1.npz   # 비율이 맞으면 EKF도 다시
+python3 ekf.py score <자료> <자료>/ekf new_pode1
+```
+
+비율이 두 로봇 모두 1.03 ~ 1.04면 1.035가 다른 판에서도 맞는 것이고, 위의 조건이 풀린다. 벗어나면 `ekf.py run --scale <값>`으로 다시 보고 `gyro_scale`을 로봇마다 둘지 정한다.
+
 ## 4. AMCL 값
 
 진짜 `nav2_amcl` 노드에 녹화한 scan · odom을 다시 넣었다. 같은 입력이면 결과가 완전히 같고, `fix1` pode1에서 갱신 횟수(255번)와 자리 오차 중앙값(1.38 cm)이 로봇에서 녹화된 것과 같다.
@@ -73,11 +124,36 @@
 1. **`fix1`의 24 cm 튐은 AMCL이 튄 것이 맞고, `alpha` 0.05에서는 나오지 않았다.** 정답으로 로봇은 (0.98, 0.54)에 그대로 있었는데 녹화된 AMCL은 (1.04, 0.76)까지 갔다. 시작 시각만 조금씩 바꿔 100판씩 돌리면 10 cm 넘게 튄 판이 지금 값 10판(최대 25.0 cm), `alpha` 0.05 0판(최대 4.9 cm)이다([jump100.md](jump100.md)). 한 기록의 한 장면이다.
 2. **코너 뒤 오차의 일부는 스캔 번짐으로 보인다(추정).** 코너 254개 가운데 168개에서 AMCL이 도는 쪽으로 앞서 있다([corner_sign.md](corner_sign.md)). 스캔을 바퀴 기록으로 펴서 넣고 `alpha` 0.05를 쓰면 같은 6개 bag에서 3.62 → 2.94도(-19 %)다. 값만 바꿔서는 이 몫이 줄지 않는다. 스캔 펴기는 처음 후보에 없던 것이라 합격으로 세지 않는다.
 
-### 확인하지 못한 것
+## 실물 판: AMCL_ALPHA=0.05
+
+```bash
+AMCL_ALPHA=0.05 robots.sh start TAG      # 세 대 모두. 비우면 파일 값(0.2)
+```
+
+- 이번 판에 새로 넣는 것은 이것 하나다. `EKF`는 켜지 않는다. 시연 프로필(`demo_1214.conf`)에도 넣지 않았으므로 명령에 직접 적는다.
+- 로봇에는 `tools/real_pode`(`make_params.py` · `start.sh`)가 배포돼 있어야 한다. 옛 묶음인 로봇이 하나라도 있으면 `robots.sh`가 아무 로봇도 켜지 않는다.
+- 받는 값은 재생으로 재 본 0.05 ~ 0.4이고, 로봇을 켜기 전에 PC에서 확인한다.
+
+**기준(판 전에 정함, [plan.md](plan.md)의 "실물 판 기준")**: 위치를 잃음 0번, 코너 뒤 방향 오차와 자리 오차가 아래 지금 값보다 늘지 않음. 차이가 표준오차의 2배 안이면 늘지 않은 것으로 본다.
+
+| 지금 값의 실물 기록(`na6` + `fix1`) | 코너 뒤 방향 오차 | 자리 오차 | 위치 잃음 |
+|---|---|---|---|
+| pode1 | 1.79 ± 0.24도 (코너 44개) | 2.13 ± 0.25 cm (10 s 조각 39개) | 0번 |
+| pode2 | 1.22 ± 0.13도 (코너 72개) | 2.02 ± 0.12 cm (10 s 조각 52개) | 0번 |
+
+```bash
+# 새 bag을 <자료>/bags/new_pode1에 풀고 truth.py로 정답을 만든 뒤, 로봇마다 한 번
+python3 real_check.py <자료> --base na6_pode1 fix1_pode1 --new new_pode1 [--t1 new_pode1=<닿기 앞 시각>]
+```
+
+pode3는 견줄 기록이 없어 이 기준으로 판정하지 못한다. 바퀴가 크게 미끄러지는 로봇이라 `alpha`를 낮춘 것이 가장 불리할 수 있으므로 위치 잃음을 따로 본다.
+
+## 확인하지 못한 것
 
 - 바퀴가 크게 미끄러질 때(pode3) `alpha` 0.05가 버티는지. `alpha`를 낮추면 바퀴를 더 믿으므로 미끄러짐에는 불리할 수 있다. pode3 기록은 보류라 쓰지 않았다.
 - 실물 주행과 로봇 CPU.
-- 자이로가 왜 3.5 % 크게 재는지.
+- 자이로가 왜 3.5 % 크게 재는지, 다른 판에서도 같은 비율인지.
+- EKF를 켠 실물 주행. PC에서 가짜 바퀴 · 자이로로 연결만 확인했다.
 
 ## 다시 돌리기
 
@@ -88,6 +164,10 @@ python3 truth.py <자료>/bags/fix1_pode1 pode1 <자료>/truth/fix1_pode1.npz
 python3 self_error.py <자료>/bags/fix1_pode1 pode1 <자료>/truth/fix1_pode1.npz
 python3 imu_check.py  <자료>/bags/fix1_pode1 pode1 <자료>/truth/fix1_pode1.npz
 python3 sweep.py <자료> ../../../results/2026-12-17/loc_ekf_amcl/sets3.json out.json na3_pode2 na4_pode2 na5_pode2 na6_pode2 na6_pode1 s8_pode2
+# EKF: sets6.json의 <자료>를 실제 경로로 바꾼 뒤 sweep.py에 넣는다
+ROS_DOMAIN_ID=86 python3 ekf.py run <자료>/bags/fix1_pode1 pode1 <자료>/ekf/fix1_pode1.npz
+python3 ekf.py score <자료> <자료>/ekf fix1_pode1 fix1_pode2
+python3 odom_lag.py <자료> <자료>/ekf fix1_pode1 fix1_pode2
 python3 -m pytest test_loc_score.py
 ```
 
