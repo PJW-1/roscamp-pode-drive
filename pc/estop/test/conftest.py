@@ -59,3 +59,31 @@ def served_stopped(make_core):
     yield core, published, server.server_address[1]
     close_http_server(server)
     thread.join(5)
+
+
+@pytest.fixture
+def ros_node(tmp_path):
+    """EStopNode 공장. 만든 노드는 시험이 끝나면 close() · destroy_node()."""
+    rclpy = pytest.importorskip("rclpy")
+    pytest.importorskip("fleet_interfaces")
+    from estop.estop_node import EStopNode
+    from rclpy.parameter import Parameter
+
+    if not rclpy.ok():
+        rclpy.init()
+    nodes = []
+
+    def make(state_file=None, http_host="127.0.0.1", http_port=0):
+        node = EStopNode(parameter_overrides=[
+            Parameter("state_file", value=str(state_file or tmp_path / "s.json")),
+            Parameter("http_host", value=http_host),
+            Parameter("http_port", value=http_port),
+        ])
+        nodes.append(node)
+        return node
+
+    yield make
+    for node in nodes:
+        node.close()
+        node.destroy_node()
+    rclpy.try_shutdown()

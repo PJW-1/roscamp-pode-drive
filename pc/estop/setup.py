@@ -11,6 +11,8 @@ setup(
     install_requires=['setuptools'],
     tests_require=['pytest'],
     zip_safe=True,
-    # 진입점(estop_node · estop_stub)은 Task 4 · 5가 더한다.
-    entry_points={'console_scripts': []},
+    # estop_stub 진입점은 Task 5가 더한다.
+    entry_points={'console_scripts': [
+        'estop_node = estop.estop_node:main',
+    ]},
 )
