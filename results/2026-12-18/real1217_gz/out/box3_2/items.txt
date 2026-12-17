@@ -1,0 +1,22 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[INFO] [1797526905.743721422] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/real1217_1218/box3_2/bag/bag_0.mcap.zstd
+- 물체 앞 멈춤 12번({'상자': 12}), 잘못 막음 0번 · 그 밖 {'CLEAN_AVOID_STOP': 12, 'CLEAN_AVOID_AROUND': 19, 'CLEAN_AVOID_GAP': 8, 'CLEAN_AVOID_RETRY': 8, 'CLEAN_AVOID_REMEMBER': 13, 'CLEAN_DETOUR': 0, 'CLEAN_DETOUR_FAILED': 1, 'CLEAN_LINE_SKIPPED': 3}
+- 2 cm 안까지 붙은 때 3번: pode2-pode3 1.11 cm(447.8 s, (0.627, 0.108), 0.9 s 동안); pode2-pode3 1.16 cm(422.2 s, (0.627, 0.108), 0.7 s 동안); pode3-middle_1 1.94 cm(204.1 s, (0.976, 0.571), 0.4 s 동안, clean_detour_8)
+- 가장자리 다리 끝냄/미룸/포기 6/6/2, 보낸 다리 6, 벽 최소 틈 4.16 cm, 진열대 최소 틈 4.19 cm
+- 청소 로봇 Nav2 다리 22개, 제자리 돌 때: 진열대 최소 틈 (2.05, 'clean_detour_1', (0.599, 0.385), 26.6)
+- 청소 로봇 Nav2 다리 22개, (0.74, 0.29) 12 cm 안: 진열대 최소 틈 (3.65, 'clean_detour_15', (0.623, 0.313), 464.3)
+- 청소 로봇 Nav2 다리 22개, Nav2 다리 전체: 진열대 최소 틈 (2.05, 'clean_detour_1', (0.599, 0.385), 26.6)
+- 운반 Nav2 goal 9개 가운데 금지 구역 안 출발 0번 [], 길 못 만듦(세 대) 0번 {}, 금지 구역을 가로지르는 길 0/30, 길 만들기 재시도 0번
+- 청소 로봇 소리 없는 멈춤(쥘 수 없는 지점 18 cm 안, 사건 없이 10 s 넘게) 0번 []
+- 넓은 줄 다리 8개, 그 가운데 운반 로봇이 40 cm 안을 지난 다리 4개, 운반 로봇 때문에 세움 0번, 헛멈춤 0번
+- (0, 0) 자세 보고 pode1 0/3596 · pode2 0/3596 · pode3 0/3596
+- AMCL pode1: 자리 {'n': 355, 'mean': 1.89, 'p95': 3.13, 'max': 3.75} cm, 방향 {'n': 355, 'mean': 0.96, 'p95': 2.2, 'max': 2.7} 도
+- AMCL pode2: 자리 {'n': 396, 'mean': 1.75, 'p95': 2.84, 'max': 4.02} cm, 방향 {'n': 396, 'mean': 0.92, 'p95': 1.97, 'max': 2.62} 도
+- AMCL pode3: 자리 {'n': 1270, 'mean': 1.56, 'p95': 3.01, 'max': 4.36} cm, 방향 {'n': 1270, 'mean': 0.8, 'p95': 1.87, 'max': 3.49} 도
+- 관제 멈춤 0.5 s 넘게 1번 (길이 s, 시각) [(0.54, 90.0)], 그 때문에 관제 신호를 잃고 선 로봇 []
+- 청소 바퀴 (11.2, 'CLEAN_LAP_START', 'lap 1, 14 lines (0 gaps)')
+- 청소 바퀴 (438.5, 'CLEAN_LAP_DONE', 'lap 1 in 427.3 s: 14/20 lines, 0 deferrals, skipped [], 4 gaps, covered 0.710 of the clean grid, continues from the skipped lines without going home, ')
+- 청소 바퀴 (438.5, 'CLEAN_LAP_START', 'lap 2, 18 lines (4 gaps), first [14, 15, 16, 17]')
+- 청소 바퀴 (726.3, 'CLEAN_LAP_DONE', 'lap 2 in 287.8 s: 15/21 lines, 0 deferrals, skipped [16], 0 gaps, covered 0.717 of the clean grid, at P-1, edge 3/4')
+- 청소 바퀴 (726.3, 'CLEAN_LAPS_END', '2 laps done, stays at P-1')
+- 볼 것 (220.0, 'pode3', 'CLEAN_DETOUR_FAILED', 'line 9: blocked for 2 s')
