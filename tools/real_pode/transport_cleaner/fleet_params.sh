@@ -20,6 +20,7 @@
 #   CLEAN_HOLD_ETA  비면 그대로. true 또는 false면 SRC의 clean_hold_eta 키에 쓴다(키가 없으면 거절, 막힌 줄이 늦게 풀리면 다른 줄부터)
 #   CLEAN_PRIVATE_LEAVE  비면 그대로. true 또는 false를 clean_private_leave에 쓴다
 #   CLEAN_PRIVATE_GOAL_M 비면 그대로. 0(끔) 또는 clean_reach_m 이상의 실수를 clean_private_goal_m에 쓴다
+#   CLEAN_SHARE     비면 그대로. true 또는 false를 clean_share에 쓴다
 #   CLEAN_WAIT_NEAR_M 비면 그대로. 주면 0 이상의 실수를 clean_wait_near_m에 쓴다(0=끔, 키가 없으면 거절)
 #   ETA_PROFILE     비면 그대로. rpp 또는 mppi를 eta_profile에 쓴다(키가 없으면 거절). 값이 비어 있는 프로필(mppi)은 load_params가 거절한다
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
@@ -90,7 +91,8 @@ make_params() {
   fi
   for sw in KEEPOUT_BACKOUT:keepout_backout CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember \
     CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep CLEAN_HOLD_ETA:clean_hold_eta \
-    CLEAN_PRIVATE_LEAVE:clean_private_leave; do
+    CLEAN_PRIVATE_LEAVE:clean_private_leave \
+    CLEAN_SHARE:clean_share; do
     sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
     [ -n "$sv" ] || continue
     case $sv in true|false) ;; *) echo "bad $sn: $sv (true 또는 false)" >&2; return 2 ;; esac
