@@ -17,7 +17,7 @@ from fleet_core.traffic.mission import (
 
 from .goals import FRONT_FACING_RAD
 from .robots import ORDER, Goal
-from .routes import move_command, retreat_command, segment_end
+from .routes import move_command, next_edge, retreat_command, segment_end
 
 
 # ---- 단계가 바뀌는 동안 step 반복과 단계별 처리 ----
@@ -189,7 +189,7 @@ class Drive:
             self._out.append(retreat_command(self.params, m.name, goal_id, edges, m.x, m.y))
             self._event("INFO", "RETREAT_START", f"backs to {target}", m.name)
         else:
-            after = route.edges[end] if end < len(route.edges) else None
+            after = next_edge(self.site, route, end)
             self._out.append(move_command(self.site, m.name, goal_id, edges, m.x, m.y, after,
                                           self._goal_priority(m)))
             code = "NAV_GOAL_SENT" if mode == NAV_GOAL else "FOLLOW_SENT"

@@ -288,3 +288,17 @@ def test_order_ids_unique_under_concurrency(pool, conn, seeded):
     assert all(isinstance(r, PlaceOk) for r in res)
     assert len({r.order_id for r in res}) == 10
     assert _count(conn, "orders") == 10
+
+
+# ---- 시험 주문 접두 (7회차 C-15 TM-07, 설계 3-5) ----
+def test_test_orders_use_t_prefix_and_never_collide(conn, seeded):
+    # 복제한 시험 DB에는 운영 주문 O-오늘-0001이 이미 있다. 새 시험 주문은 T로 따로 센다
+    today = conn.execute("SELECT to_char(current_date, 'YYYYMMDD')").fetchone()[0]
+    first = place_order(conn, _req(seeded, [("mentos", 1)]), "key-o1")
+    assert first.order_id == f"O-{today}-0001"
+    t1 = place_order(conn, _req(seeded, [("mentos", 1)]), "key-t1", prefix="T")
+    assert (t1.order_id, t1.trip_ids) == (f"T-{today}-0001", (f"T-{today}-0001-1",))
+    t2 = place_order(conn, _req(seeded, [("mentos", 1)]), "key-t2", prefix="T")
+    assert t2.order_id == f"T-{today}-0002"
+    nxt = place_order(conn, _req(seeded, [("mentos", 1)]), "key-o2")
+    assert nxt.order_id == f"O-{today}-0002"

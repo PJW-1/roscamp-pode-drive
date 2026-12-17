@@ -181,22 +181,6 @@ def replaced_mappings(into: dict, extra: dict, prefix: str = "") -> list[str]:
     return found
 
 
-# ---- 통로 먼저(시뮬 시험): 전역 장애물 층을 끈 채 시작하고 aisle_first 노드가 켜고 끈다 ----
-AISLE_FIRST_OVERRIDES = {"global_costmap": {"global_costmap": {"ros__parameters": {
-    "obstacle_layer": {"enabled": False}}}}}
-
-
-def with_aisle_first(overrides: dict | None) -> dict:
-    """nav_overrides 위에 전역 장애물 층 끔을 덮은 새 dict. overrides는 바꾸지 않는다."""
-    return merge(copy.deepcopy(overrides or {}), copy.deepcopy(AISLE_FIRST_OVERRIDES))
-
-
-def aisle_first(ns: str) -> Node:
-    return Node(package="fleet_gz_sim", executable="aisle_first", name="aisle_first",
-                namespace=ns, output="screen", remappings=TF_REMAPS,
-                parameters=[{"use_sim_time": True}])
-
-
 def avoidance_file(package: str = AVOIDANCE_PACKAGE) -> Path:
     return share(package) / AVOIDANCE_FILE
 
@@ -321,7 +305,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep: bool = True, plan_keep_node: bool = True, bt_xml: str = "",
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
-          auto_mppi: bool = True, follow_wall: bool = False,
+          auto_mppi: bool = True, follow_wall: bool = False, aisle_first: bool = False,
+          rpp_center: bool = False,
           fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None,
           sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "") -> list:
@@ -341,6 +326,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     amcl_offset: 시험용, AMCL 시작 자세만 (dx, dy, dyaw rad) 옮긴다(시작 자리 확인 G11).
     sim_amcl: real(기본)이면 실물 AMCL 값, legacy면 12-13 전 시뮬 값(LEGACY_SIM_AMCL).
     goal_controller: Nav2 goal을 모는 controller 블록 이름(sim_nav_params()). 비면 pode_nav_config 기본.
+    aisle_first: 통로 먼저. nav2.launch.py가 전역 장애물 층을 끄고 pode_aisle_first 노드를 띄운다(실물과 같다).
+    rpp_center: 고정 경로 RPP가 좁은 통로에서 라이다로 잰 가운데로 달린다(pode_rpp_center, 실물과 같다).
     """
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
@@ -366,6 +353,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "plan_keep_node": "true" if plan_keep_node else "false",
                 "bt_xml": bt_xml,
                 "follow_wall": "true" if follow_wall else "false",
+                "aisle_first": "true" if aisle_first else "false",
+                "rpp_center": "true" if rpp_center else "false",
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",

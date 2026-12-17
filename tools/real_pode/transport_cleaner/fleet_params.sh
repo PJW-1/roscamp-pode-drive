@@ -9,12 +9,20 @@
 #                   0이 아니면 가장자리 바퀴가 있어야 한다(CLEAN_EDGE_EVERY, 비면 SRC의 clean_edge_every가 1 이상)
 #   DOCK_EXIT_REPLAN 비면 그대로. true 또는 false면 SRC의 dock_exit_replan 키에 쓴다(키가 없으면 거절). Gazebo 합격 뒤에만 true
 #   CLEAN_AVOID     비면 그대로. true 또는 false면 SRC의 clean_avoid 키에 쓴다(키가 없으면 거절, 청소 줄 위 물건 돌아가기)
+#   CLEAN_DOCK      비면 그대로. true 또는 false면 SRC의 clean_home_dock 키에 쓴다(키가 없으면 거절). true는 DOCK_MODE=node일 때만(청소 집 칸 마커 도킹)
+#   CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED  비면 그대로. true 또는 false면 SRC의 clean_route_legs · clean_skip_parked 키에 쓴다(키가 없으면 거절)
+#   CLEAN_NAV2_AVOID 비면 그대로. true 또는 false면 SRC의 clean_nav2_avoid 키에 쓴다(키가 없으면 거절). true는 clean_avoid도 켜져 있어야 한다(아니면 load_params가 거절)
+#   CLEAN_TRIM_PARKED 비면 그대로. true 또는 false면 SRC의 clean_trim_parked 키에 쓴다(키가 없으면 거절). true는 clean_skip_parked도 켜져 있어야 한다(아니면 load_params가 거절)
+#   CLEAN_AVOID_REMEMBER 비면 그대로. true 또는 false면 SRC의 clean_avoid_remember 키에 쓴다(키가 없으면 거절). true는 clean_avoid도 켜져 있어야 한다(아니면 load_params가 거절)
+#   CLEAN_WAIT_NEAR_M 비면 그대로. 주면 0 이상의 실수를 clean_wait_near_m에 쓴다(0=끔, 키가 없으면 거절)
+#   ETA_PROFILE     비면 그대로. rpp 또는 mppi를 eta_profile에 쓴다(키가 없으면 거절). 값이 비어 있는 프로필(mppi)은 load_params가 거절한다
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
 # 성공하면 0과 함께 PARAM_KEYS("키=값 ..." 바꾼 키), DOCK_ARG(launch 인자 이름), ARMS_ARG(fake_arms 인자 또는 빈 값),
 # PARAM_NOTE(시작 줄에 찍을 요약)를 둔다. 거절하면 이유를 stderr에 쓰고 0이 아닌 값
 make_params() {
   local src=$1 out=$2 laps=${CLEAN_MAX_LAPS:-1} df=${DOCK_FRONT:-} mode=${DOCK_MODE:-wait} r=${CLEAN_CORNER_R:-}
-  local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-} der=${DOCK_EXIT_REPLAN:-} ca=${CLEAN_AVOID:-}
+  local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-} der=${DOCK_EXIT_REPLAN:-} ca=${CLEAN_AVOID:-} chd=${CLEAN_DOCK:-}
+  local wn=${CLEAN_WAIT_NEAR_M:-} ep=${ETA_PROFILE:-} sw sn sk sv
   PARAM_KEYS= DOCK_ARG= ARMS_ARG= PARAM_NOTE=
   [[ $laps =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_MAX_LAPS: $laps (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
   case $df in ''|false|true) ;; *) echo "bad DOCK_FRONT: use false or true (or unset)" >&2; return 2 ;; esac
@@ -28,10 +36,10 @@ make_params() {
     node) DOCK_ARG=dock_node_robots
       [ "$df" = true ] || { echo "DOCK_MODE=node는 DOCK_FRONT=true와 함께만 쓴다" >&2; return 2; }
       if [ "${ALLOW_DOCK_NODE:-}" != 1 ]; then
-        echo "DOCK_MODE=node는 거절: 팀 pode_dock이 아직 빈 패키지라 pc.launch.py가 dock.launch.py not found로 멈춘다." \
-          "pode_dock이 들어온 뒤 ALLOW_DOCK_NODE=1로 켠다" >&2; return 2
+        echo "DOCK_MODE=node는 거절: 도킹 노드(pode_dock dock.launch.py)가 들어간 묶음에서만 쓴다. 이 안전장치는 그 확인을 사람이 하게 하려는 것이다." \
+          "확인했으면 ALLOW_DOCK_NODE=1로 켠다" >&2; return 2
       fi
-      echo "경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 팀 pode_dock에 dock.launch.py가 없으면 launch가 멈춘다" >&2 ;;
+      echo "경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 이 트리에 pode_dock dock.launch.py가 없으면 launch가 멈춘다" >&2 ;;
     *) echo "bad DOCK_MODE: use wait or node" >&2; return 2 ;;
   esac
   # 청소 바퀴 수는 늘 쓴다(지금 동작)
@@ -64,6 +72,35 @@ make_params() {
     grep -Eq '^clean_avoid: *[a-z]+( |$)' "$src" || { echo "CLEAN_AVOID 거절: $src에 clean_avoid 키가 없다" >&2; return 2; }
     sedargs+=(-e "s/^clean_avoid: *[a-z]+( |\$)/clean_avoid: $ca\\1/")
     PARAM_KEYS+=" clean_avoid=$ca"
+  fi
+  if [ -n "$chd" ]; then
+    case $chd in true|false) ;; *) echo "bad CLEAN_DOCK: $chd (true 또는 false)" >&2; return 2 ;; esac
+    grep -Eq '^clean_home_dock: *[a-z]+( |$)' "$src" || { echo "CLEAN_DOCK 거절: $src에 clean_home_dock 키가 없다" >&2; return 2; }
+    if [ "$chd" = true ] && [ "$mode" != node ]; then
+      echo "CLEAN_DOCK=true 거절: 청소 로봇 집 칸 도킹은 도킹 노드(DOCK_MODE=node)가 받는다" >&2; return 2
+    fi
+    sedargs+=(-e "s/^clean_home_dock: *[a-z]+( |\$)/clean_home_dock: $chd\\1/")
+    PARAM_KEYS+=" clean_home_dock=$chd"
+  fi
+  for sw in CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember; do
+    sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
+    [ -n "$sv" ] || continue
+    case $sv in true|false) ;; *) echo "bad $sn: $sv (true 또는 false)" >&2; return 2 ;; esac
+    grep -Eq "^$sk: *[a-z]+( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^$sk: *[a-z]+( |\$)/$sk: $sv\\1/")
+    PARAM_KEYS+=" $sk=$sv"
+  done
+  if [ -n "$wn" ]; then
+    [[ $wn =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad CLEAN_WAIT_NEAR_M: $wn (0 이상의 실수, 0=끔)" >&2; return 2; }
+    grep -Eq '^clean_wait_near_m: *[0-9.]+( |$)' "$src" || { echo "CLEAN_WAIT_NEAR_M 거절: $src에 clean_wait_near_m 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^clean_wait_near_m: *[0-9.]+( |\$)/clean_wait_near_m: $wn\\1/")
+    PARAM_KEYS+=" clean_wait_near_m=$wn"
+  fi
+  if [ -n "$ep" ]; then
+    case $ep in rpp|mppi) ;; *) echo "bad ETA_PROFILE: $ep (rpp 또는 mppi)" >&2; return 2 ;; esac
+    grep -Eq '^eta_profile: *[a-z0-9_]+( |$)' "$src" || { echo "ETA_PROFILE 거절: $src에 eta_profile 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^eta_profile: *[a-z0-9_]+( |\$)/eta_profile: $ep\\1/")
+    PARAM_KEYS+=" eta_profile=$ep"
   fi
   if [ -n "$r" ]; then
     grep -q '^clean_edge_corner_radius_m:' "$src" \

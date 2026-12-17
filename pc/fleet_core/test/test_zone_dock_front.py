@@ -12,7 +12,7 @@ from zone_harness import Harness
 
 ORDER_MODEL = pytest.mark.parametrize("order_model", [False, True])
 STATIONS = pytest.mark.parametrize("station, dock, front, yaw_deg", [
-    ("WORK", "W", "W_F", 0.0), ("OUTBOUND", "O", "O_F", 90.0)])
+    ("WORK", "W", "W_F", 0.0), ("OUTBOUND", "O", "O_F", 180.0)])
 
 
 def front_world(order_model=False, starts=None, dock_front=True):
@@ -43,9 +43,9 @@ def test_the_v7_map_gives_each_marker_dock_a_front_and_a_dock_id():
     for dock, edge in site.dock_ins.items():
         assert (edge.a, edge.b, edge.mode) == (site.fronts[dock].node, dock, DOCK_IN)
         assert edge not in list(site.edges()), "도킹 구간은 지도의 길이 아니다"
-    # 앞 자리에서 오른쪽으로 돌면(마커 쪽) 측면 마커를 정면에 본다: 작업대는 동쪽, 출고는 북쪽
+    # 작업대는 앞 자리에서 오른쪽으로 돌면 측면 마커(동쪽)를 본다. 출고는 서쪽 벽 정면 마커(ID 3)를 바로 본다
     assert math.degrees(site.fronts["W"].yaw) == pytest.approx(0.0)
-    assert math.degrees(site.fronts["O"].yaw) == pytest.approx(90.0)
+    assert abs(math.degrees(site.fronts["O"].yaw)) == pytest.approx(180.0)
     for spot in site.parking:
         assert math.degrees(site.fronts[spot].yaw) == pytest.approx(-90.0), "주차 마커는 남쪽 벽"
 
@@ -68,7 +68,8 @@ def test_a_call_stops_at_the_front_facing_the_marker_then_docks(order_model, sta
     docks = world.sent(DockCmd, "pode1")
     assert [c.dock_id for c in docks] == [station]
     last = last_leg_before(world, "pode1", docks[0].goal_id)
-    assert last.target_id == front and math.degrees(last.yaw) == pytest.approx(yaw_deg)
+    assert last.target_id == front
+    assert math.remainder(last.yaw - math.radians(yaw_deg), math.tau) == pytest.approx(0.0, abs=1e-9)
     assert dock not in [leg.target_id for leg in world.legs("pode1")], "도크 자리로는 몰지 않는다"
     assert world.view("pode1")["node"] == dock
     assert world.codes("pode1").count("DOCK_FRONT") == 1

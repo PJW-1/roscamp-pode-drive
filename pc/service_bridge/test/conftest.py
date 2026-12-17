@@ -44,14 +44,24 @@ def template_db() -> str:
     return TEMPLATE
 
 
-@pytest.fixture
-def test_db(template_db):
+def _copy_db(template_db):
     name = f"t_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(DSN, autocommit=True) as c:
         c.execute(f"CREATE DATABASE {name} TEMPLATE {template_db}")
     yield name
     with psycopg.connect(DSN, autocommit=True) as c:
         c.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+
+
+@pytest.fixture
+def test_db(template_db):
+    yield from _copy_db(template_db)
+
+
+@pytest.fixture
+def test_db2(template_db):
+    """둘째 시험 DB(같은 틀에서 따로 복사). 모드별 DB 두 개를 흉내 낸다 (TM-04)."""
+    yield from _copy_db(template_db)
 
 
 @pytest.fixture
@@ -62,9 +72,36 @@ def pool(test_db):
 
 
 @pytest.fixture
+def pool2(test_db2):
+    p = make_pool(_dsn(test_db2))
+    yield p
+    p.close()
+
+
+@pytest.fixture
+def conn2(test_db2):
+    with psycopg.connect(_dsn(test_db2), autocommit=True) as c:
+        yield c
+
+
+@pytest.fixture
 def conn(test_db):
     with psycopg.connect(_dsn(test_db), autocommit=True) as c:
         yield c
+
+
+@pytest.fixture
+def conn_factory(test_db):
+    """같은 시험 DB에 연결을 더 연다(autocommit). 시험이 끝나면 모두 닫는다."""
+    opened = []
+
+    def make() -> psycopg.Connection:
+        c = psycopg.connect(_dsn(test_db), autocommit=True)
+        opened.append(c)
+        return c
+    yield make
+    for c in opened:
+        c.close()
 
 
 @pytest.fixture

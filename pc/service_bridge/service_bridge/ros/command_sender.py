@@ -7,12 +7,11 @@ from typing import Any
 
 from fleet_core.common.comm_log import NULL_COMM_LOG
 from fleet_interfaces import srv
-from psycopg_pool import ConnectionPool
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.node import Node
 
 from service_bridge.core.admin_commands import (
-    COMMANDS,
+    ALL_COMMANDS,
     DETAIL_NO_ANSWER,
     DETAIL_NOT_SENT_BUSY,
     DETAIL_RESTART,
@@ -23,6 +22,7 @@ from service_bridge.core.admin_commands import (
     record_reply,
     record_unconfirmed,
 )
+from service_bridge.core.db import DbHolder, DbSnap
 from service_bridge.core.dispatch import retry_delay
 from service_bridge.ros import convert
 
@@ -38,6 +38,7 @@ DB_TIMEOUT_SEC = 0.2     # 풀에서 연결을 기다리는 한도
 class _Row:
     item: SendItem
     inherited: bool        # 켜진 뒤 첫 성공한 읽기에서 본 행(앞 프로세스가 보냈을 수 있음)
+    db: DbSnap             # 이 행을 읽은 묶음. 답 · 마무리는 여기에 쓴다(P7)
     tries: int = 0
     due: float = 0.0       # 이 시각(monotonic) 전에는 새로 보내지 않음
     future: Any = None
@@ -48,14 +49,22 @@ class _Row:
     capped: bool = False   # 동시 요청 수 한도 때문에 보내지 못한 적이 있음
 
 
-class CommandSender:
-    """상태(_rows)는 _tick(한 콜백 그룹) 안에서만 바꾼다. done 콜백은 가드 조건만 울린다."""
+def _holds_old_reply(row: _Row, snap: DbSnap) -> bool:
+    """전환(swap) 전 묶음에서 읽은 줄이 받은 답을 아직 못 썼나. 새 DB 목록에는 없으므로 지우면 답을 잃는다.
+    답을 쓰거나(_record_resp가 뺌) 옛 묶음이 닫힐 때까지 남긴다(Task 3 검토 M1)."""
+    return (row.resp is not None and row.db.gen != snap.gen
+            and not getattr(row.db.bundle.bridge_pool, "closed", False))
 
-    def __init__(self, node: Node, pool: ConnectionPool, contract,
+
+class CommandSender:
+    """상태(_rows)는 _tick(한 콜백 그룹) 안에서만 바꾼다. done 콜백은 가드 조건만 울린다.
+    목록은 쥐개의 지금 묶음에서 읽고, 행마다 읽은 묶음을 기억해 답 · 마무리를 그 묶음에 쓴다."""
+
+    def __init__(self, node: Node, db: DbHolder, contract,
                  window_s: float = SEND_WINDOW_SEC, *, comm=NULL_COMM_LOG):
         self._node = node
         self._comm = comm
-        self._pool = pool
+        self._db = db
         self._contract = contract
         self._window_s = window_s
         self._group = MutuallyExclusiveCallbackGroup()
@@ -70,8 +79,9 @@ class CommandSender:
         self._trigger_at = 0.0  # 빠른 확인이 마무리를 부탁한 마지막 시각
 
     def start(self) -> None:
-        """명령마다 클라이언트 하나. 켜질 때 남은 행도 이어서 보내도록 첫 확인을 바로 시킨다."""
-        for name, spec in COMMANDS.items():
+        """명령마다 클라이언트 하나(시험 명령 force_input · charge_end 포함, TM-13).
+        켜질 때 남은 행도 이어서 보내도록 첫 확인을 바로 시킨다."""
+        for name, spec in ALL_COMMANDS.items():
             self._clients[name] = self._node.create_client(
                 getattr(srv, spec.srv), self._contract.name(name), callback_group=self._group)
         self._guard = self._node.create_guard_condition(self._tick, callback_group=self._group)
@@ -146,10 +156,11 @@ class CommandSender:
         self._record_resp(request_id, row)
 
     def _record_resp(self, request_id: str, row: _Row) -> None:
-        """받은 응답을 DB에 쓴다. 실패하면 응답을 쥐고 있다가 다음 확인에서 다시 쓴다 (진짜 답을 잃지 않게)."""
+        """받은 응답을 행을 읽은 묶음에 쓴다. 실패하면 응답을 쥐고 있다가 다음 확인에서 다시 쓴다
+        (진짜 답을 잃지 않게). 전환으로 그 묶음이 닫혔으면 경고 로그만 남는다."""
         resp = row.resp
         try:
-            with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+            with row.db.bundle.bridge_pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                 record_reply(conn, request_id, resp.accepted, resp.reason, resp.detail)
             del self._rows[request_id]  # DB에 적은 뒤에야 뺀다
         except Exception as e:
@@ -157,8 +168,9 @@ class CommandSender:
                                             throttle_duration_sec=5.0)
 
     def _read(self) -> list[SendItem] | None:
+        snap = self._db.current()
         try:
-            with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+            with snap.bundle.bridge_pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                 items = pending_sends(conn, self._window_s)
         except Exception as e:
             self._node.get_logger().warning(f"관리 명령 읽기 실패: {e!r}",
@@ -168,14 +180,17 @@ class CommandSender:
         for item in items:
             row = self._rows.get(item.request_id)
             if row is None:
-                self._rows[item.request_id] = _Row(item, inherited=not self._read_ok)
+                self._rows[item.request_id] = _Row(item, inherited=not self._read_ok, db=snap)
             else:
                 row.item = item
+                if row.future is None and row.resp is None:
+                    row.db = snap  # 쉬는 행은 방금 읽은 묶음의 행이다. 답을 기다리는 행은 보낸 묶음 그대로
         self._read_ok = True
         self._read_at = time.monotonic()
         self._items = items
         for request_id in [r for r, row in self._rows.items()
-                           if r not in listed and row.future is None]:
+                           if r not in listed and row.future is None
+                           and not _holds_old_reply(row, snap)]:
             del self._rows[request_id]  # ⑥ 등으로 끝남
         return items
 
@@ -194,7 +209,7 @@ class CommandSender:
             else:
                 continue
             try:
-                with self._pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
+                with row.db.bundle.bridge_pool.connection(timeout=DB_TIMEOUT_SEC) as conn:
                     write(conn, item.request_id, *args)
                 del self._rows[item.request_id]
             except Exception as e:
@@ -219,10 +234,10 @@ class CommandSender:
             row.client = client
             row.sent_at = now
             row.future = client.call_async(
-                convert.command_request(COMMANDS[item.command].srv, item.request_id, item.target,
-                                    item.mark_missing, item.basket))
+                convert.command_request(ALL_COMMANDS[item.command].srv, item.request_id,
+                                        item.target, item.mark_missing, item.basket, item.force, item.zone_ids))
             # 대상이 주문(trip_id)인 명령은 ref(request_id)가 이미 식별자라 target을 비운다
-            log_target = "" if COMMANDS[item.command].target_field == "trip_id" else item.target
+            log_target = "" if ALL_COMMANDS[item.command].target_field == "trip_id" else item.target
             self._comm.sent(row.future, item.command, target=log_target,
                             ref=item.request_id, limit_ms=int(REPLY_TIMEOUT_SEC * 1000))
             row.future.add_done_callback(lambda _f: self._guard.trigger())

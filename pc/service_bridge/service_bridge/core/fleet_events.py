@@ -3,8 +3,8 @@
 
 - 나머지 코드와 INFO는 알림 없이 accepted=true로 받고 로그에만 남긴다(SKIPPED). 화면이
   재시도 · 청소 경로 사건으로 넘치지 않게 하려는 것이다(로드맵 6회차 C-09a ②).
-- INFO 가운데 MODE_SWITCHED는 fleet이 모드 전환 리셋을 끝냈다는 보고다. 모드 전환 절차(core/mode_switch.py,
-  C-15 나머지)가 끝 판정에 쓸 것이라 fleet이 ReportEvent로 보낸다(사용자 결정 2026-12-11). 지금은 로그만 남긴다.
+- INFO 가운데 MODE_SWITCHED는 fleet이 모드 전환 리셋을 끝냈다는 보고다(사용자 결정 2026-12-11). 여기서는
+  로그만 남기고, 노드가 ACK 전에 mode_switched_of로 읽어 전환 절차(core/mode_switch.py ⑥)에 알린다(7회차 TM-03).
 - 같은 event_id는 알림 하나(alert.event_id UNIQUE, ON CONFLICT DO NOTHING). 다시 보낸 사건은 DUPLICATE.
 - trip_id는 trip 표에 있을 때만 alert.trip_id · order_id로 잇는다(FK). 없으면 detail에 남긴다.
 - detail이 JSON 객체면 그대로, 아니면 {"text": 원문}으로 alert.detail(jsonb)에 넣는다(④).
@@ -23,6 +23,7 @@ from service_bridge.core.types import FleetEventIn, FleetEventOut
 log = logging.getLogger(__name__)
 
 ALERT_LEVELS = frozenset({"WARN", "ERROR"})
+MODE_SWITCHED = "MODE_SWITCHED"   # fleet 모드 전환 리셋 끝(INFO). detail은 fleet_manager/mode_switch.py check()
 # 관리자 알림으로 띄우는 fleet 사건 코드 (C-09a ②, 2026-12-10 정함).
 # 사람이 가 봐야 하거나(교환 · 담기 · 팔 고장, 격리, 통신 끊김) 주문 처리에 걸리는 것만
 ALERT_CODES = frozenset({
@@ -50,6 +51,23 @@ def apply_event(pool: ConnectionPool, ev: FleetEventIn, deadline: float) -> Flee
         return FleetEventOut(False, reason="DB_ERROR")
 
     return run_tx_guarded(pool, lambda conn: _apply(conn, ev), deadline, on_error)
+
+
+def mode_switched_of(ev: FleetEventIn) -> tuple[str, int] | None:
+    """MODE_SWITCHED 사건의 (mode, epoch). detail은 `mode=TEST epoch=5 open_trips=3 offline=pode2`
+    (`key=value`를 빈칸으로 나눔, offline은 비어도 됨). 다른 코드이거나 꼴이 틀리면 None."""
+    if ev.code != MODE_SWITCHED:
+        return None
+    fields: dict[str, str] = {}
+    for tok in ev.detail.split():
+        key, sep, value = tok.partition("=")
+        if not sep or not key:
+            return None
+        fields[key] = value
+    mode, epoch = fields.get("mode", ""), fields.get("epoch", "")
+    if not mode or not epoch.isdigit():
+        return None
+    return mode, int(epoch)
 
 
 def _apply(conn: psycopg.Connection, ev: FleetEventIn) -> FleetEventOut:

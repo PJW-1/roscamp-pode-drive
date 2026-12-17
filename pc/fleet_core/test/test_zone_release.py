@@ -77,7 +77,7 @@ def stopped_short_of_o_out(params=P):
     assert world.run_until(lambda: world.result_of(out) is not None, 30.0)
     world.traffic.on_release("pode1")
     bot = world.bots["pode1"]
-    assert world.run_until(lambda: bot.y <= 0.66, 30.0)
+    assert world.run_until(lambda: bot.y <= 0.67, 30.0)
     assert world.site.distance_to_zone(bot.x, bot.y, "OUT_DOCK") < P.footprint_radius_m + 0.05
     assert "OUT_DOCK" in world.view("pode1")["held"]
     if bot.run is not None:

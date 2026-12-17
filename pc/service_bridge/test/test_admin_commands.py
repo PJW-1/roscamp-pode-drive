@@ -1,4 +1,6 @@
 """관리 명령 접수 · 읽기 core (설계 4.1 · 4.2 ①)."""
+import json
+import pathlib
 import threading
 import time
 import uuid
@@ -8,9 +10,10 @@ import yaml
 
 from service_bridge.core import intake
 from service_bridge.core.admin_commands import (
-    ADMIN_ROLES, ARMS, BASKETS, COMMANDS, PODES, DETAIL_NO_ANSWER, DETAIL_NOT_SENT, DETAIL_RESTART,
-    AdminCommandIn, AdminCommandView, SendItem, check_key, pending_sends, place_command,
-    read_command, record_not_sent, record_reply, record_unconfirmed)
+    ADMIN_ROLES, ALL_COMMANDS, ALL_ROBOTS, ARMS, BASKETS, COMMANDS, FORCE_ACTIONS, FORCE_KEYS, PODES,
+    TEST_COMMANDS, DETAIL_NO_ANSWER, DETAIL_NOT_SENT, DETAIL_RESTART,
+    AdminCommandIn, AdminCommandView, SendItem, check_force, check_key, pending_sends,
+    place_command, read_command, record_not_sent, record_reply, record_unconfirmed)
 from service_bridge.core.commands import apply_command
 from service_bridge.core.types import CommandIn, CommandOut, OrderLine, OrderRequest, PlaceError
 from conftest import REPO, revived_hold
@@ -410,6 +413,43 @@ def test_reinstate_same_key_other_basket_is_409(conn, seeded, admin):
     assert len(rows(conn)) == 1
 
 
+def test_confirm_clear_is_placed_for_a_pode_with_its_zones(conn, seeded, admin):
+    v = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=("HALL",)))
+    assert (v.command, v.target, v.result) == ("confirm_clear", "pode1", "SENT")
+    assert rows(conn, K1) == [(admin, "CONFIRM_CLEAR", None, None, "pode1", "SENT", None,
+                               {"via": "button", "confirm": None, "zone_ids": ["HALL"]})]
+
+
+def test_confirm_clear_same_key_other_zones_is_409(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=("HALL",)))
+    err = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1",
+                                             zone_ids=("WORK_DOCK",)))
+    assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT")
+
+
+def test_confirm_clear_empty_zones_is_kept(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=()))
+    assert rows(conn, K1)[0][7]["zone_ids"] == []
+    assert pending_sends(conn, 15.0)[0].zone_ids == ()
+    # 같은 키 · 같은 빈 목록은 다시 보냄(replay), 구역이 생기면 충돌
+    again = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=()))
+    assert again.request_id == K1
+    err = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=("HALL",)))
+    assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT")
+
+
+def test_confirm_clear_targets_podes_only(conn, seeded, admin):
+    err = place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "arm_left", zone_ids=()))
+    assert (err.status, err.code) == (404, "UNKNOWN_ROBOT")
+    assert conn.execute("SELECT count(*) FROM admin_action").fetchone()[0] == 0   # 거절은 기록을 남기지 않음
+
+
+def test_pending_sends_carries_the_zones(conn, seeded, admin):
+    place_command(conn, AdminCommandIn("confirm_clear", K1, admin, "pode1", zone_ids=("HALL",)))
+    items = pending_sends(conn, 15.0)
+    assert [(i.command, i.target, i.zone_ids) for i in items] == [("confirm_clear", "pode1", ("HALL",))]
+
+
 def test_pending_sends_carries_the_basket(conn, seeded, admin):
     place_command(conn, AdminCommandIn("reinstate", K1, admin, "pode1", basket="NONE"))
     assert pending_sends(conn, 15.0) == [SendItem(K1, "reinstate", "pode1", False, {}, "NONE")]
@@ -459,3 +499,132 @@ def test_replay_is_answered_before_the_hold_check(conn, seeded, admin, held):
     again = place_command(conn, AdminCommandIn("force_ship", K1, admin, held.trip_id))
     assert again.replayed is True and again.request_id == first.request_id
     assert len(rows(conn)) == 1
+
+
+# ---- 시험 명령 표: 강제 입력 · 충전 끝내기 (7회차 C-15 TM-13, 명세 4.4 끝 "강제 입력 키" 표) ----
+FORCE_CASES = (pathlib.Path(__file__).parents[1]
+               / "service_bridge/web/static/test/force_keys_cases.json")
+
+
+def test_force_keys_match_cases_file():
+    table: dict = {}
+    for row in json.loads(FORCE_CASES.read_text()):
+        for robot in row["robots"]:
+            table.setdefault(robot, {})[(row["kind"], row["key"])] = row["rule"]
+    assert FORCE_KEYS == table
+    assert set(FORCE_KEYS) == ALL_ROBOTS == PODES | ARMS
+    assert FORCE_ACTIONS == {"CONDITION": "FORCE_CONDITION", "STATE": "FORCE_STATE",
+                             "CLEAR": "FORCE_CLEAR"}
+
+
+def test_test_commands_match_contract_and_stay_out_of_commands():
+    contract = yaml.safe_load((REPO / "interfaces/fleet_interfaces/contract.yaml").read_text())
+    services = {s["key"]: s for s in contract["services"]}
+    for key, spec in TEST_COMMANDS.items():
+        assert services[key]["type"] == f"fleet_interfaces/srv/{spec.srv}"
+    assert set(TEST_COMMANDS) == {"force_input", "charge_end"}
+    assert not set(TEST_COMMANDS) & set(COMMANDS)
+    assert ALL_COMMANDS == {**COMMANDS, **TEST_COMMANDS}
+
+
+def test_check_force_rejects_outside_table():
+    for args in (("pode1", "CONDITION", "nav_fail", "0"), ("pode1", "CONDITION", "nav_fail", "x"),
+                 ("pode1", "CONDITION", "nav_fail", ""), ("pode1", "CONDITION", "nav_fail", "-2"),
+                 ("pode1", "CONDITION", "nav_fail", "1.5"),
+                 ("arm_left", "CONDITION", "hide_kind", "cola"), ("arm_ship", "STATE", "ERROR", "r"),
+                 ("pode1", "STATE", "PAUSED", ""), ("arm_left", "STATE", "PAUSED", "x"),
+                 ("arm_ship", "CONDITION", "swap_fail", "take_full"),
+                 ("pode1", "STATE", "nav_fail", "1"), ("pode1", "BATTERY", "nav_fail", "1"),
+                 ("pode1", "CLEAR", "swap_fail", ""), ("pode1", "CLEAR", "", "x")):
+        err = check_force(*args)
+        assert isinstance(err, PlaceError), args
+        assert (err.status, err.code) == (400, "BAD_REQUEST"), args
+        assert err.detail == {"robot_id": args[0], "kind": args[1], "key": args[2]}
+    # 옛 값 mnms는 팀 상품 코드 choco_ball로 바뀌어 거절
+    err = check_force("arm_left", "CONDITION", "hide_kind", "mnms")
+    assert isinstance(err, PlaceError) and (err.status, err.code) == (400, "BAD_REQUEST")
+    for args in (("pode1", "CONDITION", "nav_fail", "1"), ("pode3", "CONDITION", "nav_fail", "12"),
+                 ("pode2", "STATE", "ERROR", "아무 사유"), ("arm_right", "STATE", "ERROR", ""),
+                 ("arm_left", "STATE", "PAUSED", ""),
+                 ("arm_left", "CONDITION", "hide_kind", "choco_ball"),
+                 ("arm_ship", "CONDITION", "swap_fail", "TAKE_FULL"),
+                 ("arm_ship", "CONDITION", "swap_fail", "PUT_EMPTY"),
+                 ("pode1", "CLEAR", "", ""), ("arm_ship", "CLEAR", "", ""),
+                 ("pode1", "CLEAR", "nav_fail", ""), ("arm_left", "CLEAR", "hide_kind", "")):
+        assert check_force(*args) is None, args
+    # 로봇 이름이 아니면 관리 명령과 같은 404 UNKNOWN_ROBOT
+    err = check_force("pode9", "CLEAR", "", "")
+    assert (err.status, err.code) == (404, "UNKNOWN_ROBOT")
+
+
+@pytest.mark.parametrize("kind,robot,force", [
+    ("CONDITION", "pode2", {"kind": "CONDITION", "key": "nav_fail", "value": "3"}),
+    ("STATE", "arm_left", {"kind": "STATE", "key": "PAUSED", "value": ""}),
+    ("CLEAR", "arm_ship", {"kind": "CLEAR", "key": "", "value": ""}),
+])
+def test_force_command_round_trip(pool, conn, seeded, admin, kind, robot, force):
+    v = place_command(conn, AdminCommandIn("force_input", K1, admin, robot, force=force))
+    assert (v.command, v.target, v.result) == ("force_input", robot, "SENT")
+    assert rows(conn, K1) == [(admin, FORCE_ACTIONS[kind], None, None, robot, "SENT", None,
+                               {"via": "button", "confirm": None, "force": force})]
+    assert pending_sends(conn, 15.0) == [SendItem(K1, "force_input", robot, False, force=force)]
+    got = read_command(conn, K1)
+    assert (got.command, got.target, got.trip_status) == ("force_input", robot, None)
+    # fleet 응답 · 결과(ReportCommand) 뒤의 GET 값도 같은 대상
+    record_reply(conn, K1, True, "", "")
+    rep = CommandIn(K1, "force_input", robot, "ACCEPTED", "", "")
+    assert apply_command(pool, rep, D()) == CommandOut(True, "APPLIED")
+    got = read_command(conn, K1)
+    assert (got.command, got.target, got.result, got.final_result) == \
+        ("force_input", robot, "ACCEPTED", "ACCEPTED")
+    assert pending_sends(conn, 15.0) == []
+
+
+def test_charge_end_is_placed_for_a_pode_only(conn, seeded, admin):
+    v = place_command(conn, AdminCommandIn("charge_end", K1, admin, "pode1"))
+    assert (v.command, v.target) == ("charge_end", "pode1")
+    assert [r[1] for r in rows(conn)] == ["CHARGE_END"]
+    assert pending_sends(conn, 15.0) == [SendItem(K1, "charge_end", "pode1", False)]
+    err = place_command(conn, AdminCommandIn("charge_end", str(uuid.uuid4()), admin, "arm_ship"))
+    assert (err.status, err.code, err.message) == (404, "UNKNOWN_ROBOT", "Pode 이름이 아님")
+    err = place_command(conn, AdminCommandIn("force_input", str(uuid.uuid4()), admin, "pode9",
+                                             force={"kind": "CLEAR", "key": "", "value": ""}))
+    assert (err.status, err.code, err.message) == (404, "UNKNOWN_ROBOT", "로봇 이름이 아님")
+
+
+def test_force_replay_compares_force(conn, seeded, admin):
+    force = {"kind": "CONDITION", "key": "nav_fail", "value": "1"}
+    first = place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1", force=force))
+    again = place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1", force=dict(force)))
+    assert again.replayed is True and again.body() == first.body()
+    for other in ({**force, "value": "2"}, {"kind": "STATE", "key": "ERROR", "value": "1"},
+                  {"kind": "CLEAR", "key": "", "value": ""}):
+        err = place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1", force=other))
+        assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT"), other
+    assert len(rows(conn)) == 1
+
+
+def test_int_rule_is_bounded_and_never_raises():
+    """"int>=1"은 10자리 · int32까지. 아주 긴 숫자 글도 int 변환 오류(4300자리 제한) 없이 400."""
+    assert check_force("pode1", "CONDITION", "nav_fail", "2147483647") is None
+    for value in ("2147483648", "00000000001", "9" * 5000):
+        err = check_force("pode1", "CONDITION", "nav_fail", value)
+        assert (err.status, err.code) == (400, "BAD_REQUEST"), value[:20]
+
+
+def test_place_command_checks_force_itself(conn, seeded, admin):
+    """core 계약: 웹을 거치지 않고 불러도 force_input은 표 검사를 받는다(KeyError 없음)."""
+    for force in (None, {}, {"kind": "BATTERY", "key": "nav_fail", "value": "1"},
+                  {"kind": "CONDITION", "key": "nav_fail"},
+                  {"kind": "CONDITION", "key": "nav_fail", "value": 1},
+                  {"kind": "CONDITION", "key": "nav_fail", "value": "0"}):
+        err = place_command(conn, AdminCommandIn("force_input", str(uuid.uuid4()), admin, "pode1",
+                                                 force=force))
+        assert isinstance(err, PlaceError) and (err.status, err.code) == (400, "BAD_REQUEST"), force
+    assert rows(conn) == []
+    # 같은 키의 행이 있으면 표 밖 kind도 KeyError 없이 409 충돌
+    place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1",
+                                       force={"kind": "CLEAR", "key": "", "value": ""}))
+    err = place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1",
+                                             force={"kind": "BATTERY", "key": "", "value": ""}))
+    assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT")

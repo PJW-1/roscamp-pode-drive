@@ -237,8 +237,9 @@ def test_a_box_on_the_way_home_stops_and_hands_over_to_a_nav2_goal():
     assert back.target_id
 
 
-def test_a_home_leg_refused_without_end_stays_back_with_no_stuck_or_refusal_event():
-    # release와 같아야 한다: 소리 없는 멈춤 (가)(CLEAN_LEG_REFUSED · clean_stuck_on_refusal)는 이 브랜치에 없다
+def test_a_home_leg_refused_without_end_stays_back_and_warns_stuck():
+    # 거절 사건(CLEAN_LEG_REFUSED)은 없다. 다리가 clean_stuck_s 넘게 안 나가면 피난이 아니어도
+    # CLEAN_STUCK을 한 번 낸다(12-14 사용자 결정: 실물 3단계 집 다리 멈춤에 경고가 없었다)
     w = _world()
     job, m = w.job, w.t._robots[CLEANER_NAME]
     w.to_line()
@@ -251,7 +252,7 @@ def test_a_home_leg_refused_without_end_stays_back_with_no_stuck_or_refusal_even
     for _ in range(round((w.params.clean_stuck_s + 1.0) / 0.1)):
         w.step()
     codes = _codes(w)
-    assert "CLEAN_STUCK" not in codes
+    assert codes.count("CLEAN_STUCK") == 1
     assert "CLEAN_LEG_REFUSED" not in codes
     assert job.stage == BACK and job.stage != LINES
 
