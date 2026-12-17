@@ -16,6 +16,7 @@
 #   CLEAN_AVOID_REMEMBER 비면 그대로. true 또는 false면 SRC의 clean_avoid_remember 키에 쓴다(키가 없으면 거절). true는 clean_avoid도 켜져 있어야 한다(아니면 load_params가 거절)
 #   CLEAN_AVOID_NEAR_SHELF · CLEAN_AVOID_EDGE · CLEAN_AVOID_HOLD · CLEAN_AVOID_SWEEP  비면 그대로. true 또는 false면 SRC의 같은 이름 키(소문자)에 쓴다
 #                   (키가 없으면 거절). true는 clean_avoid도 켜져 있어야 한다(아니면 load_params가 거절)
+#   CLEAN_SHARE     비면 그대로. true 또는 false를 clean_share에 쓴다
 #   CLEAN_WAIT_NEAR_M 비면 그대로. 주면 0 이상의 실수를 clean_wait_near_m에 쓴다(0=끔, 키가 없으면 거절)
 #   ETA_PROFILE     비면 그대로. rpp 또는 mppi를 eta_profile에 쓴다(키가 없으면 거절). 값이 비어 있는 프로필(mppi)은 load_params가 거절한다
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
@@ -85,7 +86,8 @@ make_params() {
     PARAM_KEYS+=" clean_home_dock=$chd"
   fi
   for sw in CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember \
-    CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep; do
+    CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep \
+    CLEAN_SHARE:clean_share; do
     sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
     [ -n "$sv" ] || continue
     case $sv in true|false) ;; *) echo "bad $sn: $sv (true 또는 false)" >&2; return 2 ;; esac

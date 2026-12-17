@@ -108,6 +108,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `CLEAN_AVOID_EDGE` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_avoid_edge`: 가장자리 다리도 앞 막힘을 보고, 물체가 있으면 물러났다가 한 번만 더 간다. `CLEAN_EDGE_EVERY=0`이면 아무 효과가 없다 |
 | `CLEAN_AVOID_HOLD` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_avoid_hold`: 운반 로봇 30 cm 경계 밖에서 안으로 옮겨 찍힌 물체 칸도 이어서 물체로 본다 |
 | `CLEAN_AVOID_SWEEP` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_avoid_sweep`: 비키기 다리의 앞 막힘 검사가 검사 자리(2.5 cm 간격) 사이에 쓸린 몸까지 본다 |
+| `CLEAN_SHARE` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_share`: 넓은 곳 줄에서 앞 띠 0.30 m만 쥐고 운반 로봇 옆을 지나간다(results/2026-12-17/clean_small/d13) |
 | `CLEAN_WAIT_NEAR_M` (관제) | `0` (끔) | 0보다 큰 실수(m) · 비움 | `clean_wait_near_m`: 막는 운반 로봇이 이 거리보다 멀면 서지 않고 뒤 빈 줄부터 보낸다. 헤드리스 두 번 미달(기준 5 운반 지연, 다음 판 기준 6 덮은 비율 0.958→0.929)이라 끔. 0 이상의 실수만, 키가 없으면 거절 |
 | `ETA_PROFILE` (관제) | `rpp` | `mppi` (실측 뒤) | `eta_profile`. mppi 값은 실물에서 재지 못해(clean leg 19 < 30) 비어 있어 관제가 거절한다. 키트는 `rpp` · `mppi`만 받고 값을 넘기며, `robots.sh start`와 `fleet.sh`가 진짜 `load_params`로 확인해 거절되면 로봇을 켜지 않는다 |
 | `CLEAN_EDGE_EVERY` (관제) | `0` (사용자 12-13 23:45: 창 1 가장자리 바퀴 동쪽 끝 벽 고침이 판에서 합격하기 전까지) | `1` (고침이 release에 들어가 스위치를 켠 뒤) | 줄 바퀴 이만큼마다 가장자리 한 바퀴. 실물에서는 처음 돌린다. 실물 키트에서는 가장자리 다리도 RPP가 따라간다(`robots.sh`는 청소 로봇을 `CLEANER=1` 없이 띄우고, `deploy.sh`는 `pode_follow_wall`을 보내지 않는다) |
