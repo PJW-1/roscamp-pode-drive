@@ -198,6 +198,7 @@ class EStopCore:
         if not self._persist(value):
             self._unsaved = True                # 파일이 지워졌으므로
             return refuse("state save failed")
+        self._unsaved = False
         self._value = value
         self._publish(value)
         return ReleaseReply(True, "", request_id, "")

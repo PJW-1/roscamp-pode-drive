@@ -18,10 +18,10 @@ class Published(list):
 
 @pytest.fixture
 def make_core(tmp_path):
-    def make(clock=None, path=None):
+    def make(clock=None, path=None, log=None):
         store = StateFile(path or tmp_path / "estop_state.json")
         published = Published(store)
         core = EStopCore(store, clock or (lambda: 1_000), published,
-                         log=lambda msg: None)
+                         log=log or (lambda msg: None))
         return core, published
     return make

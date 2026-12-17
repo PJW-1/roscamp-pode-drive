@@ -261,14 +261,15 @@ def test_stop_waits_for_release_save_and_ends_consistent(make_core, tmp_path, mo
 
 def test_start_save_failure_invalidates_and_publishes_boot(make_core, tmp_path, monkeypatch):
     logs = []
-    core, published = make_core()
-    core._log = logs.append
+    path = tmp_path / "estop_state.json"
+    path.write_text("{")                                 # 깨진 파일: BOOT 경로
+    core, published = make_core(log=logs.append)
     monkeypatch.setattr(StateFile, "save", failing_save)
     v = core.start()
     assert v.active and v.source == "BOOT"
     assert published[-1] == v                            # 저장이 안 돼도 BOOT 정지는 냄
     assert logs
     monkeypatch.undo()
-    assert not (tmp_path / "estop_state.json").exists()
+    assert not path.exists()                             # 깨진 파일이 실제로 지워짐
     core2, _ = make_core(clock=lambda: 9_000)
     assert core2.start().source == "BOOT"                # 다음 켬도 BOOT
