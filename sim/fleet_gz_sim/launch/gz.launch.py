@@ -457,6 +457,8 @@ def _start(context):
                 list(mine) + [name for name in ["FollowPathRL", "FollowPathRLAlone"]
                               if name not in mine])
         nav_overrides = launch_parts.merge(nav_overrides or {}, rl)
+    # 끄면 사용자 파일만 빼고 RL 설정은 청소 로봇도 그대로 받는다
+    cleaner_overrides = nav_overrides if over_cleaner else rl_overrides_of(value("nav_rl"))
     late = late_of(value("nav_late"), poses)
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)
@@ -485,8 +487,7 @@ def _start(context):
                                       narrow_strips=strips,
                                       wall_band_m=float(value("wall_band_m")),
                                       peer_layer=peers,
-                                      nav_overrides=(nav_overrides if over_cleaner or robot not in cleaner_names
-                                                     else None),
+                                      nav_overrides=cleaner_overrides if robot in cleaner_names else nav_overrides,
                                       avoidance_package=value("avoidance_package"),
                                       vision_stand_in=stand_in,
                                       plan_keep=keep and robot not in unkept, plan_keep_node=False,

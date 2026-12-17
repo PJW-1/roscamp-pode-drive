@@ -861,6 +861,12 @@ def test_the_nav_overrides_can_leave_the_cleaner_alone(made, tmp_path):
 
     assert tolerances(cleaner_nav_overrides="false") == {"pode1": True, "pode2": True, "pode3": False}
     assert set(tolerances().values()) == {True}
+    # 비교용 RL controller는 사용자 파일이 아니므로 청소 로봇도 그대로 받는다
+    navs = includes(run(made, layout="d2", cleaners="pode3", nav_overrides=str(extra), nav_rl="rl",
+                        cleaner_nav_overrides="false"), "nav2.launch.py")
+    assert len(navs) == 3
+    for nav in navs:
+        assert "FollowPathRL" in _controllers(launch_args(nav)["params_file"])["controller_plugins"]
 
 
 def test_the_demo_drive_switches_are_off_by_default(made):
