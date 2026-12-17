@@ -27,6 +27,8 @@ Nav2 goal(MoveTo mode `nav_goal`)의 행동 트리와 planner 사이에서 길�
 2. 막힘 · 짧음으로 길을 바꾸면 떠난 길을 `return_s` 동안 기억합니다. 그동안 요청마다 떠난 길의 남은 부분(로봇에 가장 가까운 점부터)을 같은 격자로 보고, "짧음"으로 떠난 길로 돌아가는 새 경로(로봇에서 `off_route_m`보다 먼 점이 모두 떠난 길에서 `same_route_m` 안)는 떠난 길이 `hold_s` 넘게 끊김 없이 깨끗했을 때만 받습니다(로그 `the route it left has not been clean for hold_s`). 지금 길이 `hold_s` 넘게 막혀 바꾸는 것은 떠난 길로 돌아가더라도 막지 않습니다(진짜 막힘 반응을 `hold_s` + 1 s 안에 두려고). 짧음으로 바꾼 경우는 바꾼 때부터 깨끗했다고 봅니다. 벗어남(`off`) · 격자 없음으로 바꾸거나 goal이 바뀌면 떠난 길을 잊습니다.
 3. 막힘을 본 자리(지켜 둔 길과 떠난 길에서 본 막힌 첫 점, 격자 밖은 빼고)를 마지막으로 본 때부터 `memory_s` 동안 기억합니다. 새 경로가 그 자리에서 `memory_m` 안을 지나면 "짧음"으로는 바꾸지 않습니다(로그 `the new plan passes a spot that was blocked within memory_s`). 막힘 · 벗어남으로 바꾸는 것은 막지 않습니다.
 
+`near_block_m`(기본 0 = 끔)을 주면 ①에 예외를 둡니다. 지켜 둔 길의 첫 막힌 점이 로봇에서 길을 따라 이 거리 안이면 `hold_s`를 기다리지 않고 새 길을 받습니다(로그 `the block is within near_block_m`). 더 먼 막힘과 ② · ③은 그대로입니다. 실물에서 홀 안 로봇 앞에 물건을 놓았을 때 막힌 길을 몇 초 더 따라가서 넣었습니다(`results/2026-12-17/keeper_near`). `timed`가 꺼져 있으면 아무 일도 하지 않습니다.
+
 시각은 노드 시계(`use_sim_time`이면 sim 시간)의 초입니다. 시간 조건의 상태는 답을 돌려준 요청으로만 바꿉니다(답하기 전에 취소된 요청은 반영하지 않음). planner가 실패하면 지켜 둔 길과 함께 떠난 길도 잊습니다. 막힌 자리 기억은 goal이 바뀌어도 남습니다.
 
 값은 12-14 실물 bag의 막힘 칸 깜빡임 길이로 정했습니다(`docs/keeper_timed_1214/`).
@@ -46,6 +48,7 @@ Nav2 goal(MoveTo mode `nav_goal`)의 행동 트리와 planner 사이에서 길�
 | `hold_s` | `2.0` | 막힘을 인정하는 데 걸리는 시간(①), 떠난 길로 돌아가려면 깨끗해야 하는 시간(②) |
 | `return_s` | `10.0` | 길을 바꾼 뒤 떠난 길을 기억하는 시간(②) |
 | `memory_s`, `memory_m` | `20.0`, `0.10` | 막힌 자리를 기억하는 시간과 반경(③) |
+| `near_block_m` | `0.0` | 길을 따라 이 거리 안의 막힘은 `hold_s`를 기다리지 않습니다(0 = 끔, `timed`와 함께만). launch는 `plan_keep_near_m`, 실물 묶음은 `KEEP_TIMED=1 KEEP_NEAR_M=0.5 start.sh ...` |
 
 돌려준 경로는 토픽 `plan_kept`(`nav_msgs/Path`)로도 냅니다. planner가 내는 `plan`과 달리 로봇이 실제로 따라가는 길이라, RViz에서 보거나 경로 뒤집힘을 셀 때 씁니다.
 

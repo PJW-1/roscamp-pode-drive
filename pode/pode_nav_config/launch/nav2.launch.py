@@ -205,7 +205,8 @@ def generate_launch_description():
     keep = Flag("plan_keep", arg("plan_keep"))
     keep_node = AndSubstitution(keep, Flag("plan_keep_node", arg("plan_keep_node")))
     keep_params = [{"timed": ParameterValue(Flag("plan_keep_timed", arg("plan_keep_timed")),
-                                            value_type=bool)}]
+                                            value_type=bool),
+                    "near_block_m": ParameterValue(arg("plan_keep_near_m"), value_type=float)}]
 
     # ---- 라이프사이클 매니저 파라미터와 초기 위치 ----
     def manager_params(nodes, autostart=None):
@@ -474,6 +475,10 @@ def generate_launch_description():
                               description="plan_keep:=true일 때 true면 길 유지 노드에 시간 조건"
                                           "(막힘 hold_s · 되돌아감 return_s · 막힌 자리 memory_s)을"
                                           " 켠다. false(기본)면 지금 규칙 그대로"),
+        DeclareLaunchArgument("plan_keep_near_m", default_value="0.0",
+                              description="plan_keep_timed:=true일 때 지킨 길의 첫 막힌 점이 길을"
+                                          " 따라 이 거리(m) 안이면 hold_s를 기다리지 않고 새 길을"
+                                          " 받는다. 0(기본)이면 끔"),
         DeclareLaunchArgument("plan_keep_delay_s", default_value="0",
                               description="시험용(켜는 순서 경합 재현): 0보다 크면 길 유지 노드를"
                                           " 이만큼(초) 늦게 띄운다"),

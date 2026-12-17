@@ -10,6 +10,7 @@ from pode_plan_keep.route import (
     BLOCKED,
     HELD,
     KEEP,
+    NEAR,
     NO_RETURN,
     OFF,
     OPEN,
@@ -19,6 +20,7 @@ from pode_plan_keep.route import (
     Timed,
     Timing,
     choose,
+    distance_ahead,
 )
 
 STEP = 0.05
@@ -46,7 +48,8 @@ def test_the_default_timing_is_positive_and_hold_is_shorter_than_return():
 
 
 @pytest.mark.parametrize("bad", [dict(hold_s=-1.0), dict(return_s=-0.1), dict(memory_s=-2.0),
-                                 dict(memory_m=-0.1), dict(hold_s=math.nan)])
+                                 dict(memory_m=-0.1), dict(hold_s=math.nan),
+                                 dict(near_block_m=-0.5), dict(near_block_m=math.nan)])
 def test_negative_or_nan_values_are_refused(bad):
     with pytest.raises(ValueError):
         Timing(**bad)
@@ -201,6 +204,43 @@ def test_verdicts_other_than_blocked_and_shorter_pass_through():
         assert timed.judge(verdict, OPEN, NORTH, 10.0) == (verdict, None)
 
 
+# ---- 가까운 막힘(near_block_m, 기본 0 = 끔): hold_s를 기다리지 않는다 ----
+SOON = Timing(hold_s=2.0, return_s=6.0, memory_s=6.0, memory_m=0.10, near_block_m=0.5)
+
+
+def test_near_block_is_off_by_default():
+    assert Timing().near_block_m == 0.0
+    assert Timed(TIMING).judge(BLOCKED, (0.0, 0.0, 99), NORTH, 10.0, ahead=0.0) == (KEEP, HELD)
+
+
+def test_a_near_block_changes_the_route_at_once_and_a_far_one_waits():
+    assert Timed(SOON).judge(BLOCKED, CART, NORTH, 10.0, ahead=0.5) == (BLOCKED, NEAR)
+    far = Timed(SOON)
+    assert far.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.51) == (KEEP, HELD)
+    assert far.judge(BLOCKED, CART, NORTH, 12.0, ahead=0.51) == (BLOCKED, None)  # 시간을 채움
+
+
+def test_a_far_block_that_comes_near_stops_waiting():
+    timed = Timed(SOON)
+    assert timed.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.6) == (KEEP, HELD)
+    assert timed.judge(BLOCKED, CART, NORTH, 11.0, ahead=0.48) == (BLOCKED, NEAR)
+
+
+def test_the_near_rule_leaves_the_return_and_memory_rules():
+    timed = Timed(SOON)
+    assert timed.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.3) == (BLOCKED, NEAR)
+    timed.changed(BLOCKED, EAST, 10.0)
+    # 떠난 길이 깨끗해진 지 hold_s가 안 됨, 그 뒤로는 막혔던 자리 기억
+    assert timed.judge(SHORTER, OPEN, EAST, 11.0, left_found=OPEN) == (KEEP, NO_RETURN)
+    assert timed.judge(SHORTER, OPEN, EAST, 13.0, left_found=OPEN) == (KEEP, REMEMBERED)
+
+
+def test_distance_ahead_follows_the_route_not_the_straight_line():
+    assert distance_ahead(EAST, (0.5, 0.0, 99)) == pytest.approx(0.5)
+    assert distance_ahead(EAST, (1.0, 0.5, 99)) == pytest.approx(1.5)  # 직선으로는 1.12 m
+    assert distance_ahead(EAST, OPEN) is None and distance_ahead(EAST, UNKNOWN) is None
+
+
 # ---- choose: 노드와 bag 재생이 같이 쓰는 요청 하나의 판정 ----
 def _grid(cells=()):
     from pode_plan_keep.route import Grid
@@ -235,3 +275,13 @@ def test_choose_with_timing_holds_then_reports_the_change():
     got = choose(around, GOAL, EAST, GOAL, _grid(), False, 13.0, timed=timed)
     assert (got.verdict, got.note) == (KEEP, NO_RETURN)
     assert choose(around, GOAL, EAST, GOAL, _grid(), False, 13.0).verdict == SHORTER  # 끄면 바로
+
+
+def test_choose_measures_the_block_from_the_robot():
+    around = line((0.0, 0.0), (0.0, 1.4), (1.0, 1.4), GOAL)
+    grid = _grid([(0.71, 0.01)])  # 길 시작에서 0.70 m
+    got = choose(EAST, GOAL, around, GOAL, grid, False, 10.0, timed=Timed(SOON))
+    assert (got.verdict, got.note) == (KEEP, HELD)
+    at_03 = line((0.3, 0.0), (0.3, 1.4), (1.0, 1.4), GOAL)  # 로봇이 0.3 m 간 뒤: 0.40 m 앞
+    got = choose(EAST, GOAL, at_03, GOAL, grid, False, 10.0, timed=Timed(SOON))
+    assert (got.verdict, got.note) == (BLOCKED, NEAR)

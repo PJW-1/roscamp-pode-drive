@@ -99,6 +99,13 @@ def check_route(grid, route, blocked_cost: int = 99):
     return OPEN
 
 
+def distance_ahead(route, found):
+    """길의 시작(로봇)에서 막힌 점까지 길을 따라 잰 거리. 막힘이 아니면 None."""
+    if not _blocked(found):
+        return None
+    return length(route[:route.index(found[:2]) + 1])
+
+
 # ---- 묵은 비용 지도 ----
 def stale(received_s: float, now_s: float, timeout_s: float) -> bool:
     return now_s - received_s > timeout_s
@@ -106,9 +113,11 @@ def stale(received_s: float, now_s: float, timeout_s: float) -> bool:
 
 # ---- 시간 조건(스위치 timed, 기본 꺼짐) ----
 HELD, NO_RETURN, REMEMBERED = "held", "no return", "remembered"
+NEAR = "near"  # 가까운 막힘이라 hold_s를 기다리지 않고 바꿈
 NOTES = {HELD: "the block has not lasted hold_s yet",
          NO_RETURN: "the route it left has not been clean for hold_s",
-         REMEMBERED: "the new plan passes a spot that was blocked within memory_s"}
+         REMEMBERED: "the new plan passes a spot that was blocked within memory_s",
+         NEAR: "the block is within near_block_m"}
 
 
 @dataclass(frozen=True)
@@ -118,9 +127,10 @@ class Timing:
     return_s: float = 10.0
     memory_s: float = 20.0
     memory_m: float = 0.10
+    near_block_m: float = 0.0  # 0이면 끔
 
     def __post_init__(self):
-        for name in ("hold_s", "return_s", "memory_s", "memory_m"):
+        for name in ("hold_s", "return_s", "memory_s", "memory_m", "near_block_m"):
             value = getattr(self, name)
             if not value >= 0.0:  # NaN도 거른다
                 raise ValueError(f"{name} must be 0 or more, got {value}")
@@ -185,7 +195,7 @@ class Timed:
         self.spots.append((*here, now_s))
 
     # ---- 판정 하나에 시간 조건 걸기 ----
-    def judge(self, verdict, found, new, now_s, left_found=UNKNOWN):
+    def judge(self, verdict, found, new, now_s, left_found=UNKNOWN, ahead=None):
         t = self.timing
         self.spots = [s for s in self.spots if now_s - s[2] < t.memory_s]
         self._spot(found, now_s)
@@ -202,6 +212,8 @@ class Timed:
             elif left_found == OPEN and self._clean_since is None:
                 self._clean_since = now_s
         if verdict == BLOCKED and now_s - self._blocked_since < t.hold_s:
+            if ahead is not None and 0.0 < t.near_block_m and ahead <= t.near_block_m:
+                return verdict, NEAR
             return KEEP, HELD
         # ②는 "짧음" 되돌아감에만 건다. 지금 길이 hold_s 넘게 막혔으면 바로 바꾼다(반응 hold_s + 1 s)
         if verdict == SHORTER and left is not None and self._returning(new, left):
@@ -219,7 +231,7 @@ class Choice:
     verdict: str  # FRESH · SAME이면 그대로, KEEP이면 남은 길을 돌려줌, 그 밖은 새 길로 바꿈
     start: int  # 남은 길이 시작하는 지켜 둔 길의 점
     found: object  # 남은 길 막힘(OPEN · UNKNOWN · (x, y, 값))
-    note: str | None  # 시간 조건이 바꿈을 막은 까닭(HELD · NO_RETURN · REMEMBERED)
+    note: str | None  # 시간 조건이 바꿈을 막은 까닭(HELD · NO_RETURN · REMEMBERED) 또는 NEAR
 
 
 def choose(kept, kept_goal, new, goal, grid, grid_old: bool, now_s: float,
@@ -240,5 +252,6 @@ def choose(kept, kept_goal, new, goal, grid, grid_old: bool, now_s: float,
         left = timed.left_rest(new[0], now_s)
         left_found = (UNKNOWN if left is None or grid_old
                       else check_route(grid, left, blocked_cost))
-        verdict, note = timed.judge(verdict, found, new, now_s, left_found)
+        verdict, note = timed.judge(verdict, found, new, now_s, left_found,
+                                    distance_ahead(rest, found))
     return Choice(look, verdict, start, found, note)

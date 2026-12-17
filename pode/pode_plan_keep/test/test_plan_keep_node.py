@@ -346,6 +346,17 @@ def test_timed_holds_a_short_block_then_changes(ros):
     assert points_of(result.path) == rounded(NORTH)
 
 
+@pytest.mark.parametrize("near, want", [(0.0, EAST), (0.4, EAST), (0.6, NORTH)])
+def test_near_block_m_takes_the_new_route_without_waiting(ros, near, want):
+    keeper, fake, client = ros(Parameter("timed", value=True), Parameter("hold_s", value=30.0),
+                               Parameter("near_block_m", value=near))
+    fake.costmap(keeper, {(0.51, 0.01): 99})  # 길 시작(로봇)에서 0.5 m 앞
+    fake.plans.extend([EAST, NORTH])
+    ask(client)
+    _, result = ask(client)
+    assert points_of(result.path) == rounded(want)
+
+
 def test_timed_does_not_go_back_through_a_spot_that_was_blocked(ros):
     keeper, fake, client = ros(Parameter("timed", value=True), Parameter("hold_s", value=0.0))
     fake.costmap(keeper, {(0.51, 0.01): 99})

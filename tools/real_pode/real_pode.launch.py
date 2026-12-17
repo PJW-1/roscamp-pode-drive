@@ -40,7 +40,7 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
              "aisle_first", "pose_relay", "nav_lean", "plan_keep_timed",
-             "rpp_center")
+             "plan_keep_near_m", "rpp_center")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -176,6 +176,10 @@ def generate_launch_description():
         DeclareLaunchArgument("plan_keep_timed", default_value="false",
                               description="true면 길 유지 노드의 시간 조건을 켠다(기본 꺼짐,"
                                           " start.sh의 KEEP_TIMED=1)"),
+        DeclareLaunchArgument("plan_keep_near_m", default_value="0.0",
+                              description="시간 조건을 켰을 때 길을 따라 이 거리(m) 안의 막힘은"
+                                          " 기다리지 않고 새 길을 받는다(0 = 끔,"
+                                          " start.sh의 KEEP_NEAR_M)"),
         DeclareLaunchArgument("bt_after_plan_keep", default_value="true",
                               description="true(기본)면 주행 쪽 Nav2를 compute_path_keep"
                                           " 서버가 보인 뒤에 켠다(bt_navigator"

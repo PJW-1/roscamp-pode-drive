@@ -721,23 +721,31 @@ def _keep_params(node):
 
 def test_the_plan_keep_node_runs_without_time_conditions_by_default():
     _, found = _expand("false", plan_keep="true")
-    assert _keep_params(_plan_keep(found)) == {"timed": False}
+    assert _keep_params(_plan_keep(found)) == {"timed": False, "near_block_m": 0.0}
 
 
 def test_plan_keep_timed_true_turns_the_time_conditions_on():
     _, found = _expand("false", plan_keep="true", plan_keep_timed="true")
-    assert _keep_params(_plan_keep(found)) == {"timed": True}
+    assert _keep_params(_plan_keep(found)) == {"timed": True, "near_block_m": 0.0}
+
+
+@pytest.mark.parametrize("given, want", [("0.5", 0.5), ("1", 1.0)])
+def test_plan_keep_near_m_reaches_the_node_as_a_float(given, want):
+    _, found = _expand("false", plan_keep="true", plan_keep_timed="true", plan_keep_near_m=given)
+    params = _keep_params(_plan_keep(found))
+    assert params == {"timed": True, "near_block_m": want}
+    assert isinstance(params["near_block_m"], float)
 
 
 def test_a_late_plan_keep_node_gets_the_same_switch():
     from launch.actions import TimerAction
     context, found = _expand("false", plan_keep="true", plan_keep_delay_s="2",
-                             plan_keep_timed="true")
+                             plan_keep_timed="true", plan_keep_near_m="0.5")
     [timer] = [e for e, _ in found if isinstance(e, TimerAction)]
     late = []
     _walk(timer.actions, context, late)
     [node] = [n for n, _ in late if isinstance(n, Node) and n.node_name == "/pode1/plan_keep"]
-    assert _keep_params(node) == {"timed": True}
+    assert _keep_params(node) == {"timed": True, "near_block_m": 0.5}
 
 
 def test_plan_keep_node_false_leaves_the_node_to_another_process():

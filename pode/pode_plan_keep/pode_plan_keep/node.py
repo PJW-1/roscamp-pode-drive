@@ -17,6 +17,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 from .route import (
     KEEP,
+    NEAR,
     NOTES,
     OFF,
     OTHER,
@@ -66,7 +67,8 @@ class PlanKeep(Node):
         timing = Timing(hold_s=float(declare("hold_s", base.hold_s).value),
                         return_s=float(declare("return_s", base.return_s).value),
                         memory_s=float(declare("memory_s", base.memory_s).value),
-                        memory_m=float(declare("memory_m", base.memory_m).value))
+                        memory_m=float(declare("memory_m", base.memory_m).value),
+                        near_block_m=float(declare("near_block_m", base.near_block_m).value))
         self.timed = Timed(timing, self.rules) if bool(declare("timed", False).value) else None
         self._lock = threading.Lock()
         self._kept = None
@@ -187,6 +189,8 @@ class PlanKeep(Node):
             x, y, cost = got.found
             where = "outside the costmap" if cost is None else f"cost {cost}"
             reason = f"the kept route is blocked at ({x:.2f}, {y:.2f}) {where}"
+            if got.note == NEAR:
+                reason += f"; {NOTES[NEAR]}"
         lengths = f"new plan {length(new):.2f} m"
         if got.verdict == KEEP:
             why = "; ".join(w for w in (NOTES.get(got.note), reason) if w)
