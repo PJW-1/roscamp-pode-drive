@@ -304,6 +304,9 @@ flock -n 9 || { echo "another start.sh is running; try again"; exit 1; }
 if [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; then
   echo "already running (group $(cat logs/launch.pid)); run stop.sh first"; exit 1
 fi
+# 다른 폴더의 묶음이 라이다를 쓰고 있으면 띄우지 않는다(둘 다 라이다 오류로 내려간다). 동작 없음은 라이다를 안 쓴다
+lidar_free() { [ -n "$nomo" ] || ./lidar_free.sh || { echo "not started"; return 1; }; }
+lidar_free || exit 1
 # 속도 사본을 먼저 만든다(틀린 속도면 아무것도 띄우지 않는다). 동작 없음은 Nav2가 없어 건너뛴다
 # make_params.py가 값을 거절하면(2) 그대로 2로 끝낸다(LOCAL_INFLATION 범위 등). 그 밖의 실패는 1
 if [ -z "$nomo" ]; then
@@ -383,6 +386,7 @@ if [ "$rest" -gt 0 ] && [[ $st =~ ^[0-9]+$ ]]; then
     done
   fi
 fi
+lidar_free || exit 1  # 기다리는 사이에 다른 묶음이 떴을 수 있다
 log=logs/launch_$(date +%H%M%S).log
 rm -f logs/launch.pid
 # launch에는 잠금 fd를 넘기지 않는다

@@ -905,6 +905,49 @@ check "demo_1214.conf 그대로 시작한다: 관제 스위치 · a3g · 통로 
      && grep -q 'clean_skip_parked=true' "$root/out" && grep -q 'clean_wait_near_m=0' "$root/out" && grep -q 'eta_profile=rpp' "$root/out" \
      && echo 0 || echo 1)"
 
+# 70. HOSTS의 폴더(계정@주소:폴더): 그 로봇의 모든 명령이 그 폴더의 묶음으로 가고, 홈의 묶음(다른 사람 것)은 그대로다
+used() { ls "$root/$1/logs" 2>/dev/null | grep -cE '^(started|start_ran|start_count|stop_called|bag_waiting|cpu_.*|last_tag.*)$'; }
+F="pode1=pinky@robot-a pode2=pinky@robot-b pode3=pinky@robot-c:ifp_x"
+setup; mkdir -p "$root/robot-c/ifp_x"; cp -a "$root/robot-c/nav2fleet_real" "$root/robot-c/ifp_x/"
+FAKE_HOSTS="$F" run start t70 > "$root/out" 2>&1; rc=$?
+check "폴더를 적은 로봇은 그 폴더의 묶음을 켠다(rc $rc)" \
+  "$([ $rc = 0 ] && [ -e "$root/robot-c/ifp_x/nav2fleet_real/logs/started" ] && [ "$(used robot-c/nav2fleet_real)" = 0 ] && [ -e "$k1/logs/started" ] && [ -e "$k2/logs/started" ] && echo 0 || echo 1)"
+FAKE_HOSTS="$F" run status > "$root/out" 2>&1
+check "status도 그 폴더를 본다" "$([ "$(used robot-c/nav2fleet_real)" = 0 ] && echo 0 || echo 1)"
+PROFILE=/no/such/profile FAKE_HOSTS="$F" run stop > "$root/out" 2>&1; rc=$?
+check "stop은 프로필이 없어도 그 폴더의 묶음을 멈추고 홈의 묶음은 건드리지 않는다(rc $rc)" \
+  "$([ $rc = 0 ] && [ -e "$root/robot-c/ifp_x/nav2fleet_real/logs/stop_called" ] && [ "$(used robot-c/nav2fleet_real)" = 0 ] && [ -e "$k1/logs/stop_called" ] && echo 0 || echo 1)"
+# 폴더가 로봇에 없으면 홈으로 가지 않고 실패한다
+setup; rm -rf "$root/robot-c/ifp_x"
+FAKE_HOSTS="$F" run start t70b > "$root/out" 2>&1; rc=$?
+check "폴더가 로봇에 없으면 아무 로봇도 켜지 않는다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'ifp_x/nav2fleet_real이 없다' "$root/out" && echo 0 || echo 1)"
+FAKE_HOSTS="$F" run stop > "$root/out" 2>&1; rc=$?
+check "폴더가 로봇에 없으면 stop은 실패를 알리고 홈의 묶음을 멈추지 않는다(rc $rc)" "$([ $rc = 1 ] && [ "$(used robot-c/nav2fleet_real)" = 0 ] && echo 0 || echo 1)"
+for bad in : :a/b :.. ":/home/pinky" ':$(id)' :a:b; do
+  FAKE_HOSTS="pode1=pinky@robot-a$bad pode2=pinky@robot-b" run stop > "$root/out" 2>&1; rc=$?
+  check "틀린 폴더('$bad')를 거절(rc $rc)" "$([ $rc = 2 ] && grep -q 'bad HOSTS entry' "$root/out" && echo 0 || echo 1)"
+done
+# 71. 한 대의 라이다를 다른 묶음이 쓰고 있으면 아무 로봇도 켜지 않는다(빈 로봇은 통과)
+setup; for k in "$k1" "$k2" "$root/robot-c/nav2fleet_real"; do cp "$here/../lidar_free.sh" "$k/"; done
+touch "$root/lidar"; export LIDAR_DEV=$root/lidar
+run start t71 > "$root/out" 2>&1; rc=$?
+check "라이다가 비어 있으면 켠다(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; printf '#!/usr/bin/env bash\necho "lidar is already in use on this robot"; exit 1\n' > "$k2/lidar_free.sh"; chmod +x "$k2/lidar_free.sh"
+run start t71b > "$root/out" 2>&1; rc=$?
+check "한 대라도 라이다를 쓰는 묶음이 있으면 아무 로봇도 켜지 않는다(rc $rc)" \
+  "$([ $rc = 1 ] && none_started && grep -q '\[pode2\] lidar is already in use' "$root/out" && echo 0 || echo 1)"
+unset LIDAR_DEV
+# 72. real_1217.conf(3대 실물 판): 청소 로봇까지 A3g · AMCL_ALPHA=0.05, EKF · 스캔 펴기는 끔
+setup; PROFILE="$here/real_1217.conf" run start t72 > "$root/out" 2>&1; rc=$?
+check "real_1217.conf: 세 대 모두 A3g와 AMCL_ALPHA=0.05(rc $rc, $(nav) $(lean loc))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|a3g unset unset|a3g unset unset|" ] && [ "$(lean loc)" = "0.05 unset|0.05 unset|0.05 unset|" ] \
+     && grep -q 'EKF=0 SCAN_DESKEW=0' "$root/out" && grep -q 'IMU_REC=1(모든 로봇' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; BAG_COSTMAP=1 PROFILE="$here/real_1217.conf" run start t72b > "$root/out" 2>&1; rc=$?
+check "real_1217.conf가 부르는 시연 프로필의 값보다도 명령행이 앞선다(rc $rc)" "$([ $rc = 0 ] && [ "$(cat "$k1/logs/bag_costmap")" = 1 ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh
 repo=$(git -C "$here" rev-parse --show-toplevel)
@@ -925,6 +968,10 @@ done
 git -C "$repo" archive "$rev" tools/real_pode | tar -x -C "$root/x" && cp -a "$root/x/tools/real_pode/." "$h/nav2fleet_real/"
 PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?
 check "md5_check 같음(rc $rc)" "$([ $rc = 0 ] && echo 0 || echo 1)"
+mkdir -p "$h/ifp_x" && cp -a "$h/nav2fleet_ws" "$h/nav2fleet_real" "$h/ifp_x/" && mv "$h/nav2fleet_ws" "$h/hold_ws"
+PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a:ifp_x > "$root/out" 2>&1; rc=$?
+check "md5_check 주소:폴더는 그 폴더를 본다(rc $rc)" "$([ $rc = 0 ] && grep -q 'robot-a:ifp_x 같음' "$root/out" && echo 0 || echo 1)"
+mv "$h/hold_ws" "$h/nav2fleet_ws"
 f=$h/nav2fleet_ws/src/pode/pode_fsm/package.xml
 cp "$f" "$root/x/outside.xml" && rm "$f" && ln -s "$root/x/outside.xml" "$f"
 PATH="$root/bin:$PATH" FAKE_ROOT="$root" bash "$md5" "$rev" pinky@robot-a > "$root/out" 2>&1; rc=$?

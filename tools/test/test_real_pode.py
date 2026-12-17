@@ -364,7 +364,7 @@ def _start_args(tmp_path, extra, make_params="print('params ok')\n"):
     """start.sh는 진짜, 대역 ros2가 받은 인자를 한 줄에 하나씩 적는다."""
     kit = tmp_path / "kit"
     kit.mkdir()
-    for name in ("start.sh", "env.sh", "net.sh"):
+    for name in ("start.sh", "env.sh", "net.sh", "lidar_free.sh"):
         shutil.copy(KIT / name, kit)
     (kit / "make_params.py").write_text(make_params)
     fake = tmp_path / "bin"
@@ -439,7 +439,7 @@ def _start_after_stop(tmp_path, ago, extra, stop_during=None):
     """logs/stopped_at을 ago초 전으로 두고 진짜 start.sh를 돌린다. stop_during초 뒤 정지 기록을 덧붙인다."""
     kit = tmp_path / "kit"
     (kit / "logs").mkdir(parents=True)
-    for name in ("start.sh", "env.sh", "net.sh"):
+    for name in ("start.sh", "env.sh", "net.sh", "lidar_free.sh"):
         shutil.copy(KIT / name, kit)
     (kit / "make_params.py").write_text("print('params ok')\n")
     if ago is not None:
@@ -884,7 +884,7 @@ def _start_with_real_env(tmp_path, extra):
     """start.sh, env.sh, net.sh는 진짜. 대역 ros2가 받은 통신 변수를 적는다."""
     kit = tmp_path / "kit"
     kit.mkdir()
-    for name in ("start.sh", "env.sh", "net.sh"):
+    for name in ("start.sh", "env.sh", "net.sh", "lidar_free.sh"):
         shutil.copy(KIT / name, kit)
     (kit / "make_params.py").write_text("print('params ok')\n")
     fake = tmp_path / "bin"
@@ -1060,6 +1060,7 @@ def test_start_usage_and_speed_refusal():
 def _stub_kit(tmp_path):
     # start.sh만 진짜, make_params와 env는 대역(env에서 멈춰 launch까지 가지 않는다)
     shutil.copy(KIT / "start.sh", tmp_path)
+    shutil.copy(KIT / "lidar_free.sh", tmp_path)
     (tmp_path / "make_params.py").write_text(
         "import sys\nprint('params ok', *sys.argv[1:])\n")
     (tmp_path / "env.sh").write_text("echo ENV_REACHED\nreturn 1\n")
@@ -1366,6 +1367,109 @@ def test_deploy_copies_only_the_kit_and_packages(tmp_path):
     for c in calls:
         if c.startswith("ssh"):
             assert "rm " not in c and "colcon" not in c and "launch" not in c
+
+
+def _deploy_calls(tmp_path, host, ssh_body="", **extra):
+    """대역 ssh · rsync로 deploy.sh를 돌리고 (결과, 부른 줄들)을 준다."""
+    repo = _fake_repo(tmp_path)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    log = tmp_path / "calls.log"
+    for tool, body in (("ssh", ssh_body), ("rsync", "")):
+        (fake / tool).write_text(f'#!/bin/bash\necho "{tool} $*" >> "{log}"\n{body}\n')
+        (fake / tool).chmod(0o755)
+    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", **extra)
+    run = subprocess.run(["bash", str(repo / "tools" / "real_pode" / "deploy.sh"), host],
+                         capture_output=True, text=True, env=env, timeout=60)
+    return run, (log.read_text().splitlines() if log.exists() else [])
+
+
+def test_deploy_into_a_folder_never_touches_the_home_kit(tmp_path):
+    # 주소 뒤 폴더: 모든 복사 · 명령이 그 폴더 안이고, 홈의 nav2fleet_*(다른 사람 작업)는 나오지 않는다
+    run, calls = _deploy_calls(tmp_path, "pinky@robot:ifp_1217")
+    assert run.returncode == 0, run.stdout + run.stderr
+    dests = [c.split()[-1] for c in calls if c.startswith("rsync")]
+    assert dests and all(d.startswith(("pinky@robot:~/ifp_1217/nav2fleet_ws/src/",
+                                       "pinky@robot:~/ifp_1217/nav2fleet_real/")) for d in dests)
+    assert all(c.startswith("ssh pinky@robot ") for c in calls if c.startswith("ssh"))
+    assert "~/nav2fleet" not in "\n".join(calls) + run.stdout
+    assert "cd ~/ifp_1217/nav2fleet_ws && colcon build" in run.stdout
+
+
+@pytest.mark.parametrize("host", ["pinky@robot:", "pinky@robot:/home/pinky", "pinky@robot:..",
+                                  "pinky@robot:a/b", "pinky@robot:a b", "pinky@robot:$(id)"])
+def test_deploy_rejects_bad_folders(tmp_path, host):
+    run, calls = _deploy_calls(tmp_path, host)
+    assert run.returncode == 2 and calls == []
+
+
+def test_deploy_to_home_stops_when_the_robot_has_our_own_folder(tmp_path):
+    # 폴더를 빠뜨리면 다른 사람의 홈 묶음을 덮으므로 복사 전에 멈춘다. INTO_HOME=1이면 그대로 간다
+    body = 'case "$*" in *"ifp_*"*) echo ifp_1217 ;; esac'
+    run, calls = _deploy_calls(tmp_path, "pinky@robot", body)
+    assert run.returncode == 1 and "ifp_1217" in run.stdout
+    assert not any(c.startswith("rsync") for c in calls)
+    (tmp_path / "again").mkdir()
+    run, calls = _deploy_calls(tmp_path / "again", "pinky@robot", body, INTO_HOME="1")
+    assert run.returncode == 0 and any(c.startswith("rsync") for c in calls)
+
+
+# ---- lidar_free.sh: 이 로봇의 라이다를 다른 묶음이 쓰고 있으면 띄우지 않는다 ----
+@pytest.fixture
+def lidar_user(tmp_path):
+    """라이다를 쓰는 대역: "open"은 장치 파일을 열고, "node"는 이름만 sllidar_node로 돈다."""
+    procs = []
+    dev = tmp_path / "ttyLIDAR"
+    dev.write_text("")
+
+    def start(kind):
+        if kind == "open":
+            cmd = [sys.executable, "-c", f"import time; f = open({str(dev)!r}); time.sleep(60)"]
+        else:
+            exe = tmp_path / "lib" / "sllidar_ros2" / "sllidar_node"
+            exe.parent.mkdir(parents=True)
+            shutil.copy(shutil.which("sleep"), exe)
+            cmd = [str(exe), "60"]
+        procs.append(subprocess.Popen(cmd, cwd=tmp_path))
+        time.sleep(0.5)
+        return procs[-1].pid
+
+    yield dev, start
+    for p in procs:
+        p.kill()
+        p.wait()
+
+
+def test_lidar_free_names_the_process_that_uses_it(tmp_path, lidar_user):
+    dev, start = lidar_user
+    env = dict(os.environ, LIDAR_DEV=str(dev))
+
+    def check():
+        return subprocess.run([str(KIT / "lidar_free.sh")], capture_output=True, text=True,
+                              env=env, timeout=30)
+    assert check().returncode == 0 and check().stdout == ""
+    a, b = start("open"), start("node")
+    run = check()
+    assert run.returncode == 1
+    assert f"pid {a}, folder {tmp_path}" in run.stdout and f"pid {b}, " in run.stdout
+
+
+@pytest.mark.parametrize("kind", ["open", "node"])
+def test_start_refuses_while_another_stack_uses_the_lidar(tmp_path, lidar_user, kind):
+    dev, use = lidar_user
+    kit = tmp_path / "kit"
+    kit.mkdir()
+    start = _stub_kit(kit)
+    env = dict(os.environ, LIDAR_DEV=str(dev))
+    cmd = ["bash", str(start), "pode1", "0.1", "0.1", "0"]
+    run = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=30)
+    assert "ENV_REACHED" in run.stdout  # 비어 있으면 지금처럼 간다
+    use(kind)
+    run = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=30)
+    assert run.returncode == 1 and "not started" in run.stdout and "ENV_REACHED" not in run.stdout
+    # 동작 없음은 라이다를 쓰지 않으므로 막지 않는다
+    run = subprocess.run(cmd, capture_output=True, text=True, env=dict(env, NO_MOTION="1"), timeout=30)
+    assert "lidar is already in use" not in run.stdout
 
 
 def test_deploy_needs_a_host():

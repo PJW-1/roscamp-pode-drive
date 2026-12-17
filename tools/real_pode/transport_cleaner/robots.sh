@@ -23,6 +23,8 @@
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
 # HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다). 두 대면 둘만 적는다
+# 묶음이 로봇 홈이 아닌 폴더에 깔려 있으면 주소 뒤에 붙인다: pode3=pinky@<주소>:ifp_1217 (그 로봇의 모든 명령이 ~/ifp_1217을 홈으로 쓴다)
+# 폴더를 HOSTS에 적는 까닭: stop은 프로필을 읽지 않으므로, 따로 적으면 정지가 다른 사람의 묶음으로 갈 수 있다
 # 시작 자리(v7, 북쪽): 청소 로봇 CLEANER(기본 pode2)는 집 P-1, 나머지 둘은 HOSTS에 적은 순서대로 P-2 · P-3
 # 한 대라도 실패하면(ssh 포함) 0이 아닌 값으로 끝난다. 시험: test_robots.sh
 set -uo pipefail
@@ -37,14 +39,16 @@ if ! source "$here/conf.sh"; then
   echo "경고: 설정을 다 읽지 못했지만 ${1:-} 는 계속한다"
 fi
 source "$here/fleet_params.sh" || exit 2
-declare -A HOST POSE SEEN
+declare -A HOST POSE SEEN RDIR
 NAMES=()
 [ -n "${HOSTS:-}" ] || { echo "HOSTS가 필요하다: pode1=pinky@<주소> pode2=... pode3=..."; exit 2; }
 for pair in $HOSTS; do
-  ns=${pair%%=*}; h=${pair#*=}
+  ns=${pair%%=*}; h=${pair#*=}; d=
+  [[ $h == *:* ]] && { d=${h#*:}; h=${h%%:*}; [ -n "$d" ] || d=/; }
   [[ $pair == *=* && $ns =~ ^pode[0-9]+$ && $h =~ ^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$ && -z ${HOST[$ns]:-} && -z ${SEEN[${h#*@}]:-} ]] \
-    || { echo "bad HOSTS entry (이름 · 주소는 겹치지 않아야 한다): $pair"; exit 2; }
-  HOST[$ns]=$h; SEEN[${h#*@}]=1; NAMES+=("$ns")
+    && [[ -z $d || $d =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] \
+    || { echo "bad HOSTS entry (이름=계정@주소[:폴더], 이름 · 주소는 겹치지 않아야 한다): $pair"; exit 2; }
+  HOST[$ns]=$h; RDIR[$ns]=$d; SEEN[${h#*@}]=1; NAMES+=("$ns")
 done
 [[ ${#NAMES[@]} == [23] ]] || { echo "HOSTS는 로봇 둘 또는 셋이어야 한다"; exit 2; }
 CLEANER=${CLEANER:-pode2}
@@ -59,6 +63,12 @@ place() {
 }
 PEERS=$(IFS=,; echo "${NAMES[*]}")
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5)
+# 로봇 하나에 명령을 보낸다. 폴더가 따로 있으면 그 폴더를 HOME으로 바꾼 뒤 돈다. 폴더가 없으면 홈으로 가지 않고 1로 끝낸다
+on() {
+  local d=${RDIR[$1]:-} pre=
+  [ -z "$d" ] || pre="[ -d ~/$d/nav2fleet_real ] || { echo '이 로봇에 ~/$d/nav2fleet_real이 없다'; exit 1; }; export HOME=\"\$HOME/$d\"; "
+  "${SSH[@]}" "${HOST[$1]}" "$pre$2"
+}
 IDLE_TIMEOUT=${IDLE_TIMEOUT:-90}
 IDLE_POLL=${IDLE_POLL:-2}
 
@@ -125,11 +135,11 @@ bag_chk() {
   done
 }
 
-# 사전 확인(아무것도 켜지 않음): 이 로봇에 넘길 스위치가 있으면 start.sh · bag_record.sh가 쓰는지 본다
+# 사전 확인(아무것도 켜지 않음): 이 로봇에 넘길 스위치를 start.sh · bag_record.sh가 쓰는지, 다른 묶음이 라이다를 쓰고 있지 않은지 본다
 nav_pre_one() {
   nav_env "$1"
-  [ -n "$NVK$BC" ] || return 0
-  "${SSH[@]}" "${HOST[$1]}" "cd ~/nav2fleet_real || exit 1$(nav_chk)$(bag_chk)"
+  on "$1" "cd ~/nav2fleet_real || exit 1$(nav_chk)$(bag_chk)
+    [ ! -x lidar_free.sh ] || ./lidar_free.sh"
 }
 
 start_one() {
@@ -139,7 +149,7 @@ start_one() {
   [ -n "$NVK" ] && chk=$(nav_chk)
   chk+=$(bag_chk)
   [ "$ns" = "$CLEANER" ] && pk=$CK
-  "${SSH[@]}" "${HOST[$ns]}" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
+  on "$ns" "cd ~/nav2fleet_real && mkdir -p logs || exit 1
     stopped() { local s r=1; [ -e logs/estop.log ] || [ -L logs/estop.log ] || return 1
       [ -f logs/estop.log ] || return 0; exec 7< logs/estop.log || return 0
       while read -r s <&7 || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { r=0; break; }; done; exec 7<&-; return \$r; }
@@ -159,7 +169,7 @@ start_one() {
 # cpu_log는 비대화형 셸에서 SIGINT 무시를 물려받으므로 TERM으로 멈춘다.
 # pid가 이 폴더에서 도는 "python3 cpu_log.py --out logs/cpu_..."일 때만 보낸다
 stop_one() {
-  "${SSH[@]}" "${HOST[$1]}" "t=$T0;"'cd ~/nav2fleet_real || exit 1
+  on "$1" "t=$T0;"'cd ~/nav2fleet_real || exit 1
     bad=0
     # 부른 때를 덧붙인다(O_APPEND 한 번의 쓰기라 다른 정지 · 시작과 엇갈려도 사라지지 않는다)
     # 앞에 줄바꿈을 넣는다: 파일 끝에 쓰다 끊긴 줄이 있어도 새 시각이 그 줄에 붙어 숫자가 아니게 되지 않는다(읽는 쪽은 빈 줄을 건너뛴다)
@@ -195,7 +205,7 @@ get_state() {
 # 읽는 법은 start_one의 stopped와 같고(열기 실패는 정지), logs 폴더를 읽고 들어갈 수 있을 때만 '기록 없음'을 믿는다
 stop_seen() {
   local r
-  r=$("${SSH[@]}" "${HOST[$1]}" "L=~/nav2fleet_real/logs; f=\$L/estop.log
+  r=$(on "$1" "L=~/nav2fleet_real/logs; f=\$L/estop.log
     if [ -e \$f ] || [ -L \$f ]; then
       [ -f \$f ] && exec 7< \$f || { echo UNKNOWN; exit 0; }
       while read -r s <&7 || [ -n \"\$s\" ]; do [[ \$s =~ ^[0-9]+\$ ]] && [ \"\$s\" -ge $T0 ] && { echo SET; exit 0; }; done
@@ -233,12 +243,12 @@ start_seq() {
 }
 
 imu_check_one() {
-  "${SSH[@]}" "${HOST[$1]}" "cd ~/nav2fleet_real && ./imu_check.sh $1"
+  on "$1" "cd ~/nav2fleet_real && ./imu_check.sh $1"
 }
 
 # bag은 bag_record.sh처럼 logs/bag.pid로 본다(작업 폴더와 bag 인자가 같아야 우리 녹화기)
 status_one() {
-  "${SSH[@]}" "${HOST[$1]}" 'cd ~/nav2fleet_real || exit 1; p=$(cat logs/launch.pid 2>/dev/null)
+  on "$1" 'cd ~/nav2fleet_real || exit 1; p=$(cat logs/launch.pid 2>/dev/null)
     c=$(cat logs/cpu.pid 2>/dev/null)
     echo "launch $([ -n "$p" ] && pgrep -g "$p" > /dev/null && echo 돎 || echo 없음)," \
       "bag $(read -r b n < logs/bag.pid 2>/dev/null && [[ $b =~ ^[1-9][0-9]*$ ]] \
@@ -342,7 +352,7 @@ PY
     [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
     echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0}"
     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"
-    each nav_pre_one || { echo "주행 · bag 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
+    each nav_pre_one || { echo "사전 확인 실패(스위치가 없는 묶음, 라이다를 쓰는 다른 묶음, 또는 ssh 실패. 위 줄): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then
       each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; }
     else
