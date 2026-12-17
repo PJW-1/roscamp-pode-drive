@@ -12,3 +12,15 @@ phony_arm_ship:
     fallback_to_other_side: true              # 우선 쪽이 비면 반대쪽
     pick_level: 2                             # 2단만 실측됨
     vision_timeout_s: 10.0                    # 안정 판정까지 기다리는 시간, 넘으면 RECOGNITION_ERROR
+    # 비상정지(contract 1.10): true면 /safety/estop에서 해제 값을 받기 전에는 움직이지 않는다.
+    # 실물 · 연동 실행은 true. estop 노드가 없는 혼자 시험만 실행할 때 estop_required:=false
+    estop_required: true
+    # Pi에서 팔을 쓰는 프로그램끼리 겹치지 않게 하는 잠금 파일. 상자 세우기용 Pi 중계와 같은 값이어야 한다
+    arm_lock_file: /tmp/jetcobot_serial.lock
+    # 작업 중이거나 ERROR인 동안 있는 파일. 노드를 켤 때 이 파일이 있으면 ERROR로 시작한다
+    unfinished_file: ~/.local/state/iponic/phony_unfinished
+    # true면 출고 · 입고 단계마다 HOME(모든 관절 0도)에서 시작하고, 정상으로 끝나면 HOME에 돌아가 확인한 뒤 끝낸다.
+    # 실패 · 취소 · 비상정지 때는 돌아가지 않고 사람을 기다린다. 복귀 경로를 실물에서 검증하기 전에는 false로 둔다
+    return_home: false
+    home_tolerance_deg: 5.0                   # HOME으로 볼 관절 오차
+    home_speed: 15
