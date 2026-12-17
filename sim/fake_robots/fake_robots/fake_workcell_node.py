@@ -323,11 +323,11 @@ class FakeWorkcellNode(Node):
 
     # ---- 계획 ----
 
-    def _plan(self, items) -> tuple[dict[str, list[str]], Counter]:
-        """요청한 물건을 그 종류가 가장 많은 팔에 준다. 나머지는 missing이다."""
+    def _plan(self, items, hidden: dict[str, str]) -> tuple[dict[str, list[str]], Counter]:
+        """요청한 물건을 그 종류가 가장 많은 팔에 준다. 나머지는 missing이다. hidden은 못 보는 종류다."""
         with self._stock_lock:
             left = {arm: Counter(self._stock[arm]) for arm in self._arms}
-        for arm, kind in self._hidden().items():
+        for arm, kind in hidden.items():
             left[arm][kind] = 0
         units: dict[str, list[str]] = {arm: [] for arm in self._arms}
         missing: Counter = Counter()
@@ -407,9 +407,9 @@ class FakeWorkcellNode(Node):
             paused = bool(self._paused)
         if paused:
             return self._refuse(handle, REJECT_NOT_READY)
-        hidden = set(self._hidden().values())
-        units, missing = self._plan(handle.request.items)
-        if any(missing[kind] for kind in hidden):
+        hidden = self._hidden()
+        units, missing = self._plan(handle.request.items, hidden)
+        if any(missing[kind] for kind in hidden.values()):
             return self._refuse(handle, REASON_RECOGNITION, missing)
         self._cancel_at = None
         self._order_id = handle.request.order_id
@@ -507,10 +507,11 @@ class FakeWorkcellNode(Node):
                 return
             try:
                 self._set_state(arm, STATE_PLACING)
-                placed = self._sc.sleep_until(
-                    self._sc.now() + half,
-                    lambda: (self._running() and arm not in run.stopped
-                             and not self._is_paused(arm)))
+                def free():
+                    return (self._running() and arm not in run.stopped
+                            and not self._is_paused(arm))
+                # sleep_until은 때가 된 뒤 다시 보지 않으므로 끝에 한 번 더 본다
+                placed = self._sc.sleep_until(self._sc.now() + half, free) and free()
                 # 바구니 위에서 멈췄으면 [복구]까지 바구니 공간을 비우지 않는다
                 resumed = placed or self._hold(run, arm, kind)
                 self._set_state(arm, STATE_IDLE)

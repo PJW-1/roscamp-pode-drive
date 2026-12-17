@@ -284,6 +284,40 @@ def test_an_item_held_at_the_pause_ends_up_uncertain_after_resume(harness, tmp_p
                       and not now(seen, "arm_left").holding, 5.0)
 
 
+@pytest.mark.parametrize("key, reason", [("PAUSED", ""), ("ERROR", "CANCELED")])
+def test_a_stop_at_the_last_moment_of_placing_is_not_counted_as_placed(harness, tmp_path,
+                                                                       key, reason):
+    cell = cell_in_test(harness, tmp_path)
+    node = cell.node
+    sleep_until, pressed = node._sc.sleep_until, []
+
+    def press_at_the_end(deadline, alive):
+        done = sleep_until(deadline, alive)
+        if done and not pressed and node._state["arm_left"] == "PLACING":
+            pressed.append(key)  # 마지막 상태 확인과 다 놓음 사이에 들어온 강제 입력
+            node._on_force("arm_left", "STATE", key, "")
+        return done
+
+    node._sc.sleep_until = press_at_the_end
+    handle, _ = cell.send(A=1)
+    assert handle.accepted
+    if key == "PAUSED":
+        assert wait_until(lambda: node._holding["arm_left"], 5.0)
+        assert set_pause(cell.probe, "arm_left", False, "p1").accepted
+    result = fill_result(handle)
+    assert (result.success, result.reason) == (False, reason)
+    assert result.placed == [] and counts(result.uncertain) == {"A": 1}
+
+
+def test_the_hidden_kind_is_read_once_per_goal(harness, tmp_path):
+    cell = cell_in_test(harness, tmp_path, stock={"arm_left": {"mentos": 2, "A": 2},
+                                                  "arm_right": {"C": 3}})
+    views = iter([{}, {"arm_left": "mentos"}])  # 첫 조회 바로 뒤에 강제 입력이 들어왔다
+    cell.node._hidden = lambda: next(views)
+    result, _ = cell.fill(A=1, mentos=1)
+    assert result.success is True and counts(result.placed) == {"A": 1, "mentos": 1}
+
+
 def test_canceling_a_paused_fill_ends_the_goal_and_the_arm_stays_paused(harness, tmp_path):
     cell = cell_in_test(harness, tmp_path, arm=SLOW)
     seen = arm_states(cell)
