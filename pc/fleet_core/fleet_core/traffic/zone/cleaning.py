@@ -714,6 +714,11 @@ class Cleaning(CleanAvoid):
                 leg = self._line_leg(m, job, k)
                 if leg is None or self._clean_off_floor(leg):
                     continue
+                if self._avoid_transit(m, job, k, leg) is not None:
+                    # 물체를 돌아가는 줄은 맨 앞에 왔을 때 _clean_line이 보낸다
+                    if not passed:
+                        return None
+                    continue
                 leg, why = self._clean_admit(m, leg)
             if why:
                 passed.append((k, why))
@@ -1240,6 +1245,8 @@ class Cleaning(CleanAvoid):
             if (self._standing(m, other)
                     and _path_gap((other.x, other.y), leg.points) <= p.clean_conflict_reach_m):
                 return f"{other.name} stands near"
+            if self._idle_parked(other):
+                continue  # 주차해 서 있는 로봇은 위의 자리 검사로만 본다(곧 지날 띠가 없다)
             strip = self._clean_strip(other)
             if other.name == leaving:
                 # 비켜 주는 로봇은 달려도 그 지금 자리 옆으로 지나지 않는다(hold의 stands near와 같은 거리).
@@ -1318,6 +1325,8 @@ class Cleaning(CleanAvoid):
                 strip = self._clean_strip(other)
                 if wanted:
                     met, why = other, f"{other.name} waits for {wanted} it holds"
+                elif self._idle_parked(other):
+                    continue
                 elif not moving and _path_gap(here, strip) <= self._predict_reach():
                     met, why = other, f"stands in {other.name}'s next {p.clean_predict_s:g} s"
                 elif moving and self._ways_meet(self._clean_rest(m, job), strip,

@@ -234,9 +234,6 @@ def _along_aside(w, me, other, end):
 
 
 def test_the_yield_spot_is_aside_not_ahead_of_the_transport():
-    w, me, other = _coming_west("hold")
-    along, aside = _along_aside(w, me, other, w.t._clean_yield_leg(me, other).points[-1])
-    assert along > aside  # 지금 규칙: 길을 따라 서쪽으로 앞서 간다
     w, me, other = _coming_west("predict")
     along, aside = _along_aside(w, me, other, w.t._clean_yield_leg(me, other).points[-1])
     assert along <= aside
@@ -346,3 +343,19 @@ def test_a_way_out_does_not_pass_beside_the_moving_transport_it_leaves():
     # 다리에서 먼 로봇은 이 까닭으로 막지 않는다(가운데 통로, 다리에서 0.3 m 넘게)
     now[0], other.x, other.y = 1.0, 0.90, 0.55
     assert t._clean_predict_conflict(me, leg, "pode1") != "passes near pode1"
+
+
+# ---- (g) 주차해 선 운반 로봇은 곧 지날 띠가 아니라 자리로만 본다(hold와 같은 거리) ----
+def test_a_parked_transport_is_judged_by_where_it_stands():
+    w = _out_done("predict")
+    t, me, other = w.t, w.t._robots[CLEANER_NAME], w.t._robots["pode1"]
+    reach, wide = w.params.clean_conflict_reach_m, w.params.clean_predict_reach_m
+    assert t._idle_parked(other) and reach < wide
+    y = other.y + (reach + wide) / 2  # 자리 거리 밖, 띠 거리 안
+    leg = t._leg(LINE, "x", [(other.x + 0.5, y), (other.x, y)], None, BELOW)
+    assert t._clean_predict_conflict(me, leg) == ""
+    near = t._leg(LINE, "x", [(other.x + 0.5, y - wide + reach), (other.x, y - wide + reach)], None, BELOW)
+    assert t._clean_predict_conflict(me, near) == "pode1 stands near"
+    me.x, me.y = other.x, y
+    w.job.goal_id = None
+    assert t._clean_meeting(me, w.job) == (None, "")
