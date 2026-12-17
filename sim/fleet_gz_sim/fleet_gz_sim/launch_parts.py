@@ -95,6 +95,9 @@ def _rviz_config(ns: str) -> str:
     return str(out)
 
 
+LATTICE_ID = "LatticeOnBlock"  # pode_nav_config pode_nav_params.py의 같은 이름(시험이 견준다)
+
+
 # 시뮬 AMCL(sim_amcl 인자). real(기본)이면 실물 nav2_params.yaml의 AMCL 블록을 그대로 쓴다.
 # laser_max_range(실물 100.0)도 남기지 않는다: AMCL은 scan의 range_max(시뮬 라이다 12.0)와
 # 이 값 가운데 작은 것을 쓰므로 시뮬에서도 옛 값과 같은 12.0이다.

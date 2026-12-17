@@ -269,11 +269,12 @@ def _points(path) -> list:
 
 # ---- 여러 로봇을 한 프로세스에 ----
 def make_fleet(robots: list, keep: bool = True, use_sim_time: bool = False,
-               context=None, timed: bool = False) -> list:
+               context=None, timed: bool = False, block_planner: str = "") -> list:
     return [PlanKeep(namespace=f"/{name}", context=context, use_global_arguments=False,
                      parameter_overrides=[Parameter("keep", value=keep),
                                           Parameter("use_sim_time", value=use_sim_time),
-                                          Parameter("timed", value=timed)])
+                                          Parameter("timed", value=timed),
+                                          Parameter("block_planner", value=block_planner)])
             for name in robots]
 
 
