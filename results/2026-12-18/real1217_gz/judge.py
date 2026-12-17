@@ -102,6 +102,8 @@ def clearance(track, body, rects):
 def dense(track, step=0.02):
     """표본 사이를 step(s)마다 이은 자세. 시각을 step의 배수에 맞춰 로봇끼리 같은 때를 견준다."""
     out, k = [], 0
+    if len(track) < 2:
+        return out
     for n in range(math.ceil(track[0][0] / step), math.floor(track[-1][0] / step) + 1):
         t = n * step
         while k + 2 < len(track) and track[k + 1][0] < t:
