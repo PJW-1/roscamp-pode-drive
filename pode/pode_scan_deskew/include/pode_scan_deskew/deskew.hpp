@@ -71,9 +71,11 @@ private:
 // 한 바퀴가 이보다 길게 찍혔다고 적힌 스캔은 시각이 틀린 것이라 여기까지만 편다
 constexpr double kMaxSpanS = 0.15;
 
-// 빔 i가 찍힌 시각(스캔 시각부터, ns). 번호가 큰 빔이 먼저 찍힌다
+// 빔 i가 찍힌 시각(스캔 시각부터, ns). 번호가 큰 빔이 먼저 찍힌다.
+// 찍는 동안 시계가 뒤로 가면 time_increment가 음수로 온다: 그때는 펴지 않는다
 inline int64_t beamOffset(size_t i, size_t n, double time_increment)
 {
+  if (!(time_increment > 0.0)) {return 0;}
   const double step = std::min(time_increment, kMaxSpanS / static_cast<double>(std::max<size_t>(n, 2) - 1));
   return static_cast<int64_t>(std::llround(1e9 * step * static_cast<double>(n - 1 - i)));
 }

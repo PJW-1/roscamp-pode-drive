@@ -85,6 +85,7 @@ TEST(Deskew, HighBeamsAreTakenFirst)
   EXPECT_EQ(beamOffset(kN - 1, kN, kStep), 0);
   EXPECT_EQ(beamOffset(0, kN, kStep), 100'000'000);
   EXPECT_EQ(beamOffset(0, kN, 10 * kStep), 150'000'000);  // 시각이 이상한 스캔
+  EXPECT_EQ(beamOffset(0, kN, -kStep), 0);  // 찍는 동안 시계가 뒤로 갔다
 }
 
 TEST(PoseHistory, InterpolatesAcrossThePiBorder)

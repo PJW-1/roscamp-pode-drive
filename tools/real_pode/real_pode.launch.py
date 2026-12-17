@@ -27,6 +27,7 @@ from launch.launch_description_sources import (
 from launch.substitutions import (
     AndSubstitution,
     Command,
+    IfElseSubstitution,
     LaunchConfiguration,
     NotSubstitution,
     PathJoinSubstitution,
@@ -281,7 +282,8 @@ def generate_launch_description():
             arg("ekf"), NotSubstitution(arg("joint_state_publisher"))))),
         # ---- 스캔 번짐 펴기(기본 끔) ----
         Node(package="pode_scan_deskew", executable="scan_deskew", name="scan_deskew",
-             namespace=ns, output="screen", condition=IfCondition(arg("scan_deskew"))),
+             namespace=ns, output="screen", condition=IfCondition(arg("scan_deskew")),
+             remappings=[("tf", IfElseSubstitution(arg("ekf"), "tf_wheel", "tf"))]),
         # ---- cmd_vel 감시 ----
         ExecuteProcess(cmd=["python3", str(HERE / "cmd_watchdog.py"), ["/", ns, "/cmd_vel"]],
                        name="cmd_watchdog", output="screen",

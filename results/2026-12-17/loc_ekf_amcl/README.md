@@ -194,10 +194,11 @@ python3 sweep.py <자료> ../../../results/2026-12-17/loc_ekf_amcl/sets3.json ou
 ROS_DOMAIN_ID=86 python3 ekf.py run <자료>/bags/fix1_pode1 pode1 <자료>/ekf/fix1_pode1.npz
 python3 ekf.py score <자료> <자료>/ekf fix1_pode1 fix1_pode2
 python3 odom_lag.py <자료> <자료>/ekf fix1_pode1 fix1_pode2
-# 스캔 펴기: sets9.json의 <자료>를 실제 경로로 바꾼 뒤 sweep.py에 넣는다(pode_scan_deskew를 빌드하고 source한 뒤)
+# 스캔 펴기(pode_scan_deskew를 빌드하고 source한 뒤). run은 bag 6개를 하나씩, sets.json은 sets9.json의 <자료>를 실제 경로로 바꾼 것
 ROS_DOMAIN_ID=86 python3 deskew.py run <자료>/bags/na6_pode1 pode1 <자료>/flat/na6_pode1.npz
-python3 deskew.py check <자료> <자료>/flat na6_pode1
-python3 deskew.py judge ../../../results/2026-12-17/loc_ekf_amcl/deskew_node.json 끔 노드
+python3 deskew.py check <자료> <자료>/flat na3_pode2 na4_pode2 na5_pode2 na6_pode2 na6_pode1 s8_pode2
+python3 sweep.py <자료> sets.json out.json na3_pode2 na4_pode2 na5_pode2 na6_pode2 na6_pode1 s8_pode2
+python3 deskew.py judge out.json 끔 노드
 python3 -m pytest test_loc_score.py
 ```
 

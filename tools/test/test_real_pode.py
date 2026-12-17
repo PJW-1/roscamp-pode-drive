@@ -1870,6 +1870,9 @@ def test_scan_deskew_moves_the_lidar_only_when_on(on):
              and _on(a, ctx)]
     assert [_s(ctx, a.dst) for a in moved] == (["scan_raw"] if on == "true" else [])
     assert len(nodes) == (1 if on == "true" else 0)
+    for ekf, want in (("false", "tf"), ("true", "tf_wheel")):  # EKF를 켜도 바퀴 TF로 편다
+        ctx.launch_configurations["ekf"] = ekf
+        assert [_remaps(n, ctx) for n in nodes] == [[("tf", want)]] * len(nodes)
 
 
 def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):

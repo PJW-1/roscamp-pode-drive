@@ -142,6 +142,9 @@ def judge(path, off, on):
     import score as sc
     r = json.loads(Path(path).read_text())
     A, B = r[off], r[on]
+    counts = {b: (len(A.get(b, [])), len(B.get(b, []))) for b in A.keys() | B.keys()}
+    if len({n for c in counts.values() for n in c}) != 1:  # 재생이 하나라도 빠지면 시작이 다른 것끼리 짝지어진다
+        raise SystemExit(f"되풀이 수가 다르다(끔, 켬): {counts}")
     print("| bag | 코너 뒤 방향 오차 끔 → 켬 (도) | 차이 ± 표준오차 | 자리 오차 끔 → 켬 (cm) | 차이 ± 표준오차 | 위치 잃음 끔 · 켬 |\n|---|---|---|---|---|---|")
     total = {"corner_at": [], "piece_at": []}
     lost = [sum(int(x["lost"]) for b in R for x in R[b]) for R in (A, B)]
