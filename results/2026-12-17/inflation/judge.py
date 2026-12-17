@@ -187,7 +187,7 @@ def draw(rows, picks, out):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    plt.rcParams["font.family"] = ["NanumGothic", "Noto Sans CJK KR", "DejaVu Sans"]
+    plt.rcParams["font.family"] = ["Noto Sans CJK JP", "DejaVu Sans"]
     color = {"base": "black", "c3_025": "tab:blue", "c5_025": "tab:cyan", "c3_030": "tab:red",
              "c5_030": "tab:orange"}
     by = {f"{d['run']}:{d['n']}": d for d in rows}

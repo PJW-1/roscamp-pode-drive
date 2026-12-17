@@ -17,7 +17,7 @@
 | `LOCAL_INFLATION` | 비움 | 파일 값(3.0, 0.15) 그대로 |
 | | `<기울기>,<반지름>` | local costmap `inflation_layer`의 `cost_scaling_factor` · `inflation_radius` 두 키만 덮는다. 예: `100,0.0875` |
 | `GLOBAL_INFLATION` | 비움 | 파일 값(15.0, 0.15) 그대로 |
-| | `<기울기>,<반지름>` | global costmap `inflation_layer`의 `cost_scaling_factor` · `inflation_radius` 두 키만 덮는다. 예: `3,0.25`. 바뀌는 곳은 홀 Nav2 goal 구간뿐이다(통로는 관제 고정 경로) |
+| | `<기울기>,<반지름>` | global costmap `inflation_layer`의 `cost_scaling_factor` · `inflation_radius` 두 키만 덮는다. 예: `3,0.25`. 바뀌는 곳은 홀 Nav2 goal 구간뿐이다(통로는 관제 고정 경로). 재생 시험에서 합격한 값은 아직 없다(`results/2026-12-17/inflation`) |
 
 ```bash
 NAV_CTL=a3g start.sh pode1 0.12 0.10 1.5708

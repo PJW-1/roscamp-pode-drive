@@ -114,7 +114,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `NAV_CTL` (로봇) | `a3g` | `rpp` | 운반 로봇 controller. `rpp` · `a3g` · `a3h1` · `tb`만(`tb`는 `pode_turn_band` 빌드가 있어야) |
 | `NAV_PLANNER` (로봇) | 비움(NavFn) | `smac2d` | 운반 로봇 planner. `navfn` · `smac2d`만 |
 | `LOCAL_INFLATION` (로봇) | 비움(지금 값) | `100,0.0875` | local costmap `cost_scaling_factor,inflation_radius` |
-| `GLOBAL_INFLATION` (로봇) | 비움(지금 값 15,0.15) | `3,0.25` | global costmap `cost_scaling_factor,inflation_radius`(반지름 ≥ 0.066 m). 홀 Nav2 goal 구간만 바뀐다 |
+| `GLOBAL_INFLATION` (로봇) | 비움(지금 값 15,0.15) | `3,0.25` | global costmap `cost_scaling_factor,inflation_radius`(반지름 ≥ 0.066 m). 홀 Nav2 goal 구간만 바뀐다. 재생 시험에서 합격한 값은 아직 없다(`results/2026-12-17/inflation`) |
 | `AISLE_FIRST` (로봇) | `0` (12-16 na6 설정) | `1` (A3g Gazebo 20판 통과, results/2026-12-14/aisle_first_demo) | 운반 로봇 `start.sh`의 통로 먼저 스위치. 로봇에 `pode_aisle_first`가 빌드돼 있어야 하고, 없으면 로봇 `start.sh`가 띄우지 않고 1로 끝난다. `1`일 때만 운반 로봇 명령 앞에 `AISLE_FIRST=1`을 붙이고 청소 로봇에는 붙이지 않는다(`CLEANER_NAV=1`이어도). `0` · `1` 말고는 아무 로봇도 켜기 전에 거절. 로봇 `start.sh`가 이 변수를 쓰지 않으면 `1`일 때 아무 로봇도 켜지 않는다 |
 | `KEEP_TIMED` (로봇) | `1` (12-16) | `0` · 비움 | 길 유지 시간 조건(D24, `pode/pode_plan_keep/README.md`). 운반 로봇에 붙고, 길 유지를 끈 청소 로봇에는 붙이지 않는다. bag 재생 `results/2026-12-16/keeper_timed_s8`, 실물 na6 길 바뀜 0번(`results/2026-12-16/real_1216`) |
 | `PLAN_FAIL_RETRY` (로봇) | `1` (12-16) | `0` · 비움 | 운반 로봇 `start.sh`의 길 만들기 실패 재시도 스위치. `1`일 때만 운반 로봇 명령 앞에 붙이고 청소 로봇에는 붙이지 않는다. 헤드리스와 bag 재생으로 확인했고(`results/2026-12-16/plan_fail_retry`), 실물 na6에서는 켰지만 쓰인 적이 없다(`results/2026-12-16/real_1216`) |
