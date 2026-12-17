@@ -204,8 +204,10 @@ fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> b
 - 요청 줄: HTTP 요청마다 로거 `service_bridge.http`가 한 줄을 남깁니다. 읽기는 `GET /api/snapshot 200 3.2ms`, 쓰기(`POST` · `PUT` · `PATCH` · `DELETE`)는 `POST /api/admin/commands/manual_ship 202 12.3ms key=<Idempotency-Key>`입니다. 키가 UUID가 아니거나 없으면 `key=-`. 처리 중 예외가 나면 상태 500으로 한 줄을 남깁니다. uvicorn 기본 접속 로그는 끕니다(WebSocket은 이 줄에 없음).
 - ROS 쪽 줄(`ReportCommand APPLIED …` 등)은 이 파일이 아니라 `~/.ros/log`에 있습니다. 두 파일은 요청 번호(`Idempotency-Key` = `request_id`)로 잇습니다.
   ```bash
-  grep <uuid> ~/iponic_logs/bridge/bridge.log ~/.ros/log/latest/*.log
+  grep <uuid> ~/iponic_logs/bridge/bridge.log* $(ls -t ~/.ros/log/python*_*.log | head -5)
   ```
+  `~/.ros/log/latest`는 `ros2 launch` 실행 폴더라서, `python -m service_bridge.main`으로 띄운 브리지의 rclpy 줄은 `~/.ros/log/python_<pid>_<ms>.log`에 남습니다. `bridge.log`는 오늘 치뿐이고 지난 날은 `bridge.log.YYYY-MM-DD`이므로 `bridge.log*`로 함께 찾습니다.
+- 같은 PC에서 브리지를 둘 띄우면 둘째에는 따로 `IPONIC_BRIDGE_LOG_DIR`을 줍니다. 둘이 같은 `bridge.log`를 쓰면 자정 파일 교체 때 한쪽 기록이 사라질 수 있습니다.
 
 ## 작업 모드 (로드맵 #9)
 
