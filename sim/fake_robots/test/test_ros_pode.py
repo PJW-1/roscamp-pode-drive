@@ -533,17 +533,27 @@ def test_a_dock_stops_too(harness, tmp_path):
 
 
 def test_no_heartbeat_gets_through_a_comm_loss(harness, tmp_path):
+    lost_at = 1.5
     p = start(harness, tmp_path, heartbeat_timeout_s=BEAT_TIMEOUT_S, robots=SLOW, faults=[
-        {"at_s": 1.5, "robot": "pode1", "type": "comm_loss", "duration_s": 60.0}])
+        {"at_s": lost_at, "robot": "pode1", "type": "comm_loss", "duration_s": 60.0}])
+    robot = harness.nodes[0]
     truth = watch_truth(p)
     beat(p)
     assert wait_until(lambda: p.states, 5.0)
     assert p.goal("O_Q").accepted
-    assert wait_until(lambda: time.monotonic() - p.states[-1][0] > 0.2, 5.0), "state kept coming"
-    time.sleep(BEAT_TIMEOUT_S + 0.5)
+    assert wait_until(lambda: robot._active is not None, 2.0)
+    # 끊긴 동안에는 결과도 나오지 않으므로 정지를 정한 때를 로봇에서 바로 본다.
+    # 보고가 끊긴 때부터 정한 시간을 재면, 이 프로세스가 잠깐 멈췄을 때 정지보다 먼저 볼 수 있다
+    goal = robot._active
+    assert wait_until(goal.done.is_set, lost_at + BEAT_TIMEOUT_S + 3.0), "it never stopped"
+    took = robot._sc.now() - lost_at
+    stopped = (robot._motion.x, robot._motion.y)
+    assert goal.reason == MoveTo.Result.REASON_HEARTBEAT_LOST
+    assert 0.0 < took <= BEAT_TIMEOUT_S + 1.0, took
+    assert wait_until(lambda: truth[-1][1:] == stopped, 2.0), "it kept going"
     mark = time.monotonic()
     assert wait_until(lambda: truth[-1][0] > mark + 0.3, 3.0)
-    assert len({(x, y) for when, x, y in truth if when >= mark}) == 1, "it kept going"
+    assert {(x, y) for when, x, y in truth if when >= mark} == {stopped}, "it kept going"
 
 
 def test_a_robot_with_nothing_to_do_does_not_mind_the_silence(harness, tmp_path):
