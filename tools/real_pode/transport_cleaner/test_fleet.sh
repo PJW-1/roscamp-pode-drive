@@ -81,7 +81,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u ETA_PROFILE -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u ETA_PROFILE -u FAKE_ARMS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -193,6 +193,16 @@ go nokey DOCK_EXIT_REPLAN=true
 check "원본에 dock_exit_replan 키가 없으면 DOCK_EXIT_REPLAN=true 거절" "$(refused nokey && grep -q 'dock_exit_replan 키가 없다' <<< "$O" && echo 0 || echo 1)"
 go nokey
 check "키가 없는 원본도 DOCK_EXIT_REPLAN이 비면 그대로 돈다(rc $rc)" "$(started && ! grep -q '^dock_exit_replan' "$P" && echo 0 || echo 1)"
+
+# 3b-2. KEEPOUT_BACKOUT
+go plain
+check "KEEPOUT_BACKOUT이 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
+  "$(started && [ "$(key keepout_backout)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && ! grep -q 'keepout_backout' <<< "$O" && echo 0 || echo 1)"
+go plain KEEPOUT_BACKOUT=true
+check "KEEPOUT_BACKOUT=true를 쓰고 바뀐 줄은 둘(rc $rc)" \
+  "$(started && [ "$(key keepout_backout)" = true ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && grep -q 'keepout_backout=true' <<< "$O" && echo 0 || echo 1)"
+go plain KEEPOUT_BACKOUT=1
+check "KEEPOUT_BACKOUT=1 거절" "$(refused plain && echo 0 || echo 1)"
 
 # 3c. CLEAN_AVOID(청소 줄 위 물건 돌아가기, 사용자 12-13 23:45 월요일 켬)
 grep -q '^clean_avoid: false' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_avoid: false가 없다"; exit 1; }

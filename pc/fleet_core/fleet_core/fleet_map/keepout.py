@@ -59,6 +59,17 @@ def keepout_openings(site, pad: float = BODY_HALF_WIDTH_M) -> list[tuple]:
     return [rect for _, rect in dock_openings(site, pad)]
 
 
+# ---- 자리가 마스크의 닫힌 칸인지 ----
+def in_keepout(site, x: float, y: float, pad: float = BODY_HALF_WIDTH_M) -> bool:
+    if any(inside(rect, x, y) for rect in getattr(site, "keepout_extra", ())):
+        return True
+    opened = dock_openings(site, pad)
+    return any(
+        any(inside((x0 - pad, y0 - pad, x1 + pad, y1 + pad), x, y) for x0, y0, x1, y1 in zone.rects)
+        and not any(zid == zone.id and inside(rect, x, y) for zid, rect in opened)
+        for zone in site.zones.values() if zone.kind != SHARED)
+
+
 def _leaving(rect, start, end) -> tuple[float, float]:
     t = 1.0
     for lo, hi, a, b in ((rect[0], rect[2], start[0], end[0]),
