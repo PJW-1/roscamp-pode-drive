@@ -1,4 +1,4 @@
-// ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · postRunMode · getCommand ·
+// ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · postRunMode · postEstop · getCommand ·
 //      postOutbound · getAvailable · postSystemMode · cancelSystemMode · postTest · getSnapshot · reloadSnapshot · close) ----
 import { SCENES } from "./demo_scenes.js";
 
@@ -51,6 +51,11 @@ export function createDemo({ view, scene }, clock = realClock) {
     async postCommand(command, body, key) {
       if (!def.postCommand) return { status: 404, body: { code: "UNKNOWN_COMMAND", message: "열지 않은 명령", detail: null } };
       return def.postCommand(ctx, command, body, key);
+    },
+    // 비상정지 누름: 장면에 맡김. 장면에 없으면 200
+    async postEstop(url) {
+      if (!def.postEstop) return { status: 200 };
+      return def.postEstop(ctx, url);
     },
     // 작업 모드: 장면에 맡김. 장면에 없으면 404
     async postRunMode(body, key) {

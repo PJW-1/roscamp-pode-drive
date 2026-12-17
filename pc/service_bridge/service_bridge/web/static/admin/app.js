@@ -2,7 +2,7 @@
 import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
   ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT,
-  TEST_SCREEN_TEXT, TEST_ERROR_TEXT, forceValueText, forceKeyText } from "../common/words.js";
+  TEST_SCREEN_TEXT, TEST_ERROR_TEXT, forceValueText, forceKeyText, ESTOP_TEXT } from "../common/words.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
@@ -11,7 +11,8 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   closeView, outboundAllowed, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
-  testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "./state.js";
+  testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy,
+  estopPanel, startRelease, estopReleaseRequest, releaseResultText, estopPressText, runModeNote, ESTOP_KEY } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -896,6 +897,77 @@ function renderClose() {
 }
 
 // ---- 그리기 ----
+// 운반 건 카드 한 장: 주문 진행 칸과 비상조치 판이 같이 씀(버튼 · 확인 창도 같은 commandBox)
+function tripCardEl(c) {
+  const card = h("div", "tcard");
+  card.dataset.status = c.statusText;
+  const title = h("div", "t-title", c.headText);
+  // 상태 글이 이미 "보류"이므로 사유만 덧붙임 (holdText "보류 · 팔 장애" → "팔 장애")
+  const holdWhy = c.holdText ? c.holdText.replace(/^보류( · )?/, "") : "";
+  if (holdWhy) title.append(h("span", "t-hold", ` · ${holdWhy}`));
+  // 오른쪽 글: 담기 일시 중지 사유(인식 오류 등) · 팔 상태 모름
+  if (c.sideText) title.append(h("span", "t-side", c.sideText));
+  card.append(title);
+  card.append(h("div", "t-no", c.tripId || c.orderId));
+  // 담기 일시 중지는 로봇이 머리 글에 있으므로 빼고 "담음 n"을 붙임
+  const paused = c.placedText !== null;
+  const sub = [paused ? null : c.robotId, c.itemsText, c.placedText].filter(Boolean).join(" · ");
+  if (sub) card.append(h("div", "t-sub", sub));
+  if (c.tripId) {
+    const where = paused ? "" : ` · ${c.robotId || "로봇 없음"}`;
+    const why = c.sideText ? ` · ${c.sideText}` : "";
+    const cmd = commandBox(c.tripId, "trip", c.status, `운반 건 ${c.tripId}${where} · ${c.headText}${why}`, c);
+    if (cmd) card.append(cmd);
+  }
+  return card;
+}
+
+// ---- 비상정지 (ES-05): 판단은 state.js(estopPanel 등), 여기는 그리기 ----
+let estopPress = null;   // 마지막 [비상정지] 누름 결과 {text, tone}
+async function onEstopClick() {
+  if (!source) return;
+  const url = s.estopUrl;
+  const res = url ? await source.postEstop(url) : { status: 0 };
+  estopPress = estopPressText(url, res.status);
+  render();
+}
+async function onEstopReleaseClick() {
+  const p = estopPanel(s);
+  if (!source || accountId === null || !p || !p.release.enabled) return;
+  if (!estopReleaseRequest(s, (text) => window.confirm(text))) return;
+  const requestId = makeUuid(globalThis.crypto);
+  s = startRelease(s, requestId);
+  render();
+  const res = await source.postCommand("estop_release", { account_id: accountId }, requestId);
+  s = applyCommandReply(s, ESTOP_KEY, res.status, res.body);
+  render();
+  if (res.status === 202) setTimeout(() => checkCommand(ESTOP_KEY, requestId), COMMAND_WAIT_MS);
+}
+function renderEstop() {
+  $("estop-msg").hidden = !estopPress;
+  $("estop-msg").textContent = estopPress ? estopPress.text : "";
+  $("estop-msg").className = "mode " + (estopPress ? estopPress.tone : "");
+  const rel = releaseResultText(s);
+  $("estop-release-msg").hidden = rel === null;
+  $("estop-release-msg").textContent = rel || "";
+  $("estop-notice").hidden = !s.estopNotice;
+  $("estop-notice").textContent = s.estopNotice ? ESTOP_TEXT.released : "";
+  const p = estopPanel(s);
+  $("estop-box").hidden = p === null;
+  if (!p) return;
+  $("estop-head").textContent = p.head;
+  $("estop-robots").replaceChildren(...p.robots.map(r => {
+    const li = h("li", r.tone, [r.robotId, r.text, r.lock].filter(Boolean).join(" · "));
+    if (r.note) li.append(h("div", "r-sub", r.note));
+    return li;
+  }));
+  $("estop-robots-note").textContent = p.robotsNote;
+  $("estop-trips").replaceChildren(...p.trips.map(tripCardEl));
+  $("estop-release").textContent = ESTOP_TEXT.releaseLabel;
+  $("estop-release").disabled = !p.release.enabled || accountId === null;
+  $("estop-release-note").textContent = p.release.note || "";
+}
+
 function render() {
   $("conn").className = "conn " + connTone;
   $("conn-text").textContent = connText;
@@ -918,10 +990,8 @@ function render() {
   $("run-mode-badge").hidden = !gotState || rmBadge === null;
   $("run-mode-badge-text").textContent = rmBadge ? rmBadge.text : "";
   $("run-mode-badge").className = "mode " + (rmBadge ? rmBadge.tone : "warn");
-  // 계정이 없으면 버튼이 꺼진 까닭을 보임(명령 버튼과 같은 안내). 보내기 오류가 있으면 그것을 먼저
-  const rmNote = rmb && rmb.disabled ? rmb.note   // 마감 중이면 그 안내가 낡은 오류보다 먼저
-    : s.runModeError ? `${s.runModeError} 다시 누르세요.`
-    : (gotState && accountId === null ? "주소에 ?account=번호를 붙여 주세요" : "");
+  // 버튼 안내 · 보내기 오류 · 계정 안내의 차례와 글은 state.js가 정함
+  const rmNote = runModeNote(s, { gotState, accountId });
   $("run-mode-error").hidden = !rmNote;
   $("run-mode-error").textContent = rmNote;
 
@@ -946,27 +1016,7 @@ function render() {
     head.append(h("span", null, title), h("span", "c-n", ` ${cols[key].length}`));
     col.append(head);
     for (const c of cols[key]) {
-      const status = c.statusText;
-      const card = h("div", "tcard");
-      card.dataset.status = status;
-      const title = h("div", "t-title", c.headText);
-      // 상태 글이 이미 "보류"이므로 사유만 덧붙임 (holdText "보류 · 팔 장애" → "팔 장애")
-      const holdWhy = c.holdText ? c.holdText.replace(/^보류( · )?/, "") : "";
-      if (holdWhy) title.append(h("span", "t-hold", ` · ${holdWhy}`));
-      // 오른쪽 글: 담기 일시 중지 사유(인식 오류 등) · 팔 상태 모름
-      if (c.sideText) title.append(h("span", "t-side", c.sideText));
-      card.append(title);
-      card.append(h("div", "t-no", c.tripId || c.orderId));
-      // 담기 일시 중지는 로봇이 머리 글에 있으므로 빼고 "담음 n"을 붙임
-      const paused = c.placedText !== null;
-      const sub = [paused ? null : c.robotId, c.itemsText, c.placedText].filter(Boolean).join(" · ");
-      if (sub) card.append(h("div", "t-sub", sub));
-      if (c.tripId) {
-        const where = paused ? "" : ` · ${c.robotId || "로봇 없음"}`;
-        const why = c.sideText ? ` · ${c.sideText}` : "";
-        const cmd = commandBox(c.tripId, "trip", c.status, `운반 건 ${c.tripId}${where} · ${c.headText}${why}`, c);
-        if (cmd) card.append(cmd);
-      }
+      const card = tripCardEl(c);
       col.append(card);
     }
     box.append(col);
@@ -983,6 +1033,7 @@ function render() {
     al.append(e);
   }
 
+  renderEstop();
   renderModeSwitch();
   renderTest();
   refreshTest();     // 확인 창이 열려 있으면 새 로봇 줄로 지금 값을 다시 셈
@@ -1019,6 +1070,8 @@ render();
 $("dlg-check").onchange = refreshDialog;
 $("dlg-send").onclick = sendCommand;
 $("run-mode").onclick = onRunModeClick;
+$("estop").onclick = onEstopClick;
+$("estop-release").onclick = onEstopReleaseClick;
 $("dlg-cancel").onclick = closeConfirm;
 $("dlg").addEventListener("cancel", () => { dlg = null; });   // Esc
 $("stock-out").textContent = OUTBOUND_TEXT.stockButton;

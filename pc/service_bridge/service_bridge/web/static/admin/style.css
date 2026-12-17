@@ -181,3 +181,17 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 #tf-send { background: var(--stop); border-color: #ef4444; color: #fff; font-weight: 700; }
 #tf-send:disabled { opacity: .45; cursor: not-allowed; }
 #tf-value, #tf-value-pick, #tf-key { height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+
+/* ---- 비상조치 판 (ES-05): 마감 칸 꼴에 빨간 줄 ---- */
+.estop-panel { border-left: 4px solid var(--red); }
+.estop-head { font-weight: 700; color: var(--red); }
+.estop-robots li { margin: 2px 0; }
+.estop-robots .bad { color: var(--red); }
+.estop-trips { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.estop-trips:empty { display: none; }
+#estop-release { border-color: #ef4444; font-weight: 700; }
+#estop-notice { margin-bottom: 12px; }
+
+/* ---- 지도 자리 (TT-123 예약) ---- */
+.map-box { min-height: 120px; margin-bottom: 28px; border: 1px dashed var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.map-wait { margin: 0; color: var(--sub); font-size: 13px; }
