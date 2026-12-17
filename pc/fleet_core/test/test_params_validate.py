@@ -47,6 +47,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # ETA 시간 계획(12-16): 없으면 끔
                                   "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
                                   "clean_hold_eta", "clean_hold_eta_s",
+                                  # 남이 쥔 지점 먼저 지나가기(12-17): 없으면 끔
+                                  "clean_pass_held", "pass_margin_s",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
                                   "clean_edge_corner_radius_m", "dock_exit_replan",
