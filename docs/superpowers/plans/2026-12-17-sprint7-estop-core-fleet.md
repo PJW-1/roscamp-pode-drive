@@ -12,9 +12,15 @@
 
 **기준 커밋:** 처음 기준은 `dev`의 `98aba33`(PR #82 시험 모드 병합), **지금 기준은 `6220897`**(아래 v0.3). 코드 내용은 `cbc8583`과 같아 줄 번호를 그대로 쓴다(#73 contract 1.10 포함). 읽을 때는 `git -C /home/ane/dev_ws/roscamp-work show 98aba33:<경로>`.
 
-**브랜치:** `feat/e-stop-core-fleet`. 작업 위치는 worktree `/home/ane/dev_ws/roscamp-work` 하나(빌드 링크 `~/iponic_ws/src/roscamp-repo-2`가 이곳을 가리킴). `origin/dev`에서 만들고, 마감 보완 PR 1이 먼저 병합됐으면 그 위. **리뷰:** 박정욱 님(fleet 파일 주인), `ci-ros` 라벨은 사용자가 붙임.
+**브랜치:** `feat/e-stop-core-fleet`. 작업 위치는 worktree `/home/ane/dev_ws/roscamp-work` 하나(빌드 링크 `~/iponic_ws/src/roscamp-repo-2`가 이곳을 가리킴). `origin/dev`에서 만들고, 마감 보완 PR 1이 먼저 병합됐으면 그 위. **리뷰:** 박정욱 님(fleet 파일 주인). `ci-ros` 라벨은 붙이지 않음(12-17 사용자, ROS CI 빌드 시간 초과 우려) — ROS 시험은 PR 전에 로컬에서 돌려 결과를 PR 본문에 적음.
 
-**계획 판:** v0.3 (12-17 밤, 구현 전 설계 검토 반영 — 판 기록은 문서 끝)
+**계획 판:** v0.4 (12-17 밤, 문서 · 계획 검토(검토자 3명 · Codex) 반영 — 판 기록은 문서 끝)
+
+**v0.4 (12-17 밤 사용자 "세 가지 모두 진행"):** Task 1은 v0.3대로 끝남(`5846fec`). 아래를 더함(계획 판단 P13 ~ P16 넷, 시험은 각 Task Step 1).
+- Task 2: 늦은 담기 결과는 결과를 잃을 때 옮긴 진행 수를 **대체**함(지금 C-02 격리 길도 함께 고침, P13). 교환 `ESTOP` 결과 뒤 `ArmFailedCmd` 0을 시험으로 고정(Task 1 검토).
+- Task 4: 청소 로봇의 결과 잃음(`on_goal_lost` → `_clean_lost`)도 셈 제외(P16).
+- Task 7: 전환 리셋은 받은 편지함 한 묶음을 다 처리한 뒤에만 판정(같은 묶음에서 `SystemMode`가 `EStop(true)`보다 먼저여도 정지가 먼저 반영, P14). 해제 뒤 늦은 판 여러 장은 새 장치 없이 시험 하나와 한계로(P15).
+- 머리 · Task 10: `ci-ros` 라벨은 붙이지 않음(12-17 사용자). ROS 시험은 로컬에서 돌려 PR 본문에.
 
 **v0.3 범위와 기준 (12-17 밤 사용자 결정 "추천안대로"):**
 - 기준 코드는 `origin/dev` `6220897`(#79 Pode 비상정지 · #81 Pode 강제 입력 · 청소 로봇 작업 묶음 포함). 주문 코어 · 팔 · 매니저 · fleet 노드 · 교통 층 `calls.py` · `base.py` · `redock.py` · `api.py`는 `98aba33` 뒤 바뀌지 않아 줄 번호가 맞다. `results.py` · `progress.py` · `cleaning.py` · `watch.py` · `drive.py`는 바뀌었으니 Task 4에서 다시 확인(검토 기록 `참고사항/스프린트_7회차/검토_TT-120_ES-09_fleet_비상정지_2026-12-17.md` 2장).
@@ -107,6 +113,7 @@
     - `ArmFillPaused` · `ArmFillResumed`: 무시. `ArmFillProgress`는 보통 길.
     - 그다음 `_judge_estop`.
   - `on_arm_report` 머리: 격리 검사(:368) 다음에 `if rec.estop_caught or _estop_result(report)`. `_estop_result(report)` = 사유 `ESTOP`인 `ArmFillResult` · `ArmSwapResult`. 결과가 fleet의 정지보다 먼저 오면(Review Focus 4) 그 로봇에 `estop_caught = True`를 두고 이 길로.
+  - **(v0.4, P13) 늦은 담기 결과는 옮긴 진행 수를 대체:** `_remember_lost`가 `_lost[goal_id]`에 그 순간의 `dict(rec.order.progress)`(그 목표의 마지막 진행 누적)를 함께 적음. 늦은 `FILL` 결과의 `placed`는 그 목표 몫 전체(지금 코어의 해석, `orchestrator.py:102-104` 주석 "결과 · 재시작 보고의 placed는 그 목표 몫 전체를 다시 실어 오므로". 액션 파일은 피드백 `placed`만 "누적"이라 적고 결과는 "확인된 담은 수"라 적음)이고 그 진행 수는 뒤이은 `ArmFault`(:468-471)나 `_judge_estop` · `_judge_isolated`가 이미 `placed`로 옮겼으므로, 더할 때 품목마다 `late - moved`를 더하고 합이 0 밑으로 내려가지 않게 함. 격리 길(지금 `_on_late` :597-601, C-02)과 정지 길(`_DetachedHold`) 둘 다. `uncertain`은 진행 수와 겹치지 않아 그대로 더함. `_lost.values()`를 `(robot, oid, bound)`로 견주는 곳(:625 등)은 새 칸에 맞춤.
   - `_on_late`(:581) 머리: 꺼낸 `_lost` 줄의 주문 id가 `_detached`에 있고 사유가 `HOLD_ESTOP`이면(결정 2, P11):
     - `FILL`: `placed`를 `h.placed`에, `uncertain`을 `h.uncertain`에 더함. `h.pending`이 비었으면 `ReportOrderCmd(oid, robot, HELD, h.placed, remaining, "estop late arm result", HOLD_ESTOP)`로 DB 수량을 고침(같은 상태 보고는 수량만 고치고 이력 줄 없음, `service_bridge/core/reports.py:115-135`). 버튼 보고를 기다리는 중이면 고치지 않음.
     - `SWAP`: 출고하지 않음(`took_full`이어도).
@@ -124,11 +131,12 @@
   - `test_on_estop_paused_fill_drops_and_holds`: `ArmFillPaused`로 `asked == ASK_PAUSED` → `on_estop()` → `ArmDropCmd(isolated=True)` 하나 + `HELD(ESTOP)` 한 번.
   - `test_on_estop_converts_arm_fault_hold`: `fault_while_filling`으로 `_holds` ARM_FAULT(`asked == ""` 단언) → 사유만 `ESTOP`인 `HELD` 한 번, `_holds`에서 빠짐, `rec.held == ""`.
   - `test_on_estop_waits_for_fill_answer`: `filling()` 뒤 `asked == ASK_FILL` · `ArmFillCmd`가 나갔음을 단언 → `on_estop()` → 보고 0 → `ArmFillResult(reason="ESTOP", placed={"A": 2}, uncertain={"B": 1})` → `HELD(ESTOP)` 한 번, `placed["A"] == 2`, `ArmFailedCmd` · `ArmFillCmd` 0.
-  - `test_on_estop_waits_for_swap_answer`: `at_outbound()` 뒤 `step` 한 번 더 → `asked == ASK_SWAP` · `ArmSwapCmd` 단언 → `on_estop()` → 보고 0 → `ArmSwapResult(took_full=True, reason="ESTOP")` → `HELD(ESTOP)` 한 번, `SHIPPED` · `PARTIAL` 0.
+  - `test_on_estop_waits_for_swap_answer`: `at_outbound()` 뒤 `step` 한 번 더 → `asked == ASK_SWAP` · `ArmSwapCmd` 단언 → `on_estop()` → 보고 0 → `ArmSwapResult(took_full=True, reason="ESTOP")` → `HELD(ESTOP)` 한 번, `SHIPPED` · `PARTIAL` 0, `ArmFailedCmd` 0(v0.4: 팔 작업 층은 교환 `ESTOP` 뒤에도 `r.last`를 남겨 두므로 주문 쪽이 보내면 재시도가 됨, Task 1 검토).
   - `test_estop_result_before_estop_signal`: `on_estop()` 없이 `ArmFillResult(reason="ESTOP")`(시작 `asked == ASK_FILL` 단언)가 먼저 옴 → `ARM_FAULT` 보류 0, `ArmFailedCmd` 0, `HELD(ESTOP)` 한 번. 이어 `on_estop()` → 보고 0(합계 한 번). 교환(`ArmSwapResult(took_full=True, reason="ESTOP")`)도 같고 `SHIPPED` · `PARTIAL` 0.
   - `test_late_normal_swap_after_release_does_not_ship`(Critical 2, P6 확장): `asked == ASK_SWAP` → `on_estop()` → `on_estop_block(False)` → `on_order_board("PAUSE")` → `on_order_board("RUN")` → `ArmSwapResult(took_full=True, put_empty_done=True)`(사유 없음) → `SHIPPED` · `PARTIAL` 0, `HELD(ESTOP)` 한 번, `ArmResetCmd` · `ReleaseCmd` 0, `basket == NONE`.
   - `test_arm_lost_after_release_is_estop_not_arm_fault`(Critical 2): `asked == ASK_FILL` → `on_estop()` → `on_estop_block(False)` → `ArmLost` 다음 `ArmFault`(같은 차례, `arm/jobs.py:487-494` `_give_up`의 순서) → `HELD` 사유 `ESTOP` 한 번, `ARM_FAULT` 보고 0, `rec.held == ""`.
-  - `test_on_estop_arm_result_lost`(설계 10장 이름): `asked == ASK_FILL`(진행 `{"A": 1}`) → `on_estop()` → `ArmLost` · `ArmFault` → `HELD(ESTOP)`, `placed == {"A": 1}`, `FillCmd` · `SwapCmd` · 출고 보고 0 → 같은 goal의 `ArmLate(FILL, placed={"A": 1})` → `HELD(ESTOP)` 한 번 더(`placed["A"] == 2`), `ARM_LATE_RESULT` 한 번, 출고 0. 교환 쪽: `ArmLate(SWAP, took_full=True)` → 출고 0. 버튼 보고를 기다리는 보류(`pending`)면 다시 보고 0(대조). 실제 시간 초과 길은 Task 5.
+  - `test_on_estop_arm_result_lost`(설계 10장 이름): `asked == ASK_FILL`(진행 `{"A": 1}`) → `on_estop()` → `ArmLost` · `ArmFault` → `HELD(ESTOP)`, `placed == {"A": 1}`, `FillCmd` · `SwapCmd` · 출고 보고 0 → 같은 goal의 `ArmLate(FILL, placed={"A": 1})` → `HELD(ESTOP)` 한 번 더(v0.4: `placed["A"] == 1` — 늦은 결과의 1은 이미 옮긴 진행 1과 같은 누적. 늦은 결과가 `{"A": 2}`이면 `== 2`), `ARM_LATE_RESULT` 한 번, 출고 0. 교환 쪽: `ArmLate(SWAP, took_full=True)` → 출고 0. 버튼 보고를 기다리는 보류(`pending`)면 다시 보고 0(대조). 실제 시간 초과 길은 Task 5.
+  - `test_isolated_late_fill_replaces_moved_progress`(v0.4, P13, 기존 C-02 길): 격리된 로봇, 진행 `{"A": 1}` → `ArmLost` · `ArmFault` → 늦은 `ArmLate(FILL, placed={"A": 1})` → `b.placed["A"] == 1`(지금 코드는 2). 늦은 결과 `{"A": 3}`이면 3, `{"A": 0}`이면 0. 품목 둘(진행 `{"A": 1, "B": 2}`, 늦은 결과 `{"A": 1, "B": 3}` → A 1 · B 3)과 `uncertain`이 그대로 더해짐도 함께. 기존 시험이 더하기 값을 고정하고 있으면 이 판정으로 고침.
   - `test_on_estop_leaves_isolated_parked_received_manual`: 격리 Pode의 주문, `_parked` 주문, 접수됨 주문, 수동 출고 대기 Pode → 보고 0, 격리 Pode는 격리 판단 그대로.
   - `test_estop_gate_withdraws_calls_and_arrival_does_not_bind`(Important 6): 접수됨 주문 + 빈 바구니 Pode → 열린 호출 `DispatchCmd`가 나갔음을 단언 → `on_dispatch_gate({GATE_ESTOP})` → `CancelDispatchCmd` → 거둔 호출의 도착 `on_dispatch_result(old_goal, True, "r1")` → `ORDER_BOUND` · `ASSIGNED` 0, `ReleaseCmd` 하나(`:308-313`). 이어 `step` 여러 번에도 `DispatchCmd` 0. 게이트를 비우고 `on_estop_block(False)` 뒤에야 새 호출 · 도착에 묶임.
   - `test_estop_block_step_sends_nothing`: `on_estop_block(True)`(값 모름) → 묶인 주문 · 출고 대기 · 빈 바구니 Pode에서 `step`이 `ArmFillCmd` · `ArmSwapCmd` · `DispatchCmd` 0, 보류 보고 0(값 모름은 보류로 바꾸지 않음). `on_estop_block(False)` 뒤 다시 냄.
@@ -172,7 +180,7 @@
 - Modify: `pc/fleet_core/fleet_core/traffic/zone/base.py` (`_dispatch_open` :62 옆에 `_estop_hold = False`)
 - Modify: `pc/fleet_core/fleet_core/traffic/zone/calls.py` (`set_dispatch_open` :66 옆에 `set_estop_hold`, `on_dispatch` :97-115, `tick_pick`의 `_redirect` 조건 :158-159, eligibility :166-172)
 - Modify: mode_wait를 보는 자리 전부 — `git grep -n "mode_wait" pc/fleet_core/fleet_core/traffic/zone`로 목록을 뽑아 각 자리에 `or self._estop_hold`(`98aba33` 기준 `drive.py:32` · `:128`, `move_orders.py:116`, `cleaning.py:904` · `:1406` · `:1618`). `watch.py:148` `_to_parking`은 step을 거치지 않고 goal을 내므로 따로 막음.
-- Modify: `pc/fleet_core/fleet_core/traffic/zone/results.py` (`on_move_result` :40, `on_retreat_result` :59, `on_dock_result` :81-89, `on_goal_rejected` :106, `_settle_lost` :156, `_move_failed` :300)
+- Modify: `pc/fleet_core/fleet_core/traffic/zone/results.py` (`on_move_result` :40, `on_retreat_result` :59, `on_dock_result` :81-89, `on_goal_rejected` :106, `_settle_lost` :156, `_move_failed` :300, v0.4: `on_goal_lost` :146)
 - Modify: `pc/fleet_core/fleet_core/traffic/zone/redock.py` (`_dock_failed` :23)
 - Modify: `pc/fleet_core/fleet_core/traffic/zone/progress.py` (COMM_LOST 분기 :65 뒤)
 - Modify: `pc/fleet_core/fleet_core/traffic/api.py` (Protocol에 `set_estop_hold`, docstring)
@@ -190,6 +198,7 @@
   - 입구 셋: `on_move_result` · `on_retreat_result`는 첫 줄에서 `reason == RESULT_ESTOP`이면 `_estop_result`로 끝냄 — 청소 `_clean_result`(:43 · :61), 이동 갱신 `_old_goal_result`(:45) · `_order_result`(:51), 결과 모름 `_past_unknown`(:48 · :64)보다 먼저. `on_goal_rejected`는 첫 줄에서 `_estop_excused(m)`이면 `_estop_result`로 끝냄 — 청소 `_clean_rejected`(:108) · `_update_unclear`(:111)보다 먼저. `on_dock_result`는 `_active`(:83) 다음, `_past_unknown`(:84) 앞에서 `not success and _estop_excused(m)`이면 `_clear_goal(m)`만.
   - 실패 처리 셋(다른 길로 들어오는 것까지 막음): `_move_failed`(:300) · `_dock_failed`(redock :23) · `_settle_lost`(:156, 결과 모름 기한의 `_fail(ROBOT_TIMEOUT)` 포함) 머리에서 `_estop_excused(m)`이면 `_forget_goal(m)` 뒤 돌아감. `_judge_arrival`의 `NOT_AT_TARGET`도 `_move_failed`를 거치므로 함께 막힘.
 - 정지에 걸린 Dock 목표(규칙 6): `stop=True`가 goal을 지우므로 정지 중 · 해제 뒤 늦게 온 실패는 `_active`(:34)가 버림. 따로 "정지에 걸린 목표" 집합을 두지 않음(P3). **한계:** Dock 실패가 fleet의 `true`와 로봇 상태 `ESTOP`보다 모두 먼저 오면 그때는 정지 근거가 없어 `DOCK_FAILED`로 셈(설계 7장 규칙 6 가설의 한계, PR 본문에 적음).
+- **(v0.4, P16)** `on_goal_lost`(:146) 첫 줄: 청소 로봇 갈래(`_clean_lost` :148 → `cleaning.py:1928`. 활성 집 칸 Dock이면 `_settle_lost`를 거치지 않고 실패를 셈, :1832-1837)보다 먼저 `_estop_excused(m)`이면 청소 쪽 goal만 잊고 돌아감.
 - progress: `elif m.health.comm == COMM_LOST:` 뒤에 `elif state == ROBOT_ESTOP:` — 위치만 받고 추적 · 막힘 감시 · 청소 보고는 하지 않음.
 
 - [ ] **Step 1: 실패하는 시험** (`test_zone_estop.py`, `TROUBLE = ("GOAL_STALLED", "GOAL_RETRY", "GOAL_FAILED", "ROBOT_ISOLATED")`은 `test_mode_wait.py`에서 가져옴. 시험마다 시작 때 실제 활성 goal id(`m.goal.id`가 나간 명령의 `goal_id`와 같음) · 단계를 먼저 단언)
@@ -208,6 +217,7 @@
   - `test_estop_state_progress_quiet`: 상태 `ESTOP`인 로봇에 막힘 감시 · `GOAL_STALLED` 0, 위치는 갱신.
   - `test_remove_during_estop_not_refused`(설계 4-3 가설, Minor 1, Q3): 실제 `MoveOrder` goal과 피드백(`on_move_feedback`)을 넣은 뒤 통신 끊김으로 `_hold_base`(order_answers :249-255)가 `base_until`을 앞으로 두게 함(`m.base_until > now` 단언) → 정지. (가) 로봇이 다시 이어져 상태 `ESTOP`을 보고 → [치움](`confirm_clear`) 판단이 무엇인지 고정. 설계 가설은 "받음". (나) 보고 없이(끊긴 채) → `clear_moving`으로 거절이 맞음(대조). 매니저 쪽에서 받으면 `on_robot_removed`가 불리는지(주문 코어 보고로)도 확인. (가)가 거절되면 멈추고 보고(Q3).
   - `test_traffic_api.py`: 매니저가 부르는 `set_estop_hold`가 `TrafficApi`에 있음(기존 검사가 자동으로 잡는지 확인, 아니면 한 줄).
+  - `test_cleaner_lost_during_estop_not_counted`(v0.4, P16): 청소 로봇이 집 칸 Dock 중 로봇 상태 `ESTOP` → `on_goal_lost`(결과 잃음) → 그 뒤 `set_estop_hold(True, stop=True)` → 청소 실패 · 미룸 셈 0, `CLEAN_*` 경고 0. 정지 근거 없이 온 잃음은 지금처럼 셈(대조).
 - [ ] **Step 2:** `PYTHONPATH=pc/fleet_core python -m pytest pc/fleet_core/test/test_zone_estop.py pc/fleet_core/test/test_traffic_api.py -q` → 실패.
 - [ ] **Step 3: 구현** 위 Interfaces. `on_run_mode` STOP(:84)은 바꾸지 않음(통신 끊긴 로봇만 취소하는 지금 규칙은 모드 정지용).
 - [ ] **Step 4:** 통과. `test_mode_wait.py` · `test_zone_failures.py` · `test_zone_result_lost.py` · `test_zone_goal_life.py` · `test_zone_recovery.py` · `test_zone_basket_check.py` · `test_zone_cleaning.py`도 통과. 그다음 `pc/fleet_core/test` 전체 한 번.
@@ -315,15 +325,16 @@
   세는 판 = 주문 코어가 받아들였고 이번 전환에서 쓸 수 있는(`board_usable`, 전환 중이면 이번 central 동기화 뒤) 판, 해제 뒤에 이 콜백으로 새로 받은 것만(보관한 판을 다시 읽지 않음), 해제 뒤 첫 판은 버림(P9). 운영 상태는 `adapters.order_board_mode(msg)`(= `msg.run_mode`).
 - `_reset_for_switch`(:595-628)에 `self._estop.forget_pause()` 한 줄(R2-10). `GATE_ESTOP`은 지우지 않음(규칙 5).
 - 전환 리셋 대기(Critical 2): `_switch_can_reset() -> bool` = `self._reports.idle() and not self.core.switch_waits()`. `_start_mode_switch`(:589)의 `self._reports.idle()`과 `_step_mode_switch`(:633)의 `self._reports.idle()`을 이것으로 바꿈. 기다리는 동안 `switch_waits()`의 까닭을 INFO 로그로 한 번. 경고 사건은 지금처럼 `MODE_SWITCH_INCOMPLETE "report queue not empty"` 하나(`mode_switch.py:92`).
+- **(v0.4, P14)** 리셋 판정은 받은 편지함 한 묶음을 다 처리한 뒤에만 함. `_start_mode_switch`는 전환 시작만 적고, 리셋 · Hello는 `_step_mode_switch`가 그 틱의 입력을 모두 처리한 뒤 `_switch_can_reset()`으로 판정. 그래서 같은 묶음에서 `SystemMode`가 `EStop(true)`보다 먼저 있어도 정지가 먼저 반영됨. 묶음 경계를 넘어 정지가 리셋 뒤에 오면 그 정지는 리셋된 주문을 잡지 않음(정상).
 - `_step_mode_switch` :644: `not self.core.dispatch_gate` → `not (self.core.dispatch_gate - {GATE_ESTOP})`(R2-04). 배정은 닫힌 채.
 
 - [ ] **Step 1: 실패하는 시험** (시험마다 정지 전에 실제로 goal이 나갔고 움직이던 것을 먼저 단언)
   - `test_switch_completes_during_estop`(설계 10장 이름, `test_mode_switch_node.py`): 전환 시작 → `EStop(active=true)` → 전환 조건이 갖춰짐 → `MODE_SWITCHED`가 해제 **전에** 나옴, `core.dispatch_gate`에 `GATE_ESTOP`이 남음, 새 goal 0.
   - `test_switch_waits_for_other_gates_during_estop`(Important 6): 위와 같되 `GATE_RECOVERY`가 남음 → `MODE_SWITCHED` 0. 되살리기가 들어가면 그때 나옴.
   - `test_estop_gate_survives_switch`(설계 10장 이름, `test_mode_switch_node.py`): STOP → RELEASE → 출발 모드 판(첫 판 · PAUSE) → 전환(리셋) → 도착 모드 판 RUN → 막음 유지(`GATE_ESTOP` 남음). 도착 판 PAUSE → RUN에서 풂.
-  - `test_switch_reset_waits_for_estop_decision`(Critical 2): 담기 goal이 팔 답을 기다리는 중 → 받은 편지함에 `EStop(true)`와 새 `SystemMode`를 함께 넣고 틱 한 번 → `reset_orders`(spy) 0, `HELD` 보고 아직 0 → 팔 결과(사유 `ESTOP`) → 다음 틱 `HELD(ESTOP)`이 보고 대기열에 들어가 옛 epoch로 나감 → 답 승인 → 리셋 · Hello → 되살리기 → `MODE_SWITCHED`, `GATE_ESTOP` 남음. `FLEET_RESTART` 보류 · `ASSIGNED → RECEIVED`로 바뀐 건 0.
+  - `test_switch_reset_waits_for_estop_decision`(Critical 2, v0.4 P14: 받은 편지함 순서 `EStop(true)` → `SystemMode`와 `SystemMode` → `EStop(true)` 두 가지로 매개변수): 담기 goal이 팔 답을 기다리는 중 → 받은 편지함에 `EStop(true)`와 새 `SystemMode`를 함께 넣고 틱 한 번 → `reset_orders`(spy) 0, `HELD` 보고 아직 0 → 팔 결과(사유 `ESTOP`) → 다음 틱 `HELD(ESTOP)`이 보고 대기열에 들어가 옛 epoch로 나감 → 답 승인 → 리셋 · Hello → 되살리기 → `MODE_SWITCHED`, `GATE_ESTOP` 남음. `FLEET_RESTART` 보류 · `ASSIGNED → RECEIVED`로 바뀐 건 0.
   - `test_release_then_run_late_swap_not_shipped`(Critical 2): 교환 goal이 팔 답을 기다림 → STOP → RELEASE → 판 둘(PAUSE) → RUN(풂) → 교환 보통 성공(`took_full=True`) → `SHIPPED` · `PARTIAL` 보고 0, `HELD(ESTOP)` 한 번.
-  - `test_board_counting_rules`(Important 1, 매개변수): (가) 해제 전에 받은 PAUSE 판이 마지막 · 해제 뒤 새 판 없음 → 해제 뒤 RUN 판 둘에도 풀지 않음(보관 판을 다시 세지 않음), (나) 전환 중 이번 central 동기화 전에 받은 PAUSE 판(`board_usable` 거짓) → 세지 않음, (다) 해제 뒤 RUN 판만 되풀이 → 막음 유지, (라) 해제 → 첫 판 → PAUSE → RUN → `GATE_ESTOP` 빠지고 goal이 나감, (마) 해제 직후 첫 판이 PAUSE(늦게 온 판으로 침) → 그다음 RUN → 막음 유지, (바) 주문 코어가 거절한 판은 세지 않음.
+  - `test_board_counting_rules`(Important 1, 매개변수): (가) 해제 전에 받은 PAUSE 판이 마지막 · 해제 뒤 새 판 없음 → 해제 뒤 RUN 판 둘에도 풀지 않음(보관 판을 다시 세지 않음), (나) 전환 중 이번 central 동기화 전에 받은 PAUSE 판(`board_usable` 거짓) → 세지 않음, (다) 해제 뒤 RUN 판만 되풀이 → 막음 유지, (라) 해제 → 첫 판 → PAUSE → RUN → `GATE_ESTOP` 빠지고 goal이 나감, (마) 해제 직후 첫 판이 PAUSE(늦게 온 판으로 침) → 그다음 RUN → 막음 유지, (마′, v0.4 P15) 해제 뒤 늦은 판 셋(RUN · PAUSE · PAUSE, 정지 중 [작업 중지]를 누른 경우) → 막음 유지, 그 뒤 새 RUN → 풂, (바) 주문 코어가 거절한 판은 세지 않음.
   - `test_goal_made_then_stop_in_one_batch`(Critical 1): 로봇 상태 메시지(대기 자리로 비키는 `_to_parking`을 일으킴)와 `EStop(true)`를 같은 받은 편지함 묶음에 넣고 틱 한 번 → 그 로봇 move 액션 `send_goal_async` 0.
   - `test_sent_then_stop_then_late_accept_cancels`(Critical 1): goal을 보냈고 수락 전(GoalTracker pending) → STOP → 늦게 수락 → 그 handle의 `cancel_goal_async`가 한 번 불림(`goal_tracker.py:38-42` `accepted`).
   - `test_arm_goal_blocked_at_dispatch`(Critical 1): 팔 모드가 이미 맞아 `_arm_goal_or_hold`가 바로 보낼 담기 goal → 값 모름에서 `_dispatch`에 들어옴 → fill 액션 `send_goal_async` 0, 코어에 사유 `ESTOP` 결과가 감.
@@ -387,16 +398,16 @@
 - [ ] fleet_manager 시험 전체(ROS, 도메인 77).
 - [ ] `python tools/ci/check_contract.py` 심각 0. 바뀐 py 파일 ruff.
 - [ ] `cd ~/iponic_ws && colcon build --packages-select fleet_core fleet_manager`(symlink 없이). `tools/ci/run_ros_local.sh`로 ros 작업을 로컬에서 한 번(`docs/CI_안내.md`).
-- [ ] `ci-ros` 실행 결과(사용자가 라벨을 붙인 뒤): 통과 · 실패와 실행 링크를 PR 본문에 적음. `ci-ros`에는 `fleet_manager` · `fake_robots`가 들고 `fleet_gz_sim`은 빠짐(`ci.yml:217` 이하).
+- [ ] (v0.4) `ci-ros` 라벨은 붙이지 않음(12-17 사용자). ROS 시험(`fleet_manager` · `fake_robots` 관련)은 PR 전에 로컬에서 돌려 통과 · 건너뜀 수를 PR 본문에 적음. GitHub CI는 changes · lint · pytest만 봄.
 - [ ] Gazebo 따로(`ci-ros`가 보지 않음): `colcon test --packages-select fleet_gz_sim` 한 번 + 대역을 고른 gz 시나리오 하나(`feat/e-stop-node` 인자, Task 0에서 적은 이름). `test_launch_wiring.py` · `test_launch_dock_wait.py`는 구성 객체만 보므로(fleet이 멈춰도 통과) 그것만으로 완료로 치지 않음. 로봇 `estop_required`를 켠 실행에서 `wait_ready`가 보는 IDLE 전에 발행기가 떠 있는지는 다른 PR: `feat/e-stop-node`.
 - [ ] S(RQ-F11): `tools/sim/run_scenarios.sh`(`pc.launch.py`를 부름)를 대역을 골라 돌려 기존 시나리오 전부 통과. 대역 없이 돌리면 규칙 2로 goal이 0이 되어 실패하는 것이 정상(결정 1). `feat/e-stop-node` 전이면 "S 미검증 — 대역 인자 없음".
 - [ ] M(RQ-F11, 조건부 — 다른 세션이 DB · ROS를 쓰지 않을 때, 사용자에게 먼저 물음). 활성 배포 전이면 **격리된 시험 DB에서만**(결정 3). 가짜 Pode 3대 + 진짜 브리지 · central + 대역 또는 실제 estop 노드(하나만, 결정 1). 
   - 운반 중 [비상정지] → 세 대 goal 취소 · 새 goal 0 · `HELD(ESTOP)` → 정리 버튼 → [비상정지 해제] → PAUSE에서 goal 0 → [작업 시작] → 확인 대기 아닌 Pode부터.
   - 기록(Important 6): 누르기 전 1초 동안 각 Pode가 실제로 움직였음(`/fleet/robots` 위치 변화 0.01 m 넘음), 누른 시각(HTTP 받은 시각)부터 1초 안에 위치 변화 0.01 m 이하. `ros2 bag`으로 남김.
   - 이력 확인(Critical 4): 새 `HELD`와 `ARM_FAULT → ESTOP` 두 길을 각각 하나씩 만들어 `status_history`를 봄. 브리지 웹 PR 전이면 새 `HELD`는 `reason` NULL · `detail.reported_reason = ESTOP`, `ARM_FAULT → ESTOP`은 같은 상태 보고라 이력 줄이 생기지 않고 옛 사유가 남는 것이 예상(`service_bridge/core/reports.py:121-135` · `:197-209`). 둘 다 활성 배포를 막는 까닭으로 적음.
-- [ ] PR 본문 초안(push · PR은 사용자 확인 뒤, merge commit, `ci-ros` 라벨은 사용자가):
+- [ ] PR 본문 초안(push · PR은 사용자 확인 뒤, merge commit, `ci-ros` 라벨 없음 · 로컬 ROS 시험 결과를 본문에):
   - **병합 · 배포 조건:** `feat/e-stop-node` 뒤에 병합. 활성 배포는 es04(정상 · `_test` DB)와 `feat/e-stop-bridge-web` 뒤, 그 전 정지 시험은 격리된 시험 DB만. 실제 망(도메인 6)에는 estop 노드보다 먼저 배포하지 않음. 아래 순서 표.
-  - **Critical 시험 단언(리뷰 요청):** `test_goal_made_then_stop_sends_nothing` · `test_goal_made_then_stop_in_one_batch`의 전송 0, `test_sent_then_stop_then_late_accept_cancels`의 취소 한 번, `test_arrival_then_stop_and_stop_then_arrival`의 보류 한 번 · 새 배정 0, `test_late_normal_swap_after_release_does_not_ship` · `test_release_then_run_late_swap_not_shipped`의 출고 0, `test_arm_lost_after_release_is_estop_not_arm_fault`, `test_switch_reset_waits_for_estop_decision`의 리셋 순서, `test_estop_forgets_outbound_leg_and_dock`의 확인 대기 Pode goal 0, `test_estop_cancels_three_moving_robots`의 `TROUBLE` 0, Dock 넷과 한계 시험, `test_lost_fill_by_real_timeout`의 보고 두 번 · 출고 0, `test_release_pause_run_dispatches_unchecked_first`, `test_switch_completes_during_estop` · `test_switch_waits_for_other_gates_during_estop`, `test_estop_gate_survives_switch`, `test_board_counting_rules`, `test_reinstate_refused_with_estop_hold`의 양성 대조, `test_no_estop_value_no_goal`.
+  - **Critical 시험 단언(리뷰 요청):** `test_goal_made_then_stop_sends_nothing` · `test_goal_made_then_stop_in_one_batch`의 전송 0, `test_sent_then_stop_then_late_accept_cancels`의 취소 한 번, `test_arrival_then_stop_and_stop_then_arrival`의 보류 한 번 · 새 배정 0, `test_late_normal_swap_after_release_does_not_ship` · `test_release_then_run_late_swap_not_shipped`의 출고 0, `test_arm_lost_after_release_is_estop_not_arm_fault`, `test_switch_reset_waits_for_estop_decision`의 리셋 순서, `test_estop_forgets_outbound_leg_and_dock`의 확인 대기 Pode goal 0, `test_estop_cancels_three_moving_robots`의 `TROUBLE` 0, (v0.4) `test_isolated_late_fill_replaces_moved_progress`의 대체 수량 · `test_cleaner_lost_during_estop_not_counted`의 셈 0 · `test_switch_reset_waits_for_estop_decision` 두 순서, Dock 넷과 한계 시험, `test_lost_fill_by_real_timeout`의 보고 두 번 · 출고 0, `test_release_pause_run_dispatches_unchecked_first`, `test_switch_completes_during_estop` · `test_switch_waits_for_other_gates_during_estop`, `test_estop_gate_survives_switch`, `test_board_counting_rules`, `test_reinstate_refused_with_estop_hold`의 양성 대조, `test_no_estop_value_no_goal`.
   - **박정욱 님께 알릴 것(설계 12-2와 이번 판에서 새로 정한 판정):**
     - ① F-42 문구 두 줄(완료 판정에서만 `GATE_ESTOP` 뺌 · 전환 리셋이 막음을 풀지 않고 출발 판 PAUSE 관측만 버림).
     - ② R2-09 한 줄(`has_revived_hold`가 `ESTOP` 보류와 판단 전 Pode도 셈).
@@ -404,12 +415,15 @@
     - ④ 거절 순서(대상 → `ESTOP` → `NOT_TEST_MODE`, `resume_arm`은 대상(`NOT_FOUND`) → `ESTOP` → 앞 요청 `NOT_READY`, `force_input` `CLEAR`도 `ESTOP`).
     - ⑤ 정지 처리 때 아직 내보내지 않은 goal을 버림(매니저 `_drop_unsent_goals`), 노드 `_dispatch`도 막음 중 goal을 보내지 않음(로봇 goal은 `on_goal_not_sent`로 돌려 `GOAL_NOT_SENT` WARN 한 줄이 남음, P12).
     - ⑥ 정지 때 운반 Pode의 이동 · 도킹 단계를 `IDLE`로(목적지 · `docking_to` 지움, 쥔 점유는 둠, `AT_STATION` · `PARKED`는 그대로, P10).
-    - ⑦ `ESTOP` 결과 셈 제외 위치: 입구(`on_move_result` · `on_retreat_result` 첫 줄, `on_goal_rejected` 첫 줄, `on_dock_result`의 `_past_unknown` 앞)와 실패 처리(`_move_failed` · `_dock_failed` · `_settle_lost` 머리). 규칙 6은 "정지 때 goal을 지워 늦은 Dock 실패를 버림"(P3)으로 했고, Dock 실패가 정지 근거(fleet `true` · 로봇 상태 `ESTOP`)보다 모두 먼저 오면 셈(한계).
+    - ⑦ `ESTOP` 결과 셈 제외 위치: 입구(`on_move_result` · `on_retreat_result` 첫 줄, `on_goal_rejected` 첫 줄, `on_dock_result` 첫 줄, v0.3 청소 로봇 갈래보다 먼저, v0.4 `on_goal_lost` 첫 줄)와 실패 처리(`_move_failed` · `_dock_failed` · `_settle_lost` 머리). 규칙 6은 "정지 때 goal을 지워 늦은 Dock 실패를 버림"(P3)으로 했고, Dock 실패가 정지 근거(fleet `true` · 로봇 상태 `ESTOP`)보다 모두 먼저 오면 셈(한계).
     - ⑧ 모드 전환 리셋이 정지 판단(팔 답 대기)과 아직 내보내지 않은 주문 보고를 기다림(`switch_waits`, `_start_mode_switch` · `_step_mode_switch`의 대기열 조건).
     - ⑨ 해제 뒤 세는 주문판: 주문 코어가 받아들였고 `board_usable`인 판, 해제 뒤 첫 판은 버림, STOP도 PAUSE처럼 셈(P9).
     - ⑩ 정지에 걸린 Pode의 관리자 조작: [치움]은 `ESTOP` 보류로, 판단 전 운반 건 명령(`force_partial` · `abort_trip`) 거절, [수동 출고 완료] 거절.
     - ⑪ 해제 때 확인 대기 대상에 판단 전 Pode를 넣음.
     - ⑫ 값 모름(estop 노드 · 대역 없음) 동안 goal 0(규칙 2, 결정 1의 병합 조건).
+    - ⑬ (v0.4 P13) 늦은 담기 결과는 결과를 잃을 때 옮긴 진행 수를 대체(지금 C-02 격리 길의 더하기도 바꿈, 주문 코어 파일).
+    - ⑭ (v0.4 P14) 전환 리셋 판정을 받은 편지함 한 묶음 뒤로(`_start_mode_switch` · `_step_mode_switch`).
+    - ⑮ (v0.4 P15, 한계) 해제 뒤 늦은 옛 판 여러 장: 새 장치 없음. 전제는 central 한 발행자 · 신뢰 QoS 차례 전달과 #86의 정지 중 [작업 시작] 거절. #86 없이 켜면 이 전제가 깨짐.
 
 ## 설계 절 → Task 대응
 
@@ -469,6 +483,11 @@ RQ-F11 시험 표 U 줄은 8개이고(설계 10장의 "U 다섯 줄"은 v4 표�
 - **P11** 늦은 담기 결과의 수량은 `HELD(ESTOP)` 다시 보고로 DB에 반영(브리지는 같은 상태 보고면 수량만 고치고 사유가 같아 이력 줄을 쓰지 않음, `reports.py:115-135`). 그래야 화면 버튼(담은 수 0 · 1 이상)이 맞음. 버튼 보고를 기다리는 중이면 고치지 않고 WARN만.
 - **P12** 노드 `_dispatch` 막음에서 로봇 goal은 `on_goal_not_sent`로 돌려줌. `GOAL_NOT_SENT` WARN 문구("action server is not ready")가 맞지 않지만, 코어가 막음 중 goal을 낸 것은 버그라 드러나는 편이 나음. 새 사건 코드는 만들지 않음.
 
+- **P13 (v0.4, 사용자 12-17 "세 가지 모두 진행")** 늦은 담기 결과는 결과를 잃을 때 옮긴 진행 수를 대체함(Codex 문서 검토 1). `FillBasket`의 진행 · 결과 수는 같은 목표의 누적이라, 옮긴 진행 수에 결과를 더하면 같은 상품을 두 번 셈. 지금 `dev`의 C-02 격리 길(`_on_late`)이 이미 더하고 있어 그 길도 함께 고침(주문 코어는 사용자 파일). 진행 수보다 작은 결과가 오면 결과(팔이 확정한 수)를 따름.
+- **P14 (v0.4)** 전환 리셋 판정을 받은 편지함 한 묶음 뒤로 옮김(Codex 문서 검토 4). 지금 노드는 받은 차례대로 처리해 `SystemMode` 콜백에서 바로 리셋할 수 있어, 같은 묶음의 `EStop(true)`가 정지 판단 전에 리셋을 놓칠 수 있음.
+- **P15 (v0.4)** 해제 뒤 늦은 옛 판 여러 장(Codex 문서 검토 5): 새 장치를 두지 않음. 판은 central 하나가 같은 토픽에 내고 신뢰 QoS라 낸 차례대로 오므로, 해제 뒤 늦게 오는 판은 해제 전에 낸 판뿐. 정지 중에는 브리지가 PAUSE를 쓰고 [작업 시작]을 거절하므로(#86 ES-04, 설계 4-2) 그 판들에 "PAUSE 뒤 RUN"이 생길 수 없음. 풂에 필요한 RUN은 해제 뒤 사람이 누른 것만 남음. **전제:** #86이 같이 켜져 있음(활성 배포 조건, 결정 3). 한계로 PR 본문에 적음.
+- **P16 (v0.4)** 청소 로봇의 결과 잃음도 셈 제외(Codex 문서 검토 6). `on_goal_lost` 첫 줄, Task 4의 다른 입구와 같은 판정.
+
 ## 열린 질문
 
 | # | 상황 | 제안 |
@@ -503,3 +522,4 @@ RQ-F11 시험 표 U 줄은 8개이고(설계 10장의 "U 다섯 줄"은 v4 표�
 | v0.2 (12-17 보탬) | 2026-12-17 | Q6 결정(사용자 "제안대로"): fleet은 담은 수 0 `ESTOP` 보류의 `force_ship`을 거절, 화면 숨김은 `feat/e-stop-bridge-web`. 판 그대로 |
 | v0.2 (12-17 보탬 2) | 2026-12-17 | Task 0에 `pode_fsm.launch.py`의 `estop_required` 선언 줄(`feat/e-stop-node` Task 6 검토에서 나옴) |
 | v0.3 | 2026-12-17 밤 | 구현 전 설계 검토(`참고사항/스프린트_7회차/검토_TT-120_ES-09_fleet_비상정지_2026-12-17.md`) 반영, 사용자 "추천안대로". 기준 `6220897`. Task 0 ~ 7 먼저(12-18 시험 5번), Task 8 · 9 · 10 일부는 시험 뒤. 12-18 시험판은 시험용 브랜치에 합쳐 시험 DB에서만. Task 0: `pode_fsm.launch.py` 줄은 #79로 끝남. Task 4: 청소 로봇 갈래보다 먼저 제외 판단(집 칸 Dock · 바로 서기 · routed), 시험 매개변수 셋 · 청소 goal 길 더함 |
+| v0.4 | 2026-12-17 밤 | 검토자 3명 · Codex의 문서 · 계획 검토 반영, 사용자 "세 가지 모두 진행". Task 2: 늦은 담기 결과는 옮긴 진행 수를 대체(P13, C-02 격리 길 포함), 교환 `ESTOP` 뒤 `ArmFailedCmd` 0 시험. Task 4: `on_goal_lost` 청소 로봇 갈래 셈 제외(P16). Task 7: 전환 리셋은 받은 편지함 묶음 뒤 판정(P14), 늦은 판 여러 장 시험(P15). 머리 · Task 10: `ci-ros` 라벨은 붙이지 않음, 로컬 ROS 시험 결과를 PR 본문에 |
