@@ -243,12 +243,15 @@ class CleanShare:
         """앞 띠에서 clean_reach_m 안의 지도 지점(만든 도크 앞 자리는 뺀다, 다리 만들기와 같은 고르기).
         leg를 주면 그 다리가 쥐던 갈림길(kind fork)도 넣는다: 갈림길은 넓은 줄에서도 지금처럼 보낼 때 쥐고,
         몸이 둘레에 들었다 나오면 놓는다(_clean_release, 꺼짐과 같다)."""
+        from .cleaning import private_nodes
         made = getattr(self.site, "front_only", frozenset())
-        r = self.params.clean_reach_m
-        forks = {n for n in (leg.nodes if leg is not None else ()) if self.site.nodes[n].kind == FORK}
+        r, listed = self.params.clean_reach_m, leg.nodes if leg is not None else ()
+        forks = {n for n in listed if self.site.nodes[n].kind == FORK}
+        # 쥘 수 없는 지점(W · O 등)은 다리가 이미 가진 것만 둔다: 멀어지는 다리에서 뺀 것(clean_private_leave)을 도로 넣지 않는다
+        out = {*made, *private_nodes(self.site)} - set(listed)
         return tuple(name for name in self.site.nodes
                      if name in forks
-                     or (name not in made and gap_to(self.site.node_pose(name), pts) <= r))
+                     or (name not in out and gap_to(self.site.node_pose(name), pts) <= r))
 
     def _share_extend(self, m, job, ahead) -> dict:
         """앞 띠가 새로 닿은 빈 지점을 쥔다. 남이 쥔 지점은 {쥔 로봇: 지점}으로 돌려준다(그 앞에서 선다).

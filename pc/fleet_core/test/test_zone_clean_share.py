@@ -385,3 +385,40 @@ def test_route_cost_adds_a_wait_for_edges_through_the_band():
 
 def t_pose(node):
     return load_fleet_map("v7").node_pose(node)
+
+
+# ---- 쥘 수 없는 지점(W · W_X · O · O_X)과 앞 띠: D15 (나)와 함께 켤 때 ----
+def _beside_o(t):
+    """청소 줄 4에서 O 쪽으로 3 cm 벗어난 자리(O에서 0.17 m, 쥐는 거리 0.18 안)와 줄 끝."""
+    ox, oy = t.site.node_pose("O")
+    return (ox, oy - 0.17), (0.5875, 0.6625)
+
+
+def test_a_wide_line_that_leaves_a_private_node_is_sent_when_both_switches_are_on():
+    t, me, _ = _traffic(clean_private_leave=True, clean_share_width_m=0.45)
+    start, end = _beside_o(t)
+    _put(t, "pode3", *start)
+    leg = t._leg(LINE, "clean_line_4", [start, end], None, 4)
+    assert t._share_leg(leg) and "O" not in leg.nodes
+    sent, why = t._clean_admit(me, leg)
+    assert why == "" and "O" not in sent.nodes
+
+
+def test_a_wide_line_toward_a_private_node_is_still_refused():
+    t, me, _ = _traffic(clean_private_leave=True)
+    start, end = _beside_o(t)
+    _put(t, "pode3", *end)
+    leg = t._leg(LINE, "clean_line_4", [end, start], None, 4)
+    assert "O" in leg.nodes and t._clean_off_floor(leg)
+
+
+@pytest.mark.parametrize("holder", ["", "pode1"])
+def test_the_band_ahead_never_takes_or_waits_for_a_private_node(holder):
+    t, me, other = _traffic(clean_share_width_m=0.45)
+    start, end = _beside_o(t)
+    if holder:
+        _put(t, "pode1", *t.site.node_pose("O"))
+        assert t.grants.force("pode1", [], ["O"])
+    job = _drive(t, me, [start, end], start)
+    assert t._share_extend(me, job, t._share_band(me, job)) == {}
+    assert t.grants.node_holder("O") == holder
