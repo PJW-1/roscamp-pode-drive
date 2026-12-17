@@ -174,6 +174,16 @@ export function createLive({ view, accountId }) {
         return { status: 0, body: null };
       }
     },
+    async getLedger(accountId, productId, before) {
+      try {
+        let q = `account_id=${encodeURIComponent(accountId)}&product_id=${encodeURIComponent(productId)}`;
+        if (before != null) q += `&before=${before}`;
+        const res = await fetch(apiUrl(`/api/admin/stock/ledger?${q}`));
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
     async getCommand(requestId) {
       try {
         const res = await fetch(apiUrl(`/api/admin/commands/${encodeURIComponent(requestId)}`));

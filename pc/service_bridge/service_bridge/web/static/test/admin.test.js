@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, ledgerHidden, ledgerCells, confirmCountsOf, outboundAllowed,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, ledgerHidden, ledgerCells, ledgerReply, ledgerVisible, confirmCountsOf, outboundAllowed,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -1694,4 +1694,26 @@ test("ledger: ledgerHidden", () => {
   eq(ledgerHidden({ close: { phase: "COUNTING" } }, true), true);
   eq(ledgerHidden({ close: { phase: "WAITING" } }, true), false);
   eq(ledgerHidden({ close: null }, false), true);
+});
+
+test("ledger: ledgerReply 늦은 답 버림", () => {
+  const lg = { productId: "P1", seq: 2, items: [], nextBefore: null, error: "", loading: true };
+  const body = { items: [{ a: 1 }, { a: 2 }, { a: 3 }], next_before: "X" };
+  eq(ledgerReply(lg, 1, 200, body), lg);
+  const r = ledgerReply(lg, 2, 200, body);
+  eq(r.items.length, 3); eq(r.nextBefore, "X"); eq(r.loading, false);
+  const e = ledgerReply(lg, 2, 503, null);
+  eq(e.error, LEDGER_TEXT.failed);
+});
+
+test("ledger: ledgerVisible", () => {
+  eq(["ADMIN", "DEV", null, "CUSTOMER"].map(role => ledgerVisible({ role })), [true, true, false, false]);
+});
+
+test("ledger: ledgerReply loading", () => {
+  const lg = { productId: "P1", seq: 1, items: [{ a: 1 }], nextBefore: "X", error: "", loading: true };
+  const f = ledgerReply(lg, 1, 503, null);
+  eq(f.loading, false); eq(f.items.length, 1); eq(f.error, LEDGER_TEXT.failed);
+  const ok2 = ledgerReply({ ...f, loading: true }, 1, 200, { items: [{ a: 2 }], next_before: null });
+  eq(ok2.error, ""); eq(ok2.items.length, 2); eq(ok2.nextBefore, null);
 });

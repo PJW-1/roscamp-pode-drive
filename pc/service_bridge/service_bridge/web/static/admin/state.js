@@ -1103,3 +1103,17 @@ export function ledgerCells(item, hidden, now) {
     item.close_id != null ? `마감 ${item.close_id}` : LEDGER_TEXT.none,
   ];
 }
+
+// 재고 이력 읽기 답: lg = {productId, seq, items, nextBefore, error, loading}. 늦은 답(seq가 다름)은 버림
+export function ledgerReply(lg, seq, status, body) {
+  if (seq !== lg.seq) return lg;
+  if (status === 200 && body) {
+    return { ...lg, loading: false, items: [...lg.items, ...(body.items || [])], nextBefore: body.next_before ?? null, error: "" };
+  }
+  return { ...lg, loading: false, error: LEDGER_TEXT.failed };
+}
+
+// 재고 이력 칸은 관리자 · 개발자 역할에게만 보임
+export function ledgerVisible(s) {
+  return s.role === "ADMIN" || s.role === "DEV";
+}
