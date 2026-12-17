@@ -99,6 +99,7 @@ pgrep -af "gz sim|ruby|component_container|pode_fsm_node|fleet_manager_node"   #
 | `result_dir` | `gz_result` | 결과 폴더(launch를 띄운 폴더 기준) |
 | `fleet_params_file` | 설치된 `fleet_params.yaml` | 관제 파라미터 |
 | `heartbeat_timeout_s` | `1.5` | `pode_fsm`의 heartbeat 끊김 판정 |
+| `estop_required` | `false` | `true`면 `pode_fsm`과 도킹 대역이 비상정지(`/safety/estop`)를 따른다. `active=false`를 받기 전에는 로봇이 `ESTOP`이라 관제도 뜨지 않으므로 estop 노드나 그 대역을 함께 띄운다 |
 | `nav_log_level` | `warn` | Nav2 로그 수준 |
 | `scan_filter` | `true` | 스캔 거르개(`pode_scan_filter`)를 띄우고 배치의 shared가 아닌 구역 사각형(경기장 벽에 닿은 변은 `wall_band_m`만큼 벽 너머까지)과 진열대 끝면마다 `wall_band_m`만큼 넓힌 작은 상자를 좁은 띠로 준다. `false`면 costmap이 원래 스캔을 읽는다(비교용) |
 | `wall_band_m` | `0.05` | 거르개가 벽·진열대에서 지우는 띠 폭(m). D2 측정에서 0.04는 도크 진입을 두 번 중 한 번 멈췄고 0.05는 세 번 지나갔다(`results/fixed_line_results.md`) |

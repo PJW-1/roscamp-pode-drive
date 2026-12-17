@@ -27,6 +27,9 @@ def generate_launch_description():
         DeclareLaunchArgument("heartbeat_timeout_s", default_value="1.5",
                               description="0이면 heartbeat가 끊겨도 서지 않는다"
                                           "(관제 없이 시험할 때)"),
+        DeclareLaunchArgument("estop_required", default_value="false",
+                              description="true면 비상정지(/safety/estop)를 따른다: active=false를"
+                                          " 받기 전까지 서고, estop 노드가 없으면 움직이지 않는다"),
         DeclareLaunchArgument("comm_loss_policy", default_value=FsmParams().comm_loss_policy,
                               description="order 모델에서 heartbeat가 끊기면: stop(바로 선다)"
                                           " 또는 base_end(받은 base 끝까지 가서 선다)"),
@@ -94,6 +97,8 @@ def generate_launch_description():
                                                value_type=bool),
                 "heartbeat_timeout_s": ParameterValue(
                     LaunchConfiguration("heartbeat_timeout_s"), value_type=float),
+                "estop_required": ParameterValue(
+                    LaunchConfiguration("estop_required"), value_type=bool),
                 "comm_loss_policy": ParameterValue(
                     LaunchConfiguration("comm_loss_policy"), value_type=str),
                 "through_controller_id": ParameterValue(

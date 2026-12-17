@@ -33,9 +33,10 @@ class _Slot:
 class GoalServers:
     def __init__(self, node, contract, robot_id: str, group, lock, fsm,
                  pose: Callable, run: Callable, alive: Callable[[], bool], no_motion=None,
-                 locked: Callable[[], bool] = lambda: True):
+                 locked: Callable[[], bool] = lambda: True,
+                 estopped: Callable[[], bool] = lambda: False):
         self._node, self._lock, self._fsm = node, lock, fsm
-        self._locked = locked
+        self._locked, self._estopped = locked, estopped
         self._nm = no_motion
         self._pose, self._run, self._alive = pose, run, alive
         self._slots: dict[bytes, _Slot] = {}
@@ -68,10 +69,11 @@ class GoalServers:
             callback_group=group)
 
     # ---- 락이 풀린 동안(손으로 옮기는 중) 움직이는 goal은 받지 않는다 ----
+    # 비상정지 중이면 락보다 먼저 본다: 받은 뒤 상태 기계가 바로 ESTOP으로 끝낸다
     def _on_goal(self, _request, kind: str):
         with self._lock:
-            locked = self._locked()
-        if locked:
+            accept = self._estopped() or self._locked()
+        if accept:
             return GoalResponse.ACCEPT
         self._node.get_logger().warn(f"{kind} goal rejected: lock released")
         return GoalResponse.REJECT
@@ -81,7 +83,7 @@ class GoalServers:
         key = bytes(handle.goal_id.uuid)
         with self._lock:
             slot = self._slots[key] = _Slot(handle)
-            if self._locked():
+            if self._estopped() or self._locked():
                 self._start(handle, kind, key)
             else:
                 # 받은 뒤 넘기기 전에 락이 풀렸다: 상태 기계에 넣지 않고 실패로 끝낸다

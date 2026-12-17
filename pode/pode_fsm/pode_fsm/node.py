@@ -9,7 +9,7 @@ import uuid
 
 import rclpy
 from action_msgs.msg import GoalStatusArray
-from fleet_interfaces.msg import MovePlan, RobotState, RobotStatusArray
+from fleet_interfaces.msg import EStop, MovePlan, RobotState, RobotStatusArray
 from fleet_interfaces.srv import CheckClear, ForceInput, RobotCommand, SetLock, SetMode
 from geometry_msgs.msg import Point32, Pose2D
 from nav2_msgs.msg import SpeedLimit
@@ -68,10 +68,14 @@ from pode_fsm.plan_retry import OwnCell, PlanStatus
 from pode_fsm.results import RECOVERING, Finish
 from pode_fsm.server_ros import GoalServers
 
+# ---- 로봇을 움직이는 명령: 비상정지 중이면 보내기 직전에 버린다 ----
+MOTION = (SendPath, SendNavGoal, BackUp)
+
 # ---- 배터리 미상 값과 마커 발행 주기 ----
 UNKNOWN_BATTERY = -1.0
 MARKER_PERIOD_S = 0.5
 START_CHECK_PERIOD_S = 0.5
+ESTOP_CANCEL_PERIOD_S = 0.2
 
 
 def emit_logs(logger, out) -> None:
@@ -148,6 +152,8 @@ class PodeFsmNode(Node):
         declare("move_plan_change_m", plan_defaults.change_m)
         declare("move_plan_min_period_s", plan_defaults.min_period_s)
         declare("move_plan_refresh_s", plan_defaults.refresh_s)
+        # 비상정지 확인(contract 1.10): 켜면 /safety/estop의 active=false를 받기 전까지 선다
+        estop_required = bool(declare("estop_required", False).value)
         fsm_params, order_params = declare_fsm_params(self)
         start_cfg = declare_loc_trust(self)
         if no_motion:
@@ -190,7 +196,10 @@ class PodeFsmNode(Node):
         self._speed = (0.0, 0.0)
         self._costmap: tuple[Grid, str, float] | None = None
         self._battery = UNKNOWN_BATTERY
-        self._admin = AdminState(self.robot_id, str(uuid.uuid4()))
+        self._admin = AdminState(self.robot_id, str(uuid.uuid4()), estop_required)
+        self._fsm.estop(self._admin.estopped, time.monotonic())
+        self._estop_cancel_at = -math.inf
+        self._estop_left: list[tuple[object, set[int]]] = []  # 해제 때 취소가 확인되지 않은 goal
         # FollowPath 명령 유실 감지와 RobotState.detail 사유 코드(문구, 끝 시각)
         self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
         self._detail = ("", -math.inf)
@@ -223,6 +232,9 @@ class PodeFsmNode(Node):
                                  to_ros_qos(contract.qos("heartbeat")), callback_group=group)
         self.create_subscription(RobotStatusArray, contract.name("robots"), self._on_fleet_robots,
                                  to_ros_qos(contract.qos("robots")), callback_group=group)
+        if estop_required:
+            self.create_subscription(EStop, contract.name("estop"), self._on_estop,
+                                     to_ros_qos(contract.qos("estop")), callback_group=group)
         self.create_subscription(
             OccupancyGrid, get("costmap_topic").value, self._on_costmap,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE), callback_group=group)
@@ -258,7 +270,8 @@ class PodeFsmNode(Node):
                             self._on_force, callback_group=group)
         self._servers = GoalServers(self, contract, self.robot_id, group, self._lock, self._fsm,
                                     self._pose, self._run, lambda: self._alive, self._nm,
-                                    locked=lambda: self._admin.lock)
+                                    locked=lambda: self._admin.lock,
+                                    estopped=lambda: self._admin.estopped)
         # ---- 제어, 상태, 마커 타이머 시작 ----
         steady = Clock(clock_type=ClockType.STEADY_TIME)
         control_s = 1.0 / float(get("control_rate_hz").value)
@@ -282,7 +295,8 @@ class PodeFsmNode(Node):
         if self._actions is not None:
             self._actions.start()
         mode =" (NO MOTION: goals succeed after a wait, nothing drives)" if no_motion else ""
-        self.get_logger().info(f"pode_fsm for {self.robot_id} ready{mode}")
+        self.get_logger().info(f"pode_fsm for {self.robot_id} ready{mode},"
+                               f" estop_required={str(estop_required).lower()}")
 
     # ---- QoS 이벤트 처리기 끄기: 깨어날 때마다 wait set에 들어가는 실체를 줄인다 ----
     # QoS가 맞는지는 시험(test_ros_qos.py)이 실물 상대 QoS로 대신 본다
@@ -422,6 +436,39 @@ class PodeFsmNode(Node):
     def _on_heartbeat(self, _msg) -> None:
         with self._lock:
             self._fsm.heartbeat(time.monotonic())
+
+    # ---- 비상정지: tick을 기다리지 않고 그 자리에서 멈춘다 ----
+    def _on_estop(self, msg: EStop) -> None:
+        with self._lock:
+            forced = dict(self._admin.forced_values)
+            if not self._admin.set_estop(msg.active):
+                return
+            now = time.monotonic()
+            self._run(self._fsm.estop(msg.active, now))
+            self._estop_cancel_at = now
+            self._estop_left = [] if msg.active else [
+                (runner, left) for runner in self._runners() if (left := runner.open_seqs())]
+        if msg.active:
+            cleared = f", forced values cleared: {forced}" if forced else ""
+            self.get_logger().warn(f"ESTOP on (source {msg.source}){cleared}")
+        else:
+            self.get_logger().info(f"ESTOP released (source {msg.source})")
+
+    def _runners(self) -> tuple:
+        return self._follow, self._goals, self._backup
+
+    # ---- 정지 전 Nav2 goal: 앞 취소가 닿지 않았을 수 있어 확인될 때까지(해제 뒤에도) 다시 취소한다 ----
+    def _cancel_again(self, now: float) -> None:
+        if now - self._estop_cancel_at < ESTOP_CANCEL_PERIOD_S:
+            return
+        if self._admin.estopped:
+            self._estop_cancel_at = now
+            for runner in self._runners():
+                runner.cancel_all()
+        elif self._estop_left:
+            self._estop_cancel_at = now
+            self._estop_left = [(runner, left) for runner, seqs in self._estop_left
+                                if (left := runner.cancel_only(seqs))]
 
     def _on_fleet_robots(self, msg: RobotStatusArray) -> None:
         peers = peers_from(msg.robots)
@@ -569,7 +616,9 @@ class PodeFsmNode(Node):
     # ---- 상태 기계 명령을 액션, 서비스, 토픽으로 실행 ----
     def _run(self, cmds) -> None:
         for cmd in cmds:
-            if isinstance(cmd, SendPath):
+            if isinstance(cmd, MOTION) and self._admin.estopped:
+                self.get_logger().warn(f"{type(cmd).__name__} dropped: ESTOP")
+            elif isinstance(cmd, SendPath):
                 if not self._follow.send(cmd.seq, cmd.poses, cmd.final_goal, cmd.reverse,
                                          cmd.free_heading):
                     self.get_logger().warn("follow_path server is not available")
@@ -701,6 +750,7 @@ class PodeFsmNode(Node):
             pose = self._pose()
             here = pose_here(pose)
             now = time.monotonic()
+            self._cancel_again(now)
             late, self._late = self._late, []
             for seq, outcome in late:
                 self._run(self._fsm.nav_result(seq, outcome, now, here, self._obstacle))
@@ -785,6 +835,9 @@ class PodeFsmNode(Node):
                 msg.detail = text
             if self._start_note:
                 msg.detail = self._start_note
+            if state == RobotState.STATE_ESTOP and not self._fsm.located():
+                # 상태 칸은 ESTOP이 차지하므로 자세를 믿지 못함은 detail로 알린다
+                pose, msg.detail = None, RobotState.STATE_LOCALIZING
         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])

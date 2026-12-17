@@ -96,6 +96,8 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
   넘긴다(`battery_topic:=battery/percent battery_type:=Float32`). `battery_topic:=''`로 비우면 배터리를
   모름(-1)으로 알린다. 값의 단위(0~100)는 벤더 소스만 보고 정했으니 처음 실물에서 `ros2 topic echo
   /<ns>/battery/percent --once`로 확인한다.
+- 비상정지: `ESTOP_REQUIRED=1 ./start.sh pode2`면 `pode_fsm`이 `/safety/estop`을 따른다. estop 노드가 `active=false`를
+  내기 전에는 움직이지 않는다. 기본은 끔이고, 켰는지는 launch 로그의 `estop_required=` 줄로 본다.
 - 동작 없음(설계 4.5): `NO_MOTION=1 ./start.sh pode2`는 bringup과 Nav2 없이 `pode_fsm`만 `no_motion:=true`로
   띄운다. 바퀴는 돌지 않고, 목표는 정해진 시간 뒤 성공한다. 자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓰고,
   `NO_MOTION=1 ./start.sh pode2 X Y YAW`로 바꿀 수 있다. `PEER_ROBOTS`, `DOCK_STUB`, `FIXED_LINE_CHECK`, `PLAN_KEEP`, `KEEP_TIMED`과 함께

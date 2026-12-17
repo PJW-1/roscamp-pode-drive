@@ -35,6 +35,14 @@ def _truthy(text: str) -> bool:
     return text.strip().lower() in ("1", "true", "yes", "on")
 
 
+def _flag(text: str, name: str) -> bool:
+    """true/false만 받는다. 오타가 조용히 false가 되지 않게 한다."""
+    value = text.strip().lower()
+    if value not in ("true", "false"):
+        raise RuntimeError(f"{name} must be true or false, got {text!r}")
+    return value == "true"
+
+
 def _robot_list(text: str) -> list[str]:
     """빈칸으로 나눈 로봇 이름. none은 없음이다."""
     return [] if text.strip().lower() == "none" else text.split()
@@ -55,6 +63,8 @@ def _setup(context):
         "scenario", "fake_robots", "fake_arms", "fake_central", "use_sim_clock", "result_dir",
         "monitor", "map_file", "contract_file", "params_file")}
     arg["dock_wait_robots"] = LaunchConfiguration("dock_wait_robots", default="").perform(context)
+    estop = _flag(LaunchConfiguration("estop_required", default="false").perform(context),
+                  "estop_required")
     scenario = _scenario_path(arg["scenario"])
     if not arg["map_file"]:
         arg["map_file"] = scenario_map_file(scenario)  # 시나리오가 고른 지도, 없으면 기본
@@ -87,7 +97,7 @@ def _setup(context):
                                          "rate_hz": CLOCK_RATE_HZ}]))
     for robot in fakes:
         actions.append(node("fake_pode_node", f"fake_{robot}", robot_id=robot,
-                            params_file=arg["params_file"]))
+                            params_file=arg["params_file"], estop_required=estop))
     workcell, _, swap_arms = split_fake_arms(
         arg["fake_arms"], load_site(arg["map_file"] or None))
     if workcell:
@@ -125,5 +135,7 @@ def generate_launch_description():
         declare("params_file", "", "fleet parameters YAML, for basket capacity and release limits"),
         declare("dock_wait_robots", "",
                 "real robots whose dock the PC answers (they run DOCK_STUB=1)"),
+        declare("estop_required", "false",
+                "fake Podes obey /safety/estop and stay stopped until it says active=false"),
         OpaqueFunction(function=_setup),
     ])
