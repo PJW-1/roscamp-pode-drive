@@ -8,7 +8,7 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_interfaces.srv import ConfirmClear, ForceInput, Reinstate, RobotCommand, TripCommand  # noqa: E402
+from fleet_interfaces.srv import ConfirmClear, EStopRelease, ForceInput, Reinstate, RobotCommand, TripCommand  # noqa: E402
 from rclpy.callback_groups import ReentrantCallbackGroup  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
@@ -16,6 +16,7 @@ from service_bridge.core import intake  # noqa: E402
 from service_bridge.core.admin_commands import (AdminCommandIn, place_command,  # noqa: E402
                                                 read_command)
 from service_bridge.core.commands import apply_command  # noqa: E402
+from service_bridge.core.estop import EStopState, EStopView  # noqa: E402
 from service_bridge.core.types import CommandIn, OrderLine, OrderRequest  # noqa: E402
 from service_bridge.ros import command_sender  # noqa: E402
 from service_bridge.ros.bridge_node import BridgeNode  # noqa: E402
@@ -101,6 +102,11 @@ class FakeFleet:
                                      lambda q, r: self._on("force_input", q.request_id,
                                                            q.robot_id, q, r),
                                      callback_group=group)
+            # 비상정지 해제(ES-04): 실제 서버는 estop 노드(/safety/release)
+            self.node.create_service(EStopRelease, "/safety/release",
+                                     lambda q, r: self._on("estop_release", q.request_id,
+                                                           (q.stamp.sec, q.stamp.nanosec), q, r),
+                                     callback_group=group)
             self.node.create_service(RobotCommand, "/fleet/charge_end",
                                      lambda q, r: self._on("charge_end", q.request_id,
                                                            q.robot_id, q, r),
@@ -111,7 +117,7 @@ class FakeFleet:
             i = len(self.received)
             self.received.append((name, request_id, target))
             self.requests.append(req)
-        time.sleep(self._delay)
+        time.sleep(self._delay(i) if callable(self._delay) else self._delay)
         res.accepted, res.reason, res.detail = self._answer(i, req)
         res.request_id = request_id
         return res
@@ -487,3 +493,36 @@ def test_old_bundle_reply_written_through_switcher_drain(spin, pool2, conn, conn
         assert fleet.received == [("force_partial", key, trip)]
     finally:
         old_pool.close(1.0)
+
+
+def _place_release(conn, seeded, view):
+    key = str(uuid.uuid4())
+    v = place_command(conn, AdminCommandIn("estop_release", key, seeded["accounts"]["admin"], ""),
+                      estop=lambda: view)
+    assert not hasattr(v, "code"), v
+    return key
+
+
+def test_release_resend_uses_stored_stamp(spin, pool, conn, seeded):
+    st = EStopState()
+    st.put(EStopView(True, "ADMIN", (700, 1)))
+    key = _place_release(conn, seeded, st.get())
+    st.put(EStopView(True, "ADMIN", (800, 2)))                    # 그사이 새 정지(메모리 값이 바뀜)
+    fleet = FakeFleet(delay=lambda i: command_sender.REPLY_TIMEOUT_SEC + 1.0 if i == 0 else 0.0)  # 첫 요청만 늦게 답함
+    bridge = _bridge(pool, estop_state=st)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _final(conn, key) == "ACCEPTED", 10)
+    assert len(fleet.received) >= 2
+    assert {r[2] for r in fleet.received} == {(700, 1)} and {r[1] for r in fleet.received} == {key}
+
+
+def test_release_unanswered_five_times_is_unconfirmed(spin, pool, conn, seeded):
+    key = _place_release(conn, seeded, EStopView(True, "ADMIN", (710, 3)))
+    fleet = FakeFleet(delay=3.0)                                  # 받지만 한도(2 s) 안에 답하지 않음
+    bridge = _bridge(pool)                                        # 기본 창 15 s
+    spin(fleet.node, bridge)
+    assert _until(lambda: _final(conn, key) == "UNCONFIRMED", 25)
+    assert fleet.received == [("estop_release", key, (710, 3))] * 5
+    assert _alerts(conn) == 1
+    time.sleep(1.5)
+    assert len(fleet.received) == 5                               # 여섯 번째 보냄 없음

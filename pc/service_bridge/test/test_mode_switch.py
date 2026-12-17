@@ -16,8 +16,10 @@ import pytest
 import service_bridge.core.run_mode as run_mode_mod
 from conftest import _dsn
 from service_bridge.core import mode_switch as ms
+from service_bridge.core.admin_commands import AdminCommandIn, place_command, record_reply
 from service_bridge.core.close import CloseOk, start_close
 from service_bridge.core.db import DbBundle, DbHolder, make_pool
+from service_bridge.core.estop import EStopView, record_estop
 from service_bridge.core.mode_switch import (
     CONFIRMING,
     OLD_BUNDLE_DRAIN_SEC,
@@ -844,3 +846,45 @@ def test_old_pool_still_lends_during_drain(rig):
         time.sleep(0.05)
     assert old.bridge_pool.closed and old.web_pool.closed
     assert time.monotonic() - t0 >= OLD_BUNDLE_DRAIN_SEC
+
+
+def test_estop_during_switch_no_dup_rows(rig, conn, conn2, seeded):
+    r = rig()                                          # NORMAL(conn) → TEST(conn2), 두 DB 모두 seed RUN
+    admin = seeded["accounts"]["admin"]
+    view = EStopView(True, "ADMIN", (300, 0))
+
+    def tick(snap):                                    # RunModeSender._tick의 정지 기록과 같음(새 연결, 자기 트랜잭션)
+        with snap.bundle.bridge_pool.connection() as c:
+            record_estop(c, view)
+    tick(r.holder.current())                           # 출발 DB에 정지 기록
+    with r.holder.current().bundle.bridge_pool.connection() as c:   # 출발 DB에 해제 접수(답은 바꾼 뒤에 옴)
+        rel = place_command(c, AdminCommandIn("estop_release", _key(), admin, ""), estop=lambda: view)
+    grabbed, swapped, done = threading.Event(), threading.Event(), []
+
+    def gap_tick():                                    # 바꾸기 직전에 옛 묶음을 잡은 틱
+        snap = r.holder.current()
+        grabbed.set()
+        swapped.wait(5)
+        tick(snap)                                     # 바꾼 뒤에 옛 DB에 씀
+        with snap.bundle.bridge_pool.connection() as c:
+            done.append(record_reply(c, rel.request_id, True, "", ""))   # 옛 DB에 늦은 해제 답
+    gap = threading.Thread(target=gap_tick)
+    r.on["stop_listener"] = lambda: (gap.start(), grabbed.wait(5))
+    r.go()                                             # ① 정지(이미 PAUSE라 줄 없음) → ④ 도착 DB 정지 → 바꿈
+    tick(r.holder.current())                           # 바꾼 뒤 틱: 도착 DB
+    swapped.set()
+    gap.join(5)
+    assert not gap.is_alive() and len(done) == 1       # 교착 없음, 옛 DB 답 기록됨
+
+    def rows(c, action, via=None):
+        q = "select count(*) from admin_action where action=%s" + (" and payload->>'via'=%s" if via else "")
+        return c.execute(q, (action, via) if via else (action,)).fetchone()[0]
+    # 출발 DB: 정지 기록이 먼저 PAUSE를 써서 ①의 via=mode_switch 줄은 없음. 옛 묶음 틱은 줄을 겹치지 않음
+    assert (rows(conn, "ESTOP"), rows(conn, "SERVICE_PAUSE", "estop"),
+            rows(conn, "SERVICE_PAUSE", "mode_switch")) == (1, 1, 0)
+    assert conn.execute("select result, final_result from admin_action where request_id=%s",
+                        (rel.request_id,)).fetchone() == ("ACCEPTED", "ACCEPTED")
+    # 도착 DB: ④가 먼저 PAUSE(via=mode_switch)를 커밋한 뒤 틱 → ESTOP 줄 하나, via=estop 줄 없음, 해제 줄 없음
+    assert (rows(conn2, "ESTOP"), rows(conn2, "SERVICE_PAUSE", "mode_switch"),
+            rows(conn2, "SERVICE_PAUSE", "estop")) == (1, 1, 0)
+    assert rows(conn2, "ESTOP_RELEASE") == 0 and read_run_mode(conn2) == "PAUSE"

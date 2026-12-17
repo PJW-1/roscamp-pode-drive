@@ -5,6 +5,7 @@ from builtin_interfaces.msg import Time
 from fleet_interfaces.msg import EStop, OpenTrip, OrderItem, RobotStatusArray
 from fleet_interfaces.srv import (
     ConfirmClear,
+    EStopRelease,
     ForceInput,
     Hello,
     Reinstate,
@@ -103,7 +104,12 @@ def submit_request(item: DispatchItem) -> SubmitTrip.Request:
 # ---- 관리 명령 보내기 (같은 request_id로 다시 보냄, IR-40 · IR-41) ----
 def command_request(srv: str, request_id: str, target: str,
                     mark_missing: dict[str, int] | None = None, basket: str = "",
-                    force: dict | None = None, zone_ids: tuple[str, ...] = ()):
+                    force: dict | None = None, zone_ids: tuple[str, ...] = (),
+                    stamp: tuple[int, int] | None = None):
+    if srv == "EStopRelease":
+        # 접수 때 고정한 정지 stamp를 그대로(다시 보내도 같은 값)
+        sec, nanosec = stamp
+        return EStopRelease.Request(request_id=request_id, stamp=Time(sec=sec, nanosec=nanosec))
     if srv == "TripCommand":
         return TripCommand.Request(
             request_id=request_id, trip_id=target,
