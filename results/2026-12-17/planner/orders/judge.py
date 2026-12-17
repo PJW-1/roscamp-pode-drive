@@ -48,10 +48,11 @@ def read_bag(folder):
     while reader.has_next():
         topic, raw, ns = reader.read_next()
         robot, _, kind = topic[1:].partition("/")
-        if robot not in truth or kind not in ("sim/truth", "plan_kept"):
+        # 길 유지를 끈 청소 로봇은 계획기가 낸 길을 그대로 쓴다
+        if robot not in truth or kind not in ("sim/truth", "plan" if robot == CLEANER else "plan_kept"):
             continue
         msg = deserialize_message(raw, types[topic])
-        if kind == "plan_kept":
+        if kind != "sim/truth":
             plans[robot].append((ns * 1e-9, [(p.pose.position.x, p.pose.position.y) for p in msg.poses]))
         else:
             p, q = msg.pose.pose.position, msg.pose.pose.orientation
@@ -142,7 +143,8 @@ def judge(folder):
              shipped=summary.get("orders_shipped"), all_shipped=len(took) == len(asked) == summary.get("orders_shipped"),
              isolated=checks.get("robots_isolated", {}).get("value"), duration_s=summary.get("duration_s"),
              order_s=round(st.mean(took), 1) if took else None,
-             plan_fail=count("GridBased plugin failed"), changed=count("changed the route"),
+             plan_fail=count("GridBased plugin failed", ROBOTS), changed=count("changed the route"),
+             carrier_plan_fail=count("GridBased plugin failed"),
              cleaner_plan_fail=count("GridBased plugin failed", [CLEANER]),
              lattice_called=count("blocked: LatticeOnBlock"), lattice_fail=count("LatticeOnBlock plugin failed"),
              min_cm={k: round(d * 100, 1) for k, d in low.items() if math.isfinite(d)})
