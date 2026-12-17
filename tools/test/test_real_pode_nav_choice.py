@@ -74,8 +74,10 @@ def _main_pipeline(speed=0.12) -> bytes:
 
 
 # ---- 기본: 지금과 바이트까지 같다 ----
-@pytest.mark.parametrize("kw", [{}, {"nav_ctl": None, "planner": None, "local_inflation": None},
-                                {"nav_ctl": "", "planner": "", "local_inflation": ""},
+@pytest.mark.parametrize("kw", [{}, {"nav_ctl": None, "planner": None, "local_inflation": None,
+                                     "global_inflation": None},
+                                {"nav_ctl": "", "planner": "", "local_inflation": "",
+                                 "global_inflation": ""},
                                 {"nav_ctl": "rpp"}, {"planner": "navfn"},
                                 {"nav_ctl": "rpp", "planner": "navfn"}])
 def test_default_choices_write_the_same_bytes_as_main(tmp_path, kw):
@@ -260,6 +262,78 @@ def test_all_three_choices_together(tmp_path):
         "cost_scaling_factor"] == 100.0
 
 
+# ---- GLOBAL_INFLATION: global costmap 팽창 두 키만 ----
+GLOBAL_INFL = ("global_costmap", "global_costmap", "ros__parameters", "inflation_layer")
+
+
+@pytest.mark.parametrize("given, factor, radius", [("3,0.25", 3.0, 0.25), ("5,0.3", 5.0, 0.3),
+                                                   (" 15 , 0.15 ", 15.0, 0.15)])
+def test_global_inflation_changes_only_the_two_global_keys(tmp_path, given, factor, radius):
+    nav2, avoid = _write(tmp_path, global_inflation=given)
+    base_nav2, base_avoid = _write(tmp_path / "base")
+    assert avoid == base_avoid
+    want = {(*GLOBAL_INFL, "cost_scaling_factor"): (15.0, factor),
+            (*GLOBAL_INFL, "inflation_radius"): (0.15, radius)}
+    assert _changed(base_nav2, nav2) == {k: v for k, v in want.items() if v[0] != v[1]}
+
+
+def test_both_inflations_leave_each_other_alone(tmp_path):
+    nav2, _ = _write(tmp_path, local_inflation="100,0.0875", global_inflation="3,0.25")
+    only_local, _ = _write(tmp_path / "l", local_inflation="100,0.0875")
+    only_global, _ = _write(tmp_path / "g", global_inflation="3,0.25")
+    base, _ = _write(tmp_path / "base")
+    got = yaml.safe_load(nav2)
+    assert got["global_costmap"] == yaml.safe_load(only_global)["global_costmap"]
+    assert got["local_costmap"] == yaml.safe_load(only_local)["local_costmap"]
+    assert len(_changed(base, nav2)) == 4
+
+
+@pytest.mark.parametrize("given", [
+    "3", "3,0.25,1", "a,b", "-1,0.25", "3,-0.25", "0,0.25", "nan,0.25", "inf,0.25", "3,inf",
+    "3,", ",0.25", "1_0,0.25", "3;0.25",
+    # 반지름이 global 발자국 내접 반지름(0.066 m)보다 작으면 몸이 막히지 않는다
+    "3,0.06", "3,0.065", "3,0",
+])
+def test_bad_global_inflation_is_refused(tmp_path, given):
+    with pytest.raises(ValueError, match="global inflation"):
+        _mp().write_params(0.12, tmp_path / "out", global_inflation=given)
+    assert not (tmp_path / "out").exists()
+
+
+def test_global_inflation_floor_is_the_global_footprint_inscribed_radius(tmp_path):
+    mp = _mp()
+    inscribed, circumscribed = mp.local_footprint_radii(mp.find_source(mp.NAV2_REL), mp.GLOBAL)
+    assert inscribed == pytest.approx(0.066)
+    assert circumscribed == pytest.approx(math.hypot(0.066, 0.066))
+    assert mp.checked_global_inflation(f"3,{inscribed}", inscribed) == (3.0, inscribed)
+    # 외접 반지름 아래여도 내접 이상이면 받는다(국소 규칙은 적용하지 않는다)
+    assert mp.checked_global_inflation("100,0.07", inscribed) == (100.0, 0.07)
+    with pytest.raises(ValueError, match="inscribed"):
+        mp.checked_global_inflation(f"3,{inscribed - 0.001}", inscribed)
+    # 키를 안 넘기면 예전처럼 local을 읽는다
+    assert mp.local_footprint_radii(mp.find_source(mp.NAV2_REL))[0] == pytest.approx(0.040)
+
+
+@pytest.mark.parametrize("args", [["--global-inflation", "3"], ["--global-inflation", "-1,0.25"],
+                                  ["--global-inflation", "3,0.05"]])
+def test_cli_refuses_bad_global_inflation(tmp_path, args):
+    run = subprocess.run([sys.executable, str(KIT / "make_params.py"), "--speed", "0.12",
+                          "--out", str(tmp_path / "out"), *args], capture_output=True, text=True)
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert not (tmp_path / "out").exists()
+
+
+def test_cli_writes_global_inflation(tmp_path):
+    run = subprocess.run([sys.executable, str(KIT / "make_params.py"), "--speed", "0.12",
+                          "--out", str(tmp_path), "--global-inflation", "3,0.25"],
+                         capture_output=True, text=True)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "global inflation 3,0.25" in run.stdout
+    got = yaml.safe_load((tmp_path / "nav2_params.yaml").read_text(encoding="utf-8"))
+    assert got["global_costmap"]["global_costmap"]["ros__parameters"]["inflation_layer"][
+        "cost_scaling_factor"] == 3.0
+
+
 # ---- 잘못된 값은 거절한다(아무것도 쓰지 않는다) ----
 @pytest.mark.parametrize("kw", [
     {"nav_ctl": "mppi"}, {"nav_ctl": "A3G"}, {"nav_ctl": "a3h2"}, {"nav_ctl": "RPP"},
@@ -369,7 +443,8 @@ def _start(tmp_path, args=("pode1", "0.12", "0.10", "1.5708"), tb_installed=True
     env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", AMENT_PREFIX_PATH=str(prefix))
     for key in ("PEER_ROBOTS", "DOCK_STUB", "FIXED_LINE_CHECK", "NO_MOTION", "PLAN_KEEP",
                 "LOC_TRUST", "RL_POLICY", "RL_SCAN_MASK", "RL_SCAN_MASK_FILL", "CLEANER", "MPPI",
-                "NAV_CTL", "NAV_PLANNER", "LOCAL_INFLATION", "MPPI_A3", "KEEP_TIMED"):
+                "NAV_CTL", "NAV_PLANNER", "LOCAL_INFLATION", "GLOBAL_INFLATION", "MPPI_A3",
+                "KEEP_TIMED"):
         env.pop(key, None)
     env.update(env_vars)
     run = subprocess.run(["bash", str(kit / "start.sh"), *args], capture_output=True, text=True,
@@ -389,7 +464,7 @@ OLD_PARAMS = ["--speed", "0.12", "--out", "params"]
 
 
 @pytest.mark.parametrize("env", [{}, {"NAV_CTL": ""}, {"NAV_PLANNER": ""}, {"LOCAL_INFLATION": ""},
-                                 {"NAV_CTL": "rpp"}, {"NAV_PLANNER": "navfn"},
+                                 {"GLOBAL_INFLATION": ""}, {"NAV_CTL": "rpp"}, {"NAV_PLANNER": "navfn"},
                                  {"NAV_CTL": "rpp", "NAV_PLANNER": "navfn", "LOCAL_INFLATION": ""},
                                  {"MPPI_A3": ""}, {"MPPI_A3": "", "NAV_CTL": ""}])
 def test_start_defaults_keep_the_old_commands(tmp_path, env):
@@ -457,12 +532,17 @@ def test_start_refuses_bad_mppi_a3(tmp_path, env):
 
 
 # ---- LOCAL_INFLATION 범위(make_params.py가 봄)도 exit 2, 아무것도 띄우지 않는다 ----
-@pytest.mark.parametrize("value", ["0,0.1", "100,0.07", "1000,0.0875"])
-def test_start_refuses_out_of_range_local_inflation_with_exit_2(tmp_path, value):
+@pytest.mark.parametrize("name, value, word", [
+    ("LOCAL_INFLATION", "0,0.1", "local inflation"),
+    ("LOCAL_INFLATION", "100,0.07", "local inflation"),
+    ("LOCAL_INFLATION", "1000,0.0875", "local inflation"),
+    ("GLOBAL_INFLATION", "0,0.25", "global inflation"),
+    ("GLOBAL_INFLATION", "3,0.05", "global inflation")])
+def test_start_refuses_out_of_range_inflation_with_exit_2(tmp_path, name, value, word):
     kit = tmp_path / "kit"
     kit.mkdir()
-    for name in ("start.sh", "make_params.py"):
-        shutil.copy(KIT / name, kit)
+    for script in ("start.sh", "make_params.py"):
+        shutil.copy(KIT / script, kit)
     (kit / "env.sh").write_text("return 0\n")
     # 사본의 make_params.py는 로봇처럼 ~/nav2fleet_ws/src에서 원본을 찾는다
     home = tmp_path / "home"
@@ -473,14 +553,15 @@ def test_start_refuses_out_of_range_local_inflation_with_exit_2(tmp_path, value)
     seen = tmp_path / "ros2.args"
     (fake / "ros2").write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "{seen}"\n')
     (fake / "ros2").chmod(0o755)
-    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", HOME=str(home),
-               LOCAL_INFLATION=value)
-    for key in ("NAV_CTL", "NAV_PLANNER", "MPPI_A3", "MPPI", "NO_MOTION", "RL_POLICY", "CLEANER"):
+    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", HOME=str(home))
+    for key in ("NAV_CTL", "NAV_PLANNER", "MPPI_A3", "MPPI", "NO_MOTION", "RL_POLICY", "CLEANER",
+                "LOCAL_INFLATION", "GLOBAL_INFLATION"):
         env.pop(key, None)
+    env[name] = value
     run = subprocess.run(["bash", str(kit / "start.sh"), "pode1", "0.12", "0.10", "1.5708"],
                          capture_output=True, text=True, env=env, timeout=60)
     assert run.returncode == 2, run.stdout + run.stderr
-    assert "local inflation" in run.stderr
+    assert word in run.stderr
     time.sleep(0.3)
     assert not seen.exists() and not (kit / "params").exists()
 
@@ -498,6 +579,21 @@ def test_start_local_inflation(tmp_path, value):
     assert run.returncode == 0, run.stdout + run.stderr
     assert params == OLD_PARAMS + ["--local-inflation", value]
     assert launch == OLD_ARGV
+
+
+@pytest.mark.parametrize("value", ["3,0.25", "5,.3", "15,0.15"])
+def test_start_global_inflation(tmp_path, value):
+    run, params, launch = _start(tmp_path, GLOBAL_INFLATION=value)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert params == OLD_PARAMS + ["--global-inflation", value]
+    assert launch == OLD_ARGV
+
+
+def test_start_both_inflations(tmp_path):
+    run, params, _ = _start(tmp_path, LOCAL_INFLATION="100,0.0875", GLOBAL_INFLATION="3,0.25")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert params == OLD_PARAMS + ["--local-inflation", "100,0.0875",
+                                   "--global-inflation", "3,0.25"]
 
 
 def test_start_all_three(tmp_path):
@@ -522,6 +618,12 @@ def test_start_all_three(tmp_path):
     ({"LOCAL_INFLATION": "100,-0.1"}, "bad LOCAL_INFLATION"),
     ({"LOCAL_INFLATION": "100;rm"}, "bad LOCAL_INFLATION"),
     ({"LOCAL_INFLATION": "100, 0.1"}, "bad LOCAL_INFLATION"),
+    ({"GLOBAL_INFLATION": "3"}, "bad GLOBAL_INFLATION"),
+    ({"GLOBAL_INFLATION": "3,0.25,1"}, "bad GLOBAL_INFLATION"),
+    ({"GLOBAL_INFLATION": "a,b"}, "bad GLOBAL_INFLATION"),
+    ({"GLOBAL_INFLATION": "-3,0.25"}, "bad GLOBAL_INFLATION"),
+    ({"GLOBAL_INFLATION": "3;rm"}, "bad GLOBAL_INFLATION"),
+    ({"GLOBAL_INFLATION": "3, 0.25"}, "bad GLOBAL_INFLATION"),
     # 한 번에 시험 controller 하나
     ({"MPPI": "1", "NAV_CTL": "a3g"}, "NAV_CTL"), ({"MPPI": "1", "NAV_CTL": "rpp"}, "NAV_CTL"),
     ({"RL_POLICY": "store_arena_acd3", "NAV_CTL": "a3g"}, "NAV_CTL"),
@@ -580,7 +682,7 @@ def test_deploy_sends_the_delay_comp_package():
 @pytest.mark.parametrize("env", [{"NAV_CTL": "a3g"}, {"NAV_CTL": "rpp"}, {"NAV_CTL": "tb"},
                                  {"NAV_PLANNER": "smac2d"},
                                  {"NAV_PLANNER": "navfn"}, {"LOCAL_INFLATION": "100,0.0875"},
-                                 {"MPPI_A3": "g"}])
+                                 {"GLOBAL_INFLATION": "3,0.25"}, {"MPPI_A3": "g"}])
 def test_no_motion_refuses_the_nav_choices(tmp_path, env):
     run, params, launch = _start(tmp_path, ("pode1",), NO_MOTION="1", **env)
     assert run.returncode == 2, run.stdout + run.stderr

@@ -16,21 +16,25 @@
 | | `smac2d` | 전역 계획기 `GridBased`를 Smac 2D로 바꾼다(이름 GridBased는 그대로). 운반 로봇만 |
 | `LOCAL_INFLATION` | 비움 | 파일 값(3.0, 0.15) 그대로 |
 | | `<기울기>,<반지름>` | local costmap `inflation_layer`의 `cost_scaling_factor` · `inflation_radius` 두 키만 덮는다. 예: `100,0.0875` |
+| `GLOBAL_INFLATION` | 비움 | 파일 값(15.0, 0.15) 그대로 |
+| | `<기울기>,<반지름>` | global costmap `inflation_layer`의 `cost_scaling_factor` · `inflation_radius` 두 키만 덮는다. 예: `3,0.25`. 바뀌는 곳은 홀 Nav2 goal 구간뿐이다(통로는 관제 고정 경로) |
 
 ```bash
 NAV_CTL=a3g start.sh pode1 0.12 0.10 1.5708
 NAV_CTL=a3h1 NAV_PLANNER=smac2d start.sh pode1 0.12 0.10 1.5708
 NAV_CTL=tb start.sh pode1 0.12 0.10 1.5708
 LOCAL_INFLATION=100,0.0875 start.sh pode1 0.12 0.10 1.5708
+GLOBAL_INFLATION=3,0.25 start.sh pode1 0.12 0.10 1.5708
 ```
 
-거절(echo 뒤 exit 2, 아무것도 띄우지 않음): 모르는 이름, `LOCAL_INFLATION`의 숫자 아님 · 쉼표 개수 틀림 · 부호, `MPPI=1`과 `NAV_CTL`(값과 상관없이) · `MPPI_A3`, `RL_POLICY`나 `CLEANER=1`과 `NAV_CTL=a3g|a3h1|tb`, `CLEANER=1`과 `NAV_PLANNER=smac2d`, `NO_MOTION=1`과 넷 모두.
+거절(echo 뒤 exit 2, 아무것도 띄우지 않음): 모르는 이름, `LOCAL_INFLATION` · `GLOBAL_INFLATION`의 숫자 아님 · 쉼표 개수 틀림 · 부호, `MPPI=1`과 `NAV_CTL`(값과 상관없이) · `MPPI_A3`, `RL_POLICY`나 `CLEANER=1`과 `NAV_CTL=a3g|a3h1|tb`, `CLEANER=1`과 `NAV_PLANNER=smac2d`, `NO_MOTION=1`과 다섯 모두.
 `LOCAL_INFLATION`의 범위는 `make_params.py`가 보고, 거절하면 start.sh도 exit 2로 끝난다: 기울기 > 0, 반지름 ≥ local 발자국의 외접 반지름(0.0845 m), 그리고 외접 거리의 팽창 비용 `int(252 · exp(-기울기 · (0.0845 − 내접 0.040)))` ≥ 1(곧 기울기 ≤ 124). 어느 하나라도 어기면 MPPI CostCritic이 중심 비용 0인 점에서 발자국 검사를 건너뛰는 자리가 생긴다(exp/mppi-a3h-2026-12-11 `docs/mppi_a3h_criteria_2026-12-11.md` 3.3절 (라)). 이 계산은 연속 거리 근사이고 칸 이산화는 보지 않는다.
+`GLOBAL_INFLATION`의 범위도 `make_params.py`가 본다: 기울기 > 0, 반지름 ≥ global 발자국의 내접 반지름(0.066 m = 0.056 + padding 0.01). NavFn은 점으로 길을 짜므로 내접 띠만 몸을 막고, MPPI CostCritic은 local만 읽으므로 local의 외접 규칙은 적용하지 않는다.
 start.sh는 `make_params.py`가 값을 거절(코드 2)하면 이제 exit 2로 끝난다(main은 exit 1). 그래서 틀린 SPEED · RL 정책 이름도 exit 2가 된다.
 
 ## 2. 어떻게 이어지나
 
-- `make_params.py --nav-ctl a3g|a3h1|tb --planner smac2d --local-inflation F,R`: 줄 단위로 넣고 바꾸며 다른 줄은 그대로 둔다. 바꾼 뒤 YAML이 "원본 + 그 키"와 같은지 확인하고, 다르면 쓰지 않는다. 블록의 `vx_max`만 `--speed`(기본 0.12, 블록 값과 같음)로 바꾼다(12-10 키트의 `with_mppi_a3`와 같다).
+- `make_params.py --nav-ctl a3g|a3h1|tb --planner smac2d --local-inflation F,R --global-inflation F,R`: 줄 단위로 넣고 바꾸며 다른 줄은 그대로 둔다. 바꾼 뒤 YAML이 "원본 + 그 키"와 같은지 확인하고, 다르면 쓰지 않는다. 블록의 `vx_max`만 `--speed`(기본 0.12, 블록 값과 같음)로 바꾼다(12-10 키트의 `with_mppi_a3`와 같다).
 - Nav2 goal을 고른 블록으로 시작하는 것은 launch 인자 `goal_controller`(`real_pode.launch.py` → `nav2.launch.py`)다. 비면 트리 그대로. 주면 `mppi_timed`와 같은 방법으로 트리 사본의 `ControllerSelector` 기본값만 바꾼다. 그 이름이 params의 `controller_plugins`에 없거나 `mppi_timed:=true`와 함께면 launch가 멈춘다.
 - 블록 값: `pode/pode_nav_config/params/nav_ctl_blocks.yaml`(손으로 고치지 않는다).
 

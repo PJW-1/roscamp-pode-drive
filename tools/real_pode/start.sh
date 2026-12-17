@@ -22,6 +22,7 @@
 #   12-10 도구가 넘기는 MPPI_A3=g는 NAV_CTL=a3g와 같다(둘을 함께 주면 거절)
 #   전역 계획기는 NAV_PLANNER=navfn|smac2d start.sh ...  (smac2d는 운반 로봇만, nav2_smac_planner가 깔려 있어야)
 #   local costmap 팽창은 LOCAL_INFLATION=<cost_scaling_factor>,<inflation_radius> start.sh ...  (예: 100,0.0875)
+#   global costmap 팽창은 GLOBAL_INFLATION=<cost_scaling_factor>,<inflation_radius> start.sh ...  (예: 3,0.25)
 #   통로 먼저는 AISLE_FIRST=1 start.sh ...  (운반 로봇만. 전역 장애물 층을 끈 채 통로로 가 보고 막히면 켠다.
 #   pode_aisle_first가 깔려 있어야. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 #   통로 가운데 맞추기는 RPP_CENTER=1 start.sh ...  (운반 로봇만, 기본 끔. 좁은 통로에서 고정 경로 RPP가
@@ -53,8 +54,8 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
-    { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
+  [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${GLOBAL_INFLATION:-}" ] ||
+    { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/GLOBAL_INFLATION (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
       POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
@@ -267,6 +268,13 @@ if [ -n "$infl" ]; then
     { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> like 100,0.0875 (or unset)"; exit 2; }
   nav+=(--local-inflation "$infl")
 fi
+# GLOBAL_INFLATION은 global costmap 팽창 "기울기,반지름"이다(범위: 반지름 >= global 발자국 내접 반지름)
+ginfl=${GLOBAL_INFLATION:-}
+if [ -n "$ginfl" ]; then
+  [[ $ginfl =~ ^$unum,$unum$ ]] ||
+    { echo "bad GLOBAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> like 3,0.25 (or unset)"; exit 2; }
+  nav+=(--global-inflation "$ginfl")
+fi
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -275,7 +283,7 @@ if [ -s logs/launch.pid ] && pgrep -g "$(cat logs/launch.pid)" > /dev/null; then
   echo "already running (group $(cat logs/launch.pid)); run stop.sh first"; exit 1
 fi
 # 속도 사본을 먼저 만든다(틀린 속도면 아무것도 띄우지 않는다). 동작 없음은 Nav2가 없어 건너뛴다
-# make_params.py가 값을 거절하면(2) 그대로 2로 끝낸다(LOCAL_INFLATION 범위 등). 그 밖의 실패는 1
+# make_params.py가 값을 거절하면(2) 그대로 2로 끝낸다(LOCAL_INFLATION · GLOBAL_INFLATION 범위 등). 그 밖의 실패는 1
 if [ -z "$nomo" ]; then
   python3 make_params.py --speed "$speed" --out params $fixed "${rl[@]}" "${nav[@]}"
   rc=$?

@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u GLOBAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${GLOBAL_INFLATION-unset}" > logs/ginfl; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -454,17 +454,18 @@ setup; LOC_TRUST=yes run stop > /dev/null 2>&1; rc=$?
 check "LOC_TRUST가 틀려도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
 repo_yaml=$(readlink -f "$here/../../..")/pc/fleet_core/fleet_core/data/fleet_params.yaml
-# 44~51. 주행 스위치(NAV_CTL · NAV_PLANNER · LOCAL_INFLATION): 운반 로봇 start.sh에만 붙고, 청소 로봇은 CLEANER_NAV=1일 때만
+# 44~51. 주행 스위치(NAV_CTL · NAV_PLANNER · LOCAL_INFLATION · GLOBAL_INFLATION): 운반 로봇 start.sh에만 붙고, 청소 로봇은 CLEANER_NAV=1일 때만
 nav() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/nav" 2>/dev/null || echo none)|"; done; echo "$out"; }
 setup; run start t44 > "$root/out" 2>&1; rc=$?
 check "주행 스위치가 없으면 로봇에 넘기지 않는다(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "unset unset unset|unset unset unset|unset unset unset|" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
+gi() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/ginfl" 2>/dev/null || echo none)|"; done; echo "$out"; }
 setup; NAV_CTL=a3g NAV_PLANNER=smac2d LOCAL_INFLATION=100,0.0875 run start t45 > "$root/out" 2>&1; rc=$?
 check "주행 스위치는 운반 로봇(pode1 · pode3)에만 넘긴다(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "a3g smac2d 100,0.0875|unset unset unset|a3g smac2d 100,0.0875|" ] \
      && grep -q 'pode1 시작 (NAV_CTL=a3g NAV_PLANNER=smac2d LOCAL_INFLATION=100,0.0875)' "$root/out" \
-     && grep -q '주행 스위치: NAV_CTL=a3g NAV_PLANNER=smac2d LOCAL_INFLATION=100,0.0875, 청소 로봇 pode2 안 받음' "$root/out" && echo 0 || echo 1)"
+     && grep -q '주행 스위치: NAV_CTL=a3g NAV_PLANNER=smac2d LOCAL_INFLATION=100,0.0875 GLOBAL_INFLATION=기본, 청소 로봇 pode2 안 받음' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 setup; PARALLEL=1 CLEANER_NAV=1 NAV_CTL=rpp run start t46 > "$root/out" 2>&1; rc=$?
 check "CLEANER_NAV=1이면 청소 로봇도 받는다(PARALLEL=1, rc $rc, $(nav))" \
@@ -474,13 +475,29 @@ setup; CLEANER=pode3 NAV_CTL=a3h1 run start t47 > "$root/out" 2>&1; rc=$?
 check "CLEANER=pode3이면 pode3이 빠진다(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "a3h1 unset unset|a3h1 unset unset|unset unset unset|" ] && echo 0 || echo 1)"
 CLEANER=pode3 run stop > /dev/null 2>&1
+# GLOBAL_INFLATION도 운반 로봇에만 넘긴다(청소 로봇은 CLEANER_NAV=1일 때만)
+setup; GLOBAL_INFLATION=3,0.25 run start t47g > "$root/out" 2>&1; rc=$?
+check "GLOBAL_INFLATION은 운반 로봇에만 넘긴다(rc $rc, $(gi))" \
+  "$([ $rc = 0 ] && [ "$(gi)" = "3,0.25|unset|3,0.25|" ] \
+     && grep -q 'pode1 시작 (GLOBAL_INFLATION=3,0.25)' "$root/out" \
+     && grep -q 'LOCAL_INFLATION=기본 GLOBAL_INFLATION=3,0.25, 청소 로봇 pode2 안 받음' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; PARALLEL=1 CLEANER_NAV=1 GLOBAL_INFLATION=3,0.25 run start t47h > "$root/out" 2>&1; rc=$?
+check "CLEANER_NAV=1이면 청소 로봇도 GLOBAL_INFLATION을 받는다(rc $rc, $(gi))" \
+  "$([ $rc = 0 ] && [ "$(gi)" = "3,0.25|3,0.25|3,0.25|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+setup; run start t47i > "$root/out" 2>&1; rc=$?
+check "GLOBAL_INFLATION이 없으면 로봇에 넘기지 않는다(rc $rc, $(gi))" \
+  "$([ $rc = 0 ] && [ "$(gi)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
 # NAV_CTL=tb(감속 회전 20° 2제곱, 사용자 12-13 15:40)도 운반 로봇에 그대로 넘긴다
 setup; NAV_CTL=tb run start t47b > "$root/out" 2>&1; rc=$?
 check "NAV_CTL=tb도 운반 로봇에만 넘긴다(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "tb unset unset|unset unset unset|tb unset unset|" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 for bad in "NAV_CTL=dwb" "NAV_CTL=A3G" "NAV_CTL=TB" "NAV_PLANNER=astar" "LOCAL_INFLATION=100" "LOCAL_INFLATION=a,b" \
-    "LOCAL_INFLATION=100,0.1;touch_x" "LOCAL_INFLATION=100,0.1 " "CLEANER_NAV=yes" "KEEP_TIMED=yes"; do
+    "LOCAL_INFLATION=100,0.1;touch_x" "LOCAL_INFLATION=100,0.1 " "GLOBAL_INFLATION=3" "GLOBAL_INFLATION=a,b" \
+    "GLOBAL_INFLATION=3,0.25;touch_x" "GLOBAL_INFLATION=3,0.25 " "GLOBAL_INFLATION=-3,0.25" "CLEANER_NAV=yes" "KEEP_TIMED=yes"; do
   setup; rm -f "$root"/ssh_log.*
   env "$bad" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
     bash "$target" start t48 > "$root/out" 2>&1; rc=$?
@@ -508,15 +525,17 @@ check "start.sh가 NAV_CTL을 모르면 아무 로봇도 켜지 않는다(rc $rc
 run stop > /dev/null 2>&1
 # PROFILE: 설정 파일 다음에 읽고(프로필이 앞섬), 명령행 환경 값이 둘보다 앞선다. 빈 값도 명령행 값이다
 printf 'NAV_CTL=rpp\nNAV_PLANNER=smac2d\n' > "$root/p.conf"
-printf 'NAV_CTL=a3g\nLOCAL_INFLATION=100,0.0875\n' > "$root/p.prof"
+printf 'NAV_CTL=a3g\nLOCAL_INFLATION=100,0.0875\nGLOBAL_INFLATION=3,0.25\n' > "$root/p.prof"
 prun() { PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF="$root/p.conf" HOSTS="$ALL" IDLE_POLL=0.2 "$@"; }
 setup; PROFILE="$root/p.prof" prun bash "$target" start t50 > "$root/out" 2>&1; rc=$?
-check "프로필 값이 설정 파일 값보다 앞선다(rc $rc, $(nav))" \
-  "$([ $rc = 0 ] && [ "$(nav)" = "a3g smac2d 100,0.0875|unset unset unset|a3g smac2d 100,0.0875|" ] && echo 0 || echo 1)"
+check "프로필 값이 설정 파일 값보다 앞선다(rc $rc, $(nav) $(gi))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g smac2d 100,0.0875|unset unset unset|a3g smac2d 100,0.0875|" ] \
+     && [ "$(gi)" = "3,0.25|unset|3,0.25|" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 setup; NAV_CTL=rpp NAV_PLANNER= PROFILE="$root/p.prof" prun bash "$target" start t50b > "$root/out" 2>&1; rc=$?
-check "명령행 값(빈 값 포함)이 프로필 · 설정 파일보다 앞선다(rc $rc, $(nav))" \
-  "$([ $rc = 0 ] && [ "$(nav)" = "rpp unset 100,0.0875|unset unset unset|rpp unset 100,0.0875|" ] && echo 0 || echo 1)"
+check "명령행 값(빈 값 포함)이 프로필 · 설정 파일보다 앞선다(rc $rc, $(nav) $(gi))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "rpp unset 100,0.0875|unset unset unset|rpp unset 100,0.0875|" ] \
+     && [ "$(gi)" = "3,0.25|unset|3,0.25|" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 setup; PROFILE="$root/no_such.conf" prun bash "$target" start t50c > "$root/out" 2>&1; rc=$?
 check "없는 프로필 파일이면 2로 끝난다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q '프로필 파일이 없다' "$root/out" && echo 0 || echo 1)"

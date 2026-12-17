@@ -17,6 +17,7 @@ Nav2 goal을 어느 블록으로 모는지는 launch 인자 goal_controller다(s
 a3h1 칸은 controller 선택 토픽으로 A3h1로, tb 칸은 같은 토픽으로 A3g로 되돌린다).
 --planner smac2d는 전역 계획기 GridBased를 Smac 2D로 바꾼다(navfn은 지금 그대로).
 --local-inflation F,R은 local costmap inflation_layer의 cost_scaling_factor · inflation_radius만 덮는다.
+--global-inflation F,R은 같은 두 키를 global costmap에서만 덮는다(반지름은 global 발자국 내접 반지름 이상).
 """
 import argparse
 import copy
@@ -301,8 +302,11 @@ SMAC2D = {
 }
 SMAC2D_KEEP = ("tolerance", "allow_unknown")
 LOCAL = ("local_costmap", "local_costmap", "ros__parameters")
+GLOBAL = ("global_costmap", "global_costmap", "ros__parameters")
 LOCAL_INFLATION_TARGETS = (LOCAL + ("inflation_layer", "cost_scaling_factor"),
                            LOCAL + ("inflation_layer", "inflation_radius"))
+GLOBAL_INFLATION_TARGETS = (GLOBAL + ("inflation_layer", "cost_scaling_factor"),
+                            GLOBAL + ("inflation_layer", "inflation_radius"))
 
 
 def checked_nav_ctl(name):
@@ -331,19 +335,31 @@ def _segment_distance(a, b) -> float:
     return math.hypot(ax + t * dx, ay + t * dy)
 
 
-def local_footprint_radii(nav2_src) -> tuple:
-    """local costmap 발자국(다각형 + padding)의 (내접, 외접) 반지름(m). Nav2 계산과 같게
+def local_footprint_radii(nav2_src, costmap=LOCAL) -> tuple:
+    """costmap(기본 local) 발자국(다각형 + padding)의 (내접, 외접) 반지름(m). Nav2 계산과 같게
     내접은 원점에서 가장 가까운 변, 외접은 가장 먼 꼭짓점이다. padding은 Nav2 padFootprint처럼
     꼭짓점마다 x · y를 부호 쪽으로 민다(키가 없으면 Nav2 기본 0.01)."""
-    local = yaml.safe_load(Path(nav2_src).read_text(encoding="utf-8"))
-    for key in LOCAL:
-        local = local[key]
-    pad = float(local.get("footprint_padding", 0.01))
+    node = yaml.safe_load(Path(nav2_src).read_text(encoding="utf-8"))
+    for key in costmap:
+        node = node[key]
+    pad = float(node.get("footprint_padding", 0.01))
     points = [[v + (pad if v > 0 else -pad if v < 0 else 0.0) for v in point]
-              for point in yaml.safe_load(local["footprint"])]
+              for point in yaml.safe_load(node["footprint"])]
     edges = zip(points, points[1:] + points[:1])
     return (min(_segment_distance(a, b) for a, b in edges),
             max(math.hypot(x, y) for x, y in points))
+
+
+def _inflation_pair(text, label, example) -> tuple:
+    """"기울기,반지름" 모양과 기울기 > 0을 확인해 (낱말, 기울기, 반지름)을 돌려준다."""
+    items = str(text).split(",")
+    if len(items) != 2 or not all(MASK_NUMBER.match(item.strip()) for item in items):
+        raise ValueError(f"{label} inflation must be two numbers <cost_scaling_factor>,"
+                         f"<inflation_radius> like {example}, got {text!r}")
+    factor, radius = (float(item) for item in items)
+    if not (math.isfinite(factor) and factor > 0.0):
+        raise ValueError(f"{label} inflation cost_scaling_factor must be above 0, got {items[0]!r}")
+    return items, factor, radius
 
 
 def checked_local_inflation(text, inscribed: float, circumscribed: float) -> tuple:
@@ -355,13 +371,7 @@ def checked_local_inflation(text, inscribed: float, circumscribed: float) -> tup
     (exp/mppi-a3h-2026-12-11 docs/mppi_a3h_criteria_2026-12-11.md 3.3절 (라)).
     """
     floor = circumscribed
-    items = str(text).split(",")
-    if len(items) != 2 or not all(MASK_NUMBER.match(item.strip()) for item in items):
-        raise ValueError(f"local inflation must be two numbers <cost_scaling_factor>,"
-                         f"<inflation_radius> like 100,0.0875, got {text!r}")
-    factor, radius = (float(item) for item in items)
-    if not (math.isfinite(factor) and factor > 0.0):
-        raise ValueError(f"local inflation cost_scaling_factor must be above 0, got {items[0]!r}")
+    items, factor, radius = _inflation_pair(text, "local", "100,0.0875")
     if not (math.isfinite(radius) and radius >= floor):
         raise ValueError(f"local inflation radius must be at least the local footprint's "
                          f"circumscribed radius {floor:.4f} m, got {items[1].strip()!r}")
@@ -371,6 +381,19 @@ def checked_local_inflation(text, inscribed: float, circumscribed: float) -> tup
                          f"the circumscribed radius {circumscribed:.4f} m (inscribed "
                          f"{inscribed:.4f} m); use at most "
                          f"{math.floor(10 * math.log(252) / (circumscribed - inscribed)) / 10}")
+    return factor, radius
+
+
+def checked_global_inflation(text, inscribed: float) -> tuple:
+    """"기울기,반지름"을 확인해 (cost_scaling_factor, inflation_radius)로 돌려준다.
+
+    global 계획기는 점으로 길을 짜므로 내접 반지름 안쪽만 몸을 막는다. 반지름이 그보다
+    작으면 팽창 띠가 막는 칸을 덮지 못한다.
+    """
+    items, factor, radius = _inflation_pair(text, "global", "3,0.25")
+    if not (math.isfinite(radius) and radius >= inscribed):
+        raise ValueError(f"global inflation radius must be at least the global footprint's "
+                         f"inscribed radius {inscribed:.4f} m, got {items[1].strip()!r}")
     return factor, radius
 
 
@@ -476,24 +499,31 @@ def with_smac2d(text: str) -> str:
     return out
 
 
-def with_local_inflation(text: str, factor: float, radius: float) -> str:
-    """local costmap inflation_layer의 두 키만 바꾼다."""
+def _with_inflation(text: str, targets, label: str, factor: float, radius: float) -> str:
+    """targets의 inflation_layer 두 키만 바꾼다."""
     out = text
-    for target, value in zip(LOCAL_INFLATION_TARGETS, (factor, radius)):
-        out = replace_values(out, (target,), _number_text(value),
-                             "make_params.py --local-inflation")
+    for target, value in zip(targets, (factor, radius)):
+        out = replace_values(out, (target,), _number_text(value), f"make_params.py --{label}-inflation")
     want = copy.deepcopy(yaml.safe_load(text))
-    for target, value in zip(LOCAL_INFLATION_TARGETS, (factor, radius)):
+    for target, value in zip(targets, (factor, radius)):
         _set(want, target, value)
     if yaml.safe_load(out) != want:
-        raise RuntimeError("the local inflation copy differs beyond the two inflation keys")
+        raise RuntimeError(f"the {label} inflation copy differs beyond the two inflation keys")
     return out
+
+
+def with_local_inflation(text: str, factor: float, radius: float) -> str:
+    return _with_inflation(text, LOCAL_INFLATION_TARGETS, "local", factor, radius)
+
+
+def with_global_inflation(text: str, factor: float, radius: float) -> str:
+    return _with_inflation(text, GLOBAL_INFLATION_TARGETS, "global", factor, radius)
 
 
 def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check=False,
                  rl_policy=None, rl_src=None, policies_dir=None, rl_scan_mask=None,
                  rl_scan_mask_fill=False, nav_ctl=None, planner=None, local_inflation=None,
-                 blocks_src=None) -> tuple:
+                 blocks_src=None, global_inflation=None) -> tuple:
     """두 사본을 out_dir에 쓴다. 확인을 모두 통과해야 쓴다."""
     value = checked_speed(speed)
     nav_ctl = checked_nav_ctl(nav_ctl)
@@ -506,6 +536,11 @@ def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check
     if local_inflation is not None and local_inflation != "":
         inflation = checked_local_inflation(
             local_inflation, *local_footprint_radii(find_source(NAV2_REL, nav2_src)))
+    g_inflation = None
+    if global_inflation is not None and global_inflation != "":
+        g_inflation = checked_global_inflation(
+            global_inflation,
+            local_footprint_radii(find_source(NAV2_REL, nav2_src), GLOBAL)[0])
     # 채우기는 가림이 비운 섹터에만 쓰이므로 가림 없이는 받지 않는다
     if rl_scan_mask_fill and rl_scan_mask is None:
         raise ValueError("--rl-scan-mask-fill needs --rl-scan-mask "
@@ -527,6 +562,8 @@ def write_params(speed, out_dir, nav2_src=None, avoid_src=None, fixed_line_check
         nav2 = with_smac2d(nav2)
     if inflation is not None:
         nav2 = with_local_inflation(nav2, *inflation)
+    if g_inflation is not None:
+        nav2 = with_global_inflation(nav2, *g_inflation)
     avoid = _converted(find_source(AVOID_REL, avoid_src), AVOID_TARGETS, value)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -591,6 +628,9 @@ def main(argv=None) -> int:
     parser.add_argument("--local-inflation", metavar="F,R",
                         help="local costmap inflation_layer의 cost_scaling_factor,inflation_radius"
                              "(반지름은 몸 외접 반지름 이상). 기본: 파일 값")
+    parser.add_argument("--global-inflation", metavar="F,R",
+                        help="global costmap inflation_layer의 cost_scaling_factor,inflation_radius"
+                             "(반지름은 global 발자국 내접 반지름 이상). 기본: 파일 값")
     # 가림 각 값은 -로 시작할 수 있어 argparse가 옵션으로 읽지 않게 "옵션=값" 한 낱말로 붙인다.
     # --로 시작하는 다음 낱말은 값이 아니라 옵션이므로 붙이지 않는다(argparse가 값 없음으로 거절)
     given, argv = list(sys.argv[1:] if argv is None else argv), []
@@ -606,7 +646,8 @@ def main(argv=None) -> int:
                                   rl_scan_mask=args.rl_scan_mask,
                                   rl_scan_mask_fill=args.rl_scan_mask_fill,
                                   nav_ctl=args.nav_ctl, planner=args.planner,
-                                  local_inflation=args.local_inflation)
+                                  local_inflation=args.local_inflation,
+                                  global_inflation=args.global_inflation)
     except (ValueError, FileNotFoundError, RuntimeError) as problem:
         print(f"make_params: {problem}", file=sys.stderr)
         return 2
@@ -630,6 +671,8 @@ def main(argv=None) -> int:
         print(f"make_params: planner {args.planner}")
     if args.local_inflation:
         print(f"make_params: local inflation {args.local_inflation}")
+    if args.global_inflation:
+        print(f"make_params: global inflation {args.global_inflation}")
     return 0
 
 
