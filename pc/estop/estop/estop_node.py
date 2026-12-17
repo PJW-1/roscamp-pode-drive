@@ -13,6 +13,7 @@ from builtin_interfaces.msg import Time
 from fleet_core.common.contract import load_contract, to_ros_qos
 from fleet_interfaces.msg import EStop
 from fleet_interfaces.srv import EStopRelease
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 
 from estop.http_api import close_http_server, make_http_server
@@ -52,6 +53,7 @@ class EStopNode(Node):
             self._thread.start()
         except BaseException:
             self.close()
+            self.destroy_node()
             raise
         self.http_port = self._server.server_address[1]
         self.get_logger().info(
@@ -92,12 +94,14 @@ class EStopNode(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    node = EStopNode()
+    node = None
     try:
+        node = EStopNode()
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        node.close()
-        node.destroy_node()
+        if node is not None:
+            node.close()
+            node.destroy_node()
         rclpy.try_shutdown()

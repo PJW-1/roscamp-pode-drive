@@ -8,16 +8,13 @@ pytest.importorskip("fleet_interfaces")
 
 from builtin_interfaces.msg import Time  # noqa: E402
 from estop.state import EStopValue, StateFile  # noqa: E402
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy  # noqa: E402
+from rclpy.qos import DurabilityPolicy, ReliabilityPolicy  # noqa: E402
 from ros_helpers import call_release, latch_one, post, stamp_ns  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ROS_DOMAIN_ID", "") in ("", "6")
     or os.environ.get("ROS_AUTOMATIC_DISCOVERY_RANGE") != "LOCALHOST",
     reason="set ROS_DOMAIN_ID (not 6) and ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST first")
-
-LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
-                     reliability=ReliabilityPolicy.RELIABLE)
 
 
 def test_node_publishes_boot_stop_latched_to_late_subscriber(ros_node):
@@ -92,6 +89,6 @@ def test_exactly_one_publisher_on_estop_topic(ros_node):
     qos = infos[0].qos_profile
     assert qos.durability == DurabilityPolicy.TRANSIENT_LOCAL
     assert qos.reliability == ReliabilityPolicy.RELIABLE
-    # 이 rmw는 발견 정보의 depth를 0으로 알린다(일반 발행기도 같음). depth는 contract 값으로 확인
-    assert LATCHED.depth == 1
-    assert qos.depth in (0, 1)
+    # 발견 정보에는 depth가 없다(0으로 옴). depth는 노드 자신의 발행기에서 본다
+    own = [p for p in node.publishers if p.topic_name == "/safety/estop"][0]
+    assert own.qos_profile.depth == 1
