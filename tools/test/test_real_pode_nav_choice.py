@@ -350,7 +350,8 @@ def _start(tmp_path, args=("pode1", "0.12", "0.10", "1.5708"), tb_installed=True
     """start.sh는 진짜, make_params · ros2는 받은 인자를 적는 대역."""
     kit = tmp_path / "kit"
     kit.mkdir()
-    shutil.copy(KIT / "start.sh", kit)
+    for name in ("start.sh", "lidar_free.sh"):
+        shutil.copy(KIT / name, kit)
     (kit / "env.sh").write_text("return 0\n")
     made = tmp_path / "make_params.args"
     (kit / "make_params.py").write_text(
@@ -461,7 +462,7 @@ def test_start_refuses_bad_mppi_a3(tmp_path, env):
 def test_start_refuses_out_of_range_local_inflation_with_exit_2(tmp_path, value):
     kit = tmp_path / "kit"
     kit.mkdir()
-    for name in ("start.sh", "make_params.py"):
+    for name in ("start.sh", "make_params.py", "lidar_free.sh"):
         shutil.copy(KIT / name, kit)
     (kit / "env.sh").write_text("return 0\n")
     # 사본의 make_params.py는 로봇처럼 ~/nav2fleet_ws/src에서 원본을 찾는다

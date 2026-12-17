@@ -499,9 +499,10 @@ def _deploy(tmp_path, ort_ok, shim_ok=True, **extra):
 def test_deploy_default_touches_no_rl(tmp_path, extra):
     run, calls = _deploy(tmp_path, ort_ok=False, **extra)
     assert run.returncode == 0, run.stdout + run.stderr
-    # 임시 폴더 이름만 빼고 예전 deploy.sh와 같은 호출이어야 한다
+    # 임시 폴더 이름만 빼고 예전 deploy.sh와 같은 호출이어야 한다. 앞에 읽기만 하는 확인 하나(~/ifp_* 묶음)가 붙는다
     got = [re.sub(r"/tmp/tmp\.[A-Za-z0-9]+/", "TMP/", c) for c in calls]
-    want = ["ssh pinky@robot mkdir -p ~/nav2fleet_ws/src/interfaces ~/nav2fleet_ws/src/pode "
+    want = ['ssh pinky@robot cd ~ && for d in ifp_*/nav2fleet_real; do [ -d "$d" ] && echo "${d%%/*}"; done; true',
+            "ssh pinky@robot mkdir -p ~/nav2fleet_ws/src/interfaces ~/nav2fleet_ws/src/pode "
             "~/nav2fleet_real"]
     want += [f"rsync -a --no-times --checksum --delete TMP/{pkg}/ pinky@robot:~/nav2fleet_ws/src/{pkg}/"
              for pkg in OLD_PACKAGES + KIT_PACKAGES]
@@ -550,7 +551,7 @@ def _start(tmp_path, **extra):
     from test_real_pode import _robot_home
     kit = tmp_path / "kit"
     kit.mkdir()
-    for name in ("start.sh", "env.sh", "net.sh"):
+    for name in ("start.sh", "env.sh", "net.sh", "lidar_free.sh"):
         shutil.copy(KIT / name, kit)
     mp_args, ros_args = tmp_path / "mp.args", tmp_path / "ros2.args"
     (kit / "make_params.py").write_text(
