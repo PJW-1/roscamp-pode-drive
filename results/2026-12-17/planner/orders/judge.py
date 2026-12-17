@@ -150,7 +150,7 @@ def judge(folder):
         for b in ROBOTS[i + 1:]:
             low[f"{a}:{b}"] = between(truth[a], truth[b], body)
     asked = {o["id"]: o["at_s"] for o in yaml.safe_load(
-        (ROOT / "sim/fleet_gz_sim/scenarios/gz_v7.yaml").read_text())["orders"]}
+        (HERE / "gz_v7_6.yaml").read_text())["orders"]}
     with open(folder / "events.csv") as f:
         shipped = {e["detail"].split()[0]: float(e["time_s"]) for e in csv.DictReader(f) if e["code"] == "ORDER_SHIPPED"}
     took = [shipped[i] - asked[i] for i in asked if i in shipped]

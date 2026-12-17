@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 주문 판(기준 ../README.md 6절): gz_v7 주문 8건, 운반 pode1 · pode2 + 청소 pode3, 실물 설정 real_1217.conf, 상자 넷(obstacles.yaml).
+# 주문 판(기준 ../README.md 6절): gz_v7의 앞 주문 6건(gz_v7_6.yaml), 운반 pode1 · pode2 + 청소 pode3, 실물 설정 real_1217.conf, 상자 넷(obstacles.yaml).
 #   run.sh <판 수> [첫 판=1]          # 판마다 navfn · smac4 · lattice 차례. 칸마다 같은 실패 두 번이면 그 칸을 멈춘다.
-#                                     화면은 띄우지 않는다(사용자 12-17 19:40). 첫 판 두 번(navfn_1, navfn_1_b 앞부분)만 띄웠다
+#                                     화면은 띄우지 않는다(사용자 12-17 19:40). 주문 8건으로 돌린 무효 판 둘만 띄웠다
 #   run.sh one <칸> <이름> [판 번호]   # 한 판만(도구 확인용, 세지 않음). WINDOWS=1이면 화면을 띄운다
 # 무거운 작업 잠금은 판마다 쥐었다 놓는다(다른 세션과 번갈아). 환경 변수: GZ_INSTALL, GZ_OUT
 set -u
@@ -33,7 +33,7 @@ one() {  # 칸, 판 폴더, 판 번호
   echo "$cell $(basename "$out") layout $3 commit $(git -C "$REPO" rev-parse --short HEAD) $(date -Is)" | tee -a "$GZ_OUT/runs.txt"
   ros2 bag record -s mcap -o "$out/bag" --compression-mode file --compression-format zstd \
     -e '^/pode[123]/(plan|plan_kept|cmd_vel|amcl_pose|sim/truth|global_costmap/costmap)$|^/central/events$' > "$out/bag.log" 2>&1 & bag=$!
-  setsid timeout -s INT -k 60 25m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:=gz_v7 sim_dock_stub:=true \
+  setsid timeout -s INT -k 60 25m ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$HERE/gz_v7_6.yaml" sim_dock_stub:=true \
     cleaners:=pode3 gui:=$gui rviz:=$rviz nav_log_level:=info fleet_params_file:="$out/fleet_params.yaml" nav_overrides:="$out/nav.yaml" \
     result_dir:="$out" $DRIVE $extra > "$out/launch.log" 2>&1 & lau=$!
   python3 "$HERE/place.py" "$out" 60 > "$out/place.txt" 2>&1 || { echo "no obstacles"; kill -INT -- -$lau; }
