@@ -1,0 +1,46 @@
+rosbag2_bagfile_information:
+  version: 9
+  storage_identifier: mcap
+  duration:
+    nanoseconds: 60560036096
+  starting_time:
+    nanoseconds_since_epoch: 1797247370633768448
+  message_count: 137
+  topics_with_message_count:
+    - topic_metadata:
+        name: /pode3/global_costmap/costmap
+        type: nav_msgs/msg/OccupancyGrid
+        serialization_format: cdr
+        offered_qos_profiles:
+          []
+        type_description_hash: ""
+      message_count: 41
+    - topic_metadata:
+        name: /pode3/plan_kept
+        type: nav_msgs/msg/Path
+        serialization_format: cdr
+        offered_qos_profiles:
+          []
+        type_description_hash: ""
+      message_count: 48
+    - topic_metadata:
+        name: /pode3/plan
+        type: nav_msgs/msg/Path
+        serialization_format: cdr
+        offered_qos_profiles:
+          []
+        type_description_hash: ""
+      message_count: 48
+  compression_format: ""
+  compression_mode: ""
+  relative_file_paths:
+    - on_s8-5_p06_0.mcap
+  files:
+    - path: on_s8-5_p06_0.mcap
+      starting_time:
+        nanoseconds_since_epoch: 1797247370633768448
+      duration:
+        nanoseconds: 60560036096
+      message_count: 274
+  custom_data: ~
+  ros_distro: jazzy
