@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from fleet_core.common.params import load_params
-from fleet_core.traffic.zone.cleaning import BACK, LINE, _path_gap
+from fleet_core.traffic.zone.cleaning import BACK, DETOUR, LINE, _path_gap
 from fleet_core.traffic.zone.robots import Dispatch, Goal
 from fleet_core.traffic.zone.routes import Route
 from test_zone_clean_wait_holder import _head, _ready
@@ -301,10 +301,17 @@ def _passing(at, on=True, hold=("E-3", "Q2"), **over):
     """pode1이 E-2 > E-3 > Q2를 Nav2 goal 하나로 달린다(seed 318 · 302). 지점은 goal이 끝날 때까지 쥐고 있다."""
     w = _scene(LINE_13, way=("E-2", "E-3", "Q2"), at=at, on=on, hold=list(hold), **over)
     w.t.grants.release_node("pode1", "P-3")  # 출발한 주차 칸은 떠난 뒤다
+    _reported(w, at, w.site.node_pose("Q2"))
     w.pos[CLEANER_NAME] = (1.0, 0.238)
     w.report(CLEANER_NAME)
     assert w.t.grants.node_holder("E-3") == "pode1" and w.t._robots["pode1"].route.done == 0
     return w
+
+
+def _reported(w, *pts):
+    """pode1이 보고한 Nav2 경로. 없으면 관제는 그 로봇이 실제로 어디로 가는지 모른다."""
+    path = (len(w.t._robots["pode1"].route.edges), 0, pts) if pts else None
+    w.t._nav_plan = w.t._plan_on_leg = lambda m: path if m.name == "pode1" else None
 
 
 def test_a_node_left_behind_does_not_block_the_cleaner_and_stays_with_the_transport():
@@ -328,7 +335,7 @@ def test_off_keeps_the_node_until_it_is_released():
     assert w.t._clean_conflict(_cleaner(w), _back_leg(w)) == "E-3 is held by pode1"
 
 
-@pytest.mark.parametrize("case", ["blocked", "recovering", "no goal", "stale", "retreat", "lost"])
+@pytest.mark.parametrize("case", ["blocked", "recovering", "no goal", "stale", "retreat", "backing", "no reported path", "lost"])
 def test_a_transport_that_may_come_back_keeps_its_node(case):
     w = _passing(PAST)
     m = w.t._robots["pode1"]
@@ -342,16 +349,20 @@ def test_a_transport_that_may_come_back_keeps_its_node(case):
         m.route.stale = True
     elif case == "retreat":
         m.avoid.retreat_to = "E-3"
+    elif case == "backing":
+        m.goal = replace(m.goal, mode="retreat")
+    elif case == "no reported path":
+        _reported(w)
     else:
         m.health.comm = "COMM_LOST"
     assert w.t._left_behind("E-3") is False
 
 
-def test_a_node_the_rest_of_the_way_or_the_reported_path_comes_back_to_is_not_behind(monkeypatch):
+def test_a_node_the_rest_of_the_way_or_the_reported_path_comes_back_to_is_not_behind():
     w = _passing(PAST)
-    monkeypatch.setattr(w.t, "_plan_on_leg", lambda m: (2, 0, [PAST, E3, (1.66, 0.15)]))
+    _reported(w, PAST, E3, (1.66, 0.15))
     assert w.t._left_behind("E-3") is False
-    monkeypatch.setattr(w.t, "_plan_on_leg", lambda m: (2, 0, [PAST, (1.66, 0.15)]))
+    _reported(w, PAST, (1.66, 0.15))
     assert w.t._left_behind("E-3") is True
     _drive(w, ("E-2", "E-3", "Q2", "E-3"), PAST, hold=["E-3", "Q2"])
     assert w.t._left_behind("E-3") is False
@@ -392,8 +403,7 @@ def _closing(at, cleaner, other, start, step):
     _head(w, LINE_13)
     _drive(w, ("E-2", "E-3", "Q2"), at, hold=["E-3", "Q2"])
     w.t.grants.release_node("pode1", "P-3")
-    path = (2, 0, ((0.60, 0.49), (1.40, 0.49), w.site.node_pose("Q2")))
-    w.t._nav_plan = w.t._plan_on_leg = lambda m: path if m.name == "pode1" else None
+    _reported(w, (0.60, 0.49), (1.40, 0.49), w.site.node_pose("Q2"))
     w.t._robots["pode2"].goal = Goal("dock", 901, 0, "P-2", "dock") if other == "pode2" else None
     w.report(CLEANER_NAME)
     leg = w.t._clean_line(_cleaner(w), w.job, w.t._clock())
@@ -472,8 +482,40 @@ def test_it_stops_at_once_when_the_way_out_is_not_clear():
     assert not going and "closes in" in notes[0]
 
 
-def test_a_free_node_or_its_own_node_does_not_delay_the_stop():
+def test_it_stops_at_once_when_another_robot_nearby_will_cross_the_way_out():
+    """다가오는 로봇이 둘이면 만남은 앞의 하나만 알려 준다. 가까이 있는 다른 로봇의 앞길도 본다."""
+    for goal, goes_on in ((Goal("move", 902, 0, "E-3", "nav_goal"), False), (None, True)):
+        w = _closing(**SEED_318)
+        _reported(w)
+        m = w.t._robots["pode1"]
+        w.pos["pode1"], m.route, m.goal = (0.85, 0.46), None, goal  # 벗어날 길에서 0.18 m 밖, E-3으로 가면 그 길을 가로지른다
+        w.report("pode1")
+        w.job.gaps_seen["pode1"] = (w.t._clock(), w.pos["pode1"])
+        assert _watch(w)[0] is goes_on
+
+
+def test_a_detour_stops_at_once():
+    """우회는 목적지만 Nav2에 보내므로 관제가 남은 길을 모른다."""
     w = _closing(**SEED_318)
-    assert w.t.grants.release_node("pode1", "E-3")
+    w.job.leg = replace(w.job.leg, kind=DETOUR)
     going, notes = _watch(w)
     assert not going and "closes in" in notes[0]
+
+
+@pytest.mark.parametrize("holder", ["", CLEANER_NAME])
+def test_a_free_node_or_its_own_node_does_not_delay_the_stop(holder):
+    w = _closing(**SEED_318)
+    assert w.t.grants.release_node("pode1", "E-3")
+    assert not holder or w.t.grants.force(holder, [], ["E-3"])
+    going, notes = _watch(w)
+    assert not going and "closes in" in notes[0]
+
+
+def test_a_fixed_way_waits_until_a_cancelled_cleaner_reports_that_it_stopped():
+    """취소를 보낸 뒤에도 로봇은 조금 더 간다. 멈췄다고 알릴 때까지 그 거리만큼 넓게 본다."""
+    w, m = _freed_under_the_cleaner(at=(1.46, 0.537))  # M_E(1.645, 0.55)에서 0.185 m
+    w.t._clean_cancel(_cleaner(w), w.job)
+    for state, held in (("MOVING", True), ("IDLE", False)):
+        w.state[CLEANER_NAME] = state
+        w.report(CLEANER_NAME)
+        assert bool(w.t._prewait_blocks(m, m.route.edges)) is held
