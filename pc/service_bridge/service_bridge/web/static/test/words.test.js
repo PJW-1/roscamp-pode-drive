@@ -281,3 +281,11 @@ test("words: 비상정지 화면 글에 내부 이름이 없음", () => {
   eq(words.FSM_TEXT.ESTOP, { text: "비상정지", tone: "bad" });
   eq(words.holdReasonText("ESTOP"), "보류 · 비상정지");
 });
+
+test("words: 재고 이력 글에 DB · central 없음", () => {
+  const strs = [];
+  const walk = (v) => { if (typeof v === "string") strs.push(v); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
+  walk(words.LEDGER_TYPE_TEXT); walk(words.LEDGER_REASON_TEXT); walk(words.LEDGER_TEXT);
+  ok(strs.length > 20);
+  for (const t of strs) ok(!/DB|central/.test(t), t);
+});

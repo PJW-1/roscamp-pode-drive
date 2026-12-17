@@ -64,6 +64,7 @@ def start(harness, relay=True, **fsm_params):
     assert probe.ready()
     assert wait_until(lambda: (s := probe.last_state()) is not None
                       and s.state == RobotState.STATE_IDLE, 10.0)
+    probe.set_mode()
     return fake, helper, fsm, probe
 
 

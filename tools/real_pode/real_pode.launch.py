@@ -43,7 +43,7 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "rpp_center")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
-            "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
+            "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust", "estop_required")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
@@ -214,6 +214,9 @@ def generate_launch_description():
                                           " 기다렸다 다시 짠다(최대 3번)"),
         DeclareLaunchArgument("watchdog_cpp", default_value="false",
                               description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
+        DeclareLaunchArgument("estop_required", default_value="false",
+                              description="true면 비상정지(/safety/estop)를 따른다. estop 노드가"
+                                          " active=false를 내기 전까지 움직이지 않는다"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"

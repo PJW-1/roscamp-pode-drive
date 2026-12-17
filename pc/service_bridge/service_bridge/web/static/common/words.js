@@ -406,6 +406,19 @@ export function alertTimeText(iso, now) {
   return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${hm}`;
 }
 
+// ---- 재고 이력 (7회차 AW-07) ----
+export const LEDGER_TYPE_TEXT = { INBOUND: "입고", OUTBOUND: "반출", SHIP: "주문 출고", CLOSE_ADJUST: "마감 조정", SPOT_ADJUST: "수시 조정" };
+export const LEDGER_REASON_TEXT = {
+  REGULAR: "정기 입고", ADDITIONAL: "추가 입고", INPUT_ERROR: "입력 오류", OTHER: "기타",
+  LOST: "분실", DAMAGED: "파손", EXPIRED: "유통기한",
+  COUNT_DIFF: "셈 차이", RECOGNITION_ERROR: "인식 오류", DAMAGE_FOUND: "파손 발견", TEST_RUN: "운영 재개 마감",
+};
+export const LEDGER_TEXT = {
+  hidden: "가림", hiddenNote: "실사 중에는 남은 수량을 가립니다.", empty: "기록이 없습니다.",
+  failed: "재고 이력을 불러오지 못했습니다. [새로 고침]을 누르세요.", auto: "자동", none: "—",
+  reconnecting: "다시 연결되면 기록을 다시 읽습니다.",
+};
+
 // ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
 // 화면 글은 모두 여기에 둔다(Ruling F14). 내부 이름 · 전문 용어를 쓰지 않음(words.test.js가 값을 검사)
 export const SWITCH_BUTTON_LABEL = { TEST: "시험 모드로", NORMAL: "정상 운영으로" };   // 키 = 바꿀 모드

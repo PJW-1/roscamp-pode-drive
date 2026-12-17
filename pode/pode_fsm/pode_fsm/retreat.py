@@ -9,10 +9,10 @@ from pode_fsm.backup import FAILED, OBSTACLE_BEHIND, BackUp
 from pode_fsm.commands import SendPath
 from pode_fsm.geometry import Polyline, poses_backing, rounded_rest
 from pode_fsm.recovery import Obstacle
-from pode_fsm.results import CANCELED, NAV_UNAVAILABLE, TIMEOUT, Finish
+from pode_fsm.results import CANCELED, ESTOP, NAV_UNAVAILABLE, TIMEOUT, Finish
 
 # ---- 물러나기 결과 사유와 물러나기 기록 자료형 ----
-RETREAT_REASONS = (OBSTACLE_BEHIND, TIMEOUT, CANCELED, FAILED)
+RETREAT_REASONS = (OBSTACLE_BEHIND, TIMEOUT, CANCELED, FAILED, ESTOP)
 
 
 @dataclass
@@ -33,6 +33,10 @@ class RetreatMoves:
                 speed_mps: float, path: Sequence[Sequence[float]] = (),
                 pose: Sequence[float] | None = None) -> list:
         self._alive = max(self._alive, now)
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
+        if self._fault:
+            return [Finish(goal_id, False, FAILED)]
         was_driving = self._driving(now)
         cmds = self._end_active(CANCELED, stop=True)
         if self._nav_ready is False or self._start_hold:

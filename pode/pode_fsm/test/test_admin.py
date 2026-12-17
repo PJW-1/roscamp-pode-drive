@@ -1,4 +1,5 @@
 """로봇 노드의 관리 명령 판단: 켜질 때 값(IR-72), 같은 번호 한 번만(IR-20 · IR-21)."""
+import pytest
 from pode_fsm.admin import (
     BATTERY_LOW,
     MODE_MISMATCH,
@@ -110,26 +111,26 @@ def test_an_empty_request_id_is_not_remembered():
 
 def test_force_needs_test_mode_and_remembers_key_and_value():
     a = fresh()
-    assert a.force("f1", "pode1", "CONDITION", "battery", "20", now=0.0).reason == NOT_TEST_MODE
+    assert a.force("f1", "pode1", "CONDITION", "nav_fail", "2", now=0.0).reason == NOT_TEST_MODE
     assert a.forced == []
     a.set_mode("m1", "TEST", now=0.0)
-    assert a.force("f2", "pode1", "CONDITION", "battery", "20", now=0.0) == Reply(True)
-    assert a.force("f3", "pode1", "STATE", "PAUSED", "1", now=0.0).accepted
-    assert a.forced == ["battery", "PAUSED"]
-    assert a.forced_values == {"battery": "20", "PAUSED": "1"}
+    assert a.force("f2", "pode1", "CONDITION", "nav_fail", "2", now=0.0) == Reply(True)
+    assert a.force("f3", "pode1", "STATE", "ERROR", "x", now=0.0).accepted
+    assert a.forced == ["nav_fail", "ERROR"]
+    assert a.forced_values == {"nav_fail": "2", "ERROR": "x"}
     # 같은 key는 값만 바꾼다
-    assert a.force("f4", "pode1", "CONDITION", "battery", "10", now=0.0).accepted
-    assert a.forced_values == {"battery": "10", "PAUSED": "1"}
+    assert a.force("f4", "pode1", "CONDITION", "nav_fail", "1", now=0.0).accepted
+    assert a.forced_values == {"nav_fail": "1", "ERROR": "x"}
     assert a.last_request_id == "f4"
 
 
 def test_force_clear_drops_one_key_or_all_with_an_empty_key():
     a = fresh()
     a.set_mode("m1", "TEST", now=0.0)
-    a.force("f1", "pode1", "CONDITION", "battery", "20", now=0.0)
-    a.force("f2", "pode1", "STATE", "PAUSED", "1", now=0.0)
-    assert a.force("f3", "pode1", "CLEAR", "battery", "", now=0.0).accepted
-    assert a.forced_values == {"PAUSED": "1"}
+    a.force("f1", "pode1", "CONDITION", "nav_fail", "2", now=0.0)
+    a.force("f2", "pode1", "STATE", "ERROR", "x", now=0.0)
+    assert a.force("f3", "pode1", "CLEAR", "nav_fail", "", now=0.0).accepted
+    assert a.forced_values == {"ERROR": "x"}
     assert a.force("f4", "pode1", "CLEAR", "nothing", "", now=0.0).accepted
     assert a.force("f5", "pode1", "CLEAR", "", "", now=0.0).accepted
     assert a.forced == [] and a.forced_values == {}
@@ -146,7 +147,30 @@ def test_force_refuses_another_robot_and_an_unknown_kind():
 def test_force_with_the_same_request_id_is_applied_once():
     a = fresh()
     a.set_mode("m1", "TEST", now=0.0)
-    a.force("same", "pode1", "CONDITION", "battery", "20", now=0.0)
+    a.force("same", "pode1", "CONDITION", "nav_fail", "2", now=0.0)
     a.force("f2", "pode1", "CLEAR", "", "", now=1.0)
-    assert a.force("same", "pode1", "CONDITION", "battery", "20", now=2.0).accepted
+    assert a.force("same", "pode1", "CONDITION", "nav_fail", "2", now=2.0).accepted
     assert a.forced == []
+
+
+@pytest.mark.parametrize("kind, key, value", [
+    ("CONDITION", "battery_pct", "20"),  # 모르는 key
+    ("CONDITION", "nav_fail", "0"), ("CONDITION", "nav_fail", "two"),
+    ("CONDITION", "nav_fail", "-1"), ("CONDITION", "nav_fail", ""),
+    ("STATE", "nav_fail", "2"), ("CONDITION", "ERROR", "x"), ("TOGGLE", "ERROR", "x")])
+def test_an_unknown_key_value_or_kind_is_not_found_and_changes_nothing(kind, key, value):
+    a = fresh()
+    a.set_mode("m1", "TEST", now=0.0)
+    a.force("f1", "pode1", "CONDITION", "nav_fail", "3", now=0.0)
+    assert a.force("f2", "pode1", kind, key, value, now=0.0).reason == NOT_FOUND
+    assert a.forced_values == {"nav_fail": "3"}
+
+
+def test_leaving_the_test_mode_clears_every_forced_value():
+    a = fresh()
+    a.set_mode("m1", "TEST", now=0.0)
+    a.force("f1", "pode1", "CONDITION", "nav_fail", "2", now=0.0)
+    a.force("f2", "pode1", "STATE", "ERROR", "x", now=0.0)
+    assert a.set_mode("m2", "TEST", now=0.0).accepted and a.forced == ["nav_fail", "ERROR"]
+    assert a.set_mode("m3", "NORMAL", now=0.0).accepted
+    assert a.forced == [] and a.error is None

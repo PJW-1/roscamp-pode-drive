@@ -1,5 +1,5 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
-import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText, alertBodyText, alertTimeText,
+import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText, alertBodyText, alertTimeText, LEDGER_TYPE_TEXT, LEDGER_REASON_TEXT, LEDGER_TEXT,
   CONFIRM_TEXT, REINSTATE_HOLD_LINE, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
   OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText,
   SWITCH_BUTTON_LABEL, SWITCH_MODE_NAME, SWITCH_CONFIRM_TEXT, TEST_BANNER_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT,
@@ -1255,4 +1255,50 @@ export function closeErrorText(status, body, names) {
   if (status === 403) return "관리자만 할 수 있습니다.";
   if (status === 404) return "계정을 찾지 못했습니다.";
   return "보내지 못했습니다. 입력을 확인해 주세요.";
+}
+
+// 재고 이력 남은 수량 가림: 실사(COUNTING) 중이거나, 지금 연결에서 첫 상태를 아직 못 받았을 때
+export function ledgerHidden(s, fresh) {
+  return !fresh || (!!s.close && s.close.phase === "COUNTING");
+}
+
+// 재고 이력 칸 안내 글. 우선순위: 오류 > 끊김 안내 > 실사 가림 안내 > (줄 없고 읽는 중 아님) 기록 없음 > ""
+// hadState: 이 화면이 상태를 한 번이라도 받았는가. 처음 열어 첫 상태를 받기 전에는 재연결 안내를 내지 않음
+export function ledgerNote(s, fresh, lg, hadState) {
+  if (lg.error) return lg.error;
+  if (!fresh) return hadState ? LEDGER_TEXT.reconnecting : "";
+  if (lg.items.length && !!s.close && s.close.phase === "COUNTING") return LEDGER_TEXT.hiddenNote;
+  if (!lg.items.length && lg.productId !== null && !lg.loading) return LEDGER_TEXT.empty;
+  return "";
+}
+
+// 재고 이력 한 줄 → [시각, 종류, 변화량, 남은 수량, 사유, 처리자, 운반 건, 마감 번호]
+export function ledgerCells(item, hidden, now) {
+  const d = item.change_qty;
+  const delta = d > 0 ? `+${d}` : d < 0 ? `\u2212${-d}` : "0";
+  const label = item.reason == null ? null : (Object.hasOwn(LEDGER_REASON_TEXT, item.reason) ? LEDGER_REASON_TEXT[item.reason] : item.reason);
+  const reason = label && item.note ? `${label}: ${item.note}` : (label || item.note || LEDGER_TEXT.none);
+  const type = Object.hasOwn(LEDGER_TYPE_TEXT, item.entry_type) ? LEDGER_TYPE_TEXT[item.entry_type] : item.entry_type;
+  const ship = item.entry_type === "SHIP";
+  return [
+    alertTimeText(item.created_at, now), type, delta,
+    hidden ? LEDGER_TEXT.hidden : String(item.qty_after), reason,
+    ship ? LEDGER_TEXT.auto : (item.actor || LEDGER_TEXT.none),
+    ship && item.trip_id != null ? String(item.trip_id) : LEDGER_TEXT.none,
+    item.close_id != null ? `마감 ${item.close_id}` : LEDGER_TEXT.none,
+  ];
+}
+
+// 재고 이력 읽기 답: lg = {productId, seq, items, nextBefore, error, loading}. 늦은 답(seq가 다름)은 버림
+export function ledgerReply(lg, seq, status, body) {
+  if (seq !== lg.seq) return lg;
+  if (status === 200 && body) {
+    return { ...lg, loading: false, items: [...lg.items, ...(body.items || [])], nextBefore: body.next_before ?? null, error: "" };
+  }
+  return { ...lg, loading: false, error: LEDGER_TEXT.failed };
+}
+
+// 재고 이력 칸은 관리자 · 개발자 역할에게만 보임
+export function ledgerVisible(s) {
+  return s.role === "ADMIN" || s.role === "DEV";
 }

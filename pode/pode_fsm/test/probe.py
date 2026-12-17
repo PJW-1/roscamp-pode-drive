@@ -10,6 +10,7 @@ import time
 from conftest import CONTRACT, wait_until
 from fleet_interfaces.action import Dock, MoveTo
 from fleet_interfaces.msg import RobotState
+from fleet_interfaces.srv import SetMode
 from geometry_msgs.msg import Pose, Pose2D
 from pode_fsm.contract import load_contract, to_ros_qos
 from rclpy.action import ActionClient
@@ -44,6 +45,7 @@ class Probe(Node):
                                  to_ros_qos(C.qos("robot_state")))
         self.move = ActionClient(self, MoveTo, C.name("move_to", pode=robot))
         self.dock = ActionClient(self, Dock, C.name("dock", pode=robot))
+        self._mode = self.create_client(SetMode, C.name("robot_set_mode", robot=robot))
         self._beat = self.create_publisher(Header, C.name("heartbeat"),
                                            to_ros_qos(C.qos("heartbeat")))
         self.beating = beat_hz > 0
@@ -56,6 +58,12 @@ class Probe(Node):
 
     def ready(self, timeout=10.0):
         return self.move.wait_for_server(timeout) and self.dock.wait_for_server(timeout)
+
+    def set_mode(self, mode="NORMAL"):
+        """관제처럼 목표 전에 운영 모드를 보낸다(IR-72)."""
+        assert self._mode.wait_for_service(10.0)
+        fut = self._mode.call_async(SetMode.Request(request_id=f"probe-{mode}", mode=mode))
+        assert wait_until(fut.done, 5.0) and fut.result().accepted
 
     def send(self, goal, client=None):
         fut = (client or self.move).send_goal_async(goal)
