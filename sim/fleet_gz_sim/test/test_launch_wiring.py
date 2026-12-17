@@ -812,6 +812,113 @@ def test_plan_keep_false_still_turns_every_keeper_off_with_a_cleaner(made):
     assert stand_in["plan_keep_nodes"] is False
 
 
+def _demo_drive(actions):
+    """로봇마다 (rpp_center, pode_fsm plan_fail_retry), sim_stand_in의 길 유지 시간 조건."""
+    fsm = _fsm_scope(actions)
+    navs = {launch_args(i)["namespace"]: launch_args(i) for i in includes(actions, "nav2.launch.py")}
+    [stand_in] = nodes(actions, "sim_stand_in")
+    given = params(stand_in)
+    return ({ns: (args["rpp_center"], fsm[ns][0].get("plan_fail_retry")) for ns, args in navs.items()},
+            (given["plan_keep_timed"], given["plan_keep_untimed"]))
+
+
+def test_the_demo_drive_switches_reach_the_transport_robots_only(made):
+    """실물 키트처럼 KEEP_TIMED · RPP_CENTER · PLAN_FAIL_RETRY는 운반 로봇만 받는다."""
+    robots, keeper = _demo_drive(run(made, layout="d2", cleaners="pode3", plan_keep_timed="true",
+                                     rpp_center="true", fsm_plan_fail_retry="true"))
+    assert robots == {"pode1": ("true", "true"), "pode2": ("true", "true"), "pode3": ("false", None)}
+    assert keeper == (True, "pode3")
+
+
+def test_lattice_on_block_reaches_the_transport_robots_and_their_keepers(made):
+    actions = run(made, layout="d2", cleaners="pode3", plan_keep_timed="true", lattice_on_block="true")
+    navs = {launch_args(i)["namespace"]: launch_args(i)["lattice_on_block"]
+            for i in includes(actions, "nav2.launch.py")}
+    assert navs == {"pode1": "true", "pode2": "true", "pode3": "false"}
+    [stand_in] = nodes(actions, "sim_stand_in")
+    assert params(stand_in)["plan_keep_block_planner"] == "LatticeOnBlock"
+    given = (Path(__file__).parents[3] / "pode/pode_nav_config/launch/pode_nav_params.py").read_text()
+    assert 'LATTICE_ID = "LatticeOnBlock"' in given
+
+
+@pytest.mark.parametrize("over", [{"lattice_on_block": "true"},
+                                  {"plan_keep": "false", "plan_keep_timed": "true"}])
+def test_a_drive_switch_without_what_it_needs_stops_the_launch(made, over):
+    with pytest.raises(ValueError, match="needs"):
+        run(made, layout="d2", **over)
+
+
+def test_the_keepout_escape_reaches_the_transport_robots_only(made):
+    """실물 KEEPOUT_ESCAPE처럼 운반 로봇만. 기본은 끔."""
+    def escape(**over):
+        navs = includes(run(made, layout="d2", cleaners="pode3", **over), "nav2.launch.py")
+        return {launch_args(i)["namespace"]: launch_args(i)["keepout_escape"] for i in navs}
+
+    assert escape(keepout_escape="true") == {"pode1": "true", "pode2": "true", "pode3": "false"}
+    assert set(escape().values()) == {"false"}
+
+
+def test_holding_the_last_pose_reaches_every_robot(made):
+    """실물 POSE_HOLD처럼 청소 로봇도 받는다. 비면 pode_fsm 기본."""
+    def held(**over):
+        fsm = _fsm_scope(run(made, layout="d2", cleaners="pode3", **over))
+        return {ns: given[0].get("hold_last_pose") for ns, given in fsm.items()}
+
+    assert held(fsm_hold_last_pose="true") == {"pode1": "true", "pode2": "true", "pode3": "true"}
+    assert set(held().values()) == {None}
+
+
+def test_the_cleaner_can_drive_with_the_goal_controller(made):
+    """실물 CLEANER_NAV=1처럼 청소 로봇도 운반 로봇의 goal controller로 몬다. 기본은 운반 로봇만."""
+    def driven(**over):
+        navs = includes(run(made, layout="d2", cleaners="pode3", goal_controller=A3G, **over),
+                        "nav2.launch.py")
+        return {launch_args(i)["namespace"]: (launch_args(i)["goal_controller"], A3G in _controllers(
+            launch_args(i)["params_file"])["controller_plugins"]) for i in navs}
+
+    assert driven(cleaner_goal_controller="true") == {f"pode{n}": (A3G, True) for n in (1, 2, 3)}
+    assert driven()["pode3"] == ("", False)
+
+
+def test_the_amcl_alpha_can_be_given_to_every_robot(made, tmp_path):
+    """실물 AMCL_ALPHA는 nav_overrides 파일로 준다."""
+    extra = tmp_path / "amcl.yaml"
+    extra.write_text("amcl: {ros__parameters: {alpha1: 0.05}}", encoding="utf-8")
+    navs = includes(run(made, layout="d2", cleaners="pode3", nav_overrides=str(extra)), "nav2.launch.py")
+    for nav in navs:
+        amcl = yaml.safe_load(Path(launch_args(nav)["params_file"]).read_text())["amcl"]["ros__parameters"]
+        assert amcl["alpha1"] == 0.05 and amcl["alpha5"] != 0.05
+    assert len(navs) == 3
+
+
+def test_the_nav_overrides_can_leave_the_cleaner_alone(made, tmp_path):
+    """실물 NAV_PLANNER처럼 계획기 바꾸기는 운반 로봇만 받게 할 수 있다. 기본은 모든 로봇."""
+    extra = tmp_path / "planner.yaml"
+    extra.write_text("planner_server: {ros__parameters: {GridBased: {tolerance: 0.07}}}", encoding="utf-8")
+
+    def tolerances(**over):
+        navs = includes(run(made, layout="d2", cleaners="pode3", nav_overrides=str(extra), **over),
+                        "nav2.launch.py")
+        return {launch_args(i)["namespace"]: yaml.safe_load(Path(launch_args(i)["params_file"]).read_text())[
+            "planner_server"]["ros__parameters"]["GridBased"]["tolerance"] == 0.07 for i in navs}
+
+    assert tolerances(cleaner_nav_overrides="false") == {"pode1": True, "pode2": True, "pode3": False}
+    assert set(tolerances().values()) == {True}
+    # 비교용 RL controller는 사용자 파일이 아니므로 청소 로봇도 그대로 받는다
+    navs = includes(run(made, layout="d2", cleaners="pode3", nav_overrides=str(extra), nav_rl="rl",
+                        cleaner_nav_overrides="false"), "nav2.launch.py")
+    assert len(navs) == 3
+    for nav in navs:
+        assert "FollowPathRL" in _controllers(launch_args(nav)["params_file"])["controller_plugins"]
+
+
+def test_the_demo_drive_switches_are_off_by_default(made):
+    robots, keeper = _demo_drive(run(made, layout="d2", cleaners="pode3"))
+    assert set(robots.values()) == {("false", None)} and keeper[0] is False
+    [stand_in] = nodes(run(made, layout="d2"), "sim_stand_in")
+    assert params(stand_in)["plan_keep_block_planner"] == ""
+
+
 def test_a_misspelt_cleaner_plan_keep_stops_the_launch(made):
     with pytest.raises(ValueError, match="cleaner_plan_keep"):
         run(made, cleaners="pode3", cleaner_plan_keep="off")

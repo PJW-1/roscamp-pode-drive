@@ -1,0 +1,5 @@
+repeat=0 status=SUCCEEDED ok=True contact=False near_5mm=0 body_min_cm=4.46 path_m=1.018 time_s=12.9 turn_s=2.5 blocked_10s=0 rtf=0.997 valid=True lattice=0 lattice_none=0 changed=0
+repeat=1 status=SUCCEEDED ok=True contact=False near_5mm=0 body_min_cm=3.21 path_m=1.017 time_s=12.8 turn_s=2.9 blocked_10s=0 rtf=0.996 valid=True lattice=0 lattice_none=0 changed=0
+repeat=2 status=SUCCEEDED ok=True contact=False near_5mm=0 body_min_cm=6.26 path_m=1.034 time_s=12.7 turn_s=2.7 blocked_10s=0 rtf=0.996 valid=True lattice=0 lattice_none=0 changed=0
+repeat=3 status=SUCCEEDED ok=True contact=False near_5mm=0 body_min_cm=5.8 path_m=1.022 time_s=12.8 turn_s=2.8 blocked_10s=0 rtf=0.996 valid=True lattice=0 lattice_none=0 changed=0
+repeat=4 status=SUCCEEDED ok=True contact=False near_5mm=0 body_min_cm=2.07 path_m=1.011 time_s=13.4 turn_s=2.7 blocked_10s=0 rtf=0.997 valid=True lattice=0 lattice_none=0 changed=0

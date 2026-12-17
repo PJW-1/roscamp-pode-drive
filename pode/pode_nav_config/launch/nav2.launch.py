@@ -32,12 +32,14 @@ from nav2_common.launch import ReplaceString, RewrittenYaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pode_nav_params import (  # noqa: E402
+    LATTICE_ID,
     MPPI,
     merge,
     tree_with_goal_controller,
     with_aisle_first,
     with_avoidance,
     with_follow_wall,
+    with_lattice_on_block,
     with_mppi_timed,
     with_peers,
     with_rpp_center,
@@ -130,7 +132,7 @@ class AvoidanceFile(Substitution):
 
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, goal,
-                 aisle_first, center, escape):
+                 aisle_first, center, escape, lattice):
         super().__init__()
         self._goal = normalize_to_list_of_substitutions(goal)
         self._source = normalize_to_list_of_substitutions(source)
@@ -144,6 +146,7 @@ class WithOverlays(Substitution):
         self._aisle_first = normalize_to_list_of_substitutions(aisle_first)
         self._center = normalize_to_list_of_substitutions(center)
         self._escape = normalize_to_list_of_substitutions(escape)
+        self._lattice = normalize_to_list_of_substitutions(lattice)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -167,6 +170,8 @@ class WithOverlays(Substitution):
             with_mppi_timed(data)
         if perform_substitutions(context, self._aisle_first) == "true":
             with_aisle_first(data)
+        if perform_substitutions(context, self._lattice) == "true":
+            with_lattice_on_block(data, SHARE / "params")
         if perform_substitutions(context, self._center) == "true":
             with_rpp_center(data)
         # goal_controller는 이 params의 controller 목록에 있어야 한다(없으면 첫 goal에서야 실패한다)
@@ -193,6 +198,7 @@ def generate_launch_description():
     aisle_on = Flag("aisle_first", arg("aisle_first"))
     center_on = Flag("rpp_center", arg("rpp_center"))
     escape_on = Flag("keepout_escape", arg("keepout_escape"))
+    lattice_on = Flag("lattice_on_block", arg("lattice_on_block"))
     relay_on = Flag("pose_relay", arg("pose_relay"))
     lean_on = Flag("nav_lean", arg("nav_lean"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
@@ -204,14 +210,17 @@ def generate_launch_description():
                                                            arg("narrow_strips"), peers_on,
                                                            wall_on, mppi_on,
                                                            arg("goal_controller"), aisle_on,
-                                                           center_on, escape_on),
+                                                           center_on, escape_on, lattice_on),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
     keep = Flag("plan_keep", arg("plan_keep"))
     keep_node = AndSubstitution(keep, Flag("plan_keep_node", arg("plan_keep_node")))
     keep_params = [{"timed": ParameterValue(Flag("plan_keep_timed", arg("plan_keep_timed")),
-                                            value_type=bool)}]
+                                            value_type=bool),
+                    "block_planner": ParameterValue(PythonExpression(
+                        [f"'{LATTICE_ID}' if '", lattice_on, "' == 'true' else ''"]),
+                        value_type=str)}]
 
     # ---- 라이프사이클 매니저 파라미터와 초기 위치 ----
     def manager_params(nodes, autostart=None):
@@ -449,6 +458,10 @@ def generate_launch_description():
                                           " 시작하고, 주행 중 5 s 동안 0.05 m 못 가면"
                                           " aisle_first 노드(pode_aisle_first)가 층을 켜서"
                                           " 돌아가게 한다. false면 지금과 같다"),
+        DeclareLaunchArgument("lattice_on_block", default_value="false",
+                              description="true면 막혔을 때만 라티스: 길 유지 노드(pode_plan_keep)가"
+                                          " 막힘으로 길을 바꿀 때만 라티스 계획기(LatticeOnBlock)"
+                                          "로 다시 짠다. 평소는 NavFn이다. false면 지금과 같다"),
         DeclareLaunchArgument("rpp_center", default_value="false",
                               description="true면 고정 경로 RPP(FollowPath · FollowPathThrough)가"
                                           " 좁은 통로에서 라이다로 잰 양쪽 벽 가운데로 달린다"

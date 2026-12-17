@@ -1,0 +1,12 @@
+[INFO] [1797500151.081526237] [nav_bench]: controller_server pid 1474189
+[WARN] [1797500158.768099997] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1797500171.789270376] [nav_bench]: leg oi_me_FollowPathMPPI_G_settle_A3_e_f_g_0.json: SUCCEEDED 12.5 s
+[WARN] [1797500196.039976404] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1797500209.111280696] [nav_bench]: leg oi_me_FollowPathMPPI_G_settle_A3_e_f_g_1.json: SUCCEEDED 12.6 s
+[WARN] [1797500231.612466905] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1797500245.277423209] [nav_bench]: leg oi_me_FollowPathMPPI_G_settle_A3_e_f_g_2.json: SUCCEEDED 13.1 s
+[WARN] [1797500267.229842262] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1797500280.810678398] [nav_bench]: leg oi_me_FollowPathMPPI_G_settle_A3_e_f_g_3.json: SUCCEEDED 13.0 s
+[WARN] [1797500302.974740525] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1797500316.339942096] [nav_bench]: leg oi_me_FollowPathMPPI_G_settle_A3_e_f_g_4.json: SUCCEEDED 12.8 s
+bench oi_me: 5/5 repeats, 5 resets

@@ -31,6 +31,12 @@ Nav2 goal(MoveTo mode `nav_goal`)의 행동 트리와 planner 사이에서 길�
 
 값은 12-14 실물 bag의 막힘 칸 깜빡임 길이로 정했습니다(`docs/keeper_timed_1214/`).
 
+## 막혔을 때만 부르는 계획기(`block_planner`, 기본 비어 있음)
+
+막힘으로 길을 바꿀 때(`timed`면 `hold_s`를 넘긴 뒤)만 같은 요청을 이 `planner_id`로 한 번 더 물어, 나온 길을 돌려주고 지켜 둡니다. 길이 안 나오면 평소처럼 새 계획을 씁니다. 그 길을 지키는 동안은 평소 계획기(NavFn)의 비슷한 길(`same_route_m` 안)로도 덮지 않습니다. 확실히 짧은 길이 나오거나 로봇이 벗어나거나 목적지가 바뀌면 평소 계획으로 돌아가고, 다시 막히면 다시 묻습니다. 비어 있으면 이 일은 하나도 하지 않습니다.
+
+launch는 `lattice_on_block:=true`(기본 false), 실물 묶음은 `KEEP_TIMED=1 LATTICE_ON_BLOCK=1 start.sh ...`입니다. 켜면 planner_server에 라티스 계획기 `LatticeOnBlock`이 NavFn과 함께 올라갑니다(D48, `results/2026-12-17/planner/README.md`).
+
 ## 파라미터
 
 | 이름 | 기본값 | 뜻 |
@@ -43,6 +49,7 @@ Nav2 goal(MoveTo mode `nav_goal`)의 행동 트리와 planner 사이에서 길�
 | `blocked_cost` | `99` | 전역 비용 지도 값이 이 이상인 칸을 막힌 칸으로 봅니다(99 = INSCRIBED, 100 = LETHAL) |
 | `costmap_timeout_s` | `3.0` | 받은 지 이보다 오래된 전역 비용 지도로는 판정하지 않습니다(벽시계, 로그 이유 `the global costmap is older than 3 s`) |
 | `timed` | `false` | `true`면 시간 조건 셋을 켭니다. launch는 `plan_keep_timed`(기본 false), 실물 묶음은 `KEEP_TIMED=1 start.sh ...` |
+| `block_planner` | `""` | 막힘으로 길을 바꿀 때만 부르는 계획기의 `planner_id`. 비면 안 씀 |
 | `hold_s` | `2.0` | 막힘을 인정하는 데 걸리는 시간(①), 떠난 길로 돌아가려면 깨끗해야 하는 시간(②) |
 | `return_s` | `10.0` | 길을 바꾼 뒤 떠난 길을 기억하는 시간(②) |
 | `memory_s`, `memory_m` | `20.0`, `0.10` | 막힌 자리를 기억하는 시간과 반경(③) |

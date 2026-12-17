@@ -1,5 +1,6 @@
 # ---- Nav2 파라미터 딕셔너리에 회피·피어 설정을 합치는 도우미 ----
 import copy
+from pathlib import Path
 
 GOAL_KEY = "follow_path_goal"
 VISION_KEY = "vision_obstacles"
@@ -162,6 +163,23 @@ def with_aisle_first(data: dict) -> dict:
         raise ValueError(f"aisle_first:=true needs {AISLE_FIRST_COSTMAP}.obstacle_layer"
                          " in the Nav2 params file")
     layer["enabled"] = False
+    return data
+
+
+# ---- 막혔을 때만 라티스(lattice_on_block): 계획기를 하나 더 올리고, 고르기는 pode_plan_keep이 한다 ----
+LATTICE_ID = "LatticeOnBlock"
+LATTICE_FILE = "lattice_diff_r005_res001.json"  # 회전 반지름 0.05 m, 1 cm, 16방향, 제자리 회전 조각 포함
+LATTICE = {"plugin": "nav2_smac_planner::SmacPlannerLattice", "rotation_penalty": 0.5,
+           "analytic_expansion_max_length": 0.0, "allow_reverse_expansion": True,
+           "tolerance": 0.05, "allow_unknown": True, "smooth_path": True}
+
+
+def with_lattice_on_block(data: dict, params_dir) -> dict:
+    """planner_server에 라티스를 더한다. GridBased(NavFn)와 전역 costmap 몸은 그대로다."""
+    planner = data["planner_server"]["ros__parameters"]
+    if LATTICE_ID not in planner["planner_plugins"]:
+        planner["planner_plugins"] = [*planner["planner_plugins"], LATTICE_ID]
+    planner[LATTICE_ID] = {**LATTICE, "lattice_filepath": str(Path(params_dir) / LATTICE_FILE)}
     return data
 
 

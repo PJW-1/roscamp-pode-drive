@@ -1,0 +1,29 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1797498768.605991703] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1797498768.606056236] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1797498768.609025708] [rosbag2_recorder]: Starting recording to '/home/ane/gz_runs/planner_1217/pocket_on/bag'
+[INFO] [1797498768.611687669] [rosbag2_recorder]: Listening for topics...
+[INFO] [1797498768.611726710] [rosbag2_recorder]: Recording...
+[INFO] [1797498768.611715756] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1797498769.393941060] [rosbag2_recorder]: Subscribed to topic '/pode1/tf'
+[INFO] [1797498769.397314430] [rosbag2_recorder]: Subscribed to topic '/pode1/tf_static'
+[INFO] [1797498769.689662159] [rosbag2_recorder]: Subscribed to topic '/pode1/amcl_pose'
+[INFO] [1797498772.882509271] [rosbag2_recorder]: Subscribed to topic '/pode1/plan_kept'
+[INFO] [1797498772.886381184] [rosbag2_recorder]: Subscribed to topic '/clock'
+[INFO] [1797498772.888514687] [rosbag2_recorder]: Subscribed to topic '/pode1/odom'
+[INFO] [1797498772.890757045] [rosbag2_recorder]: Subscribed to topic '/pode1/scan'
+[INFO] [1797498772.891929482] [rosbag2_recorder]: Subscribed to topic '/pode1/sim/truth'
+[INFO] [1797498772.954902896] [rosbag2_recorder]: Subscribed to topic '/pode1/local_costmap/costmap'
+[INFO] [1797498773.049994283] [rosbag2_recorder]: Subscribed to topic '/pode1/cmd_vel'
+[INFO] [1797498773.077113038] [rosbag2_recorder]: Subscribed to topic '/pode1/global_costmap/costmap'
+[INFO] [1797498848.464486561] [rosbag2_recorder]: Subscribed to topic '/pode1/plan'
+[INFO] [1797498862.221699152] [rosbag2_recorder]: Subscribed to topic '/pode1/controller_selector'
+[INFO] [1797498889.431871791] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797498889.438679000] [rosbag2_compression]: Compressing file: /home/ane/gz_runs/planner_1217/pocket_on/bag/bag_0.mcap
+[INFO] [1797499009.434788760] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797499009.441192775] [rosbag2_compression]: Compressing file: /home/ane/gz_runs/planner_1217/pocket_on/bag/bag_1.mcap
+[INFO] [1797499159.042459416] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1797499159.042673826] [rosbag2_recorder]: Pausing recording.
+[INFO] [1797499159.043393723] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797499159.045812981] [rosbag2_compression]: Compressing file: /home/ane/gz_runs/planner_1217/pocket_on/bag/bag_2.mcap
+[INFO] [1797499159.099892202] [rosbag2_recorder]: Recording stopped
+[INFO] [1797499159.102341133] [rosbag2_recorder]: Event publisher thread: Exited
