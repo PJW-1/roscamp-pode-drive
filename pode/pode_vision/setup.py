@@ -12,6 +12,8 @@ setup(
         ("share/ament_index/resource_index/packages", [f"resource/{PACKAGE}"]),
         (f"share/{PACKAGE}", ["package.xml"]),
         (f"share/{PACKAGE}/calib", glob("calib/*.npz")),
+        (f"share/{PACKAGE}/launch", glob("launch/*.launch.py")),
+        (f"share/{PACKAGE}/scripts", ["scripts/camera_tx.sh"]),
     ],
     install_requires=["setuptools"],
     tests_require=["pytest"],

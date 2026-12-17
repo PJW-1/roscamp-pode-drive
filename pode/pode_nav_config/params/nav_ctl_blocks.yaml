@@ -113,7 +113,8 @@ controller_server:
       delay_comp_use_stamp_age: true
       delay_comp_settle_enabled: true
       delay_comp_arrive_enabled: true
-      angular_disengage_threshold: 0.2
+      # 회전 단계는 남은 각 0.4 rad(23°)에서 MPPI로 넘긴다(12-15 실물, results/2026-12-15/rotation)
+      angular_disengage_threshold: 0.4
     FollowPathMPPI_G_settle_A3_e_f_g_h1:
       plugin: nav2_rotation_shim_controller::RotationShimController
       primary_controller: pode_timing_shim::TimingShim
@@ -215,7 +216,7 @@ controller_server:
       delay_comp_use_stamp_age: true
       delay_comp_settle_enabled: true
       delay_comp_arrive_enabled: true
-      angular_disengage_threshold: 0.2
+      angular_disengage_threshold: 0.4
     FollowPathMPPI_G_settle_A3_e_f_g_tb:
       plugin: nav2_rotation_shim_controller::RotationShimController
       primary_controller: pode_turn_band::TurnBandShim
@@ -326,4 +327,4 @@ controller_server:
       delay_comp_use_stamp_age: true
       delay_comp_settle_enabled: true
       delay_comp_arrive_enabled: true
-      angular_disengage_threshold: 0.2
+      angular_disengage_threshold: 0.4

@@ -15,6 +15,7 @@ from fleet_interfaces.srv import SetRunMode  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from service_bridge.core import run_mode as run_mode_mod  # noqa: E402
 from service_bridge.core.central_watch import CentralWatch  # noqa: E402
+from service_bridge.core.db import DbHolder  # noqa: E402
 from service_bridge.core.run_mode import set_run_mode  # noqa: E402
 from service_bridge.ros.run_mode_sender import RunModeSender  # noqa: E402
 from service_bridge.tools.common import load_default_contract  # noqa: E402
@@ -38,7 +39,7 @@ class Env:
         self.node = rclpy.create_node("run_mode_test_bridge")
         self.comm_out: list[dict] = []
         self.sender = RunModeSender(
-            self.node, pool, self.contract, self.watch, lambda w, a: self.calls.append((w, a)),
+            self.node, DbHolder.fixed(pool, pool, pool.conninfo, mode="TEST"), self.contract, self.watch, lambda w, a: self.calls.append((w, a)),
             comm=CommLog(self.node, mode=lambda: "TEST", sink=self.comm_out, thread=False))
         self.sender.start()
         self.ex = MultiThreadedExecutor(num_threads=3)
@@ -52,12 +53,12 @@ class Env:
         response.accepted, response.reason = self.answer
         return response
 
-    def publish(self, boot_id, seconds):
+    def publish(self, boot_id, seconds, state="SYNCING"):
         """central 상태를 0.2 s마다 내고 CentralWatch에도 넣는다(브리지 노드가 하는 일)."""
         end = time.monotonic() + seconds
         while time.monotonic() < end:
-            self.pub.publish(CentralState(boot_id=boot_id, state="SYNCING"))
-            self.watch.on_state(boot_id, "SYNCING", time.monotonic())
+            self.pub.publish(CentralState(boot_id=boot_id, state=state))
+            self.watch.on_state(boot_id, state, time.monotonic())
             time.sleep(0.2)
 
     def wait(self, cond, seconds):
@@ -165,3 +166,25 @@ def test_never_read_sends_nothing(make_env, seeded, monkeypatch):
     env = make_env()
     env.publish("b1", 3.0)
     assert env.requests == []
+
+
+def _hold_acked(conn) -> bool:
+    return conn.execute("SELECT hold_acked_at IS NOT NULL FROM stock_close").fetchone()[0]
+
+
+def test_tick_records_hold_ack_when_running_and_applied(make_env, seeded, conn):
+    from service_bridge.core.close import start_close
+    start_close(conn, seeded["accounts"]["admin"], str(uuid.uuid4()), switching=False)
+    env = make_env()
+    env.publish("b1", 3.0, "SYNCING")   # PAUSE는 반영돼도 central이 RUNNING이 아니면 적지 않는다
+    assert not _hold_acked(conn)
+    env.publish("b1", 3.0, "RUNNING")
+    assert _hold_acked(conn)
+
+
+def test_tick_no_ack_when_lost(make_env, seeded, conn):
+    from service_bridge.core.close import start_close
+    start_close(conn, seeded["accounts"]["admin"], str(uuid.uuid4()), switching=False)
+    make_env()
+    time.sleep(3.0)
+    assert not _hold_acked(conn)

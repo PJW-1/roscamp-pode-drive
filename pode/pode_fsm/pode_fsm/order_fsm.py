@@ -184,6 +184,9 @@ class OrderFsm(PodeFsm):
     def nav_goal_result(self, seq, outcome, now, pose, lost=False) -> list:
         return self._own(super().nav_goal_result(seq, outcome, now, pose, lost), now, pose)
 
+    def plan_result(self, ok, now, pose, own_blocked) -> list:
+        return self._own(super().plan_result(ok, now, pose, own_blocked), now, pose)
+
     def nav_goal_cancel_accepted(self, seq, now) -> list:
         return self._own(super().nav_goal_cancel_accepted(seq, now), now, self._pose)
 
