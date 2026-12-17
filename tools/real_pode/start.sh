@@ -34,6 +34,8 @@
 #   WATCHDOG_CPP=1(cmd_vel 감시 C++ 판, pode_cmd_watchdog), NAV_LEAN=1(Nav2 bond 배달 줄이기). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다
 # 길 만들기 실패 재시도는 PLAN_FAIL_RETRY=1 start.sh ...  (기본 끔, 운반 로봇만. Nav2가 길을 못 만들면 선 칸이 막혔을 때
 #   0.10 m 물러나고, 아니면 3 s 기다렸다 다시 짠다(최대 3번). CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+# 금지 구역 탈출은 KEEPOUT_ESCAPE=1 start.sh ...  (keepout_escape:=true, 기본 끔, 운반 로봇만. 로봇이 금지 구역 안에 선 동안만
+#   그 칸들을 막힘 대신 가장 비싼 칸으로 보고 길을 만든다. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
@@ -58,7 +60,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY POSE_HOLD; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY KEEPOUT_ESCAPE POSE_HOLD; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -203,6 +205,11 @@ lean_on NAV_LEAN "${NAV_LEAN:-0}" nav_lean:=true
 lean_on PLAN_FAIL_RETRY "${PLAN_FAIL_RETRY:-0}" plan_fail_retry:=true
 if [ "${PLAN_FAIL_RETRY:-}" = 1 ] && [ -n "$wall" ]; then
   echo "PLAN_FAIL_RETRY=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
+# 금지 구역 탈출도 launch 인자 하나만 더한다
+lean_on KEEPOUT_ESCAPE "${KEEPOUT_ESCAPE:-0}" keepout_escape:=true
+if [ "${KEEPOUT_ESCAPE:-}" = 1 ] && [ -n "$wall" ]; then
+  echo "KEEPOUT_ESCAPE=1 does not take CLEANER=1 (transport robots only)"; exit 2
 fi
 # 마지막 자세 보내기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true

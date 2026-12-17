@@ -2284,6 +2284,34 @@ def test_launch_plan_fail_retry_is_off_by_default():
     assert {"pose_relay", "nav_lean"} <= set(_constant("NAV2_ARGS"))
 
 
+# ---- 금지 구역 탈출: KEEPOUT_ESCAPE=1 -> keepout_escape:=true (기본 끔, 운반 로봇만) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"KEEPOUT_ESCAPE": "0"}, []),
+                                         ({"KEEPOUT_ESCAPE": "1"}, ["keepout_escape:=true"])])
+def test_start_keepout_escape(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("keepout_escape:=")] == want
+
+
+@pytest.mark.parametrize("extra, why", [
+    ({"KEEPOUT_ESCAPE": "yes"}, "bad KEEPOUT_ESCAPE"),
+    ({"KEEPOUT_ESCAPE": "1", "CLEANER": "1"}, "KEEPOUT_ESCAPE=1 does not take CLEANER=1")])
+def test_start_refuses_keepout_escape(tmp_path, extra, why):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and why in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_keepout_escape(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", KEEPOUT_ESCAPE="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take KEEPOUT_ESCAPE" in run.stdout
+
+
+def test_launch_keepout_escape_is_off_by_default_and_reaches_nav2():
+    assert _declared_default("keepout_escape") == "false"
+    assert "keepout_escape" in _constant("NAV2_ARGS")
+
+
 # ---- 마지막 자세 보내기: POSE_HOLD=1 -> hold_last_pose:=true (기본 끔, 청소 로봇도 받음) ----
 @pytest.mark.parametrize("extra, want", [
     ({}, []), ({"POSE_HOLD": ""}, []), ({"POSE_HOLD": "0"}, []),
