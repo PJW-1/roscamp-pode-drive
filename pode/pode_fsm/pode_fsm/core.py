@@ -356,7 +356,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             if self._handing_over(self._active):
                 return cmds + self._limit_speed()
             g = self._active
-        # ---- 사람 · 로봇 앞에서 서 있는 동안은 아래 막힘 · 양보 · 복구 감시를 쉰다 ----
+        # ---- 사람 앞에서 서 있는 동안은 아래 막힘 · 양보 · 복구 감시를 쉰다 ----
         cmds += self._watch_person(now, g, pose, speed, obstacle)
         if self._hold is not None:
             return cmds + self._limit_speed()

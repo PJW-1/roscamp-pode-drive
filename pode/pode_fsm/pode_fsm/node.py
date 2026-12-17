@@ -226,7 +226,7 @@ class PodeFsmNode(Node):
             self._plan_pub = self.create_publisher(
                 MovePlan, contract.name("move_plan", pode=self.robot_id),
                 to_ros_qos(contract.qos("move_plan")))
-        # 비전 연결도 쓴다: 사람 · 로봇이 Nav2 길 위에 있는지 본다
+        # 비전 연결도 쓴다: 사람이 Nav2 길 위에 있는지 본다
         plan_input = ((get("move_plan_source_topic").value, self._on_plan)
                       if self._plan is not None or self._vision_link else None)
         self.create_subscription(Header, contract.name("heartbeat"), self._on_heartbeat,

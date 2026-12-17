@@ -89,15 +89,14 @@ def blocked(probe):
 
 
 @pytest.mark.parametrize("mode", ["", MoveTo.Goal.MODE_NAV_GOAL])
-@pytest.mark.parametrize("kind", [RobotState.OBSTACLE_PERSON, RobotState.OBSTACLE_ROBOT])
-def test_it_stands_before_the_stop_distance_reports_the_kind_and_goes_on(harness, mode, kind):
+def test_it_stands_before_the_stop_distance_reports_the_kind_and_goes_on(harness, mode):
     fake, _, vision, probe = start(harness, person_wait_s=30.0)
-    vision.kind = kind
+    vision.kind = RobotState.OBSTACLE_PERSON
     handle = probe.send(goal(mode))
     assert wait_until(lambda: blocked(probe), 10.0)
     assert wait_until(lambda: fake.v == 0.0, 2.0)
     s = blocked(probe)
-    assert s.obstacle_kind == kind
+    assert s.obstacle_kind == RobotState.OBSTACLE_PERSON
     assert math.dist((s.obstacle_x, s.obstacle_y), SPOT) < 0.10
     assert 0.45 < SPOT[1] - fake.pose[1] < 0.66
     vision.kind = None
@@ -106,12 +105,13 @@ def test_it_stands_before_the_stop_distance_reports_the_kind_and_goes_on(harness
     assert len(fake.nav_goals if mode else fake.goals) >= 2
 
 
-def test_a_cart_is_left_to_the_present_flow_and_its_kind_is_reported(harness):
+@pytest.mark.parametrize("kind", ["object", RobotState.OBSTACLE_ROBOT])
+def test_others_are_left_to_the_present_flow_and_the_kind_is_reported(harness, kind):
     fake, _, vision, probe = start(harness, local_yield=False, recovery_attempts=0)
-    vision.kind = "object"
+    vision.kind = kind
     fake.obstacle = SPOT
     probe.send(goal(""))
-    assert wait_until(lambda: (s := blocked(probe)) and s.obstacle_kind == "object", 15.0)
+    assert wait_until(lambda: (s := blocked(probe)) and s.obstacle_kind == kind, 15.0)
     assert SPOT[1] - fake.pose[1] < 0.30  # 비전이 아니라 라이다가 세웠다
 
 

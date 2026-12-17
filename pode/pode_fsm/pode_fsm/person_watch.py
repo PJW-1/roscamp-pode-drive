@@ -1,4 +1,4 @@
-# ---- 비전 연결(vision_link): 사람 · 로봇 앞 기다리기의 설정값과 순수 계산 ----
+# ---- 비전 연결(vision_link): 사람 앞 기다리기의 설정값과 순수 계산 ----
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -8,7 +8,8 @@ from pode_fsm.geometry import Point, Polyline
 # 팀 검출(avoid_node)의 class_id. unknown은 카메라 판단과 짝이 없는 라이다 덩어리
 PERSON, ROBOT, OBJECT, UNKNOWN = "person", "robot", "object", "unknown"
 KINDS = (PERSON, ROBOT, OBJECT)
-WAITS_FOR = (PERSON, ROBOT)  # 스스로 비킬 수 있는 것 앞에서만 기다린다
+# 사람 앞에서만 기다린다. 다른 로봇은 관제 구역 잠금과 다른 로봇 층이 다룬다
+WAITS_FOR = (PERSON,)
 LOST = ("camera_lost", "scan_lost")  # 검출이 아니라 끊김을 알리는 값
 
 

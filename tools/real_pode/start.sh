@@ -37,7 +37,7 @@
 # 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # 비전 연결은 VISION_LINK=1 start.sh ...  (vision_link:=true, 기본 끔. 팀 avoid_node가 같은 이름 공간에 내는 vision/detections를 받아
-#   길 위 사람 · 로봇 앞에서 3 s까지 서서 기다린다. avoid_node는 따로 띄운다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
+#   길 위 사람 앞에서 3 s까지 서서 기다린다. avoid_node는 따로 띄운다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.

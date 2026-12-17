@@ -22,7 +22,7 @@ class PlanRetryMoves:
         if t is None or pose is None or not isinstance(g, NavGoal) or g.seq == 0:
             return []
         if self._hold is not None:
-            return []  # 사람 · 로봇 앞에서 멈춘 goal의 결과
+            return []  # 사람 앞에서 멈춘 goal의 결과
         if r is not None and r.backup_seq is not None:
             return []  # 멈추거나 기다리거나 물러나는 중에 온 옛 결과
         if ok:

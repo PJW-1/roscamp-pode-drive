@@ -1,4 +1,4 @@
-# ---- 길 위 사람 · 로봇 앞에서 서서 기다리는 믹스인(vision_link) ----
+# ---- 길 위 사람 앞에서 서서 기다리는 믹스인(vision_link) ----
 from __future__ import annotations
 
 import math

@@ -1,6 +1,6 @@
 """비전 연결 헤드리스 판정: run_scene.py가 낸 json들을 기준(결과 README 1절)으로 센다.
 
-  python3 tools/vision_link/tally.py <폴더> [--csv 나올.csv]
+  python3 tools/vision_link/tally.py <폴더> [--scenes robot cart] [--csv 나올.csv]
 """
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 STOP_M, TIME_LIMIT = 0.65, 1.20
+SCENES = ("person", "robot", "cart", "cut")
+WAITS = ("person",)  # 서서 기다려야 하는 장면. 나머지는 끔과 같아야 한다
 COUNTS = ("follow_goals", "nav_goals", "backups")
 
 
@@ -39,6 +41,7 @@ def se(v):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("folder")
+    p.add_argument("--scenes", nargs="+", choices=SCENES, default=SCENES)
     p.add_argument("--csv")
     a = p.parse_args()
     rows = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(Path(a.folder).glob("*.json"))]
@@ -51,13 +54,13 @@ def main():
         print(f"  {'통과' if ok else '불합격'}  {name}")
         if not ok:
             fails.append(name)
-    for scene in ("person", "robot", "cart", "cut"):
+    for scene in a.scenes:
         on, off = by.get((scene, 1), []), by.get((scene, 0), [])
         print(f"{scene}: 켬 {len(on)}판, 끔 {len(off)}판")
         if not on or not off:
             check(f"{scene} 판이 있다", False)
             continue
-        if scene in ("person", "robot"):
+        if scene in WAITS:
             n = sum(waited_well(r) for r in on)
             check(f"1. 서서 기다리고 비킨 뒤 이어 가 마침 {n}/{len(on)}", n == len(on))
         else:

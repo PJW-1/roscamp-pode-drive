@@ -217,7 +217,7 @@ def generate_launch_description():
                                           " 자세를 그때 시각으로 보낸다"),
         DeclareLaunchArgument("vision_link", default_value="false",
                               description="true면 pode_fsm이 팀 검출(vision/detections)을 받아 길 위"
-                                          " 사람 · 로봇 앞에서 기다린다"),
+                                          " 사람 앞에서 기다린다"),
         DeclareLaunchArgument("watchdog_cpp", default_value="false",
                               description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
         DeclareLaunchArgument("log_level", default_value="warn"),

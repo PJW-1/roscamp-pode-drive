@@ -79,8 +79,8 @@ def generate_launch_description():
                               description="true면 자세가 낡았을 때 빈 자세(0, 0, 0) 대신 마지막"
                                           " 자세를 그때 시각으로 보낸다(LOCALIZING은 그대로)"),
         DeclareLaunchArgument("vision_link", default_value="false",
-                              description="true면 팀 검출(vision/detections)을 받아 길 위 사람 ·"
-                                          " 로봇 앞에서 3 s까지 기다리고, 막은 것의 종류를 알린다"),
+                              description="true면 팀 검출(vision/detections)을 받아 길 위 사람"
+                                          " 앞에서 3 s까지 기다리고, 막은 것의 종류를 알린다"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"

@@ -1,4 +1,4 @@
-"""비전 연결(vision_link): 사람 · 로봇 앞에서 기다리고 이어 간다. ROS 없이 돌고 시각은 초로 준다."""
+"""비전 연결(vision_link): 사람 앞에서 기다리고 이어 간다. ROS 없이 돌고 시각은 초로 준다."""
 import math
 from types import SimpleNamespace as NS
 
@@ -81,16 +81,16 @@ def held(mode="", kind="person", **kw):
 
 # ---- 서기 ----
 @pytest.mark.parametrize("mode", LEGS)
-@pytest.mark.parametrize("kind", ["person", "robot"])
-def test_it_stops_and_waits_for_a_person_or_a_robot_on_the_way(mode, kind):
-    fsm = held(mode, kind)
+def test_it_stops_and_waits_for_a_person_on_the_way(mode):
+    fsm = held(mode)
     assert fsm.state() == BLOCKED and fsm.has_goal()
-    assert fsm.person_obstacle() == (*AT, kind)
-    assert not sent(run(fsm, 1.1, 3.9, seen(kind)))
+    assert fsm.person_obstacle() == (*AT, "person")
+    assert not sent(run(fsm, 1.1, 3.9, seen()))
 
 
 @pytest.mark.parametrize("mode", LEGS)
 @pytest.mark.parametrize("items", [
+    seen("robot"),  # 다른 로봇은 관제 구역 잠금과 다른 로봇 층이 다룬다
     seen("object"), seen("unknown"), [],
     seen(y=POSE[1] + 0.70),  # 0.65 m 밖
     seen(x=AT[0] + 0.30),  # 길 옆

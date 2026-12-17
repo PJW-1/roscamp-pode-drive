@@ -52,7 +52,7 @@ def declare_fsm_params(node) -> tuple[FsmParams, OrderParams]:
     )
 
 
-# ---- 비전 연결(사람 · 로봇 앞 기다리기) 파라미터. vision_link가 거짓이면 아무것도 구독하지 않는다 ----
+# ---- 비전 연결(사람 앞 기다리기) 파라미터. vision_link가 거짓이면 아무것도 구독하지 않는다 ----
 _PERSON_PARAMS = {
     "person_stop_m": "stop_m", "person_wait_s": "wait_s", "person_corridor_m": "corridor_m",
     "person_plan_bend_m": "plan_bend_m", "person_clear_s": "clear_s",
