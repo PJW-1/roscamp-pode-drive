@@ -71,6 +71,22 @@ def near_blocks(drive_end, plans, kept, grids, fails, where, near_m=NEAR_M):
             out.append((since, t - since, why, first))
         since = None
 
+    def check(t):
+        nonlocal since, first
+        if way is None or grid is None or len(way) < 2:
+            return
+        x, y = where(t)
+        k = min(range(len(way)), key=lambda j: math.dist(way[j], (x, y)))
+        found = check_route(grid, way[k:])
+        if isinstance(found, tuple) and found[2] is None:
+            raise ValueError(f"길이 지도 밖으로 나감: {t}")  # 값 99 이상만 막힘으로 센다
+        ahead = distance_ahead(way[k:], found)
+        if ahead is None or ahead > near_m:
+            close(t, "clear" if ahead is None else "far")
+        elif since is None:
+            since, first = t, ahead
+
+    # 일이 생긴 때마다 바로 보고, 그 사이는 STEP_S마다 본다(로봇이 다가감)
     t = marks[0][0] if marks else drive_end
     while t <= drive_end:
         while i < len(marks) and marks[i][0] <= t:
@@ -84,16 +100,8 @@ def near_blocks(drive_end, plans, kept, grids, fails, where, near_m=NEAR_M):
                 way = None
             else:
                 grid = what
-        if way is not None and grid is not None and len(way) >= 2:
-            x, y = where(t)
-            k = min(range(len(way)), key=lambda j: math.dist(way[j], (x, y)))
-            found = check_route(grid, way[k:])
-            ahead = distance_ahead(way[k:], found)
-            if ahead is not None and ahead <= near_m:
-                if since is None:
-                    since, first = t, ahead
-            else:
-                close(t, "clear" if ahead is None else "far")
+                check(s)
+        check(t)
         t += STEP_S
     close(drive_end, "end")
     return out
