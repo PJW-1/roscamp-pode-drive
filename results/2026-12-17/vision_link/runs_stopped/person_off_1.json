@@ -1,0 +1,1 @@
+{"ok": true, "reason": "", "order_s": 49.87, "radius_m": 0.05, "min_gap_m": [0.456, 0.487], "contacts": 0, "gone_at_s": [3.36, 19.37], "still_s": [], "follow_goals": 8, "nav_goals": 1, "backups": 0, "cancels": 1, "states": [[0.19, "MOVING", ""]], "detections_sent": 545, "name": "person_off_1", "scene": "person", "link": 0, "rep": 1, "stands": [], "crashed": false}

@@ -7,6 +7,7 @@ from pode_fsm.core import BLOCKED, MOVING, CancelNav, Finish, FsmParams, PodeFsm
 from pode_fsm.geometry import Polyline
 from pode_fsm.nav_goal import MODE_NAV_GOAL, CancelNavGoal, SendNavGoal
 from pode_fsm.order_fsm import OrderFsm
+from pode_fsm.order_queue import MODE_FOLLOW_PATH, OrderGoal, Seg
 from pode_fsm.person_watch import PersonParams, Seen, along_on
 from pode_fsm.vision_msg import read, to_map
 
@@ -175,6 +176,22 @@ def test_when_lidar_still_sees_something_the_present_flow_takes_over():
     assert len(sent(run(fsm, 4.0, 5.5, []))) == 1
 
 
+@pytest.mark.parametrize("mode", LEGS)
+def test_out_of_the_camera_view_is_not_out_of_the_way(mode):
+    """카메라는 앞 62°만 본다: 검출이 사라져도 기다리던 자리에 라이다가 무언가 보면 그대로 선다."""
+    fsm = held(mode)
+    assert not sent(run(fsm, 1.1, 1.5, seen()))
+    assert not sent(run(fsm, 1.55, 3.0, [], obstacle=lidar_at(*AT)))
+    assert fsm.state() == BLOCKED
+    assert len(sent(run(fsm, 3.05, 3.7, []))) == 1
+
+
+def test_something_left_at_the_spot_holds_only_up_to_the_limit():
+    fsm = held()
+    run(fsm, 1.1, 4.2, [], obstacle=lidar_at(*AT))
+    assert fsm.take_person_logs()[-1].startswith("VISION_GO why=limit")
+
+
 # ---- 한도를 넘으면 지금 흐름 ----
 @pytest.mark.parametrize("mode", LEGS)
 def test_past_the_limit_it_goes_on_and_does_not_stop_for_the_same_one_again(mode):
@@ -312,3 +329,27 @@ def test_a_lost_sensor_is_not_a_detection(lost):
 def test_detections_are_moved_to_the_map():
     (d,) = to_map([Seen("person", 0.5, 0.1)], (1.0, 2.0, NORTH, None))
     assert (d.kind, d.x, d.y) == ("person", pytest.approx(0.9), pytest.approx(2.5))
+
+
+def test_waiting_near_the_end_of_a_nav_goal_does_not_start_the_next_part():
+    """끝 pass_m 안에서 서 있으면 다음 조각으로 넘기지 않는다. 비킨 뒤에 넘긴다."""
+    here, after = (0.35, 2.80, NORTH), (0.35, 3.40)
+    fsm = OrderFsm(FsmParams(heartbeat_timeout_s=0.0), person=PersonParams(enabled=True))
+    fsm.tick(0.0, here, STILL, clear)
+    parts = (Seg(1, MODE_NAV_GOAL, "", (), (*END, NORTH), "N1"),
+             Seg(2, MODE_FOLLOW_PATH, "FollowPath", ((*END, NORTH), (*after, NORTH)), None, "N2"))
+    [first] = sent(fsm.move("g", 0.5, "", (0.0, 0.0, 0.0), [], (0.35, 2.60, NORTH),
+                            order=OrderGoal("o1", 0, "", parts, ())))
+    fsm.nav_path([(0.35, 2.60), END])
+    fsm.see(1.0, seen(y=2.83))
+    fsm.tick(1.0, (0.35, 2.70, NORTH), DRIVING, clear)
+    assert fsm.state() == BLOCKED
+    fsm.nav_goal_result(first.seq, "canceled", 1.05, here)
+    for i in range(20):
+        fsm.see(1.1 + i * 0.05, seen(y=2.83))
+        assert not sent(fsm.tick(1.1 + i * 0.05, here, STILL, clear))
+    assert fsm.state() == BLOCKED and fsm.order_feedback()[0] == 0
+    for i in range(30):
+        fsm.see(2.1 + i * 0.05, [])
+        fsm.tick(2.1 + i * 0.05, here, STILL, clear)
+    assert fsm.order_feedback()[0] == 1 and fsm.current_goal() == "N2"

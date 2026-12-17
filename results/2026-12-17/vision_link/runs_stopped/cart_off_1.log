@@ -1,0 +1,6 @@
+[INFO] [1797495917.985068173] [pode_fsm]: pode_fsm for pode1 ready
+[INFO] [1797495920.713357861] [pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1797495929.558505369] [pode_fsm]: follow_path #1 aborted: 106 fake collision ahead
+[INFO] [1797495929.561404018] [pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797495931.559943876] [pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[ros2run]: Segmentation fault

@@ -156,7 +156,7 @@ class PersonMoves:
         h.met.used = h.used + now - h.since
         h.still = (h.still or self._motion_ended(now, speed)
                    or now - h.since >= self.p.retreat_stop_wait_s)
-        why = self._person_over(h, now, g, pose)
+        why = self._person_over(h, now, g, pose, obstacle)
         if not why or not h.still:
             return []
         self._hold, self._stopped_since = None, None
@@ -170,7 +170,7 @@ class PersonMoves:
         return self._send_rest(g, now, pose)
 
     # ---- 그만 기다릴 까닭: 끊김, 한도, 비킴. 없으면 빈 글 ----
-    def _person_over(self, h: Hold, now: float, g, pose) -> str:
+    def _person_over(self, h: Hold, now: float, g, pose, obstacle: Obstacle) -> str:
         if not self._vision_fresh(now):
             return "lost"
         here_s, _ = h.line.project(pose[:2], s_min=h.line_s - self.p.track_back_m,
@@ -182,7 +182,8 @@ class PersonMoves:
         # 기다리던 자리의 검출은 잠깐 종류를 놓쳐도 그대로 있는 것으로 본다
         ways = [d for d in found if d.kind in WAITS_FOR
                 or math.dist((d.x, d.y), h.point) <= self.pp.near_m]
-        if not ways:
+        # 카메라는 앞 62°만 본다: 안 보여도 그 자리에 라이다가 무언가 보면 비킨 것이 아니다
+        if not ways and not obstacle([h.point]):
             return "clear" if now - h.seen_at >= self.pp.clear_s else ""
         h.seen_at = now
         first = next((d for d in ways if d.kind in WAITS_FOR), None)

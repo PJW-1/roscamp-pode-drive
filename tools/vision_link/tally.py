@@ -9,6 +9,7 @@ import csv
 import json
 import math
 import statistics as st
+import sys
 from pathlib import Path
 
 STOP_M, TIME_LIMIT = 0.65, 1.20
@@ -19,11 +20,16 @@ def waited_well(r):
     """만날 때마다 stop_m 안에서 서고, 상대가 비킨 뒤 이어 갔다."""
     if not r["ok"] or len(r["stands"]) != 2 or any(s["why"] != "clear" for s in r["stands"]):
         return False
-    spans = r["still_s"]
-    if len(spans) < 2:
+    if len(r["gone_at_s"]) != 2 or None in r["gone_at_s"]:
         return False
-    return all(gone is not None and go >= gone and gap - r["radius_m"] <= STOP_M + 0.01
-               for gone, (_, go, _, _, gap) in zip(r["gone_at_s"], spans, strict=False))
+    return all(stood_for(s, gone, r["still_s"])
+               for s, gone in zip(r["stands"], r["gone_at_s"], strict=True))
+
+
+def stood_for(stand, gone, spans):
+    """그 상대를 보고 선 자리(stop_m 안)에서, 비키기 시작할 때를 넘겨 서 있던 구간이 있다."""
+    return any(math.dist(stand["at"], (x, y)) <= STOP_M + 0.01 and since <= gone + 1.0 and go >= gone
+               for since, go, x, y, _ in spans)
 
 
 def se(v):
@@ -87,7 +93,8 @@ def main():
             w.writerow(keys)
             w.writerows([r[k] if not isinstance(r[k], (list, dict)) else
                          json.dumps(r[k], ensure_ascii=False) for k in keys] for r in rows)
+    return 1 if fails else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

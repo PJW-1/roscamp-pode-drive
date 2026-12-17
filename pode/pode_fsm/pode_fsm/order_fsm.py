@@ -221,7 +221,7 @@ class OrderFsm(PodeFsm):
         if isinstance(g, Move) and g.goal_id == self._key:
             self._count_bounds(pose)
         if (isinstance(g, NavGoal) and g.goal_id == self._key and pose is not None
-                and self._q.pending and self._passes(g, pose)):
+                and self._hold is None and self._q.pending and self._passes(g, pose)):
             self._q.done = self._run[-1].seq_id
             return self._advance(now, pose)
         return []
