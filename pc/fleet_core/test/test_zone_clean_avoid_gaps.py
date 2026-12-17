@@ -252,3 +252,39 @@ def test_a_cell_outside_the_bend_of_a_yield_way_between_two_samples(sweep):
     assert all(math.dist(c, q) > reach for _, q in walk(way, 0.0, 9.0 * step, step))
     hit = w.t._avoid_ahead(m, lm, way, closer=True)
     assert (hit == c) if sweep else (hit is None)
+
+
+# ---- 1 + 3을 함께: 진열대 가까운 물체의 칸이 로봇 곁에서 옮겨 찍힘 ----
+def test_an_object_by_the_shelf_shifted_beside_a_passing_robot_is_kept():
+    w = _world({"pode1": "P-3", CLEANER_NAME: "P-1"}, clean_avoid_near_shelf=True, clean_avoid_hold=True)
+    _, a, _, _ = w.to_line(6)
+    m, shelf = w.t._robots[CLEANER_NAME], w.t._clean_plan.solids[0]
+    x, y = a[0] + 0.12, shelf[1] - 0.06
+    box = (x - 0.005, y - 0.005, x + 0.005, y + 0.005)
+    _feed(w, [box], STEADY_MAPS)
+    w.pos["pode1"] = (x, shelf[1] + 0.12)
+    w.report("pode1")
+    body = w.params.footprint_radius_m
+    for dx in (0.0, RES, 0.0, -RES):
+        # 진열대 자신이 어긋나 찍힌 칸이 곁에 함께 있어도 물체로 번지지 않는다
+        offset = (x - 0.03, shelf[1] - 0.035, x + 0.03, shelf[1])
+        _feed(w, [(box[0] + dx, box[1], box[2] + dx, box[3]), offset])
+        lm = w.t._avoid_maps[CLEANER_NAME]
+        hit = w.t._avoid_lethal(m, lm, (x, a[1]), body)
+        assert hit is not None and hit[1] < shelf[1] - 0.04
+        assert not any(w.t._avoid_new(lm, c) for c in map(lm.centre, lm.cells) if c[1] > shelf[1] - 0.04)
+
+
+# ---- 3: 지도가 끊긴 사이에 온 로봇의 몸을 물체로 이어 쥐지 않는다 ----
+def test_hold_does_not_bridge_a_gap_in_the_maps():
+    w = _world({"pode1": "P-3", CLEANER_NAME: "P-1"}, clean_avoid_hold=True)
+    _, a, b, _ = w.to_line()
+    c, m = w.at(a, b, 0.50), w.t._robots[CLEANER_NAME]
+    box = (c[0] - 0.005, c[1] - 0.005, c[0] + 0.005, c[1] + 0.005)
+    _feed(w, [box])
+    w.now += w.params.clean_avoid_map_age_s + 1.0
+    outside = next(iter(w.t._avoid_maps[CLEANER_NAME].anchors))
+    w.pos["pode1"] = (outside[0], outside[1] + w.params.near_m + 0.004)
+    w.report("pode1")
+    _feed(w, [(box[0], box[1] + RES, box[2], box[3] + RES)])
+    assert w.t._avoid_lethal(m, w.t._avoid_maps[CLEANER_NAME], c, w.params.footprint_radius_m) is None

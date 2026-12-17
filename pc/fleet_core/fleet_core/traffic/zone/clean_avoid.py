@@ -148,13 +148,16 @@ class CleanAvoid(CleanRemember):
     def _avoid_objects(self, m, lmap: LethalMap, before: LethalMap | None) -> LethalMap:
         """물체 칸을 표시한다: 다른 로봇 곁이 아닌 칸과, 앞 지도의 물체 칸 가운데 지금 로봇 곁이지만 아직 찍힌 것."""
         robots = self._avoid_robots(m)
+        # 지도가 끊긴 사이에는 다른 로봇이 그 자리에 들어왔을 수 있다
+        hold = (self.params.clean_avoid_hold and before is not None
+                and lmap.at - before.at <= self.params.clean_avoid_map_age_s)
 
         def beside(c) -> bool:
             return any(math.dist(c, q) <= r for q, r in robots)
         found = {c for c in map(lmap.centre, lmap.cells) if self._avoid_new(lmap, c) and not beside(c)}
         kept, again = set(), set()
         for c in before.anchors if robots and before is not None else ():
-            if self.params.clean_avoid_hold:
+            if hold:
                 # 곁의 경계 밖에서 안으로 옮겨 찍혀도 이어 쥔다
                 now = [q for q in lmap.near(c, OBJECT_SHIFT_M) if beside(q)]
             else:
@@ -191,8 +194,9 @@ class CleanAvoid(CleanRemember):
         return memo[c]
 
     def _avoid_new(self, lmap, c) -> bool:
-        """_avoid_floor에 더해, 진열대 · 벽 가까이라도 잇달아 찍힌 칸(clean_avoid_near_shelf)을 새 물체로 본다."""
-        return self._avoid_floor(c) or lmap.ages.get(c, 0) >= STEADY_MAPS
+        """_avoid_floor에 더해, 진열대 · 벽 가까이라도 잇달아 찍혔거나 앞 지도의 물체에서 이어진 칸
+        (clean_avoid_near_shelf)을 새 물체로 본다."""
+        return self._avoid_floor(c) or c in lmap.ages and (lmap.ages[c] >= STEADY_MAPS or c in lmap.objects)
 
     def _avoid_lethal(self, m, lmap, q, reach, robots=True):
         return unknown_lethal(lmap, q, reach, partial(self._avoid_new, lmap),
