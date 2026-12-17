@@ -67,7 +67,7 @@ def pair(a, b):
     fs, fn = (sum(r["ok"] != "True" for r in x) for x in (s, n))
     ratio = st.mean(col(s, "path_m")) / st.mean(col(n, "path_m"))
     hits = sum(r["contact"] == "True" for r in s)
-    checks = {"접촉 0": hits == 0, "최소 거리": diff >= -SE2 * se, "실패": fs <= fn + SE2 * math.sqrt(fs + fn), "길이 +20 %": ratio <= 1.2}
+    checks = {"유효 판 5": len(s) >= 5 and len(n) >= 5, "접촉 0": hits == 0, "최소 거리": diff >= -SE2 * se, "실패": fs <= fn + SE2 * math.sqrt(fs + fn), "길이 +20 %": ratio <= 1.2}
     print(f"판 {len(s)} · {len(n)} | 접촉 {hits} | 최소 거리 {st.mean(ds):.2f} - {st.mean(dn):.2f} = {diff:+.2f} cm (2SE {SE2 * se:.2f})"
           f" | 실패 {fs} · {fn} | 길이 비 {ratio:.3f} | 시간 {st.mean(col(s, 'time_s')):.1f} · {st.mean(col(n, 'time_s')):.1f} s"
           f" | 회전 {st.mean(col(s, 'turn_s')):.1f} · {st.mean(col(n, 'turn_s')):.1f} s")
@@ -83,8 +83,10 @@ def main():
     rows = legs(*args)
     if stop:
         kind, n = stop.split(":")
-        bad = [r for r in rows if r["valid"] and (r["contact"] if kind == "contact" else r["contact"] or not r["pocket"])]
-        sys.exit(0 if len(bad) >= int(n) else 1)
+        # 같은 까닭끼리 센다: 접촉 / 도착했지만 다른 길 / 못 감
+        bad = ["접촉" if r["contact"] else "" if kind == "contact" or r["pocket"] else "다른 길" if r["ok"] else "못 감"
+               for r in rows if r["valid"]]
+        sys.exit(0 if max((bad.count(b) for b in set(bad) - {""}), default=0) >= int(n) else 1)
     if not rows:
         sys.exit("판 기록 없음")
     with open(Path(args[0]) / "legs.csv", "w", newline="") as f:

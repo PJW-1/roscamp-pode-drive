@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""재생에서 나온 길을 NavFn과 견준다(기준 ../README.md). 사용: judge.py <판 폴더들의 부모> [tables.md]
+"""재생에서 나온 길을 NavFn과 견준다(기준 ../../README.md). 사용: judge.py <판 폴더들의 부모> [tables.md]
+
+scan이 빠진 판(dropped scan logs > 0)은 판정에서 빼고, 다섯 판을 모두 넣은 표를 참고로 덧붙인다.
 
 거리 = 길의 모든 점에서 막힌 칸(비용 100, 1 cm 정사각형)까지의 최소 거리. 금지 구역 마스크만으로 막힌 칸은 뺀다.
 표본 단위 = 달림(한 판에서 목표가 같고 3 s 안에 이어진 요청 묶음). 1초마다 잰 길은 서로 비슷하므로 달림 평균으로 센다.
@@ -14,6 +16,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[5]
 MAPS = REPO / "tools/real_pode/maps"
 NAMES = ("smac2", "smac4", "smac8")
+RUNS = ("s8", "na3", "na4", "na5", "na6")
 LENGTH_MAX = 1.20
 GAP_S = 3.0
 END_M = 0.10
@@ -122,15 +125,32 @@ def compare(rows, name):
     return ok_d and ok_f and ok_l, cols
 
 
-def main():
-    root = Path(sys.argv[1])
-    rows = [r for f in sorted(root.iterdir()) if (f / "paths.npz").exists() for r in measure(f)]
+def dropped(folder):
+    """판이 끝까지 돌았으면 빠진 scan 수, 아니면 멈춘다."""
+    last = (folder / "run.log").read_text().strip().splitlines()[-1]
+    if not last.startswith("dropped scan logs "):
+        raise SystemExit(f"{folder.name}: 재생이 끝나지 않음")
+    return int(last.split()[3])
+
+
+def table(rows):
     lines = ["| 계획기 | 최소 거리 차 평균 ± 2×표준오차 mm (NavFn보다) | 길 없음 (Smac / NavFn) | 길이 합 비 | 가장 좁은 길 cm (Smac / NavFn) "
              "| 양 끝 10 cm 뺀 거리 차 mm | 길이 비 최대 | 계획 ms p50 · p95 (Smac / NavFn) | 요청 · 달림 | 판정 |",
              "|" + "---|" * 10]
     for name in NAMES:
         ok, cols = compare(rows, name)
         lines.append("| " + " | ".join(cols + ["통과" if ok else "미달"]) + " |")
+    return lines
+
+
+def main():
+    root = Path(sys.argv[1])
+    lost = {n: dropped(root / n) for n in RUNS}
+    rows = {n: measure(root / n) for n in RUNS}
+    lines = ["빠진 scan: " + ", ".join(f"{n} {k}" for n, k in lost.items()), "", "판정(빠진 scan이 없는 판만)", "",
+             *table([r for n in RUNS if lost[n] == 0 for r in rows[n]])]
+    if any(lost.values()):
+        lines += ["", "참고(다섯 판 모두)", "", *table([r for n in RUNS for r in rows[n]])]
     text = "\n".join(lines) + "\n"
     print(text)
     if len(sys.argv) > 2:
