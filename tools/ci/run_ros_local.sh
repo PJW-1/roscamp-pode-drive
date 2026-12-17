@@ -21,7 +21,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 REPO=$PWD
 
 CI_PKGS=(fleet_manager central service_bridge fake_robots pode_fsm pode_nav_config pode_follow_wall pode_timing_shim
-         arm_control arm_vision)
+         arm_control arm_vision estop iponic_bringup)
 SKIP_KEYS="rviz2 nav2_rviz_plugins python3-fastapi python3-uvicorn python3-websockets python3-httpx"
 BUILD_ONLY=0
 PKGS=()
