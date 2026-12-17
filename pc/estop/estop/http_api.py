@@ -4,6 +4,7 @@ pip 패키지(fastapi 등) 없이 apt만으로 떠야 하는 정지 길이라 ht
 해제 · 락 길은 HTTP로 열지 않는다.
 """
 import json
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY = 1024
@@ -11,13 +12,23 @@ ESTOP_PATH = "/estop"
 _SOURCES = ("ADMIN", "TABLET")
 
 
-def _read_body(rfile, length):
-    """최대 MAX_BODY 바이트만. 시간이 넘으면 읽은 만큼만 돌려준다."""
+def _read_body(rfile, length, sock=None, total_timeout_s=3.0):
+    """최대 MAX_BODY 바이트만. 본문 전체에 마감(total_timeout_s)을 둔다.
+
+    읽기 전마다 남은 시간을 소켓 한도로 준다. 한 번 받을 때마다 한도가 새로 걸리면 한도 안쪽 간격으로
+    1바이트씩 보내는 요청이 정지와 종료를 끝없이 늦출 수 있다. 마감이 넘으면 읽은 만큼만 돌려준다.
+    """
     want = min(length, MAX_BODY)
+    deadline = time.monotonic() + total_timeout_s
     chunks = []
     got = 0
     try:
         while got < want:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            if sock is not None:
+                sock.settimeout(remaining)
             chunk = rfile.read1(want - got)
             if not chunk:
                 break
@@ -51,6 +62,9 @@ def make_http_server(core, host, port, read_timeout_s=3.0):
         def log_message(self, format, *args):
             pass                            # 접속 로그는 표준 오류에 찍지 않음
 
+        # 주의(R4): 요청 줄 · 머리가 깨졌을 때 http.server의 send_error가 내는 표준 오류 응답
+        # (400 · 414 · 431 · 505)에는 CORS 머리가 없다. 브라우저의 정상 요청에서는 생기지 않으므로
+        # 그대로 둔다. CORS 머리는 이 _send를 거치는 답에만 붙는다.
         def _send(self, status, body=b"", extra=()):
             self.send_response(status)
             self.send_header("Access-Control-Allow-Origin", "*")
@@ -74,7 +88,7 @@ def make_http_server(core, host, port, read_timeout_s=3.0):
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 length = 0
-            raw = _read_body(self.rfile, max(length, 0))
+            raw = _read_body(self.rfile, max(length, 0), self.connection, read_timeout_s)
             value, changed = core.request_stop(_source_from(raw))
             body = json.dumps({
                 "active": value.active,
@@ -106,6 +120,8 @@ def make_http_server(core, host, port, read_timeout_s=3.0):
                 return self._other
             raise AttributeError(name)
 
+    # 주의(R5): BrokenPipe 등 핸들러 예외는 socketserver 기본 handle_error가 표준 오류에 traceback을
+    # 찍는다. 상태 저장 · 발행은 그 전에 끝나 있어 정지에는 영향이 없으므로 그대로 둔다.
     class Server(ThreadingHTTPServer):
         daemon_threads = False
         block_on_close = True               # 꺼질 때 진행 중 요청을 기다림

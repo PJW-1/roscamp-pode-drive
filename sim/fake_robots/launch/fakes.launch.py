@@ -23,7 +23,14 @@ from fake_robots.dock_wait import dock_wait_problems
 from fake_robots.scenario import scenario_map_file
 from fleet_core.traffic.site import load_site
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction, Shutdown
+from launch.actions import (
+    DeclareLaunchArgument,
+    LogInfo,
+    OpaqueFunction,
+    RegisterEventHandler,
+    Shutdown,
+)
+from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -84,8 +91,14 @@ def _setup(context):
     estop = {"estop_required": estop_required}
     actions = []
     if estop_stub:
-        actions.append(Node(package="estop", executable="estop_stub", name="estop_stub",
-                            output="screen"))
+        stub = Node(package="estop", executable="estop_stub", name="estop_stub",
+                    output="screen")
+        actions.append(stub)
+        # 대역은 진짜 estop 노드를 보면 종료 코드 1로 물러난다. 그때 실행 전체를 멈춘다
+        actions.append(RegisterEventHandler(OnProcessExit(
+            target_action=stub,
+            on_exit=[LogInfo(msg="비상정지 대역이 끝났습니다(진짜 비상정지 노드와 함께 띄웠을 수 있음). 실행을 멈춥니다."),
+                     Shutdown(reason="estop_stub exited")])))
     if sim_clock:
         import yaml
         with open(scenario, encoding="utf-8") as f:

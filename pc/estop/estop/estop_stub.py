@@ -6,6 +6,7 @@ estop 노드와 한 실행에 함께 띄우지 않는다(그건 launch가 지킨
 - 5초 대기가 끝나면 발행기를 만들기 직전에 확인하고, 낸 뒤에는 1초마다 확인한다. 늦게 발견된 진짜 노드가 보이면
   ERROR를 남기고 발행기를 없애며 refused=True로 두고, main()은 종료 코드 1로 끝난다.
 - 디스커버리 서버 환경처럼 발견이 느린 곳에서는 이 확인도 보증이 아니다.
+- launch(fakes.launch.py · gz.launch.py)는 대역이 끝나면 실행 전체를 멈춘다.
 """
 import sys
 import time

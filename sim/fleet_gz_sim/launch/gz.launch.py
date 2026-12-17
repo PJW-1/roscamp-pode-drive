@@ -310,8 +310,14 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
         actions.append(fake("fake_workcell_node", "fake_workcell", **estop))
     actions += [fake("fake_arm_node", f"fake_{arm}", arm_id=arm, **estop) for arm in swap_arms]
     if estop_stub:
-        actions.append(Node(package="estop", executable="estop_stub", name="estop_stub",
-                            output="screen"))
+        stub = Node(package="estop", executable="estop_stub", name="estop_stub",
+                    output="screen")
+        actions.append(stub)
+        # 대역은 진짜 estop 노드를 보면 종료 코드 1로 물러난다. 그때 실행 전체를 멈춘다
+        actions.append(RegisterEventHandler(OnProcessExit(
+            target_action=stub,
+            on_exit=[LogInfo(msg="비상정지 대역이 끝났습니다(진짜 비상정지 노드와 함께 띄웠을 수 있음). 실행을 멈춥니다."),
+                     Shutdown(reason="estop_stub exited")])))
     actions.append(fake("fake_central_node", "fake_central", params_file=params_file))
     # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐야 central에 간다(fleet_manager report_queue.py)
     if bridge:

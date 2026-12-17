@@ -114,3 +114,28 @@ def test_pc_launch_forwards_both_arguments_to_fakes():
 def test_pc_launch_forwards_false_by_default():
     forwarded = pc_include_arguments({})
     assert forwarded["estop_stub"] == "false" and forwarded["estop_required"] == "false"
+
+
+def _stub_exit_handlers(args):
+    """estop_stub 노드를 대상으로 한 OnProcessExit 처리기들(그 안에 Shutdown이 있는 것)."""
+    from launch.actions import RegisterEventHandler, Shutdown
+    from launch.event_handlers import OnProcessExit
+    actions = _load("fake_robots", "launch/fakes.launch.py")._setup(_context(args))
+    stubs = [a for a in actions if isinstance(a, Node) and a._Node__node_name == "estop_stub"]
+    found = []
+    for a in actions:
+        if not isinstance(a, RegisterEventHandler):
+            continue
+        handler = a.event_handler
+        if isinstance(handler, OnProcessExit) and any(handler._OnActionEventBase__action_matcher is s
+                                                      for s in stubs):
+            found.append(any(isinstance(e, Shutdown) for e in handler._OnActionEventBase__actions_on_event))
+    return found
+
+
+def test_fakes_launch_shuts_down_when_the_stub_exits():
+    assert _stub_exit_handlers({**ARGS, "estop_stub": "true", "estop_required": "false"}) == [True]
+
+
+def test_fakes_launch_has_no_stub_exit_handler_without_the_stub():
+    assert _stub_exit_handlers({**ARGS, "estop_stub": "false", "estop_required": "false"}) == []

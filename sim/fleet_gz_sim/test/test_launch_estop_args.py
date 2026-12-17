@@ -72,3 +72,29 @@ def test_estop_required_is_false_by_default(gz, tmp_path):
 def test_run_scenarios_passes_both_arguments():
     text = RUN_SCENARIOS.read_text(encoding="utf-8")
     assert "estop_stub:=true" in text and "estop_required:=true" in text
+
+
+def _stub_exit_handlers(gz, tmp_path, **estop):
+    """estop_stub 노드를 대상으로 한 OnProcessExit 처리기들(그 안에 Shutdown이 있는 것)."""
+    from launch.actions import RegisterEventHandler, Shutdown
+    from launch.event_handlers import OnProcessExit
+    from launch_ros.actions import Node
+    actions = gz.fleet("", ROBOTS, str(tmp_path), False, "v7", **estop)
+    stubs = [a for a in actions if isinstance(a, Node) and a._Node__node_name == "estop_stub"]
+    found = []
+    for a in actions:
+        if not isinstance(a, RegisterEventHandler):
+            continue
+        handler = a.event_handler
+        if isinstance(handler, OnProcessExit) and any(handler._OnActionEventBase__action_matcher is s
+                                                      for s in stubs):
+            found.append(any(isinstance(e, Shutdown) for e in handler._OnActionEventBase__actions_on_event))
+    return found
+
+
+def test_gz_launch_shuts_down_when_the_stub_exits(gz, tmp_path):
+    assert _stub_exit_handlers(gz, tmp_path, estop_stub=True) == [True]
+
+
+def test_gz_launch_has_no_stub_exit_handler_without_the_stub(gz, tmp_path):
+    assert _stub_exit_handlers(gz, tmp_path, estop_stub=False) == []

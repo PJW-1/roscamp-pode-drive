@@ -3,6 +3,7 @@ import http.client
 import json
 import socket
 import threading
+import time
 
 import pytest
 from estop.http_api import close_http_server, make_http_server
@@ -67,6 +68,29 @@ def test_http_slow_body_still_stops(make_core):
     sock.close()
     close()
     assert reply.startswith(b"HTTP/1.1 200") and core.value.active
+
+
+def test_http_dripped_body_is_cut_at_overall_deadline(make_core):
+    # 한도 안쪽 간격으로 1바이트씩 계속 보내도 본문 전체 마감(read_timeout_s)에서 끊고 정지한다
+    core, port, close = serve(make_core, read_timeout_s=0.5)
+    sock = socket.create_connection(("127.0.0.1", port), timeout=3)
+    sock.sendall(b"POST /estop HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n")
+    start = time.monotonic()
+    stopped_at = None
+    try:
+        while time.monotonic() - start < 3.0:
+            sock.sendall(b"{")
+            time.sleep(0.2)
+            if core.value.active:
+                stopped_at = time.monotonic() - start
+                break
+    except OSError:
+        pass                                  # 서버가 답하고 닫았으면 보내기가 실패해도 됨
+    if stopped_at is None and core.value.active:
+        stopped_at = time.monotonic() - start
+    sock.close()
+    close()
+    assert stopped_at is not None and stopped_at < 2.0
 
 
 def test_http_oversized_body_is_not_read_fully(served):

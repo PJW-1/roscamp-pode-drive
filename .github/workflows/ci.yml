@@ -311,6 +311,8 @@ jobs:
         run: colcon test-result --verbose
 
       # estop은 pytest가 실제로 골라져 돌았는지(시험 건수가 0이 아닌지) 따로 본다.
+      # 주의: Summary의 전체 건수를 보므로 건너뛴 시험도 센다. ROS 시험이 모두 건너뛰어져도 통과한다.
+      # 건너뜀은 로그의 Summary 줄(skipped)로 사람이 본다. 동작은 바꾸지 않는다.
       - name: estop 시험 건수 확인
         if: ${{ !cancelled() }}
         run: |
