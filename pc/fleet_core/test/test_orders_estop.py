@@ -355,6 +355,18 @@ def test_on_estop_leaves_isolated_parked_received_manual():
     assert "r1" in o._manual
 
 
+def test_isolated_swap_result_with_estop_reason_does_not_ship():
+    # 격리된 Pode의 교환 결과가 사유 ESTOP이면 took_full이어도 자동 출고하지 않는다 (최종 리뷰 2 M-1)
+    o, _ = at_outbound()
+    o.step("r1")
+    o.take_output()
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.take_output()
+    o.on_arm_report(ArmSwapResult("r1", True, False, "ESTOP"))
+    out = o.take_output()
+    assert [(c.status, c.hold_reason) for c in reports(out)] == [(HELD, "ROBOT_FAULT")]  # 출고 아님
+
+
 # ---- 전역 막음 · 배정 닫힘 (Important 6) ----
 def test_estop_gate_withdraws_calls_and_arrival_does_not_bind():
     o = make()

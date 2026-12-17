@@ -592,7 +592,8 @@ class OrderOrchestrator(OrderRecovery):
             rec.asked = ""
         elif isinstance(report, ArmSwapResult):
             rec.asked = ""
-            if report.took_full and rec.basket == FULL:
+            # 사유 ESTOP이면 took_full이어도 출고하지 않는다(정지로 멈춘 교환, ES-09 최종 리뷰 M-1)
+            if report.took_full and rec.basket == FULL and report.reason != RESULT_ESTOP:
                 self._ship_taken(robot, rec)
             if report.put_empty_done and rec.basket == NONE:
                 rec.basket = EMPTY

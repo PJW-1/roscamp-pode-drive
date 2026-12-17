@@ -1,7 +1,7 @@
 # ---- 운행 모드, 배차, 호출 처리 믹스인 ----
 from __future__ import annotations
 
-from fleet_core.common.commands import NO_ROBOT, DispatchFeedback, DispatchResult
+from fleet_core.common.commands import NO_ROBOT, RESULT_ESTOP, DispatchFeedback, DispatchResult
 from fleet_core.fleet_map import FILL, NAV_GOAL, distance
 from fleet_core.traffic.mission import (
     AT_STATION,
@@ -97,7 +97,7 @@ class Calls:
                 m.estop_stopped = False  # 다음 step이 남은 길(DOCKING이면 Dock)을 다시 보낸다
             elif m.dispatch:
                 # 바구니 확인 대기: 제자리에서 판단을 기다린다. 이름을 댄 호출은 여기서 끝낸다
-                self._out.append(DispatchResult(m.dispatch.goal_id, False, m.name, "ESTOP"))
+                self._out.append(DispatchResult(m.dispatch.goal_id, False, m.name, RESULT_ESTOP))
                 m.dispatch = None
 
     def _estop_stop(self) -> None:
@@ -148,7 +148,7 @@ class Calls:
         if m is None:
             self._out.append(DispatchResult(goal_id, False, robot_id, "NO_SUCH_ROBOT"))
         elif self._estop_hold:
-            self._out.append(DispatchResult(goal_id, False, robot_id, "ESTOP"))
+            self._out.append(DispatchResult(goal_id, False, robot_id, RESULT_ESTOP))
         elif robot_id in self._cleaners or not self.available(robot_id):
             self._out.append(DispatchResult(goal_id, False, robot_id, "NOT_AVAILABLE"))
         elif m.dispatch:
