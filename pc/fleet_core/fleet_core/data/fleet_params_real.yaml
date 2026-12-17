@@ -115,6 +115,8 @@ blocked_retry_max_s: 300.0    # 다시 막히면 다음 지우기까지 시간�
 plan_split: false             # 해결안 B: 켜면 지도 splits의 출발 자리에서 가는 Nav2 goal을 중간 지점을 거쳐 둘로 나눈다. 기본 끔
 dock_exit_replan: false       # 켜면 도크 노드 위에서 계획기 출구 다리(W -> M_E)가 막힌 로봇에게 그 다리만 닫고(떠나거나 blocked_retry_max_s 뒤 다시 엶)
                               # 막힘 표시 · 물러나기 · CheckClear 없이 고정 길(W -> W_X)로 다시 고른다. 기본 끔(12-13)
+keepout_backout: false        # 켜면 홀에서 도크로 들어가는 정해진 길에서 막힌 로봇이 Nav2 금지 구역 안일 때, 다른 길을 찾기 전에
+                              # 그 길의 시작 노드까지 되돌아 나온다(금지 구역 안에서는 Nav2가 길을 못 만든다). 기본 끔(12-17)
 # 청소 로봇(cleaners). 모두 제안값이다
 clean_reach_m: 0.18           # 청소 경로에서 이 안의 지도 지점을 다리에 넣어 쥐고 구역 검사를 하며, 몸이 이 밖으로 나간 지점은 놓는다(몸 지름 + 여유). 다른 로봇 검사는 clean_conflict_reach_m
 clean_blocked_s: 2.0          # 청소 로봇이 줄에서 BLOCKED로 이만큼 서 있으면 우회하거나 미룬다

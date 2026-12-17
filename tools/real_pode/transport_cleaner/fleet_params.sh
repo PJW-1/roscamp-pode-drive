@@ -8,6 +8,7 @@
 #   CLEAN_CORNER_R  비면 그대로. 주면 SRC에 clean_edge_corner_radius_m 키가 있어야 하고 0 또는 0.10~0.15.
 #                   0이 아니면 가장자리 바퀴가 있어야 한다(CLEAN_EDGE_EVERY, 비면 SRC의 clean_edge_every가 1 이상)
 #   DOCK_EXIT_REPLAN 비면 그대로. true 또는 false면 SRC의 dock_exit_replan 키에 쓴다(키가 없으면 거절). Gazebo 합격 뒤에만 true
+#   KEEPOUT_BACKOUT 비면 그대로. true 또는 false면 SRC의 keepout_backout 키에 쓴다(키가 없으면 거절, 금지 구역 안에서 막히면 되돌아 나오기)
 #   CLEAN_AVOID     비면 그대로. true 또는 false면 SRC의 clean_avoid 키에 쓴다(키가 없으면 거절, 청소 줄 위 물건 돌아가기)
 #   CLEAN_DOCK      비면 그대로. true 또는 false면 SRC의 clean_home_dock 키에 쓴다(키가 없으면 거절). true는 DOCK_MODE=node일 때만(청소 집 칸 마커 도킹)
 #   CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED  비면 그대로. true 또는 false면 SRC의 clean_route_legs · clean_skip_parked 키에 쓴다(키가 없으면 거절)
@@ -85,7 +86,7 @@ make_params() {
     sedargs+=(-e "s/^clean_home_dock: *[a-z]+( |\$)/clean_home_dock: $chd\\1/")
     PARAM_KEYS+=" clean_home_dock=$chd"
   fi
-  for sw in CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember \
+  for sw in KEEPOUT_BACKOUT:keepout_backout CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember \
     CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep CLEAN_HOLD_ETA:clean_hold_eta; do
     sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
     [ -n "$sv" ] || continue

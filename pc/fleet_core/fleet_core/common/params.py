@@ -23,7 +23,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_hold_eta", "clean_hold_eta_s",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
-                       "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
+                       "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_known_m",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
@@ -146,6 +146,8 @@ class FleetParams:
     # 도크 출구 계획 실패(12-13): 도크 노드 위에서 계획기 출구 다리가 막히면 그 로봇에게 그 다리만 닫고
     # 표시 · 물러나기 · CheckClear 없이 다른 길로. 기록 호환: 끔
     dock_exit_replan: bool = False
+    # 도크로 들어가는 정해진 길에서 막힌 자리가 Nav2 금지 구역 안이면 다른 길 전에 입구까지 되돌아 나온다(D44). 기록 호환: 끔
+    keepout_backout: bool = False
     report_max_in_flight: int = 4
     report_retry_max_s: float = 10.0
     clean_reach_m: float = 0.18
