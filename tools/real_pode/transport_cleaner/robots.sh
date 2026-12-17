@@ -253,6 +253,15 @@ case ${1:-} in
       || { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> e.g. 100,0.0875 (or unset)"; exit 2; }
     [[ -z ${GLOBAL_INFLATION-} || ${GLOBAL_INFLATION} =~ ^[0-9]+(\.[0-9]+)?,[0-9]+(\.[0-9]+)?$ ]] \
       || { echo "bad GLOBAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> e.g. 3,0.25 (or unset)"; exit 2; }
+    # 팽창 값의 범위는 로봇 start.sh가 쓰는 make_params.py로 PC에서 먼저 본다(임시 폴더에 만들어 보고 지운다)
+    if [ -n "${LOCAL_INFLATION-}${GLOBAL_INFLATION-}" ]; then
+      itmp=$(mktemp -d) || exit 2
+      python3 "$here/../make_params.py" --speed 0.12 --out "$itmp" ${LOCAL_INFLATION:+--local-inflation "$LOCAL_INFLATION"} \
+        ${GLOBAL_INFLATION:+--global-inflation "$GLOBAL_INFLATION"} > "$itmp/log" 2>&1; irc=$?
+      [ $irc = 0 ] || cat "$itmp/log"
+      rm -rf "$itmp"
+      [ $irc = 0 ] || { echo "bad LOCAL_INFLATION/GLOBAL_INFLATION: 위 이유로 로봇을 켜지 않는다"; exit 2; }
+    fi
     case ${CLEANER_NAV-} in ''|0|1) ;; *) echo "bad CLEANER_NAV: use 1 (or unset/0)"; exit 2 ;; esac
     # 길 유지 시간 조건: 1이면 로봇 start.sh에 KEEP_TIMED=1을 붙이고, 비었거나 0이면 붙이지 않는다
     case ${KEEP_TIMED-} in ''|0) KEEP_TIMED= ;; 1) ;; *) echo "bad KEEP_TIMED: use 1 (or unset/0)"; exit 2 ;; esac

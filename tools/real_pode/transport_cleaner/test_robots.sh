@@ -497,7 +497,8 @@ check "NAV_CTL=tb도 운반 로봇에만 넘긴다(rc $rc, $(nav))" \
 run stop > /dev/null 2>&1
 for bad in "NAV_CTL=dwb" "NAV_CTL=A3G" "NAV_CTL=TB" "NAV_PLANNER=astar" "LOCAL_INFLATION=100" "LOCAL_INFLATION=a,b" \
     "LOCAL_INFLATION=100,0.1;touch_x" "LOCAL_INFLATION=100,0.1 " "GLOBAL_INFLATION=3" "GLOBAL_INFLATION=a,b" \
-    "GLOBAL_INFLATION=3,0.25;touch_x" "GLOBAL_INFLATION=3,0.25 " "GLOBAL_INFLATION=-3,0.25" "CLEANER_NAV=yes" "KEEP_TIMED=yes"; do
+    "GLOBAL_INFLATION=3,0.25;touch_x" "GLOBAL_INFLATION=3,0.25 " "GLOBAL_INFLATION=-3,0.25" \
+    "LOCAL_INFLATION=100,0.05" "LOCAL_INFLATION=200,0.0875" "GLOBAL_INFLATION=0,0.25" "GLOBAL_INFLATION=3,0.05" "CLEANER_NAV=yes" "KEEP_TIMED=yes"; do
   setup; rm -f "$root"/ssh_log.*
   env "$bad" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
     bash "$target" start t48 > "$root/out" 2>&1; rc=$?
