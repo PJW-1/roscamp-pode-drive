@@ -96,7 +96,14 @@ def swaps_of(leg, now):
 
 
 def clearance(track, body, rects):
-    return min((mv.poly_dist(mv.to_world(body, x, y, yaw), r) for _, x, y, yaw in track for r in rects), default=math.inf)
+    """몸과 물체의 최소 거리. 몸 중심에서 물체 테두리 상자까지의 거리로 볼 때 지금 최솟값보다 가까울 수 없는 자세는 건너뛴다(값은 같다)."""
+    reach, low = max(math.hypot(*q) for q in body), math.inf
+    frames = [(r, *(f(q[i] for q in r) for f in (min, max) for i in (0, 1))) for r in rects]
+    for _, x, y, yaw in track:
+        for r, x0, y0, x1, y1 in frames:
+            if math.hypot(max(x0 - x, 0.0, x - x1), max(y0 - y, 0.0, y - y1)) - reach < low:
+                low = min(low, mv.poly_dist(mv.to_world(body, x, y, yaw), r))
+    return low
 
 
 def dense(track, step=0.02):
@@ -117,10 +124,10 @@ def dense(track, step=0.02):
 
 def between(a, b, body):
     """두 로봇 몸 사이의 최소 거리(dense로 이은 자세). 중심이 0.3 m 넘게 떨어진 때는 건너뛴다."""
-    other, low = {p[0]: p for p in b}, math.inf
+    other, low, reach = {p[0]: p for p in b}, math.inf, 2.0 * max(math.hypot(*q) for q in body)
     for n, x, y, yaw in a:
         q = other.get(n)
-        if q and math.dist((x, y), q[1:3]) <= 0.3:
+        if q and (far := math.dist((x, y), q[1:3])) <= 0.3 and far - reach < low:
             low = min(low, mv.poly_dist(mv.to_world(body, x, y, yaw), mv.to_world(body, *q[1:])))
     return low
 
