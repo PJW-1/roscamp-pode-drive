@@ -16,9 +16,9 @@ import replay as rp  # noqa: E402
 
 def play(path, profile_at=()):
     lines, (head, *rest), _ = rp._read(path)
-    now, took, stats, out = [0.0], [], {}, []
+    now, took, stats = [0.0], [], {}
     core = rp.start_core(head, lambda: now[0])
-    core.record_to(out.append)
+    core.record_to(lambda line: None)
     for number, entry in enumerate(rest):
         if "in" not in entry:
             continue
@@ -29,7 +29,8 @@ def play(path, profile_at=()):
         took.append((time.perf_counter() - t0, number, entry["t"], entry["in"]))
         if prof:
             stats[number] = prof
-    differs = next((i for i, (a, b) in enumerate(zip(lines[1:], out[1:], strict=False), start=2) if a != b), 0)
+    same = rp.replay(path)  # 길이가 다르거나 기록할 수 없던 입력까지 정식 도구로 본다
+    differs = 0 if same.compared and same.same and not same.uncompared else same.line or len(lines) + 1
     return rest, took, stats, differs
 
 

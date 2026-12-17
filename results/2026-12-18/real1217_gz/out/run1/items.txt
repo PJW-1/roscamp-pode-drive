@@ -1,5 +1,5 @@
 fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
-[INFO] [1797526167.692304133] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/real1217_1218/run1/bag/bag_0.mcap.zstd
+[INFO] [1797528713.426525535] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/real1217_1218/run1/bag/bag_0.mcap.zstd
 - 물체 앞 멈춤 20번({'상자': 20}), 잘못 막음 0번 · 그 밖 {'CLEAN_AVOID_STOP': 20, 'CLEAN_AVOID_AROUND': 16, 'CLEAN_AVOID_GAP': 7, 'CLEAN_AVOID_RETRY': 7, 'CLEAN_AVOID_REMEMBER': 10, 'CLEAN_DETOUR': 0, 'CLEAN_DETOUR_FAILED': 0, 'CLEAN_LINE_SKIPPED': 19}
 - 2 cm 안까지 붙은 때 9번: pode3-south 0.79 cm(481.7 s, (0.755, 0.197), 3.3 s 동안, clean_detour_20); pode3-south 1.29 cm(487.1 s, (0.734, 0.249), 1.1 s 동안, order to E-1); pode2-pode3 1.33 cm(488.1 s, (0.634, 0.107), 0.4 s 동안); pode1-벽 · 진열대 1.42 cm(247.4 s, (0.441, 0.148), 434.8 s 동안); pode3-south 1.54 cm(472.8 s, (0.794, 0.153), 0.1 s 동안, clean_detour_20); pode3-south 1.65 cm(489.6 s, (0.714, 0.253), 1.0 s 동안, order to E-1); pode3-벽 · 진열대 1.67 cm(476.7 s, (0.824, 0.1), 0.4 s 동안, clean_detour_20); pode2-south 1.74 cm(189.4 s, (0.782, 0.162), 0.5 s 동안); pode1-벽 · 진열대 1.9 cm(244.3 s, (0.446, 0.188), 0.1 s 동안)
 - 가장자리 다리 끝냄/미룸/포기 2/10/6, 보낸 다리 5, 벽 최소 틈 3.99 cm, 진열대 최소 틈 3.48 cm

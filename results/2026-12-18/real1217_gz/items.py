@@ -231,7 +231,7 @@ def main():
     # 기록기는 빈 path를 적지 않는다(Nav2 goal 다리)
     paths = {r["goal_id"]: [p[:2] for p in r["path"]] for r in records if r.get("out") == "MoveCmd" and r["robot"] == CLEANER and r.get("path")}
     wide, hollow, passed = 0, [], []
-    cut = [r["t"] for r in records if r.get("out") == "CancelCmd" and r["robot"] == CLEANER]
+    finished = {r["args"][1] for r in records if r.get("in") == "on_move_result" and r["args"][0] == CLEANER and r["args"][2]}
     sent = {(r["target_id"], r["t"]): r["goal_id"] for r in records if r.get("out") == "MoveCmd" and r["robot"] == CLEANER}
     for name, _, _, t0, t1 in legs:
         gid = sent.get((name, t0))
@@ -248,7 +248,7 @@ def main():
         why = next(((c, d) for t, who, c, d, _ in events if who == CLEANER and abs(t - t1) <= 0.6
                     and c in ("CLEAN_YIELD", "CLEAN_LINE_WAIT", "CLEAN_HOME", "CLEAN_LINE_DEFERRED", "CLEAN_STUCK")
                     and re.search(r"pode[12]", d)), None)
-        if why and any(abs(c - t1) <= 1.0 for c in cut):  # 다 닦고 끝난 다리 뒤의 기다림은 세움이 아니다
+        if why and gid not in finished:  # 다 닦고 끝난 다리 뒤의 기다림은 세움이 아니다
             p0 = at(truth[CLEANER], t1)
             later = [math.dist(p0[:2], q[:2]) for k in range(21) for r in jd.CARRIERS if (q := at(truth[r], t1 + k * 0.5))] if p0 else []
             hollow.append(dict(leg=name, t=round(t1, 1), why=f"{why[0]} {why[1][:100]}", nearest_m=round(min(later), 3) if later else None,
