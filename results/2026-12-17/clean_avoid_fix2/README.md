@@ -105,7 +105,7 @@
 
 ### 시험
 
-- `fleet_core`: 새 시험 18개 통과. 실패 13개는 이 가지와 상관없다. 12개는 `../../2026-12-16/main_failing_tests.md`에 적힌 것이고, `test_fms_boundary.py::test_the_sim_does_not_reach_into_the_traffic_internals`는 바탕 `38ad281e2`에서도 실패한다. 전체 시험은 Codex 지적을 고치기 전 커밋 `fa0539c18`에서 돌렸고, 고친 뒤에는 구역 교통 · 파라미터 시험 1,577개만 다시 돌렸다(실패는 위의 경계 시험 1개).
+- `fleet_core`: 새 시험 18개 통과. 실패 13개는 이 가지와 상관없다. 12개는 `../../2026-12-16/main_failing_tests.md`에 적힌 것이고, `test_fms_boundary.py::test_the_sim_does_not_reach_into_the_traffic_internals`는 바탕 `38ad281e2`에서도 실패한다. 전체 시험은 Codex 지적을 고치기 전 커밋 `fa0539c18`에서 돌렸고, 고친 뒤에는 구역 교통 · 파라미터 시험 1,576개만 다시 돌렸다(실패는 위의 경계 시험 1개).
 - 가짜 세계 청소 시험 31개(`fa0539c18`), 키트 `test_fleet.sh` 187개 통과.
 
 ### Codex 검토 (한 번)
