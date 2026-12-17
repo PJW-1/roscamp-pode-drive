@@ -953,7 +953,7 @@ function renderLedger() {
   $("ledger-rows").replaceChildren(...lg.items.map(it => {
     const tr = h("tr"); tr.append(...ledgerCells(it, hidden, now).map(x => h("td", null, x))); return tr;
   }));
-  $("ledger-note").textContent = ledgerNote(s, fresh, lg);
+  $("ledger-note").textContent = ledgerNote(s, fresh, lg, gotState);
   $("ledger-more").hidden = lg.nextBefore == null;
   $("ledger-more").disabled = lg.loading;
   $("ledger-reload").disabled = lg.loading;

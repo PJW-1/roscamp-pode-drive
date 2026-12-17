@@ -1088,9 +1088,10 @@ export function ledgerHidden(s, fresh) {
 }
 
 // 재고 이력 칸 안내 글. 우선순위: 오류 > 끊김 안내 > 실사 가림 안내 > (줄 없고 읽는 중 아님) 기록 없음 > ""
-export function ledgerNote(s, fresh, lg) {
+// hadState: 이 화면이 상태를 한 번이라도 받았는가. 처음 열어 첫 상태를 받기 전에는 재연결 안내를 내지 않음
+export function ledgerNote(s, fresh, lg, hadState) {
   if (lg.error) return lg.error;
-  if (!fresh) return LEDGER_TEXT.reconnecting;
+  if (!fresh) return hadState ? LEDGER_TEXT.reconnecting : "";
   if (lg.items.length && !!s.close && s.close.phase === "COUNTING") return LEDGER_TEXT.hiddenNote;
   if (!lg.items.length && lg.productId !== null && !lg.loading) return LEDGER_TEXT.empty;
   return "";

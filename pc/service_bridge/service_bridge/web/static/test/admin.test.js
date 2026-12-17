@@ -1721,14 +1721,21 @@ test("ledger: ledgerReply loading", () => {
 test("ledger: ledgerNote 우선순위", () => {
   const L = (o) => ({ productId: "1", items: [], loading: false, error: "", ...o });
   const run = { close: null }, cnt = { close: { phase: "COUNTING" } };
-  eq(ledgerNote(run, true, L({ error: "오류" })), "오류");
-  eq(ledgerNote(cnt, false, L({ error: "오류" })), "오류");
-  eq(ledgerNote(cnt, false, L({ items: [{}] })), "다시 연결되면 기록을 다시 읽습니다.");
-  eq(ledgerNote(cnt, true, L({ items: [{}] })), "실사 중에는 남은 수량을 가립니다.");
-  eq(ledgerNote(run, true, L({ items: [{}] })), "");
-  eq(ledgerNote(run, true, L()), "기록이 없습니다.");
-  eq(ledgerNote(run, true, L({ loading: true })), "");
-  eq(ledgerNote(run, true, L({ productId: null })), "");
+  eq(ledgerNote(run, true, L({ error: "오류" }), true), "오류");
+  eq(ledgerNote(cnt, false, L({ error: "오류" }), true), "오류");
+  eq(ledgerNote(cnt, false, L({ items: [{}] }), true), "다시 연결되면 기록을 다시 읽습니다.");
+  eq(ledgerNote(cnt, true, L({ items: [{}] }), true), "실사 중에는 남은 수량을 가립니다.");
+  eq(ledgerNote(run, true, L({ items: [{}] }), true), "");
+  eq(ledgerNote(run, true, L(), true), "기록이 없습니다.");
+  eq(ledgerNote(run, true, L({ loading: true }), true), "");
+  eq(ledgerNote(run, true, L({ productId: null }), true), "");
   // 읽는 도중 끊겨 줄이 비고 loading=false여도 "기록이 없습니다."가 아님
-  eq(ledgerNote(run, false, L()), "다시 연결되면 기록을 다시 읽습니다.");
+  eq(ledgerNote(run, false, L(), true), "다시 연결되면 기록을 다시 읽습니다.");
+});
+
+test("ledger: 처음 열어 첫 상태를 받기 전에는 재연결 안내를 내지 않음", () => {
+  const L = (o) => ({ productId: "1", items: [], loading: false, error: "", ...o });
+  eq(ledgerNote({ close: null }, false, L(), false), "");
+  eq(ledgerNote({ close: null }, false, L({ loading: true }), false), "");
+  eq(ledgerNote({ close: null }, false, L({ error: "오류" }), false), "오류");   // 읽기 실패는 그대로 보임
 });
