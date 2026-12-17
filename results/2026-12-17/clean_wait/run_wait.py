@@ -32,6 +32,8 @@ SWITCHES = "KEEPOUT_ESCAPE=1 CLEAN_PRIVATE_LEAVE=true CLEAN_PRIVATE_GOAL_M=0.25 
 ETA, NEAR = {"clean_yield_eta_s": 10.0}, {"clean_wait_near_m": 0.5}
 OFF = "끔"
 CELLS = {OFF: {}, "eta만": ETA, "near만": NEAR, "둘 다": {**ETA, **NEAR}}
+# 판정 뒤 기록만: 대기를 무엇이 좌우하는지 본다(--cells로 부른다)
+EXTRA = {"eta 5 s": {"clean_yield_eta_s": 5.0}, "eta 3 s": {"clean_yield_eta_s": 3.0}, "share 끔": {"clean_share": False}}
 DOCK_S, DOCK_SPREAD = 3.0, 0.15  # 판정 장면: gz_v7의 dock.duration_s. 실물 W 도킹은 26.3 s(12-14 8단계, --dock-s 26). 도킹마다 ±15 %
 LIMIT_S = 1500.0
 STILL_MPS, STILL_RPS = 0.01, 0.05
@@ -131,7 +133,7 @@ def run(cell: str, seed: int, params, scene: dict, dock_s: float) -> dict:
     from fleet_core.coverage import covered_by
 
     began = time.monotonic()
-    w = ZoneWorld(layout="v7", seed=seed, params=params, overrides=dict(CELLS[cell]), robots=dict(scene["robots"]),
+    w = ZoneWorld(layout="v7", seed=seed, params=params, overrides=dict({**CELLS, **EXTRA}[cell]), robots=dict(scene["robots"]),
                   cleaners=(CLEANER,), rng_per_robot=True, orders=[dict(o) for o in scene["orders"]],
                   stock=dict(scene["stock"]), arm_s_per_item=scene["arm_s_per_item"],
                   swap_step_s=scene["swap_step_s"], dock_s=dock_s)
@@ -246,10 +248,10 @@ def stopped(runs, cell) -> str:
     return next((k for k, f in kinds.items() if sum(bool(f(r)) for r in mine) >= 2), "")
 
 
-def report(runs) -> str:
+def report(runs, verdict: bool) -> str:
     seeds = sorted({r["seed"] for r in runs if r["cell"] == OFF})
     by = {(r["cell"], r["seed"]): r for r in runs}
-    cells = [c for c in CELLS if all((c, s) in by for s in seeds)]
+    cells = [c for c in (*CELLS, *EXTRA) if all((c, s) in by for s in seeds)]
     q = {c: [by[c, s] for s in seeds] for c in cells}
     rows = [f"seed {seeds[0]} ~ {seeds[-1]}({len(seeds)}판), 도킹 {runs[0]['dock_s']:g} s ±{DOCK_SPREAD:.0%}", "",
             "| 잰 것(판마다 평균) | " + " | ".join(cells) + " |", "|" + "---|" * (len(cells) + 1)]
@@ -278,14 +280,15 @@ def report(runs) -> str:
         out = [paired(q[c], q[OFF], f) for c in cells[1:]]
         rows.append(f"| {name} | " + " | ".join(f"{m:+.{n}f} ± {e:.{n}f}" for m, e in out) + " |")
     passed = []
-    for c in cells[1:]:
+    for c in cells[1:] if verdict else ():
         checks = judge(q[c], q[OFF])
         rows += ["", f"**{c}: {'통과' if all(ok for _, ok in checks) else '미달'}**", "",
                  *(f"- {name}: {'통과' if ok else '미달'}" for name, ok in checks)]
         if all(ok for _, ok in checks):
             passed.append((paired(q[c], q[OFF], by_carrier)[0], c))
-    rows += [f"\n**{c}: 같은 실패 두 번({stopped(runs, c)})으로 멈춤, 미달**" for c in CELLS if stopped(runs, c)]
-    rows += ["", f"실물 판 후보: {min(passed)[1] if passed else '없음'}(통과한 칸 가운데 운반 로봇 때문에 선 시간이 가장 많이 준 칸)"]
+    rows += [f"\n**{c}: 같은 실패 두 번({stopped(runs, c)})으로 멈춤, 미달**" for c in (*CELLS, *EXTRA) if stopped(runs, c)]
+    rows += ["", f"실물 판 후보: {min(passed)[1] if passed else '없음'}(통과한 칸 가운데 운반 로봇 때문에 선 시간이 가장 많이 준 칸)"
+             if verdict else "판정에 쓰지 않는 기록이다."]
     for c in cells:
         why = Counter()
         for r in q[c]:
@@ -298,7 +301,7 @@ def report(runs) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", default="301-310")
-    ap.add_argument("--cells", nargs="+", default=list(CELLS))
+    ap.add_argument("--cells", nargs="+", default=list(CELLS), choices=[*CELLS, *EXTRA])
     ap.add_argument("--dock-s", type=float, default=DOCK_S)
     ap.add_argument("--out", default="decide")
     ap.add_argument("--report", help="이 이름의 jsonl로 표만 만든다")
@@ -322,7 +325,7 @@ def main():
                       f"주문 {r['shipped']}/{r['orders']} {r['orders_end']}, 위반 {len(r['violations'])}, 직전 멈춤 {r['guard_stops']}, "
                       f"벽시계 {r['wall_s']} s", flush=True)
     if {r["cell"] for r in runs} >= {OFF}:
-        text = report(runs)
+        text = report(runs, log.stem == "decide")
         log.with_suffix(".md").write_text(text + "\n", encoding="utf-8")
         print(text)
 
