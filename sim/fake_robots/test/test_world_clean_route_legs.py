@@ -51,7 +51,8 @@ def _run(route_legs: bool):
             now[0] = e["t"]
             if e["in"] == "on_costmap" and e["args"][0] == CLEANER:
                 costmap = e["args"]
-            for item in getattr(core, e["in"])(*replay._arguments(e)) or ():
+            out = getattr(core, e["in"])(*replay._arguments(e))
+            for item in out if isinstance(out, list) else ():  # 주문판 입력은 참 · 거짓을 돌려준다
                 if isinstance(item, MoveOrderCmd) and item.update_id > 0:
                     live.setdefault(item.robot, []).append(item)
                 elif isinstance(item, MOVES):
