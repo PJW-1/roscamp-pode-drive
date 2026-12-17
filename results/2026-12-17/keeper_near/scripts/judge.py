@@ -56,23 +56,24 @@ def grid_of(m):
     return Grid(i.origin.position.x, i.origin.position.y, 0.0, i.resolution, i.width, i.height, m.data)
 
 
-def near_blocks(drive_end, plans, kept, grids, fails, where, near_m=NEAR_M):
-    """가까운 막힘마다 (생긴 때, 걸린 시간, 끝난 까닭, 처음 거리).
+def near_blocks(drive_end, plans, kept, grids, fails, where, near_m=NEAR_M, skip_m=0.0):
+    """가까운 막힘마다 (생긴 때, 걸린 시간, 끝난 까닭, 처음 거리, skip_m 안으로 들어온 때 또는 None).
     생김: 키퍼가 낸 길의 남은 부분이, 그 길을 낸 뒤에 온 전역 지도에서 near_m 안(길을 따라)에 막힘이 보인 때.
+    skip_m보다 가까이서 처음 보인 막힘은 세지 않는다. 세기 시작한 막힘은 그 안으로 들어와도 끝까지 잰다.
     지킨 길을 다시 낸 것은 새 길이 아니다. 새 길은 그때의 plan과 plan_kept가 같은 길이다."""
     fresh = [(t, w) for t, w in kept if any(abs(t - s) < 1.0 and w == p for s, p in plans)]
     marks = sorted([(t, 0, w) for t, w in fresh] + [(t, 1, None) for t in fails] + [(t, 2, g) for t, g in grids],
                    key=lambda m: m[:2])
-    out, way, grid, since, first, i = [], None, None, None, None, 0
+    out, way, grid, since, first, inside, i = [], None, None, None, None, None, 0
 
     def close(t, why):
         nonlocal since
         if since is not None:
-            out.append((since, t - since, why, first))
+            out.append((since, t - since, why, first, inside))
         since = None
 
     def check(t):
-        nonlocal since, first
+        nonlocal since, first, inside
         if way is None or grid is None or len(way) < 2:
             return
         x, y = where(t)
@@ -83,8 +84,10 @@ def near_blocks(drive_end, plans, kept, grids, fails, where, near_m=NEAR_M):
         ahead = distance_ahead(way[k:], found)
         if ahead is None or ahead > near_m:
             close(t, "clear" if ahead is None else "far")
-        elif since is None:
-            since, first = t, ahead
+        elif since is None and ahead >= skip_m:
+            since, first, inside = t, ahead, None
+        elif since is not None and inside is None and ahead < skip_m:
+            inside = t
 
     # 일이 생긴 때마다 바로 보고, 그 사이는 STEP_S마다 본다(로봇이 다가감)
     t = marks[0][0] if marks else drive_end
@@ -133,13 +136,13 @@ def followed(kept, grids):
     return out + ([kept[-1][0] - since] if since is not None else [])
 
 
-def look(runs, bags):
+def look(runs, bags, cells=CELLS, skip_m=0.0):
     rows, bad, where = {}, [], {}
     for run, (_, me, *_) in RUNS.items():
         times, at = poses(f"{bags}/{run}_robot.mcap", me)
         where[run] = lambda t, times=times, at=at: at[max(0, bisect.bisect_right(times, t) - 1)]
     for drive, (run, first, last, _) in DRIVES.items():
-        for cell, *_ in CELLS:
+        for cell, *_ in cells:
             for p in PHASES:
                 short = f"{cell}_{drive}_p{str(p).replace('.', '')}"
                 name = f"{runs}/{short}"
@@ -161,7 +164,8 @@ def look(runs, bags):
                 fails = [a["t"] + a["took"] for a in asks if not a["ok"] and not a["again"]]
                 end = asks[-1]["t"] + asks[-1]["took"] if asks else last
                 rows[cell, drive, p] = dict(
-                    near=near_blocks(end, plans, kept, grids, fails, where[run]), found=changes(kept),
+                    near=near_blocks(end, plans, kept, grids, fails, where[run], skip_m=skip_m), found=changes(kept),
+                    body=near_blocks(end, plans, kept, grids, fails, where[run], near_m=skip_m - 1e-9) if skip_m else [],
                     back=back_and_forth(kept), asks=len(asks), fail=sum(not a["ok"] for a in asks), follow=followed(kept, grids),
                     early=log.count("within near_block_m"), gap=info["costmap_gap_p50_s"], late=info["play_late_max_s"])
     return rows, bad
@@ -214,7 +218,7 @@ def main():
               f"{tell(lambda x: sum(r['fail'] for r in x))} |")
     print("\n## 켬에서 오래 걸린 가까운 막힘 10개\n")
     long = sorted(((e, d, p) for (c, d, p), r in rows.items() if c == "on" for e in r["near"]), key=lambda x: -x[0][1])
-    for (t, took, why, ahead), d, p in long[:10]:
+    for (t, took, why, ahead, _), d, p in long[:10]:
         print(f"- {d} 늦춤 {p}: 첫 요청 뒤 {t - DRIVES[d][1]:.1f} s, {ahead:.2f} m 앞, {took:.2f} s, {ENDS[why]}")
     print(f"\n전역 지도 간격 p50 {min(r['gap'] for r in rows.values()):.2f} ~ {max(r['gap'] for r in rows.values()):.2f} s, "
           f"입력 늦음 최대 {max(r['late'] for r in rows.values()):.3f} s")

@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u KEEP_NEAR_M -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u KEEP_NEAR_M -u KEEP_NEAR_HOLD_S -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${KEEP_NEAR_M-unset}" > logs/keep_near; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${KEEP_NEAR_M-unset}${KEEP_NEAR_HOLD_S+/$KEEP_NEAR_HOLD_S}" > logs/keep_near; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -480,7 +480,7 @@ check "NAV_CTL=tb도 운반 로봇에만 넘긴다(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "tb unset unset|unset unset unset|tb unset unset|" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 for bad in "NAV_CTL=dwb" "NAV_CTL=A3G" "NAV_CTL=TB" "NAV_PLANNER=astar" "LOCAL_INFLATION=100" "LOCAL_INFLATION=a,b" \
-    "LOCAL_INFLATION=100,0.1;touch_x" "LOCAL_INFLATION=100,0.1 " "CLEANER_NAV=yes" "KEEP_TIMED=yes" "KEEP_NEAR_M=near" "KEEP_NEAR_M=0.5"; do
+    "LOCAL_INFLATION=100,0.1;touch_x" "LOCAL_INFLATION=100,0.1 " "CLEANER_NAV=yes" "KEEP_TIMED=yes" "KEEP_NEAR_M=near" "KEEP_NEAR_M=0.5" "KEEP_NEAR_HOLD_S=soon" "KEEP_NEAR_HOLD_S=0.5"; do
   setup; rm -f "$root"/ssh_log.*
   env "$bad" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
     bash "$target" start t48 > "$root/out" 2>&1; rc=$?
@@ -499,11 +499,12 @@ for case in "|unset unset unset" "KEEP_TIMED=0|unset unset unset" "KEEP_TIMED=1|
     "$([ $rc = 0 ] && [ "$(kt)" = "${case#*|}" ] && [ $said = 0 ] && echo 0 || echo 1)"
   run stop > /dev/null 2>&1
 done
-# 가까운 막힘 거리(KEEP_NEAR_M, 기본 끔): 시간 조건과 같은 로봇에 붙는다
+# 가까운 막힘 거리/지속(KEEP_NEAR_M/KEEP_NEAR_HOLD_S, 기본 끔): 시간 조건과 같은 로봇에 붙는다
 kn() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/keep_near" 2>/dev/null || echo none) "; done; echo "${out% }"; }
 for case in "KEEP_TIMED=1|unset unset unset" "KEEP_TIMED=1 KEEP_NEAR_M=0|unset unset unset" "KEEP_NEAR_M=0.0|unset unset unset" \
     "KEEP_TIMED=1 KEEP_NEAR_M=0.5|0.5 unset 0.5" "KEEP_TIMED=1 KEEP_NEAR_M=0.5 CLEANER_NAV=1|0.5 unset 0.5" \
-    "KEEP_TIMED=1 KEEP_NEAR_M=0.5 CLEANER_NAV=1 CLEANER_PLAN_KEEP=1|0.5 0.5 0.5"; do
+    "KEEP_TIMED=1 KEEP_NEAR_M=0.5 CLEANER_NAV=1 CLEANER_PLAN_KEEP=1|0.5 0.5 0.5" \
+    "KEEP_TIMED=1 KEEP_NEAR_M=0.5 KEEP_NEAR_HOLD_S=1.0|0.5/1.0 unset 0.5/1.0"; do
   setup; env ${case%%|*} PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 \
     bash "$target" start t48n > "$root/out" 2>&1; rc=$?
   check "${case%%|*}: 가까운 막힘 거리는 ${case#*|}(rc $rc, $(kn))" \

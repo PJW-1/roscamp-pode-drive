@@ -113,7 +113,7 @@ def stale(received_s: float, now_s: float, timeout_s: float) -> bool:
 
 # ---- 시간 조건(스위치 timed, 기본 꺼짐) ----
 HELD, NO_RETURN, REMEMBERED = "held", "no return", "remembered"
-NEAR = "near"  # 가까운 막힘이라 hold_s를 기다리지 않고 바꿈
+NEAR = "near"  # 가까운 막힘이라 hold_s 대신 near_hold_s만 기다리고 바꿈
 NOTES = {HELD: "the block has not lasted hold_s yet",
          NO_RETURN: "the route it left has not been clean for hold_s",
          REMEMBERED: "the new plan passes a spot that was blocked within memory_s",
@@ -128,9 +128,12 @@ class Timing:
     memory_s: float = 20.0
     memory_m: float = 0.10
     near_block_m: float = 0.0  # 0이면 끔
+    near_skip_m: float = 0.10  # 이보다 가까운 막힘은 로봇이 선 자리로 보고 hold_s를 따른다
+    near_hold_s: float = 0.5  # 가까운 막힘을 인정하는 시간(막힌 지도를 받은 때부터)
 
     def __post_init__(self):
-        for name in ("hold_s", "return_s", "memory_s", "memory_m", "near_block_m"):
+        for name in ("hold_s", "return_s", "memory_s", "memory_m", "near_block_m",
+                     "near_skip_m", "near_hold_s"):
             value = getattr(self, name)
             if not value >= 0.0:  # NaN도 거른다
                 raise ValueError(f"{name} must be 0 or more, got {value}")
@@ -146,20 +149,21 @@ class Timed:
     def __init__(self, timing: Timing = Timing(), rules: Rules = DEFAULT):
         self.timing, self.rules = timing, rules
         self.spots = []  # (x, y, 마지막으로 본 시각)
-        self._blocked_since = None
+        self._blocked_since = None  # 막힘을 처음 본 요청
+        self._shown_since = None  # 그 막힘이 처음 보인 지도를 받은 때
         self._left = None  # (떠난 길, 바꾼 시각)
         self._clean_since = None
 
     # ---- 지켜 둔 길이 바뀜 ----
     def same(self):
-        self._blocked_since = None
+        self._blocked_since = self._shown_since = None
 
     def fresh(self):
-        self._blocked_since = None
+        self.same()
         self._left = self._clean_since = None
 
     def changed(self, verdict, left, now_s):
-        self._blocked_since = None
+        self.same()
         if verdict in (BLOCKED, SHORTER) and len(left) >= 2:
             self._left = (list(left), now_s)
             self._clean_since = now_s if verdict == SHORTER else None
@@ -194,8 +198,15 @@ class Timed:
         self.spots = [s for s in self.spots if math.dist(s[:2], here) > self.timing.memory_m]
         self.spots.append((*here, now_s))
 
-    # ---- 판정 하나에 시간 조건 걸기 ----
-    def judge(self, verdict, found, new, now_s, left_found=UNKNOWN, ahead=None):
+    # ---- 가까운 막힘: 로봇이 선 자리가 아니고 near_hold_s 동안 이어짐 ----
+    def _near(self, ahead, now_s) -> bool:
+        t = self.timing
+        return (t.near_block_m > 0.0 and ahead is not None
+                and t.near_skip_m <= ahead <= t.near_block_m
+                and now_s - self._shown_since >= t.near_hold_s)
+
+    # ---- 판정 하나에 시간 조건 걸기(map_s = 전역 지도를 받은 때, 모르면 now_s) ----
+    def judge(self, verdict, found, new, now_s, left_found=UNKNOWN, ahead=None, map_s=None):
         t = self.timing
         self.spots = [s for s in self.spots if now_s - s[2] < t.memory_s]
         self._spot(found, now_s)
@@ -203,8 +214,9 @@ class Timed:
         if _blocked(found) or verdict == BLOCKED:
             if self._blocked_since is None:
                 self._blocked_since = now_s
+                self._shown_since = now_s if map_s is None else map_s
         elif found == OPEN:
-            self._blocked_since = None
+            self.same()
         left = self.left_rest(new[0], now_s) if new else None
         if left is not None:
             if _blocked(left_found):
@@ -212,9 +224,7 @@ class Timed:
             elif left_found == OPEN and self._clean_since is None:
                 self._clean_since = now_s
         if verdict == BLOCKED and now_s - self._blocked_since < t.hold_s:
-            if ahead is not None and 0.0 < t.near_block_m and ahead <= t.near_block_m:
-                return verdict, NEAR
-            return KEEP, HELD
+            return (verdict, NEAR) if self._near(ahead, now_s) else (KEEP, HELD)
         # ②는 "짧음" 되돌아감에만 건다. 지금 길이 hold_s 넘게 막혔으면 바로 바꾼다(반응 hold_s + 1 s)
         if verdict == SHORTER and left is not None and self._returning(new, left):
             if self._clean_since is None or now_s - self._clean_since < t.hold_s:
@@ -235,7 +245,7 @@ class Choice:
 
 
 def choose(kept, kept_goal, new, goal, grid, grid_old: bool, now_s: float,
-           rules: Rules = DEFAULT, blocked_cost: int = 99, timed=None) -> Choice:
+           rules: Rules = DEFAULT, blocked_cost: int = 99, timed=None, map_s=None) -> Choice:
     look, start = first_look(kept, kept_goal, new, goal, rules)
     if look not in (OFF, OTHER):
         return Choice(look, look, start, UNKNOWN, None)
@@ -253,5 +263,5 @@ def choose(kept, kept_goal, new, goal, grid, grid_old: bool, now_s: float,
         left_found = (UNKNOWN if left is None or grid_old
                       else check_route(grid, left, blocked_cost))
         verdict, note = timed.judge(verdict, found, new, now_s, left_found,
-                                    distance_ahead(rest, found))
+                                    distance_ahead(rest, found), map_s)
     return Choice(look, verdict, start, found, note)

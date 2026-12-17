@@ -68,14 +68,17 @@ class PlanKeep(Node):
                         return_s=float(declare("return_s", base.return_s).value),
                         memory_s=float(declare("memory_s", base.memory_s).value),
                         memory_m=float(declare("memory_m", base.memory_m).value),
-                        near_block_m=float(declare("near_block_m", base.near_block_m).value))
+                        near_block_m=float(declare("near_block_m", base.near_block_m).value),
+                        near_skip_m=float(declare("near_skip_m", base.near_skip_m).value),
+                        near_hold_s=float(declare("near_hold_s", base.near_hold_s).value))
         self.timed = Timed(timing, self.rules) if bool(declare("timed", False).value) else None
         self._lock = threading.Lock()
         self._kept = None
         self._kept_goal = None
         self._running = 0
         self.grid = None
-        self._grid_s = 0.0
+        self._grid_s = 0.0  # 받은 때(벽시계, 묵음 판정용)
+        self._map_s = 0.0  # 받은 때(노드 시계, 시간 조건용)
         self.create_subscription(OccupancyGrid, COSTMAP, self._on_costmap, COSTMAP_QOS)
         self.kept_pub = self.create_publisher(Path, KEPT, 10)
         self.planner = ActionClient(self, ComputePathToPose, PLANNER,
@@ -91,7 +94,7 @@ class PlanKeep(Node):
     def _on_costmap(self, msg):
         info = msg.info
         q = info.origin.orientation
-        self._grid_s = time.monotonic()
+        self._grid_s, self._map_s = time.monotonic(), self._now()
         self.grid = Grid(origin_x=info.origin.position.x, origin_y=info.origin.position.y,
                          yaw=2.0 * math.atan2(q.z, q.w), resolution=info.resolution,
                          width=info.width, height=info.height, data=msg.data)
@@ -171,13 +174,13 @@ class PlanKeep(Node):
     # ---- 길 고르기: (돌려줄 길, 지킬 goal, 답한 뒤 시간 조건에 알릴 일) ----
     def _choose(self, goal_xy, new_path):
         new = _points(new_path)
-        grid, received_s = self.grid, self._grid_s
+        grid, received_s, map_s = self.grid, self._grid_s, self._map_s
         old = grid is not None and stale(received_s, time.monotonic(), self.costmap_timeout_s)
         with self._lock:
             kept_path, kept_goal = self._kept, self._kept_goal
             kept = _points(kept_path) if kept_path is not None else []
             got = choose(kept, kept_goal, new, goal_xy, grid, old, self._now(), self.rules,
-                         self.blocked_cost, self.timed)
+                         self.blocked_cost, self.timed, map_s)
         rest = kept[got.start:]
         event = (got.look, got.verdict, rest)
         if got.look not in (OFF, OTHER):

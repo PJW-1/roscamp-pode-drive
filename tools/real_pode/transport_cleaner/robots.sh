@@ -8,7 +8,7 @@
 #                         # NAV_CTL · NAV_PLANNER · LOCAL_INFLATION을 주면 운반 로봇 start.sh 명령 앞에 붙인다(청소 로봇은 CLEANER_NAV=1일 때만)
 #                         # 청소 로봇(CLEANER)은 길 유지(PLAN_KEEP)를 끈 채 켠다. CLEANER_PLAN_KEEP=1이면 켠 채(운반 로봇과 같게)
 #                         # KEEP_TIMED=1이면 길 유지 시간 조건을 켠다(NAV_CTL과 같은 로봇에 붙고, 길 유지를 끈 청소 로봇에는 붙이지 않는다)
-#                         # KEEP_NEAR_M=0.5(가까운 막힘은 기다리지 않음, 기본 0 = 끔)는 KEEP_TIMED=1과 같은 로봇에 붙는다
+#                         # KEEP_NEAR_M=0.5(가까운 막힘은 KEEP_NEAR_HOLD_S초만 기다림, 기본 0 = 끔)는 KEEP_TIMED=1과 같은 로봇에 붙는다
 #                         # PLAN_FAIL_RETRY=1(길 만들기 실패 재시도, 기본 끔)도 운반 로봇 start.sh에만 붙인다
 #                         # AISLE_FIRST=1이면 운반 로봇 start.sh 명령 앞에 AISLE_FIRST=1을 붙인다(청소 로봇은 안 받음, 로봇 start.sh의 스위치)
 #                         # RPP_CENTER=1(통로 가운데 맞추기)도 AISLE_FIRST처럼 운반 로봇에만 붙인다
@@ -89,7 +89,7 @@ nav_env() {
     [ "${!v:-}" = 1 ] && { NV+="$v=1 "; NVK+=" $v"; }
   done
   [ "$1" = "$CLEANER" ] && [ "${CLEANER_NAV:-}" != 1 ] && return 0
-  for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION KEEP_TIMED KEEP_NEAR_M; do
+  for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION KEEP_TIMED KEEP_NEAR_M KEEP_NEAR_HOLD_S; do
     # 길 유지를 끈 청소 로봇에 시간 조건을 붙이면 start.sh가 거절한다
     [[ $v == KEEP_* ]] && [ "$1" = "$CLEANER" ] && [ -n "${CK:-}" ] && continue
     [ -n "${!v:-}" ] && { NV+="$v=${!v} "; NVK+=" $v"; }
@@ -260,6 +260,10 @@ case ${1:-} in
       || { echo "bad KEEP_NEAR_M: use metres, e.g. 0.5 (or unset/0)"; exit 2; }
     [[ ${KEEP_NEAR_M-} =~ [1-9] ]] || KEEP_NEAR_M=
     [ -z "$KEEP_NEAR_M" ] || [ -n "$KEEP_TIMED" ] || { echo "KEEP_NEAR_M needs KEEP_TIMED=1"; exit 2; }
+    # 가까운 막힘을 기다리는 시간(초): 비었으면 붙이지 않는다(launch 기본 0.5)
+    [[ -z ${KEEP_NEAR_HOLD_S-} || ${KEEP_NEAR_HOLD_S} =~ ^[0-9]+(\.[0-9]+)?$ ]] \
+      || { echo "bad KEEP_NEAR_HOLD_S: use seconds, e.g. 0.5 (or unset)"; exit 2; }
+    [ -z "${KEEP_NEAR_HOLD_S-}" ] || [ -n "$KEEP_NEAR_M" ] || { echo "KEEP_NEAR_HOLD_S needs KEEP_NEAR_M"; exit 2; }
     # AISLE_FIRST: 운반 로봇 start.sh의 통로 먼저 스위치(로봇 start.sh가 AISLE_FIRST=1|0을 받는다)
     case ${AISLE_FIRST-} in ''|0|1) ;; *) echo "bad AISLE_FIRST: use 0 or 1 (or unset)"; exit 2 ;; esac
     # PLAN_FAIL_RETRY: 운반 로봇 start.sh의 길 만들기 실패 재시도 스위치
@@ -318,7 +322,7 @@ PY
       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
       "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}"
     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"
-    [ -z "$KEEP_NEAR_M" ] || echo "가까운 막힘은 기다리지 않음: KEEP_NEAR_M=$KEEP_NEAR_M(시간 조건과 같은 로봇)"
+    [ -z "$KEEP_NEAR_M" ] || echo "가까운 막힘은 짧게만 기다림: KEEP_NEAR_M=$KEEP_NEAR_M KEEP_NEAR_HOLD_S=${KEEP_NEAR_HOLD_S:-기본}(시간 조건과 같은 로봇)"
     each nav_pre_one || { echo "주행 · bag 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then
       each start_one || { echo "시작 실패: 뜬 로봇이 남아 있을 수 있다. robots.sh stop으로 세 대를 내린 뒤 status로 확인한다"; exit 1; }

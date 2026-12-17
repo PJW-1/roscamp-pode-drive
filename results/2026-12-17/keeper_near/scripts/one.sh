@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 달림 하나를 노드 묶음과 함께 띄워 재생하고 내린다: one.sh <칸 off|on> <달림> <요청 늦춤> <도메인> <out 폴더> <푼 bag 폴더>
+# 달림 하나를 노드 묶음과 함께 띄워 재생하고 내린다: one.sh <칸 off|on|h05|h10> <달림> <요청 늦춤> <도메인> <out 폴더> <푼 bag 폴더>
 # ROS와 fleet_interfaces 설치본을 먼저 source한다. plan_keep · peer_obstacles는 이 트리의 코드로 돈다
 set -u
 cell=$1 drive=$2 phase=$3 out=$5 bags=$6
@@ -8,7 +8,9 @@ export ROS_DOMAIN_ID=$4 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST PYTHONDONTWRITEB
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE
 [ "$ROS_DOMAIN_ID" != 6 ] || exit 2
 export PYTHONPATH=$repo/pode/pode_plan_keep:$repo/pode/pode_peer_obstacles:$PYTHONPATH
-case $cell in off) near=0.0 ;; on) near=0.5 ;; *) exit 2 ;; esac
+# off · on은 오전 판 그대로(on = 거리만 봄), h05 · h10은 ../../keeper_near_hold의 두 후보
+case $cell in off) near='0.0 0.0 0.0' ;; on) near='0.5 0.0 0.0' ;; h05) near='0.5 0.10 0.5' ;; h10) near='0.5 0.10 1.0' ;; *) exit 2 ;; esac
+read -r near skip hold <<< "$near"
 read -r me cleaner < <(cd "$here" && python3 -c "from drives import DRIVES, RUNS; print(*RUNS[DRIVES['$drive'][0]][1:3])")
 [ -n "$me" ] || exit 2
 name=${cell}_${drive}_p${phase/./}; mkdir -p "$out"
@@ -22,7 +24,7 @@ for e in nav2_map_server/map_server:map_server nav2_map_server/map_server:keepou
     nav2_map_server/costmap_filter_info_server:costmap_filter_info_server nav2_planner/planner_server:planner_server; do
   up "/opt/ros/jazzy/lib/${e%%:*}" "${ns[@]}" -r __node:="${e##*:}" --params-file "$y"
 done
-up python3 -c 'from pode_plan_keep.node import main; main()' "${ns[@]}" -p timed:=true -p near_block_m:=$near
+up python3 -c 'from pode_plan_keep.node import main; main()' "${ns[@]}" -p timed:=true -p near_block_m:=$near -p near_skip_m:=$skip -p near_hold_s:=$hold
 up python3 -c 'from pode_peer_obstacles.node import main; main()' "${ns[@]}" -p robot_id:=$me -p robots:=$cleaner,$me
 python3 "$here/replay.py" "$bags" "$drive" "$phase" "$out/$name" >> "$log" 2>&1 & player=$!
 # tf가 흐르기 시작한 뒤에 켠다(전역 costmap은 켤 때 로봇 자리를 기다리다 실패한다)

@@ -4,6 +4,7 @@
 키퍼가 막힘(바꿈)과 짧음(되돌아감)을 번갈아 내 길이 왔다 갔다 했다(D24).
 """
 import math
+from dataclasses import replace
 
 import pytest
 from pode_plan_keep.route import (
@@ -49,7 +50,8 @@ def test_the_default_timing_is_positive_and_hold_is_shorter_than_return():
 
 @pytest.mark.parametrize("bad", [dict(hold_s=-1.0), dict(return_s=-0.1), dict(memory_s=-2.0),
                                  dict(memory_m=-0.1), dict(hold_s=math.nan),
-                                 dict(near_block_m=-0.5), dict(near_block_m=math.nan)])
+                                 dict(near_block_m=-0.5), dict(near_block_m=math.nan),
+                                 dict(near_skip_m=-0.1), dict(near_hold_s=math.nan)])
 def test_negative_or_nan_values_are_refused(bad):
     with pytest.raises(ValueError):
         Timing(**bad)
@@ -204,8 +206,10 @@ def test_verdicts_other_than_blocked_and_shorter_pass_through():
         assert timed.judge(verdict, OPEN, NORTH, 10.0) == (verdict, None)
 
 
-# ---- 가까운 막힘(near_block_m, 기본 0 = 끔): hold_s를 기다리지 않는다 ----
-SOON = Timing(hold_s=2.0, return_s=6.0, memory_s=6.0, memory_m=0.10, near_block_m=0.5)
+# ---- 가까운 막힘(near_block_m, 기본 0 = 끔): hold_s 대신 near_hold_s를 기다린다 ----
+SOON = Timing(hold_s=2.0, return_s=6.0, memory_s=6.0, memory_m=0.10, near_block_m=0.5,
+              near_skip_m=0.10, near_hold_s=0.0)
+SHORT = replace(SOON, near_hold_s=0.5)
 
 
 def test_near_block_is_off_by_default():
@@ -224,6 +228,43 @@ def test_a_far_block_that_comes_near_stops_waiting():
     timed = Timed(SOON)
     assert timed.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.6) == (KEEP, HELD)
     assert timed.judge(BLOCKED, CART, NORTH, 11.0, ahead=0.48) == (BLOCKED, NEAR)
+
+
+def test_a_block_at_the_robot_itself_waits_hold_s():
+    timed = Timed(SOON)
+    assert timed.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.0) == (KEEP, HELD)
+    assert timed.judge(BLOCKED, CART, NORTH, 11.0, ahead=0.09) == (KEEP, HELD)
+    assert timed.judge(BLOCKED, CART, NORTH, 12.0, ahead=0.09) == (BLOCKED, None)
+    assert Timed(SOON).judge(BLOCKED, CART, NORTH, 10.0, ahead=0.10) == (BLOCKED, NEAR)
+
+
+def test_a_near_block_waits_near_hold_s_from_the_map_that_showed_it():
+    timed = Timed(SHORT)
+    assert timed.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.3, map_s=9.6) == (KEEP, HELD)
+    # 그 뒤에 온 지도는 시작한 때를 바꾸지 않는다
+    assert timed.judge(BLOCKED, CART, NORTH, 10.1, ahead=0.3, map_s=10.05) == (BLOCKED, NEAR)
+    # 요청 한 번이어도 막힌 지도를 받은 지 near_hold_s가 지났으면 바로 바꾼다
+    assert Timed(SHORT).judge(BLOCKED, CART, NORTH, 10.0, ahead=0.3, map_s=9.5) == (BLOCKED, NEAR)
+    # 지도를 받은 때를 모르면 처음 본 요청부터 센다
+    plain = Timed(SHORT)
+    assert plain.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.3) == (KEEP, HELD)
+    assert plain.judge(BLOCKED, CART, NORTH, 10.5, ahead=0.3) == (BLOCKED, NEAR)
+
+
+def test_a_newer_clean_map_starts_the_near_hold_again():
+    timed = Timed(SHORT)
+    assert timed.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.3, map_s=9.8) == (KEEP, HELD)
+    assert timed.judge(KEEP, OPEN, NORTH, 11.0, map_s=10.8) == (KEEP, None)
+    assert timed.judge(BLOCKED, CART, NORTH, 12.0, ahead=0.3, map_s=11.8) == (KEEP, HELD)
+    timed.same()  # 같은 길이 와도 다시 센다
+    assert timed.judge(BLOCKED, CART, NORTH, 13.0, ahead=0.3, map_s=12.8) == (KEEP, HELD)
+
+
+def test_the_map_time_does_not_shorten_hold_s():
+    timed = Timed(TIMING)
+    assert timed.judge(BLOCKED, CART, NORTH, 10.0, ahead=0.3, map_s=7.5) == (KEEP, HELD)
+    assert timed.judge(BLOCKED, CART, NORTH, 11.9, ahead=0.3, map_s=7.5) == (KEEP, HELD)
+    assert timed.judge(BLOCKED, CART, NORTH, 12.0, ahead=0.3, map_s=7.5) == (BLOCKED, None)
 
 
 def test_the_near_rule_leaves_the_return_and_memory_rules():
@@ -285,3 +326,11 @@ def test_choose_measures_the_block_from_the_robot():
     at_03 = line((0.3, 0.0), (0.3, 1.4), (1.0, 1.4), GOAL)  # 로봇이 0.3 m 간 뒤: 0.40 m 앞
     got = choose(EAST, GOAL, at_03, GOAL, grid, False, 10.0, timed=Timed(SOON))
     assert (got.verdict, got.note) == (BLOCKED, NEAR)
+
+
+def test_choose_passes_the_time_the_map_came():
+    around = line((0.0, 0.0), (0.0, 1.4), (1.0, 1.4), GOAL)
+    grid = _grid([(0.31, 0.01)])  # 0.30 m 앞
+    for map_s, want in ((9.8, (KEEP, HELD)), (9.4, (BLOCKED, NEAR))):
+        got = choose(EAST, GOAL, around, GOAL, grid, False, 10.0, timed=Timed(SHORT), map_s=map_s)
+        assert (got.verdict, got.note) == want

@@ -206,7 +206,8 @@ def generate_launch_description():
     keep_node = AndSubstitution(keep, Flag("plan_keep_node", arg("plan_keep_node")))
     keep_params = [{"timed": ParameterValue(Flag("plan_keep_timed", arg("plan_keep_timed")),
                                             value_type=bool),
-                    "near_block_m": ParameterValue(arg("plan_keep_near_m"), value_type=float)}]
+                    "near_block_m": ParameterValue(arg("plan_keep_near_m"), value_type=float),
+                    "near_hold_s": ParameterValue(arg("plan_keep_near_hold_s"), value_type=float)}]
 
     # ---- 라이프사이클 매니저 파라미터와 초기 위치 ----
     def manager_params(nodes, autostart=None):
@@ -477,8 +478,11 @@ def generate_launch_description():
                                           " 켠다. false(기본)면 지금 규칙 그대로"),
         DeclareLaunchArgument("plan_keep_near_m", default_value="0.0",
                               description="plan_keep_timed:=true일 때 지킨 길의 첫 막힌 점이 길을"
-                                          " 따라 이 거리(m) 안이면 hold_s를 기다리지 않고 새 길을"
-                                          " 받는다. 0(기본)이면 끔"),
+                                          " 따라 이 거리(m) 안이면 hold_s 대신"
+                                          " plan_keep_near_hold_s만 기다린다. 0(기본)이면 끔"),
+        DeclareLaunchArgument("plan_keep_near_hold_s", default_value="0.5",
+                              description="plan_keep_near_m을 켰을 때 가까운 막힘이 이만큼(초)"
+                                          " 이어지면 새 길을 받는다"),
         DeclareLaunchArgument("plan_keep_delay_s", default_value="0",
                               description="시험용(켜는 순서 경합 재현): 0보다 크면 길 유지 노드를"
                                           " 이만큼(초) 늦게 띄운다"),

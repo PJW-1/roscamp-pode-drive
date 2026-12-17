@@ -200,7 +200,8 @@ def test_nav2_arguments_exist_in_current_launch():
     assert {"namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "params_file",
             "avoidance_params_file", "initial_x", "initial_y", "initial_yaw",
             "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
-            "bt_after_plan_keep", "plan_keep_timed", "plan_keep_near_m"} <= passed
+            "bt_after_plan_keep", "plan_keep_timed", "plan_keep_near_m",
+            "plan_keep_near_hold_s"} <= passed
 
 
 def test_fsm_arguments_exist_in_current_launch():
@@ -427,12 +428,24 @@ def test_start_refuses_a_bad_keep_timed(tmp_path, extra, said):
 def test_start_keep_near_m(tmp_path, extra, want):
     run, args = _start_args(tmp_path, extra)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert [a for a in args if a.startswith("plan_keep_near_m:=")] == want
+    assert [a for a in args if a.startswith("plan_keep_near")] == want
+
+
+@pytest.mark.parametrize("hold, want", [("", []), ("1.0", ["plan_keep_near_hold_s:=1.0"]),
+                                        ("0", ["plan_keep_near_hold_s:=0"])])
+def test_start_keep_near_hold_s(tmp_path, hold, want):
+    run, args = _start_args(tmp_path, {"KEEP_TIMED": "1", "KEEP_NEAR_M": "0.5", "KEEP_NEAR_HOLD_S": hold})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("plan_keep_near")] == ["plan_keep_near_m:=0.5", *want]
 
 
 @pytest.mark.parametrize("extra, said", [({"KEEP_NEAR_M": "0.5"}, "KEEP_NEAR_M needs KEEP_TIMED=1"),
                                          ({"KEEP_NEAR_M": "-0.5", "KEEP_TIMED": "1"}, "bad KEEP_NEAR_M"),
-                                         ({"KEEP_NEAR_M": "near", "KEEP_TIMED": "1"}, "bad KEEP_NEAR_M")])
+                                         ({"KEEP_NEAR_M": "near", "KEEP_TIMED": "1"}, "bad KEEP_NEAR_M"),
+                                         ({"KEEP_NEAR_HOLD_S": "0.5", "KEEP_TIMED": "1"},
+                                          "KEEP_NEAR_HOLD_S needs KEEP_NEAR_M"),
+                                         ({"KEEP_NEAR_HOLD_S": "soon", "KEEP_NEAR_M": "0.5", "KEEP_TIMED": "1"},
+                                          "bad KEEP_NEAR_HOLD_S")])
 def test_start_refuses_a_bad_keep_near_m(tmp_path, extra, said):
     run, args = _start_args(tmp_path, extra)
     assert run.returncode == 2
@@ -450,7 +463,8 @@ def test_real_launch_declares_plan_keep_timed_default_false():
     module.get_package_share_directory = lambda name: "/nonexistent/" + name
     found = {a.name: a.default_value[0].text for a in module.generate_launch_description().entities
              if isinstance(a, DeclareLaunchArgument) and a.name.startswith("plan_keep_")}
-    assert found == {"plan_keep_timed": "false", "plan_keep_near_m": "0.0"}
+    assert found == {"plan_keep_timed": "false", "plan_keep_near_m": "0.0",
+                     "plan_keep_near_hold_s": "0.5"}
 
 
 # ---- start.sh: stop.sh가 내린 지 START_REST_S가 안 됐으면 기다렸다 띄운다(12-15 내린 직후 다시 띄우기 실패) ----
@@ -1480,7 +1494,7 @@ def test_no_motion_start_refuses_bad_arguments(tmp_path, args):
 @pytest.mark.parametrize("extra", [{"DOCK_STUB": "1"}, {"PEER_ROBOTS": "pode1,pode2"},
                                    {"PEER_ROBOTS": "0"}, {"FIXED_LINE_CHECK": "1"},
                                    {"PLAN_KEEP": "1"}, {"KEEP_TIMED": "1"},
-                                   {"KEEP_NEAR_M": "0.5"}])
+                                   {"KEEP_NEAR_M": "0.5"}, {"KEEP_NEAR_HOLD_S": "0.5"}])
 def test_no_motion_start_refuses_real_drive_options(tmp_path, extra):
     run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", **extra)
     assert run.returncode == 2 and argv == []

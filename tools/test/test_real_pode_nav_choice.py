@@ -370,7 +370,7 @@ def _start(tmp_path, args=("pode1", "0.12", "0.10", "1.5708"), tb_installed=True
     for key in ("PEER_ROBOTS", "DOCK_STUB", "FIXED_LINE_CHECK", "NO_MOTION", "PLAN_KEEP",
                 "LOC_TRUST", "RL_POLICY", "RL_SCAN_MASK", "RL_SCAN_MASK_FILL", "CLEANER", "MPPI",
                 "NAV_CTL", "NAV_PLANNER", "LOCAL_INFLATION", "MPPI_A3", "KEEP_TIMED",
-                "KEEP_NEAR_M"):
+                "KEEP_NEAR_M", "KEEP_NEAR_HOLD_S"):
         env.pop(key, None)
     env.update(env_vars)
     run = subprocess.run(["bash", str(kit / "start.sh"), *args], capture_output=True, text=True,
