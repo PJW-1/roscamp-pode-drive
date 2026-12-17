@@ -69,10 +69,11 @@ def _fsm(context):
     # plan_keep을 선언하지 않고 _fsm만 부르는 launch는 기본(켬)과 같다
     keep = context.launch_configurations.get("plan_keep", "true")
     given["move_plan_source_topic"] = "plan_kept" if keep.strip().lower() == "true" else "plan"
-    # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 두 스위치 모두 선언하지 않은 launch에서는 끔
+    # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 아래 스위치는 선언하지 않은 launch에서는 끔
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
-    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "vision_link"):
+    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "vision_link",
+                 "estop_required"):
         given[name] = context.launch_configurations.get(name, "false")
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
@@ -268,6 +269,9 @@ def generate_launch_description():
         DeclareLaunchArgument("scan_deskew", default_value="false",
                               description="true면 라이다를 scan_raw로 비키고, 도는 동안 번진 스캔을"
                                           " 바퀴 TF로 펴서 scan으로 낸다(pode_scan_deskew)"),
+        DeclareLaunchArgument("estop_required", default_value="false",
+                              description="true면 비상정지(/safety/estop)를 따른다. estop 노드가"
+                                          " active=false를 내기 전까지 움직이지 않는다"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"

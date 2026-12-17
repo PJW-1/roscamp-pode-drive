@@ -1,6 +1,6 @@
 """남은 운반 건 · 막힌 이유 blocking_trips (6회차 C-15, 마감 설계 9-1) 시험: 실제 PostgreSQL 시험 DB."""
 import pytest
-from service_bridge.core.blocking import BlockingTrip, blocking_trips
+from service_bridge.core.blocking import BlockingTrip, blocking_trips, hard_blocking
 from service_bridge.core.reports import apply_report
 from service_bridge.tools.trips import insert_trip
 from test_reports import D, E, rep_for, trip_of
@@ -64,6 +64,27 @@ def test_filling_pause_without_robot_is_reassign_wait(pool, conn, seeded):
         ("FILLING_PAUSE", {"reason": "ARM_FAULT", "robot_id": ""}))
     assert blocking_trips(conn) == [
         BlockingTrip(t, _order_of(conn, t), "FILLING_PAUSE", None, "ARM_FAULT", True)]
+
+
+def test_reassign_wait_needs_zero_placed(pool, conn, seeded):
+    # 로봇 없는 FILLING_PAUSE라도 담은 수가 있으면 재배정 대기가 아니다(뷰 v_reassign_wait의 수량 조건)
+    t = trip_of(seeded, conn, {"mentos": 1})
+    _to(pool, t, ("FILLING", {}), ("HELD", {"reason": "ARM_FAULT"}),
+        ("FILLING_PAUSE", {"reason": "ARM_FAULT", "robot_id": ""}))
+    conn.execute("update trip_item set qty_placed = 1 where trip_id = %s", (t,))
+    assert blocking_trips(conn) == [
+        BlockingTrip(t, _order_of(conn, t), "FILLING_PAUSE", None, "ARM_FAULT", False)]
+
+
+def test_hard_blocking_drops_reassign_wait(pool, conn, seeded):
+    a = trip_of(seeded, conn, {"mentos": 1})
+    w = trip_of(seeded, conn, {"mentos": 1})
+    _to(pool, a, ("ASSIGNED", {}))
+    _to(pool, w, ("FILLING", {}), ("HELD", {"reason": "ARM_FAULT"}),
+        ("FILLING_PAUSE", {"reason": "ARM_FAULT", "robot_id": ""}))
+    trips = blocking_trips(conn)
+    assert [b.trip_id for b in trips] == [a, w]
+    assert [b.trip_id for b in hard_blocking(trips)] == [a]
 
 
 def test_finished_trips_are_not_listed(pool, conn, seeded):

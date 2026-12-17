@@ -1,10 +1,12 @@
 """이름, 타입, QoS의 기준은 계약 파일 하나다."""
+import re
 from pathlib import Path
 
 import pytest
 from fleet_core.common.contract import ContractError, load_contract
 
-CONTRACT = Path(__file__).parents[3] / "interfaces" / "fleet_interfaces" / "contract.yaml"
+ROOT = Path(__file__).parents[3]
+CONTRACT = ROOT / "interfaces" / "fleet_interfaces" / "contract.yaml"
 
 
 @pytest.fixture(scope="module")
@@ -111,9 +113,10 @@ def test_order_report_keeps_the_team_0_6_text():
 
 
 # ---- 계약 0.9: 인터페이스 명세 v0.2 ----
-def test_the_contract_is_version_1_8():
+def test_the_contract_is_version_1_10():
     import yaml
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == 1.8
+    # 따옴표로 써야 글자 "1.10"으로 읽힌다(없으면 수 1.1)
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.10"
 
 
 # ---- 계약 1.7: 개발자 강제 종료 · 수동 출고 완료 명령, 사건 코드 ----
@@ -125,8 +128,63 @@ def test_contract_1_7_adds_two_admin_commands_left_out_of_the_fake_check(contrac
 
 
 def test_contract_1_7_lists_the_new_event_codes(contract):
-    assert contract.reason_codes["event"] == [
+    assert contract.reason_codes["event"][:4] == [
         "MANUAL_SHIP_DONE", "MODE_SWITCHED", "MODE_SWITCH_INCOMPLETE", "RECOGNITION_SHORT"]
+
+
+# ---- 계약 1.9: C-09a 알림 코드, 복구 막힘, 브리지 답 사유 ----
+def test_contract_1_9_lists_the_alert_codes_and_the_bridge_replies(contract):
+    assert contract.reason_codes["event"][4:] == [
+        "SWAP_FAILED", "FILL_FAILED", "ROBOT_ISOLATED", "ARM_STATE_LOST", "COMM_LOST", "ARM_ERROR",
+        "ROBOT_MODE_MISMATCH", "RECOVERY_BLOCKED"]
+    assert contract.reason_codes["bridge_reply"] == ["DB_ERROR", "UNKNOWN_NODE"]
+
+
+# ---- 계약 1.10: 비상정지 (7회차 ES-01) ----
+def test_contract_1_10_adds_the_safety_names_left_out_of_the_fake_check(contract):
+    fake = {e.name for e in contract.expanded(include_real_only=False)}
+    real = {e.name for e in contract.expanded(include_real_only=True)}
+    for name in ("/safety/estop", "/safety/release", "/safety/set_lock"):
+        assert name in real and name not in fake
+    assert contract.entries["estop"].type == "fleet_interfaces/msg/EStop"
+    assert contract.entries["estop"].qos_name == "LATCHED"
+    assert contract.entries["estop_release"].type == "fleet_interfaces/srv/EStopRelease"
+    assert contract.entries["estop_set_lock"].type == "fleet_interfaces/srv/SetLock"
+
+
+def test_contract_1_10_estop_reason_rejects_and_holds(contract):
+    assert "ESTOP" in contract.reason_codes["request_rejected"]
+    assert "ESTOP" in contract.reason_codes["hold"]
+
+
+def test_contract_1_10_estop_values_in_the_message_files():
+    pkg = CONTRACT.parent
+    estop = (pkg / "msg/EStop.msg").read_text(encoding="utf-8")
+    for line in ('string SOURCE_ADMIN="ADMIN"', 'string SOURCE_TABLET="TABLET"', 'string SOURCE_BOOT="BOOT"',
+                 "bool active", "string source", "builtin_interfaces/Time stamp"):
+        assert line in estop
+    release = (pkg / "srv/EStopRelease.srv").read_text(encoding="utf-8")
+    request, response = re.split(r"^---$", release, flags=re.M)
+    assert "string request_id" in request and "builtin_interfaces/Time stamp" in request
+    for line in ("bool accepted", "string reason", "string request_id", "string detail"):
+        assert line in response
+    for state in ("msg/RobotState.msg", "msg/ArmState.msg"):
+        assert 'string STATE_ESTOP="ESTOP"' in (pkg / state).read_text(encoding="utf-8")
+    for action in ("MoveTo", "Retreat", "FillBasket", "SwapBasket", "StandBox"):
+        assert 'string REASON_ESTOP="ESTOP"' in (pkg / f"action/{action}.action").read_text(encoding="utf-8")
+    # Dock 결과에는 사유 칸을 더하지 않음(12-15 결정)
+    dock_result = re.split(r"^---$", (pkg / "action/Dock.action").read_text(encoding="utf-8"), flags=re.M)[1]
+    assert "reason" not in dock_result
+
+
+def test_every_bridge_alert_code_is_in_the_contract(contract):
+    """브리지가 관리자 알림으로 띄우는 fleet 사건 코드는 모두 contract 사건 코드 표에 있다."""
+    alerts = ROOT / "pc/service_bridge/service_bridge/core/fleet_events.py"
+    text = alerts.read_text(encoding="utf-8")
+    start = text.index("ALERT_CODES = frozenset({")
+    block = text[start:text.index("})", start)]
+    codes = set(re.findall(r'"([A-Z_]+)"', block))
+    assert codes and codes <= set(contract.reason_codes["event"])
 
 
 # ---- 계약 1.6: nav_goal 구간에서 로봇이 따라가는 길 ----
@@ -211,8 +269,8 @@ def test_reason_code_table_has_the_spec_codes(contract):
             "ROBOT_TIMEOUT", "PICK_FAILED", "FLEET_RESTART", "NOTHING_TO_FILL",
             "FORCED_PARTIAL", "LATE_REPORT", "NOT_IMPLEMENTED", "NAV_UNAVAILABLE",
             "HEARTBEAT_LOST", "OPERATOR_ABORT", "INVALID_REQUEST", "STALE_EPOCH",
-            "BASKET_CHECK"} <= codes
-    assert len(codes) == 44
+            "BASKET_CHECK", "RECOVERY_BLOCKED", "DB_ERROR"} <= codes
+    assert len(codes) == 55
 
 
 def test_entries_no_fake_node_opens_are_left_out_of_the_fake_check(contract):
@@ -239,3 +297,31 @@ def test_order_flow_names_are_in_the_contract():
     assert contract.name("report_trip") == "/bridge/report_trip"
     assert contract.name("system_mode") == "/system/mode"
     assert contract.qos("system_mode").durability == "transient_local"
+
+
+def test_every_bridge_alert_code_is_emitted_by_the_fleet_at_warn_or_above():
+    """이음매 시험(2026-12-11): 브리지가 알림으로 기다리는 코드를 fleet이 실제로 WARN · ERROR로 낸다.
+
+    fleet은 WARN 이상만 ReportEvent로 보내므로(MODE_SWITCHED만 예외), INFO로만 내거나 아예 안 내는
+    알림 코드는 화면에 뜨지 않는다. 코드는 글자 그대로 또는 같은 글자를 담은 상수로 낸다.
+    """
+    alerts = ROOT / "pc/service_bridge/service_bridge/core/fleet_events.py"
+    text = alerts.read_text(encoding="utf-8")
+    start = text.index("ALERT_CODES = frozenset({")
+    codes = set(re.findall(r'"([A-Z_]+)"', text[start:text.index("})", start)]))
+    sources = "\n".join(p.read_text(encoding="utf-8") for d in ("pc/fleet_core/fleet_core",
+                                                                "pc/fleet_manager/fleet_manager")
+                        for p in sorted((ROOT / d).rglob("*.py")))
+    consts: dict[str, set[str]] = {}
+    for name, value in re.findall(r'^\s*([A-Z_]+) = "([A-Z_]+)"', sources, re.M):
+        consts.setdefault(value, set()).add(name)
+    # arm/jobs.py는 담기 · 교환 실패 코드를 표(_CODES)에서 꺼내 failed_code로 ERROR를 낸다
+    indirect = {"SWAP_FAILED": r'"ERROR", failed_code\b', "FILL_FAILED": r'"ERROR", failed_code\b'}
+    missing = []
+    for code in sorted(codes):
+        names = "|".join(re.escape(n) for n in {f'"{code}"', *consts.get(code, ())})
+        found = re.search(rf'"(?:WARN|ERROR)",\s*(?:{names})(?![A-Z_])', sources) or (
+            code in indirect and re.search(rf'\b{code}\b', sources) and re.search(indirect[code], sources))
+        if not found:
+            missing.append(code)
+    assert not missing, f"fleet이 WARN 이상으로 내지 않는 알림 코드: {missing}"

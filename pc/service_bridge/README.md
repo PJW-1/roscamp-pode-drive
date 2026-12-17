@@ -1,6 +1,6 @@
 # service_bridge
 
-주문 흐름의 서비스 브리지. fleet의 `Hello` · `ReportTrip` · `ReportCommand` 서버(보고를 DB 주문 상태에, 관리 명령 결과를 `admin_action`에 반영)이고, central이 켜질 때 주문판을 다시 세우는 `/bridge/list_board_trips`(`ListOpenTrips`)와 fleet이 `Hello` 뒤 끝나지 않은 운반 건을 받는 `/bridge/list_open_trips`(`ListOpenTrips`, 세대 번호 확인) 서버입니다. 다섯 서버는 DB 첫 연결이 된 뒤에 열립니다. `/system/mode`를 발행하고, `/central/state`(central 단계 · `boot_id`)를 구독합니다. central이 `RUNNING`이고 그 값을 3초 안에 받았을 때만 운반 건을 보냅니다. `/fleet/robots`(관리자 화면 로봇 상태)도 구독합니다. 2단계부터 같은 프로세스에서 주문 접수 웹(`POST /api/orders`, `GET /api/snapshot`, `/ws/customer` · `/ws/admin`)을 열고, 접수한 운반 건을 브리지가 직접 central에 `SubmitTrip`으로 넘깁니다.
+주문 흐름의 서비스 브리지. fleet의 `Hello` · `ReportTrip` · `ReportCommand` · `ReportEvent` 서버(보고를 DB 주문 상태에, 관리 명령 결과를 `admin_action`에, 정한 사건 코드를 알림 줄 `alert`에 반영)이고, central이 켜질 때 주문판을 다시 세우는 `/bridge/list_board_trips`(`ListOpenTrips`)와 fleet이 `Hello` 뒤 끝나지 않은 운반 건을 받는 `/bridge/list_open_trips`(`ListOpenTrips`, 세대 번호 확인) 서버입니다. 여섯 서버는 DB 첫 연결이 된 뒤에 열립니다. `/system/mode`를 발행하고, `/central/state`(central 단계 · `boot_id`)를 구독합니다. central이 `RUNNING`이고 그 값을 3초 안에 받았을 때만 운반 건을 보냅니다. `/fleet/robots`(관리자 화면 로봇 상태)도 구독합니다. 2단계부터 같은 프로세스에서 주문 접수 웹(`POST /api/orders`, `GET /api/snapshot`, `/ws/customer` · `/ws/admin`)을 열고, 접수한 운반 건을 브리지가 직접 central에 `SubmitTrip`으로 넘깁니다.
 
 - `service_bridge/core/`: ROS 없는 판단 코드(DB 트랜잭션, 상태 전이, 재시도). `pytest`만으로 시험합니다.
 - `service_bridge/ros/`: rclpy 노드와 어댑터.
@@ -8,7 +8,7 @@
 - `service_bridge/web/static/`: 고객 · 관리자 화면 파일. 웹이 `/`에 내줍니다(고객 `/customer/`, 관리자 `/admin/`, 주소에 `?account=<id>`). 화면 시험은 `web/static/test/run_headless.sh`.
 - `service_bridge/main.py`: `bridge` 진입점. 웹(uvicorn)은 메인 스레드, 노드 실행기는 뒷 스레드에서 돕니다.
 - `service_bridge/ros/command_sender.py`: 관리 명령을 fleet(`/fleet/force_partial` · `/fleet/fault_resolved` · `/fleet/manual_ship` 등)으로 보내는 타이머(아래 "관리 명령").
-- `service_bridge/tools/`: 시험 도구(`setup_db`, `check_db`, `submit_trip`, `fake_fleet`, `order`, `ws_watch`).
+- `service_bridge/tools/`: 시험 도구(`setup_db`, `check_db`, `submit_trip`, `fake_fleet`, `order`, `ws_watch`, 시험 모드 DB 준비 `clone_test_db` · `prepare_test_orders`).
 
 central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 
@@ -23,8 +23,10 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | 하는 일 | 명령 |
 |---|---|
 | 브리지(웹 포함) | `python -m service_bridge.main --ros-args -p mode:=NORMAL` (`TEST`면 주문 503 `MAINTENANCE`) |
-| central | `ros2 run central central` (브리지와 함께, 또는 `board_trips_stub`(DB 없는 브리지 대역: 목록 · `Hello` · `ReportTrip` · `ReportCommand`에 답하고, 새 central `boot_id`마다 `SetRunMode`를 한 번 보냄. 기본 `RUN`, `--run-mode PAUSE`로 바꿈. `/system/mode`는 `--mode TEST|NORMAL`로 정하고 기본은 TEST를 냄)과 함께. 목록 서비스와 `/system/mode`가 보여야 실행 중이 됨. 주의: `board_trips_stub`은 진짜 브리지와 같은 도메인에서 띄우지 말 것) |
+| central | `ros2 run central central` (브리지와 함께, 또는 `board_trips_stub`(DB 없는 브리지 대역: 목록 · `Hello` · `ReportTrip` · `ReportCommand` · `ReportEvent`에 답하고, 새 central `boot_id`마다 `SetRunMode`를 한 번 보냄. 기본 `RUN`, `--run-mode PAUSE`로 바꿈. `/system/mode`는 `--mode TEST|NORMAL`로 정하고 기본은 TEST를 냄)과 함께. 목록 서비스와 `/system/mode`가 보여야 실행 중이 됨. 주의: `board_trips_stub`은 진짜 브리지와 같은 도메인에서 띄우지 말 것) |
 | 시험 DB 만들기 (이름이 `_test`로 끝날 때만) | `python -m service_bridge.tools.setup_db` |
+| 시험 모드 DB 복제 · 정리 (시험 전마다, 관리 계정) | `IPONIC_DB_DSN=service=ifp_test IPONIC_DB_DSN_TEST=service=ifp_mode_test python -m service_bridge.tools.clone_test_db` (운영 DB를 덤프해 시험 모드 DB를 지우고 다시 만든 뒤 진행 건을 취소 · 넘기기 대기 비움 · 열린 알림 닫음 · 정지. 덤프는 `IPONIC_PG_EXEC`(기본 `docker exec -i db-pg-1`) 안에서. 같은 DB · 진행 중 마감 · `_test`가 아닌 대상이면 멈춤. 안내: [시험 모드 실행 안내](../../docs/시험_모드_실행_안내.md)) |
+| 시험 주문 준비 (복제 뒤) | `IPONIC_DB_DSN_TEST=service=ifp_mode_test python -m service_bridge.tools.prepare_test_orders --account 1 --items mygummy:2,참붕어빵:1 [--count 2]` (상품은 코드나 이름, 주문 번호 `T-YYYYMMDD-NNNN`, 끝에 작업 모드 정지) |
 | 시험 DB 확인 (tmux 브리지 창이 브리지 앞에 부름) | `python -m service_bridge.tools.check_db [--wait 15]` (붙으면 0, 아니면 1과 할 일: DB가 없으면 `setup_db`, 서버가 없으면 `docker compose`. 서버가 켜지는 중이면 `--wait`초까지 다시 해 봄) |
 | 주문 보내기 | `python -m service_bridge.tools.order --account 1 --items 3:2,5:1 [--key <UUID>] [--url http://localhost:8000]` (202면 0으로 끝남) |
 | WS 보기 | `python -m service_bridge.tools.ws_watch --account 1` 또는 `--admin` (한 줄에 메시지 하나, JSON) |
@@ -34,7 +36,7 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | core 시험 | `~/venv/iponic/bin/python -m pytest pc/service_bridge/test -q` |
 | central 시험 | `colcon test --packages-select central` |
 
-웹 주소는 환경 변수 `IPONIC_WEB_HOST`(기본 `0.0.0.0`) · `IPONIC_WEB_PORT`(기본 `8000`), DB는 `IPONIC_DB_DSN`(기본값 없음. 처음 한 번 `tools/db/setup_db_secrets.sh`를 돌린 뒤 `export IPONIC_DB_DSN=service=ifp_test`). 끌 때는 Ctrl+C 한 번(uvicorn이 신호를 받고, 웹을 닫은 뒤 노드 · 풀을 차례로 닫음).
+웹 주소는 환경 변수 `IPONIC_WEB_HOST`(기본 `0.0.0.0`) · `IPONIC_WEB_PORT`(기본 `8000`), DB는 `IPONIC_DB_DSN`(기본값 없음. 처음 한 번 `tools/db/setup_db_secrets.sh`를 돌린 뒤 `export IPONIC_DB_DSN=service=ifp_test`). 시험 모드 DB는 `IPONIC_DB_DSN_TEST`(예 `service=ifp_mode_test`): 주면 재시작 없이 관리자 화면에서 정상 ↔ 시험을 바꿀 수 있고, 없으면 전환이 409 `SWITCH_UNAVAILABLE{NO_TEST_DB}`. 두 접속이 같은 DB면 브리지가 켜지지 않음([시험 모드 실행 안내](../../docs/시험_모드_실행_안내.md)). 끌 때는 Ctrl+C 한 번(uvicorn이 신호를 받고, 웹을 닫은 뒤 노드 · 풀을 차례로 닫음).
 
 손으로 한 바퀴: 브리지(`mode:=NORMAL`) · `central` · `fake_fleet`을 켜고, `ws_watch --account <tester id>`를 켠 뒤 `order --account <tester id> --items <mentos의 product_id>:2`를 부릅니다. `ws_watch`에 `접수됨` → `준비 중` → `출고 중` → `출고 완료`가 보이면 됩니다. id는 `setup_db`가 출력합니다.
 
@@ -57,8 +59,27 @@ central 쪽 `SubmitTrip` 처리는 `pc/central`에 있습니다.
 | `--list-no-reply` | 목록 요청에 답하지 않음(다른 서버는 그대로 답함) | `--list-no-reply` |
 | `--list-wrong-epoch` | 늘 `INVALID_REQUEST`(번호 불일치)로 답함 | `--list-wrong-epoch` |
 
+`--open-trips`도 `--trips`도 주지 않으면 대역은 마지막으로 본 `/central/orders`(주문판)의 주문을 `RECEIVED` 열린 건(`trip_id` = 주문 번호)으로 돌려줍니다. fleet이 켜질 때 주문판의 주문을 끝난 건으로 굳혀 배정이 0이 되는 일을 막으려는 것입니다(가짜 central + 대역, `tools/sim/run_scenarios.sh`). 주문판을 아직 못 봤으면 `DB_ERROR`로 거절합니다(빈 목록으로 답하면 fleet이 주문판의 주문을 끝난 건으로 굳히므로. fleet은 거절을 받으면 다시 부릅니다). `--trips`로 빈 파일을 주면 따라 하지 않고 빈 목록으로 답합니다. `list_board_trips`(central용)는 그대로입니다. 파일 항목에는 선택 칸 `reason` · `robot_id` · `placed` · `missing`을 쓸 수 있습니다. 예(fleet 재시작 때 `HELD`로 되살릴 건): `[{"trip_id": "T-1", "items": {"A": 2}, "status": "HELD", "reason": "FLEET_RESTART", "robot_id": "pode1", "placed": {"A": 1}, "submitted_at": "2026-11-28T09:00:00+00:00"}]`
+
 ```
 python -m service_bridge.tools.board_trips_stub --open-trips open.json --list-reject 2 --list-delay 1
+```
+
+### 대역의 모드 전환 · 가짜 `/central/state` 옵션 (모드 전환 리셋 시험용)
+
+| 옵션 | 뜻 | 예 |
+|---|---|---|
+| `--no-mode` | 시작 때 `/system/mode`를 내지 않음 | `--no-mode` |
+| `--switch-mode MODE:SECONDS` | 시작 SECONDS초 뒤 `/system/mode`를 MODE(`TEST` · `NORMAL`)로 다시 냄(여러 번 가능) | `--switch-mode NORMAL:40` |
+| `--fake-central-state` | 가짜 `/central/state`를 1초마다 냄(시작 `SYNCING` → `RUNNING`). 진짜 · 가짜 central이 이 토픽을 내면 쓰지 말 것 | `--fake-central-state` |
+| `--central-lead SEC` | 전환보다 SEC초 먼저 `SYNCING`(기본 0) | `--central-lead 3` |
+| `--central-sync SEC` | `SYNCING`에서 `RUNNING`까지 걸리는 초(기본 1.0) | `--central-sync 2` |
+| `--central-stuck` | 전환 뒤 `RUNNING`을 내지 않음(30초 미완 시험) | `--central-stuck` |
+
+대역은 자기 가짜 상태에는 `set_run_mode`를 보내지 않습니다.
+
+```
+python -m service_bridge.tools.board_trips_stub --fake-central-state --switch-mode NORMAL:40 --switch-mode TEST:90
 ```
 
 ## 관제 fleet과 붙일 때
@@ -67,12 +88,13 @@ python -m service_bridge.tools.board_trips_stub --open-trips open.json --list-re
 
 ## 관리 명령 (로드맵 #5)
 
-- 경로(웹): `POST /api/admin/commands/{command}`(`force_partial` · `fault_resolved` · `abort_trip` · `resume_fill` · `manual_ship`만 열림, 그 밖은 404 `UNKNOWN_COMMAND`. `manual_ship`은 [수동 출고 완료], 대상은 Pode(`RobotCommand`, 아니면 404 `UNKNOWN_ROBOT` "Pode 이름이 아님"), fleet `/fleet/manual_ship`으로 감. 배포 순서 DB 마이그레이션 → 브리지 → fleet)와 `GET /api/admin/commands/{request_id}`. POST는 `Idempotency-Key` 헤더(UUID)가 필수이고 그 값이 그대로 `request_id`다. 본문은 `{account_id, trip_id 또는 robot_id, via(button · script), confirm}`. 같은 키로 다시 보내면 같은 답을 주고 아무것도 다시 쓰지 않는다. 202는 `admin_action` 줄을 `SENT`로 커밋했다는 뜻이고, 결과는 `GET`이나 WS `command_result`로 본다. 요청 · 응답 칸은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1.
+- 경로(웹): `POST /api/admin/commands/{command}`(`force_partial` · `fault_resolved` · `abort_trip` · `resume_fill` · `manual_ship` · `force_ship` · `requeue_trip` · `reinstate`만 열림, 그 밖은 404 `UNKNOWN_COMMAND`. `manual_ship`은 [수동 출고 완료], 대상은 Pode(`RobotCommand`, 아니면 404 `UNKNOWN_ROBOT` "Pode 이름이 아님"), fleet `/fleet/manual_ship`으로 감. 배포 순서 DB 마이그레이션 → 브리지 → fleet(fleet은 C-01 PR 1 — 주문 코어의 떨어진 보류 · `requeue_trip` · `reinstate` 판단 — 포함. PR 1 전의 fleet은 새 명령을 거절함, `NOT_IMPLEMENTED` 등). `force_ship` · `requeue_trip`은 `TripCommand`(떨어진 보류 마무리, C-01 ④), `reinstate`는 `Reinstate`로 대상은 Pode이고 본문 `basket`(`EMPTY` · `NONE`)이 필수, `basket`은 `reinstate`에만 쓰고 어기면 400 `BAD_REQUEST`, 같은 키에 다른 `basket`이면 409 `IDEMPOTENCY_CONFLICT`. `requeue_trip`은 `admin_action` CHECK에 `REQUEUE_TRIP`이 있어야 하므로 마이그레이션 `2026-12-10-admin-action-requeue-trip.sql`을 먼저 적용)와 `GET /api/admin/commands/{request_id}`. POST는 `Idempotency-Key` 헤더(UUID)가 필수이고 그 값이 그대로 `request_id`다. 본문은 `{account_id, trip_id 또는 robot_id, via(button · script), confirm}`. 같은 키로 다시 보내면 같은 답을 주고 아무것도 다시 쓰지 않는다. 202는 `admin_action` 줄을 `SENT`로 커밋했다는 뜻이고, 결과는 `GET`이나 WS `command_result`로 본다. 요청 · 응답 칸은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1.
 - 보내기(`ros/command_sender.py`): DB는 1초마다 읽고(웹이 접수 뒤 깨우면 바로), 응답 시간 초과 · 다시 보내기는 0.1초 타이머가 놓치지 않게 본다. 같은 `request_id`로 한 번에 2 s 응답을 기다리고 5번까지 다시 보내며(IR-40), 접수 뒤 15 s(보내기 창) 안에서만 보낸다. 응답이 없으면 결과 모름(`UNCONFIRMED`) + 알림 `COMMAND_UNCONFIRMED`, 서비스가 한 번도 준비되지 않았으면 거절(`REJECTED`). 브리지가 켜질 때 창이 지난 `SENT` 줄은 결과 모름으로 쓸어 내고 창 안의 줄은 이어서 보낸다. fleet은 처리가 끝나면 `ReportCommand`로 결과를 보내고(로드맵 #7), 화면은 최종 결과(처리됨 · 거절 · 결과 모름)를 보인다. fleet이 답하지 못하면 포기 없이 다시 보낸다.
-- 관리자 화면: 실제 서버에서는 `http://localhost:8000/admin/?account=<account_id>`로 연다. 관리 명령은 `ADMIN` · `DEV` 계정만 보내고(그 밖은 403), 보류(HELD) 운반 건 카드에 [일부 출고 강제 처리], 팔 카드에 [장애 처리 완료] 버튼이 뜬다. 보류 카드에는 사유가 함께 보이고(`hold_reason`, 예: "주문 처리 보류 · 팔 장애"), 왼쪽 알림 칸에는 열린 알림 목록이 보인다(보기만, 닫기 버튼은 없음, Q-08). 가짜 데이터로는 `/admin/?demo=held`(보류 카드 · 알림 `NEGATIVE_STOCK` · `COMMAND_UNCONFIRMED` 장면).
-- 한계: fleet이 다시 켜지면 `RequestCache`(256건 · 600 s)가 사라진다(SB-17). `FLEET_RESTART` · `ROBOT_FAULT` 보류는 `force_partial`이 받지 않는다(#16 · #15).
+- 관리자 화면: 실제 서버에서는 `http://localhost:8000/admin/?account=<account_id>`로 연다. 관리 명령은 `ADMIN` · `DEV` 계정만 보내고(그 밖은 403), 보류(HELD) 운반 건 카드에 [일부 출고 강제 처리], 팔 카드에 [장애 처리 완료] 버튼이 뜬다. 로봇에서 떨어진 보류(되살린 보류 `revived` 또는 `hold_reason=ROBOT_FAULT`)는 설계 5-1 표대로 [강제 출고 처리](`force_ship`) · [접수됨으로 되돌림](`requeue_trip`) · [일부 출고 강제 처리](`force_partial`) 가운데 보류 직전 상태(`held_from`)와 담은 수로 고른 버튼만 보이고, 표에 없는 명령은 브리지가 409 `ORDER_STATE`(`detail.allowed`)로 거절한다. 로봇에 묶인 보류는 지금처럼 [일부 출고 강제 처리]이고 fleet이 판단한다. Pode 카드에는 "바구니 확인 대기"(`fault` `NONE` · `fault_reason` `BASKET_CHECK`)가 보이고, 그 카드와 `OUT_OF_SERVICE` Pode에 [다시 투입 · 빈 바구니] · [다시 투입 · 바구니 없음](`reinstate`, `basket` `EMPTY` · `NONE`)이 뜬다. 보류 카드에는 사유가 함께 보이고(`hold_reason`, 예: "주문 처리 보류 · 팔 장애"), 왼쪽 알림 칸에는 열린 알림 목록이 보인다(보기만, 닫기 버튼은 없음, Q-08). 가짜 데이터로는 `/admin/?demo=held`(보류 카드 · 알림 `NEGATIVE_STOCK` · `COMMAND_UNCONFIRMED` 장면), `?demo=recovery`(떨어진 보류 · 바구니 확인 대기 장면).
+- 한계: fleet이 다시 켜지면 `RequestCache`(256건 · 600 s)가 사라진다(SB-17).
 
 - 알림 사건(로드맵 #5-2): DB 트리거가 알림 줄이 생기면 WS `alert_raised`(`alert_id` · `level` · `code` · `message` · `order_id` · `trip_id` · `robot_id` · `product_id` · `detail` · `created_at`), 상태가 RESOLVED가 되면 `alert_resolved`(`alert_id` · `code` · `resolved_at`)를 `ws_event`에 넣는다. 관리자 WS에만 가고 고객에게는 가지 않는다. 관리자 스냅샷 `alerts`는 열린 알림 최신순 최대 100개이고, `trip_changed` · 스냅샷의 trip은 HELD인 동안만 `hold_reason`을 싣는다. 칸은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1.
+- fleet 사건 알림(C-09a): fleet은 WARN 이상 사건을 모두 `/bridge/report_event`로 보낸다. 브리지(`core/fleet_events.py`)는 WARN · ERROR이면서 `ALERT_CODES` 10개(`SWAP_FAILED` · `FILL_FAILED` · `ROBOT_ISOLATED` · `ARM_STATE_LOST` · `COMM_LOST` · `ARM_ERROR` · `RECOGNITION_SHORT` · `ROBOT_MODE_MISMATCH` · `MODE_SWITCH_INCOMPLETE` · `RECOVERY_BLOCKED`)인 것만 `alert`에 쓰고(→ `alert_raised`), 나머지는 `accepted=true`로 받고 로그만 남긴다. 같은 `event_id`는 새 줄을 만들지 않는다. 모르는 `trip_id`는 비우고 `detail.fleet_trip_id`에 남긴다. `accepted=false`는 DB 오류뿐이라 fleet이 같은 `event_id`로 다시 보낸다. INFO 가운데 `MODE_SWITCHED`(모드 전환 리셋 끝)도 fleet이 보내며, 지금은 로그만 남기고 모드 전환 절차(C-15 나머지)가 끝 판정에 쓴다. 코드를 더하거나 빼려면 `ALERT_CODES`와 contract `reason_codes.event`, 명세 2.2, 웹 `common/words.js`를 함께 고친다(contract에 없는 코드는 `fleet_core` `test_contract.py`가 막음).
 
 ### 개발자 강제 종료 스크립트 (로드맵 #7)
 
@@ -183,6 +205,74 @@ fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> b
 - 화면: 관리자 `RUN`이면 [서비스 정지](확인 창), `PAUSE`면 [작업 시작]. 배지 "서비스 정지", central이 아직 못 받았으면 "central 반영 대기". WS `work_state`의 `run_mode` · `run_mode_applied`. `LOST`여도 누를 수 있다.
 - 시험: DB 시험은 `pc/service_bridge/test`(예: `test_run_mode.py` · `test_run_mode_sender.py`), 화면은 `run_headless.sh`, central 재시작 시험은 `tools/net/test_central_restart.sh`의 S5(정지 중 재시작) · S6(브리지 재시작).
 
+## 마감 손 시험 (7회차 C-13)
+
+재고 마감(시작 · 실사 열기 · 실사 저장 · 확정 · 취소)을 손으로 확인하는 절차입니다. 설계 6장의 필수 사례 1 ~ 3입니다. API 모양은 [인터페이스 명세](../../docs/설계/인터페이스_명세.md) 3.1, 규칙은 [7회차 마감 설계](../../docs/superpowers/specs/2026-12-15-sprint7-closing-design.md)입니다.
+
+**배포 순서는 DB 먼저, 브리지 나중입니다.** 새 트리거는 마감 전이마다 브리지가 7001 배타 잠금을 먼저 잡았는지 확인하므로, 마이그레이션 뒤에는 옛 브리지로 마감하지 않습니다. 이미 있는 DB에는 마이그레이션을 적용합니다(두 번 돌려도 됩니다. 새 DB는 `order_db.sql` · `order_db_extra.sql`에 이미 들어 있음).
+
+```bash
+psql "service=ifp_test" -v ON_ERROR_STOP=1 -f design/db/migrate/2026-12-16-c13-close.sql
+# PC에 psql이 없으면: docker exec -i db-pg-1 psql -U postgres -d ifp_test -v ON_ERROR_STOP=1 < design/db/migrate/2026-12-16-c13-close.sql
+```
+
+주문 DB는 7회차부터 볼륨에 남으므로(`design/db/README.md` "데이터 보관") 마이그레이션 전에 백업을 떠 둡니다.
+
+준비: 시험 DB를 `setup_db`로 만들어 `run_state`가 `RUN`인 상태(seed)에서 시작합니다. 브리지(`mode:=NORMAL`) · `central` · `fake_fleet`을 켜고, 관리자 화면(`http://localhost:8000/admin/?account=<관리자 계정 id>`)과 `ws_watch --admin`을 띄웁니다. `psql`로 보는 `SELECT`는 `service=ifp_test`로 합니다(`ifp_test_admin`은 관리용 `postgres` DB라 주문 표가 없음). 아래 `<close_id>`는 마감 시작 답(또는 화면 위쪽 "마감 n")의 번호입니다. 키(`Idempotency-Key`)는 요청마다 새 UUID(`$(uuidgen)`)를 씁니다.
+
+```bash
+B=http://localhost:8000; A=<관리자 계정 id>
+curl -s -X POST $B/api/admin/close -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' -d "{\"account_id\": $A}"
+```
+
+화면에서 눌러도 같은 요청이 갑니다(아래 "화면 확인"). 먼저 API로 한 바퀴를 돌고, 화면은 따로 한 바퀴 더 돕니다.
+
+### 사례 1: 정상 `RUN`에서 시작해 확정까지
+
+1. `order`로 나뉜 주문 하나(바구니 기본 4이므로 한 상품 5개 이상, 예: `--items <product_id>:5`)와 보통 주문 하나(`--items <product_id>:1`)를 넣습니다. 나뉜 주문은 첫 운반 건이 출고되고 남은 건이 `RECEIVED`로 남아야 합니다. `fake_fleet`이 두 건을 모두 끝내 버리면, 첫 건이 출고된 직후 [서비스 정지]를 눌러 남은 건을 접수됨에 둔 뒤 [작업 시작]으로 돌아오고 이어서 합니다(시작된 나뉜 주문의 남은 건은 정지 중 묶이지 않습니다).
+2. 마감을 시작합니다(`POST /api/admin/close`). 202 `{close_id, status: IN_PROGRESS, run_mode: PAUSE}`를 확인합니다. 마감이 스스로 서비스 정지를 겁니다.
+3. 정지가 반영됐는지 `SELECT`로 봅니다. `hold_acked_at`이 채워져야 합니다.
+   ```sql
+   SELECT close_id, status, hold_acked_at, release_acked_at FROM stock_close ORDER BY close_id DESC LIMIT 1;
+   ```
+4. 바로 실사 열기(`POST /api/admin/close/<close_id>/counting`)를 부르면 409 `CLOSE_BLOCKED`, 까닭 `HOLD_SETTLING`(`wait_s`)이 나와야 합니다. `hold_acked_at` 뒤 10초(`CLOSE_SETTLE_SEC`)가 지난 뒤 다시 부르면 202입니다. 남은 나뉜 건이 `RECEIVED`에 있어도 열립니다(대기 목록에만 보임).
+5. 실사 저장(`PUT /api/admin/close/<close_id>/counts`, 본문 `{"account_id": A, "items": [{"product_id": 1, "counted_qty": 7}]}`)을 합니다. 모든 상품을 세고, 장부와 다른 상품에는 `reason`(`OTHER`면 `note`)을 넣습니다. 답에는 장부 수량이 없습니다(블라인드). 같은 키로 다시 보내면 같은 답이고 이력이 늘지 않습니다.
+6. 확정(`POST .../confirm`, 본문 `{"account_id": A, "alerts": []}`)을 합니다. 202의 `status`가 `CONFIRMED`이고 `run_mode`가 시작 전 모드 `RUN`이어야 합니다. `adjusted`(조정한 상품)와 `recheck_short`(재고가 모자랄 수 있는 대기 주문 번호)를 봅니다.
+7. 확정 뒤 `RUN`으로 돌아오면 남아 있던 나뉜 건이 배정됩니다. `ws_watch`로 따라가고, `release_acked_at`이 채워졌는지(`SELECT`) 봅니다.
+
+### 사례 2: `PAUSE`에서 확정, 그리고 취소
+
+1. [서비스 정지]를 눌러 `PAUSE`로 둔 채 사례 1의 2 ~ 6을 합니다. 확정 뒤 `run_mode`가 `PAUSE` 그대로여야 합니다(시작 전 모드로 복원).
+2. `RUN`에서 마감을 시작하고 실사 몇 줄을 저장한 뒤 취소(`POST .../cancel`, 본문 `{"account_id": A, "note": "손 시험"}`)합니다. `run_mode`가 `RUN`으로 돌아오고, 재고는 그대로, 저장한 실사 기록(`stock_count`)은 남아 있어야 합니다.
+3. `PAUSE`에서 시작한 마감도 취소해 `PAUSE`가 유지되는지 봅니다. 시작할 때 이미 `PAUSE`였으면 `hold_acked_at`이 바로 채워집니다.
+
+### 사례 3: 마감 중 작업 모드 버튼 · 직접 호출
+
+1. 마감 중 관리자 화면에서 [서비스 정지]와 [작업 시작]이 모두 꺼져 있어야 합니다. 직접 부르면 둘 다 409입니다. 화면 문구는 "마감 중이라 할 수 없습니다."입니다.
+   ```bash
+   curl -s -X POST $B/api/admin/run_mode -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' -d "{\"account_id\": $A, \"mode\": \"RUN\"}"   # 409 CLOSING
+   ```
+2. 마감 중 새 마감 시작은 409 `CLOSING`입니다.
+3. 마감과 일반 모드 전환이 동시에 시작되지 않는 확인(전환 쪽 409 `CLOSE_BLOCKED` `MODE_SWITCHING`)은 TM-03 진입점이 아직 없어 손으로 볼 수 없습니다. 자동 시험도 없으므로 "미검증"입니다.
+
+### 화면 확인 (관리자 화면의 마감 칸)
+
+이 화면은 아직 실제 브라우저와 실제 서버로 한 번도 돌려 보지 않았고, headless 화면 시험(`run_headless.sh`)과 가짜 데이터 장면만 거쳤습니다. 아래를 손으로 처음 확인합니다.
+
+| 순서 | 할 일 | 보여야 하는 것 |
+|---|---|---|
+| 1 | [마감 시작] | 위쪽에 "마감 n", 서비스 정지 표시. [실사 열기]는 "기다리는 운반 건"과 까닭 글을 보임 |
+| 2 | 대기 목록 | 나뉜 주문의 남은 건과 로봇 없는 재배정 대기는 목록에만 있고 막지 않음. 진행 중 운반 건은 막는 까닭으로 보임 |
+| 3 | [실사 열기] | 정지 반영 뒤 10초 동안은 "늦은 보고를 기다리는 중(n초)"(n은 남은 초), 지나면 열림 |
+| 4 | 실사 입력 표에 수량 · 사유 입력 후 [저장] | "센 값 저장됨". 장부 수량은 보이지 않음. 새로고침해도 입력이 되살아남. 수량을 손대지 않은 줄의 저장된 값이 지워지지 않음 |
+| 5 | 차이 상품 3개 이상 | 재실사 권고 글(막지는 않음) |
+| 6 | [확정] | 막는 알림이 있으면 알림 처리 창(사유 `이미 센 수량에 반영됨` · `재고에 영향 없음`)이 뜨고, 고른 뒤 확정됨. 끝나면 "마감을 마쳤습니다" |
+| 7 | [마감 취소] | 메모를 묻는 창(비워도 됨), "마감을 취소했습니다" |
+| 8 | 마감 중 위쪽 작업 모드 버튼 | 둘 다 꺼짐, 누를 수 없고 "마감 중이라 할 수 없습니다." |
+| 9 | 시험 모드 서버 | [마감 시작]이 꺼지고 "시험 모드에서는 마감하지 않습니다" |
+
+화면을 새로 열거나 브리지를 다시 켠 뒤에도 같은 마감 단계와 입력이 보여야 합니다(스냅샷 복원).
+
 ## 설계 · 계획
 
 - 설계: [`docs/superpowers/specs/2026-11-25-bridge-slice1-design.md`](../../docs/superpowers/specs/2026-11-25-bridge-slice1-design.md)
@@ -209,7 +299,7 @@ python3 -m http.server 8765 -d pc/service_bridge/service_bridge/web/static
 - 시험 페이지를 headless chromium으로 한 번에 돌리기: `bash pc/service_bridge/service_bridge/web/static/test/run_headless.sh` (실패 0이면 종료 코드 0).
   - 위 명령은 모두 저장소 루트에서 실행합니다.
   - `run_headless.sh`는 `/snap/bin/chromium`이 있어야 돕니다.
-- 장면 이름 (`?demo=<이름>`): `normal` · `stock` · `busy` · `maintenance` · `reconnect` · `race` · `many`.
+- 장면 이름 (`?demo=<이름>`): `normal` · `stock` · `busy` · `maintenance` · `reconnect` · `race` · `many` · `held` · `recovery`.
   - 고객 화면은 일곱 장면을 모두 씁니다.
-  - 관리자 화면은 `normal` · `maintenance` · `reconnect` · `many` · `held`(보류 카드 · 관리 명령 버튼 흐름 · 알림 목록. 결과 모름이 되면 알림 `COMMAND_UNCONFIRMED`가 뜸)만 씁니다. 나머지는 `normal`로 떨어집니다.
+  - 관리자 화면은 `normal` · `maintenance` · `reconnect` · `many` · `held`(보류 카드 · 관리 명령 버튼 흐름 · 알림 목록. 결과 모름이 되면 알림 `COMMAND_UNCONFIRMED`가 뜸) · `recovery`(fleet 재시작 뒤 떨어진 보류 버튼 · 바구니 확인 대기 Pode [다시 투입])만 씁니다. 나머지는 `normal`로 떨어집니다.
 - 실제 서버 주소: `http://localhost:8000/customer/?account=<account_id 숫자>` (관리자는 `/admin/`). 브리지의 웹이 `static/`을 `/`에 마운트해 내줍니다(N-07). `/`는 고객 화면으로 넘어갑니다.

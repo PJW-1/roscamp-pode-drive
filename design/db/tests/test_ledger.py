@@ -5,7 +5,7 @@ import psycopg
 import pytest
 from psycopg import errors
 
-from helpers import (confirm_close, ledger, make_account, make_order, make_product, open_counting,
+from helpers import (cancel_close, confirm_close, ledger, make_account, make_order, make_product, open_counting,
                      set_trip_status, start_close)
 
 
@@ -169,7 +169,7 @@ def test_adjust_from_cancelled_close_rejected(conn, acc):
     open_counting(conn, close_id)
     cid = conn.execute("insert into stock_count (close_id, product_id, account_id, counted_qty, book_qty, reason) "
                        "values (%s, %s, %s, 9, 10, 'LOST') returning count_id", (close_id, pid, acc)).fetchone()[0]
-    conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (close_id,))
+    cancel_close(conn, close_id)
     with raises_msg("취소된 마감의 실사로 조정할 수 없음"):
         with conn.transaction():
             conn.execute("select pg_advisory_xact_lock(7001)")

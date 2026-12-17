@@ -10,7 +10,7 @@ from conftest import wait_until  # noqa: E402
 from fleet_interfaces.action import MoveTo  # noqa: E402
 from fleet_interfaces.msg import Segment  # noqa: E402
 from geometry_msgs.msg import PoseStamped  # noqa: E402
-from test_ros_pode import SITE, move_wait, result_of, start  # noqa: E402
+from test_ros_pode import SITE, move_wait, path_m, result_of, start  # noqa: E402
 
 X0, Y0 = SITE.node_pose("P-1")
 STEP_M = 0.3
@@ -167,7 +167,7 @@ def test_a_move_without_an_order_is_unchanged(harness, tmp_path):
     p = start(harness, tmp_path, robots=FAST)
     assert wait_until(lambda: p.states, 5.0)
     handle = p.goal("O_Q")
-    res = result_of(handle).result
+    res = result_of(handle, move_wait(path_m("P-1", "O_Q"))).result
     assert (res.success, res.reason, res.last_done_seq_id) == (True, "", 0)
     assert all(f.feedback.last_done_seq_id == 0 and not f.feedback.waiting_at_base_end
                for f in p.feedback)

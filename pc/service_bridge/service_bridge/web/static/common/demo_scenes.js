@@ -1,4 +1,6 @@
-// ---- 가짜 데이터 장면 여덟 개 (설계 4.3). 화면마다 따로 돈다 ----
+// ---- 가짜 데이터 장면 (설계 4.3). 화면마다 따로 돈다 ----
+
+import { holdButtons } from "../admin/state.js";   // 접수 거절(409 ORDER_STATE)도 화면 버튼과 같은 5-1 표로
 
 // ---- 상품 셋 (스토리보드의 세 상품) ----
 const PRODUCTS = [
@@ -40,7 +42,7 @@ const trip = (trip_id, order_id, status, robot_id, items) => ({
   trip_id, order_id, status, robot_id,
   items: items.map(([product_id, q, placed]) => ({ product_id, qty_ordered: q, qty_placed: placed, qty_missing: 0 })),
 });
-const robot = (robot_id, fsm_state, fault, battery, x, y, trip_id) => ({ robot_id, fsm_state, fault, battery, x, y, trip_id });
+const robot = (robot_id, fsm_state, fault, battery, x, y, trip_id, kind = "POD", fault_reason = "") => ({ robot_id, kind, fsm_state, fault, fault_reason, battery, x, y, trip_id });
 
 function adminModel() {
   return {
@@ -147,7 +149,7 @@ function manyAdmin() {
   return m;
 }
 
-// ---- held: HELD 운반 건 둘(팔 장애 · 로봇 장애), 팔 arm_left ERROR. 관리 명령 버튼 흐름 ----
+// ---- held: HELD 운반 건 둘(팔 장애 · 떨어진 로봇 장애), 팔 arm_left ERROR. 관리 명령 버튼 흐름 ----
 function heldAdmin() {
   const m = adminModel(), d = m.data;
   const o1 = orderNo(1), o2 = orderNo(2);
@@ -155,7 +157,7 @@ function heldAdmin() {
   d.orders = [od(o1, "09:30"), od(o2, "09:40")];
   d.trips = [
     { ...trip(tripNo(o1, 1), o1, "HELD", "pode1", [[1, 2, 1]]), hold_reason: "ARM_FAULT" },
-    { ...trip(tripNo(o2, 1), o2, "HELD", "pode2", [[1, 2, 0]]), hold_reason: "ROBOT_FAULT" },
+    { ...trip(tripNo(o2, 1), o2, "HELD", "pode2", [[1, 2, 0]]), hold_reason: "ROBOT_FAULT", held_from: "FILLING", revived: false },
   ];
   d.robots = [
     robot("pode1", "IDLE", "NONE", 86, 1.2, 0.8, ""), robot("pode2", "IDLE", "NONE", 92, 2.4, 0.8, ""),
@@ -165,15 +167,32 @@ function heldAdmin() {
   m.nextNo = 3;
   return m;
 }
+// 떨어진 보류(5-1 표)의 명령 하나를 끝낸 줄: 1.5초 뒤 trip_changed. 보류 칸은 비움
+function finishDetached(ctx, t, command) {
+  const placed = t.items.reduce((a, i) => a + i.qty_placed, 0), ordered = t.items.reduce((a, i) => a + i.qty_ordered, 0);
+  ctx.after(STEP_MS, () => {
+    if (command === "requeue_trip") { t.status = "RECEIVED"; t.robot_id = null; }
+    else t.status = command === "force_ship" && placed >= ordered ? "SHIPPED" : "PARTIAL";
+    t.hold_reason = null; t.held_from = null; t.revived = false;
+    ctx.emit("trip_changed", clone(t));
+  });
+}
 function heldPost(ctx, command, body, key) {
   const d = ctx.model.data, cmds = (ctx.scratch.cmds = ctx.scratch.cmds || {});
   const target = body.trip_id || body.robot_id;
   const accepted = { request_id: key, command, target, result: "SENT", reason: "", final_result: null };
   const result = (result, reason = "") => ctx.emit("command_result", { request_id: key, command, target, result, reason, detail: "" });
-  if (command === "force_partial") {
+  if (command === "force_partial" || command === "force_ship" || command === "requeue_trip") {
     const t = d.trips.find(x => x.trip_id === target);
     if (!t) return reply(404, { code: "NOT_FOUND", message: "운반 건 없음", detail: null });
-    if (t.hold_reason === "ARM_FAULT") {
+    const allowed = holdButtons(t);
+    if (allowed) {                                      // 떨어진 보류: 표에 없으면 접수 때 거절
+      if (!allowed.includes(command === "force_partial" ? "force_partial" : command)) {
+        return reject(409, "ORDER_STATE", "보류 직전 상태 · 담은 수로는 받을 수 없는 명령", { allowed });
+      }
+      cmds[key] = { ...accepted, result: "ACCEPTED" };
+      finishDetached(ctx, t, command);
+    } else if (command === "force_partial" && t.hold_reason === "ARM_FAULT") {
       cmds[key] = { ...accepted, result: "ACCEPTED" };
       ["TRANSPORTING", "PARTIAL"].forEach((status, i) => ctx.after(STEP_MS * (i + 1), () => {
         t.status = status;
@@ -183,6 +202,15 @@ function heldPost(ctx, command, body, key) {
       cmds[key] = { ...accepted, result: "REJECTED", reason: "ORDER_STATE", final_result: "REJECTED" };
       ctx.after(1000, () => result("REJECTED", "ORDER_STATE"));
     }
+  } else if (command === "reinstate") {
+    const r = d.robots.find(x => x.robot_id === target);
+    if (!r) return reply(404, { code: "NOT_FOUND", message: "로봇 없음", detail: null });
+    cmds[key] = { ...accepted, result: "ACCEPTED" };
+    ctx.after(STEP_MS, () => {
+      r.fault = "NONE"; r.fault_reason = "";
+      result("ACCEPTED");
+      ctx.emit("robots", { robots: clone(d.robots) });
+    });
   } else {
     cmds[key] = { ...accepted, result: "SENT" };
     ctx.after(2000, () => {
@@ -195,6 +223,65 @@ function heldPost(ctx, command, body, key) {
 function heldGet(ctx, requestId) {
   const c = (ctx.scratch.cmds || {})[requestId];
   return c ? reply(200, { ...c, trip_status: null }) : reply(404, { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null });
+}
+
+// ---- recovery: 로봇 관제 재시작 뒤 모습. 떨어진 보류 넷(revived) · 로봇에 묶인 보류 · 재배정 대기, 바구니 확인 대기 · 서비스 불가 Pode ----
+function recoveryAdmin() {
+  const m = adminModel(), d = m.data;
+  const od = (n, status, h) => ({ order_id: orderNo(n), status, created_at: at(h), items: [{ product_id: 1, qty: 2 }] });
+  // 실제 브리지(Hello)는 되살린 보류에도 원래 robot_id를 남김. requeue_trip 뒤에만 null
+  const rv = (n, held_from, placed, robot_id) => ({ ...trip(tripNo(orderNo(n), 1), orderNo(n), "HELD", robot_id, [[1, 2, placed]]), hold_reason: "FLEET_RESTART", held_from, revived: true });
+  d.orders = [od(1, "HELD", "09:00"), od(2, "HELD", "09:10"), od(3, "HELD", "09:20"), od(4, "HELD", "09:30"), od(5, "HELD", "09:40"), od(6, "FILLING_PAUSE", "09:50")];
+  d.trips = [
+    rv(1, "TRANSPORTING", 2, "pode1"), rv(2, "FILLING", 0, "pode1"), rv(3, "FILLING", 1, "pode2"), rv(4, null, 0, "pode2"),
+    { ...trip(tripNo(orderNo(5), 1), orderNo(5), "HELD", "pode3", [[1, 2, 1]]), hold_reason: "ARM_FAULT", held_from: "FILLING", revived: false },
+    { ...trip(tripNo(orderNo(6), 1), orderNo(6), "FILLING_PAUSE", null, [[1, 2, 1]]), pause_reason: "PICK_FAILED", revived: false },
+  ];
+  d.robots = [
+    robot("pode1", "IDLE", "NONE", 86, 1.2, 0.8, "", "POD", "BASKET_CHECK"),
+    robot("pode2", "IDLE", "OUT_OF_SERVICE", 40, 2.4, 0.8, ""),
+    robot("pode3", "IDLE", "NONE", 92, 3.4, 0.8, ""),
+  ];
+  m.nextNo = 7;
+  return m;
+}
+
+// ---- testing: 시험 모드 · DEV, 로봇 여섯(TM-13 시험 화면). 출고 팔은 아직 정상 모드라 로봇이 거절 ----
+function testingAdmin() {
+  const m = adminModel(), d = m.data;
+  const withMode = (r, mode) => ({ ...r, mode, forced: [] });
+  d.robots = [
+    withMode(robot("pode1", "IDLE", "NONE", 86, 1.2, 0.8, ""), "TEST"),
+    withMode(robot("pode2", "IDLE", "NONE", 30, 2.4, 0.8, ""), "TEST"),
+    withMode(robot("pode3", "IDLE", "NONE", 92, 3.4, 0.8, ""), "TEST"),
+    withMode(robot("arm_left", "IDLE", "NONE", 0, 0, 0, "", "ARM"), "TEST"),
+    withMode(robot("arm_right", "IDLE", "NONE", 0, 0, 0, "", "ARM"), "TEST"),
+    withMode(robot("arm_ship", "IDLE", "NONE", 0, 0, 0, "", "ARM"), "NORMAL"),
+  ];
+  d.work_state = { system_mode: "TEST", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: true, close: null, switch: null };
+  return m;
+}
+// 시험 명령 흉내: 0.5초 뒤 결과와 로봇 줄. 로봇 모드가 TEST가 아니면 ROBOT_REJECTED(로봇 코드 NOT_TEST_MODE)
+function testingPost(ctx, path, body, key) {
+  const d = ctx.model.data, cmds = (ctx.scratch.cmds = ctx.scratch.cmds || {});
+  const r = d.robots.find(x => x.robot_id === body.robot_id);
+  if (!r) return reject(404, "UNKNOWN_ROBOT", "로봇 이름이 아님");
+  const command = path === "force" ? "force_input" : "charge_end";
+  const row = { request_id: key, command, target: r.robot_id, result: "SENT", reason: "", final_result: null };
+  cmds[key] = row;
+  ctx.after(500, () => {
+    const ok = r.mode === "TEST";
+    if (ok && path === "force") {
+      if (body.kind === "CLEAR") r.forced = body.key ? r.forced.filter(k => k !== body.key) : [];
+      else if (!r.forced.includes(body.key)) r.forced = [...r.forced, body.key];
+    }
+    const result = ok ? "ACCEPTED" : "REJECTED";
+    const reason = ok ? "" : "ROBOT_REJECTED", detail = ok ? "" : "NOT_TEST_MODE mode is NORMAL";
+    cmds[key] = { ...row, result, reason, final_result: result };
+    ctx.emit("command_result", { request_id: key, command, target: r.robot_id, result, reason, detail });
+    ctx.emit("robots", { robots: clone(d.robots) });
+  });
+  return reply(202, row);
 }
 
 // ---- 장면 표: views(어느 화면에서 도는가), init(view) → 모델, start(ctx), placeOrder(ctx, body, key) ----
@@ -276,6 +363,46 @@ export const SCENES = {
     start: () => {},
     placeOrder: async (ctx, body) => normalOrder(ctx, body),
     postCommand: async (ctx, command, body, key) => heldPost(ctx, command, body, key),
+    getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
+  },
+  // 로봇 관제 재시작 뒤: 떨어진 보류 버튼 · 바구니 확인 대기 Pode [다시 투입]
+  recovery: {
+    views: ["admin"],
+    init: () => recoveryAdmin(),
+    start: () => {},
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+    postCommand: async (ctx, command, body, key) => heldPost(ctx, command, body, key),
+    getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
+  },
+  // 운영 모드 전환 중(7회차 C-15): 정상 → 시험 ② 기다림(막는 운반 건 하나), 3초 뒤 ⑥ 확인 중 · 빠진 쪽 둘
+  switching: {
+    views: ["admin"],
+    role: "DEV",
+    init: () => {
+      const m = adminModel(), d = m.data, o = orderNo(2), t = tripNo(o, 1);
+      d.trips.push(trip(t, o, "FILLING", "pode1", [[1, 2, 1]]));
+      d.orders.push({ order_id: o, status: "FILLING", created_at: at("09:20"), items: [{ product_id: 1, qty: 2 }] });
+      d.work_state = { system_mode: "NORMAL", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: true, close: null,
+        switch: { phase: "WAITING", from: "NORMAL", to: "TEST", blocking: [{ trip_id: t, status: "FILLING", reason: null }],
+          paused_applied: true, cancellable: true, missing: [] } };
+      return m;
+    },
+    start: (ctx) => ctx.after(3000, () => {
+      const w = ctx.model.data.work_state;
+      w.system_mode = "TEST";
+      w.switch = { ...w.switch, phase: "CONFIRMING", blocking: [], cancellable: false, missing: ["central", "fleet"] };
+      ctx.emit("work_state", clone(w));
+    }),
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+  },
+  // 시험 화면(7회차 C-15 TM-13): 시험 모드 · DEV, 로봇 여섯. 강제 입력 · 해제 · 충전 끝내기
+  testing: {
+    views: ["admin"],
+    role: "DEV",
+    init: () => testingAdmin(),
+    start: () => {},
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+    postTest: async (ctx, path, body, key) => testingPost(ctx, path, body, key),
     getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
   },
   // 주문 · 운반 건 여러 개

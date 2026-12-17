@@ -51,6 +51,13 @@ class Board:
             if held:
                 self._held.add(trip_id)
 
+    def clear(self) -> None:
+        """주문판을 모두 비운다. 운영 모드가 바뀌어 다시 세울 때 쓴다(비우지 않으면 load가 아는 번호를 건너뜀)."""
+        self._entries = []
+        self._answers = {}
+        self._finished = {}
+        self._held = set()
+
     def report(self, order_id: str, status: str) -> bool:
         """끝 상태 · HELD면 True(이미 뺐거나 모르는 건도 같은 결과), 그 밖의 상태면 False.
 

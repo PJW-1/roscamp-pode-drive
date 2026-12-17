@@ -450,6 +450,7 @@ def _fsm_alone(rclpy_session, check, **over):
         no_motion(harness, None, 0.0, **over)
         fleet = harness.add(Fleet())
         assert fleet.ready()
+        assert fleet.set_mode("NORMAL")
         return check(fleet)
     finally:
         harness.close()

@@ -30,6 +30,8 @@ ARGS = {
     "rviz": ("fleet", "fleet이면 3대를 한 RViz에(fleet_view), 로봇 이름이면 그 로봇의 Nav2 화면,"
                       " none이면 띄우지 않는다"),
     "heartbeat_timeout_s": ("1.5", "pode_fsm heartbeat 끊김 판정"),
+    "estop_required": ("false", "true면 pode_fsm과 도킹 대역이 비상정지(/safety/estop)를 따른다."
+                                " 누가 active=false를 내야 IDLE이 되어 관제가 뜬다"),
     "fleet": ("true", "false면 로봇이 준비된 뒤에도 관제 · 가짜 central · 팔 · 모니터를 띄우지 않는다"
                       "(로봇에 직접 명령을 보내는 시험용. heartbeat는 시험이 낸다)"),
     # pode_fsm.launch.py와 같은 이름이면 빈 기본값이 그 기본값을 덮으므로 fsm_를 붙인다
@@ -447,6 +449,8 @@ def _start(context):
     fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover")
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
+    estop = flag(value("estop_required"), "estop_required")
+    fsm_extra["estop_required"] = "true" if estop else "false"
     amcl_offsets = amcl_offsets_of(value("amcl_start_offset"), robots)
     sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
@@ -485,6 +489,7 @@ def _start(context):
                         output="screen",
                         parameters=[{"use_sim_time": True, "robots": robots,
                                      "scenario_file": scenario_file, "dock_stub": stub,
+                                     "estop_required": estop,
                                      "peer_obstacles": peers,
                                      "peer_standing_shape": passing("peer_standing_shape"),
                                      "peer_lane_robots": ",".join(value("cleaners").split()),

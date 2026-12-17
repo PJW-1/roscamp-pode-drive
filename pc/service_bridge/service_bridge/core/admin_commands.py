@@ -7,12 +7,13 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
 from service_bridge.core.commands import write_final
+from service_bridge.core.hold_buttons import HOLD_COMMANDS, HoldView, hold_buttons
 from service_bridge.core.types import CommandIn, PlaceError
 
 
 @dataclass(frozen=True)
 class CommandSpec:
-    srv: str            # "TripCommand" · "RobotCommand" (fleet_interfaces/srv 이름)
+    srv: str            # "TripCommand" · "RobotCommand" · "Reinstate" · "ForceInput" (srv 이름)
     target_field: str   # "trip_id" · "robot_id"
     actions: tuple[str, ...]  # admin_action.action 후보. 첫째가 기본
     targets: frozenset[str] = frozenset()  # 로봇 명령이 받는 이름. 빈 값이면 trip 명령
@@ -22,11 +23,16 @@ class CommandSpec:
         return self.actions[0]
 
 
-def action_of(command: str, mark_missing: dict[str, int]) -> str:
-    """접수할 admin_action.action. resume_fill은 mark_missing이 있으면 MARK_MISSING (설계 4-3)."""
+def action_of(command: str, mark_missing: dict[str, int], force: dict | None = None) -> str:
+    """접수할 admin_action.action. resume_fill은 mark_missing이 있으면 MARK_MISSING (설계 4-3).
+    force_input은 강제 입력 종류(kind)로 FORCE_* (7회차 C-15 TM-13)."""
     if command == "resume_fill" and mark_missing:
         return "MARK_MISSING"
-    return COMMANDS[command].action
+    if command == "force_input":
+        # 표 밖 kind는 빈 값: 어느 행과도 같지 않아 다시 보냄은 충돌, 새 접수는 _place가 먼저 거름
+        kind = force.get("kind") if isinstance(force, dict) else None
+        return FORCE_ACTIONS.get(kind, "") if isinstance(kind, str) else ""
+    return ALL_COMMANDS[command].action
 
 
 # contract placeholders.arm. core는 contract를 읽지 않으므로 시험이 같음을 지킨다.
@@ -43,7 +49,89 @@ COMMANDS: dict[str, CommandSpec] = {
     "fault_resolved": CommandSpec("RobotCommand", "robot_id", ("FAULT_RESOLVED",), targets=ARMS),
     # 수동 출고 완료(C-05): 대상은 Pode. fleet이 /fleet/manual_ship으로 받는다
     "manual_ship": CommandSpec("RobotCommand", "robot_id", ("MANUAL_SHIP",), targets=PODES),
+    # 떨어진 보류 마무리(C-01 ④): 출고 강제 처리 · 선반 복귀 · 치운 Pode 다시 투입
+    "force_ship": CommandSpec("TripCommand", "trip_id", ("FORCE_SHIP",)),
+    "requeue_trip": CommandSpec("TripCommand", "trip_id", ("REQUEUE_TRIP",)),
+    "reinstate": CommandSpec("Reinstate", "robot_id", ("REINSTATE",), targets=PODES),
+    # 운행 복귀 확인(C-15 보완): 치운 Pode를 알리고 푸는 구역을 담아 /fleet/confirm_clear로. 역할은 reinstate와 같다
+    "confirm_clear": CommandSpec("ConfirmClear", "robot_id", ("CONFIRM_CLEAR",), targets=PODES),
 }
+# ---- 시험 명령 (7회차 C-15 TM-13): 시험 API(POST /api/admin/test/*)만 받는다 ----
+# 일반 관리 명령 경로(POST /api/admin/commands/{command})는 COMMANDS만 읽으므로 시험 명령을 받지 않는다.
+# 보내기 · 결과 읽기는 ALL_COMMANDS를 읽는다
+ALL_ROBOTS = PODES | ARMS
+# ForceInput.KIND_* → admin_action.action (DB CHECK에 이미 있는 값)
+FORCE_ACTIONS = {"CONDITION": "FORCE_CONDITION", "STATE": "FORCE_STATE", "CLEAR": "FORCE_CLEAR"}
+TEST_COMMANDS: dict[str, CommandSpec] = {
+    "force_input": CommandSpec("ForceInput", "robot_id",
+                               ("FORCE_CONDITION", "FORCE_STATE", "FORCE_CLEAR"), targets=ALL_ROBOTS),
+    "charge_end": CommandSpec("RobotCommand", "robot_id", ("CHARGE_END",), targets=PODES),
+}
+ALL_COMMANDS: dict[str, CommandSpec] = {**COMMANDS, **TEST_COMMANDS}
+
+
+# 로봇 이름이 아닐 때의 404 문구 (대상 집합별)
+_NOT_TARGET = {ARMS: "팔 이름이 아님", PODES: "Pode 이름이 아님", ALL_ROBOTS: "로봇 이름이 아님"}
+
+# 강제 입력 키 표 (명세 4.4 끝 "강제 입력 키"). 한 줄 = (로봇들, kind, key, 값 규칙) = 사례 파일
+# static/test/force_keys_cases.json의 한 줄(시험이 같음을 지킴, 화면도 그 파일을 읽음).
+# 값 규칙: "int>=1" 1 이상 정수 · "any" 아무 글 · "empty" 값 없이 · "one_of:a,b" 그 값 중 하나
+_ARM_PAIR = frozenset({"arm_left", "arm_right"})
+_FORCE_ROWS = (
+    # nav_fail: 일정이 넘치면 가장 먼저 빼는 줄(설계 9장 ①). 이 줄과 사례 파일의 같은 줄만 지우면 됨
+    (PODES, "CONDITION", "nav_fail", "int>=1"),
+    (PODES, "STATE", "ERROR", "any"),
+    (_ARM_PAIR, "STATE", "ERROR", "any"),
+    (_ARM_PAIR, "STATE", "PAUSED", "empty"),
+    # hide_kind 값은 팀 상품 코드(실물 Phody는 상품표가 바뀔 때까지 choco_ball을 거절, 신초희 님 협의)
+    (_ARM_PAIR, "CONDITION", "hide_kind", "one_of:choco_bar,mentos,choco_ball"),
+    # 출고 팔 교환 단계 (Phony 요청 문서 RQ-S1 표, Ruling F7)
+    (frozenset({"arm_ship"}), "CONDITION", "swap_fail", "one_of:TAKE_FULL,PUT_EMPTY"),
+)
+# "int>=1"의 상한: 10자리 · int32 (mark_missing의 MISSING_QTY_MAX와 같은 값, 긴 숫자 글의 int 변환 오류를 막음)
+FORCE_INT_MAX = 2**31 - 1
+# 로봇 이름 → {(kind, key): 값 규칙}
+FORCE_KEYS: dict[str, dict[tuple[str, str], str]] = {}
+for _robots, _kind, _key, _rule in _FORCE_ROWS:
+    for _robot in _robots:
+        FORCE_KEYS.setdefault(_robot, {})[(_kind, _key)] = _rule
+
+
+def _value_ok(rule: str, value: str) -> bool:
+    if rule == "any":
+        return True
+    if rule == "empty":
+        return value == ""
+    if rule == "int>=1":
+        return (value.isascii() and value.isdigit() and len(value) <= 10
+                and 1 <= int(value) <= FORCE_INT_MAX)
+    if rule.startswith("one_of:"):
+        return value in rule.removeprefix("one_of:").split(",")
+    raise ValueError(f"모르는 값 규칙: {rule}")
+
+
+def check_force(robot_id: str, kind: str, key: str, value: str) -> PlaceError | None:
+    """강제 입력 표 검사 (명세 4.4 끝). 표 밖은 400 BAD_REQUEST {robot_id, kind, key}.
+
+    CLEAR는 key가 빈 값(그 로봇의 강제 값 모두) 또는 그 로봇 표의 키, value는 빈 값.
+    로봇 이름이 아니면 관리 명령과 같은 404 UNKNOWN_ROBOT. 로봇이 받는지는 fleet · 로봇이 다시 판단.
+    """
+    keys = FORCE_KEYS.get(robot_id)
+    if keys is None:
+        return PlaceError(404, "UNKNOWN_ROBOT", "로봇 이름이 아님")
+    if kind == "CLEAR":
+        ok = value == "" and (key == "" or any(k == key for _kind, k in keys))
+    else:
+        rule = keys.get((kind, key))
+        ok = rule is not None and _value_ok(rule, value)
+    if ok:
+        return None
+    return PlaceError(400, "BAD_REQUEST", "강제 입력 표에 없는 값",
+                      {"robot_id": robot_id, "kind": kind, "key": key})
+
+
+# reinstate 본문 basket 값. Reinstate.srv BASKET_*와 같다(core는 srv를 읽지 않으므로 시험이 지킴)
+BASKETS = ("EMPTY", "NONE")
 ADMIN_ROLES = frozenset({"ADMIN", "DEV"})
 # mark_missing 수의 상한: TripCommand.mark_missing[].count(OrderItem.count)가 int32
 MISSING_QTY_MAX = 2**31 - 1
@@ -55,7 +143,7 @@ DETAIL_NOT_SENT = "fleet 서비스 없음, 보내지 않음"
 DETAIL_NOT_SENT_BUSY = "기다리는 명령이 많아 창 안에 보내지 못함"
 DETAIL_RESTART = "브리지 재시작"
 
-_COMMAND_OF_ACTION = {a: name for name, spec in COMMANDS.items() for a in spec.actions}
+_COMMAND_OF_ACTION = {a: name for name, spec in ALL_COMMANDS.items() for a in spec.actions}
 _COLUMNS = ("request_id, action, account_id, trip_id, robot_id, result, result_detail, "
             "final_result, payload")
 
@@ -69,6 +157,10 @@ class AdminCommandIn:
     via: str = "button"      # button · script
     confirm: dict | None = None
     mark_missing: dict[str, int] = field(default_factory=dict)  # kind → 수 (resume_fill 전용)
+    basket: str = ""         # reinstate 전용(BASKETS). 비어 있으면 payload에 두지 않음
+    force: dict | None = None  # force_input 전용 {kind, key, value}. payload["force"]에 저장
+    # confirm_clear 전용 구역 코드. None이면 payload에 두지 않음, 빈 튜플은 빈 목록으로 둠(둘을 구분)
+    zone_ids: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -105,9 +197,26 @@ def check_key(key: str | None) -> PlaceError | None:
 def _view_of(row: tuple, trip_status: str | None, replayed: bool) -> tuple[AdminCommandView, str]:
     request_id, action, _account, trip_id, robot_id, result, detail, final, _payload = row
     command = _COMMAND_OF_ACTION[action]
-    target = trip_id if COMMANDS[command].target_field == "trip_id" else robot_id
+    target = trip_id if ALL_COMMANDS[command].target_field == "trip_id" else robot_id
     return AdminCommandView(request_id, command, target, result, detail or "", final,
                             trip_status, replayed), action
+
+
+def replay_command(conn: psycopg.Connection,
+                   req: AdminCommandIn) -> AdminCommandView | PlaceError | None:
+    """같은 키의 행이 있으면 처음 답(replayed) 또는 409 IDEMPOTENCY_CONFLICT, 없으면 None. 쓰지 않는다.
+    시험 API가 전환 중 409 MODE_SWITCHING보다 먼저 부른다(IR-50: 같은 키는 같은 결과)."""
+    with conn.transaction():
+        return _replay_or_conflict(conn, req)
+
+
+def _force_error(req: AdminCommandIn) -> PlaceError | None:
+    """force_input의 force 칸 모양 · 표 검사(core 계약: 웹을 거치지 않는 호출도 막음)."""
+    f = req.force
+    if (not isinstance(f, dict) or set(f) != {"kind", "key", "value"}
+            or not all(isinstance(v, str) for v in f.values())):
+        return PlaceError(400, "BAD_REQUEST", "force는 {kind, key, value} 글 칸")
+    return check_force(req.target, f["kind"], f["key"], f["value"])
 
 
 def place_command(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | PlaceError:
@@ -128,7 +237,11 @@ def _place(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | 
     found = _replay_or_conflict(conn, req)
     if found is not None:
         return found
-    spec = COMMANDS[req.command]
+    if req.command == "force_input":
+        error = _force_error(req)
+        if error:
+            return error
+    spec = ALL_COMMANDS[req.command]
     order_id = trip_id = robot_id = None
     if spec.target_field == "trip_id":
         row = conn.execute("SELECT order_id, robot_id FROM trip WHERE trip_id = %s",
@@ -137,21 +250,33 @@ def _place(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | 
             return PlaceError(404, "UNKNOWN_TRIP", "모르는 운반 건")
         order_id, robot_id = row
         trip_id = req.target
+        if req.command in HOLD_COMMANDS:
+            # 로봇에서 떨어진 보류는 5-1 표 밖의 명령을 접수 때 거른다. 잠그지 않는다(fleet이 다시 판단)
+            data = conn.execute("SELECT trip_event_data(%s)", (req.target,)).fetchone()[0]
+            allowed = hold_buttons(HoldView.of(data))
+            if allowed is not None and req.command not in allowed:
+                return PlaceError(409, "ORDER_STATE", "보류 직전 상태 · 담은 수로는 받을 수 없는 명령",
+                                  {"allowed": list(allowed)})
     else:
         if req.target not in spec.targets:
-            return PlaceError(404, "UNKNOWN_ROBOT",
-                              "팔 이름이 아님" if spec.targets is ARMS else "Pode 이름이 아님")
+            return PlaceError(404, "UNKNOWN_ROBOT", _NOT_TARGET.get(spec.targets, "Pode 이름이 아님"))
         robot_id = req.target
     payload = {"via": req.via, "confirm": req.confirm}
     if req.mark_missing:
         payload["mark_missing"] = req.mark_missing
+    if req.basket:
+        payload["basket"] = req.basket
+    if req.force is not None:
+        payload["force"] = req.force
+    if req.zone_ids is not None:
+        payload["zone_ids"] = list(req.zone_ids)
     try:
         with conn.transaction():  # SAVEPOINT: 충돌해도 바깥 트랜잭션은 산다
             conn.execute(
                 "INSERT INTO admin_action (account_id, action, order_id, trip_id, robot_id, "
                 "request_id, result, payload) VALUES (%s, %s, %s, %s, %s, %s, 'SENT', %s)",
-                (req.account_id, action_of(req.command, req.mark_missing), order_id, trip_id,
-                 robot_id, req.request_id, Jsonb(payload)))
+                (req.account_id, action_of(req.command, req.mark_missing, req.force), order_id,
+                 trip_id, robot_id, req.request_id, Jsonb(payload)))
     except UniqueViolation as e:
         if e.diag.constraint_name == "admin_action_request_id_key":
             raise _KeyRace() from e
@@ -167,12 +292,16 @@ def _replay_or_conflict(conn: psycopg.Connection,
         return None
     conflict = PlaceError(409, "IDEMPOTENCY_CONFLICT", "같은 키로 다른 본문이 왔음")
     # 명령 표 밖의 action 행(DB는 다른 action도 허용)은 view를 만들기 전에 충돌로 답한다
-    if row[1] != action_of(req.command, req.mark_missing):
+    if row[1] != action_of(req.command, req.mark_missing, req.force):
         return conflict
     view, _ = _view_of(row, None, True)
-    # via · confirm은 비교하지 않는다. mark_missing은 비교한다(없으면 빈 칸)
+    # via · confirm은 비교하지 않는다. mark_missing · basket · force는 비교한다(없으면 빈 칸)
+    payload = row[8] or {}
     if (row[2] != req.account_id or view.target != req.target
-            or (row[8] or {}).get("mark_missing", {}) != req.mark_missing):
+            or payload.get("mark_missing", {}) != req.mark_missing
+            or payload.get("basket", "") != req.basket
+            or payload.get("force") != req.force
+            or payload.get("zone_ids") != (None if req.zone_ids is None else list(req.zone_ids))):
         return conflict
     return view
 
@@ -197,6 +326,9 @@ class SendItem:
     target: str
     expired: bool        # created_at <= now() - window
     mark_missing: dict[str, int] = field(default_factory=dict)  # kind → 수 (resume_fill)
+    basket: str = ""     # reinstate의 바구니 상태(BASKETS)
+    force: dict = field(default_factory=dict)  # force_input의 {kind, key, value} (payload에서 다시 읽음)
+    zone_ids: tuple[str, ...] = ()  # confirm_clear가 푸는 구역 (payload에서 다시 읽음)
 
 
 def pending_sends(conn: psycopg.Connection, window_s: float) -> list[SendItem]:
@@ -205,14 +337,18 @@ def pending_sends(conn: psycopg.Connection, window_s: float) -> list[SendItem]:
         "SELECT request_id, action, trip_id, robot_id, "
         "created_at <= now() - make_interval(secs => %s), payload "
         "FROM admin_action WHERE result = 'SENT' AND final_result IS NULL AND action = ANY(%s) "
-        "ORDER BY created_at, action_id", (window_s, [a for s in COMMANDS.values() for a in s.actions])
+        "ORDER BY created_at, action_id",
+        (window_s, [a for s in ALL_COMMANDS.values() for a in s.actions])
     ).fetchall()
     out = []
     for request_id, action, trip_id, robot_id, expired, payload in rows:
         command = _COMMAND_OF_ACTION[action]
-        target = trip_id if COMMANDS[command].target_field == "trip_id" else robot_id
+        target = trip_id if ALL_COMMANDS[command].target_field == "trip_id" else robot_id
+        payload = payload or {}
         out.append(SendItem(request_id, command, target, expired,
-                            dict((payload or {}).get("mark_missing", {}))))
+                            dict(payload.get("mark_missing", {})), payload.get("basket", ""),
+                            dict(payload.get("force") or {}),
+                            tuple(payload.get("zone_ids") or ())))
     return out
 
 
@@ -228,7 +364,7 @@ def _lock(conn: psycopg.Connection, request_id: str):
 
 def _report(request_id: str, row: tuple, result: str, reason: str, detail: str) -> CommandIn:
     command = _COMMAND_OF_ACTION[row[1]]
-    target = row[2] if COMMANDS[command].target_field == "trip_id" else row[3]
+    target = row[2] if ALL_COMMANDS[command].target_field == "trip_id" else row[3]
     return CommandIn(request_id, command, target, result, reason, detail)
 
 

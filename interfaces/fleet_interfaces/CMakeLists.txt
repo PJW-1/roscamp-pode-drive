@@ -25,6 +25,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
       "msg/CloseState.msg"
       "msg/CentralState.msg"
       "msg/MovePlan.msg"
+      "msg/EStop.msg"
       "action/MoveTo.action"
       "action/Dock.action"
       "action/FillBasket.action"
@@ -53,6 +54,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
       "srv/ForceInput.srv"
       "srv/SetPause.srv"
       "srv/SetMode.srv"
+      "srv/EStopRelease.srv"
       DEPENDENCIES geometry_msgs nav_msgs builtin_interfaces)
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 ament_export_dependencies(rosidl_default_runtime)

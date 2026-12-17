@@ -456,3 +456,21 @@ def test_cancel_all_names_the_goals_it_cancelled(kind, monkeypatch):
     rig.accepted(3)
     rig.send(4)  # 아직 수락 전
     assert sorted(rig.runner.cancel_all()) == [3, 4]
+
+
+# ---- 비상정지 해제 뒤: 정지 전 goal만 다시 취소 ----
+@pytest.mark.parametrize("kind", KINDS)
+def test_cancel_only_retries_the_old_goal_and_leaves_the_new_one(kind, monkeypatch):
+    rig = Rig(kind, monkeypatch)
+    old = rig.accepted(3)
+    rig.runner.cancel_all()
+    old.cancels[-1].resolve(_cancel_code("ERROR_REJECTED"))
+    left = rig.runner.open_seqs()
+    assert left == {3}
+    new = rig.accepted(4)
+    assert rig.runner.cancel_only(left) == {3}
+    assert len(old.cancels) == 2 and new.cancels == []
+    old.cancels[-1].resolve(_cancel_yes())
+    if kind == "backup":  # 후진은 취소 수락이 아니라 결과가 와야 끝난 것으로 본다
+        old.result_future.resolve(_status("canceled"))
+    assert rig.runner.cancel_only(left) == set() and new.cancels == []

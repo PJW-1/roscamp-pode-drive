@@ -9,7 +9,8 @@ OrderItem[] items
 # ---- result: reason에 넣는 값 ----
 string REASON_CANCELED="CANCELED"
 # 결과로 끝난 실패: fleet은 다시 보내지 않고 ReportTrip FILLING_PAUSE, 관리자 [담기 재개] · [보충 불가]를 기다림 (팔 관제 합의 ①)
-# 결품인지 미인식인지 모를 때는 RECOGNITION_ERROR. PICK_FAILED는 Phody가 당분간 보내지 않음(관제는 자리만 둠)
+# 결품인지 미인식인지 모를 때는 RECOGNITION_ERROR. PICK_FAILED: 세 번 집지 못해 건너뛴 품목이 있으면 목표 끝에 실패로 보냄,
+# 팔은 멈추지 않고 남은 품목을 담음 (Phody 12-10 회신, 1.10 주석)
 string REASON_PICK_FAILED="PICK_FAILED"
 string REASON_RECOGNITION_ERROR="RECOGNITION_ERROR"
 string REASON_OUT_OF_STOCK="OUT_OF_STOCK"   # 담는 도중 결품
@@ -21,6 +22,9 @@ string REASON_ARM_FAULT="ARM_FAULT"
 string REASON_NOT_READY="NOT_READY"
 # 모르는 상품 코드로 목표 전체를 거절 (fleet은 다시 보내지 않고 HELD, 이름은 임시)
 string REASON_UNKNOWN_TARGET="UNKNOWN_TARGET"
+# 비상정지로 멈춤(또는 비상정지 중 · 값 모름이라 시작하지 않음). 결과 칸(placed_confirmed · uncertain 등)은 평소 뜻대로 채움.
+# fleet은 실패로 세지 않고 다시 보내지 않음 (1.10)
+string REASON_ESTOP="ESTOP"
 
 # ---- result: 담은 것과 못 담은 것 ----
 bool success

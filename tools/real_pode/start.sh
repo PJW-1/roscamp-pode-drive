@@ -11,6 +11,7 @@
 # RL 정책 controller를 더하려면 RL_POLICY=store_arena_acd3 start.sh ...  (쓰는 controller는 그대로 RPP, log_level info)
 # RL scan 가림 각(도, base 기준 lo,hi 쌍): RL_POLICY=... RL_SCAN_MASK="140,147" start.sh ...
 # 가림이 비운 섹터 채우기: RL_POLICY=... RL_SCAN_MASK=... RL_SCAN_MASK_FILL=1 start.sh ...
+# 비상정지(/safety/estop)를 따르게 하려면 ESTOP_REQUIRED=1 start.sh ... (estop 노드가 있어야 움직인다)
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
 #   nav2_mppi_controller와 pode_timing_shim이 깔려 있어야. docs/mppi_real_measure_2026-12-01.md)
@@ -151,6 +152,13 @@ case $rlf in
 esac
 [ -z "$rlf" ] || [ -n "$rlm" ] || { echo "RL_SCAN_MASK_FILL needs RL_SCAN_MASK"; exit 2; }
 [ -z "$rlf" ] || rl+=(--rl-scan-mask-fill)
+# ESTOP_REQUIRED는 1이면 비상정지를 따르고(estop_required:=true), 비었거나 0이면 끈다. 그 밖의 값은 거절한다
+estop=${ESTOP_REQUIRED:-0}
+case $estop in
+  0) estop= ;;
+  1) estop=true ;;
+  *) echo "bad ESTOP_REQUIRED: use 1 (or unset/0)"; exit 2 ;;
+esac
 # CLEANER는 1이면 청소 로봇(follow_wall:=true), 비었거나 0이면 운반 로봇. 그 밖의 값은 거절한다
 wall=${CLEANER:-0}
 case $wall in
@@ -410,7 +418,7 @@ rm -f logs/launch.pid
 setsid bash -c 'echo $$ > logs/launch.pid
   if [ -n "$7" ]; then
     exec ros2 launch pode_fsm pode_fsm.launch.py namespace:="$1" no_motion:=true \
-      initial_x:="$2" initial_y:="$3" initial_yaw:="$4"
+      initial_x:="$2" initial_y:="$3" initial_yaw:="$4" estop_required:="${20:-false}"
   fi
   extra=(); [ -z "$5" ] || extra=(peer_obstacles:=true peer_robots:="$5")
   [ -z "$6" ] || extra+=(dock_aside:=true)
@@ -427,9 +435,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   extra+=(${17})
   [ -z "${18}" ] || extra+=(rpp_center:=true)
   [ -z "${19}" ] || extra+=(imu_rec:=true)
+  [ -z "${20}" ] || extra+=(estop_required:="${20}")
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" "$lean" "$center" "$imu" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" "$lean" "$center" "$imu" "$estop" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done

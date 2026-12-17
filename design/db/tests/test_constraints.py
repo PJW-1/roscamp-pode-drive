@@ -5,7 +5,7 @@ import psycopg
 import pytest
 from psycopg import errors
 
-from helpers import ledger, make_account, make_order, make_product
+from helpers import ledger, lock_7001, make_account, make_order, make_product
 
 BAD = (errors.CheckViolation, errors.NotNullViolation)
 
@@ -67,13 +67,17 @@ def test_value_lists_reject_unknown(conn, name):
     acc, pid, order_id, _ = _base(conn)
     sql = ROW_SQL[name][0]
     with pytest.raises(errors.CheckViolation):
-        conn.execute(sql, {"v": UNKNOWN[name], "acc": acc, "order": order_id, "pid": pid})
+        with conn.transaction():
+            lock_7001(conn)                                  # 마감 시작은 7001 배타를 쥐고 와야 하므로 CHECK만 본다
+            conn.execute(sql, {"v": UNKNOWN[name], "acc": acc, "order": order_id, "pid": pid})
 
 
 @pytest.mark.parametrize("name", sorted(ROW_SQL))
 def test_value_lists_accept_known(conn, name):
     acc, pid, order_id, _ = _base(conn)
-    conn.execute(ROW_SQL[name][0], {"v": GOOD[name], "acc": acc, "order": order_id, "pid": pid})
+    with conn.transaction():
+        lock_7001(conn)
+        conn.execute(ROW_SQL[name][0], {"v": GOOD[name], "acc": acc, "order": order_id, "pid": pid})
 
 
 def _raw_ledger(conn, **cols):
@@ -175,19 +179,31 @@ def test_stock_close_finished_iff_not_in_progress(conn):
 def test_ops_resume_has_no_starter_and_cannot_cancel(conn):
     acc, *_ = _base(conn)
     with pytest.raises(errors.CheckViolation):
-        conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'OPS_RESUME')", (acc,))
+        with conn.transaction():
+            lock_7001(conn)
+            conn.execute("insert into stock_close (started_by, close_kind) values (%s, 'OPS_RESUME')", (acc,))
     with pytest.raises(errors.CheckViolation):
-        conn.execute("insert into stock_close (started_by, close_kind) values (null, 'MANUAL')")
-    cid = conn.execute("insert into stock_close (close_kind) values ('OPS_RESUME') returning close_id").fetchone()[0]
+        with conn.transaction():
+            lock_7001(conn)
+            conn.execute("insert into stock_close (started_by, close_kind) values (null, 'MANUAL')")
+    with conn.transaction():
+        lock_7001(conn)
+        cid = conn.execute("insert into stock_close (close_kind) values ('OPS_RESUME') returning close_id").fetchone()[0]
     with pytest.raises(errors.CheckViolation):
-        conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (cid,))
+        with conn.transaction():
+            lock_7001(conn)
+            conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (cid,))
 
 
 def test_only_one_open_close(conn):
     acc, *_ = _base(conn)
-    conn.execute("insert into stock_close (started_by) values (%s)", (acc,))
-    with pytest.raises(errors.UniqueViolation):
+    with conn.transaction():
+        lock_7001(conn)
         conn.execute("insert into stock_close (started_by) values (%s)", (acc,))
+    with pytest.raises(errors.UniqueViolation):
+        with conn.transaction():
+            lock_7001(conn)
+            conn.execute("insert into stock_close (started_by) values (%s)", (acc,))
 
 
 def test_one_open_low_stock_alert_per_product(conn):
@@ -373,5 +389,26 @@ def test_migration_adds_manual_ship_and_keeps_rows(conn):
     conn.execute(MIGRATE_MANUAL_SHIP.read_text(encoding="utf-8"))
     assert conn.execute("select count(*) from admin_action where action = 'FORCE_PARTIAL'").fetchone()[0] == 1
     conn.execute(insert, (acc, "MANUAL_SHIP"))
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(insert, (acc, "DELETE_ALL"))
+
+
+# 이미 있는 DB의 admin_action CHECK에 REQUEUE_TRIP을 더하는 마이그레이션 (C-01 ④). 줄은 그대로 남아야 한다
+MIGRATE_REQUEUE_TRIP = (Path(__file__).resolve().parents[1] / "migrate"
+                        / "2026-12-10-admin-action-requeue-trip.sql")
+
+
+def test_migration_adds_requeue_trip_and_keeps_rows(conn):
+    acc = make_account(conn)
+    insert = "insert into admin_action (account_id, action, result) values (%s, %s, 'LOCAL')"
+    old = OLD_ACTIONS.replace("'FORCE_PARTIAL',", "'FORCE_PARTIAL', 'ABORT_TRIP', 'MANUAL_SHIP',")
+    conn.execute("alter table admin_action drop constraint ck_admin_action_action, "
+                 f"add constraint ck_admin_action_action check (action in ({old}))")
+    conn.execute(insert, (acc, "MANUAL_SHIP"))
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(insert, (acc, "REQUEUE_TRIP"))
+    conn.execute(MIGRATE_REQUEUE_TRIP.read_text(encoding="utf-8"))
+    assert conn.execute("select count(*) from admin_action where action = 'MANUAL_SHIP'").fetchone()[0] == 1
+    conn.execute(insert, (acc, "REQUEUE_TRIP"))
     with pytest.raises(errors.CheckViolation):
         conn.execute(insert, (acc, "DELETE_ALL"))

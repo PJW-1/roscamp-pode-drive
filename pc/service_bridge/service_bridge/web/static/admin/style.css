@@ -9,16 +9,17 @@
 body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
 /* ---- 머리 ---- */
-.top { height: 72px; padding: 0 24px; display: flex; align-items: center; gap: 20px; background: var(--top); border-bottom: 1px solid var(--line); }
+.top { min-height: 72px; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px; background: var(--top); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo { width: 12px; height: 26px; border-radius: 6px; background: var(--green); }
 .brand-name { font-size: 18px; font-weight: 700; }
 .menu { display: flex; gap: 4px; padding: 4px; background: var(--bg); border-radius: 10px; }
+.menu span, .top button { white-space: nowrap; }
 .menu span { padding: 9px 14px; border-radius: 8px; font-size: 14px; }
 .m-on { background: var(--green); color: #07210f; font-weight: 700; }
 .m-off { color: var(--sub); opacity: .55; cursor: default; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
-.conn, .mode { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); }
+.conn, .mode { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); }
 .mode { font-weight: 700; font-size: 14px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); }
 .conn.ok .dot, .mode.ok .dot { background: var(--green); }
@@ -26,7 +27,7 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 .mode.warn { color: var(--yellow); }
 .mode.bad { color: var(--red); }
 .mode.bad .dot { background: var(--red); }
-.central { font-weight: 400; font-size: 13px; }
+.central { white-space: nowrap; font-weight: 400; font-size: 13px; }
 .btn-pause { height: 40px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--text); }
 .btn-stop { height: 46px; padding: 0 28px; border-radius: 8px; border: 2px solid #ef4444; background: var(--stop); color: #fff; font-weight: 700; font-size: 16px; }
 .top button:disabled { opacity: .45; cursor: not-allowed; }
@@ -127,6 +128,56 @@ body { background: var(--bg); color: var(--text); min-height: 100vh; }
 .alert.ok { border-left-color: var(--green); }
 .a-title { font-weight: 700; }
 .a-text { margin-top: 2px; color: var(--text); word-break: break-all; }
+.a-raw { margin-top: 2px; color: var(--sub); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a-at { margin-top: 2px; color: var(--sub); font-size: 12px; }
 .t-hold { font-weight: 400; font-size: 12px; color: var(--sub); }
 .t-side { float: right; font-weight: 400; font-size: 12px; color: var(--yellow); }
+
+/* ---- 재고 마감 패널 ---- */
+.close-panel { margin-bottom: 20px; padding: 12px 14px; background: var(--alert); border-radius: 10px; font-size: 13px; }
+.cl-status { font-weight: 700; }
+.cl-note { color: var(--yellow); }
+.cl-note:empty { display: none; }
+.cl-list, .cl-blockers { margin: 6px 0 0; padding-left: 18px; color: var(--sub); }
+.cl-blockers { color: var(--yellow); }
+.cl-list:empty, .cl-blockers:empty { display: none; }
+.cl-btns { display: flex; gap: 8px; margin-top: 10px; }
+.cl-btn { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 13px; cursor: pointer; }
+.cl-btn:disabled { opacity: .45; cursor: not-allowed; }
+#cl-confirm { border-color: #ef4444; font-weight: 700; }
+.cl-count { margin-top: 12px; }
+.cl-note-input { width: 160px; height: 30px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.cl-guide { color: var(--sub); margin: 0 0 8px; }
+.cl-warn { color: var(--yellow); margin: 8px 0 0; }
+.cl-result { margin-top: 10px; }
+.cl-result p { margin: 2px 0; }
+.cl-error { margin: 8px 0 0; color: var(--red); }
+.cl-alert-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.cl-alert-msg { flex: 1; min-width: 0; }
+
+/* ---- 운영 모드 전환 (7회차 C-15): 시험 모드 띠 · 전환 버튼 · 전환 중 칸 ---- */
+.test-banner { padding: 6px 8px; background: #f97316; color: #111418; font-weight: 700; font-size: 14px; text-align: center; letter-spacing: .08em; }
+.mode-switch { display: inline-flex; gap: 8px; }
+.mode-switch:empty { display: none; }
+.btn-switch { height: 40px; padding: 0 14px; border-radius: 6px; border: 1px solid #f97316; background: transparent; color: #fdba74; font-weight: 700; cursor: pointer; }
+.switch-panel { border-left: 4px solid #f97316; }
+.cl-blockers.sw-stuck { color: var(--red); }
+
+#ab-send { background: var(--stop); border-color: #ef4444; color: #fff; font-weight: 700; }
+#ab-send:disabled { opacity: .45; cursor: not-allowed; }
+#ab-note { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.sw-abort-text { color: var(--sub); font-size: 12px; margin-left: 8px; }
+
+/* ---- 시험 화면 (7회차 C-15 TM-13): 메뉴 · 로봇 여섯 줄 · 확인 창 ---- */
+.menu .m-tab { cursor: pointer; opacity: 1; }
+.menu #m-status { cursor: pointer; }
+.test-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.test-table th { text-align: left; font-weight: 400; color: var(--sub); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.test-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.test-forced { color: #fdba74; }
+.test-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.test-btns .cmd-btn { width: auto; }
+.test-result { margin-top: 4px; font-size: 12px; color: var(--sub); }
+#tf-send { background: var(--stop); border-color: #ef4444; color: #fff; font-weight: 700; }
+#tf-send:disabled { opacity: .45; cursor: not-allowed; }
+#tf-value, #tf-value-pick, #tf-key { height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }

@@ -1525,9 +1525,9 @@ def _no_motion_start(tmp_path, args, **env_vars):
     return run, (seen.read_text().splitlines() if seen.exists() else [])
 
 
-def _no_motion_argv(ns, x, y, yaw):
+def _no_motion_argv(ns, x, y, yaw, estop="false"):
     return ["launch", "pode_fsm", "pode_fsm.launch.py", f"namespace:={ns}", "no_motion:=true",
-            f"initial_x:={x}", f"initial_y:={y}", f"initial_yaw:={yaw}"]
+            f"initial_x:={x}", f"initial_y:={y}", f"initial_yaw:={yaw}", f"estop_required:={estop}"]
 
 
 def _parking(name):
@@ -1543,7 +1543,7 @@ def test_no_motion_start_uses_the_robots_parking_spot(tmp_path, ns, parking):
     run, argv = _no_motion_start(tmp_path, [ns], NO_MOTION="1")
     assert run.returncode == 0, run.stdout + run.stderr
     assert argv[:5] == _no_motion_argv(ns, 0, 0, 0)[:5]
-    assert [float(a.split(":=")[1]) for a in argv[5:]] == pytest.approx(_parking(parking),
+    assert [float(a.split(":=")[1]) for a in argv[5:8]] == pytest.approx(_parking(parking),
                                                                         abs=1e-3)
     assert "params ok" not in run.stdout  # 속도 사본은 만들지 않는다
 
@@ -2682,6 +2682,44 @@ def test_stop_never_kills_anything_while_the_motor_driver_is_alive(tmp_path):
         assert all(_alive(p) for p in pids)
     finally:
         _kill_all(pids)
+
+
+# ---- 비상정지(contract 1.10): ESTOP_REQUIRED=1 -> estop_required:=true (기본 끔, 움직임 없는 시작도 받음) ----
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"ESTOP_REQUIRED": ""}, []), ({"ESTOP_REQUIRED": "0"}, []),
+    ({"ESTOP_REQUIRED": "1"}, ["estop_required:=true"]),
+    ({"ESTOP_REQUIRED": "1", "CLEANER": "1"}, ["estop_required:=true"])])
+def test_start_estop_required(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("estop_required:=")] == want
+
+
+@pytest.mark.parametrize("other, arg", [("IMU_REC", "imu_rec:=true"),
+                                        ("POSE_HOLD", "hold_last_pose:=true")])
+def test_other_switches_do_not_turn_the_estop_on(tmp_path, other, arg):
+    run, args = _start_args(tmp_path, {**_imu_built(tmp_path), other: "1"})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert arg in args and not [a for a in args if a.startswith("estop_required:=")]
+
+
+def test_start_refuses_bad_estop_required(tmp_path):
+    run, args = _start_args(tmp_path, {"ESTOP_REQUIRED": "yes"})
+    assert run.returncode == 2 and "bad ESTOP_REQUIRED" in run.stdout and args is None
+
+
+@pytest.mark.parametrize("value, want", [("", "false"), ("0", "false"), ("1", "true")])
+def test_no_motion_start_hands_the_estop_over(tmp_path, value, want):
+    run, argv = _no_motion_start(tmp_path, ["pode1", "1.0", "0.5", "0"], NO_MOTION="1",
+                                 ESTOP_REQUIRED=value)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert argv == _no_motion_argv("pode1", "1.0", "0.5", "0", estop=want)
+
+
+def test_launch_estop_is_off_by_default_and_reaches_the_fsm():
+    assert _declared_default("estop_required") == "false"
+    assert _fsm_given()["estop_required"] == "false"
+    assert _fsm_given(estop_required="true")["estop_required"] == "true"
 
 
 # ---- IMU 녹화: IMU_REC=1 -> imu_rec:=true (기본 끔, 녹화만, 없어도 판을 막지 않는다) ----

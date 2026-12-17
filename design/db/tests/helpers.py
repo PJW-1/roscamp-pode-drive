@@ -66,16 +66,26 @@ def set_trip_status(conn, trip_id, status, placed=None):
         conn.execute("update trip set placed_at = now() where trip_id = %s", (trip_id,))
 
 
+def lock_7001(conn):
+    """앱이 마감 전이의 트랜잭션 첫 문장에서 잡는 7001 배타 잠금 (C-4 ②). 트리거는 보유만 확인한다.
+    트랜잭션이 끝나면 풀리므로, 자동 커밋 연결에서는 `with conn.transaction():` 안에서 불러야 유지된다."""
+    conn.execute("select pg_advisory_xact_lock(7001)")
+
+
 def start_close(conn, account_id, kind="MANUAL") -> int:
     starter = None if kind == "OPS_RESUME" else account_id
-    return conn.execute(
-        "insert into stock_close (started_by, close_kind) values (%s, %s) returning close_id", (starter, kind)
-    ).fetchone()[0]
+    with conn.transaction():
+        lock_7001(conn)
+        return conn.execute(
+            "insert into stock_close (started_by, close_kind) values (%s, %s) returning close_id", (starter, kind)
+        ).fetchone()[0]
 
 
 def open_counting(conn, close_id):
     conn.execute("update stock_close set hold_acked_at = now() where close_id = %s", (close_id,))
-    conn.execute("update stock_close set counting_started_at = now() where close_id = %s", (close_id,))
+    with conn.transaction():
+        lock_7001(conn)
+        conn.execute("update stock_close set counting_started_at = now() where close_id = %s", (close_id,))
 
 
 def confirm_close(conn, close_id, account_id):
@@ -86,7 +96,15 @@ def confirm_close(conn, close_id, account_id):
         "select %s, product_id, stock_qty, stock_qty, %s from product",
         (close_id, account_id),
     )
-    conn.execute(
-        "update stock_close set status = 'CONFIRMED', finished_at = now(), finished_by = %s where close_id = %s",
-        (account_id, close_id),
-    )
+    with conn.transaction():
+        lock_7001(conn)
+        conn.execute(
+            "update stock_close set status = 'CONFIRMED', finished_at = now(), finished_by = %s where close_id = %s",
+            (account_id, close_id),
+        )
+
+
+def cancel_close(conn, close_id):
+    with conn.transaction():
+        lock_7001(conn)
+        conn.execute("update stock_close set status = 'CANCELLED', finished_at = now() where close_id = %s", (close_id,))

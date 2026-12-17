@@ -140,7 +140,8 @@ def test_admin_snapshot_shape(conn, seeded):
     _place(conn, seeded, "tester2", "k2")
     robots = [{"robot_id": "pode1"}]
     snap = admin_snapshot(conn, "NORMAL", robots, "SYNCING", RunModeView("RUN", True))
-    assert set(snap) == {"orders", "trips", "robots", "work_state", "stock", "alerts"}
+    assert set(snap) == {"orders", "trips", "robots", "work_state", "stock", "alerts", "close_counts"}
+    assert snap["close_counts"] == []   # 진행 중 마감이 없으면 빈 목록 (7회차 C-13)
     assert [o["status"] for o in snap["orders"]] == ["RECEIVED", "RECEIVED"]
     # N-06: 관리자 주문 줄에도 품목 · 접수 시각
     first = snap["orders"][0]
@@ -151,7 +152,8 @@ def test_admin_snapshot_shape(conn, seeded):
     assert snap["orders"][0]["created_at"] <= snap["orders"][1]["created_at"]
     assert snap["robots"] == robots
     assert snap["work_state"] == {
-        "system_mode": "NORMAL", "central": "SYNCING", "run_mode": "RUN", "run_mode_applied": True}
+        "system_mode": "NORMAL", "central": "SYNCING", "run_mode": "RUN", "run_mode_applied": True,
+        "close": None, "switch": None}
     assert len(snap["trips"]) == 3
     assert all(t["items"] for t in snap["trips"])
     # 사건 data와 같은 모양
@@ -243,6 +245,26 @@ def test_admin_snapshot_trip_pause_reason(conn, seeded):
     assert trip["pause_reason"] == "OUT_OF_STOCK" == ev["pause_reason"]
     assert trip["hold_reason"] is None
     assert trip == ev
+
+
+def test_admin_snapshot_trip_held_from_and_revived(conn, seeded):
+    res = _place(conn, seeded, "tester", "k1")
+    tid = res.trip_ids[0]
+    # fleet Hello로 epoch 1, 건은 TRANSPORTING (1,2) -> HELD (1,3) + 이력 (TRANSPORTING -> HELD)
+    conn.execute("INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', 1, 'b1')")
+    conn.execute("UPDATE trip SET status='TRANSPORTING', report_epoch=1, report_n=2 WHERE trip_id=%s", (tid,))
+    with conn.transaction():
+        conn.execute("UPDATE trip SET status='HELD', report_epoch=1, report_n=3 WHERE trip_id=%s", (tid,))
+        conn.execute("INSERT INTO status_history (order_id, trip_id, from_status, to_status, reason, actor) "
+                     "VALUES (%s, %s, 'TRANSPORTING', 'HELD', 'ROBOT_FAULT', 'SYSTEM')", (res.order_id, tid))
+    snap = admin_snapshot(conn, "NORMAL", [], "RUNNING", RunModeView("RUN", True))
+    trip, = [t for t in snap["trips"] if t["trip_id"] == tid]
+    assert trip["held_from"] == "TRANSPORTING" and trip["revived"] is False
+    # 두 번째 Hello(다른 boot_id)로 epoch 2: 같은 건이 revived
+    conn.execute("UPDATE bridge_session SET epoch=2, boot_id='b2' WHERE node='fleet'")
+    snap = admin_snapshot(conn, "NORMAL", [], "RUNNING", RunModeView("RUN", True))
+    trip, = [t for t in snap["trips"] if t["trip_id"] == tid]
+    assert trip["held_from"] == "TRANSPORTING" and trip["revived"] is True
 
 
 def test_customer_snapshot_has_no_alerts_or_hold_reason(conn, seeded):

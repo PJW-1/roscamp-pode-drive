@@ -8,12 +8,13 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_interfaces.srv import RobotCommand, TripCommand  # noqa: E402
+from fleet_interfaces.srv import ConfirmClear, ForceInput, Reinstate, RobotCommand, TripCommand  # noqa: E402
 from rclpy.callback_groups import ReentrantCallbackGroup  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from service_bridge.core import intake  # noqa: E402
-from service_bridge.core.admin_commands import AdminCommandIn, place_command  # noqa: E402
+from service_bridge.core.admin_commands import (AdminCommandIn, place_command,  # noqa: E402
+                                                read_command)
 from service_bridge.core.commands import apply_command  # noqa: E402
 from service_bridge.core.types import CommandIn, OrderLine, OrderRequest  # noqa: E402
 from service_bridge.ros import command_sender  # noqa: E402
@@ -54,7 +55,9 @@ def spin(ros):
 
 
 class FakeFleet:
-    """가짜 fleet: /fleet/force_partial · /fleet/resume_fill(TripCommand) · /fleet/fault_resolved(RobotCommand) 서버.
+    """가짜 fleet: /fleet/force_partial · /fleet/resume_fill · /fleet/force_ship · /fleet/requeue_trip(TripCommand)
+    · /fleet/fault_resolved · /fleet/charge_end(RobotCommand) · /fleet/reinstate(Reinstate)
+    · /fleet/force_input(ForceInput) 서버.
 
     answer: 받은 순번(0부터) -> (accepted, reason, detail). serve=False면 서버 없음.
     received: (서비스 짧은 이름, request_id, 대상). requests: 받은 요청 그대로(받은 순)."""
@@ -76,8 +79,30 @@ class FakeFleet:
                                      lambda q, r: self._on("resume_fill", q.request_id,
                                                            q.trip_id, q, r),
                                      callback_group=group)
+            for name in ("force_ship", "requeue_trip"):
+                self.node.create_service(TripCommand, f"/fleet/{name}",
+                                         lambda q, r, n=name: self._on(n, q.request_id,
+                                                                       q.trip_id, q, r),
+                                         callback_group=group)
+            self.node.create_service(Reinstate, "/fleet/reinstate",
+                                     lambda q, r: self._on("reinstate", q.request_id,
+                                                           q.robot_id, q, r),
+                                     callback_group=group)
+            self.node.create_service(ConfirmClear, "/fleet/confirm_clear",
+                                     lambda q, r: self._on("confirm_clear", q.request_id,
+                                                           q.robot_id, q, r),
+                                     callback_group=group)
             self.node.create_service(RobotCommand, "/fleet/fault_resolved",
                                      lambda q, r: self._on("fault_resolved", q.request_id,
+                                                           q.robot_id, q, r),
+                                     callback_group=group)
+            # 시험 명령(TM-13): 강제 입력 · 충전 끝내기
+            self.node.create_service(ForceInput, "/fleet/force_input",
+                                     lambda q, r: self._on("force_input", q.request_id,
+                                                           q.robot_id, q, r),
+                                     callback_group=group)
+            self.node.create_service(RobotCommand, "/fleet/charge_end",
+                                     lambda q, r: self._on("charge_end", q.request_id,
                                                            q.robot_id, q, r),
                                      callback_group=group)
 
@@ -119,12 +144,14 @@ def _trip(conn, seeded, robot="pode2"):
     return ok.trip_ids[0]
 
 
-def _place(conn, seeded, command="force_partial", target=None, mark_missing=None):
+def _place(conn, seeded, command="force_partial", target=None, mark_missing=None, basket="",
+           force=None, zone_ids=None):
     key = str(uuid.uuid4())
     if target is None:
         target = _trip(conn, seeded)
     v = place_command(conn, AdminCommandIn(command, key, seeded["accounts"]["admin"], target,
-                                           mark_missing=mark_missing or {}))
+                                           mark_missing=mark_missing or {}, basket=basket,
+                                           force=force, zone_ids=zone_ids))
     assert not hasattr(v, "code"), v
     return key, target
 
@@ -275,6 +302,61 @@ def test_fault_resolved_goes_to_its_own_service(spin, pool, conn, seeded):
     assert fleet.received == [("fault_resolved", key, "arm_left")]
 
 
+def test_reinstate_carries_the_basket(spin, pool, conn, seeded):
+    key, _ = _place(conn, seeded, "reinstate", "pode1", basket="EMPTY")
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[0] == "ACCEPTED", 8)
+    assert fleet.received[0][0] == "reinstate"
+    assert fleet.requests[0].basket == "EMPTY"
+    assert fleet.requests[0].robot_id == "pode1"
+
+
+def test_confirm_clear_carries_the_zones(spin, pool, conn, seeded):
+    key, _ = _place(conn, seeded, "confirm_clear", "pode2", zone_ids=("HALL",))
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[0] == "ACCEPTED", 8)
+    assert fleet.received[0][0] == "confirm_clear"
+    assert list(fleet.requests[0].zone_ids) == ["HALL"]
+    assert fleet.requests[0].robot_id == "pode2"
+
+
+def test_force_input_sent_with_same_values(spin, pool, conn, seeded):
+    """시험 강제 입력(TM-13): 접수 값 → admin_action → 보내기 항목 → ForceInput 요청이 같은 값,
+    ReportCommand 뒤 GET(read_command)이 그 결과. 충전 끝내기는 RobotCommand로 /fleet/charge_end."""
+    force = {"kind": "STATE", "key": "ERROR", "value": "시험 사유"}
+    key, _ = _place(conn, seeded, "force_input", "pode2", force=force)
+    charge, _ = _place(conn, seeded, "charge_end", "pode3")
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[0] == "ACCEPTED"
+                  and _state(conn, charge)[0] == "ACCEPTED", 8)
+    assert sorted(fleet.received) == sorted([("force_input", key, "pode2"),
+                                             ("charge_end", charge, "pode3")])
+    req = next(q for q in fleet.requests if q.request_id == key)
+    assert isinstance(req, ForceInput.Request)
+    assert {"kind": req.kind, "key": req.key, "value": req.value} == force
+    out = apply_command(pool, CommandIn(key, "force_input", "pode2", "REJECTED", "ROBOT_REJECTED",
+                                        "NOT_TEST_MODE"), time.monotonic() + 2.5)
+    assert out.accepted
+    got = read_command(conn, key)
+    assert (got.command, got.target, got.result, got.final_result, got.reason) == \
+        ("force_input", "pode2", "ACCEPTED", "REJECTED", "ROBOT_REJECTED")
+
+
+def test_requeue_trip_goes_to_its_own_service(spin, pool, conn, seeded):
+    key, trip = _place(conn, seeded, "requeue_trip")
+    fleet = FakeFleet()
+    bridge = _bridge(pool)
+    spin(fleet.node, bridge)
+    assert _until(lambda: _state(conn, key)[0] == "ACCEPTED", 8)
+    assert fleet.received[0][0] == "requeue_trip"
+
+
 def test_report_command_first_stops_resending(spin, pool, conn, seeded):
     key, trip = _place(conn, seeded)
     fleet = FakeFleet(delay=3.0)
@@ -323,3 +405,85 @@ def test_row_capped_by_in_flight_is_not_labelled_no_service(spin, pool, conn, se
                           "and data->>'request_id' = %s", (keys[-1],)).fetchone()[0]
     assert detail == "기다리는 명령이 많아 창 안에 보내지 못함"
     assert len(fleet.received) == command_sender.MAX_IN_FLIGHT
+
+
+# ---- DB 쥐개: 줄을 읽은 DB에 답 쓰기 (TM-04, 설계 3-2 P7) ----
+def test_row_records_reply_in_db_it_was_read_from(spin, pool, pool2, conn, conn2, seeded):
+    from service_bridge.core.db import DbBundle, DbHolder
+    key, trip = _place(conn, seeded)
+    fleet = FakeFleet(delay=1.0)
+    db = DbHolder.fixed(pool, pool, pool.conninfo)
+    bridge = BridgeNode(db, parameter_overrides=[Parameter("mode", value="NORMAL")])
+    spin(fleet.node, bridge)
+    assert _until(lambda: fleet.received == [("force_partial", key, trip)], 8)
+    db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))  # 답은 1초 뒤
+    assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 5)
+    assert conn2.execute("select count(*) from admin_action").fetchone()[0] == 0
+    time.sleep(1.2)
+    assert fleet.received == [("force_partial", key, trip)]
+
+
+def test_unwritten_reply_of_old_bundle_kept_after_swap(spin, pool, pool2, conn, conn2, seeded,
+                                                        monkeypatch):
+    """전환(swap) 뒤 새 DB 목록에 없는 옛 묶음 줄이라도, 받았지만 아직 못 쓴 답은 지우지 않고
+    옛 묶음에 쓸 때까지 쥔다(Task 3 검토 M1)."""
+    from service_bridge.core.db import DbBundle, DbHolder
+    real = command_sender.record_reply
+    calls = []
+
+    def flaky(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("pool timeout")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(command_sender, "record_reply", flaky)
+    key, trip = _place(conn, seeded)
+    fleet = FakeFleet(delay=1.0)
+    db = DbHolder.fixed(pool, pool, pool.conninfo)
+    bridge = BridgeNode(db, parameter_overrides=[Parameter("mode", value="NORMAL")])
+    spin(fleet.node, bridge)
+    assert _until(lambda: fleet.received == [("force_partial", key, trip)], 8)
+    db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))  # 답은 1초 뒤, 첫 쓰기는 실패
+    assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), 6)
+    assert len(calls) >= 2
+    assert conn2.execute("select count(*) from admin_action").fetchone()[0] == 0
+    assert fleet.received == [("force_partial", key, trip)]
+
+
+def test_old_bundle_reply_written_through_switcher_drain(spin, pool2, conn, conn2, seeded, test_db,
+                                                        monkeypatch):
+    """M1을 전환기의 옛 묶음 닫기(_close_later) 길로: 바꾼 뒤 옛 묶음은 바로 닫히지 않아, 답을 기다리던 줄의
+    답(첫 쓰기 실패 뒤 다시 씀 포함)이 출발 DB에 쓰이고, 그 뒤에야 옛 풀이 닫힌다(Task 6 검토 Important 1)."""
+    from conftest import _dsn
+    from service_bridge.core.db import DbBundle, DbHolder, make_pool
+    from service_bridge.core.mode_switch import OLD_BUNDLE_DRAIN_SEC, ModeSwitcher, SwitchPorts
+    real = command_sender.record_reply
+    calls = []
+
+    def flaky(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("pool timeout")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(command_sender, "record_reply", flaky)
+    key, trip = _place(conn, seeded)
+    fleet = FakeFleet(delay=1.0)
+    dsn = _dsn(test_db)
+    old_pool = make_pool(dsn)                # 닫혀도 되는 출발 풀(고정물 풀이 아님)
+    db = DbHolder.fixed(old_pool, old_pool, dsn)
+    bridge = BridgeNode(db, parameter_overrides=[Parameter("mode", value="NORMAL")])
+    sw = ModeSwitcher(db, SwitchPorts())
+    try:
+        spin(fleet.node, bridge)
+        assert _until(lambda: fleet.received == [("force_partial", key, trip)], 8)
+        old = db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))  # 답은 1초 뒤, 첫 쓰기는 실패
+        sw._close_later(old)
+        assert _until(lambda: _state(conn, key)[:2] == ("ACCEPTED", None), OLD_BUNDLE_DRAIN_SEC)
+        assert len(calls) >= 2 and not old_pool.closed
+        assert conn2.execute("select count(*) from admin_action").fetchone()[0] == 0
+        assert _until(lambda: old_pool.closed, OLD_BUNDLE_DRAIN_SEC + 3)
+        assert fleet.received == [("force_partial", key, trip)]
+    finally:
+        old_pool.close(1.0)

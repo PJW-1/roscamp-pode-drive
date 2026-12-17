@@ -22,7 +22,7 @@ from central.central_node import CentralNode  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
-from service_bridge.core.db import make_pool  # noqa: E402
+from service_bridge.core.db import DbHolder, make_pool  # noqa: E402
 from service_bridge.main import build  # noqa: E402
 from service_bridge.tools.fake_fleet import FakeFleetNode  # noqa: E402
 from test_reports import count, trip_state  # noqa: E402
@@ -48,7 +48,7 @@ class Loop:
         self.nodes = []
         self.thread = None
         self.node, self.app = build(
-            pool, web_pool, pool.conninfo,
+            DbHolder.fixed(pool, web_pool, pool.conninfo),
             parameter_overrides=[Parameter("mode", value=mode)])
         self.nodes.append(self.node)
         for make in extra_nodes:

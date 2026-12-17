@@ -31,16 +31,22 @@ def _service_dbname(service: str) -> str:
     raise SystemExit(f"setup_db: pg_service에 [{service}] 섹션이 없어 멈춤")
 
 
+def dsn_dbname(dsn: str) -> str:
+    """DSN이 가리키는 DB 이름(붙지 않고 읽음). 문자열의 dbname, 없으면 pg_service 섹션의 값. 모르면 빈 글."""
+    info = psycopg.conninfo.conninfo_to_dict(dsn)
+    name = info.get("dbname") or ""
+    if not name and info.get("service"):  # 문자열에 dbname이 있으면 그쪽이 이긴다
+        name = _service_dbname(info["service"])
+    return name
+
+
 # ---- 지워도 되는 DB인지 확인 ----
 def require_test_db(dsn: str) -> str:
     """DSN의 DB 이름. `_test`로 끝나지 않으면 SystemExit.
 
     DB를 통째로 지우는 명령이라, DSN을 잘못 줘도 운영 DB를 지우지 않게 이름으로 막는다.
     """
-    info = psycopg.conninfo.conninfo_to_dict(dsn)
-    name = info.get("dbname") or ""
-    if not name and info.get("service"):  # 문자열에 dbname이 있으면 그쪽이 이긴다
-        name = _service_dbname(info["service"])
+    name = dsn_dbname(dsn)
     if not name.endswith("_test"):
         raise SystemExit(f"setup_db: DB 이름이 _test로 끝나지 않아 멈춤 (지우는 명령): {name!r}")
     return name

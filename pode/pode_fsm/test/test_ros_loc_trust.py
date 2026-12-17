@@ -78,6 +78,7 @@ def start(harness, truth, scans=-1, settle_s=0.3, stamp_age_s=0.0, node_default=
     harness.fsm = harness.add(PodeFsmNode(parameter_overrides=params))
     probe = harness.add(Probe())
     assert probe.ready()
+    probe.set_mode()
     return probe
 
 

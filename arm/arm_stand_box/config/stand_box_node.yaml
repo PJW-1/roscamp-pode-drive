@@ -1,0 +1,18 @@
+# 상자 세우기 노드 설정. 카메라 · 프로필 · 실물 허용은 config_file(TOML)에 있다.
+stand_box:
+  ros__parameters:
+    robot_host: jetcobot@192.168.0.80
+    robot_port: /dev/ttyUSB0                  # Pi에서 팔 시리얼 포트
+    robot_baud: 1000000
+    arm_lock_file: /tmp/jetcobot_serial.lock  # Pi의 잠금 파일. Phony(config/phony.yaml)와 같아야 교환과 겹치지 않는다
+    arm_state_required: true                  # true면 /arm_ship/state가 IDLE · 모드 있음 · 락 잠김일 때만 시작. Phony 없이 혼자 시험할 때만 false
+    worker_python: ~/venv/stand_box/bin/python
+    config_file: ""                           # 비면 패키지 기본 설정(allow_real=false = 실물 중계를 켜지 않음)
+    timeout_s: 120.0
+    dry_run: false                            # true면 Pi에서 중계를 가짜 로봇(--dry-run)으로 켠다
+    relay_python: /home/jetcobot/venv/mycobot/bin/python
+    relay_port: 5099                          # Pi 안(127.0.0.1)에서만 여는 포트. PC와는 ssh 터널로 잇는다
+    relay_idle_s: 30.0                        # 요청이 이만큼 없으면 중계가 팔을 세우고 스스로 끝난다
+    # true면 상자가 선 뒤 HOME(모든 관절 0도)으로 돌아와 확인한 뒤 끝낸다. 실패 · 취소 때는 돌아가지 않는다.
+    # 복귀 경로를 실물에서 검증하기 전에는 false. Phony(config/phony.yaml)의 return_home과 같이 켠다
+    return_home: false
