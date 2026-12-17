@@ -1,0 +1,123 @@
+    0.3 pode1   INFO  ZONE_GRANTED: HALL to Q2
+    0.3 pode1   INFO  DOCK_QUEUED: WORK is busy, waits at Q1
+    0.3 pode1   INFO  ORDER_SENT: pode1-1: base to Q2, horizon to W_F
+    0.3 pode2   INFO  DOCK_QUEUED: WORK is busy, waits at P-2
+    0.3 pode3   INFO  DOCK_QUEUED: WORK is busy, waits at P-3
+    2.0 pode1   INFO  SEGMENT_DONE: pode1-1 seq 1 (follow_path) to E-1
+   19.1 pode1   INFO  ZONE_GRANTED: HALL to Q1
+   19.1 pode1   INFO  ORDER_UPDATED: pode1-1 update 1: base to Q1
+   21.6 pode1   INFO  ZONE_GRANTED: HALL+WORK_DOCK to W
+   21.6 pode1   INFO  ORDER_UPDATED: pode1-1 update 2: base to W_F
+   23.4 pode1   INFO  SEGMENT_DONE: pode1-1 seq 2 (nav_goal) to Q2
+   26.2 pode1   INFO  SEGMENT_DONE: pode1-1 seq 3 (follow_path) to Q1
+   26.5 pode2   INFO  ZONE_GRANTED: HALL to Q2
+   26.5 pode2   INFO  DOCK_QUEUED: WORK is busy, waits at Q2
+   26.5 pode2   INFO  ORDER_SENT: pode2-4: base to Q2, horizon to W_F
+   27.8 pode2   INFO  SEGMENT_DONE: pode2-4 seq 1 (follow_path) to E-2
+   28.6 pode1   INFO  BLOCKED_WAIT: stands before something on the way to W_F
+   37.6 pode2   INFO  ZONE_WAIT: waits for Q1
+   38.6 pode1   WARN  ZONE_MARKED_BLOCKED: Q1->W, Q1->W_F, W_F->M_E, W->W_X, W->M_E, @pode1->M_E at (1.80, 0.54) in WORK_DOCK, tried again in 60 s
+   38.6 pode1   INFO  REROUTE: another way to W
+   41.0 pode2   INFO  SEGMENT_DONE: pode2-4 seq 2 (nav_goal) to Q2
+   41.0 pode2   INFO  BASE_END_WAIT: stands at Q2, the next stretch is not taken yet
+   43.7 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   48.7 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   53.7 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   58.7 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   63.7 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   68.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   73.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   78.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   83.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   88.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   93.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+   97.7 pode2   WARN  ZONE_WAIT: has waited 60 s for Q1
+   98.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  103.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  108.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  113.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  118.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  123.8 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  128.9 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  133.9 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  138.9 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  143.9 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  148.9 pode2   INFO  BLOCK_CONFIRMED: (1.80, 0.54) still blocked, tried again in 60 s
+  158.9 pode2   INFO  BLOCK_CLEARED: (1.80, 0.54) clear by 2 checks, marked 120 s ago
+  158.9 pode1   INFO  ZONE_GRANTED: HALL+WORK_DOCK to W
+  158.9 pode1   INFO  DETOUR: in_zone: W_F->W
+  158.9 pode1   INFO  ORDER_SENT: pode1-5: base to W_F
+  161.7 pode1   INFO  SEGMENT_DONE: pode1-5 seq 1 (follow_path) to W_F
+  161.7 pode1   INFO  DOCK_FRONT: faces the marker at W_F, docks into W
+  161.7 pode2   INFO  ZONE_GRANTED: HALL to Q1
+  161.7 pode2   INFO  ORDER_UPDATED: pode2-4 update 1: base to Q1
+  161.8 pode2   INFO  DOCK_QUEUED: WORK is busy, waits at Q2
+  163.6 pode2   INFO  SEGMENT_DONE: pode2-4 seq 3 (follow_path) to Q1
+  163.6 pode2   INFO  BASE_END_WAIT: stands at Q1, the next stretch is not taken yet
+  163.7 pode1   INFO  DOCKED: at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+  163.7 pode1   INFO  ORDER_BOUND: O-001
+  169.7 pode1   INFO  LANE_DIRECTION_SET: EXPRESS from W_X
+  169.7 pode1   INFO  ZONE_GRANTED: WORK_DOCK+HALL+J_E+EXPRESS to O_X
+  169.7 pode1   INFO  ORDER_SENT: pode1-9: base to O_X, horizon to O_F
+  173.5 pode2   INFO  ZONE_GRANTED: HALL+WORK_DOCK to W
+  173.5 pode2   INFO  ORDER_UPDATED: pode2-4 update 2: base to W_F
+  173.8 pode3   INFO  ZONE_GRANTED: HALL to Q2
+  173.8 pode3   INFO  DOCK_QUEUED: WORK is busy, waits at Q2
+  173.8 pode3   INFO  ORDER_SENT: pode3-11: base to Q2, horizon to W_F
+  175.5 pode3   INFO  SEGMENT_DONE: pode3-11 seq 1 (follow_path) to E-3
+  176.8 pode2   INFO  SEGMENT_DONE: pode2-4 seq 4 (follow_path) to W_F
+  176.8 pode2   INFO  DOCK_FRONT: faces the marker at W_F, docks into W
+  178.8 pode2   INFO  DOCKED: at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+  178.8 pode2   INFO  ORDER_BOUND: O-002
+  183.3 pode3   INFO  ZONE_GRANTED: HALL to Q1
+  183.3 pode3   INFO  ORDER_UPDATED: pode3-11 update 1: base to Q1
+  184.8 pode2   INFO  ZONE_GRANTED: WORK_DOCK+HALL to O_IN
+  184.8 pode2   INFO  DOCK_QUEUED: OUTBOUND is busy, waits at O_IN
+  184.8 pode2   INFO  ORDER_SENT: pode2-15: base to O_IN, horizon to O_F
+  185.6 pode1   INFO  ZONE_GRANTED: EXPRESS+HALL+OUT_DOCK to O
+  185.6 pode1   INFO  ORDER_UPDATED: pode1-9 update 1: base to O_F
+  185.9 pode3   INFO  DOCK_QUEUED: WORK is busy, waits at E-3
+  187.1 pode2   INFO  SEGMENT_DONE: pode2-15 seq 1 (nav_goal) to M_E
+  187.4 pode3   INFO  ZONE_GRANTED: HALL+WORK_DOCK to W
+  187.4 pode3   INFO  ORDER_UPDATED: pode3-11 update 2: base to W_F
+  187.5 pode3   INFO  SEGMENT_DONE: pode3-11 seq 2 (nav_goal) to Q2
+  188.2 pode1   INFO  SEGMENT_DONE: pode1-9 seq 1 (follow_path) to O_X
+  190.2 pode3   INFO  SEGMENT_DONE: pode3-11 seq 3 (follow_path) to Q1
+  192.9 pode1   INFO  SEGMENT_DONE: pode1-9 seq 2 (follow_path) to O_F
+  192.9 pode1   INFO  DOCK_FRONT: faces the marker at O_F, docks into O
+  193.9 pode3   INFO  SEGMENT_DONE: pode3-11 seq 4 (follow_path) to W_F
+  193.9 pode3   INFO  DOCK_FRONT: faces the marker at W_F, docks into W
+  194.9 pode1   INFO  DOCKED: at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+  195.9 pode3   INFO  DOCKED: at WORK: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+  195.9 pode3   INFO  ORDER_BOUND: O-003
+  198.9 pode1   INFO  ZONE_GRANTED: OUT_DOCK+HALL to P-1
+  198.9 pode1   INFO  ORDER_SENT: pode1-22: base to E-1
+  199.3 pode2   INFO  SEGMENT_DONE: pode2-15 seq 2 (nav_goal) to O_IN
+  199.3 pode2   INFO  BASE_END_WAIT: stands at O_IN, the next stretch is not taken yet
+  201.9 pode3   INFO  LANE_DIRECTION_SET: EXPRESS from W_X
+  201.9 pode3   INFO  ZONE_GRANTED: WORK_DOCK+HALL+J_E+EXPRESS to O_X
+  201.9 pode3   INFO  DOCK_QUEUED: OUTBOUND is busy, waits at O_X
+  201.9 pode3   INFO  ORDER_SENT: pode3-23: base to O_X, horizon to O_F
+  202.0 pode1   INFO  SEGMENT_DONE: pode1-22 seq 1 (follow_path) to O_OUT
+  202.3 pode2   INFO  ZONE_GRANTED: HALL+OUT_DOCK to O
+  202.3 pode2   INFO  ORDER_UPDATED: pode2-15 update 1: base to O_F
+  205.5 pode2   INFO  SEGMENT_DONE: pode2-15 seq 3 (follow_path) to O_F
+  205.5 pode2   INFO  DOCK_FRONT: faces the marker at O_F, docks into O
+  207.3 pode1   INFO  SEGMENT_DONE: pode1-22 seq 2 (nav_goal) to E-1
+  207.3 pode1   INFO  DOCK_FRONT: faces the marker at E-1, docks into P-1
+  207.5 pode2   INFO  DOCKED: at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+  209.3 pode1   INFO  DOCKED: at P-1: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+  211.5 pode2   INFO  ZONE_GRANTED: OUT_DOCK+HALL to P-2
+  211.5 pode2   INFO  ORDER_SENT: pode2-28: base to E-2
+  213.7 pode2   INFO  SEGMENT_DONE: pode2-28 seq 1 (follow_path) to O_OUT
+  216.8 pode3   INFO  ZONE_GRANTED: EXPRESS+HALL+OUT_DOCK to O
+  216.8 pode3   INFO  ORDER_UPDATED: pode3-23 update 1: base to O_F
+  218.0 pode2   INFO  SEGMENT_DONE: pode2-28 seq 2 (nav_goal) to E-2
+  218.0 pode2   INFO  DOCK_FRONT: faces the marker at E-2, docks into P-2
+  219.5 pode3   INFO  SEGMENT_DONE: pode3-23 seq 1 (follow_path) to O_X
+  220.0 pode2   INFO  DOCKED: at P-2: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+  223.8 pode3   INFO  SEGMENT_DONE: pode3-23 seq 2 (follow_path) to O_F
+  223.8 pode3   INFO  DOCK_FRONT: faces the marker at O_F, docks into O
+  225.8 pode3   INFO  DOCKED: at OUTBOUND: x 0.4 cm, y 0.3 cm, yaw 0.5 deg
+  229.8 pode3   INFO  ZONE_GRANTED: OUT_DOCK+HALL to P-3
+  229.8 pode3   INFO  ORDER_SENT: pode3-33: base to E-3
