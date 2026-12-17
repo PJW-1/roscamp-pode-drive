@@ -12,7 +12,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy,
-  estopPanel, startRelease, estopReleaseRequest, releaseResultText, estopPressText, runModeNote, ESTOP_KEY } from "./state.js";
+  estopPanel, startRelease, estopReleaseRequest, releaseResultText, startEstopPress, finishEstopPress, estopPressView, runModeNote, ESTOP_KEY } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -58,6 +58,7 @@ function commandBox(key, target, status, head, card = null) {
       }
       box.append(row);
       if (v.note) box.append(h("div", "cmd-note", v.note));
+      for (const n of v.buttonNotes) box.append(h("div", "cmd-note", n));   // 꺼진 버튼의 까닭
     }
   }
   if (v.text !== null) {
@@ -923,12 +924,14 @@ function tripCardEl(c) {
 }
 
 // ---- 비상정지 (ES-05): 판단은 state.js(estopPanel 등), 여기는 그리기 ----
-let estopPress = null;   // 마지막 [비상정지] 누름 결과 {text, tone}
+// 누름 결과는 s.estopPress(state.js): 연타는 막지 않고 마지막 누름의 답만 그림, 정지 값이 바뀌면 지움
 async function onEstopClick() {
   if (!source) return;
-  const url = s.estopUrl;
+  s = startEstopPress(s);
+  const seq = s.estopPressSeq, url = s.estopUrl;
+  render();
   const res = url ? await source.postEstop(url) : { status: 0 };
-  estopPress = estopPressText(url, res.status);
+  s = finishEstopPress(s, seq, url, res.status);
   render();
 }
 async function onEstopReleaseClick() {
@@ -944,9 +947,10 @@ async function onEstopReleaseClick() {
   if (res.status === 202) setTimeout(() => checkCommand(ESTOP_KEY, requestId), COMMAND_WAIT_MS);
 }
 function renderEstop() {
-  $("estop-msg").hidden = !estopPress;
-  $("estop-msg").textContent = estopPress ? estopPress.text : "";
-  $("estop-msg").className = "mode " + (estopPress ? estopPress.tone : "");
+  const press = estopPressView(s);
+  $("estop-msg").hidden = !press;
+  $("estop-msg").textContent = press ? press.text : "";
+  $("estop-msg").className = "mode " + (press ? press.tone : "");
   const rel = releaseResultText(s);
   $("estop-release-msg").hidden = rel === null;
   $("estop-release-msg").textContent = rel || "";
@@ -1000,6 +1004,7 @@ function render() {
   for (const r of robotCards(s)) {
     const c = h("div", "robot " + r.tone);
     c.append(h("div", "r-bar"), h("div", "r-name", r.robotId), h("div", "r-state", r.text), h("div", "r-sub", r.sub));
+    if (r.note) c.append(h("div", "r-sub", r.note));   // 출고 팔 고장 안내(state.js robotCards)
     const fsm = (s.robots.find(x => x.robot_id === r.robotId) || {}).fsm_state;
     const cb2 = commandBox(r.robotId, "robot", fsm, `${r.kind === "POD" ? "Pode" : "팔"} ${r.robotId} · ${r.text}`,
       r.kind === "POD" ? { pode: r.robotId, zones: isolationZones(s, r.robotId) } : null);

@@ -255,6 +255,9 @@ function estopAdmin() {
     { ...robot("pode1", "ESTOP", "NONE", 86, 1.2, 0.8, t) },
     { ...robot("pode2", "ESTOP", "NONE", 92, 2.4, 0.8, "") },
     { ...robot("arm_left", "ESTOP", "NONE", 100, 0, 0, "", "ARM"), lock: true },
+    // 정지 신호보다 먼저 고장을 보고한 팔: 카드의 [장애 처리 완료]가 꺼진 까닭 · 출고 팔 고장 안내를 보임
+    { ...robot("arm_right", "ERROR", "ERROR", 100, 0, 0, "", "ARM"), lock: true },
+    { ...robot("arm_ship", "ERROR", "NONE", 100, 0, 0, "", "ARM"), lock: true },
   ];
   d.work_state = { system_mode: "NORMAL", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: true, close: null, switch: null,
     estop: { active: true, source: "ADMIN", stamp: { sec: 1795000000, nanosec: 0 } } };

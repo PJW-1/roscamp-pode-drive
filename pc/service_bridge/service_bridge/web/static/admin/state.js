@@ -26,10 +26,13 @@ export function initialState() {
     role: null, switch: null, switchError: "",
     // estop: work_state.estop 그대로({active: true|false|null, source, stamp}), 스냅샷 전 null. estopUrl: 비상정지 장치 주소 글.
     // estopNotice: 해제를 본 뒤 [작업 시작] 전까지 보이는 안내
-    estop: null, estopUrl: "", estopNotice: false };
+    // estopPress: 마지막 [비상정지] 누름 {seq, result({text, tone} · 답 전 null)}, 정지 값이 바뀌면 null.
+    // estopPressSeq: 누름 차례 번호(늘기만 함, 늦게 온 앞 누름의 답을 거름)
+    estop: null, estopUrl: "", estopNotice: false, estopPress: null, estopPressSeq: 0 };
 }
 
-// work_state 칸에서 비상정지 세 칸을 읽음. estop 칸이 없으면 지난 값(마감 · 전환 알림이 판을 "모름"으로 뒤집지 않음)
+// work_state 칸에서 비상정지 세 칸을 읽음. estop 칸이 없으면 지난 값(마감 · 전환 알림이 판을 "모름"으로 뒤집지 않음).
+// 정지 값이 바뀌면 누름 결과 글을 지우고, 낡은 해제 결과 칸도 지움(staleRelease)
 function estopOfMsg(s, ws, d, runMode) {
   const w = ws || {};
   const estop = Object.hasOwn(w, "estop") ? w.estop : s.estop;
@@ -38,7 +41,13 @@ function estopOfMsg(s, ws, d, runMode) {
   if (estop && estop.active === true) estopNotice = false;                              // 새 정지: 지난 해제 안내를 지움
   else if (s.estop && s.estop.active === true && estop && estop.active === false) estopNotice = true;   // 해제를 본 때만
   if (runMode === "RUN") estopNotice = false;
-  return { estop, estopUrl, estopNotice };
+  const estopPress = estopValueChanged(s.estop, estop) ? null : s.estopPress;
+  let commands = s.commands;
+  if (staleRelease(s.commands[ESTOP_KEY], s.estop, estop, runMode)) {
+    commands = { ...s.commands };
+    delete commands[ESTOP_KEY];
+  }
+  return { estop, estopUrl, estopNotice, estopPress, estopPressSeq: s.estopPressSeq, commands };
 }
 
 // work_state 칸에서 작업 모드 두 칸을 읽음. 칸이 없으면 지난 값
@@ -194,6 +203,7 @@ export function commandView(s, key, kind, status) {
     command: buttons.length ? buttons[0].command : null, label: buttons.length ? buttons[0].label : null,
     enabled: !(c && (c.phase === "sending" || c.phase === "waiting")),
     note: zones === null ? CONFIRM_CLEAR_UNKNOWN : null,
+    buttonNotes: [...new Set(buttons.map(b => b.note).filter(Boolean))],   // 꺼진 버튼의 까닭(같은 글은 하나)
     text: c ? (manualShipLine(s, c) || commandText(c)) : null,
   };
 }
@@ -903,12 +913,13 @@ function estopHead(e) {
 }
 
 // 로봇 한 줄의 글: 보고가 끊기면 끊김, 로봇이 정지를 보고했으면 정지, 그 밖은 보고 없음(카드의 robotWord와 다름)
-function estopRobotRow(r) {
+// 팔 짝의 락 안내는 정지가 확인됐을 때만(모름을 정지로 읽게 하지 않음)
+function estopRobotRow(r, active) {
   const base = r.fault === "COMM_LOST" ? { text: ESTOP_TEXT.robotLost, tone: "bad" }
     : r.fsm_state === "ESTOP" ? { ...FSM_TEXT.ESTOP } : { text: ESTOP_TEXT.notReported, tone: "bad" };
   const row = { robotId: r.robot_id, ...base };
   if (typeof r.lock === "boolean") row.lock = r.lock ? ESTOP_TEXT.lockOn : ESTOP_TEXT.lockOff;
-  if (r.robot_id === "arm_left" || r.robot_id === "arm_right") row.note = ESTOP_TEXT.armPair;
+  if (r.robot_id === "arm_left" || r.robot_id === "arm_right") { if (active) row.note = ESTOP_TEXT.armPair; }
   else if (r.robot_id === MANUAL_SHIP_ARM) row.note = ESTOP_TEXT.armShip;
   return row;
 }
@@ -923,11 +934,42 @@ export function estopPanel(s) {
   if (e.active !== true) release.note = ESTOP_TEXT.releaseUnknown;
   return {
     head: estopHead(e),
-    robots: s.robots.map(estopRobotRow),
+    robots: s.robots.map(r => estopRobotRow(r, e.active === true)),
     robotsNote: ESTOP_TEXT.robotsCaveat,
     trips: Object.values(columns(s)).flat().filter(card => card.status === "HELD" && card.holdReason === "ESTOP"),
     release,
   };
+}
+
+// 정지 값이 바뀌었나: active나 stamp가 다름(스냅샷 전 → 첫 값도 바뀜). 같은 값의 다른 객체는 같음
+const estopValueKey = (e) => (e ? `${e.active}|${e.stamp ? `${e.stamp.sec}.${e.stamp.nanosec}` : ""}` : "");
+export function estopValueChanged(a, b) {
+  return estopValueKey(a) !== estopValueKey(b);
+}
+
+// 끝난 해제 결과 칸이 낡았나: 해제(또는 모름)를 본 뒤 그 해제와 다른 새 정지가 옴, 또는 정지 없이 [작업 시작]으로
+// 평소로 돌아감. 정지 → 바로 다른 정지(해제가 새 정지 때문에 거절됨)와 해제 값 뒤에 온 거절 글은 남김
+const RELEASE_ENDED = ["done", "rejected", "unknown", "error"];
+function staleRelease(c, prev, next, runMode) {
+  if (!c || !RELEASE_ENDED.includes(c.phase)) return false;
+  const active = !!next && next.active === true;
+  if (runMode === "RUN" && !active) return true;
+  return active && !sameStamp(next.stamp, c.stamp) && !(prev && prev.active === true);
+}
+
+// [비상정지] 누름 시작: 차례 번호를 올리고 지난 결과 글을 지움
+export function startEstopPress(s) {
+  const seq = s.estopPressSeq + 1;
+  return { ...s, estopPressSeq: seq, estopPress: { seq, result: null } };
+}
+// 누름 답: 마지막 누름의 답만 씀. 뒤 누름이 있었거나 그 사이 정지 값이 바뀌어 지웠으면 버림
+export function finishEstopPress(s, seq, url, status) {
+  if (!s.estopPress || s.estopPress.seq !== seq) return s;
+  return { ...s, estopPress: { seq, result: estopPressText(url, status) } };
+}
+// 머리 줄에 그릴 누름 결과 {text, tone}, 없으면 null
+export function estopPressView(s) {
+  return s.estopPress ? s.estopPress.result : null;
 }
 
 // 해제 명령을 보내는 중으로 바꿈. 칸에 그때의 정지 값(stamp)을 적어 둠(나중에 새 정지인지 가림)
