@@ -50,6 +50,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
                                   "clean_edge_corner_radius_m", "dock_exit_replan",
+                                  # 금지 구역 안에서 막히면 되돌아 나오기(12-17): 없으면 끔
+                                  "keepout_backout",
                                   # clean_avoid(12-13): 실물 파일(fleet_params_real.yaml)에는 없어도 끔으로 읽힌다
                                   "clean_avoid", "clean_avoid_look_m", "clean_avoid_margin_m",
                                   "clean_avoid_map_age_s", "clean_avoid_costmap_topic",
@@ -69,9 +71,14 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_avoid_remember",
                                   # 앞 막힘 검사의 빈틈 메우기 네 스위치(12-17): 없으면 끔
                                   "clean_avoid_near_shelf", "clean_avoid_edge",
+                                  # 소리 없는 멈춤 두 스위치(12-17): 없으면 끔
+                                  "clean_private_leave", "clean_private_goal_m",
                                   "clean_avoid_hold", "clean_avoid_sweep",
                                   # 청소 로봇 집 칸 마커 도킹(12-14, 팀 dee75d3b0): 없으면 끔
                                   "clean_home_dock",
+                                  # 넓은 곳 나눠 쓰기(12-13): 없으면 끔
+                                  "clean_share", "clean_share_width_m", "clean_share_band_m",
+                                  "clean_share_ahead_m",
                                   # ETA 프로필 이름(12-11): 없으면 rpp
                                   "eta_profile"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
@@ -219,7 +226,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 멀리 있는 주인도 줄 앞에서 기다린다(12-14)
                                         "clean_wait_near_m",
                                         # 0이면 운반 로봇이 언제 오든 비킨다(12-16)
-                                        "clean_yield_eta_s"})
+                                        "clean_yield_eta_s",
+                                        # 0이면 설 자리를 옮기지 않는다(12-17)
+                                        "clean_private_goal_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

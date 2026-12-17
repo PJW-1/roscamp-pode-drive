@@ -1,0 +1,6 @@
+switch,seed,strip_s,backs,back_gap_m,nav_from_keepout,contact,guard_stops,violations,isolated,orders,done,t_s
+main,1,10.2,0,,0,0,0,0,0,3/3,1,222.3
+main,2,10.2,0,,0,0,0,0,0,3/3,1,229.9
+main,3,10.1,0,,0,0,0,0,0,3/3,1,222.6
+main,4,10.0,0,,0,0,0,0,0,3/3,1,218.7
+main,5,10.2,0,,0,0,0,0,0,3/3,1,228.1

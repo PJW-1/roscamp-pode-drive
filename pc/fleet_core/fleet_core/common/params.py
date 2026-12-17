@@ -23,19 +23,20 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_hold_eta", "clean_hold_eta_s",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
-                       "clean_edge_corner_radius_m", "dock_exit_replan", "clean_avoid",
+                       "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_known_m",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
                        "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
-                       *CLEAN_AVOID_MORE,
+                       *CLEAN_AVOID_MORE, "clean_private_leave", "clean_private_goal_m",
+                       "clean_share", "clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m",
                        "eta_profile"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
-                            "clean_wait_near_m", "clean_yield_eta_s"})
+                            "clean_wait_near_m", "clean_yield_eta_s", "clean_private_goal_m"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -146,6 +147,8 @@ class FleetParams:
     # 도크 출구 계획 실패(12-13): 도크 노드 위에서 계획기 출구 다리가 막히면 그 로봇에게 그 다리만 닫고
     # 표시 · 물러나기 · CheckClear 없이 다른 길로. 기록 호환: 끔
     dock_exit_replan: bool = False
+    # 도크로 들어가는 정해진 길에서 막힌 자리가 Nav2 금지 구역 안이면 다른 길 전에 입구까지 되돌아 나온다(D44). 기록 호환: 끔
+    keepout_backout: bool = False
     report_max_in_flight: int = 4
     report_retry_max_s: float = 10.0
     clean_reach_m: float = 0.18
@@ -184,6 +187,13 @@ class FleetParams:
     clean_wait_run_mode: bool = False
     # 켜면 주문판에 첫 주문이 보이기 전에는 바퀴를 시작하지 않는다
     clean_wait_first_order: bool = False
+    # 켜면 넓은 곳 줄에서 청소 로봇이 앞 띠만 쥐고 운반 로봇은 그 옆으로 지나간다(clean_share). 기본 끔(키 없는 옛 파일도).
+    # 넓은 곳: 줄 다리 모든 점의 빈 폭(벽 · 진열대 · keepout · 공유 아닌 구역까지) >= width.
+    # 앞 띠: 줄 위 band 폭, 지금 자리부터 ahead 길이. 설계 docs/clean_share_design_2026-12-13.md
+    clean_share: bool = False
+    clean_share_width_m: float = 0.45
+    clean_share_band_m: float = 0.20
+    clean_share_ahead_m: float = 0.30
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0
     bridge_retry_first_s: float = 1.0
@@ -251,6 +261,12 @@ class FleetParams:
     clean_avoid_edge: bool = False  # 켜면 가장자리 다리도 줄 다리처럼 앞을 보고, 물체가 있으면 물러났다가 한 번만 더 간다
     clean_avoid_hold: bool = False  # 켜면 다른 로봇 곁(near_m)의 경계 밖에서 안으로 옮겨 찍힌 물체 칸도 이어 쥔다
     clean_avoid_sweep: bool = False  # 켜면 비키기 다리에서 검사 자리 사이에 쓸린 몸까지 본다
+    # 공유 구역이 아닌 지점(W · W_X · O · O_X) 둘레 clean_reach_m 안에 선 청소 로봇이 소리 없이 멈추는 것을 막는다
+    # 켜면 다리가 출발 자리보다 다가가지 않는 그런 지점은 쥘 목록에서 뺀다. 기본 끔
+    clean_private_leave: bool = False
+    # 청소 로봇이 설 자리(줄의 시작과 끝, 비켜 설 자리)를 그런 지점에서 이 거리(m)보다 멀리 둔다.
+    # 줄은 그 안에 드는 부분을 뺀다(격자 한 칸도 안 남는 줄은 그대로 둔다). 0이면 끔(기본), 아니면 clean_reach_m 이상
+    clean_private_goal_m: float = 0.0
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE
 
@@ -289,10 +305,20 @@ class FleetParams:
         if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
                 or late < 0):
             raise ValueError(f"clean_yield_eta_s must be a finite number >= 0 (0 = off), got {late!r}")
+        far, reach = self.clean_private_goal_m, self.clean_reach_m
+        if isinstance(far, bool) or not isinstance(far, (int, float)) or not _finite(far) or far < 0:
+            raise ValueError(f"clean_private_goal_m must be a finite number >= 0 (0 = off), got {far!r}")
+        if far and isinstance(reach, (int, float)) and not isinstance(reach, bool) and far < reach:
+            raise ValueError(f"clean_private_goal_m must be 0 (off) or >= clean_reach_m {reach!r}, got {far!r}")
         near = self.clean_wait_near_m
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):
             raise ValueError(f"clean_wait_near_m must be a finite number >= 0 (0 = off), got {near!r}")
+        for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m"):
+            value = getattr(self, name)
+            if (isinstance(value, (int, float)) and not isinstance(value, bool)
+                    and not (_finite(value) and value > 0)):
+                raise ValueError(f"{name} must be a finite number above 0, got {value!r}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
         for name in ("clean_hold_check", "clean_base_check"):
