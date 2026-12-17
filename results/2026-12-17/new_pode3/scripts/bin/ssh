@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# 새 pode3(192.168.0.11)만 로봇 쪽 HOME을 ~/$IFP_DIR(기본 ifp_1217)로 바꿔, 팀원이 쓰는 ~/nav2fleet_ws · ~/nav2fleet_real을 건드리지 않는다.
+# 키트의 ssh · rsync가 이 파일을 거치게 PATH 앞에 둔다. 다른 로봇은 그대로 넘긴다
+dir=${IFP_DIR:-ifp_1217}
+case $dir in ifp_*) ;; *) echo "IFP_DIR must start with ifp_" >&2; exit 2 ;; esac
+out=(); hit=
+for a; do
+  if [ "$hit" = 1 ]; then out+=("export HOME=\"/home/pinky/$dir\";" "$a"); hit=2; continue; fi
+  out+=("$a"); case $a in 192.168.0.11|*@192.168.0.11) hit=${hit:-1} ;; esac
+done
+exec /usr/bin/ssh "${out[@]}"

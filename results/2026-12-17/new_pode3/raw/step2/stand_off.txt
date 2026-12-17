@@ -1,0 +1,36 @@
+## off 15:39:37
+make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 10714), log /home/pinky/ifp_1217_avoid/nav2fleet_real/logs/launch_153941.log
+waiting for Nav2 (up to 45 s; Ctrl+C only stops this wait, not the robot)...
+  [26 s] Nav2 is active
+NOT READY after 45 s (Nav2 1, start pose no); still running, see /home/pinky/ifp_1217_avoid/nav2fleet_real/logs/launch_153941.log
+board 86.1 %  temp 80.8~83.3 C  throttled=0x80008  frequency(48)=1775460992  load 9.86  (45 s)
+ 102.4  component_container_isolated
+  83.6  lidar_avoidance
+  38.6  pode_fsm_node
+  28.0  bringup
+  17.8  drive_selector
+  15.9  joint_state_publisher
+  15.2  sllidar_node
+  10.1  kernel
+   9.7  lidar_filtered_pub.py
+   8.5  cmd_watchdog.py
+   4.0  robot_state_publisher
+   3.0  plymouthd
+   2.1  ros2
+   0.6  gnome-shell
+   0.4  plan_keep
+   0.4  battery_publisher
+   0.3  45
+Hz: avoidance/candidate 2.3, cmd_vel 20.0, cmd_vel_avoid 12.4, odom 30.1, scan 10.0, scan_filtered 10.0, state 5.0, tf 66.5
+moving messages (should be empty): {'odom': 50} | empty tf: 224
+cmd_vel publishers: ['cmd_watchdog', 'drive_selector']
+state: {'state': 'LOCALIZING', 'detail': 'START_POSE_SUSPECT score=0.19<0.60 at (0.64, 0.10, 90 deg)', 'mode': 'UNKNOWN'}
+nodes: amcl battery_publisher behavior_server bt_navigator bt_navigator_navigate_to_pose_rclcpp_node controller_server costmap_filter_info_server drive_selector global_costmap joint_state_publisher keepout_mask_server lidar_avoidance lidar_filter lifecycle_manager_keepout lifecycle_manager_localization lifecycle_manager_navigation local_costmap map_server map_server_fine nav2_container pinky_bringup plan_keep planner_server pode_fsm pode_fsm_actions pode_fsm_inputs robot_state_publisher sllidar_node transform_listener_impl_ffff580021e0 transform_listener_impl_ffff580022b0
+log /home/pinky/ifp_1217_avoid/nav2fleet_real/logs/launch_153941.log 416800 B
+died: 0  error: 0  MAP UNAVAILABLE: 1
+[lidar_avoidance-11] [INFO] [1797489718.225332984] [pode3.lidar_avoidance]: [AVOID TIMING] {"window_s": 5.0, "calls": 83, "scans": 48, "map_unavailable": 0, "scan_age_s": {"median": 0.166, "max": 0.231}, "prep_s": {"median": 0.002, "max": 0.017}, "tf_wait_s": {"median": 0.0, "max": 0.001}, "classify_s": {"median": 0.025, "max": 0.114}}
+[lidar_avoidance-11] [INFO] [1797489723.212258291] [pode3.lidar_avoidance]: [AVOID TIMING] {"window_s": 5.0, "calls": 75, "scans": 46, "map_unavailable": 0, "scan_age_s": {"median": 0.158, "max": 0.235}, "prep_s": {"median": 0.002, "max": 0.031}, "tf_wait_s": {"median": 0.0, "max": 0.006}, "classify_s": {"median": 0.026, "max": 0.125}}
+killed after 20 s: 10780 /usr/bin/python3 /opt/ros/jazzy/lib/joint_state_publisher/joint_state_publisher --ros-args -r __node:=joint_state_publisher -r __ns:=/pode3 --params-file /tmp/launch_params_71xznrbp -r /tf:=tf -;10785 python3 /home/pinky/ifp_1217_avoid/nav2fleet_real/cmd_watchdog.py /pode3/cmd_vel;
+stopped

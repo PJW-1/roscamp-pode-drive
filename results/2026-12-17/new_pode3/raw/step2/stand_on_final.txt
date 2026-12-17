@@ -1,0 +1,36 @@
+## on 15:54:58
+started (speed 0.12 m/s, group 15626), log /home/pinky/ifp_1217_avoid/nav2fleet_real/logs/launch_155503.log
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+bringup joint_states moved to an unused name (no empty tf)
+cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true avoid_core:=3
+waiting for Nav2 (up to 90 s; Ctrl+C only stops this wait, not the robot)...
+  [25 s] Nav2 is active
+  [28 s] start pose trusted: score 0.90 over 40 beams at (0.12, 0.10, 90 deg)
+READY: pode is up (28 s). Start the PC fleet now.
+board 60.3 %  temp 73.0~74.0 C  throttled=0x80000  frequency(48)=1800457088  load 5.83  (45 s)
+  66.2  lidar_avoidance
+  45.5  component_container_isolated
+  27.3  bringup
+  26.7  sllidar_node
+  20.4  drive_selector
+  19.5  pode_fsm_node
+  10.2  lidar_filtered_pub.py
+  10.1  kernel
+   3.6  ros2
+   3.3  plymouthd
+   1.6  cmd_watchdog
+   0.7  plan_keep
+   0.4  gnome-shell
+   0.4  battery_publisher
+   0.2  45
+   0.2  robot_state_publisher
+   0.2  systemd-oomd
+Hz: avoidance/candidate 4.2, cmd_vel 19.9, cmd_vel_avoid 20.0, odom 29.9, scan 10.0, scan_filtered 9.9, state 4.9, tf 39.4
+moving messages (should be empty): {} | empty tf: 0
+cmd_vel publishers: ['cmd_watchdog', 'drive_selector']
+state: {'state': 'IDLE', 'detail': '', 'mode': 'UNKNOWN'}
+nodes: amcl battery_publisher behavior_server bt_navigator bt_navigator_navigate_to_pose_rclcpp_node controller_server costmap_filter_info_server drive_selector global_costmap keepout_mask_server lidar_avoidance lidar_filter lifecycle_manager_keepout lifecycle_manager_localization lifecycle_manager_navigation local_costmap map_server map_server_fine nav2_container pinky_bringup plan_keep planner_server pode_fsm pode_fsm_actions pode_fsm_inputs pose_relay robot_state_publisher sllidar_node transform_listener_impl_aaaadba22ec0 transform_listener_impl_ffff5c0022b0
+log /home/pinky/ifp_1217_avoid/nav2fleet_real/logs/launch_155503.log 301388 B
+died: 0  error: 0  MAP UNAVAILABLE: 1
+avoid calls/s 20.0 scans/s 10.1 classify median 0.017 s worst window 0.021 s (n=12)
+stopped

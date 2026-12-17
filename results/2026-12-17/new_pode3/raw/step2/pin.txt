@@ -1,0 +1,10 @@
+  [33 s] start pose trusted: score 0.91 over 45 beams at (0.15, 0.10, 90 deg)
+READY: pode is up (33 s). Start the PC fleet now.
+pid 14181
+[켬, 그대로] avoid cpu 104.8 %  board 65 %  threads: 14181:87 14377:1 14400:6 14401:6 14402:6 
+   calls/s 1.4 scans/s 1.2 classify median 0.138 worst 0.451 (n=5)
+[켬, 회피 노드만 3번 코어에 묶음] avoid cpu 66.09 %  board 60 %  threads: 14181:28 14377:1 14400:11 14401:14 14402:12 
+   calls/s 19.9 scans/s 10.1 classify median 0.005 worst 0.007 (n=5)
+[켬, 다시 풂] avoid cpu 101.1 %  board 68 %  threads: 14181:79 14377:1 14400:7 14401:8 14402:7 
+   calls/s 3.5 scans/s 2.6 classify median 0.049 worst 0.964 (n=5)
+stopped

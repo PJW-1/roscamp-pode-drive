@@ -1,0 +1,32 @@
+## on 15:35:21
+make_params: fixed-line check off
+started (speed 0.12 m/s, group 9653), log /home/pinky/ifp_1217_avoid/nav2fleet_real/logs/launch_153524.log
+no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+bringup joint_states moved to an unused name (no empty tf)
+cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true
+waiting for Nav2 (up to 120 s; Ctrl+C only stops this wait, not the robot)...
+  [26 s] Nav2 is active
+NOT READY after 120 s (Nav2 1, start pose no); still running, see /home/pinky/ifp_1217_avoid/nav2fleet_real/logs/launch_153524.log
+board 64.8 %  temp 79.4~80.3 C  throttled=0x80000  frequency(48)=1800457088  load 3.88  (45 s)
+ 104.3  lidar_avoidance
+  40.3  component_container_isolated
+  24.6  sllidar_node
+  23.9  bringup
+  20.1  pode_fsm_node
+  15.3  drive_selector
+   9.7  kernel
+   8.7  lidar_filtered_pub.py
+   3.3  plymouthd
+   1.8  ros2
+   1.4  cmd_watchdog
+   0.4  gnome-shell
+   0.4  plan_keep
+   0.3  battery_publisher
+   0.2  45
+   0.2  robot_state_publisher
+/opt/ros/jazzy/setup.bash: line 8: AMENT_TRACE_SETUP_FILES: unbound variable
+log /home/pinky/ifp_1217_avoid/nav2fleet_real/logs/launch_153524.log 534514 B
+died: 0  error: 0  MAP UNAVAILABLE: 5
+[lidar_avoidance-10] [INFO] [1797489511.948199520] [pode3.lidar_avoidance]: [AVOID TIMING] {"window_s": 6.0, "calls": 9, "scans": 9, "map_unavailable": 0, "scan_age_s": {"median": 0.19, "max": 0.245}, "prep_s": {"median": 0.002, "max": 0.003}, "tf_wait_s": {"median": 0.001, "max": 0.444}, "classify_s": {"median": 0.292, "max": 0.592}}
+[lidar_avoidance-10] [INFO] [1797489517.621191372] [pode3.lidar_avoidance]: [AVOID TIMING] {"window_s": 5.6, "calls": 15, "scans": 12, "map_unavailable": 0, "scan_age_s": {"median": 0.179, "max": 0.313}, "prep_s": {"median": 0.002, "max": 0.073}, "tf_wait_s": {"median": 0.0, "max": 0.323}, "classify_s": {"median": 0.164, "max": 0.732}}
+stopped
