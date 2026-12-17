@@ -12,7 +12,7 @@ from typing import Literal
 
 import anyio.from_thread
 import psycopg
-from fastapi import Depends, FastAPI, Header, Request, WebSocket
+from fastapi import Depends, FastAPI, Header, Query, Request, WebSocket
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -36,6 +36,7 @@ from service_bridge.core.intake import (account_exists, account_role, check_shap
 from service_bridge.core.mode_switch import MODES, ModeSwitcher, SwitchPorts
 from service_bridge.core.run_mode import INITIAL_VIEW, RUN_MODES, RunModeView, set_run_mode
 from service_bridge.core.stock import check_outbound, outbound, read_available
+from service_bridge.core.stock_ledger import LEDGER_LIMIT_DEFAULT, LEDGER_LIMIT_MAX, read_ledger
 from service_bridge.core.types import (OrderLine, OrderRequest, OutboundRequest, PlaceError,
                                        PlaceOk)
 from service_bridge.web.hub import Client, Hub
@@ -973,6 +974,23 @@ def create_app(db: DbHolder,
         # 반출 창이 다시 읽을 때. 화면 표시용이라 잠그지 않는다
         with _web_pool().connection() as conn:
             view = read_available(conn, product_id)
+        if view is None:
+            raise ApiError(PlaceError(404, "UNKNOWN_PRODUCT", "모르는 상품",
+                                      {"product_id": product_id}))
+        return view
+
+    @app.get("/api/admin/stock/ledger")
+    def get_stock_ledger(account_id: int, product_id: int, before: int | None = Query(default=None, ge=1),
+                         limit: int = Query(default=LEDGER_LIMIT_DEFAULT, ge=1, le=LEDGER_LIMIT_MAX)):
+        # 재고 이력 읽기(AW-07 5-1): 요청 하나는 묶음 하나(P7). 읽기만이라 잠그지 않는다
+        snap = db.current()
+        try:
+            with snap.bundle.web_pool.connection() as conn:
+                current_account(conn, account_id, ADMIN_ROLES)
+                view = read_ledger(conn, product_id, before, limit)
+        except BUSY_ERRORS:
+            raise ApiError(PlaceError(503, "BUSY", "잠시 뒤 다시 시도해 주세요"),
+                           {"Retry-After": "1"}) from None
         if view is None:
             raise ApiError(PlaceError(404, "UNKNOWN_PRODUCT", "모르는 상품",
                                       {"product_id": product_id}))

@@ -1,5 +1,5 @@
 // ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · postRunMode · getCommand ·
-//      postOutbound · getAvailable · postSystemMode · cancelSystemMode · postTest · getSnapshot · reloadSnapshot · close) ----
+//      postOutbound · getAvailable · getLedger · postSystemMode · cancelSystemMode · postTest · getSnapshot · reloadSnapshot · close) ----
 import { SCENES } from "./demo_scenes.js";
 
 const realClock = { setTimeout: (fn, ms) => setTimeout(fn, ms), now: () => Date.now() };
@@ -70,6 +70,10 @@ export function createDemo({ view, scene }, clock = realClock) {
     async getAvailable(productId) {
       if (!def.getAvailable) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
       return def.getAvailable(ctx, productId);
+    },
+    async getLedger(accountId, productId, before) {
+      if (!def.getLedger) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
+      return def.getLedger(ctx, accountId, productId, before);
     },
     async getCommand(requestId) {
       if (!def.getCommand) return { status: 404, body: { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null } };

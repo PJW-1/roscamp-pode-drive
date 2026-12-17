@@ -4,12 +4,12 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, outboundAllowed,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, ledgerHidden, ledgerNote, ledgerCells, ledgerReply, ledgerVisible, confirmCountsOf, outboundAllowed,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   isolationZones, testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "../admin/state.js";
-import { alertTimeText, pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
+import { alertTimeText, LEDGER_TYPE_TEXT, LEDGER_REASON_TEXT, LEDGER_TEXT, pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
   SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
   CONFIRM_CLEAR_UNKNOWN, ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
@@ -1665,4 +1665,77 @@ test("close: outboundAllowed", () => {
   eq(outboundAllowed(st("COUNTING")), false);
   eq(outboundAllowed(st("CONFIRMED")), true);
   eq(outboundAllowed(st("CANCELLED")), true);
+});
+
+test("ledger: ledgerCells", () => {
+  const now = new Date(2026, 11, 16, 20, 0, 0);
+  const at = new Date(2026, 11, 16, 19, 24, 12).toISOString();
+  const row = (o) => ({ created_at: at, entry_type: "INBOUND", change_qty: 3, qty_after: 11, reason: null, note: null, actor: null, trip_id: null, close_id: null, ...o });
+  const c = ledgerCells(row({}), false, now);
+  eq(c.length, 8);
+  eq(c[0], alertTimeText(at, now));
+  eq(["INBOUND", "OUTBOUND", "SHIP", "CLOSE_ADJUST", "SPOT_ADJUST"].map(t => ledgerCells(row({ entry_type: t }), false, now)[1]),
+    ["입고", "반출", "주문 출고", "마감 조정", "수시 조정"]);
+  eq([3, -1, 0].map(d => ledgerCells(row({ change_qty: d }), false, now)[2]), ["+3", "−1", "0"]);
+  eq(c[3], "11"); eq(ledgerCells(row({}), true, now)[3], "가림");
+  const reason = (o) => ledgerCells(row(o), false, now)[4];
+  eq(reason({ reason: "OTHER", note: "상자 아래" }), "기타: 상자 아래");
+  eq(reason({ reason: "LOST" }), "분실");
+  eq(reason({ note: "모자람 1" }), "모자람 1");
+  eq(reason({}), "—"); eq(reason({ reason: "XYZ" }), "XYZ");
+  eq(ledgerCells(row({ entry_type: "SHIP", trip_id: "O-1-1" }), false, now).slice(5, 7), ["자동", "O-1-1"]);
+  eq(ledgerCells(row({ actor: "관리자" }), false, now).slice(5, 7), ["관리자", "—"]);
+  eq(ledgerCells(row({}), false, now)[5], "—");
+  eq([5, null].map(n => ledgerCells(row({ close_id: n }), false, now)[7]), ["마감 5", "—"]);
+});
+
+test("ledger: ledgerHidden", () => {
+  eq(ledgerHidden({ close: null }, true), false);
+  eq(ledgerHidden({ close: { phase: "COUNTING" } }, true), true);
+  eq(ledgerHidden({ close: { phase: "WAITING" } }, true), false);
+  eq(ledgerHidden({ close: null }, false), true);
+});
+
+test("ledger: ledgerReply 늦은 답 버림", () => {
+  const lg = { productId: "P1", seq: 2, items: [], nextBefore: null, error: "", loading: true };
+  const body = { items: [{ a: 1 }, { a: 2 }, { a: 3 }], next_before: "X" };
+  eq(ledgerReply(lg, 1, 200, body), lg);
+  const r = ledgerReply(lg, 2, 200, body);
+  eq(r.items.length, 3); eq(r.nextBefore, "X"); eq(r.loading, false);
+  const e = ledgerReply(lg, 2, 503, null);
+  eq(e.error, LEDGER_TEXT.failed);
+});
+
+test("ledger: ledgerVisible", () => {
+  eq(["ADMIN", "DEV", null, "CUSTOMER"].map(role => ledgerVisible({ role })), [true, true, false, false]);
+});
+
+test("ledger: ledgerReply loading", () => {
+  const lg = { productId: "P1", seq: 1, items: [{ a: 1 }], nextBefore: "X", error: "", loading: true };
+  const f = ledgerReply(lg, 1, 503, null);
+  eq(f.loading, false); eq(f.items.length, 1); eq(f.error, LEDGER_TEXT.failed);
+  const ok2 = ledgerReply({ ...f, loading: true }, 1, 200, { items: [{ a: 2 }], next_before: null });
+  eq(ok2.error, ""); eq(ok2.items.length, 2); eq(ok2.nextBefore, null);
+});
+
+test("ledger: ledgerNote 우선순위", () => {
+  const L = (o) => ({ productId: "1", items: [], loading: false, error: "", ...o });
+  const run = { close: null }, cnt = { close: { phase: "COUNTING" } };
+  eq(ledgerNote(run, true, L({ error: "오류" }), true), "오류");
+  eq(ledgerNote(cnt, false, L({ error: "오류" }), true), "오류");
+  eq(ledgerNote(cnt, false, L({ items: [{}] }), true), "다시 연결되면 기록을 다시 읽습니다.");
+  eq(ledgerNote(cnt, true, L({ items: [{}] }), true), "실사 중에는 남은 수량을 가립니다.");
+  eq(ledgerNote(run, true, L({ items: [{}] }), true), "");
+  eq(ledgerNote(run, true, L(), true), "기록이 없습니다.");
+  eq(ledgerNote(run, true, L({ loading: true }), true), "");
+  eq(ledgerNote(run, true, L({ productId: null }), true), "");
+  // 읽는 도중 끊겨 줄이 비고 loading=false여도 "기록이 없습니다."가 아님
+  eq(ledgerNote(run, false, L(), true), "다시 연결되면 기록을 다시 읽습니다.");
+});
+
+test("ledger: 처음 열어 첫 상태를 받기 전에는 재연결 안내를 내지 않음", () => {
+  const L = (o) => ({ productId: "1", items: [], loading: false, error: "", ...o });
+  eq(ledgerNote({ close: null }, false, L(), false), "");
+  eq(ledgerNote({ close: null }, false, L({ loading: true }), false), "");
+  eq(ledgerNote({ close: null }, false, L({ error: "오류" }), false), "오류");   // 읽기 실패는 그대로 보임
 });

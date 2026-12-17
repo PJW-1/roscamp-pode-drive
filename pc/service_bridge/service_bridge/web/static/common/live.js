@@ -3,6 +3,13 @@ import { makeSeqFilter, backoffMs } from "./source.js";
 
 export function apiUrl(path) { return path; }
 
+// 시간 한도가 있는 GET: 서버가 답하지 않아도 ms 뒤에 실패(throw)로 끝남. 재고 이력 읽기가 씀
+// (답이 오지 않으면 [새로 고침] · [더 보기]가 잠긴 채 남는 것을 막음)
+export const LEDGER_TIMEOUT_MS = 10000;
+export function fetchLimited(url, ms) {
+  return fetch(url, { signal: AbortSignal.timeout(ms) });
+}
+
 // ---- WS 주소: https면 wss, 고객은 account_id를 붙임 ----
 export function wsUrl(loc, view, accountId) {
   const scheme = loc.protocol === "https:" ? "wss:" : "ws:";
@@ -169,6 +176,16 @@ export function createLive({ view, accountId }) {
     async getAvailable(productId) {
       try {
         const res = await fetch(apiUrl(`/api/admin/stock/available?product_id=${encodeURIComponent(productId)}`));
+        return { status: res.status, body: await readJson(res) };
+      } catch {
+        return { status: 0, body: null };
+      }
+    },
+    async getLedger(accountId, productId, before) {
+      try {
+        let q = `account_id=${encodeURIComponent(accountId)}&product_id=${encodeURIComponent(productId)}`;
+        if (before != null) q += `&before=${before}`;
+        const res = await fetchLimited(apiUrl(`/api/admin/stock/ledger?${q}`), LEDGER_TIMEOUT_MS);
         return { status: res.status, body: await readJson(res) };
       } catch {
         return { status: 0, body: null };
