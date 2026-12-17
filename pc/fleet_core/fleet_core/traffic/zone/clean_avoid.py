@@ -435,7 +435,7 @@ class CleanAvoid(CleanRemember):
     def _avoid_parked(self, other) -> list:
         """주차한 로봇에서 띄울 (점, 거리): 몸 자리와 쥔 지점. 칸 사이 선분이 검사 거리에 걸리지 않게 칸 반만큼 더 띄운다."""
         p, half = self.params, self._clean_plan.grid.res / 2
-        held = [n for n in self.site.nodes if self.grants.node_holder(n) == other.name]
+        held = [n for n in self.site.nodes if self.grants.node_holder(n) == other.name and not self._left_behind(n)]
         return [((other.x, other.y), p.clean_conflict_reach_m + half),
                 *((self.site.node_pose(n), p.clean_reach_m + half) for n in held)]
 

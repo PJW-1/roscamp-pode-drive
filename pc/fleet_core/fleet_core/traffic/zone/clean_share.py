@@ -260,7 +260,8 @@ class CleanShare:
             if holder == m.name:
                 continue
             if holder:
-                held.setdefault(holder, node)
+                if not self._left_behind(node):
+                    held.setdefault(holder, node)
             else:
                 free.append(node)
         if free and grants.force(m.name, [], free):
