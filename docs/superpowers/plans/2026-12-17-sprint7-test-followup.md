@@ -13,7 +13,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-17-sprint7-test-followup-design.md` 4판
 
-- **판** v0.3 · 2026-12-17(목) 밤. 설계 4판(P-5 신호 = 관리 명령 최종 `ACCEPTED`, 사용자 12-17)을 따름. v0.3: Codex 2차 리뷰 반영(맨 끝 표).
+- **판** v0.4 · 2026-12-18(금). v0.4: Task 7 Step 1 명령에 작업 공간 source 더함. 이전 v0.3 · 2026-12-17(목) 밤. 설계 4판(P-5 신호 = 관리 명령 최종 `ACCEPTED`, 사용자 12-17)을 따름. v0.3: Codex 2차 리뷰 반영(맨 끝 표).
 - **기준 코드** `origin/dev` `52511dc`(#86 병합 포함). 줄 번호는 모두 이 판에서 다시 읽었다. TT-120(비상정지 fleet, 로컬 `feat/e-stop-core-fleet`)은 아직 dev에 없다.
 - **경로 줄임:** `sb/` = `pc/service_bridge/service_bridge/`, `st/` = `sb/web/static/`, `t/` = `pc/service_bridge/test/`
 
@@ -450,7 +450,7 @@ def test_main_keep_run_prints_state_kept(..., capsys):              # "작업 �
 
 ### Task 7: 전체 확인
 
-- [ ] **Step 1: 브리지 pytest를 ROS를 켠 채 돌린다.** 저장소 루트에서 `source /opt/ros/jazzy/setup.bash && IFP_PG_DSN=service=ifp_test_admin "$PY" -m pytest pc/service_bridge/test -q`. 실패 0이어야 한다.
+- [ ] **Step 1: 브리지 pytest를 ROS를 켠 채 돌린다.** 저장소 루트에서 `source /opt/ros/jazzy/setup.bash && source ~/iponic_ws/install/setup.bash && IFP_PG_DSN=service=ifp_test_admin "$PY" -m pytest pc/service_bridge/test -q`. 실패 0이어야 한다.
 - [ ] **Step 2: ROS를 끈 셸에서 CI와 같게 돌린다.** ROS를 source하지 않은 새 셸의 저장소 루트에서 아래를 그대로 친다. CI(`.github/workflows/ci.yml:175`, [CI 안내](../../CI_안내.md))와 같은 `PYTHONPATH`이고, `IFP_PG_DSN`이 없으면 conftest가 import 확인 전에 끝난다. import 오류가 없어야 한다.
   `IFP_PG_DSN=service=ifp_test_admin PYTHONPATH=pc/fleet_core "$PY" -m pytest pc/service_bridge/test --collect-only -q`
 - [ ] **Step 3: 화면 시험을 돌린다.** `bash pc/service_bridge/service_bridge/web/static/test/run_headless.sh`의 실패가 0이어야 한다.
@@ -484,6 +484,7 @@ def test_main_keep_run_prints_state_kept(..., capsys):              # "작업 �
 
 | 판 | 내용 |
 |---|---|
+| v0.4 | Task 7 Step 1 명령에 `source ~/iponic_ws/install/setup.bash`를 더함. 빠지면 `test_board_trips_stub.py`가 모듈째 건너뛰어 수집이 "no tests collected"로 끝남(구현 중 확인) |
 | v0.3 | Codex 2차 리뷰. 기준 `52511dc`(#86 병합)에서 줄 번호를 다시 읽음. 늦음 타이머를 경로별 인자(표)와 `sendWithSlowMark`로, 5초 전 한 번 보냄 시험. 창 늦음 글은 요청 번호 · 단계 · `slow`(`dialogSlowText`), 가짜 시계 · 늦춘 `postTest`로 세 창 시험. 보류 재확인은 같은 창 · 같은 요청 번호일 때만 건너뜀(`reinstateSendBlocked`, `app.js` 더함). 비상정지 보류 갈래는 TT-120 병합 뒤 Step 6으로(설계 4-3 · 5-3). `test_hello`는 `dictConfig` 대신 `log_config=None` · 파일 출력 단언, 500 시험은 기존 API 의존 함수에 예외. 파일 핸들러 한 객체 공유. 모든 명령 루트 · `"$PY"` · 전체 경로 · `IFP_PG_DSN`(수집 명령 포함). 시험 주문 도구 주문 · 정지 둘 다 실패 출력. P-5 역방향 시험 · `row()` · `ms` 기본값. TT-92 절차 대상 · 대기 · 조회 키. 커밋 전 검토: `PY` 정의, Review Focus 4 · 5를 JS 시험 제목으로, Task 4 Files에 `abortResultText`, `logging_setup`은 `rclpy` 없음 · `_flush()` 도우미 설명 |
 | v0.2 (보탬) | 비상정지 Task 3(R2-09) 반영: [다시 투입] 막기에 비상정지 보류 포함 |
 | v0.2 | 커밋 전 검토: Review Focus 번호, 12-18 전 시점, 옛 키 시험 · `test_hello` · README · 실행 안내 판. Codex 리뷰: P-5 명령 · 대상 대조, 늦음 글을 확인 창에도, 로그 파일 열기 실패 · 500 줄, 시험 주문 도구 기존 시험 셋 · DB 오류 갈래, 수동 출고 절차(본문 복사 · 상품 한 종류), `confirm_clear:NOT_FOUND` 뺌, 창을 연 뒤 보류, 명령 위치 통일 |
