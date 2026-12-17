@@ -223,8 +223,12 @@ class Choice:
 
 
 def choose(kept, kept_goal, new, goal, grid, grid_old: bool, now_s: float,
-           rules: Rules = DEFAULT, blocked_cost: int = 99, timed=None) -> Choice:
+           rules: Rules = DEFAULT, blocked_cost: int = 99, timed=None,
+           hold_same: bool = False) -> Choice:
+    """hold_same: 같은 길도 다른 길처럼 본다(막힘 전용 계획기의 길을 평소 계획기의 비슷한 길로 덮지 않게)."""
     look, start = first_look(kept, kept_goal, new, goal, rules)
+    if hold_same and look == SAME:
+        look = OTHER
     if look not in (OFF, OTHER):
         return Choice(look, look, start, UNKNOWN, None)
     rest = kept[start:]

@@ -1,0 +1,43 @@
+# 서 있는 로봇 앞 주머니 장면(틈 20 cm · 주머니 25 cm, 기준 ../../README.md 2절). 12-15 장면(exp/zigzag-gz-2026-12-15 zigzag.yaml)에서
+# 카트와 캔만 옮겼다. 자리는 b_lattice/scripts/pocket.py obstacles(0.20, 0.25)와 같다. 출발 · 목표 · 판정 값은 그대로다.
+world: arena
+robot: pode1
+controllers: [FollowPathMPPI_G_settle_A3_e_f_g]
+repeats: 5
+leg_timeout_s: 90.0
+flake_s: 3.0
+settle_s: 2.0
+start: {x: 0.49, y: 0.625, yaw_deg: 110}  # O_IN
+goal: {x: 1.645, y: 0.55, yaw_deg: 0}  # M_E. 중앙 통로를 서 → 동으로 지난다
+park: {x: 5.0, y: 5.0}
+
+# 판정(gz_demo.yaml과 같은 값)
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.10
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band: [0.404, 0.754]
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+
+movers:
+  zz_cart:  # 남쪽으로 0.20 m가 남는다. 동쪽 면에서 서 있는 로봇 서쪽 면까지 0.25 m
+    shape: box
+    size: [0.14, 0.13, 0.20]
+    path: [[0.77, 0.669]]
+    speed: 0.0
+  zz_pode:  # 북쪽으로 0.20 m가 남는다
+    shape: box
+    size: [0.12, 0.112, 0.20]
+    path: [[1.15, 0.498]]
+    speed: 0.0
+  zz_cans:  # 서쪽 끝에서 서 있는 로봇 동쪽 면까지 0.25 m
+    shape: cylinder
+    size: [0.033, 0.25]
+    path: [[1.493, 0.701]]
+    speed: 0.0
+
+scenarios:
+  pocket: [zz_cart, zz_pode, zz_cans]

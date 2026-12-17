@@ -38,6 +38,8 @@ ARGS = {
     "fsm_follow_resend_max": ("", "pode_fsm follow_resend_max(다시 보내기 상한). 비면 pode_fsm 기본"),
     "fsm_loc_trust": ("", "pode_fsm loc_trust(시작 자리 확인 G11). 비면 pode_fsm 기본(true, 켬)"),
     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
+    "fsm_plan_fail_retry": ("", "pode_fsm plan_fail_retry(길 만들기 실패 재시도, 실물 PLAN_FAIL_RETRY)."
+                                " 비면 pode_fsm 기본(false, 끔)"),
     "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
     "sim_amcl": ("real", "AMCL 값: real(기본, 비어도)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
@@ -98,6 +100,12 @@ ARGS = {
     "cleaner_plan_keep": ("true", "false면 청소 로봇(cleaners)만 길 유지를 끈다(Nav2 기본 트리, pode_fsm은"
                                    " plan, 길 유지 노드 없음). 운반 로봇은 plan_keep을 따른다."
                                    " 기본 true: plan_keep 그대로(12-12 cartq: 다시 보낸 goal에 56 s 전 길)"),
+    # 실물 키트처럼 아래 셋과 fsm_plan_fail_retry는 운반 로봇(cleaners에 없는 로봇)만 받는다
+    "plan_keep_timed": ("false", "true면 길 유지의 시간 조건을 켠다(실물 KEEP_TIMED)"),
+    "lattice_on_block": ("false", "true면 길 유지가 막힘으로 길을 바꿀 때만 라티스로 다시 짠다"
+                                  "(실물 LATTICE_ON_BLOCK). plan_keep_timed와 함께만"),
+    "rpp_center": ("false", "true면 고정 경로 RPP가 좁은 통로에서 라이다로 잰 양쪽 벽 가운데로"
+                            " 달린다(실물 RPP_CENTER)"),
     "nav_rl": ("", "로봇마다 RL controller 둘을 더한다(비교용): FollowPathRL은 RotationShim으로"
                    " 감싼 정책, FollowPathRLAlone은 감싸지 않은 정책. rl과 rl_shim은 같은 설정"
                    " nav_overrides/follow_path_rl.yaml(정책 store_arena_4b), rl_acd3은 정책만"
@@ -109,6 +117,8 @@ ARGS = {
                        " 경로, 비교용). 비면 plan_keep에 따라 기본 트리나 길 유지 트리"),
     "nav_overrides": ("", "로봇마다 Nav2 설정 위에 깊이 덮을 yaml 파일(주행 값 비교용). 비면 없음."
                           " 충돌 검사와 속도 상한은 덮지 못한다"),
+    "cleaner_nav_overrides": ("true", "false면 nav_overrides를 청소 로봇(cleaners)에는 덮지 않는다"
+                                       "(실물 NAV_PLANNER는 운반 로봇만 받는다). 기본 true: 모든 로봇"),
     "nav_late": ("", "시험용 '로봇:초'(예 pode2:40). 그 로봇은 위치(AMCL)를 먼저 띄우고 controller·"
                      "planner·bt_navigator만 그만큼 늦게 켠다. 비면 없음"),
     "nav_map_variant": ("", "global costmap 지도 갈래(v7만): 비면 배치 기본(v7은 a1, 1 cm),"
@@ -427,10 +437,16 @@ def _start(context):
     bt_xml = bt_xml_of(value("nav_bt_xml"))
     if unkept and bt_xml:  # 같은 트리를 모든 로봇에 주므로 길 유지 트리면 청소 로봇이 계획 서버를 못 찾는다
         raise ValueError("cleaner_plan_keep:=false with nav_bt_xml: the given tree goes to the cleaner too; give one of them")
+    timed = flag(value("plan_keep_timed"), "plan_keep_timed")
+    lattice = flag(value("lattice_on_block"), "lattice_on_block")
+    center = flag(value("rpp_center"), "rpp_center")
+    if (timed and not keep) or (lattice and not timed):
+        raise ValueError("plan_keep_timed needs plan_keep, lattice_on_block needs plan_keep_timed")
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
                              value("battery_low_pct"))
     max_speed = launch_parts.speed_of(value("nav_max_speed"))
     nav_overrides = overrides_of(value("nav_overrides"))
+    over_cleaner = flag(value("cleaner_nav_overrides"), "cleaner_nav_overrides")
     rl = rl_overrides_of(value("nav_rl"))
     if rl is not None:
         # 사용자가 controller 목록을 주었으면 그 목록 뒤에 RL controller 둘만 더한다
@@ -441,12 +457,16 @@ def _start(context):
                 list(mine) + [name for name in ["FollowPathRL", "FollowPathRLAlone"]
                               if name not in mine])
         nav_overrides = launch_parts.merge(nav_overrides or {}, rl)
+    # 끄면 사용자 파일만 빼고 RL 설정은 청소 로봇도 그대로 받는다
+    cleaner_overrides = nav_overrides if over_cleaner else rl_overrides_of(value("nav_rl"))
     late = late_of(value("nav_late"), poses)
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)
     fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover")
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
+    retry = value("fsm_plan_fail_retry").strip()
+    drive_extra = {"plan_fail_retry": "true" if flag(retry, "fsm_plan_fail_retry") else "false"} if retry else {}
     amcl_offsets = amcl_offsets_of(value("amcl_start_offset"), robots)
     sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
@@ -466,7 +486,8 @@ def _start(context):
                                       nav_max_speed=max_speed, fixed_line_check=fixed_check,
                                       narrow_strips=strips,
                                       wall_band_m=float(value("wall_band_m")),
-                                      peer_layer=peers, nav_overrides=nav_overrides,
+                                      peer_layer=peers,
+                                      nav_overrides=cleaner_overrides if robot in cleaner_names else nav_overrides,
                                       avoidance_package=value("avoidance_package"),
                                       vision_stand_in=stand_in,
                                       plan_keep=keep and robot not in unkept, plan_keep_node=False,
@@ -476,7 +497,11 @@ def _start(context):
                                       lidar_noise=float(passing("lidar_noise")),
                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
                                                      if battery else ""),
-                                      follow_wall=robot in walls, fsm_extra=fsm_extra,
+                                      follow_wall=robot in walls,
+                                      fsm_extra=({**fsm_extra, **drive_extra}
+                                                 if robot not in cleaner_names else fsm_extra),
+                                      rpp_center=center and robot not in cleaner_names,
+                                      lattice_on_block=lattice and robot not in cleaner_names,
                                       amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl,
                                       goal_controller="" if robot in cleaner_names else goal_controller)
     if value("rviz") == "fleet":
@@ -491,6 +516,9 @@ def _start(context):
                                      "peer_lane_m": float(passing("peer_lane_m")),
                                      "plan_keep_nodes": keep,
                                      "plan_keep_skip": ",".join(r for r in robots if r in unkept),
+                                     "plan_keep_timed": timed,
+                                     "plan_keep_block_planner": launch_parts.LATTICE_ID if lattice else "",
+                                     "plan_keep_untimed": ",".join(r for r in robots if r in cleaner_names),
                                      "map_file": layout,
                                      **({} if scenario_seed is None
                                         else {"scenario_seed": scenario_seed})}]))

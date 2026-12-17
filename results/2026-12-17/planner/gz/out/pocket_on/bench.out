@@ -1,0 +1,15 @@
+[INFO] [1797498860.224428718] [nav_bench]: controller_server pid 1435198
+[INFO] [1797498860.447567478] [nav_bench]: spawn zz_cart: True
+[INFO] [1797498860.448326599] [nav_bench]: spawn zz_pode: True
+[INFO] [1797498860.448768046] [nav_bench]: spawn zz_cans: True
+[WARN] [1797498865.383824956] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1797498886.052681722] [nav_bench]: leg pocket_FollowPathMPPI_G_settle_A3_e_f_g_0.json: SUCCEEDED 20.2 s
+[WARN] [1797498911.702295924] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1797498939.233018421] [nav_bench]: leg pocket_FollowPathMPPI_G_settle_A3_e_f_g_1.json: SUCCEEDED 26.4 s
+[WARN] [1797498966.251576123] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1797498981.869923719] [nav_bench]: leg pocket_FollowPathMPPI_G_settle_A3_e_f_g_2.json: SUCCEEDED 15.1 s
+[WARN] [1797499006.319458696] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1797499032.906339563] [nav_bench]: leg pocket_FollowPathMPPI_G_settle_A3_e_f_g_3.json: SUCCEEDED 26.1 s
+[WARN] [1797499060.356572938] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1797499087.028352451] [nav_bench]: leg pocket_FollowPathMPPI_G_settle_A3_e_f_g_4.json: SUCCEEDED 26.2 s
+bench pocket: 5/5 repeats, 5 resets

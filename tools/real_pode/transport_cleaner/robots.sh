@@ -8,6 +8,7 @@
 #                         # NAV_CTL · NAV_PLANNER · LOCAL_INFLATION을 주면 운반 로봇 start.sh 명령 앞에 붙인다(청소 로봇은 CLEANER_NAV=1일 때만)
 #                         # 청소 로봇(CLEANER)은 길 유지(PLAN_KEEP)를 끈 채 켠다. CLEANER_PLAN_KEEP=1이면 켠 채(운반 로봇과 같게)
 #                         # KEEP_TIMED=1이면 길 유지 시간 조건을 켠다(NAV_CTL과 같은 로봇에 붙고, 길 유지를 끈 청소 로봇에는 붙이지 않는다)
+#                         # LATTICE_ON_BLOCK=1(막혔을 때만 라티스, KEEP_TIMED=1과 함께, 기본 끔)도 운반 로봇 start.sh에만 붙인다
 #                         # PLAN_FAIL_RETRY=1(길 만들기 실패 재시도, 기본 끔)도 운반 로봇 start.sh에만 붙인다
 #                         # KEEPOUT_ESCAPE=1(금지 구역 안에서 길 만들기, 기본 끔)도 운반 로봇 start.sh에만 붙인다
 #                         # AISLE_FIRST=1이면 운반 로봇 start.sh 명령 앞에 AISLE_FIRST=1을 붙인다(청소 로봇은 안 받음, 로봇 start.sh의 스위치)
@@ -99,6 +100,7 @@ nav_env() {
   NV= NVK=
   # AISLE_FIRST · PLAN_FAIL_RETRY는 운반 로봇만 받는다(CLEANER_NAV와 상관없음). 1일 때만 붙인다
   [ "$1" != "$CLEANER" ] && [ "${AISLE_FIRST:-}" = 1 ] && { NV+="AISLE_FIRST=1 "; NVK+=" AISLE_FIRST"; }
+  [ "$1" != "$CLEANER" ] && [ "${LATTICE_ON_BLOCK:-}" = 1 ] && { NV+="LATTICE_ON_BLOCK=1 "; NVK+=" LATTICE_ON_BLOCK"; }
   [ "$1" != "$CLEANER" ] && [ "${PLAN_FAIL_RETRY:-}" = 1 ] && { NV+="PLAN_FAIL_RETRY=1 "; NVK+=" PLAN_FAIL_RETRY"; }
   [ "$1" != "$CLEANER" ] && [ "${KEEPOUT_ESCAPE:-}" = 1 ] && { NV+="KEEPOUT_ESCAPE=1 "; NVK+=" KEEPOUT_ESCAPE"; }
   [ "$1" != "$CLEANER" ] && [ "${RPP_CENTER:-}" = 1 ] && { NV+="RPP_CENTER=1 "; NVK+=" RPP_CENTER"; }
@@ -280,6 +282,9 @@ case ${1:-} in
     case ${KEEP_TIMED-} in ''|0) KEEP_TIMED= ;; 1) ;; *) echo "bad KEEP_TIMED: use 1 (or unset/0)"; exit 2 ;; esac
     # AISLE_FIRST: 운반 로봇 start.sh의 통로 먼저 스위치(로봇 start.sh가 AISLE_FIRST=1|0을 받는다)
     case ${AISLE_FIRST-} in ''|0|1) ;; *) echo "bad AISLE_FIRST: use 0 or 1 (or unset)"; exit 2 ;; esac
+    case ${LATTICE_ON_BLOCK-} in ''|0|1) ;; *) echo "bad LATTICE_ON_BLOCK: use 0 or 1 (or unset)"; exit 2 ;; esac
+    [ "${LATTICE_ON_BLOCK:-}" != 1 ] || [ "${KEEP_TIMED:-}" = 1 ] \
+      || { echo "LATTICE_ON_BLOCK=1 needs KEEP_TIMED=1"; exit 2; }
     # PLAN_FAIL_RETRY: 운반 로봇 start.sh의 길 만들기 실패 재시도 스위치
     case ${PLAN_FAIL_RETRY-} in ''|0|1) ;; *) echo "bad PLAN_FAIL_RETRY: use 0 or 1 (or unset)"; exit 2 ;; esac
     case ${KEEPOUT_ESCAPE-} in ''|0|1) ;; *) echo "bad KEEPOUT_ESCAPE: use 0 or 1 (or unset)"; exit 2 ;; esac
@@ -351,7 +356,7 @@ PY
     echo "관제 params 확인: $PARAM_NOTE"
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
-      "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
+      "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 막혔을 때만 라티스 ${LATTICE_ON_BLOCK:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
       "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇)"
     [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
     echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0}"

@@ -71,6 +71,9 @@ class SimStandIn(Node):
         self.declare_parameter("peer_lane_m", 0.0)
         self.declare_parameter("plan_keep_nodes", False)  # main()이 읽는다
         self.declare_parameter("plan_keep_skip", "")  # 길 유지 노드를 두지 않을 로봇(쉼표)
+        self.declare_parameter("plan_keep_timed", False)  # 길 유지의 시간 조건
+        self.declare_parameter("plan_keep_block_planner", "")  # 막힘일 때만 부를 계획기
+        self.declare_parameter("plan_keep_untimed", "")  # 위 둘을 받지 않을 로봇(쉼표, 청소 로봇)
         if stub:  # 무엇보다 먼저: 격리된 Gazebo 실행 밖에서는 도크를 받지 않는다
             require_dock_stub_allowed(bool(self.get_parameter("use_sim_time").value),
                                       os.environ, rmw=rclpy.get_rmw_implementation_identifier(),
@@ -296,14 +299,22 @@ def peer_nodes(node) -> list:
 
 def plan_keep_nodes(node) -> list:
     """node의 plan_keep_nodes가 참이면 로봇마다의 길 유지 노드(pode_plan_keep), 아니면 빈 목록.
-    plan_keep_skip에 적은 로봇(길 유지를 끈 청소 로봇)은 뺀다."""
+    plan_keep_skip에 적은 로봇(길 유지를 끈 청소 로봇)은 뺀다.
+    시간 조건과 막힘 계획기는 plan_keep_untimed에 없는 로봇(운반 로봇)만 받는다(실물 키트와 같다)."""
     if not node.get_parameter("plan_keep_nodes").value:
         return []
     from pode_plan_keep.node import make_fleet
-    skip = set(filter(None, node.get_parameter("plan_keep_skip").value.split(",")))
+    def names(key):
+        return set(filter(None, node.get_parameter(key).value.split(",")))
+
+    skip, plain = names("plan_keep_skip"), names("plan_keep_untimed")
+    timed = node.get_parameter("plan_keep_timed").value
+    block = node.get_parameter("plan_keep_block_planner").value
     robots = [r for r in node.get_parameter("robots").value if r not in skip]
-    return make_fleet(robots, True,
-                      node.get_parameter("use_sim_time").value, node.context)
+    return [keeper for r in robots
+            for keeper in make_fleet([r], True, node.get_parameter("use_sim_time").value, node.context,
+                                     timed=timed and r not in plain,
+                                     block_planner="" if r in plain else block)]
 
 
 def main(args=None):
