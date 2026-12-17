@@ -217,7 +217,8 @@ def _need_launch():
 
 
 def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type="BatteryState",
-                 loc_trust="true", plan_keep="true", pose_relay="false", lean_timers="false"):
+                 loc_trust="true", plan_keep="true", pose_relay="false", lean_timers="false",
+                 **given_args):
     # _fsm()이 돌려주는 액션 목록(패키지 설치 없이: 경로 조회와 속도 읽기는 대역)
     _need_launch()
     import importlib.util
@@ -233,7 +234,7 @@ def _fsm_actions(dock_aside, follow_wall="false", battery_topic="", battery_type
         namespace="pode1", use_sim_time="false", heartbeat_timeout_s="1.5",
         horizon_cap_mps="", battery_topic=battery_topic, battery_type=battery_type,
         params_file="x", dock_aside=dock_aside, follow_wall=follow_wall, loc_trust=loc_trust,
-        plan_keep=plan_keep, pose_relay=pose_relay, lean_timers=lean_timers)
+        plan_keep=plan_keep, pose_relay=pose_relay, lean_timers=lean_timers, **given_args)
     if plan_keep is None:  # plan_keep을 선언하지 않은 launch(예: PROBE_LAUNCH)를 흉내 낸다
         ctx.launch_configurations.pop("plan_keep")
     for name, given in (("pose_relay", pose_relay), ("lean_timers", lean_timers)):
@@ -2281,6 +2282,34 @@ def test_no_motion_start_refuses_plan_fail_retry(tmp_path):
 def test_launch_plan_fail_retry_is_off_by_default():
     assert _declared_default("plan_fail_retry") == "false"
     assert {"pose_relay", "nav_lean"} <= set(_constant("NAV2_ARGS"))
+
+
+# ---- 마지막 자세 보내기: POSE_HOLD=1 -> hold_last_pose:=true (기본 끔, 청소 로봇도 받음) ----
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"POSE_HOLD": ""}, []), ({"POSE_HOLD": "0"}, []),
+    ({"POSE_HOLD": "1"}, ["hold_last_pose:=true"]),
+    ({"POSE_HOLD": "1", "CLEANER": "1"}, ["hold_last_pose:=true"])])
+def test_start_pose_hold(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("hold_last_pose:=")] == want
+
+
+def test_start_refuses_bad_pose_hold(tmp_path):
+    run, args = _start_args(tmp_path, {"POSE_HOLD": "yes"})
+    assert run.returncode == 2 and "bad POSE_HOLD" in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_pose_hold(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", POSE_HOLD="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take POSE_HOLD" in run.stdout
+
+
+def test_launch_pose_hold_is_off_by_default_and_reaches_the_fsm():
+    assert _declared_default("hold_last_pose") == "false"
+    assert _fsm_given()["hold_last_pose"] == "false"
+    assert _fsm_given(hold_last_pose="true")["hold_last_pose"] == "true"
 
 
 def _fsm_given(**kwargs):
