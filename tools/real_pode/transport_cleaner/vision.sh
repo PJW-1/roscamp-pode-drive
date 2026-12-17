@@ -53,7 +53,7 @@ for ns in "$@"; do
   port=$("$python" -c 'import sys; from pode_vision.calib import *; print(robot_port(pode_camera_table(load_robot_table(sys.argv[1])), sys.argv[2]))' "$robots_file" "$ns") || exit 1
   camera=true
   # 포트 하나에 받는 프로그램은 하나다. 도킹용으로 이미 받고 있으면 검출만 띄운다
-  [ -n "$(ss -uln "sport = :$port" | tail -n +2)" ] && { camera=false; echo "$ns: 포트 $port는 이미 받는 중이라 검출만 띄운다"; }
+  [ -n "$(ss -uln "sport = :$port" | tail -n +2)" ] && { camera=false; echo "$ns: 포트 $port는 이미 받는 중이라 검출만 띄운다. 따로 띄운 camera_rx면 영상이 절반쯤 빠질 수 있다(끄고 다시 시작하면 여기서 띄운다)"; }
   # 뒤에서 도는 명령은 SIGINT를 무시한 채 시작하므로 되돌려 준다(안 그러면 launch가 INT로 안 끝난다)
   env --default-signal=INT setsid ros2 launch pode_vision vision.launch.py robot:="$ns" robots_file:="$robots_file" \
     camera:=$camera detector:=true detector_python:="$python" &

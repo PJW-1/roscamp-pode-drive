@@ -379,6 +379,9 @@ for _ in $(seq 150); do [ "$(grep -c '^end' "$V")" = 3 ] && break; sleep 0.1; do
 check "관제가 끝나면 검출도 모두 끝난다" "$([ "$(grep -c '^end' "$V")" = 3 ] && echo 0 || echo 1)"
 rm -f "$V"; go plain VISION_LINK=1 VISION_PYTHON="$root/bin/vpy" FAKE_VPY_RC=1
 check "검출을 띄울 수 없으면 거절" "$(refused plain && [ ! -e "$V" ] && echo 0 || echo 1)"
+printf 'VISION_LINK=1\nVISION_PYTHON=%s\n' "$root/bin/vpy" > "$root/vision.conf"
+rm -f "$V"; go plain CONF="$root/vision.conf" HOME="$root" FAKE_FLEET_S=1
+check "설정 파일의 VISION_LINK · VISION_PYTHON을 쓴다(rc $rc)" "$(started && [ "$(grep -c "detector_python:=$root/bin/vpy" "$V")" = 3 ] && echo 0 || echo 1)"
 go plain VISION_LINK=1 VISION_PYTHON="$root/없음"
 check "YOLO 파이썬이 없으면 거절" "$(refused plain && grep -q 'YOLO 파이썬이 없다' <<< "$O" && echo 0 || echo 1)"
 go plain VISION_LINK=yes
