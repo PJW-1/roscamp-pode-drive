@@ -414,6 +414,7 @@ export const LEDGER_REASON_TEXT = {
 export const LEDGER_TEXT = {
   hidden: "가림", hiddenNote: "실사 중에는 남은 수량을 가립니다.", empty: "기록이 없습니다.",
   failed: "재고 이력을 불러오지 못했습니다. [새로 고침]을 누르세요.", auto: "자동", none: "—",
+  reconnecting: "다시 연결되면 기록을 다시 읽습니다.",
 };
 
 // ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----

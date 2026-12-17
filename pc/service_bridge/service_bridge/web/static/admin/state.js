@@ -1087,6 +1087,15 @@ export function ledgerHidden(s, fresh) {
   return !fresh || (!!s.close && s.close.phase === "COUNTING");
 }
 
+// 재고 이력 칸 안내 글. 우선순위: 오류 > 끊김 안내 > 실사 가림 안내 > (줄 없고 읽는 중 아님) 기록 없음 > ""
+export function ledgerNote(s, fresh, lg) {
+  if (lg.error) return lg.error;
+  if (!fresh) return LEDGER_TEXT.reconnecting;
+  if (lg.items.length && !!s.close && s.close.phase === "COUNTING") return LEDGER_TEXT.hiddenNote;
+  if (!lg.items.length && lg.productId !== null && !lg.loading) return LEDGER_TEXT.empty;
+  return "";
+}
+
 // 재고 이력 한 줄 → [시각, 종류, 변화량, 남은 수량, 사유, 처리자, 운반 건, 마감 번호]
 export function ledgerCells(item, hidden, now) {
   const d = item.change_qty;

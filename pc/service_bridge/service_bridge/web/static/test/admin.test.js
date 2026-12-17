@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, ledgerHidden, ledgerCells, ledgerReply, ledgerVisible, confirmCountsOf, outboundAllowed,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, ledgerHidden, ledgerNote, ledgerCells, ledgerReply, ledgerVisible, confirmCountsOf, outboundAllowed,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -1716,4 +1716,19 @@ test("ledger: ledgerReply loading", () => {
   eq(f.loading, false); eq(f.items.length, 1); eq(f.error, LEDGER_TEXT.failed);
   const ok2 = ledgerReply({ ...f, loading: true }, 1, 200, { items: [{ a: 2 }], next_before: null });
   eq(ok2.error, ""); eq(ok2.items.length, 2); eq(ok2.nextBefore, null);
+});
+
+test("ledger: ledgerNote 우선순위", () => {
+  const L = (o) => ({ productId: "1", items: [], loading: false, error: "", ...o });
+  const run = { close: null }, cnt = { close: { phase: "COUNTING" } };
+  eq(ledgerNote(run, true, L({ error: "오류" })), "오류");
+  eq(ledgerNote(cnt, false, L({ error: "오류" })), "오류");
+  eq(ledgerNote(cnt, false, L({ items: [{}] })), "다시 연결되면 기록을 다시 읽습니다.");
+  eq(ledgerNote(cnt, true, L({ items: [{}] })), "실사 중에는 남은 수량을 가립니다.");
+  eq(ledgerNote(run, true, L({ items: [{}] })), "");
+  eq(ledgerNote(run, true, L()), "기록이 없습니다.");
+  eq(ledgerNote(run, true, L({ loading: true })), "");
+  eq(ledgerNote(run, true, L({ productId: null })), "");
+  // 읽는 도중 끊겨 줄이 비고 loading=false여도 "기록이 없습니다."가 아님
+  eq(ledgerNote(run, false, L()), "다시 연결되면 기록을 다시 읽습니다.");
 });

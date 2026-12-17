@@ -8,7 +8,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   confirmOf, reinstateBlockedByHold, isolationZones, markMissingForm, manualShipForm, canSend, sendPayload,
   outboundToOpen, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
-  closeView, outboundAllowed, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, ledgerHidden, ledgerCells, ledgerReply, ledgerVisible, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
+  closeView, outboundAllowed, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, confirmAlertRows, closeAlertRowView, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, ledgerHidden, ledgerNote, ledgerCells, ledgerReply, ledgerVisible, CLOSE_REASONS, ALERT_RESOLUTIONS, CLOSE_START_CONFIRM,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy } from "./state.js";
@@ -26,6 +26,7 @@ let s = initialState();
 let gotState = false;
 // 재고 이력: fresh = 지금 연결에서 첫 스냅샷을 받았는가(연결이 끊기면 false)
 let fresh = false;
+let connOpen = false;   // 연결이 열려 있는 동안만 스냅샷이 fresh를 켬(끊긴 중 reloadSnapshot 제외)
 let lg = { productId: null, seq: 0, items: [], nextBefore: null, error: "", loading: false };
 let connText = "연결 중", connTone = "wait";
 let source = null;
@@ -918,10 +919,10 @@ function ledgerReload() {   // 첫 쪽부터 다시 읽기
 }
 function buildLedger() {
   const root = $("ledger-panel");
-  const bar = h("div", "row");
+  const bar = h("div", "ledger-bar");
   const pick = h("select"); pick.id = "ledger-pick";
   pick.onchange = () => { lg = { ...lg, productId: pick.value === "" ? null : pick.value }; ledgerReload(); };
-  const re = h("button", null, "새로 고침"); re.id = "ledger-reload"; re.onclick = ledgerReload;
+  const re = h("button", "cl-btn", "새로 고침"); re.id = "ledger-reload"; re.onclick = ledgerReload;
   bar.append(pick, re);
   const note = h("p", "cl-note"); note.id = "ledger-note";
   const table = h("table", "ob-table");
@@ -929,7 +930,7 @@ function buildLedger() {
   const head = h("thead"); head.append(tr);
   const body = h("tbody"); body.id = "ledger-rows";
   table.append(head, body);
-  const more = h("button", null, "더 보기"); more.id = "ledger-more";
+  const more = h("button", "cl-btn", "더 보기"); more.id = "ledger-more";
   more.onclick = () => { if (!lg.loading && lg.nextBefore != null) ledgerRead(lg.nextBefore); };
   root.append(bar, note, table, more);
 }
@@ -952,13 +953,12 @@ function renderLedger() {
   $("ledger-rows").replaceChildren(...lg.items.map(it => {
     const tr = h("tr"); tr.append(...ledgerCells(it, hidden, now).map(x => h("td", null, x))); return tr;
   }));
-  $("ledger-note").textContent = lg.error || (lg.items.length && hidden ? LEDGER_TEXT.hiddenNote
-    : (!lg.items.length && lg.productId !== null && !lg.loading ? LEDGER_TEXT.empty : ""));
+  $("ledger-note").textContent = ledgerNote(s, fresh, lg);
   $("ledger-more").hidden = lg.nextBefore == null;
   $("ledger-more").disabled = lg.loading;
   $("ledger-reload").disabled = lg.loading;
-  // 역할이 늦게 채워져 칸이 보이게 바뀐 순간: 상품이 골라져 있고 줄이 없으면 첫 쪽을 읽음
-  if (wasHidden && lg.productId !== null && !lg.items.length && !lg.loading) ledgerRead(null);
+  // 칸이 숨김 → 보임으로 바뀐 순간(역할이 늦게 채워지거나 되찾음): 상품이 골라져 있으면 첫 쪽부터 다시 읽음
+  if (wasHidden && lg.productId !== null && !lg.loading) ledgerReload();
 }
 
 // ---- 그리기 ----
@@ -1063,14 +1063,15 @@ function render() {
 
 // ---- 메시지 · 연결 상태 ----
 function onMessage(msg) {
-  const firstSnap = msg.type === "snapshot" && !fresh;
-  if (msg.type === "snapshot") { gotState = true; fresh = true; }
+  const firstSnap = msg.type === "snapshot" && connOpen && !fresh;
+  if (msg.type === "snapshot") { gotState = true; if (connOpen) fresh = true; }
   setState(applyMessage(s, msg));
   if (firstSnap && ledgerShown() && lg.productId !== null) ledgerReload();
   // 재연결 스냅샷 뒤: 타이머 없이 기다리던 항목은 바로 GET으로 확인
   if (msg.type === "snapshot") for (const c of commandsToCheck(s)) checkCommand(c.key, c.requestId);
 }
 function onState(st) {
+  connOpen = st === "open";
   if (st !== "open") { fresh = false; lg = { ...lg, seq: lg.seq + 1, loading: false }; }   // 진행 중 읽기 무효
   if (st === "open") { connText = "연결됨"; connTone = "ok"; readRole(); }
   else if (st === "reconnecting") { connText = "다시 연결 중"; connTone = "wait"; }
