@@ -52,6 +52,9 @@ LINE, DETOUR, BACK_NAV, YIELD = "line", "detour", "back_nav", "yield"
 SCAN_OFF = {"shelf": 0.04, "west": 0.05, "wall": 0.04, "keepout": 0.015}
 EDGE, EDGE_BACK = "edge", "edge_back"  # 가장자리 한 바퀴 단계·다리, 가장자리에서 물러나는 후진
 EDGE_OFF_M = 0.01  # 원 검사 거리보다 이만큼 넘게 벽에 붙어 있으면 가장자리 선 위로 본다
+# 받은 가장자리 다리 선에서 이만큼 안에 있어야 그 다리 위로 본다(따라가기 오차 여유). 다리로 가는 길이나 앞 다리의 끝점처럼
+# 벽 가까이지만 그 다리 선에서 먼 자리에서는 그 다리를 거꾸로 따라 후진하지 않는다(Codex 12-14)
+EDGE_TRAIL_NEAR_M = 0.03
 BACKUP = "clean_backup"  # 비키기 다리 가운데 후진으로 보내는 것의 목표 이름
 TUCK = "clean_tuck"  # 비키기 다리 가운데 통로 한쪽 면으로 붙어 서는 것의 목표 이름
 PROGRESS_M = 0.02  # BLOCKED 기다림 중 진행점이 이만큼 앞으로 가면 기다림을 끝낸다
@@ -171,11 +174,19 @@ class CleanJob:
 
 # ---- 청소 경로 자료: 단계 1의 커버리지 계획과 집 자리 고정 경로 ----
 class CleanPlan:
-    def __init__(self, site, edge_corner_radius_m: float = 0.0):
+    def __init__(self, site, edge_corner_radius_m: float = 0.0, edge_gap_m: float = 0.0,
+                 edge_end_in_m: float = 0.0):
         from fleet_core import coverage
         self.cov = coverage
-        plan = coverage.make_plan(site, coverage.Params(edge_corner_radius_m=edge_corner_radius_m))
+        # edge_gap_m 0이면 coverage 기본 틈(EDGE_GAP_M)
+        plan = coverage.make_plan(site, coverage.Params(
+            edge_corner_radius_m=edge_corner_radius_m,
+            edge_gap_m=edge_gap_m or coverage.EDGE_GAP_M,
+            edge_end_in_m=edge_end_in_m))
         self.params = plan.params
+        # on_edge의 바깥 벽 문턱: 틈을 넓히면 가장자리 선이 벽에서 그만큼 멀어지므로 같이 옮긴다(기본 틈이면 EDGE_OFF_M 그대로).
+        # 진열대 둘레는 가장자리 선이 따라가지 않으므로(edge_shelves 끔) 지금 문턱 그대로 둔다
+        self.edge_off = EDGE_OFF_M - (plan.params.edge_gap_m - coverage.EDGE_GAP_M)
         self.grid = plan.grid
         # 출발점에서 닿는 빈칸만 쓴다(진열대 모서리 옆에 홀로 남은 칸은 뺀다)
         self.free = coverage.reached(plan.grid.free, plan.grid.cell(plan.start))
@@ -259,8 +270,13 @@ class CleanPlan:
         return self.cov.edge_clear(self.grid, pts, self.params, self.followed)
 
     def on_edge(self, here) -> bool:
-        """원 검사 거리보다 EDGE_OFF_M 넘게 벽 쪽에 있다: 그 자리에서 돌거나 다시 잇지 않는다."""
-        return self.cov.segment_slack(self.grid, here, here) < -EDGE_OFF_M
+        """원 검사 거리보다 EDGE_OFF_M 넘게 벽 · 진열대 쪽에 있다: 그 자리에서 돌거나 다시 잇지 않는다.
+        기본 틈 3 cm면 벽에서 0.103 m 미만(가장자리 선 0.086 + 0.017). 틈을 넓히면 바깥 벽 문턱만 선과 같이 멀어진다."""
+        if self.cov.segment_slack(self.grid, here, here) < -EDGE_OFF_M:
+            return True
+        if self.params.edge_shelves:  # 진열대 둘레도 따라가는 계획이면 모든 문턱을 옮긴다(v7 기본은 끔)
+            return self.cov.segment_slack(self.grid, here, here) < -self.edge_off
+        return self.cov._wall(self.grid.box, here) - self.grid.solid_reach < -self.edge_off
 
     # ---- 지금 자리에서 빈칸마다 청소 격자 위로 가는 거리(칸 단위) ----
     def steps(self, here):
@@ -281,9 +297,9 @@ class CleanPlan:
         return float((hit & self.free).sum() / self.free.sum())
 
 
-def clean_jobs(site, robots, cleaners,
-               edge_corner_radius_m: float = 0.0,
-               private_goal_m: float = 0.0) -> tuple[dict, CleanPlan | None]:
+def clean_jobs(site, robots, cleaners, edge_corner_radius_m: float = 0.0,
+               private_goal_m: float = 0.0, edge_gap_m: float = 0.0,
+               edge_end_in_m: float = 0.0) -> tuple[dict, CleanPlan | None]:
     """역할 설정을 확인하고 청소 로봇마다 바퀴 기록을 만든다."""
     cleaners = list(dict.fromkeys(cleaners))
     unknown = [name for name in cleaners if name not in robots]
@@ -293,7 +309,7 @@ def clean_jobs(site, robots, cleaners,
         return {}, None
     if len(cleaners) > 1:
         raise ValueError(f"one cleaner only, got {cleaners}")
-    plan = CleanPlan(site, edge_corner_radius_m)
+    plan = CleanPlan(site, edge_corner_radius_m, edge_gap_m, edge_end_in_m)
     if plan.home not in site.parking:
         raise ValueError(f"the cleaner home {plan.home} is not a parking spot")
     if private_goal_m:
@@ -837,13 +853,13 @@ class Cleaning(CleanAvoid, CleanHold):
         self._event("INFO", "CLEAN_LINE_DEFERRED", f"edge {k} ({count}): {why}", m.name)
 
     def _clean_edge_off(self, m, job, now: float, why: str = "") -> bool:
-        """가장자리 선 위에 서 있으면 지나온 선을 따라 다리 시작(재연결 점)까지 후진을 보낸다(계획 6-1).
-        보냈거나 보내지 못해 서 있으면 True. 가장자리 위가 아니면 False."""
+        """받은 가장자리 다리 선 위(EDGE_TRAIL_NEAR_M 안, 벽 문턱 안)에 서 있으면 지나온 선을 따라 다리 시작(재연결 점)까지
+        후진을 보낸다(계획 6-1). 보냈거나 보내지 못해 서 있으면 True. 그 다리 위가 아니면 False."""
         trail = job.edge_trail
         here = (m.x, m.y)
         if trail is None:
             return False
-        if not self._clean_plan.on_edge(here):
+        if not self._clean_plan.on_edge(here) or _path_gap(here, trail) > EDGE_TRAIL_NEAR_M:
             job.edge_trail = None
             return False
         if job.goal_id is not None:

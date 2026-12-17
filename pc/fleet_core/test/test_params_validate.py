@@ -80,7 +80,11 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_share", "clean_share_width_m", "clean_share_band_m",
                                   "clean_share_ahead_m",
                                   # ETA 프로필 이름(12-11): 없으면 rpp
-                                  "eta_profile"})
+                                  "eta_profile",
+                                  # 가장자리 틈(12-14): 없으면 0(coverage 기본 3 cm)
+                                  "clean_edge_gap_m",
+                                  # 가장자리 다리 끝점 안쪽으로(12-17): 없으면 0(끔)
+                                  "clean_edge_end_in_m"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
 
 
@@ -139,6 +143,53 @@ def test_a_corner_radius_of_0_or_10_to_15_cm_loads(tmp_path, radius):
 def test_a_corner_radius_outside_10_to_15_cm_is_refused(tmp_path, radius):
     with pytest.raises(ValueError, match="clean_edge_corner_radius_m"):
         load_params(write(tmp_path, {**SHIPPED, "clean_edge_corner_radius_m": radius}))
+
+
+# ---- clean_edge_gap_m: 가장자리 선의 몸 옆-벽 틈(12-14 동쪽 끝 회전 고침)은 기본 0 = coverage 기본 3 cm ----
+def test_the_shipped_file_keeps_the_coverage_edge_gap():
+    assert SHIPPED["clean_edge_gap_m"] == 0
+    assert load_params().clean_edge_gap_m == 0
+    assert FIELDS["clean_edge_gap_m"].default == 0
+
+
+def test_an_old_file_without_the_edge_gap_reads_as_0(tmp_path):
+    assert load_params(write(tmp_path, without("clean_edge_gap_m"))).clean_edge_gap_m == 0
+
+
+@pytest.mark.parametrize("gap", [0, 0.0, 0.03, 0.045, 0.06])
+def test_an_edge_gap_of_0_or_3_to_6_cm_loads(tmp_path, gap):
+    params = load_params(write(tmp_path, {**SHIPPED, "clean_edge_gap_m": gap}))
+    assert params.clean_edge_gap_m == gap
+
+
+@pytest.mark.parametrize("gap", [0.01, 0.029, 0.061, 0.1, -0.045, True, float("nan"), float("inf")])
+def test_an_edge_gap_outside_3_to_6_cm_is_refused(tmp_path, gap):
+    with pytest.raises(ValueError, match="clean_edge_gap_m"):
+        load_params(write(tmp_path, {**SHIPPED, "clean_edge_gap_m": gap}))
+
+
+@pytest.mark.parametrize("gap", [0.02, 0.061, True, float("nan"), float("inf"), "0.045"])
+def test_replace_also_checks_the_edge_gap(gap):
+    with pytest.raises(ValueError, match="clean_edge_gap_m"):
+        replace(load_params(), clean_edge_gap_m=gap)
+
+
+# ---- clean_edge_end_in_m: 모서리 바로 뒤에서 끝나는 가장자리 다리의 끝점을 안쪽으로(12-17)는 기본 0 = 끔 ----
+def test_the_edge_end_shift_is_off_by_default(tmp_path):
+    assert SHIPPED["clean_edge_end_in_m"] == 0 and FIELDS["clean_edge_end_in_m"].default == 0
+    assert load_params(write(tmp_path, without("clean_edge_end_in_m"))).clean_edge_end_in_m == 0
+
+
+@pytest.mark.parametrize("end_in", [0, 0.025, 0.075, 0.1])
+def test_an_edge_end_shift_of_0_or_2_5_to_10_cm_loads(tmp_path, end_in):
+    params = load_params(write(tmp_path, {**SHIPPED, "clean_edge_end_in_m": end_in}))
+    assert params.clean_edge_end_in_m == end_in
+
+
+@pytest.mark.parametrize("end_in", [0.01, 0.11, -0.075, True, float("nan"), float("inf"), "0.075"])
+def test_a_wrong_edge_end_shift_is_refused(end_in):
+    with pytest.raises(ValueError, match="clean_edge_end_in_m"):
+        replace(load_params(), clean_edge_end_in_m=end_in)
 
 
 # ---- clean_max_laps: 기본 0(끝없이), 키 없는 옛 파일도 0 ----
@@ -228,7 +279,11 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 운반 로봇이 언제 오든 비킨다(12-16)
                                         "clean_yield_eta_s",
                                         # 0이면 설 자리를 옮기지 않는다(12-17)
-                                        "clean_private_goal_m"})
+                                        "clean_private_goal_m",
+                                        # 0이면 coverage 기본 틈 3 cm(12-14)
+                                        "clean_edge_gap_m",
+                                        # 0이면 가장자리 다리 끝점 그대로(12-17)
+                                        "clean_edge_end_in_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

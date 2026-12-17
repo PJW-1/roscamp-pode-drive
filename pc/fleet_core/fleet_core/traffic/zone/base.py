@@ -52,7 +52,9 @@ class ZoneBase:
         self._cleaners, self._clean_plan = clean_jobs(site, robots, cleaners,
                                                       getattr(params, "clean_edge_corner_radius_m",
                                                               0.0),
-                                                      getattr(params, "clean_private_goal_m", 0.0))
+                                                      getattr(params, "clean_private_goal_m", 0.0),
+                                                      getattr(params, "clean_edge_gap_m", 0.0),
+                                                      getattr(params, "clean_edge_end_in_m", 0.0))
         self.roles = {name: CLEANER if name in self._cleaners else TRANSPORT for name in robots}
         self._homes = frozenset(job.home for job in self._cleaners.values())
         self._work = next(s.id for s in site.stations.values() if s.action == FILL)

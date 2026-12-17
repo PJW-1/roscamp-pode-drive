@@ -21,6 +21,9 @@
 #   CLEAN_PRIVATE_LEAVE  비면 그대로. true 또는 false를 clean_private_leave에 쓴다
 #   CLEAN_PRIVATE_GOAL_M 비면 그대로. 0(끔) 또는 clean_reach_m 이상의 실수를 clean_private_goal_m에 쓴다
 #   CLEAN_SHARE     비면 그대로. true 또는 false를 clean_share에 쓴다
+#   CLEAN_EDGE_GAP_M    비면 그대로. 0 또는 0.03~0.06을 clean_edge_gap_m에 쓴다
+#   CLEAN_EDGE_END_IN_M 비면 그대로. 0 또는 0.025~0.10을 clean_edge_end_in_m에 쓴다
+#                   둘 다 0이 아니면 CLEAN_CORNER_R처럼 가장자리 바퀴가 있어야 한다
 #   CLEAN_WAIT_NEAR_M 비면 그대로. 주면 0 이상의 실수를 clean_wait_near_m에 쓴다(0=끔, 키가 없으면 거절)
 #   ETA_PROFILE     비면 그대로. rpp 또는 mppi를 eta_profile에 쓴다(키가 없으면 거절). 값이 비어 있는 프로필(mppi)은 load_params가 거절한다
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
@@ -29,7 +32,7 @@
 make_params() {
   local src=$1 out=$2 laps=${CLEAN_MAX_LAPS:-1} df=${DOCK_FRONT:-} mode=${DOCK_MODE:-wait} r=${CLEAN_CORNER_R:-}
   local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-} der=${DOCK_EXIT_REPLAN:-} ca=${CLEAN_AVOID:-} chd=${CLEAN_DOCK:-}
-  local wn=${CLEAN_WAIT_NEAR_M:-} pg=${CLEAN_PRIVATE_GOAL_M:-} ep=${ETA_PROFILE:-} sw sn sk sv
+  local wn=${CLEAN_WAIT_NEAR_M:-} pg=${CLEAN_PRIVATE_GOAL_M:-} ep=${ETA_PROFILE:-} sw sn sk sv lo hi
   PARAM_KEYS= DOCK_ARG= ARMS_ARG= PARAM_NOTE=
   [[ $laps =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_MAX_LAPS: $laps (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
   case $df in ''|false|true) ;; *) echo "bad DOCK_FRONT: use false or true (or unset)" >&2; return 2 ;; esac
@@ -129,6 +132,19 @@ make_params() {
       echo "CLEAN_CORNER_R=$r 거절: 가장자리 바퀴가 없으면(clean_edge_every 0) 원호는 효과가 없다. CLEAN_EDGE_EVERY=1과 함께 준다" >&2; return 2
     fi
   fi
+  for sw in "CLEAN_EDGE_GAP_M:clean_edge_gap_m:0.03:0.06" "CLEAN_EDGE_END_IN_M:clean_edge_end_in_m:0.025:0.10"; do
+    IFS=: read -r sn sk lo hi <<< "$sw"
+    sv=${!sn:-}
+    [ -n "$sv" ] || continue
+    grep -Eq "^$sk: *[0-9.]+( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
+    [[ $sv =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v x="$sv" -v a="$lo" -v b="$hi" 'BEGIN { exit !(x == 0 || (x >= a && x <= b)) }' \
+      || { echo "bad $sn: $sv (0 또는 $lo~$hi)" >&2; return 2; }
+    if awk -v x="$sv" 'BEGIN { exit !(x != 0) }' && [ "${edge:-0}" -eq 0 ]; then
+      echo "$sn=$sv 거절: 가장자리 바퀴가 없으면(clean_edge_every 0) 효과가 없다. CLEAN_EDGE_EVERY=1과 함께 준다" >&2; return 2
+    fi
+    sedargs+=(-e "s/^$sk: *[0-9.]+( |\$)/$sk: $sv\\1/")
+    PARAM_KEYS+=" $sk=$sv"
+  done
   if [ -n "$arms" ]; then
     if [ "$arms" = none ]; then ARMS_ARG=none
     else

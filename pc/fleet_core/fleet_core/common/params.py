@@ -31,12 +31,14 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
                        *CLEAN_AVOID_MORE, "clean_private_leave", "clean_private_goal_m",
                        "clean_share", "clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m",
+                       "clean_edge_gap_m", "clean_edge_end_in_m",
                        "eta_profile"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
-                            "clean_wait_near_m", "clean_yield_eta_s", "clean_private_goal_m"})
+                            "clean_wait_near_m", "clean_yield_eta_s", "clean_private_goal_m",
+                            "clean_edge_gap_m", "clean_edge_end_in_m"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -181,6 +183,12 @@ class FleetParams:
     # 가장자리 다리의 벽-벽 안쪽 모서리 원호 반지름(coverage.edge_corner_radius_m, gap4 계획 8.2).
     # 0이면 꺾인 점(기본, 키 없는 옛 파일도). 0이 아니면 0.10 ~ 0.15
     clean_edge_corner_radius_m: float = 0.0
+    # 가장자리 선에서 몸 옆과 벽 사이 틈(coverage.edge_gap_m). 0이면 coverage 기본 3 cm(기본, 키 없는 옛 파일도).
+    # 0이 아니면 0.03 ~ 0.06. 3 cm 선 위 제자리 회전은 몸 가장 먼 꼭짓점이 벽에서 1.5 mm라 닿을 수 있다(12-13 s2 1)
+    clean_edge_gap_m: float = 0.0
+    # 벽 모서리 바로 뒤에서 끝나는 가장자리 다리의 끝점을 벽에서 이만큼 더 안쪽으로(coverage.edge_end_in_m).
+    # 0이면 그대로(기본, 키 없는 옛 파일도). 0이 아니면 0.025 ~ 0.10
+    clean_edge_end_in_m: float = 0.0
     # 이만큼 바퀴를 마치면 집에 선다(0이면 끝없이)
     clean_max_laps: int = 0
     # 켜면 첫 운영 상태(주문 보드)를 받기 전에는 바퀴를 시작하지 않는다
@@ -283,6 +291,15 @@ class FleetParams:
                 and not 0.10 <= corner <= 0.15):
             raise ValueError("clean_edge_corner_radius_m must be 0 (off) or in [0.10, 0.15], "
                              f"got {corner!r}")
+        # 3 cm보다 좁히지 않고, 6 cm까지는 v7 가장자리 다리 4개가 모두 남는다
+        gap = self.clean_edge_gap_m
+        if (isinstance(gap, bool) or not isinstance(gap, (int, float)) or not _finite(gap)
+                or (gap != 0 and not 0.03 <= gap <= 0.06)):
+            raise ValueError(f"clean_edge_gap_m must be 0 (off) or in [0.03, 0.06], got {gap!r}")
+        end_in = self.clean_edge_end_in_m
+        if (isinstance(end_in, bool) or not isinstance(end_in, (int, float)) or not _finite(end_in)
+                or (end_in != 0 and not 0.025 <= end_in <= 0.10)):
+            raise ValueError(f"clean_edge_end_in_m must be 0 (off) or in [0.025, 0.10], got {end_in!r}")
         # replace()는 load_params의 타입 검사를 거치지 않으므로 여기서도 본다(NaN · 불리언이면 띠 검사가 비켜 간다)
         half, body = self.clean_avoid_detour_half_m, self.footprint_radius_m
         if (isinstance(half, bool) or not isinstance(half, (int, float)) or not _finite(half)

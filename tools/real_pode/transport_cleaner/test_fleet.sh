@@ -54,6 +54,7 @@ grep -vE '^(dock_front|clean_edge_corner_radius_m):' "$real_yaml" > "$root/plain
 sed '1a dock_front: true              # 시험용' "$root/plain.yaml" > "$root/dock.yaml"
 sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/dock.yaml" > "$root/full.yaml"
 sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
+grep -vE '^clean_edge_(gap_m|end_in_m):' "$root/edge1.yaml" > "$root/noedgekey.yaml"
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
@@ -70,7 +71,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
 }
-for y in plain dock full edge1 badspace nokey noca caon nochd nonew; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+for y in plain dock full edge1 badspace nokey noca caon nochd nonew noedgekey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
 [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
 mkrepo real "$real_yaml" "$root/newkit"
 
@@ -81,7 +82,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -166,6 +167,22 @@ done
 for r in 0.09 0.16 0.155 abc -0.1 .12; do
   go full CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=$r
   check "CLEAN_CORNER_R=$r 거절" "$(refused full && echo 0 || echo 1)"
+done
+go full CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12 CLEAN_EDGE_GAP_M=0.045 CLEAN_EDGE_END_IN_M=0.075
+check "가장자리 틈 · 끝점까지 쓰고 바뀐 줄은 여섯(rc $rc)" \
+  "$(started && [ "$(key clean_edge_gap_m)" = 0.045 ] && [ "$(key clean_edge_end_in_m)" = 0.075 ] && [ "$(ndiff "$root/full.yaml")" = 6 ] \
+     && grep -q 'clean_edge_gap_m=0.045 clean_edge_end_in_m=0.075' <<< "$O" && echo 0 || echo 1)"
+for kv in CLEAN_EDGE_GAP_M=0.045 CLEAN_EDGE_END_IN_M=0.075; do
+  go full "$kv"
+  check "가장자리 바퀴 0에서 $kv 거절" "$(refused full && grep -q '효과가 없다' <<< "$O" && echo 0 || echo 1)"
+  go noedgekey "$kv"
+  check "원본에 키가 없으면 $kv 거절" "$(refused noedgekey && grep -q '키가 없다' <<< "$O" && echo 0 || echo 1)"
+  go full "${kv%%=*}=0"
+  check "${kv%%=*}=0은 가장자리 바퀴 없이도 받는다(rc $rc)" "$(started && echo 0 || echo 1)"
+done
+for kv in CLEAN_EDGE_GAP_M=0.02 CLEAN_EDGE_GAP_M=0.07 CLEAN_EDGE_GAP_M=x CLEAN_EDGE_END_IN_M=0.02 CLEAN_EDGE_END_IN_M=0.11 CLEAN_EDGE_END_IN_M=-1; do
+  go edge1 "$kv"
+  check "$kv 거절" "$(refused edge1 && echo 0 || echo 1)"
 done
 go plain CLEAN_EDGE_EVERY=2
 check "CLEAN_EDGE_EVERY=2를 쓴다(rc $rc)" "$(started && [ "$(key clean_edge_every)" = 2 ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && echo 0 || echo 1)"
