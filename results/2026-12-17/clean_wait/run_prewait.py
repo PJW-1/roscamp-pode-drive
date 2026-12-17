@@ -2,6 +2,7 @@
 
     python3 results/2026-12-17/clean_wait/run_prewait.py --seeds 301-310 --out prewait
     python3 results/2026-12-17/clean_wait/run_prewait.py --report prewait     # 저장한 결과로 표 · 판정만 다시
+    ... --seeds 301-310 --out prewait_recount · --seeds 311-320 --cells 끔 "미리 안 섬" --out prewait_confirm   # 고친 측정
 
 장면 · 프로필 · 선 시간 나누기는 run_wait.py, 운반 로봇이 선 시간은 run_pass.py와 같다.
 기록용 칸 "글자 그대로": 운반 로봇이 정해진 길(follow_path · 후진)로 지나는 구간과 겹치는 줄도 미리 막지 않는다(도구에서만 바꿈).
@@ -20,7 +21,10 @@ from run_wait import CLEANER, HERE, OFF
 
 ON, LITERAL = "미리 안 섬", "글자 그대로"
 CELLS = (OFF, ON, LITERAL)
-DOCKS, SEEDS = rp.DOCKS, list(range(301, 301 + rp.GAMES))
+DOCKS = rp.DOCKS
+# 판정하는 이름: seed, 칸, 운반 로봇이 선 시간을 재는 열쇠(README "측정 고침")
+VERDICTS = {"prewait": (range(301, 311), CELLS, "carrier_stand_s"), "prewait_recount": (range(301, 311), CELLS, "carrier_blocked_s"),
+            "prewait_confirm": (range(311, 321), (OFF, ON), "carrier_blocked_s")}
 
 
 def literal(t):
@@ -39,6 +43,7 @@ class Probe(rp.Probe):
             literal(self.t)
         self.needless, self.stops, self.near = 0.0, [], dict.fromkeys(self.carriers)
         self.seen = None
+        self.held_up, self.held_by = dict.fromkeys(self.carriers, 0.0), Counter()
 
     def standing(self, stand):
         """멍청한 대기: 운반 로봇 때문에 섰는데 어느 운반 로봇도 clean_yield_near_m(0.30 m) 안에 없는 시간."""
@@ -56,6 +61,12 @@ class Probe(rp.Probe):
             r, c = self.w.robots[n], self.w.robots[CLEANER]
             gap = math.dist(r.pose, c.pose)
             stood = self.stood[n] > before[n] and gap <= rp.NEAR_ROBOT_M
+            # 고친 측정: 받은 길 끝에서 다음 구간을 기다리며 선 것은, 그 구간을 청소 로봇이 막을 때만 센다
+            if self.stood[n] > before[n]:
+                nodes = self._held_by_cleaner(n)
+                if nodes or not getattr(r.run, "waiting", False):
+                    self.held_up[n] += self.w.dt
+                    self.held_by[sorted(nodes)[0] if nodes else "앞이 막힘"] += self.w.dt
             if not stood:
                 self.near[n] = None
             elif self.near[n] is None:
@@ -70,6 +81,8 @@ class Probe(rp.Probe):
 
     def result(self) -> dict:
         return {**super().result(), "needless_s": round(self.needless, 1),
+                "carrier_blocked_s": {n: round(s, 1) for n, s in self.held_up.items()},
+                "carrier_blocked_by": {k: round(s, 1) for k, s in self.held_by.items()},
                 "carrier_stops": [{**s, "gap": round(s["gap"], 3)} for s in self.stops]}
 
 
@@ -81,9 +94,13 @@ def same_off(off) -> bool:
     return all(r[k] == v for r in off for k, v in was[r["dock_s"], r["seed"]].items() if k != "wall_s")
 
 
-def judge(on, off):
+def blocked_s(r, key="carrier_blocked_s") -> float:
+    return sum(r[key].values())
+
+
+def judge(on, off, key):
     wait = rw.paired(on, off, rw.by_carrier)
-    mine = rw.paired(on, off, rp.carrier_s)
+    mine = rw.paired(on, off, lambda r: blocked_s(r, key))
     thr, tim = (st.mean(map(f, on)) / st.mean(map(f, off)) - 1 for f in (rw.rate, rw.order_mean))
     safe = rw.judge(on, off)[2]
     better = (f"개선: 운반 로봇 때문에 청소 로봇이 선 시간 {wait[0]:+.1f} ± {wait[1]:.1f} s(2SE 넘게 줄어야 함)", wait[0] < -2 * wait[1])
@@ -97,7 +114,9 @@ def table(q, cells) -> list:
              *((f"· {k}(s)", lambda r, k=k: r["stand_s"][k], 1) for k in rw.BY_CARRIER),
              ("그중 멍청한 대기(운반 로봇이 모두 0.30 m 밖, s)", lambda r: r["needless_s"], 1),
              ("그 밖: 가는 중 섬(s)", lambda r: r["stand_s"][rw.GOING], 1),
-             ("청소 로봇 때문에 운반 로봇이 선 시간(s, 두 대 합)", rp.carrier_s, 1),
+             ("청소 로봇 때문에 운반 로봇이 선 시간(s, 두 대 합, 처음 정의)", rp.carrier_s, 1),
+             *([("청소 로봇 때문에 운반 로봇이 선 시간(s, 두 대 합, 고친 정의)", blocked_s, 1)]
+               if all("carrier_blocked_s" in r for c in cells for r in q[c]) else []),
              ("청소 바퀴 시간(s)", rw.lap_s, 1), ("덮은 비율", lambda r: r["covered"], 4), ("주문/분", rw.rate, 4),
              ("주문 시간(s)", rw.order_mean, 1)]
     rows = ["| 잰 것(판마다 평균, 괄호는 끔과의 차 ± 표준오차) | " + " | ".join(cells) + " |", "|" + "---|" * (len(cells) + 1)]
@@ -124,7 +143,10 @@ def table(q, cells) -> list:
     return rows
 
 
-def report(runs, verdict: bool) -> str:
+def report(runs, name: str) -> str:
+    verdict = name in VERDICTS
+    want_seeds, want_cells, key = VERDICTS.get(name, ((), CELLS, "carrier_blocked_s"))
+    runs = json.loads(json.dumps(runs))  # 방금 돌린 판도 저장한 판과 같은 자료형으로
     rows, checks, better = [], [], []
     for dock in DOCKS:
         mine = [r for r in runs if r["dock_s"] == dock]
@@ -139,18 +161,19 @@ def report(runs, verdict: bool) -> str:
             why, held = Counter(), Counter()
             for r in q[c]:
                 why.update(r["stand_why"])
-                held.update(r["carrier_stand_by"])
+                held.update(r.get("carrier_blocked_by", r["carrier_stand_by"]))
             rows += [f"- {c}, 청소 로봇이 선 까닭(판마다 평균 s): " + ", ".join(f"{k} {v / len(seeds):.1f}" for k, v in why.most_common(7)),
                      f"- {c}, 운반 로봇이 청소 로봇 때문에 선 곳(판마다 평균 s): "
                      + (", ".join(f"{k} {v / len(seeds):.1f}" for k, v in held.most_common(6)) or "없음")]
             rows += [f"- 위반({c}, seed {r['seed']}): {v}" for r in q[c] for v in r["violations"]]
         rows.append("")
         if verdict:
-            full = seeds == SEEDS and cells == list(CELLS)
-            checks.append((dock, f"판: seed {SEEDS[0]} ~ {SEEDS[-1]}, 칸 {len(cells)}/{len(CELLS)}", full))
-            checks.append((dock, f"회귀: 끔 {len(seeds)}판이 pass.jsonl과 같음", same_off(q[OFF])))
+            full = seeds == list(want_seeds) and cells == list(want_cells)
+            checks.append((dock, f"판: seed {want_seeds[0]} ~ {want_seeds[-1]}, 칸 {len(cells)}/{len(want_cells)}", full))
+            if want_seeds[0] == 301:
+                checks.append((dock, f"회귀: 끔 {len(seeds)}판이 pass.jsonl과 같음", same_off(q[OFF])))
         if len(seeds) > 1:
-            first, rest = judge(q[ON], q[OFF])
+            first, rest = judge(q[ON], q[OFF], key)
             better.append((dock, *first))
             checks += [(dock, *c) for c in rest]
         bad = rw.stopped(mine, ON)
@@ -196,7 +219,7 @@ def main():
                     print(f"도킹 {dock:g} s {cell} seed {seed}: 선 시간 {rw.by_carrier(r):.1f}(멍청 {r['needless_s']}), 바퀴 {r['lap_s']}, "
                           f"운반이 선 {rp.carrier_s(r):.1f}({len(r['carrier_stops'])}번), 덮음 {r['covered']}, 주문 {r['shipped']}/{r['orders']}, "
                           f"위반 {len(r['violations'])}, 직전 멈춤 {r['guard_stops']}, 벽시계 {r['wall_s']} s", flush=True)
-    text = report(runs, log.stem == "prewait")
+    text = report(runs, log.stem)
     log.with_suffix(".md").write_text(text + "\n", encoding="utf-8")
     print(text)
 
