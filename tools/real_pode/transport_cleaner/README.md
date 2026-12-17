@@ -49,6 +49,7 @@ TAG=1204_tc_1 ./fleet.sh         # 관제. 주문 4건이 20 s부터 20 s 간격
 - 로봇은 세 대 모두 `DOCK_STUB=1`로 뜨고, 관제는 `dock_wait_robots`에 세 대를 모두 넣습니다. 청소 로봇을 빼면 관제가 그 로봇의 보고를 버립니다(`ROBOT_NOT_REPORTING`).
 - 청소 로봇은 운반 로봇과 같은 `start.sh`로 뜹니다(RPP, FollowWall 꺼짐). 다른 점은 길 유지를 끈 것(`PLAN_KEEP=0`, 위)뿐이고, 청소 여부는 관제의 `cleaners` 인자로 정해집니다.
 - 관제를 내리면 로봇은 `HEARTBEAT_LOST`로 섭니다(정해진 동작).
+- 관제를 켤 때 운반 로봇은 대기 자리(P-n)에서 15 cm 안에 있어야 합니다. 벗어나 있거나 10 s 안에 위치를 보고하지 않으면 관제 로그에 `basket check ['pode1']`이 찍히고 그 로봇은 일을 받지 않습니다. 바구니가 빈 것을 눈으로 보고 다시 넣습니다: `ros2 service call /fleet/reinstate fleet_interfaces/srv/Reinstate "{robot_id: pode1, basket: EMPTY, request_id: hand-1}"`
 
 ## 3. 켜지는 것
 

@@ -1,4 +1,7 @@
-"""FMS 프로세스를 죽이고 다시 띄운다. 로봇은 heartbeat timeout 안에 멈추고, 새 FMS는 전원의 보고를 기다린다."""
+"""FMS 프로세스를 죽이고 다시 띄운다. 로봇은 heartbeat timeout 안에 멈추고, 새 FMS는 전원의 보고를 기다린다.
+
+새 FMS는 대기 자리 밖에 선 로봇을 사람이 바구니를 보고 [다시 투입]할 때까지 부르지 않는다(C-01 F-18).
+"""
 import json
 import os
 import signal
@@ -19,7 +22,8 @@ from ament_index_python.packages import (  # noqa: E402
 from fake_robots.common import TRUTH_TOPIC  # noqa: E402
 from fleet_core.common.contract import load_contract, to_ros_qos  # noqa: E402
 from fleet_core.common.params import load_params  # noqa: E402
-from fleet_interfaces.msg import FleetEvent, RobotState  # noqa: E402
+from fleet_interfaces.msg import FleetEvent, RobotState, RobotStatusArray  # noqa: E402
+from fleet_interfaces.srv import Reinstate  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from rclpy.qos import qos_profile_action_status_default  # noqa: E402
@@ -51,11 +55,16 @@ class Probe(Node):
         self.heard = {}  # 로봇 -> 마지막 보고 시각
         self.last_goal = {}  # 로봇 -> 마지막 이동 goal의 상태
         self.codes = []
+        self.checks = None  # 바구니 확인을 기다리는 로봇(관제가 아직 알리지 않았으면 None)
         qos = to_ros_qos(contract.qos("robot_state"))
         self.create_subscription(Clock, "/clock", self._on_clock, 10)
         self.create_subscription(
             FleetEvent, contract.name("events"), lambda m: self.codes.append(m.code),
             to_ros_qos(contract.qos("events")))
+        self.create_subscription(
+            RobotStatusArray, contract.name("robots"), self._on_robots,
+            to_ros_qos(contract.qos("robots")))
+        self.reinstate = self.create_client(Reinstate, contract.name("reinstate"))
         for robot in ROBOTS:
             self.create_subscription(
                 RobotState, contract.name("robot_state", pode=robot),
@@ -69,6 +78,9 @@ class Probe(Node):
 
     def _on_clock(self, msg) -> None:
         self.sim_now = msg.clock.sec + msg.clock.nanosec / 1e9
+
+    def _on_robots(self, msg) -> None:
+        self.checks = [r.robot_id for r in msg.robots if r.fault_reason == "BASKET_CHECK"]
 
     def _on_state(self, robot, msg) -> None:
         self.state[robot] = msg.state
@@ -91,6 +103,22 @@ class Probe(Node):
         now = time.monotonic()
         return [r for r in ROBOTS if self.state.get(r) == RobotState.STATE_MOVING
                 and now - self.heard[r] < SILENT_S]
+
+
+def put_back(probe) -> list[str]:
+    """사람처럼 확인을 기다리는 로봇을 모두 빈 바구니로 [다시 투입]한다. 돌려주는 것은 다시 넣은 로봇."""
+    done = []
+    end = time.monotonic() + 30.0
+    while probe.checks and time.monotonic() < end:
+        for robot in list(probe.checks):
+            fut = probe.reinstate.call_async(
+                Reinstate.Request(robot_id=robot, basket="EMPTY", request_id=f"test-{robot}-{len(done)}"))
+            assert wait_for(fut.done, 5.0), robot
+            if fut.result().accepted:
+                done.append(robot)
+        time.sleep(0.5)
+    assert not probe.checks, probe.checks
+    return done
 
 
 @pytest.fixture
@@ -188,11 +216,16 @@ def test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them(probe, 
         assert wait_for(lambda: "ROBOT_NOT_REPORTING" in probe.codes, 60), probe.codes
         print(f"the new FMS misses a robot at {probe.sim_now:.1f} s")
         assert probe.sim_now < PODE3_SILENT_S[1], "pode3 came back before it was missed"
+        assert wait_for(lambda: probe.sim_now >= PODE3_SILENT_S[1], 60), probe.sim_now
         assert probe.moved == still, "a robot moved while the new FMS was still waiting for one"
 
+        # 멈췄던 로봇은 대기 자리 밖이라 사람이 확인해야 다시 일한다
+        assert wait_for(lambda: set(movers) <= set(probe.checks or ()), 30), probe.checks
+        time.sleep(SLACK_S)
+        assert all(probe.moved[r] == still[r] for r in probe.checks), "moved before the basket check"
+        print(f"put back by hand: {put_back(probe)}")
         assert wait_for(lambda: any(probe.moved[r] > still[r] for r in ROBOTS), 60)
         print(f"robots move again at {probe.sim_now:.1f} s")
-        assert probe.sim_now >= PODE3_SILENT_S[1], "a robot moved before pode3 was back"
         fakes.wait(timeout=WALL_TIMEOUT_S)
     finally:
         stop(fms)
