@@ -89,7 +89,13 @@ class Calls:
         if not self._estop_hold:
             return
         self._estop_hold = False
+        now = self._clock()
         for m in self._robots.values():
+            # 물러나기 · 뒤 비기 기다림은 정지 동안 세지 않는다: 풂 때부터 다시 잰다 (최종 리뷰 F3)
+            if m.avoid.retreat_since is not None:
+                m.avoid.retreat_since = now
+            if m.avoid.behind_since is not None:
+                m.avoid.behind_since = now
             if not m.estop_stopped:
                 continue
             self._resume_route(m)  # 서 있는 동안 지나간 칸을 위치로 다시 맞춘다(통신 끊김 복구와 같다)

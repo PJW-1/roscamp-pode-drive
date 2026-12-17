@@ -29,10 +29,11 @@ class SilentWatch:
                 and (m.dispatch is not None or m.phase in GOING or m.phase == DOCKING)
                 and m.watch.wait.since is None and now >= m.retry_at and now >= m.avoid.yield_until)
 
-    # ---- 목표 없이 이동 단계에 머문 로봇 경고 ----
-    def watch_idle(self, m, now: float, running: bool) -> None:
+    # ---- 목표 없이 이동 단계에 머문 로봇 경고. 붙잡힌(held) 로봇은 기다리는 까닭이 있어 세지 않는다
+    # (모드 대기 · 수동 출고 대기 · 비상정지 막음 · 정지 뒤 확인 대기, ES-09) ----
+    def watch_idle(self, m, now: float, running: bool, held: bool) -> None:
         p, ep = self.params, m.watch.idle
-        idle = (p.idle_watch_s > 0 and m.goal is None and m.phase in GOING
+        idle = (p.idle_watch_s > 0 and not held and m.goal is None and m.phase in GOING
                 and self._unattended(m, now, running))
         if not idle:
             ep.clear()

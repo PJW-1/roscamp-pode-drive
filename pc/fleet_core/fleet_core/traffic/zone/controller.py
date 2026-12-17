@@ -82,7 +82,7 @@ class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, LegEta, Ord
             elif m.available:
                 self._judge_arrival(m, now)
                 self._watch_stall(m, now)
-                self._silent.watch_idle(m, now, self.running)
+                self._silent.watch_idle(m, now, self.running, self._held(m))
                 self._watch_retreat_wait(m, now)
             self._start_watch.watch(m, now, self.running)
             self._silent.watch_silent(m, now, self.running)

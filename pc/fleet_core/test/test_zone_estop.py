@@ -26,6 +26,7 @@ from test_zone_cleaning import CLEANER_NAME, World, _blocked
 from test_zone_move_orders import ON, orders, waiting_at_the_queue_spot
 from test_zone_result_lost import isolations, lose, reports, sent_once
 from test_zone_standby import world_with_a_busy_line
+from test_zone_yard_retreat import blocked_toward_work
 from zone_harness import Harness
 
 GOALS = (MoveCmd, MoveOrderCmd, RetreatCmd, DockCmd)
@@ -205,6 +206,26 @@ def test_estop_release_resumes_or_waits(judge):
         assert "O" not in [leg.target_id for leg in world.legs(name)[legs[name]:]]
         assert world.sent(DockCmd, name)[docks[name]:] == [], "no Dock at the old station"
     assert troubles(world) == [] and not world.problems
+
+
+def test_held_pode_raises_no_robot_idle():
+    """정지 중 멈춘 Pode와 풂 뒤 바구니 확인 대기 Pode는 goal 없이 이동 단계에 서 있어도 ROBOT_IDLE을 남기지
+    않는다(기다리는 까닭이 있다, 최종 리뷰 F2). 대조로 확인 대기가 아닌 pode1은 풂 뒤 이어 간다."""
+    world, *_ = three_cases()
+    assert world.params.idle_watch_s > 0
+    seen = len(world.events)
+    stop(world)
+    world.run(65.0)
+    idle = [e.robot for e in world.events[seen:] if e.code == "ROBOT_IDLE"]
+    assert idle == [], "stopped Podes"
+    world.traffic.set_basket_check("pode2", True)
+    world.traffic.set_basket_check("pode3", True)
+    release(world)
+    seen = len(world.events)
+    world.run(65.0)
+    assert [robot(world, n).estop_stopped for n in ("pode2", "pode3")] == [True, True]
+    idle = [e.robot for e in world.events[seen:] if e.code == "ROBOT_IDLE"]
+    assert idle == [], "basket-check Podes after the release"
 
 
 # ---- 막음 동안 호출 배정을 건드리지 않음 · 이름을 댄 새 호출은 ESTOP ----
@@ -416,6 +437,33 @@ def test_long_estop_no_alarms():
     assert alarms_after(world, seen) == []
     assert set(world.traffic._blocked) <= marks, "no new block marks"
     assert not any(robot(world, n).health.fault for n in world.bots)
+
+
+def test_long_estop_while_backing_out_no_failure():
+    """물러나기(HALL_YIELD) 중 60 s 넘는 정지: 정지가 물러나기 goal을 거두어도 기다림 한도(blocked_timeout_s)로
+    GOAL_FAILED · 격리하지 않는다. 풂 때 물러나기 · 뒤 비기 기다림 시작 시각을 다시 재고, 물러나기를 마저 해
+    작업대에 닿는다 (최종 리뷰 2 I-1, F3)."""
+    world, call = blocked_toward_work(docked=False)
+    assert world.run_until(lambda: world.retreats("pode1"), 200.0)
+    m = robot(world, "pode1")
+    assert m.avoid.retreat_to and m.avoid.retreat_since is not None
+    m.avoid.behind_since = world.now  # 뒤가 비기를 기다리던 중이기도 했다고 둔다(다시 재는지만 본다)
+    seen = len(world.events)
+    stop(world)
+    plain = world._state
+    all_report(world, "ESTOP")
+    world.run(world.params.blocked_timeout_s + 5.0)
+    world._state = plain
+    failed = [e.code for e in world.events[seen:]
+              if e.robot == "pode1" and e.code in ("GOAL_FAILED", "ROBOT_ISOLATED")]
+    assert failed == [] and not m.health.fault and m.estop_stopped
+    release(world)
+    assert (m.avoid.retreat_since, m.avoid.behind_since) == (world.now, world.now)
+    m.avoid.behind_since = None
+    assert world.run_until(lambda: world.result_of(call), 300.0)
+    assert world.result_of(call).success and not world.problems
+    assert "RETREAT_DONE" in world.codes("pode1")
+    assert not [c for c in world.codes("pode1") if c in ("GOAL_FAILED", "ROBOT_ISOLATED")]
 
 
 def test_without_estop_a_held_robot_does_raise_an_alarm(monkeypatch):
