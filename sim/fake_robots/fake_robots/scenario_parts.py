@@ -121,6 +121,10 @@ def _parse_fault(raw: dict, robots: dict, site) -> Fault:
         raise ScenarioError(f"fault has no at_s: {raw}")
     if kind == "blocked":
         _positive(raw, "duration_s")  # 물체가 있는 시간
+    if kind == "no_plan":
+        _positive(raw, "duration_s")  # 길이 없는 시간
+    elif "own_cell" in raw:
+        raise ScenarioError(f"own_cell belongs to a no_plan fault: {raw}")
     if kind == "low_battery":
         _positive(raw, "duration_s")  # 충전에 걸리는 시간
     if kind == "obstacle_behind":
@@ -162,7 +166,7 @@ def _parse_fault(raw: dict, robots: dict, site) -> Fault:
                  distance_m=float(raw.get("distance_m", 0.0)), x=x, y=y, radius_m=radius,
                  after_event=after, after_detail=detail, until_event=until,
                  kind=str(raw.get("kind", "")), key=str(raw.get("key", "")),
-                 value=str(raw.get("value", "")))
+                 value=str(raw.get("value", "")), own_cell=bool(raw.get("own_cell", False)))
 
 
 def _object_place(raw: dict, site) -> tuple[float, float, float]:

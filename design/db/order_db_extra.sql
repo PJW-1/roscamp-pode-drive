@@ -55,7 +55,7 @@ ALTER TABLE admin_action
     -- 서비스
     'SERVICE_PAUSE', 'SERVICE_RESUME', 'ESTOP', 'ESTOP_RELEASE', 'SETTING_CHANGE',
     -- 마감
-    'CLOSE_START', 'CLOSE_CONFIRM', 'CLOSE_CANCEL',
+    'CLOSE_START', 'CLOSE_COUNTING', 'CLOSE_CONFIRM', 'CLOSE_CANCEL', 'ALERT_RESOLVE',
     -- 시험 (시험 DB에만 생김)
     'MOCK_SCENARIO', 'MOCK_ORDER', 'FORCE_CONDITION', 'FORCE_STATE', 'FORCE_CLEAR', 'CHARGE_END')),
   ADD CONSTRAINT ck_admin_action_result CHECK (result IN ('SENT', 'ACCEPTED', 'REJECTED', 'LOCAL')),
@@ -154,11 +154,31 @@ WHERE t.status IN ('ASSIGNED', 'FILLING', 'FILLING_PAUSE', 'TRANSPORTING', 'HELD
 -- v_in_flight와 달리 시작된 나뉜 주문의 남은 접수 건(RECEIVED)은 넣지 않는다. 정지(PAUSE) 중에는 fleet이
 -- 그 건을 묶지 않으므로, 넣으면 기다림이 끝나지 않는다(G-2). 칼럼은 v_in_flight와 같게 둔다.
 -- 재배정 대기(로봇 없는 FILLING_PAUSE)도 여기에 남는다. 모드 전환은 빼고(U-12) 마감은 미정이라 부르는 쪽이 가린다.
--- 2026-12-10: 모드 전환 조건(브리지 core blocking.py)만 쓴다. fn_close_guard는 7회차 마감 구현에서 이 뷰로 바꾼다.
+-- 2026-12-16(7회차 C-13): fn_close_guard도 이 뷰를 쓴다. 재배정 대기는 v_reassign_wait로 뺀다.
 CREATE VIEW v_close_blocking AS
 SELECT t.trip_id, t.order_id, t.status, t.robot_id, t.placed_at
 FROM trip t
 WHERE t.status IN ('ASSIGNED', 'FILLING', 'FILLING_PAUSE', 'TRANSPORTING', 'HELD');
+
+-- 재배정 대기 (7회차 C-13, 설계 2절): 로봇 없는 FILLING_PAUSE이고 담은 수가 0인 운반 건.
+-- 아무것도 담지 않았고 맡은 로봇도 없어 마감을 막을 까닭이 없다. 트리거 · 브리지 blocking.py · 409 · 화면이 이 뷰 한 곳을 읽는다.
+CREATE VIEW v_reassign_wait AS
+SELECT t.trip_id
+FROM trip t
+WHERE t.status = 'FILLING_PAUSE' AND t.robot_id IS NULL
+  AND COALESCE((SELECT sum(ti.qty_placed) FROM trip_item ti WHERE ti.trip_id = t.trip_id), 0) = 0;
+
+-- 7001 배타 잠금 확인 (7회차 C-4 ②): 앱이 트랜잭션 첫 문장에서 pg_advisory_xact_lock(7001)을 잡고,
+-- 트리거는 지금 연결이 그 배타 잠금을 쥐었는지만 본다. 잡지 않은 채로 오면 거절.
+CREATE FUNCTION fn_assert_lock_7001(p_what text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_locks
+       WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND mode = 'ExclusiveLock'
+         AND granted AND classid = 0 AND objid = 7001 AND objsubid = 1) THEN
+    RAISE EXCEPTION '%은 배타 잠금을 먼저 잡아야 함', p_what USING ERRCODE = 'check_violation';
+  END IF;
+END $$;
 
 -- == Task 4: 재고 원장 트리거 ==
 
@@ -199,11 +219,8 @@ BEGIN
 
   -- 마감 조정은 확정 트랜잭션 안에서만: 배타 잠금을 먼저 잡아야 한다 (설계 문서 5절 "마감" 4).
   -- 잠금이 앞서야 조정과 확정 사이에 다른 원장 기록(늦은 출고 등)이 끼지 못하고, 교착도 생기지 않는다.
-  IF NEW.entry_type = 'CLOSE_ADJUST' AND NOT EXISTS (
-       SELECT 1 FROM pg_locks
-       WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND mode = 'ExclusiveLock'
-         AND granted AND classid = 0 AND objid = 7001 AND objsubid = 1) THEN
-    RAISE EXCEPTION '마감 확정은 배타 잠금을 먼저 잡아야 함' USING ERRCODE = 'check_violation';
+  IF NEW.entry_type = 'CLOSE_ADJUST' THEN
+    PERFORM fn_assert_lock_7001('마감 확정');
   END IF;
 
   -- 조정: 실사 행과 맞는지
@@ -279,15 +296,17 @@ CREATE TRIGGER tg_product_stock_guard BEFORE INSERT OR UPDATE OF stock_qty ON pr
 
 -- == Task 5: 마감 검사 · 대기 주문 재확인 ==
 
--- 마감 (설계 문서 5절 "마감"): 시작은 배타 잠금, 실사는 보류 반영 + 진행 중 운반 건 0일 때만 열고,
--- 확정은 모든 상품 실사 · 차이 사유 · 진행 중 운반 건 0을 검사한다.
+-- 마감 (설계 문서 5절 "마감"): 시작 · 실사 열기 · 확정 · 취소는 앱이 먼저 잡은 7001 배타 잠금을 쥐고 있어야 하고
+-- (C-4 ②, 트리거는 보유만 확인), 실사는 보류 반영 + 막는 운반 건 0일 때만 열고,
+-- 확정은 모든 상품 실사 · 차이 사유 · 막는 운반 건 0을 검사한다. 막는 운반 건 = v_close_blocking에서 재배정 대기를 뺀 것.
+-- hold_acked_at · release_acked_at만 바꾸는 갱신은 잠금 대상이 아니다(1초 ticker가 쓴다).
 CREATE FUNCTION fn_close_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.status <> 'IN_PROGRESS' THEN
       RAISE EXCEPTION '마감은 진행 중으로만 시작함' USING ERRCODE = 'check_violation';
     END IF;
-    PERFORM pg_advisory_xact_lock(7001);
+    PERFORM fn_assert_lock_7001('마감 시작');
     RETURN NEW;
   END IF;
 
@@ -305,17 +324,22 @@ BEGIN
     IF NEW.hold_acked_at IS NULL THEN
       RAISE EXCEPTION '배정 보류 반영 전' USING ERRCODE = 'check_violation';
     END IF;
-    IF EXISTS (SELECT 1 FROM v_in_flight) THEN
+    PERFORM fn_assert_lock_7001('실사 열기 전환');
+    IF EXISTS (SELECT 1 FROM v_close_blocking b WHERE b.trip_id NOT IN (SELECT trip_id FROM v_reassign_wait)) THEN
       RAISE EXCEPTION '진행 중 운반 건이 남음' USING ERRCODE = 'check_violation';
     END IF;
   END IF;
 
+  IF NEW.status = 'CANCELLED' AND OLD.status <> 'CANCELLED' THEN
+    PERFORM fn_assert_lock_7001('마감 취소 전환');
+  END IF;
+
   IF NEW.status = 'CONFIRMED' AND OLD.status <> 'CONFIRMED' THEN
-    PERFORM pg_advisory_xact_lock(7001);
+    PERFORM fn_assert_lock_7001('마감 확정');
     IF NEW.counting_started_at IS NULL THEN
       RAISE EXCEPTION '실사를 열지 않은 마감' USING ERRCODE = 'check_violation';
     END IF;
-    IF EXISTS (SELECT 1 FROM v_in_flight) THEN
+    IF EXISTS (SELECT 1 FROM v_close_blocking b WHERE b.trip_id NOT IN (SELECT trip_id FROM v_reassign_wait)) THEN
       RAISE EXCEPTION '진행 중 운반 건이 남음' USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (
@@ -342,7 +366,8 @@ END $$;
 CREATE TRIGGER tg_stock_close_guard BEFORE INSERT OR UPDATE ON stock_close
   FOR EACH ROW EXECUTE FUNCTION fn_close_guard();
 
--- 실사 행: 마감 행은 실사를 연 진행 중 마감에만, "시험 영향"은 운영 재개 마감에서만
+-- 실사 행: 마감 행은 실사를 연 진행 중 마감에만, "시험 영향"은 운영 재개 마감에서만.
+-- 마감 행은 진행 중 바구니 수(in_transit_qty)를 0으로 두고, 고칠 때 앱이 준 book_qty는 무시한다(찍기는 tg_stock_count_stamp).
 CREATE FUNCTION fn_count_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   c stock_close%ROWTYPE;
@@ -360,11 +385,26 @@ BEGIN
   IF NEW.reason = 'TEST_RUN' AND c.close_kind <> 'OPS_RESUME' THEN
     RAISE EXCEPTION '시험 영향은 운영 재개 마감에서만' USING ERRCODE = 'check_violation';
   END IF;
+  NEW.in_transit_qty := 0;
+  IF TG_OP = 'UPDATE' THEN
+    NEW.book_qty := OLD.book_qty;
+  END IF;
   RETURN NEW;
 END $$;
 
 CREATE TRIGGER tg_stock_count_guard BEFORE INSERT OR UPDATE ON stock_count
   FOR EACH ROW EXECUTE FUNCTION fn_count_guard();
+
+-- 장부 수량 찍기 (7회차 C-4 ①): 마감 실사는 저장할 때(실사 수량을 쓸 때마다) 그 순간의 product.stock_qty를 찍는다.
+-- 같은 수량으로 다시 저장해도 다시 찍는다(UPDATE OF counted_qty). 이름순으로 tg_stock_count_guard 뒤에 돌아 유지를 덮는다.
+CREATE FUNCTION fn_count_stamp() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.book_qty := (SELECT stock_qty FROM product WHERE product_id = NEW.product_id);
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER tg_stock_count_stamp BEFORE INSERT OR UPDATE OF counted_qty ON stock_count
+  FOR EACH ROW WHEN (NEW.close_id IS NOT NULL) EXECUTE FUNCTION fn_count_stamp();
 
 -- 대기 주문 재확인 (D-2 가): 시작하지 않은 주문을 접수 순으로 쌓아 비교, 넘는 주문은 주문 전체 거절하고 건너뜀.
 -- 읽기만 한다. 거절(취소됨 + STOCK_RECHECK)은 웹 서비스가 같은 트랜잭션에서 쓴다.
@@ -514,4 +554,4 @@ CREATE TRIGGER tg_stock_close_notify AFTER INSERT OR UPDATE ON stock_close
 INSERT INTO app_setting (key, value) VALUES ('basket_capacity', 4), ('max_order_items', 8);
 
 -- 작업 모드 처음 값 (D-11a): DB를 새로 만들면 정지(PAUSE). 관리자가 [작업 시작]을 눌러야 RUN
-INSERT INTO run_state (run_mode) VALUES ('PAUSE');  -- D-11a
+INSERT INTO run_state (id, run_mode) VALUES (1, 'PAUSE') ON CONFLICT (id) DO NOTHING;  -- D-11a. 새 코드는 이 줄이 있다고 가정한다

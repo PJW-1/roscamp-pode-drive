@@ -350,3 +350,26 @@ def test_restart_ends_rest_right_away(spin, pool, conn, seeded):
         (t,)).fetchone() == (1,), 3)
     assert conn.execute(
         "select status from alert where code = 'DISPATCH_STALLED'").fetchall() == [("RESOLVED",)]
+
+
+# ---- DB 쥐개: 보낸 묶음에 답 쓰기 (TM-04, 설계 3-2 P7) ----
+def test_reply_after_swap_records_to_send_db(spin, pool, pool2, conn, conn2, seeded):
+    from service_bridge.core.db import DbBundle, DbHolder
+    from service_bridge.tools.seed import seed as seed_db
+    res = _place(conn, seeded, [("choco_bar", 1)], "k1")
+    seeded2 = seed_db(conn2)
+    res2 = _place(conn2, seeded2, [("choco_bar", 1)], "k1")  # 같은 틀이라 같은 trip_id
+    assert res2.trip_ids == res.trip_ids
+    t = res.trip_ids[0]
+    central = FakeCentral(delay=1.0)
+    db = DbHolder.fixed(pool, pool, pool.conninfo)
+    bridge = BridgeNode(db, parameter_overrides=[Parameter("mode", value="NORMAL")])
+    spin(central.node, bridge)
+    assert _until(lambda: central.received == [t], 8)  # 첫 DB에서 읽어 보냄, 답은 1초 뒤
+    db.swap("TEST", DbBundle(pool2.conninfo, pool2, pool2))
+    central.set_state("SYNCING")  # 둘째 DB의 건은 보내지 않게
+    acked = "select attempts, last_result, central_acked_at is not null from trip_dispatch where trip_id = %s"
+    assert _until(lambda: conn.execute(acked, (t,)).fetchone() == (1, "ACCEPTED", True), 4)
+    time.sleep(1.5)
+    assert conn2.execute(acked, (t,)).fetchone() == (0, None, False)
+    assert central.received == [t]

@@ -47,8 +47,14 @@ ARGS = {
                                    "(켜는 순서 경합 재현용)"),
     "plan_keep_delay_s": ("0", "시험용(켜는 순서 경합 재현): 0보다 크면 길 유지 노드를 이만큼(초)"
                                " 늦게 띄운다"),
-    "aisle_first": ("false", "시뮬 시험. true면 전역 costmap 장애물 층을 끈 채 통로 안에서 지나가 보고,"
-                             " 못 움직이면 aisle_first 노드가 켜서 돌아가게 한다. false면 main과 같다"),
+    "aisle_first": ("false", "true면 전역 costmap 장애물 층을 끈 채 통로 안에서 지나가 보고,"
+                             " 못 움직이면 aisle_first 노드(pode_aisle_first)가 켜서 돌아가게 한다."
+                             " 실물 launch의 같은 이름 인자와 같다. false면 main과 같다"),
+    "rpp_center": ("false", "true면 고정 경로 RPP가 좁은 통로에서 라이다로 잰 양쪽 벽 가운데로"
+                            " 달린다(pode_rpp_center). 실물 launch의 같은 이름 인자와 같다"),
+    "goal_controller": ("", "Nav2 goal controller. 비면 기본. 블록 이름이면 pode_nav_config의"
+                            " nav_ctl_blocks.yaml 블록(예: FollowPathMPPI_G_settle_A3_e_f_g)을 더해"
+                            " 그것으로 몬다(gz.launch.py와 같다). 블록에 없는 이름이면 멈춘다"),
     "fixed_line_collision_check": ("false", "시뮬 전용. true면 고정 경로 controller 셋도 충돌"
                                            " 검사를 켠다. 마당 goal(FollowPathGoal)은 늘 켬"),
     "mppi_auto": ("true", "false면 비교용 FollowPathMPPI(dt 0.05)를 controller 목록에 저절로"
@@ -106,7 +112,11 @@ def _start(context):
     aisle = value("aisle_first").strip().lower()
     if aisle not in ("true", "false", "1", "0"):
         raise ValueError(f"aisle_first must be true or false, got {aisle!r}")
+    center = value("rpp_center").strip().lower()
+    if center not in ("true", "false", "1", "0"):
+        raise ValueError(f"rpp_center must be true or false, got {center!r}")
     sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))
+    goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     mask_file = value("keepout_mask_file").strip()
     if mask_file and not Path(mask_file).is_file():  # 없는 파일이면 Gazebo를 띄우기 전에 멈춘다
         raise ValueError(f"keepout_mask_file {mask_file!r} is not a file")
@@ -123,8 +133,6 @@ def _start(context):
     overrides = None
     if value("nav_overrides"):
         overrides = yaml.safe_load(Path(value("nav_overrides")).read_text(encoding="utf-8"))
-    if aisle in ("true", "1"):
-        overrides = launch_parts.with_aisle_first(overrides)
     obstacles_file = obstacles_path(value("obstacles"), launch_parts.share("fleet_gz_sim"))
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다
@@ -148,9 +156,10 @@ def _start(context):
                                    auto_mppi=auto_mppi in ("true", "1"), sim_amcl=sim_amcl,
                                    lidar_noise=(float(value("lidar_noise"))
                                                 if value("lidar_noise") else None),
-                                   wheel_shape=value("wheel_shape"))]
-    if aisle in ("true", "1"):
-        actions.append(launch_parts.aisle_first(ns))
+                                   wheel_shape=value("wheel_shape"),
+                                   aisle_first=aisle in ("true", "1"),
+                                   rpp_center=center in ("true", "1"),
+                                   goal_controller=goal_controller)]
     if obstacles_file:
         actions.append(Node(package="fleet_gz_sim", executable="sim_obstacles",
                             name="sim_obstacles", output="screen",

@@ -2,11 +2,12 @@
 # 로봇 안에서 원인 분석용 토픽을 rosbag으로 남긴다(SD 카드에 쓰므로 Wi-Fi가 끊겨도 남는다)
 #   bag_record.sh start pode1 1124_run1   # bags/<판 이름>에 쓴다
 #   bag_record.sh stop
-# 담는 토픽(모두 /<ns>/ 아래): scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state
+# 담는 토픽(모두 /<ns>/ 아래): scan, odom, cmd_vel, amcl_pose, particle_cloud, plan, plan_kept, tf, tf_static, state, center_correction(RPP_CENTER=1일 때만 나온다)
 # BAG_IMU=1이면 imu_raw를 더한다(기본 끔)
 # BAG_MPPI_A3=f(A3f) 또는 e(A3e)면 MPPI 판 토픽을 더한다(기본 끔): <블록>/compute_ms, <블록>/delay_comp_pred,
 #   controller_selector, navigate_to_pose/_action/status(숨은 토픽이라 함께 켠다), plan_keep/decision(keeper 판단)
 # BAG_COSTMAP=1이면 전역 · 지역 costmap(costmap, costmap_updates)을 더한다(기본 끔, 기록만)
+# BAG_LEAN=1이면 particle_cloud를 뺀다(기본 끔). 판정 도구는 이 토픽을 읽지 않는다
 # BAG_MAX_BYTES는 bag 한 조각의 최대 크기(바이트, --max-bag-size). 기본 90000000(사용자 12-12 지시: 월요일 bag은
 #   90 MB로 잘라 녹화). 0이면 자르지 않는다(옛 동작)
 # 새 토픽을 잡는 데 몇 초 걸리므로 start.sh보다 먼저 켠다. 디스커버리 서버를 쓰면 SUPER=1로 전체 그래프를 본다
@@ -50,7 +51,7 @@ case $1 in
     [[ $name =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad NAME: $name"; exit 2; }
     timeout_s=${BAG_START_TIMEOUT_S:-20}
     [[ $timeout_s =~ ^[1-9][0-9]*$ ]] || { echo "bad BAG_START_TIMEOUT_S: $timeout_s"; exit 2; }
-    topics='scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state'
+    topics='scan|odom|cmd_vel|amcl_pose|particle_cloud|plan|plan_kept|tf|tf_static|state|center_correction'
     hidden=
     case ${BAG_IMU:-0} in
       0) ;;
@@ -70,6 +71,11 @@ case $1 in
       1) topics+='|global_costmap/costmap|global_costmap/costmap_updates'
          topics+='|local_costmap/costmap|local_costmap/costmap_updates' ;;
       *) echo "bad BAG_COSTMAP: use 1 (or unset/0)"; exit 2 ;;
+    esac
+    case ${BAG_LEAN:-0} in
+      0) ;;
+      1) topics=${topics/|particle_cloud/} ;;
+      *) echo "bad BAG_LEAN: use 1 (or unset/0)"; exit 2 ;;
     esac
     max_bytes=${BAG_MAX_BYTES-90000000}
     [[ $max_bytes =~ ^(0|[1-9][0-9]*)$ ]] ||

@@ -554,3 +554,131 @@ def test_mode_before_list_logs_running():
             n.destroy_node()
     finally:
         rclpy.shutdown()
+
+
+# ---- 운영 모드가 바뀌면 SYNCING으로 다시 들어감 (TM-02) ----
+def _publish_mode(peer, mode):
+    pub = peer.create_publisher(SystemMode, "/system/mode", LATCHED)
+    pub.publish(SystemMode(mode=mode))
+    return pub
+
+
+def test_mode_change_resyncs_with_delayed_list():
+    rclpy.init(domain_id=68)
+    try:
+        node, stub, peer, ex = start_running([("t1", {"A": 1}, 10, "RECEIVED")])
+        states = []
+        boards = []
+        peer.create_subscription(CentralState, "/central/state", states.append, LATCHED)
+        peer.create_subscription(OrderBoard, "/central/orders", boards.append, LATCHED)
+        _spin(ex, 0.5)
+        boot_id = node._life.boot_id
+        calls = stub.list_calls
+        states.clear()
+        pub = _publish_mode(peer, SystemMode.MODE_NORMAL)
+        _spin(ex, 1.2)
+        assert stub.list_calls == calls  # 1.5초 미룸
+        assert len([s for s in states if s.state == "SYNCING"]) >= 2
+        wait_running(ex, node)
+        assert stub.list_calls == calls + 1
+        assert node._life.boot_id == boot_id
+        assert {s.boot_id for s in states} == {boot_id}
+        _spin(ex, 0.5)
+        assert boards and boards[-1].run_mode == "RUN"
+        del pub
+        for n in (node, stub, peer):
+            n.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+def test_same_or_first_mode_does_nothing():
+    rclpy.init(domain_id=69)
+    try:
+        node, stub, peer, ex = start_running()
+        calls = stub.list_calls
+        pub = _publish_mode(peer, SystemMode.MODE_TEST)  # stub이 이미 낸 값과 같음
+        _spin(ex, 2.5)
+        assert node._life.state == "RUNNING"
+        assert stub.list_calls == calls
+        del pub
+        for n in (node, stub, peer):
+            n.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+def test_late_list_answer_after_resync_is_dropped():
+    rclpy.init(domain_id=70)
+    release = threading.Event()
+    silent_ex = thread = None
+    try:
+        node = CentralNode()
+        silent = rclpy.create_node("central_test_silent")
+        silent.create_publisher(SystemMode, "/system/mode", LATCHED).publish(
+            SystemMode(mode=SystemMode.MODE_TEST))
+        seen = {"calls": 0}
+
+        def slow(request, response):
+            seen["calls"] += 1
+            if seen["calls"] == 1:
+                release.wait(timeout=8)  # 첫 요청의 답만 늦춘다
+            response.accepted = True
+            return response
+
+        silent.create_service(ListOpenTrips, "/bridge/list_board_trips", slow)
+        silent_ex = SingleThreadedExecutor()
+        silent_ex.add_node(silent)
+        thread = threading.Thread(target=silent_ex.spin, daemon=True)
+        thread.start()
+        peer = rclpy.create_node("central_test_peer")
+        ex = SingleThreadedExecutor()
+        ex.add_node(node)
+        ex.add_node(peer)
+        deadline = time.monotonic() + 5
+        while node._pending is None and time.monotonic() < deadline:
+            ex.spin_once(timeout_sec=0.1)
+        assert node._pending is not None and node._life.state == "SYNCING"
+        client = peer.create_client(SetRunMode, "/central/set_run_mode")
+        assert client.wait_for_service(timeout_sec=5)
+        assert _call(ex, client, SetRunMode.Request(mode="RUN")).accepted is True
+        pub = _publish_mode(peer, SystemMode.MODE_NORMAL)
+        _spin(ex, 0.3)
+        assert node._pending is None  # 걸린 요청을 버림
+        release.set()  # 늦은 답이 이제 도착한다
+        _spin(ex, 0.8)
+        assert seen["calls"] == 1  # 1.5초 안에는 새 요청이 없다
+        assert node._life.state == "SYNCING"
+        wait_running(ex, node)
+        assert seen["calls"] == 2  # 새 요청이 나가 RUNNING
+        del pub
+        node.destroy_node()
+        peer.destroy_node()
+        silent.destroy_node()
+    finally:
+        release.set()
+        if silent_ex is not None:
+            silent_ex.shutdown()
+        if thread is not None:
+            thread.join(timeout=3)
+        rclpy.shutdown()
+
+
+def test_mode_change_while_connecting_does_not_resync():
+    rclpy.init(domain_id=71)
+    try:
+        node = CentralNode()
+        peer = rclpy.create_node("central_test_peer")
+        ex = SingleThreadedExecutor()
+        ex.add_node(node)
+        ex.add_node(peer)
+        pub = _publish_mode(peer, SystemMode.MODE_TEST)
+        _spin(ex, 0.5)
+        pub2 = _publish_mode(peer, SystemMode.MODE_NORMAL)
+        _spin(ex, 1.0)
+        assert node._life.state == "CONNECTING"
+        del pub, pub2
+        node.destroy_node()
+        peer.destroy_node()
+    finally:
+        rclpy.shutdown()

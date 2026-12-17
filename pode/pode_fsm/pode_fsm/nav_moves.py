@@ -27,6 +27,8 @@ class NavGoalMoves:
         wait = not replace and self._driving(now)
         cmds = self._end_active(CANCELED, stop=not replace)
         g = NavGoal(goal_id, target_id, tuple(float(v) for v in target), now)
+        if self._plan_retry is not None:
+            self._plan_retry.ok()  # 앞 goal에서 난 실패는 이어 세지 않는다(쓴 횟수는 남는다)
         self._active = g
         self._stopped_since = None
         self._blocked, self._clear_since, self._blocked_points = False, None, None
@@ -81,13 +83,18 @@ class NavGoalMoves:
         if not isinstance(g, NavGoal) or seq != g.seq:
             return []
         r = self._recovery
-        if r is not None and r.local and r.backup_seq is not None:
+        there = (pose is not None
+                 and math.dist(pose[:2], g.target[:2]) <= self.p.arrival_tolerance_m)
+        if r is not None and r.local and r.backup_seq is not None and not (
+                r.plan and outcome == "succeeded" and there):
             return []
         if outcome == "succeeded":
-            if pose is not None and math.dist(pose[:2], g.target[:2]) <= self.p.arrival_tolerance_m:
+            if there:
                 self._active = None
                 self._rest = IDLE
                 self._attempts, self._attempt_origin = 0, None
+                if self._plan_retry is not None:
+                    self._plan_retry.reset()
                 return [Finish(g.goal_id, True, "")] + self._end_active("", stop=True)
             g.far_successes += 1
             if g.far_successes <= self.p.far_success_limit:

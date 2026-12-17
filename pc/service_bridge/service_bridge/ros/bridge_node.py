@@ -20,8 +20,9 @@ from rclpy.parameter import Parameter
 from service_bridge.core.board_trips import list_board_trips, list_open_trips
 from service_bridge.core.central_watch import VIEW_LOST, CentralWatch, record_central_restart
 from service_bridge.core.admin_commands import SEND_WINDOW_SEC
+from service_bridge.core.db import DbHolder
 from service_bridge.core.commands import apply_command
-from service_bridge.core.fleet_events import apply_event
+from service_bridge.core.fleet_events import apply_event, mode_switched_of
 from service_bridge.core.hello import apply_hello
 from service_bridge.core.reports import apply_report
 from service_bridge.ros import convert
@@ -36,20 +37,25 @@ DB_PROBE_TIMEOUT_SEC = 0.2  # 실행기 스레드를 오래 잡지 않게 짧게
 # 메시지가 끊겨 LOST로 바뀌는 것은 받는 콜백이 없으니 주기적으로 본다 (신선함 한도 3초보다 짧게)
 CENTRAL_CHECK_SEC = 1.0
 CENTRAL_DB_TIMEOUT_SEC = 1.0  # 재시작 기록 한 번: 드문 일이라 넘기기보다 조금 길게 기다린다
+SWITCH_TICK_SEC = 1.0  # 모드 전환 절차 타이머(② 기다림 · ④ · ⑥ 판정, 7회차 C-15 TM-03)
 
 
 # ---- 노드 만들기와 켜질 때 순서 ----
 class BridgeNode(Node):
-    def __init__(self, pool: ConnectionPool,
+    def __init__(self, db: DbHolder | ConnectionPool,
                  on_robots: Callable[[list[dict]], None] | None = None,
                  on_central: Callable[[str], None] | None = None,
                  on_run_mode: Callable[[str, bool], None] | None = None,
                  command_window_s: float = SEND_WINDOW_SEC, **kwargs):
-        """on_central: 보이는 central 상태(CONNECTING · SYNCING · RUNNING · LOST)가 바뀔 때 부름.
+        """db: DB 쥐개(모드별 묶음). 풀 하나를 주면(옛 시험) 그 풀 하나짜리 쥐개로 감싼다.
+        켤 때 모드(매개변수 mode)로 db.start를 부른다.
+        on_central: 보이는 central 상태(CONNECTING · SYNCING · RUNNING · LOST)가 바뀔 때 부름.
         on_run_mode: (DB 작업 모드, central 반영 여부)가 바뀔 때 부름.
         command_window_s: 관리 명령을 보내 보는 창(초). 시험이 줄여 쓴다."""
         super().__init__("service_bridge", **kwargs)
-        self._pool = pool
+        if not isinstance(db, DbHolder):
+            db = DbHolder.fixed(db, db, db.conninfo)
+        self._db = db
         self._on_robots = on_robots
         self._on_central = on_central
         self._on_run_mode = on_run_mode
@@ -59,19 +65,21 @@ class BridgeNode(Node):
         self._dispatcher: Dispatcher | None = None
         self._command_sender: CommandSender | None = None
         self._command_window_s = command_window_s
-        self._mode = self._read_mode()
+        self._switcher = None       # 모드 전환기(attach_switcher). 없으면 MODE_SWITCHED는 로그만
+        self._switch_timer = None
+        # 켤 때 모드(P4). 그 뒤의 모드는 쥐개가 쥔다(전환 ④의 swap)
+        self._db.start(self._read_mode())
         # 통신 로그: 세 보내는 객체가 함께 쓴다 (끌 때 destroy_node에서 비운다)
-        self._comm = CommLog(self, mode=lambda: self._mode)
+        self._comm = CommLog(self, mode=lambda: self._db.current().mode)
         self._contract = load_contract(
             get_package_share_directory("fleet_interfaces") + "/contract.yaml")
         self._services = []
 
-        # 1. DB와 상관없이 바로 모드 발행 (LATCHED, 실행 중에는 바꾸지 않음)
+        # 1. DB와 상관없이 바로 모드 발행 (LATCHED, 바뀌는 때는 전환 ⑥의 publish_mode뿐)
         self._mode_pub = self.create_publisher(
             SystemMode, self._contract.name("system_mode"),
             to_ros_qos(self._contract.qos("system_mode")))
-        self._mode_pub.publish(SystemMode(mode=self._mode, stamp=self.get_clock().now().to_msg()))
-        self.get_logger().info(f"system mode {self._mode} 발행")
+        self.publish_mode()
 
         # 로봇 상태 구독 (DB와 무관, LATCHED라 늦게 켜져도 마지막 값을 받음)
         self._robots_sub = self.create_subscription(
@@ -107,8 +115,9 @@ class BridgeNode(Node):
     def _probe_db(self) -> None:
         if self._probe_timer is None:
             return
+        pool = self._db.current().bundle.bridge_pool  # 한 번 읽은 값을 끝까지 (P7)
         try:
-            with self._pool.connection(timeout=DB_PROBE_TIMEOUT_SEC) as conn:
+            with pool.connection(timeout=DB_PROBE_TIMEOUT_SEC) as conn:
                 conn.execute("select 1")
                 sessions = conn.execute(
                     "select node, epoch, boot_id, hello_at from bridge_session order by node"
@@ -149,17 +158,17 @@ class BridgeNode(Node):
         ]
         # 5. 운반 건 넘기기 시작: 켜질 때 남은 줄도 다시 보낸다
         self._dispatcher = Dispatcher(
-            self, self._pool, self._contract,
+            self, self._db, self._contract,
             can_dispatch=lambda: self._central.can_dispatch(time.monotonic()),
             comm=self._comm)
         self._dispatcher.start()
         # 6. 관리 명령 보내기: 켜질 때 창 안의 남은 행은 같은 request_id로 이어 보내고 창이 지난 행은 ⑦로 마무리
         self._command_sender = CommandSender(
-            self, self._pool, self._contract, self._command_window_s, comm=self._comm)
+            self, self._db, self._contract, self._command_window_s, comm=self._comm)
         self._command_sender.start()
         # 7. 작업 모드 보내기: DB의 run_state를 central에 맞춘다
         self._run_mode_sender = RunModeSender(
-            self, self._pool, self._contract, self._central, self._on_run_mode,
+            self, self._db, self._contract, self._central, self._on_run_mode,
             comm=self._comm)
         self._run_mode_sender.start()
         self._probe_timer.cancel()
@@ -169,7 +178,15 @@ class BridgeNode(Node):
 
     @property
     def mode(self) -> str:
-        return self._mode
+        """지금 운영 모드(쥐개의 값). 어느 스레드에서 읽어도 됨."""
+        return self._db.current().mode
+
+    def publish_mode(self) -> None:
+        """지금 모드로 /system/mode를 한 번 낸다. 같은 값이어도 낸다(P3: 받는 쪽은 같은 값이면
+        아무것도 하지 않아 다시 불러도 안전). 켤 때와 전환 ⑥에서 부른다. 어느 스레드에서 불러도 됨."""
+        mode = self.mode
+        self._mode_pub.publish(SystemMode(mode=mode, stamp=self.get_clock().now().to_msg()))
+        self.get_logger().info(f"system mode {mode} 발행")
 
     def wake_dispatch(self) -> None:
         """웹 스레드에서 불러도 됨. 아직 켜지는 중이면 start()가 남은 줄을 보낸다."""
@@ -185,6 +202,40 @@ class BridgeNode(Node):
         """웹 스레드에서 불러도 됨. 아직 켜지는 중이면 start()가 첫 확인에서 읽는다."""
         if self._run_mode_sender is not None:
             self._run_mode_sender.wake()
+
+    def forget_backoff(self) -> None:
+        """넘기기의 다시 보낼 시각을 버린다(전환 ④ 뒤). 어느 스레드에서 불러도 됨."""
+        if self._dispatcher is not None:
+            self._dispatcher.forget_backoff()
+
+    # ---- 모드 전환 (7회차 C-15 TM-03, core/mode_switch.py) ----
+    def attach_switcher(self, sw) -> None:
+        """전환기를 붙이고 절차 타이머(SWITCH_TICK_SEC)를 건다. 타이머는 자기 그룹이라 ④가 몇 초 걸려도
+        서버 · central 구독을 막지 않는다. 실행기를 돌리기 전에 부른다(main.build)."""
+        self._switcher = sw
+        self._switch_timer = self.create_timer(
+            SWITCH_TICK_SEC, self._switch_tick, callback_group=MutuallyExclusiveCallbackGroup())
+
+    def _switch_tick(self) -> None:
+        try:
+            self._switcher.step()
+        except Exception:
+            self.get_logger().error(f"모드 전환 절차 예외\n{traceback.format_exc()}")
+
+    def pause_applied(self) -> bool:
+        """전환 ②: central이 RUNNING이고 지금 boot_id로 정지를 반영했나. 전환 잠금 안에서 불리므로
+        전환기로 되돌아 부르는 잠금을 쥐지 않는 단순 읽기다(CentralWatch 잠금만 잠깐)."""
+        sender = self._run_mode_sender
+        return (self._central.view(time.monotonic()) == "RUNNING"
+                and sender is not None and sender.is_applied("PAUSE"))
+
+    def arm_central(self, t: float) -> None:
+        """전환 ⑥의 T를 central 판정에 넘긴다."""
+        self._central.arm(t)
+
+    def central_resynced(self) -> bool:
+        """전환 ⑥: T 뒤 SYNCING을 본 central이 같은 boot_id로 신선한 RUNNING인가."""
+        return self._central.resynced(time.monotonic())
 
     def _on_robots_msg(self, msg: RobotStatusArray) -> None:
         if self._on_robots is None:
@@ -207,8 +258,9 @@ class BridgeNode(Node):
     def _central_restarted(self, old: str, new: str) -> None:
         # DB가 아직 없거나 잠깐 끊겼으면 한 번만 시도하고 넘어간다: 안내 알림이고, 넘기기도 DB가
         # 있어야 돌므로 풀 기록이 없어 생기는 일은 앞 실패 기록에 따른 쉼이 남는 것뿐이다
+        pool = self._db.current().bundle.bridge_pool  # 한 번 읽은 값을 끝까지 (P7)
         try:
-            with self._pool.connection(timeout=CENTRAL_DB_TIMEOUT_SEC) as conn:
+            with pool.connection(timeout=CENTRAL_DB_TIMEOUT_SEC) as conn:
                 n = record_central_restart(conn, old, new)
         except Exception as e:
             self.get_logger().error(
@@ -251,11 +303,15 @@ class BridgeNode(Node):
 
     # ---- 서버 콜백 ----
     # 다른 서비스를 부르거나 기다리지 않음 (IR-31). 커밋한 뒤 답함 (IR-12).
-    # 예외를 밖으로 내보내면 실행기가 멈추므로 모두 잡아 accepted=false로 답한다
+    # 예외를 밖으로 내보내면 실행기가 멈추므로 모두 잡아 accepted=false로 답한다.
+    # 풀은 요청을 받을 때 쥐개에서 한 번 읽어 끝까지 쓴다(P7: 한 요청이 두 DB에 걸치지 않게)
+    def _bridge_pool(self) -> ConnectionPool:
+        return self._db.current().bundle.bridge_pool
+
     def _on_hello(self, request, response):
         deadline = time.monotonic() + REQUEST_BUDGET_SEC
         try:
-            out = apply_hello(self._pool, convert.hello_in(request), deadline)
+            out = apply_hello(self._bridge_pool(), convert.hello_in(request), deadline)
             response.accepted, response.epoch, response.reason = out.accepted, out.epoch, out.reason
         except Exception:
             self.get_logger().error(
@@ -267,7 +323,7 @@ class BridgeNode(Node):
     def _on_report(self, request, response):
         deadline = time.monotonic() + REQUEST_BUDGET_SEC
         try:
-            out = apply_report(self._pool, convert.report_in(request), deadline)
+            out = apply_report(self._bridge_pool(), convert.report_in(request), deadline)
             response.accepted, response.result, response.reason = (
                 out.accepted, out.result, out.reason)
         except Exception:
@@ -281,7 +337,9 @@ class BridgeNode(Node):
         deadline = time.monotonic() + REQUEST_BUDGET_SEC
         try:
             # 응답에는 accepted만 있다. 판정(APPLIED · DUPLICATE · SKIPPED)은 core가 로그에 남긴다
-            response.accepted = apply_event(self._pool, convert.event_in(request), deadline).accepted
+            ev = convert.event_in(request)
+            self._tell_switcher(ev)
+            response.accepted = apply_event(self._bridge_pool(), ev, deadline).accepted
         except Exception:
             self.get_logger().error(
                 f"ReportEvent 처리 중 예외: event_id={request.event_id} code={request.code}\n"
@@ -289,10 +347,20 @@ class BridgeNode(Node):
             response.accepted = False
         return response
 
+    def _tell_switcher(self, ev) -> None:
+        """fleet MODE_SWITCHED를 ACK 전에 전환기에 알린다(설계 3-3 (다)). 실패해도 사건 처리는 이어 간다."""
+        found = mode_switched_of(ev)
+        if found is None or self._switcher is None:
+            return
+        try:
+            self._switcher.on_mode_switched(*found)
+        except Exception:
+            self.get_logger().error(f"MODE_SWITCHED 전환기 알림 예외\n{traceback.format_exc()}")
+
     def _on_list_open_trips(self, request, response):
         deadline = time.monotonic() + REQUEST_BUDGET_SEC
         try:
-            out = list_open_trips(self._pool, request.epoch, deadline)
+            out = list_open_trips(self._bridge_pool(), request.epoch, deadline)
             response.accepted, response.reason = out.accepted, out.reason
             response.trips = [convert.open_trip(t) for t in out.trips]
         except Exception:
@@ -305,7 +373,7 @@ class BridgeNode(Node):
         # request.epoch는 보지 않는다(central은 0)
         deadline = time.monotonic() + REQUEST_BUDGET_SEC
         try:
-            out = list_board_trips(self._pool, deadline)
+            out = list_board_trips(self._bridge_pool(), deadline)
             response.accepted, response.reason = out.accepted, out.reason
             response.trips = [convert.open_trip(t) for t in out.trips]
         except Exception:
@@ -316,7 +384,7 @@ class BridgeNode(Node):
     def _on_command(self, request, response):
         deadline = time.monotonic() + REQUEST_BUDGET_SEC
         try:
-            out = apply_command(self._pool, convert.command_in(request), deadline)
+            out = apply_command(self._bridge_pool(), convert.command_in(request), deadline)
             response.accepted = out.accepted
             # 응답에 result 칸이 없어 판정(APPLIED · DUPLICATE · LATE)은 로그에만 남긴다 (설계 4.4).
             # fleet은 accepted만 보고 다시 보낼지 정하며, 늦은 결과의 경보는 core.commands가 DB에 쓴다
