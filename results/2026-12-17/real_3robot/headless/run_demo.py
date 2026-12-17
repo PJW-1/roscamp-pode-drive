@@ -30,6 +30,7 @@ REPO = Path(os.environ.get("CODE", HERE.parents[3])).resolve()
 sys.path[:0] = [str(REPO / p) for p in ("pc/fleet_core", "sim/fake_robots")] + [str(HERE.parents[3] / "tools")]
 ROBOTS, CLEANER, LAPS = {"pode1": "P-2", "pode2": "P-1", "pode3": "P-3"}, "pode2", 2  # 판 C의 자리
 OBJECTS = ((0.90, 0.54, 0.03), (1.40, 0.684, 0.02), (1.38, 0.15, 0.03))  # 판 C의 물체 ① ② ③(중심, 반지름)
+PAST = ((0.885, 0.475, 0.03), (1.40, 0.684, 0.02), (1.38, 0.11, 0.03))  # ① ③을 12-16 판에서 라이다에 찍힌 자리로
 RES, OFF_M, LIMIT_S = 0.01, 0.03, 1800.0
 KIT = """cd "$1/tools/real_pode/transport_cleaner" && export PROFILE=$PWD/real_1217.conf CONF="$1/results/2026-12-17/real_3robot/hosts.conf" &&
 source ./conf.sh && source ./fleet_params.sh && make_params "$1/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$2" && echo "$PARAM_KEYS" """
@@ -154,7 +155,7 @@ def judge(runs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", default="241-243")
-    ap.add_argument("--objects", action="store_true")
+    ap.add_argument("--objects", nargs="?", const="plan", choices=("plan", "past"))
     ap.add_argument("--set", action="append", default=[], help="기록용 견주기: 관제 키=값")
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--out")
@@ -168,12 +169,12 @@ def main():
             text, n = re.subn(rf"(?m)^{k}: *[^ #\n]+", f"{k}: {v}", text)
             assert n == 1, k
         path.write_text(text, encoding="utf-8")
-        tasks = [(s, OBJECTS if a.objects else (), str(path)) for s in range(int(lo), int(hi or lo) + 1)]
+        tasks = [(s, {None: (), "plan": OBJECTS, "past": PAST}[a.objects], str(path)) for s in range(int(lo), int(hi or lo) + 1)]
         with ProcessPoolExecutor(a.jobs) as pool:
             runs = list(pool.map(run, tasks))
     rev = subprocess.run(["git", "-C", str(REPO), "describe", "--always", "--dirty", "--abbrev=9", "--exclude=*"], capture_output=True, text=True).stdout.strip()
     table, ok = judge(runs)
-    out = f"코드 {rev}, {'물체 세 개' if a.objects else '물체 없음'}, 프로필이 바꾼 관제 키: {keys}{' / 더 바꿈: ' + ' '.join(a.set) if a.set else ''}\n\n{table}"
+    out = f"코드 {rev}, { {None: '물체 없음', 'plan': '물체 세 개', 'past': '물체 세 개(12-16 자리)'}[a.objects]}, 프로필이 바꾼 관제 키: {keys}{' / 더 바꿈: ' + ' '.join(a.set) if a.set else ''}\n\n{table}"
     print(out)
     if a.out:
         (HERE / f"{a.out}.md").write_text(out + "\n", encoding="utf-8")
