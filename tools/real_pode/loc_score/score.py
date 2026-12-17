@@ -28,7 +28,7 @@ def errors(d, T, m2o):
 
 def lost(E):
     bad = (np.hypot(E[:, 1], E[:, 2]) > LOST_M) | (np.abs(E[:, 3]) > LOST_RAD)
-    n, s, last = 0, None, E[0, 0]
+    n, s, last = 0, None, None
     for t, b in zip(E[:, 0], bad):
         if s is not None and (not b or t - last > GAP_S):  # 채점이 빠진 동안은 잇지 않는다
             n += int(last - s >= LOST_S)

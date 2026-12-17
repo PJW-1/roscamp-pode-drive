@@ -67,6 +67,10 @@ def test_corner_and_after():
     assert abs(a - 104) < 0.1 and abs(b - a - ev.TAIL) < 1e-6
 
 
+def test_lost_of_nothing_is_zero():
+    assert sc.lost(np.zeros((0, 5))) == 0
+
+
 def test_lost_needs_two_seconds():
     t = np.arange(0, 10, 0.1)
     E = np.zeros((len(t), 5))
