@@ -14,13 +14,26 @@ def _flush():
             h.flush()
 
 
+def _child(monkeypatch, name):
+    """service_bridge 아래 자식 로거를 운영과 같이 부모 핸들러로 전달되게 해서 돌려준다.
+
+    ROS를 불러온 환경에서는 pytest가 launch_testing 플러그인을 먼저 읽고, 그것이 부르는
+    launch.logging이 기본 로거 클래스를 LaunchLogger(propagate=False)로 바꾼다. 그러면 시험에서
+    새로 만든 자식 로거의 기록이 service_bridge 로거의 핸들러에 닿지 않아 파일이 비어 있게 된다.
+    운영(service_bridge.main)은 launch를 읽지 않아 자식이 그대로 전달되므로, 시험에서도 맞춘다.
+    """
+    lg = logging.getLogger(name)
+    monkeypatch.setattr(lg, "propagate", True)
+    return lg
+
+
 def _marked(name, attr):
     return [h for h in logging.getLogger(name).handlers if getattr(h, attr, False)]
 
 
-def test_file_line_has_ms_and_name(tmp_path):
+def test_file_line_has_ms_and_name(tmp_path, monkeypatch):
     setup_logging(str(tmp_path))
-    logging.getLogger("service_bridge.x").info("hello")
+    _child(monkeypatch, "service_bridge.x").info("hello")
     _flush()
     line = (tmp_path / "bridge.log").read_text().splitlines()[-1]
     assert re.fullmatch(
@@ -51,7 +64,7 @@ def test_env_dir_is_used(tmp_path, monkeypatch):
     d = tmp_path / "envdir"
     monkeypatch.setenv("IPONIC_BRIDGE_LOG_DIR", str(d))
     setup_logging()
-    logging.getLogger("service_bridge.x").info("env")
+    _child(monkeypatch, "service_bridge.x").info("env")
     _flush()
     assert "env" in (d / "bridge.log").read_text()
 
