@@ -161,6 +161,10 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: PYTHONPATH=pode/pode_fsm python -m pytest pode/pode_fsm/test -q
 
+      - name: estop 순수 시험 (ROS가 필요한 시험은 ros 작업에서)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: PYTHONPATH=pc/estop python -m pytest pc/estop/test -q
+
       - name: 주문 DB (design/db/tests)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m pytest design/db/tests -q
@@ -246,7 +250,7 @@ jobs:
       PKGS: >-
         fleet_manager central service_bridge fake_robots
         pode_fsm pode_nav_config pode_follow_wall pode_timing_shim
-        arm_control arm_vision
+        arm_control arm_vision estop iponic_bringup
     defaults:
       run:
         shell: bash
@@ -305,6 +309,18 @@ jobs:
       - name: 시험 결과 판정
         if: ${{ !cancelled() }}
         run: colcon test-result --verbose
+
+      # estop은 pytest가 실제로 골라져 돌았는지(시험 건수가 0이 아닌지) 따로 본다.
+      - name: estop 시험 건수 확인
+        if: ${{ !cancelled() }}
+        run: |
+          out=$(colcon test-result --test-result-base build/estop --verbose || true)
+          echo "$out"
+          n=$(sed -nE 's/^Summary: ([0-9]+) tests?,.*/\1/p' <<<"$out" | tail -1)
+          if [ -z "$n" ] || [ "$n" = 0 ]; then
+            echo "estop 시험 건수가 0입니다. colcon이 pytest를 골랐는지 로그를 확인하세요."
+            exit 1
+          fi
 
       - name: 실패하면 로그 올리기
         if: failure()
