@@ -131,6 +131,7 @@ def drive(args):
     trace = []
     try:
         assert probe.ready(30.0), "no move_to server"
+        probe.set_mode()
         end = time.monotonic() + 30.0
         while (s := probe.last_state()) is None or s.state != RobotState.STATE_IDLE:
             assert time.monotonic() < end, "not IDLE"

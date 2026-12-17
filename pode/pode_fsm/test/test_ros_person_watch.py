@@ -78,6 +78,7 @@ def start(harness, **params):
     fsm = harness.add(PodeFsmNode(parameter_overrides=harness.params(**values)))
     vision, probe = harness.add(Vision(fake)), harness.add(Probe())
     assert probe.ready()
+    probe.set_mode()
     assert wait_until(lambda: (s := probe.last_state()) is not None
                       and s.state == RobotState.STATE_IDLE, 10.0)
     return fake, fsm, vision, probe

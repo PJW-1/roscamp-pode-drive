@@ -105,6 +105,8 @@ class BenchGz(tb.Bench):
             while not c.wait_for_server(timeout_sec=1.0):
                 if time.monotonic() > end:
                     return False
+        if not self.set_mode(end - time.monotonic()):
+            return False
         # pode_fsm이 LOCALIZING을 벗어날 때까지 첫 판 시작 자세로 보내 본다
         while time.monotonic() < end:
             if n.pose() is not None and n.sim is not None:

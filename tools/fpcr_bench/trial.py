@@ -17,6 +17,7 @@ from pathlib import Path
 import rclpy
 from action_msgs.msg import GoalStatusArray
 from fleet_interfaces.action import MoveTo
+from fleet_interfaces.srv import SetMode
 from fleet_interfaces.msg import Segment
 from geometry_msgs.msg import Pose, Pose2D, PoseStamped, Twist
 from nav2_msgs.action import FollowPath
@@ -73,6 +74,7 @@ class Fleet(Node):
         c = load_contract(default_contract_path())
         self.move = ActionClient(self, MoveTo, c.name("move_to", pode=NS))
         self.follow = ActionClient(self, FollowPath, f"/{NS}/follow_path")
+        self.mode = self.create_client(SetMode, c.name("robot_set_mode", robot=NS))
         self.reset = self.create_client(Trigger, f"/{NS}/bench_reset")
         self.hb = self.create_publisher(Header, c.name("heartbeat"), to_ros_qos(c.qos("heartbeat")))
         self.create_timer(0.5, lambda: self.hb.publish(Header(stamp=self.get_clock().now().to_msg())))
@@ -161,6 +163,13 @@ class Bench:
             self.log.seek(0, 2)
 
     # ---- 준비: 서버와 pode_fsm 준비 ----
+    def set_mode(self, timeout):
+        """pode_fsm은 모드를 받기 전에는 목표를 거절한다."""
+        if not self.n.mode.wait_for_service(timeout_sec=max(0.0, timeout)):
+            return False
+        r = wait_future(self.n.mode.call_async(SetMode.Request(request_id="fpcr", mode="NORMAL")), 5.0)
+        return r is not None and r.accepted
+
     def ready(self, timeout=120.0):
         n = self.n
         end = time.monotonic() + timeout
@@ -171,6 +180,8 @@ class Bench:
         while not n.reset.wait_for_service(timeout_sec=1.0):
             if time.monotonic() > end:
                 return False
+        if not self.set_mode(end - time.monotonic()):
+            return False
         # pode_fsm이 LOCALIZING을 벗어날 때까지 시험 goal(제자리)을 보내 본다
         while time.monotonic() < end:
             self.reset_pose()
