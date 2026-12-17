@@ -498,6 +498,34 @@ def test_result_before_estop_signal_does_not_fetch_a_basket():
     o.step("r1")  # 정지 신호(on_estop) 전의 틈
     assert not of(o.take_output(), DispatchCmd)
     assert rec.estop_caught and rec.outbound_goal is None
+    # 정지 신호 뒤 실제로 풀면 판단이 끝난 Pode는 빈 바구니를 받으러 간다(설계 한계 6)
+    o.on_estop()
+    o.on_estop_block(False)
+    o.step("r1")
+    assert [c.station_id for c in of(o.take_output(), DispatchCmd)] == ["OUTBOUND"]
+    assert not rec.estop_caught
+
+
+def test_release_lets_a_judged_pode_fetch_an_empty_basket():
+    o, _ = at_outbound()  # 교환을 묻기 전: 정지가 바로 판단함
+    o.on_estop()
+    o.take_output()
+    rec = o._robots["r1"]
+    assert rec.estop_caught and rec.basket == "NONE" and o.order_of("r1") == ""
+    o.on_estop_block(True)  # 값 모름 · 해제 뒤 PAUSE도 막음
+    o.step("r1")
+    assert o.take_output() == [] and rec.estop_caught
+    o.on_estop_block(False)
+    assert not rec.estop_caught
+    o.step("r1")
+    assert [c.station_id for c in of(o.take_output(), DispatchCmd)] == ["OUTBOUND"]
+
+
+def test_release_keeps_estop_caught_while_waiting_for_the_arm():
+    for o in (filling(A2), asking_swap()):
+        o.on_estop()
+        o.on_estop_block(False)
+        assert o._robots["r1"].estop_caught and o._robots["r1"].asked in ("fill", "swap")
 
 
 @pytest.mark.parametrize("took_full", [True, False])

@@ -151,8 +151,9 @@ class _RobotRecord:
     held: str = ""  # 팔 고장으로 붙잡혔으면 "ARM_FAULT"
     isolated: str = ""  # 교통 층이 격리했으면 그 이유(C-02). 치움 · 다시 투입에서 지워진다
     # 이 Pode의 운반이 비상정지에 걸렸는지(ES-04). 켜져 있으면 팔 보고는 `_estop_report`로 간다.
-    # 해제로 지우지 않는다(해제 뒤에 온 팔 답도 정지 판단으로 가게). 새 일(묶기 · 출고 호출) · 바구니
-    # 확인 · 치움 · 리셋 · 다시 투입에서 지워진다.
+    # 팔 답을 기다리는 동안은 해제로 지우지 않는다(해제 뒤에 온 팔 답도 정지 판단으로 가게). 판단이
+    # 끝난 로봇은 막음을 풀 때(on_estop_block(False)) 지워지고, 새 일(묶기 · 출고 호출) · 바구니 확인 ·
+    # 치움 · 리셋 · 다시 투입에서도 지워진다.
     estop_caught: bool = False
 
 
@@ -705,12 +706,19 @@ class OrderOrchestrator(OrderRecovery):
 
     # ---- 비상정지 (ES-04 · ES-09, 설계 5-1) ----
     def on_estop_block(self, on: bool) -> None:
-        """비상정지 전역 막음을 켜거나 끈다(값 모름 · 정지 · 해제 뒤 PAUSE). 이 칸만 바꾼다.
+        """비상정지 전역 막음을 켜거나 끈다(값 모름 · 정지 · 해제 뒤 PAUSE).
 
-        끄더라도 정지에 걸린 로봇(`estop_caught`)은 그대로 둔다: 해제 뒤 온 팔 답도 정지 판단으로 간다.
+        끌 때(실제 풂) 판단이 끝난 로봇(팔 답을 기다리지 않음)의 `estop_caught`를 지운다. 그래야 바구니를
+        모르는(NONE) Pode가 [작업 시작] 뒤 빈 바구니를 받으러 간다(설계 한계 6). 담기 · 교환 답을 기다리는
+        로봇은 그대로 둔다: 해제 뒤 온 팔 답도 정지 판단으로 간다.
         출력 없음.
         """
         self._estop_block = bool(on)
+        if self._estop_block:
+            return
+        for rec in self._robots.values():
+            if rec.estop_caught and rec.asked not in (ASK_FILL, ASK_SWAP):
+                rec.estop_caught = False
 
     def on_estop(self) -> None:
         """비상정지가 걸렸을 때 불린다(설계 5-1). 전역 막음을 켜고 진행 중 운반 건을 정지에 건다.
@@ -1135,8 +1143,8 @@ class OrderOrchestrator(OrderRecovery):
                 self._out.append(EventOut("INFO", "ORDER_REQUEUED",
                                           f"{b.order_id}: {robot} was cleared", robot))
             rec.order = None
-        # 4. held · stage · OUTBOUND 기록을 지우고 호출을 다시 맞춘다. basket은 그대로(정지 갈래는 위에서
-        # _judge_estop이 NONE으로 두고 끝남).
+        # 4. held · stage · OUTBOUND 기록을 지우고 호출을 다시 맞춘다. basket은 그대로(주문이 있던 정지
+        # 갈래는 위에서 _judge_estop이 NONE으로 두고 끝남).
         rec.held = ""
         rec.stage = ""
         rec.outbound_goal = None
