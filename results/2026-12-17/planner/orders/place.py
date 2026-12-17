@@ -18,4 +18,4 @@ for name, (x, y) in data["boxes"].items():
         if time.monotonic() > end:
             sys.exit(f"could not place {name}")
         time.sleep(1.0)
-    print(f"placed {name} at ({x}, {y})", flush=True)
+    print(f"placed {name} at ({x}, {y}) t {time.time():.3f}", flush=True)

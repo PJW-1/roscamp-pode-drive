@@ -77,11 +77,25 @@ def legs_of(plans):
         if not pts:
             continue
         if not legs or math.dist(legs[-1]["goal"], pts[-1]) > 0.05 or t - legs[-1]["t1"] > 10.0:
-            legs.append({"t0": t, "goal": pts[-1], "first": pts, "t1": t})
+            legs.append({"t0": t, "goal": pts[-1], "first": pts, "t1": t, "plans": []})
         legs[-1]["t1"] = t
+        legs[-1]["plans"].append((t, aisles_of(pts)))
     for leg, after in zip(legs, [*legs[1:], None], strict=True):
         leg["t1"] = min(leg["t1"] + 5.0, after["t0"] if after else math.inf)
     return legs
+
+
+def swaps_of(leg, now):
+    """앞 길에 없던 통로로 길이 옮겨 간 때와 까닭(키퍼가 바꿈, 계획 실패 뒤 다시 냄, 그 밖)."""
+    out = []
+    for (_, old), (t, new) in zip(leg["plans"], leg["plans"][1:], strict=False):
+        if not set(new.split("+")) - {"-"} - set(old.split("+")):
+            continue
+        near = [s for at, _, s in now if t - 5.0 <= at <= t + 0.1]
+        why = next((s[s.rfind("("):] for s in near if s.startswith("changed the route")),
+                   "(plan failed, sent again)" if any("plugin failed" in s for s in near) else "(new request)")
+        out.append(f"+{t - leg['t0']:.1f}s {old}->{new} {why}")
+    return " | ".join(out)
 
 
 def clearance(track, body, rects):
@@ -99,6 +113,20 @@ def between(a, b, body):
     return low
 
 
+def unproven(folder, truth, placed):
+    """접촉을 셀 수 없는 판의 까닭: 참 자세 기록이 비거나 1 s 넘게 끊김, 상자를 다 놓기 전에 로봇이 움직임."""
+    for robot, track in truth.items():
+        if not track:
+            return f"no truth of {robot}"
+        hole = max((b[0] - a[0] for a, b in zip(track, track[1:], strict=False)), default=math.inf)
+        if hole > 1.0:
+            return f"truth of {robot} stops for {hole:.1f} s"
+        moved = next((p[0] for p in track if math.dist(p[1:3], track[0][1:3]) > 0.02), math.inf)
+        if len(placed) < len(boxes(folder)) or max(placed) > moved or track[0][0] > moved - 1.0:
+            return f"{robot} moved before the boxes were placed or the recording began"
+    return ""
+
+
 # ---- 한 판 ----
 def judge(folder):
     read = lambda n: json.loads((folder / n).read_text()) if (folder / n).exists() else {}  # noqa: E731
@@ -108,6 +136,9 @@ def judge(folder):
         return {"valid": False, "why": f"summary {bool(summary)}, real time factor {rtf}"}, []
     said = [(float(m[1]), m[2], m[3], m[4]) for m in LOG.finditer((folder / "launch.log").read_text(errors="replace"))]
     truth, plans = read_bag(folder)
+    why = unproven(folder, truth, [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(), re.M)])
+    if why:
+        return {"valid": False, "why": why}, []
     body, statics, box = mt.footprint(), mt.arena_rects(), boxes(folder)
     low = {}
     for r in ROBOTS:
@@ -132,7 +163,7 @@ def judge(folder):
             rows.append(dict(
                 robot=r, t0=round(leg["t0"], 1), t_s=round(leg["t1"] - leg["t0"], 1), goal="({:.2f}, {:.2f})".format(*leg["goal"]),
                 first_plan=aisles_of(leg["first"]), drove=aisles_of([p[1:3] for p in track]), changes=len(changes),
-                why=" | ".join(f"+{t - leg['t0']:.1f}s {s}" for t, s in changes),
+                why=" | ".join(f"+{t - leg['t0']:.1f}s {s}" for t, s in changes), aisle_swaps=swaps_of(leg, now),
                 lattice=sum(s.startswith("blocked: LatticeOnBlock") for _, n, s in now if n == "plan_keep"),
                 plan_fail=sum("GridBased plugin failed" in s for _, _, s in now),
                 **{f"min_{n}_cm": round(clearance(track, body, [rect]) * 100, 1) if track else "" for n, rect in box.items()}))
@@ -162,6 +193,12 @@ def runs(root, cell):
     return out
 
 
+def mean_order_s(rows):
+    """출고가 하나도 없는 칸은 nan(주문 시간 미달)."""
+    took = [v["order_s"] for v in rows if v["order_s"]]
+    return st.mean(took) if took else math.nan
+
+
 def table(root):
     base = runs(root, "navfn")
     print("| 칸 | 판 | 접촉 판 | 출고 못 한 판 | 격리 판 | 주문 시간 평균 | 끝난 시각 | 길 못 만듦 | 키퍼 길 바꿈 | 라티스 부름/실패 |\n|" + "---|" * 10)
@@ -171,13 +208,13 @@ def table(root):
             continue
         def total(k, rows=got):
             return sum(v[k] for v in rows)
-        time_s = st.mean(v["order_s"] for v in got if v["order_s"])
+        time_s = mean_order_s(got)
         print(f"| {cell} | {len(got)} | {sum(bool(v['contacts']) for v in got)} | {sum(not v['all_shipped'] for v in got)}"
               f" | {sum(v['isolated'] != 0 for v in got)} | {time_s:.1f} s | {st.mean(v['duration_s'] for v in got):.0f} s"
               f" | {total('plan_fail')} | {total('changed')} | {total('lattice_called')}/{total('lattice_fail')} |")
         if cell == "navfn" or not base:
             continue
-        ratio = time_s / st.mean(v["order_s"] for v in base if v["order_s"])
+        ratio = time_s / mean_order_s(base)
         bars = {"접촉 0": not any(v["contacts"] for v in got), "출고": all(v["all_shipped"] for v in got),
                 "격리 0": all(v["isolated"] == 0 for v in got), f"주문 시간 {ratio:.3f}배": ratio <= 1.2}
         for key, name in (("plan_fail", "길 못 만듦"), ("changed", "키퍼 길 바꿈")):
