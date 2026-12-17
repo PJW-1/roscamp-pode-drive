@@ -100,9 +100,9 @@ class OrderRecovery:
     def on_reset(self) -> None:
         """모드 전환 리셋(설계 5-2 3번). 주문 쪽 기록을 비우고 Pode 기록은 둔다.
 
-        로봇마다 묶인 주문 · held · asked를 비우고 담는 중(FILLING)이면 쉼으로 돌린다. basket ·
-        bound · SWAPPING · outbound_goal · `_manual` · `_board`는 둔다. 새 DB 목록은 뒤이은
-        on_recover가 다시 채운다.
+        로봇마다 묶인 주문 · held · asked · 정지 표시(estop_caught)를 비우고 담는 중(FILLING)이면 쉼으로
+        돌린다. basket · bound · SWAPPING · outbound_goal · `_manual` · `_board`는 둔다. 새 DB 목록은
+        뒤이은 on_recover가 다시 채운다.
         팔 작업도 버린다(최종 리뷰 I1). 로봇마다:
         - 담기를 묻는 중 · 일시 중지 · [복구] 대기(asked fill · paused · resume_wait): ArmDropCmd로 팔 목표를
           취소하고 그 늦은 결과를 버리게 한다. 리셋 뒤에는 그 담기 결과를 받을 주문이 없다.
@@ -133,6 +133,7 @@ class OrderRecovery:
                 self._out.append(ArmResetCmd(robot))
             rec.order = None
             rec.held = ""
+            rec.estop_caught = False  # 정지 판단은 리셋 전에 끝난다(ES-04)
             if rec.asked != ASK_SWAP:
                 rec.asked = ""
             if rec.stage == FILLING:
@@ -154,6 +155,7 @@ class OrderRecovery:
         rec = self._robots.get(robot)
         if rec is not None and basket in (EMPTY, NONE):
             rec.basket = basket
+            rec.estop_caught = False  # 관리자가 확인한 Pode는 정지 판단을 마침(ES-04)
 
     # ---- 떨어진 보류의 버튼 (설계 5-1 표, 5-2 4 · 9번) ----
     def _detached_command(self, command: str, trip_id: str) -> tuple[bool, str, str]:

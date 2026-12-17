@@ -1,0 +1,485 @@
+"""비상정지 주문 코어 (ES-04 · ES-09, TT-120 계획 v0.4 Task 2).
+
+전역 막음(`on_estop_block`), 정지에 걸린 운반 건의 `HELD(ESTOP)` 한 번(`on_estop` · `_judge_estop`),
+정지에 걸린 로봇의 팔 답(`_estop_report`), 늦은 결과(P11 · P13), 정지 중 관리자 조작.
+"""
+import pytest
+from core_helpers import codes
+from fleet_core.common.commands import (
+    CANCELED,
+    GATE_ESTOP,
+    HELD,
+    PARTIAL,
+    SHIPPED,
+    TRIP_FILLING_PAUSE,
+    TRIP_RECEIVED,
+    ArmDropCmd,
+    ArmFailedCmd,
+    ArmFault,
+    ArmFillCmd,
+    ArmFillPaused,
+    ArmFillPlaced,
+    ArmFillProgress,
+    ArmFillResult,
+    ArmLate,
+    ArmLost,
+    ArmResetCmd,
+    ArmStationBlocked,
+    ArmSwapCmd,
+    ArmSwapResult,
+    CancelDispatchCmd,
+    DispatchCmd,
+    ManualShipReleaseCmd,
+    OrderRecord,
+    ReleaseCmd,
+    ReportOrderCmd,
+    ReportTripCmd,
+)
+from test_orders_fill_ship import T1, at_outbound, bound, filling, make
+from test_orders_force_ship_removed import fault_while_filling
+
+A2 = OrderRecord("T-1", {"A": 2})
+AB = OrderRecord("T-1", {"A": 2, "B": 1})
+
+
+def holds(out, reason="ESTOP"):
+    return [c for c in out if isinstance(c, ReportOrderCmd) and c.status == HELD
+            and c.hold_reason == reason]
+
+
+def finals(out):
+    return [c for c in out if isinstance(c, ReportOrderCmd)
+            and c.status in (SHIPPED, PARTIAL, CANCELED)]
+
+
+def reports(out):
+    return [c for c in out if isinstance(c, (ReportOrderCmd, ReportTripCmd))]
+
+
+def of(out, *kinds):
+    return [c for c in out if isinstance(c, kinds)]
+
+
+def asking_swap():
+    """출고대에 닿아 교환을 물은 코어(asked swap)."""
+    o, _ = at_outbound()
+    o.step("r1")
+    assert o.take_output() == [ArmSwapCmd("r1", "OUTBOUND", "T-1", True, True)]
+    assert o._robots["r1"].asked == "swap"
+    return o
+
+
+# ---- on_estop: 진행 중 운반 건을 떨어진 HELD(ESTOP) 보류로 한 번 ----
+def test_on_estop_holds_transit_once():
+    o = bound(make(), A2)
+    o.step("r1")
+    o.on_arm_report(ArmFillResult("r1", True, {"A": 2}))
+    o.step("r1")  # 남은 것이 없어 출고 호출
+    o.take_output()
+    rec = o._robots["r1"]
+    assert rec.asked == "" and rec.outbound_goal is not None and rec.basket == "FULL"
+    o.on_estop()
+    out = o.take_output()
+    assert holds(out) == [ReportOrderCmd("T-1", "r1", HELD, {"A": 2}, {}, "estop", "ESTOP")]
+    assert rec.order is None and rec.basket == "NONE" and rec.outbound_goal is None
+    assert rec.stage == "" and rec.estop_caught
+    assert o._detached["T-1"].reason == "ESTOP"
+    o.on_estop()
+    assert reports(o.take_output()) == []
+
+
+def test_on_estop_holds_bound_nothing_placed():
+    o = bound(make(), A2)
+    rec = o._robots["r1"]
+    assert rec.stage == "FILLING" and rec.asked == ""
+    o.on_estop()
+    out = o.take_output()
+    assert holds(out) == [ReportOrderCmd("T-1", "r1", HELD, {}, {"A": 2}, "estop", "ESTOP")]
+    assert "ORDER_REQUEUED" not in codes(out)
+    assert not [c for c in out if isinstance(c, ReportTripCmd) and c.status == TRIP_RECEIVED]
+    assert "T-1" not in [w.order_id for w in o._waiting_orders()]
+
+
+def test_on_estop_paused_fill_drops_and_holds():
+    o = filling(A2)
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, "PICK_FAILED"))
+    o.on_arm_report(ArmFillPaused("r1", "workcell", "PICK_FAILED", "pick failed"))
+    o.take_output()
+    rec = o._robots["r1"]
+    assert rec.asked == "paused"
+    o.on_estop()
+    out = o.take_output()
+    assert of(out, ArmDropCmd) == [ArmDropCmd("r1", True, "T-1", rec.bound)]
+    assert holds(out) == [ReportOrderCmd("T-1", "r1", HELD, {"A": 1}, {"A": 1}, "estop", "ESTOP")]
+    assert rec.asked == ""
+
+
+def test_on_estop_converts_arm_fault_hold():
+    o = fault_while_filling(progress={"A": 1})
+    rec = o._robots["r1"]
+    assert rec.asked == "" and o._holds["T-1"] == ("r1", "ARM_FAULT")
+    o.on_estop()
+    out = o.take_output()
+    assert holds(out) == [ReportOrderCmd("T-1", "r1", HELD, {"A": 1}, {"A": 1}, "estop", "ESTOP")]
+    assert holds(out, "ARM_FAULT") == []
+    assert "T-1" not in o._holds and rec.held == ""
+
+
+def test_on_estop_waits_for_fill_answer():
+    o = bound(make(), AB)
+    o.step("r1")
+    assert of(o.take_output(), ArmFillCmd)
+    rec = o._robots["r1"]
+    assert rec.asked == "fill"
+    o.on_estop()
+    assert o.take_output() == []
+    assert o.order_of("r1") == "T-1"  # 팔 답을 기다림
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 2}, "ESTOP", uncertain={"B": 1}))
+    out = o.take_output()
+    assert holds(out) == [ReportOrderCmd("T-1", "r1", HELD, {"A": 2}, {"B": 1}, "estop", "ESTOP")]
+    assert not of(out, ArmFailedCmd, ArmFillCmd)
+    assert o._detached["T-1"].uncertain == {"B": 1}
+
+
+def test_on_estop_waits_for_swap_answer():
+    o = asking_swap()
+    o.on_estop()
+    assert o.take_output() == []
+    o.on_arm_report(ArmSwapResult("r1", True, False, reason="ESTOP"))
+    out = o.take_output()
+    assert len(holds(out)) == 1 and finals(out) == []
+    # 팔 작업 층은 교환 ESTOP 뒤에도 r.last를 남겨 두므로 ArmFailedCmd를 내면 재시도가 된다(Task 1)
+    assert not of(out, ArmFailedCmd, ArmResetCmd, ReleaseCmd)
+    assert o._robots["r1"].basket == "NONE"
+
+
+def test_estop_fill_placed_while_waiting_drops_and_holds():
+    o = filling(A2)
+    o.on_estop()
+    o.on_arm_report(ArmFillPlaced("r1", {"A": 1}))
+    out = o.take_output()
+    rec = o._robots["r1"]
+    assert of(out, ArmDropCmd) == [ArmDropCmd("r1", True, "T-1", rec.bound)]
+    assert holds(out) == [ReportOrderCmd("T-1", "r1", HELD, {"A": 1}, {"A": 1}, "estop", "ESTOP")]
+    assert rec.asked == ""
+
+
+def test_estop_result_before_estop_signal():
+    o = filling(A2)
+    assert o._robots["r1"].asked == "fill"
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, "ESTOP"))
+    out = o.take_output()
+    assert holds(out, "ARM_FAULT") == [] and "T-1" not in o._holds
+    assert not of(out, ArmFailedCmd)
+    assert len(holds(out)) == 1 and o._robots["r1"].estop_caught
+    o.on_estop()
+    assert reports(o.take_output()) == []
+    # 교환도 같다
+    o = asking_swap()
+    o.on_arm_report(ArmSwapResult("r1", True, False, reason="ESTOP"))
+    out = o.take_output()
+    assert finals(out) == [] and len(holds(out)) == 1
+    assert not of(out, ArmFailedCmd, ArmResetCmd, ReleaseCmd)
+    o.on_estop()
+    assert reports(o.take_output()) == []
+
+
+def test_late_normal_swap_after_release_does_not_ship():
+    o = asking_swap()
+    o.on_order_board("RUN", [T1])
+    o.take_output()
+    o.on_estop()
+    o.on_estop_block(False)
+    o.on_order_board("PAUSE", [T1])
+    o.on_order_board("RUN", [T1])
+    out = o.take_output()
+    o.on_arm_report(ArmSwapResult("r1", True, True))  # 사유 없는 보통 결과
+    out += o.take_output()
+    assert finals(out) == [] and len(holds(out)) == 1
+    assert not of(out, ArmResetCmd, ReleaseCmd, ArmFailedCmd)
+    assert o._robots["r1"].basket == "NONE"
+
+
+def test_arm_lost_after_release_is_estop_not_arm_fault():
+    o = filling(A2)
+    assert o._robots["r1"].asked == "fill"
+    o.on_estop()
+    o.on_estop_block(False)
+    o.on_arm_report(ArmLost("r1", 9, "workcell", "fill"))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "never reported"))
+    out = o.take_output()
+    assert len(holds(out)) == 1 and holds(out, "ARM_FAULT") == []
+    assert o._robots["r1"].held == "" and "T-1" not in o._holds
+
+
+# ---- 잃은 결과는 기다리지 않고, 늦은 결과는 수량만 (결정 2, P2 · P11 · P13) ----
+@pytest.mark.parametrize("late, want", [({"A": 1}, 1), ({"A": 2}, 2)])
+def test_on_estop_arm_result_lost(late, want):
+    o = filling(A2)
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.take_output()
+    assert o._robots["r1"].asked == "fill"
+    o.on_estop()
+    o.on_arm_report(ArmLost("r1", 9, "workcell", "fill"))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "never reported"))
+    out = o.take_output()
+    assert holds(out) == [ReportOrderCmd("T-1", "r1", HELD, {"A": 1}, {"A": 1}, "estop", "ESTOP")]
+    assert not of(out, ArmFillCmd, ArmSwapCmd, DispatchCmd) and finals(out) == []
+    o.on_arm_report(ArmLate(9, "fill", placed=late))
+    out = o.take_output()
+    assert [c.placed["A"] for c in holds(out)] == [want]
+    assert holds(out)[0].detail == "estop late arm result"
+    assert codes(out) == ["ARM_LATE_RESULT"] and finals(out) == []
+    assert not of(out, DispatchCmd, ReleaseCmd)
+    assert o._detached["T-1"].placed == {"A": want}
+
+
+def test_late_swap_of_an_estop_hold_does_not_ship():
+    o = asking_swap()
+    o.on_estop()
+    o.on_arm_report(ArmLost("r1", 9, "arm", "swap"))
+    o.on_arm_report(ArmFault("r1", "swap", "arm", "never reported"))
+    assert len(holds(o.take_output())) == 1
+    o.on_arm_report(ArmLate(9, "swap", took_full=True, put_empty_done=True))
+    out = o.take_output()
+    assert codes(out) == ["ARM_LATE_RESULT"] and reports(out) == []
+    assert not of(out, ArmResetCmd, ReleaseCmd, DispatchCmd)
+    assert o._robots["r1"].basket == "NONE" and "T-1" in o._detached
+
+
+def test_late_fill_while_a_button_report_waits_is_not_reported_again():
+    o = filling(A2)
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_estop()
+    o.on_arm_report(ArmLost("r1", 9, "workcell", "fill"))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "never reported"))
+    assert o.on_force_ship("T-1") == (True, "")
+    o.take_output()
+    assert o._detached["T-1"].pending == PARTIAL
+    o.on_arm_report(ArmLate(9, "fill", placed={"A": 2}))
+    out = o.take_output()
+    assert reports(out) == [] and codes(out) == ["ARM_LATE_RESULT"]
+
+
+# ---- P13: 격리 길(C-02)도 늦은 담기 결과가 옮긴 진행 수를 대체 ----
+@pytest.mark.parametrize("late, want", [({"A": 1}, 1), ({"A": 3}, 3)])
+def test_isolated_late_fill_replaces_moved_progress(late, want):
+    o = filling(OrderRecord("T-1", {"A": 3}))
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_arm_report(ArmLost("r1", 9, "workcell", "fill"))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "never reported"))
+    o.take_output()
+    assert o.order_of("r1") == "T-1"  # 늦은 결과를 기다림
+    o.on_arm_report(ArmLate(9, "fill", placed=late))
+    out = o.take_output()
+    assert [c.placed for c in holds(out, "ROBOT_FAULT")] == [{"A": want}]
+    assert o._detached["T-1"].placed == {"A": want}
+
+
+def test_isolated_late_fill_smaller_than_progress_follows_the_result():
+    # 진행 수를 결과를 잃을 때 옮긴 경우(격리 전 ArmFault): 결과 0이면 0
+    o = filling(A2)
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_arm_report(ArmLost("r1", 9, "workcell", "fill"))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "never reported"))
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.take_output()
+    assert o._robots["r1"].order.placed == {"A": 1}
+    o.on_arm_report(ArmLate(9, "fill", placed={"A": 0}))
+    out = o.take_output()
+    assert [c.placed for c in holds(out, "ROBOT_FAULT")] == [{"A": 0}]
+    # 진행 수를 아직 옮기지 않은 경우(격리 뒤 잃음): 결과 0이면 담은 것이 없어 되돌림
+    o = filling(A2)
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1}))
+    o.on_arm_report(ArmLost("r1", 9, "workcell", "fill"))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "never reported"))
+    o.take_output()
+    o.on_arm_report(ArmLate(9, "fill", placed={"A": 0}))
+    out = o.take_output()
+    assert holds(out, "ROBOT_FAULT") == [] and "ORDER_REQUEUED" in codes(out)
+
+
+def test_isolated_late_fill_two_items_and_uncertain():
+    o = filling(OrderRecord("T-1", {"A": 1, "B": 3}))  # 바구니 용량 4
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.on_arm_report(ArmFillProgress("r1", {"A": 1, "B": 2}))
+    o.on_arm_report(ArmLost("r1", 9, "workcell", "fill"))
+    o.on_arm_report(ArmFault("r1", "fill", "workcell", "never reported"))
+    o.take_output()
+    o.on_arm_report(ArmLate(9, "fill", placed={"A": 1, "B": 3}, uncertain={"A": 1}))
+    out = o.take_output()
+    assert [c.placed for c in holds(out, "ROBOT_FAULT")] == [{"A": 1, "B": 3}]
+    assert o._detached["T-1"].uncertain == {"A": 1}
+
+
+# ---- 건드리지 않는 것 (설계 5-1 4번) ----
+def test_on_estop_leaves_isolated_parked_received_manual():
+    # 격리 Pode: 격리 판단 그대로
+    o = filling(A2)
+    o.on_robot_isolated("r1", "NAV_ABORTED")
+    o.take_output()
+    o.on_estop()
+    assert reports(o.take_output()) == [] and not o._robots["r1"].estop_caught
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, "PICK_FAILED"))
+    out = o.take_output()
+    assert len(holds(out, "ROBOT_FAULT")) == 1 and holds(out) == []
+    # 재배정 대기
+    o = filling(A2)
+    o.on_arm_report(ArmFillResult("r1", False, {}, "RECOGNITION_ERROR"))
+    o.on_arm_report(ArmFillPaused("r1", "workcell", "RECOGNITION_ERROR", "short"))
+    o.take_output()
+    assert "T-1" in o._parked
+    o.on_estop()
+    assert reports(o.take_output()) == [] and "T-1" in o._parked
+    assert not o._robots["r1"].estop_caught and o._robots["r1"].basket == "EMPTY"
+    # 접수됨
+    o = make()
+    o.on_order_board("RUN", [T1])
+    o.take_output()
+    o.on_estop()
+    assert reports(o.take_output()) == []
+    assert [w.order_id for w in o._waiting_orders()] == ["T-1"]
+    # 수동 출고 대기
+    o, _ = at_outbound()
+    assert o.on_manual_ship("r1")[0]
+    o.take_output()
+    o.on_estop()
+    assert reports(o.take_output()) == [] and not o._robots["r1"].estop_caught
+    assert "r1" in o._manual
+
+
+# ---- 전역 막음 · 배정 닫힘 (Important 6) ----
+def test_estop_gate_withdraws_calls_and_arrival_does_not_bind():
+    o = make()
+    o.on_order_board("RUN", [T1])
+    assert o.take_output() == [DispatchCmd(1, "WORK")]
+    o.on_estop_block(True)
+    o.on_dispatch_gate(frozenset({GATE_ESTOP}))
+    assert o.take_output() == [CancelDispatchCmd(1)]
+    o.on_dispatch_result(1, True, "r1")
+    out = o.take_output()
+    assert out == [ReleaseCmd("r1")]
+    assert "ORDER_BOUND" not in codes(out) and o.order_of("r1") == ""
+    for _ in range(3):
+        o.step("r1")
+        o.step("r2")
+    assert not of(o.take_output(), DispatchCmd)
+    o.on_dispatch_gate(frozenset())
+    o.on_estop_block(False)
+    out = o.take_output()
+    assert out == [DispatchCmd(2, "WORK")]
+    o.on_dispatch_result(2, True, "r1")
+    out = o.take_output()
+    assert "ORDER_BOUND" in codes(out) and o.order_of("r1") == "T-1"
+
+
+def test_estop_block_step_sends_nothing():
+    # 묶인 주문(첫 담기 전)
+    o = bound(make(), A2)
+    o.on_estop_block(True)
+    o.step("r1")
+    assert o.take_output() == [] and o.order_of("r1") == "T-1"
+    o.on_estop_block(False)
+    o.step("r1")
+    assert of(o.take_output(), ArmFillCmd)
+    # 출고대에 닿아 교환 전
+    o, _ = at_outbound()
+    o.on_estop_block(True)
+    o.step("r1")
+    assert o.take_output() == []
+    o.on_estop_block(False)
+    o.step("r1")
+    assert of(o.take_output(), ArmSwapCmd)
+    # 빈 바구니 받기
+    o = make()
+    o._robots["r1"].basket = "NONE"
+    o.on_estop_block(True)
+    o.step("r1")
+    assert o.take_output() == []
+    o.on_estop_block(False)
+    o.step("r1")
+    assert [c.station_id for c in of(o.take_output(), DispatchCmd)] == ["OUTBOUND"]
+
+
+# ---- 정지 중 관리자 조작 (Important 3) ----
+def test_trip_commands_refused_while_estop_waits_for_arm():
+    o = filling(A2)
+    o.on_arm_report(ArmStationBlocked(o._work, "workcell state unknown"))
+    o.take_output()
+    assert o._robots["r1"].asked == "fill"
+    o.on_estop()
+    o.take_output()
+    for command in ("force_partial", "abort_trip"):
+        ok, code, why = o.on_trip_command(command, "T-1", {})
+        assert (ok, code) == (False, "ORDER_STATE")
+        assert why == "T-1: r1 emergency stop, waiting for the arm answer"
+        out = o.take_output()
+        assert out == []
+        assert o._robots["r1"].asked == "fill" and o.order_of("r1") == "T-1"
+    assert o.on_force_ship("T-1") == (False, "ORDER_STATE")  # FORCE_NOT_HELD
+    assert o.take_output() == []
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, "ESTOP"))
+    assert len(holds(o.take_output())) == 1
+    assert o.on_trip_command("force_partial", "T-1", {}) == (True, "", "")
+    out = o.take_output()
+    assert [(c.status, c.end_reason) for c in out] == [(PARTIAL, "FORCED_PARTIAL")]
+
+
+def test_trip_command_refusal_sends_no_filling_pause():
+    o = filling(A2)
+    o.on_estop()
+    assert o.on_trip_command("force_partial", "T-1", {})[:2] == (False, "ORDER_STATE")
+    out = o.take_output()
+    assert not [c for c in out if isinstance(c, ReportTripCmd) and c.status == TRIP_FILLING_PAUSE]
+    assert "T-1" not in o._parked
+
+
+def test_remove_during_estop_wait_holds_estop():
+    o = filling(A2)
+    rec = o._robots["r1"]
+    bound_no = rec.bound
+    assert rec.asked == "fill"
+    o.on_estop()
+    o.take_output()
+    o.on_robot_removed("r1")
+    out = o.take_output()
+    assert of(out, ArmDropCmd) == [ArmDropCmd("r1", False, "T-1", bound_no)]
+    assert holds(out) == [ReportOrderCmd("T-1", "r1", HELD, {}, {"A": 2}, "estop", "ESTOP")]
+    assert holds(out, "ROBOT_FAULT") == [] and "ORDER_REQUEUED" not in codes(out)
+    assert not [c for c in out if isinstance(c, ReportTripCmd) and c.status == TRIP_RECEIVED]
+    assert not rec.estop_caught
+    o.on_arm_report(ArmFillResult("r1", True, {"A": 2}))
+    o.on_arm_report(ArmFillResult("r1", False, {"A": 1}, "ESTOP"))
+    assert reports(o.take_output()) == [] and not rec.estop_caught
+    # 순서 바꿈: 팔 답 먼저
+    o = filling(A2)
+    o.on_estop()
+    o.on_arm_report(ArmFillResult("r1", False, {}, "ESTOP"))
+    assert len(holds(o.take_output())) == 1
+    o.on_robot_removed("r1")
+    assert reports(o.take_output()) == []
+    assert o._detached["T-1"].reason == "ESTOP" and not o._robots["r1"].estop_caught
+
+
+def test_manual_ship_refused_for_estop_robot():
+    why = "r1: emergency stop hold, clear it with the hold buttons and reinstate"
+    # 판단 전(교환 답을 기다림)
+    o = asking_swap()
+    o.on_estop()
+    o.take_output()
+    assert o.on_manual_ship("r1") == (False, "ORDER_STATE", why)
+    assert o.take_output() == [] and "r1" not in o._manual
+    assert o._robots["r1"].basket == "FULL" and o._robots["r1"].asked == "swap"
+    # 판단 뒤
+    o.on_arm_report(ArmSwapResult("r1", True, False, reason="ESTOP"))
+    o.take_output()
+    assert o.on_manual_ship("r1") == (False, "ORDER_STATE", why)
+    out = o.take_output()
+    assert not of(out, ManualShipReleaseCmd) and out == []
+    assert o._robots["r1"].basket == "NONE" and "r1" not in o._manual
+    # 정지에 걸리지 않은 쉬던 Pode는 지금 결과 그대로(대조)
+    assert not o._robots["r2"].estop_caught
+    assert o.on_manual_ship("r2") == (True, "", "no order")
+    assert o.take_output() == [ManualShipReleaseCmd("r2", "", "")]
