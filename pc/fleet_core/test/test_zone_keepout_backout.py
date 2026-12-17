@@ -51,17 +51,13 @@ def test_the_switch_is_off_in_the_shipped_params():
     assert load_params().keepout_backout is False
 
 
-def test_in_keepout_agrees_with_the_mask_picture_away_from_its_rims():
+def test_in_keepout_agrees_with_every_cell_of_the_mask_picture():
     site, res, origin = load_fleet_map("v7"), 0.01, (-0.15, -0.15)
-    grid, seen = mask(site, 228, 128, res, origin), set()
-    for j in range(1, 127):
-        for i in range(1, 227):
-            around = {grid[b][a] for b in (j - 1, j, j + 1) for a in (i - 1, i, i + 1)}
-            if len(around) == 1:
-                x, y = origin[0] + (i + 0.5) * res, origin[1] + (j + 0.5) * res
-                assert {in_keepout(site, x, y)} == around, (x, y)
-                seen |= around
-    assert seen == {True, False}
+    grid = mask(site, 228, 128, res, origin)
+    for j, row in enumerate(grid):
+        for i, shut in enumerate(row):
+            x, y = origin[0] + (i + 0.5) * res, origin[1] + (j + 0.5) * res
+            assert in_keepout(site, x, y) == shut, (x, y)
 
 
 @pytest.mark.parametrize("dock_front", [True, False])

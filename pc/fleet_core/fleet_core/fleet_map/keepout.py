@@ -60,13 +60,24 @@ def keepout_openings(site, pad: float = BODY_HALF_WIDTH_M) -> list[tuple]:
 
 
 # ---- 자리가 마스크의 닫힌 칸인지 ----
+MASK_CELL_M = 0.01  # 실물 · 시뮬 마스크의 칸(원점도 이 배수)
+
+
 def in_keepout(site, x: float, y: float, pad: float = BODY_HALF_WIDTH_M) -> bool:
-    if any(inside(rect, x, y) for rect in getattr(site, "keepout_extra", ())):
+    i, j = (math.floor(v / MASK_CELL_M + HAIR) for v in (x, y))
+
+    # filled처럼 사각형에 걸친 칸까지 든다
+    def covers(rect) -> bool:
+        x0, y0, x1, y1 = (v / MASK_CELL_M for v in rect)
+        return (math.floor(x0 + HAIR) <= i < math.ceil(x1 - HAIR)
+                and math.floor(y0 + HAIR) <= j < math.ceil(y1 - HAIR))
+
+    if any(covers(rect) for rect in getattr(site, "keepout_extra", ())):
         return True
     opened = dock_openings(site, pad)
     return any(
-        any(inside((x0 - pad, y0 - pad, x1 + pad, y1 + pad), x, y) for x0, y0, x1, y1 in zone.rects)
-        and not any(zid == zone.id and inside(rect, x, y) for zid, rect in opened)
+        any(covers((x0 - pad, y0 - pad, x1 + pad, y1 + pad)) for x0, y0, x1, y1 in zone.rects)
+        and not any(zid == zone.id and covers(rect) for zid, rect in opened)
         for zone in site.zones.values() if zone.kind != SHARED)
 
 

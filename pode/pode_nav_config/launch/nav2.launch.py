@@ -150,9 +150,10 @@ class WithOverlays(Substitution):
         avoidance = _read(perform_substitutions(context, self._avoidance))
         vision = perform_substitutions(context, self._vision).lower() == "true"
         with_avoidance(data, avoidance, vision)
+        escape = perform_substitutions(context, self._escape) == "true"
         if perform_substitutions(context, self._mask):
             merge(data, _read(SHARE / "params" / "keepout.yaml"))
-            if perform_substitutions(context, self._escape) == "true":
+            if escape:
                 costmap = data["global_costmap"]["global_costmap"]["ros__parameters"]
                 costmap["keepout_filter"]["override_lethal_cost"] = True
         if perform_substitutions(context, self._strips).strip():
