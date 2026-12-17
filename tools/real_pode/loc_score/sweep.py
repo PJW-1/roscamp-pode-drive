@@ -16,12 +16,18 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from queue import Queue
 
+import bagdata as bd
 import numpy as np
 import score as sc
 import truth as tr
 
 HERE = Path(__file__).resolve().parent
 T1 = {"fix1_pode2": 1797420172.0}  # 20:22:52 물체에 닿기 앞까지만 채점한다
+
+
+def ekf_of(over, b):
+    """묶음의 "_ekf"는 폴더다. 그 안의 <bag 이름>.npz를 쓴다."""
+    return str(Path(over["_ekf"]) / f"{b}.npz")
 
 
 def main():
@@ -46,8 +52,11 @@ def main():
         name, b, s = x
         n, out = dom.get(), tmp / f"{list(sets).index(name)}_{b}_{s}.npz"
         try:
+            over = dict(sets[name])
+            if "_ekf" in over:
+                over["_ekf"] = ekf_of(over, b)
             r = subprocess.run([sys.executable, str(HERE / "replay.py"), str(a.data / "bags" / b), b[-5:], str(out),
-                                json.dumps(sets[name]), "--skip", str(s)], capture_output=True, text=True, timeout=600,
+                                json.dumps(over), "--skip", str(s)], capture_output=True, text=True, timeout=600,
                                env={**os.environ, "ROS_DOMAIN_ID": str(n), "ROS_AUTOMATIC_DISCOVERY_RANGE": "LOCALHOST"})
         finally:
             dom.put(n)
@@ -63,8 +72,11 @@ def main():
                 print("실패", name, b, s, info, flush=True)
                 continue
             d, T = data[b]
+            if "_ekf" in sets[name]:
+                d = bd.with_odom(d, np.load(ekf_of(sets[name], b))["odom"])
             r = sc.summary(d, T, m, 0.0, T1.get(b, np.inf))
-            r["c"] = [round(float(v), 3) for v in r["c"]]
+            for k in ("c", "each_corner", "each_piece"):
+                r[k] = [round(float(v), 3) for v in r[k]]
             r.update(no_answer=info[0], ms90=info[1])
             if b in T1:  # 닿은 뒤 정답과 벌어진 거리의 최대(기록용)
                 E = sc.errors(d, T, m)

@@ -13,6 +13,8 @@
 #                         # RPP_CENTER=1(통로 가운데 맞추기)도 AISLE_FIRST처럼 운반 로봇에만 붙인다
 #                         # NO_JSP=1이면 운반 · 청소 로봇 모두의 start.sh 명령 앞에 NO_JSP=1을 붙인다(joint_state_publisher 끔)
 #                         # NO_JOINT_STATES · POSE_RELAY · FSM_LEAN · WATCHDOG_CPP · NAV_LEAN=1도 같다(CPU 줄이기). BAG_LEAN=1은 bag_record.sh 앞에 붙인다
+#                         # AMCL_ALPHA=0.05(AMCL alpha1 ~ 4, 0.05 ~ 0.4)는 청소 로봇까지 모든 로봇의 start.sh에 붙인다(비우면 파일 값)
+#                         # EKF=1(바퀴 + 자이로 EKF, 기본 끔)도 모든 로봇에 붙이고 bag에 imu_raw를 더한다(NO_JSP=1이 있어야)
 #                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
@@ -74,7 +76,7 @@ each() {
 # 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
 # 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
 # 청소 로봇까지 모든 로봇의 start.sh에 1일 때만 붙이는 스위치
-ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN"
+ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN EKF"
 # 로봇 start.sh 앞에 붙일 주행 스위치(NV)와 그 이름(NVK). 운반 로봇만 받고, 청소 로봇은 CLEANER_NAV=1일 때만 받는다.
 # 값은 start에서 [a-z0-9,.]만 남게 확인했으므로 ssh 명령줄에 그대로 넣어도 된다
 nav_env() {
@@ -87,6 +89,7 @@ nav_env() {
   for v in $ALL_SW; do
     [ "${!v:-}" = 1 ] && { NV+="$v=1 "; NVK+=" $v"; }
   done
+  [ -z "${AMCL_ALPHA:-}" ] || { NV+="AMCL_ALPHA=$AMCL_ALPHA "; NVK+=" AMCL_ALPHA"; }
   [ "$1" = "$CLEANER" ] && [ "${CLEANER_NAV:-}" != 1 ] && return 0
   for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION KEEP_TIMED; do
     # 길 유지를 끈 청소 로봇에 시간 조건을 붙이면 start.sh가 거절한다
@@ -107,11 +110,11 @@ nav_chk() {
   printf %s "$out"
 }
 
-# 원격 확인 조각: BAG_COSTMAP · BAG_LEAN을 넘길 때 로봇 bag_record.sh의 주석 아닌 줄이 그 변수를 펼치는지($이름 · ${이름...}) 본다
+# 원격 확인 조각: BAG_COSTMAP · BAG_LEAN · BAG_IMU를 넘길 때 로봇 bag_record.sh의 주석 아닌 줄이 그 변수를 펼치는지($이름 · ${이름...}) 본다
 # (옛 묶음은 조용히 무시한다)
 bag_chk() {
   local v q
-  for v in BAG_COSTMAP BAG_LEAN; do
+  for v in BAG_COSTMAP BAG_LEAN BAG_IMU; do
     [[ $BC == *"$v=1 "* ]] || continue
     q='\$\{?'"$v"'([^A-Za-z0-9_]|$)'
     printf %s "; grep -v '^[[:space:]]*#' bag_record.sh | grep -qE '$q' || { echo '이 로봇의 bag_record.sh는 ${v}을 쓰지 않는다: 출발하지 않음'; exit 1; }"
@@ -265,6 +268,18 @@ case ${1:-} in
     done
     [ "${NO_JOINT_STATES:-}" != 1 ] || [ "${NO_JSP:-}" = 1 ] \
       || { echo "NO_JOINT_STATES=1 needs NO_JSP=1"; exit 2; }
+    [ "${EKF:-}" != 1 ] || [ "${NO_JSP:-}" = 1 ] || { echo "EKF=1 needs NO_JSP=1"; exit 2; }
+    # AMCL_ALPHA: 범위는 로봇 make_params.py와 같은 함수로 본다
+    [[ -z ${AMCL_ALPHA-} || ${AMCL_ALPHA} =~ ^[0-9.]+$ ]] && python3 - "$here/.." "${AMCL_ALPHA-}" <<'PY' \
+      || { echo "bad AMCL_ALPHA: use a number within 0.05 ~ 0.4 (or unset)"; exit 2; }
+import sys
+sys.path.insert(0, sys.argv[1])
+from make_params import checked_amcl_alpha
+try:
+    checked_amcl_alpha(sys.argv[2])
+except ValueError as e:
+    sys.exit(str(e))
+PY
     # BAG_COSTMAP=1이면 로봇 bag_record.sh 명령 앞에 붙인다(ssh는 PC 환경 변수를 넘기지 않는다)
     case ${BAG_COSTMAP-} in
       ''|0) BC= ;;
@@ -277,6 +292,7 @@ case ${1:-} in
       1) BC+='BAG_LEAN=1 ' ;;
       *) echo "bad BAG_LEAN: use 1 (or unset/0)"; exit 2 ;;
     esac
+    [ "${EKF:-}" != 1 ] || BC+='BAG_IMU=1 '
     # 청소 로봇 start.sh 명령에만 PLAN_KEEP=0을 붙여 Nav2 goal 길 유지를 끈다(12-12 사용자 결정: 다시 보낸
     # goal에 오래된 지킨 길이 와 진열대 모서리에 닿음). CLEANER_PLAN_KEEP=1이면 붙이지 않는다
     case ${CLEANER_PLAN_KEEP-} in
@@ -311,6 +327,7 @@ PY
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
       "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}"
+    echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0}"
     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"
     each nav_pre_one || { echo "주행 · bag 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then

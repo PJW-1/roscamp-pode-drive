@@ -100,6 +100,11 @@ def load(bag, ns: str) -> SimpleNamespace:
     return d
 
 
+def with_odom(d, odom):
+    """odom을 EKF가 낸 것으로 바꾼 사본. 바퀴 기록은 wheel에 남는다."""
+    return SimpleNamespace(**{**vars(d), "odom": odom, "wheel": d.odom})
+
+
 def interp_pose(t, tt, pose):
     """pose(N×3)를 시각 t에서 선형 보간한다. 방향은 풀어서 잇는다."""
     th = np.unwrap(pose[:, 2])

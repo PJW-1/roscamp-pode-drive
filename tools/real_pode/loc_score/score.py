@@ -50,6 +50,23 @@ def after_corner(d, E, t0=0.0, t1=math.inf):
     return np.degrees(E[pick, 3])
 
 
+def each_corner(d, E, t0=0.0, t1=math.inf):
+    """코너마다 코너 뒤 방향 오차 절댓값의 중앙값(도)."""
+    cut = [np.abs(E[(E[:, 0] >= a) & (E[:, 0] <= b), 3]) for a, b in ev.after(ev.corners(d, t0, t1))]
+    return np.degrees([np.median(x) for x in cut if len(x)])
+
+
+def each_piece(d, E, size=10.0, need=20):
+    """달리는 동안을 10 s씩 자른 조각마다 자리 오차의 평균(cm)."""
+    M = moving(d, E)
+    k, pos = ((M[:, 0] - E[0, 0]) // size).astype(int), 100 * np.hypot(M[:, 1], M[:, 2])
+    return np.array([pos[k == i].mean() for i in np.unique(k) if (k == i).sum() >= need])
+
+
+def mean_se(x):
+    return float(np.mean(x)), float(np.std(x, ddof=1) / math.sqrt(len(x)))
+
+
 def moving(d, E):
     v = np.interp(E[:, 0], d.odom[:, 0], np.abs(d.odom[:, 4]))
     return E[v > 0.02]
@@ -60,7 +77,7 @@ def summary(d, T, m2o, t0=0.0, t1=math.inf):
     E = E[(E[:, 0] >= t0) & (E[:, 0] <= t1)]
     c, M = np.abs(after_corner(d, E, t0, t1)), moving(d, E)
     pos = 100 * np.hypot(E[:, 1], E[:, 2])
-    return dict(corner50=np.median(c), corner90=np.percentile(c, 90), yaw50=np.degrees(np.median(np.abs(M[:, 3]))),
+    return dict(each_corner=each_corner(d, E, t0, t1), each_piece=each_piece(d, E), corner50=np.median(c), corner90=np.percentile(c, 90), yaw50=np.degrees(np.median(np.abs(M[:, 3]))),
                 yaw90=np.degrees(np.percentile(np.abs(M[:, 3]), 90)), pos50=np.median(pos),
                 pos95=np.percentile(pos, 95), lost=lost(E), n_corner=len(c), updates=int(E[:, 4].sum()), c=c)
 

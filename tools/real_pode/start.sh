@@ -34,6 +34,9 @@
 #   WATCHDOG_CPP=1(cmd_vel 감시 C++ 판, pode_cmd_watchdog), NAV_LEAN=1(Nav2 bond 배달 줄이기). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다
 # 길 만들기 실패 재시도는 PLAN_FAIL_RETRY=1 start.sh ...  (기본 끔, 운반 로봇만. Nav2가 길을 못 만들면 선 칸이 막혔을 때
 #   0.10 m 물러나고, 아니면 3 s 기다렸다 다시 짠다(최대 3번). CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+# AMCL 바퀴 믿음 값은 AMCL_ALPHA=0.05 start.sh ...  (alpha1 ~ 4를 그 값으로, 0.05 ~ 0.4. 비우면 파일 값. 청소 로봇도 받는다)
+# 바퀴 + 자이로 EKF는 NO_JSP=1 EKF=1 start.sh ...  (기본 끔. odom과 odom → base_footprint를 EKF가 내고, 바퀴 것은 odom_wheel로 비킨다.
+#   robot_localization · pode_gyro_fix · 고친 pinky_imu_bno055가 깔려 있어야. results/2026-12-17/loc_ekf_amcl/README.md)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -53,10 +56,10 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
-    { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
+  [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}" ] ||
+    { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY EKF; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -197,6 +200,14 @@ lean_on FSM_LEAN "${FSM_LEAN:-0}" lean_timers:=true
 lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog/cmd_watchdog
 lean_on NAV_LEAN "${NAV_LEAN:-0}" nav_lean:=true
 [ -z "$ktimed" ] || lean+=" plan_keep_timed:=true"
+# EKF도 launch 인자 하나만 더한다. 바퀴 odom을 비키려면 bringup을 우리가 펼쳐야 해서 NO_JSP=1이 있어야 한다
+ekf=${EKF:-0}
+case $ekf in
+  0) ekf= ;;
+  1) [ -n "$nojsp" ] || { echo "EKF=1 needs NO_JSP=1 (the maker launch cannot be remapped alone)"; exit 2; }
+     lean+=" ekf:=true"; leanpkg+=" EKF:pode_gyro_fix/gyro_fix" ;;
+  *) echo "bad EKF: use 1 (or unset/0)"; exit 2 ;;
+esac
 # 길 만들기 실패 재시도도 launch 인자 하나만 더한다
 lean_on PLAN_FAIL_RETRY "${PLAN_FAIL_RETRY:-0}" plan_fail_retry:=true
 if [ "${PLAN_FAIL_RETRY:-}" = 1 ] && [ -n "$wall" ]; then
@@ -267,6 +278,8 @@ if [ -n "$infl" ]; then
     { echo "bad LOCAL_INFLATION: use <cost_scaling_factor>,<inflation_radius> like 100,0.0875 (or unset)"; exit 2; }
   nav+=(--local-inflation "$infl")
 fi
+# AMCL_ALPHA는 AMCL alpha1 ~ 4다. 비면 파일 값 그대로. 범위는 make_params.py가 본다
+[ -z "${AMCL_ALPHA:-}" ] || nav+=(--amcl-alpha "$AMCL_ALPHA")
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -314,6 +327,17 @@ for need in $leanpkg; do
   [ -n "$found" ] || { echo "${need%%:*}=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select $pkg); not started"; exit 1; }
 done
+# EKF는 robot_localization과 고친 IMU 노드가 있어야 한다. 제조사 원본 노드는 각속도를 도/s로 내므로 받지 않는다
+if [ -n "$ekf" ]; then
+  rl= imu=
+  for p in "${prefixes[@]}"; do
+    [ -x "$p/lib/robot_localization/ekf_node" ] && rl=1
+    [ -z "$imu" ] && [ -x "$p/lib/pinky_imu_bno055/main_node" ] && imu=$p/lib/pinky_imu_bno055/main_node
+  done
+  [ -n "$rl" ] || { echo "EKF=1 needs robot_localization on this robot (sudo apt install ros-jazzy-robot-localization); not started"; exit 1; }
+  grep -qa "without software reset" "$imu" 2>/dev/null ||
+    { echo "EKF=1 needs the patched pinky_imu_bno055 (rad/s); found: ${imu:-none}; not started"; exit 1; }
+fi
 # 내린 바로 뒤에 다시 띄우면 launch가 Nav2 컨테이너를 못 찾아 노드가 하나도 안 실리는 일이 있다
 # (12-15 pode2: 쉼 0 s 8번 중 4번, 40 s 쉼 6번 모두 뜸. results/2026-12-15/perf_step3/raw/ds_start_rest.csv).
 # stop.sh가 실제로 내렸을 때 남긴 시각(logs/stopped_at)에서 START_REST_S(기본 40 s, 0이면 안 기다림)가 지나지 않았으면 남은 만큼 기다린다.
@@ -385,5 +409,7 @@ else
   [ -z "$nojsp" ] || echo "no joint_state_publisher: bringup without it (wheel and caster frames are not published)"
   [ -z "$nojs" ] || echo "bringup joint_states moved to an unused name (no empty tf)"
   [ -z "$lean" ] || echo "cpu lean on:$lean"
+  [ -z "${AMCL_ALPHA:-}" ] || echo "amcl alpha1 ~ 4: $AMCL_ALPHA"
+  [ -z "$ekf" ] || echo "ekf on: odom comes from the wheels + gyro EKF (wheel odometry is on odom_wheel)"
   [ "$navctl" != tb ] || echo "nav ctl tb: FollowPathMPPI_G_settle_A3_e_f_g is loaded too; switch back with the controller selector topic"
 fi

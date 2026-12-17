@@ -10,8 +10,9 @@ BEFORE, AFTER, TAIL = 0.3, 0.5, 3.0                 # s
 
 def corners(d, t0=0.0, t1=math.inf):
     """[(시작, 끝, 바퀴 회전량 rad)]. 같은 쪽으로 도는 구간만 잇는다."""
-    t, w = d.odom[:, 0], d.odom[:, 5]
-    th = np.unwrap(d.odom[:, 3])
+    wheel = getattr(d, "wheel", d.odom)  # odom을 EKF로 바꿔 채점해도 코너는 바퀴 기록으로 찾는다
+    t, w = wheel[:, 0], wheel[:, 5]
+    th = np.unwrap(wheel[:, 3])
     out, cur = [], None
     for k in np.where(np.abs(w) > W_MIN)[0]:
         if cur and t[k] - t[cur[1]] <= JOIN and np.sign(w[k]) == cur[2]:

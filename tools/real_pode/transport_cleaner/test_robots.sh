@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u AMCL_ALPHA -u EKF -u BAG_IMU bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,8 +43,8 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; echo "${BAG_IMU-unset}" > logs/bag_imu; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
     chmod +x "$k"/*.sh
@@ -816,6 +816,29 @@ check "start.sh가 POSE_RELAY를 모르는 로봇이 있으면 아무 로봇도 
 setup; sed -i 's/BAG_LEAN/BAG_X/g' "$k1/bag_record.sh"
 BAG_LEAN=1 run start t65f > "$root/out" 2>&1; rc=$?
 check "bag_record.sh가 BAG_LEAN을 모르는 로봇이 있으면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'bag_record.sh는 BAG_LEAN' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
+
+# 68. AMCL_ALPHA · EKF: 청소 로봇까지 세 대 모두에 붙는다. 기본은 안 붙임. 틀린 값은 ssh도 안 부른다
+setup; run start t68 > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1; u="unset unset"
+check "AMCL_ALPHA · EKF가 없으면 넘기지 않는다(rc $rc, $(lean loc))" "$([ $rc = 0 ] && [ "$(lean loc)" = "$u|$u|$u|" ] && echo 0 || echo 1)"
+setup; AMCL_ALPHA=0.05 run start t68a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1; u="0.05 unset"
+check "AMCL_ALPHA=0.05는 세 대 모두에 넘긴다(rc $rc, $(lean loc))" \
+  "$([ $rc = 0 ] && [ "$(lean loc)" = "$u|$u|$u|" ] && grep -q 'AMCL_ALPHA=0.05 EKF=0' "$root/out" && echo 0 || echo 1)"
+for bad in 0 0.04 0.5 5 0.0.5 -0.1 x '0.05;id'; do
+  setup; rm -f "$root"/ssh_log.*; AMCL_ALPHA=$bad FAKE_LOG="$root/ssh_log" run start t68b > "$root/out" 2>&1; rc=$?
+  check "틀린 AMCL_ALPHA($bad)는 아무 로봇도 안 켜고 ssh도 안 부른다(rc $rc)" \
+    "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && grep -q 'bad AMCL_ALPHA' "$root/out" && echo 0 || echo 1)"
+done
+setup; NO_JSP=1 EKF=1 run start t68c > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1; u="unset 1"
+check "EKF=1은 세 대 모두에 넘기고 bag에 IMU를 더한다(rc $rc, $(lean loc), $(lean bag_imu))" \
+  "$([ $rc = 0 ] && [ "$(lean loc)" = "$u|$u|$u|" ] && [ "$(lean bag_imu)" = "1|1|1|" ] && echo 0 || echo 1)"
+setup; EKF=1 run start t68d > "$root/out" 2>&1; rc=$?
+check "NO_JSP 없이 EKF=1이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'EKF=1 needs NO_JSP=1' "$root/out" && echo 0 || echo 1)"
+for sw in AMCL_ALPHA=0.05 EKF=1; do
+  setup; sed -i "s/${sw%=*}/LOC_X/g" "$k1/start.sh"; env NO_JSP=1 "$sw" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 bash "$target" start t68e > "$root/out" 2>&1; rc=$?
+  check "start.sh가 ${sw%=*}를 모르는 로봇이 있으면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q "start.sh는 ${sw%=*}를 쓰지 않는다" "$root/out" && echo 0 || echo 1)"
+done
+check "시연 프로필에는 AMCL_ALPHA · EKF가 없다" "$(grep -v '^ *#' "$here/demo_1214.conf" | grep -qE 'AMCL_ALPHA|EKF' && echo 1 || echo 0)"
 run stop > /dev/null 2>&1
 
 # 63. 관제 스위치가 사전 확인(make_params + 진짜 load_params)에서 거절되면 아무 로봇도 안 켠다(ssh도 안 부름)

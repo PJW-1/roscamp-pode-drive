@@ -359,13 +359,13 @@ def test_deploy_rollback_marks_changed_files_newer(tmp_path):
 
 
 # ---- start.sh: PLAN_KEEP 기본 켬, 0이면 launch에 plan_keep:=false ----
-def _start_args(tmp_path, extra):
+def _start_args(tmp_path, extra, make_params="print('params ok')\n"):
     """start.sh는 진짜, 대역 ros2가 받은 인자를 한 줄에 하나씩 적는다."""
     kit = tmp_path / "kit"
     kit.mkdir()
     for name in ("start.sh", "env.sh", "net.sh"):
         shutil.copy(KIT / name, kit)
-    (kit / "make_params.py").write_text("print('params ok')\n")
+    (kit / "make_params.py").write_text(make_params)
     fake = tmp_path / "bin"
     fake.mkdir()
     seen = tmp_path / "ros2.args"
@@ -1750,6 +1750,91 @@ def test_rpp_center_goes_to_nav2_and_the_package_is_deployed():
     assert "pode/pode_rpp_center" in _deploy_packages()
 
 
+# ---- AMCL 바퀴 믿음 값: AMCL_ALPHA -> make_params.py --amcl-alpha (기본은 파일 값) ----
+def test_amcl_alpha_changes_only_alpha1_to_4(tmp_path):
+    m = _make_params()
+    base, _ = m.write_params(0.12, tmp_path / "a")
+    for same in (None, ""):
+        out, _ = m.write_params(0.12, tmp_path / "b", amcl_alpha=same)
+        assert out.read_bytes() == base.read_bytes()
+    out, _ = m.write_params(0.12, tmp_path / "c", amcl_alpha="0.05")
+    want, got = (yaml.safe_load(p.read_text("utf-8")) for p in (base, out))
+    for i in (1, 2, 3, 4):
+        want["amcl"]["ros__parameters"][f"alpha{i}"] = 0.05
+    assert got == want
+
+
+@pytest.mark.parametrize("value", ["0", "0.04", "0.41", "5", "-0.1", "nan", "x", "0.05,0.1"])
+def test_amcl_alpha_refuses_values_outside_the_measured_range(tmp_path, value):
+    with pytest.raises(ValueError, match="amcl alpha"):
+        _make_params().write_params(0.12, tmp_path / "p", amcl_alpha=value)
+    assert not (tmp_path / "p").exists()
+
+
+def test_start_passes_amcl_alpha_to_make_params(tmp_path):
+    kit_print = "import sys; print('params', ' '.join(sys.argv[1:]))\n"
+    run, args = _start_args(tmp_path, {"AMCL_ALPHA": "0.05"}, make_params=kit_print)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "--amcl-alpha 0.05" in run.stdout and "amcl alpha1 ~ 4: 0.05" in run.stdout
+
+
+def test_start_without_amcl_alpha_keeps_the_file_values(tmp_path):
+    kit_print = "import sys; print('params', ' '.join(sys.argv[1:]))\n"
+    run, args = _start_args(tmp_path, {"AMCL_ALPHA": ""}, make_params=kit_print)
+    assert run.returncode == 0 and "--amcl-alpha" not in run.stdout
+
+
+@pytest.mark.parametrize("extra", [{"AMCL_ALPHA": "0.05"}, {"EKF": "1"}])
+def test_no_motion_start_refuses_localization_switches(tmp_path, extra):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", **extra)
+    assert run.returncode == 2 and argv == []
+
+
+# ---- 바퀴 + 자이로 EKF: EKF=1 -> ekf:=true (기본 끔). launch 연결은 test_real_pode_ekf.py ----
+def _ekf_prefix(tmp_path, imu="without software reset", skip=""):
+    prefix = tmp_path / "ekf_prefix"
+    for exe, body in (("robot_localization/ekf_node", "x"), ("pode_gyro_fix/gyro_fix", "x"),
+                      ("pinky_imu_bno055/main_node", imu)):
+        if skip and exe.startswith(skip):
+            continue
+        f = prefix / "lib" / exe
+        f.parent.mkdir(parents=True)
+        f.write_text(body)
+        f.chmod(0o755)
+    return {"AMENT_PREFIX_PATH": str(prefix), "NO_JSP": "1"}
+
+
+@pytest.mark.parametrize("extra, want", [({}, []), ({"EKF": ""}, []), ({"EKF": "0"}, []),
+                                         ({"EKF": "1"}, ["ekf:=true"])])
+def test_start_ekf(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, {**_ekf_prefix(tmp_path), **extra})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("ekf:=")] == want
+
+
+def test_start_ekf_refuses_bad_values_and_needs_no_jsp(tmp_path):
+    run, args = _start_args(tmp_path, {"EKF": "yes"})
+    assert run.returncode == 2 and "bad EKF" in run.stdout and args is None
+    run = subprocess.run(["bash", str(KIT / "start.sh"), "pode1", "0", "0", "0"], text=True,
+                         capture_output=True, env={"PATH": "/usr/bin:/bin", "EKF": "1"}, timeout=30)
+    assert run.returncode == 2 and "EKF=1 needs NO_JSP=1" in run.stdout
+
+
+@pytest.mark.parametrize("kind, said", [
+    ({"skip": "robot_localization"}, "needs robot_localization"),
+    ({"skip": "pode_gyro_fix"}, "needs pode_gyro_fix"),
+    ({"skip": "pinky_imu_bno055"}, "needs the patched pinky_imu_bno055"),
+    ({"imu": "maker node, deg/s"}, "needs the patched pinky_imu_bno055")])
+def test_start_ekf_needs_every_part(tmp_path, kind, said):
+    run, args = _start_args(tmp_path, {**_ekf_prefix(tmp_path, **kind), "EKF": "1"})
+    assert run.returncode == 1 and said in run.stdout, run.stdout + run.stderr
+    assert args is None
+
+
+def test_deploy_copies_the_gyro_fix_package():
+    assert "pode/pode_gyro_fix" in _deploy_packages()
+
+
 def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):
     # 목록 패키지가 HEAD에 없으면 건너뛰지 않고 멈춘다(로봇에 옛 사본이 남아 섞이지 않게)
     repo = _fake_repo(tmp_path)
@@ -1947,7 +2032,7 @@ def _bringup_group(jsp=None, joint_states="true"):
     ld = mod.generate_launch_description()
     group = next(a for a in ld.entities if isinstance(a, GroupAction))
     ctx = LaunchContext()
-    ctx.launch_configurations.update(namespace="pode3", bringup_joint_states=joint_states)
+    ctx.launch_configurations.update(namespace="pode3", bringup_joint_states=joint_states, ekf="false")
     if jsp is not None:
         ctx.launch_configurations["joint_state_publisher"] = jsp
     return ld, list(group._GroupAction__actions), ctx  # 무리에 적은 액션 그대로(범위 액션 없이)
@@ -2124,6 +2209,23 @@ def _remaps(node, ctx):
 
 def test_launch_declares_bringup_joint_states_default_true():
     assert _declared_default("bringup_joint_states") == "true"
+
+
+def test_ekf_takes_the_wheels_out_of_the_usual_names():
+    # EKF를 켜면 원래 자리의 bringup은 안 뜬다(바퀴 TF와 EKF TF가 겹치지 않게)
+    _need_launch()
+    from launch.actions import GroupAction
+    from launch_ros.actions import Node
+    assert _declared_default("ekf") == "false"
+    ld, inner, ctx = _bringup_group("false")
+    ctx.launch_configurations["ekf"] = "true"
+    nodes = [n for a in inner if isinstance(a, GroupAction) for n in a._GroupAction__actions
+             if isinstance(n, Node) and _on(n, ctx)]
+    assert sorted(_s(ctx, n.node_executable) for n in nodes) == ["battery_publisher", "robot_state_publisher"]
+    groups = [a for a in ld.entities if isinstance(a, GroupAction) and a.condition is not None]
+    assert len(groups) == 1 and _on(groups[0], ctx)
+    ctx.launch_configurations["ekf"] = "false"
+    assert not _on(groups[0], ctx)
 
 
 def test_launch_joint_states_true_remaps_nothing():
