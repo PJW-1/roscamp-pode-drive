@@ -38,6 +38,7 @@ from fake_robots.common import (
 )
 from fake_robots.dock_front import dock_way
 from fake_robots.motion import DelayLine, FaultSchedule, Motion
+from fake_robots.no_plan import NoPlan
 from fake_robots.pode_goal import NAV_ABORT_DELAY_S, _Goal
 from fake_robots.pode_goals import PodeGoals
 from fake_robots.pode_order import RETREAT, PodeOrder
@@ -86,6 +87,7 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
             f.name: self.declare_parameter(f.name, f.default).value
             for f in fields(RecoveryParams)}))
         self._space = FreeSpace(site, self._recovery.p.robot_radius_m)  # nav_goal 모드의 길 찾기
+        self._no_plan = NoPlan(scenario.plan_fail_retry)
         self._others = {}  # 다른 로봇의 진실 자세와 받은 때, 속도(ahead.seen)
         self._sc = ScenarioClock(self)
         self._lock = threading.RLock()
@@ -278,8 +280,18 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
     def _move_step(self, t: float, dt: float, goal: _Goal):
         """이동 한 틱. 끝나면 (성공, 이유), 아니면 None. order 조각도 이것으로 달린다."""
         others = self._others_discs()
-        if goal.nav is not None and goal.nav.update(t, self._motion, others):
-            return False, MoveTo.Result.REASON_NAV_ABORTED
+        if goal.nav is not None:
+            m, np = self._motion, self._no_plan
+            if np.holds(t, dt, goal.nav, m):
+                m.clear_target()
+                return None
+            fault = self._faults.no_plan(t)
+            if not np.active(fault, (m.x, m.y)):
+                fault = None
+            if goal.nav.update(t, m, others, fault is not None) or (
+                    goal.nav.planned is not None
+                    and np.planned(t, goal.nav, m, goal.nav.planned, fault)):
+                return False, MoveTo.Result.REASON_NAV_ABORTED
         if goal.abort_at is not None and t >= goal.abort_at:
             if self._recovery.nav_aborted(t, self._motion, self._faults.behind(t)):
                 return False, MoveTo.Result.REASON_NAV_ABORTED

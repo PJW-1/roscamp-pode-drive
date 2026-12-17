@@ -6,9 +6,10 @@ from dataclasses import dataclass, field
 ORDER_RESULTS = ("SHIPPED", "PARTIAL", "CANCELED", "HELD", "OVER_CAPACITY")
 HOLD_REASONS = ("ROBOT_FAULT", "ARM_FAULT")
 ROBOT_FAULTS = ("comm_loss", "nav_abort", "stuck", "operator_remove", "blocked", "drift",
-                "operator_reinstate", "obstacle_behind", "low_battery")
+                "operator_reinstate", "obstacle_behind", "low_battery", "no_plan")
 # operator_fault_resolved: 운영자의 [장애 처리 완료]. /fleet/fault_resolved를 그 팔로 부른다
 ARM_FAULTS = ("arm_fail", "swap_partial", "operator_fault_resolved", "operator_abort")
+# no_plan: Nav2가 길을 못 만든다(nav_goal 조각). own_cell이면 로봇이 선 칸이 막힌 것이라 0.08 m 벗어나면 풀린다
 # 로봇에 묶이지 않는 고장. object: 지도에 없는 물체가 (x, y)에 duration_s 동안 있다. 관제는 모른다
 WORLD_FAULTS = ("object",)
 # operator_force: 운영자의 강제 입력. /fleet/force_input으로 robot(Pode나 팔)에 kind · key · value를 넣는다
@@ -53,7 +54,8 @@ EXPECT_DEFAULTS = {
     "forced_keys_seen": {},  # 로봇: 상태 forced 칸에 한 번이라도 보인 key 목록(정확히 일치)
 }
 TOP_LEVEL_KEYS = {"seed", "speed_factor", "timeout_s", "stock", "inventory", "orders", "robots",
-                  "arm", "dock", "faults", "expect", "map", "random", "force_ship_after_s"}
+                  "arm", "dock", "faults", "expect", "map", "random", "force_ship_after_s",
+                  "plan_fail_retry"}
 RANDOM_KEYS = {"order_gap_s", "low_battery"}
 LOW_BATTERY_KEYS = {"from_s", "to_s", "charge_s"}
 
@@ -120,11 +122,12 @@ class Fault:
     kind: str = ""  # operator_force: CONDITION · STATE · CLEAR
     key: str = ""  # operator_force: 강제 키
     value: str = ""  # operator_force: 강제 값
+    own_cell: bool = False  # no_plan: 통로가 아니라 로봇이 선 칸이 막혔다
 
 
 # 사건 고장을 받는 종류
 AFTER_EVENT_FAULTS = ("stuck", "blocked", "operator_remove", "operator_fault_resolved",
-                      "operator_force")
+                      "operator_force", "no_plan")
 UNTIL_EVENT_FAULTS = ("blocked",)
 
 
@@ -176,6 +179,7 @@ class Scenario:
     expect: Expect
     # central이 ARM_FAULT 보류를 받고 이만큼 뒤에 /fleet/force_ship을 부른다. None이면 안 부른다
     force_ship_after_s: float | None = None
+    plan_fail_retry: bool = False  # 실물 pode_fsm의 plan_fail_retry 스위치
 
     @property
     def order_ids(self) -> list[str]:

@@ -40,6 +40,8 @@ class Results:
     def on_move_result(self, robot, goal_id, success, reason, last_done_seq=0) -> None:
         m = self._robots.get(robot)
         if robot in self._cleaners:
+            self._clean_turn_result(robot, goal_id, success)  # 집 칸 앞 바로 서기 goal이면 결과를 적는다
+        if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_result(m, goal_id, success, reason)
             return
         if m is not None and m.move_order is not None and self._old_goal_result(m, goal_id, reason):
@@ -57,7 +59,7 @@ class Results:
 
     # ---- 물러나기 결과와 도킹 결과 ----
     def on_retreat_result(self, robot, goal_id, success, reason="") -> None:
-        if robot in self._cleaners:
+        if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_result(self._robots[robot], goal_id, success, reason or "RETREAT_FAILED")
             return
         m = self._active(robot, goal_id, RETREAT)
@@ -72,6 +74,13 @@ class Results:
 
     # ---- 도킹 진행 단계: 새 단계가 오면 멈춤 시계를 다시 센다 (S7-1) ----
     def on_dock_feedback(self, robot, goal_id, phase) -> None:
+        if robot in self._cleaners:
+            # 청소 로봇 집 칸 도킹: 새 단계가 오면 멈춤 시계를 다시 센다(운반 도킹과 같다)
+            m = self._robots[robot]
+            if m.goal is not None and m.goal.id == goal_id and phase and phase != m.goal.phase:
+                m.goal.phase = phase
+                self._reset_stall(m)
+            return
         m = self._active(robot, goal_id, DOCK)
         if m is None or not phase or phase == m.goal.phase:
             return
@@ -80,6 +89,10 @@ class Results:
 
     def on_dock_result(self, robot, goal_id, success, error_x_cm=0.0, error_y_cm=0.0,
                        error_yaw_deg=0.0) -> None:
+        if robot in self._cleaners:
+            # 청소 로봇 집 칸 마커 도킹(clean_home_dock). 끝 자리는 도착 확인이 본다
+            self._clean_result(self._robots[robot], goal_id, success, "" if success else "DOCK_FAILED")
+            return
         m = self._active(robot, goal_id, DOCK)
         if m is None or self._past_unknown(m):
             return
@@ -104,7 +117,7 @@ class Results:
 
     # ---- goal 거절, 미전송, 잃음 처리 ----
     def on_goal_rejected(self, robot, goal_id) -> None:
-        if robot in self._cleaners:
+        if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_rejected(self._robots[robot], goal_id, "REJECTED")
             return
         m = self._active(robot, goal_id, MOVE, RETREAT, DOCK)
@@ -117,7 +130,7 @@ class Results:
             self._move_failed(m, "REJECTED")
 
     def on_goal_not_sent(self, robot, goal_id) -> None:
-        if robot in self._cleaners:
+        if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_not_sent(self._robots[robot], goal_id)
             return
         m = self._active(robot, goal_id, MOVE, RETREAT, DOCK)
@@ -131,7 +144,7 @@ class Results:
                         m.name)
 
     def on_goal_lost(self, robot, goal_id) -> None:
-        if robot in self._cleaners:
+        if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_lost(self._robots[robot], goal_id)
             return
         mo = getattr(self._robots.get(robot), "move_order", None)

@@ -262,6 +262,11 @@ class FaultSchedule:
         return any(f.type == "blocked" and self._active(f, t) and not self._gone_since(f, t)
                    for f in self._own)
 
+    def no_plan(self, t: float):
+        """Nav2가 길을 못 만드는 중이면 그 일정(no_plan 고장), 아니면 None."""
+        return next((f for f in self._own if f.type == "no_plan" and self._active(f, t)
+                     and not self._gone_since(f, t)), None)
+
     def behind(self, t: float) -> float | None:
         """뒤에 물체가 있으면 로봇에서 그 물체까지 path를 따라 잰 거리(가장 가까운 것).
 

@@ -17,6 +17,8 @@ from pode_fsm.nav_goal import MODE_NAV_GOAL, MODES, NavGoal, NavGoals
 from pode_fsm.nav_moves import NavGoalMoves
 from pode_fsm.obstacle_watch import ObstacleWatch
 from pode_fsm.params import FsmParams
+from pode_fsm.plan_moves import PlanRetryMoves
+from pode_fsm.plan_retry import PlanRetry, RetryLimits
 from pode_fsm.records import Dock, Move, Recovery
 from pode_fsm.recovery import Obstacle, SelfRecovery
 from pode_fsm.results import (
@@ -67,7 +69,8 @@ __all__ = [
 
 
 # ---- 믹스인을 묶은 PodeFsm과 내부 상태 초기화 ----
-class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, ObstacleWatch):
+class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, SelfRecovery,
+              ObstacleWatch):
     def __init__(self, params: FsmParams, robot_id: str = ""):
         self.p = params
         self.robot_id = robot_id
@@ -100,6 +103,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._hold_at: Point | None = None
         self._hold_since: float | None = None
         self._recovery: Recovery | None = None
+        self._plan_retry = PlanRetry(RetryLimits(
+            params.plan_fail_count, params.plan_fail_max,
+            params.recovery_reset_m)) if params.plan_fail_retry else None
         self._attempts = 0
         self._attempt_origin: Point | None = None
         self._bseq = 0
@@ -313,7 +319,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             return [Finish(g.goal_id, outcome == "succeeded",
                            self._retreat_reason(outcome, error_code))]
         if r is not None and r.local and r.backup_seq == seq and isinstance(g, NavGoal):
-            return self._nav_backup_result(g, now, pose)
+            again = (self._plan_backup_shorter(r, outcome, error_code, now, pose)
+                     if r.plan else None)
+            return again if again is not None else self._nav_backup_result(g, now, pose)
         if r is None or r.backup_seq != seq or not isinstance(g, Move):
             return []
         self._backup_running = False
@@ -346,7 +354,11 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             g = self._active
         if isinstance(g, NavGoal):
             self._goals.watch(g, now, pose)
-            if self.p.local_yield:
+            if self._plan_retry is not None and pose is not None:
+                self._plan_retry.moved(pose)
+            if self._recovery is not None and self._recovery.plan:
+                cmds += self._watch_plan_retry(now, g, pose, speed)
+            elif self.p.local_yield:
                 cmds += self._watch_nav_yield(now, g, pose, speed)
         # ---- 물러나기 시작과 시간 초과 확인 ----
         if isinstance(g, Retreat) and g.seq == 0:
