@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 장애물 3개 판 셋을 창 없이 차례로. 무효면 같은 자리로 두 번까지 다시 돈다. 같은 실패가 두 번(run1과 무효 판의 접촉 · 격리 포함)이면 멈춘다
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); ROOT=${GZ_OUT:-$HOME/gz_runs/real1217_1218}
+source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; source "${SRC:-$HOME/gg_build/real1217_1218/src}/install/local_setup.bash" || exit 1  # items.py · waste.py가 쓴다
 verdict() {  # 앞 판까지의 실패를 세어 stop · invalid · ok 가운데 하나를 찍는다
   python3 - "$ROOT" "$1" <<'PY'
 import json, sys
