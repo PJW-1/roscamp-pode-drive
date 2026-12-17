@@ -40,10 +40,10 @@ EAST, NORTH = (1.0, 0.0), (0.0, 1.0)  # 비키는 쪽. 가짜 Nav2는 남쪽으�
 # ---- 장면: 회차 1~5마다 선 자리와 비키는 때를 조금씩 바꾼다 ----
 def things_of(scene, rep):
     k = (rep - 1) % 5
-    p1, p2 = (0.35, 1.40 + 0.06 * k), (1.25 + 0.06 * k, 2.40)
+    p1, p2 = (0.35, 1.43 + 0.052 * k), (1.28 + 0.052 * k, 2.40)
     # 사람 1.0~2.0 s, 로봇 0.5~1.0 s 안에서 고르되, 만들면서 돌려 본 값(0.25 · 0.125 간격)은 피한다
-    leave = {"person": 1.05 + 0.23 * k, "robot": 0.52 + 0.115 * k, "cart": 8.0,
-             "cut": 6.1 + 0.2 * k, "stays": 10.0}[scene]
+    leave = {"person": 1.08 + 0.21 * k, "robot": 0.53 + 0.107 * k, "cart": 8.0,
+             "cut": 6.15 + 0.19 * k, "stays": 10.0}[scene]
     kind = {"robot": "robot", "cart": "object"}.get(scene, "person")
     radius, speed = (ROBOT_R, 0.2) if scene == "robot" else (0.05, 0.4)
     if scene == "cart":

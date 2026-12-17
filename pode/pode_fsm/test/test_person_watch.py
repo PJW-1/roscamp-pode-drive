@@ -102,6 +102,21 @@ def test_it_drives_on_for_anything_else(mode, items):
     assert fsm.state() == MOVING and fsm.person_obstacle() is None
 
 
+def test_the_stop_distance_is_measured_on_the_full_nav2_path():
+    """관제에 알리려고 줄인 길(2 cm)로 재면 모서리가 깎여 5 cm까지 일찍 선다."""
+    raw = [(0.5294, 2.3556), (1.1649, 2.1970), (1.2078, 2.1970), (1.4648, 2.2037), (2.35, 2.4)]
+    line, at, yaw = Polyline(raw), (1.225, 2.395), -0.245
+    fsm = make(fsm=STAY)
+    fsm.move("g", 0.0, "T", (2.35, 2.4, 0.0), [], (*raw[0], yaw), mode=MODE_NAV_GOAL)
+    fsm.nav_path(raw)
+    s, t = 0.0, 0.5
+    while fsm.state() != BLOCKED:
+        fsm.see(t, seen(x=at[0], y=at[1]))
+        fsm.tick(t, (*line.point_at(s), yaw), DRIVING, clear)
+        s, t = s + 0.006, t + 0.05
+    assert line.project(at)[0] - s == pytest.approx(0.65, abs=0.015)
+
+
 def test_off_ignores_a_person():
     fsm = make(enabled=False)
     go(fsm)

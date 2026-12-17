@@ -9,9 +9,12 @@ from pode_fsm.commands import CancelNav
 from pode_fsm.geometry import Point, Polyline
 from pode_fsm.nav_goal import NavGoal
 from pode_fsm.person_watch import UNKNOWN, WAITS_FOR, PersonParams, Seen, along_on
+from pode_fsm.plan_report import reduce_path
 from pode_fsm.records import Move
 from pode_fsm.recovery import Obstacle
 
+# 거리를 잴 길은 관제에 알리는 길(2 cm)보다 덜 줄인다: 모서리가 깎이면 5 cm까지 일찍 선다
+NAV_TOL_M, NAV_POINTS = 0.005, 200
 KEEP_M = 0.10  # 서 있는 동안은 이만큼 더 멀리까지 길 위로 본다(경계에서 섰다 갔다 하지 않게)
 
 
@@ -58,7 +61,8 @@ class PersonMoves:
         self._met = [m for m in self._met if now - m.at <= self.pp.forget_s]
 
     def nav_path(self, points: Sequence[Point]) -> None:
-        self._nav_path = Polyline(points) if len(points) >= 2 else None
+        self._nav_path = (Polyline(reduce_path(points, NAV_TOL_M, NAV_POINTS))
+                          if len(points) >= 2 else None)
 
     # ---- 보고: 기다리는 상대의 자리와 종류, 막은 자리의 종류 ----
     def person_obstacle(self) -> tuple[float, float, str] | None:

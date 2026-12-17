@@ -480,14 +480,13 @@ class PodeFsmNode(Node):
             segment = self._fsm.nav_goal_segment() if self._plan is not None else None
         if segment is None and not self._vision_link:
             return
-        p = self._plan.p if self._plan is not None else PlanParams()
-        points = reduce_path([(s.pose.position.x, s.pose.position.y) for s in msg.poses],
-                             p.tolerance_m, p.max_points)
+        raw = [(s.pose.position.x, s.pose.position.y) for s in msg.poses]
         if self._vision_link:
             with self._lock:
-                self._fsm.nav_path(points)
+                self._fsm.nav_path(raw)
             if segment is None:
                 return
+        points = reduce_path(raw, self._plan.p.tolerance_m, self._plan.p.max_points)
         with self._lock:
             # 줄이는 사이 구간이 바뀌었으면 앞 구간의 길이다
             if self._fsm.nav_goal_segment() == segment:
