@@ -77,6 +77,8 @@
 
 ### 실물에서 켤 때
 
-관제 파라미터 `clean_edge_every: 1`, `clean_edge_corner_radius_m: 0.12`, `clean_edge_gap_m: 0.045`, `clean_edge_end_in_m: 0.075`와 로봇 `AMCL_ALPHA=0.05`. 키트(`transport_cleaner`)에는 앞의 둘(`CLEAN_EDGE_EVERY`, `CLEAN_CORNER_R`)만 있고 **틈과 끝점 키는 아직 없다**. 실물 판 전에 더해야 한다.
+관제 파라미터 `clean_edge_every: 1`, `clean_edge_corner_radius_m: 0.12`, `clean_edge_gap_m: 0.045`, `clean_edge_end_in_m: 0.075`와 로봇 `AMCL_ALPHA=0.05`. 키트(`transport_cleaner`)로는 `CLEAN_EDGE_EVERY=1 CLEAN_CORNER_R=0.12 CLEAN_EDGE_GAP_M=0.045 CLEAN_EDGE_END_IN_M=0.075`와 `AMCL_ALPHA=0.05`를 준다. 뒤의 두 관제 키는 판 뒤에 더했다(판은 관제 파라미터 파일로 같은 값을 넣었다).
 
-판 기록(커밋 안 함): `/home/ane/gz_runs/clean_edge_1217/`(bag 포함 152 MB), 도구 확인 판 `/home/ane/gz_runs/clean_edge_1217_dev/`.
+판 기록: 판마다 bag은 `bags/e0_N.mcap.zst`, 판정값은 `judge_e0_N.json`(모두 33 MB). 나머지 로그는 이 PC의 `/home/ane/gz_runs/clean_edge_1217/`에만 있고, 도구 확인 판은 `/home/ane/gz_runs/clean_edge_1217_dev/`에 있다.
+
+Codex 지적 셋: 키트에 켜는 키가 없던 것은 위처럼 더했다. 판 도구가 시간 상한(`limit`)도 정상 종료로 보고 `covered`를 판정하지 않는 것은 도구를 고치지 않고 손으로 확인했다. 다섯 판 모두 `end_why`가 `laps_end`(바퀴 완료)이고 `covered`는 0.987이다.
