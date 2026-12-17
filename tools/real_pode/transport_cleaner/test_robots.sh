@@ -877,7 +877,7 @@ git -C "$repo" cat-file -e "$rev:pode/pode_turn_band" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_turn_band | tar -x -C "$h/nav2fleet_ws/src"    # deploy.sh처럼(12-13 15:40)
 git -C "$repo" cat-file -e "$rev:pode/pode_aisle_first" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_aisle_first | tar -x -C "$h/nav2fleet_ws/src"  # deploy.sh처럼(12-15 판)
-for p in pode/pode_pose_relay pode/pode_cmd_watchdog pode/pode_rpp_center; do  # deploy.sh처럼
+for p in pode/pode_pose_relay pode/pode_cmd_watchdog pode/pode_rpp_center pode/pode_gyro_fix; do  # deploy.sh처럼
   git -C "$repo" cat-file -e "$rev:$p" 2>/dev/null && git -C "$repo" archive "$rev" "$p" | tar -x -C "$h/nav2fleet_ws/src"
 done
 git -C "$repo" archive "$rev" tools/real_pode | tar -x -C "$root/x" && cp -a "$root/x/tools/real_pode/." "$h/nav2fleet_real/"
