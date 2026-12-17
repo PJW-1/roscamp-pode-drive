@@ -34,6 +34,7 @@ OFF = "끔"
 CELLS = {OFF: {}, "eta만": ETA, "near만": NEAR, "둘 다": {**ETA, **NEAR}}
 # 판정 뒤 기록만: 대기를 무엇이 좌우하는지 본다(--cells로 부른다)
 EXTRA = {"eta 5 s": {"clean_yield_eta_s": 5.0}, "eta 3 s": {"clean_yield_eta_s": 3.0}, "share 끔": {"clean_share": False}}
+PASS = {"켬": {"clean_pass_held": True}}  # run_pass.py(예약 지점 먼저 지나가기)의 칸
 DOCK_S, DOCK_SPREAD = 3.0, 0.15  # 판정 장면: gz_v7의 dock.duration_s. 실물 W 도킹은 26.3 s(12-14 8단계, --dock-s 26). 도킹마다 ±15 %
 LIMIT_S = 1500.0
 STILL_MPS, STILL_RPS = 0.01, 0.05
@@ -70,6 +71,8 @@ def scenario():
 
 
 def why_class(why: str) -> str:
+    if not re.search(r"pode[12]", why):
+        return REST  # 길을 못 이음, 주행 실패처럼 운반 로봇과 무관한 까닭
     return HELD if " is held by " in why or "cannot take" in why else YIELD
 
 
@@ -127,13 +130,14 @@ class Standing:
                 self.texts[f"{why}: " + re.sub(r"pode\d", "운반", "비켜 준 뒤" if self.met else self.why)] += dt
 
 
-def run(cell: str, seed: int, params, scene: dict, dock_s: float) -> dict:
+def run(cell: str, seed: int, params, scene: dict, dock_s: float, probe=None) -> dict:
+    """probe(w): 걸음마다 step()을 부르고 끝에 result()(dict)를 기록에 더할 것."""
     import clean_share_sweep as cs
     from fake_robots.world.world import ZoneWorld
     from fleet_core.coverage import covered_by
 
     began = time.monotonic()
-    w = ZoneWorld(layout="v7", seed=seed, params=params, overrides=dict({**CELLS, **EXTRA}[cell]), robots=dict(scene["robots"]),
+    w = ZoneWorld(layout="v7", seed=seed, params=params, overrides=dict({**CELLS, **EXTRA, **PASS}[cell]), robots=dict(scene["robots"]),
                   cleaners=(CLEANER,), rng_per_robot=True, orders=[dict(o) for o in scene["orders"]],
                   stock=dict(scene["stock"]), arm_s_per_item=scene["arm_s_per_item"],
                   swap_step_s=scene["swap_step_s"], dock_s=dock_s)
@@ -150,6 +154,7 @@ def run(cell: str, seed: int, params, scene: dict, dock_s: float) -> dict:
     res = 0.025  # 물체 없는 비용 지도(clean_avoid가 켜져 있어 1 s마다 넣는다)
     empty = (res, x0 - 0.05, y0 - 0.05, math.ceil((x1 - x0 + 0.1) / res), math.ceil((y1 - y0 + 0.1) / res), [])
     job, got, stand = w.traffic._cleaners[CLEANER], w.traffic._robots[CLEANER], Standing(w)
+    more = probe(w) if probe else None
     at = {o["id"]: o["at_s"] for o in scene["orders"]}
     feed, orders_end, lap, order_s, seen = 0.0, None, None, {}, 0
     min_centre, min_body, touch, trails, trail = math.inf, math.inf, 0, [], []
@@ -158,6 +163,8 @@ def run(cell: str, seed: int, params, scene: dict, dock_s: float) -> dict:
             w.manager.on_costmap(CLEANER, *empty)
             feed = w.t + 1.0
         w.step()
+        if more:
+            more.step()
         for rep in w.central.reports[len(order_s):]:
             order_s[rep.order_id] = (round(w.t - at[rep.order_id], 1), rep.status)
         if orders_end is None and w.orders_done():
@@ -201,7 +208,8 @@ def run(cell: str, seed: int, params, scene: dict, dock_s: float) -> dict:
             "guard_stops": w.guard_stops, "touch_steps": touch, "min_centre": round(min_centre, 4),
             "min_body": round(min_body, 4) if math.isfinite(min_body) else None,
             "isolated": [e.detail for _, e in w.events if e.code == "ROBOT_ISOLATED"],
-            "events": [[round(t, 1), e.robot, e.code, e.detail] for t, e in w.events if e.code != "ASSIGNMENTS"]}
+            "events": [[round(t, 1), e.robot, e.code, e.detail] for t, e in w.events if e.code != "ASSIGNMENTS"],
+            **(more.result() if more else {})}
 
 
 # ---- 표와 판정(기준: README.md) ----
