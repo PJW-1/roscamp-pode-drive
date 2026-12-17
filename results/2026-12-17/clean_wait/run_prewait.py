@@ -20,7 +20,7 @@ from run_wait import CLEANER, HERE, OFF
 
 ON, LITERAL = "미리 안 섬", "글자 그대로"
 CELLS = (OFF, ON, LITERAL)
-DOCKS, GAMES = rp.DOCKS, rp.GAMES
+DOCKS, SEEDS = rp.DOCKS, list(range(301, 301 + rp.GAMES))
 
 
 def literal(t):
@@ -37,9 +37,8 @@ class Probe(rp.Probe):
         super().__init__(w)
         if self.cell == LITERAL:
             literal(self.t)
-        self.needless, self.stops, self.near = 0.0, [], dict.fromkeys(self.carriers, False)
+        self.needless, self.stops, self.near = 0.0, [], dict.fromkeys(self.carriers)
         self.seen = None
-        self.kinds = Counter()
 
     def standing(self, stand):
         """멍청한 대기: 운반 로봇 때문에 섰는데 어느 운반 로봇도 clean_yield_near_m(0.30 m) 안에 없는 시간."""
@@ -57,13 +56,13 @@ class Probe(rp.Probe):
             r, c = self.w.robots[n], self.w.robots[CLEANER]
             gap = math.dist(r.pose, c.pose)
             stood = self.stood[n] > before[n] and gap <= rp.NEAR_ROBOT_M
-            if stood and not self.near[n]:
-                edge = self._mode(n)
-                self.stops.append({"t": round(self.w.t, 1), "robot": n, "gap": gap, "mode": edge})
-                self.kinds[edge] += 1
-            elif stood:
-                self.stops[-1]["gap"] = min(self.stops[-1]["gap"], gap)
-            self.near[n] = stood
+            if not stood:
+                self.near[n] = None
+            elif self.near[n] is None:
+                self.near[n] = {"t": round(self.w.t, 1), "robot": n, "gap": gap, "mode": self._mode(n)}
+                self.stops.append(self.near[n])
+            else:
+                self.near[n]["gap"] = min(self.near[n]["gap"], gap)
 
     def _mode(self, n) -> str:
         route = self.t._robots[n].route
@@ -75,6 +74,13 @@ class Probe(rp.Probe):
 
 
 # ---- 표와 판정(기준: README.md "홀에서는 미리 서지 않기") ----
+def same_off(off) -> bool:
+    """끔 판이 앞 판의 끔 기록과 벽시계 말고 모두 같은가."""
+    old = [json.loads(line) for line in (HERE / "pass.jsonl").read_text(encoding="utf-8").splitlines()]
+    was = {(r["dock_s"], r["seed"]): r for r in old if r["cell"] == OFF}
+    return all(r[k] == v for r in off for k, v in was[r["dock_s"], r["seed"]].items() if k != "wall_s")
+
+
 def judge(on, off):
     wait = rw.paired(on, off, rw.by_carrier)
     mine = rw.paired(on, off, rp.carrier_s)
@@ -139,8 +145,10 @@ def report(runs, verdict: bool) -> str:
                      + (", ".join(f"{k} {v / len(seeds):.1f}" for k, v in held.most_common(6)) or "없음")]
             rows += [f"- 위반({c}, seed {r['seed']}): {v}" for r in q[c] for v in r["violations"]]
         rows.append("")
-        if verdict and len(seeds) != GAMES:
-            checks.append((dock, f"판 수 {len(seeds)}(기준 {GAMES})", False))
+        if verdict:
+            full = seeds == SEEDS and cells == list(CELLS)
+            checks.append((dock, f"판: seed {SEEDS[0]} ~ {SEEDS[-1]}, 칸 {len(cells)}/{len(CELLS)}", full))
+            checks.append((dock, f"회귀: 끔 {len(seeds)}판이 pass.jsonl과 같음", same_off(q[OFF])))
         if len(seeds) > 1:
             first, rest = judge(q[ON], q[OFF])
             better.append((dock, *first))
