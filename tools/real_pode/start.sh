@@ -36,6 +36,8 @@
 #   0.10 m 물러나고, 아니면 3 s 기다렸다 다시 짠다(최대 3번). CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
+# 비전 연결은 VISION_LINK=1 start.sh ...  (vision_link:=true, 기본 끔. 팀 avoid_node가 같은 이름 공간에 내는 vision/detections를 받아
+#   길 위 사람 · 로봇 앞에서 3 s까지 서서 기다린다. avoid_node는 따로 띄운다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -58,7 +60,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY POSE_HOLD; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY POSE_HOLD VISION_LINK; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -206,6 +208,8 @@ if [ "${PLAN_FAIL_RETRY:-}" = 1 ] && [ -n "$wall" ]; then
 fi
 # 마지막 자세 보내기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true
+# 비전 연결도 launch 인자 하나만 더한다(청소 로봇도 받는다)
+lean_on VISION_LINK "${VISION_LINK:-0}" vision_link:=true
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
@@ -318,6 +322,12 @@ for need in $leanpkg; do
   [ -n "$found" ] || { echo "${need%%:*}=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select $pkg); not started"; exit 1; }
 done
+# 비전 연결은 검출 메시지 형식이 깔려 있어야 한다(없으면 pode_fsm이 뜨다 죽는다)
+if [ "${VISION_LINK:-}" = 1 ]; then
+  found=
+  for p in "${prefixes[@]}"; do [ -d "$p/share/vision_msgs" ] && found=1; done
+  [ -n "$found" ] || { echo "VISION_LINK=1 needs ros-jazzy-vision-msgs on this robot; not started"; exit 1; }
+fi
 # 내린 바로 뒤에 다시 띄우면 launch가 Nav2 컨테이너를 못 찾아 노드가 하나도 안 실리는 일이 있다
 # (12-15 pode2: 쉼 0 s 8번 중 4번, 40 s 쉼 6번 모두 뜸. results/2026-12-15/perf_step3/raw/ds_start_rest.csv).
 # stop.sh가 실제로 내렸을 때 남긴 시각(logs/stopped_at)에서 START_REST_S(기본 40 s, 0이면 안 기다림)가 지나지 않았으면 남은 만큼 기다린다.

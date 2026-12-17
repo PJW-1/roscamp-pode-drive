@@ -78,6 +78,9 @@ def generate_launch_description():
         DeclareLaunchArgument("hold_last_pose", default_value="false",
                               description="true면 자세가 낡았을 때 빈 자세(0, 0, 0) 대신 마지막"
                                           " 자세를 그때 시각으로 보낸다(LOCALIZING은 그대로)"),
+        DeclareLaunchArgument("vision_link", default_value="false",
+                              description="true면 팀 검출(vision/detections)을 받아 길 위 사람 ·"
+                                          " 로봇 앞에서 3 s까지 기다리고, 막은 것의 종류를 알린다"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"
@@ -126,6 +129,7 @@ def generate_launch_description():
                                                   value_type=bool),
                 "hold_last_pose": ParameterValue(LaunchConfiguration("hold_last_pose"),
                                                  value_type=bool),
+                "vision_link": ParameterValue(LaunchConfiguration("vision_link"), value_type=bool),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
                 "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
                 "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),
