@@ -14,6 +14,8 @@ with_avoid는 회피 문서 4절의 회피 노드 launch(`podeamr` launch/avoid.
 없으면 무엇이 없는지 말하고 멈춘다(예전 avoidance.launch.py는 카메라 포트를 직접 잡으므로 대신 띄우지 않는다).
 detector는 YOLO 가상환경의 파이썬(`detector_python`)으로 띄운다. 회피 노드도 YOLO를 돌리고 같은
 `vision/detections`를 내므로 with_avoid와 함께 켤 수 없다.
+detector를 켜면 camera_rx의 공유 메모리를 키운다(config/camera_shm.xml. 기본 크기로는 영상이 절반쯤 빠진다).
+Fast DDS 설정 파일을 이미 환경에 준 셸에서는 그것을 그대로 쓴다.
 camera:=false는 카메라를 다른 곳에서 이미 받고 있을 때 쓴다(포트 하나에 받는 프로그램은 하나).
 
 이름 공간은 한 번만 붙인다: camera_rx · detector는 namespace=robot, 도킹 · 회피는 그 launch에 robot만 넘긴다.
@@ -30,6 +32,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 from pode_vision.calib import load_robot_table, pode_camera_table, robot_camera
 
 BOOL_ARGS = ("camera", "detector", "with_dock", "with_avoid", "debug_image")
+DDS_PROFILE_ENV = ("FASTRTPS_DEFAULT_PROFILES_FILE", "FASTDDS_DEFAULT_PROFILES_FILE")
 
 
 def robots_file_path(given: str, env: dict) -> str:
@@ -79,12 +82,15 @@ def _setup(context):
     if _flag(context, "camera"):
         if not os.path.isfile(calibration):
             raise RuntimeError(f"calibration file for {robot} not found: {calibration}")
+        own_profile = any(os.environ.get(name) for name in DDS_PROFILE_ENV)
         actions.append(Node(
             package="pode_vision",
             executable="camera_rx",
             name="camera_rx",
             namespace=robot,
             parameters=[{"robot": robot, "udp_port": port, "calibration_file": calibration}],
+            additional_env=({DDS_PROFILE_ENV[0]: os.path.join(share, "config", "camera_shm.xml")}
+                            if detector and not own_profile else {}),
             output="screen",
         ))
     if detector:

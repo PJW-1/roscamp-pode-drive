@@ -1,6 +1,6 @@
-# pode_vision — Pode 카메라 받는 노드
+# pode_vision — Pode 카메라 받기와 검출
 
-로봇(핑키) 카메라 영상을 PC에서 받아 그 로봇 이름 공간의 ROS 토픽으로 냅니다. 도킹(`pode_dock`) · 회피 노드는 이 토픽을 받습니다.
+로봇(핑키) 카메라 영상을 PC에서 받아 그 로봇 이름 공간의 ROS 토픽으로 냅니다. 도킹(`pode_dock`) · 회피 노드는 이 토픽을 받습니다. 검출 노드 `detector`(기본 끔, 5.1절)는 그 영상과 라이다로 앞에 있는 것의 종류와 자리를 냅니다.
 
 ```
 핑키 podeN: libcamerasrc → v4l2h264enc → RTP ──UDP(robots.yaml의 udp_port)──▶ PC: camera_rx
@@ -14,8 +14,12 @@
 | 파일 | 역할 |
 |---|---|
 | `pode_vision/camera_rx.py` | 받는 노드(실행 파일 `camera_rx`). GStreamer로 받아 `image_raw`(bgr8) · `camera_info`를 냄 |
+| `pode_vision/detector.py` | 검출 노드(실행 파일 `detector`). `vision/detections` · `vision/boxes`를 냄 |
+| `pode_vision/matching.py` | ROS 없는 계산: 라이다 덩어리, YOLO 상자와 짝짓기, 끊김 표시 |
+| `pode_vision/yolo.py` | YOLO 모델 감싸기 |
+| `config/camera_shm.xml` | 검출을 켤 때 `camera_rx`가 쓰는 Fast DDS 설정(공유 메모리 16 MB) |
 | `pode_vision/calib.py` | ROS 없는 계산: npz → CameraInfo 값, 로봇 표 읽기 · 검사, 받는 파이프라인 문자열 |
-| `launch/vision.launch.py` | `robot:=podeN` 하나로 그 로봇의 `camera_rx`(+ 도킹, + 회피)를 띄움 |
+| `launch/vision.launch.py` | `robot:=podeN` 하나로 그 로봇의 `camera_rx`(+ 검출, + 도킹, + 회피)를 띄움 |
 | `scripts/camera_tx.sh` | 로봇 쪽 송출(사람이 로봇에서 실행) |
 | `calib/` | 로봇별 캘리브레이션 파일. 넣는 법은 `calib/README.md` |
 | `test/` | 단위 시험(ROS 없이 돎) |
@@ -36,13 +40,21 @@ python3 -c "import cv2; print(cv2.getBuildInformation())" | grep -i gstreamer
 ```
 
 - **pip판 OpenCV(`opencv-python`)를 깔지 않습니다.** GStreamer가 빠져 있어 `camera_rx`가 영상을 못 받습니다. 깔려 있으면 지웁니다(`pip uninstall opencv-python opencv-python-headless`).
-- 회피(YOLO)를 띄울 PC만 따로 가상환경이 필요합니다. 비전 문제정의 4.5의 3 ~ 5를 따르며, 비전 S6에서 씁니다.
+- 검출(YOLO)을 띄울 PC만 가상환경이 필요합니다. 시스템 OpenCV · numpy를 그대로 쓰고, `detector`만 이 파이썬으로 돕니다(빌드와 `camera_rx`는 시스템 파이썬 그대로).
+  ```bash
+  python3 -m venv --system-site-packages ~/vision_venv && touch ~/vision_venv/COLCON_IGNORE
+  ~/vision_venv/bin/pip install ultralytics "numpy<2" "typing_extensions>=4.14"
+  ~/vision_venv/bin/pip uninstall -y opencv-python opencv-python-headless setuptools
+  ~/vision_venv/bin/python3 -c "import torch, ultralytics, cv2; print(torch.cuda.is_available(), cv2.__file__)"
+  # True(GPU가 있을 때)와 /usr/lib/python3/dist-packages/cv2… 가 나와야 함
+  ```
+  - `typing_extensions`를 빼면 시스템의 옛 판이 잡혀 `torch`를 import하지 못합니다.
 
 ## 2. 빌드
 
 ```bash
 cd "$IPONIC_WS" && source /opt/ros/jazzy/setup.bash
-colcon build --packages-up-to pode_vision        # 도킹도 같이 쓰면: pode_vision pode_dock
+colcon build --packages-up-to pode_vision        # 검출 모델이 든 podeamr도 함께 빌드됨. 도킹도 같이 쓰면: pode_vision pode_dock
 source install/setup.bash
 ```
 
@@ -80,6 +92,11 @@ ros2 launch pode_vision vision.launch.py robot:=pode1
 |---|---|---|
 | `robot` | (필수) | `config/robots.yaml`의 Pode 이름. 없으면 오류 |
 | `robots_file` | `""` | robots.yaml 위치. 비면 `$IPONIC_REPO/config/robots.yaml` |
+| `camera` | `true` | `false`면 `camera_rx`를 띄우지 않음(다른 곳에서 이미 받고 있을 때) |
+| `detector` | `false` | 검출 노드도 띄움(5.1절). `with_avoid`와 함께 켜면 오류 |
+| `detector_python` | `python3` | 검출 노드를 돌릴 파이썬. 보통 `$HOME/vision_venv/bin/python3` |
+| `model_path` | `""` | YOLO 모델. 비면 `share/podeamr/models/best.pt` |
+| `device` | `""` | 비면 GPU가 있으면 `cuda:0`, 없으면 `cpu` |
 | `with_dock` | `false` | `pode_dock`의 `dock.launch.py`를 같은 이름 공간으로 같이 띄움 |
 | `with_avoid` | `false` | 회피 노드 launch(`podeamr` `avoid.launch.py`)를 같이 띄움. 아직 없어서 켜면 이유를 말하고 멈춤(비전 S6) |
 | `debug_image` | `false` | 도킹 · 회피 노드에 넘김 |
@@ -94,6 +111,31 @@ ros2 launch pode_vision vision.launch.py robot:=pode1
   - `calibration_file`이 비면 `share/pode_vision/calib/<robot>.npz`를 씁니다.
 
 `camera_rx` 파라미터: `robot`(필수), `udp_port`(필수), `width` 640, `height` 480, `calibration_file` `""`, `frame_id` `camera_optical_frame`, `stale_warn_s` 1.0
+
+### 5.1 검출 노드 `detector`
+
+YOLO는 이 노드에서만 돕니다. 로봇마다 하나씩 PC에 띄우고, 검출이 필요한 쪽(`pode_fsm`의 비전 연결, 회피 등)은 토픽을 받습니다.
+
+```bash
+ros2 launch pode_vision vision.launch.py robot:=pode1 detector:=true detector_python:=$HOME/vision_venv/bin/python3
+```
+
+실물 키트에서는 `VISION_LINK=1`이면 `fleet.sh`가 로봇마다 띄웁니다(`tools/real_pode/transport_cleaner/README.md`).
+
+| 토픽(로봇 이름 공간) | 형 | 내용 |
+|---|---|---|
+| 받음 `camera/image_raw` · `scan` | `Image`(bgr8 · rgb8) · `LaserScan` | sensor data QoS |
+| 냄 `vision/detections` | `vision_msgs/Detection3DArray` | 10 Hz(빈 목록이라도), reliable 5. 앞 1.0 m, ±31° 안의 라이다 덩어리마다 하나. `frame_id`는 `base_footprint`, x 앞 · y 왼쪽, 가장 가까운 점. stamp는 YOLO가 본 영상의 시각 |
+| 냄 `vision/boxes` | `vision_msgs/Detection2DArray` | 영상 한 장을 볼 때마다(빈 목록이라도), reliable 5. YOLO 상자 그대로, header는 그 영상의 것 |
+
+- `vision/detections`의 `class_id`: `person` · `robot`(모델의 `amr_pode`) · `object`(`cart` 등) · `unknown`(짝지은 상자 없음, 점수 0). 스캔이 1.0 s 끊기면 `scan_lost`, 영상이 0.5 s 끊기면 `camera_lost`가 (0, 0)에 하나 나옵니다.
+- `vision/boxes`의 `class_id`는 모델의 이름 그대로입니다(`person` · `amr_pode` · `cart`).
+- **`vision/boxes`의 좌표는 YOLO가 본 바로 선 영상의 픽셀입니다.** 카메라가 거꾸로 달려 있어 `camera/image_raw`를 180° 돌려 봅니다(`image_rotate_180`). `image_raw` 위에 그리려면 `(폭 − x, 높이 − y)`로 바꿉니다. 폭 · 높이는 `camera/camera_info`에 있습니다.
+- 바퀴 명령과 회피 상태는 내지 않습니다. YOLO가 실패하면 이유를 남기고 종료 코드 1로 끝납니다.
+- 팀 `avoid_node`도 YOLO를 돌리고 같은 `vision/detections`를 내므로 **같은 로봇에 함께 띄우지 않습니다.** 다른 발행자가 보이면 경고합니다.
+- 영상 한 장(921 KB)이 Fast DDS 공유 메모리 기본 크기보다 커서, 그대로면 같은 PC의 받는 노드가 영상을 절반쯤 놓칩니다. `detector:=true`면 launch가 `camera_rx`에 `config/camera_shm.xml`을 줍니다. `camera:=false`로 쓸 때는 먼저 떠 있는 `camera_rx`를 `FASTRTPS_DEFAULT_PROFILES_FILE=<그 파일>`로 띄워야 합니다.
+
+출처: 덩어리 나누기, 짝짓기, 끊김 규칙과 값, 인식 설정은 팀 저장소 `feat/pode-avoid-vision`(`015fd440e`)의 `pode/podeamr/podeamr/fusion.py` · `detector.py`를 참고해 새로 썼습니다. 그 파일은 들여오지 않았습니다. 모델은 `podeamr`가 설치하는 `best.pt`를 그대로 씁니다.
 
 ## 6. 로봇 쪽 송출 (핑키에서 사람이 실행)
 
@@ -143,5 +185,6 @@ bash "$IPONIC_REPO/pode/pode_vision/scripts/camera_tx.sh" --print <PC_IP>  # 실
 ## 9. 시험
 
 ```bash
-python3 -m pytest pode/pode_vision/test -q       # 캘리브레이션 · 로봇 표 · 송출 스크립트(ROS 없이)
+python3 -m pytest pode/pode_vision/test -q       # 가상환경 · GPU 없이 돈다(검출은 가짜 YOLO)
+TEAM_REPO=<roscamp-repo-2 클론> python3 -m pytest pode/pode_vision/test/test_matches_avoid_node.py -q   # 팀 avoid_node와 같은 답인지
 ```

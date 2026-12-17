@@ -14,7 +14,7 @@
 #                         # NO_JSP=1이면 운반 · 청소 로봇 모두의 start.sh 명령 앞에 NO_JSP=1을 붙인다(joint_state_publisher 끔)
 #                         # NO_JOINT_STATES · POSE_RELAY · FSM_LEAN · WATCHDOG_CPP · NAV_LEAN=1도 같다(CPU 줄이기). BAG_LEAN=1은 bag_record.sh 앞에 붙인다
 #                         # POSE_HOLD=1(마지막 자세 보내기, 기본 끔)도 모든 로봇 start.sh에 붙인다
-#                         # VISION_LINK=1(비전 연결, 기본 끔)도 모든 로봇 start.sh에 붙인다(팀 avoid_node는 따로 띄운다)
+#                         # VISION_LINK=1(비전 연결, 기본 끔)도 모든 로봇 start.sh에 붙인다(검출 노드는 fleet.sh가 PC에 띄운다)
 #                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
