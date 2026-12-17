@@ -7,7 +7,9 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("fleet_interfaces")
 
-from fleet_interfaces.msg import SystemMode  # noqa: E402
+from builtin_interfaces.msg import Time  # noqa: E402
+from fleet_core.common.contract import to_ros_qos  # noqa: E402
+from fleet_interfaces.msg import EStop, SystemMode  # noqa: E402
 from fleet_interfaces.srv import (  # noqa: E402
     Hello,
     ListOpenTrips,
@@ -19,7 +21,9 @@ from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy  # noqa: E402
 from service_bridge.core.db import DbBundle, DbHolder, make_pool  # noqa: E402
+from service_bridge.core.estop import EStopState  # noqa: E402
 from service_bridge.ros.bridge_node import BridgeNode  # noqa: E402
+from service_bridge.tools.common import load_default_contract  # noqa: E402
 from service_bridge.tools.trips import insert_trip  # noqa: E402
 
 DOMAIN = 58
@@ -290,3 +294,39 @@ def test_build_wires_switcher_ports(ros, pool):
         assert node._switcher is sw
     finally:
         node.destroy_node()
+
+
+def _wait(cond, seconds=5.0):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and not cond():
+        time.sleep(0.05)
+    return cond()
+
+
+def test_estop_topic_reaches_state_and_wakes(spin, pool, conn, seeded):
+    """/safety/estop 값이 메모리에 들어가고, 정지면 깨워서 1초를 기다리지 않고 DB에 기록한다."""
+    st = EStopState()
+    bridge = BridgeNode(pool, estop_state=st, parameter_overrides=_mode("TEST"))
+    wakes = []
+    real_wake = bridge.wake_run_mode
+    bridge.wake_run_mode = lambda: (wakes.append(1), real_wake())
+    contract = load_default_contract()
+    peer = rclpy.create_node("bridge_test_estop_peer")
+    spin(bridge, peer)
+    pub = peer.create_publisher(EStop, contract.name("estop"), to_ros_qos(contract.qos("estop")))
+    pub.publish(EStop(active=True, source="ADMIN", stamp=Time(sec=500, nanosec=0)))
+    assert _wait(lambda: st.active() is True)
+    assert st.get().stamp == (500, 0) and st.get().source == "ADMIN"
+    assert wakes                                        # 정지는 DB 기록을 깨움
+    assert _wait(lambda: conn.execute(
+        "select count(*) from admin_action where action='ESTOP'").fetchone()[0] == 1)
+    n = len(wakes)
+    pub.publish(EStop(active=False, source="ADMIN", stamp=Time(sec=501, nanosec=0)))
+    assert _wait(lambda: st.active() is False)
+    assert len(wakes) == n                              # 해제는 깨우지 않음
+
+
+def test_estop_url_parameter(ros, pool):
+    b = BridgeNode(pool, parameter_overrides=[*_mode("TEST"), Parameter("estop_url", value="http://h:8100/estop")])
+    assert b.estop_url == "http://h:8100/estop"
+    assert BridgeNode(pool, parameter_overrides=_mode("TEST")).estop_url == ""

@@ -8,7 +8,7 @@ from collections.abc import Callable
 from ament_index_python.packages import get_package_share_directory
 from fleet_core.common.comm_log import CommLog
 from fleet_core.common.contract import load_contract, to_ros_qos
-from fleet_interfaces.msg import CentralState, RobotStatusArray, SystemMode
+from fleet_interfaces.msg import CentralState, EStop, RobotStatusArray, SystemMode
 from fleet_interfaces.srv import Hello, ListOpenTrips, ReportCommand, ReportEvent, ReportTrip
 from psycopg_pool import ConnectionPool
 from rcl_interfaces.msg import ParameterDescriptor
@@ -21,6 +21,7 @@ from service_bridge.core.board_trips import list_board_trips, list_open_trips
 from service_bridge.core.central_watch import VIEW_LOST, CentralWatch, record_central_restart
 from service_bridge.core.admin_commands import SEND_WINDOW_SEC
 from service_bridge.core.db import DbHolder
+from service_bridge.core.estop import EStopState
 from service_bridge.core.commands import apply_command
 from service_bridge.core.fleet_events import apply_event, mode_switched_of
 from service_bridge.core.hello import apply_hello
@@ -46,12 +47,14 @@ class BridgeNode(Node):
                  on_robots: Callable[[list[dict]], None] | None = None,
                  on_central: Callable[[str], None] | None = None,
                  on_run_mode: Callable[[str, bool], None] | None = None,
-                 command_window_s: float = SEND_WINDOW_SEC, **kwargs):
+                 command_window_s: float = SEND_WINDOW_SEC,
+                 estop_state: EStopState | None = None, **kwargs):
         """db: DB 쥐개(모드별 묶음). 풀 하나를 주면(옛 시험) 그 풀 하나짜리 쥐개로 감싼다.
         켤 때 모드(매개변수 mode)로 db.start를 부른다.
         on_central: 보이는 central 상태(CONNECTING · SYNCING · RUNNING · LOST)가 바뀔 때 부름.
         on_run_mode: (DB 작업 모드, central 반영 여부)가 바뀔 때 부름.
-        command_window_s: 관리 명령을 보내 보는 창(초). 시험이 줄여 쓴다."""
+        command_window_s: 관리 명령을 보내 보는 창(초). 시험이 줄여 쓴다.
+        estop_state: 비상정지 값 칸(웹과 함께 씀). 없으면 새로 만든다."""
         super().__init__("service_bridge", **kwargs)
         if not isinstance(db, DbHolder):
             db = DbHolder.fixed(db, db, db.conninfo)
@@ -69,6 +72,9 @@ class BridgeNode(Node):
         self._switch_timer = None
         # 켤 때 모드(P4). 그 뒤의 모드는 쥐개가 쥔다(전환 ④의 swap)
         self._db.start(self._read_mode())
+        self._estop_state = estop_state if estop_state is not None else EStopState()
+        # 화면이 비상정지 장치에 부를 주소 전체(예 http://localhost:8100/estop). 비면 쓰지 않음
+        self.declare_parameter("estop_url", "")
         # 통신 로그: 세 보내는 객체가 함께 쓴다 (끌 때 destroy_node에서 비운다)
         self._comm = CommLog(self, mode=lambda: self._db.current().mode)
         self._contract = load_contract(
@@ -94,6 +100,12 @@ class BridgeNode(Node):
             to_ros_qos(self._contract.qos("central_state")), callback_group=self._central_group)
         self._central_timer = self.create_timer(
             CENTRAL_CHECK_SEC, self._check_central, callback_group=self._central_group)
+
+        # 비상정지 값 구독 (LATCHED, DB와 무관). 메모리 먼저, DB 기록은 1 s 확인이 함
+        self._estop_sub = self.create_subscription(
+            EStop, self._contract.name("estop"), self._on_estop_msg,
+            to_ros_qos(self._contract.qos("estop")),
+            callback_group=MutuallyExclusiveCallbackGroup())
 
         # 2. DB 첫 연결이 될 때까지 확인. 되면 3 · 4 · 5.
         # 서버가 없는 동안 fleet은 시간 초과 뒤 다시 보내므로 잃는 보고가 없다
@@ -169,12 +181,20 @@ class BridgeNode(Node):
         # 7. 작업 모드 보내기: DB의 run_state를 central에 맞춘다
         self._run_mode_sender = RunModeSender(
             self, self._db, self._contract, self._central, self._on_run_mode,
-            comm=self._comm)
+            comm=self._comm, estop=self._estop_state.get)
         self._run_mode_sender.start()
         self._probe_timer.cancel()
         self.destroy_timer(self._probe_timer)
         self._probe_timer = None
         self.get_logger().info("DB 연결됨, Hello · ReportTrip · ReportCommand · ReportEvent · list_open_trips · list_board_trips 서버 열림, 운반 건 넘기기 · 관리 명령 보내기 · 작업 모드 보내기 시작")
+
+    @property
+    def estop_state(self) -> EStopState:
+        return self._estop_state
+
+    @property
+    def estop_url(self) -> str:
+        return str(self.get_parameter("estop_url").value or "")
 
     @property
     def mode(self) -> str:
@@ -244,6 +264,18 @@ class BridgeNode(Node):
             self._on_robots(convert.robots(msg))
         except Exception:
             self.get_logger().error(f"on_robots 예외\n{traceback.format_exc()}")
+
+    def _on_estop_msg(self, msg: EStop) -> None:
+        try:
+            view = convert.estop(msg)
+            changed = self._estop_state.put(view)          # 메모리 먼저
+            if changed:
+                self.get_logger().info(
+                    f"비상정지 값 active={view.active} source={view.source} stamp={view.stamp}")
+            if view.active is True:
+                self.wake_run_mode()                       # DB는 그다음 틱에
+        except Exception:
+            self.get_logger().error(f"/safety/estop 처리 예외\n{traceback.format_exc()}")
 
     # ---- central 지켜보기 (설계 6.4) ----
     def _on_central_msg(self, msg: CentralState) -> None:

@@ -7,6 +7,7 @@ import contextlib
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import partial
 
@@ -537,6 +538,7 @@ class Rig:
         self.opened: list = []
         self.fail = None
         self.calls: list = []
+        self.on: dict[str, Callable] = {}   # 이름 → 기록 뒤에 부를 함수(시험이 끼워 넣음)
         self.listen: list = []
         self.armed: list = []
         self.resynced = True
@@ -560,6 +562,8 @@ class Rig:
         def call(name):
             def fn(*a):
                 self.calls.append(name)
+                if name in self.on:
+                    self.on[name]()
                 if self.fail == name:
                     raise (TimeoutError() if name == "stop_listener" else RuntimeError("웹 실패 흉내"))
             return fn

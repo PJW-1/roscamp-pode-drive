@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from builtin_interfaces.msg import Time
-from fleet_interfaces.msg import OpenTrip, OrderItem, RobotStatusArray
+from fleet_interfaces.msg import EStop, OpenTrip, OrderItem, RobotStatusArray
 from fleet_interfaces.srv import (
     ConfirmClear,
     ForceInput,
@@ -18,6 +18,7 @@ from fleet_interfaces.srv import (
 
 from service_bridge.core.board_trips import BoardTrip
 from service_bridge.core.dispatch import DispatchItem
+from service_bridge.core.estop import EStopView
 from service_bridge.core.types import CommandIn, FleetEventIn, HelloIn, ReportIn
 
 
@@ -142,6 +143,14 @@ def robots(msg: RobotStatusArray) -> list[dict]:
          "battery": float(r.battery), "x": float(r.x), "y": float(r.y), "trip_id": r.order_id,
          "kind": r.kind, "fault_reason": r.fault_reason,
          # 시험 화면의 로봇 줄 · 강제 값 제거 확인용 (7회차 C-15 TM-13)
-         "mode": r.mode, "forced": list(r.forced)}
+         "mode": r.mode, "forced": list(r.forced),
+         # 비상정지 중 락 표시 (7회차 ES-04)
+         "lock": bool(r.lock)}
         for r in msg.robots
     ]
+
+
+# ---- 비상정지 값 (/safety/estop) ----
+def estop(msg: EStop) -> EStopView:
+    return EStopView(active=bool(msg.active), source=msg.source,
+                     stamp=(msg.stamp.sec, msg.stamp.nanosec))
