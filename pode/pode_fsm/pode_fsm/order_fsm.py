@@ -13,6 +13,7 @@ from pode_fsm.order_queue import MODE_RETREAT, OrderGoal, OrderQueue, Seg, segme
 from pode_fsm.records import Move
 from pode_fsm.results import (  # noqa: F401 - 결과 이름은 여기서도 내보낸다
     CANCELED,
+    ESTOP,
     HEARTBEAT_LOST,
     HORIZON_INVALID,
     IDLE,
@@ -98,11 +99,18 @@ class OrderFsm(PodeFsm):
         x, y = self._run[0].target[:2]
         return (float(x), float(y))
 
+    # ---- 비상정지: 열린 주문도 ESTOP으로 끝낸다 ----
+    def estop(self, on: bool, now: float) -> list:
+        closed = self._close(ESTOP) if on and not self._estop else []
+        return closed + self._own(super().estop(on, now), now, self._pose)
+
     # ---- 이동 요청으로 새 주문 시작과 주문 갱신 이어 붙이기 ----
     def move(self, goal_id: Hashable, now: float, target_id: str, target: Pose,
              path: Sequence[Point], pose: Sequence[float] | None,
              final_goal: bool = True, mode: str = "", order: OrderGoal | None = None,
              priority: int = NO_PRIORITY) -> list:
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
         if order is None or not order.order_id:
             return self._close(CANCELED) + self._own(
                 super().move(goal_id, now, target_id, target, path, pose, final_goal, mode,
