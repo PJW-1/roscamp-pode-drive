@@ -138,6 +138,10 @@ def generate_launch_description():
     nav = Path(get_package_share_directory("pode_nav_config"))
     bringup = Path(get_package_share_directory("pinky_bringup"))
     nav2_given = {name: FIXED.get(name) or arg(name) for name in NAV2_ARGS}
+    # 녹화만 하는 IMU 노드: 이것이 끝나도 주행 묶음은 내리지 않는다
+    imu = Node(package="pinky_imu_bno055", executable="main_node", name="pinky_imu_bno055",
+               namespace=ns, output="screen", condition=IfCondition(arg("imu_rec")),
+               sigterm_timeout="1", sigkill_timeout="1")  # launch가 스스로 내릴 때. stop.sh 쪽은 stop.sh가 본다
 
     return LaunchDescription([
         DeclareLaunchArgument("namespace", default_value="pode1"),
@@ -217,6 +221,9 @@ def generate_launch_description():
                                           " 자세를 그때 시각으로 보낸다"),
         DeclareLaunchArgument("watchdog_cpp", default_value="false",
                               description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
+        DeclareLaunchArgument("imu_rec", default_value="false",
+                              description="true면 IMU 노드(pinky_imu_bno055)를 띄워 imu_raw를 낸다."
+                                          " bag 녹화용이고 아무 노드도 쓰지 않는다"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"
@@ -254,8 +261,10 @@ def generate_launch_description():
                 condition=IfCondition(arg("mppi_timed"))),
         # ---- pode_fsm ----
         OpaqueFunction(function=_fsm),
-        # ---- 하나라도 끝나면 모두 내린다 ----
-        RegisterEventHandler(OnProcessExit(on_exit=[
+        # ---- IMU(녹화만) ----
+        imu,
+        # ---- 하나라도 끝나면 모두 내린다(IMU 노드만 뺀다) ----
+        RegisterEventHandler(OnProcessExit(target_action=lambda action: action is not imu, on_exit=[
             LogInfo(msg="real_pode: a process ended, shutting everything down"),
             Shutdown(reason="a process of the robot launch ended")])),
     ])

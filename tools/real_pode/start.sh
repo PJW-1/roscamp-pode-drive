@@ -34,6 +34,9 @@
 #   WATCHDOG_CPP=1(cmd_vel 감시 C++ 판, pode_cmd_watchdog), NAV_LEAN=1(Nav2 bond 배달 줄이기). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다
 # 길 만들기 실패 재시도는 PLAN_FAIL_RETRY=1 start.sh ...  (기본 끔, 운반 로봇만. Nav2가 길을 못 만들면 선 칸이 막혔을 때
 #   0.10 m 물러나고, 아니면 3 s 기다렸다 다시 짠다(최대 3번). CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+# IMU 녹화는 IMU_REC=1 start.sh ...  (기본 끔. IMU 노드 pinky_imu_bno055를 띄워 imu_raw를 낸다. 녹화만 하고 주행은 쓰지 않는다.
+#   노드가 안 깔려 있거나 imu_check.sh가 "안 나옴"으로 적은 로봇은 까닭만 찍고 IMU 없이 띄운다. bag에 담으려면 BAG_IMU=1 bag_record.sh.
+#   청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
@@ -58,7 +61,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY POSE_HOLD; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC POSE_HOLD; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -185,6 +188,13 @@ esac
 if [ -n "$nojs" ] && [ -z "$nojsp" ]; then
   echo "NO_JOINT_STATES=1 needs NO_JSP=1 (the maker launch cannot be remapped alone)"; exit 2
 fi
+# IMU_REC는 1이면 IMU 노드를 함께 띄우고(imu_rec:=true), 비었거나 0이면 그대로. 그 밖의 값은 거절한다
+imu=${IMU_REC:-0}
+case $imu in
+  0) imu= ;;
+  1) imu=true ;;
+  *) echo "bad IMU_REC: use 1 (or unset/0)"; exit 2 ;;
+esac
 # CPU 줄이기 스위치: 1이면 launch 인자를 더하고, 비었거나 0이면 그대로. 그 밖의 값은 거절한다
 lean= leanpkg=
 lean_on() {  # NAME VALUE ARG [PACKAGE/실행 파일]
@@ -318,6 +328,15 @@ for need in $leanpkg; do
   [ -n "$found" ] || { echo "${need%%:*}=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select $pkg); not started"; exit 1; }
 done
+# IMU는 녹화만 하므로 없어도 판을 막지 않는다: 까닭을 찍고 IMU 없이 띄운다
+if [ -n "$imu" ]; then
+  why="pinky_imu_bno055 is not installed on this robot"
+  for p in "${prefixes[@]}"; do [ -x "$p/lib/pinky_imu_bno055/main_node" ] && why=; done
+  if [ -z "$why" ] && read -r word rest_of < logs/imu_check.txt 2>/dev/null && [ "$word" = no ]; then
+    why="imu_check.sh said: $rest_of"
+  fi
+  [ -z "$why" ] || { echo "imu rec off on this robot: $why"; imu=; }
+fi
 # 내린 바로 뒤에 다시 띄우면 launch가 Nav2 컨테이너를 못 찾아 노드가 하나도 안 실리는 일이 있다
 # (12-15 pode2: 쉼 0 s 8번 중 4번, 40 s 쉼 6번 모두 뜸. results/2026-12-15/perf_step3/raw/ds_start_rest.csv).
 # stop.sh가 실제로 내렸을 때 남긴 시각(logs/stopped_at)에서 START_REST_S(기본 40 s, 0이면 안 기다림)가 지나지 않았으면 남은 만큼 기다린다.
@@ -359,9 +378,10 @@ setsid bash -c 'echo $$ > logs/launch.pid
   [ -z "${16}" ] || extra+=(bringup_joint_states:="${16}")
   extra+=(${17})
   [ -z "${18}" ] || extra+=(rpp_center:=true)
+  [ -z "${19}" ] || extra+=(imu_rec:=true)
   exec ros2 launch ./real_pode.launch.py \
   namespace:="$1" initial_x:="$2" initial_y:="$3" initial_yaw:="$4" "${extra[@]}"' \
-  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" "$lean" "$center" \
+  _ "$1" "$2" "$3" "$4" "$peers" "$dock" "$nomo" "$keep" "$rlp" "$wall" "$mppi" "$loc" "$goal" "$aisle" "$nojsp" "$nojs" "$lean" "$center" "$imu" \
   > "$log" 2>&1 < /dev/null 9>&- &
 child=$!
 for _ in $(seq 50); do [ -s logs/launch.pid ] && break; sleep 0.1; done
@@ -386,6 +406,7 @@ else
   [ -z "$goal" ] || echo "nav ctl $navctl: Nav2 goals start with $goal (FollowPathGoal stays selectable)"
   [ -z "$aisle" ] || echo "aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)"
   [ -z "$center" ] || echo "rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)"
+  [ -z "$imu" ] || echo "imu rec on: pinky_imu_bno055 publishes imu_raw (recording only)"
   [ -z "$nojsp" ] || echo "no joint_state_publisher: bringup without it (wheel and caster frames are not published)"
   [ -z "$nojs" ] || echo "bringup joint_states moved to an unused name (no empty tf)"
   [ -z "$lean" ] || echo "cpu lean on:$lean"

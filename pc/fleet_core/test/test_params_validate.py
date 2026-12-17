@@ -48,6 +48,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # clean_avoid(12-13): 실물 파일(fleet_params_real.yaml)에는 없어도 끔으로 읽힌다
                                   "clean_avoid", "clean_avoid_look_m", "clean_avoid_margin_m",
                                   "clean_avoid_map_age_s", "clean_avoid_costmap_topic",
+                                  # 지도에 있는 것 둘레에서 세지 않을 거리(12-16): 없으면 0.07
+                                  "clean_avoid_known_m",
                                   # 돌아가는 다리 띠 반폭(12-13 14:30): 없으면 0(다른 우회 띠와 같은 반폭)
                                   "clean_avoid_detour_half_m",
                                   # 집 다리를 노드 길로(12-14): 없으면 끔
@@ -60,6 +62,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_trim_parked",
                                   # 막힌 물체 구간 기억(12-16): 없으면 끔
                                   "clean_avoid_remember",
+                                  # 앞 막힘 검사의 빈틈 메우기 네 스위치(12-17): 없으면 끔
+                                  "clean_avoid_near_shelf", "clean_avoid_edge",
+                                  "clean_avoid_hold", "clean_avoid_sweep",
                                   # 청소 로봇 집 칸 마커 도킹(12-14, 팀 dee75d3b0): 없으면 끔
                                   "clean_home_dock",
                                   # ETA 프로필 이름(12-11): 없으면 rpp

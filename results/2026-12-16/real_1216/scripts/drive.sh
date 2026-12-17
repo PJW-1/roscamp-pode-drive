@@ -12,7 +12,9 @@ if [ "${1:-}" = fleet ]; then unset SUPER; pc_env || exit 1; else SUPER=1 pc_env
 give_up() { say "준비 실패($*): 켠 것을 내린다"; TAG=$TAG CELL=$CELL "$SELF" down; exit 1; }
 case ${1:-} in
   up)
+    code=$(pc_code) || { say "관제 코드가 이 브랜치와 다르다($code): 시작하지 않음. fleet_core를 build_fix1216에 다시 빌드한다"; exit 1; }
     for r in $ROBOTS; do n=$(busy "$r"); [ "$n" = 0 ] || { say "$r에 도는 것이 있음('$n'): 시작하지 않음"; exit 1; }; done
+    for r in $ROBOTS; do on "$r" 'date +%s' > "$OUT/up_${TAG}_$r.txt" || { say "$r 시각을 못 읽음"; exit 1; }; done
     ds_up
     say "== 주행 준비 $TAG: $ROBOTS, 칸 $CELL"
     for r in $ROBOTS; do say "$r $(on "$r" 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT; vcgencmd measure_temp; vcgencmd get_throttled' | tr '\n' ' ')"; done
@@ -34,12 +36,13 @@ case ${1:-} in
     [ $bad = 0 ] || give_up "카메라 또는 도킹 서버 확인"
     say "== 준비 통과" ;;
   fleet)
+    code=$(pc_code) || { say "관제 코드가 이 브랜치와 다르다($code): 관제를 띄우지 않음"; exit 1; }
     ( export ROS_SUPER_CLIENT=TRUE; t=()
       for r in $ROBOTS; do t+=("/$r/dock/_action/feedback" "/$r/dock/_action/status" "/$r/camera/camera_info" "/$r/state" "/$r/move_plan"); done
       exec setsid nohup ros2 bag record -s mcap --include-hidden-topics -o "$D/pc_bag_$TAG" "${t[@]}" > "$RAW/pc_bag.log" 2>&1 < /dev/null ) &
     echo $! > "$RAW/pc_bag.pid"
-    git -C "$KIT" rev-parse HEAD > "$OUT/commit_$TAG.txt"
-    say "== 관제 시작 $TAG 칸 $CELL ($(cut -c1-9 "$OUT/commit_$TAG.txt"))"
+    { git -C "$KIT" rev-parse HEAD; echo "fleet_core $code"; } > "$OUT/commit_$TAG.txt"
+    say "== 관제 시작 $TAG 칸 $CELL ($(head -1 "$OUT/commit_$TAG.txt" | cut -c1-9), fleet_core $code)"
     TAG=$TAG exec "$K/fleet.sh" ;;
   down)
     "$K/robots.sh" stop 2>&1 | tee "$RAW/stop_$TAG.log"; rc=${PIPESTATUS[0]}; lost=
@@ -51,6 +54,7 @@ case ${1:-} in
       scp -q -r "${SSH[@]}" "pinky@${IP[$r]}:${RH[$r]}nav2fleet_real/bags/$TAG" "$D/robot/$r/" || lost+=" $r:bag"
       scp -q "${SSH[@]}" "pinky@${IP[$r]}:${RH[$r]}nav2fleet_real/logs/cpu_$TAG.csv" "$D/robot/$r/" || lost+=" $r:cpu"
       log=$(on "$r" 'ls -t logs/launch_*.log | head -1'); scp -q "${SSH[@]}" "pinky@${IP[$r]}:${RH[$r]}nav2fleet_real/$log" "$D/robot/$r/${TAG}_$(basename "$log")" || lost+=" $r:launch"
+      at=$(cat "$OUT/up_${TAG}_$r.txt" 2> /dev/null) && robot_files "$r" "$at" "$D/robot/$r/files_$TAG" || lost+=" $r:files"
       n=$(busy "$r"); [ "$n" = 0 ] || rc=1
       say "$r 남은 프로세스 $n, bag $(du -sh "$D/robot/$r/$TAG" 2> /dev/null | cut -f1)"
     done

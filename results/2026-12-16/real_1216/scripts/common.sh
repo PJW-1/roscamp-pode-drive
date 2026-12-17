@@ -1,8 +1,9 @@
-# 12-16 두 대 실물 주문 판 공용 값(plan.md). 키트 · PC 관제 · 로봇이 모두 이 브랜치다(PC 설치본은 이 트리에서 빌드)
+# 12-16 두 대 실물 주문 판 공용 값(plan.md). 키트 · PC 관제 · 로봇이 모두 이 브랜치다.
+# PC 설치본: 공용 build_real1216 위에 이 브랜치의 fleet_core만 덧씌운 build_fix1216(그 setup이 build_real1216을 먼저 읽는다)
 KIT=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 D=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd); RAW=$D/raw; mkdir -p "$RAW"
 LOG=$RAW/run.log
-export NAV2FLEET_WS_SETUP=$HOME/ros2camp/build_real1216/install/setup.bash IPONIC_REPO=$KIT
+export NAV2FLEET_WS_SETUP=$HOME/ros2camp/build_fix1216/install/setup.bash IPONIC_REPO=$KIT
 export PROFILE=$KIT/tools/real_pode/transport_cleaner/demo_1214.conf CLEANER=pode2
 export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/real_1214/step6/shm16.xml
 K=$KIT/tools/real_pode/transport_cleaner
@@ -14,11 +15,12 @@ PC_IP=192.168.0.252
 export ROBOTS="pode2 pode1"
 # 칸: (가) 지금 시연 프로필 그대로, (나) 새 스위치
 cell_env() {
-  unset KEEP_TIMED PLAN_FAIL_RETRY CLEAN_NAV2_AVOID CLEAN_TRIM_PARKED CLEAN_AVOID_REMEMBER AISLE_FIRST RPP_CENTER  # 셸에 남은 값이 칸에 섞이지 않게
+  unset KEEP_TIMED PLAN_FAIL_RETRY CLEAN_NAV2_AVOID CLEAN_TRIM_PARKED CLEAN_AVOID_REMEMBER CLEAN_AVOID_NEAR_SHELF CLEAN_AVOID_EDGE CLEAN_AVOID_HOLD CLEAN_AVOID_SWEEP AISLE_FIRST RPP_CENTER  # 셸에 남은 값이 칸에 섞이지 않게
   export RPP_CENTER=1  # 통로 가운데 맞추기: 두 칸 모두 켠다
   case ${1:-} in
     ga) ;;
-    na) export AISLE_FIRST=0 KEEP_TIMED=1 PLAN_FAIL_RETRY=1 CLEAN_NAV2_AVOID=true CLEAN_TRIM_PARKED=true CLEAN_AVOID_REMEMBER=true ;;
+    na) export AISLE_FIRST=0 KEEP_TIMED=1 PLAN_FAIL_RETRY=1 CLEAN_NAV2_AVOID=true CLEAN_TRIM_PARKED=true CLEAN_AVOID_REMEMBER=true \
+      CLEAN_AVOID_NEAR_SHELF=true CLEAN_AVOID_EDGE=true CLEAN_AVOID_HOLD=true CLEAN_AVOID_SWEEP=true ;;
     *) echo "CELL은 ga(지금 시연) 또는 na(새 스위치)"; return 2 ;;
   esac
 }
@@ -29,12 +31,26 @@ pc_env() {  # PC 환경. ros2 명령 터미널은 전체 그래프를 봐야 하
   cd "$KIT" && source tools/real_pode/pc_env.sh > /dev/null || return 1
   [ "${ROS_DOMAIN_ID:-}" = 6 ] || { say "domain ${ROS_DOMAIN_ID:-?}"; return 1; }
 }
+pc_code() {  # 관제가 쓸 fleet_core의 경로를 찍는다. build_fix1216의 것이 아니거나 이 커밋의 코드와 다르거나 견주지 못하면 1
+  local p s; p=$(python3 -c 'import fleet_core, os; print(os.path.dirname(fleet_core.__file__))' 2> /dev/null)
+  echo "${p:-fleet_core 없음}"
+  [[ $p == "$HOME/ros2camp/build_fix1216/install/"* ]] || return 1
+  # 커밋하지 않은 고침이 있으면 기록할 커밋과 코드가 달라진다
+  s=$(git -C "$KIT" status --porcelain -- pc/fleet_core/fleet_core) && [ -z "$s" ] || return 1
+  # 문서(.md)는 설치되지 않는다
+  diff -rq -x __pycache__ -x '*.md' "$KIT/pc/fleet_core/fleet_core" "$p" > /dev/null
+}
 state() { timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null \
     | sed -n 's/^state: *//p' | head -1 | tr -d "\"' "; }
 wait_idle() {  # wait_idle <로봇> <초>
   local end=$((SECONDS + $2)) s=
   while [ $SECONDS -lt $end ]; do s=$(state "$1"); [ "$s" = IDLE ] && { say "$1 IDLE"; return 0; }; sleep 3; done
   say "$1 IDLE 안 됨(마지막 '$s')"; return 1
+}
+robot_files() {  # robot_files <로봇> <시작 epoch> <받을 폴더>: 그 뒤 로봇에 쓰인 로그 · 주행 설정 · ROS 로그를 모두 받는다(bag은 따로)
+  mkdir -p "$3" && ssh "${SSH[@]}" "pinky@${IP[$1]}" "cd ~ || exit 1; { find nav2fleet_real/logs .ros/log -type f -newermt @$2
+      find nav2fleet_real/params nav2fleet_real/logs/imu_check.* nav2fleet_ws/src/SOURCE_COMMIT -type f; } 2> /dev/null | sort -u | tar czf - -T -" \
+    | tar xzf - -C "$3" && [ -n "$(find "$3" -path '*/params/*' -type f)" ]
 }
 busy() { on "$1" "ps -eo args | grep -cE '[-]-ros-args|[r]os2 launch|[r]os2 bag|[g]st-launch|[c]pu_log'"; }
 ds_up() { [ -e "$RAW/ds.pid" ] && kill -0 "$(cat "$RAW/ds.pid")" 2> /dev/null && return 0

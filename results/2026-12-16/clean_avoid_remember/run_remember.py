@@ -115,7 +115,11 @@ def run(task):
             elif e.code == "CLEAN_AVOID_STOP":
                 stops[lap] += 1
                 q = tuple(float(v) for v in HIT.search(e.detail).groups())
-                k = None if e.detail.startswith("back") else plan_line(t, seg)
+                k = None
+                # 보내기 전에 막힌 줄은 다리가 없다: 사건의 줄 번호로 찾는다
+                if e.detail.startswith("line"):
+                    k = plan_line(t, seg if seg is not None and "not sent" not in e.detail
+                                  else job.segs[int(e.detail.split()[1][:-1])])
                 if lap >= 2 and any(seg_gap(q, g) <= NEAR_M for g in kept.get(k, ())):
                     bad_stops.append((round(when, 2), lap, k, e.detail))
             elif e.code == "CLEAN_AVOID_RETRY":

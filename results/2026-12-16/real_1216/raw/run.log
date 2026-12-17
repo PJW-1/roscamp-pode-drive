@@ -87,3 +87,35 @@ pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), �
 18:40:37 pode2 남은 프로세스 0, bag 65M
 18:40:50 pode1 남은 프로세스 0, bag 61M
 18:40:50 == 내림 끝
+19:58:36 == 배포 96b5761b9c78cf8e569850656cd6e05e9d05348b → pode2 pode1
+19:59:59 pode2 빌드: Summary: 16 packages finished [45.4s] 
+20:00:00 pode1 빌드: Summary: 14 packages finished [40.9s] 
+96b5761b9c78cf8e569850656cd6e05e9d05348b: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개
+pinky@192.168.0.201 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT 96b5761b9c78cf8e569850656cd6e05e9d05348b
+pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT 96b5761b9c78cf8e569850656cd6e05e9d05348b
+20:00:06 == 배포 끝
+[pode1] IMU 점검: ok 29.219 Hz (/pode1/imu_raw) (2026-12-16 20:00:34)
+[pode2] IMU 점검: no 노드는 돌지만 imu_raw가 15 s 동안 안 나옴([INFO] [1797418819.095738909] [pode2.pinky_imu_bno055]: Initialize IMU device [0xa0] on /dev/i2c-0) (2026-12-16 20:00:34)
+[pode2] ./imu_check.sh: line 36: 27781 Aborted                 (core dumped) "$exe" --ros-args -r "__ns:=/$ns" > logs/imu_check.log 2>&1 < /dev/null 9>&-
+20:06:12 == 배포 bd7af28bab4387499344545580dafc4b915d1ede → pode2 pode1
+20:07:35 pode2 빌드: Summary: 17 packages finished [48.5s] 
+20:07:35 pode1 빌드: Summary: 14 packages finished [40.7s] 
+bd7af28bab4387499344545580dafc4b915d1ede: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개
+pinky@192.168.0.201 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT bd7af28bab4387499344545580dafc4b915d1ede
+pinky@192.168.0.200 같음: 패키지 282개 항목(목록 md5 66eaca3b5321), 실행 묶음 56개, SOURCE_COMMIT bd7af28bab4387499344545580dafc4b915d1ede
+20:07:43 == 배포 끝
+[pode1] 노드: /home/pinky/ifp_1216/pinky_pro/install/pinky_imu_bno055/lib/pinky_imu_bno055/main_node
+[pode1] IMU 점검: ok 29.227 Hz (/pode1/imu_raw) (2026-12-16 20:15:14)
+[pode2] 노드: /home/pinky/nav2fleet_ws/install/pinky_imu_bno055/lib/pinky_imu_bno055/main_node
+[pode2] IMU 점검: ok 29.176 Hz (/pode2/imu_raw) (2026-12-16 20:15:17)
+20:17:17 == 주행 준비 1216_fix1: pode2 pode1, 칸 na
+20:17:18 pode2 bd7af28bab4387499344545580dafc4b915d1ede temp=56.4'C throttled=0x0 
+20:17:19 pode1 bd7af28bab4387499344545580dafc4b915d1ede temp=56.9'C throttled=0xe0000 
+20:19:18 pode2 camera 17.195 Hz, state 'IDLE'
+20:19:33 pode1 camera 17.213 Hz, state 'IDLE'
+20:19:34 == 준비 통과
+20:19:45 == 관제 시작 1216_fix1 칸 na (6f665f933, fleet_core /home/ane/ros2camp/build_fix1216/install/fleet_core/lib/python3.12/site-packages/fleet_core)
+20:23:53 !! 정지: pode2가 물체에 닿은 것으로 계산됨(20:22:52 무렵, 줄 8 바퀴 끝 다시 시도)
+20:24:13 pode2 남은 프로세스 0, bag 36M
+20:24:22 pode1 남은 프로세스 0, bag 33M
+20:24:22 == 내림 끝

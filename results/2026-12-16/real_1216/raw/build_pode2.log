@@ -1,36 +1,36 @@
 Starting >>> fleet_interfaces
 Starting >>> pode_aisle_first
-Finished <<< fleet_interfaces [4.84s]
+Finished <<< fleet_interfaces [4.87s]
 Starting >>> pode_peer_obstacles
 Finished <<< pode_aisle_first [10.2s]
 Starting >>> pode_plan_keep
-Finished <<< pode_peer_obstacles [10.5s]
+Finished <<< pode_peer_obstacles [10.4s]
 Starting >>> pode_rpp_center
-Finished <<< pode_plan_keep [9.32s]
+Finished <<< pode_rpp_center [1.16s]
 Starting >>> pode_scan_filter
-Finished <<< pode_scan_filter [8.92s]
+Finished <<< pode_plan_keep [9.38s]
 Starting >>> pode_avoidance
-Finished <<< pode_avoidance [14.0s]
+Finished <<< pode_scan_filter [9.58s]
 Starting >>> pode_timing_shim
-Finished <<< pode_timing_shim [0.82s]
-Starting >>> pode_cmd_watchdog
-Finished <<< pode_cmd_watchdog [1.06s]
-Starting >>> pode_follow_wall
-Finished <<< pode_follow_wall [5.90s]
-Starting >>> pode_pose_relay
-Finished <<< pode_pose_relay [5.71s]
-Starting >>> pode_delay_comp
-Finished <<< pode_delay_comp [1.07s]
-Starting >>> pode_dock
-Finished <<< pode_dock [14.4s]
-Starting >>> pode_fsm
-Finished <<< pode_fsm [11.9s]
-[Processing: pode_rpp_center]
-[Processing: pode_rpp_center]
-Finished <<< pode_rpp_center [2min 11s]
+Finished <<< pode_timing_shim [0.71s]
+Starting >>> pinky_imu_bno055
+Finished <<< pode_avoidance [9.78s]
 Starting >>> pode_nav_config
-Finished <<< pode_nav_config [2.44s]
+Finished <<< pode_nav_config [0.51s]
+Starting >>> pode_cmd_watchdog
+Finished <<< pode_cmd_watchdog [0.85s]
+Starting >>> pode_follow_wall
+Finished <<< pinky_imu_bno055 [4.87s]
+Starting >>> pode_pose_relay
+Finished <<< pode_follow_wall [4.64s]
+Starting >>> pode_delay_comp
+Finished <<< pode_pose_relay [4.43s]
+Starting >>> pode_dock
+Finished <<< pode_delay_comp [2.02s]
+Starting >>> pode_fsm
+Finished <<< pode_dock [9.57s]
 Starting >>> pode_rl_controller
-Finished <<< pode_rl_controller [1.00s]
+Finished <<< pode_rl_controller [1.02s]
+Finished <<< pode_fsm [9.71s]
 
-Summary: 16 packages finished [2min 31s]
+Summary: 17 packages finished [48.5s]

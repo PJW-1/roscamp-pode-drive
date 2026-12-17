@@ -57,7 +57,7 @@ sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
-grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
+grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
 sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
@@ -81,7 +81,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u ETA_PROFILE -u FAKE_ARMS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u DOCK_EXIT_REPLAN -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u ETA_PROFILE -u FAKE_ARMS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -247,7 +247,8 @@ go nochd DOCK_FRONT=true DOCK_MODE=node ALLOW_DOCK_NODE=1 CLEAN_DOCK=true
 check "원본에 clean_home_dock 키가 없으면 CLEAN_DOCK=true 거절" "$(refused nochd && grep -q 'clean_home_dock 키가 없다' <<< "$O" && echo 0 || echo 1)"
 
 # 3e. 12-14 새 관제 스위치: CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED(true|false), CLEAN_WAIT_NEAR_M(0 이상 실수), ETA_PROFILE(rpp|mppi)
-for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED clean_nav2_avoid:CLEAN_NAV2_AVOID clean_trim_parked:CLEAN_TRIM_PARKED clean_avoid_remember:CLEAN_AVOID_REMEMBER; do
+for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED clean_nav2_avoid:CLEAN_NAV2_AVOID clean_trim_parked:CLEAN_TRIM_PARKED clean_avoid_remember:CLEAN_AVOID_REMEMBER \
+  clean_avoid_near_shelf:CLEAN_AVOID_NEAR_SHELF clean_avoid_edge:CLEAN_AVOID_EDGE clean_avoid_hold:CLEAN_AVOID_HOLD clean_avoid_sweep:CLEAN_AVOID_SWEEP; do
   k=${kk%%:*}; E=${kk#*:}
   grep -q "^$k: false" "$root/plain.yaml" || { echo "준비 실패: 원본에 $k: false가 없다"; exit 1; }
   go plain
@@ -318,6 +319,16 @@ check "원호 코드가 없는 트리에서 demo_1214.conf는 거절" "$(refused
 go plain PROFILE="$root/no_such.conf"
 check "없는 프로필 파일이면 2" "$([ $rc = 2 ] && [ -z "$A" ] && echo 0 || echo 1)"
 
+# 5b. IMU_REC(로봇 녹화 스위치): conf.sh가 환경 값을 지키고, 관제 params · 인자는 그대로다
+printf 'IMU_REC=1\n' > "$root/imu.prof"
+kept() { env CONF=/dev/null "$@" bash -c 'source "$0" && echo "${IMU_REC-unset}"' "$here/conf.sh"; }
+check "conf.sh: 프로필의 IMU_REC=1을 읽고 환경 값이 앞선다" \
+  "$([ "$(kept PROFILE="$root/imu.prof")" = 1 ] && [ "$(kept PROFILE="$root/imu.prof" IMU_REC=0)" = 0 ] && [ "$(kept PROFILE=)" = unset ] && echo 0 || echo 1)"
+go full PROFILE="$here/demo_1214.conf"; a0=$(sed "s#t$n#TAG#g" <<< "$A"); p0=$(cat "$P")
+go full PROFILE="$here/demo_1214.conf" IMU_REC=1
+check "IMU_REC=1이어도 관제 params · 인자가 그대로다(rc $rc)" \
+  "$(started && [ -n "$a0" ] && [ "$(sed "s#t$n#TAG#g" <<< "$A")" = "$a0" ] && [ "$(cat "$P")" = "$p0" ] && echo 0 || echo 1)"
+
 # 6. 줄 확인: sed가 줄을 못 바꾸면(키 뒤 공백 둘) 거절한다
 go badspace CLEAN_MAX_LAPS=2
 check "바꿀 줄을 못 찾으면 줄 확인에서 거절" "$(refused badspace && grep -q '줄 확인 실패' <<< "$O" && echo 0 || echo 1)"
@@ -383,6 +394,12 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
   check "진짜 load_params: clean_avoid 없이 CLEAN_AVOID_REMEMBER=true는 거절" "$(refused real && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true CLEAN_AVOID_REMEMBER=true
   check "진짜 load_params: CLEAN_AVOID와 함께면 CLEAN_AVOID_REMEMBER를 받는다(rc $rc)" "$(started && [ "$(key clean_avoid_remember)" = true ] && echo 0 || echo 1)"
+  for E in CLEAN_AVOID_NEAR_SHELF CLEAN_AVOID_EDGE CLEAN_AVOID_HOLD CLEAN_AVOID_SWEEP; do
+    PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=false $E=true
+    check "진짜 load_params: clean_avoid 없이 $E=true는 거절" "$(refused real && echo 0 || echo 1)"
+    PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true $E=true
+    check "진짜 load_params: CLEAN_AVOID와 함께면 $E를 받는다(rc $rc)" "$(started && [ "$(key ${E,,})" = true ] && echo 0 || echo 1)"
+  done
 else
   echo "건너뜀: 진짜 load_params(fleet_core를 import하지 못함)"
 fi

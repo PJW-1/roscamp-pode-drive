@@ -1,0 +1,28 @@
+[INFO] [1797419863.185061310] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1797419864.227844837] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[INFO] [1797419871.926118008] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1797419874.593375055] [pode2.pode_fsm]: start pose trusted: score 0.92 over 38 beams at (0.12, 0.10, 90 deg)
+[INFO] [1797420011.781874057] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420012.590086364] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420012.991264100] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420047.788210621] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420048.391120466] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420052.830732644] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420054.083400488] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797420054.280086335] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1797420091.611409812] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420100.886711251] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797420101.127597733] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1797420102.225926308] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797420102.928941077] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1797420103.931577823] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797420105.925635790] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1797420122.687846760] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420159.236970143] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420160.567096450] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797420160.683742397] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1797420174.787753955] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1797420176.829976498] [pode2.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[INFO] [1797420187.000440136] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420209.389141504] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1797420209.429864565] [pode2.pode_fsm]: navigate_to_pose #7 canceled: 208 

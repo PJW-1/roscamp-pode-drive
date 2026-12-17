@@ -1,0 +1,147 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-16-20-17-29-077032-raspi-3219
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [3257]
+[INFO] [sllidar_node-2]: process started with pid [3258]
+[INFO] [bringup-3]: process started with pid [3259]
+[INFO] [battery_publisher-4]: process started with pid [3260]
+[INFO] [cmd_watchdog-5]: process started with pid [3261]
+[INFO] [component_container_isolated-6]: process started with pid [3262]
+[INFO] [peer_obstacles-7]: process started with pid [3263]
+[INFO] [pode_fsm_node-8]: process started with pid [3264]
+[INFO] [main_node-9]: process started with pid [3265]
+[main_node-9] [INFO] [1797419855.474026961] [pode2.pinky_imu_bno055]: Initializing BNO055 without software reset
+[cmd_watchdog-5] [INFO] [1797419855.594651330] [cmd_watchdog]: watching /pode2/cmd_vel
+[main_node-9] [INFO] [1797419855.608788135] [pode2.pinky_imu_bno055]: Start measurement...
+[sllidar_node-2] [INFO] [1797419855.639775210] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797419855.748758369] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797419856.153897060] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-2] [INFO] [1797419856.154049338] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797419856.154095338] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797419856.159846545] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797419856.159989434] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797419856.480588703] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797419859.020237927] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797419859.028614043] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797419859.033523898] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797419859.038139067] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797419859.045809535] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797419860.077724785] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797419861.081911240] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797419861.085935668] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797419861.095196136] [pode2.pinky_bringup]: Initial Encoder read: L=3354, R=2716. Controller is responsive.
+[bringup-3] [INFO] [1797419861.334468335] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[pode_fsm_node-8] [INFO] [1797419863.185061310] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/pose_relay' in container '/pode2/nav2_container'
+[pode_fsm_node-8] [INFO] [1797419864.227844837] [pode2.pode_fsm]: pode_fsm for pode2 ready
+[component_container_isolated-6] [WARN] [1797419867.875858936] [pode2.controller_server]: Parameter controller_server.verbose not found
+[pode_fsm_node-8] [INFO] [1797419871.926118008] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-8] [INFO] [1797419874.593375055] [pode2.pode_fsm]: start pose trusted: score 0.92 over 38 beams at (0.12, 0.10, 90 deg)
+[pode_fsm_node-8] [INFO] [1797420011.781874057] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797420012.590086364] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797420012.991264100] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797420047.788210621] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797420048.391120466] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797420052.830732644] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797420053.093278656] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-6] [WARN] [1797420053.116158576] [pode2.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[component_container_isolated-6] [WARN] [1797420053.133444011] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=17.69 p95=17.69 max=17.69 over_slow=0 window_s=185.3 slow_ms=50.0 total_n=1
+[pode_fsm_node-8] [INFO] [1797420054.083400488] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797420054.280086335] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-6] [WARN] [1797420055.200917962] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0154 Hz.
+[component_container_isolated-6] [WARN] [1797420057.542440432] [pode2.controller_server]: Optimizer fail to compute path
+[component_container_isolated-6] [WARN] [1797420057.544272766] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.1803 Hz.
+[component_container_isolated-6] [WARN] [1797420058.912609858] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.7572 Hz.
+[component_container_isolated-6] [WARN] [1797420063.300977582] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=110 p50=14.93 p95=26.81 max=186.44 over_slow=1 window_s=10.2 slow_ms=50.0 total_n=111
+[component_container_isolated-6] [WARN] [1797420063.307364252] [pode2.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[component_container_isolated-6] [WARN] [1797420064.366212565] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.9268 Hz.
+[component_container_isolated-6] [WARN] [1797420067.878410001] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.2070 Hz.
+[component_container_isolated-6] [WARN] [1797420073.337826860] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=181 p50=12.79 p95=20.18 max=27.75 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=292
+[component_container_isolated-6] [WARN] [1797420074.633525616] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3363 Hz.
+[pode_fsm_node-8] [INFO] [1797420091.611409812] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797420093.141684787] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=47 p50=10.20 p95=14.18 max=15.28 over_slow=0 window_s=19.8 slow_ms=50.0 total_n=339
+[component_container_isolated-6] [WARN] [1797420093.142301398] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.7458 Hz.
+[component_container_isolated-6] [WARN] [1797420094.000702214] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2790 Hz.
+[component_container_isolated-6] [WARN] [1797420098.111170603] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6300 Hz.
+[pode_fsm_node-8] [INFO] [1797420100.886711251] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797420101.127597733] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-8] [INFO] [1797420102.225926308] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797420102.928941077] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-8] [INFO] [1797420103.931577823] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797420105.925635790] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-8] [INFO] [1797420122.687846760] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797420153.645776299] [pode2.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[component_container_isolated-6] [WARN] [1797420153.664071354] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=120 p50=16.95 p95=25.48 max=28.65 over_slow=0 window_s=60.5 slow_ms=50.0 total_n=459
+[component_container_isolated-6] [WARN] [1797420153.667956281] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7450 Hz.
+[pode_fsm_node-8] [INFO] [1797420159.236970143] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797420159.515427681] [pode2.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[pode_fsm_node-8] [INFO] [1797420160.567096450] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797420160.683742397] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-6] [WARN] [1797420161.500244849] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0295 Hz.
+[component_container_isolated-6] [WARN] [1797420163.667428460] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=121 p50=16.73 p95=26.08 max=37.42 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=580
+[component_container_isolated-6] [WARN] [1797420169.808570135] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2578 Hz.
+[pode_fsm_node-8] [INFO] [1797420174.787753955] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-6] [WARN] [1797420174.805547055] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=129 p50=13.26 p95=23.93 max=30.42 over_slow=0 window_s=11.1 slow_ms=50.0 total_n=709
+[component_container_isolated-6] [WARN] [1797420174.806251049] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4393 Hz.
+[component_container_isolated-6] [WARN] [1797420175.674898981] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.6801 Hz.
+[pode_fsm_node-8] [INFO] [1797420176.829976498] [pode2.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[component_container_isolated-6] [WARN] [1797420178.743359292] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.8878 Hz.
+[component_container_isolated-6] [WARN] [1797420180.806302998] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.9916 Hz.
+[component_container_isolated-6] [WARN] [1797420182.876744648] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.6708 Hz.
+[component_container_isolated-6] [WARN] [1797420185.837848528] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=152 p50=21.47 p95=27.82 max=34.16 over_slow=0 window_s=11.0 slow_ms=50.0 total_n=861
+[component_container_isolated-6] [WARN] [1797420185.842564919] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.9687 Hz.
+[pode_fsm_node-8] [INFO] [1797420187.000440136] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797420187.885957423] [pode2.planner_server]: GridBased plugin failed to plan from (0.99, 0.70) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420187.886181995] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420187.971332306] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.7394 Hz.
+[component_container_isolated-6] [WARN] [1797420188.038680599] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.8924 Hz.
+[component_container_isolated-6] [WARN] [1797420188.096088187] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.4711 Hz.
+[component_container_isolated-6] [WARN] [1797420188.165322005] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4960 Hz.
+[component_container_isolated-6] [WARN] [1797420188.194711831] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420188.418803242] [pode2.planner_server]: GridBased plugin failed to plan from (1.00, 0.71) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420188.419009796] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [ERROR] [1797420188.453110199] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[component_container_isolated-6] [WARN] [1797420188.703576587] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420189.419953522] [pode2.planner_server]: GridBased plugin failed to plan from (1.03, 0.75) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420189.420134558] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420189.667686646] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420190.424354848] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420190.424577531] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420195.458237042] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420195.458548596] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420195.747455693] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420196.420701255] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420196.420952846] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420196.715159032] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420197.422712132] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420197.422907594] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420197.703181980] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420198.422877105] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420198.423092140] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420203.458994044] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420203.459344782] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420203.785437299] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420204.417155945] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420204.417348018] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420204.723470028] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420205.422966451] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420205.423168653] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797420205.674766971] [pode2.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode2/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [WARN] [1797420206.425730872] [pode2.planner_server]: GridBased plugin failed to plan from (1.04, 0.76) to (1.65, 0.55): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797420206.425972185] [pode2.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[pode_fsm_node-8] [INFO] [1797420209.389141504] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [ERROR] [1797420209.421137638] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for wait in node halt!
+[pode_fsm_node-8] [INFO] [1797420209.429864565] [pode2.pode_fsm]: navigate_to_pose #7 canceled: 208 

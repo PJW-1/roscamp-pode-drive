@@ -104,6 +104,10 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `CLEAN_NAV2_AVOID` (관제) | `true` (12-16) | `false` · 비움 | `clean_nav2_avoid`: 청소 줄 위 물체 너머와, 물체가 막은 다음 줄 시작까지 Nav2 goal로 간다. `CLEAN_AVOID=true`와 함께만(아니면 관제가 거절). 헤드리스 결과는 `results/2026-12-16/clean_nav2_avoid/`, Gazebo는 아직 안 봄. 12-16 실물 na6에서 켜고 돌렸다(`results/2026-12-16/real_1216`) |
 | `CLEAN_TRIM_PARKED` (관제) | `true` (12-16) | `false` · 비움 | `clean_trim_parked`: 주차한 운반 로봇에 걸리는 줄을 통째로 넘기지 않고 걸리는 끝만 다음 바퀴로 남긴다. `CLEAN_SKIP_PARKED=true`와 함께만(아니면 관제가 거절). 헤드리스 합격(`results/2026-12-16/clean_trim_parked/`), 주문이 이어질 때의 지연 · Gazebo는 아직 안 봄. 12-16 실물 na6에서 켜고 돌렸다(`results/2026-12-16/real_1216`) |
 | `CLEAN_AVOID_REMEMBER` (관제) | `true` (12-16) | `false` · 비움 | `clean_avoid_remember`: 물체 때문에 건너뛴 청소 구간을 바퀴 끝에 다시 보냈는데 또 막히면 기억하고, 다음 바퀴부터는 그 구간을 뺀 줄을 보낸다. 물건을 치워도 관제를 다시 띄우거나 청소 로봇을 reinstate하기 전에는 그 구간을 닦지 않는다. `CLEAN_AVOID=true`와 함께만(아니면 관제가 거절). 헤드리스 기록은 `results/2026-12-16/clean_avoid_remember/`, Gazebo는 아직 안 봄. 12-16 실물 na6에서 켜고 돌렸다(`results/2026-12-16/real_1216`) |
+| `CLEAN_AVOID_NEAR_SHELF` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_avoid_near_shelf`: 진열대 · 벽 · 금지 구역에서 7 cm 안의 칸도, 지도와 라이다가 어긋나는 크기(4 cm, 진열대 서쪽 5 cm) 밖에 5장 잇달아 찍히면 물체로 센다. `CLEAN_AVOID=true`와 함께만(아래 셋도 같다. 아니면 관제가 거절). 네 스위치의 기록은 `results/2026-12-17/clean_avoid_fix2/`, 실물은 아직 안 봄 |
+| `CLEAN_AVOID_EDGE` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_avoid_edge`: 가장자리 다리도 앞 막힘을 보고, 물체가 있으면 물러났다가 한 번만 더 간다. `CLEAN_EDGE_EVERY=0`이면 아무 효과가 없다 |
+| `CLEAN_AVOID_HOLD` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_avoid_hold`: 운반 로봇 30 cm 경계 밖에서 안으로 옮겨 찍힌 물체 칸도 이어서 물체로 본다 |
+| `CLEAN_AVOID_SWEEP` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_avoid_sweep`: 비키기 다리의 앞 막힘 검사가 검사 자리(2.5 cm 간격) 사이에 쓸린 몸까지 본다 |
 | `CLEAN_WAIT_NEAR_M` (관제) | `0` (끔) | 0보다 큰 실수(m) · 비움 | `clean_wait_near_m`: 막는 운반 로봇이 이 거리보다 멀면 서지 않고 뒤 빈 줄부터 보낸다. 헤드리스 두 번 미달(기준 5 운반 지연, 다음 판 기준 6 덮은 비율 0.958→0.929)이라 끔. 0 이상의 실수만, 키가 없으면 거절 |
 | `ETA_PROFILE` (관제) | `rpp` | `mppi` (실측 뒤) | `eta_profile`. mppi 값은 실물에서 재지 못해(clean leg 19 < 30) 비어 있어 관제가 거절한다. 키트는 `rpp` · `mppi`만 받고 값을 넘기며, `robots.sh start`와 `fleet.sh`가 진짜 `load_params`로 확인해 거절되면 로봇을 켜지 않는다 |
 | `CLEAN_EDGE_EVERY` (관제) | `0` (사용자 12-13 23:45: 창 1 가장자리 바퀴 동쪽 끝 벽 고침이 판에서 합격하기 전까지) | `1` (고침이 release에 들어가 스위치를 켠 뒤) | 줄 바퀴 이만큼마다 가장자리 한 바퀴. 실물에서는 처음 돌린다. 실물 키트에서는 가장자리 다리도 RPP가 따라간다(`robots.sh`는 청소 로봇을 `CLEANER=1` 없이 띄우고, `deploy.sh`는 `pode_follow_wall`을 보내지 않는다) |
@@ -122,6 +126,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `BAG_COSTMAP` (로봇) | `0` (12-15) | `1` | 켜면 로봇 bag에 costmap을 더한다 |
 | `NO_JOINT_STATES` · `POSE_RELAY` · `FSM_LEAN` · `WATCHDOG_CPP` · `NAV_LEAN` (로봇) | 비움(끔) | `1` | CPU 줄이기 스위치(`docs/perf/optimization_plan_1215.md`). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. `NO_JOINT_STATES=1`은 `NO_JSP=1`과 함께만. 뜻은 `tools/real_pode/README.md` |
 | `BAG_LEAN` (로봇) | 비움(끔) | `1` | 로봇 bag에서 `particle_cloud`를 뺀다 |
+| `IMU_REC` (로봇) | 비움(끔) | `1` | IMU 녹화(녹화만, 주행에 쓰지 않음). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 `IMU_REC=1`, `bag_record.sh` 앞에 `BAG_IMU=1`을 붙이고 `cpu_log`가 IMU 노드도 적는다. IMU 노드가 없거나 점검에서 `no`였던 로봇은 IMU 없이 뜬다. 판 전에 `./robots.sh imu-check`를 로봇마다 한 번(스택이 내려가 있을 때) 친다 |
 | `POSE_HOLD` (로봇) | 비움(끔) | `1` | 마지막 자세 보내기(`hold_last_pose`): 자세가 낡으면 빈 자세 (0, 0, 0) 대신 마지막 자세를 그때 시각으로 알린다. 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. 로봇의 `pode_fsm` · `start.sh` · `real_pode.launch.py`가 새것이어야 한다(`results/2026-12-17/pose_hold`) |
 
 - 로봇 쪽 `NAV_*` · `LOCAL_INFLATION` · `AISLE_FIRST` · `NO_JSP`는 ssh가 PC 환경 변수를 넘기지 않으므로 `robots.sh`가 로봇 `start.sh` 명령 앞에 붙인다(`LOC_TRUST`와 같은 방식). 값은 아무 로봇도 켜기 전에 PC에서 확인하고, 틀리면 2로 끝난다. 고른 값은 시작 줄에 찍힌다(`fleet.sh`도 params · 도킹 · 가짜 팔을 시작 줄에 찍는다).

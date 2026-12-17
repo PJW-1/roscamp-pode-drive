@@ -13,8 +13,10 @@
 #                         # RPP_CENTER=1(통로 가운데 맞추기)도 AISLE_FIRST처럼 운반 로봇에만 붙인다
 #                         # NO_JSP=1이면 운반 · 청소 로봇 모두의 start.sh 명령 앞에 NO_JSP=1을 붙인다(joint_state_publisher 끔)
 #                         # NO_JOINT_STATES · POSE_RELAY · FSM_LEAN · WATCHDOG_CPP · NAV_LEAN=1도 같다(CPU 줄이기). BAG_LEAN=1은 bag_record.sh 앞에 붙인다
+#                         # IMU_REC=1이면 모든 로봇의 start.sh에 IMU_REC=1을, bag_record.sh에 BAG_IMU=1을 붙인다(IMU는 녹화만)
 #                         # POSE_HOLD=1(마지막 자세 보내기, 기본 끔)도 모든 로봇 start.sh에 붙인다
 #                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
+#   robots.sh imu-check   # 판 전에 로봇마다 한 번: IMU 노드가 깔렸는지, imu_raw가 나오는지와 주기(로봇 imu_check.sh). 스택이 내려가 있을 때만
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
 #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
 # HOSTS="pode1=pinky@<주소> pode2=pinky@<주소> pode3=pinky@<주소>"가 필요하다(conf.sh가 설정 파일에서도 읽는다). 두 대면 둘만 적는다
@@ -75,7 +77,7 @@ each() {
 # 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
 # 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
 # 청소 로봇까지 모든 로봇의 start.sh에 1일 때만 붙이는 스위치
-ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN POSE_HOLD"
+ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN IMU_REC POSE_HOLD"
 # 로봇 start.sh 앞에 붙일 주행 스위치(NV)와 그 이름(NVK). 운반 로봇만 받고, 청소 로봇은 CLEANER_NAV=1일 때만 받는다.
 # 값은 start에서 [a-z0-9,.]만 남게 확인했으므로 ssh 명령줄에 그대로 넣어도 된다
 nav_env() {
@@ -108,11 +110,11 @@ nav_chk() {
   printf %s "$out"
 }
 
-# 원격 확인 조각: BAG_COSTMAP · BAG_LEAN을 넘길 때 로봇 bag_record.sh의 주석 아닌 줄이 그 변수를 펼치는지($이름 · ${이름...}) 본다
+# 원격 확인 조각: BAG_COSTMAP · BAG_LEAN · BAG_IMU를 넘길 때 로봇 bag_record.sh의 주석 아닌 줄이 그 변수를 펼치는지($이름 · ${이름...}) 본다
 # (옛 묶음은 조용히 무시한다)
 bag_chk() {
   local v q
-  for v in BAG_COSTMAP BAG_LEAN; do
+  for v in BAG_COSTMAP BAG_LEAN BAG_IMU; do
     [[ $BC == *"$v=1 "* ]] || continue
     q='\$\{?'"$v"'([^A-Za-z0-9_]|$)'
     printf %s "; grep -v '^[[:space:]]*#' bag_record.sh | grep -qE '$q' || { echo '이 로봇의 bag_record.sh는 ${v}을 쓰지 않는다: 출발하지 않음'; exit 1; }"
@@ -144,7 +146,7 @@ start_one() {
     ${LT}${NV}${pk}DOCK_STUB=1 PEER_ROBOTS=$PEERS ./start.sh $ns ${POSE[$ns]} 8>&- \
       || { ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 1; }
     if stopped; then echo '정지 기록이 있어 내림'; ./stop.sh 8>&-; ./bag_record.sh stop 8>&-; exit 3; fi
-    nohup python3 cpu_log.py --out logs/cpu_$TAG.csv --match component_container --match pode_fsm \
+    nohup python3 cpu_log.py --out logs/cpu_$TAG.csv --match component_container --match pode_fsm$IM \
       > logs/cpu_$TAG.log 2>&1 < /dev/null 8>&- &
     echo \$! > logs/cpu.pid
     echo '$ns 시작${NV:+ (${NV% })}'"
@@ -226,6 +228,10 @@ start_seq() {
   done
 }
 
+imu_check_one() {
+  "${SSH[@]}" "${HOST[$1]}" "cd ~/nav2fleet_real && ./imu_check.sh $1"
+}
+
 # bag은 bag_record.sh처럼 logs/bag.pid로 본다(작업 폴더와 bag 인자가 같아야 우리 녹화기)
 status_one() {
   "${SSH[@]}" "${HOST[$1]}" 'cd ~/nav2fleet_real || exit 1; p=$(cat logs/launch.pid 2>/dev/null)
@@ -278,6 +284,9 @@ case ${1:-} in
       1) BC+='BAG_LEAN=1 ' ;;
       *) echo "bad BAG_LEAN: use 1 (or unset/0)"; exit 2 ;;
     esac
+    # IMU_REC=1이면 bag에 imu_raw를 더하고 cpu_log가 IMU 노드도 적는다(값은 위 ALL_SW에서 확인했다)
+    IM=
+    [ "${IMU_REC:-}" != 1 ] || { BC+='BAG_IMU=1 '; IM=' --match pinky_imu_bno055'; }
     # 청소 로봇 start.sh 명령에만 PLAN_KEEP=0을 붙여 Nav2 goal 길 유지를 끈다(12-12 사용자 결정: 다시 보낸
     # goal에 오래된 지킨 길이 와 진열대 모서리에 닿음). CLEANER_PLAN_KEEP=1이면 붙이지 않는다
     case ${CLEANER_PLAN_KEEP-} in
@@ -312,6 +321,7 @@ PY
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
       "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇)"
+    [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"
     each nav_pre_one || { echo "주행 · bag 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then
@@ -321,7 +331,8 @@ PY
       command -v ros2 > /dev/null || { echo "ros2 명령이 없음: IDLE을 볼 수 없어 아무 로봇도 켜지 않음. SUPER=1 source tools/real_pode/pc_env.sh 한 터미널에서 친다"; exit 2; }
       start_seq || exit 1
     fi ;;
+  imu-check) each imu_check_one || { echo "IMU 점검을 못 한 로봇이 있다(위 줄)"; exit 1; } ;;
   stop) each stop_one ;;
   status) each status_one ;;
-  *) echo "usage: robots.sh start TAG (한 대씩, PARALLEL=1이면 동시에) | stop | status"; exit 2 ;;
+  *) echo "usage: robots.sh start TAG (한 대씩, PARALLEL=1이면 동시에) | imu-check | stop | status"; exit 2 ;;
 esac
