@@ -15,7 +15,7 @@ from dataclasses import fields
 import rclpy
 from fleet_core.common.contract import to_ros_qos
 from fleet_interfaces.action import Dock, MoveTo, Retreat
-from fleet_interfaces.msg import FleetEvent, RobotState
+from fleet_interfaces.msg import EStop, FleetEvent, RobotState
 from fleet_interfaces.srv import SetMode
 from rclpy.action import ActionServer
 from rclpy.callback_groups import ReentrantCallbackGroup
@@ -38,6 +38,7 @@ from fake_robots.common import (
 )
 from fake_robots.dock_front import dock_way
 from fake_robots.motion import DelayLine, FaultSchedule, Motion
+from fake_robots.no_plan import NoPlan
 from fake_robots.pode_goal import NAV_ABORT_DELAY_S, _Goal
 from fake_robots.pode_goals import PodeGoals
 from fake_robots.pode_order import RETREAT, PodeOrder
@@ -61,6 +62,8 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         self.declare_parameter("robot_id", "pode1")
         self.declare_parameter("state_rate_hz", 5.0)
         self.declare_parameter("heartbeat_timeout_s", -1.0)  # <0: 파일 값, 0: 안 멈춤
+        # 비상정지 확인(contract 1.10): 켜면 /safety/estop의 active=false를 받기 전까지 선다
+        estop_required = bool(self.declare_parameter("estop_required", False).value)
         self.robot_id = self.get_parameter("robot_id").value
         contract = load_contract_param(self)
         site = load_site_param(self)
@@ -86,6 +89,7 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
             f.name: self.declare_parameter(f.name, f.default).value
             for f in fields(RecoveryParams)}))
         self._space = FreeSpace(site, self._recovery.p.robot_radius_m)  # nav_goal 모드의 길 찾기
+        self._no_plan = NoPlan(scenario.plan_fail_retry)
         self._others = {}  # 다른 로봇의 진실 자세와 받은 때, 속도(ahead.seen)
         self._sc = ScenarioClock(self)
         self._lock = threading.RLock()
@@ -95,7 +99,9 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         self._rest = RobotState.STATE_IDLE
         # 락 · 모드 · 요청 번호 · 강제 입력(nav_fail · ERROR)
         self._admin = fake_admin.FakeAdmin(self.robot_id, str(uuid.uuid4()),
-                                           keys=fake_admin.PODE_KEYS)
+                                           keys=fake_admin.PODE_KEYS,
+                                           estop_required=estop_required)
+        self._estop_heard: EStop | None = None  # 통신이 끊긴 동안 온 값은 돌아온 뒤 반영한다
         self._last_t = self._sc.now()
         params = load_params_param(self)
         timeout = float(self.get_parameter("heartbeat_timeout_s").value)
@@ -117,6 +123,9 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         self.create_subscription(
             Header, contract.name("heartbeat"), self._on_heartbeat,
             to_ros_qos(contract.qos("heartbeat")))
+        if estop_required:
+            self.create_subscription(EStop, contract.name("estop"), self._on_estop,
+                                     to_ros_qos(contract.qos("estop")))
         if any(f.robot == self.robot_id and (f.after_event or f.until_event)
                for f in scenario.faults):
             # 사건으로 시작하거나 끝나는 고장만 관제 사건을 듣는다(scenario_cfg.Fault)
@@ -144,6 +153,8 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
         self.create_timer(1.0 / CONTROL_RATE_HZ, self._tick)
         self.create_timer(1.0 / float(self.get_parameter("state_rate_hz").value),
                           self._publish_state)
+        self.get_logger().info(f"fake pode {self.robot_id} ready,"
+                               f" estop_required={str(estop_required).lower()}")
 
     def _server(self, action_type, name, kind, group):
         return ActionServer(
@@ -176,6 +187,32 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
     def _on_event(self, msg) -> None:
         with self._lock:
             self._faults.on_event(self._sc.now(), msg.source, msg.code, msg.detail)
+
+    # ---- 비상정지: 틱을 기다리지 않고 그 자리에서 멈춘다 ----
+
+    def _on_estop(self, msg: EStop) -> None:
+        with self._lock:
+            self._estop_heard = msg
+            self._take_estop()
+
+    def _take_estop(self) -> None:
+        msg = self._estop_heard
+        if msg is None or self._unreachable():
+            return
+        self._estop_heard = None
+        forced = dict(self._admin.forced_values)
+        if not self._admin.set_estop(msg.active):
+            return
+        if not msg.active:
+            self.get_logger().info(f"ESTOP released (source {msg.source})")
+            return
+        goal = self._active
+        if goal is not None and not goal.done.is_set():
+            self._end(goal, False, MoveTo.Result.REASON_ESTOP)
+        self._motion.clear_target()
+        self._recovery.restart()
+        cleared = f", forced values cleared: {forced}" if forced else ""
+        self.get_logger().warn(f"ESTOP on (source {msg.source}){cleared}")
 
     # ---- 하트비트 ----
 
@@ -227,7 +264,10 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
                 return
             if self._removed:
                 self._put_back(self._faults.put_back(t))
-            if fake_admin.ERROR in self._admin.forced_values:
+            self._take_estop()
+            if self._admin.estopped:
+                return  # 비상정지: 바퀴를 돌리지 않는다. 목표는 받을 때 이미 끝냈다
+            if self._admin.error is not None:
                 return  # 강제 ERROR: 바퀴만 멈춘다. 목표 취소는 관제 격리가 한다
             # order는 조각을 달릴 때만 가는 중이다(base 끝 대기는 서 있는 로봇). 물체 자리는
             # 조각을 시작할 때 잡는다(pode_order._start_segment)
@@ -278,8 +318,18 @@ class FakePodeNode(PodeGoals, PodeOrder, PodeRetreat, PodeReport, Node):
     def _move_step(self, t: float, dt: float, goal: _Goal):
         """이동 한 틱. 끝나면 (성공, 이유), 아니면 None. order 조각도 이것으로 달린다."""
         others = self._others_discs()
-        if goal.nav is not None and goal.nav.update(t, self._motion, others):
-            return False, MoveTo.Result.REASON_NAV_ABORTED
+        if goal.nav is not None:
+            m, np = self._motion, self._no_plan
+            if np.holds(t, dt, goal.nav, m):
+                m.clear_target()
+                return None
+            fault = self._faults.no_plan(t)
+            if not np.active(fault, (m.x, m.y)):
+                fault = None
+            if goal.nav.update(t, m, others, fault is not None) or (
+                    goal.nav.planned is not None
+                    and np.planned(t, goal.nav, m, goal.nav.planned, fault)):
+                return False, MoveTo.Result.REASON_NAV_ABORTED
         if goal.abort_at is not None and t >= goal.abort_at:
             if self._recovery.nav_aborted(t, self._motion, self._faults.behind(t)):
                 return False, MoveTo.Result.REASON_NAV_ABORTED

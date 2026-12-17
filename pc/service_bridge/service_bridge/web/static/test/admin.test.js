@@ -4,7 +4,7 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
-  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText,
+  closeView, closeStartSig, closeRequestKey, countPayload, keepDrafts, savedCountsFor, needsRefill, refillDraft, sentFields, settleSaved, unsavedRows, leaveWarning, stockText, recountWarning, closeAlertRowView, confirmAlertRows, RECOUNT_WARN_PRODUCTS, closeErrorText, countRowState, RECOUNT_WARN_TEXT, COUNT_GUIDE_TEXT, closeConfirmText, confirmCountsOf, outboundAllowed,
   missingTarget, sendPayload, outboundToOpen, outboundReady, outboundForm, outboundResult, outboundKey, OUTBOUND_WAIT_MS,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, switchView, testBanner, cancelRequest, applyCancelReply,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
@@ -101,10 +101,10 @@ test("admin: 배터리는 반올림, 숫자가 아니면 —", () => {
 
 test("admin: central 표시 네 값 (스냅샷 · work_state)", () => {
   const want = {
-    CONNECTING: { text: "central: 연결 중", tone: "warn" },
-    SYNCING: { text: "central: 주문판 갱신 중", tone: "warn" },
-    RUNNING: { text: "central: 실행 중", tone: "ok" },
-    LOST: { text: "central: 연결 안 됨", tone: "bad" },
+    CONNECTING: { text: "주문 처리: 연결 중", tone: "warn" },
+    SYNCING: { text: "주문 처리: 주문판 갱신 중", tone: "warn" },
+    RUNNING: { text: "주문 처리: 실행 중", tone: "ok" },
+    LOST: { text: "주문 처리: 연결 안 됨", tone: "bad" },
   };
   for (const [v, w] of Object.entries(want)) {
     const s = applyMessage(initialState(), snap({ work_state: { system_mode: "NORMAL", central: v } }));
@@ -270,10 +270,17 @@ test("admin: 작업 모드 버튼 글", () => {
 
 test("admin: 정지 배지 · 반영 대기", () => {
   eq(runModeBadge(wsOf("PAUSE", true)).text, "서비스 정지");
-  eq(runModeBadge(wsOf("PAUSE", false)).text, "서비스 정지 · central 반영 대기");
-  eq(runModeBadge(wsOf("RUN", false)).text, "central 반영 대기");
+  eq(runModeBadge(wsOf("PAUSE", false)).text, "서비스 정지 전달 중");
+  eq(runModeBadge(wsOf("RUN", false)).text, "작업 시작 전달 중");
   eq(runModeBadge(wsOf("RUN", true)), null);
   eq(runModeBadge(initialState()), null);
+  const withClose = (s, phase) => ({ ...s, close: { close_id: 1, phase } });
+  eq(runModeBadge(withClose(wsOf("PAUSE", true), "COUNTING")).text, "서비스 정지 · 마감");
+  eq(runModeBadge(withClose(wsOf("PAUSE", true), "WAIT_HOLD")).text, "서비스 정지 · 마감");
+  eq(runModeBadge(withClose(wsOf("PAUSE", true), "CONFIRMED")).text, "서비스 정지");
+  eq(runModeBadge(withClose(wsOf("PAUSE", true), "CANCELLED")).text, "서비스 정지");
+  eq(runModeBadge(withClose(initialState(), "COUNTING")).text, "마감");
+  eq(runModeBadge(withClose(wsOf("RUN", true), "CONFIRMED")), null);
 });
 
 test("admin: 확인 창 취소면 요청 없음", () => {
@@ -684,9 +691,9 @@ test("admin: 반출 줄 검사", () => {
   eq(two([{ qty: "1" }, { qty: "5" }], [true, true]).valid, false);   // 보낼 줄 없음
   // 창 글: [보충 불가]에서 열면 [건너뛰기] 안내까지 세 줄, 재고 줄에서 열면 두 줄
   const trip = outboundForm(ost({ ...ptrip(null), status: "CANCELLED" }), { tripId: "T-9", sentMissing: { 1: 1 } });
-  eq(trip.lines, ["실제로 없는 상품이면 DB 재고를 빼 주세요.", "창고에서 구할 수 있었던 경우라면 [건너뛰기]를 누르세요.",
+  eq(trip.lines, ["실제로 없는 상품이면 재고를 빼 주세요.", "창고에서 구할 수 있었던 경우라면 [건너뛰기]를 누르세요.",
     "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요."]);
-  eq(outboundForm(s, { tripId: null }).lines, ["실제로 없는 상품이면 DB 재고를 빼 주세요.", "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요."]);
+  eq(outboundForm(s, { tripId: null }).lines, ["실제로 없는 상품이면 재고를 빼 주세요.", "진행 중 주문이 잡은 수는 출고 때 빠지므로 빼지 마세요."]);
 });
 
 test("admin: 재고 줄에서 연 반출 창", () => {
@@ -1104,12 +1111,30 @@ test("close: closeConfirmText 확정 전에 재고가 바뀔 상품을 보여 �
   const counts = [{ product_id: 1, counted: true, has_diff: true }, { product_id: 2, counted: true, has_diff: false },
     { product_id: 3, counted: true, has_diff: true }];
   eq(closeConfirmText(counts, names, 0),
-    "마감을 확정하면 차이가 난 상품 2개(미니멘토스, M&M's)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+    "마감을 확정하면 차이가 난 상품 2개의 재고가 센 수량으로 바뀝니다: 미니멘토스, M&M's\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
   eq(closeConfirmText([{ product_id: 2, counted: true, has_diff: false }], names, 0),
     "차이가 난 상품이 없어 재고는 바뀌지 않습니다. 마감을 확정할까요?");
   eq(closeConfirmText([{ product_id: 9, counted: true, has_diff: true }], names, 2),
     "저장하지 않은 입력이 2줄 있습니다. 확정에는 저장한 값만 쓰입니다.\n"
-    + "마감을 확정하면 차이가 난 상품 1개(상품 9)의 재고가 센 수량으로 바뀝니다.\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+    + "마감을 확정하면 차이가 난 상품 1개의 재고가 센 수량으로 바뀝니다: 상품 9\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+});
+
+test("close: closeConfirmText 차이 상품에 센 수량", () => {
+  const counts = [{ product_id: 1, counted: true, counted_qty: 0, has_diff: true }, { product_id: 2, counted: true, counted_qty: 11, has_diff: true },
+    { product_id: 3, counted: true, counted_qty: 5, has_diff: false }];
+  eq(closeConfirmText(counts, { 1: "콜라", 2: "사이다", 3: "물" }, 0),
+    "마감을 확정하면 차이가 난 상품 2개의 재고가 센 수량으로 바뀝니다: 콜라 0개, 사이다 11개\n선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
+});
+
+test("close: confirmCountsOf", () => {
+  const body = (id, phase, extra = {}) => ({ work_state: { close: { close_id: id, phase } }, close_counts: [{ product_id: 1 }], ...extra });
+  eq(confirmCountsOf(body(5, "COUNTING"), 5), { counts: [{ product_id: 1 }] });
+  const changed = { error: "마감 상태가 바뀌었습니다. 화면을 확인하고 다시 누르세요." };
+  eq(confirmCountsOf(body(5, "COUNTING"), 6), changed);
+  eq(confirmCountsOf(body(5, "CONFIRMED"), 5), changed);
+  const unread = { error: "실사 내용을 다시 읽지 못했습니다. 다시 누르세요." };
+  eq(confirmCountsOf(null, 5), unread);
+  eq(confirmCountsOf(body(5, "COUNTING", { close_counts: undefined }), 5), unread);
 });
 
 // ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
@@ -1548,4 +1573,96 @@ test("admin: 팔 카드는 운반 건이 없으면 보조 줄이 비고, Pode는
     { robot_id: "pode2", kind: "POD", fsm_state: "MOVING", fault: "NONE", battery: 50, trip_id: "O-9-1" },
   ] }));
   eq(robotCards(s).map(r => r.sub), ["", "배터리 81%", "O-9-1"]);
+});
+
+// ---- 마감 보완 4-2: 센 수량 다시 채우기 · 마감 번호에 묶기 · 저장 중 고친 칸 ----
+const dr = (extra = {}) => ({ text: "", qtyTouched: false, reason: "", note: "", touched: false, pairTouched: false, ...extra });
+test("close: refillDraft", () => {
+  eq(refillDraft(dr(), { counted_qty: 0, reason: "LOST", note: "x" }), dr({ text: "0", reason: "LOST", note: "x" }));
+  eq(refillDraft(dr({ text: "7" }), { counted_qty: null, reason: null, note: null }).text, "");
+  eq(refillDraft(dr({ text: "7", qtyTouched: true, touched: true }), { counted_qty: 3, reason: "LOST", note: "n" }),
+    dr({ text: "7", qtyTouched: true, touched: true, reason: "LOST", note: "n" }));
+  eq(refillDraft(dr({ reason: "OTHER", note: "mine", pairTouched: true, touched: true }), { counted_qty: 3, reason: "LOST", note: "n" }),
+    dr({ text: "3", reason: "OTHER", note: "mine", pairTouched: true, touched: true }));
+  const d = dr();
+  eq(refillDraft(d, undefined), d);
+  eq(refillDraft(dr(), { counted_qty: 4, reason: "LOST", note: "n" }).qtyTouched, false);
+});
+test("close: 다시 채운 뒤 사유만 바꿔 저장한 본문에 counted_qty 없음", () => {
+  const d = refillDraft(dr(), { counted_qty: 4, reason: "LOST", note: "" });
+  Object.assign(d, { reason: "DAMAGED", pairTouched: true, touched: true });
+  const it = countPayload([{ product_id: 1, ...d }]).items[0];
+  ok(!Object.hasOwn(it, "counted_qty"), "counted_qty 키 없음");
+  eq(it.reason, "DAMAGED");
+});
+test("close: savedCountsFor", () => {
+  let s = applyMessage(initialState(), snap({ work_state: { system_mode: "NORMAL", central: "RUNNING", close: { close_id: 5, phase: "COUNTING" } },
+    close_counts: [{ product_id: 1, counted: true, counted_qty: 2, has_diff: false, reason: null, note: null }] }));
+  eq(s.closeCountsFor, 5);
+  eq(savedCountsFor(s, 5).length, 1);
+  eq(savedCountsFor(s, 6), []);
+  s = applyMessage(s, { type: "work_state", data: { close: { close_id: 6, phase: "COUNTING" } } });
+  eq(s.closeCountsFor, 5);
+  eq(savedCountsFor(s, 6), []);
+});
+test("close: settleSaved 저장 중에 사유만 고친 줄", () => {
+  const drafts = { 1: dr({ text: "3", qtyTouched: true, touched: true }) };
+  const pay = countPayload([{ product_id: 1, ...drafts[1] }]);
+  const sent = sentFields(pay, drafts);
+  eq(sent, { 1: { qty: "3" } });
+  Object.assign(drafts[1], { reason: "LOST", pairTouched: true, touched: true });
+  const out = settleSaved(drafts, sent);
+  eq([out[1].qtyTouched, out[1].pairTouched, out[1].touched], [false, true, true]);
+  const it = countPayload([{ product_id: 1, ...out[1] }]).items[0];
+  eq(it, { product_id: 1, reason: "LOST", note: null });
+  ok(!Object.hasOwn(it, "counted_qty"), "counted_qty 키 없음");
+  // 저장 뒤에도 사유만 바꾼 줄은 저장 안 된 줄로 남아 이탈 경고가 뜸
+  eq(unsavedRows(out), 1);
+  eq(leaveWarning({ close: { close_id: 5, phase: "COUNTING" } }, out, 5), true);
+});
+test("close: settleSaved 저장 중에 수량을 고친 줄", () => {
+  const drafts = { 1: dr({ text: "3", qtyTouched: true, touched: true, reason: "LOST", pairTouched: true }) };
+  const sent = sentFields(countPayload([{ product_id: 1, ...drafts[1] }]), drafts);
+  eq(sent, { 1: { qty: "3", pair: { reason: "LOST", note: "" } } });
+  drafts[1].text = "4";
+  const out = settleSaved(drafts, sent);
+  eq([out[1].qtyTouched, out[1].pairTouched, out[1].touched], [true, false, true]);
+  eq(countPayload([{ product_id: 1, ...out[1] }]).items[0].counted_qty, 4);
+});
+test("close: needsRefill", () => {
+  // 저장 0줄인 이 마감의 스냅샷이 온 뒤 표를 만들면(refilledFor = 5) 다시 채우지 않음
+  eq(needsRefill(5, 5, 5), false);
+  // 표가 스냅샷보다 먼저 만들어졌다가(refilledFor null) 스냅샷이 오면 채움, 채운 뒤에는 다시 안 함
+  eq(needsRefill(null, 5, null), false);
+  eq(needsRefill(null, 5, 5), true);
+  eq(needsRefill(5, 5, 5), false);
+  // 다른 마감 번호의 스냅샷이면 채우지 않음
+  eq(needsRefill(null, 6, 5), false);
+});
+
+test("close: leaveWarning", () => {
+  const st = (phase) => ({ close: phase ? { close_id: 5, phase } : null });
+  const d = (n) => { const o = {}; for (let i = 0; i < n; i++) o[i + 1] = { touched: true }; o[99] = { touched: false }; return o; };
+  eq(unsavedRows(d(2)), 2);
+  eq(leaveWarning(st(null), d(1), 5), false);
+  eq(leaveWarning(st("COUNTING"), d(0), 5), false);
+  eq(leaveWarning(st("COUNTING"), d(1), 5), true);
+  eq(leaveWarning(st("WAITING"), d(1), 5), true);
+  eq(leaveWarning(st("WAIT_HOLD"), d(1), 5), true);
+  eq(leaveWarning(st("WAIT_HOLD"), d(0), 5), false);
+  eq(leaveWarning(st("CONFIRMED"), d(1), 5), false);
+  // 입력 표가 앞 마감(4)의 것이면(다른 탭이 새 마감 5를 시작함) 남은 입력이 있어도 경고하지 않음
+  eq(leaveWarning(st("WAIT_HOLD"), d(1), 4), false);
+  eq(leaveWarning(st("COUNTING"), d(1), 4), false);
+  eq(leaveWarning(st("COUNTING"), d(1), null), false);
+});
+
+test("close: outboundAllowed", () => {
+  const st = (phase) => ({ close: phase ? { close_id: 5, phase } : null });
+  eq(outboundAllowed(st(null)), true);
+  eq(outboundAllowed(st("WAIT_HOLD")), false);
+  eq(outboundAllowed(st("WAITING")), false);
+  eq(outboundAllowed(st("COUNTING")), false);
+  eq(outboundAllowed(st("CONFIRMED")), true);
+  eq(outboundAllowed(st("CANCELLED")), true);
 });

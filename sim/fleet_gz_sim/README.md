@@ -99,6 +99,7 @@ pgrep -af "gz sim|ruby|component_container|pode_fsm_node|fleet_manager_node"   #
 | `result_dir` | `gz_result` | 결과 폴더(launch를 띄운 폴더 기준) |
 | `fleet_params_file` | 설치된 `fleet_params.yaml` | 관제 파라미터 |
 | `heartbeat_timeout_s` | `1.5` | `pode_fsm`의 heartbeat 끊김 판정 |
+| `estop_required` | `false` | `true`면 `pode_fsm`과 도킹 대역이 비상정지(`/safety/estop`)를 따른다. `active=false`를 받기 전에는 로봇이 `ESTOP`이라 관제도 뜨지 않으므로 estop 노드나 그 대역을 함께 띄운다 |
 | `nav_log_level` | `warn` | Nav2 로그 수준 |
 | `scan_filter` | `true` | 스캔 거르개(`pode_scan_filter`)를 띄우고 배치의 shared가 아닌 구역 사각형(경기장 벽에 닿은 변은 `wall_band_m`만큼 벽 너머까지)과 진열대 끝면마다 `wall_band_m`만큼 넓힌 작은 상자를 좁은 띠로 준다. `false`면 costmap이 원래 스캔을 읽는다(비교용) |
 | `wall_band_m` | `0.05` | 거르개가 벽·진열대에서 지우는 띠 폭(m). D2 측정에서 0.04는 도크 진입을 두 번 중 한 번 멈췄고 0.05는 세 번 지나갔다(`results/fixed_line_results.md`) |
@@ -112,7 +113,9 @@ pgrep -af "gz sim|ruby|component_container|pode_fsm_node|fleet_manager_node"   #
 ### 도킹
 
 - 기본(`sim_dock_stub:=false`): 진짜 `pode_fsm`이 `/podeN/dock`을 받고 `DOCK_UNAVAILABLE`로 실패시킨다(`pode_dock`이 아직 없다). 임무가 도크에서 멈추고 관제가 모두 세 번 시도한 뒤(`move_retry_limit`) 그 로봇을 격리한다. 주행 확인에는 이대로 충분하다.
-- `sim_dock_stub:=true`: 임무를 끝까지 돌려 보고 싶을 때. `pode_fsm`의 dock 서버를 `/podeN/dock_fsm`으로 비켜 두고 `sim_stand_in`이 `/podeN/dock`을 받는다. 로봇을 움직이지 않고, 관제가 데려다 놓은 로봇의 실제 위치가 도크 지점 0.15 m 안이면 시나리오의 `dock.duration_s` 뒤 성공, 아니면 실패로 끝낸다.
+- `sim_dock_stub:=true`: 임무를 끝까지 돌려 보고 싶을 때. `pode_fsm`의 dock 서버를 `/podeN/dock_fsm`으로 비켜 두고 `sim_stand_in`이 `/podeN/dock`을 받는다. `dock_id`에 따라 다르게 한다.
+  - 작업대 · 출고대(스테이션): 로봇을 움직이지 않는다. 관제가 데려다 놓은 로봇의 실제 위치가 도크 지점 0.15 m 안이면 시나리오의 `dock.duration_s` 뒤 성공, 아니면 실패로 끝낸다.
+  - 주차 칸(`P-1`~`P-3`, `fleet_params.yaml`의 `dock_front: true`이고 지도에 도킹 마커 표 `dock_markers`가 있을 때 관제가 보낸다. 지금은 v7 지도에만 있다): 실제 위치를 보며 `cmd_vel`을 내어 로봇을 칸에 넣는다. 다가가기, 제자리 180° 회전, 후진 순서이고 끝 자리가 0.15 m 안이면 성공이다. 30 s(Gazebo 시각)를 넘거나 실제 위치 보고가 끊기면 실패다. 결과와, 회전 · 후진 동안 잰 진열대 · 벽 최소 틈(다가가기는 재지 않는다)은 launch 로그의 `PARK_DOCK` 줄에 남는다.
 - 대역은 `use_sim_time`이 켜져 있고 격리 검사를 통과했을 때만 뜬다. Gazebo 시계(`/clock`)가 없거나 5 s(벽시계) 넘게 멈추면 도킹을 실패로 끝내고, 뜬 뒤 `use_sim_time`을 끄는 것도 거부한다. 실물 bringup(`iponic_bringup`, `pode_fsm.launch.py`)에는 이 옵션이 없고, `pc.launch.py`에 `sim_dock_stub:=true`를 줘도 아무것도 바뀌지 않는다(`test/test_dock_stub.py`가 고정한다).
 
 ### 결과 확인
@@ -184,23 +187,9 @@ RViz의 2D Goal Pose로도 보낼 수 있다. 이것은 `bt_navigator`로 가고
 (map_server 형식, 막힌 칸이 keepout). 전역 계획을 한 통로 안에 가두는 실험에 쓴다. 비면 경기장의 마스크 그대로다.
 `keepout:=false`면 이 값과 상관없이 필터를 띄우지 않는다.
 
-### 통로 먼저 (`aisle_first`, 시뮬 시험)
+### 통로 먼저 (`aisle_first`)
 
-`aisle_first:=true`면 통로에 선 장애물(카트)을 다른 통로로 돌아가지 않고 그 통로 안에서 지나가 보고, 못 지나갈 때만 돌아간다. 시뮬 전용 시험이고 `one_pode.launch.py`에만 있다. 기본 `false`면 launch와 파라미터가 main과 같다.
-
-- 전역 costmap의 `obstacle_layer.enabled`를 `false`로 덮어 시작한다(`nav_overrides`가 있으면 그 위에 덮는다). 전역 경로는 지도만 보고 통로 안에 남고, 지나가는 일은 controller가 한다.
-- `aisle_first` 노드(로봇 namespace, sim time)가 TF(`map` -> `base_footprint`)로 위치를 보고, `navigate_to_pose` action에 끝나지 않은 goal이 있으면 주행 중으로 본다(행동 트리가 복구 동작을 하느라 경로가 끊긴 동안에도 주행 중이다). action 상태를 받은 적이 없으면 planner가 내는 `plan`을 `plan_timeout_s` 안에 받았는지로 본다.
-- 주행 중에 `stall_s` 동안 기준 위치에서 `progress_m`보다 멀리 못 가면 `global_costmap/global_costmap`의 `obstacle_layer.enabled`를 `true`로 바꾼다. 1 Hz 재계획이 장애물을 보고 돌아가는 길을 낸다. 진척은 위치로만 센다: 제자리에서 돌거나 첫 경로를 기다리는 시간도 `stall_s`를 넘으면 돌아가기가 켜진다.
-- 멈춘 곳에서 `resume_m`보다 멀어지거나, 주행이 끝나거나(goal이 끝남), 새 goal이 오면(action의 goal id가 바뀜. action 상태를 받은 적이 없으면 `plan`의 끝점이 `goal_change_m`보다 멀리 옮겨짐) 층을 다시 끄고 `global_costmap/clear_entirely_global_costmap`을 부른다.
-- 모드가 바뀔 때 INFO 한 줄: `aisle_first: detour on at (x, y) after 5.0 s without progress`, `aisle_first: back to aisle mode (moved 0.41 m | navigation ended | new goal)`.
-
-| 파라미터 | 기본값 | 뜻 |
-|---|---|---|
-| `plan_timeout_s` | 2.5 | action 상태를 받은 적이 없을 때: 이 시간 안에 `plan`을 받았으면 주행 중 |
-| `progress_m` | 0.05 | 이보다 멀리 가면 진척(기준 위치를 옮긴다) |
-| `stall_s` | 5.0 | 이 시간 동안 진척이 없으면 돌아가기를 켠다. controller 진척 검사(10 s)보다 짧아야 한다 |
-| `resume_m` | 0.40 | 멈춘 곳에서 이보다 멀어지면 통로 모드로 돌아간다 |
-| `goal_change_m` | 0.20 | action 상태를 받은 적이 없을 때: `plan`의 끝점이 이보다 멀리 옮겨지면 새 goal로 본다 |
+`aisle_first:=true`면 통로에 선 장애물(카트)을 다른 통로로 돌아가지 않고 그 통로 안에서 지나가 보고, 못 지나갈 때만 돌아간다. 기본 `false`면 launch와 파라미터가 main과 같다. 이 launch는 인자를 `nav2.launch.py`에 넘기기만 하고, 전역 장애물 층 끔과 `aisle_first` 노드는 `nav2.launch.py`가 한다(실물 `AISLE_FIRST=1 start.sh`와 같은 길). 규칙 · 파라미터 · 로그 문구는 `pode/pode_aisle_first/README.md`에 있다.
 
 ```bash
 ros2 launch fleet_gz_sim one_pode.launch.py aisle_first:=true

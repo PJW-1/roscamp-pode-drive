@@ -229,19 +229,23 @@ class RobotRunner:
                 seen.add(line.split(" ", 1)[1].strip())
 
         try:
-            code, canceled = remote.run(self.host, self.python, "put_empty_traj.py", params,
-                                        on_line, self._stop.is_set)
+            run = remote.run(self.host, self.python, "put_empty_traj.py", params,
+                             on_line, self._stop.is_set)
         except Exception as exc:
             self.status = f"FAILED (exception {exc!r})"
             print(f"[ROBOT] 실행 예외: {exc!r}", flush=True)
             return
         holding = "EMPTY_PICKED" in seen and "EMPTY_PLACED" not in seen
-        if canceled:
+        if run.arm_in_use:
+            self.status = "REFUSED - ARM IN USE (relay or node is on)"
+        elif run.stopped:
             self.status = "CANCELED" + (" - HOLDING BASKET!" if holding else "")
-        elif code == 0 and "EMPTY_PLACED" in seen:
+        elif run.code == 0 and "EMPTY_PLACED" in seen:
             self.status = "SUCCESS (EMPTY_PLACED)"
         else:
-            self.status = f"FAILED code={code} stages={sorted(seen)}" + (" - HOLDING BASKET!" if holding else "")
+            self.status = f"FAILED code={run.code} stages={sorted(seen)}" + (" - HOLDING BASKET!" if holding else "")
+        if run.maybe_moving:
+            self.status += " - STOP NOT CONFIRMED"
         print(f"[ROBOT] 결과: {self.status}", flush=True)
 
     def cancel(self, wait=True):

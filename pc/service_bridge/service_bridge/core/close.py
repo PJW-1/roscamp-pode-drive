@@ -63,7 +63,7 @@ class CountItem:
 
 @dataclass(frozen=True)
 class CountsOk:
-    items: tuple[dict, ...]    # [{product_id, counted: bool, has_diff: bool, reason, note}] 저장한 상품만(블라인드)
+    items: tuple[dict, ...]    # [{product_id, counted: bool, counted_qty: int | None, has_diff: bool, reason, note}] 저장한 상품만(블라인드: 장부 값 없음)
     replayed: bool = False
 
 
@@ -458,9 +458,9 @@ def count_view(pid: int, counted: int | None, reason: str | None, note: str | No
                diff: int | None) -> dict:
     """실사 저장 한 줄의 화면 모양. PUT .../counts 답과 관리자 스냅샷 close_counts가 함께 쓴다.
 
-    블라인드: 장부 수량 · 차이 값은 싣지 않는다."""
-    return {"product_id": pid, "counted": counted is not None, "has_diff": bool(diff),
-            "reason": reason, "note": note}
+    블라인드: 장부 수량 · 차이 값은 싣지 않는다. 센 수량은 관리자가 넣은 값이라 싣는다."""
+    return {"product_id": pid, "counted": counted is not None, "counted_qty": counted,
+            "has_diff": bool(diff), "reason": reason, "note": note}
 
 
 def _replay_counts(conn: psycopg.Connection, close_id: int, account_id: int, key: str,

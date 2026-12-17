@@ -12,6 +12,7 @@ from service_bridge.core.close import (
     cancel_close,
     close_blockers,
     confirm_close,
+    count_view,
     open_counting,
     record_acks,
     save_counts,
@@ -419,25 +420,35 @@ def test_counting_ignores_reassign_wait(conn, admin, seeded):
 
 
 # ---- 실사 저장 ----
+def test_count_view_carries_counted_qty():
+    keys = {"product_id", "counted", "counted_qty", "has_diff", "reason", "note"}
+    blank = count_view(3, None, None, None, None)
+    assert blank["counted_qty"] is None and blank["counted"] is False
+    zero = count_view(3, 0, None, None, -2)
+    assert zero["counted_qty"] == 0 and zero["counted"] is True and zero["has_diff"] is True
+    assert set(blank) == keys and set(zero) == keys   # book_qty · diff_qty는 싣지 않는다
+
+
 def test_counts_blank_zero_absent(conn, pool, admin, seeded, fleet_session):
     cid = _counting(conn, admin)
     mentos, choco = seeded["products"]["mentos"], seeded["products"]["choco_bar"]
     out = save_counts(conn, cid, admin, _key(), [_ci(mentos, 5, "LOST"), _ci(choco, 0)])
     assert out == CountsOk((
-        {"product_id": mentos, "counted": True, "has_diff": True, "reason": "LOST", "note": None},
-        {"product_id": choco, "counted": True, "has_diff": True, "reason": None, "note": None}))
+        {"product_id": mentos, "counted": True, "counted_qty": 5, "has_diff": True, "reason": "LOST",
+         "note": None},
+        {"product_id": choco, "counted": True, "counted_qty": 0, "has_diff": True, "reason": None, "note": None}))
     assert _count_row(conn, cid, mentos) == (5, 20, "LOST", None)
     assert _count_row(conn, cid, choco) == (0, 20, None, None)   # 0은 센 값
     _ship(pool, conn, seeded, "mentos")                          # 장부 20 → 19
     # 수량 칸 없음 + 사유만: 수량 · 장부 시점 그대로
     out = save_counts(conn, cid, admin, _key(), [_ci(mentos, reason="OTHER", note="떨어뜨림")])
-    assert out.items == ({"product_id": mentos, "counted": True, "has_diff": True,
+    assert out.items == ({"product_id": mentos, "counted": True, "counted_qty": 5, "has_diff": True,
                           "reason": "OTHER", "note": "떨어뜨림"},)
     assert _count_row(conn, cid, mentos) == (5, 20, "OTHER", "떨어뜨림")
     # 사유 칸 없음 + 수량 null: 아직 안 셈으로 되돌림, 사유는 그대로
     out = save_counts(conn, cid, admin, _key(), [_ci(mentos, None)])
-    assert out.items == ({"product_id": mentos, "counted": False, "has_diff": False,
-                          "reason": "OTHER", "note": "떨어뜨림"},)
+    assert out.items == ({"product_id": mentos, "counted": False, "counted_qty": None,
+                          "has_diff": False, "reason": "OTHER", "note": "떨어뜨림"},)
     assert _count_row(conn, cid, mentos)[0] is None
     # 저장마다 상품마다 이력 한 줄
     assert conn.execute("SELECT product_id, counted_qty, book_qty, reason FROM stock_count_history "

@@ -27,6 +27,9 @@ def generate_launch_description():
         DeclareLaunchArgument("heartbeat_timeout_s", default_value="1.5",
                               description="0이면 heartbeat가 끊겨도 서지 않는다"
                                           "(관제 없이 시험할 때)"),
+        DeclareLaunchArgument("estop_required", default_value="false",
+                              description="true면 비상정지(/safety/estop)를 따른다: active=false를"
+                                          " 받기 전까지 서고, estop 노드가 없으면 움직이지 않는다"),
         DeclareLaunchArgument("comm_loss_policy", default_value=FsmParams().comm_loss_policy,
                               description="order 모델에서 heartbeat가 끊기면: stop(바로 선다)"
                                           " 또는 base_end(받은 base 끝까지 가서 선다)"),
@@ -66,6 +69,15 @@ def generate_launch_description():
                               description="시작 자리 후보 '이름:x,y,도;...'(v7 P-1~P-3)"),
         DeclareLaunchArgument("loc_trust_threshold", default_value=str(TrustParams().threshold),
                               description="이 점수 이상이면 시작 자세를 믿는다(0~1)"),
+        DeclareLaunchArgument("pose_relay_topic", default_value="",
+                              description="주면 /tf와 odom 대신 이 토픽(pode_pose_relay가 내는"
+                                          " pose_relay)에서 자세와 속도를 받는다. 비면 끔"),
+        DeclareLaunchArgument("lean_timers", default_value="false",
+                              description="true면 제어 · 상태 · 마커를 타이머 하나로 돌린다"
+                                          "(횟수는 같고 깨어나는 횟수만 준다)"),
+        DeclareLaunchArgument("plan_fail_retry", default_value="false",
+                              description="true면 Nav2가 길을 못 만들 때 0.10 m 물러나거나(선 칸이"
+                                          " 막힘) 3 s 기다렸다 다시 짠다(최대 3번)"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"
@@ -85,6 +97,8 @@ def generate_launch_description():
                                                value_type=bool),
                 "heartbeat_timeout_s": ParameterValue(
                     LaunchConfiguration("heartbeat_timeout_s"), value_type=float),
+                "estop_required": ParameterValue(
+                    LaunchConfiguration("estop_required"), value_type=bool),
                 "comm_loss_policy": ParameterValue(
                     LaunchConfiguration("comm_loss_policy"), value_type=str),
                 "through_controller_id": ParameterValue(
@@ -107,6 +121,11 @@ def generate_launch_description():
                 "loc_trust_recover": ParameterValue(LaunchConfiguration("loc_trust_recover"), value_type=bool),
                 "loc_trust_slots": ParameterValue(LaunchConfiguration("loc_trust_slots"), value_type=str),
                 "loc_trust_threshold": ParameterValue(LaunchConfiguration("loc_trust_threshold"), value_type=float),
+                "pose_relay_topic": ParameterValue(
+                    LaunchConfiguration("pose_relay_topic"), value_type=str),
+                "lean_timers": ParameterValue(LaunchConfiguration("lean_timers"), value_type=bool),
+                "plan_fail_retry": ParameterValue(LaunchConfiguration("plan_fail_retry"),
+                                                  value_type=bool),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
                 "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
                 "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),

@@ -489,6 +489,79 @@ def test_a_dock_that_is_neither_a_station_nor_a_parking_spot_is_refused(ros, mon
         node.destroy_node()
 
 
+# ---- 비상정지(contract 1.10): 도킹 중이면 바퀴를 세우고 실패로 끝낸다 ----
+
+def _estop(active):
+    from fleet_interfaces.msg import EStop
+    return EStop(active=active, source=EStop.SOURCE_ADMIN)
+
+
+@pytest.mark.parametrize("after", [5, 100, 300])
+def test_an_estop_stops_a_parking_dock_at_once(ros, monkeypatch, after):
+    """다가가기, 회전, 후진 어느 단계든 다음 명령은 0이고 풀려도 다시 붙지 않는다."""
+    node, wall, wheels = _parking_stub(ros, monkeypatch)
+    try:
+        handle = _ParkHandle("P-1")
+        original = wheels.publish
+
+        def publish(msg):
+            original(msg)
+            if len(wheels.sent) == after:
+                node._on_estop(_estop(True))
+        wheels.publish = publish
+        result = node._dock("pode1", handle)
+        assert (result.success, handle.ended) == (False, "aborted")
+        assert len(wheels.sent) == after + 1 and wheels.sent[-1] == (0.0, 0.0)
+        [line] = [m for m in node.said if m.startswith("PARK_DOCK ")]
+        assert "ok=0" in line.split() and "why=estop" in line.split()
+        node._on_estop(_estop(False))
+        assert len(wheels.sent) == after + 1
+    finally:
+        node.destroy_node()
+
+
+def test_an_estop_between_the_check_and_the_command_sends_no_command(ros, monkeypatch):
+    """속도를 계산하는 사이 비상정지가 와도 그 명령은 나가지 않는다."""
+    from fleet_gz_sim import stand_in_node
+    node, _wall, wheels = _parking_stub(ros, monkeypatch)
+    real = stand_in_node.park_step
+
+    def step(*args):
+        node._on_estop(_estop(True))
+        return real(*args)
+    monkeypatch.setattr(stand_in_node, "park_step", step)
+    try:
+        assert node._dock("pode1", _ParkHandle("P-1")).success is False
+        assert wheels.sent == [(0.0, 0.0)]
+    finally:
+        node.destroy_node()
+
+
+def test_an_estop_ends_a_station_dock_and_refuses_new_ones(ros, monkeypatch):
+    node, wall = _docking_stub(ros, monkeypatch, lambda wall_s: 12.0 + wall_s, duration=2.0)
+    try:
+        monkeypatch.setattr(_Handle, "publish_feedback",
+                            lambda self, _fb: node._on_estop(_estop(True)))
+        assert _dock(node) == (False, "aborted")
+        assert wall.t < 0.1
+        assert _dock(node) == (False, "aborted")
+    finally:
+        node.destroy_node()
+
+
+def test_with_estop_required_docks_fail_until_a_release_arrives(ros, monkeypatch):
+    from ament_index_python.packages import get_package_share_directory
+    scenario = f"{get_package_share_directory('fake_robots')}/scenarios/basic_orders.yaml"
+    node = stand_in(ros, dock_stub=True, use_sim_time=True, scenario_file=scenario,
+                    estop_required=True)
+    try:
+        assert node._estopped()
+        node._on_estop(_estop(False))
+        assert not node._estopped()
+    finally:
+        node.destroy_node()
+
+
 def test_the_stand_in_hosts_no_peer_nodes_unless_asked(ros):
     from fleet_gz_sim.stand_in_node import peer_nodes
     node = stand_in(ros, use_sim_time=True)

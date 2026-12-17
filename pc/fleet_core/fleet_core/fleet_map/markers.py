@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from .model import AT_DOCK, FORK, PARKING, PASS, SHARED, FleetMapError
 
-SIDE, PARK = 1, 2  # 마커 ID: 1 측면 도킹, 2 주차
+SIDE, PARK, FRONT = 1, 2, 3  # 마커 ID: 1 측면 도킹, 2 주차(후진), 3 정면 도킹
 WALLS = ("east", "west", "north", "south")
 DOCK_KINDS = (AT_DOCK, PARKING)
 ON_LINE_M = 0.005  # 있는 노드를 앞 자리로 쓸 때 마커 수직선에서 벗어나도 되는 거리
@@ -31,6 +31,7 @@ class _Dist:
     approach_m: float
     park_camera_m: float
     reverse_m: float
+    front_camera_m: float
 
 
 # ---- 벽: 벽에서 경기장 안쪽 방향(라디안)과 마커 중심 ----
@@ -53,25 +54,45 @@ def _length(raw: dict, key: str, what: str) -> float:
 
 
 def _dists(raw: dict) -> _Dist:
-    side, park = raw.get("side") or {}, raw.get("park") or {}
+    side, park, front = raw.get("side") or {}, raw.get("park") or {}, raw.get("front") or {}
     return _Dist(_length(raw, "camera_m", "dock_markers"),
                  _length(side, "wall_m", "dock_markers side"),
                  _length(side, "step_m", "dock_markers side"),
                  _length(side, "approach_m", "dock_markers side"),
                  _length(park, "camera_m", "dock_markers park"),
-                 _length(park, "reverse_m", "dock_markers park"))
+                 _length(park, "reverse_m", "dock_markers park"),
+                 # 정면(ID 3) 거리는 ID 3 도크가 있을 때만 쓴다(그 전에 기록한 지도는 front가 없다)
+                 _length(front, "camera_m", "dock_markers front") if front else math.nan)
 
 
 # ---- 도킹이 끝나는 자리: 도킹 노드 기본값으로 계산(마커 기준) ----
 # ID 1: 카메라~벽 wall_m에서 왼쪽으로 90° 돌아 step_m 간다(이상적 경우 h >= 0)
 # ID 2: 카메라~마커 park_camera_m에서 180° 돌아 reverse_m 후진한다
+# ID 3: 마커를 본 채 카메라~마커 front_camera_m에서 끝난다(돌지 않음)
 def _end_pose(d: _Dist, marker: int, normal: float, mx: float, my: float):
     nx, ny = math.cos(normal), math.sin(normal)
     if marker == SIDE:
         out, tx, ty = d.wall_m + d.camera_m, math.sin(normal), -math.cos(normal)
         return mx + out * nx + d.step_m * tx, my + out * ny + d.step_m * ty, normal - math.pi / 2
+    if marker == FRONT:
+        _need_front(d)
+        out = d.front_camera_m + d.camera_m
+        return mx + out * nx, my + out * ny, normal + math.pi
     out = d.park_camera_m + d.camera_m - d.reverse_m
     return mx + out * nx, my + out * ny, normal
+
+
+# 도킹을 시작할 수 있는 가장 가까운 로봇 중심~마커 거리(앞 자리는 이보다 멀어야 한다)
+def _need_front(d: _Dist) -> None:
+    if math.isnan(d.front_camera_m):
+        raise FleetMapError("dock_markers front: camera_m is needed for an ID 3 dock")
+
+
+def _start(d: _Dist, marker: int) -> float:
+    if marker == FRONT:
+        _need_front(d)
+    gap = {SIDE: d.approach_m, PARK: d.park_camera_m, FRONT: d.front_camera_m}[marker]
+    return gap + d.camera_m
 
 
 def _wrap(angle: float) -> float:
@@ -99,8 +120,8 @@ def read_dock_markers(raw, bounds, zone_of) -> tuple[dict, dict[str, Front]]:
         if not isinstance(entry, dict):
             raise FleetMapError(f"{what}: needs id, wall, kind, at and front")
         marker, wall, kind = entry.get("id"), entry.get("wall"), entry.get("kind")
-        if marker not in (SIDE, PARK):
-            raise FleetMapError(f"{what}: id must be {SIDE} (side) or {PARK} (parking)")
+        if marker not in (SIDE, PARK, FRONT):
+            raise FleetMapError(f"{what}: id must be {SIDE} (side), {PARK} (parking) or {FRONT} (front)")
         if wall not in WALLS:
             raise FleetMapError(f"{what}: wall must be one of {WALLS}, got {wall!r}")
         if kind not in DOCK_KINDS:
@@ -115,7 +136,7 @@ def read_dock_markers(raw, bounds, zone_of) -> tuple[dict, dict[str, Front]]:
         front = entry.get("front")
         if not isinstance(front, str) or not front or front == name:
             raise FleetMapError(f"{what}: front must name the spot in front of the marker")
-        start = (d.approach_m if marker == SIDE else d.park_camera_m) + d.camera_m
+        start = _start(d, marker)
         facing = _wrap(normal + math.pi)
         if "front_m" in entry:
             gap = _length(entry, "front_m", what)
@@ -154,7 +175,7 @@ def check_fronts(fronts: dict[str, Front], nodes: dict, raw: dict | None) -> Non
         dx, dy = node.x - mx, node.y - my
         along = dx * math.cos(normal) + dy * math.sin(normal)
         aside = -dx * math.sin(normal) + dy * math.cos(normal)
-        start = (d.approach_m if front.marker == SIDE else d.park_camera_m) + d.camera_m
+        start = _start(d, front.marker)
         if abs(aside) > ON_LINE_M:
             raise FleetMapError(f"dock_markers {front.dock}: front {front.node} is {aside:.3f} m "
                                 "off the line straight out of the marker")

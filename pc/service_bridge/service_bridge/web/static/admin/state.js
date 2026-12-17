@@ -22,7 +22,7 @@ export function initialState() {
   // role: 역할 읽기 값(ADMIN · DEV, 모르면 null). switch: work_state.switch(전환이 없으면 null).
   // switchError: 전환 버튼 보내기 실패 글
   return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {}, alerts: [],
-    runMode: null, runModeApplied: false, runModeError: "", close: null, closeCounts: [],
+    runMode: null, runModeApplied: false, runModeError: "", close: null, closeCounts: [], closeCountsFor: null,
     role: null, switch: null, switchError: "" };
 }
 
@@ -66,6 +66,7 @@ export function applyMessage(s, msg) {
         products: (d.stock && d.stock.items) || [], alerts: d.alerts || [],
         ...runModeOf(s, d.work_state),
         close: (d.work_state && d.work_state.close) || null, closeCounts: d.close_counts || [],
+        closeCountsFor: (d.work_state && d.work_state.close && d.work_state.close.close_id) ?? null,   // close_counts가 어느 마감의 것인지(스냅샷에서만 바뀜)
         // 역할은 WS 스냅샷에 없음(관리자 WS는 계정을 보지 않음): 읽어 둔 값. 계정을 붙인 REST 스냅샷이면 그 값
         role: d.role != null ? roleOf(d.role) : s.role,   // 계정 없는 다시 읽기는 role null: 읽어 둔 값을 지킴(404면 readRole이 지움)
       };
@@ -513,13 +514,14 @@ export function runModeButton(s) {
   return closing(s) ? { ...b, disabled: true, note: CLOSING_TEXT } : b;   // 진행 중 마감이 있으면 서버도 409 CLOSING
 }
 
-// 배지: 정지 중이면 "서비스 정지", central에 아직 못 알렸으면 "central 반영 대기"를 덧붙임. 둘 다 아니면 null
+// 배지 조각(" · "로 이음): ① 작업 모드 ② 마감 ③ (빈 자리, 비상정지가 더함). 조각이 없으면 null
 export function runModeBadge(s) {
-  const paused = s.runMode === "PAUSE";
-  const waiting = !!s.runMode && !s.runModeApplied;
-  if (!paused && !waiting) return null;
-  const text = [paused ? "서비스 정지" : null, waiting ? "central 반영 대기" : null].filter(Boolean).join(" · ");
-  return { text, tone: "warn" };
+  const parts = [];
+  if (s.runMode === "PAUSE") parts.push(s.runModeApplied ? "서비스 정지" : "서비스 정지 전달 중");   // ① 아직 못 알렸으면 "전달 중"
+  else if (s.runMode && !s.runModeApplied) parts.push("작업 시작 전달 중");
+  if (closing(s)) parts.push("마감");   // ② 진행 중 마감
+  if (!parts.length) return null;
+  return { text: parts.join(" · "), tone: "warn" };
 }
 
 // 누른 뒤 보낼 요청. 확인이 필요한데 사용자가 취소하면 null
@@ -884,11 +886,22 @@ export const COUNT_GUIDE_TEXT = "선반에 있는 상품을 직접 세어 그 �
 export function closeConfirmText(counts, names, unsaved) {
   const lines = [];
   if (unsaved > 0) lines.push(`저장하지 않은 입력이 ${unsaved}줄 있습니다. 확정에는 저장한 값만 쓰입니다.`);
-  const diff = (counts || []).filter(c => c.has_diff).map(c => (names && names[c.product_id]) || `상품 ${c.product_id}`);
+  const diff = (counts || []).filter(c => c.has_diff).map(c => {
+    const name = (names && names[c.product_id]) || `상품 ${c.product_id}`;
+    return Number.isInteger(c.counted_qty) ? `${name} ${c.counted_qty}개` : name;
+  });
   if (!diff.length) lines.push("차이가 난 상품이 없어 재고는 바뀌지 않습니다. 마감을 확정할까요?");
-  else lines.push(`마감을 확정하면 차이가 난 상품 ${diff.length}개(${diff.join(", ")})의 재고가 센 수량으로 바뀝니다.`,
+  else lines.push(`마감을 확정하면 차이가 난 상품 ${diff.length}개의 재고가 센 수량으로 바뀝니다: ${diff.join(", ")}`,
     "선반에서 직접 센 수량이 맞을 때만 [확인]을 누르세요.");
   return lines.join("\n");
+}
+// [확정]을 누른 때 다시 읽은 스냅샷에서 확인 창에 쓸 실사 줄을 고름. 누른 때의 마감이 아니거나 실사 중이 아니면 오류 글
+export function confirmCountsOf(body, closeId) {
+  if (!body || typeof body !== "object") return { error: "실사 내용을 다시 읽지 못했습니다. 다시 누르세요." };
+  const c = body.work_state && body.work_state.close;
+  if (!c || c.close_id !== closeId || c.phase !== "COUNTING") return { error: "마감 상태가 바뀌었습니다. 화면을 확인하고 다시 누르세요." };
+  if (!Array.isArray(body.close_counts)) return { error: "실사 내용을 다시 읽지 못했습니다. 다시 누르세요." };
+  return { counts: body.close_counts };
 }
 const OPEN_PHASES = ["WAIT_HOLD", "WAITING", "COUNTING"];
 
@@ -945,6 +958,20 @@ export function closeView(s, now = Date.now()) {
   };
 }
 
+// 저장하지 않은(touched) 실사 줄 수
+export function unsavedRows(drafts) {
+  return Object.values(drafts || {}).filter(d => d.touched).length;
+}
+
+// 마감 중에는 반출 창을 열지 않음 (장부 수량이 비치지 않게). 서버도 같은 범위에서 반출을 거절함
+export function outboundAllowed(s) { return !closing(s); }
+
+// 실사가 열려 있고 저장 안 한 줄이 있으면 새로고침 · 탭 닫기 때 경고.
+// 입력 표의 마감 번호(tableClose)가 지금 마감과 같을 때만 셈: 다른 탭이 새 마감을 시작해도 앞 마감 입력으로 경고하지 않음
+export function leaveWarning(s, drafts, tableClose) {
+  return closing(s) && tableClose === s.close.close_id && unsavedRows(drafts) >= 1;
+}
+
 // 입력 표의 마감 번호가 지난번과 다르면(다른 탭 · curl로 새 마감이 시작됨) 앞 마감 입력을 버림
 export function keepDrafts(drafts, prevCloseId, closeId) {
   return prevCloseId === closeId ? drafts : {};
@@ -968,6 +995,52 @@ export function countPayload(rows) {
     items.push(it);
   }
   return items.length ? { items } : { error: "저장할 줄이 없습니다." };
+}
+
+// 저장된 실사 줄은 그 마감의 것일 때만 믿음(다른 마감 번호면 빈 목록)
+export function savedCountsFor(s, closeId) {
+  return s.closeCountsFor === closeId ? s.closeCounts : [];
+}
+
+// 표를 저장값으로 한 번 더 채워야 하는가: 이 마감의 스냅샷이 반영됐는데 아직 그 번호로 채운 적이 없을 때
+// (표가 스냅샷보다 먼저 만들어진 경우). 저장이 0줄이어도 스냅샷이 반영됐으면 이미 채운 것으로 봄
+export function needsRefill(refilledFor, closeId, closeCountsFor) {
+  return refilledFor !== closeId && closeCountsFor === closeId;
+}
+
+// 새로고침 · 다시 연결 뒤 입력 칸을 저장값으로 채움. 손댄 칸은 덮지 않고, 손댐 표시는 바꾸지 않음
+// (다시 채운 수량은 qtyTouched false: 사유만 고쳐 저장할 때 counted_qty가 실려 장부 시점이 다시 찍히면 안 됨)
+export function refillDraft(d, saved) {
+  if (!saved) return d;
+  if (!d.pairTouched) { d.reason = saved.reason || ""; d.note = saved.note || ""; }
+  if (!d.qtyTouched) d.text = saved.counted_qty == null ? "" : String(saved.counted_qty);
+  return d;
+}
+
+// 저장 요청에 실린 상품 · 칸과 그때의 입력값 (답이 오기 전에 고친 칸을 가리려고)
+export function sentFields(pay, drafts) {
+  const out = {};
+  for (const it of pay.items || []) {
+    const d = drafts[it.product_id];
+    if (!d) continue;
+    const f = {};
+    if (Object.hasOwn(it, "counted_qty")) f.qty = d.text;
+    if (Object.hasOwn(it, "reason")) f.pair = { reason: d.reason, note: d.note };
+    out[it.product_id] = f;
+  }
+  return out;
+}
+
+// 저장이 끝난 뒤: 보낸 값과 지금 값이 같은 칸만 손댐 표시를 내림(저장 중에 고친 칸은 그대로 둠)
+export function settleSaved(drafts, sent) {
+  for (const [pid, f] of Object.entries(sent)) {
+    const d = drafts[pid];
+    if (!d) continue;
+    if (f.qty !== undefined && d.text === f.qty) d.qtyTouched = false;
+    if (f.pair && d.reason === f.pair.reason && d.note === f.pair.note) d.pairTouched = false;
+    d.touched = d.qtyTouched || d.pairTouched;
+  }
+  return drafts;
 }
 
 // 차이가 난 상품이 3개 이상이면 재실사 권고

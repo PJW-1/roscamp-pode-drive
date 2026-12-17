@@ -95,6 +95,7 @@ def run(rclpy_session, tmp_path, make, steps, heartbeat_timeout_s=0.0, localizin
         world = make(harness, tmp_path, heartbeat_timeout_s, localizing)
         probe = harness.add(Probe())
         assert probe.ready()
+        probe.set_mode()
         if not localizing:
             assert wait_until(lambda: (s := probe.last_state()) is not None
                               and s.state == RobotState.STATE_IDLE, 10.0)

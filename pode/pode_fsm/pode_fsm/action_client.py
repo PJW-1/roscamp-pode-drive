@@ -50,6 +50,21 @@ class GoalRunner:
             self._cancel(seq, handle)
         return [seq for seq, _ in handles] + pending
 
+    # ---- 비상정지 해제 뒤: 정지 전 goal 가운데 아직 살아 있을 수 있는 것만 다시 취소 ----
+    def open_seqs(self) -> set[int]:
+        with self._lock:
+            return set(self._handles) | self._pending
+
+    def cancel_only(self, seqs: set[int]) -> set[int]:
+        """seqs 가운데 남은 것만 취소하고 그 번호를 돌려준다. 새 goal은 건드리지 않는다."""
+        with self._lock:
+            handles = [(seq, h) for seq, h in self._handles.items() if seq in seqs]
+            pending = self._pending & seqs
+            self._cancel_on_accept |= pending
+        for seq, handle in handles:
+            self._cancel(seq, handle)
+        return {seq for seq, _ in handles} | pending
+
     def destroy(self) -> None:
         self._client.destroy()
 

@@ -17,6 +17,8 @@ from pode_fsm.nav_goal import MODE_NAV_GOAL, MODES, NavGoal, NavGoals
 from pode_fsm.nav_moves import NavGoalMoves
 from pode_fsm.obstacle_watch import ObstacleWatch
 from pode_fsm.params import FsmParams
+from pode_fsm.plan_moves import PlanRetryMoves
+from pode_fsm.plan_retry import PlanRetry, RetryLimits
 from pode_fsm.records import Dock, Move, Recovery
 from pode_fsm.recovery import Obstacle, SelfRecovery
 from pode_fsm.results import (
@@ -25,6 +27,8 @@ from pode_fsm.results import (
     DOCK_UNAVAILABLE,
     DOCKED,
     DOCKING,
+    ERROR,
+    ESTOP,
     HEARTBEAT_LOST,
     IDLE,
     LOCALIZING,
@@ -47,6 +51,7 @@ __all__ = [
     "DOCKED",
     "DOCKING",
     "DOCK_UNAVAILABLE",
+    "ESTOP",
     "HEARTBEAT_LOST",
     "IDLE",
     "LOCALIZING",
@@ -67,7 +72,8 @@ __all__ = [
 
 
 # ---- 믹스인을 묶은 PodeFsm과 내부 상태 초기화 ----
-class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, ObstacleWatch):
+class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, SelfRecovery,
+              ObstacleWatch):
     def __init__(self, params: FsmParams, robot_id: str = ""):
         self.p = params
         self.robot_id = robot_id
@@ -85,6 +91,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._nav_ready: bool | None = None
         # 시작 자리 확인(G11)이 아직 믿지 못함: LOCALIZING으로 두고 goal을 받지 않는다
         self._start_hold = False
+        self._estop = False  # 비상정지 중(값 모름 포함)
+        self._fault = False  # 강제 ERROR 중
         self._pose: Sequence[float] | None = None
         self._seq = 0
         self._nav_running = False
@@ -100,6 +108,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
         self._hold_at: Point | None = None
         self._hold_since: float | None = None
         self._recovery: Recovery | None = None
+        self._plan_retry = PlanRetry(RetryLimits(
+            params.plan_fail_count, params.plan_fail_max,
+            params.recovery_reset_m)) if params.plan_fail_retry else None
         self._attempts = 0
         self._attempt_origin: Point | None = None
         self._bseq = 0
@@ -116,10 +127,31 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     def set_start_hold(self, hold: bool) -> None:
         self._start_hold = bool(hold)
 
+    # ---- 비상정지: 하던 일을 끝내고 선다. 풀려도 끝낸 일은 되살리지 않는다 ----
+    def estop(self, on: bool, now: float) -> list:
+        if bool(on) == self._estop:
+            return []
+        self._estop = bool(on)
+        return self._end_active(ESTOP, stop=True) if self._estop else []
+
+    # ---- 고장(시험용 강제 ERROR): 하던 일을 끝내고 서서 ERROR로 알린다 ----
+    def fault(self, on: bool, now: float) -> list:
+        if bool(on) == self._fault:
+            return []
+        self._fault = bool(on)
+        return self._end_active(NAV_ABORTED, stop=True) if self._fault else []
+
     # ---- 상태, 현재 목표, 남은 거리 조회와 하트비트 기록 ----
+    def located(self) -> bool:
+        return self._localized and self._nav_ready is not False and not self._start_hold
+
     def state(self) -> str:
-        if not self._localized or self._nav_ready is False or self._start_hold:
+        if self._estop:
+            return ESTOP
+        if not self.located():
             return LOCALIZING
+        if self._fault:
+            return ERROR
         if self._recovery is not None:
             return RECOVERING
         g = self._active
@@ -167,6 +199,10 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
              final_goal: bool = True, mode: str = "", priority: int = NO_PRIORITY,
              free_heading: bool = False) -> list:
         self._alive = max(self._alive, now)
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
+        if self._fault:
+            return [Finish(goal_id, False, NAV_ABORTED)]
         self._priority = int(priority)
         if self._nav_ready is False or self._start_hold:
             return [Finish(goal_id, False, NAV_UNAVAILABLE)]
@@ -202,6 +238,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     # ---- 도킹과 취소 요청 처리 ----
     def dock(self, goal_id: Hashable, now: float, dock_id: str) -> list:
         self._alive = max(self._alive, now)
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
         cmds = self._end_active(CANCELED, stop=True)
         return cmds + [Finish(goal_id, False, DOCK_UNAVAILABLE)]
 
@@ -209,6 +247,10 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
     # TODO(no-motion): pode_dock이 오면 지운다
     def dock_wait(self, goal_id: Hashable, now: float, dock_id: str) -> list:
         self._alive = max(self._alive, now)
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
+        if self._fault:
+            return [Finish(goal_id, False, NAV_ABORTED)]
         cmds = self._end_active(CANCELED, stop=True)
         if self._start_hold:
             return cmds + [Finish(goal_id, False, NAV_UNAVAILABLE)]
@@ -313,7 +355,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             return [Finish(g.goal_id, outcome == "succeeded",
                            self._retreat_reason(outcome, error_code))]
         if r is not None and r.local and r.backup_seq == seq and isinstance(g, NavGoal):
-            return self._nav_backup_result(g, now, pose)
+            again = (self._plan_backup_shorter(r, outcome, error_code, now, pose)
+                     if r.plan else None)
+            return again if again is not None else self._nav_backup_result(g, now, pose)
         if r is None or r.backup_seq != seq or not isinstance(g, Move):
             return []
         self._backup_running = False
@@ -346,7 +390,11 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, SelfRecovery, Ob
             g = self._active
         if isinstance(g, NavGoal):
             self._goals.watch(g, now, pose)
-            if self.p.local_yield:
+            if self._plan_retry is not None and pose is not None:
+                self._plan_retry.moved(pose)
+            if self._recovery is not None and self._recovery.plan:
+                cmds += self._watch_plan_retry(now, g, pose, speed)
+            elif self.p.local_yield:
                 cmds += self._watch_nav_yield(now, g, pose, speed)
         # ---- 물러나기 시작과 시간 초과 확인 ----
         if isinstance(g, Retreat) and g.seq == 0:

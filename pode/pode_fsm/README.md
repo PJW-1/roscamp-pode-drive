@@ -49,6 +49,10 @@ Pode 한 대의 이동·도킹 명령을 받아 Nav2로 넘기고 상태를 보�
 | FollowPath 거절 | 남은 FollowPath를 모두 취소해 세우고 `NAV_ABORTED`. 교체 때 앞 것을 취소하지 않으므로 앞 것이 아직 달릴 수 있다 | 안내 2.1 |
 | 이동 중 1 s 서 있고 경로 앞 0.5 m 안에 물체 | `BLOCKED`. Nav2가 물체 때문에 멈춰도 바로 끝내지 않고, 물체가 1 s 안 보이면 끄고 남은 경로를 다시 보낸다. 막힌 채 `block_timeout_s`(90 s, 제안)가 지나면 `TIMEOUT`(Nav2가 goal을 쥐고 있으면 세운다). 관제가 막힘 10 s(`blocked_mark_s`)에 goal을 먼저 취소하므로 관제가 취소하지 못했을 때의 마지막 안전장치다. 취소된 뒤에도 물체가 있으면 `BLOCKED` | 계약 4절, R9 |
 | 목표 실행 중 heartbeat·목표 수락이 1.5 s 없음 | 끊긴 지 1.5 s에 FollowPath를 취소해 정지 명령을 내고(제동 거리는 별도) `HEARTBEAT_LOST`로 끝낸다. 벽시계로 잰다 | R10, 계약 3절 5번 |
+| 비상정지(`estop_required:=true`일 때) | `/safety/estop`(EStop, LATCHED)의 `active=true`를 받으면 tick을 기다리지 않고 Nav2 goal을 취소하고, 하던 목표와 주문을 `ESTOP`으로 끝내고, 강제 값을 지운다. `active=false`를 받기 전(켜진 뒤 값을 모를 때 포함)에는 상태가 `ESTOP`이고 이동 · 물러나기 · 도킹 목표, `force`(`CLEAR` 포함), `charge_end`를 `ESTOP`으로 거절한다. `set_mode` · `set_lock`은 받는다. 풀리면 멈추기 전 쉼 상태로 돌아가고 끝낸 일은 이어 하지 않는다. 자세를 믿을 수 없으면 `detail`에 `LOCALIZING`을 적는다. 기본은 `false`(신호를 보지 않음)이고, 값은 시작 로그에 남는다 | contract 1.10, IR-72 |
+| 모드를 받기 전 | 이동 · 도킹 목표는 받은 뒤 바로 `MODE_MISMATCH`로 끝내고 하던 일은 건드리지 않는다. 물러나기는 받는다. 비상정지 확인이 먼저다 | IR-72 |
+| 강제 입력 `nav_fail` = 횟수(시험 모드만) | 출발할 수 있는 새 이동을 움직이지 않고 `NAV_ABORTED`로 끝내며 하나씩 센다. 주문 갱신 · 도킹 · 물러나기 · 이동 조각이 없는 주문은 세지 않는다. 0이 되면 키가 빠진다 | RQ-F5 |
+| 강제 입력 `ERROR` = 사유(시험 모드만) | 상태 `ERROR`, `detail` `FORCED <사유>`를 먼저 알리고 서서 하던 목표를 `NAV_ABORTED`로 끝낸다. `CLEAR`하면 쉼 상태로 돌아가고 끝낸 목표는 이어 하지 않는다. 가짜 Pode는 바퀴만 멈추고 목표는 관제가 취소할 때까지 열어 둔다 | RQ-F5 |
 | 위치를 모름 | `LOCALIZING`. 이때 온 목표는 `NAV_ABORTED`. 실행 중에 위치를 잃으면 FollowPath를 취소해 세우고 `NAV_ABORTED` | 계약 3절 6번 |
 | 시작 뒤 Nav2 `follow_path`·`navigate_to_pose` 서버가 아직 안 보이거나, 보여도 Nav2가 아직 active가 아님(`lifecycle_manager_navigation/is_active`, 파라미터 `nav_active_service`. configure만 끝난 서버는 goal을 거절한다) | `LOCALIZING`. 이때 온 목표는 `NAV_UNAVAILABLE`. 한 번 준비되면 다시 보지 않는다 | 계약 3절 6번 |
 | 보낼 때 서버가 없음(FollowPath, NavigateToPose, 물러나기의 BackUp) | 세우고 `NAV_UNAVAILABLE`. 관제는 시도로 세지 않고 다시 보낸다 | 계약 3절 6번 |

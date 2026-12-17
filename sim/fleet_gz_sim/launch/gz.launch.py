@@ -56,8 +56,8 @@ ARGS = {
                             " /system/mode TEST)을 띄운다. 진짜 브리지를 따로 띄울 때는 false"),
     "estop_stub": ("false", "true면 비상정지 대역(estop 패키지 estop_stub, active=false 한 번)을 관제와 함께"
                             " 띄운다. 진짜 estop 노드와는 같이 쓰지 않는다(발행기는 하나)"),
-    "estop_required": ("false", "true면 진짜 pode_fsm과 가짜 작업셀 · 출고 팔이 비상정지 상태를 받을 때까지"
-                                " 움직이지 않는다(파라미터 estop_required)"),
+    "estop_required": ("false", "true면 진짜 pode_fsm · 도킹 대역 · 가짜 작업셀 · 출고 팔이 비상정지 상태를"
+                                " 받을 때까지 움직이지 않는다(파라미터 estop_required)"),
     "obstacles": ("", "상자를 놓았다 치우는 일정(fleet_gz_sim/obstacles의 이름이나 파일)."
                       " 비면 장애물 없음. d2_yard_express는 마당 하나, 급행 하나"),
     "sim_dock_stub": ("false", "true면 시뮬 전용 도킹 대역: 도크 지점 근처면 몇 초 뒤 성공."
@@ -467,6 +467,7 @@ def _start(context):
                         output="screen",
                         parameters=[{"use_sim_time": True, "robots": robots,
                                      "scenario_file": scenario_file, "dock_stub": stub,
+                                     "estop_required": estop_required,
                                      "peer_obstacles": peers,
                                      "peer_standing_shape": passing("peer_standing_shape"),
                                      "peer_lane_robots": ",".join(value("cleaners").split()),

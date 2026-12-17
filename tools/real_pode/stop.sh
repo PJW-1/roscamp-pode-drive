@@ -11,7 +11,16 @@ pgrep -g "$pid" -f 'real_pode\.launch\.py|pode_fsm\.launch\.py namespace:=[^ ]+ 
   exit 1; }
 kill -TERM -- "-$pid"
 for _ in $(seq 40); do pgrep -g "$pid" > /dev/null || break; sleep 0.5; done
+# launch가 끝난 뒤에는 이 그룹을 다시 찾지 못하므로 남은 것은 여기서 마저 끝낸다.
+# 바퀴를 모는 제조사 bringup이 남았으면 아무것도 강제로 끝내지 않고 아래에서 실패로 알린다
+if pgrep -g "$pid" > /dev/null && ! pgrep -g "$pid" -f 'pinky_bringup' > /dev/null; then
+  echo "killed after 20 s: $(pgrep -g "$pid" -a | cut -c1-200 | tr '\n' ';')"
+  kill -KILL -- "-$pid"
+  for _ in 1 2 3 4; do pgrep -g "$pid" > /dev/null || break; sleep 0.5; done
+fi
 if pgrep -g "$pid" > /dev/null; then
   echo "still alive after 20 s: $(pgrep -g "$pid" -l | tr '\n' ' ')"; exit 1
 fi
+# 내린 시각: start.sh가 바로 다시 띄우지 않고 START_REST_S만큼 쉬는 데 쓴다
+date +%s > logs/stopped_at
 echo "stopped"

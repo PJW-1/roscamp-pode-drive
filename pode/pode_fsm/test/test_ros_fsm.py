@@ -16,7 +16,8 @@ from probe import WAYPOINTS, Probe, lane_goal  # noqa: E402
 from pode_fsm.contract import load_contract
 
 
-def start(harness, heartbeat_timeout_s=0.0, nav=True, beat_hz=0.0, **fsm_params):
+def start(harness, heartbeat_timeout_s=0.0, nav=True, beat_hz=0.0, mode="NORMAL",
+          **fsm_params):
     from pode_fsm.node import PodeFsmNode
     # 로봇단 교착 처리를 끈 자가 복구를 본다(켠 것은 test_ros_local_yield.py)
     fsm_params.setdefault("local_yield", False)
@@ -26,6 +27,8 @@ def start(harness, heartbeat_timeout_s=0.0, nav=True, beat_hz=0.0, **fsm_params)
         heartbeat_timeout_s=heartbeat_timeout_s, **fsm_params)))
     probe = harness.add(Probe(beat_hz=beat_hz))
     assert probe.ready()
+    if mode:
+        probe.set_mode(mode)
     if nav:
         assert wait_until(lambda: (s := probe.last_state()) is not None
                           and s.state == RobotState.STATE_IDLE, 10.0)
@@ -48,6 +51,7 @@ def test_visible_but_inactive_nav2_keeps_localizing_until_it_is_active(harness):
         local_yield=False)))
     probe = harness.add(Probe())
     assert probe.ready()
+    probe.set_mode()
     fsm = harness.nodes[1]
     assert wait_until(lambda: fsm._follow.ready() and fsm._goals.ready(), 10.0)
     t0 = time.monotonic()
@@ -78,7 +82,7 @@ def test_state_is_published_at_five_hertz_with_the_map_pose(harness):
 
 
 def test_a_fresh_node_reports_locked_unknown_mode_and_a_boot_id(harness):
-    _, probe = start(harness, nav=False)
+    _, probe = start(harness, nav=False, mode=None)
     assert wait_until(lambda: len(probe.states) >= 2, 5.0)
     first, last = probe.states[0][1], probe.last_state()
     assert (last.lock, last.mode, list(last.forced), last.detail) == (True, "UNKNOWN", [], "")
@@ -150,7 +154,7 @@ def test_the_force_service_needs_test_mode_and_the_state_lists_the_keys(harness)
     _, probe = start(harness, nav=False)
     call = _caller(harness)
     req = ForceInput.Request(request_id="f-1", robot_id="pode1", kind="CONDITION",
-                             key="battery", value="20")
+                             key="nav_fail", value="2")
     refused = call(ForceInput, "/pode1/force", req)
     assert (refused.accepted, refused.reason, refused.request_id) == (
         False, "NOT_TEST_MODE", "f-1")
@@ -160,7 +164,7 @@ def test_the_force_service_needs_test_mode_and_the_state_lists_the_keys(harness)
     ok = call(ForceInput, "/pode1/force", req)
     assert (ok.accepted, ok.reason, ok.request_id) == (True, "", "f-2")
     assert wait_until(lambda: (s := probe.last_state()) is not None
-                      and list(s.forced) == ["battery"], 3.0)
+                      and list(s.forced) == ["nav_fail"], 3.0)
 
 
 def test_tf_and_odom_are_taken_by_the_input_node_not_the_main_node(harness):

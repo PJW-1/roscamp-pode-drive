@@ -8,11 +8,12 @@ from dataclasses import dataclass
 from pode_fsm.core import FsmParams, PodeFsm
 from pode_fsm.geometry import Point, Polyline, Pose
 from pode_fsm.local_yield import NO_PRIORITY
-from pode_fsm.nav_goal import MODE_FOLLOW_PATH, MODE_NAV_GOAL, NavGoal
+from pode_fsm.nav_goal import MODE_FOLLOW_PATH, MODE_NAV_GOAL, MODES, NavGoal
 from pode_fsm.order_queue import MODE_RETREAT, OrderGoal, OrderQueue, Seg, segments_problem
 from pode_fsm.records import Move
 from pode_fsm.results import (  # noqa: F401 - 결과 이름은 여기서도 내보낸다
     CANCELED,
+    ESTOP,
     HEARTBEAT_LOST,
     HORIZON_INVALID,
     IDLE,
@@ -44,8 +45,10 @@ class _SegKey:
 # ---- OrderFsm 초기화와 상태, 피드백, 주문 조회 ----
 class OrderFsm(PodeFsm):
     def __init__(self, params: FsmParams, order_params: OrderParams | None = None,
-                 horizon_check: HorizonCheck | None = None, robot_id: str = ""):
+                 horizon_check: HorizonCheck | None = None, robot_id: str = "",
+                 take_nav_fail: Callable[[], bool] = lambda: False):
         super().__init__(params, robot_id)
+        self._take_nav_fail = take_nav_fail  # 시험용 강제 이동 실패가 남았으면 하나 쓰고 True
         self.op = order_params or OrderParams()
         self.horizon_check = horizon_check
         self._q: OrderQueue | None = None
@@ -98,12 +101,37 @@ class OrderFsm(PodeFsm):
         x, y = self._run[0].target[:2]
         return (float(x), float(y))
 
+    # ---- 비상정지: 열린 주문도 ESTOP으로 끝낸다 ----
+    def estop(self, on: bool, now: float) -> list:
+        closed = self._close(ESTOP) if on and not self._estop else []
+        return closed + self._own(super().estop(on, now), now, self._pose)
+
+    # ---- 고장: 열린 주문도 끝낸다 ----
+    def fault(self, on: bool, now: float) -> list:
+        closed = self._close(NAV_ABORTED) if on and not self._fault else []
+        return closed + self._own(super().fault(on, now), now, self._pose)
+
+    # ---- 강제 이동 실패: 새 이동이 출발할 수 있을 때만 세고, 움직이지 않고 끝낸다 ----
+    def _forced_to_fail(self, pose, moves: bool) -> bool:
+        return (moves and pose is not None and self._nav_ready is not False
+                and not self._start_hold and self._take_nav_fail())
+
+    def _fail_new_move(self, goal_id: Hashable, now: float, pose) -> list:
+        return (self._close(CANCELED) + self._own(self._end_active(CANCELED, stop=True), now, pose)
+                + [Finish(goal_id, False, NAV_ABORTED)])
+
     # ---- 이동 요청으로 새 주문 시작과 주문 갱신 이어 붙이기 ----
     def move(self, goal_id: Hashable, now: float, target_id: str, target: Pose,
              path: Sequence[Point], pose: Sequence[float] | None,
              final_goal: bool = True, mode: str = "", order: OrderGoal | None = None,
              priority: int = NO_PRIORITY) -> list:
+        if self._estop:
+            return [Finish(goal_id, False, ESTOP)]
+        if self._fault:
+            return [Finish(goal_id, False, NAV_ABORTED)]
         if order is None or not order.order_id:
+            if self._forced_to_fail(pose, mode in MODES):
+                return self._fail_new_move(goal_id, now, pose)
             return self._close(CANCELED) + self._own(
                 super().move(goal_id, now, target_id, target, path, pose, final_goal, mode,
                              priority), now, pose)
@@ -113,11 +141,13 @@ class OrderFsm(PodeFsm):
             return self._close(CANCELED) + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         if order.update_id > 0:
             return self._update(goal_id, now, order, pose)
-        cmds = self._close(CANCELED)
         if pose is None or segments_problem(order.base) or (order.base
                                                            and order.base[0].seq_id != 1):
-            return (cmds + self._own(self._end_active(CANCELED, stop=True), now, pose)
-                    + [Finish(goal_id, False, NAV_ABORTED)])
+            return self._fail_new_move(goal_id, now, pose)
+        if self._forced_to_fail(pose, any(s.mode in (MODE_FOLLOW_PATH, MODE_NAV_GOAL)
+                                          for s in order.base)):
+            return self._fail_new_move(goal_id, now, pose)
+        cmds = self._close(CANCELED)
         self._q, self._owner = OrderQueue(order), goal_id
         self._orders += 1
         self._check_horizon()
@@ -175,6 +205,9 @@ class OrderFsm(PodeFsm):
 
     def nav_goal_result(self, seq, outcome, now, pose, lost=False) -> list:
         return self._own(super().nav_goal_result(seq, outcome, now, pose, lost), now, pose)
+
+    def plan_result(self, ok, now, pose, own_blocked) -> list:
+        return self._own(super().plan_result(ok, now, pose, own_blocked), now, pose)
 
     def nav_goal_cancel_accepted(self, seq, now) -> list:
         return self._own(super().nav_goal_cancel_accepted(seq, now), now, self._pose)

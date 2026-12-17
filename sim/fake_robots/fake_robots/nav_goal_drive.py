@@ -30,10 +30,18 @@ class NavGoalDrive:
         self.held_at = None  # 보고용 막힘을 켠 자리(world.NavGoalRun과 같은 규칙)
         self.planned_at = -math.inf
         self.has_way = False
+        self.planned = None  # 이번 틱에 길을 짰으면 만들었는지, 안 짰으면 None
         self.no_way_at = t if plan(space, space.static, here, self.target) is None else None
 
-    def update(self, t, motion, others) -> str | None:
+    def again(self, t, here) -> None:
+        """같은 목표를 다시 보냈다: 막힘 시계와 길을 새로 시작한다."""
+        self.mark, self.mark_t = tuple(here), t
+        self.stuck, self.held_at = False, None
+        self.planned_at, self.has_way = -math.inf, False
+
+    def update(self, t, motion, others, no_plan=False) -> str | None:
         """'NAV_ABORTED'면 목표를 끝낸다. 길이 없거나 서 있으면 REPLAN_S마다 다시 짠다."""
+        self.planned = None
         if self.no_way_at is not None:
             return "NAV_ABORTED" if t - self.no_way_at >= ABORT_AFTER_S - 1e-9 else None
         here = (motion.x, motion.y)
@@ -48,11 +56,12 @@ class NavGoalDrive:
             self.held_at = None
         if t - self.mark_t >= GIVE_UP_S - 1e-9:
             return "NAV_ABORTED"
-        stalled = not self.has_way or t - self.mark_t >= REPLAN_S - 1e-9
+        stalled = no_plan or not self.has_way or t - self.mark_t >= REPLAN_S - 1e-9
         if stalled and t - self.planned_at >= REPLAN_S - 1e-9:
             self.planned_at = t
-            way = plan_around(self.space, self.radius, here, self.target, others)
-            self.has_way = way is not None
+            way = None if no_plan else plan_around(self.space, self.radius, here, self.target,
+                                                   others)
+            self.planned = self.has_way = way is not None
             if self.has_way:
                 motion.set_target(*self.target, via=way[1:-1])
             else:

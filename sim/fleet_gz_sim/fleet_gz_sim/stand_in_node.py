@@ -22,7 +22,7 @@ from fake_robots.common import (
 )
 from fleet_core.common.contract import to_ros_qos
 from fleet_interfaces.action import Dock
-from fleet_interfaces.msg import RobotState
+from fleet_interfaces.msg import EStop, RobotState
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import SetParametersResult
@@ -71,6 +71,9 @@ class SimStandIn(Node):
         self.declare_parameter("peer_lane_m", 0.0)
         self.declare_parameter("plan_keep_nodes", False)  # main()이 읽는다
         self.declare_parameter("plan_keep_skip", "")  # 길 유지 노드를 두지 않을 로봇(쉼표)
+        # 비상정지 확인(contract 1.10): 켜면 /safety/estop의 active=false를 받기 전까지 도킹하지 않는다
+        estop_required = bool(self.declare_parameter("estop_required", False).value)
+        self._estop: bool | None = None if estop_required else False  # None은 아직 모름
         if stub:  # 무엇보다 먼저: 격리된 Gazebo 실행 밖에서는 도크를 받지 않는다
             require_dock_stub_allowed(bool(self.get_parameter("use_sim_time").value),
                                       os.environ, rmw=rclpy.get_rmw_implementation_identifier(),
@@ -93,6 +96,9 @@ class SimStandIn(Node):
         self._cmd: dict[str, object] = {}  # 로봇마다 바퀴 명령 발행자(주차 칸 도킹 동안만 낸다)
         qos = to_ros_qos(contract.qos("robot_state"))
         group = ReentrantCallbackGroup()
+        if estop_required:
+            self.create_subscription(EStop, contract.name("estop"), self._on_estop,
+                                     to_ros_qos(contract.qos("estop")), callback_group=group)
         self.dock_servers = []
         for robot in self.get_parameter("robots").value:
             pub = self.create_publisher(RobotState, TRUTH_TOPIC.format(robot=robot), qos)
@@ -116,7 +122,17 @@ class SimStandIn(Node):
             self.create_timer(BATTERY_PERIOD_S, self._publish_batteries)
         robots = self.get_parameter("robots").value
         what = "SIM DOCK STUB and truth" if stub else "truth (dock left to pode_fsm)"
-        self.get_logger().info(f"sim stand-in: {what} for {robots}")
+        self.get_logger().info(f"sim stand-in: {what} for {robots},"
+                               f" estop_required={str(estop_required).lower()}")
+
+    def _on_estop(self, msg: EStop) -> None:
+        if self._estop is not msg.active:
+            self._estop = msg.active
+            self.get_logger().warn(f"ESTOP {'on' if msg.active else 'released'}"
+                                   f" (source {msg.source})")
+
+    def _estopped(self) -> bool:
+        return self._estop is not False
 
     @staticmethod
     def _keep_sim_time(params) -> SetParametersResult:
@@ -164,6 +180,10 @@ class SimStandIn(Node):
             self.get_logger().warn(f"{robot}: no Gazebo time, dock fails")
             handle.abort()
             return Dock.Result(success=False)
+        if self._estopped():
+            self.get_logger().warn(f"{robot}: ESTOP, dock fails")
+            handle.abort()
+            return Dock.Result(success=False)
         station = self._site.stations.get(handle.request.dock_id)
         if station is None:
             plan = park_plan(self._site, handle.request.dock_id)
@@ -190,9 +210,13 @@ class SimStandIn(Node):
         return self._judge(robot, handle, target)
 
     def _stopped(self, robot: str, turn: int, handle, watch: ClockWatch):
-        """취소, 새 목표, Gazebo 시각 멈춤이면 목표를 끝내고 (결과, 까닭). 아니면 None."""
+        """비상정지, 취소, 새 목표, Gazebo 시각 멈춤이면 목표를 끝내고 (결과, 까닭). 아니면 None."""
         with self._lock:
             replaced = self._turn[robot] != turn
+        if self._estopped():
+            self.get_logger().warn(f"{robot}: ESTOP, dock fails")
+            handle.abort()
+            return Dock.Result(success=False), "estop"
         if handle.is_cancel_requested:
             handle.canceled()
             return Dock.Result(success=False), "canceled"
@@ -246,6 +270,8 @@ class SimStandIn(Node):
                     break
                 cmd = Twist()
                 cmd.linear.x, cmd.angular.z = v, w
+                if self._estopped():
+                    continue  # 내기 직전에 다시 본다. 다음 바퀴의 _stopped가 끝낸다
                 pub.publish(cmd)
                 time.sleep(0.02)
         finally:

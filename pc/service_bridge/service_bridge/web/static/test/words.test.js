@@ -23,8 +23,9 @@ test("words: 정상 로봇과 모르는 상태", () => {
 test("words: 작동 방식 말", () => { eq(modeText("NORMAL"), "정상 운영"); eq(modeText("TEST"), "시험 모드"); });
 test("words: central 상태 말 (네 값, 모르는 값은 원래 값)", () => {
   eq(["CONNECTING", "SYNCING", "RUNNING", "LOST"].map(centralText),
-     ["central: 연결 중", "central: 주문판 갱신 중", "central: 실행 중", "central: 연결 안 됨"]);
-  eq(centralText("NEW"), "central: NEW");
+     ["주문 처리: 연결 중", "주문 처리: 주문판 갱신 중", "주문 처리: 실행 중", "주문 처리: 연결 안 됨"]);
+  eq(centralText("NEW"), "주문 처리: NEW");
+  ok(centralText("RUNNING").startsWith("주문 처리: ") && !/central/.test(centralText("RUNNING")));
 });
 test("words: 이름 없는 상품", () => eq(productName({product_id: 3}), "상품 3"));
 test("words: 재고 초과 문구", () => {
@@ -84,7 +85,7 @@ test("words: 알림 코드 말", () => {
   eq(alertCodeText("NEGATIVE_STOCK"), "재고 부족 출고");
   eq(alertCodeText("COMMAND_UNCONFIRMED"), "관리 명령 결과 모름");
   eq(alertCodeText("LOW_STOCK"), "재고 부족 주문 거절");
-  eq(alertCodeText("CENTRAL_RESTART"), "central 재시작");
+  eq(alertCodeText("CENTRAL_RESTART"), "주문 처리 다시 시작");
   eq(alertCodeText("WHATEVER"), "WHATEVER");
   eq(alertCodeText("SWAP_FAILED"), "바구니 교환 실패");
   eq(alertCodeText("RECOGNITION_SHORT"), "인식 부족");
@@ -257,4 +258,12 @@ test("words: 알림 시각", () => {
   eq(alertTimeText(at.toISOString(), new Date(2026, 11, 17, 8, 0, 0)), "12-16 19:24");
   eq(alertTimeText(new Date(2026, 11, 15, 9, 5, 0).toISOString(), new Date(2026, 11, 16, 20, 0, 0)), "12-15 09:05");
   eq(alertTimeText("어제쯤", new Date()), "어제쯤");
+});
+
+test("words: 재고 반출 창 글에 DB 없음", () => {
+  eq(words.OUTBOUND_TEXT.cols[1], "재고");
+  const strs = [];
+  const walk = (v) => { if (typeof v === "string") strs.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
+  walk(words.OUTBOUND_TEXT); walk(words.MARK_MISSING_TEXT);
+  for (const t of strs) ok(!/DB/.test(t), t);
 });
