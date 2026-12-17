@@ -5,21 +5,21 @@ import uuid
 from functools import partial
 
 import pytest
+import service_bridge.core.close as close_mod
 import service_bridge.core.run_mode as run_mode_mod
 from psycopg.types.json import Jsonb
 from service_bridge.core.close import (
     CloseOk,
     CountItem,
     CountsOk,
-    cancel_close,
     close_blockers,
-    confirm_close,
     count_view,
     open_counting,
     record_acks,
     save_counts,
     start_close,
 )
+from service_bridge.core.estop import EStopView, record_estop
 from service_bridge.core.reports import apply_report
 from service_bridge.core.run_mode import read_run_mode
 from service_bridge.core.types import PlaceError, ReportOut
@@ -27,6 +27,8 @@ from service_bridge.tools.trips import insert_trip
 from test_reports import D, E, rep_for, trip_of
 
 set_run_mode = partial(run_mode_mod.set_run_mode, estop=lambda: False)   # 정지가 없는 상태에서
+confirm_close = partial(close_mod.confirm_close, estop=lambda: False)
+cancel_close = partial(close_mod.cancel_close, estop=lambda: False)
 
 
 @pytest.fixture
@@ -787,3 +789,101 @@ def test_release_ack_skips_after_manual_mode_change(conn, admin, seeded):
     set_run_mode(conn, "RUN", admin, _key())
     record_acks(conn, pause_applied=False, run_applied=True)
     assert _acks(conn, started.close_id)[1] is None
+
+
+# ---- 마감 종료의 작업 모드 판정(부록 A 3): 정지 중 · 값 모름 · 마감 중 정지 기록이면 PAUSE ----
+def _ready(conn, admin, seeded) -> int:
+    cid = _counting(conn, admin)
+    _save_all(conn, admin, cid, seeded)
+    return cid
+
+
+def _finish(conn, cid, admin, how, estop):
+    if how == "confirm":
+        return close_mod.confirm_close(conn, cid, admin, _key(), {}, estop=estop)
+    return close_mod.cancel_close(conn, cid, admin, _key(), None, estop=estop)
+
+
+def _end(conn, cid, how):
+    action = "CLOSE_CONFIRM" if how == "confirm" else "CLOSE_CANCEL"
+    p = conn.execute("select payload from admin_action where close_id=%s and action=%s",
+                     (cid, action)).fetchone()[0]
+    acked = conn.execute("select release_acked_at is not null from stock_close where close_id=%s",
+                         (cid,)).fetchone()[0]
+    return (p["run_mode_before"], p["run_mode_after"]), acked
+
+
+def _estop_row(conn, sec):
+    record_estop(conn, EStopView(True, "ADMIN", (sec, 0)))
+
+
+def _release_row(conn, admin, sec):
+    conn.execute("insert into admin_action (account_id, action, request_id, result, payload) values "
+                 "(%s, 'ESTOP_RELEASE', %s, 'SENT', %s)", (admin, _key(), Jsonb({"stamp": {"sec": sec, "nanosec": 0}})))
+
+
+@pytest.mark.parametrize("how", ["confirm", "cancel"])
+@pytest.mark.parametrize("value", [True, None])
+def test_close_finish_pause_by_value(conn, admin, seeded, how, value):
+    cid = _ready(conn, admin, seeded)
+    out = _finish(conn, cid, admin, how, lambda: value)
+    assert out.run_mode == "PAUSE" and read_run_mode(conn) == "PAUSE"
+    assert _end(conn, cid, how) == (("RUN", "PAUSE"), True)
+
+
+@pytest.mark.parametrize("how", ["confirm", "cancel"])
+@pytest.mark.parametrize("case, want", [("before", "RUN"), ("estop_after", "PAUSE"), ("release_after", "PAUSE")])
+def test_close_finish_by_rows(conn, admin, seeded, how, case, want):
+    if case == "before":                                   # 시작 전 기록은 세지 않음
+        _estop_row(conn, 900)
+        _release_row(conn, admin, 900)
+        _set_mode(conn, "RUN")
+    cid = _ready(conn, admin, seeded)
+    if case == "estop_after":
+        _estop_row(conn, 901)                              # ESTOP 줄만
+    if case == "release_after":
+        _release_row(conn, admin, 902)                     # ESTOP_RELEASE 줄만
+    out = _finish(conn, cid, admin, how, lambda: False)
+    assert out.run_mode == want and read_run_mode(conn) == want
+    assert _end(conn, cid, how) == (("RUN", want), want == "PAUSE")
+
+
+@pytest.mark.parametrize("how", ["row", "value"])
+def test_finish_reads_estop_after_lock(conn, conn_factory, admin, seeded, how):
+    cid = _ready(conn, admin, seeded)
+    holder, closer = conn_factory(), conn_factory()
+    flag, out = [False], []
+    with holder.transaction():
+        holder.execute("SELECT 1 FROM run_state WHERE id = 1 FOR UPDATE")
+        t = _run(lambda: close_mod.cancel_close(closer, cid, admin, _key(), None, estop=lambda: flag[0]), out)
+        _wait_lock_waiters(conn, 1)                        # 종료가 run_state를 기다림
+        if how == "row":
+            _estop_row(holder, 903)                        # 기다리는 동안 정지 기록이 커밋됨
+        else:
+            flag[0] = True                                 # 기다리는 동안 메모리 값이 정지로
+    t.join(10)
+    assert not t.is_alive() and out[0].run_mode == "PAUSE"
+
+
+@pytest.mark.parametrize("first", ["finish", "estop"])
+def test_finish_and_estop_record_race(conn, conn_factory, admin, seeded, first):
+    cid = _ready(conn, admin, seeded)
+    holder, closer, rec = conn_factory(), conn_factory(), conn_factory()
+    out_f, out_e = [], []
+    view = EStopView(True, "TABLET", (904, 0))
+    jobs = {"finish": lambda: _run(lambda: close_mod.cancel_close(closer, cid, admin, _key(), None,
+                                                                 estop=lambda: False), out_f),
+            "estop": lambda: _run(lambda: record_estop(rec, view), out_e)}
+    second = "estop" if first == "finish" else "finish"
+    with holder.transaction():
+        holder.execute("SELECT 1 FROM run_state WHERE id = 1 FOR UPDATE")
+        t1 = jobs[first]()
+        _wait_lock_waiters(conn, 1)
+        t2 = jobs[second]()
+        _wait_lock_waiters(conn, 2)
+    t1.join(10)
+    t2.join(10)
+    assert not t1.is_alive() and not t2.is_alive()         # 교착 없음
+    assert read_run_mode(conn) == "PAUSE"                  # 어느 쪽이 먼저든 끝 값은 PAUSE
+    want = "RUN" if first == "finish" else "PAUSE"         # 종료가 먼저면 RUN을 쓰고, 정지 기록이 곧 PAUSE로
+    assert out_f[0].run_mode == want and _end(conn, cid, "cancel") == (("RUN", want), want == "PAUSE")
