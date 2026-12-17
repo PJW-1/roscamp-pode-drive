@@ -1,0 +1,23 @@
+14:42:25
+ 14:42:25 up 44 min,  4 users,  load average: 11.76, 11.06, 6.76
+Mem:            3784        1476        1284          26        1226        2307
+Swap:           1023           0        1023
+한계 110000  최대 클럭 1800000
+throttled=0x80008
+temp_soft_limit=0
+arm_freq=1800
+온도 82776 실제클럭 1775408256 설정클럭 1800000 throttled=0x80008 volt=0.9405V
+온도 82289 실제클럭 1677427712 설정클럭 1800000 throttled=0x80000 volt=0.9460V
+온도 82289 실제클럭 1775408256 설정클럭 1800000 throttled=0x80008 volt=0.9405V
+온도 81802 실제클럭 1775408256 설정클럭 1800000 throttled=0x80008 volt=0.9405V
+온도 82776 실제클럭 1677374976 설정클럭 1800000 throttled=0x80008 volt=0.9189V
+온도 81802 실제클럭 1800457088 설정클럭 1800000 throttled=0x80000 volt=0.9460V
+온도 81802 실제클럭 1800457088 설정클럭 1800000 throttled=0x80000 volt=0.9460V
+온도 82289 실제클럭 1800457088 설정클럭 1800000 throttled=0x80000 volt=0.9460V
+온도 82776 실제클럭 1800457088 설정클럭 1800000 throttled=0x80000 volt=0.9460V
+온도 82289 실제클럭 1775460992 설정클럭 1800000 throttled=0x80008 volt=0.9297V
+cpu 사용 89 % (user 70 sys 19 irq 0 iowait 0)
+cpu0 사용 90 % (user 63 sys 26 irq 0 iowait 0)
+cpu1 사용 89 % (user 72 sys 17 irq 0 iowait 0)
+cpu2 사용 89 % (user 73 sys 16 irq 0 iowait 0)
+cpu3 사용 88 % (user 72 sys 17 irq 0 iowait 0)
