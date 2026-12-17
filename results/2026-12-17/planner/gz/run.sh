@@ -31,7 +31,7 @@ cell() {  # 이름, 장면, 더할 launch 인자, 덮어쓰기 yaml, 판 수, �
     if python3 "$HERE/judge.py" --stop "$6" "$out" "$cfg"; then echo "early stop" | tee -a "$out/EARLY_STOP"; kill -TERM $bench; break; fi
   done
   wait $bench; echo "$1 rc $? $(date -Is)" | tee -a "$GZ_OUT/runs.txt"
-  kill -INT $bag; wait $bag
+  kill -TERM $bag; wait $bag  # 스크립트가 띄운 배경 작업은 SIGINT를 무시한다
   python3 "$HERE/judge.py" "$out" "$cfg" | tee "$out/judge.txt"
 }
 
