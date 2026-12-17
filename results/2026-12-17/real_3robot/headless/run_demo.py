@@ -123,7 +123,7 @@ def run(task):
             "shipped": len({r.order_id for r in w.central.reports if r.status == "SHIPPED"}), "orders": len(plan["orders"]),
             "violations": [f"{v.code} {v.robot} {v.t:.1f} {v.detail}"[:160] for v in w.violations],
             "touch": {k: v for k, v in hits.items() if v}, "min_body_gap": round(gap, 4),
-            "object_gap": {n: round(d, 4) for n, d in near.items()} if objects else {},
+            "object_gap": dict(near) if objects else {},
             "laps": codes["CLEAN_LAP_DONE"], "isolated": [e for e in ev if e[2] == "ROBOT_ISOLATED" or "ISOLATED" in str(e[3])],
             "covered": re.findall(r"covered ([\d.]+)", " ".join(d for *_, c, d in ev if c == "CLEAN_LAP_DONE")),
             "guard_stops": w.guard_stops, "codes": dict(codes), "events": ev}
@@ -144,7 +144,7 @@ def judge(runs):
     for r in runs:
         c, edge = r["codes"], [(k, d) for _, _, k, d in r["events"] if d.startswith("edge ")]
         rows.append(f"| {r['seed']} | {r['orders_t'] or '-'} | {r['laps_t'] or '-'} | {' · '.join(r['covered'])} | {r['min_body_gap']} | "
-                    + (", ".join(f"{n} {d}" for n, d in r["object_gap"].items()) or "-")
+                    + (", ".join(f"{n} {d:.4f}" for n, d in r["object_gap"].items()) or "-")
                     + f" | {c.get('CLEAN_YIELD', 0)} | {c.get('CLEAN_STUCK', 0)} | {c.get('CLEAN_LINE_SKIPPED', 0)} | {c.get('CLEAN_EDGE_LEG_DONE', 0)}/"
                     f"{sum(k == 'CLEAN_LINE_DEFERRED' for k, _ in edge)}/{sum(k == 'CLEAN_LINE_SKIPPED' for k, _ in edge)} | {c.get('CLEAN_AVOID_STOP', 0)} |")
     rows += ["", *(f"- seed {r['seed']} 위반: {v}" for r in runs for v in r["violations"]),
