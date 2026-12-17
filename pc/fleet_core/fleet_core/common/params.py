@@ -27,6 +27,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
                        "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
                        *CLEAN_AVOID_MORE,
+                       "clean_share", "clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m",
                        "eta_profile"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
@@ -181,6 +182,13 @@ class FleetParams:
     clean_wait_run_mode: bool = False
     # 켜면 주문판에 첫 주문이 보이기 전에는 바퀴를 시작하지 않는다
     clean_wait_first_order: bool = False
+    # 켜면 넓은 곳 줄에서 청소 로봇이 앞 띠만 쥐고 운반 로봇은 그 옆으로 지나간다(clean_share). 기본 끔(키 없는 옛 파일도).
+    # 넓은 곳: 줄 다리 모든 점의 빈 폭(벽 · 진열대 · keepout · 공유 아닌 구역까지) >= width.
+    # 앞 띠: 줄 위 band 폭, 지금 자리부터 ahead 길이. 설계 docs/clean_share_design_2026-12-13.md
+    clean_share: bool = False
+    clean_share_width_m: float = 0.45
+    clean_share_band_m: float = 0.20
+    clean_share_ahead_m: float = 0.30
     # IR-40 표: 브리지 Report*·Hello 응답 한도와 재전송 간격(1 → 2 → 4 s, 상한), 동시 요청 상한
     bridge_reply_limit_s: float = 3.0
     bridge_retry_first_s: float = 1.0
@@ -273,6 +281,11 @@ class FleetParams:
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):
             raise ValueError(f"clean_wait_near_m must be a finite number >= 0 (0 = off), got {near!r}")
+        for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m"):
+            value = getattr(self, name)
+            if (isinstance(value, (int, float)) and not isinstance(value, bool)
+                    and not (_finite(value) and value > 0)):
+                raise ValueError(f"{name} must be a finite number above 0, got {value!r}")
         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
         for name in ("clean_hold_check", "clean_base_check"):

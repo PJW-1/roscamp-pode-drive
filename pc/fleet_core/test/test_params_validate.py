@@ -67,6 +67,9 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_avoid_hold", "clean_avoid_sweep",
                                   # 청소 로봇 집 칸 마커 도킹(12-14, 팀 dee75d3b0): 없으면 끔
                                   "clean_home_dock",
+                                  # 넓은 곳 나눠 쓰기(12-13): 없으면 끔
+                                  "clean_share", "clean_share_width_m", "clean_share_band_m",
+                                  "clean_share_ahead_m",
                                   # ETA 프로필 이름(12-11): 없으면 rpp
                                   "eta_profile"})
     assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
