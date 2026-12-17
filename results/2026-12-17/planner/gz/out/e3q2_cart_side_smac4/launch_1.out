@@ -1,0 +1,669 @@
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-17-18-25-06-384331-ane-GP75-Leopard-10SEK-1450029
+[INFO] [launch]: Default logging verbosity is set to INFO
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[INFO] [gz_server-1]: process started with pid [1450133]
+[INFO] [parameter_bridge-2]: process started with pid [1450134]
+[INFO] [robot_state_publisher-3]: process started with pid [1450135]
+[INFO] [create-4]: process started with pid [1450136]
+[INFO] [map_server-5]: process started with pid [1450142]
+[INFO] [map_server-6]: process started with pid [1450143]
+[INFO] [amcl-7]: process started with pid [1450145]
+[INFO] [controller_server-8]: process started with pid [1450146]
+[INFO] [planner_server-9]: process started with pid [1450168]
+[INFO] [behavior_server-10]: process started with pid [1450170]
+[INFO] [bt_navigator-11]: process started with pid [1450175]
+[INFO] [lifecycle_manager-12]: process started with pid [1450185]
+[INFO] [lifecycle_manager-13]: process started with pid [1450186]
+[INFO] [map_server-14]: process started with pid [1450227]
+[INFO] [costmap_filter_info_server-15]: process started with pid [1450232]
+[INFO] [lifecycle_manager-16]: process started with pid [1450235]
+[INFO] [scan_filter-17]: process started with pid [1450270]
+[INFO] [plan_keep-18]: process started with pid [1450272]
+[robot_state_publisher-3] [INFO] [1797499507.551706796] [pode1.robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1797499507.579170655] [pode1.ros_gz_sim]: Waiting messages on topic [/pode1/robot_description].
+[map_server-5] [INFO] [1797499507.633944038] [pode1.map_server]: 
+[map_server-5] 	map_server lifecycle node launched. 
+[map_server-5] 	Waiting on external lifecycle transitions to activate
+[map_server-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-5] [INFO] [1797499507.634053041] [pode1.map_server]: Creating
+[map_server-6] [INFO] [1797499507.647614193] [pode1.map_server_fine]: 
+[map_server-6] 	map_server_fine lifecycle node launched. 
+[map_server-6] 	Waiting on external lifecycle transitions to activate
+[map_server-6] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-6] [INFO] [1797499507.647730119] [pode1.map_server_fine]: Creating
+[costmap_filter_info_server-15] [INFO] [1797499507.681054766] [costmap_filter_info_server]: This is costmap filter info publisher
+[lifecycle_manager-13] [INFO] [1797499507.688890042] [pode1.lifecycle_manager_navigation]: Creating
+[bt_navigator-11] [INFO] [1797499507.699152069] [pode1.bt_navigator]: 
+[bt_navigator-11] 	bt_navigator lifecycle node launched. 
+[bt_navigator-11] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-11] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-8] [INFO] [1797499507.702632434] [pode1.controller_server]: 
+[controller_server-8] 	controller_server lifecycle node launched. 
+[controller_server-8] 	Waiting on external lifecycle transitions to activate
+[controller_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-13] [INFO] [1797499507.714942871] [pode1.lifecycle_manager_navigation]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[controller_server-8] [INFO] [1797499507.717365962] [pode1.controller_server]: Creating controller server
+[bt_navigator-11] [INFO] [1797499507.717914023] [pode1.bt_navigator]: Creating
+[amcl-7] [INFO] [1797499507.741916293] [pode1.amcl]: 
+[amcl-7] 	amcl lifecycle node launched. 
+[amcl-7] 	Waiting on external lifecycle transitions to activate
+[amcl-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-7] [INFO] [1797499507.742822863] [pode1.amcl]: Creating
+[parameter_bridge-2] [INFO] [1797499507.810167322] [gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[lifecycle_manager-16] [INFO] [1797499507.811507068] [pode1.lifecycle_manager_keepout]: Creating
+[lifecycle_manager-12] [INFO] [1797499507.831453168] [pode1.lifecycle_manager_localization]: Creating
+[behavior_server-10] [INFO] [1797499507.842710466] [pode1.behavior_server]: 
+[behavior_server-10] 	behavior_server lifecycle node launched. 
+[behavior_server-10] 	Waiting on external lifecycle transitions to activate
+[behavior_server-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[parameter_bridge-2] [INFO] [1797499507.850821361] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/scan (gz.msgs.LaserScan) -> /model/pode1/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[lifecycle_manager-16] [INFO] [1797499507.856308706] [pode1.lifecycle_manager_keepout]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[map_server-14] [INFO] [1797499507.874721808] [pode1.keepout_mask_server]: 
+[map_server-14] 	keepout_mask_server lifecycle node launched. 
+[map_server-14] 	Waiting on external lifecycle transitions to activate
+[map_server-14] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-14] [INFO] [1797499507.874849530] [pode1.keepout_mask_server]: Creating
+[lifecycle_manager-12] [INFO] [1797499507.880524863] [pode1.lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[planner_server-9] [INFO] [1797499507.883857398] [pode1.planner_server]: 
+[planner_server-9] 	planner_server lifecycle node launched. 
+[planner_server-9] 	Waiting on external lifecycle transitions to activate
+[planner_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-9] [INFO] [1797499507.891463041] [pode1.planner_server]: Creating
+[controller_server-8] [INFO] [1797499507.898363809] [pode1.local_costmap.local_costmap]: 
+[controller_server-8] 	local_costmap lifecycle node launched. 
+[controller_server-8] 	Waiting on external lifecycle transitions to activate
+[controller_server-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-8] [INFO] [1797499507.899365357] [pode1.local_costmap.local_costmap]: Creating Costmap
+[parameter_bridge-2] [INFO] [1797499507.910975875] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/odom (gz.msgs.Odometry) -> /model/pode1/odom (nav_msgs/msg/Odometry)] (Lazy 0)
+[costmap_filter_info_server-15] [INFO] [1797499507.911987146] [pode1.costmap_filter_info_server]: 
+[costmap_filter_info_server-15] 	costmap_filter_info_server lifecycle node launched. 
+[costmap_filter_info_server-15] 	Waiting on external lifecycle transitions to activate
+[costmap_filter_info_server-15] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[parameter_bridge-2] [INFO] [1797499507.925986991] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/tf (gz.msgs.Pose_V) -> /model/pode1/tf (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797499507.950729910] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/joint_states (gz.msgs.Model) -> /model/pode1/joint_states (sensor_msgs/msg/JointState)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797499507.956296797] [gz_bridge]: Creating ROS->GZ Bridge: [/model/pode1/cmd_vel (geometry_msgs/msg/Twist) -> /model/pode1/cmd_vel (gz.msgs.Twist)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797499507.966709242] [gz_bridge]: Creating GZ->ROS Bridge: [/model/pode1/truth (gz.msgs.Odometry) -> /model/pode1/truth (nav_msgs/msg/Odometry)] (Lazy 0)
+[lifecycle_manager-12] [INFO] [1797499507.934589009] [pode1.lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-12] [INFO] [1797499507.934638557] [pode1.lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[planner_server-9] [INFO] [1797499507.953805491] [pode1.global_costmap.global_costmap]: 
+[planner_server-9] 	global_costmap lifecycle node launched. 
+[planner_server-9] 	Waiting on external lifecycle transitions to activate
+[planner_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-9] [INFO] [1797499507.961794082] [pode1.global_costmap.global_costmap]: Creating Costmap
+[create-4] [INFO] [1797499508.214734002] [pode1.ros_gz_sim]: Entity creation successful.
+[INFO] [create-4]: process has finished cleanly [pid 1450136]
+[scan_filter-17] [INFO] [1797499508.450270436] [pode1.scan_filter]: wall_band_m 0.05, strips [(-0.05, 0.785, 0.42, 1.03), (0.5, 0.794, 1.574, 1.03), (1.574, 0.77, 2.03, 1.03), (1.78, 0.395, 2.03, 0.63), (0.604, 0.704, 0.704, 0.844), (1.524, 0.704, 1.624, 0.844), (0.654, 0.314, 0.754, 0.454), (0.964, 0.314, 1.064, 0.454), (1.214, 0.314, 1.314, 0.454), (1.524, 0.314, 1.624, 0.454), (0.19, -0.05, 0.31, 0.05), (0.19, 0.05, 0.31, 0.15), (0.45, -0.05, 0.57, 0.05), (0.45, 0.05, 0.57, 0.15)]
+[lifecycle_manager-16] [INFO] [1797499508.567525190] [pode1.lifecycle_manager_keepout]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-16] [INFO] [1797499508.567556264] [pode1.lifecycle_manager_keepout]: [34m[1mConfiguring keepout_mask_server[0m[0m
+[map_server-14] [INFO] [1797499508.567789095] [pode1.keepout_mask_server]: Configuring
+[map_server-14] [INFO] [1797499508.567837117] [map_io]: Loading yaml file: /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_keepout.yaml
+[map_server-14] [INFO] [1797499508.568057120] [map_io]: resolution: 0.01
+[map_server-14] [INFO] [1797499508.568064642] [map_io]: origin[0]: -0.15
+[map_server-14] [INFO] [1797499508.568067852] [map_io]: origin[1]: -0.15
+[map_server-14] [INFO] [1797499508.568070114] [map_io]: origin[2]: 0
+[map_server-14] [INFO] [1797499508.568072411] [map_io]: free_thresh: 0.25
+[map_server-14] [INFO] [1797499508.568074678] [map_io]: occupied_thresh: 0.65
+[map_server-14] [INFO] [1797499508.568077480] [map_io]: mode: trinary
+[map_server-14] [INFO] [1797499508.568080354] [map_io]: negate: 0
+[map_server-14] [INFO] [1797499508.568204215] [map_io]: Loading image_file: /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_keepout.pgm
+[map_server-14] [INFO] [1797499508.568785621] [map_io]: Read map /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_keepout.pgm: 228 X 128 map @ 0.01 m/cell
+[lifecycle_manager-16] [INFO] [1797499508.576059836] [pode1.lifecycle_manager_keepout]: [34m[1mConfiguring costmap_filter_info_server[0m[0m
+[costmap_filter_info_server-15] [INFO] [1797499508.576337364] [pode1.costmap_filter_info_server]: Configuring
+[lifecycle_manager-16] [INFO] [1797499508.584589733] [pode1.lifecycle_manager_keepout]: [34m[1mActivating keepout_mask_server[0m[0m
+[map_server-14] [INFO] [1797499508.584751743] [pode1.keepout_mask_server]: Activating
+[map_server-14] [INFO] [1797499508.584855781] [pode1.keepout_mask_server]: Creating bond (keepout_mask_server) to lifecycle manager.
+[map_server-5] [INFO] [1797499508.643717554] [pode1.map_server]: Configuring
+[map_server-5] [INFO] [1797499508.643773560] [map_io]: Loading yaml file: /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_a1.yaml
+[map_server-5] [INFO] [1797499508.644046389] [map_io]: resolution: 0.01
+[map_server-5] [INFO] [1797499508.644130911] [map_io]: origin[0]: -0.15
+[map_server-5] [INFO] [1797499508.644136841] [map_io]: origin[1]: -0.15
+[map_server-5] [INFO] [1797499508.644140881] [map_io]: origin[2]: 0
+[map_server-5] [INFO] [1797499508.644144692] [map_io]: free_thresh: 0.25
+[map_server-5] [INFO] [1797499508.644148427] [map_io]: occupied_thresh: 0.65
+[map_server-5] [INFO] [1797499508.644153428] [map_io]: mode: trinary
+[map_server-5] [INFO] [1797499508.644158025] [map_io]: negate: 0
+[map_server-5] [INFO] [1797499508.644307642] [map_io]: Loading image_file: /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_a1.pgm
+[map_server-5] [INFO] [1797499508.645051720] [map_io]: Read map /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_a1.pgm: 228 X 128 map @ 0.01 m/cell
+[lifecycle_manager-12] [INFO] [1797499508.652696995] [pode1.lifecycle_manager_localization]: [34m[1mConfiguring map_server_fine[0m[0m
+[map_server-6] [INFO] [1797499508.652917439] [pode1.map_server_fine]: Configuring
+[map_server-6] [INFO] [1797499508.652988388] [map_io]: Loading yaml file: /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_fine.yaml
+[map_server-6] [INFO] [1797499508.653208264] [map_io]: resolution: 0.01
+[map_server-6] [INFO] [1797499508.653216447] [map_io]: origin[0]: -0.15
+[map_server-6] [INFO] [1797499508.653219866] [map_io]: origin[1]: -0.15
+[map_server-6] [INFO] [1797499508.653222346] [map_io]: origin[2]: 0
+[map_server-6] [INFO] [1797499508.653224716] [map_io]: free_thresh: 0.25
+[map_server-6] [INFO] [1797499508.653226911] [map_io]: occupied_thresh: 0.65
+[map_server-6] [INFO] [1797499508.653229931] [map_io]: mode: trinary
+[map_server-6] [INFO] [1797499508.653232678] [map_io]: negate: 0
+[map_server-6] [INFO] [1797499508.653367221] [map_io]: Loading image_file: /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_fine.pgm
+[map_server-6] [INFO] [1797499508.654077159] [map_io]: Read map /home/ane/ros2camp/build_planner1217/install/fleet_gz_sim/share/fleet_gz_sim/maps/arena_v7_fine.pgm: 228 X 128 map @ 0.01 m/cell
+[lifecycle_manager-12] [INFO] [1797499508.666425158] [pode1.lifecycle_manager_localization]: [34m[1mConfiguring amcl[0m[0m
+[amcl-7] [INFO] [1797499508.666655883] [pode1.amcl]: Configuring
+[amcl-7] [INFO] [1797499508.666730964] [pode1.amcl]: initTransforms
+[amcl-7] [INFO] [1797499508.675236193] [pode1.amcl]: initPubSub
+[amcl-7] [INFO] [1797499508.684224236] [pode1.amcl]: Subscribed to map topic.
+[lifecycle_manager-12] [INFO] [1797499508.688743884] [pode1.lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-5] [INFO] [1797499508.688913143] [pode1.map_server]: Activating
+[map_server-5] [INFO] [1797499508.689086855] [pode1.map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-16] [INFO] [1797499508.689215536] [pode1.lifecycle_manager_keepout]: Server keepout_mask_server connected with bond.
+[lifecycle_manager-16] [INFO] [1797499508.689241991] [pode1.lifecycle_manager_keepout]: [34m[1mActivating costmap_filter_info_server[0m[0m
+[costmap_filter_info_server-15] [INFO] [1797499508.689433527] [pode1.costmap_filter_info_server]: Activating
+[costmap_filter_info_server-15] [INFO] [1797499508.689520355] [pode1.costmap_filter_info_server]: Creating bond (costmap_filter_info_server) to lifecycle manager.
+[lifecycle_manager-12] [INFO] [1797499508.794414279] [pode1.lifecycle_manager_localization]: Server map_server connected with bond.
+[lifecycle_manager-12] [INFO] [1797499508.794449168] [pode1.lifecycle_manager_localization]: [34m[1mActivating map_server_fine[0m[0m
+[lifecycle_manager-16] [INFO] [1797499508.794426511] [pode1.lifecycle_manager_keepout]: Server costmap_filter_info_server connected with bond.
+[lifecycle_manager-16] [INFO] [1797499508.794458955] [pode1.lifecycle_manager_keepout]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-16] [INFO] [1797499508.794468370] [pode1.lifecycle_manager_keepout]: [34m[1mCreating bond timer...[0m[0m
+[map_server-6] [INFO] [1797499508.794706236] [pode1.map_server_fine]: Activating
+[map_server-6] [INFO] [1797499508.794871160] [pode1.map_server_fine]: Creating bond (map_server_fine) to lifecycle manager.
+[amcl-7] [INFO] [1797499508.795040804] [pode1.amcl]: Received a 228 X 128 map @ 0.010 m/pix
+[lifecycle_manager-12] [INFO] [1797499508.899262188] [pode1.lifecycle_manager_localization]: Server map_server_fine connected with bond.
+[lifecycle_manager-12] [INFO] [1797499508.899293038] [pode1.lifecycle_manager_localization]: [34m[1mActivating amcl[0m[0m
+[amcl-7] [INFO] [1797499508.899516847] [pode1.amcl]: Activating
+[amcl-7] [INFO] [1797499508.899542216] [pode1.amcl]: initialPoseReceived
+[amcl-7] [INFO] [1797499508.899593715] [pode1.amcl]: Setting pose (0.000000): 0.410 0.640 1.612
+[amcl-7] [INFO] [1797499508.900002791] [pode1.amcl]: Creating bond (amcl) to lifecycle manager.
+[plan_keep-18] [INFO] [1797499508.989503531] [pode1.plan_keep]: compute_path_keep -> compute_path_to_pose, keep the route: True, time conditions: Timing(hold_s=2.0, return_s=10.0, memory_s=20.0, memory_m=0.1)
+[lifecycle_manager-12] [INFO] [1797499509.004782400] [pode1.lifecycle_manager_localization]: Server amcl connected with bond.
+[lifecycle_manager-12] [INFO] [1797499509.004813573] [pode1.lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-12] [INFO] [1797499509.004823149] [pode1.lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[gz_server-1] [1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="pode"]/link[@name="base_footprint"]/sensor[@name="gpu_lidar"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[gz_server-1] libEGL warning: pci id for fd 76: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 78: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 76: 10de:1f15, driver (null)
+[gz_server-1] 
+[gz_server-1] pci id for fd 77: 10de:1f15, driver (null)
+[gz_server-1] pci id for fd 78: 10de:1f15, driver (null)
+[gz_server-1] libEGL warning: egl: failed to create dri2 screen
+[gz_server-1] libEGL warning: pci id for fd 76: 10de:1f15, driver (null)
+[gz_server-1] 
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 3.0 s, starting /pode1/lifecycle_manager_navigation
+[lifecycle_manager-13] [INFO] [1797499511.280915336] [pode1.lifecycle_manager_navigation]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-13] [INFO] [1797499511.280962499] [pode1.lifecycle_manager_navigation]: [34m[1mConfiguring controller_server[0m[0m
+[controller_server-8] [INFO] [1797499511.281385033] [pode1.controller_server]: Configuring controller interface
+[controller_server-8] [INFO] [1797499511.281409287] [pode1.controller_server]: getting progress checker plugins..
+[controller_server-8] [INFO] [1797499511.282962298] [pode1.controller_server]: getting goal checker plugins..
+[controller_server-8] [INFO] [1797499511.283018501] [pode1.controller_server]: Controller frequency set to 20.0000Hz
+[controller_server-8] [INFO] [1797499511.283072752] [pode1.local_costmap.local_costmap]: Configuring
+[controller_server-8] [INFO] [1797499511.338096238] [pode1.local_costmap.local_costmap]: Using plugin "obstacle_layer"
+[controller_server-8] [INFO] [1797499511.347555329] [pode1.local_costmap.local_costmap]: Subscribed to Topics: scan
+[controller_server-8] [INFO] [1797499511.356750192] [pode1.local_costmap.local_costmap]: Initialized plugin "obstacle_layer"
+[controller_server-8] [INFO] [1797499511.356786787] [pode1.local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-8] [INFO] [1797499511.357558974] [pode1.local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[controller_server-8] [INFO] [1797499511.396262017] [pode1.controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[controller_server-8] [INFO] [1797499511.396538964] [pode1.controller_server]: Controller Server has progress_checker  progress checkers available.
+[controller_server-8] [INFO] [1797499511.397263583] [pode1.controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-8] [INFO] [1797499511.397665426] [pode1.controller_server]: Created goal checker : retreat_goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-8] [INFO] [1797499511.397936513] [pode1.controller_server]: Created goal checker : free_heading_goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-8] [INFO] [1797499511.398102827] [pode1.controller_server]: Controller Server has general_goal_checker retreat_goal_checker free_heading_goal_checker  goal checkers available.
+[controller_server-8] [INFO] [1797499511.399795534] [pode1.controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499511.405620615] [pode1.controller_server]: Created controller : FollowPathThrough of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499511.411380259] [pode1.controller_server]: Created controller : FollowPathReverse of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499511.417148110] [pode1.controller_server]: Created controller : FollowPathGoal of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499511.430148368] [pode1.controller_server]: Created controller : FollowPathMPPI_G_settle_A3_e_f_g of type nav2_rotation_shim_controller::RotationShimController
+[amcl-7] [INFO] [1797499511.437275871] [pode1.amcl]: createLaserObject
+[controller_server-8] [INFO] [1797499511.443352656] [pode1.controller_server]: Created internal controller for rotation shimming: FollowPathMPPI_G_settle_A3_e_f_g of type pode_timing_shim::TimingShim
+[controller_server-8] [INFO] [1797499511.466300198] [pode1.controller_server]: Controller period is equal to model dt. Control sequence shifting is ON
+[controller_server-8] [INFO] [1797499511.470282067] [pode1.controller_server]: ConstraintCritic instantiated with 1 power and 4.000000 weight.
+[controller_server-8] [INFO] [1797499511.470327937] [pode1.controller_server]: Critic loaded : mppi::critics::ConstraintCritic
+[controller_server-8] [INFO] [1797499511.471323272] [pode1.controller_server]: InflationCostCritic instantiated with 1 power and 300.000000 / 0.003937 weights. Critic will collision check based on footprint cost.
+[controller_server-8] [INFO] [1797499511.471348604] [pode1.controller_server]: Critic loaded : mppi::critics::CostCritic
+[controller_server-8] [INFO] [1797499511.471774897] [pode1.controller_server]: GoalCritic instantiated with 1 power and 5.000000 weight.
+[controller_server-8] [INFO] [1797499511.471792181] [pode1.controller_server]: Critic loaded : mppi::critics::GoalCritic
+[controller_server-8] [INFO] [1797499511.472812595] [pode1.controller_server]: GoalAngleCritic instantiated with 1 power, 3.000000 weight, 0.250000 angular threshold and symmetric_yaw_tolerance disabled
+[controller_server-8] [INFO] [1797499511.472843315] [pode1.controller_server]: Critic loaded : mppi::critics::GoalAngleCritic
+[controller_server-8] [INFO] [1797499511.474318574] [pode1.controller_server]: ReferenceTrajectoryCritic instantiated with 1 power and 14.000000 weight
+[controller_server-8] [INFO] [1797499511.474350124] [pode1.controller_server]: Critic loaded : mppi::critics::PathAlignCritic
+[controller_server-8] [INFO] [1797499511.475100504] [pode1.controller_server]: Critic loaded : mppi::critics::PathFollowCritic
+[controller_server-8] [INFO] [1797499511.475776507] [pode1.controller_server]: PathAngleCritic instantiated with 1 power and 2.000000 weight. Mode set to: Forward Preference
+[controller_server-8] [INFO] [1797499511.475800290] [pode1.controller_server]: Critic loaded : mppi::critics::PathAngleCritic
+[controller_server-8] [INFO] [1797499511.476227721] [pode1.controller_server]: PreferForwardCritic instantiated with 1 power and 5.000000 weight.
+[controller_server-8] [INFO] [1797499511.476243970] [pode1.controller_server]: Critic loaded : mppi::critics::PreferForwardCritic
+[controller_server-8] [INFO] [1797499511.478636725] [pode1.controller_server]: Optimizer reset
+[controller_server-8] [INFO] [1797499511.485481641] [MPPIController]: Configured MPPI Controller: FollowPathMPPI_G_settle_A3_e_f_g
+[controller_server-8] [INFO] [1797499511.489327884] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: delay compensation for nav2_mppi_controller::MPPIController on (d 0.055 s, tau 0.065 s, stamp age on max 0.100 s, cmd cmd_vel, hold 0.200 s, history 1.00 s)
+[controller_server-8] [INFO] [1797499511.489369378] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: handoff settle on (|w| < 0.30 rad/s, max 0.40 s, decel 2.00 rad/s^2, gap 0.075 s, dt 0.050 s)
+[controller_server-8] [INFO] [1797499511.489378099] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: arrive stage on (goal within 0.15 m, v 0.08~0.12 m/s, scale 0.10 m, rotate over 0.70 rad at 1.00 rad/s, w max 1.00 rad/s, accel 3.20 rad/s^2, check 0.50 s)
+[controller_server-8] [INFO] [1797499511.491074879] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: timing pode_delay_comp::DelayCompShim (summary every 10.0 s at warn, slow 50.0 ms)
+[controller_server-8] [INFO] [1797499511.491121849] [pode1.controller_server]: Controller Server has FollowPath FollowPathThrough FollowPathReverse FollowPathGoal FollowPathMPPI_G_settle_A3_e_f_g  controllers available.
+[lifecycle_manager-13] [INFO] [1797499511.502941116] [pode1.lifecycle_manager_navigation]: [34m[1mConfiguring planner_server[0m[0m
+[planner_server-9] [INFO] [1797499511.503706793] [pode1.planner_server]: Configuring
+[planner_server-9] [INFO] [1797499511.503738460] [pode1.global_costmap.global_costmap]: Configuring
+[scan_filter-17] [INFO] [1797499511.522226490] [pode1.scan_filter]: map 228x128 at 0.009999999776482582 m
+[planner_server-9] [INFO] [1797499511.533444983] [pode1.global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-9] [INFO] [1797499511.539505671] [pode1.global_costmap.global_costmap]: Subscribing to the map topic (/pode1/map) with transient local durability
+[planner_server-9] [INFO] [1797499511.543761869] [pode1.global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-9] [INFO] [1797499511.543814679] [pode1.global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[planner_server-9] [INFO] [1797499511.545142314] [pode1.global_costmap.global_costmap]: Subscribed to Topics: scan
+[planner_server-9] [INFO] [1797499511.554864876] [pode1.global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[planner_server-9] [INFO] [1797499511.554903716] [pode1.global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-9] [INFO] [1797499511.559069051] [pode1.global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-9] [INFO] [1797499511.559103785] [pode1.global_costmap.global_costmap]: Using costmap filter "keepout_filter"
+[planner_server-9] [INFO] [1797499511.569334807] [pode1.global_costmap.global_costmap]: Initialized costmap filter "keepout_filter"
+[planner_server-9] [INFO] [1797499511.622809809] [pode1.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 228 X 128 at 0.010000 m/pix
+[scan_filter-17] [WARN] [1797499511.630474315] [pode1.scan_filter]: no TF map <- rplidar_link: Lookup would require extrapolation into the past.  Requested time 0.280000 but the earliest data is at time 1.100000, when looking up transform from frame [rplidar_link] to frame [map]
+[planner_server-9] [INFO] [1797499511.632375269] [pode1.planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlanner2D
+[planner_server-9] [INFO] [1797499511.632420149] [pode1.planner_server]: Configuring GridBased of type SmacPlanner2D
+[planner_server-9] [INFO] [1797499511.638277620] [pode1.planner_server]: Configured plugin GridBased of type SmacPlanner2D with tolerance 0.05, maximum iterations 1000000, max on approach iterations 1000, and allowing unknown traversal.
+[planner_server-9] [INFO] [1797499511.638321491] [pode1.planner_server]: Planner Server has GridBased  planners available.
+[lifecycle_manager-13] [INFO] [1797499511.670762580] [pode1.lifecycle_manager_navigation]: [34m[1mConfiguring behavior_server[0m[0m
+[behavior_server-10] [INFO] [1797499511.671099404] [pode1.behavior_server]: Configuring
+[behavior_server-10] [INFO] [1797499511.686765977] [pode1.behavior_server]: Creating behavior plugin backup of type nav2_behaviors::BackUp
+[behavior_server-10] [INFO] [1797499511.688178669] [pode1.behavior_server]: Creating behavior plugin wait of type nav2_behaviors::Wait
+[behavior_server-10] [INFO] [1797499511.700977006] [pode1.behavior_server]: Configuring backup
+[behavior_server-10] [INFO] [1797499511.719360178] [pode1.behavior_server]: Configuring wait
+[lifecycle_manager-13] [INFO] [1797499511.732253723] [pode1.lifecycle_manager_navigation]: [34m[1mConfiguring bt_navigator[0m[0m
+[bt_navigator-11] [INFO] [1797499511.732923972] [pode1.bt_navigator]: Configuring
+[bt_navigator-11] [INFO] [1797499511.769858714] [pode1.bt_navigator]: Creating navigator id navigate_to_pose of type nav2_bt_navigator::NavigateToPoseNavigator
+[lifecycle_manager-13] [INFO] [1797499511.959483224] [pode1.lifecycle_manager_navigation]: [34m[1mActivating controller_server[0m[0m
+[controller_server-8] [INFO] [1797499511.961453249] [pode1.controller_server]: Activating
+[controller_server-8] [INFO] [1797499511.961502112] [pode1.local_costmap.local_costmap]: Activating
+[controller_server-8] [INFO] [1797499511.961513719] [pode1.local_costmap.local_costmap]: Checking transform
+[controller_server-8] [INFO] [1797499511.961656224] [pode1.local_costmap.local_costmap]: start
+[controller_server-8] [INFO] [1797499512.217015866] [pode1.controller_server]: Activating controller: FollowPathGoal of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499512.217055947] [pode1.controller_server]: Activating controller: FollowPathMPPI_G_settle_A3_e_f_g of type nav2_rotation_shim_controller::RotationShimController
+[controller_server-8] [WARN] [1797499512.217114502] [pode1.controller_server]: Parameter controller_server.verbose not found
+[controller_server-8] [INFO] [1797499512.218348819] [pode1.controller_server]: Optimizer reset
+[controller_server-8] [INFO] [1797499512.218675370] [MPPIController]: Activated MPPI Controller: FollowPathMPPI_G_settle_A3_e_f_g
+[controller_server-8] [INFO] [1797499512.218723342] [pode1.controller_server]: Activating controller: FollowPathReverse of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499512.218742282] [pode1.controller_server]: Activating controller: FollowPathThrough of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499512.218749411] [pode1.controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499512.218766077] [pode1.controller_server]: Creating bond (controller_server) to lifecycle manager.
+[lifecycle_manager-13] [INFO] [1797499512.339431238] [pode1.lifecycle_manager_navigation]: Server controller_server connected with bond.
+[lifecycle_manager-13] [INFO] [1797499512.339475301] [pode1.lifecycle_manager_navigation]: [34m[1mActivating planner_server[0m[0m
+[planner_server-9] [INFO] [1797499512.339874515] [pode1.planner_server]: Activating
+[planner_server-9] [INFO] [1797499512.339912137] [pode1.global_costmap.global_costmap]: Activating
+[planner_server-9] [INFO] [1797499512.339923003] [pode1.global_costmap.global_costmap]: Checking transform
+[planner_server-9] [INFO] [1797499512.339998484] [pode1.global_costmap.global_costmap]: Timed out waiting for transform from base_footprint to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 0.960000 but the earliest data is at time 1.200000, when looking up transform from frame [base_footprint] to frame [map]
+[planner_server-9] [INFO] [1797499512.840117185] [pode1.global_costmap.global_costmap]: start
+[planner_server-9] [INFO] [1797499512.841133242] [pode1.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode1/costmap_filter_info" topic for filter info...
+[planner_server-9] [INFO] [1797499512.863168338] [pode1.global_costmap.global_costmap]: KeepoutFilter: Received filter info from /pode1/costmap_filter_info topic.
+[planner_server-9] [INFO] [1797499512.863203482] [pode1.global_costmap.global_costmap]: KeepoutFilter: Subscribing to "/pode1/keepout_filter_mask" topic for filter mask...
+[planner_server-9] [INFO] [1797499512.875220543] [pode1.global_costmap.global_costmap]: KeepoutFilter: Received filter mask from /pode1/keepout_filter_mask topic.
+[planner_server-9] [INFO] [1797499513.855752478] [pode1.planner_server]: Activating plugin GridBased of type SmacPlanner2D
+[planner_server-9] [INFO] [1797499513.857781860] [pode1.planner_server]: Creating bond (planner_server) to lifecycle manager.
+[lifecycle_manager-13] [INFO] [1797499513.966689179] [pode1.lifecycle_manager_navigation]: Server planner_server connected with bond.
+[lifecycle_manager-13] [INFO] [1797499513.966736340] [pode1.lifecycle_manager_navigation]: [34m[1mActivating behavior_server[0m[0m
+[behavior_server-10] [INFO] [1797499513.967223634] [pode1.behavior_server]: Activating
+[behavior_server-10] [INFO] [1797499513.967243437] [pode1.behavior_server]: Activating backup
+[behavior_server-10] [INFO] [1797499513.967251957] [pode1.behavior_server]: Activating wait
+[behavior_server-10] [INFO] [1797499513.967261153] [pode1.behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-13] [INFO] [1797499514.075529055] [pode1.lifecycle_manager_navigation]: Server behavior_server connected with bond.
+[lifecycle_manager-13] [INFO] [1797499514.075573774] [pode1.lifecycle_manager_navigation]: [34m[1mActivating bt_navigator[0m[0m
+[bt_navigator-11] [INFO] [1797499514.076573948] [pode1.bt_navigator]: Activating
+[bt_navigator-11] [INFO] [1797499514.145979901] [pode1.bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[lifecycle_manager-13] [INFO] [1797499514.252182993] [pode1.lifecycle_manager_navigation]: Server bt_navigator connected with bond.
+[lifecycle_manager-13] [INFO] [1797499514.252231599] [pode1.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-13] [INFO] [1797499514.252246482] [pode1.lifecycle_manager_navigation]: [34m[1mCreating bond timer...[0m[0m
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[amcl-7] [INFO] [1797499526.199853059] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499526.199949661] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 14.528000 but the latest data is at time 14.520000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499526.199967696] [pode1.amcl]: Setting pose (14.528000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499527.204548347] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499527.204627585] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 15.532000 but the latest data is at time 15.520000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499527.204645340] [pode1.amcl]: Setting pose (15.532000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499528.214157627] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499528.214228001] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 16.536000 but the latest data is at time 16.520000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499528.214242516] [pode1.amcl]: Setting pose (16.536000): 0.640 0.240 1.571
+[bt_navigator-11] [INFO] [1797499529.713197876] [pode1.bt_navigator]: Begin navigating from current location (0.64, 0.24) to (1.66, 0.15)
+[controller_server-8] [INFO] [1797499529.744125276] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [WARN] [1797499529.744167797] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[parameter_bridge-2] [INFO] [1797499529.765946762] [gz_bridge]: Passing message from ROS geometry_msgs/msg/Twist to Gazebo gz.msgs.Twist (showing msg only once per type)
+[controller_server-8] [INFO] [1797499530.844320570] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499531.898031134] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499531.957680095] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=2.96 p95=2.96 max=2.96 over_slow=0 window_s=19.7 slow_ms=50.0 total_n=1
+[controller_server-8] [INFO] [1797499532.895107103] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499533.944329022] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499534.994318506] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499536.044327114] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499537.044323375] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499538.094315172] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499539.144320095] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499540.194404037] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499541.244322127] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499541.344601153] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499541.345856370] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499541.374074314] [pode1.bt_navigator]: Goal succeeded
+[bt_navigator-11] [INFO] [1797499543.388726371] [pode1.bt_navigator]: Begin navigating from current location (1.60, 0.15) to (0.64, 0.24)
+[controller_server-8] [INFO] [1797499543.419458478] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499544.519610867] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499545.519624938] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499546.422117980] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=188 p50=1.83 p95=2.98 max=6.84 over_slow=0 window_s=14.5 slow_ms=50.0 total_n=189
+[controller_server-8] [INFO] [1797499546.569617766] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499547.669615663] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499548.669613228] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499549.719622673] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499550.769615970] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499551.819945377] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499552.869617580] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499553.869638904] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499554.919620960] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499555.970368269] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499556.819638805] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499556.820467983] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499556.849049548] [pode1.bt_navigator]: Goal succeeded
+[amcl-7] [INFO] [1797499558.858506855] [pode1.amcl]: initialPoseReceived
+[amcl-7] [INFO] [1797499558.858540982] [pode1.amcl]: Setting pose (47.020000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499559.863096162] [pode1.amcl]: initialPoseReceived
+[amcl-7] [INFO] [1797499559.863136489] [pode1.amcl]: Setting pose (48.020000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499560.868640892] [pode1.amcl]: initialPoseReceived
+[amcl-7] [INFO] [1797499560.868676786] [pode1.amcl]: Setting pose (49.020000): 0.640 0.240 1.571
+[bt_navigator-11] [INFO] [1797499562.377155160] [pode1.bt_navigator]: Begin navigating from current location (0.64, 0.24) to (1.66, 0.15)
+[controller_server-8] [INFO] [1797499562.408354773] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499563.508565023] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499564.558501911] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499564.571112620] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=181 p50=1.93 p95=3.30 max=6.92 over_slow=0 window_s=18.1 slow_ms=50.0 total_n=370
+[controller_server-8] [INFO] [1797499565.608525461] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499566.658463674] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499567.708499089] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499568.758506936] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499569.808499709] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499570.858524774] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499571.858503696] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499572.908507067] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499573.958517637] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499574.658542386] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499574.659450273] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499574.688010435] [pode1.bt_navigator]: Goal succeeded
+[bt_navigator-11] [INFO] [1797499576.683870930] [pode1.bt_navigator]: Begin navigating from current location (1.59, 0.17) to (0.64, 0.24)
+[controller_server-8] [INFO] [1797499576.724381538] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499577.774502068] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499578.824525567] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499579.737906357] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=194 p50=1.65 p95=3.27 max=6.49 over_slow=0 window_s=15.2 slow_ms=50.0 total_n=564
+[controller_server-8] [INFO] [1797499579.874501134] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499580.924503832] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499581.974505668] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499583.024509880] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499584.074505604] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499585.124501791] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499586.124516838] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499587.174503474] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499588.224504434] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499589.274514952] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499590.274501375] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499590.675898865] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=175 p50=1.58 p95=2.31 max=3.36 over_slow=0 window_s=10.9 slow_ms=50.0 total_n=739
+[controller_server-8] [INFO] [1797499591.324506684] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499592.374507680] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499592.374630896] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499592.375551087] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499592.414110915] [pode1.bt_navigator]: Goal succeeded
+[amcl-7] [INFO] [1797499594.423316439] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499594.423393627] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 82.472000 but the latest data is at time 82.460000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499594.423406485] [pode1.amcl]: Setting pose (82.472000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499595.428069430] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499595.428149336] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 83.476000 but the latest data is at time 83.460000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499595.428162788] [pode1.amcl]: Setting pose (83.476000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499596.428078027] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499596.428165511] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 84.476000 but the latest data is at time 84.460000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499596.428183474] [pode1.amcl]: Setting pose (84.476000): 0.640 0.240 1.571
+[bt_navigator-11] [INFO] [1797499597.926269215] [pode1.bt_navigator]: Begin navigating from current location (0.64, 0.24) to (1.66, 0.15)
+[controller_server-8] [INFO] [1797499597.956734115] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499599.056857587] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499600.056856230] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499600.708759918] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=21 p50=1.69 p95=2.83 max=3.36 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=760
+[controller_server-8] [INFO] [1797499601.106855534] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499602.156859752] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499603.206857825] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499604.256858893] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499605.306878482] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499606.356856847] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499607.406898600] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499608.406885576] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499609.456865510] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499610.506857761] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499610.758778699] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=193 p50=1.72 p95=2.93 max=4.25 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=953
+[controller_server-8] [INFO] [1797499611.557039474] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499611.557182251] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499611.558150675] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499611.596602637] [pode1.bt_navigator]: Goal succeeded
+[bt_navigator-11] [INFO] [1797499613.597563745] [pode1.bt_navigator]: Begin navigating from current location (1.60, 0.16) to (0.64, 0.24)
+[controller_server-8] [INFO] [1797499613.628131074] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499614.678265231] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499615.728254829] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499616.778266659] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499617.828281589] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499618.828262981] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499619.878257276] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499620.780059720] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=90 p50=1.47 p95=2.42 max=5.34 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=1043
+[controller_server-8] [INFO] [1797499620.928256008] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499621.928255233] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499622.978261732] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499624.028257321] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499625.028257362] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499626.078263002] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499626.531550784] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499626.532649680] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499626.557765470] [pode1.bt_navigator]: Goal succeeded
+[amcl-7] [INFO] [1797499628.564225440] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499628.564319281] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 116.576000 but the latest data is at time 116.560000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499628.564336658] [pode1.amcl]: Setting pose (116.576000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499629.562218272] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499629.562289932] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 117.576000 but the latest data is at time 117.560000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499629.562303678] [pode1.amcl]: Setting pose (117.576000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499630.561519580] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499630.561607509] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 118.576000 but the latest data is at time 118.560000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499630.561623296] [pode1.amcl]: Setting pose (118.576000): 0.640 0.240 1.571
+[bt_navigator-11] [INFO] [1797499632.066854037] [pode1.bt_navigator]: Begin navigating from current location (0.64, 0.24) to (1.66, 0.15)
+[controller_server-8] [INFO] [1797499632.097451261] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499633.147613513] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499634.197593285] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499634.461651541] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=98 p50=1.53 p95=2.29 max=3.55 over_slow=0 window_s=13.7 slow_ms=50.0 total_n=1141
+[controller_server-8] [INFO] [1797499635.247601625] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499636.247599809] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499637.297630498] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499638.347597983] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499639.397599838] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499640.447603594] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499641.447617363] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499642.497597404] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499643.497614710] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499644.447681319] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499644.448858717] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499644.477164295] [pode1.bt_navigator]: Goal succeeded
+[bt_navigator-11] [INFO] [1797499646.484361213] [pode1.bt_navigator]: Begin navigating from current location (1.59, 0.16) to (0.64, 0.24)
+[controller_server-8] [INFO] [1797499646.515017430] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499647.565145990] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499648.615150463] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499649.577208929] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=193 p50=1.67 p95=3.61 max=5.70 over_slow=0 window_s=15.1 slow_ms=50.0 total_n=1334
+[controller_server-8] [INFO] [1797499649.665140322] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499650.665137627] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499651.715142772] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499652.765147312] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499653.815142370] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499654.815141696] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499655.865141521] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499656.915369690] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499657.965171185] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499658.965138766] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499659.265161838] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499659.266046445] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499659.294604340] [pode1.bt_navigator]: Goal succeeded
+[amcl-7] [INFO] [1797499661.306358579] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499661.306433689] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 149.252000 but the latest data is at time 149.240000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499661.306444275] [pode1.amcl]: Setting pose (149.252000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499662.310866205] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499662.310923180] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 150.252000 but the latest data is at time 150.240000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499662.310932642] [pode1.amcl]: Setting pose (150.252000): 0.640 0.240 1.571
+[amcl-7] [INFO] [1797499663.311151618] [pode1.amcl]: initialPoseReceived
+[amcl-7] [WARN] [1797499663.311207689] [pode1.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 151.252000 but the latest data is at time 151.240000, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-7] [INFO] [1797499663.311217315] [pode1.amcl]: Setting pose (151.252000): 0.640 0.240 1.571
+[bt_navigator-11] [INFO] [1797499664.815683843] [pode1.bt_navigator]: Begin navigating from current location (0.64, 0.24) to (1.66, 0.15)
+[controller_server-8] [INFO] [1797499664.846284986] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499665.946414021] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499666.946413194] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499667.058528898] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=174 p50=1.56 p95=2.38 max=4.03 over_slow=0 window_s=17.5 slow_ms=50.0 total_n=1508
+[controller_server-8] [INFO] [1797499668.046421148] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499669.046414464] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499670.096418998] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499671.146419675] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499672.196415720] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499673.246415957] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499674.246412545] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499675.296418686] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499676.346416397] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499677.346413719] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499677.796444104] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499677.797374505] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499677.826670100] [pode1.bt_navigator]: Goal succeeded
+[bt_navigator-11] [INFO] [1797499679.831568818] [pode1.bt_navigator]: Begin navigating from current location (1.61, 0.18) to (0.64, 0.24)
+[controller_server-8] [INFO] [1797499679.864320759] [pode1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-8] [INFO] [1797499680.914931758] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499681.964926313] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [WARN] [1797499682.976664003] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=194 p50=1.71 p95=3.47 max=4.79 over_slow=0 window_s=15.9 slow_ms=50.0 total_n=1702
+[controller_server-8] [INFO] [1797499683.017520224] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499684.064923980] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499685.114926056] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499686.114949999] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499687.164963923] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499688.214928714] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499689.264932362] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499690.264964257] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499691.315078205] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499692.364983022] [pode1.controller_server]: Passing new path to controller.
+[controller_server-8] [INFO] [1797499692.614991068] [pode1.controller_server]: Reached the goal!
+[controller_server-8] [INFO] [1797499692.615813784] [pode1.controller_server]: Optimizer reset
+[bt_navigator-11] [INFO] [1797499692.641822762] [pode1.bt_navigator]: Goal succeeded
+[parameter_bridge-2] [INFO] [1797499695.552212784] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[planner_server-9] [INFO] [1797499695.552230090] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[planner_server-9] [INFO] [1797499695.552275863] [pode1.planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[planner_server-9] [INFO] [1797499695.552322015] [pode1.planner_server]: Deactivating
+[planner_server-9] [INFO] [1797499695.552347236] [pode1.global_costmap.global_costmap]: Deactivating
+[controller_server-8] [INFO] [1797499695.552233404] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[controller_server-8] [INFO] [1797499695.552276079] [pode1.controller_server]: Running Nav2 LifecycleNode rcl preshutdown (controller_server)
+[controller_server-8] [INFO] [1797499695.552321594] [pode1.controller_server]: Deactivating
+[controller_server-8] [INFO] [1797499695.552339949] [pode1.controller_server]: Deactivating controller: FollowPathGoal of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499695.552350398] [pode1.controller_server]: Deactivating controller: FollowPathMPPI_G_settle_A3_e_f_g of type nav2_rotation_shim_controller::RotationShimController
+[controller_server-8] [INFO] [1797499695.552371233] [MPPIController]: Deactivated MPPI Controller: FollowPathMPPI_G_settle_A3_e_f_g
+[controller_server-8] [WARN] [1797499695.552394520] [pode1.controller_server]: delay_comp FollowPathMPPI_G_settle_A3_e_f_g: calls=1878 predicted=1878 unknown_cmd=0 stamp_bad=1 horizon_ms_mean=64.8 dyaw_abs_mean=0.0107 predict_us_mean=26.0 predict_us_max=239.2 predict_over_500us=0
+[controller_server-8] [WARN] [1797499695.552408163] [pode1.controller_server]: delay_comp_settle FollowPathMPPI_G_settle_A3_e_f_g: handoffs=12 settles=12 timeouts=0 blocked=0 wait_s_mean=0.375 wait_s_max=0.400 w_start_abs_mean=0.972 w_end_abs_mean=0.248
+[controller_server-8] [WARN] [1797499695.552415958] [pode1.controller_server]: delay_comp_arrive FollowPathMPPI_G_settle_A3_e_f_g: entries=10 arrive_cycles=213 rotate_cycles=0 blocked_cycles=0
+[controller_server-8] [WARN] [1797499695.552454208] [pode1.controller_server]: timing_total FollowPathMPPI_G_settle_A3_e_f_g: n=1878 p50=1.70 p95=3.00 max=6.92 over_slow=0 span_s=159.8 slow_ms=50.0
+[controller_server-8] [INFO] [1797499695.552467253] [pode1.controller_server]: Deactivating controller: FollowPathReverse of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499695.552474743] [pode1.controller_server]: Deactivating controller: FollowPathThrough of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499695.552480969] [pode1.controller_server]: Deactivating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[amcl-7] [INFO] [1797499695.552232588] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[amcl-7] [INFO] [1797499695.552294023] [pode1.amcl]: Running Nav2 LifecycleNode rcl preshutdown (amcl)
+[amcl-7] [INFO] [1797499695.552340587] [pode1.amcl]: Deactivating
+[amcl-7] [INFO] [1797499695.552359562] [pode1.amcl]: Destroying bond (amcl) to lifecycle manager.
+[lifecycle_manager-13] [INFO] [1797499695.552250260] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-13] [INFO] [1797499695.552307021] [pode1.lifecycle_manager_navigation]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_navigation)
+[lifecycle_manager-13] [INFO] [1797499695.552329895] [pode1.lifecycle_manager_navigation]: [34m[1mTerminating bond timer...[0m[0m
+[behavior_server-10] [INFO] [1797499695.552391989] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[behavior_server-10] [INFO] [1797499695.552452962] [pode1.behavior_server]: Running Nav2 LifecycleNode rcl preshutdown (behavior_server)
+[behavior_server-10] [INFO] [1797499695.552509771] [pode1.behavior_server]: Deactivating
+[lifecycle_manager-12] [INFO] [1797499695.552396191] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-12] [INFO] [1797499695.552449770] [pode1.lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[lifecycle_manager-12] [INFO] [1797499695.552481744] [pode1.lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[controller_server-8] [INFO] [1797499695.552511612] [pode1.local_costmap.local_costmap]: Deactivating
+[behavior_server-10] [INFO] [1797499695.552530761] [pode1.behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[robot_state_publisher-3] [INFO] [1797499695.552529662] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-6] [INFO] [1797499695.553733929] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-6] [INFO] [1797499695.553800553] [pode1.map_server_fine]: Running Nav2 LifecycleNode rcl preshutdown (map_server_fine)
+[map_server-6] [INFO] [1797499695.553842968] [pode1.map_server_fine]: Deactivating
+[map_server-6] [INFO] [1797499695.553857827] [pode1.map_server_fine]: Destroying bond (map_server_fine) to lifecycle manager.
+[map_server-5] [INFO] [1797499695.552222008] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-5] [INFO] [1797499695.553901675] [pode1.map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[map_server-5] [INFO] [1797499695.554289851] [pode1.map_server]: Deactivating
+[map_server-5] [INFO] [1797499695.554308333] [pode1.map_server]: Destroying bond (map_server) to lifecycle manager.
+[costmap_filter_info_server-15] [INFO] [1797499695.553909121] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[costmap_filter_info_server-15] [INFO] [1797499695.553970832] [pode1.costmap_filter_info_server]: Running Nav2 LifecycleNode rcl preshutdown (costmap_filter_info_server)
+[costmap_filter_info_server-15] [INFO] [1797499695.554011850] [pode1.costmap_filter_info_server]: Deactivating
+[costmap_filter_info_server-15] [INFO] [1797499695.554024129] [pode1.costmap_filter_info_server]: Destroying bond (costmap_filter_info_server) to lifecycle manager.
+[map_server-14] [INFO] [1797499695.553929123] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-14] [INFO] [1797499695.553980180] [pode1.keepout_mask_server]: Running Nav2 LifecycleNode rcl preshutdown (keepout_mask_server)
+[map_server-14] [INFO] [1797499695.554021375] [pode1.keepout_mask_server]: Deactivating
+[map_server-14] [INFO] [1797499695.554035953] [pode1.keepout_mask_server]: Destroying bond (keepout_mask_server) to lifecycle manager.
+[lifecycle_manager-16] [INFO] [1797499695.554334935] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-16] [INFO] [1797499695.554404745] [pode1.lifecycle_manager_keepout]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_keepout)
+[lifecycle_manager-16] [INFO] [1797499695.554433686] [pode1.lifecycle_manager_keepout]: [34m[1mTerminating bond timer...[0m[0m
+[bt_navigator-11] [INFO] [1797499695.556497811] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[bt_navigator-11] [INFO] [1797499695.556553274] [pode1.bt_navigator]: Running Nav2 LifecycleNode rcl preshutdown (bt_navigator)
+[bt_navigator-11] [INFO] [1797499695.556595958] [pode1.bt_navigator]: Deactivating
+[bt_navigator-11] [INFO] [1797499695.556615975] [pode1.bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[controller_server-8] [INFO] [1797499695.562624236] [pode1.controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[amcl-7] [INFO] [1797499695.562629485] [pode1.amcl]: Cleaning up
+[behavior_server-10] [INFO] [1797499695.563979920] [pode1.behavior_server]: Cleaning up
+[costmap_filter_info_server-15] [INFO] [1797499695.564252061] [pode1.costmap_filter_info_server]: Cleaning up
+[costmap_filter_info_server-15] [INFO] [1797499695.564284972] [pode1.costmap_filter_info_server]: Destroying bond (costmap_filter_info_server) to lifecycle manager.
+[map_server-6] [INFO] [1797499695.564360573] [pode1.map_server_fine]: Cleaning up
+[map_server-6] [INFO] [1797499695.564394816] [pode1.map_server_fine]: Destroying bond (map_server_fine) to lifecycle manager.
+[map_server-14] [INFO] [1797499695.564719471] [pode1.keepout_mask_server]: Cleaning up
+[map_server-14] [INFO] [1797499695.564755577] [pode1.keepout_mask_server]: Destroying bond (keepout_mask_server) to lifecycle manager.
+[map_server-5] [INFO] [1797499695.565829184] [pode1.map_server]: Cleaning up
+[map_server-5] [INFO] [1797499695.565866025] [pode1.map_server]: Destroying bond (map_server) to lifecycle manager.
+[bt_navigator-11] [INFO] [1797499695.566866797] [pode1.bt_navigator]: Cleaning up
+[behavior_server-10] [INFO] [1797499695.569349461] [pode1.behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[controller_server-8] [INFO] [1797499695.572921404] [pode1.controller_server]: Cleaning up
+[map_server-6] [INFO] [1797499695.573130953] [pode1.map_server_fine]: Destroying
+[controller_server-8] [INFO] [1797499695.573556709] [pode1.controller_server]: Cleaning up controller: FollowPathGoal of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-8] [INFO] [1797499695.573708357] [pode1.controller_server]: Cleaning up controller: FollowPathMPPI_G_settle_A3_e_f_g of type nav2_rotation_shim_controller::RotationShimController
+[controller_server-8] [INFO] [1797499695.573844612] [MPPIController]: Cleaned up MPPI Controller: FollowPathMPPI_G_settle_A3_e_f_g
+[controller_server-8] [INFO] [1797499695.576075794] [pode1.controller_server]: Cleaning up controller: FollowPathReverse of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[amcl-7] [INFO] [1797499695.580483676] [pode1.amcl]: Destroying bond (amcl) to lifecycle manager.
+[costmap_filter_info_server-15] [INFO] [1797499695.581874618] [pode1.costmap_filter_info_server]: Destroying
+[map_server-14] [INFO] [1797499695.584780224] [pode1.keepout_mask_server]: Destroying
+[controller_server-8] [INFO] [1797499695.585465094] [pode1.controller_server]: Cleaning up controller: FollowPathThrough of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[map_server-5] [INFO] [1797499695.589600852] [pode1.map_server]: Destroying
+[controller_server-8] [INFO] [1797499695.591190184] [pode1.controller_server]: Cleaning up controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[behavior_server-10] [INFO] [1797499695.592745678] [pode1.behavior_server]: Destroying
+[amcl-7] [INFO] [1797499695.600466659] [pode1.amcl]: Destroying
+[controller_server-8] [INFO] [1797499695.604949748] [pode1.local_costmap.local_costmap]: Cleaning up
+[lifecycle_manager-16] [INFO] [1797499695.607747348] [pode1.lifecycle_manager_keepout]: Destroying lifecycle_manager_keepout
+[lifecycle_manager-13] [INFO] [1797499695.616563451] [pode1.lifecycle_manager_navigation]: Destroying lifecycle_manager_navigation
+[lifecycle_manager-12] [INFO] [1797499695.619514195] [pode1.lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[plan_keep-18] Traceback (most recent call last):
+[plan_keep-18]   File "/home/ane/ros2camp/build_planner1217/install/pode_plan_keep/lib/pode_plan_keep/plan_keep", line 33, in <module>
+[plan_keep-18]     sys.exit(load_entry_point('pode-plan-keep', 'console_scripts', 'plan_keep')())
+[plan_keep-18]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[plan_keep-18]   File "/home/ane/ros2camp/build_planner1217/build/pode_plan_keep/pode_plan_keep/node.py", line 287, in main
+[plan_keep-18]     executor.spin()
+[plan_keep-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[plan_keep-18]     self._spin_once_impl()
+[plan_keep-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 991, in _spin_once_impl
+[plan_keep-18]     handler, entity, node = self.wait_for_ready_callbacks(
+[plan_keep-18]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[plan_keep-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[plan_keep-18]     return next(self._cb_iter)
+[plan_keep-18]            ^^^^^^^^^^^^^^^^^^^
+[plan_keep-18]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[plan_keep-18]     wait_set = _rclpy.WaitSet(
+[plan_keep-18]                ^^^^^^^^^^^^^^^
+[plan_keep-18] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[controller_server-8] [INFO] [1797499695.640736760] [pode1.controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[controller_server-8] [INFO] [1797499695.643447724] [pode1.local_costmap.local_costmap]: Destroying
+[bt_navigator-11] [INFO] [1797499695.647720454] [pode1.bt_navigator]: Completed Cleaning up
+[bt_navigator-11] [INFO] [1797499695.647769066] [pode1.bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[controller_server-8] [INFO] [1797499695.655586599] [pode1.controller_server]: Destroying
+[bt_navigator-11] [INFO] [1797499695.660732033] [pode1.bt_navigator]: Destroying
+[INFO] [parameter_bridge-2]: process has finished cleanly [pid 1450134]
+[INFO] [robot_state_publisher-3]: process has finished cleanly [pid 1450135]
+[INFO] [costmap_filter_info_server-15]: process has finished cleanly [pid 1450232]
+[INFO] [map_server-6]: process has finished cleanly [pid 1450143]
+[INFO] [behavior_server-10]: process has finished cleanly [pid 1450170]
+[INFO] [map_server-14]: process has finished cleanly [pid 1450227]
+[INFO] [lifecycle_manager-13]: process has finished cleanly [pid 1450186]
+[INFO] [lifecycle_manager-16]: process has finished cleanly [pid 1450235]
+[INFO] [map_server-5]: process has finished cleanly [pid 1450142]
+[INFO] [amcl-7]: process has finished cleanly [pid 1450145]
+[INFO] [lifecycle_manager-12]: process has finished cleanly [pid 1450185]
+[INFO] [controller_server-8]: process has finished cleanly [pid 1450146]
+[INFO] [bt_navigator-11]: process has finished cleanly [pid 1450175]
+[INFO] [scan_filter-17]: process has finished cleanly [pid 1450270]
+[INFO] [gz_server-1]: process has finished cleanly [pid 1450133]
+[INFO] [launch]: process[gz_server-1] was required: shutting down launched system
+[INFO] [plan_keep-18]: sending signal 'SIGINT' to process[plan_keep-18]
+[ERROR] [plan_keep-18]: process has died [pid 1450272, exit code 1, cmd '/home/ane/ros2camp/build_planner1217/install/pode_plan_keep/lib/pode_plan_keep/plan_keep --ros-args --log-level info --ros-args -r __node:=plan_keep -r __ns:=/pode1 -p use_sim_time:=True --params-file /tmp/launch_params_96_2yujh'].
+[INFO] [planner_server-9]: process has finished cleanly [pid 1450168]
+[planner_server-9] [INFO] [1797499695.840436152] [pode1.planner_server]: Deactivating plugin GridBased of type SmacPlanner2D
+[planner_server-9] [INFO] [1797499695.840466018] [pode1.planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-9] [INFO] [1797499695.850707837] [pode1.planner_server]: Cleaning up
+[planner_server-9] [INFO] [1797499695.854533358] [pode1.global_costmap.global_costmap]: Cleaning up
+[planner_server-9] [INFO] [1797499695.856432762] [pode1.planner_server]: Cleaning up plugin GridBased of type SmacPlanner2D
+[planner_server-9] [INFO] [1797499695.856811142] [pode1.planner_server]: Destroying plugin GridBased of type SmacPlanner2D
+[planner_server-9] [INFO] [1797499695.861292649] [pode1.planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-9] [INFO] [1797499695.863442558] [pode1.global_costmap.global_costmap]: Destroying
+[planner_server-9] [INFO] [1797499695.867654892] [pode1.planner_server]: Destroying

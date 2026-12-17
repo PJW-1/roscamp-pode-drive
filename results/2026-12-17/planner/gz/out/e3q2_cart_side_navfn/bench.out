@@ -1,0 +1,13 @@
+[INFO] [1797499731.243852319] [nav_bench]: controller_server pid 1458201
+[INFO] [1797499733.971328563] [nav_bench]: spawn side_cart: True
+[WARN] [1797499739.004588565] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1797499752.477332609] [nav_bench]: leg e3q2_cart_side_FollowPathMPPI_G_settle_A3_e_f_g_0.json: SUCCEEDED 12.9 s
+[WARN] [1797499774.003717979] [nav_bench]: teleported to the start (reset 2)
+[INFO] [1797499787.384813593] [nav_bench]: leg e3q2_cart_side_FollowPathMPPI_G_settle_A3_e_f_g_1.json: SUCCEEDED 12.8 s
+[WARN] [1797499806.737770568] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1797499819.963246589] [nav_bench]: leg e3q2_cart_side_FollowPathMPPI_G_settle_A3_e_f_g_2.json: SUCCEEDED 12.7 s
+[WARN] [1797499839.725678822] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1797499853.047733572] [nav_bench]: leg e3q2_cart_side_FollowPathMPPI_G_settle_A3_e_f_g_3.json: SUCCEEDED 12.8 s
+[WARN] [1797499872.605643245] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1797499886.523906882] [nav_bench]: leg e3q2_cart_side_FollowPathMPPI_G_settle_A3_e_f_g_4.json: SUCCEEDED 13.4 s
+bench e3q2_cart_side: 5/5 repeats, 5 resets

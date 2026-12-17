@@ -1,0 +1,6 @@
+repeat,status,ok,contact,near_5mm,body_min_cm,path_m,time_s,turn_s,blocked_10s,rtf,valid,lattice,lattice_none,changed
+0,SUCCEEDED,True,False,0,10.15,1.137,12.5,2.3,0,0.998,True,0,0,0
+1,SUCCEEDED,True,False,0,10.2,1.14,12.6,2.5,0,0.999,True,0,0,0
+2,SUCCEEDED,True,False,0,10.18,1.187,13.1,2.6,0,0.998,True,0,0,0
+3,SUCCEEDED,True,False,0,10.72,1.163,13.0,2.6,0,0.996,True,0,0,0
+4,SUCCEEDED,True,False,0,9.98,1.159,12.8,2.7,0,0.999,True,0,0,0
