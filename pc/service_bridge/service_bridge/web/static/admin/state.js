@@ -1,5 +1,5 @@
 // ---- 관리자 화면 상태 계산 (순수 함수: 받은 상태를 고치지 않음) ----
-import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText, alertBodyText, alertTimeText, LEDGER_TYPE_TEXT, LEDGER_REASON_TEXT, LEDGER_TEXT,
+import { adminStatusText, adminColumn, manualShipText, robotWord, productName, centralText, CENTRAL_TEXT, commandText, COMMAND_TEXT, COMMAND_LABEL, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT, holdReasonText, alertCodeText, alertBodyText, alertTimeText, LEDGER_TYPE_TEXT, LEDGER_REASON_TEXT, LEDGER_TEXT,
   CONFIRM_TEXT, REINSTATE_HOLD_LINE, REINSTATE_HOLD_NOTE, MARK_MISSING_LABEL, RESUME_FILL_TEXT, MARK_MISSING_TEXT, PAUSE_HEAD_TEXT, ARM_UNKNOWN_TEXT, pauseReasonText,
   OUTBOUND_REASONS, OUTBOUND_TEXT, outboundErrorText,
   SWITCH_BUTTON_LABEL, SWITCH_MODE_NAME, SWITCH_CONFIRM_TEXT, TEST_BANNER_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT,
@@ -10,6 +10,7 @@ import { adminStatusText, adminColumn, manualShipText, robotWord, productName, c
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
+export const COMMAND_SLOW_MS = 5000;                // 보내기 시작 뒤 이 시간에도 결과가 없으면 응답 늦음 안내(C-2)
 export const OUTBOUND_WAIT_MS = 30000;              // 반출 창이 뺀 수 반영을 이만큼 기다려도 안 되면 [다시 읽기]
 export const FAULT_RESOLVED_ARMS = ["arm_left", "arm_right"]; // 로봇 관제 fault_resolved가 받는 대상(contract.yaml)
 export const MANUAL_SHIP_ARM = "arm_ship";          // [수동 출고 완료]가 붙는 출고 팔 카드 키(명령 칸 키 · 본문 대상은 고른 Pode)
@@ -139,9 +140,34 @@ function setCommand(s, key, patch) {
   return { ...s, commands: { ...s.commands, [key]: { ...s.commands[key], ...patch } } };
 }
 
-export function startCommand(s, key, command, requestId, variant = null, sentMissing = null) {
+// startedAt: 보내기 시작한 때(늦음 타이머가 자기 시작인지 가림), slow: 5초가 지나도 결과가 없음(C-2)
+export function startCommand(s, key, command, requestId, variant = null, sentMissing = null, now = Date.now()) {
   return { ...s, commands: { ...s.commands, [key]: { requestId, command, variant: variant || null, phase: "sending", reason: "",
-    sentMissing: sentMissing || null } } };
+    sentMissing: sentMissing || null, startedAt: now, slow: false } } };
+}
+
+// ---- 응답 늦음 안내 (C-2, 설계 4-4) ----
+const inFlight = (c) => !!c && (c.phase === "sending" || c.phase === "waiting");
+
+// 늦음 타이머가 울림: 그 시작(요청 번호 · 시작 때)의 명령이 아직 결과 전일 때만 slow. 그 밖에는 s 그대로
+export function markCommandSlow(s, key, requestId, startedAt) {
+  const c = s.commands[key];
+  if (!inFlight(c) || c.requestId !== requestId || c.startedAt !== startedAt) return s;
+  return setCommand(s, key, { slow: true });
+}
+
+// 열린 확인 창의 늦음 글. 칸 병합으로 끝난 칸에도 slow가 남을 수 있어(결과가 202보다 먼저 옴) 단계를 꼭 봄
+export function dialogSlowText(s, key, requestId) {
+  const c = s.commands[key];
+  return inFlight(c) && c.requestId === requestId && c.slow === true ? COMMAND_TEXT.slow : null;
+}
+
+// startCommand 바로 뒤에 불러, 202를 기다리기 전에 늦음 타이머를 걸고 post를 한 번 부름(그 약속을 그대로 돌려줌).
+// 30초 확인 타이머(COMMAND_WAIT_MS)와 따로 돎. clock은 시험이 가짜 시계를 넣는 자리
+export function sendWithSlowMark({ get, key, requestId, post, onSlow, clock = globalThis }) {
+  const { startedAt } = get().commands[key];
+  clock.setTimeout(() => onSlow(markCommandSlow(get(), key, requestId, startedAt)), COMMAND_SLOW_MS);
+  return post();
 }
 
 // sending일 때만 바꾼다(결과 사건이 202보다 먼저 왔으면 그 결과를 지킴).
@@ -999,8 +1025,8 @@ export function estopPressView(s) {
 }
 
 // 해제 명령을 보내는 중으로 바꿈. 칸에 그때의 정지 값(stamp)을 적어 둠(나중에 새 정지인지 가림)
-export function startRelease(s, requestId) {
-  const n = startCommand(s, ESTOP_KEY, "estop_release", requestId);
+export function startRelease(s, requestId, now = Date.now()) {
+  const n = startCommand(s, ESTOP_KEY, "estop_release", requestId, null, null, now);
   return setCommand(n, ESTOP_KEY, { stamp: (s.estop && s.estop.stamp) || null });
 }
 

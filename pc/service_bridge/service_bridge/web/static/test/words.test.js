@@ -66,6 +66,18 @@ test("words: 거절 까닭(detail)은 사유 글 뒤에 붙임", () => {
   eq(commandText({ phase: "done", reason: "", detail: "무엇이든" }), "처리됨");   // 거절일 때만 붙임
 });
 
+test("words: 늦음 글은 보내는 중 · 기다리는 중에만 (C-2)", () => {
+  eq(words.COMMAND_TEXT.slow, "응답이 늦습니다. 다시 누르지 말고 기다려 주세요");
+  eq(commandText({ phase: "sending", slow: true }), words.COMMAND_TEXT.slow);
+  eq(commandText({ phase: "waiting", slow: true }), words.COMMAND_TEXT.slow);
+  eq(commandText({ phase: "sending", slow: false }), "보내는 중…");
+  eq(commandText({ phase: "waiting" }), "보내는 중…");
+  eq(commandText({ phase: "accepted", slow: true }), "로봇 관제가 받음 · 결과 기다림");
+  eq(commandText({ phase: "done", slow: true }), "처리됨");
+  eq(commandText({ phase: "error", reason: "BUSY", slow: true }), "보내지 못함: BUSY");
+  eq(commandText({ phase: "rejected", reason: "ORDER_STATE", slow: true }), "거절: 상태가 맞지 않음(ORDER_STATE)");
+});
+
 test("words: 주문 503 SERVICE_PAUSED", () => {
   eq(rejectMessage(503, { code: "SERVICE_PAUSED" }, {}), { text: "운영 준비 중입니다.", action: "paused" });
   eq(noticeText({ kind: "SERVICE_PAUSED", message: "아무 말" }), SERVICE_PAUSED_TEXT);

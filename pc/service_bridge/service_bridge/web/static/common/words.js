@@ -137,6 +137,7 @@ export function noticeText(notice) {
 export const COMMAND_TEXT = {
   sending: "보내는 중…", waiting: "보내는 중…", accepted: "로봇 관제가 받음 · 결과 기다림",
   done: "처리됨", unknown: "결과 모름 (확인 필요)",
+  slow: "응답이 늦습니다. 다시 누르지 말고 기다려 주세요",   // 보낸 뒤 5초가 지나도 결과 없음(C-2, sending · waiting에만)
 };
 export const REJECT_REASON_TEXT = {
   ORDER_STATE: "상태가 맞지 않음", NOT_FOUND: "운반 건 없음", NOT_IMPLEMENTED: "처리 없음",
@@ -174,7 +175,7 @@ export function nextStepText(command, reason) {
   return Object.hasOwn(NEXT_STEP_TEXT, k) ? NEXT_STEP_TEXT[k] : null;
 }
 
-// 결과 글 한 줄: entry = {command, phase, reason, detail}. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙이고,
+// 결과 글 한 줄: entry = {command, phase, reason, detail, slow}. 보내는 중 · 기다리는 중에 slow면 늦음 글. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙이고,
 // 명령 · 까닭 짝이 다음 할 일 표에 있으면 맨 끝에 붙임
 export function commandText(entry) {
   if (entry.phase === "rejected") {
@@ -183,6 +184,7 @@ export function commandText(entry) {
       + (next ? ` · ${next}` : "");
   }
   if (entry.phase === "error") return `보내지 못함: ${adminErrorText(entry.reason)}`;
+  if ((entry.phase === "sending" || entry.phase === "waiting") && entry.slow === true) return COMMAND_TEXT.slow;
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
 

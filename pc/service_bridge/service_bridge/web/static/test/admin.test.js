@@ -10,10 +10,11 @@ import { initialState, applyMessage, columns, robotCards, stockLine, centralBadg
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   estopPanel, sameStamp, ESTOP_KEY, startRelease, estopReleaseRequest, releaseResultText, estopPressText, runModeNote,
   estopValueChanged, startEstopPress, finishEstopPress, estopPressView,
-  isolationZones, testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy, reinstateSendBlocked } from "../admin/state.js";
+  isolationZones, testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy, reinstateSendBlocked,
+  COMMAND_WAIT_MS, COMMAND_SLOW_MS, markCommandSlow, dialogSlowText, sendWithSlowMark } from "../admin/state.js";
 import { alertTimeText, LEDGER_TYPE_TEXT, LEDGER_REASON_TEXT, LEDGER_TEXT, pauseReasonText, adminStatusText, CONFIRM_TEXT, OUTBOUND_REASONS, OUTBOUND_TEXT,
   SWITCH_CONFIRM_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_MISSING_TEXT, SWITCH_PHASE_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, TEST_BANNER_TEXT,
-  CONFIRM_CLEAR_UNKNOWN, ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT, REINSTATE_HOLD_NOTE, ESTOP_TEXT } from "../common/words.js";
+  CONFIRM_CLEAR_UNKNOWN, ABORT_STATEMENT, ABORT_STAGES, ABORT_REJECT_TEXT, ABORT_ERROR_TEXT, FORCE_KEYS, TEST_ERROR_TEXT, REINSTATE_HOLD_NOTE, ESTOP_TEXT, COMMAND_TEXT } from "../common/words.js";
 import { SCENES } from "../common/demo_scenes.js";
 
 const P = [
@@ -2069,4 +2070,129 @@ test("ledger: 처음 열어 첫 상태를 받기 전에는 재연결 안내를 �
   eq(ledgerNote({ close: null }, false, L(), false), "");
   eq(ledgerNote({ close: null }, false, L({ loading: true }), false), "");
   eq(ledgerNote({ close: null }, false, L({ error: "오류" }), false), "오류");   // 읽기 실패는 그대로 보임
+});
+
+// ---- C-2 응답 늦음 안내: 보낸 뒤 5초가 지나도 결과가 없으면 글을 바꿈 (설계 4-4) ----
+// 가짜 시계: setTimeout을 모아 두고 advance(ms)로 시간 순서대로 돌림(demo.test.js와 같은 모양)
+function slowClock() {
+  let t = 0, id = 0, q = [];
+  return {
+    setTimeout(fn, ms) { q.push({ id: ++id, at: t + (ms || 0), fn }); return id; },
+    advance(ms) {
+      const end = t + ms;
+      for (;;) {
+        q.sort((a, b) => a.at - b.at || a.id - b.id);
+        if (!q.length || q[0].at > end) break;
+        const x = q.shift(); t = x.at; x.fn();
+      }
+      t = end;
+    },
+  };
+}
+const slowBase = () => applyMessage(initialState(), snap({ trips: [trip("T-1", "O-1", "HELD")],
+  work_state: { ...ws(), estop: ACTIVE } }));
+const rmsg = (request_id, result) => ({ type: "command_result", data: { request_id, command: "x", target: "x", result, reason: "", detail: "" } });
+
+test("slow: 보내는 중 · 기다리는 중에만 늦음 글", () => {
+  const base = slowBase();
+  let s = startCommand(base, "pode1", "manual_ship", "R-1", null, null, 1000);
+  s = markCommandSlow(s, "pode1", "R-1", 1000);
+  eq(commandView(s, "pode1", "robot", "IDLE").text, COMMAND_TEXT.slow);
+  s = applyCommandReply(s, "pode1", 202, {});           // waiting이어도 늦음 글 유지
+  eq(commandView(s, "pode1", "robot", "IDLE").text, COMMAND_TEXT.slow);
+  s = applyMessage(s, rmsg("R-1", "ACCEPTED"));          // 결과가 오면 결과 글
+  ok(commandView(s, "pode1", "robot", "IDLE").text !== COMMAND_TEXT.slow);
+});
+test("slow: 결과가 온 뒤의 타이머는 아무것도 바꾸지 않음", () => {
+  let s = startCommand(slowBase(), "T-1", "force_partial", "R-1", null, null, 1000);
+  s = applyCommandReply(s, "T-1", 202, {});
+  s = applyMessage(s, rmsg("R-1", "ACCEPTED"));
+  eq(s.commands["T-1"].phase, "done");
+  ok(markCommandSlow(s, "T-1", "R-1", 1000) === s);
+  s = startCommand(slowBase(), "T-1", "force_partial", "R-1", null, null, 1000);
+  s = applyCommandReply(s, "T-1", 0, {});               // 망 오류(error)도 결과로 봄
+  ok(markCommandSlow(s, "T-1", "R-1", 1000) === s);
+  ok(markCommandSlow(s, "T-9", "R-1", 1000) === s);     // 칸이 없음
+});
+test("slow: 다른 요청 번호의 타이머는 무시", () => {
+  const s = startCommand(slowBase(), "T-1", "force_partial", "R-2", null, null, 1000);
+  ok(markCommandSlow(s, "T-1", "R-1", 1000) === s);
+  eq(commandView(s, "T-1", "trip", "HELD").text, COMMAND_TEXT.sending);
+});
+test("slow: 같은 요청 번호로 다시 시작하면 옛 타이머 무시", () => {
+  let s = startCommand(slowBase(), "T-1", "force_partial", "R-1", null, null, 1000);
+  s = applyCommandReply(s, "T-1", 0, {});               // 망 오류 → 같은 창 · 같은 번호로 다시
+  s = startCommand(s, "T-1", "force_partial", "R-1", null, null, 2000);
+  eq(s.commands["T-1"].startedAt, 2000);
+  eq(s.commands["T-1"].slow, false);
+  ok(markCommandSlow(s, "T-1", "R-1", 1000) === s);
+  eq(markCommandSlow(s, "T-1", "R-1", 2000).commands["T-1"].slow, true);
+});
+test("slow: 30초 확인 타이머 상수는 그대로", () => eq(COMMAND_WAIT_MS, 30000));
+test("slow: 늦음 기준은 5초", () => eq(COMMAND_SLOW_MS, 5000));
+
+// 네 전송 경로(app.js sendCommand · sendAbort · sendTest · onEstopReleaseClick)의 키 · 시작 · 화면 글
+const SLOW_PATHS = [
+  { name: "일반 명령", key: "pode1", dialog: true,
+    start: (s, now) => startCommand(s, "pode1", "manual_ship", "R-1", null, null, now),
+    text: (s) => commandView(s, "pode1", "robot", "IDLE").text },
+  { name: "중단", key: abortKey("T-1"), dialog: true,
+    start: (s, now) => startCommand(s, abortKey("T-1"), "abort_trip", "R-1", null, null, now),
+    text: (s) => abortResultText(s, "T-1") },
+  { name: "시험 명령", key: testKey("pode1"), dialog: true,
+    start: (s, now) => startCommand(s, testKey("pode1"), "force_input", "R-1", null, null, now),
+    text: (s) => testResultText(s, "pode1") },
+  { name: "비상정지 해제", key: ESTOP_KEY, dialog: false,
+    start: (s, now) => startRelease(s, "R-1", now),
+    text: (s) => releaseResultText(s) },
+];
+// 시작(now=0) → sendWithSlowMark. post는 부른 수를 세고, 시험이 직접 끝내는 약속을 돌려줌(늦은 202 · 늦은 postTest)
+function slowRun(p) {
+  const clock = slowClock();
+  const r = { s: p.start(slowBase(), 0), posts: 0, finish: null, clock };
+  r.pending = sendWithSlowMark({ get: () => r.s, key: p.key, requestId: "R-1", clock,
+    post: () => { r.posts++; return new Promise(res => { r.finish = res; }); },
+    onSlow: (n) => { r.s = n; } });
+  return r;
+}
+for (const p of SLOW_PATHS) test(`slow: ${p.name} 5초 전에 한 번 보내고 5초에 늦음 글`, async () => {
+  const r = slowRun(p);
+  eq(r.posts, 1);                                       // 시계 0에서 바로 한 번
+  r.clock.advance(4999);
+  eq(dialogSlowText(r.s, p.key, "R-1"), null);
+  eq(p.text(r.s), COMMAND_TEXT.sending);
+  r.clock.advance(1);
+  eq(p.text(r.s), COMMAND_TEXT.slow);
+  eq(dialogSlowText(r.s, p.key, "R-1"), COMMAND_TEXT.slow);
+  eq(r.posts, 1);
+  r.finish({ status: 202, body: {} });
+  eq((await r.pending).status, 202);                    // post의 답을 그대로 돌려줌
+  eq(r.posts, 1);
+});
+for (const p of SLOW_PATHS.filter(p => p.dialog)) test(`slow: ${p.name} 창 글은 결과가 오면 숨김`, async () => {
+  const r = slowRun(p);
+  r.clock.advance(5000);
+  eq(dialogSlowText(r.s, p.key, "R-1"), COMMAND_TEXT.slow);
+  r.finish({ status: 202, body: {} });
+  const res = await r.pending;
+  r.s = applyCommandReply(r.s, p.key, res.status, res.body);
+  eq(dialogSlowText(r.s, p.key, "R-1"), COMMAND_TEXT.slow);   // 202 뒤에도 결과 전이면 그대로
+  r.s = applyMessage(r.s, rmsg("R-1", "ACCEPTED"));
+  eq(dialogSlowText(r.s, p.key, "R-1"), null);
+});
+test("slow: 결과(WS)가 202보다 먼저 와도 창 글 숨김", () => {
+  let s = startCommand(slowBase(), "pode1", "manual_ship", "R-1", null, null, 0);
+  s = markCommandSlow(s, "pode1", "R-1", 0);
+  s = applyMessage(s, rmsg("R-1", "ACCEPTED"));
+  eq(s.commands["pode1"].slow, true);                   // 칸 병합으로 남음 → 단계로 가림
+  eq(dialogSlowText(s, "pode1", "R-1"), null);
+  s = applyCommandReply(s, "pode1", 202, {});
+  eq(dialogSlowText(s, "pode1", "R-1"), null);
+});
+test("slow: 창의 요청 번호가 칸과 다르면 창 글 없음", () => {
+  let s = startCommand(slowBase(), "pode1", "manual_ship", "R-1", null, null, 0);
+  s = markCommandSlow(s, "pode1", "R-1", 0);
+  eq(dialogSlowText(s, "pode1", "R-1"), COMMAND_TEXT.slow);
+  eq(dialogSlowText(s, "pode1", "R-2"), null);
+  eq(dialogSlowText(s, "pode9", "R-1"), null);          // 칸이 없음
 });
