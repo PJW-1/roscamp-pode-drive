@@ -6,7 +6,7 @@ import { adminStatusText, adminColumn, manualShipText, robotWord, productName, c
   SWITCH_PHASE_OTHER_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT,
   ABORT_STATEMENT, ABORT_ERROR_TEXT, ABORT_REJECT_TEXT,
   FORCE_KEYS, forceValueText, TEST_BUTTON_LABEL, TEST_REJECT_TEXT, TEST_ROBOT_REASON_TEXT, TEST_ERROR_TEXT, TEST_FORM_ERROR,
-  TEST_SCREEN_TEXT, forceKeyText, commandRejectText, CONFIRM_CLEAR_UNKNOWN, zoneText, parseHolds } from "../common/words.js";
+  TEST_SCREEN_TEXT, forceKeyText, commandRejectText, CONFIRM_CLEAR_UNKNOWN, zoneText, parseHolds, ESTOP_TEXT, FSM_TEXT } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
@@ -22,8 +22,23 @@ export function initialState() {
   // role: 역할 읽기 값(ADMIN · DEV, 모르면 null). switch: work_state.switch(전환이 없으면 null).
   // switchError: 전환 버튼 보내기 실패 글
   return { orders: {}, trips: {}, robots: [], mode: null, central: null, products: [], commands: {}, alerts: [],
-    runMode: null, runModeApplied: false, runModeError: "", close: null, closeCounts: [], closeCountsFor: null,
-    role: null, switch: null, switchError: "" };
+    runMode: null, runModeApplied: false, runModeError: "", runModeRetry: false, close: null, closeCounts: [], closeCountsFor: null,
+    role: null, switch: null, switchError: "",
+    // estop: work_state.estop 그대로({active: true|false|null, source, stamp}), 스냅샷 전 null. estopUrl: 비상정지 장치 주소 글.
+    // estopNotice: 해제를 본 뒤 [작업 시작] 전까지 보이는 안내
+    estop: null, estopUrl: "", estopNotice: false };
+}
+
+// work_state 칸에서 비상정지 세 칸을 읽음. estop 칸이 없으면 지난 값(마감 · 전환 알림이 판을 "모름"으로 뒤집지 않음)
+function estopOfMsg(s, ws, d, runMode) {
+  const w = ws || {};
+  const estop = Object.hasOwn(w, "estop") ? w.estop : s.estop;
+  const estopUrl = typeof d.estop_url === "string" ? d.estop_url : s.estopUrl;
+  let estopNotice = s.estopNotice;
+  if (estop && estop.active === true) estopNotice = false;                              // 새 정지: 지난 해제 안내를 지움
+  else if (s.estop && s.estop.active === true && estop && estop.active === false) estopNotice = true;   // 해제를 본 때만
+  if (runMode === "RUN") estopNotice = false;
+  return { estop, estopUrl, estopNotice };
 }
 
 // work_state 칸에서 작업 모드 두 칸을 읽음. 칸이 없으면 지난 값
@@ -65,6 +80,7 @@ export function applyMessage(s, msg) {
         central: (d.work_state && d.work_state.central) || null,
         products: (d.stock && d.stock.items) || [], alerts: d.alerts || [],
         ...runModeOf(s, d.work_state),
+        ...estopOfMsg(s, d.work_state, d, runModeOf(s, d.work_state).runMode),
         close: (d.work_state && d.work_state.close) || null, closeCounts: d.close_counts || [],
         closeCountsFor: (d.work_state && d.work_state.close && d.work_state.close.close_id) ?? null,   // close_counts가 어느 마감의 것인지(스냅샷에서만 바뀜)
         // 역할은 WS 스냅샷에 없음(관리자 WS는 계정을 보지 않음): 읽어 둔 값. 계정을 붙인 REST 스냅샷이면 그 값
@@ -79,7 +95,7 @@ export function applyMessage(s, msg) {
       const m = runModeOf(s, d);
       const sw = switchChanged(s, Object.hasOwn(d, "switch") ? d.switch : s.switch,
         clearedRunModeError(s.close, close, m.runModeError));
-      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...m, close, ...sw };
+      return { ...s, mode: d.system_mode || s.mode, central: d.central || null, ...m, ...estopOfMsg(s, d, {}, m.runMode), close, ...sw };
     }
     case "order_changed": {
       const old = s.orders[d.order_id] || { order_id: d.order_id };
@@ -169,7 +185,8 @@ export function commandView(s, key, kind, status) {
   const buttons = kind === "trip" ? tripButtons(s, { tripId: key, status })
     : reinstatable(s, key) ? [button("reinstate_empty"), button("reinstate_none")]
     : confirmClearable(s, key) ? [{ ...button("confirm_clear"), disabled: zones === null }]
-    : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR" ? [button("fault_resolved")]
+    : FAULT_RESOLVED_ARMS.includes(key) && status === "ERROR"
+      ? [s.estop && s.estop.active === true ? { ...button("fault_resolved"), disabled: true, note: ESTOP_TEXT.faultBlocked } : button("fault_resolved")]
     : key === MANUAL_SHIP_ARM ? [button("manual_ship")] : [];   // 출고 팔 카드는 상태와 상관없이 늘 [수동 출고 완료]
   const c = s.commands[key];
   return {
@@ -231,12 +248,13 @@ function armUnknown(s, tripId) {
 // 브리지 core/hold_buttons.py와 같은 표(설계 5-1), 사례 파일 test/hold_buttons_cases.json을 둘이 함께 읽는다.
 // t = 운반 건 자료(status, hold_reason, held_from, revived, items)
 export function holdButtons(t) {
-  if (!t || t.status !== "HELD" || !(t.revived || t.hold_reason === "ROBOT_FAULT")) return null;
+  if (!t || t.status !== "HELD" || !(t.revived || t.hold_reason === "ROBOT_FAULT" || t.hold_reason === "ESTOP")) return null;
   const placed = (t.items || []).reduce((a, it) => a + (it.qty_placed || 0), 0);
   // 운반 중이던 건은 담은 수로 가름(0이면 주문 코어가 출고를 거절하고 되돌림만 받음). core/hold_buttons.py와 같음
   if (t.held_from === "TRANSPORTING") return placed ? ["force_ship"] : ["requeue_trip"];
   const out = [];
-  if (t.hold_reason === "ROBOT_FAULT") out.push("force_ship");
+  // 비상정지 보류는 치움 · 격리와 같은 줄(5-2), 담은 수는 확정 placed: 0이면 [강제 출고 처리]를 보이지 않음(Q6)
+  if (t.hold_reason === "ROBOT_FAULT" || (t.hold_reason === "ESTOP" && placed)) out.push("force_ship");
   out.push(placed === 0 ? "requeue_trip" : "force_partial");
   return out;
 }
@@ -314,6 +332,9 @@ export function confirmOf(kind, card, holdBlocked = false) {
       : `${pode} · 쥔 구역 없음. 운행에서 빼고 [다시 투입]을 기다립니다.`], check: null };
   }
   const c = CONFIRM_TEXT[kind];
+  if (c && (kind === "force_ship" || kind === "requeue_trip") && card && card.holdReason === "ESTOP" && card.placed === 0) {
+    return { lines: [...c.lines, ESTOP_TEXT.emptyBasket], check: c.check || null };
+  }
   if (c && holdBlocked && (kind === "reinstate_empty" || kind === "reinstate_none")) return { lines: [...c.lines, REINSTATE_HOLD_LINE], check: c.check || null };
   return c ? { lines: [...c.lines], check: c.check || null } : { lines: [], check: null };
 }
@@ -510,18 +531,24 @@ export function runModeButton(s) {
   if (!Object.hasOwn(RUN_MODE_BUTTON, s.runMode)) return null;
   const pause = s.runMode === "RUN";
   const b = { label: RUN_MODE_BUTTON[s.runMode], mode: pause ? "PAUSE" : "RUN", confirm: pause };
+  // [작업 시작]은 정지가 해제로 확인된 때만(서버 순서와 같음: 전환 · 마감 검사보다 먼저). [서비스 정지]는 그대로
+  if (!pause && (!s.estop || s.estop.active !== false)) {
+    return { ...b, disabled: true, note: s.estop && s.estop.active === true ? ESTOP_TEXT.runBlocked : ESTOP_TEXT.runUnknown };
+  }
   if (s.switch) return { ...b, disabled: true, note: SWITCHING_TEXT };   // 운영 모드 전환 중이면 서버도 409 MODE_SWITCHING
   return closing(s) ? { ...b, disabled: true, note: CLOSING_TEXT } : b;   // 진행 중 마감이 있으면 서버도 409 CLOSING
 }
 
-// 배지 조각(" · "로 이음): ① 작업 모드 ② 마감 ③ (빈 자리, 비상정지가 더함). 조각이 없으면 null
+// 배지 조각(" · "로 이음): ① 작업 모드 ② 마감 ③ 비상정지. 조각이 없으면 null
 export function runModeBadge(s) {
   const parts = [];
   if (s.runMode === "PAUSE") parts.push(s.runModeApplied ? "서비스 정지" : "서비스 정지 전달 중");   // ① 아직 못 알렸으면 "전달 중"
   else if (s.runMode && !s.runModeApplied) parts.push("작업 시작 전달 중");
   if (closing(s)) parts.push("마감");   // ② 진행 중 마감
+  const stopped = !!s.estop && s.estop.active === true;
+  if (stopped) parts.push("비상정지");   // ③
   if (!parts.length) return null;
-  return { text: parts.join(" · "), tone: "warn" };
+  return { text: parts.join(" · "), tone: stopped ? "bad" : "warn" };
 }
 
 // 누른 뒤 보낼 요청. 확인이 필요한데 사용자가 취소하면 null
@@ -539,15 +566,27 @@ const RUN_MODE_ERROR = {
 };
 const CLOSING_TEXT = "마감 중이라 할 수 없습니다.";
 export function applyRunModeReply(s, status, body) {
+  if (status === 409 && body && body.code === "ESTOP") {   // 화면은 해제로 봤는데 서버는 정지: 최종 글 그대로, "다시 누르세요" 없음
+    const unknown = body.detail && body.detail.estop === "UNKNOWN";
+    return { ...s, runModeError: unknown ? ESTOP_TEXT.runUnknown : ESTOP_TEXT.runBlocked, runModeRetry: false };
+  }
   if (status === 202 && body && Object.hasOwn(RUN_MODE_BUTTON, body.run_mode)) {
     // WS work_state가 먼저 와서 이미 같은 값이면 그 쪽 applied를 지킨다(202 본문의 applied:false로 되돌리지 않음)
     const applied = s.runMode === body.run_mode ? s.runModeApplied : !!body.applied;
-    return { ...s, runMode: body.run_mode, runModeApplied: applied, runModeError: "" };
+    return { ...s, runMode: body.run_mode, runModeApplied: applied, runModeError: "", runModeRetry: false };
   }
-  if (status === 409 && body && body.code === "CLOSING") return { ...s, runModeError: CLOSING_TEXT };
-  if (status === 409 && body && body.code === "MODE_SWITCHING") return { ...s, runModeError: SWITCHING_TEXT };
+  if (status === 409 && body && body.code === "CLOSING") return { ...s, runModeError: CLOSING_TEXT, runModeRetry: true };
+  if (status === 409 && body && body.code === "MODE_SWITCHING") return { ...s, runModeError: SWITCHING_TEXT, runModeRetry: true };
   const why = RUN_MODE_ERROR[status] || `보내지 못했습니다. (${(body && body.code) || status})`;
-  return { ...s, runModeError: why };
+  return { ...s, runModeError: why, runModeRetry: true };
+}
+
+// 버튼 옆 안내 글(화면은 그대로 그림). 버튼 안내가 먼저, 그다음 보내기 오류(다시 누를 수 있을 때만 뒤에 " 다시 누르세요."), 그다음 계정 안내
+export function runModeNote(s, { gotState, accountId }) {
+  const rmb = runModeButton(s);
+  if (rmb && rmb.disabled) return rmb.note;
+  if (s.runModeError) return s.runModeRetry ? `${s.runModeError} 다시 누르세요.` : s.runModeError;
+  return gotState && accountId === null ? "주소에 ?account=번호를 붙여 주세요" : "";
 }
 
 // ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
@@ -672,7 +711,11 @@ export function abortPayload(form, s) {
 export function abortResultText(s, tripId) {
   const c = s.commands[abortKey(tripId)];
   if (!c) return null;
-  if ((c.phase === "rejected" || c.phase === "error") && Object.hasOwn(ABORT_REJECT_TEXT, c.reason)) return ABORT_REJECT_TEXT[c.reason];
+  if (c.phase === "rejected" || c.phase === "error") {
+    const t = s.trips[tripId];
+    if ((c.reason === "ORDER_STATE" || c.reason === "FORCE_NOT_HELD") && t && t.hold_reason === "ESTOP") return ESTOP_TEXT.abortHeld;
+    if (Object.hasOwn(ABORT_REJECT_TEXT, c.reason)) return ABORT_REJECT_TEXT[c.reason];
+  }
   return commandText(c);
 }
 
@@ -812,6 +855,7 @@ export function columns(s) {
       status: t.status,
       card: { tripId: t.trip_id, status: t.status, orderId: t.order_id, statusText, robotId: t.robot_id || null, itemsText: itemsText(s, t.items, "qty_ordered"),
         holdText: t.status === "HELD" ? holdReasonText(t.hold_reason) : null,
+        holdReason: t.status === "HELD" ? t.hold_reason || null : null, placed,
         headText, sideText, pauseReason: paused ? t.pause_reason || null : null, placedText: paused ? `담음 ${placed}` : null },
     });
   }
@@ -819,7 +863,7 @@ export function columns(s) {
     if (withTrip.has(o.order_id)) continue;
     rows.push({
       at: o.created_at || "", key: o.order_id, status: o.status,
-      card: { tripId: null, status: o.status, orderId: o.order_id, statusText: adminStatusText(o.status), robotId: null, itemsText: itemsText(s, o.items, "qty"), holdText: null,
+      card: { tripId: null, status: o.status, orderId: o.order_id, statusText: adminStatusText(o.status), robotId: null, itemsText: itemsText(s, o.items, "qty"), holdText: null, holdReason: null, placed: 0,
         headText: adminStatusText(o.status), sideText: null, pauseReason: null, placedText: null },
     });
   }
@@ -833,8 +877,88 @@ export function columns(s) {
 export function robotCards(s) {
   return s.robots.map(r => {
     const w = robotWord(r);
-    return { robotId: r.robot_id, kind: r.kind, text: w.text, tone: w.tone, sub: r.trip_id ? r.trip_id : r.kind === "ARM" ? "" : `배터리 ${Number.isFinite(r.battery) ? Math.round(r.battery) + "%" : "—"}` };
+    const card = { robotId: r.robot_id, kind: r.kind, text: w.text, tone: w.tone, sub: r.trip_id ? r.trip_id : r.kind === "ARM" ? "" : `배터리 ${Number.isFinite(r.battery) ? Math.round(r.battery) + "%" : "—"}` };
+    // 출고 팔 고장은 평소에도 같은 글(설계 6장)
+    const broken = r.fsm_state === "ERROR" || (!!r.fault && r.fault !== "NONE");
+    return r.robot_id === MANUAL_SHIP_ARM && broken ? { ...card, note: ESTOP_TEXT.armShipError } : card;
   });
+}
+
+// ---- 비상정지 (ES-04 · ES-05, 설계 4-6) ----
+export const ESTOP_KEY = "estop";   // 명령 칸 키(해제 명령은 대상이 없음)
+
+// 같은 정지인가: 둘 다 있고 sec · nanosec이 같음(객체가 달라도)
+export function sameStamp(a, b) {
+  return !!a && !!b && a.sec === b.sec && a.nanosec === b.nanosec;
+}
+
+const clock = (sec) => { const d = new Date(sec * 1000); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, "0")).join(":"); };
+
+function estopHead(e) {
+  if (e.active !== true) return ESTOP_TEXT.checking;
+  const time = e.stamp && Number.isFinite(e.stamp.sec) ? clock(e.stamp.sec) : "";
+  const place = e.source === "BOOT" ? ESTOP_TEXT.boot
+    : Object.hasOwn(ESTOP_TEXT.source, e.source) ? `누른 곳: ${ESTOP_TEXT.source[e.source]}` : "";
+  return ["비상정지 중", place, time].filter(Boolean).join(" · ");
+}
+
+// 로봇 한 줄의 글: 보고가 끊기면 끊김, 로봇이 정지를 보고했으면 정지, 그 밖은 보고 없음(카드의 robotWord와 다름)
+function estopRobotRow(r) {
+  const base = r.fault === "COMM_LOST" ? { text: ESTOP_TEXT.robotLost, tone: "bad" }
+    : r.fsm_state === "ESTOP" ? { ...FSM_TEXT.ESTOP } : { text: ESTOP_TEXT.notReported, tone: "bad" };
+  const row = { robotId: r.robot_id, ...base };
+  if (typeof r.lock === "boolean") row.lock = r.lock ? ESTOP_TEXT.lockOn : ESTOP_TEXT.lockOff;
+  if (r.robot_id === "arm_left" || r.robot_id === "arm_right") row.note = ESTOP_TEXT.armPair;
+  else if (r.robot_id === MANUAL_SHIP_ARM) row.note = ESTOP_TEXT.armShip;
+  return row;
+}
+
+// 비상정지 판. 해제 상태 · 스냅샷 전이면 null (정지 중 · 모름일 때만 그림)
+export function estopPanel(s) {
+  const e = s.estop;
+  if (!e || e.active === false) return null;
+  const c = s.commands[ESTOP_KEY];
+  const busy = !!c && (c.phase === "sending" || c.phase === "waiting");
+  const release = { enabled: e.active === true && !busy };
+  if (e.active !== true) release.note = ESTOP_TEXT.releaseUnknown;
+  return {
+    head: estopHead(e),
+    robots: s.robots.map(estopRobotRow),
+    robotsNote: ESTOP_TEXT.robotsCaveat,
+    trips: Object.values(columns(s)).flat().filter(card => card.status === "HELD" && card.holdReason === "ESTOP"),
+    release,
+  };
+}
+
+// 해제 명령을 보내는 중으로 바꿈. 칸에 그때의 정지 값(stamp)을 적어 둠(나중에 새 정지인지 가림)
+export function startRelease(s, requestId) {
+  const n = startCommand(s, ESTOP_KEY, "estop_release", requestId);
+  return setCommand(n, ESTOP_KEY, { stamp: (s.estop && s.estop.stamp) || null });
+}
+
+// 누른 뒤 보낼 요청(본문은 호출 쪽이 계정으로 만듦). 확인 창에서 취소하면 null
+export function estopReleaseRequest(s, confirmFn) {
+  return confirmFn(ESTOP_TEXT.releaseConfirm) ? {} : null;
+}
+
+// 해제 결과 글: 판과 따로 판 밖 자리에 그림(해제되면 판이 닫혀도 남음). 없으면 null
+export function releaseResultText(s) {
+  const c = s.commands[ESTOP_KEY];
+  if (!c) return null;
+  if (c.phase === "done") return null;   // 해제 알림이 대신함
+  if (c.phase === "sending" || c.phase === "waiting" || c.phase === "accepted") return commandText(c);
+  const e = s.estop;
+  if (c.phase === "error" && c.reason === "ESTOP") return ESTOP_TEXT.releaseUnknown;
+  if ((c.phase === "error" && c.reason === "NOT_ESTOP") || (e && e.active === false)) return ESTOP_TEXT.alreadyReleased;
+  if (c.phase === "rejected" && e && e.active === true && !sameStamp(e.stamp, c.stamp)) return ESTOP_TEXT.newStop;
+  return ESTOP_TEXT.releaseCheck;
+}
+
+// 비상정지 누름 결과: url이 비면 주소 없음, 200이면 보냄, 그 밖(0 · 시간 초과 포함)은 실패
+export function estopPressText(url, status) {
+  if (!url) return { text: ESTOP_TEXT.noUrl, tone: "bad" };
+  if (status === 200) return { text: ESTOP_TEXT.sent, tone: "ok" };
+  return { text: ESTOP_TEXT.pressFailed, tone: "bad" };
 }
 
 // ---- 재고 한 줄: DB 재고, 가용이 다르면 "(가용 n)"을 덧붙임 ----
