@@ -1,0 +1,55 @@
+{
+  "min_distance_m": 0.162,
+  "min_distance_pair": [
+    "pode2",
+    "pode3"
+  ],
+  "min_distance_at_s": 308.38,
+  "stops": 32,
+  "stops_while_moving": 13,
+  "outside_held_samples": 0,
+  "no_zone_held_samples": 0,
+  "zone_samples": 27732,
+  "sim_span_s": 336.67,
+  "wall_span_s": 336.74,
+  "real_time_factor": 1.0,
+  "keepout_depth_m": 0.013841,
+  "keepout_zone": "WORK_DOCK",
+  "keepout_robot": "pode1",
+  "keepout_at_s": 104.08,
+  "robots": {
+    "pode1": {
+      "stops": 9,
+      "stops_while_moving": 2,
+      "outside_held_samples": 0,
+      "no_zone_held_samples": 0,
+      "zone_samples": 9244,
+      "worst_outside_m": 0.0,
+      "keepout_depth_m": 0.013841,
+      "keepout_samples": 35,
+      "keepout_checked_samples": 5726
+    },
+    "pode2": {
+      "stops": 11,
+      "stops_while_moving": 6,
+      "outside_held_samples": 0,
+      "no_zone_held_samples": 0,
+      "zone_samples": 9244,
+      "worst_outside_m": 0.0,
+      "keepout_depth_m": 0.0,
+      "keepout_samples": 0,
+      "keepout_checked_samples": 5452
+    },
+    "pode3": {
+      "stops": 12,
+      "stops_while_moving": 5,
+      "outside_held_samples": 0,
+      "no_zone_held_samples": 0,
+      "zone_samples": 9244,
+      "worst_outside_m": 0.0,
+      "keepout_depth_m": 0.0,
+      "keepout_samples": 0,
+      "keepout_checked_samples": 9244
+    }
+  }
+}

@@ -1,0 +1,133 @@
+{
+ "valid": true,
+ "rtf": 1.0,
+ "contacts": [
+  "pode3:walls"
+ ],
+ "shipped": 6,
+ "all_shipped": true,
+ "isolated": 0,
+ "duration_s": 343.70000000000005,
+ "order_s": 116.4,
+ "plan_fail": 0,
+ "changed": 5,
+ "carrier_plan_fail": 0,
+ "cleaner_plan_fail": 0,
+ "lattice_called": 0,
+ "lattice_fail": 0,
+ "min_cm": {
+  "pode1:walls": 2.7,
+  "pode1:middle_1": 12.7,
+  "pode1:middle_2": 16.5,
+  "pode1:south": 4.2,
+  "pode1:yard": 6.9,
+  "pode2:walls": 2.2,
+  "pode2:middle_1": 1.7,
+  "pode2:middle_2": 3.7,
+  "pode2:south": 2.1,
+  "pode2:yard": 5.3,
+  "pode3:walls": 0.0,
+  "pode3:middle_1": 4.1,
+  "pode3:middle_2": 3.0,
+  "pode3:south": 1.2,
+  "pode3:yard": 2.4,
+  "pode1:pode2": 4.2,
+  "pode1:pode3": 0.7,
+  "pode2:pode3": 0.7
+ },
+ "fails": [
+  "접촉"
+ ],
+ "cleaner_stood_s": 35.4,
+ "cleaner_idle_s": 32.5,
+ "passes": [
+  {
+   "robot": "pode2",
+   "t": 1797529323.3,
+   "s": 2.3,
+   "min_gap": 0.0697,
+   "stood_s": 2.3,
+   "moved": false
+  },
+  {
+   "robot": "pode1",
+   "t": 1797529395.3,
+   "s": 2.5,
+   "min_gap": 0.0075,
+   "stood_s": 0.0,
+   "moved": true
+  },
+  {
+   "robot": "pode2",
+   "t": 1797529417.5,
+   "s": 4.3,
+   "min_gap": 0.0071,
+   "stood_s": 2.7,
+   "moved": true
+  },
+  {
+   "robot": "pode2",
+   "t": 1797529423.0,
+   "s": 0.3,
+   "min_gap": 0.0921,
+   "stood_s": 0.2,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797529431.3,
+   "s": 2.9,
+   "min_gap": 0.0358,
+   "stood_s": 1.4,
+   "moved": true
+  },
+  {
+   "robot": "pode1",
+   "t": 1797529541.0,
+   "s": 1.2,
+   "min_gap": 0.0731,
+   "stood_s": 1.1,
+   "moved": false
+  },
+  {
+   "robot": "pode1",
+   "t": 1797529556.7,
+   "s": 2.8,
+   "min_gap": 0.0418,
+   "stood_s": 2.8,
+   "moved": false
+  },
+  {
+   "robot": "pode1",
+   "t": 1797529566.8,
+   "s": 2.4,
+   "min_gap": 0.0433,
+   "stood_s": 2.4,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797529589.6,
+   "s": 1.8,
+   "min_gap": 0.0865,
+   "stood_s": 1.8,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797529632.9,
+   "s": 11.9,
+   "min_gap": 0.0406,
+   "stood_s": 11.9,
+   "moved": false
+  },
+  {
+   "robot": "pode1",
+   "t": 1797529644.2,
+   "s": 6.1,
+   "min_gap": 0.0474,
+   "stood_s": 6.1,
+   "moved": false
+  }
+ ]
+}

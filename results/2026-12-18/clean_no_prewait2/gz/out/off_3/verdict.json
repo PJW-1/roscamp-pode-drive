@@ -1,0 +1,65 @@
+{
+ "valid": true,
+ "rtf": 1.0,
+ "contacts": [],
+ "shipped": 6,
+ "all_shipped": true,
+ "isolated": 0,
+ "duration_s": 344.40000000000003,
+ "order_s": 111.0,
+ "plan_fail": 5,
+ "changed": 0,
+ "carrier_plan_fail": 1,
+ "cleaner_plan_fail": 4,
+ "lattice_called": 0,
+ "lattice_fail": 0,
+ "min_cm": {
+  "pode1:walls": 2.4,
+  "pode1:middle_1": 4.6,
+  "pode1:middle_2": 4.1,
+  "pode1:south": 4.7,
+  "pode1:yard": 8.1,
+  "pode2:walls": 2.5,
+  "pode2:middle_1": 14.4,
+  "pode2:middle_2": 19.6,
+  "pode2:south": 1.9,
+  "pode2:yard": 4.0,
+  "pode3:walls": 1.9,
+  "pode3:middle_1": 1.7,
+  "pode3:middle_2": 3.0,
+  "pode3:south": 2.4,
+  "pode3:yard": 1.5,
+  "pode1:pode2": 8.4,
+  "pode1:pode3": 5.7,
+  "pode2:pode3": 1.9
+ },
+ "fails": [],
+ "cleaner_stood_s": 77.4,
+ "cleaner_idle_s": 61.1,
+ "passes": [
+  {
+   "robot": "pode1",
+   "t": 1797529878.1,
+   "s": 1.2,
+   "min_gap": 0.0908,
+   "stood_s": 0.0,
+   "moved": true
+  },
+  {
+   "robot": "pode2",
+   "t": 1797530100.2,
+   "s": 5.1,
+   "min_gap": 0.0189,
+   "stood_s": 5.1,
+   "moved": false
+  },
+  {
+   "robot": "pode1",
+   "t": 1797530124.5,
+   "s": 2.3,
+   "min_gap": 0.0575,
+   "stood_s": 2.3,
+   "moved": false
+  }
+ ]
+}

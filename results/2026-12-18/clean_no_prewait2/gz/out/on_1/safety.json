@@ -1,0 +1,11 @@
+{
+  "early": 0,
+  "near": 1,
+  "releases": 27,
+  "min_gap_m": 0.15753107971415972,
+  "min_release_m": 0.1315148228932208,
+  "radius_m": 0.08,
+  "log": [
+    "t=248.2 pode2 and pode3 are 0.159 m apart"
+  ]
+}

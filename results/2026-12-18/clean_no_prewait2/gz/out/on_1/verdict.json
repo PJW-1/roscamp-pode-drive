@@ -1,0 +1,97 @@
+{
+ "valid": true,
+ "rtf": 0.997,
+ "contacts": [],
+ "shipped": 6,
+ "all_shipped": true,
+ "isolated": 0,
+ "duration_s": 378.3,
+ "order_s": 147.5,
+ "plan_fail": 4,
+ "changed": 2,
+ "carrier_plan_fail": 1,
+ "cleaner_plan_fail": 3,
+ "lattice_called": 0,
+ "lattice_fail": 0,
+ "min_cm": {
+  "pode1:walls": 2.5,
+  "pode1:middle_1": 10.4,
+  "pode1:middle_2": 17.1,
+  "pode1:south": 1.8,
+  "pode1:yard": 6.6,
+  "pode2:walls": 0.4,
+  "pode2:middle_1": 3.6,
+  "pode2:middle_2": 5.1,
+  "pode2:south": 1.9,
+  "pode2:yard": 4.9,
+  "pode3:walls": 2.3,
+  "pode3:middle_1": 3.5,
+  "pode3:middle_2": 2.4,
+  "pode3:south": 3.6,
+  "pode3:yard": 3.9,
+  "pode1:pode2": 9.3,
+  "pode1:pode3": 10.3,
+  "pode2:pode3": 5.9
+ },
+ "fails": [],
+ "cleaner_stood_s": 54.9,
+ "cleaner_idle_s": 40.7,
+ "passes": [
+  {
+   "robot": "pode2",
+   "t": 1797528189.9,
+   "s": 2.2,
+   "min_gap": 0.0734,
+   "stood_s": 2.2,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797528349.5,
+   "s": 0.7,
+   "min_gap": 0.0817,
+   "stood_s": 0.7,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797528418.5,
+   "s": 3.3,
+   "min_gap": 0.0592,
+   "stood_s": 3.3,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797528422.9,
+   "s": 0.3,
+   "min_gap": 0.0978,
+   "stood_s": 0.3,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797528425.7,
+   "s": 0.3,
+   "min_gap": 0.099,
+   "stood_s": 0.3,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797528427.7,
+   "s": 7.0,
+   "min_gap": 0.0729,
+   "stood_s": 7.0,
+   "moved": false
+  },
+  {
+   "robot": "pode2",
+   "t": 1797528446.8,
+   "s": 1.1,
+   "min_gap": 0.0843,
+   "stood_s": 0.7,
+   "moved": true
+  }
+ ]
+}
