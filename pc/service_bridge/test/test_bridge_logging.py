@@ -1,0 +1,98 @@
+"""브리지 로그 설정 (C-3): 시각 · 이름 형식, 파일 하나를 두 로거가 공유, 날짜 교체. ROS 없이 돈다."""
+import logging
+import logging.handlers
+import re
+
+import uvicorn
+from fastapi import FastAPI
+from service_bridge.logging_setup import setup_logging
+
+
+def _flush():
+    for h in logging.getLogger("service_bridge").handlers:
+        if isinstance(h, logging.FileHandler):
+            h.flush()
+
+
+def _marked(name, attr):
+    return [h for h in logging.getLogger(name).handlers if getattr(h, attr, False)]
+
+
+def test_file_line_has_ms_and_name(tmp_path):
+    setup_logging(str(tmp_path))
+    logging.getLogger("service_bridge.x").info("hello")
+    _flush()
+    line = (tmp_path / "bridge.log").read_text().splitlines()[-1]
+    assert re.fullmatch(
+        r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \[INFO\] \[service_bridge\.x\] hello", line)
+
+
+def test_twice_adds_each_handler_once(tmp_path):
+    setup_logging(str(tmp_path))
+    setup_logging(str(tmp_path))
+    assert len(_marked("service_bridge", "_bridge_handler")) == 1
+    assert len(_marked("service_bridge", "_bridge_file_handler")) == 1
+
+
+def test_both_loggers_share_one_file_handler(tmp_path):
+    setup_logging(str(tmp_path))
+    a, = _marked("service_bridge", "_bridge_file_handler")
+    b, = _marked("uvicorn.error", "_bridge_file_handler")
+    assert a is b
+    c, = _marked("service_bridge", "_bridge_handler")
+    d, = _marked("uvicorn.error", "_bridge_handler")
+    assert c is d
+    for name in ("service_bridge", "uvicorn.error"):
+        lg = logging.getLogger(name)
+        assert lg.level == logging.INFO and lg.propagate is False
+
+
+def test_env_dir_is_used(tmp_path, monkeypatch):
+    d = tmp_path / "envdir"
+    monkeypatch.setenv("IPONIC_BRIDGE_LOG_DIR", str(d))
+    setup_logging()
+    logging.getLogger("service_bridge.x").info("env")
+    _flush()
+    assert "env" in (d / "bridge.log").read_text()
+
+
+def test_bad_dir_warns_once_and_keeps_stderr(tmp_path, capsys):
+    bad = tmp_path / "afile"
+    bad.write_text("x")
+    setup_logging(str(bad))
+    setup_logging(str(bad))
+    err = capsys.readouterr().err
+    assert len([ln for ln in err.splitlines() if "로그 파일" in ln]) == 1
+    assert _marked("service_bridge", "_bridge_file_handler") == []
+    assert len(_marked("service_bridge", "_bridge_handler")) == 1
+
+
+def test_uvicorn_error_goes_to_file(tmp_path):
+    setup_logging(str(tmp_path))
+    logging.getLogger("uvicorn.error").info("from uvicorn")
+    _flush()
+    assert "[uvicorn.error] from uvicorn" in (tmp_path / "bridge.log").read_text()
+
+
+def test_uvicorn_config_keeps_file_handler(tmp_path):
+    setup_logging(str(tmp_path))
+    uvicorn.Config(FastAPI(), log_config=None, access_log=False)
+    assert any(getattr(h, "_bridge_file_handler", False)
+               for h in logging.getLogger("uvicorn.error").handlers)
+
+
+def test_rotation_settings(tmp_path):
+    setup_logging(str(tmp_path))
+    h, = _marked("service_bridge", "_bridge_file_handler")
+    assert isinstance(h, logging.handlers.TimedRotatingFileHandler)
+    assert h.when == "MIDNIGHT" and h.backupCount == 14
+
+
+def test_log_file_is_a_directory_warns_once(tmp_path, capsys):
+    (tmp_path / "bridge.log").mkdir()
+    setup_logging(str(tmp_path))
+    setup_logging(str(tmp_path))
+    err = capsys.readouterr().err
+    assert len([ln for ln in err.splitlines() if "로그 파일" in ln]) == 1
+    assert _marked("service_bridge", "_bridge_file_handler") == []
+    assert _marked("uvicorn.error", "_bridge_file_handler") == []

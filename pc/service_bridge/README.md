@@ -192,9 +192,20 @@ FLEET_DOMAIN_ID=79 FLEET_LOCAL=1 source tools/net/net_ds.sh && export IPONIC_DB_
 
 fleet의 `Hello`를 처리해 커밋하면 INFO 한 줄: `Hello 받음: <node> boot_id=<id> -> 첫 세션 | 같은 boot_id 다시 보냄 | 새 세션 (이전 boot_id=<id>, epoch <n>), epoch <n>`(뒤의 epoch가 fleet에 돌려준 값). 진행 중 건이 있어 보류하면 WARN(`fleet 재시작: …`)이 바로 앞에 붙습니다. 거절 · DB 오류는 이 줄 없이 ERROR만 남습니다.
 
-`bridge`는 시작할 때 `service_bridge` 로거를 INFO로 stderr에 내보냅니다(`[INFO] [시각] [로거]: 내용`, 이 로거만 설정하고 `propagate`는 끔). 이 설정이 없으면 INFO가 버려집니다.
+`bridge`는 시작할 때 `service_bridge`와 `uvicorn.error` 로거를 INFO로 stderr와 로그 파일에 내보냅니다(형식은 아래 "로그 파일" 절, 두 로거만 설정하고 `propagate`는 끔). 이 설정이 없으면 INFO가 버려집니다.
 
 `늦은 보고 <사유>: …` WARN은 알림(`LATE_REPORT`)이 커밋된 뒤에만 한 번 찍히고 끝에 `알림 저장 event_id=LATE:<trip>:<epoch>:<n>`이 붙습니다. 알림 저장이 실패하면 WARN 없이 같은 (trip, epoch, n)으로 ERROR `보고 반영 실패`만 남습니다.
+
+## 로그 파일
+
+- 줄 모양: `2026-12-17 19:43:02.123 [INFO] [service_bridge.core.hello] 내용` (시각 밀리초까지 · 수준 · 로거 이름 · 내용). 같은 줄이 stderr에도 나갑니다.
+- 위치: `~/iponic_logs/bridge/bridge.log`. 자정에 새 파일로 바꾸고 지난 파일은 `bridge.log.YYYY-MM-DD`로 14개까지 보관합니다. 폴더는 환경 변수 `IPONIC_BRIDGE_LOG_DIR`로 바꿉니다(없으면 위 기본값).
+- 폴더를 만들거나 파일을 열지 못하면 stderr에 경고 한 줄만 남기고 파일 없이(stderr로만) 계속 돕니다.
+- 요청 줄: HTTP 요청마다 로거 `service_bridge.http`가 한 줄을 남깁니다. 읽기는 `GET /api/snapshot 200 3.2ms`, 쓰기(`POST` · `PUT` · `PATCH` · `DELETE`)는 `POST /api/admin/commands/manual_ship 202 12.3ms key=<Idempotency-Key>`입니다. 키가 UUID가 아니거나 없으면 `key=-`. 처리 중 예외가 나면 상태 500으로 한 줄을 남깁니다. uvicorn 기본 접속 로그는 끕니다(WebSocket은 이 줄에 없음).
+- ROS 쪽 줄(`ReportCommand APPLIED …` 등)은 이 파일이 아니라 `~/.ros/log`에 있습니다. 두 파일은 요청 번호(`Idempotency-Key` = `request_id`)로 잇습니다.
+  ```bash
+  grep <uuid> ~/iponic_logs/bridge/bridge.log ~/.ros/log/latest/*.log
+  ```
 
 ## 작업 모드 (로드맵 #9)
 
