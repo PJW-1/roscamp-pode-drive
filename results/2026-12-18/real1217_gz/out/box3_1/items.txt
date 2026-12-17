@@ -1,0 +1,22 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+[INFO] [1797526204.987285933] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/real1217_1218/box3_1/bag/bag_0.mcap.zstd
+- 물체 앞 멈춤 14번({'상자': 14}), 잘못 막음 0번 · 그 밖 {'CLEAN_AVOID_STOP': 14, 'CLEAN_AVOID_AROUND': 14, 'CLEAN_AVOID_GAP': 7, 'CLEAN_AVOID_RETRY': 7, 'CLEAN_AVOID_REMEMBER': 13, 'CLEAN_DETOUR': 0, 'CLEAN_DETOUR_FAILED': 1, 'CLEAN_LINE_SKIPPED': 4}
+- 2 cm 안까지 붙은 때 9번: pode2-pode3 0.0 cm(198.7 s, (0.561, 0.338), 3.5 s 동안); pode1-벽 · 진열대 1.36 cm(245.3 s, (0.441, 0.147), 531.4 s 동안); pode3-south 1.56 cm(515.0 s, (0.765, 0.174), 1.0 s 동안, order to E-1); pode2-pode3 1.79 cm(515.5 s, (0.637, 0.108), 0.6 s 동안); pode2-yard 1.81 cm(207.9 s, (0.433, 0.292), 0.2 s 동안); pode1-벽 · 진열대 1.87 cm(242.1 s, (0.446, 0.188), 0.2 s 동안); pode2-벽 · 진열대 1.87 cm(200.9 s, (0.608, 0.361), 0.1 s 동안); pode3-벽 · 진열대 1.87 cm(60.9 s, (0.169, 0.139), 0.2 s 동안, clean_start); pode3-벽 · 진열대 1.95 cm(47.9 s, (0.175, 0.149), 0.1 s 동안)
+- 가장자리 다리 끝냄/미룸/포기 4/8/4, 보낸 다리 7, 벽 최소 틈 3.76 cm, 진열대 최소 틈 3.28 cm
+- 청소 로봇 Nav2 다리 20개, 제자리 돌 때: 진열대 최소 틈 (4.65, 'order to E-1', (0.953, 0.644), 748.4)
+- 청소 로봇 Nav2 다리 20개, (0.74, 0.29) 12 cm 안: 진열대 최소 틈 (4.94, 'order to E-1', (0.664, 0.26), 516.5)
+- 청소 로봇 Nav2 다리 20개, Nav2 다리 전체: 진열대 최소 틈 (3.49, 'order to E-1', (0.681, 0.663), 751.1)
+- 운반 Nav2 goal 13개 가운데 금지 구역 안 출발 0번 [], 길 못 만듦(세 대) 1번 {'pode2': 1}, 금지 구역을 가로지르는 길 0/49, 길 만들기 재시도 0번
+- 청소 로봇 소리 없는 멈춤(쥘 수 없는 지점 18 cm 안, 사건 없이 10 s 넘게) 0번 []
+- 넓은 줄 다리 9개, 그 가운데 운반 로봇이 40 cm 안을 지난 다리 3개, 운반 로봇 때문에 세움 1번, 헛멈춤 0번
+- (0, 0) 자세 보고 pode1 0/3826 · pode2 0/3821 · pode3 0/3826
+- AMCL pode1: 자리 {'n': 393, 'mean': 1.81, 'p95': 2.8, 'max': 3.54} cm, 방향 {'n': 393, 'mean': 0.9, 'p95': 2.27, 'max': 2.91} 도
+- AMCL pode2: 자리 {'n': 408, 'mean': 1.67, 'p95': 2.63, 'max': 3.08} cm, 방향 {'n': 408, 'mean': 1.03, 'p95': 2.73, 'max': 4.02} 도
+- AMCL pode3: 자리 {'n': 1301, 'mean': 1.86, 'p95': 3.28, 'max': 6.46} cm, 방향 {'n': 1301, 'mean': 0.95, 'p95': 2.32, 'max': 14.72} 도
+- 관제 멈춤 0.5 s 넘게 2번 (길이 s, 시각) [(1.46, 192.8), (0.91, 28.6)], 그 때문에 관제 신호를 잃고 선 로봇 [(194.3, 'pode2'), (194.3, 'pode1')]
+- 청소 바퀴 (12.6, 'CLEAN_LAP_START', 'lap 1, 14 lines (0 gaps)')
+- 청소 바퀴 (537.7, 'CLEAN_LAP_DONE', 'lap 1 in 525.1 s: 14/21 lines, 1 deferrals, skipped [], 0 gaps, covered 0.667 of the clean grid, at P-1, edge 2/4')
+- 청소 바퀴 (537.7, 'CLEAN_LAP_START', 'lap 2, 14 lines (0 gaps)')
+- 청소 바퀴 (771.7, 'CLEAN_LAP_DONE', 'lap 2 in 234.0 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.696 of the clean grid, at P-1, edge 2/4')
+- 청소 바퀴 (771.7, 'CLEAN_LAPS_END', '2 laps done, stays at P-1')
+- 볼 것 (493.7, 'pode3', 'CLEAN_DETOUR_FAILED', 'line 13: blocked for 2 s')

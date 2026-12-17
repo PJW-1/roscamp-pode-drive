@@ -1,0 +1,42 @@
+{
+ "valid": true,
+ "why": [],
+ "rtf": 0.998,
+ "contacts": [
+  "pode2:pode3"
+ ],
+ "shipped": 6,
+ "all_shipped": true,
+ "isolated": 0,
+ "violations": [],
+ "laps": 2,
+ "monitor_failed": [],
+ "duration_s": 771.8000000000001,
+ "order_s": 113.5,
+ "plan_fail": 1,
+ "changed": 0,
+ "carrier_plan_fail": 1,
+ "cleaner_plan_fail": 0,
+ "lattice_called": 0,
+ "lattice_fail": 0,
+ "min_cm": {
+  "pode1:walls": 1.4,
+  "pode1:middle_1": 2.7,
+  "pode1:south": 4.5,
+  "pode1:yard": 7.0,
+  "pode2:walls": 1.8,
+  "pode2:middle_1": 8.7,
+  "pode2:south": 3.5,
+  "pode2:yard": 1.8,
+  "pode3:walls": 1.9,
+  "pode3:middle_1": 2.1,
+  "pode3:south": 1.6,
+  "pode3:yard": 4.4,
+  "pode1:pode2": 7.7,
+  "pode1:pode3": 4.1,
+  "pode2:pode3": 0.0
+ },
+ "fails": [
+  "접촉"
+ ]
+}

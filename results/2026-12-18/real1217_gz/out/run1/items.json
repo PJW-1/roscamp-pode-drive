@@ -1148,6 +1148,7 @@
  ],
  "keepout": {
   "nav_goals": 12,
+  "unstarted": [],
   "started_inside": [],
   "plan_failed": [],
   "cross": [],
@@ -1164,15 +1165,7 @@
     0.34
    ]
   ],
-  "stopped": [
-   {
-    "leg": "clean_line_4",
-    "t": 141.5,
-    "why": "CLEAN_LINE_WAIT line 6: meets pode2's way",
-    "nearest_m": 0.343,
-    "hollow": false
-   }
-  ]
+  "stopped": []
  },
  "zero_pose": {
   "pode1": "0/3583",
@@ -1240,6 +1233,23 @@
     "max": 11.59
    }
   }
+ },
+ "stall": {
+  "over_half_s": [
+   [
+    2.47,
+    517.7
+   ],
+   [
+    0.85,
+    29.1
+   ],
+   [
+    0.62,
+    458.5
+   ]
+  ],
+  "heartbeat_lost": []
  },
  "laps": [
   [

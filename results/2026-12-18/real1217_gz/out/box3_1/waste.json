@@ -1,0 +1,1584 @@
+{
+ "recover": {
+  "pode3": [
+   [
+    200.3,
+    0.6,
+    0.22
+   ],
+   [
+    489.7,
+    0.86,
+    0.1
+   ],
+   [
+    520.1,
+    0.52,
+    0.3
+   ],
+   [
+    525.7,
+    0.15,
+    0.23
+   ],
+   [
+    746.3,
+    1.08,
+    0.51
+   ]
+  ],
+  "pode1": [],
+  "pode2": [
+   [
+    44.2,
+    0.55,
+    0.2
+   ],
+   [
+    116.0,
+    0.52,
+    0.22
+   ],
+   [
+    117.1,
+    0.52,
+    0.22
+   ],
+   [
+    203.6,
+    0.54,
+    0.38
+   ]
+  ]
+ },
+ "laps": [
+  [
+   537.7,
+   "lap 1 in 525.1 s: 14/21 lines, 1 deferrals, skipped [], 0 gaps, covered 0.667 of the clean grid, at P-1, edge 2/4"
+  ],
+  [
+   771.7,
+   "lap 2 in 234.0 s: 14/14 lines, 0 deferrals, skipped [], 0 gaps, covered 0.696 of the clean grid, at P-1, edge 2/4"
+  ]
+ ],
+ "sent": {
+  "clean_line_0": 2,
+  "clean_line_1": 2,
+  "clean_line_2": 2,
+  "clean_line_3": 2,
+  "clean_line_4": 2,
+  "clean_line_5": 6,
+  "clean_line_6": 2,
+  "clean_line_7": 4,
+  "clean_line_8": 2,
+  "clean_line_12": 3,
+  "clean_line_10": 2,
+  "clean_line_11": 2,
+  "clean_line_13": 2,
+  "clean_line_9": 2,
+  "clean_edge_1": 2,
+  "clean_edge_2": 2,
+  "clean_edge_3": 3,
+  "clean_line_17": 1,
+  "clean_line_18": 1
+ },
+ "span": [
+  12.6,
+  771.7
+ ],
+ "total": {
+  "비킴 · 집 · 시작 자리": {
+   "n": 10,
+   "s": 82.1,
+   "m": 4.34
+  },
+  "서 있음: 움직이는 로봇 기다림": {
+   "n": 7,
+   "s": 73.6,
+   "m": 0.06
+  },
+  "헛걸음": {
+   "n": 7,
+   "s": 72.3,
+   "m": 4.54
+  },
+  "서 있음: 그 밖": {
+   "n": 9,
+   "s": 77.2,
+   "m": 0.91
+  },
+  "돌아가기": {
+   "n": 7,
+   "s": 63.0,
+   "m": 4.1
+  },
+  "줄 청소": {
+   "n": 26,
+   "s": 121.8,
+   "m": 8.44
+  },
+  "줄 청소(도중에 끊김)": {
+   "n": 11,
+   "s": 22.4,
+   "m": 1.15
+  },
+  "서 있음: 주차한 로봇 기다림": {
+   "n": 8,
+   "s": 164.7,
+   "m": 0.01
+  },
+  "가장자리 청소": {
+   "n": 7,
+   "s": 61.5,
+   "m": 4.49
+  },
+  "서 있음: 미룬 뒤 다시 볼 때까지": {
+   "n": 4,
+   "s": 20.0,
+   "m": 0.02
+  }
+ },
+ "cleaner": [
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_start",
+   "t0": 12.6,
+   "s": 1.6,
+   "m": 0.14,
+   "turned_deg": 13,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 움직이는 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 14.2,
+   "s": 10.3,
+   "m": 0.01,
+   "parked_s": 0.0,
+   "why": "line 0: E-3 is held by pode1"
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_0",
+   "t0": 24.5,
+   "s": 4.1,
+   "m": 0.25,
+   "turned_deg": 71,
+   "result": "replaced",
+   "why": "CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its way",
+   "stood": []
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 28.6,
+   "s": 10.9,
+   "m": 0.53,
+   "turned_deg": 351,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_SENT",
+   "t0": 39.5,
+   "s": 10.7,
+   "m": 0.19,
+   "parked_s": 0.0,
+   "why": "bay_in to P-1, holds ['E-1', 'P-1']"
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_AT_HOME",
+   "t0": 50.2,
+   "s": 10.0,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "waits at P-1, 14 lines left in lap 1"
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_start",
+   "t0": 60.3,
+   "s": 2.5,
+   "m": 0.16,
+   "turned_deg": 57,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "돌아가기",
+   "name": "clean_detour_0",
+   "t0": 62.8,
+   "s": 6.8,
+   "m": 0.39,
+   "turned_deg": 189,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_0",
+   "t0": 69.6,
+   "s": 2.6,
+   "m": 0.07,
+   "turned_deg": 76,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_1",
+   "t0": 72.2,
+   "s": 2.1,
+   "m": 0.04,
+   "turned_deg": 88,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 움직이는 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 74.4,
+   "s": 17.2,
+   "m": 0.02,
+   "parked_s": 0.0,
+   "why": "line 2: O_IN is held by pode1"
+  },
+  {
+   "kind": "돌아가기",
+   "name": "clean_detour_2",
+   "t0": 91.6,
+   "s": 5.7,
+   "m": 0.45,
+   "turned_deg": 88,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_SENT",
+   "t0": 97.3,
+   "s": 1.9,
+   "m": 0.09,
+   "parked_s": 0.0,
+   "why": "yield to clean_backup, holds ['O_IN']"
+  },
+  {
+   "kind": "서 있음: 움직이는 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 99.2,
+   "s": 3.2,
+   "m": 0.01,
+   "parked_s": 0.0,
+   "why": "line 2: O_OUT is held by pode2"
+  },
+  {
+   "kind": "돌아가기",
+   "name": "clean_detour_2",
+   "t0": 102.4,
+   "s": 5.0,
+   "m": 0.11,
+   "turned_deg": 201,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_2",
+   "t0": 107.4,
+   "s": 2.7,
+   "m": 0.08,
+   "turned_deg": 80,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 움직이는 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 110.1,
+   "s": 1.1,
+   "m": 0.01,
+   "parked_s": 0.0,
+   "why": "line 3: pode2's base passes near"
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_3",
+   "t0": 111.2,
+   "s": 7.1,
+   "m": 0.48,
+   "turned_deg": 183,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_4",
+   "t0": 118.3,
+   "s": 7.1,
+   "m": 0.44,
+   "turned_deg": 190,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_5",
+   "t0": 125.4,
+   "s": 2.8,
+   "m": 0.28,
+   "turned_deg": 51,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_5",
+   "t0": 128.2,
+   "s": 0.2,
+   "m": 0,
+   "turned_deg": 0,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_5",
+   "t0": 128.4,
+   "s": 0.2,
+   "m": 0,
+   "turned_deg": 0,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_5",
+   "t0": 128.6,
+   "s": 0.2,
+   "m": 0,
+   "turned_deg": 0,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_5",
+   "t0": 128.8,
+   "s": 2.4,
+   "m": 0.25,
+   "turned_deg": 2,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_6",
+   "t0": 131.2,
+   "s": 4.4,
+   "m": 0.5,
+   "turned_deg": 7,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_7",
+   "t0": 135.6,
+   "s": 3.4,
+   "m": 0.08,
+   "turned_deg": 135,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_7",
+   "t0": 139.0,
+   "s": 0.2,
+   "m": 0,
+   "turned_deg": 0,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_7",
+   "t0": 139.2,
+   "s": 3.8,
+   "m": 0.39,
+   "turned_deg": 46,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_8",
+   "t0": 143.0,
+   "s": 0.4,
+   "m": 0.03,
+   "turned_deg": 0,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 움직이는 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 143.4,
+   "s": 20.9,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "line 9: Q1 is held by pode2"
+  },
+  {
+   "kind": "서 있음: 움직이는 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 164.3,
+   "s": 15.5,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "line 10: Q2 is held by pode1"
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_12",
+   "t0": 179.8,
+   "s": 6.8,
+   "m": 0.4,
+   "turned_deg": 199,
+   "result": "replaced",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_12",
+   "t0": 186.6,
+   "s": 6.2,
+   "m": 0.41,
+   "turned_deg": 132,
+   "result": "ok",
+   "why": "CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its way",
+   "stood": []
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 192.8,
+   "s": 14.9,
+   "m": 0.83,
+   "turned_deg": 264,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_SENT",
+   "t0": 207.7,
+   "s": 12.1,
+   "m": 0.23,
+   "parked_s": 0.0,
+   "why": "bay_in to P-1, holds ['E-1', 'P-1']"
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_AT_HOME",
+   "t0": 219.8,
+   "s": 10.0,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "waits at P-1, 5 lines left in lap 1"
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_start",
+   "t0": 229.8,
+   "s": 2.1,
+   "m": 0.15,
+   "turned_deg": 32,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 움직이는 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 231.9,
+   "s": 5.4,
+   "m": 0.01,
+   "parked_s": 0.0,
+   "why": "line 12: pode1's base passes near"
+  },
+  {
+   "kind": "돌아가기",
+   "name": "clean_detour_12",
+   "t0": 237.3,
+   "s": 17.7,
+   "m": 1.21,
+   "turned_deg": 395,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_12",
+   "t0": 255.0,
+   "s": 0.2,
+   "m": 0,
+   "turned_deg": 0,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "돌아가기",
+   "name": "clean_detour_10",
+   "t0": 255.2,
+   "s": 16.8,
+   "m": 1.28,
+   "turned_deg": 447,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_10",
+   "t0": 272.0,
+   "s": 2.0,
+   "m": 0.13,
+   "turned_deg": 34,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_11",
+   "t0": 274.0,
+   "s": 8.2,
+   "m": 0.5,
+   "turned_deg": 202,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "돌아가기",
+   "name": "clean_detour_13",
+   "t0": 282.2,
+   "s": 5.0,
+   "m": 0.26,
+   "turned_deg": 173,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_13",
+   "t0": 287.2,
+   "s": 2.2,
+   "m": 0.11,
+   "turned_deg": 43,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_9",
+   "t0": 289.4,
+   "s": 5.6,
+   "m": 0.59,
+   "turned_deg": 35,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 주차한 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 295.0,
+   "s": 20.7,
+   "m": 0.0,
+   "parked_s": 20.7,
+   "why": "edge 0: P-3 is held by pode2"
+  },
+  {
+   "kind": "가장자리 청소",
+   "name": "clean_edge_1",
+   "t0": 315.7,
+   "s": 14.5,
+   "m": 0.98,
+   "turned_deg": 388,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "가장자리 청소",
+   "name": "clean_edge_2",
+   "t0": 330.2,
+   "s": 7.5,
+   "m": 0.54,
+   "turned_deg": 184,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "가장자리 청소",
+   "name": "clean_edge_3",
+   "t0": 337.7,
+   "s": 11.1,
+   "m": 1.04,
+   "turned_deg": 214,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 미룬 뒤 다시 볼 때까지",
+   "name": "CLEAN_LINE_DEFERRED",
+   "t0": 348.8,
+   "s": 5.0,
+   "m": 0.01,
+   "parked_s": 0.0,
+   "why": "edge 3 (1): lethal ahead"
+  },
+  {
+   "kind": "서 있음: 주차한 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 353.8,
+   "s": 20.3,
+   "m": 0.0,
+   "parked_s": 20.3,
+   "why": "edge 0: P-3 is held by pode2"
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_LINE_SKIPPED",
+   "t0": 374.1,
+   "s": 5.0,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "edge 3 gives up this lap after 1 deferrals: lethal ahead"
+  },
+  {
+   "kind": "서 있음: 주차한 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 379.1,
+   "s": 20.3,
+   "m": 0.0,
+   "parked_s": 20.3,
+   "why": "edge 0: P-3 is held by pode2"
+  },
+  {
+   "kind": "서 있음: 미룬 뒤 다시 볼 때까지",
+   "name": "CLEAN_LINE_DEFERRED",
+   "t0": 399.4,
+   "s": 5.0,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "edge 0 (3): P-3 is held by pode2"
+  },
+  {
+   "kind": "서 있음: 주차한 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 404.4,
+   "s": 20.9,
+   "m": 0.0,
+   "parked_s": 20.9,
+   "why": "edge 0: P-3 is held by pode2"
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_14",
+   "t0": 425.3,
+   "s": 12.9,
+   "m": 1.13,
+   "turned_deg": 214,
+   "result": "ok",
+   "why": "CLEAN_AVOID_STOP line 0: lethal ahead at (0.285, 0.395), not sent from (0.139, 0.355)",
+   "stood": []
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_15",
+   "t0": 438.3,
+   "s": 11.1,
+   "m": 0.53,
+   "turned_deg": 302,
+   "result": "ok",
+   "why": "CLEAN_AVOID_STOP line 1: lethal ahead at (0.415, 0.415), not sent from (0.558, 0.383)",
+   "stood": []
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_16",
+   "t0": 449.5,
+   "s": 11.8,
+   "m": 0.73,
+   "turned_deg": 366,
+   "result": "ok",
+   "why": "CLEAN_AVOID_STOP line 2: lethal ahead at (0.265, 0.505), not sent from (0.140, 0.543)",
+   "stood": []
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_17",
+   "t0": 461.4,
+   "s": 14.4,
+   "m": 1.12,
+   "turned_deg": 343,
+   "result": "ok",
+   "why": "다음 다리 clean_line_17",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_17",
+   "t0": 475.8,
+   "s": 0.6,
+   "m": 0.03,
+   "turned_deg": 13,
+   "result": "replaced",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_18",
+   "t0": 476.4,
+   "s": 5.5,
+   "m": 0.29,
+   "turned_deg": 171,
+   "result": "replaced",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_20",
+   "t0": 481.9,
+   "s": 11.8,
+   "m": 0.37,
+   "turned_deg": 348,
+   "result": "replaced",
+   "why": "CLEAN_DETOUR_FAILED line 13: blocked for 2 s",
+   "stood": []
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 493.7,
+   "s": 20.2,
+   "m": 0.28,
+   "turned_deg": 629,
+   "result": "replaced",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 513.9,
+   "s": 13.1,
+   "m": 0.77,
+   "turned_deg": 270,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_SENT",
+   "t0": 527.0,
+   "s": 10.7,
+   "m": 0.18,
+   "parked_s": 0.0,
+   "why": "bay_in to P-1, holds ['E-1', 'P-1']"
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_start",
+   "t0": 537.7,
+   "s": 2.1,
+   "m": 0.14,
+   "turned_deg": 33,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "돌아가기",
+   "name": "clean_detour_0",
+   "t0": 539.8,
+   "s": 6.0,
+   "m": 0.4,
+   "turned_deg": 135,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_0",
+   "t0": 545.8,
+   "s": 1.1,
+   "m": 0.05,
+   "turned_deg": 20,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_1",
+   "t0": 546.9,
+   "s": 4.2,
+   "m": 0.11,
+   "turned_deg": 171,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_2",
+   "t0": 551.1,
+   "s": 5.1,
+   "m": 0.17,
+   "turned_deg": 190,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_3",
+   "t0": 556.2,
+   "s": 7.9,
+   "m": 0.49,
+   "turned_deg": 214,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_4",
+   "t0": 564.1,
+   "s": 6.8,
+   "m": 0.42,
+   "turned_deg": 190,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_5",
+   "t0": 570.9,
+   "s": 5.7,
+   "m": 0.6,
+   "turned_deg": 54,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_6",
+   "t0": 576.6,
+   "s": 4.4,
+   "m": 0.49,
+   "turned_deg": 3,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_7",
+   "t0": 581.0,
+   "s": 7.5,
+   "m": 0.51,
+   "turned_deg": 191,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_8",
+   "t0": 588.5,
+   "s": 0.7,
+   "m": 0.05,
+   "turned_deg": 0,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_9",
+   "t0": 589.2,
+   "s": 10.6,
+   "m": 0.93,
+   "turned_deg": 195,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_10",
+   "t0": 599.8,
+   "s": 4.8,
+   "m": 0.16,
+   "turned_deg": 185,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_11",
+   "t0": 604.6,
+   "s": 7.7,
+   "m": 0.52,
+   "turned_deg": 202,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_12",
+   "t0": 612.3,
+   "s": 2.0,
+   "m": 0.21,
+   "turned_deg": 3,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_13",
+   "t0": 614.3,
+   "s": 5.0,
+   "m": 0.19,
+   "turned_deg": 179,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 주차한 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 619.3,
+   "s": 20.5,
+   "m": 0.01,
+   "parked_s": 20.5,
+   "why": "edge 0: P-3 is held by pode2"
+  },
+  {
+   "kind": "가장자리 청소",
+   "name": "clean_edge_1",
+   "t0": 639.8,
+   "s": 9.7,
+   "m": 0.46,
+   "turned_deg": 327,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "가장자리 청소",
+   "name": "clean_edge_2",
+   "t0": 649.5,
+   "s": 8.5,
+   "m": 0.57,
+   "turned_deg": 205,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "가장자리 청소",
+   "name": "clean_edge_3",
+   "t0": 658.0,
+   "s": 9.6,
+   "m": 0.87,
+   "turned_deg": 175,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 미룬 뒤 다시 볼 때까지",
+   "name": "CLEAN_LINE_DEFERRED",
+   "t0": 667.6,
+   "s": 5.0,
+   "m": 0.01,
+   "parked_s": 0.0,
+   "why": "edge 3 (1): lethal ahead"
+  },
+  {
+   "kind": "서 있음: 주차한 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 672.6,
+   "s": 20.8,
+   "m": 0.0,
+   "parked_s": 20.8,
+   "why": "edge 0: P-3 is held by pode2"
+  },
+  {
+   "kind": "가장자리 청소",
+   "name": "clean_edge_3",
+   "t0": 693.4,
+   "s": 0.6,
+   "m": 0.03,
+   "turned_deg": 7,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_LINE_SKIPPED",
+   "t0": 694.0,
+   "s": 4.9,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "edge 3 gives up this lap after 1 deferrals: lethal ahead"
+  },
+  {
+   "kind": "서 있음: 주차한 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 698.9,
+   "s": 20.5,
+   "m": 0.0,
+   "parked_s": 20.5,
+   "why": "edge 0: P-3 is held by pode2"
+  },
+  {
+   "kind": "서 있음: 미룬 뒤 다시 볼 때까지",
+   "name": "CLEAN_LINE_DEFERRED",
+   "t0": 719.4,
+   "s": 5.0,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "edge 0 (3): P-3 is held by pode2"
+  },
+  {
+   "kind": "서 있음: 주차한 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 724.4,
+   "s": 20.7,
+   "m": 0.0,
+   "parked_s": 20.7,
+   "why": "edge 0: P-3 is held by pode2"
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 745.1,
+   "s": 14.5,
+   "m": 1.34,
+   "turned_deg": 155,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 759.6,
+   "s": 0.2,
+   "m": 0,
+   "turned_deg": 0,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_SENT",
+   "t0": 759.8,
+   "s": 11.9,
+   "m": 0.22,
+   "parked_s": 0.0,
+   "why": "bay_in to P-1, holds ['E-1', 'P-1']"
+  }
+ ],
+ "carriers": [
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 12.7,
+   "s": 9.4,
+   "m": 0.78,
+   "straight_m": 0.66,
+   "turned_deg": 160,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 22.1,
+   "s": 2.0,
+   "m": 0.24,
+   "straight_m": 0.24,
+   "turned_deg": 11,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 24.1,
+   "s": 7.8,
+   "m": 0.52,
+   "straight_m": 0.39,
+   "turned_deg": 207,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 40.2,
+   "s": 14.0,
+   "m": 1.36,
+   "straight_m": 1.06,
+   "turned_deg": 197,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 54.2,
+   "s": 4.8,
+   "m": 0.53,
+   "straight_m": 0.53,
+   "turned_deg": 3,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_IN",
+   "t0": 70.3,
+   "s": 4.6,
+   "m": 0.31,
+   "straight_m": 0.25,
+   "turned_deg": 105,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 74.8,
+   "s": 19.8,
+   "m": 1.6,
+   "straight_m": 1.53,
+   "turned_deg": 271,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 94.6,
+   "s": 1.8,
+   "m": 0.2,
+   "straight_m": 0.2,
+   "turned_deg": 16,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 96.4,
+   "s": 9.6,
+   "m": 0.36,
+   "straight_m": 0.19,
+   "turned_deg": 332,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 114.3,
+   "s": 14.0,
+   "m": 1.37,
+   "straight_m": 1.06,
+   "turned_deg": 203,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 128.3,
+   "s": 5.1,
+   "m": 0.54,
+   "straight_m": 0.54,
+   "turned_deg": 10,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 144.6,
+   "s": 24.4,
+   "m": 1.83,
+   "straight_m": 1.22,
+   "turned_deg": 400,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 169.0,
+   "s": 2.0,
+   "m": 0.24,
+   "straight_m": 0.24,
+   "turned_deg": 6,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 171.0,
+   "s": 7.9,
+   "m": 0.51,
+   "straight_m": 0.38,
+   "turned_deg": 215,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 187.3,
+   "s": 7.0,
+   "m": 0.54,
+   "straight_m": 0.47,
+   "turned_deg": 178,
+   "result": "HEARTBEAT_LOST",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 196.3,
+   "s": 6.9,
+   "m": 0.82,
+   "straight_m": 0.82,
+   "turned_deg": 14,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 203.2,
+   "s": 4.7,
+   "m": 0.55,
+   "straight_m": 0.55,
+   "turned_deg": 6,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to E-2",
+   "t0": 219.1,
+   "s": 17.5,
+   "m": 1.12,
+   "straight_m": 0.66,
+   "turned_deg": 420,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q2",
+   "t0": 36.0,
+   "s": 14.8,
+   "m": 1.06,
+   "straight_m": 0.93,
+   "turned_deg": 143,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q1",
+   "t0": 50.8,
+   "s": 1.9,
+   "m": 0.2,
+   "straight_m": 0.2,
+   "turned_deg": 8,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to W_F",
+   "t0": 52.7,
+   "s": 7.2,
+   "m": 0.52,
+   "straight_m": 0.4,
+   "turned_deg": 192,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to O_X",
+   "t0": 67.2,
+   "s": 14.1,
+   "m": 1.38,
+   "straight_m": 1.06,
+   "turned_deg": 201,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to O_F",
+   "t0": 81.3,
+   "s": 4.7,
+   "m": 0.53,
+   "straight_m": 0.53,
+   "turned_deg": 5,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to O_OUT",
+   "t0": 97.3,
+   "s": 4.3,
+   "m": 0.31,
+   "straight_m": 0.25,
+   "turned_deg": 107,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to E-2",
+   "t0": 101.6,
+   "s": 1.0,
+   "m": 0.01,
+   "straight_m": 0.01,
+   "turned_deg": 28,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q2",
+   "t0": 102.6,
+   "s": 29.1,
+   "m": 1.64,
+   "straight_m": 1.24,
+   "turned_deg": 227,
+   "result": "replaced",
+   "stood": [
+    [
+     115.4,
+     8.5,
+     [
+      0.518,
+      0.225
+     ],
+     "BLOCKED_WAIT stands before something on the way to Q2"
+    ]
+   ]
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q1",
+   "t0": 131.7,
+   "s": 1.8,
+   "m": 0.22,
+   "straight_m": 0.22,
+   "turned_deg": 6,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to W_F",
+   "t0": 133.5,
+   "s": 11.6,
+   "m": 0.59,
+   "straight_m": 0.42,
+   "turned_deg": 375,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to O_X",
+   "t0": 152.4,
+   "s": 13.7,
+   "m": 1.35,
+   "straight_m": 1.05,
+   "turned_deg": 194,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to O_F",
+   "t0": 166.1,
+   "s": 4.9,
+   "m": 0.56,
+   "straight_m": 0.56,
+   "turned_deg": 10,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to O_OUT",
+   "t0": 182.2,
+   "s": 4.1,
+   "m": 0.3,
+   "straight_m": 0.25,
+   "turned_deg": 96,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to E-2",
+   "t0": 186.3,
+   "s": 6.5,
+   "m": 0.41,
+   "straight_m": 0.37,
+   "turned_deg": 122,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q2",
+   "t0": 192.8,
+   "s": 1.5,
+   "m": 0.08,
+   "straight_m": 0.08,
+   "turned_deg": 34,
+   "result": "ORDER_UPDATE_REJECTED: no order is running",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q2",
+   "t0": 196.3,
+   "s": 24.9,
+   "m": 1.47,
+   "straight_m": 0.82,
+   "turned_deg": 527,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q1",
+   "t0": 221.2,
+   "s": 1.8,
+   "m": 0.22,
+   "straight_m": 0.22,
+   "turned_deg": 8,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to W_F",
+   "t0": 223.0,
+   "s": 7.2,
+   "m": 0.52,
+   "straight_m": 0.41,
+   "turned_deg": 193,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to O_X",
+   "t0": 237.5,
+   "s": 13.7,
+   "m": 1.34,
+   "straight_m": 1.04,
+   "turned_deg": 199,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to O_F",
+   "t0": 251.2,
+   "s": 4.8,
+   "m": 0.56,
+   "straight_m": 0.56,
+   "turned_deg": 5,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to E-3",
+   "t0": 267.2,
+   "s": 14.4,
+   "m": 1.05,
+   "straight_m": 0.68,
+   "turned_deg": 286,
+   "result": "ok",
+   "stood": []
+  }
+ ]
+}

@@ -200,8 +200,12 @@ def main():
     for t, who, code, detail, _ in events:
         if code == "SEGMENT_DONE" and (m := re.match(r"(\S+) seq (\d+) \((\w+)\) to (\S+)", detail)):
             done_at[who, m[1], int(m[2])] = t
+    unstarted = []  # 앞 조각이 끝나지 않아 시작하지 않은 goal(주문이 바뀌거나 끊김)
     for who, oid, seq in sorted(seen):
-        t = done_at.get((who, oid, seq - 1)) or next((r["t"] for r in records if r.get("out") == "MoveOrderCmd" and r["order_id"] == oid), None)
+        sent, first = next((r["t"], r["base"][0]["seq_id"]) for r in records if r.get("out") == "MoveOrderCmd" and r["order_id"] == oid)
+        t = sent if seq == first else done_at.get((who, oid, seq - 1))
+        if t is None:
+            unstarted.append((who, oid, seq))
         p = at(truth[who], t) if t else None
         if p and in_keepout(site, p[0], p[1]):
             starts.append((round(t, 1), who, oid, seq, tuple(round(v, 3) for v in p[:2])))
@@ -210,7 +214,8 @@ def main():
     cross = [(round(r["t"], 1), r["args"][0], round(c, 3)) for r in plans
              if (c := wi.inside_after_leaving(r["args"][3], lambda x, y: in_keepout(site, x, y))) > wi.CROSS_M]
     retries = re.findall(r"\[(pode\d)\.pode_fsm\]: (.*plan.*(?:retry|again|back).*)", log)
-    out["keepout"] = dict(nav_goals=len(seen), started_inside=starts, plan_failed=fails, cross=cross, retries=retries[:20])
+    seen -= set(unstarted)
+    out["keepout"] = dict(nav_goals=len(seen), unstarted=unstarted, started_inside=starts, plan_failed=fails, cross=cross, retries=retries[:20])
     say.append(f"운반 Nav2 goal {len(seen)}개 가운데 금지 구역 안 출발 {len(starts)}번 {starts[:4]}, 길 못 만듦(세 대) {len(fails)}번 "
                f"{dict(Counter(f[1] for f in fails))}, 금지 구역을 가로지르는 길 {len(cross)}/{len(plans)}, 길 만들기 재시도 {len(retries)}번")
 
@@ -226,6 +231,7 @@ def main():
     # 기록기는 빈 path를 적지 않는다(Nav2 goal 다리)
     paths = {r["goal_id"]: [p[:2] for p in r["path"]] for r in records if r.get("out") == "MoveCmd" and r["robot"] == CLEANER and r.get("path")}
     wide, hollow, passed = 0, [], []
+    cut = [r["t"] for r in records if r.get("out") == "CancelCmd" and r["robot"] == CLEANER]
     sent = {(r["target_id"], r["t"]): r["goal_id"] for r in records if r.get("out") == "MoveCmd" and r["robot"] == CLEANER}
     for name, _, _, t0, t1 in legs:
         gid = sent.get((name, t0))
@@ -242,7 +248,7 @@ def main():
         why = next(((c, d) for t, who, c, d, _ in events if who == CLEANER and abs(t - t1) <= 0.6
                     and c in ("CLEAN_YIELD", "CLEAN_LINE_WAIT", "CLEAN_HOME", "CLEAN_LINE_DEFERRED", "CLEAN_STUCK")
                     and re.search(r"pode[12]", d)), None)
-        if why:
+        if why and any(abs(c - t1) <= 1.0 for c in cut):  # 다 닦고 끝난 다리 뒤의 기다림은 세움이 아니다
             p0 = at(truth[CLEANER], t1)
             later = [math.dist(p0[:2], q[:2]) for k in range(21) for r in jd.CARRIERS if (q := at(truth[r], t1 + k * 0.5))] if p0 else []
             hollow.append(dict(leg=name, t=round(t1, 1), why=f"{why[0]} {why[1][:100]}", nearest_m=round(min(later), 3) if later else None,
@@ -273,6 +279,13 @@ def main():
                               yaw_deg=stat([abs(math.degrees(math.remainder(a[3] - p[2], math.tau))) for a, p in pairs]),
                               reported_cm=stat(rep[r]))
         say.append(f"AMCL {r}: 자리 {out['amcl'][r]['pos_cm']} cm, 방향 {out['amcl'][r]['yaw_deg']} 도")
+
+    # ---- 관제 멈춤: tick(0.1 s마다)이 벌어진 때 · 로봇이 관제 신호를 잃은 때 ----
+    ticks = [r["t"] for r in records if r.get("in") == "tick"]
+    stall = sorted(((round(b - a, 2), round(a, 1)) for a, b in zip(ticks, ticks[1:], strict=False) if b - a > 0.5), reverse=True)
+    lost = [(round(r["t"], 1), r["args"][0]) for r in records if r.get("in") == "on_move_result" and "HEARTBEAT_LOST" in str(r["args"][3])]
+    out["stall"] = dict(over_half_s=stall, heartbeat_lost=lost)
+    say.append(f"관제 멈춤 0.5 s 넘게 {len(stall)}번 (길이 s, 시각) {stall}, 그 때문에 관제 신호를 잃고 선 로봇 {lost}")
 
     # ---- 시간 ----
     out["laps"] = [(round(t, 1), c, d[:150]) for t, who, c, d, _ in events if who == CLEANER and c in ("CLEAN_LAP_START", "CLEAN_LAP_DONE", "CLEAN_LAPS_END")]
