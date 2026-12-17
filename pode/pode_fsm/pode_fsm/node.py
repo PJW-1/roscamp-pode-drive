@@ -803,7 +803,7 @@ class PodeFsmNode(Node):
             step = self._fsm.local_yield_step()
             pose = self._pose()
             self._note_pose(pose)
-            sent = self._pose_to_send(pose, state)
+            pose = self._pose_to_send(pose, state)
             admin = self._admin
             msg = RobotState(robot_id=self.robot_id, battery=float(self._battery), state=state,
                              current_goal=goal, obstacle_x=math.nan, obstacle_y=math.nan,
@@ -819,9 +819,9 @@ class PodeFsmNode(Node):
         if seen is not None:
             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
             msg.obstacle_kind = RobotState.OBSTACLE_UNKNOWN
-        if sent is not None:
-            msg.pose = Pose2D(x=float(sent[0]), y=float(sent[1]), theta=float(sent[2]))
-            msg.stamp = sent[3]
+        if pose is not None:
+            msg.pose = Pose2D(x=float(pose[0]), y=float(pose[1]), theta=float(pose[2]))
+            msg.stamp = pose[3]
         else:
             msg.stamp = self.get_clock().now().to_msg()
         self._state_pub.publish(msg)
