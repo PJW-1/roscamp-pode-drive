@@ -249,6 +249,9 @@ def generate_launch_description():
                                           " odom → base_footprint를 낸다(바퀴 것은 odom_wheel ·"
                                           " tf_wheel로 비킨다. joint_state_publisher:=false가 아니면"
                                           " 켜지지 않는다)"),
+        DeclareLaunchArgument("scan_deskew", default_value="false",
+                              description="true면 라이다를 scan_raw로 비키고, 도는 동안 번진 스캔을"
+                                          " 바퀴 TF로 펴서 scan으로 낸다(pode_scan_deskew)"),
         DeclareLaunchArgument("log_level", default_value="warn"),
         DeclareLaunchArgument("joint_state_publisher", default_value="true",
                               description="false면 제조사 bringup을 joint_state_publisher만 빼고"
@@ -262,6 +265,7 @@ def generate_launch_description():
             PushRosNamespace(ns),
             SetRemap("/tf", "tf"),
             SetRemap("/tf_static", "tf_static"),
+            SetRemap("scan", "scan_raw", condition=IfCondition(arg("scan_deskew"))),
             # bringup 안의 upload_robot.launch.py에도 namespace 인자가 있다(틀 앞머리와 두 번째
             # namespace를 붙인다). 우리 값이 그리로 새면 안 된다
             SetLaunchConfiguration("namespace", ""),
@@ -275,6 +279,9 @@ def generate_launch_description():
         # ---- 바퀴 + 자이로 EKF(기본 끔) ----
         GroupAction(_ekf(ns), condition=IfCondition(AndSubstitution(
             arg("ekf"), NotSubstitution(arg("joint_state_publisher"))))),
+        # ---- 스캔 번짐 펴기(기본 끔) ----
+        Node(package="pode_scan_deskew", executable="scan_deskew", name="scan_deskew",
+             namespace=ns, output="screen", condition=IfCondition(arg("scan_deskew"))),
         # ---- cmd_vel 감시 ----
         ExecuteProcess(cmd=["python3", str(HERE / "cmd_watchdog.py"), ["/", ns, "/cmd_vel"]],
                        name="cmd_watchdog", output="screen",

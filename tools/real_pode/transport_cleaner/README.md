@@ -123,6 +123,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `NO_JOINT_STATES` · `POSE_RELAY` · `FSM_LEAN` · `WATCHDOG_CPP` · `NAV_LEAN` (로봇) | 비움(끔) | `1` | CPU 줄이기 스위치(`docs/perf/optimization_plan_1215.md`). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. `NO_JOINT_STATES=1`은 `NO_JSP=1`과 함께만. 뜻은 `tools/real_pode/README.md` |
 | `AMCL_ALPHA` (로봇) | 비움(파일 값) | `0.05` | AMCL `alpha1 ~ 4`. 운반 · 청소 로봇 **모두**의 `start.sh` 앞에 붙인다. 0.05 ~ 0.4만 받고, 아무 로봇도 켜기 전에 PC에서 확인한다. 프로필에는 없으니 명령에 적는다(`results/2026-12-17/loc_ekf_amcl`) |
 | `EKF` (로봇) | 비움(끔) | `1` | 바퀴 odom + 자이로 EKF. 모든 로봇에 붙이고 bag에 `imu_raw`를 더한다. `NO_JSP=1`과 함께만. 실물에서 켜 본 적이 없고, 재생에서 AMCL이 나아지지 않았다(같은 README) |
+| `SCAN_DESKEW` (로봇) | 비움(끔) | `1` | 도는 동안 번진 라이다 스캔 펴기(`pode/pode_scan_deskew/README.md`). 모든 로봇에 붙인다. 재생에서 코너 뒤 방향 오차는 줄었지만 자리 오차가 1 mm 늘어 미달이라 꺼 둔다(같은 README) |
 | `BAG_LEAN` (로봇) | 비움(끔) | `1` | 로봇 bag에서 `particle_cloud`를 뺀다 |
 
 - 로봇 쪽 `NAV_*` · `LOCAL_INFLATION` · `AISLE_FIRST` · `NO_JSP`는 ssh가 PC 환경 변수를 넘기지 않으므로 `robots.sh`가 로봇 `start.sh` 명령 앞에 붙인다(`LOC_TRUST`와 같은 방식). 값은 아무 로봇도 켜기 전에 PC에서 확인하고, 틀리면 2로 끝난다. 고른 값은 시작 줄에 찍힌다(`fleet.sh`도 params · 도킹 · 가짜 팔을 시작 줄에 찍는다).

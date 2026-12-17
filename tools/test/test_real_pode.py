@@ -1316,7 +1316,7 @@ PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_confi
             "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
             "pode/pode_delay_comp", "pode/pode_turn_band", "pode/pode_aisle_first",
             "pode/pode_pose_relay", "pode/pode_cmd_watchdog", "pode/pode_rpp_center",
-            "pode/pode_gyro_fix")
+            "pode/pode_gyro_fix", "pode/pode_scan_deskew")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -1785,7 +1785,7 @@ def test_start_without_amcl_alpha_keeps_the_file_values(tmp_path):
     assert run.returncode == 0 and "--amcl-alpha" not in run.stdout
 
 
-@pytest.mark.parametrize("extra", [{"AMCL_ALPHA": "0.05"}, {"EKF": "1"}])
+@pytest.mark.parametrize("extra", [{"AMCL_ALPHA": "0.05"}, {"EKF": "1"}, {"SCAN_DESKEW": "1"}])
 def test_no_motion_start_refuses_localization_switches(tmp_path, extra):
     run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", **extra)
     assert run.returncode == 2 and argv == []
@@ -1834,6 +1834,42 @@ def test_start_ekf_needs_every_part(tmp_path, kind, said):
 
 def test_deploy_copies_the_gyro_fix_package():
     assert "pode/pode_gyro_fix" in _deploy_packages()
+
+
+# ---- 스캔 번짐 펴기: SCAN_DESKEW=1 -> scan_deskew:=true (기본 끔) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"SCAN_DESKEW": ""}, []), ({"SCAN_DESKEW": "0"}, []),
+                                         ({"SCAN_DESKEW": "1"}, ["scan_deskew:=true"]),
+                                         ({"SCAN_DESKEW": "1", "CLEANER": "1"}, ["scan_deskew:=true"])])
+def test_start_scan_deskew(tmp_path, extra, want):
+    exe = tmp_path / "dk" / "lib" / "pode_scan_deskew" / "scan_deskew"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("x")
+    exe.chmod(0o755)
+    run, args = _start_args(tmp_path, {"AMENT_PREFIX_PATH": str(tmp_path / "dk"), **extra})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("scan_deskew:=")] == want
+
+
+def test_start_scan_deskew_refuses_bad_values_and_needs_the_package(tmp_path):
+    run, args = _start_args(tmp_path, {"SCAN_DESKEW": "1", "AMENT_PREFIX_PATH": "/nonexistent"})
+    assert run.returncode == 1 and "needs pode_scan_deskew" in run.stdout and args is None
+    run = subprocess.run(["bash", str(KIT / "start.sh"), "pode1", "0", "0", "0"], text=True,
+                         capture_output=True, env={"PATH": "/usr/bin:/bin", "SCAN_DESKEW": "yes"}, timeout=30)
+    assert run.returncode == 2 and "bad SCAN_DESKEW" in run.stdout
+
+
+@pytest.mark.parametrize("on", ["true", "false"])
+def test_scan_deskew_moves_the_lidar_only_when_on(on):
+    # 켜면 제조사 무리의 scan이 scan_raw로 비키고 펴기 노드가 뜬다. 끄면 둘 다 없다
+    _need_launch()
+    from launch_ros.actions import Node, SetRemap
+    assert _declared_default("scan_deskew") == "false"
+    ld, inner, ctx = _bringup_group("true", scan_deskew=on)
+    moved = [a for a in inner if isinstance(a, SetRemap) and _on(a, ctx) and _s(ctx, a.src) == "scan"]
+    nodes = [a for a in ld.entities if isinstance(a, Node) and _s(ctx, a.node_package) == "pode_scan_deskew"
+             and _on(a, ctx)]
+    assert [_s(ctx, a.dst) for a in moved] == (["scan_raw"] if on == "true" else [])
+    assert len(nodes) == (1 if on == "true" else 0)
 
 
 def test_deploy_fails_when_a_listed_package_is_missing_from_head(tmp_path):
@@ -2017,7 +2053,7 @@ PINKY_LIDAR_ARGS = {"serial_port": "/dev/ttyS0", "frame_id": "rplidar_link", "in
                     "angle_compensate": "true", "scan_mode": "DenseBoost"}
 
 
-def _bringup_group(jsp=None, joint_states="true"):
+def _bringup_group(jsp=None, joint_states="true", scan_deskew="false"):
     """제조사 bringup GroupAction의 안쪽 액션과 그 범위의 문맥(패키지 경로는 대역)."""
     import importlib.util
     _need_launch()
@@ -2033,7 +2069,8 @@ def _bringup_group(jsp=None, joint_states="true"):
     ld = mod.generate_launch_description()
     group = next(a for a in ld.entities if isinstance(a, GroupAction))
     ctx = LaunchContext()
-    ctx.launch_configurations.update(namespace="pode3", bringup_joint_states=joint_states, ekf="false")
+    ctx.launch_configurations.update(namespace="pode3", bringup_joint_states=joint_states, ekf="false",
+                                     scan_deskew=scan_deskew)
     if jsp is not None:
         ctx.launch_configurations["joint_state_publisher"] = jsp
     return ld, list(group._GroupAction__actions), ctx  # 무리에 적은 액션 그대로(범위 액션 없이)

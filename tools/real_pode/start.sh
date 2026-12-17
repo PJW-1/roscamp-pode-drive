@@ -37,6 +37,7 @@
 # AMCL 바퀴 믿음 값은 AMCL_ALPHA=0.05 start.sh ...  (alpha1 ~ 4를 그 값으로, 0.05 ~ 0.4. 비우면 파일 값. 청소 로봇도 받는다)
 # 바퀴 + 자이로 EKF는 NO_JSP=1 EKF=1 start.sh ...  (기본 끔. odom과 odom → base_footprint를 EKF가 내고, 바퀴 것은 odom_wheel로 비킨다.
 #   robot_localization · pode_gyro_fix · 고친 pinky_imu_bno055가 깔려 있어야. results/2026-12-17/loc_ekf_amcl/README.md)
+# 스캔 번짐 펴기는 SCAN_DESKEW=1 start.sh ...  (기본 끔. 라이다는 scan_raw로 비키고, 바퀴 TF로 편 스캔이 scan으로 나온다. 청소 로봇도 받는다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -59,7 +60,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY EKF; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY EKF SCAN_DESKEW; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -199,6 +200,7 @@ lean_on POSE_RELAY "${POSE_RELAY:-0}" pose_relay:=true pode_pose_relay/pose_rela
 lean_on FSM_LEAN "${FSM_LEAN:-0}" lean_timers:=true
 lean_on WATCHDOG_CPP "${WATCHDOG_CPP:-0}" watchdog_cpp:=true pode_cmd_watchdog/cmd_watchdog
 lean_on NAV_LEAN "${NAV_LEAN:-0}" nav_lean:=true
+lean_on SCAN_DESKEW "${SCAN_DESKEW:-0}" scan_deskew:=true pode_scan_deskew/scan_deskew
 [ -z "$ktimed" ] || lean+=" plan_keep_timed:=true"
 # EKF도 launch 인자 하나만 더한다. 바퀴 odom을 비키려면 bringup을 우리가 펼쳐야 해서 NO_JSP=1이 있어야 한다
 ekf=${EKF:-0}

@@ -76,7 +76,10 @@ def replay(bag, ns, over, skip=0.0, t1=math.inf):
     over = dict(over)
     deskew = over.pop("_deskew", False)  # AMCL 값이 아니라 입력 스캔을 펴는 이 도구의 스위치
     ekf = over.pop("_ekf", None)  # ekf.py run이 쓴 npz. 주면 바퀴 odom 대신 넣는다
+    scan = over.pop("_scan", None)  # deskew.py run이 쓴 npz. 주면 노드가 편 스캔을 넣는다
     d = bd.load(bag, ns)
+    if scan:
+        d.ranges = np.load(scan)["ranges"]
     if ekf:
         d = bd.with_odom(d, np.load(ekf)["odom"])
     stamp = lambda t: Time(nanoseconds=int(round(t * 1e9))).to_msg()  # noqa: E731

@@ -45,7 +45,9 @@ def _read(bag: Path, ns: str) -> dict:
     r.open(rosbag2_py.StorageOptions(uri=str(bag), storage_id="mcap"),
            rosbag2_py.ConverterOptions("", ""))
     types = {t.name: t.type for t in r.get_all_topics_and_types()}
-    want = [f"/{ns}/{n}" for n in ("odom", "tf", "scan", "imu_raw")]
+    # SCAN_DESKEW=1로 달린 bag의 scan은 이미 편 것이라, 라이다가 낸 scan_raw를 읽는다
+    lidar = "scan_raw" if f"/{ns}/scan_raw" in types else "scan"
+    want = [f"/{ns}/{n}" for n in ("odom", "tf", lidar, "imu_raw")]
     r.set_filter(rosbag2_py.StorageFilter(topics=[w for w in want if w in types]))
     odom, m2o, scan_t, ranges, imu = [], [], [], [], []
     head = (0.0, 0.0)
@@ -64,7 +66,7 @@ def _read(bag: Path, ns: str) -> dict:
                     # 받은 시각, 자세, 스캔 시각(도장에서 transform_tolerance 1 s를 뺀 값)
                     m2o.append((t / 1e9, q.translation.x, q.translation.y, yaw_of(q.rotation),
                                 _stamp(g) - 1.0))
-        elif kind == "scan":
+        elif kind == lidar:
             scan_t.append((_stamp(m), m.scan_time, t / 1e9))
             ranges.append(np.asarray(m.ranges, np.float32))
             head = (m.angle_min, m.angle_increment)

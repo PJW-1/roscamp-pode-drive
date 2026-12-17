@@ -25,9 +25,9 @@ HERE = Path(__file__).resolve().parent
 T1 = {"fix1_pode2": 1797420172.0}  # 20:22:52 물체에 닿기 앞까지만 채점한다
 
 
-def ekf_of(over, b):
-    """묶음의 "_ekf"는 폴더다. 그 안의 <bag 이름>.npz를 쓴다."""
-    return str(Path(over["_ekf"]) / f"{b}.npz")
+def ekf_of(over, b, key="_ekf"):
+    """묶음의 "_ekf" · "_scan"은 폴더다. 그 안의 <bag 이름>.npz를 쓴다."""
+    return str(Path(over[key]) / f"{b}.npz")
 
 
 def main():
@@ -53,8 +53,9 @@ def main():
         n, out = dom.get(), tmp / f"{list(sets).index(name)}_{b}_{s}.npz"
         try:
             over = dict(sets[name])
-            if "_ekf" in over:
-                over["_ekf"] = ekf_of(over, b)
+            for key in ("_ekf", "_scan"):
+                if key in over:
+                    over[key] = ekf_of(over, b, key)
             r = subprocess.run([sys.executable, str(HERE / "replay.py"), str(a.data / "bags" / b), b[-5:], str(out),
                                 json.dumps(over), "--skip", str(s)], capture_output=True, text=True, timeout=600,
                                env={**os.environ, "ROS_DOMAIN_ID": str(n), "ROS_AUTOMATIC_DISCOVERY_RANGE": "LOCALHOST"})
@@ -82,7 +83,7 @@ def main():
                 E = sc.errors(d, T, m)
                 E = E[E[:, 0] > T1[b]]
                 r["hit_jump"] = float(100 * np.hypot(E[:, 1], E[:, 2]).max())
-            res[name].setdefault(b, []).append({k: (v if isinstance(v, list) else round(float(v), 3)) for k, v in r.items()})
+            res[name].setdefault(b, []).append({k: (v if isinstance(v, (list, dict)) else round(float(v), 3)) for k, v in r.items()})
     Path(a.out).write_text(json.dumps(res, ensure_ascii=False))
     table(res)
 
