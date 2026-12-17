@@ -1201,7 +1201,9 @@ class Cleaning(CleanAvoid):
                 met, why = other, f"its band ahead reaches {held_by[other.name]} held by {other.name}"
             elif ahead is not None:
                 dt = now - seen_at if seen_at is not None else None
-                if self._share_in_band(spot, before if last is not None else None, dt, ahead):
+                # 앞보기는 goal이 있는 로봇만: 선 로봇의 위치 흔들림은 다가옴이 아니다
+                going = last is not None and other.goal is not None
+                if self._share_in_band(spot, before if going else None, dt, ahead):
                     met, why = other, f"{other.name} is in its band ahead"
                 elif ((band is not None and share_ways_gap(band, ahead) <= share_reach(p))
                       or self._share_route_meets(other, ahead)):

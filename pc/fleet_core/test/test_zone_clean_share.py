@@ -254,6 +254,7 @@ def test_a_carrier_heading_into_the_band_stops_the_cleaner_before_it_is_in():
     clock = [0.0]
     t, me, other = _traffic(pode1=(0.45, 0.75), clock=clock)
     job = _drive(t, me, WIDE, (0.30, 0.488))
+    other.goal = Goal("move", 900, 0, "", "nav_goal")  # 달리는 중(앞보기는 goal이 있는 로봇만 본다)
     assert t._clean_meeting(me, job)[0] is None  # 0.262 떨어짐, 지난 자리 없음
     clock[0] = 0.2
     _put(t, "pode1", 0.45, 0.70)  # 0.212 떨어짐(띠 반폭 + 몸 0.185 밖), 0.25 m/s로 남쪽
@@ -262,6 +263,22 @@ def test_a_carrier_heading_into_the_band_stops_the_cleaner_before_it_is_in():
     # 같은 자리에 서 있으면(속도 0) 선 밖이므로 서지 않는다
     clock[0] = 0.4
     assert t._clean_meeting(me, job)[0] is None
+
+
+def test_a_standing_carrier_whose_reported_spot_jitters_does_not_stop_the_cleaner():
+    clock = [0.0]
+    t, me, other = _traffic(pode1=(0.38, 0.095), clock=clock)
+    job = _drive(t, me, WEST0, (0.25, 0.312))
+    assert other.goal is None
+    assert t._clean_meeting(me, job) == (None, "")
+    # 0.1 s 사이 1 cm 흔들림: 앞으로 늘리면 띠에 들지만 goal이 없어 가지 않는다(지금 자리는 띠에서 0.207)
+    clock[0] = 0.1
+    _put(t, "pode1", 0.38, 0.105)
+    assert t._clean_meeting(me, job) == (None, "")
+    # 지금 자리가 띠에 들면 goal이 없어도 선다
+    _put(t, "pode1", 0.38, 0.14)
+    met, why = t._clean_meeting(me, job)
+    assert met is other and why == "pode1 is in its band ahead"
 
 
 def test_a_bent_granted_way_through_the_band_stops_the_cleaner():
