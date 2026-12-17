@@ -4,9 +4,9 @@ from __future__ import annotations
 import math
 from itertools import pairwise
 
-from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, WAIT
+from fleet_core.fleet_map import FOLLOW_PATH, NAV_GOAL, RETREAT, WAIT
 from fleet_core.fleet_map.geometry import point_segment_distance
-from fleet_core.traffic.mission import BLOCKED, SELF_RECOVERING
+from fleet_core.traffic.mission import BLOCKED, ON_A_GOAL, SELF_RECOVERING
 
 from .clean_share import LOOK_S, cut, gap_to, ways_gap
 from .routes import eta_speed, stretch_end
@@ -25,11 +25,12 @@ class CleanPrewait:
     # ---- 쥔 로봇이 이미 지나 뒤에 둔 지점 ----
     def _left_behind(self, node: str) -> bool:
         """남이 쥔 지점인데 그 운반 로봇이 이미 지나 뒤에 두었는가. Nav2 goal 하나로 여러 지점을 지나면 goal이 끝날
-        때까지 쥐고 있다. 놓는 거리(node_clear_m) 밖이고 남은 길(보고 경로가 있으면 그것도)이 그 지점 둘레
-        (clean_reach_m)에 다시 들지 않을 때만이다. 막혔거나 스스로 비키는 중, 물러나는 중이면 되돌아올 수 있어 아니다."""
+        때까지 쥐고 있다. 놓는 거리(node_clear_m) 밖이고 남은 길과 보고 경로가 그 지점 둘레(clean_reach_m)에 다시
+        들지 않을 때만이다. Nav2로 가는데 보고 경로가 없으면 실제로 지났는지 알 수 없어 아니다. 막혔거나 스스로
+        비키는 중, 후진하는 중이면 되돌아올 수 있어 아니다."""
         h, p = self._robots.get(self.grants.node_holder(node)), self.params
         if (not p.clean_no_prewait or h is None or h.name in self._cleaners or not h.available or h.goal is None
-                or h.route is None or h.route.stale or h.avoid.retreat_to
+                or h.route is None or h.route.stale or h.avoid.retreat_to or self._mode(h) == RETREAT
                 or h.report.robot_state in (BLOCKED, SELF_RECOVERING) or self._gap(h, node) < p.node_clear_m):
             return False
         on = self._on_leg(h)
@@ -39,11 +40,17 @@ class CleanPrewait:
         if node != edges[k].a and all(node not in (e.a, e.b) for e in edges[h.route.done:k]):
             return False
         plan = self._plan_on_leg(h)
+        if plan is None and self._mode(h) == NAV_GOAL:
+            return False
         if plan is not None and gap_to(pose, [(h.x, h.y), *plan[2][plan[1] + 1:]]) <= p.clean_reach_m:
             return False
         return self.eta_to_point(h.name, *pose, p.clean_reach_m) is None
 
     # ---- 근접 비키기로 설 자리: 남이 예약한 지점 둘레면 벗어난 뒤 선다 ----
+    def _slip(self) -> float:
+        """멈추라고 한 뒤에도 보고 · 취소가 늦은 만큼 더 가는 거리(m)."""
+        return LOOK_S * eta_speed(self.params, FOLLOW_PATH)
+
     def _reserved_at(self, m, pts) -> bool:
         """pts가 남이 예약한 지점의 release_margin_m(지점에 서 있다고 보는 거리) 안에 드는가."""
         return any(self.grants.node_holder(n) not in ("", m.name)
@@ -51,14 +58,14 @@ class CleanPrewait:
 
     def _leave_reserved(self, m, job, other, why: str) -> bool:
         """다가오는 운반 로봇 때문에 줄을 멈추려는데 설 자리가 남이 예약한 지점 둘레면, 멈추지 않고 줄을 따라 더 간다.
-        더 가는 길이 그 로봇의 길에서 만남 거리 밖이고 다른 로봇과 겹치지 않을 때만이다. 아니면 False(바로 선다)."""
-        from .cleaning import DETOUR, LINE
+        더 가는 길이 그 로봇의 길에서 만남 거리 밖이고 다른 로봇의 자리 · 가까운 로봇의 길과 겹치지 않을 때만이다.
+        아니면 False(바로 선다). 우회 다리는 목적지만 Nav2에 보내 남은 길을 모르므로 바로 선다."""
+        from .cleaning import LINE
         p = self.params
-        if (not p.clean_no_prewait or job.goal_id is None or job.leg is None or job.leg.kind not in (LINE, DETOUR)
+        if (not p.clean_no_prewait or job.goal_id is None or job.leg is None or job.leg.kind != LINE
                 or not (" closes in " in why or why.endswith(" is in its band ahead"))):
             return False
-        # 멈추라고 한 뒤에도 보고 · 취소가 늦은 만큼 더 간다
-        rest, slip = self._clean_rest(m, job), LOOK_S * eta_speed(p, FOLLOW_PATH)
+        rest, slip = self._clean_rest(m, job), self._slip()
         if not self._reserved_at(m, cut(rest, slip)):
             return False
         step, length = self._clean_plan.grid.res, sum(math.dist(a, b) for a, b in pairwise(rest))
@@ -70,10 +77,14 @@ class CleanPrewait:
                 break
         else:
             return False
-        band = self._clean_band(other, full=True) or [(other.x, other.y)]
-        return ways_gap(way, band) > self._band_reach() and all(
-            gap_to((o.x, o.y), way) > p.clean_conflict_reach_m
-            for o in self._robots.values() if o is not m and o is not other and o.placed)
+        for o in self._robots.values():
+            if o is m or not o.placed:
+                continue
+            gap, spot = gap_to((o.x, o.y), way), [(o.x, o.y)]
+            band = (self._clean_band(o, full=True) if o is other or gap <= p.clean_yield_near_m else None) or spot
+            if ways_gap(way, band) <= (self._band_reach() if o is other else p.clean_conflict_reach_m):
+                return False
+        return True
 
     @staticmethod
     def _tail(pts, skip: float) -> list:
@@ -121,10 +132,14 @@ class CleanPrewait:
             c = self._robots[name]
             if not c.placed:
                 continue
-            rest = self._clean_rest(c, job) if job.goal_id is not None else [(c.x, c.y)]
+            rest, reach = [(c.x, c.y)], self.params.clean_reach_m
+            if job.goal_id is not None:
+                rest = self._clean_rest(c, job)
+            elif c.report.robot_state in ON_A_GOAL:
+                reach += self._slip()  # 거둔 goal의 멈춤을 아직 알리지 않았다
             pairs = list(pairwise(rest)) or [(rest[0], rest[0])]
             if any(self.grants.node_holder(n) != name and min(
-                    point_segment_distance(self.site.node_pose(n), a, b) for a, b in pairs) <= self.params.clean_reach_m
+                    point_segment_distance(self.site.node_pose(n), a, b) for a, b in pairs) <= reach
                    for n in ends):
                 out.append(name)
         if out:
