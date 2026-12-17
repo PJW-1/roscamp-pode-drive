@@ -1190,6 +1190,86 @@ def test_get_available(client, seeded):
     assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
 
 
+# ---- GET /api/admin/stock/ledger (재고 이력, AW-07 5-1, 명세 3.1) ----
+def _ledger(client, seeded, kind="mentos", account="admin", **params):
+    q = {"account_id": seeded["accounts"][account], "product_id": seeded["products"][kind]}
+    q.update(params)
+    return client.get("/api/admin/stock/ledger", params=q)
+
+
+def test_get_stock_ledger(client, conn, seeded):
+    pid = seeded["products"]["mentos"]
+    assert _outbound(client, _out_body(seeded, qty=3)).status_code == 200
+    r = _ledger(client, seeded)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["product_id"] == pid and body["next_before"] is None
+    first = body["items"][0]
+    assert first["entry_type"] == "OUTBOUND"
+    name = conn.execute("SELECT COALESCE(name, login_id) FROM account WHERE account_id = %s",
+                        (seeded["accounts"]["admin"],)).fetchone()[0]
+    assert first["actor"] == name
+    # 기록 없는 상품
+    other = conn.execute("INSERT INTO product (kind, name) VALUES ('ledger_none', '원장없는 상품') "
+                         "RETURNING product_id").fetchone()[0]
+    r = client.get("/api/admin/stock/ledger", params={
+        "account_id": seeded["accounts"]["admin"], "product_id": other})
+    assert r.status_code == 200
+    assert r.json() == {"product_id": other, "items": [], "next_before": None}
+
+
+def test_get_stock_ledger_bad_request(client, seeded):
+    admin = seeded["accounts"]["admin"]
+    pid = seeded["products"]["mentos"]
+    for params in ({"product_id": pid}, {"account_id": admin},
+                   {"account_id": admin, "product_id": "abc"},
+                   {"account_id": admin, "product_id": pid, "limit": 0},
+                   {"account_id": admin, "product_id": pid, "limit": 201},
+                   {"account_id": admin, "product_id": pid, "before": 0}):
+        r = client.get("/api/admin/stock/ledger", params=params)
+        assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST"), params
+    r = _ledger(client, seeded, limit=200)
+    assert r.status_code == 200
+
+
+def test_get_stock_ledger_errors(client, seeded):
+    pid = seeded["products"]["mentos"]
+    r = client.get("/api/admin/stock/ledger", params={"account_id": 99999, "product_id": pid})
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_ACCOUNT")
+    r = _ledger(client, seeded, account="tester")
+    assert (r.status_code, r.json()["code"]) == (403, "NOT_ADMIN")
+    r = client.get("/api/admin/stock/ledger", params={
+        "account_id": seeded["accounts"]["admin"], "product_id": 99999})
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_PRODUCT")
+
+
+def test_get_stock_ledger_busy_is_503(client, seeded, monkeypatch):
+    from psycopg_pool import PoolTimeout
+    from service_bridge.web import app as app_mod
+
+    def busy(*_a, **_k):
+        raise PoolTimeout("풀 대기 초과 흉내")
+    monkeypatch.setattr(app_mod, "read_ledger", busy)
+    r = _ledger(client, seeded)
+    assert r.status_code == 503
+    assert r.json()["code"] == "BUSY"
+    assert r.headers["Retry-After"] == "1"
+
+
+def test_get_stock_ledger_reads_test_db_in_test_mode(client2, seeded, seeded2, conn, conn2):
+    pid = seeded["products"]["mentos"]
+    for c, memo in ((conn, "운영 줄"), (conn2, "시험 줄")):
+        c.execute("INSERT INTO stock_ledger (product_id, entry_type, change_qty, reason, note) "
+                  "VALUES (%s, 'INBOUND', 1, 'REGULAR', %s)", (pid, memo))
+    r = _ledger(client2, seeded)
+    notes = [i["note"] for i in r.json()["items"]]
+    assert "운영 줄" in notes and "시험 줄" not in notes
+    client2.holder.swap("TEST", client2.bundle2)
+    r = _ledger(client2, seeded)
+    notes = [i["note"] for i in r.json()["items"]]
+    assert "시험 줄" in notes and "운영 줄" not in notes
+
+
 # ---- 재고 마감 API · work_state.close · 스냅샷 복원 (7회차 C-13, 명세 3.1) ----
 _CLOSE_PATHS = (("post", ""), ("post", "/1/counting"), ("put", "/1/counts"),
                 ("post", "/1/confirm"), ("post", "/1/cancel"))
