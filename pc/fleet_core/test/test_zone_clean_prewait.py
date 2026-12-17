@@ -116,6 +116,10 @@ def test_the_spot_before_the_dock_is_kept_clear():
     far, near = (replace(leg, points=((x, y + d), (x - 0.3, y + d))) for d in (0.19, 0.17))
     assert w.t._clean_conflict(_cleaner(w), far) == ""
     assert w.t._clean_conflict(_cleaner(w), near) == "W_F is held by pode1"
+    assert w.t.grants.release_node("pode1", "W_F")
+    assert w.t._clean_conflict(_cleaner(w), near) == ""
+    w.t.grants.note_waiting("pode1", ("W_F",))
+    assert w.t._clean_conflict(_cleaner(w), near) == "pode1 waits for W_F"
 
 
 def test_the_spot_before_a_parking_bay_is_kept_clear_only_for_a_transport_going_there():
@@ -207,6 +211,49 @@ def test_a_wide_line_is_sent_and_kept_while_the_transport_is_still_far():
     w.pos["pode1"] = (x - 0.20, y + 0.05)
     w.report("pode1")
     assert w.t._clean_meeting(_cleaner(w), w.job)[0] is w.t._robots["pode1"]
+
+
+def _freed_under_the_cleaner(at=None, on=True):
+    """청소 로봇이 남이 쥔 M_E를 쥐지 않고 줄 7을 닦는 동안 M_E가 풀리고, pode1이 W_F에서 정해진 길을 받으려 한다."""
+    w = _scene(LINE_7)
+    _send(w, LINE_7)
+    assert "M_E" not in w.t.grants.nodes_of(CLEANER_NAME)
+    if at is not None:
+        w.pos[CLEANER_NAME] = at
+    w.report(CLEANER_NAME)
+    assert w.t.grants.release_node("pode1", "M_E")
+    _drive(w, ("W_F", "M_E", "O_IN"), "W_F", granted=0, hold=[])
+    w.t.params = replace(w.t.params, clean_no_prewait=on)
+    return w, w.t._robots["pode1"]
+
+
+def test_a_fixed_way_is_not_given_while_the_cleaner_is_on_it_without_holding_the_node():
+    w, m = _freed_under_the_cleaner()
+    assert w.t._take(m, m.route) is not None and w.t.grants.node_holder("M_E") == ""
+    other, why = w.t._clean_meeting(_cleaner(w), w.job)
+    assert other is m, why
+    w, m = _freed_under_the_cleaner(at=(1.40, 0.537))
+    assert w.t._take(m, m.route) is None and w.t.grants.node_holder("M_E") == "pode1"
+    w, m = _freed_under_the_cleaner(on=False)
+    assert w.t._take(m, m.route) is None
+
+
+def test_a_fixed_way_is_not_given_while_the_cleaner_stands_by_the_node_without_holding_it():
+    w, m = _freed_under_the_cleaner()
+    w.job.goal_id, w.job.leg, _cleaner(w).goal = None, None, None
+    assert w.t._take(m, m.route) is not None
+    other, why = w.t._clean_meeting(_cleaner(w), w.job)
+    assert other is m and "stands in" in why
+
+
+def test_a_way_driven_by_nav2_is_given_while_the_cleaner_is_near_the_node():
+    w = _scene(LINE_7)
+    _send(w, LINE_7)
+    w.report(CLEANER_NAME)
+    assert w.t.grants.release_node("pode1", "M_E")
+    _drive(w, ("O_IN", "M_E"), "O_IN", granted=0, hold=[])
+    m = w.t._robots["pode1"]
+    assert w.t._take(m, m.route) is None and w.t.grants.node_holder("M_E") == "pode1"
 
 
 def test_legs_that_are_not_lines_keep_every_check():
