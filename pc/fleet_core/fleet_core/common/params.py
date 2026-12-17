@@ -26,13 +26,13 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
                        "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
-                       *CLEAN_AVOID_MORE,
+                       *CLEAN_AVOID_MORE, "clean_private_leave", "clean_private_goal_m",
                        "eta_profile"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
-                            "clean_wait_near_m"})
+                            "clean_wait_near_m", "clean_private_goal_m"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -235,6 +235,12 @@ class FleetParams:
     clean_avoid_edge: bool = False  # 켜면 가장자리 다리도 줄 다리처럼 앞을 보고, 물체가 있으면 물러났다가 한 번만 더 간다
     clean_avoid_hold: bool = False  # 켜면 다른 로봇 곁(near_m)의 경계 밖에서 안으로 옮겨 찍힌 물체 칸도 이어 쥔다
     clean_avoid_sweep: bool = False  # 켜면 비키기 다리에서 검사 자리 사이에 쓸린 몸까지 본다
+    # 공유 구역이 아닌 지점(W · W_X · O · O_X) 둘레 clean_reach_m 안에 선 청소 로봇이 소리 없이 멈추는 것을 막는다
+    # 켜면 다리가 출발 자리보다 다가가지 않는 그런 지점은 쥘 목록에서 뺀다. 기본 끔
+    clean_private_leave: bool = False
+    # 청소 로봇이 설 자리(줄의 시작과 끝, 비켜 설 자리)를 그런 지점에서 이 거리(m)보다 멀리 둔다.
+    # 줄은 그 안에 드는 부분을 뺀다. 0이면 끔(기본), 아니면 clean_reach_m 이상
+    clean_private_goal_m: float = 0.0
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE
 
@@ -269,6 +275,11 @@ class FleetParams:
         for name in CLEAN_AVOID_MORE:
             if getattr(self, name) is True and self.clean_avoid is not True:
                 raise ValueError(f"{name} needs clean_avoid: it widens what that one sees")
+        far, reach = self.clean_private_goal_m, self.clean_reach_m
+        if isinstance(far, bool) or not isinstance(far, (int, float)) or not _finite(far) or far < 0:
+            raise ValueError(f"clean_private_goal_m must be a finite number >= 0 (0 = off), got {far!r}")
+        if far and isinstance(reach, (int, float)) and not isinstance(reach, bool) and far < reach:
+            raise ValueError(f"clean_private_goal_m must be 0 (off) or >= clean_reach_m {reach!r}, got {far!r}")
         near = self.clean_wait_near_m
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):
