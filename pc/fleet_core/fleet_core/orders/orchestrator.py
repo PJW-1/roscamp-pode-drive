@@ -219,6 +219,10 @@ class OrderOrchestrator(OrderRecovery):
         # 비상정지 전역 막음(ES-04): 정지 중 · 값 모름 · 해제 뒤 PAUSE. 켜져 있으면 step이 아무것도
         # 묻지 않는다(담기 · 교환 · 출고 호출 · 빈 바구니 받기 0). on_estop이 켜고 on_estop_block이 바꾼다.
         self._estop_block = False
+        # 바구니 확인 대기(C-01 F-18 · ES-09) Pode. 매니저 set_basket_check가 교통 층 다음에 넣고, 확인 대기
+        # 길 [다시 투입](on_basket_checked) · 격리 길 [다시 투입](on_robot_reinstated)이 뺀다. 이 Pode는
+        # 바구니를 모르므로 빈 바구니를 받으러 가지 않는다(새 호출은 교통 층이 이미 주지 않음).
+        self._checking: set[str] = set()
         self._out = []
 
     @property
@@ -720,6 +724,29 @@ class OrderOrchestrator(OrderRecovery):
             if rec.estop_caught and rec.asked not in (ASK_FILL, ASK_SWAP):
                 rec.estop_caught = False
 
+    def on_basket_check(self, robot, on: bool) -> None:
+        """바구니 확인 대기 표시를 켜고 끈다(매니저 set_basket_check). 모르는 로봇은 무시. 출력 없음."""
+        if robot not in self._robots:
+            return
+        if on:
+            self._checking.add(robot)
+        else:
+            self._checking.discard(robot)
+
+    def _undecided(self, rec) -> bool:
+        """정지에 걸리고 아직 판단 전인지: 담기 · 교환 답을 기다리거나 주문이 아직 묶여 있다."""
+        return rec.estop_caught and (rec.order is not None or rec.asked in (ASK_FILL, ASK_SWAP))
+
+    def estop_undecided(self) -> tuple[str, ...]:
+        """정지 판단이 팔 답을 기다리는 Pode 이름들(이름 순). 조회만(Critical 2, 전환 리셋 대기)."""
+        return tuple(sorted(r for r, rec in self._robots.items() if self._undecided(rec)))
+
+    def estop_hold_robots(self) -> frozenset:
+        """해제 때 바구니 확인 대기로 둘 Pode: 사유 ESTOP인 떨어진 보류의 Pode와 판단 전 Pode(Critical 3).
+        조회만."""
+        held = {h.robot for h in self._detached.values() if h.reason == HOLD_ESTOP and h.robot}
+        return frozenset(held | set(self.estop_undecided()))
+
     def on_estop(self) -> None:
         """비상정지가 걸렸을 때 불린다(설계 5-1). 전역 막음을 켜고 진행 중 운반 건을 정지에 건다.
 
@@ -1167,6 +1194,7 @@ class OrderOrchestrator(OrderRecovery):
         # 새 묶음과 헷갈리지 않는다.
         old = self._robots[robot]
         self._forget_lost(robot)
+        self._checking.discard(robot)
         rec = _RobotRecord(basket=basket)
         rec.bound = old.bound
         self._robots[robot] = rec
@@ -1361,8 +1389,10 @@ class OrderOrchestrator(OrderRecovery):
         # 격리 로봇은 하지 않는다(pseudocode 1단계, [다시 투입]이 바구니를 정함). 설계 4.8: 정지
         # 중에는 이것도 새 일이라 하지 않는다(RUN으로 돌아오면 다음 step이 부른다). 위 OUTBOUND 재시도는 이미 시작한 일이라 정지 중에도 한다.
         # 비상정지에 걸린 로봇도 하지 않는다(ES-04): 바구니를 모르므로 바구니 확인 · [다시 투입]이 정한다.
+        # 바구니 확인 대기 Pode(_checking)도 하지 않는다(ES-09): [다시 투입]이 바구니를 정할 때까지 선다.
         if (rec.order is None and rec.basket == NONE and rec.dispatch_failures == 0
-                and not rec.isolated and not rec.estop_caught and not self.service_paused):
+                and not rec.isolated and not rec.estop_caught and robot not in self._checking
+                and not self.service_paused):
             self._start_outbound(robot)
 
     # ---- 출력과 조회 ----

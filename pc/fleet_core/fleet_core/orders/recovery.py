@@ -24,6 +24,7 @@ from fleet_core.common.commands import (
     ArmDropCmd,
     ArmResetCmd,
     EventOut,
+    ReleaseCmd,
     ReportOrderCmd,
 )
 
@@ -165,7 +166,10 @@ class OrderRecovery:
         """확인 대기 Pode의 [다시 투입]에서 관리자가 확인한 바구니(설계 5-5 6번).
 
         아는 로봇이고 basket이 EMPTY · NONE이면 기록한다. 그 밖은 무시(매니저가 먼저 거절).
-        출력 없음: NONE이면 다음 step이 빈 바구니를 받으러 간다.
+        NONE이면 다음 step이 빈 바구니를 받으러 간다.
+        낼 수 있는 출력: ReleaseCmd. 확인 대기(`_checking`)였고 주문 쪽 일이 없는 Pode는 스테이션
+        붙잡기를 푼다. 작업대 · 출고대에서 정지 판단(`_judge_estop`)을 받은 Pode는 교통 층이 그 자리에
+        붙잡아 두므로, 풀지 않으면 [다시 투입](EMPTY) 뒤에도 새 호출을 받지 못하고 도크를 막는다(ES-09).
         """
         from fleet_core.orders.orchestrator import EMPTY, NONE
 
@@ -173,6 +177,12 @@ class OrderRecovery:
         if rec is not None and basket in (EMPTY, NONE):
             rec.basket = basket
             rec.estop_caught = False  # 관리자가 확인한 Pode는 정지 판단을 마침(ES-04)
+            checking = robot in self._checking
+            self._checking.discard(robot)  # 확인이 끝났으니 빈 바구니도 받으러 갈 수 있다(ES-09)
+            idle = (rec.order is None and rec.stage == "" and rec.outbound_goal is None
+                    and not rec.asked and robot not in self._manual)
+            if checking and idle:
+                self._out.append(ReleaseCmd(robot))
 
     # ---- 떨어진 보류의 버튼 (설계 5-1 표, 5-2 4 · 9번) ----
     def _detached_command(self, command: str, trip_id: str) -> tuple[bool, str, str]:

@@ -269,8 +269,7 @@ def _estop_while_filling():
     core, _ = make({"r1": "P-1"}, [O1])
     out = drive(core, "r1", lambda: core.robot_view("r1")["order"] == "O-001")
     goal = cmds(out, "FillCmd")[0].goal_id
-    core.orchestrator.on_estop()  # Task 5의 set_estop 전이라 주문 코어를 바로 부른다
-    report(core, "r1", "W", "DOCKED")
+    core.set_estop(True)
     core.tick()
     core.set_basket_check("r1", True)
     return core, goal
