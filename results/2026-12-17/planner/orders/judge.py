@@ -104,7 +104,7 @@ def clearance(track, body, rects):
 
 
 def dense(track, step=0.02):
-    """표본 사이를 step마다 이은 자세. 시각을 step의 배수에 맞춰 로봇끼리 같은 때를 견준다."""
+    """표본 사이를 step(s)마다 이은 자세. 시각을 step의 배수에 맞춰 로봇끼리 같은 때를 견준다."""
     out, k = [], 0
     for n in range(math.ceil(track[0][0] / step), math.floor(track[-1][0] / step) + 1):
         t = n * step
@@ -163,11 +163,12 @@ def judge(folder):
     if why:
         return {"valid": False, "why": why}, []
     body, statics, box = mt.footprint(), mt.arena_rects(), boxes(folder)
-    low, fine = {}, {r: dense(truth[r]) for r in ROBOTS}
+    low, fine = {}, {r: dense(truth[r], 0.005) for r in ROBOTS}  # 로봇끼리는 5 ms
     for r in ROBOTS:
-        low[f"{r}:walls"] = clearance(fine[r], body, statics)
+        seen = truth[r] + dense(truth[r])  # 움직이지 않는 것은 기록된 자세와 그 사이 20 ms 자세 모두
+        low[f"{r}:walls"] = clearance(seen, body, statics)
         for name, rect in box.items():
-            low[f"{r}:{name}"] = clearance(fine[r], body, [rect])
+            low[f"{r}:{name}"] = clearance(seen, body, [rect])
     for i, a in enumerate(ROBOTS):
         for b in ROBOTS[i + 1:]:
             low[f"{a}:{b}"] = between(fine[a], fine[b], body)
