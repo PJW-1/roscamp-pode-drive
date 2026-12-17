@@ -317,16 +317,25 @@ def test_estop_topic_reaches_state_and_wakes(spin, pool, conn, seeded):
     pub.publish(EStop(active=True, source="ADMIN", stamp=Time(sec=500, nanosec=0)))
     assert _wait(lambda: st.active() is True)
     assert st.get().stamp == (500, 0) and st.get().source == "ADMIN"
-    assert wakes                                        # 정지는 DB 기록을 깨움
+    assert _wait(lambda: wakes)                         # 정지는 DB 기록을 깨움
     assert _wait(lambda: conn.execute(
         "select count(*) from admin_action where action='ESTOP'").fetchone()[0] == 1)
     n = len(wakes)
     pub.publish(EStop(active=False, source="ADMIN", stamp=Time(sec=501, nanosec=0)))
     assert _wait(lambda: st.active() is False)
+    time.sleep(0.5)                                     # 깨우기가 뒤늦게 늘지 않는지 더 돌려 봄
     assert len(wakes) == n                              # 해제는 깨우지 않음
 
 
 def test_estop_url_parameter(ros, pool):
-    b = BridgeNode(pool, parameter_overrides=[*_mode("TEST"), Parameter("estop_url", value="http://h:8100/estop")])
-    assert b.estop_url == "http://h:8100/estop"
-    assert BridgeNode(pool, parameter_overrides=_mode("TEST")).estop_url == ""
+    nodes = []
+    try:
+        b = BridgeNode(pool, parameter_overrides=[*_mode("TEST"), Parameter("estop_url", value="http://h:8100/estop")])
+        nodes.append(b)
+        assert b.estop_url == "http://h:8100/estop"
+        b2 = BridgeNode(pool, parameter_overrides=_mode("TEST"))
+        nodes.append(b2)
+        assert b2.estop_url == ""
+    finally:
+        for n in nodes:
+            n.destroy_node()
