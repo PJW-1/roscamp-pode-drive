@@ -532,7 +532,8 @@ def checked_progress_s(text):
     if text is None or text == "":
         return None
     lo, hi = PROGRESS_RANGE
-    if not MASK_NUMBER.match(str(text)) or not lo <= float(text) <= hi:
+    # fullmatch: match의 $는 끝 줄바꿈 앞에서도 맞아 "3\n"을 받는다(robots.sh가 원격 명령에 그대로 넣는다)
+    if not MASK_NUMBER.fullmatch(str(text)) or not lo <= float(text) <= hi:
         raise ValueError(f"progress time must be seconds within {lo} ~ {hi}, got {text!r}")
     return float(text)
 

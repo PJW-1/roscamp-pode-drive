@@ -38,18 +38,26 @@ def load(folder):
     simt = lambda ns: clock[max(0, bisect_right(keys, ns) - 1)][1]
     return truth, {r: sorted(simt(ns) for ns in cmd[r]) for r in CARRIERS}
 def stays(tr, cmds):
-    out = []; i = 0
-    while i < len(tr):
-        t0, x0, y0, a0 = tr[i]; j = i
+    """plan.md 4절의 머묾을 빠짐없이 찾는다: 첫 자리가 SPOT에서 NEAR 안인 표본마다 거기서 시작해 MOVE_M · TURN_RAD 안에 그대로인
+    가장 긴 구간을 보고, MIN_S를 넘고 cmd_vel이 1 s마다 한 번 넘게 온 구간을 모은 뒤 겹치는 구간은 한 번으로 합친다(시간은 합집합).
+    (12-18 Codex: 처음 판은 첫 표본에 고정해 건너뛰어, 10 cm 밖이나 3 s 못 되는 구간 안에서 시작하는 머묾을 놓칠 수 있었다)"""
+    found = []
+    for i, (t0, x0, y0, a0) in enumerate(tr):
+        if math.hypot(x0 - SPOT[0], y0 - SPOT[1]) > NEAR:
+            continue
+        j = i
         while j + 1 < len(tr) and math.hypot(tr[j + 1][1] - x0, tr[j + 1][2] - y0) <= MOVE_M and adiff(tr[j + 1][3], a0) <= TURN_RAD:
             j += 1
         t1 = tr[j][0]
-        if t1 - t0 > MIN_S and math.hypot(x0 - SPOT[0], y0 - SPOT[1]) <= NEAR:
-            n = bisect_left(cmds, t1) - bisect_left(cmds, t0)
-            if n > (t1 - t0):
-                out.append((t0, t1, x0, y0, math.degrees(a0), n / (t1 - t0)))
-        i = j + 1
-    return out
+        if t1 - t0 > MIN_S and bisect_left(cmds, t1) - bisect_left(cmds, t0) > (t1 - t0):
+            found.append((t0, t1, x0, y0, a0))
+    out = []
+    for t0, t1, x0, y0, a0 in found:  # found는 t0 차례
+        if out and t0 <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], t1)
+        else:
+            out.append([t0, t1, x0, y0, a0])
+    return [(t0, t1, x0, y0, math.degrees(a0), (bisect_left(cmds, t1) - bisect_left(cmds, t0)) / (t1 - t0)) for t0, t1, x0, y0, a0 in out]
 def passes(tr):
     out = []; inside = None
     for t, x, y, a in tr:
@@ -57,20 +65,25 @@ def passes(tr):
         if near and inside is None: inside = t
         if not near and inside is not None: out.append((inside, t)); inside = None
     return out
-res = {}
-for arg in sys.argv[1:]:
-    folder = Path(arg); truth, cmds = load(folder)
-    log = (folder / "launch.log").read_text(errors="replace")
-    fails = {r: len(re.findall(rf"\[{r}\.controller_server\]: Failed to make progress", log)) for r in ["pode1", "pode2", "pode3"]}
-    row = {"stays": [], "passes": [], "fails": fails}
-    for r in CARRIERS:
-        row["stays"] += [dict(robot=r, t0=round(a, 1), t1=round(b, 1), s=round(b - a, 1), x=round(x, 3), y=round(y, 3), yaw=round(d), cmd_hz=round(h, 1)) for a, b, x, y, d, h in stays(truth[r], cmds[r])]
-        row["passes"] += [dict(robot=r, t0=round(a, 1), s=round(b - a, 1)) for a, b in passes(truth[r])]
-    st = row["stays"]; ps = row["passes"]
-    row["n_stay"], row["stay_s"] = len(st), round(sum(s["s"] for s in st), 1)
-    row["n_pass"], row["pass_over3"], row["pass_over3_s"] = len(ps), sum(p["s"] > 3 for p in ps), round(sum(p["s"] for p in ps if p["s"] > 3), 1)
-    res[folder.name] = row
-    print(f"== {folder.name}: stays>3s {row['n_stay']} ({row['stay_s']} s); passes {row['n_pass']}, dwell>3s {row['pass_over3']} ({row['pass_over3_s']} s); progress fails {fails}")
-    for s in st: print(f"  stay {s}")
-    print("  passes " + " ".join(f"{p['robot']}@{p['t0']}:{p['s']}" for p in ps))
-json.dump(res, open("stay.json", "w"), indent=1)  # 지금 폴더에 쓴다
+def main():
+    res = {}
+    for arg in sys.argv[1:]:
+        folder = Path(arg); truth, cmds = load(folder)
+        log = (folder / "launch.log").read_text(errors="replace")
+        fails = {r: len(re.findall(rf"\[{r}\.controller_server\]: Failed to make progress", log)) for r in ["pode1", "pode2", "pode3"]}
+        row = {"stays": [], "passes": [], "fails": fails}
+        for r in CARRIERS:
+            row["stays"] += [dict(robot=r, t0=round(a, 1), t1=round(b, 1), s=round(b - a, 1), x=round(x, 3), y=round(y, 3), yaw=round(d), cmd_hz=round(h, 1)) for a, b, x, y, d, h in stays(truth[r], cmds[r])]
+            row["passes"] += [dict(robot=r, t0=round(a, 1), s=round(b - a, 1)) for a, b in passes(truth[r])]
+        st = row["stays"]; ps = row["passes"]
+        row["n_stay"], row["stay_s"] = len(st), round(sum(s["s"] for s in st), 1)
+        row["n_pass"], row["pass_over3"], row["pass_over3_s"] = len(ps), sum(p["s"] > 3 for p in ps), round(sum(p["s"] for p in ps if p["s"] > 3), 1)
+        res[folder.name] = row
+        print(f"== {folder.name}: stays>3s {row['n_stay']} ({row['stay_s']} s); passes {row['n_pass']}, dwell>3s {row['pass_over3']} ({row['pass_over3_s']} s); progress fails {fails}")
+        for s in st: print(f"  stay {s}")
+        print("  passes " + " ".join(f"{p['robot']}@{p['t0']}:{p['s']}" for p in ps))
+    json.dump(res, open("stay.json", "w"), indent=1)  # 지금 폴더에 쓴다
+
+
+if __name__ == "__main__":
+    main()

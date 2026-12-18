@@ -995,7 +995,7 @@ check "NAV_PROGRESS_S=3 · MPPI_REGEN=1은 운반 로봇에만 넘긴다(rc $rc,
 setup; MPPI_REGEN=0 run start t74b > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
 check "MPPI_REGEN=0은 넘기지 않는다(rc $rc, $(lean mppistuck))" \
   "$([ $rc = 0 ] && [ "$(lean mppistuck)" = "unset unset|unset unset|unset unset|" ] && echo 0 || echo 1)"
-for bad in 1.9 10.5 0 x -3 '3;id' 3.0.0; do
+for bad in 1.9 10.5 0 x -3 '3;id' 3.0.0 $'3\n'; do  # $'3\n': 끝 줄바꿈이 원격 명령을 가르지 않게 ssh 전에 거절
   setup; rm -f "$root"/ssh_log.*; NAV_PROGRESS_S=$bad FAKE_LOG="$root/ssh_log" run start t74c > "$root/out" 2>&1; rc=$?
   check "틀린 NAV_PROGRESS_S($bad)는 아무 로봇도 안 켜고 ssh도 안 부른다(rc $rc)" \
     "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && grep -q 'bad NAV_PROGRESS_S' "$root/out" && echo 0 || echo 1)"
