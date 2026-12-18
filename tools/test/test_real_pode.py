@@ -786,7 +786,7 @@ def test_env_values():
 # ---- 통신 설정: net.sh(로봇과 PC 공통), env.sh, pc_env.sh, discovery_server.sh ----
 NET_VARS = ("ROS_DOMAIN_ID", "RMW_IMPLEMENTATION", "ROS_AUTOMATIC_DISCOVERY_RANGE",
             "ROS_DISCOVERY_SERVER", "ROS_SUPER_CLIENT", "ROS_LOCALHOST_ONLY", "ROS_STATIC_PEERS")
-DEFAULT_SERVER = "192.168.0.252:11811"
+DEFAULT_SERVER = "192.168.2.252:11811"
 # 다른 설정이 남아 있는 셸에서 시작한다
 POLLUTED = {"ROS_DOMAIN_ID": "12", "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp",
             "ROS_AUTOMATIC_DISCOVERY_RANGE": "LOCALHOST", "ROS_DISCOVERY_SERVER": "10.9.9.9:1",

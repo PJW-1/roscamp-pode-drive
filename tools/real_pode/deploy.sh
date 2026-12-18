@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# PC에서 저장소의 커밋된 HEAD를 로봇에 복사한다:  tools/real_pode/deploy.sh pinky@192.168.0.201
+# PC에서 저장소의 커밋된 HEAD를 로봇에 복사한다:  tools/real_pode/deploy.sh pinky@192.168.2.201
 # 패키지 -> ROBOT:~/nav2fleet_ws/src/<저장소 경로>/, 실행 묶음(지도 포함) -> ROBOT:~/nav2fleet_real/
-# 로봇을 다른 사람과 같이 쓰면 주소 뒤에 폴더를 붙인다: deploy.sh pinky@192.168.0.11:ifp_1217 -> ROBOT:~/ifp_1217/nav2fleet_{ws,real}/
+# 로봇을 다른 사람과 같이 쓰면 주소 뒤에 폴더를 붙인다: deploy.sh pinky@192.168.2.11:ifp_1217 -> ROBOT:~/ifp_1217/nav2fleet_{ws,real}/
 #   그 로봇에 ~/ifp_*가 있는데 폴더를 안 붙이면 거절한다(홈에 깔려면 INTO_HOME=1)
 # 빌드와 실행은 하지 않는다. 지우기는 각 패키지 폴더 안에서만 한다(logs, params는 남는다).
 # RL controller도 보내려면 WITH_RL=1 deploy.sh ROBOT_HOST: 로봇의 onnxruntime_vendor와 RotationShim을 먼저 확인하고,

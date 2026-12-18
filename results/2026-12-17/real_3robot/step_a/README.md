@@ -32,7 +32,7 @@ export TAG=1217_a_pode3            # 판마다 다른 이름
 
 - **멈추기:** 움직이는 중에는 Ctrl+C, 다른 터미널에서는 `TAG=... ./run_step_a.sh stop`이다.
 - `DRY=1`을 앞에 주면 명령을 찍기만 한다.
-- 다른 로봇은 주소 · 이름 · 폴더를 준다. 예: `R=pinky@192.168.0.200 NS=pode1 DIR=<그 로봇의 키트 폴더>`. 키트가 로봇 집에 바로 있으면 `DIR=`로 비운다.
+- 다른 로봇은 주소 · 이름 · 폴더를 준다. 예: `R=pinky@192.168.2.200 NS=pode1 DIR=<그 로봇의 키트 폴더>`. 키트가 로봇 집에 바로 있으면 `DIR=`로 비운다.
 - 놓은 자리가 다르면 `START="x y 도"`를 준다. `stand`와 `judge`에 같은 값을 준다.
 - 기본은 디스커버리 서버 없이 돈다(`DISCOVERY_SERVER=off`). PC의 RViz로 같이 보려면 그날 서버 주소를 `stand` · `straight` · `spin`에 똑같이 준다.
 - `IMU=1`은 IMU 노드를 띄우고 bag에 담는다. 새 pode3에 깔린 키트(main 6859c295d)의 `start.sh`는 이것을 몰라 `stand`가 멈춘다. IMU 노드를 고치고 키트를 새로 배포한 뒤에 켠다.
