@@ -158,7 +158,9 @@ class OrderRecovery:
         묶인 주문이 보고 없이 버려지므로 판단(ESTOP 보류)을 기다리게 한다(ES-04).
         """
         rec = self._robots.get(robot)
-        if rec is not None and rec.estop_caught and rec.order is not None:
+        # 판단 전의 뜻은 주문 코어의 _undecided와 같다: 주문 없는 교환 · 담기 답을 기다려도 판단 전
+        # (TT-120 검토 3-2). 다시 넣으면 늦은 팔 답이 보통 길로 가 ARM_FAULT가 되거나 바구니를 덮는다
+        if rec is not None and self._undecided(rec):
             return True
         return any(h.robot == robot for tid, h in self._detached.items() if self._like_revived(tid))
 

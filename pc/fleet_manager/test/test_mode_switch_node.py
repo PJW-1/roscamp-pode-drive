@@ -14,9 +14,14 @@ pytest.importorskip("fleet_interfaces")
 
 from action_msgs.msg import GoalStatus  # noqa: E402
 from fleet_core.common.commands import GATE_ESTOP, EventOut, ReportTripCmd  # noqa: E402
+from fleet_core.manager import SWITCH_WAIT_REPORTS  # noqa: E402
 from fleet_interfaces.msg import CentralState, OrderBoard, RobotState, SystemMode  # noqa: E402
 from fleet_interfaces.srv import Hello, ListOpenTrips, ReportTrip  # noqa: E402
-from fleet_manager.fleet_manager_node import GATE_MODE_SWITCH, FleetManagerNode  # noqa: E402
+from fleet_manager.fleet_manager_node import (  # noqa: E402
+    GATE_MODE_SWITCH,
+    SWITCH_REPORT_GRACE_S,
+    FleetManagerNode,
+)
 from fleet_manager.open_trips import Recovered  # noqa: E402
 from fleet_manager.report_queue import EVENT, HELLO, TRIP, ReportQueue  # noqa: E402
 from node_bench import DOCK, FILL, MOVE, Bench  # noqa: E402
@@ -129,6 +134,40 @@ def test_reports_left_in_the_queue_stop_the_switch(node):
     assert "mode_switch" in fms.core.dispatch_gate and "recovery" not in fms.core.dispatch_gate
     fms._step_mode_switch(time.monotonic() + 60.0)               # 아직 남음: 그대로
     assert len(events) == 1 and resets == [] and "mode_switch" in fms.core.dispatch_gate
+
+
+def _fresh_reports(fms, left):
+    """코어에 같은 묶음에서 막 생긴(아직 tick()이 내보내지 않은) 주문 보고만 남은 것처럼 한다."""
+    real = fms.core.switch_waits
+    fms.core.switch_waits = lambda: SWITCH_WAIT_REPORTS if left[0] else real()
+
+
+def test_fresh_reports_of_the_batch_do_not_warn_the_switch(node):
+    """TT-120 검토 4-3(c): 정지가 없어도 같은 묶음의 보고가 한 틱 남으면 경고가 나가던 것. 곧 나갈 보고라
+    짧게(SWITCH_REPORT_GRACE_S) 기다리는 동안은 경고하지 않고, 다 나가면 리셋을 잇는다."""
+    fms, events = node
+    resets = spy(fms.core, "reset_orders")
+    set_mode(fms, "TEST")
+    left = [1]
+    _fresh_reports(fms, left)
+    set_mode(fms, "NORMAL")
+    assert resets == [] and not [e for e in events if e.code == "MODE_SWITCH_INCOMPLETE"]
+    left[0] = 0
+    fms._step_mode_switch(time.monotonic())
+    assert resets == [()] and not [e for e in events if e.code == "MODE_SWITCH_INCOMPLETE"]
+
+
+def test_fresh_reports_still_left_after_the_grace_warn_once(node):
+    fms, events = node
+    resets = spy(fms.core, "reset_orders")
+    set_mode(fms, "TEST")
+    _fresh_reports(fms, [1])
+    set_mode(fms, "NORMAL")
+    assert not events
+    fms._step_mode_switch(time.monotonic() + SWITCH_REPORT_GRACE_S + 1.0)
+    fms._step_mode_switch(time.monotonic() + SWITCH_REPORT_GRACE_S + 2.0)
+    assert [(e.code, e.detail) for e in events] == [("MODE_SWITCH_INCOMPLETE", "report queue not empty")]
+    assert resets == []
 
 
 def test_a_stopped_switch_goes_on_when_the_queue_empties(node):

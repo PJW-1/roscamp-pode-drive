@@ -630,6 +630,16 @@ class OrderOrchestrator(OrderRecovery):
         rec = self._robots.get(robot)
         if (rec is None or not rec.isolated or rec.order is None
                 or (rec.order.order_id, rec.bound) != (order_id, bound)):
+            gone = rec is None or rec.order is None or rec.order.order_id != order_id
+            if h is None and gone and self._late_moved_goods(report):
+                # 보류를 정리한 뒤 온 결과 등: 그 주문이 이 로봇에도 보류에도 없어 셀 곳이 없지만, 실제로 옮긴
+                # 것이 있으면 사건 한 줄은 남긴다(TT-120 검토 4-4). 수량 · 보고는 바꾸지 않는다(결정 2).
+                # 아직 그 주문을 쥔, 격리되지 않은 로봇의 늦은 결과는 예전대로 조용히 버린다(F-22 범위 밖)
+                self._out.append(EventOut(
+                    "WARN", "ARM_LATE_RESULT",
+                    f"{robot}: late {report.kind} result of goal {report.goal_id} not counted: "
+                    f"{order_id} is no longer held",
+                    robot, order_id))
             return
         b = rec.order
         if report.kind == FILL:
@@ -650,6 +660,13 @@ class OrderOrchestrator(OrderRecovery):
             f"{robot}: late {report.kind} result of goal {report.goal_id} counted for {order_id}",
             robot, order_id))  # C-09a: 운반 건 번호(order_id)를 채움
         self._judge_isolated(robot)
+
+    @staticmethod
+    def _late_moved_goods(report) -> bool:
+        """늦은 결과가 실제로 상품을 옮겼는지: 담은 수가 있거나 가득 찬 바구니를 내림."""
+        if report.kind == FILL:
+            return any(n > 0 for n in (report.placed or {}).values())
+        return bool(report.took_full)
 
     def _judge_isolated(self, robot) -> None:
         """격리 뒤 판단(pseudocode 5장). 격리됐고, 팔 답을 기다리지 않고, 이 로봇 · 지금 주문 ·
@@ -785,7 +802,10 @@ class OrderOrchestrator(OrderRecovery):
         잃은 결과(`_lost`)는 기다리지 않는다(결정 2, P2). 주문이 있으면 진행 수를 담은 수로 옮긴 뒤
         담은 수와 상관없이 로봇에서 떨어진 ESTOP 보류로 한 번 보고한다(대기 주문으로 되돌리지 않음).
         로봇에 묶인 보류(ARM_FAULT)였으면 사유만 바뀐다. 이미 떨어진 보류에 있는 id면 다시 보고하지
-        않는다. 주문 유무와 상관없이 held · stage · 출고 호출 기록을 지우고 basket을 NONE으로 둔다.
+        않는다. 주문 유무와 상관없이 held · stage를 지우고 basket을 NONE으로 둔다. 출고 호출 기록은 주문이
+        묶여 있었을 때만 지운다: 주문 없는 출고 호출(빈 바구니 받기)은 확인 대기가 아니면 교통 층이 풂 뒤
+        이어 가므로(v0.5 "이어 가기"), 그 도착 답을 받으려고 남긴다(TT-120 검토 3-1). 지우면 풂 뒤 새
+        호출이 겹쳐 BUSY로 거절되고 끝내 격리된다.
         """
         rec = self._robots[robot]
         if not rec.estop_caught or rec.asked in (ASK_FILL, ASK_SWAP):
@@ -808,7 +828,8 @@ class OrderOrchestrator(OrderRecovery):
         rec.held = ""
         rec.basket = NONE
         rec.stage = ""
-        rec.outbound_goal = None
+        if b is not None:
+            rec.outbound_goal = None
         rec.dispatch_failures = 0
         rec.dispatch_retry_at = None
         rec.dispatch_reason = ""

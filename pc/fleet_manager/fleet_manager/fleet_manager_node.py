@@ -35,7 +35,7 @@ from fleet_core.common.commands import (
 from fleet_core.common.contract import load_contract, to_ros_qos
 from fleet_core.common.params import REPORT_REPLY_LIMIT_S, load_params, timing_warnings
 from fleet_core.fleet_map import FILL
-from fleet_core.manager import FleetManager
+from fleet_core.manager import SWITCH_WAIT_REPORTS, FleetManager
 from fleet_core.traffic.site import load_site
 from fleet_interfaces.action import Dock, FillBasket, MoveTo, Retreat, SwapBasket
 from fleet_interfaces.msg import (
@@ -125,6 +125,8 @@ GATE_MODE = "mode"  # 배정을 닫는 이유: /system/mode를 아직 못 받음
 # 리셋하고 새 epoch로 열린 운반 건을 다시 받는 중 (C-01 ⑤ RQ-F7). 되살리기 입력이 들어간 뒤 지운다
 MODE_WAIT_LOG_S = 5.0  # 모드를 받기 전 MODE_WAIT 로그 간격
 ESTOP_WAIT_LOG_S = 5.0  # /safety/estop 값을 받기 전 ESTOP_WAIT 로그 간격
+# 전환 시작 때 같은 묶음에서 막 생긴 주문 보고만 남았으면 이만큼은 경고 없이 기다린다(TT-120 검토 4-3(c))
+SWITCH_REPORT_GRACE_S = 5.0
 # 배정을 닫는 또 하나의 이유 GATE_RECOVERY("recovery", 코어와 같은 이름): 켜진 뒤 열린 운반 건을
 # 아직 못 되살림 (RQ-F1). 이때 관리자 버튼은 주문 코어가 NOT_READY로 거절한다(Q-17)
 RECOVERY_WAIT_LOG_S = 5.0  # 복구 중 RECOVERY_WAIT 로그 간격
@@ -385,6 +387,7 @@ class FleetManagerNode(Node):
         self.core.set_estop(None)
         self._switch_warning = None  # 리셋을 미룬 전환의 경고(MODE_SWITCH_INCOMPLETE), 낸 뒤 None
         self._switch_wait_logged = ""  # 전환 리셋을 미룬 까닭 가운데 마지막으로 로그에 남긴 것
+        self._switch_quiet_until: float | None = None  # 막 생긴 보고만 남은 기다림에 경고하지 않는 끝
         self._push_mode_waits()
         self._mode_wait_logged_at: float | None = None
         self._estop_wait_logged_at: float | None = None
@@ -653,8 +656,12 @@ class FleetManagerNode(Node):
         self._gate.add(GATE_MODE_SWITCH)
         self.core.set_dispatch_gate(self._gate)
         # 리셋 전까지는 멈춘 전환과 같다(이번 central 동기화 전 판을 쓰지 않음). 경고는 틱에서 못 할 때만 낸다
-        self._switch_warning = self._switch.start(mode, time.monotonic(), False)
+        now = time.monotonic()
+        self._switch_warning = self._switch.start(mode, now, False)
         self._switch_wait_logged = ""
+        # 시작 때 보고 대기열이 비어 있었으면, 같은 묶음에서 막 생긴 보고만 남은 기다림은 잠깐 경고하지
+        # 않는다(TT-120 검토 4-3(c)). 이미 차 있었거나 정지 판단을 기다리면 예전처럼 첫 틱에 경고한다
+        self._switch_quiet_until = now + SWITCH_REPORT_GRACE_S if self._reports.idle() else None
 
     def _switch_can_reset(self) -> bool:
         """전환 리셋을 해도 되나: 보낼 운반 건 · 끝 상태 보고가 없고, 코어에 정지 판단이 팔 답을 기다리는
@@ -714,10 +721,13 @@ class FleetManagerNode(Node):
                         f"{self._switch.mode}")
                 self._reset_for_switch(self._switch_from, self._switch.mode)
             else:
-                if self._switch_warning is not None:
+                why = self.core.switch_waits()
+                quiet = (self._switch_quiet_until is not None and now < self._switch_quiet_until
+                         and why in ("", SWITCH_WAIT_REPORTS))
+                if self._switch_warning is not None and not quiet:
                     event, self._switch_warning = self._switch_warning, None
                     self._dispatch(event, self._now())
-                why = self.core.switch_waits() or "report queue not empty"
+                why = why or "report queue not empty"
                 if why != self._switch_wait_logged:
                     self._switch_wait_logged = why
                     self.get_logger().info(f"MODE_SWITCH to {self._switch.mode} waits: {why}")

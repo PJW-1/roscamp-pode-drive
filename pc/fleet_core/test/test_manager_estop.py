@@ -709,3 +709,85 @@ def test_confirm_clear_judges_an_undecided_stopped_pode():
     report(core, "r1", "W")
     fill2, _ = until_goal(core, "r1", FillCmd)
     assert fill2.order_id == "O-001"
+
+
+# ---- TT-120 검토(12-18) 3-1: 빈 바구니를 받으러 가던 Pode는 정지 · 풂 뒤 하던 호출을 잇는다 ----
+
+def test_outbound_fetch_stopped_then_released_goes_on_without_isolation():
+    """주문 코어의 이름을 댄 출고 호출(바구니 NONE) → 정지 → 확인 대기 없이 풂 → PAUSE → RUN.
+    교통 층은 v0.5대로 옛 dispatch를 잇고, 주문 코어도 그 호출(outbound_goal)을 잊지 않아 도착 답을 받는다.
+    새 호출을 겹쳐 내 BUSY로 4번 실패해 격리되지 않는다."""
+    world = Harness(layout="v7", starts={"pode1": "P-3"}, manager_inputs=True)
+    core = world.manager
+    rec = core.orchestrator._robots["pode1"]
+    rec.basket = "NONE"
+    core.set_estop(False)
+    core.on_order_board("RUN", [])
+    m = core.traffic._robots["pode1"]
+    assert world.run_until(lambda: m.goal is not None and m.dest == "OUTBOUND", 30.0)
+    goal = rec.outbound_goal
+    assert goal is not None and m.dispatch.goal_id == goal
+    core.set_estop(True)
+    world.run(2.0)
+    assert rec.outbound_goal == goal  # 주문 없는 호출은 정지 판단 뒤에도 남는다
+    core.set_estop(None)
+    core.set_estop(False)
+    assert world.run_until(lambda: rec.stage == "SWAPPING", 90.0)
+    assert not rec.isolated and rec.dispatch_failures == 0
+    assert not [x for x in world.log if "DISPATCH_RETRY" in x or "ROBOT_ISOLATED" in x]
+
+
+# ---- TT-120 검토 3-2: 주문 없는 교환 답을 기다리는 판단 전 Pode는 [다시 투입]을 거절 ----
+
+def test_reinstate_refused_while_orderless_swap_answer_pending():
+    core, now, lines = recorded({"r1": "P-1"})
+    rec = core.orchestrator._robots["r1"]
+    rec.basket = "NONE"
+    swap, _ = until_goal(core, "r1", SwapCmd)
+    assert rec.order is None and rec.asked == "swap"
+    core.set_estop(True)
+    core.set_estop(None)
+    assert core.hold_robots() == frozenset({"r1"})
+    core.set_basket_check("r1", True)
+    core.set_estop(False)
+    assert core.reinstate("r1", "EMPTY", "before the answer") is False
+    assert rec.estop_caught
+    time_out(core, now, "O")  # 팔 답이 끝내 오지 않음: 정지 판단으로(ARM_FAULT 아님)
+    assert rec.held != "ARM_FAULT" and rec.asked == "" and rec.basket == "NONE"
+    assert core.reinstate("r1", "EMPTY", "checked") is True
+    assert not rec.estop_caught
+
+
+# ---- TT-120 검토 4-1: fleet 정지 없이 사유 ESTOP 팔 결과만 오면 확인 대기로 ----
+
+def test_estop_arm_result_without_fleet_stop_puts_the_pode_in_basket_check():
+    """팔이 스스로 멈췄거나 정지 값을 놓친 경우. 막음이 없으니 풂(RELEASE)이 오지 않는다. ESTOP 보류의
+    Pode는 확인 대기로 둔다는 원칙(설계 5-5)을 막음이 없을 때도 지켜, 보통 정지와 같은 길로 푼다."""
+    core, now, lines, fill, _ = filling()
+    rec = core.orchestrator._robots["r1"]
+    core.on_fill_result(fill.goal_id, False, {}, {}, "ESTOP")
+    out = ticks(core, 3, node="W")
+    assert [h.order_id for h in holds(out)] == ["O-001"]
+    assert core.traffic.robot_view("r1")["basket_check"] and "r1" in core.orchestrator._checking
+    assert core.reinstate("r1", "EMPTY", "hold left") is False
+    assert core.on_trip_command("requeue_trip", "O-001")[0]
+    core.on_report_applied("O-001", "APPLIED")
+    ticks(core, 2, node="W")
+    assert core.reinstate("r1", "EMPTY", "checked") is True
+    assert not rec.estop_caught and "r1" not in core.orchestrator._checking
+
+
+# ---- TT-120 검토 4-4: 보류를 정리한 뒤 온 늦은 담기 결과도 사건 한 줄 ----
+
+def test_late_fill_after_the_estop_hold_is_cleared_leaves_an_event():
+    core, now, lines, fill, _ = filling()
+    core.set_estop(True)
+    out = time_out(core, now, "W")
+    assert len(holds(out)) == 1
+    assert core.on_trip_command("requeue_trip", "O-001")[0]
+    core.on_report_applied("O-001", "APPLIED")
+    ticks(core, 2, node="W", state="ESTOP")
+    core.on_fill_result(fill.goal_id, True, {"A": 1}, {})
+    late = core.tick()
+    assert codes(late).count("ARM_LATE_RESULT") == 1
+    assert not holds(late) and not finals(late)

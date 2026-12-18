@@ -60,6 +60,9 @@ _BASKET_CHECK = "basket_check"
 
 
 # ---- FleetManager 생성: 교통, 주문, 팔 작업 코어 구성 ----
+# switch_waits의 까닭 가운데 "같은 묶음에서 막 생긴 주문 보고가 아직 tick()에 남음"(노드가 짧게는 경고하지 않음)
+SWITCH_WAIT_REPORTS = "order reports not taken out yet"
+
 class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
     def __init__(self, site, params, robots, clock, cleaners=()):
         self.site = site
@@ -521,7 +524,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         if undecided:
             return f"estop hold waits for the arm answer on {', '.join(undecided)}"
         if any(isinstance(c, (ReportOrderCmd, ReportTripCmd)) for c in self._out):
-            return "order reports not taken out yet"
+            return SWITCH_WAIT_REPORTS
         return ""
 
     # ---- 다시 켠 뒤 열린 운반 건 되살리기 · 주문 리셋 (C-01) ----
@@ -572,9 +575,25 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         if name in self.cleaners:
             self._reject(f"basket check refused: {name} is a cleaner, not a transport Pode", name)
             return
-        self.traffic.set_basket_check(name, bool(on))
-        self.orchestrator.on_basket_check(name, bool(on))  # 확인 대기 Pode는 빈 바구니도 받으러 가지 않는다
+        self._mark_basket_check(name, bool(on))
+
+    def _mark_basket_check(self, name: str, on: bool) -> None:
+        self.traffic.set_basket_check(name, on)
+        self.orchestrator.on_basket_check(name, on)  # 확인 대기 Pode는 빈 바구니도 받으러 가지 않는다
         self._pump()
+
+    def _check_estop_holds(self) -> None:
+        """막음이 없을 때 ESTOP 보류 · 판단 전 Pode가 확인 대기가 아니면 확인 대기로 둔다(TT-120 검토 4-1).
+
+        보통은 풂(RELEASE) 때 노드가 이 Pode들을 확인 대기로 두므로(release_checks) 할 일이 없다. fleet
+        정지 없이 사유 ESTOP 팔 결과만 온 경우(팔이 스스로 멈춤 · 정지 값을 놓침)에는 풂이 오지 않아
+        Pode가 [다시 투입]도 [수동 출고 완료]도 못 하는 채 작업대를 막으므로, 같은 원칙으로 확인 대기에
+        둔다. 상태에서만 나오는 일이라 기록 · 재생 결과가 같다(입력 줄을 따로 남기지 않음)."""
+        if self.orchestrator._estop_block:
+            return
+        for name in sorted(self.orchestrator.estop_hold_robots()):
+            if name not in self.orchestrator._checking and name not in self.cleaners:
+                self._mark_basket_check(name, True)
 
     # ---- 로봇 모드가 맞기 전에는 그 Pode에 새 goal을 내지 않는다 (RQ-F2, IR-72) ----
     def set_mode_wait(self, robot, waiting) -> None:
@@ -685,6 +704,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
     # ---- 주기 처리: 코어를 순서대로 진행하고 나온 출력 반환 ----
     def tick(self) -> list:
         self._input("tick")
+        self._check_estop_holds()
         traffic = self.traffic
         now = self._time
         everyone_here = traffic.tick_begin(now)
