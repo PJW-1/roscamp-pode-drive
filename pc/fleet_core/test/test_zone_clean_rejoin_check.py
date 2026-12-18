@@ -252,10 +252,11 @@ def test_a_retry_line_picked_ahead_of_a_held_line_is_checked_too():
         idx = len(job.segs)
         job.segs.append((p0, p1))
         job.avoid_retry[idx] = (line, p0, p1)
-    job.queue = [0, *job.avoid_retry]
+    job.queue = [0, *job.avoid_retry, 1]
     leg = w.t._clean_free_line(m, job, 0, "Q1 is held by pode1")
     w.out += w.t.take_output()
-    assert leg is None or leg.line not in job.avoid_retry
+    # 건너뛰며 새로 기억한 구간을 다음 차례의 _avoid_cut이 큐에 반영하도록, 이번에는 뒤의 줄도 보내지 않는다
+    assert leg is None and job.queue == [0, 1]
     assert all(i not in job.queue for i in job.avoid_retry)
     assert any("is blocked at" in d for d in _details(w, "CLEAN_SKIPPED"))
 
