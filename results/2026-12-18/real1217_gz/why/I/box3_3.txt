@@ -1,0 +1,223 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+== /home/pjw/gz_runs/real1217_1218/box3_3/fleet_record.jsonl: 다시 넣기 출력 21706줄 / 기록 21706줄, 기록과 같음
+
+-- t=26.50 cannot yield to pode2: no place out of its way
+   붙어 서기: none (tuck.plan or its checks) | 후진: blocked behind (0.225 m back needed)
+   비용 지도 피할 칸(away): {'cells': 79, 'gap': 0.092, 'nearest': [(0.09, (0.315, 0.405), 0.092), (0.091, (0.295, 0.405), 0.092), (0.092, (0.285, 0.405), 0.092), (0.092, (0.325, 0.405), 0.092), (0.095, (0.255, 0.395), 0.092), (0.095, (0.275, 0.405), 0.092)], 'start_cell': [12, 12], 'reachable_free_cells_with_away': 534, 'free_cells': 827, 'objects': 82}
+   비킬 점 찾기 t=26.50: pode3 [0.306, 0.315, 0.03] / pode2 [0.38, 0.103] → None
+     띠 [[0.38, 0.103], [0.38, 0.24], [0.64, 0.24]]
+     빈칸 827개, 띠 안(+여유)으로 뺀 칸 155개, A*까지 간 후보 40개, 찾음 None
+     까닭별: {'beside_unheld_node': 26, 'avoid_lethal(costmap object at spot)': 15, 'avoid_ahead(costmap object on way, also after away)': 40, 'TRIES_EXCEEDED': 1}
+       # 0 [0.163, 0.438] 격자 0.20 m  beside_unheld_node  band_gap=0.294
+       # 0 [0.188, 0.463] 격자 0.20 m  beside_unheld_node  band_gap=0.294
+       # 0 [0.238, 0.488] 격자 0.21 m  beside_unheld_node  band_gap=0.286
+       # 0 [0.288, 0.513] 격자 0.21 m  avoid_lethal(costmap object at spot)  band_gap=0.288
+       # 0 [0.163, 0.463] 격자 0.21 m  beside_unheld_node  band_gap=0.311
+       # 1 [0.138, 0.413] 격자 0.22 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.298
+       # 1 [0.213, 0.488] 격자 0.22 m  avoid_lethal(costmap object at spot)  band_gap=0.299
+       # 1 [0.263, 0.513] 격자 0.22 m  beside_unheld_node  band_gap=0.297
+       # 1 [0.312, 0.537] 격자 0.23 m  avoid_lethal(costmap object at spot)  band_gap=0.305
+       # 1 [0.138, 0.438] 격자 0.23 m  beside_unheld_node  band_gap=0.313
+       # 1 [0.188, 0.488] 격자 0.23 m  avoid_lethal(costmap object at spot)  band_gap=0.314
+       # 1 [0.238, 0.513] 격자 0.23 m  beside_unheld_node  band_gap=0.308
+       # 1 [0.288, 0.537] 격자 0.23 m  avoid_lethal(costmap object at spot)  band_gap=0.312
+       # 1 [0.338, 0.537] 격자 0.23 m  avoid_lethal(costmap object at spot)  band_gap=0.301
+       # 1 [0.138, 0.463] 격자 0.24 m  beside_unheld_node  band_gap=0.329
+       # 2 [0.163, 0.488] 격자 0.24 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.329
+       # 2 [0.213, 0.513] 격자 0.24 m  avoid_lethal(costmap object at spot)  band_gap=0.320
+       # 2 [0.263, 0.537] 격자 0.25 m  avoid_lethal(costmap object at spot)  band_gap=0.320
+       # 2 [0.363, 0.537] 격자 0.25 m  beside_unheld_node  band_gap=0.298
+       # 3 [0.138, 0.488] 격자 0.25 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.347
+       # 3 [0.312, 0.562] 격자 0.25 m  avoid_lethal(costmap object at spot)  band_gap=0.329
+       # 3 [0.188, 0.513] 격자 0.25 m  avoid_lethal(costmap object at spot)  band_gap=0.334
+       # 3 [0.238, 0.537] 격자 0.26 m  beside_unheld_node  band_gap=0.330
+       # 3 [0.388, 0.537] 격자 0.26 m  beside_unheld_node  band_gap=0.297
+       # 3 [0.288, 0.562] 격자 0.26 m  avoid_lethal(costmap object at spot)  band_gap=0.336
+       # 4 [0.338, 0.562] 격자 0.26 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.325
+       # 5 [0.163, 0.513] 격자 0.26 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.349
+       # 5 [0.213, 0.537] 격자 0.27 m  beside_unheld_node  band_gap=0.341
+       # 6 [0.413, 0.537] 격자 0.27 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.297
+       # 6 [0.263, 0.562] 격자 0.27 m  avoid_lethal(costmap object at spot)  band_gap=0.343
+       # 6 [0.363, 0.562] 격자 0.27 m  beside_unheld_node  band_gap=0.323
+       # 7 [0.138, 0.513] 격자 0.27 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.365
+       # 8 [0.312, 0.588] 격자 0.28 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.354
+       # 8 [0.188, 0.537] 격자 0.28 m  avoid_lethal(costmap object at spot)  band_gap=0.354
+       # 9 [0.438, 0.537] 격자 0.28 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.297
+       # 9 [0.238, 0.562] 격자 0.28 m  beside_unheld_node  band_gap=0.353
+       # 9 [0.388, 0.562] 격자 0.28 m  beside_unheld_node  band_gap=0.323
+       # 9 [0.288, 0.588] 격자 0.28 m  avoid_lethal(costmap object at spot)  band_gap=0.360
+       #10 [0.338, 0.588] 격자 0.28 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.350
+       #11 [0.163, 0.537] 격자 0.29 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.369
+       #12 [0.463, 0.537] 격자 0.29 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.297
+       #12 [0.213, 0.562] 격자 0.29 m  beside_unheld_node  band_gap=0.363
+       #12 [0.413, 0.562] 격자 0.29 m  beside_unheld_node  band_gap=0.323
+       #12 [0.263, 0.588] 격자 0.30 m  avoid_lethal(costmap object at spot)  band_gap=0.367
+       #13 [0.363, 0.588] 격자 0.30 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.348
+       #14 [0.138, 0.537] 격자 0.30 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.384
+       #15 [0.488, 0.537] 격자 0.30 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.297
+       #16 [0.312, 0.613] 격자 0.30 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.379
+       #17 [0.188, 0.562] 격자 0.30 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.376
+       #18 [0.438, 0.562] 격자 0.30 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.323
+       #18 [0.238, 0.588] 격자 0.31 m  beside_unheld_node  band_gap=0.376
+       #18 [0.388, 0.588] 격자 0.31 m  beside_unheld_node  band_gap=0.348
+       #19 [0.513, 0.537] 격자 0.31 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.297
+       #20 [0.288, 0.613] 격자 0.31 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.384
+       #21 [0.338, 0.613] 격자 0.31 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.375
+       #22 [0.163, 0.562] 격자 0.31 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.389
+       #23 [0.463, 0.562] 격자 0.31 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.323
+       #23 [0.213, 0.588] 격자 0.32 m  beside_unheld_node  band_gap=0.386
+       #23 [0.413, 0.588] 격자 0.32 m  beside_unheld_node  band_gap=0.348
+       #24 [0.537, 0.537] 격자 0.32 m  avoid_ahead(costmap object on way, also after away)  band_gap=0.297
+   만약 margin0: 시도 40, 통과 None, 까닭 {'beside_unheld_node': 43, 'avoid_lethal(costmap object at spot)': 21, 'avoid_ahead(costmap object on way, also after away)': 39, 'no_way(ValueError)': 1, 'TRIES_EXCEEDED': 1}
+   만약 band0.2: 시도 40, 통과 None, 까닭 {'avoid_lethal(costmap object at spot)': 43, 'avoid_ahead(costmap object on way, also after away)': 39, 'beside_unheld_node': 5, 'no_way(ValueError)': 1, 'TRIES_EXCEEDED': 1}
+   만약 tries400: 시도 388, 통과 None, 까닭 {'beside_unheld_node': 106, 'avoid_lethal(costmap object at spot)': 67, 'avoid_ahead(costmap object on way, also after away)': 376, 'no_way(ValueError)': 12, 'near_rest': 54}
+   만약 margin0+tries400: 시도 400, 통과 None, 까닭 {'beside_unheld_node': 139, 'avoid_lethal(costmap object at spot)': 74, 'avoid_ahead(costmap object on way, also after away)': 393, 'no_way(ValueError)': 7, 'near_rest': 1, 'TRIES_EXCEEDED': 1}
+   만약 no_costmap: 시도 1, 통과 {'spot': [0.288, 0.513], 'grid_m': 0.21, 'try': 1, 'why': 'PASS', 'val': 'len=0.20 band_gap=0.288', 'path': [[0.306, 0.315], [0.288, 0.513]], 'path_gap_to_costmap_objects': 0.001}, 까닭 {'beside_unheld_node': 3, 'PASS': 1}
+   만약 no_costmap+tries400: 시도 1, 통과 {'spot': [0.288, 0.513], 'grid_m': 0.21, 'try': 1, 'why': 'PASS', 'val': 'len=0.20 band_gap=0.288', 'path': [[0.306, 0.315], [0.288, 0.513]], 'path_gap_to_costmap_objects': 0.001}, 까닭 {'beside_unheld_node': 3, 'PASS': 1}
+
+-- t=109.80 cannot yield to pode2: no place out of its way
+   붙어 서기: none (tuck.plan or its checks) | 후진: never left band within clean_backup_max_m
+   비용 지도 피할 칸(away): {'cells': 109, 'gap': 0.092, 'nearest': [(0.195, (0.795, 0.475), 0.092), (0.195, (0.795, 0.485), 0.092), (0.195, (0.795, 0.495), 0.092), (0.196, (0.405, 0.465), 0.092), (0.196, (0.405, 0.475), 0.092), (0.196, (0.405, 0.485), 0.092)], 'start_cell': [24, 19], 'reachable_free_cells_with_away': 643, 'free_cells': 827, 'objects': 109}
+   비킬 점 찾기 t=109.80: pode3 [0.6, 0.48, -0.14] / pode2 [0.18, 0.691] → W
+     띠 [[0.18, 0.691], [0.477, 0.71], [0.624, 0.648], [1.063, 0.572], [1.131, 0.516], [1.129, 0.256], [1.157, 0.221], [1.258, 0.185], [1.66, 0.15], [1.829, 0.26], [1.83, 0.465], [1.887, 0.495]]
+     빈칸 827개, 띠 안(+여유)으로 뺀 칸 593개, A*까지 간 후보 40개, 찾음 None
+     까닭별: {'approaches_held_node': 11, 'beside_unheld_node': 79, 'avoid_lethal(costmap object at spot)': 31, 'crosses_ahead_band': 28, 'no_way(ValueError)': 1, 'TRIES_EXCEEDED': 1}
+       # 1 [0.588, 0.363] 격자 0.15 m  approaches_held_node  [('E-3', 'pode2')] len=0.14
+       # 1 [0.562, 0.363] 격자 0.16 m  beside_unheld_node  band_gap=0.292
+       # 1 [0.488, 0.388] 격자 0.17 m  beside_unheld_node  band_gap=0.293
+       # 1 [0.537, 0.363] 격자 0.17 m  beside_unheld_node  band_gap=0.298
+       # 1 [0.588, 0.338] 격자 0.17 m  beside_unheld_node  band_gap=0.312
+       # 1 [0.513, 0.363] 격자 0.18 m  beside_unheld_node  band_gap=0.306
+       # 1 [0.562, 0.338] 격자 0.18 m  beside_unheld_node  band_gap=0.316
+       # 1 [0.488, 0.363] 격자 0.19 m  beside_unheld_node  band_gap=0.316
+       # 1 [0.463, 0.388] 격자 0.19 m  beside_unheld_node  band_gap=0.303
+       # 1 [0.537, 0.338] 격자 0.20 m  beside_unheld_node  band_gap=0.322
+       # 1 [0.588, 0.312] 격자 0.20 m  beside_unheld_node  band_gap=0.337
+       # 1 [0.463, 0.363] 격자 0.20 m  beside_unheld_node  band_gap=0.326
+       # 2 [0.513, 0.338] 격자 0.21 m  approaches_held_node  [('E-2', 'pode2'), ('E-3', 'pode2')] len=0.17
+       # 2 [0.438, 0.413] 격자 0.21 m  beside_unheld_node  band_gap=0.289
+       # 2 [0.562, 0.312] 격자 0.21 m  beside_unheld_node  band_gap=0.341
+       # 2 [0.488, 0.338] 격자 0.22 m  beside_unheld_node  band_gap=0.339
+       # 2 [0.438, 0.388] 격자 0.22 m  avoid_lethal(costmap object at spot)  band_gap=0.312
+       # 2 [0.537, 0.312] 격자 0.22 m  beside_unheld_node  band_gap=0.346
+       # 2 [0.463, 0.338] 격자 0.23 m  beside_unheld_node  band_gap=0.349
+       # 2 [0.438, 0.363] 격자 0.23 m  avoid_lethal(costmap object at spot)  band_gap=0.335
+       # 3 [0.513, 0.312] 격자 0.23 m  approaches_held_node  [('E-2', 'pode2'), ('E-3', 'pode2')] len=0.19
+       # 3 [0.413, 0.413] 격자 0.23 m  beside_unheld_node  band_gap=0.293
+       # 3 [0.438, 0.338] 격자 0.24 m  beside_unheld_node  band_gap=0.358
+       # 4 [0.488, 0.312] 격자 0.24 m  approaches_held_node  [('E-2', 'pode2'), ('E-3', 'pode2')] len=0.21
+       # 4 [0.413, 0.388] 격자 0.24 m  avoid_lethal(costmap object at spot)  band_gap=0.318
+       # 4 [0.463, 0.312] 격자 0.25 m  beside_unheld_node  band_gap=0.372
+       # 4 [0.413, 0.363] 격자 0.25 m  avoid_lethal(costmap object at spot)  band_gap=0.343
+       # 4 [0.388, 0.413] 격자 0.26 m  beside_unheld_node  band_gap=0.291
+       # 4 [0.438, 0.312] 격자 0.26 m  beside_unheld_node  band_gap=0.381
+       # 4 [0.413, 0.338] 격자 0.26 m  avoid_lethal(costmap object at spot)  band_gap=0.368
+       # 4 [0.388, 0.388] 격자 0.27 m  avoid_lethal(costmap object at spot)  band_gap=0.316
+       # 4 [0.413, 0.312] 격자 0.27 m  beside_unheld_node  band_gap=0.391
+       # 4 [0.388, 0.363] 격자 0.28 m  avoid_lethal(costmap object at spot)  band_gap=0.341
+       # 4 [0.363, 0.413] 격자 0.28 m  beside_unheld_node  band_gap=0.290
+       # 4 [0.388, 0.338] 격자 0.29 m  beside_unheld_node  band_gap=0.366
+       # 4 [0.363, 0.388] 격자 0.29 m  avoid_lethal(costmap object at spot)  band_gap=0.315
+       # 4 [0.413, 0.288] 격자 0.30 m  beside_unheld_node  band_gap=0.414
+       # 4 [0.388, 0.312] 격자 0.30 m  beside_unheld_node  band_gap=0.391
+       # 4 [0.363, 0.363] 격자 0.30 m  avoid_lethal(costmap object at spot)  band_gap=0.340
+       # 4 [0.338, 0.413] 격자 0.31 m  avoid_lethal(costmap object at spot)  band_gap=0.288
+       # 4 [0.388, 0.288] 격자 0.31 m  beside_unheld_node  band_gap=0.416
+       # 4 [0.363, 0.338] 격자 0.31 m  avoid_lethal(costmap object at spot)  band_gap=0.365
+       # 4 [0.338, 0.388] 격자 0.32 m  avoid_lethal(costmap object at spot)  band_gap=0.313
+       # 4 [0.363, 0.312] 격자 0.32 m  beside_unheld_node  band_gap=0.390
+       # 4 [0.338, 0.363] 격자 0.33 m  avoid_lethal(costmap object at spot)  band_gap=0.338
+       # 4 [0.312, 0.413] 격자 0.33 m  beside_unheld_node  band_gap=0.287
+       # 4 [0.363, 0.288] 격자 0.33 m  beside_unheld_node  band_gap=0.415
+       # 4 [0.338, 0.338] 격자 0.34 m  avoid_lethal(costmap object at spot)  band_gap=0.363
+       # 4 [0.312, 0.388] 격자 0.34 m  avoid_lethal(costmap object at spot)  band_gap=0.312
+       # 4 [0.338, 0.312] 격자 0.35 m  beside_unheld_node  band_gap=0.388
+       # 4 [0.312, 0.363] 격자 0.35 m  beside_unheld_node  band_gap=0.337
+       # 4 [0.288, 0.413] 격자 0.36 m  beside_unheld_node  band_gap=0.285
+       # 4 [0.312, 0.338] 격자 0.36 m  beside_unheld_node  band_gap=0.361
+       # 4 [0.288, 0.388] 격자 0.37 m  beside_unheld_node  band_gap=0.310
+       # 4 [0.312, 0.312] 격자 0.37 m  beside_unheld_node  band_gap=0.386
+       # 4 [0.288, 0.363] 격자 0.38 m  beside_unheld_node  band_gap=0.335
+       # 4 [0.288, 0.338] 격자 0.39 m  beside_unheld_node  band_gap=0.360
+       # 4 [0.263, 0.388] 격자 0.39 m  beside_unheld_node  band_gap=0.308
+       # 4 [0.288, 0.312] 격자 0.40 m  beside_unheld_node  band_gap=0.385
+       # 4 [0.263, 0.363] 격자 0.40 m  beside_unheld_node  band_gap=0.333
+   만약 margin0: 시도 40, 통과 None, 까닭 {'beside_unheld_node': 103, 'approaches_held_node': 12, 'avoid_lethal(costmap object at spot)': 19, 'no_way(ValueError)': 1, 'crosses_ahead_band': 27, 'TRIES_EXCEEDED': 1}
+   만약 band0.2: 시도 1, 통과 {'spot': [0.562, 0.413], 'grid_m': 0.11, 'try': 1, 'why': 'PASS', 'val': 'len=0.08 band_gap=0.243', 'path': [[0.6, 0.48], [0.562, 0.438], [0.562, 0.413]], 'path_gap_to_costmap_objects': 0.157}, 까닭 {'beside_unheld_node': 1, 'PASS': 1}
+   만약 tries400: 시도 44, 통과 None, 까닭 {'approaches_held_node': 11, 'beside_unheld_node': 79, 'avoid_lethal(costmap object at spot)': 31, 'crosses_ahead_band': 32, 'no_way(ValueError)': 1}
+   만약 margin0+tries400: 시도 73, 통과 None, 까닭 {'beside_unheld_node': 126, 'approaches_held_node': 12, 'avoid_lethal(costmap object at spot)': 31, 'no_way(ValueError)': 2, 'crosses_ahead_band': 59}
+   만약 no_costmap: 시도 24, 통과 {'spot': [0.188, 0.388], 'grid_m': 0.466, 'try': 24, 'why': 'PASS', 'val': 'len=0.42 band_gap=0.304', 'path': [[0.6, 0.48], [0.188, 0.388]], 'path_gap_to_costmap_objects': 0.0}, 까닭 {'approaches_held_node': 23, 'beside_unheld_node': 46, 'PASS': 1}
+   만약 no_costmap+tries400: 시도 24, 통과 {'spot': [0.188, 0.388], 'grid_m': 0.466, 'try': 24, 'why': 'PASS', 'val': 'len=0.42 band_gap=0.304', 'path': [[0.6, 0.48], [0.188, 0.388]], 'path_gap_to_costmap_objects': 0.0}, 까닭 {'approaches_held_node': 23, 'beside_unheld_node': 46, 'PASS': 1}
+
+-- t=154.90 cannot yield to pode1: no place out of its way
+   붙어 서기: none (tuck.plan or its checks) | 후진: blocked behind (0.175 m back needed)
+   비용 지도 피할 칸(away): {'cells': 123, 'gap': 0.092, 'nearest': [(0.159, (0.365, 0.395), 0.092), (0.162, (0.345, 0.395), 0.092), (0.168, (0.325, 0.395), 0.092), (0.168, (0.375, 0.405), 0.092), (0.169, (0.365, 0.405), 0.092), (0.17, (0.355, 0.405), 0.092)], 'start_cell': [15, 11], 'reachable_free_cells_with_away': 644, 'free_cells': 827, 'objects': 123}
+   비킬 점 찾기 t=154.90: pode3 [0.38, 0.237, -0.02] / pode1 [0.332, 0.887] → W
+     띠 [[0.332, 0.887], [0.2, 0.64], [0.64, 0.24], [1.66, 0.15], [1.829, 0.26], [1.83, 0.465], [1.887, 0.495]]
+     빈칸 827개, 띠 안(+여유)으로 뺀 칸 325개, A*까지 간 후보 40개, 찾음 None
+     까닭별: {'beside_unheld_node': 2, 'crosses_ahead_band': 39, 'avoid_lethal(costmap object at spot)': 16, 'no_way(ValueError)': 1, 'TRIES_EXCEEDED': 1}
+       # 0 [0.138, 0.288] 격자 0.28 m  beside_unheld_node  band_gap=0.303
+       # 1 [0.688, 0.588] 격자 0.42 m  crosses_ahead_band  len=0.48 band_gap=0.289
+       # 1 [0.713, 0.562] 격자 0.44 m  avoid_lethal(costmap object at spot)  band_gap=0.287
+       # 2 [0.663, 0.613] 격자 0.44 m  crosses_ahead_band  len=0.48 band_gap=0.291
+       # 3 [0.713, 0.588] 격자 0.45 m  crosses_ahead_band  len=0.50 band_gap=0.306
+       # 4 [0.688, 0.613] 격자 0.45 m  crosses_ahead_band  len=0.50 band_gap=0.308
+       # 4 [0.738, 0.537] 격자 0.45 m  avoid_lethal(costmap object at spot)  band_gap=0.286
+       # 4 [0.638, 0.638] 격자 0.45 m  beside_unheld_node  band_gap=0.292
+       # 5 [0.713, 0.613] 격자 0.46 m  crosses_ahead_band  len=0.51 band_gap=0.324
+       # 5 [0.738, 0.562] 격자 0.46 m  avoid_lethal(costmap object at spot)  band_gap=0.304
+       # 6 [0.663, 0.638] 격자 0.46 m  crosses_ahead_band  len=0.50 band_gap=0.309
+       # 7 [0.738, 0.588] 격자 0.47 m  crosses_ahead_band  len=0.52 band_gap=0.323
+       # 8 [0.688, 0.638] 격자 0.47 m  crosses_ahead_band  len=0.52 band_gap=0.326
+       # 8 [0.763, 0.537] 격자 0.48 m  avoid_lethal(costmap object at spot)  band_gap=0.303
+       # 9 [0.738, 0.613] 격자 0.48 m  crosses_ahead_band  len=0.53 band_gap=0.341
+       #10 [0.713, 0.638] 격자 0.48 m  crosses_ahead_band  len=0.53 band_gap=0.343
+       #10 [0.763, 0.562] 격자 0.49 m  avoid_lethal(costmap object at spot)  band_gap=0.321
+       #11 [0.738, 0.638] 격자 0.49 m  crosses_ahead_band  len=0.55 band_gap=0.360
+       #11 [0.763, 0.588] 격자 0.50 m  avoid_lethal(costmap object at spot)  band_gap=0.340
+       #11 [0.788, 0.537] 격자 0.50 m  avoid_lethal(costmap object at spot)  band_gap=0.309
+       #12 [0.763, 0.613] 격자 0.51 m  crosses_ahead_band  len=0.55 band_gap=0.358
+       #12 [0.788, 0.562] 격자 0.51 m  avoid_lethal(costmap object at spot)  band_gap=0.334
+       #13 [0.763, 0.638] 격자 0.52 m  crosses_ahead_band  len=0.57 band_gap=0.377
+       #13 [0.788, 0.588] 격자 0.52 m  avoid_lethal(costmap object at spot)  band_gap=0.356
+       #13 [0.812, 0.537] 격자 0.53 m  avoid_lethal(costmap object at spot)  band_gap=0.312
+       #14 [0.788, 0.613] 격자 0.54 m  crosses_ahead_band  len=0.57 band_gap=0.375
+       #14 [0.812, 0.562] 격자 0.54 m  avoid_lethal(costmap object at spot)  band_gap=0.336
+       #15 [0.788, 0.638] 격자 0.55 m  crosses_ahead_band  len=0.59 band_gap=0.393
+       #16 [0.812, 0.588] 격자 0.55 m  no_way(ValueError)  way around costmap cells (first way hit (0.775, 0.505)): no path on the clean grid from (15, 11) to (32, 23
+       #16 [0.838, 0.537] 격자 0.55 m  avoid_lethal(costmap object at spot)  band_gap=0.314
+       #17 [0.812, 0.613] 격자 0.56 m  crosses_ahead_band  len=0.60 band_gap=0.386
+       #17 [0.838, 0.562] 격자 0.56 m  avoid_lethal(costmap object at spot)  band_gap=0.339
+       #18 [0.812, 0.638] 격자 0.57 m  crosses_ahead_band  len=0.61 band_gap=0.410
+       #19 [0.838, 0.588] 격자 0.57 m  crosses_ahead_band  len=0.63 band_gap=0.364
+       #19 [0.863, 0.537] 격자 0.58 m  avoid_lethal(costmap object at spot)  band_gap=0.316
+       #20 [0.838, 0.613] 격자 0.58 m  crosses_ahead_band  len=0.63 band_gap=0.388
+       #20 [0.863, 0.562] 격자 0.59 m  avoid_lethal(costmap object at spot)  band_gap=0.341
+       #21 [0.838, 0.638] 격자 0.59 m  crosses_ahead_band  len=0.63 band_gap=0.413
+       #22 [0.863, 0.588] 격자 0.60 m  crosses_ahead_band  len=0.66 band_gap=0.366
+       #22 [0.888, 0.537] 격자 0.60 m  avoid_lethal(costmap object at spot)  band_gap=0.318
+       #23 [0.863, 0.613] 격자 0.61 m  crosses_ahead_band  len=0.65 band_gap=0.391
+       #24 [0.888, 0.562] 격자 0.61 m  crosses_ahead_band  len=0.71 band_gap=0.343
+       #25 [0.863, 0.638] 격자 0.62 m  crosses_ahead_band  len=0.66 band_gap=0.416
+       #26 [0.888, 0.588] 격자 0.62 m  crosses_ahead_band  len=0.68 band_gap=0.368
+       #27 [0.913, 0.537] 격자 0.63 m  crosses_ahead_band  len=0.74 band_gap=0.320
+       #28 [0.888, 0.613] 격자 0.64 m  crosses_ahead_band  len=0.68 band_gap=0.393
+       #29 [0.913, 0.562] 격자 0.64 m  crosses_ahead_band  len=0.71 band_gap=0.345
+       #30 [0.888, 0.638] 격자 0.65 m  crosses_ahead_band  len=0.68 band_gap=0.418
+       #31 [0.913, 0.588] 격자 0.65 m  crosses_ahead_band  len=0.70 band_gap=0.370
+       #32 [0.938, 0.537] 격자 0.65 m  crosses_ahead_band  len=0.75 band_gap=0.322
+       #33 [0.913, 0.613] 격자 0.66 m  crosses_ahead_band  len=0.70 band_gap=0.395
+       #34 [0.938, 0.562] 격자 0.66 m  crosses_ahead_band  len=0.73 band_gap=0.347
+       #35 [0.913, 0.638] 격자 0.67 m  crosses_ahead_band  len=0.70 band_gap=0.420
+       #36 [0.938, 0.588] 격자 0.67 m  crosses_ahead_band  len=0.73 band_gap=0.372
+       #37 [0.963, 0.537] 격자 0.68 m  crosses_ahead_band  len=0.77 band_gap=0.325
+       #38 [0.938, 0.613] 격자 0.69 m  crosses_ahead_band  len=0.73 band_gap=0.397
+       #39 [0.963, 0.562] 격자 0.69 m  crosses_ahead_band  len=0.76 band_gap=0.350
+       #40 [0.938, 0.638] 격자 0.69 m  crosses_ahead_band  len=0.73 band_gap=0.422
+       #41 [0.963, 0.588] 격자 0.70 m  TRIES_EXCEEDED  
+   만약 margin0: 시도 40, 통과 None, 까닭 {'beside_unheld_node': 10, 'crosses_ahead_band': 39, 'avoid_lethal(costmap object at spot)': 17, 'no_way(ValueError)': 1, 'TRIES_EXCEEDED': 1}
+   만약 band0.2: 시도 40, 통과 None, 까닭 {'crosses_ahead_band': 40, 'avoid_lethal(costmap object at spot)': 9, 'TRIES_EXCEEDED': 1}
+   만약 tries400: 시도 160, 통과 None, 까닭 {'beside_unheld_node': 15, 'crosses_ahead_band': 159, 'avoid_lethal(costmap object at spot)': 16, 'no_way(ValueError)': 1}
+   만약 margin0+tries400: 시도 196, 통과 None, 까닭 {'beside_unheld_node': 24, 'crosses_ahead_band': 195, 'avoid_lethal(costmap object at spot)': 17, 'no_way(ValueError)': 1}
+   만약 no_costmap: 시도 40, 통과 None, 까닭 {'beside_unheld_node': 2, 'crosses_ahead_band': 40, 'TRIES_EXCEEDED': 1}
+   만약 no_costmap+tries400: 시도 176, 통과 None, 까닭 {'beside_unheld_node': 15, 'crosses_ahead_band': 176}

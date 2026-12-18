@@ -1,0 +1,26 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+537.00 STATE pode1 ('PARKED', 'P-2', 0.43, 0.11, (True, False, False)) pose=(0.427,0.115)
+537.00 STATE pode2 ('PARKED', 'P-3', 0.62, 0.1, (True, False, False)) pose=(0.618,0.095)
+537.00 STATE pode3 ('CLEANING', 'P-1', 0.51, 0.28, ('edge', 2, False, 'pode2', 0)) pose=(0.510,0.275)
+537.71 conflict leg=clean_edge_0:0 p0=(0.510,0.275) p1=(0.513, 0.312) n=11 nodes=['GAP_S', 'E-2', 'E-3', 'P-3'] ahead=n -> 'P-3 is held by pode2' | pode1@(0.427,0.115) gap_leg=0.181 gap_leg0=0.181 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.082 gap_leg0=0.210 gap_rest=0.082
+537.71 conflict leg=clean_edge_1:1 p0=(0.510,0.275) p1=(0.513, 0.312) n=11 nodes=['GAP_S', 'Q2', 'E-2', 'E-3'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=0.181 gap_leg0=0.181 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+537.71 [rec] CLEAN_LINE_DEFERRED edge 0 (1): P-3 is held by pode2
+537.71 [rec] CLEAN_SENT edge 1 to clean_edge_1, holds ['GAP_S', 'Q2', 'E-2', 'E-3']
+539.30 STATE pode3 ('CLEANING', 'P-1', 0.52, 0.28, ('edge', 2, False, 'pode2', 0)) pose=(0.519,0.284)
+539.50 STATE pode3 ('CLEANING', 'P-1', 0.53, 0.29, ('edge', 2, False, 'pode2', 0)) pose=(0.530,0.293)
+539.70 STATE pode3 ('CLEANING', 'P-1', 0.54, 0.3, ('edge', 2, False, 'pode2', 0)) pose=(0.539,0.304)
+539.90 STATE pode3 ('CLEANING', 'P-1', 0.55, 0.32, ('edge', 2, False, 'pode2', 0)) pose=(0.546,0.317)
+540.10 STATE pode3 ('CLEANING', 'P-1', 0.55, 0.33, ('edge', 2, False, 'pode2', 0)) pose=(0.552,0.330)
+540.30 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.35, ('edge', 2, False, 'pode2', 0)) pose=(0.557,0.352)
+540.41 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.38, ('edge', 2, False, 'pode2', 0)) pose=(0.563,0.377)
+540.41 conflict leg=clean_edge_2:2 p0=(0.563,0.377) p1=(0.562, 0.463) n=30 nodes=['GAP_S', 'Q1', 'Q2', 'E-3'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=0.295 gap_leg0=0.295 gap_rest=0.373 ; pode2@(0.618,0.095) gap_leg=0.287 gap_leg0=0.287 gap_rest=0.372
+540.41 [rec] CLEAN_AVOID_STOP edge 1: lethal ahead at (0.735, 0.515), stops at (0.563, 0.377)
+540.41 [rec] CLEAN_LINE_DEFERRED edge 1 (1): lethal ahead
+540.41 [rec] CLEAN_SENT edge 2 to clean_edge_2, holds ['GAP_S', 'Q1', 'Q2', 'E-3']
+540.63 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.4, ('edge', 2, False, 'pode2', 0)) pose=(0.562,0.399)
+540.63 conflict leg=clean_edge_3:3 p0=(0.562,0.399) p1=(0.138, 0.688) n=5 nodes=['O_IN', 'O_OUT', 'E-1', 'E-3'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=0.315 gap_leg0=0.315 gap_rest=0.337 ; pode2@(0.618,0.095) gap_leg=0.309 gap_leg0=0.309 gap_rest=0.517
+540.63 [rec] CLEAN_AVOID_STOP edge 2: lethal ahead at (0.735, 0.515), stops at (0.562, 0.399)
+540.63 [rec] CLEAN_LINE_DEFERRED edge 2 (1): lethal ahead
+540.63 [rec] CLEAN_AVOID_STOP edge 3: lethal ahead at (0.405, 0.455), not sent from (0.562, 0.399)
+540.63 [rec] CLEAN_LINE_DEFERRED edge 3 (1): lethal ahead
+540.86 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.41, ('edge', 2, False, 'pode2', 0)) pose=(0.566,0.413)

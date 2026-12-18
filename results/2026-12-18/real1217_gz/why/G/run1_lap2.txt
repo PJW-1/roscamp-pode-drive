@@ -1,0 +1,107 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+517.00 STATE pode1 ('PARKED', 'P-2', 0.43, 0.11, (True, False, False)) pose=(0.427,0.115)
+517.00 STATE pode2 ('PARKED', 'P-3', 0.62, 0.1, (True, False, False)) pose=(0.618,0.095)
+517.00 STATE pode3 ('CLEANING', 'P-1', 0.5, 0.27, ('lines', 2, False, 'pode2', 10)) pose=(0.503,0.269)
+517.70 STATE pode3 ('CLEANING', 'P-1', 0.5, 0.27, ('lines', 2, False, 'pode2', 11)) pose=(0.503,0.269)
+517.71 STATE pode3 ('CLEANING', 'P-1', 0.51, 0.27, ('lines', 2, False, 'pode2', 11)) pose=(0.505,0.272)
+517.71 conflict leg=clean_line_0:0 p0=(0.505,0.272) p1=(0.513, 0.312) n=4 nodes=['E-2', 'E-3'] ahead=y -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.220
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=0 parked=pode1 -> False
+517.71 SKIP k=0 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_2:2 p0=(0.505,0.272) p1=(0.513, 0.312) n=4 nodes=['E-2', 'E-3'] ahead=y -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=2 parked=pode1 -> False
+517.71 SKIP k=2 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_3:3 p0=(0.505,0.272) p1=(0.513, 0.312) n=4 nodes=['O_OUT', 'E-2', 'E-3'] ahead=y -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 conflict leg=clean_line_3:3 p0=(0.505,0.272) p1=(0.513, 0.312) n=4 nodes=['O_IN', 'O_OUT', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=3 parked=pode1 -> False
+517.71 SKIP k=3 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_4:4 p0=(0.138,0.688) p1=(0.562, 0.688) n=2 nodes=['O_IN', 'O_OUT'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=0.573 gap_leg0=0.642 gap_rest=0.589 ; pode2@(0.618,0.095) gap_leg=0.595 gap_leg0=0.763 gap_rest=0.595
+517.71 conflict leg=clean_detour_4:4 p0=(0.505,0.272) p1=(0.513, 0.312) n=10 nodes=['O_IN', 'O_OUT', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 conflict leg=clean_detour_4:4 p0=(0.505,0.272) p1=(0.513, 0.312) n=10 nodes=['O_IN', 'O_OUT', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=4 parked=pode1 -> False
+517.71 SKIP k=4 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_5:5 p0=(0.505,0.272) p1=(0.513, 0.312) n=4 nodes=['E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 conflict leg=clean_line_5:5 p0=(0.505,0.272) p1=(0.513, 0.312) n=4 nodes=['E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=5 parked=pode1 -> False
+517.71 SKIP k=5 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_6:6 p0=(1.163,0.638) p1=(1.663, 0.638) n=2 nodes=['M_E'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=0.903 gap_leg0=0.903 gap_rest=1.342 ; pode2@(0.618,0.095) gap_leg=0.769 gap_leg0=0.769 gap_rest=1.177
+517.71 conflict leg=clean_detour_6:6 p0=(0.505,0.272) p1=(0.513, 0.312) n=11 nodes=['E-2', 'E-3', 'M_E'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 conflict leg=clean_detour_6:6 p0=(0.505,0.272) p1=(0.513, 0.312) n=11 nodes=['E-2', 'E-3', 'M_E'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=6 parked=pode1 -> False
+517.71 SKIP k=6 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_9:9 p0=(1.263,0.238) p1=(1.863, 0.238) n=2 nodes=['GAP_S', 'Q1', 'Q2'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=0.845 gap_leg0=0.845 gap_rest=1.441 ; pode2@(0.618,0.095) gap_leg=0.660 gap_leg0=0.660 gap_rest=1.253
+517.71 conflict leg=clean_detour_9:9 p0=(0.505,0.272) p1=(0.513, 0.312) n=21 nodes=['GAP_S', 'E-2', 'E-3', 'Q1', 'Q2'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 conflict leg=clean_detour_9:9 p0=(0.505,0.272) p1=(0.513, 0.312) n=21 nodes=['GAP_S', 'E-2', 'E-3', 'Q1', 'Q2'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=9 parked=pode1 -> False
+517.71 SKIP k=9 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_10:10 p0=(1.863,0.288) p1=(1.663, 0.288) n=2 nodes=['Q1', 'Q2'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=1.248 gap_leg0=1.446 gap_rest=1.248 ; pode2@(0.618,0.095) gap_leg=1.062 gap_leg0=1.260 gap_rest=1.062
+517.71 conflict leg=clean_detour_10:10 p0=(0.505,0.272) p1=(0.513, 0.312) n=21 nodes=['GAP_S', 'Q1', 'Q2', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 conflict leg=clean_detour_10:10 p0=(0.505,0.272) p1=(0.513, 0.312) n=21 nodes=['GAP_S', 'Q1', 'Q2', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=10 parked=pode1 -> False
+517.71 SKIP k=10 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_11:11 p0=(1.863,0.138) p1=(1.288, 0.138) n=2 nodes=['Q1', 'Q2'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=0.861 gap_leg0=1.436 gap_rest=0.861 ; pode2@(0.618,0.095) gap_leg=0.671 gap_leg0=1.245 gap_rest=0.671
+517.71 conflict leg=clean_detour_11:11 p0=(0.505,0.272) p1=(0.513, 0.312) n=19 nodes=['GAP_S', 'Q1', 'Q2', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 conflict leg=clean_detour_11:11 p0=(0.505,0.272) p1=(0.513, 0.312) n=19 nodes=['GAP_S', 'Q1', 'Q2', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=11 parked=pode1 -> False
+517.71 SKIP k=11 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_line_12:12 p0=(1.288,0.138) p1=(0.688, 0.138) n=2 nodes=['GAP_S', 'E-3', 'P-3'] ahead=n -> 'P-3 is held by pode2' | pode1@(0.427,0.115) gap_leg=0.262 gap_leg0=0.861 gap_rest=0.262 ; pode2@(0.618,0.095) gap_leg=0.082 gap_leg0=0.671 gap_rest=0.082
+517.71 parked_blocker('P-3 is held by pode2') -> 'pode2'
+517.71 conflict leg=clean_detour_12:12 p0=(0.505,0.272) p1=(0.513, 0.312) n=15 nodes=['GAP_S', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=12 parked=pode2 -> False
+517.71 SKIP k=12 why=P-3 is held by pode2 (pode2 is parked)
+517.71 conflict leg=clean_line_13:13 p0=(1.088,0.238) p1=(1.263, 0.238) n=2 nodes=['GAP_S'] ahead=n -> '' | pode1@(0.427,0.115) gap_leg=0.672 gap_leg0=0.672 gap_rest=0.845 ; pode2@(0.618,0.095) gap_leg=0.491 gap_leg0=0.491 gap_rest=0.660
+517.71 conflict leg=clean_detour_13:13 p0=(0.505,0.272) p1=(0.513, 0.312) n=15 nodes=['GAP_S', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 conflict leg=clean_detour_13:13 p0=(0.505,0.272) p1=(0.513, 0.312) n=16 nodes=['GAP_S', 'E-2', 'E-3'] ahead=n -> 'pode1 stands near' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.210 gap_leg0=0.210 gap_rest=0.242
+517.71   without_first_point -> ''
+517.71 parked_blocker('pode1 stands near') -> 'pode1'
+517.71 trim k=13 parked=pode1 -> False
+517.71 SKIP k=13 why=pode1 stands near (pode1 is parked)
+517.71 conflict leg=clean_edge_0:0 p0=(0.505,0.272) p1=(0.513, 0.312) n=11 nodes=['GAP_S', 'E-2', 'E-3', 'P-3'] ahead=n -> 'P-3 is held by pode2' | pode1@(0.427,0.115) gap_leg=0.176 gap_leg0=0.176 gap_rest=0.216 ; pode2@(0.618,0.095) gap_leg=0.082 gap_leg0=0.210 gap_rest=0.082
+517.71 STATE pode3 ('CLEANING', 'P-1', 0.51, 0.27, ('edge', 2, False, 'pode2', 0)) pose=(0.505,0.272)
+517.71 [rec] CLEAN_LINE_SKIPPED line 0 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 2 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 3 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 4 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 5 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 6 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 9 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 10 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 11 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 12 gives up this lap at once: P-3 is held by pode2 (pode2 is parked)
+517.71 [rec] CLEAN_LINE_SKIPPED line 13 gives up this lap at once: pode1 stands near (pode1 is parked)
+517.71 [rec] CLEAN_LINE_WAIT edge 0: P-3 is held by pode2

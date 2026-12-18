@@ -1,0 +1,129 @@
+80.0 pode1.controller_server: Passing new path to controller.
+81.1 pode1.controller_server: Passing new path to controller.
+82.3 pode1.controller_server: Passing new path to controller.
+83.2 pode1.controller_server: timing FollowPathMPPI_G_settle_A3_e_f_g: n=182 p50=2.44 p95=3.96 max=6.76 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=347
+83.4 pode1.controller_server: Passing new path to controller.
+84.6 pode1.controller_server: Passing new path to controller.
+85.7 pode1.controller_server: Passing new path to controller.
+86.9 pode1.controller_server: Passing new path to controller.
+87.2 pode1.pode_fsm: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+87.3 recovery_probe: sim_time=87.304 robot=pode1 event=start episode=1 state=RECOVERING truth_x=0.536 truth_y=0.239 truth_yaw=-0.367 amcl_x=0.521 amcl_y=0.226 amcl_yaw=-0.354 err_m=0.020 yaw_err_deg=0.693 report
+88.0 pode1.controller_server: Passing new path to controller.
+89.2 pode1.controller_server: Passing new path to controller.
+89.3 pode1.pode_fsm: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+89.3 recovery_probe: sim_time=89.308 robot=pode1 event=end episode=1 state=BLOCKED truth_x=0.532 truth_y=0.240 truth_yaw=-0.385 amcl_x=0.520 amcl_y=0.224 amcl_yaw=-0.367 err_m=0.020 yaw_err_deg=1.035 report_age_
+90.3 pode1.controller_server: Passing new path to controller.
+91.5 pode1.controller_server: Passing new path to controller.
+91.5 recovery_probe: sim_time=91.500 robot=pode1 event=settled episode=1 state=BLOCKED truth_x=0.534 truth_y=0.240 truth_yaw=-0.390 amcl_x=0.521 amcl_y=0.224 amcl_yaw=-0.372 err_m=0.020 yaw_err_deg=1.035 report_
+92.6 pode1.controller_server: Passing new path to controller.
+93.2 pode1.controller_server: timing FollowPathMPPI_G_settle_A3_e_f_g: n=200 p50=2.44 p95=3.74 max=7.20 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=547
+93.8 pode1.controller_server: Passing new path to controller.
+94.0 pode1.controller_server: Failed to make progress
+94.0 pode1.controller_server: Optimizer reset
+94.0 pode1.controller_server: Optimizer reset
+94.0 pode1.controller_server: [follow_path] [ActionServer] Aborting handle.
+94.0 pode1.local_costmap.local_costmap: Received request to clear entirely the local_costmap
+94.0 pode1.controller_server: Received a goal, begin computing control effort.
+94.1 pode1.controller_server: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.9524 Hz.
+94.9 pode1.controller_server: Passing new path to controller.
+96.0 pode1.controller_server: Passing new path to controller.
+97.1 pode1.controller_server: Passing new path to controller.
+  79.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.604142189025879]}
+  79.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.5491421222686768]}
+  79.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.529142141342163]}
+  79.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.504142165184021]}
+  79.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.4841421842575073]}
+  80.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.4591422080993652]}
+  80.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.439142107963562]}
+  80.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.4191421270370483]}
+  80.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.404142141342163]}
+  80.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3891421556472778]}
+  81.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3741421699523926]}
+  81.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3591420650482178]}
+  81.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3591420650482178]}
+  81.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3591420650482178]}
+  81.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3541420698165894]}
+  82.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3441420793533325]}
+  82.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3291420936584473]}
+  82.3 {"in": "on_move_plan", "args": ["pode1", "pode1-24", 2, [[0.4099999964237213, 0.20999999344348907], [0.5561679005622864, 0.2555471956729889], [0.6947168707847595, 0.138270765542984], [0.8506652116775513, 0.1080666109919548], [0.9605230689048767, 0.10864297300577164], [1.0970425605773926, 0.1652885526418686], [1.659999966621399, 
+  82.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.3091421127319336]}
+  82.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2941421270370483]}
+  82.9 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.279142141342163]}
+  83.1 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2641421556472778]}
+  83.3 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.254142165184021]}
+  83.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2441421747207642]}
+  83.7 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2391420602798462]}
+  83.9 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2341421842575073]}
+  84.1 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2291420698165894]}
+  84.3 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2291420698165894]}
+  84.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.224142074584961]}
+  84.7 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2268636226654053]}
+  84.9 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2268636226654053]}
+  85.1 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2268636226654053]}
+  85.3 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2268636226654053]}
+  85.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2268636226654053]}
+  85.7 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2268636226654053]}
+  85.9 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.222403883934021]}
+  86.1 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.222403883934021]}
+  86.3 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.222403883934021]}
+  86.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.222403883934021]}
+  86.7 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.222403883934021]}
+  87.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.234047532081604]}
+  87.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2241421937942505]}
+  87.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2241421937942505]}
+  87.4 {"out": "EventOut", "level": "INFO", "code": "LOCAL_YIELD", "detail": "wait", "robot": "pode1", "trip_id": ""}
+  87.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.234047532081604]}
+  87.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.234047532081604]}
+  88.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.234047532081604]}
+  88.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.223596215248108]}
+  88.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.223596215248108]}
+  88.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.223596215248108]}
+  88.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.223596215248108]}
+  89.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.223596215248108]}
+  89.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2378766536712646]}
+  89.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.229142189025879]}
+  89.4 {"out": "EventOut", "level": "INFO", "code": "LOCAL_YIELD", "detail": "ends BLOCKED after 2 s", "robot": "pode1", "trip_id": ""}
+  89.4 {"out": "EventOut", "level": "INFO", "code": "BLOCKED_WAIT", "detail": "stands before something on the way to Q2", "robot": "pode1", "trip_id": ""}
+  89.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2378766536712646]}
+  89.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2378766536712646]}
+  90.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2378766536712646]}
+  90.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2378766536712646]}
+  90.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2390875816345215]}
+  90.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2390875816345215]}
+  90.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2390875816345215]}
+  91.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2390875816345215]}
+  91.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2390875816345215]}
+  91.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2390875816345215]}
+  91.7 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2389488220214844]}
+  91.9 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2291420698165894]}
+  92.1 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2291420698165894]}
+  92.3 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2389488220214844]}
+  92.3 {"in": "on_move_plan", "args": ["pode1", "pode1-24", 2, [[0.4099999964237213, 0.20999999344348907], [0.5561679005622864, 0.2555471956729889], [0.6947168707847595, 0.138270765542984], [0.8506652116775513, 0.1080666109919548], [0.9605230689048767, 0.10864297300577164], [1.0970425605773926, 0.1652885526418686], [1.659999966621399, 
+  92.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2389488220214844]}
+  92.7 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2391159534454346]}
+  92.9 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2391159534454346]}
+  93.1 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2391159534454346]}
+  93.3 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2391159534454346]}
+  93.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2391159534454346]}
+  93.7 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2391159534454346]}
+  93.9 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2341420650482178]}
+  94.1 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2341420650482178]}
+  94.3 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2406365871429443]}
+  94.5 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2406365871429443]}
+  94.7 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.2406365871429443]}
+  94.9 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.1732548475265503]}
+  95.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.16414213180542]}
+  95.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.154142141342163]}
+  95.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.099142074584961]}
+  95.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.064142107963562]}
+  96.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.0441421270370483]}
+  96.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 1.0191421508789062]}
+  96.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.9991421699523926]}
+  96.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.9691421389579773]}
+  96.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.9491421580314636]}
+  97.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.9241421222686768]}
+  97.2 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.9041421413421631]}
+  97.4 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.8741421699523926]}
+  97.6 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.8491421937942505]}
+  97.8 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.8241421580314636]}
+  98.0 {"in": "on_move_feedback", "args": ["pode1", 24, 1, false, "", 0.8041421175003052]}

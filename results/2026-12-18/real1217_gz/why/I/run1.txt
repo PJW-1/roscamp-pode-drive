@@ -1,0 +1,76 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+== /home/pjw/gz_runs/real1217_1218/run1/fleet_record.jsonl: 다시 넣기 출력 21302줄 / 기록 21302줄, 기록과 같음
+
+-- t=29.10 cannot yield to pode2: no place out of its way
+   붙어 서기: none (tuck.plan or its checks) | 후진: blocked behind (0.250 m back needed)
+   비용 지도 피할 칸(away): {'cells': 79, 'gap': 0.092, 'nearest': [(0.142, (0.335, 0.385), 0.092), (0.142, (0.345, 0.385), 0.092), (0.143, (0.325, 0.385), 0.092), (0.143, (0.355, 0.385), 0.092), (0.144, (0.315, 0.385), 0.092), (0.144, (0.365, 0.385), 0.092)], 'start_cell': [14, 11], 'reachable_free_cells_with_away': 3, 'free_cells': 827, 'objects': 79}
+   비킬 점 찾기 t=29.10: pode3 [0.339, 0.243, 0.15] / pode2 [0.38, 0.103] → None
+     띠 [[0.38, 0.103], [0.38, 0.24], [0.64, 0.24]]
+     빈칸 827개, 띠 안(+여유)으로 뺀 칸 159개, A*까지 간 후보 40개, 찾음 None
+     까닭별: {'beside_unheld_node': 25, 'avoid_lethal(costmap object at spot)': 9, 'no_way(ValueError)': 40, 'TRIES_EXCEEDED': 1}
+       # 0 [0.363, 0.537] 격자 0.25 m  beside_unheld_node  band_gap=0.298
+       # 0 [0.238, 0.488] 격자 0.25 m  beside_unheld_node  band_gap=0.286
+       # 0 [0.288, 0.513] 격자 0.26 m  avoid_lethal(costmap object at spot)  band_gap=0.288
+       # 0 [0.338, 0.537] 격자 0.26 m  avoid_lethal(costmap object at spot)  band_gap=0.301
+       # 0 [0.388, 0.537] 격자 0.26 m  beside_unheld_node  band_gap=0.297
+       # 0 [0.188, 0.463] 격자 0.26 m  beside_unheld_node  band_gap=0.294
+       # 0 [0.213, 0.488] 격자 0.26 m  avoid_lethal(costmap object at spot)  band_gap=0.299
+       # 0 [0.263, 0.513] 격자 0.27 m  beside_unheld_node  band_gap=0.297
+       # 0 [0.312, 0.537] 격자 0.27 m  avoid_lethal(costmap object at spot)  band_gap=0.305
+       # 1 [0.413, 0.537] 격자 0.27 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (16, 21
+       # 2 [0.188, 0.488] 격자 0.27 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (7, 19)
+       # 2 [0.363, 0.562] 격자 0.28 m  beside_unheld_node  band_gap=0.323
+       # 2 [0.163, 0.438] 격자 0.28 m  beside_unheld_node  band_gap=0.294
+       # 2 [0.238, 0.513] 격자 0.28 m  beside_unheld_node  band_gap=0.308
+       # 2 [0.288, 0.537] 격자 0.28 m  avoid_lethal(costmap object at spot)  band_gap=0.312
+       # 3 [0.438, 0.537] 격자 0.28 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (17, 21
+       # 4 [0.338, 0.562] 격자 0.28 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (13, 22
+       # 4 [0.388, 0.562] 격자 0.28 m  beside_unheld_node  band_gap=0.323
+       # 4 [0.163, 0.463] 격자 0.29 m  beside_unheld_node  band_gap=0.311
+       # 4 [0.213, 0.513] 격자 0.29 m  avoid_lethal(costmap object at spot)  band_gap=0.320
+       # 5 [0.138, 0.413] 격자 0.29 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (5, 16)
+       # 5 [0.263, 0.537] 격자 0.29 m  avoid_lethal(costmap object at spot)  band_gap=0.320
+       # 6 [0.463, 0.537] 격자 0.29 m  no_way(ValueError)  way around costmap cells (first way hit (0.375, 0.385)): no path on the clean grid from (14, 11) to (18, 21
+       # 6 [0.312, 0.562] 격자 0.30 m  avoid_lethal(costmap object at spot)  band_gap=0.329
+       # 6 [0.413, 0.562] 격자 0.30 m  beside_unheld_node  band_gap=0.323
+       # 7 [0.163, 0.488] 격자 0.30 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (6, 19)
+       # 8 [0.188, 0.513] 격자 0.30 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (7, 20)
+       # 9 [0.363, 0.588] 격자 0.30 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (14, 23
+       # 9 [0.138, 0.438] 격자 0.30 m  beside_unheld_node  band_gap=0.313
+       # 9 [0.238, 0.537] 격자 0.30 m  beside_unheld_node  band_gap=0.330
+       #10 [0.488, 0.537] 격자 0.30 m  no_way(ValueError)  way around costmap cells (first way hit (0.375, 0.385)): no path on the clean grid from (14, 11) to (19, 21
+       #10 [0.288, 0.562] 격자 0.31 m  avoid_lethal(costmap object at spot)  band_gap=0.336
+       #11 [0.438, 0.562] 격자 0.31 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (17, 22
+       #12 [0.163, 0.513] 격자 0.31 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (6, 20)
+       #13 [0.338, 0.588] 격자 0.31 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (13, 23
+       #13 [0.388, 0.588] 격자 0.31 m  beside_unheld_node  band_gap=0.348
+       #13 [0.138, 0.463] 격자 0.31 m  beside_unheld_node  band_gap=0.329
+       #13 [0.213, 0.537] 격자 0.31 m  beside_unheld_node  band_gap=0.341
+       #14 [0.513, 0.537] 격자 0.31 m  no_way(ValueError)  way around costmap cells (first way hit (0.375, 0.385)): no path on the clean grid from (14, 11) to (20, 21
+       #15 [0.263, 0.562] 격자 0.32 m  no_way(ValueError)  way around costmap cells (first way hit (0.355, 0.385)): no path on the clean grid from (14, 11) to (10, 22
+       #16 [0.463, 0.562] 격자 0.32 m  no_way(ValueError)  way around costmap cells (first way hit (0.375, 0.385)): no path on the clean grid from (14, 11) to (18, 22
+       #17 [0.312, 0.588] 격자 0.32 m  no_way(ValueError)  way around costmap cells (first way hit (0.355, 0.385)): no path on the clean grid from (14, 11) to (12, 23
+       #17 [0.413, 0.588] 격자 0.32 m  beside_unheld_node  band_gap=0.348
+       #18 [0.138, 0.488] 격자 0.32 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (5, 19)
+       #19 [0.188, 0.537] 격자 0.32 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (7, 21)
+       #20 [0.537, 0.537] 격자 0.32 m  no_way(ValueError)  way around costmap cells (first way hit (0.375, 0.385)): no path on the clean grid from (14, 11) to (21, 21
+       #21 [0.363, 0.613] 격자 0.33 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (14, 24
+       #21 [0.238, 0.562] 격자 0.33 m  beside_unheld_node  band_gap=0.353
+       #22 [0.488, 0.562] 격자 0.33 m  no_way(ValueError)  way around costmap cells (first way hit (0.375, 0.385)): no path on the clean grid from (14, 11) to (19, 22
+       #23 [0.288, 0.588] 격자 0.33 m  no_way(ValueError)  way around costmap cells (first way hit (0.355, 0.385)): no path on the clean grid from (14, 11) to (11, 23
+       #24 [0.438, 0.588] 격자 0.33 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (17, 23
+       #25 [0.138, 0.513] 격자 0.33 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (5, 20)
+       #26 [0.163, 0.537] 격자 0.33 m  no_way(ValueError)  way around costmap cells (first way hit (0.345, 0.385)): no path on the clean grid from (14, 11) to (6, 21)
+       #26 [0.562, 0.537] 격자 0.33 m  beside_unheld_node  band_gap=0.297
+       #27 [0.338, 0.613] 격자 0.34 m  no_way(ValueError)  way around costmap cells (first way hit (0.365, 0.385)): no path on the clean grid from (14, 11) to (13, 24
+       #27 [0.388, 0.613] 격자 0.34 m  beside_unheld_node  band_gap=0.373
+       #27 [0.213, 0.562] 격자 0.34 m  beside_unheld_node  band_gap=0.363
+       #28 [0.513, 0.562] 격자 0.34 m  no_way(ValueError)  way around costmap cells (first way hit (0.375, 0.385)): no path on the clean grid from (14, 11) to (20, 22
+       #29 [0.263, 0.588] 격자 0.34 m  no_way(ValueError)  way around costmap cells (first way hit (0.355, 0.385)): no path on the clean grid from (14, 11) to (10, 23
+       #30 [0.463, 0.588] 격자 0.34 m  no_way(ValueError)  way around costmap cells (first way hit (0.375, 0.385)): no path on the clean grid from (14, 11) to (18, 23
+   만약 margin0: 시도 40, 통과 None, 까닭 {'beside_unheld_node': 44, 'avoid_lethal(costmap object at spot)': 14, 'no_way(ValueError)': 40, 'TRIES_EXCEEDED': 1}
+   만약 band0.2: 시도 40, 통과 None, 까닭 {'avoid_lethal(costmap object at spot)': 29, 'beside_unheld_node': 6, 'no_way(ValueError)': 40, 'TRIES_EXCEEDED': 1}
+   만약 tries400: 시도 400, 통과 None, 까닭 {'beside_unheld_node': 93, 'avoid_lethal(costmap object at spot)': 41, 'no_way(ValueError)': 400, 'TRIES_EXCEEDED': 1}
+   만약 margin0+tries400: 시도 400, 통과 None, 까닭 {'beside_unheld_node': 128, 'avoid_lethal(costmap object at spot)': 47, 'no_way(ValueError)': 400, 'TRIES_EXCEEDED': 1}
+   만약 no_costmap: 시도 1, 통과 {'spot': [0.288, 0.513], 'grid_m': 0.256, 'try': 1, 'why': 'PASS', 'val': 'len=0.29 band_gap=0.288', 'path': [[0.339, 0.243], [0.363, 0.288], [0.288, 0.513]], 'path_gap_to_costmap_objects': 0.002}, 까닭 {'beside_unheld_node': 2, 'PASS': 1}
+   만약 no_costmap+tries400: 시도 1, 통과 {'spot': [0.288, 0.513], 'grid_m': 0.256, 'try': 1, 'why': 'PASS', 'val': 'len=0.29 band_gap=0.288', 'path': [[0.339, 0.243], [0.363, 0.288], [0.288, 0.513]], 'path_gap_to_costmap_objects': 0.002}, 까닭 {'beside_unheld_node': 2, 'PASS': 1}

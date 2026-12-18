@@ -1,0 +1,8 @@
+== box3_2 pode1
+  21.5 pode3 (0.459,0.288)  pode1 (1.420,0.180) dist 0.97 m, in local window True
+  22.5 pode3 (0.566,0.340)  pode1 (1.541,0.181) dist 0.99 m, in local window True
+  23.5 pode3 (0.598,0.386)  pode1 (1.650,0.173) dist 1.07 m, in local window False
+  24.5 pode3 (0.598,0.385)  pode1 (1.749,0.192) dist 1.17 m, in local window False
+  25.5 pode3 (0.599,0.385)  pode1 (1.808,0.240) dist 1.22 m, in local window False
+  26.5 pode3 (0.599,0.385)  pode1 (1.836,0.308) dist 1.24 m, in local window False
+  27.5 pode3 (0.598,0.387)  pode1 (1.831,0.415) dist 1.23 m, in local window False

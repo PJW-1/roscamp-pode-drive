@@ -1,0 +1,24 @@
+== run1
+29.95 s pode3 homing, escape_from=pode2: pode2 waits for ['E-2'] it holds | 중심 거리 pode1 1.420, pode2 0.161
+36.66 s pode3 homing, escape_from=pode2: stands in pode2's way | 중심 거리 pode1 1.701, pode2 0.246
+39.60 s pode3 homing, escape_from=pode2: 만남 없음 | 중심 거리 pode1 1.700, pode2 0.250
+기록의 청소 로봇 사건: 29.10 CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its; 53.00 CLEAN_AT_HOME waits at P-1, 14 lines left in lap 1; 80.00 CLEAN_YIELD backs up for pode1 to (0.550, 0.336): its way meets pode1's ; 133.40 CLEAN_YIELD goes for pode1 to (0.488, 0.588): pode1 closes in (0.29 m); 149.80 CLEAN_YIELD stops for pode2: pode2 closes in (0.29 m); 150.00 CLEAN_YIELD stops for pode2: pode2 closes in (0.27 m); 150.20 CLEAN_YIELD stops for pode2: pode2 closes in (0.26 m); 150.50 CLEAN_YIELD stops for pode2: pode2 closes in (0.25 m)
+== box3_2
+90.55 s pode3 homing, escape_from=pode2: pode2 waits for ['O_OUT'] it holds | 중심 거리 pode1 0.515, pode2 0.344
+96.20 s pode3 homing, escape_from=pode2: stands in pode2's way | 중심 거리 pode1 0.585, pode2 0.545
+97.60 s pode3 homing, escape_from=pode2: 만남 없음 | 중심 거리 pode1 0.722, pode2 0.618
+기록의 청소 로봇 사건: 26.60 CLEAN_YIELD goes for pode2 to (0.638, 0.537): pode2 waits for ['E-2', 'E; 55.60 CLEAN_YIELD goes for pode1 to (0.188, 0.562): pode1 closes in (0.29 m); 68.20 CLEAN_YIELD goes for pode1 to (0.663, 0.613): its way meets pode1's way; 90.01 CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its; 109.60 CLEAN_AT_HOME waits at P-1, 10 lines left in lap 1; 132.30 CLEAN_YIELD stops for pode1: pode1 closes in (0.28 m); 132.52 CLEAN_YIELD stops for pode1: pode1 closes in (0.26 m); 132.71 CLEAN_YIELD stops for pode1: pode1 closes in (0.25 m); 132.90 CLEAN_YIELD stops for pode1: pode1 closes in (0.24 m); 140.60 CLEAN_YIELD goes for pode2 to (1.538, 0.562): its way meets pode2's way; 153.80 CLEAN_YIELD goes for pode1 to (0.838, 0.638): its way meets pode1's way
+== box3_3
+36.29 s pode3 homing, escape_from=pode2: pode2 waits for ['E-2'] it holds | 중심 거리 pode1 1.410, pode2 0.218
+43.10 s pode3 homing, escape_from=pode2: stands in pode2's way | 중심 거리 pode1 1.689, pode2 0.258
+44.60 s pode3 homing, escape_from=pode2: 만남 없음 | 중심 거리 pode1 1.686, pode2 0.221
+112.62 s pode3 homing, escape_from=pode2: stands in pode2's way | 중심 거리 pode1 1.173, pode2 0.510
+117.70 s pode3 homing, escape_from=pode2: pode2 closes in (0.29 m) | 중심 거리 pode1 1.246, pode2 0.285
+117.80 s pode3 homing, escape_from=pode2: 만남 없음 | 중심 거리 pode1 1.246, pode2 0.285
+117.90 s pode3 homing, escape_from=pode2: pode2 closes in (0.29 m) | 중심 거리 pode1 1.254, pode2 0.287
+118.00 s pode3 homing, escape_from=pode2: 만남 없음 | 중심 거리 pode1 1.254, pode2 0.287
+118.10 s pode3 homing, escape_from=pode2: pode2 closes in (0.29 m) | 중심 거리 pode1 1.261, pode2 0.293
+118.20 s pode3 homing, escape_from=pode2: 만남 없음 | 중심 거리 pode1 1.261, pode2 0.293
+156.52 s pode3 homing, escape_from=pode1: stands in pode1's way | 중심 거리 pode1 0.654, pode2 1.005
+160.90 s pode3 homing, escape_from=pode1: 만남 없음 | 중심 거리 pode1 0.472, pode2 0.890
+기록의 청소 로봇 사건: 26.50 CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its; 55.70 CLEAN_AT_HOME waits at P-1, 14 lines left in lap 1; 83.00 CLEAN_YIELD goes for pode1 to (0.513, 0.338): its way meets pode1's way; 109.53 CLEAN_YIELD goes for pode2 to (0.688, 0.588): stands in pode2's way; 109.80 CLEAN_YIELD gives up the way to (0.688, 0.588) for pode2: its way change; 109.80 CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its; 138.10 CLEAN_AT_HOME waits at P-1, 11 lines left in lap 1; 154.70 CLEAN_YIELD goes for pode1 to (0.488, 0.312): pode1 waits for ['O_OUT'] ; 154.80 CLEAN_YIELD gives up the way to (0.488, 0.312) for pode1: its way change; 154.90 CLEAN_HOME goes home to P-1: cannot yield to pode1: no place out of its; 175.50 CLEAN_AT_HOME waits at P-1, 11 lines left in lap 1; 217.50 CLEAN_YIELD backs up for pode1 to (0.130, 0.598): pode1 closes in (0.29 ; 230.52 CLEAN_YIELD stops for pode2: pode2 closes in (0.28 m); 230.70 CLEAN_YIELD stops for pode2: pode2 closes in (0.27 m); 230.90 CLEAN_YIELD stops for pode2: pode2 closes in (0.25 m); 231.10 CLEAN_YIELD stops for pode2: pode2 closes in (0.25 m); 257.30 CLEAN_YIELD backs up for pode2 to (0.691, 0.596): its way meets pode2's ; 260.10 CLEAN_YIELD goes for pode2 to (0.738, 0.613): stands in pode2's way; 264.30 CLEAN_YIELD stops for pode2: pode2 closes in (0.29 m); 264.51 CLEAN_YIELD stops for pode2: pode2 closes in (0.27 m); 264.72 CLEAN_YIELD stops for pode2: pode2 closes in (0.26 m); 264.91 CLEAN_YIELD stops for pode2: pode2 closes in (0.25 m); 265.10 CLEAN_YIELD stops for pode2: pode2 closes in (0.24 m); 265.32 CLEAN_YIELD goes for pode2 to (0.763, 0.638): pode2 closes in (0.22 m)

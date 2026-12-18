@@ -1,0 +1,8 @@
+[INFO] [1797565373.421852525] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/real1217_1218/box3_1/bag/bag_0.mcap.zstd
+== box3_1
+  pode1 leg 24.1-31.9, final phase 29.4-31.9 (2.5 s): turn 97 deg, w flips 1 [29.9], back-turns after reaching heading 0, d_amcl 0.0352-0.0531, d_truth 0.0354-0.0786
+  pode2 leg 52.7-59.9, final phase 57.5-59.9 (2.4 s): turn 94 deg, w flips 0 [], back-turns after reaching heading 0, d_amcl 0.0368-0.0441, d_truth 0.0292-0.0796
+  pode1 leg 96.4-106.0, final phase 103.5-106.0 (2.5 s): turn 102 deg, w flips 0 [], back-turns after reaching heading 0, d_amcl 0.0465-0.0550, d_truth 0.0394-0.0772
+  pode2 leg 133.5-145.1, final phase 138.6-145.1 (6.5 s): turn 267 deg, w flips 5 [139.1, 139.6, 139.7, 141.3, 143.2], back-turns after reaching heading 1, d_amcl 0.0345-0.0587, d_truth 0.0272-0.0785
+  pode1 leg 171.0-178.9, final phase 176.4-178.9 (2.5 s): turn 98 deg, w flips 0 [], back-turns after reaching heading 0, d_amcl 0.0310-0.0445, d_truth 0.0293-0.0783
+  pode2 leg 223.0-230.2, final phase 227.6-230.2 (2.6 s): turn 101 deg, w flips 1 [228.2], back-turns after reaching heading 0, d_amcl 0.0294-0.0513, d_truth 0.0288-0.0785

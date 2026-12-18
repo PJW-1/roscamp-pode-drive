@@ -1,0 +1,854 @@
+[
+ {
+  "t": 25.7,
+  "k": 0,
+  "line": 0,
+  "here": [
+   0.247,
+   0.314
+  ],
+  "back": [
+   0.48,
+   0.312
+  ],
+  "seg": [
+   [
+    0.138,
+    0.312
+   ],
+   [
+    0.588,
+    0.312
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": false,
+  "lmap": true,
+  "seen_cells": 47,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.108,
+  "stop": {
+   "t": 25.76,
+   "hit": [
+    0.255,
+    0.395
+   ],
+   "detail": "line 0: lethal ahead at (0.255, 0.395), stops at (0.247, 0.314)"
+  },
+  "stop_cell_in_map_at_send": true,
+  "stop_cell_object_at_send": true,
+  "earlier_stops": []
+ },
+ {
+  "t": 68.2,
+  "k": 0,
+  "line": 0,
+  "here": [
+   0.141,
+   0.239
+  ],
+  "back": [
+   0.447,
+   0.312
+  ],
+  "seg": [
+   [
+    0.247,
+    0.312
+   ],
+   [
+    0.588,
+    0.312
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 47,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.141,
+  "earlier_stops": [
+   [
+    25.76,
+    "line 0: lethal ahead at (0.255, 0.395), stops at (0.247, 0.314)"
+   ]
+  ]
+ },
+ {
+  "t": 79.71,
+  "k": 2,
+  "line": 2,
+  "here": [
+   0.577,
+   0.315
+  ],
+  "back": [
+   0.537,
+   0.513
+  ],
+  "seg": [
+   [
+    0.138,
+    0.513
+   ],
+   [
+    0.638,
+    0.513
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.1,
+  "earlier_stops": []
+ },
+ {
+  "t": 98.6,
+  "k": 2,
+  "line": 2,
+  "here": [
+   0.537,
+   0.383
+  ],
+  "back": [
+   0.562,
+   0.513
+  ],
+  "seg": [
+   [
+    0.138,
+    0.513
+   ],
+   [
+    0.638,
+    0.513
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.075,
+  "earlier_stops": []
+ },
+ {
+  "t": 150.5,
+  "k": 3,
+  "line": 3,
+  "here": [
+   0.139,
+   0.242
+  ],
+  "back": [
+   0.638,
+   0.588
+  ],
+  "seg": [
+   [
+    0.638,
+    0.588
+   ],
+   [
+    0.138,
+    0.588
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.5,
+  "earlier_stops": []
+ },
+ {
+  "t": 193.1,
+  "k": 3,
+  "line": 3,
+  "here": [
+   0.14,
+   0.242
+  ],
+  "back": [
+   0.638,
+   0.588
+  ],
+  "seg": [
+   [
+    0.638,
+    0.588
+   ],
+   [
+    0.138,
+    0.588
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.5,
+  "stop": {
+   "t": 205.968,
+   "hit": [
+    0.395,
+    0.505
+   ],
+   "detail": "line 3: lethal ahead at (0.395, 0.505), stops at (0.601, 0.592)"
+  },
+  "stop_cell_in_map_at_send": false,
+  "stop_cell_object_at_send": false,
+  "earlier_stops": []
+ },
+ {
+  "t": 205.9,
+  "k": 3,
+  "line": 3,
+  "here": [
+   0.601,
+   0.592
+  ],
+  "back": [
+   0.145,
+   0.588
+  ],
+  "seg": [
+   [
+    0.638,
+    0.588
+   ],
+   [
+    0.138,
+    0.588
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": false,
+  "lmap": true,
+  "seen_cells": 48,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.007,
+  "stop": {
+   "t": 205.968,
+   "hit": [
+    0.395,
+    0.505
+   ],
+   "detail": "line 3: lethal ahead at (0.395, 0.505), stops at (0.601, 0.592)"
+  },
+  "stop_cell_in_map_at_send": true,
+  "stop_cell_object_at_send": true,
+  "earlier_stops": []
+ },
+ {
+  "t": 247.2,
+  "k": 8,
+  "line": 8,
+  "here": [
+   1.206,
+   0.536
+  ],
+  "back": [
+   0.67,
+   0.537
+  ],
+  "seg": [
+   [
+    1.163,
+    0.537
+   ],
+   [
+    0.663,
+    0.537
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": false,
+  "lmap": true,
+  "seen_cells": 18,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.007,
+  "earlier_stops": []
+ },
+ {
+  "t": 254.7,
+  "k": 9,
+  "line": 9,
+  "here": [
+   0.701,
+   0.568
+  ],
+  "back": [
+   1.263,
+   0.238
+  ],
+  "seg": [
+   [
+    1.263,
+    0.238
+   ],
+   [
+    1.863,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.6,
+  "earlier_stops": []
+ },
+ {
+  "t": 263.2,
+  "k": 9,
+  "line": 9,
+  "here": [
+   0.7,
+   0.585
+  ],
+  "back": [
+   1.263,
+   0.238
+  ],
+  "seg": [
+   [
+    1.263,
+    0.238
+   ],
+   [
+    1.863,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.6,
+  "earlier_stops": []
+ },
+ {
+  "t": 264.4,
+  "k": 9,
+  "line": 9,
+  "here": [
+   0.722,
+   0.579
+  ],
+  "back": [
+   1.263,
+   0.238
+  ],
+  "seg": [
+   [
+    1.263,
+    0.238
+   ],
+   [
+    1.863,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.6,
+  "earlier_stops": []
+ },
+ {
+  "t": 264.6,
+  "k": 9,
+  "line": 9,
+  "here": [
+   0.716,
+   0.577
+  ],
+  "back": [
+   1.263,
+   0.238
+  ],
+  "seg": [
+   [
+    1.263,
+    0.238
+   ],
+   [
+    1.863,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.6,
+  "earlier_stops": []
+ },
+ {
+  "t": 264.8,
+  "k": 9,
+  "line": 9,
+  "here": [
+   0.722,
+   0.576
+  ],
+  "back": [
+   1.263,
+   0.238
+  ],
+  "seg": [
+   [
+    1.263,
+    0.238
+   ],
+   [
+    1.863,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.6,
+  "earlier_stops": []
+ },
+ {
+  "t": 265.0,
+  "k": 9,
+  "line": 9,
+  "here": [
+   0.72,
+   0.575
+  ],
+  "back": [
+   1.263,
+   0.238
+  ],
+  "seg": [
+   [
+    1.263,
+    0.238
+   ],
+   [
+    1.863,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.6,
+  "earlier_stops": []
+ },
+ {
+  "t": 265.2,
+  "k": 9,
+  "line": 9,
+  "here": [
+   0.722,
+   0.578
+  ],
+  "back": [
+   1.263,
+   0.238
+  ],
+  "seg": [
+   [
+    1.263,
+    0.238
+   ],
+   [
+    1.863,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.6,
+  "earlier_stops": []
+ },
+ {
+  "t": 266.6,
+  "k": 9,
+  "line": 9,
+  "here": [
+   0.72,
+   0.603
+  ],
+  "back": [
+   1.263,
+   0.238
+  ],
+  "seg": [
+   [
+    1.263,
+    0.238
+   ],
+   [
+    1.863,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.6,
+  "earlier_stops": []
+ },
+ {
+  "t": 296.92,
+  "k": 13,
+  "line": 13,
+  "here": [
+   1.124,
+   0.138
+  ],
+  "back": [
+   1.062,
+   0.238
+  ],
+  "seg": [
+   [
+    0.663,
+    0.238
+   ],
+   [
+    1.263,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.2,
+  "earlier_stops": []
+ },
+ {
+  "t": 427.8,
+  "k": 14,
+  "line": 0,
+  "here": [
+   1.111,
+   0.469
+  ],
+  "back": [
+   0.247,
+   0.312
+  ],
+  "seg": [
+   [
+    0.247,
+    0.312
+   ],
+   [
+    0.384,
+    0.312
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 59,
+  "seen_hit": [
+   0.255,
+   0.395
+  ],
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.137,
+  "earlier_stops": [
+   [
+    25.76,
+    "line 0: lethal ahead at (0.255, 0.395), stops at (0.247, 0.314)"
+   ]
+  ]
+ },
+ {
+  "t": 452.91,
+  "k": 15,
+  "line": 1,
+  "here": [
+   0.28,
+   0.271
+  ],
+  "back": [
+   0.588,
+   0.413
+  ],
+  "seg": [
+   [
+    0.588,
+    0.413
+   ],
+   [
+    0.138,
+    0.413
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 84,
+  "seen_hit": [
+   0.395,
+   0.445
+  ],
+  "pre_hit": [
+   0.375,
+   0.415
+  ],
+  "first_hit": [
+   0.375,
+   0.415
+  ],
+  "line_left_m": 0.45,
+  "free_before_hit_m": 0.213,
+  "stop": {
+   "t": 459.516,
+   "hit": [
+    0.385,
+    0.405
+   ],
+   "detail": "line 1: lethal ahead at (0.385, 0.405), not sent from (0.564, 0.371)"
+  },
+  "stop_cell_in_map_at_send": true,
+  "stop_cell_object_at_send": true,
+  "earlier_stops": [
+   [
+    79.712,
+    "line 1: lethal ahead at (0.395, 0.415), stops at (0.577, 0.315)"
+   ]
+  ]
+ },
+ {
+  "t": 459.6,
+  "k": 16,
+  "line": 2,
+  "here": [
+   0.564,
+   0.371
+  ],
+  "back": [
+   0.138,
+   0.513
+  ],
+  "seg": [
+   [
+    0.138,
+    0.513
+   ],
+   [
+    0.5,
+    0.513
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 92,
+  "seen_hit": [
+   0.235,
+   0.495
+  ],
+  "pre_hit": [
+   0.275,
+   0.515
+  ],
+  "first_hit": [
+   0.275,
+   0.515
+  ],
+  "line_left_m": 0.362,
+  "free_before_hit_m": 0.137,
+  "stop": {
+   "t": 472.12,
+   "hit": [
+    0.235,
+    0.515
+   ],
+   "detail": "line 2: lethal ahead at (0.235, 0.515), not sent from (0.131, 0.553)"
+  },
+  "stop_cell_in_map_at_send": false,
+  "stop_cell_object_at_send": false,
+  "earlier_stops": []
+ },
+ {
+  "t": 472.4,
+  "k": 19,
+  "line": 12,
+  "here": [
+   0.131,
+   0.553
+  ],
+  "back": [
+   1.124,
+   0.138
+  ],
+  "seg": [
+   [
+    1.124,
+    0.138
+   ],
+   [
+    0.829,
+    0.138
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 15,
+  "seen_hit": [
+   0.925,
+   0.225
+  ],
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.295,
+  "stop": {
+   "t": 496.332,
+   "hit": [
+    0.905,
+    0.225
+   ],
+   "detail": "line 12: lethal ahead at (0.905, 0.225), stops at (1.060, 0.161)"
+  },
+  "stop_cell_in_map_at_send": false,
+  "stop_cell_object_at_send": false,
+  "earlier_stops": [
+   [
+    296.916,
+    "line 12: lethal ahead at (0.925, 0.225), stops at (1.124, 0.138)"
+   ]
+  ]
+ },
+ {
+  "t": 501.5,
+  "k": 0,
+  "line": 0,
+  "here": [
+   1.14,
+   0.439
+  ],
+  "back": [
+   0.484,
+   0.312
+  ],
+  "seg": [
+   [
+    0.484,
+    0.312
+   ],
+   [
+    0.588,
+    0.312
+   ]
+  ],
+  "retry": false,
+  "kept": [
+   [
+    0.245,
+    0.375
+   ]
+  ],
+  "transit": false,
+  "lmap": true,
+  "seen_cells": 96,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.103,
+  "stop": {
+   "t": 501.544,
+   "hit": [
+    0.935,
+    0.495
+   ],
+   "detail": "line 0: lethal ahead at (0.935, 0.495), stops at (1.140, 0.439)"
+  },
+  "stop_cell_in_map_at_send": true,
+  "stop_cell_object_at_send": true,
+  "earlier_stops": [
+   [
+    25.76,
+    "line 0: lethal ahead at (0.255, 0.395), stops at (0.247, 0.314)"
+   ]
+  ]
+ }
+]

@@ -1,0 +1,27 @@
+== run1: 청소 로봇 집으로 가는 동안 [(29.1, 53.0)]
+   37.7 pode3 LOCAL_YIELD wait                                     가장 가까운 pode2 중심 0.215 m (앞 3 s 최소 0.167), 청소 로봇 집행 예
+  133.4 pode3 CLEAN_YIELD goes for pode1 to (0.488, 0.588): pode1  가장 가까운 pode1 중심 0.291 m (앞 3 s 최소 0.291), 청소 로봇 집행 아니오
+  149.8 pode3 CLEAN_YIELD stops for pode2: pode2 closes in (0.29 m 가장 가까운 pode2 중심 0.295 m (앞 3 s 최소 0.295), 청소 로봇 집행 아니오
+  155.8 pode1 LOCAL_YIELD wait                                     가장 가까운 pode2 중심 0.410 m (앞 3 s 최소 0.410), 청소 로봇 집행 아니오
+  489.9 pode3 LOCAL_YIELD wait                                     가장 가까운 pode2 중심 0.183 m (앞 3 s 최소 0.163), 청소 로봇 집행 아니오
+  496.4 pode3 LOCAL_YIELD wait                                     가장 가까운 pode1 중심 0.302 m (앞 3 s 최소 0.166), 청소 로봇 집행 아니오
+== box3_1: 청소 로봇 집으로 가는 동안 [(28.6, 50.2), (192.8, 219.8)]
+   44.2 pode2 LOCAL_YIELD wait                                     가장 가까운 pode3 중심 0.389 m (앞 3 s 최소 0.351), 청소 로봇 집행 예
+  116.0 pode2 LOCAL_YIELD wait                                     가장 가까운 pode3 중심 0.382 m (앞 3 s 최소 0.333), 청소 로봇 집행 아니오
+  117.1 pode2 LOCAL_YIELD wait                                     가장 가까운 pode3 중심 0.425 m (앞 3 s 최소 0.341), 청소 로봇 집행 아니오
+  128.1 pode3 CLEAN_YIELD stops for pode1: pode1 closes in (0.28 m 가장 가까운 pode1 중심 0.285 m (앞 3 s 최소 0.285), 청소 로봇 집행 아니오
+  138.9 pode3 CLEAN_YIELD stops for pode2: pode2 closes in (0.29 m 가장 가까운 pode2 중심 0.286 m (앞 3 s 최소 0.286), 청소 로봇 집행 아니오
+  200.3 pode3 LOCAL_YIELD wait                                     가장 가까운 pode2 중심 0.135 m (앞 3 s 최소 0.113), 청소 로봇 집행 예
+  203.6 pode2 LOCAL_YIELD wait                                     가장 가까운 pode3 중심 0.318 m (앞 3 s 최소 0.144), 청소 로봇 집행 예
+  520.1 pode3 LOCAL_YIELD wait                                     가장 가까운 pode1 중심 0.216 m (앞 3 s 최소 0.212), 청소 로봇 집행 아니오
+  525.7 pode3 LOCAL_YIELD wait                                     가장 가까운 pode1 중심 0.297 m (앞 3 s 최소 0.148), 청소 로봇 집행 아니오
+  746.3 pode3 LOCAL_YIELD wait                                     가장 가까운 pode2 중심 0.619 m (앞 3 s 최소 0.611), 청소 로봇 집행 아니오
+== box3_2: 청소 로봇 집으로 가는 동안 [(90.0, 109.6)]
+   55.6 pode3 CLEAN_YIELD goes for pode1 to (0.188, 0.562): pode1  가장 가까운 pode1 중심 0.289 m (앞 3 s 최소 0.289), 청소 로봇 집행 아니오
+   87.4 pode1 LOCAL_YIELD wait                                     가장 가까운 pode3 중심 0.422 m (앞 3 s 최소 0.356), 청소 로봇 집행 아니오
+  132.3 pode3 CLEAN_YIELD stops for pode1: pode1 closes in (0.28 m 가장 가까운 pode1 중심 0.284 m (앞 3 s 최소 0.284), 청소 로봇 집행 아니오
+== box3_3: 청소 로봇 집으로 가는 동안 [(26.5, 55.7), (109.8, 138.1), (154.9, 175.5)]
+   51.3 pode2 LOCAL_YIELD wait                                     가장 가까운 pode3 중심 0.342 m (앞 3 s 최소 0.322), 청소 로봇 집행 예
+  217.5 pode3 CLEAN_YIELD backs up for pode1 to (0.130, 0.598): po 가장 가까운 pode1 중심 0.287 m (앞 3 s 최소 0.287), 청소 로봇 집행 아니오
+  230.5 pode3 CLEAN_YIELD stops for pode2: pode2 closes in (0.28 m 가장 가까운 pode2 중심 0.284 m (앞 3 s 최소 0.284), 청소 로봇 집행 아니오
+  264.3 pode3 CLEAN_YIELD stops for pode2: pode2 closes in (0.29 m 가장 가까운 pode2 중심 0.292 m (앞 3 s 최소 0.292), 청소 로봇 집행 아니오

@@ -1,0 +1,36 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+== /home/pjw/gz_runs/real1217_1218/run1/fleet_record.jsonl
+  기록: 'closes in' 멈춤 5번(그 차례에 상대 새 자세 4), 바로 다음 차례에 다시 보냄 3번(그 차례에 상대 새 자세 없음 2), 1 s 안 2번 넘는 되풀이 1번
+    149.8 ~ 150.5 s, pode2, 3번
+  그대로: 'closes in' 멈춤 5번(그 차례에 상대 새 자세 4), 바로 다음 차례에 다시 보냄 3번(그 차례에 상대 새 자세 없음 2), 1 s 안 2번 넘는 되풀이 1번
+    149.8 ~ 150.5 s, pode2, 3번
+  새 자세만: 'closes in' 멈춤 2번(그 차례에 상대 새 자세 1), 바로 다음 차례에 다시 보냄 0번(그 차례에 상대 새 자세 없음 0), 1 s 안 2번 넘는 되풀이 0번
+== /home/pjw/gz_runs/real1217_1218/box3_1/fleet_record.jsonl
+  기록: 'closes in' 멈춤 6번(그 차례에 상대 새 자세 6), 바로 다음 차례에 다시 보냄 6번(그 차례에 상대 새 자세 없음 6), 1 s 안 2번 넘는 되풀이 2번
+    128.1 ~ 128.7 s, pode1, 4번
+    138.9 ~ 139.1 s, pode2, 2번
+  그대로: 'closes in' 멈춤 6번(그 차례에 상대 새 자세 6), 바로 다음 차례에 다시 보냄 6번(그 차례에 상대 새 자세 없음 6), 1 s 안 2번 넘는 되풀이 2번
+    128.1 ~ 128.7 s, pode1, 4번
+    138.9 ~ 139.1 s, pode2, 2번
+  새 자세만: 'closes in' 멈춤 2번(그 차례에 상대 새 자세 1), 바로 다음 차례에 다시 보냄 0번(그 차례에 상대 새 자세 없음 0), 1 s 안 2번 넘는 되풀이 0번
+== /home/pjw/gz_runs/real1217_1218/box3_2/fleet_record.jsonl
+  기록: 'closes in' 멈춤 5번(그 차례에 상대 새 자세 4), 바로 다음 차례에 다시 보냄 4번(그 차례에 상대 새 자세 없음 4), 1 s 안 2번 넘는 되풀이 1번
+    132.3 ~ 132.9 s, pode1, 4번
+  그대로: 'closes in' 멈춤 5번(그 차례에 상대 새 자세 4), 바로 다음 차례에 다시 보냄 4번(그 차례에 상대 새 자세 없음 4), 1 s 안 2번 넘는 되풀이 1번
+    132.3 ~ 132.9 s, pode1, 4번
+  새 자세만: 'closes in' 멈춤 4번(그 차례에 상대 새 자세 2), 바로 다음 차례에 다시 보냄 0번(그 차례에 상대 새 자세 없음 0), 1 s 안 2번 넘는 되풀이 0번
+== /home/pjw/gz_runs/real1217_1218/box3_3/fleet_record.jsonl
+  기록: 'closes in' 멈춤 11번(그 차례에 상대 새 자세 9), 바로 다음 차례에 다시 보냄 9번(그 차례에 상대 새 자세 없음 9), 1 s 안 2번 넘는 되풀이 2번
+    230.5 ~ 231.1 s, pode2, 4번
+    264.3 ~ 265.1 s, pode2, 5번
+  그대로: 'closes in' 멈춤 11번(그 차례에 상대 새 자세 9), 바로 다음 차례에 다시 보냄 9번(그 차례에 상대 새 자세 없음 9), 1 s 안 2번 넘는 되풀이 2번
+    230.5 ~ 231.1 s, pode2, 4번
+    264.3 ~ 265.1 s, pode2, 5번
+  새 자세만: 'closes in' 멈춤 3번(그 차례에 상대 새 자세 2), 바로 다음 차례에 다시 보냄 0번(그 차례에 상대 새 자세 없음 0), 1 s 안 2번 넘는 되풀이 0번

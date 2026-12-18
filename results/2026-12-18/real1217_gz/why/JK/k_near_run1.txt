@@ -1,0 +1,123 @@
+23.0 pode1.pode_fsm: goal ended: SUPERSEDED
+23.0 fleet_manager: ORDER_UPDATED pode1-2 update 1: base to Q1
+24.7 fleet_manager: ORDER_UPDATED pode1-2 update 2: base to W_F
+24.7 pode1.pode_fsm: goal ended: SUPERSEDED
+24.8 pode1.controller_server: Cancellation was successful. Stopping the robot.
+24.8 pode1.controller_server: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+24.8 pode1.bt_navigator: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+24.8 pode1.bt_navigator: Goal canceled
+24.8 pode1.controller_server: Optimizer reset
+24.8 pode1.controller_server: Optimizer reset
+24.9 pode1.controller_server: Received a goal, begin computing control effort.
+24.9 fleet_manager: SEGMENT_DONE pode1-2 seq 2 (nav_goal) to Q2
+28.6 fleet_manager: SEGMENT_DONE pode1-2 seq 3 (follow_path) to Q1
+29.7 pode1.global_costmap.global_costmap: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+32.4 pode1.global_costmap.global_costmap: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+35.2 pode1.global_costmap.global_costmap: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+36.2 pode1.controller_server: Reached the goal!
+36.2 pode1.controller_server: Optimizer reset
+36.2 pode1.controller_server: Optimizer reset
+36.4 fleet_manager: SEGMENT_DONE pode1-2 seq 4 (follow_path) to W_F
+38.0 pode1.global_costmap.global_costmap: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+  22.0 {"in": "on_move_feedback", "args": ["pode1", 2, 1, false, "", 0.48414215445518494]}
+  22.2 {"in": "on_move_feedback", "args": ["pode1", 2, 1, false, "", 0.45914217829704285]}
+  22.4 {"in": "on_move_feedback", "args": ["pode1", 2, 1, false, "", 0.434142142534256]}
+  22.6 {"in": "on_move_feedback", "args": ["pode1", 2, 1, false, "", 0.4438045918941498]}
+  22.8 {"in": "on_move_feedback", "args": ["pode1", 2, 1, false, "", 0.3891421854496002]}
+  23.0 {"in": "on_move_feedback", "args": ["pode1", 2, 1, false, "", 0.37414219975471497]}
+  23.1 {"in": "on_move_plan", "args": ["pode1", "pode1-2", 2, [[0.6399999856948853, 0.19999998807907104], [0.7112427949905396, 0.1337025761604309], [0.8317615985870361, 0.10348426550626755], [1.0015146732330322, 0.10984378308057785], [1.1276825666427612, 0.165
+  23.2 {"in": "on_move_feedback", "args": ["pode1", 2, 1, false, "", 0.35414212942123413]}
+  23.2 {"out": "EventOut", "level": "INFO", "code": "ZONE_GRANTED", "detail": "HALL to Q1", "robot": "pode1", "trip_id": ""}
+  23.2 {"out": "MoveOrderCmd", "robot": "pode1", "goal_id": 3, "order_id": "pode1-2", "update_id": 1, "stitch_node": "Q2", "base": [{"seq_id": 3, "mode": "follow_path", "end_node": "Q1", "zones": ["HALL"], "path": [[1.66, 0.15, 0.0], [1.67, 0.15, 0.08790844198
+  23.2 {"out": "EventOut", "level": "INFO", "code": "ORDER_UPDATED", "detail": "pode1-2 update 1: base to Q1", "robot": "pode1", "trip_id": ""}
+  23.3 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.3391421139240265]}
+  23.3 {"in": "on_move_result", "args": ["pode1", 2, false, "SUPERSEDED", 1]}
+  23.5 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.314142107963562]}
+  23.7 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.2941421568393707]}
+  23.8 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.27414217591285706]}
+  24.0 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.254142165184021]}
+  24.2 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.2191420942544937]}
+  24.4 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.1941422075033188]}
+  24.6 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.17414216697216034]}
+  24.8 {"in": "on_move_feedback", "args": ["pode1", 3, 1, false, "", 0.14914217591285706]}
+  24.8 {"out": "EventOut", "level": "INFO", "code": "ZONE_GRANTED", "detail": "HALL+WORK_DOCK to W", "robot": "pode1", "trip_id": ""}
+  24.8 {"out": "MoveOrderCmd", "robot": "pode1", "goal_id": 4, "order_id": "pode1-2", "update_id": 2, "stitch_node": "Q1", "base": [{"seq_id": 4, "mode": "follow_path", "end_node": "W_F", "zones": ["HALL", "WORK_DOCK"], "path": [[1.8291, 0.26, 1.48670935692148
+  24.8 {"out": "EventOut", "level": "INFO", "code": "ORDER_UPDATED", "detail": "pode1-2 update 2: base to W_F", "robot": "pode1", "trip_id": ""}
+  24.9 {"in": "on_move_feedback", "args": ["pode1", 4, 1, false, "", 0.1341421753168106]}
+  24.9 {"in": "on_move_result", "args": ["pode1", 3, false, "SUPERSEDED", 1]}
+  25.0 {"in": "on_move_plan", "args": ["pode1", "pode1-2", 2, []]}
+  25.1 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.422387957572937]}
+  25.1 {"out": "EventOut", "level": "INFO", "code": "SEGMENT_DONE", "detail": "pode1-2 seq 2 (nav_goal) to Q2", "robot": "pode1", "trip_id": ""}
+  25.4 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.422387957572937]}
+  25.5 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.422387957572937]}
+  25.6 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.422387957572937]}
+  25.8 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.422387957572937]}
+  26.0 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.422387957572937]}
+  26.2 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.40577155351638794]}
+  26.4 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.38575953245162964]}
+  26.6 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.3735012710094452]}
+  26.7 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.3579341173171997]}
+  26.9 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.3403821289539337]}
+  27.1 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.3243814706802368]}
+  27.4 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.3069632947444916]}
+  27.6 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.28507643938064575]}
+  27.8 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.2729134261608124]}
+  28.0 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.26132190227508545]}
+  28.2 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.24147920310497284]}
+  28.4 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.2268347293138504]}
+  28.6 {"in": "on_move_feedback", "args": ["pode1", 4, 2, false, "", 0.21252185106277466]}
+  28.8 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.1924431324005127]}
+  28.8 {"out": "EventOut", "level": "INFO", "code": "SEGMENT_DONE", "detail": "pode1-2 seq 3 (follow_path) to Q1", "robot": "pode1", "trip_id": ""}
+  29.0 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.17882521450519562]}
+  29.9 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.16388311982154846]}
+  30.0 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.14448367059230804]}
+  30.0 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.12584136426448822]}
+  30.0 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.10347125679254532]}
+  30.0 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.08141075074672699]}
+  30.2 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.057736705988645554]}
+  30.4 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04432542994618416]}
+  30.6 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.03880402818322182]}
+  30.8 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.03880402818322182]}
+  30.9 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.03880402818322182]}
+  31.1 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.03880402818322182]}
+  31.3 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04237302765250206]}
+  31.5 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04237302765250206]}
+  31.7 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04237302765250206]}
+  31.9 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.041844747960567474]}
+  32.1 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.041507937014102936]}
+  32.3 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04857355356216431]}
+  32.5 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.049221187829971313]}
+  32.7 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.05051031708717346]}
+  32.9 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04697202146053314]}
+  33.1 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.05054408684372902]}
+  33.2 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04848251864314079]}
+  33.4 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.048820849508047104]}
+  33.6 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04939049482345581]}
+  33.8 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04707247391343117]}
+  34.0 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04707247391343117]}
+  34.2 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04632723331451416]}
+  34.4 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.044369302690029144]}
+  34.6 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04295378550887108]}
+  34.8 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.0436144694685936]}
+  35.0 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04339461773633957]}
+  35.2 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04141567647457123]}
+  35.4 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.043034862726926804]}
+  35.6 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.043674588203430176]}
+  35.8 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.043674588203430176]}
+  36.0 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.043674588203430176]}
+  36.2 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.043674588203430176]}
+  36.4 {"in": "on_move_feedback", "args": ["pode1", 4, 3, false, "", 0.04083622246980667]}
+  36.6 {"in": "on_move_result", "args": ["pode1", 4, true, "", 4]}
+  36.7 {"out": "EventOut", "level": "INFO", "code": "SEGMENT_DONE", "detail": "pode1-2 seq 4 (follow_path) to W_F", "robot": "pode1", "trip_id": ""}
+  36.7 {"out": "EventOut", "level": "INFO", "code": "DOCK_FRONT", "detail": "faces the marker at W_F, docks into W", "robot": "pode1", "trip_id": ""}
+  36.7 {"out": "DockCmd", "robot": "pode1", "goal_id": 7, "dock_id": "WORK"}
+  36.7 {"in": "on_dock_feedback", "args": ["pode1", 7, "APPROACH"]}
+  38.2 {"in": "on_dock_feedback", "args": ["pode1", 7, "ALIGN"]}
+  39.8 {"in": "on_dock_feedback", "args": ["pode1", 7, "DONE"]}
+  39.8 {"in": "on_dock_result", "args": ["pode1", 7, true, -5.5338454246521, -6.819029331207275, 0.0]}
+  39.8 {"inside": "ArmFillCmd", "robot": "pode1", "station_id": "WORK", "order_id": "R-001", "items": {"A": 1, "C": 1}}
+  39.8 {"out": "EventOut", "level": "INFO", "code": "DOCKED", "detail": "at WORK: x -5.5 cm, y -6.8 cm, yaw 0.0 deg", "robot": "pode1", "trip_id": ""}
+  39.8 {"out": "EventOut", "level": "INFO", "code": "ORDER_BOUND", "detail": "R-001", "robot": "pode1", "trip_id": ""}
+  39.8 {"out": "ReportTripCmd", "trip_id": "R-001", "robot": "pode1", "status": "ASSIGNED", "placed": {}, "missing": {}, "reason": ""}
+  39.8 {"out": "ReportTripCmd", "trip_id": "R-001", "robot": "pode1", "status": "FILLING", "placed": {}, "missing": {}, "reason": ""}
+  39.8 {"out": "FillCmd", "goal_id": 9, "robot": "pode1", "station_id": "WORK", "order_id": "R-001", "items": {"A": 1, "C": 1}}

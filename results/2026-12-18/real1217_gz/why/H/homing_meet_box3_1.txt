@@ -1,0 +1,2 @@
+194.29 s pode3 homing, escape_from=pode2: stands in pode2's way | 중심 거리 pode1 1.195, pode2 0.487
+기록의 청소 로봇 사건: 192.83 CLEAN_HOME goes home to P-1: cannot yield to pode2: no place out of its

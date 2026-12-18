@@ -1,0 +1,621 @@
+[
+ {
+  "t": 24.5,
+  "k": 0,
+  "line": 0,
+  "here": [
+   0.127,
+   0.243
+  ],
+  "back": [
+   0.535,
+   0.312
+  ],
+  "seg": [
+   [
+    0.138,
+    0.312
+   ],
+   [
+    0.588,
+    0.312
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": false,
+  "lmap": true,
+  "seen_cells": 33,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.053,
+  "stop": {
+   "t": 24.504,
+   "hit": [
+    0.285,
+    0.395
+   ],
+   "detail": "line 0: lethal ahead at (0.285, 0.395), not sent from (0.127, 0.243)"
+  },
+  "stop_cell_in_map_at_send": true,
+  "stop_cell_object_at_send": true,
+  "earlier_stops": []
+ },
+ {
+  "t": 62.8,
+  "k": 0,
+  "line": 0,
+  "here": [
+   0.144,
+   0.239
+  ],
+  "back": [
+   0.515,
+   0.312
+  ],
+  "seg": [
+   [
+    0.138,
+    0.312
+   ],
+   [
+    0.588,
+    0.312
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": false,
+  "lmap": true,
+  "seen_cells": 60,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.073,
+  "earlier_stops": [
+   [
+    24.504,
+    "line 0: lethal ahead at (0.285, 0.395), not sent from (0.127, 0.243)"
+   ]
+  ]
+ },
+ {
+  "t": 91.6,
+  "k": 2,
+  "line": 2,
+  "here": [
+   0.596,
+   0.294
+  ],
+  "back": [
+   0.138,
+   0.513
+  ],
+  "seg": [
+   [
+    0.138,
+    0.513
+   ],
+   [
+    0.638,
+    0.513
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": [
+   0.265,
+   0.465
+  ],
+  "first_hit": [
+   0.265,
+   0.465
+  ],
+  "line_left_m": 0.5,
+  "free_before_hit_m": 0.127,
+  "earlier_stops": []
+ },
+ {
+  "t": 102.4,
+  "k": 2,
+  "line": 2,
+  "here": [
+   0.506,
+   0.625
+  ],
+  "back": [
+   0.562,
+   0.513
+  ],
+  "seg": [
+   [
+    0.138,
+    0.513
+   ],
+   [
+    0.638,
+    0.513
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.075,
+  "earlier_stops": []
+ },
+ {
+  "t": 186.5,
+  "k": 12,
+  "line": 12,
+  "here": [
+   1.177,
+   0.171
+  ],
+  "back": [
+   0.79,
+   0.138
+  ],
+  "seg": [
+   [
+    1.288,
+    0.138
+   ],
+   [
+    0.688,
+    0.138
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": false,
+  "lmap": true,
+  "seen_cells": 14,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.102,
+  "stop": {
+   "t": 186.568,
+   "hit": [
+    0.965,
+    0.215
+   ],
+   "detail": "line 12: lethal ahead at (0.965, 0.215), stops at (1.177, 0.171)"
+  },
+  "stop_cell_in_map_at_send": true,
+  "stop_cell_object_at_send": true,
+  "earlier_stops": []
+ },
+ {
+  "t": 237.3,
+  "k": 12,
+  "line": 12,
+  "here": [
+   0.131,
+   0.241
+  ],
+  "back": [
+   0.69,
+   0.138
+  ],
+  "seg": [
+   [
+    0.79,
+    0.138
+   ],
+   [
+    0.688,
+    0.138
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 36,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.002,
+  "earlier_stops": [
+   [
+    186.568,
+    "line 12: lethal ahead at (0.965, 0.215), stops at (1.177, 0.171)"
+   ]
+  ]
+ },
+ {
+  "t": 255.2,
+  "k": 10,
+  "line": 10,
+  "here": [
+   0.656,
+   0.166
+  ],
+  "back": [
+   1.863,
+   0.288
+  ],
+  "seg": [
+   [
+    1.863,
+    0.288
+   ],
+   [
+    1.663,
+    0.288
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.2,
+  "earlier_stops": []
+ },
+ {
+  "t": 282.2,
+  "k": 13,
+  "line": 13,
+  "here": [
+   1.341,
+   0.138
+  ],
+  "back": [
+   1.088,
+   0.238
+  ],
+  "seg": [
+   [
+    0.663,
+    0.238
+   ],
+   [
+    1.263,
+    0.238
+   ]
+  ],
+  "retry": false,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 0,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.175,
+  "earlier_stops": []
+ },
+ {
+  "t": 425.3,
+  "k": 14,
+  "line": 0,
+  "here": [
+   1.007,
+   0.573
+  ],
+  "back": [
+   0.144,
+   0.312
+  ],
+  "seg": [
+   [
+    0.144,
+    0.312
+   ],
+   [
+    0.457,
+    0.312
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 81,
+  "seen_hit": [
+   0.275,
+   0.375
+  ],
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.313,
+  "stop": {
+   "t": 438.208,
+   "hit": [
+    0.285,
+    0.395
+   ],
+   "detail": "line 0: lethal ahead at (0.285, 0.395), not sent from (0.139, 0.355)"
+  },
+  "stop_cell_in_map_at_send": false,
+  "stop_cell_object_at_send": false,
+  "earlier_stops": [
+   [
+    24.504,
+    "line 0: lethal ahead at (0.285, 0.395), not sent from (0.127, 0.243)"
+   ],
+   [
+    62.8,
+    "line 0: lethal ahead at (0.265, 0.385), not sent from (0.144, 0.239)"
+   ]
+  ]
+ },
+ {
+  "t": 438.3,
+  "k": 15,
+  "line": 1,
+  "here": [
+   0.139,
+   0.355
+  ],
+  "back": [
+   0.588,
+   0.413
+  ],
+  "seg": [
+   [
+    0.588,
+    0.413
+   ],
+   [
+    0.138,
+    0.413
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 92,
+  "seen_hit": [
+   0.435,
+   0.385
+  ],
+  "pre_hit": [
+   0.435,
+   0.445
+  ],
+  "first_hit": [
+   0.435,
+   0.445
+  ],
+  "line_left_m": 0.45,
+  "free_before_hit_m": 0.153,
+  "stop": {
+   "t": 449.404,
+   "hit": [
+    0.415,
+    0.415
+   ],
+   "detail": "line 1: lethal ahead at (0.415, 0.415), not sent from (0.558, 0.383)"
+  },
+  "stop_cell_in_map_at_send": false,
+  "stop_cell_object_at_send": false,
+  "earlier_stops": [
+   [
+    74.248,
+    "line 1: lethal ahead at (0.435, 0.415), stops at (0.584, 0.285)"
+   ]
+  ]
+ },
+ {
+  "t": 449.51,
+  "k": 16,
+  "line": 2,
+  "here": [
+   0.558,
+   0.383
+  ],
+  "back": [
+   0.138,
+   0.513
+  ],
+  "seg": [
+   [
+    0.138,
+    0.513
+   ],
+   [
+    0.5,
+    0.513
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 107,
+  "seen_hit": [
+   0.285,
+   0.495
+  ],
+  "pre_hit": [
+   0.265,
+   0.465
+  ],
+  "first_hit": [
+   0.265,
+   0.465
+  ],
+  "line_left_m": 0.362,
+  "free_before_hit_m": 0.127,
+  "stop": {
+   "t": 461.328,
+   "hit": [
+    0.265,
+    0.505
+   ],
+   "detail": "line 2: lethal ahead at (0.265, 0.505), not sent from (0.140, 0.543)"
+  },
+  "stop_cell_in_map_at_send": false,
+  "stop_cell_object_at_send": false,
+  "earlier_stops": []
+ },
+ {
+  "t": 461.4,
+  "k": 17,
+  "line": 8,
+  "here": [
+   0.142,
+   0.541
+  ],
+  "back": [
+   1.163,
+   0.537
+  ],
+  "seg": [
+   [
+    1.163,
+    0.537
+   ],
+   [
+    0.663,
+    0.537
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 40,
+  "seen_hit": [
+   0.905,
+   0.505
+  ],
+  "pre_hit": [
+   0.885,
+   0.515
+  ],
+  "first_hit": [
+   0.885,
+   0.515
+  ],
+  "line_left_m": 0.5,
+  "free_before_hit_m": 0.278,
+  "stop": {
+   "t": 476.412,
+   "hit": [
+    0.905,
+    0.525
+   ],
+   "detail": "line 8: lethal ahead at (0.905, 0.525), stops at (1.104, 0.509)"
+  },
+  "stop_cell_in_map_at_send": false,
+  "stop_cell_object_at_send": false,
+  "earlier_stops": [
+   [
+    143.312,
+    "line 8: lethal ahead at (0.905, 0.515), stops at (1.180, 0.537)"
+   ]
+  ]
+ },
+ {
+  "t": 481.94,
+  "k": 20,
+  "line": 13,
+  "here": [
+   1.116,
+   0.245
+  ],
+  "back": [
+   0.778,
+   0.238
+  ],
+  "seg": [
+   [
+    0.778,
+    0.238
+   ],
+   [
+    1.05,
+    0.238
+   ]
+  ],
+  "retry": true,
+  "kept": [],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 36,
+  "seen_hit": [
+   0.845,
+   0.225
+  ],
+  "pre_hit": [
+   0.935,
+   0.245
+  ],
+  "first_hit": [
+   0.935,
+   0.245
+  ],
+  "line_left_m": 0.272,
+  "free_before_hit_m": 0.157,
+  "earlier_stops": []
+ },
+ {
+  "t": 539.8,
+  "k": 0,
+  "line": 0,
+  "here": [
+   0.132,
+   0.237
+  ],
+  "back": [
+   0.532,
+   0.312
+  ],
+  "seg": [
+   [
+    0.532,
+    0.312
+   ],
+   [
+    0.588,
+    0.312
+   ]
+  ],
+  "retry": false,
+  "kept": [
+   [
+    0.285,
+    0.395
+   ]
+  ],
+  "transit": true,
+  "lmap": true,
+  "seen_cells": 81,
+  "seen_hit": null,
+  "pre_hit": null,
+  "first_hit": null,
+  "line_left_m": 0.056,
+  "earlier_stops": [
+   [
+    24.504,
+    "line 0: lethal ahead at (0.285, 0.395), not sent from (0.127, 0.243)"
+   ],
+   [
+    62.8,
+    "line 0: lethal ahead at (0.265, 0.385), not sent from (0.144, 0.239)"
+   ],
+   [
+    438.208,
+    "line 0: lethal ahead at (0.285, 0.395), not sent from (0.139, 0.355)"
+   ]
+  ]
+ }
+]

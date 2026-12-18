@@ -1,0 +1,52 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+539.00 STATE pode1 ('PARKED', 'P-2', 0.42, 0.1, (True, False, False)) pose=(0.418,0.105)
+539.00 STATE pode2 ('PARKED', 'P-3', 0.63, 0.1, (True, False, False)) pose=(0.628,0.096)
+539.00 STATE pode3 ('CLEANING', 'P-1', 0.14, 0.21, ('out', 2, False, 'pode2', 14)) pose=(0.137,0.214)
+539.10 STATE pode3 ('CLEANING', 'P-1', 0.14, 0.23, ('out', 2, False, 'pode2', 14)) pose=(0.137,0.231)
+539.30 STATE pode3 ('CLEANING', 'P-1', 0.13, 0.24, ('out', 2, False, 'pode2', 14)) pose=(0.135,0.242)
+539.80 STATE pode3 ('CLEANING', 'P-1', 0.13, 0.24, ('lines', 2, False, 'pode2', 14)) pose=(0.132,0.237)
+539.80 conflict leg=clean_line_0:0 p0=(0.532,0.312) p1=(0.588, 0.312) n=2 nodes=['E-2', 'E-3'] ahead=n -> '' | pode1@(0.418,0.105) gap_leg=0.237 gap_leg0=0.237 gap_rest=0.268 ; pode2@(0.628,0.096) gap_leg=0.220 gap_leg0=0.237 gap_rest=0.220
+539.80 conflict leg=clean_detour_0:0 p0=(0.132,0.237) p1=(0.138, 0.288) n=13 nodes=['O_IN', 'O_OUT', 'E-1', 'E-2', 'E-3', 'P-1'] ahead=n -> '' | pode1@(0.418,0.105) gap_leg=0.237 gap_leg0=0.315 gap_rest=0.237 ; pode2@(0.628,0.096) gap_leg=0.235 gap_leg0=0.516 gap_rest=0.235
+539.80 STATE pode3 ('CLEANING', 'P-1', 0.13, 0.24, ('lines', 2, False, 'pode2', 13)) pose=(0.132,0.237)
+539.80 [rec] CLEAN_AVOID_REMEMBER line 0 (0.144, 0.312)-(0.532, 0.312), 0.39 m: skips the remembered part in lap 2
+539.80 [rec] CLEAN_AVOID_REMEMBER line 1 (0.558, 0.413)-(0.138, 0.413), 0.42 m: skips the remembered part in lap 2
+539.80 [rec] CLEAN_AVOID_REMEMBER line 2 (0.140, 0.513)-(0.550, 0.513), 0.41 m: skips the remembered part in lap 2
+539.80 [rec] CLEAN_AVOID_REMEMBER line 8 (1.104, 0.537)-(0.663, 0.537), 0.44 m: skips the remembered part in lap 2
+539.80 [rec] CLEAN_AVOID_REMEMBER line 12 (1.064, 0.138)-(0.689, 0.138), 0.38 m: skips the remembered part in lap 2
+539.80 [rec] CLEAN_AVOID_REMEMBER line 13 (0.678, 0.238)-(1.103, 0.238), 0.43 m: skips the remembered part in lap 2
+539.80 [rec] CLEAN_AVOID_AROUND line 0: something is on the way to its start, goes to (0.532, 0.312) by a Nav2 goal
+539.80 [rec] CLEAN_SENT detour 0 to clean_detour_0, holds ['O_IN', 'O_OUT', 'E-1', 'E-2', 'E-3', 'P-1']
+540.54 STATE pode3 ('CLEANING', 'P-1', 0.13, 0.23, ('lines', 2, False, 'pode2', 13)) pose=(0.130,0.235)
+541.30 STATE pode3 ('CLEANING', 'P-1', 0.14, 0.24, ('lines', 2, False, 'pode2', 13)) pose=(0.142,0.239)
+541.50 STATE pode3 ('CLEANING', 'P-1', 0.16, 0.24, ('lines', 2, False, 'pode2', 13)) pose=(0.164,0.242)
+541.70 STATE pode3 ('CLEANING', 'P-1', 0.19, 0.24, ('lines', 2, False, 'pode2', 13)) pose=(0.186,0.241)
+541.90 STATE pode3 ('CLEANING', 'P-1', 0.21, 0.24, ('lines', 2, False, 'pode2', 13)) pose=(0.210,0.243)
+542.10 STATE pode3 ('CLEANING', 'P-1', 0.23, 0.25, ('lines', 2, False, 'pode2', 13)) pose=(0.235,0.246)
+542.31 STATE pode3 ('CLEANING', 'P-1', 0.26, 0.25, ('lines', 2, False, 'pode2', 13)) pose=(0.260,0.251)
+542.52 STATE pode3 ('CLEANING', 'P-1', 0.28, 0.25, ('lines', 2, False, 'pode2', 13)) pose=(0.284,0.254)
+542.70 STATE pode3 ('CLEANING', 'P-1', 0.31, 0.26, ('lines', 2, False, 'pode2', 13)) pose=(0.307,0.257)
+542.90 STATE pode3 ('CLEANING', 'P-1', 0.33, 0.26, ('lines', 2, False, 'pode2', 13)) pose=(0.331,0.260)
+543.10 STATE pode3 ('CLEANING', 'P-1', 0.36, 0.26, ('lines', 2, False, 'pode2', 13)) pose=(0.355,0.262)
+543.30 STATE pode3 ('CLEANING', 'P-1', 0.38, 0.26, ('lines', 2, False, 'pode2', 13)) pose=(0.379,0.264)
+543.50 STATE pode3 ('CLEANING', 'P-1', 0.4, 0.27, ('lines', 2, False, 'pode2', 13)) pose=(0.403,0.267)
+543.70 STATE pode3 ('CLEANING', 'P-1', 0.42, 0.27, ('lines', 2, False, 'pode2', 13)) pose=(0.424,0.268)
+543.90 STATE pode3 ('CLEANING', 'P-1', 0.45, 0.27, ('lines', 2, False, 'pode2', 13)) pose=(0.447,0.273)
+544.10 STATE pode3 ('CLEANING', 'P-1', 0.46, 0.28, ('lines', 2, False, 'pode2', 13)) pose=(0.464,0.279)
+544.30 STATE pode3 ('CLEANING', 'P-1', 0.48, 0.29, ('lines', 2, False, 'pode2', 13)) pose=(0.479,0.285)
+544.54 STATE pode3 ('CLEANING', 'P-1', 0.49, 0.29, ('lines', 2, False, 'pode2', 13)) pose=(0.492,0.293)
+544.90 STATE pode3 ('CLEANING', 'P-1', 0.5, 0.29, ('lines', 2, False, 'pode2', 13)) pose=(0.501,0.287)
+545.51 STATE pode3 ('CLEANING', 'P-1', 0.51, 0.29, ('lines', 2, False, 'pode2', 13)) pose=(0.506,0.285)
+545.70 STATE pode3 ('CLEANING', 'P-1', 0.51, 0.28, ('lines', 2, False, 'pode2', 13)) pose=(0.507,0.285)
+545.80 STATE pode3 ('CLEANING', 'P-1', 0.51, 0.28, ('lines', 2, False, 'pode2', 14)) pose=(0.507,0.285)
+545.80 conflict leg=clean_line_0:0 p0=(0.507,0.285) p1=(0.513, 0.312) n=4 nodes=['E-2', 'E-3'] ahead=y -> '' | pode1@(0.418,0.105) gap_leg=0.201 gap_leg0=0.201 gap_rest=0.228 ; pode2@(0.628,0.096) gap_leg=0.220 gap_leg0=0.225 gap_rest=0.220
+545.80 STATE pode3 ('CLEANING', 'P-1', 0.51, 0.28, ('lines', 2, False, 'pode2', 13)) pose=(0.507,0.285)
+545.80 [rec] CLEAN_SENT line 0 to clean_line_0, holds ['E-2', 'E-3']
+546.10 STATE pode3 ('CLEANING', 'P-1', 0.52, 0.28, ('lines', 2, False, 'pode2', 13)) pose=(0.518,0.284)
+546.30 STATE pode3 ('CLEANING', 'P-1', 0.53, 0.28, ('lines', 2, False, 'pode2', 13)) pose=(0.528,0.281)
+546.52 STATE pode3 ('CLEANING', 'P-1', 0.54, 0.28, ('lines', 2, False, 'pode2', 13)) pose=(0.541,0.283)
+546.70 STATE pode3 ('CLEANING', 'P-1', 0.55, 0.29, ('lines', 2, False, 'pode2', 13)) pose=(0.553,0.287)
+546.90 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.29, ('lines', 2, False, 'pode2', 13)) pose=(0.556,0.289)
+546.90 conflict leg=clean_line_1:1 p0=(0.556,0.289) p1=(0.562, 0.312) n=4 nodes=['E-3'] ahead=y -> '' | pode1@(0.418,0.105) gap_leg=0.231 gap_leg0=0.231 gap_rest=0.253 ; pode2@(0.628,0.096) gap_leg=0.206 gap_leg0=0.206 gap_rest=0.226
+546.90 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.29, ('lines', 2, False, 'pode2', 12)) pose=(0.556,0.289)
+546.90 [rec] CLEAN_LINE_DONE line 0 (1/14)
+546.90 [rec] CLEAN_SENT line 1 to clean_line_1, holds ['E-3']

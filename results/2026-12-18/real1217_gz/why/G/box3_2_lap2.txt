@@ -1,0 +1,25 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+455.00 STATE pode1 ('PARKED', 'P-2', 0.35, 0.08, (True, False, False)) pose=(0.346,0.085)
+455.00 STATE pode2 ('PARKED', 'P-3', 0.61, 0.1, (True, False, False)) pose=(0.611,0.096)
+455.00 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.33, ('lines', 2, False, 'pode2', 17)) pose=(0.574,0.325)
+455.30 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.32, ('lines', 2, False, 'pode2', 17)) pose=(0.567,0.320)
+455.50 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.32, ('lines', 2, False, 'pode2', 17)) pose=(0.562,0.320)
+455.90 STATE pode3 ('CLEANING', 'P-1', 0.55, 0.32, ('lines', 2, False, 'pode2', 17)) pose=(0.554,0.320)
+456.10 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.32, ('lines', 2, False, 'pode2', 17)) pose=(0.557,0.322)
+456.50 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.33, ('lines', 2, False, 'pode2', 17)) pose=(0.564,0.335)
+456.70 STATE pode3 ('CLEANING', 'P-1', 0.58, 0.35, ('lines', 2, False, 'pode2', 17)) pose=(0.576,0.347)
+456.90 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.34, ('lines', 2, False, 'pode2', 17)) pose=(0.570,0.338)
+458.70 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.34, ('lines', 2, False, 'pode2', 17)) pose=(0.564,0.341)
+459.30 STATE pode3 ('CLEANING', 'P-1', 0.56, 0.34, ('lines', 2, False, 'pode2', 18)) pose=(0.564,0.341)
+459.31 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.34, ('lines', 2, False, 'pode2', 18)) pose=(0.566,0.341)
+459.31 conflict leg=clean_line_14:14 p0=(0.566,0.341) p1=(0.537, 0.312) n=3 nodes=['E-2', 'E-3'] ahead=y -> '' | pode1@(0.346,0.085) gap_leg=0.297 gap_leg0=0.338 gap_rest=0.297 ; pode2@(0.611,0.096) gap_leg=0.218 gap_leg0=0.249 gap_rest=0.218
+459.31 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.34, ('lines', 2, False, 'pode2', 17)) pose=(0.566,0.341)
+459.31 [rec] CLEAN_SENT line 14 to clean_line_14, holds ['E-2', 'E-3']
+459.50 conflict leg=clean_line_15:15 p0=(1.638,0.238) p1=(1.863, 0.238) n=2 nodes=['Q1', 'Q2'] ahead=n -> '' | pode1@(0.346,0.085) gap_leg=1.301 gap_leg0=1.301 gap_rest=1.524 ; pode2@(0.611,0.096) gap_leg=1.037 gap_leg0=1.037 gap_rest=1.259
+459.50 conflict leg=clean_detour_15:15 p0=(0.570,0.344) p1=(0.562, 0.338) n=17 nodes=['GAP_S', 'Q2', 'E-3', 'Q1'] ahead=n -> '' | pode1@(0.346,0.085) gap_leg=0.332 gap_leg0=0.342 gap_rest=0.332 ; pode2@(0.611,0.096) gap_leg=0.246 gap_leg0=0.251 gap_rest=0.246
+459.50 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.34, ('lines', 2, False, 'pode2', 16)) pose=(0.570,0.344)
+459.50 [rec] CLEAN_LINE_DONE line 14 (1/19)
+459.50 [rec] CLEAN_AVOID_AROUND line 15: something is on the way to its start, goes to (1.638, 0.238) by a Nav2 goal
+459.50 [rec] CLEAN_SENT detour 15 to clean_detour_15, holds ['GAP_S', 'Q2', 'E-3', 'Q1']
+459.70 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.35, ('lines', 2, False, 'pode2', 16)) pose=(0.567,0.345)
+459.90 STATE pode3 ('CLEANING', 'P-1', 0.57, 0.34, ('lines', 2, False, 'pode2', 16)) pose=(0.571,0.341)

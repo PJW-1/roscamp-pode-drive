@@ -1,0 +1,14 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+510.00 STATE pode1 ('PARKED', 'P-2', 0.41, 0.11, (True, False, False)) pose=(0.408,0.108)
+510.00 STATE pode2 ('PARKED', 'P-3', 0.61, 0.1, (True, False, False)) pose=(0.611,0.104)
+510.00 STATE pode3 ('CLEANING', 'P-1', 0.53, 0.41, ('lines', 2, False, 'pode1', 14)) pose=(0.532,0.415)
+510.10 STATE pode3 ('CLEANING', 'P-1', 0.53, 0.39, ('lines', 2, False, 'pode1', 14)) pose=(0.526,0.395)
+510.30 STATE pode3 ('CLEANING', 'P-1', 0.52, 0.38, ('lines', 2, False, 'pode1', 14)) pose=(0.516,0.379)
+510.50 STATE pode3 ('CLEANING', 'P-1', 0.51, 0.36, ('lines', 2, False, 'pode1', 14)) pose=(0.508,0.363)
+510.70 STATE pode3 ('CLEANING', 'P-1', 0.5, 0.35, ('lines', 2, False, 'pode1', 14)) pose=(0.503,0.352)
+512.70 STATE pode3 ('CLEANING', 'P-1', 0.5, 0.36, ('lines', 2, False, 'pode1', 14)) pose=(0.496,0.357)
+512.80 STATE pode3 ('CLEANING', 'P-1', 0.5, 0.36, ('lines', 2, False, 'pode1', 15)) pose=(0.496,0.357)
+512.80 conflict leg=clean_line_0:0 p0=(0.496,0.357) p1=(0.484, 0.312) n=3 nodes=['E-2', 'E-3'] ahead=y -> '' | pode1@(0.408,0.108) gap_leg=0.218 gap_leg0=0.263 gap_rest=0.218 ; pode2@(0.611,0.104) gap_leg=0.210 gap_leg0=0.278 gap_rest=0.210
+512.80 STATE pode3 ('CLEANING', 'P-1', 0.5, 0.36, ('lines', 2, False, 'pode1', 14)) pose=(0.496,0.357)
+512.80 [rec] CLEAN_SENT line 0 to clean_line_0, holds ['E-2', 'E-3']
+512.90 STATE pode3 ('CLEANING', 'P-1', 0.5, 0.35, ('lines', 2, False, 'pode1', 14)) pose=(0.499,0.352)
