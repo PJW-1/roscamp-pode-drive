@@ -17,6 +17,9 @@ from dataclasses import dataclass
 STILL_V = 0.01  # m/s
 STILL_W = 0.05  # rad/s
 MIN_PERIOD_S = 0.5
+# 이보다 오래 답이 없는 요청은 버린다. AMCL이 요청 도중 다시 뜨면 그 답은 오지 않고,
+# "앞 요청이 안 끝났으면 건너뜀" 때문에 그 뒤로 영영 부르지 않게 된다
+CALL_STALE_S = 5.0
 SLACK_S = 0.05  # odom이 조금 일찍 와도 주기를 odom 한 번만큼 넘기지 않게
 
 

@@ -12,6 +12,7 @@ from fake_nav import FakeNav  # noqa: E402
 from fleet_interfaces.msg import RobotState  # noqa: E402
 from nav_msgs.msg import Odometry  # noqa: E402
 from probe import Probe  # noqa: E402
+from rclpy.callback_groups import ReentrantCallbackGroup  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from std_srvs.srv import Empty  # noqa: E402
 
@@ -21,11 +22,13 @@ ODOM = "odom_refresh_test"  # 시험이 직접 내는 odom(FakeNav의 odom은 �
 class FakeAmcl(Node):
     """request_nomotion_update만 받는 AMCL 대역. 부른 시각을 모은다."""
 
-    def __init__(self, hold_first_s=0.0):
+    def __init__(self, hold_first_s=0.0, reentrant=False):
         super().__init__("fake_amcl")
         self.calls = []
         self._hold = hold_first_s  # 첫 요청을 이만큼 붙잡는다(느린 AMCL)
-        self.create_service(Empty, "request_nomotion_update", self._on_call)
+        # reentrant면 첫 요청을 붙잡은 동안에도 다음 요청이 들어온 시각을 센다
+        group = ReentrantCallbackGroup() if reentrant else None
+        self.create_service(Empty, "request_nomotion_update", self._on_call, callback_group=group)
 
     def _on_call(self, _req, res):
         self.calls.append(time.monotonic())
@@ -50,10 +53,10 @@ class OdomPub(Node):
         self._pub.publish(o)
 
 
-def start(harness, idle=True, hold_first_s=0.0, **fsm_params):
+def start(harness, idle=True, hold_first_s=0.0, reentrant=False, **fsm_params):
     from pode_fsm.node import PodeFsmNode
     probe = harness.add(Probe())
-    amcl = harness.add(FakeAmcl(hold_first_s))
+    amcl = harness.add(FakeAmcl(hold_first_s, reentrant))
     odom = harness.add(OdomPub())
     harness.add(FakeNav())
     params = dict(robot_id="pode1", contract_file=str(CONTRACT), heartbeat_timeout_s=0.0,
@@ -145,6 +148,17 @@ def test_a_slow_amcl_does_not_pile_up_calls(harness):
     c = amcl.calls
     assert c[1] - c[0] >= 1.9, c  # 첫 요청이 끝나기 전에는 둘째가 오지 않았다
     assert c[2] - c[1] >= 0.3, c  # 쌓인 요청이 한꺼번에 오지 않았다
+
+
+def test_a_lost_answer_does_not_stop_calls_for_good(harness):
+    # AMCL이 요청 도중 다시 뜨면 그 요청의 답은 오지 않는다. 오래 걸린 요청은 버리고 다음 주기에 다시 부른다
+    fsm, amcl, odom = start(harness, hold_first_s=8.0, reentrant=True, amcl_refresh=True,
+                            amcl_refresh_period_s=2.0, amcl_refresh_still_s=0.5)
+    assert wait_until(lambda: len(amcl.calls) >= 2, 12.0), amcl.calls
+    gap = amcl.calls[1] - amcl.calls[0]
+    assert 5.0 <= gap <= 7.5, gap  # 2 · 4 s 주기는 건너뛰고, 5 s 넘게 걸린 요청을 버린 6 s 주기에
+    odom.v = 0.2  # 끝내기 전에 새 요청을 멈추고, 붙잡은 첫 요청이 답한 뒤 끝낸다
+    time.sleep(max(0.0, amcl.calls[0] + 8.5 - time.monotonic()))
 
 
 def test_bad_period_is_refused(harness):

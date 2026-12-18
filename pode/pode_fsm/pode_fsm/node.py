@@ -36,7 +36,7 @@ from tf2_ros import Buffer, TransformException, TransformListener
 
 from pode_fsm import vision_msg
 from pode_fsm.admin import BOOT_MODE, AdminState
-from pode_fsm.amcl_refresh import AmclRefresh, RefreshParams
+from pode_fsm.amcl_refresh import CALL_STALE_S, AmclRefresh, RefreshParams
 from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
@@ -188,7 +188,7 @@ class PodeFsmNode(Node):
             if get("amcl_refresh").value and not no_motion else None)
         self._refresh_lock = threading.Lock()
         self._refresh_cli = None  # 입력 보조 노드에 단다(odom을 받는 그 스레드에서 부른다)
-        self._refresh_call = None
+        self._refresh_call, self._refresh_call_at = None, 0.0
         # 시작 자리 확인이 AMCL을 놓고 판정하는 동안은 부르지 않는다(_check_start가 푼다)
         self._refresh_gate = start_cfg is not None
         self._last_pose = None  # 마지막으로 얻은 (x, y, yaw, stamp)
@@ -927,13 +927,16 @@ class PodeFsmNode(Node):
             self._refresh.see(now, *speed)
             if self._refresh_gate or not self._alive or not self._refresh.due(now):
                 return
-            busy = self._refresh_call is not None and not self._refresh_call.done()
             cli = self._refresh_cli
+            busy = self._refresh_call is not None and not self._refresh_call.done()
+            if busy and now - self._refresh_call_at > CALL_STALE_S:
+                cli.remove_pending_request(self._refresh_call)  # 답이 사라진 요청(AMCL이 다시 뜸)은 버린다
+                busy = False
             if busy or cli is None or not cli.service_is_ready():
                 self._refresh.mark(now, called=False)  # 앞 요청이 안 끝났거나 AMCL이 없다: 쌓지 않고 다음 주기에
                 return
             self._refresh.mark(now)
-            self._refresh_call = cli.call_async(Empty.Request())
+            self._refresh_call, self._refresh_call_at = cli.call_async(Empty.Request()), now
 
     # ---- 복구 상태 변화 로그 ----
     def _log_state(self) -> None:
