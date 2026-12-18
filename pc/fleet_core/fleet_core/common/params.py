@@ -22,6 +22,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
                        "clean_hold_eta", "clean_hold_eta_s",
                        "clean_no_prewait", "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose",
+                       "clean_close_margin_m", "clean_home_meet",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
@@ -39,7 +40,7 @@ ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "s
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
                             "clean_wait_near_m", "clean_yield_eta_s", "clean_private_goal_m",
-                            "clean_edge_gap_m", "clean_edge_end_in_m"})
+                            "clean_edge_gap_m", "clean_edge_end_in_m", "clean_close_margin_m"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -235,6 +236,12 @@ class FleetParams:
     # 켜면 운반 로봇이 다가오는지(closes in)를 그 로봇의 새 자세가 들어온 차례에만 다시 판단하고, 아니면 앞
     # 판단을 쓴다(새 자세가 없는 차례에 다시 보냈다 세우기를 되풀이하지 않게, cleaning.py _closes_in). 기본 끔
     clean_close_on_pose: bool = False
+    # clean_close_on_pose에서 세운 뒤에는 clean_yield_near_m + 이 값 밖으로 나가거나, 가장 가까웠던 때보다 이 값만큼
+    # 멀어지거나, goal이 없어져야 다시 보낸다(자세 흔들림 · 조금씩 다가옴으로 되풀이하지 않게). 0이면 여유 없음
+    clean_close_margin_m: float = 0.0
+    # 켜면 청소 로봇이 집으로 가는 다리(피난 · 경로 다리)에서도 만남 검사를 하고 만나면 선다. 같은 로봇 때문에
+    # clean_yield_wait_s 넘게 서 있으면 끔처럼 다시 집으로 간다(12-18 box3_1 접촉, cleaning.py _clean_home_meet). 기본 끔
+    clean_home_meet: bool = False
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False
@@ -342,6 +349,10 @@ class FleetParams:
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):
             raise ValueError(f"clean_wait_near_m must be a finite number >= 0 (0 = off), got {near!r}")
+        margin = self.clean_close_margin_m
+        if (isinstance(margin, bool) or not isinstance(margin, (int, float)) or not _finite(margin)
+                or margin < 0):
+            raise ValueError(f"clean_close_margin_m must be a finite number >= 0 (0 = off), got {margin!r}")
         for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m", "clean_yield_budget_s"):
             value = getattr(self, name)
             if (isinstance(value, (int, float)) and not isinstance(value, bool)

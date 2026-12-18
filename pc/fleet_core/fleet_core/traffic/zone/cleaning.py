@@ -148,7 +148,11 @@ class CleanJob:
     stuck_count: int = 0
     yields: int = 0
     gaps_seen: dict = field(default_factory=dict)
-    close_seen: dict = field(default_factory=dict)  # clean_close_on_pose: 로봇마다 (자세 시각, 자리, 본 때, 다가옴)
+    close_seen: dict = field(default_factory=dict)  # clean_close_on_pose: 로봇마다 (자세 시각, 자리, 본 때, 다가옴, 가장 가까운 거리)
+    # clean_home_meet: 집으로 가다 만나서 선 상대와 선 때, 오래 기다려 이번 집 가기에서는 서지 않을 로봇
+    home_met: str = ""
+    home_met_since: float | None = None
+    home_pass: set = field(default_factory=set)
     # 붙어 서기: 설 자리(tuck.Tuck), 붙기 전에 가던 줄, 붙어 준 운반 로봇, 닿으면 쓸 복귀 계획
     tuck: tuck.Tuck | None = None
     tuck_line: int = -1
@@ -432,6 +436,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
     def _clean_step(self, m) -> None:
         job, now = self._cleaners[m.name], self._clock()
         self._clean_reap(m, job)
+        if job.stage != BACK:
+            self._clean_home_meet_reset(job)
         if job.goal_id is not None:
             if job.arrival_by is not None:
                 self._clean_arrival(m, job, now)
@@ -439,6 +445,9 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
                 self._clean_watch_meeting(m, job, now)
             return
         if self._clean_routed(m.name):
+            # clean_home_meet: 집으로 가는 경로 다리도 만남 검사를 한다(지금은 여기서 돌아가 검사가 돌지 않는다)
+            if self._home_meets(job) and self._clean_home_meet(m, job):
+                return
             # 경로 다리(clean_route_legs): 운반 로봇처럼 order를 늘린다. 결과는 운반 쪽이 받는다
             if m.result_lost_at is None and m.goal.mode == ORDER:
                 self._extend_order(m)
@@ -1262,8 +1271,9 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
                 if _path_gap(p, band) <= reach]
         return bool(etas) and all(eta is not None and eta > limit for eta in etas)
 
-    def _clean_meeting(self, m, job):
-        """만난 운반 로봇과 까닭. 기다리는 지점을 쥠, 서 있으면 띠 안의 자리, 달리면 남은 다리, 다가오는 운반 로봇."""
+    def _clean_meeting(self, m, job, skip=()):
+        """만난 운반 로봇과 까닭. 기다리는 지점을 쥠, 서 있으면 띠 안의 자리, 달리면 남은 다리, 다가오는 운반 로봇.
+        skip의 로봇은 만난 것으로 치지 않는다(지난 자리 기록은 그대로 갱신한다)."""
         here, p = (m.x, m.y), self.params
         moving = job.goal_id is not None
         # 넓은 곳 줄(clean_share): 앞 띠만 보고, 앞 띠가 새로 닿은 빈 지점은 쥔다. 남이 쥔 지점 앞에서는 선다
@@ -1288,7 +1298,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             if seen_at is not None and now - seen_at <= 2 * p.move_retry_wait_s:
                 last = math.dist(here, before)  # 오래된 자리는 쓰지 않는다
             closing = self._closes_in(m, job, other, gap, last, now)
-            if met is not None:
+            if met is not None or other.name in skip:
                 continue
             wanted = [n for n in self._wanted(other) if n in held]
             band = self._clean_band(other)
@@ -1334,12 +1344,19 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         if seen is not None and now - seen[2] > 2 * p.move_retry_wait_s:
             seen = None  # 오래 보지 않았으면 지난 자리도 판단도 쓰지 않는다
         if seen is not None and (stamp is None or stamp == seen[0]):
-            job.close_seen[other.name] = (seen[0], seen[1], now, seen[3])
+            job.close_seen[other.name] = (*seen[:2], now, *seen[3:])
             # 앞 판단은 그 자세가 오래되지 않았을 때만 쓴다. 자세가 끊기면 끔처럼 '다가오지 않음'
             return seen[3] and stamp is not None and now - stamp <= 2 * p.move_retry_wait_s
         closing = (other.goal is not None and seen is not None and gap <= p.clean_yield_near_m
                    and gap < math.dist((m.x, m.y), seen[1]) - 1e-3)
-        job.close_seen[other.name] = (stamp, spot, now, closing)
+        closest = gap
+        margin = p.clean_close_margin_m
+        if margin > 0 and seen is not None and seen[3]:
+            # 문턱 여유: 세운 뒤에는 문턱 + 여유 밖이거나, 가장 가까웠던 때보다 여유만큼 멀어지거나, goal이 없어야 놓는다
+            closest = min(seen[4], gap)
+            closing = (other.goal is not None and gap <= p.clean_yield_near_m + margin
+                       and gap < closest + margin)
+        job.close_seen[other.name] = (stamp, spot, now, closing, closest)
         return closing
 
     def _clean_rest(self, m, job) -> list:
@@ -1365,10 +1382,12 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             self._clean_cancel(m, job)
             self._event("INFO", "CLEAN_YIELD", f"gives up the way to ({end[0]:.3f}, {end[1]:.3f}) "
                         f"for {changed.name}: its way changed, that point is in it", m.name)
-        if job.homing:
+        if job.homing and not self._home_meets(job):
             return False
         if going_out and changed is None:
             return True
+        if self._home_meets(job):
+            return self._clean_home_meet(m, job)
         other, why = self._clean_meeting(m, job)
         if other is None:
             # 비켜 준 로봇의 남은 길에서 벗어났을 때만 만남 시계를 지운다(선 채 만남과 같은 기준)
@@ -1572,6 +1591,56 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
     def _tuck_drop(job) -> None:
         """가다 만 붙기는 붙어 선 것이 아니다."""
         job.tuck, job.tuck_line, job.tuck_rejoin = None, -1, None
+
+    # ---- 집 가기 만남(clean_home_meet): 집으로 가는 다리에서도 만나면 선다 ----
+    def _home_meets(self, job) -> bool:
+        """이 집 가기 다리에 만남 검사를 하는가: 피난(homing)이거나 경로 다리로 집에 가는 중(clean_home_meet)."""
+        p = self.params
+        return p.clean_home_meet and job.stage == BACK and (job.homing or p.clean_route_legs)
+
+    def _on_reserved(self, m) -> bool:
+        """청소 로봇이 지금 서면 남이 예약한 지점 둘레(release_margin_m + 멈추라고 한 뒤 더 가는 거리)에 서는가."""
+        reach = self.params.release_margin_m + self._slip()
+        return any(self.grants.node_holder(n) not in ("", m.name)
+                   and math.dist((m.x, m.y), self.site.node_pose(n)[:2]) <= reach for n in self.site.nodes)
+
+    @staticmethod
+    def _clean_home_meet_reset(job) -> None:
+        job.home_met, job.home_met_since = "", None
+        job.home_pass = set()
+
+    def _clean_home_meet(self, m, job) -> bool:
+        """집으로 가는 청소 로봇의 만남: 만나면 다리를 거두고 서서 기다린다(늘 청소 로봇이 양보). 선 채
+        그 로봇 길 위면 비킬 자리를 clean_retry_s마다 찾는다. 같은 로봇 때문에 clean_yield_wait_s 넘게 서 있으면
+        끔처럼 다시 집으로 가고, 이번 집 가기에서는 그 로봇 때문에 다시 서지 않는다(서로 기다림 방지).
+        섰거나 서 있으면 True(이번 차례에 집 다리를 보내지 않는다)."""
+        other, why = self._clean_meeting(m, job, skip=job.home_pass)
+        if other is None or self._on_reserved(m):
+            # 남이 예약한 지점 둘레에서는 서지 않는다(서면 그 로봇이 그 지점에 못 온다). 끔처럼 집으로 간다
+            job.home_met, job.home_met_since = "", None
+            return False
+        now, p = self._clock(), self.params
+        if job.home_met != other.name or job.home_met_since is None:
+            job.home_met, job.home_met_since = other.name, now
+        waited = now - job.home_met_since
+        if waited >= p.clean_yield_wait_s:
+            job.home_pass.add(other.name)
+            job.home_met, job.home_met_since = "", None
+            self._event("INFO", "CLEAN_YIELD", f"goes on home: {other.name} still meets it {waited:.0f} s "
+                        f"after stopping on the way home ({why})", m.name)
+            return False
+        moving = job.goal_id is not None or self._clean_routed(m.name)
+        if job.goal_id is not None:
+            self._clean_cancel(m, job)
+        if self._clean_routed(m.name):
+            self._cancel_goal(m)
+            self._drop_route(m)
+            self._clean_release(m, job, ended=True)
+        if moving:
+            self._event("INFO", "CLEAN_YIELD", f"stops for {other.name} on the way home: {why}", m.name)
+        else:
+            self._clean_yield_on_the_way_home(m, job, other, why)
+        return True
 
     def _clean_yield_on_the_way_home(self, m, job, other, why: str) -> bool:
         """집으로 가는 길이 막혀 선 동안에도 그 운반 로봇의 길 위면 비킬 점을 clean_retry_s마다 다시 찾는다."""
@@ -1791,6 +1860,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             self._clean_cancel(m, job)
         self._clean_requeue(m, job)
         job.homing, job.stage, job.back_nav = True, BACK, False
+        self._clean_home_meet_reset(job)
         job.yield_for, job.yield_since, job.tuck_for = "", None, ""
         job.yield_way = None
         job.escape_from = leaving

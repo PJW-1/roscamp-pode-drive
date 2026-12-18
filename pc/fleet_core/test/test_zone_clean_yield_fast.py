@@ -135,8 +135,9 @@ def test_the_budget_must_be_positive():
 
 
 # ---- clean_close_on_pose: 새 자세가 들어온 차례에만 다가옴을 다시 판단 ----
-def _closing_scene(on):
-    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"}, replace(load_params(), clean_close_on_pose=on))
+def _closing_scene(on, margin=0.0):
+    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"},
+              replace(load_params(), clean_close_on_pose=on, clean_close_margin_m=margin))
     k, a, b, line = w.to_line()
     t = w.t
     m = t._robots["pode1"]
@@ -272,3 +273,73 @@ def test_on_a_kept_judgement_ends_when_the_pose_gets_old():
         w.now += 0.1
         last = t._clean_meeting(c, job)[0]
     assert last is None
+
+
+# ---- 문턱 여유 clean_close_margin_m(12-18 사용자 결정): 세운 뒤에는 문턱 + 여유 밖이거나 가장 가까웠던 때보다
+# 여유만큼 멀어져야 다시 보낸다(자세 2 ~ 5 mm 흔들림 · 조금씩 다가옴으로 되풀이하지 않게) ----
+def _met_after(gaps, margin, goal=True):
+    """다가와 세운 뒤 새 자세들을 차례로 넣고 마지막 판단(만났는가)."""
+    w, here, sign = _closing_scene(True, margin)
+    t, job = w.t, w.job
+    c, m = t._robots[CLEANER_NAME], t._robots["pode1"]
+    w.now += 0.1
+    w.pos["pode1"] = (here[0], here[1] + sign * 0.28)
+    w.report("pode1")
+    assert "closes in" in t._clean_meeting(c, job)[1]
+    if not goal:
+        m.goal = None
+    other = None
+    for gap in gaps:
+        w.now += 0.1
+        w.pos["pode1"] = (here[0], here[1] + sign * gap)
+        w.report("pode1")
+        other, _ = t._clean_meeting(c, job)
+    return other is not None
+
+
+def test_margin_zero_is_the_judged_behavior():
+    assert load_params().clean_close_margin_m == 0.0
+    assert not _met_after([0.283], 0.0)  # 3 mm 멀어지면 다시 보낸다(4.2절의 되풀이)
+
+
+def test_margin_keeps_a_stop_through_small_jitter():
+    assert _met_after([0.283, 0.279, 0.284, 0.281], 0.03)
+
+
+def test_margin_lets_go_outside_the_threshold_plus_margin():
+    assert not _met_after([0.30, 0.32, 0.335], 0.03)
+
+
+def test_margin_lets_go_when_the_transport_backs_off_by_the_margin():
+    assert not _met_after([0.26, 0.25, 0.285], 0.03)  # 가장 가까웠던 0.25 m보다 3.5 cm 멀어짐
+
+
+def test_margin_lets_go_when_the_transport_has_no_goal():
+    assert not _met_after([0.28], 0.03, goal=False)
+
+
+def test_the_margin_must_not_be_negative():
+    with pytest.raises(ValueError):
+        replace(load_params(), clean_close_margin_m=-0.01)
+
+
+def _jitter_flaps(margin) -> int:
+    """0.29 m 둘레에서 새 자세마다 2 ~ 5 mm 흔들리는 운반 로봇(4.2절 box3_2 142 s의 모양) 앞 되풀이 수."""
+    w, here, sign = _closing_scene(True, margin)
+    t = w.t
+    w.out.clear()
+    for gap in [0.295, 0.290, 0.288, 0.291, 0.286, 0.290, 0.287, 0.292, 0.288, 0.291] * 2:
+        w.now += 0.1
+        w.report(CLEANER_NAME)
+        w.pos["pode1"] = (here[0], here[1] + sign * gap)
+        w.report("pode1")
+        w.out += t.tick()
+    seq = [("stop" if o.code == "CLEAN_YIELD" and o.detail.startswith("stops for") else "send")
+           for o in w.out if isinstance(o, EventOut) and o.robot == CLEANER_NAME
+           and (o.code == "CLEAN_SENT" or (o.code == "CLEAN_YIELD" and o.detail.startswith("stops for")))]
+    return sum(1 for a, b, c_ in zip(seq, seq[1:], seq[2:], strict=False) if (a, b, c_) == ("stop", "send", "stop"))
+
+
+def test_jitter_flaps_without_the_margin_and_not_with_it():
+    assert _jitter_flaps(0.0) >= 1
+    assert _jitter_flaps(0.03) == 0
