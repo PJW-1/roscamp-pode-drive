@@ -1335,7 +1335,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             seen = None  # 오래 보지 않았으면 지난 자리도 판단도 쓰지 않는다
         if seen is not None and (stamp is None or stamp == seen[0]):
             job.close_seen[other.name] = (seen[0], seen[1], now, seen[3])
-            return seen[3]
+            # 앞 판단은 그 자세가 오래되지 않았을 때만 쓴다. 자세가 끊기면 끔처럼 '다가오지 않음'
+            return seen[3] and stamp is not None and now - stamp <= 2 * p.move_retry_wait_s
         closing = (other.goal is not None and seen is not None and gap <= p.clean_yield_near_m
                    and gap < math.dist((m.x, m.y), seen[1]) - 1e-3)
         job.close_seen[other.name] = (stamp, spot, now, closing)
@@ -1726,7 +1727,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         # 남이 쥔 지점은 경로가 지금 자리보다 그 지점에 다가가면 막는다. 다만 비켜 주는
         # 그 로봇이 쥔 지점은 그 로봇이 지점에서 clean_conflict_ahead_m 밖이면 쥐지 않고 지난다
         held = [(n, self.grants.node_holder(n)) for n in leg.nodes]
-        if any(h not in ("", m.name)
+        if any(h not in ("", m.name) and not self._left_behind(n)
                and (h != other.name or self._near_its_node(h, n))
                and _path_gap(site.node_pose(n), sent) < math.dist(site.node_pose(n), here) - 1e-6
                for n, h in held):

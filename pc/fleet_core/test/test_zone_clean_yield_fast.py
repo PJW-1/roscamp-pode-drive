@@ -224,3 +224,51 @@ def test_off_reproduces_the_send_stop_flapping_and_on_does_not():
 def test_close_on_pose_is_off_by_default():
     assert load_params().clean_close_on_pose is False
     assert math.isclose(load_params().clean_yield_budget_s, 0.3)
+
+
+# ---- Codex 지적(12-18) ----
+@pytest.mark.parametrize("fast", [False, True])
+def test_a_node_its_holder_left_behind_does_not_block_the_yield_way(monkeypatch, fast):
+    """clean_no_prewait: 쥔 로봇이 이미 지나 뒤에 둔 지점은 비킬 길을 막지 않는다(98c51664d의 조건)."""
+    w = _meeting(fast, clean_no_prewait=True)
+    t = w.t
+    c, pode1 = _robots(w)
+    sent = list(t._clean_yield_leg(c, pode1).points)
+    pose = w.site.node_pose
+    nodes = t._leg(cleaning.YIELD, "clean_yield", sent, None).nodes
+    assert any(_path_gap(pose(n), sent) < math.dist(pose(n), (c.x, c.y)) - 1e-6 for n in nodes)
+    monkeypatch.setattr(t.grants, "node_holder", lambda n: "pode2")  # 모든 지점을 다른 운반 로봇이 쥐었다
+    assert t._yield_way_leg(c, pode1, sent, sent, [], []) is None
+    monkeypatch.setattr(t, "_left_behind", lambda n: True)
+    assert t._yield_way_leg(c, pode1, sent, sent, [], []) is not None
+
+
+def test_straightening_checks_the_clock_inside_a_step(monkeypatch):
+    """시간을 넘기면 한 점에서 뒤 점들을 하나씩 보는 중에도 그친다."""
+    w = _meeting(True)
+    plan = w.t._clean_plan
+    c, pode1 = _robots(w)
+    to = w.t._clean_yield_leg(c, pode1).points[-1]
+    _, checked = plan.way((c.x, c.y), to, straighten=False)
+    assert len(checked) > 4
+    seen = []
+    real = coverage.path_clear
+    monkeypatch.setattr(coverage, "path_clear", lambda *a: seen.append(1) or real(*a))
+    ticks = iter([0.0] + [10.0] * 1000)
+    assert coverage._shorten(plan.grid, list(checked), plan.radius, (), 1.0, lambda: next(ticks)) == checked
+    assert len(seen) <= 2
+
+
+def test_on_a_kept_judgement_ends_when_the_pose_gets_old():
+    """새 자세가 끊긴 채 차례가 이어져도 앞 판단은 자세가 2 x move_retry_wait_s보다 오래되면 쓰지 않는다."""
+    w, here, sign = _closing_scene(True)
+    t, job, p = w.t, w.job, w.params
+    c = t._robots[CLEANER_NAME]
+    w.now += 0.1
+    w.pos["pode1"] = (here[0], here[1] + sign * 0.28)
+    w.report("pode1")
+    assert "closes in" in t._clean_meeting(c, job)[1]
+    for _ in range(round(2 * p.move_retry_wait_s / 0.1) + 2):
+        w.now += 0.1
+        last = t._clean_meeting(c, job)[0]
+    assert last is None

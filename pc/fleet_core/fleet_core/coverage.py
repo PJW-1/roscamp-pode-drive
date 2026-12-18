@@ -387,6 +387,8 @@ def _shorten(grid: CleanGrid, pts: list[Point], radius: float, away=(), until: f
             return pts
         j = i + 1
         for k in range(len(pts) - 1, i + 1, -1):
+            if until < math.inf and clock() > until:
+                return pts
             if (clear([pts[i], pts[k]]) and _passes_wide(grid, pts[i], pts[k])
                     and clear(rounded([*out, pts[k]], radius))):
                 j = k
