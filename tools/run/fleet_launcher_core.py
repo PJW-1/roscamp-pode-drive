@@ -237,3 +237,58 @@ def fault_text(obs: Observation) -> str:
         what = "비상정지가"
     return (f"{what} 꺼졌습니다. 로그: tmux attach -t {SESSION} · "
             "정지하면 화면 로그가 지워집니다(~/.ros/log는 남음)")
+
+
+# ---- 망 목록 ----
+
+ALWAYS_NODES: dict[str, str] = {
+    "/fleet_manager": "망에 이미 주행 관제가 떠 있습니다(다른 PC일 수 있음). 먼저 그쪽을 끄세요",
+    "/estop": "망에 이미 비상정지가 떠 있습니다(다른 PC일 수 있음). 먼저 그쪽을 끄세요",
+}
+# 목업이 내놓는 액션 이름(sim/fake_robots의 가짜 노드 · contract.yaml). 실물도 같은 이름을 쓴다.
+MOCK_ACTIONS: dict[str, tuple[str, ...]] = {
+    "pode": tuple(f"/pode{n}/{a}" for n in (1, 2, 3) for a in ("move_to", "dock", "retreat")),
+    "phody": ("/workcell/fill_basket",),
+    "phony": ("/arm_ship/swap_basket",),
+}
+DEVICE_LABELS = {"pode": "Pode", "phody": "Phody", "phony": "Phony"}
+EMPTY_NETWORK = "망에서 아무것도 보이지 않습니다. 디스커버리 서버 주소와 서버가 켜져 있는지 확인하세요"
+SEND_GOAL = "/_action/send_goal"
+
+
+def parse_names(text: str) -> set[str]:
+    """ros2 node/service list 출력의 이름. 검사 도구 자신(/_ros2cli…)은 뺀다."""
+    names = {line.strip() for line in text.splitlines()}
+    return {n for n in names if n.startswith("/") and not n.startswith("/_ros2cli")}
+
+
+def action_names(services: set[str]) -> set[str]:
+    """액션 서버 이름(…/_action/send_goal 서비스의 앞부분)."""
+    return {s[:-len(SEND_GOAL)] for s in services if s.endswith(SEND_GOAL)}
+
+
+def _mocks(c: Choice) -> dict[str, bool]:
+    return {"pode": c.pode_mock, "phody": c.phody_mock, "phony": c.phony_mock}
+
+
+def network_verdict(nodes: set[str], services: set[str], c: Choice) -> tuple[list[str], list[str]]:
+    """(막는 까닭, 알림). 막는 것은 겹침뿐이다(설계 5.3)."""
+    if not nodes and not services:
+        return [], [EMPTY_NETWORK]
+    blockers = [text for name, text in ALWAYS_NODES.items() if name in nodes]
+    notes = []
+    actions = action_names(services)
+    for dev, mock in _mocks(c).items():
+        label = DEVICE_LABELS[dev]
+        seen = any(a in actions for a in MOCK_ACTIONS[dev])
+        if mock and seen:
+            blockers.append(f"망에 이미 {label}가 보입니다. 목업으로 띄우면 이름이 겹칩니다. "
+                            "실물로 고르거나 그 장치를 먼저 끄세요")
+        elif not mock and not seen:
+            notes.append(f"실물 {label}가 아직 망에 보이지 않습니다(켜지면 붙습니다)")
+    return blockers, notes
+
+
+def choice_notes(c: Choice) -> list[str]:
+    """고른 값만으로 정해지는 알림(설계 5.6)."""
+    return [] if c.pode_mock else ["실물 Pode는 로봇 쪽 도킹을 씁니다"]

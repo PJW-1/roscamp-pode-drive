@@ -7,19 +7,25 @@ from pathlib import Path
 
 import pytest
 from fleet_launcher_core import (
+    ALWAYS_NODES,
+    MOCK_ACTIONS,
     Choice,
     Observation,
     Proc,
     Status,
+    action_names,
     button_for,
     check_server,
+    choice_notes,
     default_server,
     descendants,
     fault_text,
     is_exe,
     launch_args,
     load_settings,
+    network_verdict,
     owner_session,
+    parse_names,
     read_procs,
     resolve_workspace,
     save_settings,
@@ -208,3 +214,76 @@ def test_fault_text():
     assert fault_text(Observation(True, False, False)).startswith("주행 관제와 비상정지가 꺼졌습니다")
     for t in (fault_text(Observation(True, a, b)) for a, b in [(False, True), (True, False)]):
         assert "fleet_manager" not in t and "estop" not in t   # 세션 이름 iponic-fleet은 쳐야 하므로 둠
+
+
+ALL_MOCK = Choice(True, True, True, "1.2.3.4:11811")
+ALL_REAL = Choice(False, False, False, "1.2.3.4:11811")
+BRIDGE = {"/service_bridge"}
+
+
+def svc(*actions):
+    return {f"{a}/_action/send_goal" for a in actions} | {"/x/get_parameters"}
+
+
+def test_parse_and_actions():
+    assert parse_names("/a\n\n  /b \nWARNING x\n/_ros2cli_123/get_parameters\n") == {"/a", "/b"}
+    assert action_names(svc("/pode1/move_to")) == {"/pode1/move_to"}
+
+
+def test_mock_actions_table():
+    assert MOCK_ACTIONS["pode"] == tuple(f"/pode{n}/{a}" for n in (1, 2, 3)
+                                         for a in ("move_to", "dock", "retreat"))
+    assert MOCK_ACTIONS["phody"] == ("/workcell/fill_basket",)
+    assert MOCK_ACTIONS["phony"] == ("/arm_ship/swap_basket",)
+
+
+def test_network_clean_all_mock():
+    assert network_verdict(BRIDGE, svc(), ALL_MOCK) == ([], [])
+
+
+def test_network_empty_notes():
+    blockers, notes = network_verdict(set(), set(), ALL_MOCK)
+    assert blockers == [] and len(notes) == 1 and "아무것도 보이지 않습니다" in notes[0]
+
+
+def test_network_services_only_still_blocks():          # 노드 목록이 비어도 서비스 증거로 막음
+    blockers, notes = network_verdict(set(), svc("/pode3/dock"), ALL_MOCK)
+    assert len(blockers) == 1 and "Pode" in blockers[0]
+    assert not any("아무것도 보이지 않습니다" in n for n in notes)
+
+
+@pytest.mark.parametrize("node", ["/fleet_manager", "/estop"])
+def test_network_always_blocks_even_all_real(node):
+    blockers, _ = network_verdict(BRIDGE | {node}, svc(), ALL_REAL)
+    assert blockers == [ALWAYS_NODES[node]]
+
+
+@pytest.mark.parametrize("dev,action,label", [("pode", "/pode2/move_to", "Pode"),
+                                              ("phody", "/workcell/fill_basket", "Phody"),
+                                              ("phony", "/arm_ship/swap_basket", "Phony")])
+def test_network_mock_name_taken(dev, action, label):
+    blockers, _ = network_verdict(BRIDGE, svc(action), ALL_MOCK)
+    assert len(blockers) == 1 and label in blockers[0] and "목업" in blockers[0]
+    blockers, _ = network_verdict(BRIDGE, svc(action), ALL_REAL)   # 실물로 고르면 정상
+    assert blockers == []
+
+
+def test_network_real_notes():
+    _, notes = network_verdict(BRIDGE, svc(), ALL_REAL)
+    assert any("실물 Pode가 아직 망에 보이지 않습니다" in n for n in notes)
+    assert not any("로봇 쪽 도킹" in n for n in notes)      # 고를 때 choice_notes로
+    _, notes = network_verdict(BRIDGE, svc(*MOCK_ACTIONS["pode"]), ALL_REAL)
+    assert not any("실물 Pode가 아직" in n for n in notes)
+
+
+def test_choice_notes_docking():
+    assert choice_notes(ALL_REAL) == ["실물 Pode는 로봇 쪽 도킹을 씁니다"]
+    assert choice_notes(ALL_MOCK) == []
+
+
+def test_network_texts_have_no_internal_names():
+    blockers, notes = network_verdict(BRIDGE | set(ALWAYS_NODES),
+                                      svc(*sum(MOCK_ACTIONS.values(), ())), ALL_MOCK)
+    _, real_notes = network_verdict(BRIDGE, svc(), ALL_REAL)
+    for t in blockers + notes + real_notes + choice_notes(ALL_REAL):
+        assert "fleet" not in t and "estop" not in t and "_action" not in t
