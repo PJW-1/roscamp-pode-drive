@@ -605,6 +605,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             k = job.queue[0]
             if job.wait_line == k and now < job.wait_check_at:
                 return None
+            if self._rejoin_retry(m, job, k):
+                continue
             leg = self._line_leg(m, job, k)
             transit = self._avoid_transit(m, job, k, leg)
             if transit is not None:

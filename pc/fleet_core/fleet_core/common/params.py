@@ -22,6 +22,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
                        "clean_hold_eta", "clean_hold_eta_s",
                        "clean_no_prewait", "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose",
+                       "clean_rejoin_check", "clean_rejoin_min_m",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
@@ -235,6 +236,11 @@ class FleetParams:
     # 켜면 운반 로봇이 다가오는지(closes in)를 그 로봇의 새 자세가 들어온 차례에만 다시 판단하고, 아니면 앞
     # 판단을 쓴다(새 자세가 없는 차례에 다시 보냈다 세우기를 되풀이하지 않게, cleaning.py _closes_in). 기본 끔
     clean_close_on_pose: bool = False
+    # 켜면 청소 회피의 우회 · 줄 시작까지 가기 · 바퀴 끝 다시 시도를 보내기 전에 복귀점에서 줄 앞(clean_avoid_look_m)을
+    # 지금 비용 지도와 앞서 본 물체 칸(avoid_seen)으로 보고, 막혔거나 남은 줄이 clean_rejoin_min_m 이하이면 보내지 않고
+    # 건너뜀으로 적는다(clean_avoid.py _rejoin_why). 기본 끔
+    clean_rejoin_check: bool = False
+    clean_rejoin_min_m: float = 0.10
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False
@@ -342,7 +348,8 @@ class FleetParams:
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):
             raise ValueError(f"clean_wait_near_m must be a finite number >= 0 (0 = off), got {near!r}")
-        for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m", "clean_yield_budget_s"):
+        for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m", "clean_yield_budget_s",
+                     "clean_rejoin_min_m"):
             value = getattr(self, name)
             if (isinstance(value, (int, float)) and not isinstance(value, bool)
                     and not (_finite(value) and value > 0)):
