@@ -170,6 +170,8 @@ clean_home_meet: false        # true면 청소 로봇이 집으로 가는 다리
 clean_conflict_skip_start: false  # true면 "곁에 선 로봇" 검사에서 다리 첫 점(청소 로봇 자기 자리)이 이미 겹침 거리 안일 때 첫 점은 빼고, 그 로봇에서 멀어지는 다리(다가가지 않고 clean_yield_band_m 안에 나가며 다시 닿지 않음)만 보낸다. 기본 끔
 clean_yield_band_ahead: false # true면 청소 로봇이 비킬 자리 후보를 거르는 띠를 운반 로봇의 남은 길 전체가 아니라 곧 지날 앞 띠(첫 구간과 그 뒤 clean_conflict_ahead_m)로 줄인다. 길 검사는 그대로. 기본 끔
 clean_yield_margin_zero: false # true면 비킬 자리 후보를 거를 때 띠 밖 여유 clean_yield_margin_m을 0으로 본다. 길 검사는 그대로. 기본 끔
+clean_rejoin_check: false     # true면 청소 회피의 우회 · 줄 시작까지 가기 · 바퀴 끝 다시 시도를 보내기 전에 복귀점에서 줄 앞 clean_avoid_look_m을 지금 비용 지도와 앞서 본 물체 칸으로 보고, 막혔으면 보내지 않고 건너뜀으로 적는다(헛걸음 막기). 기본 끔
+clean_rejoin_min_m: 0.10      # clean_rejoin_check에서 복귀점 뒤 남은 줄이 이 이하이면 가지 않고 건너뜀으로 적는다
 queue_spot_wait: false         # true면 줄 아닌 스테이션(출고)의 가장 싼 대기 자리(W에서는 O_X)를 지나가는 로봇이 곧 비울 때 다른 자리 · 주차로 가지 않고 선 자리에서 기다린다. 기본 끔
 queue_spot_soon_s: 10.0        # 그 자리를 쥔 로봇이 지나가며 그 자리에 닿을 ETA가 이 안이면 곧 비워진다고 본다
 queue_spot_wait_max_s: 20.0    # 이만큼 기다려도 안 비면 지금 규칙(빈 대기 자리, 주차)으로 간다

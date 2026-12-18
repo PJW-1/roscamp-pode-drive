@@ -25,6 +25,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_close_margin_m", "clean_home_meet",
                        "clean_conflict_skip_start",
                        "clean_yield_band_ahead", "clean_yield_margin_zero",
+                       "clean_rejoin_check", "clean_rejoin_min_m",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
@@ -253,6 +254,11 @@ class FleetParams:
     # 켜면 비킬 자리 후보를 거를 때 띠 밖 여유 clean_yield_margin_m을 0으로 본다(띠 반폭 밖이면 후보).
     # 길 검사(앞 띠 가로지름 · 상대 곁 지남 등)는 그대로다. 기본 끔
     clean_yield_margin_zero: bool = False
+    # 켜면 청소 회피의 우회 · 줄 시작까지 가기 · 바퀴 끝 다시 시도를 보내기 전에 복귀점에서 줄 앞(clean_avoid_look_m)을
+    # 지금 비용 지도와 앞서 본 물체 칸(avoid_seen)으로 보고, 막혔거나 남은 줄이 clean_rejoin_min_m 이하이면 보내지 않고
+    # 건너뜀으로 적는다(clean_avoid.py _rejoin_why). 기본 끔
+    clean_rejoin_check: bool = False
+    clean_rejoin_min_m: float = 0.10
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False
@@ -364,7 +370,8 @@ class FleetParams:
         if (isinstance(margin, bool) or not isinstance(margin, (int, float)) or not _finite(margin)
                 or margin < 0):
             raise ValueError(f"clean_close_margin_m must be a finite number >= 0 (0 = off), got {margin!r}")
-        for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m", "clean_yield_budget_s"):
+        for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m", "clean_yield_budget_s",
+                     "clean_rejoin_min_m"):
             value = getattr(self, name)
             if (isinstance(value, (int, float)) and not isinstance(value, bool)
                     and not (_finite(value) and value > 0)):

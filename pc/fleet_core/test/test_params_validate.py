@@ -55,6 +55,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_conflict_skip_start",
                                   # 비킬 자리 후보를 거르는 띠 줄이기 · 여유 0(12-18): 없으면 끔
                                   "clean_yield_band_ahead", "clean_yield_margin_zero",
+                                  # 복귀점 앞 줄 검사(12-18): 없으면 끔
+                                  "clean_rejoin_check", "clean_rejoin_min_m",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
                                   "clean_edge_corner_radius_m", "dock_exit_replan",
