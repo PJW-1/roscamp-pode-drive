@@ -672,6 +672,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
     def _clean_free_line(self, m, job, k: int, note: str):
         """줄 k 뒤의 빈 줄 하나를 먼저 보낼 다리. 없으면 None."""
         for j in job.queue[1:]:
+            if self._rejoin_retry(m, job, j):
+                continue
             leg = self._line_leg(m, job, j)
             if leg is None or self._clean_off_floor(leg):
                 continue

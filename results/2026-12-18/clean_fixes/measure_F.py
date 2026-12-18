@@ -12,7 +12,7 @@
   (a) 보낸 다리 수: 우회(줄 위 물체를 돌아 복귀점으로) · 줄 시작 가기(_avoid_transit의 Nav2 goal) · 다시 시도 줄.
       다시 거둬 다시 보낸 것도 한 번씩 센다
   (b) 그 가운데 보낼 때 복귀점 앞 clean_avoid_look_m이 막혔던 것(지금 비용 지도 · 앞서 본 물체 칸만)
-  (c) 복귀점 뒤 남은 줄이 clean_rejoin_min_m 이하였던 것
+  (c) 복귀점 뒤 남은 줄이 clean_rejoin_min_m 이하였던 것((b)와 겹칠 수 있다)
       (b) · (c)는 켬 칸과 같은 검사(_rejoin_why)를 보낼 때 그림자로 불러 판단한다(결과는 버린다)
   (d) (b) · (c) 다리를 보낸 때부터 그 goal이 끝나거나 거둬질 때까지의 시간 합(재생 시각)
   (e) 이 검사로 새로 적힌 건너뜀(CLEAN_AVOID_GAP · CLEAN_SKIPPED의 까닭이 이 검사인 것) 수
@@ -66,9 +66,9 @@ def probe(t, m, job, leg, kind: str) -> dict:
         on_seen = t._rejoin_seen(job, pts) is not None
     finally:
         t.params = params
-    short = why.startswith("only ")
+    # 막힘과 짧음은 따로 센다(_rejoin_why는 짧으면 막힘을 보기 전에 돌려준다)
     return {"kind": kind, "line": t._avoid_line_no(job, k), "back": [round(v, 3) for v in back],
-            "short": short, "blocked": bool(why) and not short, "map": on_map, "seen": on_seen,
+            "short": why.startswith("only "), "blocked": on_map or on_seen, "map": on_map, "seen": on_seen,
             "why": why}
 
 
@@ -94,6 +94,8 @@ def play(name: str, cell: str, until: float | None) -> dict:
         if row is not None and job.goal_id is not None and job.goal_id != before:
             row.update(t=now[0], robot=m.name, end=None)
             sent.append(row)
+            if m.name in open_:  # 같은 입력에서 앞 goal을 거두고 새 goal을 보냈다
+                open_[m.name][0]["end"] = now[0]
             open_[m.name] = (row, job.goal_id)
 
     t._clean_send = send

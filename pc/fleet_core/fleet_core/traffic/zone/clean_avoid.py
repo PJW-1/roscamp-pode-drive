@@ -496,8 +496,11 @@ class CleanAvoid(CleanRemember):
         p = self.params
         if d.s_back is None:
             why = "no free spot beyond"
-        elif why := self._rejoin_why(m, job, job.segs[d.line], d.s_back, self._avoid_map(m))[0]:
-            pass
+        elif (rejoin := self._rejoin_why(m, job, job.segs[d.line], d.s_back, self._avoid_map(m)))[0]:
+            if d.line in job.avoid_retry:
+                self._rejoin_skip(m, job, d.line, *rejoin)
+                return True
+            why = rejoin[0]
         elif p.clean_nav2_avoid:
             return False
         else:
@@ -644,11 +647,15 @@ class CleanAvoid(CleanRemember):
         why, hit = self._rejoin_why(m, job, job.segs[k], 0.0, self._avoid_map(m))
         if not why:
             return False
+        self._rejoin_skip(m, job, k, why, hit)
+        return True
+
+    def _rejoin_skip(self, m, job, k: int, why: str, hit) -> None:
+        """보내지 않은 다시 시도 줄 k를 건너뜀으로 적는다. 받은 적 없는 줄이므로 로봇 자리와 상관없이 닦은 부분은 없다."""
         # 사건의 구간은 기록된 다시 시도 구간 그대로(_avoid_give_up과 같이 RETRY와 짝을 맞춘다)
         self._avoid_note(m, job, k, *job.avoid_retry[k][1:], why)
         self._avoid_keep(m, job, *job.segs[k], hit, why)
         self._avoid_drop(m, job, k, 0.0)
-        return True
 
     def _avoid_line_no(self, job, k: int) -> int:
         """바퀴 끝 다시 시도 줄과 기억한 구간에서 잘린 뒷부분은 원래 줄 번호로 적는다."""

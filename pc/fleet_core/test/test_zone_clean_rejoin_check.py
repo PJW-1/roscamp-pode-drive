@@ -237,3 +237,53 @@ def test_the_lap_ends_when_every_retry_is_skipped():
     assert not w.job.queue and not w.job.waiting
     assert w.job.stage == BACK and w.job.leg is not None and w.job.leg.kind == BACK
     assert _codes(w).count("CLEAN_SKIPPED") == 2 and not _retry_lines(w)
+
+
+# ---- Codex 검토(12-18)로 찾은 결함 ----
+def test_a_retry_line_picked_ahead_of_a_held_line_is_checked_too():
+    """앞줄이 막혀 뒤의 빈 줄을 먼저 고를 때(_clean_free_line)도 다시 시도 줄은 복귀점 앞을 본다."""
+    w = _world()
+    k, rect = _gone_around(w)
+    _seen(w, k, [rect])
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    job.avoid_retried = True
+    gaps, job.avoid_gaps = job.avoid_gaps, []
+    for line, p0, p1 in gaps:
+        idx = len(job.segs)
+        job.segs.append((p0, p1))
+        job.avoid_retry[idx] = (line, p0, p1)
+    job.queue = [0, *job.avoid_retry]
+    leg = w.t._clean_free_line(m, job, 0, "Q1 is held by pode1")
+    w.out += w.t.take_output()
+    assert leg is None or leg.line not in job.avoid_retry
+    assert all(i not in job.queue for i in job.avoid_retry)
+    assert any("is blocked at" in d for d in _details(w, "CLEAN_SKIPPED"))
+
+
+def test_a_refused_retry_transit_does_not_count_where_the_robot_stands_as_cleaned():
+    """줄 시작 가기를 복귀점 검사로 거절한 다시 시도 줄: 로봇이 우연히 그 줄 위에 있어도 닦은 것으로 세지 않고,
+    기억하는 칸은 복귀점 앞을 막은 칸이다."""
+    w = World(params=replace(load_params(), clean_avoid=True, clean_nav2_avoid=True, clean_rejoin_check=True,
+                             clean_avoid_remember=True))
+    m, job = w.t._robots[CLEANER_NAME], w.job
+    w.to_line(5)
+    a, b = w.t._clean_plan.lines[LINE_6]
+    _seen(w, LINE_6, [SECOND_6])
+    w.t._cancel_goal(m)
+    job.goal_id = job.leg = job.detour = None
+    job.queue, job.waiting = [], []
+    job.avoid_gaps = [(LINE_6, a, b)]
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.45)  # 줄 6 위(받은 적 없음)
+    _feed(w, [SHELF_BOX])
+    w.t._avoid_retry_start(m, job)
+    idx = next(iter(job.avoid_retry))
+    leg = w.t._line_leg(m, job, idx)
+    d = w.t._avoid_transit(m, job, idx, leg)[1]
+    assert d.s_back is not None
+    assert w.t._avoid_transit_refused(m, job, d)
+    w.out += w.t.take_output()
+    assert idx not in job.done
+    skipped = _details(w, "CLEAN_SKIPPED")
+    assert len(skipped) == 1 and "is blocked at" in skipped[0] and "cleaned up to" not in skipped[0]
+    hits = [c for g in job.avoid_kept.get(LINE_6, ()) for c in g.hits]
+    assert hits and all(c[0] > 1.40 for c in hits)  # SHELF_BOX(x 1.06 ~ 1.14)가 아니라 SECOND_6
