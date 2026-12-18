@@ -65,18 +65,14 @@ def slow_poses(w, every: int) -> None:
     """로봇 자세 보고를 every 걸음마다만 관제에 넘긴다(로봇마다 걸음을 엇갈림). 실물 · Gazebo는 약 0.2 s마다 온다."""
     if every <= 1:
         return
-    report = w._report
+    # 보고 줄(link.py)에 넣는 것만 거른다. 장애물 판단(discs) · 로봇 목록은 그대로 둔다
+    for i, name in enumerate(w.robots):
+        line = w._lines[name]
 
-    def _report():
-        k = round(w.t * 10)
-        keep = {n: r for i, (n, r) in enumerate(w.robots.items()) if (k + i) % every == 0}
-        every_robot = w.robots
-        try:
-            w.robots = keep
-            report()
-        finally:
-            w.robots = every_robot
-    w._report = _report
+        def push(t, item, _push=line.push, i=i):
+            if (round(t * 10) + i) % every == 0:
+                _push(t, item)
+        line.push = push
 
 
 def run(cell: str, seed: int, dock_s: float, pose_every: int = POSE_EVERY, overrides: dict | None = None) -> dict:
@@ -253,9 +249,12 @@ def report(runs, verdict: bool, seeds=None) -> str:
         slow = st.mean(map(order_mean, on)) / st.mean(map(order_mean, off)) - 1
         rows += ["", f"**{c} 대 끔({len(pairs)}쌍)**", ""]
         if verdict:
-            have = len(pairs) == len(keys)
+            # README 3.3: seed 351 ~ 370 x 도킹 둘 = 40쌍, 자세 0.2 s(--pose-every 2)
+            need = {(s, d) for s in range(351, 371) for d in DOCKS}
+            have = {(s, d) for s, d in keys} == need and len(pairs) == len(need)
+            have = have and all(r.get("pose_every") == POSE_EVERY for r in on + off)
             halt = stopped(runs, c)
-            checks = [(f"판: {len(pairs)}/{len(keys)}쌍", have), *checks] + ([(f"같은 실패 두 번({halt})으로 멈춤", False)] if halt else [])
+            checks = [(f"판: {len(pairs)}/{len(need)}쌍(seed 351 ~ 370, 자세 0.2 s)", have), *checks] + ([(f"같은 실패 두 번({halt})으로 멈춤", False)] if halt else [])
             rows.append(f"판정: **{'통과' if all(ok for _, ok in checks) else '미달'}**")
         rows += [f"- {name}: {'통과' if ok else '미달'}" if verdict else f"- {name}" for name, ok in checks]
         rows.append(f"- 기록: 새 위반 종류 {new or '없음'}, 주문 시간 {slow:+.1%}")
@@ -292,6 +291,8 @@ def main():
         with ProcessPoolExecutor(args.jobs) as pool:
             jobs = {pool.submit(run, *k, args.pose_every, CELLS[k[0]]): k for k in todo}
             for fut in as_completed(jobs):
+                if fut.cancelled():
+                    continue
                 r = fut.result()
                 runs.append(r)
                 with log.open("a", encoding="utf-8") as f:

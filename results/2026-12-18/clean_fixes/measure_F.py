@@ -130,6 +130,7 @@ def play(name: str, cell: str, until: float | None) -> dict:
             "blocked_map": sum(r["blocked"] and r["map"] for r in sent),
             "blocked_seen_only": sum(r["blocked"] and r["seen"] and not r["map"] for r in sent),
             "short": sum(r["short"] for r in sent),
+            "flagged": len(flagged),
             "flagged_s": round(sum(r["end"] - r["t"] for r in flagged), 1),
             "new_skips": len(skips),
             "skips_gap": sum(e["code"] == "CLEAN_AVOID_GAP" for e in skips),
@@ -158,12 +159,22 @@ def report(rows: list) -> str:
     line("(b) 복귀점 앞이 막힘(비용 지도 · 본 칸만)",
          lambda r: f"{r['blocked']}({r['blocked_map']} · {r['blocked_seen_only']})")
     line("(c) 남은 줄이 경계 이하", lambda r: str(r["short"]))
+    line("헛걸음: (b) 또는 (c)인 다리", lambda r: str(r.get("flagged", "-")))
     line("(d) (b) · (c) 다리의 시간 합(s)", lambda r: f"{r['flagged_s']:.1f}")
     line("(e) 이 검사로 적힌 건너뜀(GAP · SKIPPED)",
          lambda r: f"{r['new_skips']}({r['skips_gap']} · {r['skips_skipped']})")
     line("모든 CLEAN_AVOID_GAP · CLEAN_SKIPPED", lambda r: f"{r['all_gaps']} · {r['all_skipped']}")
     line("(f) 기록과 같음(끔만)", lambda r: "-" if r["same_as_record"] is None else str(r["same_as_record"]))
     line("재생 끝 시각(s)", lambda r: f"{r['end_t']:.1f}")
+    if not untils and all((n, c) in by for n in RUNS for c in CELLS):
+        # README 3.2 R6: 켬에서 헛걸음 수와 그 시간의 네 판 합이 끔보다 줄어든다(끔은 기록과 같아야 한다)
+        same = all(by[n, "끔"]["same_as_record"] for n in RUNS)
+        total = {c: (sum(by[n, c]["flagged"] for n in RUNS), round(sum(by[n, c]["flagged_s"] for n in RUNS), 1))
+                 for c in CELLS}
+        ok = same and total["켬"][0] < total["끔"][0] and total["켬"][1] < total["끔"][1]
+        out += ["", f"- 끔이 네 판 기록과 같음: {same}",
+                f"- 헛걸음 네 판 합: 끔 {total['끔'][0]}번 {total['끔'][1]} s, 켬 {total['켬'][0]}번 {total['켬'][1]} s",
+                f"- {'통과' if ok else '불합격'}: R6 켬에서 헛걸음 수와 시간이 끔보다 줄어듦"]
     return "\n".join(out)
 
 

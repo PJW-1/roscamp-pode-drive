@@ -1377,8 +1377,11 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             seen = None  # 오래 보지 않았으면 지난 자리도 판단도 쓰지 않는다
         if seen is not None and (stamp is None or stamp == seen[0]):
             job.close_seen[other.name] = (*seen[:2], now, *seen[3:])
-            # 앞 판단은 그 자세가 오래되지 않았을 때만 쓴다. 자세가 끊기면 끔처럼 '다가오지 않음'
-            return seen[3] and stamp is not None and now - stamp <= 2 * p.move_retry_wait_s
+            # 앞 판단은 그 자세가 오래되지 않았고 상대 goal이 있을 때만 쓴다. 자세가 끊기면 끔처럼 '다가오지 않음'
+            return (seen[3] and other.goal is not None and stamp is not None
+                    and now - stamp <= 2 * p.move_retry_wait_s)
+        if seen is not None and (seen[0] is None or stamp - seen[0] > 2 * p.move_retry_wait_s):
+            seen = None  # 앞 자세가 너무 오래전이다: 앞 판단 · 가장 가까운 거리를 쓰지 않고 새로 본다
         closing = (other.goal is not None and seen is not None and gap <= p.clean_yield_near_m
                    and gap < math.dist((m.x, m.y), seen[1]) - 1e-3)
         closest = gap
@@ -1643,8 +1646,10 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
 
     def _clean_home_meet(self, m, job) -> bool:
         """집으로 가는 청소 로봇의 만남: 만나면 다리를 거두고 서서 기다린다(늘 청소 로봇이 양보). 선 채
-        그 로봇 길 위면 비킬 자리를 clean_retry_s마다 찾는다. 같은 로봇 때문에 clean_yield_wait_s 넘게 서 있으면
-        끔처럼 다시 집으로 가고, 이번 집 가기에서는 그 로봇 때문에 다시 서지 않는다(서로 기다림 방지).
+        그 로봇 길 위면 비킬 자리를 clean_retry_s마다 찾는다. 만남이 clean_yield_wait_s 넘게 이어지면(만난 로봇이
+        바뀌어도, 비켜 간 시간도 센다) 끔처럼 다시 집으로 가고, 이번 집 가기에서는 그때 만난 로봇 때문에 다시
+        서지 않는다(서로 기다림 방지). 경로 다리(clean_route_legs)를 달리는 동안은 _clean_meeting이 청소 로봇을
+        선 것으로 보고 만남을 본다(남은 길과 상대 길의 교차는 보지 않는다).
         섰거나 서 있으면 True(이번 차례에 집 다리를 보내지 않는다)."""
         other, why = self._clean_meeting(m, job, skip=job.home_pass)
         if other is None or self._on_reserved(m):
@@ -1652,12 +1657,15 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             job.home_met, job.home_met_since = "", None
             return False
         now, p = self._clock(), self.params
-        if job.home_met != other.name or job.home_met_since is None:
-            job.home_met, job.home_met_since = other.name, now
+        # 시계는 만남이 이어진 시간이다(만난 로봇이 바뀌어도, 비켜 간 시간도 센다). 끊기면 다시 센다
+        if job.home_met_since is None:
+            job.home_met_since = now
+        job.home_met = other.name
         waited = now - job.home_met_since
         if waited >= p.clean_yield_wait_s:
+            # 이번 집 가기에서는 이 로봇에 다시 서지 않는다. 만남이 이어지는 동안 다른 로봇도 곧바로 넘긴다
             job.home_pass.add(other.name)
-            job.home_met, job.home_met_since = "", None
+            job.home_met = ""
             self._event("INFO", "CLEAN_YIELD", f"goes on home: {other.name} still meets it {waited:.0f} s "
                         f"after stopping on the way home ({why})", m.name)
             return False

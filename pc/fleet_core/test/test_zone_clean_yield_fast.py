@@ -343,3 +343,35 @@ def _jitter_flaps(margin) -> int:
 def test_jitter_flaps_without_the_margin_and_not_with_it():
     assert _jitter_flaps(0.0) >= 1
     assert _jitter_flaps(0.03) == 0
+
+
+def test_a_stop_is_let_go_when_the_transport_drops_its_goal_without_a_new_pose():
+    """새 자세 없이 상대 goal이 없어져도 놓는다(앞 판단을 쓰는 차례에도 goal을 본다)."""
+    w, here, sign = _closing_scene(True, 0.03)
+    t, job = w.t, w.job
+    c, m = t._robots[CLEANER_NAME], t._robots["pode1"]
+    w.now += 0.1
+    w.pos["pode1"] = (here[0], here[1] + sign * 0.28)
+    w.report("pode1")
+    assert "closes in" in t._clean_meeting(c, job)[1]
+    m.goal = None
+    w.now += 0.1
+    assert t._clean_meeting(c, job)[0] is None
+
+
+def test_a_closing_verdict_does_not_come_back_after_the_poses_went_silent():
+    """자세가 2 x move_retry_wait_s 넘게 끊겼다가 오면 앞 판단 · 가장 가까운 거리를 쓰지 않고 새로 본다."""
+    w, here, sign = _closing_scene(True, 0.03)
+    t, job, p = w.t, w.job, w.params
+    c = t._robots[CLEANER_NAME]
+    w.now += 0.1
+    w.pos["pode1"] = (here[0], here[1] + sign * 0.28)
+    w.report("pode1")
+    assert "closes in" in t._clean_meeting(c, job)[1]
+    for _ in range(round((2 * p.move_retry_wait_s + 1.0) / 0.1)):
+        w.now += 0.1
+        t._clean_meeting(c, job)
+    w.now += 0.1
+    w.pos["pode1"] = (here[0], here[1] + sign * 0.30)
+    w.report("pode1")
+    assert t._clean_meeting(c, job)[0] is None

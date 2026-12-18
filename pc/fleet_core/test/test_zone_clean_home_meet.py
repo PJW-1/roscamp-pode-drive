@@ -45,9 +45,9 @@ def _plain_home(on, **changed):
     return w, here, sign
 
 
-def _routed_home(on, **changed):
-    """EAST에서 경로 다리로 집에 가는 청소 로봇(피난). pode1은 아직 멀리 있다."""
-    w = World({CLEANER_NAME: "P-1", "pode1": "P-2"},
+def _routed_home(on, more=(), **changed):
+    """EAST에서 경로 다리로 집에 가는 청소 로봇(피난). pode1은 아직 멀리 있다. more: 더 둘 (로봇, 지점)."""
+    w = World({CLEANER_NAME: "P-1", "pode1": "P-2", **dict(more)},
               replace(load_params(), clean_route_legs=True, clean_home_meet=on, **changed))
     job, c = w.job, w.t._robots[CLEANER_NAME]
     w.to_line()
@@ -215,3 +215,24 @@ def test_on_a_stopped_cleaner_goes_home_when_its_spot_gets_reserved(monkeypatch)
     for _ in range(3):
         w.step()
     assert [o for o in w.out if isinstance(o, MoveOrderCmd) and o.robot == CLEANER_NAME] and c.goal is not None
+
+
+def test_on_goes_on_home_when_robots_take_turns_meeting_it(monkeypatch):
+    """만난 로봇이 번갈아 바뀌어도 만남이 clean_yield_wait_s 넘게 이어지면 다시 집으로 간다(시계는 만남이 이어진 시간)."""
+    w, c, order = _routed_home(True, more=[("pode2", "P-3")])
+    t, p = w.t, w.params
+    turns = [t._robots["pode1"], t._robots["pode2"]]
+    calls = [0]
+
+    def meeting(m, job, skip=()):
+        calls[0] += 1
+        live = [o for o in turns if o.name not in skip]
+        return (live[calls[0] % len(live)], "test meeting") if live else (None, "")
+    monkeypatch.setattr(t, "_clean_meeting", meeting)
+    monkeypatch.setattr(t, "_clean_yield_on_the_way_home", lambda *a: False)
+    w.out.clear()
+    start = w.now
+    while w.now < start + p.clean_yield_wait_s + 1.0:
+        w.step()
+    goes = [o for o in w.out if isinstance(o, EventOut) and o.code == "CLEAN_YIELD" and "goes on home" in o.detail]
+    assert goes and c.goal is not None
