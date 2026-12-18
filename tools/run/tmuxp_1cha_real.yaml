@@ -9,6 +9,10 @@
 #   DB 데이터는 볼륨에 남으므로(7회차부터) 처음 한 번만 setup_db를 돌리고(데이터를 지움) 위 화살표로 브리지를 다시 띄운다.
 # 시험 모드(7회차 C-15): ~/.bashrc에 export IPONIC_DB_DSN_TEST=service=ifp_mode_test 도 두면 브리지가 두 DB로 켜져
 #   관리자 화면에서 재시작 없이 바꾼다. 시험 모드 DB는 시험 전마다 clone_test_db로 복제(docs/시험_모드_실행_안내.md).
+# 비상정지(7회차): 관리자 화면의 [비상정지] · [비상정지 해제]는 브라우저가 비상정지 장치(8100)에 바로 보낸다.
+#   브리지는 그 주소를 화면에 알려 줄 뿐이고, 주소가 없으면 버튼이 "주소가 설정되지 않았습니다"로 막힌다.
+#   기본값은 이 PC의 첫 IP(hostname -I)다. 비상정지 장치가 다른 PC에 있거나 브라우저가 다른 IP로 들어오면
+#   ~/.bashrc에 export IPONIC_ESTOP_URL=http://<비상정지 장치 PC>:8100/estop 을 둔다.
 # 설명: docs/1차_연동_실행_안내.html "원격 PC에서 tmux로 띄우기"
 session_name: iponic-real
 start_directory: ../..   # 저장소 뿌리 (tmuxp는 설정 파일 위치를 기준으로 봄)
@@ -18,7 +22,8 @@ windows:
       - shell_command:
           - source tools/run/pane_env.sh bridge real
           - docker compose -f design/db/compose.yaml up -d
-          - python -m service_bridge.tools.check_db && python -m service_bridge.main --ros-args -p mode:=NORMAL
+          - ': "${IPONIC_ESTOP_URL:=http://$(hostname -I | cut -d" " -f1):8100/estop}"; echo "비상정지 장치 주소: $IPONIC_ESTOP_URL"'
+          - python -m service_bridge.tools.check_db && python -m service_bridge.main --ros-args -p mode:=NORMAL -p estop_url:="$IPONIC_ESTOP_URL"
   - window_name: central
     panes:
       - shell_command:
