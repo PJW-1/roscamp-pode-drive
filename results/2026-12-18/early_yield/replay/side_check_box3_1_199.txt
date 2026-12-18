@@ -1,0 +1,21 @@
+[INFO] [1797569671.178541435] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/real1217_1218/box3_1/bag/bag_0.mcap.zstd
+ 190.00 gap 0.772 along  0.163 side 0.639
+ 190.50 gap 0.713 along  0.113 side 0.616
+ 191.00 gap 0.656 along  0.059 side 0.604
+ 191.50 gap 0.631 along  0.029 side 0.604
+ 192.00 gap 0.591 along  0.018 side 0.573
+ 192.50 gap 0.546 along  0.018 side 0.529
+ 193.00 gap 0.514 along  0.019 side 0.496
+ 193.50 gap 0.514 along  0.019 side 0.496
+ 194.00 gap 0.485 along  0.019 side 0.467
+ 194.50 gap 0.451 along  0.310 side 0.252
+ 195.00 gap 0.430 along  0.259 side 0.252
+ 195.50 gap 0.412 along  0.209 side 0.253
+ 196.00 gap 0.412 along  0.209 side 0.253
+ 196.50 gap 0.407 along  0.205 side 0.248
+ 197.00 gap 0.310 along  0.150 side 0.202
+ 197.50 gap 0.238 along  0.111 side 0.166
+ 198.00 gap 0.186 along  0.087 side 0.134
+ 198.50 gap 0.134 along  0.084 side 0.137
+ 199.00 gap 0.106 along  0.051 side 0.127
+min gap 0.106  min side while 0<along<=0.60 0.127
