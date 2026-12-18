@@ -45,21 +45,26 @@ def main():
     ap.add_argument("--seeds", default="351-355")
     ap.add_argument("--jobs", type=int, default=5)
     ap.add_argument("--scenes", nargs="+", default=list(run_see.SCENES))
+    ap.add_argument("--report", action="store_true", help="판을 돌리지 않고 rejoin_<out>.jsonl에서 표만 다시 쓴다")
     args = ap.parse_args()
-    lo, _, hi = args.seeds.partition("-")
-    tasks = [(s, c, seed) for s in args.scenes for c in CELLS for seed in range(int(lo), int(hi or lo) + 1)]
-    with ProcessPoolExecutor(args.jobs) as pool:
-        rows = list(pool.map(run, tasks))
-    (HERE / f"rejoin_{args.out}.jsonl").write_text(
-        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    jsonl = HERE / f"rejoin_{args.out}.jsonl"
+    if args.report:
+        rows = [json.loads(x) for x in jsonl.read_text(encoding="utf-8").splitlines() if x.strip()]
+    else:
+        lo, _, hi = args.seeds.partition("-")
+        tasks = [(s, c, seed) for s in args.scenes for c in CELLS for seed in range(int(lo), int(hi or lo) + 1)]
+        with ProcessPoolExecutor(args.jobs) as pool:
+            rows = list(pool.map(run, tasks))
+        jsonl.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     out = ["| 장면 | 칸 | 판 | 멈춤(stalled) | 세 바퀴 끝냄 | 덮은 비율 평균(바퀴별) | 물체 틈 최소(m) | 위반 | 우회 · 건너뜀(GAP) · 넘김(SKIPPED) |",
            "|---|---|---|---|---|---|---|---|---|"]
     for scene in args.scenes:
         for c in CELLS:
             q = [r for r in rows if r["scene"] == scene and r["cell"] == c]
             laps = sum(len(r["laps"]) >= rr.LAPS for r in q)
-            cover = [round(sum(r["covered"].get(str(n), r["covered"].get(n, 0)) for r in q) / len(q), 3)
-                     for n in range(1, rr.LAPS + 1)] if q and isinstance(q[0]["covered"], dict) else "-"
+            # covered는 바퀴마다 덮은 비율의 리스트다(run_remember). 못 돈 바퀴는 0
+            cover = [round(sum(r["covered"][n] if n < len(r["covered"]) else 0 for r in q) / len(q), 3)
+                     for n in range(rr.LAPS)] if q else "-"
             gaps = [r["object_gap"][CLEANER] for r in q if r["object_gap"]]
             out.append(f"| {scene} | {c} | {len(q)} | {sum(r['stalled_at'] is not None for r in q)} | {laps} | {cover} | "
                        f"{min(gaps):.4f} | {sum(len(r['violations']) for r in q)} | "
