@@ -1,0 +1,189 @@
+{
+ "box3_1": {
+  "stays": [
+   {
+    "robot": "pode2",
+    "t0": 114.4,
+    "t1": 124.2,
+    "s": 9.8,
+    "x": 0.542,
+    "y": 0.236,
+    "yaw": -17,
+    "cmd_hz": 19.7
+   }
+  ],
+  "passes": [
+   {
+    "robot": "pode1",
+    "t0": 162.2,
+    "s": 0.5
+   },
+   {
+    "robot": "pode1",
+    "t0": 232.2,
+    "s": 2.3
+   },
+   {
+    "robot": "pode2",
+    "t0": 39.5,
+    "s": 5.2
+   },
+   {
+    "robot": "pode2",
+    "t0": 112.6,
+    "s": 13.0
+   },
+   {
+    "robot": "pode2",
+    "t0": 209.3,
+    "s": 5.0
+   }
+  ],
+  "fails": {
+   "pode1": 0,
+   "pode2": 1,
+   "pode3": 1
+  },
+  "n_stay": 1,
+  "stay_s": 9.8,
+  "n_pass": 5,
+  "pass_over3": 3,
+  "pass_over3_s": 23.2
+ },
+ "box3_2": {
+  "stays": [
+   {
+    "robot": "pode1",
+    "t0": 86.9,
+    "t1": 94.6,
+    "s": 7.7,
+    "x": 0.538,
+    "y": 0.238,
+    "yaw": -20,
+    "cmd_hz": 19.9
+   }
+  ],
+  "passes": [
+   {
+    "robot": "pode1",
+    "t0": 82.5,
+    "s": 13.0
+   },
+   {
+    "robot": "pode1",
+    "t0": 164.8,
+    "s": 0.2
+   },
+   {
+    "robot": "pode2",
+    "t0": 32.0,
+    "s": 1.4
+   },
+   {
+    "robot": "pode2",
+    "t0": 109.0,
+    "s": 2.1
+   },
+   {
+    "robot": "pode2",
+    "t0": 115.0,
+    "s": 2.5
+   },
+   {
+    "robot": "pode2",
+    "t0": 259.0,
+    "s": 0.1
+   },
+   {
+    "robot": "pode2",
+    "t0": 260.7,
+    "s": 1.5
+   }
+  ],
+  "fails": {
+   "pode1": 1,
+   "pode2": 0,
+   "pode3": 0
+  },
+  "n_stay": 1,
+  "stay_s": 7.7,
+  "n_pass": 7,
+  "pass_over3": 1,
+  "pass_over3_s": 13.0
+ },
+ "box3_3": {
+  "stays": [],
+  "passes": [
+   {
+    "robot": "pode1",
+    "t0": 242.4,
+    "s": 2.4
+   },
+   {
+    "robot": "pode2",
+    "t0": 46.8,
+    "s": 5.9
+   },
+   {
+    "robot": "pode2",
+    "t0": 192.5,
+    "s": 6.6
+   },
+   {
+    "robot": "pode2",
+    "t0": 267.1,
+    "s": 0.4
+   },
+   {
+    "robot": "pode2",
+    "t0": 269.7,
+    "s": 0.5
+   }
+  ],
+  "fails": {
+   "pode1": 0,
+   "pode2": 0,
+   "pode3": 0
+  },
+  "n_stay": 0,
+  "stay_s": 0,
+  "n_pass": 5,
+  "pass_over3": 2,
+  "pass_over3_s": 12.5
+ },
+ "run1": {
+  "stays": [],
+  "passes": [
+   {
+    "robot": "pode1",
+    "t0": 233.8,
+    "s": 2.9
+   },
+   {
+    "robot": "pode2",
+    "t0": 40.1,
+    "s": 3.9
+   },
+   {
+    "robot": "pode2",
+    "t0": 114.7,
+    "s": 2.3
+   },
+   {
+    "robot": "pode2",
+    "t0": 186.3,
+    "s": 1.6
+   }
+  ],
+  "fails": {
+   "pode1": 0,
+   "pode2": 0,
+   "pode3": 0
+  },
+  "n_stay": 0,
+  "stay_s": 0,
+  "n_pass": 4,
+  "pass_over3": 1,
+  "pass_over3_s": 3.9
+ }
+}

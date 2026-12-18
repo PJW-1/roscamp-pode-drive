@@ -1,0 +1,3 @@
+p_1 layout 1 set p gui false built 41c458810dbf05aab29854e3358d306edf32b6bf+sim_wiring.patch+sim_mppi.patch (results 7bf884e87: no code change) script  start 2026-12-18T13:52:51+09:00
+end: finished (run.sh killed by the host at 707 s; stopped by hand after the monitor PASS) 2026-12-18T14:05:31+09:00
+bag: recorder did not finish on stop (no metadata); metadata rebuilt with ros2 bag reindex 2026-12-18T14:06:26+09:00

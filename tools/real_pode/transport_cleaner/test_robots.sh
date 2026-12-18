@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u AMCL_REFRESH -u AMCL_ALPHA -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${KEEPOUT_ESCAPE-unset}" > logs/escape; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${IMU_REC-unset}" > logs/imu; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${EARLY_YIELD-unset}" > logs/earlyyield; echo "${AMCL_REFRESH-unset}" > logs/amclrefresh; echo "${VISION_LINK-unset}" > logs/vision; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "${SCAN_DESKEW-unset}" > logs/deskew; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${KEEPOUT_ESCAPE-unset}" > logs/escape; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${IMU_REC-unset}" > logs/imu; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${EARLY_YIELD-unset}" > logs/earlyyield; echo "${AMCL_REFRESH-unset}" > logs/amclrefresh; echo "${VISION_LINK-unset}" > logs/vision; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "${SCAN_DESKEW-unset}" > logs/deskew; echo "${NAV_PROGRESS_S-unset} ${MPPI_REGEN-unset}" > logs/mppistuck; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; echo "${BAG_IMU-unset}" > logs/bag_imu; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -1003,6 +1003,30 @@ run stop > /dev/null 2>&1
 setup; BAG_COSTMAP=1 PROFILE="$here/real_1217.conf" run start t72b > "$root/out" 2>&1; rc=$?
 check "real_1217.conf가 부르는 시연 프로필의 값보다도 명령행이 앞선다(rc $rc)" "$([ $rc = 0 ] && [ "$(cat "$k1/logs/bag_costmap")" = 1 ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
+check "real_1217.conf: 진행 검사 3 s는 운반 로봇에만 넘기고 MPPI 잡음은 넘기지 않는다($(lean mppistuck))" \
+  "$(setup; PROFILE="$here/real_1217.conf" run start t72c > "$root/out" 2>&1; r=$(lean mppistuck); run stop > /dev/null 2>&1
+     [ "$r" = "3.0 unset|unset unset|3.0 unset|" ] && grep -q '진행 검사 3.0 s · MPPI 잡음 매 주기 0(운반 로봇만)' "$root/out" && echo 0 || echo 1)"
+# 74. NAV_PROGRESS_S · MPPI_REGEN: 운반 로봇에만 붙는다(CLEANER_NAV=1이어도 청소 로봇에는 안 붙음). 틀린 값은 ssh도 안 부른다
+setup; run start t74 > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1; u="unset unset"
+check "NAV_PROGRESS_S · MPPI_REGEN이 없으면 넘기지 않는다(rc $rc, $(lean mppistuck))" \
+  "$([ $rc = 0 ] && [ "$(lean mppistuck)" = "$u|$u|$u|" ] && echo 0 || echo 1)"
+setup; NAV_PROGRESS_S=3 MPPI_REGEN=1 CLEANER_NAV=1 run start t74a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "NAV_PROGRESS_S=3 · MPPI_REGEN=1은 운반 로봇에만 넘긴다(rc $rc, $(lean mppistuck))" \
+  "$([ $rc = 0 ] && [ "$(lean mppistuck)" = "3 1|unset unset|3 1|" ] && grep -q '진행 검사 3 s · MPPI 잡음 매 주기 1(운반 로봇만)' "$root/out" && echo 0 || echo 1)"
+setup; MPPI_REGEN=0 run start t74b > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "MPPI_REGEN=0은 넘기지 않는다(rc $rc, $(lean mppistuck))" \
+  "$([ $rc = 0 ] && [ "$(lean mppistuck)" = "unset unset|unset unset|unset unset|" ] && echo 0 || echo 1)"
+for bad in 1.9 10.5 0 x -3 '3;id' 3.0.0; do
+  setup; rm -f "$root"/ssh_log.*; NAV_PROGRESS_S=$bad FAKE_LOG="$root/ssh_log" run start t74c > "$root/out" 2>&1; rc=$?
+  check "틀린 NAV_PROGRESS_S($bad)는 아무 로봇도 안 켜고 ssh도 안 부른다(rc $rc)" \
+    "$([ $rc = 2 ] && none_started && ! ls "$root"/ssh_log.* > /dev/null 2>&1 && grep -q 'bad NAV_PROGRESS_S' "$root/out" && echo 0 || echo 1)"
+done
+setup; MPPI_REGEN=yes run start t74d > "$root/out" 2>&1; rc=$?
+check "틀린 MPPI_REGEN은 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad MPPI_REGEN' "$root/out" && echo 0 || echo 1)"
+setup; sed -i 's/NAV_PROGRESS_S/NAV_PROGRESS_X/g' "$k1/start.sh"
+NAV_PROGRESS_S=3 run start t74e > "$root/out" 2>&1; rc=$?
+check "start.sh가 NAV_PROGRESS_S를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" \
+  "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 NAV_PROGRESS_S를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
 
 # 18~19. md5_check.sh: 커밋과 같으면 통과, 일반 파일을 같은 내용의 바깥 파일 링크로 바꾸면 다름
 md5=$here/md5_check.sh

@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "/mnt/c/Users/pjw/ros2camp/wt/mppi-stuck-1218/results/2026-12-18/mppi_stuck/gz/judge.py", line 267, in <module>
+    main()
+  File "/mnt/c/Users/pjw/ros2camp/wt/mppi-stuck-1218/results/2026-12-18/mppi_stuck/gz/judge.py", line 254, in main
+    verdict, rows = judge(folder)
+                    ^^^^^^^^^^^^^
+  File "/mnt/c/Users/pjw/ros2camp/wt/mppi-stuck-1218/results/2026-12-18/mppi_stuck/gz/judge.py", line 200, in judge
+    said = [(float(m[1]), m[2], m[3], m[4]) for m in LOG.finditer(log_text(folder))]
+                                                                  ^^^^^^^^^^^^^^^^
+  File "/mnt/c/Users/pjw/ros2camp/wt/mppi-stuck-1218/results/2026-12-18/mppi_stuck/gz/judge.py", line 141, in log_text
+    return one("launch.log") + one("monitor.log")
+                               ^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/Users/pjw/ros2camp/wt/mppi-stuck-1218/results/2026-12-18/mppi_stuck/gz/judge.py", line 140, in one
+    return f.read_text(errors="replace") if f.exists() else gzip.open(f"{f}.gz", "rt", errors="replace").read()
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/gzip.py", line 61, in open
+    binary_file = GzipFile(filename, gz_mode, compresslevel)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/gzip.py", line 192, in __init__
+    fileobj = self.myfileobj = builtins.open(filename, mode or 'rb')
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/pjw/gz_runs/mppi1218/p_2c/monitor.log.gz'

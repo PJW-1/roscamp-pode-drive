@@ -12,6 +12,7 @@
 #                         # KEEPOUT_ESCAPE=1(금지 구역 안에서 길 만들기, 기본 끔)도 운반 로봇 start.sh에만 붙인다
 #                         # AISLE_FIRST=1이면 운반 로봇 start.sh 명령 앞에 AISLE_FIRST=1을 붙인다(청소 로봇은 안 받음, 로봇 start.sh의 스위치)
 #                         # RPP_CENTER=1(통로 가운데 맞추기)도 AISLE_FIRST처럼 운반 로봇에만 붙인다
+#                         # NAV_PROGRESS_S=3(Nav2 진행 검사 초, 2 ~ 10) · MPPI_REGEN=1(MPPI 잡음 매 주기)도 운반 로봇에만 붙인다(CLEANER_NAV와 상관없음)
 #                         # NO_JSP=1이면 운반 · 청소 로봇 모두의 start.sh 명령 앞에 NO_JSP=1을 붙인다(joint_state_publisher 끔)
 #                         # NO_JOINT_STATES · POSE_RELAY · FSM_LEAN · WATCHDOG_CPP · NAV_LEAN=1도 같다(CPU 줄이기). BAG_LEAN=1은 bag_record.sh 앞에 붙인다
 #                         # IMU_REC=1이면 모든 로봇의 start.sh에 IMU_REC=1을, bag_record.sh에 BAG_IMU=1을 붙인다(IMU는 녹화만)
@@ -106,6 +107,8 @@ nav_env() {
   [ "$1" != "$CLEANER" ] && [ "${PLAN_FAIL_RETRY:-}" = 1 ] && { NV+="PLAN_FAIL_RETRY=1 "; NVK+=" PLAN_FAIL_RETRY"; }
   [ "$1" != "$CLEANER" ] && [ "${KEEPOUT_ESCAPE:-}" = 1 ] && { NV+="KEEPOUT_ESCAPE=1 "; NVK+=" KEEPOUT_ESCAPE"; }
   [ "$1" != "$CLEANER" ] && [ "${RPP_CENTER:-}" = 1 ] && { NV+="RPP_CENTER=1 "; NVK+=" RPP_CENTER"; }
+  [ "$1" != "$CLEANER" ] && [ -n "${NAV_PROGRESS_S:-}" ] && { NV+="NAV_PROGRESS_S=$NAV_PROGRESS_S "; NVK+=" NAV_PROGRESS_S"; }
+  [ "$1" != "$CLEANER" ] && [ "${MPPI_REGEN:-}" = 1 ] && { NV+="MPPI_REGEN=1 "; NVK+=" MPPI_REGEN"; }
   for v in $ALL_SW; do
     [ "$v" = VISION_LINK ] && [[ " ${VISION_OFF:-} " == *" $1 "* ]] && continue
     [ "${!v:-}" = 1 ] && { NV+="$v=1 "; NVK+=" $v"; }
@@ -289,6 +292,18 @@ case ${1:-} in
     case ${PLAN_FAIL_RETRY-} in ''|0|1) ;; *) echo "bad PLAN_FAIL_RETRY: use 0 or 1 (or unset)"; exit 2 ;; esac
     case ${KEEPOUT_ESCAPE-} in ''|0|1) ;; *) echo "bad KEEPOUT_ESCAPE: use 0 or 1 (or unset)"; exit 2 ;; esac
     case ${RPP_CENTER-} in ''|0|1) ;; *) echo "bad RPP_CENTER: use 0 or 1 (or unset)"; exit 2 ;; esac
+    case ${MPPI_REGEN-} in ''|0|1) ;; *) echo "bad MPPI_REGEN: use 0 or 1 (or unset)"; exit 2 ;; esac
+    # NAV_PROGRESS_S: 범위는 로봇 make_params.py와 같은 함수로 본다
+    [ -z "${NAV_PROGRESS_S-}" ] || python3 - "$here/.." "$NAV_PROGRESS_S" <<'PY' \
+      || { echo "bad NAV_PROGRESS_S: use seconds within 2 ~ 10 (or unset)"; exit 2; }
+import sys
+sys.path.insert(0, sys.argv[1])
+from make_params import checked_progress_s
+try:
+    checked_progress_s(sys.argv[2])
+except ValueError:
+    sys.exit(1)
+PY
     # 모든 로봇의 start.sh에 붙이는 스위치(joint_state_publisher 끄기 · CPU 줄이기 · 마지막 자세 보내기)
     for v in $ALL_SW; do
       case ${!v-} in ''|0|1) ;; *) echo "bad $v: use 0 or 1 (or unset)"; exit 2 ;; esac
@@ -357,7 +372,7 @@ PY
     echo "관제 params 확인: $PARAM_NOTE"
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
-      "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
+      "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), 진행 검사 ${NAV_PROGRESS_S:-파일 값 10} s · MPPI 잡음 매 주기 ${MPPI_REGEN:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
       "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 닿기 전 양보 ${EARLY_YIELD:-0}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(${VISION_OFF:+$VISION_OFF 빼고 }모든 로봇)"
     [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
     echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0} AMCL_REFRESH=${AMCL_REFRESH:-0}"

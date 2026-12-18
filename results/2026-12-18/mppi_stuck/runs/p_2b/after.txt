@@ -1,0 +1,4 @@
+progress_checker:
+  movement_time_allowance: 3.0
+  plugin: nav2_controller::PoseProgressChecker
+  required_movement_angle: 0.5

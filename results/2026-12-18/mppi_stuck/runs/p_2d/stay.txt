@@ -1,0 +1,2 @@
+== p_2d: stays>3s 0 (0 s); passes 7, dwell>3s 2 (7.9 s); progress fails {'pode1': 0, 'pode2': 2, 'pode3': 1}
+  passes pode1@155.5:3.5 pode1@162.9:4.4 pode1@254.3:1.1 pode2@39.1:1.2 pode2@108.5:2.4 pode2@198.1:1.7 pode2@204.9:1.4
