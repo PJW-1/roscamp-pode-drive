@@ -73,7 +73,7 @@ grep -vE '^clean_edge_(gap_m|end_in_m):' "$root/edge1.yaml" > "$root/noedgekey.y
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
-grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
+grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
 sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
@@ -97,7 +97,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -290,7 +290,7 @@ check "원본에 clean_home_dock 키가 없으면 CLEAN_DOCK=true 거절" "$(ref
 
 # 3e. 12-14 새 관제 스위치: CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED(true|false), CLEAN_WAIT_NEAR_M(0 이상 실수), ETA_PROFILE(rpp|mppi)
 for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED clean_nav2_avoid:CLEAN_NAV2_AVOID clean_trim_parked:CLEAN_TRIM_PARKED clean_avoid_remember:CLEAN_AVOID_REMEMBER \
-  clean_avoid_near_shelf:CLEAN_AVOID_NEAR_SHELF clean_avoid_edge:CLEAN_AVOID_EDGE clean_avoid_hold:CLEAN_AVOID_HOLD clean_avoid_sweep:CLEAN_AVOID_SWEEP clean_hold_eta:CLEAN_HOLD_ETA \
+  clean_avoid_near_shelf:CLEAN_AVOID_NEAR_SHELF clean_avoid_edge:CLEAN_AVOID_EDGE clean_avoid_hold:CLEAN_AVOID_HOLD clean_avoid_sweep:CLEAN_AVOID_SWEEP clean_hold_eta:CLEAN_HOLD_ETA clean_no_prewait:CLEAN_NO_PREWAIT clean_yield_fast:CLEAN_YIELD_FAST clean_close_on_pose:CLEAN_CLOSE_ON_POSE \
   clean_private_leave:CLEAN_PRIVATE_LEAVE \
   clean_share:CLEAN_SHARE; do
   k=${kk%%:*}; E=${kk#*:}
@@ -480,7 +480,7 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
   PYP="$repo0/pc/fleet_core" go real PROFILE="$here/real_1217.conf" VISION_PYTHON="$root/bin/vpy"
   d=$(diff "$root/demo.yaml" "$P" | sed -nE 's/^> ([a-z_]+: *[a-z0-9.]+).*/\1/p' | sort | tr '\n' ',')
   check "진짜 load_params: real_1217.conf를 받고 시연과 다른 줄은 정한 것뿐(rc $rc, $d)" \
-    "$(started && [ "$d" = "clean_avoid_edge: true,clean_avoid_hold: true,clean_avoid_near_shelf: true,clean_avoid_sweep: true,clean_edge_corner_radius_m: 0.12,clean_edge_end_in_m: 0.075,clean_edge_every: 1,clean_edge_gap_m: 0.045,clean_hold_eta: true,clean_private_leave: true,clean_share: true," ] && echo 0 || echo 1)"
+    "$(started && [ "$d" = "clean_avoid_edge: true,clean_avoid_hold: true,clean_avoid_near_shelf: true,clean_avoid_sweep: true,clean_hold_eta: true,clean_no_prewait: true,clean_private_leave: true,clean_share: true,clean_yield_fast: true," ] && echo 0 || echo 1)"
 else
   echo "건너뜀: 진짜 load_params(fleet_core를 import하지 못함)"
 fi

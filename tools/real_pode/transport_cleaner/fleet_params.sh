@@ -18,6 +18,9 @@
 #   CLEAN_AVOID_NEAR_SHELF · CLEAN_AVOID_EDGE · CLEAN_AVOID_HOLD · CLEAN_AVOID_SWEEP  비면 그대로. true 또는 false면 SRC의 같은 이름 키(소문자)에 쓴다
 #                   (키가 없으면 거절). true는 clean_avoid도 켜져 있어야 한다(아니면 load_params가 거절)
 #   CLEAN_HOLD_ETA  비면 그대로. true 또는 false면 SRC의 clean_hold_eta 키에 쓴다(키가 없으면 거절, 막힌 줄이 늦게 풀리면 다른 줄부터)
+#   CLEAN_NO_PREWAIT 비면 그대로. true 또는 false면 SRC의 clean_no_prewait 키에 쓴다(키가 없으면 거절, 청소 줄을 운반 로봇의 예약 · 앞길 때문에 미리 막지 않기)
+#   CLEAN_YIELD_FAST 비면 그대로. true 또는 false면 SRC의 clean_yield_fast 키에 쓴다(키가 없으면 거절, 비킬 자리 찾기를 빠르게 · 시간 상한)
+#   CLEAN_CLOSE_ON_POSE 비면 그대로. true 또는 false면 SRC의 clean_close_on_pose 키에 쓴다(키가 없으면 거절, 다가옴은 새 자세로만 판단)
 #   CLEAN_PRIVATE_LEAVE  비면 그대로. true 또는 false를 clean_private_leave에 쓴다
 #   CLEAN_PRIVATE_GOAL_M 비면 그대로. 0(끔) 또는 clean_reach_m 이상의 실수를 clean_private_goal_m에 쓴다
 #   CLEAN_SHARE     비면 그대로. true 또는 false를 clean_share에 쓴다
@@ -93,7 +96,7 @@ make_params() {
     PARAM_KEYS+=" clean_home_dock=$chd"
   fi
   for sw in KEEPOUT_BACKOUT:keepout_backout CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember \
-    CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep CLEAN_HOLD_ETA:clean_hold_eta \
+    CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep CLEAN_HOLD_ETA:clean_hold_eta CLEAN_NO_PREWAIT:clean_no_prewait CLEAN_YIELD_FAST:clean_yield_fast CLEAN_CLOSE_ON_POSE:clean_close_on_pose \
     CLEAN_PRIVATE_LEAVE:clean_private_leave \
     CLEAN_SHARE:clean_share; do
     sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
