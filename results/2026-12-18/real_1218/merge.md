@@ -12,6 +12,7 @@
 | 4 | `fix/yield-stall-2026-12-18`의 새 커밋 18개 | `6c7c8a968` | `44211d416` | `conf.sh`의 스위치 이름 목록. 양쪽 이름을 모두 남김 |
 | 5 | `integ/real-1217`의 공유기 주소 변경(192.168.2.x) | `5630b60e0` | `e905a5a2f` | 없음 |
 | 6 | `fix/yield-stall-2026-12-18`의 기록 바로잡음 | `4895f88d3` | `32525d8a5` | 없음. `results/`의 문서 · 표 · 기록 도구만 바뀜 |
+| 7 | `fix/mppi-stuck-2026-12-18` | `cf75bad72` | `0ac93bc32` | `README.md` · `start.sh` · `conf.sh` · `robots.sh` · `test_robots.sh`(모두 `tools/real_pode` 아래). 스위치 이름 · 안내 문구 · 시험용 이름을 같은 자리에 더한 것이라 양쪽을 모두 남김 |
 
 다섯째 합치기 뒤 주소 확인: `hosts.conf`(pode1 `192.168.2.200` · pode2 `192.168.2.201` · pode3 `192.168.2.11`), `net.sh`(디스커버리 서버 `192.168.2.252:11811`), `common.sh`(`PC_IP=192.168.2.252`), `run_step_a.sh`가 모두 192.168.2.x이고 옛 주소 192.168.0.x는 네 파일에 없다. 키트 시험은 4절.
 
@@ -19,9 +20,7 @@
 
 ## 2. 앞으로 합칠 것
 
-| 무엇 | 지금 상태 | 합치는 때 |
-|---|---|---|
-| `fix/mppi-stuck-2026-12-18` | 판 전 기준까지(`877f33098`) | P 판정 뒤 |
+없다. 지시에 있던 가지를 모두 합쳤다. 마지막은 P 판정(합격, `mppi_stuck/README.md` 1절)을 기다리던 `fix/mppi-stuck-2026-12-18`이다.
 
 ### 2.1 합친 뒤 이 가지에서 고친 것
 
@@ -62,12 +61,14 @@
 | `POSE_HOLD` | 1 | 모든 로봇 | 자세가 낡으면 마지막 자세를 보낸다 |
 | `IMU_REC` | 1 | 모든 로봇 | 녹화만 |
 | `VISION_LINK` | 1 | 모든 로봇 | 길 위 사람 앞에서 3 s까지 기다린다 |
+| `NAV_PROGRESS_S` | **3.0** | 운반 로봇 | 진행 검사를 10 s에서 3 s로 줄이고 제자리 회전 0.5 rad도 진행으로 친다. 이번에 켬(mppi-stuck) |
+| `MPPI_REGEN` | 0 | 운반 로봇 | MPPI 잡음을 매 주기 새로 뽑기. 돌리지 않아 끔(사용자 결정) |
 | `EKF` · `SCAN_DESKEW` | 0 | 모든 로봇 | 끔 |
 | `KEEP_NEAR_M` · `CLEAN_PRIVATE_GOAL_M` · `KEEPOUT_BACKOUT` | 비움(끔) | | 끔 |
 
 ## 4. 합칠 때마다 돌린 시험
 
-시험마다 합친 커밋을 따로 꺼내 빌드하고 돌렸다(localhost, 줄마다 다른 ROS 도메인). `test_real_pode.py`는 지시에 없지만 합친 가지가 바꾼 파일이라 더했다.
+시험마다 합친 커밋을 따로 꺼내 빌드하고 돌렸다(localhost. 처음에는 도메인 86 ~ 90에서 돌렸고, 15:42부터는 이 세션 몫인 70 ~ 79에서만 돌렸다). `test_real_pode.py`는 지시에 없지만 합친 가지가 바꾼 파일이라 더했다.
 
 | 커밋 | fleet_core | 가짜 로봇 전체(`test_ros_*` 255개 포함) | pode_fsm | `test_robots.sh` · `test_fleet.sh` | `test_real_pode.py` |
 |---|---|---|---|---|---|
@@ -114,7 +115,7 @@
 - 합격(3판 모두): 접촉 0 · 격리 0 · 주문 4건 모두 출고 · 청소 2바퀴 끝냄.
 - 위반은 기록만 한다. 앞 판의 "새 위반 0"은 이번 지시에 없어 판정에서 뺐다. `run_demo.py`의 판정 열은 위반도 세므로 위 네 가지로 따로 읽는다.
 - 같은 실패가 두 번이면 멈추고 기록한다.
-- 이 판이 보지 못하는 것: 로봇 쪽 스위치(`AMCL_REFRESH` · `EARLY_YIELD` · `KEEPOUT_ESCAPE` · `CLEANER_NAV` · `POSE_HOLD` · `VISION_LINK` 등)와 벽 접촉. 가짜 로봇에는 Nav2 · 라이다 · 카메라가 없다.
+- 이 판이 보지 못하는 것: 로봇 쪽 스위치(`AMCL_REFRESH` · `EARLY_YIELD` · `KEEPOUT_ESCAPE` · `CLEANER_NAV` · `NAV_PROGRESS_S` · `POSE_HOLD` · `VISION_LINK` 등)와 벽 접촉. 가짜 로봇에는 Nav2 · 라이다 · 카메라가 없다.
 
 ### 5.2 결과
 
@@ -129,3 +130,4 @@
 - `CLEAN_HOME_MEET` · `CLEAN_CLOSE_ON_POSE`: 집 가는 길에 선 횟수 · 시간, 1 s 안에 보냈다 세웠다를 되풀이한 수(0이 목표). 세는 법은 `clean_fixes/README.md` 3.5 · 4.9절.
 - `EARLY_YIELD`: 섬(`PEER_STOP`)의 횟수 · 시간, 두 로봇이 함께 10 s 넘게 서 있는지, 주문 시간. `early_yield/README.md` 4.3절.
 - `AMCL_REFRESH`: 서 있는 동안 방향 오차, 갱신 때 튐, 보드 CPU. `amcl_refresh/README.md` 9절. odom이 끊긴 때가 있으면 4.1절의 한계도 함께 본다.
+- `NAV_PROGRESS_S`: 운반 로봇 `controller_server` 로그의 `Failed to make progress` 수와 자리. 갇힌 자리(0.54, 0.24) 근처가 아닌 곳에서 자주 걸리면 3 s가 너무 짧은 것이다. 시작할 때 "진행 검사 3.0 s"가 찍히는지도 본다. `mppi_stuck/README.md` 8절.
