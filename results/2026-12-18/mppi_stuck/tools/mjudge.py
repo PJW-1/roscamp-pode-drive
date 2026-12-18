@@ -77,7 +77,7 @@ def pick(s):
     """자리마다 처음 유효한 판. 무효 판은 따로 돌려준다."""
     used, dropped = [], []
     for k in (1, 2, 3):
-        for again in ("", "b", "c"):
+        for again in ("", "b", "c", "d"):  # d: 사용자 결정으로 더 돈 판(p_2d)
             folder = ROOT / f"{s}_{k}{again}"
             if not (folder / "verdict.json").exists():
                 continue

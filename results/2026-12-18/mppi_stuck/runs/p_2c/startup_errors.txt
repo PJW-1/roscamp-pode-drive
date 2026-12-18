@@ -1,0 +1,3 @@
+[INFO] [wait_ready-19]: process started with pid [168425]
+[wait_ready-19] [ERROR] [1797573481.558649476] [wait_ready]: robots not IDLE after 180 s: {'pode3': 'IDLE', 'pode1': 'LOCALIZING', 'pode2': 'IDLE'}
+[ERROR] [wait_ready-19]: process has died [pid 168425, exit code 1, cmd '/home/pjw/gg_build/mppi1218/src/install/fleet_gz_sim/lib/fleet_gz_sim/wait_ready --ros-args -r __node:=wait_ready --params-file /tmp/launch_params_l1ixrlfa'].

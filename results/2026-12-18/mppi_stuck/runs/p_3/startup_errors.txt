@@ -1,0 +1,3 @@
+[INFO] [wait_ready-19]: process started with pid [312241]
+[wait_ready-19] [INFO] [1797575446.165322389] [wait_ready]: all robots IDLE: ['pode1', 'pode2', 'pode3']
+[INFO] [wait_ready-19]: process has finished cleanly [pid 312241]

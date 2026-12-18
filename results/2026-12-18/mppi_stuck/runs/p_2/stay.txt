@@ -1,0 +1,4 @@
+[INFO] [1797572016.148119253] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/mppi1218/p_2/bag/bag_0.mcap.zstd
+== p_2: stays>3s 1 (4.6 s); passes 5, dwell>3s 2 (14.0 s); progress fails {'pode1': 0, 'pode2': 2, 'pode3': 0}
+  stay {'robot': 'pode2', 't0': 40.2, 't1': 44.9, 's': 4.6, 'x': 0.521, 'y': 0.232, 'yaw': -15, 'cmd_hz': 20.5}
+  passes pode1@256.9:1.2 pode2@38.3:8.2 pode2@120.7:5.8 pode2@286.2:1.1 pode2@361.3:1.6

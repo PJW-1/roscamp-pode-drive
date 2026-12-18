@@ -1,0 +1,12 @@
+pode1 progress_checker.plugin Node not found 
+pode1 progress_checker.movement_time_allowance Double value is: 3.0 
+pode1 progress_checker.required_movement_angle Double value is: 0.5 
+pode1 FollowPathMPPI_G_settle_A3_e_f_g.regenerate_noises Boolean value is: False 
+pode2 progress_checker.plugin String value is: nav2_controller::PoseProgressChecker 
+pode2 progress_checker.movement_time_allowance Double value is: 3.0 
+pode2 progress_checker.required_movement_angle Double value is: 0.5 
+pode2 FollowPathMPPI_G_settle_A3_e_f_g.regenerate_noises Boolean value is: False 
+pode3 progress_checker.plugin String value is: nav2_controller::SimpleProgressChecker 
+pode3 progress_checker.movement_time_allowance Double value is: 10.0 
+pode3 progress_checker.required_movement_angle Parameter not set 
+pode3 FollowPathMPPI_G_settle_A3_e_f_g.regenerate_noises Boolean value is: False 

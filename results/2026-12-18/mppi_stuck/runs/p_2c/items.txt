@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/mnt/c/Users/pjw/ros2camp/wt/mppi-stuck-1218/results/2026-12-18/mppi_stuck/gz/items.py", line 303, in <module>
+    main()
+  File "/mnt/c/Users/pjw/ros2camp/wt/mppi-stuck-1218/results/2026-12-18/mppi_stuck/gz/items.py", line 91, in main
+    records = [json.loads(line) for line in open(folder / "fleet_record.jsonl", encoding="utf-8") if line.strip()]
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/pjw/gz_runs/mppi1218/p_2c/fleet_record.jsonl'

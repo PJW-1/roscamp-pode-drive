@@ -1,0 +1,52 @@
+{
+ "p_2d": {
+  "stays": [],
+  "passes": [
+   {
+    "robot": "pode1",
+    "t0": 155.5,
+    "s": 3.5
+   },
+   {
+    "robot": "pode1",
+    "t0": 162.9,
+    "s": 4.4
+   },
+   {
+    "robot": "pode1",
+    "t0": 254.3,
+    "s": 1.1
+   },
+   {
+    "robot": "pode2",
+    "t0": 39.1,
+    "s": 1.2
+   },
+   {
+    "robot": "pode2",
+    "t0": 108.5,
+    "s": 2.4
+   },
+   {
+    "robot": "pode2",
+    "t0": 198.1,
+    "s": 1.7
+   },
+   {
+    "robot": "pode2",
+    "t0": 204.9,
+    "s": 1.4
+   }
+  ],
+  "fails": {
+   "pode1": 0,
+   "pode2": 2,
+   "pode3": 1
+  },
+  "n_stay": 0,
+  "stay_s": 0,
+  "n_pass": 7,
+  "pass_over3": 2,
+  "pass_over3_s": 7.9
+ }
+}

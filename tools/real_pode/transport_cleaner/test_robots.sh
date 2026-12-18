@@ -982,9 +982,9 @@ run stop > /dev/null 2>&1
 setup; BAG_COSTMAP=1 PROFILE="$here/real_1217.conf" run start t72b > "$root/out" 2>&1; rc=$?
 check "real_1217.conf가 부르는 시연 프로필의 값보다도 명령행이 앞선다(rc $rc)" "$([ $rc = 0 ] && [ "$(cat "$k1/logs/bag_costmap")" = 1 ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
-check "real_1217.conf: 진행 검사 · MPPI 잡음 스위치는 아직 넣지 않았다($(lean mppistuck))" \
+check "real_1217.conf: 진행 검사 3 s는 운반 로봇에만 넘기고 MPPI 잡음은 넘기지 않는다($(lean mppistuck))" \
   "$(setup; PROFILE="$here/real_1217.conf" run start t72c > "$root/out" 2>&1; r=$(lean mppistuck); run stop > /dev/null 2>&1
-     [ "$r" = "unset unset|unset unset|unset unset|" ] && echo 0 || echo 1)"
+     [ "$r" = "3.0 unset|unset unset|3.0 unset|" ] && grep -q '진행 검사 3.0 s · MPPI 잡음 매 주기 0(운반 로봇만)' "$root/out" && echo 0 || echo 1)"
 # 74. NAV_PROGRESS_S · MPPI_REGEN: 운반 로봇에만 붙는다(CLEANER_NAV=1이어도 청소 로봇에는 안 붙음). 틀린 값은 ssh도 안 부른다
 setup; run start t74 > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1; u="unset unset"
 check "NAV_PROGRESS_S · MPPI_REGEN이 없으면 넘기지 않는다(rc $rc, $(lean mppistuck))" \

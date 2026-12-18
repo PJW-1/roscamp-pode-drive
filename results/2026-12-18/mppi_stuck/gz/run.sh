@@ -71,6 +71,8 @@ while kill -0 $lau 2>/dev/null; do
 done
 [ -n "$end" ] || end="launch died"
 echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
-stop_group "$mon"; stop_group $lau; stop_group $bag; sleep 5
+stop_group "$mon"; stop_group $lau
+# 녹화기는 부하가 있으면 끝맺기(요약 · zstd 압축 · metadata.yaml)에 25 s보다 오래 걸린다(p_2d 180 s 넘게). 끊기면 메타데이터를 잃는다(p_1)
+kill -INT -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 $bag 2>/dev/null || break; sleep 1; done; stop_group $bag; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140
 python3 "$HERE/judge.py" "$OUT" > judge.txt 2>&1; tail -n 12 judge.txt
