@@ -195,7 +195,7 @@ def table(res, v):
     print("|---|---|---|---|---|---|---|---|---|---|")
     for b, r in res.items():
         off, on = r.get("off", []), r.get("on", [])
-        if r.get("no_truth"):
+        if r.get("no_truth") and on:
             print(f"| {b} | 오차는 판정 못 함(정답을 믿는 스캔 0, 맞은 비율 중앙값 {r['truth_hit50']:.2f}) |"
                   f" 튐(켬) {sum(x['jump_n'] for x in on)}, 가장 큰 변화"
                   f" {max(x['jump_max_cm'] for x in on):.2f} cm · {max(x['jump_max_deg'] for x in on):.2f}도,"
@@ -206,7 +206,7 @@ def table(res, v):
             continue
         g = lambda rows, k: mean(rows, k)  # noqa: E731
         calls, stand = g(on, "calls"), g(on, "stand_s")
-        cpu = (g(on, "cpu_s") - g(off, "cpu_s")) / g(on, "calls_all") * 1e3 if calls else math.nan
+        cpu = (g(on, "cpu_s") - g(off, "cpu_s")) / g(on, "calls_all") * 1e3 if g(on, "calls_all") else math.nan
         move = (f"{g(off, 'move_pos95'):.2f} · {g(off, 'move_yaw90'):.2f} → {g(on, 'move_pos95'):.2f} ·"
                 f" {g(on, 'move_yaw90'):.2f}") if g(off, "n_move") > 100 else "주행 적음"
         print(f"| {b} | {stand:.0f} | {calls:.0f} · {calls / stand * 60 if stand else 0:.1f} |"

@@ -995,6 +995,8 @@ check "real_1217.conf: 세 대 모두 A3g와 AMCL_ALPHA=0.05(rc $rc, $(nav) $(le
      && grep -q 'EKF=0 SCAN_DESKEW=0' "$root/out" && grep -q 'IMU_REC=1(모든 로봇' "$root/out" && echo 0 || echo 1)"
 check "real_1217.conf: 비전 연결은 세 대, 금지 구역 탈출은 운반 로봇만($(lean vision) $(lean escape))" \
   "$([ "$(lean vision)" = "1|1|1|" ] && [ "$(lean escape)" = "1|unset|1|" ] && echo 0 || echo 1)"
+check "real_1217.conf: 서 있는 동안 AMCL 다시 맞추기는 청소 로봇까지 세 대($(lean amclrefresh))" \
+  "$([ "$(lean amclrefresh)" = "1|1|1|" ] && grep -q 'AMCL_REFRESH=1' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
 setup; BAG_COSTMAP=1 PROFILE="$here/real_1217.conf" run start t72b > "$root/out" 2>&1; rc=$?
 check "real_1217.conf가 부르는 시연 프로필의 값보다도 명령행이 앞선다(rc $rc)" "$([ $rc = 0 ] && [ "$(cat "$k1/logs/bag_costmap")" = 1 ] && echo 0 || echo 1)"
