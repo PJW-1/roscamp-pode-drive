@@ -56,12 +56,13 @@
 
 ## 시험
 
-ROS 없는 시험만 돌렸다: `fleet_core`, `fake_robots`, `fleet_gz_sim`, `tools/test`, `pode_dock`. 결과는 커밋 메시지에 있다. Gazebo와 ROS 시험은 돌리지 않았다.
+ROS 노드를 띄우지 않는 시험만 돌렸다: `fleet_core`, `fake_robots`, `fleet_gz_sim`, `tools/test`, `pode_dock`은 모두 통과했다. 끝까지 돌리지 못한 것은 `test_real_pode.py`, `test_real_pode_nav_choice.py`, `test_dock_server.py`(시간 초과), `test_real_pode_ekf.py` · `test_real_pode_deskew.py`(건너뜀)다. Gazebo와 ROS 시험도 돌리지 않았다.
 
-느슨하게 한 시험 기준 셋:
+느슨하게 한 시험 기준 넷:
 - 노드 사이 최소 거리 0.20 m: `O_F`–`O_OUT`(0.189 m)와 `W_F`–`M_E`(0.190 m)만 0.185 m로 낮췄다. 선 두 로봇의 몸(반경 0.085 m)은 겹치지 않는다.
 - `O_IN`과 `OUT_DOCK` 사이 거리의 위쪽 한계: 0.155 m에서 0.165 m로 올렸다(실제 0.160 m).
 - `O_IN`에 선 로봇이 청소 로봇의 길을 막지 않아야 하는 둘레: 0.25 m에서 0.20 m로 낮췄다.
+- `test_world_merge_pace`(seed 2): 급행 끝 대기 자리 O_X에서 5초 넘게 서는 것을 허용했다. O에서 O_OUT까지가 길어져 뒤 로봇이 약 7초 기다린다. 접촉이나 교착은 없고, 주문을 마치는 시간은 379초에서 388초로 늘었다.
 
 ## 파일
 
