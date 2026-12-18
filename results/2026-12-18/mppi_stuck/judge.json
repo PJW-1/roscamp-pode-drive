@@ -2,10 +2,12 @@
  "off": {
   "total": {
    "runs": 3,
-   "n_stay": 2,
-   "stay_s": 17.5,
+   "n_stay": 5,
+   "stay_s": 22.9,
    "contacts": 1,
    "walls_contacts": 0,
+   "band_inside": 0,
+   "walls_unchecked": 0,
    "isolated": 0,
    "violations": 0,
    "all_shipped": true,
@@ -25,6 +27,8 @@
      "pode2:pode3"
     ],
     "walls_contacts": [],
+    "band_inside": [],
+    "walls_unchecked": [],
     "isolated": 0,
     "violations": 0,
     "all_shipped": true,
@@ -39,18 +43,38 @@
     ],
     "laps": 2,
     "duration_s": 771.8000000000001,
-    "n_stay": 1,
-    "stay_s": 9.8,
+    "n_stay": 3,
+    "stay_s": 13.4,
     "stays": [
      {
       "robot": "pode2",
-      "t0": 114.4,
+      "t0": 40.9,
+      "t1": 44.0,
+      "s": 3.2,
+      "x": 0.526,
+      "y": 0.23,
+      "yaw": -12,
+      "cmd_hz": 19.9
+     },
+     {
+      "robot": "pode2",
+      "t0": 114.0,
+      "t1": 117.3,
+      "s": 3.3,
+      "x": 0.532,
+      "y": 0.239,
+      "yaw": -13,
+      "cmd_hz": 20.1
+     },
+     {
+      "robot": "pode2",
+      "t0": 117.3,
       "t1": 124.2,
-      "s": 9.8,
-      "x": 0.542,
-      "y": 0.236,
-      "yaw": -17,
-      "cmd_hz": 19.7
+      "s": 6.9,
+      "x": 0.54,
+      "y": 0.237,
+      "yaw": -23,
+      "cmd_hz": 19.5
      }
     ],
     "n_pass": 5,
@@ -85,6 +109,8 @@
     "why": [],
     "contacts": [],
     "walls_contacts": [],
+    "band_inside": [],
+    "walls_unchecked": [],
     "isolated": 0,
     "violations": 0,
     "all_shipped": true,
@@ -99,18 +125,28 @@
     ],
     "laps": 2,
     "duration_s": 726.4000000000001,
-    "n_stay": 1,
-    "stay_s": 7.7,
+    "n_stay": 2,
+    "stay_s": 9.5,
     "stays": [
      {
       "robot": "pode1",
-      "t0": 86.9,
-      "t1": 94.6,
-      "s": 7.7,
-      "x": 0.538,
+      "t0": 85.1,
+      "t1": 88.2,
+      "s": 3.1,
+      "x": 0.537,
       "y": 0.238,
-      "yaw": -20,
+      "yaw": -12,
       "cmd_hz": 19.9
+     },
+     {
+      "robot": "pode1",
+      "t0": 88.2,
+      "t1": 94.6,
+      "s": 6.4,
+      "x": 0.537,
+      "y": 0.238,
+      "yaw": -22,
+      "cmd_hz": 19.8
      }
     ],
     "n_pass": 7,
@@ -145,6 +181,8 @@
     "why": [],
     "contacts": [],
     "walls_contacts": [],
+    "band_inside": [],
+    "walls_unchecked": [],
     "isolated": 0,
     "violations": 0,
     "all_shipped": true,
@@ -194,9 +232,11 @@
   "total": {
    "runs": 3,
    "n_stay": 1,
-   "stay_s": 3.6,
-   "contacts": 1,
+   "stay_s": 3.5,
+   "contacts": 0,
    "walls_contacts": 1,
+   "band_inside": 1,
+   "walls_unchecked": 0,
    "isolated": 0,
    "violations": 0,
    "all_shipped": true,
@@ -221,6 +261,8 @@
     "why": [],
     "contacts": [],
     "walls_contacts": [],
+    "band_inside": [],
+    "walls_unchecked": [],
     "isolated": 0,
     "violations": 0,
     "all_shipped": true,
@@ -236,17 +278,17 @@
     "laps": 2,
     "duration_s": 700.6,
     "n_stay": 1,
-    "stay_s": 3.6,
+    "stay_s": 3.5,
     "stays": [
      {
       "robot": "pode2",
-      "t0": 41.9,
-      "t1": 45.6,
-      "s": 3.6,
-      "x": 0.517,
-      "y": 0.226,
-      "yaw": -16,
-      "cmd_hz": 20.6
+      "t0": 41.1,
+      "t1": 44.6,
+      "s": 3.5,
+      "x": 0.528,
+      "y": 0.224,
+      "yaw": -11,
+      "cmd_hz": 20.3
      }
     ],
     "n_pass": 3,
@@ -277,6 +319,10 @@
     "walls_contacts": [
      "pode3:walls"
     ],
+    "band_inside": [
+     "pode3:walls"
+    ],
+    "walls_unchecked": [],
     "isolated": 0,
     "violations": 0,
     "all_shipped": true,
@@ -326,6 +372,8 @@
     "why": [],
     "contacts": [],
     "walls_contacts": [],
+    "band_inside": [],
+    "walls_unchecked": [],
     "isolated": 0,
     "violations": 0,
     "all_shipped": true,
@@ -379,6 +427,8 @@
     ],
     "contacts": [],
     "walls_contacts": [],
+    "band_inside": [],
+    "walls_unchecked": [],
     "isolated": 0,
     "violations": 0,
     "all_shipped": true,
@@ -394,17 +444,17 @@
     "laps": 2,
     "duration_s": 1012.4000000000001,
     "n_stay": 1,
-    "stay_s": 4.6,
+    "stay_s": 4.4,
     "stays": [
      {
       "robot": "pode2",
-      "t0": 40.2,
-      "t1": 44.9,
-      "s": 4.6,
-      "x": 0.521,
-      "y": 0.232,
-      "yaw": -15,
-      "cmd_hz": 20.5
+      "t0": 39.6,
+      "t1": 44.0,
+      "s": 4.4,
+      "x": 0.539,
+      "y": 0.227,
+      "yaw": -11,
+      "cmd_hz": 20.6
      }
     ],
     "n_pass": 5,
@@ -441,6 +491,8 @@
     ],
     "contacts": [],
     "walls_contacts": [],
+    "band_inside": [],
+    "walls_unchecked": [],
     "isolated": 0,
     "violations": 0,
     "all_shipped": true,
@@ -456,17 +508,17 @@
     "laps": 2,
     "duration_s": 694.3000000000001,
     "n_stay": 1,
-    "stay_s": 4.7,
+    "stay_s": 3.3,
     "stays": [
      {
       "robot": "pode2",
-      "t0": 181.5,
-      "t1": 186.2,
-      "s": 4.7,
-      "x": 0.533,
-      "y": 0.222,
-      "yaw": -7,
-      "cmd_hz": 23.7
+      "t0": 181.3,
+      "t1": 184.6,
+      "s": 3.3,
+      "x": 0.524,
+      "y": 0.223,
+      "yaw": -6,
+      "cmd_hz": 23.6
      }
     ],
     "n_pass": 5,
@@ -496,8 +548,6 @@
     }
    }
   ],
-  "walls_to_check": [
-   "pode3:walls"
-  ]
+  "walls_to_check": []
  }
 }

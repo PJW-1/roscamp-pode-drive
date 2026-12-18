@@ -9,9 +9,7 @@ ROOT=${GZ_OUT:-$HOME/gz_runs/mppi1218}; NAME=$1; LAYOUT=$2; SET=$3; GUI=false; R
 [ "${4:-}" = view ] && GUI=true RVIZ=fleet
 OUT=$ROOT/$NAME
 [ -n "$NAME" ] && [[ $LAYOUT =~ ^[1-5]$ ]] && [[ $SET =~ ^[pr]$ ]] || { echo "usage: run.sh <name> <layout 1..5> <set p|r> [view]"; exit 2; }
-# 묶음의 스위치는 실물처럼 명령행 환경으로 준다(conf.sh가 프로필보다 앞세운다)
-unset NAV_PROGRESS_S MPPI_REGEN
-case $SET in p) export NAV_PROGRESS_S=3.0 ;; r) export MPPI_REGEN=1 ;; esac
+source "$HERE/sets.sh"; set_switches "$SET"  # 묶음의 스위치(gz/test_sets.sh가 시험한다)
 [ ! -e "$OUT" ] || { echo "$OUT already there"; exit 2; }
 exec 7>>"$HOME/ros2camp/.heavy_run.lock" 6>>"$HOME/ros2camp/.heavy_run.lock2"
 echo "waiting for the heavy locks $(date +%T)"; flock 7; flock 6; echo "locks taken $(date +%T)"
@@ -24,8 +22,7 @@ KIT=$SRC/tools/real_pode/transport_cleaner
 export CONF=$SRC/results/2026-12-17/real_3robot/hosts.conf PROFILE=$KIT/real_1217.conf
 source "$KIT/conf.sh" || exit 1; source "$KIT/fleet_params.sh" || exit 1
 # 프로필의 로봇 쪽 스위치가 아래 시뮬 인자와 같은지 본다
-got="$NAV_CTL/${NAV_PLANNER:-}/${LOCAL_INFLATION:-}/$AISLE_FIRST$KEEP_TIMED$PLAN_FAIL_RETRY$RPP_CENTER$KEEPOUT_ESCAPE$CLEANER_NAV$POSE_HOLD$EKF$SCAN_DESKEW/$AMCL_ALPHA/${CLEANER_PLAN_KEEP:-}/$CLEAN_MAX_LAPS/${NAV_PROGRESS_S:-}/${MPPI_REGEN:-}"
-want="a3g///011111100/0.05//2/$([ $SET = p ] && echo 3.0)/$([ $SET = r ] && echo 1)"
+got=$(profile_got); want=$(profile_want "$SET")
 [ "$got" = "$want" ] || { echo "real profile changed: $got (want $want)"; exit 1; }
 DRIVE="goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g cleaner_goal_controller:=true plan_keep_timed:=true cleaner_plan_keep:=false
   fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true"

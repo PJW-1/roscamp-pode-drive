@@ -63,9 +63,13 @@ def run_row(folder, stay, s=None):
     v = json.loads((folder / "verdict.json").read_text())
     took = order_times(folder)
     walls = [c for c in v.get("contacts", []) if c.endswith(":walls")]
+    # 띠 안 진열대 · 벽 접촉(tools/band.py가 판 폴더에 쓴 band.json에서 맞닿은 점이 모두 띠 안)은 기준 2에서 뺀다(plan.md 4절)
+    band = json.loads((folder / "band.json").read_text()) if (folder / "band.json").exists() else {}
+    inside = [c for c in walls if band.get(c.split(":")[0], {}).get("verdict") == "all inside the band"]
+    unchecked = [c for c in walls if c.split(":")[0] not in band]
     why = list(v.get("why", [])) + ([w] if s and (w := live_ok(folder, s)) else [])
     return dict(name=folder.name, valid=v.get("valid") and not why[len(v.get("why", [])):], why=why,
-                contacts=v.get("contacts", []), walls_contacts=walls, isolated=v.get("isolated"),
+                contacts=v.get("contacts", []), walls_contacts=walls, band_inside=inside, walls_unchecked=unchecked, isolated=v.get("isolated"),
                 violations=len(v.get("violations") or []), all_shipped=v.get("all_shipped"),
                 monitor_pass="모니터" not in v.get("fails", []), took=took, laps=v.get("laps"),
                 duration_s=v.get("duration_s"), n_stay=stay["n_stay"], stay_s=stay["stay_s"],
@@ -92,7 +96,8 @@ def total(rows):
     took = [t for r in rows for t in r["took"]]
     band = [c for r in rows for c in r["walls_contacts"]]
     return dict(runs=len(rows), n_stay=sum(r["n_stay"] for r in rows), stay_s=round(sum(r["stay_s"] for r in rows), 1),
-                contacts=sum(len(r["contacts"]) for r in rows), walls_contacts=len(band),
+                contacts=sum(len(r["contacts"]) - len(r["band_inside"]) for r in rows), walls_contacts=len(band),
+                band_inside=sum(len(r["band_inside"]) for r in rows), walls_unchecked=sum(len(r["walls_unchecked"]) for r in rows),
                 isolated=sum(r["isolated"] or 0 for r in rows), violations=sum(r["violations"] for r in rows),
                 all_shipped=all(r["all_shipped"] for r in rows), monitor_pass=all(r["monitor_pass"] for r in rows),
                 orders=len(took), order_mean=round(st.mean(took), 2) if took else None,
@@ -113,19 +118,21 @@ def main():
         o = T["off"]
         bars = {
             "1 머묾": t["n_stay"] < o["n_stay"] and t["stay_s"] < o["stay_s"],
-            # 띠 안 진열대 · 벽 접촉은 손으로 가린 뒤 다시 본다(plan.md 4절). 가리기 전에는 모두 센다
-            "2 접촉": t["contacts"] <= o["contacts"],
+            # contacts는 띠 안 진열대 · 벽 접촉을 뺀 수. 어느 쪽이든 band.json으로 띠를 확인하지 않은 진열대 · 벽 접촉이 있으면
+            # 판정하지 않는다(None): 끔 쪽이 부풀면 켬이 잘못 합격하고, 켬 쪽은 빼야 할 것을 센다(12-18 Codex 재검토)
+            "2 접촉": None if t["walls_unchecked"] or o["walls_unchecked"] else t["contacts"] <= o["contacts"],
             "3 격리 · 위반": t["isolated"] == 0 and t["violations"] == 0,
             "4 주문 시간": (t["all_shipped"] and t["monitor_pass"] and t["order_mean"] is not None
                          and t["order_mean"] <= round(o["order_mean"] * 1.2, 2)),
         }
-        out[s] = {"total": t, "bars": bars, "pass": len(used) == 3 and all(bars.values()),
-                  "runs": used, "dropped": dropped, "walls_to_check": [c for r in used + dropped for c in r["walls_contacts"]]}
+        out[s] = {"total": t, "bars": bars, "pass": len(used) == 3 and all(v is True for v in bars.values()),
+                  "runs": used, "dropped": dropped,
+                  "walls_to_check": [f"{r['name']}:{c}" for r in off + used + dropped for c in r["walls_unchecked"]]}
         T[s] = t
     (HERE / "judge.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     lines = ["| | " + " | ".join(T) + " |", "|---" * (len(T) + 1) + "|"]
-    for key, label in (("runs", "유효한 판"), ("n_stay", "머묾 3 s 넘음(번)"), ("stay_s", "머묾 합(s)"), ("contacts", "접촉"),
-                       ("walls_contacts", "그 가운데 진열대 · 벽"), ("isolated", "격리"), ("violations", "위반"),
+    for key, label in (("runs", "유효한 판"), ("n_stay", "머묾 3 s 넘음(번)"), ("stay_s", "머묾 합(s)"), ("contacts", "접촉(띠 안 뺌)"),
+                       ("band_inside", "뺀 띠 안 진열대 · 벽 접촉"), ("walls_contacts", "진열대 · 벽 접촉(띠 안 포함)"), ("isolated", "격리"), ("violations", "위반"),
                        ("orders", "출고"), ("order_mean", "주문 평균(s)"), ("n_pass", "그 점을 지남(번)"),
                        ("pass_over3", "8 cm 안 3 s 넘음(번)"), ("pass_over3_s", "그 합(s)")):
         lines.append(f"| {label} | " + " | ".join(str(T[c][key]) for c in T) + " |")
@@ -133,7 +140,8 @@ def main():
     for s in T:
         if s == "off":
             continue
-        said = "합격" if out[s]["pass"] else f"판정 전(유효 판 {len(out[s]['runs'])}/3)" if len(out[s]["runs"]) < 3 else "불합격"
+        said = ("합격" if out[s]["pass"] else f"판정 전(유효 판 {len(out[s]['runs'])}/3)" if len(out[s]["runs"]) < 3
+                else "판정 보류(띠 확인 필요)" if None in out[s]["bars"].values() and False not in out[s]["bars"].values() else "불합격")
         print(f"\n{s}: {said} {out[s]['bars']}"
               + (f" 띠 확인 필요 {out[s]['walls_to_check']}" if out[s]["walls_to_check"] else ""))
         for r in out[s]["runs"] + out[s]["dropped"]:

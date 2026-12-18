@@ -1,0 +1,35 @@
+{
+ "pode1": {
+  "contact_poses": 0,
+  "poses_outside": 0,
+  "first_s": null,
+  "last_s": null,
+  "verdict": "no contact",
+  "outside_examples": [],
+  "touch_m": 0.001,
+  "poses": "recorded + 20 ms",
+  "region": "body clipped by the rect grown by touch_m"
+ },
+ "pode2": {
+  "contact_poses": 0,
+  "poses_outside": 0,
+  "first_s": null,
+  "last_s": null,
+  "verdict": "no contact",
+  "outside_examples": [],
+  "touch_m": 0.001,
+  "poses": "recorded + 20 ms",
+  "region": "body clipped by the rect grown by touch_m"
+ },
+ "pode3": {
+  "contact_poses": 80,
+  "poses_outside": 0,
+  "first_s": 310.66,
+  "last_s": 311.67,
+  "verdict": "all inside the band",
+  "outside_examples": [],
+  "touch_m": 0.001,
+  "poses": "recorded + 20 ms",
+  "region": "body clipped by the rect grown by touch_m"
+ }
+}

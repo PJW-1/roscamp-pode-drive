@@ -1911,7 +1911,8 @@ def test_progress_s_changes_only_the_progress_checker(tmp_path):
     assert got == want
 
 
-@pytest.mark.parametrize("value", ["0", "1.9", "10.5", "-3", "nan", "x", "3,4"])
+# "3\n": 정규식 $는 끝 줄바꿈 앞에서도 맞아, 받아들이면 robots.sh가 원격 명령에 줄바꿈을 그대로 넣는다
+@pytest.mark.parametrize("value", ["0", "1.9", "10.5", "-3", "nan", "x", "3,4", "3\n", "3.0\n", " 3"])
 def test_progress_s_refuses_values_outside_the_range(tmp_path, value):
     with pytest.raises(ValueError, match="progress time"):
         _make_params().write_params(0.12, tmp_path / "p", progress_s=value)
