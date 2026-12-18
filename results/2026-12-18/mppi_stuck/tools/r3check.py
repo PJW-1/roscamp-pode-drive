@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # 사용: python3 r3check.py <tools 폴더> <판 폴더>... (README 10절 3차 검토 영향 재기)
-"""3차 지적 영향 재기: 정의를 채우는 모든 구간의 합집합(10 ms 격자로 1 s 창 검사), 참 자세 표본 간격."""
+"""3차 지적 영향 재기(README 10절): 정의를 채우는 모든 구간의 합집합 덩어리, 덩어리 안 cmd_vel 최대 간격, 참 자세 표본 간격.
+덩어리 하나가 머묾 하나는 아니다(합집합의 끝은 덩어리 첫 자세에서 2 cm를 넘을 수 있다). 덩어리마다 머묾이 하나 넘게 들어 있고,
+어떤 머묾도 덩어리 하나 안에 든다는 위 · 아래 한계로만 쓴다. 1 s 창은 10 ms 격자로 검사한다: 격자가 거절하면 실제로도 명령이
+하나 이하인 창이 있다. 격자 사이를 놓쳐 너그러워질 수 있으므로, 덩어리 안 cmd_vel 최대 간격이 0.5 s보다 짧은지 따로 본다."""
 import math, sys, statistics as st
 from bisect import bisect_left, bisect_right
 sys.path.insert(0, sys.argv[1]); import stay
@@ -28,9 +31,14 @@ def union_stays(tr, cmds):
         if out and a <= out[-1][1]: out[-1][1] = max(out[-1][1], b)
         else: out.append([a, b])
     return out
-for f in sys.argv[2:]:
-    truth, cmds = stay.load(Path(f))
-    gaps = [b[0] - a[0] for r in stay.CARRIERS for a, b in zip(truth[r], truth[r][1:])]
-    u = {r: union_stays(truth[r], cmds[r]) for r in stay.CARRIERS}
-    got = [(r, round(a, 1), round(b - a, 1)) for r in u for a, b in u[r]]
-    print(Path(f).name, "union", len(got), round(sum(g[2] for g in got), 1), got, "| truth gap median %.3f max %.3f s" % (st.median(gaps), max(gaps)))
+if __name__ == "__main__":
+  for f in sys.argv[2:]:
+      truth, cmds = stay.load(Path(f))
+      gaps = [b[0] - a[0] for r in stay.CARRIERS for a, b in zip(truth[r], truth[r][1:])]
+      u = {r: union_stays(truth[r], cmds[r]) for r in stay.CARRIERS}
+      got = [(r, round(a, 1), round(b - a, 1)) for r in u for a, b in u[r]]
+      print(Path(f).name, "union", len(got), round(sum(g[2] for g in got), 1), got, "| truth gap median %.3f max %.3f s" % (st.median(gaps), max(gaps)))
+      for r in u:
+          for a, b in u[r]:
+              c = cmds[r][bisect_left(cmds[r], a):bisect_right(cmds[r], b)]
+              print(f"  {r} {a:.1f} block {b - a:.1f} s: cmd_vel max gap {max(y - x for x, y in zip(c, c[1:])):.3f} s")
