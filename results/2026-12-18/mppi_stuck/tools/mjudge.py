@@ -118,14 +118,16 @@ def main():
         o = T["off"]
         bars = {
             "1 머묾": t["n_stay"] < o["n_stay"] and t["stay_s"] < o["stay_s"],
-            # contacts는 띠 안 진열대 · 벽 접촉을 뺀 수. band.json이 없는 진열대 · 벽 접촉은 빼지 않고 센다
-            "2 접촉": t["contacts"] <= o["contacts"],
+            # contacts는 띠 안 진열대 · 벽 접촉을 뺀 수. 어느 쪽이든 band.json으로 띠를 확인하지 않은 진열대 · 벽 접촉이 있으면
+            # 판정하지 않는다(None): 끔 쪽이 부풀면 켬이 잘못 합격하고, 켬 쪽은 빼야 할 것을 센다(12-18 Codex 재검토)
+            "2 접촉": None if t["walls_unchecked"] or o["walls_unchecked"] else t["contacts"] <= o["contacts"],
             "3 격리 · 위반": t["isolated"] == 0 and t["violations"] == 0,
             "4 주문 시간": (t["all_shipped"] and t["monitor_pass"] and t["order_mean"] is not None
                          and t["order_mean"] <= round(o["order_mean"] * 1.2, 2)),
         }
-        out[s] = {"total": t, "bars": bars, "pass": len(used) == 3 and all(bars.values()),
-                  "runs": used, "dropped": dropped, "walls_to_check": [f"{r['name']}:{c}" for r in used + dropped for c in r["walls_unchecked"]]}
+        out[s] = {"total": t, "bars": bars, "pass": len(used) == 3 and all(v is True for v in bars.values()),
+                  "runs": used, "dropped": dropped,
+                  "walls_to_check": [f"{r['name']}:{c}" for r in off + used + dropped for c in r["walls_unchecked"]]}
         T[s] = t
     (HERE / "judge.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     lines = ["| | " + " | ".join(T) + " |", "|---" * (len(T) + 1) + "|"]
@@ -138,7 +140,8 @@ def main():
     for s in T:
         if s == "off":
             continue
-        said = "합격" if out[s]["pass"] else f"판정 전(유효 판 {len(out[s]['runs'])}/3)" if len(out[s]["runs"]) < 3 else "불합격"
+        said = ("합격" if out[s]["pass"] else f"판정 전(유효 판 {len(out[s]['runs'])}/3)" if len(out[s]["runs"]) < 3
+                else "판정 보류(띠 확인 필요)" if None in out[s]["bars"].values() and False not in out[s]["bars"].values() else "불합격")
         print(f"\n{s}: {said} {out[s]['bars']}"
               + (f" 띠 확인 필요 {out[s]['walls_to_check']}" if out[s]["walls_to_check"] else ""))
         for r in out[s]["runs"] + out[s]["dropped"]:

@@ -1,22 +1,35 @@
 {
- "pode3": {
-  "contact_poses": 51,
-  "poses_outside": 0,
-  "first_t": 1797574559.86,
-  "last_t": 1797574560.86,
-  "verdict": "all inside the band",
-  "outside_examples": [],
-  "step_m": 0.002,
-  "touch_m": 0.001
- },
  "pode1": {
   "contact_poses": 0,
   "poses_outside": 0,
-  "first_t": null,
-  "last_t": null,
+  "first_s": null,
+  "last_s": null,
   "verdict": "no contact",
   "outside_examples": [],
-  "step_m": 0.002,
-  "touch_m": 0.001
+  "touch_m": 0.001,
+  "poses": "recorded + 20 ms",
+  "region": "body clipped by the rect grown by touch_m"
+ },
+ "pode2": {
+  "contact_poses": 0,
+  "poses_outside": 0,
+  "first_s": null,
+  "last_s": null,
+  "verdict": "no contact",
+  "outside_examples": [],
+  "touch_m": 0.001,
+  "poses": "recorded + 20 ms",
+  "region": "body clipped by the rect grown by touch_m"
+ },
+ "pode3": {
+  "contact_poses": 80,
+  "poses_outside": 0,
+  "first_s": 310.66,
+  "last_s": 311.67,
+  "verdict": "all inside the band",
+  "outside_examples": [],
+  "touch_m": 0.001,
+  "poses": "recorded + 20 ms",
+  "region": "body clipped by the rect grown by touch_m"
  }
 }

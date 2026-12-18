@@ -36,4 +36,14 @@ assert stay.stays(tr, []) == []
 # 갇힌 머묾 둘은 둘로 센다
 tr = track([(5.0, sx, sy, 0), (1.0, sx + 0.5, sy, 0), (5.0, sx, sy, 90), (1.0, sx + 0.5, sy, 0)])
 assert len(stay.stays(tr, cmds_for(tr))) == 2
-print("test_stay: 5 cases passed")
+# Codex 12-18 재검토: 0 · 1.9 · 3.8 cm에 차례로 4 s씩 → 구간마다 자기 첫 자세에서 2 cm 안이어야 한다(사슬로 합치면 안 된다)
+tr = track([(4.0, sx, sy, 0), (4.0, sx + 0.019, sy, 0), (4.0, sx + 0.038, sy, 0), (1.0, sx + 0.5, sy, 0)])
+got = stay.stays(tr, cmds_for(tr))
+assert len(got) == 2, got
+for t0, t1, x0, y0, _deg, _hz in got:
+    assert all(math.hypot(p[1] - x0, p[2] - y0) <= stay.MOVE_M for p in tr if t0 <= p[0] <= t1), (t0, t1)
+# Codex 12-18 재검토: 10 s 그대로인데 cmd_vel은 처음 4 s만 2 Hz → 처음 4 s가 정의를 채우는 머묾이다
+tr = track([(10.0, sx, sy, 0), (1.0, sx + 0.5, sy, 0)])
+got = stay.stays(tr, [k * 0.5 for k in range(8)])
+assert len(got) == 1 and 3.0 < got[0][1] - got[0][0] < 5.0, got
+print("test_stay: 7 cases passed")
