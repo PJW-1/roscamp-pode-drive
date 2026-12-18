@@ -21,6 +21,12 @@
 #   CLEAN_NO_PREWAIT 비면 그대로. true 또는 false면 SRC의 clean_no_prewait 키에 쓴다(키가 없으면 거절, 청소 줄을 운반 로봇의 예약 · 앞길 때문에 미리 막지 않기)
 #   CLEAN_YIELD_FAST 비면 그대로. true 또는 false면 SRC의 clean_yield_fast 키에 쓴다(키가 없으면 거절, 비킬 자리 찾기를 빠르게 · 시간 상한)
 #   CLEAN_CLOSE_ON_POSE 비면 그대로. true 또는 false면 SRC의 clean_close_on_pose 키에 쓴다(키가 없으면 거절, 다가옴은 새 자세로만 판단)
+#   CLEAN_CLOSE_MARGIN_M 비면 그대로. 0 이상의 실수를 clean_close_margin_m에 쓴다(0=여유 없음, 키가 없으면 거절, 세운 뒤 다시 보내는 문턱 여유)
+#   CLEAN_HOME_MEET 비면 그대로. true 또는 false면 SRC의 clean_home_meet 키에 쓴다(키가 없으면 거절, 집 가는 다리에서도 만나면 서기)
+#   CLEAN_CONFLICT_SKIP_START 비면 그대로. true 또는 false면 SRC의 clean_conflict_skip_start 키에 쓴다(키가 없으면 거절, 곁에 선 로봇 검사에서 다리 첫 점 빼기)
+#   CLEAN_REJOIN_CHECK 비면 그대로. true 또는 false면 SRC의 clean_rejoin_check 키에 쓴다(키가 없으면 거절, 회피 다리를 보내기 전에 복귀점 앞 줄 보기)
+#   CLEAN_YIELD_BAND_AHEAD · CLEAN_YIELD_MARGIN_ZERO 비면 그대로. true 또는 false면 SRC의 같은 이름 키(소문자)에 쓴다(키가 없으면 거절,
+#                   비킬 자리 후보를 앞 띠로만 거르기 · 거를 때 여유 0)
 #   CLEAN_PRIVATE_LEAVE  비면 그대로. true 또는 false를 clean_private_leave에 쓴다
 #   CLEAN_PRIVATE_GOAL_M 비면 그대로. 0(끔) 또는 clean_reach_m 이상의 실수를 clean_private_goal_m에 쓴다
 #   CLEAN_SHARE     비면 그대로. true 또는 false를 clean_share에 쓴다
@@ -35,7 +41,7 @@
 make_params() {
   local src=$1 out=$2 laps=${CLEAN_MAX_LAPS:-1} df=${DOCK_FRONT:-} mode=${DOCK_MODE:-wait} r=${CLEAN_CORNER_R:-}
   local arms=${FAKE_ARMS:-} a seen=" " sedargs=() edge=${CLEAN_EDGE_EVERY:-} der=${DOCK_EXIT_REPLAN:-} ca=${CLEAN_AVOID:-} chd=${CLEAN_DOCK:-}
-  local wn=${CLEAN_WAIT_NEAR_M:-} pg=${CLEAN_PRIVATE_GOAL_M:-} ep=${ETA_PROFILE:-} sw sn sk sv lo hi
+  local wn=${CLEAN_WAIT_NEAR_M:-} pg=${CLEAN_PRIVATE_GOAL_M:-} cm=${CLEAN_CLOSE_MARGIN_M:-} ep=${ETA_PROFILE:-} sw sn sk sv lo hi
   PARAM_KEYS= DOCK_ARG= ARMS_ARG= PARAM_NOTE=
   [[ $laps =~ ^(0|[1-9][0-9]*)$ ]] || { echo "bad CLEAN_MAX_LAPS: $laps (0 이상의 정수, 앞자리 0 없음)" >&2; return 2; }
   case $df in ''|false|true) ;; *) echo "bad DOCK_FRONT: use false or true (or unset)" >&2; return 2 ;; esac
@@ -97,6 +103,8 @@ make_params() {
   fi
   for sw in KEEPOUT_BACKOUT:keepout_backout CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember \
     CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep CLEAN_HOLD_ETA:clean_hold_eta CLEAN_NO_PREWAIT:clean_no_prewait CLEAN_YIELD_FAST:clean_yield_fast CLEAN_CLOSE_ON_POSE:clean_close_on_pose \
+    CLEAN_HOME_MEET:clean_home_meet CLEAN_CONFLICT_SKIP_START:clean_conflict_skip_start CLEAN_REJOIN_CHECK:clean_rejoin_check \
+    CLEAN_YIELD_BAND_AHEAD:clean_yield_band_ahead CLEAN_YIELD_MARGIN_ZERO:clean_yield_margin_zero \
     CLEAN_PRIVATE_LEAVE:clean_private_leave \
     CLEAN_SHARE:clean_share; do
     sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
@@ -117,6 +125,12 @@ make_params() {
     grep -Eq '^clean_private_goal_m: *[0-9.]+( |$)' "$src" || { echo "CLEAN_PRIVATE_GOAL_M 거절: $src에 clean_private_goal_m 키가 없다" >&2; return 2; }
     sedargs+=(-e "s/^clean_private_goal_m: *[0-9.]+( |\$)/clean_private_goal_m: $pg\\1/")
     PARAM_KEYS+=" clean_private_goal_m=$pg"
+  fi
+  if [ -n "$cm" ]; then
+    [[ $cm =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad CLEAN_CLOSE_MARGIN_M: $cm (0 이상의 실수, 0=여유 없음)" >&2; return 2; }
+    grep -Eq '^clean_close_margin_m: *[0-9.]+( |$)' "$src" || { echo "CLEAN_CLOSE_MARGIN_M 거절: $src에 clean_close_margin_m 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^clean_close_margin_m: *[0-9.]+( |\$)/clean_close_margin_m: $cm\\1/")
+    PARAM_KEYS+=" clean_close_margin_m=$cm"
   fi
   if [ -n "$ep" ]; then
     case $ep in rpp|mppi) ;; *) echo "bad ETA_PROFILE: $ep (rpp 또는 mppi)" >&2; return 2 ;; esac

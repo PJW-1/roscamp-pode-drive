@@ -202,12 +202,14 @@ class CleanAvoid(CleanRemember):
         return unknown_lethal(lmap, q, reach, partial(self._avoid_new, lmap),
                               self._avoid_robots(m) if robots else ())
 
-    def _avoid_ahead(self, m, lmap, pts, look: float = math.inf, closer: bool = False) -> tuple | None:
-        """꺾은선 pts를 로봇 자리부터 look만큼 걸으며 몸 자리에 처음 걸리는 새 물체 칸.
+    def _avoid_ahead(self, m, lmap, pts, look: float = math.inf, closer: bool = False,
+                     at=None) -> tuple | None:
+        """꺾은선 pts를 로봇 자리(at이면 그 자리)부터 look만큼 걸으며 몸 자리에 처음 걸리는 새 물체 칸.
         closer: 걸을수록 가까워지는 칸만 본다(이미 곁에 선 물체에서 물러나는 길은 막지 않는다).
         clean_avoid_sweep이면 이때 자리 사이에 쓸린 몸도 본다."""
         sweep = closer and self.params.clean_avoid_sweep
-        here, last = project(pts, (m.x, m.y)), (m.x, m.y)
+        last = (m.x, m.y) if at is None else tuple(at)
+        here = project(pts, last)
         end, res = min(here + look, length(pts)), self._clean_plan.grid.res
         # 칸 간격으로 떨어지지 않는 마지막 자리도 본다
         stops = [*walk(pts, here, end, res), *walk(pts, end, end, res)]
@@ -348,8 +350,9 @@ class CleanAvoid(CleanRemember):
             self._avoid_drop(m, job, k, s0)
             return
         s_back = self._avoid_free(m, lmap, job.segs[k], s_from)
-        if s_back is None:
-            self._avoid_gap(m, job, k, s0, span, "no free spot beyond")
+        why_not = "no free spot beyond" if s_back is None else self._rejoin_why(m, job, job.segs[k], s_back, lmap)[0]
+        if why_not:
+            self._avoid_gap(m, job, k, s0, span, why_not)
             self._avoid_drop(m, job, k, s0)
             return
         self._avoid_go(m, job, k, s0, s_back, hit, why, lmap)
@@ -493,6 +496,11 @@ class CleanAvoid(CleanRemember):
         p = self.params
         if d.s_back is None:
             why = "no free spot beyond"
+        elif (rejoin := self._rejoin_why(m, job, job.segs[d.line], d.s_back, self._avoid_map(m)))[0]:
+            if d.line in job.avoid_retry:
+                self._rejoin_skip(m, job, d.line, *rejoin)
+                return True
+            why = rejoin[0]
         elif p.clean_nav2_avoid:
             return False
         else:
@@ -595,6 +603,59 @@ class CleanAvoid(CleanRemember):
                     f"({p1[0]:.3f}, {p1[1]:.3f}): {why}{done}", m.name)
         self._avoid_keep(m, job, self._avoid_point(job.segs[k], s), job.segs[k][1], cell, why)
         self._avoid_drop(m, job, k, s)
+
+    # ---- clean_rejoin_check: 우회 · 줄 시작까지 가기 · 다시 시도를 보내기 전에 복귀점 앞 줄을 본다(헛걸음 막기) ----
+    def _rejoin_why(self, m, job, seg, s_back: float, lmap) -> tuple:
+        """복귀점(seg 위 s_back)에서 이어 닦을 줄을 보내지 않을 (까닭, 막은 칸). 보내도 되면 ("", None).
+        줄 앞 검사는 _avoid_before_line과 같다(앞 clean_avoid_look_m, 몸 자리). 지금 비용 지도에서 지워진 물체 칸도
+        잡도록 앞서 본 물체 칸(avoid_seen)도 함께 본다. avoid_seen은 잊지 않으므로 치운 물체 자리도 다시 가지 않는다."""
+        p = self.params
+        if not p.clean_rejoin_check:
+            return "", None
+        back, end = self._avoid_point(seg, s_back), seg[1]
+        left = math.dist(back, end)
+        if left <= p.clean_rejoin_min_m:
+            return (f"only {left:.3f} m of the line is left beyond ({back[0]:.3f}, {back[1]:.3f})"), None
+        pts = [back, end]
+        hit = self._avoid_ahead(m, lmap, pts, p.clean_avoid_look_m, at=back) if lmap is not None else None
+        if hit is None:
+            hit = self._rejoin_seen(job, pts)
+        if hit is None:
+            return "", None
+        return (f"the line ahead of ({back[0]:.3f}, {back[1]:.3f}) is blocked at "
+                f"({hit[0]:.3f}, {hit[1]:.3f})"), hit
+
+    def _rejoin_seen(self, job, pts) -> tuple | None:
+        """앞서 본 물체 칸 가운데 pts 시작부터 clean_avoid_look_m 안 몸 자리에 처음 걸리는 칸."""
+        found = self._kept_place(pts)
+        cells = job.avoid_seen.get(found[0], ()) if found else ()
+        if not cells:
+            return None
+        res, body = self._clean_plan.grid.res, self.params.footprint_radius_m
+        end = min(self.params.clean_avoid_look_m, length(pts))
+        for _, q in [*walk(pts, 0.0, end, res), *walk(pts, end, end, res)]:
+            near = [c for c, half in cells if math.dist(c, q) <= body + half]
+            if near:
+                return min(near, key=lambda c: math.dist(c, q))
+        return None
+
+    def _rejoin_retry(self, m, job, k: int) -> bool:
+        """바퀴 끝 다시 시도 줄 k를 보내기 전에 그 시작에서 줄 앞을 본다. 보내지 않으면 건너뜀(CLEAN_SKIPPED)으로 적고
+        내려놓은 뒤 True. 막은 칸이 있으면 도착해서 막혔을 때(_avoid_give_up)처럼 그 부분을 기억한다."""
+        if not self.params.clean_rejoin_check or k not in job.avoid_retry:
+            return False
+        why, hit = self._rejoin_why(m, job, job.segs[k], 0.0, self._avoid_map(m))
+        if not why:
+            return False
+        self._rejoin_skip(m, job, k, why, hit)
+        return True
+
+    def _rejoin_skip(self, m, job, k: int, why: str, hit) -> None:
+        """보내지 않은 다시 시도 줄 k를 건너뜀으로 적는다. 받은 적 없는 줄이므로 로봇 자리와 상관없이 닦은 부분은 없다."""
+        # 사건의 구간은 기록된 다시 시도 구간 그대로(_avoid_give_up과 같이 RETRY와 짝을 맞춘다)
+        self._avoid_note(m, job, k, *job.avoid_retry[k][1:], why)
+        self._avoid_keep(m, job, *job.segs[k], hit, why)
+        self._avoid_drop(m, job, k, 0.0)
 
     def _avoid_line_no(self, job, k: int) -> int:
         """바퀴 끝 다시 시도 줄과 기억한 구간에서 잘린 뒷부분은 원래 줄 번호로 적는다."""

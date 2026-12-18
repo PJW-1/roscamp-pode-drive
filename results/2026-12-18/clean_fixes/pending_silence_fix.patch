@@ -1,0 +1,47 @@
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+index 8755853c8..8cd2232ec 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+@@ -1382,13 +1382,13 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
+             kept = seen[3] and other.goal is not None
+             job.close_seen[other.name] = (*seen[:2], now, kept, seen[4])
+             return kept and stamp is not None and now - stamp <= 2 * p.move_retry_wait_s
+-        if seen is not None and (seen[0] is None or stamp - seen[0] > 2 * p.move_retry_wait_s):
+-            seen = None  # 앞 자세가 너무 오래전이다: 앞 판단 · 가장 가까운 거리를 쓰지 않고 새로 본다
++        # 앞 자세가 너무 오래전이면 앞 판단 · 가장 가까운 거리는 쓰지 않는다. 견줄 앞 자리는 쓴다(끔과 같이 첫 자세에서 다가옴을 본다)
++        fresh = seen is not None and seen[0] is not None and stamp - seen[0] <= 2 * p.move_retry_wait_s
+         closing = (other.goal is not None and seen is not None and gap <= p.clean_yield_near_m
+                    and gap < math.dist((m.x, m.y), seen[1]) - 1e-3)
+         closest = gap
+         margin = p.clean_close_margin_m
+-        if margin > 0 and seen is not None and seen[3]:
++        if margin > 0 and fresh and seen[3]:
+             # 문턱 여유: 세운 뒤에는 문턱 + 여유 밖이거나, 가장 가까웠던 때보다 여유만큼 멀어지거나, goal이 없어야 놓는다
+             closest = min(seen[4], gap)
+             closing = (other.goal is not None and gap <= p.clean_yield_near_m + margin
+diff --git a/pc/fleet_core/test/test_zone_clean_yield_fast.py b/pc/fleet_core/test/test_zone_clean_yield_fast.py
+index 9d4c78c29..53d908359 100644
+--- a/pc/fleet_core/test/test_zone_clean_yield_fast.py
++++ b/pc/fleet_core/test/test_zone_clean_yield_fast.py
+@@ -392,3 +392,21 @@ def test_a_closing_verdict_does_not_come_back_after_the_poses_went_silent():
+     w.pos["pode1"] = (here[0], here[1] + sign * 0.30)
+     w.report("pode1")
+     assert t._clean_meeting(c, job)[0] is None
++
++
++@pytest.mark.parametrize("on", [False, True])
++def test_the_first_pose_after_a_silence_that_comes_closer_is_closing(on):
++    """자세가 2 x move_retry_wait_s 넘게 끊겼다가 더 가까이 오면 그 첫 자세에서 다가옴으로 본다(끔과 같다).
++    앞 판단과 가장 가까운 거리는 버려도, 견줄 앞 자리는 버리지 않는다."""
++    w, here, sign = _closing_scene(on, 0.03 if on else 0.0)
++    t, job, p = w.t, w.job, w.params
++    c, m = t._robots[CLEANER_NAME], t._robots["pode1"]
++    assert t._clean_meeting(c, job)[0] is None  # 0.40 m: 문턱 밖
++    for _ in range(round((2 * p.move_retry_wait_s + 1.0) / 0.1)):
++        w.now += 0.1
++        t._clean_meeting(c, job)
++    w.now += 0.1
++    w.pos["pode1"] = (here[0], here[1] + sign * 0.25)
++    w.report("pode1")
++    other, why = t._clean_meeting(c, job)
++    assert other is m and "closes in" in why
