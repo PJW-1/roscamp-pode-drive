@@ -263,3 +263,28 @@ def test_on_does_not_stop_for_a_robot_waiting_for_a_node_it_holds(routed, monkey
     w.out.clear()
     w.step()
     assert not _home_stops(w) and (job.goal_id, c.goal) == goal
+
+
+@pytest.mark.parametrize("routed", [False, True])
+def test_on_still_stops_for_a_waiting_robot_that_also_closes_in(routed, monkeypatch):
+    """쥔 지점을 기다리는 로봇이라도 다가오면 그 까닭으로 선다(held_wait=False는 기다림만 뺀다)."""
+    if routed:
+        w, c, order = _routed_home(True)
+    else:
+        w, here, sign = _plain_home(True)
+        c = w.t._robots[CLEANER_NAME]
+        w.t._robots["pode1"].goal = None
+        w.pos["pode1"] = (2.0, 0.9)
+        w.step()
+    t, job = w.t, w.job
+    held = t.grants.nodes_of(CLEANER_NAME)
+    other = t._robots["pode1"]
+    _drive(other, t)
+    monkeypatch.setattr(t, "_wanted", lambda o: list(held) if o is other else [])
+    band = t._clean_band
+    monkeypatch.setattr(t, "_clean_band", lambda o, **kw: None if o is other else band(o, **kw))
+    monkeypatch.setattr(t, "_closes_in", lambda m, job, o, *a: o is other)
+    w.out.clear()
+    w.step()
+    stops = _home_stops(w)
+    assert stops and "pode1 closes in" in stops[0].detail

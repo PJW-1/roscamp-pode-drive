@@ -1377,10 +1377,11 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         if seen is not None and now - seen[2] > 2 * p.move_retry_wait_s:
             seen = None  # 오래 보지 않았으면 지난 자리도 판단도 쓰지 않는다
         if seen is not None and (stamp is None or stamp == seen[0]):
-            job.close_seen[other.name] = (*seen[:2], now, *seen[3:])
-            # 앞 판단은 그 자세가 오래되지 않았고 상대 goal이 있을 때만 쓴다. 자세가 끊기면 끔처럼 '다가오지 않음'
-            return (seen[3] and other.goal is not None and stamp is not None
-                    and now - stamp <= 2 * p.move_retry_wait_s)
+            # 앞 판단은 그 자세가 오래되지 않았고 상대 goal이 있을 때만 쓴다. 자세가 끊기면 끔처럼 '다가오지 않음'.
+            # goal이 없어지면 판단을 놓아 둔다: 새 자세 없이 새 goal이 생겨도 되살리지 않는다(다음 새 자세로 다시 본다)
+            kept = seen[3] and other.goal is not None
+            job.close_seen[other.name] = (*seen[:2], now, kept, seen[4])
+            return kept and stamp is not None and now - stamp <= 2 * p.move_retry_wait_s
         if seen is not None and (seen[0] is None or stamp - seen[0] > 2 * p.move_retry_wait_s):
             seen = None  # 앞 자세가 너무 오래전이다: 앞 판단 · 가장 가까운 거리를 쓰지 않고 새로 본다
         closing = (other.goal is not None and seen is not None and gap <= p.clean_yield_near_m

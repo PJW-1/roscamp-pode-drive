@@ -359,6 +359,23 @@ def test_a_stop_is_let_go_when_the_transport_drops_its_goal_without_a_new_pose()
     assert t._clean_meeting(c, job)[0] is None
 
 
+def test_a_let_go_stop_does_not_come_back_when_a_new_goal_comes_before_a_new_pose():
+    """goal이 없어져 놓은 다가옴은 새 자세 없이 새 goal이 생겨도 되살아나지 않는다(놓았다 다시 세우는 되풀이)."""
+    w, here, sign = _closing_scene(True, 0.03)
+    t, job = w.t, w.job
+    c, m = t._robots[CLEANER_NAME], t._robots["pode1"]
+    w.now += 0.1
+    w.pos["pode1"] = (here[0], here[1] + sign * 0.28)
+    w.report("pode1")
+    assert "closes in" in t._clean_meeting(c, job)[1]
+    goal, m.goal = m.goal, None
+    w.now += 0.1
+    assert t._clean_meeting(c, job)[0] is None
+    m.goal = goal
+    w.now += 0.1
+    assert t._clean_meeting(c, job)[0] is None
+
+
 def test_a_closing_verdict_does_not_come_back_after_the_poses_went_silent():
     """자세가 2 x move_retry_wait_s 넘게 끊겼다가 오면 앞 판단 · 가장 가까운 거리를 쓰지 않고 새로 본다."""
     w, here, sign = _closing_scene(True, 0.03)
