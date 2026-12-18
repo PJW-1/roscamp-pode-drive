@@ -8,13 +8,23 @@ from pathlib import Path
 import pytest
 from fleet_launcher_core import (
     Choice,
+    Observation,
+    Proc,
+    Status,
+    button_for,
     check_server,
     default_server,
+    descendants,
+    fault_text,
+    is_exe,
     launch_args,
     load_settings,
+    owner_session,
+    read_procs,
     resolve_workspace,
     save_settings,
     shell_command,
+    status_from,
 )
 
 
@@ -98,3 +108,103 @@ def test_load_settings_falls_back(tmp_path, text):
         assert c == Choice(server="9.9.9.9:11811")
     if text == '{"pode": "real"}':
         assert c == Choice(pode_mock=False, server="9.9.9.9:11811")
+
+
+FM = "/a b/ws/install/fleet_manager/lib/fleet_manager/fleet_manager_node"   # 공백 든 경로
+TREE = [
+    (1, 0, ["/sbin/init"]),
+    (100, 1, ["tmux", "new-session", "-d"]),
+    (200, 100, ["bash"]),
+    (300, 200, ["/usr/bin/python3", "/opt/ros/jazzy/bin/ros2", "launch", "iponic_bringup",
+                "estop_it.launch.py"]),
+    (400, 300, ["/usr/bin/python3", FM, "--ros-args", "-r", "__node:=fleet_manager"]),
+    (500, 300, ["/a b/ws/install/estop/lib/estop/estop_node", "--ros-args"]),
+    (600, 200, ["grep", "fleet_manager_node"]),
+]
+
+
+def make_proc(root, pid, ppid, argv, comm="x"):
+    d = root / str(pid)
+    d.mkdir(parents=True)
+    (d / "stat").write_text(f"{pid} ({comm}) S {ppid} 1 1 0 -1\n")
+    (d / "cmdline").write_bytes(b"".join(a.encode() + b"\0" for a in argv))
+
+
+def procs_of(tree):
+    return [Proc(pid, ppid, tuple(argv)) for pid, ppid, argv in tree]
+
+
+def test_read_procs(tmp_path):
+    for pid, ppid, argv in TREE:
+        make_proc(tmp_path, pid, ppid, argv)
+    make_proc(tmp_path, 700, 2, [], comm="kworker/0:1 (x) y")   # 커널 스레드, 이름에 괄호 · 공백
+    (tmp_path / "self").mkdir()                                  # 숫자 아닌 이름
+    (tmp_path / "800").mkdir()                                   # stat 없음(사라진 프로세스)
+    procs = {p.pid: p for p in read_procs(tmp_path)}
+    assert set(procs) == {1, 100, 200, 300, 400, 500, 600, 700}
+    assert procs[400].ppid == 300 and procs[400].argv[1] == FM
+    assert procs[700] == Proc(700, 2, ())
+
+
+def test_read_procs_missing_root_raises(tmp_path):
+    with pytest.raises(OSError):
+        read_procs(tmp_path / "nope")
+
+
+def test_is_exe_interpreter_or_direct():
+    assert is_exe(("/usr/bin/python3", FM, "--ros-args"), "fleet_manager_node")
+    assert is_exe(("/x/lib/estop/estop_node", "--ros-args"), "estop_node")
+    assert is_exe(("python3.12", "/x/estop_node"), "estop_node")
+
+
+def test_is_exe_not_tools_mentioning_name():
+    assert not is_exe(("grep", "fleet_manager_node"), "fleet_manager_node")
+    assert not is_exe(("vim", FM), "fleet_manager_node")
+    assert not is_exe(("/usr/bin/python3", "-m", "pytest", "fleet_manager_node"), "fleet_manager_node")
+    assert not is_exe((FM + "_old",), "fleet_manager_node")
+    assert not is_exe((), "fleet_manager_node")
+
+
+def test_descendants_and_owner():
+    procs = procs_of(TREE)
+    assert descendants([200], procs) == {200, 300, 400, 500, 600}
+    assert owner_session(400, procs, {200: "iponic-fleet"}) == "iponic-fleet"
+    assert owner_session(400, procs, {}) is None
+
+
+def test_descendants_survives_cycle():
+    assert descendants([1], [Proc(1, 2, ("a",)), Proc(2, 1, ("b",))]) == {1, 2}
+
+
+def test_owner_session_survives_cycle():
+    assert owner_session(1, [Proc(1, 2, ("a",)), Proc(2, 1, ("b",))], {}) is None
+
+
+@pytest.mark.parametrize("obs,deadline,now,want", [
+    (Observation(False, False, False), None, 0, Status.OFF),
+    (Observation(False, True, True), 10, 0, Status.OFF),      # 세션 없으면 꺼짐
+    (Observation(True, True, True), None, 0, Status.ON),
+    (Observation(True, True, True), 10, 0, Status.ON),
+    (Observation(True, False, True), 10, 5, Status.STARTING),
+    (Observation(True, True, False), 10, 10, Status.FAULT),   # 기한이 되면 이상
+    (Observation(True, False, False), None, 0, Status.FAULT),
+])
+def test_status_from(obs, deadline, now, want):
+    assert status_from(obs, deadline, now) is want
+
+
+def test_button_for():
+    assert button_for(Status.OFF) == ("실행", True)
+    assert button_for(Status.ON) == ("정지", True)
+    assert button_for(Status.FAULT) == ("정지", True)
+    assert button_for(Status.STARTING)[1] is False and button_for(Status.STOPPING)[1] is False
+
+
+def test_fault_text():
+    t = fault_text(Observation(True, False, True))
+    assert t.startswith("주행 관제가 꺼졌습니다") and "tmux attach -t iponic-fleet" in t
+    assert "정지하면 화면 로그가 지워집니다" in t and "~/.ros/log" in t
+    assert fault_text(Observation(True, True, False)).startswith("비상정지가 꺼졌습니다")
+    assert fault_text(Observation(True, False, False)).startswith("주행 관제와 비상정지가 꺼졌습니다")
+    for t in (fault_text(Observation(True, a, b)) for a, b in [(False, True), (True, False)]):
+        assert "fleet_manager" not in t and "estop" not in t   # 세션 이름 iponic-fleet은 쳐야 하므로 둠

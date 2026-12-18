@@ -9,8 +9,9 @@ import ipaddress
 import json
 import re
 import shlex
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 
 SESSION = "iponic-fleet"
@@ -116,3 +117,123 @@ def save_settings(path: Path, c: Choice) -> None:
     data = {"pode": kind(c.pode_mock), "phody": kind(c.phody_mock), "phony": kind(c.phony_mock),
             "server": c.server}
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+# ---- 프로세스 · 상태 ----
+
+@dataclass(frozen=True)
+class Proc:
+    pid: int
+    ppid: int
+    argv: tuple[str, ...]
+
+
+def read_procs(root: Path) -> list[Proc]:
+    """root(실제는 /proc) 아래 프로세스. ps는 argv 경계를 잃으므로 cmdline을 직접 읽는다.
+
+    그 사이 사라졌거나 읽지 못하는 프로세스는 건너뛴다. root 자체를 못 읽으면 OSError.
+    """
+    procs = []
+    for d in root.iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            stat = (d / "stat").read_text(encoding="utf-8", errors="replace")
+            raw = (d / "cmdline").read_bytes()
+        except OSError:
+            continue
+        rest = stat[stat.rfind(")") + 1:].split()   # 이름(comm)에 괄호 · 공백이 있을 수 있음
+        if len(rest) < 2 or not rest[1].isdigit():
+            continue
+        argv = tuple(a.decode(errors="replace") for a in raw.split(b"\0")[:-1]) if raw else ()
+        procs.append(Proc(int(d.name), int(rest[1]), argv))
+    return procs
+
+
+def is_exe(argv: Sequence[str], exe: str) -> bool:
+    """argv가 exe를 실행하는지. 직접 실행이거나 python 인터프리터의 첫 인자일 때만.
+
+    grep · 편집기처럼 이름을 인자로 든 도구는 세지 않는다.
+    """
+    if not argv:
+        return False
+    first = Path(argv[0]).name
+    if first == exe:
+        return True
+    return first.startswith("python") and len(argv) > 1 and Path(argv[1]).name == exe
+
+
+def descendants(roots: Iterable[int], procs: Sequence[Proc]) -> set[int]:
+    """roots와 그 자손 PID."""
+    children: dict[int, list[int]] = {}
+    for p in procs:
+        children.setdefault(p.ppid, []).append(p.pid)
+    seen: set[int] = set()
+    todo = list(roots)
+    while todo:
+        pid = todo.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        todo.extend(children.get(pid, ()))
+    return seen
+
+
+def owner_session(pid: int, procs: Sequence[Proc], pane_sessions: Mapping[int, str]) -> str | None:
+    """조상을 따라 올라가 처음 만난 tmux 창 셸의 세션 이름."""
+    parent = {p.pid: p.ppid for p in procs}
+    seen: set[int] = set()
+    while pid not in seen:
+        if pid in pane_sessions:
+            return pane_sessions[pid]
+        seen.add(pid)
+        if pid not in parent:
+            return None
+        pid = parent[pid]
+    return None
+
+
+@dataclass(frozen=True)
+class Observation:
+    session: bool
+    fleet: bool
+    estop: bool
+
+
+class Status(Enum):
+    OFF = "꺼짐"
+    STARTING = "켜는 중"
+    ON = "켜짐"
+    STOPPING = "끄는 중"
+    FAULT = "이상"
+
+
+def status_from(obs: Observation, start_deadline: float | None, now: float) -> Status:
+    """읽은 상태로 정한 상태. STOPPING은 창이 쥐므로 여기서 내지 않는다."""
+    if not obs.session:
+        return Status.OFF
+    if obs.fleet and obs.estop:
+        return Status.ON
+    if start_deadline is not None and now < start_deadline:
+        return Status.STARTING
+    return Status.FAULT
+
+
+def button_for(status: Status) -> tuple[str, bool]:
+    """(버튼 글, 누를 수 있음)."""
+    if status is Status.OFF:
+        return "실행", True
+    if status in (Status.ON, Status.FAULT):
+        return "정지", True
+    return ("실행" if status is Status.STARTING else "정지"), False
+
+
+def fault_text(obs: Observation) -> str:
+    if not obs.fleet and not obs.estop:
+        what = "주행 관제와 비상정지가"
+    elif not obs.fleet:
+        what = "주행 관제가"
+    else:
+        what = "비상정지가"
+    return (f"{what} 꺼졌습니다. 로그: tmux attach -t {SESSION} · "
+            "정지하면 화면 로그가 지워집니다(~/.ros/log는 남음)")
