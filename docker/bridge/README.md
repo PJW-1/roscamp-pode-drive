@@ -2,7 +2,9 @@
 
 가상환경 · colcon 빌드 없이 명령 한 줄로 서비스 브리지(웹 포함)를 띄웁니다. 호스트에서 띄운 내 노드가 그 브리지의 서비스 · 토픽을 보고 데이터를 주고받습니다. 이 컨테이너는 브리지 프로세스 하나뿐이고, central · fleet은 지금처럼 컨테이너 밖입니다.
 
-- 지원 범위: Ubuntu 22.04 · 24.04의 Linux Docker Engine(rootful). Docker Desktop · rootless는 안 됩니다.
+아래 명령은 모두 **저장소 뿌리**에서 칩니다(경로가 상대 경로입니다).
+
+- 지원 범위: Ubuntu 22.04 · 24.04의 Linux Docker Engine(rootful). Docker Desktop · rootless는 안 됩니다. 컨테이너는 둘 다에서 돌지만, 그 브리지에 붙는 내 ROS 노드를 호스트에서 돌리려면 ROS Jazzy(Ubuntu 24.04)가 필요합니다.
 - **같은 도메인에 브리지는 하나만.** 호스트 tmuxp 브리지가 떠 있으면 먼저 `tools/run/stop_1cha.sh <세션>`으로 끄세요.
 - **웹은 인증 없이 `0.0.0.0`에 열립니다.** 같은 망의 다른 PC에서도 관리 화면 · 관리 명령에 들어올 수 있습니다. 내 PC에서만 볼 때는 `IPONIC_WEB_HOST=127.0.0.1 tools/run/bridge_docker.sh local up`.
 - 내 노드를 띄우는 호스트 터미널은 지금처럼 `iponic_local`입니다. 브리지와 같은 `IPONIC_MY_DOMAIN`이어야 서로 보입니다.
@@ -14,7 +16,7 @@
 
 ## 준비물
 
-- `docker --version` · `docker compose version`이 나오고, `groups`에 docker가 있어야 합니다(없으면 `sudo usermod -aG docker $USER` 뒤 다시 로그인).
+- `docker --version` · `docker compose version`이 나오고, `groups`에 docker가 있어야 합니다(없으면 `sudo usermod -aG docker $USER` 뒤 다시 로그인). 빌드 때 "buildx가 없다"는 영어 경고가 나와도 내장 빌더로 빌드되니 실패가 아닙니다. 없애려면 `docker-buildx-plugin`(또는 `docker-buildx`)을 설치합니다.
 - DB 컨테이너(`design/db/compose.yaml`), `bash tools/db/setup_db_secrets.sh`(처음 한 번), 그리고 `~/.bashrc`에 `export IPONIC_DB_DSN=service=ifp_test`와 개인 도메인 `export IPONIC_MY_DOMAIN=<번호>`.
 - 내 노드를 띄울 호스트에는 ROS Jazzy와 **이미지와 같은 커밋으로 빌드한 `fleet_interfaces`**가 필요합니다. 켤 때 나오는 알림 줄의 contract 판 · 커밋과 `grep ^version $(ros2 pkg prefix fleet_interfaces)/share/fleet_interfaces/contract.yaml`을 비교하세요. 판이 다르면 서비스는 보이는데 답이 없을 수 있습니다.
 - 처음 빌드는 약 2분(12-18 실측 107초, 바탕 이미지 `ros:jazzy-ros-base` 받기 포함, 망 속도에 따라 다름), 이미지 크기는 디스크 약 1.6GB(압축 360MB). 그 뒤 소스만 바뀌면 소스 층만 다시 빌드합니다(바뀐 것이 없으면 `up -d`가 1초 남짓). `git pull` 뒤에는 `up`만 치면 됩니다.
@@ -37,7 +39,7 @@
 
 1. DB를 켭니다: `docker compose -f design/db/compose.yaml up -d`
 2. `tools/run/bridge_docker.sh local tool setup_db`: DB 이름을 입력해야 진행합니다. 출력의 계정 번호 N과 상품 id를 적어 둡니다. **주문·운영 관제 PC에서는 치지 마세요**(아래 `real`).
-3. `tools/run/bridge_docker.sh local up`(뒤에서 띄우려면 `up -d`, 로그는 `logs -f`)
+3. `tools/run/bridge_docker.sh local up`(뒤에서 띄우려면 `up -d`, 로그는 `tools/run/bridge_docker.sh logs -f`). `up -d`는 컨테이너가 바로 멈춰도 성공(0)으로 끝나므로, `logs`에 `DB 연결됨, Hello · …` 줄이 나왔는지 꼭 확인하세요. 없고 `DB 연결 대기 중`만 나오면 1단계 DB부터 봅니다.
 4. 호스트 `iponic_local` 터미널에서 내 노드를 띄웁니다.
 5. 브라우저에서 `http://localhost:8000/customer/?account=N`, `http://localhost:8000/admin/?account=N`을 엽니다.
 6. 끝나면 앞에서 띄웠으면 Ctrl+C, 뒤에서 띄웠으면 `tools/run/bridge_docker.sh down`.
@@ -79,8 +81,8 @@
 - 목록은 보이는데 서비스 호출 · 토픽 데이터가 안 옴: 컨테이너는 `ipc: host`에 내 uid로 돕니다. `/dev/shm/fastrtps_*` 파일 주인이 다른 계정이면 `fastdds shm clean`. 공유 메모리 파일은 만든 계정만 쓸 수 있어 같은 uid여야 합니다.
 - `check_db`가 "시험 DB 없음"이라 함: 비밀번호 · 계정 오류일 수도 있습니다. `setup_db`(지우는 명령)를 치기 전에 `~/.pgpass`를 먼저 확인하세요. DB 서버가 없다고 하면 호스트에서 `docker compose -f design/db/compose.yaml up -d`.
 - 시험 모드 전환이 409 `NO_TEST_DB`: `IPONIC_DB_DSN_TEST`가 없습니다(알림 줄에 "시험 DB 없음").
-- 웹 포트 사용 중: `IPONIC_WEB_PORT=8001 tools/run/bridge_docker.sh local up`. 브라우저 주소도 8001로 엽니다.
-- `.pgpass` 권한은 600이어야 합니다.
+- 웹 포트 사용 중: `IPONIC_WEB_PORT=8001 tools/run/bridge_docker.sh local up`. 브라우저 주소도 8001로 엽니다. 주문·운영 관제 PC에서는 쓰지 마세요(같은 운영 DB에 브리지가 하나 더 붙습니다).
+- `.pgpass` 권한은 600이어야 합니다(호스트에서 쓸 때).
 - `net_ds.sh` 실패 메시지는 `tools/net/net_ds.sh`의 규칙대로입니다. 메시지가 시키는 대로 도메인 · 서버 값을 고치세요.
 - 터미널을 닫아 남은 `iponic-bridge-bridge-run-…` 컨테이너: `docker ps`로 보고 `docker rm -f <이름>`.
 - 끄기가 15초를 넘고 `docker compose -p iponic-bridge ps -a`에 `Exited (137)`: 강제로 끈 것입니다. 로그 끝에 `브리지 끝`이 있는지 보세요.

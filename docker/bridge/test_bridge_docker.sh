@@ -1033,6 +1033,7 @@ sec_image_files() {
   local D="$ROOT/docker/bridge/Dockerfile" C="$ROOT/docker/bridge/compose.yaml" dtxt
   # .dockerignore: 설계 4.2 목록 그대로 + 이름 차단 두 줄(P-20)은 이미 목록 끝에 있음
   t_eq ".dockerignore 목록" "$(cat <<'EOF'
+# 저장소 뿌리를 빌드 맥락으로 쓰는 모든 이미지에 아래 `*`가 걸립니다. 다른 이미지를 더하면 필요한 경로를 다시 `!`로 넣으세요.
 *
 !interfaces/fleet_interfaces
 !pc/fleet_core
