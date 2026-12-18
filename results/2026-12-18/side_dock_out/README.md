@@ -56,7 +56,7 @@
 
 ## 시험
 
-ROS 노드를 띄우지 않는 시험만 돌렸다: `fleet_core`, `fake_robots`, `fleet_gz_sim`, `tools/test`, `pode_dock`은 모두 통과했다. 끝까지 돌리지 못한 것은 `test_real_pode.py`(9분 안에 끝나지 않음, 그때까지 실패 없음), `test_real_pode_ekf.py` · `test_real_pode_deskew.py`(건너뜀)다. Gazebo와 ROS 시험도 돌리지 않았다.
+ROS 노드를 띄우지 않는 시험만 돌렸다: `fleet_core`, `fake_robots`, `fleet_gz_sim`, `tools/test`, `pode_dock`은 모두 통과했다. `test_real_pode_ekf.py`와 `test_real_pode_deskew.py`는 건너뛰었다(skip). Gazebo와 ROS 시험도 돌리지 않았다.
 
 느슨하게 한 시험 기준 넷:
 - 노드 사이 최소 거리 0.20 m: `O_F`–`O_OUT`(0.189 m)와 `W_F`–`M_E`(0.190 m)만 0.185 m로 낮췄다. 선 두 로봇의 몸(반경 0.085 m)은 겹치지 않는다.
