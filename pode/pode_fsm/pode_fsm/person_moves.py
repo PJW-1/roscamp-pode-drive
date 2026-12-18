@@ -126,15 +126,24 @@ class PersonMoves:
             return []
         if self._hold is not None:
             return self._person_wait(self._hold, now, g, pose, speed, obstacle)
-        if not self._vision_fresh(now) or not self._person_can_start(g):
+        if not self._person_can_start(g):
             return []
+        seen = self._person_ahead(now, g, pose)
+        if seen is None:
+            return []
+        return self._person_stop(now, g, *seen)
+
+    def _person_ahead(self, now: float, g, pose) -> tuple[tuple, Seen] | None:
+        """길 위에 기다릴 사람이 있으면 (앞길, 검출). 다른 대기를 풀고 다시 가기 직전에도 본다."""
+        if not self.pp.enabled or not self._vision_fresh(now):
+            return None
         live = self._live_line(g, pose)
         if live is None:
-            return []
+            return None
         for d in self._in_way(*live):
             if d.kind in WAITS_FOR and self._met_of(d).used < self.pp.wait_s:
-                return self._person_stop(now, g, live, d)
-        return []
+                return live, d
+        return None
 
     def _met_of(self, d: Seen) -> Met:
         near = [m for m in self._met if math.dist((m.x, m.y), (d.x, d.y)) <= self.pp.near_m]

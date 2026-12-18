@@ -4,7 +4,8 @@
 청소 로봇은 운반 로봇에게 늘 양보한다. 상대가 앞길에서 비키면 다시 가고, 상한이 지나면 그냥 간다."""
 from types import SimpleNamespace
 
-from pode_fsm.core import MOVING, RECOVERING, FsmParams, PodeFsm
+from pode_fsm.commands import CancelNav, SendPath
+from pode_fsm.core import BLOCKED, MOVING, RECOVERING, FsmParams, PodeFsm
 from pode_fsm.geometry import Polyline
 from pode_fsm.local_yield import (
     CLEAN_TASK,
@@ -16,7 +17,7 @@ from pode_fsm.local_yield import (
     yields_to_role,
 )
 from pode_fsm.nav_goal import MODE_NAV_GOAL, CancelNavGoal, SendNavGoal
-from pode_fsm.commands import CancelNav, SendPath
+from pode_fsm.person_watch import PersonParams, Seen
 
 Y = 0.30
 START = (0.35, Y, 0.0)
@@ -33,9 +34,9 @@ def of(cmds, kind):
     return [c for c in cmds if isinstance(c, kind)]
 
 
-def ready(name="pode3", **params):
+def ready(name="pode3", person=None, **params):
     params.setdefault("early_yield", True)
-    fsm = PodeFsm(FsmParams(**params), robot_id=name)
+    fsm = PodeFsm(FsmParams(**params), robot_id=name, person=person)
     fsm.tick(0.0, START, STILL, no_obstacle)
     return fsm
 
@@ -252,3 +253,52 @@ def test_fixed_path_stops_with_cancel_and_resends_the_rest():
     first, more, _, _ = stop_then(fsm, lambda t: (1.20, 0.70), 6.0, nav=False)
     assert of(first, CancelNav)
     assert of(more, SendPath) and fsm.state() == MOVING
+
+
+# ---- Codex 검토(12-18) 뒤 고침 ----
+def test_a_person_on_the_way_when_the_peer_clears_takes_over_without_a_resend():
+    """상대가 비켜 다시 가려는 걸음에 길 위에 사람이 있으면, 다시 보내지 않고 사람 앞 기다리기가 잇는다."""
+    fsm = ready("pode3", person=PersonParams(enabled=True))
+    go(fsm)
+    run(fsm, 0.0, 3.0, driving, coming())
+    assert fsm.state() == RECOVERING
+    here = driving(fsm._peer_hold.since)
+    person = [Seen("person", here[0] + 0.40, Y)]
+    cmds, t = [], 3.1
+    while t <= 5.0 + 1e-9:
+        fsm.see(t, person)
+        cmds += run(fsm, t, t, lambda _t: here, lambda _t: (1.20, 0.70), peers_every=1)
+        t = round(t + 0.1, 6)
+    assert not of(cmds, SendNavGoal)
+    assert fsm._peer_hold is None and fsm._hold is not None and fsm.state() == BLOCKED
+    assert any(log.startswith("PEER_GO why=clear") for log in fsm.take_peer_logs())
+    assert any(log.startswith("VISION_STOP kind=person") for log in fsm.take_person_logs())
+
+
+def test_the_cleaner_stays_a_cleaner_when_its_row_loses_the_task():
+    """관제는 지도 밖 · OUT_OF_SERVICE인 청소 로봇의 task_type을 비운다. 한 번 청소 로봇이면 그대로 청소 로봇으로 본다."""
+    fsm = ready("pode3")
+    fsm.see_peers(0.0, [Peer("pode3", *START[:2], -1, True), Peer("pode1", 1.5, Y, -1, False)])
+    go(fsm)
+    cmds = run(fsm, 0.0, 3.0, driving, coming(), mine=(-1, False))
+    assert of(cmds, CancelNavGoal) and fsm.state() == RECOVERING  # 이름 순이면 pode3는 서지 않는다
+
+
+def test_the_transport_does_not_yield_to_a_cleaner_whose_row_lost_the_task():
+    fsm = ready("pode1")
+    fsm.see_peers(0.0, [Peer("pode1", *START[:2], -1, False), Peer("pode3", 1.5, Y, -1, True)])
+    go(fsm)
+    cmds = run(fsm, 0.0, 3.0, driving, coming(), mine=(-1, False), theirs=("pode3", -1, False))
+    assert not of(cmds, CancelNavGoal) and fsm.state() == MOVING  # 이름 순이면 pode1이 선다
+    assert not fsm._peer_yields(Peer("pode3", 1.0, Y, -1, False))
+
+
+def test_a_peer_just_seen_is_not_judged_before_a_full_window():
+    """처음 보인 상대는 early_yield_window_s(1 s)만큼 자리가 쌓여야 다가옴을 잰다."""
+    fsm = ready("pode3")
+    go(fsm)
+    fast = coming(x0=1.27, v=0.15)  # 2.0 s에 0.97, 0.1 s에 0.015 m씩 다가온다
+    early = run(fsm, 2.0, 2.5, driving, fast, peers_every=1)
+    assert not of(early, CancelNavGoal) and fsm.state() == MOVING
+    later = run(fsm, 2.6, 3.4, driving, fast, peers_every=1)
+    assert of(later, CancelNavGoal) and fsm.state() == RECOVERING

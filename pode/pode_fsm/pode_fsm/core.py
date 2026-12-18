@@ -400,7 +400,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             return cmds + self._limit_speed()
         # ---- 앞길로 다가오는 상대 앞에서 서 있는 동안도 아래 감시를 쉰다(early_yield) ----
         cmds += self._watch_peer(now, g, pose, obstacle)
-        if self._peer_hold is not None:
+        if self._peer_hold is not None or self._hold is not None:  # 사람 앞 기다리기로 넘겼을 수 있다
             return cmds + self._limit_speed()
         if isinstance(g, NavGoal):
             self._goals.watch(g, now, pose)
