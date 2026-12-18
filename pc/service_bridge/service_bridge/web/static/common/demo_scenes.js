@@ -246,6 +246,42 @@ function recoveryAdmin() {
   return m;
 }
 
+// ---- estop_*: 비상정지 중(ESTOP 보류 건 하나). [비상정지 해제] 뒤 "이미 해제됨" 두 순서를 보임 ----
+function estopAdmin() {
+  const m = adminModel(), d = m.data, o = orderNo(2), t = tripNo(o, 1);
+  d.orders.push({ order_id: o, status: "HELD", created_at: at("09:20"), items: [{ product_id: 1, qty: 2 }] });
+  d.trips.push({ ...trip(t, o, "HELD", "pode1", [[1, 2, 1]]), hold_reason: "ESTOP", held_from: "FILLING", revived: false });
+  d.robots = [
+    { ...robot("pode1", "ESTOP", "NONE", 86, 1.2, 0.8, t) },
+    { ...robot("pode2", "ESTOP", "NONE", 92, 2.4, 0.8, "") },
+    { ...robot("arm_left", "ESTOP", "NONE", 100, 0, 0, "", "ARM"), lock: true },
+    // 정지 신호보다 먼저 고장을 보고한 팔: 카드의 [장애 처리 완료]가 꺼진 까닭 · 출고 팔 고장 안내를 보임
+    { ...robot("arm_right", "ERROR", "ERROR", 100, 0, 0, "", "ARM"), lock: true },
+    { ...robot("arm_ship", "ERROR", "NONE", 100, 0, 0, "", "ARM"), lock: true },
+  ];
+  d.work_state = { system_mode: "NORMAL", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: true, close: null, switch: null,
+    estop: { active: true, source: "ADMIN", stamp: { sec: 1795000000, nanosec: 0 } } };
+  d.estop_url = "http://demo.local:8100/estop";
+  m.nextNo = 3;
+  return m;
+}
+// [비상정지 해제]: 202 뒤 해제(work_state)와 거절(command_result NOT_ESTOP)이 0.5초 간격으로 오는데 순서만 장면마다 다름
+function estopPost(ctx, command, body, key, offFirst) {
+  if (command !== "estop_release") return reject(404, "UNKNOWN_COMMAND", "열지 않은 명령");
+  const d = ctx.model.data, cmds = (ctx.scratch.cmds = ctx.scratch.cmds || {});
+  const row = { request_id: key, command, target: "", result: "SENT", reason: "", final_result: null };
+  cmds[key] = row;
+  const off = () => { d.work_state.estop = { ...d.work_state.estop, active: false }; ctx.emit("work_state", clone(d.work_state)); };
+  const rejected = () => {
+    cmds[key] = { ...row, result: "REJECTED", reason: "NOT_ESTOP", final_result: "REJECTED" };
+    ctx.emit("command_result", { request_id: key, command, target: "", result: "REJECTED", reason: "NOT_ESTOP", detail: "" });
+  };
+  const [first, second] = offFirst ? [off, rejected] : [rejected, off];
+  ctx.after(0, first);
+  ctx.after(500, second);
+  return reply(202, row);
+}
+
 // ---- testing: 시험 모드 · DEV, 로봇 여섯(TM-13 시험 화면). 출고 팔은 아직 정상 모드라 로봇이 거절 ----
 function testingAdmin() {
   const m = adminModel(), d = m.data;
@@ -403,6 +439,23 @@ export const SCENES = {
     start: () => {},
     placeOrder: async (ctx, body) => normalOrder(ctx, body),
     postTest: async (ctx, path, body, key) => testingPost(ctx, path, body, key),
+    getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
+  },
+  // 비상정지 중: 해제를 누르면 work_state(해제) 다음 command_result(거절), 또는 그 반대
+  estop_off_first: {
+    views: ["admin"],
+    init: () => estopAdmin(),
+    start: () => {},
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+    postCommand: async (ctx, command, body, key) => estopPost(ctx, command, body, key, true),
+    getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
+  },
+  estop_reject_first: {
+    views: ["admin"],
+    init: () => estopAdmin(),
+    start: () => {},
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+    postCommand: async (ctx, command, body, key) => estopPost(ctx, command, body, key, false),
     getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
   },
   // 주문 · 운반 건 여러 개

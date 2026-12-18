@@ -8,15 +8,18 @@ import uuid
 import pytest
 import yaml
 
-from service_bridge.core import intake
+from service_bridge.core import admin_commands, intake
 from service_bridge.core.admin_commands import (
     ADMIN_ROLES, ALL_COMMANDS, ALL_ROBOTS, ARMS, BASKETS, COMMANDS, FORCE_ACTIONS, FORCE_KEYS, PODES,
     TEST_COMMANDS, DETAIL_NO_ANSWER, DETAIL_NOT_SENT, DETAIL_RESTART,
     AdminCommandIn, AdminCommandView, SendItem, check_force, check_key, pending_sends,
     place_command, read_command, record_not_sent, record_reply, record_unconfirmed)
 from service_bridge.core.commands import apply_command
+from service_bridge.core.estop import EStopState, EStopView, record_estop
+from service_bridge.core.run_mode import read_run_mode
 from service_bridge.core.types import CommandIn, CommandOut, OrderLine, OrderRequest, PlaceError
 from conftest import REPO, revived_hold
+from conftest import admin_action_count as _rows
 
 K1 = str(uuid.uuid4())
 
@@ -628,3 +631,89 @@ def test_place_command_checks_force_itself(conn, seeded, admin):
     err = place_command(conn, AdminCommandIn("force_input", K1, admin, "pode1",
                                              force={"kind": "BATTERY", "key": "", "value": ""}))
     assert (err.status, err.code) == (409, "IDEMPOTENCY_CONFLICT")
+
+
+# ---- 비상정지 해제 estop_release (7회차 ES-04 4-3) ----
+ACTIVE = EStopView(True, "ADMIN", (600, 7))
+
+
+def _req(command, key, account, target=""):
+    return AdminCommandIn(command, key, account, target)
+
+
+def test_release_from_run_commits_pause_and_outbox_together(pool, conn, seeded):
+    admin = seeded["accounts"]["admin"]
+    with pool.connection() as c:                                            # 다른 연결에서 커밋을 봄
+        out = place_command(c, _req("estop_release", "k-r1", admin), estop=lambda: ACTIVE)
+    assert (out.command, out.target, out.result) == ("estop_release", "", "SENT")
+    assert read_run_mode(conn) == "PAUSE"
+    row = conn.execute("select action, trip_id, robot_id, account_id, payload from admin_action "
+                       "where request_id='k-r1'").fetchone()
+    assert row[:4] == ("ESTOP_RELEASE", None, None, admin) and row[4]["stamp"] == {"sec": 600, "nanosec": 7}
+    assert (_rows(conn, "SERVICE_PAUSE", "estop"), _rows(conn, "ESTOP")) == (1, 1)
+
+
+def test_release_rolls_back_pause_when_outbox_fails(conn, seeded, monkeypatch):
+    monkeypatch.setattr(admin_commands, "_insert_release",
+                        lambda *a: (_ for _ in ()).throw(RuntimeError("쓰기 실패 흉내")))
+    with pytest.raises(RuntimeError):
+        place_command(conn, _req("estop_release", "k-r1b", seeded["accounts"]["admin"]),
+                      estop=lambda: ACTIVE)
+    assert read_run_mode(conn) == "RUN" and _rows(conn, "ESTOP") == 0      # 같은 트랜잭션이라 함께 되돌림
+
+
+def test_release_after_failed_first_tick_keeps_estop_row(pool, conn, seeded):
+    st = EStopState()
+    st.put(ACTIVE)                                                          # 첫 틱은 잠금 대기로 실패해 아무것도 못 씀
+    with pool.connection() as c:
+        place_command(c, _req("estop_release", "k-r1c", seeded["accounts"]["admin"]), estop=st.get)
+    st.put(EStopView(False, "ADMIN", (600, 7)))                             # 해제가 먼저 들어옴
+    with pool.connection() as c:
+        assert record_estop(c, st.get()) is False                           # 다음 틱은 False라 쓰지 않음
+    ids = dict(conn.execute("select action, action_id from admin_action "
+                            "where action in ('ESTOP', 'ESTOP_RELEASE')").fetchall())
+    assert set(ids) == {"ESTOP", "ESTOP_RELEASE"} and ids["ESTOP"] < ids["ESTOP_RELEASE"]
+    assert conn.execute("select payload->'stamp' from admin_action where action='ESTOP'"
+                        ).fetchone()[0] == {"sec": 600, "nanosec": 7}
+
+
+def test_release_rejected_while_unknown(conn, seeded):
+    out = place_command(conn, _req("estop_release", "k-r2", seeded["accounts"]["admin"]))   # 기본 = 모름
+    assert (out.status, out.code, out.detail) == (409, "ESTOP", {"estop": "UNKNOWN"})
+    assert read_run_mode(conn) == "RUN" and _rows(conn, "ESTOP") == 0
+
+
+def test_release_rejected_when_not_estop(conn, seeded):
+    out = place_command(conn, _req("estop_release", "k-r3", seeded["accounts"]["admin"]),
+                        estop=lambda: EStopView(False))
+    assert (out.status, out.code) == (409, "NOT_ESTOP")
+
+
+def test_release_replay_before_estop_check(conn, seeded):
+    admin = seeded["accounts"]["admin"]
+    place_command(conn, _req("estop_release", "k-r4", admin), estop=lambda: ACTIVE)
+    again = place_command(conn, _req("estop_release", "k-r4", admin), estop=lambda: EStopView(False))
+    assert again.replayed and again.result == "SENT"
+
+
+def test_pending_release_item_carries_stored_stamp(conn, seeded):
+    place_command(conn, _req("estop_release", "k-r5", seeded["accounts"]["admin"]), estop=lambda: ACTIVE)
+    [item] = [i for i in pending_sends(conn, 15.0) if i.request_id == "k-r5"]
+    assert (item.command, item.target, item.stamp) == ("estop_release", "", (600, 7))
+
+
+def test_release_reply_is_final(conn, seeded):
+    place_command(conn, _req("estop_release", "k-r6", seeded["accounts"]["admin"]), estop=lambda: ACTIVE)
+    record_reply(conn, "k-r6", True, "", "")
+    assert conn.execute("select result, final_result from admin_action where request_id='k-r6'"
+                        ).fetchone() == ("ACCEPTED", "ACCEPTED")
+    ev = conn.execute("select data from ws_event where type='command_result' order by seq desc limit 1"
+                      ).fetchone()[0]
+    assert (ev["command"], ev["target"], ev["result"]) == ("estop_release", "", "ACCEPTED")
+
+
+def test_release_invalid_request_is_rejected(conn, seeded):
+    place_command(conn, _req("estop_release", "k-r7", seeded["accounts"]["admin"]), estop=lambda: ACTIVE)
+    record_reply(conn, "k-r7", False, "INVALID_REQUEST", "stamp mismatch")
+    assert conn.execute("select result, final_result from admin_action where request_id='k-r7'"
+                        ).fetchone() == ("REJECTED", "REJECTED")

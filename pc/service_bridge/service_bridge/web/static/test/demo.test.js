@@ -160,7 +160,7 @@ test("demo: 모르는 장면은 normal", async () => {
   eq(a.msgs[0].data, b.msgs[0].data);
 });
 test("demo: SCENES 이름과 화면", () => {
-  eq(Object.keys(SCENES).sort(), ["busy", "held", "maintenance", "many", "normal", "race", "reconnect", "recovery", "stock", "switching", "testing"]);
+  eq(Object.keys(SCENES).sort(), ["busy", "estop_off_first", "estop_reject_first", "held", "maintenance", "many", "normal", "race", "reconnect", "recovery", "stock", "switching", "testing"]);
   eq(SCENES.stock.views, ["customer"]);
   eq(SCENES.many.views, ["customer", "admin"]);
 });
@@ -313,3 +313,25 @@ test("demo: testing 장면 — 시험 모드 · DEV · 로봇 여섯, ERROR 넣�
   const c = await d.src.postTest("charge_end", { account_id: 1, robot_id: "pode2" }, "k4");
   eq([c.status, c.body.command], [202, "charge_end"]);
 });
+
+// ---- 비상정지 (ES-05): 누름 출처 · 해제 장면 ----
+test("demo: postEstop은 기본 200", async () => {
+  const d = open("admin", "normal");
+  eq((await d.src.postEstop("http://h:8100/estop")).status, 200);
+});
+for (const [scene, order] of [["estop_off_first", ["work_state", "command_result"]], ["estop_reject_first", ["command_result", "work_state"]]]) {
+  test(`demo: ${scene} 처음은 비상정지 중, 해제 뒤 메시지 순서`, async () => {
+    const d = open("admin", scene);
+    eq(d.msgs[0].data.work_state.estop.active, true);
+    ok(d.msgs[0].data.trips.some(t => t.status === "HELD" && t.hold_reason === "ESTOP"));
+    ok(typeof d.msgs[0].data.estop_url === "string" && d.msgs[0].data.estop_url !== "");
+    const r = await d.src.postCommand("estop_release", { account_id: 1 }, "r-1");
+    eq(r.status, 202);
+    d.clock.advance(1000);
+    eq(d.msgs.map(m => m.type).filter(t => order.includes(t)), order);
+    const res = d.msgs.find(m => m.type === "command_result");
+    eq(res.data.result, "REJECTED");
+    eq(res.data.reason, "NOT_ESTOP");
+    eq(d.msgs.find(m => m.type === "work_state").data.estop.active, false);
+  });
+}

@@ -23,9 +23,15 @@ from pode_fsm.admin import (  # noqa: F401 - 키 표와 key 이름은 여기서�
 HOLDING_ITEM = "HOLDING_ITEM"
 SWAP_FAIL = "swap_fail"
 SWAP_STEPS = ("TAKE_FULL", "PUT_EMPTY")
+PAUSED = "PAUSED"
+HIDE_KIND = "hide_kind"
+HIDE_KINDS = ("choco_bar", "mentos", "choco_ball")  # 팀 상품 코드
 
 # ---- 팔의 강제 입력 키 표: key -> (kind, 값 검사). Pode 표는 pode_fsm.admin.PODE_KEYS다 ----
-PAIR_ARM_KEYS = {ERROR: (FORCE_STATE, lambda _v: True)}
+# 명세 4.4 끝 "강제 입력 키" 표 = 웹 · 서버가 보는 force_keys_cases.json(시험이 같음을 지킨다)
+PAIR_ARM_KEYS = {ERROR: (FORCE_STATE, lambda _v: True),
+                 PAUSED: (FORCE_STATE, lambda v: v == ""),
+                 HIDE_KIND: (FORCE_CONDITION, lambda v: v in HIDE_KINDS)}
 SHIP_ARM_KEYS = {SWAP_FAIL: (FORCE_CONDITION, lambda v: v in SWAP_STEPS)}
 
 
@@ -60,6 +66,10 @@ class FakeAdmin(AdminState):
             if clear is not None:
                 clear()
             return Reply(True)
+        return self._once(request_id, now, judge)
+
+    def set_pause(self, request_id, now, judge: Callable[[], Reply]) -> Reply:
+        """팔 멈춤 · [복구]. 판단은 팔 노드가 하고 같은 request_id는 한 번만 반영한다."""
         return self._once(request_id, now, judge)
 
 

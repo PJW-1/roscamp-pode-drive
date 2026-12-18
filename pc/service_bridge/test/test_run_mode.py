@@ -1,13 +1,24 @@
 """작업 모드 (로드맵 #9): DB 현재 값 run_state."""
 import threading
 import uuid
+from dataclasses import replace
+from functools import partial
+from unittest.mock import ANY
 
 import psycopg
 import pytest
-
-from service_bridge.core.run_mode import (INITIAL_VIEW, RunModeOut, RunModeSync, RunModeView,
-                                           read_run_mode, set_run_mode, write_run_mode)
+import service_bridge.core.run_mode as run_mode_mod
+from service_bridge.core.run_mode import (
+    INITIAL_VIEW,
+    RunModeOut,
+    RunModeSync,
+    RunModeView,
+    read_run_mode,
+    write_run_mode,
+)
 from service_bridge.core.types import PlaceError
+
+set_run_mode = partial(run_mode_mod.set_run_mode, estop=lambda: False)   # 정지가 없는 상태에서
 
 
 def test_seed_sets_run(conn, seeded):
@@ -286,3 +297,42 @@ def test_write_run_mode_extra_cannot_override_base_fields(conn, seeded):
                        extra={"from": "X", "to": "Y", "via": "Z", "switch": {"from": "NORMAL"}})
     assert _actions(conn)[0][3] == {"from": "RUN", "to": "PAUSE", "via": "mode_switch",
                                     "switch": {"from": "NORMAL"}}
+
+
+# ---- 비상정지 중 작업 시작 거절 (ES-04 4-2) ----
+
+@pytest.mark.parametrize("value, code", [(True, "ACTIVE"), (None, "UNKNOWN")])
+def test_run_rejected_while_estop(conn, seeded, value, code):
+    admin = seeded["accounts"]["admin"]
+    conn.execute("update run_state set run_mode = 'PAUSE'")
+    out = run_mode_mod.set_run_mode(conn, "RUN", admin, _key(), estop=lambda: value)
+    assert out == PlaceError(409, "ESTOP", ANY, {"estop": code})
+    assert read_run_mode(conn) == "PAUSE" and _actions(conn) == []
+
+
+def test_run_rejected_while_estop_unknown(conn, seeded):        # 인자를 빠뜨림 = 모름
+    conn.execute("update run_state set run_mode = 'PAUSE'")
+    out = run_mode_mod.set_run_mode(conn, "RUN", seeded["accounts"]["admin"], _key())
+    assert (out.code, out.detail) == ("ESTOP", {"estop": "UNKNOWN"})
+
+
+def test_pause_accepted_while_estop(conn, seeded):
+    out = run_mode_mod.set_run_mode(conn, "PAUSE", seeded["accounts"]["admin"], _key(),
+                                    estop=lambda: True)
+    assert out == RunModeOut("PAUSE", True)
+
+
+def test_replay_answers_before_estop_check(conn, seeded):
+    admin, key = seeded["accounts"]["admin"], _key()
+    conn.execute("update run_state set run_mode = 'PAUSE'")
+    first = run_mode_mod.set_run_mode(conn, "RUN", admin, key, estop=lambda: False)
+    again = run_mode_mod.set_run_mode(conn, "RUN", admin, key, estop=lambda: True)
+    assert again == replace(first, replayed=True)
+
+
+def test_estop_checked_before_closing(conn, seeded):             # 마감 중 RUN
+    admin = seeded["accounts"]["admin"]
+    _start_close(conn, admin)
+    out = run_mode_mod.set_run_mode(conn, "RUN", admin, _key(), estop=lambda: True)
+    assert out.code == "ESTOP"
+    assert run_mode_mod.set_run_mode(conn, "RUN", admin, _key(), estop=lambda: False).code == "CLOSING"

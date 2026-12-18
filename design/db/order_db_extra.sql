@@ -39,7 +39,7 @@ ALTER TABLE status_history
     -- contract 사유 코드 표의 이름 (통신 규칙 #37): 인식 오류 RECOGNITION_ERROR, Pode 장애 ROBOT_FAULT, Phody 장애 ARM_FAULT
     'OUT_OF_STOCK', 'PICK_FAILED', 'RECOGNITION_ERROR', 'ROBOT_FAULT', 'ARM_FAULT', 'FLEET_RESTART', 'USER_CANCEL',
     'NOTHING_TO_FILL', 'STOCK_RECHECK', 'FORCED_SHIP', 'FORCED_PARTIAL', 'REASSIGN', 'RETURNED_TO_SHELF',
-    'OPERATOR_ABORT')),
+    'OPERATOR_ABORT', 'ESTOP')),
   ADD CONSTRAINT ck_status_history_actor CHECK (actor IN ('USER', 'ADMIN', 'SYSTEM'));
 
 ALTER TABLE alert
@@ -58,6 +58,11 @@ ALTER TABLE admin_action
     'CLOSE_START', 'CLOSE_COUNTING', 'CLOSE_CONFIRM', 'CLOSE_CANCEL', 'ALERT_RESOLVE',
     -- 시험 (시험 DB에만 생김)
     'MOCK_SCENARIO', 'MOCK_ORDER', 'FORCE_CONDITION', 'FORCE_STATE', 'FORCE_CLEAR', 'CHARGE_END')),
+  ADD CONSTRAINT ck_admin_action_account CHECK (
+    account_id IS NOT NULL
+    OR (request_id IS NULL AND result = 'LOCAL'
+        AND ((action = 'ESTOP' AND payload ? 'stamp')
+          OR (action = 'SERVICE_PAUSE' AND payload->>'via' = 'estop'))) IS TRUE),
   ADD CONSTRAINT ck_admin_action_result CHECK (result IN ('SENT', 'ACCEPTED', 'REJECTED', 'LOCAL')),
   -- ReportCommand 최종 결과 (통신 규칙 #25 ⑥): UNCONFIRMED = ROBOT_TIMEOUT(결과 모름), 30초가 지나면 TIMEOUT
   ADD CONSTRAINT ck_admin_action_final_result CHECK (final_result IN ('ACCEPTED', 'REJECTED', 'UNCONFIRMED', 'TIMEOUT'));

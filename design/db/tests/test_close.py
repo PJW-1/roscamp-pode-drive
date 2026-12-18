@@ -7,6 +7,7 @@ import pytest
 
 from helpers import (cancel_close, confirm_close, ledger, lock_7001, make_account, make_order, make_product, open_counting,
                      set_trip_status, start_close)
+from test_constraints import _base, check_no_account_rows
 
 
 def raises_msg(msg):
@@ -350,3 +351,29 @@ def test_c13_migration_applies_twice_on_current_schema(conn):
     conn.execute(sql)
     conn.execute(sql)
     assert conn.execute("select count(*) from run_state").fetchone()[0] == 1
+
+
+ES04_MIGRATE = Path(__file__).resolve().parents[1] / "migrate" / "2026-12-16-es04-estop.sql"
+
+
+def test_es04_migration_applies_twice_on_old_schema(conn, acc):
+    # 옛 꼴로 되돌림: ESTOP 없는 사유 CHECK, account_id NOT NULL, 새 CHECK 없음
+    conn.execute("alter table admin_action drop constraint if exists ck_admin_action_account")
+    conn.execute("alter table admin_action alter column account_id set not null")
+    conn.execute("alter table status_history drop constraint ck_status_history_reason, add constraint "
+                 "ck_status_history_reason check (reason in ('OUT_OF_STOCK','PICK_FAILED','RECOGNITION_ERROR',"
+                 "'ROBOT_FAULT','ARM_FAULT','FLEET_RESTART','USER_CANCEL','NOTHING_TO_FILL','STOCK_RECHECK',"
+                 "'FORCED_SHIP','FORCED_PARTIAL','REASSIGN','RETURNED_TO_SHELF','OPERATOR_ABORT'))")
+    sql = ES04_MIGRATE.read_text(encoding="utf-8")
+    conn.execute(sql)
+    conn.execute(sql)
+    # 이력 사유 ESTOP이 실제로 들어감
+    _, _, order_id, _ = _base(conn)
+    conn.execute("insert into status_history (order_id, to_status, reason, actor) "
+                 "values (%s, 'HELD', 'ESTOP', 'SYSTEM')", (order_id,))
+    # 새 DB와 같은 허용 · 거절
+    check_no_account_rows(conn)
+    for action in ("CLOSE_COUNTING", "ALERT_RESOLVE", "ESTOP_RELEASE"):   # c13 CHECK 값 유지
+        conn.execute("insert into admin_action (account_id, action, result) values (%s, %s, 'LOCAL')", (acc, action))
+    assert conn.execute("select is_nullable from information_schema.columns where table_name='admin_action' "
+                        "and column_name='account_id'").fetchone()[0] == "YES"

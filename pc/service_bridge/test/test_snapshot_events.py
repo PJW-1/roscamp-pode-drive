@@ -3,6 +3,7 @@ import datetime
 import json
 
 from service_bridge.core.customer import STATUS_TEXT, status_text
+from service_bridge.core.estop import UNKNOWN
 from service_bridge.core.events import Outgoing, envelope, read_event, route
 from service_bridge.core.intake import place_order
 from service_bridge.core.run_mode import RunModeView
@@ -140,7 +141,8 @@ def test_admin_snapshot_shape(conn, seeded):
     _place(conn, seeded, "tester2", "k2")
     robots = [{"robot_id": "pode1"}]
     snap = admin_snapshot(conn, "NORMAL", robots, "SYNCING", RunModeView("RUN", True))
-    assert set(snap) == {"orders", "trips", "robots", "work_state", "stock", "alerts", "close_counts"}
+    assert set(snap) == {"orders", "trips", "robots", "work_state", "stock", "alerts", "close_counts",
+                       "estop_url"}
     assert snap["close_counts"] == []   # 진행 중 마감이 없으면 빈 목록 (7회차 C-13)
     assert [o["status"] for o in snap["orders"]] == ["RECEIVED", "RECEIVED"]
     # N-06: 관리자 주문 줄에도 품목 · 접수 시각
@@ -153,7 +155,9 @@ def test_admin_snapshot_shape(conn, seeded):
     assert snap["robots"] == robots
     assert snap["work_state"] == {
         "system_mode": "NORMAL", "central": "SYNCING", "run_mode": "RUN", "run_mode_applied": True,
-        "close": None, "switch": None}
+        "close": None, "switch": None,
+        "estop": UNKNOWN.body()}
+    assert snap["estop_url"] == ""
     assert len(snap["trips"]) == 3
     assert all(t["items"] for t in snap["trips"])
     # 사건 data와 같은 모양

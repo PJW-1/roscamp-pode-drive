@@ -106,6 +106,10 @@ def _setup(context):
                 "monitor": LaunchConfiguration("monitor", default="true").perform(context),
                 "dock_wait_robots": LaunchConfiguration(
                     "dock_wait_robots", default="").perform(context),
+                # 기본값은 아래 DeclareLaunchArgument와 같게(선언을 거치지 않는 시험 · 포함 실행용)
+                "estop_stub": LaunchConfiguration("estop_stub", default="false").perform(context),
+                "estop_required": LaunchConfiguration(
+                    "estop_required", default="false").perform(context),
             }.items(),
         ))
     dock_nodes = _dock_robots(LaunchConfiguration("dock_wait_robots", default="").perform(context),
@@ -190,6 +194,8 @@ def generate_launch_description():
         "dock_node_robots": "",  # 도킹 노드(pode_dock)를 PC에서 띄울 실물 로봇. 로봇은 DOCK_STUB=1
         "cleaners": "",  # 청소 로봇 이름(띄어 씀). 비면 모두 운반
         "bridge_stub": "true",  # 가짜 central과 함께 브리지 대역
+        "estop_stub": "false",  # true면 비상정지 대역(estop_stub). use_fake:=true일 때만
+        "estop_required": "false",  # true면 가짜 로봇 노드가 비상정지 상태를 받을 때까지 서 있음
     }
     declared = [DeclareLaunchArgument(k, default_value=v) for k, v in defaults.items()]
     return LaunchDescription([*declared, OpaqueFunction(function=_setup)])

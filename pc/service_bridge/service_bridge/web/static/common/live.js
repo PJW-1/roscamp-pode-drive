@@ -88,6 +88,21 @@ export function createLive({ view, accountId }) {
         return { status: 0, body: null };
       }
     },
+    // 비상정지 누름(ES-05): 관리 명령과 달리 비상정지 장치로 직접 보냄(다른 출처라 브라우저가 OPTIONS를 먼저 보냄).
+    // 예외 · 시간 초과는 status 0
+    async postEstop(url) {
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source: "ADMIN" }),
+          signal: AbortSignal.timeout(3000),
+        });
+        return { status: res.status };
+      } catch {
+        return { status: 0 };
+      }
+    },
     async postRunMode(body, key) {
       try {
         const res = await fetch(apiUrl("/api/admin/run_mode"), {
