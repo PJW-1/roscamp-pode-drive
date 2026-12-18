@@ -153,6 +153,10 @@ def read_dock_markers(raw, bounds, zone_of) -> tuple[dict, dict[str, Front]]:
                 if abs(_wrap(facing - normal - math.pi)) > ASIDE_MAX_RAD:
                     raise FleetMapError(f"{what}: front_at {beside} turns the robot more than "
                                         f"{math.degrees(ASIDE_MAX_RAD):.0f} deg off the marker normal")
+                # 측면 도킹은 늘 왼쪽으로 돈다: 앞 자리가 끝 자세 쪽에 있으면 도킹 노드가 반대로 돈다
+                if marker == SIDE and (fx - mx) * math.cos(yaw) + (fy - my) * math.sin(yaw) > 1e-9:
+                    raise FleetMapError(f"{what}: front_at {beside} is on the wrong side of the marker, "
+                                        "the side dock would turn the other way")
             zone, zone_kind = zone_of(fx, fy)
             if not zone:
                 raise FleetMapError(f"{what}: front {front} at ({fx:.3f}, {fy:.3f}) is in no zone")

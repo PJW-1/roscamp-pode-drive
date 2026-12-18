@@ -80,6 +80,8 @@ def test_without_front_at_the_front_is_straight_out_of_the_marker():
     (lambda m: m["docks"]["O"].update(front_at="x"), "front_at must be"),
     (lambda m: m["docks"]["O"].update(front_at=True), "front_at must be"),
     (lambda m: m["docks"]["O"].update(front_at=0.40), "more than 30 deg"),
+    # 마커 서쪽에 서면 도킹 노드가 오른쪽으로 돌아 지도의 끝 자세와 달라진다
+    (lambda m: m["docks"]["O"].update(front_at=0.20), "wrong side"),
     (lambda m: m["docks"]["P-1"].update(front_at=0.12), "front_at needs front_m"),
     (lambda m: m["docks"]["W"].update(wall="up"), "wall must be"),
     (lambda m: m["docks"]["W"].update(kind="fork"), "kind must be"),
