@@ -6,7 +6,7 @@ export CONF=$HERE/hosts.conf PROFILE=$K/real_1217.conf
 B=$HOME/ros2camp/build_real1217   # PC 관제 빌드(run.sh pc-build)
 export NAV2FLEET_WS_SETUP=$B/install/setup.bash IPONIC_REPO=$KIT
 export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/real_1214/step6/shm16.xml
-PC_IP=192.168.0.252
+PC_IP=192.168.2.252
 # 기록은 따로 된 가지에 모은다(큰 bag이 코드 가지에 섞이지 않게). 작업 폴더는 없으면 만든다
 DATA=${DATA:-$HOME/ros2camp/wt/data-real-1217} DATA_BRANCH=data/real-1217-3robot
 D=$DATA/results/2026-12-17/real_3robot RAW=$D/raw

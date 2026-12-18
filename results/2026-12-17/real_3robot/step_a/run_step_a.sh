@@ -7,14 +7,14 @@
 #     stop     움직임 · 스택 · bag을 내린다
 #     fetch    bag · CSV · 로그를 PC로 가져오고 md5를 견준다
 #     judge    PC에서 표를 낸다
-#   환경 값(기본): R(pinky@192.168.0.11) NS(pode3) DIR(ifp_1217, 로봇 집 아래 폴더. 비우면 집 그대로)
+#   환경 값(기본): R(pinky@192.168.2.11) NS(pode3) DIR(ifp_1217, 로봇 집 아래 폴더. 비우면 집 그대로)
 #     START("0.70 0.19 0" 놓은 자리 x y 도) DISCOVERY_SERVER(off) IMU(0) SETTLE_S(30) STAND_S(60)
 #     SWITCHES(CPU 줄이기 스위치) OUT(이 폴더의 robot/) EXPECT(left,right,straight)
 #   DRY=1이면 명령을 찍기만 한다
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 usage() { sed -n '3,14p' "$0" | cut -c3-; exit 2; }
-R=${R:-pinky@192.168.0.11} NS=${NS:-pode3} DIR=${DIR-ifp_1217} START=${START:-0.70 0.19 0}
+R=${R:-pinky@192.168.2.11} NS=${NS:-pode3} DIR=${DIR-ifp_1217} START=${START:-0.70 0.19 0}
 DS=${DISCOVERY_SERVER:-off} IMU=${IMU:-0} SETTLE_S=${SETTLE_S:-30} STAND_S=${STAND_S:-60}
 SWITCHES=${SWITCHES-NO_JSP=1 NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1}
 OUT=${OUT:-$here/robot} EXPECT=${EXPECT-left,right,straight} DRY=${DRY:-0} TAG=${TAG:-}
