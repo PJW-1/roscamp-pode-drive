@@ -81,6 +81,10 @@ def generate_launch_description():
         DeclareLaunchArgument("hold_last_pose", default_value="false",
                               description="true면 자세가 낡았을 때 빈 자세(0, 0, 0) 대신 마지막"
                                           " 자세를 그때 시각으로 보낸다(LOCALIZING은 그대로)"),
+        DeclareLaunchArgument("amcl_refresh", default_value="false",
+                              description="true면 서 있는 동안 AMCL에 움직임 없는 갱신"
+                                          "(request_nomotion_update)을 2 s마다 부른다"
+                                          "(1 s 서 있은 뒤부터)"),
         DeclareLaunchArgument("vision_link", default_value="false",
                               description="true면 팀 검출(vision/detections)을 받아 길 위 사람"
                                           " 앞에서 3 s까지 기다리고, 막은 것의 종류를 알린다"),
@@ -135,6 +139,8 @@ def generate_launch_description():
                 "hold_last_pose": ParameterValue(LaunchConfiguration("hold_last_pose"),
                                                  value_type=bool),
                 "vision_link": ParameterValue(LaunchConfiguration("vision_link"), value_type=bool),
+                "amcl_refresh": ParameterValue(LaunchConfiguration("amcl_refresh"),
+                                               value_type=bool),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
                 "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
                 "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),

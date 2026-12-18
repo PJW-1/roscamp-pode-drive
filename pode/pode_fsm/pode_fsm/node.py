@@ -30,12 +30,13 @@ from rclpy.qos import (
 from rclpy.time import Time
 from sensor_msgs.msg import BatteryState
 from std_msgs.msg import Float32, Header
-from std_srvs.srv import Trigger
+from std_srvs.srv import Empty, Trigger
 from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from pode_fsm import vision_msg
 from pode_fsm.admin import BOOT_MODE, AdminState
+from pode_fsm.amcl_refresh import AmclRefresh, RefreshParams
 from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
 from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
@@ -144,6 +145,12 @@ class PodeFsmNode(Node):
         declare("pose_timeout_s", 1.0)
         # true면 자세가 낡았을 때 빈 자세 대신 마지막 자세를 그때 시각으로 보낸다(LOCALIZING은 그대로)
         declare("hold_last_pose", False)
+        # true면 서 있는 동안 AMCL에 움직임 없는 갱신을 주기적으로 부른다(기본 끔, amcl_refresh.py)
+        refresh_defaults = RefreshParams()
+        declare("amcl_refresh", False)
+        declare("amcl_refresh_period_s", refresh_defaults.period_s)
+        declare("amcl_refresh_still_s", refresh_defaults.still_s)
+        declare("amcl_refresh_service", "request_nomotion_update")
         declare("obstacle_look_m", 0.30)
         declare("map_topic", "map")
         declare("keepout_mask_topic", "keepout_filter_mask")
@@ -174,6 +181,16 @@ class PodeFsmNode(Node):
         self._base_frame = get("base_frame").value
         self._pose_timeout = float(get("pose_timeout_s").value)
         self._hold_pose = bool(get("hold_last_pose").value)
+        # 동작 없음은 AMCL이 없어 끈다. 값이 틀리면 여기서 멈춘다(RefreshParams가 거절)
+        self._refresh = (AmclRefresh(RefreshParams(
+            period_s=float(get("amcl_refresh_period_s").value),
+            still_s=float(get("amcl_refresh_still_s").value)))
+            if get("amcl_refresh").value and not no_motion else None)
+        self._refresh_lock = threading.Lock()
+        self._refresh_cli = None  # 입력 보조 노드에 단다(odom을 받는 그 스레드에서 부른다)
+        self._refresh_call = None
+        # 시작 자리 확인이 AMCL을 놓고 판정하는 동안은 부르지 않는다(_check_start가 푼다)
+        self._refresh_gate = start_cfg is not None
         self._last_pose = None  # 마지막으로 얻은 (x, y, yaw, stamp)
         self._look_m = float(get("obstacle_look_m").value)
         self._nav_ids = (get("controller_id").value, get("goal_checker_id").value,
@@ -305,8 +322,16 @@ class PodeFsmNode(Node):
                                                   callback_group=group, clock=steady)
         # 보조 스레드는 맨 끝에 띄운다: 앞에서 초기화가 실패하면 스레드가 남지 않는다
         relay = get("pose_relay_topic").value
-        self._inputs = FrequentInputs(self, self._tf, get("odom_topic").value, self._on_odom,
-                                      plan_input, (relay, self._on_twist) if relay else None)
+        refresh_name = self.resolve_service_name(get("amcl_refresh_service").value)
+        self._inputs = FrequentInputs(
+            self, self._tf, get("odom_topic").value, self._on_odom, plan_input,
+            (relay, self._on_twist) if relay else None,
+            setup=(lambda node: setattr(self, "_refresh_cli", node.create_client(Empty, refresh_name)))
+            if self._refresh is not None else None)
+        if self._refresh is not None:
+            p = self._refresh.params
+            self.get_logger().info(f"amcl refresh on: {refresh_name} every {p.period_s:.1f} s"
+                                   f" after {p.still_s:.1f} s standing")
         if self._actions is not None:
             self._actions.start()
         mode =" (NO MOTION: goals succeed after a wait, nothing drives)" if no_motion else ""
@@ -542,7 +567,9 @@ class PodeFsmNode(Node):
         self._on_twist(msg.twist.twist)
 
     def _on_twist(self, t) -> None:
-        self._speed = (math.hypot(t.linear.x, t.linear.y), t.angular.z)
+        self._speed = speed = (math.hypot(t.linear.x, t.linear.y), t.angular.z)
+        if self._refresh is not None:
+            self._refresh_amcl(time.monotonic(), speed)
 
     # ---- 따라가는 길: 줄이기는 잠금 밖, 구간 확인과 보낼지 판단은 잠금 안 ----
     def _on_plan(self, msg: Path) -> None:
@@ -890,8 +917,23 @@ class PodeFsmNode(Node):
             for item in out:
                 if isinstance(item, Log) and item.text.startswith(START_RECOVERED):
                     self._detail = (item.text, time.monotonic() + DETAIL_S)
+        self._refresh_gate = hold
         if not hold:
             self._start_timer.cancel()
+
+    # ---- 서 있는 동안 AMCL 다시 맞추기(amcl_refresh): odom을 받는 입력 스레드에서, 주 실행기를 깨우지 않는다 ----
+    def _refresh_amcl(self, now: float, speed) -> None:
+        with self._refresh_lock:
+            self._refresh.see(now, *speed)
+            if self._refresh_gate or not self._alive or not self._refresh.due(now):
+                return
+            busy = self._refresh_call is not None and not self._refresh_call.done()
+            cli = self._refresh_cli
+            if busy or cli is None or not cli.service_is_ready():
+                self._refresh.mark(now, called=False)  # 앞 요청이 안 끝났거나 AMCL이 없다: 쌓지 않고 다음 주기에
+                return
+            self._refresh.mark(now)
+            self._refresh_call = cli.call_async(Empty.Request())
 
     # ---- 복구 상태 변화 로그 ----
     def _log_state(self) -> None:
@@ -1017,7 +1059,7 @@ class FrequentInputs:
     relay(토픽, 속도 콜백)를 주면 /tf, odom 대신 자세 중계 하나를 받아 같은 buffer에 넣는다."""
 
     def __init__(self, owner: Node, buffer: Buffer, odom_topic: str, on_odom, plan=None,
-                 relay=None):
+                 relay=None, setup=None):
         # 주 노드가 쓰던 이름(이름공간, 다시 잇기 포함) 그대로 받는다
         tf_name = owner.resolve_topic_name("/tf")
         static_name = owner.resolve_topic_name("/tf_static")
@@ -1039,6 +1081,8 @@ class FrequentInputs:
                 Path, owner.resolve_topic_name(topic), on_plan,
                 QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
                 event_callbacks=SubscriptionEventCallbacks(use_default_callbacks=False))
+        if setup is not None:  # 스레드를 띄우기 전에 더 달 것(예: amcl_refresh의 서비스 클라이언트)
+            setup(self.node)
         self._side.start()
 
     def _take_relay(self, topic: str, static_name: str, buffer: Buffer, on_twist) -> None:

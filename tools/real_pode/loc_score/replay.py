@@ -5,6 +5,14 @@
 
     ROS_DOMAIN_ID=<쓰지 않는 번호> python3 replay.py <bag> <로봇 이름> <out.npz> \\
         ['{"sigma_hit": 0.03}'] [--skip 초] [--t1 끝 시각]
+
+AMCL 값이 아닌 이 도구의 스위치(밑줄로 시작):
+  "_deskew": true      입력 스캔을 바퀴 기록으로 편다
+  "_ekf": <npz>        바퀴 odom 대신 ekf.py run이 쓴 odom을 넣는다
+  "_scan": <npz>       deskew.py run이 쓴 스캔을 넣는다
+  "_refresh": {"period_s": 2.0, "still_s": 1.0}
+                       pode_fsm의 amcl_refresh와 같은 판단(pode_fsm/amcl_refresh.py)으로, 서 있는 동안
+                       request_nomotion_update를 부른다. 노드처럼 bag의 odom마다 판단한다
 """
 from __future__ import annotations
 
@@ -24,6 +32,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 PARAMS = HERE.parents[2] / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
+FSM = HERE.parents[2] / "pode" / "pode_fsm"  # amcl_refresh.py(ROS 없음)를 그대로 쓴다
 MAP = HERE.parent / "maps" / "arena_v7_fine.yaml"
 
 
@@ -77,6 +86,7 @@ def replay(bag, ns, over, skip=0.0, t1=math.inf):
     deskew = over.pop("_deskew", False)  # AMCL 값이 아니라 입력 스캔을 펴는 이 도구의 스위치
     ekf = over.pop("_ekf", None)  # ekf.py run이 쓴 npz. 주면 바퀴 odom 대신 넣는다
     scan = over.pop("_scan", None)  # deskew.py run이 쓴 npz. 주면 노드가 편 스캔을 넣는다
+    refresh = over.pop("_refresh", None)  # 주면 서 있는 동안 움직임 없는 갱신을 부른다(pode_fsm과 같은 판단)
     d = bd.load(bag, ns)
     if scan:
         d.ranges = np.load(scan)["ranges"]
@@ -104,6 +114,28 @@ def replay(bag, ns, over, skip=0.0, t1=math.inf):
     pub_st = node.create_publisher(TFMessage, f"/{ns}/tf_static", latched)
     pub_ck = node.create_publisher(Clock, "/clock", 10)
     pub_sc = node.create_publisher(LaserScan, f"/{ns}/scan", 10)
+    ref, ref_cli, ref_at = None, None, []
+    if refresh is not None:
+        import sys
+        sys.path.insert(0, str(FSM))
+        from pode_fsm.amcl_refresh import AmclRefresh, RefreshParams
+        from std_srvs.srv import Empty
+        ref = AmclRefresh(RefreshParams(**refresh))
+        ref_cli = node.create_client(Empty, f"/{ns}/request_nomotion_update")
+        ref_i = max(np.searchsorted(d.odom[:, 0], first) - 30, 0)
+
+        def ref_advance(until):
+            """until까지의 odom을 노드처럼 하나씩 see()에 넣고 due()를 묻는다. 부른 때가 있으면 참."""
+            nonlocal ref_i
+            hit = False
+            while ref_i < len(d.odom) and d.odom[ref_i, 0] <= until:
+                o = d.odom[ref_i]
+                ref.see(o[0], o[4], o[5])
+                if ref.due(o[0]):
+                    ref.mark(o[0])
+                    hit = True
+                ref_i += 1
+            return hit
 
     def tf(parent, child, t, x, y, yaw):
         m = TransformStamped()
@@ -148,6 +180,17 @@ def replay(bag, ns, over, skip=0.0, t1=math.inf):
                 m.scan_time, m.range_min, m.range_max = 0.1, 0.05, 40.0
                 m.ranges = (flat(d, k) if deskew else d.ranges[k]).tolist()
                 pub_ck.publish(Clock(clock=stamp(t + 0.1)))
+                if ref is not None and ref_advance(t):
+                    # 부른 것이 다음 스캔보다 먼저 AMCL에 닿게 답을 받고 스캔을 넣는다
+                    if not ref_cli.wait_for_service(5.0):
+                        raise RuntimeError("request_nomotion_update 서비스 없음")
+                    fut = ref_cli.call_async(Empty.Request())
+                    end = time.monotonic() + 5.0
+                    while not fut.done() and time.monotonic() < end:
+                        rclpy.spin_once(node, timeout_sec=0.01)
+                    if not fut.done():
+                        raise RuntimeError("request_nomotion_update 답 없음")
+                    ref_at.append(t)
                 # 시작 때는 tf가 아직 안 닿았을 수 있어 조금 기다린다
                 if n < 5:
                     time.sleep(0.1)
@@ -163,13 +206,23 @@ def replay(bag, ns, over, skip=0.0, t1=math.inf):
                     continue
                 took.append(time.monotonic() - a)
                 rows.append((t, *hit))
+            cpu = amcl_cpu_s(procs[1].pid)
         finally:
             for p in procs:
                 os.killpg(p.pid, signal.SIGKILL)
                 p.wait()
             node.destroy_node()
             rclpy.shutdown()
-    return np.array(rows), lost, np.array(took)
+    return np.array(rows), lost, np.array(took), np.array(ref_at), cpu
+
+
+def amcl_cpu_s(pid):
+    """그 프로세스가 지금까지 쓴 CPU 시간(사용자 + 커널, s). 못 읽으면 nan."""
+    try:
+        f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return math.nan
 
 
 if __name__ == "__main__":
@@ -182,7 +235,8 @@ if __name__ == "__main__":
     ap.add_argument("--t1", type=float, default=math.inf)
     a = ap.parse_args()
     b0 = time.monotonic()
-    rows, lost, took = replay(a.bag, a.ns, json.loads(a.over), a.skip, a.t1)
-    np.savez_compressed(a.out, m2o=rows, lost=lost, took=took, over=a.over, ns=a.ns, skip=a.skip)
+    rows, lost, took, ref_at, cpu = replay(a.bag, a.ns, json.loads(a.over), a.skip, a.t1)
+    np.savez_compressed(a.out, m2o=rows, lost=lost, took=took, over=a.over, ns=a.ns, skip=a.skip,
+                        refresh=ref_at, amcl_cpu_s=cpu)
     print(f"{Path(a.out).stem}: 스캔 {len(rows)}, 답 없음 {lost}, 스캔마다 {1e3 * np.median(took):.1f} ms,"
-          f" {time.monotonic() - b0:.0f} s", flush=True)
+          f" 움직임 없는 갱신 {len(ref_at)}, AMCL CPU {cpu:.1f} s, {time.monotonic() - b0:.0f} s", flush=True)

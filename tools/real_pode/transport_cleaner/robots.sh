@@ -17,6 +17,7 @@
 #                         # IMU_REC=1이면 모든 로봇의 start.sh에 IMU_REC=1을, bag_record.sh에 BAG_IMU=1을 붙인다(IMU는 녹화만)
 #                         # POSE_HOLD=1(마지막 자세 보내기, 기본 끔)도 모든 로봇 start.sh에 붙인다
 #                         # AMCL_ALPHA=0.05(AMCL alpha1 ~ 4, 0.05 ~ 0.4)는 청소 로봇까지 모든 로봇의 start.sh에 붙인다(비우면 파일 값)
+#                         # AMCL_REFRESH=1(서 있는 동안 AMCL 다시 맞추기, 기본 끔)도 모든 로봇 start.sh에 붙인다
 #                         # EKF=1(바퀴 + 자이로 EKF, 기본 끔)도 모든 로봇에 붙이고 bag에 imu_raw를 더한다(NO_JSP=1이 있어야)
 #                         # SCAN_DESKEW=1(스캔 번짐 펴기, 기본 끔)도 모든 로봇에 붙인다
 #                         # VISION_LINK=1(비전 연결, 기본 끔)도 모든 로봇 start.sh에 붙인다(검출 노드는 fleet.sh가 PC에 띄운다)
@@ -93,7 +94,7 @@ each() {
 # 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
 # 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
 # 청소 로봇까지 모든 로봇의 start.sh에 1일 때만 붙이는 스위치
-ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN IMU_REC POSE_HOLD EKF SCAN_DESKEW VISION_LINK"
+ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN IMU_REC POSE_HOLD EKF SCAN_DESKEW VISION_LINK AMCL_REFRESH"
 # 로봇 start.sh 앞에 붙일 주행 스위치(NV)와 그 이름(NVK). 운반 로봇만 받고, 청소 로봇은 CLEANER_NAV=1일 때만 받는다.
 # 값은 start에서 [a-z0-9,.]만 남게 확인했으므로 ssh 명령줄에 그대로 넣어도 된다
 nav_env() {
@@ -358,7 +359,7 @@ PY
       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
       "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(${VISION_OFF:+$VISION_OFF 빼고 }모든 로봇)"
     [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
-    echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0}"
+    echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0} AMCL_REFRESH=${AMCL_REFRESH:-0}"
     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"
     each nav_pre_one || { echo "사전 확인 실패(스위치가 없는 묶음, 라이다를 쓰는 다른 묶음, 또는 ssh 실패. 위 줄): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then
