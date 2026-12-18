@@ -1382,13 +1382,13 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             kept = seen[3] and other.goal is not None
             job.close_seen[other.name] = (*seen[:2], now, kept, seen[4])
             return kept and stamp is not None and now - stamp <= 2 * p.move_retry_wait_s
-        if seen is not None and (seen[0] is None or stamp - seen[0] > 2 * p.move_retry_wait_s):
-            seen = None  # 앞 자세가 너무 오래전이다: 앞 판단 · 가장 가까운 거리를 쓰지 않고 새로 본다
+        # 앞 자세가 너무 오래전이면 앞 판단 · 가장 가까운 거리는 쓰지 않는다. 견줄 앞 자리는 쓴다(끔과 같이 첫 자세에서 다가옴을 본다)
+        fresh = seen is not None and seen[0] is not None and stamp - seen[0] <= 2 * p.move_retry_wait_s
         closing = (other.goal is not None and seen is not None and gap <= p.clean_yield_near_m
                    and gap < math.dist((m.x, m.y), seen[1]) - 1e-3)
         closest = gap
         margin = p.clean_close_margin_m
-        if margin > 0 and seen is not None and seen[3]:
+        if margin > 0 and fresh and seen[3]:
             # 문턱 여유: 세운 뒤에는 문턱 + 여유 밖이거나, 가장 가까웠던 때보다 여유만큼 멀어지거나, goal이 없어야 놓는다
             closest = min(seen[4], gap)
             closing = (other.goal is not None and gap <= p.clean_yield_near_m + margin

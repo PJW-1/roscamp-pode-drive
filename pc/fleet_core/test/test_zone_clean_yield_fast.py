@@ -392,3 +392,21 @@ def test_a_closing_verdict_does_not_come_back_after_the_poses_went_silent():
     w.pos["pode1"] = (here[0], here[1] + sign * 0.30)
     w.report("pode1")
     assert t._clean_meeting(c, job)[0] is None
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_the_first_pose_after_a_silence_that_comes_closer_is_closing(on):
+    """자세가 2 x move_retry_wait_s 넘게 끊겼다가 더 가까이 오면 그 첫 자세에서 다가옴으로 본다(끔과 같다).
+    앞 판단과 가장 가까운 거리는 버려도, 견줄 앞 자리는 버리지 않는다."""
+    w, here, sign = _closing_scene(on, 0.03 if on else 0.0)
+    t, job, p = w.t, w.job, w.params
+    c, m = t._robots[CLEANER_NAME], t._robots["pode1"]
+    assert t._clean_meeting(c, job)[0] is None  # 0.40 m: 문턱 밖
+    for _ in range(round((2 * p.move_retry_wait_s + 1.0) / 0.1)):
+        w.now += 0.1
+        t._clean_meeting(c, job)
+    w.now += 0.1
+    w.pos["pode1"] = (here[0], here[1] + sign * 0.25)
+    w.report("pode1")
+    other, why = t._clean_meeting(c, job)
+    assert other is m and "closes in" in why
