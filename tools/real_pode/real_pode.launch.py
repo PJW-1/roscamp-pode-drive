@@ -73,7 +73,7 @@ def _fsm(context):
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
     for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "vision_link",
-                 "estop_required"):
+                 "estop_required", "amcl_refresh"):
         given[name] = context.launch_configurations.get(name, "false")
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
@@ -256,6 +256,9 @@ def generate_launch_description():
         DeclareLaunchArgument("vision_link", default_value="false",
                               description="true면 pode_fsm이 팀 검출(vision/detections)을 받아 길 위"
                                           " 사람 앞에서 기다린다"),
+        DeclareLaunchArgument("amcl_refresh", default_value="false",
+                              description="true면 pode_fsm이 서 있는 동안 AMCL에 움직임 없는"
+                                          " 갱신을 2 s마다 부른다(선 로봇의 낡은 위치 오차를 줄인다)"),
         DeclareLaunchArgument("watchdog_cpp", default_value="false",
                               description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
         DeclareLaunchArgument("imu_rec", default_value="false",

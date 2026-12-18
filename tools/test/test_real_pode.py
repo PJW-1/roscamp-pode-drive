@@ -2591,6 +2591,36 @@ def test_launch_pose_hold_is_off_by_default_and_reaches_the_fsm():
     assert _fsm_given(hold_last_pose="true")["hold_last_pose"] == "true"
 
 
+# ---- 서 있는 동안 AMCL 다시 맞추기: AMCL_REFRESH=1 -> amcl_refresh:=true (기본 끔, 청소 로봇도 받음) ----
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"AMCL_REFRESH": ""}, []), ({"AMCL_REFRESH": "0"}, []),
+    ({"AMCL_REFRESH": "1"}, ["amcl_refresh:=true"]),
+    ({"AMCL_REFRESH": "1", "CLEANER": "1"}, ["amcl_refresh:=true"]),
+    ({"AMCL_REFRESH": "1", "POSE_HOLD": "1"}, ["amcl_refresh:=true"])])
+def test_start_amcl_refresh(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("amcl_refresh:=")] == want
+    assert ("amcl refresh on" in run.stdout) == bool(want)
+
+
+def test_start_refuses_bad_amcl_refresh(tmp_path):
+    run, args = _start_args(tmp_path, {"AMCL_REFRESH": "yes"})
+    assert run.returncode == 2 and "bad AMCL_REFRESH" in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_amcl_refresh(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", AMCL_REFRESH="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take AMCL_REFRESH" in run.stdout
+
+
+def test_launch_amcl_refresh_is_off_by_default_and_reaches_the_fsm():
+    assert _declared_default("amcl_refresh") == "false"
+    assert _fsm_given()["amcl_refresh"] == "false"
+    assert _fsm_given(amcl_refresh="true")["amcl_refresh"] == "true"
+
+
 def _fsm_given(**kwargs):
     from launch.actions import IncludeLaunchDescription
     acts, ctx = _fsm_actions("false", **kwargs)
