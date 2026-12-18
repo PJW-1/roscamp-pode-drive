@@ -1122,7 +1122,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             if ahead is not None and other.goal is not None:
                 if share_gap((other.x, other.y), ahead) <= near:
                     return f"{other.name} is in its band ahead"
-            elif _path_gap((other.x, other.y), leg.points) <= reach:
+            elif self._stands_near(other, leg.points, reach):
                 return f"{other.name} stands near"
             escape = other.name == leaving
             if escape:
@@ -1155,6 +1155,32 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             if band is not None and self._ways_meet(leg.points, band):
                 return f"meets {other.name}'s way"
         return ""
+
+    def _stands_near(self, other, pts, reach: float) -> bool:
+        """다리가 other의 지금 자리에서 reach 안을 지난다. clean_conflict_skip_start: 다리 첫 점(청소 로봇
+        자기 자리)이 이미 reach 안이면 첫 점으로는 막지 않고, 멀어지는 다리인지로 본다. 다리 어디서도 처음
+        거리보다 1 mm 넘게 다가가지 않고, clean_yield_band_m 안에 reach 밖으로 나가며, 나간 뒤로는 다시
+        닿지 않아야 한다(_leaves_band와 같은 꼴)."""
+        pos = (other.x, other.y)
+        if _path_gap(pos, pts) > reach:
+            return False
+        start = math.dist(pos, pts[0])
+        if not self.params.clean_conflict_skip_start or start > reach or len(pts) < 2:
+            return True
+        if _path_gap(pos, pts) < start - 1e-3:
+            return True
+        step, walked = self._clean_plan.grid.res, 0.0
+        for i, (a, b) in enumerate(pairwise(pts)):
+            span = math.dist(a, b)
+            for n in range(math.ceil(span / step) + 1):
+                s = min(n * step, span)
+                q = (a[0] + (b[0] - a[0]) * s / span, a[1] + (b[1] - a[1]) * s / span) if span else a
+                if walked + s > self.params.clean_yield_band_m + 1e-9:
+                    return True
+                if math.dist(q, pos) > reach:
+                    return _path_gap(pos, [q, *pts[i + 1:]]) <= reach
+            walked += span
+        return True
 
     def _band_ahead(self, band, first: int = 1):
         """운반 로봇이 곧 지날 띠: 첫 구간(band[:first + 1]) 전체와, 그 뒤는 로봇에서 clean_conflict_ahead_m 안."""
