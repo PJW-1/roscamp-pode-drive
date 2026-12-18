@@ -73,7 +73,7 @@ grep -vE '^clean_edge_(gap_m|end_in_m):' "$root/edge1.yaml" > "$root/noedgekey.y
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
-grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
+grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
 sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
@@ -97,7 +97,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -291,6 +291,8 @@ check "원본에 clean_home_dock 키가 없으면 CLEAN_DOCK=true 거절" "$(ref
 # 3e. 12-14 새 관제 스위치: CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED(true|false), CLEAN_WAIT_NEAR_M(0 이상 실수), ETA_PROFILE(rpp|mppi)
 for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED clean_nav2_avoid:CLEAN_NAV2_AVOID clean_trim_parked:CLEAN_TRIM_PARKED clean_avoid_remember:CLEAN_AVOID_REMEMBER \
   clean_avoid_near_shelf:CLEAN_AVOID_NEAR_SHELF clean_avoid_edge:CLEAN_AVOID_EDGE clean_avoid_hold:CLEAN_AVOID_HOLD clean_avoid_sweep:CLEAN_AVOID_SWEEP clean_hold_eta:CLEAN_HOLD_ETA clean_no_prewait:CLEAN_NO_PREWAIT clean_yield_fast:CLEAN_YIELD_FAST clean_close_on_pose:CLEAN_CLOSE_ON_POSE \
+  clean_home_meet:CLEAN_HOME_MEET clean_conflict_skip_start:CLEAN_CONFLICT_SKIP_START clean_rejoin_check:CLEAN_REJOIN_CHECK \
+  clean_yield_band_ahead:CLEAN_YIELD_BAND_AHEAD clean_yield_margin_zero:CLEAN_YIELD_MARGIN_ZERO \
   clean_private_leave:CLEAN_PRIVATE_LEAVE \
   clean_share:CLEAN_SHARE; do
   k=${kk%%:*}; E=${kk#*:}
@@ -332,6 +334,17 @@ for v in x -1 .5 true; do
 done
 go nonew CLEAN_PRIVATE_GOAL_M=0.25
 check "원본에 clean_private_goal_m 키가 없으면 거절" "$(refused nonew && grep -q 'clean_private_goal_m 키가 없다' <<< "$O" && echo 0 || echo 1)"
+grep -q '^clean_close_margin_m: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_close_margin_m: 0이 없다"; exit 1; }
+go plain CLEAN_CLOSE_MARGIN_M=0.03
+check "CLEAN_CLOSE_MARGIN_M=0.03을 쓰고 바뀐 줄은 둘(rc $rc)" "$(started && [ "$(key clean_close_margin_m)" = 0.03 ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && grep -q 'clean_close_margin_m=0.03' <<< "$O" && echo 0 || echo 1)"
+go plain
+check "CLEAN_CLOSE_MARGIN_M가 비면 그대로(rc $rc)" "$(started && ! grep -q 'clean_close_margin_m' <<< "$O" && [ "$(ndiff "$root/plain.yaml")" = 1 ] && echo 0 || echo 1)"
+for v in x -1 .5 true; do
+  go plain CLEAN_CLOSE_MARGIN_M=$v
+  check "CLEAN_CLOSE_MARGIN_M=$v 거절" "$(refused plain && echo 0 || echo 1)"
+done
+go nonew CLEAN_CLOSE_MARGIN_M=0.03
+check "원본에 clean_close_margin_m 키가 없으면 거절" "$(refused nonew && grep -q 'clean_close_margin_m 키가 없다' <<< "$O" && echo 0 || echo 1)"
 go plain
 check "ETA_PROFILE가 비면 그대로(rc $rc)" "$(started && [ "$(key eta_profile)" = rpp ] && ! grep -q 'eta_profile' <<< "$O" && echo 0 || echo 1)"
 go plain ETA_PROFILE=rpp
