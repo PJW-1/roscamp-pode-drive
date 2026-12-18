@@ -52,7 +52,7 @@ class ZoneWorld(Commands, Link):
                  orders=None, injections=(), imperfect=None, manager_factory=default_manager,
                  stock=None, arm_s_per_item=2.0, swap_step_s=2.0, dock_s=2.0, run_mode="RUN",
                  avoid_mode=PERFECT, avoid_settings=None, local_yield=False, cleaners=(),
-                 rng_per_robot=False, keepout_start=False):
+                 rng_per_robot=False, keepout_start=False, fsm_params=None):
         self.site = load_fleet_map(layout) if isinstance(layout, str) else layout
         self.keepout_start = keepout_start  # 켜면 금지 구역 안에서 출발하는 Nav2 goal은 길이 없다
         params = params or load_params()
@@ -73,7 +73,7 @@ class ZoneWorld(Commands, Link):
         self.ladder = None
         if local_yield:
             from .local_yield import LocalYieldLadder
-            self.ladder = LocalYieldLadder()
+            self.ladder = LocalYieldLadder(fsm_params)
         self.dock_s = dock_s
         self.run_mode = run_mode
         self.schedule = Schedule(injections)

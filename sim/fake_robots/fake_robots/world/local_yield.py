@@ -5,16 +5,19 @@ import math
 from dataclasses import dataclass, field
 
 from pode_fsm.backup import backup_distance
+from pode_fsm.geometry import Polyline
 from pode_fsm.local_yield import (
     BACKUP,
     NO_PRIORITY,
     RETRY,
     WAIT,
     Peer,
+    approaching_peer,
     blocking_peer,
     extend_trail,
     straight_back_m,
     yields_to,
+    yields_to_role,
 )
 from pode_fsm.params import FsmParams
 from pode_fsm.yield_nav import TRAIL_KEEP_M, TRAIL_STEP_M
@@ -23,6 +26,9 @@ from .geom import ahead, length, nearest_index
 from .nav_goal import NavGoalRun
 from .order_run import OrderRun
 from .runs import FOLLOW_BLOCKED_S, LOOK_M, FollowRun, blocked_ahead
+
+EARLY = "early"  # 닿기 전 양보로 서 있음(관제에는 WAIT으로 보고)
+EARLY_SLACK_M = 0.10  # 서 있는 동안 앞길로 보는 거리 = early_yield_ahead_m + 이것
 
 
 # ---- 로봇 한 대의 사다리 상태 ----
@@ -42,6 +48,11 @@ class _Ladder:
     trail: list = field(default_factory=list)
     trail_leaf: object = None
     driven: float = 0.0
+    early_peer: str = ""
+    early_since: float = 0.0
+    early_line: object = None
+    early_s: float = 0.0
+    early_skip: set = field(default_factory=set)  # limit로 다시 간 상대(앞길을 한 번 벗어날 때까지 안 봄)
 
 
 # ---- 걸음마다 run을 대신 돌리는 사다리 ----
@@ -49,20 +60,30 @@ class LocalYieldLadder:
     def __init__(self, params: FsmParams | None = None):
         self.p = params or FsmParams()
         self._robots: dict[str, _Ladder] = {}
+        self._seen: dict[str, list] = {}  # early_yield: 상대 자리 (시각, (x, y)), 창 안만
+        self._seen_t: float | None = None
+        self.early_log: list = []  # (시각, 로봇, 상대, 까닭: stop · clear · limit · drop)
+        self.early_stood_s: dict[str, float] = {}
 
     def step_of(self, robot) -> str:
         st = self._robots.get(robot.name)
         if st is None or robot.run is None or st.run is not robot.run:
             return ""
-        return st.step
+        return WAIT if st.step == EARLY else st.step
 
     def step(self, ctx, robot, run):
         st = self._robots.setdefault(robot.name, _Ladder())
         if st.run is not run:
+            if st.step == EARLY:
+                self.early_log.append((ctx.t, robot.name, st.early_peer, "drop"))
             st.run, st.step, st.trail, st.driven = run, "", [], 0.0
             st.trail_leaf = None
         if st.step and _leaf(run) is not st.leaf:
+            if st.step == EARLY:
+                self.early_log.append((ctx.t, robot.name, st.early_peer, "drop"))
             st.step = ""
+        if self.p.early_yield and self._early(ctx, robot, st, run):
+            return None
         if st.step == BACKUP:
             self._back_up(ctx, robot, st)
             return None
@@ -157,15 +178,97 @@ class LocalYieldLadder:
         st.step, st.back_left = BACKUP, d
 
     def _backs_up(self, ctx, robot, ahead_points) -> bool:
-        views = ctx.views()
-        peers = [Peer(name, other.x, other.y,
-                      int((views.get(name) or {}).get("priority", NO_PRIORITY)))
-                 for name, other in ctx.present().items()]
+        peers = _peers(ctx)
         peer = blocking_peer(ahead_points, peers, robot.name, self.p.local_peer_near_m)
         if peer is None:
             return False
         mine = next((p.priority for p in peers if p.name == robot.name), NO_PRIORITY)
+        if self.p.early_yield:
+            return yields_to_role(robot.name, mine, robot.name in _cleaners(ctx), peer)
         return yields_to(robot.name, mine, peer)
+
+    # ---- 닿기 전 양보(early_yield): 앞길 가까이에서 다가오는 상대에게 낮은 쪽이 선다 ----
+    def _early(self, ctx, robot, st, run) -> bool:
+        """참이면 이 걸음은 서 있는다(run.step을 부르지 않음)."""
+        self._remember(ctx)
+        if st.step == EARLY:
+            if self._early_hold(ctx, robot, st):
+                return True
+        if st.step:
+            return False
+        leaf = _leaf(run)
+        if not isinstance(leaf, (FollowRun, NavGoalRun)) or not getattr(leaf, "started", False):
+            return False
+        line = _early_line(leaf)
+        if line is None:
+            return False
+        here_s, _ = line.project(robot.pose)
+        peers = _peers(ctx)
+        reach = self.p.early_yield_ahead_m + EARLY_SLACK_M
+        st.early_skip = {n for n in st.early_skip
+                         if _on_way(line, here_s, ctx.present().get(n), self.p, reach)}
+        mine = next((p.priority for p in peers if p.name == robot.name), NO_PRIORITY)
+        earlier = {n: seen[0][1] for n, seen in self._seen.items() if seen}
+        peer = approaching_peer(
+            line, here_s, robot.pose, robot.name, mine, robot.name in _cleaners(ctx),
+            [p for p in peers if p.name not in st.early_skip], earlier,
+            self.p.early_yield_corridor_m, self.p.early_yield_ahead_m,
+            self.p.early_yield_close_m)
+        if peer is None:
+            return False
+        st.step, st.leaf, st.early_peer = EARLY, leaf, peer.name
+        st.early_since, st.early_line, st.early_s = ctx.t, line, here_s
+        st.clear_since = None
+        self.early_log.append((ctx.t, robot.name, peer.name, "stop"))
+        self._stand(ctx, robot)
+        return True
+
+    def _early_hold(self, ctx, robot, st) -> bool:
+        reach = self.p.early_yield_ahead_m + EARLY_SLACK_M
+        peer = ctx.present().get(st.early_peer)
+        if _on_way(st.early_line, st.early_s, peer, self.p, reach):
+            st.clear_since = None
+        elif st.clear_since is None:
+            st.clear_since = ctx.t
+        if (st.clear_since is not None
+                and ctx.t - st.clear_since >= self.p.early_yield_clear_s - 1e-9):
+            self._early_go(ctx, robot, st, "clear")
+            return False
+        if ctx.t - st.early_since >= self.p.early_yield_wait_s - 1e-9:
+            st.early_skip.add(st.early_peer)
+            self._early_go(ctx, robot, st, "limit")
+            return False
+        self._stand(ctx, robot)
+        return True
+
+    def _stand(self, ctx, robot) -> None:
+        self.early_stood_s[robot.name] = self.early_stood_s.get(robot.name, 0.0) + ctx.dt
+
+    def _early_go(self, ctx, robot, st, why) -> None:
+        """다시 간다. 선 동안 흐른 시간이 정체로 보이지 않게 run의 정체 시계를 새로 잡는다."""
+        leaf = st.leaf
+        st.step, st.clear_since = "", None
+        if isinstance(leaf, FollowRun):
+            leaf.stood, leaf.blocked = 0.0, False
+        else:
+            leaf.mark, leaf.mark_t = robot.pose, ctx.t
+            leaf.stuck, leaf.held_at, leaf.blocked = False, None, False
+        self.early_log.append((ctx.t, robot.name, st.early_peer, why))
+
+    def _remember(self, ctx) -> None:
+        if self._seen_t == ctx.t:
+            return
+        self._seen_t = ctx.t
+        old = ctx.t - self.p.early_yield_window_s - 1e-9
+        present = ctx.present()
+        for name in list(self._seen):
+            if name not in present:
+                del self._seen[name]
+        for name, r in present.items():
+            seen = self._seen.setdefault(name, [])
+            seen.append((ctx.t, r.pose))
+            while seen and seen[0][0] < old:
+                seen.pop(0)
 
     def _backup_m(self, robot, st) -> float:
         leaf = st.leaf
@@ -249,6 +352,38 @@ class LocalYieldLadder:
 
 
 # ---- 도움 함수 ----
+def _peers(ctx) -> list:
+    views = ctx.views()
+    cleaners = _cleaners(ctx)
+    return [Peer(name, other.x, other.y,
+                 int((views.get(name) or {}).get("priority", NO_PRIORITY)), name in cleaners)
+            for name, other in ctx.present().items()]
+
+
+def _cleaners(ctx):
+    return getattr(ctx, "cleaners", frozenset())
+
+
+def _early_line(leaf):
+    """지금 달리는 길: FollowRun은 받은 선, NavGoalRun은 남은 계획 길."""
+    if isinstance(leaf, FollowRun) and len(leaf.points) >= 2:
+        points = leaf.points
+    else:
+        points = leaf.way
+    if not points or len(points) < 2:
+        return None
+    line = Polyline(points)
+    return line if len(line.points) >= 2 else None
+
+
+def _on_way(line, from_s, peer, p, reach) -> bool:
+    """상대 중심이 from_s부터 길 따라 reach 안, 가운데 선에서 corridor 안인가."""
+    if peer is None:
+        return False
+    s, off = line.project(peer.pose, s_min=from_s)
+    return s - from_s <= reach and off <= p.early_yield_corridor_m
+
+
 def _leaf(run):
     return run.sub if isinstance(run, OrderRun) else run
 
