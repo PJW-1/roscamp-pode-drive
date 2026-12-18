@@ -20,6 +20,8 @@ _FLOAT_PARAMS = (
     "blocked_after_s", "nav_progress_m", "nav_turn_progress_rad", "nav_turn_window_s",
     "nav_turn_one_way_step_rad",
     "local_wait_s", "local_backup_m", "local_peer_near_m", "peers_timeout_s",
+    "early_yield_ahead_m", "early_yield_corridor_m", "early_yield_window_s",
+    "early_yield_close_m", "early_yield_wait_s", "early_yield_clear_s",
     "follow_lost_detect_s", "follow_watch_s", "plan_fail_backup_m", "plan_fail_wait_s")
 _INT_PARAMS = ("recovery_attempts", "follow_resend_max", "plan_fail_count", "plan_fail_max")
 _ORDER_PARAMS = ("join_m", "pass_m")
@@ -38,6 +40,7 @@ def declare_fsm_params(node) -> tuple[FsmParams, OrderParams]:
         declare(name, int(getattr(d, name)))
     declare("comm_loss_policy", d.comm_loss_policy)
     declare("local_yield", d.local_yield)
+    declare("early_yield", d.early_yield)
     declare("nav_turn_one_way", d.nav_turn_one_way)
     declare("plan_fail_retry", d.plan_fail_retry)
     get = node.get_parameter
@@ -46,6 +49,7 @@ def declare_fsm_params(node) -> tuple[FsmParams, OrderParams]:
                   **{name: int(get(name).value) for name in _INT_PARAMS},
                   comm_loss_policy=str(get("comm_loss_policy").value),
                   local_yield=bool(get("local_yield").value),
+                  early_yield=bool(get("early_yield").value),
                   nav_turn_one_way=bool(get("nav_turn_one_way").value),
                   plan_fail_retry=bool(get("plan_fail_retry").value)),
         OrderParams(**{name: float(get(f"order_{name}").value) for name in _ORDER_PARAMS}),
