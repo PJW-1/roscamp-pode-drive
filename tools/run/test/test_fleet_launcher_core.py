@@ -3,6 +3,7 @@
 설계: docs/superpowers/specs/2026-12-18-fleet-launcher-design.md
 """
 import itertools
+import json
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from fleet_launcher_core import (
     ALWAYS_NODES,
     MOCK_ACTIONS,
     READ_FAIL_LIMIT,
+    START_TIMEOUT_S,
     Choice,
     Observation,
     Proc,
@@ -119,6 +121,13 @@ def test_load_settings_falls_back(tmp_path, text):
         assert c == Choice(pode_mock=False, server="9.9.9.9:11811")
 
 
+@pytest.mark.parametrize("bad", ["1.2.3.4", "１.2.3.4:11811", "a, b", ""])
+def test_load_settings_replaces_bad_server(tmp_path, bad):   # 모양이 틀린 저장값은 기본 주소로
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps({"pode": "real", "server": bad}))
+    assert load_settings(p, "9.9.9.9:11811") == Choice(pode_mock=False, server="9.9.9.9:11811")
+
+
 FM = "/a b/ws/install/fleet_manager/lib/fleet_manager/fleet_manager_node"   # 공백 든 경로
 TREE = [
     (1, 0, ["/sbin/init"]),
@@ -197,6 +206,10 @@ def test_owner_session_survives_cycle():
     (Observation(True, False, True), 10, 5, Status.STARTING),
     (Observation(True, True, False), 10, 10, Status.FAULT),   # 기한이 되면 이상
     (Observation(True, False, False), None, 0, Status.FAULT),
+    # 창을 다시 열어 기한을 모를 때는 세션 나이로 판단
+    (Observation(True, False, True, age_s=5), None, 0, Status.STARTING),
+    (Observation(True, False, True, age_s=START_TIMEOUT_S), None, 0, Status.FAULT),
+    (Observation(True, True, True, age_s=5), None, 0, Status.ON),
 ])
 def test_status_from(obs, deadline, now, want):
     assert status_from(obs, deadline, now) is want

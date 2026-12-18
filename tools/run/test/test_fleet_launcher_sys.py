@@ -165,3 +165,31 @@ def test_default_runner_timeout_kills_group(tmp_path):
         time.sleep(0.1)
     else:
         pytest.fail("검사 셸 아래 자식이 남음")
+
+def test_observe_reads_session_age(tmp_path):
+    p, run = probe(tmp_path, {("tmux", "display-message"): (0, "1000\n", "")})
+    p.clock = lambda: 1012.0
+    assert observe(p) == Observation(True, True, True, age_s=12.0)
+    # tmux 3.4: display-message는 창 대상이라 "=세션:"이어야 값이 나온다("=세션"은 빈 글)
+    assert ["tmux", "display-message", "-p", "-t", f"={SESSION}:", "#{session_created}"] in [c[0] for c in run.calls]
+
+def test_prechecks_network_command_error_says_why(tmp_path):   # 시간 초과와 명령 오류를 가름
+    p, _ = probe(tmp_path, {("tmux", "has-session"): NO_SESSION,
+                            ("bash", "-c"): (1, "", "line 1\nsetup.bash: No such file\n")}, tree=[])
+    blockers, _ = prechecks(p, Choice(server="1.2.3.4:11811"), Path("/w"))
+    assert len(blockers) == 1 and "15초" not in blockers[0]
+    assert "setup.bash: No such file" in blockers[0] and "디스커버리 서버 주소" in blockers[0]
+
+def test_network_reads_nodes_and_services_together(tmp_path):   # 두 목록을 함께 읽어 시간 여유
+    p, run = probe(tmp_path)
+    p.network(Path("/w"), "1.2.3.4:11811")
+    script = [c for c in run.calls if c[0][0] == "bash"][0][0][2]
+    assert "ros2 node list" in script and "&" in script.split("ros2 node list")[1].split("ros2 service list")[0]
+    assert "wait" in script
+
+def test_start_send_failure_removes_session(tmp_path):   # 반쯤 만든 세션을 남기지 않음
+    p, run = probe(tmp_path, {("tmux", "new-session"): (0, "%7\n", ""),
+                              ("tmux", "send-keys"): (1, "", "no space")})
+    with pytest.raises(RuntimeError, match="no space"):
+        p.start("echo 1")
+    assert run.calls[-1][0] == ["tmux", "kill-session", "-t", f"={SESSION}"]

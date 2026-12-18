@@ -10,6 +10,7 @@ import os
 import shlex
 import signal
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -40,6 +41,7 @@ SPLIT = "---SERVICES---"
 NO_SERVER = ("no server running", "No such file or directory")
 NO_SESSION = ("can't find session",)
 NET_FAIL = f"망의 노드 목록을 {NET_TIMEOUT_S}초 안에 읽지 못했습니다. 디스커버리 서버 주소와 망을 확인하세요"
+NET_ERROR = "망의 노드 목록을 읽지 못했습니다({}). 디스커버리 서버 주소와 망을 확인하세요"
 
 
 class CheckError(Exception):
@@ -87,6 +89,7 @@ class Probe:
         self.repo = repo
         self.run = run
         self.proc_root = proc_root
+        self.clock = time.time   # 세션 나이 계산용(시험에서 바꿈)
 
     def _tmux(self, *args: str, timeout: float = 5) -> subprocess.CompletedProcess[str]:
         return self.run(["tmux", *args], timeout)
@@ -112,6 +115,14 @@ class Probe:
                 panes[int(pid)] = name
         return panes
 
+    def session_age(self) -> float | None:
+        """세션이 생긴 지 몇 초. 읽지 못하면 None(판단을 돕는 값이라 실패로 보지 않음)."""
+        r = self._tmux("display-message", "-p", "-t", f"={SESSION}:", "#{session_created}")
+        try:
+            return max(0.0, self.clock() - float(r.stdout.strip()))
+        except ValueError:
+            return None
+
     def session_panes(self) -> list[int]:
         r = self._tmux("list-panes", "-s", "-t", f"={SESSION}", "-F", "#{pane_pid}")
         if r.returncode != 0:
@@ -132,19 +143,26 @@ class Probe:
 
     def network(self, ws: Path, server: str) -> tuple[set[str], set[str]] | None:
         q = shlex.quote
-        script = (
+        script = "\n".join([
             f"cd {q(str(self.repo))} && export IPONIC_REPO={q(str(self.repo))} "
             f"IPONIC_WS={q(str(ws))} FLEET_DS={q(server)} FLEET_DOMAIN_ID=6 FLEET_LOCAL=0 && "
-            "source tools/run/pane_env.sh super real >/dev/null && "
-            f"ros2 node list --no-daemon --spin-time {SPIN_TIME_S} && echo {SPLIT} && "
+            "source tools/run/pane_env.sh super real >/dev/null || exit 1",
+            "t=$(mktemp -d) || exit 1",
+            "trap 'rm -rf \"$t\"' EXIT",
+            # 두 목록을 함께 읽어 시간 제한의 여유를 둔다(차례로 읽으면 spin 시간이 두 번)
+            f'ros2 node list --no-daemon --spin-time {SPIN_TIME_S} >"$t/n" & n=$!',
             # 숨은 서비스를 넣어야 액션 서버(…/_action/send_goal)가 보인다
-            f"ros2 service list --no-daemon --spin-time {SPIN_TIME_S} --include-hidden-services")
+            f"ros2 service list --no-daemon --spin-time {SPIN_TIME_S} --include-hidden-services"
+            ' >"$t/s" || exit 1',
+            'wait "$n" || exit 1',
+            f'cat "$t/n"; echo {SPLIT}; cat "$t/s"'])
         try:
             r = self.run(["bash", "-c", script], NET_TIMEOUT_S)
         except subprocess.TimeoutExpired:
             return None
         if r.returncode != 0 or SPLIT not in r.stdout:
-            return None
+            lines = [x for x in r.stderr.strip().splitlines() if x.strip()]
+            raise CheckError(lines[-1][-160:] if lines else f"종료 코드 {r.returncode}")
         nodes, _, services = r.stdout.partition(SPLIT)
         return parse_names(nodes), parse_names(services)
 
@@ -157,6 +175,7 @@ class Probe:
         for keys in (["-l", command], ["Enter"]):
             r = self._tmux("send-keys", "-t", pane, *keys)
             if r.returncode != 0:
+                self._tmux("kill-session", "-t", f"={SESSION}")   # 반쯤 만든 세션을 남기지 않는다
                 raise RuntimeError(f"tmux 창에 명령을 보내지 못했습니다: {r.stderr.strip()}")
 
     def stop(self) -> None:
@@ -171,7 +190,7 @@ def observe(p: Probe) -> Observation:
     mine = descendants(p.session_panes(), procs)
     running = {x.pid: x.argv for x in procs if x.pid in mine}
     return Observation(True, any(is_exe(a, FLEET_EXE) for a in running.values()),
-                       any(is_exe(a, ESTOP_EXE) for a in running.values()))
+                       any(is_exe(a, ESTOP_EXE) for a in running.values()), p.session_age())
 
 
 def local_blockers(p: Probe) -> list[str]:
@@ -205,7 +224,10 @@ def prechecks(p: Probe, c: Choice, ws: Path) -> tuple[list[str], list[str]]:
     blockers = local_blockers(p)
     if blockers:
         return blockers, []
-    lists = p.network(ws, c.server)
+    try:
+        lists = p.network(ws, c.server)
+    except CheckError as e:
+        return [NET_ERROR.format(e)], []
     if lists is None:
         return [NET_FAIL], []
     blockers, notes = network_verdict(lists[0], lists[1], c)

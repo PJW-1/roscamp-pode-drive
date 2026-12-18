@@ -108,8 +108,9 @@ def load_settings(path: Path, default_server: str) -> Choice:
         return data.get(key) != "real"
 
     server = data.get("server")
-    return Choice(mock("pode"), mock("phody"), mock("phony"),
-                  server if isinstance(server, str) else default_server)
+    if not isinstance(server, str) or check_server(server)[1]:
+        server = default_server   # 모양이 틀린 저장값은 보이지 않는다
+    return Choice(mock("pode"), mock("phody"), mock("phony"), server)
 
 
 def save_settings(path: Path, c: Choice) -> None:
@@ -201,6 +202,7 @@ class Observation:
     session: bool
     fleet: bool
     estop: bool
+    age_s: float | None = None   # 세션이 생긴 지 몇 초. 창을 다시 열어 시작 기한을 모를 때 씀
 
 
 class Status(Enum):
@@ -218,6 +220,8 @@ def status_from(obs: Observation, start_deadline: float | None, now: float) -> S
     if obs.fleet and obs.estop:
         return Status.ON
     if start_deadline is not None and now < start_deadline:
+        return Status.STARTING
+    if obs.age_s is not None and obs.age_s < START_TIMEOUT_S:
         return Status.STARTING
     return Status.FAULT
 
