@@ -71,8 +71,9 @@
 | 시험 | 결과 |
 |---|---|
 | pode_fsm 순수 + ROS(`pode/pode_fsm/test`, WSL, 오래 답 없는 요청 고침 뒤) | 966 통과, 6 건너뜀(`test_ros_matches_fake_pode`: "lane 지도용으로 쓰여 zone 지도로 아직 다시 쓰지 않음"이라 원래 건너뜀) |
-| `tools/test/test_real_pode.py` | 도는 중 |
-| `tools/test/test_amcl_replay.py` · `loc_score` | 도는 중 |
+| `tools/test/test_real_pode.py`(WSL ext4 clone, 9b248f8d4) | 428 통과, 1 건너뜀 |
+| `tools/test/test_amcl_replay.py` · `loc_score` | 3 통과 · 8 통과 |
+| `test_robots.sh`(da752aea3, `AMCL_REFRESH=1`을 넣은 뒤) | 실패 0. 72번 새 항목에서 세 대 모두 `1|1|1|` |
 | `test_robots.sh`(WSL 따로 clone, 커밋 9b248f8d4) | 실패 0 |
 | ruff(바꾼 파일) | 새 지적 없음. 남은 3건(`node.py` I001, `test_real_pode.py` F401 · E731)은 바꾸기 전에도 있었다 |
 
@@ -85,7 +86,7 @@
   - 로봇(Pi 4) 추정(plan.md 6절의 방법, 재지 않음): 12-15 실물에서 서 있고 갱신이 없을 때 amcl 프로세스는 13.6 %(스캔 10 Hz이니 스캔 하나에 13.6 ms)였다. 재생 PC에서 거의 서 있는 bag의 끔 판은 스캔 하나에 0.57 ~ 0.70 ms(`stoff` · `ston` · `s8run_pode1` · `s8run_pode2`)라서 배수는 19 ~ 24배다. 그러면 Pi에서 한 번에 63 ~ 79 ms, 서 있는 1분에 31번이면 **한 코어의 3.3 ~ 4.1 %**(4코어 보드 전체의 0.8 ~ 1.0 %)다. 크게 잡힌 값일 수 있다: 하는 일이 없는 `lifecycle_manager`도 12-15에 13 ~ 15 %였으므로 Pi의 13.6 %는 대부분 노드 기본 비용이고, 그 비용까지 배수에 들어갔다.
   - 달릴 때와 견주면: 0.12 m/s로 달릴 때 AMCL은 0.15 m마다(초당 0.8번) 같은 갱신을 하므로, 서 있는 동안 부르는 것(초당 0.52번)은 달릴 때 이미 하는 갱신보다 적다.
   - pode_fsm: odom을 받을 때마다 비교 몇 개와, 2 s마다 서비스 요청 하나를 더한다. 타이머는 더하지 않았다.
-  - 다음 실물 판에서 재는 법: 서 있는 로봇에서 `AMCL_REFRESH` 0 · 1로 60 s씩 `tools/real_pode/cpu_log.py`로 보드 CPU와 amcl 프로세스 CPU를 남긴다.
+  - 다음 실물 판에서 재는 법: 서 있는 로봇에서 `AMCL_REFRESH` 0 · 1로 60 s씩 `tools/real_pode/cpu_log.py`로 보드 CPU와 Nav2 컨테이너 프로세스 CPU를 남긴다(AMCL은 컨테이너 안이라 따로 못 잰다). 서 있는 로봇이라 다른 Nav2 노드는 두 경우에 거의 같게 일한다.
 
 ## 7. 판정 뒤에 고친 것과 느슨해진 점
 
@@ -105,5 +106,5 @@
 재생에서 미달인 세 가지를 실물 기록으로 확인한다. 판정 기준은 실물 판 계획에서 정한다.
 
 1. **서 있는 동안 방향 오차.** 재생에서는 자리 오차가 줄면서 방향이 나쁜 쪽으로 다시 맞춰진 곳이 있었다(`na3_pode2` 3.5 → 4.9도). 실물 bag의 라이다를 지도에 다시 맞춘 정답(`tools/real_pode/loc_score/truth.py`)으로, 로봇이 2 s 넘게 서 있는 동안의 방향 오차를 본다. pode3은 라이다 거리 보정 값이 없어 정답을 만들 수 없다.
-2. **갱신 때 튐.** pode_fsm 로그에는 부를 때마다 남는 줄이 없으므로 AMCL 로그의 `Requesting no-motion update` 줄 시각과 `/<ns>/amcl_pose`(bag)를 맞춰, 한 번 갱신에 자세가 1 cm 또는 1도 넘게 바뀐 일과 그때 정답에서 멀어졌는지를 센다. 사람 · 다른 로봇이 라이다 앞을 지날 때를 따로 본다(재생에서 오래 서 있다 한 번에 2 cm 멀어진 일이 있었다).
-3. **보드 CPU.** 재생 PC에서 한 번에 3.29 ms, Pi 추정은 한 코어의 3.3 ~ 4.1 %다(6절). 실물 판의 `cpu_log.py` 기록에서 서 있는 동안 보드 CPU와 amcl 프로세스 CPU를 12-15 · 12-16 기록(갱신 없음)과 견준다.
+2. **갱신 때 튐.** 부른 시각은 로그에 남지 않는다: pode_fsm은 부를 때마다 줄을 남기지 않고, AMCL의 `Requesting no-motion update`는 INFO 줄인데 실물 launch의 Nav2 로그 수준은 `warn`이다. 대신 bag의 `/<ns>/amcl_pose`를 쓴다. AMCL은 `resample_interval: 1`(`nav2_params.yaml:30`)이라 갱신할 때마다 재표본하고 자세를 한 번 내므로, odom이 서 있는 동안 나온 `amcl_pose` 하나가 갱신 한 번이다. 그 한 번에 자세가 1 cm 또는 1도 넘게 바뀐 일과 그때 정답에서 멀어졌는지를 센다. 사람 · 다른 로봇이 라이다 앞을 지날 때를 따로 본다(재생에서 오래 서 있다 한 번에 2 cm 멀어진 일이 있었다).
+3. **보드 CPU.** 재생 PC에서 한 번에 3.29 ms, Pi 추정은 한 코어의 3.3 ~ 4.1 %다(6절). 실물 AMCL은 다른 Nav2 노드와 같은 `component_container` 프로세스 안에서 돌므로 `cpu_log.py` 기록으로는 AMCL만 따로 볼 수 없다. 서 있는 동안의 보드 전체 CPU와 Nav2 컨테이너 프로세스 전체 CPU를 12-15 · 12-16 기록(갱신 없음)과 견주고, 그 차이에는 다른 Nav2 노드의 변화도 섞인다고 적는다.
