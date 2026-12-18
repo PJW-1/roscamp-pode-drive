@@ -244,6 +244,7 @@ class FleetParams:
     clean_close_margin_m: float = 0.0
     # 켜면 청소 로봇이 집으로 가는 다리(피난 · 경로 다리)에서도 만남 검사를 하고 만나면 선다. 만남이
     # clean_yield_wait_s 넘게 이어지면 끔처럼 다시 집으로 간다(12-18 box3_1 접촉, cleaning.py _clean_home_meet). 기본 끔
+    # clean_close_on_pose와 함께 켠다: 없으면 새 자세가 없는 차례마다 다가옴이 풀려 집 가는 다리를 0.2 s마다 보냈다 거둔다
     clean_home_meet: bool = False
     # 켜면 "곁에 선 로봇" 검사에서 다리 첫 점(청소 로봇 자기 자리)이 이미 clean_conflict_reach_m 안일 때 첫 점으로는
     # 막지 않고, 그 로봇에서 멀어지는 다리인지로 본다(곁에 선 채 남은 줄을 모두 넘기지 않게, cleaning.py _stands_near). 기본 끔

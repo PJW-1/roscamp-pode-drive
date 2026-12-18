@@ -166,7 +166,7 @@ clean_yield_fast: false       # true면 청소 로봇이 비킬 자리를 찾을
 clean_yield_budget_s: 0.3     # clean_yield_fast에서 한 번 찾는 데 쓸 벽시계 시간 상한. 넘기면 그만 찾고(비킬 곳 없음) 집으로 간다. 관제 신호가 1.5 s 끊기면 로봇이 선다
 clean_close_on_pose: false    # true면 운반 로봇이 다가오는지를 그 로봇의 새 자세가 들어온 차례에만 다시 판단하고, 새 자세가 없는 차례에는 앞 판단을 쓴다(보냈다 세웠다 되풀이 막기). 기본 끔
 clean_close_margin_m: 0.0     # clean_close_on_pose에서 세운 뒤 clean_yield_near_m + 이 값 밖이거나 가장 가까웠던 때보다 이 값만큼 멀어지거나 goal이 없어져야 다시 보낸다. 0이면 여유 없음
-clean_home_meet: false        # true면 청소 로봇이 집으로 가는 다리(피난 · 경로 다리)에서도 만남 검사를 하고 만나면 선다. 만남이 clean_yield_wait_s 넘게 이어지면 다시 집으로 간다. 기본 끔
+clean_home_meet: false        # true면 청소 로봇이 집으로 가는 다리(피난 · 경로 다리)에서도 만남 검사를 하고 만나면 선다. 만남이 clean_yield_wait_s 넘게 이어지면 다시 집으로 간다. clean_close_on_pose와 함께 켠다(없으면 새 자세가 없는 차례마다 다가옴이 풀려 집 가는 다리를 0.2 s마다 보냈다 거둔다). 기본 끔
 clean_conflict_skip_start: false  # true면 "곁에 선 로봇" 검사에서 다리 첫 점(청소 로봇 자기 자리)이 이미 겹침 거리 안일 때 첫 점은 빼고, 그 로봇에서 멀어지는 다리(다가가지 않고 clean_yield_band_m 안에 나가며 다시 닿지 않음)만 보낸다. 기본 끔
 clean_yield_band_ahead: false # true면 청소 로봇이 비킬 자리 후보를 거르는 띠를 운반 로봇의 남은 길 전체가 아니라 곧 지날 앞 띠(첫 구간과 그 뒤 clean_conflict_ahead_m)로 줄인다. 길 검사는 그대로. 기본 끔
 clean_yield_margin_zero: false # true면 비킬 자리 후보를 거를 때 띠 밖 여유 clean_yield_margin_m을 0으로 본다. 길 검사는 그대로. 기본 끔
