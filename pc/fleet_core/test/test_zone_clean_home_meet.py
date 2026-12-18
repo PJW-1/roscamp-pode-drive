@@ -134,7 +134,7 @@ def test_on_goes_on_home_after_waiting_clean_yield_wait_s(monkeypatch):
     t, p = w.t, w.params
     other = t._robots["pode1"]
     monkeypatch.setattr(t, "_clean_meeting",
-                        lambda m, job, skip=(): (None, "") if other.name in skip else (other, "test meeting"))
+                        lambda m, job, skip=(), **kw: (None, "") if other.name in skip else (other, "test meeting"))
     monkeypatch.setattr(t, "_clean_yield_on_the_way_home", lambda *a: False)
     w.out.clear()
     w.step()
@@ -170,7 +170,7 @@ def test_a_yield_leg_on_the_way_home_is_not_stopped(on, monkeypatch):
     other = t._robots["pode1"]
     job.leg = replace(job.leg, kind="yield")
     monkeypatch.setattr(t, "_yield_end_in_the_way", lambda job: None)
-    monkeypatch.setattr(t, "_clean_meeting", lambda m, job, skip=(): (other, "test meeting"))
+    monkeypatch.setattr(t, "_clean_meeting", lambda m, job, skip=(), **kw: (other, "test meeting"))
     goal = job.goal_id
     w.step()
     assert job.goal_id == goal and not _home_stops(w)
@@ -196,7 +196,7 @@ def test_on_does_not_stop_on_a_node_another_robot_reserved(reserved, monkeypatch
     w.step()
     if reserved:
         t.grants._grant("pode2", (), [node], None)
-    monkeypatch.setattr(t, "_clean_meeting", lambda m, job, skip=(): (other, "test meeting"))
+    monkeypatch.setattr(t, "_clean_meeting", lambda m, job, skip=(), **kw: (other, "test meeting"))
     goal = job.goal_id
     w.step()
     assert (job.goal_id == goal and not _home_stops(w)) if reserved else (job.goal_id is None and _home_stops(w))
@@ -206,7 +206,7 @@ def test_on_a_stopped_cleaner_goes_home_when_its_spot_gets_reserved(monkeypatch)
     w, c, order = _routed_home(True)
     t = w.t
     other = t._robots["pode1"]
-    monkeypatch.setattr(t, "_clean_meeting", lambda m, job, skip=(): (other, "test meeting"))
+    monkeypatch.setattr(t, "_clean_meeting", lambda m, job, skip=(), **kw: (other, "test meeting"))
     monkeypatch.setattr(t, "_clean_yield_on_the_way_home", lambda *a: False)
     w.step()
     assert _home_stops(w) and c.goal is None
@@ -224,7 +224,7 @@ def test_on_goes_on_home_when_robots_take_turns_meeting_it(monkeypatch):
     turns = [t._robots["pode1"], t._robots["pode2"]]
     calls = [0]
 
-    def meeting(m, job, skip=()):
+    def meeting(m, job, skip=(), **kw):
         calls[0] += 1
         live = [o for o in turns if o.name not in skip]
         return (live[calls[0] % len(live)], "test meeting") if live else (None, "")
@@ -236,3 +236,30 @@ def test_on_goes_on_home_when_robots_take_turns_meeting_it(monkeypatch):
         w.step()
     goes = [o for o in w.out if isinstance(o, EventOut) and o.code == "CLEAN_YIELD" and "goes on home" in o.detail]
     assert goes and c.goal is not None
+
+
+@pytest.mark.parametrize("routed", [False, True])
+def test_on_does_not_stop_for_a_robot_waiting_for_a_node_it_holds(routed, monkeypatch):
+    """집으로 가며 쥔 지점을 운반 로봇이 기다리면 서지 않고 간다(서면 그 지점을 더 오래 쥔다). 다가옴 등은 그대로 본다."""
+    if routed:
+        w, c, order = _routed_home(True)
+        held = w.t.grants.nodes_of(CLEANER_NAME)
+    else:
+        w, here, sign = _plain_home(True)
+        c = w.t._robots[CLEANER_NAME]
+        held = w.t.grants.nodes_of(CLEANER_NAME)
+        w.t._robots["pode1"].goal = None
+        w.pos["pode1"] = (2.0, 0.9)
+        w.step()
+    t, job = w.t, w.job
+    assert held
+    other = t._robots["pode1"]
+    _drive(other, t)
+    monkeypatch.setattr(t, "_wanted", lambda o: list(held) if o is other else [])
+    band = t._clean_band
+    monkeypatch.setattr(t, "_clean_band", lambda o, **kw: None if o is other else band(o, **kw))  # 길 · 띠 까닭은 빼고
+    assert "waits for" in t._clean_meeting(c, job)[1]
+    goal = (job.goal_id, c.goal)
+    w.out.clear()
+    w.step()
+    assert not _home_stops(w) and (job.goal_id, c.goal) == goal

@@ -1303,9 +1303,10 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
                 if _path_gap(p, band) <= reach]
         return bool(etas) and all(eta is not None and eta > limit for eta in etas)
 
-    def _clean_meeting(self, m, job, skip=()):
+    def _clean_meeting(self, m, job, skip=(), held_wait: bool = True):
         """만난 운반 로봇과 까닭. 기다리는 지점을 쥠, 서 있으면 띠 안의 자리, 달리면 남은 다리, 다가오는 운반 로봇.
-        skip의 로봇은 만난 것으로 치지 않는다(지난 자리 기록은 그대로 갱신한다)."""
+        skip의 로봇은 만난 것으로 치지 않는다(지난 자리 기록은 그대로 갱신한다). held_wait가 False면 쥔 지점을
+        기다리는 것은 만남으로 보지 않고 다른 까닭만 본다."""
         here, p = (m.x, m.y), self.params
         moving = job.goal_id is not None
         # 넓은 곳 줄(clean_share): 앞 띠만 보고, 앞 띠가 새로 닿은 빈 지점은 쥔다. 남이 쥔 지점 앞에서는 선다
@@ -1332,7 +1333,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             closing = self._closes_in(m, job, other, gap, last, now)
             if met is not None or other.name in skip:
                 continue
-            wanted = [n for n in self._wanted(other) if n in held]
+            wanted = [n for n in self._wanted(other) if n in held] if held_wait else []
             band = self._clean_band(other)
             if wanted:
                 met, why = other, f"{other.name} waits for {wanted} it holds"
@@ -1651,7 +1652,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         서지 않는다(서로 기다림 방지). 경로 다리(clean_route_legs)를 달리는 동안은 _clean_meeting이 청소 로봇을
         선 것으로 보고 만남을 본다(남은 길과 상대 길의 교차는 보지 않는다).
         섰거나 서 있으면 True(이번 차례에 집 다리를 보내지 않는다)."""
-        other, why = self._clean_meeting(m, job, skip=job.home_pass)
+        # 쥔 지점을 기다리는 로봇 때문에는 서지 않는다: 서면 그 지점을 더 오래 쥔다. 집으로 가며 놓는다
+        other, why = self._clean_meeting(m, job, skip=job.home_pass, held_wait=False)
         if other is None or self._on_reserved(m):
             # 남이 예약한 지점 둘레에서는 서지 않는다(서면 그 로봇이 그 지점에 못 온다). 끔처럼 집으로 간다
             job.home_met, job.home_met_since = "", None
