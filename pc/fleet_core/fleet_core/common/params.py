@@ -21,7 +21,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "eta_expected_wait", "person_wait_s",
                        "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
                        "clean_hold_eta", "clean_hold_eta_s",
-                       "clean_no_prewait",
+                       "clean_no_prewait", "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
@@ -228,6 +228,13 @@ class FleetParams:
     # 켜면 청소 줄을 운반 로봇이 쥔 지점 · 앞길 · base 때문에 미리 막지 않는다. 운반 로봇이 설 자리(대기 지점,
     # 도크 앞)와 정해진 길로 곧 지날 구간만 비워 두고 가까이 오면 비킨다(clean_prewait.py). 기본 끔
     clean_no_prewait: bool = False
+    # 켜면 비킬 자리 후보를 다듬지 않은 칸 길로 고르고 고른 하나만 다듬는다. 한 번 찾는 데 clean_yield_budget_s를
+    # 넘기면 그만 찾고 집으로 간다(관제가 한 차례에 오래 멈추지 않게, cleaning.py _clean_yield_leg). 기본 끔
+    clean_yield_fast: bool = False
+    clean_yield_budget_s: float = 0.3
+    # 켜면 운반 로봇이 다가오는지(closes in)를 그 로봇의 새 자세가 들어온 차례에만 다시 판단하고, 아니면 앞
+    # 판단을 쓴다(새 자세가 없는 차례에 다시 보냈다 세우기를 되풀이하지 않게, cleaning.py _closes_in). 기본 끔
+    clean_close_on_pose: bool = False
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False
@@ -335,7 +342,7 @@ class FleetParams:
         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
                 or near < 0):
             raise ValueError(f"clean_wait_near_m must be a finite number >= 0 (0 = off), got {near!r}")
-        for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m"):
+        for name in ("clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m", "clean_yield_budget_s"):
             value = getattr(self, name)
             if (isinstance(value, (int, float)) and not isinstance(value, bool)
                     and not (_finite(value) and value > 0)):

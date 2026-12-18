@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import heapq
 import math
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -373,13 +374,17 @@ def _straight(pts: list[Point]) -> list[Point]:
     return out
 
 
-def _shorten(grid: CleanGrid, pts: list[Point], radius: float, away=()) -> list[Point]:
+def _shorten(grid: CleanGrid, pts: list[Point], radius: float, away=(), until: float = math.inf,
+             clock=time.perf_counter) -> list[Point]:
+    """보이는 점끼리 이어 곧게 다듬는다. 못 다듬거나 clock()이 until을 넘기면 pts 그대로."""
     def clear(points) -> bool:
         return path_clear(grid, points) and all(
             _point_segment(q, a, b) > gap for q, gap in away for a, b in pairwise(points))
 
     out, i = [pts[0]], 0
     while i < len(pts) - 1:
+        if until < math.inf and clock() > until:
+            return pts
         j = i + 1
         for k in range(len(pts) - 1, i + 1, -1):
             if (clear([pts[i], pts[k]]) and _passes_wide(grid, pts[i], pts[k])
@@ -395,7 +400,8 @@ def _shorten(grid: CleanGrid, pts: list[Point], radius: float, away=()) -> list[
 
 
 def transit(grid: CleanGrid, free: np.ndarray, a: Point, b: Point, radius: float,
-            away=()) -> list[Point]:
+            away=(), straighten: bool = True) -> list[Point]:
+    """straighten=False면 A* 칸 중심을 이은 길 그대로(다듬지 않음)."""
     wide = grid.wide
     if away:
         xs, ys = np.meshgrid(grid.xs, grid.ys)
@@ -404,7 +410,7 @@ def transit(grid: CleanGrid, free: np.ndarray, a: Point, b: Point, radius: float
             free &= np.hypot(xs - q[0], ys - q[1]) > gap
     cells = astar(free, grid.cell(a), grid.cell(b), wide)
     pts = _dedup([a, *(grid.centre(c) for c in cells[1:-1]), b])
-    return _shorten(grid, pts, radius, away)
+    return _shorten(grid, pts, radius, away) if straighten else pts
 
 
 def _outside(grid: CleanGrid, free: np.ndarray, centre: Point, radius: float) -> np.ndarray:
