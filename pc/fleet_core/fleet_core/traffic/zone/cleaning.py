@@ -1746,6 +1746,9 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         first = way[1] if way is not None and way[0] == band else 1
         reach = self._band_reach()
         ahead = self._band_ahead(band) if first == 1 else self._band_ahead(band, first)
+        # clean_yield_band_ahead: 후보는 곧 지날 앞 띠로만 거른다. clean_yield_margin_zero: 거를 때 여유 0
+        sieve = ahead if p.clean_yield_band_ahead else band
+        keep = reach + (0.0 if p.clean_yield_margin_zero else p.clean_yield_margin_m)
         # 가까운 순서는 곧은 거리가 아니라 청소 격자 위로 가는 거리다(진열대 건너편은 멀다)
         steps = plan.steps(here)
         js, iz = plan.free.nonzero()
@@ -1758,7 +1761,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         lmap, away = self._avoid_map(m), None
         tries = 0
         for spot in spots:
-            if _path_gap(spot, band) <= reach + p.clean_yield_margin_m or any(
+            if _path_gap(spot, sieve) <= keep or any(
                     math.dist(spot, (o.x, o.y)) <= p.clean_conflict_reach_m for o in rest):
                 continue
             # 지점을 못 쥐는 거리에서 그 지점의 띠 안에 서면, 그 지점을 쥐고 오는 로봇에게 길이 막힌다

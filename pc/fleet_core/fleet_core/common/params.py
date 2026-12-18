@@ -24,6 +24,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_no_prewait", "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose",
                        "clean_close_margin_m", "clean_home_meet",
                        "clean_conflict_skip_start",
+                       "clean_yield_band_ahead", "clean_yield_margin_zero",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
@@ -246,6 +247,12 @@ class FleetParams:
     # 켜면 "곁에 선 로봇" 검사에서 다리 첫 점(청소 로봇 자기 자리)이 이미 clean_conflict_reach_m 안일 때 첫 점으로는
     # 막지 않고, 그 로봇에서 멀어지는 다리인지로 본다(곁에 선 채 남은 줄을 모두 넘기지 않게, cleaning.py _stands_near). 기본 끔
     clean_conflict_skip_start: bool = False
+    # 켜면 비킬 자리 후보를 거르는 띠를 운반 로봇의 남은 길 전체가 아니라 곧 지날 앞 띠(_band_ahead: 첫 구간과
+    # 그 뒤 clean_conflict_ahead_m)로 줄인다(cleaning.py _clean_yield_leg). 길 검사는 그대로다. 기본 끔
+    clean_yield_band_ahead: bool = False
+    # 켜면 비킬 자리 후보를 거를 때 띠 밖 여유 clean_yield_margin_m을 0으로 본다(띠 반폭 밖이면 후보).
+    # 길 검사(앞 띠 가로지름 · 상대 곁 지남 등)는 그대로다. 기본 끔
+    clean_yield_margin_zero: bool = False
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False
