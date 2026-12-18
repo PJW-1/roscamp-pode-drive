@@ -791,3 +791,31 @@ def test_late_fill_after_the_estop_hold_is_cleared_leaves_an_event():
     late = core.tick()
     assert codes(late).count("ARM_LATE_RESULT") == 1
     assert not holds(late) and not finals(late)
+
+
+# ---- TT-120 검토(12-18 2차): 확인 대기로 풀린 빈 바구니 받기 Pode에 새 출고 호출을 내지 않는다 ----
+
+def test_outbound_fetch_released_into_basket_check_is_not_called_again():
+    """빈 바구니를 받으러 가던 Pode가 정지 → 확인 대기로 풂. 교통 층은 호출을 사유 ESTOP 실패로 끝낸다.
+    주문 코어는 그 호출을 지우기만 하고 실패로 세거나 다시 부르지 않는다. [다시 투입](EMPTY) 뒤 출고대로
+    헛걸음하지 않는다(Review Focus 3 · 4)."""
+    world = Harness(layout="v7", starts={"pode1": "P-3"}, manager_inputs=True)
+    core = world.manager
+    rec = core.orchestrator._robots["pode1"]
+    rec.basket = "NONE"
+    core.set_estop(False)
+    core.on_order_board("RUN", [])
+    m = core.traffic._robots["pode1"]
+    assert world.run_until(lambda: m.goal is not None and m.dest == "OUTBOUND", 30.0)
+    core.set_estop(True)
+    world.run(2.0)
+    core.set_estop(None)
+    core.set_basket_check("pode1", True)
+    core.set_estop(False)
+    world.run(10.0)
+    assert rec.outbound_goal is None and rec.dispatch_failures == 0 and rec.dispatch_retry_at is None
+    assert not [x for x in world.log if "DISPATCH_RETRY" in x]
+    assert core.reinstate("pode1", "EMPTY", "checked") is True
+    world.run(30.0)
+    assert rec.outbound_goal is None and core.traffic.robot_view("pode1")["destination"] != "OUTBOUND"
+    assert not rec.isolated and not world.problems

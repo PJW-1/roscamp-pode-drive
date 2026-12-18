@@ -315,6 +315,12 @@ class OrderOrchestrator(OrderRecovery):
                     orec.stage = SWAPPING
                     orec.dispatch_failures = 0
                     orec.dispatch_retry_at = None
+                elif reason == RESULT_ESTOP:
+                    # 비상정지가 끝낸 호출(확인 대기로 풂 · 막음 중 거절): 지우기만 하고 실패로 세거나 다시
+                    # 부르지 않는다(TT-120 검토 12-18 2차). 확인 대기면 [다시 투입]이 바구니를 정하고, 아니면
+                    # 풂 뒤 빈 바구니 받기(_step_idle)가 다시 부른다. 세면 확인 대기 Pode가 2초 뒤 새 출고
+                    # 호출로 떠나 [다시 투입](EMPTY) 뒤 출고대로 헛걸음한다
+                    pass
                 else:
                     # 바로 다시 부르지 않고 dispatch_retry_wait_s(2.0 s) 뒤 step이 다시 부른다(고장
                     # 폭주 방지).
