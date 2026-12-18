@@ -172,10 +172,12 @@ def ms(result, request_id="R-1", target="pode2", reason=""):
     return cmd(result, request_id, reason, command="manual_ship", target=target)
 
 
-def swap_alert(conn, robot, event_id):
+def swap_alert(conn, robot, event_id, after=False):
+    """교환 실패 알림. 보통은 [수동 출고 완료] 명령보다 먼저 열린 것(1분 앞), after면 지금 시각."""
+    when = "now()" if after else "now() - interval '1 minute'"
     conn.execute(
-        "INSERT INTO alert (level, code, event_id, source, robot_id, message) "
-        "VALUES ('ERROR', 'SWAP_FAILED', %s, 'fleet', %s, 'm')", (event_id, robot))
+        "INSERT INTO alert (level, code, event_id, source, robot_id, message, created_at) "
+        f"VALUES ('ERROR', 'SWAP_FAILED', %s, 'fleet', %s, 'm', {when})", (event_id, robot))
 
 
 def swap_status(conn, robot="pode2"):
@@ -206,9 +208,19 @@ def test_unconfirmed_then_accepted_closes(pool, conn, ms_row):
     assert swap_status(conn) == [("E-1", "RESOLVED", None)]
 
 
+def test_late_accepted_keeps_alert_opened_after_the_command(pool, conn, ms_row):
+    """검토 12-18 경미 1(설계 4-2): 결과 모름 뒤 그 Pode의 새 교환 실패가 열리고 늦은 ACCEPTED가 오면
+    명령 전 알림만 닫고, 명령 뒤에 열린 새 실패는 열어 둔다."""
+    swap_alert(conn, "pode2", "E-1")
+    apply_command(pool, ms("UNCONFIRMED", reason="ROBOT_TIMEOUT"), D())
+    swap_alert(conn, "pode2", "E-2", after=True)
+    assert apply_command(pool, ms("ACCEPTED"), D()) == CommandOut(True, "APPLIED")
+    assert swap_status(conn) == [("E-1", "RESOLVED", None), ("E-2", "OPEN", None)]
+
+
 def test_duplicate_accepted_does_not_touch_later_alert(pool, conn, ms_row):
     apply_command(pool, ms("ACCEPTED"), D())
-    swap_alert(conn, "pode2", "E-3")
+    swap_alert(conn, "pode2", "E-3", after=True)
     assert apply_command(pool, ms("ACCEPTED"), D()) == CommandOut(True, "DUPLICATE")
     assert swap_status(conn) == [("E-3", "OPEN", None)]
 

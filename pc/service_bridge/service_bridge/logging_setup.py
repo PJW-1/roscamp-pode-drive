@@ -15,7 +15,10 @@ LOG_NAME = "bridge.log"
 BACKUP_COUNT = 14
 FORMAT = "%(asctime)s.%(msecs)03d [%(levelname)s] [%(name)s] %(message)s"
 DATEFMT = "%Y-%m-%d %H:%M:%S"
-LOGGER_NAMES = ("service_bridge", "uvicorn.error")
+# 로거와 파일에 남길 가장 낮은 단계. psycopg는 DB 연결 끊김 · 재연결 경고만(INFO는 연결마다 나와 많음,
+# 검토 12-18 경미 2)
+LOGGER_LEVELS = {"service_bridge": logging.INFO, "uvicorn.error": logging.INFO, "psycopg": logging.WARNING}
+LOGGER_NAMES = tuple(LOGGER_LEVELS)
 
 # 핸들러는 모듈에 한 객체씩. 파일 핸들러가 로거마다 따로면 자정 교체 뒤 한쪽이 옛 파일에 계속 쓴다
 _stderr_handler: logging.Handler | None = None
@@ -46,7 +49,8 @@ def _make_file_handler(log_dir: str) -> logging.Handler | None:
 
 
 def setup_logging(log_dir: str | None = None) -> None:
-    """`service_bridge` · `uvicorn.error`를 INFO로 stderr와 파일에 내보낸다(여러 번 불려도 핸들러는 하나씩)."""
+    """`service_bridge` · `uvicorn.error`는 INFO, `psycopg`는 WARNING부터 stderr와 파일에 내보낸다(여러 번 불려도
+    핸들러는 하나씩)."""
     global _stderr_handler, _file_handler
     if _stderr_handler is None:
         h = logging.StreamHandler()
@@ -58,7 +62,7 @@ def setup_logging(log_dir: str | None = None) -> None:
             log_dir or os.environ.get(ENV_DIR) or DEFAULT_DIR)
     for name in LOGGER_NAMES:
         lg = logging.getLogger(name)
-        lg.setLevel(logging.INFO)
+        lg.setLevel(LOGGER_LEVELS[name])
         lg.propagate = False
         for h in (_stderr_handler, _file_handler):
             if h is not None and h not in lg.handlers:

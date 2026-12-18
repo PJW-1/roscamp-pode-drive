@@ -141,7 +141,7 @@ def bridge_log_dir(tmp_path, monkeypatch):
     from service_bridge import logging_setup
     d = tmp_path / "bridge_logs"
     monkeypatch.setenv(logging_setup.ENV_DIR, str(d))
-    names = ("service_bridge", "uvicorn.error", "uvicorn.access")
+    names = ("service_bridge", "uvicorn.error", "uvicorn.access", "psycopg")
     saved = {n: (logging.getLogger(n).level, logging.getLogger(n).propagate,
                  logging.getLogger(n).disabled) for n in names}
     yield d

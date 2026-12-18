@@ -87,6 +87,18 @@ def test_uvicorn_error_goes_to_file(tmp_path):
     assert "[uvicorn.error] from uvicorn" in (tmp_path / "bridge.log").read_text()
 
 
+def test_db_driver_warnings_go_to_file(tmp_path, monkeypatch):
+    """검토 12-18 경미 2: DB 연결 끊김 · 재연결 경고(psycopg.pool)도 bridge.log에 남는다. INFO는 남기지 않는다."""
+    setup_logging(str(tmp_path))
+    pool_log = _child(monkeypatch, "psycopg.pool")
+    pool_log.warning("connection lost")
+    pool_log.info("connection added")
+    _flush()
+    text = (tmp_path / "bridge.log").read_text()
+    assert "[WARNING] [psycopg.pool] connection lost" in text
+    assert "connection added" not in text
+
+
 def test_uvicorn_config_keeps_file_handler(tmp_path):
     setup_logging(str(tmp_path))
     uvicorn.Config(FastAPI(), log_config=None, access_log=False)
