@@ -269,14 +269,13 @@ def test_on_does_not_stop_for_a_robot_waiting_for_a_node_it_holds(routed, monkey
 def test_on_still_stops_for_a_waiting_robot_that_also_closes_in(routed, monkeypatch):
     """쥔 지점을 기다리는 로봇이라도 다가오면 그 까닭으로 선다(held_wait=False는 기다림만 뺀다)."""
     if routed:
-        w, c, order = _routed_home(True)
+        w = _routed_home(True)[0]
     else:
-        w, here, sign = _plain_home(True)
-        c = w.t._robots[CLEANER_NAME]
+        w = _plain_home(True)[0]
         w.t._robots["pode1"].goal = None
         w.pos["pode1"] = (2.0, 0.9)
         w.step()
-    t, job = w.t, w.job
+    t = w.t
     held = t.grants.nodes_of(CLEANER_NAME)
     other = t._robots["pode1"]
     _drive(other, t)
