@@ -72,7 +72,7 @@ def _fsm(context):
     # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 아래 스위치는 선언하지 않은 launch에서는 끔
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
-    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "vision_link",
+    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "early_yield", "vision_link",
                  "estop_required"):
         given[name] = context.launch_configurations.get(name, "false")
     wall = value("follow_wall").strip().lower() == "true"
@@ -250,6 +250,9 @@ def generate_launch_description():
         DeclareLaunchArgument("plan_fail_retry", default_value="false",
                               description="true면 pode_fsm이 Nav2가 길을 못 만들 때 물러나거나"
                                           " 기다렸다 다시 짠다(최대 3번)"),
+        DeclareLaunchArgument("early_yield", default_value="false",
+                              description="true면 pode_fsm이 다른 로봇이 앞길 가까이에서 다가올 때"
+                                          " 낮은 쪽이 닿기 전에 선다(청소 로봇은 늘 낮음)"),
         DeclareLaunchArgument("hold_last_pose", default_value="false",
                               description="true면 pode_fsm이 자세가 낡았을 때 빈 자세 대신 마지막"
                                           " 자세를 그때 시각으로 보낸다"),
