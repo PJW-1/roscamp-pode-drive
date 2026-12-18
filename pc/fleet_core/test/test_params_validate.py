@@ -51,6 +51,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_no_prewait",
                                   # 비킬 자리 찾기 시간 상한 · 새 자세로만 다가옴 판단(12-18): 없으면 끔
                                   "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose",
+                                  # 곁에 선 로봇 검사에서 다리 첫 점 빼기(12-18): 없으면 끔
+                                  "clean_conflict_skip_start",
                                   "queue_spot_wait_max_s", "swap_timeout_by_arm",
                                   "report_retry_max_s",
                                   "clean_edge_corner_radius_m", "dock_exit_replan",

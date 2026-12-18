@@ -22,6 +22,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
                        "clean_hold_eta", "clean_hold_eta_s",
                        "clean_no_prewait", "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose",
+                       "clean_conflict_skip_start",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
                        "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
@@ -235,6 +236,9 @@ class FleetParams:
     # 켜면 운반 로봇이 다가오는지(closes in)를 그 로봇의 새 자세가 들어온 차례에만 다시 판단하고, 아니면 앞
     # 판단을 쓴다(새 자세가 없는 차례에 다시 보냈다 세우기를 되풀이하지 않게, cleaning.py _closes_in). 기본 끔
     clean_close_on_pose: bool = False
+    # 켜면 "곁에 선 로봇" 검사에서 다리 첫 점(청소 로봇 자기 자리)이 이미 clean_conflict_reach_m 안일 때 첫 점으로는
+    # 막지 않고, 그 로봇에서 멀어지는 다리인지로 본다(곁에 선 채 남은 줄을 모두 넘기지 않게, cleaning.py _stands_near). 기본 끔
+    clean_conflict_skip_start: bool = False
     # 켜면 출고 같은 줄 아닌 스테이션의 가장 싼 대기 자리를 지나가는 로봇이 곧 비우면
     # 선 자리에서 기다린다(spot_wait.py). 기본 끔
     queue_spot_wait: bool = False
