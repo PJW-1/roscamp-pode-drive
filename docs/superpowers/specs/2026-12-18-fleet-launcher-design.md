@@ -1,6 +1,6 @@
 # 주행 관제 실행 프로그램 설계
 
-- **판:** v0.4 (2026-12-18, 사용자 승인)
+- **판:** v0.5 (2026-12-18, 사용자 승인)
 - **브랜치:** `feat/fleet-launcher` (기준 `origin/dev` 52511dc), worktree `/home/ane/dev_ws/roscamp-fleet-launcher`
 - **요청:** 사용자 12-18. 방식은 "데스크톱 창 + tmux 세션"으로 사용자가 고름.
 
@@ -86,18 +86,17 @@ tkinter는 시스템 python3(`/usr/bin/python3`)에 있다(12-18 확인, Tk 8.6)
    - tmux 세션 `iponic-fleet`이 이미 있음 → "이미 실행 중"(상태 읽기로 되돌아감).
    - 다른 주행 관제가 이 PC에서 돎: `fleet_manager_node` 프로세스가 있음(예: 지금의 iponic-fake 세션). 어느 세션인지 알리고 그 세션을 먼저 끄라고 안내한다. 남의 세션을 대신 끄지 않는다.
    - 비상정지 노드가 이 PC에서 이미 돎(`estop_node` 프로세스) 또는 비상정지 포트 8100을 누가 듣고 있음(`ss -ltn`) → 알리고 멈춤. 포트는 8100 고정(`estop_it.launch.py` 기본, 브리지 `estop_url`도 8100), 창에 칸을 두지 않음(설계 판단).
-   - 망 검사: 고른 서버 · 도메인 6으로 노드 · 액션 이름 목록을 시간 제한(15초 제안) 안에 한 번 읽는다(`pane_env.sh super real` 환경의 `ros2 node list` · `ros2 service list`, `--no-daemon`. Jazzy의 `ros2 action list`에는 `--no-daemon`이 없어, 액션 서버는 `<액션>/_action/send_goal` 서비스 이름으로 찾는다).
+   - 망 검사: 고른 서버 · 도메인 6으로 노드 · 액션 이름 목록을 시간 제한(15초 제안) 안에 한 번 읽는다(`pane_env.sh super real` 환경의 `ros2 node list` · `ros2 service list --include-hidden-services`, `--no-daemon`. Jazzy의 `ros2 action list`에는 `--no-daemon`이 없어, 액션 서버는 `<액션>/_action/send_goal` 서비스 이름으로 찾는다. 이 이름은 숨은 서비스라 `--include-hidden-services`가 없으면 빠진다).
      - **언제나** 주행 관제 노드(`/fleet_manager`)나 비상정지 노드(`/estop`)가 이미 보이면 멈춤. 모두 실물을 골라도 다른 PC의 fleet과 둘이 되는 것을 막기 위함(설계 판단).
      - 목업으로 고른 장치: 그 목업이 내놓을 이름이 이미 보이면 멈춤. 대응표는 빌더가 `fake_robots` 코드에서 만들어 시험으로 고정한다(Pode 목업 → `/pode1` ~ `/pode3` 아래 이름, Phody 목업 → 양팔 담기 액션 서버, Phony 목업 → 출고 팔 액션 서버).
      - 실물로 고른 장치는 보이는 게 정상이라 검사하지 않는다(보이지 않아도 막지 않음, 알림 한 줄만).
      - 목록을 읽지 못하면(시간 초과 · 명령 오류) 알리고 멈춤 — 검사 없이 띄우지 않는다. 이 때문에 [실행]은 최대 15초쯤 "켜는 중"으로 머문다.
      - 목록이 오류 없이 비어 있으면 막지 않고 알림만 보인다("망에서 아무것도 보이지 않습니다. 서버 주소를 확인하세요"). 서버 주소가 틀려도 ros2 명령은 빈 목록을 돌려주어 "서버 없음"과 "깨끗한 망"을 가를 수 없고, 서버가 틀리면 띄운 주행 관제는 어디에도 붙지 않아 겹칠 상대가 없다. 막는 것은 겹침뿐이라는 원칙(12-18 사용자 결정).
-3. **띄움**: tmux 세션 `iponic-fleet`을 분리 모드로 만들고, 창 `fleet`의 셸에 다음을 보낸다(tmuxp와 같은 꼴: 셸이 남아 `stop_1cha.sh`가 Ctrl+C로 끌 수 있음). 환경 준비가 실패하면 띄우지 않게 `&&`로 잇는다(`net_ds.sh` 머리말의 쓰는 법).
+3. **띄움**: tmux 세션 `iponic-fleet`을 분리 모드로, 저장소 뿌리에서 시작하는 셸 하나로 만들고(`new-session -c <저장소 뿌리>`), 그 창에 다음 한 줄을 보낸다(tmuxp와 같은 꼴: 셸이 남아 `stop_1cha.sh`가 Ctrl+C로 끌 수 있음). 환경 준비가 실패하면 띄우지 않게 `&&`로 잇는다(`net_ds.sh` 머리말의 쓰는 법). 남은 환경 변수로 다른 도메인 · 서버에 붙지 않게 도메인과 실물 망을 명시한다.
    ```
-   cd <저장소 뿌리>
-   export IPONIC_WS=<작업 공간> FLEET_DS=<서버>
-   source tools/run/pane_env.sh ros real && ros2 launch iponic_bringup estop_it.launch.py fake_robots:=<…> fake_arms:=<…>
+   export IPONIC_REPO=<저장소 뿌리> IPONIC_WS=<작업 공간> FLEET_DS=<서버> FLEET_DOMAIN_ID=6 FLEET_LOCAL=0 && source tools/run/pane_env.sh ros real && ros2 launch iponic_bringup estop_it.launch.py fake_robots:=<…> fake_arms:=<…>
    ```
+   망 검사(2단계)도 같은 값으로 환경을 준비한다.
    - `fake_robots`: Pode 목업 → `pode1 pode2 pode3`, 실물 → `none`.
    - `fake_arms`: Phody 목업 → `arm_left arm_right`, Phony 목업 → `arm_ship`, 둘 다 실물 → `none`. 목업인 것만 이어 붙인다.
    - `estop_state_file`은 넘기지 않는다(노드 기본 `~/.ros/estop_state.json`: 이 PC의 운영 상태 파일, 정지 상태가 재시작 뒤에도 남는 것이 목적).
@@ -118,7 +117,7 @@ tkinter는 시스템 python3(`/usr/bin/python3`)에 있다(12-18 확인, Tk 8.6)
   - 세션 있음 + 둘 다 살아 있음 → 켜짐.
   - 세션 있음 + 하나라도 없음 → 이상(빨강). 버튼은 "실행"이 아니라 "정지"(남은 세션을 정리하게). 알림에 무엇이 꺼졌는지.
 - 창을 닫았다 다시 열면 같은 판정으로 그대로 보여 준다. 고른 값은 실행 때 남긴 값을 보여 준다.
-- 프로세스 찾기: `ros2 launch` 아래 노드는 `python3 …/lib/fleet_manager/fleet_manager_node …`처럼 인터프리터 + 실행 파일 경로로 보인다(12-18 이 PC의 `ps`에서 확인). 그래서 프로세스 이름(`comm`)이 아니라 명령 줄 인자의 실행 파일 이름(`fleet_manager_node` · `estop_node`)으로 찾고, 세션 창의 셸 PID(`tmux list-panes -F '#{pane_pid}'`)의 자손인지 따라간다.
+- 프로세스 찾기: `ros2 launch` 아래 노드는 `python3 …/lib/fleet_manager/fleet_manager_node …`처럼 인터프리터 + 실행 파일 경로로 보인다(12-18 이 PC의 `ps`에서 확인). 그래서 프로세스 이름(`comm`)이 아니라 명령 줄 인자의 실행 파일 이름(`fleet_manager_node` · `estop_node`)으로 찾는다. 인자는 경로의 공백이 깨지지 않게 `/proc/<pid>/cmdline`에서 읽고, 세션 창의 셸 PID(`tmux list-panes -F '#{pane_pid}'`)의 자손인지 따라간다.
 - tmux는 기본 소켓을 쓴다(기존 iponic-* 세션 · `stop_1cha.sh` · `tmux attach`와 같은 곳). 세션은 `tmux new-session -d`로 만들어 창이 죽어도 남는다. tmux 서버가 오래 쥔 환경 변수에 기대지 않고, 보내는 명령 줄에 필요한 값(`IPONIC_WS` · `FLEET_DS`)을 붙인다.
 
 ### 5.6 실물 장치를 고를 때의 조건
@@ -165,6 +164,7 @@ tkinter는 시스템 python3(`/usr/bin/python3`)에 있다(12-18 확인, Tk 8.6)
 
 | 판 | 내용 |
 |---|---|
+| v0.5 | 구현 계획 v0.3(codex 리뷰)에 맞춤: 띄우는 명령을 한 줄로(`new-session -c`, `IPONIC_REPO` · `FLEET_DOMAIN_ID=6` · `FLEET_LOCAL=0` 명시), 망 검사에 `--include-hidden-services`, 프로세스 인자는 `/proc/<pid>/cmdline` |
 | v0.4 | 사용자 결정(12-18) 둘: 서버 칸에 기본 주소(`net_ds.sh`의 `DS_FLEET`)를 채움(5.2 그림도), 빈 망 목록은 막지 않고 알림(5.3 · 8장 6 · 7) |
 | v0.3 | 사용자 승인(12-18). 열린 것 다섯을 제안대로 결정(8장): 버튼 "실행"/"정지", 노랑 · 빨강 상태, 서버 하나, DOCK_STUB=1 범위 밖, 시험을 CI에 더함. 커밋 전 규격 검토 반영: 이상 상태 버튼은 "정지"(5.2를 5.5에 맞춤), 화면 그림의 서버 칸을 빈 칸으로, 띄우는 명령을 `&&`로 이음, 액션 서버는 `ros2 service list --no-daemon`으로 찾음 |
 | v0.2 | 빌더 확인 8건 반영: 지도 v7은 시나리오가 고름, 작업 공간 경로(`IPONIC_WS` 없으면 `~/iponic_ws`), 망 검사에 주행 관제 · 비상정지 노드를 언제나 포함, 포트 8100 고정 · `ss`, 프로세스는 명령 줄 실행 파일 이름 + 세션 자손으로, 이상 상태 [정지]는 화면 로그를 지움을 알림, tmux 기본 소켓 · `-d` · 명령 줄에 값 붙임, 서버 주소 빈 칸 거절 |
