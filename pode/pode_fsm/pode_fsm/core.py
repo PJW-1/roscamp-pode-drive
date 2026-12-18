@@ -17,6 +17,7 @@ from pode_fsm.nav_goal import MODE_NAV_GOAL, MODES, NavGoal, NavGoals
 from pode_fsm.nav_moves import NavGoalMoves
 from pode_fsm.obstacle_watch import ObstacleWatch
 from pode_fsm.params import FsmParams
+from pode_fsm.peer_moves import PeerMoves
 from pode_fsm.person_moves import PersonMoves
 from pode_fsm.person_watch import PersonParams
 from pode_fsm.plan_moves import PlanRetryMoves
@@ -75,7 +76,7 @@ __all__ = [
 
 # ---- 믹스인을 묶은 PodeFsm과 내부 상태 초기화 ----
 class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, SelfRecovery,
-              ObstacleWatch, PersonMoves):
+              ObstacleWatch, PersonMoves, PeerMoves):
     def __init__(self, params: FsmParams, robot_id: str = "",
                  person: PersonParams | None = None):
         self.p = params
@@ -120,6 +121,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         self._backup_running = False
         self._backup_unanswered: dict[int, float] = {}
         self._person_init(person)
+        self._peer_init()
 
     # ---- Nav2 follow_path·navigate_to_pose 서버 준비 ----
     def set_nav_ready(self, ready: bool) -> None:
@@ -156,7 +158,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             return LOCALIZING
         if self._fault:
             return ERROR
-        if self._recovery is not None:
+        if self._recovery is not None or self._peer_hold is not None:
             return RECOVERING
         g = self._active
         if (self._blocked or self._hold_at is not None or self._hold is not None
@@ -396,6 +398,10 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         cmds += self._watch_person(now, g, pose, speed, obstacle)
         if self._hold is not None:
             return cmds + self._limit_speed()
+        # ---- 앞길로 다가오는 상대 앞에서 서 있는 동안도 아래 감시를 쉰다(early_yield) ----
+        cmds += self._watch_peer(now, g, pose, obstacle)
+        if self._peer_hold is not None:
+            return cmds + self._limit_speed()
         if isinstance(g, NavGoal):
             self._goals.watch(g, now, pose)
             if self._plan_retry is not None and pose is not None:
@@ -474,6 +480,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         g = self._active
         cmds: list = []
         self._hold = None
+        self._peer_hold = None
         if g is not None:
             if isinstance(g, Move) and self._blocked and self._pose is not None:
                 self._blocked_points = self._ahead(g, self._pose)

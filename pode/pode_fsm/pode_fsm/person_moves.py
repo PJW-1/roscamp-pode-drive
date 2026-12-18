@@ -113,8 +113,9 @@ class PersonMoves:
         return line, s, self.pp.corridor_m + self.pp.plan_bend_m
 
     def _person_can_start(self, g) -> bool:
-        if self._recovery is not None or self._blocked or self._handing_over(g):
-            return False  # 이미 지금 흐름이 막힘을 푸는 중
+        if (self._recovery is not None or self._blocked or self._handing_over(g)
+                or getattr(self, "_peer_hold", None) is not None):
+            return False  # 이미 지금 흐름이 막힘을 풀거나 다가오는 로봇 앞에 서 있다
         if isinstance(g, Move):
             return g.nav_running and g.waiting_since is None
         return isinstance(g, NavGoal) and not g.blocked

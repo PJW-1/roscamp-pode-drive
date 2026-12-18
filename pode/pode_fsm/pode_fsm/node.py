@@ -162,9 +162,9 @@ class PodeFsmNode(Node):
         person_params = declare_person_params(self)
         start_cfg = declare_loc_trust(self)
         if no_motion:
-            # 바퀴가 없으니 로봇단 교착 처리(후진 양보)는 끈다
+            # 바퀴가 없으니 로봇단 교착 처리(후진 양보 · 닿기 전 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False,
-                                             plan_fail_retry=False)
+                                             plan_fail_retry=False, early_yield=False)
             person_params = dataclasses.replace(person_params, enabled=False)
             start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
@@ -227,6 +227,8 @@ class PodeFsmNode(Node):
         # nav_goal 구간 길 보고: 길은 보조 노드(FrequentInputs)가 받는다
         self._plan: PlanReport | None = None
         self._vision_link = person_params.enabled
+        # 사람 앞 기다리기와 닿기 전 양보는 Nav2 길 위의 상대를 본다
+        self._nav_path_wanted = self._vision_link or fsm_params.early_yield
         if get("move_plan_report").value:
             self._plan = PlanReport(PlanParams(
                 tolerance_m=float(get("move_plan_tolerance_m").value),
@@ -239,7 +241,7 @@ class PodeFsmNode(Node):
                 to_ros_qos(contract.qos("move_plan")))
         # 비전 연결도 쓴다: 사람이 Nav2 길 위에 있는지 본다
         plan_input = ((get("move_plan_source_topic").value, self._on_plan)
-                      if self._plan is not None or self._vision_link else None)
+                      if self._plan is not None or self._nav_path_wanted else None)
         self.create_subscription(Header, contract.name("heartbeat"), self._on_heartbeat,
                                  to_ros_qos(contract.qos("heartbeat")), callback_group=group)
         self.create_subscription(RobotStatusArray, contract.name("robots"), self._on_fleet_robots,
@@ -550,10 +552,10 @@ class PodeFsmNode(Node):
             return
         with self._lock:
             segment = self._fsm.nav_goal_segment() if self._plan is not None else None
-        if segment is None and not self._vision_link:
+        if segment is None and not self._nav_path_wanted:
             return
         raw = [(s.pose.position.x, s.pose.position.y) for s in msg.poses]
-        if self._vision_link:
+        if self._nav_path_wanted:
             with self._lock:
                 self._fsm.nav_path(raw)
             if segment is None:
@@ -863,7 +865,7 @@ class PodeFsmNode(Node):
                                            f"#{again[-1]}")
                 self._run(cmds)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
-            for text in self._fsm.take_person_logs():
+            for text in self._fsm.take_person_logs() + self._fsm.take_peer_logs():
                 self.get_logger().info(text)
             if self._nm is not None:
                 # heartbeat 끊김을 먼저 본 뒤에 끝난 대역 일을 알린다
