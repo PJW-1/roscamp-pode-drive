@@ -1,0 +1,350 @@
+# box3_1 기록 재생 시각표 (replay_check.py)
+앞길 토픽: {'pode1': '/pode1/plan_kept', 'pode2': '/pode2/plan_kept', 'pode3': '/pode3/plan'}
+판단할 수 있던 시간(다리 달림 + MOVING) s: {'pode1': 162.1, 'pode2': 173.2, 'pode3': 398.3}
+앞길을 몰라 판단 안 한 시간 s: {'pode1': 1.1, 'pode2': 0.0, 'pode3': 3.9} 까닭별 {'pode1': {'no_plan': 0.0, 'plan_end_off': 1.1, 'pose_off_plan': 0.0}, 'pode2': {'no_plan': 0.0, 'plan_end_off': 0.0, 'pose_off_plan': 0.0}, 'pode3': {'no_plan': 0.0, 'plan_end_off': 3.9, 'pose_off_plan': 0.0}}
+
+## 참 자세 0.30 m 아래로 든 경우(마주 옴 판정 포함)
+pode1:pode2 in 0.04 min 0.04 (0.260 m) out 17.64 own_a +nan own_b +nan (t0 기준 +nan +nan) 마주 옴=False
+pode1:pode2 in 82.54 min 82.99 (0.281 m) out 84.29 own_a +0.094 own_b +0.245 (t0 기준 +0.174 +0.324) 마주 옴=True
+pode1:pode2 in 280.09 min 292.74 (0.209 m) out None own_a +0.000 own_b +0.211 (t0 기준 +0.000 +0.211) 마주 옴=False
+pode1:pode3 in 127.89 min 128.59 (0.260 m) out 129.89 own_a +0.268 own_b +0.161 (t0 기준 +0.337 +0.230) 마주 옴=True
+pode1:pode3 in 234.59 min 234.69 (0.293 m) out 240.44 own_a +0.149 own_b -0.000 (t0 기준 +0.149 -0.000) 마주 옴=False
+pode1:pode3 in 248.99 min 251.44 (0.228 m) out 260.14 own_a -0.018 own_b +0.201 (t0 기준 -0.019 +0.201) 마주 옴=False
+pode1:pode3 in 442.64 min 444.59 (0.172 m) out 452.94 own_a +0.000 own_b +0.057 (t0 기준 +0.000 +0.057) 마주 옴=False
+pode1:pode3 in 515.79 min 522.19 (0.154 m) out 554.99 own_a +0.000 own_b +0.107 (t0 기준 +0.000 +0.107) 마주 옴=False
+pode1:pode3 in 769.59 min 769.89 (0.300 m) out None own_a +0.000 own_b +0.006 (t0 기준 +0.000 +0.006) 마주 옴=False
+pode2:pode3 in 0.04 min 28.19 (0.167 m) out 44.49 own_a +nan own_b +nan (t0 기준 +nan +nan) 마주 옴=False
+pode2:pode3 in 96.74 min 97.34 (0.254 m) out 105.74 own_a +0.000 own_b +0.223 (t0 기준 +0.000 +0.223) 마주 옴=False
+pode2:pode3 in 138.59 min 139.09 (0.272 m) out 140.84 own_a +0.127 own_b +0.030 (t0 기준 +0.146 +0.048) 마주 옴=True
+pode2:pode3 in 197.09 min 199.24 (0.105 m) out 213.74 own_a +0.075 own_b +0.108 (t0 기준 +0.068 +0.100) 마주 옴=True
+pode2:pode3 in 444.44 min 445.59 (0.253 m) out 453.19 own_a +0.000 own_b +0.184 (t0 기준 +0.000 +0.184) 마주 옴=False
+pode2:pode3 in 485.29 min 515.54 (0.133 m) out 523.34 own_a +0.000 own_b +0.184 (t0 기준 +0.000 +0.184) 마주 옴=False
+pode2:pode3 in 543.14 min 547.79 (0.202 m) out 555.64 own_a +0.000 own_b +0.210 (t0 기준 +0.000 +0.210) 마주 옴=False
+
+## 서기 시작(로봇 -> 상대, 그때 기록 자세 중심 거리, 길 따라 거리, 다리 종류, 내 · 상대 우선순위, 마주 온 경우 창 안)
+  197.3 pode3 -> pode2 gap 0.304 along 0.156 nav_goal pri 0/1 in_case=True
+
+## 마주 온 경우 · 접촉: 창(10 s) 안에서 낮은 쪽이 그 상대를 안 고른 까닭별 시간 s, 앞에 있을 때 가장 작은 옆 거리 m
+pode1 -> pode2 (가장 가까운 때/접촉 82.99): {'off_corridor': 6.3, 'not_ahead': 2.7, 'no_line': 1.0} min_lateral_ahead 0.239
+pode3 -> pode1 (가장 가까운 때/접촉 128.59): {'off_corridor': 8.7, 'not_ahead': 1.1, 'no_leg': 0.2} min_lateral_ahead 0.248
+pode3 -> pode2 (가장 가까운 때/접촉 139.09): {'off_corridor': 9.5, 'no_leg': 0.2, 'not_ahead': 0.3} min_lateral_ahead 0.251
+pode3 -> pode2 (가장 가까운 때/접촉 199.24): {'off_corridor': 6.3, 'no_line': 1.4, 'not_moving': 0.3, 'pick': 2.0} min_lateral_ahead 0.119
+pode3 -> pode2 (가장 가까운 때/접촉 198.7): {'off_corridor': 6.9, 'no_line': 1.4, 'not_moving': 0.3, 'pick': 1.5} min_lateral_ahead 0.119
+
+## 다리 바뀜
+  12.61 pode3 MoveCmd goal 1 follow_path -> clean_start pri 0
+  12.71 pode1 MoveOrderCmd goal 2 pode1-2 u0 base [(1, 'follow_path'), (2, 'nav_goal')] pri 1
+  14.20 pode3 result goal 1 ok=True 
+  22.10 pode1 MoveOrderCmd goal 3 pode1-2 u1 base [(3, 'follow_path')] pri 1
+  24.10 pode1 MoveOrderCmd goal 4 pode1-2 u2 base [(4, 'follow_path')] pri 1
+  24.50 pode3 MoveCmd goal 5 nav_goal -> clean_detour_0 pri 0
+  28.60 pode3 CancelCmd goal 5
+  28.60 pode3 MoveOrderCmd goal 6 pode3-6 u0 base [(1, 'nav_goal')] pri 0
+  31.90 pode1 result goal 4 ok=True 
+  36.00 pode2 MoveOrderCmd goal 9 pode2-9 u0 base [(1, 'follow_path'), (2, 'nav_goal')] pri 1
+  39.50 pode3 result goal 6 ok=True 
+  40.20 pode1 MoveOrderCmd goal 11 pode1-11 u0 base [(1, 'follow_path')] pri 101
+  50.81 pode2 MoveOrderCmd goal 12 pode2-9 u1 base [(3, 'follow_path')] pri 1
+  52.70 pode2 MoveOrderCmd goal 13 pode2-9 u2 base [(4, 'follow_path')] pri 1
+  54.22 pode1 MoveOrderCmd goal 14 pode1-11 u1 base [(2, 'follow_path')] pri 101
+  59.00 pode1 result goal 14 ok=True 
+  59.90 pode2 result goal 13 ok=True 
+  60.25 pode3 MoveCmd goal 17 follow_path -> clean_start pri 0
+  62.80 pode3 result goal 17 ok=True 
+  62.80 pode3 MoveCmd goal 19 nav_goal -> clean_detour_0 pri 0
+  67.20 pode2 MoveOrderCmd goal 21 pode2-21 u0 base [(1, 'follow_path')] pri 101
+  69.60 pode3 result goal 19 ok=True 
+  69.62 pode3 MoveCmd goal 22 follow_path -> clean_line_0 pri 0
+  70.25 pode1 MoveOrderCmd goal 23 pode1-23 u0 base [(1, 'follow_path'), (2, 'nav_goal')] pri 1
+  72.24 pode3 result goal 22 ok=True 
+  72.24 pode3 MoveCmd goal 24 follow_path -> clean_line_1 pri 0
+  74.25 pode3 CancelCmd goal 24
+  74.81 pode1 MoveOrderCmd goal 25 pode1-23 u1 base [(3, 'nav_goal'), (4, 'nav_goal')] pri 1
+  81.30 pode2 MoveOrderCmd goal 26 pode2-21 u1 base [(2, 'follow_path')] pri 101
+  86.00 pode2 result goal 26 ok=True 
+  91.60 pode3 MoveCmd goal 29 nav_goal -> clean_detour_2 pri 0
+  94.60 pode1 MoveOrderCmd goal 30 pode1-23 u2 base [(5, 'follow_path')] pri 1
+  96.40 pode1 MoveOrderCmd goal 31 pode1-23 u3 base [(6, 'follow_path')] pri 1
+  97.21 pode3 CancelCmd goal 29
+  97.30 pode2 MoveOrderCmd goal 33 pode2-33 u0 base [(1, 'follow_path')] pri 1
+ 101.60 pode2 MoveOrderCmd goal 34 pode2-33 u1 base [(2, 'nav_goal')] pri 1
+ 102.40 pode3 MoveCmd goal 35 nav_goal -> clean_detour_2 pri 0
+ 102.61 pode2 MoveOrderCmd goal 36 pode2-33 u2 base [(3, 'nav_goal')] pri 1
+ 106.00 pode1 result goal 31 ok=True 
+ 107.40 pode3 result goal 35 ok=True 
+ 107.42 pode3 MoveCmd goal 38 follow_path -> clean_line_2 pri 0
+ 110.10 pode3 result goal 38 ok=True 
+ 111.20 pode3 MoveCmd goal 40 follow_path -> clean_line_3 pri 0
+ 114.30 pode1 MoveOrderCmd goal 41 pode1-41 u0 base [(1, 'follow_path')] pri 101
+ 118.30 pode3 result goal 40 ok=True 
+ 118.31 pode3 MoveCmd goal 42 follow_path -> clean_line_4 pri 0
+ 125.40 pode3 result goal 42 ok=True 
+ 125.40 pode3 MoveCmd goal 43 follow_path -> clean_line_5 pri 0
+ 128.10 pode3 CancelCmd goal 43
+ 128.20 pode3 MoveCmd goal 44 follow_path -> clean_line_5 pri 0
+ 128.31 pode1 MoveOrderCmd goal 45 pode1-41 u1 base [(2, 'follow_path')] pri 101
+ 128.31 pode3 CancelCmd goal 44
+ 128.40 pode3 MoveCmd goal 46 follow_path -> clean_line_5 pri 0
+ 128.50 pode3 CancelCmd goal 46
+ 128.60 pode3 MoveCmd goal 47 follow_path -> clean_line_5 pri 0
+ 128.70 pode3 CancelCmd goal 47
+ 128.80 pode3 MoveCmd goal 48 follow_path -> clean_line_5 pri 0
+ 131.20 pode3 result goal 48 ok=True 
+ 131.20 pode3 MoveCmd goal 49 follow_path -> clean_line_6 pri 0
+ 131.70 pode2 MoveOrderCmd goal 50 pode2-33 u3 base [(4, 'follow_path')] pri 1
+ 133.40 pode1 result goal 45 ok=True 
+ 133.50 pode2 MoveOrderCmd goal 52 pode2-33 u4 base [(5, 'follow_path')] pri 1
+ 135.60 pode3 result goal 49 ok=True 
+ 135.61 pode3 MoveCmd goal 53 follow_path -> clean_line_7 pri 0
+ 138.94 pode3 CancelCmd goal 53
+ 139.01 pode3 MoveCmd goal 55 follow_path -> clean_line_7 pri 0
+ 139.10 pode3 CancelCmd goal 55
+ 139.20 pode3 MoveCmd goal 56 follow_path -> clean_line_7 pri 0
+ 143.00 pode3 result goal 56 ok=True 
+ 143.01 pode3 MoveCmd goal 57 follow_path -> clean_line_8 pri 0
+ 143.31 pode3 CancelCmd goal 57
+ 144.60 pode1 MoveOrderCmd goal 58 pode1-58 u0 base [(1, 'follow_path'), (2, 'nav_goal')] pri 1
+ 145.10 pode2 result goal 52 ok=True 
+ 152.40 pode2 MoveOrderCmd goal 61 pode2-61 u0 base [(1, 'follow_path')] pri 101
+ 166.10 pode2 MoveOrderCmd goal 62 pode2-61 u1 base [(2, 'follow_path')] pri 101
+ 169.00 pode1 MoveOrderCmd goal 63 pode1-58 u1 base [(3, 'follow_path')] pri 1
+ 171.00 pode2 result goal 62 ok=True 
+ 171.01 pode1 MoveOrderCmd goal 64 pode1-58 u2 base [(4, 'follow_path')] pri 1
+ 178.90 pode1 result goal 64 ok=True 
+ 179.80 pode3 MoveCmd goal 68 follow_path -> clean_line_12 pri 0
+ 182.20 pode2 MoveOrderCmd goal 70 pode2-70 u0 base [(1, 'follow_path')] pri 1
+ 186.30 pode2 MoveOrderCmd goal 71 pode2-70 u1 base [(2, 'nav_goal')] pri 1
+ 186.57 pode3 CancelCmd goal 68
+ 186.57 pode3 MoveCmd goal 72 nav_goal -> clean_detour_12 pri 0
+ 187.30 pode1 MoveOrderCmd goal 73 pode1-73 u0 base [(1, 'follow_path')] pri 101
+ 192.80 pode3 result goal 72 ok=True 
+ 192.83 pode2 MoveOrderCmd goal 74 pode2-70 u2 base [(3, 'nav_goal')] pri 1
+ 192.83 pode3 MoveOrderCmd goal 75 pode3-75 u0 base [(1, 'nav_goal')] pri 0
+ 194.29 pode1 result goal 73 ok=False HEARTBEAT_LOST
+ 194.30 pode2 result goal 74 ok=False ORDER_UPDATE_REJECTED: no order is running
+ 196.30 pode1 MoveOrderCmd goal 76 pode1-76 u0 base [(1, 'follow_path')] pri 101
+ 196.30 pode2 MoveOrderCmd goal 77 pode2-77 u0 base [(1, 'nav_goal'), (2, 'nav_goal')] pri 1
+ 203.20 pode1 MoveOrderCmd goal 78 pode1-76 u1 base [(2, 'follow_path')] pri 101
+ 207.70 pode3 result goal 75 ok=True 
+ 207.90 pode1 result goal 78 ok=True 
+ 219.11 pode1 MoveOrderCmd goal 82 pode1-82 u0 base [(1, 'follow_path'), (2, 'nav_goal')] pri 1
+ 221.20 pode2 MoveOrderCmd goal 83 pode2-77 u1 base [(3, 'follow_path')] pri 1
+ 223.00 pode2 MoveOrderCmd goal 84 pode2-77 u2 base [(4, 'follow_path')] pri 1
+ 229.80 pode3 MoveCmd goal 85 follow_path -> clean_start pri 0
+ 230.20 pode2 result goal 84 ok=True 
+ 231.90 pode3 result goal 85 ok=True 
+ 236.60 pode1 result goal 82 ok=True 
+ 237.30 pode3 MoveCmd goal 89 nav_goal -> clean_detour_12 pri 0
+ 237.53 pode2 MoveOrderCmd goal 90 pode2-90 u0 base [(1, 'follow_path')] pri 101
+ 251.20 pode2 MoveOrderCmd goal 91 pode2-90 u1 base [(2, 'follow_path')] pri 101
+ 255.00 pode3 result goal 89 ok=True 
+ 255.02 pode3 MoveCmd goal 92 follow_path -> clean_line_12 pri 0
+ 255.20 pode3 result goal 92 ok=True 
+ 255.20 pode3 MoveCmd goal 93 nav_goal -> clean_detour_10 pri 0
+ 256.00 pode2 result goal 91 ok=True 
+ 267.20 pode2 MoveOrderCmd goal 96 pode2-96 u0 base [(1, 'follow_path'), (2, 'nav_goal')] pri 1
+ 272.00 pode3 result goal 93 ok=True 
+ 272.04 pode3 MoveCmd goal 97 follow_path -> clean_line_10 pri 0
+ 274.00 pode3 result goal 97 ok=True 
+ 274.01 pode3 MoveCmd goal 98 follow_path -> clean_line_11 pri 0
+ 281.60 pode2 result goal 96 ok=True 
+ 282.20 pode3 result goal 98 ok=True 
+ 282.20 pode3 MoveCmd goal 100 nav_goal -> clean_detour_13 pri 0
+ 287.20 pode3 result goal 100 ok=True 
+ 287.21 pode3 MoveCmd goal 101 follow_path -> clean_line_13 pri 0
+ 289.40 pode3 result goal 101 ok=True 
+ 289.40 pode3 MoveCmd goal 102 follow_path -> clean_line_9 pri 0
+ 295.00 pode3 result goal 102 ok=True 
+ 315.74 pode3 MoveCmd goal 103 follow_path -> clean_edge_1 pri 0
+ 330.20 pode3 result goal 103 ok=True 
+ 330.20 pode3 MoveCmd goal 104 follow_path -> clean_edge_2 pri 0
+ 337.70 pode3 result goal 104 ok=True 
+ 337.74 pode3 MoveCmd goal 105 follow_path -> clean_edge_3 pri 0
+ 348.73 pode3 CancelCmd goal 105
+ 425.30 pode3 MoveCmd goal 106 nav_goal -> clean_detour_14 pri 0
+ 438.20 pode3 result goal 106 ok=True 
+ 438.30 pode3 MoveCmd goal 107 nav_goal -> clean_detour_15 pri 0
+ 449.40 pode3 result goal 107 ok=True 
+ 449.51 pode3 MoveCmd goal 108 nav_goal -> clean_detour_16 pri 0
+ 461.30 pode3 result goal 108 ok=True 
+ 461.40 pode3 MoveCmd goal 109 nav_goal -> clean_detour_17 pri 0
+ 475.80 pode3 result goal 109 ok=True 
+ 475.80 pode3 MoveCmd goal 110 follow_path -> clean_line_17 pri 0
+ 476.41 pode3 CancelCmd goal 110
+ 476.41 pode3 MoveCmd goal 111 follow_path -> clean_line_18 pri 0
+ 481.94 pode3 CancelCmd goal 111
+ 481.94 pode3 MoveCmd goal 112 nav_goal -> clean_detour_20 pri 0
+ 493.72 pode3 CancelCmd goal 112
+ 493.72 pode3 MoveOrderCmd goal 113 pode3-113 u0 base [(1, 'nav_goal')] pri 0
+ 513.90 pode3 CancelCmd goal 113
+ 513.90 pode3 MoveOrderCmd goal 114 pode3-114 u0 base [(1, 'nav_goal'), (2, 'nav_goal')] pri 0
+ 527.00 pode3 result goal 114 ok=True 
+ 537.70 pode3 MoveCmd goal 116 follow_path -> clean_start pri 0
+ 539.80 pode3 result goal 116 ok=True 
+ 539.80 pode3 MoveCmd goal 117 nav_goal -> clean_detour_0 pri 0
+ 545.80 pode3 result goal 117 ok=True 
+ 545.80 pode3 MoveCmd goal 118 follow_path -> clean_line_0 pri 0
+ 546.90 pode3 result goal 118 ok=True 
+ 546.90 pode3 MoveCmd goal 119 follow_path -> clean_line_1 pri 0
+ 551.10 pode3 result goal 119 ok=True 
+ 551.10 pode3 MoveCmd goal 120 follow_path -> clean_line_2 pri 0
+ 556.20 pode3 result goal 120 ok=True 
+ 556.20 pode3 MoveCmd goal 121 follow_path -> clean_line_3 pri 0
+ 564.10 pode3 result goal 121 ok=True 
+ 564.10 pode3 MoveCmd goal 122 follow_path -> clean_line_4 pri 0
+ 570.90 pode3 result goal 122 ok=True 
+ 570.90 pode3 MoveCmd goal 123 follow_path -> clean_line_5 pri 0
+ 576.60 pode3 result goal 123 ok=True 
+ 576.61 pode3 MoveCmd goal 124 follow_path -> clean_line_6 pri 0
+ 581.00 pode3 result goal 124 ok=True 
+ 581.00 pode3 MoveCmd goal 125 follow_path -> clean_line_7 pri 0
+ 588.52 pode3 result goal 125 ok=True 
+ 588.52 pode3 MoveCmd goal 126 follow_path -> clean_line_8 pri 0
+ 589.20 pode3 result goal 126 ok=True 
+ 589.21 pode3 MoveCmd goal 127 follow_path -> clean_line_9 pri 0
+ 599.80 pode3 result goal 127 ok=True 
+ 599.80 pode3 MoveCmd goal 128 follow_path -> clean_line_10 pri 0
+ 604.60 pode3 result goal 128 ok=True 
+ 604.60 pode3 MoveCmd goal 129 follow_path -> clean_line_11 pri 0
+ 612.30 pode3 result goal 129 ok=True 
+ 612.30 pode3 MoveCmd goal 130 follow_path -> clean_line_12 pri 0
+ 614.30 pode3 result goal 130 ok=True 
+ 614.30 pode3 MoveCmd goal 131 follow_path -> clean_line_13 pri 0
+ 619.30 pode3 result goal 131 ok=True 
+ 639.80 pode3 MoveCmd goal 132 follow_path -> clean_edge_1 pri 0
+ 649.50 pode3 result goal 132 ok=True 
+ 649.54 pode3 MoveCmd goal 133 follow_path -> clean_edge_2 pri 0
+ 658.00 pode3 result goal 133 ok=True 
+ 658.01 pode3 MoveCmd goal 134 follow_path -> clean_edge_3 pri 0
+ 667.52 pode3 CancelCmd goal 134
+ 693.40 pode3 MoveCmd goal 135 follow_path -> clean_edge_3 pri 0
+ 693.90 pode3 CancelCmd goal 135
+ 745.10 pode3 MoveOrderCmd goal 136 pode3-136 u0 base [(1, 'nav_goal')] pri 0
+ 759.60 pode3 result goal 136 ok=True 
+ 759.60 pode3 MoveOrderCmd goal 137 pode3-137 u0 base [(1, 'nav_goal')] pri 0
+ 759.80 pode3 result goal 137 ok=True 
+
+## 마주 온 경우 pode1:pode2 min 82.99: 73.0 ~ 84.0 s, 0.5 s마다
+t | 참 중심 거리 | 로봇별: 기록 자세 · 상태 · 다리 · 그 시각 고른 상대
+  73.00 | 12=1.59 13=0.65 23=1.33 | pode1 (0.20,0.84) MOVING follow_path->(0.20,0.64) pick=- | pode2 (1.82,0.82) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.57,0.28) MOVING follow_path->(0.14,0.41) pick=-
+  73.50 | 12=1.58 13=0.63 23=1.32 | pode1 (0.19,0.81) MOVING follow_path->(0.20,0.64) pick=- | pode2 (1.79,0.86) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.58,0.28) MOVING follow_path->(0.14,0.41) pick=-
+  74.00 | 12=1.54 13=0.59 23=1.29 | pode1 (0.17,0.77) MOVING follow_path->(0.20,0.64) pick=- | pode2 (1.75,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.58,0.28) MOVING follow_path->(0.14,0.41) pick=-
+  74.50 | 12=1.48 13=0.54 23=1.23 | pode1 (0.18,0.70) MOVING follow_path->(0.20,0.64) pick=- | pode2 (1.71,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.59,0.29) MOVING - pick=-
+  75.00 | 12=1.42 13=0.52 23=1.18 | pode1 (0.19,0.68) MOVING nav_goal->(0.41,0.64) pick=- | pode2 (1.65,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.59,0.30) IDLE - pick=-
+  75.50 | 12=1.36 13=0.52 23=1.13 | pode1 (0.19,0.68) MOVING nav_goal->(0.41,0.64) pick=- | pode2 (1.58,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.59,0.29) IDLE - pick=-
+  76.00 | 12=1.30 13=0.52 23=1.08 | pode1 (0.18,0.68) MOVING nav_goal->(0.41,0.64) pick=- | pode2 (1.51,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  76.50 | 12=1.23 13=0.52 23=1.03 | pode1 (0.19,0.67) MOVING nav_goal->(0.41,0.64) pick=- | pode2 (1.46,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  77.00 | 12=1.13 13=0.49 23=0.98 | pode1 (0.22,0.67) MOVING nav_goal->(0.41,0.64) pick=- | pode2 (1.39,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  77.50 | 12=1.03 13=0.47 23=0.93 | pode1 (0.28,0.69) MOVING nav_goal->(0.41,0.64) pick=- | pode2 (1.34,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  78.00 | 12=0.94 13=0.46 23=0.89 | pode1 (0.30,0.70) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (1.27,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  78.50 | 12=0.88 13=0.46 23=0.84 | pode1 (0.32,0.70) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (1.22,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  79.00 | 12=0.80 13=0.43 23=0.80 | pode1 (0.33,0.69) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (1.15,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  79.50 | 12=0.72 13=0.41 23=0.76 | pode1 (0.37,0.67) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (1.10,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  80.00 | 12=0.66 13=0.40 23=0.72 | pode1 (0.38,0.67) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (1.03,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  80.50 | 12=0.59 13=0.38 23=0.69 | pode1 (0.39,0.66) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (0.98,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  81.00 | 12=0.50 13=0.35 23=0.66 | pode1 (0.43,0.65) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (0.91,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  81.50 | 12=0.42 13=0.32 23=0.63 | pode1 (0.47,0.63) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (0.86,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  82.00 | 12=0.35 13=0.31 23=0.61 | pode1 (0.53,0.62) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (0.79,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  82.50 | 12=0.30 13=0.30 23=0.60 | pode1 (0.56,0.62) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (0.74,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  83.00 | 12=0.28 13=0.31 23=0.59 | pode1 (0.61,0.62) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (0.70,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+  83.50 | 12=0.30 13=0.33 23=0.58 | pode1 (0.68,0.61) MOVING nav_goal->(1.65,0.55) pick=- | pode2 (0.62,0.88) MOVING follow_path->(0.28,0.89) pick=- | pode3 (0.60,0.29) IDLE - pick=-
+
+## 마주 온 경우 pode1:pode3 min 128.59: 118.6 ~ 129.6 s, 0.5 s마다
+t | 참 중심 거리 | 로봇별: 기록 자세 · 상태 · 다리 · 그 시각 고른 상대
+ 119.00 | 12=1.40 13=1.66 23=0.50 | pode1 (1.85,0.74) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.23) RECOVERING nav_goal->(1.66,0.15) pick=- | pode3 (0.18,0.59) MOVING follow_path->(0.56,0.69) pick=-
+ 119.50 | 12=1.40 13=1.65 23=0.50 | pode1 (1.84,0.78) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.23) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.18,0.59) MOVING follow_path->(0.56,0.69) pick=-
+ 120.00 | 12=1.39 13=1.63 23=0.50 | pode1 (1.82,0.82) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.23) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.17,0.59) MOVING follow_path->(0.56,0.69) pick=-
+ 120.50 | 12=1.38 13=1.60 23=0.52 | pode1 (1.79,0.86) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.23) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.16,0.61) MOVING follow_path->(0.56,0.69) pick=-
+ 121.00 | 12=1.36 13=1.56 23=0.53 | pode1 (1.76,0.87) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.23) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.17,0.63) MOVING follow_path->(0.56,0.69) pick=-
+ 121.50 | 12=1.32 13=1.50 23=0.54 | pode1 (1.73,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.22) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.18,0.65) MOVING follow_path->(0.56,0.69) pick=-
+ 122.00 | 12=1.27 13=1.42 23=0.54 | pode1 (1.66,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.22) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.19,0.67) MOVING follow_path->(0.56,0.69) pick=-
+ 122.50 | 12=1.22 13=1.34 23=0.54 | pode1 (1.60,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.23) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.21,0.69) MOVING follow_path->(0.56,0.69) pick=-
+ 123.00 | 12=1.17 13=1.24 23=0.53 | pode1 (1.53,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.23) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.24,0.70) MOVING follow_path->(0.56,0.69) pick=-
+ 123.50 | 12=1.12 13=1.12 23=0.50 | pode1 (1.46,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.23) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.29,0.70) MOVING follow_path->(0.56,0.69) pick=-
+ 124.00 | 12=1.06 13=1.00 23=0.48 | pode1 (1.41,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.52,0.22) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.36,0.70) MOVING follow_path->(0.56,0.69) pick=-
+ 124.50 | 12=1.00 13=0.89 23=0.47 | pode1 (1.36,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.54,0.22) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.41,0.69) MOVING follow_path->(0.56,0.69) pick=-
+ 125.00 | 12=0.96 13=0.77 23=0.46 | pode1 (1.29,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.55,0.21) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.48,0.69) MOVING follow_path->(0.56,0.69) pick=-
+ 125.50 | 12=0.91 13=0.68 23=0.48 | pode1 (1.22,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.58,0.19) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.51,0.69) MOVING follow_path->(1.16,0.64) pick=-
+ 126.00 | 12=0.86 13=0.60 23=0.51 | pode1 (1.18,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.62,0.17) BLOCKED nav_goal->(1.66,0.15) pick=- | pode3 (0.53,0.69) MOVING follow_path->(1.16,0.64) pick=-
+ 126.50 | 12=0.83 13=0.52 23=0.52 | pode1 (1.11,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.68,0.14) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.58,0.67) MOVING follow_path->(1.16,0.64) pick=-
+ 127.00 | 12=0.80 13=0.44 23=0.52 | pode1 (1.06,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.73,0.12) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.63,0.65) MOVING follow_path->(1.16,0.64) pick=-
+ 127.50 | 12=0.79 13=0.35 23=0.52 | pode1 (0.99,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.80,0.10) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.71,0.64) MOVING follow_path->(1.16,0.64) pick=-
+ 128.00 | 12=0.78 13=0.29 23=0.53 | pode1 (0.94,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.84,0.09) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.76,0.63) MOVING follow_path->(1.16,0.64) pick=-
+ 128.50 | 12=0.78 13=0.26 23=0.53 | pode1 (0.89,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.89,0.09) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.80,0.64) MOVING follow_path->(1.16,0.64) pick=-
+ 129.00 | 12=0.80 13=0.28 23=0.52 | pode1 (0.82,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.97,0.09) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.87,0.63) MOVING follow_path->(1.16,0.64) pick=-
+ 129.50 | 12=0.83 13=0.34 23=0.51 | pode1 (0.76,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode2 (1.04,0.11) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.91,0.64) MOVING follow_path->(1.16,0.64) pick=-
+
+## 마주 온 경우 pode2:pode3 min 139.09: 129.1 ~ 140.1 s, 0.5 s마다
+t | 참 중심 거리 | 로봇별: 기록 자세 · 상태 · 다리 · 그 시각 고른 상대
+ 129.50 | 12=0.83 13=0.34 23=0.51 | pode1 (0.76,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode2 (1.04,0.11) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.91,0.64) MOVING follow_path->(1.16,0.64) pick=-
+ 130.00 | 12=0.88 13=0.43 23=0.50 | pode1 (0.71,0.88) MOVING follow_path->(0.66,0.88) pick=- | pode2 (1.09,0.12) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (0.99,0.64) MOVING follow_path->(1.16,0.64) pick=-
+ 130.50 | 12=0.93 13=0.53 23=0.49 | pode1 (0.64,0.88) MOVING follow_path->(0.28,0.89) pick=- | pode2 (1.16,0.14) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (1.06,0.64) MOVING follow_path->(1.16,0.64) pick=-
+ 131.00 | 12=1.00 13=0.62 23=0.48 | pode1 (0.60,0.89) MOVING follow_path->(0.28,0.89) pick=- | pode2 (1.21,0.14) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (1.10,0.64) MOVING follow_path->(1.16,0.64) pick=-
+ 131.50 | 12=1.08 13=0.71 23=0.48 | pode1 (0.53,0.89) MOVING follow_path->(0.28,0.89) pick=- | pode2 (1.28,0.15) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (1.14,0.63) MOVING follow_path->(1.66,0.64) pick=-
+ 132.00 | 12=1.17 13=0.83 23=0.48 | pode1 (0.48,0.89) MOVING follow_path->(0.28,0.89) pick=- | pode2 (1.33,0.16) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (1.19,0.63) MOVING follow_path->(1.66,0.64) pick=-
+ 132.50 | 12=1.27 13=0.94 23=0.48 | pode1 (0.41,0.90) MOVING follow_path->(0.28,0.89) pick=- | pode2 (1.37,0.16) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (1.24,0.64) MOVING follow_path->(1.66,0.64) pick=-
+ 133.00 | 12=1.36 13=1.05 23=0.48 | pode1 (0.36,0.89) MOVING follow_path->(0.28,0.89) pick=- | pode2 (1.45,0.16) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (1.31,0.64) MOVING follow_path->(1.66,0.64) pick=-
+ 133.50 | 12=1.42 13=1.12 23=0.48 | pode1 (0.33,0.90) IDLE - pick=- | pode2 (1.52,0.17) MOVING nav_goal->(1.66,0.15) pick=- | pode3 (1.39,0.64) MOVING follow_path->(1.66,0.64) pick=-
+ 134.00 | 12=1.46 13=1.18 23=0.48 | pode1 (0.33,0.90) IDLE - pick=- | pode2 (1.55,0.16) MOVING follow_path->(1.83,0.26) pick=- | pode3 (1.44,0.64) MOVING follow_path->(1.66,0.64) pick=-
+ 134.50 | 12=1.52 13=1.24 23=0.49 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.61,0.16) MOVING follow_path->(1.83,0.26) pick=- | pode3 (1.48,0.63) MOVING follow_path->(1.66,0.64) pick=-
+ 135.00 | 12=1.57 13=1.29 23=0.49 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.68,0.16) MOVING follow_path->(1.83,0.26) pick=- | pode3 (1.55,0.63) MOVING follow_path->(1.66,0.64) pick=-
+ 135.50 | 12=1.60 13=1.34 23=0.48 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.74,0.17) MOVING follow_path->(1.83,0.26) pick=- | pode3 (1.60,0.64) MOVING follow_path->(1.66,0.64) pick=-
+ 136.00 | 12=1.63 13=1.34 23=0.47 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.76,0.18) MOVING follow_path->(1.83,0.26) pick=- | pode3 (1.62,0.63) MOVING follow_path->(1.16,0.54) pick=-
+ 136.50 | 12=1.64 13=1.34 23=0.46 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.80,0.21) MOVING follow_path->(1.83,0.26) pick=- | pode3 (1.62,0.63) MOVING follow_path->(1.16,0.54) pick=-
+ 137.00 | 12=1.65 13=1.34 23=0.44 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.82,0.23) MOVING follow_path->(1.83,0.26) pick=- | pode3 (1.62,0.63) MOVING follow_path->(1.16,0.54) pick=-
+ 137.50 | 12=1.65 13=1.34 23=0.41 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.83,0.25) MOVING follow_path->(1.83,0.47) pick=- | pode3 (1.61,0.63) MOVING follow_path->(1.16,0.54) pick=-
+ 138.00 | 12=1.64 13=1.34 23=0.36 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.85,0.30) MOVING follow_path->(1.83,0.47) pick=- | pode3 (1.61,0.60) MOVING follow_path->(1.16,0.54) pick=-
+ 138.50 | 12=1.61 13=1.34 23=0.31 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.85,0.34) MOVING follow_path->(1.83,0.47) pick=- | pode3 (1.61,0.58) MOVING follow_path->(1.16,0.54) pick=-
+ 139.00 | 12=1.59 13=1.33 23=0.27 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.84,0.41) MOVING follow_path->(1.83,0.47) pick=- | pode3 (1.60,0.56) MOVING - pick=-
+ 139.50 | 12=1.59 13=1.31 23=0.28 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.84,0.42) MOVING follow_path->(1.83,0.47) pick=- | pode3 (1.60,0.55) MOVING follow_path->(1.16,0.54) pick=-
+ 140.00 | 12=1.59 13=1.28 23=0.31 | pode1 (0.32,0.90) IDLE - pick=- | pode2 (1.84,0.42) MOVING follow_path->(1.83,0.47) pick=- | pode3 (1.56,0.54) MOVING follow_path->(1.16,0.54) pick=-
+
+## 마주 온 경우 pode2:pode3 min 199.24: 189.2 ~ 200.2 s, 0.5 s마다
+t | 참 중심 거리 | 로봇별: 기록 자세 · 상태 · 다리 · 그 시각 고른 상대
+ 189.50 | 12=1.48 13=0.94 23=0.83 | pode1 (1.85,0.47) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.34,0.67) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (1.01,0.08) MOVING nav_goal->(0.79,0.14) pick=-
+ 190.00 | 12=1.44 13=1.01 23=0.77 | pode1 (1.86,0.54) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.38,0.67) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.96,0.08) MOVING nav_goal->(0.79,0.14) pick=-
+ 190.50 | 12=1.40 13=1.09 23=0.71 | pode1 (1.86,0.59) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.42,0.66) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.91,0.07) MOVING nav_goal->(0.79,0.14) pick=-
+ 191.00 | 12=1.38 13=1.15 23=0.66 | pode1 (1.86,0.63) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.45,0.66) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.86,0.08) MOVING nav_goal->(0.79,0.14) pick=-
+ 191.50 | 12=1.38 13=1.19 23=0.63 | pode1 (1.86,0.70) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.45,0.66) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.79,0.14) pick=-
+ 192.00 | 12=1.34 13=1.21 23=0.59 | pode1 (1.85,0.77) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.47,0.65) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.79,0.14) pick=-
+ 192.50 | 12=1.29 13=1.21 23=0.55 | pode1 (1.83,0.80) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.53,0.61) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.79,0.14) pick=-
+ 193.00 | 12=1.25 13=1.21 23=0.51 | pode1 (1.81,0.83) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.54,0.60) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.12,0.24) pick=-
+ 193.50 | 12=1.23 13=1.20 23=0.51 | pode1 (1.81,0.83) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.54,0.60) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.12,0.24) pick=-
+ 194.00 | 12=1.20 13=1.18 23=0.48 | pode1 (1.81,0.83) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.54,0.60) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.12,0.24) pick=-
+ 194.50 | 12=1.18 13=1.17 23=0.45 | pode1 (1.70,0.89) IDLE - pick=- | pode2 (0.57,0.51) IDLE - pick=- | pode3 (0.82,0.10) IDLE nav_goal->(0.12,0.24) pick=-
+ 195.00 | 12=1.18 13=1.21 23=0.43 | pode1 (1.70,0.89) IDLE - pick=- | pode2 (0.56,0.51) IDLE - pick=- | pode3 (0.78,0.09) MOVING nav_goal->(0.12,0.24) pick=-
+ 195.50 | 12=1.18 13=1.25 23=0.41 | pode1 (1.70,0.89) IDLE - pick=- | pode2 (0.57,0.50) IDLE - pick=- | pode3 (0.71,0.09) MOVING nav_goal->(0.12,0.24) pick=-
+ 196.00 | 12=1.18 13=1.25 23=0.41 | pode1 (1.70,0.89) IDLE - pick=- | pode2 (0.57,0.50) IDLE - pick=- | pode3 (0.71,0.09) MOVING nav_goal->(0.12,0.24) pick=-
+ 196.50 | 12=1.17 13=1.23 23=0.41 | pode1 (1.70,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.57,0.50) IDLE nav_goal->(0.38,0.24) pick=- | pode3 (0.70,0.09) MOVING nav_goal->(0.12,0.24) pick=-
+ 197.00 | 12=1.13 13=1.19 23=0.31 | pode1 (1.63,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.57,0.47) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.68,0.12) MOVING nav_goal->(0.12,0.24) pick=-
+ 197.50 | 12=1.08 13=1.14 23=0.24 | pode1 (1.58,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.57,0.42) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.66,0.16) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 198.00 | 12=1.05 13=1.09 23=0.19 | pode1 (1.50,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.57,0.40) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.64,0.18) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 198.50 | 12=1.02 13=1.05 23=0.13 | pode1 (1.46,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.56,0.35) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.61,0.20) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 199.00 | 12=0.98 13=1.02 23=0.11 | pode1 (1.38,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.55,0.34) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.58,0.22) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 199.50 | 12=0.94 13=0.97 23=0.11 | pode1 (1.33,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.55,0.33) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.58,0.22) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 200.00 | 12=0.88 13=0.92 23=0.12 | pode1 (1.27,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.54,0.34) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.58,0.22) MOVING nav_goal->(0.12,0.24) pick=-
+
+## 접촉 pode2:pode3 198.7: 188.7 ~ 199.7 s, 0.5 s마다
+t | 참 중심 거리 | 로봇별: 기록 자세 · 상태 · 다리 · 그 시각 고른 상대
+ 189.00 | 12=1.52 13=0.88 23=0.90 | pode1 (1.84,0.44) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.28,0.67) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (1.05,0.09) MOVING nav_goal->(0.79,0.14) pick=-
+ 189.50 | 12=1.48 13=0.94 23=0.83 | pode1 (1.85,0.47) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.34,0.67) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (1.01,0.08) MOVING nav_goal->(0.79,0.14) pick=-
+ 190.00 | 12=1.44 13=1.01 23=0.77 | pode1 (1.86,0.54) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.38,0.67) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.96,0.08) MOVING nav_goal->(0.79,0.14) pick=-
+ 190.50 | 12=1.40 13=1.09 23=0.71 | pode1 (1.86,0.59) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.42,0.66) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.91,0.07) MOVING nav_goal->(0.79,0.14) pick=-
+ 191.00 | 12=1.38 13=1.15 23=0.66 | pode1 (1.86,0.63) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.45,0.66) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.86,0.08) MOVING nav_goal->(0.79,0.14) pick=-
+ 191.50 | 12=1.38 13=1.19 23=0.63 | pode1 (1.86,0.70) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.45,0.66) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.79,0.14) pick=-
+ 192.00 | 12=1.34 13=1.21 23=0.59 | pode1 (1.85,0.77) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.47,0.65) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.79,0.14) pick=-
+ 192.50 | 12=1.29 13=1.21 23=0.55 | pode1 (1.83,0.80) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.53,0.61) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.79,0.14) pick=-
+ 193.00 | 12=1.25 13=1.21 23=0.51 | pode1 (1.81,0.83) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.54,0.60) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.12,0.24) pick=-
+ 193.50 | 12=1.23 13=1.20 23=0.51 | pode1 (1.81,0.83) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.54,0.60) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.12,0.24) pick=-
+ 194.00 | 12=1.20 13=1.18 23=0.48 | pode1 (1.81,0.83) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.54,0.60) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.82,0.10) MOVING nav_goal->(0.12,0.24) pick=-
+ 194.50 | 12=1.18 13=1.17 23=0.45 | pode1 (1.70,0.89) IDLE - pick=- | pode2 (0.57,0.51) IDLE - pick=- | pode3 (0.82,0.10) IDLE nav_goal->(0.12,0.24) pick=-
+ 195.00 | 12=1.18 13=1.21 23=0.43 | pode1 (1.70,0.89) IDLE - pick=- | pode2 (0.56,0.51) IDLE - pick=- | pode3 (0.78,0.09) MOVING nav_goal->(0.12,0.24) pick=-
+ 195.50 | 12=1.18 13=1.25 23=0.41 | pode1 (1.70,0.89) IDLE - pick=- | pode2 (0.57,0.50) IDLE - pick=- | pode3 (0.71,0.09) MOVING nav_goal->(0.12,0.24) pick=-
+ 196.00 | 12=1.18 13=1.25 23=0.41 | pode1 (1.70,0.89) IDLE - pick=- | pode2 (0.57,0.50) IDLE - pick=- | pode3 (0.71,0.09) MOVING nav_goal->(0.12,0.24) pick=-
+ 196.50 | 12=1.17 13=1.23 23=0.41 | pode1 (1.70,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.57,0.50) IDLE nav_goal->(0.38,0.24) pick=- | pode3 (0.70,0.09) MOVING nav_goal->(0.12,0.24) pick=-
+ 197.00 | 12=1.13 13=1.19 23=0.31 | pode1 (1.63,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.57,0.47) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.68,0.12) MOVING nav_goal->(0.12,0.24) pick=-
+ 197.50 | 12=1.08 13=1.14 23=0.24 | pode1 (1.58,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.57,0.42) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.66,0.16) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 198.00 | 12=1.05 13=1.09 23=0.19 | pode1 (1.50,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.57,0.40) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.64,0.18) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 198.50 | 12=1.02 13=1.05 23=0.13 | pode1 (1.46,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.56,0.35) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.61,0.20) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 199.00 | 12=0.98 13=1.02 23=0.11 | pode1 (1.38,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.55,0.34) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.58,0.22) MOVING nav_goal->(0.12,0.24) pick=pode2
+ 199.50 | 12=0.94 13=0.97 23=0.11 | pode1 (1.33,0.89) MOVING follow_path->(0.66,0.88) pick=- | pode2 (0.55,0.33) MOVING nav_goal->(0.38,0.24) pick=- | pode3 (0.58,0.22) MOVING nav_goal->(0.12,0.24) pick=pode2
