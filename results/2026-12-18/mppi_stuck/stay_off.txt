@@ -1,0 +1,10 @@
+== box3_1: stays>3s 1 (9.8 s); passes 5, dwell>3s 3 (23.2 s); progress fails {'pode1': 0, 'pode2': 1, 'pode3': 1}
+  stay {'robot': 'pode2', 't0': 114.4, 't1': 124.2, 's': 9.8, 'x': 0.542, 'y': 0.236, 'yaw': -17, 'cmd_hz': 19.7}
+  passes pode1@162.2:0.5 pode1@232.2:2.3 pode2@39.5:5.2 pode2@112.6:13.0 pode2@209.3:5.0
+== box3_2: stays>3s 1 (7.7 s); passes 7, dwell>3s 1 (13.0 s); progress fails {'pode1': 1, 'pode2': 0, 'pode3': 0}
+  stay {'robot': 'pode1', 't0': 86.9, 't1': 94.6, 's': 7.7, 'x': 0.538, 'y': 0.238, 'yaw': -20, 'cmd_hz': 19.9}
+  passes pode1@82.5:13.0 pode1@164.8:0.2 pode2@32.0:1.4 pode2@109.0:2.1 pode2@115.0:2.5 pode2@259.0:0.1 pode2@260.7:1.5
+== box3_3: stays>3s 0 (0 s); passes 5, dwell>3s 2 (12.5 s); progress fails {'pode1': 0, 'pode2': 0, 'pode3': 0}
+  passes pode1@242.4:2.4 pode2@46.8:5.9 pode2@192.5:6.6 pode2@267.1:0.4 pode2@269.7:0.5
+== run1: stays>3s 0 (0 s); passes 4, dwell>3s 1 (3.9 s); progress fails {'pode1': 0, 'pode2': 0, 'pode3': 0}
+  passes pode1@233.8:2.9 pode2@40.1:3.9 pode2@114.7:2.3 pode2@186.3:1.6

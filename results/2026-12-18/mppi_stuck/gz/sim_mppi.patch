@@ -1,0 +1,85 @@
+diff -ru base/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py src/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py
+--- a/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py	2026-12-18 13:49:09.745905767 +0900
++++ b/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py	2026-12-18 13:49:31.329907303 +0900
+@@ -208,12 +208,14 @@
+ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
+                    max_speed: float | None = None, overrides: dict | None = None,
+                    fixed_line_check: bool = True, avoidance: Path | None = None,
+-                   auto_mppi: bool = True, goal_controller: str = "") -> Path:
++                   auto_mppi: bool = True, goal_controller: str = "", after: dict | None = None) -> Path:
+     """base(실물 Nav2 설정)에 시뮬 값을 덮어 out에 쓴다. base는 바꾸지 않는다.
+     덮는 것: FollowPathGoal(회피 파일), AMCL(amcl을 줄 때만, 비면 실물 블록 그대로), overrides, controller 충돌 검사(fixed_line_check가 거짓일 때만 고정 경로 셋을 끔), max_speed 속도 상한.
+     auto_mppi: 거짓이면 FollowPathMPPI를 목록에 저절로 더하지 않는다(10 Hz MPPI 단계 묶음).
+     goal_controller: 주면 nav_ctl_blocks.yaml의 같은 이름 블록을 controller_server에 더하고 controller_plugins 끝에 붙인다
+       (실물 키트 make_params.py --nav-ctl과 같다). vx_max는 max_speed(None이면 블록 값). 없는 이름이거나 이미 있으면 멈춘다.
++    after: 블록을 모두 더한 뒤 맨 끝에 깊이 덮는다(실물 NAV_PROGRESS_S · MPPI_REGEN, results/2026-12-18/mppi_stuck).
++      controller_server의 progress_checker와 이미 있는 controller 블록만 받는다(없는 블록 이름은 멈춘다).
+     """
+     data = yaml.safe_load(base.read_text(encoding="utf-8"))
+     if GOAL_CONTROLLER not in data["controller_server"]["ros__parameters"] and avoidance:
+@@ -272,6 +274,14 @@
+                 own = float(rl.get("max_linear_vel", 0.0))
+                 top = min(own, float(max_speed)) if own > 0 else float(max_speed)
+                 controllers[name] = {**rl, "max_linear_vel": top}
++    if after:
++        if set(after) != {"controller_server"} or set(after["controller_server"]) != {"ros__parameters"}:
++            raise ValueError(f"after may only touch controller_server.ros__parameters: {sorted(after)}")
++        missing = [name for name in after["controller_server"]["ros__parameters"]
++                   if name != "progress_checker" and not isinstance(controllers.get(name), dict)]
++        if missing:
++            raise ValueError(f"after names controller blocks that are not there: {', '.join(missing)}")
++        merge(data, copy.deepcopy(after))
+     out.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+     return out
+ 
+@@ -317,7 +327,7 @@
+           rpp_center: bool = False, plan_keep_timed: bool = False, keepout_escape: bool = False,
+           fsm_extra: dict | None = None,
+           amcl_offset: tuple[float, float, float] | None = None,
+-          sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "") -> list:
++          sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "", nav_after: dict | None = None) -> list:
+     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
+     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
+     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
+@@ -377,7 +387,7 @@
+                     max_speed=nav_max_speed, overrides=nav_overrides,
+                     fixed_line_check=fixed_line_check,
+                     avoidance=avoidance_file(avoidance_package), auto_mppi=auto_mppi,
+-                    goal_controller=goal_controller)),
++                    goal_controller=goal_controller, after=nav_after)),
+             }.items()),
+     ]
+     if fsm:
+diff -ru base/sim/fleet_gz_sim/launch/gz.launch.py src/sim/fleet_gz_sim/launch/gz.launch.py
+--- a/sim/fleet_gz_sim/launch/gz.launch.py	2026-12-18 13:49:09.745905767 +0900
++++ b/sim/fleet_gz_sim/launch/gz.launch.py	2026-12-18 13:49:31.329907303 +0900
+@@ -53,6 +53,8 @@
+     "plan_keep_timed": ("false", "true면 길 유지의 시간 조건을 켠다(실물 KEEP_TIMED). 운반 로봇만"),
+     "keepout_escape": ("false", "실물 KEEPOUT_ESCAPE. 운반 로봇만"),
+     "rpp_center": ("false", "실물 RPP_CENTER. 운반 로봇만"),
++    "transport_nav_after": ("", "운반 로봇만 controller 블록을 더한 뒤 덮을 yaml(실물 NAV_PROGRESS_S · MPPI_REGEN,"
++                                " results/2026-12-18/mppi_stuck/gz/nav_after.py가 만든다). 비면 없음"),
+     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
+     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
+                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
+@@ -438,6 +440,10 @@
+     timed = flag(value("plan_keep_timed"), "plan_keep_timed")
+     center = flag(value("rpp_center"), "rpp_center")
+     escape = flag(value("keepout_escape"), "keepout_escape")
++    after_path = value("transport_nav_after").strip()
++    nav_after = yaml.safe_load(Path(after_path).read_text(encoding="utf-8")) if after_path else None
++    if after_path and not isinstance(nav_after, dict):
++        raise ValueError(f"transport_nav_after must be a yaml mapping: {after_path}")
+     if timed and not keep:
+         raise ValueError("plan_keep_timed needs plan_keep")
+     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
+@@ -502,7 +508,8 @@
+                                       plan_keep_timed=timed and robot not in cleaner_names,
+                                       keepout_escape=escape and robot not in cleaner_names,
+                                       amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl,
+-                                      goal_controller="" if robot in plain_goal else goal_controller)
++                                      goal_controller="" if robot in plain_goal else goal_controller,
++                                      nav_after=None if robot in cleaner_names else nav_after)
+     if value("rviz") == "fleet":
+         actions += fleet_rviz(robots, layout)
+     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
