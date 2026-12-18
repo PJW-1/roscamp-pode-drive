@@ -39,6 +39,7 @@ from fleet_launcher_core import (  # noqa: E402
     save_settings,
     shell_command,
     status_from,
+    status_on_read_failure,
 )
 from fleet_launcher_sys import Probe, observe, prechecks  # noqa: E402
 
@@ -61,6 +62,7 @@ class App:
         self.deadline: float | None = None
         self.busy = False          # 검사 · 시작 · 정지 중에는 읽은 상태로 화면을 덮지 않는다
         self.polling = False
+        self.read_failures = 0
         self.gen = 0               # 시작 · 정지 때마다 올림. 그 전에 시작한 상태 읽기는 버림
         self.events: queue.Queue = queue.Queue()
 
@@ -192,15 +194,21 @@ class App:
                 kind, result = self.events.get_nowait()
             except queue.Empty:
                 break
-            getattr(self, f"_on_{kind}")(result)
+            try:
+                getattr(self, f"_on_{kind}")(result)
+            except Exception as e:   # 처리 하나가 실패해도 이벤트 처리는 멈추지 않는다
+                self.message.set(f"창 처리 중 오류: {e}")
         self.root.after(100, self._drain)
 
     def _on_observed(self, result) -> None:
         self.polling = False
         if isinstance(result, Exception):
             if not self.busy:
+                self.read_failures += 1
+                self._set_status(status_on_read_failure(self.status, self.read_failures))
                 self.message.set(f"상태를 읽지 못했습니다({result})")
             return
+        self.read_failures = 0
         gen, result = result
         if self.busy or gen != self.gen:
             return
@@ -226,9 +234,14 @@ class App:
             self.message.set("\n".join(blockers + notes))
             self._set_status(Status.OFF)
             return
-        save_settings(self.settings_path, choice)
         self.deadline = time.monotonic() + START_TIMEOUT_S
-        self.message.set("\n".join(["띄웠습니다. 로그: tmux attach -t iponic-fleet", *notes]))
+        saved = ""
+        try:
+            save_settings(self.settings_path, choice)
+        except OSError as e:
+            saved = f"고른 값을 저장하지 못했습니다({e})"
+        self.message.set("\n".join(x for x in ["띄웠습니다. 로그: tmux attach -t iponic-fleet",
+                                                *notes, saved] if x))
         self._set_status(Status.STARTING)
         self._poll_now()
 

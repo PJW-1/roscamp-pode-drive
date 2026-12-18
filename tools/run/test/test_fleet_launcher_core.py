@@ -9,6 +9,7 @@ import pytest
 from fleet_launcher_core import (
     ALWAYS_NODES,
     MOCK_ACTIONS,
+    READ_FAIL_LIMIT,
     Choice,
     Observation,
     Proc,
@@ -31,6 +32,7 @@ from fleet_launcher_core import (
     save_settings,
     shell_command,
     status_from,
+    status_on_read_failure,
 )
 
 
@@ -50,7 +52,8 @@ def test_check_server_ok_and_trimmed():
 
 @pytest.mark.parametrize("bad", ["", "   ", "localhost:11811", "256.1.1.1:11811", "1.2.3:11811",
                                  "1.2.3.4", "1.2.3.4:0", "1.2.3.4:70000", "1.2.3.4:x",
-                                 "1.2.3.4:11811,1.2.3.5:11811", "1.2.3.4:11811;1.2.3.5:11811"])
+                                 "1.2.3.4:11811,1.2.3.5:11811", "1.2.3.4:11811;1.2.3.5:11811",
+                                 "1.2.3.4:１１８１１", "1.2.3.4:²", "１.2.3.4:11811", "1.2.3.4:123456"])
 def test_check_server_rejects(bad):
     value, err = check_server(bad)
     assert value is None and err
@@ -287,3 +290,14 @@ def test_network_texts_have_no_internal_names():
     _, real_notes = network_verdict(BRIDGE, svc(), ALL_REAL)
     for t in blockers + notes + real_notes + choice_notes(ALL_REAL):
         assert "fleet" not in t and "estop" not in t and "_action" not in t
+
+
+@pytest.mark.parametrize("current", [Status.ON, Status.STARTING])
+def test_read_failures_turn_running_into_fault(current):
+    assert status_on_read_failure(current, READ_FAIL_LIMIT - 1) is current
+    assert status_on_read_failure(current, READ_FAIL_LIMIT) is Status.FAULT
+
+
+@pytest.mark.parametrize("current", [Status.OFF, Status.FAULT, Status.STOPPING])
+def test_read_failures_leave_other_states(current):
+    assert status_on_read_failure(current, READ_FAIL_LIMIT + 5) is current

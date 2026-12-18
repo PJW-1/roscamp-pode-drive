@@ -20,6 +20,7 @@ ESTOP_PORT = 8100
 NET_TIMEOUT_S = 15
 START_TIMEOUT_S = 30
 POLL_S = 2
+READ_FAIL_LIMIT = 3   # 상태 읽기가 이만큼 이어 실패하면 켜짐 · 켜는 중을 이상으로
 SETTINGS_REL = ".config/iponic/fleet_launcher.json"   # 홈 기준
 
 PODE_FAKES = "pode1 pode2 pode3"
@@ -54,7 +55,9 @@ def check_server(text: str) -> tuple[str | None, str | None]:
         return None, "디스커버리 서버 주소는 하나만 넣습니다"
     bad = (None, "디스커버리 서버 주소는 IP:포트 모양이어야 합니다")
     host, sep, port = value.rpartition(":")
-    if not sep or not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", host) or not port.isdigit():
+    # [0-9]만: 전각 · 위 첨자 숫자(\d · isdigit은 참)를 받지 않는다
+    ip = r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}"
+    if not sep or not re.fullmatch(ip, host) or not re.fullmatch(r"[0-9]{1,5}", port):
         return bad
     try:
         ipaddress.IPv4Address(host)
@@ -217,6 +220,13 @@ def status_from(obs: Observation, start_deadline: float | None, now: float) -> S
     if start_deadline is not None and now < start_deadline:
         return Status.STARTING
     return Status.FAULT
+
+
+def status_on_read_failure(current: Status, failures: int) -> Status:
+    """상태 읽기가 failures번 이어 실패했을 때. 녹색인데 실제로는 모르는 채로 두지 않는다."""
+    if failures >= READ_FAIL_LIMIT and current in (Status.ON, Status.STARTING):
+        return Status.FAULT
+    return current
 
 
 def button_for(status: Status) -> tuple[str, bool]:
