@@ -52,10 +52,13 @@ while kill -0 $lau 2>/dev/null; do
     setsid python3 "$HERE/monitor_laps.py" --ros-args -r __node:=scenario_monitor -p use_sim_time:=true -p map_file:=v7 \
       -p scenario_file:="$HERE/gz_v7_6.yaml" -p params_file:="$OUT/fleet_params.yaml" -p result_dir:="$OUT" > monitor.log 2>&1 7>&- 6>&- & mon=$!
     echo "monitor $mon" >> pids.txt; echo "fleet started at $((now - t0)) s"
-    # 로봇마다 실제로 뜬 진행 검사 · MPPI 잡음 값(유효 판 조건, plan.md 3절)
-    ( for r in pode1 pode2 pode3; do for k in progress_checker.plugin progress_checker.movement_time_allowance \
+    # 로봇마다 실제로 뜬 진행 검사 · MPPI 잡음 값(유효 판 조건, plan.md 3절). 관제가 뜨자마자 물으면 노드가 아직 없을 수 있어
+    # (p_1 pode1 "Node not found") 20 s 기다린 뒤 묻고, 못 찾으면 3 s 간격으로 세 번까지 다시 묻는다
+    ( sleep 20; for r in pode1 pode2 pode3; do for k in progress_checker.plugin progress_checker.movement_time_allowance \
         progress_checker.required_movement_angle FollowPathMPPI_G_settle_A3_e_f_g.regenerate_noises; do
-        echo "$r $k $(timeout 20 ros2 param get /$r/controller_server $k 2>&1 | tr '\n' ' ')"; done; done > live_params.txt 7>&- 6>&- ) &
+        for try in 1 2 3 4; do got=$(timeout 20 ros2 param get /$r/controller_server $k 2>&1 | tr '\n' ' ')
+          [[ -z $got || $got == *"Node not found"* ]] || break; sleep 3; done
+        echo "$r $k $got"; done; done > live_params.txt 7>&- 6>&- ) &
   fi
   [ "$avail" -lt 1800 ] && { end="MEMSTOP $avail MB"; break; }
   [ $((now - t0)) -ge 2400 ] && { end="2400 s limit"; break; }

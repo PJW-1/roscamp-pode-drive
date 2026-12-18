@@ -24,9 +24,13 @@ PY
 for k in 1 2 3; do
   for again in "" b c; do
     name=${SET}_$k$again
-    bash "$HERE/run.sh" "$name" "$k" "$SET" || { echo "$name: run.sh failed"; exit 1; }
-    for tool in items waste; do python3 "$HERE/$tool.py" "$ROOT/$name" > "$ROOT/$name/$tool.txt" 2>&1 || { echo "$tool failed:"; tail -3 "$ROOT/$name/$tool.txt"; }; done
-    (cd "$ROOT/$name" && python3 "$HERE/../tools/stay.py" "$ROOT/$name" > stay.txt 2>&1) || echo "stay.py failed"
+    if [ -e "$ROOT/$name/verdict.json" ] && [ -e "$ROOT/$name/stay.json" ]; then
+      echo "$name: already judged, not run again"  # 셸이 멈춘 뒤 다시 시작한 묶음(12-18 p_1)
+    else
+      bash "$HERE/run.sh" "$name" "$k" "$SET" || { echo "$name: run.sh failed"; exit 1; }
+      for tool in items waste; do python3 "$HERE/$tool.py" "$ROOT/$name" > "$ROOT/$name/$tool.txt" 2>&1 || { echo "$tool failed:"; tail -3 "$ROOT/$name/$tool.txt"; }; done
+      (cd "$ROOT/$name" && python3 "$HERE/../tools/stay.py" "$ROOT/$name" > stay.txt 2>&1) || echo "stay.py failed"
+    fi
     said=$(verdict "$name"); echo "== $name $said $(date +%T)"
     [ "$said" = stop ] && { echo "same failure twice: stopped"; exit 0; }
     [ "$said" = ok ] && break

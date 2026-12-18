@@ -14,7 +14,8 @@ MOVE_M, TURN_RAD, MIN_S = 0.02, math.radians(10), 3.0
 CARRIERS = ["pode1", "pode2"]
 def adiff(a, b): return abs((a - b + math.pi) % (2 * math.pi) - math.pi)
 def load(folder):
-    reader = rb.SequentialCompressionReader()
+    # 압축 안 된 bag(녹화기가 끝맺지 못해 reindex로 메타데이터만 다시 만든 판)은 압축 읽개가 받지 않는다
+    reader = rb.SequentialCompressionReader() if "compression_mode: FILE" in (folder / "bag/metadata.yaml").read_text() else rb.SequentialReader()
     reader.open(rb.StorageOptions(uri=str(folder / "bag"), storage_id="mcap"), rb.ConverterOptions("", ""))
     want = [t for t in reader.get_all_topics_and_types() if t.name.endswith(("/sim/truth", "/cmd_vel"))]
     types = {t.name: get_message(t.type) for t in want}
