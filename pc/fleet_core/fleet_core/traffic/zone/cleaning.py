@@ -671,6 +671,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
 
     def _clean_free_line(self, m, job, k: int, note: str):
         """줄 k 뒤의 빈 줄 하나를 먼저 보낼 다리. 없으면 None."""
+        if self.params.clean_rejoin_check and job.avoid_cut_due:
+            return None  # 새로 기억한 구간은 다음 차례에 _avoid_cut이 큐에 반영한 뒤 고른다
         for j in job.queue[1:]:
             if self._rejoin_retry(m, job, j):
                 return None  # 새로 기억한 구간은 다음 차례에 _avoid_cut이 큐에 반영한 뒤 고른다
