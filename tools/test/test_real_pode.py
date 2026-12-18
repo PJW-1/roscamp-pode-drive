@@ -1896,6 +1896,87 @@ def test_no_motion_start_refuses_localization_switches(tmp_path, extra):
     assert run.returncode == 2 and argv == []
 
 
+# ---- MPPI 갇힘(results/2026-12-18/mppi_stuck): NAV_PROGRESS_S -> --progress-s, MPPI_REGEN=1 -> --mppi-regen ----
+def test_progress_s_changes_only_the_progress_checker(tmp_path):
+    m = _make_params()
+    base, _ = m.write_params(0.12, tmp_path / "a", nav_ctl="a3g")
+    for same in (None, ""):
+        out, _ = m.write_params(0.12, tmp_path / "b", nav_ctl="a3g", progress_s=same)
+        assert out.read_bytes() == base.read_bytes()
+    out, _ = m.write_params(0.12, tmp_path / "c", nav_ctl="a3g", progress_s="3")
+    want, got = (yaml.safe_load(p.read_text("utf-8")) for p in (base, out))
+    want["controller_server"]["ros__parameters"]["progress_checker"] = {
+        "plugin": "nav2_controller::PoseProgressChecker", "required_movement_radius": 0.05,
+        "movement_time_allowance": 3.0, "required_movement_angle": 0.5}
+    assert got == want
+
+
+@pytest.mark.parametrize("value", ["0", "1.9", "10.5", "-3", "nan", "x", "3,4"])
+def test_progress_s_refuses_values_outside_the_range(tmp_path, value):
+    with pytest.raises(ValueError, match="progress time"):
+        _make_params().write_params(0.12, tmp_path / "p", progress_s=value)
+    assert not (tmp_path / "p").exists()
+
+
+def test_progress_s_refuses_a_checker_that_is_not_the_plain_one():
+    m = _make_params()
+    text = (ROOT / "pode/pode_nav_config/params/nav2_params.yaml").read_text("utf-8")
+    once = m.with_progress(text, 3.0)
+    with pytest.raises(RuntimeError, match="progress_checker"):
+        m.with_progress(once, 4.0)
+
+
+def test_mppi_regen_turns_on_every_mppi_block_and_nothing_else(tmp_path):
+    m = _make_params()
+    base, _ = m.write_params(0.12, tmp_path / "a", nav_ctl="a3g")
+    out, _ = m.write_params(0.12, tmp_path / "b", nav_ctl="a3g", mppi_regen=True)
+    want, got = (yaml.safe_load(p.read_text("utf-8")) for p in (base, out))
+    ctl = want["controller_server"]["ros__parameters"]
+    names = [n for n, b in ctl.items() if isinstance(b, dict) and "regenerate_noises" in b]
+    assert "FollowPathMPPI_G_settle_A3_e_f_g" in names and len(names) == 2
+    for n in names:
+        assert ctl[n]["regenerate_noises"] is False
+        ctl[n]["regenerate_noises"] = True
+    assert got == want
+
+
+def test_mppi_regen_refuses_params_without_an_mppi_block():
+    m = _make_params()
+    text = "controller_server:\n  ros__parameters:\n    FollowPath:\n      plugin: x\n"
+    with pytest.raises(ValueError, match="mppi-regen"):
+        m.with_mppi_regen(text)
+
+
+def test_start_passes_the_mppi_stuck_switches_to_make_params(tmp_path):
+    kit_print = "import sys; print('params', ' '.join(sys.argv[1:]))\n"
+    run, args = _start_args(tmp_path, {"NAV_PROGRESS_S": "3", "MPPI_REGEN": "1"}, make_params=kit_print)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "--progress-s 3" in run.stdout and "--mppi-regen" in run.stdout
+    assert "nav progress check: 3 s" in run.stdout and "mppi regenerate_noises on" in run.stdout
+
+
+def test_start_without_the_mppi_stuck_switches_keeps_the_file_values(tmp_path):
+    kit_print = "import sys; print('params', ' '.join(sys.argv[1:]))\n"
+    run, args = _start_args(tmp_path, {"NAV_PROGRESS_S": "", "MPPI_REGEN": "0"}, make_params=kit_print)
+    assert run.returncode == 0
+    assert "--progress-s" not in run.stdout and "--mppi-regen" not in run.stdout
+
+
+@pytest.mark.parametrize("extra", [{"NAV_PROGRESS_S": "3"}, {"MPPI_REGEN": "1"}, {"MPPI_REGEN": "yes"}])
+def test_start_refuses_the_mppi_stuck_switches_on_the_cleaner_or_bad(tmp_path, extra):
+    bad = extra.get("MPPI_REGEN") == "yes"
+    run, args = _start_args(tmp_path, {**extra, **({} if bad else {"CLEANER": "1"})})
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert ("bad MPPI_REGEN" if bad else "transport robots only") in run.stdout
+    assert args is None
+
+
+@pytest.mark.parametrize("extra", [{"NAV_PROGRESS_S": "3"}, {"MPPI_REGEN": "1"}])
+def test_no_motion_start_refuses_the_mppi_stuck_switches(tmp_path, extra):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", **extra)
+    assert run.returncode == 2 and argv == []
+
+
 # ---- 바퀴 + 자이로 EKF: EKF=1 -> ekf:=true (기본 끔). launch 연결은 test_real_pode_ekf.py ----
 def _ekf_prefix(tmp_path, imu="without software reset", skip=""):
     prefix = tmp_path / "ekf_prefix"

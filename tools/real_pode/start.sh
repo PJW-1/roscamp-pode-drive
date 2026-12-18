@@ -43,6 +43,9 @@
 # 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # AMCL 바퀴 믿음 값은 AMCL_ALPHA=0.05 start.sh ...  (alpha1 ~ 4를 그 값으로, 0.05 ~ 0.4. 비우면 파일 값. 청소 로봇도 받는다)
+# Nav2 진행 검사 줄이기는 NAV_PROGRESS_S=3 start.sh ...  (2 ~ 10 s, 비우면 파일 값 10 s. 제자리 회전도 진행으로 친다(PoseProgressChecker).
+#   운반 로봇만. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다. results/2026-12-18/mppi_stuck)
+# MPPI 잡음 매 주기 새로 뽑기는 MPPI_REGEN=1 start.sh ...  (regenerate_noises: true, 기본 끔. 운반 로봇만. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # 바퀴 + 자이로 EKF는 NO_JSP=1 EKF=1 start.sh ...  (기본 끔. odom과 odom → base_footprint를 EKF가 내고, 바퀴 것은 odom_wheel로 비킨다.
 #   robot_localization · pode_gyro_fix · 고친 pinky_imu_bno055가 깔려 있어야. results/2026-12-17/loc_ekf_amcl/README.md)
 # 스캔 번짐 펴기는 SCAN_DESKEW=1 start.sh ...  (기본 끔. 라이다는 scan_raw로 비키고, 바퀴 TF로 편 스캔이 scan으로 나온다. 청소 로봇도 받는다)
@@ -67,10 +70,10 @@ if [ -n "$nomo" ]; then
   [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${RL_SCAN_MASK:-}" ] ||
     { echo "NO_MOTION=1 does not take RL_SCAN_MASK (no Nav2, no wheels)"; exit 2; }
-  [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}" ] ||
-    { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA (no Nav2, no wheels)"; exit 2; }
+  [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}${NAV_PROGRESS_S:-}" ] ||
+    { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA/NAV_PROGRESS_S (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EKF SCAN_DESKEW VISION_LINK; do
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EKF SCAN_DESKEW VISION_LINK MPPI_REGEN; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -316,6 +319,17 @@ if [ -n "$infl" ]; then
 fi
 # AMCL_ALPHA는 AMCL alpha1 ~ 4다. 비면 파일 값 그대로. 범위는 make_params.py가 본다
 [ -z "${AMCL_ALPHA:-}" ] || nav+=(--amcl-alpha "$AMCL_ALPHA")
+# NAV_PROGRESS_S(진행 검사 초) · MPPI_REGEN=1(MPPI 잡음 매 주기)은 운반 로봇만 받는다. 범위는 make_params.py가 본다
+if [ -n "${NAV_PROGRESS_S:-}" ]; then
+  [ -z "$wall" ] || { echo "NAV_PROGRESS_S does not take CLEANER=1 (transport robots only)"; exit 2; }
+  nav+=(--progress-s "$NAV_PROGRESS_S")
+fi
+case ${MPPI_REGEN:-} in
+  ''|0) ;;
+  1) [ -z "$wall" ] || { echo "MPPI_REGEN=1 does not take CLEANER=1 (transport robots only)"; exit 2; }
+     nav+=(--mppi-regen) ;;
+  *) echo "bad MPPI_REGEN: use 1 or 0 (or unset)"; exit 2 ;;
+esac
 mkdir -p logs || exit 1
 # 동시에 두 번 시작하지 않게 잠근다(pid 파일이 써질 때까지 쥔다)
 exec 9> logs/start.lock || exit 1
@@ -468,6 +482,8 @@ else
   [ -z "$nojs" ] || echo "bringup joint_states moved to an unused name (no empty tf)"
   [ -z "$lean" ] || echo "cpu lean on:$lean"
   [ -z "${AMCL_ALPHA:-}" ] || echo "amcl alpha1 ~ 4: $AMCL_ALPHA"
+  [ -z "${NAV_PROGRESS_S:-}" ] || echo "nav progress check: $NAV_PROGRESS_S s, turning in place counts as progress"
+  [ "${MPPI_REGEN:-}" != 1 ] || echo "mppi regenerate_noises on: new noise every control cycle"
   [ -z "$ekf" ] || echo "ekf on: odom comes from the wheels + gyro EKF (wheel odometry is on odom_wheel)"
   [ "$navctl" != tb ] || echo "nav ctl tb: FollowPathMPPI_G_settle_A3_e_f_g is loaded too; switch back with the controller selector topic"
 fi
