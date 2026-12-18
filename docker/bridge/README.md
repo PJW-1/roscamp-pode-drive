@@ -17,7 +17,7 @@
 - `docker --version` · `docker compose version`이 나오고, `groups`에 docker가 있어야 합니다(없으면 `sudo usermod -aG docker $USER` 뒤 다시 로그인).
 - DB 컨테이너(`design/db/compose.yaml`), `bash tools/db/setup_db_secrets.sh`(처음 한 번), 그리고 `~/.bashrc`에 `export IPONIC_DB_DSN=service=ifp_test`와 개인 도메인 `export IPONIC_MY_DOMAIN=<번호>`.
 - 내 노드를 띄울 호스트에는 ROS Jazzy와 **이미지와 같은 커밋으로 빌드한 `fleet_interfaces`**가 필요합니다. 켤 때 나오는 알림 줄의 contract 판 · 커밋과 `grep ^version $(ros2 pkg prefix fleet_interfaces)/share/fleet_interfaces/contract.yaml`을 비교하세요. 판이 다르면 서비스는 보이는데 답이 없을 수 있습니다.
-- 처음 빌드는 (Task 6에서 잼), 이미지 크기는 (Task 6에서 잼). 그 뒤 소스만 바뀌면 소스 층만 다시 빌드합니다. `git pull` 뒤에는 `up`만 치면 됩니다.
+- 처음 빌드는 약 2분(12-18 실측 107초, 바탕 이미지 `ros:jazzy-ros-base` 받기 포함, 망 속도에 따라 다름), 이미지 크기는 디스크 약 1.6GB(압축 360MB). 그 뒤 소스만 바뀌면 소스 층만 다시 빌드합니다(바뀐 것이 없으면 `up -d`가 1초 남짓). `git pull` 뒤에는 `up`만 치면 됩니다.
 - `tools/net/net_ds.sh`의 실물 서버 주소가 바뀌면 이미지에 든 사본이 낡으므로 다시 빌드해야 합니다(`up`이 빌드를 먼저 하므로 `up`을 다시 치면 됩니다).
 
 ## 환경 변수
