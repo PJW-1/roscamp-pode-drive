@@ -5,6 +5,7 @@ export const PROGRESS_STEPS = ["접수됨", "준비 중", "출고 중", "출고 
 
 // 상태 말 → 진행 칸(1~4). 표에 없으면 null
 export function progressIndex(statusText) {
+  if (statusText === "RL 상품 준비 중") return 3;  // 일반 상품은 출고됨, RL 상품만 남음: "출고 중" 자리
   const i = PROGRESS_STEPS.indexOf(statusText);
   return i < 0 ? null : i + 1;
 }

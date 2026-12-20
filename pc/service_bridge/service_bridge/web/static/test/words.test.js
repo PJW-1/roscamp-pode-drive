@@ -8,7 +8,8 @@ import {
 } from "../common/words.js";
 import * as words from "../common/words.js";
 
-test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null); });
+test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null);
+  eq(progressIndex("RL 상품 준비 중"), 3); });
 test("words: 관리자 칸 나누기", () => {
   eq(["FILLING_PAUSE","HELD","RECEIVED","ASSIGNED","FILLING","TRANSPORTING","SHIPPED","PARTIAL","CANCELLED"].map(adminColumn),
      ["action","action","received","progress","progress","progress","done","done","done"]);
