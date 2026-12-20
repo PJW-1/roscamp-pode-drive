@@ -455,7 +455,7 @@ setup; LOC_TRUST=yes run stop > /dev/null 2>&1; rc=$?
 check "LOC_TRUST가 틀려도 stop은 세 대에 닿는다(rc $rc, stop.sh $(called)대)" "$([ $rc = 0 ] && [ "$(called)" = 3 ] && echo 0 || echo 1)"
 
 repo_yaml=$(readlink -f "$here/../../..")/pc/fleet_core/fleet_core/data/fleet_params.yaml
-# 44~51. 주행 스위치(NAV_CTL · NAV_PLANNER · LOCAL_INFLATION): 운반 로봇 start.sh에만 붙고, 청소 로봇은 CLEANER_NAV=1일 때만
+# 44~51. 주행 스위치(NAV_CTL · NAV_PLANNER · LOCAL_INFLATION): 운반 로봇 start.sh에만 붙고, 청소 로봇은 CLEANER_NAV=1일 때만(NAV_PLANNER는 그때도 안 붙음)
 nav() { local h out=; for h in "${H[@]}"; do out+="$(cat "$root/$h/nav2fleet_real/logs/nav" 2>/dev/null || echo none)|"; done; echo "$out"; }
 setup; run start t44 > "$root/out" 2>&1; rc=$?
 check "주행 스위치가 없으면 로봇에 넘기지 않는다(rc $rc, $(nav))" \
@@ -477,6 +477,12 @@ check "CLEANER_NAV=1이어도 계획기(NAV_PLANNER)는 운반 로봇에만 넘�
      && grep -q '청소 로봇 pode2 같이 받음(CLEANER_NAV=1, NAV_PLANNER는 빼고)' "$root/out" \
      && ! grep -q 'pode2 시작 (.*NAV_PLANNER' "$root/out" && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
+# 청소 로봇이 pode3이고 세 대를 동시에 켜도 같다. 청소 로봇의 start.sh가 NAV_PLANNER를 몰라도 사전 확인에 걸리지 않는다
+setup; sed -i 's/NAV_PLANNER/NAV_X/g' "$root/robot-c/nav2fleet_real/start.sh"
+PARALLEL=1 CLEANER=pode3 CLEANER_NAV=1 NAV_CTL=a3g NAV_PLANNER=smac2d run start t46c > "$root/out" 2>&1; rc=$?
+check "청소 로봇 pode3 · PARALLEL=1: 계획기는 운반 로봇에만 넘긴다(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g smac2d unset|a3g smac2d unset|a3g unset unset|" ] && echo 0 || echo 1)"
+CLEANER=pode3 run stop > /dev/null 2>&1
 setup; CLEANER=pode3 NAV_CTL=a3h1 run start t47 > "$root/out" 2>&1; rc=$?
 check "CLEANER=pode3이면 pode3이 빠진다(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "a3h1 unset unset|a3h1 unset unset|unset unset unset|" ] && echo 0 || echo 1)"
