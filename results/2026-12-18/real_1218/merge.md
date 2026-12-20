@@ -29,6 +29,7 @@
 | 커밋 | 무엇 | 까닭 |
 |---|---|---|
 | `0710df6fa` | `clean_fixes/pending_silence_fix.patch`를 넣음. `CLEAN_CLOSE_ON_POSE`를 켰을 때 운반 로봇 자세가 4 s 넘게 끊겼다가 더 가까이 오면 그 첫 자세에서 다가옴으로 본다 | 끔보다 느슨해진 곳을 되돌린다(사용자 결정, 실물 판 전에 넣음). 함께 든 시험은 고치기 전 실패, 고친 뒤 통과 |
+| `b0041defd` · `d69e549d4`(시험 · 문구) | Smac 2D 벌점(`make_params.py`의 `cost_travel_multiplier`)을 2.0 → 4.0으로, `real_1217.conf`에 `NAV_PLANNER=smac2d`, `robots.sh`가 `NAV_PLANNER`를 청소 로봇에 붙이지 않게 함 | 2.3절(사용자 결정 2026-12-20) |
 
 ### 2.2 사용자 결정(2026-12-18)
 
@@ -36,6 +37,14 @@
 - `tools/net/net_ds.sh`는 팀 파일이라 이 가지에서 고치지 않는다. 통합 시험 때 팀원은 `FLEET_DS="192.168.2.252:11811"`로 넘긴다(안내함). 파일은 통합 시험 뒤 팀과 PR로 바꾼다.
 
 새로 켠 넷의 판정에 남은 것: R2(관제 한 번 1.5 s 아래)는 글자 그대로는 불합격이다. 옛 코드인 끔 칸 하나가 5.72 s였고 새 코드 칸은 모두 통과해서, 온 가지에서 판 뒤에 새 코드 칸만 보는 것으로 읽고 켰다(`clean_fixes/README.md` 4.0). 이 트리는 push된 그대로 켠 채로 둔다.
+
+### 2.3 사용자 결정(2026-12-20)
+
+- **Smac 2D(벌점 4)를 켠다.** 운반 로봇의 전역 계획기를 NavFn에서 Smac 2D로 바꾼다. 근거는 12-17 Gazebo 주문 판 합격이다(`origin/exp/planner-order-2026-12-17`의 `results/2026-12-17/planner/README.md` 6절, 유효 3판: 접촉 0 · 격리 0 · 주문 6/6, 주문 시간 112.3 s로 NavFn 115.3 s의 0.97배).
+  - 값: 키트가 만드는 `GridBased` 블록을 그 판의 `gz/out/smac4.yaml`과 견줬다. 벌점을 4.0으로 바꾼 뒤 모든 값이 같다(바꾸기 전에는 벌점만 달랐다).
+  - 그 판의 문서는 합격을 적으면서도 NavFn 유지를 제안했다: 시간 차이 3 s는 판 사이 흔들림 안이고, 가장 가까웠던 거리는 네 줄 모두 NavFn보다 짧았다(운반 로봇 - 상자 2.2 → 1.5 cm, 로봇 - 진열대 · 벽 1.5 → 0.8 cm, 로봇 - 로봇 1.1 → 0.7 cm, 청소 로봇 - 상자 0.7 → 0.2 cm).
+  - **청소 로봇은 NavFn 그대로다.** 전에는 `CLEANER_NAV=1`(이 프로필의 켬)이면 `robots.sh`가 `NAV_PLANNER`를 청소 로봇에도 붙였다. 지시가 운반 로봇만이라 `robots.sh`를 고쳤다. 12-17 판은 세 대 모두 Smac 2D였으므로, 운반만 Smac 2D인 조합은 시뮬로 돌린 적이 없다. 새 판은 돌리지 않았다(지시).
+- **접은 것:** 키퍼 가까운 막힘(`KEEP_NEAR_M`) · 가장자리 청소(`CLEAN_EDGE_*` · `CLEAN_CORNER_R`) · EKF(`EKF`). 셋 다 이 프로필에서 이미 꺼져 있어 값은 바꾸지 않았다.
 
 ## 3. `real_1217.conf`의 켬 · 끔
 
@@ -46,7 +55,7 @@
 | `CLEAN_NO_PREWAIT` | **켬** | 관제 | 홀에서는 청소 줄을 미리 막지 않는다. 이번에 켬(yield-stall) |
 | `CLEAN_YIELD_FAST` | **켬** | 관제 | 비킬 자리는 고른 하나만 다듬는다(0.3 s 상한). 이번에 켬(yield-stall) |
 | `AMCL_REFRESH` | **1** | 모든 로봇 | 서 있는 동안 2 s마다 AMCL을 다시 맞춘다. 이번에 켬(amcl-standing-refresh) |
-| `CLEAN_EDGE_EVERY` · `CLEAN_CORNER_R` · `CLEAN_EDGE_GAP_M` · `CLEAN_EDGE_END_IN_M` | **모두 0(끔)** | 관제 | 가장자리 바퀴. 이번에 끔(yield-stall, 전에는 1 · 0.12 · 0.045 · 0.075) |
+| `CLEAN_EDGE_EVERY` · `CLEAN_CORNER_R` · `CLEAN_EDGE_GAP_M` · `CLEAN_EDGE_END_IN_M` | **모두 0(끔)** | 관제 | 가장자리 바퀴. 이번에 끔(yield-stall, 전에는 1 · 0.12 · 0.045 · 0.075). 12-20에 접음(2.3절) |
 | `EARLY_YIELD` | **1** | 모든 로봇 | 앞길 가까이 다가오는 로봇 앞에서 낮은 쪽(청소 로봇은 늘)이 닿기 전에 선다. 이번에 켬(early-yield). 켜는 것은 사용자 결정(단계 2의 (b)는 스친 만남까지 센 빡빡한 기준이라 통과로 봄) |
 | `CLEAN_CLOSE_ON_POSE` · `CLEAN_CLOSE_MARGIN_M` | **켬 · 0.03** | 관제 | 보냈다 세웠다 되풀이 막기. 이번에 켬(yield-stall 새 커밋) |
 | `CLEAN_HOME_MEET` | **켬** | 관제 | 집 가는 길에도 만나면 선다. `CLEAN_CLOSE_ON_POSE`와 함께만 켠다. 이번에 켬 |
@@ -58,15 +67,16 @@
 | `CLEAN_PRIVATE_LEAVE` | 켬 | 관제 | 쥘 수 없는 지점에서 멀어지는 다리는 보낸다 |
 | `CLEAN_SHARE` | 켬 | 관제 | 넓은 곳에서 앞 띠만 쥐고 지나간다 |
 | `KEEPOUT_ESCAPE` | 1 | 운반 로봇 | 금지 구역 안에서 길을 만들어 나온다 |
-| `CLEANER_NAV` | 1 | 청소 로봇 | 운반 로봇과 같은 주행(A3g) |
+| `CLEANER_NAV` | 1 | 청소 로봇 | 운반 로봇과 같은 주행(A3g). 계획기는 빼고(NavFn 그대로) |
+| `NAV_PLANNER` | **smac2d** | 운반 로봇 | 전역 계획기 Smac 2D(벌점 4.0). 12-20에 켬(2.3절) |
 | `AMCL_ALPHA` | 0.05 | 모든 로봇 | 파일 값 0.2 |
 | `POSE_HOLD` | 1 | 모든 로봇 | 자세가 낡으면 마지막 자세를 보낸다 |
 | `IMU_REC` | 1 | 모든 로봇 | 녹화만 |
 | `VISION_LINK` | 1 | 모든 로봇 | 길 위 사람 앞에서 3 s까지 기다린다 |
 | `NAV_PROGRESS_S` | **3.0** | 운반 로봇 | 진행 검사를 10 s에서 3 s로 줄이고 제자리 회전 0.5 rad도 진행으로 친다. 이번에 켬(mppi-stuck) |
 | `MPPI_REGEN` | 0 | 운반 로봇 | MPPI 잡음을 매 주기 새로 뽑기. 돌리지 않아 끔(사용자 결정) |
-| `EKF` · `SCAN_DESKEW` | 0 | 모든 로봇 | 끔 |
-| `KEEP_NEAR_M` · `CLEAN_PRIVATE_GOAL_M` · `KEEPOUT_BACKOUT` | 비움(끔) | | 끔 |
+| `EKF` · `SCAN_DESKEW` | 0 | 모든 로봇 | 끔. `EKF`는 접음(2.3절) |
+| `KEEP_NEAR_M` · `CLEAN_PRIVATE_GOAL_M` · `KEEPOUT_BACKOUT` | 비움(끔) | | 끔. `KEEP_NEAR_M`은 접음(2.3절) |
 
 ## 4. 합칠 때마다 돌린 시험
 
@@ -120,6 +130,22 @@
 
 아홉째 합치기(`2615a4591..a0302eb95`, 기록만)의 지적 둘은 `mppi_stuck/tools/r3check.py`와 그 설명이다. 덩어리의 마지막 명령과 끝 사이 공백은 간격으로 찍지 않고, "0.5 s보다 짧아 명령이 둘 넘게"라는 설명은 일반으로는 성립하지 않는다. 코드에서 확인했다. 이번 값은 최대 0.252 s라 덩어리 안쪽 설명은 맞고, 이 도구는 판정을 다시 확인하는 데만 쓴다. 실물 설정과 무관하고 그 가지의 도구라 여기서 고치지 않았다.
 
+### 4.2 Smac 2D를 켠 뒤의 시험(2026-12-20, `d69e549d4`)
+
+Gazebo · 헤드리스 판은 새로 돌리지 않았다(지시). 키트 시험만 WSL에서 localhost로 돌렸다. 바꾼 것이 `tools/`와 문서뿐이라 fleet_core · 가짜 로봇 · pode_fsm 시험은 돌리지 않았다.
+
+| 시험 | 결과 |
+|---|---|
+| `test_robots.sh` | 통과 279 · 실패 0 |
+| `test_fleet.sh` · `test_fleet_dock.sh`(`b0041defd`, 그 뒤 바뀐 것은 `test_robots.sh`와 README뿐) | 통과 307 · 실패 0, 통과 |
+| `test_real_pode_nav_choice.py`(`make_params.py` · `start.sh`의 주행 스위치) | 136 통과 |
+| `test_real_pode.py`(여덟 조각으로 나눠 돌림) | 448 통과 · 2 건너뜀(`pode_fsm` 빌드가 있어야 도는 도킹 서버 시험) |
+| `test_real_pode_rl.py` | 99 통과 |
+
+- 고치기 전 실패 확인: 시험만 먼저 바꿔 돌리니 넷이 실패했다. 벌점 값 둘(`test_real_pode_nav_choice.py`), `CLEANER_NAV=1`에서 계획기가 세 대 모두에 가던 것, `real_1217.conf`의 켬.
+- `test_real_pode.py`를 처음 돌렸을 때 둘(`test_stop_stops_our_group`, `test_start_stops_a_launch_whose_pid_file_never_appears[own_group]`)이 실패했다. 프로세스 공간을 나누면서 죽은 프로세스를 거둘 1번 프로세스를 두지 않은 탓이다. 바꾸기 전 코드(`304dcbcba`)도 같은 방법에서 똑같이 실패했고, 방법을 고친 뒤 전체를 다시 돌린 것이 위 표다.
+- Codex 검토(`304dcbcba..b0041defd`): 동작 결함은 나오지 않았다. 지적 둘(동시 시작 · 청소 로봇 pode3의 시험이 빠짐, README · 시험 주석의 문구가 코드와 다름)은 확인해 `d69e549d4`에서 고쳤다.
+
 ## 5. 다 합친 뒤 헤드리스 주문 판
 
 ### 5.1 판 전 기준 (결과를 본 뒤 바꾸지 않는다)
@@ -132,7 +158,7 @@
 - 합격(3판 모두): 접촉 0 · 격리 0 · 주문 4건 모두 출고 · 청소 2바퀴 끝냄.
 - 위반은 기록만 한다. 앞 판의 "새 위반 0"은 이번 지시에 없어 판정에서 뺐다. `run_demo.py`의 판정 열은 위반도 세므로 위 네 가지로 따로 읽는다.
 - 같은 실패가 두 번이면 멈추고 기록한다.
-- 이 판이 보지 못하는 것: 로봇 쪽 스위치(`AMCL_REFRESH` · `EARLY_YIELD` · `KEEPOUT_ESCAPE` · `CLEANER_NAV` · `NAV_PROGRESS_S` · `POSE_HOLD` · `VISION_LINK` 등)와 벽 접촉. 가짜 로봇에는 Nav2 · 라이다 · 카메라가 없다.
+- 이 판이 보지 못하는 것: 로봇 쪽 스위치(`AMCL_REFRESH` · `EARLY_YIELD` · `KEEPOUT_ESCAPE` · `CLEANER_NAV` · `NAV_PROGRESS_S` · `POSE_HOLD` · `VISION_LINK` 등)와 벽 접촉. 가짜 로봇에는 Nav2 · 라이다 · 카메라가 없다. 12-20에 켠 `NAV_PLANNER`도 이 판에는 나타나지 않는다.
 
 ### 5.2 결과
 
@@ -166,3 +192,7 @@
 - `EARLY_YIELD`: 섬(`PEER_STOP`)의 횟수 · 시간, 두 로봇이 함께 10 s 넘게 서 있는지, 주문 시간. `early_yield/README.md` 4.3절.
 - `AMCL_REFRESH`: 서 있는 동안 방향 오차, 갱신 때 튐, 보드 CPU. `amcl_refresh/README.md` 9절. odom이 끊긴 때가 있으면 4.1절의 한계도 함께 본다.
 - `NAV_PROGRESS_S`: 운반 로봇 `controller_server` 로그의 `Failed to make progress` 수와 자리. 갇힌 자리(0.54, 0.24) 근처가 아닌 곳에서 자주 걸리면 3 s가 너무 짧은 것이다. 시작할 때 "진행 검사 3.0 s"가 찍히는지도 본다. `mppi_stuck/README.md` 8절.
+- **`NAV_PLANNER=smac2d`, 판 전에 확인할 것 둘**(이 작업에서는 로봇에 접속하지 않아 보지 않았다):
+  - 운반 로봇 둘에 `nav2_smac_planner`가 깔려 있는지(`ros2 pkg prefix nav2_smac_planner`). 없으면 `planner_server`가 뜨지 못한다. `pode_nav_config`의 `package.xml`은 이 패키지를 적지 않았고, `deploy.sh` · `robots.sh` · `start.sh`도 있는지 보지 않는다. 설치: `sudo apt install ros-jazzy-nav2-smac-planner`.
+  - 새 묶음을 배포했는지(`md5_check.sh`가 "같음"). 벌점은 로봇의 `make_params.py`가 넣으므로, 옛 묶음이면 오류 없이 벌점 2.0으로 뜬다. 띄운 뒤 로봇의 `params/nav2_params.yaml`에서 `cost_travel_multiplier: 4.0`을 본다.
+- `NAV_PLANNER=smac2d`, 판 중에 볼 것: 운반 로봇이 상자 · 진열대 · 다른 로봇에 가장 가까웠던 거리, 길 못 만듦 수, 계획 시간(12-17 자료는 PC 값뿐이다: 재생 p95 102 ms, NavFn 110 ms). 되돌리려면 명령 앞에 `NAV_PLANNER=`(빈 값)를 준다.
