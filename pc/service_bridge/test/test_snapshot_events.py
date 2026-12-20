@@ -9,6 +9,7 @@ from service_bridge.core.intake import place_order
 from service_bridge.core.run_mode import RunModeView
 from service_bridge.core.snapshot import admin_snapshot, customer_snapshot, stock
 from service_bridge.core.types import OrderLine, OrderRequest, PlaceOk
+from service_bridge.tools.seed import KINDS
 
 NINE = ["RECEIVED", "ASSIGNED", "FILLING", "FILLING_PAUSE", "TRANSPORTING",
         "SHIPPED", "PARTIAL", "HELD", "CANCELLED"]
@@ -78,7 +79,8 @@ def test_read_event(conn, seeded):
 def test_stock_sorted(conn, seeded):
     s = stock(conn)
     assert [i["product_id"] for i in s["items"]] == sorted(seeded["products"].values())
-    assert all(i["stock_qty"] == 20 for i in s["items"])
+    # 기존 상품 다섯 개는 20, RL 상품 box_blue는 입고하지 않아 0
+    assert {i["kind"]: i["stock_qty"] for i in s["items"]} == {**{k: 20 for k in KINDS}, "box_blue": 0}
     # N-05: 상품 코드 · 이름을 같이 싣는다
     names = dict(conn.execute("SELECT product_id, name FROM product").fetchall())
     for i in s["items"]:

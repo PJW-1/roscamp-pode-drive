@@ -2,6 +2,10 @@
 
 새 항목은 위에 추가합니다. 형식: `## 날짜` 아래에 `- 문서 버전: 바뀐 내용`.
 
+## 2026-12-21
+
+- 주문 DB v1.5: `product.handling`(`PICK` 기본 · `STAND_LOAD`, CHECK `ck_product_handling`), 뷰 `v_rl_trip` · `v_rl_trip_held` · `v_order_rl_wait`, `v_in_flight`가 접수됨 RL 운반 건을 세지 않음, `fn_recheck_rejects`가 일반 운반 건이 모두 끝나고 접수됨 RL 운반 건만 남은 주문도 봄(접수됨 운반 건 품목 합으로 비교), 처음 설정 값에 상품 `box_blue`(파란 상자, `STAND_LOAD`, 재고 0). 마이그레이션 `migrate/2026-12-21-rl-product.sql`. 7회차 RL 주문 흐름
+
 ## 2026-12-17
 
 - 주문 DB v1.4: 이력 사유 `ESTOP`(15개), `admin_action.account_id` NULL 허용(비상정지 기록 줄 `ESTOP` · 정지 때 `SERVICE_PAUSE`(via=estop)만, CHECK `ck_admin_action_account`). 마이그레이션 `migrate/2026-12-16-es04-estop.sql`(있는 서비스 계정에만 권한, 서비스 계정 확인은 미검증 · C-14에 넘김). 7회차 ES-04 · D-02

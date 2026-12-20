@@ -1499,7 +1499,9 @@ def test_close_full_flow(client, conn, seeded):
         c = _close_state(wa, _phase("COUNTING"))
         assert c["counting_started_at"] and c["blockers"] == ["NOT_COUNTED"]
 
-        items = [{"product_id": pid, "counted_qty": 20} for kind, pid in products.items()
+        # 장부 수량(book_qty)대로 센다: RL 상품 box_blue는 재고 0
+        books = dict(conn.execute("SELECT product_id, stock_qty FROM product").fetchall())
+        items = [{"product_id": pid, "counted_qty": books[pid]} for kind, pid in products.items()
                  if kind != "mentos"]
         items.append({"product_id": products["mentos"], "counted_qty": 18, "reason": "LOST"})
         r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
@@ -2238,7 +2240,8 @@ def test_close_cancel_run_mode_follows_estop(client, seeded, active, want):
 @pytest.mark.parametrize("active,want", [(False, "RUN"), (True, "PAUSE")])
 def test_close_confirm_run_mode_follows_estop(client, conn, seeded, active, want):
     cid = _counting_close(client, conn, seeded)
-    items = [{"product_id": pid, "counted_qty": 20} for pid in seeded["products"].values()]
+    books = dict(conn.execute("SELECT product_id, stock_qty FROM product").fetchall())
+    items = [{"product_id": pid, "counted_qty": books[pid]} for pid in seeded["products"].values()]
     r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
     assert r.status_code == 202, r.json()
     client.estop.put(EStopView(active, "ADMIN", (21, 0)))
