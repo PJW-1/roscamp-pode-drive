@@ -6,7 +6,7 @@ import { adminStatusText, adminColumn, manualShipText, robotWord, productName, c
   SWITCH_PHASE_OTHER_TEXT, SWITCH_CANCEL_ERROR_TEXT, SWITCH_CANCEL_CONFIRM_TEXT, SWITCHING_TEXT, SWITCH_ERROR_TEXT, SWITCH_UNAVAILABLE_TEXT,
   ABORT_STATEMENT, ABORT_ERROR_TEXT, ABORT_REJECT_TEXT,
   FORCE_KEYS, forceValueText, TEST_BUTTON_LABEL, TEST_REJECT_TEXT, TEST_ROBOT_REASON_TEXT, TEST_ERROR_TEXT, TEST_FORM_ERROR,
-  TEST_SCREEN_TEXT, forceKeyText, commandRejectText, CONFIRM_CLEAR_UNKNOWN, zoneText, parseHolds, ESTOP_TEXT, FSM_TEXT } from "../common/words.js";
+  TEST_SCREEN_TEXT, forceKeyText, commandRejectText, CONFIRM_CLEAR_UNKNOWN, zoneText, parseHolds, ESTOP_TEXT, FSM_TEXT, RL_PLACE_LABEL } from "../common/words.js";
 
 // ---- 처음 상태 ----
 export const COMMAND_WAIT_MS = 30000;               // 이 시간 뒤에도 waiting이면 GET으로 한 번 확인
@@ -909,6 +909,9 @@ export function columns(s) {
     const headText = !paused ? statusText : t.robot_id ? PAUSE_HEAD_TEXT.bench(t.robot_id) : PAUSE_HEAD_TEXT.reassign;
     const sideText = paused ? (pauseReasonText(t.pause_reason) || null)
       : t.status === "FILLING" && armUnknown(s, t.trip_id) ? ARM_UNKNOWN_TEXT : null;
+    // RL 상품(적재대에서 받는 상품)만 든 운반 건이면 끝에 받는 곳 표시
+    const handlingOf = (id) => { const p = s.products.find(x => x.product_id === id); return p && p.handling; };
+    const rlTrip = (t.items || []).length > 0 && t.items.every(it => handlingOf(it.product_id) === "STAND_LOAD");
     const placed = (t.items || []).reduce((a, it) => a + (it.qty_placed || 0), 0);
     rows.push({
       at: (o && o.created_at) || "", key: t.trip_id,
@@ -916,7 +919,8 @@ export function columns(s) {
       card: { tripId: t.trip_id, status: t.status, orderId: t.order_id, statusText, robotId: t.robot_id || null, itemsText: itemsText(s, t.items, "qty_ordered"),
         holdText: t.status === "HELD" ? holdReasonText(t.hold_reason) : null,
         holdReason: t.status === "HELD" ? t.hold_reason || null : null, placed,
-        headText, sideText, pauseReason: paused ? t.pause_reason || null : null, placedText: paused ? `담음 ${placed}` : null },
+        headText, sideText, pauseReason: paused ? t.pause_reason || null : null, placedText: paused ? `담음 ${placed}` : null,
+        label: rlTrip ? RL_PLACE_LABEL : "" },
     });
   }
   for (const o of Object.values(s.orders)) {
@@ -924,7 +928,7 @@ export function columns(s) {
     rows.push({
       at: o.created_at || "", key: o.order_id, status: o.status,
       card: { tripId: null, status: o.status, orderId: o.order_id, statusText: adminStatusText(o.status), robotId: null, itemsText: itemsText(s, o.items, "qty"), holdText: null, holdReason: null, placed: 0,
-        headText: adminStatusText(o.status), sideText: null, pauseReason: null, placedText: null },
+        headText: adminStatusText(o.status), sideText: null, pauseReason: null, placedText: null, label: "" },
     });
   }
   rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0));

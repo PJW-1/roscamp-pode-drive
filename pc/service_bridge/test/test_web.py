@@ -368,7 +368,7 @@ def test_stock_sent_after_order(client, conn, seeded):
             # N-05: WS stock도 스냅샷과 같은 모양 {product_id, kind, name, stock_qty, available_qty}
             assert [(i["product_id"], i["kind"], i["stock_qty"], i["available_qty"]) for i in a] == [
                 (seeded["products"]["mentos"], "mentos", 18, 16)]
-            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty", "available_qty"}
+            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty", "available_qty", "handling"}
 
 
 def test_stock_sent_after_trip_changed(client, conn, seeded):

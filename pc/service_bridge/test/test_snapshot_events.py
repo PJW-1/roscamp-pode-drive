@@ -101,7 +101,7 @@ def test_stock_sorted(conn, seeded):
     # N-05: 상품 코드 · 이름을 같이 싣는다
     names = dict(conn.execute("SELECT product_id, name FROM product").fetchall())
     for i in s["items"]:
-        assert set(i) == {"product_id", "kind", "name", "stock_qty", "available_qty"}
+        assert set(i) == {"product_id", "kind", "name", "stock_qty", "available_qty", "handling"}
         assert seeded["products"][i["kind"]] == i["product_id"]
         assert i["name"] == names[i["product_id"]]
 
@@ -320,6 +320,21 @@ def test_snapshot_rl_wait(conn, seeded):
     assert (o["status_text"], o["rl_pickup"]) == (RL_WAIT_TEXT, "WITH_GENERAL")
     adm = admin_snapshot(conn, "NORMAL", [], "RUNNING", RunModeView("RUN", True))
     assert set(adm["orders"][0]) == {"order_id", "status", "created_at", "items"}
+
+
+def test_stock_has_handling(conn, seeded):
+    got = {i["kind"]: i["handling"] for i in stock(conn)["items"]}
+    assert got == {**{k: "PICK" for k in KINDS}, "box_blue": "STAND_LOAD"}
+
+
+def test_snapshot_rl_only_after_general_cancelled(conn, seeded):
+    """일반 운반 건이 하나도 안 놓이고 취소되면 RL만 남은 주문: 받는 곳은 RL 적재대뿐 (RL_ONLY)."""
+    _stock_box_blue(conn, seeded, 2)
+    res = _place(conn, seeded, "tester", "rl3", (("mentos", 1), ("box_blue", 1)))
+    conn.execute("UPDATE trip SET status = 'CANCELLED' WHERE trip_id = %s", (res.trip_ids[0],))
+    conn.execute("UPDATE orders SET status = 'ASSIGNED' WHERE order_id = %s", (res.order_id,))
+    o, = customer_snapshot(conn, seeded["accounts"]["tester"], "NORMAL", "RUN")["orders"]
+    assert (o["status_text"], o["rl_pickup"]) == (RL_WAIT_TEXT, "RL_ONLY")
 
 
 def test_rl_only_received_is_plain(conn, seeded):

@@ -30,16 +30,16 @@ _ITEMS_SQL = """COALESCE((SELECT jsonb_agg(jsonb_build_object(
 
 
 def stock(conn: psycopg.Connection) -> dict:
-    """{"items": [{product_id, kind, name, stock_qty, available_qty}]} (N-05). 스냅샷 · WS stock이 같이 쓴다.
+    """{"items": [{product_id, kind, name, stock_qty, available_qty, handling}]} (N-05). 스냅샷 · WS stock이 같이 쓴다.
 
     stock_qty는 DB 재고, available_qty는 끝나지 않은 운반 건이 잡은 수를 뺀 가용(C-03 설계 4-3).
     화면 표시용이라 상품 줄을 잠그지 않는다.
     """
     rows = conn.execute(
-        "SELECT product_id, kind, name, stock_qty FROM product ORDER BY product_id").fetchall()
+        "SELECT product_id, kind, name, stock_qty, handling FROM product ORDER BY product_id").fetchall()
     avail = available(conn)
     return {"items": [{"product_id": p, "kind": k, "name": n, "stock_qty": q,
-                       "available_qty": avail.get(p, q)} for p, k, n, q in rows]}
+                       "available_qty": avail.get(p, q), "handling": hd} for p, k, n, q, hd in rows]}
 
 
 def limits(conn: psycopg.Connection) -> dict:

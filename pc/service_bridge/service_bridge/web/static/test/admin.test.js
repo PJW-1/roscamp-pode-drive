@@ -2196,3 +2196,21 @@ test("slow: 창의 요청 번호가 칸과 다르면 창 글 없음", () => {
   eq(dialogSlowText(s, "pode1", "R-2"), null);
   eq(dialogSlowText(s, "pode9", "R-1"), null);          // 칸이 없음
 });
+
+test("admin: 운반 건 줄 label — 모두 RL 상품인 운반 건만 RL 적재대", () => {
+  const stock = { items: [
+    { product_id: 1, name: "멘토스", stock_qty: 12, available_qty: 12, handling: "PICK" },
+    { product_id: 9, name: "파란 상자", stock_qty: 2, available_qty: 2, handling: "STAND_LOAD" },
+  ] };
+  const it = (id) => ({ product_id: id, qty_ordered: 1, qty_placed: 0, qty_missing: 0 });
+  const s = applyMessage(initialState(), snap({
+    stock,
+    orders: [{ order_id: "O-1", status: "ASSIGNED", created_at: "1" }],
+    trips: [{ trip_id: "O-1-1", order_id: "O-1", status: "SHIPPED", items: [it(1)] },
+            { trip_id: "O-1-2", order_id: "O-1", status: "RECEIVED", items: [it(9)] }],
+  }));
+  const all = [].concat(...Object.values(columns(s)));
+  eq(all.find(c => c.tripId === "O-1-1").label, "");
+  eq(all.find(c => c.tripId === "O-1-2").label, "RL 적재대");
+  eq(columns(applyMessage(initialState(), snap({ orders: [{ order_id: "O-2", status: "RECEIVED", created_at: "2" }] }))).received[0].label, "");
+});
