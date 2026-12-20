@@ -132,7 +132,7 @@
 
 ### 4.2 Smac 2D를 켠 뒤의 시험(2026-12-20, `d69e549d4`)
 
-Gazebo · 헤드리스 판은 새로 돌리지 않았다(지시). 키트 시험만 WSL에서 localhost로 돌렸다. 바꾼 것이 `tools/`와 문서뿐이라 fleet_core · 가짜 로봇 · pode_fsm 시험은 돌리지 않았다.
+Gazebo · 헤드리스 판은 새로 돌리지 않았다(지시). 키트 시험만 WSL에서 localhost로 돌렸다. 바꾼 것이 `tools/`와 문서뿐이라 fleet_core · 가짜 로봇 · pode_fsm 시험은 돌리지 않았다. `test_real_pode_ekf.py` · `test_real_pode_deskew.py`도 돌리지 않았다(`EKF` · `SCAN_DESKEW`는 이 프로필에서 끔).
 
 | 시험 | 결과 |
 |---|---|
@@ -195,4 +195,4 @@ Gazebo · 헤드리스 판은 새로 돌리지 않았다(지시). 키트 시험�
 - **`NAV_PLANNER=smac2d`, 판 전에 확인할 것 둘**(이 작업에서는 로봇에 접속하지 않아 보지 않았다):
   - 운반 로봇 둘에 `nav2_smac_planner`가 깔려 있는지(`ros2 pkg prefix nav2_smac_planner`). 없으면 `planner_server`가 뜨지 못한다. `pode_nav_config`의 `package.xml`은 이 패키지를 적지 않았고, `deploy.sh` · `robots.sh` · `start.sh`도 있는지 보지 않는다. 설치: `sudo apt install ros-jazzy-nav2-smac-planner`.
   - 새 묶음을 배포했는지(`md5_check.sh`가 "같음"). 벌점은 로봇의 `make_params.py`가 넣으므로, 옛 묶음이면 오류 없이 벌점 2.0으로 뜬다. 띄운 뒤 로봇의 `params/nav2_params.yaml`에서 `cost_travel_multiplier: 4.0`을 본다.
-- `NAV_PLANNER=smac2d`, 판 중에 볼 것: 운반 로봇이 상자 · 진열대 · 다른 로봇에 가장 가까웠던 거리, 길 못 만듦 수, 계획 시간(12-17 자료는 PC 값뿐이다: 재생 p95 102 ms, NavFn 110 ms). 되돌리려면 명령 앞에 `NAV_PLANNER=`(빈 값)를 준다.
+- `NAV_PLANNER=smac2d`, 판 중에 볼 것: 운반 로봇이 상자 · 진열대 · 다른 로봇에 가장 가까웠던 거리, 길 못 만듦 수, 계획 시간(12-17 자료는 PC 값뿐이다: 재생 p95 102 ms, NavFn 110 ms). NavFn으로 되돌리려면 `robots.sh stop`으로 내린 뒤, `robots.sh start` 명령 앞에 `NAV_PLANNER=`(빈 값)를 붙여 다시 켠다. 켤 때만 정해지는 값이라 떠 있는 로봇에는 먹지 않고, 내리지 않고 다시 켜면 `start.sh`가 거절한다(내린 뒤 40 s는 `start.sh`가 기다렸다 띄운다).
