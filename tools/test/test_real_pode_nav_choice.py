@@ -215,7 +215,7 @@ def test_nav_ctl_keeps_the_source_comments_and_lines(tmp_path):
 # ---- NAV_PLANNER: smac2d면 GridBased만 SmacPlanner2D로 ----
 SMAC2D_WANT = {
     "plugin": "nav2_smac_planner::SmacPlanner2D", "downsample_costmap": False,
-    "downsampling_factor": 1, "cost_travel_multiplier": 2.0,
+    "downsampling_factor": 1, "cost_travel_multiplier": 4.0,
     "use_final_approach_orientation": False, "max_iterations": 1000000,
     "max_on_approach_iterations": 1000, "max_planning_time": 2.0,
     "terminal_checking_interval": 5000,

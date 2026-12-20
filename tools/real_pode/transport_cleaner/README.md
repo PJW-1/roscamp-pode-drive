@@ -133,7 +133,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `CLEAN_AVOID` (관제) | `true` (사용자 12-13 23:45 결정, 기본 띠 0.185 m · 건너뛰기 모드) | `false`(끔. 비우면 원본 값 그대로, release 원본은 false) | 켜면 청소 줄 위 물건 앞에서 닿기 전에 멈추고 같은 줄 너머 빈자리로 돌아가 줄을 잇는다(없으면 남은 줄을 건너뜀). `true` · `false`만, 원본에 `clean_avoid` 키가 없으면 거절. 비면 파일 그대로. 창 1 A3 5판에서 clean_avoid 항목은 모두 합격, 판정 불합격 하나는 가장자리 바퀴 동쪽 끝 벽(`results/2026-12-13/clean_avoid_skip`). 끌 때는 `CLEAN_NAV2_AVOID=false CLEAN_AVOID_REMEMBER=false`도 함께 준다(아니면 관제가 거절). |
 | `FAKE_ARMS` (관제) | 비움(가짜 팔 셋) | `none` (4단계 실물 팔) | 주면 `fake_arms:=`로 넘긴다. `none` 하나, 또는 `arm_left` · `arm_right` · `arm_ship` 가운데 몇(왼쪽 · 오른쪽은 함께: fill_basket 서버 하나가 둘을 맡는다) |
 | `NAV_CTL` (로봇) | `a3g` | `rpp` | 운반 로봇 controller. `rpp` · `a3g` · `a3h1` · `tb`만(`tb`는 `pode_turn_band` 빌드가 있어야) |
-| `NAV_PLANNER` (로봇) | 비움(NavFn) | `smac2d` | 운반 로봇 planner. `navfn` · `smac2d`만 |
+| `NAV_PLANNER` (로봇) | 비움(NavFn) | `smac2d` | 운반 로봇 planner. `navfn` · `smac2d`만. **운반 로봇**의 `start.sh` 앞에만 붙인다(`CLEANER_NAV`와 상관없음, 청소 로봇은 NavFn). `smac2d`는 벌점 4.0이고, 로봇에 `nav2_smac_planner`가 깔려 있어야 한다. `real_1217.conf`는 켬 |
 | `LOCAL_INFLATION` (로봇) | 비움(지금 값) | `100,0.0875` | local costmap `cost_scaling_factor,inflation_radius` |
 | `AISLE_FIRST` (로봇) | `0` (12-16 na6 설정) | `1` (A3g Gazebo 20판 통과, results/2026-12-14/aisle_first_demo) | 운반 로봇 `start.sh`의 통로 먼저 스위치. 로봇에 `pode_aisle_first`가 빌드돼 있어야 하고, 없으면 로봇 `start.sh`가 띄우지 않고 1로 끝난다. `1`일 때만 운반 로봇 명령 앞에 `AISLE_FIRST=1`을 붙이고 청소 로봇에는 붙이지 않는다(`CLEANER_NAV=1`이어도). `0` · `1` 말고는 아무 로봇도 켜기 전에 거절. 로봇 `start.sh`가 이 변수를 쓰지 않으면 `1`일 때 아무 로봇도 켜지 않는다 |
 | `KEEP_TIMED` (로봇) | `1` (12-16) | `0` · 비움 | 길 유지 시간 조건(D24, `pode/pode_plan_keep/README.md`). 운반 로봇에 붙고, 길 유지를 끈 청소 로봇에는 붙이지 않는다. bag 재생 `results/2026-12-16/keeper_timed_s8`, 실물 na6 길 바뀜 0번(`results/2026-12-16/real_1216`) |
@@ -156,7 +156,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `VISION_PYTHON` (PC) | 비움(`~/vision_venv/bin/python3`) | 파이썬 경로 | 검출 노드를 돌릴 파이썬. `ultralytics`가 깔린 가상환경(만드는 법은 `pode/pode_vision/README.md` 1절) |
 
 - 로봇 쪽 `NAV_*` · `LOCAL_INFLATION` · `AISLE_FIRST` · `NO_JSP`는 ssh가 PC 환경 변수를 넘기지 않으므로 `robots.sh`가 로봇 `start.sh` 명령 앞에 붙인다(`LOC_TRUST`와 같은 방식). 값은 아무 로봇도 켜기 전에 PC에서 확인하고, 틀리면 2로 끝난다. 고른 값은 시작 줄에 찍힌다(`fleet.sh`도 params · 도킹 · 가짜 팔을 시작 줄에 찍는다).
-- 세 키는 **운반 로봇만** 받는다. 창 3의 스위치는 운반 주행용이고 청소 로봇은 줄 · 가장자리를 RPP로 따라가므로, 청소 로봇은 `CLEANER_NAV=1`일 때만 같이 받는다.
+- `NAV_CTL` · `NAV_PLANNER` · `LOCAL_INFLATION`은 **운반 로봇만** 받는다. 창 3의 스위치는 운반 주행용이고 청소 로봇은 줄 · 가장자리를 RPP로 따라가므로, 청소 로봇은 `CLEANER_NAV=1`일 때만 `NAV_CTL` · `LOCAL_INFLATION`을 같이 받는다. `NAV_PLANNER`는 그때도 받지 않는다.
 - `robots.sh start`는 아무 로봇도 켜기 전에 두 가지를 먼저 본다. (1) 관제 params: `fleet.sh`와 같은 키로 사본을 임시로 만들어 보고, `fleet.sh`가 거절할 판이면 2로 끝난다. (관제 params 확인에는 진짜 `load_params`도 들어간다: 값이 비어 있는 ETA 프로필처럼 관제가 거절할 값이면 로봇을 켜지 않는다. `fleet_core`를 못 읽으면 `ETA_PROFILE`를 줬을 때만 멈춘다.) (2) 주행 스위치: 넘길 로봇마다 ssh 한 번씩(동시에) 로봇 `start.sh`의 주석 아닌 줄이 그 변수를 펼치는지(`$NAV_CTL` · `${NAV_CTL...}`) 보고, 한 대라도 없으면(스위치가 없는 묶음, 지금 main) 아무 로봇도 켜지 않는다. 시작할 때도 같은 확인을 한 번 더 한다.
 - 시연 전에 창 3 브랜치가 들어간 묶음을 배포한다. 마찬가지로 `CLEAN_CORNER_R`은 창 1 코드가 들어간 트리에서만 받는다(지금 main에서는 프로필 그대로면 `robots.sh start`도 `fleet.sh`도 거절).
 - `robots.sh stop` · `status`는 프로필을 읽지 않는다(주소는 설정 파일 · 환경). 프로필이 깨져도 비상 정지가 닿는 로봇은 바뀌지 않는다.

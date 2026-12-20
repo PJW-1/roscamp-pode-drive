@@ -471,6 +471,12 @@ setup; PARALLEL=1 CLEANER_NAV=1 NAV_CTL=rpp run start t46 > "$root/out" 2>&1; rc
 check "CLEANER_NAV=1이면 청소 로봇도 받는다(PARALLEL=1, rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "rpp unset unset|rpp unset unset|rpp unset unset|" ] && echo 0 || echo 1)"
 run stop > /dev/null 2>&1
+setup; CLEANER_NAV=1 NAV_CTL=a3g NAV_PLANNER=smac2d run start t46b > "$root/out" 2>&1; rc=$?
+check "CLEANER_NAV=1이어도 계획기(NAV_PLANNER)는 운반 로봇에만 넘긴다(rc $rc, $(nav))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g smac2d unset|a3g unset unset|a3g smac2d unset|" ] \
+     && grep -q '청소 로봇 pode2 같이 받음(CLEANER_NAV=1, NAV_PLANNER는 빼고)' "$root/out" \
+     && ! grep -q 'pode2 시작 (.*NAV_PLANNER' "$root/out" && echo 0 || echo 1)"
+run stop > /dev/null 2>&1
 setup; CLEANER=pode3 NAV_CTL=a3h1 run start t47 > "$root/out" 2>&1; rc=$?
 check "CLEANER=pode3이면 pode3이 빠진다(rc $rc, $(nav))" \
   "$([ $rc = 0 ] && [ "$(nav)" = "a3h1 unset unset|a3h1 unset unset|unset unset unset|" ] && echo 0 || echo 1)"
@@ -988,10 +994,10 @@ run start t71c > "$root/out" 2>&1; rc=$?
 check "라이다 검사가 없는 옛 묶음이 있으면 아무 로봇도 켜지 않는다(rc $rc)" \
   "$([ $rc = 1 ] && none_started && grep -q '\[pode3\] .*lidar_free.sh)가 없다' "$root/out" && echo 0 || echo 1)"
 unset LIDAR_DEV
-# 72. real_1217.conf(3대 실물 판): 청소 로봇까지 A3g · AMCL_ALPHA=0.05, EKF · 스캔 펴기는 끔
+# 72. real_1217.conf(3대 실물 판): 청소 로봇까지 A3g · AMCL_ALPHA=0.05, Smac 2D는 운반 로봇만, EKF · 스캔 펴기는 끔
 setup; PROFILE="$here/real_1217.conf" run start t72 > "$root/out" 2>&1; rc=$?
-check "real_1217.conf: 세 대 모두 A3g와 AMCL_ALPHA=0.05(rc $rc, $(nav) $(lean loc))" \
-  "$([ $rc = 0 ] && [ "$(nav)" = "a3g unset unset|a3g unset unset|a3g unset unset|" ] && [ "$(lean loc)" = "0.05 unset|0.05 unset|0.05 unset|" ] \
+check "real_1217.conf: 세 대 모두 A3g와 AMCL_ALPHA=0.05, Smac 2D는 운반 로봇만(rc $rc, $(nav) $(lean loc))" \
+  "$([ $rc = 0 ] && [ "$(nav)" = "a3g smac2d unset|a3g unset unset|a3g smac2d unset|" ] && [ "$(lean loc)" = "0.05 unset|0.05 unset|0.05 unset|" ] \
      && grep -q 'EKF=0 SCAN_DESKEW=0' "$root/out" && grep -q 'IMU_REC=1(모든 로봇' "$root/out" && echo 0 || echo 1)"
 check "real_1217.conf: 비전 연결은 세 대, 금지 구역 탈출은 운반 로봇만($(lean vision) $(lean escape))" \
   "$([ "$(lean vision)" = "1|1|1|" ] && [ "$(lean escape)" = "1|unset|1|" ] && echo 0 || echo 1)"

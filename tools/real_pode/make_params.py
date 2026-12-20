@@ -285,13 +285,14 @@ TB = "FollowPathMPPI_G_settle_A3_e_f_g_tb"  # 감속 회전 20° 2제곱(사용�
 NAV_CTLS = {"rpp": (), "a3g": (A3G,), "a3h1": (A3G, A3H1), "tb": (A3G, TB)}
 PLANNERS = ("navfn", "smac2d")
 PLANNER_ID = "GridBased"  # 행동 트리와 길 유지 노드가 부르는 이름은 그대로 둔다
-# Smac 2D: exp/smac2d-2026-12-10 pode/pode_nav_config/launch/pode_nav_params.py의 SMAC2D 그대로.
+# Smac 2D: exp/smac2d-2026-12-10 pode/pode_nav_config/launch/pode_nav_params.py의 SMAC2D에서 벌점(cost_travel_multiplier)만
+# 2.0 → 4.0으로 바꿨다(NavFn과 같은 세기, 12-17 주문 판 합격 값: results/2026-12-17/planner, exp/planner-order-2026-12-17).
 # 막힌 goal 대체점 범위(tolerance)와 모르는 칸(allow_unknown)은 NavFn 값을 이어 받는다(그 브랜치와 같다)
 SMAC2D_PLUGIN = "nav2_smac_planner::SmacPlanner2D"
 SMAC2D = {
     "downsample_costmap": False,
     "downsampling_factor": 1,
-    "cost_travel_multiplier": 2.0,
+    "cost_travel_multiplier": 4.0,
     "use_final_approach_orientation": False,
     "max_iterations": 1000000,
     "max_on_approach_iterations": 1000,
@@ -493,7 +494,7 @@ def with_smac2d(text: str) -> str:
     end = _block_end(lines, head[0], 4)
     body = yaml.safe_dump(new, sort_keys=False, default_flow_style=False).splitlines()
     block = (f"    {PLANNER_ID}:  # make_params.py --planner smac2d"
-             f"(exp/smac2d-2026-12-10 값, tolerance · allow_unknown은 NavFn 값)\n"
+             f"(exp/smac2d-2026-12-10 값에서 벌점만 4.0, tolerance · allow_unknown은 NavFn 값)\n"
              + "".join(f"      {line}\n" for line in body))
     out = "".join(lines[:head[0]]) + block + "".join(lines[end:])
     want = copy.deepcopy(base)
