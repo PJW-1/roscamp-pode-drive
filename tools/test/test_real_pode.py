@@ -2977,3 +2977,33 @@ def test_launch_vision_link_is_off_by_default_and_reaches_the_fsm():
     assert _declared_default("vision_link") == "false"
     assert _fsm_given()["vision_link"] == "false"
     assert _fsm_given(vision_link="true")["vision_link"] == "true"
+
+
+# ---- 에이전트 곧은 이동의 충돌 검사: AGENT_GUARD=1 -> agent_guard:=true (기본 끔, 운반 로봇만) ----
+@pytest.mark.parametrize("extra, want", [({}, []), ({"AGENT_GUARD": ""}, []), ({"AGENT_GUARD": "0"}, []),
+                                         ({"AGENT_GUARD": "1"}, ["agent_guard:=true"])])
+def test_start_agent_guard(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("agent_guard:=")] == want
+
+
+@pytest.mark.parametrize("extra, why", [
+    ({"AGENT_GUARD": "yes"}, "bad AGENT_GUARD"),
+    ({"AGENT_GUARD": "1", "CLEANER": "1"}, "AGENT_GUARD=1 does not take CLEANER=1")])
+def test_start_refuses_agent_guard(tmp_path, extra, why):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and why in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_agent_guard(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", AGENT_GUARD="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take AGENT_GUARD" in run.stdout
+
+
+def test_launch_agent_guard_is_off_by_default_and_one_switch_turns_both_sides_on():
+    assert _declared_default("agent_guard") == "false"
+    assert "agent_guard" in _constant("NAV2_ARGS")
+    assert _fsm_given()["guarded_controller_id"] == ""
+    assert _fsm_given(agent_guard="true")["guarded_controller_id"] == "FollowPathGuarded"
