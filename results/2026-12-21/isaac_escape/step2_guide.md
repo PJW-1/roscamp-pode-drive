@@ -1,0 +1,27 @@
+# 2단계 안내 메모: 지금 정책(demohistsym)을 창으로 보기
+
+사용자가 한 동작씩 직접 해 보는 단계라, 이 메모는 안내하는 쪽이 쓰는 차례표다. 사용자에게는 한 번에 한 줄씩만 보여 준다.
+
+## 정책과 장면
+
+- 체크포인트: `D:/isaac/runs/store_arena/n26/t_demo_hist_sym/model_2044.pt`(마지막 모델, 116칸 관측). 학습 인자는 같은 폴더 `run_config.json`.
+- 관측 공통 인자(이 정책이 116칸을 받으려면 반드시 넣는다):
+  `--set prev_action_obs=1 --set critic_privileged=1 --set speed_cap_obs=1 --set lidar_frames=3 --set lidar_stride_steps=4`
+- 창으로 보기: `play.py ... --num_envs 1 --episodes 3 --viz newton_gl`(Isaac Lab 창, 로봇 1대). 실행은 `D:\isaac\IsaacLab`에서 venv python으로.
+
+| 장면 | 더하는 `--set` |
+|---|---|
+| 평소 출발(시연 장면) | `speed_cap_range=0.12,0.12 robot_max=2 robot_min=2 robot_cleaner_prob=1 mover_kinds=person mover_prob=1.0 mover_cross_prob=1.0 obstacle_demo_share=1 obstacle_demo_aisle_prob=1 obstacle_demo_counts=1,1`(d12 `demo1` 칸) |
+| 사람이 앞을 건넘 | `speed_cap_range=0.12,0.12 robot_max=0 mover_kinds=person mover_prob=1.0 mover_cross_prob=1.0 obstacle_max=0` |
+| 갇힌 자세 출발(진열대 옆, 상자 옆, 금지 구역 안) | 3단계 코드(`feat/isaac-escape-s3`)의 갇힌 시작 스위치. 들여온 뒤 채운다 |
+
+## 코드에서 짚을 곳(지금 가지 `feat/isaac-escape`, 줄 번호는 5a31cc2b9 기준)
+
+| 무엇 | 파일:줄 | 한 줄 설명 |
+|---|---|---|
+| 관측 순서와 칸 수 | `learning/goal_reach/task_spec.py:239`(`obs_blocks`), `:253`(`obs_dim`), `:266`(`obs_names`) | 라이다 구역 최솟값, 목표 거리 · 방향, 지금 속도, 앞 행동, 라이다 이력, 속도 상한 |
+| 관측 만들기 | `learning/goal_reach/task_spec.py:810`(`build_observation`), `learning/store_arena/store_arena_env.py:1079`(`_get_observations`) | 매 제어 주기 텐서로 모음 |
+| 행동 → 바퀴 | `learning/goal_reach/task_spec.py:289`(`action_to_target`), `:778`(`twist_to_wheels`), `learning/goal_reach/goal_reach_env.py:212`(`_pre_physics_step`) | 정책 출력 [-1, 1] 두 개를 (v, w)로, 다시 바퀴 속도로 |
+| 보상 | `learning/goal_reach/task_spec.py:896`(`compute_reward`: 진행 · 시간 · 도착 · 충돌), `learning/store_arena/store_arena_env.py:1020`(`_get_rewards`: 벽 가까움 · 행동 변화 · w 부호 바뀜 · 사람 · 양보) | |
+| 종료 조건 | `learning/goal_reach/task_spec.py:882`(`episode_outcome`: 성공 · 충돌 · 범위 이탈), `learning/store_arena/store_arena_env.py:947`(`_get_dones`: 스침 처리, 시간 초과 나누기) | |
+| 시작 자세 | `learning/store_arena/store_arena_env.py:456`(`_reset_idx`) | 3단계에서 갇힌 자세를 넣는 곳 |

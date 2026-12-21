@@ -180,6 +180,28 @@ class ArenaSpec:
     ghost_headon_prob: float = 0.25
     ghost_scenario_prob: float = 0.25
     intent_ablate: int = 0  # 1: intent 항목을 0 으로 (로봇이 없는 듯 보임), 평가 전용
+    # ---- 막힘 시작과 빠져나오기 (stuck_spec, escape_env, escape_reward, ESCAPE.md) ----
+    # stuck_start_prob 0 이면 표를 만들지 않고 난수도 안 뽑아 이전 실행과 같다
+    stuck_start_prob: float = 0.0  # 막힘 자세에서 시작하는 에피소드 비율
+    stuck_kinds: str = "shelf,box,keepout"  # stuck_spec.KINDS 쉼표 목록
+    stuck_set: str = "train"  # train 또는 heldout (평가 전용)
+    stuck_eval: int = 0  # 1: env i 의 k 번째 리셋이 행 (i + k * num_envs) % 행 수 (결정적 평가)
+    stuck_clear_m: tuple[float, float] = (0.01, 0.03)  # 진열대 · 상자 옆 시작 발자국 여유
+    stuck_candidates: int = 2048  # 종류별 후보 수 (보류 구분과 경계 버림 전)
+    stuck_seed: int = 0
+    stuck_holdout_frac: float = 0.25
+    stuck_cell_m: float = 0.10  # 보류 구분 칸
+    stuck_guard_m: float = 0.02  # 다른 구분 칸 경계에서 이 안의 자세는 버림
+    stuck_path_m: float = 0.30  # 자세와 붙일 경로 점 사이 최대 거리
+    stuck_min_remaining_m: float = 0.5  # 붙인 점부터 남은 경로 최소
+    stuck_dynamic: int = 0  # 0: 막힘 에피소드에서 사람 · 카트 · 플릿 로봇을 끔
+    escape_clear_m: float = 0.05  # 빠져나옴: 벽 · 선반 · 상자 여유 이상이고 중심이 금지 칸 밖
+    escape_s: float = 10.0  # 평가: 이 시간 안에 빠져나와야 셈 (Nav2 movement_time_allowance)
+    # 보상 후보 (ESCAPE.md): 모두 0 이면 E0 (기존 보상)
+    w_escape_shaping: float = 0.0  # E1: 퍼텐셜 차 (여유 / escape_clear_m, 금지 구역 깊이)
+    escape_depth_m: float = 0.10  # E1 금지 구역 깊이 정규화
+    w_escape_bonus: float = 0.0  # E2: 처음 빠져나올 때 한 번
+    escape_free_back: int = 0  # E2: 1 이면 빠져나오기 전 음의 진행 항을 되돌림
 
 
 ARENA = ArenaSpec()
