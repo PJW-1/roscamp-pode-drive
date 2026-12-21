@@ -41,6 +41,7 @@ class StuckStartMixin:
             "yaw": t(table.yaw[rows], dtype=torch.float32, device=dev),
             "prog": t(table.prog[rows], device=dev),
             "kind": t(table.kind[rows], device=dev),
+            "clear": t(table.clear[rows], dtype=torch.float32, device=dev),
             "row": t(rows, device=dev),  # 표 전체의 행 번호 (평가 짝짓기용)
         }
         self.ko_closed = t(kmap.closed, device=dev)
@@ -100,7 +101,10 @@ class StuckStartMixin:
         self.escaped[env_ids] = False
         self.esc_prev[env_ids] = False
         self.esc_t[env_ids] = float("inf")
-        self.esc_phi[env_ids] = float("nan")  # 첫 스텝의 퍼텐셜을 시작 값으로
+        _, depth = self.keepout_at(st["xy"][row])  # E1 시작 퍼텐셜: 표의 시작 여유와 깊이
+        a = self.arena
+        phi0 = er.potential(st["clear"][row], depth, a.escape_clear_m, a.escape_depth_m)
+        self.esc_phi[env_ids] = torch.where(pick, phi0, 1.0)
 
     def _stuck_quiet_movers(self, env_ids) -> None:
         if self.stuck is None or self.arena.stuck_dynamic:
@@ -137,7 +141,7 @@ class StuckStartMixin:
         if self.stuck is None:
             return {}
         a = self.arena
-        prev = torch.where(self.esc_phi.isnan(), self.esc_phi_now, self.esc_phi)
+        prev = self.esc_phi
         active = (self.stuck_kind >= 0) & ~self.esc_prev
         top = self.reward_v_cap()
         top = self.ACTION_V_MAX if top is None else top

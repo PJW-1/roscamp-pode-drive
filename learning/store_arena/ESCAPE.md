@@ -16,7 +16,8 @@ stuck table, draws no extra random numbers and gets the same reward and logs as 
 
 The table is built once when the env is created (about 10 s for the 4416 routes of the
 t_demo_hist_sym settings). Each row is a base_link pose (x, y, yaw), one of the precomputed routes
-(`route_spec`), the path index the robot is attached to (`prog`), the kind and the split. The
+(`route_spec`), the path index the robot is attached to (`prog`), the kind and the split. For keepout poses the checks use the path index the env's first
+`route_spec.follow` will move to (the nearest point within `follow_window` of the attach index). The
 route's boxes are placed as usual, the episode's progress starts at the attach index, so the policy
 sees the lookahead point `lookahead_m` ahead on that route as its goal, and success is still
 reaching the route's goal node.
@@ -37,17 +38,21 @@ Counts with the t_demo_hist_sym route settings (`obstacle_demo_share=0.5`, 96 la
 
 | kind | train | held-out | held-out area |
 |---|---|---|---|
-| shelf | 1006 | 198 | 9 cells of 10 cm, x 0.65..1.38 |
-| box | 1276 | 305 | 22 cells, x 0.22..1.75 |
-| keepout | 1304 | 421 | east `keepout_extra` (120), J_E/EXPRESS pad (159), OUT_DOCK/EXPRESS pad west (142) |
+| shelf | 947 | 219 | 7 cells of 10 cm, x 0.62..1.57 |
+| box | 1163 | 221 | 27 cells, x 0.26..1.77 |
+| keepout | 1245 | 341 | 5 cells: WORK_DOCK pad (186), J_E/EXPRESS pad (129), OUT_DOCK pad (26) |
 
-Training keepout poses are the west `keepout_extra` (117), the WORK_DOCK pad (713) and the other pads.
+Training keepout poses: OUT_DOCK pad (520), east `keepout_extra` (254), WORK_DOCK pad (207),
+J_E/EXPRESS pad (148), west `keepout_extra` (116). Neither charging-divider rect is in the held-out set.
 
-**Hold-out.** The floor is cut into 10 cm cells (`stuck_cell_m`). Per kind, cells are taken into the
-held-out set in a seeded hash order until it holds at least 25 % of that kind's candidates; then every
-pose within `stuck_guard_m` 0.02 m of a cell of the other set is dropped. So no held-out start is in
-a cell any training start uses, and every training start is at least 2 cm (in practice mostly much
-more) from every held-out start of the same kind. Why cells and not a plain seeded hash per pose: a
+**Hold-out.** The floor is cut into 10 cm cells (`stuck_cell_m`), one split for all kinds. Cells are
+visited in a seeded hash order and taken into the held-out set when they hold a pose of a kind whose
+held-out share is still below 25 %, until every kind reaches 25 % (a kind can end above it); then
+every pose within `stuck_guard_m` 0.02 m of a cell of the other set is dropped. So no held-out start
+of any kind is in a cell a training start uses, and every training start is at least 2 cm (in
+practice mostly much more) from every held-out start. The table does not depend on `stuck_kinds`
+(each kind has its own random stream, a kind with no candidates, e.g. box with `obstacle_max=0`, is
+empty). Why cells and not a plain seeded hash per pose: a
 per-pose split puts near-copies of each held-out pose (a millimetre away, same face, same heading)
 into training, which measures memory, not escaping. Why not one whole region per kind: with three
 shelves and a few keepout patches a region split leaves too few places per set. The cost: held-out
@@ -91,7 +96,7 @@ episodes, and only until the robot has escaped.
 | | settings | formula (per step, stuck episode, before the escape step inclusive) |
 |---|---|---|
 | E0 | `stuck_start_prob=0.5` only | existing reward |
-| E1 | E0 + `w_escape_shaping=5` (`escape_depth_m=0.10`) | `w (phi_t - phi_{t-1})`, `phi = min(min(clear / 0.05, 1), 1 - min(depth / 0.10, 1))`, depth = distance from the centre to the nearest open cell of the keepout mask; `phi = 1` once escaped and the term stops |
+| E1 | E0 + `w_escape_shaping=5` (`escape_depth_m=0.10`) | `w (phi_t - phi_{t-1})`, `phi_0` from the start pose, `phi = min(min(clear / 0.05, 1), 1 - min(depth / 0.10, 1))`, depth = distance from the centre to the nearest open cell of the keepout mask; `phi = 1` once escaped and the term stops |
 | E2 | E0 + `w_escape_bonus=3` + `escape_free_back=1` | `+3` once at the escape step; while not escaped, a negative progress term is refunded: `+max(-progress, 0)` |
 
 Expected behaviour and risks:
@@ -175,11 +180,11 @@ bash learning/gpu_run.sh "<owner>" .venv/Scripts/python.exe $S/train.py --out D:
   --viz none --num_envs 4096 --max_iterations 300 --seed 3 --init $P --init_std 0.3 --symmetry aug \
   $BASE --set stuck_start_prob=0.5 $E1
 
-# held-out evaluation: 924 rows (198 + 305 + 421), one episode each; same for every policy
+# held-out evaluation: 781 rows (219 + 221 + 341), one episode each; same for every policy
 EVAL="--set prev_action_obs=1 --set critic_privileged=1 --set speed_cap_obs=1 --set lidar_frames=3 \
  --set lidar_stride_steps=4 --set obstacle_demo_share=0.5 --set robot_max=2 --set robot_priority_prob=0.5 \
  --set speed_cap_range=0.12,0.12 --set stuck_start_prob=1 --set stuck_set=heldout --set stuck_eval=1"
-bash learning/gpu_run.sh "<owner>" .venv/Scripts/python.exe $S/play.py --checkpoint <model.pt> --num_envs 924 \
+bash learning/gpu_run.sh "<owner>" .venv/Scripts/python.exe $S/play.py --checkpoint <model.pt> --num_envs 781 \
   --episodes 1 --seed 7 --viz none --out D:/isaac/runs/store_arena/esc/e_<name>_held $EVAL
 # rule baseline: add --policy rule_backoff (the checkpoint is loaded but not used)
 ```

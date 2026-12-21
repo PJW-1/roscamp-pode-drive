@@ -156,7 +156,8 @@ def face_pose(rng, rect, toward, c, spec):
 
 def attach(routes, r: int, xy, spec, kmap: KeepoutMap | None = None):
     """자세에 붙일 경로 점 인덱스 또는 None. 남은 경로 stuck_min_remaining_m 이상, 거리
-    stuck_path_m 이하, kmap 이 있으면 진행점, lookahead 점, 목표가 금지 구역 밖."""
+    stuck_path_m 이하, kmap 이 있으면 리셋의 첫 route_spec.follow 가 고를 진행점 (붙인 점부터
+    follow_window 안에서 가장 가까운 점), 그 lookahead 점, 목표가 금지 구역 밖."""
     k = int(routes.npts[r])
     p, cum = routes.path[r, :k], routes.cum[r, :k]
     ok = cum <= cum[-1] - spec.stuck_min_remaining_m
@@ -169,8 +170,10 @@ def attach(routes, r: int, xy, spec, kmap: KeepoutMap | None = None):
     if d[j] > spec.stuck_path_m:
         return None
     if kmap is not None:
-        la = min(int(np.searchsorted(cum, cum[j] + spec.lookahead_m)), k - 1)
-        if kmap.lookup(p[la])[0] or kmap.lookup(p[-1])[0]:
+        end = min(j + int(spec.follow_window), k - 1) + 1
+        j2 = j + int(np.hypot(*(p[j:end] - xy).T).argmin())
+        la = min(int(np.searchsorted(cum, cum[j2] + spec.lookahead_m)), k - 1)
+        if kmap.lookup(p[[j2, la, k - 1]])[0].any():
             return None
     return j
 
@@ -221,6 +224,8 @@ def _candidates(kind: str, n: int, rng, spec, routes, static, shelves, kmap, bat
     lo, hi = spec.stuck_clear_m
     out = []
     boxed = np.nonzero(~np.isnan(routes.obstacle_xy[..., 0]).all(-1))[0]
+    if kind == "box" and len(boxed) == 0:  # 상자 없는 배치뿐 (obstacle_max=0 등)
+        return []
     tries = 0
     while len(out) < n and tries < 400 * n:
         props = []
@@ -262,19 +267,28 @@ def arena_point_rect(pt, rects: np.ndarray) -> np.ndarray:
     return np.hypot(dx, dy)
 
 
-def holdout_split(xy: np.ndarray, kind_id: int, spec) -> tuple[np.ndarray, np.ndarray]:
-    """(held (P,), keep (P,)). 칸 (stuck_cell_m) 을 시드 해시 순서로 보류에 넣어 보류 자세가
-    stuck_holdout_frac 이상이 되게 하고, 다른 구분 칸에서 stuck_guard_m 안의 자세는 keep 거짓."""
+def holdout_split(xy: np.ndarray, kind: np.ndarray, spec) -> tuple[np.ndarray, np.ndarray]:
+    """(held (P,), keep (P,)), 종류를 가리지 않는 한 칸 구분. 칸 (stuck_cell_m) 을 시드 해시 순서로
+    보되, 아직 보류가 stuck_holdout_frac 에 못 미친 종류의 자세가 든 칸만 보류에 넣는다.
+    다른 구분 칸에서 stuck_guard_m 안의 자세 (종류 무관) 는 keep 거짓."""
     cell = np.floor(xy / spec.stuck_cell_m).astype(int)
     keys = sorted({tuple(c) for c in cell.tolist()})
-    score = {k: np.random.default_rng([int(spec.stuck_seed), kind_id, k[0] + 1000, k[1] + 1000])
-             .random() for k in keys}
-    held_cells, count = set(), 0
+    score = {k: np.random.default_rng([int(spec.stuck_seed), k[0] + 1000, k[1] + 1000]).random()
+             for k in keys}
+    kinds = np.unique(kind)
+    need = {int(k): spec.stuck_holdout_frac * int((kind == k).sum()) for k in kinds}
+    got = dict.fromkeys(need, 0)
+    held_cells = set()
     for k in sorted(keys, key=score.get):
-        if count >= spec.stuck_holdout_frac * len(xy):
+        if all(got[q] >= need[q] for q in need):
             break
+        inside = np.all(cell == np.array(k), -1)
+        here = {int(q): int((inside & (kind == q)).sum()) for q in kinds}
+        if not any(here[q] and got[q] < need[q] for q in need):
+            continue
         held_cells.add(k)
-        count += int(np.all(cell == np.array(k), -1).sum())
+        for q in need:
+            got[q] += here[q]
     held = np.array([tuple(c) in held_cells for c in cell.tolist()], dtype=bool)
     keep = np.ones(len(xy), dtype=bool)
     g = spec.stuck_guard_m
@@ -298,15 +312,17 @@ def build_table(spec, site, static: np.ndarray, routes, kmap: KeepoutMap | None 
             shelf_rects.append((b.x0, b.y0, b.x1, b.y1))
     shelves = np.array(shelf_rects)
     cols = {k: [] for k in ("route", "xy", "yaw", "prog", "kind", "clear", "held")}
-    for kid, kind in enumerate(KINDS):
+    rows, kinds = [], []
+    for kid, kind in enumerate(KINDS):  # 종류마다 따로 난수: stuck_kinds 와 무관하게 같은 표
         rng = np.random.default_rng([int(spec.stuck_seed), kid])
-        rows = _candidates(kind, int(spec.stuck_candidates), rng, spec, routes, static, shelves,
-                           kmap)
-        if not rows:
-            continue
+        got = _candidates(kind, int(spec.stuck_candidates), rng, spec, routes, static, shelves,
+                          kmap)
+        rows += got
+        kinds += [kid] * len(got)
+    if rows:
         xy = np.array([r_[1] for r_ in rows])
-        held, keep = holdout_split(xy, kid, spec)
-        for (r, _, yaw, j, cl), p, h, k_ in zip(rows, xy, held, keep, strict=True):
+        held, keep = holdout_split(xy, np.array(kinds), spec)
+        for (r, _, yaw, j, cl), p, kid, h, k_ in zip(rows, xy, kinds, held, keep, strict=True):
             if not k_:
                 continue
             for key, v in zip(cols, (r, p, yaw, j, kid, cl, h), strict=True):

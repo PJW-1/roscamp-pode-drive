@@ -72,25 +72,42 @@ def test_shelf_and_box_rows_sit_beside_their_obstacle(built):
 
 def test_keepout_rows_aim_outside_the_zone(built):
     _, _, routes, kmap, t = built
-    for i in np.nonzero(t.kind == SS.KINDS.index("keepout"))[0]:
+    rows = np.nonzero(t.kind == SS.KINDS.index("keepout"))[0]
+    f32 = torch.float32
+    prog, _, la = R.follow(  # env 리셋의 첫 _follow 와 같게
+        torch.as_tensor(routes.path[t.route[rows]], dtype=f32),
+        torch.as_tensor(routes.cum[t.route[rows]], dtype=f32),
+        torch.as_tensor(routes.npts[t.route[rows]]), torch.as_tensor(t.prog[rows]),
+        torch.as_tensor(t.xy[rows], dtype=f32), SPEC.lookahead_m, int(SPEC.follow_window))
+    for n_, i in enumerate(rows):
         r, j = t.route[i], t.prog[i]
         k = routes.npts[r]
         cum = routes.cum[r, :k]
-        la = min(int(np.searchsorted(cum, cum[j] + SPEC.lookahead_m)), k - 1)
-        pts = routes.path[r, [j, la, k - 1]]
+        pts = np.stack((routes.path[r, int(prog[n_])], la[n_].double().numpy(), routes.path[r, k - 1]))
         assert not kmap.lookup(pts)[0].any()
         assert np.hypot(*(routes.path[r, j] - t.xy[i])) <= SPEC.stuck_path_m
         assert cum[-1] - cum[j] >= SPEC.stuck_min_remaining_m
 
 
 def test_train_and_heldout_are_separate_cells_with_a_guard(built):
+    """종류를 가리지 않고: 보류 칸에는 학습 자세가 없고 두 집합 사이는 guard 이상."""
     t = built[4]
-    for k in range(len(SS.KINDS)):
-        tr, he = t.xy[(t.kind == k) & ~t.held], t.xy[(t.kind == k) & t.held]
-        cell = lambda p: {tuple(c) for c in np.floor(p / SPEC.stuck_cell_m).astype(int).tolist()}  # noqa: E731
-        assert not cell(tr) & cell(he)
-        d = np.hypot(*(tr[:, None] - he[None]).transpose(2, 0, 1)).min()
-        assert d >= SPEC.stuck_guard_m
+    tr, he = t.xy[~t.held], t.xy[t.held]
+    cell = lambda p: {tuple(c) for c in np.floor(p / SPEC.stuck_cell_m).astype(int).tolist()}  # noqa: E731
+    assert not cell(tr) & cell(he)
+    d = np.hypot(*(tr[:, None] - he[None]).transpose(2, 0, 1)).min()
+    assert d >= SPEC.stuck_guard_m
+    for k in range(len(SS.KINDS)):  # 종류마다 보류가 비율 근처 이상
+        assert t.held[t.kind == k].mean() >= 0.5 * SPEC.stuck_holdout_frac
+
+
+def test_no_boxes_still_builds_the_other_kinds(built):
+    site, static, _, kmap, _ = built
+    spec = dataclasses.replace(SPEC, obstacle_max=0, obstacle_layouts=2)
+    routes = R.build_routes(spec, site, static)
+    t = SS.build_table(spec, site, static, routes, kmap)
+    c = t.counts()
+    assert c["box"] == {"train": 0, "heldout": 0} and c["shelf"]["train"] > 0
 
 
 def test_table_is_deterministic(built):
@@ -190,6 +207,33 @@ def test_eval_mode_cycles_heldout_rows(built):
     assert not f._new_corner.any() and not f._new_handover.any() and not f._new_w0.any()
     f._stuck_draw(5, torch.zeros(5))  # 두 번째 리셋은 num_envs 만큼 뒤 행
     assert f._new_stuck_row.tolist() == ((torch.arange(5) + 5) % m).tolist()
+
+
+def test_first_step_shaping_starts_from_the_start_potential(built):
+    site, static, routes, _, t = built
+    spec = dataclasses.replace(SPEC, stuck_start_prob=1.0, stuck_eval=1, stuck_set="heldout",
+                               w_escape_shaping=5.0)
+    f = _Fake(spec, routes, site, static, n=3)
+    f._reset_ids = torch.arange(3)
+    f._new_route = torch.zeros(3, dtype=torch.long)
+    f._new_corner = f._new_handover = torch.zeros(3, dtype=torch.bool)
+    f._new_w0 = torch.zeros(3)
+    f._stuck_draw(3, torch.zeros(3))
+    f.prog = torch.zeros(3, dtype=torch.long)
+    f._stuck_reset(torch.arange(3))
+    rows = f.stuck["row"][f._new_stuck_row].numpy()
+    inside, depth = f.keepout_at(torch.as_tensor(t.xy[rows], dtype=torch.float32))
+    phi0 = ER.potential(torch.as_tensor(t.clear[rows], dtype=torch.float32), depth, 0.05, 0.10)
+    torch.testing.assert_close(f.esc_phi, phi0)
+    assert (f.prog.numpy() == t.prog[rows]).all()
+    # 첫 스텝에 바로 빠져나오면 shaping 은 w (1 - phi0)
+    f.esc_phi_now = torch.ones(3)
+    f.escaped = torch.ones(3, dtype=torch.bool)
+    f.d_now = torch.zeros(3)
+    f.spec = A.ts.SPEC
+    f.reward_v_cap = lambda: None
+    terms = f._stuck_terms(torch.zeros(3))
+    torch.testing.assert_close(terms["escape_shaping"], 5.0 * (1.0 - phi0))
 
 
 def test_keepout_lookup_on_device_matches_numpy(built):
