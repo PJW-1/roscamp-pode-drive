@@ -1237,13 +1237,14 @@ class StoreArenaEnv(GoalReachEnv):
     def person_vel_step(self, xy, yaw) -> torch.Tensor:
         """사람 속도 블록 (n, 3): 이번 스텝에 받은 비전 탐지 가운데 종류가 사람인 것 (오분류 포함) 으로
         실물 추적 노드의 규칙 (person_velocity) 을 돌림. vision.step() 바로 뒤에 부름.
-        실물의 "지금" = 마지막 프레임 촬영 시각 + 받은 뒤 지난 시간 = 지금 스텝 - 지연 (에피소드 안 지연 일정)."""
+        실물의 "지금" (ce0122630) = 마지막 프레임 촬영 시각 + 받기까지 늦음 + 받은 뒤 지난 시간 = 지금 스텝
+        (시뮬은 시계가 맞음). 그래서 나이에 비전 지연이 들어간다."""
         pv_, vm = self.person_vel, self.vision
         step = self.episode_length_buf
         pv_.record_pose(step, xy, yaw)
         pv_.received(vm.last_got, step)
         pv_.add(vm.last_det & (vm.kind == vsim.PERSON), vm.stamp_step, vm.dist, vm.bearing)
-        f, l_, ok = pv_.heading_velocity(step - vm.delay_steps, step, yaw)
+        f, l_, ok = pv_.heading_velocity(step, step, yaw)
         return ts.person_vel_block(f.float(), l_.float(), ok)
 
     def scene_hashes(self) -> list[str]:

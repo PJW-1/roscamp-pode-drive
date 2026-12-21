@@ -32,9 +32,9 @@ from test_widen_checkpoint import (  # noqa: E402
 DT = 1.0 / 20.0
 
 
-# ---- reference rule = the real node's CVKalman (copy of tracks.py at dad2eb5b7) ----
+# ---- reference rule = the real node's CVKalman (copy of tracks.py at ce0122630) ----
 spec_ = importlib.util.spec_from_file_location(
-    "real_tracks_dad2eb5b7", os.path.join(HERE, "fixtures", "real_tracks_dad2eb5b7.py")
+    "real_tracks_ce0122630", os.path.join(HERE, "fixtures", "real_tracks_ce0122630.py")
 )
 real = importlib.util.module_from_spec(spec_)
 spec_.loader.exec_module(real)
@@ -166,7 +166,7 @@ def run_streams(n_env=24, steps=400, seed=3):
         batch.received(torch.tensor(got), step_t)
         batch.add(torch.tensor(mask), torch.tensor(src), torch.tensor(dist, dtype=torch.float64),
                   torch.tensor(bear, dtype=torch.float64))
-        now_t = step_t - torch.tensor(delay)
+        now_t = step_t  # synced clocks: now = the current step (ce0122630)
         f, l_, ok = batch.heading_velocity(now_t, step_t, yaw)
         for i in range(n_env):
             if got[i]:
@@ -175,7 +175,7 @@ def run_streams(n_env=24, steps=400, seed=3):
                 rx, ry, ryaw = poses[i][src[i]]
                 rejects += refs[i].add(src[i] * DT, *pv.detection_point(rx, ry, ryaw, dist[i], bear[i])) == "REJECT"
             alive = recv[i] >= 0 and (ep[i] - recv[i]) * DT <= pv.MAX_AGE_S + pv.EPS_S
-            rf, rl, rok = refs[i].heading_velocity((ep[i] - delay[i]) * DT, robot[i][2], alive)
+            rf, rl, rok = refs[i].heading_velocity(ep[i] * DT, robot[i][2], alive)
             assert bool(ok[i]) == rok, (i, ep[i])
             worst = max(worst, abs(float(f[i]) - rf), abs(float(l_[i]) - rl))
             valid_seen += rok
@@ -203,12 +203,15 @@ def test_tracker_uses_no_random_numbers():
 
 
 # ---- with the vision noise model ----
-def through_vision(n, dist0, speed, seed=11, steps=None):
+def through_vision(n, dist0, speed, seed=11, steps=None, delay_steps=None):
     """Robot standing at the origin facing +x; a person (radius 0.04) crosses dist0 ahead to the left at
-    speed. Returns (valid share, left estimates, forward estimates) from step 30 on."""
+    speed. Returns (valid share, left estimates, forward estimates) from step 30 on. delay_steps fixes the
+    vision latency of every env (else drawn per env, 2-8 steps)."""
     steps = steps or int(0.5 * dist0 / speed / DT)
     vm = vsim.VisionModel(n, 1, DT, "cpu", seed=seed)
     vm.reset(torch.arange(n))
+    if delay_steps is not None:
+        vm.delay_steps[:] = delay_steps
     batch = pvt.PersonVelocityBatch(n, DT, vm.slots, "cpu")
     xy, yaw = torch.zeros(n, 2), torch.zeros(n)
     left, fwd, valid = [], [], []
@@ -222,7 +225,7 @@ def through_vision(n, dist0, speed, seed=11, steps=None):
         batch.record_pose(ep, xy, yaw)
         batch.received(vm.last_got, ep)
         batch.add(vm.last_det & (vm.kind == vsim.PERSON), vm.stamp_step, vm.dist, vm.bearing)
-        f, l_, ok = batch.heading_velocity(ep - vm.delay_steps, ep, yaw)
+        f, l_, ok = batch.heading_velocity(ep, ep, yaw)
         if k >= 30:
             left.append(l_[ok])
             fwd.append(f[ok])
@@ -357,6 +360,7 @@ def test_export_rule_matches_the_module():
 
     assert ep.PERSON_VEL_RULE == {
         "method": "cv_kalman",
+        "source": "feat/agent-recovery-person-tracks ce0122630 pode_vision tracks.py, track_node.py",
         "measurement_std": pv.MEAS_STD,
         "accel_std": pv.ACCEL_STD,
         "initial_velocity_std": pv.INIT_VEL_STD,

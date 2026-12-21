@@ -6,8 +6,8 @@
 - `_trajectory_predictor_v416`(v416)의 등속 예측 `predict`: 지평 2.0 s, 간격 0.1 s, 측정 시각에서 지난 시간(age)만큼 앞으로.
 가져오지 않은 것: 바퀴 명령, 길 계획, 절대 토픽 이름(`/human_tracking/...`), ROS 노드 부분.
 바꾼 것:
-- 물체 하나가 아니라 여럿을 따른다. 프레임마다 검출을 추적에 짝짓는다(게이트 안 마할라노비스 비용이 작은 것부터,
-  종류가 같을 때만). 짝이 없는 검출은 새 추적, `reset_gap_s` 넘게 못 본 추적은 버린다.
+- 물체 하나가 아니라 여럿을 따른다. 프레임마다 검출을 추적에 짝짓는다(종류가 같고 게이트 안인 짝 가운데
+  가장 많이 잇고, 그다음 마할라노비스 비용 합이 가장 작게. 헝가리안). 짝이 없는 검출은 새 추적, `reset_gap_s` 넘게 못 본 추적은 버린다.
 - 시각은 나노초 정수 대신 초(float)로 받는다.
 - 측정 표준편차 기본값을 0.01 m(출처에 "provisional"로 적힘)에서 0.05 m로 바꿨다. 검출 자리는 라이다 덩어리의
   가장 가까운 점이라 걸음마다 몇 cm 흔들리고, 0.01이면 게이트 9.21에 자주 걸려 같은 사람이 새 추적으로 갈린다.
@@ -105,6 +105,53 @@ def predict(x, y, vx, vy, age, p: TrackParams):
             for i in range(round(p.horizon_s / p.step_s) + 1)]
 
 
+FAR = 1e6   # 게이트 밖 · 종류 다름. 게이트 안 비용(9.21 이하)을 모두 더해도 이보다 작다
+
+
+def _hungarian(a):
+    """행 수 <= 열 수인 비용 표의 최소 합 할당(헝가리안, O(n²m)). {행: 열}."""
+    n, m = len(a), len(a[0])
+    u, v, p, way = [0.0] * (n + 1), [0.0] * (m + 1), [0] * (m + 1), [0] * (m + 1)
+    for i in range(1, n + 1):
+        p[0], j0 = i, 0
+        minv, used = [math.inf] * (m + 1), [False] * (m + 1)
+        while True:
+            used[j0] = True
+            i0, delta, j1 = p[j0], math.inf, 0
+            for j in range(1, m + 1):
+                if not used[j]:
+                    cur = a[i0 - 1][j - 1] - u[i0] - v[j]
+                    if cur < minv[j]:
+                        minv[j], way[j] = cur, j0
+                    if minv[j] < delta:
+                        delta, j1 = minv[j], j
+            for j in range(m + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while j0:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+    return {p[j] - 1: j - 1 for j in range(1, m + 1) if p[j]}
+
+
+def assign(cost):
+    """비용 표(행 = 추적, 열 = 검출) → FAR가 아닌 짝 [(행, 열)]. 짝 수를 먼저 늘리고 그다음 합을 줄인다."""
+    if not cost or not cost[0]:
+        return []
+    if len(cost) <= len(cost[0]):
+        pairs = _hungarian(cost).items()
+    else:
+        pairs = ((r, c) for c, r in _hungarian([list(col) for col in zip(*cost, strict=True)]).items())
+    return sorted((r, c) for r, c in pairs if cost[r][c] < FAR)
+
+
 class Track:
     def __init__(self, track_id, kind, z, stamp, p):
         self.id, self.kind = track_id, kind
@@ -124,27 +171,22 @@ class Tracker:
         self.tracks = [t for t in self.tracks if now - t.kf.stamp <= self.p.reset_gap_s]
 
     def update(self, stamp, detections):
-        """detections: [(종류, x, y)] (odom 틀). 같은 종류끼리만, 비용이 작은 짝부터 정한다."""
+        """detections: [(종류, x, y)] (odom 틀). 같은 종류 · 게이트 안 짝 가운데, 가장 많이 잇고 비용 합이 가장 작게."""
         self.prune(stamp)
-        pairs = []
-        for di, (kind, x, y) in enumerate(detections):
-            for ti, t in enumerate(self.tracks):
-                if t.kind != kind:
-                    continue
-                d2 = t.kf.distance((x, y), stamp)
-                if d2 <= self.p.gate:
-                    pairs.append((d2, ti, di))
-        pairs.sort()
-        used_t, used_d = set(), set()
-        for _, ti, di in pairs:
-            if ti in used_t or di in used_d:
-                continue
-            used_t.add(ti)
-            used_d.add(di)
+        cost = [[FAR] * len(detections) for _ in self.tracks]
+        for ti, t in enumerate(self.tracks):
+            for di, (kind, x, y) in enumerate(detections):
+                if t.kind == kind:
+                    d2 = t.kf.distance((x, y), stamp)
+                    if d2 <= self.p.gate:
+                        cost[ti][di] = d2
+        used = set()
+        for ti, di in assign(cost):
+            used.add(di)
             _, x, y = detections[di]
             self.tracks[ti].kf.update((x, y), stamp)
         for di, (kind, x, y) in enumerate(detections):
-            if di not in used_d:
+            if di not in used:
                 self.tracks.append(Track(self.next_id, kind, (x, y), stamp, self.p))
                 self.next_id += 1
 

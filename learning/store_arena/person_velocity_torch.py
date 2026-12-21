@@ -1,5 +1,5 @@
 """Vectorized person velocity for the Isaac env: the same rule as person_velocity.py (port of the real
-node's CVKalman at dad2eb5b7) for n envs at once, a batched 4x4 Kalman filter in float64. Times are whole
+node's CVKalman at ce0122630) for n envs at once, a batched 4x4 Kalman filter in float64. Times are whole
 control steps (as in vision_sim.VisionModel), converted to seconds with dt. No random numbers: turning it
 on does not change the vision model's or the scene's streams. test_person_velocity.py checks it against
 the reference on random detection streams.
@@ -89,7 +89,7 @@ class PersonVelocityBatch:
 
     def velocity(self, now_step: torch.Tensor, ep_step: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """(vx, vy, valid) (n,) float64 in odom; 0 when not valid. now_step = the real node's "now" in
-        capture steps (current step - latency), ep_step = current step (for "alive")."""
+        capture steps (the current step: clocks are synced in the sim), ep_step = current step (for "alive")."""
         dt = self.dt
         age = (now_step.long() - self.stamp).double() * dt
         span = (self.stamp - self.start).double() * dt

@@ -74,10 +74,11 @@ def block_entries(spec) -> dict:
     return out
 
 
-# 사람 속도 규칙의 값 (store_arena/person_velocity.py = 실물 추적 노드 tracks.py dad2eb5b7 의 TrackParams 와
+# 사람 속도 규칙의 값 (store_arena/person_velocity.py = 실물 추적 노드 tracks.py ce0122630 의 TrackParams 와
 # 같아야 함: test_person_velocity 가 확인)
 PERSON_VEL_RULE = {
     "method": "cv_kalman",
+    "source": "feat/agent-recovery-person-tracks ce0122630 pode_vision tracks.py, track_node.py",
     "measurement_std": 0.05,
     "accel_std": 0.15,
     "initial_velocity_std": 0.20,

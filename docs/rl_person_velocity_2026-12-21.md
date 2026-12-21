@@ -36,11 +36,11 @@ robot's heading now. 0.2 m/s: people in the scaled arena walk 0.05-0.15 m/s (`mo
 ## 3. How the velocity is computed (not the simulator's true velocity)
 
 The velocity uses the real person-tracking node's method: branch `feat/agent-recovery-person-tracks` at
-dad2eb5b7, `pode/pode_vision/pode_vision/tracks.py` (`CVKalman`, `TrackParams`, the `valid` of
+ce0122630, `pode/pode_vision/pode_vision/tracks.py` (`CVKalman`, `TrackParams`, the `valid` of
 `Tracker.snapshot`) and `track_node.py` (which detections feed a track, "now", "alive"). The tracker was
 ported from `pinky_dynamic_v424.py`. `learning/store_arena/person_velocity.py` is the port (numpy, no ROS).
 `person_velocity_torch.py` is its vectorized twin for the env: a batched 4x4 Kalman filter in float64.
-An exact copy of the real `tracks.py` is kept as `learning/store_arena/fixtures/real_tracks_dad2eb5b7.py`, and
+An exact copy of the real `tracks.py` is kept as `learning/store_arena/fixtures/real_tracks_ce0122630.py`, and
 `test_person_velocity.py` checks three things:
 - On four hand streams (walk, noisy with gaps, outlier, long gap), the port gives the real `CVKalman`'s status
   word, state and covariance (to 1e-12) and its validity at four "now" values.
@@ -57,8 +57,8 @@ Real rule, as ported:
 | gate | Mahalanobis^2 of the detection to the prediction <= 9.21, else REJECT (track unchanged) | 9.21 |
 | reset | detection more than 0.5 s after the last update starts the track again | reset_gap 0.5 s |
 | valid | samples >= 5, last - first update >= 0.3 s, 0 <= age <= 0.5 s, and alive | |
-| age | now - last update stamp; now = newest frame's scan stamp + time since that frame was received | |
-| alive | last detection message (even an empty one) received <= 0.5 s ago, not camera/scan lost | |
+| age | now - last update stamp; now = newest frame's scan stamp + its scan-to-receive lag (0 if outside -0.05..2.0 s: clocks out of sync) + (node clock - receive time) = the node clock when clocks agree, so the age includes the latency | |
+| alive | last detection message (even an empty one) received <= 0.5 s ago on the node clock, not camera/scan lost | |
 | output | (vx, vy) of the state, rotated into the robot heading now, / 0.2 m/s, clamped; zeros when not valid | |
 
 What feeds the track in the sim:
@@ -86,15 +86,16 @@ Deliberate differences from the real node:
    (reset gap, minimum duration, age) carry a 1e-6 s tolerance so that 10 steps count as 0.5 s and 6 steps as
    0.3 s. The real node compares float stamps without tolerance, so the two can differ only at an exact
    boundary.
-3. **Age.** The real node counts age from receipt (dad2eb5b7, after fix 5c1c59a3d):
-   now = newest scan stamp + (time since that frame was received). In the sim the latency is constant within
-   an episode, so that "now" is exactly (current step - latency). The env passes `episode step -
-   delay_steps`. As in the real node, the age therefore leaves out the newest frame's transport latency but
-   counts how long ago the track's last update was captured.
+3. **Age.** Since ce0122630 (after 8653d78b4) the real node's "now" adds the scan-to-receive lag back.
+   With synced clocks it equals the node clock, so the age includes the vision latency. Only when the lag
+   falls outside -0.05..2.0 s (clocks out of sync, counted as `clock_off`) does it drop the lag. The
+   earlier dad2eb5b7 rule counted from receipt. The sim's clocks are synced, so the env passes the current
+   episode step as "now". With latency 0.1-0.4 s and max age 0.5 s, a detection can be used for only
+   0.1-0.4 s after it arrives; the table below shows the effect.
 4. **TF and map frame.** The sim uses the true robot pose (odom = world). The real node rotates its output
    into map with the latest map <- odom TF and marks everything invalid without that TF. The sim always has
    it.
-5. **Empty batches** (fix dad2eb5b7): an empty message has no scan stamp and never touches a track, in both.
+5. **Empty batches** (fix dad2eb5b7, kept in ce0122630): an empty message has no scan stamp and never touches a track, in both.
 6. **Range.** The sim vision model sees 0.15-1.5 m (12-02 assumption). The real detector, in its default
    setting, sees only up to 1.0 m within +-31 deg. A person seen at 1.0-1.5 m has a valid velocity in the sim
    but no track in the real node.
@@ -103,16 +104,19 @@ Deliberate differences from the real node:
    decimals. A consumer of the real topic sees values and validity changes up to 0.1 s later.
 
 Measured with the vision model (robot standing at the origin, person, radius 0.04, crossing ahead to the
-left, 512 envs, from step 30 on, no Isaac; `test_person_velocity.through_vision`):
+left, 512 envs, from step 30 on, no Isaac; `test_person_velocity.through_vision`; age rule of ce0122630):
 
-| distance, speed | valid share | left mean | left std | forward mean | forward std |
-|---|---|---|---|---|---|
-| 1.0 m, 0.10 m/s | 0.996 | 0.0959 | 0.0179 | -0.0001 | 0.0058 |
-| 0.6 m, 0.05 m/s | 0.996 | 0.0466 | 0.0103 | -0.0001 | 0.0054 |
-| 1.3 m, 0.15 m/s | 0.996 | 0.1449 | 0.0239 | -0.0001 | 0.0061 |
+| distance, speed | latency | valid share | left mean | left std | forward mean | forward std |
+|---|---|---|---|---|---|---|
+| 1.0 m, 0.10 m/s | 0.1-0.4 s per env | 0.972 | 0.0960 | 0.0179 | -0.0000 | 0.0058 |
+| 0.6 m, 0.05 m/s | 0.1-0.4 s per env | 0.972 | 0.0466 | 0.0103 | -0.0001 | 0.0054 |
+| 1.3 m, 0.15 m/s | 0.1-0.4 s per env | 0.972 | 0.1450 | 0.0239 | -0.0001 | 0.0061 |
+| 1.0 m, 0.10 m/s | 0.4 s (8 steps) all envs | 0.895 | 0.0956 | 0.0182 | -0.0001 | 0.0060 |
+| 1.0 m, 0.10 m/s | 0.1 s (2 steps) all envs | 0.994 | 0.0957 | 0.0178 | 0.0001 | 0.0057 |
 
-These have about half the spread of the earlier least-squares version (left std 0.035 / 0.021 / 0.047),
-with the same mean.
+With the dad2eb5b7 rule (age without latency) the valid share was 0.996 for the first three cases. At the
+maximum latency, about 1 control step in 10 shows the cells as invalid. The
+left-velocity spread is about half that of the earlier least-squares version (0.035 / 0.021 / 0.047).
 
 Assumptions the real side must match, or the training noise must be changed to real values:
 1. The detection stamp is the scan or capture time (the real detector stamps each detection with its scan
@@ -124,7 +128,7 @@ Assumptions the real side must match, or the training noise must be changed to r
 5. Real camera/scan rate, latency, miss and confusion rates fall inside the training ranges (10-15 Hz,
    0.1-0.4 s, 5-30 %, 5-15 %). These are still the 12-02 assumptions, not measurements. The real detector
    runs at 10 Hz.
-6. The constants equal `TrackParams` at dad2eb5b7 (a test checks this against the fixture copy). The
+6. The constants equal `TrackParams` at ce0122630 (a test checks this against the fixture copy). The
    exported `policy_spec.json` carries them under `person_vel` (`export_policy.PERSON_VEL_RULE`).
 
 C++ / ROS side later (not done):

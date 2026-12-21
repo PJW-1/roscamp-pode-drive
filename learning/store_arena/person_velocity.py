@@ -1,9 +1,9 @@
 """Person velocity from vision detections: the reference rule (numpy, no torch, no ROS).
 
-Port of the real node's tracker, branch feat/agent-recovery-person-tracks at dad2eb5b7:
+Port of the real node's tracker, branch feat/agent-recovery-person-tracks at ce0122630:
 pode/pode_vision/pode_vision/tracks.py (CVKalman, TrackParams, Tracker.snapshot "valid") and
 pode/pode_vision/pode_vision/track_node.py (which detections feed a track, "now", "alive"). An exact copy
-of tracks.py is kept as fixtures/real_tracks_dad2eb5b7.py; test_person_velocity.py checks this module
+of tracks.py is kept as fixtures/real_tracks_ce0122630.py; test_person_velocity.py checks this module
 against it. The Isaac env uses the vectorized twin person_velocity_torch.py (checked equal to this one).
 
 Real rule, as ported here:
@@ -13,22 +13,25 @@ Real rule, as ported here:
   - A track not updated for more than 0.5 s (reset_gap) is dropped; the next detection starts a new one.
   - valid = samples >= 5 and (last update - first) >= 0.3 s and 0 <= age <= 0.5 s (max_age), and the node
     is "alive": the last detection message (even an empty one) arrived at most 0.5 s ago.
-  - age = now - stamp of the last update, with now = (scan stamp of the newest frame used) + (time since
-    that frame was received). So the transport latency of the newest frame is not in the age.
+  - age = now - stamp of the last update, with now = (scan stamp of the newest frame used) + (its scan-to-
+    receive lag, set to 0 when outside -0.05..2.0 s = clocks out of sync) + (node clock - receive time).
+    With synced clocks that is the node clock now, so the age includes the vision latency (ce0122630).
+    "alive" uses the node clock too.
   - Velocity = (vx, vy) of the filter state (estimate at the last update).
 Deliberate differences (the sim vision model holds one target per frame, format doc 1):
   1. One track per robot, fed by frames whose target is classified "person". The real Tracker keeps a
-     track per object and kind (all lidar clusters within 1 m, +-31 deg) and starts a NEW track for a
+     track per object and kind (all lidar clusters within 1 m, +-31 deg; Hungarian matching since
+     ce0122630, which is the same as plain gating for one detection per kind) and starts a NEW track for a
      detection outside every gate. Here a gate-rejected detection leaves the track unchanged
      (CVKalman.update "REJECT") and is otherwise dropped. So if the held target jumps to another person
      outside the gate, the sim keeps giving the old person's (still valid) velocity until it ages out, while
      the real node has a new, not yet valid track for the new person beside the old one.
-  4. Range and rate: the sim vision model sees 0.15-1.5 m and updates at 20 Hz without rounding; the real
-     detector sees up to 1.0 m (+-31 deg) and the node publishes at 10 Hz with values rounded to 1 mm(/s).
   2. Times are whole control steps (20 Hz) converted to seconds; comparisons on durations (reset gap,
      min duration, age) use EPS_S so that 10 steps count as 0.5 s and 6 steps as 0.3 s.
-  3. With a constant latency per episode (the sim's), the real "now" equals (current step - latency);
-     the env passes that, and "alive" from the steps at which a non-missed frame arrived.
+  3. Sim clocks are synced, so "now" is the current control step (the clock_off branch never applies);
+     "alive" comes from the steps at which a non-missed frame arrived.
+  4. Range and rate: the sim vision model sees 0.15-1.5 m and updates at 20 Hz without rounding; the real
+     detector sees up to 1.0 m (+-31 deg) and the node publishes at 10 Hz with values rounded to 1 mm(/s).
 Output cells (unchanged): velocity rotated into the robot heading now (forward, left), / 0.2 m/s,
 clamped, zeros when not valid (task_spec.person_vel_block).
 """
@@ -39,7 +42,7 @@ import math
 
 import numpy as np
 
-SOURCE = "feat/agent-recovery-person-tracks dad2eb5b7 pode/pode_vision/pode_vision/tracks.py"
+SOURCE = "feat/agent-recovery-person-tracks ce0122630 pode/pode_vision/pode_vision/tracks.py, track_node.py"
 MEAS_STD = 0.05
 ACCEL_STD = 0.15
 INIT_VEL_STD = 0.20
