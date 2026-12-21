@@ -1,0 +1,9 @@
+{"run_id": "F5-r1", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "move_to:-0.10:-0.25", "outcome": "failed", "source": "fake", "t": 26.6, "seconds": 0.0}
+{"run_id": "F5-r1", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "move_to:0.25:0.00", "outcome": "failed", "source": "fake", "t": 39.9, "seconds": 0.0}
+{"run_id": "F5-r1", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "wait:5", "outcome": "failed", "source": "fake", "t": 48.1, "seconds": 0.0}
+{"run_id": "F5-r2", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "move_to:-0.10:-0.25", "outcome": "failed", "source": "fake", "t": 26.6, "seconds": 0.0}
+{"run_id": "F5-r2", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "move_to:0.25:0.00", "outcome": "failed", "source": "fake", "t": 39.9, "seconds": 0.0}
+{"run_id": "F5-r2", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "wait:5", "outcome": "failed", "source": "fake", "t": 48.1, "seconds": 0.0}
+{"run_id": "F5-r3", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "move_to:-0.10:-0.25", "outcome": "failed", "source": "fake", "t": 26.6, "seconds": 0.0}
+{"run_id": "F5-r3", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "move_to:0.25:0.00", "outcome": "failed", "source": "fake", "t": 39.9, "seconds": 0.0}
+{"run_id": "F5-r3", "robot": "pode1", "situation": "transport|blocked|object|EXPRESS|keepout|-", "method": "wait:5", "outcome": "failed", "source": "fake", "t": 48.1, "seconds": 0.0}
