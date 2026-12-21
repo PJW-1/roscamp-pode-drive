@@ -1,0 +1,105 @@
+# ---- 에이전트 복구(AGENT_RECOVERY)의 약속: 도구 · 결과 · 관제 쪽 실행 창구 · 이벤트 이름 ----
+# 관제 틱(fleet_core), 도구 서버(mcp_tools.py), LLM 판단(advisor.py), 기억(memory.py)이 이 파일만 같이 본다.
+# 움직임은 모두 관제를 거친다: 도구는 Gateway를 부르고, Gateway는 관제 틱 안에서 검사한 뒤 관제 명령을 낸다.
+# 속도 상한 · 충돌 정지 · 비상 정지는 로봇 쪽에 있고 여기서 바꿀 길이 없다. confirm_clear와 cmd_vel 직접 발행은 도구가 아니다
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Protocol
+
+# ---- 도구 여섯 ----
+BACK_UP = "back_up"  # 온 길로 조금 물러나기
+MOVE_TO = "move_to"  # 가까운 빈 점으로 가기
+WAIT = "wait"  # 제자리에서 기다리기
+MAKE_WAY = "make_way"  # 다른 로봇에게 비켜 달라고 하기
+RELOCALIZE = "relocalize"  # 위치 다시 잡기
+RL_ESCAPE = "rl_escape"  # RL 탈출 정책(정책이 없으면 "쓸 수 없음")
+TOOLS = (BACK_UP, MOVE_TO, WAIT, MAKE_WAY, RELOCALIZE, RL_ESCAPE)
+
+# ---- 도구 값의 범위(관제가 다시 검사한다. 넘으면 거절) ----
+BACK_UP_MIN_M, BACK_UP_MAX_M = 0.03, 0.15  # pode_fsm backup_max_m 0.15와 같은 상한
+MOVE_TO_MAX_M = 0.8  # 지금 자리에서 이 거리 안의 점만
+WAIT_MIN_S, WAIT_MAX_S = 1.0, 15.0
+
+# ---- 도구 결과 ----
+ACCEPTED = "accepted"  # 관제가 받아 명령을 냈다
+REJECTED = "rejected"  # 관제가 검사에서 거절했다(움직임 없음)
+UNAVAILABLE = "unavailable"  # 이 도구를 지금 쓸 수 없다(예: RL 정책 없음)
+RESULTS = (ACCEPTED, REJECTED, UNAVAILABLE)
+
+# ---- 부르는 때 ----
+STILL = "still"  # 목표가 열린 채 3 s 넘게 제자리
+PLAN_FAIL = "plan_fail"  # 길 찾기 실패(로봇이 NAV_ABORTED로 goal을 끝냄)
+REPEAT_FAIL = "repeat_fail"  # 같은 실패 두 번
+TRIGGERS = (STILL, PLAN_FAIL, REPEAT_FAIL)
+
+# ---- 막은 것의 종류 ----
+BLOCKER_KINDS = ("object", "robot", "keepout", "person", "unknown", "none")
+
+# ---- 판단을 낸 곳 ----
+FROM_LLM = "llm"  # 진짜 모델
+FROM_FAKE = "fake"  # 키가 없어 가짜 응답
+FROM_MEMORY = "memory"  # 두 판에서 성공한 방법을 LLM 없이 바로
+
+# ---- 넘김(룰 복구가 이어받는) 사유 ----
+TIMEOUT = "timeout"  # 시한(기본 5 s) 안에 답 없음
+ERROR = "error"  # 모델 · 도구 오류
+BUDGET = "budget"  # 판의 호출 상한에 닿음
+NO_ACTION = "no_action"  # 모델이 도구를 고르지 않음
+TRIES = "tries"  # 시도 횟수를 다 씀
+HANDOFFS = (TIMEOUT, ERROR, BUDGET, NO_ACTION, TRIES)
+
+# ---- 관제 이벤트 코드(판정 · 표가 이 이름을 센다) ----
+EV_TRIGGER = "AGENT_TRIGGER"  # 막힘을 보고 에이전트가 맡음
+EV_DECISION = "AGENT_DECISION"  # 판단 하나(출처 · 도구 · 값 · 걸린 시간 · 호출 수)
+EV_ACT = "AGENT_ACT"  # 도구 실행 결과(accepted / rejected / unavailable)
+EV_SOLVED = "AGENT_SOLVED"  # 풀림 확인(맡은 때부터 걸린 시간)
+EV_RETRY = "AGENT_RETRY"  # 안 풀려 다른 방법으로 다시
+EV_HANDOFF = "AGENT_HANDOFF"  # 룰 복구로 넘김(사유)
+EV_USAGE = "AGENT_USAGE"  # 판의 호출 수 · 토큰 · 비용 누계
+
+
+@dataclass(frozen=True)
+class Action:
+    tool: str
+    args: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ActionResult:
+    status: str  # RESULTS 중 하나
+    detail: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.status == ACCEPTED
+
+
+# ---- 관제 쪽 실행 창구. 구현은 관제 틱 안에서 검사하고 명령을 낸다(다른 스레드에서 불러도 된다) ----
+class Gateway(Protocol):
+    def back_up(self, robot: str, distance_m: float) -> ActionResult: ...
+
+    def move_to(self, robot: str, x: float, y: float) -> ActionResult: ...
+
+    def wait(self, robot: str, seconds: float) -> ActionResult: ...
+
+    def make_way(self, robot: str, other: str) -> ActionResult: ...
+
+    def relocalize(self, robot: str) -> ActionResult: ...
+
+    def rl_escape(self, robot: str) -> ActionResult: ...
+
+
+# ---- 판단 하나의 결과 ----
+@dataclass
+class Decision:
+    source: str  # FROM_LLM / FROM_FAKE / FROM_MEMORY
+    action: Action | None = None  # 관제가 받은 동작(없으면 넘김)
+    result: ActionResult | None = None
+    handoff: str = ""  # HANDOFFS 중 하나(action이 없을 때)
+    calls: int = 0  # 이 판단에 쓴 모델 요청 수
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    latency_s: float = 0.0
+    note: str = ""  # 모델이 남긴 짧은 까닭(기록용)
