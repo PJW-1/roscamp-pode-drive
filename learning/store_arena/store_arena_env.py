@@ -23,6 +23,7 @@ import arena_spec as arena  # noqa: E402
 import cleaner_spec as cln  # noqa: E402
 import crossing_eval as cev  # noqa: E402
 import encounter as enc  # noqa: E402
+import escape_env as ese  # noqa: E402
 import ghost_spec as gh  # noqa: E402
 import mover_spec as ms  # noqa: E402
 import numpy as np  # noqa: E402
@@ -151,7 +152,7 @@ class StoreArenaEnvCfg(GoalReachEnvCfg):
     arena_overrides: dict = {}
 
 
-class StoreArenaEnv(GoalReachEnv):
+class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
     cfg: StoreArenaEnvCfg
 
     def __init__(self, cfg: StoreArenaEnvCfg, render_mode: str | None = None, **kwargs):
@@ -358,6 +359,7 @@ class StoreArenaEnv(GoalReachEnv):
         self.our_last_xy = torch.zeros(n, 2, **f32)
         self.our_step_prev = torch.zeros(n, 2, **f32)
         self.our_speed = torch.zeros(n, **f32)
+        self._stuck_init(site, static)  # 막힘 시작 (escape_env): stuck_start_prob 0 이면 끔
         self._routes_ready = True
 
     def sample_start(self, n: int) -> tuple[torch.Tensor, torch.Tensor]:
@@ -392,6 +394,8 @@ class StoreArenaEnv(GoalReachEnv):
             yaw = torch.where(ho, ho_yaw, yaw)
             self._new_handover = ho
             self._new_w0 = torch.where(ho, w0, 0.0)
+        if self.stuck is not None:  # 막힘 시작: 경로, yaw, 자세를 덮음 (escape_env)
+            yaw = self._stuck_draw(n, yaw)
         self._new_scen = torch.full((n,), -1, dtype=torch.long, device=self.device)
         self._new_gkind = torch.full((n,), -1, dtype=torch.long, device=self.device)
         self._new_gprio = torch.zeros(n, dtype=torch.bool, device=self.device)
@@ -405,7 +409,7 @@ class StoreArenaEnv(GoalReachEnv):
         if self.ghost:
             yaw = self._pair_starts(n, yaw)
         self._new_yaw = yaw
-        return self.r_start[self._new_route], yaw
+        return self._stuck_start_xy(self.r_start[self._new_route]), yaw
 
     def _pair_starts(self, n: int, yaw: torch.Tensor) -> torch.Tensor:
         """짝 env 둘이 이번 리셋에 같이 있으면 경로를 함께 뽑는다 (ghost_spec.draw_pairs). 모두 배치 0.
@@ -470,6 +474,7 @@ class StoreArenaEnv(GoalReachEnv):
             for k_, v in enc.snapshot(self.enc, env_ids).items():
                 self.last_ep_enc[k_][env_ids] = v
             self._reset_ids = env_ids  # sample_start 의 짝 뽑기용
+            self._stuck_snapshot(env_ids)
         super()._reset_idx(env_ids)
         if not self._routes_ready:
             return
@@ -501,6 +506,7 @@ class StoreArenaEnv(GoalReachEnv):
         self.route[env_ids] = r
         self.goal_xy[env_ids] = self.r_goal[r]
         self.prog[env_ids] = 0
+        self._stuck_reset(env_ids)  # 막힘 시작은 붙인 경로 점에서 진행
         origins = self.scene.env_origins[env_ids]
         zero_vel = torch.zeros(len(env_ids), 6, device=self.device)
         for k, obj in enumerate(self.obstacles):
@@ -511,6 +517,7 @@ class StoreArenaEnv(GoalReachEnv):
         self._follow(env_ids, self.start_xy[env_ids], self._new_yaw)
         self.d_prev[env_ids] = self.d_now[env_ids]
         self._sample_movers(env_ids, r)
+        self._stuck_quiet_movers(env_ids)
         self.mover_t[:, env_ids] = 0.0
         self.mover_held[:, env_ids] = False
         self.mover_wait[:, env_ids] = 0.0
@@ -526,6 +533,7 @@ class StoreArenaEnv(GoalReachEnv):
         self._write_movers(env_ids)
         self.mover_gap[env_ids] = self.mover_gaps(self.start_xy[env_ids], env_ids)  # t = 0
         self._sample_robots(env_ids, r)
+        self._stuck_quiet_robots(env_ids)
         if self.ghost:  # 짝의 새 시작 자세 (짝이 같이 리셋되지 않았으면 지금 자세)
             pe = gh.partner(env_ids)
             both = torch.isin(pe, env_ids)
@@ -960,6 +968,7 @@ class StoreArenaEnv(GoalReachEnv):
         self.collided = self.collided | graze
         self.success = self.success & ~graze
         self.oob = self.oob & ~graze
+        self._stuck_update(xy)  # 빠져나옴 판정 (escape_env)
         term, time_out = ts.split_dones(
             self.success | self.collided | self.oob,
             self.episode_length_buf,
@@ -1018,6 +1027,7 @@ class StoreArenaEnv(GoalReachEnv):
         return clear
 
     def _get_rewards(self) -> torch.Tensor:
+        d_prev = self.d_prev.clone() if self._routes_ready and self.stuck is not None else None
         rew = super()._get_rewards()
         if not self._routes_ready:
             return rew
@@ -1042,6 +1052,7 @@ class StoreArenaEnv(GoalReachEnv):
                 self.robot_clear, self.our_speed, self.robot_speed, a.block_m,
                 a.block_v_mps, a.w_block,
             )
+        terms.update(self._stuck_terms(d_prev))  # 빠져나오기 보상 후보: 끄면 빈 dict
         for k, v in terms.items():
             self.ep_reward_terms.setdefault(k, torch.zeros_like(v))
             self.ep_reward_terms[k] += v

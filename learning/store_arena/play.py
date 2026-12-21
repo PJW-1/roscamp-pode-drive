@@ -78,6 +78,14 @@ parser.add_argument(
     help="save the actor observations and deterministic actions of the first N control steps of "
     "every env to <out>/obs_dump.npz (symmetry_check.py); 0 = off",
 )
+parser.add_argument(
+    "--policy",
+    choices=("net", "rule_backoff"),
+    default="net",
+    help="net: the checkpoint's actor; rule_backoff: the rule baseline of rule_backoff.py (straight "
+    "reverse like Nav2 BackUp, turn to the lookahead point, follow it; --checkpoint is still "
+    "loaded but not used for actions). See ESCAPE.md",
+)
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -90,6 +98,7 @@ def main():
     import crossing_eval
     import box_gap as bg
     import encounter as enc
+    import escape_reward as esc
     import store_arena_env as sae
     import timeouts
 
@@ -137,6 +146,20 @@ def main():
 
             def policy(obs):
                 return arena.ts.capped_action(trained(obs), raw.v_cap)
+
+        rule = None
+        if args_cli.policy == "rule_backoff":  # 규칙 후진 기준선 (ESCAPE.md)
+            if args_cli.still or args_cli.capped or args_cli.dump_obs:
+                raise SystemExit("--policy rule_backoff: no --still, --capped or --dump_obs")
+            import rule_backoff as rb
+
+            lim = arena.ts.ACTION_LIMITS
+            rule = rb.RuleBackoff(raw.num_envs, raw.step_dt, raw.device)
+
+            def policy(_obs):
+                top = raw.v_cap if raw.cap_active else torch.full_like(raw.v_cap, lim.v_max)
+                target = rule.step(raw.lidar_ranges(), raw.la_ang, raw.robot_pose()[0], top)
+                return rb.to_action(target, top, lim.v_min, lim.w_max)
 
         # 평가 전용 막기 (셋 가운데 하나만): 정책의 전진 목표 v 를 0 으로 바꾸는 규칙
         stops = {
@@ -221,6 +244,7 @@ def main():
         enc_eps = {"min_gap": [], "enc_s": [], "enc_seen": [], "deadlock": []}
         scen_ids = []
         ghost_kinds = []  # 센 에피소드별 자기 대국 짝 종류 (ghost_spec.KINDS, -1: 짝 아님)
+        stuck_eps = {"kind": [], "esc_s": [], "row": []}  # 센 에피소드별 막힘 시작 (escape_env)
         crosses = []  # 센 에피소드별 (건넘 구간, 건넘이 경로를 덮음) (mover_cross_prob)
         # 센 에피소드별 경로 위 통로 박스의 가장 작은 지나갈 틈 (box_gap, 없으면 NaN)
         route_gap, box_gaps = bg.route_gaps(routes.obstacle_gap), []
@@ -240,6 +264,8 @@ def main():
                     dump_act.append(act.cpu().numpy())
                 obs, _, dones, _ = env.step(act)
             step += 1
+            if rule is not None:
+                rule.reset(dones.bool())
             if stop_kind:
                 live = ep_done < E  # 이 스텝이 센 에피소드에 드는 env
                 blocked_steps += int((raw.front_blocked & live).sum())
@@ -273,6 +299,8 @@ def main():
                 scen_ids += pick.tolist()
                 ghost_kinds += raw.last_ep_ghost_kind[counted].tolist()
                 crosses += raw.last_ep_cross[counted].tolist()
+                for k_, v in raw.stuck_records(counted).items():
+                    stuck_eps[k_] += v
                 box_gaps += route_gap[route[counted].cpu().numpy()].tolist()
                 ep_env += counted.nonzero()[:, 0].tolist()
                 flips += raw.last_ep_cmd_flips[counted].tolist()
@@ -415,6 +443,17 @@ def main():
         # 경로 위 통로 박스의 지나갈 틈별 결과와 통로 안 통과 비율 (box_gap)
         report["by_gap"] = bg.by_gap(np.array(box_gaps), codes, keys)
         report["in_aisle_pass"] = bg.in_aisle_pass(np.array(box_gaps), codes)
+        # 막힘 시작 종류별 빠져나옴과 결과 (escape_reward.summary, ESCAPE.md)
+        st_kind, st_esc = np.array(stuck_eps["kind"]), np.array(stuck_eps["esc_s"], dtype=float)
+        st_row = np.array(stuck_eps["row"])
+        if raw.stuck is not None:
+            import stuck_spec
+
+            report["policy"] = args_cli.policy
+            report["stuck_table"] = raw.stuck_digest
+            report["by_stuck_kind"] = esc.summary(
+                st_kind, st_esc, codes, keys, stuck_spec.KINDS, raw.arena.escape_s, st_row
+            )
         report["timeouts_tracked"] = {k: sum(r["kind"] == k for r in rows) for k in timeouts.KINDS}
         report["alone_timeouts"] = timeouts.alone_summary(tz, rows, max_episodes=E)
         with open(os.path.join(args_cli.out, "eval.json"), "w", encoding="utf-8") as f:
@@ -435,6 +474,9 @@ def main():
             cross_path=crosses[:, 1],
             **{f"enc_{k_}": np.array(v) for k_, v in enc_eps.items()},
             box_gap_m=np.array(box_gaps, dtype=float),
+            stuck_kind=st_kind,
+            stuck_escape_s=st_esc,
+            stuck_row=st_row,
         )
         np.savez_compressed(
             os.path.join(args_cli.out, "rollouts.npz"),
