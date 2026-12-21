@@ -1,0 +1,128 @@
+{
+ "blockers": [
+  {
+   "dist_m": 0.122,
+   "kind": "person",
+   "moving": true,
+   "x": 0.689,
+   "y": 0.308
+  }
+ ],
+ "camera": null,
+ "carrying": [],
+ "clearance_m": {
+  "back": 0.442,
+  "front": 0.05,
+  "left": 0.73,
+  "right": 0.17
+ },
+ "failure": "",
+ "free_points": [
+  {
+   "dir": "left",
+   "dist_m": 0.25,
+   "x": 0.499,
+   "y": 0.467
+  },
+  {
+   "dir": "back-left",
+   "dist_m": 0.25,
+   "x": 0.362,
+   "y": 0.333
+  },
+  {
+   "dir": "left",
+   "dist_m": 0.45,
+   "x": 0.425,
+   "y": 0.652
+  },
+  {
+   "dir": "back-left",
+   "dist_m": 0.45,
+   "x": 0.178,
+   "y": 0.412
+  }
+ ],
+ "goal": {
+  "dest": "OUTBOUND",
+  "node": "N_E",
+  "x": 1.63,
+  "y": 0.65
+ },
+ "in_keepout": false,
+ "keepout_exit": null,
+ "others": [
+  {
+   "fault": "",
+   "path_ahead": [],
+   "phase": "PARKED",
+   "robot": "pode2",
+   "state": "IDLE",
+   "x": 0.13,
+   "y": 0.15
+  },
+  {
+   "fault": "",
+   "path_ahead": [],
+   "phase": "PARKED",
+   "robot": "pode3",
+   "state": "IDLE",
+   "x": 1.85,
+   "y": 0.15
+  }
+ ],
+ "people": [
+  {
+   "age_s": 0.0,
+   "ahead_m": 0.311,
+   "dist_m": 0.322,
+   "in_way_2s": false,
+   "in_way_now": true,
+   "kind": "person",
+   "moving": true,
+   "seen_by": "pode1",
+   "side_m": 0.084,
+   "speed": 0.22,
+   "valid": true,
+   "vx": 0.082,
+   "vy": -0.204,
+   "x": 0.849,
+   "x2": 1.012,
+   "y": 0.428,
+   "y2": 0.019
+  },
+  {
+   "age_s": 0.0,
+   "ahead_m": 0.315,
+   "dist_m": 0.382,
+   "in_way_2s": false,
+   "in_way_now": true,
+   "kind": "person",
+   "moving": true,
+   "seen_by": "pode1",
+   "side_m": -0.216,
+   "speed": 0.22,
+   "valid": true,
+   "vx": 0.082,
+   "vy": -0.204,
+   "x": 0.964,
+   "x2": 1.128,
+   "y": 0.151,
+   "y2": -0.257
+  }
+ ],
+ "pose": {
+  "x": 0.592,
+  "y": 0.235,
+  "yaw_deg": 21.8
+ },
+ "pose_doubt": false,
+ "pose_spread_m": null,
+ "robot": "pode1",
+ "role": "transport",
+ "same_failures": 0,
+ "still_s": 0.0,
+ "tried": [],
+ "trigger": "blocked",
+ "zone": "HALL"
+}

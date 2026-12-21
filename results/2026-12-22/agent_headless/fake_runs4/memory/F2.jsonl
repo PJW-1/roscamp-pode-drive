@@ -1,0 +1,7 @@
+{"run_id": "F2-r1", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "back_up:0.06", "outcome": "failed", "source": "fake", "t": 8.3, "seconds": 0.0}
+{"run_id": "F2-r1", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "move_to:0.20:0.20", "outcome": "failed", "source": "fake", "t": 21.6, "seconds": 0.0}
+{"run_id": "F2-r1", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "solved", "source": "fake", "t": 23.8, "seconds": 20.2}
+{"run_id": "F2-r2", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "back_up:0.06", "outcome": "failed", "source": "fake", "t": 8.3, "seconds": 0.0}
+{"run_id": "F2-r2", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "move_to:0.20:0.20", "outcome": "failed", "source": "fake", "t": 21.6, "seconds": 0.0}
+{"run_id": "F2-r2", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "solved", "source": "fake", "t": 23.8, "seconds": 20.2}
+{"run_id": "F2-r3", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "solved", "source": "memory", "t": 5.7, "seconds": 2.1}
