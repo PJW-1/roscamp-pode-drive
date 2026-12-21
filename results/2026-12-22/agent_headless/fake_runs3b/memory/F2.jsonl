@@ -1,0 +1,5 @@
+{"run_id": "F2-r1", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "back_up:0.06", "outcome": "failed", "source": "fake", "t": 8.4, "seconds": 0.0}
+{"run_id": "F2-r1", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "solved", "source": "fake", "t": 10.6, "seconds": 7.0}
+{"run_id": "F2-r2", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "back_up:0.06", "outcome": "failed", "source": "fake", "t": 8.3, "seconds": 0.0}
+{"run_id": "F2-r2", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "solved", "source": "fake", "t": 10.5, "seconds": 6.9}
+{"run_id": "F2-r3", "robot": "pode1", "situation": "transport|blocked|object|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "solved", "source": "memory", "t": 5.7, "seconds": 2.1}
