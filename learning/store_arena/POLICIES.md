@@ -184,6 +184,17 @@ corner·tee·entry(`robot_scenario=<이름> mover_prob=0`). 같은 칸의 판끼
 | t_demo_std2 | 78.61 | 평가 없음 | 72.92 | 53.30 | 49.27 |
 | t_hist_std | 77.98 | 49.27 | 68.65 | 51.27 | 47.12 |
 
+## 2026-12-21 ~ 22 (`feat/isaac-escape`)
+
+실행 폴더는 `D:/isaac/runs/store_arena/`를 뺀 경로다. 판 전 기준과 결과는 `results/2026-12-21/isaac_escape/`(`README.md`, `plan_escape.md`,
+`plan_vel.md`)에 있다. 막힘 탈출은 `integ/real-1218`(5a31cc2b9)의 v7 지도로, 사람 속도는 d12와 같은 지도(ec42f744)로 학습했으므로 두 줄의
+숫자를 서로 견주지 않는다.
+
+| 이름(실행 폴더) | 날짜 | 브랜치·커밋 | 부모 체크포인트 | 반복(이번/누적) | seed | 지도 판 | 기본과 다른 설정 | 레시피 | 보상·랜덤화 변경 | 관측 칸 수 | 평가 세트와 결과(비교 대상, 짝 여부) | Gazebo 결과 | 상태와 이유 | 기록 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| t_esc_E1_s1, _s2 (`esc21/runs/t_esc_E1_s{1,2}`) | 12-22 | `feat/isaac-escape` 28fc2007a | `n26/t_demo_hist_sym/model_2044.pt` | 300 / 2343 | 1, 2 | `integ/real-1218`의 v7 | t_demo_hist_sym의 줄 + `--init_std 0.3 --symmetry aug`, `stuck_start_prob=0.5 w_escape_shaping=5` | a+b+c+d | 에피소드 절반을 갇힌 자세(진열대 옆 · 상자 옆 · 금지 구역 안)에서 출발, 탈출 여유 보상(E1) | 116 | 처음 보는 갇힌 자세 781개(짝): 빠져나온 비율 84.51 · 84.12 %(부모 74.78, 룰 후진 73.11), 접촉 21.25 · 20.61 %(31.63, 57.11). 평소 장면은 아래 기록 | 없음 | 합격. seed 1을 `store_arena_escape_E1`로 저장소에 넣음(onnx sha256 앞 12자 606f21e5b5a9, `nav_rl:=rl_escape_E1`). Isaac에서만 확인 | `README.md` "3단계 E1 본 판" |
+| t_r0vp_s1, _s2 (`pv21/t_r0vp_s{1,2}`) | 12-22 | `feat/isaac-escape` 1bcd2cfe5 | `pv21/init_demohistsym_vision_pvel_1bcd2cfe5032.pt`(t_demo_hist_sym에 비전 8칸 + 사람 속도 3칸을 가중치 0으로 넓힘) | 300 / 2343 | 1, 2 | d12와 같음(ec42f744) | t_demo_hist_sym의 줄 + `vision_obs=1 person_vel_obs=1 mover_splus_prob=0.3` | a+b+c+d + 비전 + 사람 속도 | 없음(보상 R0) | 127 | xcross 사람 충돌 36.38 · 42.02 %(d12 R0 46.36 · 33.08, R0+V 39.33 · 39.48, 짝) | 없음 | 불합격, onnx 안 냄 | `README.md` "4단계 본 판" |
+
 ## 기록 규칙
 
 1. 학습을 시작하기 전에 이 표에 **진행** 줄을 넣고, 끝나면 채운다(탈락한 판도 지우지 않는다).

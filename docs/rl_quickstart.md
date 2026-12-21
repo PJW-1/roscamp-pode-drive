@@ -12,6 +12,7 @@
 | `feat/rl-policy-onnx-2026-11-26` | main + 정책 다섯(`store_arena_4b`, `c`, `acd`, `acd2`, `acd3`) + 시뮬 인자 `nav_rl:=rl_acd3` | 시뮬만. main과 가장 가깝다 |
 | `feat/rl-real-optin-2026-11-26` | 위 + 실물 배포·시작 스크립트의 RL 켜기(`WITH_RL`, `RL_POLICY`). 플러그인 코드는 위와 같다 | 시뮬과 실물 |
 | `feat/rl-tracks-2026-11-26` | 위 전부 + 11-26 작업(플러그인 출력 평활 옵션, 학습 코드, 측정 도구, 문서) + 시연 조건 후보 정책 `store_arena_demohist`(`nav_rl:=rl_demohist`) + 시뮬 비교용 정책 `store_arena_std`(`nav_rl:=rl_std`) + demohist를 600번 더 학습한 정책 `store_arena_demohist2`(`nav_rl:=rl_demohist2`) + demohist 설정에 좌우 거울 증강을 더해 학습한 정책 `store_arena_demohistsym`(`nav_rl:=rl_demohistsym`) + 시뮬 시제품 `aisle_first` | 전부. 새 옵션은 기본값에서 꺼져 있다 |
+| `feat/isaac-escape` | `integ/real-1218`(실물 판 트리) 위의 12-21 Isaac 학습 가지. 위 정책 전부 + 갇힌 자세에서 빠져나오도록 이어 학습한 정책 `store_arena_escape_E1`(`nav_rl:=rl_escape_E1`) | 시뮬만. main과 가장 멀다 |
 
 ```bash
 git fetch origin
