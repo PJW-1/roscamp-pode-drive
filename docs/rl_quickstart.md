@@ -73,8 +73,8 @@ ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_loca
 - `store_arena_demohistsym`은 t_demo_hist의 설정에 좌우 거울 증강(`--symmetry aug`)을 더해 300번 학습한 정책이다. Isaac에서
   부모(t_demo_hist)보다 성공이 demo1 +6.64 %p, aisle +10.13 %p 높고 w 부호 바뀜이 낮다. 시뮬에서만 확인했다.
 - `store_arena_escape_E1`은 `store_arena_demohistsym`을 갇힌 자세에서 출발하는 에피소드를 섞어 300번 이어 학습한 정책이다. Isaac의
-  처음 보는 갇힌 자세 781개에서 빠져나온 비율 84.5 %(부모 74.8 %), 접촉 21.3 %(부모 31.6 %)다. Gazebo와 실물에서는 돌려 보지
-  않았다(근거 `results/2026-12-21/isaac_escape/README.md`).
+  처음 보는 갇힌 자세 781개에서 빠져나온 비율 84.5 %(부모 74.8 %), 접촉 21.3 %(부모 31.6 %)다. 평소 장면의
+  성공률은 부모와 같지만 통로 장면의 충돌이 11.7 → 14.9 %로 늘었다. Gazebo와 실물에서는 돌려 보지 않았다(근거 `results/2026-12-21/isaac_escape/README.md`).
 - 로봇 한 대로 컨트롤러를 견주는 묶음은 `tools/nav_bench/run_bench.sh`다. RL 컨트롤러 설정은
   `sim/fleet_gz_sim/nav_overrides/follow_path_rl_acd3.yaml`을 `BENCH_OVERRIDES`로 준다.
 - 인자 설명: `sim/fleet_gz_sim/README.md`.
