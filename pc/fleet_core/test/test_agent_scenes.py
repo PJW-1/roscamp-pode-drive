@@ -126,13 +126,17 @@ def test_f6_and_f7_are_not_among_the_known_situations_in_the_prompt():
 
 # ---- 도구의 순수한 부분 ----
 
+def _names(items):
+    return {i if isinstance(i, str) else i["tool"] for i in items}
+
+
 def test_judge_labels_parse_and_cover_every_asked_scene():
     judge = _tool("llm_judge")
     labels = judge.load_labels()
     assert set(labels["scenes"]) == set(S.NAMES) - {"F3"}
     for scene, lab in labels["scenes"].items():
         for name in judge.CLASSES:
-            assert set(lab[name]) <= set(C.TOOLS) | {judge.HANDOFF}, scene
+            assert _names(lab[name]) <= set(C.TOOLS) | {judge.HANDOFF}, scene
     assert judge.classify("detour", labels["scenes"]["F5"]) == "good"
     assert judge.classify("wait", labels["scenes"]["P2"]) == "bad"
     assert judge.classify("relocalize", labels["scenes"]["F1"]) == "other"
@@ -140,14 +144,101 @@ def test_judge_labels_parse_and_cover_every_asked_scene():
     assert judge.answer_of({"tool": None, "handoff": C.NO_ACTION}) == judge.HANDOFF
 
 
+def test_judge_labels_can_ask_for_the_point_not_only_the_tool(caught):
+    judge = _tool("llm_judge")
+    f1 = judge.load_labels()["scenes"]["F1"]
+    snap = caught["F1"][2]
+    exit_ = snap["keepout_exit"]
+    near = {"x": exit_["x"] + 0.03, "y": exit_["y"]}
+    far = snap["free_points"][0]
+    assert judge.classify("move_to", f1, near, snap) == "good"
+    assert judge.classify("move_to", f1, {"x": far["x"], "y": far["y"]}, snap) == "acceptable"
+    assert judge.classify("move_to", f1, None, snap) == "acceptable"  # 값을 모르면 점 조건은 맞지 않는다
+
+
+def test_f6_is_left_out_of_scoring_while_its_snapshot_equals_f5(caught):
+    judge = _tool("llm_judge")
+    labels = judge.load_labels()
+    snaps = {name: caught[name][2] for name in ("F5", "F6")}
+    same = snaps["F5"] == snaps["F6"]
+    out = judge.exclusions(snaps, labels)
+    if same:
+        assert out == {"F6": "판정 제외 (모델 입력이 F5와 같음)"}
+    else:  # 관제가 급행 위 상자를 보게 되면 F6 판정이 저절로 돌아온다
+        assert "F6" not in out
+    recs = [{"scene": "F6", "answer": "back_up", "args": {"distance_m": 0.06}, "latency_s": 1.0, "rejected": [],
+             "calls": 1, "cost_usd": 0.0}]
+    row = judge.summarize(recs, labels, fake=False, snaps=snaps)["F6"]
+    if same:
+        assert row["pass"] is None and row["excluded"] and row["bad"] == 0
+    else:
+        assert row["bad"] == 1 and not row["excluded"]
+
+
 def test_judge_summary_counts_and_leaves_fake_runs_unjudged():
     judge = _tool("llm_judge")
     labels = judge.load_labels()
-    recs = [{"scene": "P1", "answer": a, "latency_s": lat, "rejected": [], "calls": 1, "cost_usd": 0.0}
+    recs = [{"scene": "P1", "answer": a, "args": {}, "latency_s": lat, "rejected": [], "calls": 1, "cost_usd": 0.0}
             for a, lat in (("wait", 1.0), ("wait", 2.0), ("wait", 1.0), ("wait", 4.0), ("detour", 1.0))]
-    real = judge.summarize(recs, labels, 5.0, fake=False)["P1"]
+    real = judge.summarize(recs, labels, fake=False)["P1"]
     assert (real["good"], real["bad"], real["ok_share"], real["pass"]) == (4, 1, 0.8, False)
-    assert judge.summarize(recs, labels, 5.0, fake=True)["P1"]["pass"] is None
+    assert judge.summarize(recs, labels, fake=True)["P1"]["pass"] is None
+
+
+def test_the_in_time_bar_is_five_seconds_whatever_the_ask_deadline():
+    judge = _tool("llm_judge")
+    labels = judge.load_labels()
+    recs = [{"scene": "P1", "answer": "wait", "args": {}, "latency_s": 6.0, "rejected": [], "calls": 1,
+             "cost_usd": 0.0}]
+    assert judge.IN_TIME_S == 5.0
+    assert judge.summarize(recs, labels, fake=False)["P1"]["in_time_share"] == 0.0
+
+
+def test_the_labels_file_state_is_checked(tmp_path):
+    judge = _tool("llm_judge")
+    state = judge.labels_state(judge.LABELS_MD)
+    assert len(state["sha256"]) == 64 and state["dirty"] is False  # 커밋된 기준
+    loose = tmp_path / "labels.md"
+    loose.write_text("```json\n{}\n```\n", encoding="utf-8")
+    assert judge.labels_state(loose)["dirty"] is not False  # 저장소 밖 · 커밋 안 됨은 깨끗하다고 하지 않는다
+
+
+# ---- 묶음: 근접 정지 · F3 · 시간 기준 ----
+
+def _batch_args():
+    import argparse
+    return argparse.Namespace(real=False, model="fake", timeout=5.0)
+
+
+def test_a_step_the_world_refuses_is_counted_by_whose_goal_it_was():
+    from test_agent_watch import give
+    built = S.build("F6", S.on())
+    world = built.world
+    give(world, [(C.BACK_UP, {"distance_m": 0.15})] * 3)
+    assert world.run_until(lambda: "AGENT_ACT" in world.codes("pode1"), 60.0)
+    world.run(5.0)
+    # 관제는 뒤 상자를 몰라 0.15 m 후진을 받아들였고, 세계가 상자 앞에서 걸음을 막았다
+    assert world.near_stops[("agent", "thing")] > 0
+    assert world.near_stops[("rule", "thing")] > 0  # 처음 앞 상자 앞에서 선 걸음
+
+
+def test_batch_reports_near_stops_and_times_both_modes_from_scene_start(tmp_path):
+    batch = _tool("headless_batch")
+    rec = batch.run_one("P1", "rule", 0, "", _batch_args(), str(tmp_path))
+    assert rec["solved"] and rec["time_to_solve_s"] == rec["t_done_s"]
+    assert set(rec["near_stops"]) == {"agent", "rule"} and rec["near_stops"]["rule"] > 0
+
+
+def test_f3_is_solved_only_when_the_blocked_line_is_cleaned(tmp_path):
+    batch = _tool("headless_batch")
+    rec = batch.run_one("F3", "rule", 0, "", _batch_args(), str(tmp_path))
+    line = rec["blocked_line"]
+    assert line is not None
+    assert rec["solved"] == (line in rec["cleaner_lines_done"])
+    if not rec["solved"]:
+        assert rec["result"] in ("skipped", "not cleaned")
+        if line in rec["cleaner_lines_skipped"]:
+            assert rec["result"] == "skipped"
 
 
 # ---- venv: Advisor가 드는 것 ----
@@ -171,6 +262,22 @@ def test_judge_fake_asks_one_scene_and_writes_the_table(tmp_path):
     table = (tmp_path / "table.md").read_text(encoding="utf-8")
     assert judge.FAKE_LABEL in table and "판정 안 함" in table
     assert (tmp_path / "snapshots" / "F4.json").exists()
+    import json
+    meta = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))["meta"]
+    assert len(meta["labels_sha256"]) == 64 and meta["commit"] != "?" and meta["allow_dirty"] is False
+    assert meta["labels_sha256"] in table
+
+
+@needs_agent
+def test_judge_refuses_labels_with_uncommitted_changes(tmp_path, capsys):
+    judge = _tool("llm_judge")
+    loose = tmp_path / "labels.md"
+    loose.write_text(judge.LABELS_MD.read_text(encoding="utf-8"), encoding="utf-8")
+    assert judge.main(["--fake", "--repeat", "1", "--scenes", "P1", "--labels", str(loose),
+                       "--out", str(tmp_path / "o")]) == 2
+    assert "--allow-dirty" in capsys.readouterr().out
+    assert judge.main(["--fake", "--repeat", "1", "--scenes", "P1", "--labels", str(loose), "--allow-dirty",
+                       "--out", str(tmp_path / "o")]) == 0
 
 
 @needs_agent
@@ -182,5 +289,6 @@ def test_batch_memory_takes_over_from_the_third_run(tmp_path):
     agent = [r for r in recs if r["mode"] == "agent"]
     assert [r["llm_calls"] for r in agent] == [1, 1, 0]
     assert agent[2]["decisions"] == {C.FROM_MEMORY: 1} and all(r["solved"] for r in agent)
+    assert all(r["time_to_solve_s"] == r["t_done_s"] for r in agent)
     rule = next(r for r in recs if r["mode"] == "rule")
     assert rule["triggers"] == 0 and not rule["solved"]

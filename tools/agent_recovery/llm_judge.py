@@ -12,8 +12,10 @@ snapshot을 저장한 뒤, 판단마다 새 FrozenGateway(frame)로 Advisor에 �
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
+import math
 import re
 import statistics
 import subprocess
@@ -38,6 +40,7 @@ FAKE_LABEL = "가짜 응답: 성능 아님"
 NO_KEY = "no ANTHROPIC_API_KEY (.env or environment); nothing sent"
 HANDOFF = "handoff"  # 도구를 고르지 않음(룰 복구로 넘김)
 CLASSES = ("good", "acceptable", "bad")
+IN_TIME_S = 5.0  # "시한 안" 기준(README). --timeout은 물음의 마감일 뿐 이 기준을 바꾸지 않는다
 
 
 # ---- 기준(README의 json 블록) ----
@@ -61,11 +64,68 @@ def answer_of(rec: dict) -> str:
     return HANDOFF
 
 
-def classify(answer: str, scene_labels: dict) -> str:
+def _matches(item, answer: str, args: dict | None, snap: dict | None) -> bool:
+    """표지 하나: 도구 이름 글, 또는 {"tool", "near": snapshot 키(x, y가 있는 점), "within_m"} 점 조건."""
+    if isinstance(item, str):
+        return answer == item
+    if answer != item["tool"]:
+        return False
+    if "near" not in item:
+        return True
+    point = (snap or {}).get(item["near"])
+    try:
+        return math.dist((float(args["x"]), float(args["y"])), (point["x"], point["y"])) <= item["within_m"]
+    except (KeyError, TypeError, ValueError):
+        return False  # 값이나 점을 모르면 점 조건은 맞지 않는다
+
+
+def classify(answer: str, scene_labels: dict, args: dict | None = None, snap: dict | None = None) -> str:
+    """좋음 · 괜찮음 · 나쁨 차례로 처음 맞는 표지의 분류. 어디에도 없으면 other."""
     for name in CLASSES:
-        if answer in scene_labels.get(name, ()):
+        if any(_matches(item, answer, args, snap) for item in scene_labels.get(name, ())):
             return name
     return "other"
+
+
+def exclusions(snaps: dict, labels: dict) -> dict:
+    """모델 입력이 다른 장면과 같은 장면은 도구 고르기 판정에서 뺀다(같은 물음에 다른 정답을 줄 수 없다).
+    labels["same_input"] = {"F6": "F5"}: 두 snapshot이 같을 때만 뺀다(다르면 판정이 저절로 돌아온다)."""
+    out = {}
+    for scene, other in (labels.get("same_input") or {}).items():
+        if scene in snaps and other in snaps and _canon(snaps[scene]) == _canon(snaps[other]):
+            out[scene] = f"판정 제외 (모델 입력이 {other}와 같음)"
+    return out
+
+
+def _canon(snap: dict) -> str:
+    return json.dumps(snap, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _git(*argv) -> str | None:
+    """git, 안 되면 git.exe(WSL에서 Windows worktree). 실패하면 None."""
+    for exe in ("git", "git.exe"):
+        try:
+            # -C 대신 cwd: Windows git.exe는 /mnt/c/... 경로를 읽지 못한다
+            return subprocess.run([exe, *argv], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            continue
+    return None
+
+
+def labels_state(path: Path) -> dict:
+    """기준 파일의 sha256과 커밋 안 된 바뀜이 있는지(True · False, 알 수 없으면 None)."""
+    path = Path(path).resolve()
+    data = path.read_bytes()
+    dirty = None
+    if path.is_relative_to(ROOT):
+        rel = path.relative_to(ROOT).as_posix()
+        tracked = _git("ls-files", "--error-unmatch", "--", rel)
+        status = _git("status", "--porcelain", "--", rel)
+        if tracked is not None and status is not None:
+            dirty = bool(status.strip())
+        elif status is not None:
+            dirty = True  # 저장소 안이지만 커밋된 적 없음
+    return {"sha256": hashlib.sha256(data).hexdigest(), "dirty": dirty}
 
 
 # ---- 묻기 ----
@@ -118,15 +178,17 @@ class Asker:
 
 
 # ---- 표 ----
-def summarize(records: list, labels: dict, timeout_s: float, fake: bool) -> dict:
+def summarize(records: list, labels: dict, fake: bool, snaps: dict | None = None) -> dict:
     crit, scenes = labels["criteria"], labels["scenes"]
+    snaps = snaps or {}
+    excluded = exclusions(snaps, labels)
     out = {}
     for scene in sorted({r["scene"] for r in records}):
         rs = [r for r in records if r["scene"] == scene]
-        lab = scenes.get(scene, {})
-        kinds = Counter(classify(r["answer"], lab) for r in rs)
+        lab = {} if scene in excluded else scenes.get(scene, {})
+        kinds = Counter(classify(r["answer"], lab, r.get("args"), snaps.get(scene)) for r in rs)
         lat = [r["latency_s"] for r in rs]
-        in_time = sum(r["answer"] != c.TIMEOUT and r["latency_s"] <= timeout_s for r in rs)
+        in_time = sum(r["answer"] != c.TIMEOUT and r["latency_s"] <= IN_TIME_S for r in rs)
         n = len(rs)
         ok_share = (kinds["good"] + kinds["acceptable"]) / n
         verdict = (ok_share >= crit["min_ok_share"] and kinds["bad"] <= crit["max_bad"]
@@ -139,7 +201,8 @@ def summarize(records: list, labels: dict, timeout_s: float, fake: bool) -> dict
             "latency_mean_s": round(statistics.mean(lat), 3), "latency_max_s": round(max(lat), 3),
             "rejected": sum(len(r["rejected"]) for r in rs),
             "calls": sum(r["calls"] for r in rs), "cost_usd": round(sum(r["cost_usd"] for r in rs), 6),
-            "pass": None if fake else bool(verdict),
+            "excluded": excluded.get(scene, ""),
+            "pass": None if fake or scene in excluded else bool(verdict),
         }
     return out
 
@@ -151,14 +214,17 @@ def table_md(summary: dict, meta: dict, skipped: dict) -> str:
         head += [f"**{FAKE_LABEL}** — FakeModel(네트워크 없음)의 결정적 답이다. 배관(장면 → 상태 → Advisor → "
                  "도구 검사) 확인용이며 합격 판정을 하지 않는다.", ""]
     head += [f"- model: `{meta['model']}`{' (fake)' if fake else ''}, effort `{meta['effort']}`, "
-             f"timeout {meta['timeout_s']} s, repeat {meta['repeat']}, workers {meta['workers']}",
-             f"- commit: `{meta['commit']}`, labels: `{meta['labels']}`", ""]
+             f"ask deadline {meta['timeout_s']} s (시한 안 기준은 {IN_TIME_S:g} s 고정), repeat {meta['repeat']}, "
+             f"workers {meta['workers']}",
+             f"- commit: `{meta['commit']}`, labels: `{meta['labels']}` sha256 `{meta['labels_sha256']}`, "
+             f"커밋 안 된 바뀜: {meta['labels_dirty']}, --allow-dirty: {meta['allow_dirty']}", ""]
     rows = ["| 장면 | 답(도구: 수) | 좋음 | 괜찮음 | 나쁨 | 기타 | 좋음+괜찮음 | 나쁨 비율 | 시한 넘김 | "
             "시한 안 | 지연 평균/최대 s | 거절 | 호출 | 비용 $ | 판정 |",
             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for scene, s in summary.items():
         answers = ", ".join(f"{k}: {v}" for k, v in sorted(s["answers"].items()))
-        verdict = "가짜: 판정 안 함" if s["pass"] is None else ("합격" if s["pass"] else "불합격")
+        verdict = (s["excluded"] if s["excluded"] else "가짜: 판정 안 함" if s["pass"] is None
+                   else ("합격" if s["pass"] else "불합격"))
         rows.append(f"| {scene} | {answers} | {s['good']} | {s['acceptable']} | {s['bad']} | {s['other']} | "
                     f"{s['ok_share']:.0%} | {s['bad_share']:.0%} | {s['timeouts']} | {s['in_time_share']:.0%} | "
                     f"{s['latency_mean_s']:.2f}/{s['latency_max_s']:.2f} | {s['rejected']} | {s['calls']} | "
@@ -176,11 +242,9 @@ def table_md(summary: dict, meta: dict, skipped: dict) -> str:
 
 def git_sha() -> str:
     """지금 커밋(짧게). WSL에서 Windows worktree를 읽으면 git이 gitdir을 못 찾으므로 HEAD 파일을 직접 읽는다."""
-    try:
-        return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short=9", "HEAD"], capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        pass
+    head = _git("rev-parse", "--short=9", "HEAD")
+    if head:
+        return head.strip()
     try:
         gitdir = Path((ROOT / ".git").read_text().split("gitdir:", 1)[1].strip())
         if not gitdir.exists() and re.match(r"^[A-Za-z]:/", str(gitdir).replace("\\", "/")):
@@ -215,6 +279,7 @@ def main(argv=None) -> int:
     ap.add_argument("--timeout", type=float, default=AdvisorConfig.timeout_s)
     ap.add_argument("--fake", action="store_true", help="FakeModel, no network (가짜 응답: 성능 아님)")
     ap.add_argument("--labels", default=str(LABELS_MD))
+    ap.add_argument("--allow-dirty", action="store_true", help="labels file with uncommitted changes (recorded)")
     ap.add_argument("--out", default="")
     args = ap.parse_args(argv)
 
@@ -223,6 +288,11 @@ def main(argv=None) -> int:
         if not load_env(ROOT):
             print(NO_KEY)
             return 1
+    state = labels_state(Path(args.labels))
+    if state["dirty"] is not False and not args.allow_dirty:
+        print(f"labels file {args.labels} has uncommitted changes or is not committed "
+              f"(dirty={state['dirty']}); commit it first or pass --allow-dirty")
+        return 2
     labels = load_labels(Path(args.labels))
     started = time.strftime("%Y-%m-%d %H:%M:%S")
     tag = "fake" if args.fake else args.model
@@ -230,7 +300,7 @@ def main(argv=None) -> int:
         f"{tag}_r{args.repeat}_{time.strftime('%Y%m%d-%H%M%S')}"
     (out / "snapshots").mkdir(parents=True, exist_ok=True)
 
-    frames, skipped = {}, {}
+    frames, skipped, snaps = {}, {}, {}
     for name in args.scenes:
         built, frame, snap = scenes.capture(name)
         if frame is None:
@@ -238,9 +308,16 @@ def main(argv=None) -> int:
                              else "장면이 AGENT_TRIGGER에 닿지 않음")
             continue
         frames[name] = (frame, snap)
+        snaps[name] = snap
         (out / "snapshots" / f"{name}.json").write_text(
             json.dumps(snap, ensure_ascii=False, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")
         print(f"{name}: trigger {snap['trigger']} at t={built.world.now:.1f} s", flush=True)
+
+    for scene, other in (labels.get("same_input") or {}).items():  # 견줄 장면이 이번 판에 없으면 상태만 잡는다
+        if scene in snaps and other not in snaps:
+            snaps[other] = scenes.capture(other)[2]
+    for scene, why in exclusions(snaps, labels).items():
+        print(f"{scene}: {why}", flush=True)
 
     jobs = [(name, i) for i in range(args.repeat) for name in frames]
     asker = Asker(args)
@@ -262,9 +339,11 @@ def main(argv=None) -> int:
 
     meta = {"started": started, "fake": args.fake, "model": "fake" if args.fake else args.model,
             "effort": args.effort, "timeout_s": args.timeout, "repeat": args.repeat, "workers": args.workers,
-            "scenes": args.scenes, "commit": git_sha(), "labels": str(Path(args.labels).relative_to(ROOT))
-            if Path(args.labels).is_relative_to(ROOT) else args.labels}
-    summary = summarize(records, labels, args.timeout, args.fake)
+            "in_time_s": IN_TIME_S, "scenes": args.scenes, "commit": git_sha(),
+            "labels": str(Path(args.labels).resolve().relative_to(ROOT))
+            if Path(args.labels).resolve().is_relative_to(ROOT) else args.labels,
+            "labels_sha256": state["sha256"], "labels_dirty": state["dirty"], "allow_dirty": args.allow_dirty}
+    summary = summarize(records, labels, args.fake, snaps)
     (out / "summary.json").write_text(json.dumps({"meta": meta, "skipped": skipped, "scenes": summary},
                                                  ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     md = table_md(summary, meta, skipped)
