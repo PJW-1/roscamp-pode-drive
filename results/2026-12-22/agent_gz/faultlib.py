@@ -51,10 +51,13 @@ def _site():
     nodes.update({"P-1": (0.12, 0.103, "park"), "P-2": (0.38, 0.103, "park"), "P-3": (0.64, 0.103, "park"),
                   "W": (1.887, 0.495, "dock"), "O": (0.213, 0.887, "dock"), "W_F": (1.83, 0.465, "dock"),
                   "O_F": (0.285, 0.887, "dock")})
-    return nodes
+    # 지도의 고정 경로(급행 · 도크 · 주차 칸 길). 이 길을 달리는 controller는 충돌 검사를 끈다(실물 · 시뮬 같음)
+    fixed = [[(nodes[p][0], nodes[p][1]) if isinstance(p, str) else tuple(p) for p in v["points"]] for v in data["paths"].values()]
+    return nodes, fixed
 
 
-NODES = _site()
+NODES, FIXED_PATHS = _site()
+FIXED_M = 0.08  # 넣는 물건은 고정 경로 선에서 이만큼 넘게 떨어진다(몸 반폭 0.056 + 여유): 고정 경로 로봇은 물건을 돌아가지 않는다
 WAIT_NODES = {n: (x, y) for n, (x, y, k) in NODES.items() if k in ("wait", "dock", "park")}
 BODY = mt.footprint()
 STATICS = mt.arena_rects()
@@ -84,6 +87,28 @@ def aisle_of(x, y):
     if not AISLE_X[0] <= x <= AISLE_X[1]:
         return None
     return next((n for n, (a, b) in AISLES.items() if a <= y <= b), None)
+
+
+NEAR_M = {"F1": 0.3, "F6": 0.3, "F2": 0.45, "F3": 0.45, "F4": 0.7, "F5": 1.2, "PP": 1.0, "PS": 0.9, "F7": 0.9}
+
+
+def near_of(kind, detail):
+    """막힘으로 셀 곳: 넣은 것(옮긴 자리 · 상자 · 판 · 사람 · 판 상자) 둘레 (x, y, 반지름). 그 밖에서 선 것은 이 고장의 막힘이 아니다."""
+    d = detail or {}
+    xy = {"F1": d.get("to"), "F6": d.get("to"), "F2": d.get("box"), "F3": d.get("box"), "F4": d.get("box"),
+          "F5": d.get("wall"), "PS": d.get("person"), "PP": [GAP_CX, (d.get("robot") or [0, 0])[1]] if d.get("robot") else None}.get(kind)
+    return (xy[0], xy[1], NEAR_M[kind]) if xy else None
+
+
+def band_of(y):
+    """y가 든 통로 띠 이름(x는 보지 않는다: 통로로 들어가는 길목 포함)."""
+    return next((n for n, (a, b) in AISLES.items() if a <= y <= b), None)
+
+
+def path_crosses(points, x, band, tol=0.05):
+    """길이 띠 band 안에서 x를 tol 안으로 지나는지."""
+    y0, y1 = AISLES[band]
+    return any(abs(px - x) <= tol and y0 <= py <= y1 for px, py in points)
 
 
 def ahead(x, y, yaw, fwd, side=0.0):
@@ -178,8 +203,14 @@ def no_effect_s(kind):
 
 
 # ---- 넣을 물건이 겹치지 않는지 ----
-def clear_of(poly, poses, statics=True, boxes=(), robot_m=0.06, static_m=0.0, box_m=0.02, skip=()):
-    """poly가 로봇 몸(poses: 로봇 -> (x, y, yaw)) · 진열대 · 벽 · 판 상자와 정한 거리 넘게 떨어졌으면 참."""
+def fixed_gap(poly):
+    return min(gap(poly, [a, b]) for line in FIXED_PATHS for a, b in zip(line, line[1:], strict=False))
+
+
+def clear_of(poly, poses, statics=True, boxes=(), robot_m=0.06, static_m=0.0, box_m=0.02, skip=(), fixed_m=FIXED_M):
+    """poly가 로봇 몸(poses: 로봇 -> (x, y, yaw)) · 진열대 · 벽 · 판 상자 · 고정 경로 선과 정한 거리 넘게 떨어졌으면 참."""
+    if fixed_m is not None and fixed_gap(poly) <= fixed_m:
+        return False
     for r, (x, y, yaw) in poses.items():
         if r not in skip and gap(poly, body_at(x, y, yaw)) <= robot_m:
             return False

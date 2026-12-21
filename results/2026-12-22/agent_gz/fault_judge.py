@@ -145,9 +145,15 @@ def judge(folder):
             f.update(cleared=r["t"], outcome=r["outcome"])
         elif w == "run_ended_during_fault":
             f.update(cleared=r["t"], outcome=f.get("outcome") or ("unfinished_" + r["phase"]))
+    start = next((r for r in recs if r["what"] == "start"), None)
+    for kind in (start or {}).get("schedule", []):  # 판이 끝나 걸지도 못한 고장
+        fid = f"{start['kind']}-{kind}"
+        if fid not in faults:
+            faults[fid] = {"id": fid, "kind": kind}
+            order.append(fid)
     end_t = max((float(e["t"]) for e in events), default=0.0)
     for f in faults.values():
-        f.setdefault("outcome", "unfinished")
+        f.setdefault("outcome", "unfinished" if "injected" in f else "not_injected")  # 넣기 전에 판이 끝나면 못 넣음
         if "injected" not in f:
             continue
         t1 = f.get("cleared", end_t)
@@ -163,7 +169,7 @@ def judge(folder):
         # 다시 재기(판 뒤, 같은 정의)
         r = f.get("target")
         if r and r in tracks:
-            near = None
+            near = fl.near_of(f["kind"], f.get("detail"))
             if f["kind"] == "F7" and f.get("frozen") in tracks:
                 lead = next(((x, y) for t, x, y, _ in tracks[f["frozen"]] if t >= f["injected"]), None)
                 near = (lead[0], lead[1], 0.9) if lead else None
@@ -175,13 +181,35 @@ def judge(folder):
     return [faults[k] for k in order]
 
 
+def live_check(folder):
+    """README 2.3: 실제로 뜬 진행 검사 · 계획기 값(run.sh가 live_params.txt에 묻어 둠). 다르면 까닭 목록."""
+    f = folder / "live_params.txt"
+    if not f.exists():
+        return ["no live_params.txt"]
+    want = {("carrier", "progress_checker.plugin"): "PoseProgressChecker", ("carrier", "progress_checker.movement_time_allowance"): "3.0",
+            ("carrier", "GridBased.plugin"): "SmacPlanner2D", ("carrier", "GridBased.cost_travel_multiplier"): "4.0",
+            ("cleaner", "progress_checker.plugin"): "SimpleProgressChecker", ("cleaner", "progress_checker.movement_time_allowance"): "10.0",
+            ("cleaner", "GridBased.plugin"): "NavfnPlanner"}
+    bad = []
+    for line in f.read_text(encoding="utf-8").splitlines():
+        parts = line.split(maxsplit=3)
+        if len(parts) < 4:
+            continue
+        robot, _, key, got = parts
+        need = want.get(("cleaner" if robot == "pode3" else "carrier", key))
+        if need and need not in got:
+            bad.append(f"live {robot} {key}: {got.strip()[:60]}")
+    return bad
+
+
 def main():
     folder = Path(sys.argv[1])
     rows = judge(folder)
     verdict = json.loads((folder / "verdict.json").read_text(encoding="utf-8")) if (folder / "verdict.json").exists() else {}
     started = any('"what": "start"' in line for line in (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines())
+    live = live_check(folder)
     obj_hits = sorted({k for f in rows for k in (f.get("contacts") or {}) if not k.split(":")[1].startswith(("walls", "pode", "middle", "south"))})
-    run = {"valid": bool(verdict.get("valid")) and started, "why": (verdict.get("why") or []) + ([] if started else ["injector did not start"]),
+    run = {"valid": bool(verdict.get("valid")) and started and not live, "why": (verdict.get("why") or ([] if verdict else ["no verdict.json"])) + ([] if started else ["injector did not start"]) + live,
            "rtf": verdict.get("rtf"), "contacts_layout_robots": verdict.get("contacts"), "contacts_injected": obj_hits,
            "shipped": verdict.get("shipped"), "isolated": verdict.get("isolated"), "duration_s": verdict.get("duration_s")}
     (folder / "faults.json").write_text(json.dumps({"run": run, "faults": rows}, ensure_ascii=False, indent=1), encoding="utf-8")

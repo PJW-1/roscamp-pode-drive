@@ -11,7 +11,7 @@ ROOT=${GZ_OUT:-$HOME/gz_runs/agentgz}; NAME=$1; KIND=$2; LAYOUT=$3; ARM=$4; GUI=
 OUT=$ROOT/$NAME
 [ -n "$NAME" ] && [[ $KIND =~ ^[AB]$ ]] && [[ $LAYOUT =~ ^[1-3]$ ]] && [[ $ARM =~ ^(rule|agent|fake)$ ]] \
   || { echo "usage: run.sh <name> <kind A|B> <layout 1..3> <arm rule|agent|fake> [view]"; exit 2; }
-SCEN=$HERE/$([ "$KIND" = A ] && echo gz_v7_6.yaml || echo gz_v7_6b.yaml)
+SCEN=$HERE/$([ "$KIND" = A ] && echo gz_v7_6a.yaml || echo gz_v7_6b.yaml)
 [ ! -e "$OUT" ] || { echo "$OUT already there"; exit 2; }
 exec 7>>"$HOME/ros2camp/.heavy_run.lock" 6>>"$HOME/ros2camp/.heavy_run.lock2"
 echo "waiting for the heavy locks $(date +%T)"; flock 7; flock 6; echo "locks taken $(date +%T)"

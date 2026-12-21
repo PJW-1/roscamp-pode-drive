@@ -20,6 +20,7 @@ import rclpy
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import Odometry, Path as PathMsg
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
@@ -31,12 +32,15 @@ SCHEDULE = {"A": ["F1", "F2", "PP", "F4", "F5"], "B": ["F6", "F7", "PS", "F3"]}
 NAMES = {"F1": "금지 구역 안 멈춤", "F2": "상자 옆 갇힘", "F3": "청소 줄 위 상자", "F4": "위치 2.5 cm 틀어짐",
          "F5": "통로 완전히 막힘", "F6": "앞뒤 상자", "F7": "앞 로봇 멈춤", "PP": "지나가는 사람", "PS": "서 있는 사람"}
 TICK_S = 0.1
+THAW_S = 2.0  # F1 · F6: 옮긴 뒤 바퀴 명령을 막아 두는 시간
+LAST = ("F5",)  # 판의 마지막에만 거는 고장
+F6_SPOT = (0.30, 0.45)  # 마당 가운데: 몸 · 두 상자가 진열대 · 벽 · 고정 경로에서 떨어지는 자리
 F4_OFFSET_M = 0.025
 
 
 class Injector(Node):
     def __init__(self, out: Path, kind: str, robots, cleaner):
-        super().__init__("agent_gz_inject", parameter_overrides=[rclpy.parameter.Parameter("use_sim_time", value=True)])
+        super().__init__("agent_gz_inject", parameter_overrides=[Parameter("use_sim_time", value=True)])
         self.out, self.kind, self.robots, self.cleaner = out, kind, list(robots), cleaner
         self.carriers = [r for r in self.robots if r != cleaner]
         self.layout = fl.layout_boxes(out / "obstacles.yaml")
@@ -46,6 +50,7 @@ class Injector(Node):
         self.state = {r: "" for r in self.robots}
         self.objects = {}  # 이름 -> {"kind": box|person, "poly": [...], ...}
         self.queue = list(SCHEDULE[kind])
+        self.pool, self.last_tick, self.pool_started = [], None, False
         self.cur = None  # 지금 고장 기록
         self.wait_until = 0.0
         self.gz = GzClient()
@@ -75,7 +80,7 @@ class Injector(Node):
         for r in self.robots:
             self.create_subscription(Odometry, f"/{r}/sim/truth", lambda m, r=r: self._truth(r, m), best)
             for topic in ("plan_kept", "plan", "move_plan"):
-                self.create_subscription(PathMsg, f"/{r}/{topic}", lambda m, r=r, k=topic: self._path(r, k, m), 10)
+                self.create_subscription(PathMsg, f"/{r}/{topic}", lambda m, r=r, k=topic: self._path(r, k, m), best)
             self._state_sub(r)
         self._event_sub()
         self.create_timer(TICK_S, self._tick)
@@ -234,28 +239,30 @@ class Injector(Node):
 
     # ---- 고장마다 넣기(기회가 되면 참) ----
     def try_F1(self, f):
+        # 주차 칸 P-2 · P-3 사이 금지 구역 [0.45, 0.57] x [0, 0.2] 안 (0.53, 0.17)로 옮기고 동쪽을 보게 한다(3 cm 깊이).
+        # 몸이 칸 사이 벽과 두 주차 칸 길(x 0.38 · 0.64)에 닿지 않는 가장 깊은 자리다(README 2.1)
+        dest = (0.53, 0.17, 0.0)
         for r in self.carriers:
             p = self.pose(r)
             if not p or not self.moving(r) or not self.fresh_path(r):
                 continue
             x, y, yaw = p
-            if 1.58 <= x <= 1.70 and 0.30 <= y <= 0.48:
-                dest = (1.745, min(max(y, 0.36), 0.43))
-            elif 0.44 <= x <= 0.58 and 0.21 <= y <= 0.30:
-                dest = (x, 0.185)
-            else:
+            if not (0.40 <= x <= 0.62 and 0.20 <= y <= 0.32):
                 continue
-            body = fl.body_at(dest[0], dest[1], yaw)
-            if not fl.clear_of(body, self.poses(), boxes=list(self.layout.values()), robot_m=0.10, static_m=0.015, skip=(r,)):
+            body = fl.body_at(*dest)
+            if not fl.clear_of(body, self.poses(), boxes=list(self.layout.values()), robot_m=0.15, static_m=0.005, skip=(r,), fixed_m=None):
                 continue
-            if not self.teleport(r, dest[0], dest[1], yaw):
+            self.freeze(r)  # 옮긴 자리에 서게 바퀴 명령을 THAW_S 동안 막는다(안 막으면 가던 명령으로 바로 빠져나간다)
+            if not self.teleport(r, *dest):
+                self.freeze("")
                 self.log({"what": "teleport_failed", "robot": r})
                 continue
+            f["thaw_at"] = self.now() + THAW_S
             for _ in range(3):
-                self.initialpose(r, dest[0], dest[1], yaw)
+                self.initialpose(r, *dest)
                 time.sleep(0.05)
-            f.update(target=r, undo=("teleport", x, y, yaw), dest=(dest[0], dest[1], yaw), detail={"from": [round(x, 3), round(y, 3)], "to": list(dest),
-                                                                       "yaw": round(yaw, 3), "in_keepout": fl.keepout_inside(*dest)})
+            f.update(target=r, undo=("teleport", x, y, yaw), dest=dest, detail={"from": [round(x, 3), round(y, 3), round(yaw, 3)], "to": [round(v, 3) for v in dest],
+                                                                                 "in_keepout": fl.keepout_inside(dest[0], dest[1])})
             f["reinit"] = [self.now() + 0.5, self.now() + 1.0]
             return True
         return False
@@ -263,15 +270,21 @@ class Injector(Node):
     def try_F2(self, f):
         for r in self.carriers:
             p = self.pose(r)
-            if not p or not self.moving(r, 0.05) or not self.fresh_path(r):
+            pts = self.fresh_path(r)
+            if not p or not self.moving(r, 0.05) or not pts:
                 continue
             x, y, yaw = p
             if not (fl.YARD[0] <= x <= fl.YARD[2] and fl.YARD[1] - 0.05 <= y <= fl.YARD[3]):
                 continue
+            # 길을 따라 0.28 m 앞, 길과 직각으로 0.07 m 옆. 길이 0.6 m 넘게 남아야 한다(목표 바로 앞에 놓지 않게)
+            got = fl.path_ahead(pts, x, y, 0.28)
+            if got is None or fl.path_ahead(pts, x, y, 0.60) is None:
+                continue
+            (ax, ay), head = got
             best = None
             for side in (0.07, -0.07):
-                cx, cy = fl.ahead(x, y, yaw, 0.28, side)
-                poly = fl.rect_at(cx, cy, fl.BOX[0], fl.BOX[1], yaw)
+                cx, cy = fl.ahead(ax, ay, head, 0.0, side)
+                poly = fl.rect_at(cx, cy, fl.BOX[0], fl.BOX[1], head)
                 if not fl.clear_of(poly, self.poses(), boxes=list(self.layout.values()), robot_m=0.06, static_m=0.01):
                     continue
                 room = min(fl.gap(poly, s) for s in fl.STATICS)
@@ -280,8 +293,9 @@ class Injector(Node):
             if best is None:
                 continue
             _, cx, cy, side = best
-            if self.spawn_box("f2_box", cx, cy, yaw, fl.BOX[0], fl.BOX[1]):
-                f.update(target=r, objects=["f2_box"], detail={"robot": [round(x, 3), round(y, 3), round(yaw, 3)], "box": [round(cx, 3), round(cy, 3)], "side": side})
+            if self.spawn_box("f2_box", cx, cy, head, fl.BOX[0], fl.BOX[1]):
+                f.update(target=r, objects=["f2_box"], detail={"robot": [round(x, 3), round(y, 3), round(yaw, 3)], "box": [round(cx, 3), round(cy, 3)],
+                                                               "side": side, "path_heading": round(head, 3)})
                 return True
         return False
 
@@ -314,24 +328,26 @@ class Injector(Node):
     def try_F4(self, f):
         for r in self.carriers:
             p = self.pose(r)
-            if not p or not self.moving(r, 0.05):
+            pts = self.fresh_path(r)
+            if not p or not self.moving(r, 0.05) or not pts:
                 continue
             x, y, yaw = p
-            aisle = fl.aisle_of(x, y)
-            if aisle is None or not 0.72 <= x <= 1.50:
+            band = fl.band_of(y)
+            if band is None or not 0.40 <= x <= 1.55:  # 통로 안이거나 통로로 들어가는 길목
                 continue
-            box = next((b for n, b in self.layout.items() if fl.aisle_of(*_center(b)) == aisle), None)
+            box = next((b for n, b in self.layout.items() if fl.band_of(_center(b)[1]) == band), None)
             if box is None:
                 continue
             bx, by = _center(box)
             dx = (bx - x) * (1 if math.cos(yaw) >= 0 else -1)
-            if not 0.25 <= dx <= 0.70:
+            if not 0.25 <= dx <= 0.70 or not fl.path_crosses(pts, bx, band):
                 continue
             dy = F4_OFFSET_M if by < y else -F4_OFFSET_M  # 상자에서 먼 쪽으로 믿게 한다(실제로는 상자 쪽으로 붙는다)
             for _ in range(2):
                 self.initialpose(r, x, y + dy, yaw)
                 time.sleep(0.05)
-            f.update(target=r, undo=("pose",), detail={"truth": [round(x, 3), round(y, 3), round(yaw, 3)], "offset_y": dy, "aisle": aisle})
+            f.update(target=r, undo=("pose",), detail={"truth": [round(x, 3), round(y, 3), round(yaw, 3)], "offset_y": dy, "aisle": band,
+                                                       "box": [round(bx, 3), round(by, 3)]})
             return True
         return False
 
@@ -354,35 +370,54 @@ class Injector(Node):
                     if not fl.clear_of(poly, self.poses(), statics=False, boxes=list(self.layout.values()), robot_m=0.12, box_m=0.0):
                         continue
                     if self.spawn_box("f5_wall", wx, cy, 0.0, fl.WALL_T, ly):
-                        f.update(target=r, objects=["f5_wall"], detail={"robot": [round(x, 3), round(y, 3)], "aisle": aisle, "wall_x": wx})
+                        f.update(target=r, objects=["f5_wall"], detail={"robot": [round(x, 3), round(y, 3)], "aisle": aisle, "wall_x": wx, "wall": [wx, round(cy, 3)]})
                         return True
         return False
 
     def try_F6(self, f):
+        # 마당 한가운데 (0.30, 0.45)를 0.12 m 안으로 지나는 로봇을 그 자리로 옮기고(F1처럼 순간 이동 + AMCL),
+        # 목표 쪽 동서 방향을 보게 한 뒤 앞 0.25 m · 뒤 0.20 m에 상자를 놓는다. 마당을 지나는 길은 남북으로 비스듬해
+        # 그대로 앞뒤에 놓으면 상자가 고정 경로(주차 칸 · 출고 도크 길)에 걸린다(README 2.1)
+        sx, sy = F6_SPOT
         for r in self.carriers:
             p = self.pose(r)
-            if not p or not self.moving(r, 0.05) or not self.fresh_path(r):
+            pts = self.fresh_path(r)
+            if not p or not self.moving(r, 0.05) or not pts:
                 continue
-            x, y, yaw = p
-            if not (fl.YARD[0] <= x <= fl.YARD[2] and fl.YARD[1] <= y <= fl.YARD[3]):
+            x, y, _ = p
+            if math.hypot(x - sx, y - sy) > 0.12:
                 continue
+            gx = pts[-1][0]
+            yaw = 0.0 if gx >= sx else math.pi
             boxes = []
             for name, fwd in (("f6_front", 0.25), ("f6_back", -0.20)):
-                cx, cy = fl.ahead(x, y, yaw, fwd)
+                cx, cy = fl.ahead(sx, sy, yaw, fwd)
                 boxes.append((name, cx, cy, fl.rect_at(cx, cy, fl.BOX[0], fl.BOX[1], yaw + math.pi / 2)))
-            if not all(fl.clear_of(poly, self.poses(), boxes=list(self.layout.values()), robot_m=0.06, static_m=0.0) for *_, poly in boxes):
+            others = {o: q for o, q in self.poses().items() if o != r}
+            if not fl.clear_of(fl.body_at(sx, sy, yaw), others, robot_m=0.15, skip=(r,)):
                 continue
+            if not all(fl.clear_of(poly, others, boxes=list(self.layout.values()), robot_m=0.15, static_m=0.0) for *_, poly in boxes):
+                continue
+            self.freeze(r)
+            if not self.teleport(r, sx, sy, yaw):
+                self.freeze("")
+                self.log({"what": "teleport_failed", "robot": r})
+                continue
+            f["thaw_at"] = self.now() + THAW_S
+            for _ in range(3):
+                self.initialpose(r, sx, sy, yaw)
+                time.sleep(0.05)
             done = [n for n, cx, cy, _ in boxes if self.spawn_box(n, cx, cy, yaw + math.pi / 2, fl.BOX[0], fl.BOX[1])]
-            if done:
-                f.update(target=r, objects=done, detail={"robot": [round(x, 3), round(y, 3), round(yaw, 3)],
-                                                         "boxes": {n: [round(cx, 3), round(cy, 3)] for n, cx, cy, _ in boxes if n in done}})
-                if len(done) < 2:
-                    self.log({"what": "partial", "placed": done})
-                return True
+            f.update(target=r, objects=done, dest=(sx, sy, yaw), detail={"from": [round(x, 3), round(y, 3)], "to": [sx, sy, round(yaw, 3)], "goal_x": round(gx, 3),
+                                                                        "boxes": {n: [round(cx, 3), round(cy, 3)] for n, cx, cy, _ in boxes if n in done}})
+            f["reinit"] = [self.now() + 0.5, self.now() + 1.0]
+            if len(done) < 2:
+                self.log({"what": "partial", "placed": done})
+            return True
         return False
 
     def try_F7(self, f):
-        fallback = self.now() - f["armed_at"] >= 120.0
+        fallback = f["idle"] >= 60.0
         for lead in self.carriers:
             p = self.pose(lead)
             if not p or not self.moving(lead, 0.05):
@@ -391,7 +426,7 @@ class Injector(Node):
             if fl.aisle_of(x, y) is None or not 0.75 <= x <= 1.50:
                 continue
             behind = [o for o in self.robots if o != lead and self.pose(o)
-                      and math.hypot(self.pose(o)[0] - x, self.pose(o)[1] - y) <= 1.2
+                      and math.hypot(self.pose(o)[0] - x, self.pose(o)[1] - y) <= 2.0
                       and fl.path_passes(self.fresh_path(o), x, y, 0.18)]
             if not behind and not fallback:
                 continue
@@ -404,22 +439,23 @@ class Injector(Node):
     def try_PP(self, f):
         for r in self.carriers:
             p = self.pose(r)
-            if not p or not self.moving(r, 0.05):
+            pts = self.fresh_path(r)
+            if not p or not self.moving(r, 0.05) or not pts:
                 continue
             x, y, yaw = p
-            aisle = fl.aisle_of(x, y)
-            if aisle is None:
+            band = fl.band_of(y)
+            if band is None or not fl.path_crosses(pts, fl.GAP_CX, band):  # 통로(또는 길목)에서 틈 앞을 지나갈 로봇
                 continue
             toward = (fl.GAP_CX - x) * (1 if math.cos(yaw) >= 0 else -1)
-            if not 0.45 <= toward <= 0.80:
+            if not 0.25 <= toward <= 0.45:  # 사람이 0.6 m/s로 1 s 안에 건너므로 로봇이 틈 바로 앞일 때
                 continue
-            y0, y1 = (0.06, 0.70) if aisle == "middle" else (0.70, 0.06)
+            y0, y1 = (0.06, 0.70) if band == "middle" else (0.70, 0.06)
             seg = [(fl.GAP_CX, y0), (fl.GAP_CX, y1)]
             if not fl.clear_of(seg + [(fl.GAP_CX + 0.001, y1)], self.poses(), statics=False, robot_m=0.15):
                 continue
             if self.spawn_person("pp", fl.GAP_CX, y0):
                 f.update(target=r, objects=["pp"], walk={"name": "pp", "to": (fl.GAP_CX, y1), "from_t": self.now(), "remove_at_end": True},
-                         detail={"robot": [round(x, 3), round(y, 3)], "aisle": aisle, "from": [fl.GAP_CX, y0], "to": [fl.GAP_CX, y1]})
+                         detail={"robot": [round(x, 3), round(y, 3)], "aisle": band, "from": [fl.GAP_CX, y0], "to": [fl.GAP_CX, y1]})
                 return True
         return False
 
@@ -430,8 +466,6 @@ class Injector(Node):
             if not p or not self.moving(r, 0.05) or not pts:
                 continue
             x, y, yaw = p
-            if fl.aisle_of(x, y) is None:
-                continue
             got = fl.path_ahead(pts, x, y, 0.70)
             if got is None:
                 continue
@@ -481,19 +515,41 @@ class Injector(Node):
             self.t_start = now
             self.wait_until = now + 5.0
         f = self.cur
+        tick_prev, self.last_tick = self.last_tick, now
         if f is None:
             if now < self.wait_until:
                 return
-            if not self.queue:
+            if not self.pool_started:  # 처음 한 번: 마지막 고장(LAST)을 뺀 모두를 건다
+                self.pool_started = True
+                keep = [k for k in self.queue if k in LAST]
+                self.pool = [self.arm(k, now) for k in self.queue if k not in LAST]
+                self.queue = keep
+            if not self.pool and self.queue:  # 마지막 고장(F5)은 앞 고장이 다 끝난 뒤에만 건다
+                self.pool = [self.arm(self.queue.pop(0), now)]
+            if not self.pool:
                 if not getattr(self, "_ended", False):
                     self._ended = True
                     self.log({"what": "schedule_done"})
                 return
-            kind = self.queue.pop(0)
-            self.cur = f = {"id": f"{self.kind}-{kind}", "kind": kind, "phase": "armed", "armed_at": now}
-            self.log({"what": "armed", "name": NAMES[kind]})
+            dt = now - (tick_prev or now)
+            for g in list(self.pool):  # 걸린 고장 모두를 차례로 보고 먼저 조건이 온 것을 넣는다
+                g["idle"] += dt
+                if g["idle"] > fl.ARM_S:
+                    self.pool.remove(g)
+                    self.log({"what": "not_injected", "target": None, "fault": g["id"]})
+                    self.log({"what": "cleared", "outcome": "not_injected", "fault": g["id"]})
+                    continue
+                if getattr(self, f"try_{g['kind']}")(g):
+                    self.pool.remove(g)
+                    g.update(phase="injected", injected_at=now)
+                    self.cur = g
+                    self.log({"what": "injected", "target": g.get("target"), "frozen": g.get("frozen"), "objects": g.get("objects"), "detail": g.get("detail")})
+                    break
             return
         self.walk(f)
+        if f.get("thaw_at") is not None and now >= f["thaw_at"]:
+            f["thaw_at"] = None
+            self.freeze("")
         for t in list(f.get("reinit", [])):  # F1: 옮긴 자리를 AMCL에 몇 번 더 알린다
             if now >= t and f.get("target") and f["phase"] != "cleared":
                 f["reinit"].remove(t)
@@ -516,7 +572,7 @@ class Injector(Node):
                         f["target"] = o
                         break
             else:
-                hit = fl.stuck_now(self.track[f["target"]], f["injected_at"])
+                hit = fl.stuck_now(self.track[f["target"]], f["injected_at"], near=fl.near_of(f["kind"], f.get("detail")))
             if hit:
                 f.update(phase="stuck", stuck_at=hit[0], stuck_xy=hit[1])
                 self.log({"what": "stuck", "target": f["target"], "at": round(hit[0], 3), "xy": [round(v, 3) for v in hit[1]],
@@ -536,6 +592,11 @@ class Injector(Node):
         if f["phase"] == "solved" and now - f["solved_at"] >= fl.CLEAR_AFTER_SOLVED_S:
             self.finish(f, "solved_done")
 
+    def arm(self, kind, now):
+        g = {"id": f"{self.kind}-{kind}", "kind": kind, "phase": "armed", "armed_at": now, "idle": 0.0}
+        self.log({"what": "armed", "name": NAMES[kind], "fault": g["id"]})
+        return g
+
     def finish(self, f, how):
         if how != "solved_done":
             self.log({"what": how, "target": f.get("target")})
@@ -543,9 +604,12 @@ class Injector(Node):
         self.log({"what": "cleared", "outcome": {"solved_done": "solved"}.get(how, how)})
         self.cur, self.wait_until = None, self.now() + fl.SETTLE_S
         if f["kind"] == "F5":  # 통로 완전히 막힘은 판의 마지막
-            self.queue = []
+            self.queue, self.pool = [], []
 
     def clear(self, f, how=""):
+        if f.get("thaw_at") is not None:
+            f["thaw_at"] = None
+            self.freeze("")
         for name in f.get("objects") or []:
             self.remove(name)
         undo = f.get("undo")
