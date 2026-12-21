@@ -20,8 +20,11 @@ Deliberate differences (the sim vision model holds one target per frame, format 
   1. One track per robot, fed by frames whose target is classified "person". The real Tracker keeps a
      track per object and kind (all lidar clusters within 1 m, +-31 deg) and starts a NEW track for a
      detection outside every gate. Here a gate-rejected detection leaves the track unchanged
-     (CVKalman.update "REJECT") and is otherwise dropped. A track the real node would start for it could
-     only become valid after 5 samples; until then both give the same output for the held person.
+     (CVKalman.update "REJECT") and is otherwise dropped. So if the held target jumps to another person
+     outside the gate, the sim keeps giving the old person's (still valid) velocity until it ages out, while
+     the real node has a new, not yet valid track for the new person beside the old one.
+  4. Range and rate: the sim vision model sees 0.15-1.5 m and updates at 20 Hz without rounding; the real
+     detector sees up to 1.0 m (+-31 deg) and the node publishes at 10 Hz with values rounded to 1 mm(/s).
   2. Times are whole control steps (20 Hz) converted to seconds; comparisons on durations (reset gap,
      min duration, age) use EPS_S so that 10 steps count as 0.5 s and 6 steps as 0.3 s.
   3. With a constant latency per episode (the sim's), the real "now" equals (current step - latency);

@@ -75,10 +75,10 @@ Deliberate differences from the real node:
    detector sends every lidar cluster within 1.0 m and +-31 deg, and the real `Tracker` keeps a track per
    object and kind, pairing by smallest gated cost. A detection outside every gate starts a NEW track in the
    real node. Here it is rejected (`CVKalman.update` "REJECT") and dropped.
-   - The extra real track could become valid only after 5 samples over 0.3 s. Until then both give the same
-     output for the held person.
-   - If the held target really switches to another person, the real node has the new track sooner. Here it
-     restarts only after the old one goes 0.5 s without updates.
+   - If the held target jumps to another person outside the gate, the sim keeps giving the old person's
+     velocity, still valid, until it ages out (0.5 s). The real node then has a new, not yet valid track for
+     the new person beside the old one. The outputs differ in that window, depending on which track a
+     consumer picks.
    - Which person track an RL node would pick from the real multi-track list is not defined by the real node.
      The sim's choice is "the target the vision model holds", the nearest visible object with 0.07 m
      hysteresis.
@@ -95,6 +95,12 @@ Deliberate differences from the real node:
    into map with the latest map <- odom TF and marks everything invalid without that TF. The sim always has
    it.
 5. **Empty batches** (fix dad2eb5b7): an empty message has no scan stamp and never touches a track, in both.
+6. **Range.** The sim vision model sees 0.15-1.5 m (12-02 assumption). The real detector, in its default
+   setting, sees only up to 1.0 m within +-31 deg. A person seen at 1.0-1.5 m has a valid velocity in the sim
+   but no track in the real node.
+7. **Rate and rounding.** The sim updates the cells every 20 Hz control step with unrounded filter values.
+   The real `vision/tracks` is published at 10 Hz (`rate_hz`) with x, y, velocity and age rounded to 3
+   decimals. A consumer of the real topic sees values and validity changes up to 0.1 s later.
 
 Measured with the vision model (robot standing at the origin, person, radius 0.04, crossing ahead to the
 left, 512 envs, from step 30 on, no Isaac; `test_person_velocity.through_vision`):
