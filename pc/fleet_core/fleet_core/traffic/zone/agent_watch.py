@@ -93,6 +93,7 @@ class Episode:
     until: float = 0.0
     other: str = ""
     other_at: tuple | None = None
+    goal_edges: int | None = None  # 맡을 때 취소한 원래 goal이 덮은 다리 끝(돌아가기가 막힌 다리를 찾는 범위)
     verify_at: tuple | None = None
     calls: int = 0
 
@@ -188,6 +189,10 @@ class AgentWatch:
 
     def _agent_normal(self, m, now: float) -> bool:
         """정상으로 서 있는가(부르지 않는다)."""
+        book = self._agent_book()
+        person_block = m.report.robot_state == BLOCKED and self._agent_person_ahead(m, now)
+        if not person_block:
+            book.person_since.pop(m.name, None)  # 사람 앞 대기는 끊기면 처음부터 다시 잰다
         goal = m.goal
         if goal is None or goal.kind not in (MOVE, RETREAT):
             return True
@@ -204,12 +209,20 @@ class AgentWatch:
         rep = m.report
         if rep.local_yield or rep.robot_state in (SELF_RECOVERING, DOCKING, LOCALIZING, ROBOT_DOCKED):
             return True
-        book = self._agent_book()
-        if rep.robot_state == BLOCKED and _blocker_kind(m) == PERSON:
+        if person_block:
             since = book.person_since.setdefault(m.name, now)
             return now - since < self.params.person_wait_s  # 사람 앞에서 기다리는 시간만 정상
-        book.person_since.pop(m.name, None)
         return False
+
+    def _agent_person_ahead(self, m, now: float) -> bool:
+        """막은 것이 사람인가. 로봇이 종류를 모르면(unknown) 카메라 추적에 지금 길 안의 사람이 있는지 본다."""
+        kind = _blocker_kind(m)
+        if kind == PERSON:
+            return True
+        if kind not in ("", "unknown"):
+            return False
+        people = people_near((m.x, m.y, m.yaw), self._agent_book().tracks, now)
+        return any(q["valid"] and q["kind"] == PERSON and q["in_way_now"] for q in people)
 
     def _agent_still_for(self, m, now: float) -> float:
         """제자리에 선 시간. 정상으로 서 있거나 부를 수 없으면 0."""
@@ -248,6 +261,14 @@ class AgentWatch:
             if ep.phase == VERIFYING:
                 if ep.resume is None:
                     ep.failure, ep.resume = reason, resume  # 넘기면 룰이 이 실패를 센다
+                else:
+                    first = ep.resume
+
+                    def both():
+                        first()
+                        if not m.health.fault:  # 앞 실패로 이미 격리됐으면 더 세지 않는다
+                            resume()
+                    ep.resume = both  # 가로챈 실패와 확인 중 실패를 룰이 모두 센다
                 self._agent_failed_try(m, ep, now, f"{reason} while checking")
             elif ep.phase == ASKING and ep.resume is None:
                 ep.failure, ep.resume = reason, resume  # 묻는 사이 원래 goal이 끝났다: 넘기면 룰이 센다
@@ -274,6 +295,7 @@ class AgentWatch:
         book.eps[m.name] = ep
         book.still.pop(m.name, None)
         if m.goal is not None and m.goal.kind != AGENT_GOAL:
+            ep.goal_edges = m.goal.edges
             self._cancel_goal(m)  # 판단하는 동안 원래 goal이 로봇을 움직이지 않게(얼린 상태와 실제가 같게)
         why = (f"{failure} " if failure else f"still {still_s:.1f} s " if still_s
                else f"reports BLOCKED ({_blocker_kind(m) or 'unknown'}) " if trigger == C.BLOCKED_NOW else "")
@@ -447,9 +469,15 @@ class AgentWatch:
         if route is None or route.done >= len(route.edges):
             self._agent_failed_try(m, ep, now, "no way ahead to give up")
             return
+        behind = self._behind_on_the_way_back(m)
+        if behind:  # 룰 복구(_blocked_tick)와 같다: 물러날 길에 로봇이 있으면 표시 · 물러나기를 하지 않는다
+            self._agent_failed_try(m, ep, now, f"{behind} is behind on the way back")
+            return
         if m.goal is not None and m.goal.kind == AGENT_GOAL:
             self._cancel_goal(m)
-        self._mark_blocked(m, now, self._obstacle_point(m))
+        point = self._obstacle_point(m)
+        other = self._robot_at(m, point) if point is not None else None
+        self._mark_blocked(m, now, None if other is not None else point, ep.goal_edges)
         self._agent_verify(m, ep, now)
 
     def _agent_goal(self, m, goal_id: int, mode: str) -> None:

@@ -194,19 +194,20 @@ class Blocked:
             self.params.blocked_retry_s)
 
     # ---- 막힘 표시와 다른 길로 다시 가기 ----
-    def _edge_on(self, m):
+    def _edge_on(self, m, last=None):
         route = m.route
         first = route.done
         if route.edges[first].mode != NAV_GOAL:
             return route.edges[first]
-        last = m.goal.edges if m.goal is not None else first + 1  # goal 없음: 에이전트 돌아가기(길 찾기 실패 뒤)
+        if last is None:  # last: 에이전트 돌아가기가 맡을 때 취소한 goal의 다리 끝(그때는 goal이 없다)
+            last = m.goal.edges if m.goal is not None else first + 1
         end = segment_end(self.site, route.edges, first, max(last, first + 1))
         return min(route.edges[first:end], key=lambda edge: point_segment_distance(
             (m.x, m.y), edge.points[0], edge.points[-1]))
 
-    def _mark_blocked(self, m, now: float, point=None) -> None:
+    def _mark_blocked(self, m, now: float, point=None, last=None) -> None:
         p, site = self.params, self.site
-        edge = self._edge_on(m)
+        edge = self._edge_on(m, last)
         keys = self._point_keys(m, point, edge) if point is not None else []
         zone = site.zone_at(m.x, m.y)
         if keys:

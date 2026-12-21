@@ -15,6 +15,7 @@ from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, people_n
 from fleet_core.common.commands import CancelCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
+from fleet_core.traffic.zone.clean_avoid import LethalMap
 from test_zone_block_marks import Seeing, from_work_to_outbound
 
 EXPRESS_BOX = (1.0, 0.89, 0.15)  # 급행(X_W -> X_E) 가운데 상자
@@ -636,3 +637,161 @@ def test_backing_up_checks_the_whole_body_not_only_the_centre_line():
 def test_backing_along_a_tight_lane_is_still_allowed():
     f = frame()  # 급행 가운데: 진열대 · 벽과 가까워도 나란히 물러나면 가까워지지 않는다
     assert FrozenGateway(f).back_up("pode1", 0.10).status == C.ACCEPTED
+
+
+# ---- Codex 2차 검토(12-22) 지적을 고친 것 ----
+
+class KindWatching(Kind):
+    """kind는 unknown으로 보고하지만 카메라 추적에는 상자 자리에 서 있는 사람이 있다."""
+    kind = "unknown"
+
+    def report(self):
+        super().report()
+        self.traffic.agent_tracks("pode1", tracks(person(EXPRESS_BOX[0], EXPRESS_BOX[1])), self.now)
+
+
+def _blocked_since(world):
+    since = []
+
+    def blocked():
+        m = world.traffic._robots["pode1"]
+        if m.report.robot_state == "BLOCKED" and not since:
+            since.append(world.now)
+        return bool(since)
+    return since, blocked
+
+
+def test_the_person_wait_starts_again_after_the_robot_recovers_by_itself():
+    world, _ = start(on(), world_type=Kind)
+    give(world, [(C.WAIT, {"seconds": 2.0})] * 5)
+    world.obstacles.append(EXPRESS_BOX)
+    since, blocked = _blocked_since(world)
+    assert world.run_until(blocked, 120.0)
+    world.run(1.0)
+    world.recovering = True  # 사람 앞 1 s 뒤 로봇이 4 s 자가 복구
+    world.run(4.0)
+    assert "AGENT_TRIGGER" not in codes(world)
+    world.recovering = False
+    back = world.now
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 10.0)
+    assert world.now - back >= world.traffic.params.person_wait_s - 0.6  # 앞 대기 시각을 잇지 않는다
+
+
+def test_an_unknown_blocker_that_the_camera_sees_as_a_person_gets_the_person_wait():
+    world, _ = start(on(), world_type=KindWatching)
+    give(world, [(C.WAIT, {"seconds": 2.0})] * 5)
+    world.obstacles.append(EXPRESS_BOX)
+    since, blocked = _blocked_since(world)
+    assert world.run_until(blocked, 120.0)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 10.0)
+    assert world.now - since[0] >= world.traffic.params.person_wait_s - 0.6
+
+
+def test_detour_does_not_back_out_into_a_robot_behind():
+    world, _ = start(on())
+    give(world, [(C.DETOUR, {})] * 4)
+    world.obstacles.append(EXPRESS_BOX)
+    traffic = world.traffic
+    traffic._behind_on_the_way_back = lambda m: "pode2"  # 물러날 길 위에 다른 로봇
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world) or "REROUTE" in codes(world), 120.0)
+    assert "REROUTE" not in codes(world) and "ZONE_MARKED_BLOCKED" not in codes(world)
+    detail = " ".join(e.detail for e in world.events if e.code in ("AGENT_RETRY", "AGENT_HANDOFF"))
+    assert "behind" in detail
+
+
+def test_detour_marks_the_edge_of_the_goal_it_took_over():
+    world, _ = start(on())
+    give(world, [(C.DETOUR, {})])
+    world.obstacles.append(EXPRESS_BOX)
+    traffic = world.traffic
+    m = traffic._robots["pode1"]
+    seen = {}
+    original = traffic._mark_blocked
+
+    def spy(robot, now, point=None, last=None):
+        seen["last"] = last
+        return original(robot, now, point, last)
+    traffic._mark_blocked = spy
+    goal_edges = []
+    assert world.run_until(lambda: (m.goal is not None and goal_edges.append(m.goal.edges) is None
+                                    and False) or "AGENT_TRIGGER" in codes(world), 120.0)
+    assert world.run_until(lambda: "last" in seen, 10.0)
+    assert seen["last"] == goal_edges[-1]  # 맡을 때 취소한 goal의 끝까지 본다(첫 다리만이 아니라)
+
+
+def test_a_second_failure_while_checking_is_counted_too():
+    world = Seeing(starts={"pode1": "W", "pode2": "P-2", "pode3": "P-3"}, params=on())
+    give(world, [(C.WAIT, {"seconds": 1.0})])
+    world.report()
+    traffic = world.traffic
+    m = traffic._robots["pode1"]
+    assert world.call("OUTBOUND", "pode1")
+    assert world.run_until(lambda: m.goal is not None, 10.0)
+    traffic.on_move_result("pode1", m.goal.id, False, "NAV_ABORTED")  # 가로챈 첫 실패
+    world.step()
+    book = traffic._agent_book()
+    assert world.run_until(lambda: (book.eps.get("pode1") is not None
+                                    and book.eps["pode1"].phase == "verifying" and m.goal is not None), 30.0)
+    traffic._move_failed(m, "NAV_ABORTED")  # 확인 중 둘째 실패
+    world.step()
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 20.0)
+    assert m.attempts == 2
+
+
+def test_memory_skips_a_broken_line_and_a_write_failure_does_not_raise(tmp_path):
+    good = Record("r1", "pode1", "k", "wait:2", SOLVED, C.FROM_LLM, 1.0)
+    path = tmp_path / "m.jsonl"
+    import json
+    from dataclasses import asdict
+    path.write_text(json.dumps(asdict(good)) + "\n" + '{"run_id": "r2", "rob' + "\n", encoding="utf-8")
+    mem = Memory(path)
+    assert mem.records == [good] and mem.broken == 1
+    blocked = tmp_path / "file"
+    blocked.write_text("x", encoding="utf-8")
+    mem2 = Memory(blocked / "sub" / "m.jsonl")  # 부모가 파일이라 쓸 수 없다
+    mem2.add(good)
+    assert mem2.records == [good] and mem2.write_errors == 1
+
+
+def test_a_memory_file_that_cannot_be_written_still_hands_off(tmp_path):
+    blocked = tmp_path / "file"
+    blocked.write_text("x", encoding="utf-8")
+    world, _ = start(on(agent_memory_path=str(blocked / "m.jsonl")))
+    give(world, [(C.WAIT, {"seconds": 1.0})])  # 기다려도 안 풀림 → 실패를 기억에 적음(쓰기 실패) → 다음 판단 없음 → 넘김
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+    assert world.traffic._agent_book().memory.write_errors >= 1
+
+
+def _hall_scene(*discs, lmap=None):
+    f = frame(pose=(1.0, 0.3, 0.0), held=("HALL",))
+    return Scene(f.site, 0.085, list(discs), lmap)
+
+
+def test_sweep_never_lets_the_body_overlap_when_it_starts_just_clear():
+    bare = _hall_scene()
+    assert bare.gap((1.0, 0.3)) >= 0.05
+    near = _hall_scene((1.0 - 0.118, 0.3, 0.03))  # 몸 가장자리에서 3 mm
+    assert near.gap((1.0, 0.3)) == pytest.approx(0.003, abs=1e-6)
+    assert not near.sweep_ok((1.0, 0.3), (0.996, 0.3))  # 1 mm 겹치는 데까지 가면 거절
+    assert near.sweep_ok((1.0, 0.3), (1.05, 0.3))  # 멀어지는 것은 된다
+
+
+def test_sweep_does_not_let_an_overlapping_body_go_deeper():
+    deep = _hall_scene((1.0 - 0.111, 0.3, 0.03))  # 이미 4 mm 겹침
+    assert deep.gap((1.0, 0.3)) == pytest.approx(-0.004, abs=1e-6)
+    assert not deep.sweep_ok((1.0, 0.3), (0.998, 0.3))
+    assert deep.sweep_ok((1.0, 0.3), (1.05, 0.3))
+
+
+def test_a_costmap_cell_is_a_square_and_is_seen_from_outside_the_map():
+    res = 0.05
+    lmap = LethalMap.from_runs(res, 1.2, 0.3, 4, 4, [(0, 1)])  # 칸 (1.2~1.25, 0.3~0.35) 하나
+    corner = (1.2, 0.3)
+    d = 0.085 + 0.03  # 칸 중심에서 몸 + 3 cm: 원으로 보면 닿지 않고 모서리는 닿는다
+    c = (1.225, 0.325)
+    p = (c[0] - d / math.sqrt(2), c[1] - d / math.sqrt(2))
+    assert not lmap.inside(p)
+    scene = _hall_scene(lmap=lmap)
+    assert scene.gap(p) == pytest.approx(math.dist(p, corner) - 0.085, abs=1e-6)
+    assert scene.gap(p) < 0

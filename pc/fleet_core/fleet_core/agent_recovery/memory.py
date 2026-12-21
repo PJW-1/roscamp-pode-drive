@@ -99,18 +99,32 @@ class Memory:
         self._path = Path(path).expanduser() if path else None
         self._lock = threading.Lock()
         self.records: list[Record] = []
-        if self._path is not None and self._path.exists():
-            for line in self._path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    self.records.append(Record(**json.loads(line)))
+        self.broken = 0  # 읽지 못하고 건너뛴 줄(잘린 파일 등)
+        self.write_errors = 0  # 파일에 쓰지 못한 기록(판 안에서는 기억한다)
+        try:
+            lines = (self._path.read_text(encoding="utf-8").splitlines()
+                     if self._path is not None and self._path.exists() else [])
+        except (OSError, UnicodeDecodeError):
+            lines, self.broken = [], 1
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                self.records.append(Record(**json.loads(line)))
+            except (ValueError, TypeError):
+                self.broken += 1
 
     def add(self, record: Record) -> None:
+        """기록을 더한다. 파일에 못 써도 예외를 내지 않는다(기억 때문에 룰 복구로 넘기기가 막히면 안 된다)."""
         with self._lock:
             self.records.append(record)
             if self._path is not None:
-                self._path.parent.mkdir(parents=True, exist_ok=True)
-                with self._path.open("a", encoding="utf-8") as f:
-                    f.write(json.dumps(asdict(record), ensure_ascii=False) + "\n")
+                try:
+                    self._path.parent.mkdir(parents=True, exist_ok=True)
+                    with self._path.open("a", encoding="utf-8") as f:
+                        f.write(json.dumps(asdict(record), ensure_ascii=False) + "\n")
+                except OSError:
+                    self.write_errors += 1
 
     def trusted(self, situation: str, skip=()) -> str | None:
         """그 상황의 믿는 방법. 여럿이면 가장 최근에 성공한 것. skip에 든 방법은 뺀다."""

@@ -170,19 +170,35 @@ def test_publishes_json_on_vision_tracks():
         ctx.try_shutdown()
 
 
-@pytest.mark.parametrize("offset", [-100.0, 100.0])
-def test_robot_clock_offset_does_not_age_tracks(node, offset):
-    t0 = now_s(node) + offset   # 로봇 시계가 이 PC와 100 s 어긋남(chrony 없음)
+@pytest.mark.parametrize("offset", [-100.0, -3.0, 100.0])
+def test_a_scan_time_outside_the_delay_window_is_not_valid(node, offset):
+    """IR-42: 시계는 관제 PC 기준으로 맞춘다(chrony). 늦음이 -0.05 ~ 2 s 밖이면 늦게 온 프레임이거나
+    시계가 어긋난 것이라 어느 쪽이든 새 값으로 내지 않는다(전에는 늦음을 0으로 두어 3 s 늦은 프레임이 새것처럼 보였다)."""
+    t0 = now_s(node) + offset
     node.tf.set_transform(transform("odom", "base_footprint", t0 - 1.0, 0.0, 0.0), "t")
     node.tf.set_transform(transform("odom", "base_footprint", t0 + 3.0, 0.0, 0.0), "t")
     node.tf.set_transform(transform("map", "odom", t0, 0.0, 0.0), "t")
     for k in range(8):
         node.on_detections(detections(t0 + 0.1 * k, t0 + 0.1 * k, [("person", 1.0, 0.0)]))
     out = node.snapshot()
-    (e,) = out["tracks"]
-    assert out["valid"] and e["valid"] and 0.0 <= e["age_s"] < 0.2
+    assert not out["valid"] and not any(e["valid"] for e in out["tracks"])
     assert out["stamp"] == pytest.approx(t0 + 0.7)
     assert node.counts["clock_off"] == 8
+
+
+def test_an_in_window_frame_after_a_late_one_is_valid_again(node):
+    t0 = now_s(node) - 3.0   # 3 s 늦게 온 프레임 여덟
+    node.tf.set_transform(transform("odom", "base_footprint", t0 - 1.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("odom", "base_footprint", t0 + 4.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("map", "odom", t0, 0.0, 0.0), "t")
+    for k in range(8):
+        node.on_detections(detections(t0 + 0.1 * k, t0 + 0.1 * k, [("person", 1.0, 0.0)]))
+    assert not node.snapshot()["valid"]
+    t1 = now_s(node) - 0.1   # 그 뒤 제때 온 프레임 여덟
+    for k in range(8):
+        node.on_detections(detections(t1 + 0.01 * k, t1 + 0.01 * k, [("person", 1.0, 0.0)]))
+    out = node.snapshot()
+    assert out["valid"] and node.counts["clock_off"] == 8
 
 
 def test_empty_message_with_a_later_image_time_does_not_drop_the_next_scan(node):
