@@ -5,6 +5,7 @@
 관제 사건 수, 에이전트 호출 수(AGENT_USAGE 누계의 차). 판 전체: judge.py의 verdict.json에 넣은 물건과의 접촉을 더한다.
 쓰는 파일: faults.json(고장 표 · 판 요약)."""
 import csv
+import gzip
 import json
 import math
 import re
@@ -181,6 +182,11 @@ def judge(folder):
     return [faults[k] for k in order]
 
 
+def gzip_or_text(path):
+    raw = path.read_bytes() if path.exists() else b""
+    return (gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw).decode("utf-8", "replace")
+
+
 def live_check(folder):
     """README 2.3: 실제로 뜬 진행 검사 · 계획기 값(run.sh가 live_params.txt에 묻어 둠). 다르면 까닭 목록."""
     f = folder / "live_params.txt"
@@ -191,12 +197,20 @@ def live_check(folder):
             ("cleaner", "progress_checker.plugin"): "SimpleProgressChecker", ("cleaner", "progress_checker.movement_time_allowance"): "10.0",
             ("cleaner", "GridBased.plugin"): "NavfnPlanner"}
     bad = []
+    log = None
     for line in f.read_text(encoding="utf-8").splitlines():
         parts = line.split(maxsplit=3)
         if len(parts) < 4:
             continue
-        robot, _, key, got = parts
+        robot, node, key, got = parts
         need = want.get(("cleaner" if robot == "pode3" else "carrier", key))
+        if need and "timed out" in got and key.endswith(".plugin"):
+            # 2026-12-22 덧붙임(README 4.0): 묻기가 시간 초과면 launch.log의 plugin 만든 줄로 본다
+            if log is None:
+                log = gzip_or_text(folder / "launch.log")
+            what = "progress_checker : progress_checker" if key.startswith("progress_checker") else "global planner plugin GridBased"
+            made = re.search(rf"\[{robot}\.{node}\]: Created {what} of type (\S+)", log)
+            got = f"(launch.log) {made[1]}" if made else got
         if need and need not in got:
             bad.append(f"live {robot} {key}: {got.strip()[:60]}")
     return bad
