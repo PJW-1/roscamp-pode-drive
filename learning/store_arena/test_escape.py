@@ -319,3 +319,17 @@ def test_stuck_starts_refuse_splus_people(over):
     fake = types.SimpleNamespace(arena=arena, device="cpu", num_envs=4, scen_names=[])
     with pytest.raises(ValueError, match="splus"):
         EE.StuckStartMixin._stuck_init(fake, None, np.zeros((1, 4)))
+
+
+def test_play_main_does_not_rebind_the_rule_module_name():
+    """play.py 의 policy() 는 main() 안의 룰 모듈 이름을 빌려 쓴다. main() 이 그 이름에 다른 값을 넣으면 첫 스텝 뒤
+    policy() 가 그 값을 본다 (12-22: 궤적 기록의 rb 목록이 rule_backoff as rb 를 덮어 AttributeError)."""
+    import ast
+
+    src = open(os.path.join(os.path.dirname(__file__), "play.py"), encoding="utf-8").read()
+    main = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "main")
+    alias = [a.asname or a.name for n in ast.walk(main) if isinstance(n, ast.Import) for a in n.names
+             if a.name == "rule_backoff"]
+    assert alias, "play.py main() no longer imports rule_backoff"
+    stores = [n.lineno for n in ast.walk(main) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id in alias]
+    assert not stores, f"main() assigns to {alias} at lines {stores}"

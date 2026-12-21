@@ -152,15 +152,15 @@ def main():
         if args_cli.policy == "rule_backoff":  # 규칙 후진 기준선 (ESCAPE.md)
             if args_cli.still or args_cli.capped or args_cli.dump_obs:
                 raise SystemExit("--policy rule_backoff: no --still, --capped or --dump_obs")
-            import rule_backoff as rb
+            import rule_backoff as rule_mod  # rb 는 아래 궤적 기록이 쓰는 이름
 
             lim = arena.ts.ACTION_LIMITS
-            rule = rb.RuleBackoff(raw.num_envs, raw.step_dt, raw.device)
+            rule = rule_mod.RuleBackoff(raw.num_envs, raw.step_dt, raw.device)
 
             def policy(_obs):
                 top = raw.v_cap if raw.cap_active else torch.full_like(raw.v_cap, lim.v_max)
                 target = rule.step(raw.lidar_ranges(), raw.la_ang, raw.robot_pose()[0], top)
-                return rb.to_action(target, top, lim.v_min, lim.w_max)
+                return rule_mod.to_action(target, top, lim.v_min, lim.w_max)
 
         # 평가 전용 막기 (셋 가운데 하나만): 정책의 전진 목표 v 를 0 으로 바꾸는 규칙
         stops = {
