@@ -22,14 +22,17 @@ ROOT=${ROOT:-/d/isaac/runs/store_arena/r3_1222}
 PV21=/d/isaac/runs/store_arena/pv21  # read only
 INIT=$PV21/init_demohistsym_vision_pvel_1bcd2cfe5032.pt  # the stage 4 start checkpoint, same file
 export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES PXR_WORK_THREAD_LIMIT=1
-[ -f "$INIT" ] || { echo "no start checkpoint $INIT"; exit 2; }
+INIT_SHA=877958152ce843300f54bb563f21ff8bed20c4a084cb56e86e6b3119fb304321
+echo "$INIT_SHA *$INIT" | sha256sum -c --status || { echo "$INIT is missing or not the pv21 start checkpoint"; exit 2; }
 
 OBS="--set prev_action_obs=1 --set critic_privileged=1 --set speed_cap_obs=1 --set lidar_frames=3 --set lidar_stride_steps=4"
 BASE="$OBS --set speed_cap_range=0.08,0.16 --set w_action_rate=-0.05 --set w_w_flip=-0.5 \
 --set robot_max=2 --set robot_priority_prob=0.5 --set handover_start_prob=0.15 --set near_wall_m=0.08 \
 --set w_near_wall=-0.2 --set obstacle_demo_share=0.5 --set mover_cross_prob=0.5 --set robot_cleaner_prob=0.5 \
 --set mover_splus_prob=0.3 --set vision_obs=1 --set person_vel_obs=1"
-grep -qF "\"sets\": \"$BASE\"" "$PV21/t_r0vp_s1/pv21_meta.json" || { echo "training arguments differ from pv21"; exit 2; }
+for k in 1 2; do
+  grep -qF "\"sets\": \"$BASE\"" "$PV21/t_r0vp_s$k/pv21_meta.json" || { echo "training arguments differ from pv21"; exit 2; }
+done
 SEES="--set vision_obs=1 --set person_vel_obs=1"
 CELL_xcross="$OBS --set speed_cap_range=0.12,0.12 --set robot_max=0 --set mover_kinds=person \
 --set mover_splus_prob=1 --set mover_splus_only=1"
@@ -104,14 +107,16 @@ case "$STAGE" in
     play e_same_s1_xcross "$PV21/t_r0vp_s1/model_2343.pt" $CELL_xcross $SEES || exit 1
     "$PY" "$S/person_wait_judge.py" diag "$R" "$PV21" "$R/diag.json" "$R/diag.md" ;;
   r3)
+    FAIL=0
     for run in ${*:-r3a_s1 r3b_s1 r3a_s2 r3b_s2}; do
       case "$run" in r3[ab]_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
-      train "t_$run" "${run##*_s}" 4096 300 "${run%%_*}" || { echo "t_$run failed; next run"; continue; }
+      train "t_$run" "${run##*_s}" 4096 300 "${run%%_*}" || { echo "t_$run failed; next run"; FAIL=1; continue; }
       for cell in xcross demo1 aisle; do
         eval "cargs=\$CELL_$cell"
         # shellcheck disable=SC2086
-        play "e_${run}_$cell" "$(last_model "$R/t_$run")" $cargs $SEES
+        play "e_${run}_$cell" "$(last_model "$R/t_$run")" $cargs $SEES || FAIL=1
       done
     done
-    "$PY" "$S/person_wait_judge.py" r3 "$R" "$PV21" "$R/r3.json" "$R/r3.md" ;;
+    "$PY" "$S/person_wait_judge.py" r3 "$R" "$PV21" "$R/r3.json" "$R/r3.md" || FAIL=1
+    exit $FAIL ;;
 esac

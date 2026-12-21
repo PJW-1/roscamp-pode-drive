@@ -33,9 +33,11 @@ RECORD = (
 FAR_D_M = 0.70  # diagnosis: the person starts (d) before the rule's 0.65 m stop
 
 
-def missing(root: str, runs, cells=CELLS) -> list[str]:
+def missing(root: str, runs, cells=CELLS, done=True) -> list[str]:
+    """Evaluations without episodes.npz, or (done) without the .done that queue.sh writes after exit code 0."""
+    need = ("episodes.npz", ".done") if done else ("episodes.npz",)
     dirs = [dsj.eval_dir(root, r, c) for r in runs for c in cells]
-    return [d for d in dirs if not os.path.isfile(os.path.join(d, "episodes.npz"))]
+    return [d for d in dirs if not all(os.path.isfile(os.path.join(d, f)) for f in need)]
 
 
 def load_all(root: str, runs, cells=CELLS) -> dict:
@@ -53,10 +55,25 @@ def row(data: dict, cand: str, k: int, metric: str, cell: str) -> dict:
 
 
 # ---- R3 ----
+def choose(candidates: dict) -> dict | None:
+    """The passing candidate and seed to export (section 5): the lower mean x_cross person collision rate; means
+    closer than the larger seed spread count as equal, then r3a (the smaller change). Seed: the lower rate."""
+    rates = {n: c["person_collision_xcross"] for n, c in candidates.items() if c["pass"]}
+    if not rates:
+        return None
+    mean = {n: sum(r.values()) / len(r) for n, r in rates.items()}
+    best = min(mean, key=mean.get)
+    if len(rates) == 2:
+        spread = max(abs(r[SEEDS[0]] - r[SEEDS[1]]) for r in rates.values())
+        if abs(mean["r3a"] - mean["r3b"]) < spread:
+            best = "r3a"
+    return {"candidate": best, "seed": min(rates[best], key=rates[best].get)}
+
+
 def judge_r3(root: str, ctrl_root: str) -> dict:
-    gone = missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS])
+    gone = missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS], done=False)
     if gone:
-        return {"complete": False, "missing": gone, "candidates": {}}
+        return {"complete": False, "missing": gone, "candidates": {}, "chosen": None}
     data = load_all(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS])
     out = {"complete": True, "missing": [], "candidates": {}}
     for cand in CANDS:
@@ -79,6 +96,7 @@ def judge_r3(root: str, ctrl_root: str) -> dict:
             "person_collision_xcross": rates, "cond1_by_seed": ok1, "rows": rows,
             "record": [row(data, cand, k, m, c) for m, c in RECORD for k in SEEDS],
         }
+    out["chosen"] = choose(out["candidates"])
     return out
 
 
@@ -103,8 +121,10 @@ def md_r3(res: dict) -> str:
             lines.append(f"- x_cross person collision seed {k}: {100 * c['person_collision_xcross'][k]:.2f} % "
                          f"(< {100 * LIMIT:.0f} %: {'O' if c['cond1_by_seed'][k] else 'X'})")
         lines += ["", *md_rows(c["rows"], True), "", "Record only:", "", *md_rows(c["record"], False)]
+    if res["chosen"]:
+        lines += ["", f"Chosen (section 5): {res['chosen']['candidate']} seed {res['chosen']['seed']}"]
     if res["missing"]:
-        lines += ["", "Missing evaluations:", ""] + [f"- `{d}`" for d in res["missing"]]
+        lines += ["", "Missing or unfinished evaluations:", ""] + [f"- `{d}`" for d in res["missing"]]
     return "\n".join(lines) + "\n"
 
 
@@ -129,7 +149,7 @@ def part(x: dict, c: dict, sel: np.ndarray, waiting: np.ndarray) -> dict:
 
 def judge_diag(root: str, ctrl_root: str) -> dict:
     runs = [f"{r}_s{k}" for r in ("vel0", "rule") for k in SEEDS] + ["same_s1"]
-    gone = missing(root, runs, ("xcross",)) + missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS], ("xcross",))
+    gone = missing(root, runs, ("xcross",)) + missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS], ("xcross",), done=False)
     if gone:
         return {"complete": False, "missing": gone}
     data = load_all(root, runs, ("xcross",))

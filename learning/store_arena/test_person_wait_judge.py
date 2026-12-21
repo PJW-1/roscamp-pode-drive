@@ -12,10 +12,12 @@ import person_wait_judge as W  # noqa: E402
 from test_d_stage_judge import N, outcomes, write_eval  # noqa: E402
 
 
-def write(root, run, cell, person, success, i=0, extra=None):
+def write(root, run, cell, person, success, i=0, extra=None, done=True):
     rng = np.random.default_rng(100 * J.CELLS.index(cell) + i)
     d = J.eval_dir(root, run, cell)
     write_eval(d, *outcomes(rng, person, success))
+    if done:
+        open(os.path.join(d, ".done"), "w").close()
     if extra:
         z = dict(np.load(os.path.join(d, "episodes.npz")))
         np.savez_compressed(os.path.join(d, "episodes.npz"), **z, **extra)
@@ -59,6 +61,33 @@ def test_one_finished_candidate_is_still_judged(tmp_path):
     os.remove(os.path.join(J.eval_dir(new, "r3b_s2", "demo1"), "episodes.npz"))
     res = W.judge_r3(new, ctrl)
     assert not res["complete"] and res["candidates"]["r3a"]["pass"] and "r3b" not in res["candidates"]
+
+
+def test_an_evaluation_that_did_not_finish_is_not_judged(tmp_path):
+    """play.py can fail after episodes.npz: only the queue's .done says that the step succeeded."""
+    new, ctrl = r3_roots(tmp_path, {("r3a", 1): 0.2, ("r3a", 2): 0.2})
+    os.remove(os.path.join(J.eval_dir(new, "r3a_s1", "aisle"), ".done"))
+    res = W.judge_r3(new, ctrl)
+    assert not res["complete"] and "r3a" not in res["candidates"] and res["chosen"] is None
+
+
+@pytest.mark.parametrize("a, b, want", [
+    ((0.20, 0.24), (0.10, 0.12), ("r3b", 1)),  # means differ by more than either seed spread
+    ((0.20, 0.30), (0.18, 0.26), ("r3a", 1)),  # within the larger spread: the smaller change of the reward
+    ((0.10, 0.12), (0.30, 0.24), ("r3a", 1)),
+])
+def test_choice_between_two_passing_candidates(a, b, want):
+    c = {n: {"pass": True, "person_collision_xcross": dict(zip(W.SEEDS, r))} for n, r in (("r3a", a), ("r3b", b))}
+    got = W.choose(c)
+    assert (got["candidate"], got["seed"]) == want
+
+
+def test_choice_skips_a_failed_candidate():
+    c = {"r3a": {"pass": False, "person_collision_xcross": {1: 0.1, 2: 0.4}},
+         "r3b": {"pass": True, "person_collision_xcross": {1: 0.3, 2: 0.2}}}
+    assert W.choose(c) == {"candidate": "r3b", "seed": 2}
+    c["r3b"]["pass"] = False
+    assert W.choose(c) is None
 
 
 def diag_roots(tmp_path):
