@@ -1,0 +1,95 @@
+# ---- 에이전트 복구 도구 여섯을 MCP 서버로 낸다 ----
+# 도구는 막힌 로봇을 인자로 받지 않는다: 손잡이가 current_robot()으로 그 로봇만 Gateway에 넘긴다
+# (모델이 다른 로봇을 움직일 길이 없다. make_way만 다른 로봇 이름을 받는다).
+# 값 검사와 실행은 관제(Gateway)가 한다. Gateway가 예외를 내도 서버는 죽지 않고 "rejected: error ..."를 돌려준다
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from mcp.server.mcpserver import MCPServer
+
+from . import contract as c
+
+_VALIDATED = "The fleet controller validates every request and may reject it; a rejected request does not move the robot."
+
+
+def _text(result: c.ActionResult, what: str) -> str:
+    """ActionResult를 모델이 읽을 짧은 글로 바꾼다."""
+    status = result.status if result.status in c.RESULTS else c.REJECTED
+    return f"{status}: {what}" + (f" ({result.detail})" if result.detail else "")
+
+
+def _call(what: str, fn: Callable[[], c.ActionResult]) -> str:
+    """Gateway를 부르고 예외는 rejected 글로 바꾼다(서버를 살려 둔다)."""
+    try:
+        return _text(fn(), what)
+    except Exception as exc:  # 어떤 예외든 모델에는 거절로 보인다
+        return f"{c.REJECTED}: error {type(exc).__name__}: {exc}"[:300]
+
+
+def build_server(gateway: c.Gateway, current_robot: Callable[[], str]) -> MCPServer:
+    """contract.TOOLS 여섯만 가진 MCP 서버를 만든다."""
+    server = MCPServer(name="pode-agent-recovery")
+
+    @server.tool(
+        name=c.BACK_UP,
+        description=(
+            "Back the stuck robot straight back along the way it came by distance_m metres "
+            f"({c.BACK_UP_MIN_M}-{c.BACK_UP_MAX_M} m). Use when there is free space behind. " + _VALIDATED
+        ),
+    )
+    def back_up(distance_m: float) -> str:
+        return _call(f"back_up {distance_m} m", lambda: gateway.back_up(current_robot(), distance_m))
+
+    @server.tool(
+        name=c.MOVE_TO,
+        description=(
+            "Drive the stuck robot to a nearby free point (x, y) in map metres, at most "
+            f"{c.MOVE_TO_MAX_M} m from its current pose (for example a keepout exit or a free point "
+            "from the snapshot). The fleet plans the path. " + _VALIDATED
+        ),
+    )
+    def move_to(x: float, y: float) -> str:
+        return _call(f"move_to ({x}, {y})", lambda: gateway.move_to(current_robot(), x, y))
+
+    @server.tool(
+        name=c.WAIT,
+        description=(
+            f"Keep the stuck robot still for seconds ({c.WAIT_MIN_S}-{c.WAIT_MAX_S} s), for example "
+            "until another robot or a person has passed. " + _VALIDATED
+        ),
+    )
+    def wait(seconds: float) -> str:
+        return _call(f"wait {seconds} s", lambda: gateway.wait(current_robot(), seconds))
+
+    @server.tool(
+        name=c.MAKE_WAY,
+        description=(
+            "Ask another robot (other_robot, its name from the snapshot) to move out of the stuck "
+            "robot's way. Only for a blocker that is a robot. " + _VALIDATED
+        ),
+    )
+    def make_way(other_robot: str) -> str:
+        return _call(f"make_way {other_robot}", lambda: gateway.make_way(current_robot(), other_robot))
+
+    @server.tool(
+        name=c.RELOCALIZE,
+        description=(
+            "Re-estimate the stuck robot's pose on the map (no driving). Use when the pose looks "
+            "wrong, e.g. pose_doubt or a large pose_spread_m. " + _VALIDATED
+        ),
+    )
+    def relocalize() -> str:
+        return _call("relocalize", lambda: gateway.relocalize(current_robot()))
+
+    @server.tool(
+        name=c.RL_ESCAPE,
+        description=(
+            "Run the learned escape policy for a few seconds to wriggle out of a tight spot. "
+            "Returns 'unavailable' when no policy is installed. " + _VALIDATED
+        ),
+    )
+    def rl_escape() -> str:
+        return _call("rl_escape", lambda: gateway.rl_escape(current_robot()))
+
+    return server
