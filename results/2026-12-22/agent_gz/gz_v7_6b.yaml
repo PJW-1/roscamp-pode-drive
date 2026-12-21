@@ -1,0 +1,30 @@
+# 판 종류 B의 주문 6건(results/2026-12-22/agent_gz README 2.1). 종류 A(gz_v7_6.yaml)와 다른 점:
+#   - 물건 섞임: 왼팔(A · B)만, 오른팔(C · D)만, 둘 다를 A와 다른 차례로 낸다(작업대에서 채우는 팔과 시간이 바뀐다)
+#   - 간격: A와 같은 60 s
+#   - 운반 로봇 출발 칸을 맞바꾼다(pode1 P-2 · pode2 P-3). 청소 로봇은 집 P-1 그대로
+#   - seed 66(A는 65)
+# 정거장은 둘(작업대 WORK · 출고 OUTBOUND)뿐이라 모든 주문이 같은 두 곳을 지난다. "다른 정거장"은 고를 수 없어 위 넷으로 다르게 했다.
+map: v7
+seed: 66
+timeout_s: 1800
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders:
+  - {at_s: 0, id: R-101, items: {C: 1, D: 1}}
+  - {at_s: 60, id: R-102, items: {A: 1}}
+  - {at_s: 120, id: R-103, items: {B: 1, C: 1}}
+  - {at_s: 180, id: R-104, items: {D: 1}}
+  - {at_s: 240, id: R-105, items: {A: 1, B: 1}}
+  - {at_s: 300, id: R-106, items: {C: 1}}
+robots:
+  pode1: {start: P-2}
+  pode2: {start: P-3}
+  pode3: {start: P-1}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 6
+  orders_partial: 0
+  orders_held: 0
+  events_include: [ORDER_BOUND, ORDER_SHIPPED]

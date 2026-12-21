@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# 한 판: run.sh <판 이름> <종류 A|B> <자리 번호 1~3> <칸 rule|agent|fake> [view]   (README.md 2절)
+#   rule: AGENT_RECOVERY=0 · agent: AGENT_RECOVERY=1 · fake: AGENT_RECOVERY=1 AGENT_FAKE=1(파이프 확인용, 결과로 세지 않음)
+# 코드는 SRC(build.sh가 이 가지 + sim.patch를 푼 폴더의 빌드). 설정은 실물 키트(conf.sh · fleet_params.sh)가 real_1217.conf · hosts.conf에서 만든다.
+# 비전 대역 고리: VISION_STANDIN_CMD를 주면 관제가 뜬 뒤 로봇마다 "$VISION_STANDIN_CMD <로봇>"을 띄운다(사람 트랙이 들어오면 씀, 지금은 비움)
+# 무거운 작업 잠금 둘(.heavy_run.lock, .heavy_run.lock2)을 판마다 함께 쥔다: Gazebo는 한 번에 하나
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+export SRC=${SRC:-$HOME/gg_build/agentgz/src}
+ROOT=${GZ_OUT:-$HOME/gz_runs/agentgz}; NAME=$1; KIND=$2; LAYOUT=$3; ARM=$4; GUI=false; RVIZ=none
+[ "${5:-}" = view ] && GUI=true RVIZ=fleet
+OUT=$ROOT/$NAME
+[ -n "$NAME" ] && [[ $KIND =~ ^[AB]$ ]] && [[ $LAYOUT =~ ^[1-3]$ ]] && [[ $ARM =~ ^(rule|agent|fake)$ ]] \
+  || { echo "usage: run.sh <name> <kind A|B> <layout 1..3> <arm rule|agent|fake> [view]"; exit 2; }
+SCEN=$HERE/$([ "$KIND" = A ] && echo gz_v7_6a.yaml || echo gz_v7_6b.yaml)
+[ ! -e "$OUT" ] || { echo "$OUT already there"; exit 2; }
+exec 7>>"$HOME/ros2camp/.heavy_run.lock" 6>>"$HOME/ros2camp/.heavy_run.lock2"
+echo "waiting for the heavy locks $(date +%T)"; flock 7; flock 6; echo "locks taken $(date +%T)"
+if pgrep -f "gz sim|ros2 launch" > /dev/null; then echo "another Gazebo is running without the lock:"; pgrep -af "gz sim|ros2 launch" | cut -c1-160; exit 3; fi
+source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; source "$SRC/install/local_setup.bash" || exit 1
+unset ROS_LOCALHOST_ONLY ROS_STATIC_PEERS ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE RMW_IMPLEMENTATION
+export ROS_DOMAIN_ID=${AGZ_DOMAIN:-62} ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST GALLIUM_DRIVER=d3d12 GZ_PARTITION=agentgz_$$
+# 칸 스위치는 실물처럼 명령행 환경으로 준다(conf.sh가 프로필보다 앞세운다). 룰 칸과 에이전트 칸은 AGENT_RECOVERY 하나만 다르다
+mkdir -p "$ROOT"
+export AGENT_MEMORY=$ROOT/agent_memory.jsonl AGENT_RUN_ID=$NAME AGENT_FAKE=0
+case $ARM in rule) export AGENT_RECOVERY=0 ;; agent) export AGENT_RECOVERY=1 ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;; esac
+# 실물 키트와 같은 차례로 읽는다: 설정 파일(청소 2바퀴) 다음에 프로필
+KIT=$SRC/tools/real_pode/transport_cleaner
+export CONF=$SRC/results/2026-12-17/real_3robot/hosts.conf PROFILE=$KIT/real_1217.conf
+source "$KIT/conf.sh" || exit 1; source "$KIT/fleet_params.sh" || exit 1
+# 프로필의 로봇 쪽 스위치가 아래 시뮬 인자와 같은지 본다(바뀌면 시뮬 인자도 고쳐야 한다)
+got="$NAV_CTL/${NAV_PLANNER:-}/${LOCAL_INFLATION:-}/$AISLE_FIRST$KEEP_TIMED$PLAN_FAIL_RETRY$RPP_CENTER$KEEPOUT_ESCAPE$CLEANER_NAV$POSE_HOLD$EKF$SCAN_DESKEW/$AMCL_ALPHA/${CLEANER_PLAN_KEEP:-}/$CLEAN_MAX_LAPS/${NAV_PROGRESS_S:-}/${MPPI_REGEN:-}/${EARLY_YIELD:-}${AMCL_REFRESH:-}${VISION_LINK:-}"
+want="a3g/smac2d//011111100/0.05//2/3.0/0/111"
+[ "$got" = "$want" ] || { echo "real profile changed: $got (want $want)"; exit 1; }
+# VISION_LINK=1은 시뮬에서 끈다(카메라 · 검출이 없다. 12-18 판과 같음, README 2.6). 비전 대역이 들어오면 두 칸 모두 켠다
+DRIVE="goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g cleaner_goal_controller:=true plan_keep_timed:=true cleaner_plan_keep:=false
+  fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true fsm_early_yield:=true fsm_amcl_refresh:=true cmd_gate:=true"
+# 실물 robots.sh와 같게: AGENT_RECOVERY=1이면 운반 로봇에 AGENT_GUARD(에이전트의 곧은 이동만 충돌 검사)를 켠다
+GUARD_LIVE=(); [ "$ARM" = rule ] || { DRIVE+=" agent_guard:=true"
+  GUARD_LIVE=("pode_fsm guarded_controller_id" "controller_server FollowPathGuarded.use_collision_detection"); }
+mkdir -p "$OUT" && cd "$OUT" || exit 1
+cp "$SCEN" scenario.yaml
+python3 "$HERE/layout.py" "$LAYOUT" > obstacles.yaml && python3 "$HERE/nav_values.py" "$AMCL_ALPHA" nav.yaml &&
+  python3 "$HERE/nav_after.py" "${NAV_PROGRESS_S:-}" "${MPPI_REGEN:-}" "${NAV_PLANNER:-}" after.yaml > after.txt &&
+  make_params "$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$OUT/fleet_params.yaml" 2> params.txt || { cat params.txt after.txt; exit 1; }
+echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
+grep -q "^agent_recovery: $([ "$ARM" = rule ] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
+echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat "$HERE"/*.py "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10) start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
+stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
+               kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
+setsid python3 "$HERE/cmd_gate.py" pode1 pode2 pode3 > gate.log 2>&1 7>&- 6>&- & gate=$!
+setsid ros2 bag record -s mcap -o "$OUT/bag" --compression-mode file --compression-format zstd \
+  -e '^/pode[123]/(plan|plan_kept|move_plan|cmd_vel|amcl_pose|state|sim/truth|global_costmap/costmap|initialpose)$|^/central/events$|^/agent_gz/freeze$' > bag.log 2>&1 7>&- 6>&- & bag=$!
+setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$OUT/scenario.yaml" sim_dock_stub:=true cleaners:=pode3 \
+  gui:=$GUI rviz:=$RVIZ monitor:=false fleet_record:=true nav_log_level:=info fleet_params_file:="$OUT/fleet_params.yaml" \
+  nav_overrides:="$OUT/nav.yaml" transport_nav_after:="$OUT/after.yaml" result_dir:="$OUT" $DRIVE > launch.log 2>&1 7>&- 6>&- & lau=$!
+mon=; inj=; vis=; echo "launch $lau bag $bag gate $gate" > pids.txt
+trap 'echo "signal: stopping"; stop_group "$inj"; stop_group "$mon"; for v in $vis; do stop_group $v; done; stop_group $lau; stop_group $bag; stop_group $gate; exit 130' INT TERM HUP
+python3 "$HERE/place.py" "$OUT" 90 > place.txt 2>&1 || { echo "no obstacles"; cat place.txt; stop_group $lau; stop_group $bag; stop_group $gate; exit 1; }
+t0=$(date +%s); end=""; done_at=
+while kill -0 $lau 2>/dev/null; do
+  now=$(date +%s); avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); echo "$((now - t0)) $avail" >> mem.txt
+  if [ -z "$mon" ] && grep -q "fleet_manager_node-[0-9]*\]: process started" launch.log; then
+    setsid python3 "$HERE/monitor_laps.py" --ros-args -r __node:=scenario_monitor -p use_sim_time:=true -p map_file:=v7 \
+      -p scenario_file:="$OUT/scenario.yaml" -p params_file:="$OUT/fleet_params.yaml" -p result_dir:="$OUT" > monitor.log 2>&1 7>&- 6>&- & mon=$!
+    setsid python3 "$HERE/inject.py" "$OUT" "$KIND" > inject.log 2>&1 7>&- 6>&- & inj=$!
+    if [ -n "${VISION_STANDIN_CMD:-}" ]; then
+      for r in pode1 pode2 pode3; do setsid $VISION_STANDIN_CMD $r > "vision_$r.log" 2>&1 7>&- 6>&- & vis="$vis $!"; done
+    fi
+    echo "monitor $mon inject $inj vision$vis" >> pids.txt; echo "fleet started at $((now - t0)) s"
+    # 운반 로봇 · 청소 로봇에 실제로 뜬 진행 검사 · 계획기 값(유효 판 조건, README 2.6)
+    ( sleep 20; for r in pode1 pode2 pode3; do for k in "controller_server progress_checker.plugin" "controller_server progress_checker.movement_time_allowance" \
+        "planner_server GridBased.plugin" "planner_server GridBased.cost_travel_multiplier" "${GUARD_LIVE[@]}"; do set -- $k
+        for try in 1 2 3 4; do got=$(timeout 20 ros2 param get /$r/$1 $2 2>&1 | tr '\n' ' ')
+          [[ -z $got || $got == *"Node not found"* ]] || break; sleep 3; done
+        echo "$r $1 $2 $got"; done; done > live_params.txt 7>&- 6>&- ) &
+  fi
+  [ "$avail" -lt 1800 ] && { end="MEMSTOP $avail MB"; break; }
+  [ $((now - t0)) -ge 2400 ] && { end="2400 s limit"; break; }
+  [ -z "$mon" ] && [ $((now - t0)) -ge 240 ] && { end="fleet did not start in 240 s"; break; }
+  if [ -n "$mon" ] && ! kill -0 "$mon" 2>/dev/null; then
+    [ -n "$done_at" ] || { done_at=$now; echo "monitor ended at $((now - t0)) s: $(grep -oE 'scenario (PASS|FAIL).*' monitor.log | cut -c1-120)"; }
+    [ $((now - done_at)) -ge $([ $GUI = true ] && echo 40 || echo 3) ] && { end="finished"; break; }
+  fi
+  sleep 1
+done
+[ -n "$end" ] || end="launch died"
+echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
+stop_group "$inj"; for v in $vis; do stop_group $v; done; stop_group "$mon"; stop_group $lau
+# 녹화기는 부하가 있으면 끝맺기에 오래 걸린다(12-18 p_2d 180 s 넘게). 끊기면 메타데이터를 잃는다
+kill -INT -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 $bag 2>/dev/null || break; sleep 1; done; stop_group $bag; stop_group $gate; sleep 5
+pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140
+python3 "$HERE/judge.py" "$OUT" > judge.txt 2>&1; tail -n 1 judge.txt | cut -c1-600
+python3 "$HERE/fault_judge.py" "$OUT" > fault_judge.txt 2>&1; tail -n 20 fault_judge.txt

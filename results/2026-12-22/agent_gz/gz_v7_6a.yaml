@@ -1,0 +1,26 @@
+# 판 종류 A의 주문 6건(results/2026-12-22/agent_gz README 1.1). gz_v7_6.yaml(12-18 판)과 물건 · seed · 로봇 자리가 같고
+# 주문 간격만 20 s에서 60 s로 늘렸다: 20 s마다면 주문이 300 s 안팎에 끝나 고장 다섯을 넣을 로봇 움직임이 모자랐다(도구 확인 판 s1 · s4)
+map: v7
+seed: 65
+timeout_s: 1800
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders:
+  - {at_s: 0, id: R-001, items: {A: 1, C: 1}}
+  - {at_s: 60, id: R-002, items: {B: 1}}
+  - {at_s: 120, id: R-003, items: {D: 1, A: 1}}
+  - {at_s: 180, id: R-004, items: {C: 1}}
+  - {at_s: 240, id: R-005, items: {B: 1, D: 1}}
+  - {at_s: 300, id: R-006, items: {A: 1}}
+robots:
+  pode1: {start: P-3}
+  pode2: {start: P-2}
+  pode3: {start: P-1}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 6
+  orders_partial: 0
+  orders_held: 0
+  events_include: [ORDER_BOUND, ORDER_SHIPPED]

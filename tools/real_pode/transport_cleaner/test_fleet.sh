@@ -71,6 +71,7 @@ sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/do
 sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
 grep -vE '^clean_edge_(gap_m|end_in_m):' "$root/edge1.yaml" > "$root/noedgekey.yaml"
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
+grep -vE '^agent_recovery:' "$root/plain.yaml" > "$root/nokey2.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
 grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
@@ -86,7 +87,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
 }
-for y in plain dock full edge1 badspace nokey noca caon nochd nonew noedgekey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+for y in plain dock full edge1 badspace nokey nokey2 noca caon nochd nonew noedgekey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
 [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
 mkrepo real "$real_yaml" "$root/newkit"
 
@@ -97,7 +98,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u AGENT_RECOVERY -u AGENT_FAKE -u AGENT_MEMORY -u AGENT_RUN_ID \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -225,6 +226,30 @@ go nokey DOCK_EXIT_REPLAN=true
 check "원본에 dock_exit_replan 키가 없으면 DOCK_EXIT_REPLAN=true 거절" "$(refused nokey && grep -q 'dock_exit_replan 키가 없다' <<< "$O" && echo 0 || echo 1)"
 go nokey
 check "키가 없는 원본도 DOCK_EXIT_REPLAN이 비면 그대로 돈다(rc $rc)" "$(started && ! grep -q '^dock_exit_replan' "$P" && echo 0 || echo 1)"
+
+# 3b-1. AGENT_RECOVERY · AGENT_FAKE · AGENT_MEMORY · AGENT_RUN_ID(results/2026-12-22/agent_gz)
+grep -q '^agent_recovery: false' "$root/plain.yaml" || { echo "준비 실패: 원본에 agent_recovery: false가 없다"; exit 1; }
+go plain
+check "AGENT_*가 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
+  "$(started && [ "$(key agent_recovery)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && ! grep -q 'agent_' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=0 AGENT_MEMORY=/tmp/agz/mem.jsonl AGENT_RUN_ID=A1.agent
+check "AGENT_RECOVERY=1 · 기억 경로 · 판 이름을 쓰고 바뀐 줄은 넷(rc $rc)" \
+  "$(started && [ "$(key agent_recovery)" = true ] && [ "$(key agent_fake)" = false ] && [ "$(key agent_memory_path)" = '"/tmp/agz/mem.jsonl"' ] \
+     && [ "$(key agent_run_id)" = '"A1.agent"' ] && [ "$(ndiff "$root/plain.yaml")" = 4 ] && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=0
+check "AGENT_RECOVERY=0은 false를 쓴다(rc $rc)" "$(started && [ "$(key agent_recovery)" = false ] && grep -q 'agent_recovery=false' <<< "$O" && echo 0 || echo 1)"
+for v in true yes 2 ''\ ; do
+  go plain AGENT_RECOVERY="$v"
+  check "AGENT_RECOVERY='$v' 거절" "$(refused plain && echo 0 || echo 1)"
+done
+for v in 'a b' 'x#y' 'p"q' 'm|n'; do
+  go plain AGENT_MEMORY="$v"
+  check "AGENT_MEMORY='$v' 거절" "$(refused plain && echo 0 || echo 1)"
+done
+go plain AGENT_RUN_ID=a/b
+check "AGENT_RUN_ID에 / 거절" "$(refused plain && echo 0 || echo 1)"
+go nokey2 AGENT_RECOVERY=1
+check "원본에 agent_recovery 키가 없으면 AGENT_RECOVERY=1 거절" "$(refused nokey2 && grep -q 'agent_recovery 키가 없다' <<< "$O" && echo 0 || echo 1)"
 
 # 3b-2. KEEPOUT_BACKOUT
 go plain
