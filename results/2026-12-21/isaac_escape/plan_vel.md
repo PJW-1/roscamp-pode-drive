@@ -9,12 +9,16 @@ R0 · R0+V 네 판(`D:/isaac/runs/store_arena/d12`)을 다시 학습하지 않�
 
 | 판 | 보상 | 관측 | 학습 seed | 시작 체크포인트 |
 |---|---|---|---|---|
-| `r0vv_s1`, `r0vv_s2` | R0 | 116칸 + 비전 8칸 + 사람 속도 3칸 | 1, 2 | demohistsym `n26/t_demo_hist_sym/model_2044.pt`에 비전 8칸과 속도 3칸을 0 가중치로 넓힌 사본 |
+| `r0vp_s1`, `r0vp_s2` | R0 | 116칸 + 비전 8칸 + 사람 속도 3칸 | 1, 2 | demohistsym `n26/t_demo_hist_sym/model_2044.pt`에 비전 8칸과 속도 3칸을 0 가중치로 넓힌 사본 |
 
 - 학습: 300번 이어 학습, 4096 env, `--init_std 0.3`, `--symmetry aug`, d12 `TRAIN_BASE`(demohistsym `--set` 16개) +
   `mover_splus_prob=0.3` + `vision_obs=1` + 속도 3칸 스위치. 보상 키는 R0(demohistsym과 같음) 그대로다.
 - 평가: 칸 `xcross` · `demo1` · `aisle`, 4096 env, env마다 에피소드 하나, 평가 seed 7, d12 `CELL_*`와 같은 인자 + `vision_obs=1` + 속도 스위치.
-- 학습 · 평가는 고정 사본(커밋 SHA를 폴더 이름에 적음)에서 돌리고, 결과는 `D:/isaac/runs/store_arena/vel21/`에 쓴다. d12 폴더에는 쓰지 않는다.
+- 학습 · 평가는 고정 사본(커밋 SHA를 폴더 이름에 적음)에서 돌리고, 결과는 `D:/isaac/runs/store_arena/pv21/`에 쓴다. d12 폴더에는 쓰지 않는다(`queue.sh`가 d12 안의 경로를 거부한다).
+- 고정 사본은 이 가지가 아니라 d12의 원본 커밋 `ec42f744`를 `git archive`로 풀고 `learning/`만 이 가지 것으로 바꿔 만든다
+  (`docs/rl_person_velocity_2026-12-21/freeze.sh`). 까닭: `integ/real-1218`은 12-14 이후 `pc/fleet_core`의 `fleet_map_v7.yaml`
+  (O 근처 벽 칸, OUT_DOCK, 도킹 자리)을 바꿨고, `learning/`은 이 지도를 읽는다. 이 가지 그대로 학습하면 d12와 다른 경기장이 된다.
+  같은 까닭으로 `learning` 시험 넷이 `integ/real-1218`(5a31cc2b9)에서 이미 실패하고 d12 고정 사본에서는 통과한다.
 - 새 코드는 d12 고정 사본(`d12/src_ec42f7445619`)과 속도 3칸 · 그 스위치만 달라야 한다. 그래야 평가 장면 해시(`env_scene_hash`)가
   d12 평가와 같아 에피소드 짝 SE를 쓴다. 해시가 하나라도 다르면 독립 표본 SE를 쓰고 그 사실을 결과에 적는다.
 
@@ -39,10 +43,21 @@ R0 · R0+V 네 판(`D:/isaac/runs/store_arena/d12`)을 다시 학습하지 않�
 
 - 참고로만 적고 판정에 쓰지 않는 것: xcross 성공률, 세 칸의 시간 초과 비율, w 부호 바뀜(회/분), 학습 첫 50번의 value loss.
 - 판 하나가 끝까지 돌지 못하면(오류, 시간) 같은 seed로 한 번 더 돌린다. 그래도 안 되면 불합격이 아니라 "판정 못 함"으로 적는다.
+- 경계는 d12처럼 엄격하다. Δ_k = −T_k이면 사람 충돌은 줄지 않은 것으로, 성공률은 떨어진 것으로 본다. 대조 네 판의 성공률 S는
+  0.17 ~ 0.98 %p(아래 표)로 모두 0보다 크므로 T_k > 0이고, "T = 0인데 Δ = 0이라 불합격"인 경우는 이 비교에서 생기지 않는다.
+- 대조 값(d12 `episodes.npz`에서 읽음, seed 1 · seed 2 · S):
+
+  | 대조 | xcross 사람 충돌 | demo1 성공 | aisle 성공 |
+  |---|---|---|---|
+  | R0 | 46.36 · 33.08 %, S 13.28 %p | 60.40 · 60.23 %, S 0.17 | 82.18 · 81.59 %, S 0.59 |
+  | R0+V | 39.33 · 39.48 %, S 0.15 %p | 60.60 · 60.86 %, S 0.27 | 81.86 · 82.84 %, S 0.98 |
+
+  그래서 합격하려면 두 seed 모두 같은 seed의 R0보다 사람 충돌이 13.28 %p 넘게 적어야 한다(seed 1은 33.1 % 아래, seed 2는 19.8 % 아래).
 - 판정 결과를 본 뒤 이 문서를 고치지 않는다. 고칠 일이 생기면 날짜와 까닭을 아래에 덧붙인다.
 
 ## 4. 속도 3칸의 정의
 
-계산 방식은 `learning/store_arena/` 속도 명세 파일(브랜치 `feat/isaac-escape-s4`에서 들여옴)에 적는다. 사용자는 "실물(`feat/agent-recovery`의
+계산 방식은 `docs/rl_person_velocity_2026-12-21.md` 3절과 `learning/store_arena/person_velocity.py`(순수 Python 명세,
+env는 같은 결과를 내는 `person_velocity_torch.py`)에 적는다. 판정은 `learning/store_arena/person_vel_judge.py`가 한다. 사용자는 "실물(`feat/agent-recovery`의
 사람 속도 노드)과 같은 방식"을 요청했지만, 그 가지(12-21 23:10 커밋 af0da8c31)에는 사람 속도 노드가 아직 없다. 그래서 시뮬 쪽에서 방식을
 먼저 정하고, 실물 노드가 따라야 할 가정으로 적는다(사용자에게 보고함).
