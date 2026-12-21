@@ -73,6 +73,15 @@ parser.add_argument(
     "simulator's mover state, which a real robot does not have: an upper bound; evaluation only)",
 )
 parser.add_argument(
+    "--person_path_stop",
+    type=str,
+    default="",
+    metavar="RANGE_M,SIDE_M,CLEAR_S",
+    help="stop-and-wait rule of the real robot on top of the policy: (v, w) target 0 while the person is "
+    "within SIDE_M of the route and at most RANGE_M ahead along it, and until CLEAR_S after that "
+    "(person_rule.py; true person position, no detection lag: an upper bound; evaluation only)",
+)
+parser.add_argument(
     "--dump_obs",
     type=int,
     default=0,
@@ -100,6 +109,7 @@ def main():
     import box_gap as bg
     import encounter as enc
     import escape_reward as esc
+    import person_rule
     import store_arena_env as sae
     import timeouts
 
@@ -162,15 +172,16 @@ def main():
                 target = rule.step(raw.lidar_ranges(), raw.la_ang, raw.robot_pose()[0], top)
                 return rule_mod.to_action(target, top, lim.v_min, lim.w_max)
 
-        # 평가 전용 막기 (셋 가운데 하나만): 정책의 전진 목표 v 를 0 으로 바꾸는 규칙
+        # 평가 전용 막기 (넷 가운데 하나만): 정책의 전진 목표 v 를 0 으로 바꾸는 규칙
         stops = {
             "front_stop": args_cli.front_stop,
             "closing_stop": args_cli.closing_stop,
             "person_stop": args_cli.person_stop,
+            "person_path_stop": args_cli.person_path_stop,
         }
         stop_on = [k for k, v in stops.items() if v]
         if len(stop_on) > 1:
-            raise SystemExit("one of --front_stop, --closing_stop, --person_stop at a time")
+            raise SystemExit("one of --front_stop, --closing_stop, --person_stop, --person_path_stop at a time")
         stop_kind = stop_on[0] if stop_on else None
         if args_cli.closing_tune and stop_kind != "closing_stop":
             raise SystemExit("--closing_tune changes --closing_stop: give that too")
@@ -179,7 +190,8 @@ def main():
             if args_cli.still:
                 raise SystemExit(f"--{stop_kind} guards the policy's forward target: no --still")
             try:
-                stop_cfg = arena.ts.parse_front_stop(stops[stop_kind])
+                parse = person_rule.parse_path_stop if stop_kind == "person_path_stop" else arena.ts.parse_front_stop
+                stop_cfg = parse(stops[stop_kind])
             except ValueError as e:
                 raise SystemExit(f"--{stop_kind}: {e}") from e
             if stop_kind == "front_stop":
@@ -190,6 +202,8 @@ def main():
                 except ValueError as e:
                     raise SystemExit(f"--closing_tune: {e}") from e
                 raw.closing_guard = raw.make_closing_guard(*stop_cfg, **tune)
+            elif stop_kind == "person_path_stop":
+                raw.path_stop = person_rule.PathStop(raw.num_envs, raw.step_dt, raw.device, *stop_cfg)
             else:
                 raw.person_stop = stop_cfg
         # 막기가 걸린 스텝 수와 센 스텝 수 (env 마다 첫 E 개 에피소드의 스텝만)
@@ -199,9 +213,10 @@ def main():
             """eval.json 의 막기 칸: 끄면 None. blocked_step_frac 은 센 스텝 가운데 막힌 비율."""
             if kind != stop_kind:
                 return None
+            second = "side_m" if kind == "person_path_stop" else "half_width_deg"
             out = {
                 "range_m": stop_cfg[0],
-                "half_width_deg": stop_cfg[1],
+                second: stop_cfg[1],
                 "blocked_step_frac": round(blocked_steps / max(guarded_steps, 1), 5),
             }
             if kind == "closing_stop":
@@ -217,6 +232,8 @@ def main():
                 )
             if kind == "person_stop":
                 out["min_speed_mps"] = arena.ts.MOVING_MIN_MPS
+            if kind == "person_path_stop":
+                out["clear_s"] = stop_cfg[2]
             return out
 
         routes = raw.routes
@@ -257,6 +274,7 @@ def main():
         # env 마다 첫 에피소드의 초기 장면 해시 (계획 7-1: 같으면 에피소드 짝 비교)
         scene_hash = raw.scene_hashes()
         splus_eps = []  # 센 에피소드별 S+ 여부
+        splus_d, splus_wait = [], []  # 출발 거리 d, 사람이 끝까지 출발하지 않았는지
         route = raw.route.clone()
         step = 0
         dump_obs, dump_act = [], []  # --dump_obs: 앞쪽 스텝의 액터 관측과 결정적 행동
@@ -304,6 +322,8 @@ def main():
                 ghost_kinds += raw.last_ep_ghost_kind[counted].tolist()
                 crosses += raw.last_ep_cross[counted].tolist()
                 splus_eps += raw.last_ep_splus[counted].tolist()
+                splus_d += raw.last_ep_splus_d[counted].tolist()
+                splus_wait += raw.last_ep_splus_wait[counted].tolist()
                 for k_, v in raw.stuck_records(counted).items():
                     stuck_eps[k_] += v
                 box_gaps += route_gap[route[counted].cpu().numpy()].tolist()
@@ -416,7 +436,7 @@ def main():
             "w_flips_per_min_success": flips_per_min(codes == 0),
             "still": bool(args_cli.still),
             "capped": bool(args_cli.capped),
-            # 평가 전용 막기 (--front_stop, --closing_stop, --person_stop): 끄면 None
+            # 평가 전용 막기 (--front_stop, --closing_stop, --person_stop, --person_path_stop): 끄면 None
             **{k: stop_report(k) for k in stops},
             "spec_overrides": task_over,
             "arena_overrides": arena_over,
@@ -485,6 +505,8 @@ def main():
             **{f"enc_{k_}": np.array(v) for k_, v in enc_eps.items()},
             box_gap_m=np.array(box_gaps, dtype=float),
             splus=np.array(splus_eps, dtype=bool),
+            splus_d=np.array(splus_d, dtype=float),
+            splus_waiting=np.array(splus_wait, dtype=bool),
             env_scene_hash=np.array(scene_hash),  # env 번호 순서, 첫 에피소드의 것
             stuck_kind=st_kind,
             stuck_escape_s=st_esc,

@@ -126,6 +126,18 @@ class ArenaSpec:
     # 사람 근접: 몸체-사람 간격이 person_near_m 미만이면 스텝당 w_person_near * (1 - 간격 / person_near_m)
     person_near_m: float = 0.0
     w_person_near: float = 0.0
+    # R3 (social_reward.approach_penalty): 지금 속도로 approach_s 안에 사람과 중심 거리가 approach_m 보다
+    # 가까워질 것 같으면 벌점. approach_knee_m 에서 w_approach_far, approach_hit_m 이하 (닿을 길) 에서 w_approach
+    approach_m: float = 0.0  # 0 이면 끔
+    approach_s: float = 2.0
+    approach_knee_m: float = 0.15
+    approach_hit_m: float = 0.12  # 발자국 앞 모서리 0.061 + 사람 0.04 + 여유
+    w_approach_far: float = 0.0
+    w_approach: float = 0.0  # 최고속도에서 스텝당 (진행 보상은 +1)
+    # 길 위 사람 (person_rule: 경로를 따라 wait_free_m 안, 옆으로 wait_free_side_m 안) 앞에서 서 있는 스텝은
+    # 시간 벌점을 되돌림. 0 이면 끔
+    wait_free_m: float = 0.0
+    wait_free_side_m: float = 0.12  # 실물 person_corridor_m
     # 시작 노드가 벽/선반 면에서 corner_start_m 이내인 경로로 시작하는 에피소드 비율
     # 로봇은 경로 반대쪽(± corner_yaw_jitter rad)을 봄
     corner_start_prob: float = 0.25
@@ -180,6 +192,7 @@ class ArenaSpec:
     ghost_headon_prob: float = 0.25
     ghost_scenario_prob: float = 0.25
     intent_ablate: int = 0  # 1: intent 항목을 0 으로 (로봇이 없는 듯 보임), 평가 전용
+    person_vel_ablate: int = 0  # 1: 사람 속도 3칸을 0 으로 (속도를 모르는 듯 보임), 평가 전용
     # ---- 막힘 시작과 빠져나오기 (stuck_spec, escape_env, escape_reward, ESCAPE.md) ----
     # stuck_start_prob 0 이면 표를 만들지 않고 난수도 안 뽑아 이전 실행과 같다
     stuck_start_prob: float = 0.0  # 막힘 자세에서 시작하는 에피소드 비율

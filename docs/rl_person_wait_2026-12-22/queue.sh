@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Runs of docs/rl_person_wait_2026-12-22.md. No lock here: wrap it with the GPU lock holder, from a copy of the
+# scripts on drive C (gpu_run.sh cannot find wsl_hold.sh on drive D):
+#   bash <copy>/gpu_run.sh "<owner>" bash <copy>/queue.sh <SRC> smoke|diag|r3 [r3a_s1 r3b_s1 ...]
+# SRC = frozen copy: PV21=/d/isaac/runs/store_arena/r3_1222 bash docs/rl_person_velocity_2026-12-21/freeze.sh
+# smoke: 20 iterations with 256 envs per candidate. diag: x_cross evaluations of the two 12-22 speed policies.
+# r3: 300 iterations per run, then x_cross, demo1, aisle; arguments, start checkpoint and seeds of pv21.
+# A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
+# run needs another result folder (ROOT=...) - user, 2026-12-22.
+set -u
+SRC=${1:?frozen source dir (freeze.sh)}
+STAGE=${2:?smoke, diag or r3}
+shift 2
+SRC=$(cd "$SRC" && pwd) || exit 2
+[ -f "$SRC/SOURCE_SHA" ] && [ -f "$SRC/BASE_SHA" ] || { echo "$SRC: make it with freeze.sh"; exit 2; }
+D12_SHA=ec42f744561965a236766d128117d86c0734c61d
+[ "$(cat "$SRC/BASE_SHA")" = "$D12_SHA" ] || { echo "$SRC is not built on the d12 source $D12_SHA"; exit 2; }
+SHA=$(cat "$SRC/SOURCE_SHA")
+S=$SRC/learning/store_arena
+PY=${PY:-/d/isaac/IsaacLab/.venv/Scripts/python.exe}
+ROOT=${ROOT:-/d/isaac/runs/store_arena/r3_1222}
+PV21=/d/isaac/runs/store_arena/pv21  # read only
+INIT=$PV21/init_demohistsym_vision_pvel_1bcd2cfe5032.pt  # the stage 4 start checkpoint, same file
+export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES PXR_WORK_THREAD_LIMIT=1
+[ -f "$INIT" ] || { echo "no start checkpoint $INIT"; exit 2; }
+
+OBS="--set prev_action_obs=1 --set critic_privileged=1 --set speed_cap_obs=1 --set lidar_frames=3 --set lidar_stride_steps=4"
+BASE="$OBS --set speed_cap_range=0.08,0.16 --set w_action_rate=-0.05 --set w_w_flip=-0.5 \
+--set robot_max=2 --set robot_priority_prob=0.5 --set handover_start_prob=0.15 --set near_wall_m=0.08 \
+--set w_near_wall=-0.2 --set obstacle_demo_share=0.5 --set mover_cross_prob=0.5 --set robot_cleaner_prob=0.5 \
+--set mover_splus_prob=0.3 --set vision_obs=1 --set person_vel_obs=1"
+grep -qF "\"sets\": \"$BASE\"" "$PV21/t_r0vp_s1/pv21_meta.json" || { echo "training arguments differ from pv21"; exit 2; }
+SEES="--set vision_obs=1 --set person_vel_obs=1"
+CELL_xcross="$OBS --set speed_cap_range=0.12,0.12 --set robot_max=0 --set mover_kinds=person \
+--set mover_splus_prob=1 --set mover_splus_only=1"
+CELL_demo1="$OBS --set speed_cap_range=0.12,0.12 --set robot_max=2 --set robot_min=2 --set robot_cleaner_prob=1 \
+--set robot_priority_prob=0.5 --set mover_kinds=person --set mover_prob=1.0 --set mover_cross_prob=1.0 \
+--set obstacle_demo_share=1 --set obstacle_demo_aisle_prob=1 --set obstacle_demo_counts=1,1"
+CELL_aisle="$OBS --set speed_cap_range=0.12,0.12 --set robot_max=0 --set mover_prob=0 --set obstacle_demo_share=1 \
+--set obstacle_demo_aisle_prob=1 --set obstacle_demo_counts=1,1"
+R3="--set approach_m=0.4 --set w_approach_far=-0.2 --set w_approach=-2 --set wait_free_m=0.65"
+cand_sets() {
+  case "$1" in
+    r3a) echo "$R3 --set w_person_collision=-50" ;;
+    r3b) echo "$R3 --set w_person_collision=-100" ;;
+    *) return 1 ;;
+  esac
+}
+last_model() { ls -1v "$1"/model_*.pt 2>/dev/null | tail -1; }
+
+case "$STAGE" in
+  smoke) R=$ROOT/smoke_${SHA:0:12} ;;
+  diag) R=$ROOT/diag ;;
+  r3) R=$ROOT/runs ;;
+  *) echo "smoke, diag or r3"; exit 2 ;;
+esac
+mkdir -p "$R"
+if [ -f "$R/SOURCE_SHA" ] && [ "$(cat "$R/SOURCE_SHA")" != "$SHA" ]; then
+  echo "$R has runs from another source copy: use another ROOT"; exit 2
+fi
+echo "$SHA" > "$R/SOURCE_SHA"
+
+step() {  # tag, result file or glob, command...
+  local tag=$1 out=$2; shift 2
+  if [ -f "$R/$tag/.done" ]; then echo "$tag skip (done)"; return 0; fi
+  [ -e "$R/$tag" ] && { echo "$R/$tag exists but is not finished: use another ROOT"; exit 2; }
+  mkdir "$R/$tag"
+  local start rc; start=$(date +%s)
+  "$@" < /dev/null > "$R/$tag/stdout.log" 2>&1
+  rc=$?
+  # shellcheck disable=SC2086
+  if [ $rc = 0 ] && ! ls "$R/$tag"/$out > /dev/null 2>&1; then rc=99; fi  # ended without its result file
+  [ $rc = 0 ] && touch "$R/$tag/.done"
+  echo "$tag exit=$rc wall_s=$(( $(date +%s) - start )) end=$(date -Iseconds) src=$SHA" | tee -a "$R/queue_status.txt"
+  return $rc
+}
+play() {  # tag, checkpoint, arguments...
+  local tag=$1 ck=$2; shift 2
+  step "$tag" eval.json "$PY" "$S/play.py" --out "$R/$tag" --viz none --checkpoint "$ck" --num_envs 4096 --episodes 1 --seed 7 "$@"
+}
+train() {  # tag, seed, envs, iterations, candidate
+  local tag=$1 seed=$2 envs=$3 iters=$4 sets
+  sets=$(cand_sets "$5") || { echo "unknown candidate $5"; exit 2; }
+  # shellcheck disable=SC2086
+  step "$tag" "model_*.pt" "$PY" "$S/train.py" --out "$R/$tag" --viz none --num_envs "$envs" --max_iterations "$iters" \
+    --seed "$seed" --init "$INIT" --init_std 0.3 --symmetry aug $BASE $sets
+}
+cd /d/isaac/IsaacLab || exit 2
+case "$STAGE" in
+  smoke)
+    train chk_r3a 3 256 20 r3a && train chk_r3b 3 256 20 r3b || exit 1
+    # shellcheck disable=SC2086
+    step chk_rule eval.json "$PY" "$S/play.py" --out "$R/chk_rule" --viz none --checkpoint "$PV21/t_r0vp_s1/model_2343.pt" \
+      --num_envs 256 --episodes 1 --seed 7 $CELL_xcross $SEES --person_path_stop 0.65,0.12,0.5 || exit 1 ;;
+  diag)
+    for k in 1 2; do
+      ck=$PV21/t_r0vp_s$k/model_2343.pt
+      # shellcheck disable=SC2086
+      play "e_vel0_s${k}_xcross" "$ck" $CELL_xcross $SEES --set person_vel_ablate=1 || exit 1
+      # shellcheck disable=SC2086
+      play "e_rule_s${k}_xcross" "$ck" $CELL_xcross $SEES --person_path_stop 0.65,0.12,0.5 || exit 1
+    done
+    # shellcheck disable=SC2086
+    play e_same_s1_xcross "$PV21/t_r0vp_s1/model_2343.pt" $CELL_xcross $SEES || exit 1
+    "$PY" "$S/person_wait_judge.py" diag "$R" "$PV21" "$R/diag.json" "$R/diag.md" ;;
+  r3)
+    for run in ${*:-r3a_s1 r3b_s1 r3a_s2 r3b_s2}; do
+      case "$run" in r3[ab]_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
+      train "t_$run" "${run##*_s}" 4096 300 "${run%%_*}" || { echo "t_$run failed; next run"; continue; }
+      for cell in xcross demo1 aisle; do
+        eval "cargs=\$CELL_$cell"
+        # shellcheck disable=SC2086
+        play "e_${run}_$cell" "$(last_model "$R/t_$run")" $cargs $SEES
+      done
+    done
+    "$PY" "$S/person_wait_judge.py" r3 "$R" "$PV21" "$R/r3.json" "$R/r3.md" ;;
+esac

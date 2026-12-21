@@ -1,0 +1,186 @@
+"""R3 reward runs (r3a: person collision -50, r3b: -100) against the two speed policies r0vp of 12-22, and
+the evaluation-only diagnosis of those two policies. Rules: docs/rl_person_wait_2026-12-22.md. No Isaac.
+
+R3 pass, each candidate alone, both training seeds k:
+  1. x_cross person collision rate < 36 % (the raw rate, the user's number)
+  2. demo1 and aisle success rate: Delta_k > -T_k, Delta_k = candidate_k - r0vp_k,
+     T_k = max(2 SE_k, |r0vp_1 - r0vp_2|), SE from d_stage_judge (paired when the scenes match)
+Everything else (x_cross success, person collision difference, timeouts, w sign flips) is a record.
+
+Use: python person_wait_judge.py r3   <R3 result dir> <pv21 dir> <out.json> <out.md>
+     python person_wait_judge.py diag <diag result dir> <pv21 dir> <out.json> <out.md>
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+import d_stage_judge as dsj
+import numpy as np
+
+CTRL = "r0vp"
+CANDS = ("r3a", "r3b")
+SEEDS = dsj.SEEDS
+CELLS = dsj.CELLS
+LIMIT = 0.36  # x_cross person collision rate, both seeds below it
+DECIDE = ((2, "success", "demo1", "gt_neg"), (2, "success", "aisle", "gt_neg"))
+RECORD = (
+    ("person_collision", "xcross"), ("success", "xcross"),
+    *(("timeout", c) for c in CELLS), *(("flips", c) for c in CELLS),
+)
+FAR_D_M = 0.70  # diagnosis: the person starts (d) before the rule's 0.65 m stop
+
+
+def missing(root: str, runs, cells=CELLS) -> list[str]:
+    dirs = [dsj.eval_dir(root, r, c) for r in runs for c in cells]
+    return [d for d in dirs if not os.path.isfile(os.path.join(d, "episodes.npz"))]
+
+
+def load_all(root: str, runs, cells=CELLS) -> dict:
+    return {(r, c): dsj.load(dsj.eval_dir(root, r, c)) for r in runs for c in cells}
+
+
+def row(data: dict, cand: str, k: int, metric: str, cell: str) -> dict:
+    x, c = data[(f"{cand}_s{k}", cell)], data[(f"{CTRL}_s{k}", cell)]
+    c1, c2 = (dsj.rate(data[(f"{CTRL}_s{j}", cell)], metric) for j in SEEDS)
+    paired = dsj.same_episodes(x, c)
+    delta, se = dsj.compare(x, c, metric, paired)
+    return {"cand_name": cand, "seed": k, "metric": metric, "cell": cell, "cand": dsj.rate(x, metric),
+            "ctrl": dsj.rate(c, metric), "delta": delta, "se": se, "S": abs(c1 - c2),
+            "T": max(2.0 * se, abs(c1 - c2)), "paired": paired}
+
+
+# ---- R3 ----
+def judge_r3(root: str, ctrl_root: str) -> dict:
+    gone = missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS])
+    if gone:
+        return {"complete": False, "missing": gone, "candidates": {}}
+    data = load_all(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS])
+    out = {"complete": True, "missing": [], "candidates": {}}
+    for cand in CANDS:
+        runs = [f"{cand}_s{k}" for k in SEEDS]
+        gone = missing(root, runs)
+        if gone:
+            out["complete"] = False
+            out["missing"] += gone
+            continue
+        data.update(load_all(root, runs))
+        rates = {k: dsj.rate(data[(f"{cand}_s{k}", "xcross")], "person_collision") for k in SEEDS}
+        rows = []
+        for num, metric, cell, kind in DECIDE:
+            for k in SEEDS:
+                r = row(data, cand, k, metric, cell)
+                rows.append({"cond": num, **r, "met": dsj.met(r["delta"], r["T"], kind)})
+        ok1 = {k: rates[k] < LIMIT for k in SEEDS}
+        out["candidates"][cand] = {
+            "pass": all(ok1.values()) and all(r["met"] for r in rows),
+            "person_collision_xcross": rates, "cond1_by_seed": ok1, "rows": rows,
+            "record": [row(data, cand, k, m, c) for m, c in RECORD for k in SEEDS],
+        }
+    return out
+
+
+def md_rows(rows, decide: bool) -> list[str]:
+    head = "| metric | cell | seed | candidate | r0vp | Delta | SE | S | T | paired |" + (" met |" if decide else "")
+    out = [head, "|" + "---|" * (head.count("|") - 1)]
+    for r in rows:
+        m = r["metric"]
+        v = (lambda x: f"{x:.2f}") if m == "flips" else (lambda x: f"{100 * x:.2f} %")
+        f = [dsj.fmt(r[k], m).lstrip("+") for k in ("se", "S", "T")]
+        out.append(f"| {m} | {r['cell']} | {r['seed']} | {v(r['cand'])} | {v(r['ctrl'])} | {dsj.fmt(r['delta'], m)} | "
+                   f"{' | '.join(f)} | {'yes' if r['paired'] else 'no'} |" + (f" {'O' if r['met'] else 'X'} |" if decide else ""))
+    return out
+
+
+def md_r3(res: dict) -> str:
+    lines = ["# R3 judge (rule: docs/rl_person_wait_2026-12-22.md)", "",
+             "Rates, Delta, SE, S and T in percentage points; w sign flips per minute."]
+    for cand, c in res["candidates"].items():
+        lines += ["", f"## {cand}: {'PASS' if c['pass'] else 'FAIL'}", ""]
+        for k in SEEDS:
+            lines.append(f"- x_cross person collision seed {k}: {100 * c['person_collision_xcross'][k]:.2f} % "
+                         f"(< {100 * LIMIT:.0f} %: {'O' if c['cond1_by_seed'][k] else 'X'})")
+        lines += ["", *md_rows(c["rows"], True), "", "Record only:", "", *md_rows(c["record"], False)]
+    if res["missing"]:
+        lines += ["", "Missing evaluations:", ""] + [f"- `{d}`" for d in res["missing"]]
+    return "\n".join(lines) + "\n"
+
+
+# ---- diagnosis: speed cells at 0, stop-and-wait rule on top of the same checkpoints (x_cross only) ----
+def person_start(d: str) -> tuple[np.ndarray, np.ndarray]:
+    """(start distance d, person never started) in env order."""
+    z = np.load(os.path.join(d, "episodes.npz"))
+    order = np.argsort(z["env"], kind="stable")
+    return z["splus_d"][order], z["splus_waiting"][order]
+
+
+def part(x: dict, c: dict, sel: np.ndarray, waiting: np.ndarray) -> dict:
+    diff = x["person_collision"][sel] - c["person_collision"][sel]
+    now, new = float(c["person_collision"][sel].mean()), float(x["person_collision"][sel].mean())
+    return {"episodes": int(sel.sum()), "collision_now": now, "collision": new, "delta": new - now,
+            "se": float(np.std(diff, ddof=1) / np.sqrt(sel.sum())),
+            "avoided_share": (now - new) / now if now > 0 else None,
+            "success_now": float(c["success"][sel].mean()), "success": float(x["success"][sel].mean()),
+            "timeout_now": float(c["timeout"][sel].mean()), "timeout": float(x["timeout"][sel].mean()),
+            "timeout_person_never_started": float((x["timeout"][sel] * waiting[sel]).mean())}
+
+
+def judge_diag(root: str, ctrl_root: str) -> dict:
+    runs = [f"{r}_s{k}" for r in ("vel0", "rule") for k in SEEDS] + ["same_s1"]
+    gone = missing(root, runs, ("xcross",)) + missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS], ("xcross",))
+    if gone:
+        return {"complete": False, "missing": gone}
+    data = load_all(root, runs, ("xcross",))
+    data.update(load_all(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS], ("xcross",)))
+    out = {"complete": True, "runs": {}}
+    for run in runs:
+        k = int(run[-1])
+        x, c = data[(run, "xcross")], data[(f"{CTRL}_s{k}", "xcross")]
+        if not dsj.same_episodes(x, c):
+            raise ValueError(f"{run}: the first scenes differ from {CTRL}_s{k}")
+        d, waiting = person_start(dsj.eval_dir(root, run, "xcross"))
+        far = d >= FAR_D_M
+        delta, se = dsj.compare(x, c, "flips", True)
+        out["runs"][run] = {
+            "all": part(x, c, np.ones(len(d), bool), waiting), "d_far": part(x, c, far, waiting),
+            "d_near": part(x, c, ~far, waiting), "flips": dsj.rate(x, "flips"), "flips_delta": delta, "flips_se": se,
+        }
+    return out
+
+
+def md_diag(res: dict) -> str:
+    if not res["complete"]:
+        return "# Diagnosis\n\nMissing:\n\n" + "\n".join(f"- `{d}`" for d in res["missing"]) + "\n"
+    p = lambda v: "-" if v is None else f"{100 * v:.2f}"  # noqa: E731
+    lines = ["# x_cross diagnosis of the two speed policies (percent, paired with the same seed's 12-22 run)", "",
+             f"d_far: the person starts at d >= {FAR_D_M} m, before the rule's 0.65 m stop. d_near: the rest.", "",
+             "| run | part | episodes | collision now | collision | Delta | 2 SE | avoided share | success now | success | "
+             "timeout now | timeout | of it, person never started |", "|" + "---|" * 13]
+    for run, r in res["runs"].items():
+        for name in ("all", "d_far", "d_near"):
+            q = r[name]
+            lines.append(f"| {run} | {name} | {q['episodes']} | {p(q['collision_now'])} | {p(q['collision'])} | "
+                         f"{100 * q['delta']:+.2f} | {200 * q['se']:.2f} | {p(q['avoided_share'])} | {p(q['success_now'])} | "
+                         f"{p(q['success'])} | {p(q['timeout_now'])} | {p(q['timeout'])} | {p(q['timeout_person_never_started'])} |")
+    lines += ["", "w sign flips per minute:", ""]
+    lines += [f"- {run}: {r['flips']:.2f} (Delta {r['flips_delta']:+.2f}, SE {r['flips_se']:.2f})" for run, r in res["runs"].items()]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv):
+    if len(argv) != 6 or argv[1] not in ("r3", "diag"):
+        raise SystemExit(__doc__)
+    judge, md = (judge_r3, md_r3) if argv[1] == "r3" else (judge_diag, md_diag)
+    res = judge(argv[2], argv[3])
+    with open(argv[4], "w", encoding="utf-8") as f:
+        json.dump(res, f, indent=1, ensure_ascii=False, default=bool)
+    with open(argv[5], "w", encoding="utf-8") as f:
+        f.write(md(res))
+    print(md(res))
+    return 0 if res["complete"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

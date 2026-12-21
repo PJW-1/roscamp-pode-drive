@@ -87,3 +87,40 @@ def person_terms(hit: torch.Tensor, gap: torch.Tensor, w_collision: float, spec)
     if spec.person_near_m > 0 and spec.w_person_near:
         out["person_near"] = near_dyn_penalty(gap, spec.person_near_m, spec.w_person_near)
     return out
+
+
+# ---- R3 (docs/rl_person_wait_2026-12-22.md): 닿을 길로 계속 가면 벌점, 길 위 사람 앞에서 서면 시간 벌점 없음 ----
+def sight_blocked(p: torch.Tensor, q: torch.Tensor, rects: torch.Tensor) -> torch.Tensor:
+    """(n,) 선분 p-q (n, 2) 가 축정렬 rect (n, B, 4) 하나라도 지나는지 (진열대나 상자가 사이를 막음)."""
+    d = (q - p)[:, None]
+    d = torch.where(d.abs() < 1e-9, torch.full_like(d, 1e-9), d)
+    a, b = (rects[..., :2] - p[:, None]) / d, (rects[..., 2:] - p[:, None]) / d
+    enter = torch.minimum(a, b).amax(-1).clamp(min=0.0)
+    leave = torch.maximum(a, b).amin(-1).clamp(max=1.0)
+    return (enter < leave).any(-1)
+
+
+def closest_ahead(rel: torch.Tensor, vel: torch.Tensor, horizon_s: float) -> torch.Tensor:
+    """(n,) 상대 위치 rel, 상대 속도 vel (n, 2) 이 그대로일 때 horizon_s 안에 가장 가까운 중심 거리."""
+    t = (-(rel * vel).sum(-1) / (vel * vel).sum(-1).clamp(min=1e-9)).clamp(0.0, horizon_s)
+    return (rel + t[:, None] * vel).norm(dim=-1)
+
+
+def approach_penalty(xy, v, person, v_person, active, v_cap, spec) -> torch.Tensor:
+    """(n,) 지금 속도 (v, v_person (n, 2) m/s) 로 approach_s 안에 중심 거리가 approach_m 보다 가까워질 때의 벌점.
+    예측 거리 approach_m 에서 0, approach_knee_m 에서 w_approach_far, approach_hit_m 이하에서 w_approach (선형 둘).
+    우리 속력 / v_cap 을 곱한다: 진행 보상도 같은 비율이라 닿을 길에서는 어느 속력이든 벌점이 더 크고, 서 있으면 0.
+    우리 움직임이 예측 거리를 STEP_EPS_M 넘게 줄이지 않으면 (서 있을 때보다 가까워지지 않음) 0."""
+    rel = person - xy
+    d = closest_ahead(rel, v_person - v, spec.approach_s)
+    ours = d < closest_ahead(rel, v_person, spec.approach_s) - STEP_EPS_M
+    far = ((spec.approach_m - d) / (spec.approach_m - spec.approach_knee_m)).clamp(0.0, 1.0)
+    hit = ((spec.approach_knee_m - d) / (spec.approach_knee_m - spec.approach_hit_m)).clamp(0.0, 1.0)
+    w = spec.w_approach_far * far + (spec.w_approach - spec.w_approach_far) * hit
+    share = (v.norm(dim=-1) / v_cap).clamp(max=1.0)
+    return torch.where(active & ours, w * share, torch.zeros_like(d))
+
+
+def wait_free(on_path: torch.Tensor, speed: torch.Tensor, w_time: float, v_still: float = 0.02) -> torch.Tensor:
+    """(n,) 길 위 사람 앞 (on_path) 에서 서 있는 (speed < v_still) 스텝의 시간 벌점을 되돌림. 그 이상은 주지 않는다."""
+    return -w_time * (on_path & (speed < v_still)).float()

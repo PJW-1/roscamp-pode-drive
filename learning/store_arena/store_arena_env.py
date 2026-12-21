@@ -35,6 +35,7 @@ import social_reward as sr  # noqa: E402
 import task_spec as ts  # noqa: E402
 import torch  # noqa: E402
 import vision_sim as vsim  # noqa: E402
+import person_rule as pr  # noqa: E402
 import person_velocity_torch as pvt  # noqa: E402
 from goal_reach_env import GoalReachEnv, GoalReachEnvCfg  # noqa: E402
 
@@ -393,6 +394,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         # S+ 학습 섞기 집계: [S+ 경로 자리가 있는 리셋, 쓸 수 있는 리셋, 켠 리셋, 모든 리셋] (run.json)
         self.splus_counts = torch.zeros(4, dtype=torch.long, device=dev)
         self.last_ep_splus = torch.zeros(n, dtype=torch.bool, device=dev)
+        self.last_ep_splus_d = torch.zeros(n, **f32)
+        self.last_ep_splus_wait = torch.zeros(n, dtype=torch.bool, device=dev)  # 사람이 끝까지 출발 안 함
         # 비전 목표 블록 V (vision_obs): 자기 난수 생성기를 쓰는 잡음 모델이라 전역 난수 (장면) 가 그대로
         self.r_obstacle_on = torch.as_tensor(~np.isnan(r.obstacle_xy[..., 0]), device=dev)
         self.vision = None
@@ -533,6 +536,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self.last_ep_ghost_kind[env_ids] = self.ghost_kind[env_ids]
             self.last_ep_cross[env_ids] = cev.episode_flags(self.mover_legs, env_ids)
             self.last_ep_splus[env_ids] = self.splus_on[env_ids]
+            self.last_ep_splus_d[env_ids] = self.splus_d[env_ids]
+            self.last_ep_splus_wait[env_ids] = self.splus_wait[env_ids]
             for k_, v in enc.snapshot(self.enc, env_ids).items():
                 self.last_ep_enc[k_][env_ids] = v
             self._reset_ids = env_ids  # sample_start 의 짝 뽑기용
@@ -961,6 +966,15 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         """사람 위치를 아는 막기 (play.py --person_stop) 가 보는 mover 별 (위치, 속도, 활성)."""
         return [(pos, vel, act) for pos, _, vel, act in self.mover_state()]
 
+    def person_on_path(self, side_m: float, reach_m: float) -> torch.Tensor:
+        """(n,) 사람 (참 위치) 이 우리 경로 위, 로봇 앞 reach_m 안에 있는지 (person_rule.ahead_on_path)."""
+        pos, _, _, act = self.mover_state()[0]
+        r = self.route
+        _, on = pr.ahead_on_path(
+            self.r_path[r], self.r_cum[r], self.r_npts[r], self.prog, self.robot_pose()[0], pos, side_m, reach_m
+        )
+        return on & act
+
     def _write_movers(self, ids) -> None:
         origins = self.scene.env_origins[ids]
         for obj, (pos, yaw, _, _) in zip(self.mover_objs, self.mover_state(ids), strict=True):
@@ -1117,6 +1131,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         half = 0.5 * sizes[None, :, None]
         boxes = torch.cat((bxy - half, bxy + half), -1)
         rects = torch.cat((self.static_rects.expand(n, -1, -1), boxes), 1)
+        self.block_rects = rects  # R3 접근 벌점의 가림 판정이 다시 씀
         self.wall_clear = arena.footprint_clearance(xy, yaw, h, rects)
         clear = self.wall_clear
         inf = torch.full_like(clear, float("inf"))
@@ -1174,6 +1189,15 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             )
             hit = sr.person_hit(self.collided, self.hit_kind == HIT_KINDS.index("mover"), gaps)
             terms.update(sr.person_terms(hit, self.person_clear, s.w_collision, a))
+        if a.approach_m > 0 and a.w_approach:
+            pos, _, vel, act = self.mover_state()[0]
+            v = (self.our_last_xy - self.our_step_prev) / self.step_dt
+            pen = sr.approach_penalty(self.our_last_xy, v, pos, vel, act, self.v_cap, a)
+            seen = ~sr.sight_blocked(self.our_last_xy, pos, self.block_rects)
+            terms["approach"] = pen * seen
+        if a.wait_free_m > 0:
+            on = self.person_on_path(a.wait_free_side_m, a.wait_free_m)
+            terms["wait_free"] = sr.wait_free(on, self.our_speed, s.w_time)
         terms.update(self._stuck_terms(d_prev))  # 빠져나오기 보상 후보: 끄면 빈 dict
         for k, v in terms.items():
             self.ep_reward_terms.setdefault(k, torch.zeros_like(v))
@@ -1241,7 +1265,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             has, k_, d, b, age = self.vision.step(self.episode_length_buf, dist, bearing, vis, kind)
             self.vision_out = ts.vision_block(has, k_, d, b, age)
             if self.person_vel is not None:
-                self.person_vel_out = self.person_vel_step(xy, yaw)
+                out = self.person_vel_step(xy, yaw)
+                self.person_vel_out = torch.zeros_like(out) if self.arena.person_vel_ablate else out
             self._vision_due = False
         return self.vision_out
 
