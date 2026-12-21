@@ -180,8 +180,8 @@ Gazebo에는 카메라가 없으므로 `tools/vision_stand_in/person_detections.
 
 추적 노드는 바퀴를 움직이지 않습니다. 로봇은 서 있는 채로 합니다(주행 · 관제 명령을 주지 않음). 아래는 `pode1` 예이고, 각 단계의 결과를 보고 다음으로 넘어갑니다. 모든 창은 4절 통신 설정을 한 셸에서 엽니다.
 
-1. **PC에 빌드**: `cd "$IPONIC_WS" && colcon build --packages-select pode_vision && source install/setup.bash`
-   - 기대: `Finished <<< pode_vision`.
+1. **PC에 빌드**: `cd "$IPONIC_WS" && colcon build --packages-up-to pode_vision && source install/setup.bash`
+   - 기대: `Finished <<< pode_vision`. 새로 받은 폴더에서는 `--packages-select`로 하면 `podeamr`이 없어 실패합니다.
 2. **검출이 오는지**: `ros2 topic hz /pode1/vision/detections`
    - 기대: 약 10 Hz. 안 오면 5.1절 명령으로 검출 노드를 먼저 띄웁니다(`VISION_LINK=1` 키트면 이미 떠 있음).
 3. **TF가 오는지**: `ros2 run tf2_ros tf2_echo odom base_footprint --ros-args -r /tf:=/pode1/tf -r /tf_static:=/pode1/tf_static` 몇 줄 본 뒤 Ctrl+C, 같은 명령을 `map odom`으로 한 번 더.
