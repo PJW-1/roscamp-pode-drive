@@ -68,5 +68,15 @@
   "obs_dim": 116,
   "copied_from": "D:/isaac/runs/store_arena/n26/t_demo_hist_sym/model_2044.pt",
   "run_json": "store_arena_demohistsym/run.json"
+ },
+ {
+  "policy": "store_arena_escape_E1",
+  "file": "store_arena_escape_E1/model_2343.pt",
+  "sha256": "4cee145584338b4a752bc43208694dc78812b5e25269de1c08146e5d380f7eb2",
+  "bytes": 812661,
+  "iter": 2343,
+  "obs_dim": 116,
+  "copied_from": "D:/isaac/runs/store_arena/esc21/runs/t_esc_E1_s1/model_2343.pt",
+  "run_json": "store_arena_escape_E1/run.json"
  }
 ]

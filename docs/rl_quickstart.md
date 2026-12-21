@@ -60,6 +60,7 @@ ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_loca
 - `nav_rl:=rl_demohist`는 `store_arena_demohist`다(`follow_path_rl_demohist.yaml`).
 - `nav_rl:=rl_demohist2`는 `store_arena_demohist2`다(`follow_path_rl_demohist2.yaml`).
 - `nav_rl:=rl_demohistsym`은 `store_arena_demohistsym`이다(`follow_path_rl_demohistsym.yaml`).
+- `nav_rl:=rl_escape_E1`은 `store_arena_escape_E1`이다(`follow_path_rl_escape_E1.yaml`, 가지 `feat/isaac-escape`에만 있다).
 - `nav_rl:=rl_std`는 `store_arena_std`다(`follow_path_rl_std.yaml`). 시뮬 비교용이다: 미리 정한 기준(w 부호 바뀜)에 걸려 실물
   후보로는 올리지 않았다(작업 기록 17a절).
 - `store_arena_demohist`는 시연 조건 후보다: 시뮬에서만 확인했고 실물에서는 돌려 본 적 없다
@@ -70,6 +71,9 @@ ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_loca
   낮았다(성공 49.3 대 51.1 %, 작업 기록 15절).
 - `store_arena_demohistsym`은 t_demo_hist의 설정에 좌우 거울 증강(`--symmetry aug`)을 더해 300번 학습한 정책이다. Isaac에서
   부모(t_demo_hist)보다 성공이 demo1 +6.64 %p, aisle +10.13 %p 높고 w 부호 바뀜이 낮다. 시뮬에서만 확인했다.
+- `store_arena_escape_E1`은 `store_arena_demohistsym`을 갇힌 자세에서 출발하는 에피소드를 섞어 300번 이어 학습한 정책이다. Isaac의
+  처음 보는 갇힌 자세 781개에서 빠져나온 비율 84.5 %(부모 74.8 %), 접촉 21.3 %(부모 31.6 %)다. Gazebo와 실물에서는 돌려 보지
+  않았다(근거 `results/2026-12-21/isaac_escape/README.md`).
 - 로봇 한 대로 컨트롤러를 견주는 묶음은 `tools/nav_bench/run_bench.sh`다. RL 컨트롤러 설정은
   `sim/fleet_gz_sim/nav_overrides/follow_path_rl_acd3.yaml`을 `BENCH_OVERRIDES`로 준다.
 - 인자 설명: `sim/fleet_gz_sim/README.md`.
