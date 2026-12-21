@@ -56,7 +56,50 @@ def block_entries(spec) -> dict:
     if spec.speed_cap_obs:
         lo, hi = spec.speed_cap_range
         out["speed_cap"] = {"min": lo, "max": hi, "obs_scale": lim.v_max}
+    if spec.vision_obs:
+        out["vision"] = {
+            "dim": ts.VISION_DIM,
+            "names": list(ts.VISION_NAMES),
+            "kinds": list(ts.VISION_KINDS),
+            "dist_scale_m": ts.VISION_DIST_SCALE_M,
+            "max_age_s": ts.VISION_MAX_AGE_S,
+        }
     return out
+
+
+# obs_cases 의 비전 입력: 사례 차례대로 목표 있음, 목표 없음, 만료 (vision_cases.json 과 같은 키)
+VISION_CASE_KINDS = ("target", "none", "expired")
+
+
+def vision_case(rng, which: str) -> dict:
+    """obs_cases 한 사례의 붙잡은 목표 (has_target, kind, distance_m, bearing_rad, age_s)."""
+    if which == "none":
+        return {"has_target": False, "kind": None, "distance_m": 0.0, "bearing_rad": 0.0,
+                "age_s": 0.0}
+    age = (
+        float(rng.uniform(0.0, ts.VISION_MAX_AGE_S))
+        if which == "target"
+        else float(ts.VISION_MAX_AGE_S + rng.uniform(0.01, 0.5))
+    )
+    return {
+        "has_target": True,
+        "kind": ts.VISION_KINDS[int(rng.integers(0, len(ts.VISION_KINDS)))],
+        "distance_m": float(rng.uniform(0.1, 2.5)),
+        "bearing_rad": float(rng.uniform(-math.pi, math.pi)),
+        "age_s": age,
+    }
+
+
+def vision_tensor(v: dict) -> torch.Tensor:
+    """vision_case 를 V 블록 (1, 8) 로 (task_spec.vision_block)."""
+    kind = ts.VISION_KINDS.index(v["kind"]) if v["kind"] is not None else 0
+    return ts.vision_block(
+        torch.tensor([v["has_target"]]),
+        torch.tensor([kind]),
+        torch.tensor([v["distance_m"]], dtype=torch.float64),
+        torch.tensor([v["bearing_rad"]], dtype=torch.float64),
+        torch.tensor([v["age_s"]], dtype=torch.float64),
+    )
 
 
 def make_spec(source: dict, goal_rule: dict, spec=ts.SPEC) -> dict:
@@ -123,7 +166,7 @@ def enc(x: float):
 
 def obs_cases(rng, spec=ts.SPEC) -> list[dict]:
     """스캔 -> 레이 -> 관측. 선택 블록이 있으면 그 입력도 (직전 목표 m/s·rad/s, 이전 프레임 섹터
-    최신 먼저, 속도 상한 m/s)."""
+    최신 먼저, 속도 상한 m/s, 비전은 "vision" 에 붙잡은 목표: 사례 차례로 있음, 없음, 만료)."""
     cases = []
     layouts = [
         # Gazebo pode_sim: 빔 640 개 [-pi, pi], rplidar_link 가 pi 돌아감
@@ -133,7 +176,7 @@ def obs_cases(rng, spec=ts.SPEC) -> list[dict]:
         # 일부만 있고 어긋난 스캔: 빔이 없는 레이 존재
         (500, -2.5, 4.8 / 499, 0.1, 8.0, 0.3),
     ]
-    for n, amin, ainc, rmin, rmax, yaw in layouts:
+    for j_case, (n, amin, ainc, rmin, rmax, yaw) in enumerate(layouts):
         r = rng.uniform(0.0, 3.0, n)
         special = rng.choice(n, size=n // 8, replace=False)
         fill = [math.inf, -math.inf, math.nan, 0.0, 0.03, 13.0]
@@ -153,6 +196,9 @@ def obs_cases(rng, spec=ts.SPEC) -> list[dict]:
         if spec.speed_cap_obs:
             cap = float(rng.uniform(*spec.speed_cap_range))
             extra["speed_cap"], blocks["speed_cap"] = torch.tensor([cap]), cap
+        if spec.vision_obs:
+            seen = vision_case(rng, VISION_CASE_KINDS[j_case % len(VISION_CASE_KINDS)])
+            extra["vision"], blocks["vision"] = vision_tensor(seen), seen
         obs = ts.build_observation(
             torch.tensor(rays, dtype=torch.float32)[None],
             torch.tensor([gd]),
@@ -419,6 +465,11 @@ def inference_obs(rng, n: int, spec=ts.SPEC) -> np.ndarray:
         lo, hi = (c / ts.ACTION_LIMITS.v_max for c in spec.speed_cap_range)
         obs[:, i] = rng.uniform(lo, hi, n)
         i += 1
+    if spec.vision_obs:  # 절반은 목표 있음 (V 블록 규칙대로), 나머지는 0
+        for row in range(n):
+            which = "target" if row % 2 == 0 else "none"
+            obs[row, i : i + ts.VISION_DIM] = vision_tensor(vision_case(rng, which))[0].numpy()
+        i += ts.VISION_DIM
     assert i == dim
     obs[-4:] = rng.uniform(-3.0, 3.0, (4, dim))
     return obs

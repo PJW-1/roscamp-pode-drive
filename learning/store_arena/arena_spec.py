@@ -96,6 +96,12 @@ class ArenaSpec:
     mover_cross_prob: float = 0.0
     # 나오는 mover ("" = 모두, 쉼표 목록 예 "person" = 그것만): 난수 순서는 그대로 두고 나머지를 끔
     mover_kinds: str = ""
+    # 로봇에 맞춘 건넘 S+ (mover_spec.splus_*): 경로가 틈 옆 통로를 지나는 에피소드의 이 비율에서 사람이
+    # 틈에 서 있다가 로봇의 경로상 남은 거리가 U(0.4, 1.0) m 가 되면 U(0.05, 0.12) m/s 로 통로를 건넘
+    # (양보하지 않음). 0 이면 뽑지 않음
+    mover_splus_prob: float = 0.0
+    # 1: 평가 칸 x_cross, S+ 를 쓸 수 있는 경로만 고르고 모든 에피소드가 S+ (mover_splus_prob 1 필요)
+    mover_splus_only: int = 0
     # ---- 벽 스침: 0 이면 끔. 접촉력 임계값이 못 잡는 mm 단위 스침을 막는다 ----
     # 우리 로봇 몸체 (base_link 기준)
     footprint_x: tuple[float, float] = (-0.0745, 0.0387)
@@ -114,6 +120,12 @@ class ArenaSpec:
     block_m: float = 0.0
     w_block: float = 0.0
     block_v_mps: float = 0.02
+    # 사람 항 (계획 3-2 R2, social_reward.person_terms): 0 이면 끔. 시뮬 참값 클래스를 쓴다
+    # 사람 충돌 (충돌 순간 가장 가까운 것이 사람) 의 충돌 벌점을 w_collision 대신 이 값으로
+    w_person_collision: float = 0.0
+    # 사람 근접: 몸체-사람 간격이 person_near_m 미만이면 스텝당 w_person_near * (1 - 간격 / person_near_m)
+    person_near_m: float = 0.0
+    w_person_near: float = 0.0
     # 시작 노드가 벽/선반 면에서 corner_start_m 이내인 경로로 시작하는 에피소드 비율
     # 로봇은 경로 반대쪽(± corner_yaw_jitter rad)을 봄
     corner_start_prob: float = 0.25
