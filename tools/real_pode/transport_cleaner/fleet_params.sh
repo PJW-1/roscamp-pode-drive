@@ -132,8 +132,9 @@ make_params() {
     sv=${!sn:-}
     [ -n "$sv" ] || continue
     [[ $sv =~ $lo ]] || { echo "bad $sn: $sv (글자 ${lo})" >&2; return 2; }
-    grep -Eq "^$sk: *\"[^\"]*\"( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
-    sedargs+=(-e "s#^$sk: *\"[^\"]*\"( |\$)#$sk: \"$sv\"\\1#")  # 값에 #이 없다(위 글자 검사)
+    ov='("[^"]*"|[^"# ][^# ]*)'  # 원본 값은 따옴표가 있거나 없다(agent_memory_path: ~/.ros/...)
+    grep -Eq "^$sk: *$ov( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s,^$sk: *$ov( |\$),$sk: \"$sv\"\\2,")  # 값에 쉼표가 없다(위 글자 검사)
     PARAM_KEYS+=" $sk=\"$sv\""
   done
   if [ -n "$wn" ]; then
