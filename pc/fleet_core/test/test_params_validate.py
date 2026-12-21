@@ -91,6 +91,13 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_share_ahead_m",
                                   # ETA 프로필 이름(12-11): 없으면 rpp
                                   "eta_profile",
+                                  # 에이전트 복구(12-21): 없으면 끔
+                                  "agent_recovery", "agent_still_s", "agent_still_m",
+                                  "agent_timeout_s", "agent_call_cap", "agent_verify_s",
+                                  "agent_solved_m", "agent_max_tries", "agent_rest_s",
+                                  "agent_map_age_s", "agent_model", "agent_effort", "agent_fake",
+                                  "agent_sync", "agent_memory_path", "agent_run_id",
+                                  "agent_env_dir", "agent_rl_policy", "agent_relocalize",
                                   # 가장자리 틈(12-14): 없으면 0(coverage 기본 3 cm)
                                   "clean_edge_gap_m",
                                   # 가장자리 다리 끝점 안쪽으로(12-17): 없으면 0(끔)

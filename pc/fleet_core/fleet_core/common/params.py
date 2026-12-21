@@ -13,6 +13,11 @@ COMM_LOSS_POLICIES = ("stop", "base_end")
 CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # clean_avoid가 켜져 있어야 하는 앞 막힘 검사 스위치(12-17)
 CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_hold", "clean_avoid_sweep")
+# 에이전트 복구(agent_recovery, 기본 끔)의 키. 모두 yaml에 없어도 된다
+AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_call_cap",
+              "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s",
+              "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path",
+              "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
@@ -37,7 +42,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        *CLEAN_AVOID_MORE, "clean_private_leave", "clean_private_goal_m",
                        "clean_share", "clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m",
                        "clean_edge_gap_m", "clean_edge_end_in_m",
-                       "eta_profile"})
+                       "eta_profile", *AGENT_KEYS})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
@@ -313,6 +318,28 @@ class FleetParams:
     clean_private_goal_m: float = 0.0
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE
+    # ---- 에이전트 복구(agent_watch.py, fleet_core/agent_recovery/). 기본 끔 ----
+    # 켜면 막힌 운반 로봇(제자리 agent_still_s, 길 찾기 실패, 같은 실패 2번)을 LLM 에이전트가 맡아 도구 하나를 고르고,
+    # 관제가 검사해 명령을 낸 뒤 풀렸는지 본다. 맡은 동안 룰 복구는 그 로봇에 손대지 않는다. 끄면 지금과 같다
+    agent_recovery: bool = False
+    agent_still_s: float = 3.0  # 이만큼 제자리면 부른다(정상으로 서 있는 때는 뺀다)
+    agent_still_m: float = 0.03  # 이만큼 움직이면(또는 0.15 rad 돌면) 제자리가 아니다
+    agent_timeout_s: float = 5.0  # 판단 하나의 시한. 넘으면 룰 복구가 이어받는다
+    agent_call_cap: int = 20  # 판(관제 한 번 띄움)마다 모델 요청 상한
+    agent_verify_s: float = 12.0  # 행동 뒤 풀렸는지 보는 시간
+    agent_solved_m: float = 0.25  # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것
+    agent_max_tries: int = 3  # 한 막힘에 행동을 이만큼 해 보고도 못 풀면 룰 복구로 넘긴다
+    agent_rest_s: float = 20.0  # 넘긴 로봇은 이만큼 다시 맡지 않는다
+    agent_map_age_s: float = 3.0  # 비용 지도가 이보다 오래되면 여유 계산에 쓰지 않는다
+    agent_model: str = "claude-opus-5-5"
+    agent_effort: str = "low"
+    agent_fake: bool = False  # 켜면 키가 있어도 가짜 응답(시험). 키가 없으면 늘 가짜
+    agent_sync: bool = False  # 머리 없는 세계 전용: 판단을 틱 안에서 끝내고 걸린 벽시계 시간만큼 세계 시간 뒤 따른다
+    agent_memory_path: str = ""  # 기억 JSONL. 빈 글이면 판 안에서만 기억한다
+    agent_run_id: str = ""  # 기억에 적는 판 이름. 빈 글이면 띄운 시각
+    agent_env_dir: str = ""  # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
+    agent_rl_policy: str = ""  # RL 탈출 정책. 자리만 있다(빈 글이면 "쓸 수 없음")
+    agent_relocalize: bool = True  # 위치 다시 잡기(AMCL nomotion update) 도구를 쓸 수 있다
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):

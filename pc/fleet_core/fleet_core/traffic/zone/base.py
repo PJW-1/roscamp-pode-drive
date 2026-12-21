@@ -107,6 +107,16 @@ class ZoneBase:
         m = self._robots.get(robot)
         return m is not None and m.available
 
+    # ---- agent_recovery(agent_watch.AgentWatch)가 덮는 자리. 없거나 끄면 맡은 로봇이 없다 ----
+    def _agent_holds(self, m) -> bool:
+        return False
+
+    def _agent_quiet(self, m) -> bool:
+        return False
+
+    def _agent_tick(self, now: float) -> None:
+        return None
+
     def take_output(self) -> list:
         out, self._out = self._out, []
         return out

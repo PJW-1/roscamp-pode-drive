@@ -25,6 +25,8 @@ from .yard_retreat import yard_retreat
 # ---- 막힌 상태와 시작 시각 기록 ----
 class Blocked:
     def _watch_blocked(self, m, now: float) -> None:
+        if self._agent_holds(m):
+            return  # agent_recovery가 맡은 로봇: 막힘 처리는 에이전트가 한다
         self._dock_exit_watch(m, now)
         ep = m.watch.blocked
         self._note_self_recovery(m, now)

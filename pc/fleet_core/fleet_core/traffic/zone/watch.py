@@ -86,7 +86,7 @@ class Watch:
         # LOCALIZING 로봇의 자세는 묵은 값이라 뺀다
         def roams(m) -> bool:
             return (m.available and m.goal is not None and m.goal.kind == MOVE
-                    and m.result_lost_at is None
+                    and m.result_lost_at is None and not self._agent_holds(m)
                     and self._mode(m) == NAV_GOAL and not self._localizing(m))
 
         moving = [m for m in self._robots.values() if roams(m)]
@@ -152,7 +152,7 @@ class Watch:
     def _to_parking(self, m, level: str, code: str, why: str, clear_of=None) -> bool:
         # step을 거치지 않는 길이라 LOCALIZING 로봇과 청소 로봇에는 보내지 않는다
         if (m.goal is not None or m.mode_wait or m.manual_hold or self._localizing(m)
-                or m.name in self._cleaners):
+                or m.name in self._cleaners or self._agent_holds(m)):
             return False
         waited = self.grants.waiting().get(m.name)
         reserved = self._reserved(m)

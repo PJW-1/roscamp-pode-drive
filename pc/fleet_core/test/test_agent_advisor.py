@@ -1,27 +1,29 @@
 """에이전트 복구 LLM 판단(advisor) · MCP 도구 서버 · 지시문. strands/mcp가 없는 CI에서는 건너뛴다."""
 import asyncio
+import importlib.util
 import os
 import threading
 import time
 
 import pytest
+from fleet_core.agent_recovery import contract as c
 
-pytest.importorskip("strands")
-pytest.importorskip("mcp")
-
-from fleet_core.agent_recovery import contract as c  # noqa: E402
-from fleet_core.agent_recovery import prompts  # noqa: E402
-from fleet_core.agent_recovery.advisor import (  # noqa: E402
-    PRICES,
-    Advisor,
-    AdvisorConfig,
-    FakeModel,
-    Ledger,
-    cost_usd,
-    load_env,
-    make_anthropic_model,
-)
-from fleet_core.agent_recovery.mcp_tools import build_server  # noqa: E402
+# 모듈 단위 importorskip은 launch_testing 플러그인 아래에서 시험 폴더 전체를 건너뛰게 한다. 표시로만 건너뛴다
+HAVE_LLM = all(importlib.util.find_spec(name) for name in ("strands", "mcp"))
+pytestmark = pytest.mark.skipif(not HAVE_LLM, reason="strands · mcp are not installed")
+if HAVE_LLM:
+    from fleet_core.agent_recovery import prompts
+    from fleet_core.agent_recovery.advisor import (
+        PRICES,
+        Advisor,
+        AdvisorConfig,
+        FakeModel,
+        Ledger,
+        cost_usd,
+        load_env,
+        make_anthropic_model,
+    )
+    from fleet_core.agent_recovery.mcp_tools import build_server
 
 
 class RecordingGateway:
@@ -249,14 +251,16 @@ def test_gateway_exception_is_an_error_handoff(make_advisor):
     assert adv.ledger.to_dict()["errors"] == 1
 
 
-class BrokenModel(FakeModel):
-    async def stream(self, messages, tool_specs=None, system_prompt=None, **kwargs):
-        raise RuntimeError("model down")
-        yield
+def broken_model():
+    class BrokenModel(FakeModel):
+        async def stream(self, messages, tool_specs=None, system_prompt=None, **kwargs):
+            raise RuntimeError("model down")
+            yield
+    return BrokenModel()
 
 
 def test_model_exception_is_an_error_handoff(make_advisor):
-    adv, gw = make_advisor(model=BrokenModel())
+    adv, gw = make_advisor(model=broken_model())
     d = adv.decide(snap())
     assert d.handoff == c.ERROR and "model down" in d.note and gw.calls == []
 

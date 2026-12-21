@@ -1,0 +1,266 @@
+# ---- 판단 하나 동안 얼려 둔 모습(Frame), 에이전트에 보낼 상태(snapshot), 도구 검사 창구(FrozenGateway) ----
+# 도구는 에이전트 쪽 스레드에서 불린다. 그래서 관제의 살아 있는 상태를 읽지 않고, 판단을 시작할 때 얼린 Frame만 본다.
+# 검사를 통과한 행동은 chosen에 하나만 담고, 실제 명령은 관제 틱이 낸다(움직임은 모두 관제를 거친다).
+from __future__ import annotations
+
+import math
+import threading
+from dataclasses import dataclass, field
+
+from fleet_core.fleet_map.keepout import in_keepout
+from fleet_core.fleet_map.model import SHARED
+
+from .contract import (
+    ACCEPTED,
+    BACK_UP,
+    BACK_UP_MAX_M,
+    BACK_UP_MIN_M,
+    MAKE_WAY,
+    MOVE_TO,
+    MOVE_TO_MAX_M,
+    REJECTED,
+    RELOCALIZE,
+    RL_ESCAPE,
+    UNAVAILABLE,
+    WAIT,
+    WAIT_MAX_S,
+    WAIT_MIN_S,
+    Action,
+    ActionResult,
+)
+from .geometry import Scene, clearance, free_points, keepout_exit
+
+INSIDE_TOL_M = 0.01  # 쥔 구역 밖 허용(머리 없는 세계의 불변식과 같다)
+SAMPLE_M = 0.02
+BACK_MARGIN_M = 0.01  # 후진 거리에 더해 비어 있어야 할 여유
+MAKE_WAY_REACH_M = 1.2  # 이 안의 로봇만 비키게 한다
+PATH_AHEAD = 6  # 다른 로봇 길에서 보낼 점 수
+
+
+@dataclass(frozen=True)
+class Other:
+    name: str
+    x: float
+    y: float
+    state: str  # 로봇이 보고한 주행 상태
+    phase: str  # 관제 단계
+    goal: str  # 관제 goal 종류("" = 없음)
+    fault: str
+    held_by_agent: bool
+    path: tuple = ()
+    body_m: float = 0.085
+
+
+@dataclass(frozen=True)
+class Frame:
+    robot: str
+    role: str  # transport | cleaner
+    pose: tuple  # (x, y, yaw)
+    zone: str
+    held: tuple  # 이 로봇이 쥔 구역
+    site: object
+    scene: Scene
+    others: tuple  # Other
+    trigger: str
+    still_s: float = 0.0
+    failure: str = ""
+    same_failures: int = 0
+    goal: dict | None = None
+    blocker: dict | None = None  # 로봇이 보고한 장애물 점 {x, y, kind}
+    carrying: tuple = ()
+    tried: tuple = ()
+    pose_spread_m: float | None = None
+    rl_policy: str = ""
+    relocalize: bool = True
+
+    @property
+    def xy(self) -> tuple:
+        return self.pose[:2]
+
+
+# ---- 에이전트에 보낼 상태 ----
+def snapshot(f: Frame) -> dict:
+    x, y, yaw = f.pose
+    clear = clearance(f.scene, f.pose)
+    inside = in_keepout(f.site, x, y)
+    snap = {
+        "robot": f.robot, "role": f.role, "trigger": f.trigger, "still_s": round(f.still_s, 1),
+        "failure": f.failure, "same_failures": f.same_failures,
+        "pose": {"x": round(x, 3), "y": round(y, 3), "yaw_deg": round(math.degrees(yaw), 1)},
+        "zone": f.zone, "goal": f.goal, "clearance_m": clear, "blockers": blockers(f),
+        "in_keepout": inside, "keepout_exit": keepout_exit(f.scene, f.pose) if inside else None,
+        "free_points": free_points(f.scene, f.pose),
+        "pose_doubt": pose_doubt(f), "pose_spread_m": f.pose_spread_m,
+        "others": [{"robot": o.name, "x": round(o.x, 3), "y": round(o.y, 3), "state": o.state,
+                    "phase": o.phase, "fault": o.fault, "path_ahead": [list(p) for p in o.path]}
+                   for o in f.others],
+        "carrying": list(f.carrying), "tried": [dict(t) for t in f.tried],
+        "camera": None,  # 관제에는 카메라 영상이 오지 않는다
+    }
+    return snap
+
+
+def blockers(f: Frame) -> list:
+    out, (x, y, yaw) = [], f.pose
+    if f.blocker is not None:
+        bx, by = f.blocker["x"], f.blocker["y"]
+        near = min(f.others, key=lambda o: math.dist((o.x, o.y), (bx, by)), default=None)
+        if near is not None and math.dist((near.x, near.y), (bx, by)) <= near.body_m + 0.1:
+            out.append({"kind": "robot", "robot": near.name, "x": round(near.x, 3),
+                        "y": round(near.y, 3), "dist_m": round(math.dist((x, y), (near.x, near.y)), 3)})
+        else:
+            out.append({"kind": f.blocker.get("kind") or "unknown", "x": round(bx, 3), "y": round(by, 3),
+                        "dist_m": round(math.dist((x, y), (bx, by)), 3)})
+    if in_keepout(f.site, x, y):
+        out.append({"kind": "keepout", "x": round(x, 3), "y": round(y, 3), "dist_m": 0.0})
+    for o in f.others:
+        gap = math.dist((x, y), (o.x, o.y))
+        ahead = (o.x - x) * math.cos(yaw) + (o.y - y) * math.sin(yaw)
+        if gap <= 0.5 and ahead > 0 and not any(b.get("robot") == o.name for b in out):
+            out.append({"kind": "robot", "robot": o.name, "x": round(o.x, 3), "y": round(o.y, 3),
+                        "dist_m": round(gap, 3)})
+    return out
+
+
+def pose_doubt(f: Frame) -> bool:
+    """보고 자세의 몸이 진열대나 경기장 밖에 걸치면(지도가 맞다면 그럴 수 없다) 자세를 의심한다."""
+    return not f.scene.fits(f.pose[:2], margin=-0.01)
+
+
+# ---- 도구 검사 창구 ----
+@dataclass
+class FrozenGateway:
+    frame: Frame
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+    _open: bool = True
+    chosen: Action | None = None
+    calls: list = field(default_factory=list)  # (도구, 값, 결과)
+
+    def close(self) -> None:
+        with self._lock:
+            self._open = False
+
+    def _answer(self, tool: str, args: dict, result: ActionResult) -> ActionResult:
+        with self._lock:
+            if not self._open:
+                result = ActionResult(REJECTED, "this decision is closed")
+            elif result.ok and self.chosen is not None:
+                result = ActionResult(REJECTED, "an action was already accepted for this decision")
+            elif result.ok:
+                self.chosen = Action(tool, dict(args))
+            self.calls.append((tool, dict(args), result.status))
+        return result
+
+    def _mine(self, robot: str) -> ActionResult | None:
+        if robot != self.frame.robot:
+            return ActionResult(REJECTED, f"only {self.frame.robot} may be moved in this decision")
+        return None
+
+    # ---- 후진: 온 쪽으로 곧게, retreat 속도로 ----
+    def back_up(self, robot: str, distance_m: float) -> ActionResult:
+        args = {"distance_m": distance_m}
+        bad = self._mine(robot) or _check_back(self.frame, distance_m)
+        return self._answer(BACK_UP, args, bad or ActionResult(ACCEPTED, f"backs {distance_m:.2f} m"))
+
+    def move_to(self, robot: str, x: float, y: float) -> ActionResult:
+        args = {"x": x, "y": y}
+        bad = self._mine(robot) or _check_move(self.frame, x, y)
+        return self._answer(MOVE_TO, args, bad or ActionResult(ACCEPTED, f"goes to ({x:.2f}, {y:.2f})"))
+
+    def wait(self, robot: str, seconds: float) -> ActionResult:
+        args = {"seconds": seconds}
+        bad = self._mine(robot)
+        if bad is None and not (WAIT_MIN_S <= seconds <= WAIT_MAX_S):
+            bad = ActionResult(REJECTED, f"seconds must be {WAIT_MIN_S:g} to {WAIT_MAX_S:g}")
+        return self._answer(WAIT, args, bad or ActionResult(ACCEPTED, f"waits {seconds:.0f} s"))
+
+    def make_way(self, robot: str, other: str) -> ActionResult:
+        args = {"other_robot": other}
+        bad = self._mine(robot) or _check_make_way(self.frame, other)
+        return self._answer(MAKE_WAY, args, bad or ActionResult(ACCEPTED, f"asks {other} to go aside"))
+
+    def relocalize(self, robot: str) -> ActionResult:
+        bad = self._mine(robot)
+        if bad is None and not self.frame.relocalize:
+            bad = ActionResult(UNAVAILABLE, "relocalization is not wired for this robot")
+        return self._answer(RELOCALIZE, {}, bad or ActionResult(ACCEPTED, "asks AMCL to update in place"))
+
+    def rl_escape(self, robot: str) -> ActionResult:
+        bad = self._mine(robot)
+        if bad is None:
+            # 자리만 만들어 둔다: 정책이 들어와도 관제 쪽 실행은 아직 없다
+            why = "no RL escape policy is installed" if not self.frame.rl_policy else \
+                "the RL escape policy is not wired to the fleet yet"
+            bad = ActionResult(UNAVAILABLE, why)
+        return self._answer(RL_ESCAPE, {}, bad)
+
+
+def back_point(pose, distance_m: float) -> tuple:
+    x, y, yaw = pose
+    return (x - distance_m * math.cos(yaw), y - distance_m * math.sin(yaw))
+
+
+def inside_held(site, held, a, b) -> bool:
+    if not held:
+        return False
+    n = max(1, int(math.ceil(math.dist(a, b) / SAMPLE_M)))
+    for k in range(n + 1):
+        px, py = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
+        if min(site.distance_to_zone(px, py, z) for z in held) > INSIDE_TOL_M:
+            return False
+    return True
+
+
+def _check_back(f: Frame, d: float) -> ActionResult | None:
+    if not (BACK_UP_MIN_M <= d <= BACK_UP_MAX_M):
+        return ActionResult(REJECTED, f"distance_m must be {BACK_UP_MIN_M:g} to {BACK_UP_MAX_M:g}")
+    room = clearance(f.scene, f.pose)["back"]
+    if room < d + BACK_MARGIN_M:
+        return ActionResult(REJECTED, f"only {room:.2f} m is free behind")
+    if not inside_held(f.site, f.held, f.xy, back_point(f.pose, d)):
+        return ActionResult(REJECTED, f"backing {d:.2f} m leaves the zones it holds {list(f.held)}")
+    return None
+
+
+def move_mode(f: Frame, x: float, y: float) -> str:
+    """nav_goal은 넓은 구역(SHARED)을 쥐었을 때만. 아니면 곧은 follow_path."""
+    zone = f.site.zone_at(x, y)
+    if zone is not None and zone in f.held and f.site.zones[zone].kind == SHARED:
+        return "nav_goal"
+    return "follow_path"
+
+
+def _check_move(f: Frame, x: float, y: float) -> ActionResult | None:
+    gap = math.dist(f.xy, (x, y))
+    if not (math.isfinite(x) and math.isfinite(y)) or gap > MOVE_TO_MAX_M:
+        return ActionResult(REJECTED, f"the point must be within {MOVE_TO_MAX_M:g} m (it is {gap:.2f} m)")
+    if gap < 0.03:
+        return ActionResult(REJECTED, "the point is where the robot already stands")
+    if in_keepout(f.site, x, y):
+        return ActionResult(REJECTED, "the point is inside a keepout zone")
+    if not f.scene.fits((x, y)):
+        return ActionResult(REJECTED, "the robot body does not fit at that point")
+    if move_mode(f, x, y) == "follow_path":
+        if not inside_held(f.site, f.held, f.xy, (x, y)):
+            return ActionResult(REJECTED, f"the straight line leaves the zones it holds {list(f.held)}")
+        heading = math.atan2(y - f.pose[1], x - f.pose[0])
+        if f.scene.ray(f.pose[0], f.pose[1], heading) + 0.005 < gap - f.scene.body_m:
+            return ActionResult(REJECTED, "something blocks the straight line to that point")
+    return None
+
+
+def _check_make_way(f: Frame, other: str) -> ActionResult | None:
+    o = next((o for o in f.others if o.name == other), None)
+    if o is None:
+        return ActionResult(REJECTED, f"{other} is not a robot on the floor")
+    if math.dist(f.xy, (o.x, o.y)) > MAKE_WAY_REACH_M:
+        return ActionResult(REJECTED, f"{other} is farther than {MAKE_WAY_REACH_M:g} m")
+    if o.fault:
+        return ActionResult(REJECTED, f"{other} cannot move ({o.fault})")
+    if o.held_by_agent:
+        return ActionResult(REJECTED, f"{other} is in its own recovery")
+    if o.goal:
+        return ActionResult(REJECTED, f"{other} is on its way ({o.goal}); wait instead")
+    if o.phase in ("DOCKING", "AT_STATION", "CLEANING"):
+        return ActionResult(REJECTED, f"{other} is working ({o.phase})")
+    return None

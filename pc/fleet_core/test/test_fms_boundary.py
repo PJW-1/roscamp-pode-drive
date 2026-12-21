@@ -34,6 +34,8 @@ TRAFFIC_VOCABULARY = {
     "BLOCKED_AT", "CLEAR", "CheckClearCmd", "NO_ANSWER",
     # 합류 감속(기본 끔): 구역을 기다릴 로봇의 속도 상한
     "PaceCmd",
+    # 에이전트 복구(기본 끔): 로봇 AMCL에 제자리 갱신을 청한다
+    "RelocalizeCmd",
 }
 
 
