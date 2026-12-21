@@ -81,7 +81,8 @@ class TrackNode(Node):
         rate_hz = float(param("rate_hz", 10.0))
         self.tracker = T.Tracker(self.params)
         self.pending = []           # TF를 기다리는 프레임 [(스캔 시각, 틀, 검출, 받은 때)]
-        self.newest = None          # 쓴 프레임 가운데 가장 늦은 스캔 시각(s)
+        self.newest = None          # 쓴 프레임 가운데 가장 늦은 스캔 시각(s, 로봇 시계)
+        self.newest_at = None       # 그 프레임을 받은 때(단조 시계)
         self.received = None        # 마지막 검출 메시지를 받은 때(단조 시계)
         self.lost = False           # 마지막 메시지가 camera_lost · scan_lost였나
         self.counts = {"frames": 0, "no_tf": 0, "old": 0}
@@ -132,7 +133,7 @@ class TrackNode(Node):
                 items = [(kind, *self._moved(pose, x, y)) for kind, x, y in items]
             self.pending.pop(0)
             self.tracker.update(stamp, items)
-            self.newest = stamp
+            self.newest, self.newest_at = stamp, at
             self.counts["frames"] += 1
 
     @staticmethod
@@ -140,9 +141,18 @@ class TrackNode(Node):
         e = T.moved([{"x": x, "y": y, "x2": 0.0, "y2": 0.0, "vx": 0.0, "vy": 0.0}], *pose)[0]
         return e["x"], e["y"]
 
+    def now(self):
+        """스캔 시계(로봇 시계)로 본 지금: 마지막 프레임의 스캔 시각 + 그 프레임을 받은 뒤 지난 시간.
+
+        이 PC와 로봇 시계가 어긋나도(chrony 없음) 나이가 틀리지 않게 받은 때로 센다. 스캔에서 받기까지의
+        늦음은 나이에 들어가지 않는다."""
+        if self.newest is None:
+            return seconds(self.get_clock().now().to_msg())
+        return self.newest + (time.monotonic() - self.newest_at)
+
     def snapshot(self):
         self._drain()
-        entries = self.tracker.snapshot(seconds(self.get_clock().now().to_msg()))
+        entries = self.tracker.snapshot(self.now())
         pose = self._pose(self.map_frame, self.odom_frame)
         alive = (self.received is not None and not self.lost
                  and time.monotonic() - self.received <= self.params.max_age_s)

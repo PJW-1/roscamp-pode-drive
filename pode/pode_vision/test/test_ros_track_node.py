@@ -168,3 +168,17 @@ def test_publishes_json_on_vision_tracks():
         n.destroy_node()
         peer.destroy_node()
         ctx.try_shutdown()
+
+
+@pytest.mark.parametrize("offset", [-100.0, 100.0])
+def test_robot_clock_offset_does_not_age_tracks(node, offset):
+    t0 = now_s(node) + offset   # 로봇 시계가 이 PC와 100 s 어긋남(chrony 없음)
+    node.tf.set_transform(transform("odom", "base_footprint", t0 - 1.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("odom", "base_footprint", t0 + 3.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("map", "odom", t0, 0.0, 0.0), "t")
+    for k in range(8):
+        node.on_detections(detections(t0 + 0.1 * k, t0 + 0.1 * k, [("person", 1.0, 0.0)]))
+    out = node.snapshot()
+    (e,) = out["tracks"]
+    assert out["valid"] and e["valid"] and 0.0 <= e["age_s"] < 0.2
+    assert out["stamp"] == pytest.approx(t0 + 0.7)

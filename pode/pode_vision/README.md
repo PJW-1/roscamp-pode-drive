@@ -162,7 +162,7 @@ ros2 run pode_vision track_node --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_sta
              "x2": 2.07, "y2": 0.47, "valid": true, "age_s": 0.08, "samples": 17}]}
 ```
 
-- `stamp`: 추적에 넣은 가장 늦은 스캔 시각(s). 아직 없으면 `null`.
+- `stamp`: 추적에 넣은 가장 늦은 스캔 시각(s, 로봇 시계). 아직 없으면 `null`. PC와 로봇 시계가 맞는다는 보장이 없으므로(chrony 없음) 받는 쪽 시계와 빼지 않습니다. `age_s`도 같은 까닭으로 "마지막 프레임의 스캔 시각 + 그 프레임을 받은 뒤 지난 시간"을 지금으로 보고 셉니다(스캔에서 받기까지의 늦음은 들어가지 않음).
 - `frame`: `map`. 최신 map←odom TF가 없으면 `odom`이고 그때 `valid`는 `false`.
 - 위 `valid`: map TF가 있고, 마지막 검출 메시지가 `max_age_s`(0.5 s) 안에 왔고, 그것이 `camera_lost` · `scan_lost`가 아님. 이것이 `false`면 추적마다의 `valid`도 모두 `false`.
 - 추적마다: `id`(같은 물체는 같은 번호), `kind`(검출 `class_id`: `person` · `robot` · `object` · `unknown`), `x` · `y`(마지막 측정 시각의 추정 자리, m), `vx` · `vy` · `speed`(m/s, 로봇이 움직인 만큼은 빠짐), `x2` · `y2`(지금부터 2 s 뒤 등속 자리 = 자리 + 속도 × (2 + `age_s`)), `valid`(측정 5개 이상 · 0.3 s 이상 이어짐 · 마지막 측정이 0.5 s 안), `age_s`(마지막 측정에서 지난 시간), `samples`(받은 측정 수).
