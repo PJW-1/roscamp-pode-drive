@@ -1,6 +1,7 @@
 """막힘 시작 표, 빠져나오기 보상, 규칙 후진 테스트 (시뮬 없이)."""
 
 import dataclasses
+import importlib.util
 import math
 import os
 import sys
@@ -30,6 +31,16 @@ def built():
     routes = R.build_routes(SPEC, site, static)
     kmap = SS.keepout_map(site)
     return site, static, routes, kmap, SS.build_table(SPEC, site, static, routes, kmap)
+
+
+def test_the_module_loads_on_the_older_fleet_core_of_the_d12_copies(monkeypatch):
+    """4단계 고정 사본의 fleet_core (ec42f744) 에는 MASK_CELL_M 이 없다. 막힘 시작을 안 써도 env 가 이 모듈을 부른다."""
+    monkeypatch.delattr(ko, "MASK_CELL_M", raising=False)
+    spec = importlib.util.spec_from_file_location("stuck_spec_old_core", SS.__file__)
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    assert module.MASK_M == SS.MASK_M == 0.01
 
 
 def test_keepout_map_matches_the_real_mask(built):

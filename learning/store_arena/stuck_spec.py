@@ -20,7 +20,8 @@ import arena_spec as arena  # sys.path 에 fleet_core 를 넣음
 from fleet_core.fleet_map import keepout as ko  # noqa: E402
 
 KINDS = ("shelf", "box", "keepout")
-MASK_M = ko.MASK_CELL_M  # 0.01 m, 원점 (0, 0): 실물 마스크와 같은 칸
+# 실물 마스크와 같은 칸 [m], 원점 (0, 0). d12 고정 사본의 옛 fleet_core 에는 이름이 없고 값은 같다
+MASK_M = getattr(ko, "MASK_CELL_M", 0.01)
 FAR_RECT = (-10.0, -10.0, -9.9, -9.9)  # 안 쓰는 상자 슬롯
 
 
