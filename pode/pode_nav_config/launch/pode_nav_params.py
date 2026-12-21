@@ -151,6 +151,30 @@ def with_rpp_center(data: dict) -> dict:
     return data
 
 
+# ---- 관제 에이전트의 곧은 이동(agent_guard): 고정 경로 충돌 검사가 꺼져 있어도 이 controller는 본다 ----
+GUARDED = "FollowPathGuarded"
+GUARDED_TOP_MPS = 0.12  # 앞보기 시간(1.0 s)을 이 속도로 정했다
+GUARDED_KEYS = {
+    "use_collision_detection": True,
+    "max_allowed_time_to_collision_up_to_carrot": 1.0,
+    "rotate_to_heading_min_angle": 0.15,  # 관제는 "제자리에서 돌고 곧게 간다"로 검사한다
+}
+
+
+def with_agent_guard(data: dict) -> dict:
+    """다 만들어진 FollowPath 블록을 본떠 FollowPathGuarded를 controller 목록 끝에 더한다.
+    다른 controller는 그대로다. rpp_center의 CenterShim은 안쪽 RPP의 충돌 예외를 그대로 올린다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    block = {**copy.deepcopy(controllers[FOLLOW_PATH]), **GUARDED_KEYS}
+    if RPP_PLUGIN not in (block["plugin"], block.get("center_inner_controller")):
+        raise ValueError(f"agent_guard:=true needs {FOLLOW_PATH} to be {RPP_PLUGIN},"
+                         f" got {block['plugin']}")
+    block["desired_linear_vel"] = min(float(block["desired_linear_vel"]), GUARDED_TOP_MPS)
+    controllers[GUARDED] = block
+    controllers["controller_plugins"] = [*controllers["controller_plugins"], GUARDED]
+    return data
+
+
 # ---- 통로 먼저(aisle_first): 전역 장애물 층을 끈 채 시작하고 pode_aisle_first 노드가 켜고 끈다 ----
 AISLE_FIRST_COSTMAP = "global_costmap"
 
