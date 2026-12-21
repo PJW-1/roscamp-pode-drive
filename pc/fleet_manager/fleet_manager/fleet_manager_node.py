@@ -26,6 +26,7 @@ from fleet_core.common.commands import (
     MoveCmd,
     MoveOrderCmd,
     PaceCmd,
+    RelocalizeCmd,
     ReportOrderCmd,
     ReportTripCmd,
     RetreatCmd,
@@ -77,6 +78,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.utilities import remove_ros_args
 from std_msgs.msg import Header
+from std_srvs.srv import Empty
 
 from fleet_manager import adapters
 from fleet_manager.admin import (
@@ -273,6 +275,9 @@ class FleetManagerNode(Node):
                           callback_group=self._core_group)
 
     def destroy_node(self) -> None:
+        close_agent = getattr(self.core.traffic, "close_agent", None)
+        if close_agent is not None:
+            close_agent()  # agent_recovery 판단 일꾼(스레드)을 닫는다. 끄면 할 일 없음
         if self._record_file:
             self._record_file.close()
         super().destroy_node()
@@ -306,6 +311,7 @@ class FleetManagerNode(Node):
         self._dock = {}
         self._retreat = {}
         self._check_clear = {}
+        self._relocalize = {}
         for robot in robots:
             self.create_subscription(
                 RobotState, name("robot_state", pode=robot),
@@ -323,8 +329,15 @@ class FleetManagerNode(Node):
                                                 callback_group=inbox)
             self._check_clear[robot] = self.create_client(
                 CheckClear, name("check_clear", pode=robot), callback_group=inbox)
-            # clean_avoid: 청소 로봇의 Nav2 전역 비용 지도(map 틀, transient local로 내보냄)
-            if self.core.params.clean_avoid and robot in self._cleaners:
+            # agent_recovery(기본 끔): 위치 다시 잡기는 로봇 AMCL의 Nav2 표준 서비스를 부른다(contract 1.11)
+            params = self.core.params
+            if params.agent_recovery and params.agent_relocalize:
+                self._relocalize[robot] = self.create_client(
+                    Empty, name("request_nomotion_update", pode=robot), callback_group=inbox)
+            # clean_avoid: 청소 로봇의 Nav2 전역 비용 지도(map 틀, transient local로 내보냄).
+            # agent_recovery를 켜면 운반 로봇 것도 받아 에이전트 상태의 여유 · 빈 점 계산에 쓴다
+            if ((self.core.params.clean_avoid and robot in self._cleaners)
+                    or (params.agent_recovery and robot not in self._cleaners)):
                 topic = self.core.params.clean_avoid_costmap_topic.format(robot=robot)
                 qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                                  durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -1400,6 +1413,8 @@ class FleetManagerNode(Node):
                 # 로봇에 속도 상한을 보내는 인터페이스가 아직 없다. 켜도 로봇은 제 속도로 간다
                 self.get_logger().warning("merge_slowdown has no robot interface yet: the speed "
                                           "limit is not sent", once=True)
+            case RelocalizeCmd():
+                self._ask_relocalize(command)
             case CancelCmd():
                 if not self._drop_held_arm_goal(command):
                     self._goals.cancel((command.robot, command.goal_id), now)
@@ -1585,6 +1600,19 @@ class FleetManagerNode(Node):
             self.core.on_clear_check(command.robot, command.check_id, NO_ANSWER)
             return
         future.add_done_callback(partial(self._post, self._clear_answered, command))
+
+    # ---- agent_recovery 위치 다시 잡기: AMCL에 제자리 갱신을 updates번 청한다(답을 기다리지 않음) ----
+    def _ask_relocalize(self, command) -> None:
+        client = self._relocalize.get(command.robot)
+        if client is None or not client.service_is_ready():
+            self.get_logger().warning(f"relocalize on {command.robot}: the AMCL service is not up")
+            return
+        for _ in range(max(1, command.updates)):
+            try:
+                client.call_async(Empty.Request())
+            except Exception as exc:
+                self.get_logger().warning(f"relocalize on {command.robot} was not sent: {exc}")
+                return
 
     def _clear_answered(self, command, future) -> None:
         try:

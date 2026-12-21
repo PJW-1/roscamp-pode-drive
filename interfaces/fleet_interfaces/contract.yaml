@@ -4,9 +4,11 @@
 #   fake 모드 검사(scripts/check_interfaces.py --mode fake)는 건너뛰고 real 모드는 검사한다.
 # SubmitOrder.srv(0.6 파일)는 쓰지 않는다. SubmitTrip으로 대신한다.
 
-version: "1.10"   # 따옴표 필수: 없으면 YAML이 수 1.1로 읽어 1.1판과 같아짐
+version: "1.11"   # 따옴표 필수: 없으면 YAML이 수 1.1로 읽어 1.1판과 같아짐
 
 # ---- 변경 이력 (IR-02: 바꾼 구역) ----
+# 1.11 (2026-12-21): 로봇 ↔ fleet — /{pode}/request_nomotion_update(std_srvs/Empty, Nav2 AMCL 표준 서비스, real_only).
+#   fleet의 agent_recovery(기본 끔)가 "위치 다시 잡기"에 부름. fleet_interfaces 형 변경 없음 — 다시 빌드 필요 없음
 # 1.10 (2026-12-15): 새 구역 안전(estop 노드, 7회차 비상정지 B안 ES-01) — 토픽 /safety/estop(새 msg EStop, LATCHED,
 #   source ADMIN · TABLET · BOOT), 서비스 /safety/release(새 srv EStopRelease: 해제를 그 정지의 stamp에 묶음) · /safety/set_lock(SetLock,
 #   비상정지 중 락은 fleet을 거치지 않음). 셋 다 not_in_fake(가짜 묶음에 estop 노드 없음).
@@ -121,6 +123,7 @@ actions:
 services:
   # ---- 로봇 ↔ fleet ----
   - {key: check_clear, name: "/{pode}/check_clear", type: fleet_interfaces/srv/CheckClear, real_only: true}
+  - {key: request_nomotion_update, name: "/{pode}/request_nomotion_update", type: std_srvs/srv/Empty, real_only: true}
   - {key: robot_set_lock, name: "/{robot}/set_lock", type: fleet_interfaces/srv/SetLock, not_in_fake: true}
   - {key: robot_set_mode, name: "/{robot}/set_mode", type: fleet_interfaces/srv/SetMode, not_in_fake: true}
   - {key: robot_force, name: "/{robot}/force", type: fleet_interfaces/srv/ForceInput, not_in_fake: true}
