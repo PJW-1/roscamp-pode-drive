@@ -198,7 +198,7 @@ agent_verify_s: 12.0           # 행동 뒤 풀렸는지 보는 시간
 agent_solved_m: 0.25           # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것
 agent_max_tries: 3             # 한 막힘에 행동을 이만큼 해 보고도 못 풀면 룰 복구로 넘긴다
 agent_rest_s: 20.0             # 넘긴 로봇은 이만큼 다시 맡지 않는다
-agent_map_age_s: 3.0           # 비용 지도가 이보다 오래되면 여유 계산에 쓰지 않는다
+agent_map_age_s: 1.5           # 로봇의 local costmap(2 Hz)이 이보다 오래되면 둘레를 "모름"으로 보고 후진 · 이동을 거절한다
 agent_model: claude-opus-5-5   # 모델 이름. 키는 .env의 ANTHROPIC_API_KEY(저장소에 올리지 않는다)
 agent_effort: low              # output_config.effort
 agent_fake: false              # true면 키가 있어도 가짜 응답. 키가 없으면 늘 가짜

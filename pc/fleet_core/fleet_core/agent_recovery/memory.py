@@ -101,17 +101,18 @@ class Memory:
         self.records: list[Record] = []
         self.broken = 0  # 읽지 못하고 건너뛴 줄(잘린 파일 등)
         self.write_errors = 0  # 파일에 쓰지 못한 기록(판 안에서는 기억한다)
+        self._cut = False  # 파일이 줄 끝 없이 끝남(쓰다가 끊김): 다음 기록은 새 줄에서 시작한다
         try:
-            lines = (self._path.read_text(encoding="utf-8").splitlines()
-                     if self._path is not None and self._path.exists() else [])
-        except (OSError, UnicodeDecodeError):
-            lines, self.broken = [], 1
-        for line in lines:
+            data = self._path.read_bytes() if self._path is not None and self._path.exists() else b""
+        except OSError:
+            data, self.broken = b"", 1
+        self._cut = bool(data) and not data.endswith(b"\n")
+        for line in data.split(b"\n"):  # 줄마다 따로 푼다: 바이트가 깨진 줄 하나 때문에 나머지를 버리지 않는다
             if not line.strip():
                 continue
             try:
-                self.records.append(Record(**json.loads(line)))
-            except (ValueError, TypeError):
+                self.records.append(Record(**json.loads(line.decode("utf-8"))))
+            except (ValueError, TypeError):  # UnicodeDecodeError도 ValueError다
                 self.broken += 1
 
     def add(self, record: Record) -> None:
@@ -122,7 +123,8 @@ class Memory:
                 try:
                     self._path.parent.mkdir(parents=True, exist_ok=True)
                     with self._path.open("a", encoding="utf-8") as f:
-                        f.write(json.dumps(asdict(record), ensure_ascii=False) + "\n")
+                        f.write(("\n" if self._cut else "") + json.dumps(asdict(record), ensure_ascii=False) + "\n")
+                    self._cut = False
                 except OSError:
                     self.write_errors += 1
 

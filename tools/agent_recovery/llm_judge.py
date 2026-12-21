@@ -128,7 +128,9 @@ def labels_state(path: Path) -> dict:
         committed = _git("show", f"HEAD:{path.relative_to(root).as_posix()}")
         # 줄 끝(CRLF · LF)만 다른 것은 같은 기준이다(Windows worktree의 core.autocrlf)
         dirty = committed is None or committed.replace(b"\r\n", b"\n") != data.replace(b"\r\n", b"\n")
-    return {"sha256": hashlib.sha256(data).hexdigest(), "dirty": dirty, "text": data.decode("utf-8")}
+    # 글은 줄 끝을 \n으로 맞춰 낸다: 위에서 같은 기준으로 본 CRLF 파일도 읽는 쪽(parse_labels)이 그대로 읽는다
+    return {"sha256": hashlib.sha256(data).hexdigest(), "dirty": dirty,
+            "text": data.decode("utf-8").replace("\r\n", "\n")}
 
 
 # ---- 묻기 ----

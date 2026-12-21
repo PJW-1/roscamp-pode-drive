@@ -79,6 +79,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.utilities import remove_ros_args
 from std_msgs.msg import Header, String
 from std_srvs.srv import Empty
+from tf2_msgs.msg import TFMessage
 
 from fleet_manager import adapters
 from fleet_manager.admin import (
@@ -312,6 +313,7 @@ class FleetManagerNode(Node):
         self._retreat = {}
         self._check_clear = {}
         self._relocalize = {}
+        self._map_odom = {}  # agent_recovery: 로봇 -> (받은 시각, map -> odom)
         for robot in robots:
             self.create_subscription(
                 RobotState, name("robot_state", pode=robot),
@@ -340,10 +342,17 @@ class FleetManagerNode(Node):
                     String, name("vision_tracks", pode=robot),
                     partial(self._post, self._on_vision_tracks, robot), self._qos("vision_tracks"),
                     callback_group=inbox)
-            # clean_avoid: 청소 로봇의 Nav2 전역 비용 지도(map 틀, transient local로 내보냄).
-            # agent_recovery를 켜면 운반 로봇 것도 받아 에이전트 상태의 여유 · 빈 점 계산에 쓴다
-            if ((self.core.params.clean_avoid and robot in self._cleaners)
-                    or (params.agent_recovery and robot not in self._cleaners)):
+                # 운반 로봇의 local costmap(odom 틀)과 map -> odom: 에이전트의 여유 · 후진 · 곧은 이동 검사에 쓴다.
+                # 둘 다 Nav2 · AMCL이 이미 내는 토픽이다(rviz_pc.sh도 받는다)
+                self.create_subscription(
+                    TFMessage, f"/{robot}/tf", partial(self._on_agent_tf, robot),
+                    QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE), callback_group=inbox)
+                self.create_subscription(
+                    OccupancyGrid, f"/{robot}/local_costmap/costmap",
+                    partial(self._post, self._on_local_costmap, robot),
+                    QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE), callback_group=inbox)
+            # clean_avoid: 청소 로봇의 Nav2 전역 비용 지도(map 틀, transient local로 내보냄)
+            if self.core.params.clean_avoid and robot in self._cleaners:
                 topic = self.core.params.clean_avoid_costmap_topic.format(robot=robot)
                 qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                                  durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -499,6 +508,23 @@ class FleetManagerNode(Node):
             self.get_logger().warning(f"costmap of {robot} dropped: {exc}")
             return
         self.core.on_costmap(robot, *grid)
+
+    def _on_agent_tf(self, robot, msg: TFMessage) -> None:
+        # 로봇의 tf는 초당 수십 번 온다. map -> odom만 적어 두고 코어 그룹으로 넘기지 않는다
+        tf = adapters.map_to_odom(msg)
+        if tf is not None:
+            self._map_odom[robot] = (time.monotonic(), tf)
+
+    def _on_local_costmap(self, robot, msg) -> None:
+        at, tf = self._map_odom.get(robot, (-math.inf, None))
+        if tf is None or time.monotonic() - at > self.core.params.agent_map_age_s:
+            return  # map에서 어디인지 모르는 지도는 넘기지 않는다: 관제는 마지막 것이 오래되면 "모름"으로 본다
+        try:
+            grid = adapters.costmap_runs(msg, frame="odom")
+        except ValueError as exc:
+            self.get_logger().warning(f"local costmap of {robot} dropped: {exc}")
+            return
+        self.core.on_local_costmap(robot, *grid, tf)
 
     def _on_robot_state(self, robot, msg: RobotState) -> None:
         # 첫 위치: 켜진 뒤 LOCALIZING이 아닌 첫 보고. 침묵 · 도달 검사 전에 본다 (F-18).

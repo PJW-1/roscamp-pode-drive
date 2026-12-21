@@ -149,12 +149,12 @@ def move_plan(msg) -> tuple[str, int, list[tuple[float, float]]]:
     return msg.order_id, int(msg.seq_id), [(float(p.x), float(p.y)) for p in msg.points]
 
 
-def costmap_runs(msg, lethal: int = 100) -> tuple:
+def costmap_runs(msg, lethal: int = 100, frame: str = "map") -> tuple:
     """OccupancyGrid -> (해상도, 원점 x, 원점 y, 폭, 높이, 치명 칸 [(첫 칸, 칸 수), ...]).
-    원점 회전은 다루지 않는다(전역 비용 지도는 map 틀에 회전 없이 쓴다). 회전이 있거나 틀이 map이 아니면 ValueError."""
-    # 칸 좌표를 map 틀로 쓴다: 다른 틀(odom, pode3/map 등)이면 받지 않는다(시뮬 · 실물 Nav2 global_frame은 map)
-    if msg.header.frame_id not in ("map", "/map"):
-        raise ValueError(f"costmap frame {msg.header.frame_id!r} is not map")
+    원점 회전은 다루지 않는다(Nav2 비용 지도는 제 틀에 회전 없이 쓴다). 회전이 있거나 틀이 frame이 아니면 ValueError."""
+    # 칸 좌표를 frame 틀로 쓴다: 다른 틀(전역 지도에 odom, pode3/map 등)이면 받지 않는다(시뮬 · 실물 Nav2 전역 지도는 map)
+    if msg.header.frame_id not in (frame, f"/{frame}"):
+        raise ValueError(f"costmap frame {msg.header.frame_id!r} is not {frame}")
     info = msg.info
     q = info.origin.orientation
     if abs(q.z) > 1e-6 or abs(q.x) > 1e-6 or abs(q.y) > 1e-6:
@@ -172,6 +172,16 @@ def costmap_runs(msg, lethal: int = 100) -> tuple:
         runs.append((start, count))
     return (float(info.resolution), float(info.origin.position.x), float(info.origin.position.y),
             int(info.width), int(info.height), runs)
+
+
+def map_to_odom(msg) -> tuple[float, float, float] | None:
+    """TFMessage에서 map -> odom(map에서 본 odom 자세 x, y, yaw). 없으면 None(로봇의 tf에는 다른 틀이 더 많다)."""
+    for t in msg.transforms:
+        if t.header.frame_id.lstrip("/") == "map" and t.child_frame_id.lstrip("/") == "odom":
+            p, q = t.transform.translation, t.transform.rotation
+            yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+            return float(p.x), float(p.y), yaw
+    return None
 
 
 def robot_report_id(msg) -> str:

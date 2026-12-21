@@ -330,7 +330,8 @@ class FleetParams:
     agent_solved_m: float = 0.25  # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것
     agent_max_tries: int = 3  # 한 막힘에 행동을 이만큼 해 보고도 못 풀면 룰 복구로 넘긴다
     agent_rest_s: float = 20.0  # 넘긴 로봇은 이만큼 다시 맡지 않는다
-    agent_map_age_s: float = 3.0  # 비용 지도가 이보다 오래되면 여유 계산에 쓰지 않는다
+    # 막힌 로봇의 local costmap(2 Hz)이 이보다 오래되면 둘레를 모르는 것으로 보고 후진 · 이동을 거절한다
+    agent_map_age_s: float = 1.5
     agent_model: str = "claude-opus-5-5"
     agent_effort: str = "low"
     agent_fake: bool = False  # 켜면 키가 있어도 가짜 응답(시험). 키가 없으면 늘 가짜

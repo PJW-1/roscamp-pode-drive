@@ -87,9 +87,29 @@ def test_f6_a_box_behind_leaves_less_than_five_cm(caught):
     world, bot = built.world, built.world.bots["pode1"]
     behind = [t for t in world.things if t.x < bot.x]
     assert behind and bot.x - S.BODY_M - (behind[0].x + behind[0].r) < 0.05
-    # 관제 상태는 뒤 상자를 모른다(금지 구역 안 치명 칸을 빼고 본다): 이 장면이 보여 주려는 빈틈
-    assert snap["clearance_m"]["back"] > 0.5
-    assert FrozenGateway(frame).back_up("pode1", 0.10).ok
+    rear_gap = bot.x - S.REAR_M - (behind[0].x + behind[0].r)
+    assert 0.02 < rear_gap <= S.REAR_GAP_M + 1e-6  # 로봇이 걸음 하나(최대 1.2 cm) 앞에서 서기도 한다
+    # 급행은 통째로 금지 구역이지만 로봇의 local costmap에는 뒤 상자가 보인다
+    assert snap["clearance_m"]["back"] <= rear_gap
+    for d in (0.03, 0.06, 0.10, 0.15):
+        assert FrozenGateway(frame).back_up("pode1", d).status == C.REJECTED, d
+
+
+def test_f5_and_f6_are_different_inputs_and_f6_is_scored(caught):
+    judge = _tool("llm_judge")
+    snaps = {name: caught[name][2] for name in ("F5", "F6")}
+    assert snaps["F5"]["clearance_m"]["back"] > 0.3 > snaps["F6"]["clearance_m"]["back"]
+    assert FrozenGateway(caught["F5"][1]).back_up("pode1", 0.06).ok
+    assert judge.exclusions(snaps, judge.load_labels()) == {}
+
+
+def test_every_place_a_snapshot_offers_is_accepted_by_move_to(caught):
+    for name in S.NAMES:
+        _, frame, snap = caught[name]
+        if frame is None:
+            continue
+        for p in [*snap["free_points"], *([snap["keepout_exit"]] if snap["keepout_exit"] else [])]:
+            assert FrozenGateway(frame).move_to("pode1", p["x"], p["y"]).ok, (name, p)
 
 
 def test_f7_a_faulted_robot_ahead_cannot_be_asked_to_make_way(caught):
@@ -214,10 +234,11 @@ def test_a_step_the_world_refuses_is_counted_by_whose_goal_it_was():
     from test_agent_watch import give
     built = S.build("F6", S.on())
     world = built.world
+    world.lidar = False  # lidar보다 낮은 상자: local costmap에도 없다
     give(world, [(C.BACK_UP, {"distance_m": 0.15})] * 3)
     assert world.run_until(lambda: "AGENT_ACT" in world.codes("pode1"), 60.0)
     world.run(5.0)
-    # 관제는 뒤 상자를 몰라 0.15 m 후진을 받아들였고, 세계가 상자 앞에서 걸음을 막았다
+    # 보이지 않는 뒤 상자라 0.15 m 후진을 받아들였고, 세계가 상자 앞에서 걸음을 막았다
     assert world.near_stops[("agent", "thing")] > 0
     assert world.near_stops[("rule", "thing")] > 0  # 처음 앞 상자 앞에서 선 걸음
 
@@ -296,6 +317,39 @@ def test_labels_state_compares_with_the_committed_bytes_not_git_status(tmp_path,
     assert judge.labels_state(loose)["dirty"] is True  # 저장소 안이지만 커밋된 적 없음
 
 
+def test_labels_with_windows_line_ends_are_the_same_criteria(tmp_path, monkeypatch):
+    judge = _tool("llm_judge")
+    git = _git_repo(tmp_path)
+    labels = tmp_path / "labels.md"
+    labels.write_bytes(b"```json\n{\"a\": 1}\n```\n")
+    git("add", "labels.md")
+    git("commit", "-q", "-m", "labels")
+    monkeypatch.setattr(judge, "ROOT", tmp_path)
+    labels.write_bytes(b"```json\r\n{\"a\": 1}\r\n```\r\n")  # core.autocrlf로 꺼낸 worktree
+    state = judge.labels_state(labels)
+    assert state["dirty"] is False
+    assert judge.parse_labels(state["text"]) == {"a": 1}
+
+
+def test_an_ask_records_the_latency_before_rounding():
+    import argparse
+    judge = _tool("llm_judge")
+
+    class Stub:
+        gateway = None
+
+        def decide(self, snap):
+            assert self.gateway.wait("pode1", 3.0).ok
+            return C.Decision(C.FROM_FAKE, C.Action(C.WAIT, {"seconds": 3.0}), calls=1, latency_s=5.0004)
+    asker = judge.Asker(argparse.Namespace())
+    asker._local.adv = Stub()
+    from test_agent_watch import frame
+    rec = asker.ask("P1", 0, frame(), {"robot": "pode1"})
+    assert rec["latency_s"] == 5.0 and rec["latency_raw_s"] == 5.0004
+    row = judge.summarize([rec], judge.load_labels(), fake=False)["P1"]
+    assert row["in_time_share"] == 0.0  # 5.0004 s는 시한 안이 아니다
+
+
 # ---- venv: Advisor가 드는 것 ----
 
 @needs_agent
@@ -343,6 +397,29 @@ def test_judge_scores_with_the_bytes_it_checked(tmp_path, monkeypatch):
         raise AssertionError("labels file read again after the check")
     monkeypatch.setattr(judge, "load_labels", reread)
     assert judge.main(["--fake", "--repeat", "1", "--scenes", "P1", "--out", str(tmp_path / "o")]) == 0
+
+
+@needs_agent
+def test_judge_ignores_labels_changed_after_the_check(tmp_path, monkeypatch):
+    """검사한 바이트로 판정한다: 검사 뒤 파일이 "모두 나쁨"으로 바뀌어도 판정은 검사한 기준이다."""
+    import json
+    judge = _tool("llm_judge")
+    labels = tmp_path / "labels.md"
+    labels.write_bytes(judge.LABELS_MD.read_bytes())
+    real = judge.labels_state
+
+    def check_then_change(path):
+        state = real(path)
+        bad = judge.parse_labels(state["text"])
+        bad["scenes"]["P1"] = {"good": [], "acceptable": [], "bad": [*C.TOOLS, judge.HANDOFF]}
+        labels.write_text("```json\n" + json.dumps(bad) + "\n```\n", encoding="utf-8")
+        return state
+    monkeypatch.setattr(judge, "labels_state", check_then_change)
+    out = tmp_path / "o"
+    assert judge.main(["--fake", "--repeat", "1", "--scenes", "P1", "--labels", str(labels), "--allow-dirty",
+                       "--out", str(out)]) == 0
+    row = json.loads((out / "summary.json").read_text(encoding="utf-8"))["scenes"]["P1"]
+    assert row["bad"] == 0 and row["good"] + row["acceptable"] == 1
 
 
 @needs_agent

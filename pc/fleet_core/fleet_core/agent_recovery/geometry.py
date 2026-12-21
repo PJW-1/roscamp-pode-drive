@@ -1,6 +1,5 @@
-# ---- 에이전트 상태에 넣는 자리 계산: 앞뒤좌우 여유, 빈 점, 금지 구역 밖 가장 가까운 점 ----
-# 관제가 아는 것만 쓴다: 지도의 진열대 · 경기장 테두리, 금지 구역, 다른 로봇 몸, (받았으면) 로봇의 전역 costmap 치명 칸.
-# 순수 함수다. 모르는 것(costmap이 없을 때의 상자)은 보이지 않으니, 여유는 "아는 것까지의 거리"다
+# ---- 에이전트 상태에 넣는 자리 계산(관제가 아는 것): 지도의 진열대 · 경기장 테두리, 금지 구역, 다른 로봇 · 사람의 몸 ----
+# 지도에 없는 물체(상자)는 로봇의 local costmap으로 본다(local_map.py). view.py가 둘을 함께 쓴다. 순수 함수다
 from __future__ import annotations
 
 import math
@@ -20,16 +19,11 @@ def _rect_gap(p, rect) -> float:
     return math.hypot(dx, dy)
 
 
-def _cell(lmap, centre) -> tuple:
-    h = lmap.res / 2
-    return (centre[0] - h, centre[1] - h, centre[0] + h, centre[1] + h)
-
-
 class Scene:
-    """한 판단 동안 쓰는 둘레 모습. discs는 다른 로봇 (x, y, 몸 반지름), lmap은 LethalMap 또는 None."""
+    """한 판단 동안 쓰는 둘레 모습. discs는 다른 로봇 · 사람 (x, y, 몸 반지름)."""
 
-    def __init__(self, site, body_m: float, discs=(), lmap=None):
-        self.site, self.body_m, self.discs, self.lmap = site, body_m, tuple(discs), lmap
+    def __init__(self, site, body_m: float, discs=()):
+        self.site, self.body_m, self.discs = site, body_m, tuple(discs)
         x0, y0, x1, y1 = site.bounds()
         self.bounds = (x0, y0, x1, y1)
 
@@ -40,9 +34,7 @@ class Scene:
             return True
         if any(_rect_gap(p, shelf) <= 0.0 for shelf in self.site.shelves):
             return True
-        if any(math.dist(p, (x, y)) <= r for x, y, r in self.discs):
-            return True
-        return self.lmap is not None and self.lmap.inside(p) and bool(self.lmap.near(p, 0.0))
+        return any(math.dist(p, (x, y)) <= r for x, y, r in self.discs)
 
     # ---- 몸(반지름 body + margin)이 p에 설 수 있나 ----
     def fits(self, p, margin: float = MARGIN_M) -> bool:
@@ -52,10 +44,7 @@ class Scene:
             return False
         if any(_rect_gap(p, shelf) < reach for shelf in self.site.shelves):
             return False
-        if any(math.dist(p, (x, y)) < reach + r for x, y, r in self.discs):
-            return False
-        return not (self.lmap is not None and any(_rect_gap(p, _cell(self.lmap, c)) < reach
-                                                    for c in self.lmap.near(p, reach)))
+        return not any(math.dist(p, (x, y)) < reach + r for x, y, r in self.discs)
 
     # ---- 몸 가장자리에서 가장 가까운 막힌 것까지(look까지만 잰다. 겹치면 음수) ----
     def gap(self, p, look: float = 0.3) -> float:
@@ -65,9 +54,6 @@ class Scene:
             d = min(d, _rect_gap(p, shelf))
         for x, y, r in self.discs:
             d = min(d, math.dist(p, (x, y)) - r)
-        if self.lmap is not None:  # 칸은 네모다. 중심이 지도 밖이어도 지도 안 칸을 본다
-            for c in self.lmap.near(p, self.body_m + look):
-                d = min(d, _rect_gap(p, _cell(self.lmap, c)))
         return min(d - self.body_m, look)
 
     # ---- a에서 b까지 곧게 갈 때 몸 전체가 지나는 자리 ----
@@ -101,31 +87,28 @@ def clearance(scene: Scene, pose) -> dict:
             (("front", 0.0), ("left", math.pi / 2), ("back", math.pi), ("right", -math.pi / 2))}
 
 
-def free_points(scene: Scene, pose, reaches=(0.25, 0.45), keep=4) -> list:
-    """몸이 설 수 있고 금지 구역 밖이며, 지금 자리에서 곧게 갈 때 막힌 것을 지나지 않는 점."""
+def free_points(pose, can_go, reaches=(0.25, 0.45), keep=4) -> list:
+    """둘레 여덟 방향에서 곧게 갈 수 있는 점. can_go(x, y)는 이동 도구의 검사 그대로다(낸 점은 도구가 받는다)."""
     x, y, yaw = pose
     out = []
     for reach in reaches:
         for k, name in enumerate(DIRS):
             a = yaw + k * math.pi / 4
             p = (round(x + reach * math.cos(a), 3), round(y + reach * math.sin(a), 3))
-            if not scene.fits(p) or in_keepout(scene.site, *p):
-                continue
-            if scene.ray(x, y, a) + scene.body_m < reach or not scene.sweep_ok((x, y), p):
-                continue  # 가는 길에 막힌 것이 있다(가운데 줄 또는 몸이 지나는 자리)
-            out.append({"x": p[0], "y": p[1], "dir": name, "dist_m": reach})
+            if can_go(*p):
+                out.append({"x": p[0], "y": p[1], "dir": name, "dist_m": reach})
     return out[:keep] if keep else out
 
 
-def keepout_exit(scene: Scene, pose, reach_m: float = 0.8, step_m: float = 0.05) -> dict | None:
-    """금지 구역 밖에서 몸이 설 수 있는 가장 가까운 점(16 방향 · step_m 고리)."""
+def keepout_exit(site, pose, can_go, reach_m: float = 0.8, step_m: float = 0.05) -> dict | None:
+    """금지 구역 밖에서, 지금 자리에서 곧게 갈 수 있는 가장 가까운 점(16 방향 · step_m 고리)."""
     x, y, _ = pose
     r = step_m
     while r <= reach_m + 1e-9:
         for k in range(16):
             a = k * math.pi / 8
             p = (round(x + r * math.cos(a), 3), round(y + r * math.sin(a), 3))
-            if not in_keepout(scene.site, *p) and scene.fits(p):
+            if not in_keepout(site, *p) and can_go(*p):
                 return {"x": p[0], "y": p[1], "dist_m": round(r, 3)}
         r += step_m
     return None

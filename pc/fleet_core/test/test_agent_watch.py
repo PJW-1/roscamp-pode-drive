@@ -6,23 +6,49 @@ test_agent_advisor.py가 본다(그 패키지가 있을 때만).
 import math
 from dataclasses import replace
 
+import numpy as np
 import pytest
+from agent_local import disc, fixed_points, local_costmap
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery.geometry import Scene, clearance
+from fleet_core.agent_recovery.local_map import LocalMap, NearView
 from fleet_core.agent_recovery.memory import SOLVED, Memory, Record, situation_of
 from fleet_core.agent_recovery.runner import Runner
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, people_near, snapshot
 from fleet_core.common.commands import CancelCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
-from fleet_core.traffic.zone.clean_avoid import LethalMap
 from test_zone_block_marks import Seeing, from_work_to_outbound
 
 EXPRESS_BOX = (1.0, 0.89, 0.15)  # 급행(X_W -> X_E) 가운데 상자
+ROBOT_R = 0.085  # 하네스 장애물 원 = 물체 반지름 + 로봇 반지름
 
 
 class Facing(Seeing):
-    """움직이는 쪽을 보고 보고한다(하네스 로봇은 명령 끝에서만 방향을 바꾼다). 물러날 때는 앞을 그대로 둔다."""
+    """움직이는 쪽을 보고 보고한다(하네스 로봇은 명령 끝에서만 방향을 바꾼다). 물러날 때는 앞을 그대로 둔다.
+    보고 때마다 그 로봇의 local costmap(진열대 · 벽 · 장애물)도 넣는다(agent_recovery를 끄면 관제가 받지 않는다)."""
+
+    def report(self):
+        super().report()
+        self.feed_local()
+
+    def local_bodies(self, bot):
+        """로봇이 lidar로 보는 물체 (x, y, 반지름)."""
+        return [(x, y, max(r - ROBOT_R, 0.01)) for x, y, r in self.obstacles]
+
+    def feed_local(self):
+        if "_fixed" not in self.__dict__:
+            self._fixed = fixed_points(self.site)
+        for bot in self.bots.values():
+            if bot.name in self.silent:
+                continue
+            points = np.vstack([self._fixed, *(disc(*body) for body in self.local_bodies(bot))])
+            self.traffic.agent_local_map(bot.name, local_costmap((bot.x, bot.y), points, self.now),
+                                         self.map_odom(bot))
+
+    def map_odom(self, bot) -> tuple:
+        """map에서 본 odom 자세. 하네스의 odom은 참 자리 틀이라 보통 0이다."""
+        return (0.0, 0.0, 0.0)
 
     def _advance(self, bot, speed):
         before = (bot.x, bot.y)
@@ -54,6 +80,7 @@ class Kind(Facing):
                 state = "RECOVERING"
             self.traffic.on_robot_state(bot.name, bot.x, bot.y, bot.yaw, state,
                                         obstacle=seen and (*seen, self.kind))
+        self.feed_local()
 
 
 def start(params=None, world_type=Facing):
@@ -282,10 +309,12 @@ def test_situation_key_ignores_exact_positions():
 # ---- 도구 검사 ----
 
 def frame(pose=(1.0, 0.89, 0.0), held=("EXPRESS",), others=(), layout="d2"):
+    """둘레에 진열대 · 벽만 보이는 모습(다른 로봇은 관제가 아는 자리로만 넣는다)."""
     site = load_fleet_map(layout)
     discs = [(o.x, o.y, o.body_m) for o in others]
+    near = NearView(LocalMap(local_costmap(pose, fixed_points(site)), (0.0, 0.0, 0.0)), pose)
     return Frame("pode1", "transport", pose, site.zone_at(*pose[:2]) or "", held, site,
-                 Scene(site, 0.085, discs), tuple(others), C.STILL)
+                 Scene(site, 0.085, discs), tuple(others), C.STILL, near=near)
 
 
 def test_tools_reject_values_out_of_range_and_other_robots():
@@ -763,9 +792,9 @@ def test_a_memory_file_that_cannot_be_written_still_hands_off(tmp_path):
     assert world.traffic._agent_book().memory.write_errors >= 1
 
 
-def _hall_scene(*discs, lmap=None):
+def _hall_scene(*discs):
     f = frame(pose=(1.0, 0.3, 0.0), held=("HALL",))
-    return Scene(f.site, 0.085, list(discs), lmap)
+    return Scene(f.site, 0.085, list(discs))
 
 
 def test_sweep_never_lets_the_body_overlap_when_it_starts_just_clear():
@@ -784,14 +813,101 @@ def test_sweep_does_not_let_an_overlapping_body_go_deeper():
     assert deep.sweep_ok((1.0, 0.3), (1.05, 0.3))
 
 
-def test_a_costmap_cell_is_a_square_and_is_seen_from_outside_the_map():
-    res = 0.05
-    lmap = LethalMap.from_runs(res, 1.2, 0.3, 4, 4, [(0, 1)])  # 칸 (1.2~1.25, 0.3~0.35) 하나
-    corner = (1.2, 0.3)
-    d = 0.085 + 0.03  # 칸 중심에서 몸 + 3 cm: 원으로 보면 닿지 않고 모서리는 닿는다
-    c = (1.225, 0.325)
-    p = (c[0] - d / math.sqrt(2), c[1] - d / math.sqrt(2))
-    assert not lmap.inside(p)
-    scene = _hall_scene(lmap=lmap)
-    assert scene.gap(p) == pytest.approx(math.dist(p, corner) - 0.085, abs=1e-6)
-    assert scene.gap(p) < 0
+
+# ---- 사용자 지시(12-22 여섯째) 가 · 라 · 마 ----
+
+def test_the_person_wait_starts_again_after_a_while_the_robot_could_not_be_taken():
+    world, _ = start(on(), world_type=Kind)
+    give(world, [(C.WAIT, {"seconds": 2.0})] * 5)
+    world.obstacles.append(EXPRESS_BOX)
+    since, blocked = _blocked_since(world)
+    assert world.run_until(blocked, 120.0)
+    world.run(1.0)
+    traffic = world.traffic
+    traffic._agent_may_start = lambda m, now: False  # 자세 찾기처럼 맡을 수 없는 동안
+    world.run(2.5)
+    del traffic._agent_may_start
+    back = world.now
+    assert "AGENT_TRIGGER" not in codes(world)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 10.0)
+    assert world.now - back >= traffic.params.person_wait_s - 0.6  # 끊기기 전 대기 시각을 잇지 않는다
+
+
+class Crowd(Kind):
+    """로봇은 종류를 모르고(unknown), 카메라 추적에는 로봇 뒤의 더 가까운 사람 여섯과 앞의 사람 하나가 있다."""
+    kind = "unknown"
+
+    def report(self):
+        super().report()
+        bot = self.bots["pode1"]
+        behind = [person(bot.x - (0.10 + 0.01 * k) * math.cos(bot.yaw), bot.y - (0.10 + 0.01 * k) * math.sin(bot.yaw))
+                  for k in range(6)]
+        self.traffic.agent_tracks("pode1", tracks(*behind, person(EXPRESS_BOX[0], EXPRESS_BOX[1])), self.now)
+
+
+def test_a_person_ahead_is_found_even_behind_six_nearer_tracks():
+    world, _ = start(on(), world_type=Crowd)
+    advisor = give(world, [(C.WAIT, {"seconds": 2.0})] * 5)
+    world.obstacles.append(EXPRESS_BOX)
+    since, blocked = _blocked_since(world)
+    assert world.run_until(blocked, 120.0)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 10.0)
+    assert world.now - since[0] >= world.traffic.params.person_wait_s - 0.6
+    frame_ = world.traffic._agent_book().eps["pode1"].gate.frame
+    assert (EXPRESS_BOX[0], EXPRESS_BOX[1]) in [d[:2] for d in frame_.scene.discs]  # 도구 검사도 앞사람을 안다
+    assert len(advisor.asked[0]["people"]) == 6  # 모델에 보내는 것만 자른다
+
+
+def test_memory_skips_only_the_line_with_broken_bytes(tmp_path):
+    import json
+    from dataclasses import asdict
+    one, two = (Record(r, "pode1", "k", "wait:2", SOLVED, C.FROM_LLM, 1.0) for r in ("r1", "r2"))
+    path = tmp_path / "m.jsonl"
+    path.write_bytes(json.dumps(asdict(one)).encode() + b"\n" + b'{"run_id": "\xff\xfe"}\n'
+                     + json.dumps(asdict(two)).encode() + b"\n")
+    mem = Memory(path)
+    assert mem.records == [one, two] and mem.broken == 1
+    assert mem.trusted("k") == "wait:2"
+
+
+def test_memory_after_a_cut_last_line_starts_a_new_line(tmp_path):
+    path = tmp_path / "m.jsonl"
+    path.write_bytes(b'{"run_id": "r0", "rob')  # 쓰다가 전원이 꺼진 끝 줄(줄 끝 없음)
+    rec = Record("r1", "pode1", "k", "wait:2", SOLVED, C.FROM_LLM, 1.0)
+    Memory(path).add(rec)
+    again = Memory(path)
+    assert again.records == [rec] and again.broken == 1
+
+
+def test_an_answer_that_ends_after_the_handoff_moves_nothing():
+    """비동기(실제 관제와 같은 길): 시한을 넘겨 룰로 넘긴 뒤 늦게 끝난 판단은 명령을 내지 않는다."""
+    import threading
+    import time as wall
+    world, _ = start(on(agent_sync=False, agent_timeout_s=0.3))
+    let_go, answered = threading.Event(), []
+
+    class Slow:
+        def __init__(self, dispatch):
+            self.dispatch = dispatch
+
+        def decide(self, snapshot):
+            let_go.wait(20.0)
+            answered.append(self.dispatch.back_up(snapshot["robot"], 0.06))
+            return C.Decision(C.FROM_FAKE, C.Action(C.BACK_UP, {"distance_m": 0.06}), answered[-1], calls=1)
+    book = world.traffic._agent_book()
+    book.runner = Runner(Slow, sync=False)
+    world.obstacles.append(EXPRESS_BOX)
+    try:
+        assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+        assert next(e.detail for e in world.events if e.code == "AGENT_HANDOFF").startswith(C.TIMEOUT)
+        backs = len(world.sent(RetreatCmd, "pode1"))
+        let_go.set()
+        end = wall.monotonic() + 5.0
+        while not answered and wall.monotonic() < end:
+            wall.sleep(0.01)
+        assert answered and not answered[0].ok  # 닫힌 판단은 거절된다
+        world.run(1.0)
+        assert "AGENT_ACT" not in codes(world) and len(world.sent(RetreatCmd, "pode1")) == backs
+    finally:
+        let_go.set()
+        world.traffic.close_agent()

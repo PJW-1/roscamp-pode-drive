@@ -178,7 +178,7 @@ def fake_choice(snapshot: dict, used: set[str]) -> tuple[str, dict, str] | None:
     if snapshot.get("pose_doubt"):
         options.append((c.RELOCALIZE, {}, "pose looks wrong"))
     back = (snapshot.get("clearance_m") or {}).get("back")
-    if back is None or back >= 0.10:
+    if back is not None and back >= 0.10:
         options.append((c.BACK_UP, {"distance_m": 0.06}, "free space behind"))
     for p in snapshot.get("free_points") or []:
         options.append((c.MOVE_TO, {"x": p["x"], "y": p["y"]}, "free point nearby"))

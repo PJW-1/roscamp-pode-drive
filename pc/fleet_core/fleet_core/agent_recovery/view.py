@@ -23,6 +23,7 @@ from .contract import (
     RELOCALIZE,
     RL_ESCAPE,
     UNAVAILABLE,
+    UNKNOWN_NEAR,
     WAIT,
     WAIT_MAX_S,
     WAIT_MIN_S,
@@ -36,6 +37,7 @@ SAMPLE_M = 0.02
 BACK_MARGIN_M = 0.01  # 후진 거리에 더해 비어 있어야 할 여유
 MAKE_WAY_REACH_M = 1.2  # 이 안의 로봇만 비키게 한다
 PATH_AHEAD = 6  # 다른 로봇 길에서 보낼 점 수
+PEOPLE_MAX = 6  # 모델에 보내는 추적 결과 수(판정과 도구 검사는 자르지 않은 목록을 쓴다)
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ class Frame:
     rl_policy: str = ""
     relocalize: bool = True
     people: tuple = ()  # 로봇 카메라가 본 것(vision/tracks): people_near()가 만든 사전들
+    near: object = None  # local_map.NearView(로봇의 local costmap). 없거나 오래됐으면 None = 모름
 
     @property
     def xy(self) -> tuple:
@@ -83,24 +86,35 @@ class Frame:
 # ---- 에이전트에 보낼 상태 ----
 def snapshot(f: Frame) -> dict:
     x, y, yaw = f.pose
-    clear = clearance(f.scene, f.pose)
+    clear = room_around(f)
     inside = in_keepout(f.site, x, y)
+
+    def can_go(px, py):
+        return _check_move(f, px, py) is None
     snap = {
         "robot": f.robot, "role": f.role, "trigger": f.trigger, "still_s": round(f.still_s, 1),
         "failure": f.failure, "same_failures": f.same_failures,
         "pose": {"x": round(x, 3), "y": round(y, 3), "yaw_deg": round(math.degrees(yaw), 1)},
         "zone": f.zone, "goal": f.goal, "clearance_m": clear, "blockers": blockers(f),
-        "in_keepout": inside, "keepout_exit": keepout_exit(f.scene, f.pose) if inside else None,
-        "free_points": free_points(f.scene, f.pose),
+        "in_keepout": inside, "keepout_exit": keepout_exit(f.site, f.pose, can_go) if inside else None,
+        "free_points": free_points(f.pose, can_go),
         "pose_doubt": pose_doubt(f), "pose_spread_m": f.pose_spread_m,
         "others": [{"robot": o.name, "x": round(o.x, 3), "y": round(o.y, 3), "state": o.state,
                     "phase": o.phase, "fault": o.fault, "path_ahead": [list(p) for p in o.path]}
                    for o in f.others],
         "carrying": list(f.carrying), "tried": [dict(t) for t in f.tried],
-        "people": [dict(p) for p in f.people],
+        "people": [dict(p) for p in f.people[:PEOPLE_MAX]],
         "camera": None,  # 관제에는 카메라 영상이 오지 않는다(추적 결과만 people로 온다)
     }
     return snap
+
+
+def room_around(f: Frame) -> dict:
+    """앞뒤좌우 여유. 로봇의 local costmap과 관제가 아는 것 가운데 가까운 쪽. 지도를 모르면 None(모름)."""
+    known = clearance(f.scene, f.pose)
+    if f.near is None:
+        return dict.fromkeys(known)
+    return {name: min(room, known[name]) for name, room in f.near.clearance().items()}
 
 
 def blockers(f: Frame) -> list:
@@ -142,7 +156,7 @@ def _track_at(people, x: float, y: float, kind: str):
     return min(near, key=lambda p: math.dist((p["x"], p["y"]), (x, y)), default=None)
 
 
-def people_near(pose, tracks, now: float, stale_s: float = 1.0, limit: int = 6) -> tuple:
+def people_near(pose, tracks, now: float, stale_s: float = 1.0) -> tuple:
     """추적 결과(로봇마다 (받은 시각, vision/tracks 사전))를 막힌 로봇 기준의 상태 항목으로 바꾼다.
     값이 오래됐거나(stale_s) map 좌표가 아니거나 추적이 아직 유효하지 않으면 valid False로 남긴다."""
     x, y, yaw = pose
@@ -182,7 +196,7 @@ def people_near(pose, tracks, now: float, stale_s: float = 1.0, limit: int = 6) 
                         "in_way_now": in_way(ahead, side), "in_way_2s": in_way(ahead2, side2),
                         "age_s": round(max(0.0, now - at) + max(0.0, age), 2)})
     out.sort(key=lambda p: (not p["valid"], p["dist_m"]))
-    return tuple(out[:limit])
+    return tuple(out)
 
 
 def pose_doubt(f: Frame) -> bool:
@@ -284,6 +298,9 @@ def inside_held(site, held, a, b) -> bool:
 def _check_back(f: Frame, d: float) -> ActionResult | None:
     if not (BACK_UP_MIN_M <= d <= BACK_UP_MAX_M):
         return ActionResult(REJECTED, f"distance_m must be {BACK_UP_MIN_M:g} to {BACK_UP_MAX_M:g}")
+    trouble = UNKNOWN_NEAR if f.near is None else f.near.back(d)
+    if trouble:
+        return ActionResult(REJECTED, f"backing {d:.2f} m: {trouble}")
     room = clearance(f.scene, f.pose)["back"]
     if room < d + BACK_MARGIN_M:
         return ActionResult(REJECTED, f"only {room:.2f} m is free behind")
@@ -295,7 +312,10 @@ def _check_back(f: Frame, d: float) -> ActionResult | None:
 
 
 def move_mode(f: Frame, x: float, y: float) -> str:
-    """nav_goal은 넓은 구역(SHARED)을 쥐었을 때만. 아니면 곧은 follow_path."""
+    """nav_goal은 넓은 구역(SHARED)을 쥐었을 때만. 아니면 곧은 follow_path.
+    금지 구역 안에서는 Nav2 계획기가 출발하지 못하므로 넓은 구역이라도 곧은 follow_path로 나간다."""
+    if in_keepout(f.site, *f.xy):
+        return "follow_path"
     zone = f.site.zone_at(x, y)
     if zone is not None and zone in f.held and f.site.zones[zone].kind == SHARED:
         return "nav_goal"
@@ -312,15 +332,29 @@ def _check_move(f: Frame, x: float, y: float) -> ActionResult | None:
         return ActionResult(REJECTED, "the point is inside a keepout zone")
     if not f.scene.fits((x, y)):
         return ActionResult(REJECTED, "the robot body does not fit at that point")
-    if move_mode(f, x, y) == "follow_path":
-        if not inside_held(f.site, f.held, f.xy, (x, y)):
-            return ActionResult(REJECTED, f"the straight line leaves the zones it holds {list(f.held)}")
-        heading = math.atan2(y - f.pose[1], x - f.pose[0])
-        if f.scene.ray(f.pose[0], f.pose[1], heading) + 0.005 < gap - f.scene.body_m:
-            return ActionResult(REJECTED, "something blocks the straight line to that point")
-        if not f.scene.sweep_ok(f.xy, (x, y)):
-            return ActionResult(REJECTED, "the body would touch something beside the straight line")
+    # 곧은 길은 Nav2가 달리는 넓은 구역에서도 본다: 진열대 너머 점을 고르면 로봇이 멀리 돌아가거나 길을 못 찾는다
+    if not inside_held(f.site, f.held, f.xy, (x, y)):
+        return ActionResult(REJECTED, f"the straight line leaves the zones it holds {list(f.held)}")
+    heading = math.atan2(y - f.pose[1], x - f.pose[0])
+    if f.scene.ray(f.pose[0], f.pose[1], heading) + 0.005 < gap - f.scene.body_m:
+        return ActionResult(REJECTED, "something blocks the straight line to that point")
+    if not f.scene.sweep_ok(f.xy, (x, y)):
+        return ActionResult(REJECTED, "the body would touch something beside the straight line")
+    trouble = UNKNOWN_NEAR if f.near is None else f.near.go(x, y)
+    if trouble:
+        return ActionResult(REJECTED, f"the straight line to that point: {trouble}")
     return None
+
+
+def refusal(f: Frame, action: Action) -> str:
+    """이미 고른 움직임을 이 모습에서 다시 검사한다(고르는 사이 둘레가 바뀌었을 수 있다). 되면 빈 글."""
+    if action.tool == BACK_UP:
+        bad = _check_back(f, float(action.args["distance_m"]))
+    elif action.tool == MOVE_TO:
+        bad = _check_move(f, float(action.args["x"]), float(action.args["y"]))
+    else:
+        bad = None
+    return bad.detail if bad is not None else ""
 
 
 def _check_make_way(f: Frame, other: str) -> ActionResult | None:

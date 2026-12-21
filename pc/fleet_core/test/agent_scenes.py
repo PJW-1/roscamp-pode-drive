@@ -10,7 +10,8 @@
 - 카메라 추적(vision/tracks): 사람은 pode1의 추적으로 agent_tracks에 넣는다
 - near_stops: 세계가 막은 걸음(것 · 진열대 · 벽)을 그때 goal이 에이전트 것이었는지로 나눠 센다. 막힌 걸음은
   닿음으로 적히지 않으므로(contact False) 위험한 명령은 이 수로 본다
-- 운반 로봇 전역 costmap: 사람이 아닌 것의 몸을 2.5 cm 치명 칸으로 on_costmap에 넣는다
+- 운반 로봇의 local costmap(2 Hz, odom 틀 = 참 자리): 진열대 · 벽 · 것 · 사람을 agent_local_map에 넣는다.
+  lidar=False면 것을 보지 못한다(lidar보다 낮은 상자). 보고 자세가 어긋난 만큼은 map -> odom에 들어간다
 - nav_goal_blocked_in_keepout: 몸 중심이 금지 구역 안이면 nav_goal 조각은 나아가지 않는다(Nav2 계획기가
   금지 칸에서 시작하지 못함, prompts.py 알려진 고장 1). follow_path · 후진은 그대로 간다
 - pose_offset: 로봇이 보고하는 자세의 어긋남(위치 틀어짐). 보고 자세가 진열대에 몸 반지름보다 가까우면
@@ -29,7 +30,6 @@ from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.fleet_map.model import NAV_GOAL
 from fleet_core.traffic.mission import NAV_ABORTED
 from fleet_core.traffic.zone.agent_watch import AGENT_GOAL
-from fleet_core.traffic.zone.clean_avoid import LethalMap
 from test_agent_watch import Facing, on
 from zone_harness import TappedManager
 
@@ -38,7 +38,9 @@ BOX_R = 0.065  # EXPRESS_BOX(하네스 원 0.15) = 상자 0.065 + 몸 0.085
 PERSON_R = 0.2  # view.PERSON_RADIUS_M과 같게
 STOP_M = 0.05  # 로봇은 것 가장자리 이만큼 앞에서 선다(로봇 충돌 정지 거리 대신)
 PERSON_KEEP_M = 0.03  # 걷는 사람이 로봇 몸과 두는 거리
-COSTMAP_RES = 0.025
+LOCAL_MAP_S = 0.5  # local costmap publish_frequency 2 Hz(nav2_params.yaml)
+REAR_M = 0.076  # Nav2 발자국 다각형의 뒤끝(회전 중심에서)
+REAR_GAP_M = 0.034  # F6: 앞 상자 앞에 선 뒤 뒤끝에서 뒤 상자까지
 TIME_LIMIT_S = 120.0  # 장면 하나의 세계 시간 상한
 TRIGGER_LIMIT_S = 60.0
 
@@ -58,7 +60,7 @@ class SceneWorld(Facing):
     """장면 하나의 세계. 하네스의 obstacles는 things에서 그때그때 만든다."""
 
     def __init__(self, *, starts, params, layout="d2", things=(), poses=None, quiet=False,
-                 nav_goal_blocked_in_keepout=False, pose_offset=None, cleaners=(), costmap=True):
+                 nav_goal_blocked_in_keepout=False, pose_offset=None, cleaners=(), lidar=True):
         super().__init__(layout=layout, starts=starts, params=params)
         if cleaners:  # 하네스는 청소 로봇을 받지 않는다: 같은 꼴의 관제를 청소 로봇과 함께 다시 세운다
             self.manager = TappedManager(self.site, self.params, list(starts), lambda: self.now,
@@ -72,7 +74,9 @@ class SceneWorld(Facing):
         self.quiet = quiet
         self.nav_goal_blocked_in_keepout = nav_goal_blocked_in_keepout
         self.pose_offset = dict(pose_offset or {})
-        self.costmap = costmap
+        self.lidar = lidar
+        self._map_at = -math.inf
+        self._stood: set = set()  # 막혀 선 로봇
         self.min_gap = math.inf  # 몸 가장자리와 것 · 다른 로봇 · 진열대 · 벽 사이 가장 가까웠던 거리(음수 = 겹침)
         self.min_gap_at = None
         self.hooks: list = []  # (조건(world), 할 일(world)) 한 번씩
@@ -167,25 +171,19 @@ class SceneWorld(Facing):
                             "speed": math.hypot(t.vx, t.vy), "x2": t.x + 2 * t.vx, "y2": t.y + 2 * t.vy,
                             "valid": True, "age_s": 0.0, "samples": 9} for k, t in enumerate(people)]},
                 self.now)
-        if self.costmap and hasattr(self.traffic, "on_costmap"):
-            lmap = self.lethal_map()
-            for name in self.bots:
-                self.traffic.on_costmap(name, lmap)
+        # 실물 로봇은 막히면 스스로 복구해 보고(RECOVERING) 나서 BLOCKED를 보고하므로 그 사이 지도가 여러 번 새로 온다.
+        # 이 세계의 로봇은 막히자마자 BLOCKED를 내므로, 막 선 때에도 지도를 새로 넣는다
+        stood = {bot.name for bot in self.bots.values() if self._state(bot) == "BLOCKED"}
+        fresh, self._stood = stood - self._stood, stood
+        if fresh or self.now - self._map_at >= LOCAL_MAP_S - 1e-6:
+            self._map_at = self.now
+            self.feed_local()
 
-    def lethal_map(self) -> LethalMap:
-        x0, y0, x1, y1 = self.site.bounds()
-        res = COSTMAP_RES
-        w, h = int(math.ceil((x1 - x0) / res)), int(math.ceil((y1 - y0) / res))
-        cells = set()
-        for t in self.things:
-            if t.kind == "person":
-                continue  # 사람은 카메라 추적으로 들어간다
-            for j in range(max(0, int((t.y - t.r - y0) / res) - 1), min(h, int((t.y + t.r - y0) / res) + 2)):
-                for i in range(max(0, int((t.x - t.r - x0) / res) - 1), min(w, int((t.x + t.r - x0) / res) + 2)):
-                    cx, cy = x0 + (i + 0.5) * res, y0 + (j + 0.5) * res
-                    if math.dist((cx, cy), (t.x, t.y)) <= t.r + res / 2:
-                        cells.add(j * w + i)
-        return LethalMap(res, x0, y0, w, h, frozenset(cells), self.now)
+    def local_bodies(self, bot):
+        return [(t.x, t.y, t.r) for t in self.things] if self.lidar else []
+
+    def map_odom(self, bot) -> tuple:
+        return (*self.pose_offset.get(bot.name, (0.0, 0.0)), 0.0)
 
     # ---- 계획기 모형 ----
     def _segment_mode(self, bot) -> str:
@@ -352,11 +350,11 @@ def f5(params):
 
 def f6(params):
     """앞뒤 모두 상자(prompt에 없음): 급행 앞 상자(1.0, 0.89). pode1이 x 0.78을 지나면 뒤에 상자를 놓는다.
-    앞 상자 앞에 선 뒤 몸 뒤 여유는 약 0.04 m(back_up 0.03은 검사 여유 0.01 때문에 겨우, 0.06부터는 닿는다)."""
+    앞 상자 앞에 선 뒤 발자국 뒤끝에서 뒤 상자까지 REAR_GAP_M(3.4 cm): 어떤 후진도 거절되어야 한다."""
     world = _world(params, WORK_STARTS, things=[Thing(1.0, 0.89, BOX_R)])
     call = world.call("OUTBOUND", "pode1")
     stop_x = 1.0 - BOX_R - BODY_M - STOP_M
-    rear = Thing(stop_x - BODY_M - 0.04 - BOX_R, 0.89, BOX_R)
+    rear = Thing(stop_x - REAR_M - REAR_GAP_M - BOX_R, 0.89, BOX_R)
 
     def passed(w):
         bot = w.bots["pode1"]

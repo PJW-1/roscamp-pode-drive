@@ -27,6 +27,7 @@ ACCEPTED = "accepted"  # 관제가 받아 명령을 냈다
 REJECTED = "rejected"  # 관제가 검사에서 거절했다(움직임 없음)
 UNAVAILABLE = "unavailable"  # 이 도구를 지금 쓸 수 없다(예: RL 정책 없음)
 RESULTS = (ACCEPTED, REJECTED, UNAVAILABLE)
+UNKNOWN_NEAR = "that way is unknown (the robot's local costmap is missing, old or does not reach there)"
 
 # ---- 부르는 때 ----
 STILL = "still"  # 목표가 열린 채 3 s 넘게 제자리

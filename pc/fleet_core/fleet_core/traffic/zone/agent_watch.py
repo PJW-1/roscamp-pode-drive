@@ -3,6 +3,10 @@
 # 같은 실패 2번(repeat_fail). 사람 앞 BLOCKED는 person_wait_s(3 s) 동안만 기다린 뒤 부른다(사용자 지시 12-21).
 # 정상으로 서 있는 때(구역 대기, 도킹, 작업, 양보, 자세 찾기, 로봇 자가 복구 RECOVERING)는 부르지 않는다.
 # 맡은(lease) 동안에는 룰 복구(멈춤 · 막힘 · 가까움 감시, 비켜 서기, 주차로 비키기)와 step이 그 로봇에 손대지 않는다.
+# 둘레(여유 · 빈 점 · 후진과 곧은 이동 검사)는 로봇의 local costmap으로 본다(agent_local_map, local_map.py). 지도가
+# 없거나 오래되면 "모름"이고 후진 · 이동은 거절한다. 고른 움직임은 보내기 직전에 새 지도로 한 번 더 검사한다.
+# 후진은 길 없이 거리만 보내 로봇의 Nav2 BackUp이 뒤를 보며 가고, 곧은 이동은 target_id "AGENT"를 달아 로봇이
+# 앞의 물체를 보면 서게 한다(로봇 쪽 agent_guard. 꺼진 로봇은 그 이동을 거절한다).
 # 풀림 확인 동안에만 원래 길을 다시 달린다. 에이전트가 못 하면(시간 초과 · 오류 · 호출 상한 · 도구 안 고름 · 횟수)
 # 맡기를 풀고, 가로챈 실패가 있으면 룰 복구가 세는 자리(_count_failure)를 그대로 부른다.
 # 끼어드는 자리는 원래 메서드 안에 있다: step(drive.py) · _watch_stall(watch.py) · _goal_failed(base.py) ·
@@ -31,14 +35,13 @@ from fleet_core.agent_recovery.view import (
     Frame,
     FrozenGateway,
     Other,
-    back_point,
     move_mode,
     people_near,
+    refusal,
     snapshot,
 )
 from fleet_core.common.commands import MoveCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.fleet_map.fleet_map import BODY_RADIUS_M
-from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.fleet_map.model import FOLLOW_PATH, NAV_GOAL
 from fleet_core.fleet_map.model import RETREAT as RETREAT_MODE
 from fleet_core.traffic.mission import (
@@ -108,6 +111,7 @@ class AgentBook:
     memory: Memory | None = None
     run_id: str = ""
     tracks: dict = field(default_factory=dict)  # 로봇 -> (받은 시각, vision/tracks 사전)
+    local: dict = field(default_factory=dict)  # 로봇 -> LocalMap(마지막 local costmap과 그때의 map -> odom)
     person_since: dict = field(default_factory=dict)  # 로봇 -> 사람 앞 BLOCKED가 시작된 시각
 
 
@@ -159,6 +163,21 @@ class AgentWatch:
         if not self._agent_on() or not isinstance(data, dict):
             return
         self._agent_book().tracks[robot] = (self._clock() if now is None else now, data)
+
+    # ---- 로봇의 local costmap(치명 칸, odom 틀)과 그때의 map -> odom: 관제 노드가 넣는다. 끄면 받지 않는다 ----
+    def agent_local_map(self, robot: str, lmap, tf) -> None:
+        if not self._agent_on() or robot in self._cleaners:
+            return
+        from fleet_core.agent_recovery.local_map import LocalMap  # numpy를 쓴다: 켰을 때만 읽는다
+        self._agent_book().local[robot] = LocalMap(lmap, tuple(tf))
+
+    def _agent_near(self, m, now: float):
+        """막힌 로봇의 둘레(local costmap). 없거나 agent_map_age_s보다 오래됐으면 None = 모름."""
+        local = self._agent_book().local.get(m.name)
+        if local is None or now - local.lmap.at > self.params.agent_map_age_s:
+            return None
+        from fleet_core.agent_recovery.local_map import NearView
+        return NearView(local, (m.x, m.y, m.yaw))
 
     # ---- 틱마다 ----
     def _agent_tick(self, now: float) -> None:
@@ -240,6 +259,7 @@ class AgentWatch:
     def _agent_watch_still(self, m, now: float) -> None:
         if not self._agent_may_start(m, now):
             self._agent_book().still.pop(m.name, None)
+            self._agent_book().person_since.pop(m.name, None)  # 맡을 수 없던 동안은 사람 앞 대기도 잇지 않는다
             return
         if m.report.robot_state == BLOCKED and not self._agent_normal(m, now):
             self._agent_start(m, C.BLOCKED_NOW, "", now, None)  # BLOCKED 보고는 기다리지 않는다
@@ -309,10 +329,7 @@ class AgentWatch:
         people = people_near((m.x, m.y, m.yaw), book.tracks, now)
         discs = [(o.x, o.y, o.body_m) for o in others]
         discs += [(q["x"], q["y"], PERSON_RADIUS_M) for q in people if q["valid"] and q["kind"] == PERSON]
-        lmap = (self.__dict__.get("_avoid_maps") or {}).get(m.name)
-        if lmap is not None and now - lmap.at > p.agent_map_age_s:
-            lmap = None
-        scene = Scene(self.site, BODY_RADIUS_M, discs, _without_keepout(self.site, lmap))
+        scene = Scene(self.site, BODY_RADIUS_M, discs)
         route = m.route
         goal = None
         if route is not None and route.done < len(route.edges):
@@ -329,7 +346,7 @@ class AgentWatch:
                      tuple(self.grants.held_by(m.name)), self.site, scene, others, ep.trigger,
                      ep.still_s, ep.failure, 2 if ep.trigger == C.REPEAT_FAIL else int(bool(ep.failure)),
                      goal, blocker, self._agent_carrying(m), tuple(_public(t) for t in ep.tried),
-                     None, p.agent_rl_policy, p.agent_relocalize, people)
+                     None, p.agent_rl_policy, p.agent_relocalize, people, self._agent_near(m, now))
 
     def _agent_other(self, o, book) -> Other:
         plan = getattr(o.plan, "points", ()) or ()
@@ -415,6 +432,11 @@ class AgentWatch:
         if _moved(frozen, (m.x, m.y, m.yaw), FROZEN_MOVE_M):
             self._agent_failed_try(m, ep, now, f"moved while deciding, {action.tool} was for the old pose")
             return
+        frame = self._agent_frame(m, ep, now)  # 묻는 사이(최대 몇 초) 둘레가 바뀌었을 수 있다: 지금 모습으로 다시 본다
+        trouble = refusal(frame, action)
+        if trouble:
+            self._agent_failed_try(m, ep, now, f"{action.tool} no longer fits: {trouble}")
+            return
         ep.action, ep.source = action, source
         ep.method = method_of(action, (m.x, m.y, m.yaw))
         ep.tried.append({"tool": action.tool, "args": dict(action.args), "result": C.ACCEPTED,
@@ -427,18 +449,18 @@ class AgentWatch:
         if m.goal is not None and m.goal.kind != AGENT_GOAL:
             self._cancel_goal(m)
         ep.phase, ep.goal_id = ACTING, 0
-        x, y, yaw = m.x, m.y, m.yaw
+        x, y = m.x, m.y
         if tool == C.BACK_UP:
             d = float(args["distance_m"])
-            bx, by = back_point((x, y, yaw), d)
             ep.goal_id = self._next_goal_id()
-            self._out.append(RetreatCmd(m.name, ep.goal_id, d, p.retreat_speed_mps,
-                                        ((x, y, yaw), (bx, by, yaw))))
+            # 길 없이 거리만 보낸다: 로봇은 Nav2 BackUp으로 뒤의 물체를 보며 간다(길을 주면 충돌 검사를 끈
+            # FollowPathReverse가 달린다)
+            self._out.append(RetreatCmd(m.name, ep.goal_id, d, p.retreat_speed_mps, ()))
             self._agent_goal(m, ep.goal_id, RETREAT_MODE)
             ep.until = now + d / max(p.retreat_speed_mps, 0.01) + ACT_SLACK_S
         elif tool == C.MOVE_TO:
             tx, ty = float(args["x"]), float(args["y"])
-            mode = move_mode(ep.gate.frame, tx, ty)
+            mode = move_mode(frame, tx, ty)
             heading = math.atan2(ty - y, tx - x)
             ep.goal_id = self._next_goal_id()
             path = () if mode == NAV_GOAL else ((x, y, heading), (tx, ty, heading))
@@ -641,11 +663,3 @@ def _try(gate, robot: str, action: C.Action):
         return gate.detour(robot)
     return gate.rl_escape(robot)
 
-
-def _without_keepout(site, lmap):
-    """전역 비용 지도의 치명 칸에서 금지 구역 칸을 뺀다(금지 구역 필터가 찍은 칸은 몸이 지나갈 수 있는 바닥이다)."""
-    if lmap is None:
-        return None
-    from dataclasses import replace
-    keep = frozenset(i for i in lmap.cells if not in_keepout(site, *lmap.centre(i)))
-    return replace(lmap, cells=keep)
