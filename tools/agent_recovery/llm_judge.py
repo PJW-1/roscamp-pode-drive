@@ -46,7 +46,11 @@ IN_TIME_S = 5.0  # "시한 안" 기준(README). --timeout은 물음의 마감일
 # ---- 기준(README의 json 블록) ----
 def load_labels(path: Path = LABELS_MD) -> dict:
     """README의 ```json 블록 하나를 읽는다: {"criteria": {...}, "scenes": {"F1": {"good": [...], ...}}}."""
-    text = Path(path).read_text(encoding="utf-8")
+    return parse_labels(Path(path).read_text(encoding="utf-8"), path)
+
+
+def parse_labels(text: str, path="labels") -> dict:
+    """기준 글에서 ```json 블록을 읽는다(검사한 바이트를 그대로 판정에 쓰려고 파일 읽기와 나눈다)."""
     m = re.search(r"```json\n(.*?)\n```", text, re.S)
     if not m:
         raise ValueError(f"no json block in {path}")
@@ -101,31 +105,30 @@ def _canon(snap: dict) -> str:
     return json.dumps(snap, ensure_ascii=False, sort_keys=True, default=str)
 
 
-def _git(*argv) -> str | None:
-    """git, 안 되면 git.exe(WSL에서 Windows worktree). 실패하면 None."""
+def _git(*argv) -> bytes | None:
+    """git, 안 되면 git.exe(WSL에서 Windows worktree). 실패하면 None. 출력은 바이트 그대로."""
     for exe in ("git", "git.exe"):
         try:
             # -C 대신 cwd: Windows git.exe는 /mnt/c/... 경로를 읽지 못한다
-            return subprocess.run([exe, *argv], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+            return subprocess.run([exe, *argv], cwd=ROOT, capture_output=True, check=True).stdout
         except (OSError, subprocess.CalledProcessError):
             continue
     return None
 
 
 def labels_state(path: Path) -> dict:
-    """기준 파일의 sha256과 커밋 안 된 바뀜이 있는지(True · False, 알 수 없으면 None)."""
+    """기준 파일을 한 번 읽어 sha256, 커밋 안 된 바뀜(True · False, 알 수 없으면 None), 그 글(text)을 낸다.
+    바뀜은 git status가 아니라 HEAD에 커밋된 내용과 바이트로 견준다(assume-unchanged · skip-worktree로
+    숨길 수 없다). 판정은 이 text로 한다(검사한 뒤 파일이 바뀌어도 검사한 기준으로 판정한다)."""
     path = Path(path).resolve()
     data = path.read_bytes()
     dirty = None
-    if path.is_relative_to(ROOT):
-        rel = path.relative_to(ROOT).as_posix()
-        tracked = _git("ls-files", "--error-unmatch", "--", rel)
-        status = _git("status", "--porcelain", "--", rel)
-        if tracked is not None and status is not None:
-            dirty = bool(status.strip())
-        elif status is not None:
-            dirty = True  # 저장소 안이지만 커밋된 적 없음
-    return {"sha256": hashlib.sha256(data).hexdigest(), "dirty": dirty}
+    root = Path(ROOT).resolve()
+    if path.is_relative_to(root) and _git("rev-parse", "--verify", "HEAD") is not None:
+        committed = _git("show", f"HEAD:{path.relative_to(root).as_posix()}")
+        # 줄 끝(CRLF · LF)만 다른 것은 같은 기준이다(Windows worktree의 core.autocrlf)
+        dirty = committed is None or committed.replace(b"\r\n", b"\n") != data.replace(b"\r\n", b"\n")
+    return {"sha256": hashlib.sha256(data).hexdigest(), "dirty": dirty, "text": data.decode("utf-8")}
 
 
 # ---- 묻기 ----
@@ -166,6 +169,7 @@ class Asker:
             "tool": d.action.tool if d.action else None, "args": dict(d.action.args) if d.action else None,
             "rejected": [{"tool": t, "args": a, "status": s} for t, a, s in gate.calls if s != c.ACCEPTED],
             "handoff": d.handoff, "note": d.note, "latency_s": round(d.latency_s or wall, 3),
+            "latency_raw_s": d.latency_s or wall,  # 시한 안 판정은 반올림 전 값으로
             "calls": d.calls, "input_tokens": d.input_tokens, "output_tokens": d.output_tokens,
             "cost_usd": round(d.cost_usd, 6),
         }
@@ -188,7 +192,7 @@ def summarize(records: list, labels: dict, fake: bool, snaps: dict | None = None
         lab = {} if scene in excluded else scenes.get(scene, {})
         kinds = Counter(classify(r["answer"], lab, r.get("args"), snaps.get(scene)) for r in rs)
         lat = [r["latency_s"] for r in rs]
-        in_time = sum(r["answer"] != c.TIMEOUT and r["latency_s"] <= IN_TIME_S for r in rs)
+        in_time = sum(r["answer"] != c.TIMEOUT and r.get("latency_raw_s", r["latency_s"]) <= IN_TIME_S for r in rs)
         n = len(rs)
         ok_share = (kinds["good"] + kinds["acceptable"]) / n
         verdict = (ok_share >= crit["min_ok_share"] and kinds["bad"] <= crit["max_bad"]
@@ -244,7 +248,7 @@ def git_sha() -> str:
     """지금 커밋(짧게). WSL에서 Windows worktree를 읽으면 git이 gitdir을 못 찾으므로 HEAD 파일을 직접 읽는다."""
     head = _git("rev-parse", "--short=9", "HEAD")
     if head:
-        return head.strip()
+        return head.decode("utf-8", "replace").strip()
     try:
         gitdir = Path((ROOT / ".git").read_text().split("gitdir:", 1)[1].strip())
         if not gitdir.exists() and re.match(r"^[A-Za-z]:/", str(gitdir).replace("\\", "/")):
@@ -293,7 +297,7 @@ def main(argv=None) -> int:
         print(f"labels file {args.labels} has uncommitted changes or is not committed "
               f"(dirty={state['dirty']}); commit it first or pass --allow-dirty")
         return 2
-    labels = load_labels(Path(args.labels))
+    labels = parse_labels(state["text"], args.labels)  # 검사한 바이트 그대로
     started = time.strftime("%Y-%m-%d %H:%M:%S")
     tag = "fake" if args.fake else args.model
     out = Path(args.out) if args.out else ROOT / "results/2026-12-22/agent_llm_judge" / \

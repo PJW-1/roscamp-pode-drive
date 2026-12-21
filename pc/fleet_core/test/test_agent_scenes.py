@@ -241,6 +241,61 @@ def test_f3_is_solved_only_when_the_blocked_line_is_cleaned(tmp_path):
             assert rec["result"] == "skipped"
 
 
+def test_f3_result_needs_the_blocked_line_itself():
+    batch = _tool("headless_batch")
+    assert batch.f3_result(3, [1, 2], [], 0) == ("not cleaned", False)  # 다른 줄만 청소함
+    assert batch.f3_result(3, [1, 2], [3], 0) == ("skipped", False)
+    assert batch.f3_result(3, [1, 3], [], 0) == ("cleaned", True)
+    assert batch.f3_result(3, [3], [], 1) == ("cleaned", False)  # 에이전트를 불렀으면 이 장면의 뜻과 다르다
+    assert batch.f3_result(None, [1], [], 0) == ("not cleaned", False)
+
+
+def test_exclusion_follows_whether_the_two_snapshots_are_equal():
+    judge = _tool("llm_judge")
+    labels = judge.load_labels()
+    same = {"F5": {"clearance_m": {"back": 0.7}}, "F6": {"clearance_m": {"back": 0.7}}}
+    differ = {"F5": {"clearance_m": {"back": 0.7}}, "F6": {"clearance_m": {"back": 0.03}}}
+    assert judge.exclusions(same, labels) == {"F6": "판정 제외 (모델 입력이 F5와 같음)"}
+    assert judge.exclusions(differ, labels) == {}
+
+
+def test_in_time_uses_the_latency_before_rounding():
+    judge = _tool("llm_judge")
+    labels = judge.load_labels()
+    recs = [{"scene": "P1", "answer": "wait", "args": {}, "latency_s": 5.0, "latency_raw_s": 5.0004,
+             "rejected": [], "calls": 1, "cost_usd": 0.0}]
+    assert judge.summarize(recs, labels, fake=False)["P1"]["in_time_share"] == 0.0
+
+
+def _git_repo(path):
+    import subprocess
+    def git(*argv):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *argv], cwd=path,
+                       check=True, capture_output=True)
+    git("init", "-q")
+    return git
+
+
+def test_labels_state_compares_with_the_committed_bytes_not_git_status(tmp_path, monkeypatch):
+    judge = _tool("llm_judge")
+    git = _git_repo(tmp_path)
+    labels = tmp_path / "labels.md"
+    labels.write_text("```json\n{\"a\": 1}\n```\n", encoding="utf-8")
+    git("add", "labels.md")
+    git("commit", "-q", "-m", "labels")
+    monkeypatch.setattr(judge, "ROOT", tmp_path)
+    clean = judge.labels_state(labels)
+    assert clean["dirty"] is False
+    assert clean["sha256"] == __import__("hashlib").sha256(clean["text"].encode("utf-8")).hexdigest()
+    labels.write_text("```json\n{\"a\": 2}\n```\n", encoding="utf-8")
+    git("update-index", "--assume-unchanged", "labels.md")  # git status에서 바뀜을 숨긴다
+    changed = judge.labels_state(labels)
+    assert changed["dirty"] is True and judge.parse_labels(changed["text"]) == {"a": 2}
+    loose = tmp_path / "loose.md"
+    loose.write_text(labels.read_text(encoding="utf-8"), encoding="utf-8")
+    assert judge.labels_state(loose)["dirty"] is True  # 저장소 안이지만 커밋된 적 없음
+
+
 # ---- venv: Advisor가 드는 것 ----
 
 @needs_agent
@@ -278,6 +333,16 @@ def test_judge_refuses_labels_with_uncommitted_changes(tmp_path, capsys):
     assert "--allow-dirty" in capsys.readouterr().out
     assert judge.main(["--fake", "--repeat", "1", "--scenes", "P1", "--labels", str(loose), "--allow-dirty",
                        "--out", str(tmp_path / "o")]) == 0
+
+
+@needs_agent
+def test_judge_scores_with_the_bytes_it_checked(tmp_path, monkeypatch):
+    judge = _tool("llm_judge")
+
+    def reread(*_a, **_k):
+        raise AssertionError("labels file read again after the check")
+    monkeypatch.setattr(judge, "load_labels", reread)
+    assert judge.main(["--fake", "--repeat", "1", "--scenes", "P1", "--out", str(tmp_path / "o")]) == 0
 
 
 @needs_agent

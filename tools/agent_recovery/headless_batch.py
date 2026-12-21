@@ -106,14 +106,19 @@ def run_one(scene: str, mode: str, run_index: int, memory_path: str, args, env_d
         line = getattr(world, "dropped", (None,))[0]  # 상자를 놓은 줄
         rec["blocked_line"] = line
         rec["agent_target"] = False  # 청소 로봇은 에이전트가 맡지 않는다: 견줌에서 빼고 룰 결과만 적는다
-        # 풀림 = 막힌 그 줄을 청소함. 건너뛰었으면 skipped, 아직이면 not cleaned
-        cleaned = line is not None and line in rec["cleaner_lines_done"]
-        rec["result"] = ("cleaned" if cleaned else "skipped" if line in rec["cleaner_lines_skipped"]
-                         else "not cleaned")
-        rec["solved"] = rec["triggers"] == 0 and cleaned
+        rec["result"], rec["solved"] = f3_result(line, rec["cleaner_lines_done"], rec["cleaner_lines_skipped"],
+                                                 rec["triggers"])
     if not args.real and mode == "agent":
         rec["label"] = FAKE_LABEL
     return rec
+
+
+def f3_result(line, done, skipped, triggers: int) -> tuple:
+    """F3 풀림 = 상자를 놓은 그 줄을 청소함(다른 줄만 청소했으면 풀린 것이 아니다).
+    (결과, 풀림): cleaned / skipped(그 줄을 건너뜀) / not cleaned(아직)."""
+    cleaned = line is not None and line in done
+    result = "cleaned" if cleaned else "skipped" if line is not None and line in skipped else "not cleaned"
+    return result, triggers == 0 and cleaned
 
 
 def _lines(world, code, robot) -> list:
