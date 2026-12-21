@@ -3,6 +3,7 @@
     ros2 launch pode_vision vision.launch.py robot:=pode1
     ros2 launch pode_vision vision.launch.py robot:=pode1 with_dock:=true   # 도킹 노드도 같이
     ros2 launch pode_vision vision.launch.py robot:=pode1 detector:=true    # 검출 노드도 같이
+    ros2 launch pode_vision vision.launch.py robot:=pode1 detector:=true tracks:=true   # + 추적 노드
 
 로봇마다 다른 값(포트 · 캘리브레이션 파일 이름)은 저장소 루트 `config/robots.yaml`의 그 로봇 항목에서 읽는다
 (개발 규칙). 파일 위치는 `robots_file`, 비면 `$IPONIC_REPO/config/robots.yaml`이다.
@@ -17,6 +18,8 @@ detector는 YOLO 가상환경의 파이썬(`detector_python`)으로 띄운다. �
 detector를 켜면 camera_rx의 공유 메모리를 키운다(config/camera_shm.xml. 기본 크기로는 영상이 절반쯤 빠진다).
 Fast DDS 설정 파일을 이미 환경에 준 셸에서는 그것을 그대로 쓴다.
 camera:=false는 카메라를 다른 곳에서 이미 받고 있을 때 쓴다(포트 하나에 받는 프로그램은 하나).
+tracks(기본 false)는 `vision/detections`를 물체마다 이어 `vision/tracks`(JSON)를 내는 track_node를 띄운다.
+바퀴 명령은 내지 않는다. 로봇 TF(`/<robot>/tf`)에서 odom · map을 읽는다.
 
 이름 공간은 한 번만 붙인다: camera_rx · detector는 namespace=robot, 도킹 · 회피는 그 launch에 robot만 넘긴다.
 """
@@ -31,7 +34,8 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from pode_vision.calib import load_robot_table, pode_camera_table, robot_camera
 
-BOOL_ARGS = ("camera", "detector", "with_dock", "with_avoid", "debug_image")
+BOOL_ARGS = ("camera", "detector", "tracks", "with_dock", "with_avoid", "debug_image")
+TF_REMAP = [("/tf", "tf"), ("/tf_static", "tf_static")]
 DDS_PROFILE_ENV = ("FASTRTPS_DEFAULT_PROFILES_FILE", "FASTDDS_DEFAULT_PROFILES_FILE")
 
 
@@ -104,6 +108,15 @@ def _setup(context):
                          for name in ("model_path", "device")}],
             output="screen",
         ))
+    if _flag(context, "tracks"):
+        actions.append(Node(
+            package="pode_vision",
+            executable="track_node",
+            name="track_node",
+            namespace=robot,
+            remappings=TF_REMAP,
+            output="screen",
+        ))
     if _flag(context, "with_dock"):
         actions.append(_include("pode_dock", "dock.launch.py", "with_dock:=true", robot,
                                 debug_image))
@@ -130,6 +143,8 @@ def generate_launch_description():
                               description="YOLO 모델. 비면 share/podeamr/models/best.pt"),
         DeclareLaunchArgument("device", default_value="",
                               description="비면 GPU가 있으면 cuda:0, 없으면 cpu"),
+        DeclareLaunchArgument("tracks", default_value="false",
+                              description="true면 추적 노드도 띄움(vision/detections → vision/tracks)"),
         DeclareLaunchArgument("with_dock", default_value="false",
                               description="true면 pode_dock dock.launch.py도 띄움(관제 "
                                           "dock_node_robots와 같이 쓰지 않음)"),

@@ -119,11 +119,12 @@ def test_the_contract_is_version_1_11():
     assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.11"
 
 
-# ---- 계약 1.11: agent_recovery 위치 다시 잡기(AMCL 표준 서비스, 실물 · Gazebo만) ----
-def test_contract_1_11_adds_the_amcl_relocalize_service_only_outside_the_fake_check(contract):
+# ---- 계약 1.11: 에이전트 복구 — 로봇마다 물체 추적(기본 꺼짐) · AMCL 위치 다시 잡기(실물 · Gazebo만) ----
+def test_contract_1_11_adds_vision_tracks_and_amcl_relocalize_left_out_of_the_fake_check(contract):
     fake = {e.name for e in contract.expanded(include_real_only=False)}
     real = {e.name for e in contract.expanded(include_real_only=True)}
-    names = {f"/{pode}/request_nomotion_update" for pode in ("pode1", "pode2", "pode3")}
+    names = {f"/{p}/{n}" for p in ("pode1", "pode2", "pode3")
+             for n in ("vision/tracks", "request_nomotion_update")}
     assert names <= real and not names & fake
 
 
