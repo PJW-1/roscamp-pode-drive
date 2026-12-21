@@ -162,15 +162,15 @@ ros2 run pode_vision track_node --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_sta
              "x2": 2.07, "y2": 0.47, "valid": true, "age_s": 0.08, "samples": 17}]}
 ```
 
-- `stamp`: 추적에 넣은 가장 늦은 스캔 시각(s, 로봇 시계). 아직 없으면 `null`. PC와 로봇 시계가 맞는다는 보장이 없으므로(chrony 없음) 받는 쪽 시계와 빼지 않습니다. `age_s`도 같은 까닭으로 "마지막 프레임의 스캔 시각 + 그 프레임을 받은 뒤 지난 시간"을 지금으로 보고 셉니다(스캔에서 받기까지의 늦음은 들어가지 않음).
+- `stamp`: 추적에 넣은 가장 늦은 스캔 시각(s, 로봇 시계). 아직 없으면 `null`. PC와 로봇 시계가 맞는다는 보장이 없으므로(chrony 없음) 받는 쪽 시계와 빼지 않습니다. `age_s`는 "마지막 프레임의 스캔 시각 + 스캔에서 받기까지 늦음 + 받은 뒤 지난 시간"을 지금으로 보고 셉니다. 늦음(받은 때 노드 시계 − 스캔 시각)이 −0.05 ~ `latency_max_s`(2 s) 밖이면 시계가 어긋난 것으로 보고 늦음을 0으로 둡니다(로그 `clock_off`).
 - `frame`: `map`. 최신 map←odom TF가 없으면 `odom`이고 그때 `valid`는 `false`.
 - 위 `valid`: map TF가 있고, 마지막 검출 메시지가 `max_age_s`(0.5 s) 안에 왔고, 그것이 `camera_lost` · `scan_lost`가 아님. 이것이 `false`면 추적마다의 `valid`도 모두 `false`.
 - 추적마다: `id`(같은 물체는 같은 번호), `kind`(검출 `class_id`: `person` · `robot` · `object` · `unknown`), `x` · `y`(마지막 측정 시각의 추정 자리, m), `vx` · `vy` · `speed`(m/s, 로봇이 움직인 만큼은 빠짐), `x2` · `y2`(지금부터 2 s 뒤 등속 자리 = 자리 + 속도 × (2 + `age_s`)), `valid`(측정 5개 이상 · 0.3 s 이상 이어짐 · 마지막 측정이 0.5 s 안), `age_s`(마지막 측정에서 지난 시간), `samples`(받은 측정 수).
 - 0.5 s(`reset_gap_s`) 넘게 못 본 추적은 버립니다. 다시 보이면 새 번호입니다.
-- 종류가 다른 검출은 짝짓지 않습니다(사람 검출은 사람 추적에만). 게이트(9.21) 밖으로 튄 검출은 그 추적을 바꾸지 않고 새 추적이 됩니다.
-- 그 스캔 시각의 odom TF가 아직 없으면 기다렸다가(`tf_timeout_s` 0.2 s) 다시 보고, 그래도 없으면 그 프레임을 버리고 셉니다. 10 s마다 `tracks: frames=… no_tf=… old=… now=…`를 남깁니다.
+- 짝짓기: 종류가 같고 게이트 안인 짝 가운데 가장 많이 잇고, 그다음 비용 합이 가장 작게 정합니다(헝가리안). 종류가 다른 검출은 짝짓지 않습니다(사람 검출은 사람 추적에만). 게이트(9.21) 밖으로 튄 검출은 그 추적을 바꾸지 않고 새 추적이 됩니다.
+- 그 스캔 시각의 odom TF가 아직 없으면 기다렸다가(`tf_timeout_s` 0.2 s) 다시 보고, 그래도 없으면 그 프레임을 버리고 셉니다. 10 s마다 `tracks: frames=… no_tf=… old=… clock_off=… now=…`를 남깁니다.
 
-파라미터: `odom_frame` `odom`, `map_frame` `map`, `rate_hz` 10.0, `tf_timeout_s` 0.2, 그리고 계산 값(`tracks.py` `TrackParams`) `measurement_std` 0.05, `accel_std` 0.15, `initial_velocity_std` 0.20, `max_age_s` 0.5, `reset_gap_s` 0.5, `min_samples` 5, `min_duration_s` 0.3, `gate` 9.21, `horizon_s` 2.0, `step_s` 0.1.
+파라미터: `odom_frame` `odom`, `map_frame` `map`, `rate_hz` 10.0, `tf_timeout_s` 0.2, `latency_max_s` 2.0, 그리고 계산 값(`tracks.py` `TrackParams`) `measurement_std` 0.05, `accel_std` 0.15, `initial_velocity_std` 0.20, `max_age_s` 0.5, `reset_gap_s` 0.5, `min_samples` 5, `min_duration_s` 0.3, `gate` 9.21, `horizon_s` 2.0, `step_s` 0.1.
 
 출처: 계산(`pode_vision/tracks.py`)은 작업 폴더의 `pinky_dynamic_v424.py`에서 `_kalman_tracker`의 `CVKalman`과 상수, `_trajectory_predictor_v416`의 등속 `predict`만 가져왔습니다. 바퀴 명령 · 길 계획 · 절대 토픽 이름(`/human_tracking/...`)은 가져오지 않았습니다. 바꾼 것(여러 물체, 측정 표준편차 0.01 → 0.05 m)은 그 파일 머리에 적었습니다.
 
@@ -187,7 +187,7 @@ Gazebo에는 카메라가 없으므로 `tools/vision_stand_in/person_detections.
 3. **TF가 오는지**: `ros2 run tf2_ros tf2_echo odom base_footprint --ros-args -r /tf:=/pode1/tf -r /tf_static:=/pode1/tf_static` 몇 줄 본 뒤 Ctrl+C, 같은 명령을 `map odom`으로 한 번 더.
    - 기대: 둘 다 `Translation: [...]`이 나옴. `map odom`이 안 나오면 위치 추정(AMCL)이 아직 안 된 것이고, 추적은 `"frame": "odom"`, `"valid": false`로 나옵니다.
 4. **추적 노드 띄우기**(새 창): `ros2 run pode_vision track_node --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_static:=tf_static`
-   - 기대: 10 s 뒤 `tracks: frames=95~100 no_tf=0 old=0 now=…`. `no_tf`가 계속 0보다 크면 그 줄을 알려 주세요.
+   - 기대: 10 s 뒤 `tracks: frames=… no_tf=0 old=0 clock_off=… now=…`(`frames`는 검출이 있던 프레임 수라 앞에 아무것도 없으면 0일 수 있음). `no_tf`가 계속 0보다 크거나 `clock_off`가 `frames`와 같으면(PC와 로봇 시계가 2 s 넘게 어긋남) 그 줄을 알려 주세요.
 5. **보기**(새 창): `ros2 topic echo /pode1/vision/tracks --field data`
    - 기대: 초당 10줄, `"frame":"map","valid":true`. 앞 1 m · ±31° 안에 아무도 없으면 벽 · 진열대만 `unknown` 등으로 보일 수 있습니다.
 6. **서 있는 사람**: 로봇 정면 0.6 ~ 0.8 m에 사람이 10 s 가만히 섭니다. 기록: `timeout 12 ros2 topic echo /pode1/vision/tracks --field data > ~/tracks_stand.txt`

@@ -137,3 +137,33 @@ def test_cv_kalman_matches_source_constants():
             p.min_duration_s, p.gate, p.horizon_s, p.step_s) == (0.15, 0.20, 0.5, 0.5, 5, 0.3, 9.21,
                                                                  2.0, 0.1)
     assert len(T.predict(0, 0, 1, 0, 0, p)) == 21
+    assert p.measurement_std == 0.05   # 출처 0.01에서 바꿈(tracks.py 머리, 아래 시험)
+
+
+def test_source_measurement_std_splits_a_noisy_walker():
+    # 2 cm 잡음으로 0.4 m/s 걷는 사람: 출처 0.01이면 게이트에 걸려 번호가 갈리고, 0.05면 하나로 이어진다
+    def made(std, seed):
+        rng = random.Random(seed)
+        tr = T.Tracker(T.TrackParams(measurement_std=std))
+        run(tr, [[("person", 0.04 * k + rng.gauss(0, 0.02), 1.0 + rng.gauss(0, 0.02))] for k in range(30)])
+        return tr.next_id - 1
+
+    assert max(made(0.05, s) for s in range(20)) == 1
+    assert sum(made(0.01, s) for s in range(20)) > 40
+
+
+def test_assignment_keeps_both_ids_when_the_cheapest_pair_would_steal_one():
+    # 가장 싼 짝(0.06 → 1번)부터 정하면 -0.08은 1번에만 게이트 안이라 새 번호가 된다. 둘 다 이어야 한다
+    tr = T.Tracker()
+    tr.update(100.0, [("person", 0.0, 0.0), ("person", 0.15, 0.0)])
+    tr.update(100.1, [("person", 0.06, 0.0), ("person", -0.08, 0.0)])
+    tracks = by_id(tr, 100.1)
+    assert sorted(tracks) == [1, 2]
+    assert tracks[1]["x"] < 0.0 < tracks[2]["x"] < 0.15
+
+
+def test_assignment_matches_as_many_as_the_gate_allows():
+    assert T.assign([[1.0, 2.0], [0.5, T.FAR]]) == [(0, 1), (1, 0)]
+    assert T.assign([[T.FAR, T.FAR]]) == []
+    assert sorted(T.assign([[3.0], [1.0], [2.0]])) == [(1, 0)]
+    assert T.assign([]) == []

@@ -87,9 +87,13 @@ def test_node_publishes_delayed_detections_with_detector_stamps():
     m.scale.x = m.scale.y = 0.3
     persons.publish(MarkerArray(markers=[m]))
 
+    sent = set()
+
     def send():
         o = Odometry()
         o.header.frame_id = "map"
+        o.header.stamp = node.get_clock().now().to_msg()
+        sent.add((o.header.stamp.sec, o.header.stamp.nanosec))
         o.pose.pose.position.x, o.pose.pose.position.y = 1.0, 1.0
         o.pose.pose.orientation.w = 1.0
         pose.publish(o)
@@ -107,6 +111,7 @@ def test_node_publishes_delayed_detections_with_detector_stamps():
             (d,) = g.detections
             assert g.header.frame_id == d.header.frame_id == "base_footprint"
             assert d.header.stamp == g.header.stamp
+            assert (g.header.stamp.sec, g.header.stamp.nanosec) in sent   # 판단에 쓴 자세의 시각
             assert d.results[0].hypothesis.class_id == "person"
             assert (d.bbox.center.position.x, d.bbox.center.position.y) == pytest.approx((0.65, 0.0))
             late = t - (g.header.stamp.sec + g.header.stamp.nanosec * 1e-9)

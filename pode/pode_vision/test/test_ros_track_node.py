@@ -182,6 +182,7 @@ def test_robot_clock_offset_does_not_age_tracks(node, offset):
     (e,) = out["tracks"]
     assert out["valid"] and e["valid"] and 0.0 <= e["age_s"] < 0.2
     assert out["stamp"] == pytest.approx(t0 + 0.7)
+    assert node.counts["clock_off"] == 8
 
 
 def test_empty_message_with_a_later_image_time_does_not_drop_the_next_scan(node):
@@ -193,3 +194,20 @@ def test_empty_message_with_a_later_image_time_does_not_drop_the_next_scan(node)
     node.on_detections(detections(t + 0.35, t + 0.1, [("person", 1.0, 0.0)]))
     (e,) = node.snapshot()["tracks"]
     assert e["samples"] == 2 and node.counts["old"] == 0
+
+
+@pytest.mark.parametrize("delay", [0.3, 0.7])
+def test_delivery_delay_counts_in_the_age(node, delay):
+    t0 = now_s(node) - delay - 0.7   # 마지막 스캔이 받는 때보다 delay초 앞
+    node.tf.set_transform(transform("odom", "base_footprint", t0 - 1.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("odom", "base_footprint", t0 + 3.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("map", "odom", t0, 0.0, 0.0), "t")
+    for k in range(8):
+        node.on_detections(detections(t0 + 0.1 * k, t0 + 0.1 * k, [("person", 1.0, 0.0)]))
+    tracks = node.snapshot()["tracks"]
+    assert node.counts["clock_off"] == 0
+    if delay < 0.5:
+        (e,) = tracks
+        assert e["valid"] and e["age_s"] == pytest.approx(delay, abs=0.1)
+    else:
+        assert tracks == []   # 0.5 s(reset_gap_s)보다 늦게 온 측정만 있으면 추적이 없다

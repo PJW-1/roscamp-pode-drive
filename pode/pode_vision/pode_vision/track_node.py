@@ -75,14 +75,16 @@ class TrackNode(Node):
         self.odom_frame = param("odom_frame", "odom")
         self.map_frame = param("map_frame", "map")
         self.tf_timeout_s = float(param("tf_timeout_s", 0.2))
+        self.latency_max_s = float(param("latency_max_s", 2.0))
         rate_hz = float(param("rate_hz", 10.0))
         self.tracker = T.Tracker(self.params)
-        self.pending = []           # TF를 기다리는 프레임 [(스캔 시각, 틀, 검출, 받은 때)]
+        self.pending = []           # TF를 기다리는 프레임 [(스캔 시각, 틀, 검출, 받은 때, 늦음)]
         self.newest = None          # 쓴 프레임 가운데 가장 늦은 스캔 시각(s, 로봇 시계)
         self.newest_at = None       # 그 프레임을 받은 때(단조 시계)
+        self.newest_lag = 0.0       # 그 프레임이 스캔에서 받기까지 늦은 시간(s, 시계를 믿을 수 없으면 0)
         self.received = None        # 마지막 검출 메시지를 받은 때(단조 시계)
         self.lost = False           # 마지막 메시지가 camera_lost · scan_lost였나
-        self.counts = {"frames": 0, "no_tf": 0, "old": 0}
+        self.counts = {"frames": 0, "no_tf": 0, "old": 0, "clock_off": 0}
         if tf_buffer is None:
             from tf2_ros import Buffer, TransformListener
             tf_buffer = Buffer()
@@ -105,15 +107,20 @@ class TrackNode(Node):
         self.lost = frames is None
         if self.lost:
             return   # 끊김: 추적을 바꾸지 않는다(오래되면 reset_gap_s로 버려진다)
+        clock = seconds(self.get_clock().now().to_msg())
         for (sec, nsec, frame), items in frames.items():
-            self.pending.append(((sec, nsec), frame, items, self.received))
+            lag = clock - (sec + nsec * 1e-9)
+            if not -0.05 <= lag <= self.latency_max_s:   # 출처 받는 규칙의 -0.05 s. 그 밖이면 시계가 어긋남
+                self.counts["clock_off"] += 1
+                lag = 0.0
+            self.pending.append(((sec, nsec), frame, items, self.received, max(lag, 0.0)))
         self.pending.sort(key=lambda f: f[0])
         self._drain()
 
     def _drain(self):
         """기다리는 프레임을 스캔 시각 순서로 추적에 넣는다. TF가 아직 없으면 거기서 멈추고 다음에 다시 본다."""
         while self.pending:
-            (sec, nsec), frame, items, at = self.pending[0]
+            (sec, nsec), frame, items, at, lag = self.pending[0]
             stamp = sec + nsec * 1e-9
             if self.newest is not None and stamp <= self.newest:
                 self.counts["old"] += 1
@@ -129,7 +136,7 @@ class TrackNode(Node):
             items = [(kind, *self._moved(pose, x, y)) for kind, x, y in items]
             self.pending.pop(0)
             self.tracker.update(stamp, items)
-            self.newest, self.newest_at = stamp, at
+            self.newest, self.newest_at, self.newest_lag = stamp, at, lag
             self.counts["frames"] += 1
 
     @staticmethod
@@ -138,13 +145,13 @@ class TrackNode(Node):
         return e["x"], e["y"]
 
     def now(self):
-        """스캔 시계(로봇 시계)로 본 지금: 마지막 프레임의 스캔 시각 + 그 프레임을 받은 뒤 지난 시간.
+        """스캔 시계(로봇 시계)로 본 지금: 마지막 프레임의 스캔 시각 + 받기까지 늦음 + 받은 뒤 지난 시간.
 
-        이 PC와 로봇 시계가 어긋나도(chrony 없음) 나이가 틀리지 않게 받은 때로 센다. 스캔에서 받기까지의
-        늦음은 나이에 들어가지 않는다."""
+        늦음은 받은 때 이 노드 시계 - 스캔 시각이다. 그 값이 -0.05 ~ latency_max_s 밖이면 PC와 로봇 시계가
+        어긋난 것(chrony 없음)으로 보고 0으로 둔다. 그때는 늦음이 나이에 들어가지 않는다(clock_off로 셈)."""
         if self.newest is None:
             return seconds(self.get_clock().now().to_msg())
-        return self.newest + (time.monotonic() - self.newest_at)
+        return self.newest + self.newest_lag + (time.monotonic() - self.newest_at)
 
     def snapshot(self):
         self._drain()
@@ -168,7 +175,7 @@ class TrackNode(Node):
     def _report(self):
         c = self.counts
         self.get_logger().info(f"tracks: frames={c['frames']} no_tf={c['no_tf']} old={c['old']} "
-                               f"now={len(self.tracker.tracks)}")
+                               f"clock_off={c['clock_off']} now={len(self.tracker.tracks)}")
         if c["no_tf"]:
             self.get_logger().warning(f"{c['no_tf']} frames had no {self.odom_frame} TF at scan time")
         self.counts = {k: 0 for k in c}

@@ -21,7 +21,7 @@ python3 tools/vision_stand_in/person_detections.py --ros-args -r __ns:=/pode1 -p
 
 | 토픽 | 형 | 내용 |
 |---|---|---|
-| `vision/detections` (→ `/pode1/vision/detections`) | `vision_msgs/Detection3DArray`, reliable 5 | `rate_hz`(10) 주기로 판단을 만들고 `delay_s` 뒤에 냄. 틀 `base_footprint`(x 앞, y 왼쪽), 자리는 로봇 쪽 가장 가까운 표면 점, `class_id` `person` · `object`, 점수 1.0. 묶음 `header.stamp`(영상 시각)와 검출마다 `header.stamp`(스캔 시각)는 둘 다 판단을 만든 때(참 자리를 본 때) |
+| `vision/detections` (→ `/pode1/vision/detections`) | `vision_msgs/Detection3DArray`, reliable 5 | `rate_hz`(10) 주기로 판단을 만들고 `delay_s` 뒤에 냄. 틀 `base_footprint`(x 앞, y 왼쪽), 자리는 로봇 쪽 가장 가까운 표면 점, `class_id` `person` · `object`, 점수 1.0. 묶음 `header.stamp`(영상 시각)와 검출마다 `header.stamp`(스캔 시각)는 둘 다 판단에 쓴 로봇 참 자세의 시각(그 `Odometry`의 `header.stamp`, 비었으면 받은 때). 같은 자세로는 한 번만 만듦 |
 
 ## 파라미터
 

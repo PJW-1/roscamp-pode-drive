@@ -5,7 +5,8 @@ Gazebo에는 카메라가 없으므로, 사람 모형(원기둥)과 (켜면) 상
 같은 꼴의 메시지를 만든다. 늦음(`delay_s`), 놓침(`dropout`), 자리 잡음(`noise_std_m`), 시야각(`fov_deg`),
 거리(`range_m`)를 섞는다. 자리는 로봇 쪽 가장 가까운 표면 점(실물은 라이다 덩어리의 가장 가까운 점)이다.
 시각 규칙은 검출 노드와 같다: 묶음 header.stamp = 영상 시각, 검출마다 header.stamp = 스캔 시각. 대역은 둘 다
-그 판단을 만든 때(참 자리를 본 때)이고, 늦음만큼 뒤에 낸다. 틀은 base_footprint.
+판단에 쓴 로봇 참 자세의 시각(그 Odometry의 header.stamp, 비었으면 받은 때)이고, 그 시각 + 늦음에 낸다.
+틀은 base_footprint.
 
     python3 tools/vision_stand_in/person_detections.py --ros-args -r __ns:=/pode1 -p use_sim_time:=true
 
@@ -133,7 +134,8 @@ def run():
             self.rng = random.Random(self.p.seed)
             self.line = DelayLine(self.p.delay_s)
             self.shapes = {}                                # (topic, ns, id) → (종류, 모양)
-            self.pose = self.pose_at = None
+            self.pose = self.pose_at = self.pose_stamp = None
+            self.pushed = None                              # 마지막으로 판단을 만든 자세 시각
             self.create_subscription(Odometry, pose_topic, self.on_pose, qos_profile_sensor_data)
             self.create_subscription(MarkerArray, persons_topic,
                                      lambda m: self.on_markers(m, "persons"), marker_qos)
@@ -154,6 +156,9 @@ def run():
         def on_pose(self, msg):
             p, q = msg.pose.pose.position, msg.pose.pose.orientation
             self.pose, self.pose_at = (p.x, p.y, yaw_of(q)), self.now()
+            s = msg.header.stamp
+            self.pose_msg_stamp = s if (s.sec or s.nanosec) else self.get_clock().now().to_msg()
+            self.pose_stamp = self.pose_msg_stamp.sec + self.pose_msg_stamp.nanosec * 1e-9
 
         def on_markers(self, msg, source):
             for m in msg.markers:
@@ -173,21 +178,20 @@ def run():
 
         def tick(self):
             now = self.now()
-            if self.pose is not None and now - self.pose_at <= self.pose_timeout_s:
-                self.line.push(now, seen(self.pose, list(self.shapes.values()), self.p, self.rng))
-            for t, items in self.line.due(now):
-                self.pub.publish(message(t, items))
+            # 판단 시각은 그 자세를 잰 시각(받는 쪽이 그 시각의 TF로 옮김). 같은 자세로 두 번 만들지 않는다
+            if (self.pose is not None and now - self.pose_at <= self.pose_timeout_s
+                    and self.pose_stamp != self.pushed):
+                self.pushed = self.pose_stamp
+                self.line.push(self.pose_stamp, (self.pose_msg_stamp, seen(
+                    self.pose, list(self.shapes.values()), self.p, self.rng)))
+            for _, (stamp, items) in self.line.due(now):
+                self.pub.publish(message(stamp, items))
 
-    def stamp_of(t):
-        sec = math.floor(t)
-        from builtin_interfaces.msg import Time
-        return Time(sec=int(sec), nanosec=min(int((t - sec) * 1e9), 999_999_999))
-
-    def message(t, items):
-        header = Header(stamp=stamp_of(t), frame_id=FRAME)
+    def message(stamp, items):
+        header = Header(stamp=stamp, frame_id=FRAME)
         out = Detection3DArray(header=header)
         for kind, x, y in items:
-            d = Detection3D(header=Header(stamp=stamp_of(t), frame_id=FRAME))
+            d = Detection3D(header=Header(stamp=stamp, frame_id=FRAME))
             h = ObjectHypothesisWithPose()
             h.hypothesis.class_id, h.hypothesis.score = kind, 1.0
             d.results.append(h)
