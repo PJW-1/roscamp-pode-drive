@@ -86,6 +86,9 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
   FollowPath, FollowPathThrough, FollowPathReverse에 `use_collision_detection: false`를 쓴다. 마당 goal(FollowPathGoal,
   `avoidance.yaml`)의 검사는 원본 값 그대로다(저장소 원본은 켬). 켜 두려면 `FIXED_LINE_CHECK=1 ./start.sh ...`(`--fixed-line-check`). 안 주거나 `0`이면 끔,
   다른 값은 start.sh가 거절한다(종료 2). 위험: 고정 경로에서는 앞의 충돌을 미리 알아채는 곳이 없어진다. 로봇 사이 간격은 관제에 맡긴다.
+- 관제 에이전트의 곧은 이동(`target_id`가 `AGENT`)만은 `AGENT_GUARD=1 ./start.sh ...`(`agent_guard:=true`, 기본 끔)로 충돌 검사를 켠
+  `FollowPathGuarded`로 달린다. 앞에 물체가 보이면 그 자리에 서고 `NAV_ABORTED`로 끝낸다(후진 · 다시 보내기 없음). 끄면 그 이동을 `NAV_UNAVAILABLE`로
+  거절한다. 위 고정 경로 설정은 그대로다. `CLEANER=1` · `NO_MOTION=1`과는 함께 받지 않는다.
 - 속도 상한 없음: `params/` 사본의 값이 곧 최고 속도다.
 - keepout은 `keepout_mask`를 줄 때만 켜진다. 이 묶음은 기본으로 `maps/arena_v7_keepout.yaml`을 준다.
 - 스캔 거르개 꺼짐(`narrow_strips` 비움).

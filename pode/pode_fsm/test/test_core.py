@@ -1639,3 +1639,121 @@ def test_the_join_does_not_change_progress_or_arrival():
     assert fsm._active.s == pytest.approx(0.0)
     cmds = fsm.nav_result(send.seq, "succeeded", 9.0, (0.36, 1.94, NORTH), no_obstacle)
     assert Finish("g1", True, "") in cmds
+
+
+# ---- 관제 에이전트의 곧은 이동(target_id "AGENT"): 충돌 검사하는 controller로만, 막히면 선 채 끝낸다 ----
+def guarded(costmap_at=1.0, **params):
+    fsm = ready(agent_guard=True, **params)
+    if costmap_at is not None:
+        fsm.see_costmap(costmap_at)
+    return fsm
+
+
+def agent_move(fsm, gid="a1", t=1.0, mode="follow_path", pose=(*P3, NORTH)):
+    return fsm.move(gid, t, "AGENT", (*P4, NORTH), [P3, P4], pose, mode=mode)
+
+
+@pytest.mark.parametrize("mode", ["", "follow_path"])
+def test_an_agent_line_is_sent_as_guarded(mode):
+    [send] = sends(agent_move(guarded(), mode=mode))
+    assert send.guarded and send.final_goal
+
+
+def test_other_lines_and_agent_nav_goals_are_not_guarded():
+    fsm = guarded()
+    assert [s.guarded for s in sends(move(fsm, "g1", 1.0))] == [False]
+    cmds = agent_move(fsm, mode="nav_goal")
+    assert sends(cmds) == [] and "Finish" in kinds(cmds) and fsm.current_goal() == "AGENT"
+
+
+def test_an_agent_line_without_the_guarded_controller_is_refused_and_the_robot_stops():
+    fsm = ready()
+    fsm.see_costmap(1.0)
+    move(fsm, "g1", 1.0)
+    cmds = agent_move(fsm)
+    assert sends(cmds) == [] and Finish("a1", False, NAV_UNAVAILABLE) in cmds
+    assert Finish("g1", False, CANCELED) in cmds and CancelNav() in cmds
+    assert fsm.state() == IDLE
+
+
+@pytest.mark.parametrize("params", [{}, {"local_yield": True}])
+def test_a_guarded_collision_abort_ends_at_once_without_any_recovery(params):
+    fsm = guarded(**params)
+    [send] = sends(agent_move(fsm))
+    # Nav2는 1 s 서 있다가 포기한다. 그 사이에도 후진 · 막힘 기다리기 · 양보를 하지 않는다
+    for i in range(1, 40):
+        t = 1.0 + 0.05 * i
+        fsm.heartbeat(t)
+        fsm.see_costmap(t)
+        cmds = fsm.tick(t, (*P3, NORTH), STILL, obstacle)
+        assert not {"BackUp", "CancelNav", "SendPath", "Finish"} & set(kinds(cmds))
+        assert fsm.state() == MOVING
+    cmds = fsm.nav_result(send.seq, "aborted", 3.0, (*P3, NORTH), obstacle)
+    assert Finish("a1", False, NAV_ABORTED) in cmds
+    assert not {"BackUp", "SendPath", "ClearCostmap"} & set(kinds(cmds))
+    assert fsm.state() == IDLE
+    fsm.see_costmap(5.0)
+    assert not {"BackUp", "SendPath"} & set(kinds(fsm.tick(5.0, (*P3, NORTH), STILL, obstacle)))
+
+
+def test_every_resend_of_a_guarded_line_stays_guarded():
+    fsm = guarded(follow_watch_s=1.0, follow_resend_max=1)
+    [send] = sends(agent_move(fsm))
+    far = fsm.nav_result(send.seq, "succeeded", 1.5, (*P3, NORTH), no_obstacle)
+    stale = fsm.follow_stale(fsm._active.seq, 2.0, (*P3, NORTH), no_obstacle)
+    near = (0.35, 1.85, NORTH)
+    fsm.see_costmap(2.9)
+    fsm.heartbeat(2.9)
+    refresh = fsm.tick(3.0, near, DRIVING, no_obstacle)
+    again = [s for cmds in (far, stale, refresh) for s in sends(cmds)]
+    assert len(again) == 3 and all(s.guarded for s in again)
+    gone = fsm.follow_stale(fsm._active.seq, 4.0, near, no_obstacle)
+    assert Finish("a1", False, NAV_ABORTED) in gone and not sends(gone)
+
+
+@pytest.mark.parametrize("seen", [None, -1.5])
+def test_a_guarded_line_is_not_started_without_a_fresh_costmap(seen):
+    fsm = guarded(costmap_at=seen)
+    cmds = agent_move(fsm)
+    assert sends(cmds) == [] and Finish("a1", False, NAV_ABORTED) in cmds
+
+
+def test_a_guarded_line_stops_when_the_costmap_goes_silent():
+    fsm = guarded()
+    agent_move(fsm)
+    for t in (2.0, 2.9):
+        fsm.heartbeat(t)
+        assert "Finish" not in kinds(fsm.tick(t, (*P3, NORTH), DRIVING, no_obstacle))
+    fsm.heartbeat(3.1)
+    cmds = fsm.tick(3.1, (*P3, NORTH), DRIVING, no_obstacle)
+    assert Finish("a1", False, NAV_ABORTED) in cmds and CancelNav() in cmds
+
+
+def test_a_plain_line_does_not_need_the_costmap():
+    fsm = guarded(costmap_at=None)
+    move(fsm, "g1", 1.0)
+    fsm.heartbeat(9.0)
+    assert "Finish" not in kinds(fsm.tick(9.0, (*P3, NORTH), DRIVING, no_obstacle))
+
+
+def test_estop_heartbeat_loss_and_cancel_end_a_guarded_line_like_any_other():
+    for act, why in ((lambda f: f.estop(True, 1.5), "ESTOP"), (lambda f: f.cancel("a1", 1.5), CANCELED),
+                     (lambda f: f.tick(2.9, (*P3, NORTH), DRIVING, no_obstacle), HEARTBEAT_LOST)):
+        fsm = guarded()
+        agent_move(fsm)
+        cmds = act(fsm)
+        assert Finish("a1", False, why) in cmds and CancelNav() in cmds
+
+
+def test_a_guarded_line_does_not_inherit_a_blocked_report():
+    fsm = guarded(recovery_attempts=0)
+    move(fsm, "g1", 1.0)
+    for t in (1.5, 2.6):
+        fsm.heartbeat(t)
+        fsm.tick(t, (*P3, NORTH), STILL, obstacle)
+    assert fsm.state() == BLOCKED
+    fsm.see_costmap(2.7)
+    [send] = sends(agent_move(fsm, t=2.7))
+    assert fsm.state() == MOVING
+    fsm.nav_result(send.seq, "aborted", 3.8, (*P3, NORTH), obstacle)
+    assert fsm.state() == IDLE
