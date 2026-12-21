@@ -1,0 +1,81 @@
+{
+ "blockers": [],
+ "camera": null,
+ "carrying": [],
+ "clearance_m": {
+  "back": 0.92,
+  "front": 0.9,
+  "left": 0.0,
+  "right": 0.62
+ },
+ "failure": "NAV_ABORTED",
+ "free_points": [
+  {
+   "dir": "back-right",
+   "dist_m": 0.25,
+   "x": 0.823,
+   "y": 0.528
+  },
+  {
+   "dir": "right",
+   "dist_m": 0.25,
+   "x": 1.0,
+   "y": 0.455
+  },
+  {
+   "dir": "front-right",
+   "dist_m": 0.25,
+   "x": 1.177,
+   "y": 0.528
+  },
+  {
+   "dir": "back-right",
+   "dist_m": 0.45,
+   "x": 0.682,
+   "y": 0.387
+  }
+ ],
+ "goal": {
+  "dest": "OUTBOUND",
+  "node": "N_E",
+  "x": 1.63,
+  "y": 0.65
+ },
+ "in_keepout": false,
+ "keepout_exit": null,
+ "others": [
+  {
+   "fault": "",
+   "path_ahead": [],
+   "phase": "PARKED",
+   "robot": "pode2",
+   "state": "IDLE",
+   "x": 0.13,
+   "y": 0.15
+  },
+  {
+   "fault": "",
+   "path_ahead": [],
+   "phase": "PARKED",
+   "robot": "pode3",
+   "state": "IDLE",
+   "x": 1.85,
+   "y": 0.15
+  }
+ ],
+ "people": [],
+ "pose": {
+  "x": 1.0,
+  "y": 0.705,
+  "yaw_deg": 0.0
+ },
+ "pose_doubt": true,
+ "pose_spread_m": null,
+ "robot": "pode1",
+ "role": "transport",
+ "same_failures": 1,
+ "still_s": 0.0,
+ "tried": [],
+ "trigger": "plan_fail",
+ "zone": "HALL"
+}

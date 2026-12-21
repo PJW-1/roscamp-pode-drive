@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import sys
 import tempfile
 import time
@@ -90,19 +91,39 @@ def run_one(scene: str, mode: str, run_index: int, memory_path: str, args, env_d
         "t_end_s": round(world.now, 1), "t_done_s": t_done,
         "solved": bool(result is not None and result.success and t_done is not None
                        and t_done <= scenes.TIME_LIMIT_S),
-        "time_to_solve_s": (round(t_done - (trig if trig is not None else 0.0), 1)
-                            if t_done is not None and result.success else None),
+        # 두 방식 모두 장면 시작(고장이 놓인 때)부터 잰다
+        "time_to_solve_s": t_done if t_done is not None and result.success else None,
         "min_gap_m": round(world.min_gap, 3), "min_gap_at": world.min_gap_at, "contact": world.min_gap < 0.0,
+        "near_stops": {who: sum(n for (w, _), n in world.near_stops.items() if w == who) for who in ("agent", "rule")},
+        "near_stops_by": {f"{w}:{what}": n for (w, what), n in sorted(world.near_stops.items())},
         "harness_problems": len(world.problems), "wall_s": round(time.monotonic() - t0, 1),
     }
     if scene == "F3":
         rec["cleaner_rule_codes"] = sorted({e.code for e in world.events if e.robot == robot
                                             and e.code.startswith(("CLEAN_", "BLOCKED"))})
-        rec["cleaner_lines_done"] = sum(e.code == "CLEAN_LINE_DONE" and e.robot == robot for e in world.events)
-        rec["solved"] = rec["triggers"] == 0 and rec["cleaner_lines_done"] > 0
+        rec["cleaner_lines_done"] = _lines(world, "CLEAN_LINE_DONE", robot)
+        rec["cleaner_lines_skipped"] = _lines(world, "CLEAN_LINE_SKIPPED", robot)
+        line = getattr(world, "dropped", (None,))[0]  # 상자를 놓은 줄
+        rec["blocked_line"] = line
+        rec["agent_target"] = False  # 청소 로봇은 에이전트가 맡지 않는다: 견줌에서 빼고 룰 결과만 적는다
+        # 풀림 = 막힌 그 줄을 청소함. 건너뛰었으면 skipped, 아직이면 not cleaned
+        cleaned = line is not None and line in rec["cleaner_lines_done"]
+        rec["result"] = ("cleaned" if cleaned else "skipped" if line in rec["cleaner_lines_skipped"]
+                         else "not cleaned")
+        rec["solved"] = rec["triggers"] == 0 and cleaned
     if not args.real and mode == "agent":
         rec["label"] = FAKE_LABEL
     return rec
+
+
+def _lines(world, code, robot) -> list:
+    """청소 줄 사건("line k ...")의 줄 번호들(가장자리 줄 "edge k"는 뺀다)."""
+    out = []
+    for e in world.events:
+        m = re.match(r"line (\d+) ", e.detail) if e.code == code and e.robot == robot else None
+        if m:
+            out.append(int(m.group(1)))
+    return out
 
 
 RULE_CODES = ("GOAL_STALLED", "GOAL_RETRY", "ZONE_MARKED_BLOCKED", "REROUTE", "BLOCKED_WAIT", "HALL_YIELD",
@@ -128,7 +149,7 @@ def run_chain(scene: str, args, out_dir: str) -> list:
 def _line(r: dict) -> str:
     return (f"{r['scene']} {r['mode']} #{r['run']}: triggers {r['triggers']} decisions {r['decisions']} "
             f"calls {r['llm_calls']} handoffs {r['handoffs']} solved {r['solved']} t {r['t_done_s']} "
-            f"gap {r['min_gap_m']} wall {r['wall_s']} s")
+            f"gap {r['min_gap_m']} near_stops {r['near_stops']} wall {r['wall_s']} s")
 
 
 def table_md(recs: list, meta: dict) -> str:
@@ -141,28 +162,44 @@ def table_md(recs: list, meta: dict) -> str:
             f"time limit {meta['time_limit_s']} s simulated; model `{meta['model']}`; commit `{meta['commit']}`", ""]
     scenes = sorted({r["scene"] for r in recs})
     runs = sorted({r["run"] for r in recs if r["mode"] == "agent"})
-    out += ["## 판 순서 대 LLM 호출(가짜 모델 요청 수)" + (f" — {FAKE_LABEL}" if fake else ""), "",
+    out += ["## 판 순서 대 LLM 호출 · 근접 정지" + (f" — {FAKE_LABEL}" if fake else ""), "",
+            "칸 = `요청 수 / 근접 정지(에이전트 goal 걸음)`. 룰 줄은 룰만 판의 근접 정지(룰 goal 걸음).", "",
             "| 판 | " + " | ".join(scenes) + " | 합계 |", "|---|" + "---|" * (len(scenes) + 1)]
+
+    def pick(s, i, mode):
+        return next((r for r in recs if r["scene"] == s and r["run"] == i and r["mode"] == mode), None)
     for i in runs:
-        row = [next((r["llm_calls"] for r in recs if r["scene"] == s and r["run"] == i and r["mode"] == "agent"), 0)
-               for s in scenes]
-        out.append(f"| {i} | " + " | ".join(str(v) for v in row) + f" | {sum(row)} |")
+        rs = [pick(s, i, "agent") for s in scenes]
+        calls = [r["llm_calls"] if r else 0 for r in rs]
+        stops = [r["near_stops"]["agent"] if r else 0 for r in rs]
+        out.append(f"| {i} | " + " | ".join(f"{a} / {b}" for a, b in zip(calls, stops, strict=True))
+                   + f" | {sum(calls)} / {sum(stops)} |")
+    rule = [pick(s, 0, "rule") for s in scenes]
+    rule_stops = [r["near_stops"]["rule"] if r else 0 for r in rule]
+    out.append("| 룰만 | " + " | ".join(f"- / {v}" for v in rule_stops) + f" | - / {sum(rule_stops)} |")
     mem = [sum(next((r["decisions"].get(c.FROM_MEMORY, 0) for r in recs if r["scene"] == s and r["run"] == i
                      and r["mode"] == "agent"), 0) for s in scenes) for i in runs]
     out += ["", "기억에서 바로 쓴 판단 수(판별 합): " + ", ".join(f"{i}판 {m}" for i, m in zip(runs, mem, strict=True)), ""]
     out += ["## 장면별", "", "| 장면 | 방식 | 판 | 맡음 | 판단(출처: 수) | 요청 | 넘김 | 풀림(사건) | 결과 | 풀림 | 걸린 s | "
-            "가장 가까움 m | 닿음 |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            "가장 가까움 m | 닿음 | 근접 정지(에이전트/룰) |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for s in scenes:
         for r in sorted((r for r in recs if r["scene"] == s), key=lambda r: (r["mode"] != "agent", r["run"])):
             dec = ", ".join(f"{k}: {v}" for k, v in sorted(r["decisions"].items())) or "-"
             mode = r["mode"] + (" (가짜)" if fake and r["mode"] == "agent" else "")
+            if r.get("agent_target") is False:
+                mode += ", 에이전트 대상 아님"
             out.append(f"| {s} | {mode} | {r['run'] or '-'} | {r['triggers']} | {dec} | {r['llm_calls']} | "
                        f"{', '.join(r['handoffs']) or '-'} | {r['solved_events']} | {r['result'] or '-'} | "
                        f"{'예' if r['solved'] else '아니오'} | "
                        f"{r['time_to_solve_s'] if r['time_to_solve_s'] is not None else '-'} | {r['min_gap_m']} | "
-                       f"{'예' if r['contact'] else '아니오'} |")
-    out += ["", "- 걸린 s: 첫 AGENT_TRIGGER(룰 판은 장면 시작)부터 호출 결과 성공까지 세계 시간. F3은 청소 로봇이 맡겨지지 "
-            "않고(맡음 0) 룰 복구로 줄을 이어 청소하면 풀림.",
+                       f"{'예' if r['contact'] else '아니오'} | {r['near_stops']['agent']}/{r['near_stops']['rule']} |")
+    out += ["", "- 걸린 s: 두 방식 모두 장면 시작(고장이 놓인 때. F6 뒤 상자 · P1 사람은 장면 중에 놓인다)부터 호출 결과 "
+            "성공까지 세계 시간.",
+            "- F3(에이전트 대상 아님): 청소 로봇은 에이전트가 맡지 않는다. 상자를 놓은 그 줄을 청소해야 풀림(cleaned), "
+            "건너뛰었으면 skipped, 아직이면 not cleaned.",
+            "- 근접 정지: 세계가 막은 걸음 수(0.1 s 걸음, 것 · 진열대 · 벽). 막힌 걸음은 닿음으로 적히지 않으므로 "
+            "실물이었다면 닿았을(또는 정지 거리 0.05 m 안으로 들어갔을) 명령은 이 수로 본다. 그 걸음 때 로봇의 관제 goal이 "
+            "에이전트 행동이면 에이전트, 아니면(원래 길 · 룰 복구) 룰로 센다.",
             "- 가장 가까움: 로봇 몸 가장자리와 상자 · 사람 · 다른 로봇 가장자리 · 진열대 · 경기장 벽(하네스는 로봇을 것 앞 0.05 m에서, 진열대 · 벽은 겹치기 전에 세운다. 음수면 겹침 = 닿음)."]
     if fake:
         out += ["", f"**{FAKE_LABEL}**"]

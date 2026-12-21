@@ -8,6 +8,8 @@
 - hooks: (조건, 할 일) 한 번씩. 걸음마다 먼저 본다(지나간 뒤 뒤에 상자 놓기, 사람 걸어오기)
 - 막혀 선 로봇은 가장 가까운 것의 가장자리 점과 종류를 보고한다(quiet면 MOVING만, 소리 없는 멈춤)
 - 카메라 추적(vision/tracks): 사람은 pode1의 추적으로 agent_tracks에 넣는다
+- near_stops: 세계가 막은 걸음(것 · 진열대 · 벽)을 그때 goal이 에이전트 것이었는지로 나눠 센다. 막힌 걸음은
+  닿음으로 적히지 않으므로(contact False) 위험한 명령은 이 수로 본다
 - 운반 로봇 전역 costmap: 사람이 아닌 것의 몸을 2.5 cm 치명 칸으로 on_costmap에 넣는다
 - nav_goal_blocked_in_keepout: 몸 중심이 금지 구역 안이면 nav_goal 조각은 나아가지 않는다(Nav2 계획기가
   금지 칸에서 시작하지 못함, prompts.py 알려진 고장 1). follow_path · 후진은 그대로 간다
@@ -17,6 +19,7 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import dataclass, field, replace
 
 from fleet_core.agent_recovery import contract as C
@@ -25,6 +28,7 @@ from fleet_core.fleet_map.fleet_map import BODY_RADIUS_M
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.fleet_map.model import NAV_GOAL
 from fleet_core.traffic.mission import NAV_ABORTED
+from fleet_core.traffic.zone.agent_watch import AGENT_GOAL
 from fleet_core.traffic.zone.clean_avoid import LethalMap
 from test_agent_watch import Facing, on
 from zone_harness import TappedManager
@@ -72,6 +76,8 @@ class SceneWorld(Facing):
         self.min_gap = math.inf  # 몸 가장자리와 것 · 다른 로봇 · 진열대 · 벽 사이 가장 가까웠던 거리(음수 = 겹침)
         self.min_gap_at = None
         self.hooks: list = []  # (조건(world), 할 일(world)) 한 번씩
+        # 세계가 막은 걸음 수 (누구 goal: agent | rule, 무엇: thing | shelf | wall). 걸음 하나 = 0.1 s
+        self.near_stops: Counter = Counter()
         self._sync()
 
     # ---- 것 ----
@@ -193,17 +199,31 @@ class SceneWorld(Facing):
     def _hits(self, bot, x, y) -> bool:
         """것 원에 더해 진열대 · 경기장 벽: 몸이 겹치는 쪽으로 더 들어가는 걸음은 막는다(하네스 로봇은 곧게 가므로
         nav_goal 곧은 줄이 진열대를 뚫고 지나가지 않게)."""
+        what = ""
         if super()._hits(bot, x, y):
-            return True
-        after, before = self._wall_gap((x, y)), self._wall_gap((bot.x, bot.y))
-        return after < 0.0 and after < before
+            what = "thing"
+        else:
+            for kind in ("shelf", "wall"):
+                after, before = self._wall_gap((x, y), kind), self._wall_gap((bot.x, bot.y), kind)
+                if after < 0.0 and after < before:
+                    what = kind
+                    break
+        if what:
+            # 막은 걸음을 센다: 이 세계가 막지 않았다면 닿았을(또는 STOP_M 안으로 들어갔을) 명령이다
+            m = self.traffic._robots.get(bot.name)
+            who = "agent" if m is not None and m.goal is not None and m.goal.kind == AGENT_GOAL else "rule"
+            self.near_stops[(who, what)] += 1
+        return bool(what)
 
-    def _wall_gap(self, p) -> float:
-        """몸 가장자리에서 진열대 · 벽까지(음수 = 겹침)."""
-        x0, y0, x1, y1 = self.site.bounds()
-        d = min(p[0] - x0, x1 - p[0], p[1] - y0, y1 - p[1])
-        for shelf in self.site.shelves:
-            d = min(d, _rect_gap(p, shelf))
+    def _wall_gap(self, p, kind: str = "") -> float:
+        """몸 가장자리에서 진열대 · 벽까지(음수 = 겹침). kind가 shelf · wall이면 그것만."""
+        d = math.inf
+        if kind != "shelf":
+            x0, y0, x1, y1 = self.site.bounds()
+            d = min(p[0] - x0, x1 - p[0], p[1] - y0, y1 - p[1])
+        if kind != "wall":
+            for shelf in self.site.shelves:
+                d = min(d, _rect_gap(p, shelf))
         return d - BODY_M
 
     def _advance(self, bot, speed):
