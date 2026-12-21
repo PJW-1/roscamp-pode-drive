@@ -359,10 +359,13 @@ class Injector(Node):
             if not p or not self.moving(r, 0.05) or not pts:
                 continue
             x, y, yaw = p
+            here = fl.aisle_of(x, y)  # 이미 통로에 들어선 로봇(통로 앞 O_IN 같은 대기 지점에서는 서도 막힘으로 안 센다)
             for aisle, (y0, y1) in fl.AISLES.items():
+                if aisle != here:
+                    continue
                 for wx in fl.WALL_X:
                     toward = (wx - x) * (1 if math.cos(yaw) >= 0 else -1)
-                    if not 0.35 <= toward <= 1.0:
+                    if not 0.30 <= toward <= 1.0:
                         continue
                     if not any(abs(px - wx) <= 0.03 and y0 <= py <= y1 for px, py in pts):
                         continue
