@@ -1,7 +1,9 @@
 """검출 노드 detector. YOLO는 여기서만 돈다.
 
 로봇 이름 공간의 `camera/image_raw` · `scan`을 받아 둘을 낸다.
-- `vision/detections`(Detection3DArray): `rate_hz`마다. 라이다 덩어리에 YOLO 종류를 붙인 것
+- `vision/detections`(Detection3DArray): `rate_hz`마다. 라이다 덩어리에 YOLO 종류를 붙인 것.
+  묶음 header.stamp는 영상 시각(예전 그대로. pode_fsm 끊김 판단은 stamp를 보지 않음), 검출마다의 header.stamp는
+  자리를 잰 스캔 시각이다. 자리를 다른 틀로 옮기는 쪽(track_node)은 검출마다의 시각으로 TF를 찾는다.
 - `vision/boxes`(Detection2DArray): 영상 한 장을 볼 때마다 YOLO 상자 그대로
 
 바퀴 명령과 회피 상태는 내지 않는다. 로봇마다 하나씩 PC에서 띄운다.
@@ -22,6 +24,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import Image, LaserScan
+from std_msgs.msg import Header
 from vision_msgs.msg import (
     Detection2D,
     Detection2DArray,
@@ -69,13 +72,15 @@ def boxes_msg(header, boxes):
     return out
 
 
-def detections_msg(stamp, detections):
+def detections_msg(stamp, detections, scan_stamp=None):
+    """stamp: 영상 시각(묶음 header), scan_stamp: 자리를 잰 스캔 시각(검출마다의 header, 없으면 stamp)."""
     out = Detection3DArray()
     if stamp is not None:
         out.header.stamp = stamp
     out.header.frame_id = DETECTIONS_FRAME
+    own = Header(stamp=out.header.stamp if scan_stamp is None else scan_stamp, frame_id=DETECTIONS_FRAME)
     for d in detections:
-        det = Detection3D(header=out.header)
+        det = Detection3D(header=own)
         det.results.append(hypothesis(d.class_id, d.score))
         det.bbox.center.position.x = float(d.x)
         det.bbox.center.position.y = float(d.y)
@@ -107,7 +112,7 @@ class DetectorNode(Node):
         self.yolo = yolo
 
         self.wake = threading.Condition()   # 아래 칸들을 지키고, 새 영상이 오면 YOLO 스레드를 깨운다
-        self.scan = self.scan_at = None
+        self.scan = self.scan_at = self.scan_stamp = None
         self.image = self.image_at = None
         self.image_new = False
         self.seen = self.seen_stamp = None
@@ -128,7 +133,7 @@ class DetectorNode(Node):
         scan = M.Scan(msg.ranges, msg.angle_min, msg.angle_increment, msg.range_min, msg.range_max,
                       seconds(msg.header.stamp))
         with self.wake:
-            self.scan, self.scan_at = scan, time.monotonic()
+            self.scan, self.scan_at, self.scan_stamp = scan, time.monotonic(), msg.header.stamp
 
     def _on_image(self, msg):
         with self.wake:      # 최신 영상 하나만 둔다. 밀린 영상은 버린다
@@ -158,11 +163,12 @@ class DetectorNode(Node):
     def _on_timer(self):
         with self.wake:
             scan, scan_at, image_at, seen = self.scan, self.scan_at, self.image_at, self.seen
+            scan_stamp = self.scan_stamp
             stamp = self.seen_stamp
             if stamp is None and self.image is not None:
                 stamp = self.image.header.stamp
         found = M.detect(time.monotonic(), scan, scan_at, image_at, seen, self.params)
-        self.pub_detections.publish(detections_msg(stamp, found))
+        self.pub_detections.publish(detections_msg(stamp, found, scan_stamp))
 
     def _report(self):
         with self.wake:
