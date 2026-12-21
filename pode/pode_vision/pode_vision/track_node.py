@@ -81,7 +81,7 @@ class TrackNode(Node):
         self.newest = None          # 쓴 프레임 가운데 가장 늦은 스캔 시각(s, 로봇 시계)
         self.newest_at = None       # 그 프레임을 받은 때(이 노드의 ROS 시계, Gazebo면 시뮬 시각)
         self.newest_lag = 0.0       # 그 프레임이 스캔에서 받기까지 늦은 시간(s, 받은 때 - 스캔 시각, 0 아래는 0)
-        self.newest_off = False     # 그 늦음이 -0.05 ~ latency_max_s 밖이었나(그러면 snapshot valid false)
+        self.newest_off = False     # 마지막에 온 프레임이 -0.05 ~ latency_max_s 밖이라 버렸나(그러면 snapshot valid false)
         self.received = None        # 마지막 검출 메시지를 받은 때(이 노드의 ROS 시계)
         self.lost = False           # 마지막 메시지가 camera_lost · scan_lost였나
         self.counts = {"frames": 0, "no_tf": 0, "old": 0, "clock_off": 0}
@@ -110,18 +110,20 @@ class TrackNode(Node):
         for (sec, nsec, frame), items in frames.items():
             lag = clock - (sec + nsec * 1e-9)
             # IR-42: PC와 로봇 시계는 chrony로 맞춘다. 늦음이 -0.05(출처 받는 규칙) ~ latency_max_s 밖이면
-            # 늦게 온 프레임이거나 시계가 어긋난 것이다. 어느 쪽이든 그 뒤 값은 새것으로 내지 않는다(valid false)
-            off = not -0.05 <= lag <= self.latency_max_s
-            if off:
+            # 늦게 온 프레임이거나 시계가 어긋난 것이다. 어느 쪽이든 추적에 넣지 않고(앞날 시각 하나가 뒤의
+            # 정상 프레임을 묵은 것으로 만들지 않게), 정상 프레임이 다시 올 때까지 valid false로 낸다
+            if not -0.05 <= lag <= self.latency_max_s:
                 self.counts["clock_off"] += 1
-            self.pending.append(((sec, nsec), frame, items, self.received, max(lag, 0.0), off))
+                self.newest_off = True
+                continue
+            self.pending.append(((sec, nsec), frame, items, self.received, max(lag, 0.0)))
         self.pending.sort(key=lambda f: f[0])
         self._drain()
 
     def _drain(self):
         """기다리는 프레임을 스캔 시각 순서로 추적에 넣는다. TF가 아직 없으면 거기서 멈추고 다음에 다시 본다."""
         while self.pending:
-            (sec, nsec), frame, items, at, lag, off = self.pending[0]
+            (sec, nsec), frame, items, at, lag = self.pending[0]
             stamp = sec + nsec * 1e-9
             if self.newest is not None and stamp <= self.newest:
                 self.counts["old"] += 1
@@ -137,7 +139,7 @@ class TrackNode(Node):
             items = [(kind, *self._moved(pose, x, y)) for kind, x, y in items]
             self.pending.pop(0)
             self.tracker.update(stamp, items)
-            self.newest, self.newest_at, self.newest_lag, self.newest_off = stamp, at, lag, off
+            self.newest, self.newest_at, self.newest_lag, self.newest_off = stamp, at, lag, False
             self.counts["frames"] += 1
 
     @staticmethod
@@ -153,7 +155,7 @@ class TrackNode(Node):
         """스캔 시계(로봇 시계)로 본 지금: 마지막 프레임의 스캔 시각 + 받기까지 늦음 + 받은 뒤 지난 시간.
 
         늦음은 받은 때 이 노드 시계 - 스캔 시각이다(IR-42: 두 시계는 chrony로 맞춘다). 그 값이 -0.05 ~
-        latency_max_s 밖인 프레임 뒤에는 snapshot이 valid false를 낸다(clock_off로 셈)."""
+        latency_max_s 밖인 프레임은 쓰지 않고(clock_off로 셈), 그 뒤에는 snapshot이 valid false를 낸다."""
         if self.newest is None:
             return self.clock()
         return self.newest + self.newest_lag + (self.clock() - self.newest_at)

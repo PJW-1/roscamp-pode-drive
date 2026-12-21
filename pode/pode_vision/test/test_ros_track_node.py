@@ -182,7 +182,7 @@ def test_a_scan_time_outside_the_delay_window_is_not_valid(node, offset):
         node.on_detections(detections(t0 + 0.1 * k, t0 + 0.1 * k, [("person", 1.0, 0.0)]))
     out = node.snapshot()
     assert not out["valid"] and not any(e["valid"] for e in out["tracks"])
-    assert out["stamp"] == pytest.approx(t0 + 0.7)
+    assert out["stamp"] is None and out["tracks"] == []   # 창 밖 프레임은 추적에 넣지 않는다
     assert node.counts["clock_off"] == 8
 
 
@@ -199,6 +199,24 @@ def test_an_in_window_frame_after_a_late_one_is_valid_again(node):
         node.on_detections(detections(t1 + 0.01 * k, t1 + 0.01 * k, [("person", 1.0, 0.0)]))
     out = node.snapshot()
     assert out["valid"] and node.counts["clock_off"] == 8
+
+
+def test_a_frame_from_the_future_does_not_drop_the_good_ones_after_it(node):
+    """시계가 한 번 튄 프레임(+100 s)이 가장 새 시각이 되면 그 뒤 정상 프레임이 모두 묵은 것으로 버려졌다."""
+    t0 = now_s(node) - 0.5
+    for t in (t0 - 1.0, t0 + 200.0):
+        node.tf.set_transform(transform("odom", "base_footprint", t, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("map", "odom", t0, 0.0, 0.0), "t")
+    for k in range(4):
+        node.on_detections(detections(t0 + 0.05 * k, t0 + 0.05 * k, [("person", 1.0, 0.0)]))
+    node.on_detections(detections(t0 + 100.0, t0 + 100.0, [("person", 1.0, 0.0)]))
+    assert not node.snapshot()["valid"]
+    for k in range(4, 9):
+        node.on_detections(detections(t0 + 0.05 * k, t0 + 0.05 * k, [("person", 1.0, 0.0)]))
+    out = node.snapshot()
+    (e,) = out["tracks"]
+    assert out["valid"] and e["samples"] == 9
+    assert node.counts["old"] == 0 and node.counts["clock_off"] == 1
 
 
 def test_empty_message_with_a_later_image_time_does_not_drop_the_next_scan(node):
