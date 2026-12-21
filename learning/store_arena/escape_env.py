@@ -24,6 +24,9 @@ class StuckStartMixin:
             return
         if self.scen_names or a.ghost_pairs:
             raise ValueError("stuck_start_prob does not mix with robot_scenario or ghost_pairs")
+        if a.mover_splus_prob > 0 or a.mover_splus_only:
+            # S+ 가 갇힌 에피소드의 꺼 둔 사람을 다시 켜고, S+ 로 고른 경로를 갇힌 자세의 경로가 덮는다
+            raise ValueError("stuck_start_prob does not mix with mover_splus_prob or mover_splus_only")
         if a.stuck_set not in ("train", "heldout"):
             raise ValueError(f"stuck_set must be train or heldout, got {a.stuck_set!r}")
         kmap = ss.keepout_map(site)

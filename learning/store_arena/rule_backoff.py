@@ -58,9 +58,11 @@ class RuleBackoff:
         self.fresh = torch.ones(n, dtype=torch.bool, device=device)
 
     def reset(self, mask: torch.Tensor) -> None:
-        self.phase[mask] = BACK
-        self.t[mask] = 0.0
-        self.fresh |= mask
+        # 제자리 갱신을 쓰지 않는다: step 은 play.py 의 inference_mode 안에서 불려 상태가 inference 텐서가 되고,
+        # reset 은 그 밖에서 불린다 (제자리 갱신이면 RuntimeError)
+        self.phase = torch.where(mask, torch.full_like(self.phase, BACK), self.phase)
+        self.t = torch.where(mask, torch.zeros_like(self.t), self.t)
+        self.fresh = self.fresh | mask
 
     def step(self, ranges, la_ang, xy, top) -> torch.Tensor:
         """목표 (v, w) (n, 2). la_ang: 로봇 프레임 lookahead 각, top: env 별 최고 선속도 (n,)."""

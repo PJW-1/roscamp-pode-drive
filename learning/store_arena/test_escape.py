@@ -301,3 +301,21 @@ def test_to_action_inverts_action_to_target():
         t = A.ts.action_to_target(a, v_cap=top)
         tt = torch.full((3,), lim.v_max) if top is None else top
         torch.testing.assert_close(RB.to_action(t, tt, lim.v_min, lim.w_max), a)
+
+
+def test_rule_reset_after_a_step_in_inference_mode():
+    """play.py 는 정책(rule.step)을 inference_mode 안에서, rule.reset 을 그 밖에서 부른다 (12-22 Isaac 실행에서 실패)."""
+    rule = RB.RuleBackoff(3, 0.05, "cpu")
+    with torch.inference_mode():
+        rule.step(_ranges().repeat(3, 1), torch.zeros(3), torch.zeros(3, 2), torch.full((3,), 0.12))
+    rule.reset(torch.tensor([True, False, True]))
+    assert rule.phase[0].item() == RB.BACK and rule.t[0].item() == 0.0 and bool(rule.fresh[2])
+
+
+@pytest.mark.parametrize("over", [{"mover_splus_prob": 0.3}, {"mover_splus_only": 1, "mover_splus_prob": 1.0}])
+def test_stuck_starts_refuse_splus_people(over):
+    """S+ 가 끈 사람을 다시 켜거나 S+ 경로를 갇힌 자세 경로로 덮는다 (12-22 병합 검토): 함께 켜면 시작에서 거부."""
+    arena = dataclasses.replace(A.ArenaSpec(), stuck_start_prob=0.5, **over)
+    fake = types.SimpleNamespace(arena=arena, device="cpu", num_envs=4, scen_names=[])
+    with pytest.raises(ValueError, match="splus"):
+        EE.StuckStartMixin._stuck_init(fake, None, np.zeros((1, 4)))
