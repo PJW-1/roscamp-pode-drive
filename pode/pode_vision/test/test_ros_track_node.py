@@ -182,3 +182,14 @@ def test_robot_clock_offset_does_not_age_tracks(node, offset):
     (e,) = out["tracks"]
     assert out["valid"] and e["valid"] and 0.0 <= e["age_s"] < 0.2
     assert out["stamp"] == pytest.approx(t0 + 0.7)
+
+
+def test_empty_message_with_a_later_image_time_does_not_drop_the_next_scan(node):
+    t = now_s(node) - 0.5
+    node.tf.set_transform(transform("odom", "base_footprint", t - 1.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("odom", "base_footprint", t + 1.0, 0.0, 0.0), "t")
+    node.on_detections(detections(t + 0.2, t + 0.0, [("person", 1.0, 0.0)]))
+    node.on_detections(detections(t + 0.3, None, []))              # 빈 묶음: 영상 시각만 있음
+    node.on_detections(detections(t + 0.35, t + 0.1, [("person", 1.0, 0.0)]))
+    (e,) = node.snapshot()["tracks"]
+    assert e["samples"] == 2 and node.counts["old"] == 0

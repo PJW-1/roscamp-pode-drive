@@ -61,10 +61,7 @@ def frames_of(msg):
         p = d.bbox.center.position
         if math.isfinite(p.x) and math.isfinite(p.y):
             out.setdefault((h.stamp.sec, h.stamp.nanosec, frame), []).append((kind, p.x, p.y))
-    if not out:   # 검출이 없는 프레임도 시각을 넘겨 오래된 추적을 버리게 한다
-        h = msg.header
-        out[(h.stamp.sec, h.stamp.nanosec, h.frame_id)] = []
-    return out
+    return out   # 빈 메시지는 빈 dict: 스캔 시각이 없으므로 추적에 넣지 않는다(오래된 추적은 snapshot이 버림)
 
 
 class TrackNode(Node):
@@ -122,15 +119,14 @@ class TrackNode(Node):
                 self.counts["old"] += 1
                 self.pending.pop(0)
                 continue
-            if items:
-                pose = self._pose(self.odom_frame, frame, sec, nsec)
-                if pose is None:
-                    if time.monotonic() - at <= self.tf_timeout_s:
-                        return
-                    self.counts["no_tf"] += 1
-                    self.pending.pop(0)
-                    continue
-                items = [(kind, *self._moved(pose, x, y)) for kind, x, y in items]
+            pose = self._pose(self.odom_frame, frame, sec, nsec)
+            if pose is None:
+                if time.monotonic() - at <= self.tf_timeout_s:
+                    return
+                self.counts["no_tf"] += 1
+                self.pending.pop(0)
+                continue
+            items = [(kind, *self._moved(pose, x, y)) for kind, x, y in items]
             self.pending.pop(0)
             self.tracker.update(stamp, items)
             self.newest, self.newest_at = stamp, at
