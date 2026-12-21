@@ -344,9 +344,9 @@ def test_play_writes_the_policy_name_for_every_run():
     tree = ast.parse(src)
     main = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "main")
 
-    def writes_policy(node):
-        return any(isinstance(t, ast.Subscript) and isinstance(t.slice, ast.Constant) and t.slice.value == "policy"
-                   for n in ast.walk(node) if isinstance(n, ast.Assign) for t in n.targets)
+    def writes_policy(st):  # report["policy"] = args_cli.policy
+        return (len(st.targets) == 1 and ast.unparse(st.targets[0]) == "report['policy']"
+                and ast.unparse(st.value) == "args_cli.policy")
 
     def unconditional(body):
         for st in body:
