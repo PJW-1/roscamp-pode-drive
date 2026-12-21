@@ -35,8 +35,10 @@ class Situation:
 
 def situation_of(snapshot: dict, zone: str = "") -> Situation:
     blockers = snapshot.get("blockers") or []
-    return Situation(snapshot.get("role", "transport"), snapshot.get("trigger", ""),
-                     blockers[0].get("kind", "unknown") if blockers else "none", zone,
+    kind = blockers[0].get("kind", "unknown") if blockers else "none"
+    if "moving" in (blockers[0] if blockers else {}):
+        kind += ":moving" if blockers[0]["moving"] else ":standing"  # 지나가는 사람과 서 있는 사람은 다른 상황
+    return Situation(snapshot.get("role", "transport"), snapshot.get("trigger", ""), kind, zone,
                      bool(snapshot.get("in_keepout")), bool(snapshot.get("carrying")))
 
 

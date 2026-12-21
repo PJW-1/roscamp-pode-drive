@@ -199,7 +199,8 @@ class Blocked:
         first = route.done
         if route.edges[first].mode != NAV_GOAL:
             return route.edges[first]
-        end = segment_end(self.site, route.edges, first, max(m.goal.edges, first + 1))
+        last = m.goal.edges if m.goal is not None else first + 1  # goal 없음: 에이전트 돌아가기(길 찾기 실패 뒤)
+        end = segment_end(self.site, route.edges, first, max(last, first + 1))
         return min(route.edges[first:end], key=lambda edge: point_segment_distance(
             (m.x, m.y), edge.points[0], edge.points[-1]))
 

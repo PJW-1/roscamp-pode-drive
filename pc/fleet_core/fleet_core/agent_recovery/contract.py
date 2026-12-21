@@ -7,14 +7,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Protocol
 
-# ---- 도구 여섯 ----
+# ---- 도구 일곱(사용자 지시 12-21: 서 있는 사람이면 돌아가는 판단을 할 수 있어야 한다 → 돌아가기를 더함) ----
 BACK_UP = "back_up"  # 온 길로 조금 물러나기
 MOVE_TO = "move_to"  # 가까운 빈 점으로 가기
 WAIT = "wait"  # 제자리에서 기다리기
 MAKE_WAY = "make_way"  # 다른 로봇에게 비켜 달라고 하기
 RELOCALIZE = "relocalize"  # 위치 다시 잡기
 RL_ESCAPE = "rl_escape"  # RL 탈출 정책(정책이 없으면 "쓸 수 없음")
-TOOLS = (BACK_UP, MOVE_TO, WAIT, MAKE_WAY, RELOCALIZE, RL_ESCAPE)
+DETOUR = "detour"  # 이 길을 막힌 것으로 두고 다른 길로(관제 룰의 막힘 표시를 지금 쓴다)
+TOOLS = (BACK_UP, MOVE_TO, WAIT, MAKE_WAY, RELOCALIZE, RL_ESCAPE, DETOUR)
 
 # ---- 도구 값의 범위(관제가 다시 검사한다. 넘으면 거절) ----
 BACK_UP_MIN_M, BACK_UP_MAX_M = 0.03, 0.15  # pode_fsm backup_max_m 0.15와 같은 상한
@@ -31,7 +32,8 @@ RESULTS = (ACCEPTED, REJECTED, UNAVAILABLE)
 STILL = "still"  # 목표가 열린 채 3 s 넘게 제자리
 PLAN_FAIL = "plan_fail"  # 길 찾기 실패(로봇이 NAV_ABORTED로 goal을 끝냄)
 REPEAT_FAIL = "repeat_fail"  # 같은 실패 두 번
-TRIGGERS = (STILL, PLAN_FAIL, REPEAT_FAIL)
+BLOCKED_NOW = "blocked"  # 로봇이 BLOCKED를 보고함(바로. 사람 앞이면 person_wait_s 뒤)
+TRIGGERS = (STILL, PLAN_FAIL, REPEAT_FAIL, BLOCKED_NOW)
 
 # ---- 막은 것의 종류 ----
 BLOCKER_KINDS = ("object", "robot", "keepout", "person", "unknown", "none")
@@ -88,6 +90,8 @@ class Gateway(Protocol):
     def relocalize(self, robot: str) -> ActionResult: ...
 
     def rl_escape(self, robot: str) -> ActionResult: ...
+
+    def detour(self, robot: str) -> ActionResult: ...
 
 
 # ---- 판단 하나의 결과 ----

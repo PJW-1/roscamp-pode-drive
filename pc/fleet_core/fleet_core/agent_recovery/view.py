@@ -15,6 +15,7 @@ from .contract import (
     BACK_UP,
     BACK_UP_MAX_M,
     BACK_UP_MIN_M,
+    DETOUR,
     MAKE_WAY,
     MOVE_TO,
     MOVE_TO_MAX_M,
@@ -72,6 +73,7 @@ class Frame:
     pose_spread_m: float | None = None
     rl_policy: str = ""
     relocalize: bool = True
+    people: tuple = ()  # 로봇 카메라가 본 것(vision/tracks): people_near()가 만든 사전들
 
     @property
     def xy(self) -> tuple:
@@ -95,7 +97,8 @@ def snapshot(f: Frame) -> dict:
                     "phase": o.phase, "fault": o.fault, "path_ahead": [list(p) for p in o.path]}
                    for o in f.others],
         "carrying": list(f.carrying), "tried": [dict(t) for t in f.tried],
-        "camera": None,  # 관제에는 카메라 영상이 오지 않는다
+        "people": [dict(p) for p in f.people],
+        "camera": None,  # 관제에는 카메라 영상이 오지 않는다(추적 결과만 people로 온다)
     }
     return snap
 
@@ -109,8 +112,13 @@ def blockers(f: Frame) -> list:
             out.append({"kind": "robot", "robot": near.name, "x": round(near.x, 3),
                         "y": round(near.y, 3), "dist_m": round(math.dist((x, y), (near.x, near.y)), 3)})
         else:
-            out.append({"kind": f.blocker.get("kind") or "unknown", "x": round(bx, 3), "y": round(by, 3),
-                        "dist_m": round(math.dist((x, y), (bx, by)), 3)})
+            kind = f.blocker.get("kind") or "unknown"
+            item = {"kind": kind, "x": round(bx, 3), "y": round(by, 3),
+                    "dist_m": round(math.dist((x, y), (bx, by)), 3)}
+            seen = _track_at(f.people, bx, by, kind)
+            if seen is not None:
+                item["moving"] = seen["moving"]  # 같은 것을 카메라 추적이 보고 있다
+            out.append(item)
     if in_keepout(f.site, x, y):
         out.append({"kind": "keepout", "x": round(x, 3), "y": round(y, 3), "dist_m": 0.0})
     for o in f.others:
@@ -120,6 +128,59 @@ def blockers(f: Frame) -> list:
             out.append({"kind": "robot", "robot": o.name, "x": round(o.x, 3), "y": round(o.y, 3),
                         "dist_m": round(gap, 3)})
     return out
+
+
+TRACK_MATCH_M = 0.35  # 로봇이 보고한 장애물 점과 추적 결과를 같은 것으로 보는 거리
+MOVING_MPS = 0.2  # 이보다 빠르면 움직이는 것으로 본다
+REACH_M = 2.5  # 이 안의 추적 결과만 상태에 넣는다
+WAY_AHEAD_M, WAY_SIDE_M = 1.0, 0.3  # 로봇 앞 길(몸 기준 앞 · 옆)
+
+
+def _track_at(people, x: float, y: float, kind: str):
+    near = [p for p in people if p.get("valid") and (kind in ("", "unknown") or p.get("kind") == kind)
+            and math.dist((p["x"], p["y"]), (x, y)) <= TRACK_MATCH_M]
+    return min(near, key=lambda p: math.dist((p["x"], p["y"]), (x, y)), default=None)
+
+
+def people_near(pose, tracks, now: float, stale_s: float = 1.0, limit: int = 6) -> tuple:
+    """추적 결과(로봇마다 (받은 시각, vision/tracks 사전))를 막힌 로봇 기준의 상태 항목으로 바꾼다.
+    값이 오래됐거나(stale_s) map 좌표가 아니거나 추적이 아직 유효하지 않으면 valid False로 남긴다."""
+    x, y, yaw = pose
+    c, s = math.cos(yaw), math.sin(yaw)
+
+    def body(px, py):
+        dx, dy = px - x, py - y
+        return dx * c + dy * s, -dx * s + dy * c
+
+    def in_way(ahead, side):
+        return 0.0 < ahead <= WAY_AHEAD_M and abs(side) <= WAY_SIDE_M
+    out = []
+    for robot, (at, data) in sorted(tracks.items()):
+        fresh = (now - at) <= stale_s and data.get("frame") == "map" and bool(data.get("valid", True))
+        for t in data.get("tracks") or ():
+            try:
+                px, py = float(t["x"]), float(t["y"])
+                vx, vy = float(t.get("vx", 0.0)), float(t.get("vy", 0.0))
+                x2, y2 = float(t.get("x2", px + 2.0 * vx)), float(t.get("y2", py + 2.0 * vy))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not all(math.isfinite(v) for v in (px, py, vx, vy, x2, y2)):
+                continue
+            gap = math.dist((x, y), (px, py))
+            if gap > REACH_M:
+                continue
+            ahead, side = body(px, py)
+            ahead2, side2 = body(x2, y2)
+            speed = math.hypot(vx, vy)
+            out.append({"kind": str(t.get("kind") or "unknown"), "seen_by": robot,
+                        "x": round(px, 3), "y": round(py, 3), "vx": round(vx, 3), "vy": round(vy, 3),
+                        "speed": round(speed, 3), "x2": round(x2, 3), "y2": round(y2, 3),
+                        "valid": fresh and bool(t.get("valid")), "moving": speed >= MOVING_MPS,
+                        "dist_m": round(gap, 3), "ahead_m": round(ahead, 3), "side_m": round(side, 3),
+                        "in_way_now": in_way(ahead, side), "in_way_2s": in_way(ahead2, side2),
+                        "age_s": round(max(0.0, now - at) + float(t.get("age_s", 0.0) or 0.0), 2)})
+    out.sort(key=lambda p: (not p["valid"], p["dist_m"]))
+    return tuple(out[:limit])
 
 
 def pose_doubt(f: Frame) -> bool:
@@ -193,6 +254,13 @@ class FrozenGateway:
                 "the RL escape policy is not wired to the fleet yet"
             bad = ActionResult(UNAVAILABLE, why)
         return self._answer(RL_ESCAPE, {}, bad)
+
+    # ---- 돌아가기: 관제 룰의 막힘 표시와 다른 길 찾기를 지금 쓴다 ----
+    def detour(self, robot: str) -> ActionResult:
+        bad = self._mine(robot)
+        if bad is None and self.frame.goal is None:
+            bad = ActionResult(REJECTED, "the robot has no way ahead to give up")
+        return self._answer(DETOUR, {}, bad or ActionResult(ACCEPTED, "marks this way blocked, takes another"))
 
 
 def back_point(pose, distance_m: float) -> tuple:

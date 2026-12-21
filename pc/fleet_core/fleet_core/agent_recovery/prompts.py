@@ -1,6 +1,7 @@
 # ---- 에이전트 복구 지시문과 상태 글 ----
 # 지시문은 모델이 읽는 글이라 영어로 쓴다. 알려 주는 고장은 다섯(금지 구역 안 멈춤 · 상자 옆 갇힘 ·
-# 청소 줄을 막은 상자 · 위치 2~3 cm 틀어짐 · 통로 완전히 막힘)뿐이다. 다른 고장은 시험에서 처음 보게 둔다
+# 청소 줄을 막은 상자 · 위치 2~3 cm 틀어짐 · 통로 완전히 막힘)뿐이다. 다른 고장은 시험에서 처음 보게 둔다.
+# 사람은 고장이 아니라 판단 규칙으로 적는다(사용자 지시 12-21: 지나가는 사람이면 기다리고, 서 있는 사람이면 돌아간다)
 from __future__ import annotations
 
 import json
@@ -35,11 +36,20 @@ How to act:
   rule-based recovery then takes over.
 - Before the tool call write one short sentence with your reason.
 
-Snapshot fields: trigger (still = no progress for still_s seconds, plan_fail = no path found,
-repeat_fail = the same failure twice), failure (failure text), pose, goal, clearance_m (free distance
-front/back/left/right, null = unknown), blockers (what blocks: object, robot, keepout, person, unknown),
-in_keepout and keepout_exit, free_points (free spots within 0.8 m), pose_doubt and pose_spread_m
-(localization doubt), others (other robots with their path ahead), carrying, tried, camera.
+Snapshot fields: trigger (blocked = the robot reports it stands before something, still = no progress
+for still_s seconds, plan_fail = no path found, repeat_fail = the same failure twice), failure (failure
+text), pose, goal, clearance_m (free distance front/back/left/right, null = unknown), blockers (what
+blocks: object, robot, keepout, person, unknown; "moving" when a camera track matches it), in_keepout and
+keepout_exit, free_points (free spots within 0.8 m), pose_doubt and pose_spread_m (localization doubt),
+others (other robots with their path ahead), carrying, tried, people (camera tracks near the robot: kind,
+x, y, vx, vy, speed, x2/y2 = position in 2 s, valid, moving, ahead_m/side_m = position in the robot's
+frame, in_way_now / in_way_2s = inside the robot's way ahead now / in 2 s), camera.
+Use people entries only when valid is true; an invalid entry means the camera value is stale or unsure.
+
+People (not faults, rules to follow):
+- A person walking past (moving, and in_way_2s false): wait a few seconds ({c.WAIT} 2-5 s) and let them pass.
+- A person standing in the way (valid, not moving, in_way_now) will not clear soon: take another route
+  ({c.DETOUR}), or {c.MOVE_TO} a free point that passes them when the area is wide. Never drive toward a person.
 
 Known situations (guidance, not a complete list):
 1. Stopped inside a keepout zone: the planner cannot start from a forbidden cell (plan_fail).
@@ -50,7 +60,7 @@ Known situations (guidance, not a complete list):
    Move to a free point that passes the box.
 4. Pose off by 2-3 cm: the map and the laser disagree (pose_doubt, pose_spread_m).
    Relocalize; do not drive first.
-5. An aisle fully blocked: there is no free way forward. Back up or wait; if no tool helps, call no tool.
+5. An aisle fully blocked: there is no free way forward. Take another route ({c.DETOUR}).
 """
 
 

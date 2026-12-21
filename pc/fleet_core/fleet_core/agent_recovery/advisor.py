@@ -1,4 +1,4 @@
-# ---- 에이전트 복구의 LLM 판단(Strands Agents + MCP 도구 여섯) ----
+# ---- 에이전트 복구의 LLM 판단(Strands Agents + MCP 도구 일곱) ----
 # decide()는 관제의 일꾼 스레드에서 불린다. 한 번의 판단 = 상태 하나를 보내 도구 하나가 관제에 받아들여질 때까지.
 # - 시한(timeout_s)은 decide 시작부터 벽시계로 잰다. 넘으면 TIMEOUT으로 넘기고, 그 뒤 늦게 온 도구 호출은 Gateway에 닿지 않는다
 #   (판단마다 "허가"를 두고, 허가는 이 판단의 에이전트가 도구를 부르기 직전에만 생긴다. 판단을 닫으면 허가도 사라진다)
@@ -45,6 +45,7 @@ TOOL_ARGS = {
     c.MAKE_WAY: ("other_robot",),
     c.RELOCALIZE: (),
     c.RL_ESCAPE: (),
+    c.DETOUR: (),
 }
 
 _NOTE_MAX = 200
@@ -162,6 +163,12 @@ def fake_choice(snapshot: dict, used: set[str]) -> tuple[str, dict, str] | None:
     tried = {action_key(t.get("tool", ""), t.get("args")) for t in snapshot.get("tried") or []}
     skip = tried | used
     options: list[tuple[str, dict, str]] = []
+    people = [p for p in snapshot.get("people") or [] if p.get("valid") and p.get("kind") == "person"
+              and (p.get("in_way_now") or p.get("in_way_2s"))]
+    if any(p.get("moving") and not p.get("in_way_2s") for p in people):
+        options.append((c.WAIT, {"seconds": 3.0}, "a person is passing"))
+    if any(not p.get("moving") and p.get("in_way_now") for p in people):
+        options.append((c.DETOUR, {}, "a person stands in the way"))
     robots = [b for b in snapshot.get("blockers") or [] if b.get("kind") == "robot" and b.get("robot")]
     for b in sorted(robots, key=lambda b: b.get("dist_m") if b.get("dist_m") is not None else 1e9):
         options.append((c.MAKE_WAY, {"other_robot": b["robot"]}, f"robot {b['robot']} blocks the way"))
@@ -319,6 +326,10 @@ class _GuardedGateway:
     def rl_escape(self, robot: str) -> c.ActionResult:
         gw = self._adv.gateway
         return self._act(robot, c.RL_ESCAPE, {}, lambda: gw.rl_escape(robot))
+
+    def detour(self, robot: str) -> c.ActionResult:
+        gw = self._adv.gateway
+        return self._act(robot, c.DETOUR, {}, lambda: gw.detour(robot))
 
 
 class Advisor:

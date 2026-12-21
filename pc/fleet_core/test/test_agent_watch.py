@@ -11,7 +11,7 @@ from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery.geometry import Scene, clearance
 from fleet_core.agent_recovery.memory import SOLVED, Memory, Record, situation_of
 from fleet_core.agent_recovery.runner import Runner
-from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other
+from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, people_near, snapshot
 from fleet_core.common.commands import RelocalizeCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
@@ -32,8 +32,31 @@ class Facing(Seeing):
             bot.yaw = math.atan2(dy, dx)
 
 
-def start(params=None):
-    return from_work_to_outbound(world_type=Facing, params=params)
+class Quiet(Facing):
+    """막혀도 BLOCKED를 보고하지 않고 MOVING이라고만 한다(소리 없는 멈춤: 3 s 제자리로만 알 수 있다)."""
+
+    def _state(self, bot):
+        state = super()._state(bot)
+        return "MOVING" if state == "BLOCKED" else state
+
+
+class Kind(Facing):
+    """막혀 서면 kind로 보고하고, recovering 동안은 RECOVERING(로봇 자가 복구)이라고 한다."""
+    kind = "person"
+    recovering = False
+
+    def report(self):
+        for bot in self.bots.values():
+            state = self._state(bot)
+            seen = self.seen(bot) if state == "BLOCKED" else None
+            if state == "BLOCKED" and self.recovering:
+                state = "RECOVERING"
+            self.traffic.on_robot_state(bot.name, bot.x, bot.y, bot.yaw, state,
+                                        obstacle=seen and (*seen, self.kind))
+
+
+def start(params=None, world_type=Facing):
+    return from_work_to_outbound(world_type=world_type, params=params)
 
 
 def on(**kw):
@@ -62,6 +85,8 @@ class Scripted:
             result = self.dispatch.move_to(robot, args["x"], args["y"])
         elif tool == C.RELOCALIZE:
             result = self.dispatch.relocalize(robot)
+        elif tool == C.DETOUR:
+            result = self.dispatch.detour(robot)
         elif tool == "never":
             return C.Decision(C.FROM_FAKE, handoff=C.TIMEOUT, calls=1, latency_s=5.0)
         action = C.Action(tool, args) if result is not None and result.ok else None
@@ -104,32 +129,16 @@ def test_off_nothing_changes_for_a_blocked_robot():
 # ---- 부르는 때 ----
 
 def test_on_a_robot_still_for_three_seconds_is_taken_before_any_rule_recovery():
-    world, _ = start(on())
+    world, _ = start(on(), world_type=Quiet)
     advisor = give(world, [(C.WAIT, {"seconds": 2.0})] * 5)
     world.obstacles.append(EXPRESS_BOX)
     assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 120.0)
     snap = advisor.asked[0]
     assert snap["trigger"] == C.STILL and snap["still_s"] >= 3.0
-    assert snap["blockers"] and snap["blockers"][0]["kind"] == "unknown"
     assert set(snap["clearance_m"]) == {"front", "back", "left", "right"}
     first = codes(world).index("AGENT_TRIGGER")
     assert "ZONE_MARKED_BLOCKED" not in codes(world)[:first]
     assert "GOAL_STALLED" not in codes(world)[:first]
-
-
-def test_a_person_in_front_is_a_normal_wait():
-    class PersonSeeing(Seeing):
-        def report(self):
-            for bot in self.bots.values():
-                state = self._state(bot)
-                seen = self.seen(bot) if state == "BLOCKED" else None
-                self.traffic.on_robot_state(bot.name, bot.x, bot.y, bot.yaw, state,
-                                            obstacle=seen and (*seen, "person"))
-    world, _ = from_work_to_outbound(world_type=PersonSeeing, params=on())
-    give(world, [])
-    world.obstacles.append(EXPRESS_BOX)
-    world.run(30.0)
-    assert "AGENT_TRIGGER" not in codes(world)
 
 
 def test_a_robot_waiting_for_a_zone_is_not_taken():
@@ -311,3 +320,151 @@ def test_clearance_sees_a_robot_behind():
     room = clearance(f.scene, f.pose)
     assert room["back"] == pytest.approx(0.2 - 0.17, abs=0.02)
     assert room["front"] > room["back"]
+
+
+# ---- 부르는 때(사용자 지시 12-21): BLOCKED는 바로, 사람 앞은 3 s 뒤, RECOVERING 동안은 기다림 ----
+
+def first_trigger_time(world):
+    return next(e for e in world.events if e.code == "AGENT_TRIGGER")
+
+
+def test_a_blocked_report_is_taken_at_once():
+    world, _ = start(on())
+    advisor = give(world, [(C.WAIT, {"seconds": 2.0})] * 5)
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "BLOCKED_WAIT" in codes(world) or "AGENT_TRIGGER" in codes(world), 120.0)
+    blocked_at = world.now
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 5.0)
+    assert world.now - blocked_at < 1.0  # 3 s 제자리를 기다리지 않는다
+    assert advisor.asked[0]["trigger"] == C.BLOCKED_NOW
+    assert "reports BLOCKED" in first_trigger_time(world).detail
+
+
+def test_a_person_in_front_waits_person_wait_s_then_is_taken():
+    world, _ = start(on(), world_type=Kind)
+    advisor = give(world, [(C.WAIT, {"seconds": 2.0})] * 5)
+    world.obstacles.append(EXPRESS_BOX)
+    since = []
+
+    def blocked():
+        m = world.traffic._robots["pode1"]
+        if m.report.robot_state == "BLOCKED" and not since:
+            since.append(world.now)
+        return bool(since)
+    assert world.run_until(blocked, 120.0)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 10.0)
+    waited = world.now - since[0]
+    assert world.traffic.params.person_wait_s - 0.6 <= waited <= world.traffic.params.person_wait_s + 1.0
+    snap = advisor.asked[0]
+    assert snap["trigger"] == C.BLOCKED_NOW and snap["blockers"][0]["kind"] == "person"
+
+
+def test_while_the_robot_recovers_by_itself_the_agent_waits():
+    world, _ = start(on(), world_type=Kind)
+    world.kind, world.recovering = "object", True
+    give(world, [])
+    world.obstacles.append(EXPRESS_BOX)
+    world.run(40.0)
+    assert "AGENT_TRIGGER" not in codes(world)
+
+
+# ---- 돌아가기 ----
+
+def test_detour_marks_the_way_and_takes_another_route():
+    world, _ = start(on())
+    give(world, [(C.DETOUR, {})])
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_ACT" in codes(world), 120.0)
+    acted = codes(world).index("AGENT_ACT")
+    after = codes(world)[acted:]
+    assert "ZONE_MARKED_BLOCKED" in after and "REROUTE" in after
+    m = world.traffic._robots["pode1"]
+    ep = world.traffic._agent_book().eps.get("pode1")
+    assert ep is None or ep.phase == "verifying"
+    assert world.run_until(lambda: "AGENT_SOLVED" in codes(world) or "AGENT_HANDOFF" in codes(world), 120.0)
+    assert m.available
+
+
+def test_detour_after_a_plan_failure_without_a_goal_does_not_crash():
+    world, _ = start(on())
+    give(world, [(C.DETOUR, {})])
+    traffic = world.traffic
+    assert world.run_until(lambda: traffic._robots["pode1"].goal is not None, 30.0)
+    m = traffic._robots["pode1"]
+    route_left = m.route is not None and m.route.done < len(m.route.edges)
+    assert route_left
+    traffic._move_failed(m, "NAV_ABORTED")  # 길 찾기 실패: goal을 잊고 에이전트가 맡는다
+    world.step()
+    assert "AGENT_TRIGGER" in codes(world)
+    world.run(2.0)
+    assert "ZONE_MARKED_BLOCKED" in codes(world)
+
+
+def test_detour_without_a_way_ahead_is_rejected():
+    f = frame()
+    assert FrozenGateway(f).detour("pode1").status == C.REJECTED
+    f2 = replace(f, goal={"node": "X_E", "x": 1.5, "y": 0.9, "dest": "O"})
+    assert FrozenGateway(f2).detour("pode1").status == C.ACCEPTED
+
+
+# ---- 카메라 추적(vision/tracks) ----
+
+def tracks(*items, frame_id="map", valid=True):
+    return {"stamp": 0.0, "frame": frame_id, "valid": valid, "tracks": list(items)}
+
+
+def person(x, y, vx=0.0, vy=0.0, valid=True):
+    return {"id": 1, "kind": "person", "x": x, "y": y, "vx": vx, "vy": vy, "speed": math.hypot(vx, vy),
+            "x2": x + 2 * vx, "y2": y + 2 * vy, "valid": valid, "age_s": 0.0, "samples": 9}
+
+
+def test_people_near_reads_passing_and_standing_people_in_the_robot_frame():
+    pose = (1.0, 0.9, 0.0)
+    got = people_near(pose, {"pode1": (10.0, tracks(person(1.5, 0.9), person(1.4, 0.4, 0.0, 0.6)))}, 10.2)
+    standing, passing = sorted(got, key=lambda p: p["speed"])
+    assert standing["valid"] and not standing["moving"] and standing["in_way_now"] and standing["in_way_2s"]
+    assert standing["ahead_m"] == pytest.approx(0.5) and standing["side_m"] == pytest.approx(0.0)
+    assert passing["moving"] and not passing["in_way_now"]
+    assert passing["x2"] == pytest.approx(1.4) and passing["y2"] == pytest.approx(1.6)
+
+
+def test_people_near_marks_stale_or_odom_values_invalid_and_drops_far_ones():
+    pose = (1.0, 0.9, 0.0)
+    assert not people_near(pose, {"pode1": (8.0, tracks(person(1.5, 0.9)))}, 10.0)[0]["valid"]
+    assert not people_near(pose, {"pode1": (10.0, tracks(person(1.5, 0.9), frame_id="odom"))}, 10.0)[0]["valid"]
+    assert not people_near(pose, {"pode1": (10.0, tracks(person(1.5, 0.9, valid=False)))}, 10.0)[0]["valid"]
+    assert people_near(pose, {"pode1": (10.0, tracks(person(4.5, 0.9)))}, 10.0) == ()
+    bad = {"id": 2, "kind": "person", "x": float("nan"), "y": 0.0}
+    assert people_near(pose, {"pode1": (10.0, tracks(bad))}, 10.0) == ()
+
+
+def test_the_snapshot_carries_people_and_the_person_blocker_says_if_it_moves():
+    f = replace(frame(), blocker={"x": 1.5, "y": 0.9, "kind": "person"},
+                people=people_near((1.0, 0.9, 0.0), {"pode1": (0.0, tracks(person(1.52, 0.9)))}, 0.0))
+    snap = snapshot(f)
+    assert snap["people"][0]["kind"] == "person" and snap["people"][0]["valid"]
+    assert snap["blockers"][0] == {**snap["blockers"][0], "kind": "person", "moving": False}
+    assert situation_of(snap).blocker == "person:standing"
+
+
+def test_tracks_are_ignored_when_the_switch_is_off():
+    world, _ = from_work_to_outbound()
+    world.traffic.agent_tracks("pode1", tracks(person(1.5, 0.9)))
+    assert "_agent_bk" not in world.traffic.__dict__
+
+
+class Watching(Facing):
+    """보고마다 pode1의 카메라 추적으로 상자 자리의 서 있는 사람을 넣는다."""
+
+    def report(self):
+        super().report()
+        self.traffic.agent_tracks("pode1", tracks(person(EXPRESS_BOX[0], EXPRESS_BOX[1])), self.now)
+
+
+def test_the_robot_view_of_people_reaches_the_advisor():
+    world, _ = start(on(), world_type=Watching)
+    advisor = give(world, [(C.WAIT, {"seconds": 2.0})] * 5)
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: advisor.asked, 120.0)
+    near = [p for p in advisor.asked[0]["people"] if p["kind"] == "person"]
+    assert near and near[0]["valid"] and not near[0]["moving"] and near[0]["in_way_now"]

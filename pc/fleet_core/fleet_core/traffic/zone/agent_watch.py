@@ -1,6 +1,7 @@
 # ---- 에이전트 복구(agent_recovery, 기본 끔): 막힌 로봇을 LLM 에이전트가 맡아 풀고, 풀렸는지 본다 ----
-# 부르는 때: 3 s 넘게 제자리(still), 길 찾기 실패(plan_fail = NAV_ABORTED), 같은 실패 2번(repeat_fail).
-# 정상으로 서 있는 때(구역 대기, 도킹, 작업, 양보, 자세 찾기, 로봇 자가 복구, 사람 앞)는 부르지 않는다.
+# 부르는 때: 로봇이 BLOCKED를 보고함(blocked, 바로), 3 s 넘게 제자리(still), 길 찾기 실패(plan_fail = NAV_ABORTED),
+# 같은 실패 2번(repeat_fail). 사람 앞 BLOCKED는 person_wait_s(3 s) 동안만 기다린 뒤 부른다(사용자 지시 12-21).
+# 정상으로 서 있는 때(구역 대기, 도킹, 작업, 양보, 자세 찾기, 로봇 자가 복구 RECOVERING)는 부르지 않는다.
 # 맡은(lease) 동안에는 룰 복구(멈춤 · 막힘 · 가까움 감시, 비켜 서기, 주차로 비키기)와 step이 그 로봇에 손대지 않는다.
 # 풀림 확인 동안에만 원래 길을 다시 달린다. 에이전트가 못 하면(시간 초과 · 오류 · 호출 상한 · 도구 안 고름 · 횟수)
 # 맡기를 풀고, 가로챈 실패가 있으면 룰 복구의 그 자리(_goal_failed)를 그대로 부른다.
@@ -30,6 +31,7 @@ from fleet_core.agent_recovery.view import (
     Other,
     back_point,
     move_mode,
+    people_near,
     snapshot,
 )
 from fleet_core.common.commands import MoveCmd, RelocalizeCmd, RetreatCmd
@@ -61,6 +63,7 @@ ACT_SLACK_S = 10.0
 RELOCALIZE_S = 3.0  # 위치 다시 잡기 뒤 보고 자세가 바뀔 시간
 MAKE_WAY_MOVED_M = 0.2
 PERSON = "person"
+PERSON_RADIUS_M = 0.2  # 도구 검사에서 사람이 차지하는 둘레
 
 
 @dataclass
@@ -101,6 +104,8 @@ class AgentBook:
     runner: Runner | None = None
     memory: Memory | None = None
     run_id: str = ""
+    tracks: dict = field(default_factory=dict)  # 로봇 -> (받은 시각, vision/tracks 사전)
+    person_since: dict = field(default_factory=dict)  # 로봇 -> 사람 앞 BLOCKED가 시작된 시각
 
 
 class AgentWatch:
@@ -145,6 +150,12 @@ class AgentWatch:
             return False
         ep = self._agent_book().eps.get(m.name)
         return ep is not None and ep.phase != VERIFYING
+
+    # ---- 로봇 카메라 추적(vision/tracks): 관제 노드가 넣는다. 끄면 받지 않는다 ----
+    def agent_tracks(self, robot: str, data: dict, now: float | None = None) -> None:
+        if not self._agent_on() or not isinstance(data, dict):
+            return
+        self._agent_book().tracks[robot] = (self._clock() if now is None else now, data)
 
     # ---- 끼어드는 자리 ----
     def step(self, robot) -> None:
@@ -235,7 +246,12 @@ class AgentWatch:
         rep = m.report
         if rep.local_yield or rep.robot_state in (SELF_RECOVERING, DOCKING, LOCALIZING, ROBOT_DOCKED):
             return True
-        return rep.robot_state == BLOCKED and _blocker_kind(m) == PERSON
+        book = self._agent_book()
+        if rep.robot_state == BLOCKED and _blocker_kind(m) == PERSON:
+            since = book.person_since.setdefault(m.name, now)
+            return now - since < self.params.person_wait_s  # 사람 앞에서 기다리는 시간만 정상
+        book.person_since.pop(m.name, None)
+        return False
 
     def _agent_still_for(self, m, now: float) -> float:
         """제자리에 선 시간. 정상으로 서 있거나 부를 수 없으면 0."""
@@ -253,6 +269,9 @@ class AgentWatch:
     def _agent_watch_still(self, m, now: float) -> None:
         if not self._agent_may_start(m, now):
             self._agent_book().still.pop(m.name, None)
+            return
+        if m.report.robot_state == BLOCKED and not self._agent_normal(m, now):
+            self._agent_start(m, C.BLOCKED_NOW, "", now, None)  # BLOCKED 보고는 기다리지 않는다
             return
         still = self._agent_still_for(m, now)
         if still >= self.params.agent_still_s - 1e-9:
@@ -293,7 +312,8 @@ class AgentWatch:
                      route.done if route is not None else 0, still_s, resume)
         book.eps[m.name] = ep
         book.still.pop(m.name, None)
-        why = f"{failure} " if failure else f"still {still_s:.1f} s " if still_s else ""
+        why = (f"{failure} " if failure else f"still {still_s:.1f} s " if still_s
+               else f"reports BLOCKED ({_blocker_kind(m) or 'unknown'}) " if trigger == C.BLOCKED_NOW else "")
         self._event("WARN", C.EV_TRIGGER, f"{trigger}: {why}at ({m.x:.3f}, {m.y:.3f})", m.name)
         self._agent_ask(m, ep, now)
 
@@ -301,7 +321,9 @@ class AgentWatch:
         p, book = self.params, self._agent_book()
         others = tuple(self._agent_other(o, book) for o in self._robots.values()
                        if o is not m and o.placed)
+        people = people_near((m.x, m.y, m.yaw), book.tracks, now)
         discs = [(o.x, o.y, o.body_m) for o in others]
+        discs += [(q["x"], q["y"], PERSON_RADIUS_M) for q in people if q["valid"] and q["kind"] == PERSON]
         lmap = (self.__dict__.get("_avoid_maps") or {}).get(m.name)
         if lmap is not None and now - lmap.at > p.agent_map_age_s:
             lmap = None
@@ -322,7 +344,7 @@ class AgentWatch:
                      tuple(self.grants.held_by(m.name)), self.site, scene, others, ep.trigger,
                      ep.still_s, ep.failure, 2 if ep.trigger == C.REPEAT_FAIL else int(bool(ep.failure)),
                      goal, blocker, self._agent_carrying(m), tuple(_public(t) for t in ep.tried),
-                     None, p.agent_rl_policy, p.agent_relocalize)
+                     None, p.agent_rl_policy, p.agent_relocalize, people)
 
     def _agent_other(self, o, book) -> Other:
         plan = getattr(o.plan, "points", ()) or ()
@@ -401,11 +423,14 @@ class AgentWatch:
         ep.tried.append({"tool": action.tool, "args": dict(action.args), "result": C.ACCEPTED,
                          "solved": None, "method": ep.method, "source": source})
         self._event("INFO", C.EV_ACT, f"{source} {action.tool} {action.args}", m.name)
+        tool, args = action.tool, action.args
+        if tool == C.DETOUR:
+            self._agent_detour(m, ep, now)
+            return
         if m.goal is not None and m.goal.kind != AGENT_GOAL:
             self._cancel_goal(m)
         ep.phase, ep.goal_id = ACTING, 0
         x, y, yaw = m.x, m.y, m.yaw
-        tool, args = action.tool, action.args
         if tool == C.BACK_UP:
             d = float(args["distance_m"])
             bx, by = back_point((x, y, yaw), d)
@@ -440,6 +465,17 @@ class AgentWatch:
             ep.until = now + 20.0
         else:
             self._agent_failed_try(m, ep, now, f"{tool} cannot run")
+
+    def _agent_detour(self, m, ep: Episode, now: float) -> None:
+        """룰 복구의 막힘 표시 · 다른 길 찾기(_mark_blocked)를 지금 쓴다. 물러나기가 따르면 확인 단계에서 달린다."""
+        route = m.route
+        if route is None or route.done >= len(route.edges):
+            self._agent_failed_try(m, ep, now, "no way ahead to give up")
+            return
+        if m.goal is not None and m.goal.kind == AGENT_GOAL:
+            self._cancel_goal(m)
+        self._mark_blocked(m, now, self._obstacle_point(m))
+        self._agent_verify(m, ep, now)
 
     def _agent_goal(self, m, goal_id: int, mode: str) -> None:
         route = m.route
@@ -583,6 +619,8 @@ def _try(gate, robot: str, action: C.Action):
         return gate.make_way(robot, str(a["other_robot"]))
     if action.tool == C.RELOCALIZE:
         return gate.relocalize(robot)
+    if action.tool == C.DETOUR:
+        return gate.detour(robot)
     return gate.rl_escape(robot)
 
 

@@ -56,6 +56,9 @@ class Dispatch:
     def rl_escape(self, robot):
         return self._call(robot, "rl_escape")
 
+    def detour(self, robot):
+        return self._call(robot, "detour")
+
 
 class Runner:
     """advisor_factory(dispatch) -> decide(snapshot)와 close()가 있는 것.

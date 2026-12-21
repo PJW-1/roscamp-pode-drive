@@ -28,7 +28,7 @@ def _call(what: str, fn: Callable[[], c.ActionResult]) -> str:
 
 
 def build_server(gateway: c.Gateway, current_robot: Callable[[], str]) -> MCPServer:
-    """contract.TOOLS 여섯만 가진 MCP 서버를 만든다."""
+    """contract.TOOLS만 가진 MCP 서버를 만든다."""
     server = MCPServer(name="pode-agent-recovery")
 
     @server.tool(
@@ -91,5 +91,16 @@ def build_server(gateway: c.Gateway, current_robot: Callable[[], str]) -> MCPSer
     )
     def rl_escape() -> str:
         return _call("rl_escape", lambda: gateway.rl_escape(current_robot()))
+
+    @server.tool(
+        name=c.DETOUR,
+        description=(
+            "Give up this way: the fleet marks the blocked spot ahead and sends the stuck robot "
+            "along another route (it may back out first). Use when the blocker will not clear soon, "
+            "for example a person standing still in a narrow aisle or boxes across the aisle. " + _VALIDATED
+        ),
+    )
+    def detour() -> str:
+        return _call("detour", lambda: gateway.detour(current_robot()))
 
     return server

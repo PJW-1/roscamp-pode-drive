@@ -63,6 +63,9 @@ class RecordingGateway:
     def rl_escape(self, robot):
         return self._do(c.RL_ESCAPE, robot)
 
+    def detour(self, robot):
+        return self._do(c.DETOUR, robot)
+
 
 def snap(**kw):
     base = {"robot": "pode1", "role": "transport", "trigger": c.STILL, "pose": {"x": 1.0, "y": 0.5, "yaw_deg": 0}}
@@ -92,7 +95,7 @@ def _call(server, name, args):
     return result.content[0].text
 
 
-def test_server_lists_exactly_the_six_tools():
+def test_server_lists_exactly_the_contract_tools():
     server = build_server(RecordingGateway(), lambda: "pode1")
     names = [t.name for t in asyncio.run(server.list_tools())]
     assert sorted(names) == sorted(c.TOOLS)
@@ -107,6 +110,7 @@ def test_server_forwards_each_tool_with_the_current_robot():
     _call(server, c.MAKE_WAY, {"other_robot": "pode3"})
     _call(server, c.RELOCALIZE, {})
     _call(server, c.RL_ESCAPE, {})
+    _call(server, c.DETOUR, {})
     assert gw.calls == [
         (c.BACK_UP, "pode2", (0.06,)),
         (c.MOVE_TO, "pode2", (1.2, 0.4)),
@@ -114,6 +118,7 @@ def test_server_forwards_each_tool_with_the_current_robot():
         (c.MAKE_WAY, "pode2", ("pode3",)),
         (c.RELOCALIZE, "pode2", ()),
         (c.RL_ESCAPE, "pode2", ()),
+        (c.DETOUR, "pode2", ()),
     ]
 
 
