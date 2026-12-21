@@ -1,5 +1,5 @@
 #!/bin/bash
-# gpu_run.sh / wsl_hold.sh 시험(Git Bash, 2분쯤). 진짜 잠금 파일은 쓰지 않는다. 사용: bash learning/gpu_run_test/test_gpu_run.sh learning
+# gpu_run.sh / wsl_hold.sh 시험(Git Bash, 3분쯤). 진짜 잠금 파일은 쓰지 않는다. 사용: bash learning/gpu_run_test/test_gpu_run.sh learning
 SRC=$(cd "$1" && pwd)
 T=$(mktemp -d "$(cd "$(dirname "$0")" && pwd)/t.XXXX")
 H=$(cd "$(dirname "$0")" && pwd)
@@ -25,18 +25,21 @@ unset GPU_RUN_FLAG
 wait
 check "waits for the other holder (start $(cat "$T/start2"), other held until $held_until)" '[ "$(cat "$T/start2")" -ge "$held_until" ]'
 
-# 3. gpu_run이 강제로 죽으면(SIGKILL) STALE s 안팎에 잠금이 풀린다
-bash "$SRC/gpu_run.sh" t3 sleep 120 > "$T/3.log" 2>&1 &
+# 3. gpu_run이 강제로 죽어도(SIGKILL) 명령이 도는 동안은 잠금이 남고, 명령까지 끝나면 STALE s 안팎에 풀린다
+bash "$SRC/gpu_run.sh" t3 bash -c "echo \$\$ > '$T/cmd3'; sleep 120 & echo \$! > '$T/sleep3'; wait" > "$T/3.log" 2>&1 &
 G=$!
-until grep -q holding "$T/3.log" 2>/dev/null; do sleep 1; done
+until grep -q holding "$T/3.log" 2>/dev/null && [ -s "$T/sleep3" ]; do sleep 1; done
 kill -9 $G
+sleep $((GPU_RUN_STALE_S + 6))
+wslr "$(w "$H")/try_lock.sh" "$(w "$T")/l1" 1; busy=$?
+check "lock kept while the command of a killed gpu_run still runs (try_lock rc $busy, 1 = busy)" '[ $busy = 1 ]'
+kill -9 "$(cat "$T/cmd3")" "$(cat "$T/sleep3")" 2>/dev/null
 t0=$(date +%s)
 wslr "$(w "$H")/try_lock.sh" "$(w "$T")/l1" 40; got=$?
 dt=$(( $(date +%s) - t0 ))
-check "lock freed after gpu_run was killed (rc $got, after $dt s)" '[ $got = 0 ] && [ $dt -le 25 ]'
+check "lock freed after the command ended too (rc $got, after $dt s)" '[ $got = 0 ] && [ $dt -le 25 ]'
 sleep 3
 check "the holder removed the dead run's flag" '[ -z "$(ls -A "$T" | grep "gpu_hold\.[0-9]")" ]'
-pkill -f "sleep 120" 2>/dev/null
 
 # 4. 기다리는 중에 그만두면 남의 잠금이 풀리기를 기다리지 않고 곧 끝난다
 wslr "$(w "$H")/hold_for.sh" "$(w "$T")/l1" 40 "$(w "$T")/ready4" &
@@ -63,6 +66,17 @@ wslr "$(w "$H")/try_lock.sh" "$(w "$T")/l1" 1; free=$?
 wait $G
 check "warns when the holder dies" 'grep -q WARNING "$T/5.log"'
 check "locks taken again while the command runs (try_lock rc $free, 1 = busy)" '[ $free = 1 ]'
+
+# 6. 명령이 도는 중에 TERM을 받으면 명령도 멈추고 잠금이 풀린다
+bash "$SRC/gpu_run.sh" t6 bash -c "echo \$\$ > '$T/cmd6'; exec sleep 60" > "$T/6.log" 2>&1 &
+G=$!
+until grep -q holding "$T/6.log" 2>/dev/null && [ -s "$T/cmd6" ]; do sleep 1; done
+sleep 2
+kill -TERM $G; wait $G; rc=$?
+kill -0 "$(cat "$T/cmd6")" 2>/dev/null; alive=$?
+wslr "$(w "$H")/try_lock.sh" "$(w "$T")/l1" 10; got=$?
+check "TERM while running stops the command and frees the lock (rc $rc, command alive rc $alive, lock rc $got)" '[ $alive != 0 ] && [ $got = 0 ]'
+kill -9 "$(cat "$T/cmd6")" 2>/dev/null
 
 echo "logs in $T"
 exit $fail

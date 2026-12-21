@@ -5,6 +5,9 @@
 #   ... esc_queue.sh <SRC> train <E0|E1|E2>   seed 1 · 2 학습(4096 env, 300번) + 보류 자세 평가
 #   ... esc_queue.sh <SRC> ref <E0|E1|E2>     평소 장면 참고 평가(기존과 새 정책, 1024 env)
 # SRC = esc_freeze.sh가 만든 고정 사본. 결과는 R(기본 D:/isaac/runs/store_arena/esc21)에 쓰고 n26에는 쓰지 않는다.
+# 한 R에는 한 고정 사본(SHA)의 결과만 둔다. 이미 끝난 단계는 같은 SHA · 같은 체크포인트이고 결과 파일이 있을 때만 건너뛴다.
+# 한 단계라도 실패하면 나머지를 돌린 뒤 종료 코드 1로 끝난다.
+# 시험: bash results/2026-12-21/isaac_escape/test_esc_queue.sh
 set -u
 SRC=$(cd "${1:?frozen source (esc_freeze.sh)}" && pwd) || exit 2
 STAGE=${2:?base, check, train or ref}
@@ -18,6 +21,10 @@ P=${P:-/d/isaac/runs/store_arena/n26/t_demo_hist_sym/model_2044.pt}
 case "$(realpath -m "$R")/" in */n26/*) echo "R must not be inside n26"; exit 2 ;; esac
 export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES PXR_WORK_THREAD_LIMIT=1
 mkdir -p "$R"
+if [ -f "$R/queue_status.txt" ] && awk -v s="src=$SHA" '$(NF-1) != s' "$R/queue_status.txt" | grep -q .; then
+  echo "$R has results from another source copy: use a new R"; exit 2
+fi
+FAIL=0
 
 OBS="--set prev_action_obs=1 --set critic_privileged=1 --set speed_cap_obs=1 --set lidar_frames=3 --set lidar_stride_steps=4"
 # n26/t_demo_hist_sym/run_config.json의 --set 16개
@@ -42,20 +49,27 @@ cand_sets() {
   esac
 }
 last_model() { ls "$1"/model_*.pt 2>/dev/null | sed 's/.*model_\([0-9]*\)\.pt/\1 &/' | sort -n | tail -1 | cut -d' ' -f2; }
-step() {  # 이름, 명령... : 이미 exit=0으로 끝난 이름은 건너뛴다
-  local tag=$1; shift
-  if grep -q "^$tag exit=0 .* src=$SHA\$" "$R/queue_status.txt" 2>/dev/null; then echo "$tag skip (done)"; return 0; fi
+done_ok() {  # 이름, 체크포인트, 결과 파일 글롭: 같은 SHA · 체크포인트로 exit=0이고 결과 파일이 있으면 0
+  awk -v t="$1" -v s="src=$SHA" -v c="ck=$2" '$1 == t && $2 == "exit=0" && $(NF-1) == s && $NF == c { f = 1 } END { exit !f }' \
+    "$R/queue_status.txt" 2>/dev/null || return 1
+  compgen -G "$R/$1/$3" > /dev/null
+}
+step() {  # 이름, 체크포인트, 결과 파일 글롭, 명령...
+  local tag=$1 ck=$2 out=$3; shift 3
+  if done_ok "$tag" "$ck" "$out"; then echo "$tag skip (done)"; return 0; fi
   mkdir -p "$R/$tag"
   local start rc; start=$(date +%s)
   "$@" < /dev/null > "$R/$tag/stdout.log" 2>&1
   rc=$?
-  echo "$tag exit=$rc wall_s=$(( $(date +%s) - start )) end=$(date -Iseconds) src=$SHA" | tee -a "$R/queue_status.txt"
+  if [ $rc = 0 ] && ! compgen -G "$R/$tag/$out" > /dev/null; then rc=99; fi  # 끝났지만 결과 파일이 없음
+  echo "$tag exit=$rc wall_s=$(( $(date +%s) - start )) end=$(date -Iseconds) src=$SHA ck=$ck" | tee -a "$R/queue_status.txt"
+  [ $rc = 0 ] || FAIL=1
   return $rc
 }
 held() {  # 이름, 체크포인트, 더할 인자...
   local tag=$1 ck=$2; shift 2
   # shellcheck disable=SC2086
-  step "$tag" "$PY" "$S/play.py" --checkpoint "$ck" --out "$R/$tag" --viz none --num_envs 781 --episodes 1 --seed 7 $HELD "$@"
+  step "$tag" "$ck" eval.json "$PY" "$S/play.py" --checkpoint "$ck" --out "$R/$tag" --viz none --num_envs 781 --episodes 1 --seed 7 $HELD "$@"
 }
 cd /d/isaac/IsaacLab || exit 2
 case "$STAGE" in
@@ -65,13 +79,13 @@ case "$STAGE" in
   check)
     SETS=$(cand_sets "$CAND") || { echo "candidate E0, E1 or E2"; exit 2; }
     # shellcheck disable=SC2086
-    step "chk_$CAND" "$PY" "$S/train.py" --out "$R/chk_$CAND" --viz none --num_envs 256 --max_iterations 20 --seed 3 \
+    step "chk_$CAND" "$P" "model_*.pt" "$PY" "$S/train.py" --out "$R/chk_$CAND" --viz none --num_envs 256 --max_iterations 20 --seed 3 \
       --init "$P" --init_std 0.3 --symmetry aug $BASE $SETS ;;
   train)
     SETS=$(cand_sets "$CAND") || { echo "candidate E0, E1 or E2"; exit 2; }
     for k in 1 2; do
       # shellcheck disable=SC2086
-      step "t_esc_${CAND}_s$k" "$PY" "$S/train.py" --out "$R/t_esc_${CAND}_s$k" --viz none --num_envs 4096 \
+      step "t_esc_${CAND}_s$k" "$P" "model_*.pt" "$PY" "$S/train.py" --out "$R/t_esc_${CAND}_s$k" --viz none --num_envs 4096 \
         --max_iterations 300 --seed $k --init "$P" --init_std 0.3 --symmetry aug $BASE $SETS || continue
       held "e_${CAND}_s${k}_held" "$(last_model "$R/t_esc_${CAND}_s$k")"
     done ;;
@@ -79,13 +93,14 @@ case "$STAGE" in
     for cell in demo1 aisle xcross; do
       eval "cargs=\$CELL_$cell"
       # shellcheck disable=SC2086
-      step "r_old_$cell" "$PY" "$S/play.py" --checkpoint "$P" --out "$R/r_old_$cell" --viz none --num_envs 1024 --episodes 1 --seed 7 $cargs
+      step "r_old_$cell" "$P" eval.json "$PY" "$S/play.py" --checkpoint "$P" --out "$R/r_old_$cell" --viz none --num_envs 1024 --episodes 1 --seed 7 $cargs
       for k in 1 2; do
-        ck=$(last_model "$R/t_esc_${CAND}_s$k"); [ -n "$ck" ] || continue
+        ck=$(last_model "$R/t_esc_${CAND}_s$k"); [ -n "$ck" ] || { echo "no model in t_esc_${CAND}_s$k"; FAIL=1; continue; }
         # shellcheck disable=SC2086
-        step "r_${CAND}_s${k}_$cell" "$PY" "$S/play.py" --checkpoint "$ck" --out "$R/r_${CAND}_s${k}_$cell" --viz none \
+        step "r_${CAND}_s${k}_$cell" "$ck" eval.json "$PY" "$S/play.py" --checkpoint "$ck" --out "$R/r_${CAND}_s${k}_$cell" --viz none \
           --num_envs 1024 --episodes 1 --seed 7 $cargs
       done
     done ;;
   *) echo "stage: base, check, train or ref"; exit 2 ;;
 esac
+exit $FAIL
