@@ -29,8 +29,10 @@ export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES PXR_WORK_THREAD_LIMIT=1
 # the same normalisation for both (Git Bash: C:/x and /c/x are one folder)
 absp() { realpath -m "$(cygpath -u "$1" 2>/dev/null || echo "$1")"; }
 [ -d "$D12" ] || { echo "no d12 folder $D12"; exit 2; }
-DD=$(absp "$D12") && R=$(absp "$R") || exit 2
-case "$R/" in "$DD"/*) echo "R must not be inside d12"; exit 2 ;; esac
+DD=$(absp "$D12") && R=$(absp "$R") && SA=$(absp "$SRC") || exit 2
+# Windows folders ignore case: compare in lower case. SRC too (python writes __pycache__ next to it)
+case "${R,,}/" in "${DD,,}"/*) echo "R must not be inside d12"; exit 2 ;; esac
+case "${SA,,}/" in "${DD,,}"/*) echo "SRC must not be inside d12"; exit 2 ;; esac
 D12=$DD
 mkdir -p "$R"
 if [ -f "$R/queue_status.txt" ] && grep -v " src=$SHA\$" "$R/queue_status.txt" | grep -q .; then
@@ -102,6 +104,9 @@ for run in $RUNS; do
  "started": "$(date -Iseconds)"}
 META
   ran=0
+  if [ "${FORCE:-0}" = 1 ] && ls "$R/t_$run"/model_*.pt > /dev/null 2>&1; then
+    echo "t_$run has checkpoints: FORCE=1 would evaluate an old one; use a new R"; exit 2
+  fi
   # shellcheck disable=SC2086
   step "t_$run" "$R/t_$run/run.json" "$PY" "$HERE/train.py" --out "$R/t_$run" --viz none \
     --num_envs "$NUM_ENVS" --max_iterations "$ITERS" --seed "$seed" --init "$INIT" --init_std 0.3 \
