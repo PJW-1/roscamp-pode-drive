@@ -23,6 +23,7 @@ fleet robots whose route points the policy observes (stage 4c). Results:
 | `train.py`, `run_train.sh` | PPO (goal_reach settings) in chunks under the shared GPU lock, each chunk resuming the last (`INIT=<model.pt>` starts the first from a checkpoint) |
 | `play.py` | deterministic evaluation, outcomes split by boxes on the route and by the closest approach to a mover and to a fleet robot, collisions by the nearest kind, trajectories to `rollouts.npz` |
 | `plot_arena.py` | `scene`, `contact`, `routes`, `curves`, `traj` plots and an `anim` top-down GIF (no Isaac) |
+| `stuck_spec.py`, `escape_env.py`, `escape_reward.py`, `rule_backoff.py` | stuck starts beside a shelf, a box or inside the Nav2 keepout, train/held-out split, escape metric, escape reward candidates (off by default), rule backoff baseline (`play.py --policy rule_backoff`): `ESCAPE.md` |
 | `normalizer_std.py` | per-dimension mean and std of a checkpoint's actor observation normalizer (no Isaac) |
 | `test_arena_spec.py`, `test_route_spec.py`, `test_mover_spec.py`, `test_robot_spec.py` | tests without Isaac |
 
