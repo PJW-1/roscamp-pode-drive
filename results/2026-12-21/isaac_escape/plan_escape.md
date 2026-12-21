@@ -14,7 +14,7 @@
 | 작은 확인 | 고른 후보, 256 env, 20번, seed 3 | 학습 경로가 Isaac에서 도는지와 보상 항이 0이 아닌지만 본다. 판정에 쓰지 않는다 |
 | `t_esc_<후보>_s1`, `t_esc_<후보>_s2` | 고른 후보, 4096 env, 300번, seed 1 · 2 | 시작 `n26/t_demo_hist_sym/model_2044.pt`, `--init_std 0.3`, `--symmetry aug`, 그 판의 `--set` 16개 + `stuck_start_prob=0.5` + 후보 키 |
 
-- 결과는 `D:/isaac/runs/store_arena/esc21/`에 쓴다. `n26` 폴더에는 쓰지 않는다.
+- 결과는 `D:/isaac/runs/store_arena/esc21/runs/`에 쓴다(`esc_queue.sh` 기본값, 그 폴더의 `SOURCE_SHA`가 고정 사본 SHA). `n26` 폴더에는 쓰지 않는다.
 - 관측은 116칸 그대로다(새 칸 없음). 지금 가지(`integ/real-1218` 위)의 지도로 학습한다. 실물 지도와 같고, 이 단계는 d12와 견주지 않는다.
 - 학습 · 평가는 고정 사본(커밋 SHA를 폴더 이름에 적음)에서 돌린다.
 

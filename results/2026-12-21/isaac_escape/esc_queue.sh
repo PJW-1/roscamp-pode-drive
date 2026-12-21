@@ -4,25 +4,31 @@
 #   ... esc_queue.sh <SRC> check <E0|E1|E2>   작은 확인(256 env, 20번, seed 3)
 #   ... esc_queue.sh <SRC> train <E0|E1|E2>   seed 1 · 2 학습(4096 env, 300번) + 보류 자세 평가
 #   ... esc_queue.sh <SRC> ref <E0|E1|E2>     평소 장면 참고 평가(기존과 새 정책, 1024 env)
-# SRC = esc_freeze.sh가 만든 고정 사본. 결과는 R(기본 D:/isaac/runs/store_arena/esc21)에 쓰고 n26에는 쓰지 않는다.
-# 한 R에는 한 고정 사본(SHA)의 결과만 둔다. 이미 끝난 단계는 같은 SHA · 같은 체크포인트이고 결과 파일이 있을 때만 건너뛴다.
+# SRC = esc_freeze.sh가 만든 고정 사본. 결과는 R(기본 D:/isaac/runs/store_arena/esc21/runs)에 쓰고 n26에는 쓰지 않는다.
+# 한 R에는 한 고정 사본(SHA)의 결과만 둔다(R/SOURCE_SHA). 단계가 성공하면 그 폴더에 .done(SHA와 체크포인트)을 쓰고,
+# 이미 끝난 단계는 .done이 같은 SHA · 체크포인트이고 결과 파일이 있을 때만 건너뛴다. 결과 파일은 그 실행이 새로 쓴 것만 인정한다.
 # 한 단계라도 실패하면 나머지를 돌린 뒤 종료 코드 1로 끝난다.
 # 시험: bash results/2026-12-21/isaac_escape/test_esc_queue.sh
 set -u
 SRC=$(cd "${1:?frozen source (esc_freeze.sh)}" && pwd) || exit 2
 STAGE=${2:?base, check, train or ref}
 CAND=${3:-}
+case "$STAGE" in base|check|train|ref) ;; *) echo "stage: base, check, train or ref"; exit 2 ;; esac
 [ -f "$SRC/SOURCE_SHA" ] || { echo "$SRC: make it with esc_freeze.sh"; exit 2; }
 SHA=$(cat "$SRC/SOURCE_SHA")
 S=$SRC/learning/store_arena
 PY=${PY:-/d/isaac/IsaacLab/.venv/Scripts/python.exe}
-R=${R:-/d/isaac/runs/store_arena/esc21}
+R=${R:-/d/isaac/runs/store_arena/esc21/runs}
 P=${P:-/d/isaac/runs/store_arena/n26/t_demo_hist_sym/model_2044.pt}
 case "$(realpath -m "$R")/" in */n26/*) echo "R must not be inside n26"; exit 2 ;; esac
 export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES PXR_WORK_THREAD_LIMIT=1
 mkdir -p "$R"
-if [ -f "$R/queue_status.txt" ] && awk -v s="src=$SHA" '$(NF-1) != s' "$R/queue_status.txt" | grep -q .; then
-  echo "$R has results from another source copy: use a new R"; exit 2
+if [ -f "$R/SOURCE_SHA" ]; then
+  [ "$(cat "$R/SOURCE_SHA")" = "$SHA" ] || { echo "$R has results from another source copy: use a new R"; exit 2; }
+elif [ -n "$(ls -A "$R")" ]; then
+  echo "$R is not empty and has no SOURCE_SHA: use a new R"; exit 2
+else
+  echo "$SHA" > "$R/SOURCE_SHA"
 fi
 FAIL=0
 
@@ -49,19 +55,24 @@ cand_sets() {
   esac
 }
 last_model() { ls "$1"/model_*.pt 2>/dev/null | sed 's/.*model_\([0-9]*\)\.pt/\1 &/' | sort -n | tail -1 | cut -d' ' -f2; }
-done_ok() {  # 이름, 체크포인트, 결과 파일 글롭: 같은 SHA · 체크포인트로 exit=0이고 결과 파일이 있으면 0
-  awk -v t="$1" -v s="src=$SHA" -v c="ck=$2" '$1 == t && $2 == "exit=0" && $(NF-1) == s && $NF == c { f = 1 } END { exit !f }' \
-    "$R/queue_status.txt" 2>/dev/null || return 1
-  compgen -G "$R/$1/$3" > /dev/null
+done_ok() {  # 이름, 체크포인트, 결과 파일 글롭: .done이 같은 SHA · 체크포인트이고 결과 파일이 있으면 0
+  [ "$(cat "$R/$1/.done" 2>/dev/null)" = "src=$SHA ck=$2" ] && compgen -G "$R/$1/$3" > /dev/null
+}
+fresh() {  # 폴더, 결과 파일 글롭: .start 뒤에 쓴 결과 파일이 있으면 0
+  [ -n "$(find "$1" -maxdepth 1 -name "$2" -newer "$1/.start" 2>/dev/null | head -1)" ]
 }
 step() {  # 이름, 체크포인트, 결과 파일 글롭, 명령...
   local tag=$1 ck=$2 out=$3; shift 3
   if done_ok "$tag" "$ck" "$out"; then echo "$tag skip (done)"; return 0; fi
   mkdir -p "$R/$tag"
+  rm -f "$R/$tag/.done"
+  touch "$R/$tag/.start"
+  sleep 1  # 파일 시각이 초 단위일 수 있어 .start보다 확실히 뒤에 쓰이게
   local start rc; start=$(date +%s)
   "$@" < /dev/null > "$R/$tag/stdout.log" 2>&1
   rc=$?
-  if [ $rc = 0 ] && ! compgen -G "$R/$tag/$out" > /dev/null; then rc=99; fi  # 끝났지만 결과 파일이 없음
+  if [ $rc = 0 ] && ! fresh "$R/$tag" "$out"; then rc=99; fi  # 끝났지만 이번에 쓴 결과 파일이 없음
+  [ $rc = 0 ] && echo "src=$SHA ck=$ck" > "$R/$tag/.done"
   echo "$tag exit=$rc wall_s=$(( $(date +%s) - start )) end=$(date -Iseconds) src=$SHA ck=$ck" | tee -a "$R/queue_status.txt"
   [ $rc = 0 ] || FAIL=1
   return $rc
@@ -101,6 +112,5 @@ case "$STAGE" in
           --num_envs 1024 --episodes 1 --seed 7 $cargs
       done
     done ;;
-  *) echo "stage: base, check, train or ref"; exit 2 ;;
 esac
 exit $FAIL

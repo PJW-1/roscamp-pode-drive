@@ -1,5 +1,5 @@
 #!/bin/bash
-# gpu_run.sh / wsl_hold.sh 시험(Git Bash, 3분쯤). 진짜 잠금 파일은 쓰지 않는다. 사용: bash learning/gpu_run_test/test_gpu_run.sh learning
+# gpu_run.sh / wsl_hold.sh 시험(Git Bash, 4분쯤). 진짜 잠금 파일은 쓰지 않는다. 사용: bash learning/gpu_run_test/test_gpu_run.sh learning
 SRC=$(cd "$1" && pwd)
 T=$(mktemp -d "$(cd "$(dirname "$0")" && pwd)/t.XXXX")
 H=$(cd "$(dirname "$0")" && pwd)
@@ -77,6 +77,18 @@ kill -0 "$(cat "$T/cmd6")" 2>/dev/null; alive=$?
 wslr "$(w "$H")/try_lock.sh" "$(w "$T")/l1" 10; got=$?
 check "TERM while running stops the command and frees the lock (rc $rc, command alive rc $alive, lock rc $got)" '[ $alive != 0 ] && [ $got = 0 ]'
 kill -9 "$(cat "$T/cmd6")" 2>/dev/null
+
+# 7. TERM을 무시하는 명령이면 gpu_run은 15 s 뒤 끝나도 명령이 끝날 때까지 잠금을 쥔다
+bash "$SRC/gpu_run.sh" t7 bash -c "trap '' TERM; echo \$\$ > '$T/cmd7'; sleep 90 & echo \$! > '$T/sleep7'; wait" > "$T/7.log" 2>&1 &
+G=$!
+until grep -q holding "$T/7.log" 2>/dev/null && [ -s "$T/sleep7" ]; do sleep 1; done
+kill -TERM $G; wait $G
+sleep $((GPU_RUN_STALE_S + 4))
+wslr "$(w "$H")/try_lock.sh" "$(w "$T")/l1" 1; busy=$?
+check "a command that ignores TERM keeps the lock after gpu_run ends (try_lock rc $busy, 1 = busy)" '[ $busy = 1 ] && grep -q "still running" "$T/7.log"'
+kill -9 "$(cat "$T/cmd7")" "$(cat "$T/sleep7")" 2>/dev/null
+wslr "$(w "$H")/try_lock.sh" "$(w "$T")/l1" 40; got=$?
+check "then the lock is freed after that command ends (rc $got)" '[ $got = 0 ]'
 
 echo "logs in $T"
 exit $fail

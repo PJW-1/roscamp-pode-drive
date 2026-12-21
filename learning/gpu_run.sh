@@ -10,11 +10,12 @@
 #   그래서 이 스크립트가 강제로 죽어도(SIGKILL) 명령이 도는 동안은 잠금이 남고, 명령까지 끝나면 STALE s(기본 30) 뒤 풀린다.
 # - 명령이 도는 동안 WSL 쪽이 죽으면(WSL 재시작 등) 경고를 내고 잠금을 다시 잡는다. 그 몇 초 사이 다른 작업이 잠금을
 #   잡았으면 이 명령은 잠금 없이 계속 돈다(경고만 남는다). 학습을 잃지 않으려고 명령을 멈추지 않는다.
-# - Ctrl-C나 TERM으로 멈추면 명령에 TERM을 보내고 15 s까지 기다린다. 명령이 띄운 Windows 프로세스(python.exe 등)는
-#   남을 수 있고, 그때는 잠금이 먼저 풀린다.
-# - 남는 틈: 이 스크립트가 강제로 죽고 명령도 끝난 뒤 5 s 안에 같은 PID를 다른 프로세스가 받으면, 그 프로세스가 끝날
-#   때까지 심장 박동이 이어진다.
-# 시험(Git Bash, 2분쯤): bash learning/gpu_run_test/test_gpu_run.sh learning
+# - Ctrl-C나 TERM으로 멈추면 명령에 TERM을 보내고 15 s까지 기다린다. 그래도 명령이 돌면 잠금을 쥔 채 끝나고, 잠금은
+#   명령이 끝난 뒤 풀린다. 명령이 띄운 Windows 프로세스(python.exe 등)가 명령보다 오래 남으면 그때는 잠금이 먼저 풀린다.
+# - 남는 틈: (1) 이 스크립트가 강제로 죽고 명령도 끝난 뒤 5 s 안에 같은 PID를 다른 프로세스가 받으면, 그 프로세스가
+#   끝날 때까지 심장 박동이 이어진다. (2) 명령을 띄운 직후 심장 박동을 시작하기 전의 아주 짧은 사이에 이 스크립트가
+#   강제로 죽으면, 명령이 도는 중에도 STALE s 뒤 잠금이 풀린다.
+# 시험(Git Bash, 4분쯤): bash learning/gpu_run_test/test_gpu_run.sh learning
 # 시험용 환경 변수: GPU_RUN_DIR(깃발 폴더), GPU_RUN_LOCKS(WSL 경로 잠금 파일 둘), GPU_RUN_STALE_S, GPU_RUN_FLAG(깃발 이름).
 OWNER=$1
 shift
@@ -38,6 +39,11 @@ cleanup() {
   if [ -n "$CMD" ] && kill -0 $CMD 2>/dev/null; then
     kill $CMD 2>/dev/null
     for _ in $(seq 15); do kill -0 $CMD 2>/dev/null || break; sleep 1; done
+    if kill -0 $CMD 2>/dev/null; then
+      # 명령이 아직 돈다: 깃발과 심장 박동을 남겨 명령이 끝날 때까지 잠금을 쥔다
+      echo "gpu_run: the command (pid $CMD) is still running; the locks stay held until it ends" >&2
+      return
+    fi
   fi
   rm -f "$FLAG"
   [ -n "$BEAT" ] && kill $BEAT 2>/dev/null
