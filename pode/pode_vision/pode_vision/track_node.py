@@ -15,7 +15,6 @@
 import json
 import math
 import sys
-import time
 from dataclasses import fields
 
 import rclpy
@@ -80,9 +79,9 @@ class TrackNode(Node):
         self.tracker = T.Tracker(self.params)
         self.pending = []           # TF를 기다리는 프레임 [(스캔 시각, 틀, 검출, 받은 때, 늦음)]
         self.newest = None          # 쓴 프레임 가운데 가장 늦은 스캔 시각(s, 로봇 시계)
-        self.newest_at = None       # 그 프레임을 받은 때(단조 시계)
+        self.newest_at = None       # 그 프레임을 받은 때(이 노드의 ROS 시계, Gazebo면 시뮬 시각)
         self.newest_lag = 0.0       # 그 프레임이 스캔에서 받기까지 늦은 시간(s, 시계를 믿을 수 없으면 0)
-        self.received = None        # 마지막 검출 메시지를 받은 때(단조 시계)
+        self.received = None        # 마지막 검출 메시지를 받은 때(이 노드의 ROS 시계)
         self.lost = False           # 마지막 메시지가 camera_lost · scan_lost였나
         self.counts = {"frames": 0, "no_tf": 0, "old": 0, "clock_off": 0}
         if tf_buffer is None:
@@ -102,12 +101,11 @@ class TrackNode(Node):
             return None
 
     def on_detections(self, msg):
-        self.received = time.monotonic()
+        self.received = clock = self.clock()
         frames = frames_of(msg)
         self.lost = frames is None
         if self.lost:
             return   # 끊김: 추적을 바꾸지 않는다(오래되면 reset_gap_s로 버려진다)
-        clock = seconds(self.get_clock().now().to_msg())
         for (sec, nsec, frame), items in frames.items():
             lag = clock - (sec + nsec * 1e-9)
             if not -0.05 <= lag <= self.latency_max_s:   # 출처 받는 규칙의 -0.05 s. 그 밖이면 시계가 어긋남
@@ -128,7 +126,7 @@ class TrackNode(Node):
                 continue
             pose = self._pose(self.odom_frame, frame, sec, nsec)
             if pose is None:
-                if time.monotonic() - at <= self.tf_timeout_s:
+                if self.clock() - at <= self.tf_timeout_s:
                     return
                 self.counts["no_tf"] += 1
                 self.pending.pop(0)
@@ -144,21 +142,25 @@ class TrackNode(Node):
         e = T.moved([{"x": x, "y": y, "x2": 0.0, "y2": 0.0, "vx": 0.0, "vy": 0.0}], *pose)[0]
         return e["x"], e["y"]
 
+    def clock(self):
+        """이 노드의 ROS 시계(s). 받은 뒤 지난 시간도 이것으로 재어 시뮬이 느리거나 멈춰도 맞게 한다."""
+        return seconds(self.get_clock().now().to_msg())
+
     def now(self):
         """스캔 시계(로봇 시계)로 본 지금: 마지막 프레임의 스캔 시각 + 받기까지 늦음 + 받은 뒤 지난 시간.
 
         늦음은 받은 때 이 노드 시계 - 스캔 시각이다. 그 값이 -0.05 ~ latency_max_s 밖이면 PC와 로봇 시계가
         어긋난 것(chrony 없음)으로 보고 0으로 둔다. 그때는 늦음이 나이에 들어가지 않는다(clock_off로 셈)."""
         if self.newest is None:
-            return seconds(self.get_clock().now().to_msg())
-        return self.newest + self.newest_lag + (time.monotonic() - self.newest_at)
+            return self.clock()
+        return self.newest + self.newest_lag + (self.clock() - self.newest_at)
 
     def snapshot(self):
         self._drain()
         entries = self.tracker.snapshot(self.now())
         pose = self._pose(self.map_frame, self.odom_frame)
         alive = (self.received is not None and not self.lost
-                 and time.monotonic() - self.received <= self.params.max_age_s)
+                 and self.clock() - self.received <= self.params.max_age_s)
         if pose is None:
             frame, valid = self.odom_frame, False
         else:

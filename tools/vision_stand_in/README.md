@@ -7,6 +7,12 @@ source /opt/ros/jazzy/setup.bash
 python3 tools/vision_stand_in/person_detections.py --ros-args -r __ns:=/pode1 -p use_sim_time:=true
 ```
 
+Gazebo 판에서는 추적 노드도 시뮬 시계로 띄웁니다(나이 · 버림을 시뮬 시각으로 셈):
+
+```bash
+ros2 run pode_vision track_node --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_static:=tf_static -p use_sim_time:=true
+```
+
 ## 받는 토픽 (파라미터로 바꿈)
 
 | 파라미터 | 기본값 | 형 | 내용 |

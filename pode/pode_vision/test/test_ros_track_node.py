@@ -211,3 +211,20 @@ def test_delivery_delay_counts_in_the_age(node, delay):
         assert e["valid"] and e["age_s"] == pytest.approx(delay, abs=0.1)
     else:
         assert tracks == []   # 0.5 s(reset_gap_s)보다 늦게 온 측정만 있으면 추적이 없다
+
+
+def test_slow_simulation_does_not_expire_tracks_by_wall_time(node, monkeypatch):
+    sim = [now_s(node)]
+    monkeypatch.setattr(node, "clock", lambda: sim[0])   # 시뮬 시계: 실제 시간이 흘러도 그대로
+    t0 = sim[0] - 0.7
+    node.tf.set_transform(transform("odom", "base_footprint", t0 - 1.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("odom", "base_footprint", t0 + 3.0, 0.0, 0.0), "t")
+    node.tf.set_transform(transform("map", "odom", t0, 0.0, 0.0), "t")
+    for k in range(8):
+        node.on_detections(detections(t0 + 0.1 * k, t0 + 0.1 * k, [("person", 1.0, 0.0)]))
+    time.sleep(0.6)                                       # 실제로는 reset_gap_s보다 오래 지남
+    out = node.snapshot()
+    (e,) = out["tracks"]
+    assert out["valid"] and e["valid"] and e["age_s"] == pytest.approx(0.0, abs=1e-6)
+    sim[0] += 0.6                                         # 시뮬 시각이 0.6 s 흐르면 버림
+    assert node.snapshot()["tracks"] == []
