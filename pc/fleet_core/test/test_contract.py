@@ -113,10 +113,18 @@ def test_order_report_keeps_the_team_0_6_text():
 
 
 # ---- 계약 0.9: 인터페이스 명세 v0.2 ----
-def test_the_contract_is_version_1_10():
+def test_the_contract_is_version_1_11():
     import yaml
-    # 따옴표로 써야 글자 "1.10"으로 읽힌다(없으면 수 1.1)
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.10"
+    # 따옴표로 써야 글자 "1.11"로 읽힌다(1.10은 따옴표가 없으면 수 1.1)
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.11"
+
+
+# ---- 계약 1.11: agent_recovery 위치 다시 잡기(AMCL 표준 서비스, 실물 · Gazebo만) ----
+def test_contract_1_11_adds_the_amcl_relocalize_service_only_outside_the_fake_check(contract):
+    fake = {e.name for e in contract.expanded(include_real_only=False)}
+    real = {e.name for e in contract.expanded(include_real_only=True)}
+    names = {f"/{pode}/request_nomotion_update" for pode in ("pode1", "pode2", "pode3")}
+    assert names <= real and not names & fake
 
 
 # ---- 계약 1.7: 개발자 강제 종료 · 수동 출고 완료 명령, 사건 코드 ----
