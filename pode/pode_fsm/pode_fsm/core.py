@@ -47,6 +47,10 @@ from pode_fsm.retreat import RETREAT_REASONS, Retreat, RetreatMoves
 from pode_fsm.yield_moves import LocalYield
 from pode_fsm.yield_nav import NavYield
 
+# ---- 관제 에이전트가 보내는 곧은 이동의 target_id와, 그 이동이 믿는 local costmap의 나이 상한 ----
+AGENT_TARGET = "AGENT"
+COSTMAP_STALE_S = 2.0
+
 # ---- core에서도 내보내는 명령, 상태, 결과 이름 ----
 __all__ = [
     "BLOCKED",
@@ -103,6 +107,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         self._speed_limit: float | None = None
         self._nav_live: dict[int, float] = {}
         self._alive = -math.inf
+        self._costmap_at = -math.inf
         self._lost_contact = False
         self._stopped_since: float | None = None
         self._blocked = False
@@ -199,6 +204,13 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
     def heartbeat(self, now: float) -> None:
         self._alive = max(self._alive, now)
 
+    # ---- local costmap을 받은 시각: 에이전트의 곧은 이동은 이것이 낡으면 달리지 않는다 ----
+    def see_costmap(self, now: float) -> None:
+        self._costmap_at = now
+
+    def _costmap_stale(self, now: float) -> bool:
+        return now - self._costmap_at > COSTMAP_STALE_S
+
     # ---- 경로 이동 요청: 경로 연결 검사 후 Move 시작 ----
     def move(self, goal_id: Hashable, now: float, target_id: str, target: Pose,
              path: Sequence[Point], pose: Sequence[float] | None,
@@ -216,6 +228,11 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, NAV_ABORTED)]
         if mode == MODE_NAV_GOAL:
             return self._move_nav(goal_id, now, target_id, target, pose)
+        guarded = target_id == AGENT_TARGET
+        if guarded and (not self.p.agent_guard or self._costmap_stale(now)):
+            # 충돌 검사 없이는 달리지 않는다
+            why = NAV_ABORTED if self.p.agent_guard else NAV_UNAVAILABLE
+            return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, why)]
         here = (float(pose[0]), float(pose[1]))
         tx, ty, tyaw = (float(v) for v in target)
         if path:
@@ -231,7 +248,10 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         handover = self._goals.busy(now)
         cmds = self._end_active(CANCELED, stop=handover)
         g = Move(goal_id, target_id, (tx, ty, tyaw), Polyline(points), final_goal=final_goal,
-                  free_heading=free_heading)
+                  free_heading=free_heading, guarded=guarded)
+        if guarded:  # 막힘 감시를 쉬므로 앞 goal의 막힘 보고를 물려받지 않는다
+            self._blocked, self._clear_since, self._blocked_points = False, None, None
+            self._drop_hold()
         g.s, _ = g.route.project(here)
         g.s_start = g.s
         self._active = g
@@ -313,6 +333,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             if g.far_successes > self.p.far_success_limit:
                 return self._end_active(NAV_ABORTED, stop=True)
             return self._send_rest(g, now, pose)
+        if g.guarded:  # 막혔다: 후진 · 기다리기 · 양보 없이 선 채 끝낸다. 그 뒤는 관제가 정한다
+            return self._end_active(NAV_ABORTED, stop=True)
         if outcome == "aborted" and not self._blocked and self._can_recover(pose):
             return self._start_attempt(g, now, pose)
         self._recovery = None
@@ -384,6 +406,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             cmds += self._end_active(HEARTBEAT_LOST, stop=True)
             g = None
         if g is not None and pose is None:
+            cmds += self._end_active(NAV_ABORTED, stop=True)
+            g = None
+        if isinstance(g, Move) and g.guarded and self._costmap_stale(now):
             cmds += self._end_active(NAV_ABORTED, stop=True)
             g = None
         if isinstance(g, Move) and pose is not None:
@@ -473,7 +498,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             g.route, g.s, self.p.turn_radius_m, pose, self.p.join_min_off_m, self.p.join_slope)
         g.sent = Polyline(rest)
         poses = poses_along(rest, g.target[2], self.p.path_step_m)
-        return [SendPath(g.seq, poses, final_goal=g.final_goal, free_heading=g.free_heading)]
+        return [SendPath(g.seq, poses, final_goal=g.final_goal, free_heading=g.free_heading,
+                         guarded=g.guarded)]
 
     # ---- 현재 goal 종료와 주행, 후진 취소 ----
     def _end_active(self, reason: str, stop: bool) -> list:

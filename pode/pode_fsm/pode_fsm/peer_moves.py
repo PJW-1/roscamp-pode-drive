@@ -157,7 +157,7 @@ class PeerMoves:
             return self._person_stop(now, g, *seen)
         if isinstance(g, NavGoal):
             return self._goals.send(g, now, pose)
-        if obstacle(self._ahead(g, pose)):
+        if not g.guarded and obstacle(self._ahead(g, pose)):
             g.waiting_since = now  # 라이다에는 아직 있다: 지금 흐름이 기다리고 비킨다
             return []
         return self._send_rest(g, now, pose)

@@ -99,3 +99,8 @@ def test_early_yield_is_off_by_default_and_reaches_the_node():
 def test_vision_link_is_off_by_default_and_reaches_the_node():
     assert defaults()["vision_link"] == "false"
     assert '"vision_link": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
+
+
+def test_the_guarded_controller_is_empty_by_default_and_reaches_the_node():
+    assert defaults()["guarded_controller_id"] == ""
+    assert '"guarded_controller_id": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")

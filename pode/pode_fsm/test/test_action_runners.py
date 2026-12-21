@@ -398,6 +398,22 @@ def test_the_follow_runner_names_the_goal_checker_of_each_kind_of_path(
     assert (goal.controller_id, goal.goal_checker_id) == want
 
 
+@pytest.mark.parametrize("final, free", [(True, False), (False, False), (True, True)])
+def test_a_guarded_path_always_goes_to_the_guarded_controller(final, free, monkeypatch):
+    _patch_client(monkeypatch, "pode_fsm.follow_ros")
+    from pode_fsm.follow_ros import FollowPathRunner
+    runner = FollowPathRunner(
+        FakeNode(), "follow_path", "map", ("FollowPath", "goal", "progress"), "Through",
+        ("Reverse", "back"), "free", lambda s: None, lambda s, o, c, lost: None, lambda s: None,
+        guarded_id="Guarded")
+    path = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)]
+    assert runner.send(1, path, final, False, free, guarded=True)
+    assert runner._client.goals[-1].controller_id == "Guarded"
+    runner._guarded_id = ""  # 이름이 없으면 보내지 않는다
+    assert runner.send(2, path, final, False, free, guarded=True) is False
+    assert len(runner._client.goals) == 1
+
+
 # ---- 명령 유실 감지용: 수락 알림과 seq마다 첫 피드백 ----
 def _watched_runner(monkeypatch, events, feedback=True):
     _patch_client(monkeypatch, "pode_fsm.follow_ros")
