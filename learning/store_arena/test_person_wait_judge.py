@@ -61,6 +61,7 @@ def test_one_finished_candidate_is_still_judged(tmp_path):
     os.remove(os.path.join(J.eval_dir(new, "r3b_s2", "demo1"), "episodes.npz"))
     res = W.judge_r3(new, ctrl)
     assert not res["complete"] and res["candidates"]["r3a"]["pass"] and "r3b" not in res["candidates"]
+    assert res["chosen"] is None  # the other candidate may still win the comparison
 
 
 def test_an_evaluation_that_did_not_finish_is_not_judged(tmp_path):

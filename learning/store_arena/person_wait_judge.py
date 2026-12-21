@@ -96,7 +96,7 @@ def judge_r3(root: str, ctrl_root: str) -> dict:
             "person_collision_xcross": rates, "cond1_by_seed": ok1, "rows": rows,
             "record": [row(data, cand, k, m, c) for m, c in RECORD for k in SEEDS],
         }
-    out["chosen"] = choose(out["candidates"])
+    out["chosen"] = choose(out["candidates"]) if out["complete"] else None  # both candidates judged
     return out
 
 
