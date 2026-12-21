@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""고장마다의 셈(README.md 2.3 · 2.4). fault_judge.py <판 폴더>
+판 중에 inject.py가 정한 막힘 · 풀림 시각(공식 값)을 그대로 쓰고, 판 뒤에 같은 정의로 다시 재어 함께 적는다(recheck).
+고장 창(넣은 때 ~ 치운 때)마다: 접촉(참 자세 몸 다각형 ↔ 진열대 · 벽 · 판 상자 · 넣은 상자 · 사람 · 다른 로봇, 거리 0 이하),
+관제 사건 수, 에이전트 호출 수(AGENT_USAGE 누계의 차). 판 전체: judge.py의 verdict.json에 넣은 물건과의 접촉을 더한다.
+쓰는 파일: faults.json(고장 표 · 판 요약)."""
+import csv
+import json
+import math
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import faultlib as fl  # noqa: E402
+
+RULE_CODES = ("REROUTE", "ZONE_MARKED_BLOCKED", "GOAL_RETRY", "LOCAL_YIELD", "ROBOT_ISOLATED", "PLAN_FAIL", "BLOCKED")
+
+
+def read_csv(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def tracks_of(folder):
+    out = {}
+    for r in read_csv(folder / "truth.csv"):
+        out.setdefault(r["robot"], []).append((float(r["t"]), float(r["x"]), float(r["y"]), float(r["yaw"])))
+    return out
+
+
+def goals_of(folder):
+    out = {}
+    for r in read_csv(folder / "goals.csv"):
+        out.setdefault(r["robot"], []).append((float(r["t"]), float(r["gx"]), float(r["gy"])))
+    return out
+
+
+def objects_of(folder):
+    """넣은 물건: 이름 -> 자리 바뀜 목록 (t, poly 또는 None(치움))."""
+    out = {}
+    for r in read_csv(folder / "objects.csv"):
+        t = float(r["t"])
+        if r["on"] == "0":
+            out.setdefault(r["name"], []).append((t, None))
+        elif r["kind"] == "box":
+            out.setdefault(r["name"], []).append((t, fl.rect_at(float(r["x"]), float(r["y"]), float(r["lx"]), float(r["ly"]), float(r["yaw"]))))
+        else:
+            out.setdefault(r["name"], []).append((t, fl.circle_poly(float(r["x"]), float(r["y"]))))
+    return out
+
+
+def at_time(changes, t):
+    poly = None
+    for ct, p in changes:
+        if ct > t:
+            break
+        poly = p
+    return poly
+
+
+def contacts(tracks, objects, layout, t0, t1, step=0.02):
+    """t0 ~ t1의 접촉: (무엇과 무엇, 처음 시각, 최소 거리 cm). 로봇 자세는 step마다 이어 본다."""
+    found = {}
+    dense = {r: _dense(tr, t0, t1, step) for r, tr in tracks.items()}
+    names = sorted(dense)
+    for r in names:
+        for n, x, y, yaw in dense[r]:
+            t = n * step
+            body = fl.body_at(x, y, yaw)
+            things = [("walls", s) for s in fl.STATICS] + list(layout.items())
+            things += [(name, p) for name, ch in objects.items() if (p := at_time(ch, t)) is not None]
+            for what, poly in things:
+                if _far(x, y, poly):
+                    continue
+                d = fl.gap(body, poly)
+                if d <= 0.0:
+                    key = f"{r}:{what}"
+                    found.setdefault(key, [t, 0.0])
+    for i, a in enumerate(names):
+        other = {n: (x, y, yaw) for n, x, y, yaw in dense[a]}
+        for b in names[i + 1:]:
+            for n, x, y, yaw in dense[b]:
+                q = other.get(n)
+                if q and math.hypot(q[0] - x, q[1] - y) <= 0.25 and fl.gap(fl.body_at(x, y, yaw), fl.body_at(*q)) <= 0.0:
+                    found.setdefault(f"{a}:{b}", [n * step, 0.0])
+    return {k: round(v[0], 2) for k, v in found.items()}
+
+
+def _far(x, y, poly, reach=0.09):
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    return math.hypot(max(min(xs) - x, 0.0, x - max(xs)), max(min(ys) - y, 0.0, y - max(ys))) > reach + 0.01
+
+
+def _dense(track, t0, t1, step):
+    part = [p for p in track if t0 - 1.0 <= p[0] <= t1 + 1.0]
+    out, k = [], 0
+    if len(part) < 2:
+        return out
+    for n in range(math.ceil(max(t0, part[0][0]) / step), math.floor(min(t1, part[-1][0]) / step) + 1):
+        t = n * step
+        while k + 2 < len(part) and part[k + 1][0] < t:
+            k += 1
+        a, b = part[k], part[k + 1]
+        u = (t - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
+        out.append((n, a[1] + u * (b[1] - a[1]), a[2] + u * (b[2] - a[2]), a[3] + u * math.remainder(b[3] - a[3], math.tau)))
+    return out
+
+
+def usage_at(events, t):
+    last = {}
+    for e in events:
+        if float(e["t"]) > t:
+            break
+        if e["code"] == "AGENT_USAGE":
+            last = {k: float(v) for k, v in re.findall(r"(\w+)=([-0-9.]+)", e["detail"])}
+    return last
+
+
+def judge(folder):
+    recs = [json.loads(line) for line in (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    tracks, goals, objects = tracks_of(folder), goals_of(folder), objects_of(folder)
+    layout = fl.layout_boxes(folder / "obstacles.yaml")
+    events = read_csv(folder / "fleet_events.csv")
+    faults, order = {}, []
+    for r in recs:
+        fid = r.get("fault")
+        if not fid:
+            continue
+        f = faults.setdefault(fid, {"id": fid, "kind": fid.split("-", 1)[1]})
+        if fid not in order:
+            order.append(fid)
+        w = r["what"]
+        if w == "armed":
+            f.update(armed=r["t"], name=r.get("name"))
+        elif w == "injected":
+            f.update(injected=r["t"], target=r.get("target"), frozen=r.get("frozen"), detail=r.get("detail"), objects=r.get("objects"))
+        elif w == "stuck":
+            f.update(stuck=r["at"], stuck_xy=r["xy"], target=r["target"], stuck_state=r.get("state"))
+        elif w == "solved":
+            f.update(solved=r["at"], took_s=r["took_s"])
+        elif w == "cleared":
+            f.update(cleared=r["t"], outcome=r["outcome"])
+        elif w == "run_ended_during_fault":
+            f.update(cleared=r["t"], outcome=f.get("outcome") or ("unfinished_" + r["phase"]))
+    end_t = max((float(e["t"]) for e in events), default=0.0)
+    for f in faults.values():
+        f.setdefault("outcome", "unfinished")
+        if "injected" not in f:
+            continue
+        t1 = f.get("cleared", end_t)
+        hit = contacts(tracks, objects, layout, f["injected"], t1)
+        f["contacts"] = hit
+        inwin = [e for e in events if f["injected"] <= float(e["t"]) <= t1]
+        f["events"] = dict(Counter(e["code"] for e in inwin))
+        f["rule_events"] = {c: n for c, n in f["events"].items() if c in RULE_CODES}
+        f["agent_events"] = {c: n for c, n in f["events"].items() if c.startswith("AGENT_")}
+        u0, u1 = usage_at(events, f["injected"]), usage_at(events, t1)
+        f["llm_calls"] = int(u1.get("calls", 0) - u0.get("calls", 0))
+        f["llm_fake_calls"] = int(u1.get("fake_calls", 0) - u0.get("fake_calls", 0))
+        # 다시 재기(판 뒤, 같은 정의)
+        r = f.get("target")
+        if r and r in tracks:
+            near = None
+            if f["kind"] == "F7" and f.get("frozen") in tracks:
+                lead = next(((x, y) for t, x, y, _ in tracks[f["frozen"]] if t >= f["injected"]), None)
+                near = (lead[0], lead[1], 0.9) if lead else None
+            st = fl.first_stuck(tracks[r], f["injected"], f["injected"] + fl.no_effect_s(f["kind"]) + fl.STOP_S, near=near)
+            f["recheck_stuck"] = round(st[0], 2) if st else None
+            if st:
+                sv = fl.solved_at(tracks[r], goals.get(r, []), st[0], st[1], st[0] + fl.LIMIT_S)
+                f["recheck_took_s"] = round(sv - st[0], 2) if sv is not None else None
+    return [faults[k] for k in order]
+
+
+def main():
+    folder = Path(sys.argv[1])
+    rows = judge(folder)
+    verdict = json.loads((folder / "verdict.json").read_text(encoding="utf-8")) if (folder / "verdict.json").exists() else {}
+    started = any('"what": "start"' in line for line in (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines())
+    obj_hits = sorted({k for f in rows for k in (f.get("contacts") or {}) if not k.split(":")[1].startswith(("walls", "pode", "middle", "south"))})
+    run = {"valid": bool(verdict.get("valid")) and started, "why": (verdict.get("why") or []) + ([] if started else ["injector did not start"]),
+           "rtf": verdict.get("rtf"), "contacts_layout_robots": verdict.get("contacts"), "contacts_injected": obj_hits,
+           "shipped": verdict.get("shipped"), "isolated": verdict.get("isolated"), "duration_s": verdict.get("duration_s")}
+    (folder / "faults.json").write_text(json.dumps({"run": run, "faults": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
+    for f in rows:
+        took = f.get("took_s")
+        print(f"{f['id']:6} {f.get('name', ''):12} target={f.get('target')} outcome={f['outcome']} "
+              f"injected={f.get('injected')} stuck={f.get('stuck')} took_s={took} recheck=({f.get('recheck_stuck')}, {f.get('recheck_took_s')}) "
+              f"contacts={f.get('contacts')} rule={f.get('rule_events')} agent={f.get('agent_events')} llm={f.get('llm_calls')}")
+    print("RUN " + json.dumps(run, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
