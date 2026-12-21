@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 3단계 판(plan_escape.md). GPU 잠금은 쥐지 않는다: learning/gpu_run.sh로 감싸 부른다.
 #   bash learning/gpu_run.sh "<소유자>" bash results/2026-12-21/isaac_escape/esc_queue.sh <SRC> base
-#   ... esc_queue.sh <SRC> check <E0|E1|E2>   작은 확인(256 env, 20번, seed 3)
-#   ... esc_queue.sh <SRC> train <E0|E1|E2>   seed 1 · 2 학습(4096 env, 300번) + 보류 자세 평가
-#   ... esc_queue.sh <SRC> ref <E0|E1|E2>     평소 장면 참고 평가(기존과 새 정책, 1024 env)
+#   ... esc_queue.sh <SRC> check <E0|E1|E1B|E2>   작은 확인(256 env, 20번, seed 3)
+#   ... esc_queue.sh <SRC> train <E0|E1|E1B|E2>   seed 1 · 2 학습(4096 env, 300번) + 보류 자세 평가
+#   ... esc_queue.sh <SRC> ref <E0|E1|E1B|E2>     평소 장면 참고 평가(기존과 새 정책, 1024 env)
 # SRC = esc_freeze.sh가 만든 고정 사본. 결과는 R(기본 D:/isaac/runs/store_arena/esc21/runs)에 쓰고 n26에는 쓰지 않는다.
 # 한 R에는 한 고정 사본(SHA)의 결과만 둔다(R/SOURCE_SHA). 단계가 성공하면 그 폴더에 .done(SHA와 체크포인트)을 쓰고,
 # 이미 끝난 단계는 .done이 같은 SHA · 체크포인트이고 결과 파일이 있을 때만 건너뛴다. 결과 파일은 그 실행이 새로 쓴 것만 인정한다.
@@ -50,6 +50,7 @@ cand_sets() {
   case "$1" in
     E0) echo "--set stuck_start_prob=0.5" ;;
     E1) echo "--set stuck_start_prob=0.5 --set w_escape_shaping=5" ;;
+    E1B) echo "--set stuck_start_prob=0.5 --set w_escape_shaping=5 --set escape_free_back=1" ;;
     E2) echo "--set stuck_start_prob=0.5 --set w_escape_bonus=3 --set escape_free_back=1" ;;
     *) return 1 ;;
   esac
@@ -88,12 +89,12 @@ case "$STAGE" in
     held e_old_held "$P"
     held e_rule_held "$P" --policy rule_backoff ;;
   check)
-    SETS=$(cand_sets "$CAND") || { echo "candidate E0, E1 or E2"; exit 2; }
+    SETS=$(cand_sets "$CAND") || { echo "candidate E0, E1, E1B or E2"; exit 2; }
     # shellcheck disable=SC2086
     step "chk_$CAND" "$P" "model_*.pt" "$PY" "$S/train.py" --out "$R/chk_$CAND" --viz none --num_envs 256 --max_iterations 20 --seed 3 \
       --init "$P" --init_std 0.3 --symmetry aug $BASE $SETS ;;
   train)
-    SETS=$(cand_sets "$CAND") || { echo "candidate E0, E1 or E2"; exit 2; }
+    SETS=$(cand_sets "$CAND") || { echo "candidate E0, E1, E1B or E2"; exit 2; }
     for k in 1 2; do
       # shellcheck disable=SC2086
       step "t_esc_${CAND}_s$k" "$P" "model_*.pt" "$PY" "$S/train.py" --out "$R/t_esc_${CAND}_s$k" --viz none --num_envs 4096 \

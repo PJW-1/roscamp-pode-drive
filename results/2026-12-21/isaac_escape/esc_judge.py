@@ -1,6 +1,6 @@
 """3단계 판정 (plan_escape.md 4절). 보류 갇힌 자세 평가 넷을 같은 행(stuck_row)끼리 짝지어 견준다.
 
-    python esc_judge.py <R> <후보 E0|E1|E2> [out.json] [out.md]
+    python esc_judge.py <R> <후보 E0|E1|E1B|E2> [out.json] [out.md]
 
 R 안의 e_old_held, e_rule_held, e_<후보>_s1_held, e_<후보>_s2_held 를 읽는다.
 - 빠져나온 비율 E: stuck_escape_s <= escape_s (eval.json 의 by_stuck_kind.all_stuck.escape_rate 와 같은 정의)
