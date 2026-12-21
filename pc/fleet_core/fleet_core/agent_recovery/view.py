@@ -157,14 +157,16 @@ def people_near(pose, tracks, now: float, stale_s: float = 1.0, limit: int = 6) 
     out = []
     for robot, (at, data) in sorted(tracks.items()):
         fresh = (now - at) <= stale_s and data.get("frame") == "map" and bool(data.get("valid", True))
-        for t in data.get("tracks") or ():
+        items = data.get("tracks")
+        for t in items if isinstance(items, list) else ():
             try:
                 px, py = float(t["x"]), float(t["y"])
                 vx, vy = float(t.get("vx", 0.0)), float(t.get("vy", 0.0))
                 x2, y2 = float(t.get("x2", px + 2.0 * vx)), float(t.get("y2", py + 2.0 * vy))
-            except (KeyError, TypeError, ValueError):
-                continue
-            if not all(math.isfinite(v) for v in (px, py, vx, vy, x2, y2)):
+                age = float(t.get("age_s", 0.0) or 0.0)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                continue  # 칸이 틀린 추적 하나는 건너뛴다(관제 틱을 멈추지 않게)
+            if not all(math.isfinite(v) for v in (px, py, vx, vy, x2, y2, age)):
                 continue
             gap = math.dist((x, y), (px, py))
             if gap > REACH_M:
@@ -178,7 +180,7 @@ def people_near(pose, tracks, now: float, stale_s: float = 1.0, limit: int = 6) 
                         "valid": fresh and bool(t.get("valid")), "moving": speed >= MOVING_MPS,
                         "dist_m": round(gap, 3), "ahead_m": round(ahead, 3), "side_m": round(side, 3),
                         "in_way_now": in_way(ahead, side), "in_way_2s": in_way(ahead2, side2),
-                        "age_s": round(max(0.0, now - at) + float(t.get("age_s", 0.0) or 0.0), 2)})
+                        "age_s": round(max(0.0, now - at) + max(0.0, age), 2)})
     out.sort(key=lambda p: (not p["valid"], p["dist_m"]))
     return tuple(out[:limit])
 

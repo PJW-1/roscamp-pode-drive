@@ -77,7 +77,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.utilities import remove_ros_args
-from std_msgs.msg import Header
+from std_msgs.msg import Header, String
 from std_srvs.srv import Empty
 
 from fleet_manager import adapters
@@ -334,6 +334,12 @@ class FleetManagerNode(Node):
             if params.agent_recovery and params.agent_relocalize:
                 self._relocalize[robot] = self.create_client(
                     Empty, name("request_nomotion_update", pode=robot), callback_group=inbox)
+            # agent_recovery: 운반 로봇의 카메라 추적(사람 자리 · 속도, pode_vision track_node, 기본 꺼짐)
+            if params.agent_recovery and robot not in self._cleaners:
+                self.create_subscription(
+                    String, name("vision_tracks", pode=robot),
+                    partial(self._post, self._on_vision_tracks, robot), self._qos("vision_tracks"),
+                    callback_group=inbox)
             # clean_avoid: 청소 로봇의 Nav2 전역 비용 지도(map 틀, transient local로 내보냄).
             # agent_recovery를 켜면 운반 로봇 것도 받아 에이전트 상태의 여유 · 빈 점 계산에 쓴다
             if ((self.core.params.clean_avoid and robot in self._cleaners)
@@ -517,6 +523,10 @@ class FleetManagerNode(Node):
             if note and note != self._lost_notes.get(robot):
                 self.core.on_robot_note(robot, note)
             self._lost_notes[robot] = note
+
+    def _on_vision_tracks(self, robot, msg: String) -> None:
+        if not self.silent() and self._reachable(robot):
+            self.core.on_vision_tracks(robot, msg.data)
 
     def _on_move_plan(self, robot, msg: MovePlan) -> None:
         if self.silent() or not self._reachable(robot):

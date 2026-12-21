@@ -1,6 +1,7 @@
 # ---- FleetManager: 세 코어를 만들고 입력을 넣고 명령을 전달하는 매니저 ----
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import asdict, is_dataclass
 
@@ -194,6 +195,24 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self._topic_rejected(("costmap", text(robot)), "", "costmap dropped", robot)
         on_costmap(robot, lmap)
         self._pump()
+
+    # ---- agent_recovery(기본 끔): 로봇 카메라 추적(/{pode}/vision/tracks JSON 글) ----
+    def on_vision_tracks(self, robot, data_json) -> None:
+        if not self.params.agent_recovery:
+            return
+        self._input("on_vision_tracks", robot, data_json)
+        if self._robot_refused("vision tracks", robot):
+            return
+        agent_tracks = getattr(self.traffic, "agent_tracks", None)
+        if agent_tracks is None:
+            return
+        try:
+            data = json.loads(data_json)
+            problem = "" if isinstance(data, dict) and isinstance(data.get("tracks", []), list) else "not a tracks object"
+        except (TypeError, ValueError) as error:
+            data, problem = None, str(error)
+        if not self._topic_rejected(("vision_tracks", text(robot)), problem, "vision tracks dropped", robot):
+            agent_tracks(robot, data, self._time)
 
     def on_move_result(self, robot, goal_id, success, reason, last_done_seq=0) -> None:
         self._input("on_move_result", robot, goal_id, success, reason, last_done_seq)
