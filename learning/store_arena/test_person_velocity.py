@@ -76,6 +76,58 @@ def test_reference_matches_the_real_cvkalman(name):
             assert ref.valid(now) == real_valid(kf, now, p), (name, t, now)
 
 
+def walk(t):
+    return 0.5 + 0.08 * t, -0.2 + 0.05 * t
+
+
+# events: ("det", scan stamp) arrives now, or ("snap", now); frames arrive late (latency 0.3 s)
+SNAP_EVENTS = (
+    [("det", round(0.1 * k, 3)) for k in range(4)]
+    + [("snap", 0.6), ("snap", 0.9)]  # 0.9 - 0.3 > 0.5: the snapshot drops the track
+    + [("det", 0.7), ("snap", 1.0)]   # captured at 0.7 (0.4 s after the last update), arrives at 1.0: new track
+    + [x for k in range(8, 15) for x in (("det", round(0.1 * k, 3)), ("snap", round(0.1 * k + 0.3, 3)))]
+)
+
+
+def test_reference_matches_the_real_tracker_with_snapshot_pruning():
+    """Tracker.update + Tracker.snapshot of the fixture (one person) against add + velocity."""
+    p = real.TrackParams()
+    tr, ref = real.Tracker(p), pv.PersonVelocityTracker()
+    seen_valid = 0
+    for ev, t in SNAP_EVENTS:
+        if ev == "det":
+            tr.update(t, [("person", *walk(t))])
+            ref.add(t, *walk(t))
+            continue
+        out = tr.snapshot(t)
+        vx, vy, ok = ref.velocity(t)
+        real_ok = bool(out) and out[0]["valid"]
+        assert len(out) <= 1 and ok == real_ok, t
+        if ok:
+            seen_valid += 1
+            assert vx == pytest.approx(out[0]["vx"], abs=1e-12) and vy == pytest.approx(out[0]["vy"], abs=1e-12)
+    assert seen_valid >= 2
+    assert ref.start == pytest.approx(0.7)  # restarted at the late frame, as the real node
+
+
+def test_torch_twin_drops_a_track_at_snapshot_like_the_reference():
+    b = pvt.PersonVelocityBatch(1, DT, 9, "cpu")
+    ref = pv.PersonVelocityTracker()
+    yaw = torch.zeros(1)
+    for k in range(7):
+        b.record_pose(torch.tensor([k]), torch.zeros(1, 2), yaw)
+    for k in range(7):
+        x, y = walk(k * DT)
+        b.received(torch.tensor([True]), torch.tensor([k + 6]))
+        b.add(torch.tensor([True]), torch.tensor([k]), torch.tensor([math.hypot(x, y)]), torch.tensor([math.atan2(y, x)]))
+        ref.add(k * DT, *pv.detection_point(0, 0, 0, math.hypot(x, y), math.atan2(y, x)))
+    now = torch.tensor([6 + 11])  # 0.55 s after the last update
+    b.received(torch.tensor([True]), now)
+    _, _, ok = b.velocity(now, now)
+    assert not bool(ok[0]) and not bool(b.has[0])
+    assert ref.velocity(17 * DT)[2] is False and ref.x is None
+
+
 def test_outlier_is_rejected_and_a_long_gap_restarts():
     tr = pv.PersonVelocityTracker()
     for t, x, y in HAND_STREAMS["outlier"][:6]:

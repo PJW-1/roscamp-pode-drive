@@ -55,7 +55,7 @@ Real rule, as ported:
 | filter | constant velocity, state (x, y, vx, vy) in odom, Joseph-form update | meas std 0.05 m, accel std 0.15 m/s^2, initial velocity std 0.20 m/s |
 | point | robot pose at the detection's stamp + (distance, bearing) | env: true pose kept per step |
 | gate | Mahalanobis^2 of the detection to the prediction <= 9.21, else REJECT (track unchanged) | 9.21 |
-| reset | detection more than 0.5 s after the last update starts the track again | reset_gap 0.5 s |
+| reset | a track not updated for more than 0.5 s is dropped (at each update by the frame stamp, at each snapshot by now); the next detection starts a new one | reset_gap 0.5 s |
 | valid | samples >= 5, last - first update >= 0.3 s, 0 <= age <= 0.5 s, and alive | |
 | age | now - last update stamp; now = newest frame's scan stamp + its scan-to-receive lag (0 if outside -0.05..2.0 s: clocks out of sync) + (node clock - receive time) = the node clock when clocks agree, so the age includes the latency | |
 | alive | last detection message (even an empty one) received <= 0.5 s ago on the node clock, not camera/scan lost | |
@@ -73,7 +73,9 @@ Deliberate differences from the real node:
 
 1. **One track per robot.** The sim vision model holds one target per frame (format doc 1). The real
    detector sends every lidar cluster within 1.0 m and +-31 deg, and the real `Tracker` keeps a track per
-   object and kind, pairing by smallest gated cost. A detection outside every gate starts a NEW track in the
+   object and kind; since ce0122630 it pairs by Hungarian assignment (first the most gated pairs, then the
+   smallest total Mahalanobis cost), which for one detection per kind is the same as plain gating. A
+   detection outside every gate starts a NEW track in the
    real node. Here it is rejected (`CVKalman.update` "REJECT") and dropped.
    - If the held target jumps to another person outside the gate, the sim keeps giving the old person's
      velocity, still valid, until it ages out (0.5 s). The real node then has a new, not yet valid track for
@@ -87,8 +89,9 @@ Deliberate differences from the real node:
    0.3 s. The real node compares float stamps without tolerance, so the two can differ only at an exact
    boundary.
 3. **Age.** Since ce0122630 (after 8653d78b4) the real node's "now" adds the scan-to-receive lag back.
-   With synced clocks it equals the node clock, so the age includes the vision latency. Only when the lag
-   falls outside -0.05..2.0 s (clocks out of sync, counted as `clock_off`) does it drop the lag. The
+   With synced clocks (lag >= 0) it equals the node clock, so the age includes the vision latency. A lag
+   outside -0.05..2.0 s (clocks out of sync, counted as `clock_off`) is set to 0, and a lag in -0.05..0 is
+   clamped to 0 as well. The
    earlier dad2eb5b7 rule counted from receipt. The sim's clocks are synced, so the env passes the current
    episode step as "now". With latency 0.1-0.4 s and max age 0.5 s, a detection can be used for only
    0.1-0.4 s after it arrives; the table below shows the effect.
@@ -108,15 +111,23 @@ left, 512 envs, from step 30 on, no Isaac; `test_person_velocity.through_vision`
 
 | distance, speed | latency | valid share | left mean | left std | forward mean | forward std |
 |---|---|---|---|---|---|---|
-| 1.0 m, 0.10 m/s | 0.1-0.4 s per env | 0.972 | 0.0960 | 0.0179 | -0.0000 | 0.0058 |
-| 0.6 m, 0.05 m/s | 0.1-0.4 s per env | 0.972 | 0.0466 | 0.0103 | -0.0001 | 0.0054 |
-| 1.3 m, 0.15 m/s | 0.1-0.4 s per env | 0.972 | 0.1450 | 0.0239 | -0.0001 | 0.0061 |
-| 1.0 m, 0.10 m/s | 0.4 s (8 steps) all envs | 0.895 | 0.0956 | 0.0182 | -0.0001 | 0.0060 |
-| 1.0 m, 0.10 m/s | 0.1 s (2 steps) all envs | 0.994 | 0.0957 | 0.0178 | 0.0001 | 0.0057 |
+| 1.0 m, 0.10 m/s | 0.1-0.4 s per env | 0.882 | 0.0937 | 0.0241 | -0.0001 | 0.0074 |
+| 0.6 m, 0.05 m/s | 0.1-0.4 s per env | 0.880 | 0.0456 | 0.0138 | -0.0001 | 0.0070 |
+| 1.3 m, 0.15 m/s | 0.1-0.4 s per env | 0.881 | 0.1417 | 0.0322 | -0.0001 | 0.0078 |
+| 1.0 m, 0.10 m/s | 0.4 s (8 steps) all envs | 0.547 | 0.0848 | 0.0427 | 0.0002 | 0.0123 |
+| 1.0 m, 0.10 m/s | 0.1 s (2 steps) all envs | 0.988 | 0.0956 | 0.0182 | 0.0000 | 0.0058 |
 
-With the dad2eb5b7 rule (age without latency) the valid share was 0.996 for the first three cases. At the
-maximum latency, about 1 control step in 10 shows the cells as invalid. The
-left-velocity spread is about half that of the earlier least-squares version (0.035 / 0.021 / 0.047).
+Why the valid share drops with latency:
+- The age now includes the latency, and the snapshot drops a track that has gone more than 0.5 s by "now"
+  without an update. At 0.4 s latency that leaves 0.1 s.
+- So any gap of more than 0.1 s (2 control steps) between two person detections drops the track. That
+  covers most misses, and frames where the person was classified as a cart. The next detection
+  starts a new one, which needs 5 samples over 0.3 s before it is valid.
+- A restarted filter also has less history, so the estimates are noisier and lower (left mean 0.085 at
+  0.4 s latency).
+
+The numbers before the snapshot prune was ported (commit d307f5fa8, same age rule): valid 0.972 for the
+first three cases and 0.895 at 0.4 s latency. With the dad2eb5b7 rule (age without latency): 0.996.
 
 Assumptions the real side must match, or the training noise must be changed to real values:
 1. The detection stamp is the scan or capture time (the real detector stamps each detection with its scan

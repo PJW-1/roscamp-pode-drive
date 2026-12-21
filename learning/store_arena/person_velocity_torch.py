@@ -92,6 +92,7 @@ class PersonVelocityBatch:
         capture steps (the current step: clocks are synced in the sim), ep_step = current step (for "alive")."""
         dt = self.dt
         age = (now_step.long() - self.stamp).double() * dt
+        self.has = self.has & ~(age > pv.RESET_GAP_S + pv.EPS_S)  # Tracker.prune at snapshot (reference prune)
         span = (self.stamp - self.start).double() * dt
         alive = (self.recv >= 0) & ((ep_step.long() - self.recv).double() * dt <= pv.MAX_AGE_S + pv.EPS_S)
         valid = (

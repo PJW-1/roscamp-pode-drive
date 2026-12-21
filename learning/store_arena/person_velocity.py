@@ -10,7 +10,9 @@ Real rule, as ported here:
   - Constant-velocity Kalman filter per track, state (x, y, vx, vy) in odom; measurement std 0.05 m,
     accel std 0.15 m/s^2, initial velocity std 0.20 m/s; covariance update in Joseph form.
   - A detection updates its track if its Mahalanobis distance^2 to the prediction is <= 9.21 (gate).
-  - A track not updated for more than 0.5 s (reset_gap) is dropped; the next detection starts a new one.
+  - A track not updated for more than 0.5 s (reset_gap) is dropped, at an update (by the frame stamp) and
+    at every snapshot (by now); the next detection starts a new one. The sim snapshots every control step
+    (velocity()), the real node at 10 Hz.
   - valid = samples >= 5 and (last update - first) >= 0.3 s and 0 <= age <= 0.5 s (max_age), and the node
     is "alive": the last detection message (even an empty one) arrived at most 0.5 s ago.
   - age = now - stamp of the last update, with now = (scan stamp of the newest frame used) + (its scan-to-
@@ -126,8 +128,15 @@ class PersonVelocityTracker:
             and -EPS_S <= age <= MAX_AGE_S + EPS_S
         )
 
+    def prune(self, now: float) -> None:
+        """Tracker.prune at snapshot time: drop the track if not updated for more than reset_gap by now.
+        A late frame captured before now then starts a new track (real) instead of updating this one."""
+        if self.x is not None and now - self.stamp > RESET_GAP_S + EPS_S:
+            self.reset()
+
     def velocity(self, now: float, alive: bool = True) -> tuple[float, float, bool]:
-        """(vx, vy, valid) in odom; (0, 0, False) when not valid."""
+        """(vx, vy, valid) in odom; (0, 0, False) when not valid. Prunes first, like Tracker.snapshot."""
+        self.prune(now)
         if not self.valid(now, alive):
             return 0.0, 0.0, False
         return float(self.x[2]), float(self.x[3]), True
