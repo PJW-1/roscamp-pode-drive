@@ -57,7 +57,12 @@ R0 · R0+V 네 판(`D:/isaac/runs/store_arena/d12`)을 다시 학습하지 않�
 
 ## 4. 속도 3칸의 정의
 
+아래 파일들은 브랜치 `feat/isaac-escape-s4`에 있고, 학습 전에 이 가지로 병합한다(이 문서를 쓸 때는 아직 병합 전).
 계산 방식은 `docs/rl_person_velocity_2026-12-21.md` 3절과 `learning/store_arena/person_velocity.py`(순수 Python 명세,
-env는 같은 결과를 내는 `person_velocity_torch.py`)에 적는다. 판정은 `learning/store_arena/person_vel_judge.py`가 한다. 사용자는 "실물(`feat/agent-recovery`의
-사람 속도 노드)과 같은 방식"을 요청했지만, 그 가지(12-21 23:10 커밋 af0da8c31)에는 사람 속도 노드가 아직 없다. 그래서 시뮬 쪽에서 방식을
-먼저 정하고, 실물 노드가 따라야 할 가정으로 적는다(사용자에게 보고함).
+env는 같은 결과를 내는 `person_velocity_torch.py`)에 적는다. 판정은 `learning/store_arena/person_vel_judge.py`가 한다.
+
+사용자는 "실물(`feat/agent-recovery`의 사람 속도 노드)과 같은 방식"을 요청했다. 12-21 23:10의 `feat/agent-recovery`(af0da8c31)에는
+그 노드가 없었고, 다른 세션이 `feat/agent-recovery-person-tracks`에서 만들고 있다(`pode/pode_vision/pode_vision/tracks.py`,
+`track_node.py`). 방식은 물체마다 등속 칼만 필터이고, 유효 조건은 검출 5개 이상 · 0.3 s 이상 · 나이 0.5 s 이하다. 시뮬은 그 가지의
+특정 커밋을 그대로 옮기고(커밋 SHA는 `person_velocity.py` 머리말과 정책 명세 `PERSON_VEL_RULE`에 적음), 옮길 수 없는 차이(시뮬은 비전
+모델이 쥔 대상 하나만 따름 등)는 md 3절에 적는다. 실물 노드가 그 뒤 바뀌면 학습한 정책의 가정과 어긋나므로, 실물에 올리기 전에 커밋을 견준다.

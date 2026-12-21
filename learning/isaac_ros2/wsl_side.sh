@@ -22,6 +22,7 @@ start=$(date +%s)
 # 받는 쪽(Isaac)이 언제 뜨든 만나도록 /cmd_vel을 처음부터 5 Hz로 계속 보낸다(끝에서 kill)
 ros2 topic pub -r 5 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}, angular: {z: 0.3}}" > "$OUT/pub.txt" 2>&1 &
 PUB=$!
+trap 'kill $PUB 2>/dev/null' EXIT  # 중간에 끝나도 발행자를 남기지 않는다
 # Isaac 쪽이 뜨기를 기다리며 /clock 한 개를 받는다(최대 WAIT s)
 RC=1
 if timeout "$WAIT" ros2 topic echo /clock rosgraph_msgs/msg/Clock --once > "$OUT/clock.txt" 2>&1; then
