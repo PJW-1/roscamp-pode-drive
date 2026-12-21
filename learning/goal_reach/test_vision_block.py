@@ -17,6 +17,8 @@ import task_spec as ts  # noqa: E402
 CASES = os.path.join(
     HERE, "..", "..", "pode", "pode_rl_controller", "test", "fixtures", "vision", "vision_cases.json"
 )
+if not os.path.exists(CASES):  # 플러그인 V 가 없는 트리 (integ/real-1218 위): 같은 파일의 사본
+    CASES = os.path.join(HERE, "fixtures", "vision_cases.json")
 
 
 def load_cases():

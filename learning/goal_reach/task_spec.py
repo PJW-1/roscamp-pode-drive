@@ -113,6 +113,10 @@ class TaskSpec:
     # vision_obs 1: 비전 목표 블록 V (8칸, vision_block) 를 intent 뒤에. Isaac 은 잡음 모델
     # (store_arena/vision_sim.py) 로 채움. docs/rl_vision_detection_format_2026-12-02.md 3절
     vision_obs: int = 0
+    # person_vel_obs 1: 사람 속도 블록 (3칸, person_vel_block) 을 vision 뒤에. vision_obs 1 이 필요.
+    # 비전 탐지 (지연 · 놓침 · 잡음 포함) 로 계산: store_arena/person_velocity.py,
+    # docs/rl_person_velocity_2026-12-21.md
+    person_vel_obs: int = 0
     # ---- 충돌: COLLISION_BODIES 의 최대 접촉력이 이를 넘으면 종료 ----
     collision_force: float = 1.0  # N; 로봇 무게 15 N, 벽 밀기 5-11 N
     # ---- 보상 가중치 (20 Hz 스텝당) ----
@@ -165,6 +169,7 @@ OVERRIDABLE = (
     "speed_cap_range",
     "critic_privileged",
     "vision_obs",
+    "person_vel_obs",
     "w_action_rate",
     "w_w_flip",
     "flip_deadband",
@@ -231,6 +236,8 @@ def make_spec(overrides: dict) -> TaskSpec:
         raise ValueError(f"TaskSpec fields {bad} cannot be overridden; allowed: {OVERRIDABLE}")
     spec = dataclasses.replace(SPEC, **overrides)
     own_body_groups(spec)  # 틀린 묶음은 여기서 거절
+    if spec.person_vel_obs and not spec.vision_obs:
+        raise ValueError("person_vel_obs needs vision_obs (the velocity comes from vision detections)")
     return spec
 
 
@@ -283,6 +290,28 @@ def vision_block(
     return out * valid
 
 
+# ---- 사람 속도 블록 (docs/rl_person_velocity_2026-12-21.md) ----
+PERSON_VEL_NAMES = ("person_vfwd", "person_vleft", "person_vvalid")
+PERSON_VEL_DIM = len(PERSON_VEL_NAMES)
+PERSON_VEL_SCALE_MPS = 0.2  # 축소 경기장의 사람 0.05~0.15 m/s
+
+
+def person_vel_block(fwd: torch.Tensor, left: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
+    """사람 속도 (N,) m/s (로봇 진행 방향 기준 앞 +, 왼쪽 +) 를 (N, 3) 로:
+    [앞 / 0.2 m/s, 왼쪽 / 0.2 m/s ([-1, 1] 로 자름), 유효]. 유효하지 않으면 3칸 모두 0."""
+    dt = fwd.dtype if fwd.is_floating_point() else torch.float32
+    v = valid.bool().to(dt)
+    out = torch.stack(
+        (
+            (fwd / PERSON_VEL_SCALE_MPS).clamp(-1.0, 1.0),
+            (left / PERSON_VEL_SCALE_MPS).clamp(-1.0, 1.0),
+            torch.ones_like(fwd, dtype=dt),
+        ),
+        -1,
+    )
+    return out * v[:, None]
+
+
 def obs_blocks(spec: TaskSpec = SPEC) -> list[str]:
     """기본 항목 뒤에 있는 선택 블록 이름 (정해진 순서)."""
     out = []
@@ -296,6 +325,8 @@ def obs_blocks(spec: TaskSpec = SPEC) -> list[str]:
         out.append("intent")
     if spec.vision_obs:
         out.append("vision")
+    if spec.person_vel_obs:
+        out.append("person_vel")
     return out
 
 
@@ -310,6 +341,7 @@ def obs_dim(spec: TaskSpec = SPEC) -> int:
         + int(spec.speed_cap_obs > 0)
         + spec.intent_robots * per
         + VISION_DIM * int(spec.vision_obs > 0)
+        + PERSON_VEL_DIM * int(spec.person_vel_obs > 0)
     )
 
 
@@ -331,6 +363,8 @@ def obs_names(spec: TaskSpec = SPEC) -> list[str]:
             names += [f"robot{r}_p{k + 1}_x", f"robot{r}_p{k + 1}_y"]
     if spec.vision_obs:
         names += list(VISION_NAMES)
+    if spec.person_vel_obs:
+        names += list(PERSON_VEL_NAMES)
     return names
 
 
@@ -873,6 +907,7 @@ def build_observation(
     lidar_history: torch.Tensor | None = None,
     speed_cap: torch.Tensor | None = None,
     vision: torch.Tensor | None = None,
+    person_vel: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """관측 벡터, 각 항목 대략 [-1, 1]:
     [라이다 섹터 / lidar_obs_max (36), 목표 거리 / goal_obs_max, sin, cos, v / v_max, w / w_max],
@@ -881,7 +916,8 @@ def build_observation(
     선택 블록(obs_blocks)은 (v, w) 와 intent 사이: prev_target (N, 2) m/s·rad/s, lidar_history
     (N, frames - 1, sectors) 현재 섹터와 같은 배율·최신 먼저, speed_cap (N,) m/s.
     입력이 없으면 각각 0, 현재 프레임, v_max 로 채움.
-    vision_obs 면 intent 뒤에 vision (N, 8) (vision_block 결과), 없으면 0."""
+    vision_obs 면 intent 뒤에 vision (N, 8) (vision_block 결과), 없으면 0.
+    person_vel_obs 면 그 뒤에 person_vel (N, 3) (person_vel_block 결과), 없으면 0."""
     lid = lidar_sectors(lidar_ranges, spec) / spec.lidar_obs_max
     g = torch.stack(
         (
@@ -919,6 +955,10 @@ def build_observation(
         parts.append(torch.cat((*head, p), -1).flatten(1))
     if spec.vision_obs:
         parts.append(lid.new_zeros(n, VISION_DIM) if vision is None else vision.to(lid.dtype))
+    if spec.person_vel_obs:
+        parts.append(
+            lid.new_zeros(n, PERSON_VEL_DIM) if person_vel is None else person_vel.to(lid.dtype)
+        )
     return torch.cat(parts, dim=-1)
 
 

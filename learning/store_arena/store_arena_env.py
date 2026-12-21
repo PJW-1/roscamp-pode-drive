@@ -34,6 +34,7 @@ import social_reward as sr  # noqa: E402
 import task_spec as ts  # noqa: E402
 import torch  # noqa: E402
 import vision_sim as vsim  # noqa: E402
+import person_velocity_torch as pvt  # noqa: E402
 from goal_reach_env import GoalReachEnv, GoalReachEnvCfg  # noqa: E402
 
 COLORS = {
@@ -400,6 +401,11 @@ class StoreArenaEnv(GoalReachEnv):
             self.vision = vsim.VisionModel(n, k, self.step_dt, dev, seed)
             self.vision.reset(torch.arange(n, device=dev))
             self.vision_out = torch.zeros(n, ts.VISION_DIM, **f32)
+        # 사람 속도 블록 (person_vel_obs): 비전 탐지로 계산, 난수를 쓰지 않음
+        self.person_vel = None
+        if s.person_vel_obs:
+            self.person_vel = pvt.PersonVelocityBatch(n, self.step_dt, self.vision.slots, dev)
+            self.person_vel_out = torch.zeros(n, ts.PERSON_VEL_DIM, **f32)
         self._vision_due = True
         self._routes_ready = True
 
@@ -600,6 +606,8 @@ class StoreArenaEnv(GoalReachEnv):
         self.our_last_xy[env_ids] = self.start_xy[env_ids]
         if self.vision is not None:
             self.vision.reset(env_ids)
+        if self.person_vel is not None:
+            self.person_vel.reset(env_ids)
         self._vision_due = True
 
     def _spin_up(self, env_ids, w0) -> None:
@@ -1221,8 +1229,20 @@ class StoreArenaEnv(GoalReachEnv):
             )
             has, k_, d, b, age = self.vision.step(self.episode_length_buf, dist, bearing, vis, kind)
             self.vision_out = ts.vision_block(has, k_, d, b, age)
+            if self.person_vel is not None:
+                self.person_vel_out = self.person_vel_step(xy, yaw)
             self._vision_due = False
         return self.vision_out
+
+    def person_vel_step(self, xy, yaw) -> torch.Tensor:
+        """사람 속도 블록 (n, 3): 이번 스텝에 받은 비전 탐지 가운데 종류가 사람인 것 (오분류 포함) 으로
+        person_velocity 규칙을 돌림. vision.step() 바로 뒤에 부름."""
+        pv_, vm = self.person_vel, self.vision
+        step = self.episode_length_buf
+        pv_.record_pose(step, xy, yaw)
+        pv_.add(vm.last_det & (vm.kind == vsim.PERSON), vm.stamp_step, vm.dist, vm.bearing)
+        f, l_, ok = pv_.heading_velocity(step, yaw)
+        return ts.person_vel_block(f.float(), l_.float(), ok)
 
     def scene_hashes(self) -> list[str]:
         """env 마다 지금 에피소드 초기 장면 (경로, 출발 · 목표, 상한, mover · 로봇 · S+ 설정) 의 sha256.
@@ -1280,6 +1300,8 @@ class StoreArenaEnv(GoalReachEnv):
             lidar_history=self.lidar_history(ranges),
             speed_cap=self.v_cap,
             vision=self.vision_block(xy, yaw) if self.vision is not None else None,
+            # vision_block (위 인자, 왼쪽부터 평가) 이 이번 스텝의 사람 속도도 채움
+            person_vel=self.person_vel_out if self.person_vel is not None else None,
         )
         out = {"policy": obs}
         if self.cfg.state_space:

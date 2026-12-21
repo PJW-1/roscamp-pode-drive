@@ -64,7 +64,25 @@ def block_entries(spec) -> dict:
             "dist_scale_m": ts.VISION_DIST_SCALE_M,
             "max_age_s": ts.VISION_MAX_AGE_S,
         }
+    if spec.person_vel_obs:  # 규칙: store_arena/person_velocity.py, docs/rl_person_velocity_2026-12-21.md
+        out["person_vel"] = {
+            "dim": ts.PERSON_VEL_DIM,
+            "names": list(ts.PERSON_VEL_NAMES),
+            "scale_mps": ts.PERSON_VEL_SCALE_MPS,
+            **PERSON_VEL_RULE,
+        }
     return out
+
+
+# 사람 속도 규칙의 값 (store_arena/person_velocity.py 와 같아야 함: test_export_policy 가 확인)
+PERSON_VEL_RULE = {
+    "window_s": 1.0,
+    "min_dets": 4,
+    "min_span_s": 0.4,
+    "max_age_s": 0.5,
+    "gate_m": 0.15,
+    "gate_speed_mps": 0.3,
+}
 
 
 # obs_cases 의 비전 입력: 사례 차례대로 목표 있음, 목표 없음, 만료 (vision_cases.json 과 같은 키)
@@ -199,6 +217,18 @@ def obs_cases(rng, spec=ts.SPEC) -> list[dict]:
         if spec.vision_obs:
             seen = vision_case(rng, VISION_CASE_KINDS[j_case % len(VISION_CASE_KINDS)])
             extra["vision"], blocks["vision"] = vision_tensor(seen), seen
+        if spec.person_vel_obs:  # 사례 차례로 유효 · 무효 (m/s, 로봇 진행 방향 기준)
+            pv = {
+                "forward_mps": float(rng.uniform(-0.3, 0.3)),
+                "left_mps": float(rng.uniform(-0.3, 0.3)),
+                "valid": j_case % 2 == 0,
+            }
+            extra["person_vel"] = ts.person_vel_block(
+                torch.tensor([pv["forward_mps"]], dtype=torch.float64),
+                torch.tensor([pv["left_mps"]], dtype=torch.float64),
+                torch.tensor([pv["valid"]]),
+            )
+            blocks["person_vel"] = pv
         obs = ts.build_observation(
             torch.tensor(rays, dtype=torch.float32)[None],
             torch.tensor([gd]),
@@ -470,6 +500,11 @@ def inference_obs(rng, n: int, spec=ts.SPEC) -> np.ndarray:
             which = "target" if row % 2 == 0 else "none"
             obs[row, i : i + ts.VISION_DIM] = vision_tensor(vision_case(rng, which))[0].numpy()
         i += ts.VISION_DIM
+    if spec.person_vel_obs:  # 절반은 유효 (값은 [-1, 1]), 나머지는 0
+        valid = np.arange(n) % 2 == 0
+        obs[:, i : i + 2] = rng.uniform(-1.0, 1.0, (n, 2)) * valid[:, None]
+        obs[:, i + 2] = valid
+        i += ts.PERSON_VEL_DIM
     assert i == dim
     obs[-4:] = rng.uniform(-3.0, 3.0, (4, dim))
     return obs

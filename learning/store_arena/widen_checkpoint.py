@@ -7,7 +7,8 @@
 Isaac 불필요:
   python learning/store_arena/widen_checkpoint.py <model.pt> <out.pt> --set prev_action_obs=1 ...
 이미 넓힌 배치로 학습한 체크포인트에 라이다 이력만 더할 때는 --add_lidar_history, 비전 블록만 더할 때는
---add_vision (둘 다 전체 배치를 --set 으로 준다).
+--add_vision (둘 다 전체 배치를 --set 으로 준다). --set person_vel_obs=1 이면 --add_vision 이 비전 8칸과
+사람 속도 3칸을 함께 더한다.
 """
 
 import argparse
@@ -110,17 +111,26 @@ def vision_stats() -> tuple[torch.Tensor, torch.Tensor]:
     return torch.zeros(ts.VISION_DIM), torch.ones(ts.VISION_DIM)
 
 
+def person_vel_stats() -> tuple[torch.Tensor, torch.Tensor]:
+    """사람 속도 블록 3칸의 정규화 통계: 평균 0, 분산 1 (vision_stats 와 같은 까닭)."""
+    return torch.zeros(ts.PERSON_VEL_DIM), torch.ones(ts.PERSON_VEL_DIM)
+
+
 def add_vision(ck: dict, spec) -> dict:
-    """vision 블록 없이 학습한 ck 에 비전 블록 V 를 더함 (계획 6-4).
+    """vision 블록 없이 학습한 ck 에 비전 블록 V 를 더함 (계획 6-4). spec 에 person_vel_obs 가 있으면
+    사람 속도 3칸도 V 뒤에 함께 더함.
     actor 입력 끝, critic 특권 항목 앞에 첫 층 가중치 0 으로 넣어 두 출력이 그대로."""
     if not spec.vision_obs:
         raise ValueError("spec has no vision block")
-    base = dataclasses.replace(spec, vision_obs=0)
+    base = dataclasses.replace(spec, vision_obs=0, person_vel_obs=0)
     at = ts.obs_dim(base)
     actor, critic = ck["actor_state_dict"], ck["critic_state_dict"]
     if actor["mlp.0.weight"].shape[1] != at:
         raise ValueError(f"checkpoint actor takes {actor['mlp.0.weight'].shape[1]}, not {at}")
     m, v = vision_stats()
+    if spec.person_vel_obs:
+        pm, pv = person_vel_stats()
+        m, v = torch.cat((m, pm)), torch.cat((v, pv))
     out = {k: x for k, x in ck.items() if k != "optimizer_state_dict"}
     out["actor_state_dict"] = insert_state(actor, at, m, v)
     out["critic_state_dict"] = insert_state(critic, at, m, v)
@@ -149,6 +159,10 @@ def block_stats(sd: dict, spec) -> tuple[torch.Tensor, torch.Tensor]:
         vm, vv = vision_stats()
         ms.append(vm.to(mean.dtype))
         vs.append(vv.to(var.dtype))
+    if spec.person_vel_obs:
+        pm, pv = person_vel_stats()
+        ms.append(pm.to(mean.dtype))
+        vs.append(pv.to(var.dtype))
     if not ms:
         return mean.new_zeros(0), var.new_zeros(0)
     return torch.cat(ms), torch.cat(vs)

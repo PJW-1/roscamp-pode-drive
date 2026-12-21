@@ -117,6 +117,8 @@ class VisionModel:
         self.dist, self.bearing = z.clone(), z.clone()
         # 촬영 시각은 에피소드 스텝 번호로 (나이 = 스텝 차이 × dt: float32 오차로 0.5 s 를 넘지 않게)
         self.stamp_step = torch.zeros(n, dtype=torch.long, device=device)
+        # 이번 step() 에 받은 탐지가 있었는지 (사람 속도 블록이 읽음, 난수와 동작에는 영향 없음)
+        self.last_det = torch.zeros(n, dtype=torch.bool, device=device)
 
     def _rand(self, *shape) -> torch.Tensor:
         return torch.rand(shape, generator=self.gen, device=self.device)
@@ -190,6 +192,7 @@ class VisionModel:
         self.bearing = torch.where(det, b_obs, self.bearing)
         self.stamp_step = torch.where(det, src, self.stamp_step)
         self.has = self.has | det
+        self.last_det = det
         steps = (ep_step - self.stamp_step).to(torch.float64)
         age = torch.where(self.has, steps * self.dt, torch.zeros_like(steps)).float()
         return self.has.clone(), self.kind.clone(), self.dist.clone(), self.bearing.clone(), age
