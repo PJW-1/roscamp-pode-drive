@@ -34,6 +34,9 @@ want="a3g/smac2d//011111100/0.05//2/3.0/0/111"
 # VISION_LINK=1은 시뮬에서 끈다(카메라 · 검출이 없다. 12-18 판과 같음, README 2.6). 비전 대역이 들어오면 두 칸 모두 켠다
 DRIVE="goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g cleaner_goal_controller:=true plan_keep_timed:=true cleaner_plan_keep:=false
   fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true fsm_early_yield:=true fsm_amcl_refresh:=true cmd_gate:=true"
+# 실물 robots.sh와 같게: AGENT_RECOVERY=1이면 운반 로봇에 AGENT_GUARD(에이전트의 곧은 이동만 충돌 검사)를 켠다
+GUARD_LIVE=(); [ "$ARM" = rule ] || { DRIVE+=" agent_guard:=true"
+  GUARD_LIVE=("pode_fsm guarded_controller_id" "controller_server FollowPathGuarded.use_collision_detection"); }
 mkdir -p "$OUT" && cd "$OUT" || exit 1
 cp "$SCEN" scenario.yaml
 python3 "$HERE/layout.py" "$LAYOUT" > obstacles.yaml && python3 "$HERE/nav_values.py" "$AMCL_ALPHA" nav.yaml &&
@@ -66,7 +69,7 @@ while kill -0 $lau 2>/dev/null; do
     echo "monitor $mon inject $inj vision$vis" >> pids.txt; echo "fleet started at $((now - t0)) s"
     # 운반 로봇 · 청소 로봇에 실제로 뜬 진행 검사 · 계획기 값(유효 판 조건, README 2.6)
     ( sleep 20; for r in pode1 pode2 pode3; do for k in "controller_server progress_checker.plugin" "controller_server progress_checker.movement_time_allowance" \
-        "planner_server GridBased.plugin" "planner_server GridBased.cost_travel_multiplier"; do set -- $k
+        "planner_server GridBased.plugin" "planner_server GridBased.cost_travel_multiplier" "${GUARD_LIVE[@]}"; do set -- $k
         for try in 1 2 3 4; do got=$(timeout 20 ros2 param get /$r/$1 $2 2>&1 | tr '\n' ' ')
           [[ -z $got || $got == *"Node not found"* ]] || break; sleep 3; done
         echo "$r $1 $2 $got"; done; done > live_params.txt 7>&- 6>&- ) &

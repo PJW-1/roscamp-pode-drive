@@ -182,9 +182,31 @@ def judge(folder):
     return [faults[k] for k in order]
 
 
+def truth_check(folder, rows, robots=("pode1", "pode2", "pode3"), most=0.2):
+    """고장 창마다 세 로봇의 자리 기록(truth.csv)이 끊기지 않았는가. 빠진 동안의 접촉은 contacts()가 못 본다. 까닭 목록."""
+    tracks = tracks_of(folder)
+    end = max((tr[-1][0] for tr in tracks.values()), default=0.0)
+    bad = []
+    for f in rows:
+        if "injected" not in f:
+            continue
+        t0, t1 = f["injected"], f.get("cleared", end)
+        for r in robots:
+            ts = [t0, *(p[0] for p in tracks.get(r, []) if t0 < p[0] < t1), t1]
+            gap = max(b - a for a, b in zip(ts, ts[1:], strict=False))
+            if gap > most:
+                bad.append(f"truth of {r} missing for {gap:.1f} s in {f['id']}")
+    return bad
+
+
 def gzip_or_text(path):
     raw = path.read_bytes() if path.exists() else b""
     return (gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw).decode("utf-8", "replace")
+
+
+def arm_of(folder):
+    m = re.search(r" arm (\w+) ", (folder / "meta.txt").read_text(encoding="utf-8"))
+    return m[1] if m else "unknown"
 
 
 def live_check(folder):
@@ -196,14 +218,17 @@ def live_check(folder):
             ("carrier", "GridBased.plugin"): "SmacPlanner2D", ("carrier", "GridBased.cost_travel_multiplier"): "4.0",
             ("cleaner", "progress_checker.plugin"): "SimpleProgressChecker", ("cleaner", "progress_checker.movement_time_allowance"): "10.0",
             ("cleaner", "GridBased.plugin"): "NavfnPlanner"}
-    bad = []
-    log = None
+    if arm_of(folder) != "rule":  # 에이전트 칸: 에이전트의 곧은 이동은 충돌 검사를 켠 controller로(실물 AGENT_GUARD)
+        want.update({("carrier", "guarded_controller_id"): "FollowPathGuarded",
+                     ("carrier", "FollowPathGuarded.use_collision_detection"): "True"})
+    bad, log, seen = [], None, set()
     for line in f.read_text(encoding="utf-8").splitlines():
         parts = line.split(maxsplit=3)
         if len(parts) < 4:
             continue
         robot, node, key, got = parts
         need = want.get(("cleaner" if robot == "pode3" else "carrier", key))
+        seen.add((robot, key))
         if need and "timed out" in got and key.endswith(".plugin"):
             # 2026-12-22 덧붙임(README 4.0): 묻기가 시간 초과면 launch.log의 plugin 만든 줄로 본다
             if log is None:
@@ -213,6 +238,9 @@ def live_check(folder):
             got = f"(launch.log) {made[1]}" if made else got
         if need and need not in got:
             bad.append(f"live {robot} {key}: {got.strip()[:60]}")
+    if arm_of(folder) != "rule":  # 룰 칸은 앞 판과 같은 검사 그대로
+        bad += [f"live {r} {key} not recorded" for r in ("pode1", "pode2") for who, key in want
+                if who == "carrier" and (r, key) not in seen]
     return bad
 
 
@@ -221,7 +249,7 @@ def main():
     rows = judge(folder)
     verdict = json.loads((folder / "verdict.json").read_text(encoding="utf-8")) if (folder / "verdict.json").exists() else {}
     started = any('"what": "start"' in line for line in (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines())
-    live = live_check(folder)
+    live = live_check(folder) + truth_check(folder, rows)
     obj_hits = sorted({k for f in rows for k in (f.get("contacts") or {}) if not k.split(":")[1].startswith(("walls", "pode", "middle", "south"))})
     run = {"valid": bool(verdict.get("valid")) and started and not live, "why": (verdict.get("why") or ([] if verdict else ["no verdict.json"])) + ([] if started else ["injector did not start"]) + live,
            "rtf": verdict.get("rtf"), "contacts_layout_robots": verdict.get("contacts"), "contacts_injected": obj_hits,
