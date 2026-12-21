@@ -182,7 +182,8 @@ def run(n, rec):
         at = n.state.pose
         handle, res = n.go(n.move, n.line("CONTROL" if SCENE == "control" else "AGENT", (at.x - 0.5, at.y)))
         if SCENE != "clear":
-            assert n.wait(lambda: x0 - n.truth[1][0] >= DROP_AFTER, 20.0), "did not start"
+            assert n.wait(lambda: x0 - n.truth[1][0] >= DROP_AFTER, 20.0), (
+                f"did not start: {res.result().result.reason if res.done() else 'still running'}")
             asked = n.truth[1][0]
             rec["placed"] = n.drop(x0 - DROP_AHEAD - SIZE[0] / 2, y0)
             rec["box_ahead_m"] = [round(x - (x0 - DROP_AHEAD), 3) for x in (asked, n.truth[1][0])]
@@ -194,8 +195,8 @@ def run(n, rec):
         n.wait(res.done, 10.0)
     rec["result"] = [res.result().result.success, res.result().result.reason] if res.done() else None
     rec["took_s"] = round(n.truth[0] - t0, 2)
-    rec["rtf"] = round((n.truth[0] - t0) / (time.monotonic() - w0), 3)
     time.sleep(5.0)
+    rec["rtf"] = round((n.truth[0] - t0) / (time.monotonic() - w0), 3)
     rows = n.rows[first:]
     gaps = [r[5] for r in rows if r[5] != ""]
     gone = [math.hypot(r[2] - x0, r[3] - y0) for r in rows]

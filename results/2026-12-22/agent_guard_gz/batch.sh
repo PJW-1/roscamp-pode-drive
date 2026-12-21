@@ -23,7 +23,7 @@ for r in "${runs[@]}"; do
   for try in 1 2 3; do
     D=$OUT/${r/:/_}_t$try; mkdir -p "$D"; cd "$D" || exit 1
     # agent_guard · keepout_escape · guarded_controller_id는 one_pode의 인자가 아니지만 안쪽 launch까지 이어진다(뜬 값은 scene.py가 확인)
-    setsid ros2 launch fleet_gz_sim one_pode.launch.py layout:=v7 start:=W_X gui:=false rviz:=false scan_filter:=false \
+    setsid ros2 launch fleet_gz_sim one_pode.launch.py layout:=v7 start:=W_X gui:=false rviz:=false scan_filter:=false lidar_noise:=${LIDAR_NOISE-0.003} \
       rpp_center:=true keepout_escape:=true agent_guard:=true guarded_controller_id:=FollowPathGuarded nav_log_level:=info \
       nav_overrides:="$OUT/nav.yaml" > launch.log 2>&1 7>&- 6>&- & lau=$!
     timeout 420 python3 "$HERE/scene.py" "${r%:*}" "$D" > scene.log 2>&1 7>&- 6>&-
