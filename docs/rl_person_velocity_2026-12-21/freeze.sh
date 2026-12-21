@@ -8,7 +8,7 @@
 #   -> /d/isaac/runs/store_arena/pv21/src_<rev sha12>  (SOURCE_SHA = REV, BASE_SHA = BASE)
 set -eu
 REV=${1:-HEAD}
-BASE=${BASE:-ec42f7445619}
+BASE=ec42f744561965a236766d128117d86c0734c61d  # fixed: the d12 frozen source (queue.sh checks it)
 SHA=$(git rev-parse "$REV^{commit}")
 BSHA=$(git rev-parse "$BASE^{commit}")
 D=${PV21:-/d/isaac/runs/store_arena/pv21}/src_${SHA:0:12}

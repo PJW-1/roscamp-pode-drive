@@ -10,6 +10,8 @@ SRC=${1:?frozen source dir (freeze.sh)}
 shift
 SRC=$(cd "$SRC" && pwd) || exit 2
 [ -f "$SRC/SOURCE_SHA" ] && [ -f "$SRC/BASE_SHA" ] || { echo "$SRC: make it with freeze.sh"; exit 2; }
+D12_SHA=ec42f744561965a236766d128117d86c0734c61d  # d12 frozen source: everything outside learning/ from it
+[ "$(cat "$SRC/BASE_SHA")" = "$D12_SHA" ] || { echo "$SRC is not built on the d12 source $D12_SHA"; exit 2; }
 SHA=$(cat "$SRC/SOURCE_SHA")
 HERE=$SRC/learning/store_arena
 PY=${PY:-/d/isaac/IsaacLab/.venv/Scripts/python.exe}
@@ -23,9 +25,14 @@ CELLS=${CELLS:-xcross demo1 aisle}  # only a smoke run shortens it
 PARENT=${PARENT:-/d/isaac/runs/store_arena/n26/t_demo_hist_sym/model_2044.pt}
 RUNS=${*:-r0vp_s1 r0vp_s2}
 export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES PXR_WORK_THREAD_LIMIT=1
+# absolute paths before anything is written (the queue changes directory later)
+# the same normalisation for both (Git Bash: C:/x and /c/x are one folder)
+absp() { realpath -m "$(cygpath -u "$1" 2>/dev/null || echo "$1")"; }
+[ -d "$D12" ] || { echo "no d12 folder $D12"; exit 2; }
+DD=$(absp "$D12") && R=$(absp "$R") || exit 2
+case "$R/" in "$DD"/*) echo "R must not be inside d12"; exit 2 ;; esac
+D12=$DD
 mkdir -p "$R"
-RR=$(cd "$R" && pwd) DD=$(cd "$D12" && pwd) || { echo "no d12 folder $D12"; exit 2; }
-case "$RR/" in "$DD"/*) echo "R must not be inside d12"; exit 2 ;; esac
 if [ -f "$R/queue_status.txt" ] && grep -v " src=$SHA\$" "$R/queue_status.txt" | grep -q .; then
   echo "$R has runs from another source copy: use a new result folder (R=...)"; exit 2
 fi
@@ -83,7 +90,7 @@ for run in $RUNS; do
   for t in "t_$run:run.json" $(for c in $CELLS; do echo "e_${run}_$c:eval.json"; done); do
     { [ -f "$R/${t%%:*}/${t##*:}" ] && ok_mark "${t%%:*}"; } || all_done=0
   done
-  [ $all_done -eq 1 ] && { echo "$run skip (done)"; continue; }
+  [ $all_done -eq 1 ] && [ "${FORCE:-0}" != 1 ] && { echo "$run skip (done)"; continue; }
   [ $first -eq 1 ] || sleep "$PAUSE_S"
   first=0
   cd /d/isaac/IsaacLab || exit 1
