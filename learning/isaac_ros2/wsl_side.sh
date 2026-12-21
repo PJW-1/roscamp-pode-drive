@@ -22,7 +22,7 @@ start=$(date +%s)
 timeout "$WAIT" ros2 topic pub -r 5 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}, angular: {z: 0.3}}" > "$OUT/pub.txt" 2>&1 &
 PUB=$!
 # Isaac 쪽이 뜨기를 기다리며 /clock 한 개를 받는다(최대 WAIT s)
-if timeout "$WAIT" ros2 topic echo /clock --once > "$OUT/clock.txt" 2>&1; then
+if timeout "$WAIT" ros2 topic echo /clock rosgraph_msgs/msg/Clock --once > "$OUT/clock.txt" 2>&1; then
   echo "clock received after $(( $(date +%s) - start )) s ($(date +%H:%M:%S))"
   ros2 topic info /clock -v > "$OUT/clock_info.txt" 2>&1
   ros2 topic info /cmd_vel -v > "$OUT/cmd_vel_info.txt" 2>&1
