@@ -456,10 +456,10 @@ def main():
         # 막힘 시작 종류별 빠져나옴과 결과 (escape_reward.summary, ESCAPE.md)
         st_kind, st_esc = np.array(stuck_eps["kind"]), np.array(stuck_eps["esc_s"], dtype=float)
         st_row = np.array(stuck_eps["row"])
+        report["policy"] = args_cli.policy  # net 또는 rule_backoff
         if raw.stuck is not None:
             import stuck_spec
 
-            report["policy"] = args_cli.policy
             report["stuck_table"] = raw.stuck_digest
             report["by_stuck_kind"] = esc.summary(
                 st_kind, st_esc, codes, keys, stuck_spec.KINDS, raw.arena.escape_s, st_row

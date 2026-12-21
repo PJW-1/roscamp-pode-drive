@@ -333,3 +333,27 @@ def test_play_main_does_not_rebind_the_rule_module_name():
     assert alias, "play.py main() no longer imports rule_backoff"
     stores = [n.lineno for n in ast.walk(main) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id in alias]
     assert not stores, f"main() assigns to {alias} at lines {stores}"
+
+
+def test_play_writes_the_policy_name_for_every_run():
+    """eval.json 의 policy 는 막힘 시작을 켠 판에만 있었다 (12-22 검토): 룰 후진 결과를 같은 체크포인트의 net 결과와
+    파일만으로 가를 수 없었다. main() 의 바로 아래 문장(어느 if 에도 들지 않음)에서 써야 한다."""
+    import ast
+
+    src = open(os.path.join(os.path.dirname(__file__), "play.py"), encoding="utf-8").read()
+    tree = ast.parse(src)
+    main = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "main")
+
+    def writes_policy(node):
+        return any(isinstance(t, ast.Subscript) and isinstance(t.slice, ast.Constant) and t.slice.value == "policy"
+                   for n in ast.walk(node) if isinstance(n, ast.Assign) for t in n.targets)
+
+    def unconditional(body):
+        for st in body:
+            if isinstance(st, ast.Assign) and writes_policy(st):
+                return True
+            if isinstance(st, (ast.With, ast.Try)) and unconditional(st.body):
+                return True
+        return False
+
+    assert unconditional(main.body), "play.py main() writes report['policy'] only under a condition"
