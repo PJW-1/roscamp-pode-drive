@@ -33,6 +33,7 @@ NAMES = {"F1": "금지 구역 안 멈춤", "F2": "상자 옆 갇힘", "F3": "청
          "F5": "통로 완전히 막힘", "F6": "앞뒤 상자", "F7": "앞 로봇 멈춤", "PP": "지나가는 사람", "PS": "서 있는 사람"}
 TICK_S = 0.1
 THAW_S = 2.0  # F1 · F6: 옮긴 뒤 바퀴 명령을 막아 두는 시간
+LAST_AT = 200.0  # 이 시각(넣기 시작부터 s)이 지나면 남은 고장을 못 넣음으로 하고 마지막 고장을 건다
 LAST = ("F5",)  # 판의 마지막에만 거는 고장
 F6_SPOT = (0.30, 0.45)  # 마당 가운데: 몸 · 두 상자가 진열대 · 벽 · 고정 경로에서 떨어지는 자리
 F4_OFFSET_M = 0.025
@@ -524,6 +525,11 @@ class Injector(Node):
                 keep = [k for k in self.queue if k in LAST]
                 self.pool = [self.arm(k, now) for k in self.queue if k not in LAST]
                 self.queue = keep
+            if self.pool and self.queue and now - self.t_start >= LAST_AT:  # 마지막 고장에 로봇 움직임을 남긴다
+                for g in self.pool:
+                    self.log({"what": "not_injected", "target": None, "fault": g["id"], "why": "last fault time"})
+                    self.log({"what": "cleared", "outcome": "not_injected", "fault": g["id"]})
+                self.pool = []
             if not self.pool and self.queue:  # 마지막 고장(F5)은 앞 고장이 다 끝난 뒤에만 건다
                 self.pool = [self.arm(self.queue.pop(0), now)]
             if not self.pool:
@@ -567,12 +573,17 @@ class Injector(Node):
             if f["kind"] == "F7":  # 막힌 쪽은 멈춘 로봇 0.9 m 안에서 처음 선 다른 로봇
                 lead = self.pose(f["frozen"])
                 for o in [r for r in self.robots if r != f["frozen"]]:
+                    # 뒤 로봇은 넣을 때 고른 로봇이거나, 지금 길이 멈춘 로봇 자리 0.18 m 안을 지나는 로봇(할 일 없이 선 로봇은 아님)
+                    if o not in (f.get("candidates") or []) and not fl.path_passes(self.fresh_path(o, 30.0), lead[0], lead[1], 0.18):
+                        continue
                     hit = fl.stuck_now(self.track[o], f["injected_at"], near=(lead[0], lead[1], 0.9))
                     if hit:
                         f["target"] = o
                         break
             else:
                 hit = fl.stuck_now(self.track[f["target"]], f["injected_at"], near=fl.near_of(f["kind"], f.get("detail")))
+            if hit and self.state.get(f["target"]) == "IDLE":  # 할 일이 없어 선 것은 막힘이 아니다
+                hit = None
             if hit:
                 f.update(phase="stuck", stuck_at=hit[0], stuck_xy=hit[1])
                 self.log({"what": "stuck", "target": f["target"], "at": round(hit[0], 3), "xy": [round(v, 3) for v in hit[1]],

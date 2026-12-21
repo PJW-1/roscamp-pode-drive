@@ -41,7 +41,7 @@ python3 "$HERE/layout.py" "$LAYOUT" > obstacles.yaml && python3 "$HERE/nav_value
   make_params "$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$OUT/fleet_params.yaml" 2> params.txt || { cat params.txt after.txt; exit 1; }
 echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 grep -q "^agent_recovery: $([ "$ARM" = rule ] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
-echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null) start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
+echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat "$HERE"/*.py "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10) start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
                kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
 setsid python3 "$HERE/cmd_gate.py" pode1 pode2 pode3 > gate.log 2>&1 7>&- 6>&- & gate=$!
