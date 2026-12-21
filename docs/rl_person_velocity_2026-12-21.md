@@ -35,52 +35,97 @@ robot's heading now. 0.2 m/s: people in the scaled arena walk 0.05-0.15 m/s (`mo
 
 ## 3. How the velocity is computed (not the simulator's true velocity)
 
-`feat/agent-recovery` has no person velocity node (checked af0da8c31), so the rule is defined here and is
-meant to be reused by the real node: `learning/store_arena/person_velocity.py` (plain Python, the reference)
-and `person_velocity_torch.py` (vectorized, used by the env). `test_person_velocity.py` runs both on random
-streams with gaps, outliers, resets and a moving, turning robot and finds the same numbers (max difference
-below 1e-9) and the same validity on every step.
+The velocity uses the real person-tracking node's method: branch `feat/agent-recovery-person-tracks` at
+dad2eb5b7, `pode/pode_vision/pode_vision/tracks.py` (`CVKalman`, `TrackParams`, the `valid` of
+`Tracker.snapshot`) and `track_node.py` (which detections feed a track, "now", "alive"). The tracker was
+ported from `pinky_dynamic_v424.py`. `learning/store_arena/person_velocity.py` is the port (numpy, no ROS).
+`person_velocity_torch.py` is its vectorized twin for the env: a batched 4x4 Kalman filter in float64.
+An exact copy of the real `tracks.py` is kept as `learning/store_arena/fixtures/real_tracks_dad2eb5b7.py`, and
+`test_person_velocity.py` checks three things:
+- On four hand streams (walk, noisy with gaps, outlier, long gap), the port gives the real `CVKalman`'s status
+  word, state and covariance (to 1e-12) and its validity at four "now" values.
+- Port and twin agree on random streams with gaps, silences, outliers (gate rejections), resets and a
+  moving, turning robot: same validity on every step, numbers within 1e-9.
+- The tracker draws no random numbers, so the vision and scene random streams are the same as in R0+V.
 
-Input: the frames of the 12-02 vision noise model (`vision_sim.VisionModel`) that deliver a target whose
-**observed** kind is `person`: capture time (with the 0.1-0.4 s latency), noisy distance and bearing, after
-misses (5-30 %), misclassification (5-15 % person <-> cart) and the single-target choice. The tracker uses no
-random numbers, so the vision and scene random streams are the same as in R0+V.
+Real rule, as ported:
 
-| step | rule | value |
+| part | rule | value |
 |---|---|---|
-| point | robot pose at the capture time + (distance, bearing) | env: true pose kept per step |
-| association | joins if within `GATE_M + GATE_SPEED_MPS * dt` of the newest point | 0.15 m + 0.3 m/s |
-| outlier | a far point is ignored while the track is fresh (newest point at most `MAX_AGE_S` old), else starts a new track | |
-| window | points with stamp >= newest stamp - `WINDOW_S` | 1.0 s |
-| estimate | least-squares slope of x(t), y(t) | |
-| valid | >= `MIN_DETS` points, span >= `MIN_SPAN_S`, now - newest stamp <= `MAX_AGE_S` | 4, 0.4 s, 0.5 s |
+| filter | constant velocity, state (x, y, vx, vy) in odom, Joseph-form update | meas std 0.05 m, accel std 0.15 m/s^2, initial velocity std 0.20 m/s |
+| point | robot pose at the detection's stamp + (distance, bearing) | env: true pose kept per step |
+| gate | Mahalanobis^2 of the detection to the prediction <= 9.21, else REJECT (track unchanged) | 9.21 |
+| reset | detection more than 0.5 s after the last update starts the track again | reset_gap 0.5 s |
+| valid | samples >= 5, last - first update >= 0.3 s, 0 <= age <= 0.5 s, and alive | |
+| age | now - last update stamp; now = newest frame's scan stamp + time since that frame was received | |
+| alive | last detection message (even an empty one) received <= 0.5 s ago, not camera/scan lost | |
+| output | (vx, vy) of the state, rotated into the robot heading now, / 0.2 m/s, clamped; zeros when not valid | |
 
-Why these values: at 10-15 Hz with misses a 1 s window holds about 6-12 points, which brings the lateral noise
-(2 deg bearing at 1 m = 3.5 cm) down to a few cm/s; shorter windows gave noise comparable to the people's speed.
-0.5 s is the vision block's own expiry. The gate allows a person at twice the fastest arena speed plus the
-position noise. Measured with the vision model (robot standing, person crossing, 512 envs, no Isaac):
+What feeds the track in the sim:
+- Frames of the 12-02 vision model (`vision_sim.VisionModel`) whose target is observed as kind `person`.
+  The real node also matches tracks only within one kind.
+- These frames carry the 0.1-0.4 s latency, 5-30 % misses, 5-15 % person <-> cart confusion, noise and the
+  single-target choice.
+- "alive" counts every frame that arrived and was not missed (`VisionModel.last_got`), including frames
+  with no target. An empty message plays that part in the real node.
 
-| distance, speed | valid share | left mean | left std | forward std |
-|---|---|---|---|---|
-| 1.0 m, 0.10 m/s | 0.975 | 0.096 | 0.035 | 0.011 |
-| 0.6 m, 0.05 m/s | 0.975 | 0.047 | 0.021 | 0.011 |
-| 1.3 m, 0.15 m/s | 0.974 | 0.146 | 0.047 | 0.011 |
+Deliberate differences from the real node:
 
-Assumptions the real node must match (or the training noise must be changed to the real values):
+1. **One track per robot.** The sim vision model holds one target per frame (format doc 1). The real
+   detector sends every lidar cluster within 1.0 m and +-31 deg, and the real `Tracker` keeps a track per
+   object and kind, pairing by smallest gated cost. A detection outside every gate starts a NEW track in the
+   real node. Here it is rejected (`CVKalman.update` "REJECT") and dropped.
+   - The extra real track could become valid only after 5 samples over 0.3 s. Until then both give the same
+     output for the held person.
+   - If the held target really switches to another person, the real node has the new track sooner. Here it
+     restarts only after the old one goes 0.5 s without updates.
+   - Which person track an RL node would pick from the real multi-track list is not defined by the real node.
+     The sim's choice is "the target the vision model holds", the nearest visible object with 0.07 m
+     hysteresis.
+2. **Step-quantized time.** Times are whole 20 Hz control steps converted to seconds. Duration comparisons
+   (reset gap, minimum duration, age) carry a 1e-6 s tolerance so that 10 steps count as 0.5 s and 6 steps as
+   0.3 s. The real node compares float stamps without tolerance, so the two can differ only at an exact
+   boundary.
+3. **Age.** The real node counts age from receipt (dad2eb5b7, after fix 5c1c59a3d):
+   now = newest scan stamp + (time since that frame was received). In the sim the latency is constant within
+   an episode, so that "now" is exactly (current step - latency). The env passes `episode step -
+   delay_steps`. As in the real node, the age therefore leaves out the newest frame's transport latency but
+   counts how long ago the track's last update was captured.
+4. **TF and map frame.** The sim uses the true robot pose (odom = world). The real node rotates its output
+   into map with the latest map <- odom TF and marks everything invalid without that TF. The sim always has
+   it.
+5. **Empty batches** (fix dad2eb5b7): an empty message has no scan stamp and never touches a track, in both.
 
-1. The detection stamp is the **capture** time (format doc 1, request N-1). Publish-time stamps shorten the age.
-2. The robot pose at the capture time comes from TF (odom -> base_footprint) looked up at that stamp. The sim uses
-   the true pose; odom drift over 1 s is assumed negligible.
-3. Only detections classified `person` enter the track, from the same single-target topic as the vision block.
-4. Distance and bearing are to the nearest surface point (format doc 1), bearing left +.
-5. The real camera rate, latency, miss and confusion rates are inside the training ranges (10-15 Hz,
-   0.1-0.4 s, 5-30 %, 5-15 %). These are still the 12-02 assumptions, not measurements.
-6. Constants equal `person_velocity.py`; the exported `policy_spec.json` carries them under `person_vel`
-   (`export_policy.PERSON_VEL_RULE`, checked by a test), so a C++ loader can refuse a mismatch.
+Measured with the vision model (robot standing at the origin, person, radius 0.04, crossing ahead to the
+left, 512 envs, from step 30 on, no Isaac; `test_person_velocity.through_vision`):
 
-C++ side later (not done): a `person_vel` block in `kBlockOrder` after `vision`, a port of
-`person_velocity.py` fed by the vision adapter's person detections and TF at the stamp, spec checks like the
-vision block's, and parity fixtures from `export_policy.obs_cases`.
+| distance, speed | valid share | left mean | left std | forward mean | forward std |
+|---|---|---|---|---|---|
+| 1.0 m, 0.10 m/s | 0.996 | 0.0959 | 0.0179 | -0.0001 | 0.0058 |
+| 0.6 m, 0.05 m/s | 0.996 | 0.0466 | 0.0103 | -0.0001 | 0.0054 |
+| 1.3 m, 0.15 m/s | 0.996 | 0.1449 | 0.0239 | -0.0001 | 0.0061 |
+
+These have about half the spread of the earlier least-squares version (left std 0.035 / 0.021 / 0.047),
+with the same mean.
+
+Assumptions the real side must match, or the training noise must be changed to real values:
+1. The detection stamp is the scan or capture time (the real detector stamps each detection with its scan
+   time since 2026-12-21).
+2. The robot pose at that stamp comes from TF (odom -> base_footprint). The sim uses the true pose. Odom
+   drift over 0.5 s is assumed negligible.
+3. The consumer picks one person track. Here it is the one fed by the single held target.
+4. Distance and bearing are to the nearest surface point, bearing left +.
+5. Real camera/scan rate, latency, miss and confusion rates fall inside the training ranges (10-15 Hz,
+   0.1-0.4 s, 5-30 %, 5-15 %). These are still the 12-02 assumptions, not measurements. The real detector
+   runs at 10 Hz.
+6. The constants equal `TrackParams` at dad2eb5b7 (a test checks this against the fixture copy). The
+   exported `policy_spec.json` carries them under `person_vel` (`export_policy.PERSON_VEL_RULE`).
+
+C++ / ROS side later (not done):
+- a `person_vel` block in `kBlockOrder` after `vision`, fed from the real `vision/tracks` (pick the person
+  track, rotate its map velocity into the robot heading, use its `valid`);
+- spec checks against `PERSON_VEL_RULE`;
+- parity fixtures from `export_policy.obs_cases`.
 
 ## 4. Fairness against the d12 runs
 

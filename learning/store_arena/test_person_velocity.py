@@ -2,12 +2,14 @@
 Run: python -m pytest learning/store_arena/test_person_velocity.py -q (no Isaac)."""
 
 import dataclasses
+import importlib.util
 import math
 import os
 import random
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 import torch
 
@@ -30,75 +32,82 @@ from test_widen_checkpoint import (  # noqa: E402
 DT = 1.0 / 20.0
 
 
-# ---- reference rule ----
-def test_constant_velocity_seen_from_a_moving_turning_robot():
+# ---- reference rule = the real node's CVKalman (copy of tracks.py at dad2eb5b7) ----
+spec_ = importlib.util.spec_from_file_location(
+    "real_tracks_dad2eb5b7", os.path.join(HERE, "fixtures", "real_tracks_dad2eb5b7.py")
+)
+real = importlib.util.module_from_spec(spec_)
+spec_.loader.exec_module(real)
+
+
+def real_valid(kf, now, p):
+    """Tracker.snapshot "valid" for one track (age from the node's now)."""
+    age = now - kf.stamp
+    return bool(kf.ready and 0.0 <= age <= p.max_age_s)
+
+
+def test_constants_are_the_real_track_params():
+    p = real.TrackParams()
+    assert (pv.MEAS_STD, pv.ACCEL_STD, pv.INIT_VEL_STD, pv.MAX_AGE_S, pv.RESET_GAP_S, pv.MIN_SAMPLES,
+            pv.MIN_DURATION_S, pv.GATE) == (p.measurement_std, p.accel_std, p.initial_velocity_std,
+                                            p.max_age_s, p.reset_gap_s, p.min_samples, p.min_duration_s,
+                                            p.gate)
+
+
+HAND_STREAMS = {
+    # (t, x, y) person detections in odom
+    "walk": [(0.1 * k, 1.0 + 0.1 * 0.1 * k, 0.5 - 0.05 * 0.1 * k) for k in range(12)],
+    "noisy_gaps": [(0.0, 0.0, 0.0), (0.1, 0.012, -0.004), (0.3, 0.03, 0.01), (0.35, 0.028, 0.02),
+                   (0.5, 0.06, 0.01), (0.6, 0.065, 0.025), (0.9, 0.1, 0.03), (1.0, 0.11, 0.028)],
+    "outlier": [(0.1 * k, 0.1 * 0.1 * k, 0.0) for k in range(6)] + [(0.6, 1.5, -1.0)]
+               + [(0.1 * k, 0.1 * 0.1 * k, 0.0) for k in range(7, 10)],
+    "reset_gap": [(0.1 * k, 0.0, 0.01 * k) for k in range(6)] + [(1.2, 0.3, 0.3), (1.3, 0.31, 0.3)],
+}
+
+
+@pytest.mark.parametrize("name", sorted(HAND_STREAMS))
+def test_reference_matches_the_real_cvkalman(name):
+    p = real.TrackParams()
+    kf, ref = real.CVKalman(p), pv.PersonVelocityTracker()
+    for t, x, y in HAND_STREAMS[name]:
+        assert ref.add(t, x, y) == kf.update((x, y), t)[0]
+        assert np.allclose(ref.x, kf.x, atol=1e-12) and np.allclose(ref.P, kf.P, atol=1e-12)
+        for now in (t, t + 0.25, t + 0.49, t + 0.51):
+            assert ref.valid(now) == real_valid(kf, now, p), (name, t, now)
+
+
+def test_outlier_is_rejected_and_a_long_gap_restarts():
     tr = pv.PersonVelocityTracker()
-    vx, vy = 0.08, -0.05
-    for k in range(20):
-        t = k * DT
-        rx, ry, ryaw = 0.3 + 0.1 * t, -0.2 + 0.05 * t, 0.4 + 0.8 * t
-        px, py = 1.0 + vx * t, 0.5 + vy * t
-        d = math.hypot(px - rx, py - ry)
-        b = math.atan2(py - ry, px - rx) - ryaw
-        x, y = pv.detection_point(rx, ry, ryaw, d, b)
+    for t, x, y in HAND_STREAMS["outlier"][:6]:
         tr.add(t, x, y)
-    ex, ey, ok = tr.velocity(19 * DT)
-    assert ok
-    assert ex == pytest.approx(vx, abs=1e-9) and ey == pytest.approx(vy, abs=1e-9)
-    yaw = 1.2
-    f, l_, ok = tr.heading_velocity(19 * DT, yaw)
-    assert ok
-    assert f == pytest.approx(math.cos(yaw) * vx + math.sin(yaw) * vy, abs=1e-9)
-    assert l_ == pytest.approx(-math.sin(yaw) * vx + math.cos(yaw) * vy, abs=1e-9)
+    assert tr.add(0.6, 1.5, -1.0) == "REJECT" and tr.samples == 6
+    assert tr.add(1.2, 0.0, 0.0) == "RESET" and tr.samples == 1
 
 
-def test_person_walking_left_across_a_robot_facing_east_reads_left_positive():
+def test_validity_needs_samples_duration_age_and_alive():
     tr = pv.PersonVelocityTracker()
-    for k in range(10):
-        tr.add(k * 0.1, 1.0, -0.3 + 0.1 * k * 0.1)  # moving +y at 0.1 m/s
-    f, l_, ok = tr.heading_velocity(0.9, 0.0)
-    assert ok and f == pytest.approx(0.0, abs=1e-9) and l_ == pytest.approx(0.1, abs=1e-9)
-
-
-def test_validity_needs_count_span_and_a_recent_detection():
-    tr = pv.PersonVelocityTracker()
-    for k in range(3):
-        tr.add(k * 0.2, 0.01 * k, 0.0)
-    assert not tr.velocity(0.4)[2]  # 3 < MIN_DETS
-    tr.add(0.6, 0.03, 0.0)
-    assert tr.velocity(0.6)[2]
-    assert tr.velocity(0.6 + pv.MAX_AGE_S)[2]  # age == limit: still valid
-    assert not tr.velocity(0.6 + pv.MAX_AGE_S + 0.05)[2]
+    for k in range(4):
+        tr.add(0.1 * k, 0.01 * k, 0.0)
+    assert not tr.valid(0.3)  # 4 samples
+    tr.add(0.4, 0.04, 0.0)
+    assert tr.valid(0.4) and tr.valid(0.4 + pv.MAX_AGE_S)
+    assert not tr.valid(0.4 + pv.MAX_AGE_S + 0.05)
+    assert not tr.valid(0.4, alive=False)
     short = pv.PersonVelocityTracker()
     for k in range(6):
-        short.add(k * 0.05, 0.0, 0.0)  # 6 points over 0.25 s < MIN_SPAN_S
-    assert not short.velocity(0.25)[2]
-    assert short.velocity(0.25)[:2] == (0.0, 0.0)
+        short.add(0.05 * k, 0.0, 0.0)  # 6 samples over 0.25 s < 0.3 s
+    assert not short.valid(0.25)
+    assert short.velocity(0.25) == (0.0, 0.0, False)
 
 
-def test_window_drops_old_points():
+def test_walking_person_converges_to_its_velocity_in_the_heading_frame():
     tr = pv.PersonVelocityTracker()
-    for k in range(40):  # 2 s at 20 Hz, velocity changes at 1 s
-        t = k * DT
-        x = 0.1 * min(t, 0.9)  # walks, then stands from 0.9 s
-        tr.add(t, x, 0.0)
-    assert len(tr.pts) == round(pv.WINDOW_S / DT) + 1
-    vx, _, ok = tr.velocity(39 * DT)
-    assert ok and vx == pytest.approx(0.0, abs=1e-9)  # only the standing second
-
-
-def test_gate_ignores_a_far_detection_while_the_track_is_fresh_and_restarts_when_stale():
-    tr = pv.PersonVelocityTracker()
-    for k in range(6):
-        tr.add(k * 0.1, 0.01 * k, 0.0)
-    tr.add(0.6, 1.0, 1.0)  # one misclassified cart far away: ignored
-    assert tr.pts[-1] == (0.5, pytest.approx(0.05), 0.0)
-    tr.add(0.5 + pv.MAX_AGE_S + 0.1, 1.0, 1.0)  # after the track went stale: new track
-    assert tr.pts == [(pytest.approx(1.1), 1.0, 1.0)]
-    near = pv.PersonVelocityTracker()
-    near.add(0.0, 0.0, 0.0)
-    near.add(1.0, pv.GATE_M + pv.GATE_SPEED_MPS * 1.0 - 1e-6, 0.0)  # inside the gate after 1 s
-    assert len(near.pts) == 2  # joined; the first point is exactly WINDOW_S old and stays
+    for k in range(40):
+        tr.add(0.1 * k, 1.0, -0.3 + 0.1 * 0.1 * k)  # +y at 0.1 m/s
+    f, l_, ok = tr.heading_velocity(3.9, 0.0)
+    assert ok and abs(f) < 1e-6 and l_ == pytest.approx(0.1, abs=1e-3)
+    f, l_, ok = tr.heading_velocity(3.9, math.pi / 2)  # robot facing +y: the person walks ahead
+    assert ok and f == pytest.approx(0.1, abs=1e-3) and abs(l_) < 1e-6
 
 
 # ---- torch twin equals the reference ----
@@ -108,23 +117,22 @@ def run_streams(n_env=24, steps=400, seed=3):
     slots = 9
     batch = pvt.PersonVelocityBatch(n_env, DT, slots, "cpu")
     refs = [pv.PersonVelocityTracker() for _ in range(n_env)]
+    recv = [-1] * n_env
     ep = [0] * n_env
     delay = [rng.randint(2, 8) for _ in range(n_env)]
-    poses = [dict() for _ in range(n_env)]  # step -> pose
+    poses = [dict() for _ in range(n_env)]
     person = [[rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15)]
               for _ in range(n_env)]
     robot = [[0.0, 0.0, rng.uniform(-3, 3)] for _ in range(n_env)]
-    worst = 0.0
-    valid_seen = 0
+    worst, valid_seen, rejects = 0.0, 0, 0
     for _ in range(steps):
         resets = [i for i in range(n_env) if rng.random() < 0.01]
         for i in resets:
-            ep[i] = 0
+            ep[i], recv[i], poses[i] = 0, -1, {}
             refs[i].reset()
-            poses[i] = {}
         if resets:
             batch.reset(torch.tensor(resets))
-        mask, src, dist, bear = [], [], [], []
+        got, mask, src, dist, bear = [], [], [], [], []
         for i in range(n_env):
             r = robot[i]
             r[0] += 0.1 * math.cos(r[2]) * DT
@@ -135,16 +143,18 @@ def run_streams(n_env=24, steps=400, seed=3):
             p[0] += p[2] * DT
             p[1] += p[3] * DT
             s = ep[i] - delay[i]
-            det = s >= 0 and rng.random() < 0.6
+            g = s >= 0 and rng.random() < (0.5 if rng.random() < 0.9 else 0.0)  # bursts of silence
+            det = g and rng.random() < 0.8
             if det:
                 rx, ry, ryaw = poses[i][s]
-                px, py = p[0] + rng.gauss(0, 0.01), p[1] + rng.gauss(0, 0.01)
+                px, py = p[0] + rng.gauss(0, 0.02), p[1] + rng.gauss(0, 0.02)
                 if rng.random() < 0.05:
                     px, py = px + 1.5, py - 1.0  # outlier (misclassified cart)
                 d = math.hypot(px - rx, py - ry)
                 b = math.atan2(py - ry, px - rx) - ryaw
             else:
                 s, d, b = 0, 0.0, 0.0
+            got.append(g)
             mask.append(det)
             src.append(s)
             dist.append(d)
@@ -153,24 +163,29 @@ def run_streams(n_env=24, steps=400, seed=3):
         xy = torch.tensor([[r[0], r[1]] for r in robot], dtype=torch.float64)
         yaw = torch.tensor([r[2] for r in robot], dtype=torch.float64)
         batch.record_pose(step_t, xy, yaw)
+        batch.received(torch.tensor(got), step_t)
         batch.add(torch.tensor(mask), torch.tensor(src), torch.tensor(dist, dtype=torch.float64),
                   torch.tensor(bear, dtype=torch.float64))
-        f, l_, ok = batch.heading_velocity(step_t, yaw)
+        now_t = step_t - torch.tensor(delay)
+        f, l_, ok = batch.heading_velocity(now_t, step_t, yaw)
         for i in range(n_env):
+            if got[i]:
+                recv[i] = ep[i]
             if mask[i]:
                 rx, ry, ryaw = poses[i][src[i]]
-                refs[i].add(src[i] * DT, *pv.detection_point(rx, ry, ryaw, dist[i], bear[i]))
-            rf, rl, rok = refs[i].heading_velocity(ep[i] * DT, robot[i][2])
+                rejects += refs[i].add(src[i] * DT, *pv.detection_point(rx, ry, ryaw, dist[i], bear[i])) == "REJECT"
+            alive = recv[i] >= 0 and (ep[i] - recv[i]) * DT <= pv.MAX_AGE_S + pv.EPS_S
+            rf, rl, rok = refs[i].heading_velocity((ep[i] - delay[i]) * DT, robot[i][2], alive)
             assert bool(ok[i]) == rok, (i, ep[i])
             worst = max(worst, abs(float(f[i]) - rf), abs(float(l_[i]) - rl))
             valid_seen += rok
             ep[i] += 1
-    return worst, valid_seen
+    return worst, valid_seen, rejects
 
 
 def test_torch_twin_gives_the_reference_numbers():
-    worst, valid_seen = run_streams()
-    assert valid_seen > 1000  # the comparison covered many valid estimates
+    worst, valid_seen, rejects = run_streams()
+    assert valid_seen > 1000 and rejects > 20  # many valid estimates and gate rejections covered
     assert worst < 1e-9
 
 
@@ -178,46 +193,51 @@ def test_tracker_uses_no_random_numbers():
     state = torch.get_rng_state()
     py_state = random.getstate()
     b = pvt.PersonVelocityBatch(4, DT, 9, "cpu")
-    b.record_pose(torch.zeros(4, dtype=torch.long), torch.zeros(4, 2), torch.zeros(4))
-    b.add(torch.ones(4, dtype=torch.bool), torch.zeros(4, dtype=torch.long), torch.ones(4), torch.zeros(4))
-    b.heading_velocity(torch.zeros(4, dtype=torch.long), torch.zeros(4))
+    z = torch.zeros(4, dtype=torch.long)
+    b.record_pose(z, torch.zeros(4, 2), torch.zeros(4))
+    b.received(torch.ones(4, dtype=torch.bool), z)
+    b.add(torch.ones(4, dtype=torch.bool), z, torch.ones(4), torch.zeros(4))
+    b.heading_velocity(z, z, torch.zeros(4))
     assert torch.equal(torch.get_rng_state(), state)
     assert random.getstate() == py_state
 
 
 # ---- with the vision noise model ----
-def test_velocity_from_the_vision_model_follows_a_crossing_person():
-    """A person crosses 1 m ahead of a standing robot at 0.1 m/s (left +). The vision model adds delay,
-    misses, misclassification and noise; the estimate should still read about +0.1 m/s left."""
-    n, steps = 256, 160
-    vm = vsim.VisionModel(n, 1, DT, "cpu", seed=11)
+def through_vision(n, dist0, speed, seed=11, steps=None):
+    """Robot standing at the origin facing +x; a person (radius 0.04) crosses dist0 ahead to the left at
+    speed. Returns (valid share, left estimates, forward estimates) from step 30 on."""
+    steps = steps or int(0.5 * dist0 / speed / DT)
+    vm = vsim.VisionModel(n, 1, DT, "cpu", seed=seed)
     vm.reset(torch.arange(n))
     batch = pvt.PersonVelocityBatch(n, DT, vm.slots, "cpu")
-    gen_before = vm.gen.get_state()
-    left, valid = [], []
     xy, yaw = torch.zeros(n, 2), torch.zeros(n)
+    left, fwd, valid = [], [], []
     for k in range(steps):
-        t = k * DT
-        py = -0.3 + 0.1 * t
+        py = -0.25 * dist0 + speed * k * DT
         ep = torch.full((n,), k)
-        dist = torch.full((n, 1), math.hypot(1.0, py) - 0.04)
-        bearing = torch.full((n, 1), math.atan2(py, 1.0))
-        vis = (bearing.abs() < math.radians(29)) & (dist < 1.5)
-        has, kind, d, b, age = vm.step(ep, dist, bearing, vis, torch.zeros(n, 1, dtype=torch.long))
+        d = torch.full((n, 1), math.hypot(dist0, py) - 0.04)
+        br = torch.full((n, 1), math.atan2(py, dist0))
+        vis = (br.abs() < math.radians(29)) & (d < 1.5)
+        vm.step(ep, d, br, vis, torch.zeros(n, 1, dtype=torch.long))
         batch.record_pose(ep, xy, yaw)
+        batch.received(vm.last_got, ep)
         batch.add(vm.last_det & (vm.kind == vsim.PERSON), vm.stamp_step, vm.dist, vm.bearing)
-        f, l_, ok = batch.heading_velocity(ep, yaw)
-        if k >= 60:
+        f, l_, ok = batch.heading_velocity(ep - vm.delay_steps, ep, yaw)
+        if k >= 30:
             left.append(l_[ok])
-            valid.append(ok.float().mean())
-    assert not torch.equal(vm.gen.get_state(), gen_before)  # the model did draw numbers
-    est = torch.cat(left)
-    assert float(torch.stack(valid).mean()) > 0.8
-    assert abs(float(est.mean()) - 0.1) < 0.01
-    assert float(est.std()) < 0.06
+            fwd.append(f[ok])
+            valid.append(ok.double().mean())
+    return float(torch.stack(valid).mean()), torch.cat(left), torch.cat(fwd)
 
 
-def test_last_det_marks_the_steps_that_received_a_detection():
+def test_velocity_from_the_vision_model_follows_a_crossing_person():
+    share, left, _ = through_vision(256, 1.0, 0.1)
+    assert share > 0.8
+    assert abs(float(left.mean()) - 0.1) < 0.02
+    assert float(left.std()) < 0.06
+
+
+def test_last_got_and_last_det_mark_the_received_frames():
     vm = vsim.VisionModel(8, 1, DT, "cpu", seed=2)
     vm.reset(torch.arange(8))
     stamps = vm.stamp_step.clone()
@@ -226,6 +246,7 @@ def test_last_det_marks_the_steps_that_received_a_detection():
                 torch.zeros(8, 1, dtype=torch.long))
         changed = vm.stamp_step != stamps
         assert torch.equal(changed, changed & vm.last_det)
+        assert torch.equal(vm.last_det, vm.last_det & vm.last_got)
         stamps = vm.stamp_step.clone()
 
 
@@ -335,12 +356,15 @@ def test_export_rule_matches_the_module():
     import export_policy as ep
 
     assert ep.PERSON_VEL_RULE == {
-        "window_s": pv.WINDOW_S,
-        "min_dets": pv.MIN_DETS,
-        "min_span_s": pv.MIN_SPAN_S,
+        "method": "cv_kalman",
+        "measurement_std": pv.MEAS_STD,
+        "accel_std": pv.ACCEL_STD,
+        "initial_velocity_std": pv.INIT_VEL_STD,
         "max_age_s": pv.MAX_AGE_S,
-        "gate_m": pv.GATE_M,
-        "gate_speed_mps": pv.GATE_SPEED_MPS,
+        "reset_gap_s": pv.RESET_GAP_S,
+        "min_samples": pv.MIN_SAMPLES,
+        "min_duration_s": pv.MIN_DURATION_S,
+        "gate": pv.GATE,
     }
     assert ep.block_entries(SPEC_PV)["person_vel"]["names"] == list(ts.PERSON_VEL_NAMES)
     obs = ep.inference_obs(__import__("numpy").random.default_rng(0), 16, SPEC_PV)

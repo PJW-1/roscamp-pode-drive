@@ -1,38 +1,58 @@
-"""Person velocity from vision detections: the reference rule (plain Python, no torch).
+"""Person velocity from vision detections: the reference rule (numpy, no torch, no ROS).
 
-A future ROS node should use this module as-is (or port it line for line); the Isaac env uses the
-vectorized twin in person_velocity_torch.py, and test_person_velocity.py checks both give the same
-numbers. Rationale and the assumptions the real node must match: docs/rl_person_velocity_2026-12-21.md.
+Port of the real node's tracker, branch feat/agent-recovery-person-tracks at dad2eb5b7:
+pode/pode_vision/pode_vision/tracks.py (CVKalman, TrackParams, Tracker.snapshot "valid") and
+pode/pode_vision/pode_vision/track_node.py (which detections feed a track, "now", "alive"). An exact copy
+of tracks.py is kept as fixtures/real_tracks_dad2eb5b7.py; test_person_velocity.py checks this module
+against it. The Isaac env uses the vectorized twin person_velocity_torch.py (checked equal to this one).
 
-Input per vision frame that carries a TARGET of kind "person" (format doc 1-3):
-  stamp t (capture time, s), distance_m and bearing_rad in the robot base frame (left +), and the
-  robot pose (x, y, yaw) in a fixed frame (odom) at that capture time.
-Rule:
-  1. Detection point in the fixed frame: robot pose at t + (distance, bearing).
-  2. Association: the point joins the track if it lies within GATE_M + GATE_SPEED_MPS * (t - t_last)
-     of the track's newest point. Otherwise it replaces the track only if the track is stale
-     (t - t_last > MAX_AGE_S); a fresh track ignores it (a one-frame misclassified cart).
-  3. Window: points with stamp >= t_last - WINDOW_S.
-  4. Velocity: least-squares slope of x(t) and y(t) over the window.
-  5. Valid: at least MIN_DETS points, span (t_last - t_first) >= MIN_SPAN_S, and now - t_last <= MAX_AGE_S.
-  6. Output: velocity rotated into the robot heading now (forward, left); zero when not valid.
+Real rule, as ported here:
+  - Constant-velocity Kalman filter per track, state (x, y, vx, vy) in odom; measurement std 0.05 m,
+    accel std 0.15 m/s^2, initial velocity std 0.20 m/s; covariance update in Joseph form.
+  - A detection updates its track if its Mahalanobis distance^2 to the prediction is <= 9.21 (gate).
+  - A track not updated for more than 0.5 s (reset_gap) is dropped; the next detection starts a new one.
+  - valid = samples >= 5 and (last update - first) >= 0.3 s and 0 <= age <= 0.5 s (max_age), and the node
+    is "alive": the last detection message (even an empty one) arrived at most 0.5 s ago.
+  - age = now - stamp of the last update, with now = (scan stamp of the newest frame used) + (time since
+    that frame was received). So the transport latency of the newest frame is not in the age.
+  - Velocity = (vx, vy) of the filter state (estimate at the last update).
+Deliberate differences (the sim vision model holds one target per frame, format doc 1):
+  1. One track per robot, fed by frames whose target is classified "person". The real Tracker keeps a
+     track per object and kind (all lidar clusters within 1 m, +-31 deg) and starts a NEW track for a
+     detection outside every gate. Here a gate-rejected detection leaves the track unchanged
+     (CVKalman.update "REJECT") and is otherwise dropped. A track the real node would start for it could
+     only become valid after 5 samples; until then both give the same output for the held person.
+  2. Times are whole control steps (20 Hz) converted to seconds; comparisons on durations (reset gap,
+     min duration, age) use EPS_S so that 10 steps count as 0.5 s and 6 steps as 0.3 s.
+  3. With a constant latency per episode (the sim's), the real "now" equals (current step - latency);
+     the env passes that, and "alive" from the steps at which a non-missed frame arrived.
+Output cells (unchanged): velocity rotated into the robot heading now (forward, left), / 0.2 m/s,
+clamped, zeros when not valid (task_spec.person_vel_block).
 """
 
 from __future__ import annotations
 
 import math
 
-WINDOW_S = 1.0
-MIN_DETS = 4
-MIN_SPAN_S = 0.4
-MAX_AGE_S = 0.5  # same as the vision block (task_spec.VISION_MAX_AGE_S)
-GATE_M = 0.15
-GATE_SPEED_MPS = 0.3
-EPS_S = 1e-6  # time comparisons (the env uses whole control steps)
+import numpy as np
+
+SOURCE = "feat/agent-recovery-person-tracks dad2eb5b7 pode/pode_vision/pode_vision/tracks.py"
+MEAS_STD = 0.05
+ACCEL_STD = 0.15
+INIT_VEL_STD = 0.20
+MAX_AGE_S = 0.5
+RESET_GAP_S = 0.5
+MIN_SAMPLES = 5
+MIN_DURATION_S = 0.3
+GATE = 9.21
+EPS_S = 1e-6  # step-quantized durations (difference 2 above)
+
+H = np.array([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]])
+R = np.eye(2) * MEAS_STD**2
 
 
 def detection_point(rx: float, ry: float, ryaw: float, dist: float, bearing: float) -> tuple[float, float]:
-    """Point at (dist, bearing) from a robot at (rx, ry, ryaw), in the robot's fixed frame."""
+    """Point at (dist, bearing) from a robot at (rx, ry, ryaw), in the robot's fixed (odom) frame."""
     a = ryaw + bearing
     return rx + dist * math.cos(a), ry + dist * math.sin(a)
 
@@ -44,47 +64,71 @@ def to_heading(vx: float, vy: float, yaw: float) -> tuple[float, float]:
 
 
 class PersonVelocityTracker:
-    """One tracked person per robot."""
+    """One person track per robot (CVKalman of the real node)."""
 
     def __init__(self) -> None:
-        self.pts: list[tuple[float, float, float]] = []  # (t, x, y), oldest first
+        self.reset()
 
     def reset(self) -> None:
-        self.pts = []
+        self.x = self.P = self.stamp = self.start = None
+        self.samples = 0
 
-    def add(self, t: float, x: float, y: float) -> None:
-        """A person detection captured at t, at (x, y) in the fixed frame."""
-        if self.pts:
-            t0, x0, y0 = self.pts[-1]
-            near = math.hypot(x - x0, y - y0) <= GATE_M + GATE_SPEED_MPS * (t - t0)
-            if not near:
-                if t - t0 <= MAX_AGE_S + EPS_S:
-                    return  # fresh track: ignore the outlier
-                self.pts = []
-        self.pts.append((t, x, y))
-        self.pts = [p for p in self.pts if p[0] >= t - WINDOW_S - EPS_S]
+    def _init(self, z, t) -> None:
+        self.x = np.array([z[0], z[1], 0.0, 0.0])
+        self.P = np.diag([MEAS_STD**2] * 2 + [INIT_VEL_STD**2] * 2)
+        self.stamp = self.start = t
+        self.samples = 1
 
-    def velocity(self, now: float) -> tuple[float, float, bool]:
-        """(vx, vy, valid) in the fixed frame; (0, 0, False) when not valid."""
-        pts = self.pts
-        if (
-            len(pts) < MIN_DETS
-            or pts[-1][0] - pts[0][0] < MIN_SPAN_S - EPS_S
-            or now - pts[-1][0] > MAX_AGE_S + EPS_S
-        ):
+    def add(self, t: float, x: float, y: float) -> str:
+        """A person detection captured (scanned) at t, at (x, y) in odom. Returns the real status word."""
+        if self.x is None:
+            self._init((x, y), t)
+            return "INIT"
+        dt = t - self.stamp
+        if dt <= 0:
+            return "OLD"
+        if dt > RESET_GAP_S + EPS_S:
+            self._init((x, y), t)
+            return "RESET"
+        F = np.eye(4)
+        F[0, 2] = F[1, 3] = dt
+        G = np.array([[dt * dt / 2, 0.0], [0.0, dt * dt / 2], [dt, 0.0], [0.0, dt]])
+        Q = ACCEL_STD**2 * (G @ G.T)
+        xp = F @ self.x
+        Pp = F @ self.P @ F.T + Q
+        r = np.array([x, y]) - H @ xp
+        S = H @ Pp @ H.T + R
+        d2 = float(r @ np.linalg.solve(S, r))
+        if d2 > GATE:
+            return "REJECT"
+        K = np.linalg.solve(S, H @ Pp).T
+        self.x = xp + K @ r
+        A = np.eye(4) - K @ H
+        P = A @ Pp @ A.T + K @ R @ K.T
+        self.P = (P + P.T) / 2
+        self.stamp = t
+        self.samples += 1
+        return "UPDATE"
+
+    def valid(self, now: float, alive: bool = True) -> bool:
+        if self.x is None or not alive:
+            return False
+        age = now - self.stamp
+        return (
+            self.samples >= MIN_SAMPLES
+            and self.stamp - self.start >= MIN_DURATION_S - EPS_S
+            and -EPS_S <= age <= MAX_AGE_S + EPS_S
+        )
+
+    def velocity(self, now: float, alive: bool = True) -> tuple[float, float, bool]:
+        """(vx, vy, valid) in odom; (0, 0, False) when not valid."""
+        if not self.valid(now, alive):
             return 0.0, 0.0, False
-        n = len(pts)
-        tm = sum(p[0] for p in pts) / n
-        xm = sum(p[1] for p in pts) / n
-        ym = sum(p[2] for p in pts) / n
-        stt = sum((p[0] - tm) ** 2 for p in pts)
-        vx = sum((p[0] - tm) * (p[1] - xm) for p in pts) / stt
-        vy = sum((p[0] - tm) * (p[2] - ym) for p in pts) / stt
-        return vx, vy, True
+        return float(self.x[2]), float(self.x[3]), True
 
-    def heading_velocity(self, now: float, yaw: float) -> tuple[float, float, bool]:
+    def heading_velocity(self, now: float, yaw: float, alive: bool = True) -> tuple[float, float, bool]:
         """(forward, left, valid) m/s in the robot heading yaw now."""
-        vx, vy, ok = self.velocity(now)
+        vx, vy, ok = self.velocity(now, alive)
         if not ok:
             return 0.0, 0.0, False
         f, l_ = to_heading(vx, vy, yaw)

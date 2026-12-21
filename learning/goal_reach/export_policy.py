@@ -74,14 +74,18 @@ def block_entries(spec) -> dict:
     return out
 
 
-# 사람 속도 규칙의 값 (store_arena/person_velocity.py 와 같아야 함: test_export_policy 가 확인)
+# 사람 속도 규칙의 값 (store_arena/person_velocity.py = 실물 추적 노드 tracks.py dad2eb5b7 의 TrackParams 와
+# 같아야 함: test_person_velocity 가 확인)
 PERSON_VEL_RULE = {
-    "window_s": 1.0,
-    "min_dets": 4,
-    "min_span_s": 0.4,
+    "method": "cv_kalman",
+    "measurement_std": 0.05,
+    "accel_std": 0.15,
+    "initial_velocity_std": 0.20,
     "max_age_s": 0.5,
-    "gate_m": 0.15,
-    "gate_speed_mps": 0.3,
+    "reset_gap_s": 0.5,
+    "min_samples": 5,
+    "min_duration_s": 0.3,
+    "gate": 9.21,
 }
 
 
