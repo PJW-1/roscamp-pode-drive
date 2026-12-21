@@ -103,7 +103,7 @@ def test_real_only_entries_are_skipped_unless_asked(contract):
     assert compare(contract, obs) == []
     names = {p.name for p in compare(contract, obs, include_real_only=True)}
     real_only = {f"/pode{i}/{action}" for i in (1, 2, 3)
-                 for action in ("navigate_to_pose", "follow_path", "check_clear")}
+                 for action in ("navigate_to_pose", "follow_path", "check_clear", "request_nomotion_update")}
     assert real_only <= names
     assert {"/bridge/hello", "/system/mode", "/pode1/set_mode", "/fleet/set_lock"} <= names
     not_in_fake = {e.name for e in contract.expanded()
