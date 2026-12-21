@@ -184,6 +184,16 @@ def map_to_odom(msg) -> tuple[float, float, float] | None:
     return None
 
 
+def stamp_s(header) -> float:
+    return header.stamp.sec + header.stamp.nanosec * 1e-9
+
+
+def odom_stamp(msg) -> float | None:
+    """TFMessage에서 odom -> 몸의 시각 = 로봇 시계로 지금. 없으면 None. map -> odom은 AMCL이 앞선 시각(transform_tolerance)으로
+    내므로 시계로 쓰지 않는다."""
+    return max((stamp_s(t.header) for t in msg.transforms if t.header.frame_id.lstrip("/") == "odom"), default=None)
+
+
 def robot_report_id(msg) -> str:
     return msg.robot_id
 

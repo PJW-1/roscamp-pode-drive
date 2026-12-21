@@ -314,6 +314,8 @@ class FleetManagerNode(Node):
         self._check_clear = {}
         self._relocalize = {}
         self._map_odom = {}  # agent_recovery: 로봇 -> (받은 시각, map -> odom)
+        self._odom_clock = {}  # 로봇 -> (받은 시각, 그때의 로봇 시계 = odom -> 몸의 시각)
+        self._near_map = {}  # 로봇 -> (마지막 local costmap, 그것을 놓은 map -> odom)
         for robot in robots:
             self.create_subscription(
                 RobotState, name("robot_state", pode=robot),
@@ -510,21 +512,35 @@ class FleetManagerNode(Node):
         self.core.on_costmap(robot, *grid)
 
     def _on_agent_tf(self, robot, msg: TFMessage) -> None:
-        # 로봇의 tf는 초당 수십 번 온다. map -> odom만 적어 두고 코어 그룹으로 넘기지 않는다
-        tf = adapters.map_to_odom(msg)
-        if tf is not None:
-            self._map_odom[robot] = (time.monotonic(), tf)
+        # 로봇의 tf는 초당 수십 번 온다. map -> odom과 로봇 시계만 적어 두고 코어 그룹으로 넘기지 않는다
+        now, stamp, tf = time.monotonic(), adapters.odom_stamp(msg), adapters.map_to_odom(msg)
+        if stamp is not None:
+            self._odom_clock[robot] = (now, stamp)
+        if tf is None:
+            return
+        self._map_odom[robot] = (now, tf)
+        grid, placed = self._near_map.get(robot, (None, tf))
+        turn = abs(math.remainder(tf[2] - placed[2], math.tau))
+        if grid is not None and (math.dist(tf[:2], placed[:2]) > 0.002 or turn > 0.005):
+            # 위치가 고쳐졌다: 마지막 지도도 새 자리에 다시 놓는다(로봇 자세만 옮겨 가면 둘레가 그만큼 어긋난다)
+            self._near_map[robot] = (grid, tf)
+            self._post(self._on_local_costmap, robot, grid)
 
     def _on_local_costmap(self, robot, msg) -> None:
-        at, tf = self._map_odom.get(robot, (-math.inf, None))
-        if tf is None or time.monotonic() - at > self.core.params.agent_map_age_s:
-            return  # map에서 어디인지 모르는 지도는 넘기지 않는다: 관제는 마지막 것이 오래되면 "모름"으로 본다
+        # 나이는 지도 · map -> odom · 로봇 시계 가운데 가장 오래된 것으로 센다. 지도는 도착한 때가 아니라 찍힌 시각을
+        # 로봇 시계(odom -> 몸의 시각)와 견준다: PC와 로봇의 시계가 어긋나도 되고, 늦게 온 지도가 새것이 되지 않는다
+        now, (at, tf) = time.monotonic(), self._map_odom.get(robot, (-math.inf, None))
+        heard, stamp = self._odom_clock.get(robot, (-math.inf, math.inf))
+        age = max(now - at, now - heard, stamp + now - heard - adapters.stamp_s(msg.header))
+        if age > self.core.params.agent_map_age_s:
+            return  # 언제 · 어디 것인지 모르는 지도는 넘기지 않는다: 관제는 마지막 것이 오래되면 "모름"으로 본다
         try:
             grid = adapters.costmap_runs(msg, frame="odom")
         except ValueError as exc:
             self.get_logger().warning(f"local costmap of {robot} dropped: {exc}")
             return
-        self.core.on_local_costmap(robot, *grid, tf)
+        self._near_map[robot] = (msg, tf)
+        self.core.on_local_costmap(robot, *grid, tf, age)
 
     def _on_robot_state(self, robot, msg: RobotState) -> None:
         # 첫 위치: 켜진 뒤 LOCALIZING이 아닌 첫 보고. 침묵 · 도달 검사 전에 본다 (F-18).

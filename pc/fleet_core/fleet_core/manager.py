@@ -197,10 +197,10 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         self._pump()
 
     # ---- agent_recovery(기본 끔): 운반 로봇의 local costmap 치명 칸(odom 틀)과 그때의 map -> odom (x, y, yaw) ----
-    def on_local_costmap(self, robot, res, ox, oy, width, height, runs, tf) -> None:
+    def on_local_costmap(self, robot, res, ox, oy, width, height, runs, tf, age) -> None:
         if not self.params.agent_recovery:
             return
-        self._input("on_local_costmap", robot, res, ox, oy, width, height, runs, tf)
+        self._input("on_local_costmap", robot, res, ox, oy, width, height, runs, tf, age)
         if self._robot_refused("local costmap", robot):
             return
         agent_local_map = getattr(self.traffic, "agent_local_map", None)
@@ -209,12 +209,14 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         from fleet_core.traffic.zone.clean_avoid import LethalMap
         lmap, problem = None, ""
         try:
-            lmap = LethalMap.from_runs(res, ox, oy, width, height, runs, self._time)
+            lmap = LethalMap.from_runs(res, ox, oy, width, height, runs, self._time - age)  # 받을 때 이미 age초 된 것
             tf = tuple(float(v) for v in tf)
             if lmap.res <= 0 or lmap.width <= 0 or lmap.height <= 0:
                 problem = "bad grid size"
             elif len(tf) != 3 or not all(math.isfinite(v) for v in (*tf, lmap.res, lmap.ox, lmap.oy)):
                 problem = "map -> odom or the origin is not finite"
+            elif not 0.0 <= age < math.inf:
+                problem = f"bad age {age}"
         except (TypeError, ValueError) as error:
             problem = str(error) or "bad local costmap"
         if not self._topic_rejected(("local_costmap", text(robot)), problem, "local costmap dropped", robot):

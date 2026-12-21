@@ -62,7 +62,7 @@ def _signed_gap(points: np.ndarray, shape: np.ndarray) -> np.ndarray:
 @dataclass(frozen=True)
 class LocalMap:
     """로봇 하나의 local costmap 치명 칸과, 받을 때의 map -> odom(map에서 본 odom 자세)."""
-    lmap: object  # LethalMap, odom 틀. at은 받은 시각
+    lmap: object  # LethalMap, odom 틀. at은 받은 시각에서 그때 이미 지난 나이를 뺀 것
     tf: tuple  # (x, y, yaw)
 
 

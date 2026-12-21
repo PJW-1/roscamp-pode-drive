@@ -252,14 +252,16 @@ def test_the_local_costmap_is_recorded_and_reaches_the_agent():
     lines, now = [], [5.0]
     fm = manager(True, now)
     fm.record_to(lines.append)
-    fm.on_local_costmap("pode1", *GRID, (0.5, 0.2, 0.1))
+    fm.on_local_costmap("pode1", *GRID, (0.5, 0.2, 0.1), 0.4)
     rec = json.loads(lines[-1])
-    assert rec["in"] == "on_local_costmap" and rec["args"][0] == "pode1" and rec["args"][-1] == [0.5, 0.2, 0.1]
+    assert rec["in"] == "on_local_costmap" and rec["args"][0] == "pode1" and rec["args"][-2:] == [[0.5, 0.2, 0.1], 0.4]
     local = fm.traffic._agent_book().local["pode1"]
-    assert local.lmap.at == 5.0 and len(local.lmap.cells) == 4 and local.tf == (0.5, 0.2, 0.1)
-    for bad in ((GRID, (math.nan, 0.0, 0.0)), (GRID, (0.0, 0.0)), ((0.0, *GRID[1:]), (0.0, 0.0, 0.0))):
-        fm.on_local_costmap("pode2", *bad[0], bad[1])
-    fm.on_local_costmap("nobody", *GRID, (0.0, 0.0, 0.0))
+    assert local.lmap.at == pytest.approx(4.6) and len(local.lmap.cells) == 4 and local.tf == (0.5, 0.2, 0.1)
+    here = (0.0, 0.0, 0.0)
+    for bad in ((*GRID, (math.nan, 0.0, 0.0), 0.0), (*GRID, (0.0, 0.0), 0.0), (0.0, *GRID[1:], here, 0.0),
+                (*GRID, here, math.nan), (*GRID, here, -0.1)):
+        fm.on_local_costmap("pode2", *bad)
+    fm.on_local_costmap("nobody", *GRID, here, 0.0)
     assert set(fm.traffic._agent_book().local) == {"pode1"}
     fm.traffic.close_agent()
 
@@ -269,7 +271,7 @@ def test_with_the_agent_off_the_local_costmap_is_not_taken():
     fm = manager(False, now)
     fm.record_to(lines.append)
     before = len(lines)
-    fm.on_local_costmap("pode1", *GRID, (0.0, 0.0, 0.0))
+    fm.on_local_costmap("pode1", *GRID, (0.0, 0.0, 0.0), 0.0)
     assert len(lines) == before and "_agent_bk" not in fm.traffic.__dict__
 
 

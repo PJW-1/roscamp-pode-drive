@@ -81,7 +81,8 @@ class TrackNode(Node):
         self.newest = None          # 쓴 프레임 가운데 가장 늦은 스캔 시각(s, 로봇 시계)
         self.newest_at = None       # 그 프레임을 받은 때(이 노드의 ROS 시계, Gazebo면 시뮬 시각)
         self.newest_lag = 0.0       # 그 프레임이 스캔에서 받기까지 늦은 시간(s, 받은 때 - 스캔 시각, 0 아래는 0)
-        self.newest_off = False     # 마지막에 온 프레임이 -0.05 ~ latency_max_s 밖이라 버렸나(그러면 snapshot valid false)
+        self.off_at = None          # 창(-0.05 ~ latency_max_s) 밖이라 버린 프레임을 마지막으로 받은 때
+        self.newest_off = False     # 마지막에 온 프레임이 그렇게 버린 것인가(그러면 snapshot valid false)
         self.received = None        # 마지막 검출 메시지를 받은 때(이 노드의 ROS 시계)
         self.lost = False           # 마지막 메시지가 camera_lost · scan_lost였나
         self.counts = {"frames": 0, "no_tf": 0, "old": 0, "clock_off": 0}
@@ -114,7 +115,7 @@ class TrackNode(Node):
             # 정상 프레임을 묵은 것으로 만들지 않게), 정상 프레임이 다시 올 때까지 valid false로 낸다
             if not -0.05 <= lag <= self.latency_max_s:
                 self.counts["clock_off"] += 1
-                self.newest_off = True
+                self.newest_off, self.off_at = True, self.received
                 continue
             self.pending.append(((sec, nsec), frame, items, self.received, max(lag, 0.0)))
         self.pending.sort(key=lambda f: f[0])
@@ -139,7 +140,9 @@ class TrackNode(Node):
             items = [(kind, *self._moved(pose, x, y)) for kind, x, y in items]
             self.pending.pop(0)
             self.tracker.update(stamp, items)
-            self.newest, self.newest_at, self.newest_lag, self.newest_off = stamp, at, lag, False
+            self.newest, self.newest_at, self.newest_lag = stamp, at, lag
+            if self.off_at is None or at >= self.off_at:   # TF를 기다리던 앞 프레임은 뒤에 온 나쁜 프레임을 덮지 않는다
+                self.newest_off = False
             self.counts["frames"] += 1
 
     @staticmethod

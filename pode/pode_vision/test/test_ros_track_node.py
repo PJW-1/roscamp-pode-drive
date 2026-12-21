@@ -219,6 +219,20 @@ def test_a_frame_from_the_future_does_not_drop_the_good_ones_after_it(node):
     assert node.counts["old"] == 0 and node.counts["clock_off"] == 1
 
 
+def test_a_waiting_frame_does_not_make_a_later_bad_one_valid_again(node):
+    """제때 온 프레임이 TF를 기다리는 사이 창 밖 프레임이 왔다. 기다리던 것을 넣어도 마지막에 온 것은 나쁜 프레임이다."""
+    t0 = now_s(node) - 0.2
+    node.tf.set_transform(transform("map", "odom", t0, 0.0, 0.0), "t")
+    for k in range(8):
+        node.on_detections(detections(t0 + 0.01 * k, t0 + 0.01 * k, [("person", 1.0, 0.0)]))
+    node.on_detections(detections(t0 + 100.0, t0 + 100.0, [("person", 1.0, 0.0)]))
+    for t in (t0 - 1.0, t0 + 1.0):   # 이제 TF가 온다
+        node.tf.set_transform(transform("odom", "base_footprint", t, 0.0, 0.0), "t")
+    assert not node.snapshot()["valid"] and node.counts["frames"] == 8
+    node.on_detections(detections(t0 + 0.1, t0 + 0.1, [("person", 1.0, 0.0)]))
+    assert node.snapshot()["valid"]
+
+
 def test_empty_message_with_a_later_image_time_does_not_drop_the_next_scan(node):
     t = now_s(node) - 0.5
     node.tf.set_transform(transform("odom", "base_footprint", t - 1.0, 0.0, 0.0), "t")
