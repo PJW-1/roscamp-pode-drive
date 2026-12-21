@@ -51,6 +51,31 @@ class Scene:
             return False
         return not (self.lmap is not None and self.lmap.inside(p) and self.lmap.near(p, reach))
 
+    # ---- 몸 가장자리에서 가장 가까운 막힌 것까지(look까지만 잰다. 겹치면 음수) ----
+    def gap(self, p, look: float = 0.3) -> float:
+        x0, y0, x1, y1 = self.bounds
+        d = min(p[0] - x0, x1 - p[0], p[1] - y0, y1 - p[1])
+        for shelf in self.site.shelves:
+            d = min(d, _rect_gap(p, shelf))
+        for x, y, r in self.discs:
+            d = min(d, math.dist(p, (x, y)) - r)
+        if self.lmap is not None and self.lmap.inside(p):
+            for c in self.lmap.near(p, self.body_m + look):
+                d = min(d, math.dist(c, p) - self.lmap.res / 2)
+        return min(d - self.body_m, look)
+
+    # ---- a에서 b까지 곧게 갈 때 몸 전체가 지나는 자리 ----
+    def sweep_ok(self, a, b, margin: float = MARGIN_M, step: float = 0.01, tol: float = 0.005) -> bool:
+        """지나는 자리마다 몸 둘레 여유가 margin 이상이어야 한다. 이미 그보다 가까이 선 채 시작하면
+        시작 여유보다 더 가까워지지만 않으면 된다(진열대와 나란히 물러나기)."""
+        need = min(self.gap(a), margin) - tol
+        n = max(1, int(math.ceil(math.dist(a, b) / step)))
+        for k in range(1, n + 1):
+            q = (a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)
+            if self.gap(q) < need:
+                return False
+        return True
+
     # ---- 자세에서 한 방향으로 몸 가장자리부터 처음 막힌 곳까지 ----
     def ray(self, x: float, y: float, angle: float) -> float:
         ux, uy = math.cos(angle), math.sin(angle)
@@ -78,8 +103,8 @@ def free_points(scene: Scene, pose, reaches=(0.25, 0.45), keep=4) -> list:
             p = (round(x + reach * math.cos(a), 3), round(y + reach * math.sin(a), 3))
             if not scene.fits(p) or in_keepout(scene.site, *p):
                 continue
-            if scene.ray(x, y, a) + scene.body_m < reach:
-                continue  # 가는 길에 막힌 것이 있다
+            if scene.ray(x, y, a) + scene.body_m < reach or not scene.sweep_ok((x, y), p):
+                continue  # 가는 길에 막힌 것이 있다(가운데 줄 또는 몸이 지나는 자리)
             out.append({"x": p[0], "y": p[1], "dir": name, "dist_m": reach})
     return out[:keep] if keep else out
 

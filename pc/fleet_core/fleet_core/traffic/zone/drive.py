@@ -24,8 +24,8 @@ from .routes import move_command, next_edge, retreat_command, segment_end
 class Drive:
     def step(self, robot) -> None:
         m = self._robots.get(robot)
-        if m is None or not m.available:
-            return
+        if m is None or not m.available or self._agent_quiet(m):
+            return  # _agent_quiet: agent_recovery가 맡아 판단 · 행동 중(끄면 늘 False)
         if self._localizing(m):
             self._wait_localizing(m)
             return

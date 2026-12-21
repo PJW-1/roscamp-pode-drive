@@ -22,6 +22,8 @@ from .routes import Route
 # ---- goal 중 움직임이 없으면 멈춤 처리 ----
 class Watch:
     def _watch_stall(self, m, now: float) -> None:
+        if self._agent_holds(m):
+            return  # agent_recovery가 맡은 로봇(끄면 늘 False)
         p = self.params
         waiting = m.move_order is not None and m.move_order.waiting
         # 청소 로봇 집 칸 도킹은 goal 종류가 CLEAN이고 mode가 DOCK이다
@@ -50,7 +52,7 @@ class Watch:
             self._arrived_anyway(m, STALLED, end, goal)
             m.retry_at = now + p.arrival_settle_s
         else:
-            self._goal_failed(m, STALLED)
+            self._goal_failed(m, STALLED, agent_may_take=True)
 
     # ---- 잡은 구역 밖 로봇 경고와 그 자리 구역 잡기 ----
     def _watch_outside(self, m) -> None:

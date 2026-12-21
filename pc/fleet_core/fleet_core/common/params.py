@@ -335,7 +335,7 @@ class FleetParams:
     agent_effort: str = "low"
     agent_fake: bool = False  # 켜면 키가 있어도 가짜 응답(시험). 키가 없으면 늘 가짜
     agent_sync: bool = False  # 머리 없는 세계 전용: 판단을 틱 안에서 끝내고 걸린 벽시계 시간만큼 세계 시간 뒤 따른다
-    agent_memory_path: str = ""  # 기억 JSONL. 빈 글이면 판 안에서만 기억한다
+    agent_memory_path: str = "~/.ros/fleet_agent_memory.jsonl"  # 기억 JSONL(판을 넘어 모은다). 빈 글이면 판 안에서만
     agent_run_id: str = ""  # 기억에 적는 판 이름. 빈 글이면 띄운 시각
     agent_env_dir: str = ""  # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
     agent_rl_policy: str = ""  # RL 탈출 정책. 자리만 있다(빈 글이면 "쓸 수 없음")

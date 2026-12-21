@@ -285,6 +285,8 @@ def _check_back(f: Frame, d: float) -> ActionResult | None:
     room = clearance(f.scene, f.pose)["back"]
     if room < d + BACK_MARGIN_M:
         return ActionResult(REJECTED, f"only {room:.2f} m is free behind")
+    if not f.scene.sweep_ok(f.xy, back_point(f.pose, d)):
+        return ActionResult(REJECTED, f"the body would touch something beside the way back within {d:.2f} m")
     if not inside_held(f.site, f.held, f.xy, back_point(f.pose, d)):
         return ActionResult(REJECTED, f"backing {d:.2f} m leaves the zones it holds {list(f.held)}")
     return None
@@ -314,6 +316,8 @@ def _check_move(f: Frame, x: float, y: float) -> ActionResult | None:
         heading = math.atan2(y - f.pose[1], x - f.pose[0])
         if f.scene.ray(f.pose[0], f.pose[1], heading) + 0.005 < gap - f.scene.body_m:
             return ActionResult(REJECTED, "something blocks the straight line to that point")
+        if not f.scene.sweep_ok(f.xy, (x, y)):
+            return ActionResult(REJECTED, "the body would touch something beside the straight line")
     return None
 
 

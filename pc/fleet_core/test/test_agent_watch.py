@@ -12,7 +12,7 @@ from fleet_core.agent_recovery.geometry import Scene, clearance
 from fleet_core.agent_recovery.memory import SOLVED, Memory, Record, situation_of
 from fleet_core.agent_recovery.runner import Runner
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, people_near, snapshot
-from fleet_core.common.commands import RelocalizeCmd, RetreatCmd
+from fleet_core.common.commands import CancelCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
 from test_zone_block_marks import Seeing, from_work_to_outbound
@@ -60,7 +60,7 @@ def start(params=None, world_type=Facing):
 
 
 def on(**kw):
-    base = dict(agent_recovery=True, agent_sync=True, agent_run_id="t1")
+    base = dict(agent_recovery=True, agent_sync=True, agent_run_id="t1", agent_memory_path="")
     base.update(kw)
     return replace(load_params(), **base)
 
@@ -68,8 +68,8 @@ def on(**kw):
 class Scripted:
     """판단마다 정해 둔 도구를 차례로 부른다. 도구 이름 None이면 아무것도 고르지 않는다."""
 
-    def __init__(self, dispatch, plan):
-        self.dispatch, self.plan, self.asked = dispatch, list(plan), []
+    def __init__(self, dispatch, plan, latency=0.5):
+        self.dispatch, self.plan, self.asked, self.latency = dispatch, list(plan), [], latency
 
     def decide(self, snapshot):
         self.asked.append(snapshot)
@@ -89,16 +89,24 @@ class Scripted:
             result = self.dispatch.detour(robot)
         elif tool == "never":
             return C.Decision(C.FROM_FAKE, handoff=C.TIMEOUT, calls=1, latency_s=5.0)
+        elif tool == "late":  # 시한을 넘겨 온 후진
+            result = self.dispatch.back_up(robot, 0.06)
+            return C.Decision(C.FROM_FAKE, C.Action(C.BACK_UP, {"distance_m": 0.06}), result, calls=1,
+                              latency_s=7.0)
+        elif tool == "error_after":  # 도구는 받았지만 판단이 오류로 끝남
+            result = self.dispatch.wait(robot, 2.0)
+            return C.Decision(C.FROM_FAKE, C.Action(C.WAIT, {"seconds": 2.0}), result, handoff=C.ERROR,
+                              calls=1, latency_s=0.5, note="model down")
         action = C.Action(tool, args) if result is not None and result.ok else None
-        return C.Decision(C.FROM_FAKE, action, result, calls=1, latency_s=0.5)
+        return C.Decision(C.FROM_FAKE, action, result, calls=1, latency_s=self.latency)
 
 
-def give(world, plan):
+def give(world, plan, latency=0.5):
     """world의 관제에 가짜 advisor를 넣고 돌려준다."""
     made = {}
 
     def factory(dispatch):
-        made["a"] = Scripted(dispatch, plan)
+        made["a"] = Scripted(dispatch, plan, latency)
         return made["a"]
     book = world.traffic._agent_book()
     book.runner = Runner(factory, sync=True)
@@ -468,3 +476,163 @@ def test_the_robot_view_of_people_reaches_the_advisor():
     assert world.run_until(lambda: advisor.asked, 120.0)
     near = [p for p in advisor.asked[0]["people"] if p["kind"] == "person"]
     assert near and near[0]["valid"] and not near[0]["moving"] and near[0]["in_way_now"]
+
+
+# ---- Codex 검토(12-21) 지적을 고친 것 ----
+
+def test_taking_a_robot_stops_its_running_goal():
+    world, _ = start(on())
+    give(world, [(C.WAIT, {"seconds": 2.0})], latency=2.0)
+    world.obstacles.append(EXPRESS_BOX)
+    m = world.traffic._robots["pode1"]
+    cancels = []
+    assert world.run_until(lambda: (cancels.append(len(world.sent(CancelCmd, "pode1"))) or True)
+                           and "AGENT_TRIGGER" in codes(world), 120.0)
+    assert m.goal is None  # 판단하는 동안 원래 goal이 로봇을 움직이지 않는다
+    assert len(world.sent(CancelCmd, "pode1")) > cancels[-2]
+
+
+def test_a_robot_that_moved_while_deciding_is_not_sent_the_stale_action():
+    world, _ = start(on())
+    give(world, [(C.BACK_UP, {"distance_m": 0.06})], latency=1.0)
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 120.0)
+    backs = len(world.sent(RetreatCmd, "pode1"))
+    bot = world.bots["pode1"]
+    bot.x -= 0.10  # 판단하는 사이 밀려 움직였다
+    world.report()
+    assert world.run_until(lambda: "AGENT_RETRY" in codes(world) or "AGENT_HANDOFF" in codes(world), 5.0)
+    assert len(world.sent(RetreatCmd, "pode1")) == backs
+    detail = next(e.detail for e in world.events if e.code in ("AGENT_RETRY", "AGENT_HANDOFF"))
+    assert "moved while deciding" in detail
+
+
+def test_a_goal_failure_while_checking_is_counted_by_the_rules_on_handoff():
+    world, _ = start(on())
+    give(world, [(C.WAIT, {"seconds": 1.0})])
+    world.obstacles.append(EXPRESS_BOX)
+    traffic = world.traffic
+    m = traffic._robots["pode1"]
+    assert world.run_until(lambda: (traffic._agent_book().eps.get("pode1") is not None
+                                    and traffic._agent_book().eps["pode1"].phase == "verifying"
+                                    and m.goal is not None), 120.0)
+    assert m.attempts == 0
+    traffic._move_failed(m, "NAV_ABORTED")
+    world.step()
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 20.0)
+    assert m.attempts == 1 and "GOAL_RETRY" in codes(world)
+
+
+def test_losing_the_robot_while_asking_hands_the_taken_failure_back():
+    world = Seeing(starts={"pode1": "W", "pode2": "P-2", "pode3": "P-3"}, params=on())
+    give(world, [(C.WAIT, {"seconds": 2.0})], latency=4.0)
+    world.report()
+    traffic = world.traffic
+    m = traffic._robots["pode1"]
+    assert world.call("OUTBOUND", "pode1")
+    assert world.run_until(lambda: m.goal is not None, 10.0)
+    traffic.on_move_result("pode1", m.goal.id, False, "NAV_ABORTED")
+    world.step()
+    assert "AGENT_TRIGGER" in codes(world) and m.attempts == 0
+    m.health.fault = "TEST_FAULT"
+    world.step()
+    assert "AGENT_HANDOFF" in codes(world)
+    assert m.attempts == 1  # 가로챈 실패를 룰이 센다
+
+
+def test_losing_the_robot_while_acting_cancels_the_agent_goal():
+    world, _ = start(on())
+    give(world, [(C.BACK_UP, {"distance_m": 0.06})])
+    world.obstacles.append(EXPRESS_BOX)
+    traffic = world.traffic
+    m = traffic._robots["pode1"]
+    assert world.run_until(lambda: m.goal is not None and m.goal.kind == "agent", 120.0)
+    cancels = len(world.sent(CancelCmd, "pode1"))
+    m.health.fault = "TEST_FAULT"
+    world.step()
+    assert m.goal is None or m.goal.kind != "agent"
+    assert len(world.sent(CancelCmd, "pode1")) == cancels + 1
+
+
+def test_an_answer_after_the_time_limit_is_not_acted_on():
+    world, _ = start(on())
+    give(world, [("late", {})])
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 120.0)
+    backs = len(world.sent(RetreatCmd, "pode1"))
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 10.0)
+    detail = next(e.detail for e in world.events if e.code == "AGENT_HANDOFF")
+    assert detail.startswith(C.TIMEOUT)
+    world.run(3.0)
+    assert len(world.sent(RetreatCmd, "pode1")) == backs
+
+
+def test_a_decision_that_ended_in_an_error_hands_off_even_with_an_accepted_tool():
+    world, _ = start(on())
+    give(world, [("error_after", {})])
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+    detail = next(e.detail for e in world.events if e.code == "AGENT_HANDOFF")
+    assert detail.startswith(C.ERROR)
+    assert "AGENT_ACT" not in codes(world)
+
+
+def test_memory_is_kept_in_a_file_by_default(tmp_path, monkeypatch):
+    assert load_params().agent_memory_path  # 기본은 파일(판을 넘어 모은다)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    mem = Memory("~/agent_memory.jsonl")
+    mem.add(Record("r1", "p", "k", "wait:2", SOLVED, C.FROM_LLM, 1.0))
+    assert (tmp_path / "agent_memory.jsonl").exists()
+
+
+def test_after_a_remembered_method_fails_the_next_choice_comes_from_the_advisor():
+    world, _ = start(on())
+    advisor = give(world, [(C.WAIT, {"seconds": 2.0})] * 4)
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 120.0)
+    traffic = world.traffic
+    book = traffic._agent_book()
+    situation = book.eps["pode1"].situation
+    for run in ("r1", "r2"):
+        book.memory.add(Record(run, "pode1", situation, "back_up:0.06", SOLVED, C.FROM_LLM, 1.0))
+        book.memory.add(Record(run, "pode1", situation, "wait:3", SOLVED, C.FROM_LLM, 1.0))
+    m = traffic._robots["pode1"]
+    traffic._agent_failed_try(m, book.eps["pode1"], world.now, "test")
+    world.step()
+    assert [e.detail for e in world.events if e.code == "AGENT_DECISION"][-1].startswith("memory")
+    asked = len(advisor.asked)
+    ep = book.eps["pode1"]
+    traffic._agent_failed_try(m, ep, world.now, "remembered method did not solve it")
+    world.step()
+    assert len(advisor.asked) == asked + 1  # 기억이 실패하면 다른 기억 대신 다시 묻는다
+
+
+def test_a_normal_wait_at_the_end_of_checking_is_not_remembered_as_solved():
+    world, _ = start(on())
+    give(world, [(C.WAIT, {"seconds": 1.0})])
+    world.obstacles.append(EXPRESS_BOX)
+    traffic = world.traffic
+    book = traffic._agent_book()
+    assert world.run_until(lambda: (book.eps.get("pode1") is not None
+                                    and book.eps["pode1"].phase == "verifying"), 120.0)
+    traffic._agent_normal = lambda m, now: True  # 확인하는 동안 교통 대기처럼 정상으로 서 있다
+    assert world.run_until(lambda: "pode1" not in book.eps, 30.0)
+    assert "AGENT_SOLVED" not in codes(world) and "AGENT_RELEASED" in codes(world)
+    assert not [r for r in book.memory.records if r.outcome == SOLVED]
+
+
+def test_backing_up_checks_the_whole_body_not_only_the_centre_line():
+    pose = (1.0, 0.3, 0.0)
+    f = frame(pose=pose, held=("HALL",))
+    assert f.site.zone_at(*pose[:2]) == "HALL"
+    # 뒤 0.12 m, 옆 0.11 m의 작은 기둥(반지름 3 cm): 가운데 줄은 비지만 몸(0.085)은 0.12 m 물러나면 닿는다
+    post = Other("post", 0.88, 0.41, "IDLE", "", "", "", False, (), 0.03)
+    g = replace(f, others=(post,), scene=Scene(f.site, 0.085, [(post.x, post.y, post.body_m)]))
+    assert clearance(g.scene, pose)["back"] >= 0.13
+    assert FrozenGateway(g).back_up("pode1", 0.12).status == C.REJECTED
+    assert FrozenGateway(g).back_up("pode1", 0.03).status == C.ACCEPTED  # 닿기 전까지는 된다
+
+
+def test_backing_along_a_tight_lane_is_still_allowed():
+    f = frame()  # 급행 가운데: 진열대 · 벽과 가까워도 나란히 물러나면 가까워지지 않는다
+    assert FrozenGateway(f).back_up("pode1", 0.10).status == C.ACCEPTED

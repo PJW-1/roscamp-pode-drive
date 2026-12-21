@@ -4,7 +4,9 @@
 # 정상으로 서 있는 때(구역 대기, 도킹, 작업, 양보, 자세 찾기, 로봇 자가 복구 RECOVERING)는 부르지 않는다.
 # 맡은(lease) 동안에는 룰 복구(멈춤 · 막힘 · 가까움 감시, 비켜 서기, 주차로 비키기)와 step이 그 로봇에 손대지 않는다.
 # 풀림 확인 동안에만 원래 길을 다시 달린다. 에이전트가 못 하면(시간 초과 · 오류 · 호출 상한 · 도구 안 고름 · 횟수)
-# 맡기를 풀고, 가로챈 실패가 있으면 룰 복구의 그 자리(_goal_failed)를 그대로 부른다.
+# 맡기를 풀고, 가로챈 실패가 있으면 룰 복구가 세는 자리(_count_failure)를 그대로 부른다.
+# 끼어드는 자리는 원래 메서드 안에 있다: step(drive.py) · _watch_stall(watch.py) · _goal_failed(base.py) ·
+# on_move_result · on_retreat_result(results.py). 믹스인끼리 같은 메서드를 정의하지 않는다(test_zone_mixins).
 # 끄면 이 믹스인은 아무것도 하지 않는다(_agent_holds가 늘 False, 가로채기 없음).
 from __future__ import annotations
 
@@ -62,6 +64,7 @@ MOVE_SPEED_MPS = 0.08  # 행동 시한을 셀 때 쓰는 느린 속도
 ACT_SLACK_S = 10.0
 RELOCALIZE_S = 3.0  # 위치 다시 잡기 뒤 보고 자세가 바뀔 시간
 MAKE_WAY_MOVED_M = 0.2
+FROZEN_MOVE_M = 0.05  # 판단하는 사이 이만큼(또는 TURN_RAD) 움직였으면 고른 행동을 버리고 다시 묻는다
 PERSON = "person"
 PERSON_RADIUS_M = 0.2  # 도구 검사에서 사람이 차지하는 둘레
 
@@ -100,7 +103,6 @@ class AgentBook:
     still: dict = field(default_factory=dict)  # 이름 -> (자세, 그때부터)
     rest: dict = field(default_factory=dict)  # 이름 -> 이 시각까지 다시 맡지 않음
     fails: dict = field(default_factory=dict)  # 이름 -> 마지막 실패 사유
-    failing: str = ""  # 지금 실패를 세는 로봇(_move_failed · _watch_stall 안)
     runner: Runner | None = None
     memory: Memory | None = None
     run_id: str = ""
@@ -156,50 +158,6 @@ class AgentWatch:
         if not self._agent_on() or not isinstance(data, dict):
             return
         self._agent_book().tracks[robot] = (self._clock() if now is None else now, data)
-
-    # ---- 끼어드는 자리 ----
-    def step(self, robot) -> None:
-        m = self._robots.get(robot)
-        if m is not None and self._agent_quiet(m):
-            return
-        super().step(robot)
-
-    def _watch_stall(self, m, now: float) -> None:
-        if self._agent_holds(m):
-            return
-        book = self._agent_book() if self._agent_on() else None
-        if book is not None:
-            book.failing = m.name
-        try:
-            super()._watch_stall(m, now)
-        finally:
-            if book is not None:
-                book.failing = ""
-
-    def _move_failed(self, m, reason: str) -> None:
-        book = self._agent_book() if self._agent_on() else None
-        if book is not None:
-            book.failing = m.name
-        try:
-            super()._move_failed(m, reason)
-        finally:
-            if book is not None:
-                book.failing = ""
-
-    def _goal_failed(self, m, reason: str) -> None:
-        if self._agent_on() and self._agent_book().failing == m.name and self._agent_take_failure(m, reason):
-            return
-        super()._goal_failed(m, reason)
-
-    def on_move_result(self, robot, goal_id, success, reason, last_done_seq=0) -> None:
-        if self._agent_result(robot, goal_id, success, reason):
-            return
-        super().on_move_result(robot, goal_id, success, reason, last_done_seq)
-
-    def on_retreat_result(self, robot, goal_id, success, reason="") -> None:
-        if self._agent_result(robot, goal_id, success, reason):
-            return
-        super().on_retreat_result(robot, goal_id, success, reason)
 
     # ---- 틱마다 ----
     def _agent_tick(self, now: float) -> None:
@@ -278,15 +236,18 @@ class AgentWatch:
             self._agent_start(m, C.STILL, "", now, None, still)
 
     def _agent_take_failure(self, m, reason: str) -> bool:
-        """룰 복구가 실패를 세려는 자리. 에이전트가 맡으면 True."""
+        """룰 복구가 이동 실패 · 멈춤을 세려는 자리(_goal_failed의 agent_may_take). 에이전트가 맡으면 True."""
+        if not self._agent_on():
+            return False
         now, book = self._clock(), self._agent_book()
         ep = book.eps.get(m.name)
-        base = super()._goal_failed
 
         def resume():
-            base(m, reason)
+            self._count_failure(m, reason)
         if ep is not None:
             if ep.phase == VERIFYING:
+                if ep.resume is None:
+                    ep.failure, ep.resume = reason, resume  # 넘기면 룰이 이 실패를 센다
                 self._agent_failed_try(m, ep, now, f"{reason} while checking")
             elif ep.phase == ASKING and ep.resume is None:
                 ep.failure, ep.resume = reason, resume  # 묻는 사이 원래 goal이 끝났다: 넘기면 룰이 센다
@@ -312,6 +273,8 @@ class AgentWatch:
                      route.done if route is not None else 0, still_s, resume)
         book.eps[m.name] = ep
         book.still.pop(m.name, None)
+        if m.goal is not None and m.goal.kind != AGENT_GOAL:
+            self._cancel_goal(m)  # 판단하는 동안 원래 goal이 로봇을 움직이지 않게(얼린 상태와 실제가 같게)
         why = (f"{failure} " if failure else f"still {still_s:.1f} s " if still_s
                else f"reports BLOCKED ({_blocker_kind(m) or 'unknown'}) " if trigger == C.BLOCKED_NOW else "")
         self._event("WARN", C.EV_TRIGGER, f"{trigger}: {why}at ({m.x:.3f}, {m.y:.3f})", m.name)
@@ -365,7 +328,8 @@ class AgentWatch:
             ep.situation = situation_of(snap, frame.zone).key()
         gate = FrozenGateway(frame)
         ep.gate, ep.phase, ep.asked_at, ep.job = gate, ASKING, now, None
-        known = book.memory.trusted(ep.situation, skip=[t["method"] for t in ep.tried])
+        memory_failed = any(t.get("source") == C.FROM_MEMORY and t.get("solved") is False for t in ep.tried)
+        known = None if memory_failed else book.memory.trusted(ep.situation, skip=[t["method"] for t in ep.tried])
         action = action_of(known, frame.pose, snap) if known else None
         if action is not None:
             result = _try(gate, m.name, action)
@@ -382,15 +346,22 @@ class AgentWatch:
         job, p = ep.job, self.params
         if job is None:
             return
+        limit = ep.asked_at + p.agent_timeout_s + ANSWER_SLACK_S
         if not job.done():
-            if now - ep.asked_at > p.agent_timeout_s + ANSWER_SLACK_S:
+            if now > limit:
                 job.cancel()
                 self._agent_runner().finish(m.name, ep.gate)
                 self._agent_handoff(m, ep, now, C.TIMEOUT, "no answer from the advisor")
             return
         decision = job.result()
-        if p.agent_sync and now < ep.asked_at + decision.latency_s:
-            return  # 머리 없는 세계: 벽시계로 걸린 만큼 세계 시간도 지난 뒤 따른다
+        # 머리 없는 세계(agent_sync): 벽시계로 걸린 만큼 세계 시간도 지난 뒤에 따른다
+        ready = ep.asked_at + decision.latency_s if p.agent_sync else now
+        if ready > limit:
+            self._agent_runner().finish(m.name, ep.gate)
+            self._agent_handoff(m, ep, now, C.TIMEOUT, f"the answer came after {ready - ep.asked_at:.1f} s")
+            return  # 시한 뒤에 온 답은 따르지 않는다(룰 복구가 이어받는다)
+        if now < ready:
+            return
         self._agent_runner().finish(m.name, ep.gate)
         self._agent_decided(m, ep, decision, now)
 
@@ -410,7 +381,7 @@ class AgentWatch:
             if usage:
                 self._event("INFO", C.EV_USAGE, " ".join(f"{k}={v}" for k, v in sorted(usage.items())),
                             m.name)
-        if chosen is None:
+        if chosen is None or d.handoff:
             self._agent_handoff(m, ep, now, d.handoff or C.NO_ACTION, d.note or "no tool chosen")
             return
         self._agent_apply(m, ep, chosen, d.source or C.FROM_LLM, now)
@@ -418,6 +389,10 @@ class AgentWatch:
     # ---- 행동 ----
     def _agent_apply(self, m, ep: Episode, action: C.Action, source: str, now: float) -> None:
         p = self.params
+        frozen = ep.gate.frame.pose if ep.gate is not None else (m.x, m.y, m.yaw)
+        if _moved(frozen, (m.x, m.y, m.yaw), FROZEN_MOVE_M):
+            self._agent_failed_try(m, ep, now, f"moved while deciding, {action.tool} was for the old pose")
+            return
         ep.action, ep.source = action, source
         ep.method = method_of(action, (m.x, m.y, m.yaw))
         ep.tried.append({"tool": action.tool, "args": dict(action.args), "result": C.ACCEPTED,
@@ -533,7 +508,7 @@ class AgentWatch:
             return
         if now >= ep.until:
             if self._agent_normal(m, now) and m.goal is not None:
-                self._agent_solved(m, ep, now)  # 이제는 교통 대기처럼 정상으로 서 있다
+                self._agent_released(m, ep, now)  # 교통 대기처럼 정상으로 서 있다: 풀렸는지 모른다
             else:
                 self._agent_failed_try(m, ep, now, "no progress while checking")
 
@@ -546,6 +521,16 @@ class AgentWatch:
                     f"tries in {now - ep.started:.1f} s", m.name)
         del book.eps[m.name]
         book.fails.pop(m.name, None)
+        book.still.pop(m.name, None)
+
+    def _agent_released(self, m, ep: Episode, now: float) -> None:
+        """확인 끝에 정상 대기로 서 있다. 풀렸는지 모르니 기억에 적지 않고 맡기만 푼다."""
+        book = self._agent_book()
+        if ep.tried and ep.tried[-1]["solved"] is None:
+            ep.tried[-1]["solved"] = False
+        self._event("INFO", C.EV_RELEASED, f"{ep.action.tool if ep.action else '-'} ({ep.source}): stands in a "
+                    f"normal wait after {now - ep.started:.1f} s, not counted as solved", m.name)
+        del book.eps[m.name]
         book.still.pop(m.name, None)
 
     def _agent_failed_try(self, m, ep: Episode, now: float, why: str) -> None:
@@ -584,8 +569,13 @@ class AgentWatch:
         if ep.gate is not None:
             self._agent_runner().finish(m.name, ep.gate)
         self._event("WARN", C.EV_HANDOFF, f"lost: {why}", m.name)
+        if m.goal is not None and m.goal.kind == AGENT_GOAL:
+            self._cancel_goal(m)  # 늦게 온 결과는 이제 아무 goal에도 맞지 않는다
         book.eps.pop(m.name, None)
         book.rest[m.name] = now + self.params.agent_rest_s
+        book.still.pop(m.name, None)
+        if ep.resume is not None:
+            ep.resume()  # 가로챈 실패를 룰 복구가 센다
 
     def close_agent(self) -> None:
         book = self.__dict__.get("_agent_bk")

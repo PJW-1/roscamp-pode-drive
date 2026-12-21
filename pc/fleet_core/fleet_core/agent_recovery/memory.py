@@ -96,7 +96,7 @@ class Record:
 # ---- 쌓인 기록과 믿는 방법 ----
 class Memory:
     def __init__(self, path: str | Path | None = None):
-        self._path = Path(path) if path else None
+        self._path = Path(path).expanduser() if path else None
         self._lock = threading.Lock()
         self.records: list[Record] = []
         if self._path is not None and self._path.exists():

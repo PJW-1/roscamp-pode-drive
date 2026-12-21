@@ -107,16 +107,6 @@ class ZoneBase:
         m = self._robots.get(robot)
         return m is not None and m.available
 
-    # ---- agent_recovery(agent_watch.AgentWatch)가 덮는 자리. 없거나 끄면 맡은 로봇이 없다 ----
-    def _agent_holds(self, m) -> bool:
-        return False
-
-    def _agent_quiet(self, m) -> bool:
-        return False
-
-    def _agent_tick(self, now: float) -> None:
-        return None
-
     def take_output(self) -> list:
         out, self._out = self._out, []
         return out
@@ -237,7 +227,14 @@ class ZoneBase:
             why = f"{reason} ({note})" if note else reason
             self._event("ERROR", "ROBOT_ISOLATED", f"{why}; holds {held}", m.name)
 
-    def _goal_failed(self, m, reason: str) -> None:
+    def _goal_failed(self, m, reason: str, agent_may_take: bool = False) -> None:
+        # agent_may_take: 이동 실패 · 멈춤 감시 자리. agent_recovery가 켜져 있으면 에이전트가 먼저 맡을 수 있고,
+        # 넘길 때 _count_failure를 그대로 부른다(끄면 늘 아래로)
+        if agent_may_take and self._agent_take_failure(m, reason):
+            return
+        self._count_failure(m, reason)
+
+    def _count_failure(self, m, reason: str) -> None:
         m.attempts += 1
         m.retry_at = self._clock() + self.params.move_retry_wait_s
         if m.attempts > self.params.move_retry_limit:
