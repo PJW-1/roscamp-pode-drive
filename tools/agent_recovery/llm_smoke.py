@@ -55,6 +55,9 @@ class PrintGateway:
     def rl_escape(self, robot):
         return c.ActionResult(c.UNAVAILABLE, "no policy")
 
+    def detour(self, robot):
+        return self._ok(c.DETOUR, robot)
+
 
 def main() -> int:
     ap = argparse.ArgumentParser()
