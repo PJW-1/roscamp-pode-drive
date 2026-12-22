@@ -29,7 +29,8 @@ export function initialState() {
     // estopNotice: 해제를 본 뒤 [작업 시작] 전까지 보이는 안내
     // estopPress: 마지막 [비상정지] 누름 {seq, result({text, tone} · 답 전 null)}, 정지 값이 바뀌면 null.
     // estopPressSeq: 누름 차례 번호(늘기만 함, 늦게 온 앞 누름의 답을 거름)
-    estop: null, estopUrl: "", estopNotice: false, estopPress: null, estopPressSeq: 0 };
+    // estopPressedStamp: 장치 준비 확인 중 이 화면에서 [비상정지]를 눌러 성공한 정지의 stamp(누른 정지로 기억, 설계 5-1 v0.2)
+    estop: null, estopUrl: "", estopNotice: false, estopPress: null, estopPressSeq: 0, estopPressedStamp: null };
 }
 
 // work_state 칸에서 비상정지 세 칸을 읽음. estop 칸이 없으면 지난 값(마감 · 전환 알림이 판을 "모름"으로 뒤집지 않음).
@@ -43,12 +44,15 @@ function estopOfMsg(s, ws, d, runMode) {
   else if (s.estop && s.estop.active === true && estop && estop.active === false) estopNotice = true;   // 해제를 본 때만
   if (runMode === "RUN") estopNotice = false;
   const estopPress = estopValueChanged(s.estop, estop) ? null : s.estopPress;
+  // 기억한 누른 정지: 해제되거나 다른 stamp가 오면 지움
+  const keep = !!s.estopPressedStamp && !!estop && estop.active !== false && sameStamp(estop.stamp, s.estopPressedStamp);
+  const estopPressedStamp = keep ? s.estopPressedStamp : null;
   let commands = s.commands;
   if (staleRelease(s.commands[ESTOP_KEY], s.estop, estop, runMode)) {
     commands = { ...s.commands };
     delete commands[ESTOP_KEY];
   }
-  return { estop, estopUrl, estopNotice, estopPress, estopPressSeq: s.estopPressSeq, commands };
+  return { estop, estopUrl, estopNotice, estopPress, estopPressSeq: s.estopPressSeq, estopPressedStamp, commands };
 }
 
 // work_state 칸에서 작업 모드 두 칸을 읽음. 칸이 없으면 지난 값
@@ -68,10 +72,11 @@ function clearedRunModeError(prevClose, nextClose, err) {
   return wasOpen && ended ? "" : err;
 }
 
-// 정지 값이 해제로 바뀌면 [작업 시작]의 409 ESTOP 글(비상정지 중 · 모름)만 비움. 다른 오류는 그대로
+// 정지 값이 해제로 바뀌면 [작업 시작]의 409 ESTOP 글(비상정지 중 · 모름 · 장치 준비)만 비움. 다른 오류는 그대로
+const ESTOP_RUN_ERRORS = [ESTOP_TEXT.runBlocked, ESTOP_TEXT.runUnknown, ESTOP_TEXT.deviceRunBlocked];
 function clearedEstopRunError(prevEstop, nextEstop, err) {
   const released = !!nextEstop && nextEstop.active === false && estopValueChanged(prevEstop, nextEstop);
-  return released && (err === ESTOP_TEXT.runBlocked || err === ESTOP_TEXT.runUnknown) ? "" : err;
+  return released && ESTOP_RUN_ERRORS.includes(err) ? "" : err;
 }
 
 // 전환이 있음 ↔ 없음으로 바뀌면 전환 버튼의 낡은 오류를 비우고, 전환이 끝나면 작업 모드의 낡은 오류
@@ -593,7 +598,8 @@ export function runModeButton(s) {
   const b = { label: RUN_MODE_BUTTON[s.runMode], mode: pause ? "PAUSE" : "RUN", confirm: pause };
   // [작업 시작]은 정지가 해제로 확인된 때만(서버 순서와 같음: 전환 · 마감 검사보다 먼저). [서비스 정지]는 그대로
   if (!pause && (!s.estop || s.estop.active !== false)) {
-    return { ...b, disabled: true, note: s.estop && s.estop.active === true ? ESTOP_TEXT.runBlocked : ESTOP_TEXT.runUnknown };
+    const kind = estopKind(s.estop, s.estopPressedStamp);   // 값을 받기 전(null)은 "모름" 글
+    return { ...b, disabled: true, note: kind === "device" ? ESTOP_TEXT.deviceRunBlocked : kind === "stop" ? ESTOP_TEXT.runBlocked : ESTOP_TEXT.runUnknown };
   }
   if (s.switch) return { ...b, disabled: true, note: SWITCHING_TEXT };   // 운영 모드 전환 중이면 서버도 409 MODE_SWITCHING
   return closing(s) ? { ...b, disabled: true, note: CLOSING_TEXT } : b;   // 진행 중 마감이 있으면 서버도 409 CLOSING
@@ -605,8 +611,9 @@ export function runModeBadge(s) {
   if (s.runMode === "PAUSE") parts.push(s.runModeApplied ? "서비스 정지" : "서비스 정지 전달 중");   // ① 아직 못 알렸으면 "전달 중"
   else if (s.runMode && !s.runModeApplied) parts.push("작업 시작 전달 중");
   if (closing(s)) parts.push("마감");   // ② 진행 중 마감
-  const stopped = !!s.estop && s.estop.active === true;
-  if (stopped) parts.push("비상정지");   // ③
+  const kind = estopKind(s.estop, s.estopPressedStamp);
+  const stopped = kind !== null;
+  if (stopped) parts.push(kind === "device" ? "장치 준비 확인" : "비상정지");   // ③ 누른 정지만 "비상정지"
   if (!parts.length) return null;
   return { text: parts.join(" · "), tone: stopped ? "bad" : "warn" };
 }
@@ -627,8 +634,9 @@ const RUN_MODE_ERROR = {
 const CLOSING_TEXT = "마감 중이라 할 수 없습니다.";
 export function applyRunModeReply(s, status, body) {
   if (status === 409 && body && body.code === "ESTOP") {   // 화면은 해제로 봤는데 서버는 정지: 최종 글 그대로, "다시 누르세요" 없음
-    const unknown = body.detail && body.detail.estop === "UNKNOWN";
-    return { ...s, runModeError: unknown ? ESTOP_TEXT.runUnknown : ESTOP_TEXT.runBlocked, runModeRetry: false };
+    // 서버 답은 켜질 때 정지와 누른 정지를 가르지 않음: 화면이 가진 값으로 고름(설계 5-3)
+    const device = estopKind(s.estop, s.estopPressedStamp) === "device";
+    return { ...s, runModeError: device ? ESTOP_TEXT.deviceRunBlocked : ESTOP_TEXT.runBlocked, runModeRetry: false };
   }
   if (status === 202 && body && Object.hasOwn(RUN_MODE_BUTTON, body.run_mode)) {
     // WS work_state가 먼저 와서 이미 같은 값이면 그 쪽 applied를 지킨다(202 본문의 applied:false로 되돌리지 않음)
@@ -954,11 +962,19 @@ export function sameStamp(a, b) {
 
 const clock = (sec) => { const d = new Date(sec * 1000); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, "0")).join(":"); };
 
+// 정지의 종류(설계 5-1 · 5-3): null = 판 없음(값 전 · 해제), "device" = 장치 준비 확인(장치 없음 · 켜질 때 정지),
+// "stop" = 누른 정지. 켜질 때 정지라도 이 화면에서 눌러 기억한 stamp(pressedStamp)면 누른 정지. 모르는 source는 누른 정지
+export function estopKind(e, pressedStamp = null) {
+  if (!e || e.active === false) return null;
+  if (e.active !== true) return "device";
+  if (e.source === "BOOT") return sameStamp(e.stamp, pressedStamp) ? "stop" : "device";
+  return "stop";
+}
+
+// 누른 정지의 판 머리(kind "stop"에서만 부름). 누른 곳을 모르면(켜질 때 정지를 이 화면에서 누름 포함) 시각만
 function estopHead(e) {
-  if (e.active !== true) return ESTOP_TEXT.checking;
   const time = e.stamp && Number.isFinite(e.stamp.sec) ? clock(e.stamp.sec) : "";
-  const place = e.source === "BOOT" ? ESTOP_TEXT.boot
-    : Object.hasOwn(ESTOP_TEXT.source, e.source) ? `누른 곳: ${ESTOP_TEXT.source[e.source]}` : "";
+  const place = Object.hasOwn(ESTOP_TEXT.source, e.source) ? `누른 곳: ${ESTOP_TEXT.source[e.source]}` : "";
   return ["비상정지 중", place, time].filter(Boolean).join(" · ");
 }
 
@@ -977,15 +993,20 @@ function estopRobotRow(r, active) {
 }
 
 // 비상정지 판. 해제 상태 · 스냅샷 전이면 null (정지 중 · 모름일 때만 그림)
+// kind "device"(장치 준비 확인)는 머리 · 장치 줄 · 버튼 글만 다르고 로봇 줄은 같음(설계 5-1 v0.2)
 export function estopPanel(s) {
   const e = s.estop;
-  if (!e || e.active === false) return null;
+  const kind = estopKind(e, s.estopPressedStamp);
+  if (!kind) return null;
   const c = s.commands[ESTOP_KEY];
   const busy = !!c && (c.phase === "sending" || c.phase === "waiting");
-  const release = { enabled: e.active === true && !busy };
-  if (e.active !== true) release.note = ESTOP_TEXT.releaseUnknown;
+  const device = kind === "device";
+  const release = { enabled: e.active === true && !busy, label: device ? ESTOP_TEXT.deviceLabel : ESTOP_TEXT.releaseLabel };
+  if (e.active !== true) release.note = ESTOP_TEXT.deviceNoneNote;
   return {
-    head: estopHead(e),
+    kind,
+    head: device ? ESTOP_TEXT.deviceHead : estopHead(e),
+    device: device ? (e.active === true ? ESTOP_TEXT.deviceUp : ESTOP_TEXT.deviceNone) : null,
     robots: s.robots.map(r => estopRobotRow(r, e.active === true)),
     robotsNote: ESTOP_TEXT.robotsCaveat,
     trips: Object.values(columns(s)).flat().filter(card => card.status === "HELD" && card.holdReason === "ESTOP"),
@@ -1015,24 +1036,35 @@ export function startEstopPress(s) {
   return { ...s, estopPressSeq: seq, estopPress: { seq, result: null } };
 }
 // 누름 답: 마지막 누름의 답만 씀. 뒤 누름이 있었거나 그 사이 정지 값이 바뀌어 지웠으면 버림
+// 장치 준비 확인 중 누름이 성공하면 그 stamp를 누른 정지로 기억(노드가 같은 값을 돌려줘 새 값이 오지 않음, 설계 5-1 v0.2)
 export function finishEstopPress(s, seq, url, status) {
   if (!s.estopPress || s.estopPress.seq !== seq) return s;
-  return { ...s, estopPress: { seq, result: estopPressText(url, status) } };
+  const n = { ...s, estopPress: { seq, result: estopPressText(url, status) } };
+  if (status === 200 && estopKind(s.estop) === "device") n.estopPressedStamp = s.estop.stamp;
+  return n;
 }
 // 머리 줄에 그릴 누름 결과 {text, tone}, 없으면 null
 export function estopPressView(s) {
   return s.estopPress ? s.estopPress.result : null;
 }
 
-// 해제 명령을 보내는 중으로 바꿈. 칸에 그때의 정지 값(stamp)을 적어 둠(나중에 새 정지인지 가림)
+// 해제 명령을 보내는 중으로 바꿈. 칸에 그때의 정지 값(stamp)과 종류(kind)를 적어 둠(새 정지인지 · 어느 알림인지 가림)
 export function startRelease(s, requestId, now = Date.now()) {
   const n = startCommand(s, ESTOP_KEY, "estop_release", requestId, null, null, now);
-  return setCommand(n, ESTOP_KEY, { stamp: (s.estop && s.estop.stamp) || null });
+  return setCommand(n, ESTOP_KEY, { stamp: (s.estop && s.estop.stamp) || null, kind: estopKind(s.estop, s.estopPressedStamp) });
 }
 
-// 누른 뒤 보낼 요청(본문은 호출 쪽이 계정으로 만듦). 확인 창에서 취소하면 null
+// 누른 뒤 보낼 요청(본문은 호출 쪽이 계정으로 만듦). 확인 창에서 취소하면 null. 장치 준비 확인은 현장 확인 창
 export function estopReleaseRequest(s, confirmFn) {
-  return confirmFn(ESTOP_TEXT.releaseConfirm) ? {} : null;
+  const text = estopKind(s.estop, s.estopPressedStamp) === "device" ? ESTOP_TEXT.deviceConfirm : ESTOP_TEXT.releaseConfirm;
+  return confirmFn(text) ? {} : null;
+}
+
+// 머리 알림 자리의 해제 알림 글(해제를 본 뒤 [작업 시작] 전까지), 없으면 null. 직전 해제가 장치 준비 확인이었으면 그 글
+export function estopNoticeText(s) {
+  if (!s.estopNotice) return null;
+  const c = s.commands[ESTOP_KEY];
+  return c && c.kind === "device" ? ESTOP_TEXT.deviceReleased : ESTOP_TEXT.released;
 }
 
 // 해제 결과 글: 판과 따로 판 밖 자리에 그림(해제되면 판이 닫혀도 남음). 없으면 null
