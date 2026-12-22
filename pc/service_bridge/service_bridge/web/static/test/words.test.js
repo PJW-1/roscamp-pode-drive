@@ -213,6 +213,18 @@ test("words: 거절 안내 — 사례마다 글 전체", async () => {
   for (const c of cases) for (const cmd of c.commands)
     eq(commandText({ command: cmd, phase: "rejected", reason: c.reason, detail: c.sample }), c.expected, `${cmd} ${c.match}`);
 });
+test("words: 거절 안내 — 표와 사례 파일이 서로 빠짐없이 맞음", async () => {
+  const cases = await (await fetch("./reject_guide_cases.json")).json();
+  const key = (reason, match) => JSON.stringify([reason, match]);
+  const caseCmds = new Map();
+  for (const c of cases) {
+    const k = key(c.reason, c.match);
+    caseCmds.set(k, new Set([...(caseCmds.get(k) || []), ...c.commands]));
+  }
+  const rowCmds = new Map(words.REJECT_GUIDE.map(r => [key(r.reason, r.match), new Set(r.commands)]));
+  eq([...rowCmds.keys()].sort(), [...caseCmds.keys()].sort());          // 표 줄마다 사례가 있고, 사례마다 표 줄이 있음
+  for (const [k, cmds] of rowCmds) eq([...cmds].sort(), [...caseCmds.get(k)].sort(), k);   // 명령도 합집합이 같음
+});
 test("words: 거절 안내 — 맞지 않으면 지금 그대로", () => {
   eq(commandText({ command: "reinstate", phase: "rejected", reason: "NOT_READY", detail: "something new" }),
      "거절: 준비 안 됨(NOT_READY) · something new");                        // 원문 유지

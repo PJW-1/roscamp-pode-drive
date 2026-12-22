@@ -191,8 +191,8 @@ main { padding: 22px 24px; }
 
 /* ---- 비상조치 판 (ES-05): 마감 칸 꼴에 빨간 줄 ---- */
 .estop-panel { border-left: 4px solid var(--red); }
-#estop-box.kind-device .estop-panel { border-left-color: var(--amber, #f59e0b); }
-#estop-box.kind-device .estop-head { color: var(--amber, #b45309); }
+#estop-box.kind-device .estop-panel { border-left-color: var(--yellow); }
+#estop-box.kind-device .estop-head { color: var(--yellow); }
 .estop-device { font-weight: 600; margin: 4px 0; }
 .estop-head { font-weight: 700; color: var(--red); }
 .estop-robots li { margin: 2px 0; }
