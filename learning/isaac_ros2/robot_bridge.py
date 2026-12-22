@@ -6,6 +6,7 @@
     python robot_bridge.py --peer <WSL eth0 IP> --out <폴더> [--start 0.40,0.49,0] [--arena <usd> 또는 v7] [--ns pode1] [--gui]
 
 --seconds가 지나거나 <out>/stop 파일이 생기면 끝난다. 결과: <out>/truth.csv(참 자세 · 오도메트리 · 명령), <out>/bridge.json.
+영상은 판이 끝난 뒤 replay_video.py가 truth.csv로 만든다.
 라이다는 PhysX 레이캐스트(1도마다 한 줄)다: 카메라 렌더링이 필요 없어 10 GB GPU에서도 가볍고, 충돌 모양과 바로 비교된다.
 """
 
@@ -19,6 +20,7 @@ from pathlib import Path
 
 import arena_map
 import bridge_math as bm
+import fault
 from ros_link import ros_env
 
 PINKY_USD = os.environ.get("PINKY_USD", r"C:\isaac_assets\pinky\usd\nomerge\pinky\pinky.usda")
@@ -45,6 +47,9 @@ def args():
     p.add_argument("--ns", default="", help="로봇 이름(예: pode1). 주면 주제가 /pode1/... 이 된다. /clock은 그대로")
     p.add_argument("--start", type=pose, default=(0.40, 0.49, 0.0), help="x,y,yaw (m, rad)")
     p.add_argument("--arena", help="쓸 경기장 USD, 또는 배치 이름(v7): 구역 지도의 벽과 진열대를 상자로 놓는다. 없으면 임시 경기장")
+    p.add_argument("--box", type=arena_map.box, action="append", default=[],
+                   help="막는 상자 x,y,크기 x,크기 y (m, 가운데 기준). 여러 번 줄 수 있다. 관제와 Nav2에는 알리지 않는다")
+    p.add_argument("--fault", choices=fault.CASES, help="Nav2 다리를 달리기 시작하면 로봇을 막힌 자리로 옮기고 틀린 자리를 AMCL에 알린다(fault.py)")
     p.add_argument("--seconds", type=float, default=300.0, help="돌 시간(실제 s)")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--gui", action="store_true")
@@ -57,7 +62,7 @@ class RosSide:
     def __init__(self, ns: str):
         import rclpy
         from builtin_interfaces.msg import Time
-        from geometry_msgs.msg import TransformStamped, Twist
+        from geometry_msgs.msg import PoseWithCovarianceStamped, TransformStamped, Twist
         from nav_msgs.msg import Odometry
         from rclpy.qos import DurabilityPolicy, QoSProfile
         from rosgraph_msgs.msg import Clock
@@ -67,6 +72,7 @@ class RosSide:
         self.rclpy, self.Time, self.TransformStamped = rclpy, Time, TransformStamped
         self.Odometry, self.Clock, self.TFMessage = Odometry, Clock, TFMessage
         self.JointState, self.LaserScan = JointState, LaserScan
+        self.PoseWithCovarianceStamped = PoseWithCovarianceStamped
         rclpy.init()
         self.node = node = rclpy.create_node("isaac_robot_bridge", namespace=ns)
         self.cmd, self.cmd_count = (0.0, 0.0), 0
@@ -77,6 +83,7 @@ class RosSide:
         self.joints = node.create_publisher(JointState, "joint_states", 10)
         self.scan = node.create_publisher(LaserScan, "scan", 10)
         self.tf = node.create_publisher(TFMessage, "tf", 10)
+        self.place = node.create_publisher(PoseWithCovarianceStamped, "initialpose", 10)  # --fault일 때만 낸다
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.tf_static = node.create_publisher(TFMessage, "tf_static", latched)
         self.tf_static.publish(TFMessage(transforms=[self.transform(0.0, *tf) for tf in bm.STATIC_TF]))
@@ -112,6 +119,16 @@ class RosSide:
                             velocity=[v for _, v in joints.values()])
         m.header.stamp = self.stamp(t)
         self.joints.publish(m)
+
+    def tell_place(self, t, pose) -> None:
+        """사람이 자리를 잡아 줄 때처럼 initialpose를 낸다. 퍼짐은 agent_gz/inject.py와 같다."""
+        m = self.PoseWithCovarianceStamped()
+        m.header.stamp, m.header.frame_id = self.stamp(t), "map"
+        m.pose.pose.position.x, m.pose.pose.position.y = pose[0], pose[1]
+        m.pose.pose.orientation.z, m.pose.pose.orientation.w = math.sin(pose[2] / 2), math.cos(pose[2] / 2)
+        m.pose.covariance[0] = m.pose.covariance[7] = 0.0004
+        m.pose.covariance[35] = 0.0025
+        self.place.publish(m)
 
     def publish_scan(self, t, ranges) -> None:
         m = self.LaserScan(angle_min=-math.pi, angle_max=math.pi - 2 * math.pi / bm.RAYS,
@@ -179,6 +196,9 @@ def build_stage(a) -> None:
         for i, (x, y, sx, sy, h) in enumerate(bm.BOXES):
             box(f"box{i}", x, y, sx, sy, 0.0, h, wood)
 
+    for i, (x0, y0, x1, y1, h) in enumerate(a.box):
+        box(f"blocking_box{i}", (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 0.0, h, (0.8, 0.3, 0.1))
+
     robot = stage.DefinePrim(ROBOT, "Xform")
     robot.GetReferences().AddReference(PINKY_USD)
     place = UsdGeom.XformCommonAPI(robot)
@@ -240,7 +260,9 @@ def run(a, app) -> dict:
 
     angles, _ = joint_state()
     odom = bm.WheelOdom(angles[wheels[0]], angles[wheels[1]])
-    v = w = scan_ms = 0.0
+    v = w = scan_ms = forward = t = 0.0
+    position = (*a.start[:2], 0.0)
+    trouble, truth, held = fault.Fault(a.fault, a.start) if a.fault else None, a.start, False
     n = late = own_hits = 0
     log = (a.out / "truth.csv").open("w", newline="")
     rows = csv.writer(log)
@@ -248,8 +270,17 @@ def run(a, app) -> dict:
     print(f"[robot_bridge] running, domain {a.domain}, peer {a.peer}, ns {a.ns!r} at {time.strftime('%H:%M:%S')}", flush=True)
     begin = due = time.perf_counter()
     while time.perf_counter() - begin < a.seconds and not (n % 100 == 0 and (a.out / "stop").exists()):
-        v = bm.limit_rate(v, ros.cmd[0], bm.MAX_ACCEL * TICK)
-        w = bm.limit_rate(w, ros.cmd[1], bm.MAX_ACCEL * TICK)
+        if trouble:
+            held, move, tell = trouble.step(t, truth, forward)
+            if move:  # 바퀴 각도는 그대로라 오도메트리는 이 이동을 모른다
+                robot.set_world_poses([[*move[:2], position[2]]], [[math.cos(move[2] / 2), 0.0, 0.0, math.sin(move[2] / 2)]])
+                robot.set_velocities([[0.0] * 3], [[0.0] * 3])
+                robot.set_dof_velocities([[0.0] * len(names)])
+            if tell:
+                ros.tell_place(t, tell)
+        go = (0.0, 0.0) if held else ros.cmd
+        v = bm.limit_rate(v, go[0], bm.MAX_ACCEL * TICK)
+        w = bm.limit_rate(w, go[1], bm.MAX_ACCEL * TICK)
         robot.set_dof_velocity_targets([bm.twist_to_wheels(v, w)], dof_indices=wheels)
         SimulationManager.step(steps=STEPS)
         n += 1
@@ -285,7 +316,8 @@ def run(a, app) -> dict:
     log.close()
     ros.node.destroy_node()
     ros.rclpy.shutdown()
-    return dict(start=a.start, arena=a.arena or "temporary", ns=a.ns, domain=a.domain, sim_s=round(n * TICK, 2),
+    return dict(start=a.start, arena=a.arena or "temporary", ns=a.ns, domain=a.domain,
+                boxes={f"box{i}": b for i, b in enumerate(a.box)}, fault=trouble and trouble.record(), sim_s=round(n * TICK, 2),
                 wall_s=round(wall, 2), real_time_factor=round(n * TICK / wall, 4), late_resets=late,
                 cmd_vel_received=ros.cmd_count, scan_ms_max=round(scan_ms, 2), rays_on_own_body=own_hits, joints=names)
 

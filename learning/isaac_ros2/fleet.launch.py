@@ -6,15 +6,18 @@
 - 로봇은 시나리오에 적힌 것만. 한 대라 다른 로봇을 비용 지도에 찍는 층(peer_obstacles)은 끈다.
 - 도킹 대역(sim_stand_in)은 띄우지 않는다. 대역은 Fast DDS 설정이 없는 LOCALHOST에서만 도는데 Windows와 이으려면
   둘 다 어긴다. 그래서 Dock은 pode_fsm이 DOCK_UNAVAILABLE로 실패시킨다.
+agent:=fake · llm이면 막힌 로봇을 에이전트가 맡는다(feat/agent-recovery의 빌드에서만, agent_check.sh). off면 룰 복구만.
 """
 
 import importlib.util
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
 
+import yaml
 from fleet_gz_sim import isolation, launch_parts
 from launch import LaunchDescription
 from launch.actions import (
@@ -47,6 +50,21 @@ def _gz_launch():
     return module
 
 
+def agent_params(agent: str, env_dir: str, out: Path) -> str:
+    """관제 값 파일에서 에이전트 켜기만 바꾼 사본. .env는 llm일 때만 env_dir에서 읽는다(fake는 .env가 없는 결과 폴더를 준다)."""
+    from fleet_core.fleet_map.fleet_map import DATA
+
+    text = (Path(DATA) / "fleet_params.yaml").read_text(encoding="utf-8")
+    for key, new in {"agent_recovery": "true", "agent_fake": str(agent == "fake").lower(), "agent_run_id": f'"{out.name}"',
+                     "agent_memory_path": f'"{out}/agent_memory.jsonl"',
+                     "agent_env_dir": f'"{env_dir if agent == "llm" else out}"'}.items():
+        text, n = re.subn(rf"(?m)^{key}:.*$", lambda _, line=f"{key}: {new}": line, text)
+        if n != 1:
+            raise RuntimeError(f"{key} is not in this build's fleet_params.yaml: agent:=fake needs the agent build")
+    (out / "fleet_params.yaml").write_text(text, encoding="utf-8")
+    return str(out / "fleet_params.yaml")
+
+
 def _start(context):
     from fleet_core.fleet_map import load_fleet_map
     from fleet_gz_sim.fleet_setup import (
@@ -73,18 +91,25 @@ def _start(context):
     poses = start_poses(site, start_nodes(site, data))
     robots = list(poses)
     launch_parts.model = lambda *_args, **_kwargs: []  # 로봇은 Isaac에 있다: pode()가 Gazebo에 놓지 않게 한다
+    agent = value("agent")
+    if agent not in ("off", "fake", "llm"):
+        raise RuntimeError(f"agent must be off, fake or llm, got {agent!r}")
+    on = agent != "off"
+    params = agent_params(agent, value("agent_env_dir"), Path(result_dir)) if on else ""
+    after = {"nav_after": yaml.safe_load(Path(value("nav_after")).read_text())} if value("nav_after") else {}
     actions = []
     for robot, (x, y, yaw) in poses.items():
         actions += launch_parts.pode(robot, x, y, yaw, nav_map=arena.nav_map, nav_map_fine=arena.nav_map_fine,
                                      keepout_mask=arena.keepout_mask, nav_composition=True, fixed_line_check=False,
-                                     narrow_strips=narrow_strips(site), plan_keep=True)
+                                     narrow_strips=narrow_strips(site), plan_keep=True,
+                                     **({"agent_guard": True} if on else {}), **after)
     wait = Node(package="fleet_gz_sim", executable="wait_ready", name="wait_ready", output="screen",
                 parameters=[{"robots": robots}])
 
     def after_wait(event, _context):
         if event.returncode != 0:
             return [LogInfo(msg="로봇이 IDLE이 되지 않아 끝낸다"), Shutdown()]
-        return _gz_launch().fleet(scenario, robots, result_dir, monitor=False, layout=LAYOUT, check=False,
+        return _gz_launch().fleet(scenario, robots, result_dir, monitor=False, layout=LAYOUT, check=False, params_file=params,
                                   record=str(Path(result_dir) / "fleet_record.jsonl"))
 
     def note_exit(event, _context):  # 이동 중에 죽은 노드를 fleet_check.py가 찾는다
@@ -103,5 +128,8 @@ def generate_launch_description():
         DeclareLaunchArgument("result_dir"),
         DeclareLaunchArgument("peer", description="ros_link.py에 준 Windows 쪽 주소"),
         DeclareLaunchArgument("profile", description="ros_link.py가 이번 판에 쓴 Fast DDS 설정 파일"),
+        DeclareLaunchArgument("agent", default_value="off", description="off, fake(가짜 모델), llm"),
+        DeclareLaunchArgument("agent_env_dir", default_value="", description="llm일 때 .env가 있는 폴더"),
+        DeclareLaunchArgument("nav_after", default_value="", description="Nav2 값에 맨 끝으로 덮을 yaml(agent_check.sh가 만든다)"),
         OpaqueFunction(function=_start),
     ])
