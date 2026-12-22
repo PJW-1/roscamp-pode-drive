@@ -359,6 +359,7 @@ function refreshOutbound() {
   $("ob-skip").textContent = ob.tripId && !anyDone ? OUTBOUND_TEXT.skipButton : OUTBOUND_TEXT.close;
   $("ob-send").textContent = OUTBOUND_TEXT.send;
   $("ob-send").disabled = !form.valid || ob.sending;
+  $("ob-skip").disabled = ob.sending;   // 보내는 중에 닫으면 일부 상품만 등록되므로 끝날 때까지 막음(Esc도)
   if (form.needRead.length && !ob.reading && !ob.readFailed) readAvailable(form.needRead);
 }
 
@@ -479,9 +480,11 @@ async function onSwitchCancelClick() {
 }
 
 // 역할과 WS 스냅숏은 어느 쪽이 먼저 도착해도 같은 연결과 모드에서만 합친다.
-let roleSeq = 0, roleReply = null, rolePending = accountId !== null;
+let roleSeq = 0, roleReply = null, rolePending = accountId !== null, roleRetry = null;
+const ROLE_RETRY_MS = [1000, 2000, 5000, 10000];   // 망 오류 · 503 · 시간 초과 뒤 같은 연결에서 다시 읽는 간격(끝 값 반복)
 function invalidateRole() {
   roleSeq++;
+  clearTimeout(roleRetry);
   roleReply = null;
   rolePending = accountId !== null;
   s = applyRole(s, null);
@@ -493,11 +496,17 @@ function withRole(next) {
   rolePending = false;
   return applyRole(next, roleReply.work_state?.system_mode === next.mode ? roleReply.role : null);
 }
-async function readRole() {
+async function readRole(tries = 0) {
   if (accountId === null) return;
   const id = connectionId, seq = ++roleSeq;
   const r = await source.getSnapshot({ timeoutMs: 10000 });
   if (seq !== roleSeq || id !== connectionId) return;
+  // 브리지 재시작 중처럼 한때 못 읽은 것이면 권한 확인 중으로 두고 다시 읽는다(한 번 실패로 버튼이 계속 꺼지지 않게)
+  if (r.status === 0 || r.status >= 500) {
+    roleRetry = setTimeout(() => { if (seq === roleSeq && id === connectionId) readRole(tries + 1); },
+      ROLE_RETRY_MS[Math.min(tries, ROLE_RETRY_MS.length - 1)]);
+    return;
+  }
   roleReply = r.status === 200 && r.body ? { role: r.body.role, work_state: r.body.work_state } : null;
   if (!roleReply?.work_state?.system_mode) rolePending = false;
   s = withRole(s);
@@ -644,14 +653,17 @@ const rowOf = (robotId) => testRows(s).find(r => r.robotId === robotId);
 
 function renderNavigation() {
   const visible = testMenuVisible(s);
-  const access = visible ? "allowed" : rolePending && page !== "test" ? "pending" : "denied";
-  const { page: next, replaceHash } = resolveAdminPage(location.hash, access);
+  const access = visible ? "allowed" : rolePending ? "pending" : "denied";
+  // 시험 화면에 있던 중 권한을 다시 읽는 동안(연결이 잠깐 끊김 등)은 화면 · 입력 창을 그대로 두고 버튼만 막는다(canTest)
+  const keep = access === "pending" && page === "test" && location.hash === "#test" && s.mode === "TEST" && !s.switch;
+  const { page: next, replaceHash } = keep ? { page: "test", replaceHash: null } : resolveAdminPage(location.hash, access);
   if (replaceHash) history.replaceState(history.state, "", replaceHash);
+  const shown = visible || keep;
   const focus = document.activeElement;
-  const lostFocus = !visible && ($("test-view").contains(focus) || focus === $("m-test") ||
+  const lostFocus = !shown && ($("test-view").contains(focus) || focus === $("m-test") ||
     (tf && !tf.sending && $("tf").contains(focus)));
-  if (!visible && tf && !tf.sending) closeTest();
-  $("m-test").hidden = !visible;
+  if (!shown && tf && !tf.sending) closeTest();
+  $("m-test").hidden = !shown;
   $("m-test").textContent = TEST_SCREEN_TEXT.menu;
   for (const name of ["status", "orders", "robots", "stock", "test"]) {
     $(name + "-view").hidden = name !== next;
@@ -855,8 +867,8 @@ function currentCount(ctx) {
   return fresh && ctx && ctx.epoch === modeEpoch && ctx.closeId != null && ctx.closeId === s.close?.close_id &&
     ctx.phase === "COUNTING" && s.close.phase === ctx.phase;
 }
+// cl.busy는 보낸 요청의 답이 올 때까지 둔다(closeRequest가 푼다): 단계가 바뀌어도 답을 받기 전에 다른 요청을 못 보내게
 function invalidateClose(confirmed = false) {
-  cl.busy = false;
   if (!confirmed) {
     cl.confirming = false;
     cl.key = null;
@@ -878,8 +890,8 @@ async function closeRequest(method, path, body, sig, ctx = null) {
   const k = closeKey(JSON.stringify([method, path, sig]));
   if (ctx) ctx.request = k;
   const res = await source.closeCall(method, path, { account_id: accountId, ...body }, k.key);
-  if (k !== cl.key) return null;
-  cl.busy = false;
+  cl.busy = false;   // 한 번에 하나만 보내므로(위 cl.busy 확인) 답이 온 이 요청이 보내던 것
+  if (k !== cl.key) { renderClose(); return null; }
   if (ctx && !currentCount(ctx)) {
     if (fresh && ctx.epoch === modeEpoch && ctx.closeId === s.close?.close_id &&
         s.close.phase === "CONFIRMED" && res.status === 202) return { ok: res.body };
@@ -1395,7 +1407,7 @@ $("ob-note").oninput = () => { if (ob) { ob.note = $("ob-note").value; refreshOu
 $("ob-send").onclick = sendOutbound;
 $("ob-skip").onclick = closeOutbound;
 $("ob-reread").onclick = onOutboundReread;
-$("ob").addEventListener("cancel", (e) => { e.preventDefault(); closeOutbound(); });   // Esc
+$("ob").addEventListener("cancel", (e) => { e.preventDefault(); if (!ob?.sending) closeOutbound(); });   // Esc
 // accountId: 관리자 WS 주소에는 쓰지 않고, 스냅샷 읽기(역할 role)에 붙임
 source = await openSource({ view: "admin", accountId, demo: params.demo });
 source.onMessage(onMessage);
