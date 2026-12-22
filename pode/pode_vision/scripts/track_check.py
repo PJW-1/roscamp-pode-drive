@@ -45,10 +45,12 @@ def summary(detections, snapshots, seconds):
 
 
 def live(kinds, snapshot):
-    """지금 보이는 것 한 줄."""
-    now = " ".join(f"{k} {v}" for k, v in sorted(Counter(kinds).items())) or "없음"
+    """지금 보이는 것 한 줄. None은 앞 줄 뒤로 온 것이 없음."""
+    now = "검출이 안 온다" if kinds is None else " ".join(f"{k} {v}" for k, v in sorted(Counter(kinds).items())) or "없음"
+    if snapshot is None:
+        return f"보이는 것: {now} | 사람 속도: 추적이 안 온다"
     people = [f"#{t['id']} {t['speed']:.2f} m/s (vx {t['vx']:+.2f}, vy {t['vy']:+.2f}, 측정 {t['samples']})"
-              for t in people_now(snapshot or {"tracks": []})]
+              for t in people_now(snapshot)]
     return f"보이는 것: {now} | 사람 속도: {', '.join(people) or '없음'}"
 
 
@@ -73,12 +75,14 @@ def main():
     snapshots.clear()
     print(f"시작: {seconds:.0f} s 동안 받는다", flush=True)
     t0 = time.monotonic()
-    shown = t0
+    shown, seen = t0, (0, 0)
     while (now := time.monotonic()) - t0 < seconds:
         rclpy.spin_once(node, timeout_sec=0.1)
         if now - shown >= 1.0:
             shown = now
-            print(f"[{now - t0:4.0f} s] {live(detections[-1] if detections else [], snapshots[-1] if snapshots else None)}", flush=True)
+            new = [rows[-1] if len(rows) > k else None for rows, k in zip((detections, snapshots), seen, strict=True)]
+            seen = len(detections), len(snapshots)
+            print(f"[{now - t0:4.0f} s] {live(*new)}", flush=True)
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(json.dumps(x) + "\n" for x in [{"detections": detections}, *snapshots])
     print("결과:", *summary(detections, snapshots, seconds), sep="\n  ")

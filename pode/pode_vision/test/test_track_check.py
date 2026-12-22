@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -31,7 +32,8 @@ def test_a_walking_person_is_summed_up_by_track():
 def test_nobody_and_nothing_received():
     assert C.summary([], [], 5.0)[-1].startswith("사람 추적 없음")
     assert C.summary([["object"]], [snap(0.0, 0.0, 9, kind="object")], 5.0)[-1].startswith("사람 추적 없음")
-    assert C.live([], None) == "보이는 것: 없음 | 사람 속도: 없음"
+    assert C.live([], snap(0.0, 0.0, 9, kind="object")) == "보이는 것: 없음 | 사람 속도: 없음"
+    assert C.live(None, None) == "보이는 것: 검출이 안 온다 | 사람 속도: 추적이 안 온다"
     assert "#3 0.40 m/s" in C.live(["person"], snap(0.0, 0.4, 9, valid=False))
     assert C.live([], snap(0.0, 0.4, 9, age=0.6)).endswith("사람 속도: 없음")
 
@@ -50,7 +52,13 @@ def test_receives_from_the_running_nodes(tmp_path):
     seen = Detection3D(results=[ObjectHypothesisWithPose()])
     seen.results[0].hypothesis.class_id = "person"
 
-    def tick():
+    until = []
+
+    def tick():   # 받는 쪽이 붙고 2 s 뒤에 끊긴다
+        if trk.get_subscription_count() and not until:
+            until.append(time.monotonic() + 2.0)
+        if until and time.monotonic() > until[0]:
+            return
         det.publish(Detection3DArray(detections=[seen]))
         trk.publish(String(data=json.dumps(snap(0.2, 0.4, 9))))
     node.create_timer(0.1, tick)
@@ -58,11 +66,14 @@ def test_receives_from_the_running_nodes(tmp_path):
     ex.add_node(node)
     threading.Thread(target=ex.spin, daemon=True).start()
     try:
-        run = subprocess.run([sys.executable, str(SCRIPT), "pode1", "3", str(tmp_path / "t.jsonl")], capture_output=True, text=True, timeout=60)
+        run = subprocess.run([sys.executable, str(SCRIPT), "pode1", "5", str(tmp_path / "t.jsonl")], capture_output=True, text=True, timeout=60)
     finally:
         ex.shutdown()
         rclpy.shutdown(context=ctx)
     assert run.returncode == 0, run.stderr
     assert "camera_lost 0" in run.stdout and "사람 #3(map): 측정 9번, 속도 가운데값 0.40" in run.stdout
+    shown = [x for x in run.stdout.splitlines() if x.startswith("[")]
+    assert "#3 0.40 m/s" in shown[0]
+    assert "검출이 안 온다" in shown[-1] and "추적이 안 온다" in shown[-1]   # 끊긴 뒤 옛 속도를 지금 값처럼 찍지 않는다
     rows = [json.loads(x) for x in (tmp_path / "t.jsonl").read_text(encoding="utf-8").splitlines()]
     assert rows[0]["detections"][0] == ["person"] and rows[1]["tracks"][0]["id"] == 3
