@@ -7,8 +7,15 @@ R3 pass, each candidate alone, both training seeds k:
      T_k = max(2 SE_k, |r0vp_1 - r0vp_2|), SE from d_stage_judge (paired when the scenes match)
 Everything else (x_cross success, person collision difference, timeouts, w sign flips) is a record.
 
+Strict (imit): the teacher rule and the policies that imitate it, docs/rl_band_imitation_2026-12-22.md. The two
+conditions above and, for both training seeds k:
+  3. x_cross success rate: Delta_k > T_k
+  4. x_cross timeout rate <= 10 %
+ppo_next: 1, 3 and 4 met for both seeds and only 2 failed (the only case that goes on to PPO).
+
 Use: python person_wait_judge.py r3   <result dir> <pv21 dir> <out.json> <out.md> [candidate ...]
      (default r3a r3b; other candidates, e.g. r3b600 r3b900, are judged by the same criteria)
+     python person_wait_judge.py imit <result dir> <pv21 dir> <out.json> <out.md> <candidate ...>
      python person_wait_judge.py diag <diag result dir> <pv21 dir> <out.json> <out.md>
 """
 
@@ -27,6 +34,7 @@ LESS_FIRST = ("r3a", "r3b", "r3b600", "r3b900")  # smaller change / less trainin
 SEEDS = dsj.SEEDS
 CELLS = dsj.CELLS
 LIMIT = 0.36  # x_cross person collision rate, both seeds below it
+TIMEOUT_LIMIT = 0.10  # strict: x_cross timeout rate, both seeds at most this
 DECIDE = ((2, "success", "demo1", "gt_neg"), (2, "success", "aisle", "gt_neg"))
 RECORD = (
     ("person_collision", "xcross"), ("success", "xcross"),
@@ -94,7 +102,7 @@ def held_s(d: str) -> dict:
     return {"median": float(np.median(v)), "p90": float(np.percentile(v, 90))}
 
 
-def judge_r3(root: str, ctrl_root: str, cands=CANDS) -> dict:
+def judge_r3(root: str, ctrl_root: str, cands=CANDS, strict: bool = False) -> dict:
     gone = missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS], done=False)
     if gone:
         return {"complete": False, "missing": gone, "candidates": {}, "chosen": None}
@@ -125,10 +133,17 @@ def judge_r3(root: str, ctrl_root: str, cands=CANDS) -> dict:
             "time": [{"cell": c, "seed": k, **time_taken(data[(f"{cand}_s{k}", c)], data[(f"{CTRL}_s{k}", c)])}
                      for c in CELLS for k in SEEDS if dsj.same_episodes(data[(f"{cand}_s{k}", c)], data[(f"{CTRL}_s{k}", c)])],
         }
+        c = out["candidates"][cand]
+        rose = {k: r["delta"] > r["T"] for k in SEEDS for r in (row(data, cand, k, "success", "xcross"),)}
+        if strict:
+            late = {k: dsj.rate(data[(f"{cand}_s{k}", "xcross")], "timeout") for k in SEEDS}
+            in_time = {k: v <= TIMEOUT_LIMIT for k, v in late.items()}
+            xcross_ok, others_ok = all((*ok1.values(), *rose.values(), *in_time.values())), all(r["met"] for r in rows)
+            c.update(rose_by_seed=rose, timeout_xcross=late, timeout_ok_by_seed=in_time,
+                     **{"pass": xcross_ok and others_ok, "ppo_next": xcross_ok and not others_ok})
         if is_rule(cand):
-            rose = [row(data, cand, k, "success", "xcross") for k in SEEDS]
-            out["candidates"][cand]["xcross_success_rose"] = all(r["delta"] > r["T"] for r in rose)
-            out["candidates"][cand]["held_s"] = {(c, k): held_s(dsj.eval_dir(root, f"{cand}_s{k}", c)) for c in CELLS for k in SEEDS}
+            c["xcross_success_rose"] = all(rose.values())
+            c["held_s"] = {(c, k): held_s(dsj.eval_dir(root, f"{cand}_s{k}", c)) for c in CELLS for k in SEEDS}
     trained = {n: c for n, c in out["candidates"].items() if not is_rule(n)}
     out["chosen"] = choose(trained) if out["complete"] else None  # every candidate judged; a rule has nothing to export
     return out
@@ -154,10 +169,16 @@ def md_r3(res: dict) -> str:
         for k in SEEDS:
             lines.append(f"- x_cross person collision seed {k}: {100 * c['person_collision_xcross'][k]:.2f} % "
                          f"(< {100 * LIMIT:.0f} %: {'O' if c['cond1_by_seed'][k] else 'X'})")
-        if "held_s" in c:
+        if "ppo_next" in c:
+            lines += [f"- x_cross success rose by more than T, seed {k}: {'O' if c['rose_by_seed'][k] else 'X'}" for k in SEEDS]
+            lines += [f"- x_cross timeouts seed {k}: {100 * c['timeout_xcross'][k]:.2f} % (<= {100 * TIMEOUT_LIMIT:.0f} %: "
+                      f"{'O' if c['timeout_ok_by_seed'][k] else 'X'})" for k in SEEDS]
+            lines.append(f"- only demo1 or aisle failed (go on to PPO): {'yes' if c['ppo_next'] else 'no'}")
+        elif "held_s" in c:
             lines.append("- x_cross success rose by more than T for both seeds: " + (
                 "O" if c["xcross_success_rose"] else
                 "X (it passes, but the fewer collisions became timeouts, not arrivals)" if c["pass"] else "X"))
+        if "held_s" in c:
             lines += [f"- held by the rule, {cell} seed {k}: median {h['median']:.1f} s, p90 {h['p90']:.1f} s"
                       for (cell, k), h in c["held_s"].items()]
         lines += ["", *md_rows(c["rows"], True), "", "Record only:", "", *md_rows(c["record"], False)]
@@ -235,10 +256,11 @@ def md_diag(res: dict) -> str:
 
 
 def main(argv):
-    if len(argv) < 6 or argv[1] not in ("r3", "diag") or (argv[1] == "diag" and len(argv) != 6):
+    if len(argv) < 6 or argv[1] not in ("r3", "imit", "diag") or (argv[1] == "imit" and len(argv) < 7) or (argv[1] == "diag" and len(argv) != 6):
         raise SystemExit(__doc__)
-    md = md_r3 if argv[1] == "r3" else md_diag
-    res = judge_r3(argv[2], argv[3], tuple(argv[6:]) or CANDS) if argv[1] == "r3" else judge_diag(argv[2], argv[3])
+    md = md_diag if argv[1] == "diag" else md_r3
+    res = (judge_diag(argv[2], argv[3]) if argv[1] == "diag" else
+           judge_r3(argv[2], argv[3], tuple(argv[6:]) or CANDS, strict=argv[1] == "imit"))
     text = md(res)
     with open(argv[4], "w", encoding="utf-8") as f:
         for c in res.get("candidates", {}).values():

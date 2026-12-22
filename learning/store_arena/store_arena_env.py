@@ -985,9 +985,11 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
 
     def set_person_band(self, source: str, spec) -> None:
         """평가 전용 띠 규칙을 켬 (play.py --person_band). source true: 사람의 참 위치 · 속도, vision: 정책의 비전 칸과
-        속도 칸이 받는 것과 같은 탐지 (늦음 · 놓침 · 오차 · 오분류)."""
-        if source == "vision" and self.vision is None:
-            raise ValueError("--person_band vision needs vision_obs=1")
+        속도 칸이 받는 것과 같은 탐지 (늦음 · 놓침 · 오차 · 오분류). watch: 참 위치로 판단만 하고 로봇은 정책대로 간다. 이때
+        기록의 known 은 정책의 비전 칸이나 속도 칸에 지금 사람이 있는지다."""
+        if source in ("vision", "watch") and self.vision is None:
+            raise ValueError(f"--person_band {source} needs vision_obs=1")
+        self.band_watch = source == "watch"
         self.person_band = pb.BandRule(self.num_envs, self.step_dt, self.device, self.static_rects, spec)
         if source == "vision":
             self.person_fit = pb.PersonFit(self.num_envs, self.step_dt, self.vision.slots, self.device, spec.person_r)
@@ -1001,9 +1003,16 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             pos, vel, known = self.person_fit.now(self.episode_length_buf)
         r = self.route
         cap = self.v_cap if self.cap_active else torch.full_like(self.v_cap, ts.ACTION_LIMITS.v_max)
-        return self.person_band.step(
+        out, hold = self.person_band.step(
             target, self.r_path[r], self.r_cum[r], self.r_npts[r], self.prog, *self.robot_pose(), cap, pos, vel, known
         )
+        if not self.band_watch:
+            return out, hold
+        seen = self.vision_out[:, 0] * self.vision_out[:, 1] > 0  # 비전 칸의 목표가 사람
+        if self.person_vel is not None:
+            seen = seen | (self.person_vel_out[:, 2] > 0)
+        self.person_band.set_known(seen)
+        return target, hold
 
     def _write_movers(self, ids) -> None:
         origins = self.scene.env_origins[ids]

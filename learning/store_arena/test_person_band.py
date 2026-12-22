@@ -152,6 +152,23 @@ def test_someone_seen_standing_long_ago_and_now_walking_did_not_turn_here():
     assert r.turned.sum() == 1
 
 
+def reach(rest, t, near=0.2, moving=True):
+    """걷는 사람 (0.1 m/s, +y, 앞쪽 끝까지 near m) 이 t 초 뒤 있을 수 있는 구간 [y0, y1], slack 없이."""
+    r = rule(rest_s=rest)
+    r.p, r.u, r.speed, r.moving = T([[0.0, 0.0]]), T([[0.0, 1.0]]), T([0.1]), T([moving])
+    lo, hi = r._reach(T([[t]]), 0.0, T([near]), T([near]), T([1.0]))
+    return lo[0, 0, 1].item(), hi[0, 0, 1].item()
+
+
+def test_a_person_rests_at_the_end_before_walking_back():
+    assert reach(0.0, 1.0) == pytest.approx((0.1, 0.1), abs=1e-6)  # 끝에 닿기 전에는 쉬는 시간과 상관없음
+    assert reach(0.5, 1.0) == pytest.approx((0.1, 0.1), abs=1e-6)
+    assert reach(0.0, 3.0) == pytest.approx((0.1, 0.2), abs=1e-6)  # 2 s 에 닿고 바로 돌아서면 3 s 에 0.1
+    assert reach(0.5, 3.0) == pytest.approx((0.15, 0.2), abs=1e-6)  # 0.5 s 쉬면 아무리 일러도 0.15
+    assert reach(0.5, 2.3) == pytest.approx((0.2, 0.2), abs=1e-6)  # 쉬는 동안은 끝에 있음
+    assert reach(0.5, 1.0, moving=False) == pytest.approx((-0.1, 0.1), abs=1e-6)  # 이미 멈춘 사람은 바로 걸을 수 있음
+
+
 def test_reset_forgets_the_person():
     r = rule()
     x = 1.0 - FRONT - 0.03
@@ -201,8 +218,17 @@ def test_fit_started_late_has_the_pose_of_the_frames_already_taken():
     assert f.z[0, 0].tolist() == pytest.approx([0.8, 0.2], abs=1e-5)
 
 
+def test_the_known_column_can_be_replaced_without_touching_the_rest():
+    r = rule()
+    assert step(r, 1.0 - FRONT - 0.03, (1.0, -0.05), (0.0, 0.08))
+    before = r.state.clone()
+    r.set_known(T([False]))
+    assert before[0].tolist() == [True, True, False, False, True] and r.state[0].tolist() == [True, False, False, False, True]
+
+
 def test_parse():
     assert B.parse_band("true") == ("true", B.BandSpec())
+    assert B.parse_band("watch,rest_s=0.5") == ("watch", B.replace(B.BandSpec(), rest_s=0.5))
     src, spec = B.parse_band("vision,stop_m=0.3")
     assert src == "vision" and spec.stop_m == 0.3 and spec.need_turn == 1.0
     for bad in ("", "seen", "true,stop=1", "true,stop_m"):

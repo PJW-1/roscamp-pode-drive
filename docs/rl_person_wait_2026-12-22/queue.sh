@@ -11,11 +11,13 @@
 # band_try: 1024 envs, seed 11, x_cross with the strip rule (wiring and settings only, not judged).
 # band: the strip rule on the two speed policies, x_cross, demo1, aisle; same document, 2. Runs: ruleT_s1 ruleT_s2 (true
 # person state) ruleN_s1 ruleN_s2 (the detections the policy gets). Use ROOT=/d/isaac/runs/store_arena/band_1222.
+# teach: the strip rule as the teacher (true person state, the person rests at least 0.5 s at an end), the same three
+# evaluations, strict judge; docs/rl_band_imitation_2026-12-22.md. Use ROOT=/d/isaac/runs/store_arena/im_1222/teach.
 # A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
 # run needs another result folder (ROOT=...) - user, 2026-12-22.
 set -u
 SRC=${1:?frozen source dir (freeze.sh)}
-STAGE=${2:?smoke, diag, r3, more, band_try or band}
+STAGE=${2:?smoke, diag, r3, more, band_try, band or teach}
 shift 2
 SRC=$(cd "$SRC" && pwd) || exit 2
 [ -f "$SRC/SOURCE_SHA" ] && [ -f "$SRC/BASE_SHA" ] || { echo "$SRC: make it with freeze.sh"; exit 2; }
@@ -62,8 +64,8 @@ case "$STAGE" in
   diag) R=$ROOT/diag ;;
   r3 | more) R=$ROOT/runs ;;
   band_try) R=$ROOT/try_${SHA:0:12} ;;
-  band) R=$ROOT/runs ;;
-  *) echo "smoke, diag, r3, more, band_try or band"; exit 2 ;;
+  band | teach) R=$ROOT/runs ;;
+  *) echo "smoke, diag, r3, more, band_try, band or teach"; exit 2 ;;
 esac
 mkdir -p "$R"
 if [ -f "$R/SOURCE_SHA" ] && [ "$(cat "$R/SOURCE_SHA")" != "$SHA" ]; then
@@ -150,6 +152,13 @@ case "$STAGE" in
     done
     "$PY" "$S/person_wait_judge.py" r3 "$R" "$PV21" "$R/band.json" "$R/band.md" ruleT ruleN
     case $? in 0) ;; 3) echo "not judged yet: the other runs are missing" ;; *) echo "the judge failed"; FAIL=1 ;; esac
+    exit $FAIL ;;
+  teach)
+    FAIL=0
+    for k in 1 2; do
+      evals "ruleR_s$k" "$PV21/t_r0vp_s$k/model_2343.pt" "--person_band true,rest_s=0.5" || FAIL=1
+    done
+    "$PY" "$S/person_wait_judge.py" imit "$R" "$PV21" "$R/teach.json" "$R/teach.md" ruleR || FAIL=1
     exit $FAIL ;;
   more)
     [ $# -gt 0 ] || { echo "more needs run names"; exit 2; }

@@ -88,10 +88,11 @@ parser.add_argument(
     "--person_band",
     type=str,
     default="",
-    metavar="true|vision[,NAME=VALUE...]",
+    metavar="true|vision|watch[,NAME=VALUE...]",
     help="on top of the policy: stop before the strip the person will walk through, cross it in one go when the "
     "person cannot reach the robot, never stop inside it (person_band.py, which also has the settings). true = "
-    "true person position and velocity, vision = the detections the policy gets; evaluation only",
+    "true person position and velocity, vision = the detections the policy gets, watch = decide with the true "
+    "person but never stop the robot, blocked_step_frac is then the share of steps it would stop; evaluation only",
 )
 parser.add_argument(
     "--dump_obs",

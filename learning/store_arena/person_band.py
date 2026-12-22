@@ -1,6 +1,8 @@
 """사람이 지나갈 띠 앞에서 서고, 비면 한 번에 지나가는 규칙 (평가 전용, 시뮬레이터 없이).
 
 play.py --person_band true|vision. 기준과 값은 docs/rl_person_band_2026-12-22.md 2절.
+watch 는 참 위치로 같은 판단을 하되 로봇을 세우지 않는다 (따라 배우기의 선생이 낼 답과 부딪힌 자리의 기록,
+docs/rl_band_imitation_2026-12-22.md).
 
 입력은 사람의 위치 · 속도 한 쌍, 로봇이 갈 경로, 지도의 벽과 진열대뿐이다. 장면이 정한 건너는 선은 쓰지 않는다.
 - 띠: 사람이 걷는 직선을 앞뒤로 지도의 벽 · 진열대까지 늘린 선분. 로봇 발자국이 이 선분에
@@ -9,7 +11,8 @@ play.py --person_band true|vision. 기준과 값은 docs/rl_person_band_2026-12-
   있는 구간과 발자국 사이가 pass_m 이상이면 가고, 아니면 (v, w) 목표를 0 으로 둔다. 매 스텝 다시 본다.
 - 이미 띠 안이면 서지 않는다 (정책 목표 그대로 빠져나감).
 - 사람이 있을 수 있는 구간: 같은 속도로 가다가 벽이나 전에 돌아서는 것을 본 자리에서 되돌아온다. 끝에서 얼마나 쉴지는 모르므로
-  그 끝부터 바로 되돌아왔을 때의 자리까지 모두 본다. 걷다가 멈춘 사람은 어느 쪽으로든 바로 걸을 수 있다고 본다.
+  그 끝부터 되돌아왔을 때의 자리까지 모두 본다. 끝에서 적어도 rest_s 는 쉰다고 본다 (0 = 바로 되돌아올 수 있음, 따라 배우기의
+  선생은 0.5: 장면의 0 ~ 1 s 에 맞춘 값이고 실물 사람으로 잰 값이 아님). 걷다가 멈춘 사람은 어느 쪽으로든 바로 걸을 수 있다고 본다.
 - 걷는 것을 본 적이 없는 사람, still_s 넘게 멈춘 사람, 띠가 경로와 나란한 (min_cross_deg 미만) 사람은 정책에 맡긴다.
 - 사람이 안 보이면 마지막으로 안 때부터 지난 시간만큼 위 구간을 늘리고, memory_s 가 지나면 잊는다.
 """
@@ -32,6 +35,7 @@ class BandSpec:
     strip_m: float = 0.02  # 띠 구간을 정하는 여유
     pass_m: float = 0.01  # 지나는 동안 사람이 있을 수 있는 구간과 남겨야 하는 여유
     slack_s: float = 0.1  # 사람이 예측보다 이만큼 이르거나 늦어도 닿지 않아야 함
+    rest_s: float = 0.0  # 걷는 사람이 끝에 닿으면 적어도 이만큼 쉰 뒤 되돌아온다고 봄
     stop_m: float = 0.04  # 띠 구간까지 남은 경로가 이 이하면 결정
     blind_m: float = 0.0  # 출발한 뒤 띠 구간까지 이만큼도 안 남으면 다시 보지 않음 (가까이 서면 사람이 안 보임)
     confirm_s: float = 0.0  # 갈 수 있음이 이만큼 이어져야 출발
@@ -51,15 +55,16 @@ class BandSpec:
 # 참 위치는 띠 바로 앞에서 정한다. 비전은 0.15 m 안과 좌우 약 30 도 밖을 못 봐서 사람이 오가는 양 끝이 보이는 곳에서 정한다
 DEFAULTS = {
     "true": BandSpec(),
+    "watch": BandSpec(),
     "vision": BandSpec(stop_m=0.28, blind_m=0.12, confirm_s=0.15, need_turn=1.0, memory_s=12.0),
 }
 
 
 def parse_band(text: str) -> tuple[str, BandSpec]:
-    """play.py --person_band "true|vision[,이름=값...]"."""
+    """play.py --person_band "true|vision|watch[,이름=값...]"."""
     source, *rest = text.split(",")
     if source not in DEFAULTS:
-        raise ValueError(f"expected true or vision first, got {text!r}")
+        raise ValueError(f"expected true, vision or watch first, got {text!r}")
     names, kv = {f.name for f in fields(BandSpec)}, {}
     for part in rest:
         name, eq, value = part.partition("=")
@@ -160,6 +165,11 @@ class BandRule:
             v[env_ids] = 0
             setattr(self, name, v)
 
+    def set_known(self, known) -> None:
+        """기록의 known 칸만 바꿈 (watch: 정책이 지금 사람을 보는지)."""
+        k = STATE.index("known")
+        self.state = torch.cat((self.state[:, :k], known[:, None], self.state[:, k + 1 :]), -1)
+
     def _remember(self, person, vel, known) -> None:
         sp, dt = self.spec, self.dt
         speed = vel.norm(dim=-1)
@@ -220,11 +230,13 @@ class BandRule:
 
     def _reach(self, t, slack: float, near, far, back):
         """t (n, K) 초 뒤 사람이 있을 수 있는 구간의 두 끝 (n, K, 2). 걷는 사람은 앞쪽 끝까지는 같은 속도로 가고,
-        끝에서는 얼마나 쉴지 모르므로 그 끝부터 바로 되돌아왔을 때의 자리까지 모두 본다. 멈춘 사람은 양쪽 모두."""
+        끝에서는 얼마나 쉴지 모르므로 그 끝부터 rest_s 만 쉬고 되돌아왔을 때의 자리까지 모두 본다. 멈춘 사람은 양쪽 모두."""
         v = self.speed[:, None]
         early, late = v * (t - slack).clamp(min=0.0), v * (t + slack)
         hi = torch.minimum(late, far[:, None])
-        lo = torch.where(self.moving[:, None], torch.minimum(early, 2 * near[:, None] - late), -late)
+        end = near[:, None]
+        back_at = end - (v * (t + slack - self.spec.rest_s) - end).clamp(min=0.0)  # 끝에 닿기 전과 쉬는 동안은 끝
+        lo = torch.where(self.moving[:, None], torch.minimum(early, back_at), -late)
         lo = torch.maximum(lo, -back[:, None])
         p, u = self.p[:, None], self.u[:, None]
         return p + lo[..., None] * u, p + hi[..., None] * u

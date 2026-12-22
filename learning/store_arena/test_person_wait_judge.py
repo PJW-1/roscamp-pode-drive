@@ -149,6 +149,32 @@ def test_rules_are_judged_alone_and_say_when_collisions_only_became_timeouts(tmp
     assert "ruleN" in text and "became timeouts" in text
 
 
+def write_timeouts(root, run, share):
+    """run 의 x_cross 에피소드 가운데 앞의 share 를 시간 초과로, 나머지를 도착으로 바꿈."""
+    f = os.path.join(J.eval_dir(root, run, "xcross"), "episodes.npz")
+    z = dict(np.load(f))
+    keys = [str(k) for k in z["keys"]]
+    z["code"] = np.where(np.arange(N) < share * N, keys.index("timeout"), keys.index("success"))
+    np.savez_compressed(f, **z)
+
+
+def test_teacher_and_students_must_arrive_more_and_not_wait_out_the_clock(tmp_path):
+    names = ("ruleR", "imA", "imB", "imC")
+    person = {(n, k): 0.10 for n in names for k in W.SEEDS}
+    rose = {(n, k, "xcross"): 0.88 for n in ("ruleR", "imB", "imC") for k in W.SEEDS}
+    new, ctrl = r3_roots(tmp_path, person, {**rose, ("imC", 1, "aisle"): 0.55}, cands=names)
+    write_timeouts(new, "imB_s2", 0.30)  # 70 % 도착: 성공률은 올랐지만 30 % 는 서 있다 끝남
+    res = W.judge_r3(new, ctrl, names, strict=True)["candidates"]
+    assert res["ruleR"]["pass"] and not res["ruleR"]["ppo_next"]
+    assert not res["imA"]["pass"] and not any(res["imA"]["rose_by_seed"].values())
+    assert not res["imB"]["pass"] and res["imB"]["timeout_ok_by_seed"] == {1: True, 2: False} and not res["imB"]["ppo_next"]
+    assert not res["imC"]["pass"] and res["imC"]["ppo_next"]  # x_cross 셋은 맞고 aisle 만 틀림: 3번으로 감
+    loose = W.judge_r3(new, ctrl, names)["candidates"]
+    assert loose["imA"]["pass"] and loose["imB"]["pass"] and "ppo_next" not in loose["imB"]
+    text = W.md_r3(W.judge_r3(new, ctrl, names, strict=True))
+    assert "## imB: FAIL" in text and "timeouts" in text and "## ruleR: PASS" in text
+
+
 def test_time_taken_compares_the_scenes_both_finish(tmp_path):
     new, ctrl = str(tmp_path / "new"), str(tmp_path / "pv21")
     code = np.zeros(N, dtype=int)
