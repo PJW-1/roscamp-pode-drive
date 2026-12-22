@@ -178,7 +178,17 @@ Gazebo에는 카메라가 없으므로 `tools/vision_stand_in/person_detections.
 
 #### 5.2.1 실물 확인 (로봇 1대, 한 단계씩)
 
-추적 노드는 바퀴를 움직이지 않습니다. 로봇은 서 있는 채로 합니다(주행 · 관제 명령을 주지 않음). 아래는 `pode1` 예이고, 각 단계의 결과를 보고 다음으로 넘어갑니다. 모든 창은 4절 통신 설정을 한 셸에서 엽니다.
+추적 노드는 바퀴를 움직이지 않습니다. 로봇은 서 있는 채로 합니다(주행 · 관제 명령을 주지 않음). 아래는 `pode1` 예이고, 각 단계의 결과를 보고 다음으로 넘어갑니다.
+
+모든 창에서 먼저 통신 설정을 합니다. 실물 키트로 띄운 로봇은 키트의 `net.sh`(서버 `192.168.2.252:11811`)를 씁니다. 4절의 `iponic_real`(`tools/net/net_ds.sh`)은 옛 서버 주소 `192.168.0.252`라서 이 로봇들이 보이지 않습니다.
+
+```bash
+source "$IPONIC_WS/install/setup.bash"
+SUPER=1 source "$IPONIC_REPO/tools/real_pode/net.sh"
+ip route get 192.168.2.252     # src가 192.168.2.로 시작해야(관제 PC 자신이면 local …) 로봇 망에 붙은 PC다
+```
+
+WSL이 NAT 방식(`wslinfo --networking-mode`가 `nat`)이면 로봇 토픽을 받지 못합니다. 디스커버리 서버와 로봇이 WSL 안 주소로 답을 보낼 수 없고, WSL 망(`192.168.0.0/20` 같은 것)이 로봇 망을 덮으면 패킷이 랜으로 나가지도 않습니다. 관제 PC에서 하십시오.
 
 1. **PC에 빌드**: `cd "$IPONIC_WS" && colcon build --packages-up-to pode_vision && source install/setup.bash`
    - 기대: `Finished <<< pode_vision`. 새로 받은 폴더에서는 `--packages-select`로 하면 `podeamr`이 없어 실패합니다.
