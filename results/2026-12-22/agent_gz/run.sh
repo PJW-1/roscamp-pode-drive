@@ -32,14 +32,14 @@ TOP=$(readlink -f "$HERE/../../..")
 # 판 도구(faultlib.py)는 이 가지의 지도를 읽고 관제 · Gazebo는 빌드의 지도를 쓴다: 다르면 대기 지점 · 고정 경로가 어긋난다
 cmp "$TOP/pc/fleet_core/fleet_core/data/fleet_map_v7.yaml" "$(python3 -c 'from fleet_core.fleet_map.fleet_map import DATA; print(DATA)')/fleet_map_v7.yaml" || { echo "the build has another map: rebuild"; exit 1; }
 export AGENT_MEMORY=$ROOT/agent_memory.jsonl AGENT_RUN_ID=$NAME AGENT_FAKE=0
-case $ARM in rule) export AGENT_RECOVERY=0 ;; agent) export AGENT_RECOVERY=1 AGENT_ENV_DIR=$TOP ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;;
+case $ARM in rule) export AGENT_RECOVERY=0 ;; agent) export AGENT_RECOVERY=1 AGENT_ENV_DIR=${AGENT_ENV_DIR:-$TOP} ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;;
   hand) export AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_HAND_FILE=$OUT/hand.json AGENT_MEMORY=$OUT/agent_memory.jsonl ;; esac
 # 실물 키트와 같은 차례로 읽는다: 설정 파일(청소 2바퀴) 다음에 프로필
 KIT=$SRC/tools/real_pode/transport_cleaner
 export CONF=$SRC/results/2026-12-17/real_3robot/hosts.conf PROFILE=$KIT/real_1217.conf
 source "$KIT/conf.sh" || exit 1; source "$KIT/fleet_params.sh" || exit 1
-# 에이전트 칸: 꾸러미 · 키를 실물 키트와 같은 함수로 확인한다(이 가지의 것. 빌드보다 새로울 수 있다). .env는 이 가지 맨 위에 둔다
-source "$TOP/tools/real_pode/transport_cleaner/agent_env.sh" || exit 1; agent_ready "$TOP" || exit 1
+# 에이전트 칸: 꾸러미 · 키를 실물 키트와 같은 함수로 확인한다(이 가지의 것. 빌드보다 새로울 수 있다). .env의 폴더는 AGENT_ENV_DIR(비면 이 가지 맨 위)
+source "$TOP/tools/real_pode/transport_cleaner/agent_env.sh" || exit 1; agent_ready "${AGENT_ENV_DIR:-$TOP}" || exit 1
 # 프로필의 로봇 쪽 스위치가 아래 시뮬 인자와 같은지 본다(바뀌면 시뮬 인자도 고쳐야 한다)
 got="$NAV_CTL/${NAV_PLANNER:-}/${LOCAL_INFLATION:-}/$AISLE_FIRST$KEEP_TIMED$PLAN_FAIL_RETRY$RPP_CENTER$KEEPOUT_ESCAPE$CLEANER_NAV$POSE_HOLD$EKF$SCAN_DESKEW/$AMCL_ALPHA/${CLEANER_PLAN_KEEP:-}/$CLEAN_MAX_LAPS/${NAV_PROGRESS_S:-}/${MPPI_REGEN:-}/${EARLY_YIELD:-}${AMCL_REFRESH:-}${VISION_LINK:-}"
 want="a3g/smac2d//011111100/0.05//2/3.0/0/111"
@@ -60,7 +60,7 @@ echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 [ "$ARM" != hand ] || sed -i "s/^agent_call_cap: 20 /agent_call_cap: 900 /" fleet_params.yaml && { [ "$ARM" != hand ] || grep -q "^agent_call_cap: 900" fleet_params.yaml; } || { echo "agent_call_cap not set"; exit 1; }
 grep -q "^agent_recovery: $([ "$ARM" = rule ] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
 # 옛 빌드의 fleet_params.sh는 AGENT_ENV_DIR을 모른다: .env 자리가 관제에 닿지 않으면 키를 넣고도 가짜로 돈다
-[ "$ARM" != agent ] || grep -qF "agent_env_dir: \"$TOP\"" fleet_params.yaml || { echo "agent_env_dir is not $TOP: rebuild"; exit 1; }
+[ "$ARM" != agent ] || grep -qF "agent_env_dir: \"$AGENT_ENV_DIR\"" fleet_params.yaml || { echo "agent_env_dir is not $AGENT_ENV_DIR: rebuild"; exit 1; }
 echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat $(ls "$HERE"/*.py | grep -v /compare.py) "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)$([ -z "${PICK:-}${CMP:-}" ] || echo " pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml | sha1sum | cut -c1-10)")${CMP:+ cmp ${CMP// /+}} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
                kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
