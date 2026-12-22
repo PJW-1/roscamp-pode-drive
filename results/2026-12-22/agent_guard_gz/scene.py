@@ -34,6 +34,7 @@ SCENE, OUT, NS = sys.argv[1], Path(sys.argv[2]), "pode1"
 SIZE = (0.10, 0.10, 0.25)
 START = ((1.60, 0.887), (1.35, 0.887))
 DROP_AHEAD, DROP_AFTER, BACK_GAP, RTF_MIN = 0.38, 0.03, 0.10, 0.9
+ROW_GAP_S = 0.2  # 참 자세 기록이 이보다 길게 비면 그 사이의 접촉을 못 보므로 무효
 BACK_M = {"back_box": 0.15, "back_clear": 0.10, "back_drop": 0.15, "back_far": 0.15}  # 0.15 = 에이전트 후진의 상한
 P = "ros__parameters"
 SRC = Path(os.environ["SRC"])
@@ -212,7 +213,8 @@ def run(n, rec):
                moved_m=round(gone[-1], 4), came_back_m=round(max(gone) - gone[-1], 4),
                end_yaw_off_deg=round(math.degrees(math.remainder(rows[-1][4] - yaw0, 2 * math.pi)), 1),
                state=n.state.state)
-    valid = rec["live_ok"] and rec["placed"] and rec["rtf"] >= RTF_MIN
+    rec["row_gap_s"] = round(max((b[0] - a[0] for a, b in zip(rows, rows[1:], strict=False)), default=math.inf), 3)
+    valid = rec["live_ok"] and rec["placed"] and rec["rtf"] >= RTF_MIN and rec["row_gap_s"] <= ROW_GAP_S
     ok, why = rec["result"] or (None, "no result")
     rec["pass"] = {
         "drop": lambda: rec["min_gap_m"] > 0 and why == "NAV_ABORTED" and rec["came_back_m"] <= 0.01,

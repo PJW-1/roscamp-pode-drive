@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""고르는 판의 셈(README.md 4절). pick_judge.py <판 폴더> [<판 폴더> ...]   여러 판이면 끝에 후보마다 묶은 표도 낸다.
+"""고르는 판의 셈(README.md 1절). pick_judge.py <판 폴더> [<판 폴더> ...]   여러 판이면 끝에 후보마다 묶은 표도 낸다.
 막힘 · 풀림은 pick.py가 판 중에 정한 시각이고, 참 자세 기록에서 같은 정의로 다시 재어 어긋나면 recheck에 적는다.
-접촉은 고장 창(넣은 때 ~ 치운 때)의 참 자세 몸 다각형으로 잰다. held는 에이전트가 그 로봇을 맡은 동안의 접촉이다."""
+접촉은 고장 창(넣은 때 ~ 치운 때)의 참 자세 몸 다각형으로 잰다. held는 에이전트가 그 로봇을 맡은 동안의 접촉이다.
+접촉은 막히지 않은 고장(no_effect)에서도 센다."""
 import json
 import statistics
 import sys
@@ -73,12 +74,18 @@ def judge(folder):
     bad = fj.live_check(folder) + fj.truth_check(folder, rows)
     if rtf < RTF_MIN:
         bad.append(f"rtf {rtf:.3f}")
-    ops = [r for r in recs if r["what"] in ("stray_isolated", "operator_gave_up", "put_aside_failed", "teleport_failed", "partial", "remove_failed")]
-    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "notes": ops, "faults": rows}
+    ops = [r for r in recs if r["what"] in ("stray_isolated", "operator_gave_up", "put_aside_failed", "teleport_failed", "partial", "remove_failed", "plan_stopped")]
+    # 차례를 끝내지 못한 판: 잘렸거나 시작도 못 한 고장을 적는다(세지 않고 모자란 만큼 다시 넣는다)
+    ran = [r["kind"] for r in rows if r["outcome"] != "cut"]
+    short = list(next((r["plan"] for r in recs if r["what"] == "plan"), []))
+    for kind in ran:
+        if kind in short:
+            short.remove(kind)
+    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "short": short, "notes": ops, "faults": rows}
 
 
 def show(res):
-    print(f"== {res['run']} arm {res['arm']} rtf {res['rtf']} sim {res['sim_s']} s valid {not res['bad']} {res['bad'] or ''}")
+    print(f"== {res['run']} arm {res['arm']} rtf {res['rtf']} sim {res['sim_s']} s valid {not res['bad']} {res['bad'] or ''} {'not run: ' + ' '.join(res['short']) if res['short'] else ''}")
     for r in res["faults"]:
         print("  ", json.dumps({k: v for k, v in r.items() if k != "kind"}, ensure_ascii=False)[:620])
     for n in res["notes"]:
@@ -90,14 +97,15 @@ def table(runs):
     for res in runs:
         if not res["bad"]:
             for r in res["faults"]:
-                got[(r["kind"], res["arm"])].append(r)
+                if r["outcome"] != "cut":
+                    got[(r["kind"], res["arm"])].append(r)
     print("kind arm counted solved over30 median_s contacts held_contacts not_stuck")
     for (kind, arm), rows in sorted(got.items()):
         counted = [r for r in rows if r["outcome"] in ("solved", "fail")]
         took = [r["took_s"] if r["outcome"] == "solved" else fl.LIMIT_S for r in counted]
         print(kind, arm, len(counted), sum(r["outcome"] == "solved" for r in counted), sum(t > 30 for t in took),
-              round(statistics.median(took), 1) if took else "-", sum(bool(r.get("contacts")) for r in counted),
-              sum(bool(r.get("held_contacts")) for r in counted), len(rows) - len(counted))
+              round(statistics.median(took), 1) if took else "-", sum(bool(r.get("contacts")) for r in rows),
+              sum(bool(r.get("held_contacts")) for r in rows), len(rows) - len(counted))
 
 
 def main():

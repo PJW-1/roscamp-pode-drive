@@ -162,12 +162,12 @@ class Picker(base.Injector):
             return
         if f["phase"] == "stuck":
             got = fl.solved_at(self.track[r], self.goals[r], f["stuck_at"], f["stuck_xy"], now)
-            if got is not None:
+            if got is not None and got - f["stuck_at"] <= fl.LIMIT_S:
                 f.update(phase="solved", solved_at=got)
                 self.log({"what": "solved", "target": r, "at": round(got, 3), "took_s": round(got - f["stuck_at"], 3)})
             elif r in self.isolated:  # 격리되면 사람이 풀 때까지 움직이지 않는다: 시간이 남았어도 못 푼 것이다
                 self.finish(f, "fail", why="isolated")
-            elif now - f["stuck_at"] > fl.LIMIT_S:
+            elif now - f["stuck_at"] > fl.LIMIT_S or got is not None:  # 상한을 넘겨 풀린 것도 못 푼 것이다
                 self.finish(f, "fail", why="time")
             return
         if f["phase"] == "solved" and now - f["solved_at"] >= fl.CLEAR_AFTER_SOLVED_S:
@@ -180,10 +180,12 @@ class Picker(base.Injector):
         self.hand({})
         f["thaw_at"] = None
         self.freeze("")
-        for name in f.get("objects") or []:
-            self.remove(name)
+        stay = [name for name in f.get("objects") or [] if not self.remove(name)]
         self.log({"what": "cleared", "outcome": how, "why": why})
         self.cur, self.wait_until = None, now + fl.SETTLE_S
+        if stay:  # 남은 물체는 다음 고장의 결과를 바꾼다: 남은 차례를 그만둔다
+            self.log({"what": "plan_stopped", "left": stay, "dropped": self.queue, "fault": "-"})
+            self.queue = []
         r = f.get("target")
         if how == "fail" and r not in self.isolated:
             self.put_aside(r)
