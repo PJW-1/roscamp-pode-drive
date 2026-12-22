@@ -1836,7 +1836,6 @@ test("estop: 장치 준비 확인 — 관리자 [비상정지] · 새 정지 · 
   eq(estopPanel(pressed).kind, "stop");
   // [장치 준비 완료] → 해제 값 → 명령 완료(순서 바꿔서도)
   const sent = applyCommandReply(startRelease(boot, "rid-1"), ESTOP_KEY, 202, {});
-  eq(sent.commands[ESTOP_KEY].kind, "device");
   const done = { type: "command_result", data: { request_id: "rid-1", command: "estop_release", target: "", result: "ACCEPTED", reason: "", detail: "" } };
   const a = applyMessage(withEstop(sent, OFF), done);
   const b = withEstop(applyMessage(sent, done), OFF);
@@ -1846,8 +1845,17 @@ test("estop: 장치 준비 확인 — 관리자 [비상정지] · 새 정지 · 
   eq(estopNoticeText(boot), null);
   // 누른 정지 해제는 지금 글
   const sent2 = startRelease(s0, "rid-2");
-  eq(sent2.commands[ESTOP_KEY].kind, "stop");
   eq(estopNoticeText(withEstop(sent2, OFF)), ESTOP_TEXT.released);
+  // (a) 다른 화면이 [장치 준비 완료]로 풂: 이 화면엔 해제 칸 없이 해제 값만 옴
+  eq(boot.commands[ESTOP_KEY], undefined);
+  eq(estopNoticeText(withEstop(boot, OFF)), ESTOP_TEXT.deviceReleased);
+  // (b) 이 화면의 장치 준비 해제가 실패해 칸이 남은 뒤 태블릿 정지 → 다른 화면이 해제: 남은 칸과 무관하게 누른 정지 글
+  const failed = applyCommandReply(startRelease(boot, "rid-3"), ESTOP_KEY, 503, {});
+  const tablet = withEstop(failed, { ...ACTIVE, source: "TABLET", stamp: { sec: ACTIVE.stamp.sec + 2, nanosec: 0 } });
+  ok(tablet.commands[ESTOP_KEY]);
+  eq(estopNoticeText(withEstop(tablet, OFF)), ESTOP_TEXT.released);
+  // [작업 시작] · 새 정지면 알림 없음
+  eq(estopNoticeText(applyMessage(withEstop(boot, OFF), { type: "work_state", data: { ...ws("RUN"), estop: OFF } })), null);
 });
 
 test("estop: estop 칸 없는 work_state는 지난 값을 둠, 스냅샷의 주소 글", () => {
@@ -1871,7 +1879,7 @@ test("estop: 작업 시작 버튼, 409 글은 최종 글 그대로", () => {
   const s = applyMessage(initialState(), snap({ work_state: { ...ws("PAUSE"), estop: ACTIVE } }));
   eq(runModeButton(s).disabled, true);
   eq(runModeNote(s, { gotState: true, accountId: 1 }), "비상정지 중이라 작업을 시작할 수 없습니다. 먼저 비상정지를 해제하세요.");
-  eq(runModeNote({ ...s, estop: { active: null, source: "", stamp: null } }, { gotState: true, accountId: 1 }),
+  eq(runModeNote(withEstop(s, { active: null, source: "", stamp: null }), { gotState: true, accountId: 1 }),
      "장치 준비를 확인한 뒤 시작할 수 있습니다.");
   eq(runModeNote({ ...s, estop: null }, { gotState: true, accountId: 1 }),                    // 값을 받기 전은 지금 글
      "비상정지 상태를 아직 확인하지 못해 작업을 시작할 수 없습니다.");

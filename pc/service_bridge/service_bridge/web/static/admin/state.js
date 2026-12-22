@@ -30,7 +30,8 @@ export function initialState() {
     // estopPress: 마지막 [비상정지] 누름 {seq, result({text, tone} · 답 전 null)}, 정지 값이 바뀌면 null.
     // estopPressSeq: 누름 차례 번호(늘기만 함, 늦게 온 앞 누름의 답을 거름)
     // estopPressedStamp: 장치 준비 확인 중 이 화면에서 [비상정지]를 눌러 성공한 정지의 stamp(누른 정지로 기억, 설계 5-1 v0.2)
-    estop: null, estopUrl: "", estopNotice: false, estopPress: null, estopPressSeq: 0, estopPressedStamp: null };
+    // estopNoticeKind: 해제를 볼 때 직전 정지의 종류(estopKind, "device" · "stop"), 해제 알림 글을 고름(설계 5-1)
+    estop: null, estopUrl: "", estopNotice: false, estopNoticeKind: null, estopPress: null, estopPressSeq: 0, estopPressedStamp: null };
 }
 
 // work_state 칸에서 비상정지 세 칸을 읽음. estop 칸이 없으면 지난 값(마감 · 전환 알림이 판을 "모름"으로 뒤집지 않음).
@@ -40,9 +41,14 @@ function estopOfMsg(s, ws, d, runMode) {
   const estop = Object.hasOwn(w, "estop") ? w.estop : s.estop;
   const estopUrl = typeof d.estop_url === "string" ? d.estop_url : s.estopUrl;
   let estopNotice = s.estopNotice;
+  let estopNoticeKind = s.estopNoticeKind;
   if (estop && estop.active === true) estopNotice = false;                              // 새 정지: 지난 해제 안내를 지움
-  else if (s.estop && s.estop.active === true && estop && estop.active === false) estopNotice = true;   // 해제를 본 때만
+  else if (s.estop && s.estop.active === true && estop && estop.active === false) {     // 해제를 본 때만
+    estopNotice = true;
+    estopNoticeKind = estopKind(s.estop, s.estopPressedStamp);                           // 바뀌기 전 값으로 고름(어느 화면이 풀었든)
+  }
   if (runMode === "RUN") estopNotice = false;
+  if (!estopNotice) estopNoticeKind = null;
   const estopPress = estopValueChanged(s.estop, estop) ? null : s.estopPress;
   // 기억한 누른 정지: 해제되거나 다른 stamp가 오면 지움
   const keep = !!s.estopPressedStamp && !!estop && estop.active !== false && sameStamp(estop.stamp, s.estopPressedStamp);
@@ -52,7 +58,7 @@ function estopOfMsg(s, ws, d, runMode) {
     commands = { ...s.commands };
     delete commands[ESTOP_KEY];
   }
-  return { estop, estopUrl, estopNotice, estopPress, estopPressSeq: s.estopPressSeq, estopPressedStamp, commands };
+  return { estop, estopUrl, estopNotice, estopNoticeKind, estopPress, estopPressSeq: s.estopPressSeq, estopPressedStamp, commands };
 }
 
 // work_state 칸에서 작업 모드 두 칸을 읽음. 칸이 없으면 지난 값
@@ -1048,10 +1054,10 @@ export function estopPressView(s) {
   return s.estopPress ? s.estopPress.result : null;
 }
 
-// 해제 명령을 보내는 중으로 바꿈. 칸에 그때의 정지 값(stamp)과 종류(kind)를 적어 둠(새 정지인지 · 어느 알림인지 가림)
+// 해제 명령을 보내는 중으로 바꿈. 칸에 그때의 정지 값(stamp)을 적어 둠(나중에 새 정지인지 가림)
 export function startRelease(s, requestId, now = Date.now()) {
   const n = startCommand(s, ESTOP_KEY, "estop_release", requestId, null, null, now);
-  return setCommand(n, ESTOP_KEY, { stamp: (s.estop && s.estop.stamp) || null, kind: estopKind(s.estop, s.estopPressedStamp) });
+  return setCommand(n, ESTOP_KEY, { stamp: (s.estop && s.estop.stamp) || null });
 }
 
 // 누른 뒤 보낼 요청(본문은 호출 쪽이 계정으로 만듦). 확인 창에서 취소하면 null. 장치 준비 확인은 현장 확인 창
@@ -1060,11 +1066,10 @@ export function estopReleaseRequest(s, confirmFn) {
   return confirmFn(text) ? {} : null;
 }
 
-// 머리 알림 자리의 해제 알림 글(해제를 본 뒤 [작업 시작] 전까지), 없으면 null. 직전 해제가 장치 준비 확인이었으면 그 글
+// 머리 알림 자리의 해제 알림 글(해제를 본 뒤 [작업 시작] 전까지), 없으면 null. 직전 정지가 장치 준비 확인이었으면 그 글
 export function estopNoticeText(s) {
   if (!s.estopNotice) return null;
-  const c = s.commands[ESTOP_KEY];
-  return c && c.kind === "device" ? ESTOP_TEXT.deviceReleased : ESTOP_TEXT.released;
+  return s.estopNoticeKind === "device" ? ESTOP_TEXT.deviceReleased : ESTOP_TEXT.released;
 }
 
 // 해제 결과 글: 판과 따로 판 밖 자리에 그림(해제되면 판이 닫혀도 남음). 없으면 null
