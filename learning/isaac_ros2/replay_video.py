@@ -35,6 +35,14 @@ def read_run(folder: Path) -> SimpleNamespace:
     return SimpleNamespace(rows=rows, made=made, agent=json.loads(agent.read_text(encoding="utf-8")) if agent.exists() else None)
 
 
+def check(made: dict, agent: dict | None) -> None:
+    """막힌 자리로 옮겨졌고(fault.py) 판정까지 끝난 판만 그린다. 아니면 까닭을 말하고 멈춘다."""
+    if made["arena"] not in arena_map.LAYOUTS:
+        raise SystemExit(f"cannot draw arena {made['arena']!r}")
+    if not agent or not (made.get("fault") or {}).get("placed_at"):
+        raise SystemExit("only a run with a placed robot (--fault) and an agent.json can be drawn")
+
+
 def end_of_story(agent: dict) -> tuple[float, bool]:
     """(풀리거나 격리된 시각, 풀렸는가). 둘 다 아니면 (inf, False)."""
     if agent.get("solve_s") is not None:
@@ -42,11 +50,9 @@ def end_of_story(agent: dict) -> tuple[float, bool]:
     return next((e["t"] for e in agent["events"] if e["code"] == "ROBOT_ISOLATED"), math.inf), False
 
 
-def frame_times(rows, agent: dict | None, held: float | None) -> list[float]:
-    """그릴 시각들: 막히기 조금 전부터 풀린 조금 뒤까지. 막힘이 없으면 판 전체."""
-    begin, end = rows[0][0], rows[-1][0]
-    if agent and held is not None:
-        begin, end = max(begin, held - BEFORE_S), min(end, end_of_story(agent)[0] + AFTER_S)
+def frame_times(rows, agent: dict, held: float) -> list[float]:
+    """그릴 시각들: 막히기 조금 전부터 풀린 조금 뒤까지."""
+    begin, end = max(rows[0][0], held - BEFORE_S), min(rows[-1][0], end_of_story(agent)[0] + AFTER_S)
     return [begin + k / FPS for k in range(int((end - begin) * FPS) + 1)]
 
 
@@ -75,11 +81,13 @@ def phases(agent: dict, fault: dict) -> list[tuple[float, str, str, str]]:
     """(시작 시각, 색, 큰 글씨, 설명)을 시간 차례로."""
     off = math.dist(fault["spot"][:2], fault["told"][:2]) * 100
     out = [(-math.inf, BLUE, "달리는 중", "칸에서 나와 목표로 간다"),
-           (fault["placed_at"], RED, "막힘", f"시험을 위해 막힌 자리로 옮기고 위치를 {off:.1f} cm 틀리게 믿게 했다. 관제가 길을 찾지 못한다")]
+           (fault["placed_at"], RED, "막힘", f"시험을 위해 막힌 자리로 옮기고 위치를 {off:.1f} cm 틀리게 알려 줬다. 이 자리에서는 관제가 길을 찾지 못한다")]
     done, ok = end_of_story(agent)
     out += [(a["t"], AMBER, tool_name(a), who(agent, a)) for a in agent["tools"] if a["t"] < done]
+    out += [(c["t"], RED, "닿음", f"{c['what']}에 닿았다") for c in agent["contacts"]]
     if ok:
-        touch = "닿은 곳 없음" if not agent["contacts"] else f"닿은 곳 {len(agent['contacts'])}번"
+        n = sum(c["t"] <= done for c in agent["contacts"])
+        touch = f"닿은 곳 {n}번" if n else "닿은 곳 없음"
         out.append((done, GREEN, "풀림", f"막힌 뒤 {agent['solve_s']:.1f}초 만에 벗어나 다시 목표로 간다. {touch}"))
     elif done < math.inf:
         out.append((done, RED, "못 풂", f"막힌 뒤 {done - agent['stuck_s']:.1f}초 만에 관제가 로봇을 격리했다. 사람이 풀어야 한다"))
@@ -89,7 +97,8 @@ def phases(agent: dict, fault: dict) -> list[tuple[float, str, str, str]]:
 # ---- Isaac에서 그리기 ----
 def render(folder: Path) -> int:
     run = read_run(folder)
-    times = frame_times(run.rows, run.agent, (run.made.get("fault") or {}).get("held_at"))
+    check(run.made, run.agent)
+    times = frame_times(run.rows, run.agent, run.made["fault"]["held_at"])
     out = folder / "replay"
     out.mkdir()  # 있으면 멈춘다: 앞 그림과 섞이지 않게
     from isaacsim import SimulationApp
@@ -169,6 +178,7 @@ def caption(folder: Path, out: Path) -> int:
     from PIL import Image, ImageDraw, ImageFont
 
     run = read_run(folder)
+    check(run.made, run.agent)
     times = json.loads((folder / "replay" / "times.json").read_text())
     said, steps = believed(folder, run.made["ns"]), phases(run.agent, run.made["fault"])
     boxes, scale = arena_map.boxes(run.made["arena"]), 255.0  # px/m, 작은 지도
@@ -196,8 +206,9 @@ def caption(folder: Path, out: Path) -> int:
             return x0 + x * scale, y0 - y * scale
 
         d.rectangle((1280, 590, 1900, 900), fill="#ffffff", outline="#cfd5dd", width=2)
-        for x1, y1, x2, y2, _ in boxes.values():
-            d.rectangle((*px(x1, y2), *px(x2, y1)), fill="#9aa4b2")
+        for group, color in ((boxes, "#9aa4b2"), (run.made["boxes"], AMBER)):  # 경기장, --box로 더한 상자
+            for x1, y1, x2, y2, _ in group.values():
+                d.rectangle((*px(x1, y2), *px(x2, y1)), fill=color)
         path = [px(*r[1:3]) for r in run.rows if times[0] <= r[0] <= t]
         for a, b in zip(path, path[1:], strict=False):
             if math.dist(a, b) < 20:  # 옮겨 놓은 순간은 잇지 않는다

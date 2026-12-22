@@ -2,6 +2,7 @@
 
 import math
 
+import pytest
 import replay_video as rv
 
 FAULT = dict(held_at=10.0, placed_at=10.5, spot=(0.606, 0.704, -0.1), told=(0.651, 0.714, -0.1))
@@ -16,7 +17,6 @@ def agent(**kw):
 def test_the_clip_runs_from_before_the_stop_to_after_the_way_out():
     times = rv.frame_times(ROWS, agent(), 10.0)
     assert times[0] == 4.0 and abs(times[-1] - 28.5) < 0.11 and abs(times[1] - times[0] - 0.1) < 1e-9
-    assert rv.frame_times(ROWS, None, None)[-1] <= ROWS[-1][0]
 
 
 def test_pose_is_the_nearest_record():
@@ -31,7 +31,27 @@ def test_a_solved_run_says_what_was_done_and_by_whom():
     assert "가짜" in rv.phases(agent(), FAULT)[2][3]
     real = [dict(t=12.0, source="llm", tool="wait", args="{}")]
     assert rv.phases(agent(tools=real), FAULT)[2][2:] == ("기다리기", "에이전트가 고른 행동이다")
-    assert "닿은 곳 1번" in rv.phases(agent(contacts=[1]), FAULT)[-1][3]
+
+
+def test_a_touch_is_shown_when_it_happened():
+    before = rv.phases(agent(contacts=[dict(t=13.0, what="shelf_1")]), FAULT)
+    assert [p[2] for p in before] == ["달리는 중", "막힘", "뒤로 12 cm", "닿음", "풀림"]
+    assert "shelf_1" in before[3][3] and "닿은 곳 1번" in before[-1][3]
+    after = rv.phases(agent(contacts=[dict(t=24.0, what="wall_east")]), FAULT)
+    assert "닿은 곳 없음" in after[-2][3] and after[-1][2] == "닿음"
+
+
+def test_the_robot_was_told_a_wrong_place_not_said_to_believe_it():
+    assert "4.6 cm 틀리게 알려" in rv.phases(agent(), FAULT)[1][3]
+
+
+def test_only_a_judged_run_with_a_placed_robot_is_drawn():
+    good = dict(arena="v7", fault=FAULT)
+    rv.check(good, agent())
+    for made, judged in ((good, None), (dict(good, fault=None), agent()), (dict(good, fault=dict(FAULT, placed_at=None)), agent()),
+                         (dict(good, arena="temporary"), agent())):
+        with pytest.raises(SystemExit):
+            rv.check(made, judged)
 
 
 def test_an_isolated_run_is_not_called_solved():
