@@ -1,6 +1,6 @@
 """Gazebo 3대 시뮬 전용 노드 둘. 실물에서는 쓰지 않는다.
 sim_stand_in: 로봇마다 실제 위치 중계(/sim/truth/{pode}), 시뮬 배터리(/{pode}/sim/battery), 선택적으로 도크 대역과 peer_obstacles 노드를 둔다.
-  도크 대역은 주차 칸 마커 도킹 동안에만 /{pode}/cmd_vel을 낸다.
+  도크 대역은 주차 칸과 측면(ID 1) 마커 도킹 동안에만 /{pode}/cmd_vel을 낸다.
   그동안 pode_fsm의 dock은 dock_fsm으로 비켜 있고 Nav2 goal은 없다.
 wait_ready: 모든 로봇의 /{pode}/state가 IDLE로 1 s 이어지면 0으로 끝난다(ready.py). timeout_s(벽시계) 안에 안 되면 1.
 """
@@ -45,6 +45,7 @@ from fleet_gz_sim.dock_stand_in import (
     park_plan,
     park_step,
     require_dock_stub_allowed,
+    side_plan,
     stub_may_answer,
 )
 from fleet_gz_sim.fleet_setup import stand_in_inputs
@@ -93,7 +94,7 @@ class SimStandIn(Node):
         self._batteries: dict[str, tuple[Battery, object]] = {}  # 로봇: (모형, 발행자)
         self._battery_at: dict[str, tuple[float, float]] = {}  # 지난 배터리 계산 때 자리
         self._turn: dict[str, int] = {}  # 로봇마다 마지막으로 받은 도크 목표 번호
-        self._cmd: dict[str, object] = {}  # 로봇마다 바퀴 명령 발행자(주차 칸 도킹 동안만 낸다)
+        self._cmd: dict[str, object] = {}  # 로봇마다 바퀴 명령 발행자(움직이는 도킹 동안만 낸다)
         qos = to_ros_qos(contract.qos("robot_state"))
         group = ReentrantCallbackGroup()
         if estop_required:
@@ -192,6 +193,11 @@ class SimStandIn(Node):
             self.get_logger().warn(f"{robot}: dock {handle.request.dock_id!r} is not a station")
             handle.abort()
             return Dock.Result(success=False)
+        with self._lock:
+            pose = self._pose.get(robot)
+        plan = side_plan(self._site, handle.request.dock_id, pose) if pose is not None else None
+        if plan is not None:
+            return self._park(robot, handle, turn, plan)
         target = self._site.node_pose(station.dock)
         start, phase = self._now(), ""
         watch = ClockWatch(CLOCK_STALL_S)
@@ -230,13 +236,13 @@ class SimStandIn(Node):
         return None
 
     def _park(self, robot: str, handle, turn: int, plan):
-        """주차 칸 마커 도킹: 실제 위치를 보며 다가가기, 제자리 180° 회전, 후진으로 칸에 세운다.
-        회전과 후진 동안 몸과 진열대 · 벽 사이 최소 틈을 재서 PARK_DOCK 줄로 남긴다.
+        """마커 도킹: 실제 위치를 보며 다가가기, 제자리 회전, 후진(측면 도크는 전진)으로 끝 자리에 세운다.
+        회전과 그 뒤 이동 동안 몸과 진열대 · 벽 사이 최소 틈을 재서 PARK_DOCK 줄로 남긴다.
         틈은 기록 전용이고 판정에는 쓰지 않는다."""
         pub = self._cmd[robot]
         start, phase, step = self._now(), "", "approach"
         watch = ClockWatch(CLOCK_STALL_S)
-        gaps = [math.inf, math.inf]  # 회전 · 후진 동안 (진열대, 벽) 최소 틈
+        gaps = [math.inf, math.inf]  # 회전과 그 뒤 이동 동안 (진열대, 벽) 최소 틈
         why = ""  # 비지 않으면 그 까닭으로 실패
         try:
             while rclpy.ok():
@@ -279,7 +285,7 @@ class SimStandIn(Node):
         return self._judge(robot, handle, plan.end, gaps=gaps, why=why)
 
     def _park_record(self, robot: str, dock_id: str, ok: bool, outcome, gaps, why: str) -> None:
-        """주차 도킹 결과 줄과, 판 폴더 로그에서 grep PARK_DOCK으로 모을 key=value 줄."""
+        """움직인 도킹의 결과 줄과, 판 폴더 로그에서 grep PARK_DOCK으로 모을 key=value 줄."""
         ex, ey = outcome[1], outcome[2]
         self.get_logger().info(
             f"{robot}: dock {dock_id} {'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm, "

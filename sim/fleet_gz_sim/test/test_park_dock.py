@@ -1,4 +1,4 @@
-"""시뮬 도크 대역의 주차 칸 마커 도킹: 앞 자리 E-n에서 P-n까지 움직임 계산. ROS 없이 돈다."""
+"""시뮬 도크 대역의 마커 도킹: 앞 자리에서 끝 자리(P-n, W, O)까지 움직임 계산. ROS 없이 돈다."""
 import math
 from types import SimpleNamespace
 
@@ -11,6 +11,7 @@ from fleet_gz_sim.dock_stand_in import (
     park_feedback,
     park_plan,
     park_step,
+    side_plan,
 )
 
 NORTH, SOUTH = math.pi / 2, -math.pi / 2
@@ -153,3 +154,39 @@ def test_the_real_v7_map_gives_the_same_plan():
         shelf, wall = body_gaps(site, end[:2])
         assert wall == pytest.approx(0.103 - BODY_RADIUS_M, abs=0.01)
         assert shelf > wall  # 칸 앞에는 진열대가 없다
+
+
+STATIONS = {"WORK": ("W", "W_F", (1.887, 0.505), NORTH), "OUTBOUND": ("O", "O_F", (0.22, 0.887), math.pi)}
+
+
+@pytest.mark.parametrize("name", sorted(STATIONS))
+@pytest.mark.parametrize("off", [(0.0, 0.0, 0.0), (0.045, 0.0, 10.0), (-0.045, 0.0, -10.0), (0.0, 0.045, -10.0), (0.0, -0.045, 10.0)])
+def test_a_side_dock_drives_from_the_front_spot_to_the_dock(name, off):
+    """실물 노드처럼 마커 쪽으로 다가가 왼쪽으로 돌고 앞으로 간다. 몸(사각형)은 벽에 닿지 않는다."""
+    from fleet_core.traffic.site import load_site
+    site = load_site("v7")
+    dock, front, want, yaw = STATIONS[name]
+    fx, fy = site.node_pose(front)
+    start = (fx + off[0], fy + off[1], site.fronts[dock].yaw + math.radians(off[2]))
+    plan = side_plan(site, name, start)
+    assert plan.end == pytest.approx(want, abs=1e-3)
+    end, took, seen = _drive(plan, start)
+    assert seen[:2] == ["approach", "turn"] and seen[-1] == "done" and took < 25.0
+    assert math.dist(end[:2], want) < 0.02 and _yaw_off(end[2], yaw) < 8.0
+    x0, y0, x1, y1 = site.bounds()
+    x, y, a = start
+    phase = "approach"
+    while phase != "done":
+        phase, v, w = park_step(plan, phase, (x, y, a))
+        x, y, a = x + v * math.cos(a) * DT, y + v * math.sin(a) * DT, a + w * DT
+        for cx, cy in ((0.04, 0.056), (0.04, -0.056), (-0.07, 0.056), (-0.07, -0.056)):  # 몸 꼭짓점(앞 4 · 뒤 7 · 반폭 5.6 cm)
+            px, py = x + cx * math.cos(a) - cy * math.sin(a), y + cx * math.sin(a) + cy * math.cos(a)
+            assert x0 < px < x1 and y0 < py < y1
+
+
+def test_a_robot_at_the_dock_or_far_from_the_front_spot_is_not_driven():
+    from fleet_core.traffic.site import load_site
+    site = load_site("v7")
+    assert side_plan(site, "OUTBOUND", (0.24, 0.887, math.pi)) is None  # 도크 자리까지 몰고 왔다(dock_front 끔)
+    assert side_plan(site, "OUTBOUND", (0.60, 0.60, 0.0)) is None
+    assert side_plan(site, "P-1", (0.12, 0.24, SOUTH)) is None  # 주차 칸은 park_plan이 맡는다
