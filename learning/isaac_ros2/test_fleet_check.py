@@ -1,0 +1,119 @@
+"""관제 이동 판정과 배치 v7 경기장 시험. Isaac과 ROS 없이 돈다."""
+
+import json
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import arena_map  # noqa: E402
+import bridge_math as bm  # noqa: E402
+import fleet_check as fc  # noqa: E402
+
+BOXES = arena_map.boxes("v7")
+SHAPE = fc.footprint()
+START, GOAL = (0.64, 0.103, math.pi / 2), (1.66, 0.15, 0.0)
+
+
+def order(t, goal_id, *nodes, robot="pode1"):
+    base = [{"end_node": n, "x": x, "y": y, "yaw": yaw} for n, (x, y, yaw) in nodes]
+    return json.dumps({"t": t, "out": "MoveOrderCmd", "robot": robot, "goal_id": goal_id, "base": base})
+
+
+def ended(t, goal_id, success, reason="", robot="pode1"):
+    return json.dumps({"t": t, "in": "on_move_result", "args": [robot, goal_id, success, reason, 2]})
+
+
+def run(end=GOAL, t1=20.0):
+    """시작 자리에서 end까지 곧게 가는 33 Hz 참 자세(경기장 물체와 상관없는 가짜)."""
+    n = round((t1 - 5.0) / 0.03)
+    ys = [START[1] + (0.24 - START[1]) * min(1, 5 * i / n) for i in range(n)]
+    return [(5.0 + 0.03 * i, START[0] + (end[0] - START[0]) * max(0, i / n - 0.2) / 0.8, y, 0.0)
+            for i, y in enumerate(ys)] + [(t1, *end)]
+
+
+MOVE = fc.first_move([order(6.0, 2, ("E-3", (0.64, 0.24, 1.57)), ("Q2", GOAL)), ended(20.0, 2, True)])
+
+
+def test_boxes_are_the_map():
+    assert BOXES["wall_west"][2] == 0.0 and BOXES["wall_east"][0] == 1.98
+    assert BOXES["wall_south"][3] == 0.0 and BOXES["wall_north"][1] == 0.98
+    assert BOXES["shelf_1"][:4] == (0.654, 0.754, 1.574, 0.794)
+    assert len(BOXES) == 9
+    assert min(b[4] for b in BOXES.values()) > 0.028 + bm.LIDAR_IN_BASE[2]  # 라이다가 다 본다
+
+
+def test_wheels_are_the_gazebo_wheels():
+    """pode_model.real_wheels가 만드는 원통과 같은 자리 · 크기. 제조사 URDF의 값만 넣은 짧은 URDF로 본다."""
+    import xml.etree.ElementTree as ET
+
+    from fleet_gz_sim import pode_model as pm
+
+    def wheel(name, side):
+        return (f'<link name="{name}"><collision><origin xyz="0 {side * 0.008} 0"/><geometry><sphere radius="0.028"/>'
+                f'</geometry></collision></link><joint name="{name}_joint"><child link="{name}"/>'
+                f'<origin xyz="0 {side * bm.WHEEL_JOINT_Y} 0"/></joint>')
+
+    root = ET.fromstring(pm.real_wheels(f"<robot>{wheel('l_wheel', 1)}{wheel('r_wheel', -1)}<gazebo><wheel_separation>"
+                                        f"{bm.WHEEL_SEPARATION}</wheel_separation></gazebo></robot>"))
+    for name, side in (("l_wheel", 1), ("r_wheel", -1)):
+        link = next(x for x in root.iter("link") if x.get("name") == name)
+        gazebo = [(float(c.find("geometry/cylinder").get("radius")), float(c.find("geometry/cylinder").get("length")),
+                   side * float(c.find("origin").get("xyz").split()[1])) for c in link.findall("collision")]
+        assert sorted(gazebo) == [pytest.approx(v, abs=1e-6) for v in sorted(bm.wheel_cylinders().values())]
+
+
+def test_first_move_reads_the_last_base_point():
+    assert MOVE == dict(sent_t=6.0, done_t=20.0, success=True, reason="", goal=GOAL, stops=["Q2"])
+
+
+def test_first_move_skips_other_robots_and_replaced_goals():
+    lines = [order(1.0, 1, ("P", (0, 0, 0)), robot="pode2"), ended(2.0, 1, False, "NAV_ABORTED", robot="pode2"),
+             order(6.0, 2, ("E-3", (0.64, 0.24, 1.57))), order(8.0, 3, ("Q2", GOAL)),
+             ended(8.1, 2, False, "SUPERSEDED"), ended(20.0, 3, True), ended(30.0, 4, False, "NAV_ABORTED")]
+    move = fc.first_move(lines)
+    assert (move["sent_t"], move["done_t"], move["success"], move["goal"]) == (6.0, 20.0, True, GOAL)
+    assert "done_t" not in fc.first_move([*lines[:5], '{"t": 9.0, "in": "on_mo'])
+
+
+def test_first_failure_is_the_result_even_if_a_retry_works():
+    lines = [order(6.0, 2, ("Q2", GOAL)), ended(7.0, 2, False, "NAV_ABORTED"), order(9.0, 3, ("Q2", GOAL)), ended(20.0, 3, True)]
+    assert fc.first_move(lines)["success"] is False
+    rejected = json.dumps({"t": 7.0, "in": "on_goal_rejected", "args": ["pode1", 2]})
+    assert fc.first_move([lines[0], rejected, lines[3]])["success"] is False
+
+
+def test_gap():
+    square = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    assert fc.gap(square, [(1.3, 0.2), (2, 0.2), (2, 0.8), (1.3, 0.8)]) == pytest.approx(0.3)
+    assert fc.gap(square, [(1.3, 1.4), (2, 1.4), (2, 2)]) == pytest.approx(0.5)
+    assert fc.gap(square, [(0.4, -1), (0.6, -1), (0.6, 2), (0.4, 2)]) == 0.0  # 꼭짓점 없이 겹침
+    assert fc.gap(square, [(0.4, 0.4), (0.6, 0.4), (0.5, 0.6)]) == 0.0  # 안에 들어 있음
+
+
+def test_judge_passes_a_clean_run():
+    out = fc.judge(MOVE, run(), 0.99, SHAPE, BOXES)
+    assert out["checks"] == dict.fromkeys(out["checks"], True) and out["verdict"] == "PASS"
+    assert out["sim_s"] == 14.0 and out["goal_error_m"] == 0.0
+    assert out["min_gap_m"] == pytest.approx(0.64 - 0.076 - 0.52)  # 이 가짜 길은 시작 때 동쪽을 봐서 뒤가 칸막이 쪽이다
+
+
+@pytest.mark.parametrize("move, truth, real_time, broken", [
+    ({**MOVE, "success": False}, run(), 0.99, "result"),
+    ({**MOVE, "sent_t": -41.0}, run(), 0.99, "time"),
+    (MOVE, run((1.66, 0.24, 0.0)), 0.99, "goal"),
+    (MOVE, [*run()[:-1], (19.99, 1.12, 0.31, 0.0), run()[-1]], 0.99, None),
+    (MOVE, [*run()[:-1], (19.99, 0.90, 0.31, 0.0), run()[-1]], 0.99, "no contact"),
+    (MOVE, run(), 0.94, "real time"),
+    (MOVE, [r for r in run() if not 10 < r[0] < 10.2], 0.99, "truth is whole"),
+])
+def test_judge_finds_each_fault(move, truth, real_time, broken):
+    checks = fc.judge(move, truth, real_time, SHAPE, BOXES)["checks"]
+    assert [k for k, ok in checks.items() if not ok] == ([broken] if broken else [])
+
+
+def test_judge_fails_without_any_data():
+    out = fc.judge({}, [], 0.0, SHAPE, BOXES)
+    assert out["verdict"] == "FAIL" and not any(out["checks"].values())

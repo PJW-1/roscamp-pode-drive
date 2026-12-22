@@ -17,6 +17,10 @@ STATIC_TF = (
     ("rplidar_mount", "rplidar_link", (0.0, 0.0, 0.030), math.pi),
 )
 LIDAR_IN_BASE = (-0.017, 0.0, 0.097)  # base_link에서 본 라이다 중심
+# 바퀴 충돌 모양: Gazebo 모델(fleet_gz_sim/pode_model.py의 real)과 같음(시험이 확인). 바닥에는 얇은 원판만 닿고,
+# 고리는 반지름이 조금 작아 바닥에 닿지 않으면서 몸 옆 폭을 실물(0.112 m)로 만든다
+WHEEL_JOINT_Y, WHEEL_OUTER_Y = 0.04055, 0.056  # base_link에서 본 바퀴 관절과 바퀴 바깥면
+DISC_WIDTH, RING_CLEAR = 0.0015, 0.002
 RAYS = 360
 RANGE_MIN, RANGE_MAX = 0.05, 12.0  # RPLIDAR C1, Gazebo 모델과 같음
 
@@ -45,6 +49,14 @@ def twist_to_wheels(v: float, w: float) -> tuple[float, float]:
     """몸 속도(m/s, rad/s) -> 왼 · 오른 바퀴 각속도(rad/s)."""
     half = w * WHEEL_SEPARATION / 2
     return (v - half) / WHEEL_RADIUS, (v + half) / WHEEL_RADIUS
+
+
+def wheel_cylinders() -> dict[str, tuple[float, float, float]]:
+    """왼 바퀴의 충돌 원통(축 y): 이름 -> (반지름, 길이, 바퀴 링크에서 본 가운데 y). 오른 바퀴는 y 부호만 반대다."""
+    half = WHEEL_SEPARATION / 2
+    ring = WHEEL_OUTER_Y - half
+    return {"disc": (WHEEL_RADIUS, DISC_WIDTH, half - WHEEL_JOINT_Y),
+            "ring": (WHEEL_RADIUS - RING_CLEAR, ring, half + ring / 2 - WHEEL_JOINT_Y)}
 
 
 def limit_rate(now: float, target: float, step: float) -> float:

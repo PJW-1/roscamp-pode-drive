@@ -142,6 +142,58 @@ Nav2는 이미 빌드된 WSL `~/kd1214_ws/install`(12-14 시연 묶음)을 읽�
 - 브리지가 뜨기 전에는 nav2.txt에 `Invalid frame ID "odom"`이 되풀이된다. 브리지가 뜨면 없어진다.
 - 같은 묶음에서 `link_check.py`도 다시 돌려 두 방향 모두 통했다(`link_3`).
 
+## 관제가 핑키 한 대를 모는 확인 (2026-12-22)
+
+### 바퀴 충돌 모양을 Gazebo와 같게
+
+제조사 USD의 바퀴 충돌은 공(반지름 28 mm)이라 폭이 153 mm였다. 브리지가 무대에서 공의 충돌을 끄고 Gazebo 모델
+(`sim/fleet_gz_sim/fleet_gz_sim/pode_model.py`의 `real`)과 같은 원통 둘을 단다. 로봇 USD는 고치지 않는다.
+
+- 원판: 반지름 28 mm, 폭 1.5 mm, 두 바퀴 간격 96.1 mm. 바닥에는 이것만 닿는다.
+- 고리: 반지름 26 mm, 원판 자리에서 바깥면(±56 mm)까지. 몸 옆 폭이 실물과 같은 112 mm가 된다.
+
+크기가 Gazebo와 같은지는 `test_fleet_check.py`가 `pode_model`의 결과와 견준다. 주행 확인 기준은 그대로 두고 한 번 다시 돌린다.
+
+### 시험용 경기장 `--arena v7`과 USD 경기장의 조건
+
+`--arena v7`은 구역 지도(`pc/fleet_core/fleet_core/data/fleet_map_v7.yaml`)의 벽 넷과 진열대 · 칸막이 다섯을 상자로 놓는다.
+상자 목록은 Gazebo 월드를 만드는 `fleet_gz_sim/arena.py`에서 그대로 받는다. 시험에 쓰는 대역일 뿐이고, 1단계 경기장(USD)은 사용자가 만든다.
+
+`--arena <usd>`로 줄 파일이 지켜야 할 것:
+
+- 단위 m(`metersPerUnit = 1`), 위쪽 +Z(`upAxis = Z`). 참조로 붙이므로 다른 단위는 저절로 맞춰지지 않는다.
+- 원점은 벽 안쪽 왼아래(남서) 모서리, +X가 동쪽(긴 쪽 1.98 m), +Y가 북쪽(0.98 m). 지도 좌표와 같다. 바닥 윗면은 z = 0.
+- 바닥 · 벽 · 진열대 · 칸막이에 충돌(Collider)을 켠다. 라이다는 충돌만 본다. 벽과 진열대는 라이다 높이 0.125 m보다 높게(Gazebo는 벽 0.30 m).
+- 움직이지 않는 물체이므로 강체(Rigid Body)는 넣지 않는다. 바닥 마찰은 1.0.
+- 기본 프림(defaultPrim)을 정한다. 참조는 기본 프림만 불러온다. 로봇, 물리 장면, `/World/Robot`이라는 이름은 넣지 않는다.
+
+### WSL 쪽: `fleet.launch.py`
+
+`gz.launch.py`에서 Gazebo만 뺀 것이다. Nav2와 pode_fsm은 `launch_parts.pode()`로, 관제와 가짜 central · 팔 · 브리지 대역은 `gz.launch.py`의 `fleet()`으로 띄운다.
+값은 `gz.launch.py`의 기본값과 같다. 이미 빌드된 `~/gg_build/isaac_escape_052ad4777/src/install`을 읽기만 한다(sim · pc · pode 소스가 이 가지와 같다).
+
+- **나머지 두 대는 띄우지 않는다.** 관제의 `robots`를 pode1만으로 주면 되고, 가짜 로봇은 Isaac 무대에 몸이 없는데도 관제가 길을 비켜 주게 해, 이동 하나를 보는 데는 모르는 것만 는다.
+- **도킹 대역은 쓰지 못한다.** `sim_stand_in`의 도킹 대역은 LOCALHOST이고 Fast DDS 설정 파일이 없을 때만 켜진다(실물 망에서 도는 것을 막는 검사).
+  Windows와 이으려면 둘 다 어겨야 한다. 검사를 돌려 가지 않고 끈 채로 둔다. 이동 하나는 도킹 앞에서 끝나므로 이번 확인에는 필요 없다.
+- 주문 하나(`one_order.yaml`)가 들어오면 관제가 스스로 이동을 낸다. 그 첫 이동만 본다.
+
+### 관제 이동 하나의 판정 기준 (판 전에 정함)
+
+`fleet_check.py`가 관제 기록(`fleet_record.jsonl`)과 브리지의 참 자세(`truth.csv`)로 잰다. 로봇은 충전 칸 P-3 (0.64, 0.103, 90도)에서 출발한다.
+"첫 이동"은 관제가 pode1에 처음 낸 이동부터 첫 결과까지다. 관제가 길을 이어 붙이며 덮어쓴 goal(SUPERSEDED)은 끝으로 치지 않는다.
+첫 결과가 실패면 다시 보낸 이동이 성공해도 불합격이다.
+
+| 무엇 | 기준 | 까닭 |
+|---|---|---|
+| 관제가 받은 이동 결과 | success = true | |
+| 이동을 낸 때부터 결과까지(시뮬 시각) | 60 s 이하 | 길 약 1.6 m를 0.12 m/s로 14 s, 돌기와 다시 계획할 몫을 넉넉히 |
+| 결과를 받은 때의 참 자세와 이동의 마지막 점 | 80 mm 이하 | Nav2 도착 허용 50 mm + AMCL 오차 몫 30 mm(nav_1과 같음) |
+| 벽 · 진열대 · 칸막이와 몸 사이(참 자세, Nav2 local costmap의 발자국) | 판 시작부터 결과까지 늘 0보다 큼 | 닿지 않음 |
+| 실제 시각 대비 시뮬 속도(판 전체) | 0.95 이상 | |
+| 참 자세 기록의 빈 곳 | 0.10 s 이하 | 닿은 순간을 놓치지 않게 |
+
+끝 방향 오차와 가장 좁았던 틈은 기준 없이 적는다.
+
 ### 돌리는 법 (Git Bash)
 
 ```bash
@@ -151,6 +203,10 @@ bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge
 # Nav2 확인 한 판: 브리지는 /pode1 이름으로 띄우고 WSL 쪽은 nav_check.sh를 쓴다. 결과: nav.json, nav_truth.csv, nav2.txt
 bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge" \
   env CHECK=nav_check.sh bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름> --ns pode1
+# 관제 이동 하나. 결과: fleet.json(판정), fleet_record.jsonl(관제 기록), truth.csv, fleet_launch.txt
+bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge" \
+  env CHECK=fleet_check.sh bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름> \
+  --ns pode1 --arena v7 --start 0.64,0.103,1.5708
 # Isaac 없이 도는 시험
 python -m pytest learning/isaac_ros2 -p no:cacheprovider
 ```
@@ -163,7 +219,6 @@ python -m pytest learning/isaac_ros2 -p no:cacheprovider
 - 관제가 쓰는 pode_fsm(move_to · 상태 보고 · 도킹), 배터리(`/pode1/sim/battery`), 카메라. 관제까지는 띄워 보지 않았다.
 - 로봇은 한 대만. 여러 대면 브리지가 로봇마다 주제를 내고 `/clock`은 하나만 내게 고쳐야 한다.
 - 라이다 잡음(Gazebo는 표준편차 20 mm), IMU, `/cmd_vel`이 끊기면 서는 기능(Gazebo 모델에도 없음).
-- 바퀴 충돌 모양은 제조사 모델의 공 그대로라 폭이 실물보다 넓다(153 mm, 실물 112 mm). 좁은 통로 판 전에 Gazebo처럼 고쳐야 한다.
 
 1단계에서 사용자가 만든 경기장(`learning/isaac_arena/arena.usda`)과 핑키 1대에 라이다 · 바퀴 · 오도메트리 · TF 브리지를 붙이고,
 WSL에서 Nav2 · 관제를 띄워 `feat/agent-recovery`의 에이전트가 막힌 로봇을 푸는 장면을 영상으로 남긴다.
