@@ -202,6 +202,7 @@ class BandRule:
         self.still_t = torch.where(slow, self.still_t + dt, torch.where(walk, 0.0, self.still_t))
         self.unseen_s = torch.where(known, 0.0, self.unseen_s + dt)
         self.has = (self.has | walk) & (self.unseen_s <= sp.memory_s) & (self.still_t <= sp.still_s)
+        self.turned = self.turned & self.has[:, None]  # 잊은 사람의 돌아선 자리도 잊음
 
     def _ends(self, fwd, back):
         """앞쪽 끝의 가장 가까운 자리와 가장 먼 자리, 뒤쪽 끝까지 거리, 앞쪽 끝을 아는지. 끝은 벽 또는 아는 되돌아선
@@ -214,7 +215,7 @@ class BandRule:
         lo = torch.where(use, torch.minimum(fwd, d.clamp(min=0.0)), fwd)
         hi = torch.where(use, torch.minimum(fwd, d.clamp(min=0.0) + more), fwd)
         back = torch.where(ok & ~self.moving & (d < 0), torch.minimum(back, more - d), back)
-        return lo, hi, back, ok | ~self.moving
+        return lo, hi, back, self.turned.gather(1, (1 - self.last)[:, None])[:, 0]
 
     def _reach(self, t, slack: float, near, far, back):
         """t (n, K) 초 뒤 사람이 있을 수 있는 구간의 두 끝 (n, K, 2). 걷는 사람은 앞쪽 끝까지는 같은 속도로 가고,
@@ -254,7 +255,7 @@ class BandRule:
         c = segment_clearance(pos, ang, *self._reach(t, sp.slack_s, near_end, far_end, back))
         clear = ((c >= sp.person_r + sp.pass_m) | ~run).all(-1)
         left = self.ahead[k[:, 0]]  # 띠 구간까지 남은 경로
-        again = clear | ~known | (left <= sp.blind_m)  # 출발한 뒤: 새로 본 것이 막을 때만 다시 섬
+        again = clear | (left <= sp.blind_m)
         ok = clear & (seen_end | (sp.need_turn <= 0))
         self.ok_t = torch.where(ok, self.ok_t + self.dt, torch.zeros_like(self.ok_t))
         good = torch.where(self.going, again, ok & (self.ok_t > sp.confirm_s))
@@ -288,6 +289,10 @@ class PersonFit:
         at = self.at.clone()
         at[:, env_ids] = -(10**6)
         self.at = at
+
+    def start(self, xy, yaw) -> None:
+        """이미 돌던 비전에 붙일 때 부름: 전에 찍혀 나중에 도착할 프레임의 자세를 지금 자세로 둠 (로봇이 아직 서 있음)."""
+        self.pose[:] = torch.cat((xy, yaw[:, None]), -1)
 
     def step(self, step, xy, yaw, det, src, dist, bearing):
         """제어 스텝마다 한 번: 자세를 기록하고 det (n,) 인 env 의 탐지 (찍은 스텝 src, 거리, 방위) 를 넣는다."""

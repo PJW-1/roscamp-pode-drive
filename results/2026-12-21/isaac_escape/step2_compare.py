@@ -1,0 +1,44 @@
+"""2단계: 기존 정책과 막힘 탈출 정책 E1 을 같은 갇힌 자세에서 Isaac Lab 창으로 본다 (로봇 1대, 실제 속도).
+
+사용 (PowerShell):
+  D:\\isaac\\IsaacLab\\.venv\\Scripts\\python.exe <이 파일> old     기존 정책 (demohistsym)
+  D:\\isaac\\IsaacLab\\.venv\\Scripts\\python.exe <이 파일> E1      막힘 탈출을 배운 정책
+  --rows 23,1402   볼 자세의 번호 (기본: 아래 ROWS)
+  --headless       창 없이 결과만 (미리 확인할 때)
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+
+RUNS = "D:/isaac/runs/store_arena"
+MODEL = {"old": f"{RUNS}/n26/t_demo_hist_sym/model_2044.pt", "E1": f"{RUNS}/esc21/runs/t_esc_E1_s1/model_2343.pt"}
+ROWS = "23,1402,2952"  # 진열대 옆, 상자 옆, 금지 구역 안
+OBS = "prev_action_obs=1 critic_privileged=1 speed_cap_obs=1 lidar_frames=3 lidar_stride_steps=4"
+SCENE = "speed_cap_range=0.12,0.12 robot_max=0 stuck_start_prob=1 stuck_set=heldout stuck_eval=1"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("policy", choices=MODEL)
+    ap.add_argument("--rows", default=ROWS)
+    ap.add_argument("--headless", action="store_true")
+    ap.add_argument("--num_envs", type=int, default=1)
+    ap.add_argument("--out", default="")
+    a = ap.parse_args()
+    n = len(a.rows.split(","))
+    here = os.path.dirname(os.path.abspath(__file__))
+    play = os.path.normpath(os.path.join(here, "..", "..", "..", "learning", "store_arena", "play.py"))
+    out = a.out or f"{RUNS}/esc21/step2_view_{a.policy}"
+    cmd = [sys.executable, play, "--checkpoint", MODEL[a.policy], "--out", out, "--num_envs", str(a.num_envs),
+           "--episodes", str(max(1, n // a.num_envs)), "--seed", "7", "--viz", "none" if a.headless else "newton_gl"]
+    cmd += [] if a.headless else ["--pace"]
+    for s in (*OBS.split(), *SCENE.split(), f"stuck_rows={a.rows}"):
+        cmd += ["--set", s]
+    env = dict(os.environ, PYTHONUTF8="1", OMNI_KIT_ACCEPT_EULA="YES", PXR_WORK_THREAD_LIMIT="1")
+    return subprocess.call(cmd, env=env, cwd="D:/isaac/IsaacLab")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -148,6 +148,8 @@ case "$STAGE" in
       esac
       evals "$run" "$PV21/t_r0vp_s${run##*_s}/model_2343.pt" "--person_band $rule" || FAIL=1
     done
+    "$PY" "$S/person_wait_judge.py" r3 "$R" "$PV21" "$R/band.json" "$R/band.md" ruleT ruleN \
+      || echo "not judged yet: the other runs are missing"
     exit $FAIL ;;
   more)
     [ $# -gt 0 ] || { echo "more needs run names"; exit 2; }

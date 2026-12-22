@@ -991,6 +991,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         self.person_band = pb.BandRule(self.num_envs, self.step_dt, self.device, self.static_rects, spec)
         if source == "vision":
             self.person_fit = pb.PersonFit(self.num_envs, self.step_dt, self.vision.slots, self.device, spec.person_r)
+            self.person_fit.start(*self.robot_pose())
         self.last_ep_band = torch.zeros(self.num_envs, len(pb.STATE) + 2, device=self.device)
 
     def person_band_step(self, target):

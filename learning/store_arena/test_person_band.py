@@ -113,6 +113,31 @@ def test_vision_settings_wait_for_the_far_end_and_for_a_steady_answer():
     assert [step(r, x, (1.0, 0.12 + 0.004 * i), (0.0, 0.08)) for i in range(4)] == [True, True, False, False]
 
 
+def test_a_crossing_already_started_stops_again_when_the_unseen_person_may_be_back():
+    r = rule(stop_m=0.3)
+    x = 1.0 - FRONT - 0.10
+    assert not step(r, x, (1.0, 0.05), (0.0, 0.1)) and r.going[0]
+    held = [step(r, x, (0.0, 0.0), (0.0, 0.0), known=False) for _ in range(110)]
+    assert not any(held[:40]) and any(held)  # 벽에서 바로 돌아왔을 수 있는 때부터
+
+
+def test_a_pause_does_not_count_as_having_seen_the_far_end():
+    r = rule(need_turn=1.0)
+    x = 1.0 - FRONT - 0.03
+    step(r, 0.5, (1.0, 0.40), (0.0, 0.03 + 1e-4))
+    assert step(r, x, (1.0, 0.45), (0.0, 0.0))
+
+
+def test_a_forgotten_person_leaves_no_turning_places():
+    r = rule(memory_s=0.5)
+    for y, v in ((0.05, 0.1), (0.15, 0.0), (0.14, -0.1)):
+        step(r, 0.5, (1.0, y), (0.0, v))
+    assert r.turned.any()
+    for _ in range(12):
+        step(r, 0.5, (0.0, 0.0), (0.0, 0.0), known=False)
+    assert not r.has[0] and not r.turned.any()
+
+
 def test_reset_forgets_the_person():
     r = rule()
     x = 1.0 - FRONT - 0.03
@@ -153,6 +178,13 @@ def test_fit_is_unknown_without_fresh_detections():
     f.reset(T([0]))
     p, v, ok = f.now(T([i]))
     assert not ok[0] and not p.any() and not v.any()
+
+
+def test_fit_started_late_has_the_pose_of_the_frames_already_taken():
+    f = B.PersonFit(1, DT, 32, "cpu", 0.04)
+    f.start(T([[0.3, 0.2]]), T([0.0]))
+    f.step(T([4]), T([[0.3, 0.2]]), T([0.0]), T([True]), T([0]), T([0.46]), T([0.0]))
+    assert f.z[0, 0].tolist() == pytest.approx([0.8, 0.2], abs=1e-5)
 
 
 def test_parse():

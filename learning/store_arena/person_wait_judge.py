@@ -82,6 +82,18 @@ def time_taken(x: dict, c: dict) -> dict:
             "diff_p90": q(a - b, 90), "share_over_2s": float((a - b > 2.0).mean()) if len(a) else float("nan")}
 
 
+def is_rule(cand: str) -> bool:
+    """ruleT, ruleN (docs/rl_person_band_2026-12-22.md 2): an earlier checkpoint with a rule on top."""
+    return cand.startswith("rule")
+
+
+def held_s(d: str) -> dict:
+    """Seconds per episode that the strip rule held the robot."""
+    z = np.load(os.path.join(d, "episodes.npz"))
+    v = z["band_end"][:, list(z["band_names"]).index("held_s")]
+    return {"median": float(np.median(v)), "p90": float(np.percentile(v, 90))}
+
+
 def judge_r3(root: str, ctrl_root: str, cands=CANDS) -> dict:
     gone = missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS], done=False)
     if gone:
@@ -91,7 +103,7 @@ def judge_r3(root: str, ctrl_root: str, cands=CANDS) -> dict:
     for cand in cands:
         runs = [f"{cand}_s{k}" for k in SEEDS]
         gone = missing(root, runs)
-        if not cand.startswith("rule"):  # rule candidates run an earlier checkpoint: no training of their own
+        if not is_rule(cand):
             train = [os.path.join(root, f"t_{r}") for r in runs]
             gone += [d for d in train if not os.path.isfile(os.path.join(d, ".done"))]
         if gone:
@@ -113,7 +125,12 @@ def judge_r3(root: str, ctrl_root: str, cands=CANDS) -> dict:
             "time": [{"cell": c, "seed": k, **time_taken(data[(f"{cand}_s{k}", c)], data[(f"{CTRL}_s{k}", c)])}
                      for c in CELLS for k in SEEDS if dsj.same_episodes(data[(f"{cand}_s{k}", c)], data[(f"{CTRL}_s{k}", c)])],
         }
-    out["chosen"] = choose(out["candidates"]) if out["complete"] else None  # both candidates judged
+        if is_rule(cand):
+            rose = [row(data, cand, k, "success", "xcross") for k in SEEDS]
+            out["candidates"][cand]["xcross_success_rose"] = all(r["delta"] > r["T"] for r in rose)
+            out["candidates"][cand]["held_s"] = {(c, k): held_s(dsj.eval_dir(root, f"{cand}_s{k}", c)) for c in CELLS for k in SEEDS}
+    trained = {n: c for n, c in out["candidates"].items() if not is_rule(n)}
+    out["chosen"] = choose(trained) if out["complete"] else None  # every candidate judged; a rule has nothing to export
     return out
 
 
@@ -137,6 +154,11 @@ def md_r3(res: dict) -> str:
         for k in SEEDS:
             lines.append(f"- x_cross person collision seed {k}: {100 * c['person_collision_xcross'][k]:.2f} % "
                          f"(< {100 * LIMIT:.0f} %: {'O' if c['cond1_by_seed'][k] else 'X'})")
+        if "held_s" in c:
+            lines.append("- x_cross success rose by more than T for both seeds: " + (
+                "O" if c["xcross_success_rose"] else "X (fewer collisions became timeouts, not arrivals)"))
+            lines += [f"- held by the rule, {cell} seed {k}: median {h['median']:.1f} s, p90 {h['p90']:.1f} s"
+                      for (cell, k), h in c["held_s"].items()]
         lines += ["", *md_rows(c["rows"], True), "", "Record only:", "", *md_rows(c["record"], False)]
         lines += ["", "Time taken in the scenes both finish (s):", "",
                   "| cell | seed | scenes | candidate median | r0vp median | median difference | p90 difference | share > 2 s longer |",
@@ -216,11 +238,15 @@ def main(argv):
         raise SystemExit(__doc__)
     md = md_r3 if argv[1] == "r3" else md_diag
     res = judge_r3(argv[2], argv[3], tuple(argv[6:]) or CANDS) if argv[1] == "r3" else judge_diag(argv[2], argv[3])
+    text = md(res)
     with open(argv[4], "w", encoding="utf-8") as f:
+        for c in res.get("candidates", {}).values():
+            if "held_s" in c:
+                c["held_s"] = {f"{cell}_s{k}": h for (cell, k), h in c["held_s"].items()}
         json.dump(res, f, indent=1, ensure_ascii=False, default=bool)
     with open(argv[5], "w", encoding="utf-8") as f:
-        f.write(md(res))
-    print(md(res))
+        f.write(text)
+    print(text)
     return 0 if res["complete"] else 1
 
 

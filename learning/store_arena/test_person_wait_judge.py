@@ -23,6 +23,10 @@ def write(root, run, cell, person, success, i=0, extra=None, done=True):
         np.savez_compressed(os.path.join(d, "episodes.npz"), **z, **extra)
 
 
+BAND = {"band_end": np.tile([1.0, 1.0, 0.0, 0.0, 0.0, 2.5, 0.1], (N, 1)),
+        "band_names": np.array(("has", "known", "inside", "going", "hold", "held_s", "left_m"))}
+
+
 def r3_roots(tmp_path, person, success=None, cands=W.CANDS):
     """person[(cand, seed)] = x_cross person collision probability; the control has 0.39."""
     new, ctrl = str(tmp_path / "new"), str(tmp_path / "pv21")
@@ -32,7 +36,8 @@ def r3_roots(tmp_path, person, success=None, cands=W.CANDS):
             for c in W.CELLS:
                 pp = person.get((run, k), 0.39) if c == "xcross" else 0.0
                 ps = success.get((run, k, c), 0.5 if c == "xcross" else 0.7)
-                write(ctrl if run == W.CTRL else new, f"{run}_s{k}", c, pp, ps, 10 * i + k)
+                write(ctrl if run == W.CTRL else new, f"{run}_s{k}", c, pp, ps, 10 * i + k,
+                      extra=BAND if run.startswith("rule") else None)
             if run != W.CTRL and not run.startswith("rule"):
                 os.makedirs(os.path.join(new, f"t_{run}_s{k}"))
                 open(os.path.join(new, f"t_{run}_s{k}", ".done"), "w").close()
@@ -130,6 +135,18 @@ def test_a_candidate_without_finished_training_is_not_judged(tmp_path):
     res = W.judge_r3(new, ctrl, ("r3b600", "ruleT"))
     assert not res["complete"] and list(res["candidates"]) == ["ruleT"]  # a rule has no training of its own
     assert res["missing"] == [os.path.join(new, "t_r3b600_s2")]
+
+
+def test_rules_are_judged_alone_and_say_when_collisions_only_became_timeouts(tmp_path):
+    names = ("ruleT", "ruleN")
+    person = {(n, k): 0.10 for n in names for k in W.SEEDS}
+    new, ctrl = r3_roots(tmp_path, person, {("ruleT", k, "xcross"): 0.80 for k in W.SEEDS}, cands=names)
+    res = W.judge_r3(new, ctrl, names)
+    assert res["complete"] and res["chosen"] is None  # both answer their own question, nothing to export
+    assert res["candidates"]["ruleT"]["xcross_success_rose"] and not res["candidates"]["ruleN"]["xcross_success_rose"]
+    assert res["candidates"]["ruleT"]["held_s"][("xcross", 1)] == {"median": 2.5, "p90": 2.5}
+    text = W.md_r3(res)
+    assert "ruleN" in text and "became timeouts" in text
 
 
 def test_time_taken_compares_the_scenes_both_finish(tmp_path):
