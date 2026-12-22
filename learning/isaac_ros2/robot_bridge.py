@@ -3,7 +3,7 @@
 /cmd_vel을 받아 바퀴를 돌리고 /clock, odom, tf, tf_static, joint_states, scan, sim/truth(참 자세)를 낸다.
 이름 · 틀 · 주기는 Gazebo 경로(sim/fleet_gz_sim)와 맞춘다. 화면은 기본으로 없고 --gui면 창을 띄운다.
 
-    python robot_bridge.py --peer <WSL eth0 IP> --out <폴더> [--start 0.40,0.49,0] [--arena <usd>] [--ns pode1] [--gui]
+    python robot_bridge.py --peer <WSL eth0 IP> --out <폴더> [--start 0.40,0.49,0] [--arena <usd> 또는 v7] [--ns pode1] [--gui]
 
 --seconds가 지나거나 <out>/stop 파일이 생기면 끝난다. 결과: <out>/truth.csv(참 자세 · 오도메트리 · 명령), <out>/bridge.json.
 라이다는 PhysX 레이캐스트(1도마다 한 줄)다: 카메라 렌더링이 필요 없어 10 GB GPU에서도 가볍고, 충돌 모양과 바로 비교된다.
@@ -17,6 +17,7 @@ import os
 import time
 from pathlib import Path
 
+import arena_map
 import bridge_math as bm
 from ros_link import ros_env
 
@@ -43,7 +44,7 @@ def args():
     p.add_argument("--domain", type=int, default=88)
     p.add_argument("--ns", default="", help="로봇 이름(예: pode1). 주면 주제가 /pode1/... 이 된다. /clock은 그대로")
     p.add_argument("--start", type=pose, default=(0.40, 0.49, 0.0), help="x,y,yaw (m, rad)")
-    p.add_argument("--arena", help="쓸 경기장 USD. 없으면 임시 경기장을 만든다")
+    p.add_argument("--arena", help="쓸 경기장 USD, 또는 배치 이름(v7): 구역 지도의 벽과 진열대를 상자로 놓는다. 없으면 임시 경기장")
     p.add_argument("--seconds", type=float, default=300.0, help="돌 시간(실제 s)")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--gui", action="store_true")
@@ -158,7 +159,13 @@ def build_stage(a) -> None:
         UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
         bind(cube.GetPrim(), floor)
 
-    if a.arena:
+    if a.arena in arena_map.LAYOUTS:
+        boxes = arena_map.boxes(a.arena)
+        x0, y0, x1, y1 = (f(b[i] for b in boxes.values()) for i, f in enumerate((min, min, max, max)))
+        box("floor", (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, -0.05, 0.0, (0.3, 0.3, 0.3))
+        for name, (x0, y0, x1, y1, h) in boxes.items():
+            box(name, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 0.0, h, (0.7, 0.7, 0.7))
+    elif a.arena:
         if not stage.DefinePrim("/World/Arena", "Xform").GetReferences().AddReference(a.arena):
             raise SystemExit(f"cannot reference {a.arena}")
     else:
@@ -183,8 +190,17 @@ def build_stage(a) -> None:
     for joint in ("caster_rotate_joint", "caster_wheel_joint"):  # 캐스터는 힘 없이 따라 돈다
         UsdPhysics.DriveAPI(stage.GetPrimAtPath(f"{ROBOT}/Physics/{joint}"), "angular").CreateDampingAttr(0.0)
     wheel, caster = friction("wheel", WHEEL_FRICTION, "average"), friction("caster", CASTER_FRICTION, "min")
-    for name in ("l_wheel", "r_wheel"):
-        bind(stage.GetPrimAtPath(f"{BODY}/{name}/sphere"), wheel)
+    for name, side in (("l_wheel", 1), ("r_wheel", -1)):  # 제조사의 공(폭 0.153 m)을 끄고 실물 폭의 원통을 단다
+        UsdPhysics.CollisionAPI(stage.GetPrimAtPath(f"{BODY}/{name}/sphere")).CreateCollisionEnabledAttr(False)
+        for part, (radius, length, y) in bm.wheel_cylinders().items():
+            cylinder = UsdGeom.Cylinder.Define(stage, f"{BODY}/{name}/{part}")
+            cylinder.CreateAxisAttr(UsdGeom.Tokens.y)
+            cylinder.CreateRadiusAttr(radius)
+            cylinder.CreateHeightAttr(length)
+            cylinder.CreatePurposeAttr(UsdGeom.Tokens.guide)
+            cylinder.AddTranslateOp().Set(Gf.Vec3d(0.0, side * y, 0.0))
+            UsdPhysics.CollisionAPI.Apply(cylinder.GetPrim())
+            bind(cylinder.GetPrim(), wheel)
     bind(stage.GetPrimAtPath(f"{BODY}/caster_mount_link/caster_roate_link/caster_wheel/sphere"), caster)
 
 

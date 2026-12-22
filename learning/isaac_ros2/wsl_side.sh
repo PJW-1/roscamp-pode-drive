@@ -3,21 +3,12 @@
 # 사용: bash wsl_side.sh <Windows IP(ip route의 default via)> <도메인> <결과 폴더(WSL 경로)> [기다릴 s, 기본 240]
 # set -u 를 쓰지 않는다: /opt/ros/jazzy/setup.bash가 정의 안 된 변수를 읽는다
 PEER=$1 DOMAIN=$2 OUT=$3 WAIT=${4:-240}
+HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 rm -f "$OUT"/clock.txt "$OUT"/clock_info.txt "$OUT"/cmd_vel_info.txt "$OUT"/pub.txt  # 앞 판 결과가 남지 않게
-cat > "$OUT/fastdds_wsl.xml" <<EOF
-<?xml version="1.0" encoding="UTF-8" ?>
-<profiles xmlns="http://www.eprosima.com">
-  <participant profile_name="peer_$PEER" is_default_profile="true">
-    <rtps><builtin><initialPeersList>
-      <locator><udpv4><address>$PEER</address></udpv4></locator>
-    </initialPeersList></builtin></rtps>
-  </participant>
-</profiles>
-EOF
+LINK=$(python3 "$HERE/ros_link.py" "$PEER" "$DOMAIN" "$OUT/fastdds_wsl.xml") || { touch "$OUT/stop"; exit 1; }  # 도메인과 상대를 검사한다
 source /opt/ros/jazzy/setup.bash
-export ROS_DOMAIN_ID=$DOMAIN RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
-export FASTRTPS_DEFAULT_PROFILES_FILE=$OUT/fastdds_wsl.xml FASTDDS_DEFAULT_PROFILES_FILE=$OUT/fastdds_wsl.xml
+eval "$LINK"
 start=$(date +%s)
 # 받는 쪽(Isaac)이 언제 뜨든 만나도록 /cmd_vel을 처음부터 5 Hz로 계속 보낸다(끝에서 kill)
 ros2 topic pub -r 5 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}, angular: {z: 0.3}}" > "$OUT/pub.txt" 2>&1 &

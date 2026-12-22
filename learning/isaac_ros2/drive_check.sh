@@ -6,10 +6,9 @@ PEER=$1 DOMAIN=$2 OUT=$3 WAIT=${4:-300} NS=$5
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 [ -e "$OUT/bag" ] && { echo "$OUT/bag exists; use a new folder"; exit 1; }
-python3 "$HERE/ros_link.py" "$PEER" "$OUT/fastdds_wsl.xml"
+LINK=$(python3 "$HERE/ros_link.py" "$PEER" "$DOMAIN" "$OUT/fastdds_wsl.xml") || { touch "$OUT/stop"; exit 1; }  # 도메인과 상대를 검사한다
 source /opt/ros/jazzy/setup.bash
-export ROS_DOMAIN_ID=$DOMAIN RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET
-export FASTRTPS_DEFAULT_PROFILES_FILE=$OUT/fastdds_wsl.xml FASTDDS_DEFAULT_PROFILES_FILE=$OUT/fastdds_wsl.xml
+eval "$LINK"
 P=${NS:+/$NS}
 set -m  # 이게 없으면 bash가 뒤에서 도는 자식의 INT를 막아 bag이 제대로 닫히지 않는다
 ros2 bag record -o "$OUT/bag" /clock "$P/odom" "$P/sim/truth" "$P/tf" "$P/tf_static" "$P/joint_states" "$P/scan" "$P/cmd_vel" \
