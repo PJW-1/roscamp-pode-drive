@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""고르는 판의 셈(README.md 4절). pick_judge.py <판 폴더> [<판 폴더> ...]   여러 판이면 끝에 후보마다 묶은 표도 낸다.
+막힘 · 풀림은 pick.py가 판 중에 정한 시각이고, 참 자세 기록에서 같은 정의로 다시 재어 어긋나면 recheck에 적는다.
+접촉은 고장 창(넣은 때 ~ 치운 때)의 참 자세 몸 다각형으로 잰다. held는 에이전트가 그 로봇을 맡은 동안의 접촉이다."""
+import json
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "agent_gz"))
+import fault_judge as fj  # noqa: E402
+import faultlib as fl  # noqa: E402
+
+RTF_MIN = 0.9
+NEAR_M = 0.30  # pick.py와 같다
+
+
+def holds(events, robot, t0, t1):
+    """에이전트가 robot을 맡은 구간."""
+    out, start = [], None
+    for e in events:
+        if e["source"] != robot:
+            continue
+        t = float(e["t"])
+        if e["code"] == "AGENT_TRIGGER":
+            start = t
+        elif e["code"] in ("AGENT_SOLVED", "AGENT_HANDOFF", "AGENT_RELEASED") and start is not None:
+            out.append((start, t))
+            start = None
+    if start is not None:
+        out.append((start, t1))
+    return [(max(a, t0), min(b, t1)) for a, b in out if b >= t0 and a <= t1]
+
+
+def judge(folder):
+    recs = [json.loads(line) for line in (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines()]
+    tracks, goals, objects = fj.tracks_of(folder), fj.goals_of(folder), fj.objects_of(folder)
+    events, layout = fj.read_csv(folder / "fleet_events.csv"), fl.layout_boxes(folder / "obstacles.yaml")
+    rows, by = [], defaultdict(dict)
+    for r in recs:
+        if r.get("fault", "-") != "-":
+            by[r["fault"]].setdefault(r["what"], r)
+    for fid, w in by.items():
+        inj, end = w.get("injected"), w.get("cleared")
+        row = {"id": fid, "kind": fid.split("-")[0], "outcome": end["outcome"] if end else "cut", "why": (end or {}).get("why", "")}
+        rows.append(row)
+        if not inj or not end:
+            continue
+        robot, t0, t1 = inj["target"], inj["t"], end["t"]
+        stuck, solved = w.get("stuck"), w.get("solved")
+        row.update(robot=robot, injected=t0, cleared=t1, stuck_after_s=round(stuck["at"] - t0, 1) if stuck else None,
+                   took_s=solved["took_s"] if solved else None)
+        row["contacts"] = fj.contacts(tracks, objects, layout, t0, t1)
+        held = holds(events, robot, t0, t1)
+        row["held_s"] = round(sum(b - a for a, b in held), 1)
+        row["held_contacts"] = sorted({k for a, b in held for k in fj.contacts(tracks, objects, layout, a, b) if robot in k})
+        row["acts"] = [e["detail"] for e in events if e["source"] == robot and t0 <= float(e["t"]) <= t1 and e["code"] == "AGENT_ACT"]
+        codes = [e["code"] for e in events if e["source"] == robot and t0 <= float(e["t"]) <= t1]
+        row["events"] = {c: codes.count(c) for c in sorted(set(codes)) if c in fj.RULE_CODES or c.startswith("AGENT_")}
+        case_spot = inj["detail"].get("to") or inj["detail"].get("at")
+        again = fl.first_stuck(tracks[robot], t0, t1, near=(case_spot[0], case_spot[1], NEAR_M))
+        if bool(again) != bool(stuck) or (stuck and abs(again[0] - stuck["at"]) > 0.3):
+            row["recheck"] = f"stuck {again and round(again[0], 2)}"
+        elif stuck:
+            s2 = fl.solved_at(tracks[robot], goals[robot], again[0], again[1], t1)
+            if bool(s2) != bool(solved) or (solved and abs(s2 - solved["at"]) > 0.3):
+                row["recheck"] = f"solved {s2 and round(s2, 2)}"
+    done = [r for r in recs if r["what"] in ("injected", "schedule_done", "cleared")]
+    a, b = recs[0], done[-1] if done else recs[-1]
+    rtf = (b["t"] - a["t"]) / max(b["wall"] - a["wall"], 1e-6)
+    bad = fj.live_check(folder) + fj.truth_check(folder, rows)
+    if rtf < RTF_MIN:
+        bad.append(f"rtf {rtf:.3f}")
+    ops = [r for r in recs if r["what"] in ("stray_isolated", "operator_gave_up", "put_aside_failed", "teleport_failed", "partial", "remove_failed")]
+    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "notes": ops, "faults": rows}
+
+
+def show(res):
+    print(f"== {res['run']} arm {res['arm']} rtf {res['rtf']} sim {res['sim_s']} s valid {not res['bad']} {res['bad'] or ''}")
+    for r in res["faults"]:
+        print("  ", json.dumps({k: v for k, v in r.items() if k != "kind"}, ensure_ascii=False)[:620])
+    for n in res["notes"]:
+        print("   note", json.dumps(n, ensure_ascii=False)[:200])
+
+
+def table(runs):
+    got = defaultdict(list)
+    for res in runs:
+        if not res["bad"]:
+            for r in res["faults"]:
+                got[(r["kind"], res["arm"])].append(r)
+    print("kind arm counted solved over30 median_s contacts held_contacts not_stuck")
+    for (kind, arm), rows in sorted(got.items()):
+        counted = [r for r in rows if r["outcome"] in ("solved", "fail")]
+        took = [r["took_s"] if r["outcome"] == "solved" else fl.LIMIT_S for r in counted]
+        print(kind, arm, len(counted), sum(r["outcome"] == "solved" for r in counted), sum(t > 30 for t in took),
+              round(statistics.median(took), 1) if took else "-", sum(bool(r.get("contacts")) for r in counted),
+              sum(bool(r.get("held_contacts")) for r in counted), len(rows) - len(counted))
+
+
+def main():
+    runs = []
+    for arg in sys.argv[1:]:
+        res = judge(Path(arg))
+        (Path(arg) / "pick.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        show(res)
+        runs.append(res)
+    table(runs)
+
+
+if __name__ == "__main__":
+    main()

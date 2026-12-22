@@ -1,0 +1,25 @@
+diff --git a/pc/fleet_core/fleet_core/agent_recovery/advisor.py b/pc/fleet_core/fleet_core/agent_recovery/advisor.py
+--- a/pc/fleet_core/fleet_core/agent_recovery/advisor.py
++++ b/pc/fleet_core/fleet_core/agent_recovery/advisor.py
+@@ -158,8 +158,21 @@
+ 
+ 
+ # ---- 가짜 모델 ----
++def hand_choice(snapshot: dict, used: set[str]) -> tuple[str, dict, str] | None:
++    """시험 빌드 전용(results/2026-12-22/agent_pick): AGENT_HAND_FILE에 적힌 그 로봇의 행동을 차례로 고른다.
++    목록에 없는 로봇이나 다 쓴 뒤는 None(룰 복구로 넘김)."""
++    try:
++        plan = json.loads(Path(os.environ["AGENT_HAND_FILE"]).read_text()).get(snapshot.get("robot")) or []
++    except (OSError, ValueError):
++        plan = []
++    k = len(snapshot.get("tried") or []) + len(used)
++    return (plan[k][0], plan[k][1], f"hand plan {k + 1}") if k < len(plan) else None
++
++
+ def fake_choice(snapshot: dict, used: set[str]) -> tuple[str, dict, str] | None:
+     """상태만 보고 정해진 순서로 아직 안 해 본 도구 하나를 고른다(없으면 None)."""
++    if os.environ.get("AGENT_HAND_FILE"):
++        return hand_choice(snapshot, used)
+     tried = {action_key(t.get("tool", ""), t.get("args")) for t in snapshot.get("tried") or []}
+     skip = tried | used
+     options: list[tuple[str, dict, str]] = []

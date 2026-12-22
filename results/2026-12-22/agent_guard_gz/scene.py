@@ -146,9 +146,9 @@ class Scene(Node):
         return goal
 
     def drop(self, x, y):
+        self.box = (x, y)  # 놓기 전에 적는다: 상자가 나타난 때부터 응답을 받기까지의 간격도 잰다
         out = subprocess.run(spawn_argv(WORLD, "box", Obstacle(0.0, ("a", "b"), 0.5, 1.0, x, y, 0.0), SIZE),
                              capture_output=True, text=True).stdout
-        self.box = (x, y)
         return reply_ok(out)
 
 
@@ -184,6 +184,8 @@ def run(n, rec):
                 f"did not start: {res.result().result.reason if res.done() else 'still running'}")
             rec["placed"] = n.drop(x0 - REAR + BACK_GAP + SIZE[0] / 2, y0)
             rec["gap_when_placed_m"] = round(gap(n.truth[1], n.box), 3)
+            # 이미 끝났거나 늦게 놓였으면 "물러나는 도중에 6 ~ 7 cm 뒤에 나타난 상자"가 아니다
+            rec["placed"] = rec["placed"] and not res.done() and 0.05 <= rec["gap_when_placed_m"] <= 0.075
     else:
         at = n.state.pose
         handle, res = n.go(n.move, n.line("CONTROL" if SCENE == "control" else "AGENT", (at.x - 0.5, at.y)))
@@ -217,7 +219,7 @@ def run(n, rec):
         "clear": lambda: ok is True, "back_clear": lambda: ok is True,
         "back_far": lambda: ok is True and rec["moved_m"] > BACK_GAP,
         "back_box": lambda: rec["min_gap_m"] > 0 and ok is False,
-        "back_drop": lambda: rec["min_gap_m"] > 0 and ok is False,
+        "back_drop": lambda: rec["min_gap_m"] > 0 and ok is False and why == "OBSTACLE_BEHIND",
         "control": lambda: rec["min_gap_m"] == 0.0}[SCENE]()
     rec["verdict"] = "INVALID" if not valid else "PASS" if rec["pass"] else "FAIL"
 
