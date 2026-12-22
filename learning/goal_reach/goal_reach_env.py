@@ -133,6 +133,8 @@ class GoalReachEnv(DirectRLEnv):
         self.person_stop = None
         # play.py --person_path_stop: 길 위 사람 앞에서 서는 규칙 (person_rule.PathStop), person_on_path 필요
         self.path_stop = None
+        # play.py --person_band: 사람이 지나갈 띠 앞에서 서는 규칙 (person_band.BandRule), person_band_step 필요
+        self.person_band = None
         # 관측 라이다 거리 배율 (lidar_scale_range): 리셋 때 env 별로 뽑음
         self.lidar_scale = ts.sample_lidar_scale(n, dev, self.spec)
         # 명령 응답 모델 (cmd_*_range): 끄면 (기본) _pre_physics_step 이 건너뜀
@@ -230,6 +232,8 @@ class GoalReachEnv(DirectRLEnv):
         if self.path_stop is not None:
             on = self.person_on_path(self.path_stop.side_m, self.path_stop.reach_m)
             target, self.front_blocked = self.path_stop.step(target, on)
+        if self.person_band is not None:
+            target, self.front_blocked = self.person_band_step(target)
         if self.cmd_response:  # 정책 목표 -> 실물 응답 모델 -> 변화율 제한
             target, self.resp_buf = ts.cmd_response_step(
                 self.resp_buf,
@@ -359,6 +363,8 @@ class GoalReachEnv(DirectRLEnv):
             self.closing_guard.reset(env_ids)
         if self.path_stop is not None:
             self.path_stop.reset(env_ids)
+        if self.person_band is not None:
+            self.person_band.reset(env_ids)
         self.start_xy[env_ids] = start
         offset = ts.sample_goal(n, self.device, self.spec)
         self.goal_xy[env_ids] = start + offset

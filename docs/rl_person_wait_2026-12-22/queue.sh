@@ -8,11 +8,14 @@
 # r3: 300 iterations per run, then x_cross, demo1, aisle; arguments, start checkpoint and seeds of pv21.
 # more: 300 more iterations with the same arguments and seed, resumed (weights and optimizer) from the last model of
 # the chunk before (r3b -> r3b600 -> r3b900), then the same three evaluations. docs/rl_person_band_2026-12-22.md 1.
+# band_try: 1024 envs, seed 11, x_cross with the strip rule (wiring and settings only, not judged).
+# band: the strip rule on the two speed policies, x_cross, demo1, aisle; same document, 2. Runs: ruleT_s1 ruleT_s2 (true
+# person state) ruleN_s1 ruleN_s2 (the detections the policy gets). Use ROOT=/d/isaac/runs/store_arena/band_1222.
 # A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
 # run needs another result folder (ROOT=...) - user, 2026-12-22.
 set -u
 SRC=${1:?frozen source dir (freeze.sh)}
-STAGE=${2:?smoke, diag, r3 or more}
+STAGE=${2:?smoke, diag, r3, more, band_try or band}
 shift 2
 SRC=$(cd "$SRC" && pwd) || exit 2
 [ -f "$SRC/SOURCE_SHA" ] && [ -f "$SRC/BASE_SHA" ] || { echo "$SRC: make it with freeze.sh"; exit 2; }
@@ -58,7 +61,9 @@ case "$STAGE" in
   smoke) R=$ROOT/smoke_${SHA:0:12} ;;
   diag) R=$ROOT/diag ;;
   r3 | more) R=$ROOT/runs ;;
-  *) echo "smoke, diag, r3 or more"; exit 2 ;;
+  band_try) R=$ROOT/try_${SHA:0:12} ;;
+  band) R=$ROOT/runs ;;
+  *) echo "smoke, diag, r3, more, band_try or band"; exit 2 ;;
 esac
 mkdir -p "$R"
 if [ -f "$R/SOURCE_SHA" ] && [ "$(cat "$R/SOURCE_SHA")" != "$SHA" ]; then
@@ -91,12 +96,12 @@ train() {  # tag, seed, envs, iterations, candidate
   step "$tag" "model_*.pt" "$PY" "$S/train.py" --out "$R/$tag" --viz none --num_envs "$envs" --max_iterations "$iters" \
     --seed "$seed" --init "$INIT" --init_std 0.3 --symmetry aug $BASE $sets
 }
-evals() {  # run name: the three evaluations of its last model
+evals() {  # run name, checkpoint (default: its last model), extra arguments: the three evaluations
   local cell cargs rc=0
   for cell in xcross demo1 aisle; do
     eval "cargs=\$CELL_$cell"
     # shellcheck disable=SC2086
-    play "e_$1_$cell" "${2:-$(last_model "$R/t_$1")}" $cargs $SEES || rc=1
+    play "e_$1_$cell" "${2:-$(last_model "$R/t_$1")}" $cargs $SEES ${3:-} || rc=1
   done
   return $rc
 }
@@ -126,6 +131,23 @@ case "$STAGE" in
       evals "$run" || FAIL=1
     done
     "$PY" "$S/person_wait_judge.py" r3 "$R" "$PV21" "$R/r3.json" "$R/r3.md" || FAIL=1
+    exit $FAIL ;;
+  band_try)
+    for rule in "true" vision; do
+      # shellcheck disable=SC2086
+      step "try_${rule}" eval.json "$PY" "$S/play.py" --out "$R/try_${rule}" --viz none --num_envs 1024 --episodes 1 --seed 11 \
+        --checkpoint "$PV21/t_r0vp_s1/model_2343.pt" $CELL_xcross $SEES --person_band "$rule" || exit 1
+    done ;;
+  band)
+    FAIL=0
+    for run in ${*:-ruleT_s1 ruleT_s2 ruleN_s1 ruleN_s2}; do
+      case "$run" in
+        ruleT_s[12]) rule="true" ;;
+        ruleN_s[12]) rule=vision ;;
+        *) echo "unknown run $run"; exit 2 ;;
+      esac
+      evals "$run" "$PV21/t_r0vp_s${run##*_s}/model_2343.pt" "--person_band $rule" || FAIL=1
+    done
     exit $FAIL ;;
   more)
     [ $# -gt 0 ] || { echo "more needs run names"; exit 2; }

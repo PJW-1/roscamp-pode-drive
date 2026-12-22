@@ -32,6 +32,11 @@ class StuckStartMixin:
         kmap = ss.keepout_map(site)
         table = ss.build_table(a, site, static, self.routes, kmap)
         rows = table.select(ss.parse_kinds(a.stuck_kinds), held=a.stuck_set == "heldout")
+        if a.stuck_rows:
+            want = [int(x) for x in a.stuck_rows.split(",")]
+            if not a.stuck_eval or not set(want) <= set(rows.tolist()):
+                raise ValueError(f"stuck_rows needs stuck_eval=1 and rows of this set and kinds, got {a.stuck_rows}")
+            rows = np.array(want)
         if len(rows) == 0:
             raise ValueError("no stuck start poses for these settings")
         self.stuck_digest = ss.table_digest(table)

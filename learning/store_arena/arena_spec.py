@@ -198,6 +198,7 @@ class ArenaSpec:
     stuck_start_prob: float = 0.0  # 막힘 자세에서 시작하는 에피소드 비율
     stuck_kinds: str = "shelf,box,keepout"  # stuck_spec.KINDS 쉼표 목록
     stuck_set: str = "train"  # train 또는 heldout (평가 전용)
+    stuck_rows: str = ""  # 표의 행 번호 쉼표 목록: 이 자세만 순서대로 (stuck_eval 1 과 같이, 창으로 볼 때)
     stuck_eval: int = 0  # 1: env i 의 k 번째 리셋이 행 (i + k * num_envs) % 행 수 (결정적 평가)
     stuck_clear_m: tuple[float, float] = (0.01, 0.03)  # 진열대 · 상자 옆 시작 발자국 여유
     stuck_candidates: int = 2048  # 종류별 후보 수 (보류 구분과 경계 버림 전)

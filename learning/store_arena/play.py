@@ -5,10 +5,12 @@
 """
 
 import argparse
+import dataclasses
 import hashlib
 import json
 import os
 import sys
+import time
 
 import warp as wp
 
@@ -81,6 +83,16 @@ parser.add_argument(
     "within SIDE_M of the route and at most RANGE_M ahead along it, and until CLEAR_S after that "
     "(person_rule.py; true person position, no detection lag: an upper bound; evaluation only)",
 )
+parser.add_argument("--pace", action="store_true", help="do not run faster than real time (for watching)")
+parser.add_argument(
+    "--person_band",
+    type=str,
+    default="",
+    metavar="true|vision[,NAME=VALUE...]",
+    help="on top of the policy: stop before the strip the person will walk through, cross it in one go when the "
+    "person cannot reach the robot, never stop inside it (person_band.py, which also has the settings). true = "
+    "true person position and velocity, vision = the detections the policy gets; evaluation only",
+)
 parser.add_argument(
     "--dump_obs",
     type=int,
@@ -109,6 +121,7 @@ def main():
     import box_gap as bg
     import encounter as enc
     import escape_reward as esc
+    import person_band
     import person_rule
     import store_arena_env as sae
     import timeouts
@@ -178,10 +191,11 @@ def main():
             "closing_stop": args_cli.closing_stop,
             "person_stop": args_cli.person_stop,
             "person_path_stop": args_cli.person_path_stop,
+            "person_band": args_cli.person_band,
         }
         stop_on = [k for k, v in stops.items() if v]
         if len(stop_on) > 1:
-            raise SystemExit("one of --front_stop, --closing_stop, --person_stop, --person_path_stop at a time")
+            raise SystemExit("one of --front_stop, --closing_stop, --person_stop, --person_path_stop, --person_band at a time")
         stop_kind = stop_on[0] if stop_on else None
         if args_cli.closing_tune and stop_kind != "closing_stop":
             raise SystemExit("--closing_tune changes --closing_stop: give that too")
@@ -190,7 +204,9 @@ def main():
             if args_cli.still:
                 raise SystemExit(f"--{stop_kind} guards the policy's forward target: no --still")
             try:
-                parse = person_rule.parse_path_stop if stop_kind == "person_path_stop" else arena.ts.parse_front_stop
+                parse = {"person_path_stop": person_rule.parse_path_stop, "person_band": person_band.parse_band}.get(
+                    stop_kind, arena.ts.parse_front_stop
+                )
                 stop_cfg = parse(stops[stop_kind])
             except ValueError as e:
                 raise SystemExit(f"--{stop_kind}: {e}") from e
@@ -204,6 +220,8 @@ def main():
                 raw.closing_guard = raw.make_closing_guard(*stop_cfg, **tune)
             elif stop_kind == "person_path_stop":
                 raw.path_stop = person_rule.PathStop(raw.num_envs, raw.step_dt, raw.device, *stop_cfg)
+            elif stop_kind == "person_band":
+                raw.set_person_band(*stop_cfg)
             else:
                 raw.person_stop = stop_cfg
         # 막기가 걸린 스텝 수와 센 스텝 수 (env 마다 첫 E 개 에피소드의 스텝만)
@@ -213,11 +231,14 @@ def main():
             """eval.json 의 막기 칸: 끄면 None. blocked_step_frac 은 센 스텝 가운데 막힌 비율."""
             if kind != stop_kind:
                 return None
+            frac = round(blocked_steps / max(guarded_steps, 1), 5)
+            if kind == "person_band":
+                return {"source": stop_cfg[0], **dataclasses.asdict(stop_cfg[1]), "blocked_step_frac": frac}
             second = "side_m" if kind == "person_path_stop" else "half_width_deg"
             out = {
                 "range_m": stop_cfg[0],
                 second: stop_cfg[1],
-                "blocked_step_frac": round(blocked_steps / max(guarded_steps, 1), 5),
+                "blocked_step_frac": frac,
             }
             if kind == "closing_stop":
                 g = raw.closing_guard
@@ -274,10 +295,12 @@ def main():
         # env 마다 첫 에피소드의 초기 장면 해시 (계획 7-1: 같으면 에피소드 짝 비교)
         scene_hash = raw.scene_hashes()
         splus_eps = []  # 센 에피소드별 S+ 여부
+        bands = []  # 띠 규칙의 에피소드 끝 상태 (person_band.STATE, 선 시간 합, 띠 구간까지 남은 경로)
         splus_d, splus_wait = [], []  # 출발 거리 d, 사람이 끝까지 출발하지 않았는지
         route = raw.route.clone()
         step = 0
         dump_obs, dump_act = [], []  # --dump_obs: 앞쪽 스텝의 액터 관측과 결정적 행동
+        shown = time.monotonic()
         while True:
             with torch.inference_mode():
                 act = policy(obs)
@@ -285,6 +308,9 @@ def main():
                     dump_obs.append(obs["policy"].cpu().numpy())
                     dump_act.append(act.cpu().numpy())
                 obs, _, dones, _ = env.step(act)
+            if args_cli.pace:  # 창으로 볼 때: 제어 스텝을 실제 시간보다 빠르게 넘기지 않음
+                time.sleep(max(0.0, raw.step_dt - (time.monotonic() - shown)))
+                shown = time.monotonic()
             step += 1
             if rule is not None:
                 rule.reset(dones.bool())
@@ -312,6 +338,8 @@ def main():
                 hits += raw.last_ep_hit_kind[counted].tolist()
                 grazes += raw.graze_only[counted].tolist()
                 corners += raw.last_ep_corner[counted].tolist()
+                if raw.person_band is not None:
+                    bands += raw.last_ep_band[counted].tolist()
                 handovers += raw.last_ep_handover[counted].tolist()
                 for k_ in enc_eps:
                     enc_eps[k_] += raw.last_ep_enc[k_][counted].tolist()
@@ -511,6 +539,8 @@ def main():
             stuck_kind=st_kind,
             stuck_escape_s=st_esc,
             stuck_row=st_row,
+            **({"band_end": np.array(bands), "band_names": np.array((*person_band.STATE, "held_s", "left_m"))}
+               if raw.person_band is not None else {}),
         )
         np.savez_compressed(
             os.path.join(args_cli.out, "rollouts.npz"),

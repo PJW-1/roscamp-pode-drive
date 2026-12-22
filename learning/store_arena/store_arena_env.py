@@ -35,6 +35,7 @@ import social_reward as sr  # noqa: E402
 import task_spec as ts  # noqa: E402
 import torch  # noqa: E402
 import vision_sim as vsim  # noqa: E402
+import person_band as pb  # noqa: E402
 import person_rule as pr  # noqa: E402
 import person_velocity_torch as pvt  # noqa: E402
 from goal_reach_env import GoalReachEnv, GoalReachEnvCfg  # noqa: E402
@@ -407,6 +408,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self.vision_out = torch.zeros(n, ts.VISION_DIM, **f32)
         # 사람 속도 블록 (person_vel_obs): 비전 탐지로 계산, 난수를 쓰지 않음
         self.person_vel = None
+        self.person_fit = None  # 띠 규칙의 사람 위치 · 속도 (set_person_band vision)
         if s.person_vel_obs:
             self.person_vel = pvt.PersonVelocityBatch(n, self.step_dt, self.vision.slots, dev)
             self.person_vel_out = torch.zeros(n, ts.PERSON_VEL_DIM, **f32)
@@ -531,6 +533,10 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self.last_ep_robot_gap[env_ids] = self.robot_gap_min[env_ids]
             self.last_ep_hit_kind[env_ids] = self.hit_kind[env_ids]
             self.last_ep_corner[env_ids] = self.corner_start[env_ids]
+            if self.person_band is not None:
+                b = self.person_band
+                row = torch.cat((b.state.float(), b.held_s[:, None], b.left[:, None]), -1)
+                self.last_ep_band[env_ids] = row[env_ids]
             self.last_ep_handover[env_ids] = self.handover_start[env_ids]
             self.last_ep_scen[env_ids] = self.scen_pick[env_ids]
             self.last_ep_ghost_kind[env_ids] = self.ghost_kind[env_ids]
@@ -621,6 +627,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self.vision.reset(env_ids)
         if self.person_vel is not None:
             self.person_vel.reset(env_ids)
+        if self.person_fit is not None:
+            self.person_fit.reset(env_ids)
         self._vision_due = True
 
     def _spin_up(self, env_ids, w0) -> None:
@@ -975,6 +983,27 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         )
         return on & act
 
+    def set_person_band(self, source: str, spec) -> None:
+        """평가 전용 띠 규칙을 켬 (play.py --person_band). source true: 사람의 참 위치 · 속도, vision: 정책의 비전 칸과
+        속도 칸이 받는 것과 같은 탐지 (늦음 · 놓침 · 오차 · 오분류)."""
+        if source == "vision" and self.vision is None:
+            raise ValueError("--person_band vision needs vision_obs=1")
+        self.person_band = pb.BandRule(self.num_envs, self.step_dt, self.device, self.static_rects, spec)
+        if source == "vision":
+            self.person_fit = pb.PersonFit(self.num_envs, self.step_dt, self.vision.slots, self.device, spec.person_r)
+        self.last_ep_band = torch.zeros(self.num_envs, len(pb.STATE) + 2, device=self.device)
+
+    def person_band_step(self, target):
+        if self.person_fit is None:
+            pos, _, vel, known = self.mover_state()[0]
+        else:
+            pos, vel, known = self.person_fit.now(self.episode_length_buf)
+        r = self.route
+        cap = self.v_cap if self.cap_active else torch.full_like(self.v_cap, ts.ACTION_LIMITS.v_max)
+        return self.person_band.step(
+            target, self.r_path[r], self.r_cum[r], self.r_npts[r], self.prog, *self.robot_pose(), cap, pos, vel, known
+        )
+
     def _write_movers(self, ids) -> None:
         origins = self.scene.env_origins[ids]
         for obj, (pos, yaw, _, _) in zip(self.mover_objs, self.mover_state(ids), strict=True):
@@ -1263,6 +1292,10 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
                 xy, yaw, cen, oy, half, rad, act, self.lidar_ranges(), self.vision.fov_half
             )
             has, k_, d, b, age = self.vision.step(self.episode_length_buf, dist, bearing, vis, kind)
+            if self.person_fit is not None:
+                vm = self.vision
+                det = vm.last_det & (vm.kind == vsim.PERSON)
+                self.person_fit.step(self.episode_length_buf, xy, yaw, det, vm.stamp_step, vm.dist, vm.bearing)
             self.vision_out = ts.vision_block(has, k_, d, b, age)
             if self.person_vel is not None:
                 out = self.person_vel_step(xy, yaw)

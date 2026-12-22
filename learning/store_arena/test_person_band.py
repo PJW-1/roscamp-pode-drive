@@ -1,0 +1,165 @@
+"""person_band.py (사람이 지나갈 띠 앞에서 서는 규칙) 시험. 실행: python -m pytest learning/store_arena -q"""
+
+import math
+import os
+import sys
+
+import pytest
+import torch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "goal_reach"))
+import arena_spec as A  # noqa: E402
+import person_band as B  # noqa: E402
+
+T = torch.tensor
+DT = 0.05
+# 로봇 길: x 축. 사람은 x = 1 에서 y 방향으로 건너고, 벽은 y = +-0.5 바깥
+PATH = T([[(0.0, 0.0), (0.5, 0.0), (1.0, 0.0), (2.0, 0.0)]])
+CUM, NPTS = T([[0.0, 0.5, 1.0, 2.0]]), T([4])
+WALLS = [(-1.0, 0.5, 3.0, 0.6), (-1.0, -0.6, 3.0, -0.5)]
+FRONT = B.FOOT_X[1] + 0.04 + 0.02  # 띠 구간이 시작되는 로봇 위치에서 사람 길까지
+
+
+def rule(**kv):
+    return B.BandRule(1, DT, "cpu", WALLS, B.replace(B.BandSpec(), **kv))
+
+
+def step(r, x, person, vel, known=True, v=0.1):
+    prog = T([int((CUM[0] <= x).sum()) - 1])
+    out, hold = r.step(T([[v, 0.3]]), PATH, CUM, NPTS, prog, T([[x, 0.0]]), T([0.0]), T([0.12]),
+                       T([person]), T([vel]), T([known]))
+    assert torch.equal(out[0], torch.zeros(2) if hold[0] else T([v, 0.3]))
+    return bool(hold[0])
+
+
+def test_footprint_and_clearance_match_the_arena():
+    a = A.ArenaSpec()
+    assert tuple(a.footprint_x) == B.FOOT_X and tuple(a.footprint_y) == B.FOOT_Y
+    g = torch.Generator().manual_seed(0)
+    xy, yaw, p = torch.rand(200, 2, generator=g), 6 * torch.rand(200, generator=g), torch.rand(200, 2, generator=g)
+    c, half = A.footprint_box(xy, yaw, a.footprint_x, a.footprint_y)
+    assert torch.allclose(B.segment_clearance(xy, yaw, p, p), A.cylinder_clearance(c, yaw, half, p, 0.0), atol=1e-5)
+    q = torch.rand(200, 2, generator=g)
+    s = torch.linspace(0, 1, 2001)[:, None, None]
+    pts = p + s * (q - p)
+    want = torch.stack([B.segment_clearance(xy, yaw, x, x) for x in pts]).amin(0)
+    assert torch.allclose(B.segment_clearance(xy, yaw, p, q), want, atol=2e-3)
+
+
+def test_free_length_stops_at_the_inflated_wall_and_skips_a_wall_it_starts_in():
+    w = T(WALLS)
+    d = B.free_length(T([[1.0, 0.0], [1.0, 0.0], [1.0, 0.48]]), T([[0.0, 1.0], [1.0, 0.0], [0.0, 1.0]]), w, 0.04)
+    assert d.tolist() == pytest.approx([0.46, 5.0, 5.0], abs=1e-5)
+
+
+def test_stops_only_at_the_strip():
+    r = rule()
+    assert not step(r, 1.0 - FRONT - 0.10, (1.0, -0.05), (0.0, 0.08))  # 띠 구간까지 10 cm: 아직 정하지 않음
+    assert step(r, 1.0 - FRONT - 0.03, (1.0, -0.05), (0.0, 0.08))
+
+
+def test_goes_behind_a_person_who_leaves_and_waits_for_one_who_comes():
+    r = rule()
+    x = 1.0 - FRONT - 0.03
+    assert not step(r, x, (1.0, 0.12), (0.0, 0.08))
+    r = rule()
+    assert step(r, x, (1.0, 0.3), (0.0, -0.10))
+
+
+def test_never_stops_inside_the_strip():
+    r = rule()
+    assert not step(r, 1.0 - FRONT + 0.02, (1.0, -0.2), (0.0, 0.1))
+
+
+def test_a_known_turning_place_brings_the_person_back_early():
+    """y = 0.15 에서 돌아서는 것을 본 사람: 벽 (0.46) 까지 간다고 보지 않는다."""
+    r = rule()
+    for y, v in ((0.05, 0.1), (0.10, 0.1), (0.15, 0.0), (0.14, -0.1), (0.0, -0.1), (-0.15, 0.0), (-0.14, 0.1), (0.0, 0.1)):
+        step(r, 0.5, (1.0, y), (0.0, v))
+    x = 1.0 - FRONT - 0.03
+    assert step(r, x, (1.0, 0.13), (0.0, 0.1))
+    assert not step(rule(), x, (1.0, 0.13), (0.0, 0.1))  # 처음 본 사람은 벽까지 간다고 봄
+
+
+def test_a_person_resting_at_the_end_may_start_at_any_time():
+    """끝에서 쉬는 자리가 기억한 자리와 조금 달라도, 움직이지 않는다고 읽지 않는다."""
+    r = rule()
+    for y, v in ((0.0, 0.1), (0.128, 0.1), (0.13, 0.0), (0.128, -0.1), (0.0, -0.1), (-0.12, -0.1), (-0.12, 0.1), (0.0, 0.1)):
+        step(r, 0.5, (1.0, y), (0.0, v))
+    assert step(r, 1.0 - FRONT - 0.03, (1.0, 0.132), (0.0, 0.0))
+
+
+def test_someone_who_never_walked_or_walks_along_the_path_is_left_to_the_policy():
+    x = 1.0 - FRONT - 0.03
+    assert not step(rule(), x, (1.0, 0.0), (0.0, 0.0))
+    assert not step(rule(), x, (1.0, 0.0), (0.1, 0.02))
+
+
+def test_unseen_person_widens_until_forgotten():
+    r = rule(memory_s=1.0)
+    x = 1.0 - FRONT - 0.03
+    assert step(r, x, (1.0, -0.02), (0.0, 0.05))
+    held = [step(r, x, (0.0, 0.0), (0.0, 0.0), known=False) for _ in range(30)]
+    assert all(held[:19]) and not any(held[22:])
+
+
+def test_vision_settings_wait_for_the_far_end_and_for_a_steady_answer():
+    r = rule(need_turn=1.0)
+    x = 1.0 - FRONT - 0.03
+    assert step(r, x, (1.0, 0.12), (0.0, 0.08))  # 반대쪽 끝을 아직 못 봄
+    r = rule(confirm_s=0.1)
+    assert [step(r, x, (1.0, 0.12 + 0.004 * i), (0.0, 0.08)) for i in range(4)] == [True, True, False, False]
+
+
+def test_reset_forgets_the_person():
+    r = rule()
+    x = 1.0 - FRONT - 0.03
+    assert step(r, x, (1.0, -0.05), (0.0, 0.08))
+    r.reset(T([0]))
+    assert not r.has[0] and not r.turned.any() and r.held_s[0] == 0
+    assert not step(r, x, (0.0, 0.0), (0.0, 0.0), known=False)
+
+
+def track(speed_at, seconds, delay=4, every=2, noise=0.0, seed=0):
+    """서 있는 로봇 (원점, +x) 이 x = 0.5 에서 y 로 걷는 사람을 보는 PersonFit."""
+    g = torch.Generator().manual_seed(seed)
+    f, y, ys = B.PersonFit(1, DT, 32, "cpu", 0.04), 0.0, []
+    for i in range(round(seconds / DT)):
+        ys.append(y)
+        src = max(i - delay, 0)
+        c = T([0.5, ys[src]])
+        d, b = c.norm() - 0.04 + noise * torch.randn(1, generator=g), torch.atan2(c[1], c[0])[None]
+        f.step(T([i]), torch.zeros(1, 2), torch.zeros(1), T([i % every == 0 and i >= delay]), T([src]), d.reshape(1), b)
+        y += speed_at(i * DT) * DT
+    return f, ys, i
+
+
+def test_fit_gives_the_position_now_despite_the_delay():
+    f, ys, i = track(lambda t: 0.1, 2.0)
+    p, v, ok = f.now(T([i]))
+    assert ok[0] and p[0].tolist() == pytest.approx([0.5, ys[i]], abs=2e-3) and v[0].tolist() == pytest.approx([0.0, 0.1], abs=2e-3)
+
+
+def test_fit_sees_a_turn_within_a_second():
+    f, _, i = track(lambda t: 0.1 if t < 2.0 else -0.1, 3.0)
+    assert float(f.now(T([i]))[1][0, 1]) < -0.08
+
+
+def test_fit_is_unknown_without_fresh_detections():
+    f, _, i = track(lambda t: 0.1, 2.0)
+    assert f.now(T([i + 5]))[2][0] and not f.now(T([i + 11]))[2][0]
+    f.reset(T([0]))
+    p, v, ok = f.now(T([i]))
+    assert not ok[0] and not p.any() and not v.any()
+
+
+def test_parse():
+    assert B.parse_band("true") == ("true", B.BandSpec())
+    src, spec = B.parse_band("vision,stop_m=0.3")
+    assert src == "vision" and spec.stop_m == 0.3 and spec.need_turn == 1.0
+    for bad in ("", "seen", "true,stop=1", "true,stop_m"):
+        with pytest.raises(ValueError):
+            B.parse_band(bad)
+    assert math.isfinite(spec.reach_m)
