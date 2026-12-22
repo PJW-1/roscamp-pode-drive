@@ -3,7 +3,7 @@
 사용 (PowerShell):
   D:\\isaac\\IsaacLab\\.venv\\Scripts\\python.exe <이 파일> old     기존 정책 (demohistsym)
   D:\\isaac\\IsaacLab\\.venv\\Scripts\\python.exe <이 파일> E1      막힘 탈출을 배운 정책
-  --rows 23,1402   볼 자세의 번호 (기본: 아래 ROWS)
+  --rows 1153,2150 볼 자세의 번호 (기본: 아래 ROWS)
   --headless       창 없이 결과만 (미리 확인할 때)
 """
 
@@ -14,9 +14,11 @@ import sys
 
 RUNS = "D:/isaac/runs/store_arena"
 MODEL = {"old": f"{RUNS}/n26/t_demo_hist_sym/model_2044.pt", "E1": f"{RUNS}/esc21/runs/t_esc_E1_s1/model_2343.pt"}
-ROWS = "23,1402,2952"  # 진열대 옆, 상자 옆, 금지 구역 안
+ROWS = "1153,2150,3527"  # 진열대 옆, 상자 옆, 금지 구역 안 (기존 정책은 2 ~ 3 s 만에 부딪히고 E1 은 10 s 안에 도착)
 OBS = "prev_action_obs=1 critic_privileged=1 speed_cap_obs=1 lidar_frames=3 lidar_stride_steps=4"
-SCENE = "speed_cap_range=0.12,0.12 robot_max=0 stuck_start_prob=1 stuck_set=heldout stuck_eval=1"
+# 3단계 평가 (esc21 e_*_held) 와 같은 장면 인자: 다르면 자세 표가 달라져 번호가 안 맞음
+SCENE = ("speed_cap_range=0.12,0.12 robot_max=2 robot_priority_prob=0.5 obstacle_demo_share=0.5 "
+         "stuck_start_prob=1 stuck_set=heldout stuck_eval=1")
 
 
 def main():
@@ -30,7 +32,7 @@ def main():
     n = len(a.rows.split(","))
     here = os.path.dirname(os.path.abspath(__file__))
     play = os.path.normpath(os.path.join(here, "..", "..", "..", "learning", "store_arena", "play.py"))
-    out = a.out or f"{RUNS}/esc21/step2_view_{a.policy}"
+    out = a.out or f"{RUNS}/esc21/step2_{'view' if a.headless else 'window'}_{a.policy}"
     cmd = [sys.executable, play, "--checkpoint", MODEL[a.policy], "--out", out, "--num_envs", str(a.num_envs),
            "--episodes", str(-(-n // a.num_envs)), "--seed", "7", "--viz", "none" if a.headless else "newton_gl"]
     cmd += [] if a.headless else ["--pace"]

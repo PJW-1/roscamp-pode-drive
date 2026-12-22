@@ -13,7 +13,28 @@
 |---|---|
 | 평소 출발(시연 장면) | `speed_cap_range=0.12,0.12 robot_max=2 robot_min=2 robot_cleaner_prob=1 mover_kinds=person mover_prob=1.0 mover_cross_prob=1.0 obstacle_demo_share=1 obstacle_demo_aisle_prob=1 obstacle_demo_counts=1,1`(d12 `demo1` 칸) |
 | 사람이 앞을 건넘 | `speed_cap_range=0.12,0.12 robot_max=0 mover_kinds=person mover_prob=1.0 mover_cross_prob=1.0 obstacle_max=0` |
-| 갇힌 자세 출발(진열대 옆, 상자 옆, 금지 구역 안) | 3단계 코드(`feat/isaac-escape-s3`)의 갇힌 시작 스위치. 들여온 뒤 채운다 |
+| 갇힌 자세 출발(진열대 옆, 상자 옆, 금지 구역 안) | 아래 "갇힌 자세에서 기존 정책과 E1 비교" |
+
+## 갇힌 자세에서 기존 정책과 E1 비교 (12-22)
+
+```powershell
+D:\isaac\IsaacLab\.venv\Scripts\python.exe C:\Users\pjw\ros2camp\wt\isaac-escape\results\2026-12-21\isaac_escape\step2_compare.py old
+D:\isaac\IsaacLab\.venv\Scripts\python.exe C:\Users\pjw\ros2camp\wt\isaac-escape\results\2026-12-21\isaac_escape\step2_compare.py E1
+```
+
+- 로봇 1대가 같은 세 자세에서 차례로 출발한다. 다른 자세는 `--rows`로 준다.
+- 학습이나 평가가 도는 동안에는 띄우지 않는다(메모리). GPU가 비었는지 먼저 본다.
+- 창 없이 같은 설정으로 돌린 결과(12-22 15:26, `esc21/step2_view_old`, `step2_view_E1`):
+
+| 자세(번호) | 기존 정책 | E1 |
+|---|---|---|
+| 진열대 옆(1153) | 2.7 s에 진열대와 충돌 | 4.8 s에 도착 |
+| 상자 옆(2150) | 2.8 s에 상자와 충돌 | 9.2 s에 도착 |
+| 금지 구역 안(3527) | 2.0 s에 벽 · 진열대와 충돌 | 6.8 s에 도착 |
+
+- 보여 주려고 **차이가 나는 자세를 골랐다**. 처음 보는 갇힌 자세 781개 가운데 "기존 정책은 충돌, E1 두 seed는 성공"인 77개에서 뽑은 것이라 평소의 성공률을
+  말해 주지 않는다. 전체로는 기존 정책도 781개 가운데 68.3 %를 성공한다(README 3단계).
+- 창(`--viz newton_gl`)은 이 PC에서 아직 띄워 보지 않았다.
 
 ## 코드에서 짚을 곳(지금 가지 `feat/isaac-escape`, 줄 번호는 5a31cc2b9 기준)
 
