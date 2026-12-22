@@ -83,16 +83,21 @@ def judge(folder):
     if rtf < RTF_MIN:
         bad.append(f"rtf {rtf:.3f}")
     ops = [r for r in recs if r["what"] in ("stray_isolated", "operator_gave_up", "put_aside_failed", "teleport_failed", "partial", "remove_failed", "plan_stopped")]
+    # 판 전체의 접촉: 닿은 두 물체의 짝마다 처음 시각(고장 창 밖과 청소 로봇도 든다). 로봇을 옮긴 순간은 잇지 않는다
+    ends = [tr[k][0] for tr in tracks.values() if tr for k in (0, -1)]
+    whole = fj.contacts(tracks, objects, layout, min(ends), max(ends)) if ends else {}
     # 잘렸거나 넣지 못했거나 시작도 못 한 고장을 적는다(모자란 만큼 다시 넣는다)
     ran = [r["kind"] for r in rows if r["outcome"] not in NOT_RUN]
     short = list(next((r["plan"] for r in recs if r["what"] == "plan"), []))
     for kind in ran:
         if kind in short:
             short.remove(kind)
-    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "short": short, "notes": ops, "faults": rows}
+    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "short": short, "run_contacts": whole,
+            "usage": fj.usage_at(events, float("inf")), "notes": ops, "faults": rows}
 
 
 def show(res):
+    print(f"   whole-run contacts {res['run_contacts']} usage {res['usage']}")
     print(f"== {res['run']} arm {res['arm']} rtf {res['rtf']} sim {res['sim_s']} s valid {not res['bad']} {res['bad'] or ''} {'not run: ' + ' '.join(res['short']) if res['short'] else ''}")
     for r in res["faults"]:
         print("  ", json.dumps({k: v for k, v in r.items() if k != "kind"}, ensure_ascii=False)[:620])

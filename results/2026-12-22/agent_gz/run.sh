@@ -5,6 +5,7 @@
 # 비전 대역 고리: VISION_STANDIN_CMD를 주면 관제가 뜬 뒤 로봇마다 "$VISION_STANDIN_CMD <로봇>"을 띄운다(사람 트랙이 들어오면 씀, 지금은 비움)
 # 고르는 판(results/2026-12-22/agent_pick)은 PICK="P1 P2 ..."를 준다: 주문 파일 · 넣는 도구 · 판정이 그 폴더 것이 되고, 차례가 끝나면 판을 끝낸다.
 #   hand 칸(손으로 짠 행동)은 PICK이 있을 때만 된다. 안 주면 앞 판과 같다
+# 새 비교 판(README.md 7절)은 CMP="P1 P4 ..."를 준다: 주문 파일 · 판이 끝나는 때는 종류 A · B 그대로이고, 고장만 고르는 판의 것(pick.py)을 차례로 넣는다
 # 무거운 작업 잠금 둘(.heavy_run.lock, .heavy_run.lock2)을 판마다 함께 쥔다: Gazebo는 한 번에 하나
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 export SRC=${SRC:-$HOME/gg_build/agentgz/src}
@@ -15,6 +16,8 @@ OUT=$ROOT/$NAME
   || { echo "usage: run.sh <name> <kind A|B> <layout 1..3> <arm rule|agent|fake> [view]"; exit 2; }
 SCEN=$HERE/$([ "$KIND" = A ] && echo gz_v7_6a.yaml || echo gz_v7_6b.yaml)
 INJECT=("$HERE/inject.py" "$KIND"); PICK_DIR=$(dirname "$HERE")/agent_pick
+[ -z "${PICK:-}" ] || [ -z "${CMP:-}" ] || { echo "give PICK or CMP, not both"; exit 2; }
+[ -z "${CMP:-}" ] || INJECT=("$PICK_DIR/pick.py" --plan "$CMP")
 [ -z "${PICK:-}" ] || { SCEN=$PICK_DIR/gz_v7_pick.yaml; INJECT=("$PICK_DIR/pick.py" --plan "$PICK"); }
 [ ! -e "$OUT" ] || { echo "$OUT already there"; exit 2; }
 exec 7>>"$HOME/ros2camp/.heavy_run.lock" 6>>"$HOME/ros2camp/.heavy_run.lock2"
@@ -58,7 +61,7 @@ echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 grep -q "^agent_recovery: $([ "$ARM" = rule ] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
 # 옛 빌드의 fleet_params.sh는 AGENT_ENV_DIR을 모른다: .env 자리가 관제에 닿지 않으면 키를 넣고도 가짜로 돈다
 [ "$ARM" != agent ] || grep -qF "agent_env_dir: \"$TOP\"" fleet_params.yaml || { echo "agent_env_dir is not $TOP: rebuild"; exit 1; }
-echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat "$HERE"/*.py "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)${PICK:+ pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml | sha1sum | cut -c1-10)} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
+echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat $(ls "$HERE"/*.py | grep -v /compare.py) "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)$([ -z "${PICK:-}${CMP:-}" ] || echo " pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml | sha1sum | cut -c1-10)")${CMP:+ cmp ${CMP// /+}} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
                kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
 # 녹화기는 TERM으로 끝낸다: 셸이 뒤에서 띄운 프로그램은 INT를 무시하고 시작해, INT로는 판마다 300 s를 기다렸다. TERM에도 파일을 닫고 압축한다
@@ -107,4 +110,5 @@ stop_bag; stop_group $gate; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140
 [ -z "${PICK:-}" ] || { python3 "$PICK_DIR/pick_judge.py" "$OUT" 2>&1 | tee pick_judge.txt; exit 0; }
 python3 "$HERE/judge.py" "$OUT" > judge.txt 2>&1; tail -n 1 judge.txt | cut -c1-600
+[ -z "${CMP:-}" ] || { python3 "$PICK_DIR/pick_judge.py" "$OUT" 2>&1 | tee pick_judge.txt; exit 0; }
 python3 "$HERE/fault_judge.py" "$OUT" > fault_judge.txt 2>&1; tail -n 20 fault_judge.txt

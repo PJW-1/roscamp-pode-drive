@@ -8,6 +8,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "agent_gz")]
 import caselib  # noqa: E402
+import compare  # noqa: E402
 import fault_judge as fj  # noqa: E402
 import faultlib as fl  # noqa: E402
 import layout as boxes_of  # noqa: E402
@@ -85,3 +86,37 @@ def test_a_run_whose_agent_did_not_start_is_void(tmp_path, monkeypatch, log, sai
     (tmp_path / "fleet_events.csv").write_text(f't,level,source,code,detail\n1,INFO,pode1,AGENT_DECISION,"fake none {said}"\n')
     monkeypatch.setattr(fj, "arm_of", lambda folder: "hand")
     assert any("did not start" in b for b in fj.agent_check(tmp_path)) is bad
+
+
+def six(arm, solved, contacts=(), held=(), change=None):
+    """배치 셋 × 종류 둘, 판마다 고장 둘. solved개를 앞에서부터 푼 것으로 한다."""
+    out = []
+    for n, cell in enumerate(sorted(compare.CELLS)):
+        faults = [{"id": f"P{k}-1", "outcome": "solved" if 2 * n + k < solved else "fail", "took_s": 9.0, "why": "time", "held_s": 1.0} for k in (0, 1)]
+        out.append({"name": f"{arm}{n}", "cell": cell, "arm": arm, "same": ("b", "s", "p"), "plan": "P0+P1", "bad": [], "faults": faults, "others": [],
+                    "contacts": list(contacts) if n == 0 else [], "held": list(held) if n == 0 else [], "before": [],
+                    "usage": {"calls": 3.0, "fake_calls": 0.0} if arm == "agent" else {}, "shipped": 6, "isolated": 0})
+    out[0].update(change or {})
+    return out
+
+
+@pytest.mark.parametrize("rule, agent, better", [(2, 8, False), (2, 9, True), (0, 4, False), (0, 5, True), (12, 12, False)])
+def test_the_agent_must_solve_more_than_the_same_band(rule, agent, better):
+    # 2와 8: 차이 6은 2·√10 = 6.3 안. 0과 4: 차이 4는 2·√4 = 4를 넘지 않는다
+    got = compare.verdict(six("rule", rule), six("agent", agent))
+    assert got["solved"]["better"] is better and got["pass"] is better
+
+
+def test_a_contact_fails_a_better_agent():
+    rule = six("rule", 0, contacts=["pode1:walls"])
+    assert compare.verdict(rule, six("agent", 12, contacts=["pode2:walls"]))["pass"]  # 판 전체는 룰과 같은 수까지
+    assert not compare.verdict(rule, six("agent", 12, contacts=["pode1:walls", "pode2:walls"]))["pass"]
+    assert not compare.verdict(rule, six("agent", 12, held=[("P0-1", "walls")]))["pass"]
+
+
+@pytest.mark.parametrize("change, said", [({}, None), ({"bad": ["rtf 0.8"]}, "rtf"), ({"arm": "fake"}, "is arm fake"), ({"cell": ("B", "3")}, "one valid run for each"),
+                                          ({"same": ("b2", "s", "p")}, "differ"), ({"plan": "P1+P0"}, "faults P1+P0"), ({"usage": {"calls": 3.0, "fake_calls": 1.0}}, "fake answers"),
+                                          ({"usage": {}}, "no LLM usage")])
+def test_only_like_runs_are_compared(change, said):
+    why = compare.problems(six("rule", 2), six("agent", 9, change=change))
+    assert (why == []) if said is None else any(said in w for w in why)
