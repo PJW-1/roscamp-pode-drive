@@ -26,12 +26,28 @@ def ended(t, goal_id, success, reason="", robot="pode1"):
     return json.dumps({"t": t, "in": "on_move_result", "args": [robot, goal_id, success, reason, 2]})
 
 
-def run(end=GOAL, t1=20.0):
-    """시작 자리에서 end까지 곧게 가는 33 Hz 참 자세(경기장 물체와 상관없는 가짜)."""
+def run(end=GOAL, t1=20.0, wheels=1.0):
+    """시작 자리에서 end까지 곧게 가고 1 s 더 남긴 33 Hz 기록(경기장 물체와 상관없는 가짜). wheels는 바퀴가 간 비율."""
     n = round((t1 - 5.0) / 0.03)
-    ys = [START[1] + (0.24 - START[1]) * min(1, 5 * i / n) for i in range(n)]
-    return [(5.0 + 0.03 * i, START[0] + (end[0] - START[0]) * max(0, i / n - 0.2) / 0.8, y, 0.0)
-            for i, y in enumerate(ys)] + [(t1, *end)]
+    rows = []
+    for i in range(n + 34):
+        k = min(1.0, i / n)
+        x, y = START[0] + (end[0] - START[0]) * max(0, k - 0.2) / 0.8, START[1] + (end[1] - START[1]) * min(1, 5 * k)
+        rows.append((5.0 + 0.03 * i, x, y, 0.0, wheels * x, wheels * y))
+    return rows
+
+
+def watched(t0=0.0, t1=25.0, **other):
+    return [{"t": t0 + 0.2 * i, "topics": {**fc.PUBLISHERS, **other}} for i in range(round((t1 - t0) / 0.2))]
+
+
+READY = {"wall": 100.0, "name": "wait_ready-5", "code": 0}
+END_WALL = 130.0
+
+
+def judge(move=None, truth=None, real_time=0.99, topics=None, exits=(READY,), end_wall=END_WALL):
+    return fc.judge(MOVE if move is None else move, run() if truth is None else truth, real_time, SHAPE, BOXES,
+                    watched() if topics is None else topics, list(exits), end_wall)
 
 
 MOVE = fc.first_move([order(6.0, 2, ("E-3", (0.64, 0.24, 1.57)), ("Q2", GOAL)), ended(20.0, 2, True)])
@@ -94,26 +110,73 @@ def test_gap():
 
 
 def test_judge_passes_a_clean_run():
-    out = fc.judge(MOVE, run(), 0.99, SHAPE, BOXES)
+    out = judge()
     assert out["checks"] == dict.fromkeys(out["checks"], True) and out["verdict"] == "PASS"
-    assert out["sim_s"] == 14.0 and out["goal_error_m"] == 0.0
+    assert out["sim_s"] == 14.0 and out["goal_error_m"] == pytest.approx(0.0)
     assert out["min_gap_m"] == pytest.approx(0.64 - 0.076 - 0.52)  # 이 가짜 길은 시작 때 동쪽을 봐서 뒤가 칸막이 쪽이다
 
 
-@pytest.mark.parametrize("move, truth, real_time, broken", [
-    ({**MOVE, "success": False}, run(), 0.99, "result"),
-    ({**MOVE, "sent_t": -41.0}, run(), 0.99, "time"),
-    (MOVE, run((1.66, 0.24, 0.0)), 0.99, "goal"),
-    (MOVE, [*run()[:-1], (19.99, 1.12, 0.31, 0.0), run()[-1]], 0.99, None),
-    (MOVE, [*run()[:-1], (19.99, 0.90, 0.31, 0.0), run()[-1]], 0.99, "no contact"),
-    (MOVE, run(), 0.94, "real time"),
-    (MOVE, [r for r in run() if not 10 < r[0] < 10.2], 0.99, "truth is whole"),
+def moved_row(t, **to):
+    """시각 t에 가장 가까운 줄만 다른 자리로 옮긴 기록."""
+    rows = run()
+    i = min(range(len(rows)), key=lambda i: abs(rows[i][0] - t))
+    rows[i] = (rows[i][0], to["x"], to["y"], 0.0, *rows[i][4:])
+    return rows
+
+
+@pytest.mark.parametrize("change, broken", [
+    (dict(move={**MOVE, "success": False}), "result"),
+    (dict(truth=run((1.66, 0.24, 0.0))), "goal"),
+    (dict(truth=moved_row(15.0, x=1.12, y=0.30)), None),
+    (dict(truth=moved_row(15.0, x=0.90, y=0.31)), "no contact"),
+    (dict(real_time=0.94), "real time"),
+    (dict(truth=[r for r in run() if not 10 < r[0] < 10.2]), "truth is whole"),
+    # 이동을 낸 뒤 참 자세가 늦게 시작함: 앞 구간을 모른다
+    (dict(move={**MOVE, "sent_t": 4.5}), ["really moved", "goal", "time", "only our publishers", "truth is whole"]),
+    # 결과 뒤의 줄이 없음: 끝 자리를 확정할 수 없다
+    (dict(truth=[r for r in run() if r[0] < 19.99]), ["really moved", "goal", "time", "only our publishers", "truth is whole"]),
+    # 바퀴는 거의 안 돌았는데 몸만 옮겨짐
+    (dict(truth=run(wheels=0.1)), "really moved"),
+    (dict(topics=watched(**{"/pode1/cmd_vel": [*fc.PUBLISHERS["/pode1/cmd_vel"], "/teleop"]})), "only our publishers"),
+    (dict(topics=[*watched(t1=10.0), *watched(t0=10.0, t1=10.2, **{"/clock": ["/other"]}), *watched(t0=10.2)]), "only our publishers"),
+    (dict(topics=watched(t1=15.0)), "only our publishers"),
+    (dict(topics=[]), "only our publishers"),
+    (dict(exits=[READY, {"wall": 120.0, "name": "scan_filter-2", "code": -11}]), "no node died"),
+    (dict(exits=[READY, {"wall": 120.0, "name": "scan_filter-2", "code": 0}]), "no node died"),
+    (dict(exits=[]), "no node died"),
+    (dict(end_wall=None), "no node died"),
 ])
-def test_judge_finds_each_fault(move, truth, real_time, broken):
-    checks = fc.judge(move, truth, real_time, SHAPE, BOXES)["checks"]
-    assert [k for k, ok in checks.items() if not ok] == ([broken] if broken else [])
+def test_judge_finds_each_fault(change, broken):
+    checks = judge(**change)["checks"]
+    want = broken if isinstance(broken, list) else [broken] if broken else []
+    assert {k for k, ok in checks.items() if not ok} == set(want)
+
+
+def test_time_limit():
+    truth = [(round(0.03 * i, 2), 0.64, 0.103, 0.0, 0.0, 0.0) for i in range(2800)]
+    assert not judge({**MOVE, "sent_t": 6.0, "done_t": 66.1}, truth)["checks"]["time"]
+    assert judge({**MOVE, "sent_t": 6.0, "done_t": 65.9}, truth)["checks"]["time"]
+
+
+def test_a_robot_that_starts_on_the_goal_fails():
+    rows = [(5.0 + 0.03 * i, *GOAL, 0.0, 0.0) for i in range(540)]
+    out = judge(truth=rows)
+    assert [k for k, ok in out["checks"].items() if not ok] == ["really moved"]
+
+
+def test_goal_error_is_the_worse_neighbour():
+    move = {**MOVE, "done_t": 19.99}
+    rows = [(19.98, 1.60, 0.15, 0.0, 0.0, 0.0), (20.01, 1.56, 0.15, 0.0, 0.0, 0.0)]
+    out = judge(move, [r for r in run() if r[0] < 19.97] + rows)
+    assert out["goal_error_m"] == pytest.approx(0.10) and not out["checks"]["goal"]
+
+
+def test_a_crash_after_the_move_is_only_recorded():
+    crash = {"wall": 131.0, "name": "component_container_isolated-1", "code": -6}
+    out = judge(exits=[READY, crash])
+    assert out["verdict"] == "PASS" and out["died_after"] == [crash]
 
 
 def test_judge_fails_without_any_data():
-    out = fc.judge({}, [], 0.0, SHAPE, BOXES)
+    out = fc.judge({}, [], 0.0, SHAPE, BOXES, [], [], None)
     assert out["verdict"] == "FAIL" and not any(out["checks"].values())

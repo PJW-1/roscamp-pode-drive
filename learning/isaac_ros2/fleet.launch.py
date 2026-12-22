@@ -9,13 +9,17 @@
 """
 
 import importlib.util
+import json
 import os
+import sys
+import time
 from pathlib import Path
 
 from fleet_gz_sim import isolation, launch_parts
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
+    ExecuteProcess,
     LogInfo,
     OpaqueFunction,
     RegisterEventHandler,
@@ -26,8 +30,11 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import ros_link  # noqa: E402
+
 LAYOUT = "v7"
-# Windows와 이으려면 있어야 하는 두 가지. WSL이 NAT라 이 PC 밖으로는 나가지 않는다(ros_link.py의 상대 IP 하나뿐)
+# Windows와 이으려면 있어야 하는 것. ros_link가 이번 판에 넣은 값 그대로일 때만 isolation의 지적에서 뺀다
 ALLOWED = ("ROS_AUTOMATIC_DISCOVERY_RANGE", "FASTRTPS_DEFAULT_PROFILES_FILE", "FASTDDS_DEFAULT_PROFILES_FILE")
 
 
@@ -51,11 +58,15 @@ def _start(context):
         start_poses,
     )
 
-    found = [p for p in isolation.problems(os.environ) if not p.startswith(ALLOWED)]
+    def value(name):
+        return LaunchConfiguration(name).perform(context)
+
+    ros_link.require_link(os.environ.get("ROS_DOMAIN_ID"), value("peer"))
+    found = ros_link.profile_problems(os.environ, value("peer"), Path(value("profile")))
+    found += [p for p in isolation.problems(os.environ) if not p.startswith(ALLOWED)]
     if found:
         raise RuntimeError("\n  ".join(found))
-    scenario = LaunchConfiguration("scenario").perform(context)
-    result_dir = LaunchConfiguration("result_dir").perform(context)
+    scenario, result_dir = value("scenario"), value("result_dir")
     site, arena = load_fleet_map(LAYOUT), arena_for(LAYOUT, launch_parts.share("fleet_gz_sim"))
     data = read_scenario(scenario)
     check_fits(data, Path(scenario).name, LAYOUT)
@@ -76,12 +87,21 @@ def _start(context):
         return _gz_launch().fleet(scenario, robots, result_dir, monitor=False, layout=LAYOUT, check=False,
                                   record=str(Path(result_dir) / "fleet_record.jsonl"))
 
-    return [*actions, wait, RegisterEventHandler(OnProcessExit(target_action=wait, on_exit=after_wait))]
+    def note_exit(event, _context):  # 이동 중에 죽은 노드를 fleet_check.py가 찾는다
+        with (Path(result_dir) / "exits.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"wall": time.time(), "name": event.process_name, "code": event.returncode}) + "\n")
+
+    watch = ExecuteProcess(cmd=["python3", str(HERE / "topic_watch.py"), robots[0], str(Path(result_dir) / "topics.jsonl")],
+                           name="topic_watch", output="screen")
+    return [RegisterEventHandler(OnProcessExit(on_exit=note_exit)), *actions, watch, wait,
+            RegisterEventHandler(OnProcessExit(target_action=wait, on_exit=after_wait))]
 
 
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("scenario", default_value=str(HERE / "one_order.yaml")),
         DeclareLaunchArgument("result_dir"),
+        DeclareLaunchArgument("peer", description="ros_link.py에 준 Windows 쪽 주소"),
+        DeclareLaunchArgument("profile", description="ros_link.py가 이번 판에 쓴 Fast DDS 설정 파일"),
         OpaqueFunction(function=_start),
     ])

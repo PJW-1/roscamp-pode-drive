@@ -6,11 +6,11 @@
 PEER=$1 DOMAIN=$2 OUT=$3 WAIT=${4:-240}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
-python3 "$HERE/ros_link.py" "$PEER" "$OUT/fastdds_wsl.xml"
+LINK=$(python3 "$HERE/ros_link.py" "$PEER" "$DOMAIN" "$OUT/fastdds_wsl.xml") || { touch "$OUT/stop"; exit 1; }  # 도메인과 상대를 검사한다
 python3 "$HERE/nav_check.py" --write-map "$OUT"
 source "${NAV_WS:-$HOME/kd1214_ws/install}/setup.bash"
-export ROS_DOMAIN_ID=$DOMAIN RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET ROS_LOG_DIR=$OUT/ros_log
-export FASTRTPS_DEFAULT_PROFILES_FILE=$OUT/fastdds_wsl.xml FASTDDS_DEFAULT_PROFILES_FILE=$OUT/fastdds_wsl.xml
+eval "$LINK"
+export ROS_LOG_DIR=$OUT/ros_log
 set -m  # 이게 없으면 bash가 뒤에서 도는 자식의 INT를 막아 launch가 자기 노드를 끝내지 못한다
 # robot_bridge.py의 기본 시작 자리(0.40, 0.49, 0)를 AMCL 시작 자세로 준다
 ros2 launch pode_nav_config nav2.launch.py namespace:=pode1 use_sim_time:=true map:="$OUT/map.yaml" \

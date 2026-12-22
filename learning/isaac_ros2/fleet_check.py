@@ -1,4 +1,5 @@
-"""관제가 시킨 첫 이동을 판정한다. ROS 없이 돌고, 관제 기록(fleet_record.jsonl)과 브리지의 참 자세(truth.csv)만 읽는다.
+"""관제가 시킨 첫 이동을 판정한다. ROS 없이 돌고, 판이 남긴 파일만 읽는다:
+관제 기록(fleet_record.jsonl), 참 자세(truth.csv), 토픽을 내는 쪽(topics.jsonl), 끝난 노드(exits.jsonl).
 
     python3 fleet_check.py --wait <fleet_record.jsonl> [--seconds 240]    첫 이동이 끝나거나 한도를 넘길 때까지 기다림
     python3 fleet_check.py <결과 폴더>    판정하고 <폴더>/fleet.json을 쓴다
@@ -23,6 +24,10 @@ GOAL_ERROR = 0.080  # m
 MIN_GAP = 0.0  # m, 이 값보다 커야 한다
 REAL_TIME = 0.95
 TRUTH_HOLE = 0.10  # s
+WATCH_HOLE = 1.0  # s
+# fleet.launch.py와 브리지가 내는 쪽 전부. behavior_server는 회복 동작(backup, wait)마다 하나씩 만든다
+PUBLISHERS = {f"/{ROBOT}/cmd_vel": [f"/{ROBOT}/behavior_server"] * 2 + [f"/{ROBOT}/controller_server"],
+              f"/{ROBOT}/sim/truth": [f"/{ROBOT}/isaac_robot_bridge"], "/clock": [f"/{ROBOT}/isaac_robot_bridge"]}
 
 
 def first_move(lines) -> dict:
@@ -82,48 +87,95 @@ def footprint() -> list:
     return yaml.safe_load(yaml.safe_load(text)["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"])
 
 
-def judge(move: dict, truth: list[tuple], real_time: float, shape, boxes: dict) -> dict:
-    """truth는 (t, x, y, yaw) 줄들. 닿음은 판 시작부터 이동이 끝난 때까지 본다."""
+def at(truth, t):
+    """시각 t의 앞뒤 줄. 어느 한쪽이 없으면 빈 목록."""
+    before, after = [r for r in truth if r[0] <= t], [r for r in truth if r[0] >= t]
+    return [before[-1], after[0]] if before and after else []
+
+
+def driven(rows, x, y) -> float:
+    return sum(math.dist((a[x], a[y]), (b[x], b[y])) for a, b in zip(rows, rows[1:], strict=False))
+
+
+def exits_before(exits, end_wall):
+    """이동이 끝나기 전에 끝난 노드. 할 일을 마친 wait_ready(코드 0)는 뺀다."""
+    return [e for e in exits if e["wall"] <= end_wall and not (e["name"].startswith("wait_ready") and e["code"] == 0)]
+
+
+def judge(move: dict, truth: list[tuple], real_time: float, shape, boxes: dict,
+          topics: list[dict], exits: list[dict], end_wall: float | None) -> dict:
+    """truth는 (t, x, y, yaw, odom_x, odom_y) 줄들. 닿음은 판 시작부터 이동이 끝난 때(그 바로 뒤 줄까지) 본다.
+    end_wall은 이동이 끝난 것을 본 실제 시각(move_end 파일), exits의 wall과 같은 시계다."""
     out = {**move, "real_time_factor": real_time}
-    rows = [r for r in truth if r[0] <= move.get("done_t", math.inf)]
+    sent, done = move.get("sent_t"), move.get("done_t")
+    first, last = (at(truth, t) if t is not None else [] for t in (sent, done))
+    rows = [r for r in truth if not last or r[0] <= last[1][0]]
     if rows:
-        near = [(gap(body(shape, r[1:]), [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]), name, r[0])
+        near = [(gap(body(shape, r[1:4]), [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]), name, r[0])
                 for r in rows for name, b in boxes.items()
                 # 0.3 m 넘게 떨어진 상자는 건너뛴다(몸은 가운데에서 0.09 m 안)
                 if b[0] - 0.3 < r[1] < b[2] + 0.3 and b[1] - 0.3 < r[2] < b[3] + 0.3]
         out["min_gap_m"], out["min_gap_to"], out["min_gap_t"] = min(near, default=(math.inf, "", 0.0))
-        out["truth_hole_s"] = max((b[0] - a[0] for a, b in zip(rows, rows[1:], strict=False)), default=math.inf)
-    if "done_t" in move and "sent_t" in move and rows:
-        out["start"], out["end"] = rows[0][1:], rows[-1][1:]
-        out["sim_s"] = move["done_t"] - move["sent_t"]
-        out["truth_hole_s"] = max(out["truth_hole_s"], move["done_t"] - rows[-1][0])
+    if sent is not None and rows:
+        # 이동을 낸 때부터 첫 줄까지도 빈 곳이다
+        times = [min(sent, rows[0][0]), *(r[0] for r in rows)]
+        out["truth_hole_s"] = max(b - a for a, b in zip(times, times[1:], strict=False))
+    if first and last:
+        out["start"], out["end"] = first[0][1:4], last[0][1:4]
+        out["sim_s"] = done - sent
+        on_way = [r for r in rows if r[0] >= first[0][0]]
+        out["driven_m"], out["wheels_driven_m"] = driven(on_way, 1, 2), driven(on_way, 4, 5)
         if move["goal"]:
-            out["goal_error_m"] = math.dist(rows[-1][1:3], move["goal"][:2])
-            turn = rows[-1][3] - move["goal"][2]
+            out["start_goal_m"] = math.dist(first[0][1:3], move["goal"][:2])
+            out["goal_error_m"] = max(math.dist(r[1:3], move["goal"][:2]) for r in last)  # 앞뒤 줄 중 나쁜 쪽
+            turn = last[0][3] - move["goal"][2]
             out["goal_error_yaw_deg"] = math.degrees(math.atan2(math.sin(turn), math.cos(turn)))
+        during = [s for s in topics if sent <= s["t"] <= done]
+        seen = [sent, *(s["t"] for s in during), done]
+        out["watch_hole_s"] = max(b - a for a, b in zip(seen, seen[1:], strict=False))
+        out["other_publishers"] = next(({"t": s["t"], **s["topics"]} for s in during if s["topics"] != PUBLISHERS), None)
+    if end_wall is not None:
+        out["died_during"] = exits_before(exits, end_wall)
+        out["died_after"] = [e for e in exits if e["wall"] > end_wall and e["code"] != 0]  # 기준 없이 적기만 한다
     out["checks"] = {
         "result": out.get("success") is True,
         "time": out.get("sim_s", math.inf) <= TIME_LIMIT,
         "goal": out.get("goal_error_m", math.inf) <= GOAL_ERROR,
+        "really moved": out.get("start_goal_m", 0.0) > GOAL_ERROR
+        and min(out["driven_m"], out["wheels_driven_m"]) >= out["start_goal_m"] / 2,
+        "only our publishers": out.get("watch_hole_s", math.inf) <= WATCH_HOLE and out["other_publishers"] is None,
+        # wait_ready의 끝이 적혀 있어야 끝난 노드를 적는 장치가 돈 것이다
+        "no node died": any(e["name"].startswith("wait_ready") for e in exits) and out.get("died_during") == [],
         "no contact": out.get("min_gap_m", 0.0) > MIN_GAP,
         "real time": real_time >= REAL_TIME,
-        "truth is whole": out.get("truth_hole_s", math.inf) <= TRUTH_HOLE,
+        "truth is whole": bool(last) and out.get("truth_hole_s", math.inf) <= TRUTH_HOLE,
     }
     out["verdict"] = "PASS" if all(out["checks"].values()) else "FAIL"
     return out
 
 
 def wait(record: Path, seconds: float) -> None:
-    """첫 이동이 끝나거나, 보낸 지 TIME_LIMIT + 5 s가 지나거나, seconds(실제 s)가 지나면 돌아온다."""
+    """첫 이동이 끝나거나, 보낸 지 TIME_LIMIT + 5 s가 지나거나, seconds(실제 s)가 지나면 move_end에 실제 시각을 적고 돌아온다."""
     end, sent = time.monotonic() + seconds, None
     while time.monotonic() < min(end, sent + TIME_LIMIT + 5 if sent else math.inf):
         if record.exists():
             move = first_move(record.read_text(encoding="utf-8").splitlines())
             if "done_t" in move:
-                return
+                break
             if sent is None and "sent_t" in move:
                 sent = time.monotonic()
         time.sleep(0.5)
+    (record.parent / "move_end").write_text(repr(time.time()))
+
+
+def read_lines(path: Path) -> list[dict]:
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines() if path.exists() else []:
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:  # 쓰는 중이던 마지막 줄
+            pass
+    return out
 
 
 def main() -> int:
@@ -138,11 +190,13 @@ def main() -> int:
     record, bridge = a.folder / "fleet_record.jsonl", a.folder / "bridge.json"
     lines = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
     real_time = json.loads(bridge.read_text())["real_time_factor"] if bridge.exists() else 0.0
-    truth = []
+    truth, mark = [], a.folder / "move_end"
     if (a.folder / "truth.csv").exists():
         with (a.folder / "truth.csv").open(newline="") as f:
-            truth = [tuple(float(r[k]) for k in ("t", "x", "y", "yaw")) for r in csv.DictReader(f)]
-    result = judge(first_move(lines), truth, real_time, footprint(), arena_map.boxes(LAYOUT))
+            truth = [tuple(float(r[k]) for k in ("t", "x", "y", "yaw", "odom_x", "odom_y")) for r in csv.DictReader(f)]
+    result = judge(first_move(lines), truth, real_time, footprint(), arena_map.boxes(LAYOUT),
+                   read_lines(a.folder / "topics.jsonl"), read_lines(a.folder / "exits.jsonl"),
+                   float(mark.read_text()) if mark.exists() else None)
     (a.folder / "fleet.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     print(json.dumps(result, indent=1))
     return 0 if result["verdict"] == "PASS" else 1

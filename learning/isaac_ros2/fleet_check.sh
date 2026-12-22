@@ -8,25 +8,27 @@ PEER=$1 DOMAIN=$2 OUT=$3 WAIT=${4:-240}
 HERE=$(cd "$(dirname "$0")" && pwd)
 RUN=$HOME/isaac_ros2_runs/$(basename "$OUT")_$(date +%H%M%S)  # 관제 기록과 로그는 WSL 디스크에 쓰고 끝나면 옮긴다(/mnt는 느림)
 mkdir -p "$OUT" "$RUN"
-python3 "$HERE/ros_link.py" "$PEER" "$OUT/fastdds_wsl.xml"
+LINK=$(python3 "$HERE/ros_link.py" "$PEER" "$DOMAIN" "$OUT/fastdds_wsl.xml") || { touch "$OUT/stop"; exit 1; }  # 도메인과 상대를 검사한다
 source "${FLEET_WS:-$HOME/gg_build/isaac_escape_052ad4777/src/install}/setup.bash"
-export ROS_DOMAIN_ID=$DOMAIN RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET ROS_LOG_DIR=$RUN/ros_log
-export FASTRTPS_DEFAULT_PROFILES_FILE=$OUT/fastdds_wsl.xml FASTDDS_DEFAULT_PROFILES_FILE=$OUT/fastdds_wsl.xml
+eval "$LINK"
+export ROS_LOG_DIR=$RUN/ros_log
 set -m  # 이게 없으면 bash가 뒤에서 도는 자식의 INT를 막아 launch가 자기 노드를 끝내지 못한다
 cd "$RUN"
-ros2 launch "$HERE/fleet.launch.py" result_dir:="$RUN" > "$RUN/fleet_launch.txt" 2>&1 &
+ros2 launch "$HERE/fleet.launch.py" result_dir:="$RUN" peer:="$PEER" profile:="$OUT/fastdds_wsl.xml" > "$RUN/fleet_launch.txt" 2>&1 &
 FLEET=$!
-trap 'touch "$OUT/stop"; kill -INT $FLEET 2>/dev/null; wait $FLEET 2>/dev/null; cp -r "$RUN/." "$OUT/"' EXIT
+finish() {  # 브리지와 launch를 끝내고 기록을 옮긴다. 판정 전에 해서 끝낼 때 죽은 노드도 fleet.json에 남는다
+  trap - EXIT
+  touch "$OUT/stop"
+  kill -INT $FLEET 2>/dev/null
+  wait $FLEET 2>/dev/null
+  cp -r "$RUN/." "$OUT/"
+}
+trap finish EXIT
 python3 "$HERE/fleet_check.py" --wait "$RUN/fleet_record.jsonl" --seconds "$WAIT"
-sleep 1
-touch "$OUT/stop"
-cp "$RUN/fleet_record.jsonl" "$OUT/"
+sleep 1  # 이동이 끝난 뒤의 참 자세까지 남긴다
+finish
 for _ in $(seq 30); do [ -e "$OUT/bridge.json" ] && break; sleep 1; done
 python3 "$HERE/fleet_check.py" "$OUT" 2>&1 | tee "$OUT/fleet_check.txt"
 RC=${PIPESTATUS[0]}
-trap - EXIT
-kill -INT $FLEET 2>/dev/null
-wait $FLEET 2>/dev/null
-cp -r "$RUN/." "$OUT/"
 echo "fleet_check: $([ "$RC" = 0 ] && echo PASS || echo FAIL)"
 exit "$RC"
