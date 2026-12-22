@@ -256,7 +256,7 @@ def is_bridge_argv(argv: Sequence[str]) -> bool            # "-m" 바로 뒤가 
 - 로그: DB `docker compose -f … logs --tail 200 pg`, 브리지 `docker logs --tail 200 iponic-bridge-bridge-1`, 주행 관제 `tmux capture-pane -p -t =iponic-fleet -S -200`. 실패하면 오류 글 한 줄을 돌려줌(예외를 내지 않음).
 - 실행: DB 켜기 `docker compose -f … up -d`, 끄기 `docker compose -f … stop`. 브리지 켜기 `<repo>/tools/run/bridge_docker.sh <net> up -d`, `real`이고 `confirmed`면 끝에 `--confirmed-real`을 붙임(`real`인데 `confirmed`가 거짓이면 실행하지 않고 `(False, "실물 망 확인이 없어 켜지 않습니다")`), 끄기 `… down`. 브리지 명령은 `stdin=DEVNULL`, 환경은 `env` 복사본(값을 더하거나 빼지 않음), 시간 한도 900초, DB 명령 120초.
 
-- [ ] **Step 1: 실패하는 시험 작성** — 가짜 실행기 `FakeRun({tuple(cmd 앞부분): CompletedProcess})`, 가짜 `/proc`은 `tmp_path`에 `<pid>/cmdline` · `stat`(fleet_launcher 시험과 같은 방식, `tools/run/test/test_fleet_launcher_sys.py`의 도우미를 본뜸).
+- [x] **Step 1: 실패하는 시험 작성**(12-23: 55건. 이 목록에 더해 DB 준비 안 됨 · 꺼진 컨테이너 · 볼륨 확인 실패와 JSON 아님은 확인 불가, 포트 사용 중 · 못 읽음, tmux 서버 없음은 정상 · 다른 tmux 실패는 브리지 확인 불가, 마지막 선택 없음, 디스커버리 주소 없음은 `ds_ok=None`, 실패 출력 20줄, 시간 초과, 로그 대상 밖) — 가짜 실행기 `FakeRun({tuple(cmd 앞부분): CompletedProcess})`, 가짜 `/proc`은 `tmp_path`에 `<pid>/cmdline` · `stat`(fleet_launcher 시험과 같은 방식, `tools/run/test/test_fleet_launcher_sys.py`의 도우미를 본뜸).
 
 ```python
 def test_db_running_and_ready(): ... assert s.db == DbState(Health.RUNNING, True, ())
@@ -282,9 +282,9 @@ def test_logs_failure_is_text(): tmux 실패 → "로그를 읽지 못했습니�
 
 실행기 주입: 브리지 명령에 `stdin` · `env`를 넘겨야 하므로 `OpsProbe`는 실행용으로 `exec_cmd: Callable[[list[str], float, Mapping[str,str]], CompletedProcess[str]]`를 하나 더 받음(기본은 `subprocess.run(cmd, stdin=DEVNULL, capture_output=True, text=True, timeout=t, env=dict(env), cwd=repo)`). 시험은 이 호출을 기록함.
 
-- [ ] **Step 2: 실패 확인** — Expected: `ModuleNotFoundError: ops_sys`
-- [ ] **Step 3: 구현** — `ops_sys.py` 맨 위에서 `sys.path`에 `Path(__file__).resolve().parents[1] / "run"`을 넣어 `fleet_launcher_*`를 import(실행 때 PYTHONPATH 없이도 되게). `_http_json`은 `urllib.request`(새 의존 없음), 예외 · 200 아님 · JSON 아님이면 None. `_tcp_ok`는 `socket.create_connection`.
-- [ ] **Step 4: 통과 확인** — Expected: 모두 PASS
+- [x] **Step 2: 실패 확인**(12-23 확인) — Expected: `ModuleNotFoundError: ops_sys`
+- [x] **Step 3: 구현**(12-23. 계획과 다르게 정한 것: ① 이 PC docker는 `error: no such object`(소문자)라 대소문자 무시로 봄 ② `compose ps --format json`은 줄마다 객체(2.40) · 배열(옛 판) 둘 다 받음 ③ 브리지 로그는 표준 오류로 나와 `bash -c 'docker logs … 2>&1'`로 합침 ④ tmux 밖 브리지 프로세스는 컨테이너가 없을 때만 `프로세스 <pid>`로 외부(컨테이너 안 프로세스와 구별) ⑤ tmux 조회가 실패하면 브리지도 확인 불가 ⑥ `is_bridge_argv`는 python 인터프리터일 때만(grep -m 제외) ⑦ `home`은 `None`이면 `Path.home()`. 이 PC 실제 읽기: DB 켜짐 · 응답, 브리지 · 주행 관제 꺼짐) — `ops_sys.py` 맨 위에서 `sys.path`에 `Path(__file__).resolve().parents[1] / "run"`을 넣어 `fleet_launcher_*`를 import(실행 때 PYTHONPATH 없이도 되게). `_http_json`은 `urllib.request`(새 의존 없음), 예외 · 200 아님 · JSON 아님이면 None. `_tcp_ok`는 `socket.create_connection`.
+- [x] **Step 4: 통과 확인**(12-23: tools/ops 112 통과, ROS 없는 셸에서 tools/run 합쳐 213 통과, ruff 깨끗) — Expected: 모두 PASS
 - [ ] **Step 5: 커밋** — `git commit -m "feat(ops): 운영 화면 상태 읽기 · 허용된 명령 실행"`
 
 ### Task 6: `ops_web.py` — HTTP, 잠금, 이력
