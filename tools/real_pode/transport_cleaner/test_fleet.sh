@@ -70,7 +70,17 @@ pyv=$(python3 -c 'import sys; print("python%d.%d" % sys.version_info[:2])')
 for v in venv_ok venv_bad; do
   d=$root/$v/lib/$pyv/site-packages; mkdir -p "$d"
   : > "$d/anthropic.py"; : > "$d/strands.py"; [ $v = venv_bad ] || : > "$d/mcp.py"
-  printf 'def dotenv_values(p):\n    try:\n        return dict(x.rstrip("\\n").split("=", 1) for x in open(p) if "=" in x)\n    except OSError:\n        return {}\n' > "$d/dotenv.py"
+  cat > "$d/dotenv.py" <<'EOF'
+import os
+
+
+def load_dotenv(path, override=False):  # 진짜처럼 이미 있는 환경 변수는 빈 값이어도 덮지 않는다
+    if os.path.isfile(path):
+        for line in open(path):
+            k, eq, v = line.rstrip("\n").partition("=")
+            if eq and (override or k not in os.environ):
+                os.environ[k] = v
+EOF
 done
 
 # 원본 params 셋: plain(dock_front · 원호 키 없음 = main a3b81e005 모양), dock(+dock_front: true), full(+원호 키), edge1(full에 가장자리 1)
@@ -261,6 +271,15 @@ check "AGENT_FAKE=1이면 키 없이 뜬다(rc $rc)" "$(started && [ "$(key agen
 mkdir -p "$root/envdir"; echo 'ANTHROPIC_API_KEY=secret-test-value' > "$root/envdir/.env"
 go plain AGENT_RECOVERY=1 AGENT_ENV_DIR="$root/envdir"
 check "키를 .env에서 찾고 값은 찍지 않는다(rc $rc)" "$(started && [ "$(key agent_env_dir)" = "\"$root/envdir\"" ] && ! grep -q 'secret-test-value' <<< "$O" && echo 0 || echo 1)"
+for v in '' ' '; do
+  go plain AGENT_RECOVERY=1 AGENT_ENV_DIR="$root/envdir" ANTHROPIC_API_KEY="$v"
+  check "환경의 키가 빈 값('$v')이면 .env에 키가 있어도 거절(관제가 그 빈 값을 쓴다)" "$(refused plain && grep -q 'ANTHROPIC_API_KEY가 없다' <<< "$O" && echo 0 || echo 1)"
+done
+echo 'ANTHROPIC_API_KEY=test' > "$root/noexport.conf"
+go plain AGENT_RECOVERY=1 CONF="$root/noexport.conf"
+check "설정 파일에 export 없이 적은 키는 관제에 닿지 않으므로 거절" "$(refused plain && grep -q 'ANTHROPIC_API_KEY가 없다' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_ENV_DIR='a b'
+check "AGENT_RECOVERY가 비면 AGENT_ENV_DIR을 보지 않는다(rc $rc)" "$(started && [ "$(ndiff "$root/plain.yaml")" = 1 ] && echo 0 || echo 1)"
 echo 'ANTHROPIC_API_KEY=' > "$root/envdir/.env"
 go plain AGENT_RECOVERY=1 AGENT_ENV_DIR="$root/envdir"
 check ".env의 키가 비어 있으면 거절" "$(refused plain && grep -q 'ANTHROPIC_API_KEY가 없다' <<< "$O" && echo 0 || echo 1)"

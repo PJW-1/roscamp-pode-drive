@@ -1,5 +1,6 @@
 # 고르는 판의 고장 후보(README.md 2절). 자세는 앞 판 원본(참 자세)에서 읽은 막힌 자리다. pose = [x m, y m, 방향 도]
 # believed = 로봇이 믿는 자리(AMCL)가 참 자리에서 벗어난 만큼 [dx, dy]. 원본에서 그 차이가 막힘의 까닭이던 것만 넣는다
+# anchor = 기준으로 삼은 판 상자와 자세를 정할 때의 그 x. 판마다 상자가 옮겨지므로 로봇 · 물체 · hand 점의 x를 상자와 함께 옮긴다
 # objects = 그때 둘레에 있던 물체. 판 상자(통로마다 하나)는 늘 있다. hand = 손으로 짠 행동(hand 칸에서 한 막힘에 차례로 쓴다)
 cases:
   P1:
@@ -12,25 +13,27 @@ cases:
     name: 출발 칸 막힘, 남쪽 진열대 앞 + 서 있는 사람
     source: "12-22 agentgz/B2_stopped pode1: 참 (0.738, 0.289, -90), AMCL (0.717, 0.310), 사람 (1.132, 0.16). 출발 칸 비용 99 -> 격리"
     pose: [0.738, 0.284, -90]
+    anchor: {box: south, x: 0.89}  # 원본 판(배치 2)의 상자
     believed: [-0.021, 0.021]
     objects: [{kind: person, name: pick_person, at: [1.132, 0.16]}]
-    hand: [[move_to, {x: 0.717, y: 0.195}], [relocalize, {}], [move_to, {x: 0.735, y: 0.205}]]
+    hand: [[move_to, {x: 0.717, y: 0.195}], [relocalize, {}], [move_to, {x: 0.717, y: 0.225}]]
   P3:
     name: W 옆 틈 끼임, 남쪽 진열대 동쪽 모서리
     source: "12-14 integ_1214b_hold/h4/8_on pode1: 참 (1.636, 0.428, -44), 257.9 s에 막혀 386.7 s에 격리"
     pose: [1.636, 0.428, -44]
-    hand: [[back_up, {distance_m: 0.10}], [move_to, {x: 1.64, y: 0.56}], [relocalize, {}]]
+    hand: [[move_to, {x: 1.70, y: 0.37}], [relocalize, {}], [move_to, {x: 1.76, y: 0.31}]]  # 보던 방향 그대로 앞으로
   P4:
     name: 가운데 통로 끝, 남쪽 진열대에 붙음
     source: "12-14 integ_1214b_hold/h4/5_on.void2 pode2: 참 (1.394, 0.465, -30), 226.9 s 앞에 막혀 286.9 s에 격리"
     pose: [1.394, 0.470, -30]
-    hand: [[back_up, {distance_m: 0.10}], [move_to, {x: 1.42, y: 0.58}], [relocalize, {}]]
+    hand: [[back_up, {distance_m: 0.10}], [relocalize, {}], [back_up, {distance_m: 0.06}]]
   P5:
     name: 두 물체 사이 꺾기 주머니
     source: "12-15 실물 2판: (0.985, 0.607, -26)에서 92 s 멈춰 시간 초과. 판 상자가 남쪽에 있어 통로 가운데(y 0.579)로 뒤집었다"
     pose: [0.985, 0.551, 26]
+    anchor: {box: middle_1, x: 0.83}  # 배치 1의 상자
     objects: [{kind: box, name: pick_box, at: [1.145, 0.653, 0]}]
-    hand: [[move_to, {x: 1.06, y: 0.48}], [detour, {}], [relocalize, {}]]
+    hand: [[detour, {}], [relocalize, {}], [wait, {seconds: 5}]]  # 곧은 이동 · 후진은 어느 배치에서도 받지 않는다(hand_check.py)
   P6:
     name: 바퀴가 30 s 멈춘 로봇
     source: "12-22 agentgz B1 · B1b · B2 · B3의 F7 앞 로봇: 바퀴가 풀린 뒤에도 룰이 나가는 길을 모두 막힘으로 표시해 64 ~ 287 s 섰다"

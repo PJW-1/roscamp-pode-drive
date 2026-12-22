@@ -189,14 +189,14 @@ def test_fake_respects_tried_and_hands_off_when_exhausted(make_advisor):
 
 def test_rejected_first_tool_leads_to_a_second_within_the_decision(make_advisor):
     adv, gw = make_advisor(gateway=RecordingGateway(reject={c.RELOCALIZE}))
-    d = adv.decide(snap(pose_doubt=True, pose_spread_m=0.03))
+    d = adv.decide(snap(pose_doubt=True, pose_spread_m=0.03, clearance_m={"back": 0.3}))  # 뒤를 모르면 후진을 고르지 않는다
     assert [t for t, _, _ in gw.calls] == [c.RELOCALIZE, c.BACK_UP]
     assert d.action == c.Action(c.BACK_UP, {"distance_m": 0.06}) and d.calls == 2
 
 
 def test_two_rejections_stop_without_a_third_model_call(make_advisor):
     adv, gw = make_advisor(gateway=RecordingGateway(reject={c.RELOCALIZE, c.BACK_UP}))
-    d = adv.decide(snap(pose_doubt=True))
+    d = adv.decide(snap(pose_doubt=True, clearance_m={"back": 0.3}))
     assert len(gw.calls) == 2 and d.calls == 2
     assert d.handoff == c.NO_ACTION and d.result.status == c.REJECTED
 

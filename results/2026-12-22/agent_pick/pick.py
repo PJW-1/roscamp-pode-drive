@@ -16,19 +16,19 @@ import time
 from pathlib import Path
 
 import rclpy
-import yaml
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "agent_gz"))
 import faultlib as fl  # noqa: E402
 import inject as base  # noqa: E402
+from caselib import CASES, at_layout  # noqa: E402
 
-CASES = yaml.safe_load((HERE / "cases.yaml").read_text(encoding="utf-8"))["cases"]
 Q2 = fl.NODES["Q2"][:2]
 REACH_M = 0.45  # 이만큼 안을 지나는 로봇만 옮긴다
 NEAR_M = 0.30  # 막힘은 넣은 자리 이만큼 안에서 선 것만 센다
 ARM_S = 300.0  # 기회를 기다리는 상한
+STOP_S = 0.5  # 옮기기 전에 바퀴를 막고 기다리는 시간: 구르던 채로 옮기면 놓은 뒤 3 ~ 9 mm 더 나가 진열대에 닿는다(t2)
 NO_EFFECT_S = 30.0  # 넣고 이 안에 서지 않으면 효과 없음
 SAFE = [(0.30, 0.45, 0.0), (0.42, 0.56, 0.0), (1.13, 0.58, 0.0), (1.42, 0.58, 0.0), (0.30, 0.62, 0.0)]  # 사람이 로봇을 옮겨 놓는 빈 자리
 
@@ -49,11 +49,12 @@ class Picker(base.Injector):
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.zones = []
         self.create_subscription(ZoneStateArray, "/fleet/zones", lambda m: setattr(self, "zones", [(z.zone_id, z.holder) for z in m.zones]), latched)
+        self.cases = {k: at_layout(c, self.layout) for k, c in CASES.items()}
         self.queue = list(plan)
         self.count = {}
         self.isolated = {}  # 로봇 -> 격리 시각
         self.op = None  # 사람 역할이 지금 하는 일
-        self.legs = {r: [] for r in robots}  # 로봇 -> 다리를 지난(SEGMENT_DONE) 시각들
+        self.legs = {r: [] for r in robots}  # 로봇 -> 지난 다리(SEGMENT_DONE)의 (시각, 끝 점)들
         self.hand({})
         self.log({"what": "plan", "plan": self.queue})
 
@@ -62,7 +63,7 @@ class Picker(base.Injector):
         if m.code == "ROBOT_ISOLATED" and m.source in self.robots:
             self.isolated.setdefault(m.source, self.now())
         elif m.code == "SEGMENT_DONE" and m.source in self.legs:
-            self.legs[m.source].append(self.now())
+            self.legs[m.source].append((self.now(), m.detail.rsplit(" ", 1)[-1]))
 
     def hand(self, actions):
         tmp = self.out / "hand.json.tmp"
@@ -75,7 +76,16 @@ class Picker(base.Injector):
         return bool(pts) and math.dist(pts[-1], Q2) <= 0.05 and self.moving(r)
 
     def try_case(self, f):
-        case = CASES[f["kind"]]
+        case = self.cases[f["kind"]]
+        if f.get("hold"):
+            r, until = f["hold"]
+            if self.now() < until:
+                return False
+            f["hold"] = None
+            if self.place(f, case, r):
+                return True
+            self.freeze("")
+            return False
         for r in self.carriers:
             p = self.pose(r)
             if not p or r in self.isolated or not self.to_q2(r):
@@ -88,37 +98,46 @@ class Picker(base.Injector):
                 f.update(target=r, thaw_at=self.now() + case["freeze_s"], spot=(x, y), detail={"at": [round(v, 3) for v in p]})
                 self.hand({r: case["hand"]})
                 return True
-            dest = (case["pose"][0], case["pose"][1], math.radians(case["pose"][2]))
-            if math.dist((x, y), dest[:2]) > REACH_M:
-                continue
-            others = {o: q for o, q in self.poses().items() if o != r}
-            boxes = list(self.layout.values())
-            if not fl.clear_of(fl.body_at(*dest), others, boxes=boxes, robot_m=0.15, static_m=0.001, box_m=0.005, fixed_m=None):
-                continue
-            shapes = [(o, fl.circle_poly(*o["at"]) if o["kind"] == "person" else fl.rect_at(o["at"][0], o["at"][1], fl.BOX[0], fl.BOX[1], o["at"][2]))
-                      for o in case.get("objects") or []]
-            if not all(fl.clear_of(poly, {**others, r: dest}, boxes=boxes, robot_m=0.05, static_m=0.0) for _, poly in shapes):
-                continue
-            self.freeze(r)
-            if not self.teleport(r, *dest):
-                self.freeze("")
-                self.log({"what": "teleport_failed", "robot": r})
-                continue
-            dx, dy = case.get("believed") or (0.0, 0.0)
-            f["dest"] = (dest[0] + dx, dest[1] + dy, dest[2])  # reinit이 AMCL에 알리는 자리
-            for _ in range(3):
-                self.initialpose(r, *f["dest"])
-                time.sleep(0.05)
-            done = [o["name"] for o, _ in shapes if (self.spawn_person(o["name"], *o["at"]) if o["kind"] == "person" else
-                                                     self.spawn_box(o["name"], *o["at"], fl.BOX[0], fl.BOX[1]))]
-            now = self.now()
-            f.update(target=r, objects=done, thaw_at=now + base.THAW_S, reinit=[now + 0.5, now + 1.0], spot=dest[:2],
-                     detail={"from": [round(v, 3) for v in p], "to": [round(v, 3) for v in dest], "believed": [round(v, 3) for v in f["dest"]]})
-            if len(done) < len(shapes):
-                self.log({"what": "partial", "placed": done})
-            self.hand({r: case["hand"]})
-            return True
+            if math.dist((x, y), case["pose"][:2]) <= REACH_M and self.room(case, r):
+                self.freeze(r)
+                f["hold"] = (r, self.now() + STOP_S)
+                return False
         return False
+
+    def room(self, case, r):
+        """후보 자리와 물체 자리가 비었으면 (로봇 자리, [(물체, 몸)]), 아니면 None."""
+        dest = (case["pose"][0], case["pose"][1], math.radians(case["pose"][2]))
+        others = {o: q for o, q in self.poses().items() if o != r}
+        boxes = list(self.layout.values())
+        if not fl.clear_of(fl.body_at(*dest), others, boxes=boxes, robot_m=0.15, static_m=0.001, box_m=0.005, fixed_m=None):
+            return None
+        shapes = [(o, fl.circle_poly(*o["at"]) if o["kind"] == "person" else fl.rect_at(o["at"][0], o["at"][1], fl.BOX[0], fl.BOX[1], o["at"][2]))
+                  for o in case.get("objects") or []]
+        return (dest, shapes) if all(fl.clear_of(poly, {**others, r: dest}, boxes=boxes, robot_m=0.05, static_m=0.0) for _, poly in shapes) else None
+
+    def place(self, f, case, r):
+        """멈춘 로봇을 후보 자리로 옮기고 물체를 놓는다. 그사이 자리가 찼거나 격리됐으면 거짓(다시 기회를 기다린다)."""
+        p, got = self.pose(r), self.room(case, r)
+        if not p or not got or r in self.isolated:
+            return False
+        dest, shapes = got
+        if not self.teleport(r, *dest):
+            self.log({"what": "teleport_failed", "robot": r})
+            return False
+        dx, dy = case.get("believed") or (0.0, 0.0)
+        f["dest"] = (dest[0] + dx, dest[1] + dy, dest[2])  # reinit이 AMCL에 알리는 자리
+        for _ in range(3):
+            self.initialpose(r, *f["dest"])
+            time.sleep(0.05)
+        done = [o["name"] for o, _ in shapes if (self.spawn_person(o["name"], *o["at"]) if o["kind"] == "person" else
+                                                 self.spawn_box(o["name"], *o["at"], fl.BOX[0], fl.BOX[1]))]
+        now = self.now()
+        f.update(target=r, objects=done, thaw_at=now + base.THAW_S, reinit=[now + 0.5, now + 1.0], spot=dest[:2],
+                 detail={"from": [round(v, 3) for v in p], "to": [round(v, 3) for v in dest], "believed": [round(v, 3) for v in f["dest"]]})
+        if len(done) < len(shapes):
+            self.log({"what": "partial", "placed": done})
+        self.hand({r: case["hand"]})
+        return True
 
     # ---- 차례 ----
     def _tick(self):
@@ -131,12 +150,13 @@ class Picker(base.Injector):
             self.operate(now)
             return
         f = self.cur
+        stray = next(iter(self.isolated), None)
+        if stray and (f is None or f["phase"] == "armed" and not f.get("hold")):  # 고장 밖에서 격리된 로봇도 사람 역할이 되돌린다(고장 결과에는 넣지 않는다)
+            self.log({"what": "stray_isolated", "robot": stray, "fault": "-"})
+            self.op = {"robot": stray, "step": "clear", "at": now + 2.0, "tries": 0}
+            return
         if f is None:
-            stray = next(iter(self.isolated), None)
-            if stray:  # 고장 밖에서 격리된 로봇도 사람 역할이 되돌린다(고장 결과에는 넣지 않는다)
-                self.log({"what": "stray_isolated", "robot": stray})
-                self.op = {"robot": stray, "step": "clear", "at": now + 2.0, "tries": 0}
-            elif now >= self.wait_until and self.queue:
+            if now >= self.wait_until and self.queue:
                 kind = self.queue.pop(0)
                 self.count[kind] = self.count.get(kind, 0) + 1
                 self.cur = {"id": f"{kind}-{self.count[kind]}", "kind": kind, "phase": "armed", "armed_at": now}

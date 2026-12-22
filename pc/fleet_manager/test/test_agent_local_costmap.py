@@ -133,6 +133,8 @@ def test_only_the_transports_are_listened_to_and_only_when_it_is_on(on, tmp_path
         made = FleetManagerNode()
         try:
             topics = {s.topic_name for s in made.subscriptions}
+            book = made.core.traffic.__dict__.get("_agent_bk")
+            assert (book is not None and book.runner is not None) is on  # 켰으면 뜰 때 에이전트를 준비한다
         finally:
             made.destroy_node()
     finally:

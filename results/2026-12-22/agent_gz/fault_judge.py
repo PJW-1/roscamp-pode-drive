@@ -106,8 +106,37 @@ def _dense(track, t0, t1, step):
             k += 1
         a, b = part[k], part[k + 1]
         u = (t - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
+        if math.hypot(b[1] - a[1], b[2] - a[2]) > 0.05:  # 고장을 넣느라 옮긴 사이: 이으면 가운데 물체를 지난 것처럼 보인다
+            u = float(u >= 1.0)
         out.append((n, a[1] + u * (b[1] - a[1]), a[2] + u * (b[2] - a[2]), a[3] + u * math.remainder(b[3] - a[3], math.tau)))
     return out
+
+
+def touch_spans(tracks, objects, layout, robot, t0, t1, step=0.02, off=0.002):
+    """robot이 t0 ~ t1에 닿아 있던 구간: {무엇: [(시작, 끝), ...]}. off 넘게 떨어져야 접촉이 끝난 것으로 본다(닿은 채 떨리는 것을 새 접촉으로 세지 않게)."""
+    dense = {r: _dense(tr, t0, t1, step) for r, tr in tracks.items()}
+    near = {r: {n: (x, y, yaw) for n, x, y, yaw in d} for r, d in dense.items() if r != robot}
+    spans, on = {}, {}
+    for n, x, y, yaw in dense[robot]:
+        t, body, gaps = n * step, fl.body_at(x, y, yaw), {}
+        things = [("walls", s) for s in fl.STATICS] + list(layout.items())
+        things += [(name, p) for name, ch in objects.items() if (p := at_time(ch, t)) is not None]
+        for what, poly in things:
+            if not _far(x, y, poly):
+                gaps[what] = min(gaps.get(what, math.inf), fl.gap(body, poly))
+        for r, at in near.items():
+            q = at.get(n)
+            if q and math.hypot(q[0] - x, q[1] - y) <= 0.25:
+                gaps[r] = fl.gap(body, fl.body_at(*q))
+        for what in {*gaps, *on}:
+            d = gaps.get(what, math.inf)
+            if d <= 0.0:
+                on.setdefault(what, t)
+            elif d > off and what in on:
+                spans.setdefault(what, []).append((on.pop(what), t))
+    for what, s in on.items():
+        spans.setdefault(what, []).append((s, t1))
+    return spans
 
 
 def usage_at(events, t):
@@ -248,8 +277,8 @@ def live_check(folder):
 def agent_check(folder):
     """에이전트 칸의 판단이 정말 돌았는가. 못 뜬 에이전트는 모두 룰로 넘기므로 겉으로는 룰 칸과 같다(고르는 판 t1). 까닭 목록."""
     said = [e["detail"] for e in read_csv(folder / "fleet_events.csv") if e["code"] == "AGENT_DECISION"]
-    broken = [d for d in said if re.search(r"ModuleNotFoundError|ImportError", d)]
-    bad = [f"the agent did not start: {broken[0][-80:]}"] if broken else []
+    broken = re.search(r"advisor could not start: (.*)", gzip_or_text(folder / "launch.log"))  # runner.py: 한 번 못 뜨면 끝까지 룰이다
+    bad = [f"the agent did not start: {broken[1][:80]}"] if broken else []
     if arm_of(folder) == "agent" and any(d.startswith("fake") for d in said):
         bad.append("fake answers in the agent arm")  # 키를 못 읽으면 가짜 모델이 답한다: 에이전트 성능으로 세지 않는다
     return bad

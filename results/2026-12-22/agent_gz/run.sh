@@ -54,6 +54,8 @@ echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 # hand 칸은 한 판에 고장이 열 번 넘게 들어가므로 판단 상한(기본 20, 가짜 판단도 센다)에 걸리지 않게 한다
 [ "$ARM" != hand ] || sed -i "s/^agent_call_cap: 20 /agent_call_cap: 900 /" fleet_params.yaml && { [ "$ARM" != hand ] || grep -q "^agent_call_cap: 900" fleet_params.yaml; } || { echo "agent_call_cap not set"; exit 1; }
 grep -q "^agent_recovery: $([ "$ARM" = rule ] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
+# 옛 빌드의 fleet_params.sh는 AGENT_ENV_DIR을 모른다: .env 자리가 관제에 닿지 않으면 키를 넣고도 가짜로 돈다
+[ "$ARM" != agent ] || grep -qF "agent_env_dir: \"$TOP\"" fleet_params.yaml || { echo "agent_env_dir is not $TOP: rebuild"; exit 1; }
 echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat "$HERE"/*.py "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)${PICK:+ pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml | sha1sum | cut -c1-10)} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
                kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
@@ -97,8 +99,8 @@ done
 [ -n "$end" ] || end="launch died"
 echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
 stop_group "$inj"; for v in $vis; do stop_group $v; done; stop_group "$mon"; stop_group $lau
-# 녹화기는 부하가 있으면 끝맺기에 오래 걸린다(12-18 p_2d 180 s 넘게). 끊기면 메타데이터를 잃는다
-kill -INT -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 $bag 2>/dev/null || break; sleep 1; done; stop_group $bag; stop_group $gate; sleep 5
+# 녹화기는 TERM으로 끝낸다: 셸이 뒤에서 띄운 프로그램은 INT를 무시하고 시작해, INT로는 판마다 300 s를 기다렸다. TERM에도 파일을 닫고 압축한다
+kill -TERM -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 $bag 2>/dev/null || break; sleep 1; done; stop_group $bag; stop_group $gate; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140
 [ -z "${PICK:-}" ] || { python3 "$PICK_DIR/pick_judge.py" "$OUT" 2>&1 | tee pick_judge.txt; exit 0; }
 python3 "$HERE/judge.py" "$OUT" > judge.txt 2>&1; tail -n 1 judge.txt | cut -c1-600

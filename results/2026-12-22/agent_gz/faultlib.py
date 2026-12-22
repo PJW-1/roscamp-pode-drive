@@ -184,9 +184,13 @@ def solved_at(track, goals, t_stuck, at, t1, legs=()):
     """막힘 시작 t_stuck, 막힌 자리 at에서 t1까지 처음 풀린 시각(없으면 None).
     풀림: 막힌 자리에서 SOLVE_M 넘게 벗어나고 그때 목표까지 거리가 (막힌 자리에서 그 목표까지) - TOWARD_M 이하,
     또는 막힌 자리에서 GOAL_M 밖이던 그때 목표에 GOAL_M 안으로 닿음.
-    legs(그 로봇의 SEGMENT_DONE 시각들)를 주면, 막힌 뒤 다리 하나를 지났고 막힌 자리에서 TOWARD_M 넘게 벗어난 때도 풀림이다:
-    고정 경로 다리에는 새 목표 기록이 없어, 지나간 옛 목표까지의 거리만 보면 달리는 로봇을 막혔다고 센다(고르는 판 t1의 P3)."""
-    passed = min((s for s in legs if s > t_stuck), default=None)
+    legs(그 로봇의 SEGMENT_DONE (시각, 끝 점 이름)들)를 주면, 막힌 뒤 관제가 그때 목표인 점을 지났다고 적었고 막힌 자리에서
+    TOWARD_M 넘게 벗어난 때도 풀림이다: 고정 경로 다리에는 새 목표 기록이 없어, 지나간 옛 목표까지의 거리만 보면 달리는 로봇을
+    막혔다고 센다(고르는 판 t1의 P3). 후진 · 비키기처럼 목표가 아닌 점에서 끝난 다리는 세지 않는다."""
+    def at_goal(s, node):
+        g = goal_at(goals, s)
+        return g is not None and node in NODES and math.dist(NODES[node][:2], g) <= 0.05
+    passed = min((s for s, node in legs if s > t_stuck and at_goal(s, node)), default=None)
     for t, x, y, _ in track:
         if t < t_stuck or t > t1:
             continue

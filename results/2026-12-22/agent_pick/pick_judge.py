@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """고르는 판의 셈(README.md 1절). pick_judge.py <판 폴더> [<판 폴더> ...]   여러 판이면 끝에 후보마다 묶은 표도 낸다.
 막힘 · 풀림은 pick.py가 판 중에 정한 시각이고, 참 자세 기록에서 같은 정의로 다시 재어 어긋나면 recheck에 적는다.
-접촉은 고장 창(넣은 때 ~ 치운 때)의 참 자세 몸 다각형으로 잰다. held는 에이전트가 그 로봇을 맡은 동안의 접촉이다.
+접촉은 고장 창(넣은 때 ~ 치운 때)의 참 자세 몸 다각형으로 잰다. held_contacts는 에이전트가 맡은 동안 새로 닿은 것, held_before는 맡을 때 이미 닿아 있던 것이다.
 접촉은 막히지 않은 고장(no_effect)에서도 센다."""
 import json
 import statistics
@@ -57,7 +57,13 @@ def judge(folder):
         row["contacts"] = fj.contacts(tracks, objects, layout, t0, t1)
         held = holds(events, robot, t0, t1)
         row["held_s"] = round(sum(b - a for a, b in held), 1)
-        row["held_contacts"] = sorted({k for a, b in held for k in fj.contacts(tracks, objects, layout, a, b) if robot in k})
+        # 맡은 동안 새로 닿은 것과, 맡을 때 이미 닿아 있던 것을 나눈다(README 1절)
+        spans = [(k, s, e) for k, got in fj.touch_spans(tracks, objects, layout, robot, t0, t1).items() for s, e in got]
+        row["held_contacts"] = sorted({k for a, b in held for k, s, _ in spans if a < s <= b})
+        row["held_before"] = sorted({k for a, _ in held for k, s, e in spans if s <= a < e})
+        later = [float(e["t"]) - t1 for e in events if e["source"] == robot and e["code"] == "ROBOT_ISOLATED" and t1 < float(e["t"]) <= t1 + 60.0]
+        if row["outcome"] == "solved" and later:  # 풀린 뒤 60 s 안에 격리됨(적기만 한다)
+            row["isolated_after_s"] = round(later[0], 1)
         row["acts"] = [e["detail"] for e in events if e["source"] == robot and t0 <= float(e["t"]) <= t1 and e["code"] == "AGENT_ACT"]
         codes = [e["code"] for e in events if e["source"] == robot and t0 <= float(e["t"]) <= t1]
         row["events"] = {c: codes.count(c) for c in sorted(set(codes)) if c in fj.RULE_CODES or c.startswith("AGENT_")}
@@ -66,7 +72,7 @@ def judge(folder):
         if bool(again) != bool(stuck) or (stuck and abs(again[0] - stuck["at"]) > 0.3):
             row["recheck"] = f"stuck {again and round(again[0], 2)}"
         elif stuck:
-            legs = [float(e["t"]) for e in events if e["source"] == robot and e["code"] == "SEGMENT_DONE"]
+            legs = [(float(e["t"]), e["detail"].rsplit(" ", 1)[-1]) for e in events if e["source"] == robot and e["code"] == "SEGMENT_DONE"]
             s2 = fl.solved_at(tracks[robot], goals[robot], again[0], again[1], t1, legs)
             if bool(s2) != bool(solved) or (solved and abs(s2 - solved["at"]) > 0.3):
                 row["recheck"] = f"solved {s2 and round(s2, 2)}"

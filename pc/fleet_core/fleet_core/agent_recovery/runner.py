@@ -68,7 +68,12 @@ class Runner:
         self.dispatch = Dispatch()
         self._factory, self._advisor, self._sync = advisor_factory, None, sync
         self._pool = None if sync else ThreadPoolExecutor(max_workers=1, thread_name_prefix="agent")
-        self._broken = ""
+        self._broken, self._closed = "", False
+
+    def warm(self) -> None:
+        """에이전트를 일꾼 스레드에서 미리 띄운다: 꾸러미 읽기와 도구 서버 열기에 몇 초가 들어, 처음 부를 때 띄우면 첫 판단이 시한을 넘긴다."""
+        if self._pool is not None:
+            self._pool.submit(self._get)
 
     def _get(self):
         if self._advisor is None and not self._broken:
@@ -77,6 +82,8 @@ class Runner:
             except Exception as exc:  # 패키지가 없거나 설정이 틀렸다: 룰 복구가 맡는다
                 self._broken = f"{type(exc).__name__}: {exc}"
                 _log.warning("agent recovery advisor could not start: %s", self._broken)
+            if self._closed:  # 띄우는 사이 관제가 닫혔다
+                self._close_advisor()
         return self._advisor
 
     def _decide(self, snapshot: dict) -> Decision:
@@ -108,8 +115,12 @@ class Runner:
         return ledger.to_dict() if ledger is not None and hasattr(ledger, "to_dict") else {}
 
     def close(self) -> None:
+        self._closed = True
         if self._pool is not None:
             self._pool.shutdown(wait=False, cancel_futures=True)
+        self._close_advisor()
+
+    def _close_advisor(self) -> None:
         if self._advisor is not None and hasattr(self._advisor, "close"):
             try:
                 self._advisor.close()

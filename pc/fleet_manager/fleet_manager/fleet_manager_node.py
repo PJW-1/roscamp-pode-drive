@@ -274,6 +274,9 @@ class FleetManagerNode(Node):
         self.create_timer(params.heartbeat_period_s, self._publish_heartbeat,
                           clock=Clock(clock_type=ClockType.STEADY_TIME),
                           callback_group=self._core_group)
+        open_agent = getattr(self.core.traffic, "open_agent", None)
+        if open_agent is not None:
+            open_agent()  # agent_recovery 에이전트를 미리 띄운다(첫 판단이 띄우는 시간에 걸리지 않게). 끄면 할 일 없음
 
     def destroy_node(self) -> None:
         close_agent = getattr(self.core.traffic, "close_agent", None)

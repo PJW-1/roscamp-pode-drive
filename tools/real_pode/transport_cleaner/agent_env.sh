@@ -13,10 +13,13 @@ agent_ready() {
     err=$(python3 -c "$need" 2>&1) || { echo "AGENT_RECOVERY=1 거절: 에이전트 꾸러미를 못 읽음: ${err##*$'\n'}" >&2; return 1; }
   fi
   [ "${AGENT_FAKE:-}" = 1 ] && return 0
-  [ -n "${ANTHROPIC_API_KEY:-}" ] || python3 - "$1/.env" <<'PY' ||
+  # 관제(advisor.py load_env)와 같은 차례로 읽는다: export된 환경 변수가 앞서고, 빈 값이라도 .env가 덮지 않는다
+  python3 - "$1/.env" <<'PY' ||
+import os
 import sys
-from dotenv import dotenv_values
-sys.exit(not (dotenv_values(sys.argv[1]).get("ANTHROPIC_API_KEY") or "").strip())
+from dotenv import load_dotenv
+load_dotenv(sys.argv[1], override=False)
+sys.exit(not os.environ.get("ANTHROPIC_API_KEY", "").strip())
 PY
-    { echo "AGENT_RECOVERY=1 거절: $1/.env와 환경 변수에 ANTHROPIC_API_KEY가 없다(가짜 응답으로 돌리려면 AGENT_FAKE=1)" >&2; return 1; }
+    { echo "AGENT_RECOVERY=1 거절: $1/.env와 환경 변수에 ANTHROPIC_API_KEY가 없다(빈 환경 변수는 .env보다 앞서므로 unset한다. 가짜 응답으로 돌리려면 AGENT_FAKE=1)" >&2; return 1; }
 }

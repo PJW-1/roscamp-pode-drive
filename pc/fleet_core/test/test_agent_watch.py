@@ -911,3 +911,52 @@ def test_an_answer_that_ends_after_the_handoff_moves_nothing():
     finally:
         let_go.set()
         world.traffic.close_agent()
+
+
+def test_the_advisor_is_started_before_the_first_question():
+    import threading
+    import time as wall
+    made, up = [], threading.Event()
+
+    class Slow:
+        def __init__(self, dispatch):
+            wall.sleep(0.5)  # 꾸러미 읽기 · 도구 서버 열기
+            made.append(self)
+            up.set()
+
+        def decide(self, snapshot):
+            return C.Decision(C.FROM_FAKE, handoff=C.ERROR)
+    runner = Runner(Slow)
+    try:
+        runner.warm()
+        assert up.wait(5.0)
+        start = wall.monotonic()
+        runner.ask("pode1", FrozenGateway(frame()), {"robot": "pode1"}).result(timeout=5.0)
+        assert wall.monotonic() - start < 0.4 and len(made) == 1  # 다시 띄우지 않는다
+    finally:
+        runner.close()
+
+
+def test_an_advisor_that_comes_up_after_the_close_is_closed_too():
+    import threading
+    begun, go, closed = threading.Event(), threading.Event(), threading.Event()
+
+    class Late:
+        def __init__(self, dispatch):
+            begun.set()
+            go.wait(5.0)
+
+        def close(self):
+            closed.set()
+    runner = Runner(Late)
+    runner.warm()
+    assert begun.wait(5.0)
+    runner.close()
+    go.set()
+    assert closed.wait(5.0)
+
+
+def test_open_agent_does_nothing_when_off():
+    world = start()[0]
+    world.traffic.open_agent()
+    assert "_agent_bk" not in world.traffic.__dict__

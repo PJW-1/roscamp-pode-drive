@@ -627,6 +627,11 @@ class AgentWatch:
         if ep.resume is not None:
             ep.resume()  # 가로챈 실패를 룰 복구가 센다
 
+    def open_agent(self) -> None:
+        """관제 노드가 뜰 때 부른다: 켰으면 에이전트를 미리 띄운다. 끄면 할 일 없음."""
+        if self._agent_on():
+            self._agent_runner().warm()
+
     def close_agent(self) -> None:
         book = self.__dict__.get("_agent_bk")
         if book is not None and book.runner is not None:
