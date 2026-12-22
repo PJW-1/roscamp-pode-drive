@@ -7,7 +7,6 @@ from pathlib import Path
 import yaml
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
 DATA = yaml.safe_load((HERE / "obstacles.yaml").read_text())
 
 
@@ -20,15 +19,10 @@ def pick(run):
 
 
 def check():
-    sys.path.insert(0, str(ROOT / "tools/nav_bench"))
-    import metrics as mt
-    import movers as mv
-    fleet = yaml.safe_load((ROOT / "pc/fleet_core/fleet_core/data/fleet_map_v7.yaml").read_text())
-    nodes = {n: (v["x"], v["y"]) for n, v in fleet["nodes"].items()}
-    nodes.update({"P-1": (0.12, 0.103), "P-2": (0.38, 0.103), "P-3": (0.64, 0.103),
-                  "W": (1.887, 0.495), "O": (0.213, 0.887), "W_F": (1.83, 0.465), "O_F": (0.285, 0.887)})
-    paths = {n: [nodes[p] if isinstance(p, str) else tuple(p) for p in v["points"]]
-             for n, v in fleet["paths"].items()}
+    sys.path.insert(0, str(HERE))
+    import faultlib as fl
+    mt, mv, paths = fl.mt, fl.mv, fl.PATHS
+    nodes = {n: at[:2] for n, at in fl.NODES.items()}
     statics, (lx, ly) = mt.arena_rects(), DATA["size_m"][:2]
     need, step, bad = 0.06, 0.01, 0  # 몸 반폭 5.6 cm + 격자 한 칸 아래
     regions = {"middle": (0.60, 0.404, 1.70, 0.754), "south": (0.50, 0.0, 1.66, 0.364),

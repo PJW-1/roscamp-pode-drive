@@ -11,9 +11,10 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT / "tools/nav_bench"))
+sys.path[:0] = [str(ROOT / "tools/nav_bench"), str(ROOT / "pc/fleet_core")]
 import metrics as mt  # noqa: E402
 import movers as mv  # noqa: E402
+from fleet_core.fleet_map import load_fleet_map  # noqa: E402
 
 # ---- 막힘 · 풀림 (README 2.3) ----
 STOP_S = 1.0  # 이만큼 서 있으면 막힘 시작
@@ -46,19 +47,19 @@ WALL_X = (0.99, 1.42)  # 통로 막는 판 자리(틈 바깥, 판 상자와 겹�
 
 
 def _site():
-    data = yaml.safe_load(FLEET_MAP.read_text(encoding="utf-8"))
-    nodes = {n: (v["x"], v["y"], v.get("kind", "")) for n, v in data["nodes"].items()}
-    nodes.update({"P-1": (0.12, 0.103, "park"), "P-2": (0.38, 0.103, "park"), "P-3": (0.64, 0.103, "park"),
-                  "W": (1.887, 0.495, "dock"), "O": (0.213, 0.887, "dock"), "W_F": (1.83, 0.465, "dock"),
-                  "O_F": (0.285, 0.887, "dock")})
+    """지도의 지점과 고정 경로. 도크(W · O) · 앞 자리(W_F · O_F) · 주차 칸은 지도의 마커 표가 만든 것을 그대로 쓴다."""
+    site = load_fleet_map(FLEET_MAP)
+    front = {f.node for f in site.fronts.values() if f.made}  # 도킹 전용 앞 자리(칸 입구 E-n은 아니다)
+    nodes = {n: (v.x, v.y, "dock" if n in front else v.kind) for n, v in site.nodes.items()}
     # 지도의 고정 경로(급행 · 도크 · 주차 칸 길). 이 길을 달리는 controller는 충돌 검사를 끈다(실물 · 시뮬 같음)
-    fixed = [[(nodes[p][0], nodes[p][1]) if isinstance(p, str) else tuple(p) for p in v["points"]] for v in data["paths"].values()]
-    return nodes, fixed
+    paths = yaml.safe_load(FLEET_MAP.read_text(encoding="utf-8"))["paths"]
+    return nodes, {n: [nodes[p][:2] if isinstance(p, str) else tuple(p) for p in v["points"]] for n, v in paths.items()}
 
 
-NODES, FIXED_PATHS = _site()
+NODES, PATHS = _site()
+FIXED_PATHS = list(PATHS.values())
 FIXED_M = 0.08  # 넣는 물건은 고정 경로 선에서 이만큼 넘게 떨어진다(몸 반폭 0.056 + 여유): 고정 경로 로봇은 물건을 돌아가지 않는다
-WAIT_NODES = {n: (x, y) for n, (x, y, k) in NODES.items() if k in ("wait", "dock", "park")}
+WAIT_NODES = {n: (x, y) for n, (x, y, k) in NODES.items() if k in ("wait", "dock", "parking")}
 BODY = mt.footprint()
 STATICS = mt.arena_rects()
 KEEPOUTS = [(1.72, 0.335, 2.04, 0.69), (0.45, 0.0, 0.57, 0.2), (0.19, 0.0, 0.31, 0.2)]  # 지도 금지 구역 가운데 넣는 데 쓰는 것

@@ -194,6 +194,7 @@ WSL이 NAT 방식(`wslinfo --networking-mode`가 `nat`)이면 로봇 토픽을 �
    - 기대: `Finished <<< pode_vision`. 새로 받은 폴더에서는 `--packages-select`로 하면 `podeamr`이 없어 실패합니다.
 2. **검출이 오는지**: `ros2 topic hz /pode1/vision/detections`
    - 기대: 약 10 Hz. 안 오면 5.1절 명령으로 검출 노드를 먼저 띄웁니다(`VISION_LINK=1` 키트면 이미 떠 있음).
+   - 10 Hz만으로는 정상인지 알 수 없습니다. 카메라나 라이다가 끊겨도 같은 주기로 나옵니다. `timeout 15 ros2 topic echo /pode1/vision/detections | grep -E "class_id: (camera_lost|scan_lost|person)"`으로 `camera_lost`와 `scan_lost`가 계속 나오지 않는지 함께 봅니다.
 3. **TF가 오는지**: `ros2 run tf2_ros tf2_echo odom base_footprint --ros-args -r /tf:=/pode1/tf -r /tf_static:=/pode1/tf_static` 몇 줄 본 뒤 Ctrl+C, 같은 명령을 `map odom`으로 한 번 더.
    - 기대: 둘 다 `Translation: [...]`이 나옴. `map odom`이 안 나오면 위치 추정(AMCL)이 아직 안 된 것이고, 추적은 `"frame": "odom"`, `"valid": false`로 나옵니다.
 4. **추적 노드 띄우기**(새 창): `ros2 run pode_vision track_node --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_static:=tf_static`
