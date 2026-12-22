@@ -18,6 +18,8 @@ Use: python person_wait_judge.py r3   <result dir> <pv21 dir> <out.json> <out.md
      (default r3a r3b; other candidates, e.g. r3b600 r3b900, are judged by the same criteria)
      python person_wait_judge.py imit <result dir> <pv21 dir> <out.json> <out.md> <candidate ...>
      python person_wait_judge.py diag <diag result dir> <pv21 dir> <out.json> <out.md>
+     python person_wait_judge.py pick <mem_try result dir> <out.json>
+     (the loss for the memory runs, docs/rl_band_memory_2026-12-23.md 3: only x_cross success of the short runs counts)
 """
 
 from __future__ import annotations
@@ -96,17 +98,39 @@ def is_rule(cand: str) -> bool:
     return cand.startswith("rule")
 
 
+def unseen_hits(d: str) -> tuple[int, int]:
+    """(person collisions, those inside the strip with the person unseen) of one evaluation with --person_band watch."""
+    z = np.load(os.path.join(d, "episodes.npz"))
+    names = [str(x) for x in z["band_names"]]
+    hit = (z["code"] == [str(x) for x in z["keys"]].index("collision")) & (
+        z["hit_kind"] == [str(x) for x in z["hit_kinds"]].index("mover"))
+    has, inside, known = (z["band_end"][:, names.index(c)] > 0 for c in ("has", "inside", "known"))  # no walker, no strip
+    return int(hit.sum()), int((hit & has & inside & ~known).sum())
+
+
+def pick_loss(root: str) -> dict:
+    """Huber (0.05) only when its x_cross success beats the squared error by more than 2 SE, both with the new cells."""
+    runs = ("mem", "memH", "H", "r0vp")
+    data = {r: dsj.load(dsj.eval_dir(root, r, "xcross")) for r in runs}
+    if not all(dsj.same_episodes(data["mem"], data[r]) for r in runs):
+        raise ValueError("the short runs were not evaluated on the same scenes")
+    out = {r: {m: dsj.rate(data[r], m) for m in ("success", "person_collision", "timeout")} for r in runs}
+    for r in runs:
+        n, bad = unseen_hits(dsj.eval_dir(root, r, "xcross"))
+        out[r]["unseen_inside_share"] = bad / n if n else 0.0
+    pairs = {f"{a}-{b}": dict(zip(("delta", "se"), dsj.compare(data[a], data[b], "success", True), strict=True))
+             for a, b in (("memH", "mem"), ("memH", "H"), ("mem", "r0vp"))}
+    gain = pairs["memH-mem"]
+    return {"huber": 0.05 if gain["delta"] > 2 * gain["se"] else 0, "runs": out, "success": pairs}
+
+
 def unseen_inside(root: str, cand: str) -> dict:
     """x_cross person collisions of both seeds together: the share that ended inside the strip (true person) while the
     policy did not see the person (play.py --person_band watch). memory_next: more than half (document, 5)."""
     n = bad = 0
     for k in SEEDS:
-        z = np.load(os.path.join(dsj.eval_dir(root, f"{cand}_s{k}", "xcross"), "episodes.npz"))
-        names = [str(x) for x in z["band_names"]]
-        hit = (z["code"] == [str(x) for x in z["keys"]].index("collision")) & (
-            z["hit_kind"] == [str(x) for x in z["hit_kinds"]].index("mover"))
-        has, inside, known = (z["band_end"][:, names.index(c)] > 0 for c in ("has", "inside", "known"))  # no walker, no strip
-        n, bad = n + int(hit.sum()), bad + int((hit & has & inside & ~known).sum())
+        hits, unseen = unseen_hits(dsj.eval_dir(root, f"{cand}_s{k}", "xcross"))
+        n, bad = n + hits, bad + unseen
     share = bad / n if n else 0.0
     return {"collisions": n, "unseen_inside": bad, "share": share, "memory_next": share > 0.5}
 
@@ -279,6 +303,12 @@ def md_diag(res: dict) -> str:
 
 
 def main(argv):
+    if len(argv) == 4 and argv[1] == "pick":
+        res = pick_loss(argv[2])
+        with open(argv[3], "w", encoding="utf-8") as f:
+            json.dump(res, f, indent=1)
+        print(json.dumps(res, indent=1))
+        return 0
     if len(argv) < 6 or argv[1] not in ("r3", "imit", "diag") or (argv[1] == "imit" and len(argv) < 7) or (argv[1] == "diag" and len(argv) != 6):
         raise SystemExit(__doc__)
     md = md_diag if argv[1] == "diag" else md_r3

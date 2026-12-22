@@ -17,11 +17,16 @@
 # r0vp checkpoint of the same seed, three evaluations with the teacher's view recorded (watch), strict judge. imit_ppo: 300
 # PPO iterations with the r3b arguments from the last imitation model, only when the judge says ppo_next. Same document,
 # 3 and 4; imit needs a passed teacher (ROOT/teach) and a passed imit_smoke of the same copy. Use ROOT=/d/isaac/runs/store_arena/im_1222. Runs: ia_s1 ia_s2, iap_s1 iap_s2.
+# mem_try: the last-seen-person cells (docs/rl_band_memory_2026-12-23.md), only when ia failed the way that document names.
+# Three short runs (1024 envs, 150 iterations, seed 3) and x_cross with 1024 envs, seed 11: mem (new cells, squared error),
+# memH (new cells, Huber), H (old cells, Huber), and r0vp_s1 for comparison. They only choose the loss, by the written rule.
+# mem <huber>: 300 iterations like imit with the new cells; three evaluations, strict judge. mem_ppo <huber>: as imit_ppo.
+# Use ROOT=/d/isaac/runs/store_arena/mem_1223. Runs: im_s1 im_s2, imp_s1 imp_s2.
 # A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
 # run needs another result folder (ROOT=...) - user, 2026-12-22.
 set -u
 SRC=${1:?frozen source dir (freeze.sh)}
-STAGE=${2:?smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit or imit_ppo}
+STAGE=${2:?smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit, imit_ppo, mem_try, mem or mem_ppo}
 shift 2
 SRC=$(cd "$SRC" && pwd) || exit 2
 [ -f "$SRC/SOURCE_SHA" ] && [ -f "$SRC/BASE_SHA" ] || { echo "$SRC: make it with freeze.sh"; exit 2; }
@@ -68,9 +73,10 @@ case "$STAGE" in
   diag) R=$ROOT/diag ;;
   r3 | more) R=$ROOT/runs ;;
   band_try) R=$ROOT/try_${SHA:0:12} ;;
-  band | teach | imit | imit_ppo) R=$ROOT/runs ;;
+  band | teach | imit | imit_ppo | mem | mem_ppo) R=$ROOT/runs ;;
+  mem_try) R=$ROOT/try_${SHA:0:12} ;;
   imit_smoke) R=$ROOT/smoke_${SHA:0:12} ;;
-  *) echo "smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit or imit_ppo"; exit 2 ;;
+  *) echo "smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit, imit_ppo, mem_try, mem or mem_ppo"; exit 2 ;;
 esac
 mkdir -p "$R"
 if [ -f "$R/SOURCE_SHA" ] && [ "$(cat "$R/SOURCE_SHA")" != "$SHA" ]; then
@@ -113,11 +119,23 @@ evals() {  # run name, checkpoint (default: its last model), extra arguments: th
   return $rc
 }
 TEACHER=rest_s=0.5
-imitate() {  # tag, seed, envs, iterations, start checkpoint (its actor answers where the rule does not hold)
+imitate() {  # tag, seed, envs, iterations, start checkpoint (its actor answers where the rule does not hold), extra arguments
   local out="model_$((2343 + $4 - 1)).pt"
   # shellcheck disable=SC2086,SC2046
   step "$1" "$out" "$PY" "$S/train.py" --out "$R/$1" --viz none --num_envs "$3" --max_iterations "$4" --seed "$2" \
-    --init "$5" --imitate_band "$TEACHER" $BASE $(cand_sets r3b)
+    --init "$5" --imitate_band "$TEACHER" $BASE $(cand_sets r3b) ${6:-}
+}
+MEM="--set person_mem_obs=1"
+mem_start() {  # seed -> the r0vp checkpoint of that seed with the four new cells (weights 0: same answers)
+  local out=$ROOT/init_mem_s$1.pt
+  # shellcheck disable=SC2086
+  [ -f "$out" ] || "$PY" "$S/widen_checkpoint.py" "$PV21/t_r0vp_s$1/model_2343.pt" "$out" --add_person_mem $BASE $MEM > /dev/null || return 1
+  echo "$out"
+}
+ia_asks_for_memory() {  # the judge of this copy on the finished ia runs; document rl_band_imitation 5
+  local ia=${IA_RUNS:-/d/isaac/runs/store_arena/im_1223/runs}
+  "$PY" "$S/person_wait_judge.py" imit "$ia" "$PV21" "$ROOT/ia.json" "$ROOT/ia.md" ia > /dev/null || return 1
+  "$PY" -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(not d["candidates"]["ia"]["unseen_inside"]["memory_next"])' "$ROOT/ia.json"
 }
 judge_imit() {  # run names -> json, md; exit 0 only when every run is there
   "$PY" "$S/person_wait_judge.py" imit "$R" "$PV21" "$R/$1.json" "$R/$1.md" "$1"
@@ -204,6 +222,45 @@ case "$STAGE" in
       evals "$run" "$R/t_$run/model_2941.pt" "--person_band watch,$TEACHER" || exit 1
     done
     judge_imit iap || exit 1 ;;
+  mem_try)
+    ia_asks_for_memory || { echo "ia is not finished or does not ask for the memory step"; exit 2; }
+    m=$(mem_start 1) || { echo "no start checkpoint"; exit 1; }
+    old=$PV21/t_r0vp_s1/model_2343.pt last=model_2492.pt
+    small() {  # tag, checkpoint, extra arguments: x_cross with 1024 envs, seed 11
+      # shellcheck disable=SC2086
+      step "e_$1_xcross" eval.json "$PY" "$S/play.py" --out "$R/e_$1_xcross" --viz none --checkpoint "$2" --num_envs 1024 \
+        --episodes 1 --seed 11 $CELL_xcross $SEES --person_band "watch,$TEACHER" ${3:-}
+    }
+    imitate t_mem 3 1024 150 "$m" "$MEM" && small mem "$R/t_mem/$last" "$MEM" || exit 1
+    imitate t_memH 3 1024 150 "$m" "$MEM --imitate_huber 0.05" && small memH "$R/t_memH/$last" "$MEM" || exit 1
+    imitate t_H 3 1024 150 "$old" "--imitate_huber 0.05" && small H "$R/t_H/$last" || exit 1
+    small r0vp "$old" || exit 1
+    for t in t_mem t_memH t_H; do "$PY" "$S/band_imitation.py" "$R/$t/run.json" || { echo "$t: wiring"; exit 1; }; done
+    "$PY" "$S/person_wait_judge.py" pick "$R" "$R/pick.json" ;;
+  mem | mem_ppo)
+    ia_asks_for_memory || { echo "ia is not finished or does not ask for the memory step"; exit 2; }
+    HUBER=${1:?the loss chosen by mem_try: 0 or 0.05}
+    case "$HUBER" in 0 | 0.05) shift ;; *) echo "huber 0 or 0.05"; exit 2 ;; esac
+    if [ "$STAGE" = mem ]; then
+      for run in ${*:-im_s1 im_s2}; do
+        case "$run" in im_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
+        k=${run##*_s}; m=$(mem_start "$k") || { echo "no start checkpoint"; exit 1; }
+        imitate "t_$run" "$k" 4096 300 "$m" "$MEM --imitate_huber $HUBER" || exit 1
+        evals "$run" "$R/t_$run/model_2642.pt" "$MEM --person_band watch,$TEACHER" || exit 1
+      done
+      judge_imit im || exit 1
+    else
+      grep -q '"ppo_next": true' "$R/im.json" || { echo "im.json does not ask for PPO"; exit 2; }
+      for run in ${*:-imp_s1 imp_s2}; do
+        case "$run" in imp_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
+        k=${run##*_s}
+        # shellcheck disable=SC2086,SC2046
+        step "t_$run" "model_2941.pt" "$PY" "$S/train.py" --out "$R/t_$run" --viz none --num_envs 4096 --max_iterations 300 \
+          --seed "$k" --init "$R/t_im_s$k/model_2642.pt" --symmetry aug $BASE $MEM $(cand_sets r3b) || exit 1
+        evals "$run" "$R/t_$run/model_2941.pt" "$MEM --person_band watch,$TEACHER" || exit 1
+      done
+      judge_imit imp || exit 1
+    fi ;;
   more)
     [ $# -gt 0 ] || { echo "more needs run names"; exit 2; }
     for run in "$@"; do

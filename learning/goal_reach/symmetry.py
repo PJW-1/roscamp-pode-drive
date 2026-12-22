@@ -15,7 +15,7 @@ import task_spec as ts
 import torch
 
 # obs_blocks 가 내는 선택 블록 중 이 모듈이 거울을 아는 것: 새 블록은 mirror_table 에서 멈춤
-KNOWN_BLOCKS = ("prev_action", "lidar_history", "speed_cap", "intent", "vision", "person_vel")
+KNOWN_BLOCKS = ("prev_action", "lidar_history", "speed_cap", "intent", "vision", "person_vel", "person_mem")
 
 # 관측 항목 이름 -> (거울 짝 이름, 부호). 섹터는 (본뜬 접두어, 섹터 번호)로 따로 처리
 _FIXED = {
@@ -31,6 +31,8 @@ _FIXED = {
     **{n: (n, -1.0 if n == "vision_sin" else 1.0) for n in ts.VISION_NAMES},
     # 사람 속도 블록: 왼쪽 속도만 좌우가 바뀐다
     **{n: (n, -1.0 if n == "person_vleft" else 1.0) for n in ts.PERSON_VEL_NAMES},
+    # 마지막으로 본 사람 블록: 왼쪽 자리만 좌우가 바뀐다
+    **{n: (n, -1.0 if n == "person_mem_left" else 1.0) for n in ts.PERSON_MEM_NAMES},
 }
 _SECTOR = re.compile(r"^(lidar_sector_|lidar_hist\d+_sector_)(\d+)$")
 _ROBOT = re.compile(r"^robot\d+_(present|priority|p\d+_x|p\d+_y)$")

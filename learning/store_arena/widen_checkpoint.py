@@ -8,7 +8,7 @@ Isaac 불필요:
   python learning/store_arena/widen_checkpoint.py <model.pt> <out.pt> --set prev_action_obs=1 ...
 이미 넓힌 배치로 학습한 체크포인트에 라이다 이력만 더할 때는 --add_lidar_history, 비전 블록만 더할 때는
 --add_vision (둘 다 전체 배치를 --set 으로 준다). --set person_vel_obs=1 이면 --add_vision 이 비전 8칸과
-사람 속도 3칸을 함께 더한다.
+사람 속도 3칸을 함께 더한다. 마지막으로 본 사람 4칸만 더할 때는 --add_person_mem (역시 전체 배치를 --set 으로).
 """
 
 import argparse
@@ -116,12 +116,36 @@ def person_vel_stats() -> tuple[torch.Tensor, torch.Tensor]:
     return torch.zeros(ts.PERSON_VEL_DIM), torch.ones(ts.PERSON_VEL_DIM)
 
 
+def person_mem_stats() -> tuple[torch.Tensor, torch.Tensor]:
+    """마지막으로 본 사람 블록 4칸의 정규화 통계 (대략): 자리는 0 근처 표준편차 0.5, 시간과 기억 있음은 평균 0.25.
+    따라 배우기는 정규화를 바꾸지 않으므로 이 값이 끝까지 간다."""
+    return torch.tensor([0.0, 0.0, 0.25, 0.25]), torch.tensor([0.25, 0.25, 0.25, 0.25])
+
+
+def add_person_mem(ck: dict, spec) -> dict:
+    """spec 에서 person_mem_obs 만 빠진 배치로 학습한 ck 에 마지막으로 본 사람 4칸을 더함.
+    actor 입력 끝, critic 특권 항목 앞에 첫 층 가중치 0 으로 넣어 두 출력이 그대로."""
+    if not spec.person_mem_obs:
+        raise ValueError("spec has no person_mem block")
+    at = ts.obs_dim(dataclasses.replace(spec, person_mem_obs=0))
+    actor = ck["actor_state_dict"]
+    if actor["mlp.0.weight"].shape[1] != at:
+        raise ValueError(f"checkpoint actor takes {actor['mlp.0.weight'].shape[1]}, not {at}")
+    m, v = person_mem_stats()
+    out = {k: x for k, x in ck.items() if k != "optimizer_state_dict"}
+    for key in ("actor_state_dict", "critic_state_dict"):
+        out[key] = insert_state(ck[key], at, m, v)
+    return out
+
+
 def add_vision(ck: dict, spec) -> dict:
     """vision 블록 없이 학습한 ck 에 비전 블록 V 를 더함 (계획 6-4). spec 에 person_vel_obs 가 있으면
     사람 속도 3칸도 V 뒤에 함께 더함.
     actor 입력 끝, critic 특권 항목 앞에 첫 층 가중치 0 으로 넣어 두 출력이 그대로."""
     if not spec.vision_obs:
         raise ValueError("spec has no vision block")
+    if spec.person_mem_obs:  # 이 블록은 비전과 속도 뒤: 먼저 그 둘을 더한 뒤 add_person_mem
+        raise ValueError("add the person_mem block separately (--add_person_mem)")
     base = dataclasses.replace(spec, vision_obs=0, person_vel_obs=0)
     at = ts.obs_dim(base)
     actor, critic = ck["actor_state_dict"], ck["critic_state_dict"]
@@ -161,6 +185,10 @@ def block_stats(sd: dict, spec) -> tuple[torch.Tensor, torch.Tensor]:
         vs.append(vv.to(var.dtype))
     if spec.person_vel_obs:
         pm, pv = person_vel_stats()
+        ms.append(pm.to(mean.dtype))
+        vs.append(pv.to(var.dtype))
+    if spec.person_mem_obs:
+        pm, pv = person_mem_stats()
         ms.append(pm.to(mean.dtype))
         vs.append(pv.to(var.dtype))
     if not ms:
@@ -221,13 +249,20 @@ def main():
         help="the checkpoint already has the --set layout without vision_obs (demohistsym and "
         "later): only insert the vision block",
     )
+    p.add_argument(
+        "--add_person_mem",
+        action="store_true",
+        help="the checkpoint already has the --set layout without person_mem_obs: only insert the last-seen-person block",
+    )
     args = p.parse_args()
-    if args.add_intent + args.add_lidar_history + args.add_vision > 1:
-        raise SystemExit("--add_intent, --add_lidar_history and --add_vision cannot be combined")
+    if args.add_intent + args.add_lidar_history + args.add_vision + args.add_person_mem > 1:
+        raise SystemExit("--add_intent, --add_lidar_history, --add_vision and --add_person_mem cannot be combined")
     spec = ts.make_spec(ts.parse_overrides(args.set))
     ck = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     if args.add_vision:
         out = add_vision(ck, spec)
+    elif args.add_person_mem:
+        out = add_person_mem(ck, spec)
     elif args.add_intent:
         out = add_intent(ck, spec)
     elif args.add_lidar_history:

@@ -28,9 +28,11 @@ import task_spec as ts  # noqa: E402
 LR_END = 0.1  # 마지막 학습률 / 처음 학습률 (곧게 줄임)
 
 
-def imitation_loss(mean, answer, hold):
-    """(손실, 세우는 스텝의 오차, 나머지 스텝의 오차). 행동 두 칸의 차 제곱 평균."""
-    err = (mean - answer).pow(2).mean(-1)
+def imitation_loss(mean, answer, hold, huber: float = 0.0):
+    """(손실, 세우는 스텝의 오차, 나머지 스텝의 오차). 행동 두 칸의 차 제곱 평균. huber > 0 이면 차가 그보다 큰 곳에서
+    제곱 대신 곧게 는다: 관측만으로 가를 수 없는 곳에서 두 답의 가운데 (느린 전진) 대신 흔한 쪽의 답을 배운다."""
+    d = (mean - answer).abs()
+    err = (torch.where(d <= huber, d * d, huber * (2 * d - huber)) if huber > 0 else d * d).mean(-1)
     zero = err.sum() * 0.0
     held = err[hold].mean() if hold.any() else zero
     free = err[~hold].mean() if (~hold).any() else zero
@@ -64,10 +66,10 @@ class BandImitation(PPO):
         super().__init__(actor, critic, storage, **kwargs)
         self.teacher = None
 
-    def start(self, env, iterations: int) -> None:
+    def start(self, env, iterations: int, huber: float = 0.0) -> None:
         """시작 체크포인트를 불러온 뒤 한 번: 지금 정책을 선생의 "세우지 않을 때의 답" 으로 고정.
-        env 는 person_band "watch" 가 켜진 StoreArenaEnv."""
-        self.env, self.iterations, self.done_iterations = env, iterations, 0
+        env 는 person_band "watch" 가 켜진 StoreArenaEnv. huber: imitation_loss."""
+        self.env, self.iterations, self.done_iterations, self.huber = env, iterations, 0, huber
         self.log = []
         self.teacher = copy.deepcopy(self._raw_actor).eval().requires_grad_(False)
         self.first_lr = self.learning_rate
@@ -109,7 +111,7 @@ class BandImitation(PPO):
             for i in range(self.num_mini_batches):
                 pick = order[i * size : (i + 1) * size]
                 batch = obs[pick]
-                loss, held, free = imitation_loss(self._raw_actor(batch), answer[pick], hold[pick])
+                loss, held, free = imitation_loss(self._raw_actor(batch), answer[pick], hold[pick], self.huber)
                 value = (self._raw_critic(batch) - returns[pick]).pow(2).mean()
                 self.optimizer.zero_grad()
                 (loss + self.value_loss_coef * value).backward()

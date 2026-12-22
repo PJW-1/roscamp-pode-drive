@@ -82,6 +82,7 @@ def build(
     caps_spatial: float = 0.0,
     caps_sigma: float = 0.0,
     imitate_band: str = "",
+    imitate_huber: float = 0.0,
 ) -> dict:
     """run_config.json 내용. task_spec, arena_spec 은 dataclass, agent 는 dict."""
     return {
@@ -98,6 +99,7 @@ def build(
         "symmetry": {"mode": symmetry, **(symmetry_settings(symmetry, mirror_loss_coeff) or {})},
         "caps": caps_record(caps_temporal, caps_spatial, caps_sigma),
         "imitate_band": imitate_band,
+        "imitate_huber": float(imitate_huber),
         "task_spec": dataclasses.asdict(task_spec),
         "arena_spec": dataclasses.asdict(arena_spec),
         "agent": agent,

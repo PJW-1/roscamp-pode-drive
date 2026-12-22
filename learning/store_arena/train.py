@@ -90,6 +90,12 @@ parser.add_argument(
     "a stop where the rule would hold and the --init policy elsewhere (band_imitation.py); the value is the rule's "
     "settings, e.g. rest_s=0.5. Needs --init; no --resume, --init_std, --symmetry or --caps_*",
 )
+parser.add_argument(
+    "--imitate_huber",
+    type=float,
+    default=0.0,
+    help="with --imitate_band: the squared error becomes linear above this action difference (band_imitation.imitation_loss); 0 = squared",
+)
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -115,6 +121,8 @@ def main():
         if args_cli.resume or not args_cli.init or max(init_std) > 0 or sym_settings or caps_settings:
             raise SystemExit("--imitate_band needs --init and no --resume, --init_std, --symmetry or --caps_*")
         band = person_band.parse_band("watch," + args_cli.imitate_band)
+    if args_cli.imitate_huber < 0 or (args_cli.imitate_huber and not band):
+        raise SystemExit("--imitate_huber needs --imitate_band and a value >= 0")
     task_over, arena_over = arena.split_overrides(args_cli.set)
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
@@ -180,6 +188,7 @@ def main():
             caps_spatial=caps[1],
             caps_sigma=caps[2],
             imitate_band=args_cli.imitate_band,
+            imitate_huber=args_cli.imitate_huber,
             task_spec=arena.ts.make_spec(task_over),
             arena_spec=arena.make_arena_spec(arena_over),
             agent=agent_cfg.to_dict() if hasattr(agent_cfg, "to_dict") else dict(agent_cfg),
@@ -211,7 +220,7 @@ def main():
                     f"[ARENA] action std reset {old_std} -> {dist.std_param.detach().cpu().tolist()}"
                 )
         if band:
-            runner.alg.start(env.unwrapped, args_cli.max_iterations)
+            runner.alg.start(env.unwrapped, args_cli.max_iterations, args_cli.imitate_huber)
         t1 = time.time()
         runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
         torch.cuda.synchronize()
@@ -228,6 +237,7 @@ def main():
             "symmetry": args_cli.symmetry,
             "caps": run_config.caps_record(*caps),
             "imitate_band": dataclasses.asdict(band[1]) if band else None,
+            "imitate_huber": args_cli.imitate_huber,
             "imitation_log": runner.alg.log if band else None,
             "run_config_sha256": config_sha,
             "spec_overrides": task_over,

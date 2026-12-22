@@ -36,6 +36,7 @@ import task_spec as ts  # noqa: E402
 import torch  # noqa: E402
 import vision_sim as vsim  # noqa: E402
 import person_band as pb  # noqa: E402
+import person_memory as pmem  # noqa: E402
 import person_rule as pr  # noqa: E402
 import person_velocity_torch as pvt  # noqa: E402
 from goal_reach_env import GoalReachEnv, GoalReachEnvCfg  # noqa: E402
@@ -412,6 +413,10 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         if s.person_vel_obs:
             self.person_vel = pvt.PersonVelocityBatch(n, self.step_dt, self.vision.slots, dev)
             self.person_vel_out = torch.zeros(n, ts.PERSON_VEL_DIM, **f32)
+        self.person_mem = None  # 마지막으로 본 사람 블록 (person_mem_obs): 비전 탐지로 계산, 난수를 쓰지 않음
+        if s.person_mem_obs:
+            self.person_mem = pmem.PersonMemory(n, self.step_dt, self.vision.slots, dev)
+            self.person_mem_out = torch.zeros(n, ts.PERSON_MEM_DIM, **f32)
         self._vision_due = True
         self._stuck_init(site, static)  # 막힘 시작 (escape_env): stuck_start_prob 0 이면 끔
         self._routes_ready = True
@@ -629,6 +634,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self.person_vel.reset(env_ids)
         if self.person_fit is not None:
             self.person_fit.reset(env_ids)
+        if self.person_mem is not None:
+            self.person_mem.reset(env_ids)
         self._vision_due = True
 
     def _spin_up(self, env_ids, w0) -> None:
@@ -1311,6 +1318,12 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             if self.person_vel is not None:
                 out = self.person_vel_step(xy, yaw)
                 self.person_vel_out = torch.zeros_like(out) if self.arena.person_vel_ablate else out
+            if self.person_mem is not None:
+                vm = self.vision
+                det = vm.last_det & (vm.kind == vsim.PERSON)
+                self.person_mem_out = self.person_mem.step(
+                    self.episode_length_buf, xy, yaw, det, vm.stamp_step, vm.dist, vm.bearing
+                )
             self._vision_due = False
         return self.vision_out
 
@@ -1383,8 +1396,9 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             lidar_history=self.lidar_history(ranges),
             speed_cap=self.v_cap,
             vision=self.vision_block(xy, yaw) if self.vision is not None else None,
-            # vision_block (위 인자, 왼쪽부터 평가) 이 이번 스텝의 사람 속도도 채움
+            # vision_block (위 인자, 왼쪽부터 평가) 이 이번 스텝의 사람 속도와 마지막으로 본 사람도 채움
             person_vel=self.person_vel_out if self.person_vel is not None else None,
+            person_mem=self.person_mem_out if self.person_mem is not None else None,
         )
         out = {"policy": obs}
         if self.cfg.state_space:

@@ -216,6 +216,19 @@ def test_the_memory_step_is_only_for_a_failed_policy_without_a_ppo_step(tmp_path
     assert (c["ppo_next"], c["unseen_inside"]["memory_next"]) == (ppo, memory)
 
 
+def test_the_short_runs_choose_huber_only_when_it_clearly_arrives_more(tmp_path):
+    for name, fails in (("mem", 40), ("H", 40), ("r0vp", 60)):
+        code = (np.arange(N) < fails).astype(int)
+        watched(str(tmp_path), name, code, 2 * code, code, np.zeros(N))
+    for fails, huber in ((39, 0), (10, 0.05), (90, 0)):  # 한 판 차이는 폭 안, 서른 판은 폭 밖, 나쁘면 제곱
+        code = (np.arange(N) < fails).astype(int)
+        watched(str(tmp_path), "memH", code, 2 * code, code, np.zeros(N))
+        res = W.pick_loss(str(tmp_path))
+        assert res["huber"] == huber and res["runs"]["memH"]["unseen_inside_share"] == 1.0
+    js = str(tmp_path / "p.json")
+    assert W.main(["x", "pick", str(tmp_path), js]) == 0 and '"huber": 0' in open(js, encoding="utf-8").read()
+
+
 def test_time_taken_compares_the_scenes_both_finish(tmp_path):
     new, ctrl = str(tmp_path / "new"), str(tmp_path / "pv21")
     code = np.zeros(N, dtype=int)

@@ -117,6 +117,9 @@ class TaskSpec:
     # 비전 탐지 (지연 · 놓침 · 잡음 포함) 로 계산: store_arena/person_velocity.py,
     # docs/rl_person_velocity_2026-12-21.md
     person_vel_obs: int = 0
+    # person_mem_obs 1: 마지막으로 본 사람 블록 (4칸, person_mem_block) 을 person_vel 뒤에. vision_obs 1 이 필요.
+    # 비전 탐지로 계산: store_arena/person_memory.py, docs/rl_band_memory_2026-12-23.md
+    person_mem_obs: int = 0
     # ---- 충돌: COLLISION_BODIES 의 최대 접촉력이 이를 넘으면 종료 ----
     collision_force: float = 1.0  # N; 로봇 무게 15 N, 벽 밀기 5-11 N
     # ---- 보상 가중치 (20 Hz 스텝당) ----
@@ -170,6 +173,7 @@ OVERRIDABLE = (
     "critic_privileged",
     "vision_obs",
     "person_vel_obs",
+    "person_mem_obs",
     "w_action_rate",
     "w_w_flip",
     "flip_deadband",
@@ -238,6 +242,8 @@ def make_spec(overrides: dict) -> TaskSpec:
     own_body_groups(spec)  # 틀린 묶음은 여기서 거절
     if spec.person_vel_obs and not spec.vision_obs:
         raise ValueError("person_vel_obs needs vision_obs (the velocity comes from vision detections)")
+    if spec.person_mem_obs and not spec.vision_obs:
+        raise ValueError("person_mem_obs needs vision_obs (the place comes from vision detections)")
     return spec
 
 
@@ -312,6 +318,32 @@ def person_vel_block(fwd: torch.Tensor, left: torch.Tensor, valid: torch.Tensor)
     return out * v[:, None]
 
 
+# ---- 마지막으로 본 사람 블록 (docs/rl_band_memory_2026-12-23.md) ----
+PERSON_MEM_NAMES = ("person_mem_fwd", "person_mem_left", "person_mem_age", "person_mem_valid")
+PERSON_MEM_DIM = len(PERSON_MEM_NAMES)
+PERSON_MEM_SCALE_M = 0.5
+PERSON_MEM_SCALE_S = 10.0
+PERSON_MEM_MAX_S = 20.0  # 이보다 오래 못 봤으면 잊음
+
+
+def person_mem_block(fwd: torch.Tensor, left: torch.Tensor, age: torch.Tensor, has: torch.Tensor) -> torch.Tensor:
+    """마지막으로 본 사람의 자리 (N,) m (지금 로봇 기준 앞 +, 왼쪽 +) 와 그 뒤 지난 시간 (N,) s 를 (N, 4) 로:
+    [앞 / 0.5 m, 왼쪽 / 0.5 m ([-2, 2] 로 자름), 지난 시간 / 10 s, 기억 있음]. 본 적이 없거나 PERSON_MEM_MAX_S 를
+    넘으면 (같으면 유효) 4칸 모두 0."""
+    dt = fwd.dtype if fwd.is_floating_point() else torch.float32
+    v = (has.bool() & (age <= PERSON_MEM_MAX_S)).to(dt)
+    out = torch.stack(
+        (
+            (fwd / PERSON_MEM_SCALE_M).clamp(-2.0, 2.0),
+            (left / PERSON_MEM_SCALE_M).clamp(-2.0, 2.0),
+            age.to(dt) / PERSON_MEM_SCALE_S,
+            torch.ones_like(fwd, dtype=dt),
+        ),
+        -1,
+    )
+    return out * v[:, None]
+
+
 def obs_blocks(spec: TaskSpec = SPEC) -> list[str]:
     """기본 항목 뒤에 있는 선택 블록 이름 (정해진 순서)."""
     out = []
@@ -327,6 +359,8 @@ def obs_blocks(spec: TaskSpec = SPEC) -> list[str]:
         out.append("vision")
     if spec.person_vel_obs:
         out.append("person_vel")
+    if spec.person_mem_obs:
+        out.append("person_mem")
     return out
 
 
@@ -342,6 +376,7 @@ def obs_dim(spec: TaskSpec = SPEC) -> int:
         + spec.intent_robots * per
         + VISION_DIM * int(spec.vision_obs > 0)
         + PERSON_VEL_DIM * int(spec.person_vel_obs > 0)
+        + PERSON_MEM_DIM * int(spec.person_mem_obs > 0)
     )
 
 
@@ -365,6 +400,8 @@ def obs_names(spec: TaskSpec = SPEC) -> list[str]:
         names += list(VISION_NAMES)
     if spec.person_vel_obs:
         names += list(PERSON_VEL_NAMES)
+    if spec.person_mem_obs:
+        names += list(PERSON_MEM_NAMES)
     return names
 
 
@@ -908,6 +945,7 @@ def build_observation(
     speed_cap: torch.Tensor | None = None,
     vision: torch.Tensor | None = None,
     person_vel: torch.Tensor | None = None,
+    person_mem: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """관측 벡터, 각 항목 대략 [-1, 1]:
     [라이다 섹터 / lidar_obs_max (36), 목표 거리 / goal_obs_max, sin, cos, v / v_max, w / w_max],
@@ -917,7 +955,8 @@ def build_observation(
     (N, frames - 1, sectors) 현재 섹터와 같은 배율·최신 먼저, speed_cap (N,) m/s.
     입력이 없으면 각각 0, 현재 프레임, v_max 로 채움.
     vision_obs 면 intent 뒤에 vision (N, 8) (vision_block 결과), 없으면 0.
-    person_vel_obs 면 그 뒤에 person_vel (N, 3) (person_vel_block 결과), 없으면 0."""
+    person_vel_obs 면 그 뒤에 person_vel (N, 3) (person_vel_block 결과), 없으면 0.
+    person_mem_obs 면 그 뒤에 person_mem (N, 4) (person_mem_block 결과), 없으면 0."""
     lid = lidar_sectors(lidar_ranges, spec) / spec.lidar_obs_max
     g = torch.stack(
         (
@@ -958,6 +997,10 @@ def build_observation(
     if spec.person_vel_obs:
         parts.append(
             lid.new_zeros(n, PERSON_VEL_DIM) if person_vel is None else person_vel.to(lid.dtype)
+        )
+    if spec.person_mem_obs:
+        parts.append(
+            lid.new_zeros(n, PERSON_MEM_DIM) if person_mem is None else person_mem.to(lid.dtype)
         )
     return torch.cat(parts, dim=-1)
 

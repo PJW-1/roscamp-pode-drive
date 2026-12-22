@@ -99,6 +99,27 @@ def test_the_two_kinds_of_steps_weigh_the_same():
     assert loss.item() == free.item() == 0.125 and held.item() == 0.0  # 세우는 스텝이 없으면 나머지만
 
 
+def test_huber_is_the_square_near_zero_and_a_line_beyond():
+    mean, none = torch.tensor([[0.04, 0.04], [0.3, 0.3]]), torch.zeros(2, dtype=torch.bool)
+    a = bi.imitation_loss(mean[:1], torch.zeros(1, 2), none[:1], 0.05)[0]
+    b = bi.imitation_loss(mean[1:], torch.zeros(1, 2), none[:1], 0.05)[0]
+    assert a.item() == pytest.approx(0.0016) and b.item() == pytest.approx(0.05 * (0.6 - 0.05))
+    assert bi.imitation_loss(mean, torch.zeros(2, 2), none)[0].item() == pytest.approx((0.0016 + 0.09) / 2)
+
+
+@pytest.mark.parametrize("huber, low, high", [(0.0, 0.25, 0.35), (0.05, 0.0, 0.05)])
+def test_where_the_steps_look_alike_huber_takes_the_common_answer_and_the_square_the_middle(huber, low, high):
+    answer = torch.zeros(1000, 2)
+    answer[:300] = 1.0  # 같은 관측에 열에 셋은 1, 일곱은 0
+    x = torch.full((2,), 0.5, requires_grad=True)
+    opt = torch.optim.Adam([x], lr=0.01)
+    for _ in range(600):
+        opt.zero_grad()
+        bi.imitation_loss(x.expand(1000, 2), answer, torch.zeros(1000, dtype=torch.bool), huber)[0].backward()
+        opt.step()
+    assert low - 1e-3 <= x.min().item() and x.max().item() <= high
+
+
 def test_it_learns_to_stop_and_keeps_the_rest():
     alg, env = make(iterations=60)
     start = {k: v.clone() for k, v in alg.save()["actor_state_dict"].items()}
