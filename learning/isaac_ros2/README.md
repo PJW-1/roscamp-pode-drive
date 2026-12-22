@@ -31,10 +31,139 @@ bash learning/gpu_run.sh "ros2 link check" /d/isaac/IsaacLab/.venv/Scripts/pytho
 ```
 
 - Isaac 쪽은 `ROS_DISTRO=jazzy`, `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`, Fast DDS 설정 파일, `isaacsim.ros2.core/jazzy/lib`를 PATH에 넣은 뒤
-  `SimulationApp`을 띄운다(`link_check.py`의 `ros_env`). 창으로 띄우는 Isaac Sim(`isaacsim.exe`)에서 브리지를 쓸 때도 같은 환경 변수를 먼저 넣는다.
+  `SimulationApp`을 띄운다(`ros_link.py`의 `ros_env`). 창으로 띄우는 Isaac Sim(`isaacsim.exe`)에서 브리지를 쓸 때도 같은 환경 변수를 먼저 넣는다.
 - WSL 쪽 스크립트에 `set -u`를 쓰지 않는다. `/opt/ros/jazzy/setup.bash`가 정의 안 된 변수를 읽어 바로 끝난다.
 
+## 핑키 한 대 잇기 (2026-12-22)
+
+`robot_bridge.py`가 임시 경기장(안쪽 1.98 x 0.98 m, 벽 넷, 상자 둘)이나 `--arena`로 준 USD에 핑키 한 대를 놓고 아래 주제를 잇는다.
+이름과 틀은 Gazebo 경로(`sim/fleet_gz_sim`)와 같다. 주기는 scan만 같고(10 Hz) odom · tf는 Gazebo 30 Hz, 여기 33.3 Hz다. `--ns pode1`을 주면 `/pode1/odom`처럼 바뀌고 `/clock`만 그대로다.
+
+| 주제 | 방향 | 형식 | 주기(시뮬 시각) | 내용 |
+|---|---|---|---|---|
+| `cmd_vel` | WSL → Isaac | Twist | - | 바퀴 속도 목표. 가속은 2.0 m/s² · 2.0 rad/s²로 막음(Gazebo와 같음) |
+| `/clock` | Isaac → WSL | Clock | 100 Hz | 시뮬 시각 |
+| `odom`, `tf`(odom → base_footprint) | Isaac → WSL | Odometry, TFMessage | 33 Hz | 바퀴 각도로 잰 자세. 시작 자리가 0 |
+| `tf_static` | Isaac → WSL | TFMessage | 한 번(늦게 붙어도 받음) | base_footprint → base_link → rplidar_mount → rplidar_link(180도) |
+| `joint_states` | Isaac → WSL | JointState | 33 Hz | 바퀴 둘과 캐스터 둘 |
+| `scan` | Isaac → WSL | LaserScan | 10 Hz | rplidar_link, -180 ~ 179도 360개, 0.05 ~ 12 m, 잡음 없음 |
+| `sim/truth` | Isaac → WSL | Odometry | 33 Hz | 물리 엔진의 참 자세(경기장 좌표, 틀 이름 map). TF로는 안 낸다 |
+
+- 라이다는 PhysX 레이캐스트다. RTX 라이다는 광선 추적 렌더링을 켜야 해 10 GB GPU에 부담이 크고, 여기서는 충돌 모양과의 거리만 있으면 된다.
+  그래서 **충돌을 켠 물체만 보인다**. 사용자가 만드는 경기장도 벽 · 상자 · 진열대에 충돌(Collider)이 있어야 한다.
+- 물리는 PhysX(CPU) 200 Hz이고 실제 시각에 맞춰 돈다.
+
+### 판정 기준 (판 전에 정함)
+
+`drive_check.py`가 시뮬 시각으로 정지 3 s, 앞 0.10 m/s 5 s, 정지 2 s, 왼쪽 0.5 rad/s 6 s, 정지 2 s를 시키고 정지 끝 0.5 s의 평균 자세로 잰다.
+명령 거리 · 각도는 첫 명령을 보낸 시각의 차이에 속도를 곱한 값이다.
+
+| 무엇 | 기준 | 까닭 |
+|---|---|---|
+| 앞: 참 - 명령 | 15 mm 이하 | 500 mm의 3 % |
+| 앞: 오도메트리 - 참 | 10 mm 이하 | 2 % |
+| 앞: 옆으로 · 방향 틀어짐 | 10 mm · 2도 이하 | |
+| 회전: 참 - 명령 | 5도 이하 | 바퀴 공이 닿는 간격 97.1 mm와 계산에 쓰는 96.1 mm가 달라 172도에서 1.8도가 저절로 모자란다. 나머지는 명령이 늦게 닿는 몫 |
+| 회전: 오도메트리 - 참 | 4도 이하 | 위와 같은 1.8도 + 미끄러짐 |
+| 회전: 자리 옮김 | 10 mm 이하 | |
+| 시작 자리에서 네 벽을 똑바로 보는 레이 | 저마다 10 mm 이하 | |
+| 정지 자세 셋의 레이 360개(벽 · 상자, 참 자세로 계산) | 가운데값 10 mm, 95 %값 30 mm 이하 | 상자 모서리에서는 자세가 조금만 달라도 크게 다르다 |
+| 받은 주기(주행 18 s 전체, 실제 시각) | clock 80, odom · tf · joint_states · truth 25, scan 9 Hz 이상 | |
+| 같은 구간에서 가장 긴 공백 | 주제마다 0.25 s 이하 | scan은 하나까지만 빠져도 된다 |
+| scan의 틀 이름 | rplidar_link | |
+| `/clock` · `sim/truth`를 내는 쪽 | 저마다 하나 | 앞 판의 브리지가 남으면 값이 섞인다 |
+| TF | odom → base_footprint → base_link → rplidar_mount → rplidar_link가 이어지고, 이은 라이다 자리가 1 mm 안 | |
+
+주기를 구간 전체로 세는 것, 공백, scan 틀 이름, 내는 쪽의 수는 trial_1 뒤에 더한 항목이다(모두 조이는 쪽, trial_2부터 적용).
+
+### 첫 판 trial_1 (12-22 14:25, 커밋 1e2fb0184): 합격
+
+결과 폴더 `D:/isaac/runs/isaac_ros2/trial_1`. 기준을 커밋한 뒤 처음 돌린 판이다.
+
+| 무엇 | 명령 | 참 | 오도메트리 | 참 - 명령 | 오도메트리 - 참 |
+|---|---|---|---|---|---|
+| 앞 0.10 m/s 5 s | 500.0 mm | 499.1 mm | 499.3 mm | -0.9 mm | +0.2 mm |
+| 왼쪽 0.5 rad/s 6 s | 171.89도 | 169.28도 | 171.05도 | -2.61도 | +1.77도 |
+
+- 앞으로 갈 때 옆으로 2.6 mm, 방향 0.74도 틀어졌다. 회전 때 자리는 0.4 mm 옮겨졌다.
+- scan: 네 벽을 똑바로 보는 레이는 세 자세 모두 0.1 mm 안. 레이 360개의 95 %값은 0.3 ~ 0.9 mm. 자기 몸에 맞은 레이 0개.
+- TF는 끝까지 이어졌다. 실제 시각 대비 시뮬 속도 1.000배, scan 한 번 계산 최대 12.5 ms.
+- 받은 주기: clock 100.0, odom · tf · joint_states · sim/truth 33.3, **scan 9.05 Hz**(기준 9에 겨우 듦). 까닭을 찾아 고쳤다(아래).
+
+### scan이 빠지던 까닭과 고침
+
+`drive_check.py`는 Nav2처럼 scan을 best effort로 받는다. bag은 reliable로 받아 182개가 다 있었다. 세는 방식이 아니라 전송에서 실제로 빠졌다:
+scan 한 개가 약 1.5 kB라 IP 단에서 두 조각이 나고, 다른 주제와 함께 올 때 WSL까지 다 오지 못한다.
+Isaac 없이 같은 주제를 내는 대역으로 15 s씩 두 번 재니 150개 중 106 · 94개만 받았다. Windows 쪽 Fast DDS가 1400바이트로 쪼개 보내게 하니 150 · 150개를 받았다.
+`ros_link.py`의 Windows 쪽 설정에 넣었다. WSL 쪽 설정은 그대로다(Nav2 노드끼리의 큰 지도 전송이 느려지지 않게). 기준 9 Hz는 바꾸지 않았다.
+
+### Nav2 확인의 판정 기준 (판 전에 정함)
+
+`nav_check.sh`가 `pode_nav_config`의 `nav2.launch.py`를 값 하나 바꾸지 않고 임시 경기장 지도로 띄우고, (0.40, 0.49, 0도)에서 (1.20, 0.35, 0도)로 목표 하나를 보낸다.
+Nav2는 이미 빌드된 WSL `~/kd1214_ws/install`(12-14 시연 묶음)을 읽기만 한다. 도킹 · 관제 · pode_fsm은 띄우지 않는다.
+
+| 무엇 | 기준 |
+|---|---|
+| Nav2 결과 | STATUS_SUCCEEDED |
+| 걸린 시간 | 시뮬 시각과 실제 시각 모두 60 s 이하 |
+| 끝난 자리의 참 자세와 목표 | 80 mm 이하 (Nav2 도착 허용 50 mm + AMCL 오차 몫 30 mm) |
+| 끝난 때 AMCL 자세와 참 자세 | 30 mm 이하 |
+| 끝난 때 참 자세와 TF가 살아 있음 | 두 값의 시각이 /clock에서 0.5 s 안, 참 자세를 받은 지 실제 시각 0.5 s 안 |
+| `/clock` · `sim/truth`를 내는 쪽 | 저마다 하나 |
+
+목표 방향은 기준에 넣지 않고 적기만 한다.
+
+### 둘째 판 trial_2 (12-22 14:38, 커밋 d742229d4): 합격
+
+항목 27개 모두 합격. 결과 폴더 `D:/isaac/runs/isaac_ros2/trial_2`.
+
+| 무엇 | 명령 | 참 | 오도메트리 | 참 - 명령 | 오도메트리 - 참 |
+|---|---|---|---|---|---|
+| 앞 0.10 m/s 5 s | 500.0 mm | 499.1 mm | 499.3 mm | -0.9 mm | +0.2 mm |
+| 왼쪽 0.5 rad/s 6 s | 171.89도 | 168.99도 | 170.75도 | -2.89도 | +1.76도 |
+
+- 네 벽을 똑바로 보는 레이는 세 자세 모두 0.03 mm 안, 레이 360개의 95 %값은 0.4 ~ 1.1 mm.
+- 받은 주기: clock 100.0, odom · tf · joint_states · sim/truth 33.3, scan 9.95 Hz. 가장 긴 공백은 scan 0.106 s, 나머지 0.038 s 이하. scan은 빠지지 않았다.
+
+### Nav2 확인 nav_1 (12-22 14:39, 커밋 d742229d4): 합격
+
+결과 폴더 `D:/isaac/runs/isaac_ros2/nav_1`. 한 판뿐이라 얼마나 자주 되는지는 모른다.
+
+| 무엇 | 값 |
+|---|---|
+| Nav2 결과 | STATUS_SUCCEEDED, 7.97 s |
+| 성공을 받은 순간의 참 자세 | (1.146, 0.377), 목표까지 60 mm. 아직 도는 중(-1.9도) |
+| 멈춘 뒤의 참 자세 | (1.146, 0.377, **+9.0도**), 목표까지 60 mm |
+| AMCL 오차 | 13 mm |
+
+- 목표까지 60 mm는 Nav2 도착 허용(50 mm)보다 크다. AMCL 오차가 더해진 값이다.
+- 멈춘 방향은 목표(0도)에서 9.0도 어긋났다. Nav2가 성공을 낼 때 각속도 명령이 약 0.9 rad/s였고, 0 명령을 받은 뒤 브리지가
+  2.0 rad/s²로 줄이는 약 0.5 s 동안 11도를 더 돌았다(truth.csv t 11.04 s -3.5도, 11.52 s 9.0도). nav.json의 -1.9도는 도착 방향이 아니다.
+- 브리지가 뜨기 전에는 nav2.txt에 `Invalid frame ID "odom"`이 되풀이된다. 브리지가 뜨면 없어진다.
+- 같은 묶음에서 `link_check.py`도 다시 돌려 두 방향 모두 통했다(`link_3`).
+
+### 돌리는 법 (Git Bash)
+
+```bash
+# 주행 확인 한 판(WSL 쪽까지 같이 띄움, 2분쯤). 결과: verdict.json, scans.json, received.csv, truth.csv, bag/
+bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge" \
+  bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름>
+# Nav2 확인 한 판: 브리지는 /pode1 이름으로 띄우고 WSL 쪽은 nav_check.sh를 쓴다. 결과: nav.json, nav_truth.csv, nav2.txt
+bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge" \
+  env CHECK=nav_check.sh bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름> --ns pode1
+# Isaac 없이 도는 시험
+python -m pytest learning/isaac_ros2 -p no:cacheprovider
+```
+
 ## 다음(6단계)
+
+아직 없거나 안 해 본 것:
+
+- `--arena`(USD 경기장)와 `--gui`(창)는 넣어 두었지만 돌려 보지 않았다.
+- 관제가 쓰는 pode_fsm(move_to · 상태 보고 · 도킹), 배터리(`/pode1/sim/battery`), 카메라. 관제까지는 띄워 보지 않았다.
+- 로봇은 한 대만. 여러 대면 브리지가 로봇마다 주제를 내고 `/clock`은 하나만 내게 고쳐야 한다.
+- 라이다 잡음(Gazebo는 표준편차 20 mm), IMU, `/cmd_vel`이 끊기면 서는 기능(Gazebo 모델에도 없음).
+- 바퀴 충돌 모양은 제조사 모델의 공 그대로라 폭이 실물보다 넓다(153 mm, 실물 112 mm). 좁은 통로 판 전에 Gazebo처럼 고쳐야 한다.
 
 1단계에서 사용자가 만든 경기장(`learning/isaac_arena/arena.usda`)과 핑키 1대에 라이다 · 바퀴 · 오도메트리 · TF 브리지를 붙이고,
 WSL에서 Nav2 · 관제를 띄워 `feat/agent-recovery`의 에이전트가 막힌 로봇을 푸는 장면을 영상으로 남긴다.

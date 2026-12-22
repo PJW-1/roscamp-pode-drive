@@ -10,26 +10,12 @@ WSL이 NAT 모드라 멀티캐스트 찾기가 건너가지 않으므로, Fast D
 
 import argparse
 import json
-import os
-import sys
 import time
 from pathlib import Path
 
+from ros_link import ros_env
+
 SENT_X, SENT_Z = 0.05, 0.3  # wsl_side.sh가 /cmd_vel로 보내는 값
-EXTS = Path(sys.executable).parent.parent / "Lib/site-packages/isaacsim/exts"
-PROFILE = """<?xml version="1.0" encoding="UTF-8" ?>
-<profiles xmlns="http://www.eprosima.com">
-  <participant profile_name="peer_{peer}" is_default_profile="true">
-    <rtps>
-      <builtin>
-        <initialPeersList>
-          <locator><udpv4><address>{peer}</address></udpv4></locator>
-        </initialPeersList>
-      </builtin>
-    </rtps>
-  </participant>
-</profiles>
-"""
 
 
 def args():
@@ -41,20 +27,10 @@ def args():
     return p.parse_args()
 
 
-def ros_env(a) -> None:
-    """Isaac에 딸린 Jazzy 라이브러리와 Fast DDS 설정을 Isaac Sim을 띄우기 전에 넣는다."""
-    a.out.mkdir(parents=True, exist_ok=True)
-    (a.out / "isaac_side.json").unlink(missing_ok=True)  # 앞 판의 성공 기록이 남지 않게
-    xml = a.out / "fastdds_isaac.xml"
-    xml.write_text(PROFILE.format(peer=a.peer), encoding="utf-8")
-    os.environ.update(ROS_DISTRO="jazzy", RMW_IMPLEMENTATION="rmw_fastrtps_cpp", ROS_DOMAIN_ID=str(a.domain),
-                      FASTRTPS_DEFAULT_PROFILES_FILE=str(xml), FASTDDS_DEFAULT_PROFILES_FILE=str(xml))
-    os.environ["PATH"] += os.pathsep + str(EXTS / "isaacsim.ros2.core/jazzy/lib")
-
-
 def main():
     a = args()
-    ros_env(a)
+    ros_env(a.out, a.peer, a.domain)
+    (a.out / "isaac_side.json").unlink(missing_ok=True)  # 앞 판의 성공 기록이 남지 않게
     from isaacsim import SimulationApp
 
     app = SimulationApp({"headless": True})
