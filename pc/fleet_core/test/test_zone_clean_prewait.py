@@ -135,7 +135,8 @@ def test_a_line_on_the_fixed_way_out_of_the_dock_is_blocked_as_before():
     """정해진 길에서는 운반 로봇의 충돌 검사가 꺼져 있다: 쥔 구간도, 곧 받을 다음 구간도 미리 막는다."""
     w = _scene(LINE_7, way=("W_F", "M_E", "O_IN"), at="W_F")
     assert _pick(w) is None and _wait_note(w) == f"line {LINE_7}: M_E is held by pode1"
-    w = _scene(LINE_7, way=("W_F", "M_E", "O_IN"), at="W_F", granted=0, hold=[])
+    # W_F 노드 위(1.82)는 줄 7에 붙어 "stands near"로 먼저 막히므로 1 cm 떨어진 곳에 둔다
+    w = _scene(LINE_7, way=("W_F", "M_E", "O_IN"), at=(1.83, 0.465), granted=0, hold=[])
     w.t.grants.note_waiting("pode1", ("M_E",))
     assert _pick(w) is None and "waits for" in _wait_note(w)
 

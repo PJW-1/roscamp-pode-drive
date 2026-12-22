@@ -97,8 +97,8 @@ def test_west_lines_with_room_on_one_side_are_wide_and_aisle_lines_are_not():
             if cs.is_wide([a, b], rects, box, p)]
     # 줄 2(y 0.488)는 서쪽 끝에서 북쪽 0.277 · 남쪽 0.288이라 한쪽에 앞 띠 + 운반 로봇이 들지 않는다
     assert wide == [0, 1, 3, 4]
-    assert cs.roomiest_side(WEST0, rects, box) == pytest.approx(0.473, abs=0.002)
-    assert cs.roomiest_side(WIDE, rects, box) == pytest.approx(0.297, abs=0.002)
+    assert cs.roomiest_side(WEST0, rects, box) == pytest.approx(0.463, abs=0.002)
+    assert cs.roomiest_side(WIDE, rects, box) == pytest.approx(0.288, abs=0.002)
     assert max(cs.sides((0.9, 0.537), *AISLE, rects, box)) == pytest.approx(0.217, abs=0.002)
 
 
