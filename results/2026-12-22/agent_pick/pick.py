@@ -79,10 +79,11 @@ class Picker(base.Injector):
         case = self.cases[f["kind"]]
         if f.get("hold"):
             r, until = f["hold"]
-            if self.now() < until:
+            still = self.speed(r, 0.15) <= 0.01
+            if self.now() < until or (not still and self.now() < until + 1.0):
                 return False
             f["hold"] = None
-            if self.place(f, case, r):
+            if still and self.place(f, case, r):
                 return True
             self.freeze("")
             return False

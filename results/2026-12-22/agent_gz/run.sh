@@ -59,6 +59,8 @@ grep -q "^agent_recovery: $([ "$ARM" = rule ] && echo false || echo true)" fleet
 echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat "$HERE"/*.py "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)${PICK:+ pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml | sha1sum | cut -c1-10)} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
                kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
+# 녹화기는 TERM으로 끝낸다: 셸이 뒤에서 띄운 프로그램은 INT를 무시하고 시작해, INT로는 판마다 300 s를 기다렸다. TERM에도 파일을 닫고 압축한다
+stop_bag() { [ -n "${bag:-}" ] || return 0; kill -TERM -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 "$bag" 2>/dev/null || return 0; sleep 1; done; kill -KILL -- "-$bag" 2>/dev/null; }
 setsid python3 "$HERE/cmd_gate.py" pode1 pode2 pode3 > gate.log 2>&1 7>&- 6>&- & gate=$!
 setsid ros2 bag record -s mcap -o "$OUT/bag" --compression-mode file --compression-format zstd \
   -e '^/pode[123]/(plan|plan_kept|move_plan|cmd_vel|amcl_pose|state|sim/truth|global_costmap/costmap|initialpose)$|^/central/events$|^/agent_gz/freeze$' > bag.log 2>&1 7>&- 6>&- & bag=$!
@@ -66,8 +68,8 @@ setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$OUT/scenario
   gui:=$GUI rviz:=$RVIZ monitor:=false fleet_record:=true nav_log_level:=info fleet_params_file:="$OUT/fleet_params.yaml" \
   nav_overrides:="$OUT/nav.yaml" transport_nav_after:="$OUT/after.yaml" result_dir:="$OUT" $DRIVE > launch.log 2>&1 7>&- 6>&- & lau=$!
 mon=; inj=; vis=; echo "launch $lau bag $bag gate $gate" > pids.txt
-trap 'echo "signal: stopping"; stop_group "$inj"; stop_group "$mon"; for v in $vis; do stop_group $v; done; stop_group $lau; stop_group $bag; stop_group $gate; exit 130' INT TERM HUP
-python3 "$HERE/place.py" "$OUT" 90 > place.txt 2>&1 || { echo "no obstacles"; cat place.txt; stop_group $lau; stop_group $bag; stop_group $gate; exit 1; }
+trap 'echo "signal: stopping"; stop_group "$inj"; stop_group "$mon"; for v in $vis; do stop_group $v; done; stop_group $lau; stop_bag; stop_group $gate; exit 130' INT TERM HUP
+python3 "$HERE/place.py" "$OUT" 90 > place.txt 2>&1 || { echo "no obstacles"; cat place.txt; stop_group $lau; stop_bag; stop_group $gate; exit 1; }
 t0=$(date +%s); end=""; done_at=
 while kill -0 $lau 2>/dev/null; do
   now=$(date +%s); avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); echo "$((now - t0)) $avail" >> mem.txt
@@ -99,8 +101,7 @@ done
 [ -n "$end" ] || end="launch died"
 echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
 stop_group "$inj"; for v in $vis; do stop_group $v; done; stop_group "$mon"; stop_group $lau
-# 녹화기는 TERM으로 끝낸다: 셸이 뒤에서 띄운 프로그램은 INT를 무시하고 시작해, INT로는 판마다 300 s를 기다렸다. TERM에도 파일을 닫고 압축한다
-kill -TERM -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 $bag 2>/dev/null || break; sleep 1; done; stop_group $bag; stop_group $gate; sleep 5
+stop_bag; stop_group $gate; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140
 [ -z "${PICK:-}" ] || { python3 "$PICK_DIR/pick_judge.py" "$OUT" 2>&1 | tee pick_judge.txt; exit 0; }
 python3 "$HERE/judge.py" "$OUT" > judge.txt 2>&1; tail -n 1 judge.txt | cut -c1-600

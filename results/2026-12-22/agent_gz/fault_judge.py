@@ -106,7 +106,9 @@ def _dense(track, t0, t1, step):
             k += 1
         a, b = part[k], part[k + 1]
         u = (t - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
-        if math.hypot(b[1] - a[1], b[2] - a[2]) > 0.05:  # 고장을 넣느라 옮긴 사이: 이으면 가운데 물체를 지난 것처럼 보인다
+        dt = b[0] - a[0]
+        if math.hypot(b[1] - a[1], b[2] - a[2]) > 0.01 + 0.3 * dt or abs(math.remainder(b[3] - a[3], math.tau)) > 0.1 + 4.0 * dt:
+            # 로봇이 낼 수 없는 빠르기(0.12 m/s, 1.4 rad/s): 고장을 넣느라 옮긴 사이다. 이으면 가운데 물체를 지난 것처럼 보인다
             u = float(u >= 1.0)
         out.append((n, a[1] + u * (b[1] - a[1]), a[2] + u * (b[2] - a[2]), a[3] + u * math.remainder(b[3] - a[3], math.tau)))
     return out
@@ -277,7 +279,8 @@ def live_check(folder):
 def agent_check(folder):
     """에이전트 칸의 판단이 정말 돌았는가. 못 뜬 에이전트는 모두 룰로 넘기므로 겉으로는 룰 칸과 같다(고르는 판 t1). 까닭 목록."""
     said = [e["detail"] for e in read_csv(folder / "fleet_events.csv") if e["code"] == "AGENT_DECISION"]
-    broken = re.search(r"advisor could not start: (.*)", gzip_or_text(folder / "launch.log"))  # runner.py: 한 번 못 뜨면 끝까지 룰이다
+    # runner.py: 한 번 못 뜨면 끝까지 룰이다. 기록 파일과 판단 사건을 모두 본다
+    broken = re.search(r"advisor could not start: (.*)", gzip_or_text(folder / "launch.log")) or re.search(r"((?:ModuleNotFound|Import)Error.*)", "\n".join(said))
     bad = [f"the agent did not start: {broken[1][:80]}"] if broken else []
     if arm_of(folder) == "agent" and any(d.startswith("fake") for d in said):
         bad.append("fake answers in the agent arm")  # 키를 못 읽으면 가짜 모델이 답한다: 에이전트 성능으로 세지 않는다
