@@ -33,6 +33,11 @@ NO_EFFECT_S = 30.0  # 넣고 이 안에 서지 않으면 효과 없음
 SAFE = [(0.30, 0.45, 0.0), (0.42, 0.56, 0.0), (1.13, 0.58, 0.0), (1.42, 0.58, 0.0), (0.30, 0.62, 0.0)]  # 사람이 로봇을 옮겨 놓는 빈 자리
 
 
+def held_by(zones, robot):
+    """robot이 쥔 구역. 여럿이 함께 쥔 구역의 holder는 "pode1,pode2"처럼 쉼표로 이어져 온다(fleet_core views.py)."""
+    return sorted(z for z, who in zones if robot in who.split(","))
+
+
 class Picker(base.Injector):
     def __init__(self, out, plan, robots, cleaner):
         super().__init__(out, "A", robots, cleaner)
@@ -48,6 +53,7 @@ class Picker(base.Injector):
         self.count = {}
         self.isolated = {}  # 로봇 -> 격리 시각
         self.op = None  # 사람 역할이 지금 하는 일
+        self.legs = {r: [] for r in robots}  # 로봇 -> 다리를 지난(SEGMENT_DONE) 시각들
         self.hand({})
         self.log({"what": "plan", "plan": self.queue})
 
@@ -55,6 +61,8 @@ class Picker(base.Injector):
         super()._event(m)
         if m.code == "ROBOT_ISOLATED" and m.source in self.robots:
             self.isolated.setdefault(m.source, self.now())
+        elif m.code == "SEGMENT_DONE" and m.source in self.legs:
+            self.legs[m.source].append(self.now())
 
     def hand(self, actions):
         tmp = self.out / "hand.json.tmp"
@@ -161,7 +169,7 @@ class Picker(base.Injector):
                 self.finish(f, "no_effect")
             return
         if f["phase"] == "stuck":
-            got = fl.solved_at(self.track[r], self.goals[r], f["stuck_at"], f["stuck_xy"], now)
+            got = fl.solved_at(self.track[r], self.goals[r], f["stuck_at"], f["stuck_xy"], now, self.legs[r])
             if got is not None and got - f["stuck_at"] <= fl.LIMIT_S:
                 f.update(phase="solved", solved_at=got)
                 self.log({"what": "solved", "target": r, "at": round(got, 3), "took_s": round(got - f["stuck_at"], 3)})
@@ -216,7 +224,7 @@ class Picker(base.Injector):
             self.op = None
             return
         if op["step"] == "clear":
-            held = sorted(z for z, who in self.zones if who == r)
+            held = held_by(self.zones, r)
             if op.get("cleared") and not held:
                 op.update(step="place", at=now)
                 return

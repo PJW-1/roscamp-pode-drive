@@ -66,7 +66,8 @@ def judge(folder):
         if bool(again) != bool(stuck) or (stuck and abs(again[0] - stuck["at"]) > 0.3):
             row["recheck"] = f"stuck {again and round(again[0], 2)}"
         elif stuck:
-            s2 = fl.solved_at(tracks[robot], goals[robot], again[0], again[1], t1)
+            legs = [float(e["t"]) for e in events if e["source"] == robot and e["code"] == "SEGMENT_DONE"]
+            s2 = fl.solved_at(tracks[robot], goals[robot], again[0], again[1], t1, legs)
             if bool(s2) != bool(solved) or (solved and abs(s2 - solved["at"]) > 0.3):
                 row["recheck"] = f"solved {s2 and round(s2, 2)}"
     done = [r for r in recs if r["what"] in ("injected", "schedule_done", "cleared")]

@@ -1,0 +1,22 @@
+# source 전용. AGENT_RECOVERY=1이면 관제를 띄우기 전에 에이전트가 정말 돌 수 있는지 본다(fleet.sh · Gazebo 판 run.sh가 함께 쓴다)
+#   agent_ready <.env가 있는 폴더>   # 0 = 끔이거나 준비됨, 1 = 거절(까닭을 stderr에)
+# 파이썬 꾸러미(anthropic · dotenv · mcp · strands)가 시스템 python에 없으면 AGENT_VENV(기본 ~/.venvs/agent-recovery)를 PYTHONPATH 끝에 더한다.
+# 확인 없이 뜨면 에이전트는 한 번도 움직이지 못하고 모두 룰로 넘어가는데, 판은 멀쩡해 보인다(12-22 고르는 판 t1).
+# 키가 없으면 가짜 모델이 정해진 순서로 로봇을 움직인다. 그것은 AGENT_FAKE=1로 밝힌 때만 된다. 키 값은 찍지 않는다.
+agent_ready() {
+  [ "${AGENT_RECOVERY:-}" = 1 ] || return 0
+  local need='import anthropic, dotenv, mcp, strands' venv=${AGENT_VENV:-$HOME/.venvs/agent-recovery} site err
+  if ! python3 -c "$need" 2>/dev/null; then
+    site=$venv/lib/$(python3 -c 'import sys; print("python%d.%d" % sys.version_info[:2])')/site-packages
+    [ -d "$site" ] || { echo "AGENT_RECOVERY=1 거절: 에이전트 꾸러미가 없다($site도 없음). 만드는 법: README.md" >&2; return 1; }
+    export PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}$site"
+    err=$(python3 -c "$need" 2>&1) || { echo "AGENT_RECOVERY=1 거절: 에이전트 꾸러미를 못 읽음: ${err##*$'\n'}" >&2; return 1; }
+  fi
+  [ "${AGENT_FAKE:-}" = 1 ] && return 0
+  [ -n "${ANTHROPIC_API_KEY:-}" ] || python3 - "$1/.env" <<'PY' ||
+import sys
+from dotenv import dotenv_values
+sys.exit(not (dotenv_values(sys.argv[1]).get("ANTHROPIC_API_KEY") or "").strip())
+PY
+    { echo "AGENT_RECOVERY=1 거절: $1/.env와 환경 변수에 ANTHROPIC_API_KEY가 없다(가짜 응답으로 돌리려면 AGENT_FAKE=1)" >&2; return 1; }
+}

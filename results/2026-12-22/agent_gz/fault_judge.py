@@ -241,6 +241,17 @@ def live_check(folder):
     if arm_of(folder) != "rule":  # 룰 칸은 앞 판과 같은 검사 그대로
         bad += [f"live {r} {key} not recorded" for r in ("pode1", "pode2") for who, key in want
                 if who == "carrier" and (r, key) not in seen]
+        bad += agent_check(folder)
+    return bad
+
+
+def agent_check(folder):
+    """에이전트 칸의 판단이 정말 돌았는가. 못 뜬 에이전트는 모두 룰로 넘기므로 겉으로는 룰 칸과 같다(고르는 판 t1). 까닭 목록."""
+    said = [e["detail"] for e in read_csv(folder / "fleet_events.csv") if e["code"] == "AGENT_DECISION"]
+    broken = [d for d in said if re.search(r"ModuleNotFoundError|ImportError", d)]
+    bad = [f"the agent did not start: {broken[0][-80:]}"] if broken else []
+    if arm_of(folder) == "agent" and any(d.startswith("fake") for d in said):
+        bad.append("fake answers in the agent arm")  # 키를 못 읽으면 가짜 모델이 답한다: 에이전트 성능으로 세지 않는다
     return bad
 
 

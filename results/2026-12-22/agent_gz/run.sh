@@ -25,13 +25,16 @@ unset ROS_LOCALHOST_ONLY ROS_STATIC_PEERS ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT 
 export ROS_DOMAIN_ID=${AGZ_DOMAIN:-62} ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST GALLIUM_DRIVER=d3d12 GZ_PARTITION=agentgz_$$
 # 칸 스위치는 실물처럼 명령행 환경으로 준다(conf.sh가 프로필보다 앞세운다). 룰 칸과 에이전트 칸은 AGENT_RECOVERY 하나만 다르다
 mkdir -p "$ROOT"
+TOP=$(readlink -f "$HERE/../../..")
 export AGENT_MEMORY=$ROOT/agent_memory.jsonl AGENT_RUN_ID=$NAME AGENT_FAKE=0
-case $ARM in rule) export AGENT_RECOVERY=0 ;; agent) export AGENT_RECOVERY=1 ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;;
+case $ARM in rule) export AGENT_RECOVERY=0 ;; agent) export AGENT_RECOVERY=1 AGENT_ENV_DIR=$TOP ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;;
   hand) export AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_HAND_FILE=$OUT/hand.json AGENT_MEMORY=$OUT/agent_memory.jsonl ;; esac
 # 실물 키트와 같은 차례로 읽는다: 설정 파일(청소 2바퀴) 다음에 프로필
 KIT=$SRC/tools/real_pode/transport_cleaner
 export CONF=$SRC/results/2026-12-17/real_3robot/hosts.conf PROFILE=$KIT/real_1217.conf
 source "$KIT/conf.sh" || exit 1; source "$KIT/fleet_params.sh" || exit 1
+# 에이전트 칸: 꾸러미 · 키를 실물 키트와 같은 함수로 확인한다(이 가지의 것. 빌드보다 새로울 수 있다). .env는 이 가지 맨 위에 둔다
+source "$TOP/tools/real_pode/transport_cleaner/agent_env.sh" || exit 1; agent_ready "$TOP" || exit 1
 # 프로필의 로봇 쪽 스위치가 아래 시뮬 인자와 같은지 본다(바뀌면 시뮬 인자도 고쳐야 한다)
 got="$NAV_CTL/${NAV_PLANNER:-}/${LOCAL_INFLATION:-}/$AISLE_FIRST$KEEP_TIMED$PLAN_FAIL_RETRY$RPP_CENTER$KEEPOUT_ESCAPE$CLEANER_NAV$POSE_HOLD$EKF$SCAN_DESKEW/$AMCL_ALPHA/${CLEANER_PLAN_KEEP:-}/$CLEAN_MAX_LAPS/${NAV_PROGRESS_S:-}/${MPPI_REGEN:-}/${EARLY_YIELD:-}${AMCL_REFRESH:-}${VISION_LINK:-}"
 want="a3g/smac2d//011111100/0.05//2/3.0/0/111"
