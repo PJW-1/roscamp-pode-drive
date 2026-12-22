@@ -22,6 +22,7 @@ from fleet_interfaces.action import MoveTo, Retreat
 from fleet_interfaces.msg import RobotState
 from fleet_interfaces.srv import SetMode
 from geometry_msgs.msg import Pose, Pose2D
+from nav2_msgs.msg import Costmap
 from nav_msgs.msg import Odometry
 from rcl_interfaces.srv import GetParameters
 from rclpy.action import ActionClient
@@ -78,7 +79,8 @@ class Scene(Node):
         super().__init__("agent_guard_scene")
         c = load_contract(get_package_share_directory("fleet_interfaces") + "/contract.yaml")
         self.truth = self.state = None
-        self.rows, self.box = [], None
+        self.rows, self.box, self.maps = [], None, []
+        self.create_subscription(Costmap, f"/{NS}/local_costmap/costmap_raw", self.on_map, 1)  # 까닭 분석용 기록
         self.create_subscription(Odometry, f"/{NS}/sim/truth", self.on_truth, qos_profile_sensor_data)
         self.create_subscription(RobotState, c.name("robot_state", pode=NS),
                                  lambda m: setattr(self, "state", m), to_ros_qos(c.qos("robot_state")))
@@ -95,6 +97,13 @@ class Scene(Node):
         self.truth = (t, pose)
         self.rows.append((t, time.monotonic(), *pose, gap(pose, self.box) if self.box else ""))
 
+    def on_map(self, m):
+        d, o = m.metadata, m.metadata.origin.position
+        self.maps.append({"t": m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, "frame": m.header.frame_id,
+                          "res": d.resolution, "w": d.size_x, "h": d.size_y, "ox": o.x, "oy": o.y,
+                          "truth": self.truth[1] if self.truth else None,
+                          "lethal": [i for i, v in enumerate(m.data) if v == 254]})
+
     def wait(self, cond, limit):
         end = time.monotonic() + limit
         while time.monotonic() < end:
@@ -108,8 +117,12 @@ class Scene(Node):
         for name, want in WANT.items():
             client = self.create_client(GetParameters, f"/{NS}/{name}/get_parameters")
             assert client.wait_for_service(60.0), name
-            fut = client.call_async(GetParameters.Request(names=list(want)))
-            assert self.wait(fut.done, 20.0), name
+            for _ in range(30):  # 막 뜬 노드는 아직 선언하지 않은 값이 있다
+                fut = client.call_async(GetParameters.Request(names=list(want)))
+                assert self.wait(fut.done, 20.0), name
+                if len(fut.result().values) == len(want):
+                    break
+                time.sleep(1.0)
             for key, v in zip(want, fut.result().values, strict=True):
                 got[f"{name} {key}"] = {1: v.bool_value, 2: v.integer_value, 3: v.double_value,
                                         4: v.string_value}.get(v.type)
@@ -169,7 +182,8 @@ def run(n, rec):
         at = n.state.pose
         handle, res = n.go(n.move, n.line("CONTROL" if SCENE == "control" else "AGENT", (at.x - 0.5, at.y)))
         if SCENE != "clear":
-            assert n.wait(lambda: x0 - n.truth[1][0] >= DROP_AFTER, 20.0), "did not start"
+            assert n.wait(lambda: x0 - n.truth[1][0] >= DROP_AFTER, 20.0), (
+                f"did not start: {res.result().result.reason if res.done() else 'still running'}")
             asked = n.truth[1][0]
             rec["placed"] = n.drop(x0 - DROP_AHEAD - SIZE[0] / 2, y0)
             rec["box_ahead_m"] = [round(x - (x0 - DROP_AHEAD), 3) for x in (asked, n.truth[1][0])]
@@ -181,8 +195,8 @@ def run(n, rec):
         n.wait(res.done, 10.0)
     rec["result"] = [res.result().result.success, res.result().result.reason] if res.done() else None
     rec["took_s"] = round(n.truth[0] - t0, 2)
-    rec["rtf"] = round((n.truth[0] - t0) / (time.monotonic() - w0), 3)
     time.sleep(5.0)
+    rec["rtf"] = round((n.truth[0] - t0) / (time.monotonic() - w0), 3)
     rows = n.rows[first:]
     gaps = [r[5] for r in rows if r[5] != ""]
     gone = [math.hypot(r[2] - x0, r[3] - y0) for r in rows]
@@ -207,10 +221,11 @@ def main():
     rec = {"scene": SCENE, "verdict": "INVALID"}
     try:
         run(node, rec)
-    except AssertionError as e:
-        rec["error"] = str(e)
+    except Exception as e:  # noqa: BLE001 - 어떤 까닭이든 무효로 적는다
+        rec["error"] = repr(e)
     with open(OUT / "truth.csv", "w", newline="") as f:
         csv.writer(f).writerows([("sim_s", "wall_s", "x", "y", "yaw", "gap_m"), *node.rows])
+    (OUT / "local_costmap.json").write_text(json.dumps(node.maps))
     (OUT / "judge.json").write_text(json.dumps(rec, indent=1, ensure_ascii=False))
     print({k: v for k, v in rec.items() if k != "live"}, flush=True)
     os._exit(0)
