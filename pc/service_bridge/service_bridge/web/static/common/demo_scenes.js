@@ -247,7 +247,7 @@ function recoveryAdmin() {
 }
 
 // ---- estop_*: 비상정지 중(ESTOP 보류 건 하나). [비상정지 해제] 뒤 "이미 해제됨" 두 순서를 보임 ----
-function estopAdmin() {
+function estopAdmin(estop) {
   const m = adminModel(), d = m.data, o = orderNo(2), t = tripNo(o, 1);
   d.orders.push({ order_id: o, status: "HELD", created_at: at("09:20"), items: [{ product_id: 1, qty: 2 }] });
   d.trips.push({ ...trip(t, o, "HELD", "pode1", [[1, 2, 1]]), hold_reason: "ESTOP", held_from: "FILLING", revived: false });
@@ -260,7 +260,7 @@ function estopAdmin() {
     { ...robot("arm_ship", "ERROR", "NONE", 100, 0, 0, "", "ARM"), lock: true },
   ];
   d.work_state = { system_mode: "NORMAL", central: "RUNNING", run_mode: "PAUSE", run_mode_applied: true, close: null, switch: null,
-    estop: { active: true, source: "ADMIN", stamp: { sec: 1795000000, nanosec: 0 } } };
+    estop: estop || { active: true, source: "ADMIN", stamp: { sec: 1795000000, nanosec: 0 } } };
   d.estop_url = "http://demo.local:8100/estop";
   m.nextNo = 3;
   return m;
@@ -445,6 +445,23 @@ export const SCENES = {
   estop_off_first: {
     views: ["admin"],
     init: () => estopAdmin(),
+    start: () => {},
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+    postCommand: async (ctx, command, body, key) => estopPost(ctx, command, body, key, true),
+    getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
+  },
+  // 장치 준비 확인(8회차 B-08): 누르지 않은 정지. 장치 없음(active 없음) · 켜 두고 시작(BOOT)
+  estop_device_none: {
+    views: ["admin"],
+    init: () => estopAdmin({ active: null, source: "", stamp: null }),
+    start: () => {},
+    placeOrder: async (ctx, body) => normalOrder(ctx, body),
+    postCommand: async (ctx, command, body, key) => estopPost(ctx, command, body, key, true),
+    getCommand: async (ctx, requestId) => heldGet(ctx, requestId),
+  },
+  estop_device_boot: {
+    views: ["admin"],
+    init: () => estopAdmin({ active: true, source: "BOOT", stamp: { sec: 1795000100, nanosec: 0 } }),
     start: () => {},
     placeOrder: async (ctx, body) => normalOrder(ctx, body),
     postCommand: async (ctx, command, body, key) => estopPost(ctx, command, body, key, true),
