@@ -17,7 +17,10 @@ from pathlib import Path
 import bridge_math as bm
 
 CELL, MARGIN = 0.01, 0.15  # m, 배치 지도(arena_v7_a1)와 같은 칸과 여백
-GOAL_ERROR, AMCL_ERROR = 0.080, 0.030  # m, 판정 기준
+# ---- 판정 기준 (README.md "Nav2 확인의 판정 기준") ----
+TIME_LIMIT = 60.0  # s, 시뮬 시각과 실제 시각 모두
+GOAL_ERROR, AMCL_ERROR = 0.080, 0.030  # m
+FRESH = 0.5  # s
 
 
 def write_map(folder: Path) -> None:
@@ -38,6 +41,22 @@ def write_map(folder: Path) -> None:
         "negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.25\n")
 
 
+def checks(r: dict) -> dict[str, bool]:
+    """drive()의 값마다 합격인지. 값이 없으면 불합격이다."""
+    def within(name, limit):
+        return abs(r.get(name, math.inf)) <= limit
+
+    return {
+        "result": r["result"] == "STATUS_SUCCEEDED",
+        "time": within("sim_s", TIME_LIMIT) and within("wall_s", TIME_LIMIT),
+        "goal": within("goal_error_m", GOAL_ERROR),
+        "amcl": within("amcl_error_m", AMCL_ERROR),
+        "truth is fresh": within("truth_age_s", FRESH) and within("truth_silent_s", FRESH),
+        "tf is fresh": within("tf_age_s", FRESH),
+        "one bridge": r.get("publishers") == {"/clock": 1, "sim/truth": 1},
+    }
+
+
 def drive(a) -> dict:
     import rclpy
     from action_msgs.msg import GoalStatus
@@ -53,9 +72,10 @@ def drive(a) -> dict:
     cli = ["--ros-args", "-r", "/tf:=tf", "-r", "/tf_static:=tf_static"]
     rclpy.init(args=cli)
     node = Node("isaac_nav_check", namespace=a.ns, parameter_overrides=[Parameter("use_sim_time", value=True)])
-    truth = []
+    truth, heard = [], [0.0]  # 참 자세, 마지막으로 받은 실제 시각
 
     def on_truth(m):
+        heard[0] = time.monotonic()
         p, q = m.pose.pose.position, m.pose.pose.orientation
         truth.append((m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, p.x, p.y, bm.yaw_of(q.w, q.x, q.y, q.z)))
 
@@ -87,20 +107,27 @@ def drive(a) -> dict:
             spin_until(lambda: False, 2)
     if handle is None:
         return dict(result="goal not accepted")
-    t0, start, wall = truth[-1][0], truth[-1][1:], time.monotonic()
+    def now():
+        return node.get_clock().now().nanoseconds * 1e-9
+
+    t0, start, wall = now(), truth[-1][1:], time.monotonic()
     answer = handle.get_result_async()
-    if not spin_until(answer.done, a.limit):
+    if not spin_until(answer.done, TIME_LIMIT):
         spin_until(handle.cancel_goal_async().done, 5)
-    took, end_pose = truth[-1][0] - t0, truth[-1][1:]
+    t1, end_pose = now(), truth[-1][1:]
     status = {getattr(GoalStatus, k): k for k in dir(GoalStatus) if k.startswith("STATUS_")}
     out = dict(result=status[answer.result().status] if answer.done() else "timeout", goal=(x, y, yaw), start=start,
-               end=end_pose, sim_s=took, wall_s=time.monotonic() - wall,
+               end=end_pose, sim_s=t1 - t0, wall_s=time.monotonic() - wall,
+               truth_age_s=t1 - truth[-1][0], truth_silent_s=time.monotonic() - heard[0],
+               publishers={n: len(node.get_publishers_info_by_topic(node.resolve_topic_name(n)))
+                           for n in ("/clock", "sim/truth")},
                goal_error_m=math.hypot(end_pose[0] - x, end_pose[1] - y),
                goal_error_yaw_deg=math.degrees(bm.wrap(end_pose[2] - yaw)))
     if answer.done():
         out["error_code"], out["error_msg"] = answer.result().result.error_code, answer.result().result.error_msg
     try:
-        tr = buffer.lookup_transform("map", "base_footprint", Time()).transform
+        found = buffer.lookup_transform("map", "base_footprint", Time())
+        tr, out["tf_age_s"] = found.transform, t1 - Time.from_msg(found.header.stamp).nanoseconds * 1e-9
         out["amcl_error_m"] = math.hypot(tr.translation.x - end_pose[0], tr.translation.y - end_pose[1])
     except TransformException as e:
         out["tf_error"] = repr(e)
@@ -116,16 +143,13 @@ def main() -> int:
     p.add_argument("--ns", default="pode1")
     p.add_argument("--goal", default="1.20,0.35,0", help="x,y,yaw (m, rad)")
     p.add_argument("--wait", type=float, default=240.0, help="Nav2가 뜨기를 기다리는 시간(s)")
-    p.add_argument("--limit", type=float, default=60.0, help="주행 시간 상한(s)")
     a = p.parse_args()
     if a.write_map:
         write_map(a.write_map)
         return 0
     (a.out / "nav.json").unlink(missing_ok=True)  # 앞 판 결과가 남지 않게
     result = drive(a)
-    result["checks"] = {"result": result["result"] == "STATUS_SUCCEEDED",
-                        "goal": result.get("goal_error_m", math.inf) <= GOAL_ERROR,
-                        "amcl": result.get("amcl_error_m", math.inf) <= AMCL_ERROR}
+    result["checks"] = checks(result)
     result["verdict"] = "PASS" if all(result["checks"].values()) else "FAIL"
     (a.out / "nav.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     print(json.dumps(result, indent=1))

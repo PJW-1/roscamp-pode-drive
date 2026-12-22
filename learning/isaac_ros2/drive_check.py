@@ -36,7 +36,8 @@ TURN_TRUE_CMD, TURN_ODOM_TRUE, TURN_DRIFT = math.radians(5.0), math.radians(4.0)
 WALL_ERROR = 0.010  # m, 네 벽을 똑바로 보는 레이
 SCAN_MEDIAN, SCAN_P95 = 0.010, 0.030  # m, 레이 360개
 TF_LIDAR = 0.001  # m, tf로 이은 라이다 자리와 odom에서 계산한 자리
-MIN_HZ = {"clock": 80, "odom": 25, "tf": 25, "joint_states": 25, "scan": 9, "sim/truth": 25}  # 실제 시각 기준
+MIN_HZ = {"clock": 80, "odom": 25, "tf": 25, "joint_states": 25, "scan": 9, "sim/truth": 25}  # 주행 구간, 실제 시각 기준
+MAX_GAP = 0.25  # s, 주행 구간에서 어느 주제든 가장 긴 공백(scan은 하나까지 빠져도 됨)
 
 
 def planar(msg):
@@ -92,9 +93,9 @@ class DriveCheck:
         msg.linear.x, msg.angular.z = v, w
         self.pub.publish(msg)
 
-    def drive(self) -> list[dict]:
-        """명령을 순서대로 보낸다. 단계마다 첫 명령을 보낸 시뮬 시각을 적는다."""
-        done, start = [], self.t
+    def drive(self) -> tuple[list[dict], tuple[float, float]]:
+        """명령을 순서대로 보낸다. 단계마다 첫 명령을 보낸 시뮬 시각과, 구간 전체의 실제 시각(처음, 끝)을 돌려준다."""
+        done, start, wall = [], self.t, time.monotonic()
         for name, seconds, v, w in PHASES:
             begin, last = self.t, -math.inf
             while self.t < start + seconds:
@@ -106,7 +107,12 @@ class DriveCheck:
                     raise RuntimeError("clock stopped for 5 s")
             start += seconds
             done.append(dict(name=name, v=v, w=w, begin=begin, end=self.t))
-        return done
+        return done, (wall, time.monotonic())
+
+    def publishers(self) -> dict[str, int]:
+        """/clock과 sim/truth를 내는 쪽의 수. 앞 판의 브리지가 남아 있으면 둘이 된다."""
+        return {n: len(self.node.get_publishers_info_by_topic(self.node.resolve_topic_name(n)))
+                for n in ("/clock", "sim/truth")}
 
     def resting(self, name, end) -> tuple[float, float, float]:
         """정지 단계 끝 0.5 s의 평균 자세."""
@@ -116,7 +122,7 @@ class DriveCheck:
                 bm.wrap(ref + statistics.fmean(bm.wrap(p[2] - ref) for p in got)))
 
 
-def judge(check: DriveCheck, phases: list[dict]) -> dict:
+def judge(check: DriveCheck, phases: list[dict], window: tuple[float, float]) -> dict:
     ends = [phases[i]["end"] for i in (0, 2, 4)]
     truth, odom = ([check.resting(n, e) for e in ends] for n in ("sim/truth", "odom"))
     begin = {p["name"]: p["begin"] for p in phases}
@@ -143,9 +149,14 @@ def judge(check: DriveCheck, phases: list[dict]) -> dict:
     walls = scans["start"]["walls"]
     ok["scan start: four walls"] = all(abs(w["error"]) <= WALL_ERROR and w["hit"] == n for n, w in walls.items())
     # ---- 주제 주기와 TF ----
-    rates = {n: (len(a) - 1) / (a[-1] - a[0]) for n, a in check.arrivals.items() if n in MIN_HZ}
+    ok["scan frame"] = check.scan_info["frame"] == "rplidar_link"
+    rates, gaps = {}, {}
     for name, hz in MIN_HZ.items():
+        rates[name], gaps[name] = bm.window_rate(check.arrivals[name], *window)
         ok[f"rate {name}"] = rates[name] >= hz
+        ok[f"gap {name}"] = gaps[name] <= MAX_GAP
+    publishers = check.publishers()
+    ok["one bridge"] = all(n == 1 for n in publishers.values())
     chain = bm.tf_chain({c: tf.header.frame_id for c, tf in check.tfs.items()}, "rplidar_link", "odom")
     ok["tf chain"] = chain == ["odom", *(tf[0] for tf in bm.STATIC_TF), "rplidar_link"]
     gap = None
@@ -167,6 +178,7 @@ def judge(check: DriveCheck, phases: list[dict]) -> dict:
                          truth_drift_m=math.hypot(*turn_true[:2])),
     }
     return dict(verdict="PASS" if all(ok.values()) else "FAIL", checks=ok, table=table, phases=phases, rates_hz=rates,
+                longest_gap_s=gaps, publishers=publishers,
                 tf_chain=chain, tf_lidar_gap_m=gap, joints=check.joint_names, scan=check.scan_info, scans=scans)
 
 
@@ -186,10 +198,10 @@ def main() -> int:
             result = dict(verdict="FAIL", missing_topics=missing)
         else:
             try:
-                phases = check.drive()
+                phases, window = check.drive()
             finally:
                 check.send(0.0, 0.0)
-            result = judge(check, phases)
+            result = judge(check, phases, window)
     except Exception as e:  # 판정까지 못 간 까닭도 파일로 남긴다
         result = dict(verdict="FAIL", error=repr(e))
     scans = result.pop("scans", None)

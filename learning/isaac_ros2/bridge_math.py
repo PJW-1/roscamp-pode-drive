@@ -133,6 +133,13 @@ def wall_distances(ranges, base) -> dict[str, dict[str, float]]:
     return out
 
 
+def window_rate(arrivals, begin: float, end: float) -> tuple[float, float]:
+    """begin ~ end 사이에 받은 주기(Hz)와 가장 긴 공백(s). 구간 양 끝에서 비어 있던 시간도 공백이다."""
+    inside = [t for t in arrivals if begin <= t <= end]
+    edges = [begin, *inside, end]
+    return len(inside) / (end - begin), max(b - a for a, b in zip(edges, edges[1:], strict=False))
+
+
 def tf_chain(parents: dict[str, str], child: str, root: str) -> list[str]:
     """child에서 부모를 따라 root까지 간 길(root부터 적음). 끊기면 빈 목록."""
     path = [child]

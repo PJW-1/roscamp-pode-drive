@@ -9,6 +9,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bridge_math as bm  # noqa: E402
+import nav_check  # noqa: E402
 
 START = (0.40, 0.49, 0.0)
 
@@ -94,3 +95,40 @@ def test_tf_chain():
     parents["base_footprint"] = "odom"
     assert bm.tf_chain(parents, "rplidar_link", "odom") == ["odom", "base_footprint", "base_link", "rplidar_mount",
                                                             "rplidar_link"]
+
+
+def test_window_rate_counts_the_whole_window():
+    steady = [10 + 0.1 * i for i in range(101)]  # 10 ~ 20 s, 10 Hz
+    assert bm.window_rate(steady, 10.0, 20.0) == (pytest.approx(10.0, abs=0.11), pytest.approx(0.1))
+    assert bm.window_rate(steady[:50], 10.0, 20.0) == (pytest.approx(5.0), pytest.approx(5.1))  # 도중에 끊김
+    assert bm.window_rate(steady[:30] + steady[34:], 10.0, 20.0)[1] == pytest.approx(0.5)  # 가운데 공백
+    assert bm.window_rate(steady, 5.0, 20.0)[1] == pytest.approx(5.0)  # 늦게 시작
+    assert bm.window_rate([1.0, 2.0], 10.0, 20.0) == (0.0, 10.0)  # 구간 밖의 것은 세지 않는다
+
+
+GOOD_NAV = dict(result="STATUS_SUCCEEDED", sim_s=9.0, wall_s=9.0, goal_error_m=0.05, amcl_error_m=0.01,
+                truth_age_s=0.03, truth_silent_s=0.03, tf_age_s=0.03, publishers={"/clock": 1, "sim/truth": 1})
+
+
+def test_nav_verdict_passes_a_good_run():
+    assert all(nav_check.checks(GOOD_NAV).values())
+
+
+@pytest.mark.parametrize("bad, name", [
+    (dict(result="STATUS_ABORTED"), "result"),
+    (dict(wall_s=61.0), "time"),  # 시간이 넘어 취소를 기다리는 사이에 온 성공
+    (dict(sim_s=61.0), "time"),
+    (dict(goal_error_m=0.081), "goal"),
+    (dict(amcl_error_m=0.031), "amcl"),
+    (dict(truth_age_s=0.6), "truth is fresh"),
+    (dict(truth_silent_s=0.6), "truth is fresh"),  # /clock과 함께 끊기면 두 시각의 차이는 그대로다
+    (dict(tf_age_s=-0.6), "tf is fresh"),
+    (dict(publishers={"/clock": 2, "sim/truth": 1}), "one bridge"),
+])
+def test_nav_verdict_fails(bad, name):
+    checks = nav_check.checks(GOOD_NAV | bad)
+    assert [n for n, ok in checks.items() if not ok] == [name]
+
+
+def test_nav_verdict_fails_without_values():
+    assert not any(nav_check.checks(dict(result="Nav2 not ready")).values())

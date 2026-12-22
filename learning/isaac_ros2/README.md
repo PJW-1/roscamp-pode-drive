@@ -37,7 +37,7 @@ bash learning/gpu_run.sh "ros2 link check" /d/isaac/IsaacLab/.venv/Scripts/pytho
 ## 핑키 한 대 잇기 (2026-12-22)
 
 `robot_bridge.py`가 임시 경기장(안쪽 1.98 x 0.98 m, 벽 넷, 상자 둘)이나 `--arena`로 준 USD에 핑키 한 대를 놓고 아래 주제를 잇는다.
-이름 · 틀 · 주기는 Gazebo 경로(`sim/fleet_gz_sim`)와 같다. `--ns pode1`을 주면 `/pode1/odom`처럼 바뀌고 `/clock`만 그대로다.
+이름과 틀은 Gazebo 경로(`sim/fleet_gz_sim`)와 같다. 주기는 scan만 같고(10 Hz) odom · tf는 Gazebo 30 Hz, 여기 33.3 Hz다. `--ns pode1`을 주면 `/pode1/odom`처럼 바뀌고 `/clock`만 그대로다.
 
 | 주제 | 방향 | 형식 | 주기(시뮬 시각) | 내용 |
 |---|---|---|---|---|
@@ -68,8 +68,13 @@ bash learning/gpu_run.sh "ros2 link check" /d/isaac/IsaacLab/.venv/Scripts/pytho
 | 회전: 자리 옮김 | 10 mm 이하 | |
 | 시작 자리에서 네 벽을 똑바로 보는 레이 | 저마다 10 mm 이하 | |
 | 정지 자세 셋의 레이 360개(벽 · 상자, 참 자세로 계산) | 가운데값 10 mm, 95 %값 30 mm 이하 | 상자 모서리에서는 자세가 조금만 달라도 크게 다르다 |
-| 받은 주기(실제 시각) | clock 80, odom · tf · joint_states · truth 25, scan 9 Hz 이상 | |
+| 받은 주기(주행 18 s 전체, 실제 시각) | clock 80, odom · tf · joint_states · truth 25, scan 9 Hz 이상 | |
+| 같은 구간에서 가장 긴 공백 | 주제마다 0.25 s 이하 | scan은 하나까지만 빠져도 된다 |
+| scan의 틀 이름 | rplidar_link | |
+| `/clock` · `sim/truth`를 내는 쪽 | 저마다 하나 | 앞 판의 브리지가 남으면 값이 섞인다 |
 | TF | odom → base_footprint → base_link → rplidar_mount → rplidar_link가 이어지고, 이은 라이다 자리가 1 mm 안 | |
+
+주기를 구간 전체로 세는 것, 공백, scan 틀 이름, 내는 쪽의 수는 trial_1 뒤에 더한 항목이다(모두 조이는 쪽, trial_2부터 적용).
 
 ### 첫 판 trial_1 (12-22 14:25, 커밋 1e2fb0184): 합격
 
@@ -99,9 +104,12 @@ Nav2는 이미 빌드된 WSL `~/kd1214_ws/install`(12-14 시연 묶음)을 읽�
 
 | 무엇 | 기준 |
 |---|---|
-| Nav2 결과 | STATUS_SUCCEEDED, 60 s 안 |
+| Nav2 결과 | STATUS_SUCCEEDED |
+| 걸린 시간 | 시뮬 시각과 실제 시각 모두 60 s 이하 |
 | 끝난 자리의 참 자세와 목표 | 80 mm 이하 (Nav2 도착 허용 50 mm + AMCL 오차 몫 30 mm) |
 | 끝난 때 AMCL 자세와 참 자세 | 30 mm 이하 |
+| 끝난 때 참 자세와 TF가 살아 있음 | 두 값의 시각이 /clock에서 0.5 s 안, 참 자세를 받은 지 실제 시각 0.5 s 안 |
+| `/clock` · `sim/truth`를 내는 쪽 | 저마다 하나 |
 
 목표 방향은 기준에 넣지 않고 적기만 한다.
 

@@ -277,7 +277,8 @@ def run(a, app) -> dict:
 def main():
     a = args()
     ros_env(a.out, a.peer, a.domain)
-    for old in ("stop", "bridge.json", "truth.csv"):  # 앞 판 결과가 남지 않게
+    # stop은 지우지 않는다: WSL 쪽이 먼저 실패해 만들어 둔 것이면 바로 끝나야 GPU 잠금을 오래 쥐지 않는다
+    for old in ("bridge.json", "truth.csv"):  # 앞 판 결과가 남지 않게
         (a.out / old).unlink(missing_ok=True)
     from isaacsim import SimulationApp
 
