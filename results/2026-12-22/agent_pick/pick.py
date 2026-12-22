@@ -125,8 +125,8 @@ class Picker(base.Injector):
         if not self.teleport(r, *dest):
             self.log({"what": "teleport_failed", "robot": r})
             return False
-        dx, dy = case.get("believed") or (0.0, 0.0)
-        f["dest"] = (dest[0] + dx, dest[1] + dy, dest[2])  # reinit이 AMCL에 알리는 자리
+        dx, dy, dyaw = [*(case.get("believed") or (0.0, 0.0)), 0.0][:3]
+        f["dest"] = (dest[0] + dx, dest[1] + dy, dest[2] + math.radians(dyaw))  # reinit이 AMCL에 알리는 자리
         for _ in range(3):
             self.initialpose(r, *f["dest"])
             time.sleep(0.05)

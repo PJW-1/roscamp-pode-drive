@@ -1,5 +1,5 @@
 # 고르는 판의 고장 후보(README.md 2절). 자세는 앞 판 원본(참 자세)에서 읽은 막힌 자리다. pose = [x m, y m, 방향 도]
-# believed = 로봇이 믿는 자리(AMCL)가 참 자리에서 벗어난 만큼 [dx, dy]. 원본에서 그 차이가 막힘의 까닭이던 것만 넣는다
+# believed = 로봇이 믿는 자리(AMCL)가 참 자리에서 벗어난 만큼 [dx, dy] 또는 [dx, dy, 방향 도]. 원본에서 그 차이가 막힘의 까닭이던 것만 넣는다
 # anchor = 기준으로 삼은 판 상자와 자세를 정할 때의 그 x. 판마다 상자가 옮겨지므로 로봇 · 물체 · hand 점의 x를 상자와 함께 옮긴다
 # objects = 그때 둘레에 있던 물체. 판 상자(통로마다 하나)는 늘 있다. hand = 손으로 짠 행동(hand 칸에서 한 막힘에 차례로 쓴다)
 cases:
@@ -39,3 +39,15 @@ cases:
     source: "12-22 agentgz B1 · B1b · B2 · B3의 F7 앞 로봇: 바퀴가 풀린 뒤에도 룰이 나가는 길을 모두 막힘으로 표시해 64 ~ 287 s 섰다"
     freeze_s: 30.0
     hand: [[wait, {seconds: 15}], [wait, {seconds: 14}], [wait, {seconds: 13}]]
+  P7:
+    name: 출발 칸 막힘, 남쪽 벽 곁 동쪽 보기
+    source: "12-22 agentpick/r1a pode2(룰 칸): 참 (1.052, 0.060, -11.6), AMCL (1.054, 0.046, -9.7). 137.3 s NAV_ABORTED -> 141.7 s 격리. 곁의 사람을 치운 뒤에도 두 번 더 실패"
+    pose: [1.052, 0.062, -11.6]
+    believed: [0.002, -0.014, 1.9]
+    hand: [[back_up, {distance_m: 0.10}], [relocalize, {}], [back_up, {distance_m: 0.06}]]
+  P8:
+    name: 출발 칸 막힘, 남쪽 벽에 등을 댐
+    source: "12-22 agentpick_smoke/t2 pode2: 참 (1.368, 0.074, 90), AMCL (1.347, 0.047, 105). 231.3 s NAV_ABORTED -> 235.7 s 격리"
+    pose: [1.368, 0.080, 90]
+    believed: [-0.021, -0.027, 15]
+    hand: [[move_to, {x: 1.32, y: 0.15}], [relocalize, {}], [move_to, {x: 1.32, y: 0.17}]]

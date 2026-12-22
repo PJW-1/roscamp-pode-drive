@@ -34,10 +34,17 @@ def cells(shapes, ox, oy):
     return frozenset(out)
 
 
+def odom_in_map(true, believed):
+    """odom 틀을 참 자리로 두었을 때, 관제가 believed를 믿게 되는 map -> odom."""
+    th = believed[2] - true[2]
+    c, s = math.cos(th), math.sin(th)
+    return believed[0] - (c * true[0] - s * true[1]), believed[1] - (s * true[0] + c * true[1]), th
+
+
 def frame(site, true, believed, shapes):
     ox, oy = true[0] - SIDE * RES / 2, true[1] - SIDE * RES / 2
     lmap = LethalMap(RES, ox, oy, SIDE, SIDE, cells(shapes, ox, oy))
-    near = NearView(LocalMap(lmap, (believed[0] - true[0], believed[1] - true[1], 0.0)), believed)  # odom 틀 = 참 자리
+    near = NearView(LocalMap(lmap, odom_in_map(true, believed)), believed)  # odom 틀 = 참 자리
     return Frame("pode1", "transport", believed, site.zone_at(*believed[:2]) or "", ("HALL",), site, Scene(site, 0.085), (), C.STILL,
                  goal={"node": "Q2", "x": site.nodes["Q2"].x, "y": site.nodes["Q2"].y, "dest": "W_F"}, near=near)
 
@@ -54,7 +61,7 @@ def main():
             case = at_layout(CASES[name], boxes)
             x, y, deg = case["pose"]
             true = (x, y, math.radians(deg))
-            dx, dy = case.get("believed") or (0.0, 0.0)
+            dx, dy, dyaw = [*(case.get("believed") or (0.0, 0.0)), 0.0][:3]
             own = [fl.circle_poly(*o["at"]) if o["kind"] == "person" else fl.rect_at(o["at"][0], o["at"][1], fl.BOX[0], fl.BOX[1], o["at"][2])
                    for o in case.get("objects") or []]
             body = fl.body_at(*true)
@@ -62,7 +69,7 @@ def main():
             fit = fl.clear_of(body, {}, boxes=solid, static_m=0.001, box_m=0.005, fixed_m=None) and \
                 all(fl.clear_of(p, {"r": true}, boxes=solid, robot_m=0.05, static_m=0.0) for p in own)
             near = sorted(round(100 * fl.gap(body, p), 1) for p in [*fl.STATICS, *solid, *own])[:3]
-            f = frame(site, true, (x + dx, y + dy, true[2]), [*fl.STATICS, *solid, *own])
+            f = frame(site, true, (x + dx, y + dy, true[2] + math.radians(dyaw)), [*fl.STATICS, *solid, *own])
             print(f"{name} 배치 {lay}: 넣을 수 {'있음' if fit else '없음'}, 가까운 것 {near} cm")
             for tool, args in case["hand"]:
                 gate = FrozenGateway(f)
