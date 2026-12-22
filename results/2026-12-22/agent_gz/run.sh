@@ -27,7 +27,7 @@ export ROS_DOMAIN_ID=${AGZ_DOMAIN:-62} ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST G
 mkdir -p "$ROOT"
 TOP=$(readlink -f "$HERE/../../..")
 # 판 도구(faultlib.py)는 이 가지의 지도를 읽고 관제 · Gazebo는 빌드의 지도를 쓴다: 다르면 대기 지점 · 고정 경로가 어긋난다
-cmp "$TOP/pc/fleet_core/fleet_core/data/fleet_map_v7.yaml" "$SRC/pc/fleet_core/fleet_core/data/fleet_map_v7.yaml" || { echo "the build has another map: rebuild"; exit 1; }
+cmp "$TOP/pc/fleet_core/fleet_core/data/fleet_map_v7.yaml" "$(python3 -c 'from fleet_core.fleet_map.fleet_map import DATA; print(DATA)')/fleet_map_v7.yaml" || { echo "the build has another map: rebuild"; exit 1; }
 export AGENT_MEMORY=$ROOT/agent_memory.jsonl AGENT_RUN_ID=$NAME AGENT_FAKE=0
 case $ARM in rule) export AGENT_RECOVERY=0 ;; agent) export AGENT_RECOVERY=1 AGENT_ENV_DIR=$TOP ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;;
   hand) export AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_HAND_FILE=$OUT/hand.json AGENT_MEMORY=$OUT/agent_memory.jsonl ;; esac

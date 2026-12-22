@@ -23,8 +23,7 @@ from fleet_gz_sim.isolation import problems as isolation_problems
 REACH_M = 0.15  # 성공 결과의 위치 기준(R4)과 같다
 SIDE_MARKER = 1  # 측면 도킹 마커 ID(fleet_map markers.SIDE)
 PARK_MARKER = 2  # 주차 마커 ID(fleet_map markers.PARK)
-AT_DOCK_M = 0.05  # 도크 자리 이만큼 안에서 도크 방향으로 선 로봇은 옮기지 않는다
-SEEN_RAD = math.radians(30.0)  # 앞 자리에서 마커 방향과 이만큼 안으로 서야 측면 도킹을 시작한다(fleet_map ASIDE_MAX_RAD)
+SEEN_RAD = math.radians(30.0)  # 앞 자리에서 볼 방향(front.yaw)과 이만큼 안으로 서야 측면 도킹을 시작한다
 PARK_SPEED_MPS = 0.05  # 주차 도킹 직진 상한
 PARK_MIN_MPS = 0.01
 PARK_TURN_RADPS = 0.6  # 주차 도킹 회전 상한
@@ -65,13 +64,14 @@ def side_front(site, dock_id: str):
 
 
 def at_dock(site, front, pose) -> bool:
-    """도크 앞 자리를 끈 관제가 도크 자리까지 몰고 왔는가. 방향은 W_F에서 벽 쪽으로 치우쳐 선 로봇과 가르려고 본다."""
-    return (math.dist(pose[:2], site.node_pose(front.dock)) <= AT_DOCK_M
+    """도크 앞 자리를 끈 관제가 도크 자리까지 몰고 왔는가: 앞 자리보다 도크에 가깝고 도크 방향으로 섰다."""
+    away = math.dist(pose[:2], site.node_pose(front.dock))
+    return (away <= REACH_M and away < math.dist(pose[:2], site.node_pose(front.node))
             and abs(math.remainder(pose[2] - site.nodes[front.dock].yaw, math.tau)) <= math.pi / 4)
 
 
 def side_plan(site, front, pose) -> ParkPlan | None:
-    """측면 도킹의 자리들. 로봇이 앞 자리에서 REACH_M 넘게 떨어졌거나 마커 쪽을 보지 않으면 None."""
+    """측면 도킹의 자리들. 로봇이 앞 자리에서 REACH_M 넘게 떨어졌거나 앞 자리에서 볼 방향으로 서지 않았으면 None."""
     fx, fy = site.node_pose(front.node)
     if math.dist(pose[:2], (fx, fy)) > REACH_M or abs(math.remainder(pose[2] - front.yaw, math.tau)) > SEEN_RAD:
         return None

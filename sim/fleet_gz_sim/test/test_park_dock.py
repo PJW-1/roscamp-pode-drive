@@ -192,6 +192,8 @@ def test_a_robot_at_the_dock_or_not_at_the_front_spot_is_not_driven():
     site = load_site("v7")
     front = side_front(site, "OUTBOUND")
     assert at_dock(site, front, (0.24, 0.887, math.pi))  # 도크 자리까지 몰고 왔다(dock_front 끔)
+    assert at_dock(site, front, (0.28, 0.90, math.pi))  # 6 cm 어긋나도 0.15 m 안이면 전처럼 움직이지 않고 잰다
+    assert not at_dock(site, front, (0.30, 0.78, math.pi))  # 앞 자리에 선 로봇이 이미 돌아 있어도 도크에 온 것이 아니다
     assert side_plan(site, front, (0.60, 0.60, front.yaw)) is None
     assert side_plan(site, front, (0.30, 0.78, front.yaw + math.radians(40))) is None
     assert side_front(site, "P-1") is None  # 주차 칸은 park_plan이 맡는다
