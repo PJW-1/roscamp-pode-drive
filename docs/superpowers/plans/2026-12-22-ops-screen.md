@@ -115,7 +115,7 @@ Expected: 모두 통과(ROS source 없이 import되는지도 이것으로 확인
 **Interfaces:**
 - Produces: `bridge_docker.sh real up [-d] [--confirmed-real]`(두 인자 순서 무관, 각각 한 번). 전역 `BD_CONFIRMED_REAL`(0 · 1). Task 5 `OpsProbe.run_action`이 `[… "real", "up", "-d", "--confirmed-real"]`로 부름.
 
-- [ ] **Step 1: 실패하는 셸 시험 추가** — `pa` 출력 꼴에 `BD_CONFIRMED_REAL`을 여섯째 칸으로 더하고, 기존 기대값에 `|0`을 붙임.
+- [x] **Step 1: 실패하는 셸 시험 추가**(12-22: 이 목록에 더해 `real tool … --confirmed-real`은 도구 인자, `--confirmed-real=1` 거절, `bd_main real up -d --confirmed-real` 터미널 없이 compose 부름 · 바깥 `BD_CONFIRMED_REAL=1`로는 안 됨) — `pa` 출력 꼴에 `BD_CONFIRMED_REAL`을 여섯째 칸으로 더하고, 기존 기대값에 `|0`을 붙임.
 
 ```bash
   t_eq "인자 real up --confirmed-real" "real|up|0|0||1" "$(bd_call eval "$pa" real up --confirmed-real)"
@@ -134,11 +134,11 @@ Expected: 모두 통과(ROS source 없이 import되는지도 이것으로 확인
 
 마지막 시험의 뜻: `bd_parse_args`가 `BD_CONFIRMED_REAL`을 늘 0으로 먼저 정하므로, 바깥 환경에 같은 이름이 있어도 인자 없이는 건너뛰지 않음.
 
-- [ ] **Step 2: 실패 확인** — Run: `bash docker/bridge/test_bridge_docker.sh` Expected: 새 줄들 FAIL
-- [ ] **Step 3: 구현** — `bd_parse_args` 맨 앞에서 `BD_CONFIRMED_REAL=0`. `up`은 남은 인자를 돌며 `-d` · `--confirmed-real`를 각각 한 번만 받고, `--confirmed-real`은 `BD_NET`이 `real`일 때만 받음. 그 밖은 쓰는 법 오류. `bd_confirm_real` 맨 앞: `BD_CONFIRMED_REAL`이 1이면 경고 첫 줄(`실물 망(도메인 …, 서버 …)에 붙습니다.`)과 `(--confirmed-real 인자로 확인함)`을 표준 오류에 찍고 0. 그 밖은 지금 그대로. `BD_USAGE`와 머리 주석에 `<local|real> up [-d]` 다음 `real up [-d] [--confirmed-real]`을 적고, 기존 시험 `t_has "쓰는 법" …`의 기대 글도 같이 고침.
-- [ ] **Step 4: 통과 확인** — Run: `bash docker/bridge/test_bridge_docker.sh` Expected: 실패 0
-- [ ] **Step 5: README** — `docker/bridge/README.md` real 절에 한 단락: 운영 화면이 확인 창을 거쳐 이 인자를 붙임, 사람이 직접 쓰면 질문을 건너뛰므로 실물 망에 붙는 것을 알고 쓸 것, 환경 변수로는 건너뛸 수 없음.
-- [ ] **Step 5b: 결정 기록** — 위 Files의 Q-30 · 브리지 설계 두 곳에 한 줄씩.
+- [x] **Step 2: 실패 확인**(12-22: 실패 16) — Run: `bash docker/bridge/test_bridge_docker.sh` Expected: 새 줄들 FAIL
+- [x] **Step 3: 구현**(12-22: `bd_parse_up_opts` 도우미) — `bd_parse_args` 맨 앞에서 `BD_CONFIRMED_REAL=0`. `up`은 남은 인자를 돌며 `-d` · `--confirmed-real`를 각각 한 번만 받고, `--confirmed-real`은 `BD_NET`이 `real`일 때만 받음. 그 밖은 쓰는 법 오류. `bd_confirm_real` 맨 앞: `BD_CONFIRMED_REAL`이 1이면 경고 첫 줄(`실물 망(도메인 …, 서버 …)에 붙습니다.`)과 `(--confirmed-real 인자로 확인함)`을 표준 오류에 찍고 0. 그 밖은 지금 그대로. `BD_USAGE`와 머리 주석에 `<local|real> up [-d]` 다음 `real up [-d] [--confirmed-real]`을 적고, 기존 시험 `t_has "쓰는 법" …`의 기대 글도 같이 고침.
+- [x] **Step 4: 통과 확인**(12-22: 통과 491 · 실패 0) — Run: `bash docker/bridge/test_bridge_docker.sh` Expected: 실패 0
+- [x] **Step 5: README** — `docker/bridge/README.md` real 절에 한 단락: 운영 화면이 확인 창을 거쳐 이 인자를 붙임, 사람이 직접 쓰면 질문을 건너뛰므로 실물 망에 붙는 것을 알고 쓸 것, 환경 변수로는 건너뛸 수 없음.
+- [x] **Step 5b: 결정 기록**(브리지 설계 v0.4, 설계 검토 사항 v1.28) — 위 Files의 Q-30 · 브리지 설계 두 곳에 한 줄씩.
 - [ ] **Step 6: 커밋** — `git commit -m "feat(bridge-docker): real up --confirmed-real (운영 화면 확인 창용, 사용자 12-22)"`
 
 ### Task 4: `ops_core.py` — 상태 자료형과 판단
@@ -273,6 +273,7 @@ def test_ds_uses_env_override(): env FLEET_DS=10.0.0.5:11811 → tcp_ok 가 그 
 def test_run_db_stop_uses_stop_not_down(): 불린 명령 == ["docker","compose","-f",f"{repo}/design/db/compose.yaml","stop"]
 def test_run_bridge_start_stdin_devnull(): 실행기에 넘어간 kwargs/환경에 IPONIC_DB_DSN 그대로, 명령 [f"{repo}/tools/run/bridge_docker.sh","local","up","-d"]
 def test_run_bridge_real_adds_flag(): Action("bridge","start","real",True) → 명령 [f"{repo}/tools/run/bridge_docker.sh","real","up","-d","--confirmed-real"]
+def test_real_warning_matches_script_defaults(): env에 FLEET_DS · FLEET_DOMAIN_ID 없음 → 확인 창 글에 "도메인 6"과 `default_server(repo)` 주소가 들어감(스크립트 알림 줄과 같은 기본값). env FLEET_DS=10.0.0.5:11811 FLEET_DOMAIN_ID=43 → 그 두 값
 def test_run_bridge_real_unconfirmed_refused(): Action("bridge","start","real",False) → (False, "실물 망 확인이 없어 켜지 않습니다"), 명령 안 불림
 def test_run_bridge_local_never_flag(): Action("bridge","start","local",True) → 명령에 "--confirmed-real" 없음
 def test_no_down_v_anywhere(): assert "-v" not in 모든 기록된 docker compose 명령   # 설계 2장

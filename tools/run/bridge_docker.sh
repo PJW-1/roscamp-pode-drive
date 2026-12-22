@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 서비스 브리지를 컨테이너로 띄우는 호스트 명령 하나.
 #   bridge_docker.sh <local|real> up [-d]           빌드 → 띄움 (앞에서 Ctrl+C로 끔, -d는 뒤에서)
+#   bridge_docker.sh real up [-d] [--confirmed-real] 실물 망 질문을 건너뜀(운영 화면 확인 창용, 사용자 12-22)
 #   bridge_docker.sh [local|real] down              끔 (접속 폴더도 지움)
 #   bridge_docker.sh [local|real] logs [-f]
 #   bridge_docker.sh <local|real> tool <이름> [인자…] 정해진 시험 도구 (docker/bridge/entrypoint.sh)
@@ -20,7 +21,7 @@ BD_PROJECT=iponic-bridge
 BD_CONTAINER=iponic-bridge-bridge-1
 BD_MOUNT_FMT='{{range .Mounts}}{{if eq .Destination "/run/pg"}}{{.Source}}{{end}}{{end}}'
 BD_INFO_FMT='{{.OperatingSystem}} | {{json .SecurityOptions}}'
-BD_USAGE='쓰는 법: bridge_docker.sh <local|real> up [-d] | [local|real] down | [local|real] logs [-f] | <local|real> tool <이름> [인자…]'
+BD_USAGE='쓰는 법: bridge_docker.sh <local|real> up [-d] | real up [-d] [--confirmed-real] | [local|real] down | [local|real] logs [-f] | <local|real> tool <이름> [인자…]'
 # 이미지에 들어가는 입력(계획 P-10). 여기가 바뀌었으면 커밋 표시에 +dirty
 BD_IMAGE_PATHS=(interfaces/fleet_interfaces pc/fleet_core pc/service_bridge pc/requirements.txt
   tools/net/net_ds.sh design/db/order_db.sql design/db/order_db_extra.sql
@@ -44,16 +45,17 @@ bd_root() {
   printf '%s\n' "${self%/*}"
 }
 
-# 인자 → 전역 BD_NET · BD_CMD · BD_DETACH · BD_FOLLOW · BD_ARGS. 틀리면 쓰는 법을 보이고 1
+# 인자 → 전역 BD_NET · BD_CMD · BD_DETACH · BD_FOLLOW · BD_ARGS · BD_CONFIRMED_REAL. 틀리면 쓰는 법을 보이고 1
+# BD_CONFIRMED_REAL은 늘 여기서 0으로 시작한다: 셸에 남은 같은 이름의 값으로는 실물 망 질문을 건너뛰지 못함
 bd_parse_args() {
-  BD_NET= BD_CMD= BD_DETACH=0 BD_FOLLOW=0 BD_ARGS=()
+  BD_NET= BD_CMD= BD_DETACH=0 BD_FOLLOW=0 BD_ARGS=() BD_CONFIRMED_REAL=0
   case ${1:-} in local|real) BD_NET=$1; shift ;; esac
   BD_CMD=${1:-}
   [ "$#" -gt 0 ] && shift
   case $BD_CMD in
     up)
-      if [ -n "$BD_NET" ] && [ "$#" -eq 0 ]; then return 0; fi
-      if [ -n "$BD_NET" ] && [ "$#" -eq 1 ] && [ "$1" = -d ]; then BD_DETACH=1; return 0; fi ;;
+      if [ -n "$BD_NET" ] && bd_parse_up_opts "$@"; then return 0; fi
+      BD_DETACH=0 BD_CONFIRMED_REAL=0 ;;
     down)
       [ "$#" -eq 0 ] && return 0 ;;
     logs)
@@ -291,9 +293,29 @@ bd_check_port_free() {
 
 bd_is_tty() { [ -t 0 ]; }
 
-# real up 전에 한 번 묻는다 (사용자 결정 12-17). y · Y만 진행
+# up 뒤 선택: -d, (real만) --confirmed-real. 순서 무관, 각각 한 번. 틀리면 1(쓰는 법은 부른 쪽이 보임)
+bd_parse_up_opts() {
+  local a
+  for a in "$@"; do
+    case $a in
+      -d) [ "$BD_DETACH" = 0 ] || return 1; BD_DETACH=1 ;;
+      --confirmed-real) [ "$BD_NET" = real ] && [ "$BD_CONFIRMED_REAL" = 0 ] || return 1; BD_CONFIRMED_REAL=1 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 0
+}
+
+# real up 전에 한 번 묻는다 (사용자 결정 12-17). y · Y만 진행.
+# --confirmed-real(BD_CONFIRMED_REAL=1, bd_parse_args만 정함)이면 이미 운영 화면 확인 창 등에서
+# 확인한 것으로 보고 묻지 않되 알림 줄은 남긴다(사용자 12-22)
 bd_confirm_real() {
   local ans
+  if [ "${BD_CONFIRMED_REAL:-0}" = 1 ]; then
+    printf '실물 망(도메인 %s, 서버 %s)에 붙습니다.\n' "${FLEET_DOMAIN_ID:-6}" "${FLEET_DS:-net_ds.sh 기본 192.168.0.252}" >&2
+    printf '%s\n' '(--confirmed-real 인자로 확인함)' >&2
+    return 0
+  fi
   if ! bd_is_tty; then
     bd_err "실물 망(real)에 붙을지는 터미널에서만 물을 수 있어 켜지 않습니다"
     return 1

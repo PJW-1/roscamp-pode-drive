@@ -551,15 +551,15 @@ sec_bridge_docker() {
   bd_reset
 
   # ---- bd_parse_args ----
-  local pa='pa() { bd_parse_args "$@" && printf "%s|%s|%s|%s|%s\n" "$BD_NET" "$BD_CMD" "$BD_DETACH" "$BD_FOLLOW" "${BD_ARGS[*]}"; }; pa'
-  t_eq "인자 local up"    "local|up|0|0|"  "$(bd_call eval "$pa" local up)"
-  t_eq "인자 local up -d" "local|up|1|0|"  "$(bd_call eval "$pa" local up -d)"
-  t_eq "인자 down"        "|down|0|0|"     "$(bd_call eval "$pa" down)"
-  t_eq "인자 real down"   "real|down|0|0|" "$(bd_call eval "$pa" real down)"
-  t_eq "인자 logs -f"     "|logs|0|1|"     "$(bd_call eval "$pa" logs -f)"
-  t_eq "인자 local tool order --account 1" "local|tool|0|0|order --account 1" "$(bd_call eval "$pa" local tool order --account 1)"
+  local pa='pa() { bd_parse_args "$@" && printf "%s|%s|%s|%s|%s|%s\n" "$BD_NET" "$BD_CMD" "$BD_DETACH" "$BD_FOLLOW" "${BD_ARGS[*]}" "$BD_CONFIRMED_REAL"; }; pa'
+  t_eq "인자 local up"    "local|up|0|0||0"  "$(bd_call eval "$pa" local up)"
+  t_eq "인자 local up -d" "local|up|1|0||0"  "$(bd_call eval "$pa" local up -d)"
+  t_eq "인자 down"        "|down|0|0||0"     "$(bd_call eval "$pa" down)"
+  t_eq "인자 real down"   "real|down|0|0||0" "$(bd_call eval "$pa" real down)"
+  t_eq "인자 logs -f"     "|logs|0|1||0"     "$(bd_call eval "$pa" logs -f)"
+  t_eq "인자 local tool order --account 1" "local|tool|0|0|order --account 1|0" "$(bd_call eval "$pa" local tool order --account 1)"
   t_rc "인자 up 거절"           1 bd_call bd_parse_args up
-  t_has "쓰는 법" "bridge_docker.sh: 쓰는 법: bridge_docker.sh <local|real> up [-d] | [local|real] down | [local|real] logs [-f] | <local|real> tool <이름> [인자…]" "$(cat "$T/last.out")"
+  t_has "쓰는 법" "bridge_docker.sh: 쓰는 법: bridge_docker.sh <local|real> up [-d] | real up [-d] [--confirmed-real] | [local|real] down | [local|real] logs [-f] | <local|real> tool <이름> [인자…]" "$(cat "$T/last.out")"
   t_rc "인자 tool order 거절"   1 bd_call bd_parse_args tool order
   t_rc "인자 local tool 거절"   1 bd_call bd_parse_args local tool
   t_rc "인자 foo 거절"          1 bd_call bd_parse_args foo
@@ -567,6 +567,17 @@ sec_bridge_docker() {
   t_rc "인자 없음 거절"         1 bd_call bd_parse_args
   t_rc "인자 lan up 거절"       1 bd_call bd_parse_args lan up
   t_rc "인자 down 뒤 군더더기 거절" 1 bd_call bd_parse_args down now
+  # --confirmed-real (운영 화면 확인 창용, 사용자 12-22): real up에서만, -d와 순서 무관, 각각 한 번
+  t_eq "인자 real up --confirmed-real"    "real|up|0|0||1" "$(bd_call eval "$pa" real up --confirmed-real)"
+  t_eq "인자 real up -d --confirmed-real" "real|up|1|0||1" "$(bd_call eval "$pa" real up -d --confirmed-real)"
+  t_eq "인자 real up --confirmed-real -d" "real|up|1|0||1" "$(bd_call eval "$pa" real up --confirmed-real -d)"
+  t_eq "인자 real up: 바깥 BD_CONFIRMED_REAL 무시" "real|up|0|0||0" "$(BD_CONFIRMED_REAL=1 bd_call eval "$pa" real up)"
+  t_rc "인자 local up --confirmed-real 거절"      1 bd_call bd_parse_args local up --confirmed-real
+  t_rc "인자 real down --confirmed-real 거절"     1 bd_call bd_parse_args real down --confirmed-real
+  t_rc "인자 real tool --confirmed-real은 도구 인자" 0 bd_call bd_parse_args real tool check_db --confirmed-real
+  t_rc "인자 real up --confirmed-real 두 번 거절" 1 bd_call bd_parse_args real up --confirmed-real --confirmed-real
+  t_rc "인자 real up -d -d 거절"                  1 bd_call bd_parse_args real up -d -d
+  t_rc "인자 real up --confirmed-real=1 거절"     1 bd_call bd_parse_args real up --confirmed-real=1
 
   # ---- bd_dsn_service ----
   t_eq "service 이름" ifp_test "$(bd_call bd_dsn_service service=ifp_test)"
@@ -718,6 +729,14 @@ sec_bridge_docker() {
   t_eq "real 질문 둘째 줄" "학원 망에서 켜면 진짜 브리지와 같은 이름의 서비스가 하나 더 생겨 주문 보고가 이 PC의 DB로 갈 수 있습니다. 계속할까요? [y/N]" "${line% }"
   out=$(FLEET_DS=10.0.0.5:11811 FLEET_DOMAIN_ID=43 bd_call eval "${TTY}bd_confirm_real" 2>&1 <<< y)
   t_eq "real 질문 첫 줄(FLEET_*)" "실물 망(도메인 43, 서버 10.0.0.5:11811)에 붙습니다." "$(sed -n 1p <<< "$out")"
+  # --confirmed-real: 질문을 건너뛰되 알림 줄은 남김. 터미널이 아니어도 됨
+  t_rc "real 확인: 인자 있음 + 터미널 아님 → 0" 0 bd_call eval 'bd_parse_args real up --confirmed-real && bd_confirm_real' < /dev/null
+  out=$(bd_call eval 'bd_parse_args real up --confirmed-real && bd_confirm_real' 2>&1 < /dev/null)
+  t_eq "real 확인: 인자 있음 첫 줄" "실물 망(도메인 6, 서버 net_ds.sh 기본 192.168.0.252)에 붙습니다." "$(sed -n 1p <<< "$out")"
+  t_eq "real 확인: 인자 있음 둘째 줄" "(--confirmed-real 인자로 확인함)" "$(sed -n 2p <<< "$out")"
+  t_lacks "real 확인: 인자 있음이면 묻지 않음" "[y/N]" "$out"
+  t_rc "real 확인: 환경 변수로는 건너뛰지 않음" 1 env BD_CONFIRMED_REAL=1 IPONIC_REAL_CONFIRMED=1 \
+       bd_call eval 'bd_parse_args real up && bd_confirm_real' < /dev/null
 
   # ---- bd_confirm_setup_db (이번 호출의 복사본에서 읽음) ----
   # bd_csd 답 tty|notty [복사본을 만든 뒤 할 일]
@@ -839,6 +858,12 @@ $PS_L" "$(d_log)"
   t_rc "main real up: IPONIC_FLEET_DS" 0 grep -qx "IPONIC_FLEET_DS=10.0.0.5:11811" "$T/docker.env"
   t_rc "main real up: IPONIC_FLEET_DOMAIN_ID" 0 grep -qx "IPONIC_FLEET_DOMAIN_ID=6" "$T/docker.env"
   t_rc "main real up: IPONIC_NET" 0 grep -qx "IPONIC_NET=real" "$T/docker.env"
+  bd_reset
+  t_rc "main real up -d --confirmed-real, 터미널 아님 → 0" 0 "${M[@]}" bd_call bd_main real up -d --confirmed-real < /dev/null
+  t_has "main real up -d --confirmed-real: compose up" "ARGS: $CF up --build" "$(d_log)"
+  bd_reset
+  t_rc "main real up -d, 바깥 BD_CONFIRMED_REAL=1 · 터미널 아님 → 1" 1 "${M[@]}" BD_CONFIRMED_REAL=1 bd_call bd_main real up -d < /dev/null
+  t_lacks "main real up -d, 바깥 값: compose 없음" "$CF" "$(d_log)"
 
   # down · logs (DSN 없이)
   bd_reset; d=$(new_pg_dir)
