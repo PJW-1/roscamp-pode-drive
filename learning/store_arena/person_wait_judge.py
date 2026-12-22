@@ -23,6 +23,7 @@ import numpy as np
 
 CTRL = "r0vp"
 CANDS = ("r3a", "r3b")
+LESS_FIRST = ("r3a", "r3b", "r3b600", "r3b900")  # smaller change / less training first: the choice when rates are equal
 SEEDS = dsj.SEEDS
 CELLS = dsj.CELLS
 LIMIT = 0.36  # x_cross person collision rate, both seeds below it
@@ -58,7 +59,7 @@ def row(data: dict, cand: str, k: int, metric: str, cell: str) -> dict:
 # ---- R3 ----
 def choose(candidates: dict) -> dict | None:
     """The passing candidate and seed to export (section 5): the lower mean x_cross person collision rate; means
-    closer than the larger seed spread count as equal, then the first name (the smaller change). Seed: the lower rate."""
+    closer than the larger seed spread count as equal, then the first in LESS_FIRST, whatever the order of the arguments. Seed: the lower rate."""
     rates = {n: c["person_collision_xcross"] for n, c in candidates.items() if c["pass"]}
     if not rates:
         return None
@@ -66,7 +67,7 @@ def choose(candidates: dict) -> dict | None:
     best = min(mean, key=mean.get)
     if len(rates) == 2:
         spread = max(abs(r[SEEDS[0]] - r[SEEDS[1]]) for r in rates.values())
-        first, second = mean
+        first, second = sorted(mean, key=lambda n: (LESS_FIRST.index(n) if n in LESS_FIRST else len(LESS_FIRST), n))
         if abs(mean[first] - mean[second]) < spread:
             best = first
     return {"candidate": best, "seed": min(rates[best], key=rates[best].get)}
@@ -90,6 +91,9 @@ def judge_r3(root: str, ctrl_root: str, cands=CANDS) -> dict:
     for cand in cands:
         runs = [f"{cand}_s{k}" for k in SEEDS]
         gone = missing(root, runs)
+        if not cand.startswith("rule"):  # rule candidates run an earlier checkpoint: no training of their own
+            train = [os.path.join(root, f"t_{r}") for r in runs]
+            gone += [d for d in train if not os.path.isfile(os.path.join(d, ".done"))]
         if gone:
             out["complete"] = False
             out["missing"] += gone

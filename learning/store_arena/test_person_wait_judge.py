@@ -33,6 +33,9 @@ def r3_roots(tmp_path, person, success=None, cands=W.CANDS):
                 pp = person.get((run, k), 0.39) if c == "xcross" else 0.0
                 ps = success.get((run, k, c), 0.5 if c == "xcross" else 0.7)
                 write(ctrl if run == W.CTRL else new, f"{run}_s{k}", c, pp, ps, 10 * i + k)
+            if run != W.CTRL and not run.startswith("rule"):
+                os.makedirs(os.path.join(new, f"t_{run}_s{k}"))
+                open(os.path.join(new, f"t_{run}_s{k}", ".done"), "w").close()
     return new, ctrl
 
 
@@ -118,7 +121,15 @@ def test_other_candidates_by_name_and_a_tie_goes_to_the_first(tmp_path):
     new, ctrl = r3_roots(tmp_path, person, cands=names)
     res = W.judge_r3(new, ctrl, names)
     assert list(res["candidates"]) == list(names) and all(c["pass"] for c in res["candidates"].values())
-    assert W.choose({n: {"pass": True, "person_collision_xcross": {1: 0.20, 2: 0.30}} for n in names[::-1]})["candidate"] == "r3b900"
+    assert W.choose({n: {"pass": True, "person_collision_xcross": {1: 0.20, 2: 0.30}} for n in names[::-1]})["candidate"] == "r3b600"
+
+
+def test_a_candidate_without_finished_training_is_not_judged(tmp_path):
+    new, ctrl = r3_roots(tmp_path, {}, cands=("r3b600", "ruleT"))
+    os.remove(os.path.join(new, "t_r3b600_s2", ".done"))
+    res = W.judge_r3(new, ctrl, ("r3b600", "ruleT"))
+    assert not res["complete"] and list(res["candidates"]) == ["ruleT"]  # a rule has no training of its own
+    assert res["missing"] == [os.path.join(new, "t_r3b600_s2")]
 
 
 def test_time_taken_compares_the_scenes_both_finish(tmp_path):

@@ -96,7 +96,7 @@ evals() {  # run name: the three evaluations of its last model
   for cell in xcross demo1 aisle; do
     eval "cargs=\$CELL_$cell"
     # shellcheck disable=SC2086
-    play "e_$1_$cell" "$(last_model "$R/t_$1")" $cargs $SEES || rc=1
+    play "e_$1_$cell" "${2:-$(last_model "$R/t_$1")}" $cargs $SEES || rc=1
   done
   return $rc
 }
@@ -131,14 +131,17 @@ case "$STAGE" in
     [ $# -gt 0 ] || { echo "more needs run names"; exit 2; }
     for run in "$@"; do
       case "$run" in
-        r3b600_s[12]) from=r3b_${run##*_} ;;
-        r3b900_s[12]) from=r3b600_${run##*_} ;;
+        r3b600_s[12]) from=r3b_${run##*_} it=2343 ;;
+        r3b900_s[12]) from=r3b600_${run##*_} it=2642 ;;
         *) echo "unknown run $run"; exit 2 ;;
       esac
-      [ -f "$R/t_$from/.done" ] || { echo "t_$run needs the finished t_$from"; exit 2; }
+      # the final model by name: an intermediate one would give fewer iterations than the name says
+      ck=$R/t_$from/model_$it.pt new=$R/t_$run/model_$((it + 299)).pt
+      [ -f "$R/t_$from/.done" ] && [ -f "$ck" ] || { echo "t_$run needs the finished t_$from with $ck"; exit 2; }
       # shellcheck disable=SC2086,SC2046
-      step "t_$run" "model_*.pt" "$PY" "$S/train.py" --out "$R/t_$run" --viz none --num_envs 4096 --max_iterations 300 \
-        --seed "${run##*_s}" --resume "$(last_model "$R/t_$from")" --symmetry aug $BASE $(cand_sets r3b) || exit 1
-      evals "$run" || exit 1
+      step "t_$run" "model_$((it + 299)).pt" "$PY" "$S/train.py" --out "$R/t_$run" --viz none --num_envs 4096 --max_iterations 300 \
+        --seed "${run##*_s}" --resume "$ck" --symmetry aug $BASE $(cand_sets r3b) || exit 1
+      [ -f "$new" ] || { echo "$new is missing"; exit 1; }
+      evals "$run" "$new" || exit 1
     done ;;
 esac
