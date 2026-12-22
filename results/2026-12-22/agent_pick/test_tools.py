@@ -135,13 +135,22 @@ def test_a_touch_while_the_agent_holds_the_robot_counts_outside_the_fault_too():
     assert new == [] and [k for k, _ in before] == ["box"]
 
 
-@pytest.mark.parametrize("notes, faults, said", [([], [], []), ([{"what": "teleport_failed"}], [], []), ([{"what": "partial"}], [], ["partial"]),
-                                                 ([], [{"id": "P1-1", "outcome": "cut"}], []),
-                                                 ([], [{"id": "P1-1", "outcome": "cut", "cut_after_injection": True}], ["P1-1 cut after it was put in"])])
-def test_a_run_whose_faults_went_wrong_is_void(tmp_path, notes, faults, said):
-    pick = {"bad": [], "notes": notes, "faults": faults, "short": [], "run_contacts": {}, "run_held": {}, "run_held_before": {}, "decisions": {}, "usage": {}}
+@pytest.mark.parametrize("gap, notes, faults, said", [(0.036, [], [], []), (0.5, [], [], ["truth gap 0.5 s"]),
+                                                 (0.036, [{"what": "teleport_failed"}, {"what": "put_aside_failed"}], [], []), (0.036, [{"what": "partial"}], [], ["partial"]),
+                                                 (0.036, [], [{"id": "P1-1", "outcome": "cut"}], []),
+                                                 (0.036, [], [{"id": "P1-1", "outcome": "fail", "recheck": "solved 9.1", "recheck_differs": True}], ["P1-1 solved 9.1 on the record, not fail"]),
+                                                 (0.036, [], [{"id": "P1-1", "outcome": "cut", "cut_after_injection": True}], ["P1-1 cut after it was put in"])])
+def test_a_run_whose_faults_went_wrong_is_void(tmp_path, gap, notes, faults, said):
+    pick = {"bad": [], "notes": notes, "faults": faults, "short": [], "run_contacts": {}, "run_held": {}, "run_held_before": {}, "decisions": {}, "usage": {}, "truth_gap_s": gap}
     (tmp_path / "pick.json").write_text(json.dumps(pick))
     (tmp_path / "verdict.json").write_text(json.dumps({"valid": True, "why": []}))
     (tmp_path / "meta.txt").write_text("RA1 kind A layout 1 arm rule gui false built b script s pick p cmp P1+P4 start x\n")
     got = compare.load(tmp_path)
     assert got["bad"] == said and got["plan"] == "P1+P4" and got["same"] == ("b", "s", "p")
+
+
+def test_events_come_from_the_fleet_record_not_the_lossy_subscription(tmp_path):
+    (tmp_path / "fleet_events.csv").write_text("t,level,source,code,detail\n9.0,INFO,central,ORDER_SHIPPED,R-1\n")  # 관제 사건은 하나도 못 받았다
+    lines = [{"t": 5.0, "out": "EventOut", "level": "INFO", "code": "SEGMENT_DONE", "detail": "HALL to Q2", "robot": "pode1", "trip_id": ""}, {"t": 5.1, "out": "MoveCmd"}]
+    (tmp_path / "fleet_record.jsonl").write_text("\n".join(json.dumps(x) for x in lines))
+    assert [(e["source"], e["code"]) for e in pick_judge.events_of(tmp_path)] == [("pode1", "SEGMENT_DONE"), ("central", "ORDER_SHIPPED")]

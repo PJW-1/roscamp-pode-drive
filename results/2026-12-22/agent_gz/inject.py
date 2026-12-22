@@ -90,7 +90,7 @@ class Injector(Node):
         self.log({"what": "start", "kind": kind, "schedule": self.queue})
 
     # ---- 받기 ----
-    # 상태 · 사건은 BEST_EFFORT로 받는다(내는 쪽 QoS가 무엇이든 맞는다. 놓친 사건은 관제 기록 fleet_record.jsonl에 남는다)
+    # 상태는 BEST_EFFORT로 받는다(내는 쪽 QoS가 무엇이든 맞는다). 사건은 RELIABLE이다: BEST_EFFORT로는 판마다 1 ~ 10개를 놓쳤다(풀림에 쓰는 SEGMENT_DONE도)
     def _state_sub(self, r):
         from fleet_interfaces.msg import RobotState
         self.create_subscription(RobotState, f"/{r}/state", lambda m: self.state.__setitem__(r, m.state),
@@ -99,7 +99,7 @@ class Injector(Node):
     def _event_sub(self):
         from fleet_interfaces.msg import FleetEvent
         self.create_subscription(FleetEvent, "/central/events", self._event,
-                                 QoSProfile(depth=50, reliability=ReliabilityPolicy.BEST_EFFORT))
+                                 QoSProfile(depth=200, reliability=ReliabilityPolicy.RELIABLE))
 
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9

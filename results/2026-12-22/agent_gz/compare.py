@@ -11,7 +11,8 @@ import sys
 from pathlib import Path
 
 COUNTED = ("solved", "fail")
-SPOILED = ("partial", "remove_failed", "plan_stopped", "put_aside_failed", "operator_gave_up")  # 고장을 다 넣지 못했거나 치우지 못한 판: 뒤 고장의 조건이 달라진다
+SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")  # 고장을 다 넣지 못했거나 치우지 못한 판: 뒤 고장의 조건이 달라진다
+GAP_S = 0.2  # fault_judge.truth_check와 같다
 META = re.compile(r"^(\S+) kind (\w) layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) cmp (\S+) start")
 CELLS = {(k, n) for k in "AB" for n in "123"}
 
@@ -23,6 +24,9 @@ def load(folder):
     if not m:
         raise SystemExit(f"{folder.name}: meta.txt is not from a comparison run")
     bad = [*pick["bad"], *([] if verdict["valid"] else verdict["why"] or ["not valid"])]
+    if pick["truth_gap_s"] > GAP_S:  # 자리 기록이 빠진 사이의 접촉은 셀 수 없다(고장 창 밖까지 본다)
+        bad.append(f"truth gap {pick['truth_gap_s']} s")
+    bad += [f"{f['id']} {f['recheck']} on the record, not {f['outcome']}" for f in pick["faults"] if f.get("recheck_differs")]
     bad += sorted({n["what"] for n in pick["notes"] if n["what"] in SPOILED}) + [f"{f['id']} cut after it was put in" for f in pick["faults"] if f.get("cut_after_injection")]
     return {"name": folder.name, "cell": (m[2], m[3]), "arm": m[4], "same": m.groups()[4:7], "plan": m[8], "bad": bad,
             "faults": [f for f in pick["faults"] if f["outcome"] in COUNTED], "others": [f"{f['id']} {f['outcome']}" for f in pick["faults"] if f["outcome"] not in COUNTED] + pick["short"],

@@ -4,6 +4,7 @@
 접촉은 고장 창(넣은 때 ~ 치운 때)의 참 자세 몸 다각형으로 잰다. held_contacts는 에이전트가 맡은 동안 새로 닿은 것, held_before는 맡을 때 이미 닿아 있던 것이다.
 접촉은 막히지 않은 고장(no_effect)에서도 센다."""
 import json
+import math
 import statistics
 import sys
 from collections import defaultdict
@@ -36,6 +37,16 @@ def holds(events, robot, t0, t1):
     return [(max(a, t0), min(b, t1)) for a, b in out if b >= t0 and a <= t1]
 
 
+def events_of(folder):
+    """관제 사건. 구독은 몇 개씩 놓치므로(BEST_EFFORT, r1b는 SEGMENT_DONE 하나) 관제가 스스로 남긴 fleet_record.jsonl에서 읽는다. 중앙의 주문 사건만 받은 기록에서 더한다."""
+    got = [e for e in fj.read_csv(folder / "fleet_events.csv") if e["source"] == "central"]
+    with open(folder / "fleet_record.jsonl", encoding="utf-8") as f:
+        for r in map(json.loads, (line for line in f if '"EventOut"' in line)):
+            if r.get("out") == "EventOut":
+                got.append({"t": str(r["t"]), "level": r["level"], "source": r["robot"], "code": r["code"], "detail": r["detail"]})
+    return sorted(got, key=lambda e: float(e["t"]))
+
+
 def held_touches(tracks, objects, layout, events, robot, t0, t1):
     """에이전트가 robot을 맡은 동안의 접촉: (새로 닿은 것, 맡을 때 이미 닿아 있던 것). 각각 [무엇, 시작 시각]."""
     held = holds(events, robot, t0, t1)
@@ -49,7 +60,7 @@ def held_touches(tracks, objects, layout, events, robot, t0, t1):
 def judge(folder):
     recs = [json.loads(line) for line in (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines()]
     tracks, goals, objects = fj.tracks_of(folder), fj.goals_of(folder), fj.objects_of(folder)
-    events, layout = fj.read_csv(folder / "fleet_events.csv"), fl.layout_boxes(folder / "obstacles.yaml")
+    events, layout = events_of(folder), fl.layout_boxes(folder / "obstacles.yaml")
     rows, by = [], defaultdict(dict)
     for r in recs:
         if r.get("fault", "-") != "-":
@@ -81,11 +92,13 @@ def judge(folder):
         again = fl.first_stuck(tracks[robot], t0, t1, near=(case_spot[0], case_spot[1], NEAR_M))
         if bool(again) != bool(stuck) or (stuck and abs(again[0] - stuck["at"]) > 0.3):
             row["recheck"] = f"stuck {again and round(again[0], 2)}"
+            row["recheck_differs"] = bool(again) != bool(stuck)
         elif stuck:
             legs = [(float(e["t"]), e["detail"].rsplit(" ", 1)[-1]) for e in events if e["source"] == robot and e["code"] == "SEGMENT_DONE"]
             s2 = fl.solved_at(tracks[robot], goals[robot], again[0], again[1], t1, legs)
             if bool(s2) != bool(solved) or (solved and abs(s2 - solved["at"]) > 0.3):
                 row["recheck"] = f"solved {s2 and round(s2, 2)}"
+                row["recheck_differs"] = bool(s2) != bool(solved)
     done = [r for r in recs if r["what"] in ("injected", "schedule_done", "cleared")]
     a, b = recs[0], done[-1] if done else recs[-1]
     rtf = (b["t"] - a["t"]) / max(b["wall"] - a["wall"], 1e-6)
@@ -109,7 +122,8 @@ def judge(folder):
     for kind in ran:
         if kind in short:
             short.remove(kind)
-    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "short": short, "run_contacts": whole, "run_held": new, "run_held_before": before,
+    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "short": short,
+            "truth_gap_s": round(max((b[0] - a[0] for tr in tracks.values() for a, b in zip(tr, tr[1:], strict=False)), default=math.inf), 3), "run_contacts": whole, "run_held": new, "run_held_before": before,
             "decisions": {s: said.count(s) for s in sorted(set(said))}, "usage": fj.usage_at(events, float("inf")), "notes": ops, "faults": rows}
 
 
