@@ -8,6 +8,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 LAYOUTS = ("v7",)
+BOX_HEIGHT = 0.25  # m, Gazebo 판의 상자와 같음. 라이다 높이 0.125 m보다 높다
 
 
 def boxes(layout: str) -> dict[str, tuple[float, float, float, float, float]]:
@@ -19,3 +20,9 @@ def boxes(layout: str) -> dict[str, tuple[float, float, float, float, float]]:
     from fleet_gz_sim.arena import obstacles
 
     return {b.name: (b.x0, b.y0, b.x1, b.y1, b.height_m) for b in obstacles(load_fleet_map(layout))}
+
+
+def box(text: str) -> tuple[float, float, float, float, float]:
+    """막는 상자 하나 "가운데 x,y,크기 x,크기 y"(m) -> (x0, y0, x1, y1, 높이)."""
+    x, y, sx, sy = (float(v) for v in text.split(","))
+    return x - sx / 2, y - sy / 2, x + sx / 2, y + sy / 2, BOX_HEIGHT

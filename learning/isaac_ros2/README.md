@@ -269,6 +269,92 @@ bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge
 python -m pytest learning/isaac_ros2 -p no:cacheprovider
 ```
 
+## 막힌 핑키를 에이전트가 푸는 확인 (2026-12-22 준비, Isaac 판은 아직 없음)
+
+충전 칸 P-3에서 나오는 첫 이동을 상자로 막고, `feat/agent-recovery`의 에이전트가 푸는지 본다. 도킹은 쓰지 않는다.
+**가짜 모델(`AGENT=fake`) 판은 도구 확인일 뿐이고 에이전트 성능으로 세지 않는다**(`agent.json`의 `counts_as_agent_result`가 false).
+
+### 관제 빌드
+
+우리 가지에 병합하지 않고 WSL `~/gg_build/isaac_agent/src`에 따로 빌드했다: 커밋 21068314b + 그 커밋의
+`results/2026-12-22/agent_gz/sim.patch`(sha1 877e00a9af). 이 patch에서 쓰는 것은 `launch_parts.pode()`의 `agent_guard`와 `nav_after`뿐이고
+(Gazebo 판의 바퀴 막기 대역, 길 유지 시간 조건은 켜지 않는다) 판마다 `fleet_build.txt`에 빌드 이름을 남긴다. 다시 만들 때(Git Bash에서 묶고 WSL에서 푼다):
+
+```bash
+git archive -o C:/Users/pjw/agent_src.tar 21068314b
+# WSL: 새 폴더에 tar로 풀고, patch -p1 < results/2026-12-22/agent_gz/sim.patch, source .../wt/w6_env.sh 뒤
+colcon build --executor sequential --packages-up-to fleet_gz_sim fake_robots fleet_manager pode_fsm pode_nav_config pode_plan_keep pode_scan_filter pode_avoidance pode_follow_wall pode_rpp_center
+echo "21068314b+sim.patch(877e00a9af)" > install/.built_head
+```
+
+- 그 커밋의 지도는 우리 것과 도크 마커, 그 둘레 지점(W_F가 1 cm), 구역 하나가 다르다. 벽 · 진열대 · 경기장 크기는 같아 Isaac의 상자와 닿음 판정은 그대로 쓴다.
+- 운반 로봇의 계획기(Smac 2D)와 진행 검사(3 s)는 실물 키트 값에서 뽑아 덮는다. 다른 Nav2 값은 fleet_2와 같고, 실물의 나머지 스위치(목표 controller A3g, `EARLY_YIELD` 따위)는 켜지 않는다.
+- 에이전트를 켜는 관제 값은 `agent_recovery`, `agent_fake`, `agent_run_id`, `agent_memory_path`, `agent_env_dir`이다(`fleet.launch.py`가 결과 폴더에 사본을 만든다). 기억은 판마다 빈 채로 시작한다.
+
+### 고른 장면: 칸 앞 상자 하나 (F2 "상자 옆 갇힘"의 한 갈래)
+
+상자 14 x 9 x 25 cm를 (0.64, 0.295)에 처음부터 둔다. 앞면은 y 0.250이다. 관제와 Nav2에는 알리지 않는다.
+P-3에서 E-3로 나오는 고정 경로는 충돌 검사를 하지 않아 로봇이 늘 y 0.19쯤에 와서 선다. 거기서 동쪽으로 돌면 몸 모서리가 상자에 걸리므로 충돌 검사가 돌기를 막는다.
+물러나면 돌 자리가 생겨 상자 남쪽으로 지나갈 수 있다.
+
+- F5(통로 막힘)를 고르지 않은 까닭: 처음부터 놓인 판은 라이다에 일찍 보여 계획기가 다른 통로로 돌아간다. Gazebo 판에서도 통로에 들어선 뒤에 놓아야 막혔다.
+- 길 위에 놓는 F2를 고르지 않은 까닭: Gazebo 룰 판에서 넣은 두 번 모두 막히지 않았다.
+- 버린 장면: 칸 앞 양쪽 상자 둘(standin_agent_2)과 서쪽 상자 하나(standin_agent_3). 둘 다 같은 자리에서 막혔지만 돌다가 상자에 닿았다(대역이 막은 것이라 틈은 0.6 mm, 0.1 mm로 남음).
+- 풀 길이 있는가(`scene_check.py`, 관제의 검사 코드를 그대로 부름): 예상한 막힌 자세 다섯(y 0.188 · 0.194 · 0.199) 모두에서 `back_up` 하나가 받아들여지고,
+  물러나는 동안 상자와 벽에서 10 mm 넘게 떨어지며, 거기서 Q2까지 길이 난다. y 0.194에서 74도로 걸리면 5 ~ 6 cm, y 0.188에서 66도로 걸리면 4 cm다. `move_to`로 갈 수 있는 점은 없다.
+- 막힌 자리에서 상자와의 틈은 계산으로 11 ~ 13 mm다. 돌기를 멈추는 때를 흉내 낸 어림이고, 같은 흉내가 standin_agent_3에서는 틀렸다(10 mm로 셈했으나 닿음). 판에서 재어 확인한다.
+
+### 막힘 · 풀림과 판정 기준 (판 전에 정함)
+
+막힘과 풀림의 숫자는 `feat/agent-recovery`의 `results/2026-12-22/agent_gz/README.md` 2.2절과 같다. `agent_check.py`가 잰다.
+
+- **막힘**: 첫 이동을 낸 뒤 칸에서 5 cm 넘게 나와, 상자 가운데에서 0.45 m 안에서 처음 1 s 동안 자리 1 cm · 방향 0.05 rad 안에 머문 때.
+  2.2절은 주차 지점 12 cm 안의 멈춤을 빼지만, 이 장면은 칸 바로 앞이라 그 규칙 대신 "칸에서 5 cm 넘게 나온 뒤"를 쓴다.
+- **풀림**: 막힌 자리에서 0.25 m 넘게 벗어나며 그때 목적지에 0.10 m 넘게 가까워졌거나, 목적지에 0.10 m 안으로 닿음. 목적지는 관제가 낸 이동의 끝점이고, 에이전트가 고른 점은 목적지로 치지 않는다.
+- **푼 쪽**: 막힌 때부터 풀린 때까지 마지막으로 손댄 쪽이다. 에이전트의 도구 호출이 받아들여졌고 그 뒤 룰로 넘기지 않았으면 `agent`, 넘겼거나 룰이 다시 보내기 · 돌아가기를 했으면 `rule`, 아무도 손대지 않았거나 에이전트가 풀렸는지 모른 채 놓았으면 `robot`.
+- 판의 끝: W_F에 닿거나, 격리되거나, 첫 이동부터 140 s.
+
+| 무엇 | 기준 |
+|---|---|
+| 막혔는가 | 위 뜻대로 막힘 |
+| 에이전트의 도구 호출이 관제에 받아들여졌는가 | 한 번 이상(`AGENT_ACT`) |
+| 풀렸는가 | 막힌 때부터 120 s 이하 |
+| 에이전트가 풀었는가 | 푼 쪽이 `agent` |
+| 닿은 곳(판 시작부터 끝까지, 벽 · 진열대 · 막는 상자) | 없음(틈이 늘 0보다 큼) |
+| 실제 시각 대비 시뮬 속도 | 0.95 이상 |
+| 참 자세의 빈 곳 · 토픽을 내는 쪽 · 판 중에 끝난 노드 | 관제 이동 하나의 기준과 같음 |
+
+모두 지키면 합격이다. `AGENT=off`(룰만)는 에이전트 항목 둘을 지킬 수 없어 늘 불합격으로 나오므로, 그 판은 `solve_s`와 `solved_by`만 읽는다.
+
+### Isaac 전에 볼 것 (계산 로봇, 남은 판은 모두 4판까지)
+
+1. 막힘이 같은 자리에서 되풀이되고, 상자와의 틈(`min_box_gap_m`)이 늘 10 mm 이상.
+2. 룰만으로는 120 s 안에 풀리지 않음. 풀리면 이 장면은 쓰지 않는다.
+3. 움직이는 도구가 받아들여져 로봇이 실제로 움직임(`tools`의 `moved_m`). 가짜 모델이 기다리기만 고르면 관제 코드의 시험으로 본다.
+
+셋 가운데 못 채운 것이 있으면 멈추고 적는다. 가짜 모델이 풀게 하려고 장면을 고치지 않는다.
+
+### 계산 로봇 판의 기록 (에이전트 성능 아님)
+
+| 판 (12-22) | 장면 | 결과 |
+|---|---|---|
+| standin_agent_1 18:03 | 양쪽 상자 둘 | 무효. 대역 스크립트 오류로 로봇이 뜨지 않음 |
+| standin_agent_2 18:05 | 양쪽 상자 둘, NavFn | 막힘 (0.640, 0.194). 가짜 모델은 기다리기만 골랐고 140 s 안에 안 풀림. 틈 0.6 mm로 장면을 버림 |
+| standin_agent_3 18:08 | 서쪽 상자 하나, Smac 2D | 막힘 (0.640, 0.194). 위와 같음. 틈 0.1 mm로 장면을 버림 |
+
+두 판에서 관제가 막힘을 보고 가짜 모델을 부르고, 고른 도구를 받아 실행하고, 판정까지 끝나는 것은 확인했다.
+
+### 돌리는 법 (Git Bash)
+
+```bash
+bash C:/Users/pjw/ros2camp/isaac_scripts/60854b7e1/gpu_run.sh "isaac-ros2 bridge" env CHECK=agent_check.sh AGENT=fake bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름> --ns pode1 --arena v7 --start 0.64,0.103,1.5708 --box 0.64,0.295,0.14,0.09 --video
+```
+
+- `AGENT=off`면 룰만, `AGENT=llm AGENT_ENV_DIR=<.env가 있는 폴더의 WSL 경로>`면 진짜 모델이다. 키는 사용자가 넣는다.
+- 결과: `agent.json`(판정), `fleet_record.jsonl`, `truth.csv`, `video.mp4`(10 fps, 그림은 `frames/`).
+- **Isaac에서 아직 안 돌려 봄:** `--box`, `--video`. .venv의 OpenCV는 mp4를 쓰지 못해(확인함) Isaac에 든 `omni.videoencoding`으로 묶는다.
+  그림을 그리고 저장하는 시간 때문에 시뮬 속도가 0.95 아래로 내려갈 수 있다.
+
 ## 다음(6단계)
 
 아직 없거나 안 해 본 것:

@@ -10,6 +10,7 @@ wsl_path() { local p=${1//\\//}; echo "/mnt/$(echo "${p:0:1}" | tr '[:upper:]' '
 [ -e "$OUT" ] && { echo "$OUT exists; use a new name"; exit 1; }
 mkdir -p "$OUT"
 export PYTHONUTF8=1 OMNI_KIT_ACCEPT_EULA=YES
+export WSLENV="$WSLENV:AGENT:AGENT_ENV_DIR"  # agent_check.sh가 읽는 것
 WSL_IP=$(wsl -e hostname -I | awk '{print $1}')
 WIN_IP=$(wsl -e ip route show default | awk '{print $3; exit}')
 echo "WSL $WSL_IP, Windows $WIN_IP"
