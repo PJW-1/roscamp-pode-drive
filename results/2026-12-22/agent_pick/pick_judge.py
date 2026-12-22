@@ -16,6 +16,7 @@ import faultlib as fl  # noqa: E402
 
 RTF_MIN = 0.9
 NEAR_M = 0.30  # pick.py와 같다
+NOT_RUN = ("cut", "not_injected")  # 판이 끊겼거나 넣을 기회가 없던 고장: 세지 않고 다시 넣는다
 
 
 def holds(events, robot, t0, t1):
@@ -75,8 +76,8 @@ def judge(folder):
     if rtf < RTF_MIN:
         bad.append(f"rtf {rtf:.3f}")
     ops = [r for r in recs if r["what"] in ("stray_isolated", "operator_gave_up", "put_aside_failed", "teleport_failed", "partial", "remove_failed", "plan_stopped")]
-    # 차례를 끝내지 못한 판: 잘렸거나 시작도 못 한 고장을 적는다(세지 않고 모자란 만큼 다시 넣는다)
-    ran = [r["kind"] for r in rows if r["outcome"] != "cut"]
+    # 잘렸거나 넣지 못했거나 시작도 못 한 고장을 적는다(모자란 만큼 다시 넣는다)
+    ran = [r["kind"] for r in rows if r["outcome"] not in NOT_RUN]
     short = list(next((r["plan"] for r in recs if r["what"] == "plan"), []))
     for kind in ran:
         if kind in short:
@@ -97,7 +98,7 @@ def table(runs):
     for res in runs:
         if not res["bad"]:
             for r in res["faults"]:
-                if r["outcome"] != "cut":
+                if r["outcome"] not in NOT_RUN:
                     got[(r["kind"], res["arm"])].append(r)
     print("kind arm counted solved over30 median_s contacts held_contacts not_stuck")
     for (kind, arm), rows in sorted(got.items()):

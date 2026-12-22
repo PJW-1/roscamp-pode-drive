@@ -205,7 +205,8 @@ def run(n, rec):
     rec["result"] = [res.result().result.success, res.result().result.reason] if res.done() else None
     rec["took_s"] = round(n.truth[0] - t0, 2)
     time.sleep(5.0)
-    rec["rtf"] = round((n.truth[0] - t0) / (time.monotonic() - w0), 3)
+    end = time.monotonic()
+    rec["rtf"] = round((n.truth[0] - t0) / (end - w0), 3)
     rows = n.rows[first:]
     gaps = [r[5] for r in rows if r[5] != ""]
     gone = [math.hypot(r[2] - x0, r[3] - y0) for r in rows]
@@ -213,7 +214,9 @@ def run(n, rec):
                moved_m=round(gone[-1], 4), came_back_m=round(max(gone) - gone[-1], 4),
                end_yaw_off_deg=round(math.degrees(math.remainder(rows[-1][4] - yaw0, 2 * math.pi)), 1),
                state=n.state.state)
-    rec["row_gap_s"] = round(max((b[0] - a[0] for a, b in zip(rows, rows[1:], strict=False)), default=math.inf), 3)
+    # 사이는 시뮬 시각, 처음과 끝은 벽시계로 본다(상자를 놓는 동안 시뮬이 잠깐 서므로)
+    inside = [b[0] - a[0] for a, b in zip(rows, rows[1:], strict=False)]
+    rec["row_gap_s"] = round(max([*inside, rows[0][1] - w0, end - rows[-1][1]]), 3)
     valid = rec["live_ok"] and rec["placed"] and rec["rtf"] >= RTF_MIN and rec["row_gap_s"] <= ROW_GAP_S
     ok, why = rec["result"] or (None, "no result")
     rec["pass"] = {
