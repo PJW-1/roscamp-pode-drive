@@ -179,7 +179,7 @@ class AdminCommandView:
     final_result: str | None
     trip_status: str | None = None
     replayed: bool = False   # 같은 키로 다시 온 요청(아무것도 쓰지 않음)
-    detail: str = ""         # 최종 결과 command_result 사건의 fleet 문장(GET 답에만). 없으면 ""
+    detail: str = ""         # 최종 결과 command_result 사건의 fleet 문장(뷰에는 늘 있고 POST body()에서만 뺌). 없으면 ""
 
     def body(self) -> dict:
         return {"request_id": self.request_id, "command": self.command, "target": self.target,
