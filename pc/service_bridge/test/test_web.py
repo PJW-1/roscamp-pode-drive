@@ -796,7 +796,8 @@ def test_get_admin_command(client, conn, seeded):
     posted = _cmd(client, seeded, key=key, trip_id=trip).json()
     r = client.get(f"/api/admin/commands/{key}")
     assert r.status_code == 200
-    assert r.json() == {**posted, "trip_status": "HELD"}
+    assert "detail" not in posted
+    assert r.json() == {**posted, "trip_status": "HELD", "detail": ""}
     r = client.get(f"/api/admin/commands/{uuid.uuid4()}")
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_REQUEST")
 

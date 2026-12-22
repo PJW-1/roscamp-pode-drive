@@ -226,9 +226,14 @@ test("admin: 거절 까닭(detail)이 결과 글에 나옴 · 30초 확인은 �
   eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE) · 팔 재시작 뒤 [복구]를 먼저 누르세요");
   s = applyMessage(sent(), dmsg("INVALID_REQUEST", "멘토스 뺀 수 3가 남은 수 2보다 큼"));
   eq(commandView(s, "T-1", "trip", "HELD").text, "거절: 요청이 맞지 않음(INVALID_REQUEST) · 멘토스 뺀 수 3가 남은 수 2보다 큼");
-  // 30초 GET은 DB에 detail이 없음: 코드 글만
+  // detail이 없는 GET 답: 코드 글만
   const g = applyCommandCheck(sent(), "T-1", { result: "REJECTED", final_result: "REJECTED", reason: "ORDER_STATE" });
   eq(commandView(g, "T-1", "trip", "HELD").text, "거절: 상태가 맞지 않음(ORDER_STATE)");
+  // GET 답에 detail이 실리면(B-07) 재연결 뒤에도 안내 글이 나옴
+  const gd = applyCommandCheck(sent(), "T-1", { request_id: "R-1", result: "REJECTED", final_result: "REJECTED", reason: "NOT_READY",
+    detail: "pode1 is recovering after a fleet restart, wait" });
+  const gt = commandView(gd, "T-1", "trip", "HELD").text;
+  ok(gt.includes("복구하는 중") && !gt.includes("NOT_READY"), gt);
   // 다시 누르면(새 키) 앞 거절 까닭은 남지 않음
   s = applyMessage(startCommand(s, "T-1", "force_partial", "R-2"), { type: "command_result",
     data: { request_id: "R-2", command: "force_partial", target: "T-1", result: "REJECTED", reason: "ORDER_STATE", detail: "" } });

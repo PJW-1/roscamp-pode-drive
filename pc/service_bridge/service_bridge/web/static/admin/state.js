@@ -203,7 +203,7 @@ export function commandsToCheck(s) {
   return Object.entries(s.commands).filter(([, c]) => c.phase === "waiting").map(([key, c]) => ({ key, requestId: c.requestId }));
 }
 
-// detail = fleet이 보낸 거절 까닭 글(TripCommand.detail). command_result 사건에만 있고 30초 확인(GET)에는 없음
+// detail = fleet이 보낸 거절 까닭 글(TripCommand.detail). command_result 사건과 30초 확인(GET, B-07) 답에 있음
 function finalPhase(result, reason, detail = "") {
   if (result === "ACCEPTED") return { phase: "done", reason: "", detail: "" };
   if (result === "REJECTED") return { phase: "rejected", reason: reason || "", detail: detail || "" };
@@ -223,7 +223,7 @@ export function applyCommandCheck(s, key, view) {
   if (!c || c.phase !== "waiting") return s;
   if (!view) return setCommand(s, key, { phase: "unknown", reason: "" });   // 확인 실패 = 결과 모름
   if (view.request_id && view.request_id !== c.requestId) return s;
-  const fin = finalPhase(view.final_result, view.reason);
+  const fin = finalPhase(view.final_result, view.reason, view.detail);
   if (fin) return setCommand(s, key, fin);
   if (view.result === "ACCEPTED") return setCommand(s, key, { phase: "accepted", reason: "" });
   if (view.result === "SENT") return setCommand(s, key, { phase: "unknown", reason: "" });
