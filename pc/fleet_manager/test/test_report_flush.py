@@ -444,8 +444,8 @@ def test_each_kind_writes_answer():
     srv = [ln for ln in lines if ln.get("kind") == "srv"]
     assert sorted((ln["name"], ln["ref"], ln["phase"], ln["result"]) for ln in srv
                   if ln["phase"] == "answer") == sorted([
-        ("hello", "boot-1", "answer", "OK"), ("report_trip", "T-1", "answer", "OK"),
-        ("report_trip", "O-1", "answer", "OK"),
+        ("hello", "boot-1", "answer", "OK"), ("report_trip", "T-1#7.1", "answer", "OK"),
+        ("report_trip", "O-1#7.2", "answer", "OK"),   # ref = trip_id#report_epoch.report_n
         ("report_order", "O-1", "answer", "OK"), ("report_command", "r-1", "answer", "OK"),
         ("report_event", "e-1", "answer", "OK")])
     assert all(ln["limit_ms"] == 3000 and ln["target"] == "" for ln in srv)

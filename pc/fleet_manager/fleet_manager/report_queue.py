@@ -118,7 +118,8 @@ def comm_ref(kind: str, payload: object) -> str:
     """통신 기록 줄의 ref 글. 알 수 없는 종류는 KeyError(빈 글을 조용히 쓰지 않음)."""
     return {
         HELLO: lambda p: str(p),
-        TRIP: lambda p: p.trip_id,
+        # 운반 건의 보고마다 다른 번호(ReportTrip report_epoch · report_n): 다른 보고가 같은 요청의 다시 보냄으로 세어지지 않게
+        TRIP: lambda p: f"{p.trip_id}#{p.epoch}.{p.n}",
         ORDER: lambda p: p.order_id,
         COMMAND: lambda p: p.request_id,
         EVENT: lambda p: p.event_id,

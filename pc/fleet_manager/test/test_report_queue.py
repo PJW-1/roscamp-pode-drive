@@ -711,7 +711,8 @@ def test_comm_names_cover_every_kind():
 
 @pytest.mark.parametrize("kind, payload, ref", [
     (HELLO, "boot-1", "boot-1"),
-    (TRIP, TripReport("T-1", "pode1", "ASSIGNED", "", {}, {}, 7, 1, 0.0), "T-1"),
+    (TRIP, TripReport("T-1", "pode1", "ASSIGNED", "", {}, {}, 7, 1, 0.0), "T-1#7.1"),
+    (TRIP, TripReport("T-1", "pode1", "FILLING", "", {}, {}, 7, 2, 0.0), "T-1#7.2"),
     (ORDER, ReportOrderCmd("O-1", "pode1", SHIPPED, {"A": 1}, {}, ""), "O-1"),
     (COMMAND, CommandReport("r-1", "abort_trip", "T-1", "ACCEPTED", "", "", 0.0), "r-1"),
     (EVENT, EventReport("e-1", "WARN", "fleet", "X", "pode1", "T-1", "", 0.0), "e-1"),
