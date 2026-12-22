@@ -422,6 +422,22 @@ def test_a_side_dock_drives_the_robot_from_the_front_spot_to_the_dock(ros, monke
         node.destroy_node()
 
 
+@pytest.mark.parametrize("pose", [None, "away", "back"])
+def test_a_side_dock_does_not_succeed_without_driving(ros, monkeypatch, pose):
+    """O_F에서 O까지 13.4 cm라, 참 자세를 모르거나 마커를 못 보는 로봇을 움직이지 않고 재면 0.15 m 안이라 성공으로 나온다."""
+    import math
+    node, _wall, wheels = _parking_stub(ros, monkeypatch, start_node="O_F")
+    try:
+        x, y = node._site.node_pose("O_F")
+        yaw = node._site.fronts["O"].yaw
+        node._pose["pode1"] = {None: None, "away": (0.34, 0.95, yaw), "back": (x, y, yaw + math.pi)}[pose]
+        handle = _ParkHandle("OUTBOUND")
+        assert not node._dock("pode1", handle).success and handle.ended == "aborted"
+        assert wheels.sent == []
+    finally:
+        node.destroy_node()
+
+
 def test_a_cancelled_parking_dock_stops_the_wheels(ros, monkeypatch):
     node, wall, wheels = _parking_stub(ros, monkeypatch)
     try:

@@ -6,11 +6,13 @@ import pytest
 from fleet_gz_sim.dock_stand_in import (
     BODY_RADIUS_M,
     ParkPlan,
+    at_dock,
     body_gaps,
     dock_outcome,
     park_feedback,
     park_plan,
     park_step,
+    side_front,
     side_plan,
 )
 
@@ -168,7 +170,8 @@ def test_a_side_dock_drives_from_the_front_spot_to_the_dock(name, off):
     dock, front, want, yaw = STATIONS[name]
     fx, fy = site.node_pose(front)
     start = (fx + off[0], fy + off[1], site.fronts[dock].yaw + math.radians(off[2]))
-    plan = side_plan(site, name, start)
+    assert not at_dock(site, side_front(site, name), start)
+    plan = side_plan(site, side_front(site, name), start)
     assert plan.end == pytest.approx(want, abs=1e-3)
     end, took, seen = _drive(plan, start)
     assert seen[:2] == ["approach", "turn"] and seen[-1] == "done" and took < 25.0
@@ -184,9 +187,11 @@ def test_a_side_dock_drives_from_the_front_spot_to_the_dock(name, off):
             assert x0 < px < x1 and y0 < py < y1
 
 
-def test_a_robot_at_the_dock_or_far_from_the_front_spot_is_not_driven():
+def test_a_robot_at_the_dock_or_not_at_the_front_spot_is_not_driven():
     from fleet_core.traffic.site import load_site
     site = load_site("v7")
-    assert side_plan(site, "OUTBOUND", (0.24, 0.887, math.pi)) is None  # 도크 자리까지 몰고 왔다(dock_front 끔)
-    assert side_plan(site, "OUTBOUND", (0.60, 0.60, 0.0)) is None
-    assert side_plan(site, "P-1", (0.12, 0.24, SOUTH)) is None  # 주차 칸은 park_plan이 맡는다
+    front = side_front(site, "OUTBOUND")
+    assert at_dock(site, front, (0.24, 0.887, math.pi))  # 도크 자리까지 몰고 왔다(dock_front 끔)
+    assert side_plan(site, front, (0.60, 0.60, front.yaw)) is None
+    assert side_plan(site, front, (0.30, 0.78, front.yaw + math.radians(40))) is None
+    assert side_front(site, "P-1") is None  # 주차 칸은 park_plan이 맡는다

@@ -37,6 +37,7 @@ from fleet_gz_sim.dock_stand_in import (
     BODY_RADIUS_M,
     PARK_LIMIT_S,
     ClockWatch,
+    at_dock,
     body_gaps,
     dock_done,
     dock_outcome,
@@ -45,6 +46,7 @@ from fleet_gz_sim.dock_stand_in import (
     park_plan,
     park_step,
     require_dock_stub_allowed,
+    side_front,
     side_plan,
     stub_may_answer,
 )
@@ -193,11 +195,19 @@ class SimStandIn(Node):
             self.get_logger().warn(f"{robot}: dock {handle.request.dock_id!r} is not a station")
             handle.abort()
             return Dock.Result(success=False)
-        with self._lock:
-            pose = self._pose.get(robot)
-        plan = side_plan(self._site, handle.request.dock_id, pose) if pose is not None else None
-        if plan is not None:
-            return self._park(robot, handle, turn, plan)
+        front = side_front(self._site, handle.request.dock_id)
+        if front is not None:
+            with self._lock:
+                pose = self._pose.get(robot)
+            if pose is None or not at_dock(self._site, front, pose):
+                plan = side_plan(self._site, front, pose) if pose is not None else None
+                if plan is not None:
+                    return self._park(robot, handle, turn, plan)
+                # 앞 자리 O_F는 O에서 13.4 cm라, 움직이지 않고 재는 아래 길로 보내면 도킹하지 않고도 성공한다
+                self.get_logger().warn(f"{robot}: dock {handle.request.dock_id} fails: "
+                                       + ("no truth pose yet" if pose is None else "not facing the marker from the front spot"))
+                handle.abort()
+                return Dock.Result(success=False)
         target = self._site.node_pose(station.dock)
         start, phase = self._now(), ""
         watch = ClockWatch(CLOCK_STALL_S)
