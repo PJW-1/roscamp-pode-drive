@@ -224,7 +224,7 @@ def test_state_json_roundtrips():            json.dumps(state_json(st())) 가 �
 - [x] **Step 2: 실패 확인**(12-22 확인) — Run: 공통 시험 명령. Expected: `ModuleNotFoundError: ops_core`
 - [x] **Step 3: 구현**(12-22. 계획에 없던 글: "DB가 이미 켜져 있습니다" · "DB가 켜져 있지 않습니다" · "DB 상태를 확인하지 못했습니다" · "브리지가 이미 켜져 있습니다" · "브리지 상태를 확인하지 못했습니다" · "웹 포트 8000을 다른 프로그램이 쓰고 있습니다" · "브리지 컨테이너가 켜져 있지 않습니다") — 위 시그니처대로. `blockers`는 조작별 검사를 위 시험 순서대로 쌓고, 까닭이 하나라도 있으면 질문 없이 돌려줌. 같은 상태에서 까닭이 여럿이면 모두 돌려줌(화면이 다 보임).
 - [x] **Step 4: 통과 확인**(12-22: 57 통과, ROS 없는 셸에서도 같음, ruff 0.17.6 깨끗) — Expected: 모두 PASS
-- [ ] **Step 5: 커밋** — `git add tools/ops/ops_core.py tools/ops/test/test_ops_core.py && git commit -m "feat(ops): 운영 화면 판단 — 요청 검사 · 조작 해석 · 막는 조건"`
+- [x] **Step 5: 커밋**(12-22 `a82ce94b`) — `git add tools/ops/ops_core.py tools/ops/test/test_ops_core.py && git commit -m "feat(ops): 운영 화면 판단 — 요청 검사 · 조작 해석 · 막는 조건"`
 
 ### Task 5: `ops_sys.py` — 상태 읽기와 명령 실행
 
@@ -285,7 +285,7 @@ def test_logs_failure_is_text(): tmux 실패 → "로그를 읽지 못했습니�
 - [x] **Step 2: 실패 확인**(12-23 확인) — Expected: `ModuleNotFoundError: ops_sys`
 - [x] **Step 3: 구현**(12-23. 계획과 다르게 정한 것: ① 이 PC docker는 `error: no such object`(소문자)라 대소문자 무시로 봄 ② `compose ps --format json`은 줄마다 객체(2.40) · 배열(옛 판) 둘 다 받음 ③ 브리지 로그는 표준 오류로 나와 `bash -c 'docker logs … 2>&1'`로 합침 ④ tmux 밖 브리지 프로세스는 컨테이너가 없을 때만 `프로세스 <pid>`로 외부(컨테이너 안 프로세스와 구별) ⑤ tmux 조회가 실패하면 브리지도 확인 불가 ⑥ `is_bridge_argv`는 python 인터프리터일 때만(grep -m 제외) ⑦ `home`은 `None`이면 `Path.home()`. 이 PC 실제 읽기: DB 켜짐 · 응답, 브리지 · 주행 관제 꺼짐) — `ops_sys.py` 맨 위에서 `sys.path`에 `Path(__file__).resolve().parents[1] / "run"`을 넣어 `fleet_launcher_*`를 import(실행 때 PYTHONPATH 없이도 되게). `_http_json`은 `urllib.request`(새 의존 없음), 예외 · 200 아님 · JSON 아님이면 None. `_tcp_ok`는 `socket.create_connection`.
 - [x] **Step 4: 통과 확인**(12-23: tools/ops 112 통과, ROS 없는 셸에서 tools/run 합쳐 213 통과, ruff 깨끗) — Expected: 모두 PASS
-- [ ] **Step 5: 커밋** — `git commit -m "feat(ops): 운영 화면 상태 읽기 · 허용된 명령 실행"`
+- [x] **Step 5: 커밋**(12-23 `0ec9459d`) — `git commit -m "feat(ops): 운영 화면 상태 읽기 · 허용된 명령 실행"`
 
 ### Task 6: `ops_web.py` — HTTP, 잠금, 이력
 
@@ -317,7 +317,7 @@ def main() -> None           # uvicorn.run(create_app(OpsProbe(repo), ~/.local/s
 - 이력 파일: 폴더가 없으면 `mkdir(parents=True, mode=0o700)`, 덧붙일 때 `open(..., "a")`. 읽을 때 깨진 줄은 건너뜀.
 - 운영 화면 자신이 다시 켜져도 잠금 · 진행 중 표시는 메모리뿐이라 사라짐. 상태는 다시 읽기로 복구(설계 2장 직렬화).
 
-- [ ] **Step 1: 실패하는 시험 작성** — `fastapi.testclient.TestClient(app, base_url="http://127.0.0.1:50001")`, 가짜 probe(상태를 돌려주고 `run_action`은 `threading.Event`를 기다리게 할 수 있음).
+- [x] **Step 1: 실패하는 시험 작성**(12-23: 20건. 이 목록에 더해 Origin 없는 POST 403, `/docs` · `/openapi.json` 닫힘, JSON 아닌 본문 400, 실행 중 예외도 이력 · 잠금 풂, 이력 최근 20줄 새것 먼저 · 깨진 줄 건너뜀, 이력 폴더 0700, `/` 화면 파일, `main` 포트 사용 중 종료 1 · `127.0.0.1:50001` 바인딩) — `fastapi.testclient.TestClient(app, base_url="http://127.0.0.1:50001")`, 가짜 probe(상태를 돌려주고 `run_action`은 `threading.Event`를 기다리게 할 수 있음).
 
 ```python
 def test_state_ok(): r = c.get("/api/state"); assert r.status_code == 200 and r.json()["busy"] is None
@@ -335,9 +335,9 @@ def test_real_start_asks_then_runs(): bridge start real → 200 {"confirm": REAL
 
 모든 POST 시험은 `headers={"origin": "http://127.0.0.1:50001"}`.
 
-- [ ] **Step 2: 실패 확인** — Expected: `ModuleNotFoundError: ops_web`
-- [ ] **Step 3: 구현** — 위 표대로.
-- [ ] **Step 4: 통과 확인** — Expected: 모두 PASS
+- [x] **Step 2: 실패 확인**(12-23 확인) — Expected: `ModuleNotFoundError: ops_web`
+- [x] **Step 3: 구현**(12-23. 더한 것: 이력 `detail`에서 이름에 DSN · PASSWORD · SECRET · TOKEN이 든 환경 값을 `***`로 가림(스크립트 출력에 섞일 때), FastAPI 기본 `/docs` · `/openapi.json` 끔, 조작 판단 · 상태 읽기는 스레드에서(이벤트 루프 막지 않음), `user` 기본값은 호출 때 `getpass.getuser()`. 손으로 띄워 상태 · 주소 거절 · 출처 거절 · 127.0.0.1 바인딩 · 두 번째 실행 종료 1 확인) — 위 표대로.
+- [x] **Step 4: 통과 확인**(12-23: tools/ops 132 통과, ROS 없는 셸에서 tools/run 합쳐 233, ruff 깨끗. starlette TestClient의 httpx 지원 종료 예고 경고 1건은 시험 도구 쪽) — Expected: 모두 PASS
 - [ ] **Step 5: 커밋** — `git commit -m "feat(ops): 운영 화면 HTTP — 조작 잠금 · 이력 · 로그"`
 
 ### Task 7: 화면, 안내, CI
