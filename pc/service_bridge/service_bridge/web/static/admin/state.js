@@ -1361,3 +1361,12 @@ export function adminAlertBadge(alerts) {
 export function resetLedgerRead(lg) {
   return { productId: lg.productId, seq: lg.seq + 1, items: [], nextBefore: null, loading: false, error: "" };
 }
+
+export function currentCardAction(s, target, id, command, kind) {
+  const trip = target === "trip";
+  const item = trip ? s.trips[id] : s.robots.find(r => r.robot_id === id);
+  if (!item) return null;
+  const view = commandView(s, id, target, trip ? item.status : item.fsm_state);
+  if (!view.show || !view.enabled) return null;
+  return view.buttons.find(b => b.command === command && b.kind === kind && !b.disabled) || null;
+}

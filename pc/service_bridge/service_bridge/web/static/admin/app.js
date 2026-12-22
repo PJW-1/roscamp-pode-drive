@@ -3,7 +3,8 @@ import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
   ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT,
   TEST_SCREEN_TEXT, TEST_ERROR_TEXT, LEDGER_TEXT, forceValueText, forceKeyText, ESTOP_TEXT, REINSTATE_HOLD_NOTE } from "../common/words.js";
-import { resolveAdminPage, adminAlertBadge, resetLedgerRead } from "./state.js";
+import { syncKeyedChildren, syncActionButtons } from "./render_list.js";
+import { currentCardAction, resolveAdminPage, adminAlertBadge, resetLedgerRead } from "./state.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS, sendWithSlowMark, dialogSlowText,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
@@ -60,31 +61,33 @@ const COLS = [
 ];
 
 // ---- 명령 버튼 · 결과 글 (카드 안에 붙임). 버튼은 state.js가 고름(한 키에 여럿이면 함께 꺼짐) ----
-function commandBox(key, target, status, head, card = null) {
+const changedAction = "상태가 바뀌었습니다. 화면에서 조치 가능 여부를 다시 확인해 주세요.";
+const hasAccess = () => fresh && accountId !== null && ["ADMIN", "DEV"].includes(s.role);
+function allowed(d) {
+  if (!hasAccess() || !currentCardAction(s, d.target, d.key, d.command, d.kind)) return false;
+  // 창에서 확인한 구역이나 고른 Pode가 달라지면 새 확인이 필요하다.
+  if (d.kind === "confirm_clear") return JSON.stringify(d.card.zones) === JSON.stringify(isolationZones(s, d.key));
+  if (d.kind === "manual_ship" && d.pode) return s.robots.some(r => r.robot_id === d.pode && r.kind === "POD");
+  return true;
+}
+
+function updateCommands(parent, key, target, status, head, card = null) {
   const v = commandView(s, key, target, status);
-  if (!v.show && v.text === null) return null;
-  const box = h("div", "cmd");
-  if (v.show) {
-    if (accountId === null) box.append(h("div", "cmd-note", "주소에 ?account=번호를 붙여 주세요"));
-    else {
-      const row = h("div", "cmd-btns");
-      for (const bt of v.buttons) {
-        const b = h("button", "cmd-btn", bt.label);
-        b.type = "button"; b.disabled = !v.enabled || !!bt.disabled;
-        b.onclick = () => openConfirm({ key, target, command: bt.command, kind: bt.kind, label: bt.label, head, card });
-        row.append(b);
-      }
-      box.append(row);
-      if (v.note) box.append(h("div", "cmd-note", v.note));
-      for (const n of v.buttonNotes) box.append(h("div", "cmd-note", n));   // 꺼진 버튼의 까닭
-    }
+  let box = parent.querySelector(".cmd");
+  if (!v.show && v.text === null) { box?.remove(); return; }
+  if (!box) {
+    box = h("div", "cmd");
+    box.append(h("div", "cmd-btns"), h("div"), h("div", "cmd-text"));
+    parent.append(box);
   }
-  if (v.text !== null) {
-    const t = h("div", "cmd-text", v.text);
-    t.dataset.cmd = key;
-    box.append(t);
-  }
-  return box;
+  const [row, notes, result] = box.children;
+  syncActionButtons(row, accountId === null ? [] : v.buttons, hasAccess() && v.enabled,
+    bt => openConfirm({ key, target, command: bt.command, kind: bt.kind, label: bt.label, head, card }));
+  const lines = accountId === null ? ["주소에 ?account=번호를 붙여 주세요"] : [v.note, ...v.buttonNotes];
+  notes.replaceChildren(...(v.show ? lines.filter(Boolean) : []).map(n => h("div", "cmd-note", n)));
+  result.dataset.cmd = key;
+  result.hidden = v.text === null;
+  result.textContent = v.text || "";
 }
 
 // 확인 창의 응답 늦음 줄(C-2): 글이 없으면(null) 숨김. 판단은 state.js dialogSlowText
@@ -95,6 +98,7 @@ function showSlow(id, text) {
 
 // ---- 확인 창: 열 때 키 하나, [보내기]를 다시 눌러도 같은 키, 닫았다 열면 새 키 ----
 function openConfirm(d) {
+  if (!allowed(d)) return;
   const confirm = confirmOf(d.kind, d.card, d.target === "robot" && reinstateBlockedByHold(s, d.key));
   dlg = { ...d, confirm, inputs: {}, locked: false, sending: false, requestId: makeUuid(globalThis.crypto) };
   $("dlg-title").textContent = d.label;
@@ -174,7 +178,9 @@ function refreshDialog() {
     $("dlg-lines").replaceChildren(...[...ms.lines, ...dlg.confirm.lines].map(t => h("li", null, t)));
     for (const r of $("dlg-podes").querySelectorAll("input")) { r.disabled = dlg.locked; r.checked = r.value === dlg.pode; }
   }
-  $("dlg-send").disabled = !canSend(form);
+  const blocked = !dlg.sent && !allowed(dlg);
+  $("dlg-send").disabled = blocked || !canSend(form);
+  if (!dlg.sent) showSlow("dlg-error", blocked ? changedAction : null);
   showSlow("dlg-slow", dialogSlowText(s, dlg.key, dlg.requestId));
 }
 
@@ -208,6 +214,7 @@ function setState(next) {
 // [보충 불가]는 본문에 mark_missing([{product_id, qty}])을 싣고, 한 번 보낸 뒤에는 수량을 고정(같은 키 = 같은 본문)
 async function sendCommand() {
   if (!dlg || !source) return;
+  if (!dlg.sent && !allowed(dlg)) { refreshDialog(); return; }
   const form = dialogForm();
   if (!canSend(form)) return;
   const d = dlg;
@@ -503,7 +510,19 @@ function abortBusy(tripId) {
   const c = s.commands[abortKey(tripId)];
   return !!(c && (c.phase === "sending" || c.phase === "waiting"));
 }
+function canAbort(tripId) {
+  return hasAccess() && abortRowsVisible(s) && !abortBusy(tripId) &&
+    s.switch.blocking?.some(b => b.trip_id === tripId);
+}
+function refreshAbort() {
+  if (!ab) return;
+  const blocked = !ab.sent && !canAbort(ab.tripId);
+  $("ab-send").disabled = ab.sending || blocked;
+  if (blocked || $("ab-error").textContent === changedAction) showSlow("ab-error", blocked ? changedAction : null);
+  showSlow("ab-slow", dialogSlowText(s, ab.key, ab.requestId));
+}
 function openAbort(tripId) {
+  if (!canAbort(tripId)) return;
   ab = { tripId, key: abortKey(tripId), requestId: makeUuid(globalThis.crypto), sending: false };
   $("ab-title").textContent = ABORT_DIALOG_TEXT.title;
   $("ab-head").textContent = SWITCH_PANEL_TEXT.trip(tripId);
@@ -512,6 +531,7 @@ function openAbort(tripId) {
   $("ab-stage").replaceChildren(h("option", null, ABORT_DIALOG_TEXT.stagePick), ...ABORT_STAGES.map(([v, text]) => {
     const o = h("option", null, text); o.value = v; return o;
   }));
+  for (const id of ["ab-stage", "ab-note", "ab-check"]) $(id).disabled = false;
   $("ab-stage").options[0].value = "";
   $("ab-note-text").textContent = ABORT_DIALOG_TEXT.note;
   $("ab-note").value = "";
@@ -527,10 +547,13 @@ function openAbort(tripId) {
 function closeAbort() { ab = null; $("ab").close(); }
 async function sendAbort() {
   if (!ab || !source || ab.sending) return;
-  const p = abortPayload({ accountId, tripId: ab.tripId, checked: $("ab-check").checked, stage: $("ab-stage").value,
+  if (!ab.sent && !canAbort(ab.tripId)) { refreshAbort(); return; }
+  const p = ab.sent || abortPayload({ accountId, tripId: ab.tripId, checked: $("ab-check").checked, stage: $("ab-stage").value,
     note: $("ab-note").value }, s);
   if (p.error) { $("ab-error").textContent = p.error; $("ab-error").hidden = false; return; }
   const d = ab;
+  d.sent = p;
+  for (const id of ["ab-stage", "ab-note", "ab-check"]) $(id).disabled = true;
   d.sending = true;
   $("ab-send").disabled = true;
   $("ab-error").hidden = true;
@@ -560,13 +583,12 @@ function renderModeHeader() {
   const tb = testBanner(s);
   $("test-banner").hidden = tb === null;
   $("test-banner").textContent = tb ? tb.text : "";
-  $("mode-switch").replaceChildren(...modeButtons(s).map(b => {
-    const e = h("button", "btn-switch", b.label);
+  syncKeyedChildren($("mode-switch"), modeButtons(s), b => b.to, () => h("button", "btn-switch"), (e, b) => {
     e.type = "button";
+    e.textContent = b.label;
     e.disabled = !gotState || accountId === null || switchSending;
     e.onclick = () => onModeSwitchClick(b.to);
-    return e;
-  }));
+  });
   $("mode-switch-error").hidden = !s.switchError;
   $("mode-switch-error").textContent = s.switchError;
 }
@@ -576,29 +598,41 @@ function renderModeSwitch() {
   const v = switchView(s);
   $("switch-box").hidden = v === null;
   $("switch-title").textContent = SWITCH_PANEL_TEXT.title;
-  if (!v) { $("switch-panel").replaceChildren(); return; }
-  const rows = h("ul", "cl-list");
+  const panel = $("switch-panel");
+  if (!v) {
+    panel.replaceChildren();
+    delete panel.dataset.direction;
+    return;
+  }
+  const direction = JSON.stringify([s.switch.from, s.switch.to]);
+  if (panel.dataset.direction !== direction) {
+    panel.dataset.direction = direction;
+    const cancel = h("button", "btn-switch", SWITCH_CANCEL_BUTTON_LABEL);
+    cancel.type = "button";
+    cancel.onclick = onSwitchCancelClick;
+    panel.replaceChildren(h("div", "cl-status"), h("ul", "cl-list"), h("ul"), cancel);
+  }
+  const [status, rows, missing, cancel] = panel.children;
+  status.textContent = `${v.fromTo} · ${v.phaseText}`;
   const abortable = abortRowsVisible(s);
-  rows.append(...v.rows.map(r => {
-    const li = h("li", null, [SWITCH_PANEL_TEXT.trip(r.tripId), r.statusText, r.reasonText].filter(Boolean).join(" · "));
-    if (!abortable) return li;
+  syncKeyedChildren(rows, v.rows, r => String(r.tripId), () => {
+    const li = h("li");
     const btn = h("button", "btn-switch", ABORT_BUTTON_LABEL);
     btn.type = "button";
-    btn.disabled = !gotState || accountId === null || abortBusy(r.tripId);
-    btn.onclick = () => openAbort(r.tripId);
-    li.append(" ", btn);
-    const text = abortResultText(s, r.tripId);
-    if (text !== null) li.append(h("span", "sw-abort-text", text));
+    li.append(h("span"), " ", btn, h("span", "sw-abort-text"));
     return li;
-  }));
-  const missing = h("ul", v.stuck ? "cl-blockers sw-stuck" : "cl-blockers");
-  missing.append(...v.missingTexts.map(t => h("li", null, t)));
-  const cancel = h("button", "btn-switch", SWITCH_CANCEL_BUTTON_LABEL);
-  cancel.type = "button";
+  }, (li, r) => {
+    const [label, btn, result] = li.children;
+    label.textContent = [SWITCH_PANEL_TEXT.trip(r.tripId), r.statusText, r.reasonText].filter(Boolean).join(" · ");
+    btn.hidden = !abortable;
+    btn.disabled = !abortable || !hasAccess() || abortBusy(r.tripId);
+    btn.onclick = () => openAbort(r.tripId);
+    result.textContent = abortable ? abortResultText(s, r.tripId) || "" : "";
+  });
+  missing.className = v.stuck ? "cl-blockers sw-stuck" : "cl-blockers";
+  missing.replaceChildren(...v.missingTexts.map(t => h("li", null, t)));
   cancel.hidden = !cancelRequest(s, () => true);
   cancel.disabled = !gotState || accountId === null || cancelSending;
-  cancel.onclick = onSwitchCancelClick;
-  $("switch-panel").replaceChildren(h("div", "cl-status", `${v.fromTo} · ${v.phaseText}`), rows, missing, cancel);
 }
 
 // ---- 시험 화면 (7회차 C-15 TM-13, 설계 3-6). 판단은 state.js(testRows · forceConfirm · forcePayload · testResultText) ----
@@ -606,7 +640,6 @@ let page = "status";
 // 열린 확인 창: {robotId, kind(CONDITION · STATE · CLEAR · CHARGE_END), label, requestId(창을 열 때 만든 UUID),
 //   sending, sent(처음 보낸 {path, body}: 같은 창에서 다시 보낼 때 그대로 씀)}
 let tf = null;
-let testSig = "";   // 지금 그려 둔 로봇 줄의 값(같으면 다시 그리지 않음)
 const rowOf = (robotId) => testRows(s).find(r => r.robotId === robotId);
 
 function renderNavigation() {
@@ -640,7 +673,11 @@ function renderNavigation() {
 }
 window.addEventListener("hashchange", () => render());
 
+function canTest(robotId, kind) {
+  return hasAccess() && testMenuVisible(s) && !testBusy(s, robotId) && rowOf(robotId)?.buttons.some(b => b.kind === kind);
+}
 function openTest(robotId, kind, label) {
+  if (!canTest(robotId, kind)) return;
   const row = rowOf(robotId);
   tf = { robotId, kind, label, requestId: makeUuid(globalThis.crypto), sending: false, sent: null };
   $("tf-title").textContent = label;
@@ -689,7 +726,7 @@ function refreshTest() {
   pv.textContent = v.error ? v.error : `${v.target} · ${TEST_SCREEN_TEXT.now}: ${v.nowText} → ${TEST_SCREEN_TEXT.next}: ${v.nextText}`;
   pv.classList.toggle("dlg-error", !!v.error);
   for (const id of ["tf-key", "tf-value", "tf-value-pick"]) $(id).disabled = !!tf.sent;
-  $("tf-send").disabled = !!v.error || tf.sending || !source || accountId === null;
+  $("tf-send").disabled = (!tf.sent && !canTest(tf.robotId, tf.kind)) || !!v.error || tf.sending || !source || accountId === null;
   showSlow("tf-slow", dialogSlowText(s, testKey(tf.robotId), tf.requestId));
 }
 
@@ -697,6 +734,7 @@ async function sendTest() {
   if (!tf || !source || tf.sending || accountId === null) return;
   const d = tf;
   if (!d.sent) {
+    if (!canTest(d.robotId, d.kind)) return;
     const row = rowOf(d.robotId);
     if (d.kind === "CHARGE_END") d.sent = { path: "charge_end", command: "charge_end", body: chargeEndPayload(accountId, d.robotId) };
     else {
@@ -745,29 +783,24 @@ $("tf").addEventListener("cancel", () => { tf = null; });   // Esc
 function renderTest() {
   $("test-title").textContent = TEST_SCREEN_TEXT.title;
   $("test-cols").replaceChildren(...TEST_SCREEN_TEXT.cols.map(c => h("th", null, c)));
-  // 로봇 줄은 초당 여러 번 오므로(배터리 · 위치), 보이는 값이 바뀔 때만 다시 그림(그리는 사이 누른 버튼이 사라지지 않게)
-  const rows = testRows(s).map(r => ({ ...r, busy: testBusy(s, r.robotId), text: testResultText(s, r.robotId) }));
-  const sig = JSON.stringify([rows, gotState, accountId]);
-  if (sig === testSig) return;
-  testSig = sig;
-  $("test-rows").replaceChildren(...rows.map(r => {
+  syncKeyedChildren($("test-rows"), testRows(s), r => r.robotId, r => {
     const tr = h("tr");
     tr.dataset.robot = r.robotId;
-    const btns = h("div", "test-btns");
-    for (const b of r.buttons) {
-      const e = h("button", "cmd-btn", b.label);
-      e.type = "button";
-      e.disabled = !gotState || accountId === null || r.busy;
-      e.onclick = () => openTest(r.robotId, b.kind, b.label);
-      btns.append(e);
-    }
-    const act = h("td");   // 계정이 없으면 역할을 몰라 시험 메뉴 자체가 숨음
-    act.append(btns);
-    if (r.text !== null) act.append(h("div", "test-result", r.text));
-    tr.append(h("td", "r-name", r.robotId), h("td", null, r.modeText), h("td", null, r.stateText),
-      h("td", "test-forced", r.forcedTexts.length ? r.forcedTexts.join(" · ") : TEST_SCREEN_TEXT.none), act);
+    const act = h("td");
+    act.append(h("div", "test-btns"), h("div", "test-result"));
+    tr.append(h("td", "r-name", r.robotId), h("td"), h("td"), h("td", "test-forced"), act);
     return tr;
-  }));
+  }, (tr, r) => {
+    const [, mode, state, forced, act] = tr.children;
+    mode.textContent = r.modeText;
+    state.textContent = r.stateText;
+    forced.textContent = r.forcedTexts.join(" · ") || TEST_SCREEN_TEXT.none;
+    const enabled = hasAccess() && !testBusy(s, r.robotId);
+    syncActionButtons(act.firstChild, r.buttons, enabled, b => openTest(r.robotId, b.kind, b.label));
+    const result = testResultText(s, r.robotId);
+    act.lastChild.hidden = result === null;
+    act.lastChild.textContent = result || "";
+  });
 }
 
 // ---- 재고 마감 패널 (C-13). 판단은 state.js(closeView · countPayload · recountWarning · confirmAlertRows) ----
@@ -1094,28 +1127,34 @@ function renderLedger() {
 
 // ---- 그리기 ----
 // 운반 건 카드 한 장: 주문 진행 칸과 비상조치 판이 같이 씀(버튼 · 확인 창도 같은 commandBox)
-function tripCardEl(c) {
-  const card = h("div", "tcard");
+function syncTrips(parent, trips) {
+  syncKeyedChildren(parent, trips, c => c.tripId ? `trip:${c.tripId}` : `order:${c.orderId}`, () => {
+    const card = h("div", "tcard");
+    card.append(h("div", "t-title"), h("div", "t-no"), h("div", "t-sub"));
+    return card;
+  }, updateTrip);
+}
+
+function updateTrip(card, c) {
+  const [title, number, detail] = card.children;
   card.dataset.status = c.statusText;
-  const title = h("div", "t-title", c.headText);
+  title.textContent = c.headText;
   // 상태 글이 이미 "보류"이므로 사유만 덧붙임 (holdText "보류 · 팔 장애" → "팔 장애")
   const holdWhy = c.holdText ? c.holdText.replace(/^보류( · )?/, "") : "";
   if (holdWhy) title.append(h("span", "t-hold", ` · ${holdWhy}`));
   // 오른쪽 글: 담기 일시 중지 사유(인식 오류 등) · 팔 상태 모름
   if (c.sideText) title.append(h("span", "t-side", c.sideText));
-  card.append(title);
-  card.append(h("div", "t-no", c.tripId || c.orderId));
+  number.textContent = c.tripId || c.orderId;
   // 담기 일시 중지는 로봇이 머리 글에 있으므로 빼고 "담음 n"을 붙임
   const paused = c.placedText !== null;
   const sub = [paused ? null : c.robotId, c.itemsText, c.placedText].filter(Boolean).join(" · ");
-  if (sub) card.append(h("div", "t-sub", sub));
+  detail.hidden = !sub;
+  detail.textContent = sub;
   if (c.tripId) {
     const where = paused ? "" : ` · ${c.robotId || "로봇 없음"}`;
     const why = c.sideText ? ` · ${c.sideText}` : "";
-    const cmd = commandBox(c.tripId, "trip", c.status, `운반 건 ${c.tripId}${where} · ${c.headText}${why}`, c);
-    if (cmd) card.append(cmd);
+    updateCommands(card, c.tripId, "trip", c.status, `운반 건 ${c.tripId}${where} · ${c.headText}${why}`, c);
   }
-  return card;
 }
 
 // ---- 비상정지 (ES-05): 판단은 state.js(estopPanel 등), 여기는 그리기 ----
@@ -1167,7 +1206,7 @@ function renderEstop() {
     return li;
   }));
   $("estop-robots-note").textContent = p.robotsNote;
-  $("estop-trips").replaceChildren(...p.trips.map(tripCardEl));
+  syncTrips($("estop-trips"), p.trips);
   $("estop-release").textContent = ESTOP_TEXT.releaseLabel;
   $("estop-release").disabled = !p.release.enabled || accountId === null;
   $("estop-release-note").textContent = p.release.note || "";
@@ -1201,50 +1240,50 @@ function render() {
   $("run-mode-error").textContent = rmNote;
 
   renderModeHeader();
+  renderModeSwitch();
   renderEstopHeader();
   renderNavigation();
   ({ status: renderStatus, orders: renderOrders, robots: renderRobots, stock: renderStock, test: renderTest })[page]();
-  if (ab) showSlow("ab-slow", dialogSlowText(s, ab.key, ab.requestId));
+  refreshAbort();
   refreshTest();
   refreshDialog();
   refreshOutbound();
 }
 
 function renderRobots() {
-  const rb = $("robots");
-  rb.replaceChildren();
-  for (const r of robotCards(s)) {
-    const c = h("div", "robot " + r.tone);
-    c.append(h("div", "r-bar"), h("div", "r-name", r.robotId), h("div", "r-state", r.text), h("div", "r-sub", r.sub));
-    if (r.note) c.append(h("div", "r-sub", r.note));   // 출고 팔 고장 안내(state.js robotCards)
-    const fsm = (s.robots.find(x => x.robot_id === r.robotId) || {}).fsm_state;
-    const cb2 = commandBox(r.robotId, "robot", fsm, `${r.kind === "POD" ? "Pode" : "팔"} ${r.robotId} · ${r.text}`,
+  syncKeyedChildren($("robots"), robotCards(s), r => r.robotId, r => {
+    const card = h("div");
+    card.append(h("div", "r-bar"), h("div", "r-name", r.robotId), h("div", "r-state"), h("div", "r-sub"), h("div", "r-sub"));
+    return card;
+  }, (card, r) => {
+    card.className = "robot " + r.tone;
+    const [, , state, sub, note] = card.children;
+    state.textContent = r.text;
+    sub.textContent = r.sub;
+    note.hidden = !r.note;
+    note.textContent = r.note || "";
+    const fsm = s.robots.find(x => x.robot_id === r.robotId)?.fsm_state;
+    updateCommands(card, r.robotId, "robot", fsm, `${r.kind === "POD" ? "Pode" : "팔"} ${r.robotId} · ${r.text}`,
       r.kind === "POD" ? { pode: r.robotId, zones: isolationZones(s, r.robotId) } : null);
-    if (cb2) c.append(cb2);
-    rb.append(c);
-  }
+  });
 }
 
 function renderOrders() {
   const cols = columns(s);
-  const box = $("cols");
-  box.replaceChildren();
-  for (const [key, title, cls] of COLS) {
+  syncKeyedChildren($("cols"), COLS, ([key]) => key, ([, title, cls]) => {
     const col = h("div", "col " + cls);
     const head = h("div", "c-head");
-    head.append(h("span", null, title), h("span", "c-n", ` ${cols[key].length}`));
-    col.append(head);
-    for (const c of cols[key]) {
-      const card = tripCardEl(c);
-      col.append(card);
-    }
-    box.append(col);
-  }
+    head.append(h("span", null, title), h("span", "c-n"));
+    col.append(head, h("div"));
+    return col;
+  }, (col, [key]) => {
+    col.querySelector(".c-n").textContent = ` ${cols[key].length}`;
+    syncTrips(col.lastChild, cols[key]);
+  });
 }
 
 function renderStatus() {
   renderEstop();
-  renderModeSwitch();
   $("robot-summary").replaceChildren(...robotCards(s).map(r => {
     const card = h("div", "robot " + r.tone);
     card.append(h("div", "r-bar"), h("div", "r-name", r.robotId), h("div", "r-state", r.text),
